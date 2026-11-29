@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { housesAtEra } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry } from './relief';
+import { atlanticGeometry, graniteGeometry } from './kits/rio';
 import { awningRoofParts, catGeometry, crocodileGeometry, ibisGeometry, mesaGeometry, miniPyramidGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, sphinxGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { ancientBlossomGeometry, heronGeometry, koiPondGeometry, luckyCatGeometry, niwakiGeometry } from './kits/oriental';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, jaguarGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, profetasGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
@@ -568,6 +569,8 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
       ]);
     case 'round':
       return kit([...(farTree ? [] : [T(0.13)]), { geo: jitter(ico(0.1, 0), 0.018, 1).scale(1, 1.1, 1).translate(0, 0.21, 0), color: '#fff', tint: 1, grad: [0.8, 1.08, 0.1, 0.32] }]);
+    case 'atlantic':
+      return atlanticGeometry(TOOLS, trunk, farTree);
     case 'puff':
       // Copa gorda: mais larga que alta, tronco curto. É a silhueta pesada da mata.
       return kit([...(farTree ? [] : [T(0.09, 0.022)]), { geo: jitter(ico(0.098, 0), 0.018, 12).scale(1.28, 0.95, 1.28).translate(0, 0.18, 0), color: '#fff', tint: 1, grad: [0.78, 1.08, 0.08, 0.3] }]);
@@ -2622,7 +2625,10 @@ export class Lib {
     if (theme.relief && theme.relief.amp > 0) {
       const foot = theme.ground[0];
       const snow = !!theme.relief.snow;
-      if (theme.relief.style === 'serra') {
+      if (theme.relief.style === 'serra' && theme.relief.granite) {
+        set('peak', graniteGeometry(TOOLS, theme.relief.granite, foot, false));
+        this.farGeos.set('peak', graniteGeometry(TOOLS, theme.relief.granite, foot, true));
+      } else if (theme.relief.style === 'serra') {
         const mist = theme.relief.mist;
         const crown = theme.relief.crown;
         set('peak', peakGeometry({ snow, foot, mist, crown }));
