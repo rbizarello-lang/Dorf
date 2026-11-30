@@ -124,6 +124,7 @@ export const oriental: Theme = {
       id: 'agua-no-arrozal',
       name: 'A água encontra o arrozal',
       note: 'A comporta se abre: a água desce do arrozal de cima e o de baixo espelha o céu.',
+      lore: 'Nos arrozais em terraço do Leste Asiático a água entra pelo patamar mais alto e desce de um para o outro por aberturas na taipa. Abrir e fechar essas passagens na hora certa era um trabalho combinado entre os vizinhos da encosta.',
       // O encaixe de arrozal entre dois platôs. A comporta, o fio de água e a onda valem para todo encaixe assim (`Theme.sluice`);
       // o ovo só dá o aviso e o som, na primeira vez.
       when: [{ kind: 'degrau', terrain: T.Field }],

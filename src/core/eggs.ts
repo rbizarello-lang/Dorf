@@ -80,6 +80,8 @@ export interface EggSpec {
   name: string;
   /** Frase do aviso quando o ovo aparece. Omitir = só o efeito, sem texto. */
   note?: string;
+  /** Contexto mostrado no Almanaque depois de encontrado (de onde vem o costume ou a lenda). Omitir = vale a `note`. */
+  lore?: string;
   /** Todos os gatilhos precisam valer (E). Gatilhos de relógio não se misturam com `kit`. */
   when: EggTrigger[];
   /** Datas do gatilho `data`. */

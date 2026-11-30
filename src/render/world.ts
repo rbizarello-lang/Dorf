@@ -2812,6 +2812,7 @@ export class World {
   private eggClear() {
     this.eggReset();
     this.sluiceFx.length = 0;
+    U.sluice.value.w = 0;
     this.eggSky.k = this.eggSky.target = 0;
   }
 
@@ -2902,17 +2903,34 @@ export class World {
    * A peça pousou com comportas (`Theme.sluice`) abertas para vizinhas em outro platô: brilho na comporta logo e, quando a água já desceu,
    * a onda do chão e o brilho na aba de baixo (a onda do pouso vem antes). Cosmético, pelo tempo do mundo; vale para toda comporta nova.
    */
+  /** Capturas: toca o efeito da comporta da peça em (q, r) como se a água tivesse chegado há `age` segundos (sem o atraso do pouso). */
+  sluiceAt(q: number, r: number, age = 0) {
+    const p = this.board?.get(q, r);
+    if (!p) return false;
+    this.playSluice(p);
+    U.sluice.value.z = this.time - age;
+    return U.sluice.value.w > 0;
+  }
+
   private playSluice(tile: Placed) {
     if (this.reducedMotion || !this.board) return;
     const sl = this.sluiceFor(tile.def, tile, this.board);
     if (!sl) return;
     const c = hexToWorld(tile.q, tile.r);
+    let lit = false;
     for (let i = 0; i < 6; i++) {
       if (!sl[i]) continue;
       const w = (i + tile.rot) % 6, n = hexToWorld(tile.q + DIRS[w][0], tile.r + DIRS[w][1]);
       const ux = n.x - c.x, uz = n.z - c.z, l = Math.hypot(ux, uz) || 1, sg = sl[i] > 0 ? 1 : -1;
       const mx = (c.x + n.x) / 2, mz = (c.z + n.z) / 2;
       this.burst(mx - (sg * ux * 0.04) / l, mz - (sg * uz * 0.04) / l, 'sparkle', 18, 0.05);
+      // O espelho do arrozal de baixo acende da comporta para fora, a partir de quando a água chega lá (0,45 s depois do pouso). Há uma
+      // onda só por vez (um uniforme): numa peça com duas comportas, vale a primeira.
+      if (!lit) {
+        lit = true;
+        U.sluice.value.set(mx, mz, this.time + 0.45, 1);
+        U.sluiceDir.value.set((sg * ux) / l, (sg * uz) / l);
+      }
       this.sluiceFx.push({ x: mx + (sg * ux * 0.1) / l, z: mz + (sg * uz * 0.1) / l, t: 1.1 });
     }
   }

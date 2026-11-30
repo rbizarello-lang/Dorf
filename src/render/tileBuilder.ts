@@ -3035,7 +3035,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         ring.push(at(ABA_A * Math.cos(th) * 0.94, INR - ABA_D * 0.94 * Math.sin(th)));
       }
       const DT = INR - 0.016;
-      const wl = ABA_H + 0.003 + Math.max(lift(...at(0, INR - 0.05)), lift(...at(-0.1, DT)), lift(...at(0.1, DT)));
+      // Na de cima a água fica rente à taipa; na de baixo, que recebe a água, o espelho sobe mais para dentro da aba e se vê de longe.
+      const wl = ABA_H + 0.003 + Math.max(lift(...at(0, d > 0 ? INR - 0.05 : INR - 0.11)), lift(...at(-0.1, DT)), lift(...at(0.1, DT)));
       sluiceY[i] = wl;
       pad?.fan(ring.concat([at(-ABA_A * 0.94, INR - 0.004), at(ABA_A * 0.94, INR - 0.004)]), wl, bed, 0.014);
       // Taipa: mureta de terra ao longo da borda, um dedo acima da água (as Encostas somam o chão a cada vértice dela), aberta no meio:

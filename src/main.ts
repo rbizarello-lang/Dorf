@@ -153,7 +153,29 @@ hud.preview.appendChild(world.preview.canvas);
 world.onEgg = (egg, sounds, announce) => {
   for (const s of sounds) sfx.egg(s);
   if (announce && egg.note) hud.toast(egg.note, 'good');
+  // Partida de teste (?auto, ?stress, ?demo, ?bench) não conta como descoberta.
+  if (announce && !special) noteSecret(theme.id, egg.id);
 };
+
+/**
+ * Segredos já encontrados (`retalhos.segredos`): lista de "tema:ovo", lida com validação (formato e tamanho) e mostrada no
+ * Almanaque. Só cosmético: não entra no save nem no replay.
+ */
+const SECRET_RE = /^[a-z0-9-]{1,32}:[a-z0-9-]{1,48}$/;
+function foundSecrets(): Set<string> {
+  try {
+    const v = JSON.parse(store.get('segredos') ?? '[]') as unknown;
+    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && SECRET_RE.test(x)).slice(0, 400) : []);
+  } catch {
+    return new Set();
+  }
+}
+function noteSecret(themeId: string, eggId: string) {
+  const all = foundSecrets(), k = `${themeId}:${eggId}`;
+  if (all.has(k) || !SECRET_RE.test(k)) return;
+  all.add(k);
+  store.set('segredos', JSON.stringify([...all]));
+}
 
 // Minimapa (proposta 16): o clique leva a câmera; M abre e fecha.
 const minimap = new Minimap(document.getElementById('minimap')!, store, (x, z) => world.rig.goal.set(x, 0, z), store.get('minimal') !== '0');
@@ -1257,11 +1279,28 @@ function almanac() {
       const how = k === 'log' ? '10 serrarias numa partida' : k === 'statue' ? 'a primeira maravilha' : '20 relíquias no total';
       return on ? `<li><b>${MONUMENT_NAME[k]}</b>: na praça do Centro.</li>` : `<li class="locked"><b>${MONUMENT_NAME[k]}</b>: preso, ${how}.</li>`;
     }).join('')}</ul>
+    <h3>Segredos das paisagens</h3>
+    ${secretsList()}
     <h3>Temas</h3>
     <table class="almanac"><thead><tr><th>Tema</th><th>Partidas</th><th>Maior era</th><th>Recorde</th></tr></thead><tbody>${rows}</tbody></table>
     <h3>Guardar o progresso</h3>
     <p class="muted">O progresso fica só neste navegador. Exporte para um arquivo como cópia de segurança ou para levar a outro aparelho.</p>
     <div class="row"><button class="secondary" type="button" data-act="export">Exportar progresso</button><button class="secondary" type="button" data-act="import">Importar progresso</button></div>`;
+}
+
+/** Segredos de cada tema: os encontrados com o contexto, os outros só contados (a descoberta é de quem joga). */
+function secretsList() {
+  const found = foundSecrets();
+  const items = THEMES.flatMap((th) => {
+    const eggs = th.eggs ?? [];
+    if (!eggs.length) return [];
+    const got = eggs.filter((e) => found.has(`${th.id}:${e.id}`));
+    const hidden = eggs.length - got.length;
+    const list = got.map((e) => `<li><b>${e.name}</b>: ${e.lore ?? e.note ?? ''}</li>`).join('');
+    const rest = hidden ? `<li class="locked">${hidden === eggs.length ? `Nenhum dos ${eggs.length} encontrado ainda.` : hidden === 1 ? `Falta 1 de ${eggs.length}.` : `Faltam ${hidden} de ${eggs.length}.`}</li>` : '';
+    return [`<li class="almanac-theme"><b>${th.name}</b> <span class="muted">${got.length} de ${eggs.length}</span><ul class="almanac-specials">${list}${rest}</ul></li>`];
+  });
+  return `<ul class="almanac-secrets">${items.join('')}</ul>`;
 }
 
 function synergyLegend() {
@@ -2637,6 +2676,11 @@ function start(data: unknown) {
   world.rig.yaw = world.rig.goalYaw = Math.atan2(mx, mz) + 0.45;
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return h;
+};
+// Comporta (Theme.sluice): centraliza na i-ésima borda de arrozal entre platôs e toca o efeito com a água chegando há `idade` s.
+(window as unknown as { __sluice: (i?: number, idade?: number, zoom?: number) => unknown }).__sluice = (i = 0, idade = 0, zoom) => {
+  const h = (window as unknown as { __step: (k: string, i: number, z?: number) => { q: number; r: number } | null }).__step('field', i, zoom);
+  return h && world.sluiceAt(h.q, h.r, idade) ? h : null;
 };
 // Cachoeira (R3): centraliza na i-ésima queda assentada, de frente, vista da casa mais baixa; devolve { x, z, drop, w } ou null.
 (window as unknown as { __fall: (i?: number, zoom?: number) => unknown }).__fall = (i = 0, zoom) => {
