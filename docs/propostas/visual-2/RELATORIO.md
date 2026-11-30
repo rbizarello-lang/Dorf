@@ -1,0 +1,8 @@
+# Visual, rodada 2: relatório
+
+- **Plano:** [PLANO.md](PLANO.md) traz o diagnóstico medido (nitidez por efeito de pós, valores e telhados por tema, lavoura, vila, horas do dia) e as ondas 0 a 5, com o que não fazer e os limites (tudo em SwiftShader e WebGL2, sem GPU real). Base: `main` em `eff5f64`, 75 capturas na Alta e o build do PR #141.
+- **Protótipo (item 1.1):** a Alta e o Ultra saíam menos nítidos que a mesma cena com MSAA. O RCAS depois do TRAA passou de 0,4 para 0,15 (`P.sharpness`) e o desfoque de miniatura ganhou a faixa nítida larga nas duas metades da tela (`P.crisp`): a assimetria antiga estava invertida, porque o `screenUV.y` cresce para baixo, e borrava o lado distante do tabuleiro. `?nitidez=base` (ou `#nitidez=base`) volta ao desenho de antes.
+- **Medida** (variância do laplaciano na ilha, Alta, semente 11, 45 peças; antes e depois): Holanda de dia 711 e 896, Inverno de dia 1220 e 1541, Chamonix na hora dourada 454 e 578, Brasil de dia 630 e 775, Oriente à noite 564 e 614. No alto da ilha (faixa de 80 pixels) a Holanda vai de 210 a 497. Draw calls e triângulos não mudam. Prancha `01-nitidez.jpg`.
+- **Ressalvas:** o brilho do sol no mar do Inverno fica mais duro (item 1.4) e o serrilhado em movimento não foi conferido: girar a câmera numa GPU de verdade antes de aprovar.
+- **Pranchas:** `02-lajes-d57` (a `main` e a `main` com D56 e D57, PRs #143 e #144), `03-valores`, `04-vila` (a `main` e o PR #141), `05-horas`, `06-lavoura`, `07-mar-inverno`.
+- **Próximo:** depois da onda 0 (PRs #141, #143 e #144), os itens 2.1 (regra de valor da vila e de matiz dos telhados nos dados dos temas), 1.2 (lajes só com contorno em repouso) e 2.2 (lavoura em retalhos).
