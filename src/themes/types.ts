@@ -327,7 +327,7 @@ export interface Theme {
   sun: string;
   sunIntensity: number;
   sunDir: [number, number, number];
-  /** Luz de diorama (`?luz=diorama`, protótipo): força da luz direta e do céu só deste tema (padrão em `LUZ`, world.ts). Tema claro (neve) pede menos luz direta. */
+  /** Luz de diorama (padrão; `?luz=base` desliga): força da luz direta e do céu só deste tema (padrão em `LUZ`, world.ts). Tema claro (neve) pede menos luz direta. */
   diorama?: { key?: number; fill?: number };
   hemiSky: string;
   hemiGround: string;

@@ -20,6 +20,8 @@ export const egito: Theme = {
   surround: 'areia',
   sun: '#fff0c4',
   sunIntensity: 2.6,
+  // Luz de diorama mais contida: a areia já é clara e estourava no sol de lado (D58, revisão crítica).
+  diorama: { key: 1.45 },
   sunDir: [-0.3, 1, 0.25],
   hemiSky: '#fff6dc',
   hemiGround: '#b8965a',

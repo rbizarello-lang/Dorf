@@ -47,7 +47,7 @@ Ordem por valor visual dividido por esforço. Custo de GPU estimado para a Alta 
 
 | # | O quê | Por quê | Custo | Esforço | Estado |
 |---|---|---|---|---|---|
-| V1 | **Luz de diorama**: sol em contraluz lateral (105° da câmera, do lado em que o tema já o punha), um pouco mais baixo, luz direta ×1,7 e céu ×0,8, só de dia e na hora dourada | Volume nas encostas, sombras visíveis caindo para a câmera, telhados e copas acesos na borda | zero | baixo | **protótipo neste PR** (`?luz=diorama`) |
+| V1 | **Luz de diorama**: sol em contraluz lateral (105° da câmera, do lado em que o tema já o punha), um pouco mais baixo, luz direta ×1,7 e céu ×0,8, só de dia e na hora dourada | Volume nas encostas, sombras visíveis caindo para a câmera, telhados e copas acesos na borda | zero | baixo | **padrão** (rodada 3); `?luz=base` volta à luz antiga |
 | V2 | **Conferência em cinza** (`?valor`) | Ferramenta para a regra 1; olhar cada tema em cinza antes de mexer em cor | zero (só depuração) | baixo | **neste PR** |
 | V3 | Hora dourada de verdade: sol quente a 32°, céu frio, menos bruma, luz direta ×2 | O momento "uau" que as capturas e o vídeo mostram; luz quente e sombra fria | zero | baixo | **rodada 2, no mesmo `?luz=diorama`** |
 | V4 | Lajes das casas vazias mais leves: contorno fino e preenchimento fraco, mais fortes só perto do fantasma | Tira o maior bloco de ruído da tela sem perder onde jogar | zero | baixo | **em andamento na D57** (`dorf/d57-legibilidade`); não mexi para não colidir |
@@ -58,21 +58,30 @@ Ordem por valor visual dividido por esforço. Custo de GPU estimado para a Alta 
 | V9 | LUT procedural por tema e hora (`lut3D`, 32³ gerado em código) no lugar de parte da `grade` | Permite separar tons (sombra fria, realce quente) e segurar a saturação dos verdes por tema | ~0,1 ms | médio | depois |
 | V10 | Noite com foco: janelas um pouco mais quentes e `anamorphic` leve nos lampiões na Alta e no Ultra | A noite vira cartão-postal sem luz nova | ~0,3 ms | baixo | depois |
 | V11 | Retorno da jogada: as bordas que encaixaram acendem uma linha de luz por um instante, com o som afinado pela quantidade de encaixes | O jogo já tem queda, achatamento e onda; falta o "isso encaixou" | ~0 | médio | depois |
-| V12 | Luz de diorama como dado do tema (`Theme.diorama` já existe para o Inverno) e como padrão, depois do OK do Roger | Cada tema com o próprio contraste | zero | baixo | depois do V1 aprovado |
+| V12 | Luz de diorama como dado do tema (`Theme.diorama` já existe para o Inverno) e como padrão, depois do OK do Roger | Cada tema com o próprio contraste | zero | baixo | **feito na rodada 3**: `Theme.diorama` no Egito (1,45) e no Inverno (1,15); vale até o OK do Roger no PR |
 
 **Não fazer** (a pesquisa achou, mas não cabe): grama em lâminas ou em camadas (estoura o orçamento de triângulos), motion blur (jogo calmo, câmera lenta), SSGI fora do Cinema (3 a 6 ms numa RX 580), luz em cluster (os lampiões já são emissivos), bibliotecas só de WebGL, auto-exposição (a luz por hora já é escrita à mão; a exposição automática "respiraria").
 
 ## 7. O protótipo deste PR
 
-- `?luz=diorama` (e `#luz=diorama` na prévia publicada): `LUZ` e `luzSky` em `src/render/world.ts`. O sol vai para 105° da câmera inicial, do lado em que o tema já o punha; tema que já tem o sol mais para trás (Inverno, Chamonix) fica com o dele. A elevação desce 6° (mínimo 32°). A luz direta multiplica por 1,7 e o céu por 0,8; a bruma, as nuvens e o céu da IBL ficam como estavam (`Sky.key` só multiplica a luz direta e a luz rebatida do chão). O Inverno usa 1,3 e 0,85 (`Theme.diorama`), porque a neve estourava. Só dia e hora dourada; noite, amanhecer e entardecer não mudam.
+- Luz de diorama (padrão desde a rodada 3; `?luz=base` e `#luz=base` voltam à antiga): `LUZ` e `luzSky` em `src/render/world.ts`. O sol vai para 105° da câmera inicial, do lado em que o tema já o punha; tema que já tem o sol mais para trás (Inverno, Chamonix) fica com o dele. A elevação desce 6° (mínimo 32°). A luz direta multiplica por 1,7 e o céu por 0,8; a bruma, as nuvens e o céu da IBL ficam como estavam (`Sky.key` só multiplica a luz direta e a luz rebatida do chão). O Inverno usa 1,15 e 0,85 e o Egito 1,45 (`Theme.diorama`), porque a neve e a areia estouravam. Só dia e hora dourada; noite, amanhecer e entardecer não mudam.
 - Hora dourada (rodada 2, `LuzSpec.gold`): sol a 32°, puxando 50% para `#ffb05a`; céu puxando 50% para `#8ea9d8`; bruma a 35%; luz direta ×2 (a força do tema vale na mesma proporção). Uma versão com o sol a 14° a 19° escurecia o topo das peças: o sol rasante só acende as laterais.
 - `?calcada` (e `#calcada`, rodada 2): calçamento da vila (`U.pave` no material do chão), pedras de ~0,07 em fiadas desencontradas, com rejunte e tom por pedra, em manchas largas e só de perto. A 1ª versão (pedras de 0,1 e rejunte escuro) lia como piso de azulejo.
 - `?valor` (e `#valor`): a imagem em cinza, no fim da gradação (`P.valor` em `post.ts`). Não vale na Baixa, que não tem pós.
 - `window.__luz({ turn, elev, key, fill })` e `window.__luzPreset(nome, ajuste?)`: ganchos para testar números sem recompilar.
-- Sem parâmetro, nada muda: o padrão continua o de sempre. Nenhuma regra, pontuação ou replay muda.
+- Rodada 3: a luz de diorama virou o padrão (`World.luzPreset = 'diorama'`); `?luz=base` (e `#luz=base`) volta à luz de antes, para comparar. Nenhuma regra, pontuação ou replay muda.
 
 Capturas de antes e depois nesta pasta (JPG). Ver `RELATORIO.md`.
 
-## 8. Limites desta rodada
+## 8. Revisão crítica (rodada 3)
+
+Pranchas dos 7 temas em dia, hora dourada e noite, com a luz nova, mais a hora dourada antiga ao lado (`*-dourada-base`). Semente 11, 45 peças, Alta.
+
+- **Hora dourada:** é onde a luz nova mais ganha. Brasil e Guanabara acendem as encostas em laranja com a sombra fria; Chamonix sai do bege lavado e ganha volume nas matas; o Oriente ganha pouco calor (o céu e a gradação do tema são frios), mas já tem mais relevo que antes.
+- **Dia:** volume nas encostas e sombras das casas à vista em todos os temas. Dois exageros, corrigidos por tema: o **Egito** estourava a areia (1,9% de pixels saturados na ilha, contra 0,1% antes) e passou a luz direta de 1,7 para 1,45 (0,8%, com o volume mantido); o **Inverno**, que já tinha o sol atrás, espalhava o brilho do sol por meio mar e passou de 1,3 para 1,15 (o brilho diminui, mas segue forte: a luz antiga já o tinha).
+- **Noite:** a luz nova não muda a noite. A revisão confirma o diagnóstico: Oriente e Chamonix ficam num cinza-azulado plano, e as janelas acesas são o único foco. É o V10 (janelas mais quentes, `anamorphic` leve nos lampiões), o próximo passo de maior valor.
+- **Fica para depois:** Chamonix tem telhados escuros que se confundem com a mata (já apontado pelo Astra); o Brasil fica bem saturado no amarelo da hora dourada, bonito, mas no limite.
+
+## 9. Limites desta rodada
 
 Sem GPU real (só SwiftShader WebGL2): o brilho do sol no mar com o sol atrás pode ficar mais forte numa GPU com TRAA, e o custo real não foi medido (a mudança de luz não acrescenta passe nem amostra). Não conferi o modo foto, o vídeo, nem o Relevo e a Terra contínua com a luz nova.

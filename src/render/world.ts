@@ -696,7 +696,7 @@ function tintOf(c: THREE.Color, k: number, out: THREE.Color) {
 }
 
 /**
- * Luz de diorama (protótipo, `?luz=diorama`): o sol vai para trás e para o lado de quem olha na câmera inicial (contraluz
+ * Luz de diorama (padrão desde a D58; `?luz=base` volta à de antes): o sol vai para trás e para o lado de quem olha na câmera inicial (contraluz
  * lateral, do mesmo lado em que o tema já o punha), um pouco mais baixo, e a luz direta pesa mais que a do céu. As encostas
  * ganham volume, as sombras caem para a câmera e as copas e telhados acendem na borda. Só o dia e a hora dourada: a noite e
  * os crepúsculos têm a luz própria (e o teste de legibilidade da noite). `az` é o ângulo entre o sol e a câmera, no chão.
@@ -1333,8 +1333,8 @@ export class World {
     return o;
   }
 
-  /** Preset de luz (`?luz=`, ver `LUZ`); o padrão é a luz de sempre. */
-  luzPreset: Luz = 'base';
+  /** Preset de luz (`?luz=`, ver `LUZ`): o padrão é a luz de diorama; `?luz=base` volta à luz de antes, para comparar. */
+  luzPreset: Luz = 'diorama';
   private skyOf(theme: Theme, tod: TimeOfDay): Sky {
     return luzSky(skyFor(theme, tod), tod, this.luzPreset, theme);
   }
