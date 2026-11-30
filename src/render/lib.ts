@@ -9,7 +9,7 @@ import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, j
 import { makeFoamMaterial } from './fx';
 import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
 import type { EggKit } from '../core/eggs';
-import { brickGateParts, bulbParts, cheeseParts, dikeBoyParts, drawbridgeParts, duckParts, dutchGableParts, poplarParts, tjalkParts, windmillParts } from './kits/holanda';
+import { brickGateParts, bulbParts, cheeseParts, dikeBoyParts, drawbridgeParts, duckParts, dutchGableParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
 import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
@@ -844,11 +844,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
       return kit(parts);
     }
     case 'tulip':
-      return kit([
-        { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.05, 0]), color: G },
-        ...green(tuft(2, 0.03, 0.006, 0.01, 0.5, 0, 13)),
-        { geo: oct(0.013).scale(1, 1.4, 1).translate(0, 0.056, 0), color: '#fff', tint: 1 },
-      ]);
+      return kit(tulipParts());
     case 'lavender':
       return kit([
         ...green(tuft(2, 0.025, 0.006, 0.012, 0.5, 0, 17)),

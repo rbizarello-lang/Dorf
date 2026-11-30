@@ -7,7 +7,10 @@ import { instGeometry, setInstColor, type Lib } from './lib';
 import { LiveTile } from './liveTile';
 import { U } from './materials';
 import { MAGRA } from './magra';
-import { TILE_T, tc, type TileBuild } from './tileBuilder';
+import { TILE_T, tc, type BuildOpts, type TileBuild } from './tileBuilder';
+import { TULIP_AXIS_X, TULIP_AXIS_Z } from './tulipFields';
+
+type FieldPose = BuildOpts['fieldPose'];
 
 const tmpM = new THREE.Matrix4();
 const tmpBounce = new THREE.Color();
@@ -26,6 +29,9 @@ export class PreviewView {
   private pillar: THREE.InstancedMesh;
   private tile: LiveTile | null = null;
   private def: TileDef | null = null;
+  private build: ((pose: FieldPose) => TileBuild) | null = null;
+  private fieldPose: FieldPose;
+  private fieldProjection = new THREE.Vector4(TULIP_AXIS_X, TULIP_AXIS_Z, 0, 0);
   private angle = 0;
   private drop = 0;
   private time = 0;
@@ -69,16 +75,20 @@ export class PreviewView {
     this.tile?.dispose();
     this.tile = null;
     this.def = null;
+    this.build = null;
+    this.setFieldPose(null);
   }
 
   /** Troca a peça mostrada (com uma pequena queda) e ajusta a altura da pilha. */
-  set(def: TileDef | null, build: () => TileBuild, angle: number, stack: number) {
+  set(def: TileDef | null, build: (pose: FieldPose) => TileBuild, angle: number, stack: number) {
+    this.build = build;
     if (def !== this.def) {
       this.tile?.dispose();
       this.tile = null;
       this.def = def;
+      this.setFieldPose(def);
       if (def) {
-        this.tile = new LiveTile(def, build(), '', this.lib, false);
+        this.tile = new LiveTile(def, build(undefined), '', this.lib, false);
         this.scene.add(this.tile.group);
         this.drop = 0.6;
       }
@@ -88,6 +98,29 @@ export class PreviewView {
     for (let i = 0; i < n; i++) this.pillar.setMatrixAt(i, tmpM.makeTranslation(0, -TILE_T - 0.035 - i * 0.075, 0));
     this.pillar.count = n;
     this.pillar.instanceMatrix.needsUpdate = true;
+  }
+
+  setFieldPose(def: TileDef | null, pose?: FieldPose) {
+    if (def !== this.def) return;
+    const last = this.fieldPose;
+    if (last?.x === pose?.x && last?.z === pose?.z && last?.turn === pose?.turn) return;
+    this.fieldPose = pose;
+    const a = (pose?.turn ?? 0) * Math.PI / 3, c = Math.cos(a), s = Math.sin(a);
+    const x = pose?.x ?? 0, z = pose?.z ?? 0;
+    this.fieldProjection.set(TULIP_AXIS_X * c + TULIP_AXIS_Z * s, TULIP_AXIS_Z * c - TULIP_AXIS_X * s,
+      x * TULIP_AXIS_X + z * TULIP_AXIS_Z, -x * TULIP_AXIS_Z + z * TULIP_AXIS_X);
+    if (this.tile && def && this.build) {
+      const old = this.tile;
+      this.tile = new LiveTile(def, this.build(pose), '', this.lib, false);
+      this.tile.group.position.copy(old.group.position);
+      this.tile.inner.rotation.copy(old.inner.rotation);
+      old.dispose();
+      this.scene.add(this.tile.group);
+    }
+  }
+
+  clearFieldPose() {
+    this.setFieldPose(this.def);
   }
 
   render(dt: number) {
@@ -118,6 +151,7 @@ export class PreviewView {
     U.land.value = 0;
     U.halo.value = 0;
     U.flood.value = 0; // a várzea é do mapa de rios do tabuleiro, não da pilha
+    U.tulipPreview.value.copy(this.fieldProjection);
     U.bounce.value.setRGB(0, 0, 0);
     this.renderer.render(this.scene, this.cam);
     U.night.value = night;

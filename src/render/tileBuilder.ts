@@ -15,6 +15,7 @@ import type { SpecialKind } from '../core/specials';
 import { isStrict, T, type TileDef } from '../core/tiles';
 import { gatesOf, type CropKind, type Theme } from '../themes/types';
 import { BODY, CROP_LAYOUT, type HouseMeta } from './lib';
+import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
 
 // `corner` e `edgeMid` fazem seno e cosseno a cada chamada e entram nos laços de cada vértice (distância à borda, arrimos): guarda por índice.
 const cornerMemo: ([number, number] | undefined)[] = [];
@@ -153,6 +154,8 @@ export interface TileBuild {
 }
 
 export interface BuildOpts {
+  /** Centro no tabuleiro e giro lógico, para semear nas faixas mundiais. Na pilha vale a orientação da peça. */
+  fieldPose?: { x: number; z: number; turn: number; inverse?: (x: number, z: number) => readonly [number, number] };
   /** Encostas (`core/hills.ts`): o perfil da peça nesta casa e giro, com as vizinhas assentadas. Sem isto o chão é plano, como sempre. */
   hill?: HillProfile;
   /** O perfil da peça "na mão" (sem vizinhas): decide onde cada casa assenta, então ela não pula quando um encaixe sobe a encosta. */
@@ -2253,12 +2256,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   }
 
   // --- Plantações: parcelas de terra com fileiras de plantas.
+  const tulips = theme.tulipFields ? theme.crops.find((c) => c.style === 'tulip') : undefined;
   const cropKinds = theme.crops.map((c) => [c, c.weight] as const);
   // Cultura e parcelas de cada borda de plantação, para a aba da emenda (mais abaixo).
   const abaCrops: (CropKind | null)[] = [null, null, null, null, null, null];
   const abaPlots: V2[][][] = [[], [], [], [], [], []];
   for (let i = 0; i < 6; i++) {
-    if (edges[i] !== T.Field) continue;
+    if (edges[i] !== T.Field || tulips) continue;
     const crop: CropKind = weighted(rng, cropKinds);
     abaCrops[i] = crop;
     const L = CROP_LAYOUT[crop.style];
@@ -2997,6 +3001,42 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         c = vary(ar, c, 0.06);
         const s = randRange(ar, L.scale[0], L.scale[1]) * 1.2 * (lush.has(i) ? 1.12 : 1) * (0.45 + 0.55 * edgeT);
         D(`crop:${crop.style}`, x, ABA_H, z, hedge ? yawRow : ar() * Math.PI * 2, s, lush.has(i) && !rowCol ? c.lerp(LUSH, 0.22) : c);
+      }
+    }
+  }
+
+  // Tulipas: as faixas de cor estão no material do chão. Nas mesmas fileiras, as flores dão volume de perto.
+  if (tulips && edges.includes(T.Field)) {
+    const pose = opts.fieldPose ?? { x: 0, z: 0, turn: 0 };
+    const angle = pose.turn * Math.PI / 3;
+    const cs = Math.cos(angle), sn = Math.sin(angle);
+    const u0 = pose.x * TULIP_AXIS_X + pose.z * TULIP_AXIS_Z;
+    const v0 = -pose.x * TULIP_AXIS_Z + pose.z * TULIP_AXIS_X;
+    const reach = pose.inverse ? 1.35 : 1;
+    const yaw = yawTo(-TULIP_AXIS_Z * cs + TULIP_AXIS_X * sn, TULIP_AXIS_X * cs + TULIP_AXIS_Z * sn);
+    const occupancy = Math.min(0.83, 0.45 + detail * 0.31);
+    const flowers = mulberry32((seed ^ 0xfa10e5) >>> 0);
+    for (let band = Math.floor((u0 - reach) / TULIP_PITCH); band * TULIP_PITCH < u0 + reach; band++) {
+      const color = tc(tulips.colors[tulipBandColor(band) % tulips.colors.length]);
+      for (let i = 0; i < TULIP_ROWS; i++) {
+        const row = 0.5 + (i - (TULIP_ROWS - 1) / 2) * TULIP_ROW_PITCH;
+        const stagger = i % 2 ? 0 : 0.5;
+        for (let k = Math.floor((v0 - reach) / TULIP_CLUSTER_PITCH); k * TULIP_CLUSTER_PITCH < v0 + reach; k++) {
+          const u = (band + row) * TULIP_PITCH - u0 + (flowers() - 0.5) * 0.014;
+          const v = (k + stagger) * TULIP_CLUSTER_PITCH - v0 + (flowers() - 0.5) * 0.021;
+          let wx = u * TULIP_AXIS_X - v * TULIP_AXIS_Z;
+          let wz = u * TULIP_AXIS_Z + v * TULIP_AXIS_X;
+          if (pose.inverse) {
+            const [x, z] = pose.inverse(pose.x + wx, pose.z + wz);
+            wx = x - pose.x;
+            wz = z - pose.z;
+          }
+          const x = wx * cs + wz * sn, z = wz * cs - wx * sn;
+          const sector = sectorAt(x, z);
+          if (edges[sector] !== T.Field || edgeDist(sector, x, z) < 0.017 || clear(x, z) < 0.065 || !free(x, z, 0.05)) continue;
+          if (flowers() > occupancy) continue;
+          D('crop:tulip', x, 0, z, yaw + randRange(flowers, -0.32, 0.32), randRange(flowers, 0.81, 1.05), vary(flowers, color, 0.07));
+        }
       }
     }
   }

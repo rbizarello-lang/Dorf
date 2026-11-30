@@ -67,12 +67,9 @@ export const holanda: Theme = {
   gate: { style: 'brick', colors: ['#a04c34', '#e4d8bc'] },
   bridge: { style: 'draw', colors: ['#2f2a26', '#f1e6d2'] },
   barn: { style: 'schuur', colors: ['#302a26', '#b3583d', '#e2c89d'] },
+  tulipFields: true,
   crops: [
-    // Faixas de cor em linhas retas: tulipas (o carro-chefe), jacintos e cereais.
-    { style: 'tulip', weight: 0.46, colors: ['#e63946', '#f4c430', '#f28bb8', '#fbf6ee', '#9b5de5', '#ff7f2a'], soil: '#6b5a3e' },
-    { style: 'bulb', weight: 0.26, colors: ['#4a6fd8', '#f28bb8', '#fbf6ee', '#9b5de5', '#f4c430'], soil: '#6b5a3e' },
-    { style: 'wheat', weight: 0.16, colors: ['#e8b54a', '#f0c45c'], soil: '#8a7a50' },
-    { style: 'barley', weight: 0.12, colors: ['#d9c06a', '#cfb45a'], soil: '#857650' },
+    { style: 'tulip', weight: 1, colors: ['#a92b42', '#e7c574', '#d77c91', '#ece0c7', '#b53c53', '#e2ac97'], soil: '#6b5a3e' },
   ],
   grass: ['#6f9a42', '#7da64e', '#86ae55'],
   bush: ['#5b8a44', '#6a9448'],

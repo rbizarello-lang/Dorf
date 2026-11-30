@@ -156,7 +156,7 @@ O botão de qualidade abre a lista: **Auto**, **Ultra**, **Alta**, **Média** e 
 
 | Época | Tema | O que é |
 |---|---|---|
-| Séculos XVI a XVIII | **Holanda Dourada** (padrão) | Países Baixos, século XVII: diques de tijolo e grama, alamedas de álamos, canais com tjalks, casas de empena de sino e de pescoço, moinhos de vento, faixas de tulipas e jacintos |
+| Séculos XVI a XVIII | **Holanda Dourada** (padrão) | Diques, alamedas de álamos, canais com tjalks e moinhos de vento. As plantações formam campos de tulipas. Aponte para uma casa livre e gire a peça para ver como os canteiros encontram os da vizinha. |
 | Antiguidade | **Egito do Nilo** | Novo Império, c. 1300 a.C.: a faixa de terra negra do Nilo cercada de duna dourada, falésias de arenito, canais de irrigação e shaduf, casas de adobe em terraço com toldo listrado, pilone, íbis e crocodilo na margem, boi de chifres de lira. Fica em verão o tempo todo (Shemu) |
 | Séculos XVI a XVIII | **Terraços do Oriente** | Leste Asiático em paisagem de rolo, da China Song ao Japão Edo: arrozais em terraço de três degraus, serras de névoa em tinta com pinheiros, caminho de posta de lajes de passo, torii e paifang, garças, pagodes e cerejeiras. Easter eggs: cerejeira milenar, a Grande Carpa, gato da sorte e a noite das lanternas (Obon e Lua da Colheita) |
 | Séculos XVI a XVIII | **Brasil Dourado** | Brasil interior, Minas e Cerrado: casario caiado de telhado colonial, café em terraço (com florada) e canavial com engenho, cerrado de árvores tortas e cupinzeiros, ema, lobo-guará, tamanduá e araras, carro de boi e tropa de mulas no caminho de pedra, serras de rocha vermelha com mata no topo, a chapada de capim em volta |

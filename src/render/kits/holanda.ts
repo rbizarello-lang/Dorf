@@ -83,10 +83,57 @@ export function poplarParts(trunk: THREE.ColorRepresentation, far: boolean): Par
 
 // ---------------------------------------------------------------- plantação
 
+/** Três tulipas em alturas diferentes, cercadas por folhas lanceoladas. A cor da fileira tinge só as corolas. */
+export function tulipParts(): Part[] {
+  const geo = (positions: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const leaves: [x: number, z: number, angle: number, size: number, color: string][] = [
+    [0.012, 0.001, 0.22, 1.05, '#587b3f'],
+    [-0.011, 0.003, 2.73, 0.98, '#638349'],
+    [0.004, -0.004, 1.72, 0.77, '#466b3e'],
+    [-0.002, 0.004, -1.6, 0.81, '#749054'],
+    [-0.007, -0.003, 2.24, 0.55, '#587b3f'],
+    [0.004, 0.007, -0.73, 0.62, '#527344'],
+  ];
+  const parts: Part[] = leaves.map(([x, z, angle, size, color]) => {
+    const foot: V3 = [0, 0.006, 0], tip: V3 = [0.025, 0.036, 0];
+    const mid: V3 = [0.011, 0.025, 0], left: V3 = [0.009, 0.018, -0.010], right: V3 = [0.009, 0.018, 0.010];
+    const blade = geo([...foot, ...right, ...mid, ...mid, ...right, ...tip, ...foot, ...mid, ...left, ...mid, ...tip, ...left]);
+    return { geo: blade.scale(size, size, size).rotateY(angle).translate(x, 0, z), color, grad: [0.65, 1.08, 0.004, 0.036] };
+  });
+  const blooms: [x: number, z: number, stem: number, tilt: number, yaw: number, scale: number][] = [
+    [0, -0.006, 0.034, -0.06, 0.03, 1.05],
+    [-0.017, 0.005, 0.029, 0.16, 0.5, 0.83],
+    [0.016, 0.006, 0.032, -0.14, -0.5, 0.91],
+  ];
+  for (const [index, [x, z, stem, tilt, yaw, scale]] of blooms.entries()) {
+    const ring = (r: number, h: number, edge = false): V3[] => Array.from({ length: 5 }, (_, i) => {
+      const a = i * Math.PI * 2 / 5;
+      const tip = edge ? (i === 1 || i === 3 ? 0.0035 : 0) : 0;
+      return [r * scale * Math.cos(a), stem + (h + tip) * scale, r * scale * Math.sin(a)];
+    });
+    const rim = ring(0.0095, 0.017, true);
+    const shoulder = index === 0 ? ring(0.011, 0.009) : rim;
+    const base: V3 = [0, stem, 0], inside: V3 = [0, stem + 0.008 * scale, 0];
+    const outsideFaces: number[] = [], insideFaces: number[] = [];
+    for (let i = 0; i < rim.length; i++) {
+      const j = (i + 1) % rim.length;
+      outsideFaces.push(...base, ...shoulder[i], ...shoulder[j]);
+      if (shoulder !== rim) outsideFaces.push(...shoulder[i], ...rim[i], ...rim[j], ...shoulder[i], ...rim[j], ...shoulder[j]);
+      insideFaces.push(...rim[i], ...inside, ...rim[j]);
+    }
+    const pose = (g: THREE.BufferGeometry) => g.rotateZ(tilt).rotateY(yaw).translate(x, 0, z);
+    const stalk = new THREE.CylinderGeometry(0.0015, 0.0025, stem + 0.001, 3, 1, true).translate(0, stem / 2, 0);
+    parts.push({ geo: pose(stalk), color: '#547444' });
+    parts.push({ geo: pose(geo(outsideFaces)), color: '#fff', tint: 1, grad: [0.65, 1.14, stem, stem + 0.019 * scale] });
+    parts.push({ geo: pose(geo(insideFaces)), color: '#ddd', tint: 1, grad: [0.58, 1.04, stem + 0.005 * scale, stem + 0.019 * scale] });
+  }
+  return parts;
+}
+
 /** Jacinto: espiga cônica de florzinhas sobre duas folhas largas (a cor da flor vem da fileira). */
 export function bulbParts(): Part[] {
   const spike = (r: number, h: number, y: number) => ({ geo: new THREE.ConeGeometry(r, h, 5, 1, true).translate(0, y + h / 2, 0), color: '#fff', tint: 1, grad: [0.8, 1.14, 0.03, 0.08] as [number, number, number, number] });
-  // 13 triângulos (a tulipa tem 15): duas folhas, o caule e a espiga em dois cones abertos.
+  // 13 triângulos: duas folhas, o caule e a espiga em dois cones abertos.
   return [
     { geo: tri([-0.005, 0, 0], [0.005, 0, 0], [0.004, 0.034, 0.014]), color: '#4f8a3a' },
     { geo: tri([0, 0, -0.005], [0, 0, 0.005], [-0.014, 0.03, -0.004]), color: '#4f8a3a' },
