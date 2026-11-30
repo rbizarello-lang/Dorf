@@ -115,7 +115,7 @@ Esta rodada parte do #137, que já traz a seção "Segredos das paisagens" no Al
 | --- | --- | --- | --- | --- |
 | J5.1 Pista e "ver no mapa" | O segredo não achado aparece como "?" com uma pista. O achado na partida atual ganha "ver no mapa". O menu de temas mostra "2 de 5". | M | Pista que entrega tudo: uma frase, sem números. | Almanaque antes e depois de um segredo |
 | J5.2 Descoberta causada | Os segredos que hoje dependem de contagem (a Esfinge na 38ª peça, a milésima peça) passam a nascer de algo que o jogador monta: um grupo, uma vizinhança, uma forma. Um por tema, cosmético, com vestígio que fica no mapa. | G por tema | Cada tema é um PR. A Holanda fica com a Astra. | Teste de gatilho em `tests/eggs.ts` e captura |
-| J5.3 Sítios com nome | O carimbo do sítio diz o que é e o que rende ao passar o mouse. | P | Pouco. A leitura do carimbo no mar é da frente visual. | Captura com o mouse no carimbo |
+| J5.3 Sítios com nome | **Já existia na `main`** (conferido em 30/11): com o mouse no carimbo, a etiqueta diz "◆ Tesouro: +2 peças". O plano errou ao listar. | Nenhum | A leitura do carimbo no mar segue com a frente visual. | Captura com o mouse no carimbo |
 
 ### Para as outras frentes
 

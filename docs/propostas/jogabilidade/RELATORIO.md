@@ -100,3 +100,12 @@ O que saiu diferente do plano:
 Limites conhecidos: se a partida acabar, for retomada pelo desfazer, a página for recarregada e ela acabar de novo, a comparação passa a ser com ela mesma (o histórico de antes só vive na página aberta). A marca de uma partida desfeita depois do fim continua guardada.
 
 Conferido no navegador por software. Marcas: três partidas rápidas seguidas, jogadas pelo fantasma e pelo clique. A primeira mostrou "Primeiras marcas em Partida rápida"; a segunda, três marcas batidas, e a mesma linha depois de desfazer a última jogada e acabar de novo; a terceira, com o histórico rebaixado à mão, "Novo recorde!" e as marcas batidas. Desafio: as datas 28, 29 e 30/11 pelo `?seed=`, com a IA pondo as peças sem animação (`__autoUntil`) e o fim pelo caminho de sempre. O placar mostrou 2 e depois 3 dias seguidos, o calendário encheu os três dias, a marca do "Onde encaixa" voltou depois de recarregar a página no meio da partida e saiu no texto copiado, e o cartão do modo mostrou "Hoje: 7.225 pontos · 3 dias seguidos". A partida inteira do desafio jogada com animação leva mais de 20 minutos por software, por isso o atalho.
+
+## J5.3: já existia
+
+O plano pedia que o carimbo do sítio dissesse o que é e o que rende ao passar o mouse. Conferi antes de escrever código: com o mouse no carimbo, longe da ilha, a etiqueta já diz "◆ Tesouro: +2 peças" (ou "◉ Mirante: +20 pontos · próximas peças à vista por 10 jogadas"). O item saiu do plano sem mudança no jogo. O que continua valendo é o achado passado à frente visual: sobre o mar o carimbo é um traço cinza, difícil de notar antes de o mouse chegar nele.
+
+## O que falta e do que depende
+
+- **Rodada 6 (J4.6 Almanaque com abas e J5.1 pista e "ver no mapa"):** espera o merge do #137, que cria a seção "Segredos das paisagens" no Almanaque. Fazer as abas antes dele daria conflito no mesmo trecho do `main.ts`.
+- **Rodada 7 (J4.1 caderno de campo e J5.2 descoberta causada, tema a tema):** vem depois da 6, porque o caderno mora numa aba do Almanaque e os segredos novos usam a pista da J5.1.
