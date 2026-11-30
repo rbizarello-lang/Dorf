@@ -171,6 +171,12 @@ export interface BuildOpts {
    * recebe 0 e não desenha nada ali): ela põe a soleira de pedra, a espuma e a névoa, uma corredeira completa por borda; a água não muda.
    */
   rapids?: readonly number[];
+  /**
+   * Comporta entre arrozais (`Theme.sluice`): por borda (origem) de plantação encaixada noutra de plantação em outro platô, quantos
+   * níveis a vizinha está abaixo (> 0: esta peça é a de cima, abre a comporta e solta o fio de água) ou acima (< 0: esta peça recebe a
+   * água na aba). 0 = nada. Sai só dos dois níveis: a emenda casa em qualquer ordem.
+   */
+  sluice?: readonly number[];
   /** 1 = densidade total de plantas e capim; menor em qualidade baixa. */
   detail: number;
   /** Interações nas bordas (setor na orientação de origem). */
@@ -3001,6 +3007,53 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  // --- Comporta entre arrozais (Theme.sluice): a aba da emenda de cima ganha uma taipa com a comporta aberta no meio e um canal até
+  // a borda; as abas dos dois lados alagam (lâmina d'água, reflexo do céu). O fio de água e a espuma vão com a cachoeira, mais abaixo.
+  // Sem sorteio: forma e cor dependem só da borda, do nível e do tema (as duas peças desenham a sua metade em qualquer ordem).
+  const sluiceTheme = theme.sluice;
+  const sluiceY: number[] = [];
+  if (sluiceTheme && opts.sluice) {
+    const c0 = theme.crops[0];
+    const bed = tc(sluiceTheme.glaze ?? c0.soil).clone().multiplyScalar(0.85);
+    const post = tc(sluiceTheme.colors[0]), board = tc(sluiceTheme.colors[1]);
+    // Taipa de terra com capim por cima (a cor do prado do tema puxada para a terra do arrozal), e o flanco de terra escura.
+    const earth = paddyEarth(theme, c0), earthDark = shade(tc(theme.side).clone().lerp(earth, 0.4), 0.9);
+    const dike = tc(theme.ground[T.Grass]).clone().lerp(earth, 0.35);
+    // As abas são decalques (sobem com as Encostas no fim); a lâmina não. Ela fica plana, como a água de um arrozal: na altura do
+    // chão um pouco para dentro da aba, represada na borda pela taipa (mais alta que ela); onde a encosta sobe acima da lâmina, o
+    // chão a esconde e a margem do espelho vira a curva de nível. `sluiceY` guarda a altura para o fio de água e a espuma.
+    const lift = (x: number, z: number) => (hill ? hill.at(x, z) : 0);
+    for (let i = 0; i < 6; i++) {
+      const d = opts.sluice[i];
+      if (!d || edges[i] !== T.Field) continue;
+      const ang = Math.PI / 6 + (Math.PI / 3) * i;
+      const nx = Math.cos(ang), nz = Math.sin(ang), tx = -nz, tz = nx;
+      const at = (t: number, dd: number): V2 => [nx * dd + tx * t, nz * dd + tz * t];
+      const ring: V2[] = [];
+      for (let j = 0; j <= ABA_N; j++) {
+        const th = (j / ABA_N) * Math.PI;
+        ring.push(at(ABA_A * Math.cos(th) * 0.94, INR - ABA_D * 0.94 * Math.sin(th)));
+      }
+      const DT = INR - 0.016;
+      const wl = ABA_H + 0.003 + Math.max(lift(...at(0, INR - 0.05)), lift(...at(-0.1, DT)), lift(...at(0.1, DT)));
+      sluiceY[i] = wl;
+      pad?.fan(ring.concat([at(-ABA_A * 0.94, INR - 0.004), at(ABA_A * 0.94, INR - 0.004)]), wl, bed, 0.014);
+      // Taipa: mureta de terra ao longo da borda, um dedo acima da água (as Encostas somam o chão a cada vértice dela), aberta no meio:
+      // em cima para a comporta, embaixo para o fio de água que chega.
+      const top = wl + 0.006 - lift(...at(0, DT));
+      const gap = d > 0 ? 0.042 : 0.05;
+      for (const sg of [-1, 1]) beam(g, at(sg * gap, DT), at(sg * ABA_A * 0.96, DT), 0.0065, 0, top, dike, earthDark);
+      if (d < 0) continue;
+      // Comporta: dois postes, a travessa de cima e a prancha levantada (a água passa por baixo dela).
+      const base = top - 0.006;
+      for (const sg of [-1, 1]) beam(g, at(sg * 0.036, DT - 0.007), at(sg * 0.036, DT + 0.007), 0.0055, 0, base + 0.058, post, shade(post, 0.6));
+      beam(g, at(-0.044, DT), at(0.044, DT), 0.0055, base + 0.05, base + 0.058, post, shade(post, 0.6));
+      beam(g, at(-0.03, DT), at(0.03, DT), 0.0035, base + 0.022, base + 0.042, board, shade(board, 0.6));
+      // Canal: a água da aba corre pela abertura até a borda, onde cai.
+      pad?.fan([at(-0.022, INR - 0.1), at(0.022, INR - 0.1), at(0.022, INR), at(-0.022, INR)], wl + 0.0004, bed, 0.01);
+    }
+  }
+
   // Chão de mata sob cada árvore: terra escura que assenta a copa no chão (Dorfromantik).
   if (trees.length) {
     const floor = tc(theme.ground[T.Forest]).clone().lerp(tc(theme.trunk), 0.35).multiplyScalar(0.62);
@@ -3396,6 +3449,65 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       for (let k = 0; k < 3; k++) {
         const [x, z] = at(0.05 + rr() * 0.1, (k - 1) * Wf * 0.62 + (rr() - 0.5) * 0.02);
         D('rock', x, WATER_Y - 0.012, z, rr() * 6, randRange(rr, 0.9, 1.4), vary(rr, rockR, 0.1));
+      }
+    }
+  }
+
+  // --- Comporta entre arrozais (Theme.sluice), a água: na peça de cima, um fio de água sai da comporta e desce o paredão até a aba da
+  // peça de baixo (o mesmo material da cachoeira, bem estreito); na de baixo, a espuma no pé, onde a água chega à aba alagada.
+  if (theme.sluice && opts.sluice) {
+    const HW = 0.02, COLS_S = 3;
+    for (let i = 0; i < 6; i++) {
+      const d = opts.sluice[i];
+      if (!d || edges[i] !== T.Field) continue;
+      const ang = Math.PI / 6 + (Math.PI / 3) * i;
+      const nx = Math.cos(ang), nz = Math.sin(ang), tx = -nz, tz = nx;
+      const mx = nx * INR, mz = nz * INR;
+      const seedF = ((seed >>> 0) % 997) / 997 + i * 0.13;
+      // A mesma altura da lâmina da aba (bloco da comporta, acima).
+      const wl = sluiceY[i] ?? ABA_H + 0.003;
+      if (d > 0) {
+        const drop = d * LEVEL_STEP, y0 = wl + 0.0006;
+        const rows = [-0.012, 0, 0.012, 0.024, 0.036, 0.05, 0.062, FALL_D].map((o) => {
+          const f = Math.max(0, o) / FALL_D;
+          const slope = (-drop * 2 * Math.max(0, o)) / (FALL_D * FALL_D);
+          const nl = Math.hypot(slope, 1);
+          return { o, y: y0 - drop * f * f, no: -slope / nl, ny: 1 / nl, v: f * f, half: HW * (1 + 0.5 * f) };
+        });
+        const vert = (r: (typeof rows)[number], j: number) => {
+          const sj = (j / COLS_S * 2 - 1) * r.half;
+          return { p: [mx + nx * r.o + tx * sj, r.y, mz + nz * r.o + tz * sj] as V3, n: [nx * r.no, r.ny, nz * r.no] as V3, d: [r.v, sj, seedF, 1] };
+        };
+        for (let k = 0; k + 1 < rows.length; k++) {
+          for (let j = 0; j < COLS_S; j++) {
+            const a = vert(rows[k], j), b = vert(rows[k], j + 1), c2 = vert(rows[k + 1], j), d2 = vert(rows[k + 1], j + 1);
+            for (const tri of [[a, c2, b], [b, c2, d2]]) {
+              let [p0, p1, p2] = tri;
+              const ux = p1.p[0] - p0.p[0], uy = p1.p[1] - p0.p[1], uz = p1.p[2] - p0.p[2];
+              const vx = p2.p[0] - p0.p[0], vy = p2.p[1] - p0.p[1], vz = p2.p[2] - p0.p[2];
+              const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+              if (cx * p0.n[0] + cy * p0.n[1] + cz * p0.n[2] < 0) [p1, p2] = [p2, p1];
+              for (const q of [p0, p1, p2]) {
+                fallPos.push(...q.p);
+                fallNrm.push(...q.n);
+                fallDat.push(...q.d);
+              }
+            }
+          }
+        }
+      } else {
+        // Espuma no pé do paredão, sobre a aba alagada desta peça (o material recorta a linha de impacto e o rastro).
+        const W = 0.045;
+        const q = [[0, -W], [0, W], [0.12, -W], [0.12, W]].map(([b, sj]) => {
+          const k = 1 - b / INR;
+          return { p: [mx * k + tx * sj, wl + 0.0008, mz * k + tz * sj] as V3, d: [b, sj, W, seedF] };
+        });
+        for (const [a, b, c2] of [[q[0], q[2], q[1]], [q[1], q[2], q[3]]]) {
+          for (const v of [a, b, c2]) {
+            foamPos.push(...v.p);
+            foamDat.push(...v.d);
+          }
+        }
       }
     }
   }

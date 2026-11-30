@@ -2325,7 +2325,7 @@ function start(data: unknown) {
   // ?step=rail ou ?step=water.1 (a i-ésima borda entre níveis): centraliza na rampa ou na cachoeira.
   if (params.has('step')) {
     const [k, i] = (params.get('step') ?? '').split('.');
-    (window as unknown as { __step: (kind: string, i: number) => unknown }).__step(k === 'water' ? 'water' : 'rail', Number(i) || 0);
+    (window as unknown as { __step: (kind: string, i: number) => unknown }).__step(k === 'water' || k === 'field' ? k : 'rail', Number(i) || 0);
   }
   // ?at=3,-3: centraliza na casa (q, r) (capturas de uma peça específica; combine com ?zoom=).
   if (params.has('at')) {
@@ -2613,14 +2613,15 @@ function start(data: unknown) {
   return b.yaw;
 };
 // Relevo: centraliza na i-ésima borda de estrada (`rail`) ou de rio (`water`) entre níveis diferentes (a rampa ou a cachoeira),
-// vista da peça alta; devolve { q, r, edge, de, para } ou null (capturas).
-(window as unknown as { __step: (kind?: 'rail' | 'water', i?: number, zoom?: number) => unknown }).__step = (kind = 'rail', i = 0, zoom) => {
-  const terr = kind === 'water' ? T.Water : T.Rail;
+// ou de arrozal encaixado em arrozal (`field`: a comporta, `Theme.sluice`), vista da peça alta; devolve { q, r, edge, de, para } ou null.
+(window as unknown as { __step: (kind?: 'rail' | 'water' | 'field', i?: number, zoom?: number) => unknown }).__step = (kind = 'rail', i = 0, zoom) => {
+  const terr = kind === 'water' ? T.Water : kind === 'field' ? T.Field : T.Rail;
   const hits: { q: number; r: number; edge: number; de: number; para: number }[] = [];
   for (const p of game.board.list) {
     const own = world.levelOf(p.q, p.r);
     for (let e = 0; e < 6; e++) {
       if (p.edges[e] !== terr) continue;
+      if (kind === 'field' && game.board.get(p.q + DIRS[e][0], p.r + DIRS[e][1])?.edges[(e + 3) % 6] !== T.Field) continue;
       const n = world.levelOf(p.q + DIRS[e][0], p.r + DIRS[e][1]);
       if (own > n) hits.push({ q: p.q, r: p.r, edge: e, de: own, para: n });
     }

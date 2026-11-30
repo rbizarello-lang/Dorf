@@ -83,6 +83,8 @@ export const oriental: Theme = {
   // Arrozais em curvas de nível do Sudeste Asiático: a parcela inteira vira 2 ou 3 patamares largos, com mureta fina de terra
   // na frente de cada um e uma lâmina d'água rasa que reflete o céu (o chá sobe os mesmos degraus, sem água).
   terraces: { levels: 3, rise: 1.3, contour: true, flooded: true },
+  // Onde dois arrozais se encontram em platôs diferentes, a taipa de cima abre uma comporta e a água desce ao de baixo.
+  sluice: { colors: ['#5a4232', '#8a6a4a'] },
   grass: ['#93b080', '#a0c08e', '#86a874'],
   bush: ['#5f8f5a', '#4f6f52', '#f4a3c0'],
   flowers: ['#fbf6ee', '#f3c9d2', '#c9b6e0', '#f0b6c4'],
@@ -117,6 +119,16 @@ export const oriental: Theme = {
       note: 'Num lago do jardim, uma carpa dourada salta e promete boa sorte.',
       when: [{ kind: 'bordas', terrain: T.Grass, min: 4 }, { kind: 'sorte', chance: 0.18 }],
       effect: [{ kind: 'kit', kit: 'lago-carpa', scale: 1.3 }, { kind: 'som', sound: 'brilho' }],
+    },
+    {
+      id: 'agua-no-arrozal',
+      name: 'A água encontra o arrozal',
+      note: 'A comporta se abre: a água desce do arrozal de cima e o de baixo espelha o céu.',
+      // O encaixe de arrozal entre dois platôs. A comporta, o fio de água e a onda valem para todo encaixe assim (`Theme.sluice`);
+      // o ovo só dá o aviso e o som, na primeira vez.
+      when: [{ kind: 'degrau', terrain: T.Field }],
+      once: true,
+      effect: [{ kind: 'som', sound: 'brilho' }],
     },
     {
       id: 'gato-da-sorte',
