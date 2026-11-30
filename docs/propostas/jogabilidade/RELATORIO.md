@@ -19,3 +19,5 @@ O Roger aprovou o plano em 30/11. A rodada 2 são os três itens pequenos da J2,
 Nada muda em regra, pontuação, replay ou save. O texto das missões, o aviso e a conta da seta ficam em `src/ui/questText.ts`, puro, com o teste `tests/hud-text.ts` no `npm test`.
 
 Conferido com `npm run check` e no navegador (WebGL2 por software), jogando pelo mouse e lendo o DOM. Não foi conferido em GPU de verdade nem no toque.
+
+![Rodada 2: o cartão com a missão mais perto de terminar, as setas das sugestões fora da janela (antes e depois de clicar na 1ª) e o contador da última peça](j2.jpg)
