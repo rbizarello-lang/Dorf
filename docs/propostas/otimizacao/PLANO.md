@@ -167,3 +167,18 @@ O projeto nunca teve um número de quadros numa placa de verdade (está como pen
 2. No celular, o mesmo endereço.
 
 Com o tempo de GPU e de JS por nível dá para ordenar o O6 ao O10 com fatos e saber se o gargalo no celular é vértice, pixel ou memória.
+
+## 8. Andamento (depois do "Aprovo o plano", 30 de novembro)
+
+Medidas na `main` 6599239 (com o relevo suave da D59, que já tinha baixado o chão de 77 MB para 64 MB), 300 peças, Alta, WebGL2 por software, Holanda semente 42.
+
+| Item | O que entrou | Antes | Depois | Como conferi |
+|---|---|---|---|---|
+| O1 | Chão dos blocos com vértices soldados e índice, cor e pesos em 16 bits, crescimento de 1,5× (`src/render/groundMesh.ts`, `Chunk` em `world.ts`); a peça viva usa o mesmo formato | memória JS 147,5 MB (0,49 MB por peça); chão 64,3 MB | 102,8 MB (0,34 MB por peça); chão 19,2 MB. A GPU guarda a mesma economia | `npm run compare` na Baixa e na Alta contra a base, com uma rodada base × base de controle: diferença igual ao ruído das duas rodadas da base; `npm run scene` com os 17 casos iguais à reconstrução; `tests/ground-mesh.ts` novo; os 7 temas e os modos Relevo e Terra sem erro e sem corte |
+| O4 | Orçamentos no smoke (`BUDGET` em `scripts/smoke.mjs`, caso de 61 peças na Alta): 156 programas de shader, 140 draw calls, 329 mil triângulos, 15,9 mil instâncias, 1.106 triângulos e 61,5 KB de chão por peça, 62 MB de memória | sem teto | falha acima do teto (medida + 15%) | duas rodadas com os mesmos números |
+| O5 | `tests/logic.ts` reparte as partidas em até 4 processos e soma os totais | `npm test` 2 min 05 s | 1 min 20 s | saída idêntica à de antes com 1 e com 4 processos, contadores iguais |
+| O2 (parte) | Tela de abertura em HTML e CSS (`#boot`), que cobre o HUD vazio até o 2º quadro do mapa | HUD vazio sobre fundo liso enquanto os shaders compilam | marca, emblema girando e "Preparando o mapa…" | abre e some sem erro; sai também se o renderizador falhar |
+
+Um achado do O1: a cor de vértice do chão passa de 1 em alguns pontos de propósito (o borbulho da nascente do Relevo é branco × 1,25). Por isso os 16 bits guardam a cor dividida por 4 e o material multiplica de volta; o smoke falha se algum valor for cortado.
+
+Falta do "Agora": a compilação antecipada do O2 e o O3 (menos programas de shader). O O6 ao O10 seguem esperando o `#bench` numa GPU real (seção 7).
