@@ -69,12 +69,13 @@ const cases = [
 
 // Orçamentos de desempenho (O4, docs/propostas/otimizacao/PLANO.md): o que se conta sem GPU e não depende da máquina, no caso
 // `buffers-de-vertice` (61 peças, Holanda, semente 7, Alta, Zen com a Paisagem viva, WebGL2, janela de 960×600). Cada linha é
-// [medida de quando o teto foi posto, teto]; o teto é a medida com 15% de folga (25% na memória, que o navegador arredonda; 9% nos
-// programas de shader, que o plano quer baixar). Medidas de 2026-11-30, iguais em duas rodadas seguidas.
+// [medida de quando o teto foi posto, teto]; o teto é a medida com 15% de folga (25% na memória, que o navegador arredonda).
+// Medidas de 2026-11-30, iguais em duas rodadas seguidas. Os programas de shader eram 156 antes de as matrizes de instância irem
+// por atributo (`instancesAsAttributes` em gpu.ts): se voltarem a crescer com o número de lotes, é isso que deixou de valer.
 // Estourou? Se a mudança justifica o custo (regra dos ~10% do AGENTS.md), suba o teto e a medida aqui e explique no commit;
 // se não, é a regressão que este teste existe para pegar. `cortes` é exato: cor ou peso do chão fora da faixa dos 16 bits (`groundMesh.ts`).
 const BUDGET = {
-  'programas de shader': [156, 170],
+  'programas de shader': [53, 61],
   'draw calls': [140, 160],
   'triângulos desenhados': [328934, 378000],
   'instâncias': [15920, 18300],
