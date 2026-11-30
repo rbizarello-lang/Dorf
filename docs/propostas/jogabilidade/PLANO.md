@@ -6,10 +6,10 @@
 
 O jogo se joga bem e não dá erro. O que atrapalha é a primeira partida, que fala demais antes da primeira peça, a câmera, que não acompanha a ilha, e a jogada, que conta pouco do que rendeu. Depois de poucas partidas não sobra o que liberar.
 
-O plano tem cinco rodadas, e a primeira já está pronta em PR rascunho.
+O plano tem cinco rodadas. O Roger o aprovou em 30/11, e a J1 e a J2 estão prontas no PR #147 (o que mudou em relação ao plano está no [relatório](RELATORIO.md)).
 
 1. **Começar jogando (J1, pronta, e J3).** A primeira visita abre no tabuleiro, o recorde e o desfazer param de enganar, a câmera ganha a tecla C e o placar final reabre. A J3 leva a ajuda do texto para o mapa.
-2. **Fazer cada jogada contar o que rendeu (J2).** Etiqueta com a origem dos pontos, missão com progresso, câmera que acompanha a ilha e avisos que não se perdem.
+2. **Fazer cada jogada contar o que rendeu (J2, pronta).** Etiqueta com a origem dos pontos, missão com progresso, câmera que acompanha a ilha e avisos que não se perdem.
 3. **Dar motivo para voltar (J4 e J5).** Um caderno de campo por paisagem, marcas pessoais, sequência do Desafio do dia e segredos que nascem do que a pessoa monta, sobre o #137.
 
 Nenhum item muda regra, pontuação ou replay. O que achei de regras, de visual e de otimização está no fim do plano, para as outras frentes.
