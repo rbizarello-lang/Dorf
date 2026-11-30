@@ -7,7 +7,7 @@ import type { WaterState } from '../core/water';
 import type { PatchView, TerraView } from '../core/terra';
 import { EggTracker, phaseOfTod, type EggSpec } from '../core/eggs';
 import { DIRS, edgeMid, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
-import { boardHill, handHill, hillSignature, logicLevels } from '../core/hills';
+import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
 import { NO_STAGES, livingStages, previewStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { developBuild } from './livingBuild';
 import { levelAt, tileProfile, worldHeights } from '../core/relief';
@@ -1652,6 +1652,12 @@ export class World {
     return this.pieceRelief && this.hillsOn;
   }
 
+  /**
+   * Relevo suave (D59, `softHill`): o chão é um campo só por cima do tabuleiro, com planícies e transições pela média das vizinhas.
+   * Ligado por padrão; `?relevo=base` volta às Encostas de antes (almofada por peça e platôs com paredão), para comparar capturas.
+   */
+  reliefSoft = true;
+
   /** Altura do chão da casa (q, r) no mundo. */
   heightOf(q: number, r: number): number {
     return this.reliefMax && !this.flatDraw ? this.levelOf(q, r) * LEVEL_STEP : 0;
@@ -1744,8 +1750,9 @@ export class World {
    */
   private hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids'> {
     if (!this.hillsOn || !board) return {};
-    const hand = handHill(def, logicLevels(board, def));
-    const hill = at ? boardHill(board, at.q, at.r, def, at.rot, this.reliefMax && !this.pieceRelief ? (q, r) => this.levelOf(q, r, board) : undefined) : hand;
+    const seedLevel = this.reliefMax && !this.pieceRelief ? (q: number, r: number) => this.levelOf(q, r, board) : undefined;
+    const hand = this.reliefSoft ? softHill(board, def) : handHill(def, logicLevels(board, def));
+    const hill = !at ? hand : this.reliefSoft ? softHill(board, def, at, seedLevel, LEVEL_STEP) : boardHill(board, at.q, at.r, def, at.rot, seedLevel);
     if (!this.flatDraw) return { hill, hand };
     // Relevo e Terra: costa da base nas bordas abertas (a vizinha ainda não veio) e corredeira onde a água pontuada desce de nível
     // para a vizinha. A corredeira é desenhada pela peça ALTA da borda (soleira, espuma e a névoa da queda), seja ela a mais nova ou a

@@ -24,6 +24,7 @@ import './village-terraces';
 import './foundations';
 import './village-access';
 import './inner-bays';
+import './soft-hills';
 
 const N = Number(process.argv[2] ?? 12);
 let failed = 0;

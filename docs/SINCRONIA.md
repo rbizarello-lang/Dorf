@@ -38,6 +38,7 @@ O Roger pediu que os dois agentes trabalhem em sincronia no mesmo repositório. 
 | D54 Enquadramento automático sem a pilha cobrir a ilha e sombra de contato no pé das peças (P3.7 e P3.3 da avaliação autônoma) | Claude | `dorf/d54-enquadramento` | na `main` (#134, `eb39a2b`), [relatório](propostas/d54/RELATORIO.md) |
 | D55 Segunda avaliação autônoma do jogo | Claude | `dorf/d55-avaliacao-2` | revisada pelo Dorf; vira as etapas D56 em diante. [Avaliação](propostas/avaliacao-2/AVALIACAO.md) |
 | D58 Pesquisa de visual estonteante: ferramentas, técnicas, plano priorizado V1 a V12 e luz de diorama como padrão (`?luz=base` volta à antiga; `?valor`, `?calcada`) | Claude | `claude/project-thread-4al0s7` | PR em rascunho, aguarda o Roger. [Plano](propostas/visual/PLANO.md), [relatório](propostas/visual/RELATORIO.md) |
+| D59 Relevo suave: planícies e transições pela média das vizinhas, terra em encosta entre platôs e escarpa só no rio (`?relevo=base` volta ao de antes) | Claude | `claude/project-thread-mibbaz` | PR em rascunho, [relatório](propostas/d59/RELATORIO.md) |
 | Plano de otimização (memória, triângulos, carregamento, testes) e primeiros ganhos sem efeito visual: `npm test` em paralelo, patamares compactos, água guardada na IA do Relevo | Claude | `claude/project-thread-ki8w3q` | PR em rascunho, aguarda o Roger. [Plano](propostas/otimizacao/PLANO.md), [relatório](propostas/otimizacao/RELATORIO.md) |
 
 ## Coordenação
