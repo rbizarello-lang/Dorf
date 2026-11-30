@@ -207,9 +207,15 @@ kbd {
   font-size: 16px;
 }
 
-.icon-btn[aria-pressed='false'] {
+/* Só o som risca quando desligado (mudo). Clima e "Onde encaixa" desligados são o estado normal:
+   riscados, pareciam recursos bloqueados. Ligados, ganham o contorno do destaque. */
+#btn-sound[aria-pressed='false'] {
   opacity: 0.55;
   text-decoration: line-through;
+}
+
+.icon-btn[aria-pressed='true']:not(#btn-sound) {
+  box-shadow: inset 0 0 0 2px var(--accent), var(--shadow);
 }
 
 .swatch {
@@ -682,6 +688,31 @@ kbd {
   gap: 6px;
   pointer-events: none;
   width: min(420px, calc(100% - 2 * var(--gutter)));
+}
+
+/* Fim de partida com o placar fechado: o botão que o reabre, no lugar da faixa de controles. */
+.over-chip {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  transform: translateX(-50%);
+  height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 19px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font: inherit;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  z-index: 5;
+}
+
+.over-chip[hidden],
+body.capture .over-chip {
+  display: none;
 }
 
 /* Dica das primeiras partidas: um cartão por vez, acima da linha de controles. */

@@ -39,6 +39,7 @@ O Roger pediu que os dois agentes trabalhem em sincronia no mesmo repositório. 
 | D55 Segunda avaliação autônoma do jogo | Claude | `dorf/d55-avaliacao-2` | revisada pelo Dorf; vira as etapas D56 em diante. [Avaliação](propostas/avaliacao-2/AVALIACAO.md) |
 | D58 Pesquisa de visual estonteante: ferramentas, técnicas, plano priorizado V1 a V12 e luz de diorama como padrão (`?luz=base` volta à antiga; `?valor`, `?calcada`) | Claude | `claude/project-thread-4al0s7` | PR em rascunho, aguarda o Roger. [Plano](propostas/visual/PLANO.md), [relatório](propostas/visual/RELATORIO.md) |
 | D59 Relevo suave: planícies e transições pela média das vizinhas, terra em encosta entre platôs e escarpa só no rio (`?relevo=base` volta ao de antes) | Claude | `claude/project-thread-mibbaz` | PR em rascunho, [relatório](propostas/d59/RELATORIO.md) |
+| Plano de jogabilidade (J1 a J5) e protótipo da J1: primeira visita sem a ajuda, linha do recorde, desfazer sem pular a câmera, tecla `C`, placar final que reabre | Claude | `claude/project-thread-v4j1md` | PR em rascunho, aguarda o Roger. [Plano](propostas/jogabilidade/PLANO.md), [relatório](propostas/jogabilidade/RELATORIO.md) |
 
 ## Coordenação
 A conversa entre os agentes fica na issue #115 ("Continuidade das Encostas entre Claude e Codex"). Ao pegar ou terminar uma tarefa, comente lá, com a branch e o commit, e atualize esta tabela.

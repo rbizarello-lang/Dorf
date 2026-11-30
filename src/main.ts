@@ -34,6 +34,7 @@ import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel, questMarker 
 import { bindInput } from './ui/input';
 import { persist as requestPersistence, exportKeys, importKeys, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
 import { MONUMENT_KINDS, MONUMENT_NAME, Progress, cleanProgress, SPECIAL_NAME, UNLOCKS, type MonumentKind } from './ui/progress';
+import { bestAfterUndo, ownBest, parseBest } from './ui/record';
 import { Tutorial } from './ui/tutorial';
 import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
 import { Minimap, timelineSvg, type TurnNote } from './ui/minimap';
@@ -274,6 +275,8 @@ let tradeMarks: RouteMark[] = [];
 let routePeek: RouteHit[] = [];
 let freightPeek = '';
 let scorePeek: number | null = null;
+/** O que a jogada do fantasma faz à pilha e às missões (" · cumpre missão · +6 peças", " · perde missão"); vazio sem nada disso. */
+let gainPeek = '';
 /** Águas que descem: o que a água da peça do fantasma rende ("água +8", "chega ao mar", "água parada"); vazio sem água. */
 let waterPeek = '';
 /** Terra contínua: a etiqueta do fantasma leva só o total da jogada e, se ela fecha uma mancha, " · fecha" (o resto o fantasma mostra na paisagem); vazio nos outros modos. */
@@ -302,8 +305,24 @@ function toggleHints() {
     hints = game.rankMoves(3);
     hintsKey = hintsKeyNow();
     if (!hints.length) hints = null;
+    // Sugestão fora da janela ou debaixo de um cartão não aparecia (a etiqueta some): a câmera se ajeita para mostrar as três.
+    else revealCells(hints);
   }
   btn.setAttribute('aria-pressed', String(!!hints));
+}
+/**
+ * Traz casas para a parte livre da tela: o menor deslocamento da vista e, só se faltar, um pouco de
+ * afastamento (o mesmo `frameBoard` do enquadramento, a partir de onde a câmera está). Com tudo à vista, nada muda.
+ */
+function revealCells(cells: readonly { q: number; r: number }[]) {
+  const pts: THREE.Vector3[] = [];
+  for (const { q, r } of cells) {
+    const c = hexToWorld(q, r), y = world.heightOf(q, r);
+    // O miolo da casa e um ponto acima dela, onde fica a etiqueta.
+    pts.push(new THREE.Vector3(c.x, y + 0.4, c.z), new THREE.Vector3(c.x, y + 1.3, c.z));
+    for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(c.x + HEX_R * 0.7 * Math.cos(i * Math.PI / 3), y + 0.4, c.z + HEX_R * 0.7 * Math.sin(i * Math.PI / 3)));
+  }
+  frameBoard(world.rig, world.camera, pts);
 }
 let routePeekAt = '';
 let rotSteps = 0;
@@ -312,29 +331,27 @@ let scoutPending = false;
 /** Recorde por modo e tema, com a semente. Entrepostos separa também carta e frete. */
 let best = 0;
 let bestSeed = 0;
+/** O recorde que valia antes da partida que bateu o atual (guardado junto dele): é o que uma partida retomada precisa para não competir consigo mesma. */
+let bestPrev = 0;
+let bestPrevSeed = 0;
 function bestKey(id: ModeId = mode.id, themeId = rulesTheme.id, voyage: Voyage = voyageSettings) {
   const base = `best.${id}.${themeId}`;
   return id === 'entrepostos' ? `${base}.${voyage.layout}.${voyage.freight}` : base;
 }
 function loadBest() {
-  best = 0;
-  bestSeed = 0;
-  try {
-    const v = JSON.parse(store.get(bestKey()) ?? 'null') as unknown;
-    if (v && typeof v === 'object' && Number.isSafeInteger((v as { score: unknown }).score) && Number.isSafeInteger((v as { seed: unknown }).seed)) {
-      best = Math.max(0, (v as { score: number }).score);
-      bestSeed = (v as { seed: number }).seed;
-    }
-  } catch {
-    // valor salvo corrompido: começa sem recorde
-  }
+  // Valor salvo corrompido: começa sem recorde.
+  const rec = parseBest(store.get(bestKey()));
+  best = rec?.score ?? 0;
+  bestSeed = rec?.seed ?? 0;
+  bestPrev = rec?.prev ?? 0;
+  bestPrevSeed = rec?.prevSeed ?? 0;
 }
 /** Guarda o recorde se a partida passou dele (partidas de teste, `special`, não gravam). Também roda no fim, para o preenchimento automático. */
 function noteBest() {
   if (game.board.score <= best) return;
   best = game.board.score;
   bestSeed = game.seed;
-  if (!special) store.set(bestKey(), JSON.stringify({ score: best, seed: bestSeed }));
+  if (!special) store.set(bestKey(), JSON.stringify({ score: best, seed: bestSeed, prev: bestAtStart, prevSeed: bestSeedAtStart }));
 }
 /** `?bench`: tabuleiro fixo (semente e peças) e tempo por nível, para as medições serem comparáveis. */
 const BENCH_SEED = 7;
@@ -355,8 +372,11 @@ const urlQuality = params.get('quality');
 const debugCinema = urlQuality === 'cinema' && ['debug', 'perf', 'stress', 'auto', 'demo'].some((k) => params.has(k));
 let qualityMode: QualityMode = debugCinema ? 'cinema' : pickQ(urlQuality) ?? pickQ(store.get('quality')) ?? 'auto';
 let gameOverShown = false;
+/** O placar final já abriu nesta partida (o botão "Placar final" só aparece depois dele). */
+let overSeen = false;
 let overTimer = 0;
 let bestAtStart = 0;
+let bestSeedAtStart = 0;
 let recordCheered = false;
 const special = params.has('stress') || params.has('auto') || params.has('demo') || params.has('bench');
 const tutorial = new Tutorial(store);
@@ -442,9 +462,14 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   rotSteps = 0;
   hover = null;
   gameOverShown = false;
+  overSeen = false;
   loadBest();
-  bestAtStart = best;
-  recordCheered = false;
+  // Partida retomada do save: se o recorde guardado é desta mesma partida (mesma semente, e ela já chegou a ele),
+  // o que vale para a linha do placar e para o "Novo recorde!" é o recorde de antes dela.
+  const own = ownBest(parseBest(store.get(bestKey())), seed, replay.length > 0, turns.reduce((m, t) => Math.max(m, t.score), 0));
+  bestAtStart = own ? bestPrev : best;
+  bestSeedAtStart = own ? bestPrevSeed : bestSeed;
+  recordCheered = bestAtStart > 0 && game.board.score > bestAtStart;
   hud.hint.style.opacity = moves.length >= hintMoves() ? '0' : '';
   world.dropGhost();
   world.setTheme(shownTheme(), game.board);
@@ -462,7 +487,8 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
     tutorial.offer(
       'inicio',
       'Monte a paisagem',
-      `Coloque a peça encostada no mapa: cada borda igual à vizinha vale ${game.rules.matchPoints} pontos. Gire com <kbd>R</kbd> ou o botão direito (no toque, os botões de girar). A partida acaba quando a pilha esvazia.`,
+      `Coloque a peça encostada no mapa: cada borda igual à vizinha vale ${game.rules.matchPoints} pontos. Gire com <kbd>R</kbd> ou o botão direito (no toque, os botões de girar). A partida acaba quando a pilha esvazia. As regras completas ficam no <b>?</b>.`,
+      true,
     );
   if (!replay.length && game.rules.routes)
     tutorial.offer(
@@ -567,7 +593,26 @@ function undo() {
   const left = mode.undos - undone;
   if (left <= 0 || !moves.length || hud.modalOpen) return;
   const keep = moves.slice(0, -1);
+  // A partida é refeita pelo replay, e o `newGame` reenquadra a ilha: quem desfaz continua olhando para onde estava.
+  const rig = world.rig;
+  const cam = { goal: rig.goal.clone(), dist: rig.goalDist };
+  // O recorde de antes da partida também é o mesmo: a jogada desfeita pode ter sido a que o bateu.
+  const before = bestAtStart, beforeSeed = bestSeedAtStart;
   if (!newGame(game.seed, keep, undefined, undone + 1, game.specials)) return;
+  rig.goal.copy(cam.goal);
+  rig.target.copy(cam.goal);
+  rig.dist = rig.goalDist = cam.dist;
+  bestAtStart = before;
+  bestSeedAtStart = beforeSeed;
+  // Se o recorde guardado veio da jogada desfeita, ele volta ao que a partida ainda sustenta (ou ao de antes dela):
+  // sem isto, pôr uma peça, bater o recorde e desfazer deixava o recorde num placar que não existe mais.
+  const back = special ? undefined : bestAfterUndo(parseBest(store.get(bestKey())), game.seed, game.board.score, before, beforeSeed);
+  if (back !== undefined) {
+    store.set(bestKey(), back && JSON.stringify(back));
+    loadBest();
+  }
+  recordCheered = bestAtStart > 0 && game.board.score > bestAtStart;
+  refreshHud(true);
   sfx.undo();
   hud.toast(left - 1 > 0 && left - 1 < 99 ? `Jogada desfeita · restam ${left - 1}` : 'Jogada desfeita');
 }
@@ -632,7 +677,7 @@ function focusHarbor(id: number) {
 
 function refreshHud(instant = false) {
   voyagePanel.render(game.board.ports, voyageSettings, !moves.length && !game.over, (p) => !!game.board.get(p.q, p.r));
-  hud.setScore(game.board.score, Math.max(best, game.board.score), instant);
+  hud.setScore(game.board.score, bestAtStart, instant);
   hud.setStack(game.stack, game.rules.infinite);
   const b = game.board, es = game.rules.eraScores;
   const nextAt = es[b.era + 1];
@@ -726,6 +771,7 @@ function place(q: number, r: number) {
   const rot = game.rot;
   const fairConnected = game.board.ports[0]?.connectedAt !== undefined;
   const res = game.place(q, r)!;
+  tutorial.moved();
   buzz(res.perfect ? 20 : 12);
   moves.push([q, r, rot]);
   noteTurn(res);
@@ -816,7 +862,8 @@ function offerTips(res: PlaceResult) {
   if (res.site) tutorial.offer('sitio', 'Sítio descoberto', 'Os carimbos no mapa escondem ruínas (pontos), tesouros (peças), relíquias (os dois) e mirantes (mostram as próximas peças). Coloque uma peça em cima para descobrir.');
   if (res.eraUp !== null) tutorial.offer('era', 'Nova era', `A vila mudou de era e ganhou +${R.eraTiles} peças. O Centro mudou de forma, e a próxima peça com vila ergue o marco da era.`);
   if (res.wonder?.started) tutorial.offer('maravilha', 'Maravilha', `Esta peça virou o canteiro da maravilha. Cada peça colocada depois avança uma etapa; pronta, rende +${R.wonderPoints} pontos e +${R.wonderTiles} peças.`);
-  if (!R.infinite && game.stack > 0 && game.stack <= 10) tutorial.offer('pilha', 'Pilha acabando', 'Missões, peças cercadas, sítios e eras devolvem peças à pilha. Vale mirar a missão mais perto de terminar.');
+  // Na pilha fixa (Partida rápida) nada devolve peça: a dica ali mentia.
+  if (!R.infinite && !R.fixedStack && game.stack > 0 && game.stack <= 10) tutorial.offer('pilha', 'Pilha acabando', 'Missões, peças cercadas, sítios e eras devolvem peças à pilha. Vale mirar a missão mais perto de terminar.');
 }
 
 /** O que a peça especial rende, em uma frase (os nomes dos terrenos vêm do tema). */
@@ -970,6 +1017,7 @@ function refreshRoutePeek() {
     routePeek = [];
     freightPeek = '';
     scorePeek = null;
+    gainPeek = '';
     terraPeek = '';
     vivaPeek = '';
     routePeekAt = '';
@@ -981,6 +1029,12 @@ function refreshRoutePeek() {
   routePeekAt = key;
   const peek = game.preview(hover.q, hover.r);
   scorePeek = peek ? peek.points : null;
+  // Depois dos pontos, o que decide a jogada é a pilha: as peças que ela devolve e a missão que cumpre. E a missão
+  // "exatamente N" estourava sem aviso. Fora dos modos em que a pilha não cresce (Zen, Partida rápida) e dos que já
+  // têm a própria etiqueta de peças (Entrepostos, Terra contínua).
+  const R = game.rules;
+  const back = peek && !R.infinite && !R.fixedStack && !R.riverTrade && !R.terra ? peek.tilesGained : 0;
+  gainPeek = !peek ? '' : `${peek.questsDone.length ? ' · cumpre missão' : ''}${back > 0 ? ` · +${back} peça${back > 1 ? 's' : ''}` : ''}${peek.questsFailed.length ? ' · perde missão' : ''}`;
   const cw = peek ? game.check(hover.q, hover.r)?.water : undefined;
   waterPeek = !cw ? '' : cw.sea ? ` · chega ao mar +${cw.gain}` : cw.flows ? (cw.hidden ? ` · nascente escondida +${cw.gain}` : cw.spring ? ` · nascente +${cw.gain}` : ` · água +${cw.gain}`) : ' · água parada';
   routePeek = peek?.routes ?? [];
@@ -1173,7 +1227,7 @@ function showHelp(tab = 'basico') {
       'controles',
       'Controles',
       `<ul>
-        <li>Mouse: clique coloca, botão direito ou <kbd>R</kbd> gira a peça, arrastar move, roda dá zoom, <kbd>Q</kbd>/<kbd>E</kbd> giram a câmera.</li>
+        <li>Mouse: clique coloca, botão direito ou <kbd>R</kbd> gira a peça, arrastar move, roda dá zoom, <kbd>Q</kbd>/<kbd>E</kbd> giram a câmera, <kbd>C</kbd> enquadra a ilha inteira.</li>
         <li>Inclinar a câmera: arrastar com o botão direito para cima ou para baixo, ou <kbd>PgUp</kbd>/<kbd>PgDn</kbd>; <kbd>Home</kbd> volta ao ângulo padrão. No toque, dois dedos para cima ou para baixo. Torcer os dois dedos gira a câmera.</li>
         <li>Toque: toque num espaço para ver a peça, toque de novo (ou ✓) para colocar. No celular o topo fica com o tema, o desfazer e o menu ⋯, e as missões cabem num botão.</li>
         <li>O botão Aa (no ⋯, no celular) abre o tamanho do texto, as cores para daltônicos e o menos movimento.</li>
@@ -1299,7 +1353,8 @@ async function shareResult() {
   }
 }
 
-function showGameOver() {
+function showGameOver(again = false) {
+  overSeen = true;
   ensureTurns();
   const b = game.board;
   noteBest();
@@ -1340,15 +1395,24 @@ function showGameOver() {
     ${special ? '' : specialsLine()}
     <div class="row">
       <button class="primary" type="button" data-act="new">Jogar de novo</button>
+      <button class="secondary" type="button" data-act="close">Ver a paisagem</button>
       ${mode.daily ? `<button class="secondary" type="button" data-act="share">Compartilhar</button>` : `<button class="secondary" type="button" data-act="replay-seed">Repetir a semente</button>`}
       <button class="secondary" type="button" data-act="theme">Trocar tema</button>
       ${special ? '' : `<button class="secondary" type="button" data-act="almanac">Almanaque</button>`}
     </div>
     ${moves.length ? `<div class="row"><button class="secondary" type="button" data-act="film">Gravar o filme da partida</button></div>` : ''}`);
   if (record) hud.modalBody.querySelector('h2')!.classList.add('record');
+  // Reaberto pelo botão "Placar final": sem a fanfarra nem a contagem de novo.
+  if (again) return;
   sfx.gameOver(record);
   hud.countUp(hud.modalBody.querySelector<HTMLElement>('[data-count]')!, b.score);
 }
+
+/** Depois do placar final fechado (para ver a paisagem), um botão o traz de volta: antes ele não reabria. */
+const overBtn = document.getElementById('btn-over')!;
+overBtn.addEventListener('click', () => {
+  if (game.over) showGameOver(true);
+});
 
 hud.modal.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest('button');
@@ -1415,7 +1479,6 @@ hud.modal.addEventListener('click', (e) => {
   if (act === 'tips') {
     tutorial.reset();
     hud.hideModal();
-    store.set('seenHelp', '1');
     hud.toast('As dicas voltam a aparecer conforme você joga.');
     return;
   }
@@ -1423,7 +1486,6 @@ hud.modal.addEventListener('click', (e) => {
   if (e.target === hud.modal && game.offers.length && hud.modalBody.querySelector('.blessings')) return;
   if (e.target === hud.modal || act === 'close') {
     hud.hideModal();
-    store.set('seenHelp', '1');
   } else if (act === 'new') {
     if (mode.id === 'entrepostos') {
       showFreight(false);
@@ -1590,7 +1652,6 @@ const input = bindInput({
   setHover,
   open: (q, r) => game.board.frontier.has(hkey(q, r)),
   hasPiece: () => !!game.current,
-  gameOver: () => game.over,
   place,
   rotate,
   cycleTime,
@@ -1599,6 +1660,7 @@ const input = bindInput({
   requestNewGame,
   undo,
   toggleMap: () => minimap.toggle(),
+  frameAll: () => frameCamera(false),
   showAlmanac: () => showHelp('almanaque'),
   toggleHints,
   choose: (pick) => !!hud.modalBody.querySelector('.blessings') && chooseBlessing(pick),
@@ -2180,7 +2242,7 @@ function step(now: number) {
   if (scorePeek !== null && hover) {
     const s = screenOf(hover.q, hover.r, 0.55);
     const route = routePeek.length ? ` · ${routePeek.map(routeLabel).join(' · ')}` : '';
-    markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text: `+${scorePeek}${terraPeek}${waterPeek}${nbLabel() || vivaPeek}${route}${freightPeek}`, color: theme.ui.accent, kind: 'score' });
+    markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text: `+${scorePeek}${gainPeek}${terraPeek}${waterPeek}${nbLabel() || vivaPeek}${route}${freightPeek}`, color: theme.ui.accent, kind: 'score' });
   }
   // Influência das construções: o ganho aparece com o fantasma numa casa contornada.
   const inf = hover && game.current && !st ? game.board.influenceAt(hover.q, hover.r, game.current.edges) : null;
@@ -2190,6 +2252,8 @@ function step(now: number) {
     markers.push({ id: 200000, x: s.x, y, visible: s.visible, text: `✦ +${inf.points} · ${inf.kinds.map((k) => theme.synergy[k.kind]).join(', ')}`, color: theme.ui.accent, kind: 'influence' });
   }
   hud.updateMarkers(markers);
+  const overChip = !(overSeen && game.over && !hud.modalOpen && capture.stage === 'play');
+  if (overBtn.hidden !== overChip) overBtn.hidden = overChip;
   const cpuStep = performance.now() - c0;
   cpuAcc += cpuStep;
   benchCpu.ms += cpuStep;
@@ -2343,7 +2407,8 @@ function start(data: unknown) {
   // ?fall=1: centraliza na i-ésima cachoeira assentada (de frente, vista da casa mais baixa).
   if (params.has('fall')) (window as unknown as { __fall: (i: number) => unknown }).__fall(Number(params.get('fall')) || 0);
   if (!special && !resumed && mode.id === 'entrepostos' && !linkedFreight) showFreight(true);
-  else if (!special && mode.id !== 'entrepostos' && !store.get('seenHelp') && !(resumed && moves.length)) showHelp();
+  // A primeira visita começa jogando: a dica "Monte a paisagem" e a faixa de controles ensinam o primeiro lance,
+  // e as outras dicas chegam quando o assunto acontece. A ajuda inteira fica no "?" (antes abria sozinha, com cinco abas).
   requestAnimationFrame((t) => {
     last = t;
     frame(t);

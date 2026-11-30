@@ -36,7 +36,7 @@ Coloque peças encostadas no mapa. A pilha começa com 50 peças. Cada borda que
 
 Nas primeiras partidas, um cartão curto explica cada coisa na primeira vez que ela acontece (encaixe perfeito, missão, interação, sítio, era, maravilha). A ajuda (`?`) tem abas por assunto e um botão para rever as dicas.
 
-O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Repetir a semente" joga a mesma sequência de peças de novo.
+O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Repetir a semente" joga a mesma sequência de peças de novo. A linha do recorde no placar só aparece quando já existe um recorde de outra partida, e passa a dizer "novo recorde · antes N" quando a partida o supera. "Ver a paisagem" fecha o placar final, e o botão "Placar final" o reabre.
 
 **Estações:** a cada 20 jogadas a paisagem muda — primavera, verão, outono e inverno — e uma interação passa a valer +3: colmeias, moinho, serraria e pasto, nessa ordem. No inverno a neve pousa nas faces de cima e a beira dos rios congela. O Inverno Nórdico fica no inverno, o Terraços do Oriente na primavera e o Egito do Nilo no verão. No Desafio do dia a pontuação da estação gira igual para todos; esses dois temas continuam com a paisagem da estação deles. À noite, as construções têm fogueira e, em alguns temas, a estrada ganha lanternas. O botão de hora também tem a aurora, com sol baixo e rosado.
 
@@ -62,7 +62,7 @@ O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Re
 
 **Bônus de cada tema:** cada época tem uma regra curta, como a Dádiva do Nilo (borda de rio encaixada vale +5) no Egito ou os Moinhos de pôlder (+5 por moinho) na Holanda. Aparece no menu de temas.
 
-**Desfazer:** `U` ou o botão desfaz a última jogada (3 vezes no Clássico).
+**Desfazer:** `U` ou o botão desfaz a última jogada (3 vezes no Clássico). A câmera fica onde estava, e o recorde batido pela jogada desfeita volta ao valor de antes.
 
 **Modos:**
 
@@ -109,11 +109,12 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Mover câmera | arrastar, `WASD` ou setas | arrastar |
 | Zoom | roda do mouse, `+` / `-` | pinça |
 | Girar câmera | `Q` / `E`, ou arrastar com o botão direito | torcer dois dedos |
+| Enquadrar a ilha inteira | `C` | (não tem) |
 | Inclinar câmera (do horizonte à vista de mapa) | arrastar com o botão direito para cima ou para baixo, `PgUp` / `PgDn`; `Home` volta ao ângulo padrão | dois dedos para cima ou para baixo |
 | Amanhecer, dia, hora dourada, entardecer e noite | `L` ou botão ☀ | botão ☀ |
 | Clima passageiro: chuva, neve e sol por 30 s, um depois do outro | botão Clima, ou clique no céu (fora do chão) | botão Clima (no ⋯), ou toque no céu |
 | Som: música e efeitos, só efeitos, mudo | botão Som (cada clique alterna) | botão ♫ |
-| Onde encaixa: as 3 melhores casas da peça, com os pontos e o giro | `O` ou botão "Onde encaixa" (a ajuda já usa `H` e `?`); some ao girar ou colocar | botão no menu ⋯ |
+| Onde encaixa: as 3 melhores casas da peça, com os pontos e o giro; a câmera desliza o mínimo para as três ficarem à vista | `O` ou botão "Onde encaixa" (a ajuda já usa `H` e `?`); some ao girar ou colocar | botão no menu ⋯ |
 | Minimapa | `M` abre ou fecha; clique leva a câmera | o mesmo; começa fechado (também no computador, com a interface mínima) |
 | Almanaque | `I`, ou a aba Almanaque da ajuda | menu ⋯ |
 | Missões | cartão "N missões ›" no canto: abre a lista; clicar numa missão leva a câmera até ela | o mesmo |

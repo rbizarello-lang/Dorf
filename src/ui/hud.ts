@@ -5,6 +5,7 @@ import type { TileDef } from '../core/tiles';
 import { PERIOD_LABEL, PERIOD_ORDER, THEMES, type Theme } from '../themes/themes';
 import { CHARGES, HOUSE_COLORS, METALS, ORDINARIES, bannerSvg, type Banner, type HouseColor } from './banner';
 import { applyFrame } from './frames';
+import { recordLine } from './record';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 
@@ -163,10 +164,13 @@ export class Hud {
     this.markerEls.clear();
   }
 
+  /** `best` é o recorde que a partida encontrou ao começar (0 = ainda não há): ver `recordLine`. */
   setScore(score: number, best: number, instant = false) {
     this.targetScore = score;
     if (instant) this.shownScore = score;
-    this.best.textContent = `recorde ${best.toLocaleString('pt-BR')}`;
+    const text = recordLine(score, best);
+    if (this.best.textContent !== text) this.best.textContent = text;
+    this.best.hidden = !text;
   }
 
   /** Contador de pontos que "rola" até o valor novo. */
