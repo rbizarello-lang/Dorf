@@ -21,3 +21,19 @@ Nada muda em regra, pontuação, replay ou save. O texto das missões, o aviso e
 Conferido com `npm run check` e no navegador (WebGL2 por software), jogando pelo mouse e lendo o DOM. Não foi conferido em GPU de verdade nem no toque.
 
 ![Rodada 2: o cartão com a missão mais perto de terminar, as setas das sugestões fora da janela (antes e depois de clicar na 1ª) e o contador da última peça](j2.jpg)
+
+## Rodada 3, item J2.1: etiqueta do fantasma em duas linhas
+
+A etiqueta do fantasma passou a dizer de onde vêm os pontos e separou o que é paisagem. Em cima: o total, "perfeito" ou a contagem das bordas, as interações e o que já havia (missão, peças, água, rota, frete). Embaixo, em tom menor: as vizinhas que sobem ou crescem. Exemplos lidos numa partida pelo mouse: "+10 · 1 borda" com "1 sobe", "+25 · 2 bordas · 1 interação" com "2 sobem" e "+110 · perfeito · cumpre missão · +6 peças" com "2 sobem".
+
+Diferença para o plano: com o encaixe perfeito a contagem das bordas sai, porque a etiqueta chegava a 388 px de largura e cobria o mapa. Na Terra contínua a linha de cima segue só com o total e "fecha", como antes. A etiqueta cresce para cima, então a ponta dela fica no mesmo lugar.
+
+## Rodada 3, item J2.3: câmera que acompanha a ilha
+
+Depois de cada jogada a câmera desliza o mínimo para a peça que assentou e as casas vazias em volta dela ficarem na parte livre da tela (fora dos cartões e da borda da janela). Ela não muda o zoom, o giro nem a inclinação. Com tudo à vista, não se mexe. De perto, quando a peça e as vizinhas não cabem juntas, vale só a peça.
+
+- **Trégua:** depois de um gesto de câmera (arrastar, roda, giro, teclas, clique no minimapa) ela espera 6 segundos antes de voltar a se mexer sozinha.
+- **Opção:** "Câmera acompanha a ilha" em Aa, ligada por padrão (a recomendação do plano). `?segue=0` desliga para capturas.
+
+Medido no navegador por software, a 1440×860, com o zoom bem fechado e a jogada sempre na casa mais perto da borda: com a opção ligada a câmera deslizou entre 39 e 106 px por jogada; com um gesto colado no clique, 0 px nas 6 jogadas; com `?segue=0`, 0 px nas 6. Não foi sentido em mãos de verdade nem em GPU real: o tempo da trégua é um palpite a calibrar jogando.
+

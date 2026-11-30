@@ -1921,6 +1921,20 @@ html.min-ui .crest {
   border-color: transparent;
   font-weight: 800;
 }
+/* Etiqueta de duas linhas (o fantasma): os pontos em cima e, em tom menor, o que só muda a paisagem. */
+.marker.site.two {
+  height: auto;
+  min-height: 26px;
+  padding: 3px 11px 4px;
+  place-items: center start;
+  line-height: 1.2;
+}
+.marker.site.two small {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
 /* Seta na borda da janela para uma sugestão do "Onde encaixa" que ficou fora da vista: clicar leva a câmera até ela. */
 .marker.edge {
   display: flex;

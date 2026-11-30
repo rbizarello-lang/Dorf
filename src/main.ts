@@ -31,7 +31,7 @@ import { bannerSvg, dress, validBanner, validHouse, type Banner, type HouseColor
 import { Capture, VIDEO_QUALITIES } from './ui/capture';
 import { plural, pluralWord } from './ui/plural';
 import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel } from './ui/hud';
-import { edgeArrow, lastPieceNote, questMarker } from './ui/questText';
+import { edgeArrow, lastPieceNote, peekLines, questMarker } from './ui/questText';
 import { bindInput } from './ui/input';
 import { persist as requestPersistence, exportKeys, importKeys, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
 import { MONUMENT_KINDS, MONUMENT_NAME, Progress, cleanProgress, SPECIAL_NAME, UNLOCKS, type MonumentKind } from './ui/progress';
@@ -41,6 +41,7 @@ import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
 import { Minimap, timelineSvg, type TurnNote } from './ui/minimap';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, voyageHelp, type Voyage } from './ui/voyage';
 import { frameVoyage } from './ui/voyageCamera';
+import { followNow, followWanted } from './ui/follow';
 import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
 import './ui/voyage.css';
@@ -164,7 +165,10 @@ world.onEgg = (egg, sounds, announce) => {
 };
 
 // Minimapa (proposta 16): o clique leva a câmera; M abre e fecha.
-const minimap = new Minimap(document.getElementById('minimap')!, store, (x, z) => world.rig.goal.set(x, 0, z), store.get('minimal') !== '0');
+const minimap = new Minimap(document.getElementById('minimap')!, store, (x, z) => {
+  world.rig.goal.set(x, 0, z);
+  world.rig.manual++;
+}, store.get('minimal') !== '0');
 const voyagePanel = new VoyagePanel(focusHarbor, () => frameCamera(false), () => showFreight(true));
 
 // Cor da casa e brasão (proposta 15): a cor troca o destaque do tema no HUD e no mundo.
@@ -235,6 +239,8 @@ function showA11y() {
       <p>A onda dourada, os voos da câmera, o bando de pássaros e o quique da peça param. O vento e a água continuam.</p>
       <label><input type="checkbox" name="minimal"${a11y.minimal ? ' checked' : ''}> Interface mínima</label>
       <p>Esconde o brasão do placar e começa com o minimapa fechado. O Almanaque fica na tecla <kbd>I</kbd> (e no menu ⋯), o brasão no menu de temas, e o minimapa na tecla <kbd>M</kbd>.</p>
+      <label><input type="checkbox" name="follow"${followOn ? ' checked' : ''}> Câmera acompanha a ilha</label>
+      <p>Depois de cada jogada, a câmera desliza o mínimo para a peça e as casas vazias em volta dela ficarem à vista, sem mudar o zoom. Ela espera alguns segundos depois de você mexer na câmera.</p>
       <label><input type="checkbox" name="viva"${vivaWanted(mode) ? ' checked' : ''}> Paisagem viva</label>
       <p>As casas sobem, a mata adensa e o cultivo ganha celeiro conforme as bordas iguais se encaixam (na Terra contínua, também com as manchas grandes e fechadas). É só a aparência: os pontos não mudam. Vem ligada no Zen e na Terra contínua.</p>
       <label><input type="checkbox" name="questtrace"${a11y.questTrace ? ' checked' : ''}> Mostrar a missão no chão</label>
@@ -254,6 +260,8 @@ function showA11y() {
     store.set('minimal', a11y.minimal ? '1' : '0');
     a11y.questTrace = (form.querySelector('input[name="questtrace"]') as HTMLInputElement).checked;
     store.set('quest-trace', a11y.questTrace ? '1' : '0');
+    followOn = (form.querySelector('input[name="follow"]') as HTMLInputElement).checked;
+    store.set('follow', followOn ? '1' : '0');
     store.set('viva', (form.querySelector('input[name="viva"]') as HTMLInputElement).checked ? '1' : '0');
     world.vivaOn = vivaWanted(mode);
     applyA11y();
@@ -276,6 +284,8 @@ let tradeMarks: RouteMark[] = [];
 let routePeek: RouteHit[] = [];
 let freightPeek = '';
 let scorePeek: number | null = null;
+/** De onde vêm os pontos da jogada do fantasma: bordas que encaixam, encaixe perfeito e interações (zerado na Terra contínua, que não conta bordas). */
+let sourcePeek = { matches: 0, perfect: false, synergies: 0 };
 /** O que a jogada do fantasma faz à pilha e às missões (" · cumpre missão · +6 peças", " · perde missão"); vazio sem nada disso. */
 let gainPeek = '';
 /** Águas que descem: o que a água da peça do fantasma rende ("água +8", "chega ao mar", "água parada"); vazio sem água. */
@@ -315,16 +325,54 @@ function toggleHints() {
  * Traz casas para a parte livre da tela: o menor deslocamento da vista e, só se faltar, um pouco de
  * afastamento (o mesmo `frameBoard` do enquadramento, a partir de onde a câmera está). Com tudo à vista, nada muda.
  */
-function revealCells(cells: readonly { q: number; r: number }[]) {
+function revealCells(cells: readonly { q: number; r: number }[], maxGrow?: number, around: readonly { q: number; r: number }[] = []) {
   const pts: THREE.Vector3[] = [];
+  // `around`: casas de que basta ver o miolo.
+  for (const { q, r } of around) {
+    const c = hexToWorld(q, r);
+    pts.push(new THREE.Vector3(c.x, world.heightOf(q, r) + 0.4, c.z));
+  }
   for (const { q, r } of cells) {
     const c = hexToWorld(q, r), y = world.heightOf(q, r);
     // O miolo da casa e um ponto acima dela, onde fica a etiqueta.
     pts.push(new THREE.Vector3(c.x, y + 0.4, c.z), new THREE.Vector3(c.x, y + 1.3, c.z));
     for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(c.x + HEX_R * 0.7 * Math.cos(i * Math.PI / 3), y + 0.4, c.z + HEX_R * 0.7 * Math.sin(i * Math.PI / 3)));
   }
-  frameBoard(world.rig, world.camera, pts);
+  return frameBoard(world.rig, world.camera, pts, undefined, maxGrow);
 }
+/** A câmera acompanha a ilha (opção em Aa, ligada por padrão; `?segue=0` ou `?segue=1` força). */
+let followOn = params.has('segue') ? params.get('segue') !== '0' : followWanted(store.get('follow'));
+/** Quando quem joga mexeu na câmera pela última vez (`rig.manual` mudou): a trégua conta daqui. */
+let manualAt = -Infinity;
+let manualSeen = 0;
+/** Anota a hora do último gesto de câmera. A cada quadro e antes de decidir se a câmera acompanha (o clique pode chegar antes do quadro seguinte ao gesto). */
+function noteManual(now: number) {
+  if (world.rig.manual === manualSeen) return;
+  manualSeen = world.rig.manual;
+  manualAt = now;
+}
+/**
+ * Depois da jogada, a câmera desliza o mínimo (sem afastar) para a peça que assentou e as casas vazias
+ * em volta dela ficarem na parte livre da tela. Com tudo à vista, nada muda.
+ */
+function followPlaced(p: { q: number; r: number }) {
+  noteManual(performance.now());
+  if (!followNow(followOn, performance.now(), manualAt, capture.stage !== 'play' || capture.take !== null || params.has('demo'))) {
+    followLast = 'tregua';
+    return;
+  }
+  const open = DIRS.map(([dq, dr]) => ({ q: p.q + dq, r: p.r + dr })).filter((c) => game.board.frontier.has(hkey(c.q, c.r)));
+  const before = world.rig.goal.clone();
+  // De perto a peça e as vizinhas não cabem todas: aí vale só a peça (as vizinhas não podem tirá-la da vista).
+  if (revealCells([p], 1, open) > 0) {
+    world.rig.goal.copy(before);
+    revealCells([p], 1);
+  }
+  followLast = before.distanceToSquared(world.rig.goal) > 1e-8 ? 'moveu' : 'parada';
+}
+// Depuração: a opção, os gestos contados e há quanto tempo foi o último (ms; Infinity = nenhum), e se a última jogada moveu a câmera.
+let followLast: 'moveu' | 'parada' | 'tregua' | null = null;
+(window as unknown as { __follow: () => unknown }).__follow = () => ({ on: followOn, manual: world.rig.manual, since: performance.now() - manualAt, last: followLast });
 /** Área em que a etiqueta de uma sugestão aparece inteira (px a tirar de cada lado da janela) e a área, mais para dentro, em que a seta dela fica. */
 const HINT_FREE = { l: 8, t: 64, r: 96, b: 8 };
 const HINT_PAD = { l: 64, t: 92, r: 64, b: 30 };
@@ -785,6 +833,7 @@ function place(q: number, r: number) {
   capture.take?.event({ kind: 'place', q, r, rot });
   world.placeAnimated(res.placed);
   world.updateFrontier(game.board);
+  followPlaced(res.placed);
   rotSteps = 0;
   hud.confirm.hidden = true;
   announce(res, fairConnected);
@@ -1036,6 +1085,7 @@ function refreshRoutePeek() {
   routePeekAt = key;
   const peek = game.preview(hover.q, hover.r);
   scorePeek = peek ? peek.points : null;
+  sourcePeek = peek && !game.rules.terra ? { matches: peek.matches, perfect: peek.perfect, synergies: peek.synergies.length } : { matches: 0, perfect: false, synergies: 0 };
   // Depois dos pontos, o que decide a jogada é a pilha: as peças que ela devolve e a missão que cumpre. E a missão
   // "exatamente N" estourava sem aviso. Fora dos modos em que a pilha não cresce (Zen, Partida rápida) e dos que já
   // têm a própria etiqueta de peças (Entrepostos, Terra contínua).
@@ -2184,6 +2234,7 @@ function step(now: number) {
   tutorial.tick(hud.modalOpen || capture.stage !== 'play' || capture.take !== null);
   const c0 = performance.now();
   input.keyboardCamera(dt);
+  noteManual(now);
   if (params.has('demo')) demoStep(dt);
   if (scoutPending && !hud.modalOpen) {
     scoutPending = false;
@@ -2257,8 +2308,10 @@ function step(now: number) {
   // Prévia: o total da jogada, e a rota quando ela entra na conta.
   if (scorePeek !== null && hover) {
     const s = screenOf(hover.q, hover.r, 0.55);
-    const route = routePeek.length ? ` · ${routePeek.map(routeLabel).join(' · ')}` : '';
-    markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text: `+${scorePeek}${gainPeek}${terraPeek}${waterPeek}${nbLabel() || vivaPeek}${route}${freightPeek}`, color: theme.ui.accent, kind: 'score' });
+    // Em cima, os pontos e de onde vêm; embaixo, em tom menor, o que só muda a paisagem (vizinhas que sobem ou crescem).
+    const bits = (t: string) => t.split(' · ').filter(Boolean);
+    const { text, sub } = peekLines({ points: scorePeek, ...sourcePeek, extras: [...bits(gainPeek), ...bits(terraPeek), ...bits(waterPeek), ...routePeek.map(routeLabel), ...bits(freightPeek)], scenery: bits(nbLabel() || vivaPeek) });
+    markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text, sub, color: theme.ui.accent, kind: 'score' });
   }
   // Influência das construções: o ganho aparece com o fantasma numa casa contornada.
   const inf = hover && game.current && !st ? game.board.influenceAt(hover.q, hover.r, game.current.edges) : null;

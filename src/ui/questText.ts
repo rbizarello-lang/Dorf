@@ -1,5 +1,5 @@
-// Textos curtos das missões (o estandarte no mapa e o cartão fechado), o aviso da última peça e a seta
-// da sugestão que ficou fora da janela. Puro, testado em tests/hud-text.ts.
+// Textos curtos das missões (o estandarte no mapa e o cartão fechado), o aviso da última peça, a etiqueta
+// do fantasma e a seta da sugestão que ficou fora da janela. Puro, testado em tests/hud-text.ts.
 import type { Quest } from '../core/board';
 import type { Theme } from '../themes/types';
 
@@ -65,6 +65,33 @@ export function foldParts(quests: readonly Quest[], theme: Pick<Theme, 'terrainN
 export function lastPieceNote(activeQuest: boolean, fixedStack: boolean) {
   if (fixedStack) return 'Última peça da pilha.';
   return activeQuest ? 'Última peça. Cumprir uma missão devolve peças à pilha.' : 'Última peça. Cercar uma peça com 6 vizinhas encaixadas devolve uma à pilha.';
+}
+
+export interface PeekParts {
+  points: number;
+  /** Bordas que encaixam e se o encaixe é perfeito; 0 e false onde a regra não conta bordas (Terra contínua). */
+  matches: number;
+  perfect: boolean;
+  /** Interações entre bordas diferentes. */
+  synergies: number;
+  /** O que mais muda o placar ou a pilha, já escrito: "cumpre missão", "+6 peças", "chega ao mar +60"... */
+  extras: readonly string[];
+  /** O que só muda a paisagem: "2 sobem", "1 cresce". */
+  scenery: readonly string[];
+}
+
+/**
+ * A etiqueta do fantasma, em duas linhas no máximo: em cima, os pontos e de onde vêm (bordas, perfeito,
+ * interação, missão, peças); embaixo, em tom menor, o que só muda a paisagem. Sem paisagem, uma linha só.
+ */
+export function peekLines(p: PeekParts) {
+  const parts = [`+${p.points}`];
+  // "Perfeito" já diz que todas as bordas vizinhas encaixaram: a contagem só aparece sem ele (a etiqueta cobre o mapa).
+  if (p.perfect) parts.push('perfeito');
+  else if (p.matches > 0) parts.push(p.matches === 1 ? '1 borda' : `${p.matches} bordas`);
+  if (p.synergies > 0) parts.push(p.synergies === 1 ? '1 interação' : `${p.synergies} interações`);
+  parts.push(...p.extras.filter(Boolean));
+  return { text: parts.join(' · '), sub: p.scenery.filter(Boolean).join(' · ') };
 }
 
 export interface Inset { l: number; t: number; r: number; b: number }

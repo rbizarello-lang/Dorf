@@ -1,7 +1,9 @@
 // Textos curtos do HUD (src/ui/questText.ts): o estandarte e o cartão fechado das missões, o aviso da
-// última peça e a seta de borda da sugestão que ficou fora da janela.
+// última peça, a etiqueta do fantasma e a seta de borda da sugestão que ficou fora da janela. E a opção e
+// a trégua da câmera que acompanha a ilha (src/ui/follow.ts).
 import type { Quest } from '../src/core/board';
-import { edgeArrow, foldParts, lastPieceNote, nearestQuest, questLeft, questMarker, questShort } from '../src/ui/questText';
+import { FOLLOW_TRUCE_MS, followNow, followWanted } from '../src/ui/follow';
+import { edgeArrow, foldParts, lastPieceNote, nearestQuest, peekLines, questLeft, questMarker, questShort } from '../src/ui/questText';
 
 let fails = 0;
 const ok = (c: boolean, msg: string) => {
@@ -51,6 +53,22 @@ ok(same(foldParts([quest({ state: 'done' })], theme, false), { text: '0 missões
 // --- última peça
 ok(lastPieceNote(true, false).includes('missão') && lastPieceNote(false, false).includes('6 vizinhas'), 'o aviso lembra de onde vêm mais peças');
 ok(lastPieceNote(true, true) === 'Última peça da pilha.' && lastPieceNote(false, true) === 'Última peça da pilha.', 'na pilha fixa nenhuma peça volta: o aviso não promete');
+
+// --- etiqueta do fantasma
+const peek = { points: 110, matches: 5, perfect: true, synergies: 0, extras: ['cumpre missão', '+6 peças'], scenery: ['2 sobem'] };
+ok(same(peekLines(peek), { text: '+110 · perfeito · cumpre missão · +6 peças', sub: '2 sobem' }), 'em cima, os pontos e de onde vêm; embaixo, a paisagem (o perfeito dispensa a contagem das bordas)');
+ok(peekLines({ ...peek, perfect: false }).text === '+110 · 5 bordas · cumpre missão · +6 peças', 'sem o perfeito, a contagem das bordas');
+ok(same(peekLines({ ...peek, points: 10, matches: 1, perfect: false, extras: [], scenery: [] }), { text: '+10 · 1 borda', sub: '' }), 'uma borda, no singular, e sem segunda linha');
+ok(same(peekLines({ ...peek, points: 0, matches: 0, perfect: false, extras: [], scenery: [] }), { text: '+0', sub: '' }), 'jogada que não rende nada: só o total');
+ok(peekLines({ ...peek, synergies: 1 }).text.includes(' · 1 interação · ') && peekLines({ ...peek, synergies: 2 }).text.includes(' · 2 interações · '), 'interações, singular e plural');
+ok(same(peekLines({ points: 42, matches: 0, perfect: false, synergies: 0, extras: ['fecha', ''], scenery: ['1 sobe', '', '2 crescem'] }), { text: '+42 · fecha', sub: '1 sobe · 2 crescem' }), 'onde a regra não conta bordas (Terra) a linha de cima fica só com o total e os extras; trechos vazios somem');
+ok(!peekLines(peek).text.includes('sobem') && !peekLines(peek).sub.includes('+'), 'paisagem nunca sobe para a linha dos pontos, e ponto nunca desce');
+
+// --- câmera que acompanha a ilha: a opção e a trégua
+ok(followWanted(null) && followWanted('1') && followWanted('x') && !followWanted('0'), 'ligada por padrão: só o valor 0 guardado desliga');
+ok(followNow(true, 10_000, -Infinity), 'ninguém mexeu na câmera: acompanha');
+ok(!followNow(true, 10_000, 10_000 - FOLLOW_TRUCE_MS + 1) && followNow(true, 10_000, 10_000 - FOLLOW_TRUCE_MS), 'trégua: espera o tempo inteiro depois do último gesto');
+ok(!followNow(false, 10_000, -Infinity) && !followNow(true, 10_000, -Infinity, true), 'opção desligada ou jogo ocupado (gravação, foto, IA): não acompanha');
 
 // --- seta de borda
 const W = 1000, H = 600, free = { l: 10, t: 60, r: 90, b: 10 }, pad = { l: 60, t: 90, r: 60, b: 30 };

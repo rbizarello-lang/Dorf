@@ -23,7 +23,7 @@ npm run check      # typecheck + testes + build (o mesmo que a CI roda em cada p
 
 ## Como jogar
 
-Coloque peças encostadas no mapa. A pilha começa com 50 peças. Cada borda que combina com a vizinha vale 10 pontos. **Rio e estrada** precisam continuar: só encostam neles mesmos. Os rios mudam de largura de peça em peça; peças com várias bordas de água vizinhas trazem um lago, e lagos encostados pela boca viram um lago só. Quando a peça encosta em 2 ou mais vizinhas e todas as bordas combinam, o encaixe é **perfeito**. Cercar uma peça com 6 vizinhas encaixadas devolve uma peça à pilha. Com o fantasma sobre uma casa válida, a etiqueta mostra os pontos daquela jogada antes de soltar a peça. A partida acaba quando a pilha esvazia.
+Coloque peças encostadas no mapa. A pilha começa com 50 peças. Cada borda que combina com a vizinha vale 10 pontos. **Rio e estrada** precisam continuar: só encostam neles mesmos. Os rios mudam de largura de peça em peça; peças com várias bordas de água vizinhas trazem um lago, e lagos encostados pela boca viram um lago só. Quando a peça encosta em 2 ou mais vizinhas e todas as bordas combinam, o encaixe é **perfeito**. Cercar uma peça com 6 vizinhas encaixadas devolve uma peça à pilha. Com o fantasma sobre uma casa válida, a etiqueta mostra os pontos daquela jogada antes de soltar a peça e de onde eles vêm ("+110 · perfeito · cumpre missão · +6 peças"); uma segunda linha, menor, diz o que muda só na paisagem ("2 sobem"). A partida acaba quando a pilha esvazia.
 
 **Missões** chegam em algumas peças (marcadas com "!") e dão peças extras:
 
@@ -119,6 +119,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Almanaque | `I`, ou a aba Almanaque da ajuda | menu ⋯ |
 | Missões | cartão no canto com a missão mais perto de terminar ("Mata 5/7") e quantas mais há: abre a lista; clicar numa missão leva a câmera até ela. O estandarte no mapa mostra o progresso | o mesmo |
 | Interface mínima (ligada por padrão) | Aa, "Interface mínima": esconde o brasão do placar, começa com o minimapa fechado e apaga a faixa de dicas depois da 1ª jogada | o mesmo |
+| Câmera que acompanha a ilha (ligada por padrão) | Aa, "Câmera acompanha a ilha": depois de cada jogada a câmera desliza o mínimo para a peça e as casas vazias em volta ficarem à vista, sem mudar o zoom; espera 6 s depois de você mexer na câmera | o mesmo |
 | Ajuda, nova partida, estatísticas | `H`, `N`, `F` | botões no topo |
 | Cor da casa e brasão | menu de temas, seção "Sua casa" | o mesmo |
 | Foto sem a interface | `P` (Espaço pausa, `L` muda a hora, Enter salva, Esc sai) | botão Câmera |
@@ -180,6 +181,7 @@ Na consolidação de 14 para 5 temas, o Jardim Sakura, o Jade Song e o Edo Tranq
 | `?mode=entrepostos&layout=confluencia&freight=madeira` | `layout` escolhe a carta (`confluencia`, `forquilha` ou `enseada`), `freight` escolhe o frete (`direto` ou `madeira`). Os parâmetros também funcionam no hash |
 | `?encostas=0` (ou `#encostas=0`) | desliga as Encostas e volta ao desenho de antes, com o chão plano por peça (serve para comparar capturas) |
 | `?viva=1` / `?viva=0` (ou `#viva=1`) | força a Paisagem viva ligada ou desligada. Sem o parâmetro vale a opção em Aa ("Paisagem viva"); sem opção gravada, vem ligada no Zen e na Terra contínua (e em todos os modos na prévia publicada) e desligada nos outros |
+| `?segue=0` / `?segue=1` | força desligada ou ligada a câmera que acompanha a ilha. Sem o parâmetro vale a opção em Aa ("Câmera acompanha a ilha"), ligada por padrão |
 | `?luz=base` (ou `#luz=base`) | volta à luz de antes da D58, para comparar. A luz padrão é a de diorama: de dia o sol fica atrás e de lado da câmera e pesa mais que o céu; na hora dourada é quente e baixo, com o céu frio; à noite as janelas e os lampiões brilham mais e os telhados pegam luar |
 | `?valor` / `?calcada` (ou no hash) | `valor` mostra a imagem em cinza (conferência de claro e escuro); `calcada` liga o calçamento de pedra no chão das vilas (protótipo) |
 | `?debug` | mostra FPS, draw calls, triângulos e instâncias |

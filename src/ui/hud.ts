@@ -28,6 +28,8 @@ export interface MarkerView {
   dim?: boolean;
   /** Estandarte de missão longe da câmera: fica invisível (some com um fade). */
   far?: boolean;
+  /** Segunda linha de uma etiqueta (`kind`), em tom menor: o que a jogada muda só na paisagem. */
+  sub?: string;
   /** `kind: 'edge'` (seta na borda para o que ficou fora da janela): para onde aponta, em radianos (0 = direita, π/2 = para baixo). */
   angle?: number;
 }
@@ -354,11 +356,19 @@ export class Hud {
         this.markers.appendChild(el);
         this.markerEls.set(m.id, el);
       }
-      if (el.dataset.text !== m.text) {
+      const sub = (m.kind && m.kind !== 'edge' && m.sub) || '';
+      if (el.dataset.text !== m.text || (el.dataset.sub ?? '') !== sub) {
         el.dataset.text = m.text;
+        el.dataset.sub = sub;
         if (m.kind === 'edge') el.replaceChildren(document.createElement('i'), m.text);
-        else if (m.kind) el.textContent = m.text;
-        else {
+        else if (m.kind) {
+          el.classList.toggle('two', !!sub);
+          if (sub) {
+            const small = document.createElement('small');
+            small.textContent = sub;
+            el.replaceChildren(m.text, small);
+          } else el.textContent = m.text;
+        } else {
           // "12/15" não cabe no pano de sempre: o estandarte de texto comprido é mais largo.
           el.classList.toggle('long', m.text.length >= 5);
           // Estandarte: o pano (com a bolinha do terreno) leva o número.
@@ -379,7 +389,8 @@ export class Hud {
         el.style.transform = `translate(${m.x.toFixed(1)}px, ${m.y.toFixed(1)}px) translate(-50%, -50%)`;
         continue;
       }
-      el.style.transform = m.kind ? `translate(${(m.x - 4).toFixed(1)}px, ${(m.y - 44).toFixed(1)}px)` : `translate(${(m.x - 1).toFixed(1)}px, ${(m.y - 64).toFixed(1)}px)${narrow ? ' scale(0.5)' : ' scale(0.62)'}`;
+      // A etiqueta de duas linhas cresce para cima: a ponta de baixo continua no mesmo lugar.
+      el.style.transform = m.kind ? `translate(${(m.x - 4).toFixed(1)}px, ${(m.y - (sub ? 59 : 44)).toFixed(1)}px)` : `translate(${(m.x - 1).toFixed(1)}px, ${(m.y - 64).toFixed(1)}px)${narrow ? ' scale(0.5)' : ' scale(0.62)'}`;
     }
     for (const [id, el] of this.markerEls) {
       if (!alive.has(id)) {
