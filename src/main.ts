@@ -370,6 +370,12 @@ function followPlaced(p: { q: number; r: number }) {
   }
   followLast = before.distanceToSquared(world.rig.goal) > 1e-8 ? 'moveu' : 'parada';
 }
+// Depuração (J2.4): avisos pedidos, mostrados, à vista e na fila, as linhas do cartão que espera o clique e os textos na ordem.
+(window as unknown as { __toasts: (text?: string, kind?: string) => unknown }).__toasts = (text, kind) => {
+  // Com um texto, pede um aviso de teste (`kind` 'notice' = o cartão que espera o clique).
+  if (text) kind === 'notice' ? hud.notice(text) : hud.toast(text, kind === 'good' || kind === 'bad' ? kind : '');
+  return hud.toastStats();
+};
 // Depuração: a opção, os gestos contados e há quanto tempo foi o último (ms; Infinity = nenhum), e se a última jogada moveu a câmera.
 let followLast: 'moveu' | 'parada' | 'tregua' | null = null;
 (window as unknown as { __follow: () => unknown }).__follow = () => ({ on: followOn, manual: world.rig.manual, since: performance.now() - manualAt, last: followLast });
@@ -862,7 +868,7 @@ function place(q: number, r: number) {
     hud.bumpScore('record');
     const w = hexToWorld(res.placed.q, res.placed.r);
     world.flushBirds(w.x, w.z);
-    hud.toast(`Novo recorde! Passou de ${bestAtStart.toLocaleString('pt-BR')} pontos.`, 'good');
+    hud.notice(`Novo recorde! Passou de ${bestAtStart.toLocaleString('pt-BR')} pontos.`);
   }
   if (moves.length >= hintMoves()) hud.hint.style.opacity = '0';
   // A peça na mão conta na pilha: com 1, é a última. O aviso lembra de onde vêm mais peças.
@@ -930,12 +936,12 @@ function specialRule(k: SpecialKind) {
 }
 
 function unlockedToast(k: SpecialKind) {
-  hud.toast(`Peça especial liberada: ${SPECIAL_NAME[k]}! Entra na pilha a partir da próxima partida.`, 'good');
+  hud.notice(`Peça especial liberada: ${SPECIAL_NAME[k]}! Entra na pilha a partir da próxima partida.`);
   sfx.quest();
 }
 
 function monumentToast(k: MonumentKind) {
-  hud.toast(`Monumento na praça do Centro: ${MONUMENT_NAME[k]}.`, 'good');
+  hud.notice(`Monumento na praça do Centro: ${MONUMENT_NAME[k]}.`);
   sfx.quest();
 }
 

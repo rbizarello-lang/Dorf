@@ -120,6 +120,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Missões | cartão no canto com a missão mais perto de terminar ("Mata 5/7") e quantas mais há: abre a lista; clicar numa missão leva a câmera até ela. O estandarte no mapa mostra o progresso | o mesmo |
 | Interface mínima (ligada por padrão) | Aa, "Interface mínima": esconde o brasão do placar, começa com o minimapa fechado e apaga a faixa de dicas depois da 1ª jogada | o mesmo |
 | Câmera que acompanha a ilha (ligada por padrão) | Aa, "Câmera acompanha a ilha": depois de cada jogada a câmera desliza o mínimo para a peça e as casas vazias em volta ficarem à vista, sem mudar o zoom; espera 6 s depois de você mexer na câmera | o mesmo |
+| Avisos | no máximo dois à vista; os outros esperam a vez e nenhum se perde. Peça especial liberada, monumento e recorde ficam num cartão até o clique em "Entendi" | o mesmo |
 | Ajuda, nova partida, estatísticas | `H`, `N`, `F` | botões no topo |
 | Cor da casa e brasão | menu de temas, seção "Sua casa" | o mesmo |
 | Foto sem a interface | `P` (Espaço pausa, `L` muda a hora, Enter salva, Esc sai) | botão Câmera |

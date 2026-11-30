@@ -1,8 +1,9 @@
 // Textos curtos do HUD (src/ui/questText.ts): o estandarte e o cartão fechado das missões, o aviso da
 // última peça, a etiqueta do fantasma e a seta de borda da sugestão que ficou fora da janela. E a opção e
-// a trégua da câmera que acompanha a ilha (src/ui/follow.ts).
+// a trégua da câmera que acompanha a ilha (src/ui/follow.ts) e a fila dos avisos (src/ui/toasts.ts).
 import type { Quest } from '../src/core/board';
 import { FOLLOW_TRUCE_MS, followNow, followWanted } from '../src/ui/follow';
+import { RUSH, ToastQueue, toastMs } from '../src/ui/toasts';
 import { edgeArrow, foldParts, lastPieceNote, nearestQuest, peekLines, questLeft, questMarker, questShort } from '../src/ui/questText';
 
 let fails = 0;
@@ -69,6 +70,46 @@ ok(followWanted(null) && followWanted('1') && followWanted('x') && !followWanted
 ok(followNow(true, 10_000, -Infinity), 'ninguém mexeu na câmera: acompanha');
 ok(!followNow(true, 10_000, 10_000 - FOLLOW_TRUCE_MS + 1) && followNow(true, 10_000, 10_000 - FOLLOW_TRUCE_MS), 'trégua: espera o tempo inteiro depois do último gesto');
 ok(!followNow(false, 10_000, -Infinity) && !followNow(true, 10_000, -Infinity, true), 'opção desligada ou jogo ocupado (gravação, foto, IA): não acompanha');
+
+// --- avisos em fila: nenhum se perde, no máximo dois à vista, em ordem
+{
+  // Relógio falso: `later` guarda o que vence e `run(t)` avança o tempo.
+  let clock = 0;
+  const due: { at: number; fn: () => void }[] = [];
+  const seen: string[] = [], gone: string[] = [], lasted = new Map<string, number>();
+  let peak = 0;
+  const q: ToastQueue<{ id: string; ms: number }> = new ToastQueue(2, {
+    show: (t, ms) => { seen.push(t.id); lasted.set(t.id, ms); peak = Math.max(peak, q.visible); },
+    hide: (t) => gone.push(t.id),
+    later: (fn, ms) => due.push({ at: clock + ms, fn }),
+  });
+  const run = (until: number) => {
+    for (;;) {
+      due.sort((a, b) => a.at - b.at);
+      if (!due.length || due[0].at > until) break;
+      const d = due.shift()!;
+      clock = d.at;
+      d.fn();
+    }
+    clock = until;
+  };
+  for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) q.push({ id, ms: 1000 });
+  ok(same(seen, ['a', 'b']) && q.visible === 2 && q.waiting === 4, 'dois entram na hora, os outros esperam (antes o quarto derrubava o primeiro)');
+  run(999);
+  ok(same(seen, ['a', 'b']) && gone.length === 0, 'ninguém sai antes do tempo');
+  run(1000);
+  ok(same(gone, ['a', 'b']) && same(seen, ['a', 'b', 'c', 'd']) && q.waiting === 2, 'quando um sai, o próximo da fila entra, em ordem');
+  ok(lasted.get('c') === 1000 * RUSH && lasted.get('d') === 1000 * RUSH, 'com dois ou mais esperando, o que entra fica menos tempo');
+  run(1000 + 1000 * RUSH);
+  ok(same(seen, ['a', 'b', 'c', 'd', 'e', 'f']) && lasted.get('e') === 1000 && lasted.get('f') === 1000, 'fila curta de novo: tempo cheio');
+  run(60_000);
+  ok(same(gone, ['a', 'b', 'c', 'd', 'e', 'f']) && q.visible === 0 && q.waiting === 0, 'todos saem, na ordem em que entraram');
+  ok(q.pushed === 6 && q.shown === 6 && peak === 2, 'nenhum aviso perdido e nunca mais de dois à vista');
+  q.push({ id: 'g', ms: 500 });
+  ok(seen.at(-1) === 'g' && q.visible === 1, 'fila vazia: o aviso novo entra na hora');
+}
+ok(toastMs([{ text: 'a' }]) === 3300 && toastMs([{ text: 'a' }, { text: 'b' }, { text: 'c' }]) === 5100, 'cada linha a mais soma tempo de leitura');
+ok(toastMs([{ text: 'a', kind: 'bad' }]) === 5300 && toastMs(Array.from({ length: 12 }, () => ({ text: 'x' }))) === 8000, 'aviso ruim fica mais; teto de 8 s');
 
 // --- seta de borda
 const W = 1000, H = 600, free = { l: 10, t: 60, r: 90, b: 10 }, pad = { l: 60, t: 90, r: 60, b: 30 };

@@ -37,3 +37,16 @@ Depois de cada jogada a câmera desliza o mínimo para a peça que assentou e as
 
 Medido no navegador por software, a 1440×860, com o zoom bem fechado e a jogada sempre na casa mais perto da borda: com a opção ligada a câmera deslizou entre 39 e 106 px por jogada; com um gesto colado no clique, 0 px nas 6 jogadas; com `?segue=0`, 0 px nas 6. Não foi sentido em mãos de verdade nem em GPU real: o tempo da trégua é um palpite a calibrar jogando.
 
+## Rodada 3, item J2.4: avisos em fila
+
+Antes, o quarto aviso derrubava o mais antigo. Agora:
+
+- **Fila:** no máximo dois avisos à vista. Os outros esperam a vez, em ordem, e nenhum é derrubado. Com dois ou mais esperando, o que entra fica menos tempo, para a fila não atrasar o aviso.
+- **Mesma jogada, um cartão:** os avisos pedidos no mesmo passo (o resumo da jogada, a peça descartada, a peça especial, a última peça) saem num cartão só, de várias linhas.
+- **Cartão que espera o clique:** peça especial liberada, monumento e recorde ficam num cartão com "Entendi", que junta as linhas e não some sozinho.
+- **Achado no caminho:** com "Menos movimento" ligado (ou a preferência do sistema), todo aviso ficava invisível: a animação de 3,2 s virava 0,01 ms e parava no último quadro, com opacidade 0. O mesmo valia para os números que sobem da jogada. Os dois agora ficam à vista. Medido no navegador: opacidade 0 antes, 1 depois.
+
+Conferido no navegador: sete avisos pedidos um a um saíram os sete, na ordem, com no máximo dois à vista; três no mesmo passo viraram um cartão de três linhas; o cartão de duas linhas ainda estava lá 9 s depois e saiu no clique. O gancho `window.__toasts()` mostra pedidos, mostrados e a ordem.
+
+Diferença para o plano: o cartão que espera o clique não ocupa uma das duas vagas da fila; se ocupasse, dois deles parariam os avisos comuns.
+

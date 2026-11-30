@@ -7,6 +7,7 @@ import { CHARGES, HOUSE_COLORS, METALS, ORDINARIES, bannerSvg, type Banner, type
 import { applyFrame } from './frames';
 import { foldParts } from './questText';
 import { recordLine } from './record';
+import { ToastQueue, toastMs, type ToastKind, type ToastLine } from './toasts';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 
@@ -400,30 +401,93 @@ export class Hud {
     }
   }
 
+  /** Avisos pedidos neste mesmo passo (uma jogada pede vários): viram um cartão só no fim dele. */
+  private toastBatch: ToastLine[] = [];
+  /** Os textos mostrados, na ordem (depuração: nenhum aviso se perde); guarda os últimos 200. */
+  private toastLog: string[] = [];
+  private toastQueue = new ToastQueue<{ el: HTMLElement; ms: number; text: string }>(2, {
+    show: (t) => {
+      this.toasts.appendChild(t.el);
+      this.toastLog.push(t.text);
+      if (this.toastLog.length > 200) this.toastLog.shift();
+    },
+    hide: (t) => {
+      // Some com um fade curto; com "menos movimento", na hora.
+      t.el.classList.add('leaving');
+      window.setTimeout(() => t.el.remove(), 320);
+    },
+    later: (fn, ms) => window.setTimeout(fn, ms),
+  });
+
   /** Um cartão só com o que a jogada causou. Aviso ruim fica mais tempo. */
-  summary(lines: { text: string; kind?: '' | 'good' | 'bad' }[]) {
-    if (!lines.length) return;
-    const el = document.createElement('div');
-    const bad = lines.some((l) => l.kind === 'bad');
-    el.className = `toast summary${bad ? ' bad' : ''}`;
-    for (const l of lines) {
-      const p = document.createElement('p');
-      if (l.kind) p.className = l.kind;
-      p.textContent = l.text;
-      el.appendChild(p);
-    }
-    this.toasts.appendChild(el);
-    while (this.toasts.children.length > 2) this.toasts.firstElementChild!.remove();
-    setTimeout(() => el.remove(), bad ? 6400 : 4200);
+  summary(lines: ToastLine[]) {
+    for (const l of lines) this.toastLine(l);
   }
 
-  toast(text: string, kind: '' | 'good' | 'bad' = '') {
+  toast(text: string, kind: ToastKind = '') {
+    this.toastLine({ text, kind });
+  }
+
+  private toastLine(line: ToastLine) {
+    this.toastBatch.push(line);
+    if (this.toastBatch.length === 1) queueMicrotask(() => this.flushToasts());
+  }
+
+  private flushToasts() {
+    const lines = this.toastBatch;
+    this.toastBatch = [];
+    if (!lines.length) return;
     const el = document.createElement('div');
-    el.className = `toast ${kind}`;
-    el.textContent = text;
-    this.toasts.appendChild(el);
-    while (this.toasts.children.length > 3) this.toasts.firstElementChild!.remove();
-    setTimeout(() => el.remove(), 3300);
+    if (lines.length === 1) {
+      el.className = `toast ${lines[0].kind ?? ''}`;
+      el.textContent = lines[0].text;
+    } else {
+      // Sem a classe `bad` no cartão: ela pintava de vermelho também as linhas neutras.
+      el.className = 'toast summary';
+      for (const l of lines) {
+        const p = document.createElement('p');
+        if (l.kind) p.className = l.kind;
+        p.textContent = l.text;
+        el.appendChild(p);
+      }
+    }
+    this.toastQueue.push({ el, ms: toastMs(lines), text: lines.map((l) => l.text).join(' | ') });
+  }
+
+  private noticeEl: HTMLElement | null = null;
+
+  /**
+   * Aviso que espera o clique (peça especial liberada, monumento, recorde): não some sozinho. É um cartão
+   * só, que junta as linhas enquanto estiver aberto, e não ocupa a vez dos avisos comuns.
+   */
+  notice(text: string) {
+    let card = this.noticeEl;
+    if (!card) {
+      card = document.createElement('div');
+      card.className = 'toast summary notice';
+      const ok = document.createElement('button');
+      ok.type = 'button';
+      ok.textContent = 'Entendi';
+      card.append(document.createElement('div'), ok);
+      const mine = card;
+      card.addEventListener('click', () => {
+        mine.remove();
+        if (this.noticeEl === mine) this.noticeEl = null;
+      });
+      this.toasts.prepend(card);
+      this.noticeEl = card;
+    }
+    const p = document.createElement('p');
+    p.className = 'good';
+    p.textContent = text;
+    card.firstElementChild!.appendChild(p);
+    this.toastLog.push(text);
+    if (this.toastLog.length > 200) this.toastLog.shift();
+  }
+
+  /** Depuração (`window.__toasts`): avisos pedidos, mostrados, à vista e esperando, e os textos na ordem. */
+  toastStats() {
+    return { pushed: this.toastQueue.pushed, shown: this.toastQueue.shown, visible: this.toastQueue.visible, waiting: this.toastQueue.waiting, notice: this.noticeEl?.querySelectorAll('p').length ?? 0, log: [...this.toastLog] };
   }
 
   floater(x: number, y: number, text: string, cls = '') {

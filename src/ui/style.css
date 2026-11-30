@@ -797,7 +797,13 @@ body.capture .over-chip {
   font-weight: 800;
   font-size: 14px;
   text-align: center;
-  animation: toast 3.2s ease forwards;
+  /* O aviso fica à vista até a fila tirá-lo (`leaving`): com "menos movimento" a entrada é instantânea e ele continua visível. */
+  animation: toast-in 0.25s ease both;
+  transition: opacity 0.3s ease;
+}
+
+.toast.leaving {
+  opacity: 0;
 }
 
 .toast.good {
@@ -813,11 +819,6 @@ body.capture .over-chip {
   padding: 10px 16px;
   text-align: left;
   font-weight: 700;
-  animation-duration: 4.4s;
-}
-
-.toast.summary.bad {
-  animation-duration: 6.4s;
 }
 
 .toast.summary p {
@@ -837,19 +838,38 @@ body.capture .over-chip {
   font-weight: 800;
 }
 
-@keyframes toast {
-  0% {
+@keyframes toast-in {
+  from {
     opacity: 0;
     transform: translateY(-8px);
   }
-  8%,
-  80% {
+  to {
     opacity: 1;
     transform: none;
   }
-  100% {
-    opacity: 0;
-  }
+}
+
+/* Aviso que espera o clique (peça liberada, monumento, recorde). */
+.toast.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+  cursor: pointer;
+  border: 2px solid var(--good);
+}
+
+.toast.notice button {
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 12px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
 }
 
 .floater {
@@ -1668,6 +1688,20 @@ body.capture #floaters {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Com menos movimento o número que sobe da jogada não anima: fica parado, à vista, até sair (a animação
+   de 0,01 ms acabava no último quadro, invisível). */
+html.calm .floater {
+  animation: none !important;
+  translate: -50% -24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floater {
+    animation: none !important;
+    translate: -50% -24px;
   }
 }
 
