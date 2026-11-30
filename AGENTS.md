@@ -464,6 +464,25 @@ Ao ligar um mecanismo num tema:
 - **Legibilidade**: `floodplain`, `terraces` e a cor dos bichos mudam o contraste com a vila; rode `npm test` (`tests/legibility.ts`) e olhe `?silhueta`.
 - **Sem `SAVE_VERSION`**: nenhum deles mexe em regra, pontuação nem replay. Um ovo de peça que mude o jogo (pontos, peças) já não é easter egg: vira regra e pede `SAVE_VERSION`.
 
+## Skills e ferramentas de agente
+
+- **O `AGENTS.md` vence qualquer skill**, venha ela do projeto, de um plugin ou da conta de quem roda o agente. Onde a skill mandar o contrário de uma invariante ou destas regras, siga este arquivo e diga isso no relatório.
+- **Skills do projeto:** `.claude/skills/` (seis `threejs-*`, `frontend-design`, `puzzle`, `procedural-gen` e `audio-design`). São de terceiros; cada `SKILL.md` abre com uma nota "Neste projeto (Retalhos)" e o `.claude/skills/README.md` diz a origem, a versão, o que ficou de fora e como atualizar. Não traga catálogo inteiro: skill nova entra uma a uma, lida antes, por PR.
+- **Geração paga fica desligada.** Nada de gerador de modelo 3D, imagem ou áudio por IA (Tripo, Gemini, ElevenLabs e parecidos), nem chave de API no repositório ou no ambiente. O jogo não tem arquivos de arte nem de som (ver "O projeto em uma tela").
+- **Merge e PR:** a `main` só muda por merge do Roger. O agente trabalha na própria branch, envia e abre o PR **em rascunho**; nunca faz merge de PR, nunca liga o auto-merge, nunca envia para a `main` e nunca faz commit ou merge com a `main` local como branch atual (atualizar a `main` local com `--ff-only` vale). O `.claude/settings.json` recusa isso por regra (`permissions.deny`) e pelo gancho `.claude/hooks/guard-main.mjs`, que explica ao agente o que fazer no lugar; ao mexer no gancho, rode `node scripts/guard-main.test.mjs`. É uma cerca contra o descuido, não uma barreira de segurança.
+- **Superpowers** (plugin da conta do Roger, não do repositório):
+  - `finishing-a-development-branch` oferece um menu ao terminar. Aqui só valem "enviar a branch e abrir PR" (sempre em rascunho) e "manter a branch". "Merge local na base" nunca. Descartar trabalho, só com o Roger pedindo.
+  - `brainstorming` e `writing-plans`: especificação e plano vão em `docs/propostas/<etapa>/`, em português, e não em `docs/superpowers/`. Numa sessão sem ninguém para responder, não pare em pergunta: decida, siga e anote a suposição no `RELATORIO.md`.
+  - `test-driven-development`: o teste de regra é o oráculo independente (invariante 7), nunca um teste que chama o código que ele confere.
+- **Servidores MCP de navegador** (`.mcp.json`, que chama `scripts/mcp.mjs`): `playwright` (navegar, clicar, avaliar script, capturar) e `chrome-devtools` (console, rede, traço de desempenho, heap).
+  - Sobem com versão fixa (`PACKAGES` em `scripts/mcp.mjs`), perfil descartável e telemetria desligada. **Nunca ligue um deles a um Chrome com conta logada** (`--autoConnect`, `--browserUrl` e `--wsEndpoint` no `chrome-devtools`; `--cdp-endpoint` e `--extension` no `playwright`): é o navegador isolado ou nada.
+  - No contêiner usam o Chromium de `/opt/pw-browsers/chromium` sem tela e com SwiftShader; no computador, o Chrome instalado, com janela e GPU de verdade. `CHROMIUM_PATH`, `MCP_HEADLESS=0|1` e `MCP_GPU=software|real` mudam isso.
+  - Uso: sirva o build (`npm run build` e `(cd dist && python3 -m http.server 4173) &`) e abra com os ganchos de depuração (`?seed=7&auto=24&debug`; `window.__stats`). Por software, acrescente `&webgl` se o WebGPU do SwiftShader perder o dispositivo, dê `timeout: 60000` à primeira navegação do `chrome-devtools` e não confie no FPS. O que eles gravam fica em `.cache/mcp/`.
+  - Não substituem `npm run smoke`, `scripts/shot.mjs` nem `npm run compare`, que são os conferes repetíveis: servem para investigar ao vivo. Os dois juntos custam uns 13 mil tokens de contexto só na lista de ferramentas.
+  - Versão nova: mude `PACKAGES`, leia o que mudou no pacote (ele roda com acesso ao navegador) e confira que as opções de telemetria ainda existem.
+- **Blender MCP** roda só no computador do Roger e não entra no `.mcp.json`.
+- **Onde isto vale:** skills, `settings.json`, ganchos e `.mcp.json` do repositório só carregam quando a sessão abre na raiz dele (terminal, aplicativo, sessão na nuvem deste repositório). Numa thread de projeto do claude.ai o repositório entra como pasta adicional: só este arquivo é lido. Lá as regras acima valem pelo texto, as skills se leem direto do `SKILL.md` e o `npm install` é à mão (o gancho de início de sessão não roda).
+
 ## Estado atual e próximos passos
 
 - **Feito (outubro de 2026, depois da v4):** água física (leito visível, cáusticas, esteiras); acabamento (oclusão só na luz indireta, nitidez, cor por hora, sombra firme); luz e céu (amanhecer e hora dourada, névoa por altura, lampiões, luz rebatida do chão, nuvens volumétricas); cinema e vídeo (nível Cinema, Auto pela placa com resolução dinâmica, modo foto, gravação e filme da partida em MP4). Detalhes em `docs/VIABILIDADE.md`.
