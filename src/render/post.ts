@@ -88,6 +88,8 @@ export const P = {
   /** Distâncias da câmera em que o traço começa a sumir e some de todo (world.ts, pelo zoom). */
   inkNear: uniform(20),
   inkFar: uniform(40),
+  /** Conferência de valores (`?valor`): 1 = imagem em cinza. Sem efeito na Baixa (sem pós). */
+  valor: uniform(0),
 };
 
 /**
@@ -121,7 +123,9 @@ const grade = Fn(([c]: [ReturnType<typeof vec4>]) => {
   const l = dot(lit, vec3(0.299, 0.587, 0.114));
   const rgb = lit.mul(mix(vec3(1), P.shade, smoothstep(0.3, 0.02, l))).mul(mix(vec3(1), P.light, smoothstep(0.35, 0.85, l))).mul(P.filter);
   const sat = P.saturation.mul(smoothstep(0, 0.06, l).mul(0.12).add(0.88));
-  return vec4(shoulder(mix(vec3(l), rgb, sat)), c.a);
+  const out = shoulder(mix(vec3(l), rgb, sat));
+  // `?valor`: a imagem em cinza, para conferir a estrutura de valores (claro e escuro) antes da cor.
+  return vec4(mix(out, vec3(dot(out, vec3(0.2126, 0.7152, 0.0722))), P.valor), c.a);
 });
 
 /**
