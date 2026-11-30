@@ -60,8 +60,8 @@ A configuração de projeto não desliga uma skill de plugin (`skillOverrides` n
 
 Limites, para não prometer demais:
 - O gancho lê o comando como texto. É cerca contra descuido, não barreira de segurança. Quem garante a `main` de verdade é a proteção de branch do GitHub (seção 5).
-- **Não foi visto disparando numa sessão de verdade.** Esta thread de projeto abre com o repositório como pasta adicional, e ali o Claude Code não carrega `settings.json`, ganchos nem `.mcp.json` do repositório (só o `AGENTS.md`). O gancho foi testado chamando-o como o Claude Code chama, com o evento em JSON. Numa sessão aberta na raiz do repositório ele carrega.
-- Pelo mesmo motivo, as skills de `.claude/skills/` não apareceram como skills nesta thread; lê-las do arquivo funciona.
+- **Não foi visto disparando numa sessão de verdade.** Esta thread de projeto abre com o repositório como pasta adicional, e ali o Claude Code não carrega `settings.json`, ganchos nem `.mcp.json` do repositório. Conferido na prática: com a configuração já na pasta e a sessão reiniciada, um `gh pr merge --help` passou sem a recusa do gancho, e as ferramentas dos dois servidores MCP não apareceram. O gancho foi testado chamando-o como o Claude Code chama, com o evento em JSON. Numa sessão aberta na raiz do repositório ele carrega.
+- **As skills carregam também na thread de projeto**, mas só na sessão que começa depois de elas estarem na pasta: no meio da sessão em que foram copiadas não apareceram; depois do reinício, as dez estavam na lista.
 
 ## 5. O que só o Roger faz
 

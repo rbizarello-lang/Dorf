@@ -481,7 +481,7 @@ Ao ligar um mecanismo num tema:
   - Não substituem `npm run smoke`, `scripts/shot.mjs` nem `npm run compare`, que são os conferes repetíveis: servem para investigar ao vivo. Os dois juntos custam uns 13 mil tokens de contexto só na lista de ferramentas.
   - Versão nova: mude `PACKAGES`, leia o que mudou no pacote (ele roda com acesso ao navegador) e confira que as opções de telemetria ainda existem.
 - **Blender MCP** roda só no computador do Roger e não entra no `.mcp.json`.
-- **Onde isto vale:** skills, `settings.json`, ganchos e `.mcp.json` do repositório só carregam quando a sessão abre na raiz dele (terminal, aplicativo, sessão na nuvem deste repositório). Numa thread de projeto do claude.ai o repositório entra como pasta adicional: só este arquivo é lido. Lá as regras acima valem pelo texto, as skills se leem direto do `SKILL.md` e o `npm install` é à mão (o gancho de início de sessão não roda).
+- **Onde isto vale:** `settings.json`, ganchos e `.mcp.json` do repositório só carregam quando a sessão abre na raiz dele (terminal, aplicativo, sessão na nuvem deste repositório). Numa thread de projeto do claude.ai o repositório entra como pasta adicional: este arquivo e as skills de `.claude/skills/` carregam (as skills, só na sessão que começa depois de elas estarem na pasta), mas a trava, os ganchos e os servidores MCP não. Lá as regras acima valem pelo texto e o `npm install` é à mão (o gancho de início de sessão não roda).
 
 ## Estado atual e próximos passos
 
