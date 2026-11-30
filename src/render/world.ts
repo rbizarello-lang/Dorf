@@ -707,10 +707,12 @@ export interface LuzSpec {
   minElev: number;
   key: number;
   fill: number;
+  /** Hora dourada: elevação do sol (graus), cor que o sol puxa e quanto, cor fria que o céu puxa e quanto, a bruma (fração) e a luz direta (no lugar de `key`). */
+  gold?: { elev: number; sun: string; sunK: number; sky: string; skyK: number; haze: number; key: number };
 }
 export const LUZ: Record<'base' | 'diorama', LuzSpec | null> = {
   base: null,
-  diorama: { az: 105, drop: 6, minElev: 32, key: 1.7, fill: 0.8 },
+  diorama: { az: 105, drop: 6, minElev: 32, key: 1.7, fill: 0.8, gold: { elev: 32, sun: '#ffb05a', sunK: 0.5, sky: '#8ea9d8', skyK: 0.5, haze: 0.35, key: 2 } },
 };
 export type Luz = keyof typeof LUZ;
 const CAM_YAW = new CameraRig().yaw;
@@ -724,9 +726,17 @@ function luzSky(s: Sky, tod: TimeOfDay, luz: Luz, theme: Theme): Sky {
   // O tema que já põe o sol mais para trás (Inverno, Chamonix: contraluz no mar) fica com o dele.
   const az = Math.max(Math.abs(rel), THREE.MathUtils.degToRad(L.az));
   const a = cam + Math.sign(rel || 1) * az;
-  const e = Math.max(THREE.MathUtils.degToRad(L.minElev), Math.atan2(d.y, h) - THREE.MathUtils.degToRad(L.drop));
+  // Na hora dourada o sol desce mais (sombra comprida, borda acesa), esquenta, e o céu esfria: luz quente, sombra fria.
+  const G = tod === 'golden' ? L.gold : undefined;
+  const e = G ? THREE.MathUtils.degToRad(G.elev) : Math.max(THREE.MathUtils.degToRad(L.minElev), Math.atan2(d.y, h) - THREE.MathUtils.degToRad(L.drop));
+  if (G) {
+    s.sun.lerp(new THREE.Color(G.sun), G.sunK);
+    s.hemiSky.lerp(new THREE.Color(G.sky), G.skyK);
+    s.haze *= G.haze;
+  }
   s.sunDir.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
-  s.key = theme.diorama?.key ?? L.key;
+  // A força própria do tema (Inverno) vale na mesma proporção na hora dourada.
+  s.key = ((theme.diorama?.key ?? L.key) / L.key) * (G ? G.key : L.key);
   s.hemiI *= theme.diorama?.fill ?? L.fill;
   return s;
 }

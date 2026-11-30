@@ -49,11 +49,11 @@ Ordem por valor visual dividido por esforço. Custo de GPU estimado para a Alta 
 |---|---|---|---|---|---|
 | V1 | **Luz de diorama**: sol em contraluz lateral (105° da câmera, do lado em que o tema já o punha), um pouco mais baixo, luz direta ×1,7 e céu ×0,8, só de dia e na hora dourada | Volume nas encostas, sombras visíveis caindo para a câmera, telhados e copas acesos na borda | zero | baixo | **protótipo neste PR** (`?luz=diorama`) |
 | V2 | **Conferência em cinza** (`?valor`) | Ferramenta para a regra 1; olhar cada tema em cinza antes de mexer em cor | zero (só depuração) | baixo | **neste PR** |
-| V3 | Hora dourada de verdade: sol mais quente e mais baixo, céu frio, bruma dourada contra o sol, o mar pegando o reflexo | O momento "uau" que as capturas e o vídeo mostram | zero | baixo | próximo |
-| V4 | Lajes das casas vazias mais leves: contorno fino e preenchimento fraco, mais fortes só perto do fantasma | Tira o maior bloco de ruído da tela sem perder onde jogar (ligar com o P3.1 da avaliação 2) | zero | baixo | próximo |
-| V5 | Nuvens fora da ilha no zoom de jogo (máscara pela distância ao tabuleiro, como o `seaMap`) | As manchas brancas sobre a ilha e a borda somem; as nuvens ficam para o zoom aberto | negativo | baixo | próximo |
+| V3 | Hora dourada de verdade: sol quente a 32°, céu frio, menos bruma, luz direta ×2 | O momento "uau" que as capturas e o vídeo mostram; luz quente e sombra fria | zero | baixo | **rodada 2, no mesmo `?luz=diorama`** |
+| V4 | Lajes das casas vazias mais leves: contorno fino e preenchimento fraco, mais fortes só perto do fantasma | Tira o maior bloco de ruído da tela sem perder onde jogar | zero | baixo | **em andamento na D57** (`dorf/d57-legibilidade`); não mexi para não colidir |
+| V5 | Nuvens fora da ilha no zoom de jogo | As manchas brancas sobre a ilha | negativo | baixo | **já existe**: `clouds.ts` abre a nuvem onde o olhar chega a uma peça (mapa do chão). As manchas das capturas estão sobre o mar, como deve ser |
 | V6 | Sombra pintada: a parte em sombra do `LitMaterial` puxa para a cor do céu do tema | Sombra viva em vez de cinza; é o "local color" da Season | ~0 | médio | depois |
-| V7 | Chão da vila: pavimento e terra batida quentes no peso de vila do material do chão (pedras maiores perto das casas, mais gastas no meio) | Tira o cinza-lama do centro da ilha, que é onde o olho fica | ~0,1 ms | médio | depois |
+| V7 | Chão da vila: calçamento em fiadas no peso de vila do material do chão | Textura de pedra onde o olho fica | ~0,1 ms | médio | **protótipo da rodada 2** (`?calcada`). Ganho modesto: o cinza do centro vem mais da cor do chão de vila do tema (Holanda `#a89a86`) que da textura; o próximo passo é a cor, tema a tema, e a Holanda está com o Astra |
 | V8 | Oclusão de beiral e quinas nos kits (cor por vértice, sem atributo novo) | As casas ganham a sombra sob o telhado mesmo na Média e na Baixa | zero | médio | depois |
 | V9 | LUT procedural por tema e hora (`lut3D`, 32³ gerado em código) no lugar de parte da `grade` | Permite separar tons (sombra fria, realce quente) e segurar a saturação dos verdes por tema | ~0,1 ms | médio | depois |
 | V10 | Noite com foco: janelas um pouco mais quentes e `anamorphic` leve nos lampiões na Alta e no Ultra | A noite vira cartão-postal sem luz nova | ~0,3 ms | baixo | depois |
@@ -65,6 +65,8 @@ Ordem por valor visual dividido por esforço. Custo de GPU estimado para a Alta 
 ## 7. O protótipo deste PR
 
 - `?luz=diorama` (e `#luz=diorama` na prévia publicada): `LUZ` e `luzSky` em `src/render/world.ts`. O sol vai para 105° da câmera inicial, do lado em que o tema já o punha; tema que já tem o sol mais para trás (Inverno, Chamonix) fica com o dele. A elevação desce 6° (mínimo 32°). A luz direta multiplica por 1,7 e o céu por 0,8; a bruma, as nuvens e o céu da IBL ficam como estavam (`Sky.key` só multiplica a luz direta e a luz rebatida do chão). O Inverno usa 1,3 e 0,85 (`Theme.diorama`), porque a neve estourava. Só dia e hora dourada; noite, amanhecer e entardecer não mudam.
+- Hora dourada (rodada 2, `LuzSpec.gold`): sol a 32°, puxando 50% para `#ffb05a`; céu puxando 50% para `#8ea9d8`; bruma a 35%; luz direta ×2 (a força do tema vale na mesma proporção). Uma versão com o sol a 14° a 19° escurecia o topo das peças: o sol rasante só acende as laterais.
+- `?calcada` (e `#calcada`, rodada 2): calçamento da vila (`U.pave` no material do chão), pedras de ~0,07 em fiadas desencontradas, com rejunte e tom por pedra, em manchas largas e só de perto. A 1ª versão (pedras de 0,1 e rejunte escuro) lia como piso de azulejo.
 - `?valor` (e `#valor`): a imagem em cinza, no fim da gradação (`P.valor` em `post.ts`). Não vale na Baixa, que não tem pós.
 - `window.__luz({ turn, elev, key, fill })` e `window.__luzPreset(nome, ajuste?)`: ganchos para testar números sem recompilar.
 - Sem parâmetro, nada muda: o padrão continua o de sempre. Nenhuma regra, pontuação ou replay muda.
