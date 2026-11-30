@@ -166,19 +166,27 @@ function oracleGroupSize(b: Board, anchor: Placed, sector: number) {
 }
 
 /** BFS sobre (peça, setor): todos os setores do grupo. */
+// Número próprio de cada peça para a chave (peça, setor) da busca. Vem da identidade do objeto, não do tabuleiro: numerar a lista
+// inteira a cada chamada custava metade do tempo deste teste.
+const oracleIds = new WeakMap<Placed, number>();
+let oracleNextId = 0;
+function oracleId(p: Placed) {
+  let id = oracleIds.get(p);
+  if (id === undefined) oracleIds.set(p, (id = oracleNextId++));
+  return id;
+}
+
 function oracleGroupMembers(b: Board, anchor: Placed, sector: number): Array<[Placed, number]> {
-  const idx = new Map<Placed, number>();
-  b.list.forEach((p, i) => idx.set(p, i));
   const seen = new Set<number>();
   const stack: Array<[Placed, number]> = [[anchor, sector]];
-  seen.add(idx.get(anchor)! * 6 + sector);
+  seen.add(oracleId(anchor) * 6 + sector);
   const members: Array<[Placed, number]> = [];
   while (stack.length) {
     const [p, s] = stack.pop()!;
     members.push([p, s]);
     const terr = p.edges[s];
     const push = (pp: Placed, ss: number) => {
-      const k = idx.get(pp)! * 6 + ss;
+      const k = oracleId(pp) * 6 + ss;
       if (!seen.has(k)) {
         seen.add(k);
         stack.push([pp, ss]);
