@@ -96,6 +96,18 @@ export interface Rules {
   terraBackCap: number;
   /** Terra: teto do prêmio de fechamento de UMA mancha, em pontos (0 = sem teto): segura a cauda alta das manchas grandes. */
   terraCloseCap: number;
+  /**
+   * Botões do plano de regras (docs/propostas/regras/PLANO.md), todos desligados: nenhum modo os usa ainda, então o replay não muda.
+   * A missão de encaixes perfeitos só conta os de N ou mais vizinhas (0 = todos).
+   */
+  perfectQuestMin: number;
+  /** Peças da missão de grupo: `questTilesBase` + 1 a cada `questTilesPer` peças pedidas A MAIS (0 = a regra de sempre, pelo tamanho do alvo). */
+  questTilesPer: number;
+  questTilesBase: number;
+  /** Missões mais ambiciosas com o tempo: a cada N missões cumpridas, as novas pedem 1 a mais (grupo e contagem). 0 = sempre iguais. */
+  questGrowth: number;
+  /** As construções produzem: a cada N interações da partida (de qualquer tipo), 1 peça entra na pilha. 0 = não produzem. */
+  synergyTilesEvery: number;
 }
 
 export const DEFAULT_RULES: Rules = {
@@ -147,6 +159,11 @@ export const DEFAULT_RULES: Rules = {
   terraBackTiles: 1,
   terraBackCap: 0,
   terraCloseCap: 0,
+  perfectQuestMin: 0,
+  questTilesPer: 0,
+  questTilesBase: 5,
+  questGrowth: 0,
+  synergyTilesEvery: 0,
 };
 
 export interface Placed {
@@ -301,6 +318,8 @@ export class Board {
   readonly quests: Quest[] = [];
   score = 0;
   perfects = 0;
+  /** Encaixes perfeitos que contam para a missão (com `perfectQuestMin`, só os de N ou mais vizinhas). */
+  questPerfects = 0;
   questsCompleted = 0;
   readonly synergyCount: Record<SynKind, number> = { lumber: 0, mill: 0, pasture: 0, apiary: 0 };
   /** Era atual da vila (0 = primeira). */
@@ -524,6 +543,7 @@ export class Board {
     b.terraBack = this.terraBack;
     b.score = this.score;
     b.perfects = this.perfects;
+    b.questPerfects = this.questPerfects;
     b.questsCompleted = this.questsCompleted;
     for (const k of SYN_KINDS) b.synergyCount[k] = this.synergyCount[k];
     b.era = this.era;
@@ -648,6 +668,7 @@ export class Board {
     if (perfect) {
       points += R.perfectBonus + (this.blessed('surveyors') ? BLESSING.perfect : 0);
       this.perfects++;
+      if (c.neighbors >= R.perfectQuestMin) this.questPerfects++;
     }
     placed.synergies = c.synergies;
     // A peça especial tem a sua construção no meio: o marco da era e a maravilha esperam a próxima.
@@ -670,6 +691,7 @@ export class Board {
       seaTilesGain = seas * R.seaTiles;
     }
     // A peça do centro não é jogada: a primeira jogada de quem joga é a segunda peça.
+    const synBefore = SYN_KINDS.reduce((a, k) => a + this.synergyCount[k], 0);
     const seasonKind = R.seasonBonus ? SEASON_KIND[seasonAt(Math.max(0, placed.index - 1), R.seasonLock)] : null;
     for (const h of c.synergies) {
       this.synergyCount[h.kind]++;
@@ -698,6 +720,7 @@ export class Board {
     // Peças que acabaram de ficar cercadas por 6 vizinhos encaixados.
     const closed: Placed[] = [];
     let tilesGained = seaTilesGain;
+    if (R.synergyTilesEvery > 0) tilesGained += Math.floor((synBefore + c.synergies.length) / R.synergyTilesEvery) - Math.floor(synBefore / R.synergyTilesEvery);
 
     // Sítio descoberto: o mirante conta a partir da próxima jogada.
     if (this.lookout > 0) this.lookout--;
@@ -788,14 +811,15 @@ export class Board {
     }
 
     let newQuest: Quest | null = null;
-    const spec = def.quest;
+    let spec = def.quest;
+    if (spec && R.questGrowth > 0 && spec.kind !== 'close') spec = { ...spec, delta: spec.delta + Math.floor(this.questsCompleted / R.questGrowth) };
     if (spec && (spec.kind === 'group' || spec.kind === 'close')) {
       const sector = this.bestSector(placed, spec.terrain);
       if (sector >= 0) {
         const size = this.groupSize(placed, sector);
         if (spec.kind === 'group') {
           const target = size + spec.delta;
-          newQuest = { id: ++this.questSeq, kind: 'group', terrain: spec.terrain, target, exact: spec.exact, anchor: placed, sector, progress: size, state: 'active', reward: spec.exact ? R.exactQuestTiles : R.groupQuestTiles + Math.floor(target / 6) };
+          newQuest = { id: ++this.questSeq, kind: 'group', terrain: spec.terrain, target, exact: spec.exact, anchor: placed, sector, progress: size, state: 'active', reward: R.questTilesPer > 0 ? R.questTilesBase + Math.floor(spec.delta / R.questTilesPer) + (spec.exact ? R.exactQuestTiles - R.groupQuestTiles : 0) : spec.exact ? R.exactQuestTiles : R.groupQuestTiles + Math.floor(target / 6) };
         } else {
           // Peça num buraco cercado pode já nascer com o grupo fechado: aí não há o que pedir.
           const open = this.openEdges(placed, sector);
@@ -867,7 +891,7 @@ export class Board {
 
   /** Contagem do tabuleiro que uma missão de contagem acompanha. */
   private counter(q: Quest) {
-    return q.kind === 'perfect' ? this.perfects : this.synergyCount[q.syn!];
+    return q.kind === 'perfect' ? this.questPerfects : this.synergyCount[q.syn!];
   }
 
   /** Bordas do grupo de (p, setor) viradas para uma casa vazia. */
