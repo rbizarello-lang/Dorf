@@ -16,7 +16,7 @@ import type { SiteKind } from '../core/sites';
 import type { SynHit, SynKind } from '../core/synergy';
 import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
-import { CameraRig, FOV } from './cameraRig';
+import { CameraRig, FOV, START_YAW } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
 import { Lib, WONDER_PODIUM, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { Life } from './life';
@@ -715,13 +715,12 @@ export const LUZ: Record<'base' | 'diorama', LuzSpec | null> = {
   diorama: { az: 105, drop: 6, minElev: 32, key: 1.7, fill: 0.8, gold: { elev: 32, sun: '#ffb05a', sunK: 0.5, sky: '#8ea9d8', skyK: 0.5, haze: 0.35, key: 2 } },
 };
 export type Luz = keyof typeof LUZ;
-const CAM_YAW = new CameraRig().yaw;
 
 function luzSky(s: Sky, tod: TimeOfDay, luz: Luz, theme: Theme): Sky {
   const L = LUZ[luz];
   if (!L || (tod !== 'day' && tod !== 'golden')) return s;
   const d = s.sunDir, h = Math.hypot(d.x, d.z);
-  const cam = Math.atan2(Math.cos(CAM_YAW), Math.sin(CAM_YAW));
+  const cam = Math.atan2(Math.cos(START_YAW), Math.sin(START_YAW));
   const rel = Math.atan2(Math.sin(Math.atan2(d.z, d.x) - cam), Math.cos(Math.atan2(d.z, d.x) - cam));
   // O tema que já põe o sol mais para trás (Inverno, Chamonix: contraluz no mar) fica com o dele.
   const az = Math.max(Math.abs(rel), THREE.MathUtils.degToRad(L.az));

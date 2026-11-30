@@ -12,12 +12,15 @@ export const PITCH_MAX = 1.31;
 export const FOV = 40;
 export const LENS = Math.tan((32 / 2) * THREE.MathUtils.DEG2RAD) / Math.tan((FOV / 2) * THREE.MathUtils.DEG2RAD);
 
+/** Giro inicial da câmera (a luz de diorama põe o sol em relação a ele). */
+export const START_YAW = 0.55;
+
 /** Câmera orbital suave: alvo no chão, distância, giro e inclinação com amortecimento. */
 export class CameraRig {
   readonly target = new THREE.Vector3();
   readonly goal = new THREE.Vector3();
-  yaw = 0.55;
-  goalYaw = 0.55;
+  yaw = START_YAW;
+  goalYaw = START_YAW;
   dist = 8.5;
   goalDist = 8.5;
   readonly minDist = 3.2;
