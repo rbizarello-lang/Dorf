@@ -2,6 +2,7 @@
 // da ajuda, que relê as já vistas. Puro: sai do tema, das regras e, quando a dica nasce de uma jogada,
 // do que aconteceu nela (`TipEvent`). Sem o evento, o texto fala do assunto em geral.
 import type { Rules } from '../core/board';
+import { modeById } from '../core/modes';
 import { T } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import type { TipId } from './tutorial';
@@ -14,7 +15,12 @@ export interface TipEvent {
   special?: { name: string; rule: string };
   /** Terra contínua: a mancha fechada devolveu peça. */
   backTile?: boolean;
+  /** Desafio do dia: a regra de hoje. */
+  daily?: { name: string; desc: string };
 }
+
+/** Cartão de modo (J3.4): três linhas, não mais. */
+const lines = (...l: [string, string, string]) => l.join('<br>');
 
 export interface TipText { title: string; html: string }
 
@@ -63,10 +69,48 @@ export function tipText(id: TipId, theme: Theme, R: Rules, ev: TipEvent = {}): T
         title: 'Influência',
         html: `As casas com contorno dourado ficam perto de construções de interação: uma peça ali ganha pontos por setor do terreno que elas trabalham (${theme.synergy.mill.toLowerCase()} com ${theme.terrainNames[T.Field].toLowerCase()}, ${theme.synergy.lumber.toLowerCase()} com ${theme.terrainNames[T.Forest].toLowerCase()}...). O valor cresce com a era.`,
       };
+    // Cartões de modo: o que muda em relação ao Clássico. Os números saem das regras do modo, não da partida aberta
+    // (a aba "Dicas" relê o cartão de um modo com outro em jogo).
+    case 'zen':
+    case 'diario':
+    case 'exploradores':
     case 'rotas':
-      return {
-        title: 'Estrada Real',
-        html: 'As etiquetas marcam mercados e portos. Ligar dois da mesma rede rende pela distância, uma vez: 2 casas valem 22, 4 valem 54 e 6 valem 96 e devolvem uma peça. A prévia mostra o valor antes de colocar.',
-      };
+    case 'rapida':
+    case 'relevo':
+    case 'terra': {
+      const mode = modeById(id);
+      const M = { ...R, ...mode.rules };
+      // Linhas curtas: o cartão tem de caber em três linhas de leitura rápida (o resto está na ajuda).
+      const html = {
+        zen: () => lines('A pilha não acaba: jogue sem pressa.', 'Pontos, missões e eras continuam, por gosto.', 'Dá para desfazer quantas jogadas quiser.'),
+        diario: () =>
+          lines(
+            'As mesmas peças para todo mundo hoje.',
+            ev.daily ? `Regra de hoje: ${ev.daily.desc.charAt(0).toLowerCase()}${ev.daily.desc.slice(1)}` : 'Cada dia tem uma regra própria, avisada no começo.',
+            'Sem desfazer. No fim, compartilhe o resultado.',
+          ),
+        exploradores: () => lines(`${M.sites} sítios escondidos sob os carimbos do mapa.`, 'A partida acaba quando você achar o último.', `Cada peça que sobrar vale ${M.leftoverPoints} pontos.`),
+        rotas: () => lines('As etiquetas marcam mercados e portos.', 'Ligar dois da mesma rede rende pela distância, uma vez.', 'Rota de 6 casas ou mais devolve uma peça.'),
+        rapida: () =>
+          lines(
+            `${M.startTiles} peças e nada mais: nenhuma jogada devolve peça.`,
+            'Sem missões, sítios nem cartas da era.',
+            mode.undos === 1 ? 'Dá para desfazer uma jogada só.' : `Dá para desfazer ${mode.undos} jogadas.`,
+          ),
+        relevo: () =>
+          lines(
+            `Cada peça tem altura: 1 degrau encaixa (+${M.stepPoints}), 2 não.`,
+            `O rio só desce: água corrente rende ${M.flowPoints} por peça.`,
+            `${M.hiddenSprings} nascentes escondidas: água ao lado revela a casa.`,
+          ),
+        terra: () =>
+          lines(
+            `A paisagem é um campo só: a emenda rende até ${M.matchPoints}.`,
+            'A mancha paga ao crescer e, de uma vez, ao ser cercada.',
+            'A água que chega faz render as terras de antes.',
+          ),
+      }[id]();
+      return { title: mode.name, html };
+    }
   }
 }

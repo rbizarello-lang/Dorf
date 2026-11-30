@@ -62,3 +62,16 @@ Diferenças para o plano: a fila tem prazo (a dica comum desiste depois de três
 
 Nada muda em regra, pontuação, replay ou save. Conferido com `npm run check` (testes em `tests/record.ts` e `tests/hud-text.ts`) e no navegador por software. O `smoke` passou a ler o modo em `#era[data-mode]`, porque a linha não o mostra mais.
 
+## Rodada 4, segunda parte: J3.1 e J3.4
+
+- **J3.1 Três jogadas guiadas.** Na primeira partida de quem nunca jogou, um cartão por jogada toma o lugar da dica "Monte a paisagem". Na primeira, um anel no mapa mostra a casa que mais rende com a peça como está. Na segunda, o cartão pede um giro e os botões de girar pulsam; girou, o cartão muda. Na terceira, a etiqueta de pontos do fantasma brilha. Depois vem uma despedida de 9 segundos. Nenhum passo prende: qualquer jogada vale e avança, o botão "Pular" encerra na hora, e a guia acontece uma vez só (fica anotada em `retalhos.guide` na primeira jogada). Enquanto o cartão está na tela, as outras dicas esperam.
+- **J3.4 O que muda em cada modo.** Na primeira vez que um modo abre, um cartão de três linhas curtas diz o que muda em relação ao Clássico: Zen, Desafio do dia (com a regra de hoje), Exploradores, Partida rápida, Estrada Real, Relevo e Terra contínua. O cartão fica até a primeira jogada ou o "Entendi", e depois pode ser relido na aba "Dicas". As frases do Relevo e da Terra contínua no menu de modos foram encurtadas para uma só.
+
+Conferido no navegador por software, numa primeira visita: o clique no meio do anel assentou a peça ali; o cartão passou por "1 de 3", "2 de 3" (e mudou com a tecla R), "3 de 3" (etiqueta com o realce) e "Pronto", e sumiu sozinho; depois dele saiu a primeira dica comum. Recarregando, a guia não voltou. Com "Pular", sumiu na hora e a dica do primeiro lance não apareceu. Os sete cartões de modo apareceram, cada um com três linhas e de 114 a 134 px de altura. Numa primeira visita já na Partida rápida, veio a guia e, depois dela, o cartão do modo.
+
+Diferenças para o plano: o Clássico não tem cartão (a guia e a dica do primeiro lance fazem esse papel) nem o Entrepostos (que já abre com o diálogo da carta e do frete); e o texto dos modos continua na ajuda, como referência, em vez de sair dela. O anel é desenhado sobre a tela (uma elipse do tamanho da casa), não na cena 3D.
+
+Nada muda em regra, pontuação, replay ou save. Não foi conferido em GPU de verdade nem no toque.
+
+![Rodada 4: o anel da primeira jogada guiada, a dica de rio e trilho ao lado da pilha, a etiqueta apontada na terceira jogada e a aba "Dicas" da ajuda](j3.jpg)
+

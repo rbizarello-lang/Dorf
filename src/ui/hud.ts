@@ -31,6 +31,11 @@ export interface MarkerView {
   far?: boolean;
   /** Segunda linha de uma etiqueta (`kind`), em tom menor: o que a jogada muda só na paisagem. */
   sub?: string;
+  /** Etiqueta que pulsa: a guia das três jogadas aponta para ela. */
+  pulse?: boolean;
+  /** Anel da guia (`kind: 'ring'`): largura e altura na tela, em px. */
+  w?: number;
+  h?: number;
   /** `kind: 'edge'` (seta na borda para o que ficou fora da janela): para onde aponta, em radianos (0 = direita, π/2 = para baixo). */
   angle?: number;
 }
@@ -354,13 +359,22 @@ export class Hud {
       let el = this.markerEls.get(m.id);
       if (!el) {
         el = document.createElement('div');
-        el.className = m.kind === 'edge' ? 'marker edge' : m.kind ? `marker site ${m.kind}` : 'marker';
+        el.className = m.kind === 'edge' || m.kind === 'ring' ? `marker ${m.kind}` : m.kind ? `marker site ${m.kind}` : 'marker';
         if (m.kind === 'edge') {
           const id = m.id;
           el.addEventListener('click', () => this.onEdgeClick?.(id));
         }
         this.markers.appendChild(el);
         this.markerEls.set(m.id, el);
+      }
+      if (m.kind === 'ring') {
+        // O anel fica centrado na casa, do tamanho dela na tela.
+        el.style.setProperty('--c', m.color);
+        el.style.display = m.visible ? '' : 'none';
+        el.style.width = `${(m.w ?? 60).toFixed(0)}px`;
+        el.style.height = `${(m.h ?? 36).toFixed(0)}px`;
+        el.style.transform = `translate(${m.x.toFixed(1)}px, ${m.y.toFixed(1)}px) translate(-50%, -50%)`;
+        continue;
       }
       const sub = (m.kind && m.kind !== 'edge' && m.sub) || '';
       if (el.dataset.text !== m.text || (el.dataset.sub ?? '') !== sub) {
@@ -387,6 +401,7 @@ export class Hud {
       el.style.display = m.visible ? '' : 'none';
       el.classList.toggle('dim', !!m.dim);
       el.classList.toggle('far', !!m.far);
+      el.classList.toggle('pulse', !!m.pulse);
       // O pé do mastro (ou a ponta da etiqueta do sítio) fica no ponto da peça.
       // No celular o estandarte encolhe em volta do pé do mastro, para tapar menos peças.
       if (m.kind === 'edge') {

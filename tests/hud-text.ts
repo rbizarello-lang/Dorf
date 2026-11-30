@@ -5,7 +5,8 @@
 import { DEFAULT_RULES } from '../src/core/board';
 import { THEMES } from '../src/themes/themes';
 import { tipText } from '../src/ui/tipText';
-import { TIP_IDS, TIP_META, tipSpot } from '../src/ui/tutorial';
+import { Guide, GUIDE_STEPS, guideWanted } from '../src/ui/guide';
+import { MODE_TIPS, TIP_IDS, TIP_META, modeTip, tipSpot } from '../src/ui/tutorial';
 import type { Quest } from '../src/core/board';
 import { FOLLOW_TRUCE_MS, followNow, followWanted } from '../src/ui/follow';
 import { RUSH, ToastQueue, toastMs } from '../src/ui/toasts';
@@ -164,6 +165,51 @@ ok(TIP_IDS.every((id) => TIP_META[id].prio >= 1) && TIP_META.pilha.prio === 3 &&
   ok(tipSpot('pilha', { l: 300, t: 700, r: 400, b: 760 }, VW, VH, TW, TH) === null, 'sem espaço à esquerda da pilha: lugar de sempre');
   ok(tipSpot('missao', { l: 16, t: 90, r: 276, b: 130 }, VW, VH, TW, TH) === null && tipSpot('era', { l: 16, t: 14, r: 296, b: 780 }, VW, VH, TW, TH) === null, 'sem espaço acima ou abaixo: lugar de sempre');
   ok(tipSpot('era', { l: 16, t: 14, r: 296, b: 114 }, 400, VH, TW, TH) === null, 'janela mais estreita que a dica: lugar de sempre');
+}
+
+// --- cartões de modo (J3.4): três linhas, com os números do modo e não os da partida aberta
+for (const id of MODE_TIPS) {
+  const t = tipText(id, THEMES[0], R0);
+  ok(t.html.split('<br>').length === 3, `cartão do modo ${id}: três linhas`);
+  ok(modeTip(id) === id, `o modo ${id} tem cartão`);
+}
+ok(modeTip('classico') === null && modeTip('entrepostos') === null && modeTip('inventado') === null, 'Clássico (dica do primeiro lance), Entrepostos (diálogo da carta) e modo que não existe: sem cartão');
+ok(tipText('rapida', THEMES[0], R0).html.startsWith('30 peças') && tipText('exploradores', THEMES[0], R0).html.startsWith('10 sítios'), 'o cartão usa as regras do modo dele, mesmo com outro modo em jogo');
+ok(tipText('rapida', THEMES[0], R0).title === 'Partida rápida' && tipText('rotas', THEMES[0], R0).title === 'Estrada Real', 'o título do cartão é o nome do modo');
+ok(tipText('diario', THEMES[0], R0, { daily: { name: 'Pilha farta', desc: 'A pilha começa com 70 peças em vez de 50.' } }).html.includes('Regra de hoje: a pilha começa com 70'), 'o cartão do Desafio do dia diz a regra de hoje');
+for (const id of MODE_TIPS) ok(tipText(id, THEMES[0], R0).html.split('<br>').every((l) => l.length <= 62), `cartão do modo ${id}: linhas curtas`);
+ok(MODE_TIPS.every((id) => TIP_META[id].prio === 3), 'cartão de modo não espera o ritmo das dicas comuns');
+
+// --- as três jogadas guiadas (J3.1)
+ok(guideWanted(null, false, true) && !guideWanted('1', false, true) && !guideWanted(null, true, true) && !guideWanted(null, false, false), 'a guia vale só para quem nunca a viu nem viu a dica do primeiro lance, fora dos modos de teste');
+{
+  const g = new Guide(10);
+  ok(g.active && g.step === 0 && g.mark === 'anel' && g.card!.html.includes('anel') && g.card!.html.includes('10 pontos'), 'primeira jogada: o anel mostra onde encaixar');
+  g.rotated();
+  ok(g.mark === 'anel', 'girar na primeira jogada não tira o anel');
+  g.placed();
+  ok(g.step === 1 && g.mark === 'giro' && g.card!.title === 'Gire a peça' && !g.turned, 'segunda jogada: pede um giro');
+  const antes = g.card!.html;
+  g.rotated();
+  ok(g.mark === null && g.card!.html !== antes, 'girou: o realce dos botões sai e o cartão muda');
+  g.undone();
+  ok(g.step === 0 && g.mark === 'anel', 'o desfazer volta um passo');
+  g.undone();
+  ok(g.step === 0, 'e não passa do primeiro');
+  g.placed();
+  g.placed();
+  ok(g.step === 2 && g.mark === 'etiqueta' && g.card!.title === 'Leia a etiqueta', 'terceira jogada: aponta a etiqueta (qualquer jogada avança, com ou sem giro)');
+  g.placed();
+  ok(!g.active && g.finished && g.step === GUIDE_STEPS && g.mark === null && g.card!.title === 'Pronto', 'depois da terceira: a despedida, sem realce');
+  g.placed();
+  g.undone();
+  ok(g.step === GUIDE_STEPS && g.finished, 'acabada, a guia não anda mais');
+  const s = new Guide(10);
+  s.placed();
+  s.skip();
+  ok(!s.active && !s.finished && s.card === null && s.mark === null, 'pulada: some na hora, sem despedida');
+  s.placed();
+  ok(s.step === 1, 'e não volta');
 }
 
 if (fails) {

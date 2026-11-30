@@ -9,14 +9,18 @@
 // dicas na mesma jogada.
 
 /** Assuntos das dicas, na ordem em que costumam aparecer. A lista fixa valida o que vem do armazenamento. */
-export const TIP_IDS = ['inicio', 'estrito', 'perfeito', 'missao', 'interacao', 'sitio', 'era', 'pilha', 'maravilha', 'especial', 'influencia', 'rotas', 'mancha'] as const;
+/** Cartões de modo (J3.4): o id é o do modo, e o cartão aparece na primeira vez que o modo abre. O Clássico tem a dica `inicio`, e o Entrepostos, o diálogo da carta. */
+export const MODE_TIPS = ['zen', 'diario', 'exploradores', 'rotas', 'rapida', 'relevo', 'terra'] as const;
+export const TIP_IDS = ['inicio', 'estrito', 'perfeito', 'missao', 'interacao', 'sitio', 'era', 'pilha', 'maravilha', 'especial', 'influencia', 'mancha', ...MODE_TIPS] as const;
 export type TipId = (typeof TIP_IDS)[number];
+/** O cartão do modo, se ele tiver um. */
+export const modeTip = (mode: string): TipId | null => ((MODE_TIPS as readonly string[]).includes(mode) ? (mode as TipId) : null);
 
 /** O cartão do HUD de que a dica fala: ela aparece ao lado dele, com uma ponta. Sem âncora, embaixo no meio. */
 export type TipAnchor = 'missao' | 'pilha' | 'era';
 
 /**
- * Prioridade e âncora de cada dica. 3 = perigo ou primeira instrução (fura a fila e o ritmo);
+ * Prioridade e âncora de cada dica. 3 = perigo, primeira instrução ou cartão de modo (fura a fila e o ritmo);
  * 2 = assunto que acontece poucas vezes na partida; 1 = assunto que volta logo (pode esperar a próxima vez).
  */
 export const TIP_META: Record<TipId, { prio: 1 | 2 | 3; anchor?: TipAnchor }> = {
@@ -29,7 +33,13 @@ export const TIP_META: Record<TipId, { prio: 1 | 2 | 3; anchor?: TipAnchor }> = 
   maravilha: { prio: 2 },
   sitio: { prio: 2 },
   mancha: { prio: 2 },
-  rotas: { prio: 2 },
+  zen: { prio: 3 },
+  diario: { prio: 3 },
+  exploradores: { prio: 3 },
+  rotas: { prio: 3 },
+  rapida: { prio: 3 },
+  relevo: { prio: 3 },
+  terra: { prio: 3 },
   perfeito: { prio: 1 },
   interacao: { prio: 1 },
   influencia: { prio: 1 },
@@ -171,6 +181,18 @@ export class Tutorial {
     this.lastAt = -Infinity;
     this.store.set('tips', null);
     this.close();
+  }
+
+  has(id: TipId) {
+    return this.seen.has(id);
+  }
+
+  /** Conta a dica como vista sem mostrá-la (a guia das três jogadas diz o mesmo que a `inicio`). */
+  markSeen(id: TipId) {
+    if (this.seen.has(id)) return;
+    this.seen.add(id);
+    this.queue = this.queue.filter((t) => t.id !== id);
+    this.store.set('tips', [...this.seen].join(','));
   }
 
   /** Âncora da dica que está na tela (null sem dica ou sem âncora): para reposicionar se a janela mudar. */

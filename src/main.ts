@@ -37,7 +37,8 @@ import { persist as requestPersistence, exportKeys, importKeys, safeWrite, once,
 import { MONUMENT_KINDS, MONUMENT_NAME, Progress, cleanProgress, SPECIAL_NAME, UNLOCKS, type MonumentKind } from './ui/progress';
 import { bestAfterUndo, ownBest, parseBest } from './ui/record';
 import { tipText, type TipEvent } from './ui/tipText';
-import { tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tutorial';
+import { modeTip, tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tutorial';
+import { Guide, GUIDE_BYE_MS, GUIDE_STEPS, guideWanted } from './ui/guide';
 import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
 import { Minimap, timelineSvg, type TurnNote } from './ui/minimap';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, voyageHelp, type Voyage } from './ui/voyage';
@@ -469,6 +470,57 @@ function placeTip(anchor: TipAnchor | null) {
   el.classList.add('anchored');
 }
 tutorial.onShow = placeTip;
+/**
+ * As três jogadas guiadas da primeira partida (J3.1, `src/ui/guide.ts`): um cartão por jogada, no
+ * lugar da dica `inicio`. null fora dela. Enquanto o cartão está na tela, as dicas esperam.
+ */
+let guide: Guide | null = null;
+let guideTimer = 0;
+const guideEl = document.getElementById('guide')!;
+function renderGuide() {
+  const card = guide?.card ?? null;
+  guideEl.hidden = !card;
+  const mark = guide?.mark ?? null;
+  for (const id of ['rot-left', 'rot-right']) document.getElementById(id)!.classList.toggle('nudge', mark === 'giro');
+  if (!guide || !card) return;
+  guideEl.querySelector('small')!.textContent = guide.active ? `${guide.step + 1} de ${GUIDE_STEPS}` : '';
+  guideEl.querySelector('b')!.textContent = card.title;
+  guideEl.querySelector('p')!.innerHTML = card.html;
+  guideEl.querySelector('button')!.textContent = guide.active ? 'Pular' : 'Entendi';
+}
+function endGuide() {
+  clearTimeout(guideTimer);
+  guide = null;
+  renderGuide();
+}
+/** A guia já foi vista (uma jogada basta): não volta, e a dica `inicio`, que diz o mesmo, conta como vista. */
+function guideSeen() {
+  store.set('guide', '1');
+  tutorial.markSeen('inicio');
+}
+guideEl.querySelector('button')!.addEventListener('click', () => {
+  if (guide?.active) {
+    guide.skip();
+    guideSeen();
+  }
+  endGuide();
+});
+/** A casa do anel da primeira jogada guiada: a que mais rende com a peça como está (sem pedir giro). */
+let guideCell: { q: number; r: number } | null = null;
+let guideCellKey = '';
+function guideTarget() {
+  const key = `${game.seed}:${game.board.list.length}:${game.rot}`;
+  if (key === guideCellKey) return guideCell;
+  guideCellKey = key;
+  let best: { q: number; r: number; points: number } | null = null;
+  for (const k of game.board.frontier) {
+    const [q, r] = unkey(k);
+    const res = game.preview(q, r);
+    if (res && (!best || res.points > best.points || (res.points === best.points && (q < best.q || (q === best.q && r < best.r))))) best = { q, r, points: res.points };
+  }
+  // Nenhuma casa serve sem girar: fica a melhor de todas (a etiqueta dela pede o giro).
+  return (guideCell = best ?? game.rankMoves(1)[0] ?? null);
+}
 addEventListener('resize', () => placeTip(tutorial.anchor));
 (window as unknown as { __tips: () => unknown }).__tips = () => ({ ...tutorial.state, seen: tutorial.seenIds, log: tutorial.log });
 const progress = new Progress(store, THEMES.map((t) => t.id));
@@ -573,9 +625,18 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   minimap.rebuild(game.board.list, shownTheme().terrainColors, game.board.ports);
   // Partida nova: o batedor mostra para onde fica o sítio mais perto (quando a ajuda fechar).
   scoutPending = !replay.length && !game.rules.riverTrade;
-  tutorial.fresh();
-  if (!replay.length && !game.rules.riverTrade) offerTip('inicio', undefined, true);
-  if (!replay.length && game.rules.routes) offerTip('rotas');
+  // Partida nova de verdade (não o replay do desfazer ou do save): as dicas recomeçam, e na primeira
+  // de todas as três jogadas guiadas tomam o lugar da dica do primeiro lance.
+  if (!replay.length && !undos) {
+    tutorial.fresh();
+    clearTimeout(guideTimer);
+    guide = !game.rules.riverTrade && guideWanted(store.get('guide'), tutorial.has('inicio'), tutorial.enabled) ? new Guide(game.rules.matchPoints) : null;
+    renderGuide();
+    if (!guide && !game.rules.riverTrade) offerTip('inicio', undefined, true);
+    // O cartão do modo, na primeira vez que ele abre (J3.4).
+    const card = modeTip(mode.id);
+    if (card) offerTip(card, mode.daily ? { daily: dailyRule(game.seed) } : undefined, true);
+  }
   refreshHud(true);
   frameCamera(true);
   persist();
@@ -679,6 +740,10 @@ function undo() {
   // O recorde de antes da partida também é o mesmo: a jogada desfeita pode ter sido a que o bateu.
   const before = bestAtStart, beforeSeed = bestSeedAtStart;
   if (!newGame(game.seed, keep, undefined, undone + 1, game.specials)) return;
+  if (guide?.active) {
+    guide.undone();
+    renderGuide();
+  } else if (guide) endGuide();
   rig.goal.copy(cam.goal);
   rig.target.copy(cam.goal);
   rig.dist = rig.goalDist = cam.dist;
@@ -813,6 +878,10 @@ function rotate(dir: 1 | -1) {
   if (!game.current) return;
   game.rotate(dir);
   clearHints();
+  if (guide?.active) {
+    guide.rotated();
+    renderGuide();
+  }
   rotSteps += dir;
   sfx.rotate(dir);
   world.setPreview(game.current, rotSteps * (Math.PI / 3), game.stack);
@@ -859,6 +928,15 @@ function place(q: number, r: number) {
   const fairConnected = game.board.ports[0]?.connectedAt !== undefined;
   const res = game.place(q, r)!;
   tutorial.moved();
+  if (guide) {
+    if (!guide.active) endGuide();
+    else {
+      guide.placed();
+      guideSeen();
+      if (guide.finished) guideTimer = window.setTimeout(endGuide, GUIDE_BYE_MS);
+      renderGuide();
+    }
+  }
   buzz(res.perfect ? 20 : 12);
   moves.push([q, r, rot]);
   noteTurn(res);
@@ -2275,7 +2353,7 @@ function step(now: number) {
   last = now;
   // A foto e o vídeo desenham por conta própria.
   if (capture.stage === 'export' || capture.shooting) return;
-  tutorial.tick(hud.modalOpen || capture.stage !== 'play' || capture.take !== null);
+  tutorial.tick(hud.modalOpen || capture.stage !== 'play' || capture.take !== null || guide !== null);
   const c0 = performance.now();
   input.keyboardCamera(dt);
   noteManual(now);
@@ -2355,7 +2433,22 @@ function step(now: number) {
     // Em cima, os pontos e de onde vêm; embaixo, em tom menor, o que só muda a paisagem (vizinhas que sobem ou crescem).
     const bits = (t: string) => t.split(' · ').filter(Boolean);
     const { text, sub } = peekLines({ points: scorePeek, ...sourcePeek, extras: [...bits(gainPeek), ...bits(terraPeek), ...bits(waterPeek), ...routePeek.map(routeLabel), ...bits(freightPeek)], scenery: bits(nbLabel() || vivaPeek) });
-    markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text, sub, color: theme.ui.accent, kind: 'score' });
+    markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text, sub, color: theme.ui.accent, kind: 'score', pulse: guide?.mark === 'etiqueta' });
+  }
+  // Primeira jogada guiada: um anel na casa que mais rende com a peça como está.
+  if (guide?.mark === 'anel' && game.current && !hud.modalOpen) {
+    const cell = guideTarget();
+    if (cell) {
+      const c = hexToWorld(cell.q, cell.r), y = world.heightOf(cell.q, cell.r) + 0.05;
+      const mid = world.project(c.x, y, c.z);
+      let w = 0, h = 0;
+      for (let i = 0; i < 6; i++) {
+        const p = world.project(c.x + HEX_R * 0.62 * Math.cos(i * Math.PI / 3), y, c.z + HEX_R * 0.62 * Math.sin(i * Math.PI / 3));
+        w = Math.max(w, 2 * Math.abs(p.x - mid.x));
+        h = Math.max(h, 2 * Math.abs(p.y - mid.y));
+      }
+      markers.push({ id: 320000, x: mid.x, y: mid.y, visible: mid.visible, text: '', color: theme.ui.accent, kind: 'ring', w, h });
+    }
   }
   // Influência das construções: o ganho aparece com o fantasma numa casa contornada.
   const inf = hover && game.current && !st ? game.board.influenceAt(hover.q, hover.r, game.current.edges) : null;
