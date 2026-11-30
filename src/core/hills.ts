@@ -123,15 +123,18 @@ export function boardHill(board: Board, q: number, r: number, def: TileDef, rot:
 
 /** A peça não tem relevo nenhum (só rio e trilho): a malha fica a de sempre. */
 export function hillFlat(p: HillProfile) {
-  return p.shoulders.every((v) => v <= 0) && p.rims.every((v) => v <= 0) && (!p.corners || (p.corners.every((v) => v <= 0) && !(p.bump! > 0) && !(p.center! > 0)));
+  // No relevo suave a cota pode ser negativa (platô acima do campo): plano só quando é tudo zero.
+  if (p.corners) return [...p.corners, ...p.rims, p.center!, p.bump!].every((v) => Math.abs(v) < 1e-9);
+  return p.shoulders.every((v) => v <= 0) && p.rims.every((v) => v <= 0);
 }
 
 // ----- Relevo suave (D59) -----
 // O relevo de antes era uma almofada por peça: o chão descia ao nível 0 em toda borda sem encaixe igual e em TODO canto, então
 // cada hexágono lia como um morrinho isolado, com bancadas em todo lugar. Aqui o chão é um campo só por cima do tabuleiro:
 //  1. cada borda de cada peça tem uma altura própria (`softEdge`): metade a média da peça, metade o terreno da borda (prado e
-//     cultivo baixos e iguais, então formam planície; mata e vila sobem; rio no fundo), mais o nível da casa (os platôs da semente
-//     viram colinas, sem paredão) e, no Relevo e na Terra, o nível lógico da borda;
+//     cultivo baixos e iguais, então formam planície; mata e vila sobem; rio no fundo), mais o nível da casa (entre platôs da
+//     semente a terra sobe em encosta; só o rio, preso ao platô, mostra o degrau e a cachoeira) e, no Relevo e na Terra, o
+//     nível lógico da borda;
 //  2. o meio de cada borda é a média dos dois lados, e cada canto é a média das peças que se tocam nele (até 3): a emenda casa
 //     ponto a ponto e o canto é o mesmo para as três peças;
 //  3. dentro da peça, o chão vai do meio (`center`) ao perfil da borda por r² (r = distância hexagonal ao centro): com o meio da
@@ -166,8 +169,13 @@ export function softEdge(tile: SoftTile, w: number) {
 /**
  * Perfil suave da peça `def` em (q, r) com giro `rot`, dadas as vizinhas assentadas (o fantasma e a prévia também). `levelOf`
  * (opcional): o nível de platô da semente de cada casa, que entra como altura. Sem `at`, a mão: só a própria peça.
+ *
+ * Platôs da semente: a peça continua levantada `lift` por nível (a água, o leito e a via ficam na altura do platô, então a
+ * cachoeira e a escarpa voltam onde o rio troca de nível), e o perfil sai em cota LOCAL, a do campo menos o levantamento da
+ * própria peça. A terra pode ficar abaixo do pé da peça (cota negativa): entre dois platôs a encosta de terra atravessa a
+ * divisa como no resto do campo, e só o rio e a via, presos ao platô, mostram o degrau.
  */
-export function softHill(board: Board | null, def: TileDef, at?: { q: number; r: number; rot: number }, levelOf?: (q: number, r: number) => number): HillProfile {
+export function softHill(board: Board | null, def: TileDef, at?: { q: number; r: number; rot: number }, levelOf?: (q: number, r: number) => number, lift = SOFT_LEVEL): HillProfile {
   const rot = at?.rot ?? 0;
   const edgesW = rotateEdges(def.edges, rot);
   const placed = at && board?.get(at.q, at.r);
@@ -204,6 +212,15 @@ export function softHill(board: Board | null, def: TileDef, at?: { q: number; r:
   }
   const forest = def.edges.filter((t) => t === T.Forest).length / 6;
   const bump = forest * forest * (SOFT_BUMP[0] + SOFT_BUMP[1] * Math.min(3, matches[T.Forest]));
+  // Cota local: tira o levantamento do platô da própria peça (rio e trilho já estão em 0, na altura do platô).
+  const base = lift * own.level;
+  if (base) {
+    for (let i = 0; i < 6; i++) {
+      corners[i] -= base;
+      if (!isStrict(def.edges[i])) rims[i] -= base;
+    }
+    center -= base;
+  }
   const peak = Math.max(center + bump, ...corners);
   return {
     landform: peak < 0.24 ? 'Várzea' : def.edges.some(isStrict) ? 'Encosta' : 'Colina',

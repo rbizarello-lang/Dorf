@@ -23,12 +23,13 @@ Um campo só por cima do tabuleiro, no lugar das almofadas:
 - **Emenda pela média:** o meio de cada borda é a média dos dois lados, e cada canto é a média das peças que se tocam ali (até 3). A emenda casa ponto a ponto e o canto é o mesmo nas três peças: a transição atravessa a divisa em vez de afundar nela.
 - **Miolo por r²:** do meio da peça ao perfil da borda, com r = distância hexagonal ao centro. Com o meio da borda na média dos dois meios, a inclinação também casa na emenda (sem vinco). A mata ganha um morro no miolo, que cresce com os encaixes de mata e some antes da borda: o mundo ainda responde ao encaixe, sem mexer na emenda.
 - **Sem bancadas** fora da vila. Os patamares de vila (arrimos) continuam onde a encosta da vila pede.
-- **Platôs viram colinas:** o nível da semente entra como altura (0,3 por nível) e o desenho fica no nível 0, então o Brasil, o Egito, o Inverno e o Oriental ganham terras altas que sobem em encosta, sem paredão.
+- **Platôs com escarpa só no rio** (escolha do Roger depois da primeira versão, que tirava o degrau de todo lugar e com ele as cachoeiras): o nível da semente entra no campo como altura (0,3 por nível) e a peça continua levantada pelo nível, então a água, o leito e a via ficam na altura do platô. O perfil da peça sai em cota local (o campo menos o levantamento dela) e pode ser negativo. Resultado: entre dois platôs a terra atravessa a divisa em encosta, e só o rio, preso ao platô, mostra o degrau, com a cachoeira de sempre. Perto da água e da via a terra abaixo do platô desce no máximo com o declive do teto de sempre (o espelho dele), para o rio não correr num aqueduto.
 
 A altura de uma borda depende só da própria peça. Por isso o protocolo de sempre (refazer a peça nova e as 6 vizinhas) chega ao mesmo estado da reconstrução, em qualquer ordem, no replay e no desfazer. Só aparência: sem `SAVE_VERSION`, sem pontos. `?relevo=base` (ou `#relevo=base`) volta ao modelo de antes, para comparar.
 
 ## 4. Pranchas (antes | D59), semente 4, 40 peças, Alta, WebGL2
-- Brasil de longe ([bra.jpg](bra.jpg)) e de perto ([bra-perto.jpg](bra-perto.jpg)): os paredões marrons somem; a ilha lê como uma terra só.
+- Brasil de longe ([bra.jpg](bra.jpg)) e de perto ([bra-perto.jpg](bra-perto.jpg)): os paredões marrons entre peças somem; a ilha lê como uma terra só.
+- Cachoeiras do Brasil ([cachoeira-1.jpg](cachoeira-1.jpg), [cachoeira-2.jpg](cachoeira-2.jpg)): a queda e a escarpa ficam no rio; a mata e o prado ao lado descem em encosta.
 - Oriental ([ori.jpg](ori.jpg)), Inverno ([inv.jpg](inv.jpg)), Egito ([egi.jpg](egi.jpg)), Guanabara ([gua.jpg](gua.jpg)).
 - Chamonix no modo Relevo ([chx-relevo.jpg](chx-relevo.jpg)): a altura lógica continua visível, mais suave.
 - Holanda ([hol.jpg](hol.jpg)): quase igual (o tema não tem platôs).
@@ -37,7 +38,7 @@ A altura de uma borda depende só da própria peça. Por isso o protocolo de sem
 | Verificação | Resultado |
 |---|---|
 | `npm run check` (typecheck, 600 partidas, build) | verde |
-| `tests/soft-hills.ts` (no `npm run hills`) | 36 partidas: 171 mil amostras de emenda dos dois lados, 35 mil cantos, 15 mil meios de borda, 70 mil nós da malha, planície plana, 108 ordens de jogada; altura máxima 0,85 |
+| `tests/soft-hills.ts` (no `npm run hills`) | 36 partidas: ~171 mil amostras de emenda dos dois lados em cota de mundo (o único degrau é rio ou trilho entre níveis), 35 mil cantos, 15 mil meios de borda, 70 mil nós da malha, planície plana, 108 ordens de jogada |
 | `tests/foundations.ts` nos dois modelos | 8990 casas, o chão nunca passa do piso |
 | `npm run scene` (cena incremental × reconstrução) | igual em todos os 17 casos (Clássico, Terra e Relevo, com e sem Paisagem viva, rápidas e desfazer) |
 
@@ -52,8 +53,7 @@ Stress `300:high`, WebGL2, semente 42 (301 peças):
 
 Os triângulos do chão caem (sem paredões; nas capturas de 40 peças, de 74 mil para 62 mil no Brasil). As instâncias sobem 12 a 14%: com menos encosta íngreme, mais árvores e capim cabem no chão.
 
-## 6. O que se perde e o que vem depois
-- **Cachoeiras entre platôs no Clássico** desses 4 temas: sem degrau, não há queda (a correnteza continua descendo pelo nível). No Relevo e na Terra elas já eram corredeira desde a E5.
+## 6. O que vem depois
 - De longe a ilha fica mais baixa e calma. Se faltar drama, os botões são `SOFT_LEVEL` (colinas), `SOFT_MASS[mata]` e `SOFT_BUMP`.
 - **Próximo passo natural:** normal suave no chão de todos os modos. O chão é sombreado por triângulo (`flatShading`), então as facetas da malha ainda aparecem nas encostas; o modo Relevo já tira a normal do mapa de alturas, e o mesmo pode valer para o resto.
 - Possível: um paredão raro e de propósito (falésia do Egito, escarpa no salto de 2 níveis), como marco da paisagem e não como regra de toda peça.

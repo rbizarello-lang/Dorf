@@ -1452,7 +1452,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const hand = hillOn ? opts.hand ?? opts.hill : undefined;
   const hill = hillOn ? new HillSurface(opts.hill!, N, (x, z, side, boundary) => {
     const h = hillHeight(opts.hill!, x, z);
-    if (h <= 0) return 0;
+    // Relevo suave: a cota é local e pode ser negativa (a peça de platô fica acima do campo; ver `softHill`).
+    const soft = !!opts.hill!.corners;
+    if (h <= 0 && !soft) return 0;
     // Na borda seca as duas peças leem a mesma curva, então a emenda casa.
     if (boundary && !isStrict(edges[side])) return h;
     // Um dique estreito não sustenta um espigão: a altura disponível cresce com a distância livre à margem e à estrada, com declive limitado.
@@ -1467,6 +1469,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // Uma crista que vem da vizinha já tem cota fixada na divisa: dissipa-se por este lado e jamais atravessa o leito ou a pista.
     const shared = Math.max(0, opts.hill!.rims[side] - toEdge) * Math.max(0, 1 - toEdge / 0.28);
     const cap = Math.min(bankHeight, roadHeight);
+    // Abaixo do platô (relevo suave), o espelho do teto: a terra desce do rio e da via com o mesmo declive, nunca abaixo da água.
+    if (h < 0) {
+      const podium = flatCore ? smooth(0.43, 0.65, Math.hypot(x, z)) : 1;
+      const seamNeg = !isStrict(edges[side]) ? 1 - smooth(0, 0.19, Math.max(0, INR - (x * edgeMid(side)[0] + z * edgeMid(side)[1]) / INR)) : 0;
+      const floored = Math.max(h, -cap);
+      return (floored + (h - floored) * seamNeg) * podium;
+    }
     const limit = Math.max(shared, cap);
     // A transição suave ainda deixa a margem ganhar altura entre dois estágios.
     const top = cap === 0 ? 0 : h <= 0.45 * limit ? h : limit - (0.55 * limit) / (1 + (h / limit - 0.45) / 0.55);
