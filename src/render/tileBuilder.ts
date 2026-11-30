@@ -3051,7 +3051,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       beam(g, at(-0.044, DT), at(0.044, DT), 0.0055, base + 0.05, base + 0.058, post, shade(post, 0.6));
       beam(g, at(-0.03, DT), at(0.03, DT), 0.0035, base + 0.022, base + 0.042, board, shade(board, 0.6));
       // Canal: a água da aba corre pela abertura até a borda, onde cai.
-      pad?.fan([at(-0.022, INR - 0.1), at(0.022, INR - 0.1), at(0.022, INR), at(-0.022, INR)], wl + 0.0004, bed, 0.01);
+      pad?.fan([at(-0.028, INR - 0.1), at(0.028, INR - 0.1), at(0.028, INR), at(-0.028, INR)], wl + 0.0004, bed, 0.01);
     }
   }
 
@@ -3457,7 +3457,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // --- Comporta entre arrozais (Theme.sluice), a água: na peça de cima, um fio de água sai da comporta e desce o paredão até a aba da
   // peça de baixo (o mesmo material da cachoeira, bem estreito); na de baixo, a espuma no pé, onde a água chega à aba alagada.
   if (theme.sluice && opts.sluice) {
-    const HW = 0.02, COLS_S = 3;
+    const HW = 0.026, COLS_S = 3;
     for (let i = 0; i < 6; i++) {
       const d = opts.sluice[i];
       if (!d || edges[i] !== T.Field) continue;
@@ -3473,7 +3473,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const f = Math.max(0, o) / FALL_D;
           const slope = (-drop * 2 * Math.max(0, o)) / (FALL_D * FALL_D);
           const nl = Math.hypot(slope, 1);
-          return { o, y: y0 - drop * f * f, no: -slope / nl, ny: 1 / nl, v: f * f, half: HW * (1 + 0.5 * f) };
+          return { o, y: y0 - drop * f * f, no: -slope / nl, ny: 1 / nl, v: f * f, half: HW * (1 + 0.6 * f) };
         });
         const vert = (r: (typeof rows)[number], j: number) => {
           const sj = (j / COLS_S * 2 - 1) * r.half;
@@ -3498,7 +3498,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         }
       } else {
         // Espuma no pé do paredão, sobre a aba alagada desta peça (o material recorta a linha de impacto e o rastro).
-        const W = 0.045;
+        const W = 0.056;
         const q = [[0, -W], [0, W], [0.12, -W], [0.12, W]].map(([b, sj]) => {
           const k = 1 - b / INR;
           return { p: [mx * k + tx * sj, wl + 0.0008, mz * k + tz * sj] as V3, d: [b, sj, W, seedF] };
