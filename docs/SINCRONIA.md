@@ -37,6 +37,7 @@ O Roger pediu que os dois agentes trabalhem em sincronia no mesmo repositório. 
 | D53 Casas do estágio 3 da Paisagem viva sem forma de torre e palmeiras que leem na silhueta | Claude | `dorf/d53-silhuetas` | na `main` (#133, `29d0dcd`), [relatório](propostas/d53/RELATORIO.md) |
 | D54 Enquadramento automático sem a pilha cobrir a ilha e sombra de contato no pé das peças (P3.7 e P3.3 da avaliação autônoma) | Claude | `dorf/d54-enquadramento` | na `main` (#134, `eb39a2b`), [relatório](propostas/d54/RELATORIO.md) |
 | Terraços do Oriente: "a água encontra o arrozal" (comporta entre arrozais em platôs diferentes, fio de água e espelho nas abas) | Claude | `claude/project-thread-xdzgzf` | PR para revisão do Roger, [relatório e prancha](propostas/comporta-arrozal/RELATORIO.md). Mexe em `tileBuilder.ts` só em blocos novos depois da aba da emenda e da corredeira |
+| Chamonix: a cordada (dois montanhistas presos à corda sobem da vila até um marco de pedras no ombro da serra; segredo no Almanaque) | Claude | `claude/project-thread-zjx9jk` a partir de `claude/project-thread-xdzgzf` | PR para revisão do Roger, [relatório e prancha](propostas/cordada/RELATORIO.md). Mexe em `tileBuilder.ts` só num bloco novo antes do `return`, e na `Life` só em funções novas |
 | D55 Segunda avaliação autônoma do jogo | Claude | `dorf/d55-avaliacao-2` | revisada pelo Dorf; vira as etapas D56 em diante. [Avaliação](propostas/avaliacao-2/AVALIACAO.md) |
 
 ## Coordenação
