@@ -300,23 +300,37 @@ const nbLabel = () => {
 };
 /** "Onde encaixa": as melhores casas da peça atual. Valem só para a jogada e o giro em que foram pedidas. */
 let hints: { q: number; r: number; rot: number; points: number }[] | null = null;
+/** A conta do "Onde encaixa" em andamento (O9): anda alguns ms por quadro em `stepHints`, para não travar o quadro com o mapa grande. */
+let hintJob: ReturnType<Game['rankMovesJob']> | null = null;
+const HINT_BUDGET_MS = 8;
 let hintsKey = '';
 const hintsKeyNow = () => `${moves.length}:${game.board.list.length}:${game.rot}:${game.stack}:${game.seed}`;
 function clearHints() {
-  if (!hints) return;
+  if (!hints && !hintJob) return;
   hints = null;
+  hintJob = null;
   document.getElementById('btn-hints')!.setAttribute('aria-pressed', 'false');
+}
+/** Anda a conta por até `HINT_BUDGET_MS`. Mapa pequeno acaba na primeira chamada, a do próprio clique. */
+function stepHints() {
+  if (!hintJob) return;
+  const t0 = performance.now();
+  while (!hintJob.step(2)) if (performance.now() - t0 >= HINT_BUDGET_MS) return;
+  hints = hintJob.moves;
+  hintJob = null;
+  if (!hints.length) clearHints();
 }
 function toggleHints() {
   const btn = document.getElementById('btn-hints')!;
-  if (hints || !game.current || game.over || hud.modalOpen || capture.stage !== 'play') {
+  if (hints || hintJob || !game.current || game.over || hud.modalOpen || capture.stage !== 'play') {
     hints = null;
+    hintJob = null;
   } else {
-    hints = game.rankMoves(3);
+    hintJob = game.rankMovesJob(3);
     hintsKey = hintsKeyNow();
-    if (!hints.length) hints = null;
+    stepHints();
   }
-  btn.setAttribute('aria-pressed', String(!!hints));
+  btn.setAttribute('aria-pressed', String(!!(hints || hintJob)));
 }
 let routePeekAt = '';
 let rotSteps = 0;
@@ -2180,7 +2194,8 @@ function step(now: number) {
     markers.push({ id: -100 - p.id, x: s.x + 4, y: s.y + 13, visible: s.visible, text: `${flag} ${harbor.name}`, color: harbor.color, dim, kind: 'harbor' });
   }
   // Onde encaixa: some ao colocar a peça ou girar (a chave muda).
-  if (hints && hintsKey !== hintsKeyNow()) clearHints();
+  if ((hints || hintJob) && hintsKey !== hintsKeyNow()) clearHints();
+  stepHints();
   if (hints) {
     hints.forEach((m, i) => {
       const s = screenOf(m.q, m.r, 0.5);

@@ -262,7 +262,7 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
     g.rot = rot;
     return g.place(q, r)?.points ?? null;
   };
-  let moments = 0, wrongTop = 0, wrongPts = 0, unstable = 0, mutated = 0;
+  let moments = 0, wrongTop = 0, wrongPts = 0, unstable = 0, mutated = 0, sliced = 0;
   for (const seed of [3, 11, 29, 47]) {
     const g = new Game(seed, rules);
     const hist: Mv[] = [];
@@ -274,6 +274,16 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
         const top = g.rankMoves(3);
         if (JSON.stringify([g.board.score, g.stack, g.rot, g.board.list.length]) !== before) mutated++;
         if (JSON.stringify(g.rankMoves(3)) !== JSON.stringify(top)) unstable++;
+        // Em fatias (O9): uma casa por vez, com prévias no meio (o que o jogo faz entre dois quadros), dá a mesma lista.
+        const job = g.rankMovesJob(3);
+        let steps = 0;
+        while (!job.step(1)) {
+          steps++;
+          if (job.moves.length) sliced++;
+          g.preview(0, 0);
+        }
+        if (steps !== Math.max(0, g.board.frontier.size - 1) || JSON.stringify(job.moves) !== JSON.stringify(top)) sliced++;
+        if (JSON.stringify([g.board.score, g.stack, g.rot, g.board.list.length]) !== before) mutated++;
         let best = -Infinity;
         for (const k of g.board.frontier) {
           const [q, r] = unkey(k);
@@ -307,6 +317,7 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
   ok(wrongTop === 0, 'a 1ª sugestão tem a maior pontuação de todas as casas e giros, em ordem e sem casa repetida');
   ok(wrongPts === 0, 'os pontos de cada sugestão são os que place() paga');
   ok(unstable === 0 && mutated === 0, 'determinística e sem efeito colateral');
+  ok(sliced === 0, 'em fatias (rankMovesJob), uma casa por chamada, dá a mesma lista e só no fim');
 }
 
 // ---- 11) Desafio do dia: regra do dia e texto de compartilhar
