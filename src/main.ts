@@ -21,9 +21,9 @@ import { groundMap } from './render/groundMap';
 import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from './render/framePacing';
 import { readGpuInfo } from './render/gpu';
 import { autoStartTier, gpuName } from './render/gpuTier';
-import { FX_FLAGS } from './render/post';
+import { FX_FLAGS, P } from './render/post';
 import { U } from './render/materials';
-import { WEATHER_SECONDS, World } from './render/world';
+import { LUZ, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
 import { migrateBests } from './themes/legacy';
 import { THEMES, themeById, type Theme } from './themes/themes';
 import { withSafeColors } from './ui/a11y';
@@ -83,7 +83,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], valor: [''] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -131,6 +131,10 @@ const world = await createWorld();
 }
 // `?encostas=0` (ou `#encostas=0`) desliga as Encostas (relevo de toda peça, em todos os modos) e volta ao desenho de antes (comparar capturas).
 world.hillsOn = params.get('encostas') !== '0';
+{
+  const luz = params.get('luz');
+  if (luz && Object.hasOwn(LUZ, luz)) world.luzPreset = luz as Luz;
+}
 // Paisagem viva (`core/living.ts`, `render/livingBuild.ts`): casas que sobem, mata que adensa, cultivo com celeiro, conforme os encaixes
 // (e, na Terra, as manchas). Só aparência. `?viva=0|1` (ou `#viva=0|1`) força; sem isso vale a preferência gravada em Aa (`retalhos.viva`,
 // '0' ou '1'); sem preferência, liga no Zen e na Terra contínua e, na prévia publicada, em todos os modos.
@@ -2268,6 +2272,7 @@ function start(data: unknown) {
   applyA11y();
   // Legibilidade: decorações pretas sobre chão branco (vilas, construções e marcos precisam ler de longe).
   if (params.has('silhueta')) U.silhouette.value = 1;
+  if (params.has('valor')) P.valor.value = 1;
   (window as unknown as { __pools: () => unknown }).__pools = () => world.poolReport();
   // Tempo de GPU por quadro e por passe (`?gpu` ou `?bench`): `__gpu()` devolve o acumulado desde a última chamada.
   (window as unknown as { __gpu: () => unknown }).__gpu = () => ({ on: world.gpuOn, ...world.gpuTake(), draw: world.drawInfo() });
@@ -2546,6 +2551,18 @@ function start(data: unknown) {
   if (!egg) return null;
   world.playEgg(egg, world.rig.target.x, world.rig.target.z);
   return egg.name;
+};
+// Experimentos de luz: `__luz` mexe por cima da hora (giro, elevação, luz direta, céu); `__luzPreset` troca o preset e,
+// com `ajuste`, os números dele (só nesta aba).
+(window as unknown as { __luz: (o: Partial<typeof world.luz>) => void }).__luz = (o) => {
+  Object.assign(world.luz, o);
+  world.refreshSky();
+};
+(window as unknown as { __luzPreset: (p: Luz, ajuste?: Partial<LuzSpec>) => void }).__luzPreset = (p, ajuste) => {
+  if (!Object.hasOwn(LUZ, p)) return;
+  world.luzPreset = p;
+  if (ajuste && LUZ[p]) Object.assign(LUZ[p]!, ajuste);
+  world.refreshSky();
 };
 (window as unknown as { __weather: (kind: PassingWeather | null, age?: number) => void }).__weather = (kind, age = 0) => {
   if (kind !== null && !WEATHER_ORDER.includes(kind)) return;

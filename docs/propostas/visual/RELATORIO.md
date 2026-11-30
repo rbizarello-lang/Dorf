@@ -1,0 +1,6 @@
+# D58 Pesquisa de visual estonteante: relatório
+
+- **Pesquisa:** o jogo já tem quase todas as técnicas de renderização do gênero; o que falta é direção de arte (luz, valor, ruído). Plano priorizado V1 a V12 em [PLANO.md](PLANO.md), com o que não fazer e as bibliotecas descartadas (as de pós-processamento conhecidas são só de WebGL).
+- **Protótipo:** `?luz=diorama` põe o sol em contraluz lateral e dá mais peso à luz direta (×1,7) que à do céu (×0,8), só de dia e na hora dourada; `?valor` mostra a imagem em cinza. Sem parâmetro, nada muda. Calibrado em três rodadas: a 1ª (sol a 128°, céu ×0,6) escurecia a ilha e acendia o mar; a 2ª trouxe o sol para 105° com céu ×0,8; a 3ª separou a luz direta da bruma (o brilho contra o sol estourava no Egito) e deu ao Inverno força própria (a neve estourava) e o sol dele, que já era contraluz.
+- **Pranchas** (hoje à esquerda, `?luz=diorama` à direita, Alta, semente 11, 45 peças): `holanda-dia`, `egito-dia`, `oriental-dia`, `brasil-dia`, `guanabara-dia`, `chamonix-dia`, `inverno-dia`, `holanda-perto` (sombras das casas caindo para a câmera), `holanda-media` (a Média também ganha) e `holanda-valor` (em cinza: a ilha e o mar têm quase o mesmo valor, o que motiva V4 e V7).
+- **Próximo:** V3 (hora dourada), V4 (lajes das casas vazias) e V5 (nuvens fora da ilha), e virar a luz de diorama padrão se o Roger aprovar.
