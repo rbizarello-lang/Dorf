@@ -5,14 +5,22 @@ Relevo de toda peça, em todos os modos e temas, só aparência: nada disso entr
 ## O que são
 Cada peça ganha uma superfície de chão (`HillProfile`: ombros por borda, divisa com a vizinha, patamar de 0 a 3) calculada só pela peça e pelas vizinhas já assentadas. O encaixe igual sobe a divisa dos dois lados, então a emenda casa em qualquer ordem. A vila ganha patamares com muro de arrimo; estrada, parcela e praça seguem o chão (`Buf.drape`); casas assentam no trecho mais plano do lote.
 
+## Relevo suave (D59, o padrão)
+O modelo acima (ombros e divisa por encaixe igual) fazia de cada peça uma almofada: o chão descia ao nível 0 em toda borda sem encaixe igual e em todo canto, havia bancadas de 0,075 em toda peça, e nos temas com `relief.levels` (Brasil, Egito, Inverno, Oriental) os platôs da semente subiam a peça inteira com paredão de rocha. `softHill` (`src/core/hills.ts`) troca isso por um campo só por cima do tabuleiro:
+- cada borda de cada peça tem uma altura própria (`softEdge`): metade a média da peça, metade o terreno da borda (`SOFT_MASS`: prado e cultivo 0,05, iguais, então formam planície; mata 0,24; vila 0,12; rio 0), mais `SOFT_LEVEL` (0,3) por nível de platô da semente e `SOFT_LOGIC` (0,07) por nível lógico no Relevo e na Terra;
+- o meio da borda é a média dos dois lados (rio e trilho: 0) e cada canto é a média das peças que se tocam nele (até 3), então a emenda casa ponto a ponto e o canto é o mesmo para as três;
+- dentro da peça o chão vai do meio ao perfil da borda por r² (r = distância hexagonal ao centro): a inclinação também casa no meio da emenda. A mata ganha um morro no miolo (`SOFT_BUMP`, maior com os encaixes de mata) que some antes da borda. Sem bancadas (`hillRiser` = 0); os patamares de vila continuam onde a encosta da vila passa do limite deles;
+- platôs da semente com **escarpa só no rio**: a peça continua levantada pelo nível (a água, o leito e a via ficam na altura do platô), mas o perfil sai em cota local (o campo menos o levantamento da peça) e pode ser negativo. Entre dois platôs a terra atravessa a divisa em encosta; só o rio, preso ao platô, mostra o degrau com a cachoeira (e a via desce em rampa, como antes). Perto da água e da via, a terra abaixo do platô não desce mais rápido que o teto de sempre (o espelho dele).
+A altura de uma borda depende só da própria peça, então refazer a peça nova e as 6 vizinhas a cada jogada (o protocolo de sempre) chega ao estado da reconstrução. `?relevo=base` (ou `#relevo=base`) volta ao modelo de antes. Teste: `tests/soft-hills.ts` (dentro do `npm run hills`), com oráculo próprio da emenda (em cota de mundo; o único degrau é rio ou trilho entre níveis diferentes), dos cantos, dos meios de borda, da planície e das ordens de jogada; `tests/foundations.ts` roda os dois modelos.
+
 ## Onde está o código
-- `src/core/hills.ts`: o perfil (`boardHill`, `handHill`, `hillHeight`, `hillSignature`). Puro.
+- `src/core/hills.ts`: o perfil (`boardHill`, `handHill`, `softHill`, `hillHeight`, `hillSignature`). Puro.
 - `src/render/hillSurface.ts`: a cota nos nós da malha; `at(x, z)` lê o mesmo triângulo que a GPU desenha.
 - `src/render/villageTerraces.ts`: patamares de vila em geometria.
 - `src/render/tileBuilder.ts`: `buildTile` com `opts.hill`/`opts.hand` (levanta o chão, recorta decalques, assenta casas).
 - `src/render/world.ts`: `refreshHills`, `hillQueue`/`drainHills` (vizinhas que mudam), `rebakeHill`, `drainLiving`.
 - Testes: `tests/hills.ts` (`npm run hills`), `tests/village-terraces.ts`, `tests/foundations.ts` (fundações das casas, D47: `docs/propostas/d47/`), `tests/hills-cost.ts` (`npm run hills:custo`, com soma de verificação da geometria), `npm run scene` (cena incremental × reconstrução).
-- Ganchos: `?encostas=0` desliga; `window.__hills()` devolve `{ rebakes, ms, total }`.
+- Ganchos: `?encostas=0` desliga; `?relevo=base` volta às Encostas de antes da D59; `window.__hills()` devolve `{ rebakes, ms, total }`.
 
 ## Custo e a etapa D46 (Encostas mais leves)
 Desde o PR #117 a montagem de 300 peças no Clássico tinha dobrado e cada jogada refazia a peça e até 6 vizinhas de uma vez. A D46 não mudou a geometria (a soma de verificação do `hills:custo` e do `cpu` é a mesma antes e depois). Onde estava o custo, pelo perfil de CPU do `buildTile`: empilhar triângulos em `number[]` com `push(...)`, a distância à margem do rio pedida 3 a 4 vezes no mesmo ponto, seno e cosseno de `corner`/`edgeMid` dentro de laços por vértice, `atan2` em cada leitura de `HillSurface.at` (7 por triângulo de decalque) e alocação de arrays pequenos por vértice. Medidas (stress `300:high`, WebGL2 por software, Holanda, semente 42, mesma máquina; o SwiftShader varia ~15% entre rodadas):

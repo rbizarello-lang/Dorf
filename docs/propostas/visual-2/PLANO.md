@@ -16,7 +16,7 @@ Os cinco achados, em ordem de valor:
 4. **Com o relevo suave a vila fica plana e vazia.** Os pedestais somem, e o chão vira uma chapa cinza sem ruas, quintais nem praça.
 5. **Três horas do dia são fracas.** Amanhecer e entardecer cobrem o mar inteiro de nuvem cinza; a noite nos temas de areia sai parda; à noite as lajes das casas vazias brilham mais que a ilha.
 
-**O que decidir primeiro:** revisar o PR #141 (relevo suave) e os dois que abri hoje em rascunho, #143 (D56) e #144 (D57). Quase todo o resto do plano parte desses três.
+**O que decidir primeiro:** o PR #141 (relevo suave) entrou na `main` em 30/11 (`181b214`). Falta revisar os três em rascunho: #143 (D56), #144 (D57) e #146 (este plano e a nitidez). Quase todo o resto do plano parte deles.
 
 ## Diagnóstico
 
@@ -98,7 +98,7 @@ A ordem é valor visual por esforço, respeitando o que depende de quê. Nenhum 
 
 | # | O quê | Por quê | Estado |
 | --- | --- | --- | --- |
-| 0.1 | Mesclar o PR #141, relevo suave | Tira os pedestais e os degraus da vila; é a base das ondas 2 e 3 | rascunho, CI verde |
+| 0.1 | PR #141, relevo suave | Tira os pedestais e os degraus da vila; é a base das ondas 2 e 3 | na `main` desde 30/11 (`181b214`) |
 | 0.2 | PR #143, D56: canais do Egito e lâmina branca | Dois defeitos visíveis de perto, corrigidos desde 26/11 | aberto hoje em rascunho |
 | 0.3 | PR #144, D57: lajes das casas vazias | Na areia e na chapada a grade clara some e a ilha domina a tela | aberto hoje em rascunho |
 | 0.4 | Três capturas numa GPU de verdade | Tudo aqui é render por software; falta confirmar nitidez, brilho do mar e custo | depende de você |
@@ -182,7 +182,7 @@ A medida é a variância do laplaciano no recorte da ilha: quanto maior, mais de
 - **Efeito novo de pós-processamento.** O problema medido é o contrário: os efeitos que já existem tiram nitidez e valor. Nenhuma onda soma passe novo.
 - **Arquivos de arte.** Tudo continua gerado em código, como manda o projeto.
 - **Mexer nas regras ou no save.** Nenhum item altera pontuação, replay nem `SAVE_VERSION`.
-- **Juntar o #141 com mudanças de vila no mesmo PR.** O relevo suave tira os pedestais, mas deixa a vila como uma placa cinza lisa; o chão da vila (3.1) vem depois dele, em PR próprio, para a comparação ficar limpa.
+- **Chão da vila junto com outras mudanças.** O relevo suave (#141, já na `main`) tira os pedestais, mas deixa a vila como uma placa cinza lisa; o chão da vila (3.1) vem em PR próprio, para a comparação ficar limpa.
 
 **Limites do que foi medido**
 
