@@ -39,6 +39,7 @@ A altura de uma borda depende só da própria peça. Por isso o protocolo de sem
 | `npm run check` (typecheck, 600 partidas, build) | verde |
 | `tests/soft-hills.ts` (no `npm run hills`) | 36 partidas: 171 mil amostras de emenda dos dois lados, 35 mil cantos, 15 mil meios de borda, 70 mil nós da malha, planície plana, 108 ordens de jogada; altura máxima 0,85 |
 | `tests/foundations.ts` nos dois modelos | 8990 casas, o chão nunca passa do piso |
+| `npm run scene` (cena incremental × reconstrução) | igual em todos os 17 casos (Clássico, Terra e Relevo, com e sem Paisagem viva, rápidas e desfazer) |
 
 Stress `300:high`, WebGL2, semente 42 (301 peças):
 
