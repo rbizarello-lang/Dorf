@@ -787,6 +787,62 @@ body.capture .over-chip {
   }
 }
 
+/* Dica ancorada num cartão do HUD (J3.2): ao lado dele, com uma ponta virada para ele. O lugar vem
+   de `tipSpot` (--tx, --ty) e a ponta fica a --tc do canto. */
+.tip.anchored {
+  left: var(--tx);
+  top: var(--ty);
+  bottom: auto;
+  transform: none;
+  animation-name: tip-pop;
+}
+
+.tip.anchored::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: var(--panel);
+  transform: rotate(45deg);
+}
+
+.tip.anchored[data-side='left']::after {
+  right: -6px;
+  top: calc(var(--tc) - 7px);
+}
+
+.tip.anchored[data-side='above']::after {
+  bottom: -6px;
+  left: calc(var(--tc) - 7px);
+}
+
+.tip.anchored[data-side='below']::after {
+  top: -6px;
+  left: calc(var(--tc) - 7px);
+}
+
+@keyframes tip-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* As dicas já vistas, na ajuda (J3.3). */
+.sheet .tip-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.tip-list li {
+  display: grid;
+  gap: 2px;
+  padding-left: 12px;
+  border-left: 3px solid var(--accent);
+}
+
 .toast {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1150,18 +1206,19 @@ body.capture .over-chip {
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   margin: 8px 0 4px;
 }
 
+/* Seis abas (a "Dicas" entrou na J3.3) cabem numa linha só no tamanho de texto padrão. */
 .tabs button {
-  padding: 7px 14px;
+  padding: 7px 11px;
   border: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 8%, transparent);
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
   cursor: pointer;
 }

@@ -70,14 +70,56 @@ tips.tick(false);
 ok(!el.hidden && el.title === 'Monte a paisagem', 'o diálogo fechou: a mesma dica volta, antes da seguinte');
 tips.moved();
 ok(el.hidden, 'a dica que espera o lance sai com a jogada');
+// Ritmo: a dica comum espera três jogadas depois da anterior.
 tips.tick(false);
-ok(!el.hidden && el.title === 'Nova era', 'a dica seguinte vem depois');
+ok(el.hidden, 'uma jogada depois: a dica seguinte ainda espera');
+tips.moved();
+tips.tick(false);
+ok(el.hidden, 'duas jogadas depois: ainda espera');
+tips.moved();
+tips.tick(false);
+ok(!el.hidden && el.title === 'Nova era', 'três jogadas depois: a dica seguinte aparece');
 tips.moved();
 ok(!el.hidden, 'dica comum não some com a jogada (tem o tempo dela)');
 tips.offer('inicio', 'Monte a paisagem', 'a', true);
 tips.close();
 tips.tick(false);
 ok(el.hidden && mem.get('tips') === 'inicio,era', 'dica vista não volta, e fica guardada');
+// Perigo fura a fila e o ritmo, mas não sai na mesma jogada de outra dica.
+tips.offer('perfeito', 'Encaixe perfeito', 'c');
+tips.offer('interacao', 'Interação', 'd');
+tips.offer('pilha', 'Pilha acabando', 'e');
+tips.offer('estrito', 'Rio e trilho', 'f');
+tips.tick(false);
+ok(!el.hidden && el.title === 'Pilha acabando', 'a dica de perigo passa na frente das comuns e não espera as três jogadas');
+tips.close();
+tips.tick(false);
+ok(el.hidden, 'a segunda dica de perigo não sai na mesma jogada');
+tips.moved();
+tips.tick(false);
+ok(!el.hidden && el.title === 'Rio e trilho', 'a segunda dica de perigo sai na jogada seguinte');
+tips.close();
+for (let i = 0; i < 2; i++) {
+  tips.moved();
+  tips.tick(false);
+}
+ok(el.hidden, 'as comuns seguem esperando as três jogadas');
+tips.moved();
+tips.tick(false);
+ok(el.hidden && !(mem.get('tips') ?? '').includes('perfeito'), 'a dica comum que esperou demais desiste sem contar como vista');
+tips.offer('perfeito', 'Encaixe perfeito', 'c');
+tips.tick(false);
+ok(!el.hidden && el.title === 'Encaixe perfeito', 'e volta quando o assunto acontece de novo');
+tips.close();
+ok(new Set(tips.log.map((l) => l.move)).size === tips.log.length, 'nenhuma jogada com duas dicas');
+ok(tips.log.map((l) => l.id).join() === 'inicio,era,pilha,estrito,perfeito', 'registro das dicas na ordem em que saíram');
+// Partida nova: a fila da partida anterior some e o ritmo recomeça.
+tips.offer('sitio', 'Sítio', 'g');
+tips.fresh();
+tips.offer('missao', 'Nova missão', 'h');
+tips.tick(false);
+ok(!el.hidden && el.title === 'Nova missão', 'partida nova: a fila antiga some e a primeira dica não espera');
+ok(tips.seenIds.join() === 'inicio,estrito,perfeito,missao,era,pilha' && tips.anchor === 'missao', 'dicas vistas na ordem da lista, e a âncora da que está na tela');
 
 if (fails) {
   console.error(`${fails} falha(s) em tests/record.ts`);

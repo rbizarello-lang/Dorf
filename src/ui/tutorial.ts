@@ -1,17 +1,83 @@
 // Dicas das primeiras partidas: um cartão curto por vez, que aparece quando o assunto acontece
 // (primeiro encaixe perfeito, primeira missão, primeira interação...) e nunca volta. Substitui
 // a leitura da ajuda inteira antes de jogar.
+//
+// Ritmo (J3.2): no máximo uma dica a cada `TIP_GAP` jogadas. Quando várias pedem a vez, sai a de
+// maior prioridade; a que esperar mais de `TIP_KEEP` jogadas desiste sem contar como vista e volta
+// na próxima vez que o assunto acontecer (uma dica sobre a jogada de cinco lances atrás não ensina).
+// As de perigo (peça que não encaixa, pilha acabando) furam a fila e o ritmo, mas nunca saem duas
+// dicas na mesma jogada.
 
 /** Assuntos das dicas, na ordem em que costumam aparecer. A lista fixa valida o que vem do armazenamento. */
 export const TIP_IDS = ['inicio', 'estrito', 'perfeito', 'missao', 'interacao', 'sitio', 'era', 'pilha', 'maravilha', 'especial', 'influencia', 'rotas', 'mancha'] as const;
 export type TipId = (typeof TIP_IDS)[number];
 
+/** O cartão do HUD de que a dica fala: ela aparece ao lado dele, com uma ponta. Sem âncora, embaixo no meio. */
+export type TipAnchor = 'missao' | 'pilha' | 'era';
+
+/**
+ * Prioridade e âncora de cada dica. 3 = perigo ou primeira instrução (fura a fila e o ritmo);
+ * 2 = assunto que acontece poucas vezes na partida; 1 = assunto que volta logo (pode esperar a próxima vez).
+ */
+export const TIP_META: Record<TipId, { prio: 1 | 2 | 3; anchor?: TipAnchor }> = {
+  inicio: { prio: 3 },
+  estrito: { prio: 3, anchor: 'pilha' },
+  pilha: { prio: 3, anchor: 'pilha' },
+  especial: { prio: 2, anchor: 'pilha' },
+  missao: { prio: 2, anchor: 'missao' },
+  era: { prio: 2, anchor: 'era' },
+  maravilha: { prio: 2 },
+  sitio: { prio: 2 },
+  mancha: { prio: 2 },
+  rotas: { prio: 2 },
+  perfeito: { prio: 1 },
+  interacao: { prio: 1 },
+  influencia: { prio: 1 },
+};
+
+/** Jogadas entre duas dicas comuns. */
+export const TIP_GAP = 3;
+/** Jogadas entre uma dica e uma de perigo (nunca duas na mesma jogada). */
+export const TIP_GAP_URGENT = 1;
+/** Jogadas que uma dica comum espera na fila antes de desistir. */
+export const TIP_KEEP = 3;
+
 /** `sticky`: a dica fica até a próxima jogada (ou o "Entendi"), sem sumir sozinha. */
-interface Tip { id: TipId; title: string; html: string; sticky: boolean }
+interface Tip { id: TipId; title: string; html: string; sticky: boolean; prio: number; anchor: TipAnchor | null; at: number; resume: boolean }
 
 export interface TipStore {
   get(k: string): string | null;
   set(k: string, v: string | null): void;
+}
+
+export interface TipBox { l: number; t: number; r: number; b: number }
+/** Onde o cartão da dica fica em relação ao cartão do HUD, e a que distância do canto vai a ponta. */
+export interface TipSpot { x: number; y: number; side: 'left' | 'above' | 'below'; caret: number }
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+/**
+ * Lugar da dica ancorada: à esquerda da pilha, acima das missões, abaixo do placar. `box` é o cartão
+ * do HUD, `tw`×`th` o tamanho da dica, `vw`×`vh` a janela. Devolve null quando o cartão não está na
+ * tela ou a dica não cabe ao lado dele: aí ela fica no lugar de sempre, embaixo no meio.
+ */
+export function tipSpot(anchor: TipAnchor, box: TipBox, vw: number, vh: number, tw: number, th: number, gap = 14, pad = 8): TipSpot | null {
+  if (box.r - box.l <= 0 || box.b - box.t <= 0 || tw + 2 * pad > vw || th + 2 * pad > vh) return null;
+  const cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
+  if (anchor === 'pilha') {
+    const x = box.l - gap - tw;
+    if (x < pad) return null;
+    const y = clamp(cy - th / 2, pad, vh - pad - th);
+    return { x, y, side: 'left', caret: clamp(cy - y, 16, th - 16) };
+  }
+  const x = clamp(box.l, pad, vw - pad - tw);
+  const caret = clamp(cx - x, 20, tw - 20);
+  if (anchor === 'missao') {
+    const y = box.t - gap - th;
+    return y < pad ? null : { x, y, side: 'above', caret };
+  }
+  const y = box.b + gap;
+  return y + th > vh - pad ? null : { x, y, side: 'below', caret };
 }
 
 export class Tutorial {
@@ -21,8 +87,15 @@ export class Tutorial {
   private timer = 0;
   /** A dica que está na tela (para devolvê-la à fila se um diálogo a cobrir). */
   private shown: Tip | null = null;
+  /** Jogadas contadas desde que a página abriu, e a jogada em que saiu a última dica. */
+  private moves = 0;
+  private lastAt = -Infinity;
+  /** Registro do que saiu e em que jogada (gancho `__tips`): confere o ritmo numa partida de verdade. */
+  readonly log: { id: TipId; move: number }[] = [];
   /** Desligado nos modos especiais (?auto, ?stress, ?demo) e na exportação de vídeo. */
   enabled = true;
+  /** Chamado quando uma dica aparece, com a âncora dela (ou null): quem tem o DOM põe o cartão no lugar. */
+  onShow: ((anchor: TipAnchor | null) => void) | null = null;
 
   constructor(private store: TipStore) {
     for (const id of (store.get('tips') ?? '').split(',')) if ((TIP_IDS as readonly string[]).includes(id)) this.seen.add(id as TipId);
@@ -36,32 +109,51 @@ export class Tutorial {
    * enquanto a página ainda carrega ou a pessoa olha o mapa.
    */
   offer(id: TipId, title: string, html: string, sticky = false) {
-    if (!this.enabled || this.seen.has(id) || this.queue.some((t) => t.id === id)) return;
-    this.queue.push({ id, title, html, sticky });
+    if (!this.enabled || this.seen.has(id) || this.shown?.id === id || this.queue.some((t) => t.id === id)) return;
+    const meta = TIP_META[id];
+    this.queue.push({ id, title, html, sticky, prio: meta.prio, anchor: meta.anchor ?? null, at: this.moves, resume: false });
   }
 
-  /** Uma peça foi colocada: a dica que esperava por isso sai. */
+  /** Uma peça foi colocada: conta para o ritmo, e a dica que esperava por isso sai. */
   moved() {
+    this.moves++;
     if (this.shown?.sticky) this.close();
   }
 
-  /** Chamado a cada quadro: mostra a próxima dica quando a tela está livre. */
+  /** Partida nova: as dicas pedidas na partida anterior não valem mais, e o ritmo recomeça. */
+  fresh() {
+    this.queue.length = 0;
+    this.lastAt = -Infinity;
+  }
+
+  /** Chamado a cada quadro: mostra a próxima dica quando a tela está livre e o ritmo deixa. */
   tick(blocked: boolean) {
     // Um diálogo abriu por cima (as cartas da era chegam 1,5 s depois da dica "Nova era"): a dica
     // sai da frente e volta inteira quando a tela ficar livre, em vez de gastar os 11 s escondida.
     if (blocked && !this.el.hidden && this.shown) {
-      this.queue.unshift(this.shown);
+      this.queue.unshift({ ...this.shown, resume: true });
       this.close();
       return;
     }
     if (!this.el.hidden || blocked || !this.queue.length) return;
-    const t = this.queue.shift()!;
+    // Dica comum que esperou demais desiste (não conta como vista: o assunto volta a acontecer).
+    this.queue = this.queue.filter((t) => t.resume || t.prio >= 3 || this.moves - t.at <= TIP_KEEP);
+    let t: Tip | null = null;
+    for (const c of this.queue) if (!t || (c.resume && !t.resume) || (c.resume === t.resume && c.prio > t.prio)) t = c;
+    if (!t) return;
+    if (!t.resume && this.moves - this.lastAt < (t.prio >= 3 ? TIP_GAP_URGENT : TIP_GAP)) return;
+    this.queue.splice(this.queue.indexOf(t), 1);
     this.shown = t;
+    if (!t.resume) {
+      this.lastAt = this.moves;
+      this.log.push({ id: t.id, move: this.moves });
+    }
     this.seen.add(t.id);
     this.store.set('tips', [...this.seen].join(','));
     this.el.querySelector('b')!.textContent = t.title;
     this.el.querySelector('p')!.innerHTML = t.html;
     this.el.hidden = false;
+    this.onShow?.(t.anchor);
     clearTimeout(this.timer);
     if (!t.sticky) this.timer = window.setTimeout(() => this.close(), 11000);
   }
@@ -76,8 +168,24 @@ export class Tutorial {
   reset() {
     this.seen.clear();
     this.queue.length = 0;
+    this.lastAt = -Infinity;
     this.store.set('tips', null);
     this.close();
+  }
+
+  /** Âncora da dica que está na tela (null sem dica ou sem âncora): para reposicionar se a janela mudar. */
+  get anchor(): TipAnchor | null {
+    return this.shown?.anchor ?? null;
+  }
+
+  /** As dicas já mostradas, na ordem da lista (a ajuda as relê). */
+  get seenIds(): TipId[] {
+    return TIP_IDS.filter((id) => this.seen.has(id));
+  }
+
+  /** Quem espera a vez e há quantas jogadas saiu a última dica (gancho `__tips`). */
+  get state() {
+    return { moves: this.moves, last: this.lastAt, queue: this.queue.map((t) => t.id), shown: this.shown?.id ?? null };
   }
 
   get done() {

@@ -50,3 +50,15 @@ Conferido no navegador: sete avisos pedidos um a um saíram os sete, na ordem, c
 
 Diferença para o plano: o cartão que espera o clique não ocupa uma das duas vagas da fila; se ocupasse, dois deles parariam os avisos comuns.
 
+## Rodada 4, primeira parte: J3.2, J3.3 e J3.5
+
+- **J3.2 Ritmo das dicas.** Sai no máximo uma dica a cada três jogadas, e nunca duas na mesma jogada. Quando várias pedem a vez, sai a de maior prioridade. As de perigo (a peça de rio ou trilho que não encaixa em qualquer lugar, a pilha acabando) furam a fila e esperam só uma jogada. A dica comum que esperar mais de três jogadas desiste sem contar como vista e volta quando o assunto acontecer de novo: uma dica sobre a jogada de cinco lances atrás não ensina. A dica que fala de um cartão aparece ao lado dele, com uma ponta: a da missão acima do cartão das missões, as da pilha à esquerda dela e a da era abaixo do placar.
+- **J3.3 Dicas vistas.** A ajuda ganhou a aba "Dicas", com as que já apareceram. O texto de cada dica passou a morar num lugar só (`src/ui/tipText.ts`), que serve o jogo e a aba.
+- **J3.5 Linha da era.** O placar diz só "Era II · Vila mercante". O modo, a estação e os pontos que faltam para a próxima era ficam na dica de contexto da linha (passar o mouse). Nos modos sem eras a linha mostra o modo.
+
+Medido numa primeira visita, em 30 jogadas pelo mouse (semente 11): saíram 8 dicas, nas jogadas 0, 3, 6, 7, 10, 13, 16 e 19. A da jogada 7 é a de perigo (rio e trilho), uma jogada depois da anterior. Três vieram ancoradas (missão, pilha, era). Antes, as mesmas dicas saíam em fila, uma atrás da outra, a cada 11 segundos.
+
+Diferenças para o plano: a fila tem prazo (a dica comum desiste depois de três jogadas), o que o plano não pedia; e as dicas sem cartão próprio (encaixe perfeito, interação, sítio) continuam embaixo, no meio, sem âncora no mapa.
+
+Nada muda em regra, pontuação, replay ou save. Conferido com `npm run check` (testes em `tests/record.ts` e `tests/hud-text.ts`) e no navegador por software. O `smoke` passou a ler o modo em `#era[data-mode]`, porque a linha não o mostra mais.
+

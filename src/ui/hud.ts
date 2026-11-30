@@ -220,10 +220,15 @@ export class Hud {
     box.querySelector('small')!.textContent = last ? 'última' : 'peças';
   }
 
-  /** Era da vila: nome e quanto falta para a próxima (0 a 1; null = última era). */
-  setEra(label: string, progress: number | null) {
+  /**
+   * Era da vila: nome e quanto falta para a próxima (0 a 1; null = última era). `tip` é a dica de
+   * contexto da linha (modo, estação, pontos que faltam) e `mode` o modo, que o smoke lê.
+   */
+  setEra(label: string, progress: number | null, tip = '', mode = '') {
     const el = $('era');
     el.hidden = !label;
+    el.title = tip;
+    el.dataset.mode = mode;
     (el.querySelector('.era-name') as HTMLElement).textContent = label;
     const bar = el.querySelector('.era-bar') as HTMLElement;
     bar.hidden = progress === null;

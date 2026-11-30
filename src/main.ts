@@ -36,7 +36,8 @@ import { bindInput } from './ui/input';
 import { persist as requestPersistence, exportKeys, importKeys, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
 import { MONUMENT_KINDS, MONUMENT_NAME, Progress, cleanProgress, SPECIAL_NAME, UNLOCKS, type MonumentKind } from './ui/progress';
 import { bestAfterUndo, ownBest, parseBest } from './ui/record';
-import { Tutorial } from './ui/tutorial';
+import { tipText, type TipEvent } from './ui/tipText';
+import { tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tutorial';
 import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
 import { Minimap, timelineSvg, type TurnNote } from './ui/minimap';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, voyageHelp, type Voyage } from './ui/voyage';
@@ -440,6 +441,36 @@ let recordCheered = false;
 const special = params.has('stress') || params.has('auto') || params.has('demo') || params.has('bench');
 const tutorial = new Tutorial(store);
 tutorial.enabled = !special;
+/** Pede a dica com o texto do tema e das regras da partida (`tipText`); `ev` é o que a jogada trouxe. */
+function offerTip(id: TipId, ev?: TipEvent, sticky = false) {
+  const t = tipText(id, theme, game.rules, ev);
+  tutorial.offer(id, t.title, t.html, sticky);
+}
+/**
+ * A dica que fala de um cartão do HUD (pilha, missões, placar) aparece ao lado dele, com uma ponta
+ * (J3.2). Em tela estreita, ou se não couber, fica no lugar de sempre: embaixo no meio.
+ */
+function placeTip(anchor: TipAnchor | null) {
+  const el = document.getElementById('tip')!;
+  el.classList.remove('anchored');
+  delete el.dataset.side;
+  if (!anchor || innerWidth <= 720) return;
+  const target = anchor === 'pilha' ? document.querySelector('.stack-count') : anchor === 'missao' ? document.getElementById('quests') : document.querySelector('.score-block');
+  const b = target?.getBoundingClientRect();
+  if (!b) return;
+  // Na pilha, a dica fica à esquerda da pilha inteira (a "próxima" fica à esquerda do contador).
+  const left = anchor === 'pilha' ? document.querySelector('.stack')?.getBoundingClientRect().left ?? b.left : b.left;
+  const spot = tipSpot(anchor, { l: left, t: b.top, r: b.right, b: b.bottom }, innerWidth, innerHeight, el.offsetWidth, el.offsetHeight);
+  if (!spot) return;
+  el.style.setProperty('--tx', `${Math.round(spot.x)}px`);
+  el.style.setProperty('--ty', `${Math.round(spot.y)}px`);
+  el.style.setProperty('--tc', `${Math.round(spot.caret)}px`);
+  el.dataset.side = spot.side;
+  el.classList.add('anchored');
+}
+tutorial.onShow = placeTip;
+addEventListener('resize', () => placeTip(tutorial.anchor));
+(window as unknown as { __tips: () => unknown }).__tips = () => ({ ...tutorial.state, seen: tutorial.seenIds, log: tutorial.log });
 const progress = new Progress(store, THEMES.map((t) => t.id));
 /** A partida atual já entrou no progresso (ao acabar ou ao ser trocada por outra). */
 let committed = false;
@@ -542,19 +573,9 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   minimap.rebuild(game.board.list, shownTheme().terrainColors, game.board.ports);
   // Partida nova: o batedor mostra para onde fica o sítio mais perto (quando a ajuda fechar).
   scoutPending = !replay.length && !game.rules.riverTrade;
-  if (!replay.length && !game.rules.riverTrade)
-    tutorial.offer(
-      'inicio',
-      'Monte a paisagem',
-      `Coloque a peça encostada no mapa: cada borda igual à vizinha vale ${game.rules.matchPoints} pontos. Gire com <kbd>R</kbd> ou o botão direito (no toque, os botões de girar). A partida acaba quando a pilha esvazia. As regras completas ficam no <b>?</b>.`,
-      true,
-    );
-  if (!replay.length && game.rules.routes)
-    tutorial.offer(
-      'rotas',
-      'Estrada Real',
-      'As etiquetas marcam mercados e portos. Ligar dois da mesma rede rende pela distância, uma vez: 2 casas valem 22, 4 valem 54 e 6 valem 96 e devolvem uma peça. A prévia mostra o valor antes de colocar.',
-    );
+  tutorial.fresh();
+  if (!replay.length && !game.rules.riverTrade) offerTip('inicio', undefined, true);
+  if (!replay.length && game.rules.routes) offerTip('rotas');
   refreshHud(true);
   frameCamera(true);
   persist();
@@ -742,7 +763,14 @@ function refreshHud(instant = false) {
   const nextAt = es[b.era + 1];
   const season = SEASON_NAME[seasonAt(Math.max(0, b.list.length - 2), game.rules.seasonLock)];
   const showsEra = es.length > 1 && !game.rules.riverTrade;
-  hud.setEra(showsEra ? `Era ${['I', 'II', 'III', 'IV', 'V', 'VI'][b.era] ?? b.era + 1} · ${eraName(b.era)} · ${season} · ${modeLabel()}` : `${modeLabel()} · ${season}`, !showsEra || nextAt === undefined ? null : Math.min(1, (b.score - es[b.era]) / (nextAt - es[b.era])));
+  // A linha diz só a era (J3.5); a estação e o modo ficam na dica de contexto dela. Sem eras, a linha é o modo.
+  const eraLeft = showsEra && nextAt !== undefined ? ` Faltam ${(nextAt - b.score).toLocaleString('pt-BR')} pontos para a próxima era, que traz peças.` : '';
+  hud.setEra(
+    showsEra ? `Era ${['I', 'II', 'III', 'IV', 'V', 'VI'][b.era] ?? b.era + 1} · ${eraName(b.era)}` : modeLabel(),
+    !showsEra || nextAt === undefined ? null : Math.min(1, (b.score - es[b.era]) / (nextAt - es[b.era])),
+    `${modeLabel()} · ${season}.${eraLeft}`,
+    modeLabel(),
+  );
   hud.setUndo(Math.min(mode.undos - undone, moves.length ? 99 : 0));
   // Com 1 peça na pilha, a "próxima" só entraria se a jogada render peças: não mostra.
   hud.renderNext(game.stack <= 1 && !game.rules.infinite ? null : game.next, theme, game.board.lookout > 0 ? game.upcoming(3) : []);
@@ -750,7 +778,7 @@ function refreshHud(instant = false) {
   showInfluence();
   updateGhost();
   if (!game.rules.riverTrade && game.current?.edges.some((e) => e === T.Water || e === T.Rail))
-    tutorial.offer('estrito', `${theme.terrainNames[T.Water]} e ${theme.terrainNames[T.Rail]}`, `Estas bordas precisam continuar: só encostam nelas mesmas. Uma borda de ${theme.terrainNames[T.Water].toLowerCase()} não pode encostar num ${theme.terrainNames[T.Grass].toLowerCase()}, por exemplo.`);
+    offerTip('estrito');
 }
 
 /** Casas da fronteira onde a peça da vez aproveita a influência de construções (não depende do giro). */
@@ -762,7 +790,7 @@ function showInfluence() {
     if (game.board.influenceAt(q, r, cur.edges).points > 0) cells.push([q, r]);
   }
   world.setInfluence(cells);
-  if (cells.length) tutorial.offer('influencia', 'Influência', `As casas com contorno dourado ficam perto de construções de interação: uma peça ali ganha pontos por setor do terreno que elas trabalham (${theme.synergy.mill.toLowerCase()} com ${theme.terrainNames[T.Field].toLowerCase()}, ${theme.synergy.lumber.toLowerCase()} com ${theme.terrainNames[T.Forest].toLowerCase()}...). O valor cresce com a era.`);
+  if (cells.length) offerTip('influencia');
 }
 
 function updateGhost() {
@@ -858,7 +886,7 @@ function place(q: number, r: number) {
   const sp = game.current?.special;
   if (sp) {
     hud.toast(`Peça especial: ${SPECIAL_NAME[sp]}. ${specialRule(sp)}`, 'good');
-    tutorial.offer('especial', 'Peça especial', `${SPECIAL_NAME[sp]}: ${specialRule(sp).toLowerCase()} As peças especiais são liberadas jogando e entram duas vezes em cada partida.`);
+    offerTip('especial', { special: { name: SPECIAL_NAME[sp], rule: specialRule(sp) } });
   }
   noteBest();
   // Passar do recorde é um momento: comemora uma vez por partida (não na primeira partida).
@@ -915,17 +943,15 @@ function chooseBlessing(pick: number) {
 function offerTips(res: PlaceResult) {
   const R = game.rules;
   if (R.riverTrade) return;
-  if (res.perfect) tutorial.offer('perfeito', 'Encaixe perfeito', `Todas as bordas que encostam em vizinhas combinaram: +${R.perfectBonus}. Cercar uma peça com 6 vizinhas encaixadas devolve uma peça à pilha.`);
-  if (res.newQuest)
-    tutorial.offer('missao', 'Nova missão', `${questLabel(res.newQuest, theme)}: cumprida, rende +${res.newQuest.reward} peças. Peças com "!" trazem missões; as ativas ficam no canto e com um estandarte no mapa.`);
-  if (res.synergies.length) tutorial.offer('interacao', 'Interação', `Bordas diferentes que "conversam" também pontuam (+${R.synergyPoints}) e erguem uma construção. A prévia acende em dourado antes de colocar.`);
-  if (res.terra?.closedPatches)
-    tutorial.offer('mancha', 'Mancha fechada', `Uma mancha fechada, cercada sem borda aberta, paga de uma vez${res.terra.backTiles ? ' e devolve uma peça' : ''}. Fechar é o contrário de casar: cerque a mancha com outros terrenos.`);
-  if (res.site) tutorial.offer('sitio', 'Sítio descoberto', 'Os carimbos no mapa escondem ruínas (pontos), tesouros (peças), relíquias (os dois) e mirantes (mostram as próximas peças). Coloque uma peça em cima para descobrir.');
-  if (res.eraUp !== null) tutorial.offer('era', 'Nova era', `A vila mudou de era e ganhou +${R.eraTiles} peças. O Centro mudou de forma, e a próxima peça com vila ergue o marco da era.`);
-  if (res.wonder?.started) tutorial.offer('maravilha', 'Maravilha', `Esta peça virou o canteiro da maravilha. Cada peça colocada depois avança uma etapa; pronta, rende +${R.wonderPoints} pontos e +${R.wonderTiles} peças.`);
+  if (res.perfect) offerTip('perfeito');
+  if (res.newQuest) offerTip('missao', { quest: { label: questLabel(res.newQuest, theme), reward: res.newQuest.reward } });
+  if (res.synergies.length) offerTip('interacao');
+  if (res.terra?.closedPatches) offerTip('mancha', { backTile: !!res.terra.backTiles });
+  if (res.site) offerTip('sitio');
+  if (res.eraUp !== null) offerTip('era');
+  if (res.wonder?.started) offerTip('maravilha');
   // Na pilha fixa (Partida rápida) nada devolve peça: a dica ali mentia.
-  if (!R.infinite && !R.fixedStack && game.stack > 0 && game.stack <= 10) tutorial.offer('pilha', 'Pilha acabando', 'Missões, peças cercadas, sítios e eras devolvem peças à pilha. Vale mirar a missão mais perto de terminar.');
+  if (!R.infinite && !R.fixedStack && game.stack > 0 && game.stack <= 10) offerTip('pilha');
 }
 
 /** O que a peça especial rende, em uma frase (os nomes dos terrenos vêm do tema). */
@@ -1300,6 +1326,7 @@ function showHelp(tab = 'basico') {
         <li>O botão Câmera tira fotos sem a interface (<kbd>P</kbd>) e grava vídeos de até 2 minutos (<kbd>V</kbd>), salvos em MP4 de até 4K.</li>
       </ul>`,
     ],
+    ['dicas', 'Dicas', tipsHelp()],
   ];
   if (R.riverTrade) {
     tabs.splice(1, 2);
@@ -1312,6 +1339,17 @@ function showHelp(tab = 'basico') {
     <div class="tabs" role="tablist">${tabs.map(([id, name]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === pick}">${name}</button>`).join('')}</div>
     ${tabs.map(([id, , html]) => `<section class="tab" data-tab="${id}"${id === pick ? '' : ' hidden'}>${html}</section>`).join('')}
     <div class="row"><button class="primary" type="button" data-act="close">Jogar</button><button class="secondary" type="button" data-act="tips">Rever as dicas</button></div>`);
+}
+
+/** A aba "Dicas" da ajuda (J3.3): as dicas que já apareceram, para reler, com o texto do tema e do modo de agora. */
+function tipsHelp() {
+  const ids = tutorial.seenIds;
+  if (!ids.length) return '<p>As dicas aparecem enquanto você joga, uma de cada vez, quando o assunto acontece. As que você já viu ficam guardadas aqui.</p>';
+  const items = ids.map((id) => {
+    const t = tipText(id, theme, game.rules);
+    return `<li><b>${t.title}</b><span>${t.html}</span></li>`;
+  });
+  return `<p>As dicas que já apareceram, para reler. As outras chegam quando o assunto acontecer; "Rever as dicas" faz todas voltarem a aparecer no jogo.</p><ul class="tip-list">${items.join('')}</ul>`;
 }
 
 /** Terra contínua: o que o modo muda, no "Como jogar". */

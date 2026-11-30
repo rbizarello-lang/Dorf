@@ -1,6 +1,11 @@
 // Textos curtos do HUD (src/ui/questText.ts): o estandarte e o cartão fechado das missões, o aviso da
 // última peça, a etiqueta do fantasma e a seta de borda da sugestão que ficou fora da janela. E a opção e
 // a trégua da câmera que acompanha a ilha (src/ui/follow.ts) e a fila dos avisos (src/ui/toasts.ts).
+// E o texto de cada dica (src/ui/tipText.ts) e o lugar da dica ancorada num cartão (`tipSpot`).
+import { DEFAULT_RULES } from '../src/core/board';
+import { THEMES } from '../src/themes/themes';
+import { tipText } from '../src/ui/tipText';
+import { TIP_IDS, TIP_META, tipSpot } from '../src/ui/tutorial';
 import type { Quest } from '../src/core/board';
 import { FOLLOW_TRUCE_MS, followNow, followWanted } from '../src/ui/follow';
 import { RUSH, ToastQueue, toastMs } from '../src/ui/toasts';
@@ -131,6 +136,35 @@ const box = { left: 880, top: 200, right: 1000, bottom: 400 };
 const dodge = edgeArrow(1400, 300, W, H, free, pad, false, [box])!;
 ok(dodge.x < box.left && near(dodge.y, 300) && near(dodge.angle, 0), 'seta que cairia sob um cartão recua para o centro até sair');
 ok(edgeArrow(NaN, 300, W, H, free, pad) === null && edgeArrow(Infinity, 300, W, H, free, pad) === null, 'ponto sem projeção não tem seta');
+
+// --- dicas: o texto (um por assunto, com e sem o que a jogada trouxe) e o lugar da dica ancorada
+for (const th of THEMES) {
+  const R = { ...DEFAULT_RULES, ...th.rules };
+  for (const id of TIP_IDS) {
+    const t = tipText(id, th, R);
+    ok(t.title.length > 2 && t.html.length > 20 && !/undefined|NaN|\[object/.test(t.title + t.html), `dica ${id} (${th.id}): texto inteiro, sem valor faltando`);
+  }
+}
+const R0 = { ...DEFAULT_RULES, ...THEMES[0].rules };
+ok(tipText('missao', THEMES[0], R0, { quest: { label: 'Alameda 7', reward: 3 } }).html.startsWith('Alameda 7: cumprida, rende +3 peças.'), 'a dica da missão nova fala da missão');
+ok(tipText('missao', THEMES[0], R0).title === 'Missões', 'relida na ajuda, a dica da missão fala do assunto em geral');
+ok(tipText('especial', THEMES[0], R0, { special: { name: 'Farol', rule: 'Rende pelo rio.' } }).html.startsWith('Farol: rende pelo rio. As peças especiais'), 'a dica da peça especial diz qual é');
+ok(tipText('mancha', THEMES[0], R0, { backTile: true }).html.includes('devolve uma peça') && !tipText('mancha', THEMES[0], { ...R0, terraBackTiles: 0 }, { backTile: false }).html.includes('devolve'), 'mancha fechada: só promete a peça de volta quando ela vem');
+ok(TIP_IDS.every((id) => TIP_META[id].prio >= 1) && TIP_META.pilha.prio === 3 && TIP_META.estrito.prio === 3, 'toda dica tem prioridade, e as de perigo têm a mais alta');
+{
+  const VW = 1440, VH = 860, TW = 440, TH = 120;
+  const pilha = tipSpot('pilha', { l: 1240, t: 730, r: 1420, b: 790 }, VW, VH, TW, TH)!;
+  ok(pilha.side === 'left' && near(pilha.x, 1240 - 14 - TW) && near(pilha.y + pilha.caret, 760), 'dica da pilha: à esquerda dela, com a ponta na altura do contador');
+  ok(pilha.y + TH <= VH - 8, 'dica da pilha não sai por baixo da janela');
+  const missao = tipSpot('missao', { l: 16, t: 762, r: 276, b: 798 }, VW, VH, TW, TH)!;
+  ok(missao.side === 'above' && near(missao.x, 16) && near(missao.y, 762 - 14 - TH) && near(missao.x + missao.caret, 146), 'dica da missão: acima do cartão, com a ponta no meio dele');
+  const era = tipSpot('era', { l: 16, t: 14, r: 296, b: 114 }, VW, VH, TW, TH)!;
+  ok(era.side === 'below' && near(era.y, 128) && near(era.x + era.caret, 156), 'dica da era: abaixo do placar');
+  ok(tipSpot('missao', { l: 0, t: 0, r: 0, b: 0 }, VW, VH, TW, TH) === null, 'cartão fora da tela: a dica fica no lugar de sempre');
+  ok(tipSpot('pilha', { l: 300, t: 700, r: 400, b: 760 }, VW, VH, TW, TH) === null, 'sem espaço à esquerda da pilha: lugar de sempre');
+  ok(tipSpot('missao', { l: 16, t: 90, r: 276, b: 130 }, VW, VH, TW, TH) === null && tipSpot('era', { l: 16, t: 14, r: 296, b: 780 }, VW, VH, TW, TH) === null, 'sem espaço acima ou abaixo: lugar de sempre');
+  ok(tipSpot('era', { l: 16, t: 14, r: 296, b: 114 }, 400, VH, TW, TH) === null, 'janela mais estreita que a dica: lugar de sempre');
+}
 
 if (fails) {
   console.error(`${fails} falha(s) em hud-text`);
