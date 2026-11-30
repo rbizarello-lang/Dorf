@@ -29,6 +29,7 @@ import { bayMouth } from './bay';
 import { riverMap } from './riverMap';
 import { makeAuroraDome } from './aurora';
 import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
+import { GROUND_COLOR_RANGE, groundAttr16, groundClip, packGround, weldGround, type Weld } from './groundMesh';
 import { LandTrace, type TraceWorld } from './landTrace';
 import { P, buildPost, type Post, type Quality } from './post';
 import { SkyEnv } from './sky';
@@ -332,16 +333,32 @@ interface WaterRange {
 }
 
 /** Buffer de vértices "somente acrescenta" para o chão e a água de um bloco de 8×8 peças. */
+/** Lugar do chão de uma peça no bloco: faixa de índices (`gStart`, `gCount`) e de vértices únicos (`vStart`, `vCount`); as contagens são a capacidade. */
+interface GroundSlot {
+  gStart: number;
+  gCount: number;
+  vStart: number;
+  vCount: number;
+}
+
+/** O que o `World` guarda de cada peça assentada para refazê-la no lugar (Encostas, Paisagem viva). */
+type BakedRec = GroundSlot & { sig: string; vsig: string; keys: string[]; chunk: Chunk; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string };
+
 class Chunk {
   readonly ground: THREE.Mesh;
   readonly water: THREE.Mesh;
+  // Chão (O1): vértices soldados com índice, cor e pesos em 16 bits normalizados (`groundMesh.ts`). Com triângulos soltos em float32
+  // o chão de 300 peças ocupava 77 MB, mais a cópia da GPU.
   private gPos = new Float32Array(0);
-  private gCol = new Float32Array(0);
-  private gSpl = new Float32Array(0);
+  private gCol = new Uint16Array(0);
+  private gSpl = new Uint16Array(0);
+  private gIdx = new Uint32Array(0);
   private wPos = new Float32Array(0);
   private wFlow = new Float32Array(0);
   private wBed = new Float32Array(0);
+  /** Vértices e índices do chão em uso (o que passa disso é folga dos vetores). */
   private gN = 0;
+  private iN = 0;
   private wN = 0;
   private centerSum = new THREE.Vector3();
   private tiles = 0;
@@ -355,49 +372,9 @@ class Chunk {
     parent.add(this.ground, this.water);
   }
 
-  append(b: TileBuild, m: THREE.Matrix4): WaterRange & { gStart: number; gCount: number } {
+  append(b: TileBuild, m: THREE.Matrix4): WaterRange & GroundSlot {
     const e = m.elements;
-    const gAdd = b.pos.length / 3;
-    const gStart = this.gN;
-    const growG = this.gN + gAdd > this.gPos.length / 3;
-    if (growG) {
-      const cap = Math.max(4096, (this.gN + gAdd) * 2);
-      const p = new Float32Array(cap * 3);
-      p.set(this.gPos.subarray(0, this.gN * 3));
-      const c = new Float32Array(cap * 3);
-      c.set(this.gCol.subarray(0, this.gN * 3));
-      const sp = new Float32Array(cap * 4);
-      sp.set(this.gSpl.subarray(0, this.gN * 4));
-      this.gPos = p;
-      this.gCol = c;
-      this.gSpl = sp;
-      this.ground.geometry.dispose();
-      this.ground.geometry.setAttribute('position', new THREE.BufferAttribute(p, 3));
-      this.ground.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      this.ground.geometry.setAttribute('splat', new THREE.BufferAttribute(sp, 4));
-    }
-    const xf = (src: Float32Array, dst: Float32Array, at: number) => {
-      for (let i = 0; i < src.length; i += 3) {
-        const x = src[i], y = src[i + 1], z = src[i + 2];
-        dst[at + i] = e[0] * x + e[4] * y + e[8] * z + e[12];
-        dst[at + i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
-        dst[at + i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-      }
-    };
-    xf(b.pos, this.gPos, this.gN * 3);
-    this.gCol.set(b.col, this.gN * 3);
-    this.gSpl.set(b.splat, this.gN * 4);
-    for (const [name, size] of [
-      ['position', 3],
-      ['color', 3],
-      ['splat', 4],
-    ] as const) {
-      const a = this.ground.geometry.getAttribute(name) as THREE.BufferAttribute;
-      if (!growG) a.addUpdateRange(this.gN * size, gAdd * size);
-      a.needsUpdate = true;
-    }
-    this.gN += gAdd;
-    this.ground.geometry.setDrawRange(0, this.gN);
+    const ground = this.appendGround(b, m);
     const water = this.appendWater(b, m);
     // Esfera envolvente aproximada a partir dos centros das peças (frustum culling por bloco).
     this.centerSum.x += e[12];
@@ -406,7 +383,53 @@ class Chunk {
     const c = this.centerSum.clone().multiplyScalar(1 / this.tiles);
     const radius = CHUNK * 1.9 + 1.5;
     for (const g of [this.ground.geometry, this.water.geometry]) g.boundingSphere = new THREE.Sphere(c, radius);
-    return { ...water, gStart, gCount: gAdd };
+    return { ...water, ...ground };
+  }
+
+  /**
+   * Garante lugar para mais `v` vértices e `i` índices no fim do chão. O vetor cresce 1,5× (com 2× a folga média era 29% da memória
+   * do chão). Quem cresce troca de atributo, e a geometria inteira vai de novo à GPU; devolve true nesse caso.
+   */
+  private reserveGround(v: number, i: number) {
+    const needV = this.gN + v, needI = this.iN + i;
+    const growV = needV > this.gPos.length / 3, growI = needI > this.gIdx.length;
+    if (!growV && !growI) return false;
+    const geo = this.ground.geometry;
+    geo.dispose();
+    if (growV) {
+      const cap = Math.max(2048, Math.ceil(needV * 1.5));
+      const p = new Float32Array(cap * 3);
+      p.set(this.gPos.subarray(0, this.gN * 3));
+      const c = new Uint16Array(cap * 4);
+      c.set(this.gCol.subarray(0, this.gN * 4));
+      const sp = new Uint16Array(cap * 4);
+      sp.set(this.gSpl.subarray(0, this.gN * 4));
+      this.gPos = p;
+      this.gCol = c;
+      this.gSpl = sp;
+      geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+      geo.setAttribute('color', groundAttr16(c));
+      geo.setAttribute('splat', groundAttr16(sp));
+    }
+    if (growI) {
+      const ix = new Uint32Array(Math.max(4096, Math.ceil(needI * 1.5)));
+      ix.set(this.gIdx.subarray(0, this.iN));
+      this.gIdx = ix;
+      geo.setIndex(new THREE.BufferAttribute(ix, 1));
+    }
+    return true;
+  }
+
+  /** Solda o chão da peça e o põe no fim do bloco. */
+  private appendGround(b: TileBuild, m: THREE.Matrix4): GroundSlot {
+    const w = weldGround(b);
+    const full = this.reserveGround(w.unique, w.n);
+    const slot = { gStart: this.iN, gCount: w.n, vStart: this.gN, vCount: w.unique };
+    this.gN += w.unique;
+    this.iN += w.n;
+    this.writeGround(slot, b, m, w, full);
+    this.ground.geometry.setDrawRange(0, this.iN);
+    return slot;
   }
 
   appendWater(b: TileBuild, m: THREE.Matrix4): WaterRange {
@@ -508,85 +531,81 @@ class Chunk {
   groundDigest(start: number, count: number) {
     let tris = 0;
     const sum = [0, 0, 0, 0, 0, 0];
-    for (let v = start; v < start + count; v += 3) {
-      const a = v * 3;
-      if (this.gPos[a] === this.gPos[a + 3] && this.gPos[a + 1] === this.gPos[a + 4] && this.gPos[a + 2] === this.gPos[a + 5] && this.gPos[a] === this.gPos[a + 6] && this.gPos[a + 1] === this.gPos[a + 7] && this.gPos[a + 2] === this.gPos[a + 8]) continue;
+    const P = this.gPos, C = this.gCol, I = this.gIdx;
+    for (let t = start; t < start + count; t += 3) {
+      const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+      if (P[a] === P[b] && P[a + 1] === P[b + 1] && P[a + 2] === P[b + 2] && P[a] === P[c] && P[a + 1] === P[c + 1] && P[a + 2] === P[c + 2]) continue;
       tris++;
-      for (let k = 0; k < 9; k++) {
-        sum[k % 3] += this.gPos[a + k];
-        sum[3 + (k % 3)] += this.gCol[a + k];
+      for (let k = 0; k < 3; k++) {
+        const v = I[t + k];
+        for (let j = 0; j < 3; j++) {
+          sum[j] += P[v * 3 + j];
+          sum[3 + j] += (C[v * 4 + j] * GROUND_COLOR_RANGE) / 65535;
+        }
       }
     }
     return `${tris}:${sum.map((x) => (Math.round(x * 100) / 100 || 0).toFixed(2)).join(',')}`;
   }
 
-  /** Escreve o chão da peça `b` (matriz `m`) a partir do vértice `at`, e avisa a GPU só dessa faixa. */
-  private writeGround(at: number, b: TileBuild, m: THREE.Matrix4) {
-    const e = m.elements, src = b.pos;
-    for (let i = 0; i < src.length; i += 3) {
+  /**
+   * Escreve o chão da peça `b` (matriz `m`, já soldado em `w`) no lugar `slot`: os vértices únicos a partir de `vStart` e os índices
+   * a partir de `gStart`. Os índices que sobram da faixa apontam todos para o mesmo vértice (triângulos sem área, que nada desenha).
+   * Avisa a GPU só dessas faixas, ou do vetor inteiro com `full` (a geometria acabou de crescer).
+   */
+  private writeGround(slot: GroundSlot, b: TileBuild, m: THREE.Matrix4, w: Weld, full = false) {
+    const e = m.elements, src = b.pos, P = this.gPos, I = this.gIdx;
+    for (let k = 0; k < w.unique; k++) {
+      const i = w.first[k] * 3, o = (slot.vStart + k) * 3;
       const x = src[i], y = src[i + 1], z = src[i + 2];
-      this.gPos[at * 3 + i] = e[0] * x + e[4] * y + e[8] * z + e[12];
-      this.gPos[at * 3 + i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
-      this.gPos[at * 3 + i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      P[o] = e[0] * x + e[4] * y + e[8] * z + e[12];
+      P[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+      P[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
     }
-    this.gCol.set(b.col, at * 3);
-    this.gSpl.set(b.splat, at * 4);
-    this.touchGround(at, src.length / 3);
-  }
-
-  private touchGround(at: number, n: number) {
-    for (const [name, size] of [['position', 3], ['color', 3], ['splat', 4]] as const) {
-      const a = this.ground.geometry.getAttribute(name) as THREE.BufferAttribute;
-      a.addUpdateRange(at * size, n * size);
+    packGround(b, w, this.gCol, this.gSpl, slot.vStart);
+    for (let i = 0; i < w.n; i++) I[slot.gStart + i] = slot.vStart + w.remap[i];
+    I.fill(slot.vStart, slot.gStart + w.n, slot.gStart + slot.gCount);
+    const geo = this.ground.geometry;
+    for (const [name, size] of [['position', 3], ['color', 4], ['splat', 4]] as const) {
+      const a = geo.getAttribute(name) as THREE.BufferAttribute;
+      if (full) a.clearUpdateRanges();
+      else a.addUpdateRange(slot.vStart * size, w.unique * size);
       a.needsUpdate = true;
     }
+    this.touchIndex(slot.gStart, slot.gCount, full);
   }
 
-  /** Esvazia um trecho do chão: todos os vértices no mesmo ponto (triângulos sem área, que nada desenha). */
-  private collapse(at: number, n: number, ref = at) {
-    const x = this.gPos[ref * 3], y = this.gPos[ref * 3 + 1], z = this.gPos[ref * 3 + 2];
-    for (let i = 0; i < n; i++) {
-      this.gPos[(at + i) * 3] = x;
-      this.gPos[(at + i) * 3 + 1] = y;
-      this.gPos[(at + i) * 3 + 2] = z;
-    }
-    this.touchGround(at, n);
+  private touchIndex(at: number, n: number, full = false) {
+    const ix = this.ground.geometry.index!;
+    if (full) ix.clearUpdateRanges();
+    else ix.addUpdateRange(at, n);
+    ix.needsUpdate = true;
   }
 
   /**
    * Refaz o chão de uma peça já assentada (a encosta mudou porque uma vizinha encaixou). A água não muda. Se a malha nova cabe no
-   * lugar da antiga, escreve ali e deixa o resto sem área; se não cabe, vai para o fim do bloco e a antiga fica sem área (o buffer só
-   * cresce, como antes; cada peça é refeita no máximo uma vez por encaixe vizinho).
+   * lugar da antiga (em vértices únicos e em índices), escreve ali e deixa o resto sem área; se não cabe, vai para o fim do bloco e a
+   * antiga fica sem área (o buffer só cresce, como antes; cada peça é refeita no máximo uma vez por encaixe vizinho). `gCount` e
+   * `vCount` são a capacidade da faixa, não o que está em uso.
    */
-  replaceGround(slot: { gStart: number; gCount: number }, b: TileBuild, m: THREE.Matrix4) {
-    const n = b.pos.length / 3;
-    if (n <= slot.gCount) {
-      this.writeGround(slot.gStart, b, m);
-      if (n < slot.gCount) this.collapse(slot.gStart + n, slot.gCount - n, slot.gStart + n - 1);
+  replaceGround(slot: GroundSlot, b: TileBuild, m: THREE.Matrix4) {
+    const w = weldGround(b);
+    if (w.n <= slot.gCount && w.unique <= slot.vCount) {
+      this.writeGround(slot, b, m, w);
       return;
     }
-    this.collapse(slot.gStart, slot.gCount);
-    if (this.gN + n > this.gPos.length / 3) {
-      const cap = Math.max(4096, (this.gN + n) * 2);
-      const p = new Float32Array(cap * 3);
-      p.set(this.gPos.subarray(0, this.gN * 3));
-      const c = new Float32Array(cap * 3);
-      c.set(this.gCol.subarray(0, this.gN * 3));
-      const sp = new Float32Array(cap * 4);
-      sp.set(this.gSpl.subarray(0, this.gN * 4));
-      this.gPos = p;
-      this.gCol = c;
-      this.gSpl = sp;
-      this.ground.geometry.dispose();
-      this.ground.geometry.setAttribute('position', new THREE.BufferAttribute(p, 3));
-      this.ground.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      this.ground.geometry.setAttribute('splat', new THREE.BufferAttribute(sp, 4));
-    }
-    slot.gStart = this.gN;
-    slot.gCount = n;
-    this.writeGround(this.gN, b, m);
-    this.gN += n;
-    this.ground.geometry.setDrawRange(0, this.gN);
+    // Esvazia a faixa antiga: todos os índices no mesmo vértice.
+    this.gIdx.fill(slot.vStart, slot.gStart, slot.gStart + slot.gCount);
+    const old = { at: slot.gStart, n: slot.gCount };
+    const full = this.reserveGround(w.unique, w.n);
+    if (!full) this.touchIndex(old.at, old.n);
+    slot.gStart = this.iN;
+    slot.gCount = w.n;
+    slot.vStart = this.gN;
+    slot.vCount = w.unique;
+    this.gN += w.unique;
+    this.iN += w.n;
+    this.writeGround(slot, b, m, w, full);
+    this.ground.geometry.setDrawRange(0, this.iN);
   }
 
   /** Reescreve a correnteza de uma peça já assentada (mesma malha de água, outro sentido): a água parada passa a correr, ou o contrário. */
@@ -605,7 +624,12 @@ class Chunk {
   }
 
   triangles() {
-    return (this.gN + this.wN) / 3;
+    return (this.iN + this.wN) / 3;
+  }
+
+  /** Bytes dos vetores do chão em uso e reservados, e quantos vértices a soldagem deixou: medida da memória (`World.groundMemory`). */
+  groundBytes() {
+    return { used: this.gN * 28 + this.iN * 4, reserved: this.gPos.byteLength + this.gCol.byteLength + this.gSpl.byteLength + this.gIdx.byteLength, vertices: this.gN, indices: this.iN };
   }
 
   dispose(parent: THREE.Object3D) {
@@ -1932,7 +1956,7 @@ export class World {
    * É o que permite refazer a peça quando uma vizinha muda a encosta dela (`rebakeHill`): os blocos continuam só crescendo
    * (invariante 10), mas o trecho antigo é reescrito no lugar ou esvaziado, e as instâncias soltas voltam ao lote.
    */
-  private baked = new Map<number, { sig: string; vsig: string; keys: string[]; chunk: Chunk; gStart: number; gCount: number; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string }>();
+  private baked = new Map<number, BakedRec>();
   /** Quantas peças foram refeitas por causa de uma vizinha e o último custo (ms): para as medidas (`window.__hills`). */
   hillRebakes = 0;
   hillMs = 0;
@@ -2398,7 +2422,7 @@ export class World {
     const slot = ch.append(b, m);
     if (built && this.vivaOn) this.widths.set(p.key, flowBase(built.widths, (6 - p.rot) % 6));
     if (slot.count) this.waterSlots.set(p.key, { chunk: ch, start: slot.start, count: slot.count, capacity: slot.capacity });
-    const rec: { sig: string; vsig: string; keys: string[]; chunk: Chunk; gStart: number; gCount: number; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string } = { sig: built?.sig ?? this.hillSig(p.def, p), vsig: built?.vsig ?? this.vivaSig(p.def, p), keys: b.decos.map((d) => d.key), chunk: ch, gStart: slot.gStart, gCount: slot.gCount, decos: [], moversSig: '' };
+    const rec: BakedRec = { sig: built?.sig ?? this.hillSig(p.def, p), vsig: built?.vsig ?? this.vivaSig(p.def, p), keys: b.decos.map((d) => d.key), chunk: ch, gStart: slot.gStart, gCount: slot.gCount, vStart: slot.vStart, vCount: slot.vCount, decos: [], moversSig: '' };
     this.baked.set(p.key, rec);
     this.surfaces.set(p.key, b.hill);
     groundMap.add(b, m, this.waterColor);
@@ -3826,6 +3850,22 @@ export class World {
   drawInfo() {
     const d = this.renderer.getDrawingBufferSize(tmpV2);
     return { w: d.x, h: d.y, ratio: this.renderer.getPixelRatio(), cssW: this.size.x, cssH: this.size.y, dpr: window.devicePixelRatio || 1, res: this.resScale };
+  }
+
+  /**
+   * Memória do chão dos blocos (O1): triângulos desenhados, vértices únicos depois da soldagem, bytes em uso e reservados (a GPU guarda
+   * outro tanto) e quantos valores de cor ou de peso saíram da faixa dos 16 bits e foram cortados (`clipped`, deve ser 0). Gancho `window.__ground()`.
+   */
+  groundMemory() {
+    const out = { tiles: this.baked.size, triangles: 0, vertices: 0, bytes: 0, reserved: 0, clipped: groundClip.n };
+    for (const c of this.chunks.values()) {
+      const g = c.groundBytes();
+      out.triangles += g.indices / 3;
+      out.vertices += g.vertices;
+      out.bytes += g.used;
+      out.reserved += g.reserved;
+    }
+    return out;
   }
 
   stats() {

@@ -1,7 +1,7 @@
 // `npm test`: empacota e roda todos os testes de `tests/` que entram no check, vários ao mesmo tempo.
 // Cada teste é um processo do Node à parte (como antes); a saída de cada um sai inteira, na ordem da lista, e o
-// comando falha se qualquer um falhar. Em série a suíte levava 3 min 37 s; o `logic` sozinho leva 2 min, então
-// os outros rodam ao lado dele.
+// comando falha se qualquer um falhar. Em série a suíte levava 3 min 37 s. O `logic` sozinho levava 2 min: ele reparte as
+// próprias partidas em processos filhos (`LOGIC_JOBS`, ver o fim de tests/logic.ts) e os outros testes rodam ao lado.
 // `foundations`, `village-terraces`, `inner-bays` e `village-access` existiam em tests/ sem entrar no check; ao lado do `logic` não custam tempo.
 // Uso: npm test                  (todos)
 //      npm test -- hills living  (só esses)
@@ -26,6 +26,7 @@ const ALL = [
   ['village-access'],
   ['fluidroute'],
   ['vbuf'],
+  ['ground-mesh'],
   ['falls'],
   ['eggs'],
   ['video'],

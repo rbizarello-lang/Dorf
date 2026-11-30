@@ -1,0 +1,103 @@
+// Chão compacto (O1, `src/render/groundMesh.ts`): soldar os vértices e passar cor e pesos a 16 bits não pode mudar o chão.
+// O oráculo é próprio: desfaz o índice e compara com os triângulos soltos do `buildTile`, vértice a vértice, e confere com um conjunto
+// de chaves de texto (outra conta, sem a tabela de dispersão) que a soldagem não deixou repetido nem juntou vértices diferentes.
+import { mulberry32 } from '../src/core/rng';
+import { T } from '../src/core/tiles';
+import { GROUND_COLOR_RANGE, groundClip, groundGeometry, packGround, weldGround } from '../src/render/groundMesh';
+import { buildTile } from '../src/render/tileBuilder';
+import { THEMES } from '../src/themes/themes';
+
+let fails = 0;
+const ok = (c: boolean, msg: string) => {
+  if (!c) {
+    fails++;
+    if (fails <= 20) console.error('FALHOU:', msg);
+  }
+};
+
+const rng = mulberry32(2026);
+const TERRAINS = [T.Grass, T.Forest, T.Field, T.Village, T.Grass, T.Forest];
+let tiles = 0, loose = 0, unique = 0, worst = 0;
+const Q = 65535;
+
+for (const theme of THEMES) {
+  for (let i = 0; i < 24; i++) {
+    const edges = Array.from({ length: 6 }, () => TERRAINS[Math.floor(rng() * 6)]);
+    if (i % 4 === 0) edges[1] = edges[4] = T.Water;
+    if (i % 6 === 1) edges[0] = edges[3] = T.Rail;
+    if (i % 5 === 2) edges[2] = T.Village;
+    const own = i % 3;
+    const b = buildTile(edges, 500 + i * 7919, theme, { detail: 0.4, houses: [], levels: i % 2 ? { own, nb: [own, Math.max(0, own - 1), own, own, Math.min(2, own + 1), own] } : undefined });
+    const n = b.pos.length / 3;
+    const name = `${theme.id} peça ${i}`;
+    const w = weldGround(b);
+    ok(w.n === n, `${name}: um índice por vértice solto`);
+    ok(w.unique > 0 && w.unique <= n, `${name}: únicos entre 1 e ${n}`);
+
+    // Chave de texto de cada vértice solto: o que é igual tem de cair no mesmo único, e o que é diferente, em únicos diferentes.
+    // O -0 conta como diferente do 0 (a soldagem compara os bits), então a chave o escreve à parte.
+    const f = (x: number) => (Object.is(x, -0) ? '-0' : String(x));
+    const key = (v: number) => [b.pos[v * 3], b.pos[v * 3 + 1], b.pos[v * 3 + 2], b.col[v * 3], b.col[v * 3 + 1], b.col[v * 3 + 2], b.splat[v * 4], b.splat[v * 4 + 1], b.splat[v * 4 + 2], b.splat[v * 4 + 3]].map(f).join(',');
+    const byKey = new Map<string, number>();
+    const seenUnique = new Set<number>();
+    let wrong = 0;
+    for (let v = 0; v < n; v++) {
+      const k = key(v), u = w.remap[v];
+      const prev = byKey.get(k);
+      if (prev === undefined) {
+        if (seenUnique.has(u)) wrong++;
+        byKey.set(k, u);
+        seenUnique.add(u);
+      } else if (prev !== u) wrong++;
+    }
+    ok(wrong === 0, `${name}: ${wrong} vértices soldados errado`);
+    ok(w.unique === byKey.size, `${name}: ${w.unique} únicos para ${byKey.size} distintos`);
+
+    // Ida e volta pela geometria: posição exata, cor e pesos a meio passo de 16 bits.
+    const g = groundGeometry(b);
+    const pos = g.getAttribute('position'), col = g.getAttribute('color'), spl = g.getAttribute('splat'), idx = g.getIndex()!;
+    ok(idx.count === n && pos.count === w.unique, `${name}: tamanhos da geometria`);
+    ok(col.itemSize === 4 && spl.itemSize === 4 && col.normalized && spl.normalized, `${name}: cor e pesos em 4 × 16 bits normalizados`);
+    let bad = 0;
+    for (let v = 0; v < n; v++) {
+      const u = idx.getX(v);
+      if (pos.getX(u) !== b.pos[v * 3] || pos.getY(u) !== b.pos[v * 3 + 1] || pos.getZ(u) !== b.pos[v * 3 + 2]) bad++;
+      for (let c = 0; c < 3; c++) if (Math.abs(col.getComponent(u, c) * GROUND_COLOR_RANGE - b.col[v * 3 + c]) > (0.5 * GROUND_COLOR_RANGE) / Q + 1e-9) bad++;
+      for (let c = 0; c < 4; c++) if (Math.abs(spl.getComponent(u, c) - b.splat[v * 4 + c]) > 0.5 / Q + 1e-9) bad++;
+      if (col.getComponent(u, 3) !== 1) bad++;
+    }
+    ok(bad === 0, `${name}: ${bad} valores diferentes depois de desfazer o índice`);
+    g.dispose();
+
+    // `packGround` num vetor maior, fora do começo: escreve só a faixa dele.
+    const c16 = new Uint16Array((w.unique + 4) * 4).fill(7), s16 = new Uint16Array((w.unique + 4) * 4).fill(7);
+    packGround(b, w, c16, s16, 2);
+    ok(c16[0] === 7 && c16[7] === 7 && c16[(w.unique + 2) * 4] === 7 && s16[7] === 7 && s16[(w.unique + 2) * 4] === 7, `${name}: packGround escreveu fora da faixa`);
+
+    tiles++;
+    loose += n;
+    unique += w.unique;
+    worst = Math.max(worst, w.unique / n);
+  }
+}
+ok(groundClip.n === 0, `${groundClip.n} valores de cor acima de ${GROUND_COLOR_RANGE} ou de peso fora de 0 a 1 (a compactação os cortaria)`);
+ok(unique / loose < 0.6, `a soldagem deixou ${((unique / loose) * 100).toFixed(0)}% dos vértices: o chão deixou de repetir vértices?`);
+
+// Peça sem chão e vértices que só diferem num atributo.
+{
+  const empty = weldGround({ pos: new Float32Array(0), col: new Float32Array(0), splat: new Float32Array(0) });
+  ok(empty.n === 0 && empty.unique === 0, 'peça sem chão');
+  const pos = new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]);
+  const col = new Float32Array([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.25, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]);
+  const splat = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
+  const w = weldGround({ pos, col, splat });
+  // 0 = 1 = 5 (iguais); 2 muda a cor; 3 muda o peso; 4 muda a posição.
+  ok(w.unique === 4 && w.remap[0] === w.remap[1] && w.remap[0] === w.remap[5] && new Set([w.remap[0], w.remap[2], w.remap[3], w.remap[4]]).size === 4, 'vértices que diferem num atributo só ficam separados');
+}
+
+console.log(`chão compacto: ${tiles} peças de ${THEMES.length} temas, ${loose} vértices soltos viram ${unique} únicos (${((unique / loose) * 100).toFixed(1)}%, pior peça ${(worst * 100).toFixed(0)}%)`);
+if (fails) {
+  console.error(`${fails} falha(s)`);
+  process.exit(1);
+}
+console.log('ok');

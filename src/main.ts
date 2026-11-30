@@ -108,6 +108,18 @@ const store = {
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const hud = new Hud();
 const sfx = new Sfx();
+// Tela de abertura (O2): sai quando o mapa já desenhou (`step`), ou na hora se o renderizador não subir (o aviso de erro fica à vista).
+let bootEl = document.getElementById('boot');
+function bootDone(now = false) {
+  const el = bootEl;
+  if (!el) return;
+  bootEl = null;
+  if (now) return void el.remove();
+  el.classList.add('done');
+  setTimeout(() => el.remove(), 400);
+}
+// Um erro antes do primeiro quadro não pode deixar a tela de abertura parada para sempre por cima do jogo.
+for (const ev of ['error', 'unhandledrejection']) window.addEventListener(ev, () => bootDone(true), { once: true });
 async function createWorld(): Promise<World> {
   try {
     // ?webgl força o backend WebGL2 (para comparar com o WebGPU).
@@ -117,6 +129,7 @@ async function createWorld(): Promise<World> {
       'beforeend',
       `<div class="modal"><div class="sheet" role="alertdialog" aria-labelledby="no-gl"><h2 id="no-gl">Sem gráficos 3D</h2><p>O navegador não conseguiu iniciar o WebGPU nem o WebGL2, que o jogo usa para desenhar o mapa. Atualize o navegador ou ative a aceleração por hardware nas configurações e recarregue a página.</p></div></div>`,
     );
+    bootDone(true);
     throw err;
   }
 }
@@ -2224,6 +2237,8 @@ function step(now: number) {
     if (capture.take) capture.updateCameraBtn();
   }
   stepCount++;
+  // Tela de abertura: sai no 2º quadro (o primeiro compila os shaders da cena e pode sair incompleto).
+  if (stepCount === 2) bootDone();
   // Quadros espaçados pela economia não dizem nada sobre a velocidade da placa.
   if (!isEconomy(paceFps) && !wasPaced) adaptQuality(realDt, now);
   wasPaced = isEconomy(paceFps);
@@ -2277,6 +2292,7 @@ function start(data: unknown) {
   if (params.has('valor')) P.valor.value = 1;
   if (params.has('calcada')) U.pave.value = 1;
   (window as unknown as { __pools: () => unknown }).__pools = () => world.poolReport();
+  (window as unknown as { __ground: () => unknown }).__ground = () => world.groundMemory();
   // Tempo de GPU por quadro e por passe (`?gpu` ou `?bench`): `__gpu()` devolve o acumulado desde a última chamada.
   (window as unknown as { __gpu: () => unknown }).__gpu = () => ({ on: world.gpuOn, ...world.gpuTake(), draw: world.drawInfo() });
   // Medição para o PC de quem joga: `window.__perf(5)` ou `?perf`. A mediana ignora um quadro lento.

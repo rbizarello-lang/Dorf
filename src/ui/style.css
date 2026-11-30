@@ -2083,3 +2083,66 @@ html.poster .sheet {
   opacity: 0.5;
   cursor: default;
 }
+
+/* Tela de abertura (O2): fica por cima de tudo até o primeiro quadro do mapa. O emblema gira de retalho em retalho só com `transform`,
+   que o navegador anima fora da thread principal: segue vivo enquanto o JS monta os materiais e os shaders compilam. */
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  transition: opacity 0.35s ease;
+}
+
+.boot.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.boot-hex {
+  width: 88px;
+  height: 88px;
+  margin-bottom: 6px;
+  filter: drop-shadow(0 6px 10px rgb(60 30 20 / 0.18));
+  animation: boot-turn 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.boot-name {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 36px;
+  line-height: 1;
+}
+
+.boot-msg {
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Um sexto de volta por vez: o hexágono cai sempre no mesmo desenho, com as cores uma casa adiante. */
+@keyframes boot-turn {
+  0% { transform: rotate(0deg); }
+  16.66% { transform: rotate(60deg); }
+  33.33% { transform: rotate(120deg); }
+  50% { transform: rotate(180deg); }
+  66.66% { transform: rotate(240deg); }
+  83.33% { transform: rotate(300deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-hex {
+    animation: none;
+  }
+
+  .boot {
+    transition: none;
+  }
+}
