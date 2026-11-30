@@ -40,18 +40,20 @@ A altura de uma borda depende só da própria peça. Por isso o protocolo de sem
 | `npm run check` (typecheck, 600 partidas, build) | verde |
 | `tests/soft-hills.ts` (no `npm run hills`) | 36 partidas: ~171 mil amostras de emenda dos dois lados em cota de mundo (o único degrau é rio ou trilho entre níveis), 35 mil cantos, 15 mil meios de borda, 70 mil nós da malha, planície plana, 108 ordens de jogada |
 | `tests/foundations.ts` nos dois modelos | 8990 casas, o chão nunca passa do piso |
-| `npm run scene` (cena incremental × reconstrução) | igual em todos os 17 casos (Clássico, Terra e Relevo, com e sem Paisagem viva, rápidas e desfazer) |
+| `npm run scene` (cena incremental × reconstrução, na versão com escarpa no rio) | igual em todos os 17 casos (Clássico, Terra e Relevo, com e sem Paisagem viva, rápidas e desfazer) |
 
 Stress `300:high`, WebGL2, semente 42 (301 peças):
 
 | Tema | Build | Draw calls | Triângulos | Instâncias | Montagem |
 |---|---|---|---|---|---|
-| Brasil | `main` | 118 | 1417 mil | 33807 | 2325 ms |
-| Brasil | D59 | 116 | 1377 mil (−3%) | 38496 | 1826 ms |
+| Brasil | `main` | 118 | 1417 mil | 33807 | 1966 ms |
+| Brasil | D59 | 118 | 1405 mil (−1%) | 39478 | 1534 ms |
+| Oriental | `main` | 119 | 1060 mil | 27190 | 2089 ms |
+| Oriental | D59 | 119 | 1015 mil (−4%) | 32930 | 1553 ms |
 | Holanda | `main` | 117 | 1241 mil | 71434 | 2102 ms |
 | Holanda | D59 | 117 | 1219 mil (−2%) | 79696 | 2039 ms |
 
-Os triângulos do chão caem (sem paredões; nas capturas de 40 peças, de 74 mil para 62 mil no Brasil). As instâncias sobem 12 a 14%: com menos encosta íngreme, mais árvores e capim cabem no chão.
+Os triângulos do chão caem (menos paredões; nas capturas de 40 peças, de 74 mil para 59 mil no Brasil). As instâncias sobem 12 a 21%: com menos encosta íngreme, mais árvores e capim cabem no chão.
 
 ## 6. O que vem depois
 - De longe a ilha fica mais baixa e calma. Se faltar drama, os botões são `SOFT_LEVEL` (colinas), `SOFT_MASS[mata]` e `SOFT_BUMP`.
