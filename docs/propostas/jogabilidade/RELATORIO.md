@@ -84,3 +84,19 @@ Limite conhecido do link: a sequência de peças também depende das peças espe
 
 Conferido no navegador por software: no Zen com o tema Egito, 6 peças, o link copiado foi `?mode=zen&theme=egito&seed=9`; encerrar abriu o placar com 120 pontos e 6 peças e apagou o save; o clique no mapa não pôs peça e o botão "Placar final" ficou à vista; o desfazer voltou a 5 peças com o save de novo. Num navegador limpo o link abriu o Zen no Egito com a semente 9. Sem a permissão de área de transferência, o diálogo mostrou o link.
 
+## Rodada 5, segunda parte: J4.2 e J4.3
+
+- **J4.2 Marcas pessoais.** Quando a partida acaba, o jogo guarda por modo o maior de cada marca (o maior grupo de cada terreno, encaixes perfeitos, interações, missões e peças), em `retalhos.marks`. O placar final ganhou uma linha: as marcas batidas com o valor de antes ("aldeia de 12 peças (antes 3)"), no máximo três; sem marca batida, as marcas do modo; na primeira partida do modo, as primeiras marcas. O Entrepostos e as partidas de teste ficam de fora.
+- **J4.3 Desafio do dia.** O jogo guarda o placar de cada dia jogado, em `retalhos.daily`. O placar final do desafio mostra os dias seguidos e os últimos 14 dias em quadrinhos (dia jogado cheio, hoje com contorno, o placar no `title`), e o cartão do modo em "Nova partida" diz o placar de hoje. Quem liga o "Onde encaixa" na partida do desafio leva a marca na segunda linha do texto de compartilhar (`Regra: Pilha farta · 💡 com "Onde encaixa"`), e o placar final avisa disso.
+
+O que saiu diferente do plano:
+
+- O plano dava como exemplo "maior mata, maior vila". O texto ficou "mata de 14 peças": o nome do terreno vem do tema, e "maior tulipas" não concorda.
+- Passar de 1 para 2 não é marca (o mínimo é 3), marca que nunca existiu não conta como batida, e rio e estrada vêm por último, porque o grupo deles cresce por acaso da pilha. Na Partida rápida o número de peças não é marca, porque é sempre 30.
+- A sequência só acaba depois de um dia inteiro sem jogar, e nenhum texto cobra: o placar diz "3 dias seguidos" quando há, e nada quando não há.
+- O desafio de um dia passado, aberto pelo link, preenche aquele dia no calendário. É assim que a medida do plano ("três datas seguidas com `?seed=`") funciona, e não há prêmio em jogo.
+- As marcas do Desafio do dia comparam dias de regras diferentes (pilha curta e pilha farta), como o recorde do modo já fazia.
+
+Limites conhecidos: se a partida acabar, for retomada pelo desfazer, a página for recarregada e ela acabar de novo, a comparação passa a ser com ela mesma (o histórico de antes só vive na página aberta). A marca de uma partida desfeita depois do fim continua guardada.
+
+Conferido no navegador por software. Marcas: três partidas rápidas seguidas, jogadas pelo fantasma e pelo clique. A primeira mostrou "Primeiras marcas em Partida rápida"; a segunda, três marcas batidas, e a mesma linha depois de desfazer a última jogada e acabar de novo; a terceira, com o histórico rebaixado à mão, "Novo recorde!" e as marcas batidas. Desafio: as datas 28, 29 e 30/11 pelo `?seed=`, com a IA pondo as peças sem animação (`__autoUntil`) e o fim pelo caminho de sempre. O placar mostrou 2 e depois 3 dias seguidos, o calendário encheu os três dias, a marca do "Onde encaixa" voltou depois de recarregar a página no meio da partida e saiu no texto copiado, e o cartão do modo mostrou "Hoje: 7.225 pontos · 3 dias seguidos". A partida inteira do desafio jogada com animação leva mais de 20 minutos por software, por isso o atalho.

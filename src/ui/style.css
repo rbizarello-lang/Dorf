@@ -1356,6 +1356,56 @@ body.capture .over-chip {
   color: var(--soft);
 }
 
+/* Marcas pessoais batidas (J4.2): a única linha do placar final que comemora algo além do recorde. */
+.sheet .marks {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  font-size: 13.5px;
+}
+.sheet .marks small {
+  color: var(--soft);
+}
+
+/* Desafio do dia (J4.3): os últimos 14 dias em quadrinhos. Dia jogado é cheio; hoje tem contorno. */
+.daily-log p {
+  margin-bottom: 0;
+}
+.daily-log .cal {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 4px;
+  margin: 6px 0 10px;
+}
+.daily-log .cal span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  border-radius: 6px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.daily-log .cal span.on {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--panel);
+}
+.daily-log .cal span.today {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.mode-card small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
 /* Almanaque */
 .almanac tr td.none {
   text-align: left;

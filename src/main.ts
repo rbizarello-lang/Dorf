@@ -6,7 +6,9 @@ import { clockEggs } from './core/eggs';
 import { Game } from './core/game';
 import { MODES, dailyRule, dailySeed, modeById, modeRules, type Mode, type ModeId } from './core/modes';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
-import { gameUrl, shareLine, shareUrl, terrainPoints } from './core/share';
+import { gameUrl, shareText, shareUrl, terrainPoints } from './core/share';
+import { beaten, cleanMarks, headline, markText, marksOf, mergeMarks, type MarkId, type Marks } from './ui/marks';
+import { cleanDaily, dailyCalendar, dayStreak, noteDaily } from './ui/daily';
 import { LOOKOUT_MOVES, SITE_REWARD, type SiteKind } from './core/sites';
 import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { mulberry32 } from './core/rng';
@@ -304,6 +306,10 @@ const nbLabel = () => {
 /** "Onde encaixa": as melhores casas da peça atual. Valem só para a jogada e o giro em que foram pedidas. */
 let hints: { q: number; r: number; rot: number; points: number }[] | null = null;
 let hintsKey = '';
+/** O "Onde encaixa" foi usado nesta partida do Desafio do dia: o texto de compartilhar avisa (J4.3). A chave `hinted` guarda a semente, para valer depois de recarregar. */
+let hinted = false;
+/** O histórico de marcas do modo antes desta partida (J4.2, ver `settleEnd`); null enquanto ela não acabou. */
+let marksBefore: { prev: Marks | undefined } | null = null;
 const hintsKeyNow = () => `${moves.length}:${game.board.list.length}:${game.rot}:${game.stack}:${game.seed}`;
 function clearHints() {
   if (!hints) return;
@@ -318,8 +324,12 @@ function toggleHints() {
     hints = game.rankMoves(3);
     hintsKey = hintsKeyNow();
     if (!hints.length) hints = null;
+    else if (mode.daily && !hinted && !special) {
+      hinted = true;
+      store.set('hinted', String(game.seed));
+    }
     // Sugestão fora da janela ou debaixo de um cartão não aparecia (a etiqueta some): a câmera se ajeita para mostrar as três.
-    else revealCells(hints);
+    if (hints) revealCells(hints);
   }
   btn.setAttribute('aria-pressed', String(!!hints));
 }
@@ -632,6 +642,9 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   // Partida nova de verdade (não o replay do desfazer ou do save): as dicas recomeçam, e na primeira
   // de todas as três jogadas guiadas tomam o lugar da dica do primeiro lance.
   if (!replay.length && !undos) {
+    hinted = false;
+    store.set('hinted', null);
+    marksBefore = null;
     tutorial.fresh();
     clearTimeout(guideTimer);
     guide = !game.rules.riverTrade && guideWanted(store.get('guide'), tutorial.has('inicio'), tutorial.enabled) ? new Guide(game.rules.matchPoints) : null;
@@ -641,6 +654,8 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
     const card = modeTip(mode.id);
     if (card) offerTip(card, mode.daily ? { daily: dailyRule(game.seed) } : undefined, true);
   }
+  // Partida retomada (save ou desfazer): a marca do "Onde encaixa" volta do que foi guardado.
+  else hinted ||= store.get('hinted') === String(seed);
   refreshHud(true);
   frameCamera(true);
   persist();
@@ -698,7 +713,7 @@ function newGameWarning() {
 
 function requestNewGame() {
   const card = (m: Mode) =>
-    `<button class="mode-card" type="button" data-act="mode" data-mode="${m.id}" aria-current="${m.id === mode.id}"><strong>${m.name}${m.more ? ' <em>em teste</em>' : ''}</strong><span>${m.tagline}</span></button>`;
+    `<button class="mode-card" type="button" data-act="mode" data-mode="${m.id}" aria-current="${m.id === mode.id}"><strong>${m.name}${m.more ? ' <em>em teste</em>' : ''}</strong><span>${m.tagline}</span>${m.daily && !special ? dailyNote() : ''}</button>`;
   const more = MODES.filter((m) => m.more);
   const cards =
     MODES.filter((m) => !m.more).map(card).join('') +
@@ -1103,7 +1118,14 @@ function importProgress(file: File) {
     // Confere sem gravar (armazenamento falso) para só então perguntar; a gravação real repete a mesma conferência.
     const mem = new Map<string, string>();
     const fake = { get length() { return mem.size; }, key: (i: number) => [...mem.keys()][i] ?? null, getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
-    const check = (k: string, v: string) => (k === 'save' ? (validSave(safeParse(v), true) ? v : null) : k === 'progress' ? cleanProgress(v, themeIds) : v);
+    const modeIds = MODES.map((m) => m.id);
+    // Marcas e dias do desafio: o que não tiver o formato sai, e o resto é gravado limpo.
+    const check = (k: string, v: string) =>
+      k === 'save' ? (validSave(safeParse(v), true) ? v : null)
+      : k === 'progress' ? cleanProgress(v, themeIds)
+      : k === 'marks' ? JSON.stringify(cleanMarks(v, modeIds))
+      : k === 'daily' ? JSON.stringify(cleanDaily(v))
+      : v;
     const dry = importKeys(json, 'retalhos.', check, fake);
     if (!dry.ok) return hud.toast(dry.error);
     hud.showModal(`
@@ -1161,11 +1183,69 @@ function ensureTurns() {
   }
 }
 
+/**
+ * Marcas pessoais (J4.2) e o dia do desafio (J4.3), anotados quando a partida acaba. `marksBefore` é o
+ * histórico do modo antes desta partida: fica o mesmo se ela for retomada pelo desfazer e acabar de novo,
+ * para o placar final comparar com as outras partidas e não com ela mesma.
+ */
+const marksNow = () => marksOf(game.board.largestGroups(), game.board.perfects, Object.values(game.board.synergyCount).reduce((a, c) => a + c, 0), game.board.questsCompleted, game.placedCount);
+/** O Entrepostos tem placar próprio (entregas), e a partida de teste não entra no histórico. */
+const marksOn = () => !special && !game.rules.riverTrade;
+function settleEnd() {
+  if (special) return;
+  if (marksOn()) {
+    const all = cleanMarks(store.get('marks'), MODES.map((m) => m.id));
+    marksBefore ??= { prev: all[mode.id] };
+    all[mode.id] = mergeMarks(all[mode.id], marksNow());
+    store.set('marks', JSON.stringify(all));
+  }
+  if (mode.daily) store.set('daily', JSON.stringify(noteDaily(cleanDaily(store.get('daily')), game.seed, game.board.score, dailySeed())));
+}
+
+/** A linha das marcas no placar final: as batidas (com o valor de antes), ou as do modo quando nenhuma caiu. */
+function marksLine() {
+  if (!marksOn() || !marksBefore) return '';
+  const names = theme.terrainNames, prev = marksBefore.prev, now = marksNow();
+  // Pilha fixa (Partida rápida): toda partida tem as mesmas peças, então o número delas não é marca.
+  const skip: MarkId[] = game.rules.fixedStack ? ['tiles'] : [];
+  const hit = beaten(prev, now, skip).slice(0, 3);
+  if (hit.length) return `<p class="marks"><b>${hit.length > 1 ? 'Marcas pessoais batidas' : 'Marca pessoal batida'}:</b> ${hit.map((l) => `${markText(l.id, l.value, names)} <small>(antes ${l.prev.toLocaleString('pt-BR')})</small>`).join(' · ')}.</p>`;
+  const show = prev ?? now;
+  const ids = headline(show, skip);
+  if (!ids.length) return '';
+  return `<p class="muted">${prev ? `Suas marcas em ${mode.name}` : `Primeiras marcas em ${mode.name}`}: ${ids.map((id) => markText(id, show[id], names)).join(' · ')}.</p>`;
+}
+
+/** Desafio do dia no placar final: os dias seguidos e os últimos 14 dias. Quebrar a sequência não tira nada, e o texto só conta. */
+function dailyBlock() {
+  if (!mode.daily || special) return '';
+  const today = dailySeed(), log = cleanDaily(store.get('daily'));
+  const streak = dayStreak(log, today);
+  const cal = dailyCalendar(log, today).map((c) => {
+    const day = `${String(c.d).padStart(2, '0')}/${String(c.m).padStart(2, '0')}`;
+    return `<span class="${c.score !== null ? 'on' : ''}${c.today ? ' today' : ''}" title="${day}${c.score !== null ? ` · ${c.score.toLocaleString('pt-BR')} ${pluralWord(c.score, 'ponto', 'pontos')}` : ' · sem partida'}">${c.d}</span>`;
+  }).join('');
+  const played = Object.keys(log).length;
+  return `<div class="daily-log">
+      <p class="muted">${streak > 1 ? `<b>${streak} dias seguidos</b> de desafio. ` : ''}${plural(played, 'dia jogado', 'dias jogados')} ao todo.${hinted ? ' Esta partida usou o "Onde encaixa": o texto de compartilhar avisa.' : ''}</p>
+      <div class="cal" role="img" aria-label="Últimos 14 dias: ${dailyCalendar(log, today).filter((c) => c.score !== null).length} com partida">${cal}</div>
+    </div>`;
+}
+
+/** O que o cartão do Desafio do dia diz em "Nova partida": o placar de hoje e os dias seguidos. */
+function dailyNote() {
+  const today = dailySeed(), log = cleanDaily(store.get('daily'));
+  const streak = dayStreak(log, today), done = log[today];
+  const parts = [...(done !== undefined ? [`Hoje: ${done.toLocaleString('pt-BR')} ${pluralWord(done, 'ponto', 'pontos')}`] : []), ...(streak > 1 ? [`${streak} dias seguidos`] : [])];
+  return parts.length ? `<small>${parts.join(' · ')}</small>` : '';
+}
+
 /** Placar final em qualquer fim: peça à mão, descarte da última ou preenchimento automático. */
 function scheduleGameOver() {
   if (!game.over || gameOverShown) return;
   gameOverShown = true;
   commitProgress();
+  settleEnd();
   overTimer = window.setTimeout(() => {
     if (!game.over) return;
     // A câmera recua devagar até mostrar o mapa inteiro antes do placar final.
@@ -1193,6 +1273,7 @@ function endGame() {
   hover = null;
   updateGhost();
   commitProgress();
+  settleEnd();
   persist();
   frameCamera(false);
   clearTimeout(overTimer);
@@ -1568,7 +1649,7 @@ function synergyLegend() {
 async function shareResult() {
   const top = terrainPoints(game.board, game.rules).slice(0, 3).map(([t]) => t);
   const base = location.href.split(/[?#]/)[0];
-  const text = `${shareLine(game.seed, game.board.score, top)}\nRegra: ${dailyRule(game.seed).name}`;
+  const text = shareText(game.seed, game.board.score, top, dailyRule(game.seed).name, hinted);
   const url = shareUrl(base, game.seed);
   try {
     if (typeof navigator.share === 'function') {
@@ -1625,6 +1706,8 @@ function showGameOver(again = false) {
     ${game.rules.riverTrade ? '' : `<p class="muted">${details}.</p>`}
     ${b.blessings.length ? `<p class="muted">Cartas da vila: ${b.blessings.map((id) => blessingName(id, theme)).join(', ')}.</p>` : ''}
     ${bestLine ? `<p class="muted">${bestLine}</p>` : ''}
+    ${marksLine()}
+    ${dailyBlock()}
     ${ended ? `<p class="muted">Você encerrou esta partida. ${mode.undos - undone > 0 ? 'O desfazer (<kbd>U</kbd>) a retoma.' : ''}</p>` : ''}
     ${special ? '' : specialsLine()}
     <div class="row">

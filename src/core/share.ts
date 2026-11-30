@@ -39,6 +39,14 @@ export function shareLine(seed: number, score: number, top: readonly T[]): strin
   return `Retalhos ${day} · ${thousands(score)}${icons ? ` · ${icons}` : ''}`;
 }
 
+/**
+ * O texto inteiro de compartilhar: a linha do resultado e a regra do dia. Quem usou o "Onde encaixa"
+ * na partida leva a marca na segunda linha (J4.3): o resultado segue valendo, só fica dito.
+ */
+export function shareText(seed: number, score: number, top: readonly T[], rule: string, hinted = false): string {
+  return `${shareLine(seed, score, top)}\nRegra: ${rule}${hinted ? ' · 💡 com "Onde encaixa"' : ''}`;
+}
+
 /** Link que reproduz o desafio: o modo e a semente do dia (quem abre outro dia ainda joga o mesmo). */
 export const shareUrl = (base: string, seed: number) => `${base}?mode=diario&seed=${seed}`;
 

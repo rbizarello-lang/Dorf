@@ -6,6 +6,8 @@ import { DEFAULT_RULES } from '../src/core/board';
 import { THEMES } from '../src/themes/themes';
 import { tipText } from '../src/ui/tipText';
 import { Guide, GUIDE_STEPS, guideWanted } from '../src/ui/guide';
+import { beaten, cleanMarks, headline, markText, marksOf, mergeMarks } from '../src/ui/marks';
+import { DAILY_KEEP, addDays, cleanDaily, dailyCalendar, dayStreak, isDay, noteDaily, type DailyLog } from '../src/ui/daily';
 import { MODE_TIPS, TIP_IDS, TIP_META, modeTip, tipSpot } from '../src/ui/tutorial';
 import type { Quest } from '../src/core/board';
 import { FOLLOW_TRUCE_MS, followNow, followWanted } from '../src/ui/follow';
@@ -210,6 +212,57 @@ ok(guideWanted(null, false, true) && !guideWanted('1', false, true) && !guideWan
   ok(!s.active && !s.finished && s.card === null && s.mark === null, 'pulada: some na hora, sem despedida');
   s.placed();
   ok(s.step === 1, 'e não volta');
+}
+
+// Marcas pessoais (J4.2): o que a partida bateu do histórico do modo.
+{
+  const names = ['Prado', 'Mata', 'Lavoura', 'Vila', 'Rio', 'Estrada'];
+  const a = marksOf([4, 11, 6, 9, 3, 2], 7, 5, 4, 52);
+  ok(a.g1 === 11 && a.perfects === 7 && a.tiles === 52, 'marcas da partida: grupos na ordem dos terrenos e os totais');
+  ok(beaten(undefined, a).length === 0, 'sem histórico (primeira partida do modo) nenhuma marca é batida');
+  const b = marksOf([4, 14, 6, 9, 3, 2], 9, 5, 3, 52);
+  const hit = beaten(a, b);
+  ok(hit.length === 2 && hit[0].id === 'perfects' && hit[1].id === 'g1' && hit[1].value === 14 && hit[1].prev === 11, 'batidas: só as que passaram, da maior folga para a menor (9/7 antes de 14/11)');
+  ok(beaten(marksOf([0, 0, 0, 0, 0, 0], 0, 0, 0, 0), b).length === 0, 'marca que nunca existiu (zero) não conta como batida');
+  ok(beaten(b, b).length === 0, 'igualar não é bater');
+  ok(beaten(marksOf([1, 1, 1, 1, 1, 1], 1, 1, 1, 1), marksOf([2, 2, 2, 2, 2, 2], 2, 2, 2, 2)).length === 0, 'passar de 1 para 2 não é marca');
+  ok(beaten(marksOf([5, 5, 5, 5, 1, 1], 9, 9, 9, 9), marksOf([6, 5, 5, 5, 9, 9], 9, 9, 9, 9)).map((l) => l.id).join() === 'g0,g4,g5', 'rio e estrada vêm depois dos outros, mesmo com folga maior');
+  const m = mergeMarks(a, b);
+  ok(m.g1 === 14 && m.perfects === 9 && m.quests === 4 && m.tiles === 52, 'o histórico guarda o maior de cada marca');
+  ok(markText('g1', 14, names) === 'mata de 14 peças' && markText('g3', 1, names) === 'vila de 1 peça' && markText('perfects', 9, names) === '9 encaixes perfeitos' && markText('perfects', 1, names) === '1 encaixe perfeito' && markText('tiles', 1240, names) === '1.240 peças', 'texto das marcas: o terreno do tema, plural e milhar');
+  ok(headline(m).join() === 'g1,perfects,tiles' && headline(marksOf([0, 0, 0, 0, 5, 5], 0, 0, 0, 3)).join() === 'tiles', 'o resumo: o maior grupo de terra, os perfeitos e as peças, sem marca zerada');
+  ok(beaten(a, marksOf([4, 11, 6, 9, 3, 2], 7, 5, 4, 60)).length === 1 && beaten(a, marksOf([4, 11, 6, 9, 3, 2], 7, 5, 4, 60), ['tiles']).length === 0 && headline(m, ['tiles']).join() === 'g1,perfects,synergies', 'marca que o modo não disputa (peças na pilha fixa) fica de fora, e o resumo usa as interações');
+  const raw = JSON.stringify({ classico: a, zen: { g1: -3, perfects: 'x', tiles: 2.5, g0: 8 }, inventado: a, rapida: [1, 2] });
+  const c = cleanMarks(raw, ['classico', 'zen', 'rapida']);
+  ok(Object.keys(c).join() === 'classico,zen' && c.classico.g1 === 11 && c.zen.g0 === 8 && c.zen.g1 === 0 && c.zen.perfects === 0 && c.zen.tiles === 0, 'leitura do guardado: modo desconhecido sai e número inválido vira 0');
+  ok(Object.keys(cleanMarks('{nao e json', ['classico'])).length === 0 && Object.keys(cleanMarks(null, ['classico'])).length === 0 && Object.keys(cleanMarks('[1]', ['classico'])).length === 0, 'guardado estragado ou vazio: sem marcas, sem lançar');
+}
+
+// Desafio do dia (J4.3): dias jogados, dias seguidos e o calendário de 14 dias.
+{
+  ok(isDay(20261130) && isDay(20240229) && !isDay(20260229) && !isDay(20261131) && !isDay(42) && !isDay(20261130.5), 'data de verdade: 29/02 só em ano bissexto, 31/11 não existe');
+  ok(addDays(20261130, 1) === 20261201 && addDays(20270101, -1) === 20261231 && addDays(20240228, 2) === 20240301 && addDays(20261130, -14) === 20261116, 'somar dias vira o mês e o ano');
+  let log: DailyLog = {};
+  log = noteDaily(log, 20261128, 900, 20261130);
+  log = noteDaily(log, 20261129, 1100, 20261130);
+  ok(dayStreak(log, 20261130) === 2, 'hoje ainda sem partida: a sequência vale até ontem');
+  log = noteDaily(log, 20261130, 1240, 20261130);
+  ok(dayStreak(log, 20261130) === 3 && log[20261130] === 1240, 'três dias seguidos');
+  ok(noteDaily(log, 20261130, 800, 20261130)[20261130] === 1240 && noteDaily(log, 20261130, 1500, 20261130)[20261130] === 1500, 'jogar o dia de novo guarda o maior placar');
+  ok(noteDaily(log, 20261201, 500, 20261130) === log && noteDaily(log, 123456, 500, 20261130) === log, 'dia depois de hoje ou semente que não é data não entra');
+  ok(dayStreak(log, 20261201) === 3 && dayStreak(log, 20261202) === 0, 'a sequência só acaba depois de um dia inteiro sem jogar');
+  ok(dayStreak({ 20261126: 5, 20261128: 7 }, 20261128) === 1 && dayStreak({}, 20261130) === 0, 'um buraco corta a contagem');
+  const cal = dailyCalendar(log, 20261130);
+  ok(cal.length === 14 && cal[0].seed === 20261117 && cal[13].seed === 20261130 && cal[13].today && !cal[12].today, 'calendário: 14 dias, do mais antigo para hoje');
+  ok(cal.filter((c) => c.score !== null).length === 3 && cal[11].score === 900 && cal[13].score === 1240 && cal[10].score === null && cal[13].d === 30 && cal[13].m === 11, 'calendário: os dias jogados com o placar e os outros vazios');
+  ok(dailyCalendar(log, 20261203).filter((c) => c.score !== null).length === 3 && dailyCalendar(log, 20261215).filter((c) => c.score !== null).length === 0, 'os dias saem do calendário depois de 14 dias');
+  const dirty = cleanDaily(JSON.stringify({ 20261130: 1240, 20261131: 5, abc: 3, 20261129: -1, 20261128: 1.5, 20261127: '9', 20261126: 700 }));
+  ok(Object.keys(dirty).join() === '20261126,20261130', 'leitura do guardado: só datas de verdade com pontos inteiros');
+  ok(Object.keys(cleanDaily('{x')).length === 0 && Object.keys(cleanDaily(null)).length === 0 && Object.keys(cleanDaily('[3]')).length === 0, 'guardado estragado: sem dias, sem lançar');
+  const many: Record<string, number> = {};
+  for (let i = 0; i < DAILY_KEEP + 30; i++) many[addDays(20261130, -i)] = i;
+  const kept = cleanDaily(JSON.stringify(many));
+  ok(Object.keys(kept).length === DAILY_KEEP && kept[20261130] === 0 && kept[addDays(20261130, -DAILY_KEEP)] === undefined, 'guarda no máximo os dias mais recentes');
 }
 
 if (fails) {
