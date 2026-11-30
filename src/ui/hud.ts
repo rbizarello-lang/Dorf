@@ -5,6 +5,7 @@ import type { TileDef } from '../core/tiles';
 import { PERIOD_LABEL, PERIOD_ORDER, THEMES, type Theme } from '../themes/themes';
 import { CHARGES, HOUSE_COLORS, METALS, ORDINARIES, bannerSvg, type Banner, type HouseColor } from './banner';
 import { applyFrame } from './frames';
+import { foldParts } from './questText';
 import { recordLine } from './record';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -27,6 +28,8 @@ export interface MarkerView {
   dim?: boolean;
   /** Estandarte de missão longe da câmera: fica invisível (some com um fade). */
   far?: boolean;
+  /** `kind: 'edge'` (seta na borda para o que ficou fora da janela): para onde aponta, em radianos (0 = direita, π/2 = para baixo). */
+  angle?: number;
 }
 
 function esc(s: string) {
@@ -75,14 +78,6 @@ function questCard(q: Quest, theme: Theme) {
   if (q.kind === 'perfect') return { title: 'Encaixes perfeitos', sub: count, color: theme.ui.accent };
   if (q.kind === 'synergy') return { title: theme.synergy[q.syn!], sub: `interações · ${count}`, color };
   return { title: theme.terrainNames[q.terrain], sub: `${q.exact ? `exatamente ${q.target}` : `${q.target} ou mais`} · ${count}`, color };
-}
-
-/** Texto curto do estandarte da missão no mapa. */
-export function questMarker(q: Quest) {
-  if (q.kind === 'close') return `◯${q.open ?? 0}`;
-  if (q.kind === 'perfect') return `★${q.target - q.progress}`;
-  if (q.kind === 'synergy') return `✦${q.target - q.progress}`;
-  return q.exact ? `=${q.target}` : `${q.target}+`;
 }
 
 /** Seção "Sua casa" no topo do menu de temas: cor da casa e brasão. */
@@ -213,8 +208,13 @@ export class Hud {
 
   setStack(n: number, infinite = false) {
     this.stack.textContent = infinite ? '∞' : String(Math.max(0, n));
-    this.stack.parentElement!.classList.toggle('low', !infinite && n <= 5);
-    this.stack.parentElement!.classList.toggle('wide', !infinite && n >= 1000);
+    const box = this.stack.parentElement!;
+    box.classList.toggle('low', !infinite && n <= 5);
+    box.classList.toggle('wide', !infinite && n >= 1000);
+    // A peça na mão conta na pilha: com 1, é a última (o rótulo diz, e o contador pulsa).
+    const last = !infinite && n === 1;
+    box.classList.toggle('last', last);
+    box.querySelector('small')!.textContent = last ? 'última' : 'peças';
   }
 
   /** Era da vila: nome e quanto falta para a próxima (0 a 1; null = última era). */
@@ -258,9 +258,8 @@ export class Hud {
     const fold = this.ensureFold();
     const n = quests.filter((q) => q.state === 'active').length;
     fold.hidden = n === 0;
-    fold.textContent = n === 1 ? '1 missão' : `${n} missões`;
-    fold.title = 'Mostrar ou esconder a lista de missões';
-    fold.setAttribute('aria-expanded', String(this.quests.classList.contains('open')));
+    this.foldData = { quests, theme };
+    this.paintFold();
     for (const q of quests) {
       let el = this.questEls.get(q.id);
       if (q.state === 'active' && !el) {
@@ -298,6 +297,25 @@ export class Hud {
   /** Clicar numa missão da lista leva a câmera até a peça dela. */
   onQuestGoto: ((q: number, r: number, quest: Quest) => void) | null = null;
 
+  private foldData: { quests: Quest[]; theme: Theme } | null = null;
+
+  /** O cartão fechado mostra a missão mais perto de terminar ("Alameda 5/7") e quantas mais há; aberto, é o título da lista. */
+  private paintFold() {
+    const b = this.foldBtn, d = this.foldData;
+    if (!b || !d) return;
+    const open = this.quests.classList.contains('open');
+    const { text, more } = foldParts(d.quests, d.theme, open);
+    const [label, badge] = b.children as unknown as [HTMLElement, HTMLElement];
+    if (label.textContent !== text) label.textContent = text;
+    badge.hidden = more === 0;
+    badge.textContent = `+${more}`;
+    b.title = open ? 'Esconder a lista de missões' : more ? `${text} e mais ${more}. Mostrar a lista de missões` : 'Mostrar a lista de missões';
+    b.setAttribute('aria-expanded', String(open));
+  }
+
+  /** Clique numa seta de borda (`kind: 'edge'`): o id do marcador. */
+  onEdgeClick: ((id: number) => void) | null = null;
+
   /** As missões ficam neste botão até alguém abrir a lista. */
   private ensureFold() {
     if (this.foldBtn) return this.foldBtn;
@@ -305,10 +323,15 @@ export class Hud {
     b.type = 'button';
     b.className = 'quest-fold';
     b.hidden = true;
+    const label = document.createElement('span');
+    label.className = 'fold-text';
+    const badge = document.createElement('span');
+    badge.className = 'fold-more';
+    b.append(label, badge);
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       this.quests.classList.toggle('open');
-      b.setAttribute('aria-expanded', String(this.quests.classList.contains('open')));
+      this.paintFold();
     });
     this.quests.prepend(b);
     this.foldBtn = b;
@@ -323,14 +346,21 @@ export class Hud {
       let el = this.markerEls.get(m.id);
       if (!el) {
         el = document.createElement('div');
-        el.className = m.kind ? `marker site ${m.kind}` : 'marker';
+        el.className = m.kind === 'edge' ? 'marker edge' : m.kind ? `marker site ${m.kind}` : 'marker';
+        if (m.kind === 'edge') {
+          const id = m.id;
+          el.addEventListener('click', () => this.onEdgeClick?.(id));
+        }
         this.markers.appendChild(el);
         this.markerEls.set(m.id, el);
       }
       if (el.dataset.text !== m.text) {
         el.dataset.text = m.text;
-        if (m.kind) el.textContent = m.text;
+        if (m.kind === 'edge') el.replaceChildren(document.createElement('i'), m.text);
+        else if (m.kind) el.textContent = m.text;
         else {
+          // "12/15" não cabe no pano de sempre: o estandarte de texto comprido é mais largo.
+          el.classList.toggle('long', m.text.length >= 5);
           // Estandarte: o pano (com a bolinha do terreno) leva o número.
           const span = document.createElement('span');
           span.append(document.createElement('i'), m.text);
@@ -343,6 +373,12 @@ export class Hud {
       el.classList.toggle('far', !!m.far);
       // O pé do mastro (ou a ponta da etiqueta do sítio) fica no ponto da peça.
       // No celular o estandarte encolhe em volta do pé do mastro, para tapar menos peças.
+      if (m.kind === 'edge') {
+        // A seta fica centrada no ponto da borda e aponta para a casa.
+        el.style.setProperty('--a', `${(m.angle ?? 0).toFixed(3)}rad`);
+        el.style.transform = `translate(${m.x.toFixed(1)}px, ${m.y.toFixed(1)}px) translate(-50%, -50%)`;
+        continue;
+      }
       el.style.transform = m.kind ? `translate(${(m.x - 4).toFixed(1)}px, ${(m.y - 44).toFixed(1)}px)` : `translate(${(m.x - 1).toFixed(1)}px, ${(m.y - 64).toFixed(1)}px)${narrow ? ' scale(0.5)' : ' scale(0.62)'}`;
     }
     for (const [id, el] of this.markerEls) {

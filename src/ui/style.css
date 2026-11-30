@@ -611,6 +611,22 @@ kbd {
   font-size: 17px;
 }
 
+/* A peça na mão é a última da pilha: o rótulo diz "última" e o contador pulsa devagar. */
+.stack-count.last small {
+  color: var(--bad);
+}
+
+.stack-count.last {
+  animation: last-piece 1.6s ease-in-out infinite;
+}
+
+@keyframes last-piece {
+  50% {
+    filter: brightness(1.12);
+    transform: scale(1.07);
+  }
+}
+
 .stack-actions {
   display: flex;
   gap: 10px;
@@ -947,6 +963,13 @@ body.capture .over-chip {
   border-radius: 50%;
   background: #fff;
   opacity: 0.9;
+}
+
+/* Missão de texto comprido ("12/15"): o pano fica mais largo, para o lado de fora do mastro. */
+.marker.long span {
+  width: 46px;
+  font-size: 11px;
+  letter-spacing: -0.02em;
 }
 
 .stats {
@@ -1723,6 +1746,28 @@ html[data-text='l'] .minimap {
   display: none;
 }
 
+/* Fechado, o cartão mostra a missão mais perto de terminar; o que não couber vira reticências. */
+.quest-fold .fold-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quest-fold .fold-more {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.quest-fold .fold-more[hidden] {
+  display: none;
+}
+
 .quest-fold::after {
   content: '›';
   font-size: 18px;
@@ -1875,6 +1920,40 @@ html.min-ui .crest {
   border-style: solid;
   border-color: transparent;
   font-weight: 800;
+}
+/* Seta na borda da janela para uma sugestão do "Onde encaixa" que ficou fora da vista: clicar leva a câmera até ela. */
+.marker.edge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  height: 28px;
+  padding: 0 11px 0 9px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  transform-origin: 0 0;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--panel) 80%, transparent);
+}
+.marker.edge::before {
+  display: none;
+}
+/* Ponta de flecha com entalhe (um triângulo quase equilátero não diz para onde aponta). */
+.marker.edge i {
+  flex: none;
+  width: 14px;
+  height: 11px;
+  margin: 0;
+  border-radius: 0;
+  background: #fff;
+  opacity: 1;
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%);
+  transform: rotate(var(--a, 0rad));
 }
 .floater.route {
   font-size: 18px;

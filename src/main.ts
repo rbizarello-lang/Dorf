@@ -30,7 +30,8 @@ import { withSafeColors } from './ui/a11y';
 import { bannerSvg, dress, validBanner, validHouse, type Banner, type HouseColor } from './ui/banner';
 import { Capture, VIDEO_QUALITIES } from './ui/capture';
 import { plural, pluralWord } from './ui/plural';
-import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel, questMarker } from './ui/hud';
+import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel } from './ui/hud';
+import { edgeArrow, lastPieceNote, questMarker } from './ui/questText';
 import { bindInput } from './ui/input';
 import { persist as requestPersistence, exportKeys, importKeys, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
 import { MONUMENT_KINDS, MONUMENT_NAME, Progress, cleanProgress, SPECIAL_NAME, UNLOCKS, type MonumentKind } from './ui/progress';
@@ -40,7 +41,7 @@ import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
 import { Minimap, timelineSvg, type TurnNote } from './ui/minimap';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, voyageHelp, type Voyage } from './ui/voyage';
 import { frameVoyage } from './ui/voyageCamera';
-import { frameBoard } from './ui/frameBoard';
+import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
 import './ui/voyage.css';
 
@@ -324,6 +325,10 @@ function revealCells(cells: readonly { q: number; r: number }[]) {
   }
   frameBoard(world.rig, world.camera, pts);
 }
+/** Área em que a etiqueta de uma sugestão aparece inteira (px a tirar de cada lado da janela) e a área, mais para dentro, em que a seta dela fica. */
+const HINT_FREE = { l: 8, t: 64, r: 96, b: 8 };
+const HINT_PAD = { l: 64, t: 92, r: 64, b: 30 };
+const HINT_EDGE_ID = 310000;
 let routePeekAt = '';
 let rotSteps = 0;
 let hover: { q: number; r: number } | null = null;
@@ -811,9 +816,11 @@ function place(q: number, r: number) {
     hud.toast(`Novo recorde! Passou de ${bestAtStart.toLocaleString('pt-BR')} pontos.`, 'good');
   }
   if (moves.length >= hintMoves()) hud.hint.style.opacity = '0';
+  // A peça na mão conta na pilha: com 1, é a última. O aviso lembra de onde vêm mais peças.
+  if (!game.rules.infinite && game.current && game.stack === 1) hud.toast(lastPieceNote(game.board.quests.some((q) => q.state === 'active'), game.rules.fixedStack));
   refreshHud();
   const deliveries = res.deliveries.map((p) => `${HARBORS[p.id].name}: entrega concluída, mais ${p.reward} peças. `).join('');
-  hud.say(`${deliveries}${res.points > 0 ? `Mais ${res.points} pontos. ` : ''}Total ${game.board.score.toLocaleString('pt-BR')}. ${game.rules.infinite ? '' : `${game.stack} peças na pilha.`}`);
+  hud.say(`${deliveries}${res.points > 0 ? `Mais ${res.points} pontos. ` : ''}Total ${game.board.score.toLocaleString('pt-BR')}. ${game.rules.infinite ? '' : game.stack === 1 ? 'Última peça da pilha.' : `${game.stack} peças na pilha.`}`);
   persist();
   if (res.eraUp !== null && game.offers.length && !game.over) {
     clearTimeout(choiceTimer);
@@ -1666,6 +1673,11 @@ const input = bindInput({
   choose: (pick) => !!hud.modalBody.querySelector('.blessings') && chooseBlessing(pick),
 });
 
+// Seta de uma sugestão fora da janela: a câmera vai até a casa (o menor deslocamento que a mostra).
+hud.onEdgeClick = (id) => {
+  const m = hints?.[id - HINT_EDGE_ID];
+  if (m) revealCells([m]);
+};
 hud.onQuestGoto = (q, r, quest) => {
   const w = hexToWorld(q, r);
   world.rig.goal.set(w.x, 0, w.z);
@@ -2231,11 +2243,15 @@ function step(now: number) {
   // Onde encaixa: some ao colocar a peça ou girar (a chave muda).
   if (hints && hintsKey !== hintsKeyNow()) clearHints();
   if (hints) {
+    let boxes: ReturnType<typeof hudBoxes> | null = null;
     hints.forEach((m, i) => {
       const s = screenOf(m.q, m.r, 0.5);
       const turn = (m.rot - game.rot + 6) % 6;
       const girar = turn ? ` · girar ${turn}×` : '';
-      markers.push({ id: 300000 + i, x: s.x, y: s.y, visible: s.visible, text: `${i + 1}º · +${m.points}${girar}`, color: theme.ui.accent, kind: 'score' });
+      // Sugestão fora da janela (a câmera andou depois de pedir): uma seta na borda aponta para ela, e o clique leva a câmera até lá.
+      const arrow = edgeArrow(s.x, s.y, innerWidth, innerHeight, HINT_FREE, HINT_PAD, s.behind, (boxes ??= hudBoxes()));
+      if (arrow) markers.push({ id: HINT_EDGE_ID + i, x: arrow.x, y: arrow.y, visible: true, text: `${i + 1}º · +${m.points}`, color: theme.ui.accent, kind: 'edge', angle: arrow.angle });
+      else markers.push({ id: 300000 + i, x: s.x, y: s.y, visible: s.visible, text: `${i + 1}º · +${m.points}${girar}`, color: theme.ui.accent, kind: 'score' });
     });
   }
   // Prévia: o total da jogada, e a rota quando ela entra na conta.

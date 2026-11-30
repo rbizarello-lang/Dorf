@@ -79,7 +79,7 @@ Frente de feedback e ritmo. É a rodada de maior efeito por jogada, porque mexe 
 | J2.2 Missão com progresso | O estandarte mostra "5/7" em vez de só o alvo, e o cartão fechado mostra a missão mais perto de fechar. | P | Pouco. | Captura de uma missão a 2 peças do fim |
 | J2.3 Câmera que acompanha | Quando a peça assenta fora da área livre, a câmera desliza o mínimo, pela mesma conta do enquadramento. Dá trégua quando quem joga mexe na câmera, e tem opção em Aa. | M | Câmera que briga com o jogador: por isso a trégua e a opção. | Partida guiada sem tocar na câmera: nenhuma sugestão coberta ou fora da tela |
 | J2.4 Avisos em fila | Hoje o quarto aviso derruba o mais antigo. Passa a haver fila com dois à vista, e desbloqueio e recorde viram um cartão que espera o clique. | M | Fila longa atrasa o aviso: juntar os de mesma jogada. | Nenhum aviso perdido no registro da partida |
-| J2.5 Fim de pilha | O contador muda de cor com 5 peças ou menos, a última peça é anunciada, e a dica diz como ganhar peças. | P | Pouco. | Captura com 5 peças e com 1 |
+| J2.5 Fim de pilha | A última peça é anunciada: o rótulo do contador vira "última" e um aviso diz de onde vêm mais peças. O vermelho com 5 peças ou menos e a dica "Pilha acabando" já existiam (conferido ao implementar). | P | Pouco. | Captura com 5 peças e com 1 |
 | J2.6 Seta para a sugestão | Sugestão fora da tela ganha uma seta na borda. Vale quando a câmera que acompanha está desligada. | P | Pouco. | Captura com zoom fechado |
 
 ### J3. Ensinar jogando

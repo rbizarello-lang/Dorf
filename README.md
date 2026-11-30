@@ -114,10 +114,10 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Amanhecer, dia, hora dourada, entardecer e noite | `L` ou botão ☀ | botão ☀ |
 | Clima passageiro: chuva, neve e sol por 30 s, um depois do outro | botão Clima, ou clique no céu (fora do chão) | botão Clima (no ⋯), ou toque no céu |
 | Som: música e efeitos, só efeitos, mudo | botão Som (cada clique alterna) | botão ♫ |
-| Onde encaixa: as 3 melhores casas da peça, com os pontos e o giro; a câmera desliza o mínimo para as três ficarem à vista | `O` ou botão "Onde encaixa" (a ajuda já usa `H` e `?`); some ao girar ou colocar | botão no menu ⋯ |
+| Onde encaixa: as 3 melhores casas da peça, com os pontos e o giro; a câmera desliza o mínimo para as três ficarem à vista, e a que sair da janela depois vira uma seta na borda (clicar leva até ela) | `O` ou botão "Onde encaixa" (a ajuda já usa `H` e `?`); some ao girar ou colocar | botão no menu ⋯ |
 | Minimapa | `M` abre ou fecha; clique leva a câmera | o mesmo; começa fechado (também no computador, com a interface mínima) |
 | Almanaque | `I`, ou a aba Almanaque da ajuda | menu ⋯ |
-| Missões | cartão "N missões ›" no canto: abre a lista; clicar numa missão leva a câmera até ela | o mesmo |
+| Missões | cartão no canto com a missão mais perto de terminar ("Mata 5/7") e quantas mais há: abre a lista; clicar numa missão leva a câmera até ela. O estandarte no mapa mostra o progresso | o mesmo |
 | Interface mínima (ligada por padrão) | Aa, "Interface mínima": esconde o brasão do placar, começa com o minimapa fechado e apaga a faixa de dicas depois da 1ª jogada | o mesmo |
 | Ajuda, nova partida, estatísticas | `H`, `N`, `F` | botões no topo |
 | Cor da casa e brasão | menu de temas, seção "Sua casa" | o mesmo |

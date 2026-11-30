@@ -1,4 +1,4 @@
-# Jogabilidade: plano J1 a J5 e protótipo da J1
+# Jogabilidade: plano J1 a J5, a J1 e a rodada 2
 
 O [plano](PLANO.md) parte de uma partida jogada pelo mouse e pelo teclado (não por `?auto`) e ordena cinco rodadas: atritos da primeira partida (J1), o que a jogada conta (J2), ensinar no mapa (J3), progressão e Almanaque (J4) e segredos causados por quem joga (J5, sobre o #137).
 
@@ -7,3 +7,15 @@ A J1 está nesta branch: a primeira visita abre no tabuleiro, a linha do recorde
 Conferido com `npm run check` (teste novo `tests/record.ts`), com o smoke nos casos WebGL2 (os de WebGPU perdem o dispositivo neste contêiner, também na `main`) e no navegador, por capturas. Não foi conferido em GPU de verdade nem no toque.
 
 ![Antes e depois da J1](j1.jpg)
+
+## Rodada 2: J2.2, J2.5 e J2.6
+
+O Roger aprovou o plano em 30/11. A rodada 2 são os três itens pequenos da J2, na mesma branch.
+
+- **J2.2 Missão com progresso.** O estandarte da missão de grupo mostra `5/7` no lugar de `7+` (e `5/=7` no tamanho exato). O cartão fechado das missões mostra a mais perto de terminar e quantas mais há ("Alameda 5/7" e "+2"); aberto, volta a dizer "3 missões".
+- **J2.5 Última peça.** Com uma peça na pilha (a que está na mão), o rótulo do contador vira "última", o contador pulsa devagar e um aviso diz de onde vêm mais peças: das missões, se houver alguma ativa, ou de cercar uma peça. Na Partida rápida, em que nada devolve peça, o aviso só diz "Última peça da pilha.". O plano pedia também o contador vermelho com 5 peças ou menos e a dica sobre como ganhar peças: os dois já existiam (`.stack-count.low` e a dica "Pilha acabando"), e o plano foi corrigido.
+- **J2.6 Seta para a sugestão.** A sugestão do "Onde encaixa" que sai da janela (ou cai na faixa em que a etiqueta não cabe) vira uma seta perto da borda, com a posição no ranking e os pontos. A seta desvia dos cartões do HUD, e o clique leva a câmera até a casa.
+
+Nada muda em regra, pontuação, replay ou save. O texto das missões, o aviso e a conta da seta ficam em `src/ui/questText.ts`, puro, com o teste `tests/hud-text.ts` no `npm test`.
+
+Conferido com `npm run check` e no navegador (WebGL2 por software), jogando pelo mouse e lendo o DOM. Não foi conferido em GPU de verdade nem no toque.
