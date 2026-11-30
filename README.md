@@ -69,7 +69,7 @@ O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Re
 | Modo | Como é |
 |---|---|
 | Clássico | missões, eras e sítios; acaba quando a pilha esvazia |
-| Zen | peças sem fim; pontos e eras por gosto |
+| Zen | peças sem fim; pontos e eras por gosto. "Encerrar e ver o resumo" (no diálogo "Nova partida" e no menu ⋯) fecha a partida com o placar final; o desfazer a retoma |
 | Desafio do dia | semente do dia e **regra do dia**, iguais para todo mundo; sem desfazer. A regra (uma de oito, como interações em dobro, rios valorizados ou pilha curta) sai da data local AAAA-MM-DD e aparece ao começar e no topo da tela. No fim, **Compartilhar** copia `Retalhos 14/10 · 1.240 · 🌲🌾🏘` (os três terrenos com mais pontos de encaixe) e um link `?mode=diario&seed=AAAAMMDD` que reproduz o mesmo desafio |
 | Exploradores | 10 sítios (a metade da distância do Clássico, no máximo 8 casas do Centro) e 60 peças; achar o último encerra, e cada peça que sobrou vale 20 pontos |
 | Entrepostos | Comece com 24 peças e ligue os três cais à vila pela água. Escolha a carta e o frete antes da primeira jogada. Cinco desfazeres |
@@ -174,7 +174,7 @@ Na consolidação de 14 para 5 temas, o Jardim Sakura, o Jade Song e o Edo Tranq
 | Parâmetro | Efeito |
 |---|---|
 | `?theme=guanabara` | tema inicial: `holanda` (padrão), `egito`, `oriental`, `brasil`, `inverno`, `guanabara` ou `chamonix` (ids antigos como `sakura` e `viking` continuam funcionando) |
-| `?seed=123` | partida reproduzível: a mesma semente dá a mesma sequência de peças |
+| `?seed=123` | partida reproduzível: a mesma semente dá a mesma sequência de peças. "Copiar o link" (no placar final, no diálogo "Nova partida" e no menu ⋯) monta o endereço com `?mode=`, `?theme=` e `?seed=` da partida aberta |
 | `?time=night` | `dawn`, `aurora`, `day`, `golden`, `dusk` ou `night` |
 | `?quality=high` | `auto`, `ultra`, `high`, `medium` ou `low` (`cinema` vira `ultra`; só vale junto de `?debug`, `?perf`, `?stress`, `?auto` ou `?demo`, para medir) |
 | `?webgl` | força o WebGL2 em vez do WebGPU |

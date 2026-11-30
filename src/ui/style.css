@@ -898,6 +898,19 @@ body.capture .over-chip {
   }
 }
 
+/* O link da partida, quando o navegador não deixa copiar (J4.5). */
+.link-field {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 2px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
 /* As dicas já vistas, na ajuda (J3.3). */
 .sheet .tip-list {
   list-style: none;

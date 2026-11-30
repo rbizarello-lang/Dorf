@@ -6,7 +6,7 @@ import { clockEggs } from './core/eggs';
 import { Game } from './core/game';
 import { MODES, dailyRule, dailySeed, modeById, modeRules, type Mode, type ModeId } from './core/modes';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
-import { shareLine, shareUrl, terrainPoints } from './core/share';
+import { gameUrl, shareLine, shareUrl, terrainPoints } from './core/share';
 import { LOOKOUT_MOVES, SITE_REWARD, type SiteKind } from './core/sites';
 import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { mulberry32 } from './core/rng';
@@ -312,7 +312,7 @@ function clearHints() {
 }
 function toggleHints() {
   const btn = document.getElementById('btn-hints')!;
-  if (hints || !game.current || game.over || hud.modalOpen || capture.stage !== 'play') {
+  if (hints || !game.current || isOver() || hud.modalOpen || capture.stage !== 'play') {
     hints = null;
   } else {
     hints = game.rankMoves(3);
@@ -433,6 +433,9 @@ const urlQuality = params.get('quality');
 const debugCinema = urlQuality === 'cinema' && ['debug', 'perf', 'stress', 'auto', 'demo'].some((k) => params.has(k));
 let qualityMode: QualityMode = debugCinema ? 'cinema' : pickQ(urlQuality) ?? pickQ(store.get('quality')) ?? 'auto';
 let gameOverShown = false;
+/** Partida sem fim (Zen) encerrada por quem joga (J4.4): vale como acabada até a próxima partida ou o desfazer. */
+let ended = false;
+const isOver = () => game.over || ended;
 /** O placar final já abriu nesta partida (o botão "Placar final" só aparece depois dele). */
 let overSeen = false;
 let overTimer = 0;
@@ -605,6 +608,7 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   hover = null;
   gameOverShown = false;
   overSeen = false;
+  ended = false;
   loadBest();
   // Partida retomada do save: se o recorde guardado é desta mesma partida (mesma semente, e ela já chegou a ele),
   // o que vale para a linha do placar e para o "Novo recorde!" é o recorde de antes dela.
@@ -646,7 +650,7 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
 
 function persist() {
   if (special) return;
-  if (game.over) store.set('save', null);
+  if (isOver()) store.set('save', null);
   else store.set('save', JSON.stringify(snapshot()));
 }
 
@@ -689,7 +693,7 @@ function readSave(): Save | null {
 
 /** Nova partida pedida pelo jogador: confirma se há uma partida em andamento. */
 function newGameWarning() {
-  return !game.over && moves.length >= 3 ? `<p class="muted">A partida atual (${moves.length} peças, ${game.board.score.toLocaleString('pt-BR')} pontos) será descartada.</p>` : '';
+  return !isOver() && moves.length >= 3 ? `<p class="muted">A partida atual (${moves.length} peças, ${game.board.score.toLocaleString('pt-BR')} pontos) será descartada.</p>` : '';
 }
 
 function requestNewGame() {
@@ -704,7 +708,11 @@ function requestNewGame() {
     <p>Escolha o modo. O tema continua: ${theme.name}.</p>
     <div class="modes">${cards}</div>
     ${newGameWarning()}
-    <div class="row"><button class="secondary" type="button" data-act="close">Continuar jogando</button></div>`);
+    <div class="row">
+      <button class="secondary" type="button" data-act="close">Continuar jogando</button>
+      ${special ? '' : '<button class="secondary" type="button" data-act="link" data-close="1">Copiar o link desta partida</button>'}
+      ${canEnd() ? '<button class="secondary" type="button" data-act="end">Encerrar e ver o resumo</button>' : ''}
+    </div>`);
 }
 
 function showFreight(editing: boolean) {
@@ -859,7 +867,7 @@ function showInfluence() {
 }
 
 function updateGhost() {
-  if (!game.current || !hover || !game.board.frontier.has(hkey(hover.q, hover.r)) || hud.modalOpen || capture.stage !== 'play') {
+  if (!game.current || ended || !hover || !game.board.frontier.has(hkey(hover.q, hover.r)) || hud.modalOpen || capture.stage !== 'play') {
     world.clearGhost();
     routePeek = [];
     scorePeek = null;
@@ -899,7 +907,7 @@ function screenOf(q: number, r: number, y = 0.4) {
 
 function place(q: number, r: number) {
   lastInput = performance.now();
-  if (!game.current || hud.modalOpen) return;
+  if (!game.current || ended || hud.modalOpen) return;
   // A escolha de era fica na mesa até a vila escolher: a próxima peça espera.
   if (game.offers.length) {
     showChoice();
@@ -1051,12 +1059,12 @@ function monumentToast(k: MonumentKind) {
 
 /** Soma a partida ao progresso uma vez: ao acabar, ou ao ser trocada por outra depois de 5 jogadas. */
 function commitProgress() {
-  if (special || committed || (!game.over && moves.length < 5)) return;
+  if (special || committed || (!isOver() && moves.length < 5)) return;
   committed = true;
   const w = game.board.wonder;
   for (const k of progress.commit(game.board, rulesTheme.id, !!w && w.stage >= game.rules.wonderStages)) unlockedToast(k);
   // Depois da primeira partida acabada já há o que perder: pede ao navegador que não apague.
-  if (game.over) void requestPersistence();
+  if (isOver()) void requestPersistence();
 }
 
 /** Baixa um .json com tudo o que o jogo guarda no navegador (partida, progresso, preferências). */
@@ -1166,6 +1174,52 @@ function scheduleGameOver() {
       if (game.over) showGameOver();
     }, 900);
   }, 1100);
+}
+
+/** Só a partida sem fim (Zen) pode ser encerrada por quem joga, e com ao menos uma peça posta. */
+const canEnd = () => game.rules.infinite && !isOver() && moves.length > 0 && !special;
+
+/**
+ * "Encerrar e ver o resumo" (J4.4): o Zen não acaba sozinho, então nunca tinha placar final. A partida
+ * passa a valer como acabada (entra no progresso, o save sai, nenhuma peça entra mais), a câmera mostra
+ * a ilha e o placar final abre. O desfazer a retoma.
+ */
+function endGame() {
+  if (!canEnd()) return;
+  ended = true;
+  gameOverShown = true;
+  hud.hideModal();
+  clearHints();
+  hover = null;
+  updateGhost();
+  commitProgress();
+  persist();
+  frameCamera(false);
+  clearTimeout(overTimer);
+  overTimer = window.setTimeout(() => {
+    if (ended) showGameOver();
+  }, 900);
+}
+
+/** Copia o link que abre esta mesma partida: modo, tema das regras e semente (J4.5). */
+async function copyGameLink(btn?: HTMLElement | null) {
+  const url = gameUrl(location.href.split(/[?#]/)[0], { mode: mode.id, theme: rulesTheme.id, seed: game.seed, ...(game.rules.riverTrade ? voyageSettings : {}) });
+  try {
+    await navigator.clipboard.writeText(url);
+    // No placar final o diálogo continua aberto: o próprio botão confirma.
+    if (btn?.isConnected) btn.textContent = 'Link copiado';
+    hud.toast('Link copiado: abre esta partida, com o mesmo modo, tema e semente.', 'good');
+  } catch {
+    // Sem área de transferência (permissão negada, página sem https): o link fica à vista, para copiar à mão.
+    hud.showModal(`
+      <h2 id="modal-title">Link da partida</h2>
+      <p>O navegador não deixou copiar. Selecione o link e copie:</p>
+      <p><input class="link-field" type="text" readonly value="${url.replace(/"/g, '&quot;')}" aria-label="Link da partida"></p>
+      <div class="row"><button class="primary" type="button" data-act="close">Fechar</button></div>`);
+    const field = hud.modalBody.querySelector<HTMLInputElement>('.link-field');
+    field?.addEventListener('focus', () => field.select());
+    field?.select();
+  }
 }
 
 function routeLabel(h: RouteHit) {
@@ -1555,7 +1609,7 @@ function showGameOver(again = false) {
   const harborCount = b.ports.filter((p) => p.delivered).length;
   const voyageWon = b.ports.length > 0 && harborCount === b.ports.length;
   const title = game.rules.riverTrade ? voyageWon ? 'Viagem concluída!' : 'A pilha acabou' :
-    record ? 'Novo recorde!' : b.sites.length && !b.sitesLeft() && game.rules.endOnSites ? 'Todos os sítios achados!' : 'Pilha vazia';
+    record ? 'Novo recorde!' : ended ? 'Partida encerrada' : b.sites.length && !b.sitesLeft() && game.rules.endOnSites ? 'Todos os sítios achados!' : 'Pilha vazia';
   hud.showModal(`
     <h2 id="modal-title">${title}</h2>
     <p class="muted">${modeLabel()} · ${theme.name} · semente ${game.seed}</p>
@@ -1571,6 +1625,7 @@ function showGameOver(again = false) {
     ${game.rules.riverTrade ? '' : `<p class="muted">${details}.</p>`}
     ${b.blessings.length ? `<p class="muted">Cartas da vila: ${b.blessings.map((id) => blessingName(id, theme)).join(', ')}.</p>` : ''}
     ${bestLine ? `<p class="muted">${bestLine}</p>` : ''}
+    ${ended ? `<p class="muted">Você encerrou esta partida. ${mode.undos - undone > 0 ? 'O desfazer (<kbd>U</kbd>) a retoma.' : ''}</p>` : ''}
     ${special ? '' : specialsLine()}
     <div class="row">
       <button class="primary" type="button" data-act="new">Jogar de novo</button>
@@ -1579,7 +1634,10 @@ function showGameOver(again = false) {
       <button class="secondary" type="button" data-act="theme">Trocar tema</button>
       ${special ? '' : `<button class="secondary" type="button" data-act="almanac">Almanaque</button>`}
     </div>
-    ${moves.length ? `<div class="row"><button class="secondary" type="button" data-act="film">Gravar o filme da partida</button></div>` : ''}`);
+    <div class="row">
+      ${moves.length ? '<button class="secondary" type="button" data-act="film">Gravar o filme da partida</button>' : ''}
+      ${special ? '' : '<button class="secondary" type="button" data-act="link">Copiar o link</button>'}
+    </div>`);
   if (record) hud.modalBody.querySelector('h2')!.classList.add('record');
   // Reaberto pelo botão "Placar final": sem a fanfarra nem a contagem de novo.
   if (again) return;
@@ -1590,7 +1648,7 @@ function showGameOver(again = false) {
 /** Depois do placar final fechado (para ver a paisagem), um botão o traz de volta: antes ele não reabria. */
 const overBtn = document.getElementById('btn-over')!;
 overBtn.addEventListener('click', () => {
-  if (game.over) showGameOver(true);
+  if (isOver()) showGameOver(true);
 });
 
 hud.modal.addEventListener('click', (e) => {
@@ -1653,6 +1711,15 @@ hud.modal.addEventListener('click', (e) => {
   }
   if (act === 'import-go') {
     pendingImport?.();
+    return;
+  }
+  if (act === 'link') {
+    if (btn?.dataset.close) hud.hideModal();
+    void copyGameLink(btn);
+    return;
+  }
+  if (act === 'end') {
+    endGame();
     return;
   }
   if (act === 'tips') {
@@ -1730,7 +1797,7 @@ function pickTheme(t: Theme) {
   hud.renderQuests(game.board.quests, shownTheme());
   minimap.rebuild(game.board.list, shownTheme().terrainColors, game.board.ports);
   refreshHud(true);
-  if (game.over) {
+  if (isOver()) {
     rulesTheme = t;
     newGame();
   } else if (!mode.daily && JSON.stringify(rulesFor(t, game.seed)) !== JSON.stringify(game.rules)) {
@@ -1982,10 +2049,14 @@ document.getElementById('btn-more')!.addEventListener('click', () => {
       { id: 'help', label: 'Como jogar' },
       { id: 'almanac', label: 'Almanaque' },
       { id: 'new', label: 'Nova partida' },
+      ...(special ? [] : [{ id: 'link', label: 'Copiar o link da partida' }]),
+      ...(canEnd() ? [{ id: 'end', label: 'Encerrar e ver o resumo' }] : []),
       { id: 'a11y', label: 'Acessibilidade' },
     ],
     (id) => {
       if (id === 'a11y') showA11y();
+      else if (id === 'link') void copyGameLink();
+      else if (id === 'end') endGame();
       else if (id === 'almanac') showHelp('almanaque');
       else document.getElementById(`btn-${id}`)?.click();
     },
@@ -2458,7 +2529,7 @@ function step(now: number) {
     markers.push({ id: 200000, x: s.x, y, visible: s.visible, text: `✦ +${inf.points} · ${inf.kinds.map((k) => theme.synergy[k.kind]).join(', ')}`, color: theme.ui.accent, kind: 'influence' });
   }
   hud.updateMarkers(markers);
-  const overChip = !(overSeen && game.over && !hud.modalOpen && capture.stage === 'play');
+  const overChip = !(overSeen && isOver() && !hud.modalOpen && capture.stage === 'play');
   if (overBtn.hidden !== overChip) overBtn.hidden = overChip;
   const cpuStep = performance.now() - c0;
   cpuAcc += cpuStep;
@@ -2509,6 +2580,8 @@ function start(data: unknown) {
   // Um link com ?seed= (desafio) vence a partida salva de outra semente.
   const wantSeed = params.has('bench') ? BENCH_SEED : Math.floor(Number(params.get('seed'))) || 0;
   if (saved && wantSeed > 0 && saved.seed !== wantSeed) saved = null;
+  // O link da partida (J4.5) traz semente, modo e tema: um save da mesma semente em outro modo ou tema é outra partida.
+  if (saved && wantSeed > 0 && ((params.has('mode') && saved.mode !== mode.id) || (params.has('theme') && saved.rulesId !== theme.id))) saved = null;
   // O modo, a carta e o frete do link têm precedência sobre um save diferente.
   const modeOverride = linkedMode === 'entrepostos' ? linkedMode : hashMode?.id;
   if (saved && modeOverride && saved.mode !== modeOverride) saved = null;

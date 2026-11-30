@@ -75,3 +75,12 @@ Nada muda em regra, pontuação, replay ou save. Não foi conferido em GPU de ve
 
 ![Rodada 4: o anel da primeira jogada guiada, a dica de rio e trilho ao lado da pilha, a etiqueta apontada na terceira jogada e a aba "Dicas" da ajuda](j3.jpg)
 
+## Rodada 5, primeira parte: J4.4 e J4.5
+
+- **J4.4 Encerrar o Zen.** O diálogo "Nova partida" (e o menu ⋯) ganhou "Encerrar e ver o resumo" quando a partida é sem fim e já tem peça. A partida passa a valer como acabada: entra no progresso, o save sai, nenhuma peça entra mais, a câmera mostra a ilha e o placar final abre com o título "Partida encerrada" (ou "Novo recorde!"). O botão "Placar final" o reabre, e o desfazer retoma a partida.
+- **J4.5 Link da partida.** "Copiar o link" no placar final, no diálogo "Nova partida" e no menu ⋯. O link leva o modo, o tema das regras e a semente (no Entrepostos, também a carta e o frete). Quem abre o link com uma partida salva da mesma semente em outro modo ou tema começa a do link. Se o navegador não deixa copiar, o link aparece num campo para copiar à mão.
+
+Limite conhecido do link: a sequência de peças também depende das peças especiais que quem abre já liberou (invariante 2). Duas pessoas com liberações diferentes recebem a mesma semente com as especiais em lugares diferentes; só o Desafio do dia é igual para todos.
+
+Conferido no navegador por software: no Zen com o tema Egito, 6 peças, o link copiado foi `?mode=zen&theme=egito&seed=9`; encerrar abriu o placar com 120 pontos e 6 peças e apagou o save; o clique no mapa não pôs peça e o botão "Placar final" ficou à vista; o desfazer voltou a 5 peças com o save de novo. Num navegador limpo o link abriu o Zen no Egito com a semente 9. Sem a permissão de área de transferência, o diálogo mostrou o link.
+

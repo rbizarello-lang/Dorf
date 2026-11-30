@@ -41,3 +41,14 @@ export function shareLine(seed: number, score: number, top: readonly T[]): strin
 
 /** Link que reproduz o desafio: o modo e a semente do dia (quem abre outro dia ainda joga o mesmo). */
 export const shareUrl = (base: string, seed: number) => `${base}?mode=diario&seed=${seed}`;
+
+/**
+ * Link que abre a mesma partida (J4.5): modo, tema das regras e semente, e no Entrepostos a carta e o
+ * frete. A sequência de peças ainda depende das peças especiais liberadas por quem abre (invariante 2).
+ */
+export function gameUrl(base: string, g: { mode: string; theme: string; seed: number; layout?: string; freight?: string }): string {
+  const q = new URLSearchParams({ mode: g.mode, theme: g.theme, seed: String(g.seed) });
+  if (g.layout) q.set('layout', g.layout);
+  if (g.freight) q.set('freight', g.freight);
+  return `${base}?${q}`;
+}
