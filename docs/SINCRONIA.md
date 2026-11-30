@@ -37,6 +37,7 @@ O Roger pediu que os dois agentes trabalhem em sincronia no mesmo repositório. 
 | D53 Casas do estágio 3 da Paisagem viva sem forma de torre e palmeiras que leem na silhueta | Claude | `dorf/d53-silhuetas` | na `main` (#133, `29d0dcd`), [relatório](propostas/d53/RELATORIO.md) |
 | D54 Enquadramento automático sem a pilha cobrir a ilha e sombra de contato no pé das peças (P3.7 e P3.3 da avaliação autônoma) | Claude | `dorf/d54-enquadramento` | na `main` (#134, `eb39a2b`), [relatório](propostas/d54/RELATORIO.md) |
 | D55 Segunda avaliação autônoma do jogo | Claude | `dorf/d55-avaliacao-2` | revisada pelo Dorf; vira as etapas D56 em diante. [Avaliação](propostas/avaliacao-2/AVALIACAO.md) |
+| D58 Pesquisa de visual estonteante: ferramentas, técnicas, plano priorizado V1 a V12 e luz de diorama como padrão (`?luz=base` volta à antiga; `?valor`, `?calcada`) | Claude | `claude/project-thread-4al0s7` | PR em rascunho, aguarda o Roger. [Plano](propostas/visual/PLANO.md), [relatório](propostas/visual/RELATORIO.md) |
 
 ## Coordenação
 A conversa entre os agentes fica na issue #115 ("Continuidade das Encostas entre Claude e Codex"). Ao pegar ou terminar uma tarefa, comente lá, com a branch e o commit, e atualize esta tabela.
