@@ -42,7 +42,7 @@ import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { LEVEL_STEP, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterShape, WATER_Y, type BuildOpts, type TileBuild } from './tileBuilder';
-import { NIGHT_LIGHT } from './nightLight';
+import { NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
 import { VertexBufferWatch } from './vbuf';
 
 export type { Quality };
@@ -709,15 +709,18 @@ export interface LuzSpec {
   fill: number;
   /** Hora dourada: elevação do sol (graus), cor que o sol puxa e quanto, cor fria que o céu puxa e quanto, a bruma (fração) e a luz direta (no lugar de `key`). */
   gold?: { elev: number; sun: string; sunK: number; sky: string; skyK: number; haze: number; key: number };
+  /** Noite com foco (V10): ver `NIGHT_FOCUS` em nightLight.ts. O Ultra mantém o halo próprio (`HALO_ULTRA`). */
+  night?: { glow: number; halo: number; hemi: number; moonRim: number };
 }
 export const LUZ: Record<'base' | 'diorama', LuzSpec | null> = {
   base: null,
-  diorama: { az: 105, drop: 6, minElev: 32, key: 1.7, fill: 0.8, gold: { elev: 32, sun: '#ffb05a', sunK: 0.5, sky: '#8ea9d8', skyK: 0.5, haze: 0.35, key: 2 } },
+  diorama: { az: 105, drop: 6, minElev: 32, key: 1.7, fill: 0.8, gold: { elev: 32, sun: '#ffb05a', sunK: 0.5, sky: '#8ea9d8', skyK: 0.5, haze: 0.35, key: 2 }, night: { ...NIGHT_FOCUS } },
 };
 export type Luz = keyof typeof LUZ;
 
 function luzSky(s: Sky, tod: TimeOfDay, luz: Luz, theme: Theme): Sky {
   const L = LUZ[luz];
+  if (L?.night && tod === 'night') s.hemiI *= L.night.hemi;
   if (!L || (tod !== 'day' && tod !== 'golden')) return s;
   const d = s.sunDir, h = Math.hypot(d.x, d.z);
   const cam = Math.atan2(Math.cos(START_YAW), Math.sin(START_YAW));
@@ -1382,7 +1385,10 @@ export class World {
     U.lamps.value = nightK * (this.quality === 'ultra' ? LAMPS_ULTRA : LAMPS);
     // Ovo 'ceu' com `aurora`: a cortina aparece pálida mesmo de dia (solstício do Inverno Nórdico).
     U.aurora.value = Math.max(this.theme?.skyFx === 'aurora' ? nightK : 0, this.eggSky.k * this.eggSky.aurora);
-    U.halo.value = this.quality === 'ultra' ? nightK * HALO_ULTRA : 0;
+    const N = LUZ[this.luzPreset]?.night;
+    U.halo.value = nightK * (this.quality === 'ultra' ? HALO_ULTRA : N?.halo ?? 0);
+    U.moonRim.value = nightK * (N?.moonRim ?? 0);
+    if (this.theme) U.glow.value.set(this.theme.window).multiplyScalar(1 + ((N?.glow ?? 1) - 1) * nightK);
     if (this.quality === 'ultra') U.bounce.value.add(tmpColor.copy(WARM_ULTRA).multiplyScalar(nightK));
     // Nuvens: o topo ao sol um pouco mais claro que o fundo do tema, a base na cor do chão.
     CL.sun.value.copy(s.sun).multiplyScalar(s.sunI * 0.42);

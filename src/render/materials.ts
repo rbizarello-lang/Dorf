@@ -104,6 +104,8 @@ export const U = {
   lamps: uniform(0),
   /** Halo largo e morno em volta das casas acesas (só o Ultra, à noite): faz as vezes da luz que o SSGI espalhava. */
   halo: uniform(0),
+  /** Luar na borda das casas e das serras (`rimSun`), 0 a 1 com a noite (V10, `LuzSpec.night`). */
+  moonRim: uniform(0),
   /** Estação da partida: 0 primavera, 1 verão, 2 outono, 3 inverno. */
   season: uniform(1),
   /** 1 no inverno: neve nas faces viradas para cima e gelo na beira da água. */
@@ -574,6 +576,11 @@ function decoMaterial(o: DecoOpts) {
     // Faces de lado para a câmera e viradas para o sol; o telhado visto de cima fica de fora.
     const rim = float(1).sub(max(dot(normalWorld, v), 0)).pow(2).mul(smoothstep(-0.1, 0.5, dot(normalWorld, U.sunDir)));
     emissive = emissive.add(U.sun.mul(base).mul(rim.mul(o.rimSun)).mul(float(1).sub(U.night)));
+    // Luar (V10): a mesma borda acende em prata à noite, meio na cor da casa, meio num cinza claro, para o telhado escuro
+    // não sumir na mata (Chamonix).
+    // As águas de telhado viradas para a lua ganham um brilho prateado (a parede, de pé, quase não).
+    const moonFace = smoothstep(0.3, 1, dot(normalWorld, U.sunDir)).mul(0.3);
+    emissive = emissive.add(U.sun.mul(base.mul(0.5).add(0.12)).mul(rim.mul(o.rimSun).add(moonFace)).mul(U.moonRim));
   }
   emissive = emissive.add(ERA_GOLD.mul(eraBand(positionWorld, U.time)).mul(2));
   m.emissiveNode = emissive.mul(float(1).sub(U.silhouette));

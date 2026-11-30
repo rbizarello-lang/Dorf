@@ -56,7 +56,7 @@ Ordem por valor visual dividido por esforço. Custo de GPU estimado para a Alta 
 | V7 | Chão da vila: calçamento em fiadas no peso de vila do material do chão | Textura de pedra onde o olho fica | ~0,1 ms | médio | **protótipo da rodada 2** (`?calcada`). Ganho modesto: o cinza do centro vem mais da cor do chão de vila do tema (Holanda `#a89a86`) que da textura; o próximo passo é a cor, tema a tema, e a Holanda está com o Astra |
 | V8 | Oclusão de beiral e quinas nos kits (cor por vértice, sem atributo novo) | As casas ganham a sombra sob o telhado mesmo na Média e na Baixa | zero | médio | depois |
 | V9 | LUT procedural por tema e hora (`lut3D`, 32³ gerado em código) no lugar de parte da `grade` | Permite separar tons (sombra fria, realce quente) e segurar a saturação dos verdes por tema | ~0,1 ms | médio | depois |
-| V10 | Noite com foco: janelas um pouco mais quentes e `anamorphic` leve nos lampiões na Alta e no Ultra | A noite vira cartão-postal sem luz nova | ~0,3 ms | baixo | depois |
+| V10 | Noite com foco: janelas um pouco mais quentes e `anamorphic` leve nos lampiões na Alta e no Ultra | A noite vira cartão-postal sem luz nova | ~0 | baixo | **rodada 4**: janelas, lampiões e halo 1,5×, halo na Alta, céu da noite a 85%, luar na borda das casas e serras (`NIGHT_FOCUS`). O `anamorphic` ficou de fora |
 | V11 | Retorno da jogada: as bordas que encaixaram acendem uma linha de luz por um instante, com o som afinado pela quantidade de encaixes | O jogo já tem queda, achatamento e onda; falta o "isso encaixou" | ~0 | médio | depois |
 | V12 | Luz de diorama como dado do tema (`Theme.diorama` já existe para o Inverno) e como padrão, depois do OK do Roger | Cada tema com o próprio contraste | zero | baixo | **feito na rodada 3**: `Theme.diorama` no Egito (1,45) e no Inverno (1,15); vale até o OK do Roger no PR |
 
@@ -75,13 +75,22 @@ Capturas de antes e depois nesta pasta (JPG). Ver `RELATORIO.md`.
 
 ## 8. Revisão crítica (rodada 3)
 
-Pranchas dos 7 temas em dia, hora dourada e noite, com a luz nova, mais a hora dourada antiga ao lado (`*-dourada-base`). Semente 11, 45 peças, Alta.
+Pranchas dos 7 temas em dia, hora dourada e noite (a noite ainda antes do V10), com a luz nova, mais a hora dourada antiga ao lado (`*-dourada-base`). Semente 11, 45 peças, Alta.
 
 - **Hora dourada:** é onde a luz nova mais ganha. Brasil e Guanabara acendem as encostas em laranja com a sombra fria; Chamonix sai do bege lavado e ganha volume nas matas; o Oriente ganha pouco calor (o céu e a gradação do tema são frios), mas já tem mais relevo que antes.
 - **Dia:** volume nas encostas e sombras das casas à vista em todos os temas. Dois exageros, corrigidos por tema: o **Egito** estourava a areia (1,9% de pixels saturados na ilha, contra 0,1% antes) e passou a luz direta de 1,7 para 1,45 (0,8%, com o volume mantido); o **Inverno**, que já tinha o sol atrás, espalhava o brilho do sol por meio mar e passou de 1,3 para 1,15 (o brilho diminui, mas segue forte: a luz antiga já o tinha).
 - **Noite:** a luz nova não muda a noite. A revisão confirma o diagnóstico: Oriente e Chamonix ficam num cinza-azulado plano, e as janelas acesas são o único foco. É o V10 (janelas mais quentes, `anamorphic` leve nos lampiões), o próximo passo de maior valor.
 - **Fica para depois:** Chamonix tem telhados escuros que se confundem com a mata (já apontado pelo Astra); o Brasil fica bem saturado no amarelo da hora dourada, bonito, mas no limite.
 
-## 9. Limites desta rodada
+## 9. Noite com foco (rodada 4, V10)
+
+O pedido: a noite com as janelas acesas como foco, e o caso que o Astra registrou em Chamonix (telhados escuros que somem na mata). Tudo entra no preset de diorama (`LuzSpec.night`, números em `NIGHT_FOCUS`, `nightLight.ts`), então `?luz=base` também volta à noite de antes. Prancha `noite-antes-depois.jpg` (Chamonix de perto, Oriente, Inverno e Holanda).
+
+- **Janelas, lampiões e halo** acendem 1,5× (`U.glow` por cima da cor do tema). O **halo** (a mancha larga de luz quente em volta das casas, lida do mapa do chão num mip grosso) só existia no Ultra; agora vale 2 na Alta, na Média e na Baixa, sem passe nem amostra a mais (a leitura já estava no material). É o que mais aparece de longe: a vila vira um ninho de luz morna, sobretudo no Inverno e na Holanda.
+- **Céu da noite** a 85% (`hemi`). O teste de legibilidade passou a aplicar o mesmo fator; o Inverno fica em ΔE 2,4 entre terrenos à noite, logo acima do piso de 2,3, então não dá para baixar mais sem mexer no luar.
+- **Luar nos telhados** (`U.moonRim` no `rimSun` dos kits e das serras): a borda pega luar e as águas de telhado viradas para a lua ganham um prata leve (metade da cor da casa, metade cinza). A 1ª versão, só a borda, mal aparecia; a 2ª, com o prata, separa o telhado de ardósia de Chamonix dos pinheiros na distância média.
+- **O que segue plano:** de longe a noite ainda é de pouco contraste (desvio do valor ~22 de 255 antes e depois). O maior bloco claro é a laje das casas vazias, que clareia para o luar à noite: é assunto da D57 (legibilidade), não mexi. O resto do ganho de contraste viria de uma LUT por hora (V9).
+
+## 10. Limites desta rodada
 
 Sem GPU real (só SwiftShader WebGL2): o brilho do sol no mar com o sol atrás pode ficar mais forte numa GPU com TRAA, e o custo real não foi medido (a mudança de luz não acrescenta passe nem amostra). Não conferi o modo foto, o vídeo, nem o Relevo e a Terra contínua com a luz nova.

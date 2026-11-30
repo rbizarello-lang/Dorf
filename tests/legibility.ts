@@ -3,7 +3,7 @@
 // da vila, ponderada pelo peso das casas, e falha quando uma parte grande das casas some.
 import { T } from '../src/core/tiles';
 import { THEMES } from '../src/themes/themes';
-import { NIGHT_LIGHT } from '../src/render/nightLight';
+import { NIGHT_FOCUS, NIGHT_LIGHT } from '../src/render/nightLight';
 import { frameColors } from '../src/ui/frames';
 import { SAFE_TERRAIN } from '../src/ui/a11y';
 
@@ -84,7 +84,7 @@ for (const th of THEMES) {
     return Math.min(d(lit[0], lit[1]), d(lit[0], lit[2]), d(lit[1], lit[2]));
   };
   const day = minPair(th.sun, th.sunIntensity, th.hemiSky, th.hemiIntensity);
-  const night = minPair(NIGHT_LIGHT.sun, NIGHT_LIGHT.sunI, NIGHT_LIGHT.hemiSky, NIGHT_LIGHT.hemiI);
+  const night = minPair(NIGHT_LIGHT.sun, NIGHT_LIGHT.sunI, NIGHT_LIGHT.hemiSky, NIGHT_LIGHT.hemiI * NIGHT_FOCUS.hemi);
   const bad = night < day * NIGHT_SHARE || night < NIGHT_FLOOR;
   if (bad) darkFailed++;
   console.log(`  ${th.id.padEnd(9)} noite: prado, mata e plantação ΔE mín ${night.toFixed(1).padStart(5)} (dia ${day.toFixed(1).padStart(5)}, ${Math.round((night / day) * 100)}%)${bad ? '  ← somem no escuro' : night < NIGHT_COMFORT ? '  (aviso: abaixo de 5, o conforto)' : ''}`);
