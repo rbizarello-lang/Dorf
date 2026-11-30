@@ -74,7 +74,7 @@ export const chamonix: Theme = {
   season: 1,
   relief: { amp: 0.83, style: 'serra', tall: 1.3, snow: true, rock: '#727c83', slopeTrees: ['spire', 'conifer'] },
   // Onde a vila encosta no pé de uma serra, o ombro dela ganha um marco de pedras e uma cordada sobe do chalé até ele.
-  ascent: { colors: ['#b0402c', '#2f5f8f', '#e0d2a8'], cairn: '#7d817f' },
+  ascent: { colors: ['#e8341c', '#f5c518', '#f08a24'], cairn: '#7d817f' },
   eggs: [
     {
       id: 'cordada',

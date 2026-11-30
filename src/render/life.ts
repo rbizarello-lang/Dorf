@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { CLIMBER_SCALE } from './kits/chamonix';
 import type { Board, Placed } from '../core/board';
 import { DIRS, edgeMid, hexToWorld, hkey, INR, opposite, worldToHex } from '../core/hex';
 import type { DayPhase } from '../core/eggs';
@@ -29,7 +30,7 @@ const FWD_Z = new THREE.Vector3(0, 0, 1);
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const qLean = new THREE.Quaternion();
 /** Cordada: velocidade no plano (u/s), quanto a subida a freia, distância entre os dois na corda, altura da cintura, barriga da corda, segundos parados no marco e para sumir. */
-const ROPE = { speed: 0.1, climb: 1.1, gap: 0.09, hip: 0.042, sag: 0.014, hold: 9, fade: 1.2 };
+const ROPE = { speed: 0.1, climb: 1.1, gap: 0.11, hip: 0.024 * CLIMBER_SCALE, sag: 0.016, hold: 9, fade: 1.2 };
 interface RopeTeam {
   pts: Float32Array;
   cum: Float32Array;

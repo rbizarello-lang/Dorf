@@ -5,7 +5,7 @@ import { box, cyl, jitter, kit, strut, type Part } from '../lib';
 // Seguem o contrato dos kits de lib.ts: cor por vértice, `tint` (1 = a cor da instância tinge a parte) e `glow`. Pé na origem e,
 // no montanhista, a frente em +x.
 
-/** Marco de pedras (cairn): cinco pedras chatas empilhadas, cada vez menores (~0,09 de altura), e um bastão com flâmula. A cor da instância tinge as pedras. */
+/** Marco de pedras (cairn): cinco pedras chatas empilhadas, cada vez menores (~0,09 de altura), e um bastão com bandeira vermelha e branca. A cor da instância tinge as pedras. */
 export function cairnGeometry(): THREE.BufferGeometry {
   const stones: [number, number, number, number][] = [
     // raio, achatamento, deslocamento em x e em z
@@ -23,19 +23,34 @@ export function cairnGeometry(): THREE.BufferGeometry {
     parts.push({ geo: g.translate(x, y + h * 0.85, z), color: '#ffffff', tint: 1, grad: [0.8 + i * 0.05, 1.05, y, y + 2 * h] });
     y += h * 1.55;
   });
-  // Bastão de madeira com uma flâmula vermelha no alto: de longe, sobre a neve ou a rocha, é o que se vê primeiro.
-  parts.push({ geo: cyl(0.0016, 0.0019, 0.075, 5, 0.002, y - 0.012, 0), color: '#5b4632' });
-  const flag = new THREE.BufferGeometry();
-  flag.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0.002, y + 0.06, 0, 0.002, y + 0.04, 0, 0.032, y + 0.05, 0.004]), 3));
-  parts.push({ geo: flag, color: '#c0392b' });
-  parts.push({ geo: flag.clone().scale(1, 1, -1).translate(0, 0, 0), color: '#a5301f' });
+  // Bastão de madeira alto com uma bandeira: no zoom de jogo é o que se vê primeiro (o marco em si some entre as facetas). As duas
+  // faces da bandeira, uma mais escura, dão volume com o vento parado.
+  const top = y + 0.1;
+  parts.push({ geo: cyl(0.0018, 0.0022, top - (y - 0.012), 5, 0.002, y - 0.012, 0), color: '#5b4632' });
+  // A bandeira se abre de lado (em z): o marco olha para a vila (+x), e é de lá que ela tem de ser vista de chapa, não de quina.
+  // Metade vermelha, metade branca: o vermelho lê sobre a neve, o branco sobre a mata escura atrás do ombro.
+  const band = (y0: number, y1: number) => {
+    const g = new THREE.BufferGeometry();
+    // Um retângulo de dois triângulos, a ponta solta um pouco dobrada (vento).
+    const v = [0, y1, 0, 0, y0, 0, 0.007, y1 - 0.002, 0.062, 0, y0, 0, 0.007, y0 - 0.002, 0.062, 0.007, y1 - 0.002, 0.062];
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
+    return g.translate(0.002, 0, 0.001);
+  };
+  for (const [y0, y1, color, back] of [[top - 0.022, top, '#e0301e', '#b8261a'], [top - 0.044, top - 0.022, '#f4f1ea', '#d6d2c8']] as const) {
+    const g = band(y0, y1);
+    parts.push({ geo: g, color });
+    parts.push({ geo: g.clone().translate(-0.002, 0, 0).scale(-1, 1, 1).translate(0.002, 0, 0), color: back });
+  }
   return kit(parts).scale(1.35, 1.35, 1.35);
 }
 
 /**
- * Montanhista do início do século XX (~0,1 de altura depois da escala), olhando para +x: calção e meias grossas, botas,
+ * Montanhista do início do século XX (~0,13 de altura depois da escala), olhando para +x: calção e meias grossas, botas,
  * casaco (cor da instância), mochila de lona, chapéu de feltro e o bastão alpino na mão da frente.
  */
+/** Escala do montanhista (o molde tem ~0,056 de altura): a `Life` tira dela a altura da cintura, onde a corda se prende. */
+export const CLIMBER_SCALE = 2.4;
+
 export function climberGeometry(skin: string, wood: THREE.ColorRepresentation): THREE.BufferGeometry {
   const parts: Part[] = [
     // Botas e meias de lã, um passo aberto (a perna da frente adiantada).
@@ -56,11 +71,11 @@ export function climberGeometry(skin: string, wood: THREE.ColorRepresentation): 
     // Bastão alpino: da mão da frente até o chão à frente do pé.
     { geo: strut([0.008, 0.028, 0.009], [0.017, 0, 0.011], 0.002), color: wood },
   ];
-  // Um pouco maior que os aldeões (1,4): a cordada tem de ser seguida com os olhos da vila até o ombro da serra.
-  return kit(parts).scale(1.75, 1.75, 1.75);
+  // Bem maior que os aldeões (1,4): a cordada tem de ser seguida com os olhos da vila até o ombro da serra, no zoom de jogo.
+  return kit(parts).scale(CLIMBER_SCALE, CLIMBER_SCALE, CLIMBER_SCALE);
 }
 
 /** Trecho de corda de comprimento 1 ao longo de +x (a `Life` estica e gira cada trecho entre dois montanhistas). Cor da instância. */
 export function ropeGeometry(): THREE.BufferGeometry {
-  return kit([{ geo: new THREE.BoxGeometry(1, 0.003, 0.003).translate(0.5, 0, 0), color: '#ffffff', tint: 1 }]);
+  return kit([{ geo: new THREE.BoxGeometry(1, 0.0045, 0.0045).translate(0.5, 0, 0), color: '#ffffff', tint: 1 }]);
 }

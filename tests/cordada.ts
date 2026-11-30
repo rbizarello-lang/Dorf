@@ -73,7 +73,7 @@ for (const edges of layouts) {
       // Termina ao lado de um marco, não em cima dele.
       const ex = p[(n - 1) * 4], ez = p[(n - 1) * 4 + 2];
       const dc = Math.min(...cairns.map((c) => Math.hypot(c.x - ex, c.z - ez)));
-      ok(dc > 0.02 && dc < 0.045, `a trilha para ao lado do marco (${seed}: ${dc.toFixed(3)})`);
+      ok(dc > 0.05 && dc < 0.075, `a trilha para ao lado do marco (${seed}: ${dc.toFixed(3)})`);
       let worst = 0, step = 0;
       for (let k = 0; k < n; k++) {
         const x = p[k * 4], y = p[k * 4 + 1], z = p[k * 4 + 2];

@@ -3759,8 +3759,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         legs.forEach(([a, b], li) => {
           const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
           const n = Math.max(2, Math.ceil(len / 0.015));
-          // A última perna para a 0,032 do marco: o guia fica ao lado dele, não em cima.
-          const end = li === legs.length - 1 ? Math.max(0, 1 - 0.032 / Math.max(len, 1e-6)) : 1;
+          // A última perna para a 0,06 do marco: o guia (meia largura ~0,024) fica ao lado das pedras (raio ~0,035), não dentro.
+          const end = li === legs.length - 1 ? Math.max(0, 1 - 0.06 / Math.max(len, 1e-6)) : 1;
           for (let j = li ? 1 : 0; j <= n && !blocked; j++) {
             const t = (j / n) * end, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
             if (inWall(x, z)) blocked = true;
