@@ -7,7 +7,7 @@ import type { WaterState } from '../core/water';
 import type { PatchView, TerraView } from '../core/terra';
 import { EggTracker, phaseOfTod, type EggSpec } from '../core/eggs';
 import { DIRS, edgeMid, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
-import { boardHill, handHill, hillSignature, logicLevels } from '../core/hills';
+import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
 import { NO_STAGES, livingStages, previewStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { developBuild } from './livingBuild';
 import { levelAt, tileProfile, worldHeights } from '../core/relief';
@@ -1113,7 +1113,7 @@ export class World {
     };
     this.life.onSplash = (x, z) => this.sprites.splash(x, WATER_Y, z, 7);
     this.life.onTrade = (x, z) => this.burst(x, z, 'sparkle', 12, 0.12);
-    this.life.levelOf = (q, r) => (this.flatDraw ? 0 : this.levelOf(q, r));
+    this.life.levelOf = (q, r) => (this.drawFlat ? 0 : this.levelOf(q, r));
     this.life.groundRise = (x, z) => this.riseAt(x, z);
     this.life.onSmoke = (x, y, z) => this.sprites.smoke(x, y, z, tc(this.theme.smoke), U.wind.value);
 
@@ -1652,9 +1652,20 @@ export class World {
     return this.pieceRelief && this.hillsOn;
   }
 
+  /**
+   * Relevo suave (D59, `softHill`): o chão é um campo só por cima do tabuleiro, com planícies e transições pela média das vizinhas.
+   * Ligado por padrão; `?relevo=base` volta às Encostas de antes (almofada por peça e platôs com paredão), para comparar capturas.
+   */
+  reliefSoft = true;
+
+  /** Desenho no nível 0: o Relevo e a Terra com as Encostas, e os platôs da semente no relevo suave (o nível vira colina no chão). */
+  private get drawFlat() {
+    return this.flatDraw || (this.hillsOn && this.reliefSoft && !this.pieceRelief);
+  }
+
   /** Altura do chão da casa (q, r) no mundo. */
   heightOf(q: number, r: number): number {
-    return this.reliefMax && !this.flatDraw ? this.levelOf(q, r) * LEVEL_STEP : 0;
+    return this.reliefMax && !this.drawFlat ? this.levelOf(q, r) * LEVEL_STEP : 0;
   }
 
   /** Altura do chão sob o ponto (x, z) do mundo (a da casa que o cobre). */
@@ -1699,7 +1710,7 @@ export class World {
    * para a queda e a rampa (assim a peça sai igual no jogo e na reconstrução, em qualquer ordem).
    */
   private levelsFor(q: number, r: number, rot: number, def?: TileDef): BuildOpts['levels'] {
-    if (!this.reliefMax || this.flatDraw) return undefined;
+    if (!this.reliefMax || this.drawFlat) return undefined;
     if (this.pieceRelief) {
       const here = this.board?.get(q, r);
       let hw: number[], c: number, idx = Infinity, ew: readonly T[];
@@ -1744,8 +1755,9 @@ export class World {
    */
   private hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids'> {
     if (!this.hillsOn || !board) return {};
-    const hand = handHill(def, logicLevels(board, def));
-    const hill = at ? boardHill(board, at.q, at.r, def, at.rot, this.reliefMax && !this.pieceRelief ? (q, r) => this.levelOf(q, r, board) : undefined) : hand;
+    const seedLevel = this.reliefMax && !this.pieceRelief ? (q: number, r: number) => this.levelOf(q, r, board) : undefined;
+    const hand = this.reliefSoft ? softHill(board, def) : handHill(def, logicLevels(board, def));
+    const hill = !at ? hand : this.reliefSoft ? softHill(board, def, at, seedLevel) : boardHill(board, at.q, at.r, def, at.rot, seedLevel);
     if (!this.flatDraw) return { hill, hand };
     // Relevo e Terra: costa da base nas bordas abertas (a vizinha ainda não veio) e corredeira onde a água pontuada desce de nível
     // para a vizinha. A corredeira é desenhada pela peça ALTA da borda (soleira, espuma e a névoa da queda), seja ela a mais nova ou a
@@ -3584,7 +3596,7 @@ export class World {
     const rect = this.canvas.getBoundingClientRect();
     this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.ray.setFromCamera(this.ndc, this.camera);
-    for (let l = this.flatDraw ? 0 : this.reliefMax; l >= 0; l--) {
+    for (let l = this.drawFlat ? 0 : this.reliefMax; l >= 0; l--) {
       this.pickPlane.constant = -l * LEVEL_STEP;
       const hit = this.ray.ray.intersectPlane(this.pickPlane, this.groundHit);
       if (!hit) continue;

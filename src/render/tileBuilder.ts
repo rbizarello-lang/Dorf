@@ -1444,7 +1444,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // --- Encostas: a superfície da peça (`opts.hill`) por cima da lâmina. Rio e trilho seguem no fundo do vale (altura 0).
   const hillOn = !!opts.hill && !hillFlat(opts.hill);
   // Malha da encosta: 6 divisões onde há divisa ou patamar (as duas peças de uma emenda leem a mesma malha); a peça solta e baixa fica em 4.
-  const fineHill = hillOn && (opts.hill!.stage > 0 || opts.hill!.rims.some((v) => v > 0) || Math.max(...opts.hill!.shoulders) > 0.3);
+  // No relevo suave toda borda tem altura (a emenda é sempre compartilhada), então é sempre 6.
+  const fineHill = hillOn && (!!opts.hill!.corners || opts.hill!.stage > 0 || opts.hill!.rims.some((v) => v > 0) || Math.max(...opts.hill!.shoulders) > 0.3);
   const N = hasWater || hasRamp || (hillOn && road.paths.length) ? 12 : fineHill ? 6 : hillOn ? 4 : terr ? 8 : 4;
   /** O meio da peça fica plano onde há objeto no centro (Centro da vila, canteiro da maravilha, peça especial, marco de era). */
   const flatCore = !!(opts.center || opts.wonder || opts.special || opts.eraMark || opts.site || opts.spring);
