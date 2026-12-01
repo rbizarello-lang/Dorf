@@ -2663,6 +2663,8 @@ export class Lib {
       if (x.event === 'festa-junina' && !this.geos.has('egg:balao')) set('egg:balao', balloonGeometry());
     }
     for (const e of theme.eggs ?? []) for (const x of e.effect) if (x.kind === 'kit' && !this.geos.has(`egg:${x.kit}`)) set(`egg:${x.kit}`, eggGeometry(x.kit));
+    // Bichos que um ovo põe a viver na peça (efeito 'bichos'): o mesmo lote da fauna do tema, `fauna:<kind>`.
+    for (const e of theme.eggs ?? []) for (const x of e.effect) if (x.kind === 'bichos' && !this.geos.has(`fauna:${x.animal}`)) set(`fauna:${x.animal}`, animalGeometry(x.animal));
     // Trenó do Natal (ovo 'treno'): só existe nos temas que o pedem.
     if (theme.eggs?.some((e) => e.effect.some((x) => x.kind === 'evento' && x.event === 'treno'))) set('egg:sled', inv.skySledGeometry(PRIMS, theme.vehicleColors));
     set('coin', coinGeometry());

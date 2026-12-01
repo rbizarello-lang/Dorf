@@ -4,7 +4,7 @@ import { hillFlat, hillHeight, hillRiser, type HillProfile } from '../core/hills
 import { HillSurface } from './hillSurface';
 import { villageAccess, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
-import type { DayPhase, EggKit } from '../core/eggs';
+import type { DayPhase, EggAnimal, EggKit } from '../core/eggs';
 import { mulberry32, pick, randInt, randRange, type Rng, weighted } from '../core/rng';
 import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH } from './relief';
 import { MAGRA, onMagra } from './magra';
@@ -43,6 +43,14 @@ onMagra((m) => {
 });
 /** Inclinação (altura por distância) acima da qual a decoração não assenta: ~17°, o resto é encosta de rocha. */
 const STEEP_MAX = 0.3;
+/**
+ * Segredos (`Theme.eggs`): até que distância do que já ocupa a peça um lugar conta como mais aberto, o raio da clareira
+ * sem árvores em volta do kit e o raio, menor, sem plantas miúdas (`EGG_PLANT`, pela chave do kit).
+ */
+const EGG_OPEN = 0.3;
+const EGG_GLADE = 0.17;
+const EGG_FOOT = 0.1;
+const EGG_PLANT = /^(crop:|grass|flower|bush|reed)/;
 /** Encostas: inclinação (altura por distância) a partir da qual árvores, plantas e casas fogem. */
 const HILL_STEEP = 0.75;
 /** Quanto a saia afunda (em níveis) abaixo da curva que a peça vizinha segue, para não ficar no mesmo plano que o chão dela. */
@@ -241,8 +249,11 @@ export interface BuildOpts {
    * tom do prado por conta própria (o degrau de tom entre vizinhas lia como hexágono) e a decoração das bordas invade um pouco o vizinho.
    */
   continuous?: boolean;
-  /** Easter eggs de kit desta peça (`Theme.eggs`, efeito 'kit'): decididos pelo jogo, pela partida, nunca pelo relógio. */
-  eggs?: { id: string; kit: EggKit; scale?: number; color?: string }[];
+  /**
+   * Easter eggs desta peça (`Theme.eggs`): decididos pelo jogo, pela partida, nunca pelo relógio. Cada entrada é um kit
+   * (efeito 'kit') ou bichos que passam a viver na peça (efeito 'bichos', `life`), na ordem dos efeitos do ovo.
+   */
+  eggs?: { id: string; kit?: EggKit; scale?: number; color?: string; life?: { animal: EggAnimal; n: number; colors: string[]; time?: DayPhase } }[];
 }
 
 type V2 = [number, number];
@@ -3236,16 +3247,50 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Quem decide é a partida (core/eggs.ts), nunca o relógio; a posição sai da semente da peça.
   if (opts.eggs?.length) {
     const er = mulberry32((seed ^ 0xe66e66) >>> 0);
-    for (const e of opts.eggs) {
-      let at: V2 = [0, 0];
+    /** Onde ficou o kit de cada ovo e a escala dele: os bichos do mesmo ovo andam em volta, mais longe do kit maior. */
+    const kitAt = new Map<string, [number, number, number]>();
+    for (const [ei, e] of opts.eggs.entries()) {
+      if (e.life) {
+        // Bichos do ovo (J5.2): gerador à parte, para não mexer no lugar dos kits. Em volta do kit do mesmo ovo, em terra
+        // firme; sem kit (ou sem lugar em volta dele), num ponto livre da peça.
+        const lr = mulberry32((seed ^ 0xb1c405 ^ Math.imul(ei, 0x9e3779b1)) >>> 0);
+        const home = kitAt.get(e.id);
+        for (let a = 0; a < e.life.n; a++) {
+          let p: V2 | null = null;
+          for (let tries = 0; tries < 24 && !p; tries++) {
+            const ang = lr() * Math.PI * 2, rr = home ? (0.13 + lr() * 0.09) * (0.75 + 0.25 * home[2]) : Math.sqrt(lr()) * 0.5;
+            const x = (home?.[0] ?? 0) + Math.cos(ang) * rr, z = (home?.[1] ?? 0) + Math.sin(ang) * rr;
+            if (Math.hypot(x, z) < INR - 0.1 && clear(x, z) > 0.04 && free(x, z, 0.05)) p = [x, z];
+          }
+          if (!p) continue;
+          D(`fauna:${e.life.animal}`, p[0], 0, p[1], lr() * 6, randRange(lr, 1.05, 1.3), vary(lr, tc(pick(lr, e.life.colors)), 0.05), 'wander');
+          if (e.life.time) decos[decos.length - 1].when = e.life.time;
+          taken.push(p);
+        }
+        continue;
+      }
+      if (!e.kit) continue;
+      // O lugar mais aberto entre 40 sorteios (sempre os 40, para o giro sair do mesmo ponto do gerador): longe de casas,
+      // árvores e do que mais já ocupa a peça, até `EGG_OPEN`. Sem nenhum lugar válido, o último sorteado, como antes.
+      let at: V2 = [0, 0], open = -1;
       for (let tries = 0; tries < 40; tries++) {
         const a = er() * Math.PI * 2, rr = Math.sqrt(er()) * 0.5;
         const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-        at = [x, z];
-        if (free(x, z, 0.08) && clear(x, z) > 0.06) break;
+        if (open < 0) at = [x, z];
+        if (!free(x, z, 0.08) || clear(x, z) <= 0.06) continue;
+        let d = EGG_OPEN;
+        for (const [tx, tz] of taken) d = Math.min(d, Math.hypot(tx - x, tz - z));
+        if (d > open) { open = d; at = [x, z]; }
+      }
+      // Clareira: a árvore que ficaria por cima do segredo sai (uma pirâmide no meio do palmeiral não se via), e as
+      // plantas miúdas que atravessariam o kit também.
+      for (let i = decos.length - 1; i >= 0; i--) {
+        const d = decos[i], near = Math.hypot(d.x - at[0], d.z - at[1]);
+        if ((d.key.startsWith('tree:') && near < EGG_GLADE) || (EGG_PLANT.test(d.key) && near < EGG_FOOT)) decos.splice(i, 1);
       }
       D(`egg:${e.kit}`, at[0], 0, at[1], er() * 6, e.scale ?? 1, e.color ? tc(e.color) : WHITE);
       taken.push(at);
+      kitAt.set(e.id, [at[0], at[1], e.scale ?? 1]);
     }
   }
 

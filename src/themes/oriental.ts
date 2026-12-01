@@ -134,10 +134,13 @@ export const oriental: Theme = {
     {
       id: 'gato-da-sorte',
       name: 'Gato da sorte',
-      note: 'Cinquenta peças: um maneki-neko acena num santuário à beira do caminho.',
-      // A partida clássica tem ~68 peças com os bônus de era: 100 nunca chegaria; 50 cai na reta final.
-      when: [{ kind: 'pecas', n: 50 }],
-      effect: [{ kind: 'kit', kit: 'gato-da-sorte', scale: 1.35, color: '#f4eee2' }, { kind: 'som', sound: 'sinos' }],
+      note: 'A via de posta ficou comprida: à beira dela, um maneki-neko acena num santuário e dois cervos vêm morar ali.',
+      lore: 'O maneki-neko, o gato que acena, é um amuleto de boa sorte que nasceu no Japão do período Edo. Em Nara, os cervos andam soltos entre os santuários e são tidos como mensageiros dos deuses.',
+      // J5.2: nasce de uma via de posta de quatro peças (era a 50ª peça). A via só encosta nela mesma, então quem a
+      // estica o faz de propósito; os cervos ficam na peça, andando em volta do santuário.
+      when: [{ kind: 'grupo', terrain: T.Rail, min: 4 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'gato-da-sorte', scale: 1.35, color: '#f4eee2' }, { kind: 'bichos', animal: 'deer', n: 2, colors: ['#a8764a', '#9a6a44', '#b58656'] }, { kind: 'som', sound: 'sinos' }],
     },
     {
       id: 'noite-de-lanternas',

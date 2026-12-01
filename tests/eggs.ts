@@ -8,6 +8,7 @@ import { mulberry32 } from '../src/core/rng';
 import { isStrict, T } from '../src/core/tiles';
 import { levelAt } from '../src/core/relief';
 import { THEMES } from '../src/themes/themes';
+import { buildTile } from '../src/render/tileBuilder';
 import { clockEggs, EggTracker, eggRoll, hourOf, inHours, inHoliday, isClockEgg, isTileEgg, phaseOfTod, type EggSpec, type EggTile } from '../src/core/eggs';
 
 let fails = 0;
@@ -269,9 +270,53 @@ for (const th of THEMES) {
   ok(new Set(eggs.map((e) => e.id)).size === eggs.length, `${th.id}: ids de ovos únicos`);
   for (const e of eggs) {
     ok(e.when.length > 0 && e.effect.length > 0, `${th.id}/${e.id}: tem gatilho e efeito`);
-    ok(!(isClockEgg(e) && e.effect.some((x) => x.kind === 'kit')), `${th.id}/${e.id}: kit na peça não vale com gatilho de relógio`);
+    ok(!(isClockEgg(e) && e.effect.some((x) => x.kind === 'kit' || x.kind === 'bichos')), `${th.id}/${e.id}: kit e bichos na peça não valem com gatilho de relógio`);
+    for (const x of e.effect) if (x.kind === 'bichos') ok((x.n ?? 2) >= 1 && (x.n ?? 2) <= 4 && x.colors.length > 0 && x.colors.every((c) => /^#[0-9a-f]{6}$/i.test(c)), `${th.id}/${e.id}: de 1 a 4 bichos, com cores`);
     ok(!e.when.some((w) => w.kind === 'data') || (e.holidays?.length ?? 0) > 0, `${th.id}/${e.id}: gatilho de data pede holidays`);
     for (const w of e.when) if (w.kind === 'sorte') ok(w.chance > 0 && w.chance <= 1, `${th.id}/${e.id}: chance entre 0 e 1`);
+  }
+}
+
+// --- bichos do ovo na peça (efeito 'bichos', J5.2): andam em volta do kit do mesmo ovo, saem só da semente e não mexem no resto
+{
+  const th = THEMES.find((t) => t.id === 'egito')!;
+  const base = { detail: 0.4, houses: [] };
+  const edges = [T.Village, T.Village, T.Grass, T.Grass, T.Grass, T.Grass];
+  const life = { animal: 'ibis' as const, n: 2, colors: ['#f4f0e6'] };
+  const flat = (b: ReturnType<typeof buildTile>) => b.decos.map((d) => `${d.key}@${d.x.toFixed(5)},${d.z.toFixed(5)},${d.ry.toFixed(4)}`);
+  let placed = 0;
+  for (const seed of [11, 123, 4242, 99999, 31337]) {
+    const kitOnly = buildTile(edges, seed, th, { ...base, eggs: [{ id: 'e', kit: 'esfinge' }] });
+    const both = buildTile(edges, seed, th, { ...base, eggs: [{ id: 'e', kit: 'esfinge' }, { id: 'e', life }] });
+    const again = buildTile(edges, seed, th, { ...base, eggs: [{ id: 'e', kit: 'esfinge' }, { id: 'e', life }] });
+    const kit = both.decos.find((d) => d.key === 'egg:esfinge')!;
+    const birds = both.decos.filter((d) => d.key === 'fauna:ibis');
+    placed += birds.length;
+    ok(!!kit && birds.length <= 2 && birds.every((d) => d.anim === 'wander'), `bichos do ovo: no máximo os pedidos, e andam (${seed})`);
+    ok(birds.every((d) => { const r = Math.hypot(d.x - kit.x, d.z - kit.z); return r > 0.1 && r < 0.25; }), `bichos do ovo: em volta do kit (${seed})`);
+    ok(flat(both).join('|') === flat(again).join('|'), `bichos do ovo: a mesma semente dá a mesma peça (${seed})`);
+    ok(flat(both).filter((x) => !x.startsWith('fauna:ibis')).join('|') === flat(kitOnly).join('|'), `bichos do ovo: o kit e o resto da peça ficam onde estavam (${seed})`);
+    const alone = buildTile(edges, seed, th, { ...base, eggs: [{ id: 'x', life: { ...life, time: 'dia' } }] });
+    const solo = alone.decos.filter((d) => d.key === 'fauna:ibis');
+    ok(solo.every((d) => d.when === 'dia' && Math.hypot(d.x, d.z) < 0.8) && !alone.decos.some((d) => d.key.startsWith('egg:')), `bichos sem kit: num ponto livre da peça, na hora pedida (${seed})`);
+  }
+  ok(placed >= 8, `os bichos acham lugar em volta do kit quase sempre (${placed} de 10)`);
+}
+
+// --- clareira do segredo: nenhuma árvore em cima do kit, e sem ele a mata da peça fica como era
+{
+  const th = THEMES.find((t) => t.id === 'egito')!;
+  const base = { detail: 1, houses: [] };
+  const edges = [T.Forest, T.Forest, T.Forest, T.Field, T.Forest, T.Forest];
+  const trees = (b: ReturnType<typeof buildTile>) => b.decos.filter((d) => d.key.startsWith('tree:'));
+  for (const seed of [7, 58, 901, 4455, 70001, 31337]) {
+    const plain = buildTile(edges, seed, th, base);
+    const egg = buildTile(edges, seed, th, { ...base, eggs: [{ id: 'p', kit: 'piramide' }] });
+    const kit = egg.decos.find((d) => d.key === 'egg:piramide')!;
+    ok(!!kit, `clareira: o kit nasce na peça de mata (${seed})`);
+    ok(trees(egg).every((d) => Math.hypot(d.x - kit.x, d.z - kit.z) >= 0.17), `clareira: nenhuma árvore a menos de 0,17 do kit (${seed})`);
+    ok(trees(egg).length <= trees(plain).length && trees(egg).length >= trees(plain).length - 8, `clareira: só as árvores de cima do kit saem (${trees(plain).length} -> ${trees(egg).length}, ${seed})`);
+    ok(trees(plain).length > 6, `clareira: a peça de teste tem mata (${seed})`);
   }
 }
 

@@ -158,6 +158,39 @@ Limites conhecidos:
 - No Zen a partida não acaba, então os marcos de grupo chegam com paciência. É de propósito: lá ninguém corre.
 - A foto com moldura foi conferida numa janela pequena, porque o nível Cinema por software leva minutos na janela inteira.
 
+## Rodada 7, segunda parte: J5.2
+
+Vai na mesma branch, por cima do caderno de campo (PR #149).
+
+![Rodada 7, segunda parte: a esfinge com os íbis ao pé da aldeia, a pirâmide com os bois de arrasto no campo da cheia e o santuário do gato da sorte com os cervos à beira da via de posta](j7b.jpg)
+
+**J5.2, descoberta causada.** Fora da Holanda, três segredos ainda nasciam de uma contagem de peças, e os três passaram a nascer do que quem joga monta:
+
+| Paisagem | Segredo | Antes | Agora | O que fica vivo no mapa |
+|---|---|---|---|---|
+| Egito | Esfinge | a 38ª peça | uma aldeia de 8 peças num grupo só | dois íbis andando aos pés dela |
+| Egito | Pirâmide | a 100ª peça | um campo da cheia de 12 peças | dois bois de arrasto ao pé dela |
+| Oriente | Gato da sorte | a 50ª peça | uma via de posta de 4 peças | dois cervos em volta do santuário |
+
+O kit nasce na peça que completa o grupo, uma vez por partida, e a pista do Almanaque (J5.1) passa a dizer o que fazer ("Junte muitas peças de Aldeia num grupo só."). O texto do aviso e o contexto do Almanaque foram reescritos para contar a causa.
+
+**Efeito novo, `bichos`.** Em 01/12 o Roger pediu que as frentes privilegiem detalhes vivos (gente, barcos, trens, animais). O vestígio do segredo deixou de ser só o kit parado: o efeito `bichos {animal, n?, colors, time?}` põe animais a viver na peça do segredo, andando em volta do kit, com o mesmo passeio da fauna do tema. É dado do tema (qualquer ovo de peça pode usar), sai da semente da peça (replay, desfazer e recarregar refazem os mesmos bichos) e usa o lote `fauna:<espécie>` que o tema já tem: no Egito e no Oriente não há draw call novo.
+
+Suposições e o que saiu diferente do plano:
+
+- **Um PR, não um por tema.** O plano previa um PR por tema. Só duas paisagens tinham segredo de contagem fora da Holanda, e a mudança de cada uma são poucas linhas de dado: foram no #149.
+- **Brasil e Inverno não mudaram.** Os segredos de peça deles já nasciam de grupo ou da forma da peça (os profetas, a revoada, os corvos, a maria-fumaça). Guanabara e Chamonix não têm segredos na `main` (a cordada de Chamonix está em outro PR). A milésima peça da Holanda fica com o Astra.
+- **Os tamanhos foram medidos.** Em 40 partidas do guloso no Clássico: a esfinge em 36 (mediana na 35ª peça, perto de onde ela nascia antes), a pirâmide em 24 (mediana na 50ª; antes pedia a 100ª, que a partida comum não alcança) e o gato da sorte em 7 (mediana na 65ª). A via só encosta nela mesma e o guloso não a estica: quem lê a pista o faz de propósito.
+- **O segredo ganhou lugar aberto e clareira.** A pirâmide nascia escondida no palmeiral da peça. O kit de qualquer segredo vai agora para o ponto mais aberto entre os 40 sorteados, as árvores a menos de 0,17 dele saem e as plantas miúdas a menos de 0,1 também. Vale para os segredos de todos os temas (o lugar de cada kit muda, a regra não). A esfinge e a pirâmide cresceram um pouco (escala 1,15 para 1,45 e 1,25 para 1,5), porque de longe sumiam ao lado das casas.
+- **Conferido no navegador.** Jogando o Egito ao vivo, a esfinge nasceu quando a aldeia chegou a oito peças, com o aviso novo e o marco do caderno; o Almanaque mostra o contexto e o "ver no mapa"; recarregar refaz a esfinge e os íbis, e desfazer a jogada os tira (o achado fica no Almanaque). Triângulos e draw calls não mudam: os bichos usam o lote da fauna que o tema já tem.
+- **Nada muda em regra, pontuação ou replay** (sem `SAVE_VERSION`): o gatilho de grupo já existia e é função do tabuleiro.
+
+Limites conhecidos:
+
+- Os bichos são pequenos, do tamanho da fauna do tema (até 30% maiores): de longe leem como movimento, não como espécie.
+- A Paisagem viva pode pôr árvores novas perto do kit quando a mata da peça cresce.
+- Conferido por software, sem GPU de verdade.
+
 ## O que falta e do que depende
 
-- **Rodada 7, segunda parte (J5.2 descoberta causada, tema a tema):** os segredos que hoje dependem de contagem passam a nascer do que quem joga monta, e usam a pista da J5.1. A Holanda fica com o Astra.
+- **O plano J1 a J5 está inteiro em PR.** Fica para depois, se o Roger quiser: bichos nos segredos de peça do Brasil e do Inverno (o efeito já aceita), a milésima peça da Holanda (com o Astra) e marcos de caderno próprios de cada tema.

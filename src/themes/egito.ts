@@ -116,9 +116,13 @@ export const egito: Theme = {
     {
       id: 'esfinge',
       name: 'Esfinge',
-      note: 'A 38ª peça: uma esfinge desperta na areia e olha para a vila.',
-      when: [{ kind: 'pecas', n: 38 }],
-      effect: [{ kind: 'kit', kit: 'esfinge', scale: 1.15, color: '#d8c08a' }, { kind: 'som', sound: 'brilho' }],
+      note: 'A aldeia cresceu: uma esfinge desperta na areia para guardá-la, e dois íbis vêm morar aos pés dela.',
+      lore: 'A Grande Esfinge de Gizé foi talhada na própria rocha do planalto, há cerca de 4.500 anos, e olha para o nascente. O íbis era a ave de Thoth, o deus da escrita e da sabedoria.',
+      // J5.2: nasce do que quem joga monta (uma aldeia de oito peças), e não mais da contagem (era a 38ª peça).
+      // Os íbis ficam na peça, andando em volta dela: o vestígio vivo da descoberta.
+      when: [{ kind: 'grupo', terrain: T.Village, min: 8 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'esfinge', scale: 1.45, color: '#d8c08a' }, { kind: 'bichos', animal: 'ibis', n: 2, colors: ['#f4f0e6', '#ece6d8'] }, { kind: 'som', sound: 'brilho' }],
     },
     {
       id: 'cheia-perfeita',
@@ -139,9 +143,12 @@ export const egito: Theme = {
     {
       id: 'piramide-de-gize',
       name: 'Pirâmide',
-      note: 'A centésima peça: uma pirâmide de piramídio dourado se ergue no horizonte do campo.',
-      when: [{ kind: 'pecas', n: 100 }],
-      effect: [{ kind: 'kit', kit: 'piramide', scale: 1.25, color: '#ead6a0' }, { kind: 'som', sound: 'sinos' }],
+      note: 'O campo da cheia já alimenta os construtores: uma pirâmide de piramídio dourado se ergue, com os bois de arrasto ao pé.',
+      lore: 'Quem ergueu as pirâmides recebia pão e cerveja, e era a colheita da várzea do Nilo que enchia os celeiros. Os blocos vinham em trenós de madeira, puxados por homens e por bois.',
+      // J5.2: nasce de um campo da cheia de doze peças (era a centésima peça, que uma partida comum nem alcança).
+      when: [{ kind: 'grupo', terrain: T.Field, min: 12 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'piramide', scale: 1.5, color: '#ead6a0' }, { kind: 'bichos', animal: 'ox', n: 2, colors: ['#f0e8d8', '#7a4a2a', '#c8a070'] }, { kind: 'som', sound: 'sinos' }],
     },
     {
       id: 'ra-a-pino',
