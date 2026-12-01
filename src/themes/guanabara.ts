@@ -18,7 +18,10 @@ export const guanabara: Theme = {
   hemiSky: '#d8edff',
   hemiGround: '#b2b094',
   hemiIntensity: 1.3,
-  ground: ['#a5b465', '#42754b', '#9f6849', '#a59d8d', '#8fb8a5', '#aca69c'],
+  // Vila em saibro claro, puxado para o rosado, a mancha mais clara da ilha (item 2.1; era '#a59d8d', L* 65,
+  // abaixo do prado). O creme puro somia as fachadas pastel em ΔE (tests/legibility.ts): o rosado as separa.
+  ground: ['#a5b465', '#42754b', '#9f6849', '#e2c0a0', '#8fb8a5', '#aca69c'],
+  groundBefore: ['#a5b465', '#42754b', '#9f6849', '#a59d8d', '#8fb8a5', '#aca69c'],
   side: '#8e8c82',
   sideDark: '#555951',
   water: '#3496ac',

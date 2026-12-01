@@ -14,7 +14,7 @@ import type { SiteKind } from '../core/sites';
 import type { SpecialKind } from '../core/specials';
 import { isStrict, T, type TileDef } from '../core/tiles';
 import { gatesOf, type CropKind, type FarmsteadKind, type Theme } from '../themes/types';
-import { BODY, CROP_LAYOUT, type HouseMeta } from './lib';
+import { BODY, CROP_LAYOUT, MURETA_LEN, type HouseMeta } from './lib';
 import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
 
 // `corner` e `edgeMid` fazem seno e cosseno a cada chamada e entram nos laços de cada vértice (distância à borda, arrimos): guarda por índice.
@@ -42,6 +42,31 @@ onMagra((m) => {
   TILE_T = m.tileT;
   LEVEL_STEP = m.levelStep;
 });
+/**
+ * Mata como mancha escura (item 2.3 da rodada 2 do visual): no zoom de jogo mata e prado eram o mesmo verde.
+ * O chão do setor de mata escurece (`FOREST_DARK`), as copas do miolo crescem (`FOREST_CORE`, as da franja
+ * não) e o chão escuro sob cada árvore fica mais largo (`FOREST_FLOOR`), então as manchas se unem. Mesmo
+ * número de árvores e de instâncias: só escala e cor. `?mata=base` volta ao desenho de antes (`setForestBase`).
+ */
+const FOREST_DARK = 0.66;
+const FOREST_CORE = 1.15;
+const FOREST_FLOOR = 1.35;
+let forestBase = false;
+export const setForestBase = (on: boolean) => {
+  forestBase = on;
+};
+/**
+ * Quintais da vila (item 3.1 da rodada 2 do visual): com o relevo suave a vila virou uma chapa de terra lisa. Atrás de cada
+ * casa, do lado de fora da rua, um quintal de grama com tufos, flores ou horta e uma mureta baixa de pedra na divisa.
+ * Gerador à parte (`YARD_SEED`): o resto da peça sai igual. `?vila=base` volta à vila sem quintais (`setYardBase`).
+ */
+const YARD_SEED = 0x9a4d3e;
+let yardBase = false;
+export const setYardBase = (on: boolean) => {
+  yardBase = on;
+};
+/** Fator do chão da mata (o campo de terreno da Terra contínua, `U.landCol`, usa o mesmo). */
+export const forestDark = () => (forestBase ? 1 : FOREST_DARK);
 /** Inclinação (altura por distância) acima da qual a decoração não assenta: ~17°, o resto é encosta de rocha. */
 const STEEP_MAX = 0.3;
 /** Encostas: inclinação (altura por distância) a partir da qual árvores, plantas e casas fogem. */
@@ -86,6 +111,8 @@ const BANK_EXTRA = 0.055;
 /** Profundidade do leito e largura da margem inclinada (a partir da linha d'água nominal). */
 const BED_DEPTH = 0.048;
 const BANK_W = 0.075;
+/** Relevo suave: até que distância da borda a água da vizinha do outro lado entra na conta da margem (`BuildOpts.nbWater`). */
+const NB_BANK_REACH = 0.5;
 export const ROAD_HW = 0.1;
 /**
  * Fundação das casas nas Encostas: metade da largura da fundação em frações da parede (a Paisagem viva alarga a casa até 15% depois
@@ -129,6 +156,15 @@ export interface Deco {
   support?: readonly [number, number];
   /** Encaixe fluido: o item anda com o ponto (x, z) do chão em vez do próprio (o marco da cordada fica no ombro da serra deslocada). */
   anchor?: readonly [number, number];
+}
+
+/** Água de uma vizinha assentada, na conta da margem do relevo suave (`BuildOpts.nbWater`). */
+export interface NbWater {
+  reach: (x: number, z: number) => number;
+  edge: number;
+  turn: number;
+  ox: number;
+  oz: number;
 }
 
 export interface TileBuild {
@@ -212,6 +248,13 @@ export interface BuildOpts {
    * ombro virado para cada uma ganha o marco de pedras e a trilha da subida (`TileBuild.ascents`); sem serra, nada muda.
    */
   ascent?: readonly boolean[];
+  /**
+   * Relevo suave: a água das vizinhas assentadas, para a margem valer dos dois lados da emenda. `reach` é a distância até a água dela
+   * (`waterReach`) no ponto local da vizinha; o ponto local desta peça vai para lá por um giro de `turn` sextos de volta e o
+   * deslocamento (`ox`, `oz`); `edge` é a borda (origem) desta peça virada para ela. Sem isto a borda seca seguia o perfil cheio até
+   * o canto, e onde três lagos se encontram o canto ficava na altura da terra: uma ponta fina de chão em pé sobre a água.
+   */
+  nbWater?: readonly NbWater[];
   /** 1 = densidade total de plantas e capim; menor em qualidade baixa. */
   detail: number;
   /** Interações nas bordas (setor na orientação de origem). */
@@ -435,6 +478,9 @@ const SCRATCH = new Buf(true);
 
 /** Encostas: desvio máximo (altura) entre o decalque e o chão antes de dividir o triângulo, e a profundidade máxima da divisão. */
 const DRAPE_TOL = 0.016;
+/** Chão de mata nas Encostas: quanto o chão pode se afastar do plano de cada triângulo do disco, e onde isso é medido (pesos de dois vértices da borda; o resto é do centro). */
+const DISC_TOL = 0.004;
+const DISC_PROBE: readonly (readonly [number, number])[] = [[1 / 3, 1 / 3], [0.5, 0], [0, 0.5], [0.5, 0.5], [0.25, 0.25], [0.75, 0], [0, 0.75], [0.5, 0.25], [0.25, 0.5], [0.375, 0.375]];
 const DRAPE_DEPTH = 1;
 /** Comprimento de cada trecho do canal de irrigação sobre as Encostas (o decalque segue o chão a cada trecho). */
 const CANAL_STEP = 0.045;
@@ -926,6 +972,18 @@ function waterPaths(shape: WaterShape, widths: readonly number[], seed: number):
     });
     return { pts, hw: widths[i], hws };
   });
+}
+
+/**
+ * Distância até a água da peça no ponto local (x, z) da orientação de origem, negativa dentro dela: o mesmo campo que o `buildTile`
+ * usa para a margem. Null sem água. O `World` mede com ela o canto molhado do relevo suave (`wetCorners`).
+ */
+export function waterReach(edges: readonly T[], seed: number, widths?: readonly number[], special?: TileDef['special']): ((x: number, z: number) => number) | null {
+  const shape = waterShape(edges, seed);
+  if (!shape.idx.length) return null;
+  if (special === 'watermill') shape.lake = null;
+  const w = shape.widths.map((v, i) => (v > 0 ? (widths?.[i] || v) : 0));
+  return waterField(shape, waterPaths(shape, w, seed), w, [], seed).e;
 }
 
 /** Eixo navegável da mesma curva usada para escavar o canal. Bordas na orientação de origem; -1 é o centro do lago. */
@@ -1502,6 +1560,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const groundCols = edges.map((t) => {
     const c = tc(theme.ground[t]);
     if (t === T.Field && lavGround) return lavGround.clone();
+    if (t === T.Forest) return c.clone().multiplyScalar(forestDark());
     if (t !== T.Grass) return c;
     const hsl = { h: 0, s: 0, l: 0 };
     c.getHSL(hsl);
@@ -1646,24 +1705,39 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   /** O meio da peça fica plano onde há objeto no centro (Centro da vila, canteiro da maravilha, peça especial, marco de era). */
   const flatCore = !!(opts.center || opts.wonder || opts.special || opts.eraMark || opts.site || opts.spring);
   const hand = hillOn ? opts.hand ?? opts.hill : undefined;
+  // Margem das vizinhas (relevo suave): cada uma só conta perto da borda virada para ela, onde a água dela pode estar perto.
+  const nbs = hillOn && opts.hill!.corners ? (opts.nbWater ?? []).map((n) => {
+    const c = Math.cos((n.turn * Math.PI) / 3), sn = Math.sin((n.turn * Math.PI) / 3), [mx, mz] = edgeMid(n.edge);
+    return { reach: n.reach, c, sn, ox: n.ox, oz: n.oz, mx, mz };
+  }) : [];
+  const nbReach = (x: number, z: number) => {
+    let e = Infinity;
+    for (const n of nbs) if (INR - (x * n.mx + z * n.mz) / INR < NB_BANK_REACH) e = Math.min(e, n.reach(x * n.c - z * n.sn - n.ox, x * n.sn + z * n.c - n.oz));
+    return e;
+  };
+  // Um dique estreito não sustenta um espigão: a altura disponível cresce com a distância livre à margem e à estrada, com declive limitado.
+  const rate = (clearance: number, grade: number) => {
+    const d = Math.max(0, clearance);
+    return d === Infinity ? Infinity : (grade * d * d) / (d + 0.045); // ∞/∞ daria NaN
+  };
   const hill = hillOn ? new HillSurface(opts.hill!, N, (x, z, side, boundary) => {
     const h = hillHeight(opts.hill!, x, z);
     // Relevo suave: a cota é local e pode ser negativa (a peça de platô fica acima do campo; ver `softHill`).
     const soft = !!opts.hill!.corners;
     if (h <= 0 && !soft) return 0;
-    // Na borda seca as duas peças leem a mesma curva, então a emenda casa.
-    if (boundary && !isStrict(edges[side])) return h;
-    // Um dique estreito não sustenta um espigão: a altura disponível cresce com a distância livre à margem e à estrada, com declive limitado.
-    const rate = (clearance: number, grade: number) => {
-      const d = Math.max(0, clearance);
-      return (grade * d * d) / (d + 0.045);
-    };
-    const bankHeight = field ? rate(field.e(x, z) - BANK_W, 0.76) : Infinity;
+    const nbBank = nbs.length ? rate(nbReach(x, z) - BANK_W, 0.76) : Infinity;
+    // Na borda seca as duas peças leem a mesma curva, então a emenda casa. Perto de água (desta peça ou de uma vizinha) ela desce com a
+    // margem: as duas leem a menor distância entre as águas das duas (e das que tocam os cantos), e o número sai igual dos dois lados.
+    // O canto pertence a duas bordas (e a três peças): se uma delas é seca, vale a curva da borda seca nos dois setores, senão o setor
+    // da borda de água leria outra cota e o canto abriria uma fresta.
+    const dry = !isStrict(edges[side]) || (soft && boundary && x * x + z * z > 0.998 && !isStrict(edges[(x * corner(side)[0] + z * corner(side)[1] > 0.999 ? side + 5 : side + 1) % 6]));
+    if (boundary && dry) return Math.min(h, field ? rate(field.e(x, z) - BANK_W, 0.76) : Infinity, nbBank);
+    const bankHeight = Math.min(field ? rate(field.e(x, z) - BANK_W, 0.76) : Infinity, nbBank);
     const roadHeight = road.paths.length ? rate(distToPaths(x, z, road.paths) - 0.025, 0.8) : Infinity;
     const [mx, mz] = edgeMid(side);
     const toEdge = Math.max(0, INR - (x * mx + z * mz) / INR);
     // Uma crista que vem da vizinha já tem cota fixada na divisa: dissipa-se por este lado e jamais atravessa o leito ou a pista.
-    const shared = Math.max(0, opts.hill!.rims[side] - toEdge) * Math.max(0, 1 - toEdge / 0.28);
+    const shared = Math.min(nbBank, Math.max(0, opts.hill!.rims[side] - toEdge) * Math.max(0, 1 - toEdge / 0.28));
     const cap = Math.min(bankHeight, roadHeight);
     // Abaixo do platô (relevo suave), o espelho do teto: a terra desce do rio e da via com o mesmo declive, nunca abaixo da água.
     if (h < 0) {
@@ -1677,7 +1751,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const top = cap === 0 ? 0 : h <= 0.45 * limit ? h : limit - (0.55 * limit) / (1 + (h / limit - 0.45) / 0.55);
     const seam = !isStrict(edges[side]) && opts.hill!.rims[side] > 0 ? (1 - smooth(0, 0.19, toEdge)) * smooth(0, 0.07, cap) : 0;
     const podium = flatCore ? smooth(0.43, 0.65, Math.hypot(x, z)) : 1;
-    return (top + (h - top) * seam) * podium;
+    // Perto da divisa a cota volta à da borda, que já desce com a margem: voltar à cota crua levantava uma lâmina de chão ao lado da
+    // boca do rio, no canto entre a borda seca e a de água (as lascas da Guanabara).
+    return (top + (Math.min(h, bankHeight) - top) * seam) * podium;
   }) : undefined;
   hillSurf = hill;
   // Arrimos seguem a cota da encosta. Na faixa da emenda e perto do leito ou da via vale o perfil original.
@@ -3013,7 +3089,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             D('bush', best[0], 0, best[1], frng() * 6, randRange(frng, 0.9, 1.5), vary(frng, tc(pick(frng, theme.bush))));
             taken.push(best);
           } else addTree(best[0], best[1], frng, 0.72);
-        } else addTree(best[0], best[1], frng);
+        } else addTree(best[0], best[1], frng, forestBase ? 1 : FOREST_CORE);
       }
       for (let k = Math.round(4 * detail); k > 0; k--) {
         const p = samplePoint(rng, i, 0.1, 0.05);
@@ -3418,16 +3494,43 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   }
 
   // Chão de mata sob cada árvore: terra escura que assenta a copa no chão (Dorfromantik).
+  // Encostas: o disco é um leque que o `drape` divide uma vez só e levanta pelo maior desvio. Onde o chão curva sob ele (a ponta de
+  // terra que entra no lago), a placa chapada ficava em parte no ar e em parte enterrada, e de lado lia como uma lâmina escura (as
+  // lascas da Guanabara, semente 2). O disco encolhe até o chão sob cada triângulo ficar a poucos milímetros do plano dele; se nem
+  // assim couber, a árvore fica sem o disco (uns 3% dos discos, todos em encosta curva).
+  const discFit = (x: number, z: number, r: number, seg: number) => {
+    if (!hillSurf) return r;
+    const hs = hillSurf;
+    const fits = (r: number) => {
+      const y0 = hs.at(x, z);
+      for (let k = 0; k < seg; k++) {
+        const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
+        const x1 = x + Math.cos(a0) * r, z1 = z + Math.sin(a0) * r, x2 = x + Math.cos(a1) * r, z2 = z + Math.sin(a1) * r;
+        const y1 = hs.at(x1, z1), y2 = hs.at(x2, z2);
+        for (const [w1, w2] of DISC_PROBE) {
+          const w0 = 1 - w1 - w2;
+          if (Math.abs(hs.at(w0 * x + w1 * x1 + w2 * x2, w0 * z + w1 * z1 + w2 * z2) - (w0 * y0 + w1 * y1 + w2 * y2)) > DISC_TOL) return false;
+        }
+      }
+      return true;
+    };
+    for (let k = 0; k < 4; k++, r *= 0.75) if (fits(r)) return r;
+    return 0;
+  };
   if (trees.length) {
     const floor = tc(theme.ground[T.Forest]).clone().lerp(tc(theme.trunk), 0.35).multiplyScalar(0.62);
+    const wide = forestBase ? 1 : FOREST_FLOOR;
     // Discos maiores que a copa de baixo: com a mata mais cheia eles se unem num chão escuro contínuo.
     for (const [x, z, s] of trees) {
       if (!opts.continuous) {
-        disc(g, x, z, 0.075 * s, 0.0025, floor, 5, [0, 1, 0, 0]);
+        const r = discFit(x, z, 0.075 * s * wide, 5);
+        if (r) disc(g, x, z, r, 0.0025, floor, 5, [0, 1, 0, 0]);
         continue;
       }
       // Terra contínua: o disco é redondo e esmaece até a cor do chão ao redor (uma árvore na franja não leva uma placa escura de 5 lados).
-      const rim = floor.clone().lerp(groundCols[sectorAt(x, z)], 0.85), r = 0.085 * s;
+      const r = discFit(x, z, 0.085 * s * wide, 10);
+      if (!r) continue;
+      const rim = floor.clone().lerp(groundCols[sectorAt(x, z)], 0.85);
       for (let k = 0; k < 10; k++) {
         const a0 = (k / 10) * Math.PI * 2, a1 = ((k + 1) / 10) * Math.PI * 2;
         g.tri([x, 0.0025, z], [x + Math.cos(a0) * r, 0.0025, z + Math.sin(a0) * r], [x + Math.cos(a1) * r, 0.0025, z + Math.sin(a1) * r], floor, rim, rim, UP, [0, 1, 0, 0]);
@@ -3489,6 +3592,47 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const l = Math.hypot(mx, mz) || 1;
         const t = (h.x * mx + h.z * mz) / (l * l);
         lane([h.x, h.z], [mx * t, mz * t], 0.018);
+      }
+    }
+    if (!yardBase) {
+      const yr = mulberry32((seed ^ YARD_SEED) >>> 0);
+      // Grama cuidada: o prado puxado para o verde das moitas (no cerrado do Brasil o prado é ocre e o quintal sumia).
+      const lawn = tc(theme.ground[T.Grass]).clone().lerp(tc(theme.bush[0]), 0.5);
+      const stoneC = tc(theme.rock).clone().lerp(vg, 0.35);
+      const GRASS: Splat = [1, 0, 0, 0];
+      for (const h of houses) {
+        if (h.sector < 0) continue;
+        const [mx, mz] = edgeMid(h.sector);
+        const l = Math.hypot(mx, mz) || 1, ux = mx / l, uz = mz / l;
+        // Lado da casa em relação à rua (que vai do meio da borda ao centro): o quintal fica do lado de fora.
+        const side = Math.sign(-uz * h.x + ux * h.z) || 1, nx = -uz * side, nz = ux * side;
+        const rad = 0.085 + yr() * 0.035, along = (yr() - 0.5) * 0.06;
+        const gap = houseR(h.s) + rad * 0.6;
+        const px = h.x + nx * gap + ux * along, pz = h.z + nz * gap + uz * along;
+        if (!free(px, pz, rad * 0.6) || clear(px, pz) < rad + 0.01 || Math.hypot(px, pz) > INR - rad - 0.03) continue;
+        if (houses.some((o) => o !== h && Math.hypot(o.x - px, o.z - pz) < houseR(o.s) + rad * 0.7)) continue;
+        disc(g, px, pz, rad, 0.0042, vary(yr, lawn, 0.04), 10, GRASS);
+        taken.push([px, pz]);
+        for (let k = Math.max(1, Math.round(3 * detail)); k > 0; k--) {
+          const a = yr() * Math.PI * 2, d = Math.sqrt(yr()) * rad * 0.8;
+          D('grass', px + Math.cos(a) * d, 0, pz + Math.sin(a) * d, yr() * 6, randRange(yr, 0.8, 1.2), vary(yr, tc(pick(yr, theme.grass)), 0.06));
+        }
+        const roll = yr();
+        if (roll < 0.45) {
+          // Canteiro de flores.
+          const c = tc(pick(yr, theme.flowers));
+          for (let f = 0; f < 4; f++) D('flower', px + (yr() - 0.5) * rad, 0, pz + (yr() - 0.5) * rad, 0, 1, c);
+        } else if (roll < 0.8) {
+          // Horta: arbustos baixos em fila.
+          for (let b = -1; b <= 1; b++) D('bush', px + ux * b * rad * 0.45, 0, pz + uz * b * rad * 0.45, yr() * 6, 0.55 + yr() * 0.2, vary(yr, tc(pick(yr, theme.bush)), 0.05));
+        }
+        // Mureta na divisa de fora (paralela à rua) e num dos lados.
+        const wx = px + nx * rad * 0.95, wz = pz + nz * rad * 0.95;
+        D('mureta', wx, 0, wz, yawTo(ux, uz), [(rad * 2) / MURETA_LEN, 1, 1], vary(yr, stoneC, 0.05));
+        if (yr() < 0.6) {
+          const e = yr() < 0.5 ? 1 : -1;
+          D('mureta', px + ux * e * rad * 0.95, 0, pz + uz * e * rad * 0.95, yawTo(nx, nz), [(rad * 1.6) / MURETA_LEN, 1, 1], vary(yr, stoneC, 0.05));
+        }
       }
     }
     if (plaza) {

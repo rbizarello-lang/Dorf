@@ -2305,6 +2305,9 @@ function fishingGeometries(theme: Theme) {
   return { fish, pier: kit(pier) };
 }
 
+/** Comprimento do trecho de mureta (`mureta`): o `tileBuilder` estica o trecho pela escala em x. */
+export const MURETA_LEN = 0.14;
+
 function specialsFor(theme: Theme, walls: string, roofs: string) {
   const wood = theme.trunk;
   const logs: Part[] = [];
@@ -2333,6 +2336,12 @@ function specialsFor(theme: Theme, walls: string, roofs: string) {
   fence.push({ geo: box(0.03, 0.012, 0.012, 0.06, 0, 0.02), color: '#8a7a6a' });
   // Mastro com flâmula no meio do pasto (de longe, o cercado baixo some).
   fence.push({ geo: cyl(0.003, 0.004, 0.16, 5, -0.03, 0, -0.02), color: wood }, { geo: flagGeo(0.07, 0.038, 0.14).translate(-0.03, 0, -0.02), color: roofs });
+
+  // Mureta baixa de pedra dos quintais da vila (item 3.1): corpo e capa um pouco mais clara; a cor é da instância.
+  const mureta: Part[] = [
+    { geo: box(MURETA_LEN, 0.018, 0.012), color: '#ffffff', tint: 1 },
+    { geo: box(MURETA_LEN + 0.006, 0.005, 0.018, 0, 0.018, 0), color: '#f4f0e8', tint: 0.75 },
+  ];
 
   const apiary: Part[] = [];
   for (const [x, z] of [
@@ -2434,6 +2443,7 @@ function specialsFor(theme: Theme, walls: string, roofs: string) {
     well: kit(well),
     logs: kit(logs),
     fence: kit(fence),
+    mureta: kit(mureta),
     apiary: kit(apiary),
     granary: kit(granary),
     station: kit(station),

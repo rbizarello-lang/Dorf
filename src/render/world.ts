@@ -42,7 +42,7 @@ import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
-import { FOOT_HALF, LEVEL_STEP, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterShape, WATER_Y, type BuildOpts, type TileBuild } from './tileBuilder';
+import { FOOT_HALF, LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type NbWater, type TileBuild } from './tileBuilder';
 import { NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
 import { VertexBufferWatch } from './vbuf';
 
@@ -1278,7 +1278,7 @@ export class World {
       for (let i = 0; i < U.tulipColors.length; i++) U.tulipColors[i].value.set(tulip.colors[i % tulip.colors.length]);
     }
     U.rockColor.value.set(theme.relief?.rock ?? theme.rock);
-    for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]);
+    for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
     this.eggClear();
     this.setSurround(theme);
     this.skyTarget = this.skyOf(theme, this.timeOfDay);
@@ -1805,12 +1805,73 @@ export class World {
    * Encostas da peça `def`: com `at`, o perfil dela naquela casa e giro (com as vizinhas assentadas); sem `at` (a pilha), o perfil
    * "na mão". `hand` fixa onde as casas assentam. Sem `hillsOn`, nada (o chão de antes).
    */
-  private hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone' | 'sluice' | 'ascent'> {
+  /** Distância até a água de cada peça (`waterReach`), pela semente e pelas larguras: a conta do campo é cara para refazer a cada peça. */
+  private reachCache = new Map<string, ((x: number, z: number) => number) | null>();
+
+  /**
+   * Relevo suave: a água das vizinhas assentadas de (q, r) para a margem valer dos dois lados da emenda (`BuildOpts.nbWater`).
+   * A conta de cada lado lê as mesmas peças (as duas da emenda e as dos cantos), então a borda sai igual nas duas.
+   */
+  /**
+   * As larguras do rio de uma peça assentada (no mundo), como `settleWidths` as deixou. Na reconstrução integral as peças são montadas
+   * na ordem das jogadas e a vizinha colocada depois ainda não tem as dela: refaz a mesma conta (sem a Paisagem viva, a peça adota a
+   * largura da vizinha colocada antes; com ela, `widthsAt` não depende da ordem), para a margem da vizinha sair igual à da cena jogada.
+   */
+  private placedWidths(p: Placed, board: Board, memo: Map<number, number[]>): number[] {
+    const known = this.widths.get(p.key) ?? memo.get(p.key);
+    if (known) return known;
+    let out: number[];
+    if (this.vivaOn) out = this.widthsAt(p.q, p.r, p.def, p.rot, board);
+    else {
+      const own = waterShape(p.def.edges, p.def.seed).widths;
+      out = [0, 0, 0, 0, 0, 0];
+      for (let i = 0; i < 6; i++) {
+        const s = (i + p.rot) % 6;
+        out[s] = own[i];
+        if (!own[i]) continue;
+        const o = board.get(p.q + DIRS[s][0], p.r + DIRS[s][1]);
+        if (!o || o.index > p.index) continue;
+        const ow = this.placedWidths(o, board, memo)[opposite(s)];
+        if (ow) out[s] = ow;
+      }
+    }
+    memo.set(p.key, out);
+    return out;
+  }
+
+  private nbWaterFor(at: { q: number; r: number; rot: number }, board: Board): { list: NbWater[]; sig: string } {
+    const list: NbWater[] = [];
+    let sig = '';
+    const { x: cx, z: cz } = hexToWorld(at.q, at.r);
+    const memo = new Map<number, number[]>();
+    for (let w = 0; w < 6; w++) {
+      const nb = board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
+      if (!nb || !nb.def.edges.includes(T.Water)) continue;
+      const widths = flowBase(this.placedWidths(nb, board, memo), nb.rot);
+      const key = `${nb.def.seed}|${nb.def.edges.join('')}|${widths?.join(',') ?? ''}|${nb.def.special ?? ''}`;
+      let reach = this.reachCache.get(key);
+      if (reach === undefined) {
+        reach = waterReach(nb.def.edges, nb.def.seed, widths, nb.def.special);
+        this.reachCache.set(key, reach);
+      }
+      if (!reach) continue;
+      // Ponto local desta peça -> mundo (giro de `at.rot` sextos) -> local da vizinha (giro de -nb.rot, menos o centro dela).
+      const { x: nx, z: nz } = hexToWorld(nb.q, nb.r);
+      const b = -(nb.rot * Math.PI) / 3, dx = nx - cx, dz = nz - cz;
+      list.push({ reach, edge: (w - at.rot + 6) % 6, turn: at.rot - nb.rot, ox: dx * Math.cos(b) - dz * Math.sin(b), oz: dx * Math.sin(b) + dz * Math.cos(b) });
+      sig += `${w}:${key};`;
+    }
+    return { list, sig };
+  }
+
+  private hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone' | 'sluice' | 'ascent' | 'nbWater'> & { nbSig?: string } {
     if (!this.hillsOn || !board) return {};
     const seedLevel = this.reliefMax && !this.pieceRelief ? (q: number, r: number) => this.levelOf(q, r, board) : undefined;
     const hand = this.reliefSoft ? softHill(board, def) : handHill(def, logicLevels(board, def));
     const hill = !at ? hand : this.reliefSoft ? softHill(board, def, at, seedLevel, LEVEL_STEP) : boardHill(board, at.q, at.r, def, at.rot, seedLevel);
     const ascent = at ? this.ascentFor(def, at, board) : undefined;
+    const nbw = at && this.reliefSoft ? this.nbWaterFor(at, board) : undefined;
+    const nbWater = nbw?.list.length ? nbw.list : undefined, nbSig = nbw?.sig;
     // Clássico: só a borda sem vizinha assentada (a queda para a casa vazia não desce a lâmina até o mar, ver `BuildOpts.lone`).
     if (!this.flatDraw) {
       if (!at) return { hill, hand };
@@ -1821,7 +1882,7 @@ export class World {
         // Só as bordas de água entram: o resto não muda a peça, e a assinatura não pode refazer toda vizinha a cada jogada.
         lone[i] = def.edges[i] === T.Water && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
       }
-      return { hill, hand, lone, sluice, ascent };
+      return { hill, hand, lone, sluice, ascent, nbWater, nbSig };
     }
     // Relevo e Terra: costa da base nas bordas abertas (a vizinha ainda não veio) e corredeira onde a água pontuada desce de nível
     // para a vizinha. A corredeira é desenhada pela peça ALTA da borda (soleira, espuma e a névoa da queda), seja ela a mais nova ou a
@@ -1844,7 +1905,7 @@ export class World {
         if (nb && def.edges[i] === T.Water && nb.edges[opposite(w)] === T.Water) rapids[i] = Math.max(0, own - this.levelOf(nb.q, nb.r, board));
       }
     }
-    return { hill, hand, skirt, bay, rapids, ascent };
+    return { hill, hand, skirt, bay, rapids, ascent, nbWater, nbSig };
   }
 
   /**
@@ -2080,7 +2141,7 @@ export class World {
   /** Assinatura de tudo o que, na vizinhança, muda o chão da peça: o perfil, as bordas abertas e as corredeiras. */
   private hillSig(def: TileDef, at: { q: number; r: number; rot: number }, board: Board | null = this.board) {
     const o = this.hillFor(def, at, board);
-    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}`;
+    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}`;
   }
 
   private build(def: TileDef, synergies: { sector: number; kind: SynKind }[], flow?: number[], extra?: { center?: boolean; eraMark?: number; site?: SiteKind; wonder?: boolean; widths?: number[]; spring?: boolean; eggs?: BuildOpts['eggs']; levels?: BuildOpts['levels']; fieldPose?: BuildOpts['fieldPose']; at?: { q: number; r: number; rot: number } }) {
@@ -2825,6 +2886,13 @@ export class World {
         this.widths.set(p.key, nextWidths);
         this.flows.set(p.key, nextFlow);
         if (channel && this.theme.floodplain) riverMap.add(b.water, m, this.theme.floodplain.reach);
+        // A margem das vizinhas lê a largura desta peça (`nbWaterFor`): o canal que mudou longe da jogada também as refaz.
+        if (channel && this.reliefSoft) {
+          for (const [dq, dr] of DIRS) {
+            const k = hkey(p.q + dq, p.r + dr);
+            if (this.baked.has(k) && !this.hillQueue.includes(k)) this.hillQueue.push(k);
+          }
+        }
       }
       // A corredeira (espuma, soleira, névoa) é função das vizinhas: a peça refeita troca a dela na camada das quedas.
       this.falls.append(p.key, b, m);

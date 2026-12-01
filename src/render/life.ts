@@ -197,6 +197,34 @@ const FOLK_MAX = 120;
 /** Parada da carroça ou do trem em cada mercado, em segundos. */
 const MARKET_STOP = 0.8;
 
+/** Morador andando pelas ruas de dentro da vila (`T.Village`): da borda à praça, uma pausa, e a rua de outra borda (ou a mesma); atravessa para a vizinha de vila. */
+interface Villager {
+  tile: Placed;
+  /** Peça onde nasceu (chave): o teto por peça de vila conta por ela. */
+  home: number;
+  /** Borda de entrada e de saída (mundo). */
+  a: number;
+  b: number;
+  t: number;
+  len: number;
+  route: number[];
+  cum: number[];
+  /** Fração do trajeto onde ele para na praça (0 = já parou). */
+  stopAt: number;
+  speed: number;
+  wait: number;
+  shirt: THREE.Color;
+  x: number;
+  z: number;
+  heading: number;
+}
+
+/** Pontos de trabalho do passo dos moradores (sem alocar a cada quadro). */
+const VP0 = { x: 0, z: 0 }, VP1 = { x: 0, z: 0 };
+/** Teto de moradores por peça de vila e no total. */
+const VILLAGER_TILE = 2;
+const VILLAGER_MAX = 60;
+
 interface Mover {
   boat: boolean;
   /** Aldeão a pé na estrada (anda na beira, devagar), com a cor da camisa. */
@@ -351,6 +379,7 @@ export class Life {
   /** Havia cordada no quadro anterior: os lotes precisam de um `commit(0)` para sumir. */
   private ropeLive = false;
   private workers: Worker[] = [];
+  private villagers: Villager[] = [];
   private fish: Fish[] = [];
   private bobbers: Bobber[] = [];
   /** Centros (x, z) das pontes baixas do mapa: o barco baixa o mastro ao passar sob elas (`boat:rig`). */
@@ -401,6 +430,7 @@ export class Life {
     this.movers = [];
     this.flocks = [];
     this.workers = [];
+    this.villagers = [];
     this.fish = [];
     this.bobbers = [];
     this.bridges = [];
@@ -488,20 +518,20 @@ export class Life {
   private folkCount() {
     let n = this.workers.length;
     for (const m of this.movers) if (m.folk) n++;
-    return n;
+    return n + this.villagers.length;
   }
 
   /** Recalcula as redes de rio/estrada e cria barcos, veículos e pássaros que faltam. */
   sync(board: Board) {
     this.board = board;
     const th = this.theme;
-    const boatsCap = 14, carsCap = 8;
+    const boatsCap = 20, carsCap = 8;
     if (this.lib.geo('boat')) {
       for (const net of networks(board, T.Water)) {
-        if (net.length < 3) continue;
+        if (net.length < 2) continue;
         const keys = new Set(net.map((p) => p.key));
         const have = this.movers.filter((m) => m.boat && keys.has(m.tile.key)).length;
-        const want = Math.min(3, 1 + Math.floor(net.length / 6));
+        const want = Math.min(4, 1 + Math.floor(net.length / 4));
         for (let k = have; k < want && this.movers.filter((m) => m.boat).length < boatsCap; k++) this.spawn(net, true);
       }
     }
@@ -523,6 +553,7 @@ export class Life {
         for (let k = have; k < want && this.folkCount() < FOLK_MAX; k++) this.spawn(net, false, true);
       }
     }
+    if (this.lib.geo('folk:sack')) this.syncVillagers(board);
     if (th.period !== 'futuro' && !this.flocks.some((f) => f.ttl === undefined) && board.list.length >= 6) {
       // Bandos do tema (Theme.skyBirds, araras): menores, em pares.
       const sb = th.skyBirds ? (th.skyBirds.n ?? [2, 4]) : null;
@@ -531,6 +562,137 @@ export class Life {
         const { x, z } = hexToWorld(t.q, t.r);
         this.flocks.push({ cx: x, cz: z, tx: x, tz: z, r: 1.2 + Math.random() * 1.6, h: 1.5 + Math.random() * 0.8, w: (Math.random() < 0.5 ? -1 : 1) * (0.22 + Math.random() * 0.15), ang: Math.random() * 6, n: sb ? sb[0] + Math.floor(Math.random() * (sb[1] - sb[0] + 1)) : 5 + Math.floor(Math.random() * 3), retarget: 10 + Math.random() * 20 });
       }
+    }
+  }
+
+  /** Bordas de vila da peça por onde um morador pode andar; peça com rio ou trilho fica de fora (a rua é cortada ali). */
+  private villageEdges(p: Placed): number[] {
+    const out: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      if (p.edges[i] === T.Water || p.edges[i] === T.Rail) return [];
+      if (p.edges[i] === T.Village) out.push(i);
+    }
+    return out;
+  }
+
+  /** Quão perto do centro a rua da borda `e` vai (o mesmo critério do `tileBuilder`: praça com 3+ bordas, 0,3 no Centro, 0,25 com uma só). */
+  private laneEnd(p: Placed, n: number) {
+    return p.q === 0 && p.r === 0 ? 0.3 : n >= 3 ? 0.14 : n >= 2 ? 0 : 0.25;
+  }
+
+  private syncVillagers(board: Board) {
+    this.villagers = this.villagers.filter((v) => board.tiles.get(v.tile.key) === v.tile);
+    const per = new Map<number, number>();
+    for (const v of this.villagers) per.set(v.home, (per.get(v.home) ?? 0) + 1);
+    const th = this.theme;
+    const roofs = th.houses.flatMap((h) => h.roofs);
+    for (const t of board.list) {
+      if (this.villagers.length >= VILLAGER_MAX || this.folkCount() >= FOLK_MAX) return;
+      const ve = this.villageEdges(t);
+      if (!ve.length) continue;
+      // Peça de uma borda só é beco: só 1 morador.
+      const cap = ve.length >= 2 ? VILLAGER_TILE : 1;
+      for (let k = per.get(t.key) ?? 0; k < cap && this.villagers.length < VILLAGER_MAX && this.folkCount() < FOLK_MAX; k++) {
+        const a = ve[Math.floor(Math.random() * ve.length)];
+        const { x, z } = hexToWorld(t.q, t.r);
+        const v: Villager = {
+          tile: t, home: t.key, a, b: a, t: Math.random() * 0.9, len: 1, route: [], cum: [], stopAt: 0,
+          speed: 0.045 + Math.random() * 0.015, wait: Math.random() * 2,
+          shirt: new THREE.Color(Math.random() < 0.5 ? th.ui.accent : roofs[Math.floor(Math.random() * roofs.length)]),
+          x, z, heading: 0,
+        };
+        this.pickExit(v, ve);
+        this.villagerRoute(v);
+        this.villagers.push(v);
+        per.set(t.key, (per.get(t.key) ?? 0) + 1);
+      }
+    }
+  }
+
+  /** Sorteia a borda de saída: outra de preferência, a mesma (volta) em 1 de 5 ou se for a única. */
+  private pickExit(v: Villager, ve: number[]) {
+    const others = ve.filter((e) => e !== v.a);
+    v.b = others.length && Math.random() < 0.8 ? others[Math.floor(Math.random() * others.length)] : v.a;
+  }
+
+  /** Borda (0,94) → fim da rua de entrada → fim da rua de saída → borda; para no primeiro ponto interno. */
+  private villagerRoute(v: Villager) {
+    const { x: cx, z: cz } = hexToWorld(v.tile.q, v.tile.r);
+    const n = this.villageEdges(v.tile).length;
+    const end = this.laneEnd(v.tile, n);
+    const pt = (e: number, f: number): [number, number] => {
+      const [mx, mz] = edgeMid(e);
+      return [mx * f, mz * f];
+    };
+    // Anda um pouco ao lado do eixo da rua para não pisar na linha das casas e dos vizinhos que passam.
+    let pts: [number, number][] = [pt(v.a, 0.94), pt(v.a, end / INR), pt(v.b, end / INR), pt(v.b, 0.94)];
+    // Rua de ida e volta pela mesma borda: o miolo vira um só ponto.
+    if (v.a === v.b) pts = [pts[0], pts[1], pts[3]];
+    if (this.warp) pts = warpPath(pts, cx, cz, this.warp);
+    v.route.length = 0;
+    v.cum.length = 0;
+    let acc = 0;
+    pts.forEach(([x, z], k) => {
+      if (k) acc += Math.hypot(x - pts[k - 1][0], z - pts[k - 1][1]);
+      v.route.push(cx + x, cz + z);
+      v.cum.push(acc);
+    });
+    v.len = Math.max(acc, 0.05);
+    v.stopAt = v.cum[1] / v.len;
+    // Na entrada o morador começa no trecho já andado: não para duas vezes na mesma praça.
+    if (v.t > v.stopAt) v.stopAt = 0;
+  }
+
+  private advanceVillager(v: Villager) {
+    const board = this.board;
+    if (!board) return;
+    const [dq, dr] = DIRS[v.b];
+    const n = board.tiles.get(hkey(v.tile.q + dq, v.tile.r + dr));
+    const entry = opposite(v.b);
+    if (n && n.edges[entry] === T.Village && this.villageEdges(n).length) {
+      v.tile = n;
+      v.a = entry;
+    } else {
+      // Fim da vila: meia-volta pela mesma rua, com uma paradinha.
+      v.a = v.b;
+      v.wait = 1 + Math.random() * 1.5;
+    }
+    this.pickExit(v, this.villageEdges(v.tile));
+    v.t = 0;
+    this.villagerRoute(v);
+  }
+
+  private updateVillagers(dt: number) {
+    const p0 = VP0, p1 = VP1;
+    for (const v of this.villagers) {
+      if (v.wait > 0) v.wait -= dt;
+      else {
+        const step = (v.speed * dt) / v.len;
+        if (v.stopAt > 0 && v.t < v.stopAt && v.t + step >= v.stopAt) {
+          // Na praça: para de 1 a 3 s.
+          v.t = v.stopAt;
+          v.stopAt = 0;
+          v.wait = 1 + Math.random() * 2;
+        } else {
+          v.t += step;
+          let guard = 0;
+          while (v.t >= 1 && guard++ < 4) this.advanceVillager(v);
+        }
+      }
+      const d = Math.min(v.t, 1) * v.len, d2 = Math.min(v.t + 0.02, 1) * v.len;
+      const at = (dd: number, out: { x: number; z: number }) => {
+        let k = 1;
+        while (k < v.cum.length - 1 && v.cum[k] < dd) k++;
+        const seg = v.cum[k] - v.cum[k - 1];
+        const f = seg > 0 ? Math.min(1, Math.max(0, (dd - v.cum[k - 1]) / seg)) : 0;
+        out.x = v.route[2 * k - 2] + (v.route[2 * k] - v.route[2 * k - 2]) * f;
+        out.z = v.route[2 * k - 1] + (v.route[2 * k + 1] - v.route[2 * k - 1]) * f;
+      };
+      at(d, p0);
+      at(d2, p1);
+      if (Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1e-5) v.heading = Math.atan2(p1.z - p0.z, p1.x - p0.x);
+      v.x = p0.x;
+      v.z = p0.z;
     }
   }
 
@@ -649,6 +811,7 @@ export class Life {
 
     this.updateMovers(dt);
     this.updateFish(dt);
+    this.updateVillagers(dt);
     this.updateFolk(dt);
     this.updateScout(dt);
     this.updateBirds(dt);
@@ -783,6 +946,17 @@ export class Life {
         sack.set(n['folk:sack']++, m4, m.shirt);
       }
     }
+    if (sack) {
+      // Moradores da vila: andam pela beira direita da rua, no chão da peça.
+      for (const v of this.villagers) {
+        const side = 0.02;
+        const ox = -Math.sin(v.heading) * side, oz = Math.cos(v.heading) * side;
+        const bob = v.wait > 0 ? 0 : Math.abs(Math.sin(t * 9 + v.speed * 50)) * 0.003;
+        q4.setFromAxisAngle(UP, -v.heading);
+        m4.compose(v3.set(v.x + ox, 0.005 + bob + this.roadLift(v.x + ox, v.z + oz), v.z + oz), q4, s3.setScalar(s));
+        sack.set(n['folk:sack']++, m4, v.shirt);
+      }
+    }
     for (const [k, c] of Object.entries(n)) pools[k as keyof typeof n]?.commit(c);
   }
 
@@ -880,10 +1054,10 @@ export class Life {
     return m ? { x: m.x, z: m.z } : null;
   }
 
-  /** Posição de um barco andando, ou null (capturas das esteiras). */
-  boatPos(): { x: number; z: number } | null {
-    const m = this.movers.find((m) => m.boat && m.wait <= 0);
-    return m ? { x: m.x, z: m.z } : null;
+  /** Posição de um barco andando, ou null (capturas das esteiras). Com `i`, o i-ésimo barco, parado ou não, e a casa dele. */
+  boatPos(i = -1): { x: number; z: number; q?: number; r?: number; t?: number } | null {
+    const m = i < 0 ? this.movers.find((m) => m.boat && m.wait <= 0) : this.movers.filter((m) => m.boat)[i];
+    return m ? { x: m.x, z: m.z, q: m.tile.q, r: m.tile.r, t: m.t } : null;
   }
 
   /** Centro do i-ésimo cardume, ou o i-ésimo barco ancorado no cais (`pier`), ou null (capturas). */
@@ -907,6 +1081,18 @@ export class Life {
   workerPos(i: number): { x: number; z: number } | null {
     const w = this.workers[i];
     return w ? { x: w.base.elements[12], z: w.base.elements[14] } : null;
+  }
+
+  /** Posição do i-ésimo morador da vila, ou null (capturas: `window.__morador`). */
+  villagerPos(i: number): { x: number; z: number } | null {
+    const v = this.villagers[i];
+    return v ? { x: v.x, z: v.z } : null;
+  }
+
+  /** Posição do primeiro pássaro do i-ésimo bando, com a altura do voo, ou null (capturas: `window.__bando`). */
+  flockPos(i: number): { x: number; y: number; z: number } | null {
+    const f = this.flocks[i];
+    return f ? { x: f.cx + Math.cos(f.ang) * f.r, y: f.h, z: f.cz + Math.sin(f.ang) * f.r } : null;
   }
 
   /** Esteiras para o shader da água: os barcos andando mais perto de (x, z). */
@@ -1280,6 +1466,7 @@ export class Life {
       boats: this.movers.filter((m) => m.boat).length,
       vehicles: this.movers.filter((m) => !m.boat && !m.folk).length,
       folk: this.folkCount(),
+      villagers: this.villagers.length,
       scout: this.scoutRide ? 1 : 0,
       animals: this.animals.length,
       passages: this.passages.length,
