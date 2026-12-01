@@ -115,6 +115,18 @@ const store = {
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const hud = new Hud();
 const sfx = new Sfx();
+// Tela de abertura (O2): sai quando o mapa já desenhou (`step`), ou na hora se o renderizador não subir (o aviso de erro fica à vista).
+let bootEl = document.getElementById('boot');
+function bootDone(now = false) {
+  const el = bootEl;
+  if (!el) return;
+  bootEl = null;
+  if (now) return void el.remove();
+  el.classList.add('done');
+  setTimeout(() => el.remove(), 400);
+}
+// Um erro antes do primeiro quadro não pode deixar a tela de abertura parada para sempre por cima do jogo.
+for (const ev of ['error', 'unhandledrejection']) window.addEventListener(ev, () => bootDone(true), { once: true });
 async function createWorld(): Promise<World> {
   try {
     // ?webgl força o backend WebGL2 (para comparar com o WebGPU).
@@ -124,6 +136,7 @@ async function createWorld(): Promise<World> {
       'beforeend',
       `<div class="modal"><div class="sheet" role="alertdialog" aria-labelledby="no-gl"><h2 id="no-gl">Sem gráficos 3D</h2><p>O navegador não conseguiu iniciar o WebGPU nem o WebGL2, que o jogo usa para desenhar o mapa. Atualize o navegador ou ative a aceleração por hardware nas configurações e recarregue a página.</p></div></div>`,
     );
+    bootDone(true);
     throw err;
   }
 }
@@ -305,6 +318,9 @@ const nbLabel = () => {
 };
 /** "Onde encaixa": as melhores casas da peça atual. Valem só para a jogada e o giro em que foram pedidas. */
 let hints: { q: number; r: number; rot: number; points: number }[] | null = null;
+/** A conta do "Onde encaixa" em andamento (O9): anda alguns ms por quadro em `stepHints`, para não travar o quadro com o mapa grande. */
+let hintJob: ReturnType<Game['rankMovesJob']> | null = null;
+const HINT_BUDGET_MS = 8;
 let hintsKey = '';
 /** O "Onde encaixa" foi usado nesta partida do Desafio do dia: o texto de compartilhar avisa (J4.3). A chave `hinted` guarda a semente, para valer depois de recarregar. */
 let hinted = false;
@@ -312,26 +328,40 @@ let hinted = false;
 let marksBefore: { prev: Marks | undefined } | null = null;
 const hintsKeyNow = () => `${moves.length}:${game.board.list.length}:${game.rot}:${game.stack}:${game.seed}`;
 function clearHints() {
-  if (!hints) return;
+  if (!hints && !hintJob) return;
   hints = null;
+  hintJob = null;
   document.getElementById('btn-hints')!.setAttribute('aria-pressed', 'false');
+}
+/** Anda a conta por até `HINT_BUDGET_MS`. Mapa pequeno acaba na primeira chamada, a do próprio clique. */
+function stepHints() {
+  if (!hintJob) return;
+  const t0 = performance.now();
+  while (!hintJob.step(2)) if (performance.now() - t0 >= HINT_BUDGET_MS) return;
+  hints = hintJob.moves;
+  hintJob = null;
+  if (!hints.length) {
+    clearHints();
+    return;
+  }
+  if (mode.daily && !hinted && !special) {
+    hinted = true;
+    store.set('hinted', String(game.seed));
+  }
+  // Sugestão fora da janela ou debaixo de um cartão não aparecia (a etiqueta some): a câmera se ajeita para mostrar as três.
+  revealCells(hints);
 }
 function toggleHints() {
   const btn = document.getElementById('btn-hints')!;
-  if (hints || !game.current || isOver() || hud.modalOpen || capture.stage !== 'play') {
+  if (hints || hintJob || !game.current || isOver() || hud.modalOpen || capture.stage !== 'play') {
     hints = null;
+    hintJob = null;
   } else {
-    hints = game.rankMoves(3);
+    hintJob = game.rankMovesJob(3);
     hintsKey = hintsKeyNow();
-    if (!hints.length) hints = null;
-    else if (mode.daily && !hinted && !special) {
-      hinted = true;
-      store.set('hinted', String(game.seed));
-    }
-    // Sugestão fora da janela ou debaixo de um cartão não aparecia (a etiqueta some): a câmera se ajeita para mostrar as três.
-    if (hints) revealCells(hints);
+    stepHints();
   }
-  btn.setAttribute('aria-pressed', String(!!hints));
+  btn.setAttribute('aria-pressed', String(!!(hints || hintJob)));
 }
 /**
  * Traz casas para a parte livre da tela: o menor deslocamento da vista e, só se faltar, um pouco de
@@ -2568,7 +2598,8 @@ function step(now: number) {
     markers.push({ id: -100 - p.id, x: s.x + 4, y: s.y + 13, visible: s.visible, text: `${flag} ${harbor.name}`, color: harbor.color, dim, kind: 'harbor' });
   }
   // Onde encaixa: some ao colocar a peça ou girar (a chave muda).
-  if (hints && hintsKey !== hintsKeyNow()) clearHints();
+  if ((hints || hintJob) && hintsKey !== hintsKeyNow()) clearHints();
+  stepHints();
   if (hints) {
     let boxes: ReturnType<typeof hudBoxes> | null = null;
     hints.forEach((m, i) => {
@@ -2648,6 +2679,8 @@ function step(now: number) {
     if (capture.take) capture.updateCameraBtn();
   }
   stepCount++;
+  // Tela de abertura: sai no 2º quadro (o primeiro compila os shaders da cena e pode sair incompleto).
+  if (stepCount === 2) bootDone();
   // Quadros espaçados pela economia não dizem nada sobre a velocidade da placa.
   if (!isEconomy(paceFps) && !wasPaced) adaptQuality(realDt, now);
   wasPaced = isEconomy(paceFps);
@@ -2708,6 +2741,7 @@ function start(data: unknown) {
   }
   if (params.has('calcada')) U.pave.value = 1;
   (window as unknown as { __pools: () => unknown }).__pools = () => world.poolReport();
+  (window as unknown as { __ground: () => unknown }).__ground = () => world.groundMemory();
   // Tempo de GPU por quadro e por passe (`?gpu` ou `?bench`): `__gpu()` devolve o acumulado desde a última chamada.
   (window as unknown as { __gpu: () => unknown }).__gpu = () => ({ on: world.gpuOn, ...world.gpuTake(), draw: world.drawInfo() });
   // Medição para o PC de quem joga: `window.__perf(5)` ou `?perf`. A mediana ignora um quadro lento.

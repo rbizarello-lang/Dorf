@@ -5,7 +5,7 @@
 // Além de Baixa, abre Alta e Ultra (poucas peças, para caber na CI) nos dois backends e, num caso
 // à parte, troca a qualidade (Baixa, Alta, Ultra, Média) e a hora (dia, entardecer, noite) em tempo
 // real com a partida aberta: é onde um nó TSL de pós ou de noite que só compila nesse nível falha.
-// Uso: npm run build && node scripts/smoke.mjs   (a CI roda os dois em todo pull request)
+// Uso: npm run build && node scripts/smoke.mjs [filtro]   (a CI roda os dois em todo pull request; o filtro roda só os casos com esse trecho no nome)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,7 +50,8 @@ const cases = [
   { name: 'entrepostos-dialogo-webgl', q: 'mode=entrepostos&seed=3&auto=6&webgl&quality=low', backend: 'webgl2', mode: 'Entrepostos', tiles: 7, freightDialog: true },
   // Limite de buffers de vértice do WebGPU (maxVertexBuffers = 8): a Alta com a Paisagem viva e o TRAA tem o pior caso (matriz anterior da instância).
   // O `?vbuf` conta, em qualquer backend, os buffers que cada malha usa; roda em WebGL2 para valer também sem GPU.
-  { name: 'buffers-de-vertice', q: 'theme=holanda&seed=7&auto=60&quality=high&mode=zen&viva=1&vbuf&webgl', backend: 'webgl2', vbuf: true, tiles: 61 },
+  // O mesmo caso confere os orçamentos de desempenho (`BUDGET`, abaixo): é a maior cena do smoke e é sempre a mesma.
+  { name: 'buffers-de-vertice', q: 'theme=holanda&seed=7&auto=60&quality=high&mode=zen&viva=1&vbuf&webgl', backend: 'webgl2', vbuf: true, budget: true, tiles: 61 },
   // Vida útil dos buffers (issue #115): o three destrói o buffer da GPU de uma geometria descartada, e um buffer intercalado dividido entre lotes
   // quebrava os outros (`Buffer used in submit while destroyed`). Queda animada, troca de era, zoom além das árvores leves (rig.dist 18) e desfazer.
   { name: 'vida-dos-buffers', q: 'mode=terra&theme=holanda&seed=16&auto=15&quality=high', backend: 'webgpu', mode: 'Terra contínua', vida: true, tiles: 16 },
@@ -66,6 +67,70 @@ const cases = [
   { name: 'ao-vivo-webgl', q: 'theme=holanda&seed=3&auto=6&quality=low&time=day&webgl', backend: 'webgl2', tiles: 7, live: true },
 ];
 
+// Orçamentos de desempenho (O4, docs/propostas/otimizacao/PLANO.md): o que se conta sem GPU e não depende da máquina, no caso
+// `buffers-de-vertice` (61 peças, Holanda, semente 7, Alta, Zen com a Paisagem viva, WebGL2, janela de 960×600). Cada linha é
+// [medida de quando o teto foi posto, teto]; o teto é a medida com 15% de folga (25% na memória, que o navegador arredonda).
+// Medidas de 2026-11-30, iguais em duas rodadas seguidas. Os programas de shader eram 156 antes de as matrizes de instância irem
+// por atributo (`instancesAsAttributes` em gpu.ts): se voltarem a crescer com o número de lotes, é isso que deixou de valer.
+// Estourou? Se a mudança justifica o custo (regra dos ~10% do AGENTS.md), suba o teto e a medida aqui e explique no commit;
+// se não, é a regressão que este teste existe para pegar. `cortes` é exato: cor ou peso do chão fora da faixa dos 16 bits (`groundMesh.ts`).
+const BUDGET = {
+  'programas de shader': [53, 61],
+  'draw calls': [140, 160],
+  'triângulos desenhados': [328934, 378000],
+  'instâncias': [15920, 18300],
+  'triângulos de chão por peça': [1106, 1270],
+  'bytes de chão por peça': [61513, 70700],
+  'memória JS (MB)': [62, 78],
+  cortes: [0, 0],
+};
+
+// Conta os programas de shader do WebGL2 (cada um é compilado na thread principal antes do primeiro quadro que o usa).
+const countPrograms = () => {
+  const P = WebGL2RenderingContext.prototype, createProgram = P.createProgram;
+  let n = 0;
+  P.createProgram = function () {
+    n++;
+    return createProgram.call(this);
+  };
+  window.__programs = () => n;
+};
+
+async function measure(page) {
+  // Espera a cena assentar: a câmera parada e as filas das Encostas e da Paisagem viva vazias (as peças refeitas mudam instâncias e triângulos).
+  for (let i = 0; i < 60; i++) {
+    const idle = await page.evaluate(() => window.__stats?.settling === '' && (window.__pending?.().queue ?? 0) === 0);
+    if (idle) break;
+    await page.waitForTimeout(500);
+  }
+  // Draw calls e triângulos mudam com o quadro (a sombra guardada só é refeita de vez em quando): vale o maior de alguns quadros.
+  let calls = 0, triangles = 0, instances = 0;
+  for (let i = 0; i < 10; i++) {
+    const s = await page.evaluate(() => window.__stats);
+    calls = Math.max(calls, s.calls);
+    triangles = Math.max(triangles, s.triangles);
+    instances = Math.max(instances, s.instances);
+    await page.waitForTimeout(200);
+  }
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('HeapProfiler.enable');
+  await cdp.send('HeapProfiler.collectGarbage');
+  await cdp.send('HeapProfiler.collectGarbage');
+  const m = await page.evaluate(() => ({ g: window.__ground(), programs: window.__programs(), heap: performance.memory.usedJSHeapSize }));
+  await cdp.send('HeapProfiler.disable');
+  await cdp.detach();
+  return {
+    'programas de shader': m.programs,
+    'draw calls': calls,
+    'triângulos desenhados': triangles,
+    'instâncias': instances,
+    'triângulos de chão por peça': Math.round(m.g.triangles / m.g.tiles),
+    'bytes de chão por peça': Math.round(m.g.reserved / m.g.tiles),
+    'memória JS (MB)': Math.round(m.heap / 1e6),
+    cortes: m.g.clipped,
+  };
+}
+
 // Clica no botão (programaticamente: na janela estreita ele pode estar escondido) e escolhe no menu.
 const pick = async (page, id) => {
   await page.evaluate(() => document.getElementById('btn-quality').click());
@@ -75,7 +140,8 @@ const cycleTime = (page) => page.evaluate(() => document.getElementById('btn-tim
 
 const browser = await launch(['--ignore-gpu-blocklist']);
 let failed = 0;
-for (const c of cases) {
+const filter = process.argv[2] ?? '';
+for (const c of cases.filter((x) => x.name.includes(filter))) {
   const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
   const errors = [];
   page.on('console', (m) => {
@@ -84,6 +150,7 @@ for (const c of cases) {
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('response', (r) => r.status() >= 400 && r.url().startsWith(base) && errors.push(`${r.status()} ${r.url()}`));
+  if (c.budget) await page.addInitScript(countPrograms);
   const t0 = Date.now();
   // A carga pode passar de 30 s (o padrão do Playwright) quando o `?auto=` monta muitas peças com as Encostas no WebGL por software:
   // o mesmo prazo do tabuleiro vale para a abertura, e um erro aqui conta como falha do caso, sem derrubar os seguintes.
@@ -165,6 +232,11 @@ for (const c of cases) {
       const over = await page.evaluate(() => window.__vbuf?.(9) ?? null);
       if (over === null) problems.push('o gancho __vbuf não existe');
       else for (const r of over) problems.push(`malha ${r.key} (${r.material}) usa ${r.n} buffers de vértice (pior caso ${r.pior}), o WebGPU aceita 8: ${r.attrs.join(',')}`);
+    }
+    if (c.budget && !problems.length) {
+      const m = await measure(page);
+      console.log('  orçamento: ' + Object.entries(BUDGET).map(([k, [, max]]) => `${k} ${m[k]} (teto ${max})`).join(', '));
+      for (const [k, [was, max]] of Object.entries(BUDGET)) if (!(m[k] <= max)) problems.push(`orçamento estourado: ${k} = ${m[k]}, teto ${max} (era ${was} quando o teto foi posto; ver BUDGET em scripts/smoke.mjs)`);
     }
     if (stats.backend !== c.backend) problems.push(`backend ${stats.backend}, esperado ${c.backend}`);
   }

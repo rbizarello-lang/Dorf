@@ -28,6 +28,20 @@ function patchSwizzle() {
 }
 
 /**
+ * Matrizes de instância sempre por atributo (O3). O three guarda as matrizes de um `InstancedMesh` num bloco de uniformes quando
+ * elas cabem no limite do aparelho (até ~1000 instâncias) e, nesse caso, o nome e o tamanho do bloco entram no texto do shader
+ * de vértice (`NodeBuffer_<id>`, `mat4 buffer<id>[capacidade]`): cada lote, cada peça viva (fantasma, queda, pilha) e cada
+ * crescimento de lote virava um programa novo, compilado na thread principal. Com o limite em 0 todo lote usa o caminho dos lotes
+ * grandes (a matriz num buffer de atributos por instância), o texto do shader deixa de depender do lote e os lotes do mesmo
+ * material dividem o programa. O jogo não usa esqueleto nem `range()`, os outros dois lugares que leem esse limite.
+ * Custo: 4 atributos de vértice pela matriz e, com o TRAA, 4 pela matriz anterior (`tests/vbuf.ts` conta os dois limites do WebGPU).
+ */
+function instancesAsAttributes(renderer: THREE.WebGPURenderer) {
+  const caps = (renderer.backend as unknown as { capabilities?: { getUniformBufferLimit?: () => number } }).capabilities;
+  if (caps?.getUniformBufferLimit) caps.getUniformBufferLimit = () => 0;
+}
+
+/**
  * `trackTimestamp` liga as consultas de tempo da GPU (timestamp query no WebGPU, EXT_disjoint_timer_query
  * no WebGL2): só para `?bench` e `?gpu`, porque cada passe ganha duas escritas e a leitura volta por mapAsync.
  */
@@ -35,6 +49,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, forceWebGL: bool
   patchSwizzle();
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL, powerPreference: 'high-performance', trackTimestamp });
   await renderer.init();
+  instancesAsAttributes(renderer);
   const backend: Backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
   return { renderer, backend };
 }
