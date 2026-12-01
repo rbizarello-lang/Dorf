@@ -26,6 +26,7 @@ const ALL = [
   ['village-access'],
   ['fluidroute'],
   ['vbuf'],
+  ['modelos'],
   ['ground-mesh'],
   ['falls'],
   ['cordada'],

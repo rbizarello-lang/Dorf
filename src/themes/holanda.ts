@@ -110,7 +110,8 @@ export const holanda: Theme = {
   music: { scale: [0, 2, 4, 5, 7, 9, 11], timbre: 'bell' },
   wonder: { name: 'Paço Municipal', core: 'civic', colors: ['#e9dcc4', '#4a4f5a', '#b8923f'] },
   eras: ['Aldeia de pôlder', 'Vila mercante', 'Cidade das guildas', 'Século de Ouro'],
-  rules: { synergyBonus: { mill: 5 } },
+  // Regras v15: o bônus por moinho (+5 por interação) baixava o placar do tema, porque a interação estraga o cerco (docs/propostas/regras/PLANO.md, D2).
+  rules: { matchBonus: { [T.Field]: 3 } },
   // Easter eggs (src/core/eggs.ts): três saem da partida (kit na peça), dois do relógio (hora e data).
   eggs: [
     {
@@ -160,5 +161,5 @@ export const holanda: Theme = {
       effect: [{ kind: 'ceu', tint: '#ff8a2a', strength: 0.3, seconds: 0 }, { kind: 'som', sound: 'sinos' }],
     },
   ],
-  ruleNote: 'Moinhos de pôlder: cada moinho de vento (aldeia + tulipas) vale 5 pontos a mais.',
+  ruleNote: 'Campos de tulipas: cada borda de tulipas encaixada vale 3 pontos a mais.',
 };
