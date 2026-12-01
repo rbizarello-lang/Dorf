@@ -7,7 +7,7 @@ import type { WaterState } from '../core/water';
 import type { PatchView, TerraView } from '../core/terra';
 import { EggTracker, phaseOfTod, type EggSpec } from '../core/eggs';
 import { DIRS, edgeMid, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
-import { boardHill, handHill, hillSignature, logicLevels } from '../core/hills';
+import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
 import { NO_STAGES, livingStages, previewStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { developBuild } from './livingBuild';
 import { levelAt, tileProfile, worldHeights } from '../core/relief';
@@ -16,7 +16,7 @@ import type { SiteKind } from '../core/sites';
 import type { SynHit, SynKind } from '../core/synergy';
 import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
-import { CameraRig, FOV } from './cameraRig';
+import { CameraRig, FOV, START_YAW } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
 import { BODY, Lib, WONDER_PODIUM, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { Life } from './life';
@@ -29,6 +29,7 @@ import { bayMouth } from './bay';
 import { riverMap } from './riverMap';
 import { makeAuroraDome } from './aurora';
 import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
+import { GROUND_COLOR_RANGE, groundAttr16, groundClip, packGround, weldGround, type Weld } from './groundMesh';
 import { LandTrace, type TraceWorld } from './landTrace';
 import { P, buildPost, type Post, type Quality } from './post';
 import { SkyEnv } from './sky';
@@ -42,7 +43,7 @@ import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { FOOT_HALF, LEVEL_STEP, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterShape, WATER_Y, type BuildOpts, type TileBuild } from './tileBuilder';
-import { NIGHT_LIGHT } from './nightLight';
+import { NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
 import { VertexBufferWatch } from './vbuf';
 
 export type { Quality };
@@ -112,10 +113,16 @@ const STAMP_LIFT = SLOT_LIFT + 0.02;
 const INFL_LIFT = SLOT_LIFT + 0.014;
 /** Tom da laje das casas vazias à noite (luar frio). */
 const SLOT_MOON = new THREE.Color('#b9c8ee');
+/** Escurecimento da laje de dia sobre fundo claro (D57): multiplica o `fill` do entorno, mais nos canais azul e verde (quente). */
+const SLOT_DAY = new THREE.Color(0.74, 0.68, 0.6);
+/** O mesmo sobre areia e chapada: o fundo ali tem textura e é escuro em partes, então a laje precisa de mais corpo. */
+const SLOT_DAY_SAND = new THREE.Color(0.62, 0.54, 0.44);
 /** Anel de foco do fantasma (D51), de perto: fio de 0,055 (era 0,13) e menos opaco; ao lado das divisas das peças ele não pode pesar mais que elas. */
 const HOVER_OPACITY = 0.4;
 /** Opacidade do anel com o zoom aberto (`rig.dist` 24 ou mais): ali o fio já é fino na tela. */
 const HOVER_FAR = 0.8;
+/** Quanto do anel some sobre fundo claro (D57): 0,5 deixa o fio branco legível sem pesar mais que as divisas das peças. */
+const HOVER_LIGHT_CUT = 0.35;
 const tmpM = new THREE.Matrix4();
 const tmpV2 = new THREE.Vector2();
 const tmpM2 = new THREE.Matrix4();
@@ -334,16 +341,32 @@ interface WaterRange {
 }
 
 /** Buffer de vértices "somente acrescenta" para o chão e a água de um bloco de 8×8 peças. */
+/** Lugar do chão de uma peça no bloco: faixa de índices (`gStart`, `gCount`) e de vértices únicos (`vStart`, `vCount`); as contagens são a capacidade. */
+interface GroundSlot {
+  gStart: number;
+  gCount: number;
+  vStart: number;
+  vCount: number;
+}
+
+/** O que o `World` guarda de cada peça assentada para refazê-la no lugar (Encostas, Paisagem viva). */
+type BakedRec = GroundSlot & { sig: string; vsig: string; keys: string[]; chunk: Chunk; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string };
+
 class Chunk {
   readonly ground: THREE.Mesh;
   readonly water: THREE.Mesh;
+  // Chão (O1): vértices soldados com índice, cor e pesos em 16 bits normalizados (`groundMesh.ts`). Com triângulos soltos em float32
+  // o chão de 300 peças ocupava 77 MB, mais a cópia da GPU.
   private gPos = new Float32Array(0);
-  private gCol = new Float32Array(0);
-  private gSpl = new Float32Array(0);
+  private gCol = new Uint16Array(0);
+  private gSpl = new Uint16Array(0);
+  private gIdx = new Uint32Array(0);
   private wPos = new Float32Array(0);
   private wFlow = new Float32Array(0);
   private wBed = new Float32Array(0);
+  /** Vértices e índices do chão em uso (o que passa disso é folga dos vetores). */
   private gN = 0;
+  private iN = 0;
   private wN = 0;
   private centerSum = new THREE.Vector3();
   private tiles = 0;
@@ -357,49 +380,9 @@ class Chunk {
     parent.add(this.ground, this.water);
   }
 
-  append(b: TileBuild, m: THREE.Matrix4): WaterRange & { gStart: number; gCount: number } {
+  append(b: TileBuild, m: THREE.Matrix4): WaterRange & GroundSlot {
     const e = m.elements;
-    const gAdd = b.pos.length / 3;
-    const gStart = this.gN;
-    const growG = this.gN + gAdd > this.gPos.length / 3;
-    if (growG) {
-      const cap = Math.max(4096, (this.gN + gAdd) * 2);
-      const p = new Float32Array(cap * 3);
-      p.set(this.gPos.subarray(0, this.gN * 3));
-      const c = new Float32Array(cap * 3);
-      c.set(this.gCol.subarray(0, this.gN * 3));
-      const sp = new Float32Array(cap * 4);
-      sp.set(this.gSpl.subarray(0, this.gN * 4));
-      this.gPos = p;
-      this.gCol = c;
-      this.gSpl = sp;
-      this.ground.geometry.dispose();
-      this.ground.geometry.setAttribute('position', new THREE.BufferAttribute(p, 3));
-      this.ground.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      this.ground.geometry.setAttribute('splat', new THREE.BufferAttribute(sp, 4));
-    }
-    const xf = (src: Float32Array, dst: Float32Array, at: number) => {
-      for (let i = 0; i < src.length; i += 3) {
-        const x = src[i], y = src[i + 1], z = src[i + 2];
-        dst[at + i] = e[0] * x + e[4] * y + e[8] * z + e[12];
-        dst[at + i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
-        dst[at + i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-      }
-    };
-    xf(b.pos, this.gPos, this.gN * 3);
-    this.gCol.set(b.col, this.gN * 3);
-    this.gSpl.set(b.splat, this.gN * 4);
-    for (const [name, size] of [
-      ['position', 3],
-      ['color', 3],
-      ['splat', 4],
-    ] as const) {
-      const a = this.ground.geometry.getAttribute(name) as THREE.BufferAttribute;
-      if (!growG) a.addUpdateRange(this.gN * size, gAdd * size);
-      a.needsUpdate = true;
-    }
-    this.gN += gAdd;
-    this.ground.geometry.setDrawRange(0, this.gN);
+    const ground = this.appendGround(b, m);
     const water = this.appendWater(b, m);
     // Esfera envolvente aproximada a partir dos centros das peças (frustum culling por bloco).
     this.centerSum.x += e[12];
@@ -408,7 +391,53 @@ class Chunk {
     const c = this.centerSum.clone().multiplyScalar(1 / this.tiles);
     const radius = CHUNK * 1.9 + 1.5;
     for (const g of [this.ground.geometry, this.water.geometry]) g.boundingSphere = new THREE.Sphere(c, radius);
-    return { ...water, gStart, gCount: gAdd };
+    return { ...water, ...ground };
+  }
+
+  /**
+   * Garante lugar para mais `v` vértices e `i` índices no fim do chão. O vetor cresce 1,5× (com 2× a folga média era 29% da memória
+   * do chão). Quem cresce troca de atributo, e a geometria inteira vai de novo à GPU; devolve true nesse caso.
+   */
+  private reserveGround(v: number, i: number) {
+    const needV = this.gN + v, needI = this.iN + i;
+    const growV = needV > this.gPos.length / 3, growI = needI > this.gIdx.length;
+    if (!growV && !growI) return false;
+    const geo = this.ground.geometry;
+    geo.dispose();
+    if (growV) {
+      const cap = Math.max(2048, Math.ceil(needV * 1.5));
+      const p = new Float32Array(cap * 3);
+      p.set(this.gPos.subarray(0, this.gN * 3));
+      const c = new Uint16Array(cap * 4);
+      c.set(this.gCol.subarray(0, this.gN * 4));
+      const sp = new Uint16Array(cap * 4);
+      sp.set(this.gSpl.subarray(0, this.gN * 4));
+      this.gPos = p;
+      this.gCol = c;
+      this.gSpl = sp;
+      geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+      geo.setAttribute('color', groundAttr16(c));
+      geo.setAttribute('splat', groundAttr16(sp));
+    }
+    if (growI) {
+      const ix = new Uint32Array(Math.max(4096, Math.ceil(needI * 1.5)));
+      ix.set(this.gIdx.subarray(0, this.iN));
+      this.gIdx = ix;
+      geo.setIndex(new THREE.BufferAttribute(ix, 1));
+    }
+    return true;
+  }
+
+  /** Solda o chão da peça e o põe no fim do bloco. */
+  private appendGround(b: TileBuild, m: THREE.Matrix4): GroundSlot {
+    const w = weldGround(b);
+    const full = this.reserveGround(w.unique, w.n);
+    const slot = { gStart: this.iN, gCount: w.n, vStart: this.gN, vCount: w.unique };
+    this.gN += w.unique;
+    this.iN += w.n;
+    this.writeGround(slot, b, m, w, full);
+    this.ground.geometry.setDrawRange(0, this.iN);
+    return slot;
   }
 
   appendWater(b: TileBuild, m: THREE.Matrix4): WaterRange {
@@ -510,85 +539,81 @@ class Chunk {
   groundDigest(start: number, count: number) {
     let tris = 0;
     const sum = [0, 0, 0, 0, 0, 0];
-    for (let v = start; v < start + count; v += 3) {
-      const a = v * 3;
-      if (this.gPos[a] === this.gPos[a + 3] && this.gPos[a + 1] === this.gPos[a + 4] && this.gPos[a + 2] === this.gPos[a + 5] && this.gPos[a] === this.gPos[a + 6] && this.gPos[a + 1] === this.gPos[a + 7] && this.gPos[a + 2] === this.gPos[a + 8]) continue;
+    const P = this.gPos, C = this.gCol, I = this.gIdx;
+    for (let t = start; t < start + count; t += 3) {
+      const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+      if (P[a] === P[b] && P[a + 1] === P[b + 1] && P[a + 2] === P[b + 2] && P[a] === P[c] && P[a + 1] === P[c + 1] && P[a + 2] === P[c + 2]) continue;
       tris++;
-      for (let k = 0; k < 9; k++) {
-        sum[k % 3] += this.gPos[a + k];
-        sum[3 + (k % 3)] += this.gCol[a + k];
+      for (let k = 0; k < 3; k++) {
+        const v = I[t + k];
+        for (let j = 0; j < 3; j++) {
+          sum[j] += P[v * 3 + j];
+          sum[3 + j] += (C[v * 4 + j] * GROUND_COLOR_RANGE) / 65535;
+        }
       }
     }
     return `${tris}:${sum.map((x) => (Math.round(x * 100) / 100 || 0).toFixed(2)).join(',')}`;
   }
 
-  /** Escreve o chão da peça `b` (matriz `m`) a partir do vértice `at`, e avisa a GPU só dessa faixa. */
-  private writeGround(at: number, b: TileBuild, m: THREE.Matrix4) {
-    const e = m.elements, src = b.pos;
-    for (let i = 0; i < src.length; i += 3) {
+  /**
+   * Escreve o chão da peça `b` (matriz `m`, já soldado em `w`) no lugar `slot`: os vértices únicos a partir de `vStart` e os índices
+   * a partir de `gStart`. Os índices que sobram da faixa apontam todos para o mesmo vértice (triângulos sem área, que nada desenha).
+   * Avisa a GPU só dessas faixas, ou do vetor inteiro com `full` (a geometria acabou de crescer).
+   */
+  private writeGround(slot: GroundSlot, b: TileBuild, m: THREE.Matrix4, w: Weld, full = false) {
+    const e = m.elements, src = b.pos, P = this.gPos, I = this.gIdx;
+    for (let k = 0; k < w.unique; k++) {
+      const i = w.first[k] * 3, o = (slot.vStart + k) * 3;
       const x = src[i], y = src[i + 1], z = src[i + 2];
-      this.gPos[at * 3 + i] = e[0] * x + e[4] * y + e[8] * z + e[12];
-      this.gPos[at * 3 + i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
-      this.gPos[at * 3 + i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      P[o] = e[0] * x + e[4] * y + e[8] * z + e[12];
+      P[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+      P[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
     }
-    this.gCol.set(b.col, at * 3);
-    this.gSpl.set(b.splat, at * 4);
-    this.touchGround(at, src.length / 3);
-  }
-
-  private touchGround(at: number, n: number) {
-    for (const [name, size] of [['position', 3], ['color', 3], ['splat', 4]] as const) {
-      const a = this.ground.geometry.getAttribute(name) as THREE.BufferAttribute;
-      a.addUpdateRange(at * size, n * size);
+    packGround(b, w, this.gCol, this.gSpl, slot.vStart);
+    for (let i = 0; i < w.n; i++) I[slot.gStart + i] = slot.vStart + w.remap[i];
+    I.fill(slot.vStart, slot.gStart + w.n, slot.gStart + slot.gCount);
+    const geo = this.ground.geometry;
+    for (const [name, size] of [['position', 3], ['color', 4], ['splat', 4]] as const) {
+      const a = geo.getAttribute(name) as THREE.BufferAttribute;
+      if (full) a.clearUpdateRanges();
+      else a.addUpdateRange(slot.vStart * size, w.unique * size);
       a.needsUpdate = true;
     }
+    this.touchIndex(slot.gStart, slot.gCount, full);
   }
 
-  /** Esvazia um trecho do chão: todos os vértices no mesmo ponto (triângulos sem área, que nada desenha). */
-  private collapse(at: number, n: number, ref = at) {
-    const x = this.gPos[ref * 3], y = this.gPos[ref * 3 + 1], z = this.gPos[ref * 3 + 2];
-    for (let i = 0; i < n; i++) {
-      this.gPos[(at + i) * 3] = x;
-      this.gPos[(at + i) * 3 + 1] = y;
-      this.gPos[(at + i) * 3 + 2] = z;
-    }
-    this.touchGround(at, n);
+  private touchIndex(at: number, n: number, full = false) {
+    const ix = this.ground.geometry.index!;
+    if (full) ix.clearUpdateRanges();
+    else ix.addUpdateRange(at, n);
+    ix.needsUpdate = true;
   }
 
   /**
    * Refaz o chão de uma peça já assentada (a encosta mudou porque uma vizinha encaixou). A água não muda. Se a malha nova cabe no
-   * lugar da antiga, escreve ali e deixa o resto sem área; se não cabe, vai para o fim do bloco e a antiga fica sem área (o buffer só
-   * cresce, como antes; cada peça é refeita no máximo uma vez por encaixe vizinho).
+   * lugar da antiga (em vértices únicos e em índices), escreve ali e deixa o resto sem área; se não cabe, vai para o fim do bloco e a
+   * antiga fica sem área (o buffer só cresce, como antes; cada peça é refeita no máximo uma vez por encaixe vizinho). `gCount` e
+   * `vCount` são a capacidade da faixa, não o que está em uso.
    */
-  replaceGround(slot: { gStart: number; gCount: number }, b: TileBuild, m: THREE.Matrix4) {
-    const n = b.pos.length / 3;
-    if (n <= slot.gCount) {
-      this.writeGround(slot.gStart, b, m);
-      if (n < slot.gCount) this.collapse(slot.gStart + n, slot.gCount - n, slot.gStart + n - 1);
+  replaceGround(slot: GroundSlot, b: TileBuild, m: THREE.Matrix4) {
+    const w = weldGround(b);
+    if (w.n <= slot.gCount && w.unique <= slot.vCount) {
+      this.writeGround(slot, b, m, w);
       return;
     }
-    this.collapse(slot.gStart, slot.gCount);
-    if (this.gN + n > this.gPos.length / 3) {
-      const cap = Math.max(4096, (this.gN + n) * 2);
-      const p = new Float32Array(cap * 3);
-      p.set(this.gPos.subarray(0, this.gN * 3));
-      const c = new Float32Array(cap * 3);
-      c.set(this.gCol.subarray(0, this.gN * 3));
-      const sp = new Float32Array(cap * 4);
-      sp.set(this.gSpl.subarray(0, this.gN * 4));
-      this.gPos = p;
-      this.gCol = c;
-      this.gSpl = sp;
-      this.ground.geometry.dispose();
-      this.ground.geometry.setAttribute('position', new THREE.BufferAttribute(p, 3));
-      this.ground.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      this.ground.geometry.setAttribute('splat', new THREE.BufferAttribute(sp, 4));
-    }
-    slot.gStart = this.gN;
-    slot.gCount = n;
-    this.writeGround(this.gN, b, m);
-    this.gN += n;
-    this.ground.geometry.setDrawRange(0, this.gN);
+    // Esvazia a faixa antiga: todos os índices no mesmo vértice.
+    this.gIdx.fill(slot.vStart, slot.gStart, slot.gStart + slot.gCount);
+    const old = { at: slot.gStart, n: slot.gCount };
+    const full = this.reserveGround(w.unique, w.n);
+    if (!full) this.touchIndex(old.at, old.n);
+    slot.gStart = this.iN;
+    slot.gCount = w.n;
+    slot.vStart = this.gN;
+    slot.vCount = w.unique;
+    this.gN += w.unique;
+    this.iN += w.n;
+    this.writeGround(slot, b, m, w, full);
+    this.ground.geometry.setDrawRange(0, this.iN);
   }
 
   /** Reescreve a correnteza de uma peça já assentada (mesma malha de água, outro sentido): a água parada passa a correr, ou o contrário. */
@@ -607,7 +632,12 @@ class Chunk {
   }
 
   triangles() {
-    return (this.gN + this.wN) / 3;
+    return (this.iN + this.wN) / 3;
+  }
+
+  /** Bytes dos vetores do chão em uso e reservados, e quantos vértices a soldagem deixou: medida da memória (`World.groundMemory`). */
+  groundBytes() {
+    return { used: this.gN * 28 + this.iN * 4, reserved: this.gPos.byteLength + this.gCol.byteLength + this.gSpl.byteLength + this.gIdx.byteLength, vertices: this.gN, indices: this.iN };
   }
 
   dispose(parent: THREE.Object3D) {
@@ -656,6 +686,8 @@ interface Sky {
   /** Densidade da bruma no chão e da névoa rasteira (atmosphere.ts). */
   haze: number;
   mist: number;
+  /** Multiplica só a luz direta do sol (e o que ela rebate no chão), não a bruma, as nuvens nem o céu (`?luz=`). */
+  key?: number;
 }
 
 /** Clima passageiro (o jogador toca no céu ou no botão): chuva, neve ou sol limpo. */
@@ -693,6 +725,54 @@ function snapToTexel(p: THREE.Vector3, dir: THREE.Vector3, texel: number, out: T
 function tintOf(c: THREE.Color, k: number, out: THREE.Color) {
   const l = Math.max(1e-4, c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722);
   return out.setRGB(1 + (c.r / l - 1) * k, 1 + (c.g / l - 1) * k, 1 + (c.b / l - 1) * k);
+}
+
+/**
+ * Luz de diorama (padrão desde a D58; `?luz=base` volta à de antes): o sol vai para trás e para o lado de quem olha na câmera inicial (contraluz
+ * lateral, do mesmo lado em que o tema já o punha), um pouco mais baixo, e a luz direta pesa mais que a do céu. As encostas
+ * ganham volume, as sombras caem para a câmera e as copas e telhados acendem na borda. Só o dia e a hora dourada: a noite e
+ * os crepúsculos têm a luz própria (e o teste de legibilidade da noite). `az` é o ângulo entre o sol e a câmera, no chão.
+ */
+export interface LuzSpec {
+  az: number;
+  drop: number;
+  minElev: number;
+  key: number;
+  fill: number;
+  /** Hora dourada: elevação do sol (graus), cor que o sol puxa e quanto, cor fria que o céu puxa e quanto, a bruma (fração) e a luz direta (no lugar de `key`). */
+  gold?: { elev: number; sun: string; sunK: number; sky: string; skyK: number; haze: number; key: number };
+  /** Noite com foco (V10): ver `NIGHT_FOCUS` em nightLight.ts. O Ultra mantém o halo próprio (`HALO_ULTRA`). */
+  night?: { glow: number; halo: number; hemi: number; moonRim: number };
+}
+export const LUZ: Record<'base' | 'diorama', LuzSpec | null> = {
+  base: null,
+  diorama: { az: 105, drop: 6, minElev: 32, key: 1.7, fill: 0.8, gold: { elev: 32, sun: '#ffb05a', sunK: 0.5, sky: '#8ea9d8', skyK: 0.5, haze: 0.35, key: 2 }, night: { ...NIGHT_FOCUS } },
+};
+export type Luz = keyof typeof LUZ;
+
+function luzSky(s: Sky, tod: TimeOfDay, luz: Luz, theme: Theme): Sky {
+  const L = LUZ[luz];
+  if (L?.night && tod === 'night') s.hemiI *= L.night.hemi;
+  if (!L || (tod !== 'day' && tod !== 'golden')) return s;
+  const d = s.sunDir, h = Math.hypot(d.x, d.z);
+  const cam = Math.atan2(Math.cos(START_YAW), Math.sin(START_YAW));
+  const rel = Math.atan2(Math.sin(Math.atan2(d.z, d.x) - cam), Math.cos(Math.atan2(d.z, d.x) - cam));
+  // O tema que já põe o sol mais para trás (Inverno, Chamonix: contraluz no mar) fica com o dele.
+  const az = Math.max(Math.abs(rel), THREE.MathUtils.degToRad(L.az));
+  const a = cam + Math.sign(rel || 1) * az;
+  // Na hora dourada o sol desce mais (sombra comprida, borda acesa), esquenta, e o céu esfria: luz quente, sombra fria.
+  const G = tod === 'golden' ? L.gold : undefined;
+  const e = G ? THREE.MathUtils.degToRad(G.elev) : Math.max(THREE.MathUtils.degToRad(L.minElev), Math.atan2(d.y, h) - THREE.MathUtils.degToRad(L.drop));
+  if (G) {
+    s.sun.lerp(new THREE.Color(G.sun), G.sunK);
+    s.hemiSky.lerp(new THREE.Color(G.sky), G.skyK);
+    s.haze *= G.haze;
+  }
+  s.sunDir.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+  // A força própria do tema (Inverno) vale na mesma proporção na hora dourada.
+  s.key = ((theme.diorama?.key ?? L.key) / L.key) * (G ? G.key : L.key);
+  s.hemiI *= theme.diorama?.fill ?? L.fill;
+  return s;
 }
 
 function skyFor(theme: Theme, tod: TimeOfDay): Sky {
@@ -909,6 +989,8 @@ export class World {
   private infl: THREE.InstancedMesh;
   private inflMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.95, depthWrite: false, fog: false });
   private hoverRing: THREE.Mesh;
+  /** 0 a 1: o quanto o entorno é claro (leveza do anel de foco). */
+  private hoverLight = 0;
   /** Manchas de luz no chão das vizinhas que mudam: malha que segue o terreno, com teste de profundidade (não cobre casa nem árvore). */
   private nbMesh!: THREE.Mesh;
   private nbPulse = uniform(1);
@@ -947,7 +1029,7 @@ export class World {
     this.infl.geometry.dispose();
     this.infl.geometry = dashGeometry(on);
     this.hoverRing.geometry.dispose();
-    this.hoverRing.geometry = on ? new THREE.RingGeometry(0.79, 0.845, 28).rotateX(-Math.PI / 2) : new THREE.RingGeometry(0.9, 0.955, 6).rotateX(-Math.PI / 2);
+    this.hoverRing.geometry = on ? new THREE.RingGeometry(0.79, 0.845, 28).rotateX(-Math.PI / 2) : new THREE.RingGeometry(0.9, 0.945, 6).rotateX(-Math.PI / 2);
   }
   get fluid() {
     return !!this.warp;
@@ -1117,7 +1199,7 @@ export class World {
     this.infl.renderOrder = 2;
     this.scene.add(this.infl);
 
-    this.hoverRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 0.955, 6).rotateX(-Math.PI / 2), this.hoverMat);
+    this.hoverRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 0.945, 6).rotateX(-Math.PI / 2), this.hoverMat);
     this.hoverRing.visible = false;
     this.scene.add(this.hoverRing);
     // Prévia das vizinhas que sobem (Encostas) ou crescem (Paisagem viva) com a peça do fantasma: um realce suave sobre a casa delas.
@@ -1184,8 +1266,8 @@ export class World {
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]);
     this.eggClear();
     this.setSurround(theme);
-    this.skyTarget = skyFor(theme, this.timeOfDay);
-    this.sky = skyFor(theme, this.timeOfDay);
+    this.skyTarget = this.skyOf(theme, this.timeOfDay);
+    this.sky = this.skyOf(theme, this.timeOfDay);
     this.applySky();
     this.preview.setTheme(theme);
     this.weather.setTheme(theme);
@@ -1206,9 +1288,9 @@ export class World {
     this.timeOfDay = tod;
     if (instant) this.life.phase = phaseOfTod(tod);
     if (!this.theme) return;
-    this.skyTarget = skyFor(this.theme, tod);
+    this.skyTarget = this.skyOf(this.theme, tod);
     if (instant) {
-      this.sky = skyFor(this.theme, tod);
+      this.sky = this.skyOf(this.theme, tod);
       this.applySky();
     }
     this.shadowClock = 0.25;
@@ -1280,6 +1362,7 @@ export class World {
     o.hemiGround.copy(s.hemiGround).lerp(t, f * 0.4);
     o.sunDir.copy(s.sunDir);
     o.sunI = s.sunI * THREE.MathUtils.lerp(1, k.sunI, e);
+    o.key = s.key;
     o.hemiI = s.hemiI * THREE.MathUtils.lerp(1, k.hemiI, e);
     o.night = s.night;
     o.haze = s.haze;
@@ -1287,8 +1370,35 @@ export class World {
     return o;
   }
 
+  /** Preset de luz (`?luz=`, ver `LUZ`): o padrão é a luz de diorama; `?luz=base` volta à luz de antes, para comparar. */
+  luzPreset: Luz = 'diorama';
+  private skyOf(theme: Theme, tod: TimeOfDay): Sky {
+    return luzSky(skyFor(theme, tod), tod, this.luzPreset, theme);
+  }
+
+  /** Experimento de luz (gancho `__luz`): giro e elevação do sol, multiplicadores da luz direta e do céu. */
+  luz = { turn: 0, elev: 0, key: 1, fill: 1 };
+  private luzBuf: Sky | null = null;
+  private lit(s: Sky): Sky {
+    const L = this.luz;
+    if (!L.turn && !L.elev && L.key === 1 && L.fill === 1) return s;
+    const o = (this.luzBuf ??= { ...s, sunDir: s.sunDir.clone() });
+    Object.assign(o, s, { sunDir: o.sunDir.copy(s.sunDir) });
+    const h = Math.hypot(s.sunDir.x, s.sunDir.z), a = Math.atan2(s.sunDir.z, s.sunDir.x) + THREE.MathUtils.degToRad(L.turn);
+    const e = Math.atan2(s.sunDir.y, h) + THREE.MathUtils.degToRad(L.elev);
+    o.sunDir.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+    o.key = (s.key ?? 1) * L.key;
+    o.hemiI = s.hemiI * L.fill;
+    return o;
+  }
+
+  /** Refaz a luz da hora na hora (ganchos de experimento). */
+  refreshSky() {
+    if (this.theme) this.setTimeOfDay(this.timeOfDay, true);
+  }
+
   private applySky() {
-    const s = this.weatherSky();
+    const s = this.lit(this.weatherSky());
     if (!(this.scene.background instanceof THREE.Color)) this.scene.background = s.bg.clone();
     else this.scene.background.copy(s.bg);
     A.bg.value.copy(s.bg);
@@ -1305,11 +1415,14 @@ export class World {
     const up = Math.max(0, s.sunDir.y / s.sunDir.length());
     const nightK = THREE.MathUtils.smoothstep(s.night, 0.25, 0.9);
     const bounceK = this.quality === 'ultra' ? BOUNCE_ULTRA + (BOUNCE_ULTRA_NIGHT - BOUNCE_ULTRA) * nightK : BOUNCE;
-    U.bounce.value.copy(s.sun).multiplyScalar(s.sunI * up).add(tmpColor.copy(s.hemiSky).multiplyScalar(s.hemiI)).multiplyScalar(bounceK);
+    U.bounce.value.copy(s.sun).multiplyScalar(s.sunI * (s.key ?? 1) * up).add(tmpColor.copy(s.hemiSky).multiplyScalar(s.hemiI)).multiplyScalar(bounceK);
     U.lamps.value = nightK * (this.quality === 'ultra' ? LAMPS_ULTRA : LAMPS);
     // Ovo 'ceu' com `aurora`: a cortina aparece pálida mesmo de dia (solstício do Inverno Nórdico).
     U.aurora.value = Math.max(this.theme?.skyFx === 'aurora' ? nightK : 0, this.eggSky.k * this.eggSky.aurora);
-    U.halo.value = this.quality === 'ultra' ? nightK * HALO_ULTRA : 0;
+    const N = LUZ[this.luzPreset]?.night;
+    U.halo.value = nightK * (this.quality === 'ultra' ? HALO_ULTRA : N?.halo ?? 0);
+    U.moonRim.value = nightK * (N?.moonRim ?? 0);
+    if (this.theme) U.glow.value.set(this.theme.window).multiplyScalar(1 + ((N?.glow ?? 1) - 1) * nightK);
     if (this.quality === 'ultra') U.bounce.value.add(tmpColor.copy(WARM_ULTRA).multiplyScalar(nightK));
     // Nuvens: o topo ao sol um pouco mais claro que o fundo do tema, a base na cor do chão.
     CL.sun.value.copy(s.sun).multiplyScalar(s.sunI * 0.42);
@@ -1322,17 +1435,25 @@ export class World {
     // À noite a laje clareia para um tom de luar e perde menos opacidade: escura sobre o mar escuro ela sumia. Sobre a areia o luar é
     // mais fraco (D51): a laje azulada contra a duna morna desenhava uma grade forte no Egito.
     const sand = this.voidU.sand.value > 0;
-    this.slotMat.color.copy(s.line).lerp(SLOT_MOON, s.night * (sand ? 0.3 : 0.7));
+    // De dia, sobre fundo CLARO (areia, chapada, papel) a laje clara sumia (D57): ela vira o próprio chão do entorno escurecido e esquentado
+    // (`fill` × SLOT_DAY), a grade de casas vazias aparece como sombra no papel. Sobre o mar o fundo é escuro e a `line` clara de sempre lê bem.
+    const sea = this.voidU.sea.value > 0;
+    if (sea) this.slotMat.color.copy(s.line);
+    else this.slotMat.color.copy(s.fill).multiply(sand ? SLOT_DAY_SAND : SLOT_DAY);
+    // O anel de foco branco pesava sobre fundo claro (D57): mais leve onde o entorno é claro (mede o `fill` da hora, então à noite volta ao normal).
+    this.hoverLight = sea ? 0 : THREE.MathUtils.smoothstep(0.2126 * s.fill.r + 0.7152 * s.fill.g + 0.0722 * s.fill.b, 0.45, 0.75);
+    this.slotMat.color.lerp(SLOT_MOON, s.night * (sand ? 0.3 : sea ? 0.5 : 0.55));
     // Nanquim dos carimbos: a tinta do tema diluída no papel.
     if (this.theme) this.stampMat.color.set(this.theme.ui.ink).lerp(s.fill, 0.5);
     // Sobre o mar e a areia as casas livres são só uma sombra leve: o fundo já é cenário, não papel. À noite o mar sobe a 0,7 (escuro,
-    // a laje sumia) e a areia desce a 0,35 (D51: a grade marcava demais no Egito; abaixo de ~0,25 a casa vazia some de novo).
-    const over = this.voidU.sea.value ? 0.4 : sand ? 0.65 : 1;
-    this.slotMat.opacity = (0.55 - s.night * 0.17) * (over + ((sand ? 0.35 : Math.max(over, 0.7)) - over) * s.night);
-    slotAlpha.value = this.slotMat.opacity * 1.8;
+    // a laje sumia) e a areia desce a 0,35 (D51: a grade marcava demais no Egito; abaixo de ~0,25 a casa vazia some de novo). De dia a laje sobre areia ganhou corpo (D57).
+    const over = this.voidU.sea.value ? 0.4 : 1;
+    this.slotMat.opacity = (0.55 - s.night * 0.2) * (over + ((sand ? 0.35 : Math.max(over, 0.7)) - over) * s.night);
+    // Em mancha (Terra contínua) o centro do disco ficava quase opaco (0,55 × 1,8) e lia como algodão: agora mais fraco e tingido pelo entorno.
+    slotAlpha.value = this.slotMat.opacity * 1.15;
     this.inflMat.color.set('#e0981c');
     this.sun.color.copy(s.sun);
-    this.sun.intensity = s.sunI;
+    this.sun.intensity = s.sunI * (s.key ?? 1);
     U.sun.value.copy(s.sun);
     U.sunDir.value.copy(s.sunDir).normalize();
     this.envColors.zenith.copy(s.hemiSky).multiply(ZENITH_TINT);
@@ -1359,6 +1480,7 @@ export class World {
     a.hemiGround.lerp(b.hemiGround, k);
     a.sunDir.lerp(b.sunDir, k);
     a.sunI += (b.sunI - a.sunI) * k;
+    a.key = (a.key ?? 1) + ((b.key ?? 1) - (a.key ?? 1)) * k;
     a.hemiI += (b.hemiI - a.hemiI) * k;
     a.night += (b.night - a.night) * k;
     a.haze += (b.haze - a.haze) * k;
@@ -1572,6 +1694,12 @@ export class World {
     return this.pieceRelief && this.hillsOn;
   }
 
+  /**
+   * Relevo suave (D59, `softHill`): o chão é um campo só por cima do tabuleiro, com planícies e transições pela média das vizinhas.
+   * Ligado por padrão; `?relevo=base` volta às Encostas de antes (almofada por peça e platôs com paredão), para comparar capturas.
+   */
+  reliefSoft = true;
+
   /** Altura do chão da casa (q, r) no mundo. */
   heightOf(q: number, r: number): number {
     return this.reliefMax && !this.flatDraw ? this.levelOf(q, r) * LEVEL_STEP : 0;
@@ -1662,12 +1790,24 @@ export class World {
    * Encostas da peça `def`: com `at`, o perfil dela naquela casa e giro (com as vizinhas assentadas); sem `at` (a pilha), o perfil
    * "na mão". `hand` fixa onde as casas assentam. Sem `hillsOn`, nada (o chão de antes).
    */
-  private hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'sluice' | 'ascent'> {
+  private hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone' | 'sluice' | 'ascent'> {
     if (!this.hillsOn || !board) return {};
-    const hand = handHill(def, logicLevels(board, def));
-    const hill = at ? boardHill(board, at.q, at.r, def, at.rot, this.reliefMax && !this.pieceRelief ? (q, r) => this.levelOf(q, r, board) : undefined) : hand;
+    const seedLevel = this.reliefMax && !this.pieceRelief ? (q: number, r: number) => this.levelOf(q, r, board) : undefined;
+    const hand = this.reliefSoft ? softHill(board, def) : handHill(def, logicLevels(board, def));
+    const hill = !at ? hand : this.reliefSoft ? softHill(board, def, at, seedLevel, LEVEL_STEP) : boardHill(board, at.q, at.r, def, at.rot, seedLevel);
     const ascent = at ? this.ascentFor(def, at, board) : undefined;
-    if (!this.flatDraw) return { hill, hand, sluice: at ? this.sluiceFor(def, at, board) : undefined, ascent };
+    // Clássico: só a borda sem vizinha assentada (a queda para a casa vazia não desce a lâmina até o mar, ver `BuildOpts.lone`).
+    if (!this.flatDraw) {
+      if (!at) return { hill, hand };
+      const sluice = this.sluiceFor(def, at, board);
+      const lone = [false, false, false, false, false, false];
+      for (let i = 0; i < 6; i++) {
+        const w = (i + at.rot) % 6;
+        // Só as bordas de água entram: o resto não muda a peça, e a assinatura não pode refazer toda vizinha a cada jogada.
+        lone[i] = def.edges[i] === T.Water && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
+      }
+      return { hill, hand, lone, sluice, ascent };
+    }
     // Relevo e Terra: costa da base nas bordas abertas (a vizinha ainda não veio) e corredeira onde a água pontuada desce de nível
     // para a vizinha. A corredeira é desenhada pela peça ALTA da borda (soleira, espuma e a névoa da queda), seja ela a mais nova ou a
     // mais velha: só os dois níveis decidem, nunca a ordem das jogadas (a peça baixa não desenha nada ali, e a mais velha é refeita
@@ -1925,7 +2065,7 @@ export class World {
   /** Assinatura de tudo o que, na vizinhança, muda o chão da peça: o perfil, as bordas abertas e as corredeiras. */
   private hillSig(def: TileDef, at: { q: number; r: number; rot: number }, board: Board | null = this.board) {
     const o = this.hillFor(def, at, board);
-    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}`;
+    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}`;
   }
 
   private build(def: TileDef, synergies: { sector: number; kind: SynKind }[], flow?: number[], extra?: { center?: boolean; eraMark?: number; site?: SiteKind; wonder?: boolean; widths?: number[]; spring?: boolean; eggs?: BuildOpts['eggs']; levels?: BuildOpts['levels']; at?: { q: number; r: number; rot: number } }) {
@@ -2010,7 +2150,7 @@ export class World {
    * É o que permite refazer a peça quando uma vizinha muda a encosta dela (`rebakeHill`): os blocos continuam só crescendo
    * (invariante 10), mas o trecho antigo é reescrito no lugar ou esvaziado, e as instâncias soltas voltam ao lote.
    */
-  private baked = new Map<number, { sig: string; vsig: string; keys: string[]; chunk: Chunk; gStart: number; gCount: number; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string }>();
+  private baked = new Map<number, BakedRec>();
   /** Quantas peças foram refeitas por causa de uma vizinha e o último custo (ms): para as medidas (`window.__hills`). */
   hillRebakes = 0;
   hillMs = 0;
@@ -2478,7 +2618,7 @@ export class World {
     const slot = ch.append(b, m);
     if (built && this.vivaOn) this.widths.set(p.key, flowBase(built.widths, (6 - p.rot) % 6));
     if (slot.count) this.waterSlots.set(p.key, { chunk: ch, start: slot.start, count: slot.count, capacity: slot.capacity });
-    const rec: { sig: string; vsig: string; keys: string[]; chunk: Chunk; gStart: number; gCount: number; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string } = { sig: built?.sig ?? this.hillSig(p.def, p), vsig: built?.vsig ?? this.vivaSig(p.def, p), keys: b.decos.map((d) => d.key), chunk: ch, gStart: slot.gStart, gCount: slot.gCount, decos: [], moversSig: '' };
+    const rec: BakedRec = { sig: built?.sig ?? this.hillSig(p.def, p), vsig: built?.vsig ?? this.vivaSig(p.def, p), keys: b.decos.map((d) => d.key), chunk: ch, gStart: slot.gStart, gCount: slot.gCount, vStart: slot.vStart, vCount: slot.vCount, decos: [], moversSig: '' };
     this.baked.set(p.key, rec);
     this.surfaces.set(p.key, b.hill);
     groundMap.add(b, m, this.waterColor);
@@ -3140,6 +3280,7 @@ export class World {
     o.hemiGround.copy(s.hemiGround).lerp(this.eggSky.tint, f * 0.3);
     o.sunDir.copy(s.sunDir);
     o.sunI = s.sunI;
+    o.key = s.key;
     o.hemiI = s.hemiI;
     o.night = s.night;
     o.haze = s.haze;
@@ -3787,7 +3928,8 @@ export class World {
   private projV = new THREE.Vector3();
   project(x: number, y: number, z: number) {
     const v = this.projV.set(x, y, z).project(this.camera);
-    return { x: (v.x * 0.5 + 0.5) * this.size.x, y: (-v.y * 0.5 + 0.5) * this.size.y, visible: v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 };
+    // `behind`: o ponto está atrás da câmera (x e y saem espelhados).
+    return { x: (v.x * 0.5 + 0.5) * this.size.x, y: (-v.y * 0.5 + 0.5) * this.size.y, visible: v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2, behind: v.z > 1 };
   }
 
   /** Posição da i-ésima instância dos kits cuja chave começa com `prefix` (`gate`, `egg:`, `fauna:`...), ou null (capturas). */
@@ -3962,6 +4104,22 @@ export class World {
   drawInfo() {
     const d = this.renderer.getDrawingBufferSize(tmpV2);
     return { w: d.x, h: d.y, ratio: this.renderer.getPixelRatio(), cssW: this.size.x, cssH: this.size.y, dpr: window.devicePixelRatio || 1, res: this.resScale };
+  }
+
+  /**
+   * Memória do chão dos blocos (O1): triângulos desenhados, vértices únicos depois da soldagem, bytes em uso e reservados (a GPU guarda
+   * outro tanto) e quantos valores de cor ou de peso saíram da faixa dos 16 bits e foram cortados (`clipped`, deve ser 0). Gancho `window.__ground()`.
+   */
+  groundMemory() {
+    const out = { tiles: this.baked.size, triangles: 0, vertices: 0, bytes: 0, reserved: 0, clipped: groundClip.n };
+    for (const c of this.chunks.values()) {
+      const g = c.groundBytes();
+      out.triangles += g.indices / 3;
+      out.vertices += g.vertices;
+      out.bytes += g.used;
+      out.reserved += g.reserved;
+    }
+    return out;
   }
 
   stats() {
@@ -4234,7 +4392,7 @@ export class World {
       g.rotation.z = THREE.MathUtils.clamp(-this.ghostVel.x * lean, -0.22, 0.22);
       for (let i = 0; i < 6; i++) if (this.markers[i].visible) this.markers[i].position.copy(g.position).add(this.markerLocal[i]);
       // De perto o anel é um fio discreto; de longe ele fica fino na tela e volta a ser a marca de onde a peça cai.
-      this.hoverMat.opacity = HOVER_OPACITY + (HOVER_FAR - HOVER_OPACITY) * THREE.MathUtils.smoothstep(this.rig.dist, 10, 24);
+      this.hoverMat.opacity = (HOVER_OPACITY + (HOVER_FAR - HOVER_OPACITY) * THREE.MathUtils.smoothstep(this.rig.dist, 10, 24)) * (1 - HOVER_LIGHT_CUT * this.hoverLight);
     }
 
     this.stepHalos(dt);

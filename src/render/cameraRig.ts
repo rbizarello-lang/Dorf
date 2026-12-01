@@ -12,12 +12,15 @@ export const PITCH_MAX = 1.31;
 export const FOV = 40;
 export const LENS = Math.tan((32 / 2) * THREE.MathUtils.DEG2RAD) / Math.tan((FOV / 2) * THREE.MathUtils.DEG2RAD);
 
+/** Giro inicial da câmera (a luz de diorama põe o sol em relação a ele). */
+export const START_YAW = 0.55;
+
 /** Câmera orbital suave: alvo no chão, distância, giro e inclinação com amortecimento. */
 export class CameraRig {
   readonly target = new THREE.Vector3();
   readonly goal = new THREE.Vector3();
-  yaw = 0.55;
-  goalYaw = 0.55;
+  yaw = START_YAW;
+  goalYaw = START_YAW;
   dist = 8.5;
   goalDist = 8.5;
   readonly minDist = 3.2;
@@ -63,7 +66,11 @@ export class CameraRig {
     camera.lookAt(this.target);
   }
 
+  /** Conta os gestos de quem joga (pan, zoom, giro, inclinação): a câmera que acompanha a ilha dá trégua depois de cada um. */
+  manual = 0;
+
   panWorld(dx: number, dz: number, immediate = false) {
+    this.manual++;
     this.goal.x += dx;
     this.goal.z += dz;
     this.clamp();
@@ -79,15 +86,18 @@ export class CameraRig {
   }
 
   zoom(factor: number) {
+    this.manual++;
     this.goalDist = THREE.MathUtils.clamp(this.goalDist * factor, this.minDist, this.maxDist);
   }
 
   rotate(d: number) {
+    this.manual++;
     this.goalYaw += d;
   }
 
   /** Inclina (positivo sobe para a vista de mapa). O ajuste fica preso à faixa em toda distância. */
   incline(d: number) {
+    this.manual++;
     this.goalTilt = this.clampTilt(this.goalTilt + d);
   }
 

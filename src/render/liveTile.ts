@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { TileDef } from '../core/tiles';
 import { foamGeometry, sheetGeometry } from './falls';
+import { groundGeometry } from './groundMesh';
 import { instGeometry, setInstColor, type Lib } from './lib';
 import { decoMatrix, type Deco, type TileBuild } from './tileBuilder';
 
@@ -27,10 +28,8 @@ export class LiveTile {
     shadows = true,
   ) {
     this.group.add(this.inner);
-    this.groundGeo = new THREE.BufferGeometry();
-    this.groundGeo.setAttribute('position', new THREE.BufferAttribute(build.pos, 3));
-    this.groundGeo.setAttribute('color', new THREE.BufferAttribute(build.col, 3));
-    this.groundGeo.setAttribute('splat', new THREE.BufferAttribute(build.splat, 4));
+    // O mesmo formato dos blocos do mapa (soldado, cor e pesos em 16 bits): um programa só para o material do chão.
+    this.groundGeo = groundGeometry(build);
     const ground = new THREE.Mesh(this.groundGeo, lib.ground);
     ground.castShadow = shadows;
     ground.receiveShadow = true;

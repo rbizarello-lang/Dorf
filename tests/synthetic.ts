@@ -9,7 +9,7 @@ import { mulberry32 } from '../src/core/rng';
 import { timelineSvg, type TurnNote } from '../src/ui/minimap';
 import { monumentsDue } from '../src/ui/progress';
 import { DAILY_RULES, dailyDate, dailyRule, dailySeed, modeRules, MODES } from '../src/core/modes';
-import { shareLine, shareUrl, terrainPoints } from '../src/core/share';
+import { gameUrl, shareLine, shareText, shareUrl, terrainPoints } from '../src/core/share';
 import { tileProfile } from '../src/core/relief';
 import { isSpring } from '../src/core/water';
 import { smearComp } from '../src/core/terra';
@@ -262,7 +262,7 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
     g.rot = rot;
     return g.place(q, r)?.points ?? null;
   };
-  let moments = 0, wrongTop = 0, wrongPts = 0, unstable = 0, mutated = 0;
+  let moments = 0, wrongTop = 0, wrongPts = 0, unstable = 0, mutated = 0, sliced = 0;
   for (const seed of [3, 11, 29, 47]) {
     const g = new Game(seed, rules);
     const hist: Mv[] = [];
@@ -274,6 +274,16 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
         const top = g.rankMoves(3);
         if (JSON.stringify([g.board.score, g.stack, g.rot, g.board.list.length]) !== before) mutated++;
         if (JSON.stringify(g.rankMoves(3)) !== JSON.stringify(top)) unstable++;
+        // Em fatias (O9): uma casa por vez, com prévias no meio (o que o jogo faz entre dois quadros), dá a mesma lista.
+        const job = g.rankMovesJob(3);
+        let steps = 0;
+        while (!job.step(1)) {
+          steps++;
+          if (job.moves.length) sliced++;
+          g.preview(0, 0);
+        }
+        if (steps !== Math.max(0, g.board.frontier.size - 1) || JSON.stringify(job.moves) !== JSON.stringify(top)) sliced++;
+        if (JSON.stringify([g.board.score, g.stack, g.rot, g.board.list.length]) !== before) mutated++;
         let best = -Infinity;
         for (const k of g.board.frontier) {
           const [q, r] = unkey(k);
@@ -307,6 +317,7 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
   ok(wrongTop === 0, 'a 1ª sugestão tem a maior pontuação de todas as casas e giros, em ordem e sem casa repetida');
   ok(wrongPts === 0, 'os pontos de cada sugestão são os que place() paga');
   ok(unstable === 0 && mutated === 0, 'determinística e sem efeito colateral');
+  ok(sliced === 0, 'em fatias (rankMovesJob), uma casa por chamada, dá a mesma lista e só no fim');
 }
 
 // ---- 11) Desafio do dia: regra do dia e texto de compartilhar
@@ -333,7 +344,11 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
   ok(shareLine(20261014, 1240, [T.Forest, T.Field, T.Village]) === 'Retalhos 14/10 · 1.240 · 🌲🌾🏘', 'texto fixo: Retalhos 14/10 · 1.240 · 🌲🌾🏘');
   ok(shareLine(20260105, 999, [T.Grass, T.Water, T.Rail, T.Forest]) === 'Retalhos 05/01 · 999 · 🌿🌊🚂', 'só três emojis e dia com zero à esquerda');
   ok(shareLine(20261014, 1234567, []) === 'Retalhos 14/10 · 1.234.567', 'sem terrenos não sobra separador');
+  ok(shareText(20261014, 1240, [T.Forest], 'Rios valorizados') === 'Retalhos 14/10 · 1.240 · 🌲\nRegra: Rios valorizados', 'texto de compartilhar: resultado e regra do dia');
+  ok(shareText(20261014, 1240, [T.Forest], 'Rios valorizados', true) === 'Retalhos 14/10 · 1.240 · 🌲\nRegra: Rios valorizados · 💡 com "Onde encaixa"', 'quem usou o "Onde encaixa" leva a marca no texto');
   ok(shareUrl('https://x.test/Dorf/', 20261014) === 'https://x.test/Dorf/?mode=diario&seed=20261014', 'link com modo e semente');
+  ok(gameUrl('https://x.test/Dorf/', { mode: 'zen', theme: 'egito', seed: 42 }) === 'https://x.test/Dorf/?mode=zen&theme=egito&seed=42', 'link da partida: modo, tema e semente');
+  ok(gameUrl('https://x.test/Dorf/', { mode: 'entrepostos', theme: 'holanda', seed: 7, layout: 'forquilha', freight: 'madeira' }) === 'https://x.test/Dorf/?mode=entrepostos&theme=holanda&seed=7&layout=forquilha&freight=madeira', 'link do Entrepostos leva a carta e o frete');
   const b = new Board({ ...DEFAULT_RULES, matchBonus: { [T.Forest]: 3 } });
   b.placeRaw(0, 0, land(T.Forest), 0);
   b.placeRaw(1, 0, land(T.Forest), 0);
