@@ -998,10 +998,10 @@ export class Life {
     return m ? { x: m.x, z: m.z } : null;
   }
 
-  /** Posição de um barco andando, ou null (capturas das esteiras). */
-  boatPos(): { x: number; z: number } | null {
-    const m = this.movers.find((m) => m.boat && m.wait <= 0);
-    return m ? { x: m.x, z: m.z } : null;
+  /** Posição de um barco andando, ou null (capturas das esteiras). Com `i`, o i-ésimo barco, parado ou não, e a casa dele. */
+  boatPos(i = -1): { x: number; z: number; q?: number; r?: number; t?: number } | null {
+    const m = i < 0 ? this.movers.find((m) => m.boat && m.wait <= 0) : this.movers.filter((m) => m.boat)[i];
+    return m ? { x: m.x, z: m.z, q: m.tile.q, r: m.tile.r, t: m.t } : null;
   }
 
   /** Centro do i-ésimo cardume, ou o i-ésimo barco ancorado no cais (`pier`), ou null (capturas). */
@@ -1031,6 +1031,12 @@ export class Life {
   villagerPos(i: number): { x: number; z: number } | null {
     const v = this.villagers[i];
     return v ? { x: v.x, z: v.z } : null;
+  }
+
+  /** Posição do primeiro pássaro do i-ésimo bando, com a altura do voo, ou null (capturas: `window.__bando`). */
+  flockPos(i: number): { x: number; y: number; z: number } | null {
+    const f = this.flocks[i];
+    return f ? { x: f.cx + Math.cos(f.ang) * f.r, y: f.h, z: f.cz + Math.sin(f.ang) * f.r } : null;
   }
 
   /** Esteiras para o shader da água: os barcos andando mais perto de (x, z). */
