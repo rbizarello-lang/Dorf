@@ -26,8 +26,11 @@ export const oriental: Theme = {
   hemiGround: '#7c8a78',
   hemiIntensity: 1.38,
   // O chão verde fica: a cerejeira rosa contra um chão rosa (o Sakura) e o telhado cinza-esverdeado
-  // contra um chão jade (o Song) apertavam o ΔE de tests/legibility.ts. A vila é o tom escuro do Edo.
-  ground: ['#8fae78', '#4f7a5c', '#7aa88a', '#8f8474', '#9fb8a8', '#c4b48e'],
+  // contra um chão jade (o Song) apertavam o ΔE de tests/legibility.ts. A vila é terra batida clara
+  // (masa-do, saibro de granito): a mancha mais clara da ilha, com o telhado escuro por cima, como tinta
+  // sobre papel (item 2.1 da rodada 2 do visual; era '#8f8474', L* 56, a mais escura de todas).
+  ground: ['#8fae78', '#4f7a5c', '#7aa88a', '#cdc2a8', '#9fb8a8', '#c4b48e'],
+  groundBefore: ['#8fae78', '#4f7a5c', '#7aa88a', '#8f8474', '#9fb8a8', '#c4b48e'],
   side: '#6f5d4c',
   sideDark: '#3c2f27',
   water: '#5aa5ad',
@@ -49,18 +52,19 @@ export const oriental: Theme = {
   ],
   trunk: '#4e3a30',
   treesPerSector: [4, 7],
+  // Telhado de uma cor só: a telha cinza-azulada (ibushi) domina, e o cinabre fica na casa de pátio e na casa de chá.
   houses: [
     // Machiya (Edo): sobrado de madeira escura com reboco claro nas frestas.
-    { weight: 0.35, body: 'tall', roof: 'hip', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#53402f', '#8a6a50', '#a88a68'], roofs: ['#4a505a', '#3f454f', '#565c66', '#6a6f78', '#5a6a60', '#7a4a3a', '#2f343c'], trim: '#e2d8c2' },
+    { weight: 0.35, body: 'tall', roof: 'hip', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#53402f', '#8a6a50', '#a88a68'], roofs: ['#4a5468', '#3e4a5c', '#55607a', '#5e6678', '#46536a', '#2f3848'], trim: '#e2d8c2' },
     // Casa de pátio (Song): gesso claro, beiral curvo e viga cinabre.
-    { weight: 0.3, body: 'cottage', roof: 'pagoda', walls: ['#f1ead8', '#e6ddc6', '#efe6d2', '#6e5640', '#8a6a50', '#f6f0e2'], roofs: ['#3e4a5c', '#2f3d4f', '#5a3a3a', '#46536a', '#4b5d5a', '#8a5a4a', '#a85a4a'], trim: '#6b4530' },
+    { weight: 0.3, body: 'cottage', roof: 'pagoda', walls: ['#f1ead8', '#e6ddc6', '#efe6d2', '#6e5640', '#8a6a50', '#f6f0e2'], roofs: ['#3e4a5c', '#2f3d4f', '#3e4c64', '#46536a', '#4a5468', '#a85a4a'], trim: '#6b4530' },
     // Nagaya: fileira comprida de madeira.
-    { weight: 0.15, body: 'long', roof: 'hip', walls: ['#6a5240', '#5b4535', '#7a6048', '#a88a68', '#e0d4ba'], roofs: ['#4a505a', '#565c66', '#7a4a3a', '#5a6a60', '#2f343c'], trim: '#d8ceb6' },
+    { weight: 0.15, body: 'long', roof: 'hip', walls: ['#6a5240', '#5b4535', '#7a6048', '#a88a68', '#e0d4ba'], roofs: ['#4a5468', '#55607a', '#3e4a5c', '#46536a', '#2f3848'], trim: '#d8ceb6' },
     // Casa de chá: sobrado claro de beiral curvo e moldura vermelha.
-    { weight: 0.1, body: 'tall', roof: 'pagoda', walls: ['#efe4cc', '#fbf6ea', '#b89a74', '#f6f0e2'], roofs: ['#4f5f5c', '#3e4a5c', '#8a4a3a', '#2f343c'], trim: '#a8482f' },
+    { weight: 0.1, body: 'tall', roof: 'pagoda', walls: ['#efe4cc', '#fbf6ea', '#b89a74', '#f6f0e2'], roofs: ['#46536a', '#3e4a5c', '#8a4a3a', '#2f3848'], trim: '#a8482f' },
     // Kura (depósito caiado) e a cumeeira cruzada.
-    { weight: 0.08, body: 'annex', roof: 'pagoda', walls: ['#f3ede2', '#e6dccb', '#efe4d3', '#7a5a40', '#8a6a4a'], roofs: ['#3e4a5c', '#2f3d4f', '#46536a', '#4b5d5a', '#2f343c'], trim: '#5a3a2e', minor: true },
-    { weight: 0.06, body: 'cottage', roof: 'cross', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#8a6a50', '#a88a68'], roofs: ['#4a505a', '#3f454f', '#565c66', '#5a6a60', '#2f343c'], trim: '#e2d8c2', minor: true },
+    { weight: 0.08, body: 'annex', roof: 'pagoda', walls: ['#f3ede2', '#e6dccb', '#efe4d3', '#7a5a40', '#8a6a4a'], roofs: ['#3e4a5c', '#2f3d4f', '#46536a', '#3e4c64', '#2f3848'], trim: '#5a3a2e', minor: true },
+    { weight: 0.06, body: 'cottage', roof: 'cross', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#8a6a50', '#a88a68'], roofs: ['#4a5468', '#3e4a5c', '#55607a', '#46536a', '#2f3848'], trim: '#e2d8c2', minor: true },
   ],
   landmark: 'pagoda',
   landmarkChance: 0.13,

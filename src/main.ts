@@ -27,6 +27,7 @@ import { autoStartTier, gpuName } from './render/gpuTier';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
+import { setForestBase, setYardBase } from './render/tileBuilder';
 import { migrateBests } from './themes/legacy';
 import { THEMES, themeById, type Theme } from './themes/themes';
 import { applyModelos } from './themes/modelos';
@@ -172,6 +173,12 @@ const world = await createWorld();
 world.hillsOn = params.get('encostas') !== '0';
 // `?relevo=base` (ou `#relevo=base`) volta às Encostas de antes da D59 (almofada por peça, platôs com paredão): capturas antes e depois.
 world.reliefSoft = params.get('relevo') !== 'base';
+// `?mata=base`: a mata de antes do item 2.3 da rodada 2 (chão claro, copas menores), para capturas antes e depois.
+setForestBase(params.get('mata') === 'base');
+// `?vila=base`: a vila sem os quintais e as muretas do item 3.1 da rodada 2, para capturas antes e depois.
+setYardBase(params.get('vila') === 'base');
+// `?chao=base`: o chão dos temas de antes da onda 2 (vila como foco de valor, `Theme.groundBefore`); os telhados ficam os novos.
+if (params.get('chao') === 'base') for (const th of THEMES) if (th.groundBefore) th.ground = th.groundBefore;
 {
   const luz = params.get('luz');
   if (luz && Object.hasOwn(LUZ, luz)) world.luzPreset = luz as Luz;
@@ -3397,11 +3404,13 @@ function start(data: unknown) {
   return { x: f.x, z: f.z, drop: f.drop, w: f.w };
 };
 // Centraliza a câmera na casa (q, r).
-(window as unknown as { __goto: (q: number, r: number, zoom?: number) => void }).__goto = (q, r, zoom) => {
+// `dx`, `dz` deslocam o alvo dentro da casa (em unidades do mundo) e `yaw` gira a câmera: capturas de um canto ou de uma borda.
+(window as unknown as { __goto: (q: number, r: number, zoom?: number, dx?: number, dz?: number, yaw?: number) => void }).__goto = (q, r, zoom, dx = 0, dz = 0, yaw) => {
   const { x, z } = hexToWorld(q, r);
-  world.rig.goal.set(x, 0, z);
-  world.rig.target.set(x, 0, z);
+  world.rig.goal.set(x + dx, 0, z + dz);
+  world.rig.target.set(x + dx, 0, z + dz);
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+  if (yaw !== undefined && Number.isFinite(yaw)) world.rig.yaw = world.rig.goalYaw = yaw;
 };
 // Relevo: as peças assentadas com o nível da casa e as bordas (conferir onde há vila em platô, rio entre níveis etc.).
 (window as unknown as { __tiles: () => { q: number; r: number; level: number; edges: number[] }[] }).__tiles = () =>
@@ -3434,6 +3443,23 @@ function start(data: unknown) {
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   if (stage !== undefined) world.syncWonder({ wonder: { tile: w.tile, stage }, rules: game.rules } as typeof game.board, false);
   return true;
+};
+(window as unknown as { __morador: (i?: number, zoom?: number) => boolean }).__morador = (i = 0, zoom) => {
+  const f = world.life.villagerPos(i);
+  if (!f) return false;
+  world.rig.goal.set(f.x, 0, f.z);
+  world.rig.target.set(f.x, 0, f.z);
+  if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+  return true;
+};
+// Centraliza a câmera embaixo do i-ésimo bando de pássaros do céu (eles voam a ~1,5 a 2,3 acima do chão).
+(window as unknown as { __bando: (i?: number, zoom?: number) => { x: number; y: number; z: number } | null }).__bando = (i = 0, zoom) => {
+  const f = world.life.flockPos(i);
+  if (!f) return null;
+  world.rig.goal.set(f.x, 0, f.z);
+  world.rig.target.set(f.x, 0, f.z);
+  if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+  return f;
 };
 (window as unknown as { __folk: (i?: number, zoom?: number) => boolean }).__folk = (i = 0, zoom) => {
   const f = world.life.workerPos(i);
@@ -3516,8 +3542,8 @@ function start(data: unknown) {
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return true;
 };
-(window as unknown as { __boat: (zoom?: number) => boolean }).__boat = (zoom) => {
-  const b = world.life.boatPos();
+(window as unknown as { __boat: (zoom?: number, i?: number) => boolean }).__boat = (zoom, i = -1) => {
+  const b = world.life.boatPos(i);
   if (!b) return false;
   world.rig.goal.set(b.x, 0, b.z);
   world.rig.target.set(b.x, 0, b.z);
@@ -3585,6 +3611,13 @@ sceneHooks.__nbPreview = () => world.nbInfo;
 sceneHooks.__pending = () => world.pending();
 sceneHooks.__land = () => world.seekDrops(5);
 sceneHooks.__rebuildScene = () => world.rebuild(game.board);
+// Depuração: a geometria da peça (q, r) como o mundo a monta (chão, decalques e decorações), para comparar com o `buildTile` em Node.
+sceneHooks.__tileGeo = (q: number, r: number) => {
+  const p = game.board.get(q, r);
+  if (!p) return null;
+  const tb = (world as unknown as { buildPlaced: (p: unknown) => { pos: Float32Array; col: Float32Array; groundEnd: number; water: Float32Array; decos: { key: string; x: number; y: number; z: number }[] } }).buildPlaced(p);
+  return { rot: p.rot, edges: [...p.def.edges], seed: p.def.seed, pos: [...tb.pos], col: [...tb.col], groundEnd: tb.groundEnd, water: [...tb.water], decos: tb.decos.map((d) => [d.key, d.x, d.y, d.z]) };
+};
 sceneHooks.__replayScene = () => newGame(game.seed, moves.map((m) => [...m] as MoveRec), game.board.score, undone, game.specials);
 sceneHooks.__undoMove = () => undo();
 sceneHooks.__setViva = (on: boolean) => world.setViva(on, game.board);

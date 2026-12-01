@@ -33,10 +33,24 @@ export class HillSurface {
           // O rio tem 12 subdivisões, a terra tem 6. A boca do leito continua na malha fina: os nós ímpares da borda interpolam os pares.
           const y = divisions === 12 && a + b === divisions && a % 2 ? (sample(a - 1, b + 1) + sample(a + 1, b - 1)) / 2 : sample(a, b);
           this.values[(side * this.stride + a) * this.stride + b] = y;
-          peak = Math.max(peak, y);
         }
       }
     }
+    // A linha do centro a cada canto é de dois setores, e a função de altura olha o lado (margem, divisa, crista da vizinha): cada setor
+    // dava ao mesmo nó a sua cota e a malha abria uma fresta ao longo da linha (junto ao canto entre uma borda de água e uma seca, via-se
+    // a parede lateral da peça por ela, como uma lasca escura). O nó fica com a média dos dois, e o centro com a dos seis.
+    const at = (side: number, a: number, b: number) => (side * this.stride + a) * this.stride + b;
+    for (let k = 0; k < 6; k++) {
+      const prev = (k + 5) % 6;
+      for (let t = 1; t <= divisions; t++) {
+        const i = at(k, t, 0), j = at(prev, 0, t), y = (this.values[i] + this.values[j]) / 2;
+        this.values[i] = this.values[j] = y;
+      }
+    }
+    let center = 0;
+    for (let k = 0; k < 6; k++) center += this.values[at(k, 0, 0)] / 6;
+    for (let k = 0; k < 6; k++) this.values[at(k, 0, 0)] = center;
+    for (const y of this.values) peak = Math.max(peak, y);
     this.peak = Math.fround(peak);
   }
 
