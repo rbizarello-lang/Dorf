@@ -13,6 +13,12 @@ export const BLESSING_IDS: readonly BlessingId[] = ['lumber', 'mill', 'pasture',
 export const BLESSING = {
   /** Pontos a mais por interação do tipo da carta (serraria, moinho, pasto, colmeias). */
   synergy: 5,
+  /**
+   * Produção a mais por interação do tipo da carta (as construções produzem, `Rules.synergyTilesEvery`): com a carta, cada
+   * construção do tipo conta por 3. Só os +5 pontos faziam destas quatro a metade fraca do baralho (quem as preferia perdia
+   * 8% a 9% do placar; quem preferia as outras ganhava 10% a 15%). Com 4 a partida de quem conta peças não acaba.
+   */
+  produce: 2,
   /** Agrimensores: pontos a mais por encaixe perfeito. */
   perfect: 10,
   /** Mestres de obras: peças a mais por peça cercada. */
@@ -22,7 +28,7 @@ export const BLESSING = {
   /** Cartógrafos: jogadas com as próximas peças à vista, e peças a mais por sítio descoberto. */
   lookout: 10,
   site: 1,
-} as const;
+};
 
 /** Cartas que somam pontos a uma interação. */
 export const SYN_BLESSING: Record<SynKind, BlessingId> = { lumber: 'lumber', mill: 'mill', pasture: 'pasture', apiary: 'apiary' };

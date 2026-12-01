@@ -45,7 +45,7 @@ export function questShort(q: Quest, theme: Pick<Theme, 'terrainNames' | 'synerg
   const name = theme.terrainNames[q.terrain];
   if (q.kind === 'close') return `Fechar ${name}: ${q.open === 1 ? 'falta 1' : `faltam ${q.open ?? 0}`}`;
   const count = `${Math.min(q.progress, q.target)}/${q.target}`;
-  if (q.kind === 'perfect') return `Encaixes perfeitos ${count}`;
+  if (q.kind === 'perfect') return `${q.min ? `Perfeitos com ${q.min}+ vizinhas` : 'Encaixes perfeitos'} ${count}`;
   if (q.kind === 'synergy') return `${theme.synergy[q.syn!]} ${count}`;
   return `${name} ${groupCount(q)}`;
 }
