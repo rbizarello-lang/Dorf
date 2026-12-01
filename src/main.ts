@@ -23,6 +23,7 @@ import { groundMap } from './render/groundMap';
 import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from './render/framePacing';
 import { readGpuInfo } from './render/gpu';
 import { autoStartTier, gpuName } from './render/gpuTier';
+import { A as FOG } from './render/atmosphere';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
@@ -90,7 +91,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -2706,6 +2707,12 @@ function start(data: unknown) {
     P.sharpness.value = SHARP_BASE;
     P.crisp.value = 0;
   }
+  // `?lajes=base` (ou `#lajes=base`): as casas vazias com a laje cheia de antes, em vez do contorno em repouso (antes e depois com o mesmo build).
+  if (params.get('lajes') === 'base') world.slotsRest = false;
+  // `?nevoa=base` (ou `#nevoa=base`): a névoa rasteira de antes, que cobria o mar e a ilha no amanhecer e no entardecer.
+  if (params.get('nevoa') === 'base') FOG.mistBanks.value = 0;
+  // `?brilho=base` (ou `#brilho=base`): o brilho do sol no mar sem o teto pela variação da normal no pixel.
+  if (params.get('brilho') === 'base') world.seaGlintCap = false;
   if (params.has('calcada')) U.pave.value = 1;
   (window as unknown as { __pools: () => unknown }).__pools = () => world.poolReport();
   // Tempo de GPU por quadro e por passe (`?gpu` ou `?bench`): `__gpu()` devolve o acumulado desde a última chamada.

@@ -21,7 +21,7 @@ import { createRenderer, type Backend } from './gpu';
 import { Lib, WONDER_PODIUM, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { Life } from './life';
 import { HarborLayer } from './harbors';
-import { CLOUD_TOP, U, makeVoidMaterial, slotAlpha, slotBlob, slotFoot, softShadowFilter } from './materials';
+import { CLOUD_TOP, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter } from './materials';
 import { A, fogNode } from './atmosphere';
 import { CL, makeCloudMesh } from './clouds';
 import { seaMap } from './seaMap';
@@ -959,6 +959,16 @@ export class World {
   private slots: THREE.InstancedMesh;
   private slotMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.55, depthWrite: false, fog: false });
   private slotCount = 0;
+  /** Para onde vai a força da laje cheia em volta do fantasma (`slotFocus.z`): 1 com o fantasma à vista, 0 em repouso. */
+  private slotNearGoal = 0;
+  /** Brilho do sol no mar com teto (padrão); `false` volta ao de antes (`?brilho=base`). */
+  set seaGlintCap(on: boolean) {
+    this.voidU.glint.value = on ? 1 : 0;
+  }
+  /** Casas vazias em repouso só com contorno (padrão); `false` volta à laje cheia de antes (`?lajes=base`). */
+  set slotsRest(on: boolean) {
+    slotRest.value = on ? 1 : 0;
+  }
   /** Contorno tracejado dourado nas casas onde a peça da vez aproveita a influência de construções. */
   private infl: THREE.InstancedMesh;
   private inflMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.95, depthWrite: false, fog: false });
@@ -998,7 +1008,8 @@ export class World {
     this.slots.geometry.dispose();
     // Mancha: um disco largo que esmaece (os vizinhos se fundem); sem o fluido, o hexágono de sempre.
     this.slots.geometry = on ? new THREE.CircleGeometry(1.12, 40).rotateX(-Math.PI / 2) : new THREE.CircleGeometry(0.9, 6).rotateX(-Math.PI / 2);
-    this.slotMat.opacityNode = on ? slotBlob() : null;
+    this.slotMat.opacityNode = on ? slotBlob() : slotHex();
+    slotAlpha.value = this.slotMat.opacity * (on ? 1.15 : 1);
     this.slotMat.needsUpdate = true;
     this.infl.geometry.dispose();
     this.infl.geometry = dashGeometry(on);
@@ -1161,6 +1172,7 @@ export class World {
 
     const hex = new THREE.CircleGeometry(0.9, 6).rotateX(-Math.PI / 2);
     this.slotMat.colorNode = slotFoot();
+    this.slotMat.opacityNode = slotHex();
     this.slots = new THREE.InstancedMesh(hex, this.slotMat, 512);
     this.slots.count = 0;
     this.slots.frustumCulled = false;
@@ -1424,7 +1436,8 @@ export class World {
     const over = this.voidU.sea.value ? 0.4 : 1;
     this.slotMat.opacity = (0.55 - s.night * 0.2) * (over + ((sand ? 0.35 : Math.max(over, 0.7)) - over) * s.night);
     // Em mancha (Terra contínua) o centro do disco ficava quase opaco (0,55 × 1,8) e lia como algodão: agora mais fraco e tingido pelo entorno.
-    slotAlpha.value = this.slotMat.opacity * 1.15;
+    // No hexágono `slotAlpha` é a própria opacidade do material (`slotHex` desenha o contorno e o preenchimento a partir dela).
+    slotAlpha.value = this.slotMat.opacity * (this.fluid ? 1.15 : 1);
     this.inflMat.color.set('#e0981c');
     this.sun.color.copy(s.sun);
     this.sun.intensity = s.sunI * (s.key ?? 1);
@@ -2799,6 +2812,7 @@ export class World {
     const { x, z } = hexToWorld(p.q, p.r);
     live.group.position.set(x, y0, z);
     this.hoverRing.visible = false;
+    this.slotNearGoal = 0;
     for (const m of this.markers) m.visible = false;
     this.drops.push({ live, placed: p, t: 0, y0, ly, landed: false, hold: live.has(BUILDS) ? SCAFFOLD_DOWN + 0.3 : 0.55, cleared: false, sig: hillSig, vsig: this.vivaSig(p.def, p), widths });
   }
@@ -3095,6 +3109,10 @@ export class World {
     this.hoverRing.visible = true;
     const hf = this.fl(x, z);
     this.hoverRing.position.set(hf.x, -0.1 + ly, hf.z);
+    // A laje cheia das casas vazias acompanha o fantasma (`slotHex`); a força sobe e desce na `tick`.
+    slotFocus.value.x = hf.x;
+    slotFocus.value.y = hf.z;
+    this.slotNearGoal = 1;
     this.hoverMat.color.set(check.valid ? '#ffffff' : '#ff5a4f');
     for (let i = 0; i < 6; i++) {
       const m = this.markers[i];
@@ -3382,6 +3400,7 @@ export class World {
     this.setTerraView(null);
     if (this.ghost) this.ghost.group.visible = false;
     this.hoverRing.visible = false;
+    this.slotNearGoal = 0;
     for (const m of this.markers) m.visible = false;
   }
 
@@ -3949,6 +3968,7 @@ export class World {
     this.stepWeather(dt);
     this.stepSky(realDt);
     this.voidU.radius.value += (this.voidGoal - this.voidU.radius.value) * Math.min(1, realDt / 1.2);
+    slotFocus.value.z += (this.slotNearGoal - slotFocus.value.z) * (1 - Math.exp(-realDt * 9));
     this.rig.snap = this.reducedMotion;
     this.rig.update(realDt);
     // Relevo: a câmera olha à altura da casa sob o alvo, sem pular entre níveis.

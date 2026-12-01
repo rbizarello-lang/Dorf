@@ -109,12 +109,14 @@ A ordem é valor visual por esforço, respeitando o que depende de quê. Nenhum 
 
 ### Onda 1: imagem limpa (esforço baixo)
 
-| # | O quê | Por quê | Esforço | Depende de |
-| --- | --- | --- | --- | --- |
-| 1.1 | Nitidez da Alta e do Ultra: RCAS de 0,4 para 0,15 e desfoque de miniatura contido nas duas metades | Ilha 26% mais nítida; o alto da ilha 2,4 vezes | feito nesta rodada | nada |
-| 1.2 | Lajes das casas vazias em repouso só com contorno fino; o preenchimento aparece perto do ponteiro | À noite e no papel ainda são o elemento mais claro da tela | baixo | 0.3 |
-| 1.3 | Nuvens do amanhecer e do entardecer: metade da cobertura e nenhuma sobre a ilha | As duas horas mais fracas do jogo | baixo | nada |
-| 1.4 | Brilho do sol no mar com teto por distância | Granulado em meio mar no Inverno | baixo | 0.4 |
+| # | O quê | Por quê | Estado |
+| --- | --- | --- | --- |
+| 1.1 | Nitidez da Alta e do Ultra: RCAS de 0,4 para 0,15 e desfoque de miniatura contido nas duas metades | Ilha 26% mais nítida; o alto da ilha 2,4 vezes | na `main` desde 01/12 (`bf016ae`) |
+| 1.2 | Lajes das casas vazias em repouso só com contorno fino; o preenchimento aparece em volta do fantasma | À noite e no papel eram o elemento mais claro da tela | feito, PR da onda 1 (`?lajes=base` volta) |
+| 1.3 | Névoa rasteira do amanhecer e do entardecer em bancos soltos e quase nada sobre a ilha | As duas horas mais fracas do jogo. O que cobria o mar era a névoa rasteira, não as nuvens | feito, PR da onda 1 (`?nevoa=base` volta) |
+| 1.4 | Brilho do sol no mar com teto pela variação da normal no pixel | Granulado em meio mar no Inverno | feito, PR da onda 1 (`?brilho=base` volta); falta conferir numa GPU de verdade |
+
+Medidas e pranchas da onda 1 em [ONDA-1.md](ONDA-1.md).
 
 ### Onda 2: cada terreno lê como massa
 

@@ -29,7 +29,14 @@ export const A = {
   /** Densidade da névoa rasteira no chão e espessura da camada. */
   mist: uniform(0),
   mistHeight: uniform(0.14),
+  /**
+   * Névoa rasteira em bancos (visual, rodada 2, item 1.3): 1 = bancos soltos sobre o entorno e quase nada sobre a ilha (padrão);
+   * 0 = a névoa de antes, que no amanhecer e no entardecer cobria o mar inteiro e deixava a ilha atrás de um véu cinza (`?nevoa=base`).
+   */
+  mistBanks: uniform(1),
 };
+/** Quanto da névoa rasteira fica sobre o chão das peças (o resto fica só no entorno, abaixo do chão). */
+const MIST_LAND = 0.22;
 
 /** Altura de escala da bruma: metade do ar some a cada ~2 unidades de subida. */
 const HAZE_H = 3;
@@ -59,7 +66,10 @@ export const fogNode = Fn(() => {
   // Manchas da névoa rasteira, que andam devagar com o vento.
   const drift = U.wind.mul(U.time.mul(0.012));
   const patch = texture(noiseTex, positionWorld.xz.div(9).add(drift).add(vec2(0.37, 0.11))).a;
-  const mist = A.mist.mul(smoothstep(0.35, 0.72, patch).mul(1.6).add(0.15));
+  // Em bancos: só as manchas mais densas do ruído, sem o véu de fundo, e rala acima do pé das peças (a ilha fica limpa).
+  const banks = mix(smoothstep(0.35, 0.72, patch).mul(1.6).add(0.15), smoothstep(0.55, 0.82, patch).mul(1.6).add(0.02), A.mistBanks);
+  const land = mix(float(1), float(MIST_LAND), smoothstep(-0.1, -0.01, positionWorld.y).mul(A.mistBanks));
+  const mist = A.mist.mul(banks).mul(land);
   const tMist: N = exp(EXTINCTION.mul(layer(mist, A.mistHeight, y, dy, dist).negate()));
   const tHaze: N = exp(EXTINCTION.mul(layer(A.hazeDensity, float(HAZE_H), y, dy, dist).negate()));
   const fwd = max(dot(toP.div(dist), U.sunDir), 0);
