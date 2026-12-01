@@ -79,6 +79,15 @@ const HILL_BUDGET_MS = 5;
 const DETAIL: Record<Quality, number> = { cinema: 1.6, ultra: 1.35, high: 1, medium: 0.65, low: 0.4 };
 /** Detalhes vivos: a camada mais alta que cada nível desenha (a Baixa e a Média ficam com menos coisa miúda). */
 const TIER_CAP: Record<Quality, number> = { cinema: 3, ultra: 3, high: 3, medium: 2, low: 1 };
+/**
+ * Detalhes vivos: os enfeites parados vão numa malha por bloco de `PROP_REGION` × `PROP_REGION` casas (não pelo super-bloco dos
+ * lotes, que é o mapa quase todo): de perto a câmera só desenha os blocos à vista. Com 8 um mapa de 300 peças abria 8 malhas
+ * (+7 draw calls com tudo à vista); com 12 são 4 ou 5.
+ */
+const PROP_REGION = 12;
+const propRegion = (q: number, r: number) => `${Math.floor(q / PROP_REGION)},${Math.floor(r / PROP_REGION)}`;
+/** Detalhes vivos: até que distância da câmera os enfeites parados fazem sombra (vezes o alcance do nível). */
+const PROP_SHADE_DIST = 8.5;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
 // Conta os draw calls dos passes de sombra (um por cascata redesenhada): é o que mostra, em
 // `stats().shadowDraws`, que num quadro parado o mapa guardado não é refeito.
@@ -2592,7 +2601,7 @@ export class World {
 
   /**
    * Detalhes vivos: os enfeites parados (`prop:<kit>` e o espantalho) não vão para um lote por kit, e sim para uma malha só por
-   * região (`PropLayer`): o tema tem mais de 20 tipos e cada lote era um draw call. Some de longe (`propsNear`).
+   * bloco de 12×12 casas (`PropLayer`, `propRegion`): o tema tem mais de 20 tipos e cada lote era um draw call. Some de longe (`propsNear`).
    */
   private propLayers = new Map<string, PropLayer>();
   private isProp(key: string) {
@@ -2608,12 +2617,13 @@ export class World {
       decoMatrix(d, tmpM);
       items.push({ key: d.key, geo, m: tmpM.clone().premultiply(m), color: d.color });
     }
-    const id = `${regionOf(p.q)},${regionOf(p.r)}`;
+    const id = propRegion(p.q, p.r);
     let layer = this.propLayers.get(id);
     if (!layer) {
       if (!items.length) return;
       layer = new PropLayer(this.lib.mats.prop, this.staticRoot);
       layer.mesh.visible = this.propsNear;
+      layer.mesh.castShadow = this.propsShade;
       this.propLayers.set(id, layer);
     }
     layer.set(p.key, items);
@@ -2625,6 +2635,16 @@ export class World {
     this.propsNear = on;
     for (const layer of this.propLayers.values()) layer.mesh.visible = on;
   }
+  /**
+   * A sombra dos enfeites só com a câmera bem perto: são miúdos, e a sombra de cada um vira menos de um pixel do mapa de sombra
+   * logo que a câmera abre. Sem ela a malha é desenhada uma vez por quadro, não duas (o pé já leva a oclusão de contato).
+   */
+  private propsShade = true;
+  private setPropsShade(on: boolean) {
+    if (on === this.propsShade) return;
+    this.propsShade = on;
+    for (const layer of this.propLayers.values()) layer.mesh.castShadow = on;
+  }
   /** Enfeites parados e triângulos deles, somados (`window.__tiers`). */
   propStats() {
     let items = 0, tris = 0;
@@ -2633,7 +2653,7 @@ export class World {
       items += st.items;
       tris += st.tris;
     }
-    return { items, tris, layers: this.propLayers.size, near: this.propsNear };
+    return { items, tris, layers: this.propLayers.size, near: this.propsNear, shade: this.propsShade };
   }
 
   private pool(key: string, q: number, r: number) {
@@ -2995,7 +3015,7 @@ export class World {
       }
       // Os enfeites parados da peça, na camada da região (mesma forma dos lotes: kit, matriz e cor).
       const pc = this.board?.tiles.get(key);
-      if (pc) decos.push(...(this.propLayers.get(`${regionOf(pc.q)},${regionOf(pc.r)}`)?.digest(key) ?? []));
+      if (pc) decos.push(...(this.propLayers.get(propRegion(pc.q, pc.r))?.digest(key) ?? []));
       const smoke: string[] = [];
       const ch = this.chimMap.get(key) ?? [];
       for (let i = 0; i < ch.length; i += 4) smoke.push([ch[i], ch[i + 1], ch[i + 2], ch[i + 3]].map(r).join(','));
@@ -4620,6 +4640,7 @@ export class World {
 
     // Enfeites parados: somem junto com a troca das árvores pela versão leve.
     this.setPropsNear(this.rig.dist < treeEdge + (this.propsNear ? 0.4 : -0.4));
+    this.setPropsShade(this.rig.dist < PROP_SHADE_DIST * reach + (this.propsShade ? 0.4 : -0.4));
     // Aldeões só de perto, com o mesmo limiar da metade fina das plantas.
     this.life.folkNear = this.rig.dist < 13 * reach;
     this.life.night = U.night.value;

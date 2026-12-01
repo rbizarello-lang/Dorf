@@ -34,6 +34,8 @@ O que o jogo já tem (`life.ts`): barcos, carroças e trens nas rotas, animais d
 
 **Estado em 01/12:** V.2, V.3, V.4 e a lavadeira e as aves do V.5 estão feitos ([relatório da onda V](ONDA-V.md), mecanismo `Theme.details`). O V.1 e os barcos estão com a thread da onda 2 (PR #151). Faltam a cerca de quintal, a roda-d'água girando e os `details` da Holanda (o tema está com o Astra).
 
+**Segunda rodada da onda V (01/12):** o Roger aprovou o caminho e pediu "o triplo ou mais em elementos, que vão aparecendo e deixando o cenário mais complexo conforme o mapa cresce". Feito: cada peça tem uma camada de 0 a 3 pela vizinhança ocupada, e cada camada acrescenta detalhes (de 10 para até 32 tipos por tema; de 2 para 16 a 19 detalhes por peça entre a fronteira e o miolo), com os enfeites parados numa malha só por região. A cerca de quintal entrou. [Relatório](ONDA-V2.md).
+
 Regras para o detalhe não virar ruído: cada um em pool instanciado (um draw call por kit, onde aparece), de perto inteiro e de longe só o movimento ou nada (a mesma faixa de distância das plantas finas), cores do tema, e o orçamento de sempre (no máximo cerca de 10% de triângulos e draw calls a mais, medido com 300 peças). Tudo pelo `dt` do mundo, para sair igual na foto e no vídeo.
 
 ## Diagnóstico

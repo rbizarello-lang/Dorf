@@ -21,7 +21,7 @@ interface Seg {
   cap: number;
   count: number;
   /** Um registro por enfeite, para as conferências de cena e os ganchos de captura. */
-  items: { key: string; x: number; z: number; fp: string }[];
+  items: { key: string; x: number; z: number; y0: number; y1: number; fp: string }[];
 }
 
 const v = new THREE.Vector3();
@@ -31,6 +31,25 @@ const r3 = (x: number) => (Math.round(x * 1000) / 1000 || 0).toFixed(3);
 /** Escurece o pé de cada enfeite (oclusão de contato): de `FOOT_AO` no chão a 1 a `FOOT_H` de altura, na escala do kit. */
 const FOOT_AO = 0.7;
 const FOOT_H = 0.022;
+
+/**
+ * Os triângulos de um kit que entram na malha: os de face virada para baixo ficam de fora (o fundo das caixas pousadas no chão, o
+ * avesso dos tampos). A câmera fica sempre acima dos enfeites, então nunca os vê, e são 1 em cada 6 triângulos de um kit de caixas.
+ */
+const keptCache = new WeakMap<THREE.BufferGeometry, Uint32Array>();
+function keptOf(g: THREE.BufferGeometry): Uint32Array {
+  let k = keptCache.get(g);
+  if (k) return k;
+  const idx = g.index, P = g.getAttribute('position'), N = g.getAttribute('normal');
+  const n = idx ? idx.count : P.count, out: number[] = [];
+  for (let t = 0; t + 2 < n; t += 3) {
+    const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2;
+    if (N && N.getY(a) < -0.95 && N.getY(b) < -0.95 && N.getY(c) < -0.95) continue;
+    out.push(a, b, c);
+  }
+  keptCache.set(g, (k = Uint32Array.from(out)));
+  return k;
+}
 
 export class PropLayer {
   mesh: THREE.Mesh;
@@ -112,7 +131,7 @@ export class PropLayer {
   /** Põe (ou troca) os enfeites da peça `owner`. Lista vazia = a peça fica sem nenhum. */
   set(owner: number, items: PropItem[]) {
     let need = 0;
-    for (const it of items) need += it.geo.index ? it.geo.index.count : it.geo.getAttribute('position').count;
+    for (const it of items) need += keptOf(it.geo).length;
     let seg = this.segs.get(owner);
     if (!seg && !need) return;
     if (seg && need > seg.cap) {
@@ -143,19 +162,22 @@ export class PropLayer {
     let o = seg.start;
     seg.items = [];
     for (const it of items) {
-      const g = it.geo, idx = g.index, e = it.m.elements;
+      const g = it.geo, keep = keptOf(g), e = it.m.elements;
       const P = g.getAttribute('position'), N = g.getAttribute('normal'), C = g.getAttribute('color'), T = g.getAttribute('tint'), G = g.getAttribute('glow');
-      const count = idx ? idx.count : P.count;
+      const count = keep.length;
       // Escala vertical do kit na peça, para a oclusão de contato valer na medida do kit.
       const sy = Math.hypot(e[4], e[5], e[6]) || 1;
       n3.setFromMatrix4(it.m);
+      let lo = e[13], hi = e[13];
       for (let k = 0; k < count; k++, o++) {
-        const i = idx ? idx.getX(k) : k;
+        const i = keep[k];
         const y0 = P.getY(i);
         v.set(P.getX(i), y0, P.getZ(i)).applyMatrix4(it.m);
         this.pos[o * 3] = v.x;
         this.pos[o * 3 + 1] = v.y;
         this.pos[o * 3 + 2] = v.z;
+        if (v.y < lo) lo = v.y;
+        if (v.y > hi) hi = v.y;
         if (N) v.set(N.getX(i), N.getY(i), N.getZ(i)).applyMatrix3(n3).normalize();
         else v.set(0, 1, 0);
         this.nor[o * 3] = v.x;
@@ -171,7 +193,7 @@ export class PropLayer {
         this.ic[o * 3 + 1] = it.color.g;
         this.ic[o * 3 + 2] = it.color.b;
       }
-      seg.items.push({ key: it.key, x: e[12], z: e[14], fp: [e[0], e[2], e[5], e[10], e[12], e[13], e[14]].map(r3).join(',') + '#' + [it.color.r, it.color.g, it.color.b].map(r3).join(',') });
+      seg.items.push({ key: it.key, x: e[12], z: e[14], y0: lo, y1: hi, fp: [e[0], e[2], e[5], e[10], e[12], e[13], e[14]].map(r3).join(',') + '#' + [it.color.r, it.color.g, it.color.b].map(r3).join(',') });
     }
     // O resto da faixa (a peça tinha mais coisa antes, ou a folga) fica sem área.
     const end = seg.start + Math.max(seg.count, need);
@@ -204,12 +226,15 @@ export class PropLayer {
     this.boundsDirty = false;
     // A esfera cobre o que os enfeites ocupam (as faixas vazias ficam na origem e não contam).
     const box = new THREE.Box3();
-    for (const s of this.segs.values()) for (const it of s.items) box.expandByPoint(v.set(it.x, 0, it.z));
+    for (const s of this.segs.values()) for (const it of s.items) {
+      box.expandByPoint(v.set(it.x, it.y0, it.z));
+      box.expandByPoint(v.set(it.x, it.y1, it.z));
+    }
     if (box.isEmpty()) return;
     const sphere = (g.boundingSphere ??= new THREE.Sphere());
     box.getBoundingSphere(sphere);
-    // Folga para a altura das peças em platô e o tamanho do próprio enfeite.
-    sphere.radius += 2;
+    // Folga para o tamanho do próprio enfeite em volta do ponto em que ele está.
+    sphere.radius += 0.35;
   }
 
   /** O que a peça tem na camada, em forma comparável (kit, matriz e cor arredondadas): a conferência de cena. */
