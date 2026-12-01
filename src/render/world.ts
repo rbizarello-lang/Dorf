@@ -29,7 +29,7 @@ import { bayMouth } from './bay';
 import { riverMap } from './riverMap';
 import { makeAuroraDome } from './aurora';
 import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
-import { GROUND_COLOR_RANGE, groundAttr16, groundClip, packGround, weldGround, type Weld } from './groundMesh';
+import { GROUND_COLOR_RANGE, groundAttr16, groundClip, packGround, tulipAlpha, weldGround, type Weld } from './groundMesh';
 import { LandTrace, type TraceWorld } from './landTrace';
 import { P, buildPost, type Post, type Quality } from './post';
 import { SkyEnv } from './sky';
@@ -426,6 +426,15 @@ class Chunk {
       geo.setIndex(new THREE.BufferAttribute(ix, 1));
     }
     return true;
+  }
+
+  /** Troca só a floração das tulipas (o alfa da cor) do chão de uma peça: o estágio da Paisagem viva mudou e a forma não. */
+  setTulipStage(slot: GroundSlot, stage: number) {
+    const a = tulipAlpha(stage);
+    for (let k = slot.vStart; k < slot.vStart + slot.vCount; k++) this.gCol[k * 4 + 3] = a;
+    const attr = this.ground.geometry.getAttribute('color') as THREE.BufferAttribute;
+    attr.addUpdateRange(slot.vStart * 4, slot.vCount * 4);
+    attr.needsUpdate = true;
   }
 
   /** Solda o chão da peça e o põe no fim do bloco. */
@@ -1262,6 +1271,12 @@ export class World {
       U.floodColor.value.set(theme.floodplain.color);
     }
     U.fieldSnow.value = theme.fieldSnow ?? 1;
+    U.tulipField.value = theme.tulipFields ? 1 : 0;
+    const tulip = theme.crops.find((crop) => crop.style === 'tulip');
+    if (tulip && theme.tulipFields) {
+      U.tulipSoil.value.set(tulip.soil);
+      for (let i = 0; i < U.tulipColors.length; i++) U.tulipColors[i].value.set(tulip.colors[i % tulip.colors.length]);
+    }
     U.rockColor.value.set(theme.relief?.rock ?? theme.rock);
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]);
     this.eggClear();
@@ -2068,10 +2083,21 @@ export class World {
     return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}`;
   }
 
-  private build(def: TileDef, synergies: { sector: number; kind: SynKind }[], flow?: number[], extra?: { center?: boolean; eraMark?: number; site?: SiteKind; wonder?: boolean; widths?: number[]; spring?: boolean; eggs?: BuildOpts['eggs']; levels?: BuildOpts['levels']; at?: { q: number; r: number; rot: number } }) {
-    const { at, ...rest } = extra ?? {};
-    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], synergies, houses: this.lib.houseMeta, flow, special: def.special, continuous: !!this.warp, ...this.hillFor(def, at), ...rest });
-    if (this.vivaOn) developBuild(tb, def.edges, this.stagesAt(def, at));
+  private build(def: TileDef, synergies: { sector: number; kind: SynKind }[], flow?: number[], extra?: { center?: boolean; eraMark?: number; site?: SiteKind; wonder?: boolean; widths?: number[]; spring?: boolean; eggs?: BuildOpts['eggs']; levels?: BuildOpts['levels']; fieldPose?: BuildOpts['fieldPose']; at?: { q: number; r: number; rot: number } }) {
+    const { at, fieldPose: previewPose, ...rest } = extra ?? {};
+    const stages = this.vivaOn ? this.stagesAt(def, at) : undefined;
+    let fieldPose = previewPose;
+    if (this.theme.tulipFields && def.edges.includes(T.Field) && stages && !fieldPose) {
+      fieldPose = { x: 0, z: 0, turn: 0, stage: stages[T.Field] };
+    }
+    if (this.theme.tulipFields && at && def.edges.includes(T.Field)) {
+      const warp = this.warp;
+      // A precisão maior mantém as flores dentro das fileiras estreitas após o deslocamento.
+      const inverse = warp ? (x: number, z: number) => warp.inverse(x, z, 8) : undefined;
+      fieldPose = { ...hexToWorld(at.q, at.r), turn: at.rot, inverse, stage: stages?.[T.Field] };
+    }
+    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], synergies, houses: this.lib.houseMeta, flow, special: def.special, continuous: !!this.warp, fieldPose, ...this.hillFor(def, at), ...rest });
+    if (stages) developBuild(tb, def.edges, stages);
     return tb;
   }
 
@@ -2783,7 +2809,8 @@ export class World {
     const widths = flowBase(nextWidths, p.rot);
     const b = this.shaped(this.build(p.def, synBase(p.synergies, p.rot), flow, { center: p.index === 0, eraMark: p.eraMark, site: p.site, wonder: p.wonder, widths, eggs: this.eggKits.get(p.key), spring: p.spring, levels: this.levelsFor(p.q, p.r, p.rot, p.def), at: p }), p.q, p.r, p.rot);
     const m = tileMatrix(p.q, p.r, p.rot, this.heightOf(p.q, p.r));
-    // O estágio de terra sozinho muda a decoração. O canal muda também o leito e a lâmina.
+    // A floração muda só o atributo do chão. O canal muda também o leito e a lâmina.
+    if (!ground && b.tulipStage !== undefined && vsig[T.Field] !== rec.vsig[T.Field]) rec.chunk.setTulipStage(rec, b.tulipStage);
     if (ground) {
       rec.chunk.replaceGround(rec, b, m);
       // O leito e a água seguem o chão da peça (a encosta muda onde a linha d'água corta o chão), com a Paisagem viva ligada ou não (D52):
@@ -2984,7 +3011,7 @@ export class World {
     let live: LiveTile;
     const ly = this.heightOf(p.q, p.r);
     let y0 = ly + 1.2;
-    if (this.ghost && this.ghost.def === p.def && this.ghost.sig === sig && (!this.warp || this.ghostKey.endsWith(`:${p.q},${p.r},${p.rot}`))) {
+    if (this.ghost && this.ghost.def === p.def && this.ghost.sig === sig && (!this.ghostUsesPose(p.def) || this.ghostKey.endsWith(`:${p.q},${p.r},${p.rot}`))) {
       live = this.ghost;
       y0 = live.group.position.y;
       this.ghost = null;
@@ -3162,6 +3189,11 @@ export class World {
       else if (f.kind === 'ceu') this.setEggSky(f.tint, f.strength ?? 0.5, f.seconds ?? 20, f.aurora ?? 0);
       else if (f.kind === 'evento' && !this.reducedMotion) {
         if (f.event === 'bando-dourado') this.life.flush(x, z, true);
+        else if (f.event === 'moinhos-festa') {
+          // Os moinhos em volta param na posição de alegria e pétalas sobem do campo.
+          this.life.celebrate(x, z);
+          this.burst(x, z, 'sparkle', 46, 0.08);
+        }
         else if (f.event === 'revoada') this.life.flush(x, z, false, 16);
         else if (f.event === 'maria-fumaca') {
           // Atravessa a peça pelos trilhos: de uma borda de trilho à outra (ou ao longo de uma qualquer, sem a peça).
@@ -3290,6 +3322,10 @@ export class World {
 
   // ---------------------------------------------------------------- fantasma
 
+  private ghostUsesPose(def: TileDef) {
+    return !!this.warp || (!!this.theme.tulipFields && def.edges.includes(T.Field));
+  }
+
   setGhost(def: TileDef, rot: number, angle: number, q: number, r: number, check: Check) {
     const syn = check.valid ? synBase(check.synergies, rot) : [];
     const lvs = this.levelsFor(q, r, rot, def);
@@ -3304,17 +3340,19 @@ export class World {
     const site = check.valid ? check.site?.kind : undefined;
     const wonder = check.valid && check.wonder && !def.special ? true : undefined;
     const sig = `${check.water?.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${mark ?? ''}|${site ?? ''}|${wonder ? 'w' : ''}|${hillSig}|${this.vivaSig(def, { q, r, rot })}`;
-    const key = `${def.seed}:${this.theme.id}:${sig}:${levelSig(lvs)}${this.warp ? `:${q},${r},${rot}` : ''}`;
+    const usesPose = this.ghostUsesPose(def);
+    this.preview.setFieldPose(def, check.valid && this.theme.tulipFields && def.edges.includes(T.Field) ? { ...hexToWorld(q, r), turn: rot, stage: this.vivaOn ? this.stagesAt(def, { q, r, rot })[T.Field] : undefined } : undefined);
+    const key = `${def.seed}:${this.theme.id}:${sig}:${levelSig(lvs)}${usesPose ? `:${q},${r},${rot}` : ''}`;
     if (!this.ghost || this.ghostKey !== key) {
       const t0 = performance.now();
       const old = this.ghost;
       const oldKey = this.ghostKey;
-      // No fluido cada casa (e cada giro) é uma peça nova; voltar a uma já montada não refaz a geometria (o custo é o `buildTile`, não o desenho).
+      // A deformação do fluido e as faixas de tulipas dependem da casa e do giro.
       if (this.ghostCacheDef !== def) {
         this.clearGhostCache();
         this.ghostCacheDef = def;
       }
-      const cached = this.warp ? this.ghostCache.get(key) : undefined;
+      const cached = usesPose ? this.ghostCache.get(key) : undefined;
       if (cached) this.ghostCache.delete(key);
       this.ghost = cached ?? new LiveTile(def, this.shaped(this.build(def, syn, flow, { eraMark: mark, site, wonder, widths, spring: check.water?.spring, levels: lvs, at: { q, r, rot } }), q, r, rot), sig, this.lib, this.quality !== 'low');
       this.ghostKey = key;
@@ -3629,6 +3667,7 @@ export class World {
   }
 
   clearGhost() {
+    this.preview.clearFieldPose();
     this.nbWant = null;
     this.setTerraView(null);
     if (this.ghost) this.ghost.group.visible = false;
@@ -3637,6 +3676,7 @@ export class World {
   }
 
   dropGhost() {
+    this.preview.clearFieldPose();
     this.nbWant = null;
     this.setTerraView(null);
     this.ghost?.dispose();
@@ -3646,7 +3686,7 @@ export class World {
     this.ghostCell = null;
   }
 
-  /** Fantasmas já montados da peça da vez (só no fluido), os mais recentes por último: voltar a uma casa ou a um giro não refaz a peça. */
+  /** Fantasmas já montados por casa e giro, os mais recentes por último. */
   private ghostCache = new Map<string, LiveTile>();
   private ghostCacheDef: TileDef | null = null;
   private static readonly GHOST_CACHE = 8;
@@ -3657,7 +3697,7 @@ export class World {
   }
   /** O fantasma que saiu de cena vai para o guardado (escondido) se é da mesma peça; de outra peça, ele e os guardados são descartados. */
   private stashGhost(old: LiveTile, key: string, def: TileDef) {
-    if (!this.warp || old.def !== def) {
+    if (!this.ghostUsesPose(def) || old.def !== def) {
       old.dispose();
       if (this.ghostCacheDef !== def) this.clearGhostCache();
       this.ghostCacheDef = def;
@@ -4144,7 +4184,7 @@ export class World {
       const co = prof.h.map((v, k) => (prof.h[(k + 5) % 6] + v) / 2 - lo);
       levels = { own: 0, nb: sec, sec, placed: sec.map(() => false), terrain: { h: sec, c: prof.c > Math.max(...prof.h) ? prof.c - lo : mean, he: sec, co } };
     }
-    this.preview.set(def, () => this.build(def!, [], undefined, { levels }), angle, stack);
+    this.preview.set(def, (fieldPose) => this.build(def!, [], undefined, { levels, fieldPose }), angle, stack);
   }
 
   /** Depuração visual: todos os kits do tema lado a lado (?gallery). */

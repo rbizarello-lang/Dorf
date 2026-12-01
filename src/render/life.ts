@@ -110,6 +110,11 @@ class AnimPool {
   }
 }
 
+/** Posição de alegria das pás (radianos em volta do eixo, 0 = em cruz): a pá de cima para 0,2 antes do alto. */
+const JOY_ANGLE = -0.2;
+/** Frenagem e retomada das pás na festa dos moinhos (rad/s²). */
+const JOY_BRAKE = 0.32;
+
 interface Spinner {
   /** Peça (chave) que pôs este item: refazer a peça troca os dela (`dropOwner`). */
   owner?: number;
@@ -117,7 +122,11 @@ interface Spinner {
   base: THREE.Matrix4;
   axis: THREE.Vector3;
   speed: number;
-  phase: number;
+  /** Ângulo atual (radianos), somado pelo `dt` do mundo, e a velocidade de agora (freia e retoma na festa dos moinhos). */
+  angle: number;
+  omega: number;
+  /** Festa dos moinhos (`celebrate`): o ângulo em que as pás param, na posição de alegria. */
+  joy?: number;
   /** Onde o eixo pousa no chão (a base do moinho): a encosta sob ele dá a altura. */
   sx: number;
   sz: number;
@@ -428,7 +437,10 @@ export class Life {
   addSpinner(key: string, world: THREE.Matrix4, axis: 'x' | 'z', sx = world.elements[12], sz = world.elements[14]) {
     if (key !== 'sails' && key !== 'wheel' && key !== 'rotor') return;
     if (!this.pool(key)) return;
-    this.spinners.push({ pool: key, base: world.clone(), axis: axis === 'x' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), speed: key === 'sails' ? 0.9 + Math.random() * 0.4 : key === 'rotor' ? 2.2 + Math.random() * 0.6 : 1.4, phase: Math.random() * 6, sx, sz, owner: this.owner });
+    this.spinners.push({ pool: key, base: world.clone(), axis: axis === 'x' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), speed: key === 'sails' ? 0.9 + Math.random() * 0.4 : key === 'rotor' ? 2.2 + Math.random() * 0.6 : 1.4, sx, sz, owner: this.owner, angle: 0, omega: 0 });
+    const sp = this.spinners[this.spinners.length - 1];
+    sp.angle = Math.random() * 6;
+    sp.omega = sp.speed;
   }
 
   addAnimal(key: string, world: THREE.Matrix4, color: THREE.Color, when?: DayPhase) {
@@ -541,14 +553,58 @@ export class Life {
     this.movers.push(m);
   }
 
+  /** Fim da festa dos moinhos (tempo do mundo); antes disso as pás marcadas ficam paradas na posição de alegria. */
+  private festEnd = 0;
+
+  /**
+   * Festa dos moinhos (segredo da Tulipomania): as pás de moinho a menos de `radius` de (x, z) freiam e param na posição de alegria
+   * (a "vreugdestand": a pá que sobe para um pouco antes do alto, à direita de quem olha de frente, porque o moinho holandês gira no
+   * sentido anti-horário) e ficam assim `hold` segundos; depois voltam a girar. Devolve quantos moinhos entraram na festa.
+   */
+  celebrate(x: number, z: number, radius = 6, hold = 24) {
+    let n = 0;
+    for (const s of this.spinners) {
+      if (s.pool !== 'sails' || (s.sx - x) ** 2 + (s.sz - z) ** 2 > radius * radius) continue;
+      const stop = s.angle + (s.omega * s.omega) / (2 * JOY_BRAKE);
+      s.joy = Math.ceil((stop - JOY_ANGLE) / (Math.PI / 2)) * (Math.PI / 2) + JOY_ANGLE;
+      n++;
+    }
+    this.festEnd = this.time + hold;
+    return n;
+  }
+
+  /**
+   * O i-ésimo moinho de vento (pás): onde fica, para onde a frente aponta (x, z do eixo das pás), o ângulo das pás em graus dentro de
+   * um quarto de volta (posição de alegria = 90 - 11,5), a velocidade e se está na festa. Para capturas e para o `__mill`.
+   */
+  millPos(i: number) {
+    const s = this.spinners.filter((x) => x.pool === 'sails')[i];
+    if (!s) return null;
+    const e = s.base.elements, l = Math.hypot(e[8], e[10]) || 1;
+    const q = Math.PI / 2, a = ((s.angle % q) + q) % q;
+    return { x: s.sx, z: s.sz, fx: e[8] / l, fz: e[10] / l, deg: (a * 180) / Math.PI, omega: s.omega, festa: s.joy !== undefined };
+  }
+
   update(dt: number) {
     this.time += dt;
     // Pás e rodas.
     const counts: Record<string, number> = {};
+    const festa = this.time < this.festEnd;
     for (const s of this.spinners) {
       const p = this.pools.get(s.pool)!;
       const i = (counts[s.pool] = (counts[s.pool] ?? -1) + 1);
-      q4.setFromAxisAngle(s.axis, this.time * s.speed + s.phase);
+      if (s.joy !== undefined && festa) {
+        // Freia por igual até parar exatamente na posição de alegria (a distância já cabe na frenagem, `celebrate`).
+        const rem = Math.max(0, s.joy - s.angle);
+        s.omega = Math.min(s.speed, Math.sqrt(2 * JOY_BRAKE * rem));
+        s.angle += Math.min(rem, s.omega * dt);
+      } else {
+        if (s.joy !== undefined) s.joy = undefined;
+        // Depois da festa as pás voltam a girar aos poucos.
+        s.omega = Math.min(s.speed, s.omega + JOY_BRAKE * 0.6 * dt);
+        s.angle += s.omega * dt;
+      }
+      q4.setFromAxisAngle(s.axis, s.angle);
       m4.makeRotationFromQuaternion(q4);
       m4b.copy(s.base).multiply(m4);
       m4b.elements[13] += this.groundRise(s.sx, s.sz);

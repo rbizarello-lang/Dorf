@@ -47,7 +47,9 @@ export interface Holiday {
 }
 
 /** Kits decorativos que o efeito 'kit' põe na peça (o desenho está em render/lib.ts, `eggGeometry`). */
-export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'esfinge' | 'gato' | 'ibis' | 'piramide' | 'cerejeira-milenar' | 'lago-carpa' | 'gato-da-sorte' | 'profetas' | 'onca' | 'troll'; // troll: troll de pedra com um olho âmbar, de cócoras (Inverno Nórdico)
+export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'esfinge' | 'gato' | 'ibis' | 'piramide' | 'cerejeira-milenar' | 'lago-carpa' | 'gato-da-sorte' | 'profetas' | 'onca' | 'troll' // troll: troll de pedra com um olho âmbar, de cócoras (Inverno Nórdico)
+  // tulipa-dourada: a Semper Augustus de ouro sobre um pedestal de tijolo, no meio do campo de tulipas (Holanda Dourada)
+  | 'tulipa-dourada';
 
 /** Eventos animados passageiros (render/life.ts). */
 export type EggEvent =
@@ -64,7 +66,9 @@ export type EggEvent =
   /** Dois corvos (Hugin e Munin) rodando sobre o foco. */
   | 'corvos'
   /** Trenó de rena com uma luz vermelha atravessando o céu. */
-  | 'treno';
+  | 'treno'
+  /** Os moinhos de vento em volta param na "posição de alegria" (vreugdestand) por um tempo, e pétalas sobem do campo. */
+  | 'moinhos-festa';
 
 /** Sons sintetizados do ovo (audio.ts, `Sfx.egg`). */
 export type EggSound = 'sinos' | 'brilho' | 'coro';
