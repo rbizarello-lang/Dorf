@@ -73,10 +73,38 @@ Mapa de 300 peças (Holanda, semente 42), Alta, zoom aberto, desenho por softwar
 5. **Bichos animados ficam de fora.** Os bichos do Quaternius têm esqueleto e uns 2 mil triângulos. O jogo desenha bichos rígidos em lotes; o porco do Kenney entra parado e anda como os outros.
 6. **O estilo conversa, com ressalvas.** O celeiro vermelho, o silo, o poço e os barcos leem bem ao lado das casas do jogo. O porco em cubos destoa dos bichos do jogo. As copas escuras das árvores do Quaternius pesam ao lado das copas claras do jogo.
 
+## Enfeites de vila (segunda leva, 1º de dezembro)
+
+Depois do piloto, o Roger pediu que as frentes se alinhassem: esta cuida do catálogo e da conversão, e a frente dos detalhes vivos decide onde cada enfeite aparece. Ela pediu doze enfeites de vila. Dez existem nos acervos CC0 e entraram no catálogo; a colmeia e a mesa com bancos não existem em nenhum dos três e ficam para o desenho em código.
+
+![Os dez enfeites na galeria, de dia e à noite](enfeites.jpg)
+
+Na frente da galeria: lampião, escada, carroça, fonte, carrinho de mão, banco, canoa, caixote, cogumelos e balde. À noite a chama do lampião acende, como as janelas das casas.
+
+| Modelo | Acervo | Triângulos | Tamanho no plano | Observação |
+|---|---|---|---|---|
+| lampião | Kenney, Holiday Kit | 172 | 0,016 | a chama acende à noite |
+| escada | KayKit, Medieval Hexagon | 84 | 0,024 | inclinada 12°, para encostar numa parede |
+| carroça | Kenney, Fantasy Town | 229 (de 597) | 0,07 | parada, sem animal |
+| fonte | Kenney, Fantasy Town | 274 (de 1.002) | 0,07 | redonda, com água |
+| carrinho de mão | KayKit, Medieval Hexagon | 162 (de 396) | 0,04 | |
+| banco | Kenney, Holiday Kit | 160 | 0,045 | |
+| canoa | Kenney, Nature Kit | 194 | 0,08 | o casco pega a cor da instância |
+| caixote | Kenney, Survival Kit | 116 | 0,03 | |
+| cogumelos | Kenney, Nature Kit | 144 | 0,025 | o chapéu pega a cor da instância |
+| balde | Kenney, Survival Kit | 60 | 0,018 | |
+
+- **O jogo não muda, nem com a chave.** Os dez só aparecem na galeria (`?modelos&gallery=modelo:`). Quem os espalha nas vilas é a frente dos detalhes vivos, no PR dela.
+- **Custo:** o arquivo do jogo sobe de 1.908 KB para 1.934 KB (+26 KB; comprimido, +12 KB). Nenhum triângulo e nenhum draw call a mais enquanto ninguém os usa. O teto de dados do catálogo em `tests/modelos.ts` subiu de 150 para 165 KB.
+- **Acervo novo:** o KayKit Medieval Hexagon Pack (CC0), do repositório oficial `KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0`. O conversor passou a ler `.gltf` com o `.bin` ao lado.
+- **Conversor:** `glow` marca as cores que acendem à noite e `tilt` inclina o modelo antes de assentá-lo.
+- **Também servem de enfeite, do piloto:** o bote (172 triângulos) como barco em terra e o galinheiro na versão leve (`modeloGeometry('galinheiro', undefined, true)`, 252 triângulos).
+- **Conferido:** `npm run check` passou e a galeria foi olhada de dia e à noite em WebGL2. Não conferido: GPU de verdade.
+
 ## Como refazer
 
 ```bash
-node scripts/modelos.mjs kenney=<pasta 3d do Kenney> quaternius=<pasta dos .glb> fazenda=<pasta OBJ do Farm Buildings>
+node scripts/modelos.mjs kenney=<pasta 3d do Kenney> quaternius=<pasta dos .glb> fazenda=<pasta OBJ do Farm Buildings> kaykit=<pasta Assets/gltf do Medieval Hexagon Pack>
 node scripts/modelos.mjs ... --cores   # só lista triângulos, tamanho e cores
 ```
 

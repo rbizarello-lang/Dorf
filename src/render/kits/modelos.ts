@@ -27,7 +27,7 @@ export function modeloGeometry(id: ModeloId, primary?: THREE.ColorRepresentation
   const nv = dv.getUint16(0, true), nt = dv.getUint16(2, true);
   const min = [0, 1, 2].map((k) => dv.getFloat32(4 + k * 4, true)), span = [0, 1, 2].map((k) => dv.getFloat32(16 + k * 4, true));
   const vp = 28, vc = vp + nv * 6, ix = vc + nv * 4, wide = nv > 256;
-  const pos = new Float32Array(nt * 9), col = new Float32Array(nt * 9), tint = new Float32Array(nt * 3);
+  const pos = new Float32Array(nt * 9), col = new Float32Array(nt * 9), tint = new Float32Array(nt * 3), glow = new Float32Array(nt * 3);
   const c = new THREE.Color(), prim = primary === undefined ? null : new THREE.Color(primary);
   for (let i = 0; i < nt * 3; i++) {
     const v = wide ? dv.getUint16(ix + i * 2, true) : bin[ix + i];
@@ -37,7 +37,11 @@ export function modeloGeometry(id: ModeloId, primary?: THREE.ColorRepresentation
       const f = bin[o] / TONE_UNIT;
       if (prim) c.copy(prim).multiplyScalar(f);
       else c.setScalar(f), (tint[i] = 1);
-    } else c.setRGB(bin[o] / 255, bin[o + 1] / 255, bin[o + 2] / 255, THREE.SRGBColorSpace);
+    } else {
+      c.setRGB(bin[o] / 255, bin[o + 1] / 255, bin[o + 2] / 255, THREE.SRGBColorSpace);
+      // Papel 2: acende à noite, como as janelas (a chama do lampião).
+      if (bin[o + 3] === 2) glow[i] = 1;
+    }
     col[i * 3] = c.r;
     col[i * 3 + 1] = c.g;
     col[i * 3 + 2] = c.b;
@@ -46,7 +50,7 @@ export function modeloGeometry(id: ModeloId, primary?: THREE.ColorRepresentation
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('tint', new THREE.BufferAttribute(tint, 1));
-  g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(nt * 3), 1));
+  g.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
   g.computeVertexNormals();
   return g;
 }
