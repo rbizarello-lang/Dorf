@@ -58,6 +58,9 @@ const cases = [
   { name: 'vida-dos-buffers-webgl', q: 'mode=terra&theme=holanda&seed=16&auto=15&quality=high&webgl', backend: 'webgl2', mode: 'Terra contínua', vida: true, tiles: 16 },
   // Um #mode= inventado é ignorado (abre no modo de sempre).
   { name: 'hash-invalido', q: 'theme=holanda&seed=3&auto=12&quality=low', hash: '#mode=inventado', backend: 'webgpu', mode: 'Clássico' },
+  // Piloto de modelos prontos: a chave pelo hash (a prévia publicada só recebe o hash), nos dois backends.
+  { name: 'modelos', q: 'theme=holanda&seed=3&auto=12&quality=low', hash: '#modelos', backend: 'webgpu' },
+  { name: 'modelos-webgl', q: 'theme=brasil&seed=5&auto=12&quality=high&viva=1&modelos&webgl', backend: 'webgl2' },
   // Alta e Ultra ligam sombras, GTAO, TRAA, bloom e tilt-shift: poucas peças bastam para compilar tudo.
   { name: 'webgpu-alta', q: 'theme=inverno&seed=5&auto=8&quality=high', backend: 'webgpu', tiles: 9 },
   { name: 'webgpu-ultra', q: 'theme=oriental&seed=5&auto=8&quality=ultra', backend: 'webgpu', tiles: 9 },

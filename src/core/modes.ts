@@ -45,16 +45,20 @@ export const MODES: readonly Mode[] = [
   {
     id: 'exploradores',
     name: 'Exploradores',
-    tagline: 'Dez sítios escondidos. Ache todos com o mínimo de peças: cada uma que sobrar vale 20 pontos.',
+    tagline: 'Dez sítios escondidos. Ache todos com o mínimo de peças: cada uma que sobrar vale 150 pontos.',
     // Sítios à metade da distância: com o padrão (até 15 casas), nem quem caça sítios achava os 10 com 60 peças.
-    rules: { sites: 10, siteScale: 0.5, startTiles: 60, endOnSites: true },
+    // A peça que sobra vale 150: é o que uma peça na pilha rende no resto da partida a quem joga bem. Com 20, ignorar os
+    // sítios e jogar a pilha toda rendia 58% a mais do que cumprir o objetivo do modo; com 150 os dois empatam
+    // (docs/propostas/regras/PLANO.md, D4).
+    rules: { sites: 10, siteScale: 0.5, startTiles: 60, endOnSites: true, leftoverPoints: 150 },
     undos: 1,
   },
   {
     id: 'entrepostos',
     name: 'Entrepostos',
     tagline: 'Comece com 24 peças e leve o rio da vila até os três cais. Escolha a carta e o frete.',
-    rules: { riverTrade: true, startTiles: 24, sites: 0, maxQuests: 0, blessings: false, influence: false, wonderStages: 0, eraTiles: 0 },
+    // `synergyTilesEvery: 0`: a viagem é contada peça a peça, então as construções não produzem aqui.
+    rules: { riverTrade: true, startTiles: 24, sites: 0, maxQuests: 0, blessings: false, influence: false, wonderStages: 0, eraTiles: 0, synergyTilesEvery: 0 },
     undos: 5,
   },
   {
@@ -90,7 +94,9 @@ export const MODES: readonly Mode[] = [
     // É o Relevo (altura por peça, degraus, águas que descem, nascentes escondidas, fluido) com a pontuação nova: as emendas pagam até 12, o degrau 2 e a cachoeira 3 (menos que no Relevo, para o placar não passar do dele)
     // (o perfeito vale 28), a mancha paga ao crescer e ao ser fechada (no máximo 200 por mancha; a peça de volta fica sem limite), a umidade
     // chega às peças de antes. Sem maravilha, como o Relevo. Números calibrados na bancada (docs/TERRA.md).
-    rules: { relief: true, stepPoints: 2, fallPoints: 3, wonderStages: 0, springs: true, flowPoints: 8, seaPoints: 60, seaTiles: 2, waterChance: 0.24, hiddenSprings: 4, hiddenSpringPoints: 30, terra: true, matchPoints: 12, perfectBonus: 28, closedBonus: 30, terraCloseCap: 200 },
+    // `synergyTilesEvery: 0`: aqui quase toda jogada tem interação (a emenda de baixa continuidade), então a produção das
+    // construções devolveria peças demais; a peça de volta do modo é a da mancha fechada.
+    rules: { relief: true, stepPoints: 2, fallPoints: 3, wonderStages: 0, springs: true, flowPoints: 8, seaPoints: 60, seaTiles: 2, waterChance: 0.24, hiddenSprings: 4, hiddenSpringPoints: 30, terra: true, matchPoints: 12, perfectBonus: 28, closedBonus: 30, terraCloseCap: 200, synergyTilesEvery: 0 },
     undos: 3,
     more: true,
   },
@@ -113,7 +119,8 @@ export interface DailyRule {
 }
 
 export const DAILY_RULES: readonly DailyRule[] = [
-  { id: 'sinergias', name: 'Interações em dobro', desc: 'Cada interação entre bordas vale 10 pontos em vez de 5.', rules: { synergyPoints: 10 } },
+  // Era "Interações em dobro" (10 pontos por interação): baixava o placar de quem a seguia, porque a interação estraga o cerco.
+  { id: 'prados', name: 'Prados floridos', desc: 'Cada borda de prado encaixada rende 3 pontos a mais.', rules: { matchBonus: { [T.Grass]: 3 } } },
   { id: 'rios', name: 'Rios valorizados', desc: 'Cada borda de rio encaixada rende 5 pontos a mais.', rules: { matchBonus: { [T.Water]: 5 } } },
   { id: 'curta', name: 'Pilha curta', desc: 'A pilha começa com 36 peças em vez de 50: cada jogada pesa.', rules: { startTiles: 36 } },
   { id: 'farta', name: 'Pilha farta', desc: 'A pilha começa com 70 peças em vez de 50.', rules: { startTiles: 70 } },
