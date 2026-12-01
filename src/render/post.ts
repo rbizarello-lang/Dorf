@@ -52,6 +52,9 @@ const CONFIG: Record<Exclude<Quality, 'low'>, Config> = {
   medium: { ao: 0, gi: false, ssr: false, rays: false, bloom: false, dof: false, ink: false, aa: 'msaa' },
 };
 
+/** A nitidez do RCAS de antes da rodada 2 do visual (`?nitidez=base`). */
+export const SHARP_BASE = 0.4;
+
 /** Parâmetros ajustáveis em tempo real (sem recompilar). */
 export const P = {
   aoStrength: uniform(0.85),
@@ -68,8 +71,14 @@ export const P = {
   /** Intensidade dos raios de luz; world.ts aumenta no amanhecer e no entardecer. */
   rays: uniform(0.25),
   rayColor: uniform(new THREE.Color(1, 0.95, 0.85)),
-  /** Nitidez devolvida depois do TRAA (RCAS): 0 = máxima, 2 = nenhuma. */
-  sharpness: uniform(0.4),
+  /**
+   * Nitidez devolvida depois do TRAA (RCAS): 0 = máxima, 2 = nenhuma. Com 0,4 a Alta saía ~30% menos nítida que a mesma cena
+   * com MSAA (variância do laplaciano na ilha, `docs/propostas/visual-2/PLANO.md`); 0,15 devolve quase tudo sem serrilhar.
+   * `?nitidez=base` volta ao 0,4 (`SHARP_BASE`).
+   */
+  sharpness: uniform(0.15),
+  /** Miniatura contida (1, o padrão): as duas metades da tela com a faixa nítida larga e o desfoque a 60%. 0 = como antes (`?nitidez=base`). */
+  crisp: uniform(1),
   /** Filtro do tema (atmos.filter): multiplica a imagem, canal a canal. */
   filter: uniform(new THREE.Vector3(1, 1, 1)),
   /** Gradação por hora (world.ts): os realces puxam para a cor do sol e as sombras para o tom oposto. */
@@ -164,12 +173,14 @@ const tiltShift = (full: any) => {
   const out = Fn(() => {
     const dyS = screenUV.y.sub(0.5);
     const dy = dyS.abs();
-    // Assimétrica: no topo (tabuleiro distante) a faixa nítida é mais larga (40% da altura, contra 22% no pé)
-    // e o desfoque máximo é 60% do do pé. Daí para as bordas o desfoque cresce com a potência 1,5.
-    const top = dyS.greaterThan(0);
-    const half0 = select(top, float(0.2), float(0.11));
-    const span = select(top, float(0.3), float(0.39));
-    const gain = select(top, float(0.6), float(1));
+    // A faixa nítida tem 40% da altura da tela e o desfoque máximo é 60%, nas duas metades; daí para as bordas ele cresce com
+    // a potência 1,5. O `screenUV.y` cresce para BAIXO: `foot` é a metade de baixo da tela (a peça perto da câmera e a pilha).
+    // Antes (`P.crisp` = 0) só o pé tinha essa faixa larga; a metade de cima (o tabuleiro distante) ficava com a faixa de 22% e
+    // o desfoque cheio, o contrário do que se queria, e o alto da ilha perdia metade da nitidez no zoom de jogo.
+    const foot = dyS.greaterThan(0);
+    const half0 = select(foot, float(0.2), mix(float(0.11), float(0.2), P.crisp));
+    const span = select(foot, float(0.3), mix(float(0.39), float(0.3), P.crisp));
+    const gain = select(foot, float(0.6), mix(float(1), float(0.6), P.crisp));
     const m = dy.sub(half0).div(span).clamp(0, 1).pow(1.5).mul(gain).mul(P.tilt);
     const sharp = full.sample(screenUV);
     // Raio em fração da altura da tela, com o x corrigido pela proporção.

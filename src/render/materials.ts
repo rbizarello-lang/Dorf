@@ -63,6 +63,7 @@ import {
   vertexColor,
 } from 'three/tsl';
 import { GROUND_EXTENT, GROUND_SIZE, HEIGHT_RANGE, groundMap } from './groundMap';
+import { GROUND_COLOR_RANGE } from './groundMesh';
 import { auroraSky } from './aurora';
 import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap } from './seaMap';
@@ -687,6 +688,8 @@ export function makeGroundMaterial(land = false) {
   m.positionNode = displaced();
   const p = positionWorld.xz;
   const sp0 = attribute('splat', 'vec4');
+  // A cor de vértice do chão vem em 16 bits, dividida por `GROUND_COLOR_RANGE` (`groundMesh.ts`).
+  const vcol = vertexColor().rgb.mul(GROUND_COLOR_RANGE);
   let sp: N = sp0;
   let nG: N = normalWorld;
   let landShift: N = null;
@@ -794,7 +797,7 @@ export function makeGroundMaterial(land = false) {
   // Costura de cor com a peça vizinha, só no topo (a lateral fica com a cor do vértice).
   const seam = seamAt();
   // Na terra contínua a divisa entre peças é do campo (acima), e a costura do hexágono (que supõe a grade sem deslocamento) fica de fora.
-  const base0 = land ? mix(max(vertexColor().rgb.add(landShift), 0), seam.rgb, seam.a.mul(top).mul(float(1).sub(U.land))) : mix(vertexColor().rgb, seam.rgb, seam.a.mul(top));
+  const base0 = land ? mix(max(vcol.add(landShift), 0), seam.rgb, seam.a.mul(top).mul(float(1).sub(U.land))) : mix(vcol, seam.rgb, seam.a.mul(top));
   // Várzea: o prado e a plantação perto da água puxam para a cor fértil do tema (mapa de distância ao rio).
   const riverD = texture(riverMap.texture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(RIVER_DMAX);
   const nearRiver = float(1).sub(smoothstep(U.floodReach.mul(0.3), U.floodReach, riverD));
@@ -819,7 +822,7 @@ export function makeGroundMaterial(land = false) {
   const rockTone = hash(band.add(17)).mul(0.34).add(0.78).mul(texture(noiseTex, vec2(p.x.mul(2.3).add(p.y), positionWorld.y.mul(11))).b.mul(0.22).add(0.9));
   const rockK = smoothstep(0.28, 0.45, lean.add(grain.sub(0.5).mul(0.08))).mul(smoothstep(0.35, 0.55, nG.y)).mul(U.rock);
   // A rocha leva um tanto da cor do vértice (o pé da encosta é terra escura): nada de cinza chapado ao lado do verde.
-  const rockCol = mix(U.rockColor, vertexColor().rgb.mul(1.15), 0.4).mul(rockTone);
+  const rockCol = mix(U.rockColor, vcol.mul(1.15), 0.4).mul(rockTone);
   m.colorNode = mix(mix(ground, rockCol, rockK), vec3(1), U.silhouette);
   // Micro-relevo: três escalas do mapa de declive (a mesma textura da água) inclinam a normal, então a luz rasante lê tufos de
   // capim, folhiço, torrões e pedregulhos; as escalas finas somem com a distância (cintilariam). Nos campos, sulcos na direção do pincel.

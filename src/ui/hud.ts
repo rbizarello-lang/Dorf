@@ -5,6 +5,9 @@ import type { TileDef } from '../core/tiles';
 import { PERIOD_LABEL, PERIOD_ORDER, THEMES, type Theme } from '../themes/themes';
 import { CHARGES, HOUSE_COLORS, METALS, ORDINARIES, bannerSvg, type Banner, type HouseColor } from './banner';
 import { applyFrame } from './frames';
+import { foldParts } from './questText';
+import { recordLine } from './record';
+import { ToastQueue, toastMs, type ToastKind, type ToastLine } from './toasts';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 
@@ -26,6 +29,15 @@ export interface MarkerView {
   dim?: boolean;
   /** Estandarte de missão longe da câmera: fica invisível (some com um fade). */
   far?: boolean;
+  /** Segunda linha de uma etiqueta (`kind`), em tom menor: o que a jogada muda só na paisagem. */
+  sub?: string;
+  /** Etiqueta que pulsa: a guia das três jogadas aponta para ela. */
+  pulse?: boolean;
+  /** Anel da guia (`kind: 'ring'`): largura e altura na tela, em px. */
+  w?: number;
+  h?: number;
+  /** `kind: 'edge'` (seta na borda para o que ficou fora da janela): para onde aponta, em radianos (0 = direita, π/2 = para baixo). */
+  angle?: number;
 }
 
 function esc(s: string) {
@@ -74,14 +86,6 @@ function questCard(q: Quest, theme: Theme) {
   if (q.kind === 'perfect') return { title: 'Encaixes perfeitos', sub: count, color: theme.ui.accent };
   if (q.kind === 'synergy') return { title: theme.synergy[q.syn!], sub: `interações · ${count}`, color };
   return { title: theme.terrainNames[q.terrain], sub: `${q.exact ? `exatamente ${q.target}` : `${q.target} ou mais`} · ${count}`, color };
-}
-
-/** Texto curto do estandarte da missão no mapa. */
-export function questMarker(q: Quest) {
-  if (q.kind === 'close') return `◯${q.open ?? 0}`;
-  if (q.kind === 'perfect') return `★${q.target - q.progress}`;
-  if (q.kind === 'synergy') return `✦${q.target - q.progress}`;
-  return q.exact ? `=${q.target}` : `${q.target}+`;
 }
 
 /** Seção "Sua casa" no topo do menu de temas: cor da casa e brasão. */
@@ -163,10 +167,13 @@ export class Hud {
     this.markerEls.clear();
   }
 
+  /** `best` é o recorde que a partida encontrou ao começar (0 = ainda não há): ver `recordLine`. */
   setScore(score: number, best: number, instant = false) {
     this.targetScore = score;
     if (instant) this.shownScore = score;
-    this.best.textContent = `recorde ${best.toLocaleString('pt-BR')}`;
+    const text = recordLine(score, best);
+    if (this.best.textContent !== text) this.best.textContent = text;
+    this.best.hidden = !text;
   }
 
   /** Contador de pontos que "rola" até o valor novo. */
@@ -209,14 +216,24 @@ export class Hud {
 
   setStack(n: number, infinite = false) {
     this.stack.textContent = infinite ? '∞' : String(Math.max(0, n));
-    this.stack.parentElement!.classList.toggle('low', !infinite && n <= 5);
-    this.stack.parentElement!.classList.toggle('wide', !infinite && n >= 1000);
+    const box = this.stack.parentElement!;
+    box.classList.toggle('low', !infinite && n <= 5);
+    box.classList.toggle('wide', !infinite && n >= 1000);
+    // A peça na mão conta na pilha: com 1, é a última (o rótulo diz, e o contador pulsa).
+    const last = !infinite && n === 1;
+    box.classList.toggle('last', last);
+    box.querySelector('small')!.textContent = last ? 'última' : 'peças';
   }
 
-  /** Era da vila: nome e quanto falta para a próxima (0 a 1; null = última era). */
-  setEra(label: string, progress: number | null) {
+  /**
+   * Era da vila: nome e quanto falta para a próxima (0 a 1; null = última era). `tip` é a dica de
+   * contexto da linha (modo, estação, pontos que faltam) e `mode` o modo, que o smoke lê.
+   */
+  setEra(label: string, progress: number | null, tip = '', mode = '') {
     const el = $('era');
     el.hidden = !label;
+    el.title = tip;
+    el.dataset.mode = mode;
     (el.querySelector('.era-name') as HTMLElement).textContent = label;
     const bar = el.querySelector('.era-bar') as HTMLElement;
     bar.hidden = progress === null;
@@ -254,9 +271,8 @@ export class Hud {
     const fold = this.ensureFold();
     const n = quests.filter((q) => q.state === 'active').length;
     fold.hidden = n === 0;
-    fold.textContent = n === 1 ? '1 missão' : `${n} missões`;
-    fold.title = 'Mostrar ou esconder a lista de missões';
-    fold.setAttribute('aria-expanded', String(this.quests.classList.contains('open')));
+    this.foldData = { quests, theme };
+    this.paintFold();
     for (const q of quests) {
       let el = this.questEls.get(q.id);
       if (q.state === 'active' && !el) {
@@ -294,6 +310,25 @@ export class Hud {
   /** Clicar numa missão da lista leva a câmera até a peça dela. */
   onQuestGoto: ((q: number, r: number, quest: Quest) => void) | null = null;
 
+  private foldData: { quests: Quest[]; theme: Theme } | null = null;
+
+  /** O cartão fechado mostra a missão mais perto de terminar ("Alameda 5/7") e quantas mais há; aberto, é o título da lista. */
+  private paintFold() {
+    const b = this.foldBtn, d = this.foldData;
+    if (!b || !d) return;
+    const open = this.quests.classList.contains('open');
+    const { text, more } = foldParts(d.quests, d.theme, open);
+    const [label, badge] = b.children as unknown as [HTMLElement, HTMLElement];
+    if (label.textContent !== text) label.textContent = text;
+    badge.hidden = more === 0;
+    badge.textContent = `+${more}`;
+    b.title = open ? 'Esconder a lista de missões' : more ? `${text} e mais ${more}. Mostrar a lista de missões` : 'Mostrar a lista de missões';
+    b.setAttribute('aria-expanded', String(open));
+  }
+
+  /** Clique numa seta de borda (`kind: 'edge'`): o id do marcador. */
+  onEdgeClick: ((id: number) => void) | null = null;
+
   /** As missões ficam neste botão até alguém abrir a lista. */
   private ensureFold() {
     if (this.foldBtn) return this.foldBtn;
@@ -301,10 +336,15 @@ export class Hud {
     b.type = 'button';
     b.className = 'quest-fold';
     b.hidden = true;
+    const label = document.createElement('span');
+    label.className = 'fold-text';
+    const badge = document.createElement('span');
+    badge.className = 'fold-more';
+    b.append(label, badge);
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       this.quests.classList.toggle('open');
-      b.setAttribute('aria-expanded', String(this.quests.classList.contains('open')));
+      this.paintFold();
     });
     this.quests.prepend(b);
     this.foldBtn = b;
@@ -319,14 +359,38 @@ export class Hud {
       let el = this.markerEls.get(m.id);
       if (!el) {
         el = document.createElement('div');
-        el.className = m.kind ? `marker site ${m.kind}` : 'marker';
+        el.className = m.kind === 'edge' || m.kind === 'ring' ? `marker ${m.kind}` : m.kind ? `marker site ${m.kind}` : 'marker';
+        if (m.kind === 'edge') {
+          const id = m.id;
+          el.addEventListener('click', () => this.onEdgeClick?.(id));
+        }
         this.markers.appendChild(el);
         this.markerEls.set(m.id, el);
       }
-      if (el.dataset.text !== m.text) {
+      if (m.kind === 'ring') {
+        // O anel fica centrado na casa, do tamanho dela na tela.
+        el.style.setProperty('--c', m.color);
+        el.style.display = m.visible ? '' : 'none';
+        el.style.width = `${(m.w ?? 60).toFixed(0)}px`;
+        el.style.height = `${(m.h ?? 36).toFixed(0)}px`;
+        el.style.transform = `translate(${m.x.toFixed(1)}px, ${m.y.toFixed(1)}px) translate(-50%, -50%)`;
+        continue;
+      }
+      const sub = (m.kind && m.kind !== 'edge' && m.sub) || '';
+      if (el.dataset.text !== m.text || (el.dataset.sub ?? '') !== sub) {
         el.dataset.text = m.text;
-        if (m.kind) el.textContent = m.text;
-        else {
+        el.dataset.sub = sub;
+        if (m.kind === 'edge') el.replaceChildren(document.createElement('i'), m.text);
+        else if (m.kind) {
+          el.classList.toggle('two', !!sub);
+          if (sub) {
+            const small = document.createElement('small');
+            small.textContent = sub;
+            el.replaceChildren(m.text, small);
+          } else el.textContent = m.text;
+        } else {
+          // "12/15" não cabe no pano de sempre: o estandarte de texto comprido é mais largo.
+          el.classList.toggle('long', m.text.length >= 5);
           // Estandarte: o pano (com a bolinha do terreno) leva o número.
           const span = document.createElement('span');
           span.append(document.createElement('i'), m.text);
@@ -337,9 +401,17 @@ export class Hud {
       el.style.display = m.visible ? '' : 'none';
       el.classList.toggle('dim', !!m.dim);
       el.classList.toggle('far', !!m.far);
+      el.classList.toggle('pulse', !!m.pulse);
       // O pé do mastro (ou a ponta da etiqueta do sítio) fica no ponto da peça.
       // No celular o estandarte encolhe em volta do pé do mastro, para tapar menos peças.
-      el.style.transform = m.kind ? `translate(${(m.x - 4).toFixed(1)}px, ${(m.y - 44).toFixed(1)}px)` : `translate(${(m.x - 1).toFixed(1)}px, ${(m.y - 64).toFixed(1)}px)${narrow ? ' scale(0.5)' : ' scale(0.62)'}`;
+      if (m.kind === 'edge') {
+        // A seta fica centrada no ponto da borda e aponta para a casa.
+        el.style.setProperty('--a', `${(m.angle ?? 0).toFixed(3)}rad`);
+        el.style.transform = `translate(${m.x.toFixed(1)}px, ${m.y.toFixed(1)}px) translate(-50%, -50%)`;
+        continue;
+      }
+      // A etiqueta de duas linhas cresce para cima: a ponta de baixo continua no mesmo lugar.
+      el.style.transform = m.kind ? `translate(${(m.x - 4).toFixed(1)}px, ${(m.y - (sub ? 59 : 44)).toFixed(1)}px)` : `translate(${(m.x - 1).toFixed(1)}px, ${(m.y - 64).toFixed(1)}px)${narrow ? ' scale(0.5)' : ' scale(0.62)'}`;
     }
     for (const [id, el] of this.markerEls) {
       if (!alive.has(id)) {
@@ -349,30 +421,93 @@ export class Hud {
     }
   }
 
+  /** Avisos pedidos neste mesmo passo (uma jogada pede vários): viram um cartão só no fim dele. */
+  private toastBatch: ToastLine[] = [];
+  /** Os textos mostrados, na ordem (depuração: nenhum aviso se perde); guarda os últimos 200. */
+  private toastLog: string[] = [];
+  private toastQueue = new ToastQueue<{ el: HTMLElement; ms: number; text: string }>(2, {
+    show: (t) => {
+      this.toasts.appendChild(t.el);
+      this.toastLog.push(t.text);
+      if (this.toastLog.length > 200) this.toastLog.shift();
+    },
+    hide: (t) => {
+      // Some com um fade curto; com "menos movimento", na hora.
+      t.el.classList.add('leaving');
+      window.setTimeout(() => t.el.remove(), 320);
+    },
+    later: (fn, ms) => window.setTimeout(fn, ms),
+  });
+
   /** Um cartão só com o que a jogada causou. Aviso ruim fica mais tempo. */
-  summary(lines: { text: string; kind?: '' | 'good' | 'bad' }[]) {
-    if (!lines.length) return;
-    const el = document.createElement('div');
-    const bad = lines.some((l) => l.kind === 'bad');
-    el.className = `toast summary${bad ? ' bad' : ''}`;
-    for (const l of lines) {
-      const p = document.createElement('p');
-      if (l.kind) p.className = l.kind;
-      p.textContent = l.text;
-      el.appendChild(p);
-    }
-    this.toasts.appendChild(el);
-    while (this.toasts.children.length > 2) this.toasts.firstElementChild!.remove();
-    setTimeout(() => el.remove(), bad ? 6400 : 4200);
+  summary(lines: ToastLine[]) {
+    for (const l of lines) this.toastLine(l);
   }
 
-  toast(text: string, kind: '' | 'good' | 'bad' = '') {
+  toast(text: string, kind: ToastKind = '') {
+    this.toastLine({ text, kind });
+  }
+
+  private toastLine(line: ToastLine) {
+    this.toastBatch.push(line);
+    if (this.toastBatch.length === 1) queueMicrotask(() => this.flushToasts());
+  }
+
+  private flushToasts() {
+    const lines = this.toastBatch;
+    this.toastBatch = [];
+    if (!lines.length) return;
     const el = document.createElement('div');
-    el.className = `toast ${kind}`;
-    el.textContent = text;
-    this.toasts.appendChild(el);
-    while (this.toasts.children.length > 3) this.toasts.firstElementChild!.remove();
-    setTimeout(() => el.remove(), 3300);
+    if (lines.length === 1) {
+      el.className = `toast ${lines[0].kind ?? ''}`;
+      el.textContent = lines[0].text;
+    } else {
+      // Sem a classe `bad` no cartão: ela pintava de vermelho também as linhas neutras.
+      el.className = 'toast summary';
+      for (const l of lines) {
+        const p = document.createElement('p');
+        if (l.kind) p.className = l.kind;
+        p.textContent = l.text;
+        el.appendChild(p);
+      }
+    }
+    this.toastQueue.push({ el, ms: toastMs(lines), text: lines.map((l) => l.text).join(' | ') });
+  }
+
+  private noticeEl: HTMLElement | null = null;
+
+  /**
+   * Aviso que espera o clique (peça especial liberada, monumento, recorde): não some sozinho. É um cartão
+   * só, que junta as linhas enquanto estiver aberto, e não ocupa a vez dos avisos comuns.
+   */
+  notice(text: string) {
+    let card = this.noticeEl;
+    if (!card) {
+      card = document.createElement('div');
+      card.className = 'toast summary notice';
+      const ok = document.createElement('button');
+      ok.type = 'button';
+      ok.textContent = 'Entendi';
+      card.append(document.createElement('div'), ok);
+      const mine = card;
+      card.addEventListener('click', () => {
+        mine.remove();
+        if (this.noticeEl === mine) this.noticeEl = null;
+      });
+      this.toasts.prepend(card);
+      this.noticeEl = card;
+    }
+    const p = document.createElement('p');
+    p.className = 'good';
+    p.textContent = text;
+    card.firstElementChild!.appendChild(p);
+    this.toastLog.push(text);
+    if (this.toastLog.length > 200) this.toastLog.shift();
+  }
+
+  /** Depuração (`window.__toasts`): avisos pedidos, mostrados, à vista e esperando, e os textos na ordem. */
+  toastStats() {
+    return { pushed: this.toastQueue.pushed, shown: this.toastQueue.shown, visible: this.toastQueue.visible, waiting: this.toastQueue.waiting, notice: this.noticeEl?.querySelectorAll('p').length ?? 0, log: [...this.toastLog] };
   }
 
   floater(x: number, y: number, text: string, cls = '') {

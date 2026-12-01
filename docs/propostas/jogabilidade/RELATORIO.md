@@ -1,0 +1,111 @@
+# Jogabilidade: plano J1 a J5, a J1 e a rodada 2
+
+O [plano](PLANO.md) parte de uma partida jogada pelo mouse e pelo teclado (não por `?auto`) e ordena cinco rodadas: atritos da primeira partida (J1), o que a jogada conta (J2), ensinar no mapa (J3), progressão e Almanaque (J4) e segredos causados por quem joga (J5, sobre o #137).
+
+A J1 está nesta branch: a primeira visita abre no tabuleiro, a linha do recorde só aparece quando há recorde de outra partida, o desfazer mantém a câmera e devolve o recorde batido, a tecla `C` enquadra a ilha, o "Onde encaixa" traz as sugestões à vista, o placar final reabre e a etiqueta do fantasma diz "cumpre missão" e "+N peças". Nada muda em regra, pontuação ou replay (sem `SAVE_VERSION` novo); o valor de `best.<modo>.<tema>` ganhou `prev` e `prevSeed`, opcionais.
+
+Conferido com `npm run check` (teste novo `tests/record.ts`), com o smoke nos casos WebGL2 (os de WebGPU perdem o dispositivo neste contêiner, também na `main`) e no navegador, por capturas. Não foi conferido em GPU de verdade nem no toque.
+
+![Antes e depois da J1](j1.jpg)
+
+## Rodada 2: J2.2, J2.5 e J2.6
+
+O Roger aprovou o plano em 30/11. A rodada 2 são os três itens pequenos da J2, na mesma branch.
+
+- **J2.2 Missão com progresso.** O estandarte da missão de grupo mostra `5/7` no lugar de `7+` (e `5/=7` no tamanho exato). O cartão fechado das missões mostra a mais perto de terminar e quantas mais há ("Alameda 5/7" e "+2"); aberto, volta a dizer "3 missões".
+- **J2.5 Última peça.** Com uma peça na pilha (a que está na mão), o rótulo do contador vira "última", o contador pulsa devagar e um aviso diz de onde vêm mais peças: das missões, se houver alguma ativa, ou de cercar uma peça. Na Partida rápida, em que nada devolve peça, o aviso só diz "Última peça da pilha.". O plano pedia também o contador vermelho com 5 peças ou menos e a dica sobre como ganhar peças: os dois já existiam (`.stack-count.low` e a dica "Pilha acabando"), e o plano foi corrigido.
+- **J2.6 Seta para a sugestão.** A sugestão do "Onde encaixa" que sai da janela (ou cai na faixa em que a etiqueta não cabe) vira uma seta perto da borda, com a posição no ranking e os pontos. A seta desvia dos cartões do HUD, e o clique leva a câmera até a casa.
+
+Nada muda em regra, pontuação, replay ou save. O texto das missões, o aviso e a conta da seta ficam em `src/ui/questText.ts`, puro, com o teste `tests/hud-text.ts` no `npm test`.
+
+Conferido com `npm run check` e no navegador (WebGL2 por software), jogando pelo mouse e lendo o DOM. Não foi conferido em GPU de verdade nem no toque.
+
+![Rodada 2: o cartão com a missão mais perto de terminar, as setas das sugestões fora da janela (antes e depois de clicar na 1ª) e o contador da última peça](j2.jpg)
+
+## Rodada 3, item J2.1: etiqueta do fantasma em duas linhas
+
+A etiqueta do fantasma passou a dizer de onde vêm os pontos e separou o que é paisagem. Em cima: o total, "perfeito" ou a contagem das bordas, as interações e o que já havia (missão, peças, água, rota, frete). Embaixo, em tom menor: as vizinhas que sobem ou crescem. Exemplos lidos numa partida pelo mouse: "+10 · 1 borda" com "1 sobe", "+25 · 2 bordas · 1 interação" com "2 sobem" e "+110 · perfeito · cumpre missão · +6 peças" com "2 sobem".
+
+Diferença para o plano: com o encaixe perfeito a contagem das bordas sai, porque a etiqueta chegava a 388 px de largura e cobria o mapa. Na Terra contínua a linha de cima segue só com o total e "fecha", como antes. A etiqueta cresce para cima, então a ponta dela fica no mesmo lugar.
+
+## Rodada 3, item J2.3: câmera que acompanha a ilha
+
+Depois de cada jogada a câmera desliza o mínimo para a peça que assentou e as casas vazias em volta dela ficarem na parte livre da tela (fora dos cartões e da borda da janela). Ela não muda o zoom, o giro nem a inclinação. Com tudo à vista, não se mexe. De perto, quando a peça e as vizinhas não cabem juntas, vale só a peça.
+
+- **Trégua:** depois de um gesto de câmera (arrastar, roda, giro, teclas, clique no minimapa) ela espera 6 segundos antes de voltar a se mexer sozinha.
+- **Opção:** "Câmera acompanha a ilha" em Aa, ligada por padrão (a recomendação do plano). `?segue=0` desliga para capturas.
+
+Medido no navegador por software, a 1440×860, com o zoom bem fechado e a jogada sempre na casa mais perto da borda: com a opção ligada a câmera deslizou entre 39 e 106 px por jogada; com um gesto colado no clique, 0 px nas 6 jogadas; com `?segue=0`, 0 px nas 6. Não foi sentido em mãos de verdade nem em GPU real: o tempo da trégua é um palpite a calibrar jogando.
+
+## Rodada 3, item J2.4: avisos em fila
+
+Antes, o quarto aviso derrubava o mais antigo. Agora:
+
+- **Fila:** no máximo dois avisos à vista. Os outros esperam a vez, em ordem, e nenhum é derrubado. Com dois ou mais esperando, o que entra fica menos tempo, para a fila não atrasar o aviso.
+- **Mesma jogada, um cartão:** os avisos pedidos no mesmo passo (o resumo da jogada, a peça descartada, a peça especial, a última peça) saem num cartão só, de várias linhas.
+- **Cartão que espera o clique:** peça especial liberada, monumento e recorde ficam num cartão com "Entendi", que junta as linhas e não some sozinho.
+- **Achado no caminho:** com "Menos movimento" ligado (ou a preferência do sistema), todo aviso ficava invisível: a animação de 3,2 s virava 0,01 ms e parava no último quadro, com opacidade 0. O mesmo valia para os números que sobem da jogada. Os dois agora ficam à vista. Medido no navegador: opacidade 0 antes, 1 depois.
+
+Conferido no navegador: sete avisos pedidos um a um saíram os sete, na ordem, com no máximo dois à vista; três no mesmo passo viraram um cartão de três linhas; o cartão de duas linhas ainda estava lá 9 s depois e saiu no clique. O gancho `window.__toasts()` mostra pedidos, mostrados e a ordem.
+
+Diferença para o plano: o cartão que espera o clique não ocupa uma das duas vagas da fila; se ocupasse, dois deles parariam os avisos comuns.
+
+## Rodada 4, primeira parte: J3.2, J3.3 e J3.5
+
+- **J3.2 Ritmo das dicas.** Sai no máximo uma dica a cada três jogadas, e nunca duas na mesma jogada. Quando várias pedem a vez, sai a de maior prioridade. As de perigo (a peça de rio ou trilho que não encaixa em qualquer lugar, a pilha acabando) furam a fila e esperam só uma jogada. A dica comum que esperar mais de três jogadas desiste sem contar como vista e volta quando o assunto acontecer de novo: uma dica sobre a jogada de cinco lances atrás não ensina. A dica que fala de um cartão aparece ao lado dele, com uma ponta: a da missão acima do cartão das missões, as da pilha à esquerda dela e a da era abaixo do placar.
+- **J3.3 Dicas vistas.** A ajuda ganhou a aba "Dicas", com as que já apareceram. O texto de cada dica passou a morar num lugar só (`src/ui/tipText.ts`), que serve o jogo e a aba.
+- **J3.5 Linha da era.** O placar diz só "Era II · Vila mercante". O modo, a estação e os pontos que faltam para a próxima era ficam na dica de contexto da linha (passar o mouse). Nos modos sem eras a linha mostra o modo.
+
+Medido numa primeira visita, em 30 jogadas pelo mouse (semente 11): saíram 8 dicas, nas jogadas 0, 3, 6, 7, 10, 13, 16 e 19. A da jogada 7 é a de perigo (rio e trilho), uma jogada depois da anterior. Três vieram ancoradas (missão, pilha, era). Antes, as mesmas dicas saíam em fila, uma atrás da outra, a cada 11 segundos.
+
+Diferenças para o plano: a fila tem prazo (a dica comum desiste depois de três jogadas), o que o plano não pedia; e as dicas sem cartão próprio (encaixe perfeito, interação, sítio) continuam embaixo, no meio, sem âncora no mapa.
+
+Nada muda em regra, pontuação, replay ou save. Conferido com `npm run check` (testes em `tests/record.ts` e `tests/hud-text.ts`) e no navegador por software. O `smoke` passou a ler o modo em `#era[data-mode]`, porque a linha não o mostra mais.
+
+## Rodada 4, segunda parte: J3.1 e J3.4
+
+- **J3.1 Três jogadas guiadas.** Na primeira partida de quem nunca jogou, um cartão por jogada toma o lugar da dica "Monte a paisagem". Na primeira, um anel no mapa mostra a casa que mais rende com a peça como está. Na segunda, o cartão pede um giro e os botões de girar pulsam; girou, o cartão muda. Na terceira, a etiqueta de pontos do fantasma brilha. Depois vem uma despedida de 9 segundos. Nenhum passo prende: qualquer jogada vale e avança, o botão "Pular" encerra na hora, e a guia acontece uma vez só (fica anotada em `retalhos.guide` na primeira jogada). Enquanto o cartão está na tela, as outras dicas esperam.
+- **J3.4 O que muda em cada modo.** Na primeira vez que um modo abre, um cartão de três linhas curtas diz o que muda em relação ao Clássico: Zen, Desafio do dia (com a regra de hoje), Exploradores, Partida rápida, Estrada Real, Relevo e Terra contínua. O cartão fica até a primeira jogada ou o "Entendi", e depois pode ser relido na aba "Dicas". As frases do Relevo e da Terra contínua no menu de modos foram encurtadas para uma só.
+
+Conferido no navegador por software, numa primeira visita: o clique no meio do anel assentou a peça ali; o cartão passou por "1 de 3", "2 de 3" (e mudou com a tecla R), "3 de 3" (etiqueta com o realce) e "Pronto", e sumiu sozinho; depois dele saiu a primeira dica comum. Recarregando, a guia não voltou. Com "Pular", sumiu na hora e a dica do primeiro lance não apareceu. Os sete cartões de modo apareceram, cada um com três linhas e de 114 a 134 px de altura. Numa primeira visita já na Partida rápida, veio a guia e, depois dela, o cartão do modo.
+
+Diferenças para o plano: o Clássico não tem cartão (a guia e a dica do primeiro lance fazem esse papel) nem o Entrepostos (que já abre com o diálogo da carta e do frete); e o texto dos modos continua na ajuda, como referência, em vez de sair dela. O anel é desenhado sobre a tela (uma elipse do tamanho da casa), não na cena 3D.
+
+Nada muda em regra, pontuação, replay ou save. Não foi conferido em GPU de verdade nem no toque.
+
+![Rodada 4: o anel da primeira jogada guiada, a dica de rio e trilho ao lado da pilha, a etiqueta apontada na terceira jogada e a aba "Dicas" da ajuda](j3.jpg)
+
+## Rodada 5, primeira parte: J4.4 e J4.5
+
+- **J4.4 Encerrar o Zen.** O diálogo "Nova partida" (e o menu ⋯) ganhou "Encerrar e ver o resumo" quando a partida é sem fim e já tem peça. A partida passa a valer como acabada: entra no progresso, o save sai, nenhuma peça entra mais, a câmera mostra a ilha e o placar final abre com o título "Partida encerrada" (ou "Novo recorde!"). O botão "Placar final" o reabre, e o desfazer retoma a partida.
+- **J4.5 Link da partida.** "Copiar o link" no placar final, no diálogo "Nova partida" e no menu ⋯. O link leva o modo, o tema das regras e a semente (no Entrepostos, também a carta e o frete). Quem abre o link com uma partida salva da mesma semente em outro modo ou tema começa a do link. Se o navegador não deixa copiar, o link aparece num campo para copiar à mão.
+
+Limite conhecido do link: a sequência de peças também depende das peças especiais que quem abre já liberou (invariante 2). Duas pessoas com liberações diferentes recebem a mesma semente com as especiais em lugares diferentes; só o Desafio do dia é igual para todos.
+
+Conferido no navegador por software: no Zen com o tema Egito, 6 peças, o link copiado foi `?mode=zen&theme=egito&seed=9`; encerrar abriu o placar com 120 pontos e 6 peças e apagou o save; o clique no mapa não pôs peça e o botão "Placar final" ficou à vista; o desfazer voltou a 5 peças com o save de novo. Num navegador limpo o link abriu o Zen no Egito com a semente 9. Sem a permissão de área de transferência, o diálogo mostrou o link.
+
+## Rodada 5, segunda parte: J4.2 e J4.3
+
+- **J4.2 Marcas pessoais.** Quando a partida acaba, o jogo guarda por modo o maior de cada marca (o maior grupo de cada terreno, encaixes perfeitos, interações, missões e peças), em `retalhos.marks`. O placar final ganhou uma linha: as marcas batidas com o valor de antes ("aldeia de 12 peças (antes 3)"), no máximo três; sem marca batida, as marcas do modo; na primeira partida do modo, as primeiras marcas. O Entrepostos e as partidas de teste ficam de fora.
+- **J4.3 Desafio do dia.** O jogo guarda o placar de cada dia jogado, em `retalhos.daily`. O placar final do desafio mostra os dias seguidos e os últimos 14 dias em quadrinhos (dia jogado cheio, hoje com contorno, o placar no `title`), e o cartão do modo em "Nova partida" diz o placar de hoje. Quem liga o "Onde encaixa" na partida do desafio leva a marca na segunda linha do texto de compartilhar (`Regra: Pilha farta · 💡 com "Onde encaixa"`), e o placar final avisa disso.
+
+O que saiu diferente do plano:
+
+- O plano dava como exemplo "maior mata, maior vila". O texto ficou "mata de 14 peças": o nome do terreno vem do tema, e "maior tulipas" não concorda.
+- Passar de 1 para 2 não é marca (o mínimo é 3), marca que nunca existiu não conta como batida, e rio e estrada vêm por último, porque o grupo deles cresce por acaso da pilha. Na Partida rápida o número de peças não é marca, porque é sempre 30.
+- A sequência só acaba depois de um dia inteiro sem jogar, e nenhum texto cobra: o placar diz "3 dias seguidos" quando há, e nada quando não há.
+- O desafio de um dia passado, aberto pelo link, preenche aquele dia no calendário. É assim que a medida do plano ("três datas seguidas com `?seed=`") funciona, e não há prêmio em jogo.
+- As marcas do Desafio do dia comparam dias de regras diferentes (pilha curta e pilha farta), como o recorde do modo já fazia.
+
+Limites conhecidos: se a partida acabar, for retomada pelo desfazer, a página for recarregada e ela acabar de novo, a comparação passa a ser com ela mesma (o histórico de antes só vive na página aberta). A marca de uma partida desfeita depois do fim continua guardada.
+
+Conferido no navegador por software. Marcas: três partidas rápidas seguidas, jogadas pelo fantasma e pelo clique. A primeira mostrou "Primeiras marcas em Partida rápida"; a segunda, três marcas batidas, e a mesma linha depois de desfazer a última jogada e acabar de novo; a terceira, com o histórico rebaixado à mão, "Novo recorde!" e as marcas batidas. Desafio: as datas 28, 29 e 30/11 pelo `?seed=`, com a IA pondo as peças sem animação (`__autoUntil`) e o fim pelo caminho de sempre. O placar mostrou 2 e depois 3 dias seguidos, o calendário encheu os três dias, a marca do "Onde encaixa" voltou depois de recarregar a página no meio da partida e saiu no texto copiado, e o cartão do modo mostrou "Hoje: 7.225 pontos · 3 dias seguidos". A partida inteira do desafio jogada com animação leva mais de 20 minutos por software, por isso o atalho.
+
+## J5.3: já existia
+
+O plano pedia que o carimbo do sítio dissesse o que é e o que rende ao passar o mouse. Conferi antes de escrever código: com o mouse no carimbo, longe da ilha, a etiqueta já diz "◆ Tesouro: +2 peças" (ou "◉ Mirante: +20 pontos · próximas peças à vista por 10 jogadas"). O item saiu do plano sem mudança no jogo. O que continua valendo é o achado passado à frente visual: sobre o mar o carimbo é um traço cinza, difícil de notar antes de o mouse chegar nele.
+
+## O que falta e do que depende
+
+- **Rodada 6 (J4.6 Almanaque com abas e J5.1 pista e "ver no mapa"):** espera o merge do #137, que cria a seção "Segredos das paisagens" no Almanaque. Fazer as abas antes dele daria conflito no mesmo trecho do `main.ts`.
+- **Rodada 7 (J4.1 caderno de campo e J5.2 descoberta causada, tema a tema):** vem depois da 6, porque o caderno mora numa aba do Almanaque e os segredos novos usam a pista da J5.1.
