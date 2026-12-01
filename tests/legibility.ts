@@ -67,7 +67,6 @@ const NEUTRAL_C = 10;
 /** Fora da regra, com o motivo. Quem resolver o caso tira o tema daqui. */
 const VILLA_PENDING: Record<string, { chao?: string; telhado?: string }> = {
   holanda: { chao: 'com o Astra (tulipas, PR #140)', telhado: 'com o Astra (tulipas, PR #140)' },
-  egito: { chao: 'o prado de areia já tem L* 77 e as paredes caiadas somem num chão de 85: decisão de arte' },
   inverno: { chao: 'a neve cobre 55 a 85% do chão (snowOn): quem dá o valor é a neve, não a cor da vila' },
 };
 let villaFailed = 0;

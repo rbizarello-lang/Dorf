@@ -336,6 +336,8 @@ export interface Theme {
   // --- chão
   /** Cor do chão de cada terreno (índice = T). */
   ground: [string, string, string, string, string, string];
+  /** O `ground` de antes da onda 2 do visual (vila como foco de valor): `?chao=base` o devolve, para capturas antes e depois. */
+  groundBefore?: [string, string, string, string, string, string];
   side: string;
   sideDark: string;
   water: string;

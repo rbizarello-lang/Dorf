@@ -13,10 +13,12 @@ Itens 2.1 e 2.3 do `PLANO.md`. O 2.2 (lavoura em retalhos) espera o PR #140 do A
 | Inverno | 91 (neve) | 96 | 0,31 → 0,81 | telhados de uma família quente contra a neve: madeira alcatroada, chapa vermelha e turfa seca; saíram o azul-ardósia e o verde |
 | Chamonix | 71 → 73 | 63 | 0,86 | só o chão da vila, um pouco mais claro |
 | Brasil | 76 → 81 | 72 | 0,83 | o chão da vila sobe 5 de L\* (estava só 4 acima do cerrado) |
+| Egito | 67 → 79 | 77 → 71 | 0,80 | a areia do prado escurece um pouco e a vila vira pó de calcário claro e frio; as paredes caiadas, assinatura do tema, ficam (ΔE ≥ 12 contra o chão novo) |
+
+`?chao=base` devolve o chão de antes em todos os temas mexidos (`Theme.groundBefore`); os telhados ficam os novos.
 
 Pendentes, com o motivo no teste:
 - **Holanda:** chão e telhados, com o Astra (PR #140).
-- **Egito:** o prado de areia já tem L\* 77; um chão de vila com 85 apaga as paredes caiadas (ΔE abaixo de 12). Pede uma decisão de arte: escurecer o prado de areia ou mudar as paredes.
 - **Inverno, chão:** a neve cobre 55 a 85% do chão (`snowOn` em `materials.ts`); quem dá o valor ali é a neve, não a cor da vila. A vila do Inverno se lê pelas paredes falu e agora pelos telhados.
 
 ## 2.3 Mata como mancha escura
@@ -26,6 +28,7 @@ Em `tileBuilder.ts`: o chão do setor de mata escurece um terço em luz linear (
 ## Capturas
 
 - `11-onda2-oriental.jpg` (Oriente e Guanabara), `11-onda2-inverno.jpg` (Inverno e Chamonix) e `11-onda2-brasil.jpg` (Brasil e Egito): antes (a `main`) e depois, com a semente 11, 45 peças, Alta, de dia, em três vistas (normal, `?valor` e de perto). Estas pranchas têm a mata da primeira tentativa.
+- `13-onda2-egito.jpg`: o Egito com `?chao=base` e o novo, no mesmo build.
 - `12-onda2-mata.jpg`: a mata com `?mata=base` e a nova, no mesmo build, em Holanda, Oriente, Brasil (zoom 11 sobre a mata) e Guanabara (vista inteira).
 
 Leitura: no Oriente a vila virou a mancha clara da ilha, com o telhado azul-escuro por cima (em `?valor` ela agora se separa do prado). Na Guanabara o saibro rosado separa o casario do prado e da lavoura. No Inverno os telhados marrons e vermelhos dão unidade à vila sobre a neve. No Brasil e em Chamonix a mudança é pequena, de propósito. Nada de detalhe saiu: o número de casas, árvores e bichos é o mesmo.

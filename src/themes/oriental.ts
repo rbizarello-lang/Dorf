@@ -30,6 +30,7 @@ export const oriental: Theme = {
   // (masa-do, saibro de granito): a mancha mais clara da ilha, com o telhado escuro por cima, como tinta
   // sobre papel (item 2.1 da rodada 2 do visual; era '#8f8474', L* 56, a mais escura de todas).
   ground: ['#8fae78', '#4f7a5c', '#7aa88a', '#cdc2a8', '#9fb8a8', '#c4b48e'],
+  groundBefore: ['#8fae78', '#4f7a5c', '#7aa88a', '#8f8474', '#9fb8a8', '#c4b48e'],
   side: '#6f5d4c',
   sideDark: '#3c2f27',
   water: '#5aa5ad',
