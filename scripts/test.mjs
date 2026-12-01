@@ -28,6 +28,7 @@ const ALL = [
   ['vbuf'],
   ['ground-mesh'],
   ['falls'],
+  ['cordada'],
   ['eggs'],
   ['video'],
   ['legibility'],

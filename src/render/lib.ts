@@ -4,6 +4,7 @@ import { housesAtEra } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry } from './relief';
 import { awningRoofParts, catGeometry, crocodileGeometry, ibisGeometry, mesaGeometry, miniPyramidGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, sphinxGeometry, terraceWallParts, TERRACE } from './kits/egito';
+import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { ancientBlossomGeometry, heronGeometry, koiPondGeometry, luckyCatGeometry, niwakiGeometry } from './kits/oriental';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, jaguarGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, profetasGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
 import { makeFoamMaterial } from './fx';
@@ -2684,6 +2685,12 @@ export class Lib {
     const folk = theme.folk ?? { skin: '#c99a72', hat: 'none', hatColor: '#000' };
     for (const t of ['axe', 'hoe', 'sack'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
     set('egg:folk', lanternFolkGeometry(folk, theme.trunk));
+    // Cordada (Theme.ascent): o marco de pedras no ombro da serra, os montanhistas e a corda entre eles.
+    if (theme.ascent) {
+      set('cairn', cairnGeometry());
+      set('climber', climberGeometry(folk.skin, theme.trunk));
+      set('rope', ropeGeometry());
+    }
     // Batedor do começo da partida: um aldeão montado no animal do tema (a instância tinge os dois).
     set('scout', mergeGeometries([animalGeometry(theme.animals.kind), folkGeometry('sack', folk, theme.trunk).translate(0, 0.022, 0)])!);
     for (const [k, g] of Object.entries(siteGeometries(theme))) set(k, g);

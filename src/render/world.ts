@@ -18,7 +18,7 @@ import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { CameraRig, FOV, START_YAW } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
-import { Lib, WONDER_PODIUM, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
+import { BODY, Lib, WONDER_PODIUM, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { CLOUD_TOP, U, makeVoidMaterial, slotAlpha, slotBlob, slotFoot, softShadowFilter } from './materials';
@@ -42,13 +42,15 @@ import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
-import { LEVEL_STEP, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterShape, WATER_Y, type BuildOpts, type TileBuild } from './tileBuilder';
+import { FOOT_HALF, LEVEL_STEP, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterShape, WATER_Y, type BuildOpts, type TileBuild } from './tileBuilder';
 import { NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
 import { VertexBufferWatch } from './vbuf';
 
 export type { Quality };
 export type TimeOfDay = 'dawn' | 'aurora' | 'day' | 'golden' | 'dusk' | 'night';
 
+/** Cordada: bordas da peça da serra de onde a subida pode partir quando a vila encosta nelas (a vila da própria peça também). */
+const ASCENT_FOOT: ReadonlySet<T> = new Set([T.Grass, T.Forest, T.Village]);
 const CHUNK = 8;
 /**
  * Decoração em super-blocos de 32×32, centrados na vila. Uma partida redonda de até
@@ -1788,11 +1790,12 @@ export class World {
    * Encostas da peça `def`: com `at`, o perfil dela naquela casa e giro (com as vizinhas assentadas); sem `at` (a pilha), o perfil
    * "na mão". `hand` fixa onde as casas assentam. Sem `hillsOn`, nada (o chão de antes).
    */
-  private hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone' | 'sluice'> {
+  private hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone' | 'sluice' | 'ascent'> {
     if (!this.hillsOn || !board) return {};
     const seedLevel = this.reliefMax && !this.pieceRelief ? (q: number, r: number) => this.levelOf(q, r, board) : undefined;
     const hand = this.reliefSoft ? softHill(board, def) : handHill(def, logicLevels(board, def));
     const hill = !at ? hand : this.reliefSoft ? softHill(board, def, at, seedLevel, LEVEL_STEP) : boardHill(board, at.q, at.r, def, at.rot, seedLevel);
+    const ascent = at ? this.ascentFor(def, at, board) : undefined;
     // Clássico: só a borda sem vizinha assentada (a queda para a casa vazia não desce a lâmina até o mar, ver `BuildOpts.lone`).
     if (!this.flatDraw) {
       if (!at) return { hill, hand };
@@ -1803,7 +1806,7 @@ export class World {
         // Só as bordas de água entram: o resto não muda a peça, e a assinatura não pode refazer toda vizinha a cada jogada.
         lone[i] = def.edges[i] === T.Water && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
       }
-      return { hill, hand, lone, sluice };
+      return { hill, hand, lone, sluice, ascent };
     }
     // Relevo e Terra: costa da base nas bordas abertas (a vizinha ainda não veio) e corredeira onde a água pontuada desce de nível
     // para a vizinha. A corredeira é desenhada pela peça ALTA da borda (soleira, espuma e a névoa da queda), seja ela a mais nova ou a
@@ -1826,7 +1829,7 @@ export class World {
         if (nb && def.edges[i] === T.Water && nb.edges[opposite(w)] === T.Water) rapids[i] = Math.max(0, own - this.levelOf(nb.q, nb.r, board));
       }
     }
-    return { hill, hand, skirt, bay, rapids };
+    return { hill, hand, skirt, bay, rapids, ascent };
   }
 
   /**
@@ -1847,6 +1850,150 @@ export class World {
       if (d) (out ??= [0, 0, 0, 0, 0, 0])[i] = d;
     }
     return out;
+  }
+
+  /**
+   * Cordada (`Theme.ascent`): bordas (origem) de prado, mata ou vila desta peça que encostam numa borda de vila assentada. O conjunto das
+   * duas bordas decide, nunca a ordem: a peça da serra é refeita quando a vila chega (o valor está na `hillSig`). A peça já assentada
+   * sem serra não guarda nada, para a vila ao lado não a refazer à toa (a serra só se sabe depois da montagem: `rec.keys`).
+   */
+  private ascentFor(def: TileDef, at: { q: number; r: number; rot: number }, board: Board): boolean[] | undefined {
+    if (!this.theme?.ascent || this.theme.relief?.style !== 'serra') return undefined;
+    const here = board.get(at.q, at.r);
+    const rec = here && here.def === def ? this.baked.get(here.key) : undefined;
+    if (rec && !rec.keys.includes('peak')) return undefined;
+    let out: boolean[] | undefined;
+    for (let i = 0; i < 6; i++) {
+      if (!ASCENT_FOOT.has(def.edges[i])) continue;
+      const w = (i + at.rot) % 6;
+      if (board.get(at.q + DIRS[w][0], at.r + DIRS[w][1])?.edges[opposite(w)] === T.Village) (out ??= [false, false, false, false, false, false])[i] = true;
+    }
+    return out;
+  }
+
+  /** Trilhas das cordadas de cada peça assentada (no mundo), pela borda (no mundo) de onde partem. */
+  private ascentPaths = new Map<number, { edge: number; pts: Float32Array }[]>();
+  /** Encontros de vila e serra da última jogada, esperando a peça da serra ser refeita com a trilha (segundos de folga). */
+  private ascentWait: { key: number; edge: number; t: number }[] = [];
+  private setAscents(p: Placed, b: TileBuild, m: THREE.Matrix4) {
+    if (!b.ascents?.length) {
+      this.ascentPaths.delete(p.key);
+      return;
+    }
+    const e = m.elements;
+    this.ascentPaths.set(p.key, b.ascents.map((a) => {
+      const pts = new Float32Array((a.path.length / 4) * 3);
+      // No fluido o trecho sobre a rocha anda com o centro da serra (como o marco); o do chão, com o próprio ponto.
+      const rock = this.warp ? this.warp.at(e[0] * a.anchor[0] + e[8] * a.anchor[1] + e[12], e[2] * a.anchor[0] + e[10] * a.anchor[1] + e[14]) : null;
+      for (let k = 0, j = 0; k < a.path.length; k += 4, j += 3) {
+        const x = a.path[k], y = a.path[k + 1], z = a.path[k + 2];
+        let wx = e[0] * x + e[4] * y + e[8] * z + e[12], wz = e[2] * x + e[6] * y + e[10] * z + e[14];
+        if (this.warp) {
+          const [dx, dz] = a.path[k + 3] ? rock! : this.warp.at(wx, wz);
+          wx += dx;
+          wz += dz;
+        }
+        pts[j] = wx;
+        pts[j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+        pts[j + 2] = wz;
+      }
+      return { edge: (a.edge + p.rot) % 6, pts };
+    }));
+  }
+
+  /** A peça pousou: cada borda de vila encostada numa de prado, mata ou vila (desta peça ou da vizinha) pode soltar uma cordada. */
+  private noteAscents(p: Placed) {
+    if (!this.theme.ascent || !this.board || this.reducedMotion) return;
+    for (let w = 0; w < 6; w++) {
+      const n = this.board.get(p.q + DIRS[w][0], p.r + DIRS[w][1]);
+      if (!n) continue;
+      const mine = p.edges[w], theirs = n.edges[opposite(w)];
+      // Vila com vila vale para os dois lados: qualquer uma das duas peças pode ter a serra.
+      if (mine === T.Village && ASCENT_FOOT.has(theirs)) this.ascentWait.push({ key: n.key, edge: opposite(w), t: 4 });
+      if (theirs === T.Village && ASCENT_FOOT.has(mine)) this.ascentWait.push({ key: p.key, edge: w, t: 4 });
+    }
+  }
+
+  private tickAscents(dt: number) {
+    for (let k = this.ascentWait.length - 1; k >= 0; k--) {
+      const a = this.ascentWait[k];
+      const path = this.ascentPaths.get(a.key)?.find((x) => x.edge === a.edge);
+      const rec = this.baked.get(a.key);
+      if (path) this.playAscent(a.key, path);
+      else if (!(rec && !rec.keys.includes('peak')) && (a.t -= dt) > 0) continue;
+      this.ascentWait.splice(k, 1);
+    }
+  }
+
+  /** Cordadas já soltas nesta partida (o aviso do segredo sai só na primeira). */
+  private ascentsPlayed = 0;
+
+  /**
+   * Solta a cordada da trilha `a` da peça `key`: os dois saem da casa da vila vizinha mais perto da borda, andam pela rua até a borda e
+   * seguem a trilha até o marco. `age` = segundos já andados (capturas).
+   */
+  private playAscent(key: number, a: { edge: number; pts: Float32Array }, age = 0) {
+    const asc = this.theme.ascent;
+    if (!asc || !this.board) return;
+    const [q, r] = unkey(key);
+    const v = this.board.get(q + DIRS[a.edge][0], r + DIRS[a.edge][1]);
+    const sx = a.pts[0], sz = a.pts[2];
+    // Plantas das casas da vila vizinha, lidas da matriz de cada instância (giro, era e Paisagem viva inclusos) com a folga de um
+    // montanhista: a saída é a casa mais perto da borda cujo caminho até a trilha não atravessa outra casa.
+    const homes: { x: number; z: number; ux: number; uz: number; vx: number; vz: number; hw: number; hd: number; d: number }[] = [];
+    const rv = v && this.baked.get(v.key);
+    rv?.decos.forEach((slot, k) => {
+      const kind = this.theme.houses[Number(rv.keys[k].slice(5))];
+      if (!slot || !rv.keys[k].startsWith('wall:') || !kind) return;
+      const el = slot.pool.mesh.instanceMatrix.array as Float32Array, o = slot.i * 16, body = BODY[kind.body];
+      const lu = Math.hypot(el[o], el[o + 2]) || 1, lv = Math.hypot(el[o + 8], el[o + 10]) || 1, x = el[o + 12], z = el[o + 14];
+      homes.push({ x, z, ux: el[o] / lu, uz: el[o + 2] / lu, vx: el[o + 8] / lv, vz: el[o + 10] / lv, hw: body.w * lu * FOOT_HALF + 0.025, hd: body.d * lv * FOOT_HALF + 0.025, d: Math.hypot(x - sx, z - sz) });
+    });
+    const inside = (h: (typeof homes)[number], x: number, z: number) => Math.abs((x - h.x) * h.ux + (z - h.z) * h.uz) <= h.hw && Math.abs((x - h.x) * h.vx + (z - h.z) * h.vz) <= h.hd;
+    let pts = a.pts;
+    if (v) {
+      const base = this.heightOf(v.q, v.r);
+      for (const h of homes.filter((h) => h.d < 0.8).sort((p, q) => p.d - q.d)) {
+        // Da porta (o primeiro passo fora da própria casa, para o lado da borda) até o começo da trilha, pelo chão da vila.
+        const n = Math.max(1, Math.ceil(h.d / 0.015)), lead: number[] = [];
+        let ok = true;
+        for (let j = 0; j < n && ok; j++) {
+          const t = j / n, x = h.x + (sx - h.x) * t, z = h.z + (sz - h.z) * t;
+          if (inside(h, x, z)) continue;
+          if (homes.some((o) => o !== h && inside(o, x, z))) ok = false;
+          else lead.push(x, base + this.riseAt(x, z), z);
+        }
+        if (!ok) continue;
+        pts = new Float32Array(lead.length + a.pts.length);
+        pts.set(lead);
+        pts.set(a.pts, lead.length);
+        break;
+      }
+    }
+    this.life.roped(pts, [tc(asc.colors[0]), tc(asc.colors[1])], tc(asc.colors[2]), age);
+    const egg = this.theme.eggs?.find((e) => e.when.some((w) => w.kind === 'cena' && w.scene === 'cordada'));
+    if (egg) this.playEgg(egg, sx, sz, this.ascentsPlayed === 0);
+    this.ascentsPlayed++;
+  }
+
+  /** Conferência: trilhas de cordada assentadas e subidas soltas ao vivo nesta partida. */
+  ascentStats() {
+    let paths = 0;
+    for (const l of this.ascentPaths.values()) paths += l.length;
+    return { paths, played: this.ascentsPlayed };
+  }
+
+  /** Capturas: centraliza na i-ésima trilha de cordada assentada e solta a subida com `age` segundos já andados. */
+  ascentAt(i = 0, age = 0): { q: number; r: number; edge: number; x: number; y: number; z: number } | null {
+    const all = [...this.ascentPaths.entries()].flatMap(([key, list]) => list.map((a) => ({ key, a })));
+    const h = all[i];
+    if (!h) return null;
+    this.playAscent(h.key, h.a, age);
+    // A câmera vai ao guia da cordada recém-solta (ou ao meio da trilha, se ela não saiu).
+    const lead = this.life.ropePose()?.lead;
+    const n = h.a.pts.length / 3, m = Math.floor(n * 0.6) * 3;
+    const [q, r] = unkey(h.key);
+    return { q, r, edge: h.a.edge, x: lead?.[0] ?? h.a.pts[m], y: lead?.[1] ?? h.a.pts[m + 1], z: lead?.[2] ?? h.a.pts[m + 2] };
   }
 
   /** Contorno das casas cercadas ou com uma única boca. Só o desenho consulta estas chaves. */
@@ -1918,7 +2065,7 @@ export class World {
   /** Assinatura de tudo o que, na vizinhança, muda o chão da peça: o perfil, as bordas abertas e as corredeiras. */
   private hillSig(def: TileDef, at: { q: number; r: number; rot: number }, board: Board | null = this.board) {
     const o = this.hillFor(def, at, board);
-    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}`;
+    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}`;
   }
 
   private build(def: TileDef, synergies: { sector: number; kind: SynKind }[], flow?: number[], extra?: { center?: boolean; eraMark?: number; site?: SiteKind; wonder?: boolean; widths?: number[]; spring?: boolean; eggs?: BuildOpts['eggs']; levels?: BuildOpts['levels']; at?: { q: number; r: number; rot: number } }) {
@@ -2110,6 +2257,8 @@ export class World {
     for (const c of this.chunks.values()) c.dispose(this.staticRoot);
     this.chunks.clear();
     this.baked.clear();
+    this.ascentPaths.clear();
+    this.ascentWait = [];
     this.livingQueue = [];
     this.hillQueue = [];
     this.stageCache = null;
@@ -2504,6 +2653,10 @@ export class World {
     this.life.owner = undefined;
     rec.moversSig = this.moversSig(b, m);
     this.setChimneys(p.key, b, m);
+    this.setAscents(p, b, m);
+    // Cordada: a peça sem serra ignora a vila ao lado (`ascentFor` não guarda nada para ela depois de montada), então a assinatura
+    // gravada também fica sem esse pedaço; senão a próxima conferência a refaria à toa.
+    if (this.theme.ascent && !rec.keys.includes('peak')) rec.sig = rec.sig.replace(/\|a:[01]*$/, '|a:');
     if (flush) for (const pool of this.pools.values()) pool.flush();
     // A peça nova entra na sombra no próximo redesenho, sem esperar o relógio de 0,25 s.
     this.shadowClock = 0.25;
@@ -2695,6 +2848,7 @@ export class World {
     }
     // As chaminés seguem as casas de agora: o número delas pode ter mudado (a encosta muda onde a casa assenta), então a lista é refeita.
     this.setChimneys(p.key, b, m);
+    this.setAscents(p, b, m);
     rec.sig = sig;
     rec.vsig = vsig;
     return true;
@@ -2951,6 +3105,7 @@ export class World {
 
   private eggClear() {
     this.eggReset();
+    this.ascentsPlayed = 0;
     this.sluiceFx.length = 0;
     U.sluice.value.w = 0;
     this.eggSky.k = this.eggSky.target = 0;
@@ -4060,6 +4215,7 @@ export class World {
     this.applySeason();
     this.stepWeather(dt);
     if (this.sluiceFx.length) this.tickSluiceFx(dt);
+    if (this.ascentWait.length) this.tickAscents(dt);
     this.stepSky(realDt);
     this.voidU.radius.value += (this.voidGoal - this.voidU.radius.value) * Math.min(1, realDt / 1.2);
     this.rig.snap = this.reducedMotion;
@@ -4266,6 +4422,7 @@ export class World {
           this.ripple(g.position.x, g.position.z);
           this.fireEggs(d.placed);
           if (this.theme.sluice) this.playSluice(d.placed);
+          if (this.theme.ascent) this.noteAscents(d.placed);
         }
         const u = (d.t - fall) / 0.32;
         const squash = this.reducedMotion ? 0 : Math.sin(Math.min(1, u) * Math.PI);

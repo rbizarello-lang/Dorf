@@ -263,6 +263,17 @@ function bfsLargest(board: Board, terr: T): number {
   return best;
 }
 
+// --- cena (a cordada de Chamonix): quem dispara é o desenho; o rastreador e o relógio nunca a avaliam
+{
+  const cena = spec('cordada', [{ kind: 'cena', scene: 'cordada' }]);
+  ok(!isTileEgg(cena) && !isClockEgg(cena), 'cena: nem de peça nem de relógio');
+  const tr = new EggTracker([cena], () => 0);
+  let n = 0;
+  for (let i = 0; i < 40; i++) n += tr.add(tile(i, i, -i, [T.Village, T.Grass, T.Forest, T.Village, T.Grass, T.Field], i + 1)).length;
+  ok(n === 0, 'cena: o rastreador nunca a dispara');
+  ok(clockEggs([cena], new Date(2026, 11, 25, 23), 1000).length === 0, 'cena: o relógio nunca a dispara');
+}
+
 // --- os ovos que os temas trazem: gatilhos válidos e ids únicos
 for (const th of THEMES) {
   const eggs = th.eggs ?? [];
@@ -272,6 +283,8 @@ for (const th of THEMES) {
     ok(!(isClockEgg(e) && e.effect.some((x) => x.kind === 'kit')), `${th.id}/${e.id}: kit na peça não vale com gatilho de relógio`);
     ok(!e.when.some((w) => w.kind === 'data') || (e.holidays?.length ?? 0) > 0, `${th.id}/${e.id}: gatilho de data pede holidays`);
     for (const w of e.when) if (w.kind === 'sorte') ok(w.chance > 0 && w.chance <= 1, `${th.id}/${e.id}: chance entre 0 e 1`);
+    // A cena só acontece num tema que monta o desenho dela, e não divide o ovo com outros gatilhos (o desenho não os confere).
+    if (e.when.some((w) => w.kind === 'cena')) ok(e.when.length === 1 && !!th.ascent && !e.effect.some((x) => x.kind === 'kit'), `${th.id}/${e.id}: cena só com o desenho do tema`);
   }
 }
 

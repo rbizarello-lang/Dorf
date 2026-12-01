@@ -73,6 +73,19 @@ export const chamonix: Theme = {
   atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
   season: 1,
   relief: { amp: 0.83, style: 'serra', tall: 1.3, snow: true, rock: '#727c83', slopeTrees: ['spire', 'conifer'] },
+  // Onde a vila encosta no pé de uma serra, o ombro dela ganha um marco de pedras e uma cordada sobe do chalé até ele.
+  ascent: { colors: ['#e8341c', '#f5c518', '#f08a24'], cairn: '#7d817f' },
+  eggs: [
+    {
+      id: 'cordada',
+      name: 'A cordada',
+      note: 'Dois montanhistas saem do chalé presos à mesma corda e sobem até o ombro da serra.',
+      lore: 'Em 8 de agosto de 1786, Jacques Balmat, caçador de cristais de Chamonix, e o médico Michel-Gabriel Paccard chegaram ao alto do Mont Blanc. Em 1821 os guias do vale fundaram a Compagnie des Guides de Chamonix: o cliente subia preso ao guia pela mesma corda, e marcos de pedras empilhadas mostravam a trilha a quem viesse depois.',
+      // O marco e a subida valem para todo encontro de vila com o pé de uma serra (`ascent`); o ovo só dá o aviso e o som, na primeira vez.
+      when: [{ kind: 'cena', scene: 'cordada' }],
+      effect: [{ kind: 'som', sound: 'sinos' }],
+    },
+  ],
   synergy: { lumber: 'Serraria do vale', mill: 'Celeiro de feno', pasture: 'Pasto de verão', apiary: 'Colmeias do prado' },
   blessingNames: { cartographers: 'Guias do maciço', builders: 'Mestres carpinteiros', pilgrims: 'Hospedeiros do vale' },
   folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558' },

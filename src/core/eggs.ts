@@ -29,6 +29,11 @@ export type EggTrigger =
    * `levelAt`): a peça de cima ou a de baixo, tanto faz a ordem. Precisa do `levelOf` do rastreador; sem ele, nunca vale.
    */
   | { kind: 'degrau'; terrain: EggTerrain }
+  /**
+   * Uma cena que o desenho do tema monta e só ele sabe quando acontece (`'cordada'`: `Theme.ascent`, a vila encostando no pé da serra).
+   * O `World` avisa quando ela toca numa jogada; o rastreador e o relógio nunca a avaliam. Cosmético (o vestígio sai do tabuleiro).
+   */
+  | { kind: 'cena'; scene: 'cordada' }
   /** Hora local do aparelho, de `from` até `to` (0 a 24; `from` > `to` atravessa a meia-noite). Cosmético. */
   | { kind: 'hora'; from: number; to: number }
   /** A data local cai em algum dos `holidays` do ovo. Cosmético. */
