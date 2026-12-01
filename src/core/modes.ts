@@ -1,10 +1,11 @@
 import type { Rules } from './board';
+import { FARM_SPEC } from './farm';
 import { T } from './tiles';
 
 // Versões alternativas do jogo. Um modo é dado: muda regras e o que a interface oferece
 // (desfazer, semente do dia). As regras finais são padrão ← tema ← modo.
 
-export type ModeId = 'classico' | 'zen' | 'diario' | 'exploradores' | 'entrepostos' | 'rotas' | 'rapida' | 'relevo' | 'terra';
+export type ModeId = 'classico' | 'zen' | 'diario' | 'exploradores' | 'entrepostos' | 'rotas' | 'rapida' | 'relevo' | 'terra' | 'fazenda';
 
 export interface Mode {
   id: ModeId;
@@ -17,6 +18,8 @@ export interface Mode {
   daily?: boolean;
   /** Modo ainda em teste: o menu o põe em "Mais modos", fora da lista principal, até ser equilibrado. */
   more?: boolean;
+  /** Protótipo atrás de chave: o menu só mostra o modo com `?<key>` ou `#<key>` na URL (ou com ele já em jogo). `?mode=`/`#mode=` abrem direto. */
+  key?: string;
 }
 
 export const MODES: readonly Mode[] = [
@@ -86,6 +89,16 @@ export const MODES: readonly Mode[] = [
     rules: { relief: true, stepPoints: 3, fallPoints: 5, wonderStages: 0, springs: true, flowPoints: 8, seaPoints: 60, seaTiles: 2, waterChance: 0.24, hiddenSprings: 4, hiddenSpringPoints: 30 },
     undos: 3,
     more: true,
+  },
+  {
+    id: 'fazenda',
+    name: 'Fazenda',
+    tagline: 'Cada lavoura é uma fazenda: feche a cerca e ela ergue celeiro, poço, curral, silo, moinho, carroça e, por fim, a sede. Cada construção traz peças.',
+    // Sem missões e sem a produção das interações: quem devolve peças são as construções da fazenda (src/core/farm.ts).
+    rules: { farm: FARM_SPEC, startTiles: 60, questChance: 0, synergyTilesEvery: 0 },
+    undos: 3,
+    more: true,
+    key: 'fazenda',
   },
   {
     id: 'terra',

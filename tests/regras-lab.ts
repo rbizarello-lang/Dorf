@@ -30,6 +30,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DEFAULT_RULES, type Board, type PlaceResult, type Quest, type Rules } from '../src/core/board';
 import { BLESSING } from '../src/core/blessings';
+import { FARM_KINDS, FARM_SPEC, HOUSE_NEEDS, allFarms, farmWant, type FarmSpec } from '../src/core/farm';
 import { Game } from '../src/core/game';
 import { hexDistance, unkey } from '../src/core/hex';
 import { modeById, modeRules } from '../src/core/modes';
@@ -78,6 +79,8 @@ interface Rec {
   perfN: number[];
   /** Jogadas com 0, 1, 2… missões ativas (para ver se o limite de missões trava as novas). */
   active: number[];
+  /** Modo Fazenda: construções erguidas por tipo. */
+  farmKinds: Record<string, number>;
   /** Sítios achados e se a partida acabou pelo objetivo do modo (último sítio ou último frete). */
   sites: number;
   goal: boolean;
@@ -124,6 +127,35 @@ function sameRot(def: TileDef, rot: number) {
 }
 let relief = false;
 
+/**
+ * Modo Fazenda: quanto as fazendas do tabuleiro já andaram rumo ao que ainda não ergueram (em peças), como o cartão das
+ * fazendas mostra: o celeiro e o moinho pelo tamanho, o próximo silo, a sede pelas construções que ela pede. É o "avanço
+ * das missões" do `economia` neste modo.
+ */
+const potCache = new WeakMap<Board, number>();
+function farmPot(b: Board, spec: FarmSpec) {
+  let v = potCache.get(b);
+  if (v !== undefined) return v;
+  v = 0;
+  for (const f of allFarms(b)) {
+    if (spec.close) {
+      // Com a cerca: o que a fazenda renderia se fechasse agora, descontado pelas bordas ainda abertas.
+      if (f.open === 0) continue;
+      let worth = 0;
+      for (let i = 0; i < FARM_KINDS.length; i++) worth += Math.max(0, farmWant(spec, f, FARM_KINDS[i]) - (f.built.get(FARM_KINDS[i]) ?? 0)) * spec.tiles[i];
+      v += worth / (1 + f.open);
+      continue;
+    }
+    const has = (k: string) => (f.built.get(k as never) ?? 0) > 0;
+    if (!has('barn')) v += (f.tiles / spec.barn) * spec.tiles[0];
+    v += ((f.tiles % spec.silo) / spec.silo) * spec.tiles[3];
+    if (!has('mill')) v += Math.min(1, f.tiles / spec.mill) * (f.village ? 1 : 0.5) * spec.tiles[4];
+    if (!has('house')) v += (HOUSE_NEEDS.filter(has).length / HOUSE_NEEDS.length) * spec.tiles[6];
+  }
+  potCache.set(b, v);
+  return v;
+}
+
 /** Nota do `economia`: pontos, peças devolvidas e avanço das missões que já estavam ativas. */
 function econValue(before: Board, c: Cand, rules: Rules, stack = 0, hunter = false) {
   let v = c.res.points + (rules.fixedStack || rules.infinite ? 0 : TILE_V * c.res.tilesGained);
@@ -137,6 +169,7 @@ function econValue(before: Board, c: Cand, rules: Rules, stack = 0, hunter = fal
       v += Math.max(0, 6 - d) * 10;
     }
   }
+  if (rules.farm) v += 0.5 * TILE_V * (farmPot(c.board, rules.farm) - farmPot(before, rules.farm));
   const old = before.quests;
   for (let i = 0; i < old.length; i++) {
     const a = old[i];
@@ -179,14 +212,16 @@ function pickBest(cands: Cand[], rand: () => number): Cand | null {
 function play(seed: number, nome: string, modo: string, tema: string, jogador: PlayerId, over: Partial<Rules>, teto: number, carta = 'primeira'): Rec {
   const mode = modeById(modo);
   const theme = THEMES.find((t) => t.id === tema) ?? THEMES[0];
-  const rules: Rules = { ...DEFAULT_RULES, ...(mode.daily ? {} : theme.rules), ...modeRules(mode, seed), ...over };
+  const base: Rules = { ...DEFAULT_RULES, ...(mode.daily ? {} : theme.rules), ...modeRules(mode, seed) };
+  // `--regras='{"farm":{"barn":4}}'` mexe só nos números dados da fazenda, por cima dos do modo.
+  const rules: Rules = { ...base, ...over, farm: over.farm === null ? null : over.farm ? { ...(base.farm ?? FARM_SPEC), ...over.farm } : base.farm };
   relief = rules.relief;
   const game = new Game(seed, rules, []);
   const rand = mulberry32((seed ^ 0x1ab5eed) >>> 0);
   const quests = Object.fromEntries(QKINDS.map((k) => [k, { born: 0, done: 0, failed: 0, open: 0, turns: 0, tiles: 0, points: 0 }])) as Rec['quests'];
   const born = new Map<number, number>();
-  const tilesFrom: Record<string, number> = { missoes: 0, cercos: 0, eras: 0, sitios: 0, maravilha: 0, especiais: 0, mar: 0, manchas: 0, rotas: 0, producao: 0, outros: 0 };
-  const pts: Record<string, number> = { bordas: 0, perfeitos: 0, interacoes: 0, influencia: 0, missoes: 0, cercados: 0, sitios: 0, maravilha: 0, agua: 0, degraus: 0, terra: 0, rotas: 0, sobras: 0, demais: 0 };
+  const tilesFrom: Record<string, number> = { missoes: 0, cercos: 0, eras: 0, sitios: 0, maravilha: 0, especiais: 0, mar: 0, manchas: 0, rotas: 0, producao: 0, fazenda: 0, outros: 0 };
+  const pts: Record<string, number> = { bordas: 0, perfeitos: 0, interacoes: 0, influencia: 0, missoes: 0, cercados: 0, sitios: 0, maravilha: 0, agua: 0, degraus: 0, terra: 0, rotas: 0, sobras: 0, fazenda: 0, demais: 0 };
   const dec = { n: 0, valid: 0, gapMed: 0, gap2: 0, best: 0 };
   const eraAt: number[] = [];
   const stack: number[] = [];
@@ -197,6 +232,7 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
   const cls: Rec['cls'] = { terra: { n: 0, pts: 0, solo: 0 }, rio: { n: 0, pts: 0, solo: 0 }, trilho: { n: 0, pts: 0, solo: 0 } };
   const qi = new Map<number, number>();
   let wonderAt = -1;
+  const farmKinds: Record<string, number> = {};
   let syn = 0;
   let closed = 0;
   let guard = 0;
@@ -275,7 +311,9 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
     const rot = res.routes.reduce((a, h) => a + h.points, 0);
     const sob = res.leftoverBonus ?? 0;
     const cer = res.closed.length * R.closedBonus;
-    const known = qp + bordas + perf + inter + res.influence.points + sit + (res.special?.points ?? 0) + mar + agua + deg + terra + rot + sob + cer;
+    const fz = res.farm.points;
+    for (const h of res.farm.hits) farmKinds[h.kind] = (farmKinds[h.kind] ?? 0) + 1;
+    const known = fz + qp + bordas + perf + inter + res.influence.points + sit + (res.special?.points ?? 0) + mar + agua + deg + terra + rot + sob + cer;
     pts.missoes += qp;
     pts.bordas += bordas;
     pts.perfeitos += perf;
@@ -288,6 +326,7 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
     pts.terra += terra;
     pts.rotas += rot;
     pts.sobras += sob;
+    pts.fazenda += fz;
     pts.cercados += cer;
     pts.demais += res.points - known;
     // Peças por origem (a pilha fixa zera `tilesGained`: aí nada entra).
@@ -312,7 +351,8 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
       tilesFrom.manchas += tt;
       tilesFrom.rotas += tr;
       tilesFrom.producao += res.produced;
-      tilesFrom.outros += res.tilesGained - (tq + tc + te + ts + tw + tsp + tm + tt + tr + res.produced);
+      tilesFrom.fazenda += res.farm.tiles;
+      tilesFrom.outros += res.tilesGained - (tq + tc + te + ts + tw + tsp + tm + tt + tr + res.produced + res.farm.tiles);
     }
     syn += res.synergies.length;
     closed += res.closed.length;
@@ -346,7 +386,7 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
     while (game.discardIfStuck());
   }
   for (const q of game.board.quests) if (q.state === 'active') quests[qkind(q)].open++;
-  return { nome, modo: mode.id, tema: theme.id, jogador, seed, score: game.board.score, tiles: game.placedCount, capped, discards: game.discarded, era: game.board.era, eraAt, wonderAt, perfects: game.board.perfects, syn, closed, quests, tilesFrom, pts, dec, stack, placeN, perfN, active, ql, cls, sites: game.board.sites.filter((x) => x.found).length, goal: game.finalSupplyBonus > 0 || (rules.endOnSites && game.board.sites.length > 0 && game.board.sitesLeft() === 0) || (rules.riverTrade && game.board.ports.length > 0 && game.board.ports.every((x) => x.delivered)) };
+  return { nome, modo: mode.id, tema: theme.id, jogador, seed, score: game.board.score, tiles: game.placedCount, capped, discards: game.discarded, era: game.board.era, eraAt, wonderAt, perfects: game.board.perfects, syn, closed, quests, tilesFrom, pts, dec, stack, placeN, perfN, active, ql, cls, farmKinds, sites: game.board.sites.filter((x) => x.found).length, goal: game.finalSupplyBonus > 0 || (rules.endOnSites && game.board.sites.length > 0 && game.board.sitesLeft() === 0) || (rules.riverTrade && game.board.ports.length > 0 && game.board.ports.every((x) => x.delivered)) };
 }
 
 // ------------------------------------------------------------------ resumo
@@ -378,7 +418,7 @@ function summary(recs: Rec[]) {
   out.push('');
   out.push('Peças ganhas por origem (média por partida) e a cada 100 jogadas:');
   out.push('');
-  const tk = ['missoes', 'cercos', 'eras', 'sitios', 'maravilha', 'especiais', 'mar', 'manchas', 'rotas', 'producao', 'outros'];
+  const tk = ['missoes', 'cercos', 'eras', 'sitios', 'maravilha', 'especiais', 'mar', 'manchas', 'rotas', 'producao', 'fazenda', 'outros'];
   out.push(`| Variação | Modo | Tema | Jogador | ${tk.join(' | ')} | total | por 100 jogadas |`);
   out.push(`|---|---|---|---|${tk.map(() => '---:').join('|')}|---:|---:|`);
   for (const [k, g] of groups) {
@@ -389,12 +429,20 @@ function summary(recs: Rec[]) {
   out.push('');
   out.push('Pontos por origem (% do placar):');
   out.push('');
-  const pk = ['bordas', 'perfeitos', 'interacoes', 'influencia', 'missoes', 'cercados', 'sitios', 'maravilha', 'agua', 'degraus', 'terra', 'rotas', 'sobras', 'demais'];
+  const pk = ['bordas', 'perfeitos', 'interacoes', 'influencia', 'missoes', 'cercados', 'sitios', 'maravilha', 'agua', 'degraus', 'terra', 'rotas', 'sobras', 'fazenda', 'demais'];
   out.push(`| Variação | Modo | Tema | Jogador | ${pk.join(' | ')} |`);
   out.push(`|---|---|---|---|${pk.map(() => '---:').join('|')}|`);
   for (const [k, g] of groups) {
     const total = g.reduce((a, r) => a + r.score, 0);
     out.push(`| ${k} | ${pk.map((x) => num((100 * g.reduce((a, r) => a + (r.pts[x] ?? 0), 0)) / Math.max(1, total), 1)).join(' | ')} |`);
+  }
+  if (recs.some((r) => r.modo === 'fazenda' || Object.keys(r.farmKinds ?? {}).length)) {
+    out.push('');
+    out.push('Fazenda: construções erguidas por partida, por tipo:');
+    out.push('');
+    out.push(`| Variação | Modo | Tema | Jogador | ${FARM_KINDS.join(' | ')} | total |`);
+    out.push(`|---|---|---|---|${FARM_KINDS.map(() => '---:').join('|')}|---:|`);
+    for (const [k, g] of groups) out.push(`| ${k} | ${FARM_KINDS.map((x) => num(mean(g.map((r) => r.farmKinds?.[x] ?? 0)), 1)).join(' | ')} | ${num(mean(g.map((r) => FARM_KINDS.reduce((a, x) => a + (r.farmKinds?.[x] ?? 0), 0))), 1)} |`);
   }
   out.push('');
   out.push('Missões por tipo: nascem por partida, % cumpridas, % falhadas, % abertas no fim, jogadas até cumprir, peças por missão cumprida:');

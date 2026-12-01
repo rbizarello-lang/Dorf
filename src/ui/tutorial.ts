@@ -10,7 +10,7 @@
 
 /** Assuntos das dicas, na ordem em que costumam aparecer. A lista fixa valida o que vem do armazenamento. */
 /** Cartões de modo (J3.4): o id é o do modo, e o cartão aparece na primeira vez que o modo abre. O Clássico tem a dica `inicio`, e o Entrepostos, o diálogo da carta. */
-export const MODE_TIPS = ['zen', 'diario', 'exploradores', 'rotas', 'rapida', 'relevo', 'terra'] as const;
+export const MODE_TIPS = ['zen', 'diario', 'exploradores', 'rotas', 'rapida', 'relevo', 'terra', 'fazenda'] as const;
 export const TIP_IDS = ['inicio', 'estrito', 'perfeito', 'missao', 'interacao', 'sitio', 'era', 'pilha', 'maravilha', 'especial', 'influencia', 'mancha', ...MODE_TIPS] as const;
 export type TipId = (typeof TIP_IDS)[number];
 /** O cartão do modo, se ele tiver um. */
@@ -40,6 +40,7 @@ export const TIP_META: Record<TipId, { prio: 1 | 2 | 3; anchor?: TipAnchor }> = 
   rapida: { prio: 3 },
   relevo: { prio: 3 },
   terra: { prio: 3 },
+  fazenda: { prio: 3 },
   perfeito: { prio: 1 },
   interacao: { prio: 1 },
   influencia: { prio: 1 },

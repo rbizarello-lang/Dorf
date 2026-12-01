@@ -11,6 +11,7 @@ import { T, isStrict, rotateEdges, type TileDef } from '../src/core/tiles';
 import { mulberry32 } from '../src/core/rng';
 import { MODES, modeRules, type Mode } from '../src/core/modes';
 import { generateSites } from '../src/core/sites';
+import { FARM_KINDS, type FarmSpec } from '../src/core/farm';
 import { SPECIAL_KINDS, type SpecialKind } from '../src/core/specials';
 import { STARTER_PROFILE, levelAt, tileProfile, worldHeights } from '../src/core/relief';
 import { generateHiddenSprings } from '../src/core/water';
@@ -539,7 +540,9 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
   // `over`: botões de `Rules` por cima do modo (as partidas que desligam os botões das regras v15, para cobrir a regra de antes).
   const rules: Rules = { ...rulesFor(theme, mode, seed), ...over };
   // Zen não acaba: a simulação para num teto de jogadas.
-  const maxMoves = rules.infinite ? 70 : Infinity;
+  // Fazenda sem cerca (`close: false`): as construções devolvem peças a cada jogada e a partida quase não acaba, então também para num teto.
+  const farmOpen = !!rules.farm && !rules.farm.close;
+  const maxMoves = rules.infinite ? 70 : farmOpen ? 90 : Infinity;
   let expectedEra = 0;
   let pendingMark: number | null = null;
   // Maravilha (oráculo): índice da peça do canteiro e etapa.
@@ -554,6 +557,8 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
   const b = game.board;
   // Terra contínua: o estado do oráculo (marcas das manchas, peças devolvidas, umidade já rendida).
   const oT = rules.terra ? oTerraStart(b) : null;
+  // Fazenda: registro próprio das construções, "índice da peça:setor" → tipos.
+  const oFarmReg = new Map<string, string[]>();
   const specialsSeen = new Set<SpecialKind>();
   const log: GameLog = { seed, themeId: theme.id, rules, specials, moves: [], snapshots: [], finalScore: 0, finalStack: 0, placed: 0, discarded: 0, quests: 0, mode: mode.id };
   const ts = (themeStats[theme.id] ??= { games: 0, moves: 0, score: 0, discards: 0, questsDone: 0, questsFailed: 0, exactDone: 0, exactFailed: 0, closed: 0, perfects: 0, maxActive: 0, overshootGames: 0 });
@@ -928,6 +933,21 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
     if (routeHits.length) inc('rotas');
     assert(JSON.stringify(res.routes) === JSON.stringify(routeHits), `seed ${seed}: rotas ${JSON.stringify(res.routes)} != oráculo ${JSON.stringify(routeHits)}`);
 
+    // --- fazenda: construções erguidas pelas lavouras que a peça completou (oráculo próprio, só no modo que liga a regra)
+    if (rules.farm) {
+      const F = oFarmStep(b, rules.farm, res.placed, oFarmReg);
+      pts += F.points;
+      gained += F.tiles;
+      const got = res.farm.hits.map((h) => `${h.kind}:${h.sector}:${h.edge ? 1 : 0}`).sort().join(' ');
+      const exp = [...F.hits].sort().join(' ');
+      assert(got === exp, `seed ${seed}/${rules.farm.close ? 'cerca' : 'aberta'}, jogada ${log.moves.length}: construções [${got}] != oráculo [${exp}]`);
+      assert(res.farm.points === F.points && res.farm.tiles === F.tiles, `seed ${seed}: fazenda ${res.farm.points}/${res.farm.tiles} != oráculo ${F.points}/${F.tiles}`);
+      for (const h of F.hits) {
+        inc('fazenda_' + h.split(':')[0]);
+        if (h.endsWith(':1')) inc('fazenda_na_borda');
+      }
+    } else assert(res.farm.hits.length === 0 && res.farm.points === 0 && res.farm.tiles === 0, `seed ${seed}: fazenda sem a regra ligada`);
+
     // --- eras: limiares de pontuação, +eraTiles por era
     expectedScore += pts;
     let eraUps = 0;
@@ -1057,7 +1077,8 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
   ts.score += b.score;
   ts.maxActive = Math.max(ts.maxActive, maxActive);
   if (maxActive > rules.maxQuests) ts.overshootGames++;
-  if (!rules.infinite) {
+  if (farmOpen && !game.over) assert(game.stack > 0, `seed ${seed}: fazenda aberta parou com pilha ${game.stack}`);
+  else if (!rules.infinite) {
     assert(game.over, `seed ${seed}: jogo não terminou`);
     // conservação da pilha: início + ganhos - jogadas - descartes = 0 (fim)
     assert(game.stack <= 0, `seed ${seed}: fim de jogo com pilha ${game.stack}`);
@@ -1084,6 +1105,81 @@ function replay(log: GameLog, upTo = log.moves.length) {
   return { game, moves };
 }
 
+// ------------------------------------------------------------------ Fazenda (oráculo próprio, escrito da descrição da regra)
+
+/**
+ * O que a peça `P` (já no tabuleiro) ergue no modo Fazenda. `reg` é o registro do oráculo: "índice da peça:setor" → tipos erguidos ali
+ * (não lê `Placed.farm`). Devolve os hits como "tipo:setor:borda" (borda = 0 ou 1), os pontos e as peças.
+ */
+function oFarmStep(b: Board, spec: FarmSpec, P: Placed, reg: Map<string, string[]>) {
+  const hits: string[] = [];
+  const done = new Set<string>();
+  const evaluate = (anchor: Placed, sector: number, at: Placed, edgeSector: number | null) => {
+    const members = oracleGroupMembers(b, anchor, sector);
+    const key = Math.min(...members.map(([p, s]) => oracleId(p) * 6 + s));
+    if (done.has(String(key))) return;
+    done.add(String(key));
+    const inFarm = new Set(members.map(([p, s]) => p.index * 6 + s));
+    const tiles = new Set(members.map(([p]) => p));
+    let open = 0;
+    for (const [p, s] of members) if (!b.get(p.q + DIRS[s][0], p.r + DIRS[s][1])) open++;
+    let water = false, village = false, road = false, grass = 0;
+    for (const p of tiles) {
+      if (p.edges.includes(T.Water)) water = true;
+      if (p.edges.includes(T.Village)) village = true;
+      if (p.edges.includes(T.Rail)) road = true;
+      grass += p.edges.filter((e) => e === T.Grass).length;
+    }
+    const n = tiles.size;
+    if (spec.close && open > 0) return;
+    // O que já está de pé nesta fazenda: construções guardadas em setores que pertencem a ela.
+    const have: Record<string, number> = {};
+    for (const k of FARM_KINDS) have[k] = 0;
+    for (const [rk, kinds] of reg) {
+      const [ix, sec] = rk.split(':').map(Number);
+      if (inFarm.has(ix * 6 + sec)) for (const k of kinds) have[k]++;
+    }
+    const want = (k: string): number => {
+      switch (k) {
+        case 'barn': return n >= spec.barn ? 1 : 0;
+        case 'well': return water && n >= spec.well ? 1 : 0;
+        case 'pen': return n >= spec.penMin && grass >= spec.pen ? 1 : 0;
+        case 'silo': return Math.floor(n / spec.silo);
+        case 'mill': return village && n >= spec.mill ? 1 : 0;
+        case 'cart': return road && n >= spec.cart ? 1 : 0;
+        default: return ['barn', 'well', 'pen', 'silo', 'mill'].every((x) => have[x] >= 1) ? 1 : 0; // house
+      }
+    };
+    // Setor onde a construção fica: o primeiro setor de P na fazenda, ou a borda de P que fechou a cerca.
+    const first = edgeSector ?? [0, 1, 2, 3, 4, 5].find((s) => inFarm.has(P.index * 6 + s))!;
+    for (const k of FARM_KINDS) {
+      const add = Math.max(0, want(k) - have[k]);
+      for (let i = 0; i < add; i++) {
+        hits.push(`${k}:${first}:${edgeSector === null ? 0 : 1}`);
+        // Só as de dentro da fazenda contam para ela depois; a da borda fica registrada no setor que não é plantação.
+        const rk = `${at.index}:${first}`;
+        reg.set(rk, [...(reg.get(rk) ?? []), k]);
+        have[k]++;
+      }
+    }
+  };
+  for (let s = 0; s < 6; s++) if (P.edges[s] === T.Field) evaluate(P, s, P, null);
+  if (spec.close) {
+    for (let s = 0; s < 6; s++) {
+      if (P.edges[s] === T.Field) continue;
+      const n = b.get(P.q + DIRS[s][0], P.r + DIRS[s][1]);
+      if (n && n.edges[opposite(s)] === T.Field) evaluate(n, opposite(s), P, s);
+    }
+  }
+  let points = 0, tiles = 0;
+  for (const h of hits) {
+    const i = FARM_KINDS.indexOf(h.split(':')[0] as (typeof FARM_KINDS)[number]);
+    points += spec.points[i];
+    tiles += spec.tiles[i];
+  }
+  return { hits, points, tiles };
+}
+
 // ------------------------------------------------------------------ execução
 
 const N_GAMES = Number(process.argv[2] ?? 300);
@@ -1095,11 +1191,12 @@ type PlayedLog = GameLog & { policy?: string };
 
 // As partidas simuladas, na ordem de sempre: as N dos modos de antes do Relevo, 60 do Relevo, 60 da Terra contínua e 42 com as regras de antes da v15.
 // Cada uma depende só do próprio índice (semente, tema, jogador, modo), então dá para reparti-las entre processos (abaixo).
-type Job = { kind: 'antigos' | 'relevo' | 'terra' | 'antes'; g: number };
+type Job = { kind: 'antigos' | 'relevo' | 'terra' | 'fazenda' | 'antes'; g: number };
 const JOBS: Job[] = [
   ...Array.from({ length: N_GAMES }, (_, g): Job => ({ kind: 'antigos', g })),
   ...Array.from({ length: 60 }, (_, g): Job => ({ kind: 'relevo', g })),
   ...Array.from({ length: 60 }, (_, g): Job => ({ kind: 'terra', g })),
+  ...Array.from({ length: 24 }, (_, g): Job => ({ kind: 'fazenda', g })),
   ...Array.from({ length: 42 }, (_, g): Job => ({ kind: 'antes', g })),
 ];
 
@@ -1141,6 +1238,20 @@ function playTerra(g: number): PlayedLog {
   const lg = simulate(seed, themeIdx, g < 20, policy, terra, g % 3 === 1 ? [...SPECIAL_KINDS] : []);
   (lg as GameLog & { policy?: string }).policy = policy;
   inc('modo_terra');
+  return lg;
+}
+// Modo Fazenda: partidas à parte com o oráculo das construções; as pares jogam a regra de série (cerca fechada), as ímpares a variante
+// sem cerca (`close: false`), para as duas ramas ficarem cobertas. Todos os temas e as 4 políticas; as 8 primeiras conferem o resto a cada jogada.
+function playFazenda(g: number): PlayedLog {
+  const fazenda = MODES.find((m) => m.id === 'fazenda')!;
+  const themeIdx = g % THEMES.length;
+  const policy = POLICIES[Math.floor(g / THEMES.length) % POLICIES.length];
+  const seed = 1100000 + g * 7919;
+  seedMathRandom(seed ^ 0xabcdef);
+  const over: Partial<Rules> = g % 2 === 1 ? { farm: { ...fazenda.rules.farm!, close: false } } : {};
+  const lg = simulate(seed, themeIdx, g < 8, policy, fazenda, [], over);
+  (lg as GameLog & { policy?: string }).policy = policy;
+  inc('modo_fazenda_extra');
   return lg;
 }
 // Botões das regras v15 (docs/propostas/regras/PLANO.md): ligados, valem em todas as partidas acima (missão de perfeitos de 3+ vizinhas,
@@ -1225,7 +1336,7 @@ function runPart(i: number, n: number): Part {
   const out: [number, Light][] = [];
   for (let k = i; k < JOBS.length; k += n) {
     const { kind, g } = JOBS[k];
-    const log = kind === 'antigos' ? playOld(g) : kind === 'relevo' ? playRelevo(g) : kind === 'terra' ? playTerra(g) : playBefore(g);
+    const log = kind === 'antigos' ? playOld(g) : kind === 'relevo' ? playRelevo(g) : kind === 'terra' ? playTerra(g) : kind === 'fazenda' ? playFazenda(g) : playBefore(g);
     checkReplay(log);
     // As 120 primeiras partidas, como sempre.
     if (k < 120) checkContinuation(log);

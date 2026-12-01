@@ -10,6 +10,7 @@ import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH, peakTop } from
 import { MAGRA, onMagra } from './magra';
 import { isFlat, makeTerrain, skirtDrop, skirtEnd, skirtWidth, type TerrainSpec } from './terrain';
 import type { SynKind } from '../core/synergy';
+import type { FarmKind } from '../core/farm';
 import type { SiteKind } from '../core/sites';
 import type { SpecialKind } from '../core/specials';
 import { isStrict, T, type TileDef } from '../core/tiles';
@@ -211,6 +212,8 @@ export interface BuildOpts {
   detail: number;
   /** Interações nas bordas (setor na orientação de origem). */
   synergies?: { sector: number; kind: SynKind }[];
+  /** Modo Fazenda: construções da fazenda nesta peça (setor de plantação na orientação de origem). Ausente ou vazio = a peça sai igual à de sempre. */
+  farm?: { sector: number; kind: FarmKind; edge?: boolean }[];
   houses: HouseMeta[];
   /**
    * Sentido da correnteza em cada borda de rio, na orientação de origem: +1 a água sai
@@ -2070,6 +2073,99 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
     // Fogueira ao lado da construção: o material só acende à noite.
     D('fire', x - mz * 0.1, 0, z + mx * 0.1, ry, 0.5, WHITE);
+  }
+
+  // --- Modo Fazenda (src/core/farm.ts): as construções que a jogada ergueu, dentro da plantação do setor indicado. Gerador à parte
+  // (`seed ^ 0xfa2a`, nada sai de `rng`) e nada acontece sem `opts.farm`: a peça sem fazenda sai idêntica.
+  if (opts.farm?.length) {
+    const frm = mulberry32((seed ^ 0xfa2a) >>> 0);
+    // Lugares dentro do setor: (raio em fração da apótema, desvio de ângulo), do meio da plantação para as pontas.
+    const SLOTS: [number, number][] = [[0.42, 0], [0.7, -0.2], [0.7, 0.2], [0.3, 0.55], [0.3, -0.55], [0.86, 0], [0.55, 0.4], [0.55, -0.4], [0.2, 0]];
+    const EDGE_SLOTS: [number, number][] = [[0.64, 0], [0.64, -0.2], [0.64, 0.2], [0.52, 0], [0.74, 0], [0.52, 0.25], [0.52, -0.25]];
+    /** Distância mínima até a água ou a via para pôr uma construção. */
+    const WET_MIN = 0.12;
+    const need = { barn: 0.17, well: 0.13, pen: 0.17, silo: 0.12, mill: 0.2 * LANDMARK_SCALE * 1.1, cart: 0.12, house: 0.18 };
+    for (const [ki, h] of opts.farm.entries()) {
+      const r0 = need[h.kind];
+      // Procura um lugar firme (fora da água, da via e das reservas), primeiro no setor da fazenda e depois nos outros de plantação.
+      // Com `edge`, a peça não é da fazenda: a construção fecha a cerca da lavoura vizinha, perto do meio da borda virada para ela.
+      const order = h.edge ? [h.sector] : [h.sector, ...[1, 5, 2, 4, 3].map((d) => (h.sector + d) % 6).filter((s) => edges[s] === T.Field)];
+      const slots = h.edge ? EDGE_SLOTS : SLOTS;
+      let best: [number, number, number] | null = null;
+      let x = 0, z = 0, k = 0;
+      search: for (const sec of order) {
+        const [mx, mz] = edgeMid(sec);
+        for (const [rf, da] of slots) {
+          const a = Math.atan2(mz, mx) + da, r = INR * rf;
+          const px = Math.cos(a) * r, pz = Math.sin(a) * r;
+          const c = clear(px, pz);
+          if (!best || c > best[2]) best = [px, pz, c];
+          if (c > Math.max(WET_MIN, r0 * 0.75) && free(px, pz, r0)) { x = px; z = pz; best = null; break search; }
+        }
+      }
+      // Nenhum lugar firme nos setores: o centro da peça, só se for seco; senão a construção fica de fora (nunca dentro da água).
+      if (best) {
+        if (clear(0, 0) > WET_MIN && free(0, 0, r0)) { x = 0; z = 0; }
+        else continue;
+      }
+      k = ki;
+      const r = Math.max(0.2, Math.hypot(x, z));
+      const face = Math.atan2(-x, -z); // +z local (porta) voltado para o centro da peça
+      // Aldeão do ofício entre a construção e o centro, e um pouco ao lado.
+      const folk = (kind: 'folk:hoe' | 'folk:sack', dist: number, side: number) => {
+        const ux = x / r, uz = z / r;
+        const fx = x - ux * dist - uz * side, fz = z - uz * dist + ux * side;
+        D(kind, fx, 0, fz, yawTo(x - fx, z - fz), 1, shirt(h.sector + k), kind === 'folk:hoe' ? 'tend' : 'carry');
+      };
+      switch (h.kind) {
+        case 'barn':
+          reserved.push([x, z, 0.15]);
+          D('barn', x, 0, z, face, 2.0, WHITE);
+          folk('folk:hoe', 0.12, 0.05);
+          break;
+        case 'well':
+          reserved.push([x, z, 0.11]);
+          D('farm:tank', x, 0, z, face, 1.8, WHITE);
+          folk('folk:sack', 0.1, -0.04);
+          break;
+        case 'pen': {
+          reserved.push([x, z, 0.17]);
+          D('fence', x, 0, z, face, 1.2, WHITE);
+          for (let b = 0; b < 3; b++) {
+            const ba = frm() * Math.PI * 2, br = 0.02 + frm() * 0.07;
+            D('animal', x + Math.cos(ba) * br, 0, z + Math.sin(ba) * br, frm() * 6, randRange(frm, 0.9, 1.1), vary(frm, tc(pick(frm, theme.animals.colors)), 0.05), 'wander');
+          }
+          folk('folk:hoe', 0.19, 0.03);
+          break;
+        }
+        case 'silo':
+          reserved.push([x, z, 0.1]);
+          D('farm:silo', x, 0, z, face, 1.8, WHITE);
+          folk('folk:sack', 0.09, 0.05);
+          break;
+        case 'mill': {
+          const sc = (theme.mill === 'windmill' ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
+          reserved.push([x, z, 0.2 * sc]);
+          D('mill', x, 0, z, face, sc, WHITE);
+          if (theme.mill === 'windmill') D('sails', x + Math.sin(face) * 0.078 * sc, 0.255 * sc, z + Math.cos(face) * 0.078 * sc, face, sc, WHITE, 'spin-z');
+          else if (theme.mill === 'windpump') D('rotor', x + Math.sin(face) * 0.022 * sc, groundY(x, z) + 0.318 * sc, z + Math.cos(face) * 0.022 * sc, face, sc, WHITE, 'spin-z');
+          folk('folk:sack', 0.2 * sc, 0.04);
+          break;
+        }
+        case 'cart': {
+          reserved.push([x, z, 0.1]);
+          // A carroça olha para +x local: de lado para o centro, com os varais para o lado de quem puxa.
+          D('farm:cart', x, 0, z, yawTo(-z, x), 1.9, WHITE);
+          folk('folk:sack', 0.1, 0.0);
+          break;
+        }
+        case 'house':
+          reserved.push([x, z, 0.16]);
+          D('farm:house', x, 0, z, face, 1.8, WHITE);
+          folk('folk:hoe', 0.14, 0.06);
+          break;
+      }
+    }
   }
 
   // --- Peça especial: a construção dela, sem sorteio. A estação e o moinho ficam na beira do
