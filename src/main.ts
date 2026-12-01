@@ -3019,6 +3019,11 @@ function start(data: unknown) {
     const [k, i] = (params.get('step') ?? '').split('.');
     (window as unknown as { __step: (kind: string, i: number) => unknown }).__step(k === 'water' || k === 'field' ? k : 'rail', Number(i) || 0);
   }
+  // ?cordada=i: centraliza na i-ésima trilha de cordada e solta a subida (capturas; inteiro de 0 a 99, o resto é ignorado).
+  if (params.has('cordada')) {
+    const i = Number(params.get('cordada'));
+    if (Number.isInteger(i) && i >= 0 && i < 100) (window as unknown as { __cordada: (i: number) => unknown }).__cordada(i);
+  }
   // ?at=3,-3: centraliza na casa (q, r) (capturas de uma peça específica; combine com ?zoom=).
   if (params.has('at')) {
     const [q, r] = (params.get('at') ?? '').split(',').map(Number);
@@ -3308,6 +3313,18 @@ function start(data: unknown) {
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return r.kind;
 };
+// Cordada (Theme.ascent): centraliza na i-ésima trilha assentada (vila encostada no pé de uma serra) e solta a subida com `idade` s já
+// andados; devolve { q, r, edge, x, z } ou null.
+(window as unknown as { __cordada: (i?: number, idade?: number, zoom?: number) => unknown }).__cordada = (i = 0, idade = 0, zoom) => {
+  const h = world.ascentAt(i, idade);
+  if (!h) return null;
+  // Olha à altura do guia (a encosta da vila e a serra ficam bem acima do chão do mundo).
+  world.rig.goal.set(h.x, h.y, h.z);
+  world.rig.target.set(h.x, h.y, h.z);
+  if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+  return h;
+};
+(window as unknown as { __cordadaPose: (i?: number) => unknown }).__cordadaPose = (i = -1) => world.life.ropePose(i);
 // Ponte: centraliza na i-ésima ponte assentada e devolve o giro dela (capturas da ponte e do mastro baixando).
 (window as unknown as { __bridge: (i?: number, zoom?: number) => number | null }).__bridge = (i = 0, zoom) => {
   const b = world.bridgePos(i);
@@ -3529,6 +3546,21 @@ sceneHooks.__waterTouch = (q: number, r: number, rot: number) => {
   }
   return n;
 };
+// Cordada: quantas bordas de vila a jogada encosta em prado, mata ou vila de uma vizinha (ou a vizinha de vila nas dessas bordas da peça).
+sceneHooks.__villageTouch = (q: number, r: number, rot: number) => {
+  if (!game.current) return 0;
+  const e = rotateEdges(game.current.edges, rot);
+  const foot = (t: T) => t === T.Grass || t === T.Forest || t === T.Village;
+  let n = 0;
+  for (let i = 0; i < 6; i++) {
+    const nb = game.board.get(q + DIRS[i][0], r + DIRS[i][1]);
+    const o = nb?.edges[(i + 3) % 6];
+    if (o !== undefined && ((e[i] === T.Village && foot(o)) || (o === T.Village && foot(e[i])))) n++;
+  }
+  return n;
+};
+// Cordada: trilhas assentadas e subidas soltas ao vivo nesta partida.
+sceneHooks.__ascents = () => world.ascentStats();
 sceneHooks.__nbPreview = () => world.nbInfo;
 sceneHooks.__pending = () => world.pending();
 sceneHooks.__land = () => world.seekDrops(5);

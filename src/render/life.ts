@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { CLIMBER_SCALE } from './kits/chamonix';
 import type { Board, Placed } from '../core/board';
 import { DIRS, edgeMid, hexToWorld, hkey, INR, opposite, worldToHex } from '../core/hex';
 import type { DayPhase } from '../core/eggs';
@@ -25,6 +26,23 @@ const q4 = new THREE.Quaternion();
 const v3 = new THREE.Vector3();
 const s3 = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
+const FWD_Z = new THREE.Vector3(0, 0, 1);
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+const qLean = new THREE.Quaternion();
+/** Cordada: velocidade no plano (u/s), quanto a subida a freia, distância entre os dois na corda, altura da cintura, barriga da corda, segundos parados no marco e para sumir. */
+const ROPE = { speed: 0.1, climb: 1.1, gap: 0.11, hip: 0.024 * CLIMBER_SCALE, sag: 0.016, hold: 9, fade: 1.2 };
+interface RopeTeam {
+  pts: Float32Array;
+  cum: Float32Array;
+  /** Onde está o guia (comprimento real desde o chalé). */
+  d: number;
+  hold: number;
+  fade: number;
+  colors: [THREE.Color, THREE.Color];
+  rope: THREE.Color;
+}
+const RA = { x: 0, y: 0, z: 0, slope: 0, heading: 0 };
+const RB = { x: 0, y: 0, z: 0, slope: 0, heading: 0 };
 const rigLow = new THREE.Matrix4();
 const rigScale = new THREE.Matrix4();
 const smooth = (a: number, b: number, x: number) => {
@@ -320,6 +338,9 @@ export class Life {
   private flocks: Flock[] = [];
   private passages: Passage[] = [];
   private passageKeys = new Set<string>();
+  private ropes: RopeTeam[] = [];
+  /** Havia cordada no quadro anterior: os lotes precisam de um `commit(0)` para sumir. */
+  private ropeLive = false;
   private workers: Worker[] = [];
   private fish: Fish[] = [];
   private bobbers: Bobber[] = [];
@@ -366,6 +387,8 @@ export class Life {
     this.animalCount.clear();
     this.passages = [];
     this.passageKeys.clear();
+    this.ropes = [];
+    this.ropeLive = false;
     this.movers = [];
     this.flocks = [];
     this.workers = [];
@@ -574,6 +597,7 @@ export class Life {
     this.updateScout(dt);
     this.updateBirds(dt);
     this.updatePassages(dt);
+    this.updateRopes(dt);
   }
 
   private updateFish(dt: number) {
@@ -1020,6 +1044,103 @@ export class Life {
     if (!this.pool(key)) return;
     const len = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
     this.passages.push({ key, n, x0: from[0], z0: from[1], dx: (to[0] - from[0]) / len, dz: (to[1] - from[1]) / len, len, speed, spacing, y, t: 0, color: color.clone(), bob, rise, smokeY, puff: 0 });
+  }
+
+  /**
+   * Cordada (`Theme.ascent`): dois montanhistas presos a uma corda seguem a trilha `pts` (x, y, z do mundo, já na altura do chão ou
+   * da face da serra), mais devagar onde ela sobe, param no fim (ao lado do marco) por um tempo e somem. Só visual (passa pelo `dt`).
+   */
+  roped(pts: Float32Array, colors: [THREE.Color, THREE.Color], rope: THREE.Color, age = 0) {
+    if (!this.pool('climber') || pts.length < 6) return;
+    const n = pts.length / 3, cum = new Float32Array(n);
+    for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2], pts[i * 3 + 2] - pts[i * 3 - 1]);
+    const team: RopeTeam = { pts, cum, d: 0, hold: ROPE.hold, fade: ROPE.fade, colors, rope };
+    // Capturas: já entra com essa idade (o mesmo passo do `tick`, em fatias).
+    for (let t = 0; t < age; t += 1 / 30) this.stepRope(team, Math.min(1 / 30, age - t));
+    this.ropes.push(team);
+  }
+
+  /** Ponto da trilha a `s` do começo (comprimento real), a inclinação ali e a direção no chão. */
+  private ropeAt(r: RopeTeam, s: number, out: { x: number; y: number; z: number; slope: number; heading: number }) {
+    const n = r.cum.length;
+    s = Math.max(0, Math.min(r.cum[n - 1], s));
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (r.cum[mid] <= s) lo = mid;
+      else hi = mid;
+    }
+    const a = lo * 3, b = hi * 3, seg = r.cum[hi] - r.cum[lo] || 1, t = (s - r.cum[lo]) / seg;
+    const dx = r.pts[b] - r.pts[a], dy = r.pts[b + 1] - r.pts[a + 1], dz = r.pts[b + 2] - r.pts[a + 2], h = Math.hypot(dx, dz);
+    out.x = r.pts[a] + dx * t;
+    out.y = r.pts[a + 1] + dy * t;
+    out.z = r.pts[a + 2] + dz * t;
+    out.slope = h > 1e-6 ? dy / h : 0;
+    if (h > 1e-6) out.heading = Math.atan2(dz, dx);
+    return out;
+  }
+
+  private stepRope(r: RopeTeam, dt: number) {
+    const L = r.cum[r.cum.length - 1];
+    if (r.d < L) {
+      const here = this.ropeAt(r, r.d, RA);
+      // Subindo, o passo encurta (e descendo, também um pouco): o olho acompanha a parte íngreme.
+      r.d = Math.min(L, r.d + (dt * ROPE.speed) / (1 + ROPE.climb * Math.abs(here.slope)));
+    } else if (r.hold > 0) r.hold -= dt;
+    else r.fade -= dt;
+  }
+
+  private updateRopes(dt: number) {
+    if (!this.ropes.length && !this.ropeLive) return;
+    const cp = this.pool('climber'), rp = this.pool('rope', false);
+    let ci = 0, ri = 0;
+    for (const r of this.ropes) {
+      this.stepRope(r, dt);
+      const vis = Math.max(0, Math.min(1, r.fade / ROPE.fade));
+      const hips: THREE.Vector3[] = [];
+      // O guia na frente; o segundo um lance de corda atrás. Quem ainda não saiu do chalé não aparece.
+      for (let k = 0; k < 2; k++) {
+        const s = r.d - k * ROPE.gap;
+        if (s < 0) continue;
+        RA.heading = RB.heading;
+        const at = this.ropeAt(r, s, RA);
+        // De frente para o caminho; inclinado para a frente na subida.
+        const moving = r.d < r.cum[r.cum.length - 1];
+        const lean = moving ? -0.3 * Math.atan(Math.max(0, at.slope)) : 0;
+        q4.setFromAxisAngle(UP, -at.heading).multiply(qLean.setFromAxisAngle(FWD_Z, lean));
+        const bob = moving ? Math.abs(Math.sin(this.time * 7 + k * 1.7)) * 0.0025 : 0;
+        m4.compose(v3.set(at.x, at.y + bob, at.z), q4, s3.setScalar(vis));
+        cp?.set(ci++, m4, r.colors[k]);
+        hips.push(new THREE.Vector3(at.x, at.y + bob + ROPE.hip * vis, at.z));
+        RB.heading = at.heading;
+      }
+      // A corda entre a cintura dos dois, em dois trechos com uma barriga no meio.
+      if (rp && hips.length === 2) {
+        const [a, b] = hips;
+        const mid = a.clone().add(b).multiplyScalar(0.5);
+        mid.y -= ROPE.sag * vis;
+        for (const [p0, p1] of [[b, mid], [mid, a]] as const) {
+          const dir = v3.copy(p1).sub(p0), len = dir.length();
+          if (len < 1e-5) continue;
+          q4.setFromUnitVectors(X_AXIS, dir.multiplyScalar(1 / len));
+          m4.compose(p0, q4, s3.set(len, vis, vis));
+          rp.set(ri++, m4, r.rope);
+        }
+      }
+    }
+    this.ropes = this.ropes.filter((r) => r.fade > 0);
+    cp?.commit(ci);
+    rp?.commit(ri);
+    this.ropeLive = this.ropes.length > 0;
+  }
+
+  /** Ganchos de captura: onde estão o guia e o segundo da i-ésima cordada, e o fim da trilha. */
+  ropePose(i = -1) {
+    const r = this.ropes.at(i);
+    if (!r) return null;
+    const L = r.cum[r.cum.length - 1];
+    const a = { ...this.ropeAt(r, r.d, { ...RA }) }, b = { ...this.ropeAt(r, r.d - ROPE.gap, { ...RA }) };
+    return { lead: [a.x, a.y, a.z], second: [b.x, b.y, b.z], d: r.d, len: L, end: [r.pts[r.pts.length - 3], r.pts[r.pts.length - 2], r.pts[r.pts.length - 1]], start: [r.pts[0], r.pts[1], r.pts[2]] };
   }
 
   private updatePassages(dt: number) {

@@ -6,7 +6,7 @@ import { villageAccess, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
 import type { DayPhase, EggAnimal, EggKit } from '../core/eggs';
 import { mulberry32, pick, randInt, randRange, type Rng, weighted } from '../core/rng';
-import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH } from './relief';
+import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH, peakTop } from './relief';
 import { MAGRA, onMagra } from './magra';
 import { isFlat, makeTerrain, skirtDrop, skirtEnd, skirtWidth, type TerrainSpec } from './terrain';
 import type { SynKind } from '../core/synergy';
@@ -100,6 +100,9 @@ export const ROAD_HW = 0.1;
  * abaixo do qual a casa dispensa a fundação, a folga do piso sobre o ponto mais alto do chão e quanto a parede afunda sob o mais baixo.
  */
 export const FOOT_HALF = 0.58;
+/** Cordada: folga da trilha em volta das paredes (meia largura de um montanhista e um tanto) e as saídas tentadas ao longo da borda. */
+const ASCENT_CLEAR = 0.025;
+const ASCENT_OFFSETS = [0, 0.12, -0.12, 0.24, -0.24];
 /** O que cresce do chão (capim, flores, plantas, árvores, tufos do tema): não nasce sobre a fundação. */
 const FOOT_PLANTS = /^(grass|flower|bush|reed|berry|crop:|tree:|ground:)|~$/;
 const FOOT_GRID = 16, FOOT_EDGE = 20, FOOT_MIN = 0.012, FOOT_MARGIN = 0.004, FOOT_SINK = 0.02;
@@ -131,6 +134,8 @@ export interface Deco {
   when?: DayPhase;
   /** Eixo de moinho: as pás acompanham a base do edifício (a `Life` lê a altura do chão ali). */
   support?: readonly [number, number];
+  /** Encaixe fluido: o item anda com o ponto (x, z) do chão em vez do próprio (o marco da cordada fica no ombro da serra deslocada). */
+  anchor?: readonly [number, number];
 }
 
 export interface TileBuild {
@@ -166,6 +171,12 @@ export interface TileBuild {
   fall: { pos: Float32Array; nrm: Float32Array; dat: Float32Array };
   foam: { pos: Float32Array; dat: Float32Array };
   falls: number[];
+  /**
+   * Cordada (`Theme.ascent`): por borda (origem) de onde parte uma subida, a trilha até o marco de pedras, de 4 em 4 números:
+   * x, y, z (local, altura final do chão ou da face da serra) e 1 onde pisa na serra (0 no chão), para o encaixe fluido; `anchor` é o
+   * centro da serra (no fluido, o trecho sobre a rocha anda com ela, como o marco).
+   */
+  ascents?: { edge: number; path: number[]; anchor: [number, number] }[];
 }
 
 export interface BuildOpts {
@@ -199,6 +210,11 @@ export interface BuildOpts {
    * água na aba). 0 = nada. Sai só dos dois níveis: a emenda casa em qualquer ordem.
    */
   sluice?: readonly number[];
+  /**
+   * Cordada (`Theme.ascent`): bordas (origem) de prado, mata ou vila que encostam numa borda de vila já assentada. Se a peça tem serra, o
+   * ombro virado para cada uma ganha o marco de pedras e a trilha da subida (`TileBuild.ascents`); sem serra, nada muda.
+   */
+  ascent?: readonly boolean[];
   /** 1 = densidade total de plantas e capim; menor em qualidade baixa. */
   detail: number;
   /** Interações nas bordas (setor na orientação de origem). */
@@ -3814,6 +3830,91 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  // --- Cordada (Theme.ascent): a vila encostou no pé da serra. O ombro da serra virado para cada borda de vila ganha um marco de
+  // pedras no alto, e a trilha sobe da borda até ele: primeiro pelo chão até o pé do lado de fora do ombro, depois pela face dele.
+  // A altura de cada ponto é a da face mais alta da malha (`peakTop`) ou a do chão, a maior: os pés pisam nas facetas. Sem sorteio:
+  // o resto da peça sai igual com ou sem a vila ao lado (a peça é refeita quando a vizinha chega).
+  let ascents: TileBuild['ascents'];
+  const peakDeco = theme.ascent && rel?.style === 'serra' && opts.ascent?.some(Boolean) && relief?.kind === 'peak' ? decos.find((d) => d.key === 'peak') : undefined;
+  if (peakDeco && theme.ascent) {
+    const { x: px, z: pz, y: py, ry, sx, sy, sz } = peakDeco;
+    const cr = Math.cos(ry), sr = Math.sin(ry);
+    const shape = { snow: !!rel?.snow, crown: rel?.crown };
+    const toTile = (kx: number, kz: number): V2 => [px + kx * sx * cr + kz * sz * sr, pz - kx * sx * sr + kz * sz * cr];
+    const rockAt = (x: number, z: number) => {
+      const dx = x - px, dz = z - pz;
+      return py + peakTop(shape, (dx * cr - dz * sr) / sx, (dx * sr + dz * cr) / sz) * sy;
+    };
+    const groundAt = (x: number, z: number) => groundY(x, z) + (hill ? hill.at(x, z) : 0) + (hasSec ? liftAt(x, z) : 0);
+    // Os dois ombros que aparecem acima da encosta do cume (o terceiro fica coberto por ela). O alto de cada um é procurado numa
+    // grade em volta do centro do cone, na própria malha.
+    const shoulders = [1, 2].map((k) => {
+      const [ang, dist, rs] = PEAK_CONES[k];
+      const cx = Math.cos(ang) * dist * PEAK.r, cz = Math.sin(ang) * dist * PEAK.r, R = PEAK.r * rs;
+      let bx = cx, bz = cz, by = -Infinity;
+      for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
+        const kx = cx + (i / 6) * R * 0.45, kz = cz + (j / 6) * R * 0.45, y = peakTop(shape, kx, kz);
+        if (y > by) (by = y), (bx = kx), (bz = kz);
+      }
+      const out = Math.hypot(cx, cz) || 1;
+      return { top: toTile(bx, bz), foot: toTile(cx + (cx / out) * R * 1.05, cz + (cz / out) * R * 1.05) };
+    });
+    // As casas da peça (a planta com a folga da Paisagem viva e mais a largura de um montanhista): a trilha não atravessa parede.
+    const walls = decos.filter((o) => o.key.startsWith('wall:')).map((o) => {
+      const body = BODY[theme.houses[Number(o.key.slice(5))].body];
+      return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body.w * o.sx * FOOT_HALF + ASCENT_CLEAR, hd: body.d * o.sz * FOOT_HALF + ASCENT_CLEAR };
+    });
+    const inWall = (x: number, z: number) => walls.some((h) => Math.abs((x - h.x) * h.cs - (z - h.z) * h.sn) <= h.hw && Math.abs((x - h.x) * h.sn + (z - h.z) * h.cs) <= h.hd);
+    const marked = new Set<number>();
+    const cairn = tc(theme.ascent.cairn);
+    for (let i = 0; i < 6; i++) {
+      if (!opts.ascent![i] || (edges[i] !== T.Grass && edges[i] !== T.Forest && edges[i] !== T.Village)) continue;
+      const [mx, mz] = edgeMid(i);
+      // O ombro cuja direção (a partir do centro da serra) é a mais próxima da borda.
+      const toEdge = Math.atan2(mz - pz, mx - px);
+      let k = 0, bd = Infinity;
+      shoulders.forEach((s, j) => {
+        const a = Math.atan2(s.top[1] - pz, s.top[0] - px) - toEdge, d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+        if (d < bd) (bd = d), (k = j);
+      });
+      const s = shoulders[k];
+      // Trilha: da borda (um fio para dentro) ao pé de fora do ombro, e dele ao alto, parando ao lado do marco. Se uma casa da peça
+      // está no caminho, a saída anda ao longo da borda (meio, depois para os lados); sem saída livre, essa borda fica sem cordada.
+      const ml = Math.hypot(mx, mz), tx = -mz / ml, tz = mx / ml;
+      let path: number[] | undefined;
+      for (const off of ASCENT_OFFSETS) {
+        const start: V2 = [mx * 0.97 + tx * off, mz * 0.97 + tz * off];
+        const legs: [V2, V2][] = [[start, s.foot], [s.foot, s.top]];
+        const pts: number[] = [];
+        let blocked = false;
+        legs.forEach(([a, b], li) => {
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const n = Math.max(2, Math.ceil(len / 0.015));
+          // A última perna para a 0,06 do marco: o guia (meia largura ~0,024) fica ao lado das pedras (raio ~0,035), não dentro.
+          const end = li === legs.length - 1 ? Math.max(0, 1 - 0.06 / Math.max(len, 1e-6)) : 1;
+          for (let j = li ? 1 : 0; j <= n && !blocked; j++) {
+            const t = (j / n) * end, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+            if (inWall(x, z)) blocked = true;
+            const yg = groundAt(x, z), yr = rockAt(x, z);
+            pts.push(x, Math.max(yg, yr), z, yr > yg ? 1 : 0);
+          }
+        });
+        if (!blocked) {
+          path = pts;
+          break;
+        }
+      }
+      if (!path) continue;
+      if (!marked.has(k)) {
+        marked.add(k);
+        const topY = rockAt(s.top[0], s.top[1]);
+        const sc = 1.05 * Math.min(1.2, Math.max(0.85, sx));
+        decos.push({ key: 'cairn', x: s.top[0], y: topY - 0.006, z: s.top[1], ry: Math.atan2(mz - s.top[1], mx - s.top[0]), sx: sc, sy: sc, sz: sc, color: cairn, anchor: [px, pz] });
+      }
+      (ascents ??= []).push({ edge: i, path, anchor: [px, pz] });
+    }
+  }
+
   return {
     hill,
     pos: g.pos.f32(),
@@ -3830,6 +3931,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     fall: { pos: new Float32Array(fallPos), nrm: new Float32Array(fallNrm), dat: new Float32Array(fallDat) },
     foam: { pos: new Float32Array(foamPos), dat: new Float32Array(foamDat) },
     falls,
+    ascents,
   };
 }
 
