@@ -687,6 +687,163 @@ function polyEdgeDist(x: number, z: number, pts: V2[]) {
   return best;
 }
 
+/**
+ * Lavoura (docs/propostas/lavoura/, escolha do Roger em 01/12/2026: "campo grande"): a lavoura de cada peça é uma só, uma
+ * cultura com as fileiras numa direção, repartida em células de Voronoi coladas que cobrem os setores de plantação inteiros. O
+ * contorno é arredondado (Chaikin) e o limite com os outros terrenos sai de sementes que bloqueiam (setores vizinhos, rio,
+ * estrada), não da fatia do hexágono; o chão da lavoura toma a cor da cultura. 'base' (`?lavoura=base`) volta ao desenho de
+ * antes: 3 a 5 parcelas soltas sobre terra nua por setor, para capturas antes e depois com o mesmo build.
+ * Só aparência (gerador à parte, `seed ^ LAV_SEED`).
+ */
+export type Lavoura = 'campo' | 'base';
+export const LAVOURAS: readonly Lavoura[] = ['base'];
+export let LAVOURA: Lavoura = 'campo';
+export function setLavoura(v: Lavoura) {
+  LAVOURA = v;
+}
+/** Afastamento das plantas nas células do campo (fileira e passo), contra a parcela de antes: o campo cobre a lavoura inteira,
+ *  e sem o corte a peça de plantação ganhava ~20% de triângulos. As plantas crescem um pouco para o campo não ralear. */
+const CAMPO_SPREAD = 1.3, CAMPO_GROW = 1.12;
+const LAV_SEED = 0x1a7c01;
+interface LavCell { pts: V2[]; sector: number; crop: CropKind; out: boolean[] }
+
+/** Recorta o polígono convexo `poly` pelo semiplano n·p ≤ c (Sutherland-Hodgman), marcando a aresta nova com `tag`. */
+function clipHalf(poly: V2[], tags: boolean[], nx: number, nz: number, c: number, tag: boolean): { pts: V2[]; tags: boolean[] } {
+  const pts: V2[] = [], out: boolean[] = [];
+  for (let k = 0; k < poly.length; k++) {
+    const a = poly[k], b = poly[(k + 1) % poly.length];
+    const da = a[0] * nx + a[1] * nz - c, db = b[0] * nx + b[1] * nz - c;
+    if (da <= 0) {
+      pts.push(a);
+      out.push(db <= 0 ? tags[k] : tags[k]);
+    }
+    if ((da <= 0) !== (db <= 0)) {
+      const t = da / (da - db);
+      pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      out.push(da <= 0 ? tag : tags[k]);
+    }
+  }
+  return { pts, tags: out };
+}
+
+/** Chaikin: arredonda o polígono (cada vértice vira dois, a 1/4 e 3/4 das arestas). `tags` acompanha as arestas. */
+function chaikin(pts: V2[], tags: boolean[], n: number): { pts: V2[]; tags: boolean[] } {
+  for (let it = 0; it < n; it++) {
+    const np: V2[] = [], nt: boolean[] = [];
+    for (let k = 0; k < pts.length; k++) {
+      const a = pts[k], b = pts[(k + 1) % pts.length];
+      np.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+      nt.push(tags[k], tags[k] || tags[(k + 1) % pts.length]);
+    }
+    pts = np;
+    tags = nt;
+  }
+  return { pts, tags };
+}
+
+/**
+ * Células da lavoura da peça: duas sementes de plantação em cada setor de plantação (uma sempre perto do meio
+ * da borda, para a borda ler como plantação), sementes que bloqueiam nos outros setores, no meio (se a lavoura não cerca a
+ * peça) e ao longo de rio e estrada. Cada semente de plantação vira o recorte do hexágono pelos bissetores, recuado do
+ * carreiro (entre plantações) ou da margem (contra o resto), e arredondado. `out[k]` marca as arestas que dão para fora da lavoura.
+ */
+function lavouraCells(edges: readonly T[], seed: number, crops: readonly CropKind[], paths: Path[], wet: (x: number, z: number) => boolean): LavCell[][] {
+  const r = mulberry32((seed ^ LAV_SEED) >>> 0);
+  const kinds = crops.map((c) => [c, c.weight] as const);
+  const one = weighted(r, kinds);
+  type S = { x: number; z: number; field: boolean; sector: number };
+  const seeds: S[] = [];
+  const fields = edges.filter((e) => e === T.Field).length;
+  for (let s = 0; s < 6; s++) {
+    const [ax, az] = corner(s), [bx, bz] = corner((s + 1) % 6), [mx, mz] = edgeMid(s);
+    const field = edges[s] === T.Field;
+    // Perto do meio da borda: o encaixe tem de ler.
+    const f = field ? 0.8 + r() * 0.08 : 0.82;
+    seeds.push({ x: mx * f + (r() - 0.5) * 0.08 * -mz, z: mz * f + (r() - 0.5) * 0.08 * mx, field, sector: s });
+    const want = field ? 1 : 2;
+    for (let k = 0, tries = 0; k < want && tries < 30; tries++) {
+      let u = r(), v = r();
+      if (u + v > 1) {
+        u = 1 - u;
+        v = 1 - v;
+      }
+      const x = u * ax + v * bx, z = u * az + v * bz;
+      if (Math.hypot(x, z) < (field ? 0.2 : 0.3)) continue;
+      if (seeds.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < (field ? 0.22 : 0.3) ** 2)) continue;
+      seeds.push({ x, z, field, sector: s });
+      k++;
+    }
+  }
+  if (fields < 6) seeds.push({ x: 0, z: 0, field: false, sector: -1 });
+  // Rio e estrada: uma fileira de sementes que bloqueiam (a lavoura para na margem).
+  for (const p of paths)
+    for (let k = 0; k < p.pts.length - 1; k++) {
+      const [ax, az] = p.pts[k], [bx, bz] = p.pts[k + 1];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.06));
+      for (let t = 0; t < n; t++) seeds.push({ x: ax + ((bx - ax) * t) / n, z: az + ((bz - az) * t) / n, field: false, sector: -1 });
+    }
+  // Água (leito do rio e lago, com a margem): uma grade de sementes que bloqueiam, porque o lago não é caminho.
+  // Só nos setores de plantação e nos vizinhos deles (o resto não toca célula nenhuma): a conta da água é a parte cara.
+  const near = edges.map((e, k) => e === T.Field || edges[(k + 1) % 6] === T.Field || edges[(k + 5) % 6] === T.Field);
+  const mids = [0, 1, 2, 3, 4, 5].map(edgeMid);
+  for (let x = -1; x <= 1; x += 0.06)
+    for (let z = -INR; z <= INR; z += 0.06) {
+      let best = 0, bd = -Infinity;
+      for (let k = 0; k < 6; k++) {
+        const d = x * mids[k][0] + z * mids[k][1];
+        if (d > bd) [bd, best] = [d, k];
+      }
+      if (bd <= INR * INR && near[best] && wet(x, z)) seeds.push({ x, z, field: false, sector: -1 });
+    }
+  const hex: V2[] = [];
+  for (let k = 0; k < 6; k++) {
+    const [x, z] = corner(k);
+    hex.push([x, z]);
+  }
+  // As células de plantação se encostam (sem carreiro); contra os outros terrenos, uma margem.
+  const baulk = 0, margin = 0.05;
+  const out: LavCell[][] = [[], [], [], [], [], []];
+  for (const s of seeds) {
+    if (!s.field) continue;
+    let poly = hex, tags = hex.map(() => false);
+    // Recuo da borda da peça: a vizinha também recua, e o carreiro da emenda fica igual ao de dentro.
+    for (let k = 0; k < 6; k++) {
+      const [mx, mz] = edgeMid(k);
+      const c = clipHalf(poly, tags, mx / INR, mz / INR, INR - (edges[k] === T.Field ? baulk + 0.006 : margin), edges[k] !== T.Field);
+      poly = c.pts;
+      tags = c.tags;
+    }
+    for (const o of seeds) {
+      if (o === s) continue;
+      const dx = o.x - s.x, dz = o.z - s.z, d = Math.hypot(dx, dz);
+      if (d < 1e-6) continue;
+      const nx = dx / d, nz = dz / d;
+      const mid = ((s.x + o.x) / 2) * nx + ((s.z + o.z) / 2) * nz;
+      const c = clipHalf(poly, tags, nx, nz, mid - (o.field ? baulk : margin), !o.field);
+      poly = c.pts;
+      tags = c.tags;
+      if (poly.length < 3) break;
+    }
+    if (poly.length < 3) continue;
+    const ch = chaikin(poly, tags, 2);
+    out[s.sector].push({ pts: ch.pts, sector: s.sector, crop: one, out: ch.tags });
+  }
+  return out;
+}
+
+/** Como `polyEdgeDist`, só nas arestas marcadas (as que dão para fora da lavoura); sem nenhuma, longe. */
+function polyEdgeDistOut(x: number, z: number, pts: V2[], out: boolean[]) {
+  let best = 1;
+  for (let i = 0; i < pts.length; i++) {
+    if (!out[i]) continue;
+    const [xi, zi] = pts[i], [xj, zj] = pts[(i + 1) % pts.length];
+    const dx = xj - xi, dz = zj - zi;
+    const t = Math.max(0, Math.min(1, ((x - xi) * dx + (z - zi) * dz) / (dx * dx + dz * dz || 1)));
+    best = Math.min(best, Math.hypot(x - xi - dx * t, z - zi - dz * t));
+  }
+  return best;
+}
+
 export interface WaterShape {
   /** Bordas de água. */
   idx: number[];
@@ -1347,8 +1504,16 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // peça): o prado grande ganha degraus de tom entre as peças, como no original.
   const tone = mulberry32((seed ^ 0x5bd1e995) >>> 0);
   const dL = opts.continuous ? 0 : (tone() - 0.5) * 0.12, dH = opts.continuous ? 0 : ((tone() - 0.5) * 16) / 360;
+  // Campo grande: o chão da lavoura deixa de ser terra nua e toma a cor da cultura da peça (a mesma que `lavouraCells` sorteia
+  // primeiro); na tulipa e no bulbo, pouco, para as faixas de cor não sumirem.
+  const lavGround = (() => {
+    if (LAVOURA !== 'campo') return null;
+    const c = weighted(mulberry32((seed ^ LAV_SEED) >>> 0), theme.crops.map((k) => [k, k.weight] as const));
+    return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'bulb' ? 0.15 : 0.5);
+  })();
   const groundCols = edges.map((t) => {
     const c = tc(theme.ground[t]);
+    if (t === T.Field && lavGround) return lavGround.clone();
     if (t !== T.Grass) return c;
     const hsl = { h: 0, s: 0, l: 0 };
     c.getHSL(hsl);
@@ -2397,31 +2562,44 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Miolo, raio e altura do topo de cada parcela (-1 nas curvas de nível, onde a altura muda de faixa em faixa): os detalhes vivos
   // (`Theme.details`) põem o lavrador na beira e o espantalho no meio.
   const fieldSpots: [number, number, number, number][] = [];
+  // Campo grande: células que cobrem a lavoura inteira no lugar das parcelas soltas (lavouraCells), todas da mesma cultura e
+  // com as fileiras na mesma direção (`lavDir`).
+  const lavCells = LAVOURA === 'campo' && edges.includes(T.Field) ? lavouraCells(edges, seed, theme.crops, [...road.paths, ...water.paths], (x, z) => !!field && field.e(x, z) - (shape.lake ? BANK_EXTRA : 0) < 0.03) : null;
+  const lavDir = mulberry32((seed ^ LAV_SEED ^ 0x9e37) >>> 0)() * Math.PI;
   for (let i = 0; i < 6; i++) {
     if (edges[i] !== T.Field) continue;
-    const crop: CropKind = weighted(rng, cropKinds);
-    abaCrops[i] = crop;
-    const L = CROP_LAYOUT[crop.style];
-    const soil = tc(crop.soil);
-    const terrCfg = theme.terraces && (!theme.terraces.styles || theme.terraces.styles.includes(crop.style)) ? theme.terraces : null;
-    // Curvas de nível (Theme.terraces.contour): faixas contínuas no lugar dos anéis; alagadas só no arroz de lâmina d'água.
-    const contour = !!terrCfg?.contour && terrCfg.levels > 1;
-    const flooded = contour && floodedCrop(theme, crop);
+    const crop0: CropKind = weighted(rng, cropKinds);
+    abaCrops[i] = crop0;
     const isLush = lush.has(i);
     const plots: V2[] = [];
-    const want = randInt(rng, 3, 5);
+    const cells = lavCells?.[i];
+    const want = cells ? cells.length : randInt(rng, 3, 5);
     for (let k = 0, tries = 0; k < want && tries < want * 5; tries++) {
-      const p = samplePoint(rng, i, 0.04, 0.03);
-      const rad = randRange(rng, 0.15, 0.22);
-      if (!p || clear(p[0], p[1]) < rad * 1.1) continue;
-      if (plots.some(([x, z]) => (x - p[0]) ** 2 + (z - p[1]) ** 2 < 0.2 * 0.2)) continue;
-      if (!free(p[0], p[1], 0.05)) continue;
+      const cell = cells?.[k];
+      const crop = cell ? cell.crop : crop0;
+      const L = CROP_LAYOUT[crop.style];
+      const soil = tc(crop.soil);
+      const terrCfg = theme.terraces && (!theme.terraces.styles || theme.terraces.styles.includes(crop.style)) ? theme.terraces : null;
+      // Curvas de nível (Theme.terraces.contour): faixas contínuas no lugar dos anéis; alagadas só no arroz de lâmina d'água.
+      const contour = !!terrCfg?.contour && terrCfg.levels > 1;
+      const flooded = contour && floodedCrop(theme, crop);
+      let p: V2 | null, rad: number;
+      if (cell) {
+        p = [cell.pts.reduce((a, q) => a + q[0], 0) / cell.pts.length, cell.pts.reduce((a, q) => a + q[1], 0) / cell.pts.length];
+        rad = Math.max(...cell.pts.map(([x, z]) => Math.hypot(x - p![0], z - p![1])));
+      } else {
+        p = samplePoint(rng, i, 0.04, 0.03);
+        rad = randRange(rng, 0.15, 0.22);
+        if (!p || clear(p[0], p[1]) < rad * 1.1) continue;
+        if (plots.some(([x, z]) => (x - p![0]) ** 2 + (z - p![1]) ** 2 < 0.2 * 0.2)) continue;
+        if (!free(p[0], p[1], 0.05)) continue;
+      }
       plots.push(p);
       k++;
-      const sides = randInt(rng, 4, 6);
-      const rot0 = rng() * Math.PI * 2;
-      const pts: V2[] = [];
-      for (let j = 0; j < sides; j++) {
+      const sides = cell ? cell.pts.length : randInt(rng, 4, 6);
+      const rot0 = cell ? 0 : rng() * Math.PI * 2;
+      const pts: V2[] = cell ? cell.pts : [];
+      for (let j = 0; j < (cell ? 0 : sides); j++) {
         const a = rot0 + (j / sides) * Math.PI * 2 + (rng() - 0.5) * 0.5;
         const rr = rad * randRange(rng, 0.8, 1.1);
         let x = p[0] + Math.cos(a) * rr;
@@ -2469,7 +2647,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         return [x, z];
       };
       abaPlots[i].push(pts);
-      const outer = pts.map(([x, z]) => clampIn(cx + (x - cx) * (rim ? 1.1 : 1.2), cz + (z - cz) * (rim ? 1.1 : 1.2)));
+      const grow = cell ? 1 + 0.05 / rad : rim ? 1.1 : 1.2;
+      const outer = pts.map(([x, z]) => clampIn(cx + (x - cx) * grow, cz + (z - cz) * grow));
       const spIn: Splat = [0, 0, 0.6, 0], spOut: Splat = rim ? [0, 0, 0.8, 0] : [0, 0, 0.25, 0];
       // Lâmina sobre a parcela inteira (no mesmo mesh da água: reflexo do céu e brilho do sol).
       if (glaze) pad?.fan(pts.map(([x, z]) => [cx + (x - cx) * 1.02, cz + (z - cz) * 1.02] as V2), h + 0.0012, glaze, crop.glazeDepth ?? 0.014);
@@ -2530,8 +2709,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const pr = mulberry32((seed ^ 0x5ca1ed) + i * 131 + k * 17);
       const fr = mulberry32((seed ^ 0x7d15c4) + i * 131 + k * 17);
       const dens = 1 / Math.sqrt(Math.max(0.3, detail));
-      const gap = L.rowGap * dens, step = L.step * dens;
-      const dir = rng() * Math.PI;
+      const spread = cell ? CAMPO_SPREAD : 1;
+      const gap = L.rowGap * dens * spread, step = L.step * dens * spread;
+      const dir = cell ? lavDir : rng() * Math.PI;
       const ux = Math.cos(dir), uz = Math.sin(dir);
       const base = tc(pick(rng, crop.colors));
       // Canais de irrigação (Theme.irrigation): um canal reto no sentido das fileiras e, às vezes, outro cruzado,
@@ -2576,20 +2756,21 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const x = cx + ux * t - uz * o + (rng() - 0.5) * step * 0.25;
           const z = cz + uz * t + ux * o + (rng() - 0.5) * step * 0.25;
           if (!insidePoly(x, z, inner) || !free(x, z, 0)) continue; // não planta dentro de construções
+          if (cell && clear(x, z) < 0.02) continue; // a célula do campo encosta no rio e na estrada: a planta não entra neles
           if (canals.length && nearCanal(x, z)) continue; // as plantas abrem espaço para o canal
           // Dentro do polígono antigo (86%) os sorteios saem do rng da peça, na mesma ordem de
           // antes: cultura e cor das parcelas não mudam. Só a faixa nova de borda usa o derivado.
           const hedge = crop.style === 'tea' || crop.style === 'vineyard' || crop.style === 'lavender';
           const R = insidePoly(x, z, old) ? rng : pr;
           // Perto da borda da parcela as plantas diminuem e rareiam (degradê até o prado).
-          const edgeT = smooth(0, 0.08, polyEdgeDist(x, z, pts));
+          const edgeT = smooth(0, 0.08, cell ? polyEdgeDistOut(x, z, pts, cell.out) : polyEdgeDist(x, z, pts));
           const s0 = randRange(R, L.scale[0], L.scale[1]);
           let c = rowCol ?? (R() < 0.7 ? base : tc(pick(R, crop.colors)));
           c = vary(R, c, 0.06);
           const yaw = hedge ? yawTo(ux, uz) : R() * Math.PI * 2;
           if (fr() < (1 - edgeT) * 0.55) continue;
           if (L.sparse !== undefined && fr() > L.sparse) continue;
-          const s = s0 * (isLush ? 1.12 : 1) * (0.45 + 0.55 * edgeT);
+          const s = s0 * (isLush ? 1.12 : 1) * (cell ? CAMPO_GROW : 1) * (0.45 + 0.55 * edgeT);
           if (isLush && !rowCol) c = c.lerp(LUSH, 0.22);
           if (!rows) D(`crop:${crop.style}`, x, h + hTop + levelAt(x, z) * tH, z, yaw, s, c);
         }
@@ -2598,9 +2779,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const pr2 = mulberry32((seed ^ 0x9a7b1e) + i * 131 + k * 17);
         const hedge = crop.style === 'tea' || crop.style === 'vineyard' || crop.style === 'lavender';
         // Arroz na água: mudas pequenas em fileiras abertas (a lâmina é o que a parcela mostra).
-        const rg = (flooded ? 0.058 : L.rowGap) * dens, rs = (flooded ? 0.054 : L.step) * dens;
+        const rg = (flooded ? 0.058 : L.rowGap) * dens * spread, rs = (flooded ? 0.054 : L.step) * dens * spread;
         rows.rows(rg, rs, flooded ? 0.012 : 0.01, pr2, (x, y, z, dx, dz, d) => {
-          if (!free(x, z, 0)) return;
+          if (!free(x, z, 0) || (cell && clear(x, z) < 0.02)) return;
           const edgeT = smooth(0, 0.035, d);
           let c = vary(pr2, pr2() < 0.7 ? base : tc(pick(pr2, crop.colors)), 0.06);
           if (isLush) c = c.lerp(LUSH, 0.22);
@@ -3092,7 +3273,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const ABA_SPARSE = 2.5;
   for (let i = 0; i < 6; i++) {
     const crop = abaCrops[i];
-    if (!crop) continue;
+    if (!crop || LAVOURA === 'campo') continue; // as células do campo já chegam à borda
     const ang = Math.PI / 6 + (Math.PI / 3) * i;
     const nx = Math.cos(ang), nz = Math.sin(ang), tx = -nz, tz = nx;
     const at = (t: number, d: number): V2 => [nx * d + tx * t, nz * d + tz * t];
