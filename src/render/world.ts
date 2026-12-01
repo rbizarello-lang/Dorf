@@ -42,7 +42,7 @@ import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
-import { FOOT_HALF, LEVEL_STEP, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterShape, WATER_Y, type BuildOpts, type TileBuild } from './tileBuilder';
+import { FOOT_HALF, LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterShape, WATER_Y, type BuildOpts, type TileBuild } from './tileBuilder';
 import { NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
 import { VertexBufferWatch } from './vbuf';
 
@@ -1263,7 +1263,7 @@ export class World {
     }
     U.fieldSnow.value = theme.fieldSnow ?? 1;
     U.rockColor.value.set(theme.relief?.rock ?? theme.rock);
-    for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]);
+    for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
     this.eggClear();
     this.setSurround(theme);
     this.skyTarget = this.skyOf(theme, this.timeOfDay);

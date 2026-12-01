@@ -41,6 +41,21 @@ onMagra((m) => {
   TILE_T = m.tileT;
   LEVEL_STEP = m.levelStep;
 });
+/**
+ * Mata como mancha escura (item 2.3 da rodada 2 do visual): no zoom de jogo mata e prado eram o mesmo verde.
+ * O chão do setor de mata escurece (`FOREST_DARK`), as copas do miolo crescem (`FOREST_CORE`, as da franja
+ * não) e o chão escuro sob cada árvore fica mais largo (`FOREST_FLOOR`), então as manchas se unem. Mesmo
+ * número de árvores e de instâncias: só escala e cor. `?mata=base` volta ao desenho de antes (`setForestBase`).
+ */
+const FOREST_DARK = 0.66;
+const FOREST_CORE = 1.15;
+const FOREST_FLOOR = 1.35;
+let forestBase = false;
+export const setForestBase = (on: boolean) => {
+  forestBase = on;
+};
+/** Fator do chão da mata (o campo de terreno da Terra contínua, `U.landCol`, usa o mesmo). */
+export const forestDark = () => (forestBase ? 1 : FOREST_DARK);
 /** Inclinação (altura por distância) acima da qual a decoração não assenta: ~17°, o resto é encosta de rocha. */
 const STEEP_MAX = 0.3;
 /** Encostas: inclinação (altura por distância) a partir da qual árvores, plantas e casas fogem. */
@@ -1332,6 +1347,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const dL = opts.continuous ? 0 : (tone() - 0.5) * 0.12, dH = opts.continuous ? 0 : ((tone() - 0.5) * 16) / 360;
   const groundCols = edges.map((t) => {
     const c = tc(theme.ground[t]);
+    if (t === T.Forest) return c.clone().multiplyScalar(forestDark());
     if (t !== T.Grass) return c;
     const hsl = { h: 0, s: 0, l: 0 };
     c.getHSL(hsl);
@@ -2725,7 +2741,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             D('bush', best[0], 0, best[1], frng() * 6, randRange(frng, 0.9, 1.5), vary(frng, tc(pick(frng, theme.bush))));
             taken.push(best);
           } else addTree(best[0], best[1], frng, 0.72);
-        } else addTree(best[0], best[1], frng);
+        } else addTree(best[0], best[1], frng, forestBase ? 1 : FOREST_CORE);
       }
       for (let k = Math.round(4 * detail); k > 0; k--) {
         const p = samplePoint(rng, i, 0.1, 0.05);
@@ -3088,14 +3104,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Chão de mata sob cada árvore: terra escura que assenta a copa no chão (Dorfromantik).
   if (trees.length) {
     const floor = tc(theme.ground[T.Forest]).clone().lerp(tc(theme.trunk), 0.35).multiplyScalar(0.62);
+    const wide = forestBase ? 1 : FOREST_FLOOR;
     // Discos maiores que a copa de baixo: com a mata mais cheia eles se unem num chão escuro contínuo.
     for (const [x, z, s] of trees) {
       if (!opts.continuous) {
-        disc(g, x, z, 0.075 * s, 0.0025, floor, 5, [0, 1, 0, 0]);
+        disc(g, x, z, 0.075 * s * wide, 0.0025, floor, 5, [0, 1, 0, 0]);
         continue;
       }
       // Terra contínua: o disco é redondo e esmaece até a cor do chão ao redor (uma árvore na franja não leva uma placa escura de 5 lados).
-      const rim = floor.clone().lerp(groundCols[sectorAt(x, z)], 0.85), r = 0.085 * s;
+      const rim = floor.clone().lerp(groundCols[sectorAt(x, z)], 0.85), r = 0.085 * s * wide;
       for (let k = 0; k < 10; k++) {
         const a0 = (k / 10) * Math.PI * 2, a1 = ((k + 1) / 10) * Math.PI * 2;
         g.tri([x, 0.0025, z], [x + Math.cos(a0) * r, 0.0025, z + Math.sin(a0) * r], [x + Math.cos(a1) * r, 0.0025, z + Math.sin(a1) * r], floor, rim, rim, UP, [0, 1, 0, 0]);

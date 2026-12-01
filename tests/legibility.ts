@@ -53,6 +53,53 @@ for (const th of THEMES) {
 }
 console.log(`Legibilidade: ${THEMES.length} temas, ${failed} com casas que somem no chão da vila`);
 
+// Vila como foco de valor (item 2.1 de docs/propostas/visual-2/PLANO.md): o Brasil lê bem de longe
+// porque o chão da vila é a mancha mais clara da ilha e os telhados têm uma cor dominante. A regra:
+// chão da vila com L* de pelo menos VILLA_L e VILLA_OVER acima do prado; "unidade do matiz" dos
+// telhados de pelo menos ROOF_UNITY. A unidade é o comprimento do vetor médio dos matizes (ângulo
+// em a*b*), pesado pelo peso das casas: 1 = uma cor só, 0 = cores que se anulam. Telhado quase
+// neutro (cinza, neve) não tem matiz que o olho leia: pesa C*/NEUTRAL_C até o croma chegar lá. A
+// tabela do plano contou cada cor uma vez e com peso cheio; aqui pesa o que aparece na tela.
+const VILLA_L = 72;
+const VILLA_OVER = 8;
+const ROOF_UNITY = 0.75;
+const NEUTRAL_C = 10;
+/** Fora da regra, com o motivo. Quem resolver o caso tira o tema daqui. */
+const VILLA_PENDING: Record<string, { chao?: string; telhado?: string }> = {
+  holanda: { chao: 'com o Astra (tulipas, PR #140)', telhado: 'com o Astra (tulipas, PR #140)' },
+  egito: { chao: 'o prado de areia já tem L* 77 e as paredes caiadas somem num chão de 85: decisão de arte' },
+  inverno: { chao: 'a neve cobre 55 a 85% do chão (snowOn): quem dá o valor é a neve, não a cor da vila' },
+};
+let villaFailed = 0;
+for (const th of THEMES) {
+  const pend = VILLA_PENDING[th.id] ?? {};
+  const villa = lab(th.ground[T.Village])[0], grass = lab(th.ground[T.Grass])[0];
+  const total = th.houses.reduce((s, h) => s + h.weight, 0);
+  let sx = 0, sy = 0, sw = 0;
+  for (const h of th.houses) {
+    for (const c of h.roofs) {
+      const [, a, b] = lab(c);
+      const ang = Math.atan2(b, a), w = (h.weight / total / h.roofs.length) * Math.min(1, Math.hypot(a, b) / NEUTRAL_C);
+      sx += w * Math.cos(ang);
+      sy += w * Math.sin(ang);
+      sw += w;
+    }
+  }
+  const unity = sw ? Math.hypot(sx, sy) / sw : 1;
+  const groundOk = villa >= VILLA_L && villa >= grass + VILLA_OVER, roofOk = unity >= ROOF_UNITY;
+  const notes: string[] = [];
+  if (!groundOk) notes.push(pend.chao ? `chão pendente: ${pend.chao}` : '← chão da vila não se destaca');
+  if (!roofOk) notes.push(pend.telhado ? `telhado pendente: ${pend.telhado}` : '← telhados sem cor dominante');
+  if ((!groundOk && !pend.chao) || (!roofOk && !pend.telhado)) villaFailed++;
+  // Pendência resolvida tem de sair da lista, senão ela esconde uma regressão futura.
+  if ((groundOk && pend.chao) || (roofOk && pend.telhado)) {
+    villaFailed++;
+    notes.push('← já passa: tire o tema de VILLA_PENDING');
+  }
+  console.log(`  ${th.id.padEnd(9)} vila L* ${villa.toFixed(0).padStart(3)} (prado ${grass.toFixed(0).padStart(3)})  unidade dos telhados ${unity.toFixed(2)}${notes.length ? '  ' + notes.join('; ') : ''}`);
+}
+console.log(`Vila: ${THEMES.length} temas, ${villaFailed} fora da regra do Brasil`);
+
 // Noite: prado, mata e plantação precisam continuar distintos. Modelo simples de luz (difusa do
 // sol ou do luar mais o céu, em RGB linear) sobre a cor do chão de cada terreno; a menor diferença
 // entre os três à noite tem de ficar em pelo menos metade da do dia E acima de um piso absoluto.
@@ -119,4 +166,4 @@ for (let i = 0; i < SAFE_TERRAIN.length; i++) {
   }
 }
 console.log(`Cores seguras: ${SAFE_TERRAIN.length} terrenos, ${safeFailed} pares com ΔE abaixo de 25`);
-if (failed || darkFailed || frameFailed || safeFailed) process.exit(1);
+if (failed || villaFailed || darkFailed || frameFailed || safeFailed) process.exit(1);

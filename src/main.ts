@@ -26,6 +26,7 @@ import { autoStartTier, gpuName } from './render/gpuTier';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
+import { setForestBase } from './render/tileBuilder';
 import { migrateBests } from './themes/legacy';
 import { THEMES, themeById, type Theme } from './themes/themes';
 import { withSafeColors } from './ui/a11y';
@@ -153,6 +154,8 @@ const world = await createWorld();
 world.hillsOn = params.get('encostas') !== '0';
 // `?relevo=base` (ou `#relevo=base`) volta às Encostas de antes da D59 (almofada por peça, platôs com paredão): capturas antes e depois.
 world.reliefSoft = params.get('relevo') !== 'base';
+// `?mata=base`: a mata de antes do item 2.3 da rodada 2 (chão claro, copas menores), para capturas antes e depois.
+setForestBase(params.get('mata') === 'base');
 {
   const luz = params.get('luz');
   if (luz && Object.hasOwn(LUZ, luz)) world.luzPreset = luz as Luz;

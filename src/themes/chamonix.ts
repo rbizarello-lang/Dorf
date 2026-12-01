@@ -18,7 +18,8 @@ export const chamonix: Theme = {
   hemiSky: '#e5f0ff',
   hemiGround: '#7b825c',
   hemiIntensity: 1.55,
-  ground: ['#84a35d', '#516c45', '#a2a155', '#b2ad94', '#9ca9a4', '#90917f'],
+  // Vila um pouco mais clara que a lavoura e 10 acima do prado (item 2.1; era '#b2ad94', L* 71).
+  ground: ['#84a35d', '#516c45', '#a2a155', '#bab59c', '#9ca9a4', '#90917f'],
   side: '#717573',
   sideDark: '#454b4e',
   water: '#709eaa',
