@@ -1,6 +1,6 @@
 # Plano de aprimoramento das regras (30/11/2026)
 
-Frente de **regras**: encaixes, pontuação, missões, equilíbrio entre modos e temas, profundidade e clareza. As frentes de visual, jogabilidade, otimização e ferramentas têm plano próprio. Nada aqui muda o jogo: é diagnóstico com números, protótipos medidos e uma ordem de trabalho. Toda mudança de regra abaixo altera o replay e pede `SAVE_VERSION` novo, então a proposta é juntar as do P1 numa versão só.
+Frente de **regras**: encaixes, pontuação, missões, equilíbrio entre modos e temas, profundidade e clareza. As frentes de visual, jogabilidade, otimização e ferramentas têm plano próprio. O diagnóstico e o plano são de 30/11. **Em 01/12 o Roger mandou seguir e decidir por ele: as regras novas estão aplicadas** (`SAVE_VERSION` 15). O que entrou, as decisões e as medidas da conferência estão em [O que foi aplicado](#o-que-foi-aplicado-regras-v15-01122026). As seções de diagnóstico abaixo descrevem as regras de antes.
 
 ## Resumo
 
@@ -12,7 +12,47 @@ Frente de **regras**: encaixes, pontuação, missões, equilíbrio entre modos e
 6. **Os temas saem da meta de ±8%.** O Terraços do Oriente fica de +11% a +16% acima das regras padrão com qualquer jogador; a Holanda fica abaixo.
 7. **O que está bom e não precisa de mudança:** nenhuma partida travada em nenhum modo, peças com rio e com trilho rendem o mesmo que as de terra, a missão de fechar separa bem quem planeja, as eras chegam em ritmo regular, e a Partida rápida tem pouca sorte de semente.
 
-A ordem proposta está em [Plano priorizado](#plano-priorizado). As decisões que são do Roger estão em [Decisões](#decisões-que-são-do-roger).
+A ordem proposta está em [Plano priorizado](#plano-priorizado). As decisões estão em [Decisões](#decisões-tomadas-em-01122026).
+
+## O que foi aplicado (regras v15, 01/12/2026)
+
+Tudo o que muda o replay entrou de uma vez, para os saves serem descartados uma vez só (`SAVE_VERSION` 14 → 15; os recordes ficam).
+
+| # | O que mudou | Onde |
+|---|---|---|
+| R1 | Exploradores: a peça que sobra vale **150** (era 20). Com 100, o valor do plano, quem caçava os sítios ainda fazia 12% a menos; com 150 empata (9.717 contra 9.750). | `modes.ts` |
+| R2 | Temas sem bônus de interação. Holanda: borda de tulipas encaixada +3 ("Campos de tulipas"). Brasil: perfeito 23. Oriente: perfeito 22 (era 25). Inverno: borda de taiga +3, 50 peças. Egito: o mesmo, sem a chance de missão. | `src/themes/*.ts` |
+| R3 | A missão de encaixes perfeitos só conta os de 3 ou mais vizinhas. A missão diz isso no cartão. | `perfectQuestMin: 3` |
+| R4 | A missão de grupo paga 3 peças + 1 a cada 2 pedidas a mais. | `questTilesPer: 2`, `questTilesBase: 3` |
+| R5 | Sai a chance de missão do Egito e do Inverno. A regra do dia "Interações em dobro" vira "Prados floridos" (prado encaixado +3). | temas, `DAILY_RULES` |
+| R7 | A cada 5 missões cumpridas, as novas pedem 1 a mais. | `questGrowth: 5` |
+| R8 | Cartas de interação: além dos +5 pontos, a construção do tipo **conta por 3 na produção**. | `BLESSING.produce: 2` |
+| R10 | **As construções produzem:** a cada 10 interações da partida, 1 peça entra na pilha. O aviso de cada interação mostra "produção 5/10". | `synergyTilesEvery: 10`, `Board.production` |
+
+Entrepostos e Terra contínua ficam sem a produção (`synergyTilesEvery: 0`): cada um tem a própria economia de peças, já calibrada. A Partida rápida e o Zen não têm pilha que cresça.
+
+**Conferência** (Clássico, Guanabara, 160 sementes, contra as regras de antes; tabelas em [dados/v15.md](dados/v15.md)):
+
+| Jogador | Placar | Peças por partida | p90 de peças |
+|---|---:|---:|---:|
+| guloso | −1,0% ± 1,6 | 100 → 99 | 150 → 139 |
+| pontos | +8,5% ± 2,0 | 123 → 135 | 171 → 182 |
+| economia | +0,6% ± 2,9 | 148 → 157 | 213 → 227 |
+| planejador (40 sementes) | −1,3% ± 7,0 | 180 → 191 | 281 → 281 |
+
+- A duração ficou a de antes, em média (decisão 3). Quem segue o "Onde encaixa" ganha uns 8%, porque passa a receber peças pelas interações que já fazia.
+- O jogador forte não bateu mais no teto de 400 jogadas (máximo 378; antes, 2 em 40), e a dispersão da duração dele caiu (cv de 0,42 para 0,32). O p90 ficou igual: as missões que crescem cortam a ponta da cauda, não o corpo dela.
+- Missões sozinhas (R3, R4) custavam 8% ± 2; com as que crescem (R7), 8,5% a 10,6%. A produção devolve isso.
+- **Cartas da era:** antes, preferir as de interação dava −9% e preferir as outras +11% a +16% (20 a 26 pontos percentuais de distância). Agora, contra a mesma base de antes: interação +3,6% (`pontos`) e −2,9% (`economia`); outras +22,1% e +5,3%. Para quem conta as peças (`economia`), a distância caiu de 20 para 8 pontos e virou escolha. Para quem só olha os pontos da jogada, as outras seguem melhores (18 pontos de distância): esse jogador não vai atrás das construções. Contar por 5 em vez de 3 fazia a partida de quem conta peças não acabar (+70%, p90 no teto).
+- **Temas** (contra a Guanabara, `guloso` / `pontos` / `economia`): Holanda +3,2 / +3,5 / +1,4; Egito −3,4 / +1,1 / +2,3; Oriente +8,3 / +5,1 / +3,7; Brasil +6,7 / +3,2 / +4,4; Inverno +5,2 / +0,4 / +4,5. Todos na meta de ±8%, com o Oriente no limite para a IA gulosa (+8,3% ± 0,7). O Inverno do plano (52 peças, taiga +2) dava +9,6% e +9,0% com a produção, e por isso ficou em 50 peças com taiga +3.
+- **Outros modos:** nenhum descarte e nenhuma partida no teto no Desafio do dia, na Estrada Real, no Relevo, na Terra e na Partida rápida (40 sementes cada).
+
+**O que não entrou e por quê:**
+
+- R6, a ordem do "Onde encaixa" por pontos + peças: a etiqueta do fantasma já mostra as peças desde o PR #147. A ordem mexe em `rankMoves`, que o PR #145 (otimização) reescreve em fatias; fica para depois dele, na frente de jogabilidade.
+- R9, a peça que sobra no Entrepostos: é do Astra.
+- R11 (comemoração do perfeito por vizinhas), R12 (placar da IA na mesma semente) e R13 (tirar modos de "Mais modos"): não mudam o replay e podem entrar a qualquer hora.
+- Guanabara e Chamonix seguem com as regras padrão.
 
 ## Como foi medido
 
@@ -258,11 +298,20 @@ npm run regras -- --resumo=.cache/a.jsonl                            # refaz as 
 
 As opções estão no cabeçalho de `tests/regras-lab.ts`. As tabelas completas de cada rodada estão em [dados/](dados/).
 
-Os quatro botões que ficaram no código (`perfectQuestMin`, `questTilesPer` com `questTilesBase`, `questGrowth`, `synergyTilesEvery`) nascem desligados e nenhum modo os usa: o replay de hoje não muda e o `SAVE_VERSION` fica onde está. O oráculo de `tests/logic.ts` os reimplementa e 42 partidas com todos ligados entram no `npm test`.
+Os quatro botões (`perfectQuestMin`, `questTilesPer` com `questTilesBase`, `questGrowth`, `synergyTilesEvery`) nasceram desligados em 30/11 e valem desde as regras v15. O oráculo de `tests/logic.ts` os reimplementa, com a produção e o peso das cartas, e 42 partidas com todos desligados seguem no `npm test` para a regra de antes continuar coberta. Para comparar com as regras de antes:
 
-## Decisões que são do Roger
+```bash
+npm run regras -- --tema=guanabara --nome=base --regras='{"perfectQuestMin":0,"questTilesPer":0,"questGrowth":0,"synergyTilesEvery":0}' --cartas='{"produce":0}' --saida=.cache/a.jsonl
+npm run regras -- --tema=guanabara --nome=v15 --saida=.cache/a.jsonl
+```
 
-1. **P1 inteiro num `SAVE_VERSION` novo?** As partidas salvas de hoje seriam descartadas com o aviso de versão anterior. Os recordes ficam.
-2. **Interações:** só tirar as armadilhas (R2, R5, R8), ou também dar a elas uma função na economia (R10)?
-3. **Duração do Clássico:** manter a de hoje (subir a pilha para 53 a 55 junto com R3 e R4) ou aceitar partidas 5% a 9% mais curtas?
-4. **Holanda:** o bônus proposto ("borda de plantação encaixada +3") combina com os campos de tulipas que o Astra está fazendo. Vale combinar com ele o nome e a hora.
+## Decisões (tomadas em 01/12/2026)
+
+O Roger pediu para seguir conforme o plano e decidir por ele. Ficou assim:
+
+1. **Um `SAVE_VERSION` só, com tudo o que muda o replay** (P1 mais R7, R8 e R10). As partidas salvas são descartadas uma vez, com o aviso de versão anterior. Os recordes ficam, mas foram feitos com as regras de antes: no Oriente e no Inverno, que perderam bônus, o recorde antigo pode ficar um pouco mais difícil de bater; nos Exploradores, bem mais fácil (a sobra vale 150).
+2. **Interações: tirar as armadilhas e dar a elas uma função.** Só tirar os bônus deixava a interação valendo 5 pontos por um cerco estragado. Com a produção, 10 interações devolvem uma peça (uns 100 pontos), e as quatro cartas de interação passam a mexer nisso.
+3. **Duração do Clássico: a de antes.** A produção repõe o que as missões mais difíceis tiram, sem mexer na pilha de 50.
+4. **Holanda: mudou só a regra.** A linha `rules` e a nota do tema em `src/themes/holanda.ts`; nada de desenho. O nome "Campos de tulipas" combina com o PR #140 do Astra, que não toca nessas duas linhas. Se o Astra preferir outro nome ou a borda de canal no lugar da de tulipas, é uma linha.
+
+O que vale o Roger conferir jogando, porque nenhum jogador automático mede: se a produção "5/10" no aviso da interação basta para entender a regra, e se a missão de perfeitos com 3 ou mais vizinhas ficou difícil demais para quem está começando (os jogadores automáticos a cumprem em 91% a 95% dos casos, em 30 jogadas).

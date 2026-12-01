@@ -45,11 +45,12 @@ export const MODES: readonly Mode[] = [
   {
     id: 'exploradores',
     name: 'Exploradores',
-    tagline: 'Dez sítios escondidos. Ache todos com o mínimo de peças: cada uma que sobrar vale 100 pontos.',
+    tagline: 'Dez sítios escondidos. Ache todos com o mínimo de peças: cada uma que sobrar vale 150 pontos.',
     // Sítios à metade da distância: com o padrão (até 15 casas), nem quem caça sítios achava os 10 com 60 peças.
-    // A peça que sobra vale 100: é o que uma peça na pilha rende no resto da partida. Com 20, ignorar os sítios e
-    // jogar a pilha toda rendia 58% a mais do que cumprir o objetivo do modo (docs/propostas/regras/PLANO.md, D4).
-    rules: { sites: 10, siteScale: 0.5, startTiles: 60, endOnSites: true, leftoverPoints: 100 },
+    // A peça que sobra vale 150: é o que uma peça na pilha rende no resto da partida a quem joga bem. Com 20, ignorar os
+    // sítios e jogar a pilha toda rendia 58% a mais do que cumprir o objetivo do modo; com 150 os dois empatam
+    // (docs/propostas/regras/PLANO.md, D4).
+    rules: { sites: 10, siteScale: 0.5, startTiles: 60, endOnSites: true, leftoverPoints: 150 },
     undos: 1,
   },
   {
