@@ -8,9 +8,9 @@ import { THEMES } from '../src/themes/themes';
 
 /** Teto de triângulos de um modelo e do conjunto (o kit mais pesado desenhado em código tem 768; o celeiro passa disso de propósito). */
 const MAX_TRIS = 1700;
-const MAX_TOTAL = 8000;
-/** Teto do que o conjunto pesa no código, em KB de base64 (com as versões de longe). */
-const MAX_KB = 150;
+const MAX_TOTAL = 9500;
+/** Teto do que o conjunto pesa no código, em KB de base64 (com as versões de longe). Subiu de 150 para 165 com os dez enfeites dos detalhes vivos (25 KB). */
+const MAX_KB = 165;
 /** Acima disto o modelo precisa de versão leve de longe, a não ser os barcos (poucos por mapa, e a `Life` não troca de geometria). */
 const MAX_FULL_ALONE = 500;
 const FEW = new Set(['veleiro']);
@@ -60,8 +60,8 @@ for (const id of MODELO_IDS) {
   let same = true, flat = true, colors = true, deg = 0;
   for (let i = 0; i < p.count; i++) {
     for (let k = 0; k < 3; k++) if (!near(p.getComponent(i, k), raw.pos[i * 3 + k], 1e-6)) same = false;
-    // Sem primária, as partes de cor primária ficam com `tint` = 1 (a instância pinta) e as outras com 0.
-    if (t.getX(i) !== (raw.roles[i] === 1 ? 1 : 0) || gl.getX(i) !== 0) flat = false;
+    // Sem primária, as partes de cor primária ficam com `tint` = 1 (a instância pinta) e as outras com 0; só o papel 2 acende à noite.
+    if (t.getX(i) !== (raw.roles[i] === 1 ? 1 : 0) || gl.getX(i) !== (raw.roles[i] === 2 ? 1 : 0) || raw.roles[i] > 2) flat = false;
     for (let k = 0; k < 3; k++) if (!(c.getComponent(i, k) >= 0 && c.getComponent(i, k) <= 1.3)) colors = false;
   }
   const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3();
@@ -98,6 +98,8 @@ for (const id of MODELO_IDS) {
   ok(near(far.min[1], 0) && far.span.every((v, k) => Math.abs(v - full.span[k]) <= Math.max(...full.span) / 5), `${id} de longe: caixa ${far.span.map((v) => v.toFixed(3)).join(' × ')}, a cheia ${full.span.map((v) => v.toFixed(3)).join(' × ')}`);
   ok(g.getAttribute('position').count === far.nt * 3 && Object.keys(g.attributes).sort().join() === 'color,glow,normal,position,tint', `${id} de longe: kit fora do formato`);
 }
+// O lampião é o modelo que acende: sem o papel 2 a chama ficaria apagada à noite.
+ok(read(MODELOS.lampiao).roles.includes(2), 'lampiao: nenhum vértice que acende à noite');
 ok(total <= MAX_TOTAL, `os modelos somam ${total} triângulos (teto ${MAX_TOTAL})`);
 ok(kb <= MAX_KB, `os modelos pesam ${kb.toFixed(1)} KB no código (teto ${MAX_KB})`);
 

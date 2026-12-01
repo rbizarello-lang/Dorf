@@ -77,6 +77,8 @@ export const brasil: Theme = {
   gates: [{ style: 'porteira', colors: ['#7a5238', '#d8b24a'] }],
   bridge: { style: 'stone', colors: ['#b8b0a0', '#9a9284'] },
   barn: { style: 'paiol', colors: ['#94704c', '#b85437', '#553a28'] },
+  // Sítios de cafezal: caixa-d'água junto ao rio, curral de zebus no pasto, carroça na estrada, sede perto da vila.
+  farmstead: { chance: 0.45, second: 0.35 },
   crops: [
     // O café é a assinatura; a cana, o milho e o algodão completam.
     { style: 'coffee', weight: 0.3, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },

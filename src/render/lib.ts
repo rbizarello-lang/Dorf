@@ -12,6 +12,7 @@ import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeW
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, cheeseParts, dikeBoyParts, drawbridgeParts, duckParts, dutchGableParts, poplarParts, tjalkParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
+import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
 import { MODELO_IDS, PRIMARIAS, modeloGeometry, type ModeloId } from './kits/modelos';
 import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type ModeloKit, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
@@ -2672,6 +2673,15 @@ export class Lib {
     if (theme.irrigation) set('shaduf', shadufGeometry());
     // A geometria segue o tema. A chave continua única em qualquer estágio.
     set('barn', barnGeometry(theme.barn));
+    // Sítios de lavoura (`Theme.farmstead`): o celeiro e o curral são os kits de sempre; estes são os que só a fazenda usa.
+    if (theme.farmstead) {
+      const h0 = theme.houses[0];
+      const fc = { walls: h0.walls[0], roofs: h0.roofs[0], wood: theme.trunk, window: theme.window, barn: theme.barn.colors as [string, string, string] };
+      set('farm:silo', siloGeometry(TOOLS, fc));
+      set('farm:tank', tankGeometry(TOOLS, fc));
+      set('farm:cart', cartGeometry(TOOLS, fc));
+      set('farm:house', farmhouseGeometry(TOOLS, fc));
+    }
     set('flower', kit([{ geo: oct(0.014).translate(0, 0.024, 0), color: '#fff', tint: 1 }, { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.02, 0]), color: '#4f7a3a' }]));
     set('lily', kit([{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
     set('animal', animalGeometry(theme.animals.kind));
