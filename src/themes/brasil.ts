@@ -165,7 +165,7 @@ export const brasil: Theme = {
       hint: 'Leve o Caminho de Pedra ao cerrado aberto.',
       when: [{ kind: 'grupo', terrain: T.Rail, min: 3 }, { kind: 'bordas', terrain: T.Grass, min: 2 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'pouso', scale: 1.25, where: 'prado' }, { kind: 'bichos', animal: 'mule', n: 3, colors: ['#7a5a42', '#5e4a3a', '#8c7a68'] }, { kind: 'som', sound: 'sinos' }],
+      effect: [{ kind: 'kit', kit: 'pouso', scale: 1.7, size: 0.125, where: 'prado' }, { kind: 'bichos', animal: 'mule', n: 3, colors: ['#7a5a42', '#5e4a3a', '#8c7a68'] }, { kind: 'som', sound: 'sinos' }],
     },
     {
       id: 'onca-na-vereda',

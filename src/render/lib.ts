@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { housesAtEra } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry } from './relief';
-import { awningRoofParts, catGeometry, crocodileGeometry, ibisGeometry, mesaGeometry, miniPyramidGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, sphinxGeometry, terraceWallParts, TERRACE } from './kits/egito';
+import { awningRoofParts, catGeometry, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { ancientBlossomGeometry, heronGeometry, koiPondGeometry, luckyCatGeometry, niwakiGeometry } from './kits/oriental';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, jaguarGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, profetasGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
@@ -1646,13 +1646,13 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
     case 'menino-dique':
       return kit(dikeBoyParts());
     case 'esfinge':
-      return sphinxGeometry();
+      return seg.esfingeGeometry(PRIMS);
     case 'gato':
       return catGeometry();
     case 'ibis':
       return ibisGeometry();
     case 'piramide':
-      return miniPyramidGeometry();
+      return seg.piramideGeometry(PRIMS);
     case 'profetas':
       return profetasGeometry(TOOLS);
     case 'onca':
@@ -2738,7 +2738,7 @@ export class Lib {
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;
     if (key === 'peak') return this.mats.relief;
-    if (key === 'hill') return this.mats.reliefSoft;
+    if (key === 'hill' || seg.SCULPTED.has(key)) return this.mats.reliefSoft;
     return this.mats.deco;
   }
 

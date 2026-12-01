@@ -414,6 +414,64 @@ for (const th of THEMES) {
   }
 }
 
+// --- monumento (`size`): acha o lugar de mais chão livre, encolhe para caber, limpa o chão que ocupa e põe os bichos em volta
+{
+  const egi = THEMES.find((t) => t.id === 'egito')!, bra = THEMES.find((t) => t.id === 'brasil')!;
+  const base = { detail: 1, houses: [] };
+  const INR = Math.sqrt(3) / 2;
+  const dirs = DIRS.map(([q, r]) => { const p = hexToWorld(q, r), l = Math.hypot(p.x, p.z); return [p.x / l, p.z / l]; });
+  const sectorOf = (x: number, z: number) => dirs.reduce((best, d, i) => (d[0] * x + d[1] * z > dirs[best][0] * x + dirs[best][1] * z ? i : best), 0);
+  // Distância do ponto à borda do hexágono, escrita aqui: o apótema menos a maior projeção nas seis normais.
+  const toEdge = (x: number, z: number) => INR - Math.max(...dirs.map((d) => d[0] * x + d[1] * z));
+  const SIZE = 0.33, SCALE = 1.22, MIN = 0.55;
+  const ox = { animal: 'ox' as const, n: 2, colors: ['#f0e8d8'] };
+  const flat = (b: ReturnType<typeof buildTile>) => b.decos.map((d) => `${d.key}@${d.x.toFixed(5)},${d.z.toFixed(5)},${d.ry.toFixed(4)},${d.sx.toFixed(4)}`);
+  let full = 0, shrunk = 0, around = 0;
+  const cases: T[][] = [
+    [T.Field, T.Field, T.Field, T.Field, T.Field, T.Field],
+    [T.Field, T.Field, T.Forest, T.Forest, T.Field, T.Grass],
+    [T.Village, T.Village, T.Field, T.Field, T.Water, T.Water],
+  ];
+  for (const edges of cases) for (const seed of [5, 91, 2024, 70707]) {
+    const eggs = [{ id: 'p', kit: 'piramide' as const, size: SIZE, scale: SCALE }, { id: 'p', life: ox }];
+    const b = buildTile(edges, seed, egi, { ...base, eggs });
+    const kit = b.decos.find((d) => d.key === 'egg:piramide')!;
+    const tag = `${edges.join('')}/${seed}`;
+    ok(!!kit && flat(b).join('|') === flat(buildTile(edges, seed, egi, { ...base, eggs })).join('|'), `monumento: a mesma semente dá a mesma peça (${tag})`);
+    ok(kit.sx <= SCALE + 1e-9 && kit.sx >= SCALE * MIN - 1e-9 && kit.sx === kit.sy && kit.sx === kit.sz, `monumento: a escala fica entre ${MIN} e 1 do pedido (${kit.sx.toFixed(3)}, ${tag})`);
+    const foot = SIZE * kit.sx;
+    if (kit.sx > SCALE - 1e-9) {
+      full++;
+      // De tamanho inteiro, cabe: o pé não passa da borda da peça (a grade tem passo de 0,06 e 0,02 de folga).
+      ok(toEdge(kit.x, kit.z) >= foot - 0.03, `monumento: inteiro, o pé cabe na peça (${toEdge(kit.x, kit.z).toFixed(3)} >= ${foot.toFixed(3)}, ${tag})`);
+    } else shrunk++;
+    ok(b.decos.every((d) => !d.key.startsWith('tree:') || Math.hypot(d.x - kit.x, d.z - kit.z) >= foot + 0.05 - 1e-9), `monumento: nenhuma árvore no pé (${tag})`);
+    ok(b.decos.every((d) => !/^(crop:|grass|reed|flower|rock|bush|fence|ground:)/.test(d.key.replace('~', '')) || Math.hypot(d.x - kit.x, d.z - kit.z) >= foot - 1e-9), `monumento: nem planta nem pedra solta no chão que ele ocupa (${tag})`);
+    // Os bois do ovo são os que a peça só tem com o efeito (o tema também põe bois de fauna, noutro lugar).
+    const before = new Set(flat(buildTile(edges, seed, egi, { ...base, eggs: [eggs[0]] })));
+    const herd = b.decos.filter((d, i) => d.key === 'fauna:ox' && !before.has(flat(b)[i]));
+    ok(flat(b).filter((x, i) => !herd.includes(b.decos[i])).join('|') === [...before].join('|'), `monumento: os bichos não mexem no resto da peça (${tag})`);
+    ok(herd.every((d) => { const r = Math.hypot(d.x - kit.x, d.z - kit.z); return r >= foot + 0.03 && r <= foot + 0.11; }), `monumento: os bichos andam em volta do pé, não dentro dele (${tag})`);
+    if (herd.length) around++;
+    // O kit sem `size` não muda de lugar por causa do mecanismo novo.
+    const plain = { id: 'p', kit: 'piramide' as const };
+    ok(flat(buildTile(edges, seed, egi, { ...base, eggs: [plain] })).join('|') === flat(buildTile(edges, seed, egi, { ...base, eggs: [plain] })).join('|'), `monumento: o kit comum segue saindo da semente (${tag})`);
+  }
+  ok(full >= 3, `monumento: em peça aberta sai de tamanho inteiro (${full} de 12)`);
+  ok(shrunk >= 2, `monumento: em peça apertada encolhe para caber (${shrunk} de 12)`);
+  ok(around >= 8, `monumento: os bichos acham lugar em volta quase sempre (${around} de 12)`);
+  // Com `where` de terreno, o monumento procura o lugar só nos setores dele.
+  let onGrass = 0;
+  const mixed = [T.Grass, T.Grass, T.Grass, T.Forest, T.Field, T.Forest];
+  for (const seed of [8, 314, 2718, 55555, 99]) {
+    const b = buildTile(mixed, seed, bra, { ...base, eggs: [{ id: 't', kit: 'pouso', size: 0.125, scale: 1.7, where: 'prado' }] });
+    const kit = b.decos.find((d) => d.key === 'egg:pouso')!;
+    ok(!!kit && kit.sx <= 1.7 + 1e-9 && kit.sx >= 1.7 * MIN - 1e-9, `monumento com where: nasce e respeita a escala (${seed})`);
+    if (mixed[sectorOf(kit.x, kit.z)] === T.Grass) onGrass++;
+  }
+  ok(onGrass === 5, `monumento com where: fica no terreno pedido (${onGrass} de 5)`);
+}
+
 if (fails) {
   console.error(`${fails} falha(s) nos easter eggs.`);
   process.exit(1);

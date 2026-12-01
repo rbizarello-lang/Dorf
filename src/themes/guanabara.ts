@@ -92,7 +92,7 @@ export const guanabara: Theme = {
       hint: 'Leve um canal comprido até a Mata Atlântica.',
       when: [{ kind: 'grupo', terrain: T.Water, min: 4 }, { kind: 'bordas', terrain: T.Forest, min: 1 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'mangue', scale: 1.5, where: 'margem' }, { kind: 'bichos', animal: 'crab', n: 3, colors: ['#7460b8', '#9a5490', '#5a72b4'] }, { kind: 'som', sound: 'brilho' }],
+      effect: [{ kind: 'kit', kit: 'mangue', scale: 1.2, where: 'margem' }, { kind: 'bichos', animal: 'crab', n: 3, colors: ['#7460b8', '#9a5490', '#5a72b4'] }, { kind: 'som', sound: 'brilho' }],
     },
   ],
 };

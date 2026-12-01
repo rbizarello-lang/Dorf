@@ -85,8 +85,10 @@ export type EggEffect =
   /**
    * Um kit decorativo na peça (determinístico pela semente). Só com gatilhos de peça. `where`: o lugar preferido (um
    * setor do terreno ou a beira da água); sem ele, ou sem esse lugar na peça, o ponto mais aberto.
+   * `size`: o raio do chão que o kit ocupa (monumentos: a pirâmide, a esfinge). Com ele o kit procura o ponto da peça
+   * com esse espaço livre, abre a clareira desse tamanho e, se a peça não tem tanto lugar, encolhe para caber.
    */
-  | { kind: 'kit'; kit: EggKit; scale?: number; color?: string; where?: EggWhere }
+  | { kind: 'kit'; kit: EggKit; scale?: number; color?: string; where?: EggWhere; size?: number }
   /**
    * Um rastro de `n` cópias de um kit miúdo (pegadas) que chega ao kit do mesmo ovo vindo da beira da peça, em curva,
    * cada cópia assentada no chão do seu ponto e virada para o caminho. Só com gatilhos de peça e depois do efeito 'kit'.

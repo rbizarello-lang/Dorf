@@ -3145,7 +3145,7 @@ export class World {
           if (x.kind !== 'kit' && x.kind !== 'bichos' && x.kind !== 'rastro') continue;
           const kits = this.eggKits.get(p.key) ?? [];
           kits.push(
-            x.kind === 'kit' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, where: x.where }
+            x.kind === 'kit' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, where: x.where, size: x.size }
               : x.kind === 'rastro' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, trail: x.n }
                 : { id: h.egg.id, life: { animal: x.animal, n: x.n ?? 2, colors: x.colors, time: x.time } },
           );

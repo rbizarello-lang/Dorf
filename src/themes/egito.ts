@@ -116,13 +116,15 @@ export const egito: Theme = {
     {
       id: 'esfinge',
       name: 'Esfinge',
-      note: 'A aldeia cresceu: uma esfinge desperta na areia para guardá-la, e dois íbis vêm morar aos pés dela.',
+      note: 'A aldeia grande chegou à várzea aberta: uma esfinge desperta na areia para guardá-la, e dois íbis vêm morar aos pés dela.',
       lore: 'A Grande Esfinge de Gizé foi talhada na própria rocha do planalto, há cerca de 4.500 anos, e olha para o nascente. O íbis era a ave de Thoth, o deus da escrita e da sabedoria.',
+      hint: 'Leve a Aldeia grande até a Várzea aberta.',
       // J5.2: nasce do que quem joga monta (uma aldeia de oito peças), e não mais da contagem (era a 38ª peça).
-      // Os íbis ficam na peça, andando em volta dela: o vestígio vivo da descoberta.
-      when: [{ kind: 'grupo', terrain: T.Village, min: 8 }],
+      // Os íbis ficam na peça, andando em volta dela: o vestígio vivo da descoberta. A peça tem de trazer duas bordas
+      // de várzea: a esfinge é um monumento (`size`) e precisa de chão aberto, que uma peça só de casas não tem.
+      when: [{ kind: 'grupo', terrain: T.Village, min: 8 }, { kind: 'bordas', terrain: T.Grass, min: 2 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'esfinge', scale: 1.45, color: '#d8c08a' }, { kind: 'bichos', animal: 'ibis', n: 2, colors: ['#f4f0e6', '#ece6d8'] }, { kind: 'som', sound: 'brilho' }],
+      effect: [{ kind: 'kit', kit: 'esfinge', scale: 1.6, size: 0.17, color: '#d8c08a' }, { kind: 'bichos', animal: 'ibis', n: 2, colors: ['#f4f0e6', '#ece6d8'] }, { kind: 'som', sound: 'brilho' }],
     },
     {
       id: 'cheia-perfeita',
@@ -143,12 +145,15 @@ export const egito: Theme = {
     {
       id: 'piramide-de-gize',
       name: 'Pirâmide',
-      note: 'O campo da cheia já alimenta os construtores: uma pirâmide de piramídio dourado se ergue, com os bois de arrasto ao pé.',
+      note: 'O campo da cheia cresceu longe do rio e das casas e já alimenta os construtores: uma pirâmide de piramídio dourado se ergue no descampado, com o templo e os bois de arrasto ao pé.',
       lore: 'Quem ergueu as pirâmides recebia pão e cerveja, e era a colheita da várzea do Nilo que enchia os celeiros. Os blocos vinham em trenós de madeira, puxados por homens e por bois.',
+      hint: 'Faça o Campo da cheia crescer, longe do Nilo, da Trilha e das casas.',
       // J5.2: nasce de um campo da cheia de doze peças (era a centésima peça, que uma partida comum nem alcança).
-      when: [{ kind: 'grupo', terrain: T.Field, min: 12 }],
+      // A pirâmide é um monumento (`size`): a peça precisa de dois lados de campo e não pode ter rio, trilha nem aldeia,
+      // senão não sobra chão para ela.
+      when: [{ kind: 'grupo', terrain: T.Field, min: 12 }, { kind: 'bordas', terrain: T.Field, min: 2 }, { kind: 'bordas', terrain: T.Water, min: 0, max: 0 }, { kind: 'bordas', terrain: T.Rail, min: 0, max: 0 }, { kind: 'bordas', terrain: T.Village, min: 0, max: 0 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'piramide', scale: 1.5, color: '#ead6a0' }, { kind: 'bichos', animal: 'ox', n: 2, colors: ['#f0e8d8', '#7a4a2a', '#c8a070'] }, { kind: 'som', sound: 'sinos' }],
+      effect: [{ kind: 'kit', kit: 'piramide', scale: 1.22, size: 0.33, color: '#ead6a0' }, { kind: 'bichos', animal: 'ox', n: 2, colors: ['#f0e8d8', '#7a4a2a', '#c8a070'] }, { kind: 'som', sound: 'sinos' }],
     },
     {
       id: 'nilometro',
