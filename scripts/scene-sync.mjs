@@ -35,6 +35,9 @@ const cases = [
   // Sequências sorteadas: quantidade que muda, tipos e ordem que mudam, com a Viva ligada e desligada, no Clássico e no Terra.
   { name: 'sorteio-classico-viva', q: 'theme=holanda&seed=11&mode=classico&viva=1', fuzz: 22, rng: 11 },
   { name: 'sorteio-classico-sem-viva', q: 'theme=oriental&seed=12&mode=classico&viva=0', fuzz: 22, rng: 12 },
+  // Comportas entre arrozais (Theme.sluice): a peça de cima e a de baixo, em qualquer ordem, refeitas igual à reconstrução.
+  { name: 'comporta-oriental', q: 'theme=oriental&seed=7&mode=classico&viva=1', fuzz: 30, rng: 7 },
+  { name: 'comporta-oriental-rapido', q: 'theme=oriental&seed=7&mode=classico&viva=0', fuzz: 22, rng: 8, fast: true },
   { name: 'sorteio-egito-sem-viva', q: 'theme=egito&seed=15&mode=classico&viva=0', fuzz: 22, rng: 15, water: true },
   { name: 'rapido-classico-viva', q: 'theme=brasil&seed=13&mode=classico&viva=1', fuzz: 14, rng: 13, fast: true },
   { name: 'rapido-classico-sem-viva', q: 'theme=egito&seed=14&mode=classico&viva=0', fuzz: 14, rng: 14, fast: true },

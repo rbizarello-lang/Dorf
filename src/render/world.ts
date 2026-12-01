@@ -1788,7 +1788,7 @@ export class World {
    * Encostas da peça `def`: com `at`, o perfil dela naquela casa e giro (com as vizinhas assentadas); sem `at` (a pilha), o perfil
    * "na mão". `hand` fixa onde as casas assentam. Sem `hillsOn`, nada (o chão de antes).
    */
-  private hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone'> {
+  private hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone' | 'sluice'> {
     if (!this.hillsOn || !board) return {};
     const seedLevel = this.reliefMax && !this.pieceRelief ? (q: number, r: number) => this.levelOf(q, r, board) : undefined;
     const hand = this.reliefSoft ? softHill(board, def) : handHill(def, logicLevels(board, def));
@@ -1796,13 +1796,14 @@ export class World {
     // Clássico: só a borda sem vizinha assentada (a queda para a casa vazia não desce a lâmina até o mar, ver `BuildOpts.lone`).
     if (!this.flatDraw) {
       if (!at) return { hill, hand };
+      const sluice = this.sluiceFor(def, at, board);
       const lone = [false, false, false, false, false, false];
       for (let i = 0; i < 6; i++) {
         const w = (i + at.rot) % 6;
         // Só as bordas de água entram: o resto não muda a peça, e a assinatura não pode refazer toda vizinha a cada jogada.
         lone[i] = def.edges[i] === T.Water && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
       }
-      return { hill, hand, lone };
+      return { hill, hand, lone, sluice };
     }
     // Relevo e Terra: costa da base nas bordas abertas (a vizinha ainda não veio) e corredeira onde a água pontuada desce de nível
     // para a vizinha. A corredeira é desenhada pela peça ALTA da borda (soleira, espuma e a névoa da queda), seja ela a mais nova ou a
@@ -1826,6 +1827,26 @@ export class World {
       }
     }
     return { hill, hand, skirt, bay, rapids };
+  }
+
+  /**
+   * Comporta entre arrozais (`Theme.sluice`): por borda (origem) de plantação encaixada noutra de plantação já assentada, a diferença de
+   * nível desenhada entre as duas casas (> 0: esta é a de cima). Só os dois níveis decidem, nunca a ordem: a peça mais velha é refeita
+   * quando a vizinha chega, porque o valor está na assinatura (`hillSig`). Sem platô desenhado (Relevo e Terra), nada.
+   */
+  private sluiceFor(def: TileDef, at: { q: number; r: number; rot: number }, board: Board): number[] | undefined {
+    if (!this.theme?.sluice || !this.reliefMax || this.flatDraw || !this.levelsEnabled) return undefined;
+    let out: number[] | undefined;
+    const own = this.levelOf(at.q, at.r, board);
+    for (let i = 0; i < 6; i++) {
+      if (def.edges[i] !== T.Field) continue;
+      const w = (i + at.rot) % 6;
+      const nb = board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
+      if (!nb || nb.edges[opposite(w)] !== T.Field) continue;
+      const d = own - this.levelOf(nb.q, nb.r, board);
+      if (d) (out ??= [0, 0, 0, 0, 0, 0])[i] = d;
+    }
+    return out;
   }
 
   /** Contorno das casas cercadas ou com uma única boca. Só o desenho consulta estas chaves. */
@@ -1897,7 +1918,7 @@ export class World {
   /** Assinatura de tudo o que, na vizinhança, muda o chão da peça: o perfil, as bordas abertas e as corredeiras. */
   private hillSig(def: TileDef, at: { q: number; r: number; rot: number }, board: Board | null = this.board) {
     const o = this.hillFor(def, at, board);
-    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}`;
+    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}`;
   }
 
   private build(def: TileDef, synergies: { sector: number; kind: SynKind }[], flow?: number[], extra?: { center?: boolean; eraMark?: number; site?: SiteKind; wonder?: boolean; widths?: number[]; spring?: boolean; eggs?: BuildOpts['eggs']; levels?: BuildOpts['levels']; at?: { q: number; r: number; rot: number } }) {
@@ -2930,6 +2951,8 @@ export class World {
 
   private eggClear() {
     this.eggReset();
+    this.sluiceFx.length = 0;
+    U.sluice.value.w = 0;
     this.eggSky.k = this.eggSky.target = 0;
   }
 
@@ -2940,7 +2963,8 @@ export class World {
   private feedEggs(list: readonly Placed[], upto = list.length, live = false) {
     const specs = this.theme?.eggs;
     if (!specs?.length) return;
-    const tr = (this.eggs ??= new EggTracker(specs));
+    // O degrau é o desenhado: no Relevo e na Terra (chão no nível 0) nenhuma borda está em degrau.
+    const tr = (this.eggs ??= new EggTracker(specs, (q, r) => (this.flatDraw || !this.levelsEnabled ? 0 : this.levelOf(q, r))));
     if (tr.count > list.length) {
       tr.reset();
       this.eggKits.clear();
@@ -3013,6 +3037,54 @@ export class World {
       }
     }
     this.onEgg?.(egg, sounds, announce);
+  }
+
+  /**
+   * A peça pousou com comportas (`Theme.sluice`) abertas para vizinhas em outro platô: brilho na comporta logo e, quando a água já desceu,
+   * a onda do chão e o brilho na aba de baixo (a onda do pouso vem antes). Cosmético, pelo tempo do mundo; vale para toda comporta nova.
+   */
+  /** Capturas: toca o efeito da comporta da peça em (q, r) como se a água tivesse chegado há `age` segundos (sem o atraso do pouso). */
+  sluiceAt(q: number, r: number, age = 0) {
+    const p = this.board?.get(q, r);
+    if (!p) return false;
+    this.playSluice(p);
+    U.sluice.value.z = this.time - age;
+    return U.sluice.value.w > 0;
+  }
+
+  private playSluice(tile: Placed) {
+    if (this.reducedMotion || !this.board) return;
+    const sl = this.sluiceFor(tile.def, tile, this.board);
+    if (!sl) return;
+    const c = hexToWorld(tile.q, tile.r);
+    let lit = false;
+    for (let i = 0; i < 6; i++) {
+      if (!sl[i]) continue;
+      const w = (i + tile.rot) % 6, n = hexToWorld(tile.q + DIRS[w][0], tile.r + DIRS[w][1]);
+      const ux = n.x - c.x, uz = n.z - c.z, l = Math.hypot(ux, uz) || 1, sg = sl[i] > 0 ? 1 : -1;
+      const mx = (c.x + n.x) / 2, mz = (c.z + n.z) / 2;
+      this.burst(mx - (sg * ux * 0.04) / l, mz - (sg * uz * 0.04) / l, 'sparkle', 18, 0.05);
+      // O espelho do arrozal de baixo acende da comporta para fora, a partir de quando a água chega lá (0,45 s depois do pouso). Há uma
+      // onda só por vez (um uniforme): numa peça com duas comportas, vale a primeira.
+      if (!lit) {
+        lit = true;
+        U.sluice.value.set(mx, mz, this.time + 0.45, 1);
+        U.sluiceDir.value.set((sg * ux) / l, (sg * uz) / l);
+      }
+      this.sluiceFx.push({ x: mx + (sg * ux * 0.1) / l, z: mz + (sg * uz * 0.1) / l, t: 1.1 });
+    }
+  }
+
+  /** Ondas da comporta ainda por vir (segundos de mundo até a água chegar à aba de baixo). */
+  private sluiceFx: { x: number; z: number; t: number }[] = [];
+  private tickSluiceFx(dt: number) {
+    for (let k = this.sluiceFx.length - 1; k >= 0; k--) {
+      const f = this.sluiceFx[k];
+      if ((f.t -= dt) > 0) continue;
+      this.sluiceFx.splice(k, 1);
+      this.ripple(f.x, f.z, 0.8);
+      this.burst(f.x, f.z, 'sparkle', 14, 0.03);
+    }
   }
 
   /** Tom de céu por cima da hora do dia; `seconds` 0 segura até `clearEggSky`. */
@@ -3987,6 +4059,7 @@ export class World {
     U.gust.value = this.theme?.atmos?.wind ?? 1;
     this.applySeason();
     this.stepWeather(dt);
+    if (this.sluiceFx.length) this.tickSluiceFx(dt);
     this.stepSky(realDt);
     this.voidU.radius.value += (this.voidGoal - this.voidU.radius.value) * Math.min(1, realDt / 1.2);
     this.rig.snap = this.reducedMotion;
@@ -4192,6 +4265,7 @@ export class World {
           this.burst(g.position.x, g.position.z, 'dust', 22);
           this.ripple(g.position.x, g.position.z);
           this.fireEggs(d.placed);
+          if (this.theme.sluice) this.playSluice(d.placed);
         }
         const u = (d.t - fall) / 0.32;
         const squash = this.reducedMotion ? 0 : Math.sin(Math.min(1, u) * Math.PI);

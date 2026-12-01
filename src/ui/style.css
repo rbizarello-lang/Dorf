@@ -1446,6 +1446,21 @@ body.capture .over-chip {
   font-size: 14px;
 }
 
+.almanac-secrets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+}
+
+.almanac-secrets > li {
+  margin: 0 0 8px;
+}
+
+.almanac-secrets .almanac-specials {
+  margin-top: 2px;
+}
+
 .almanac-specials .locked,
 .almanac .locked {
   color: var(--soft);

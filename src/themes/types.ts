@@ -433,6 +433,14 @@ export interface Theme {
     flooded?: boolean;
   };
   /**
+   * Comporta entre arrozais (Terraços do Oriente): onde uma borda de plantação encaixa noutra de plantação e as duas casas estão
+   * em platôs de níveis diferentes (`relief.levels`), a peça de cima abre uma comporta na taipa da aba da emenda e um fio de água
+   * desce o paredão até a aba da peça de baixo, que alaga e ganha espuma no pé. As duas abas ganham lâmina d'água (reflexo do céu).
+   * Cada lado sai só dos dois níveis, então a emenda é a mesma em qualquer ordem de jogada. Só aparência: sem regra nem save.
+   * `colors` = [postes e travessa, prancha da comporta]; `glaze` = cor do leito sob a lâmina das abas (padrão: a terra do arrozal).
+   */
+  sluice?: { colors: [string, string]; glaze?: string };
+  /**
    * Chão pela distância ao rio (várzea): o prado e a plantação perto da água ganham a cor `color`, e a cor volta ao normal
    * a `reach` unidades do rio (1,7 ≈ uma peça de ponta a ponta). Vem de um mapa de distância (render/riverMap.ts) lido pelo
    * shader do chão, então não importa a ordem das peças: um rio posto depois também fertiliza o campo que já estava lá.
