@@ -56,9 +56,13 @@ import './ui/voyage.css';
 type QualityMode = 'auto' | Quality;
 /** q, r, giro e as escolhas de era (0 ou 1) feitas logo depois da jogada. */
 type MoveRec = number[];
-/** v14: guarda carta e contrato do Entrepostos. Os modos que já existiam leem o v13. */
+/**
+ * v14: guarda carta e contrato do Entrepostos.
+ * v15: regras novas (docs/propostas/regras/PLANO.md): missões, produção das construções, bônus dos temas e cartas da era.
+ * O replay de todos os modos mudou, então os saves anteriores são descartados com o aviso de versão anterior.
+ */
 interface Save {
-  v: 14;
+  v: 15;
   seed: number;
   rulesId: string;
   mode: ModeId;
@@ -71,7 +75,7 @@ interface Save {
   /** Só Entrepostos: carta e contrato são fixados antes da primeira jogada. */
   voyage?: Voyage;
 }
-const SAVE_VERSION = 14;
+const SAVE_VERSION = 15;
 interface Hot {
   snapshot?: (fn: () => unknown) => void;
   ready?: (fn: (data: unknown) => void) => void;
@@ -730,7 +734,7 @@ function snapshot(): Save {
 }
 
 /**
- * Aceita saves completos da versão atual ou da v13 para os modos que já existiam.
+ * Aceita só saves completos da versão atual.
  * Sem `anyTheme`, um save de tema que saiu ou foi fundido (sakura, viking, vale...) é recusado: a regra dele
  * mudou ou sumiu, e o replay não bateria. Com `anyTheme`, só o formato do id conta (a importação do backup).
  */
@@ -739,12 +743,11 @@ function validSave(raw: unknown, anyTheme = false): Save | null {
   const okMove = (m: unknown) => Array.isArray(m) && m.length >= 3 && m.length <= 6 && m.every(Number.isInteger) && m[2] >= 0 && m[2] < 6 && m.slice(3).every((p) => p === 0 || p === 1);
   if (!s) return null;
   const voyage = s.mode === 'entrepostos';
-  if (voyage ? s.v !== SAVE_VERSION || !chartId(s.voyage?.layout) || !freightId(s.voyage?.freight)
-    : (s.v !== SAVE_VERSION && s.v !== 13) || s.voyage !== undefined) return null;
+  if (s.v !== SAVE_VERSION || (voyage ? !chartId(s.voyage?.layout) || !freightId(s.voyage?.freight) : s.voyage !== undefined)) return null;
   if (!Number.isInteger(s.seed) || s.seed! <= 0 || typeof s.rulesId !== 'string' || !(anyTheme ? /^[a-z][a-z0-9_-]{0,31}$/.test(s.rulesId) : THEMES.some((t) => t.id === s.rulesId))
     || !MODES.some((m) => m.id === s.mode) || !Number.isInteger(s.undone) || s.undone! < 0 || !Array.isArray(s.moves)
     || !s.moves.every(okMove) || !Number.isFinite(s.score) || !Array.isArray(s.specials) || !s.specials.every((k) => SPECIAL_KINDS.includes(k))) return null;
-  return { ...s, v: SAVE_VERSION } as Save;
+  return s as Save;
 }
 
 function readSave(): Save | null {
@@ -1454,18 +1457,24 @@ function announce(res: PlaceResult, fairConnected: boolean) {
     notes.push({ text: routeLabel(rt), kind: 'good' });
     hud.floater(s.x, s.y - (res.perfect ? 78 : 46) - i * 28, routeLabel(rt), 'route');
   });
-  // Interações: um aviso por borda, perto dela.
+  // Interações: um aviso por borda, perto dela. A última leva a produção das construções (quanto falta para a próxima peça).
+  const every = game.rules.fixedStack || game.rules.infinite ? 0 : game.rules.synergyTilesEvery;
+  const made = every > 0 && res.synergies.length ? ` · produção ${game.board.production % every}/${every}` : '';
   res.synergies.forEach((h, k) => {
     const [dq, dr] = DIRS[h.edge];
     const a = hexToWorld(res.placed.q, res.placed.r);
     const b = hexToWorld(res.placed.q + dq, res.placed.r + dr);
     const p = world.project((a.x + b.x) / 2, 0.35 + world.heightOf(res.placed.q, res.placed.r), (a.z + b.z) / 2);
     synTimers.push(window.setTimeout(() => {
-      hud.floater(p.x, p.y, `${theme.synergy[h.kind]} +${game.rules.synergyPoints}`, 'syn');
+      hud.floater(p.x, p.y, `${theme.synergy[h.kind]} +${game.rules.synergyPoints}${k === res.synergies.length - 1 ? made : ''}`, 'syn');
       sfx.note(7 + k * 2, 0, 0.5, 0.08);
     }, 250 + k * 160));
   });
   if (res.synergies.length || res.placed.eraMark !== undefined) sfx.hammer(0.3);
+  if (res.produced > 0 && every > 0) {
+    notes.push({ text: `As construções produziram · +${res.produced} peça${res.produced > 1 ? 's' : ''}`, kind: 'good' });
+    hud.floater(s.x, s.y - (res.perfect ? 78 : 46), `Produção +${res.produced} peça${res.produced > 1 ? 's' : ''}`, 'tiles');
+  }
   if (res.placed.eraMark !== undefined) notes.push({ text: `Marco da era: ${eraName(res.placed.eraMark)}`, kind: 'good' });
   for (const t of res.closed) {
     const p = screenOf(t.q, t.r);
@@ -1562,10 +1571,11 @@ function showHelp(tab = 'basico') {
       <ul>
         <li><b>Grupo</b>: o terreno chegar a N peças. "Exatamente N" falha se passar.</li>
         <li><b>Fechar</b>: nenhuma borda do grupo virada para o vazio.</li>
-        <li><b>Encaixes perfeitos</b>: N encaixes perfeitos a partir dali.</li>
+        <li><b>Encaixes perfeitos</b>: N encaixes perfeitos${R.perfectQuestMin > 2 ? ` com ${R.perfectQuestMin} ou mais vizinhas` : ''} a partir dali.</li>
         <li><b>Interação</b>: N interações daquele tipo a partir dali.</li>
       </ul>
-      <p><b>Interações</b>: bordas diferentes que se encostam também contam (+${R.synergyPoints}) e erguem construções. A borda acende em dourado.</p>
+      ${R.questTilesPer > 0 ? `<p>A missão de grupo paga pelo que pede: ${R.questTilesBase} peças mais 1 a cada ${R.questTilesPer} peças pedidas além do tamanho do grupo.${R.questGrowth > 0 ? ` A cada ${R.questGrowth} missões cumpridas, as novas pedem 1 a mais.` : ''}</p>` : ''}
+      <p><b>Interações</b>: bordas diferentes que se encostam também contam (+${R.synergyPoints}) e erguem construções. A borda acende em dourado.${R.synergyTilesEvery > 0 && !R.fixedStack && !R.infinite ? ` <b>As construções produzem</b>: a cada ${R.synergyTilesEvery} interações da partida, 1 peça entra na pilha.` : ''}</p>
       <div class="synergies">${synergyLegend()}</div>`,
     ],
     [

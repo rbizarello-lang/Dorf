@@ -167,6 +167,6 @@ export const oriental: Theme = {
   wonder: { name: 'Grande Pagode', core: 'pagoda', colors: ['#9a4a34', '#3f4650', '#d9b45a'], stories: 9 },
   eras: ['Mura', 'Vila de mercado', 'Cidade murada', 'Capital'],
   center: 'pagoda',
-  rules: { matchBonus: { [T.Field]: 3 }, perfectBonus: 25, seasonLock: 0 },
-  ruleNote: 'Arrozal em terraço: cada borda de arrozal encaixada vale 3 pontos a mais, e o encaixe perfeito vale 25. A paisagem fica na primavera, e as colmeias rendem +3.',
+  rules: { matchBonus: { [T.Field]: 3 }, perfectBonus: 22, seasonLock: 0 },
+  ruleNote: 'Arrozal em terraço: cada borda de arrozal encaixada vale 3 pontos a mais, e o encaixe perfeito vale 22. A paisagem fica na primavera, e as colmeias rendem +3.',
 };

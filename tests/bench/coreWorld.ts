@@ -20,6 +20,7 @@ export const baseRules = (): Rules => ({
   eraScores: [0],
   seasonBonus: false,
   influence: false,
+  synergyTilesEvery: 0,
 });
 
 /** O Relevo com água sobre a base: altura por peça, degraus, cachoeiras, nascentes, rio até o mar. Sem as nascentes escondidas (a bancada leve não as tem). */
