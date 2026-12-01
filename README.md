@@ -29,10 +29,12 @@ Coloque peças encostadas no mapa. A pilha começa com 50 peças. Cada borda que
 
 | Missão | O que pede | Recompensa |
 |---|---|---|
-| Grupo ("9 ou mais", "exatamente 8") | o grupo do terreno chegar ao tamanho; "exatamente" falha se passar | 10 pontos por peça pedida e +5 peças (mais 1 a cada 6), ou +7 na exata |
+| Grupo ("9 ou mais", "exatamente 8") | o grupo do terreno chegar ao tamanho; "exatamente" falha se passar | 10 pontos por peça pedida e +3 peças, mais 1 a cada 2 peças que a missão pede além do tamanho do grupo (pedir 3 a mais paga 4, pedir 7 paga 6, pedir 11 paga 8); a exata paga 2 a mais |
 | Fechar | nenhuma borda do grupo virada para o vazio | 10 pontos por peça do grupo e +6 peças |
-| Encaixes perfeitos | N encaixes perfeitos a partir dali | 20 pontos por encaixe pedido e +5 peças |
+| Encaixes perfeitos | N encaixes perfeitos com 3 ou mais vizinhas a partir dali (o de 2 vizinhas é a jogada comum e não conta) | 20 pontos por encaixe pedido e +5 peças |
 | Interação ("3× Serraria") | N interações daquele tipo a partir dali | 15 pontos por interação pedida e +5 peças |
+
+A cada 5 missões cumpridas, as novas pedem 1 a mais (no grupo e nas de contagem): a partida de quem joga bem continua longa, mas acaba.
 
 Na primeira partida, três jogadas guiadas mostram onde encaixar (um anel no mapa), como girar e onde ler os pontos; dá para pular a qualquer momento. Na primeira vez que um modo abre, um cartão de três linhas diz o que ele muda. Nas primeiras partidas, um cartão curto explica cada coisa na primeira vez que ela acontece (encaixe perfeito, missão, interação, sítio, era, maravilha). Sai no máximo uma dica a cada três jogadas, e a que fala da pilha, das missões ou da era aparece ao lado do cartão dela. A ajuda (`?`) tem abas por assunto, a aba "Dicas" com as que já apareceram, para reler, e um botão para rever as dicas no jogo. No placar, a linha da era diz só a era; o modo e a estação aparecem ao passar o mouse nela.
 
@@ -44,7 +46,7 @@ O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Re
 
 **Influência:** cada interação marca as casas vazias em volta da peça onde nasceu, que ganham um contorno dourado tracejado. Uma peça colocada numa delas ganha pontos por setor do terreno que a construção trabalha: floresta para a serraria, plantação para o moinho, prado para o pasto e os dois para as colmeias. Vale +1 por setor na primeira era, +2 na segunda e na terceira e +3 na última (as colmeias, +1 e, na última era, +2). Cada tipo conta uma vez por casa, e o bônus vai até +8 por peça. Com o fantasma numa casa contornada, a etiqueta mostra o ganho.
 
-**Escolha da era:** a cada era nova a vila escolhe 1 de 2 cartas (clique ou teclas `1` e `2`), e a carta vale até o fim da partida. São 8: Guilda dos carpinteiros, Moleiros, Pastores e Apicultores (+5 por interação do tipo), Agrimensores (+10 por encaixe perfeito), Mestres de obras (+1 peça por peça cercada), Peregrinos (+2 peças por missão cumprida) e Cartógrafos (próximas peças à vista por 10 jogadas e +1 peça por sítio). Alguns temas dão nomes próprios, como os Escribas do faraó no Egito. A próxima peça espera a escolha.
+**Escolha da era:** a cada era nova a vila escolhe 1 de 2 cartas (clique ou teclas `1` e `2`), e a carta vale até o fim da partida. São 8: Guilda dos carpinteiros, Moleiros, Pastores e Apicultores (+5 por interação do tipo, e cada construção do tipo conta por 3 na produção), Agrimensores (+10 por encaixe perfeito), Mestres de obras (+1 peça por peça cercada), Peregrinos (+2 peças por missão cumprida) e Cartógrafos (próximas peças à vista por 10 jogadas e +1 peça por sítio). Alguns temas dão nomes próprios, como os Escribas do faraó no Egito. A próxima peça espera a escolha.
 
 **Maravilha:** na última era, a próxima peça com 2 ou mais bordas de vila vira o canteiro da maravilha do tema (Paço Municipal na Holanda, Pilone de Karnak no Egito, Grande Pagode no Terraços do Oriente, Santuário do Bom Jesus no Brasil Dourado, Grande Stavkirke no Inverno Nórdico). Cada peça colocada depois avança uma etapa da obra, que sobe dentro do andaime; com as 6 etapas ela fica pronta e rende +300 pontos e +6 peças.
 
@@ -60,7 +62,7 @@ O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Re
 
 **Almanaque:** a aba Almanaque da ajuda (`H`, a tecla `I`, ou o botão no fim da partida) soma tudo o que já se fez entre as partidas: peças, missões, interações, sítios por tipo, peças especiais (liberadas e quanto falta para as outras) e, por tema, partidas, maior era, maravilha e recorde.
 
-**Bônus de cada tema:** cada época tem uma regra curta, como a Dádiva do Nilo (borda de rio encaixada vale +5) no Egito ou os Moinhos de pôlder (+5 por moinho) na Holanda. Aparece no menu de temas.
+**Bônus de cada tema:** cada época tem uma regra curta, como a Dádiva do Nilo (borda de rio encaixada vale +5) no Egito ou os Campos de tulipas (borda de tulipas encaixada vale +3) na Holanda. Nenhum tema paga a mais por interação: a interação tira o cerco das duas peças que ela liga, e o bônus fazia o placar do tema cair. Aparece no menu de temas.
 
 **Desfazer:** `U` ou o botão desfaz a última jogada (3 vezes no Clássico). A câmera fica onde estava, e o recorde batido pela jogada desfeita volta ao valor de antes.
 
@@ -70,8 +72,8 @@ O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Re
 |---|---|
 | Clássico | missões, eras e sítios; acaba quando a pilha esvazia |
 | Zen | peças sem fim; pontos e eras por gosto. "Encerrar e ver o resumo" (no diálogo "Nova partida" e no menu ⋯) fecha a partida com o placar final; o desfazer a retoma |
-| Desafio do dia | semente do dia e **regra do dia**, iguais para todo mundo; sem desfazer. A regra (uma de oito, como interações em dobro, rios valorizados ou pilha curta) sai da data local AAAA-MM-DD e aparece ao começar e no topo da tela. No fim, **Compartilhar** copia `Retalhos 14/10 · 1.240 · 🌲🌾🏘` (os três terrenos com mais pontos de encaixe) e um link `?mode=diario&seed=AAAAMMDD` que reproduz o mesmo desafio; quem usou o "Onde encaixa" na partida leva a marca no texto. O placar final mostra os dias seguidos de desafio e os últimos 14 dias (quebrar a sequência não tira nada) |
-| Exploradores | 10 sítios (a metade da distância do Clássico, no máximo 8 casas do Centro) e 60 peças; achar o último encerra, e cada peça que sobrou vale 20 pontos |
+| Desafio do dia | semente do dia e **regra do dia**, iguais para todo mundo; sem desfazer. A regra (uma de oito, como prados floridos, rios valorizados ou pilha curta) sai da data local AAAA-MM-DD e aparece ao começar e no topo da tela. No fim, **Compartilhar** copia `Retalhos 14/10 · 1.240 · 🌲🌾🏘` (os três terrenos com mais pontos de encaixe) e um link `?mode=diario&seed=AAAAMMDD` que reproduz o mesmo desafio; quem usou o "Onde encaixa" na partida leva a marca no texto. O placar final mostra os dias seguidos de desafio e os últimos 14 dias (quebrar a sequência não tira nada) |
+| Exploradores | 10 sítios (a metade da distância do Clássico, no máximo 8 casas do Centro) e 60 peças; achar o último encerra, e cada peça que sobrou vale 100 pontos (o que uma peça na pilha rende no resto da partida) |
 | Entrepostos | Comece com 24 peças e ligue os três cais à vila pela água. Escolha a carta e o frete antes da primeira jogada. Cinco desfazeres |
 | Estrada Real (em teste, em "Mais modos") | mais trilhos; mercados (estação, trilho de uma borda ou vila no trilho) e portos (vila no rio) da mesma rede rendem pela distância, uma vez por par. A 2 casas são 22 pontos, a 4 são 54, a 6 são 96 e uma peça, e assim por diante. As etiquetas marcam mercados e portos, e a prévia mostra o valor antes de colocar. Quatro postos aparecem no mapa |
 | Partida rápida | 30 peças e nada mais: sem missões, sítios, maravilha nem cartas, e nenhuma jogada devolve peças. Uma partida inteira em 10 a 12 minutos, com recorde próprio |
@@ -91,7 +93,7 @@ A terceira entrega encerra a viagem e cada peça restante vale 20 pontos. A viag
 
 **Paisagem viva (opção em Aa):** conforme você encaixa peças, as casas sobem de tamanho, a mata fica mais cheia e o cultivo ganha um celeiro próprio do tema a partir do segundo estágio. Onde dois rios se ligam, a abertura cresce dos dois lados. Essas mudanças são visuais. A Paisagem viva vem ligada no Zen e na Terra contínua e desligada nos outros modos. Você pode mudar em Aa ou com `?viva=1` e `?viva=0`.
 
-**Interações:** algumas bordas diferentes também "conversam". Quando se encostam, rendem +5 e erguem uma construção na borda. A prévia acende em dourado antes de você colocar a peça.
+**Interações:** algumas bordas diferentes também "conversam". Quando se encostam, rendem +5 e erguem uma construção na borda. A prévia acende em dourado antes de você colocar a peça. **As construções produzem:** a cada 10 interações da partida, de qualquer tipo, 1 peça entra na pilha; o aviso de cada interação mostra a produção ("produção 5/10"). Vale no Clássico, no Desafio do dia, nos Exploradores, na Estrada Real e no Relevo.
 
 | Encontro | Construção (nome muda por tema) |
 |---|---|

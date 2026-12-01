@@ -97,8 +97,8 @@ export interface Rules {
   /** Terra: teto do prêmio de fechamento de UMA mancha, em pontos (0 = sem teto): segura a cauda alta das manchas grandes. */
   terraCloseCap: number;
   /**
-   * Botões do plano de regras (docs/propostas/regras/PLANO.md), todos desligados: nenhum modo os usa ainda, então o replay não muda.
-   * A missão de encaixes perfeitos só conta os de N ou mais vizinhas (0 = todos).
+   * Regras v15 (docs/propostas/regras/PLANO.md). A missão de encaixes perfeitos só conta os de N ou mais vizinhas (0 = todos):
+   * o perfeito de 2 vizinhas é a jogada comum, e a missão se cumpria sozinha em 6 jogadas.
    */
   perfectQuestMin: number;
   /** Peças da missão de grupo: `questTilesBase` + 1 a cada `questTilesPer` peças pedidas A MAIS (0 = a regra de sempre, pelo tamanho do alvo). */
@@ -106,7 +106,10 @@ export interface Rules {
   questTilesBase: number;
   /** Missões mais ambiciosas com o tempo: a cada N missões cumpridas, as novas pedem 1 a mais (grupo e contagem). 0 = sempre iguais. */
   questGrowth: number;
-  /** As construções produzem: a cada N interações da partida (de qualquer tipo), 1 peça entra na pilha. 0 = não produzem. */
+  /**
+   * As construções produzem: cada interação soma 1 à produção da partida (`Board.production`), e a cada N de produção 1 peça
+   * entra na pilha. A carta da era do tipo da construção faz cada uma contar mais (`BLESSING.produce`). 0 = não produzem.
+   */
   synergyTilesEvery: number;
 }
 
@@ -159,11 +162,11 @@ export const DEFAULT_RULES: Rules = {
   terraBackTiles: 1,
   terraBackCap: 0,
   terraCloseCap: 0,
-  perfectQuestMin: 0,
-  questTilesPer: 0,
-  questTilesBase: 5,
-  questGrowth: 0,
-  synergyTilesEvery: 0,
+  perfectQuestMin: 3,
+  questTilesPer: 2,
+  questTilesBase: 3,
+  questGrowth: 5,
+  synergyTilesEvery: 10,
 };
 
 export interface Placed {
@@ -242,6 +245,8 @@ export interface Quest {
   syn?: SynKind;
   /** perfect e synergy: a contagem do tabuleiro quando a missão nasceu. */
   base?: number;
+  /** perfect: só contam os encaixes perfeitos com `min` ou mais vizinhas (`Rules.perfectQuestMin`; ausente = todos). */
+  min?: number;
   /** Pontos que a missão rendeu ao ser cumprida. */
   points?: number;
 }
@@ -306,6 +311,8 @@ export interface PlaceResult {
   special: { kind: SpecialKind; count: number; points: number; tiles: number } | null;
   /** Influência das construções vizinhas que esta peça aproveitou. */
   influence: Check['influence'];
+  /** As construções produzem: peças que a produção devolveu nesta jogada (já contadas em `tilesGained`). */
+  produced: number;
   /** Rotas pagas nesta jogada (modo Estrada Real). Vazio no clássico. */
   routes: RouteHit[];
 }
@@ -322,6 +329,8 @@ export class Board {
   questPerfects = 0;
   questsCompleted = 0;
   readonly synergyCount: Record<SynKind, number> = { lumber: 0, mill: 0, pasture: 0, apiary: 0 };
+  /** Produção das construções: 1 por interação, mais o que a carta da era do tipo acrescenta (`rules.synergyTilesEvery`). */
+  production = 0;
   /** Era atual da vila (0 = primeira). */
   era = 0;
   /** Era cujo marco espera a próxima peça com vila, ou null. */
@@ -546,6 +555,7 @@ export class Board {
     b.questPerfects = this.questPerfects;
     b.questsCompleted = this.questsCompleted;
     for (const k of SYN_KINDS) b.synergyCount[k] = this.synergyCount[k];
+    b.production = this.production;
     b.era = this.era;
     b.markPending = this.markPending;
     b.lookout = this.lookout;
@@ -691,12 +701,16 @@ export class Board {
       seaTilesGain = seas * R.seaTiles;
     }
     // A peça do centro não é jogada: a primeira jogada de quem joga é a segunda peça.
-    const synBefore = SYN_KINDS.reduce((a, k) => a + this.synergyCount[k], 0);
+    const madeBefore = this.production;
     const seasonKind = R.seasonBonus ? SEASON_KIND[seasonAt(Math.max(0, placed.index - 1), R.seasonLock)] : null;
     for (const h of c.synergies) {
       this.synergyCount[h.kind]++;
       points += R.synergyBonus[h.kind] ?? 0;
-      if (this.blessed(SYN_BLESSING[h.kind])) points += BLESSING.synergy;
+      this.production++;
+      if (this.blessed(SYN_BLESSING[h.kind])) {
+        points += BLESSING.synergy;
+        this.production += BLESSING.produce;
+      }
       if (h.kind === seasonKind) points += SEASON_BONUS;
     }
     // Influência das construções em volta; depois, as interações desta peça marcam as vizinhas.
@@ -720,7 +734,9 @@ export class Board {
     // Peças que acabaram de ficar cercadas por 6 vizinhos encaixados.
     const closed: Placed[] = [];
     let tilesGained = seaTilesGain;
-    if (R.synergyTilesEvery > 0) tilesGained += Math.floor((synBefore + c.synergies.length) / R.synergyTilesEvery) - Math.floor(synBefore / R.synergyTilesEvery);
+    // As construções produzem: cada vez que a produção cruza um múltiplo de N, 1 peça entra na pilha.
+    const produced = R.synergyTilesEvery > 0 ? Math.floor(this.production / R.synergyTilesEvery) - Math.floor(madeBefore / R.synergyTilesEvery) : 0;
+    tilesGained += produced;
 
     // Sítio descoberto: o mirante conta a partir da próxima jogada.
     if (this.lookout > 0) this.lookout--;
@@ -829,6 +845,7 @@ export class Board {
     } else if (spec) {
       newQuest = { id: ++this.questSeq, kind: spec.kind, terrain: spec.terrain, target: spec.delta, exact: false, anchor: placed, sector: -1, progress: 0, state: 'active', reward: R.countQuestTiles, syn: spec.syn };
       newQuest.base = this.counter(newQuest);
+      if (spec.kind === 'perfect' && R.perfectQuestMin > 2) newQuest.min = R.perfectQuestMin;
     }
     if (newQuest) this.quests.push(newQuest);
 
@@ -876,7 +893,7 @@ export class Board {
       eraUp = this.era;
       this.markPending = this.era;
     }
-    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, synergies: c.synergies, tilesGained, questsDone, questsFailed, newQuest, site, eraUp, wonder, special, influence: c.influence, routes, deliveries };
+    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, synergies: c.synergies, tilesGained, questsDone, questsFailed, newQuest, site, eraUp, wonder, special, influence: c.influence, produced, routes, deliveries };
   }
 
   blessed(id: BlessingId) {

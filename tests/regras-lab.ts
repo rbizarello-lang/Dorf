@@ -10,6 +10,7 @@
 //     --de=1 --ate=40            sementes (padrão 1 a 40)
 //     --regras='{"closedTiles":0}'   campos de `Rules` por cima do modo e do tema (variações de regra, sem mexer no código)
 //     --nome=base                rótulo da variação (vai no registro)
+//     --cartas='{"produce":2}'   números das cartas da era (`BLESSING`) por cima dos do código
 //     --carta=primeira           carta da era: primeira (padrão, como o painel) | interacao (prefere as 4 de interação) | outras (prefere as outras 4)
 //     --teto=400                 jogadas por partida antes de parar (a partida que bate no teto conta como "não acaba")
 //     --saida=.cache/regras.jsonl   acrescenta uma linha JSON por partida (padrão: só o resumo na tela)
@@ -184,7 +185,7 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
   const rand = mulberry32((seed ^ 0x1ab5eed) >>> 0);
   const quests = Object.fromEntries(QKINDS.map((k) => [k, { born: 0, done: 0, failed: 0, open: 0, turns: 0, tiles: 0, points: 0 }])) as Rec['quests'];
   const born = new Map<number, number>();
-  const tilesFrom: Record<string, number> = { missoes: 0, cercos: 0, eras: 0, sitios: 0, maravilha: 0, especiais: 0, mar: 0, manchas: 0, rotas: 0, outros: 0 };
+  const tilesFrom: Record<string, number> = { missoes: 0, cercos: 0, eras: 0, sitios: 0, maravilha: 0, especiais: 0, mar: 0, manchas: 0, rotas: 0, producao: 0, outros: 0 };
   const pts: Record<string, number> = { bordas: 0, perfeitos: 0, interacoes: 0, influencia: 0, missoes: 0, cercados: 0, sitios: 0, maravilha: 0, agua: 0, degraus: 0, terra: 0, rotas: 0, sobras: 0, demais: 0 };
   const dec = { n: 0, valid: 0, gapMed: 0, gap2: 0, best: 0 };
   const eraAt: number[] = [];
@@ -310,7 +311,8 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
       tilesFrom.mar += tm;
       tilesFrom.manchas += tt;
       tilesFrom.rotas += tr;
-      tilesFrom.outros += res.tilesGained - (tq + tc + te + ts + tw + tsp + tm + tt + tr);
+      tilesFrom.producao += res.produced;
+      tilesFrom.outros += res.tilesGained - (tq + tc + te + ts + tw + tsp + tm + tt + tr + res.produced);
     }
     syn += res.synergies.length;
     closed += res.closed.length;
@@ -376,7 +378,7 @@ function summary(recs: Rec[]) {
   out.push('');
   out.push('Peças ganhas por origem (média por partida) e a cada 100 jogadas:');
   out.push('');
-  const tk = ['missoes', 'cercos', 'eras', 'sitios', 'maravilha', 'especiais', 'mar', 'manchas', 'rotas', 'outros'];
+  const tk = ['missoes', 'cercos', 'eras', 'sitios', 'maravilha', 'especiais', 'mar', 'manchas', 'rotas', 'producao', 'outros'];
   out.push(`| Variação | Modo | Tema | Jogador | ${tk.join(' | ')} | total | por 100 jogadas |`);
   out.push(`|---|---|---|---|${tk.map(() => '---:').join('|')}|---:|---:|`);
   for (const [k, g] of groups) {
@@ -500,6 +502,7 @@ if (args.has('resumo')) {
   const de = Number(args.get('de') ?? 1);
   const ate = Number(args.get('ate') ?? 40);
   const over = args.has('regras') ? (JSON.parse(args.get('regras')!) as Partial<Rules>) : {};
+  if (args.has('cartas')) Object.assign(BLESSING, JSON.parse(args.get('cartas')!) as Partial<typeof BLESSING>);
   const nome = args.get('nome') ?? 'base';
   const teto = Number(args.get('teto') ?? 400);
   const saida = args.get('saida');

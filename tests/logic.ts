@@ -32,7 +32,7 @@ const ORACLE_SPECIAL: Record<SpecialKind, { edges: T[]; terrain: T; radius: numb
 };
 
 // Cartas da virada de era (cópia independente dos números de src/core/blessings.ts).
-const ORACLE_BLESS = { synergy: 5, perfect: 10, closed: 1, quest: 2, site: 1, lookout: 10 };
+const ORACLE_BLESS = { synergy: 5, produce: 2, perfect: 10, closed: 1, quest: 2, site: 1, lookout: 10 };
 const BLESS_IDS = ['lumber', 'mill', 'pasture', 'apiary', 'surveyors', 'builders', 'pilgrims', 'cartographers'];
 
 // Influência das construções (cópia independente de src/core/synergy.ts): terrenos que contam
@@ -525,7 +525,7 @@ function oraclePayOne(b: Board, placed: Placed, terr: T, isNode: (p: Placed) => 
 function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: Policy = 'greedy', mode: Mode = MODES[0], specials: SpecialKind[] = [], over: Partial<Rules> = {}): GameLog {
   const prnd = mulberry32(seed ^ 0x5bd1e995);
   const theme = THEMES[themeIdx];
-  // `over`: botões de `Rules` por cima do modo (as partidas dos botões do plano de regras, que nenhum modo liga ainda).
+  // `over`: botões de `Rules` por cima do modo (as partidas que desligam os botões das regras v15, para cobrir a regra de antes).
   const rules: Rules = { ...rulesFor(theme, mode, seed), ...over };
   // Zen não acaba: a simulação para num teto de jogadas.
   const maxMoves = rules.infinite ? 70 : Infinity;
@@ -553,6 +553,7 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
   // Com `perfectQuestMin`, a missão de perfeitos só conta os de N ou mais vizinhas (o oráculo conta do jeito dele).
   let oraclePerfects = 0;
   const oracleSyn: Record<string, number> = { lumber: 0, mill: 0, pasture: 0, apiary: 0 };
+  let oMade = 0;
   const questBase = new Map<number, number>();
   let expectedScore = 0;
   // Pares de rota já pagos nesta partida (o replay reconstrói o conjunto; o save não o guarda).
@@ -719,9 +720,13 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
     if (perfect) pts += rules.perfectBonus + (oBless.has('surveyors') ? ORACLE_BLESS.perfect : 0);
     assert(res.perfect === perfect, `seed ${seed}: perfect diverge`);
     if (perfect && nbs >= rules.perfectQuestMin) oraclePerfects++;
-    // As construções produzem (`synergyTilesEvery`): 1 peça cada vez que a soma das interações da partida cruza um múltiplo de N.
-    const synBefore = oracleSyn.lumber + oracleSyn.mill + oracleSyn.pasture + oracleSyn.apiary;
-    for (const k of synKinds) oracleSyn[k]++;
+    // As construções produzem (`synergyTilesEvery`): cada interação soma 1 à produção, mais o que a carta do tipo acrescenta;
+    // 1 peça cada vez que a produção da partida cruza um múltiplo de N.
+    const madeBefore = oMade;
+    for (const k of synKinds) {
+      oracleSyn[k]++;
+      oMade += 1 + (oBless.has(k) ? ORACLE_BLESS.produce : 0);
+    }
     assert(res.matches === mt && res.neighbors === nbs, `seed ${seed}: matches/neighbors divergem (${res.matches}/${res.neighbors} vs ${mt}/${nbs})`);
     const closedAfter = new Set(b.list.filter((t) => oracleClosed(b, t)).map((t) => t.index));
     const newlyClosed = [...closedAfter].filter((i) => !closedBefore.has(i));
@@ -729,12 +734,15 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
     for (const t of b.list) assert(t.closed === closedAfter.has(t.index), `seed ${seed}: flag closed inconsistente na peça ${t.index}`);
     pts += newlyClosed.length * rules.closedBonus;
     let gained = waterTiles + newlyClosed.length * (rules.closedTiles + (oBless.has('builders') ? ORACLE_BLESS.closed : 0));
+    let made = 0;
     if (rules.synergyTilesEvery > 0) {
-      for (let n = synBefore + 1; n <= synBefore + synKinds.length; n++) if (n % rules.synergyTilesEvery === 0) {
-        gained++;
+      for (let n = madeBefore + 1; n <= oMade; n++) if (n % rules.synergyTilesEvery === 0) {
+        made++;
         inc('pecas_das_construcoes');
       }
     }
+    gained += made;
+    assert(res.produced === made && b.production === oMade, `seed ${seed}: produção ${res.produced} (${b.production}) != oráculo ${made} (${oMade})`);
     ts.closed += newlyClosed.length;
     if (perfect) ts.perfects++;
 
@@ -1118,11 +1126,12 @@ for (let g = 0; g < N_GAMES; g++) {
   }
   assert((counters.terra_fechamentos ?? 0) > 40 && (counters.terra_pecas_de_volta ?? 0) > 40 && (counters.terra_pontos_umidade ?? 0) > 500, `terra: pouca cobertura (${counters.terra_fechamentos} fechamentos, ${counters.terra_pecas_de_volta} peças de volta, ${counters.terra_pontos_umidade} pontos de umidade)`);
 }
-// Botões do plano de regras (docs/propostas/regras/PLANO.md), todos ligados de uma vez sobre o Clássico: nenhum modo os usa ainda, então
-// estas partidas são a única cobertura deles (missão de perfeitos de 3+ vizinhas, prêmio da missão pelo que pede, missões que crescem,
-// construções que produzem). Cobrem todos os temas e as 4 políticas; as 10 primeiras conferem o resto a cada jogada.
+// Botões das regras v15 (docs/propostas/regras/PLANO.md): ligados, valem em todas as partidas acima (missão de perfeitos de 3+ vizinhas,
+// prêmio da missão pelo que pede, missões que crescem, construções que produzem). Estas partidas os DESLIGAM todos de uma vez sobre o
+// Clássico, para o outro ramo de cada um (a regra de antes) continuar coberto. Todos os temas e as 4 políticas; as 10 primeiras conferem
+// o resto a cada jogada.
 {
-  const knobs: Partial<Rules> = { perfectQuestMin: 3, questTilesPer: 2, questTilesBase: 3, questGrowth: 5, synergyTilesEvery: 10 };
+  const knobs: Partial<Rules> = { perfectQuestMin: 0, questTilesPer: 0, questGrowth: 0, synergyTilesEvery: 0 };
   for (let g = 0; g < 42; g++) {
     const themeIdx = g % THEMES.length;
     const policy = POLICIES[Math.floor(g / THEMES.length) % POLICIES.length];
@@ -1130,7 +1139,7 @@ for (let g = 0; g < N_GAMES; g++) {
     seedMathRandom(seed ^ 0xabcdef);
     const lg = simulate(seed, themeIdx, g < 10, policy, MODES[0], [], knobs);
     (lg as GameLog & { policy?: string }).policy = policy;
-    inc('botoes_do_plano');
+    inc('regras_de_antes');
     logs.push(lg);
   }
   assert((counters.pecas_das_construcoes ?? 0) > 20 && (counters.missoes_crescidas ?? 0) > 20, `botões do plano: pouca cobertura (${counters.pecas_das_construcoes} peças de construção, ${counters.missoes_crescidas} missões crescidas)`);

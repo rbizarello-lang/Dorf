@@ -151,6 +151,6 @@ export const egito: Theme = {
       effect: [{ kind: 'ceu', tint: '#ffd566', strength: 0.35, seconds: 0 }, { kind: 'evento', event: 'bando-dourado' }, { kind: 'som', sound: 'brilho' }],
     },
   ],
-  rules: { startTiles: 48, questChance: 0.36, matchBonus: { [T.Water]: 5 }, seasonLock: 1 },
-  ruleNote: 'Dádiva do Nilo: cada borda de rio encaixada vale 5 pontos a mais. Começa com 38 peças, e o faraó pede obras com mais frequência.',
+  rules: { startTiles: 48, matchBonus: { [T.Water]: 5 }, seasonLock: 1 },
+  ruleNote: 'Dádiva do Nilo: cada borda de rio encaixada vale 5 pontos a mais. Começa com 48 peças. A paisagem fica no verão, e o moinho rende +3.',
 };
