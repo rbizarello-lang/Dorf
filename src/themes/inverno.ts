@@ -83,6 +83,17 @@ export const inverno: Theme = {
   rock: '#8c96a3',
   ore: { color: '#8a5a3a', chance: 0.04 },
   berry: '#b0202a',
+  // Detalhes vivos: secador de bacalhau, lenha sob telhado, barris e medas de feno nos quintais; o rebanho de renas com o pastor.
+  details: {
+    props: [
+      { kit: 'secador', weight: 1, colors: ['#ffffff'] },
+      { kit: 'lenha', weight: 1, colors: ['#6a4a3a', '#7a5a44', '#5a4034'] },
+      { kit: 'barris', weight: 0.5, colors: ['#c8bca8', '#b8ac98'] },
+      { kit: 'feno', weight: 0.5, colors: ['#c9b072', '#b8a060'] },
+    ],
+    stalls: ['#a8322a', '#2f4f6f'],
+    herd: { chance: 0.3, size: [3, 5], shepherd: 0.5 },
+  },
   animals: { kind: 'reindeer', colors: ['#a39482', '#8c7c69', '#b8aa97'] },
   // Bichos de passagem: o alce (raro e solitário, na mata ao entardecer) e a raposa-do-ártico no campo nevado.
   fauna: [

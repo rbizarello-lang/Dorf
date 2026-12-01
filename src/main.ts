@@ -3242,8 +3242,9 @@ function start(data: unknown) {
   if (stage !== undefined) world.syncWonder({ wonder: { tile: w.tile, stage }, rules: game.rules } as typeof game.board, false);
   return true;
 };
-(window as unknown as { __folk: (i?: number, zoom?: number) => boolean }).__folk = (i = 0, zoom) => {
-  const f = world.life.workerPos(i);
+// `kind`: 'staff' (pastor) ou 'wash' (lavadeira) centraliza no i-ésimo deles (detalhes vivos, `Theme.details`); sem ele, no aldeão de ofício.
+(window as unknown as { __folk: (i?: number, zoom?: number, kind?: string) => boolean }).__folk = (i = 0, zoom, kind) => {
+  const f = kind === 'staff' || kind === 'wash' ? world.life.idlerPos(`folk:${kind}`, i) : world.life.workerPos(i);
   if (!f) return false;
   world.rig.goal.set(f.x, 0, f.z);
   world.rig.target.set(f.x, 0, f.z);

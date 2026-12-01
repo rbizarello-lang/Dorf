@@ -59,6 +59,20 @@ export const guanabara: Theme = {
   bush: ['#577b45', '#618c48', '#748d4c'],
   flowers: ['#fff1cb', '#e4b94a', '#e49b89'],
   rock: '#9b9a90',
+  // Detalhes vivos: redes de pesca secando, varal, horta e a quitanda nos quintais; o lavrador e o espantalho na roça; o bando de patos junto; a lavadeira na beira.
+  details: {
+    props: [
+      { kit: 'rede', weight: 1, colors: ['#3f7f86', '#5f8f7a', '#8a7a5a'] },
+      { kit: 'varal', weight: 0.9, colors: ['#3f8fa8', '#e8a03a', '#c8452f'] },
+      { kit: 'canteiro', weight: 0.6, colors: ['#4f8a4a', '#6a9a4e'] },
+      { kit: 'banca', weight: 0.4, colors: ['#147583', '#e8a03a'] },
+    ],
+    stalls: ['#147583', '#e8a03a', '#c8452f'],
+    farmer: 0.4,
+    scarecrow: { chance: 0.25, colors: ['#c8452f', '#3f8fa8', '#e8dcc0'] },
+    herd: { chance: 0.25, size: [3, 5] },
+    washer: 0.6,
+  },
   animals: { kind: 'duck', colors: ['#f1e8db', '#a2977e', '#987f69'] },
   fauna: [{ kind: 'heron', weight: 1, colors: ['#f2eee5', '#e3e8e8'], where: 'margem', time: 'dia', chance: 0.42 }],
   relief: { amp: 0.82, style: 'serra', tall: 1.15, rock: '#92928a', crown: '#42764b', slopeTrees: ['round', 'puff'] },

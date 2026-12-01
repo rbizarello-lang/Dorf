@@ -154,6 +154,17 @@ interface Worker {
   phase: number;
 }
 
+/** Gente parada no lugar (detalhes vivos, `Theme.details`): o pastor que olha o rebanho e a lavadeira na margem. */
+interface Idler {
+  /** Peça (chave) que pôs este item: refazer a peça troca os dela (`dropOwner`). */
+  owner?: number;
+  key: 'folk:staff' | 'folk:wash';
+  anim: 'watch' | 'scrub';
+  base: THREE.Matrix4;
+  color: THREE.Color;
+  phase: number;
+}
+
 interface Fish {
   /** Peça (chave) que pôs este item: refazer a peça troca os dela (`dropOwner`). */
   owner?: number;
@@ -185,6 +196,10 @@ const JUMP_T = 0.7;
 
 /** Teto de aldeões (nas construções e nas estradas). */
 const FOLK_MAX = 120;
+/** Teto de pastores e lavadeiras (`Idler`). */
+const IDLER_MAX = 80;
+/** Locomotiva a vapor: um rolo de fumaça a cada tanto, na altura da chaminé e um pouco à frente do meio. */
+const STEAM_PUFF = 0.8, STEAM_Y = 0.07, STEAM_X = 0.03;
 /** Parada da carroça ou do trem em cada mercado, em segundos. */
 const MARKET_STOP = 0.8;
 
@@ -216,6 +231,8 @@ interface Mover {
   heading: number;
   /** Força da esteira (0 parado, 1 andando), suavizada para nascer e sumir devagar. */
   wake: number;
+  /** Locomotiva a vapor: segundos até o próximo rolo de fumaça. */
+  puff?: number;
 }
 
 interface Flock {
@@ -342,6 +359,7 @@ export class Life {
   /** Havia cordada no quadro anterior: os lotes precisam de um `commit(0)` para sumir. */
   private ropeLive = false;
   private workers: Worker[] = [];
+  private idlers: Idler[] = [];
   private fish: Fish[] = [];
   private bobbers: Bobber[] = [];
   /** Centros (x, z) das pontes baixas do mapa: o barco baixa o mastro ao passar sob elas (`boat:rig`). */
@@ -376,7 +394,7 @@ export class Life {
 
   /** Quantos de cada coisa que se move (conferência de cena). */
   staticCounts() {
-    return { spinners: this.spinners.length, animals: this.animals.length, workers: this.workers.length, fish: this.fish.length, bobbers: this.bobbers.length, bridges: this.bridges.length };
+    return { spinners: this.spinners.length, animals: this.animals.length, workers: this.workers.length, idlers: this.idlers.length, fish: this.fish.length, bobbers: this.bobbers.length, bridges: this.bridges.length };
   }
 
   reset(theme: Theme) {
@@ -392,6 +410,7 @@ export class Life {
     this.movers = [];
     this.flocks = [];
     this.workers = [];
+    this.idlers = [];
     this.fish = [];
     this.bobbers = [];
     this.bridges = [];
@@ -420,6 +439,7 @@ export class Life {
     this.spinners = this.spinners.filter((x) => x.owner !== key);
     this.animals = this.animals.filter((x) => x.owner !== key);
     this.workers = this.workers.filter((x) => x.owner !== key);
+    this.idlers = this.idlers.filter((x) => x.owner !== key);
     this.fish = this.fish.filter((x) => x.owner !== key);
     this.bobbers = this.bobbers.filter((x) => x.owner !== key);
     this.bridges = this.bridges.filter((x) => x.owner !== key);
@@ -442,6 +462,13 @@ export class Life {
     if (key !== 'folk:axe' && key !== 'folk:hoe' && key !== 'folk:sack') return;
     if (this.folkCount() >= FOLK_MAX || !this.pool(key)) return;
     this.workers.push({ key, anim, base: world.clone(), color: color.clone(), phase: Math.random() * 20, owner: this.owner });
+  }
+
+  /** Pastor (`watch`: olha em volta, apoiado no cajado) ou lavadeira (`scrub`: esfrega o pano na pedra). */
+  addIdler(key: string, world: THREE.Matrix4, color: THREE.Color, anim: 'watch' | 'scrub') {
+    if (key !== 'folk:staff' && key !== 'folk:wash') return;
+    if (this.idlers.length >= IDLER_MAX || !this.pool(key)) return;
+    this.idlers.push({ key, anim, base: world.clone(), color: color.clone(), phase: Math.random() * 20, owner: this.owner });
   }
 
   /** Peixe de cardume: a matriz dá a posição e a direção; `orbit` é o raio (negativo = horário). */
@@ -483,7 +510,7 @@ export class Life {
   sync(board: Board) {
     this.board = board;
     const th = this.theme;
-    const boatsCap = 14, carsCap = 8;
+    const boatsCap = 14, carsCap = 12;
     if (this.lib.geo('boat')) {
       for (const net of networks(board, T.Water)) {
         if (net.length < 3) continue;
@@ -495,10 +522,12 @@ export class Life {
     }
     if (this.lib.geo('vehicle:head')) {
       for (const net of networks(board, T.Rail)) {
-        if (net.length < 3) continue;
+        // Detalhes vivos (onda V): a via de duas peças já tem a sua carroça (ou o seu trem), e a rede longa ganha uma a cada 6 peças,
+        // até 3. Antes eram 3 peças para a primeira e 10 para a segunda: com 45 peças quase nenhum tabuleiro tinha veículo andando.
+        if (net.length < 2) continue;
         const keys = new Set(net.map((p) => p.key));
         const have = this.movers.filter((m) => !m.boat && !m.folk && keys.has(m.tile.key)).length;
-        const want = Math.min(2, 1 + Math.floor(net.length / 10));
+        const want = Math.min(3, 1 + Math.floor(net.length / 6));
         for (let k = have; k < want && this.movers.filter((m) => !m.boat && !m.folk).length < carsCap; k++) this.spawn(net, false);
       }
     }
@@ -594,6 +623,7 @@ export class Life {
     this.updateMovers(dt);
     this.updateFish(dt);
     this.updateFolk(dt);
+    this.updateIdlers();
     this.updateScout(dt);
     this.updateBirds(dt);
     this.updatePassages(dt);
@@ -728,6 +758,42 @@ export class Life {
       }
     }
     for (const [k, c] of Object.entries(n)) pools[k as keyof typeof n]?.commit(c);
+  }
+
+  /** Pastores e lavadeiras: como os aldeões, só de perto e de dia (`home`, que o `updateFolk` acabou de atualizar). */
+  private updateIdlers() {
+    const staff = this.pools.get('folk:staff'), wash = this.pools.get('folk:wash');
+    const show = this.folkNear && this.home > 0;
+    if (staff) staff.mesh.visible = show;
+    if (wash) wash.mesh.visible = show;
+    if (!show || !this.idlers.length) return;
+    let ns = 0, nw = 0;
+    const s = this.home, t = this.time;
+    for (const w of this.idlers) {
+      const p = w.key === 'folk:staff' ? staff : wash;
+      if (!p) continue;
+      if (w.anim === 'watch') {
+        // Olha para um lado e para o outro, devagar, e balança de leve o peso do corpo.
+        m4.copy(w.base).multiply(m4b.makeRotationY(Math.sin((t + w.phase) * 0.31) * 0.7 + Math.sin((t + w.phase) * 0.13) * 0.4));
+        m4.multiply(m4b.makeRotationZ(Math.sin((t + w.phase) * 0.9) * 0.03));
+      } else {
+        // Seis esfregadas a 2,2 Hz (o corpo vai e volta sobre a pedra), depois 1,5 s torcendo o pano parada.
+        const cyc = (t + w.phase) % (6 / 2.2 + 1.5);
+        const a = cyc < 6 / 2.2 ? Math.sin(Math.PI * 2 * cyc * 2.2) : 0;
+        m4.copy(w.base).multiply(m4b.makeRotationZ(-0.09 - a * 0.08));
+      }
+      if (s < 1) m4.multiply(m4b.makeScale(s, s, s));
+      m4.elements[13] += this.groundRise(m4.elements[12], m4.elements[14]);
+      p.set(w.key === 'folk:staff' ? ns++ : nw++, m4, w.color);
+    }
+    staff?.commit(ns);
+    wash?.commit(nw);
+  }
+
+  /** Posição do i-ésimo pastor ou lavadeira (`Idler`) do kit, ou null (capturas). */
+  idlerPos(key: string, i: number): { x: number; z: number } | null {
+    const w = this.idlers.filter((x) => x.key === key)[i];
+    return w ? { x: w.base.elements[12], z: w.base.elements[14] } : null;
   }
 
   /** Monta o traçado de borda a borda na peça atual. A via de trem refaz a curva do
@@ -991,6 +1057,14 @@ export class Life {
       const pitch = this.roadPitch(m.x, m.z, m.heading);
       if (pitch) m4.multiply(m4b.makeRotationZ(pitch));
       head?.set(hi++, m4, this.beast);
+      // A locomotiva a vapor solta fumaça enquanto anda (só de perto, como os aldeões: de longe o rolo é menor que um pixel).
+      if (th.vehicle === 'steam' && this.folkNear && m.wait <= 0) {
+        m.puff = (m.puff ?? Math.random() * STEAM_PUFF) - dt;
+        if (m.puff <= 0) {
+          m.puff = STEAM_PUFF;
+          this.onSmoke(m.x + Math.cos(m.heading) * STEAM_X, roadY + STEAM_Y + this.roadLift(m.x, m.z), m.z + Math.sin(m.heading) * STEAM_X);
+        }
+      }
       for (let k = 1; k <= cars; k++) {
         const p = trailAt(m.trail, spacing * k);
         if (!p) break;

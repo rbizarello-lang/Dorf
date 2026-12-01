@@ -73,6 +73,19 @@ export const egito: Theme = {
   rock: '#b8a482',
   ore: { color: '#b87333', chance: 0.04 },
   berry: '#8a4a1a',
+  // Detalhes vivos: ânforas e redes do Nilo nos quintais, banca de toldo na praça, o camponês na beira do campo, a tropa de jumentos e a lavadeira no rio.
+  details: {
+    props: [
+      { kit: 'anforas', weight: 1, colors: ['#b8683c', '#c47a48', '#a85a34'] },
+      { kit: 'canteiro', weight: 0.6, colors: ['#5f8a3a', '#6f9a44'] },
+      { kit: 'banca', weight: 0.45, colors: ['#2f6f8f', '#b8452f', '#d9a53a'] },
+      { kit: 'rede', weight: 0.4, colors: ['#8a7a5a', '#9a8a62'] },
+    ],
+    stalls: ['#2f6f8f', '#b8452f', '#d9a53a'],
+    farmer: 0.45,
+    herd: { chance: 0.3, size: [3, 4], shepherd: 0.6 },
+    washer: 0.55,
+  },
   animals: { kind: 'donkey', colors: ['#8a7a68', '#7a6a5a', '#9a8a76'] },
   // Gado de chifres de lira nos pastos de várzea, ibis e crocodilo na margem do Nilo (só de dia, o crocodilo toma sol).
   fauna: [

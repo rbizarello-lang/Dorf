@@ -197,6 +197,42 @@ export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffal
 
 /** Peças de chão do prado (`Theme.groundKits`). */
 export type GroundKit = 'cupinzeiro';
+/**
+ * Enfeites de quintal e de rua da vila (`Theme.details.props`). Um kit novo entra com o valor aqui e o `case` em `propGeometry`
+ * (render/kits/vila.ts): o compilador cobra a entrada.
+ */
+export type PropKit =
+  | 'varal' // esteios, fio e panos (dois na cor da instância)
+  | 'banca' // banca de feira com toldo listrado
+  | 'barris' // barris, um deitado, e um saco
+  | 'lenha' // lenha empilhada sob uma água de telhado
+  | 'canteiro' // horta com cerquinha
+  | 'anforas' // ânforas de barro sobre uma esteira
+  | 'toro' // lanterna de pedra, acende à noite
+  | 'secador' // secador de peixe em cavaletes
+  | 'rede' // rede de pesca secando em varas
+  | 'feno' // meda de feno
+  | 'bebedouro'; // cocho de pedra com bica
+
+/**
+ * Detalhes vivos (onda V do plano visual). Tudo opcional e só aparência: sai de um gerador à parte da semente da peça, depois de
+ * tudo o mais, então o resto da peça não muda e o tema sem `details` fica como sempre foi.
+ */
+export interface ThemeDetails {
+  /** Enfeites ao lado das casas: cada casa de rua ganha um com chance `propChance` (padrão 0,5), sorteado pelo peso. A cor da instância tinge o pano, o toldo, a planta, o barro ou a pedra do kit. */
+  props?: { kit: PropKit; weight: number; colors: string[] }[];
+  propChance?: number;
+  /** Bancas na pracinha (peça com vila em 3 ou mais bordas e o poço no meio): as cores dos toldos. Uma ou duas por praça. */
+  stalls?: string[];
+  /** Lavrador de enxada na lavoura: chance por peça com plantação. */
+  farmer?: number;
+  /** Espantalho na lavoura: chance por peça com plantação e as cores da camisa. */
+  scarecrow?: { chance: number; colors: string[] };
+  /** Rebanho que pasta junto: chance por peça com 2 ou mais bordas de prado, tamanho e a chance de um pastor de cajado ao lado. */
+  herd?: { chance: number; size: [number, number]; shepherd?: number };
+  /** Lavadeira ajoelhada na margem: chance por peça com vila e água. */
+  washer?: number;
+}
 /** Bandos de pássaros do céu (`Theme.skyBirds`). */
 export type SkyBirdKit = 'arara';
 
@@ -405,6 +441,8 @@ export interface Theme {
    * peça (as peças dos temas sem `groundKits` ficam como sempre foram). A cor da instância tinge o kit.
    */
   groundKits?: { kit: GroundKit; chance: number; colors: string[]; count?: [number, number] }[];
+  /** Detalhes vivos: enfeites de vila, gente no campo e na margem, rebanho no pasto (`ThemeDetails`). */
+  details?: ThemeDetails;
   /**
    * Bandos do céu no lugar dos pássaros escuros de sempre (os bandos que dão voltas sobre o tabuleiro): o kit e as
    * cores [corpo, asa, ponta da asa]; `n` é o tamanho do bando (padrão 5 a 7; araras voam em pares, 2 a 4).

@@ -89,6 +89,20 @@ export const oriental: Theme = {
   bush: ['#5f8f5a', '#4f6f52', '#f4a3c0'],
   flowers: ['#fbf6ee', '#f3c9d2', '#c9b6e0', '#f0b6c4'],
   rock: '#8f9590',
+  // Detalhes vivos: lanterna de pedra, horta, varal de anil e sacos de arroz nos quintais; o lavrador e o espantalho no arrozal; búfalos com o menino que os guarda.
+  details: {
+    props: [
+      { kit: 'toro', weight: 1, colors: ['#a8a69c', '#9a9890', '#b4b2a6'] },
+      { kit: 'canteiro', weight: 0.9, colors: ['#5f9a4a', '#7aa84e'] },
+      { kit: 'varal', weight: 0.6, colors: ['#3f5f8a', '#b8452f', '#2f4f7a'] },
+      { kit: 'barris', weight: 0.5, colors: ['#e8dfc8', '#d8cfb4'] },
+    ],
+    stalls: ['#b8322a', '#2f4f7a'],
+    farmer: 0.5,
+    scarecrow: { chance: 0.35, colors: ['#3f5f8a', '#8a6a4a', '#b8452f'] },
+    herd: { chance: 0.25, size: [2, 3], shepherd: 0.5 },
+    washer: 0.5,
+  },
   animals: { kind: 'buffalo', colors: ['#6d6f6f', '#5c5e5e', '#7d7f7c'] },
   // Fauna: garça-branca na margem de dia, sika no bosque ao fim da tarde, búfalos no arrozal.
   fauna: [

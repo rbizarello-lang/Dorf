@@ -32,6 +32,8 @@ O que o jogo já tem (`life.ts`): barcos, carroças e trens nas rotas, animais d
 | V.4 | Campo e pasto vivos: lavrador e espantalho na lavoura, rebanho que pasta junto, pastor | A lavoura e o prado são os terrenos mais parados | médio |
 | V.5 | Beira d'água: lavadeiras, patos e garças na margem, roda-d'água girando | O rio é onde o olho já vai | baixo a médio |
 
+**Estado em 01/12:** V.2, V.3, V.4 e a lavadeira e as aves do V.5 estão feitos ([relatório da onda V](ONDA-V.md), mecanismo `Theme.details`). O V.1 e os barcos estão com a thread da onda 2 (PR #151). Faltam a cerca de quintal, a roda-d'água girando e os `details` da Holanda (o tema está com o Astra).
+
 Regras para o detalhe não virar ruído: cada um em pool instanciado (um draw call por kit, onde aparece), de perto inteiro e de longe só o movimento ou nada (a mesma faixa de distância das plantas finas), cores do tema, e o orçamento de sempre (no máximo cerca de 10% de triângulos e draw calls a mais, medido com 300 peças). Tudo pelo `dt` do mundo, para sair igual na foto e no vídeo.
 
 ## Diagnóstico

@@ -56,10 +56,25 @@ export const chamonix: Theme = {
   bush: ['#507044', '#6c8a4f'],
   flowers: ['#f6ebc4', '#eac267', '#9a8aaa'],
   rock: '#81898a',
+  // Detalhes vivos: lenha sob telhado, bebedouro de pedra, medas de feno e varal nos quintais; o lavrador e o espantalho; as vacas com o pastor; a lavadeira no riacho.
+  details: {
+    props: [
+      { kit: 'lenha', weight: 1, colors: ['#5a4638', '#6a5040', '#4a3a30'] },
+      { kit: 'feno', weight: 0.7, colors: ['#d0b870', '#c0a860'] },
+      { kit: 'bebedouro', weight: 0.6, colors: ['#a8a49a', '#98948a'] },
+      { kit: 'varal', weight: 0.6, colors: ['#a83a2f', '#3f5f8a', '#d8b84a'] },
+    ],
+    stalls: ['#a83a2f', '#2f5f4a'],
+    farmer: 0.4,
+    scarecrow: { chance: 0.3, colors: ['#a83a2f', '#3f5f8a', '#8a6a4a'] },
+    herd: { chance: 0.4, size: [3, 5], shepherd: 0.6 },
+    washer: 0.45,
+  },
   animals: { kind: 'cow', colors: ['#643e2e', '#825c45', '#e1d8c7'] },
   fauna: [
     { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], time: 'tarde', where: 'floresta', chance: 0.14 },
     { kind: 'fox', weight: 1, colors: ['#a45b33', '#bb7341'], time: 'tarde', where: 'prado', chance: 0.12 },
+    { kind: 'duck', weight: 1, colors: ['#f1ece0', '#8a7a62', '#6a7458'], time: 'dia', where: 'agua', chance: 0.35 },
   ],
   ambience: [{ kind: 'agua', weight: 0.75 }, { kind: 'aves', weight: 0.6 }, { kind: 'sinos', weight: 0.28 }],
   boat: 'rowboat',

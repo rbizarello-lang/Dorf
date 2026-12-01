@@ -12,6 +12,7 @@ import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeW
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, cheeseParts, dikeBoyParts, drawbridgeParts, duckParts, dutchGableParts, poplarParts, tjalkParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
+import { propGeometry, scarecrowGeometry } from './kits/vila';
 import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
 // Biblioteca de "kits": geometrias low-poly com cor por vértice, montadas por tema.
@@ -1685,18 +1686,27 @@ function lanternFolkGeometry(folk: { skin: string; hat: HatStyle; hatColor: stri
  * Aldeão de 0,05 de altura (0,07 depois da escala), olhando para +x, com o pé na origem: calça, camisa (cor da
  * instância), cabeça, chapéu do tema e a ferramenta do ofício.
  */
-function folkGeometry(tool: 'axe' | 'hoe' | 'sack', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
+function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
   const { skin, hat, hatColor } = folk;
-  const parts: Part[] = [
-    { geo: box(0.009, 0.01, 0.013), color: '#4a3f36' },
-    { geo: cyl(0.0085, 0.011, 0.024, 6, 0, 0.009), color: '#ffffff', tint: 1, grad: [0.85, 1.05, 0.009, 0.033] },
-    { geo: ico(0.0075).translate(0, 0.04, 0), color: skin },
-  ];
-  if (hat === 'straw') parts.push({ geo: cone(0.017, 0.009, 8, 0, 0.044), color: hatColor });
-  else if (hat === 'cap') parts.push({ geo: cyl(0.0068, 0.0082, 0.006, 6, 0, 0.0445), color: hatColor });
-  else if (hat === 'scarf') parts.push({ geo: cyl(0.0078, 0.0085, 0.008, 6, 0, 0.041), color: hatColor }, { geo: box(0.004, 0.012, 0.006, -0.008, 0.03), color: hatColor });
-  else if (hat === 'hood') parts.push({ geo: cone(0.0095, 0.018, 6, 0, 0.037), color: hatColor });
-  else if (hat === 'helmet') parts.push({ geo: ico(0.0105, 1).translate(0, 0.041, 0), color: hatColor });
+  // A lavadeira fica de joelhos, o tronco inclinado para a frente (+x, onde está a água): a cabeça e o chapéu vão junto.
+  const kneel = tool === 'wash';
+  const hx = kneel ? 0.0125 : 0, hy = kneel ? -0.014 : 0;
+  const parts: Part[] = kneel
+    ? [
+        { geo: box(0.015, 0.0055, 0.013, -0.003), color: '#4a3f36' },
+        { geo: cyl(0.0085, 0.011, 0.022, 6).rotateZ(-0.55).translate(0.001, 0.0045, 0), color: '#ffffff', tint: 1, grad: [0.85, 1.05, 0.0045, 0.026] },
+      ]
+    : [
+        { geo: box(0.009, 0.01, 0.013), color: '#4a3f36' },
+        { geo: cyl(0.0085, 0.011, 0.024, 6, 0, 0.009), color: '#ffffff', tint: 1, grad: [0.85, 1.05, 0.009, 0.033] },
+      ];
+  const head: Part[] = [{ geo: ico(0.0075).translate(0, 0.04, 0), color: skin }];
+  if (hat === 'straw') head.push({ geo: cone(0.017, 0.009, 8, 0, 0.044), color: hatColor });
+  else if (hat === 'cap') head.push({ geo: cyl(0.0068, 0.0082, 0.006, 6, 0, 0.0445), color: hatColor });
+  else if (hat === 'scarf') head.push({ geo: cyl(0.0078, 0.0085, 0.008, 6, 0, 0.041), color: hatColor }, { geo: box(0.004, 0.012, 0.006, -0.008, 0.03), color: hatColor });
+  else if (hat === 'hood') head.push({ geo: cone(0.0095, 0.018, 6, 0, 0.037), color: hatColor });
+  else if (hat === 'helmet') head.push({ geo: ico(0.0105, 1).translate(0, 0.041, 0), color: hatColor });
+  for (const h of head) parts.push(hx || hy ? { ...h, geo: h.geo.translate(hx, hy, 0) } : h);
   if (tool === 'axe') {
     // Machado erguido à frente: o golpe é o corpo inteiro inclinando para a frente.
     parts.push({ geo: strut([0.007, 0.026, 0.009], [0.016, 0.058, 0.009], 0.0025), color: wood });
@@ -1704,6 +1714,14 @@ function folkGeometry(tool: 'axe' | 'hoe' | 'sack', folk: { skin: string; hat: H
   } else if (tool === 'hoe') {
     parts.push({ geo: strut([0.006, 0.028, 0.009], [0.03, 0.002, 0.009], 0.0022), color: wood });
     parts.push({ geo: box(0.004, 0.003, 0.01, 0.031, 0, 0.009), color: '#8a8f96' });
+  } else if (tool === 'staff') {
+    // Cajado de pastor: mais alto que ele, com a volta no topo.
+    parts.push({ geo: strut([0.008, 0, 0.0095], [0.008, 0.056, 0.0095], 0.002), color: wood });
+    parts.push({ geo: strut([0.008, 0.056, 0.0095], [0.0125, 0.0525, 0.0095], 0.002), color: wood });
+  } else if (tool === 'wash') {
+    // A pedra de bater na beira e o pano claro sobre ela.
+    parts.push({ geo: box(0.014, 0.004, 0.014, 0.024, 0), color: '#8f8a80' });
+    parts.push({ geo: box(0.012, 0.0018, 0.01, 0.023, 0.004), color: '#f3eee2' });
   } else {
     parts.push({ geo: box(0.012, 0.014, 0.013, -0.01, 0.024), color: '#c8b088', grad: [0.85, 1.05, 0.024, 0.038] });
   }
@@ -2684,6 +2702,12 @@ export class Lib {
     this.wonderSize = { h: wonder.h, w: wonder.w };
     const folk = theme.folk ?? { skin: '#c99a72', hat: 'none', hatColor: '#000' };
     for (const t of ['axe', 'hoe', 'sack'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
+    // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
+    const det = theme.details;
+    for (const k of new Set([...(det?.props ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : [])])) set(`prop:${k}`, propGeometry(k, theme.trunk));
+    if (det?.scarecrow) set('scarecrow', scarecrowGeometry(theme.trunk));
+    if (det?.herd?.shepherd) set('folk:staff', folkGeometry('staff', folk, theme.trunk));
+    if (det?.washer) set('folk:wash', folkGeometry('wash', folk, theme.trunk));
     set('egg:folk', lanternFolkGeometry(folk, theme.trunk));
     // Cordada (Theme.ascent): o marco de pedras no ombro da serra, os montanhistas e a corda entre eles.
     if (theme.ascent) {

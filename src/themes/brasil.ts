@@ -96,12 +96,27 @@ export const brasil: Theme = {
   ore: { color: '#e8c04a', chance: 0.05 },
   berry: '#e8a020',
   // O zebu do pasto (e dos bois do carro): branco-acinzentado. A mula da tropa tem pelo próprio.
+  // Detalhes vivos: varal colorido, horta, barris e sacas e a quitanda nos quintais; o lavrador e o espantalho no cafezal; a boiada com o boiadeiro; a lavadeira no rio.
+  details: {
+    props: [
+      { kit: 'varal', weight: 1, colors: ['#d94f3a', '#e8b83a', '#3f7fb8'] },
+      { kit: 'canteiro', weight: 0.8, colors: ['#4f8a3a', '#6a9a3e'] },
+      { kit: 'barris', weight: 0.7, colors: ['#d8c8a0', '#c8b88c'] },
+      { kit: 'banca', weight: 0.4, colors: ['#c8452f', '#2f7f5f'] },
+    ],
+    stalls: ['#c8452f', '#2f7f5f', '#e8b83a'],
+    farmer: 0.45,
+    scarecrow: { chance: 0.3, colors: ['#c8452f', '#3f6f9a', '#d8c8a0'] },
+    herd: { chance: 0.35, size: [3, 5], shepherd: 0.6 },
+    washer: 0.6,
+  },
   animals: { kind: 'zebu', colors: ['#d8d0c4', '#c8bdac', '#e4ddd0'] },
   // Fauna do cerrado: a ema de dia, o lobo-guará na hora dourada e o tamanduá-bandeira de dia.
   fauna: [
     { kind: 'rhea', weight: 0.4, colors: ['#8a7d6c', '#9a8c78', '#7a6e60'], time: 'dia', chance: 0.22 },
     { kind: 'maned', weight: 0.3, colors: ['#d4692a', '#c85a24', '#dc7a34'], time: 'tarde', chance: 0.22 },
     { kind: 'anteater', weight: 0.3, colors: ['#7a6e62', '#8a7e70', '#6a6056'], time: 'dia', chance: 0.22 },
+    { kind: 'heron', weight: 1, colors: ['#f4f2ea', '#e8ece8'], time: 'dia', where: 'margem', chance: 0.35 },
   ],
   // Os bandos de pássaros do céu são de araras, em pares: [corpo vermelho, asa amarela, ponta azul].
   skyBirds: { kit: 'arara', colors: ['#d8262c', '#f2c12e', '#2a5fc4'], n: [2, 4] },
