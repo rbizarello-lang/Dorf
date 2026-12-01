@@ -627,11 +627,14 @@ function decoMaterial(o: DecoOpts) {
   return m;
 }
 
-export type MatKey = 'deco' | 'relief' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'ice' | 'crystal' | 'glass' | 'fire';
+export type MatKey = 'deco' | 'prop' | 'relief' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'ice' | 'crystal' | 'glass' | 'fire';
 
 export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
   return {
     deco: decoMaterial({ shingles: true, grounded: true, paint: 'wall', rimSun: 0.3 }),
+    // Enfeites parados numa malha só por região (`propLayer.ts`): os vértices já vêm no lugar, então nada aqui pode ler a altura
+    // do vértice no kit (`grounded`); a oclusão do pé é escrita na cor do vértice.
+    prop: decoMaterial({ shingles: true, paint: 'wall', rimSun: 0.3 }),
     // Serra (faces planas) e morro (normais suaves): sem as fileiras de telha do `deco`, que listrariam a rocha.
     relief: decoMaterial({ paint: 'wall', rimSun: 0.3, rock: true }),
     reliefSoft: decoMaterial({ smooth: true, paint: 'wall', rimSun: 0.3 }),

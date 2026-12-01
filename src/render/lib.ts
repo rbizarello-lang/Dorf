@@ -12,9 +12,9 @@ import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeW
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, cheeseParts, dikeBoyParts, drawbridgeParts, duckParts, dutchGableParts, poplarParts, tjalkParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
-import { propGeometry, scarecrowGeometry } from './kits/vila';
+import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
 import { MODELO_IDS, PRIMARIAS, modeloGeometry, type ModeloId } from './kits/modelos';
-import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
+import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type ModeloKit, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
 // Biblioteca de "kits": geometrias low-poly com cor por vértice, montadas por tema.
 // Cada chave vira um InstancedMesh (1 draw call para milhares de cópias).
@@ -1692,7 +1692,7 @@ function lanternFolkGeometry(folk: { skin: string; hat: HatStyle; hatColor: stri
  * Aldeão de 0,05 de altura (0,07 depois da escala), olhando para +x, com o pé na origem: calça, camisa (cor da
  * instância), cabeça, chapéu do tema e a ferramenta do ofício.
  */
-function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
+function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
   const { skin, hat, hatColor } = folk;
   // A lavadeira fica de joelhos, o tronco inclinado para a frente (+x, onde está a água): a cabeça e o chapéu vão junto.
   const kneel = tool === 'wash';
@@ -1724,6 +1724,15 @@ function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash', folk: { s
     // Cajado de pastor: mais alto que ele, com a volta no topo.
     parts.push({ geo: strut([0.008, 0, 0.0095], [0.008, 0.056, 0.0095], 0.002), color: wood });
     parts.push({ geo: strut([0.008, 0.056, 0.0095], [0.0125, 0.0525, 0.0095], 0.002), color: wood });
+  } else if (tool === 'plain') {
+    // Vendedor: avental claro na frente do corpo e os braços para o balcão.
+    parts.push({ geo: box(0.0016, 0.017, 0.012, 0.0098, 0.011), color: '#efe8d8' });
+    parts.push({ geo: strut([0.006, 0.03, 0.0095], [0.016, 0.024, 0.006], 0.0022), color: skin }, { geo: strut([0.006, 0.03, -0.0095], [0.016, 0.024, -0.006], 0.0022), color: skin });
+  } else if (tool === 'rod') {
+    // Pescador: a vara comprida apontada para a água, a linha caindo da ponta e o samburá aos pés.
+    parts.push({ geo: strut([0.006, 0.026, 0.009], [0.062, 0.05, 0.009], 0.0014), color: wood });
+    parts.push({ geo: box(0.0006, 0.05, 0.0006, 0.062, 0, 0.009), color: '#e8e4d8' });
+    parts.push({ geo: cyl(0.005, 0.004, 0.007, 6, -0.004, 0, -0.014), color: '#c9a45c' });
   } else if (tool === 'wash') {
     // A pedra de bater na beira e o pano claro sobre ela.
     parts.push({ geo: box(0.014, 0.004, 0.014, 0.024, 0), color: '#8f8a80' });
@@ -2715,10 +2724,17 @@ export class Lib {
     for (const t of ['axe', 'hoe', 'sack'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;
-    for (const k of new Set([...(det?.props ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : [])])) set(`prop:${k}`, propGeometry(k, theme.trunk));
+    // O kit de um detalhe parado é desenhado em código (`PropKit`) ou vem do catálogo de modelos prontos (`modelo:<id>`).
+    const props = new Set<PropKit | ModeloKit>([...(det?.scatter ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : []), ...(det?.bunting?.length ? (['bandeirolas'] as const) : []), ...(det?.fence?.length ? (['divisa'] as const) : [])]);
+    const light = new Set((det?.scatter ?? []).filter((p) => p.light).map((p) => p.kit));
+    for (const k of props) set(`prop:${k}`, isModelo(k) ? (light.has(k) && modeloGeometry(modeloId(k), undefined, true)) || modeloGeometry(modeloId(k)) : propGeometry(k, theme.trunk));
     if (det?.scarecrow) set('scarecrow', scarecrowGeometry(theme.trunk));
     if (det?.herd?.shepherd) set('folk:staff', folkGeometry('staff', folk, theme.trunk));
     if (det?.washer) set('folk:wash', folkGeometry('wash', folk, theme.trunk));
+    if (det?.stalls?.length) set('folk:plain', folkGeometry('plain', folk, theme.trunk));
+    if (det?.fisher) set('folk:rod', folkGeometry('rod', folk, theme.trunk));
+    if (det?.hens) set('yard:hen', henGeometry());
+    if (det?.dog) set('yard:dog', dogGeometry());
     set('egg:folk', lanternFolkGeometry(folk, theme.trunk));
     // Cordada (Theme.ascent): o marco de pedras no ombro da serra, os montanhistas e a corda entre eles.
     if (theme.ascent) {

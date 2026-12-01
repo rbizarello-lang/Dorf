@@ -91,17 +91,54 @@ export const oriental: Theme = {
   rock: '#8f9590',
   // Detalhes vivos: lanterna de pedra, horta, varal de anil e sacos de arroz nos quintais; o lavrador e o espantalho no arrozal; búfalos com o menino que os guarda.
   details: {
-    props: [
-      { kit: 'toro', weight: 1, colors: ['#a8a69c', '#9a9890', '#b4b2a6'] },
-      { kit: 'canteiro', weight: 0.9, colors: ['#5f9a4a', '#7aa84e'] },
-      { kit: 'varal', weight: 0.6, colors: ['#3f5f8a', '#b8452f', '#2f4f7a'] },
-      { kit: 'barris', weight: 0.5, colors: ['#e8dfc8', '#d8cfb4'] },
+    // Detalhes parados por lugar; `tier` é a camada da peça em que entram (o cenário cresce com o mapa).
+    scatter: [
+      // Quintal.
+      { kit: 'toro', where: 'quintal', weight: 1, colors: ['#a8a69c', '#9a9890', '#b4b2a6'] },
+      { kit: 'canteiro', where: 'quintal', weight: 0.9, colors: ['#5f9a4a', '#7aa84e'] },
+      { kit: 'varal', where: 'quintal', weight: 0.6, colors: ['#3f5f8a', '#b8452f', '#2f4f7a'] },
+      { kit: 'barris', where: 'quintal', weight: 0.5, colors: ['#e8dfc8', '#d8cfb4'] },
+      { kit: 'vasos', where: 'quintal', tier: 1, weight: 0.8, colors: ['#5f9a4a', '#f0b6c4', '#4a8a52'] },
+      { kit: 'cestos', where: 'quintal', tier: 1, weight: 0.5, colors: ['#7aa84e', '#c8a070'] },
+      { kit: 'sacos', where: 'quintal', tier: 2, weight: 0.4, colors: ['#e8dfc8', '#d8cfb4'] },
+      { kit: 'tina', where: 'quintal', tier: 2, weight: 0.4, colors: ['#3f5f8a', '#e8dfc8'] },
+      { kit: 'cerca', where: 'quintal', tier: 2, weight: 0.4, colors: ['#ffffff'] },
+      // Pracinha.
+      { kit: 'toro', where: 'praca', tier: 2, weight: 1, colors: ['#a8a69c', '#b4b2a6'] },
+      { kit: 'vasos', where: 'praca', tier: 2, weight: 0.8, colors: ['#f0b6c4', '#5f9a4a'] },
+      // Beira do caminho.
+      { kit: 'marco', where: 'rua', tier: 1, weight: 1, colors: ['#a8a69c', '#9a9890'] },
+      { kit: 'toro', where: 'rua', tier: 1, weight: 0.8, colors: ['#a8a69c', '#b4b2a6'] },
+      // Lavoura.
+      { kit: 'feixes', where: 'lavoura', tier: 1, weight: 1, colors: ['#d8c878', '#c8b866'] },
+      { kit: 'cestos', where: 'lavoura', tier: 1, weight: 0.6, colors: ['#7aa84e', '#d8c878'] },
+      { kit: 'sacos', where: 'lavoura', tier: 2, weight: 0.5, colors: ['#e8dfc8', '#d8cfb4'] },
+      // Prado.
+      { kit: 'feno', where: 'prado', tier: 1, weight: 0.5, colors: ['#d0c070', '#c0b060'] },
+      { kit: 'marco', where: 'prado', tier: 2, weight: 0.4, colors: ['#9a9890', '#8f9590'] },
+      // Orla da mata.
+      { kit: 'lenha', where: 'mata', tier: 1, weight: 0.8, colors: ['#5a4a3a', '#6a5644'] },
+      { kit: 'cestos', where: 'mata', tier: 1, weight: 0.5, colors: ['#c8a070', '#b88a5a'] },
+      { kit: 'marco', where: 'mata', tier: 2, weight: 0.4, colors: ['#8f9590', '#9a9890'] },
+      // Margem.
+      { kit: 'rede', where: 'margem', tier: 1, weight: 0.8, colors: ['#6a7a6a', '#8a8a6a'] },
+      { kit: 'cestos', where: 'margem', tier: 1, weight: 0.6, colors: ['#9ab0b8', '#7aa84e'] },
+      { kit: 'barris', where: 'margem', tier: 2, weight: 0.4, colors: ['#e8dfc8', '#d8cfb4'] },
     ],
     stalls: ['#b8322a', '#2f4f7a'],
     farmer: 0.5,
     scarecrow: { chance: 0.35, colors: ['#3f5f8a', '#8a6a4a', '#b8452f'] },
     herd: { chance: 0.25, size: [2, 3], shepherd: 0.5 },
     washer: 0.5,
+    hens: { chance: 0.4, colors: ['#f4efe4', '#c8743a', '#3a3430'] },
+    dog: { chance: 0.3, colors: ['#e8dcc0', '#c89a5a'] },
+    fisher: 0.5,
+    woodcutter: 0.35,
+    campfire: 0.4,
+    bunting: ['#b8322a', '#2f4f7a', '#e8c85a'],
+    garden: 0.35,
+    meadow: 0.45,
+    fence: ['#8a6a48', '#6f5238'],
   },
   animals: { kind: 'buffalo', colors: ['#6d6f6f', '#5c5e5e', '#7d7f7c'] },
   // Fauna: garça-branca na margem de dia, sika no bosque ao fim da tarde, búfalos no arrozal.

@@ -85,14 +85,49 @@ export const inverno: Theme = {
   berry: '#b0202a',
   // Detalhes vivos: secador de bacalhau, lenha sob telhado, barris e medas de feno nos quintais; o rebanho de renas com o pastor.
   details: {
-    props: [
-      { kit: 'secador', weight: 1, colors: ['#ffffff'] },
-      { kit: 'lenha', weight: 1, colors: ['#6a4a3a', '#7a5a44', '#5a4034'] },
-      { kit: 'barris', weight: 0.5, colors: ['#c8bca8', '#b8ac98'] },
-      { kit: 'feno', weight: 0.5, colors: ['#c9b072', '#b8a060'] },
+    // Detalhes parados por lugar; `tier` é a camada da peça em que entram (o cenário cresce com o mapa).
+    scatter: [
+      // Quintal.
+      { kit: 'secador', where: 'quintal', weight: 1, colors: ['#ffffff'] },
+      { kit: 'lenha', where: 'quintal', weight: 1, colors: ['#6a4a3a', '#7a5a44', '#5a4034'] },
+      { kit: 'barris', where: 'quintal', weight: 0.5, colors: ['#c8bca8', '#b8ac98'] },
+      { kit: 'feno', where: 'quintal', weight: 0.5, colors: ['#c9b072', '#b8a060'] },
+      { kit: 'sacos', where: 'quintal', tier: 1, weight: 0.5, colors: ['#c8bca8', '#b8ac98'] },
+      { kit: 'cestos', where: 'quintal', tier: 1, weight: 0.5, colors: ['#9ab0b8', '#a83a4a'] },
+      { kit: 'tina', where: 'quintal', tier: 2, weight: 0.3, colors: ['#e8e0d0', '#a8322a'] },
+      { kit: 'cerca', where: 'quintal', tier: 2, weight: 0.5, colors: ['#ffffff'] },
+      // Pracinha.
+      { kit: 'barris', where: 'praca', tier: 2, weight: 1, colors: ['#c8bca8', '#b8ac98'] },
+      { kit: 'lenha', where: 'praca', tier: 2, weight: 0.6, colors: ['#6a4a3a', '#5a4034'] },
+      // Beira do caminho.
+      { kit: 'marco', where: 'rua', tier: 1, weight: 1, colors: ['#8c96a3', '#7a8490'] },
+      { kit: 'lenha', where: 'rua', tier: 2, weight: 0.5, colors: ['#6a4a3a', '#7a5a44'] },
+      // Lavoura.
+      { kit: 'cestos', where: 'lavoura', tier: 1, weight: 1, colors: ['#9ab0b8', '#b8c4c8'] },
+      { kit: 'secador', where: 'lavoura', tier: 2, weight: 0.6, colors: ['#ffffff'] },
+      // Prado.
+      { kit: 'feno', where: 'prado', tier: 1, weight: 1, colors: ['#c9b072', '#b8a060'] },
+      { kit: 'marco', where: 'prado', tier: 2, weight: 0.5, colors: ['#8c96a3', '#7a8490'] },
+      { kit: 'lenha', where: 'prado', tier: 2, weight: 0.4, colors: ['#6a4a3a', '#5a4034'] },
+      // Orla da mata.
+      { kit: 'lenha', where: 'mata', tier: 1, weight: 1, colors: ['#6a4a3a', '#7a5a44', '#5a4034'] },
+      { kit: 'cestos', where: 'mata', tier: 2, weight: 0.4, colors: ['#a83a4a', '#5a3a6a'] },
+      // Margem.
+      { kit: 'secador', where: 'margem', tier: 1, weight: 1, colors: ['#ffffff'] },
+      { kit: 'rede', where: 'margem', tier: 1, weight: 0.8, colors: ['#6a7480', '#8a8a7a'] },
+      { kit: 'barris', where: 'margem', tier: 2, weight: 0.5, colors: ['#c8bca8', '#b8ac98'] },
     ],
     stalls: ['#a8322a', '#2f4f6f'],
     herd: { chance: 0.3, size: [3, 5], shepherd: 0.5 },
+    hens: { chance: 0.3, colors: ['#f4efe4', '#8a5a3a', '#4a4038'] },
+    dog: { chance: 0.4, colors: ['#e8e8e8', '#8a8f96', '#5a5048'] },
+    fisher: 0.5,
+    woodcutter: 0.45,
+    campfire: 0.6,
+    bunting: ['#a8322a', '#2f4f6f', '#e8e0d0'],
+    garden: 0.3,
+    meadow: 0.25,
+    fence: ['#6a5442', '#7a6450'],
   },
   animals: { kind: 'reindeer', colors: ['#a39482', '#8c7c69', '#b8aa97'] },
   // Bichos de passagem: o alce (raro e solitário, na mata ao entardecer) e a raposa-do-ártico no campo nevado.

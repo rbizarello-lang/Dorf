@@ -61,17 +61,52 @@ export const guanabara: Theme = {
   rock: '#9b9a90',
   // Detalhes vivos: redes de pesca secando, varal, horta e a quitanda nos quintais; o lavrador e o espantalho na roça; o bando de patos junto; a lavadeira na beira.
   details: {
-    props: [
-      { kit: 'rede', weight: 1, colors: ['#3f7f86', '#5f8f7a', '#8a7a5a'] },
-      { kit: 'varal', weight: 0.9, colors: ['#3f8fa8', '#e8a03a', '#c8452f'] },
-      { kit: 'canteiro', weight: 0.6, colors: ['#4f8a4a', '#6a9a4e'] },
-      { kit: 'banca', weight: 0.4, colors: ['#147583', '#e8a03a'] },
+    // Detalhes parados por lugar; `tier` é a camada da peça em que entram (o cenário cresce com o mapa).
+    scatter: [
+      // Quintal.
+      { kit: 'rede', where: 'quintal', weight: 1, colors: ['#3f7f86', '#5f8f7a', '#8a7a5a'] },
+      { kit: 'varal', where: 'quintal', weight: 0.9, colors: ['#3f8fa8', '#e8a03a', '#c8452f'] },
+      { kit: 'canteiro', where: 'quintal', weight: 0.6, colors: ['#4f8a4a', '#6a9a4e'] },
+      { kit: 'banca', where: 'quintal', weight: 0.4, colors: ['#147583', '#e8a03a'] },
+      { kit: 'vasos', where: 'quintal', tier: 1, weight: 0.8, colors: ['#4f8a4a', '#e49b89', '#e4b94a'] },
+      { kit: 'cestos', where: 'quintal', tier: 1, weight: 0.7, colors: ['#9ab0b8', '#e8a03a', '#e4c84a'] },
+      { kit: 'tina', where: 'quintal', tier: 1, weight: 0.5, colors: ['#f0e8d8', '#3f8fa8'] },
+      { kit: 'sacos', where: 'quintal', tier: 2, weight: 0.4, colors: ['#e8dcc0', '#d8ccb0'] },
+      { kit: 'cerca', where: 'quintal', tier: 2, weight: 0.4, colors: ['#ffffff'] },
+      // Pracinha.
+      { kit: 'vasos', where: 'praca', tier: 2, weight: 1, colors: ['#e49b89', '#4f8a4a', '#e4b94a'] },
+      { kit: 'cestos', where: 'praca', tier: 2, weight: 0.6, colors: ['#e8a03a', '#e4c84a'] },
+      // Beira do caminho.
+      { kit: 'marco', where: 'rua', tier: 1, weight: 1, colors: ['#c8c4b8', '#b8b4a8'] },
+      { kit: 'cestos', where: 'rua', tier: 2, weight: 0.4, colors: ['#e4c84a', '#e8a03a'] },
+      // Lavoura.
+      { kit: 'cestos', where: 'lavoura', tier: 1, weight: 1, colors: ['#e8a03a', '#e4c84a'] },
+      { kit: 'sacos', where: 'lavoura', tier: 1, weight: 0.6, colors: ['#e8dcc0', '#d8ccb0'] },
+      { kit: 'feixes', where: 'lavoura', tier: 2, weight: 0.5, colors: ['#b8c070', '#a8b060'] },
+      // Prado.
+      { kit: 'bebedouro', where: 'prado', tier: 1, weight: 0.5, colors: ['#b8b4a8', '#a8a498'] },
+      { kit: 'cerca', where: 'prado', tier: 2, weight: 0.5, colors: ['#ffffff'] },
+      // Orla da mata.
+      { kit: 'lenha', where: 'mata', tier: 1, weight: 0.8, colors: ['#6a5040', '#5a4436'] },
+      { kit: 'cestos', where: 'mata', tier: 1, weight: 0.5, colors: ['#e4c84a', '#7a9a3e'] },
+      // Margem.
+      { kit: 'rede', where: 'margem', tier: 1, weight: 1, colors: ['#3f7f86', '#5f8f7a', '#8a7a5a'] },
+      { kit: 'cestos', where: 'margem', tier: 1, weight: 0.7, colors: ['#9ab0b8', '#b8c4c8'] },
+      { kit: 'tina', where: 'margem', tier: 2, weight: 0.3, colors: ['#f0e8d8', '#c8452f'] },
     ],
     stalls: ['#147583', '#e8a03a', '#c8452f'],
     farmer: 0.4,
     scarecrow: { chance: 0.25, colors: ['#c8452f', '#3f8fa8', '#e8dcc0'] },
     herd: { chance: 0.25, size: [3, 5] },
     washer: 0.6,
+    hens: { chance: 0.45, colors: ['#f4efe4', '#c8743a', '#3a3430'] },
+    dog: { chance: 0.35, colors: ['#d8b070', '#f0e8d8', '#6a5040'] },
+    fisher: 0.6,
+    woodcutter: 0.25,
+    bunting: ['#147583', '#e8a03a', '#c8452f'],
+    garden: 0.4,
+    meadow: 0.4,
+    fence: ['#8a6a4a', '#9a7a58'],
   },
   animals: { kind: 'duck', colors: ['#f1e8db', '#a2977e', '#987f69'] },
   fauna: [{ kind: 'heron', weight: 1, colors: ['#f2eee5', '#e3e8e8'], where: 'margem', time: 'dia', chance: 0.42 }],

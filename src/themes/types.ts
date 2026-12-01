@@ -203,7 +203,7 @@ export type GroundKit = 'cupinzeiro' | ModeloKit;
 /** Kits de um só desenho por tema que um modelo pronto pode substituir (`Theme.models`). */
 export type ModelSlot = 'boat' | 'moored' | 'barn' | 'well' | 'silo';
 /**
- * Enfeites de quintal e de rua da vila (`Theme.details.props`). Um kit novo entra com o valor aqui e o `case` em `propGeometry`
+ * Enfeites desenhados em código (`Theme.details.scatter`). Um kit novo entra com o valor aqui e o `case` em `propGeometry`
  * (render/kits/vila.ts): o compilador cobra a entrada.
  */
 export type PropKit =
@@ -217,19 +217,63 @@ export type PropKit =
   | 'secador' // secador de peixe em cavaletes
   | 'rede' // rede de pesca secando em varas
   | 'feno' // meda de feno
-  | 'bebedouro'; // cocho de pedra com bica
+  | 'bebedouro' // cocho de pedra com bica
+  | 'vasos' // três vasos de barro com planta
+  | 'cestos' // cestos de palha cheios e um tombado
+  | 'sacos' // sacos de aniagem empilhados
+  | 'feixes' // meda de feixes de pé
+  | 'tina' // tina de lavar com pano e balde
+  | 'marco' // marco de pedra de beira de caminho
+  | 'cerca' // cercado de quintal em L
+  | 'bandeirolas' // dois mastros e um fio de bandeirolas (praça em festa)
+  | 'divisa'; // lance reto de cerca de divisa entre dois terrenos (`ThemeDetails.fence`)
+
+/** Lugar da peça onde um detalhe parado pode ficar (`DetailSpec.where`). */
+export type DetailWhere =
+  | 'quintal' // encostado num lado de uma casa, de frente para fora
+  | 'praca' // em volta do poço da pracinha, de frente para ele
+  | 'rua' // na beira da estrada (não da ferrovia), de frente para ela
+  | 'lavoura' // na beira de uma parcela de plantação
+  | 'prado' // solto num setor de prado
+  | 'mata' // na orla de um setor de floresta
+  | 'margem'; // na margem da água, de frente para ela
 
 /**
- * Detalhes vivos (onda V do plano visual). Tudo opcional e só aparência: sai de um gerador à parte da semente da peça, depois de
+ * Um detalhe parado: o kit (desenhado em código, `PropKit`, ou um modelo pronto do catálogo, `ModeloKit`), onde fica, a partir de que
+ * camada aparece e as cores (a da instância tinge o pano, a planta, o barro ou a pedra do kit). No `Lib` a chave é `prop:<kit>`.
+ */
+export interface DetailSpec {
+  kit: PropKit | ModeloKit;
+  where: DetailWhere;
+  /** Camada a partir da qual entra no sorteio do lugar (0 a 3, padrão 0): ver `ThemeDetails`. */
+  tier?: number;
+  /** Peso no sorteio entre os detalhes do mesmo lugar. */
+  weight: number;
+  colors: string[];
+  /** Escala (padrão 1). */
+  scale?: number;
+  /** Modelo pronto: usa a versão leve do catálogo (`MODELOS_LONGE`), se houver (os enfeites são pequenos e somem de longe). */
+  light?: boolean;
+}
+
+/**
+ * Detalhes vivos (onda V do plano visual). Tudo opcional e só aparência: sai de geradores à parte da semente da peça, depois de
  * tudo o mais, então o resto da peça não muda e o tema sem `details` fica como sempre foi.
+ *
+ * **O cenário cresce com o mapa.** Cada peça tem uma camada de 0 a 3 (`core/settled.ts`: quantas das 18 casas a até 2
+ * passos dela estão ocupadas; 9, 13 e 16 abrem as camadas 1, 2 e 3). A peça da fronteira mostra só a camada 0; cada camada a mais ACRESCENTA detalhes (nada some nem muda de
+ * lugar), até o miolo do mapa, com tudo. Camada 0: um enfeite em parte das casas, uma banca na praça, lavrador, espantalho,
+ * rebanho e lavadeira. Camada 1: mais enfeites e os primeiros nos outros lugares (`scatter`), o vendedor e a segunda banca,
+ * galinhas, flores na porta, arbustos de quintal e flores no pasto. Camada 2: o cão, o pescador, o lenhador, a fogueira do pastor,
+ * árvores de quintal, a cerca de divisa, as bandeirolas da praça e a colheita em fileira. Camada 3: o segundo lavrador, outra
+ * divisa, outro fio de bandeirolas e mais uma rodada de tudo.
  */
 export interface ThemeDetails {
-  /** Enfeites ao lado das casas: cada casa de rua ganha um com chance `propChance` (padrão 0,5), sorteado pelo peso. A cor da instância tinge o pano, o toldo, a planta, o barro ou a pedra do kit. */
-  props?: { kit: PropKit; weight: number; colors: string[] }[];
-  propChance?: number;
-  /** Bancas na pracinha (peça com vila em 3 ou mais bordas e o poço no meio): as cores dos toldos. Uma ou duas por praça. */
+  /** Detalhes parados por lugar. Em cada camada, cada lugar da peça sorteia mais um entre os que já valem nela. */
+  scatter?: DetailSpec[];
+  /** Bancas na pracinha (peça com vila em 3 ou mais bordas e o poço no meio): as cores dos toldos. Uma na camada 0, outra e o vendedor na 1. */
   stalls?: string[];
-  /** Lavrador de enxada na lavoura: chance por peça com plantação. */
+  /** Lavrador de enxada na lavoura: chance por peça com plantação (um segundo na camada 3). */
   farmer?: number;
   /** Espantalho na lavoura: chance por peça com plantação e as cores da camisa. */
   scarecrow?: { chance: number; colors: string[] };
@@ -237,6 +281,30 @@ export interface ThemeDetails {
   herd?: { chance: number; size: [number, number]; shepherd?: number };
   /** Lavadeira ajoelhada na margem: chance por peça com vila e água. */
   washer?: number;
+  /** Galinhas ciscando ao lado de uma casa (camada 1): chance por peça com vila e as cores da plumagem. */
+  hens?: { chance: number; colors: string[] };
+  /** Cão sentado à porta (camada 2): chance por peça com vila e as cores do pelo. */
+  dog?: { chance: number; colors: string[] };
+  /** Pescador de vara na margem (camada 2): chance por peça com água. */
+  fisher?: number;
+  /** Lenhador na orla da mata (camada 2): chance por peça com floresta. */
+  woodcutter?: number;
+  /** Fogueira do pastor ao lado do rebanho, acesa à noite (camada 2): chance por rebanho com pastor. */
+  campfire?: number;
+  /** Bandeirolas na pracinha (um fio na camada 2, outro na 3): as cores. */
+  bunting?: string[];
+  /**
+   * Verde de quintal: chance, por casa e por camada a partir da 1, de ganhar um arbusto (camada 1) ou uma árvore pequena da mata do
+   * tema (camadas 2 e 3) ao lado dela. São cópias de kits que o tema já tem: nenhum lote novo.
+   */
+  garden?: number;
+  /** Canteiro de flores no prado: chance, por peça com prado e por camada a partir da 1, de um tufo de flores do tema (`flowers`). */
+  meadow?: number;
+  /**
+   * Cerca de divisa (`prop:divisa`, cores da madeira): na camada 2 uma divisa entre dois terrenos da peça (vila ou lavoura de um
+   * lado, outro terreno do outro) ganha dois lances de cerca; na 3, outra divisa.
+   */
+  fence?: string[];
 }
 /** Bandos de pássaros do céu (`Theme.skyBirds`). */
 export type SkyBirdKit = 'arara';
