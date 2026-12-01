@@ -23,7 +23,7 @@ npm run check      # typecheck + testes + build (o mesmo que a CI roda em cada p
 
 ## Como jogar
 
-Coloque peças encostadas no mapa. A pilha começa com 50 peças. Cada borda que combina com a vizinha vale 10 pontos. **Rio e estrada** precisam continuar: só encostam neles mesmos. Os rios mudam de largura de peça em peça; peças com várias bordas de água vizinhas trazem um lago, e lagos encostados pela boca viram um lago só. Quando a peça encosta em 2 ou mais vizinhas e todas as bordas combinam, o encaixe é **perfeito**. Cercar uma peça com 6 vizinhas encaixadas devolve uma peça à pilha. Com o fantasma sobre uma casa válida, a etiqueta mostra os pontos daquela jogada antes de soltar a peça. A partida acaba quando a pilha esvazia.
+Coloque peças encostadas no mapa. A pilha começa com 50 peças. Cada borda que combina com a vizinha vale 10 pontos. **Rio e estrada** precisam continuar: só encostam neles mesmos. Os rios mudam de largura de peça em peça; peças com várias bordas de água vizinhas trazem um lago, e lagos encostados pela boca viram um lago só. Quando a peça encosta em 2 ou mais vizinhas e todas as bordas combinam, o encaixe é **perfeito**. Cercar uma peça com 6 vizinhas encaixadas devolve uma peça à pilha. Com o fantasma sobre uma casa válida, a etiqueta mostra os pontos daquela jogada antes de soltar a peça e de onde eles vêm ("+110 · perfeito · cumpre missão · +6 peças"); uma segunda linha, menor, diz o que muda só na paisagem ("2 sobem"). A partida acaba quando a pilha esvazia.
 
 **Missões** chegam em algumas peças (marcadas com "!") e dão peças extras:
 
@@ -34,9 +34,9 @@ Coloque peças encostadas no mapa. A pilha começa com 50 peças. Cada borda que
 | Encaixes perfeitos | N encaixes perfeitos a partir dali | 20 pontos por encaixe pedido e +5 peças |
 | Interação ("3× Serraria") | N interações daquele tipo a partir dali | 15 pontos por interação pedida e +5 peças |
 
-Nas primeiras partidas, um cartão curto explica cada coisa na primeira vez que ela acontece (encaixe perfeito, missão, interação, sítio, era, maravilha). A ajuda (`?`) tem abas por assunto e um botão para rever as dicas.
+Na primeira partida, três jogadas guiadas mostram onde encaixar (um anel no mapa), como girar e onde ler os pontos; dá para pular a qualquer momento. Na primeira vez que um modo abre, um cartão de três linhas diz o que ele muda. Nas primeiras partidas, um cartão curto explica cada coisa na primeira vez que ela acontece (encaixe perfeito, missão, interação, sítio, era, maravilha). Sai no máximo uma dica a cada três jogadas, e a que fala da pilha, das missões ou da era aparece ao lado do cartão dela. A ajuda (`?`) tem abas por assunto, a aba "Dicas" com as que já apareceram, para reler, e um botão para rever as dicas no jogo. No placar, a linha da era diz só a era; o modo e a estação aparecem ao passar o mouse nela.
 
-O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Repetir a semente" joga a mesma sequência de peças de novo.
+O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Repetir a semente" joga a mesma sequência de peças de novo. A linha do recorde no placar só aparece quando já existe um recorde de outra partida, e passa a dizer "novo recorde · antes N" quando a partida o supera. "Ver a paisagem" fecha o placar final, e o botão "Placar final" o reabre.
 
 **Estações:** a cada 20 jogadas a paisagem muda — primavera, verão, outono e inverno — e uma interação passa a valer +3: colmeias, moinho, serraria e pasto, nessa ordem. No inverno a neve pousa nas faces de cima e a beira dos rios congela. O Inverno Nórdico fica no inverno, o Terraços do Oriente na primavera e o Egito do Nilo no verão. No Desafio do dia a pontuação da estação gira igual para todos; esses dois temas continuam com a paisagem da estação deles. À noite, as construções têm fogueira e, em alguns temas, a estrada ganha lanternas. O botão de hora também tem a aurora, com sol baixo e rosado.
 
@@ -62,15 +62,15 @@ O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Re
 
 **Bônus de cada tema:** cada época tem uma regra curta, como a Dádiva do Nilo (borda de rio encaixada vale +5) no Egito ou os Moinhos de pôlder (+5 por moinho) na Holanda. Aparece no menu de temas.
 
-**Desfazer:** `U` ou o botão desfaz a última jogada (3 vezes no Clássico).
+**Desfazer:** `U` ou o botão desfaz a última jogada (3 vezes no Clássico). A câmera fica onde estava, e o recorde batido pela jogada desfeita volta ao valor de antes.
 
 **Modos:**
 
 | Modo | Como é |
 |---|---|
 | Clássico | missões, eras e sítios; acaba quando a pilha esvazia |
-| Zen | peças sem fim; pontos e eras por gosto |
-| Desafio do dia | semente do dia e **regra do dia**, iguais para todo mundo; sem desfazer. A regra (uma de oito, como interações em dobro, rios valorizados ou pilha curta) sai da data local AAAA-MM-DD e aparece ao começar e no topo da tela. No fim, **Compartilhar** copia `Retalhos 14/10 · 1.240 · 🌲🌾🏘` (os três terrenos com mais pontos de encaixe) e um link `?mode=diario&seed=AAAAMMDD` que reproduz o mesmo desafio |
+| Zen | peças sem fim; pontos e eras por gosto. "Encerrar e ver o resumo" (no diálogo "Nova partida" e no menu ⋯) fecha a partida com o placar final; o desfazer a retoma |
+| Desafio do dia | semente do dia e **regra do dia**, iguais para todo mundo; sem desfazer. A regra (uma de oito, como interações em dobro, rios valorizados ou pilha curta) sai da data local AAAA-MM-DD e aparece ao começar e no topo da tela. No fim, **Compartilhar** copia `Retalhos 14/10 · 1.240 · 🌲🌾🏘` (os três terrenos com mais pontos de encaixe) e um link `?mode=diario&seed=AAAAMMDD` que reproduz o mesmo desafio; quem usou o "Onde encaixa" na partida leva a marca no texto. O placar final mostra os dias seguidos de desafio e os últimos 14 dias (quebrar a sequência não tira nada) |
 | Exploradores | 10 sítios (a metade da distância do Clássico, no máximo 8 casas do Centro) e 60 peças; achar o último encerra, e cada peça que sobrou vale 20 pontos |
 | Entrepostos | Comece com 24 peças e ligue os três cais à vila pela água. Escolha a carta e o frete antes da primeira jogada. Cinco desfazeres |
 | Estrada Real (em teste, em "Mais modos") | mais trilhos; mercados (estação, trilho de uma borda ou vila no trilho) e portos (vila no rio) da mesma rede rendem pela distância, uma vez por par. A 2 casas são 22 pontos, a 4 são 54, a 6 são 96 e uma peça, e assim por diante. As etiquetas marcam mercados e portos, e a prévia mostra o valor antes de colocar. Quatro postos aparecem no mapa |
@@ -109,15 +109,18 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Mover câmera | arrastar, `WASD` ou setas | arrastar |
 | Zoom | roda do mouse, `+` / `-` | pinça |
 | Girar câmera | `Q` / `E`, ou arrastar com o botão direito | torcer dois dedos |
+| Enquadrar a ilha inteira | `C` | (não tem) |
 | Inclinar câmera (do horizonte à vista de mapa) | arrastar com o botão direito para cima ou para baixo, `PgUp` / `PgDn`; `Home` volta ao ângulo padrão | dois dedos para cima ou para baixo |
 | Amanhecer, dia, hora dourada, entardecer e noite | `L` ou botão ☀ | botão ☀ |
 | Clima passageiro: chuva, neve e sol por 30 s, um depois do outro | botão Clima, ou clique no céu (fora do chão) | botão Clima (no ⋯), ou toque no céu |
 | Som: música e efeitos, só efeitos, mudo | botão Som (cada clique alterna) | botão ♫ |
-| Onde encaixa: as 3 melhores casas da peça, com os pontos e o giro | `O` ou botão "Onde encaixa" (a ajuda já usa `H` e `?`); some ao girar ou colocar | botão no menu ⋯ |
+| Onde encaixa: as 3 melhores casas da peça, com os pontos e o giro; a câmera desliza o mínimo para as três ficarem à vista, e a que sair da janela depois vira uma seta na borda (clicar leva até ela) | `O` ou botão "Onde encaixa" (a ajuda já usa `H` e `?`); some ao girar ou colocar | botão no menu ⋯ |
 | Minimapa | `M` abre ou fecha; clique leva a câmera | o mesmo; começa fechado (também no computador, com a interface mínima) |
 | Almanaque | `I`, ou a aba Almanaque da ajuda | menu ⋯ |
-| Missões | cartão "N missões ›" no canto: abre a lista; clicar numa missão leva a câmera até ela | o mesmo |
+| Missões | cartão no canto com a missão mais perto de terminar ("Mata 5/7") e quantas mais há: abre a lista; clicar numa missão leva a câmera até ela. O estandarte no mapa mostra o progresso | o mesmo |
 | Interface mínima (ligada por padrão) | Aa, "Interface mínima": esconde o brasão do placar, começa com o minimapa fechado e apaga a faixa de dicas depois da 1ª jogada | o mesmo |
+| Câmera que acompanha a ilha (ligada por padrão) | Aa, "Câmera acompanha a ilha": depois de cada jogada a câmera desliza o mínimo para a peça e as casas vazias em volta ficarem à vista, sem mudar o zoom; espera 6 s depois de você mexer na câmera | o mesmo |
+| Avisos | no máximo dois à vista; os outros esperam a vez e nenhum se perde. Peça especial liberada, monumento e recorde ficam num cartão até o clique em "Entendi" | o mesmo |
 | Ajuda, nova partida, estatísticas | `H`, `N`, `F` | botões no topo |
 | Cor da casa e brasão | menu de temas, seção "Sua casa" | o mesmo |
 | Foto sem a interface | `P` (Espaço pausa, `L` muda a hora, Enter salva, Esc sai) | botão Câmera |
@@ -171,7 +174,7 @@ Na consolidação de 14 para 5 temas, o Jardim Sakura, o Jade Song e o Edo Tranq
 | Parâmetro | Efeito |
 |---|---|
 | `?theme=guanabara` | tema inicial: `holanda` (padrão), `egito`, `oriental`, `brasil`, `inverno`, `guanabara` ou `chamonix` (ids antigos como `sakura` e `viking` continuam funcionando) |
-| `?seed=123` | partida reproduzível: a mesma semente dá a mesma sequência de peças |
+| `?seed=123` | partida reproduzível: a mesma semente dá a mesma sequência de peças. "Copiar o link" (no placar final, no diálogo "Nova partida" e no menu ⋯) monta o endereço com `?mode=`, `?theme=` e `?seed=` da partida aberta |
 | `?time=night` | `dawn`, `aurora`, `day`, `golden`, `dusk` ou `night` |
 | `?quality=high` | `auto`, `ultra`, `high`, `medium` ou `low` (`cinema` vira `ultra`; só vale junto de `?debug`, `?perf`, `?stress`, `?auto` ou `?demo`, para medir) |
 | `?webgl` | força o WebGL2 em vez do WebGPU |
@@ -179,6 +182,9 @@ Na consolidação de 14 para 5 temas, o Jardim Sakura, o Jade Song e o Edo Tranq
 | `?mode=entrepostos&layout=confluencia&freight=madeira` | `layout` escolhe a carta (`confluencia`, `forquilha` ou `enseada`), `freight` escolhe o frete (`direto` ou `madeira`). Os parâmetros também funcionam no hash |
 | `?encostas=0` (ou `#encostas=0`) | desliga as Encostas e volta ao desenho de antes, com o chão plano por peça (serve para comparar capturas) |
 | `?viva=1` / `?viva=0` (ou `#viva=1`) | força a Paisagem viva ligada ou desligada. Sem o parâmetro vale a opção em Aa ("Paisagem viva"); sem opção gravada, vem ligada no Zen e na Terra contínua (e em todos os modos na prévia publicada) e desligada nos outros |
+| `?segue=0` / `?segue=1` | força desligada ou ligada a câmera que acompanha a ilha. Sem o parâmetro vale a opção em Aa ("Câmera acompanha a ilha"), ligada por padrão |
+| `?luz=base` (ou `#luz=base`) | volta à luz de antes da D58, para comparar. A luz padrão é a de diorama: de dia o sol fica atrás e de lado da câmera e pesa mais que o céu; na hora dourada é quente e baixo, com o céu frio; à noite as janelas e os lampiões brilham mais e os telhados pegam luar |
+| `?valor` / `?calcada` (ou no hash) | `valor` mostra a imagem em cinza (conferência de claro e escuro); `calcada` liga o calçamento de pedra no chão das vilas (protótipo) |
 | `?debug` | mostra FPS, draw calls, triângulos e instâncias |
 | `?bench` (ou `#bench` no fim do endereço, para a prévia publicada, que não recebe parâmetros) | mede o desempenho do seu aparelho: o Clássico na Alta e o Relevo em Baixa, Média, Alta e Ultra (cerca de 1 minuto e meio), e mostra uma tabela que dá para copiar: resolução interna, FPS, p95, pior quadro, tempo de CPU e, onde o navegador oferece, o de GPU por quadro, o custo de trocar o fantasma de casa e de pôr uma peça, e a folga contra os 16,7 ms de 60 qps. `?bench=classico` e `?bench=relevo` medem os quatro níveis de um modo só |
 | `?gpu` | liga o medidor de GPU (consulta de tempo do WebGPU ou do WebGL2) sem rodar o `?bench`; `window.__gpu()` devolve o tempo por quadro e por passe |

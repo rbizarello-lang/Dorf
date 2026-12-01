@@ -21,7 +21,6 @@ export interface InputHost {
   /** O espaço está na fronteira (dá para pôr peça ali). */
   open(q: number, r: number): boolean;
   hasPiece(): boolean;
-  gameOver(): boolean;
   place(q: number, r: number): void;
   rotate(dir: 1 | -1): void;
   cycleTime(): void;
@@ -31,6 +30,8 @@ export interface InputHost {
   requestNewGame(): void;
   undo(): void;
   toggleMap(): void;
+  /** Enquadra a ilha inteira (a câmera não acompanha o mapa que cresce). */
+  frameAll(): void;
   showAlmanac(): void;
   /** "Onde encaixa": liga ou desliga as 3 melhores casas da peça atual. */
   toggleHints(): void;
@@ -211,7 +212,6 @@ export function bindInput(h: InputHost): Input {
       return;
     }
     if (k === 'escape') {
-      if (hud.modalOpen && !h.gameOver()) h.store.set('seenHelp', '1');
       hud.hideModal();
       hud.closeThemeMenu();
       return;
@@ -231,6 +231,7 @@ export function bindInput(h: InputHost): Input {
     else if (k === 'n') h.requestNewGame();
     else if (k === 'u') h.undo();
     else if (k === 'm') h.toggleMap();
+    else if (k === 'c') h.frameAll();
     else if (k === 'i') h.showAlmanac();
     else if (k === 'o') h.toggleHints();
     else if (k === 'p') capture.enterPhoto();

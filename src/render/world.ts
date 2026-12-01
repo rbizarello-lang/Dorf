@@ -7,7 +7,7 @@ import type { WaterState } from '../core/water';
 import type { PatchView, TerraView } from '../core/terra';
 import { EggTracker, phaseOfTod, type EggSpec } from '../core/eggs';
 import { DIRS, edgeMid, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
-import { boardHill, handHill, hillSignature, logicLevels } from '../core/hills';
+import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
 import { NO_STAGES, livingStages, previewStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { developBuild } from './livingBuild';
 import { levelAt, tileProfile, worldHeights } from '../core/relief';
@@ -16,7 +16,7 @@ import type { SiteKind } from '../core/sites';
 import type { SynHit, SynKind } from '../core/synergy';
 import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
-import { CameraRig, FOV } from './cameraRig';
+import { CameraRig, FOV, START_YAW } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
 import { Lib, WONDER_PODIUM, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { Life } from './life';
@@ -42,7 +42,7 @@ import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { LEVEL_STEP, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterShape, WATER_Y, type BuildOpts, type TileBuild } from './tileBuilder';
-import { NIGHT_LIGHT } from './nightLight';
+import { NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
 import { VertexBufferWatch } from './vbuf';
 
 export type { Quality };
@@ -660,6 +660,8 @@ interface Sky {
   /** Densidade da bruma no chão e da névoa rasteira (atmosphere.ts). */
   haze: number;
   mist: number;
+  /** Multiplica só a luz direta do sol (e o que ela rebate no chão), não a bruma, as nuvens nem o céu (`?luz=`). */
+  key?: number;
 }
 
 /** Clima passageiro (o jogador toca no céu ou no botão): chuva, neve ou sol limpo. */
@@ -697,6 +699,54 @@ function snapToTexel(p: THREE.Vector3, dir: THREE.Vector3, texel: number, out: T
 function tintOf(c: THREE.Color, k: number, out: THREE.Color) {
   const l = Math.max(1e-4, c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722);
   return out.setRGB(1 + (c.r / l - 1) * k, 1 + (c.g / l - 1) * k, 1 + (c.b / l - 1) * k);
+}
+
+/**
+ * Luz de diorama (padrão desde a D58; `?luz=base` volta à de antes): o sol vai para trás e para o lado de quem olha na câmera inicial (contraluz
+ * lateral, do mesmo lado em que o tema já o punha), um pouco mais baixo, e a luz direta pesa mais que a do céu. As encostas
+ * ganham volume, as sombras caem para a câmera e as copas e telhados acendem na borda. Só o dia e a hora dourada: a noite e
+ * os crepúsculos têm a luz própria (e o teste de legibilidade da noite). `az` é o ângulo entre o sol e a câmera, no chão.
+ */
+export interface LuzSpec {
+  az: number;
+  drop: number;
+  minElev: number;
+  key: number;
+  fill: number;
+  /** Hora dourada: elevação do sol (graus), cor que o sol puxa e quanto, cor fria que o céu puxa e quanto, a bruma (fração) e a luz direta (no lugar de `key`). */
+  gold?: { elev: number; sun: string; sunK: number; sky: string; skyK: number; haze: number; key: number };
+  /** Noite com foco (V10): ver `NIGHT_FOCUS` em nightLight.ts. O Ultra mantém o halo próprio (`HALO_ULTRA`). */
+  night?: { glow: number; halo: number; hemi: number; moonRim: number };
+}
+export const LUZ: Record<'base' | 'diorama', LuzSpec | null> = {
+  base: null,
+  diorama: { az: 105, drop: 6, minElev: 32, key: 1.7, fill: 0.8, gold: { elev: 32, sun: '#ffb05a', sunK: 0.5, sky: '#8ea9d8', skyK: 0.5, haze: 0.35, key: 2 }, night: { ...NIGHT_FOCUS } },
+};
+export type Luz = keyof typeof LUZ;
+
+function luzSky(s: Sky, tod: TimeOfDay, luz: Luz, theme: Theme): Sky {
+  const L = LUZ[luz];
+  if (L?.night && tod === 'night') s.hemiI *= L.night.hemi;
+  if (!L || (tod !== 'day' && tod !== 'golden')) return s;
+  const d = s.sunDir, h = Math.hypot(d.x, d.z);
+  const cam = Math.atan2(Math.cos(START_YAW), Math.sin(START_YAW));
+  const rel = Math.atan2(Math.sin(Math.atan2(d.z, d.x) - cam), Math.cos(Math.atan2(d.z, d.x) - cam));
+  // O tema que já põe o sol mais para trás (Inverno, Chamonix: contraluz no mar) fica com o dele.
+  const az = Math.max(Math.abs(rel), THREE.MathUtils.degToRad(L.az));
+  const a = cam + Math.sign(rel || 1) * az;
+  // Na hora dourada o sol desce mais (sombra comprida, borda acesa), esquenta, e o céu esfria: luz quente, sombra fria.
+  const G = tod === 'golden' ? L.gold : undefined;
+  const e = G ? THREE.MathUtils.degToRad(G.elev) : Math.max(THREE.MathUtils.degToRad(L.minElev), Math.atan2(d.y, h) - THREE.MathUtils.degToRad(L.drop));
+  if (G) {
+    s.sun.lerp(new THREE.Color(G.sun), G.sunK);
+    s.hemiSky.lerp(new THREE.Color(G.sky), G.skyK);
+    s.haze *= G.haze;
+  }
+  s.sunDir.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+  // A força própria do tema (Inverno) vale na mesma proporção na hora dourada.
+  s.key = ((theme.diorama?.key ?? L.key) / L.key) * (G ? G.key : L.key);
+  s.hemiI *= theme.diorama?.fill ?? L.fill;
+  return s;
 }
 
 function skyFor(theme: Theme, tod: TimeOfDay): Sky {
@@ -1190,8 +1240,8 @@ export class World {
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]);
     this.eggClear();
     this.setSurround(theme);
-    this.skyTarget = skyFor(theme, this.timeOfDay);
-    this.sky = skyFor(theme, this.timeOfDay);
+    this.skyTarget = this.skyOf(theme, this.timeOfDay);
+    this.sky = this.skyOf(theme, this.timeOfDay);
     this.applySky();
     this.preview.setTheme(theme);
     this.weather.setTheme(theme);
@@ -1212,9 +1262,9 @@ export class World {
     this.timeOfDay = tod;
     if (instant) this.life.phase = phaseOfTod(tod);
     if (!this.theme) return;
-    this.skyTarget = skyFor(this.theme, tod);
+    this.skyTarget = this.skyOf(this.theme, tod);
     if (instant) {
-      this.sky = skyFor(this.theme, tod);
+      this.sky = this.skyOf(this.theme, tod);
       this.applySky();
     }
     this.shadowClock = 0.25;
@@ -1286,6 +1336,7 @@ export class World {
     o.hemiGround.copy(s.hemiGround).lerp(t, f * 0.4);
     o.sunDir.copy(s.sunDir);
     o.sunI = s.sunI * THREE.MathUtils.lerp(1, k.sunI, e);
+    o.key = s.key;
     o.hemiI = s.hemiI * THREE.MathUtils.lerp(1, k.hemiI, e);
     o.night = s.night;
     o.haze = s.haze;
@@ -1293,8 +1344,35 @@ export class World {
     return o;
   }
 
+  /** Preset de luz (`?luz=`, ver `LUZ`): o padrão é a luz de diorama; `?luz=base` volta à luz de antes, para comparar. */
+  luzPreset: Luz = 'diorama';
+  private skyOf(theme: Theme, tod: TimeOfDay): Sky {
+    return luzSky(skyFor(theme, tod), tod, this.luzPreset, theme);
+  }
+
+  /** Experimento de luz (gancho `__luz`): giro e elevação do sol, multiplicadores da luz direta e do céu. */
+  luz = { turn: 0, elev: 0, key: 1, fill: 1 };
+  private luzBuf: Sky | null = null;
+  private lit(s: Sky): Sky {
+    const L = this.luz;
+    if (!L.turn && !L.elev && L.key === 1 && L.fill === 1) return s;
+    const o = (this.luzBuf ??= { ...s, sunDir: s.sunDir.clone() });
+    Object.assign(o, s, { sunDir: o.sunDir.copy(s.sunDir) });
+    const h = Math.hypot(s.sunDir.x, s.sunDir.z), a = Math.atan2(s.sunDir.z, s.sunDir.x) + THREE.MathUtils.degToRad(L.turn);
+    const e = Math.atan2(s.sunDir.y, h) + THREE.MathUtils.degToRad(L.elev);
+    o.sunDir.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+    o.key = (s.key ?? 1) * L.key;
+    o.hemiI = s.hemiI * L.fill;
+    return o;
+  }
+
+  /** Refaz a luz da hora na hora (ganchos de experimento). */
+  refreshSky() {
+    if (this.theme) this.setTimeOfDay(this.timeOfDay, true);
+  }
+
   private applySky() {
-    const s = this.weatherSky();
+    const s = this.lit(this.weatherSky());
     if (!(this.scene.background instanceof THREE.Color)) this.scene.background = s.bg.clone();
     else this.scene.background.copy(s.bg);
     A.bg.value.copy(s.bg);
@@ -1311,11 +1389,14 @@ export class World {
     const up = Math.max(0, s.sunDir.y / s.sunDir.length());
     const nightK = THREE.MathUtils.smoothstep(s.night, 0.25, 0.9);
     const bounceK = this.quality === 'ultra' ? BOUNCE_ULTRA + (BOUNCE_ULTRA_NIGHT - BOUNCE_ULTRA) * nightK : BOUNCE;
-    U.bounce.value.copy(s.sun).multiplyScalar(s.sunI * up).add(tmpColor.copy(s.hemiSky).multiplyScalar(s.hemiI)).multiplyScalar(bounceK);
+    U.bounce.value.copy(s.sun).multiplyScalar(s.sunI * (s.key ?? 1) * up).add(tmpColor.copy(s.hemiSky).multiplyScalar(s.hemiI)).multiplyScalar(bounceK);
     U.lamps.value = nightK * (this.quality === 'ultra' ? LAMPS_ULTRA : LAMPS);
     // Ovo 'ceu' com `aurora`: a cortina aparece pálida mesmo de dia (solstício do Inverno Nórdico).
     U.aurora.value = Math.max(this.theme?.skyFx === 'aurora' ? nightK : 0, this.eggSky.k * this.eggSky.aurora);
-    U.halo.value = this.quality === 'ultra' ? nightK * HALO_ULTRA : 0;
+    const N = LUZ[this.luzPreset]?.night;
+    U.halo.value = nightK * (this.quality === 'ultra' ? HALO_ULTRA : N?.halo ?? 0);
+    U.moonRim.value = nightK * (N?.moonRim ?? 0);
+    if (this.theme) U.glow.value.set(this.theme.window).multiplyScalar(1 + ((N?.glow ?? 1) - 1) * nightK);
     if (this.quality === 'ultra') U.bounce.value.add(tmpColor.copy(WARM_ULTRA).multiplyScalar(nightK));
     // Nuvens: o topo ao sol um pouco mais claro que o fundo do tema, a base na cor do chão.
     CL.sun.value.copy(s.sun).multiplyScalar(s.sunI * 0.42);
@@ -1346,7 +1427,7 @@ export class World {
     slotAlpha.value = this.slotMat.opacity * 1.15;
     this.inflMat.color.set('#e0981c');
     this.sun.color.copy(s.sun);
-    this.sun.intensity = s.sunI;
+    this.sun.intensity = s.sunI * (s.key ?? 1);
     U.sun.value.copy(s.sun);
     U.sunDir.value.copy(s.sunDir).normalize();
     this.envColors.zenith.copy(s.hemiSky).multiply(ZENITH_TINT);
@@ -1373,6 +1454,7 @@ export class World {
     a.hemiGround.lerp(b.hemiGround, k);
     a.sunDir.lerp(b.sunDir, k);
     a.sunI += (b.sunI - a.sunI) * k;
+    a.key = (a.key ?? 1) + ((b.key ?? 1) - (a.key ?? 1)) * k;
     a.hemiI += (b.hemiI - a.hemiI) * k;
     a.night += (b.night - a.night) * k;
     a.haze += (b.haze - a.haze) * k;
@@ -1586,6 +1668,12 @@ export class World {
     return this.pieceRelief && this.hillsOn;
   }
 
+  /**
+   * Relevo suave (D59, `softHill`): o chão é um campo só por cima do tabuleiro, com planícies e transições pela média das vizinhas.
+   * Ligado por padrão; `?relevo=base` volta às Encostas de antes (almofada por peça e platôs com paredão), para comparar capturas.
+   */
+  reliefSoft = true;
+
   /** Altura do chão da casa (q, r) no mundo. */
   heightOf(q: number, r: number): number {
     return this.reliefMax && !this.flatDraw ? this.levelOf(q, r) * LEVEL_STEP : 0;
@@ -1676,11 +1764,22 @@ export class World {
    * Encostas da peça `def`: com `at`, o perfil dela naquela casa e giro (com as vizinhas assentadas); sem `at` (a pilha), o perfil
    * "na mão". `hand` fixa onde as casas assentam. Sem `hillsOn`, nada (o chão de antes).
    */
-  private hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids'> {
+  private hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone'> {
     if (!this.hillsOn || !board) return {};
-    const hand = handHill(def, logicLevels(board, def));
-    const hill = at ? boardHill(board, at.q, at.r, def, at.rot, this.reliefMax && !this.pieceRelief ? (q, r) => this.levelOf(q, r, board) : undefined) : hand;
-    if (!this.flatDraw) return { hill, hand };
+    const seedLevel = this.reliefMax && !this.pieceRelief ? (q: number, r: number) => this.levelOf(q, r, board) : undefined;
+    const hand = this.reliefSoft ? softHill(board, def) : handHill(def, logicLevels(board, def));
+    const hill = !at ? hand : this.reliefSoft ? softHill(board, def, at, seedLevel, LEVEL_STEP) : boardHill(board, at.q, at.r, def, at.rot, seedLevel);
+    // Clássico: só a borda sem vizinha assentada (a queda para a casa vazia não desce a lâmina até o mar, ver `BuildOpts.lone`).
+    if (!this.flatDraw) {
+      if (!at) return { hill, hand };
+      const lone = [false, false, false, false, false, false];
+      for (let i = 0; i < 6; i++) {
+        const w = (i + at.rot) % 6;
+        // Só as bordas de água entram: o resto não muda a peça, e a assinatura não pode refazer toda vizinha a cada jogada.
+        lone[i] = def.edges[i] === T.Water && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
+      }
+      return { hill, hand, lone };
+    }
     // Relevo e Terra: costa da base nas bordas abertas (a vizinha ainda não veio) e corredeira onde a água pontuada desce de nível
     // para a vizinha. A corredeira é desenhada pela peça ALTA da borda (soleira, espuma e a névoa da queda), seja ela a mais nova ou a
     // mais velha: só os dois níveis decidem, nunca a ordem das jogadas (a peça baixa não desenha nada ali, e a mais velha é refeita
@@ -1774,7 +1873,7 @@ export class World {
   /** Assinatura de tudo o que, na vizinhança, muda o chão da peça: o perfil, as bordas abertas e as corredeiras. */
   private hillSig(def: TileDef, at: { q: number; r: number; rot: number }, board: Board | null = this.board) {
     const o = this.hillFor(def, at, board);
-    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}`;
+    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}`;
   }
 
   private build(def: TileDef, synergies: { sector: number; kind: SynKind }[], flow?: number[], extra?: { center?: boolean; eraMark?: number; site?: SiteKind; wonder?: boolean; widths?: number[]; spring?: boolean; eggs?: BuildOpts['eggs']; levels?: BuildOpts['levels']; at?: { q: number; r: number; rot: number } }) {
@@ -2930,6 +3029,7 @@ export class World {
     o.hemiGround.copy(s.hemiGround).lerp(this.eggSky.tint, f * 0.3);
     o.sunDir.copy(s.sunDir);
     o.sunI = s.sunI;
+    o.key = s.key;
     o.hemiI = s.hemiI;
     o.night = s.night;
     o.haze = s.haze;
@@ -3577,7 +3677,8 @@ export class World {
   private projV = new THREE.Vector3();
   project(x: number, y: number, z: number) {
     const v = this.projV.set(x, y, z).project(this.camera);
-    return { x: (v.x * 0.5 + 0.5) * this.size.x, y: (-v.y * 0.5 + 0.5) * this.size.y, visible: v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 };
+    // `behind`: o ponto está atrás da câmera (x e y saem espelhados).
+    return { x: (v.x * 0.5 + 0.5) * this.size.x, y: (-v.y * 0.5 + 0.5) * this.size.y, visible: v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2, behind: v.z > 1 };
   }
 
   /** Posição da i-ésima instância dos kits cuja chave começa com `prefix` (`gate`, `egg:`, `fauna:`...), ou null (capturas). */
