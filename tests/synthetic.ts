@@ -13,7 +13,6 @@ import { gameUrl, shareLine, shareText, shareUrl, terrainPoints } from '../src/c
 import { tileProfile } from '../src/core/relief';
 import { isSpring } from '../src/core/water';
 import { smearComp } from '../src/core/terra';
-import { FARM_KINDS, FARM_SPEC, type FarmSpec } from '../src/core/farm';
 
 const rules: Rules = { ...DEFAULT_RULES };
 let bad = 0;
@@ -558,102 +557,6 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
     b.computeGroups();
     const r = b.place(1, 0, land(F), 0);
     ok(r.terra === undefined && b.get(1, 0)!.comp === undefined, 'fora da Terra contínua o resultado e a peça não trazem nada da regra');
-  }
-}
-
-// ---- 15) Modo Fazenda: a lavoura fecha a cerca e ergue as construções (números escritos aqui, da descrição da regra, não lidos do código).
-{
-  console.log('Cenário 15: fazendas');
-  const F = T.Field, G = T.Grass, W = T.Water;
-  const farmRules = (spec: Partial<FarmSpec> = {}): Rules => ({ ...DEFAULT_RULES, eraScores: [0], farm: { ...FARM_SPEC, ...spec } });
-  /** Tabuleiro com `fields` (lavoura pura, sem a última), mais prado em volta de todas as casas da fazenda, menos as de `skip` (as peças que o teste põe depois); `waterAt` vira lago. */
-  const mk = (rules: Rules, fields: Array<[number, number]>, skip: Array<[number, number]>, waterAt: Array<[number, number]> = []) => {
-    const b = new Board(rules, 5);
-    const has = new Set([...fields, ...skip].map(([q, r]) => hkey(q, r)));
-    const last = new Set(skip.map(([q, r]) => hkey(q, r)));
-    for (const [q, r] of fields) if (!last.has(hkey(q, r))) b.placeRaw(q, r, land(F), 0);
-    const ringed = new Set<string>();
-    for (const [q, r] of [...fields, ...skip]) for (const [dq, dr] of DIRS) {
-      const k = hkey(q + dq, r + dr);
-      if (has.has(k) || ringed.has(k)) continue;
-      ringed.add(k);
-      b.placeRaw(q + dq, r + dr, waterAt.some(([wq, wr]) => hkey(wq, wr) === k) ? water6 : land(G), 0);
-    }
-    b.computeGroups();
-    return b;
-  };
-  const kinds = (r: { farm: { hits: Array<{ kind: string }> } }) => r.farm.hits.map((h) => h.kind).join(',');
-  const tri: Array<[number, number]> = [[0, 0], [1, 0], [0, 1]];
-  /** Pontos e peças de uma lista de construções, pela tabela do modo (FARM_SPEC): a conta de quem escreve o teste, na ordem de FARM_KINDS. */
-  const worth = (list: string) => list.split(',').reduce((a, k) => { const i = FARM_KINDS.indexOf(k as (typeof FARM_KINDS)[number]); return { p: a.p + FARM_SPEC.points[i], t: a.t + FARM_SPEC.tiles[i] }; }, { p: 0, t: 0 });
-  const pays = (r: { farm: { points: number; tiles: number; hits: Array<{ kind: string }> } }, list: string) => kinds(r) === list && r.farm.points === worth(list).p && r.farm.tiles === worth(list).t;
-
-  // Cerca fechada de 3 peças: celeiro, no 1º setor da peça que fechou.
-  {
-    const b = mk(farmRules(), tri, [[0, 1]]);
-    const r = b.place(0, 1, land(F), 0);
-    ok(pays(r, 'barn'), `3 peças e cerca fechada: celeiro (${kinds(r)} ${r.farm.points}/${r.farm.tiles})`);
-    ok(r.farm.hits[0].sector === 0 && !r.farm.hits[0].edge && b.get(0, 1)!.farm?.length === 1, 'o celeiro fica na peça que fechou, no setor 0 dela');
-    ok(r.points >= worth('barn').p && r.tilesGained >= worth('barn').t, 'os pontos e as peças da construção entram no resultado da jogada');
-  }
-  // A mesma fazenda aberta (sem o prado em volta): nada.
-  {
-    const b = new Board(farmRules(), 5);
-    b.placeRaw(0, 0, land(F), 0);
-    b.placeRaw(1, 0, land(F), 0);
-    b.computeGroups();
-    const r = b.place(0, 1, land(F), 0);
-    ok(r.farm.hits.length === 0 && r.farm.points === 0 && r.farm.tiles === 0, 'cerca aberta não ergue nada');
-  }
-  // Com close = false o celeiro sai na jogada da 3ª peça, mesmo aberta; com 2 peças ainda nada.
-  {
-    const b = new Board(farmRules({ close: false }), 5);
-    b.placeRaw(0, 0, land(F), 0);
-    b.computeGroups();
-    const r2 = b.place(1, 0, land(F), 0);
-    ok(r2.farm.hits.length === 0, 'sem cerca, 2 peças ainda não pedem celeiro');
-    const r3 = b.place(0, 1, land(F), 0);
-    ok(kinds(r3) === 'barn', `sem cerca, o celeiro sai na 3ª peça (${kinds(r3)})`);
-    const r4 = b.place(1, 1, land(F), 0);
-    ok(r4.farm.hits.length === 0, 'a fazenda não ergue o mesmo celeiro de novo');
-  }
-  // Rio na fazenda: poço junto com o celeiro quando fecha (a peça de fechamento traz a borda de rio, voltada para um lago).
-  {
-    const b = mk(farmRules(), tri, [[0, 1]], [[1, 1]]);
-    const def: TileDef = { edges: [W, F, F, F, F, F], seed: 3, quest: null };
-    const r = b.place(0, 1, def, 0);
-    ok(pays(r, 'barn,well'), `fazenda com rio: celeiro e poço (${kinds(r)} ${r.farm.points}/${r.farm.tiles})`);
-    ok(r.farm.hits.every((h) => h.sector === 1), 'as construções ficam no 1º setor de plantação da peça (o 0 é rio)');
-  }
-  // Peça de prado que fecha a cerca da vizinha recebe a construção, na borda (edge).
-  {
-    const b = mk(farmRules(), tri, [[-1, 0]]);
-    const r = b.place(-1, 0, land(G), 0);
-    ok(kinds(r) === 'barn' && r.farm.hits[0].edge === true && r.farm.hits[0].sector === 0, `o prado que fecha a cerca ergue o celeiro na borda (${JSON.stringify(r.farm.hits)})`);
-    ok(r.farm.points === worth('barn').p && r.farm.tiles === worth('barn').t && b.get(-1, 0)!.farm?.[0].edge === true, 'a borda rende como qualquer construção e fica na peça de prado');
-  }
-  // Silo duplo: 10 peças pedem 2 silos (10 / 5) e 1 celeiro.
-  {
-    const cells: Array<[number, number]> = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1], [1, 1], [2, -1], [2, 0]];
-    const b = mk(farmRules(), cells, [[2, 0]]);
-    const r = b.place(2, 0, land(F), 0);
-    ok(pays(r, 'barn,silo,silo'), `10 peças: celeiro e 2 silos (${kinds(r)} ${r.farm.points}/${r.farm.tiles})`);
-  }
-  // Sede: com tudo pedido a 1, uma peça só ergue as cinco e a sede na mesma jogada .
-  {
-    const easy = farmRules({ barn: 1, well: 1, penMin: 1, pen: 1, silo: 1, mill: 1, cart: 99, close: false });
-    const mkOne = (edges: T[]) => {
-      const b = new Board(easy, 5);
-      b.placeRaw(0, 0, land(G), 0);
-      b.computeGroups();
-      return b.place(1, 0, { edges, seed: 4, quest: null }, 0);
-    };
-    const r = mkOne([W, T.Village, G, F, F, F]);
-    ok(pays(r, 'barn,well,pen,silo,mill,house'), `as cinco de pé: a sede vem junto (${kinds(r)} ${r.farm.points}/${r.farm.tiles})`);
-    const r2 = mkOne([G, G, G, F, F, F]);
-    ok(pays(r2, 'barn,pen,silo'), `sem rio nem vila: só celeiro, curral e silo, e nada de sede (${kinds(r2)} ${r2.farm.points})`);
-    const r3 = mkOne([T.Rail, T.Village, W, F, F, F]);
-    ok(pays(r3, 'barn,well,silo,mill'), `sem prado: sem curral, sem sede (${kinds(r3)})`);
   }
 }
 

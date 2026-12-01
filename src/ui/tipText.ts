@@ -77,8 +77,7 @@ export function tipText(id: TipId, theme: Theme, R: Rules, ev: TipEvent = {}): T
     case 'rotas':
     case 'rapida':
     case 'relevo':
-    case 'terra':
-    case 'fazenda': {
+    case 'terra': {
       const mode = modeById(id);
       const M = { ...R, ...mode.rules };
       // Linhas curtas: o cartão tem de caber em três linhas de leitura rápida (o resto está na ajuda).
@@ -109,12 +108,6 @@ export function tipText(id: TipId, theme: Theme, R: Rules, ev: TipEvent = {}): T
             `A paisagem é um campo só: a emenda rende até ${M.matchPoints}.`,
             'A mancha paga ao crescer e, de uma vez, ao ser cercada.',
             'A água que chega faz render as terras de antes.',
-          ),
-        fazenda: () =>
-          lines(
-            'Cada lavoura é uma fazenda: feche a cerca para construir.',
-            `Celeiro com ${M.farm?.barn ?? 3} peças; rio, pasto, vila e estrada, o resto.`,
-            'Cada construção traz peças. Sem missões.',
           ),
       }[id]();
       return { title: mode.name, html };

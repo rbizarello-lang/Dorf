@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import type { KitPart, KitTools } from './brasil';
 
-// Kits do modo Fazenda (src/core/farm.ts): silo, caixa-d'água, carroça e a sede. Geometria procedural, sem arquivo de arte. O celeiro, o
-// poço, o moinho e o curral reaproveitam os kits que já existem (`barn`, `well`, `mill` + `sails`, `fence`). Convenções do lib: a frente (porta)
+// Kits dos sítios de lavoura (`Theme.farmstead`): silo, caixa-d'água, carroça e a sede. Geometria procedural, sem arquivo de arte. O celeiro e o
+// curral reaproveitam os kits que já existem (`barn`, `fence`). Convenções do lib: a frente (porta)
 // fica em +z, a carroça olha para +x e todos ficam sobre o chão (y = 0); `tint = 1` deixa a cor da instância tingir a parte.
 
 export interface FarmColors {

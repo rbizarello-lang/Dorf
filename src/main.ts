@@ -4,7 +4,6 @@ import { SEASON_KIND, SEASON_NAME, seasonAt } from './core/seasons';
 import { DEFAULT_RULES, type PlaceResult, type Rules } from './core/board';
 import { clockEggs } from './core/eggs';
 import { Game } from './core/game';
-import { FARM_NAME, type FarmKind } from './core/farm';
 import { MODES, dailyRule, dailySeed, modeById, modeRules, type Mode, type ModeId } from './core/modes';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
 import { gameUrl, shareText, shareUrl, terrainPoints } from './core/share';
@@ -770,10 +769,9 @@ function newGameWarning() {
 function requestNewGame() {
   const card = (m: Mode) =>
     `<button class="mode-card" type="button" data-act="mode" data-mode="${m.id}" aria-current="${m.id === mode.id}"><strong>${m.name}${m.more ? ' <em>em teste</em>' : ''}</strong><span>${m.tagline}</span>${m.daily && !special ? dailyNote() : ''}</button>`;
-  const shown = MODES.filter((m) => !m.key || m.id === mode.id || params.has(m.key) || hashParams.has(m.key));
-  const more = shown.filter((m) => m.more);
+  const more = MODES.filter((m) => m.more);
   const cards =
-    shown.filter((m) => !m.more).map(card).join('') +
+    MODES.filter((m) => !m.more).map(card).join('') +
     (more.length ? `<details class="more-modes"${mode.more ? ' open' : ''}><summary>Mais modos</summary>${more.map(card).join('')}</details>` : '');
   hud.showModal(`
     <h2 id="modal-title">Nova partida</h2>
@@ -1393,8 +1391,7 @@ function refreshRoutePeek() {
   // têm a própria etiqueta de peças (Entrepostos, Terra contínua).
   const R = game.rules;
   const back = peek && !R.infinite && !R.fixedStack && !R.riverTrade && !R.terra ? peek.tilesGained : 0;
-  const farmPeek = peek?.farm.hits.length ? ` · ergue ${[...new Set(peek.farm.hits.map((h) => FARM_NAME[h.kind].toLowerCase()))].join(', ')}` : '';
-  gainPeek = !peek ? '' : `${farmPeek}${peek.questsDone.length ? ' · cumpre missão' : ''}${back > 0 ? ` · +${back} peça${back > 1 ? 's' : ''}` : ''}${peek.questsFailed.length ? ' · perde missão' : ''}`;
+  gainPeek = !peek ? '' : `${peek.questsDone.length ? ' · cumpre missão' : ''}${back > 0 ? ` · +${back} peça${back > 1 ? 's' : ''}` : ''}${peek.questsFailed.length ? ' · perde missão' : ''}`;
   const cw = peek ? game.check(hover.q, hover.r)?.water : undefined;
   waterPeek = !cw ? '' : cw.sea ? ` · chega ao mar +${cw.gain}` : cw.flows ? (cw.hidden ? ` · nascente escondida +${cw.gain}` : cw.spring ? ` · nascente +${cw.gain}` : ` · água +${cw.gain}`) : ' · água parada';
   routePeek = peek?.routes ?? [];
@@ -1473,13 +1470,6 @@ function announce(res: PlaceResult, fairConnected: boolean) {
   if (res.produced > 0 && every > 0) {
     notes.push({ text: `As construções produziram · +${res.produced} peça${res.produced > 1 ? 's' : ''}`, kind: 'good' });
     hud.floater(s.x, s.y - (res.perfect ? 78 : 46), `Produção +${res.produced} peça${res.produced > 1 ? 's' : ''}`, 'tiles');
-  }
-  // Fazenda: o que a peça ergueu (um aviso só, com as peças que as construções trazem).
-  if (res.farm.hits.length) {
-    const names = res.farm.hits.map((h) => FARM_NAME[h.kind]);
-    notes.push({ text: `Fazenda: ${names.join(', ')} · +${res.farm.points} · +${res.farm.tiles} peça${res.farm.tiles > 1 ? 's' : ''}`, kind: 'good' });
-    hud.floater(s.x, s.y - (res.perfect ? 110 : 78), `${names.join(' · ')} +${res.farm.tiles} peça${res.farm.tiles > 1 ? 's' : ''}`, 'tiles');
-    sfx.hammer(0.3);
   }
   if (res.placed.eraMark !== undefined) notes.push({ text: `Marco da era: ${eraName(res.placed.eraMark)}`, kind: 'good' });
   for (const t of res.closed) {
@@ -2244,26 +2234,6 @@ window.addEventListener('resize', () => {
 // ------------------------------------------------------------------ modos especiais
 
 /** Joga N peças instantaneamente com a IA gulosa (captura de tela e teste de carga). */
-/**
- * Modo Fazenda: a jogada de mais pontos + 40 por peça devolvida, testada numa cópia do tabuleiro. A IA gulosa só conta bordas e
- * quase nunca fecha a cerca de uma fazenda, então `?auto` e `?demo` não mostrariam as construções. Determinística (a primeira empatada).
- */
-function farmMove(): { q: number; r: number; rot: number } | null {
-  const def = game.current;
-  if (!def) return null;
-  let best: { q: number; r: number; rot: number; v: number } | null = null;
-  for (const k of game.board.frontier) {
-    const [q, r] = unkey(k);
-    for (let rot = 0; rot < 6; rot++) {
-      if (!game.board.checkDef(q, r, def, rot).valid) continue;
-      const res = game.board.clone().place(q, r, def, rot);
-      const v = res.points + 40 * res.tilesGained;
-      if (!best || v > best.v) best = { q, r, rot, v };
-    }
-  }
-  return best;
-}
-
 function autoPlace(n: number, infinite: boolean) {
   if (infinite) game.stack = n + 10;
   const t0 = performance.now();
@@ -2271,7 +2241,7 @@ function autoPlace(n: number, infinite: boolean) {
   // Gerador próprio: com ?seed, o tabuleiro de exemplo sai igual a cada carga (capturas comparáveis).
   const rand = mulberry32(game.seed ^ 0x5eed);
   for (let i = 0; i < n && game.current; i++) {
-    const m = game.rules.farm ? farmMove() : game.bestMove(rand);
+    const m = game.bestMove(rand);
     if (!m) break;
     game.rot = m.rot;
     const res = game.place(m.q, m.r);
@@ -3243,14 +3213,6 @@ function start(data: unknown) {
   world.rig.target.set(x, 0, z);
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
 };
-// Modo Fazenda: centraliza na i-ésima peça que ergueu construções (de `tipo`, se dado) e devolve os tipos, ou null.
-(window as unknown as { __farm: (i?: number, zoom?: number, kind?: string) => string[] | null }).__farm = (i = 0, zoom = 3, kind) => {
-  const list = game.board.list.filter((p) => p.farm?.length && (!kind || p.farm.some((h) => h.kind === kind)));
-  const p = list[i];
-  if (!p) return null;
-  (window as unknown as { __goto: (q: number, r: number, zoom?: number) => void }).__goto(p.q, p.r, zoom);
-  return p.farm!.map((h) => h.kind + (h.edge ? '*' : ''));
-};
 // Relevo: as peças assentadas com o nível da casa e as bordas (conferir onde há vila em platô, rio entre níveis etc.).
 (window as unknown as { __tiles: () => { q: number; r: number; level: number; edges: number[] }[] }).__tiles = () =>
   game.board.list.map((p) => ({ q: p.q, r: p.r, level: world.levelOf(p.q, p.r), edges: [...p.edges] }));
@@ -3324,28 +3286,6 @@ function start(data: unknown) {
   for (let i = 0; i < 4; i++) if (game.board.tiles.has(hkey(12 + i, 0))) return false;
   const placed = [0, 1, 2, 3].map((i) => game.board.placeRaw(12 + i, 0, { edges: [...edges], seed: 9000 + i, quest: null }, 0));
   world.placeInstant(placed, game.board);
-  return true;
-};
-// Modo Fazenda (só a imagem): uma fazenda de 7 peças fora do mapa com uma construção de cada tipo, e centraliza nela.
-(window as unknown as { __farmShow: (zoom?: number) => boolean }).__farmShow = (zoom) => {
-  const F = T.Field, cq = 12, cr = 4;
-  const outer = [T.Grass, T.Water, T.Grass, T.Village, T.Rail, T.Forest];
-  const kinds: FarmKind[] = ['barn', 'well', 'pen', 'mill', 'cart', 'silo'];
-  const cells = [{ q: cq, r: cr, edges: [F, F, F, F, F, F], farm: [{ kind: 'house' as FarmKind, sector: 0 }, { kind: 'silo' as FarmKind, sector: 3 }] }];
-  DIRS.forEach(([dq, dr], i) => {
-    const edges = [T.Grass, T.Grass, T.Grass, T.Grass, T.Grass, T.Grass];
-    edges[(i + 3) % 6] = edges[(i + 2) % 6] = edges[(i + 4) % 6] = F;
-    edges[i] = outer[i];
-    cells.push({ q: cq + dq, r: cr + dr, edges, farm: [{ kind: kinds[i], sector: (i + 3) % 6 }] });
-  });
-  if (cells.some((c) => game.board.tiles.has(hkey(c.q, c.r)))) return false;
-  const placed = cells.map((c, i) => {
-    const p = game.board.placeRaw(c.q, c.r, { edges: [...c.edges], seed: 9400 + i * 53, quest: null }, 0);
-    p.farm = c.farm;
-    return p;
-  });
-  world.placeInstant(placed, game.board);
-  (window as unknown as { __goto: (q: number, r: number, zoom?: number) => void }).__goto(cq, cr, zoom);
   return true;
 };
 // Rio reto de 7 peças e três lagos, fora do mapa, para conferir meandros, emendas, enseadas e ilhotas.

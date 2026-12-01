@@ -2640,8 +2640,8 @@ export class Lib {
     if (theme.irrigation) set('shaduf', shadufGeometry());
     // A geometria segue o tema. A chave continua única em qualquer estágio.
     set('barn', barnGeometry(theme.barn));
-    // Modo Fazenda (src/core/farm.ts): o celeiro, o poço, o moinho e o curral são os kits de sempre; estes são os que só a fazenda usa.
-    {
+    // Sítios de lavoura (`Theme.farmstead`): o celeiro e o curral são os kits de sempre; estes são os que só a fazenda usa.
+    if (theme.farmstead) {
       const h0 = theme.houses[0];
       const fc = { walls: h0.walls[0], roofs: h0.roofs[0], wood: theme.trunk, window: theme.window, barn: theme.barn.colors as [string, string, string] };
       set('farm:silo', siloGeometry(TOOLS, fc));

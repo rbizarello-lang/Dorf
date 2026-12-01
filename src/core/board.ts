@@ -8,7 +8,6 @@ import { INFLUENCE, INFLUENCE_CAP, SYN_KINDS, type SynHit, type SynKind, synergy
 import { payRoutes, type RouteHit, type RoutePost } from './routes';
 import { STARTER_PROFILE, heightFit, tileProfile, worldHeights } from './relief';
 import { PatchCache, TERRA, patchViews, continuity, fitPoints, moistAffected, moistureAt, rotComp, seamPoints, smearComp, tileMix, type Comp, type PatchField, type PatchView, type TerraView } from './terra';
-import { farmBuild, farmIndex, type FarmHit, type FarmSpec } from './farm';
 import { hiddenSpringAt, isSpring, springEligible, springRevealed, waterState, type SpringSite, type WaterState, type WaterTile } from './water';
 import { T, isStrict, rotateEdges, type QuestKind, type TileDef } from './tiles';
 
@@ -112,8 +111,6 @@ export interface Rules {
    * entra na pilha. A carta da era do tipo da construção faz cada uma contar mais (`BLESSING.produce`). 0 = não produzem.
    */
   synergyTilesEvery: number;
-  /** Modo Fazenda (src/core/farm.ts): cada grupo de plantação ergue celeiro, poço, curral, silo, moinho e carroça quando junta o que cada um pede; null = sem fazendas. */
-  farm: FarmSpec | null;
 }
 
 export const DEFAULT_RULES: Rules = {
@@ -170,7 +167,6 @@ export const DEFAULT_RULES: Rules = {
   questTilesBase: 3,
   questGrowth: 5,
   synergyTilesEvery: 10,
-  farm: null,
 };
 
 export interface Placed {
@@ -201,8 +197,6 @@ export interface Placed {
   /** Terra contínua: a composição de terreno de cada borda (mundo), e a umidade que a peça já rendeu. */
   comp?: Comp;
   moist?: number;
-  /** Modo Fazenda: construções que esta peça ergueu (a peça que completou o que a fazenda pedia). */
-  farm?: FarmHit[];
 }
 
 /** Terra contínua, na prévia de uma peça: continuidade e pontos de cada borda encostada (NaN / 0 sem vizinho) e se a peça é perfeita. */
@@ -321,8 +315,6 @@ export interface PlaceResult {
   produced: number;
   /** Rotas pagas nesta jogada (modo Estrada Real). Vazio no clássico. */
   routes: RouteHit[];
-  /** Modo Fazenda: construções erguidas nesta jogada, com os pontos e as peças que renderam (já somados). */
-  farm: { hits: FarmHit[]; points: number; tiles: number };
 }
 
 export class Board {
@@ -339,8 +331,6 @@ export class Board {
   readonly synergyCount: Record<SynKind, number> = { lumber: 0, mill: 0, pasture: 0, apiary: 0 };
   /** Produção das construções: 1 por interação, mais o que a carta da era do tipo acrescenta (`rules.synergyTilesEvery`). */
   production = 0;
-  /** Modo Fazenda: construções erguidas na partida. */
-  farmCount = 0;
   /** Era atual da vila (0 = primeira). */
   era = 0;
   /** Era cujo marco espera a próxima peça com vila, ou null. */
@@ -575,7 +565,6 @@ export class Board {
     b.questsCompleted = this.questsCompleted;
     for (const k of SYN_KINDS) b.synergyCount[k] = this.synergyCount[k];
     b.production = this.production;
-    b.farmCount = this.farmCount;
     b.era = this.era;
     b.markPending = this.markPending;
     b.lookout = this.lookout;
@@ -891,19 +880,6 @@ export class Board {
       points += h.points;
       tilesGained += h.tiles;
     }
-    // Fazendas: o que a peça completou nos grupos de plantação que passam por ela.
-    const farm: PlaceResult['farm'] = { hits: [], points: 0, tiles: 0 };
-    if (R.farm) {
-      farm.hits = farmBuild(this, R.farm, placed);
-      if (farm.hits.length) placed.farm = farm.hits;
-      for (const h of farm.hits) {
-        farm.points += R.farm.points[farmIndex(h.kind)];
-        farm.tiles += R.farm.tiles[farmIndex(h.kind)];
-        this.farmCount++;
-      }
-      points += farm.points;
-      tilesGained += farm.tiles;
-    }
     const deliveries: Port[] = [];
     if (this.ports.length) {
       const { connected, shipments } = this.voyageAt(q, r, edges);
@@ -926,7 +902,7 @@ export class Board {
       eraUp = this.era;
       this.markPending = this.era;
     }
-    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, synergies: c.synergies, tilesGained, questsDone, questsFailed, newQuest, site, eraUp, wonder, special, influence: c.influence, produced, routes, deliveries, farm };
+    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, synergies: c.synergies, tilesGained, questsDone, questsFailed, newQuest, site, eraUp, wonder, special, influence: c.influence, produced, routes, deliveries };
   }
 
   blessed(id: BlessingId) {

@@ -14,7 +14,6 @@ import { levelAt, tileProfile, worldHeights } from '../core/relief';
 import { seasonAt } from '../core/seasons';
 import type { SiteKind } from '../core/sites';
 import type { SynHit, SynKind } from '../core/synergy';
-import type { FarmKind } from '../core/farm';
 import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { CameraRig, FOV, START_YAW } from './cameraRig';
@@ -2071,10 +2070,7 @@ export class World {
 
   private build(def: TileDef, synergies: { sector: number; kind: SynKind }[], flow?: number[], extra?: { center?: boolean; eraMark?: number; site?: SiteKind; wonder?: boolean; widths?: number[]; spring?: boolean; eggs?: BuildOpts['eggs']; levels?: BuildOpts['levels']; at?: { q: number; r: number; rot: number } }) {
     const { at, ...rest } = extra ?? {};
-    // Fazenda: `at` é a peça colocada (`Placed.farm`, setor do mundo) e o desenho quer o setor da origem, como nas interações.
-    const placed = at as ({ rot: number; farm?: { sector: number; kind: FarmKind; edge?: boolean }[] } & typeof at) | undefined;
-    const farm = placed?.farm?.length ? placed.farm.map((h) => ({ sector: (h.sector - placed.rot + 6) % 6, kind: h.kind, edge: h.edge })) : undefined;
-    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], synergies, houses: this.lib.houseMeta, flow, special: def.special, continuous: !!this.warp, farm, ...this.hillFor(def, at), ...rest });
+    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], synergies, houses: this.lib.houseMeta, flow, special: def.special, continuous: !!this.warp, ...this.hillFor(def, at), ...rest });
     if (this.vivaOn) developBuild(tb, def.edges, this.stagesAt(def, at));
     return tb;
   }
