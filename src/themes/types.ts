@@ -194,6 +194,8 @@ export interface CropKind {
  * Bichos do pasto. Um tipo novo (renas, ema, crocodilo...) entra só com um `case` em `animalGeometry` (render/lib.ts):
  * o compilador cobra a entrada, e `Theme.animals` e `Theme.fauna` já o aceitam.
  */
+/** Construção de fazenda de `Theme.farmstead` (kits `barn`, `farm:tank`, `fence` com bichos, `farm:silo`, `farm:cart`, `farm:house`). */
+export type FarmsteadKind = 'barn' | 'tank' | 'pen' | 'silo' | 'cart' | 'house';
 export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffalo' | 'llama' | 'camel' | 'deer' | 'rover' | 'duck' | 'ibis' | 'crocodile' | 'ox' | 'heron' | 'zebu' | 'rhea' | 'maned' | 'anteater' | 'reindeer' | 'moose' | 'fox';
 
 /** Modelo pronto do piloto (`?modelos`, `render/kits/modelos.ts`) no lugar de um kit desenhado em código. */
@@ -391,6 +393,13 @@ export interface Theme {
   crops: CropKind[];
   /** Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. */
   barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur'; colors: [string, string, string] };
+  /**
+   * Sítios de lavoura (opcional, só paisagem): a peça com 2 ou mais bordas de plantação ganha, com chance `chance`, uma construção de
+   * fazenda dentro da plantação, escolhida pelo que a peça toca: caixa-d'água com rio, curral com bichos com prado, carroça com estrada,
+   * sede com vila; senão silo ou celeiro. Peça com 4 ou mais bordas de plantação pode ganhar uma segunda (`second`). Cada construção
+   * tem um aldeão trabalhando ao lado. Gerador à parte: o resto da peça não muda. Sem o campo, nada.
+   */
+  farmstead?: { chance: number; second?: number };
   grass: string[];
   bush: string[];
   flowers: string[];
