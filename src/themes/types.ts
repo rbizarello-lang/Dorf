@@ -13,6 +13,7 @@ export type Period = 'antiguidade' | 'medieval' | 'moderna' | 'contemporanea' | 
 export type TreeGeo =
   | 'conifer' // pinheiro em camadas
   | 'round' // copa redonda genérica
+  | 'atlantic' // copa arredondada e irregular da Mata Atlântica
   | 'blossom' // copa florida em cachos (cerejeira, ipê)
   | 'palm' // palmeira / buriti / tamareira
   | 'crystal' // cristais (ficção)
@@ -516,6 +517,8 @@ export interface Theme {
   relief?: {
     amp: number;
     style: 'suave' | 'serra' | 'terraco' | 'falesia' | 'dique';
+    /** Para 'serra', domo costeiro com dois tons de rocha e a cor da mata no pé. */
+    granite?: [string, string, string];
     snow?: boolean;
     rock?: string;
     /** Mata (essa cor, em facetas) no alto da serra em vez de neve: o chapadão de rocha com a mata no topo. */

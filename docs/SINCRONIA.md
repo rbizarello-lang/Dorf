@@ -29,6 +29,7 @@ O Roger pediu que os dois agentes trabalhem em sincronia no mesmo repositório. 
 | Paisagem viva: celeiros por tema | Astra | `astra/paisagem-viva` | na `main` nos cinco temas (#122, `c126e2a`). [Relatório](propostas/paisagem-viva/RELATORIO.md) |
 | Paisagem viva: alargamento dos canais | Astra | `astra/canal-vivo` | na `main` (#125, `721bde7`), com emenda simétrica, atualização da malha e teste de reconstrução. [Relatório e prancha](propostas/canal-vivo/RELATORIO.md) |
 | Guanabara e Chamonix com kits procedurais do jogo | Astra | `astra/temas-guanabara-chamonix` | na `main` (#130, `93c9813`). [Relatório e pranchas](propostas/temas-guanabara-chamonix/RELATORIO.md) |
+| G2 Domo de granito e copa de Mata Atlântica | Astra | `astra/guanabara-granito` | implementada, em revisão. [Relatório e prancha](propostas/guanabara-granito/RELATORIO.md) |
 | D48 Avaliação autônoma do jogo (16 capturas e a lista priorizada P1 a P3) | Claude | `dorf/d48-avaliacao` | na `main` (#124, `1d21c3f`), [avaliação](propostas/avaliacao-autonoma/AVALIACAO.md) |
 | D49 Casas vazias no pé das peças (sem paredes de vidro, visíveis à noite) | Claude | `dorf/d49-casas-vazias` | na `main` (#127, `bb1fc78`), [relatório](propostas/d49/RELATORIO.md) |
 | D50 Fim de partida coerente e ajustes de interface | Claude | `dorf/d50-interface` | na `main` (#128, `bda5bee`), [relatório](propostas/d50/RELATORIO.md) |

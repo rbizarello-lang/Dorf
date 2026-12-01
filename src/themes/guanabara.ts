@@ -30,7 +30,7 @@ export const guanabara: Theme = {
   vehicle: 'cart',
   vehicleColors: ['#506d69', '#c0a27d'],
   forest: [
-    { geo: 'round', weight: 0.47, colors: ['#3e7648', '#34734a', '#558552'] },
+    { geo: 'atlantic', weight: 0.47, colors: ['#3e7648', '#34734a', '#558552'] },
     { geo: 'puff', weight: 0.32, colors: ['#295d3c', '#427747', '#5b8649'] },
     { geo: 'palm', weight: 0.18, colors: ['#629341', '#507d3c', '#688e43'] },
     { geo: 'blossom', weight: 0.03, colors: ['#d6ad49', '#e1b653'] },
@@ -61,7 +61,7 @@ export const guanabara: Theme = {
   rock: '#9b9a90',
   animals: { kind: 'duck', colors: ['#f1e8db', '#a2977e', '#987f69'] },
   fauna: [{ kind: 'heron', weight: 1, colors: ['#f2eee5', '#e3e8e8'], where: 'margem', time: 'dia', chance: 0.42 }],
-  relief: { amp: 0.82, style: 'serra', tall: 1.15, rock: '#92928a', crown: '#42764b', slopeTrees: ['round', 'puff'] },
+  relief: { amp: 0.82, style: 'serra', tall: 1.15, rock: '#92928a', granite: ['#aaa49a', '#827f79', '#42764b'], slopeTrees: ['atlantic', 'puff'] },
   ambience: [{ kind: 'agua', weight: 0.72 }, { kind: 'aves', weight: 0.62 }, { kind: 'cigarras', weight: 0.32 }],
   boat: 'sailboat',
   boatColors: ['#e5ddd2', '#fcf6e9'],
