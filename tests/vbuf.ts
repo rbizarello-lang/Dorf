@@ -7,6 +7,10 @@ import { THEMES } from '../src/themes/themes';
 
 const LIMIT = 8;
 const INSTANCE = 3; // iColor + matriz + matriz anterior
+// O WebGPU também limita os atributos de vértice por pipeline (maxVertexAttributes = 16, o mesmo mínimo do WebGL2). Todo lote leva a
+// matriz da instância por atributo (`instancesAsAttributes` em gpu.ts): 4 pela matriz, 4 pela matriz anterior (TRAA) e 1 pelo iColor.
+const ATTR_LIMIT = 16;
+const INSTANCE_ATTRS = 9;
 let fails = 0;
 const ok = (c: boolean, msg: string) => {
   if (!c) {
@@ -19,7 +23,7 @@ type Attr = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 const buffers = (g: THREE.BufferGeometry) => new Set(Object.values(g.attributes).map((a) => (a as THREE.InterleavedBufferAttribute).data ?? a)).size;
 const comp = (a: Attr, i: number, c: number) => (c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i));
 
-let kits = 0, worst = 0, worstKey = '';
+let kits = 0, worst = 0, worstKey = '', worstAttrs = 0, worstAttrsKey = '';
 const lib = new Lib();
 for (const theme of THEMES) {
   lib.applyTheme(theme);
@@ -37,6 +41,13 @@ for (const theme of THEMES) {
       worstKey = `${theme.id}/${k}`;
     }
     ok(total <= LIMIT - 1, `${theme.id}/${k}: ${geo} buffers de geometria + ${INSTANCE} da instância = ${total} (deixe 1 de folga: ${LIMIT - 1})`);
+    // Atributos: os do kit (cada um ocupa um lugar, nenhum é matriz), fora o iColor que o `instGeometry` acrescenta, mais os da instância.
+    const attrs = Object.keys(base.attributes).length + INSTANCE_ATTRS;
+    if (attrs > worstAttrs) {
+      worstAttrs = attrs;
+      worstAttrsKey = `${theme.id}/${k}`;
+    }
+    ok(attrs <= ATTR_LIMIT, `${theme.id}/${k}: ${Object.keys(base.attributes).join(',')} + ${INSTANCE_ATTRS} da instância = ${attrs} atributos de vértice (limite ${ATTR_LIMIT})`);
     // O intercalado não pode mudar o conteúdo lido pelos materiais.
     for (const [name, a] of Object.entries(base.attributes)) {
       const b = g.getAttribute(name) as Attr | undefined;
@@ -53,4 +64,4 @@ if (fails) {
   console.error(`${fails} falha(s) em ${kits} kits`);
   process.exit(1);
 }
-console.log(`vbuf ok: ${kits} kits em ${THEMES.length} temas, no máximo ${worst} buffers de vértice (${worstKey}), limite ${LIMIT}`);
+console.log(`vbuf ok: ${kits} kits em ${THEMES.length} temas, no máximo ${worst} buffers de vértice (${worstKey}), limite ${LIMIT}; no máximo ${worstAttrs} atributos (${worstAttrsKey}), limite ${ATTR_LIMIT}`);

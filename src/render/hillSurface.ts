@@ -1,8 +1,10 @@
 import { corner, INR } from '../core/hex';
 import type { HillProfile } from '../core/hills';
-import { terraceFaces, terraceHeight, type TerraceFace } from './villageTerraces';
+import { packTerraceFaces, terraceFaces, terraceHeight, TERRACE_STRIDE } from './villageTerraces';
 
 const corners = Array.from({ length: 6 }, (_, i) => corner(i));
+/** Um triângulo da malha recortado em patamares nunca chega a tantas faces (ver `terrace`). */
+const TERRACE_SLOT = 4096;
 
 /**
  * Guarda a cota nos nós da malha do chão (Encostas, modelo do GPT Astra em jogo-entrepostos 75f92e0). Quem pisa no chão (casas,
@@ -12,7 +14,11 @@ const corners = Array.from({ length: 6 }, (_, i) => corner(i));
 export class HillSurface {
   private stride: number;
   private values: Float32Array;
-  private terraces?: Map<number, TerraceFace[]>;
+  // Patamares de vila: por triângulo recortado, onde as faces dele começam em `terraceData` e quantas são (início × TERRACE_SLOT + faces).
+  // As faces ficam compactas, 9 números cada, num vetor só: como objetos (face, 3 pontos, 4 números por ponto) eram ~35 MB numa
+  // partida de 300 peças, e daqui só se lê a cota.
+  private terraces?: Map<number, number>;
+  private terraceData: number[] = [];
   peak: number;
 
   constructor(readonly profile: HillProfile, readonly divisions: number, height: (x: number, z: number, side: number, boundary: boolean) => number) {
@@ -45,7 +51,8 @@ export class HillSurface {
     const faces = terraceFaces(heights, strength);
     for (const { points } of faces) for (const p of points) this.peak = Math.max(this.peak, p.y);
     const index = (side * this.stride + a) * this.stride + b;
-    (this.terraces ??= new Map()).set(index * 2 + Number(upper), faces);
+    (this.terraces ??= new Map()).set(index * 2 + Number(upper), (this.terraceData.length / TERRACE_STRIDE) * TERRACE_SLOT + faces.length);
+    packTerraceFaces(faces, this.terraceData);
     return faces;
   }
 
@@ -74,9 +81,9 @@ export class HillSurface {
     if (a + b >= this.divisions) return this.values[i];
     const du = u - a, dv = v - b, h1 = this.values[i + this.stride], h2 = this.values[i + 1];
     const upper = du + dv > 1 && a + b + 1 < this.divisions;
-    const faces = base ? undefined : this.terraces?.get(i * 2 + Number(upper));
-    if (faces) {
-      const h = terraceHeight(faces, upper ? du + dv - 1 : du, upper ? 1 - du : dv);
+    const slot = base ? undefined : this.terraces?.get(i * 2 + Number(upper));
+    if (slot !== undefined) {
+      const h = terraceHeight(this.terraceData, Math.floor(slot / TERRACE_SLOT), slot % TERRACE_SLOT, upper ? du + dv - 1 : du, upper ? 1 - du : dv);
       if (h !== undefined) return h;
     }
     if (!upper) return this.values[i] * (1 - du - dv) + h1 * du + h2 * dv;

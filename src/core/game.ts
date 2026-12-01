@@ -225,20 +225,43 @@ export class Game {
    * mais pontos, depois menor q, menor r e menor giro.
    */
   rankMoves(n: number): (Move & { points: number })[] {
-    const def = this.current;
-    if (!def || n <= 0) return [];
-    const out: (Move & { points: number })[] = [];
-    for (const k of this.board.frontier) {
-      const [q, r] = unkey(k);
-      let best: (Move & { points: number }) | null = null;
-      for (let rot = 0; rot < 6; rot++) {
-        const res = this.previewAt(q, r, rot);
-        if (res && (!best || res.points > best.points)) best = { q, r, rot, score: res.points, points: res.points };
-      }
-      if (best) out.push(best);
+    const job = this.rankMovesJob(n);
+    while (!job.step(Infinity)) {
+      // de uma vez
     }
-    out.sort((a, b) => b.points - a.points || a.q - b.q || a.r - b.r);
-    return out.slice(0, n);
+    return job.moves;
+  }
+
+  /**
+   * O mesmo `rankMoves`, em fatias (O9): com 300 peças a conta leva de 30 ms (Clássico) a 130 ms (Terra) num computador e
+   * várias vezes isso num celular, e de uma vez trava o quadro. `step(cells)` confere até `cells` casas da fronteira e
+   * devolve `true` quando acabou; aí `moves` tem a resposta, igual à de `rankMoves`. A fronteira é copiada ao pedir:
+   * se a partida mudar no meio (jogada, giro, desfazer), quem chama joga o pedido fora.
+   */
+  rankMovesJob(n: number): { step(cells: number): boolean; moves: (Move & { points: number })[] } {
+    const def = this.current;
+    const cells = def && n > 0 ? [...this.board.frontier] : [];
+    const out: (Move & { points: number })[] = [];
+    let i = 0;
+    const job = {
+      moves: [] as (Move & { points: number })[],
+      step: (count: number) => {
+        for (let c = 0; c < count && i < cells.length; c++, i++) {
+          const [q, r] = unkey(cells[i]);
+          let best: (Move & { points: number }) | null = null;
+          for (let rot = 0; rot < 6; rot++) {
+            const res = this.previewAt(q, r, rot);
+            if (res && (!best || res.points > best.points)) best = { q, r, rot, score: res.points, points: res.points };
+          }
+          if (best) out.push(best);
+        }
+        if (i < cells.length) return false;
+        out.sort((a, b) => b.points - a.points || a.q - b.q || a.r - b.r);
+        job.moves = out.slice(0, n);
+        return true;
+      },
+    };
+    return job;
   }
 
   /**

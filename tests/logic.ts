@@ -1,6 +1,9 @@
 // Escrito pelo agente revisor (Sonnet) durante a QA do protótipo; adaptado para o repositório.
 // Teste de lógica (sem three): simula partidas com a IA gulosa e confere invariantes
 // contra oráculos independentes (BFS de grupos, pontuação recalculada, validade por força bruta).
+import { spawn } from 'node:child_process';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { DEFAULT_RULES, Board, type Placed, type Quest, type Rules } from '../src/core/board';
 import { Game } from '../src/core/game';
 import { DIRS, hkey, opposite, unkey, hexToWorld, worldToHex, hexDistance } from '../src/core/hex';
@@ -166,19 +169,27 @@ function oracleGroupSize(b: Board, anchor: Placed, sector: number) {
 }
 
 /** BFS sobre (peça, setor): todos os setores do grupo. */
+// Número próprio de cada peça para a chave (peça, setor) da busca. Vem da identidade do objeto, não do tabuleiro: numerar a lista
+// inteira a cada chamada custava metade do tempo deste teste.
+const oracleIds = new WeakMap<Placed, number>();
+let oracleNextId = 0;
+function oracleId(p: Placed) {
+  let id = oracleIds.get(p);
+  if (id === undefined) oracleIds.set(p, (id = oracleNextId++));
+  return id;
+}
+
 function oracleGroupMembers(b: Board, anchor: Placed, sector: number): Array<[Placed, number]> {
-  const idx = new Map<Placed, number>();
-  b.list.forEach((p, i) => idx.set(p, i));
   const seen = new Set<number>();
   const stack: Array<[Placed, number]> = [[anchor, sector]];
-  seen.add(idx.get(anchor)! * 6 + sector);
+  seen.add(oracleId(anchor) * 6 + sector);
   const members: Array<[Placed, number]> = [];
   while (stack.length) {
     const [p, s] = stack.pop()!;
     members.push([p, s]);
     const terr = p.edges[s];
     const push = (pp: Placed, ss: number) => {
-      const k = idx.get(pp)! * 6 + ss;
+      const k = oracleId(pp) * 6 + ss;
       if (!seen.has(k)) {
         seen.add(k);
         stack.push([pp, ss]);
@@ -1077,11 +1088,22 @@ function replay(log: GameLog, upTo = log.moves.length) {
 
 const N_GAMES = Number(process.argv[2] ?? 300);
 const t0 = Date.now();
-const logs: GameLog[] = [];
 const POLICIES: Policy[] = ['greedy', 'quest', 'random', 'worst'];
 // Os modos de antes do Relevo mantêm a mistura das 600 partidas. Os demais têm oráculos próprios.
 const OLD_MODES = MODES.filter((m) => m.id !== 'relevo' && m.id !== 'terra' && m.id !== 'entrepostos');
-for (let g = 0; g < N_GAMES; g++) {
+type PlayedLog = GameLog & { policy?: string };
+
+// As partidas simuladas, na ordem de sempre: as N dos modos de antes do Relevo, 60 do Relevo, 60 da Terra contínua e 42 com as regras de antes da v15.
+// Cada uma depende só do próprio índice (semente, tema, jogador, modo), então dá para reparti-las entre processos (abaixo).
+type Job = { kind: 'antigos' | 'relevo' | 'terra' | 'antes'; g: number };
+const JOBS: Job[] = [
+  ...Array.from({ length: N_GAMES }, (_, g): Job => ({ kind: 'antigos', g })),
+  ...Array.from({ length: 60 }, (_, g): Job => ({ kind: 'relevo', g })),
+  ...Array.from({ length: 60 }, (_, g): Job => ({ kind: 'terra', g })),
+  ...Array.from({ length: 42 }, (_, g): Job => ({ kind: 'antes', g })),
+];
+
+function playOld(g: number): PlayedLog {
   const themeIdx = g % THEMES.length;
   const policy = POLICIES[Math.floor(g / THEMES.length) % POLICIES.length];
   const seed = 1000 + g * 7919;
@@ -1094,68 +1116,52 @@ for (let g = 0; g < N_GAMES; g++) {
   (lg as GameLog & { policy?: string }).policy = policy;
   inc('partidas_' + policy);
   inc('modo_' + mode.id);
-  logs.push(lg);
+  return lg;
 }
 // Modo Relevo: partidas à parte, com o oráculo de encaixe de altura e de degraus (cobrem todos os temas e as 4 políticas).
-{
+function playRelevo(g: number): PlayedLog {
   const relevo = MODES.find((m) => m.id === 'relevo')!;
-  for (let g = 0; g < 60; g++) {
-    const themeIdx = g % THEMES.length;
-    const policy = POLICIES[Math.floor(g / THEMES.length) % POLICIES.length];
-    const seed = 500000 + g * 7919;
-    seedMathRandom(seed ^ 0xabcdef);
-    const lg = simulate(seed, themeIdx, g < 20, policy, relevo, g % 3 === 1 ? [...SPECIAL_KINDS] : []);
-    (lg as GameLog & { policy?: string }).policy = policy;
-    inc('modo_relevo');
-    logs.push(lg);
-  }
+  const themeIdx = g % THEMES.length;
+  const policy = POLICIES[Math.floor(g / THEMES.length) % POLICIES.length];
+  const seed = 500000 + g * 7919;
+  seedMathRandom(seed ^ 0xabcdef);
+  const lg = simulate(seed, themeIdx, g < 20, policy, relevo, g % 3 === 1 ? [...SPECIAL_KINDS] : []);
+  (lg as GameLog & { policy?: string }).policy = policy;
+  inc('modo_relevo');
+  return lg;
 }
 // Modo Terra contínua: partidas à parte, com o oráculo da regra (campo, continuidade, manchas, umidade, peça de volta e água do mundo) e o
 // jogo inteiro por cima (missões, eras, sítios, cartas); cobrem todos os temas e as 4 políticas. As 20 primeiras conferem o resto a cada jogada.
-{
+function playTerra(g: number): PlayedLog {
   const terra = MODES.find((m) => m.id === 'terra')!;
-  for (let g = 0; g < 60; g++) {
-    const themeIdx = g % THEMES.length;
-    const policy = POLICIES[Math.floor(g / THEMES.length) % POLICIES.length];
-    const seed = 700000 + g * 7919;
-    seedMathRandom(seed ^ 0xabcdef);
-    const lg = simulate(seed, themeIdx, g < 20, policy, terra, g % 3 === 1 ? [...SPECIAL_KINDS] : []);
-    (lg as GameLog & { policy?: string }).policy = policy;
-    inc('modo_terra');
-    logs.push(lg);
-  }
-  assert((counters.terra_fechamentos ?? 0) > 40 && (counters.terra_pecas_de_volta ?? 0) > 40 && (counters.terra_pontos_umidade ?? 0) > 500, `terra: pouca cobertura (${counters.terra_fechamentos} fechamentos, ${counters.terra_pecas_de_volta} peças de volta, ${counters.terra_pontos_umidade} pontos de umidade)`);
+  const themeIdx = g % THEMES.length;
+  const policy = POLICIES[Math.floor(g / THEMES.length) % POLICIES.length];
+  const seed = 700000 + g * 7919;
+  seedMathRandom(seed ^ 0xabcdef);
+  const lg = simulate(seed, themeIdx, g < 20, policy, terra, g % 3 === 1 ? [...SPECIAL_KINDS] : []);
+  (lg as GameLog & { policy?: string }).policy = policy;
+  inc('modo_terra');
+  return lg;
 }
 // Botões das regras v15 (docs/propostas/regras/PLANO.md): ligados, valem em todas as partidas acima (missão de perfeitos de 3+ vizinhas,
 // prêmio da missão pelo que pede, missões que crescem, construções que produzem). Estas partidas os DESLIGAM todos de uma vez sobre o
 // Clássico, para o outro ramo de cada um (a regra de antes) continuar coberto. Todos os temas e as 4 políticas; as 10 primeiras conferem
 // o resto a cada jogada.
-{
+function playBefore(g: number): PlayedLog {
   const knobs: Partial<Rules> = { perfectQuestMin: 0, questTilesPer: 0, questGrowth: 0, synergyTilesEvery: 0 };
-  for (let g = 0; g < 42; g++) {
-    const themeIdx = g % THEMES.length;
-    const policy = POLICIES[Math.floor(g / THEMES.length) % POLICIES.length];
-    const seed = 900000 + g * 7919;
-    seedMathRandom(seed ^ 0xabcdef);
-    const lg = simulate(seed, themeIdx, g < 10, policy, MODES[0], [], knobs);
-    (lg as GameLog & { policy?: string }).policy = policy;
-    inc('regras_de_antes');
-    logs.push(lg);
-  }
-  assert((counters.pecas_das_construcoes ?? 0) > 20 && (counters.missoes_crescidas ?? 0) > 20, `botões do plano: pouca cobertura (${counters.pecas_das_construcoes} peças de construção, ${counters.missoes_crescidas} missões crescidas)`);
+  const themeIdx = g % THEMES.length;
+  const policy = POLICIES[Math.floor(g / THEMES.length) % POLICIES.length];
+  const seed = 900000 + g * 7919;
+  seedMathRandom(seed ^ 0xabcdef);
+  const lg = simulate(seed, themeIdx, g < 10, policy, MODES[0], [], knobs);
+  (lg as GameLog & { policy?: string }).policy = policy;
+  inc('regras_de_antes');
+  return lg;
 }
-// Partida rápida: a pilha de 30 nunca cresce, então colocadas + descartadas ≤ 30 em toda partida.
-{
-  const quick = logs.filter((l) => l.mode === 'rapida');
-  assert(quick.length > 0, 'nenhuma partida simulada no modo rápido');
-  for (const l of quick) assert(l.placed + l.discarded <= 30 && l.finalStack === 0, `rápida: ${l.placed} colocadas + ${l.discarded} descartes, pilha final ${l.finalStack}`);
-  console.log(`Partida rápida: ${quick.length} partidas, no máximo ${Math.max(...quick.map((l) => l.placed + l.discarded))} peças`);
-}
-console.log(`Simulação: ${N_GAMES} partidas em ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 
-// Replay completo e parcial
 let replayFull = 0, replayPartial = 0, replayMismatch = 0;
-for (const log of logs) {
+// Replay completo e parcial
+function checkReplay(log: GameLog) {
   const { game, moves } = replay(log);
   replayFull++;
   const ok = game.board.score === log.finalScore && game.stack === log.finalStack && game.placedCount === log.placed && moves.length === log.moves.length && game.discarded === log.discarded;
@@ -1187,11 +1193,10 @@ for (const log of logs) {
     }
   }
 }
-console.log(`Replay: ${replayFull} completos + ${replayPartial} parciais, divergências: ${replayMismatch}`);
 
-// Continuação após replay parcial: joga o resto das jogadas e compara o final
 let contOk = 0, contBad = 0;
-for (const log of logs.slice(0, 120)) {
+// Continuação após replay parcial: joga o resto das jogadas e compara o final
+function checkContinuation(log: GameLog) {
   const k = Math.max(1, Math.floor(log.moves.length / 3));
   const { game } = replay(log, k);
   for (const [q, r, rot, ...picks] of log.moves.slice(k)) {
@@ -1203,8 +1208,98 @@ for (const log of logs.slice(0, 120)) {
   if (game.board.score === log.finalScore && game.stack === log.finalStack) contOk++;
   else contBad++;
 }
+
+// O que o resumo lê de cada partida (as jogadas e os estados só servem ao replay, feito no processo que jogou).
+type Light = Pick<PlayedLog, 'seed' | 'mode' | 'policy' | 'placed' | 'discarded' | 'finalStack' | 'finalScore' | 'quests'>;
+interface Part {
+  logs: [number, Light][];
+  counters: Record<string, number>;
+  themeStats: typeof themeStats;
+  fails: string[];
+  replay: [number, number, number];
+  cont: [number, number];
+}
+
+/** Joga e confere (replay e continuação) as partidas de índice ≡ `i` (mod `n`) neste processo; os totais ficam nas variáveis de sempre. */
+function runPart(i: number, n: number): Part {
+  const out: [number, Light][] = [];
+  for (let k = i; k < JOBS.length; k += n) {
+    const { kind, g } = JOBS[k];
+    const log = kind === 'antigos' ? playOld(g) : kind === 'relevo' ? playRelevo(g) : kind === 'terra' ? playTerra(g) : playBefore(g);
+    checkReplay(log);
+    // As 120 primeiras partidas, como sempre.
+    if (k < 120) checkContinuation(log);
+    out.push([k, { seed: log.seed, mode: log.mode, policy: log.policy, placed: log.placed, discarded: log.discarded, finalStack: log.finalStack, finalScore: log.finalScore, quests: log.quests }]);
+  }
+  return { logs: out, counters, themeStats, fails, replay: [replayFull, replayPartial, replayMismatch], cont: [contOk, contBad] };
+}
+
+// Fatias (O5): as partidas tomam quase todo o tempo deste teste, que era o mais longo do `npm test` (2 min sozinho). O processo
+// principal reparte as partidas entre filhos (`--fatia i/n arquivo`), cada um joga e confere as suas e devolve os totais num arquivo, e
+// o principal soma tudo e segue com o resto como sempre. `LOGIC_JOBS=1` (ou `TEST_JOBS=1`) roda tudo neste processo; o resultado é o mesmo.
+const sliceAt = process.argv.indexOf('--fatia');
+if (sliceAt > 0) {
+  const [i, n] = process.argv[sliceAt + 1].split('/').map(Number);
+  writeFileSync(process.argv[sliceAt + 2], JSON.stringify(runPart(i, n)));
+  process.exit(0);
+}
+const LOGIC_JOBS = Math.max(1, Math.min(JOBS.length, Number(process.env.LOGIC_JOBS ?? process.env.TEST_JOBS) || Math.min(4, availableParallelism())));
+const logs: Light[] = [];
+if (LOGIC_JOBS === 1) {
+  for (const [, l] of runPart(0, 1).logs) logs.push(l);
+} else {
+  const files = Array.from({ length: LOGIC_JOBS }, (_, i) => `${process.argv[1]}.fatia-${i}.json`);
+  const codes = await Promise.all(
+    files.map(
+      (file, i) =>
+        new Promise<number>((resolve) => {
+          const child = spawn(process.execPath, [process.argv[1], String(N_GAMES), '--fatia', `${i}/${LOGIC_JOBS}`, file], { stdio: ['ignore', 'inherit', 'inherit'] });
+          child.on('error', () => resolve(1));
+          child.on('close', (code) => resolve(code ?? 1));
+        }),
+    ),
+  );
+  const parts: Part[] = [];
+  codes.forEach((code, i) => {
+    if (code) fail(`a fatia ${i}/${LOGIC_JOBS} das partidas terminou com o código ${code}`);
+    else parts.push(JSON.parse(readFileSync(files[i], 'utf8')) as Part);
+    rmSync(files[i], { force: true });
+  });
+  const all: [number, Light][] = [];
+  for (const p of parts) {
+    all.push(...p.logs);
+    for (const [k, v] of Object.entries(p.counters)) inc(k, v);
+    for (const [id, s] of Object.entries(p.themeStats)) {
+      const ts = themeStats[id];
+      if (!ts) themeStats[id] = s;
+      // Tudo soma, menos o pico de missões ativas.
+      else for (const key of Object.keys(s) as (keyof typeof s)[]) ts[key] = key === 'maxActive' ? Math.max(ts[key], s[key]) : ts[key] + s[key];
+    }
+    for (const f of p.fails) if (fails.length < 60) fails.push(f);
+    replayFull += p.replay[0];
+    replayPartial += p.replay[1];
+    replayMismatch += p.replay[2];
+    contOk += p.cont[0];
+    contBad += p.cont[1];
+  }
+  for (const [, l] of all.sort((a, b) => a[0] - b[0])) logs.push(l);
+}
+assert((counters.terra_fechamentos ?? 0) > 40 && (counters.terra_pecas_de_volta ?? 0) > 40 && (counters.terra_pontos_umidade ?? 0) > 500, `terra: pouca cobertura (${counters.terra_fechamentos} fechamentos, ${counters.terra_pecas_de_volta} peças de volta, ${counters.terra_pontos_umidade} pontos de umidade)`);
+assert((counters.regras_de_antes ?? 0) === 42 && (counters.pecas_das_construcoes ?? 0) > 20 && (counters.missoes_crescidas ?? 0) > 20, `botões do plano: pouca cobertura (${counters.regras_de_antes} partidas de antes, ${counters.pecas_das_construcoes} peças de construção, ${counters.missoes_crescidas} missões crescidas)`);
+// Partida rápida: a pilha de 30 nunca cresce, então colocadas + descartadas ≤ 30 em toda partida.
+{
+  const quick = logs.filter((l) => l.mode === 'rapida');
+  assert(quick.length > 0, 'nenhuma partida simulada no modo rápido');
+  for (const l of quick) assert(l.placed + l.discarded <= 30 && l.finalStack === 0, `rápida: ${l.placed} colocadas + ${l.discarded} descartes, pilha final ${l.finalStack}`);
+  console.log(`Partida rápida: ${quick.length} partidas, no máximo ${Math.max(...quick.map((l) => l.placed + l.discarded))} peças`);
+}
+console.log(`Simulação: ${N_GAMES} partidas em ${((Date.now() - t0) / 1000).toFixed(1)} s${LOGIC_JOBS > 1 ? ` (${LOGIC_JOBS} processos)` : ''}`);
+console.log(`Replay: ${replayFull} completos + ${replayPartial} parciais, divergências: ${replayMismatch}`);
 console.log(`Continuação pós-replay: ok ${contOk}, divergente ${contBad}`);
 if (contBad) fail(`continuação pós-replay divergiu em ${contBad} partidas`);
+
+// O resto do arquivo não depende das partidas: semente fixa para o `Math.random` (antes ficava a da última partida jogada).
+seedMathRandom(0x5eed1e);
 
 // ------------------------------------------------------------------ hex: viagem de ida e volta
 {
@@ -1389,18 +1484,22 @@ if (contBad) fail(`continuação pós-replay divergiu em ${contBad} partidas`);
 }
 
 // ------------------------------------------------------------------ resumo
-console.log('\nContadores:', JSON.stringify(counters));
+// Em ordem alfabética: a ordem de criação mudaria com a repartição das partidas entre processos.
+console.log('\nContadores:', JSON.stringify(Object.fromEntries(Object.entries(counters).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))));
 // Duração da partida no modo clássico, por jogador: é a medida do balanceamento (pilha, missões, recompensas).
 console.log('\nClássico, por jogador (mediana de peças colocadas · média de missões cumpridas):');
 for (const p of POLICIES) {
-  const ls = logs.filter((l) => (l as GameLog & { policy?: string }).policy === p && l.mode === 'classico');
+  const ls = logs.filter((l) => l.policy === p && l.mode === 'classico');
   if (!ls.length) continue;
   const placed = ls.map((l) => l.placed).sort((a, b) => a - b);
   const med = placed[Math.floor(placed.length / 2)];
   console.log(`  ${p.padEnd(7)} partidas ${String(ls.length).padStart(3)}  peças ${String(med).padStart(4)} (de ${placed[0]} a ${placed[placed.length - 1]})  missões ${(ls.reduce((a, l) => a + l.quests, 0) / ls.length).toFixed(1)}  pontos ${(ls.reduce((a, l) => a + l.finalScore, 0) / ls.length).toFixed(0)}`);
 }
 console.log('\nPor tema:');
-for (const [id, s] of Object.entries(themeStats)) {
+// Na ordem do catálogo (a ordem de criação mudaria com a repartição das partidas entre processos).
+for (const { id } of THEMES) {
+  const s = themeStats[id];
+  if (!s) continue;
   console.log(
     `  ${id.padEnd(9)} partidas ${s.games}  jogadas/partida ${(s.moves / s.games).toFixed(1)}  pontos médios ${(s.score / s.games).toFixed(0)}  descartes ${s.discards}  missões ok ${s.questsDone} (exatas ${s.exactDone})  perdidas ${s.questsFailed}  fechadas ${s.closed}  perfeitos ${s.perfects}  máx.ativas ${s.maxActive}  partidas>maxQuests ${s.overshootGames}`,
   );
