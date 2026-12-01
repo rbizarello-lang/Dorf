@@ -14,7 +14,7 @@ import type { SiteKind } from '../core/sites';
 import type { SpecialKind } from '../core/specials';
 import { isStrict, T, type TileDef } from '../core/tiles';
 import { gatesOf, type CropKind, type Theme } from '../themes/types';
-import { BODY, CROP_LAYOUT, type HouseMeta } from './lib';
+import { BODY, CROP_LAYOUT, MURETA_LEN, type HouseMeta } from './lib';
 
 // `corner` e `edgeMid` fazem seno e cosseno a cada chamada e entram nos laços de cada vértice (distância à borda, arrimos): guarda por índice.
 /** Comporta no relevo suave: o espelho do arrozal de baixo cresce este tanto e mede a altura da água a esta distância do centro. */
@@ -53,6 +53,16 @@ const FOREST_FLOOR = 1.35;
 let forestBase = false;
 export const setForestBase = (on: boolean) => {
   forestBase = on;
+};
+/**
+ * Quintais da vila (item 3.1 da rodada 2 do visual): com o relevo suave a vila virou uma chapa de terra lisa. Atrás de cada
+ * casa, do lado de fora da rua, um quintal de grama com tufos, flores ou horta e uma mureta baixa de pedra na divisa.
+ * Gerador à parte (`YARD_SEED`): o resto da peça sai igual. `?vila=base` volta à vila sem quintais (`setYardBase`).
+ */
+const YARD_SEED = 0x9a4d3e;
+let yardBase = false;
+export const setYardBase = (on: boolean) => {
+  yardBase = on;
 };
 /** Fator do chão da mata (o campo de terreno da Terra contínua, `U.landCol`, usa o mesmo). */
 export const forestDark = () => (forestBase ? 1 : FOREST_DARK);
@@ -3174,6 +3184,47 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const l = Math.hypot(mx, mz) || 1;
         const t = (h.x * mx + h.z * mz) / (l * l);
         lane([h.x, h.z], [mx * t, mz * t], 0.018);
+      }
+    }
+    if (!yardBase) {
+      const yr = mulberry32((seed ^ YARD_SEED) >>> 0);
+      // Grama cuidada: o prado puxado para o verde das moitas (no cerrado do Brasil o prado é ocre e o quintal sumia).
+      const lawn = tc(theme.ground[T.Grass]).clone().lerp(tc(theme.bush[0]), 0.5);
+      const stoneC = tc(theme.rock).clone().lerp(vg, 0.35);
+      const GRASS: Splat = [1, 0, 0, 0];
+      for (const h of houses) {
+        if (h.sector < 0) continue;
+        const [mx, mz] = edgeMid(h.sector);
+        const l = Math.hypot(mx, mz) || 1, ux = mx / l, uz = mz / l;
+        // Lado da casa em relação à rua (que vai do meio da borda ao centro): o quintal fica do lado de fora.
+        const side = Math.sign(-uz * h.x + ux * h.z) || 1, nx = -uz * side, nz = ux * side;
+        const rad = 0.085 + yr() * 0.035, along = (yr() - 0.5) * 0.06;
+        const gap = houseR(h.s) + rad * 0.6;
+        const px = h.x + nx * gap + ux * along, pz = h.z + nz * gap + uz * along;
+        if (!free(px, pz, rad * 0.6) || clear(px, pz) < rad + 0.01 || Math.hypot(px, pz) > INR - rad - 0.03) continue;
+        if (houses.some((o) => o !== h && Math.hypot(o.x - px, o.z - pz) < houseR(o.s) + rad * 0.7)) continue;
+        disc(g, px, pz, rad, 0.0042, vary(yr, lawn, 0.04), 10, GRASS);
+        taken.push([px, pz]);
+        for (let k = Math.max(1, Math.round(3 * detail)); k > 0; k--) {
+          const a = yr() * Math.PI * 2, d = Math.sqrt(yr()) * rad * 0.8;
+          D('grass', px + Math.cos(a) * d, 0, pz + Math.sin(a) * d, yr() * 6, randRange(yr, 0.8, 1.2), vary(yr, tc(pick(yr, theme.grass)), 0.06));
+        }
+        const roll = yr();
+        if (roll < 0.45) {
+          // Canteiro de flores.
+          const c = tc(pick(yr, theme.flowers));
+          for (let f = 0; f < 4; f++) D('flower', px + (yr() - 0.5) * rad, 0, pz + (yr() - 0.5) * rad, 0, 1, c);
+        } else if (roll < 0.8) {
+          // Horta: arbustos baixos em fila.
+          for (let b = -1; b <= 1; b++) D('bush', px + ux * b * rad * 0.45, 0, pz + uz * b * rad * 0.45, yr() * 6, 0.55 + yr() * 0.2, vary(yr, tc(pick(yr, theme.bush)), 0.05));
+        }
+        // Mureta na divisa de fora (paralela à rua) e num dos lados.
+        const wx = px + nx * rad * 0.95, wz = pz + nz * rad * 0.95;
+        D('mureta', wx, 0, wz, yawTo(ux, uz), [(rad * 2) / MURETA_LEN, 1, 1], vary(yr, stoneC, 0.05));
+        if (yr() < 0.6) {
+          const e = yr() < 0.5 ? 1 : -1;
+          D('mureta', px + ux * e * rad * 0.95, 0, pz + uz * e * rad * 0.95, yawTo(nx, nz), [(rad * 1.6) / MURETA_LEN, 1, 1], vary(yr, stoneC, 0.05));
+        }
       }
     }
     if (plaza) {

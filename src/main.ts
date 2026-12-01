@@ -26,7 +26,7 @@ import { autoStartTier, gpuName } from './render/gpuTier';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
-import { setForestBase } from './render/tileBuilder';
+import { setForestBase, setYardBase } from './render/tileBuilder';
 import { migrateBests } from './themes/legacy';
 import { THEMES, themeById, type Theme } from './themes/themes';
 import { withSafeColors } from './ui/a11y';
@@ -156,6 +156,8 @@ world.hillsOn = params.get('encostas') !== '0';
 world.reliefSoft = params.get('relevo') !== 'base';
 // `?mata=base`: a mata de antes do item 2.3 da rodada 2 (chão claro, copas menores), para capturas antes e depois.
 setForestBase(params.get('mata') === 'base');
+// `?vila=base`: a vila sem os quintais e as muretas do item 3.1 da rodada 2, para capturas antes e depois.
+setYardBase(params.get('vila') === 'base');
 // `?chao=base`: o chão dos temas de antes da onda 2 (vila como foco de valor, `Theme.groundBefore`); os telhados ficam os novos.
 if (params.get('chao') === 'base') for (const th of THEMES) if (th.groundBefore) th.ground = th.groundBefore;
 {
@@ -3238,6 +3240,14 @@ function start(data: unknown) {
   world.rig.target.set(x, 0, z);
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   if (stage !== undefined) world.syncWonder({ wonder: { tile: w.tile, stage }, rules: game.rules } as typeof game.board, false);
+  return true;
+};
+(window as unknown as { __morador: (i?: number, zoom?: number) => boolean }).__morador = (i = 0, zoom) => {
+  const f = world.life.villagerPos(i);
+  if (!f) return false;
+  world.rig.goal.set(f.x, 0, f.z);
+  world.rig.target.set(f.x, 0, f.z);
+  if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return true;
 };
 (window as unknown as { __folk: (i?: number, zoom?: number) => boolean }).__folk = (i = 0, zoom) => {
