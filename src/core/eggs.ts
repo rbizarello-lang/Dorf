@@ -24,6 +24,16 @@ export type EggTrigger =
   | { kind: 'bordas'; terrain: EggTerrain; min: number; max?: number }
   /** Chance rara por peça (0 a 1), sorteada só pela semente da peça e pelo ovo. */
   | { kind: 'sorte'; chance: number }
+  /**
+   * A peça encaixa uma borda do terreno numa vizinha do mesmo terreno que está em outro nível de altura (platôs da semente,
+   * `levelAt`): a peça de cima ou a de baixo, tanto faz a ordem. Precisa do `levelOf` do rastreador; sem ele, nunca vale.
+   */
+  | { kind: 'degrau'; terrain: EggTerrain }
+  /**
+   * Uma cena que o desenho do tema monta e só ele sabe quando acontece (`'cordada'`: `Theme.ascent`, a vila encostando no pé da serra).
+   * O `World` avisa quando ela toca numa jogada; o rastreador e o relógio nunca a avaliam. Cosmético (o vestígio sai do tabuleiro).
+   */
+  | { kind: 'cena'; scene: 'cordada' }
   /** Hora local do aparelho, de `from` até `to` (0 a 24; `from` > `to` atravessa a meia-noite). Cosmético. */
   | { kind: 'hora'; from: number; to: number }
   /** A data local cai em algum dos `holidays` do ovo. Cosmético. */
@@ -75,6 +85,8 @@ export interface EggSpec {
   name: string;
   /** Frase do aviso quando o ovo aparece. Omitir = só o efeito, sem texto. */
   note?: string;
+  /** Contexto mostrado no Almanaque depois de encontrado (de onde vem o costume ou a lenda). Omitir = vale a `note`. */
+  lore?: string;
   /** Todos os gatilhos precisam valer (E). Gatilhos de relógio não se misturam com `kit`. */
   when: EggTrigger[];
   /** Datas do gatilho `data`. */
@@ -112,7 +124,7 @@ export function eggRoll(seed: number, id: string): number {
   return (h >>> 0) / 4294967296;
 }
 
-const TILE_KINDS = new Set(['pecas', 'grupo', 'bordas', 'sorte']);
+const TILE_KINDS = new Set(['pecas', 'grupo', 'bordas', 'sorte', 'degrau']);
 export const isTileTrigger = (t: EggTrigger) => TILE_KINDS.has(t.kind);
 /** O ovo se decide só pela partida (nenhum gatilho de relógio)? Então pode pôr kit na peça. */
 export const isTileEgg = (e: EggSpec) => e.when.length > 0 && e.when.every(isTileTrigger);
@@ -150,7 +162,11 @@ export class EggTracker {
   private groupsDone = new Map<string, Set<number>>();
   count = 0;
 
-  constructor(private specs: readonly EggSpec[]) {}
+  /** `levelOf`: nível de altura da casa (só a semente decide, invariante 15), para o gatilho `degrau`. */
+  constructor(
+    private specs: readonly EggSpec[],
+    private levelOf?: (q: number, r: number) => number,
+  ) {}
 
   reset() {
     this.tiles.clear();
@@ -220,6 +236,16 @@ export class EggTracker {
         let n = 0;
         for (const e of t.edges) if (e === w.terrain) n++;
         if (n < w.min || n > (w.max ?? 6)) return false;
+      } else if (w.kind === 'degrau') {
+        if (!this.levelOf) return false;
+        const own = this.levelOf(t.q, t.r);
+        let ok = false;
+        for (let s = 0; s < 6 && !ok; s++) {
+          if (t.edges[s] !== w.terrain) continue;
+          const nb = this.tiles.get(hkey(t.q + DIRS[s][0], t.r + DIRS[s][1]));
+          ok = !!nb && nb !== t && nb.edges[opposite(s)] === w.terrain && this.levelOf(nb.q, nb.r) !== own;
+        }
+        if (!ok) return false;
       } else if (w.kind === 'sorte') {
         if (eggRoll(t.seed, egg.id) >= w.chance) return false;
       } else if (w.kind === 'grupo') {

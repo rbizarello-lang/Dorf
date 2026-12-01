@@ -433,6 +433,22 @@ export interface Theme {
     flooded?: boolean;
   };
   /**
+   * Comporta entre arrozais (Terraços do Oriente): onde uma borda de plantação encaixa noutra de plantação e as duas casas estão
+   * em platôs de níveis diferentes (`relief.levels`), a peça de cima abre uma comporta na taipa da aba da emenda e um fio de água
+   * desce o paredão até a aba da peça de baixo, que alaga e ganha espuma no pé. As duas abas ganham lâmina d'água (reflexo do céu).
+   * Cada lado sai só dos dois níveis, então a emenda é a mesma em qualquer ordem de jogada. Só aparência: sem regra nem save.
+   * `colors` = [postes e travessa, prancha da comporta]; `glaze` = cor do leito sob a lâmina das abas (padrão: a terra do arrozal).
+   */
+  sluice?: { colors: [string, string]; glaze?: string };
+  /**
+   * Cordada (Chamonix): onde uma borda de vila encosta numa borda de prado, mata ou vila de uma peça com serra (`relief.style: 'serra'`), a
+   * serra ganha um marco de pedras no alto do ombro virado para a vila, e quando o encontro acontece numa jogada, dois montanhistas
+   * presos a uma corda saem de um chalé e sobem até o marco pela face da serra (os pés seguem as facetas da malha). O marco fica; a
+   * subida é passageira. Cada encontro sai só das duas bordas, então o resultado é o mesmo em qualquer ordem. Só aparência.
+   * `colors` = [casaco do guia da frente, casaco do segundo, corda]; `cairn` = cor das pedras do marco.
+   */
+  ascent?: { colors: [string, string, string]; cairn: string };
+  /**
    * Chão pela distância ao rio (várzea): o prado e a plantação perto da água ganham a cor `color`, e a cor volta ao normal
    * a `reach` unidades do rio (1,7 ≈ uma peça de ponta a ponta). Vem de um mapa de distância (render/riverMap.ts) lido pelo
    * shader do chão, então não importa a ordem das peças: um rio posto depois também fertiliza o campo que já estava lá.

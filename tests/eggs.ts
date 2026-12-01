@@ -6,6 +6,7 @@ import { Game } from '../src/core/game';
 import { DIRS, opposite } from '../src/core/hex';
 import { mulberry32 } from '../src/core/rng';
 import { isStrict, T } from '../src/core/tiles';
+import { levelAt } from '../src/core/relief';
 import { THEMES } from '../src/themes/themes';
 import { clockEggs, EggTracker, eggRoll, hourOf, inHours, inHoliday, isClockEgg, isTileEgg, phaseOfTod, type EggSpec, type EggTile } from '../src/core/eggs';
 
@@ -118,6 +119,47 @@ ok(phaseOfTod('dawn') === 'dia' && phaseOfTod('aurora') === 'dia' && phaseOfTod(
   ok(t.add(tile(0, 0, 0, split)).length === 0, 'peça com mata em dois pedaços não forma grupo sozinha');
 }
 
+// --- degrau: borda do terreno encaixada numa vizinha igual em outro nível, em qualquer ordem; sem `levelOf`, nunca
+{
+  const P = [T.Field, T.Field, T.Field, T.Field, T.Field, T.Field];
+  const G = [T.Grass, T.Grass, T.Grass, T.Grass, T.Grass, T.Grass];
+  // Nível pela coluna: q ≥ 1 é o platô de cima.
+  const lv = (q: number) => (q >= 1 ? 1 : 0);
+  const e = () => [spec('comporta', [{ kind: 'degrau', terrain: T.Field }])];
+  const none = new EggTracker(e());
+  ok(none.add(tile(0, 0, 0, P)).length === 0 && none.add(tile(1, 1, 0, P)).length === 0, 'degrau: sem levelOf não dispara');
+  const up = new EggTracker(e(), (q) => lv(q));
+  ok(up.add(tile(0, 0, 0, P)).length === 0, 'degrau: peça sozinha não dispara');
+  ok(up.add(tile(1, 1, 0, P)).length === 1, 'degrau: a peça de cima encaixada na de baixo dispara');
+  const down = new EggTracker(e(), (q) => lv(q));
+  ok(down.add(tile(0, 1, 0, P)).length === 0 && down.add(tile(1, 0, 0, P)).length === 1, 'degrau: a de baixo depois da de cima também dispara');
+  const flat = new EggTracker(e(), (q) => lv(q));
+  ok(flat.add(tile(0, 1, 0, P)).length === 0 && flat.add(tile(1, 2, 0, P)).length === 0, 'degrau: mesmo nível não dispara');
+  const other = new EggTracker(e(), (q) => lv(q));
+  ok(other.add(tile(0, 0, 0, G)).length === 0 && other.add(tile(1, 1, 0, P)).length === 0, 'degrau: terreno diferente do outro lado não dispara');
+  // Partida de verdade: o rastreador bate com a conta direta (vizinhas assentadas, borda igual, nível diferente).
+  const seed = 4242;
+  const g = new Game(seed, { ...DEFAULT_RULES });
+  const level = (q: number, r: number) => levelAt(seed, q, r, 2);
+  const tr = new EggTracker([spec('d', [{ kind: 'degrau', terrain: T.Field }])], level);
+  let fired = 0, direct = 0;
+  for (let k = 0; k < 60 && !g.over; k++) {
+    const m = g.bestMove(mulberry32(k + 1));
+    if (!m) break;
+    g.rot = m.rot;
+    if (!g.place(m.q, m.r)) break;
+    const p = g.board.get(m.q, m.r)!;
+    let hit = false;
+    for (let s = 0; s < 6; s++) {
+      const n = g.board.get(m.q + DIRS[s][0], m.r + DIRS[s][1]);
+      if (p.edges[s] === T.Field && n?.edges[(s + 3) % 6] === T.Field && level(n.q, n.r) !== level(m.q, m.r)) hit = true;
+    }
+    if (hit) direct++;
+  }
+  for (const p of g.board.list) fired += tr.add({ q: p.q, r: p.r, index: p.index, edges: p.edges, seed: p.def.seed }).length;
+  ok(direct > 0 && fired === direct, `degrau: o rastreador bate com a conta direta (${fired} × ${direct})`);
+}
+
 // --- relógio: hora, data e peças `min` (E)
 {
   const noite = spec('ronda', [{ kind: 'hora', from: 22, to: 2 }, { kind: 'pecas', n: 30, min: true }]);
@@ -221,6 +263,17 @@ function bfsLargest(board: Board, terr: T): number {
   return best;
 }
 
+// --- cena (a cordada de Chamonix): quem dispara é o desenho; o rastreador e o relógio nunca a avaliam
+{
+  const cena = spec('cordada', [{ kind: 'cena', scene: 'cordada' }]);
+  ok(!isTileEgg(cena) && !isClockEgg(cena), 'cena: nem de peça nem de relógio');
+  const tr = new EggTracker([cena], () => 0);
+  let n = 0;
+  for (let i = 0; i < 40; i++) n += tr.add(tile(i, i, -i, [T.Village, T.Grass, T.Forest, T.Village, T.Grass, T.Field], i + 1)).length;
+  ok(n === 0, 'cena: o rastreador nunca a dispara');
+  ok(clockEggs([cena], new Date(2026, 11, 25, 23), 1000).length === 0, 'cena: o relógio nunca a dispara');
+}
+
 // --- os ovos que os temas trazem: gatilhos válidos e ids únicos
 for (const th of THEMES) {
   const eggs = th.eggs ?? [];
@@ -230,6 +283,8 @@ for (const th of THEMES) {
     ok(!(isClockEgg(e) && e.effect.some((x) => x.kind === 'kit')), `${th.id}/${e.id}: kit na peça não vale com gatilho de relógio`);
     ok(!e.when.some((w) => w.kind === 'data') || (e.holidays?.length ?? 0) > 0, `${th.id}/${e.id}: gatilho de data pede holidays`);
     for (const w of e.when) if (w.kind === 'sorte') ok(w.chance > 0 && w.chance <= 1, `${th.id}/${e.id}: chance entre 0 e 1`);
+    // A cena só acontece num tema que monta o desenho dela, e não divide o ovo com outros gatilhos (o desenho não os confere).
+    if (e.when.some((w) => w.kind === 'cena')) ok(e.when.length === 1 && !!th.ascent && !e.effect.some((x) => x.kind === 'kit'), `${th.id}/${e.id}: cena só com o desenho do tema`);
   }
 }
 

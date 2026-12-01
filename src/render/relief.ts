@@ -149,6 +149,35 @@ export function peakGeometry(o: PeakOpts): THREE.BufferGeometry {
   return m.build();
 }
 
+const peakTris = new Map<string, Float32Array>();
+/**
+ * Altura do alto da serra (a face mais alta da malha cheia) no ponto (x, z) do molde do kit, ou -Infinity fora dela. Lê a mesma
+ * geometria que o `Lib` desenha: as posições dependem só da neve e da mata no topo (os sorteios de cor delas gastam o gerador),
+ * então quem pisa na serra (a cordada, o marco de pedras) acompanha as facetas de verdade. Malha guardada por combinação.
+ */
+export function peakTop(o: { snow: boolean; crown?: unknown }, x: number, z: number): number {
+  const key = `${o.snow ? 1 : 0}${o.crown !== undefined ? 1 : 0}`;
+  let p = peakTris.get(key);
+  if (!p) {
+    const g = peakGeometry({ snow: o.snow, foot: '#000', crown: o.crown !== undefined ? '#000' : undefined });
+    p = g.getAttribute('position').array as Float32Array;
+    g.dispose();
+    peakTris.set(key, p);
+  }
+  let best = -Infinity;
+  for (let k = 0; k < p.length; k += 9) {
+    const ax = p[k], az = p[k + 2], bx = p[k + 3], bz = p[k + 5], cx = p[k + 6], cz = p[k + 8];
+    const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(det) < 1e-12) continue;
+    const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det;
+    const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det;
+    if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+    const y = u * p[k + 1] + v * p[k + 4] + (1 - u - v) * p[k + 7];
+    if (y > best) best = y;
+  }
+  return best;
+}
+
 /** Perfil do morro: altura (fração de HILL.h) a `d` do centro (0 a 1), arredondada, com o fundo afundado no chão. */
 export function hillProfile(d: number) {
   return Math.max(-0.1, Math.pow(Math.cos(Math.min(1, d) * Math.PI * 0.5), 1.25) * 1.1 - 0.1);

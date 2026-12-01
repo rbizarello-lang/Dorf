@@ -63,6 +63,7 @@ import {
   vertexColor,
 } from 'three/tsl';
 import { GROUND_EXTENT, GROUND_SIZE, HEIGHT_RANGE, groundMap } from './groundMap';
+import { GROUND_COLOR_RANGE } from './groundMesh';
 import { auroraSky } from './aurora';
 import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap } from './seaMap';
@@ -87,6 +88,12 @@ export const U = {
   water: uniform(new THREE.Color('#63b1dc')),
   /** Onda no chão quando uma peça assenta: (x, z, instante inicial, força). */
   ripple: uniform(new THREE.Vector4(0, 0, -100, 0)),
+  /**
+   * Água que chega pela comporta (Theme.sluice): (x, z) da comporta, instante em que a água chega e força (0 = nada); `sluiceDir`
+   * aponta para o arrozal de baixo. O espelho raso desse lado acende num anel que corre da comporta para fora.
+   */
+  sluice: uniform(new THREE.Vector4(0, 0, -100, 0)),
+  sluiceDir: uniform(new THREE.Vector2(1, 0)),
   /** Depuração de legibilidade (?silhueta): 1 pinta as decorações de preto e o chão de branco. */
   silhouette: uniform(0),
   /** Onda dourada do avanço de era: (x, z, instante inicial, força). */
@@ -713,6 +720,8 @@ export function makeGroundMaterial(land = false) {
   m.positionNode = displaced();
   const p = positionWorld.xz;
   const sp0 = attribute('splat', 'vec4');
+  // A cor de vértice do chão vem em 16 bits, dividida por `GROUND_COLOR_RANGE` (`groundMesh.ts`).
+  const vcol = vertexColor().rgb.mul(GROUND_COLOR_RANGE);
   let sp: N = sp0;
   let nG: N = normalWorld;
   let landShift: N = null;
@@ -820,7 +829,7 @@ export function makeGroundMaterial(land = false) {
   // Costura de cor com a peça vizinha, só no topo (a lateral fica com a cor do vértice).
   const seam = seamAt();
   // Na terra contínua a divisa entre peças é do campo (acima), e a costura do hexágono (que supõe a grade sem deslocamento) fica de fora.
-  const base0 = land ? mix(max(vertexColor().rgb.add(landShift), 0), seam.rgb, seam.a.mul(top).mul(float(1).sub(U.land))) : mix(vertexColor().rgb, seam.rgb, seam.a.mul(top));
+  const base0 = land ? mix(max(vcol.add(landShift), 0), seam.rgb, seam.a.mul(top).mul(float(1).sub(U.land))) : mix(vcol, seam.rgb, seam.a.mul(top));
   // Várzea: o prado e a plantação perto da água puxam para a cor fértil do tema (mapa de distância ao rio).
   const riverD = texture(riverMap.texture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(RIVER_DMAX);
   const nearRiver = float(1).sub(smoothstep(U.floodReach.mul(0.3), U.floodReach, riverD));
@@ -845,7 +854,7 @@ export function makeGroundMaterial(land = false) {
   const rockTone = hash(band.add(17)).mul(0.34).add(0.78).mul(texture(noiseTex, vec2(p.x.mul(2.3).add(p.y), positionWorld.y.mul(11))).b.mul(0.22).add(0.9));
   const rockK = smoothstep(0.28, 0.45, lean.add(grain.sub(0.5).mul(0.08))).mul(smoothstep(0.35, 0.55, nG.y)).mul(U.rock);
   // A rocha leva um tanto da cor do vértice (o pé da encosta é terra escura): nada de cinza chapado ao lado do verde.
-  const rockCol = mix(U.rockColor, vertexColor().rgb.mul(1.15), 0.4).mul(rockTone);
+  const rockCol = mix(U.rockColor, vcol.mul(1.15), 0.4).mul(rockTone);
   m.colorNode = mix(mix(ground, rockCol, rockK), vec3(1), U.silhouette);
   // Micro-relevo: três escalas do mapa de declive (a mesma textura da água) inclinam a normal, então a luz rasante lê tufos de
   // capim, folhiço, torrões e pedregulhos; as escalas finas somem com a distância (cintilariam). Nos campos, sulcos na direção do pincel.
@@ -911,6 +920,8 @@ interface WaterShade {
   bedN: N;
   /** Refletância difusa sob a luz direta: leito com cáusticas, água turva e espuma. */
   lit: N;
+  /** Quanto do reflexo do céu passa (1 = todo); a comporta (U.sluice) o apaga e acende. Omitir = 1. */
+  sky?: N;
 }
 
 /**
@@ -941,7 +952,7 @@ class WaterLighting extends SplitLighting {
   indirectSpecular(builder: N) {
     const { radiance, iblIrradiance, reflectedLight } = builder.context;
     const F = fresnelWater(normalView.dot(positionViewDirection)).toVar();
-    reflectedLight.indirectSpecular.addAssign(radiance.mul(F).mul(SKY_GAIN));
+    reflectedLight.indirectSpecular.addAssign(radiance.mul(F).mul(SKY_GAIN).mul(this.shade.sky ?? float(1)));
     reflectedLight.indirectDiffuse.addAssign(diffuseContribution.mul(iblIrradiance).mul(1 / Math.PI).mul(F.oneMinus()));
   }
 }
@@ -1117,21 +1128,42 @@ export function makeWaterMaterial() {
   const streak = nn.a.mul(smoothstep(0.4, 1, speed)).mul(smoothstep(0.004, 0.014, depth)).mul(0.12);
   const foam = max(edgeLine, lace).mul(0.85).add(streak).add(extra.z).clamp(0, 1).toVar();
   const foamCol = vec3(0.97, 0.98, 1).mul(float(1).sub(U.night.mul(0.5)));
-  const wet = mix(seen.add(murk), foamCol, foam);
+  // Comporta (U.sluice): no arrozal de baixo, o espelho raso ainda sem água fica fosco e turvo até o anel claro passar por ele,
+  // correndo da comporta para fora; depois volta ao reflexo de sempre. Com a força em 0 nada muda (o mix com 0 devolve o mesmo valor).
+  const sAge = t.sub(U.sluice.z);
+  const sRel = p.sub(U.sluice.xy);
+  const sD = length(sRel);
+  const sK = step(0, sAge).mul(float(1).sub(smoothstep(2.4, 3.2, sAge))).mul(U.sluice.w)
+    .mul(smoothstep(-0.01, 0.03, dot(sRel, U.sluiceDir)))
+    .mul(float(1).sub(smoothstep(0.34, 0.5, sD)))
+    .mul(float(1).sub(smoothstep(0.016, 0.03, depth)));
+  const sFront = sAge.mul(0.19);
+  const dry = smoothstep(sFront, sFront.add(0.05), sD).mul(sK);
+  // x·x e não pow2: o pow do GLSL com base negativa dá NaN, e NaN × 0 não zera (o rio dos outros temas mudava).
+  const sX = sD.sub(sFront).div(0.034);
+  const sRing = exp(sX.mul(sX).negate()).mul(sK);
+  const mud = bed.rgb.mul(0.45);
+  const wet = mix(mix(seen.add(murk), foamCol, foam), mud, dry.mul(0.85)).add(foamCol.mul(sRing.mul(0.4)));
   // Beira congelada: a coluna rasa vira gelo, o leito fundo continua água.
   const ice = smoothstep(0.02, 0, depth).mul(U.snow);
   m.colorNode = mix(wet, vec3(0.86, 0.92, 0.96), ice.mul(0.85));
   // Normal do leito: a mesma do chão (quase "para cima", com o relevo fino do material do chão).
   const bedSlope = texture(waterTex, pBed.mul(0.45)).rg.sub(0.5).mul(0.12);
   const bedW = vec3(bedSlope.x.negate(), 1, bedSlope.y.negate()).normalize();
-  m.shade = { bedN: cameraViewMatrix.mul(vec4(bedW, 0)).xyz.normalize(), lit: mix(seen.mul(caustic).add(murk), foamCol, foam) };
+  const lit = mix(seen.mul(caustic).add(murk), foamCol, foam);
+  m.shade = {
+    bedN: cameraViewMatrix.mul(vec4(bedW, 0)).xyz.normalize(),
+    lit: mix(lit, mud, dry.mul(0.85)).add(foamCol.mul(sRing.mul(0.4))),
+    // Antes do anel, o espelho ainda não reflete o céu; no anel, reflete a mais (a água acabou de chegar e está lisa).
+    sky: float(1).sub(dry.mul(0.92)).add(sRing.mul(0.7)),
+  };
 
   // Rugosidade com o filtro de Kaplanyan: a variação da normal dentro do pixel vira
   // rugosidade (α² += 2σ²), então o brilho do sol não pisca quando as ondas ficam menores
   // que o pixel. Espuma é fosca e apaga o reflexo de tela.
   const dnx = dFdx(nW), dny = dFdy(nW);
   const kernel = min(dot(dnx, dnx).add(dot(dny, dny)).mul(0.5), 0.18);
-  m.roughnessNode = mix(float(0.05 ** 4).add(kernel).sqrt().sqrt(), float(0.6), foam);
+  m.roughnessNode = mix(mix(float(0.05 ** 4).add(kernel).sqrt().sqrt(), float(0.6), foam), float(0.75), dry);
   ssrMask.set(m, mix(float(0.065), float(0.2), foam));
   m.receivedShadowNode = shadowWithClouds;
   return m;

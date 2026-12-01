@@ -90,7 +90,7 @@ export function warpBuild(b: TileBuild, e: ArrayLike<number>, w: Warp): TileBuil
     }
   } else pts(b.pos, pos);
   const decos: Deco[] = b.decos.map((o) => {
-    const [sx, sz] = shift(o.x, o.z);
+    const [sx, sz] = shift(o.anchor?.[0] ?? o.x, o.anchor?.[1] ?? o.z);
     return { ...o, x: o.x + sx, z: o.z + sz };
   });
   const chimneys = b.chimneys.slice();

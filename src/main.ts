@@ -116,6 +116,18 @@ const store = {
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const hud = new Hud();
 const sfx = new Sfx();
+// Tela de abertura (O2): sai quando o mapa já desenhou (`step`), ou na hora se o renderizador não subir (o aviso de erro fica à vista).
+let bootEl = document.getElementById('boot');
+function bootDone(now = false) {
+  const el = bootEl;
+  if (!el) return;
+  bootEl = null;
+  if (now) return void el.remove();
+  el.classList.add('done');
+  setTimeout(() => el.remove(), 400);
+}
+// Um erro antes do primeiro quadro não pode deixar a tela de abertura parada para sempre por cima do jogo.
+for (const ev of ['error', 'unhandledrejection']) window.addEventListener(ev, () => bootDone(true), { once: true });
 async function createWorld(): Promise<World> {
   try {
     // ?webgl força o backend WebGL2 (para comparar com o WebGPU).
@@ -125,6 +137,7 @@ async function createWorld(): Promise<World> {
       'beforeend',
       `<div class="modal"><div class="sheet" role="alertdialog" aria-labelledby="no-gl"><h2 id="no-gl">Sem gráficos 3D</h2><p>O navegador não conseguiu iniciar o WebGPU nem o WebGL2, que o jogo usa para desenhar o mapa. Atualize o navegador ou ative a aceleração por hardware nas configurações e recarregue a página.</p></div></div>`,
     );
+    bootDone(true);
     throw err;
   }
 }
@@ -167,7 +180,29 @@ hud.preview.appendChild(world.preview.canvas);
 world.onEgg = (egg, sounds, announce) => {
   for (const s of sounds) sfx.egg(s);
   if (announce && egg.note) hud.toast(egg.note, 'good');
+  // Partida de teste (?auto, ?stress, ?demo, ?bench) não conta como descoberta.
+  if (announce && !special) noteSecret(theme.id, egg.id);
 };
+
+/**
+ * Segredos já encontrados (`retalhos.segredos`): lista de "tema:ovo", lida com validação (formato e tamanho) e mostrada no
+ * Almanaque. Só cosmético: não entra no save nem no replay.
+ */
+const SECRET_RE = /^[a-z0-9-]{1,32}:[a-z0-9-]{1,48}$/;
+function foundSecrets(): Set<string> {
+  try {
+    const v = JSON.parse(store.get('segredos') ?? '[]') as unknown;
+    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && SECRET_RE.test(x)).slice(0, 400) : []);
+  } catch {
+    return new Set();
+  }
+}
+function noteSecret(themeId: string, eggId: string) {
+  const all = foundSecrets(), k = `${themeId}:${eggId}`;
+  if (all.has(k) || !SECRET_RE.test(k)) return;
+  all.add(k);
+  store.set('segredos', JSON.stringify([...all]));
+}
 
 // Minimapa (proposta 16): o clique leva a câmera; M abre e fecha.
 const minimap = new Minimap(document.getElementById('minimap')!, store, (x, z) => {
@@ -306,6 +341,9 @@ const nbLabel = () => {
 };
 /** "Onde encaixa": as melhores casas da peça atual. Valem só para a jogada e o giro em que foram pedidas. */
 let hints: { q: number; r: number; rot: number; points: number }[] | null = null;
+/** A conta do "Onde encaixa" em andamento (O9): anda alguns ms por quadro em `stepHints`, para não travar o quadro com o mapa grande. */
+let hintJob: ReturnType<Game['rankMovesJob']> | null = null;
+const HINT_BUDGET_MS = 8;
 let hintsKey = '';
 /** O "Onde encaixa" foi usado nesta partida do Desafio do dia: o texto de compartilhar avisa (J4.3). A chave `hinted` guarda a semente, para valer depois de recarregar. */
 let hinted = false;
@@ -313,26 +351,40 @@ let hinted = false;
 let marksBefore: { prev: Marks | undefined } | null = null;
 const hintsKeyNow = () => `${moves.length}:${game.board.list.length}:${game.rot}:${game.stack}:${game.seed}`;
 function clearHints() {
-  if (!hints) return;
+  if (!hints && !hintJob) return;
   hints = null;
+  hintJob = null;
   document.getElementById('btn-hints')!.setAttribute('aria-pressed', 'false');
+}
+/** Anda a conta por até `HINT_BUDGET_MS`. Mapa pequeno acaba na primeira chamada, a do próprio clique. */
+function stepHints() {
+  if (!hintJob) return;
+  const t0 = performance.now();
+  while (!hintJob.step(2)) if (performance.now() - t0 >= HINT_BUDGET_MS) return;
+  hints = hintJob.moves;
+  hintJob = null;
+  if (!hints.length) {
+    clearHints();
+    return;
+  }
+  if (mode.daily && !hinted && !special) {
+    hinted = true;
+    store.set('hinted', String(game.seed));
+  }
+  // Sugestão fora da janela ou debaixo de um cartão não aparecia (a etiqueta some): a câmera se ajeita para mostrar as três.
+  revealCells(hints);
 }
 function toggleHints() {
   const btn = document.getElementById('btn-hints')!;
-  if (hints || !game.current || isOver() || hud.modalOpen || capture.stage !== 'play') {
+  if (hints || hintJob || !game.current || isOver() || hud.modalOpen || capture.stage !== 'play') {
     hints = null;
+    hintJob = null;
   } else {
-    hints = game.rankMoves(3);
+    hintJob = game.rankMovesJob(3);
     hintsKey = hintsKeyNow();
-    if (!hints.length) hints = null;
-    else if (mode.daily && !hinted && !special) {
-      hinted = true;
-      store.set('hinted', String(game.seed));
-    }
-    // Sugestão fora da janela ou debaixo de um cartão não aparecia (a etiqueta some): a câmera se ajeita para mostrar as três.
-    if (hints) revealCells(hints);
+    stepHints();
   }
-  btn.setAttribute('aria-pressed', String(!!hints));
+  btn.setAttribute('aria-pressed', String(!!(hints || hintJob)));
 }
 /**
  * Traz casas para a parte livre da tela: o menor deslocamento da vista e, só se faltar, um pouco de
@@ -1632,11 +1684,28 @@ function almanac() {
       const how = k === 'log' ? '10 serrarias numa partida' : k === 'statue' ? 'a primeira maravilha' : '20 relíquias no total';
       return on ? `<li><b>${MONUMENT_NAME[k]}</b>: na praça do Centro.</li>` : `<li class="locked"><b>${MONUMENT_NAME[k]}</b>: preso, ${how}.</li>`;
     }).join('')}</ul>
+    <h3>Segredos das paisagens</h3>
+    ${secretsList()}
     <h3>Temas</h3>
     <table class="almanac"><thead><tr><th>Tema</th><th>Partidas</th><th>Maior era</th><th>Recorde</th></tr></thead><tbody>${rows}</tbody></table>
     <h3>Guardar o progresso</h3>
     <p class="muted">O progresso fica só neste navegador. Exporte para um arquivo como cópia de segurança ou para levar a outro aparelho.</p>
     <div class="row"><button class="secondary" type="button" data-act="export">Exportar progresso</button><button class="secondary" type="button" data-act="import">Importar progresso</button></div>`;
+}
+
+/** Segredos de cada tema: os encontrados com o contexto, os outros só contados (a descoberta é de quem joga). */
+function secretsList() {
+  const found = foundSecrets();
+  const items = THEMES.flatMap((th) => {
+    const eggs = th.eggs ?? [];
+    if (!eggs.length) return [];
+    const got = eggs.filter((e) => found.has(`${th.id}:${e.id}`));
+    const hidden = eggs.length - got.length;
+    const list = got.map((e) => `<li><b>${e.name}</b>: ${e.lore ?? e.note ?? ''}</li>`).join('');
+    const rest = hidden ? `<li class="locked">${hidden === eggs.length ? `Nenhum dos ${eggs.length} encontrado ainda.` : hidden === 1 ? `Falta 1 de ${eggs.length}.` : `Faltam ${hidden} de ${eggs.length}.`}</li>` : '';
+    return [`<li class="almanac-theme"><b>${th.name}</b> <span class="muted">${got.length} de ${eggs.length}</span><ul class="almanac-specials">${list}${rest}</ul></li>`];
+  });
+  return `<ul class="almanac-secrets">${items.join('')}</ul>`;
 }
 
 function synergyLegend() {
@@ -2569,7 +2638,8 @@ function step(now: number) {
     markers.push({ id: -100 - p.id, x: s.x + 4, y: s.y + 13, visible: s.visible, text: `${flag} ${harbor.name}`, color: harbor.color, dim, kind: 'harbor' });
   }
   // Onde encaixa: some ao colocar a peça ou girar (a chave muda).
-  if (hints && hintsKey !== hintsKeyNow()) clearHints();
+  if ((hints || hintJob) && hintsKey !== hintsKeyNow()) clearHints();
+  stepHints();
   if (hints) {
     let boxes: ReturnType<typeof hudBoxes> | null = null;
     hints.forEach((m, i) => {
@@ -2649,6 +2719,8 @@ function step(now: number) {
     if (capture.take) capture.updateCameraBtn();
   }
   stepCount++;
+  // Tela de abertura: sai no 2º quadro (o primeiro compila os shaders da cena e pode sair incompleto).
+  if (stepCount === 2) bootDone();
   // Quadros espaçados pela economia não dizem nada sobre a velocidade da placa.
   if (!isEconomy(paceFps) && !wasPaced) adaptQuality(realDt, now);
   wasPaced = isEconomy(paceFps);
@@ -2715,6 +2787,7 @@ function start(data: unknown) {
   if (params.get('brilho') === 'base') world.seaGlintCap = false;
   if (params.has('calcada')) U.pave.value = 1;
   (window as unknown as { __pools: () => unknown }).__pools = () => world.poolReport();
+  (window as unknown as { __ground: () => unknown }).__ground = () => world.groundMemory();
   // Tempo de GPU por quadro e por passe (`?gpu` ou `?bench`): `__gpu()` devolve o acumulado desde a última chamada.
   (window as unknown as { __gpu: () => unknown }).__gpu = () => ({ on: world.gpuOn, ...world.gpuTake(), draw: world.drawInfo() });
   // Medição para o PC de quem joga: `window.__perf(5)` ou `?perf`. A mediana ignora um quadro lento.
@@ -2771,7 +2844,12 @@ function start(data: unknown) {
   // ?step=rail ou ?step=water.1 (a i-ésima borda entre níveis): centraliza na rampa ou na cachoeira.
   if (params.has('step')) {
     const [k, i] = (params.get('step') ?? '').split('.');
-    (window as unknown as { __step: (kind: string, i: number) => unknown }).__step(k === 'water' ? 'water' : 'rail', Number(i) || 0);
+    (window as unknown as { __step: (kind: string, i: number) => unknown }).__step(k === 'water' || k === 'field' ? k : 'rail', Number(i) || 0);
+  }
+  // ?cordada=i: centraliza na i-ésima trilha de cordada e solta a subida (capturas; inteiro de 0 a 99, o resto é ignorado).
+  if (params.has('cordada')) {
+    const i = Number(params.get('cordada'));
+    if (Number.isInteger(i) && i >= 0 && i < 100) (window as unknown as { __cordada: (i: number) => unknown }).__cordada(i);
   }
   // ?at=3,-3: centraliza na casa (q, r) (capturas de uma peça específica; combine com ?zoom=).
   if (params.has('at')) {
@@ -3062,6 +3140,18 @@ function start(data: unknown) {
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return r.kind;
 };
+// Cordada (Theme.ascent): centraliza na i-ésima trilha assentada (vila encostada no pé de uma serra) e solta a subida com `idade` s já
+// andados; devolve { q, r, edge, x, z } ou null.
+(window as unknown as { __cordada: (i?: number, idade?: number, zoom?: number) => unknown }).__cordada = (i = 0, idade = 0, zoom) => {
+  const h = world.ascentAt(i, idade);
+  if (!h) return null;
+  // Olha à altura do guia (a encosta da vila e a serra ficam bem acima do chão do mundo).
+  world.rig.goal.set(h.x, h.y, h.z);
+  world.rig.target.set(h.x, h.y, h.z);
+  if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+  return h;
+};
+(window as unknown as { __cordadaPose: (i?: number) => unknown }).__cordadaPose = (i = -1) => world.life.ropePose(i);
 // Ponte: centraliza na i-ésima ponte assentada e devolve o giro dela (capturas da ponte e do mastro baixando).
 (window as unknown as { __bridge: (i?: number, zoom?: number) => number | null }).__bridge = (i = 0, zoom) => {
   const b = world.bridgePos(i);
@@ -3072,14 +3162,15 @@ function start(data: unknown) {
   return b.yaw;
 };
 // Relevo: centraliza na i-ésima borda de estrada (`rail`) ou de rio (`water`) entre níveis diferentes (a rampa ou a cachoeira),
-// vista da peça alta; devolve { q, r, edge, de, para } ou null (capturas).
-(window as unknown as { __step: (kind?: 'rail' | 'water', i?: number, zoom?: number) => unknown }).__step = (kind = 'rail', i = 0, zoom) => {
-  const terr = kind === 'water' ? T.Water : T.Rail;
+// ou de arrozal encaixado em arrozal (`field`: a comporta, `Theme.sluice`), vista da peça alta; devolve { q, r, edge, de, para } ou null.
+(window as unknown as { __step: (kind?: 'rail' | 'water' | 'field', i?: number, zoom?: number) => unknown }).__step = (kind = 'rail', i = 0, zoom) => {
+  const terr = kind === 'water' ? T.Water : kind === 'field' ? T.Field : T.Rail;
   const hits: { q: number; r: number; edge: number; de: number; para: number }[] = [];
   for (const p of game.board.list) {
     const own = world.levelOf(p.q, p.r);
     for (let e = 0; e < 6; e++) {
       if (p.edges[e] !== terr) continue;
+      if (kind === 'field' && game.board.get(p.q + DIRS[e][0], p.r + DIRS[e][1])?.edges[(e + 3) % 6] !== T.Field) continue;
       const n = world.levelOf(p.q + DIRS[e][0], p.r + DIRS[e][1]);
       if (own > n) hits.push({ q: p.q, r: p.r, edge: e, de: own, para: n });
     }
@@ -3095,6 +3186,11 @@ function start(data: unknown) {
   world.rig.yaw = world.rig.goalYaw = Math.atan2(mx, mz) + 0.45;
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return h;
+};
+// Comporta (Theme.sluice): centraliza na i-ésima borda de arrozal entre platôs e toca o efeito com a água chegando há `idade` s.
+(window as unknown as { __sluice: (i?: number, idade?: number, zoom?: number) => unknown }).__sluice = (i = 0, idade = 0, zoom) => {
+  const h = (window as unknown as { __step: (k: string, i: number, z?: number) => { q: number; r: number } | null }).__step('field', i, zoom);
+  return h && world.sluiceAt(h.q, h.r, idade) ? h : null;
 };
 // Cachoeira (R3): centraliza na i-ésima queda assentada, de frente, vista da casa mais baixa; devolve { x, z, drop, w } ou null.
 (window as unknown as { __fall: (i?: number, zoom?: number) => unknown }).__fall = (i = 0, zoom) => {
@@ -3277,6 +3373,21 @@ sceneHooks.__waterTouch = (q: number, r: number, rot: number) => {
   }
   return n;
 };
+// Cordada: quantas bordas de vila a jogada encosta em prado, mata ou vila de uma vizinha (ou a vizinha de vila nas dessas bordas da peça).
+sceneHooks.__villageTouch = (q: number, r: number, rot: number) => {
+  if (!game.current) return 0;
+  const e = rotateEdges(game.current.edges, rot);
+  const foot = (t: T) => t === T.Grass || t === T.Forest || t === T.Village;
+  let n = 0;
+  for (let i = 0; i < 6; i++) {
+    const nb = game.board.get(q + DIRS[i][0], r + DIRS[i][1]);
+    const o = nb?.edges[(i + 3) % 6];
+    if (o !== undefined && ((e[i] === T.Village && foot(o)) || (o === T.Village && foot(e[i])))) n++;
+  }
+  return n;
+};
+// Cordada: trilhas assentadas e subidas soltas ao vivo nesta partida.
+sceneHooks.__ascents = () => world.ascentStats();
 sceneHooks.__nbPreview = () => world.nbInfo;
 sceneHooks.__pending = () => world.pending();
 sceneHooks.__land = () => world.seekDrops(5);
