@@ -3348,6 +3348,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // água, na estrada, em encosta íngreme, na serra ou em cima de outra coisa não é desenhado. Gerador à parte.
       const spin = er() * 6, scale = e.scale ?? 1;
       let front = -spin;
+      // Na margem o kit vira a frente (+x) para a água: a escada do nilômetro desce para o rio em qualquer peça.
+      if (pref && e.where === 'margem' && field) {
+        const h = 0.02, gx = field.e(at[0] + h, at[1]) - field.e(at[0] - h, at[1]), gz = field.e(at[0], at[1] + h) - field.e(at[0], at[1] - h);
+        if (Math.hypot(gx, gz) > 1e-6) front = Math.atan2(-gz, -gx);
+      }
       const trail = opts.eggs.find((o) => o.id === e.id && o.trail);
       let steps: [number, number, number][] = [];
       if (trail?.trail && trail.kit) {

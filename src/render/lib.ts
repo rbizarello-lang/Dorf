@@ -1444,6 +1444,8 @@ function animalGeometry(kind: AnimalKind): THREE.BufferGeometry {
       return seg.crabGeometry(PRIMS);
     case 'mule':
       return seg.looseMuleGeometry(PRIMS);
+    case 'scribe':
+      return seg.scribeGeometry(PRIMS);
     case 'rover':
       return kit([
         { geo: box(0.05, 0.016, 0.03, 0, 0.012), color: '#fff', tint: 1 },
@@ -1665,6 +1667,8 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
       return seg.tocaGeometry(PRIMS);
     case 'pegada':
       return seg.pegadaGeometry(PRIMS);
+    case 'nilometro':
+      return seg.nilometroGeometry(PRIMS);
     case 'estela':
       // Pedra erguida com um anel dourado no alto.
       return kit([

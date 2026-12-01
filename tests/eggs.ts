@@ -369,6 +369,32 @@ for (const th of THEMES) {
     if (a.x !== open.x || a.z !== open.z) onBank++;
   }
   ok(onBank >= 5, `where: o mangue vai para a beira do canal (${onBank} de 6)`);
+  // Na margem o kit vira a frente (+x) para a água: do nilômetro do Egito, a escada desce para o Nilo. A água mais
+  // próxima do kit (um vértice molhado da malha da água) fica do lado da frente dele.
+  const egi = THEMES.find((t) => t.id === 'egito')!;
+  const nile = [T.Water, T.Field, T.Field, T.Water, T.Grass, T.Grass];
+  let faced = 0, banked = 0;
+  for (const seed of [5, 81, 640, 7777, 52001, 31337]) {
+    const eggs = [{ id: 'n', kit: 'nilometro' as const, where: 'margem' as const }, { id: 'n', life: { animal: 'scribe' as const, n: 2, colors: ['#fff', '#eee'] } }];
+    const b = buildTile(nile, seed, egi, { ...base, eggs }), again = buildTile(nile, seed, egi, { ...base, eggs });
+    const k = b.decos.find((d) => d.key === 'egg:nilometro')!, k2 = again.decos.find((d) => d.key === 'egg:nilometro')!;
+    ok(!!k && k.x === k2.x && k.z === k2.z && k.ry === k2.ry, `margem: o nilômetro sai da semente (${seed})`);
+    const open = buildTile(nile, seed, egi, { ...base, eggs: [{ id: 'n', kit: 'nilometro' }] }).decos.find((d) => d.key === 'egg:nilometro')!;
+    if (k.x === open.x && k.z === open.z) continue;
+    banked++;
+    let near = Infinity, wx = 0, wz = 0;
+    // A malha da água passa por baixo do barranco: só conta o vértice com coluna d'água de verdade (`wbed`, 4º número).
+    for (let i = 0, v = 0; i < b.water.length; i += 3, v++) {
+      if (b.wbed[v * 4 + 3] < 0.01) continue;
+      const d = Math.hypot(b.water[i] - k.x, b.water[i + 2] - k.z);
+      if (d < near) { near = d; wx = b.water[i]; wz = b.water[i + 2]; }
+    }
+    if ((Math.cos(k.ry) * (wx - k.x) - Math.sin(k.ry) * (wz - k.z)) / near > 0.5) faced++;
+    const folk = b.decos.filter((d) => d.key === 'fauna:scribe');
+    ok(folk.length === 2 && folk.every((d) => Math.hypot(d.x - k.x, d.z - k.z) < 0.4), `margem: os dois escribas ficam em volta do nilômetro (${seed})`);
+  }
+  ok(banked >= 5, `margem: o nilômetro vai para a beira do Nilo (${banked} de 6)`);
+  ok(faced === banked, `margem: a frente do kit olha para a água (${faced} de ${banked})`);
 }
 
 // --- clareira do segredo: nenhuma árvore em cima do kit, e sem ele a mata da peça fica como era

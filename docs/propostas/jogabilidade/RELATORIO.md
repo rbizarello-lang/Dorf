@@ -228,6 +228,20 @@ Limites conhecidos:
 - Achado para a frente do visual: na Guanabara (semente 2, 95 peças) há lascas de chão cinza e verde em algumas encostas perto da borda da peça, também longe do mangue. Não é desta rodada.
 - Conferido por software, sem GPU de verdade.
 
+### Rodada 8, segunda parte: o nilômetro do Egito
+
+Pedido seguinte do loop da noite, no mesmo PR.
+
+![O nilômetro na margem do Nilo, com a escada que desce para a água e os dois escribas, de perto e com o zoom aberto](j8b.jpg)
+
+- **O segredo.** Um Nilo de 4 peças que chega a uma peça com Campo da cheia ganha o nilômetro: um terraço de calcário claro com o poço, a coluna graduada em côvados (capitel dourado, marcas de ocre) e a escada que desce para o rio, mais o toldo listrado do escriba. Dois escribas passam a viver ali, andando em volta dele com o papiro aberto. A pista: "Leve um Nilo comprido até o Campo da cheia." O contexto do Almanaque conta o nilômetro de Elefantina e o imposto calculado pela cheia.
+- **Gente, não só bichos.** O Roger pediu movimento de pessoas entre os detalhes vivos. O escriba (`scribe`) entra pelo mesmo efeito `bichos`: é um kit do tamanho dos aldeões que anda como a fauna, sem código novo no `Life`.
+- **O kit da margem olha para a água.** Com `where: 'margem'` a frente do kit vira para o rio (a direção em que a distância à água cai): a escada do nilômetro desce para o Nilo em qualquer peça. Vale também para o mangue da Guanabara, que só muda de giro.
+- **Frequência medida** (40 partidas do guloso no Clássico): 15, mediana na 60ª peça. Com rio de 6 peças cairia para 9, com 8 para 3.
+- **A correção dos canais.** A lista da Astra punha o nilômetro depois de uma correção dos canais de irrigação. A que está na `main` é a D56 (o canal em trechos curtos sobre as Encostas); é leitura minha que seja essa. O nilômetro não usa os canais: fica na margem do rio.
+- **Conferido** na semente 1 com 95 peças da IA (WebGL2 por software): o nilômetro na margem, de frente para o Nilo, com os dois escribas, de perto e com o zoom aberto; caso novo em `tests/eggs.ts` (o lugar sai da semente, fica na beira em pelo menos 5 de 6 peças, a frente olha para a água molhada mais próxima e os dois escribas ficam em volta).
+- **Limite:** os degraus de baixo da escada são blocos enterrados; onde o barranco for mais baixo que o comum, aparece mais escada do que deveria.
+
 ## O que falta e do que depende
 
-- **O plano J1 a J5 está inteiro em PR.** Fica para depois, se o Roger quiser: os outros segredos da lista da Astra (o nilômetro do Egito, a tulipa dourada e o moinho em celebração da Holanda, estes com a Astra), a milésima peça da Holanda e marcos de caderno próprios de cada tema.
+- **O plano J1 a J5 está inteiro em PR.** Fica para depois, se o Roger quiser: os segredos da Holanda da lista da Astra (a tulipa dourada e o moinho em celebração, que ficam com ela), a milésima peça da Holanda e marcos de caderno próprios de cada tema.

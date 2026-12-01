@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { KPart, Prims } from './inverno';
 
 // Kits dos segredos causados das paisagens (`Theme.eggs`): o mangue e o caranguejo-uçá da Guanabara, o pouso de tropa
-// e a mula solta do Brasil, a toca e as pegadas da raposa branca do Inverno. Ficam num arquivo à parte para não
+// e a mula solta do Brasil, a toca e as pegadas da raposa branca do Inverno, o nilômetro e o escriba do Egito. Ficam num arquivo à parte para não
 // disputar o lib.ts nem os arquivos de kit de cada tema com as outras frentes. As primitivas vêm do lib.ts por
 // injeção (`Prims`). Convenções do lib: os bichos olham para +x e ficam sobre o chão (y = 0); `tint = 1` deixa a cor
 // da instância tingir a parte; `glow` acende à noite.
@@ -213,4 +213,73 @@ export function pegadaGeometry(P: Prims): THREE.BufferGeometry {
     { geo: P.cyl(0.0042, 0.0042, 0.0012, 6).scale(1.25, 1, 1).translate(x, 0.0014, z), color: '#fff', tint: 1 },
   ];
   return P.kit([...paw(0.012, 0.004), ...paw(0.004, -0.004), ...paw(-0.008, 0.004), ...paw(-0.016, -0.004)]);
+}
+
+// ---------------------------------------------------------------- Egito: nilômetro e escriba
+
+const LIME = '#f1e7cf';
+const LAPIS = '#2c6f9c';
+const OCHRE = '#b5462f';
+
+/**
+ * Nilômetro: um terraço de calcário claro com o poço quadrado no meio (a água do Nilo entra por baixo), a coluna
+ * graduada em côvados de pé dentro dele, a escada que desce para o rio em +x (o kit na margem vira a frente para a
+ * água) e, atrás, o toldo listrado do escriba com o banco e os jarros. O calcário quase branco, a água turquesa e
+ * as listras de ocre é que o destacam da areia dourada.
+ */
+export function nilometroGeometry(P: Prims): THREE.BufferGeometry {
+  const TOP = 0.024, POOL = 0.036;
+  const rim = (x: number, z: number, w: number, d: number): KPart => ({ geo: P.box(w, 0.01, d, x, TOP, z), color: '#d9caa6' });
+  const marks: KPart[] = [];
+  for (let i = 0; i < 6; i++) marks.push({ geo: P.box(0.0195, 0.0028, 0.0195, 0.012, TOP + 0.016 + i * 0.015, 0), color: i % 2 ? '#3a2c22' : OCHRE });
+  const steps: KPart[] = [];
+  for (let i = 0; i < 6; i++) {
+    const h = TOP - (i + 1) * 0.011;
+    // Cada degrau é um bloco até bem abaixo do chão: o que a margem não cobre aparece, o resto fica enterrado.
+    steps.push({ geo: P.box(0.022, h + 0.06, 0.07, 0.096 + i * 0.022, -0.06, 0), color: i % 2 ? '#e2d5b4' : LIME });
+  }
+  const pole = (x: number, z: number): KPart => ({ geo: P.box(0.005, 0.06, 0.005, x, TOP, z), color: '#6a4a30' });
+  const AW = -0.058;
+  return P.kit([
+    { geo: P.box(0.17, TOP, 0.14, 0, 0, 0), color: LIME, grad: [0.8, 1.04, 0, TOP] },
+    // Faixa pintada na borda do terraço: lápis-lazúli e ocre, como a cornija dos templos.
+    { geo: P.box(0.174, 0.005, 0.144, 0, TOP - 0.009, 0), color: LAPIS },
+    { geo: P.box(0.176, 0.003, 0.146, 0, TOP - 0.014, 0), color: OCHRE },
+    // O poço: a mureta e a água parada, turquesa e mais escura no meio.
+    rim(0.012, POOL + 0.005, POOL * 2 + 0.02, 0.01), rim(0.012, -POOL - 0.005, POOL * 2 + 0.02, 0.01), rim(0.012 - POOL - 0.005, 0, 0.01, POOL * 2), rim(0.012 + POOL + 0.005, 0, 0.01, POOL * 2),
+    { geo: P.box(POOL * 2, 0.002, POOL * 2, 0.012, TOP + 0.002, 0), color: '#2f9aa6' },
+    { geo: P.box(POOL * 1.3, 0.002, POOL * 1.3, 0.012, TOP + 0.0026, 0), color: '#1f7f93' },
+    // A coluna graduada: fuste claro, as marcas dos côvados e o capitel dourado sobre a faixa azul.
+    { geo: P.box(0.016, 0.116, 0.016, 0.012, TOP, 0), color: '#fbf5e4' },
+    ...marks,
+    { geo: P.box(0.022, 0.006, 0.022, 0.012, TOP + 0.108, 0), color: LAPIS },
+    { geo: P.box(0.027, 0.009, 0.027, 0.012, TOP + 0.114, 0), color: '#e2b23c' },
+    ...steps,
+    // O posto do escriba: toldo de listras, banco e dois jarros.
+    pole(AW - 0.02, 0.05), pole(AW + 0.02, 0.05), pole(AW - 0.02, -0.05), pole(AW + 0.02, -0.05),
+    ...[0, 1, 2, 3, 4].map((i) => ({ geo: P.box(0.05, 0.004, 0.0216, AW, TOP + 0.06, -0.0432 + i * 0.0216), color: i % 2 ? '#f6efdc' : OCHRE })),
+    { geo: P.box(0.016, 0.01, 0.022, AW, TOP, 0.004), color: '#8a6a44' },
+    { geo: P.cyl(0.006, 0.009, 0.018, 6, AW + 0.004, TOP, -0.03), color: '#c47a4a' },
+    { geo: P.cyl(0.005, 0.008, 0.014, 6, AW - 0.012, TOP, -0.038), color: '#b56a40' },
+  ]);
+}
+
+/**
+ * Escriba: saiote de linho (a instância o tinge), tronco nu, colar largo azul, peruca preta e o rolo de papiro
+ * estendido nas mãos. Do tamanho dos aldeões (`folkGeometry` no lib.ts), olhando para +x, com o pé na origem.
+ */
+export function scribeGeometry(P: Prims): THREE.BufferGeometry {
+  const SKIN = '#a8714a', WIG = '#1b1614';
+  return P.kit([
+    { geo: P.box(0.008, 0.011, 0.012), color: SKIN },
+    { geo: P.cyl(0.0088, 0.0118, 0.015, 6, 0, 0.01), color: '#fff', tint: 1, grad: [0.86, 1.05, 0.01, 0.025] },
+    { geo: P.cyl(0.0078, 0.0086, 0.013, 6, 0, 0.025), color: SKIN },
+    { geo: P.cyl(0.0096, 0.0096, 0.003, 6, 0, 0.0365), color: LAPIS },
+    { geo: P.ico(0.0072).translate(0, 0.0455, 0), color: SKIN },
+    { geo: P.cyl(0.0078, 0.0084, 0.006, 6, 0, 0.0475), color: WIG },
+    { geo: P.box(0.005, 0.013, 0.0135, -0.0058, 0.037), color: WIG },
+    // Os braços à frente e o papiro aberto entre as mãos.
+    ...[0.008, -0.008].map((z) => ({ geo: P.strut([0.002, 0.034, z], [0.013, 0.027, z * 0.8], 0.0022), color: SKIN })),
+    { geo: at(P.box(0.003, 0.012, 0.017), 0.0145, 0.022, 0, 0, 0, -0.35), color: '#efe2b4' },
+  ]).scale(1.4, 1.4, 1.4);
 }

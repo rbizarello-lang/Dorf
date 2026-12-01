@@ -49,14 +49,14 @@ export interface Holiday {
 /** Kits decorativos que o efeito 'kit' põe na peça (o desenho está em render/lib.ts, `eggGeometry`). */
 export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'esfinge' | 'gato' | 'ibis' | 'piramide' | 'cerejeira-milenar' | 'lago-carpa' | 'gato-da-sorte' | 'profetas' | 'onca' | 'troll' // troll: troll de pedra com um olho âmbar, de cócoras (Inverno Nórdico)
   // Segredos causados das paisagens (src/render/kits/segredos.ts): o mangue de raízes-escora na lama (Guanabara), o
-  // rancho do pouso de tropa com o fogo e as bruacas (Brasil), a toca na neve e a pegada do rastro até ela (Inverno).
-  | 'mangue' | 'pouso' | 'toca' | 'pegada';
+  // rancho do pouso de tropa com o fogo e as bruacas (Brasil), a toca na neve e a pegada do rastro até ela (Inverno), o nilômetro de poço e escada na beira do Nilo (Egito).
+  | 'mangue' | 'pouso' | 'toca' | 'pegada' | 'nilometro';
 
 /**
  * Bichos que o efeito 'bichos' põe a viver na peça. São nomes de `AnimalKind` (`src/themes/types.ts`), que o render já
- * sabe desenhar e fazer andar; a lista fica aqui porque `src/core` não importa os temas (o compilador confere em `lib.ts`).
+ * sabe desenhar e fazer andar (o `scribe` é gente: o escriba que mede a cheia anda como os bichos); a lista fica aqui porque `src/core` não importa os temas (o compilador confere em `lib.ts`).
  */
-export type EggAnimal = 'ibis' | 'heron' | 'deer' | 'fox' | 'duck' | 'ox' | 'reindeer' | 'crab' | 'mule';
+export type EggAnimal = 'ibis' | 'heron' | 'deer' | 'fox' | 'duck' | 'ox' | 'reindeer' | 'crab' | 'mule' | 'scribe';
 
 /** Onde o kit do ovo prefere ficar na peça: num setor do terreno (prado, mata, campo de cultivo) ou na beira da água. */
 export type EggWhere = 'prado' | 'floresta' | 'campo' | 'margem';

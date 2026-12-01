@@ -151,6 +151,18 @@ export const egito: Theme = {
       effect: [{ kind: 'kit', kit: 'piramide', scale: 1.5, color: '#ead6a0' }, { kind: 'bichos', animal: 'ox', n: 2, colors: ['#f0e8d8', '#7a4a2a', '#c8a070'] }, { kind: 'som', sound: 'sinos' }],
     },
     {
+      id: 'nilometro',
+      name: 'Nilômetro',
+      note: 'O Nilo comprido chegou ao campo da cheia: os escribas erguem o nilômetro na margem e passam a medir a água, côvado a côvado.',
+      lore: 'Na ilha de Elefantina, degraus de pedra marcados em côvados desciam até o Nilo. A altura da cheia dizia se o ano seria de fartura ou de fome, e era por ela que os escribas calculavam o imposto da colheita.',
+      hint: 'Leve um Nilo comprido até o Campo da cheia.',
+      // Causado por quem joga: o rio de quatro peças que chega a uma peça com campo. O poço com a coluna graduada vai
+      // para a margem, de frente para a água, e dois escribas passam a viver ali, andando em volta dele com o papiro.
+      when: [{ kind: 'grupo', terrain: T.Water, min: 4 }, { kind: 'bordas', terrain: T.Field, min: 1 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'nilometro', scale: 1.25, where: 'margem' }, { kind: 'bichos', animal: 'scribe', n: 2, colors: ['#f6f1e2', '#e6d8b4'] }, { kind: 'som', sound: 'sinos' }],
+    },
+    {
       id: 'ra-a-pino',
       name: 'Rá a pino',
       note: 'Meio-dia: Rá cruza o céu e o deserto arde em ouro.',
