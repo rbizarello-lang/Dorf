@@ -47,13 +47,19 @@ export interface Holiday {
 }
 
 /** Kits decorativos que o efeito 'kit' põe na peça (o desenho está em render/lib.ts, `eggGeometry`). */
-export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'esfinge' | 'gato' | 'ibis' | 'piramide' | 'cerejeira-milenar' | 'lago-carpa' | 'gato-da-sorte' | 'profetas' | 'onca' | 'troll'; // troll: troll de pedra com um olho âmbar, de cócoras (Inverno Nórdico)
+export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'esfinge' | 'gato' | 'ibis' | 'piramide' | 'cerejeira-milenar' | 'lago-carpa' | 'gato-da-sorte' | 'profetas' | 'onca' | 'troll' // troll: troll de pedra com um olho âmbar, de cócoras (Inverno Nórdico)
+  // Segredos causados das paisagens (src/render/kits/segredos.ts): o mangue de raízes-escora na lama (Guanabara), o
+  // rancho do pouso de tropa com o fogo e as bruacas (Brasil), a toca na neve e a pegada do rastro até ela (Inverno).
+  | 'mangue' | 'pouso' | 'toca' | 'pegada';
 
 /**
  * Bichos que o efeito 'bichos' põe a viver na peça. São nomes de `AnimalKind` (`src/themes/types.ts`), que o render já
  * sabe desenhar e fazer andar; a lista fica aqui porque `src/core` não importa os temas (o compilador confere em `lib.ts`).
  */
-export type EggAnimal = 'ibis' | 'heron' | 'deer' | 'fox' | 'duck' | 'ox' | 'reindeer';
+export type EggAnimal = 'ibis' | 'heron' | 'deer' | 'fox' | 'duck' | 'ox' | 'reindeer' | 'crab' | 'mule';
+
+/** Onde o kit do ovo prefere ficar na peça: num setor do terreno (prado, mata, campo de cultivo) ou na beira da água. */
+export type EggWhere = 'prado' | 'floresta' | 'campo' | 'margem';
 
 /** Eventos animados passageiros (render/life.ts). */
 export type EggEvent =
@@ -76,8 +82,16 @@ export type EggEvent =
 export type EggSound = 'sinos' | 'brilho' | 'coro';
 
 export type EggEffect =
-  /** Um kit decorativo na peça (determinístico pela semente). Só com gatilhos de peça. */
-  | { kind: 'kit'; kit: EggKit; scale?: number; color?: string }
+  /**
+   * Um kit decorativo na peça (determinístico pela semente). Só com gatilhos de peça. `where`: o lugar preferido (um
+   * setor do terreno ou a beira da água); sem ele, ou sem esse lugar na peça, o ponto mais aberto.
+   */
+  | { kind: 'kit'; kit: EggKit; scale?: number; color?: string; where?: EggWhere }
+  /**
+   * Um rastro de `n` cópias de um kit miúdo (pegadas) que chega ao kit do mesmo ovo vindo da beira da peça, em curva,
+   * cada cópia assentada no chão do seu ponto e virada para o caminho. Só com gatilhos de peça e depois do efeito 'kit'.
+   */
+  | { kind: 'rastro'; kit: EggKit; n: number; scale?: number; color?: string }
   /**
    * Bichos que passam a viver na peça (J5.2): `n` deles (padrão 2), andando em volta do kit do mesmo ovo, ou num ponto livre
    * se o ovo não tem kit. É o vestígio vivo da descoberta, e fica no mapa como o kit. Só com gatilhos de peça.

@@ -4,7 +4,7 @@ import { hillFlat, hillHeight, hillRiser, type HillProfile } from '../core/hills
 import { HillSurface } from './hillSurface';
 import { villageAccess, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
-import type { DayPhase, EggAnimal, EggKit } from '../core/eggs';
+import type { DayPhase, EggAnimal, EggKit, EggWhere } from '../core/eggs';
 import { mulberry32, pick, randInt, randRange, type Rng, weighted } from '../core/rng';
 import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH, peakTop } from './relief';
 import { MAGRA, onMagra } from './magra';
@@ -50,6 +50,9 @@ const STEEP_MAX = 0.3;
 const EGG_OPEN = 0.3;
 const EGG_GLADE = 0.17;
 const EGG_FOOT = 0.1;
+/** Faixa da beira (distância à água) em que fica o kit de `where: 'margem'`, e o passo do rastro (efeito 'rastro'). */
+const EGG_BANK: [number, number] = [0.035, 0.085];
+const EGG_STEP = 0.045;
 const EGG_PLANT = /^(crop:|grass|flower|bush|reed)/;
 /** Encostas: inclinação (altura por distância) a partir da qual árvores, plantas e casas fogem. */
 const HILL_STEEP = 0.75;
@@ -267,9 +270,10 @@ export interface BuildOpts {
   continuous?: boolean;
   /**
    * Easter eggs desta peça (`Theme.eggs`): decididos pelo jogo, pela partida, nunca pelo relógio. Cada entrada é um kit
-   * (efeito 'kit') ou bichos que passam a viver na peça (efeito 'bichos', `life`), na ordem dos efeitos do ovo.
+   * (efeito 'kit', com o lugar preferido em `where`), bichos que passam a viver na peça (efeito 'bichos', `life`) ou um
+   * rastro de `trail` cópias do kit até o kit do mesmo ovo (efeito 'rastro'), na ordem dos efeitos do ovo.
    */
-  eggs?: { id: string; kit?: EggKit; scale?: number; color?: string; life?: { animal: EggAnimal; n: number; colors: string[]; time?: DayPhase } }[];
+  eggs?: { id: string; kit?: EggKit; scale?: number; color?: string; where?: EggWhere; trail?: number; life?: { animal: EggAnimal; n: number; colors: string[]; time?: DayPhase } }[];
 }
 
 type V2 = [number, number];
@@ -3271,6 +3275,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // firme; sem kit (ou sem lugar em volta dele), num ponto livre da peça.
         const lr = mulberry32((seed ^ 0xb1c405 ^ Math.imul(ei, 0x9e3779b1)) >>> 0);
         const home = kitAt.get(e.id);
+        // A cor do primeiro bicho é sorteada e os seguintes seguem a lista a partir dela: com duas cores e dois bichos
+        // sai um de cada (o sorteio continua gasto por bicho, então o lugar de cada um não muda).
+        const cols = e.life.colors;
+        let first = -1, placed = 0;
+        const coat = () => { const i = Math.floor(lr() * cols.length); if (first < 0) first = i; return cols[(first + placed++) % cols.length]; };
         for (let a = 0; a < e.life.n; a++) {
           let p: V2 | null = null;
           for (let tries = 0; tries < 24 && !p; tries++) {
@@ -3279,13 +3288,42 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             if (Math.hypot(x, z) < INR - 0.1 && clear(x, z) > 0.04 && free(x, z, 0.05)) p = [x, z];
           }
           if (!p) continue;
-          D(`fauna:${e.life.animal}`, p[0], 0, p[1], lr() * 6, randRange(lr, 1.05, 1.3), vary(lr, tc(pick(lr, e.life.colors)), 0.05), 'wander');
+          D(`fauna:${e.life.animal}`, p[0], 0, p[1], lr() * 6, randRange(lr, 1.05, 1.3), vary(lr, tc(coat()), 0.05), 'wander');
           if (e.life.time) decos[decos.length - 1].when = e.life.time;
           taken.push(p);
         }
         continue;
       }
       if (!e.kit) continue;
+      // O rastro é desenhado junto do kit a que ele chega (abaixo): o kit escolhe o lado e vira a frente para ele.
+      if (e.trail) continue;
+      // O lugar preferido (`where`): um setor do terreno pedido ou a beira da água. Gerador à parte, para o kit sem
+      // `where` ficar onde estava. Não havendo esse lugar na peça, vale o ponto mais aberto, abaixo.
+      let pref: V2 | null = null;
+      if (e.where) {
+        const wr2 = mulberry32((seed ^ 0x3a9e77 ^ Math.imul(ei, 0x9e3779b1)) >>> 0);
+        const terr = e.where === 'prado' ? T.Grass : e.where === 'floresta' ? T.Forest : T.Field;
+        const secs = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === terr);
+        let best = -1;
+        // A faixa da beira é estreita: 200 sorteios no quadrado da peça acham uns oito pontos nela.
+        for (let tries = 0; tries < (e.where === 'margem' ? 200 : 40); tries++) {
+          let p: V2 | null = null;
+          if (e.where === 'margem') {
+            if (!field) break;
+            const x = (wr2() - 0.5) * 2, z = (wr2() - 0.5) * 2;
+            const d = field.e(x, z);
+            // Na faixa de lama logo fora da água, longe da estrada e dentro da peça.
+            if (Math.hypot(x, z) < INR - 0.16 && d > EGG_BANK[0] && d < EGG_BANK[1] && (!road.paths.length || distToPaths(x, z, road.paths) > 0.1)) p = [x, z];
+          } else if (secs.length) {
+            p = samplePoint(wr2, secs[Math.floor(wr2() * secs.length)], 0.2, 0.16);
+            if (p && clear(p[0], p[1]) <= 0.08) p = null;
+          }
+          if (!p || !free(p[0], p[1], 0.08)) continue;
+          let d = EGG_OPEN;
+          for (const [tx, tz] of taken) d = Math.min(d, Math.hypot(tx - p[0], tz - p[1]));
+          if (d > best) { best = d; pref = p; }
+        }
+      }
       // O lugar mais aberto entre 40 sorteios (sempre os 40, para o giro sair do mesmo ponto do gerador): longe de casas,
       // árvores e do que mais já ocupa a peça, até `EGG_OPEN`. Sem nenhum lugar válido, o último sorteado, como antes.
       let at: V2 = [0, 0], open = -1;
@@ -3298,15 +3336,46 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         for (const [tx, tz] of taken) d = Math.min(d, Math.hypot(tx - x, tz - z));
         if (d > open) { open = d; at = [x, z]; }
       }
+      if (pref) at = pref;
       // Clareira: a árvore que ficaria por cima do segredo sai (uma pirâmide no meio do palmeiral não se via), e as
       // plantas miúdas que atravessariam o kit também.
       for (let i = decos.length - 1; i >= 0; i--) {
         const d = decos[i], near = Math.hypot(d.x - at[0], d.z - at[1]);
         if ((d.key.startsWith('tree:') && near < EGG_GLADE) || (EGG_PLANT.test(d.key) && near < EGG_FOOT)) decos.splice(i, 1);
       }
-      D(`egg:${e.kit}`, at[0], 0, at[1], er() * 6, e.scale ?? 1, e.color ? tc(e.color) : WHITE);
+      // Rastro (efeito 'rastro', as pegadas): chega pela frente do kit numa curva suave, vindo de longe dele. Entre 12
+      // lados (o primeiro é o miolo da peça, o mais comprido) vale o que deixa mais passos no chão: o passo que cairia na
+      // água, na estrada, em encosta íngreme, na serra ou em cima de outra coisa não é desenhado. Gerador à parte.
+      const spin = er() * 6, scale = e.scale ?? 1;
+      let front = -spin;
+      const trail = opts.eggs.find((o) => o.id === e.id && o.trail);
+      let steps: [number, number, number][] = [];
+      if (trail?.trail && trail.kit) {
+        const tr = mulberry32((seed ^ 0x9e6ada ^ Math.imul(ei, 0x9e3779b1)) >>> 0);
+        const inward = Math.hypot(at[0], at[1]) > 0.05 ? Math.atan2(-at[1], -at[0]) : spin;
+        const first = 0.07 * scale, len = first + EGG_STEP * trail.trail;
+        const path = (out: number, bend: number, u: number): V2 => {
+          const a = out + bend * (Math.max(0, u) / len) ** 2;
+          return [at[0] + Math.cos(a) * u, at[1] + Math.sin(a) * u];
+        };
+        for (let c = 0; c < 12; c++) {
+          const out = inward + (c / 12) * Math.PI * 2 + (tr() - 0.5) * 0.3, bend = (tr() - 0.5) * 1.4;
+          const got: [number, number, number][] = [];
+          for (let k = 0; k < trail.trail; k++) {
+            const u = first + (k + 0.5) * EGG_STEP, [x, z] = path(out, bend, u);
+            if (Math.hypot(x, z) > INR - 0.04 || clear(x, z) <= 0.02 || !free(x, z, 0.014)) continue;
+            // Virado para o kit: o passo anterior (mais perto dele) dá a direção.
+            const [px, pz] = path(out, bend, u - EGG_STEP);
+            got.push([x, z, Math.atan2(-(pz - z), px - x)]);
+          }
+          if (got.length > steps.length) { steps = got; front = out; }
+          if (steps.length === trail.trail) break;
+        }
+      }
+      D(`egg:${e.kit}`, at[0], 0, at[1], -front, scale, e.color ? tc(e.color) : WHITE);
+      for (const [x, z, ry] of steps) D(`egg:${trail!.kit}`, x, 0, z, ry, trail!.scale ?? 1, trail!.color ? tc(trail!.color) : WHITE);
       taken.push(at);
-      kitAt.set(e.id, [at[0], at[1], e.scale ?? 1]);
+      kitAt.set(e.id, [at[0], at[1], scale]);
     }
   }
 

@@ -144,6 +144,18 @@ export const inverno: Theme = {
       effect: [{ kind: 'evento', event: 'corvos' }, { kind: 'som', sound: 'brilho' }],
     },
     {
+      // J5.2: a neve aberta que cresce num campo só ganha a toca da raposa-do-ártico, com o rastro de pegadas que
+      // chega até ela, e duas raposas passam a viver ali (a qualquer hora, não só à tarde): a branca e a "azul",
+      // a variedade cinzenta da espécie, que é a que se vê de longe sobre a neve.
+      id: 'raposa-branca',
+      name: 'A raposa branca',
+      note: 'A neve ficou larga e quieta: um rastro de pegadas leva a uma toca entre as pedras, e duas raposas-do-ártico passam a viver ali.',
+      lore: "A raposa-do-ártico troca o pelo castanho do verão por um branco espesso no inverno; a variedade 'azul' fica cinzenta o ano inteiro. Nos contos finlandeses é a cauda de uma raposa, varrendo a neve dos montes, que acende a aurora boreal: 'revontulet', os fogos da raposa.",
+      when: [{ kind: 'grupo', terrain: T.Grass, min: 12 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'toca', scale: 1.2, where: 'prado' }, { kind: 'rastro', kit: 'pegada', n: 9, scale: 1.6, color: '#6483b0' }, { kind: 'bichos', animal: 'fox', n: 2, colors: ['#f6f9fb', '#8f9db3'] }, { kind: 'som', sound: 'brilho' }],
+    },
+    {
       id: 'troll-da-ponte',
       name: 'Troll da ponte',
       note: 'Um troll de pedra espreita ao lado da ponte.',

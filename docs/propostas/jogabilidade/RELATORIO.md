@@ -191,6 +191,43 @@ Limites conhecidos:
 - A Paisagem viva pode pôr árvores novas perto do kit quando a mata da peça cresce.
 - Conferido por software, sem GPU de verdade.
 
+## Rodada 8: segredos causados da Guanabara, do Brasil e do Inverno
+
+Pedido da madrugada de 01/12 (loop de aprimoramento): os três segredos por paisagem que faltavam da lista da Astra, causados por quem joga e com detalhes vivos. Vai na mesma branch (PR #149), por cima da J5.2.
+
+![Rodada 8: o mangue do uçá na beira do canal da Guanabara, o pouso de tropa com as mulas soltas no cerrado do Brasil e a toca da raposa com o rastro de pegadas no Inverno](j8.jpg)
+
+| Paisagem | Segredo | O que quem joga faz | O que fica vivo no mapa |
+|---|---|---|---|
+| Guanabara | Mangue do uçá | leva um canal de 4 peças até uma peça com Mata Atlântica | três mangues-vermelhos de raízes-escora num banco de lama na beira d'água e três caranguejos-uçá andando de lado |
+| Brasil | Pouso de tropa | leva um Caminho de Pedra de 3 peças a uma peça com cerrado aberto em 2 bordas | o rancho de sapé com a carga, a cangalha e o fogo de trempe (a brasa acende à noite) e três mulas soltas pastando em volta |
+| Inverno | A raposa branca | junta um campo de neve de 12 peças | a toca entre pedras escuras com uma tramazeira de bagas vermelhas, um rastro de nove passos de pegadas até a boca dela e duas raposas-do-ártico, a branca e a "azul" |
+
+Cada um nasce uma vez por partida, na peça que completa a condição, entra no Almanaque com contexto (a "andada" do uçá e a APA de Guapi-Mirim, os pousos que viraram cidade, os "fogos da raposa" da aurora) e ganha a pista de antes ("Leve um canal comprido até a Mata Atlântica.").
+
+**O que entrou no motor, tudo como dado do tema:**
+
+- **Lugar preferido do kit (`where`).** O efeito `kit` aceita `where: 'margem' | 'prado' | 'floresta' | 'campo'`: o mangue vai para a terra a poucos centímetros da água, o rancho e a toca para um setor aberto. Sem lugar ali, vale o ponto mais aberto de sempre.
+- **Efeito `rastro`.** Até `n` cópias de um kit em fila curva até a frente do kit do mesmo ovo, cada passo virado para ele. A direção é a melhor de 12 tentadas (a primeira aponta para o miolo da peça), e o kit gira para receber o rastro pela frente.
+- **Bichos novos dos ovos**: `crab` (o uçá, que anda de lado porque o corpo é largo no eixo em que os bichos andam) e `mule` (a mula solta, sem a carga). A cor do primeiro bicho é sorteada e os seguintes seguem a lista do tema: com duas cores e dois bichos sai um de cada.
+- **Um arquivo de kits só para os segredos** (`src/render/kits/segredos.ts`), para não disputar o `lib.ts` nem os arquivos de kit de cada tema com as outras frentes.
+
+Suposições e o que saiu diferente do pedido:
+
+- **Foi no #149, não num PR novo.** O pedido sugeria um PR novo, empilhado no #149 se preciso. Esta frente só envia para a própria branch, que é a do #149: os commits entraram nele. Se o #149 entrar antes, o que vier depois abre um PR novo da mesma branch.
+- **Frequência medida** (40 partidas do guloso no Clássico): o mangue em 23 (mediana na 57ª peça), a raposa em 25 (mediana na 63ª) e o pouso em 10 (mediana na 65ª). A via só encosta nela mesma e o guloso não a estica: quem lê a pista monta o caminho de propósito, como no gato da sorte do Oriente.
+- **A Guanabara ganhou o oitavo marco do caderno de campo.** O marco "um segredo" só existe na paisagem que tem segredos, e ela passou a ter: a cor da casa da Guanabara pede agora os oito.
+- **Legibilidade conferida com o zoom aberto, e dois kits foram refeitos por isso.** A primeira toca era um monte de neve branca sobre a neve, com raposas brancas: de longe não havia nada ali. Virou um afloramento de pedra escura com bonés de neve, um terreiro de neve azulada e a tramazeira de bagas vermelhas, e uma das raposas é a variedade "azul" (cinzenta o ano inteiro, que existe). O caranguejo saiu 1,9 vez maior que o natural e de patas vermelhas, e o mangue ficou mais alto para as raízes aparecerem por baixo da copa.
+- **Custo.** Dois lotes a mais por paisagem (o kit e o bicho ou o rastro), só na partida em que o segredo aparece; os tetos do smoke não mudaram.
+- **Nada muda em regra, pontuação ou replay** (sem `SAVE_VERSION`). A Holanda, a vila e as ruas não foram tocadas; a `guanabara.ts` só ganhou o bloco `eggs` no fim (o #136 da Astra mexe em outras linhas).
+
+Limites conhecidos:
+
+- As pegadas leem de perto; com o zoom aberto quem marca o lugar é a pedra e a tramazeira.
+- Os caranguejos andam em volta do banco de lama, em terra: não entram na água.
+- Achado para a frente do visual: na Guanabara (semente 2, 95 peças) há lascas de chão cinza e verde em algumas encostas perto da borda da peça, também longe do mangue. Não é desta rodada.
+- Conferido por software, sem GPU de verdade.
+
 ## O que falta e do que depende
 
-- **O plano J1 a J5 está inteiro em PR.** Fica para depois, se o Roger quiser: bichos nos segredos de peça do Brasil e do Inverno (o efeito já aceita), a milésima peça da Holanda (com o Astra) e marcos de caderno próprios de cada tema.
+- **O plano J1 a J5 está inteiro em PR.** Fica para depois, se o Roger quiser: os outros segredos da lista da Astra (o nilômetro do Egito, a tulipa dourada e o moinho em celebração da Holanda, estes com a Astra), a milésima peça da Holanda e marcos de caderno próprios de cada tema.

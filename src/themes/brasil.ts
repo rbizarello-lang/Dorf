@@ -156,6 +156,18 @@ export const brasil: Theme = {
       effect: [{ kind: 'kit', kit: 'profetas', scale: 1.6 }, { kind: 'som', sound: 'sinos' }],
     },
     {
+      // J5.2: o Caminho de Pedra que chega ao cerrado aberto ganha o pouso da tropa, e as mulas soltas ficam pastando
+      // em volta do rancho. O caminho só encosta nele mesmo, então quem o estica o faz de propósito.
+      id: 'pouso-de-tropa',
+      name: 'Pouso de tropa',
+      note: 'O caminho chegou ao cerrado aberto: os tropeiros armam o rancho, acendem o fogo e soltam as mulas para pastar.',
+      lore: 'Por mais de dois séculos as tropas de mulas levaram ouro, sal, toucinho e notícias pelos caminhos das Minas. Paravam para a noite nos pousos, e de muitos deles nasceram cidades. O feijão-tropeiro vem dessa cozinha de beira de estrada.',
+      hint: 'Leve o Caminho de Pedra ao cerrado aberto.',
+      when: [{ kind: 'grupo', terrain: T.Rail, min: 3 }, { kind: 'bordas', terrain: T.Grass, min: 2 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'pouso', scale: 1.25, where: 'prado' }, { kind: 'bichos', animal: 'mule', n: 3, colors: ['#7a5a42', '#5e4a3a', '#8c7a68'] }, { kind: 'som', sound: 'sinos' }],
+    },
+    {
       id: 'onca-na-vereda',
       name: 'Onça na vereda',
       note: 'Uma onça-pintada cochila num tronco, à beira do ribeirão.',

@@ -3,7 +3,7 @@
 // independente (BFS sobre o tabuleiro de verdade, sem a união incremental do rastreador).
 import { DEFAULT_RULES, type Board, type Placed } from '../src/core/board';
 import { Game } from '../src/core/game';
-import { DIRS, opposite } from '../src/core/hex';
+import { DIRS, hexToWorld, opposite } from '../src/core/hex';
 import { mulberry32 } from '../src/core/rng';
 import { isStrict, T } from '../src/core/tiles';
 import { levelAt } from '../src/core/relief';
@@ -281,7 +281,9 @@ for (const th of THEMES) {
   ok(new Set(eggs.map((e) => e.id)).size === eggs.length, `${th.id}: ids de ovos únicos`);
   for (const e of eggs) {
     ok(e.when.length > 0 && e.effect.length > 0, `${th.id}/${e.id}: tem gatilho e efeito`);
-    ok(!(isClockEgg(e) && e.effect.some((x) => x.kind === 'kit' || x.kind === 'bichos')), `${th.id}/${e.id}: kit e bichos na peça não valem com gatilho de relógio`);
+    ok(!(isClockEgg(e) && e.effect.some((x) => x.kind === 'kit' || x.kind === 'bichos' || x.kind === 'rastro')), `${th.id}/${e.id}: kit, bichos e rastro na peça não valem com gatilho de relógio`);
+    // O rastro chega ao kit do mesmo ovo: precisa de um efeito 'kit' antes dele, e de poucos passos.
+    e.effect.forEach((x, i) => { if (x.kind === 'rastro') ok(x.n >= 3 && x.n <= 12 && e.effect.slice(0, i).some((y) => y.kind === 'kit'), `${th.id}/${e.id}: rastro de 3 a 12 passos, depois do kit`); });
     for (const x of e.effect) if (x.kind === 'bichos') ok((x.n ?? 2) >= 1 && (x.n ?? 2) <= 4 && x.colors.length > 0 && x.colors.every((c) => /^#[0-9a-f]{6}$/i.test(c)), `${th.id}/${e.id}: de 1 a 4 bichos, com cores`);
     ok(!e.when.some((w) => w.kind === 'data') || (e.holidays?.length ?? 0) > 0, `${th.id}/${e.id}: gatilho de data pede holidays`);
     for (const w of e.when) if (w.kind === 'sorte') ok(w.chance > 0 && w.chance <= 1, `${th.id}/${e.id}: chance entre 0 e 1`);
@@ -314,6 +316,59 @@ for (const th of THEMES) {
     ok(solo.every((d) => d.when === 'dia' && Math.hypot(d.x, d.z) < 0.8) && !alone.decos.some((d) => d.key.startsWith('egg:')), `bichos sem kit: num ponto livre da peça, na hora pedida (${seed})`);
   }
   ok(placed >= 8, `os bichos acham lugar em volta do kit quase sempre (${placed} de 10)`);
+}
+
+// --- lugar preferido do kit (`where`) e rastro até ele (efeito 'rastro')
+{
+  const th = THEMES.find((t) => t.id === 'inverno')!;
+  const base = { detail: 1, houses: [] };
+  const dirs = DIRS.map(([q, r]) => { const p = hexToWorld(q, r), l = Math.hypot(p.x, p.z); return [p.x / l, p.z / l]; });
+  const sectorOf = (x: number, z: number) => dirs.reduce((best, d, i) => (d[0] * x + d[1] * z > dirs[best][0] * x + dirs[best][1] * z ? i : best), 0);
+  const edges = [T.Grass, T.Grass, T.Forest, T.Forest, T.Field, T.Forest];
+  const fox = { animal: 'fox' as const, n: 2, colors: ['#f6f9fb'] };
+  const flat = (b: ReturnType<typeof buildTile>) => b.decos.map((d) => `${d.key}@${d.x.toFixed(5)},${d.z.toFixed(5)},${d.ry.toFixed(4)}`);
+  let steps = 0, moved = 0, snow = 0;
+  for (const seed of [3, 77, 512, 9001, 44444, 31337]) {
+    const eggs = [{ id: 'r', kit: 'toca' as const, where: 'prado' as const }, { id: 'r', kit: 'pegada' as const, trail: 9 }, { id: 'r', life: fox }];
+    const b = buildTile(edges, seed, th, { ...base, eggs });
+    const den = b.decos.find((d) => d.key === 'egg:toca')!;
+    // Num setor de neve, ou, se a neve da peça não tem lugar (a serra a ocupa), no ponto mais aberto, como o kit sem `where`.
+    const open = buildTile(edges, seed, th, { ...base, eggs: [{ id: 'r', kit: 'toca' }] }).decos.find((d) => d.key === 'egg:toca')!;
+    const onSnow = edges[sectorOf(den.x, den.z)] === T.Grass;
+    ok(!!den && (onSnow || (den.x === open.x && den.z === open.z)), `where: a toca fica num setor de neve, ou no ponto mais aberto (${seed})`);
+    if (onSnow) snow++;
+    const trail = b.decos.filter((d) => d.key === 'egg:pegada');
+    steps += trail.length;
+    const dist = trail.map((d) => Math.hypot(d.x - den.x, d.z - den.z));
+    ok(trail.length <= 9 && dist.every((r, i) => r > 0.05 && r < 0.07 + 9 * 0.045 + 0.01 && (i === 0 || r > dist[i - 1])), `rastro: no máximo os passos pedidos, cada um mais longe da toca (${seed})`);
+    ok(trail.every((d) => Math.hypot(d.x, d.z) < 0.87), `rastro: dentro da peça (${seed})`);
+    // O passo olha para a toca: a frente do kit (+x) girada por `ry` aponta para perto dela.
+    ok(trail.every((d) => { const l = Math.hypot(den.x - d.x, den.z - d.z); return (Math.cos(d.ry) * (den.x - d.x) - Math.sin(d.ry) * (den.z - d.z)) / l > 0.6; }), `rastro: os passos olham para a toca (${seed})`);
+    // A boca da toca olha para o primeiro passo.
+    if (trail.length) ok((Math.cos(den.ry) * (trail[0].x - den.x) - Math.sin(den.ry) * (trail[0].z - den.z)) / dist[0] > 0.9, `rastro: chega pela frente da toca (${seed})`);
+    ok(flat(b).join('|') === flat(buildTile(edges, seed, th, { ...base, eggs })).join('|'), `rastro: a mesma semente dá a mesma peça (${seed})`);
+    const alone = buildTile(edges, seed, th, { ...base, eggs: [eggs[0]] }).decos.find((d) => d.key === 'egg:toca')!;
+    ok(alone.x === den.x && alone.z === den.z, `rastro: a toca fica no mesmo lugar com ou sem ele (${seed})`);
+    // Sem o lugar pedido na peça (não há água), o kit cai no ponto mais aberto, como o kit sem `where`.
+    const free = open;
+    const bank = buildTile(edges, seed, th, { ...base, eggs: [{ id: 'r', kit: 'toca', where: 'margem' }] }).decos.find((d) => d.key === 'egg:toca')!;
+    ok(bank.x === free.x && bank.z === free.z, `where: sem água na peça, a beira vira o ponto mais aberto (${seed})`);
+    if (free.x !== den.x || free.z !== den.z) moved++;
+  }
+  ok(steps >= 30, `rastro: quase todos os passos acham chão (${steps} de 54)`);
+  ok(moved >= 3, `where: o lugar preferido muda o lugar do kit (${moved} de 6)`);
+  ok(snow >= 4, `where: quase sempre há lugar na neve (${snow} de 6)`);
+  // Na beira d'água: a peça de canal e mata da Guanabara põe o mangue fora do ponto mais aberto, sempre no mesmo lugar.
+  const gua = THEMES.find((t) => t.id === 'guanabara')!;
+  const wet = [T.Water, T.Forest, T.Forest, T.Water, T.Grass, T.Grass];
+  let onBank = 0;
+  for (const seed of [5, 81, 640, 7777, 52001, 31337]) {
+    const at = (where?: 'margem') => buildTile(wet, seed, gua, { ...base, eggs: [{ id: 'm', kit: 'mangue', where }] }).decos.find((d) => d.key === 'egg:mangue')!;
+    const a = at('margem'), again = at('margem'), open = at();
+    ok(!!a && a.x === again.x && a.z === again.z, `where: o mangue sai da semente (${seed})`);
+    if (a.x !== open.x || a.z !== open.z) onBank++;
+  }
+  ok(onBank >= 5, `where: o mangue vai para a beira do canal (${onBank} de 6)`);
 }
 
 // --- clareira do segredo: nenhuma árvore em cima do kit, e sem ele a mata da peça fica como era

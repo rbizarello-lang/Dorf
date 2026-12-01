@@ -2980,7 +2980,7 @@ export class World {
     const eggs = this.eggKits.get(p.key);
     const lvs = this.levelsFor(p.q, p.r, p.rot, p.def);
     const hillSig = this.hillSig(p.def, p);
-    const sig = `${p.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${p.eraMark ?? ''}|${p.site ?? ''}|${p.wonder ? 'w' : ''}|${eggs?.map((e) => e.kit ?? `${e.life?.animal}${e.life?.n}`).join('+') ?? ''}|${levelSig(lvs)}|${hillSig}|${this.vivaSig(p.def, p)}`;
+    const sig = `${p.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${p.eraMark ?? ''}|${p.site ?? ''}|${p.wonder ? 'w' : ''}|${eggs?.map((e) => (e.kit ? `${e.kit}${e.trail ?? ''}` : `${e.life?.animal}${e.life?.n}`)).join('+') ?? ''}|${levelSig(lvs)}|${hillSig}|${this.vivaSig(p.def, p)}`;
     let live: LiveTile;
     const ly = this.heightOf(p.q, p.r);
     let y0 = ly + 1.2;
@@ -3142,9 +3142,13 @@ export class World {
       for (const h of tr.add({ q: p.q, r: p.r, index: p.index, edges: p.edges, seed: p.def.seed })) {
         this.eggAt.set(h.egg.id, p.key);
         for (const x of h.egg.effect) {
-          if (x.kind !== 'kit' && x.kind !== 'bichos') continue;
+          if (x.kind !== 'kit' && x.kind !== 'bichos' && x.kind !== 'rastro') continue;
           const kits = this.eggKits.get(p.key) ?? [];
-          kits.push(x.kind === 'kit' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color } : { id: h.egg.id, life: { animal: x.animal, n: x.n ?? 2, colors: x.colors, time: x.time } });
+          kits.push(
+            x.kind === 'kit' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, where: x.where }
+              : x.kind === 'rastro' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, trail: x.n }
+                : { id: h.egg.id, life: { animal: x.animal, n: x.n ?? 2, colors: x.colors, time: x.time } },
+          );
           this.eggKits.set(p.key, kits);
         }
         if (live) this.eggPending.set(p.key, [...(this.eggPending.get(p.key) ?? []), h.egg]);

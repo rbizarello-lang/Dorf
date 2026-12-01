@@ -12,6 +12,7 @@ import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeW
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, cheeseParts, dikeBoyParts, drawbridgeParts, duckParts, dutchGableParts, poplarParts, tjalkParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
+import * as seg from './kits/segredos';
 import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
 // Biblioteca de "kits": geometrias low-poly com cor por vértice, montadas por tema.
@@ -1439,6 +1440,10 @@ function animalGeometry(kind: AnimalKind): THREE.BufferGeometry {
       return inv.mooseGeometry(PRIMS);
     case 'fox':
       return inv.foxGeometry(PRIMS);
+    case 'crab':
+      return seg.crabGeometry(PRIMS);
+    case 'mule':
+      return seg.looseMuleGeometry(PRIMS);
     case 'rover':
       return kit([
         { geo: box(0.05, 0.016, 0.03, 0, 0.012), color: '#fff', tint: 1 },
@@ -1652,6 +1657,14 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
       return jaguarGeometry(TOOLS);
     case 'troll':
       return inv.trollGeometry(PRIMS);
+    case 'mangue':
+      return seg.mangueGeometry(PRIMS);
+    case 'pouso':
+      return seg.pousoGeometry(PRIMS);
+    case 'toca':
+      return seg.tocaGeometry(PRIMS);
+    case 'pegada':
+      return seg.pegadaGeometry(PRIMS);
     case 'estela':
       // Pedra erguida com um anel dourado no alto.
       return kit([
@@ -2663,7 +2676,7 @@ export class Lib {
       }
       if (x.event === 'festa-junina' && !this.geos.has('egg:balao')) set('egg:balao', balloonGeometry());
     }
-    for (const e of theme.eggs ?? []) for (const x of e.effect) if (x.kind === 'kit' && !this.geos.has(`egg:${x.kit}`)) set(`egg:${x.kit}`, eggGeometry(x.kit));
+    for (const e of theme.eggs ?? []) for (const x of e.effect) if ((x.kind === 'kit' || x.kind === 'rastro') && !this.geos.has(`egg:${x.kit}`)) set(`egg:${x.kit}`, eggGeometry(x.kit));
     // Bichos que um ovo põe a viver na peça (efeito 'bichos'): o mesmo lote da fauna do tema, `fauna:<kind>`.
     for (const e of theme.eggs ?? []) for (const x of e.effect) if (x.kind === 'bichos' && !this.geos.has(`fauna:${x.animal}`)) set(`fauna:${x.animal}`, animalGeometry(x.animal));
     // Trenó do Natal (ovo 'treno'): só existe nos temas que o pedem.

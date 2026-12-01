@@ -1,3 +1,4 @@
+import { T } from '../core/tiles';
 import type { Theme } from './types';
 
 export const guanabara: Theme = {
@@ -80,4 +81,18 @@ export const guanabara: Theme = {
   eras: ['Povoado', 'Vila', 'Bairro', 'Cidade'],
   wonder: { name: 'Paço da Baía', core: 'civic', colors: ['#f8e9d5', '#ab674e', '#80918a'] },
   music: { scale: [0, 2, 4, 7, 9], timbre: 'pluck' },
+  // Segredo causado por quem joga (J5.2): o canal comprido que chega à mata cria um mangue na beira d'água, e os
+  // caranguejos-uçá passam a viver em volta dele (vestígio vivo: ficam na peça, andando de lado).
+  eggs: [
+    {
+      id: 'mangue-do-uca',
+      name: 'Mangue do uçá',
+      note: 'O canal ficou comprido e encontrou a mata: um mangue cria raízes na lama, e os caranguejos-uçá saem das tocas.',
+      lore: "O caranguejo-uçá cava a toca na lama do mangue e sai em bando na 'andada', a época do acasalamento. No fundo da baía de Guanabara, a APA de Guapi-Mirim protege desde 1984 o trecho de manguezal mais bem conservado da baía.",
+      hint: 'Leve um canal comprido até a Mata Atlântica.',
+      when: [{ kind: 'grupo', terrain: T.Water, min: 4 }, { kind: 'bordas', terrain: T.Forest, min: 1 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'mangue', scale: 1.5, where: 'margem' }, { kind: 'bichos', animal: 'crab', n: 3, colors: ['#7460b8', '#9a5490', '#5a72b4'] }, { kind: 'som', sound: 'brilho' }],
+    },
+  ],
 };
