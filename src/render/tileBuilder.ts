@@ -3592,6 +3592,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const a = er() * Math.PI * 2, rr = inField ? 0.22 + Math.sqrt(er()) * 0.4 : Math.sqrt(er()) * 0.5;
         const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
         if (inField && edges[sectorAt(x, z)] !== T.Field) continue;
+        // Nas primeiras tentativas, longe da divisa com outro setor (a alameda da mata vizinha a escondia).
+        if (inField && tries < 30 && ![[0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]].every(([dx, dz]) => edges[sectorAt(x + dx, z + dz)] === T.Field)) continue;
         at = [x, z];
         if (free(x, z, 0.08) && clear(x, z) > 0.06) break;
       }

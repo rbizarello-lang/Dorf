@@ -1,5 +1,24 @@
 # Campos de tulipas na Holanda Dourada
 
+## Fechamento (Claude, 01/12/2026)
+
+O trabalho do Astra (#140) foi assumido e integrado à `main` atual e ao campo grande do PR #155. O que mudou desde as seções abaixo:
+
+- **A Holanda planta só tulipas.** A lista de culturas do tema ficou só com a tulipa, em seis cores (vermelho, amarelo, rosa, creme, violeta e laranja), e `tulipFields: true` liga o canteiro do mundo. As faixas seguem o eixo do mundo e atravessam as emendas, como no protótipo.
+- **Por cima do campo grande.** O canteiro é desenhado no bloco próprio das tulipas (grade do mundo, `fieldPose`), recortado pelas células de Voronoi da lavoura (`lavouraCells`): a tulipa só nasce dentro do contorno do campo grande. O laço de parcelas antigo pula a plantação quando o tema tem tulipas. O `CropLayout` do #155 não foi usado: a fase das fileiras precisa ser do mundo, não da peça.
+- **Estágio no chão compacto.** Com o O1 (chão em 16 bits) na `main`, o estágio da floração foi para o alfa da cor do chão (`tulipAlpha`, `Chunk.setTulipStage`), sem atributo novo e sem buffer a mais. `tests/ground-mesh.ts` e o ensaio `river-seams --tulipas` conferem os quatro estágios.
+- **De longe na Alta.** As faixas liam escuras e acinzentadas: as folhas clarearam, as corolas cresceram (1,25×, 1,0×, 1,1× por camada) e o material desenha mais flor e menos folha quando a lavoura já floresceu. No estágio 0, uma em cada três plantas já é uma flor pequena, para o canteiro novo não parecer terra.
+- **Pranchas:** [campo grande com tulipas](campo-grande.jpg) (perto, longe e o tabuleiro de 60 peças, Alta, WebGL2).
+
+### Segredo: a Tulipomania
+
+Quando um campo de plantação chega a 7 peças, a peça que o completa ganha uma **tulipa de ouro** num pedestal de tijolo, dentro do canteiro, e os moinhos num raio de 6 casas param na **posição de alegria** (*vreugdestand*: as pás que giram no sentido anti-horário param logo antes do alto) por cerca de 24 s, com brilho e sinos. Uma vez por partida. O Almanaque conta a história (a Semper Augustus, a quebra de fevereiro de 1637, o vírus que listrava as pétalas e o costume de parar as pás para avisar alegria ou luto).
+
+- É cosmético e causado por quem joga (o gatilho é de peça, `grupo` de plantação ≥ 7): replay, desfazer e carregar o save refazem a tulipa no mesmo lugar, sem nada no save (invariante 14).
+- A tulipa nasce num setor de plantação, longe da divisa com outro setor, e as tulipas do campo abrem a roda do pedestal. Prancha: [tulipa de ouro](tulipa-de-ouro.jpg).
+- A frenagem dos moinhos foi conferida pelo gancho novo `window.__mill(i, zoom)`: as pás desaceleram e param em 78,5° do quarto de volta (a posição de alegria), e voltam a girar no fim da festa. A câmera do gancho ainda não acha um ângulo limpo nas vilas densas; a foto dos moinhos fica para uma captura em GPU real.
+
+
 ## Floração com a Paisagem viva
 
 Sem vizinhas de plantação, o canteiro mostra brotos e terra entre os sulcos. Os encaixes fazem as corolas se abrirem nas mesmas fileiras. No estágio três, as cores continuam visíveis à distância e acompanham as encostas. Com a Paisagem viva desligada, os campos aparecem floridos.
