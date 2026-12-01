@@ -99,8 +99,8 @@ A ordem é valor visual por esforço, respeitando o que depende de quê. Nenhum 
 | # | O quê | Por quê | Estado |
 | --- | --- | --- | --- |
 | 0.1 | PR #141, relevo suave | Tira os pedestais e os degraus da vila; é a base das ondas 2 e 3 | na `main` desde 30/11 (`181b214`) |
-| 0.2 | PR #143, D56: canais do Egito e lâmina branca | Dois defeitos visíveis de perto, corrigidos desde 26/11 | aberto hoje em rascunho |
-| 0.3 | PR #144, D57: lajes das casas vazias | Na areia e na chapada a grade clara some e a ilha domina a tela | aberto hoje em rascunho |
+| 0.2 | PR #143, D56: canais do Egito e lâmina branca | Dois defeitos visíveis de perto, corrigidos desde 26/11 | na `main` desde 30/11 (`094a06c`) |
+| 0.3 | PR #144, D57: lajes das casas vazias | Na areia e na chapada a grade clara some e a ilha domina a tela | pronto para revisão |
 | 0.4 | Três capturas numa GPU de verdade | Tudo aqui é render por software; falta confirmar nitidez, brilho do mar e custo | depende de você |
 
 ![Egito e Brasil de dia, na main e com D56 e D57 juntos](02-lajes-d57.jpg)
