@@ -6,7 +6,9 @@ import { clockEggs } from './core/eggs';
 import { Game } from './core/game';
 import { MODES, dailyRule, dailySeed, modeById, modeRules, type Mode, type ModeId } from './core/modes';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
-import { shareLine, shareUrl, terrainPoints } from './core/share';
+import { gameUrl, shareText, shareUrl, terrainPoints } from './core/share';
+import { beaten, cleanMarks, headline, markText, marksOf, mergeMarks, type MarkId, type Marks } from './ui/marks';
+import { cleanDaily, dailyCalendar, dayStreak, noteDaily } from './ui/daily';
 import { LOOKOUT_MOVES, SITE_REWARD, type SiteKind } from './core/sites';
 import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { mulberry32 } from './core/rng';
@@ -21,7 +23,7 @@ import { groundMap } from './render/groundMap';
 import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from './render/framePacing';
 import { readGpuInfo } from './render/gpu';
 import { autoStartTier, gpuName } from './render/gpuTier';
-import { FX_FLAGS, P } from './render/post';
+import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
 import { migrateBests } from './themes/legacy';
@@ -30,16 +32,21 @@ import { withSafeColors } from './ui/a11y';
 import { bannerSvg, dress, validBanner, validHouse, type Banner, type HouseColor } from './ui/banner';
 import { Capture, VIDEO_QUALITIES } from './ui/capture';
 import { plural, pluralWord } from './ui/plural';
-import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel, questMarker } from './ui/hud';
+import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel } from './ui/hud';
+import { edgeArrow, lastPieceNote, peekLines, questMarker } from './ui/questText';
 import { bindInput } from './ui/input';
 import { persist as requestPersistence, exportKeys, importKeys, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
 import { MONUMENT_KINDS, MONUMENT_NAME, Progress, cleanProgress, SPECIAL_NAME, UNLOCKS, type MonumentKind } from './ui/progress';
-import { Tutorial } from './ui/tutorial';
+import { bestAfterUndo, ownBest, parseBest } from './ui/record';
+import { tipText, type TipEvent } from './ui/tipText';
+import { modeTip, tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tutorial';
+import { Guide, GUIDE_BYE_MS, GUIDE_STEPS, guideWanted } from './ui/guide';
 import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
 import { Minimap, timelineSvg, type TurnNote } from './ui/minimap';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, voyageHelp, type Voyage } from './ui/voyage';
 import { frameVoyage } from './ui/voyageCamera';
-import { frameBoard } from './ui/frameBoard';
+import { followNow, followWanted } from './ui/follow';
+import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
 import './ui/voyage.css';
 
@@ -83,7 +90,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -175,7 +182,10 @@ world.onEgg = (egg, sounds, announce) => {
 };
 
 // Minimapa (proposta 16): o clique leva a câmera; M abre e fecha.
-const minimap = new Minimap(document.getElementById('minimap')!, store, (x, z) => world.rig.goal.set(x, 0, z), store.get('minimal') !== '0');
+const minimap = new Minimap(document.getElementById('minimap')!, store, (x, z) => {
+  world.rig.goal.set(x, 0, z);
+  world.rig.manual++;
+}, store.get('minimal') !== '0');
 const voyagePanel = new VoyagePanel(focusHarbor, () => frameCamera(false), () => showFreight(true));
 
 // Cor da casa e brasão (proposta 15): a cor troca o destaque do tema no HUD e no mundo.
@@ -246,6 +256,8 @@ function showA11y() {
       <p>A onda dourada, os voos da câmera, o bando de pássaros e o quique da peça param. O vento e a água continuam.</p>
       <label><input type="checkbox" name="minimal"${a11y.minimal ? ' checked' : ''}> Interface mínima</label>
       <p>Esconde o brasão do placar e começa com o minimapa fechado. O Almanaque fica na tecla <kbd>I</kbd> (e no menu ⋯), o brasão no menu de temas, e o minimapa na tecla <kbd>M</kbd>.</p>
+      <label><input type="checkbox" name="follow"${followOn ? ' checked' : ''}> Câmera acompanha a ilha</label>
+      <p>Depois de cada jogada, a câmera desliza o mínimo para a peça e as casas vazias em volta dela ficarem à vista, sem mudar o zoom. Ela espera alguns segundos depois de você mexer na câmera.</p>
       <label><input type="checkbox" name="viva"${vivaWanted(mode) ? ' checked' : ''}> Paisagem viva</label>
       <p>As casas sobem, a mata adensa e o cultivo ganha celeiro conforme as bordas iguais se encaixam (na Terra contínua, também com as manchas grandes e fechadas). É só a aparência: os pontos não mudam. Vem ligada no Zen e na Terra contínua.</p>
       <label><input type="checkbox" name="questtrace"${a11y.questTrace ? ' checked' : ''}> Mostrar a missão no chão</label>
@@ -265,6 +277,8 @@ function showA11y() {
     store.set('minimal', a11y.minimal ? '1' : '0');
     a11y.questTrace = (form.querySelector('input[name="questtrace"]') as HTMLInputElement).checked;
     store.set('quest-trace', a11y.questTrace ? '1' : '0');
+    followOn = (form.querySelector('input[name="follow"]') as HTMLInputElement).checked;
+    store.set('follow', followOn ? '1' : '0');
     store.set('viva', (form.querySelector('input[name="viva"]') as HTMLInputElement).checked ? '1' : '0');
     world.vivaOn = vivaWanted(mode);
     applyA11y();
@@ -287,6 +301,10 @@ let tradeMarks: RouteMark[] = [];
 let routePeek: RouteHit[] = [];
 let freightPeek = '';
 let scorePeek: number | null = null;
+/** De onde vêm os pontos da jogada do fantasma: bordas que encaixam, encaixe perfeito e interações (zerado na Terra contínua, que não conta bordas). */
+let sourcePeek = { matches: 0, perfect: false, synergies: 0 };
+/** O que a jogada do fantasma faz à pilha e às missões (" · cumpre missão · +6 peças", " · perde missão"); vazio sem nada disso. */
+let gainPeek = '';
 /** Águas que descem: o que a água da peça do fantasma rende ("água +8", "chega ao mar", "água parada"); vazio sem água. */
 let waterPeek = '';
 /** Terra contínua: a etiqueta do fantasma leva só o total da jogada e, se ela fecha uma mancha, " · fecha" (o resto o fantasma mostra na paisagem); vazio nos outros modos. */
@@ -304,6 +322,10 @@ let hints: { q: number; r: number; rot: number; points: number }[] | null = null
 let hintJob: ReturnType<Game['rankMovesJob']> | null = null;
 const HINT_BUDGET_MS = 8;
 let hintsKey = '';
+/** O "Onde encaixa" foi usado nesta partida do Desafio do dia: o texto de compartilhar avisa (J4.3). A chave `hinted` guarda a semente, para valer depois de recarregar. */
+let hinted = false;
+/** O histórico de marcas do modo antes desta partida (J4.2, ver `settleEnd`); null enquanto ela não acabou. */
+let marksBefore: { prev: Marks | undefined } | null = null;
 const hintsKeyNow = () => `${moves.length}:${game.board.list.length}:${game.rot}:${game.stack}:${game.seed}`;
 function clearHints() {
   if (!hints && !hintJob) return;
@@ -318,11 +340,20 @@ function stepHints() {
   while (!hintJob.step(2)) if (performance.now() - t0 >= HINT_BUDGET_MS) return;
   hints = hintJob.moves;
   hintJob = null;
-  if (!hints.length) clearHints();
+  if (!hints.length) {
+    clearHints();
+    return;
+  }
+  if (mode.daily && !hinted && !special) {
+    hinted = true;
+    store.set('hinted', String(game.seed));
+  }
+  // Sugestão fora da janela ou debaixo de um cartão não aparecia (a etiqueta some): a câmera se ajeita para mostrar as três.
+  revealCells(hints);
 }
 function toggleHints() {
   const btn = document.getElementById('btn-hints')!;
-  if (hints || hintJob || !game.current || game.over || hud.modalOpen || capture.stage !== 'play') {
+  if (hints || hintJob || !game.current || isOver() || hud.modalOpen || capture.stage !== 'play') {
     hints = null;
     hintJob = null;
   } else {
@@ -332,6 +363,68 @@ function toggleHints() {
   }
   btn.setAttribute('aria-pressed', String(!!(hints || hintJob)));
 }
+/**
+ * Traz casas para a parte livre da tela: o menor deslocamento da vista e, só se faltar, um pouco de
+ * afastamento (o mesmo `frameBoard` do enquadramento, a partir de onde a câmera está). Com tudo à vista, nada muda.
+ */
+function revealCells(cells: readonly { q: number; r: number }[], maxGrow?: number, around: readonly { q: number; r: number }[] = []) {
+  const pts: THREE.Vector3[] = [];
+  // `around`: casas de que basta ver o miolo.
+  for (const { q, r } of around) {
+    const c = hexToWorld(q, r);
+    pts.push(new THREE.Vector3(c.x, world.heightOf(q, r) + 0.4, c.z));
+  }
+  for (const { q, r } of cells) {
+    const c = hexToWorld(q, r), y = world.heightOf(q, r);
+    // O miolo da casa e um ponto acima dela, onde fica a etiqueta.
+    pts.push(new THREE.Vector3(c.x, y + 0.4, c.z), new THREE.Vector3(c.x, y + 1.3, c.z));
+    for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(c.x + HEX_R * 0.7 * Math.cos(i * Math.PI / 3), y + 0.4, c.z + HEX_R * 0.7 * Math.sin(i * Math.PI / 3)));
+  }
+  return frameBoard(world.rig, world.camera, pts, undefined, maxGrow);
+}
+/** A câmera acompanha a ilha (opção em Aa, ligada por padrão; `?segue=0` ou `?segue=1` força). */
+let followOn = params.has('segue') ? params.get('segue') !== '0' : followWanted(store.get('follow'));
+/** Quando quem joga mexeu na câmera pela última vez (`rig.manual` mudou): a trégua conta daqui. */
+let manualAt = -Infinity;
+let manualSeen = 0;
+/** Anota a hora do último gesto de câmera. A cada quadro e antes de decidir se a câmera acompanha (o clique pode chegar antes do quadro seguinte ao gesto). */
+function noteManual(now: number) {
+  if (world.rig.manual === manualSeen) return;
+  manualSeen = world.rig.manual;
+  manualAt = now;
+}
+/**
+ * Depois da jogada, a câmera desliza o mínimo (sem afastar) para a peça que assentou e as casas vazias
+ * em volta dela ficarem na parte livre da tela. Com tudo à vista, nada muda.
+ */
+function followPlaced(p: { q: number; r: number }) {
+  noteManual(performance.now());
+  if (!followNow(followOn, performance.now(), manualAt, capture.stage !== 'play' || capture.take !== null || params.has('demo'))) {
+    followLast = 'tregua';
+    return;
+  }
+  const open = DIRS.map(([dq, dr]) => ({ q: p.q + dq, r: p.r + dr })).filter((c) => game.board.frontier.has(hkey(c.q, c.r)));
+  const before = world.rig.goal.clone();
+  // De perto a peça e as vizinhas não cabem todas: aí vale só a peça (as vizinhas não podem tirá-la da vista).
+  if (revealCells([p], 1, open) > 0) {
+    world.rig.goal.copy(before);
+    revealCells([p], 1);
+  }
+  followLast = before.distanceToSquared(world.rig.goal) > 1e-8 ? 'moveu' : 'parada';
+}
+// Depuração (J2.4): avisos pedidos, mostrados, à vista e na fila, as linhas do cartão que espera o clique e os textos na ordem.
+(window as unknown as { __toasts: (text?: string, kind?: string) => unknown }).__toasts = (text, kind) => {
+  // Com um texto, pede um aviso de teste (`kind` 'notice' = o cartão que espera o clique).
+  if (text) kind === 'notice' ? hud.notice(text) : hud.toast(text, kind === 'good' || kind === 'bad' ? kind : '');
+  return hud.toastStats();
+};
+// Depuração: a opção, os gestos contados e há quanto tempo foi o último (ms; Infinity = nenhum), e se a última jogada moveu a câmera.
+let followLast: 'moveu' | 'parada' | 'tregua' | null = null;
+(window as unknown as { __follow: () => unknown }).__follow = () => ({ on: followOn, manual: world.rig.manual, since: performance.now() - manualAt, last: followLast });
+/** Área em que a etiqueta de uma sugestão aparece inteira (px a tirar de cada lado da janela) e a área, mais para dentro, em que a seta dela fica. */
+const HINT_FREE = { l: 8, t: 64, r: 96, b: 8 };
+const HINT_PAD = { l: 64, t: 92, r: 64, b: 30 };
+const HINT_EDGE_ID = 310000;
 let routePeekAt = '';
 let rotSteps = 0;
 let hover: { q: number; r: number } | null = null;
@@ -339,29 +432,27 @@ let scoutPending = false;
 /** Recorde por modo e tema, com a semente. Entrepostos separa também carta e frete. */
 let best = 0;
 let bestSeed = 0;
+/** O recorde que valia antes da partida que bateu o atual (guardado junto dele): é o que uma partida retomada precisa para não competir consigo mesma. */
+let bestPrev = 0;
+let bestPrevSeed = 0;
 function bestKey(id: ModeId = mode.id, themeId = rulesTheme.id, voyage: Voyage = voyageSettings) {
   const base = `best.${id}.${themeId}`;
   return id === 'entrepostos' ? `${base}.${voyage.layout}.${voyage.freight}` : base;
 }
 function loadBest() {
-  best = 0;
-  bestSeed = 0;
-  try {
-    const v = JSON.parse(store.get(bestKey()) ?? 'null') as unknown;
-    if (v && typeof v === 'object' && Number.isSafeInteger((v as { score: unknown }).score) && Number.isSafeInteger((v as { seed: unknown }).seed)) {
-      best = Math.max(0, (v as { score: number }).score);
-      bestSeed = (v as { seed: number }).seed;
-    }
-  } catch {
-    // valor salvo corrompido: começa sem recorde
-  }
+  // Valor salvo corrompido: começa sem recorde.
+  const rec = parseBest(store.get(bestKey()));
+  best = rec?.score ?? 0;
+  bestSeed = rec?.seed ?? 0;
+  bestPrev = rec?.prev ?? 0;
+  bestPrevSeed = rec?.prevSeed ?? 0;
 }
 /** Guarda o recorde se a partida passou dele (partidas de teste, `special`, não gravam). Também roda no fim, para o preenchimento automático. */
 function noteBest() {
   if (game.board.score <= best) return;
   best = game.board.score;
   bestSeed = game.seed;
-  if (!special) store.set(bestKey(), JSON.stringify({ score: best, seed: bestSeed }));
+  if (!special) store.set(bestKey(), JSON.stringify({ score: best, seed: bestSeed, prev: bestAtStart, prevSeed: bestSeedAtStart }));
 }
 /** `?bench`: tabuleiro fixo (semente e peças) e tempo por nível, para as medições serem comparáveis. */
 const BENCH_SEED = 7;
@@ -382,12 +473,99 @@ const urlQuality = params.get('quality');
 const debugCinema = urlQuality === 'cinema' && ['debug', 'perf', 'stress', 'auto', 'demo'].some((k) => params.has(k));
 let qualityMode: QualityMode = debugCinema ? 'cinema' : pickQ(urlQuality) ?? pickQ(store.get('quality')) ?? 'auto';
 let gameOverShown = false;
+/** Partida sem fim (Zen) encerrada por quem joga (J4.4): vale como acabada até a próxima partida ou o desfazer. */
+let ended = false;
+const isOver = () => game.over || ended;
+/** O placar final já abriu nesta partida (o botão "Placar final" só aparece depois dele). */
+let overSeen = false;
 let overTimer = 0;
 let bestAtStart = 0;
+let bestSeedAtStart = 0;
 let recordCheered = false;
 const special = params.has('stress') || params.has('auto') || params.has('demo') || params.has('bench');
 const tutorial = new Tutorial(store);
 tutorial.enabled = !special;
+/** Pede a dica com o texto do tema e das regras da partida (`tipText`); `ev` é o que a jogada trouxe. */
+function offerTip(id: TipId, ev?: TipEvent, sticky = false) {
+  const t = tipText(id, theme, game.rules, ev);
+  tutorial.offer(id, t.title, t.html, sticky);
+}
+/**
+ * A dica que fala de um cartão do HUD (pilha, missões, placar) aparece ao lado dele, com uma ponta
+ * (J3.2). Em tela estreita, ou se não couber, fica no lugar de sempre: embaixo no meio.
+ */
+function placeTip(anchor: TipAnchor | null) {
+  const el = document.getElementById('tip')!;
+  el.classList.remove('anchored');
+  delete el.dataset.side;
+  if (!anchor || innerWidth <= 720) return;
+  const target = anchor === 'pilha' ? document.querySelector('.stack-count') : anchor === 'missao' ? document.getElementById('quests') : document.querySelector('.score-block');
+  const b = target?.getBoundingClientRect();
+  if (!b) return;
+  // Na pilha, a dica fica à esquerda da pilha inteira (a "próxima" fica à esquerda do contador).
+  const left = anchor === 'pilha' ? document.querySelector('.stack')?.getBoundingClientRect().left ?? b.left : b.left;
+  const spot = tipSpot(anchor, { l: left, t: b.top, r: b.right, b: b.bottom }, innerWidth, innerHeight, el.offsetWidth, el.offsetHeight);
+  if (!spot) return;
+  el.style.setProperty('--tx', `${Math.round(spot.x)}px`);
+  el.style.setProperty('--ty', `${Math.round(spot.y)}px`);
+  el.style.setProperty('--tc', `${Math.round(spot.caret)}px`);
+  el.dataset.side = spot.side;
+  el.classList.add('anchored');
+}
+tutorial.onShow = placeTip;
+/**
+ * As três jogadas guiadas da primeira partida (J3.1, `src/ui/guide.ts`): um cartão por jogada, no
+ * lugar da dica `inicio`. null fora dela. Enquanto o cartão está na tela, as dicas esperam.
+ */
+let guide: Guide | null = null;
+let guideTimer = 0;
+const guideEl = document.getElementById('guide')!;
+function renderGuide() {
+  const card = guide?.card ?? null;
+  guideEl.hidden = !card;
+  const mark = guide?.mark ?? null;
+  for (const id of ['rot-left', 'rot-right']) document.getElementById(id)!.classList.toggle('nudge', mark === 'giro');
+  if (!guide || !card) return;
+  guideEl.querySelector('small')!.textContent = guide.active ? `${guide.step + 1} de ${GUIDE_STEPS}` : '';
+  guideEl.querySelector('b')!.textContent = card.title;
+  guideEl.querySelector('p')!.innerHTML = card.html;
+  guideEl.querySelector('button')!.textContent = guide.active ? 'Pular' : 'Entendi';
+}
+function endGuide() {
+  clearTimeout(guideTimer);
+  guide = null;
+  renderGuide();
+}
+/** A guia já foi vista (uma jogada basta): não volta, e a dica `inicio`, que diz o mesmo, conta como vista. */
+function guideSeen() {
+  store.set('guide', '1');
+  tutorial.markSeen('inicio');
+}
+guideEl.querySelector('button')!.addEventListener('click', () => {
+  if (guide?.active) {
+    guide.skip();
+    guideSeen();
+  }
+  endGuide();
+});
+/** A casa do anel da primeira jogada guiada: a que mais rende com a peça como está (sem pedir giro). */
+let guideCell: { q: number; r: number } | null = null;
+let guideCellKey = '';
+function guideTarget() {
+  const key = `${game.seed}:${game.board.list.length}:${game.rot}`;
+  if (key === guideCellKey) return guideCell;
+  guideCellKey = key;
+  let best: { q: number; r: number; points: number } | null = null;
+  for (const k of game.board.frontier) {
+    const [q, r] = unkey(k);
+    const res = game.preview(q, r);
+    if (res && (!best || res.points > best.points || (res.points === best.points && (q < best.q || (q === best.q && r < best.r))))) best = { q, r, points: res.points };
+  }
+  // Nenhuma casa serve sem girar: fica a melhor de todas (a etiqueta dela pede o giro).
+  return (guideCell = best ?? game.rankMoves(1)[0] ?? null);
+}
+addEventListener('resize', () => placeTip(tutorial.anchor));
+(window as unknown as { __tips: () => unknown }).__tips = () => ({ ...tutorial.state, seen: tutorial.seenIds, log: tutorial.log });
 const progress = new Progress(store, THEMES.map((t) => t.id));
 /** A partida atual já entrou no progresso (ao acabar ou ao ser trocada por outra). */
 let committed = false;
@@ -469,9 +647,15 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   rotSteps = 0;
   hover = null;
   gameOverShown = false;
+  overSeen = false;
+  ended = false;
   loadBest();
-  bestAtStart = best;
-  recordCheered = false;
+  // Partida retomada do save: se o recorde guardado é desta mesma partida (mesma semente, e ela já chegou a ele),
+  // o que vale para a linha do placar e para o "Novo recorde!" é o recorde de antes dela.
+  const own = ownBest(parseBest(store.get(bestKey())), seed, replay.length > 0, turns.reduce((m, t) => Math.max(m, t.score), 0));
+  bestAtStart = own ? bestPrev : best;
+  bestSeedAtStart = own ? bestPrevSeed : bestSeed;
+  recordCheered = bestAtStart > 0 && game.board.score > bestAtStart;
   hud.hint.style.opacity = moves.length >= hintMoves() ? '0' : '';
   world.dropGhost();
   world.setTheme(shownTheme(), game.board);
@@ -485,18 +669,23 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   minimap.rebuild(game.board.list, shownTheme().terrainColors, game.board.ports);
   // Partida nova: o batedor mostra para onde fica o sítio mais perto (quando a ajuda fechar).
   scoutPending = !replay.length && !game.rules.riverTrade;
-  if (!replay.length && !game.rules.riverTrade)
-    tutorial.offer(
-      'inicio',
-      'Monte a paisagem',
-      `Coloque a peça encostada no mapa: cada borda igual à vizinha vale ${game.rules.matchPoints} pontos. Gire com <kbd>R</kbd> ou o botão direito (no toque, os botões de girar). A partida acaba quando a pilha esvazia.`,
-    );
-  if (!replay.length && game.rules.routes)
-    tutorial.offer(
-      'rotas',
-      'Estrada Real',
-      'As etiquetas marcam mercados e portos. Ligar dois da mesma rede rende pela distância, uma vez: 2 casas valem 22, 4 valem 54 e 6 valem 96 e devolvem uma peça. A prévia mostra o valor antes de colocar.',
-    );
+  // Partida nova de verdade (não o replay do desfazer ou do save): as dicas recomeçam, e na primeira
+  // de todas as três jogadas guiadas tomam o lugar da dica do primeiro lance.
+  if (!replay.length && !undos) {
+    hinted = false;
+    store.set('hinted', null);
+    marksBefore = null;
+    tutorial.fresh();
+    clearTimeout(guideTimer);
+    guide = !game.rules.riverTrade && guideWanted(store.get('guide'), tutorial.has('inicio'), tutorial.enabled) ? new Guide(game.rules.matchPoints) : null;
+    renderGuide();
+    if (!guide && !game.rules.riverTrade) offerTip('inicio', undefined, true);
+    // O cartão do modo, na primeira vez que ele abre (J3.4).
+    const card = modeTip(mode.id);
+    if (card) offerTip(card, mode.daily ? { daily: dailyRule(game.seed) } : undefined, true);
+  }
+  // Partida retomada (save ou desfazer): a marca do "Onde encaixa" volta do que foi guardado.
+  else hinted ||= store.get('hinted') === String(seed);
   refreshHud(true);
   frameCamera(true);
   persist();
@@ -506,7 +695,7 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
 
 function persist() {
   if (special) return;
-  if (game.over) store.set('save', null);
+  if (isOver()) store.set('save', null);
   else store.set('save', JSON.stringify(snapshot()));
 }
 
@@ -549,12 +738,12 @@ function readSave(): Save | null {
 
 /** Nova partida pedida pelo jogador: confirma se há uma partida em andamento. */
 function newGameWarning() {
-  return !game.over && moves.length >= 3 ? `<p class="muted">A partida atual (${moves.length} peças, ${game.board.score.toLocaleString('pt-BR')} pontos) será descartada.</p>` : '';
+  return !isOver() && moves.length >= 3 ? `<p class="muted">A partida atual (${moves.length} peças, ${game.board.score.toLocaleString('pt-BR')} pontos) será descartada.</p>` : '';
 }
 
 function requestNewGame() {
   const card = (m: Mode) =>
-    `<button class="mode-card" type="button" data-act="mode" data-mode="${m.id}" aria-current="${m.id === mode.id}"><strong>${m.name}${m.more ? ' <em>em teste</em>' : ''}</strong><span>${m.tagline}</span></button>`;
+    `<button class="mode-card" type="button" data-act="mode" data-mode="${m.id}" aria-current="${m.id === mode.id}"><strong>${m.name}${m.more ? ' <em>em teste</em>' : ''}</strong><span>${m.tagline}</span>${m.daily && !special ? dailyNote() : ''}</button>`;
   const more = MODES.filter((m) => m.more);
   const cards =
     MODES.filter((m) => !m.more).map(card).join('') +
@@ -564,7 +753,11 @@ function requestNewGame() {
     <p>Escolha o modo. O tema continua: ${theme.name}.</p>
     <div class="modes">${cards}</div>
     ${newGameWarning()}
-    <div class="row"><button class="secondary" type="button" data-act="close">Continuar jogando</button></div>`);
+    <div class="row">
+      <button class="secondary" type="button" data-act="close">Continuar jogando</button>
+      ${special ? '' : '<button class="secondary" type="button" data-act="link" data-close="1">Copiar o link desta partida</button>'}
+      ${canEnd() ? '<button class="secondary" type="button" data-act="end">Encerrar e ver o resumo</button>' : ''}
+    </div>`);
 }
 
 function showFreight(editing: boolean) {
@@ -594,7 +787,30 @@ function undo() {
   const left = mode.undos - undone;
   if (left <= 0 || !moves.length || hud.modalOpen) return;
   const keep = moves.slice(0, -1);
+  // A partida é refeita pelo replay, e o `newGame` reenquadra a ilha: quem desfaz continua olhando para onde estava.
+  const rig = world.rig;
+  const cam = { goal: rig.goal.clone(), dist: rig.goalDist };
+  // O recorde de antes da partida também é o mesmo: a jogada desfeita pode ter sido a que o bateu.
+  const before = bestAtStart, beforeSeed = bestSeedAtStart;
   if (!newGame(game.seed, keep, undefined, undone + 1, game.specials)) return;
+  if (guide?.active) {
+    guide.undone();
+    renderGuide();
+  } else if (guide) endGuide();
+  rig.goal.copy(cam.goal);
+  rig.target.copy(cam.goal);
+  rig.dist = rig.goalDist = cam.dist;
+  bestAtStart = before;
+  bestSeedAtStart = beforeSeed;
+  // Se o recorde guardado veio da jogada desfeita, ele volta ao que a partida ainda sustenta (ou ao de antes dela):
+  // sem isto, pôr uma peça, bater o recorde e desfazer deixava o recorde num placar que não existe mais.
+  const back = special ? undefined : bestAfterUndo(parseBest(store.get(bestKey())), game.seed, game.board.score, before, beforeSeed);
+  if (back !== undefined) {
+    store.set(bestKey(), back && JSON.stringify(back));
+    loadBest();
+  }
+  recordCheered = bestAtStart > 0 && game.board.score > bestAtStart;
+  refreshHud(true);
   sfx.undo();
   hud.toast(left - 1 > 0 && left - 1 < 99 ? `Jogada desfeita · restam ${left - 1}` : 'Jogada desfeita');
 }
@@ -659,13 +875,20 @@ function focusHarbor(id: number) {
 
 function refreshHud(instant = false) {
   voyagePanel.render(game.board.ports, voyageSettings, !moves.length && !game.over, (p) => !!game.board.get(p.q, p.r));
-  hud.setScore(game.board.score, Math.max(best, game.board.score), instant);
+  hud.setScore(game.board.score, bestAtStart, instant);
   hud.setStack(game.stack, game.rules.infinite);
   const b = game.board, es = game.rules.eraScores;
   const nextAt = es[b.era + 1];
   const season = SEASON_NAME[seasonAt(Math.max(0, b.list.length - 2), game.rules.seasonLock)];
   const showsEra = es.length > 1 && !game.rules.riverTrade;
-  hud.setEra(showsEra ? `Era ${['I', 'II', 'III', 'IV', 'V', 'VI'][b.era] ?? b.era + 1} · ${eraName(b.era)} · ${season} · ${modeLabel()}` : `${modeLabel()} · ${season}`, !showsEra || nextAt === undefined ? null : Math.min(1, (b.score - es[b.era]) / (nextAt - es[b.era])));
+  // A linha diz só a era (J3.5); a estação e o modo ficam na dica de contexto dela. Sem eras, a linha é o modo.
+  const eraLeft = showsEra && nextAt !== undefined ? ` Faltam ${(nextAt - b.score).toLocaleString('pt-BR')} pontos para a próxima era, que traz peças.` : '';
+  hud.setEra(
+    showsEra ? `Era ${['I', 'II', 'III', 'IV', 'V', 'VI'][b.era] ?? b.era + 1} · ${eraName(b.era)}` : modeLabel(),
+    !showsEra || nextAt === undefined ? null : Math.min(1, (b.score - es[b.era]) / (nextAt - es[b.era])),
+    `${modeLabel()} · ${season}.${eraLeft}`,
+    modeLabel(),
+  );
   hud.setUndo(Math.min(mode.undos - undone, moves.length ? 99 : 0));
   // Com 1 peça na pilha, a "próxima" só entraria se a jogada render peças: não mostra.
   hud.renderNext(game.stack <= 1 && !game.rules.infinite ? null : game.next, theme, game.board.lookout > 0 ? game.upcoming(3) : []);
@@ -673,7 +896,7 @@ function refreshHud(instant = false) {
   showInfluence();
   updateGhost();
   if (!game.rules.riverTrade && game.current?.edges.some((e) => e === T.Water || e === T.Rail))
-    tutorial.offer('estrito', `${theme.terrainNames[T.Water]} e ${theme.terrainNames[T.Rail]}`, `Estas bordas precisam continuar: só encostam nelas mesmas. Uma borda de ${theme.terrainNames[T.Water].toLowerCase()} não pode encostar num ${theme.terrainNames[T.Grass].toLowerCase()}, por exemplo.`);
+    offerTip('estrito');
 }
 
 /** Casas da fronteira onde a peça da vez aproveita a influência de construções (não depende do giro). */
@@ -685,11 +908,11 @@ function showInfluence() {
     if (game.board.influenceAt(q, r, cur.edges).points > 0) cells.push([q, r]);
   }
   world.setInfluence(cells);
-  if (cells.length) tutorial.offer('influencia', 'Influência', `As casas com contorno dourado ficam perto de construções de interação: uma peça ali ganha pontos por setor do terreno que elas trabalham (${theme.synergy.mill.toLowerCase()} com ${theme.terrainNames[T.Field].toLowerCase()}, ${theme.synergy.lumber.toLowerCase()} com ${theme.terrainNames[T.Forest].toLowerCase()}...). O valor cresce com a era.`);
+  if (cells.length) offerTip('influencia');
 }
 
 function updateGhost() {
-  if (!game.current || !hover || !game.board.frontier.has(hkey(hover.q, hover.r)) || hud.modalOpen || capture.stage !== 'play') {
+  if (!game.current || ended || !hover || !game.board.frontier.has(hkey(hover.q, hover.r)) || hud.modalOpen || capture.stage !== 'play') {
     world.clearGhost();
     routePeek = [];
     scorePeek = null;
@@ -708,6 +931,10 @@ function rotate(dir: 1 | -1) {
   if (!game.current) return;
   game.rotate(dir);
   clearHints();
+  if (guide?.active) {
+    guide.rotated();
+    renderGuide();
+  }
   rotSteps += dir;
   sfx.rotate(dir);
   world.setPreview(game.current, rotSteps * (Math.PI / 3), game.stack);
@@ -725,7 +952,7 @@ function screenOf(q: number, r: number, y = 0.4) {
 
 function place(q: number, r: number) {
   lastInput = performance.now();
-  if (!game.current || hud.modalOpen) return;
+  if (!game.current || ended || hud.modalOpen) return;
   // A escolha de era fica na mesa até a vila escolher: a próxima peça espera.
   if (game.offers.length) {
     showChoice();
@@ -753,6 +980,16 @@ function place(q: number, r: number) {
   const rot = game.rot;
   const fairConnected = game.board.ports[0]?.connectedAt !== undefined;
   const res = game.place(q, r)!;
+  tutorial.moved();
+  if (guide) {
+    if (!guide.active) endGuide();
+    else {
+      guide.placed();
+      guideSeen();
+      if (guide.finished) guideTimer = window.setTimeout(endGuide, GUIDE_BYE_MS);
+      renderGuide();
+    }
+  }
   buzz(res.perfect ? 20 : 12);
   moves.push([q, r, rot]);
   noteTurn(res);
@@ -761,6 +998,7 @@ function place(q: number, r: number) {
   capture.take?.event({ kind: 'place', q, r, rot });
   world.placeAnimated(res.placed);
   world.updateFrontier(game.board);
+  followPlaced(res.placed);
   rotSteps = 0;
   hud.confirm.hidden = true;
   announce(res, fairConnected);
@@ -779,7 +1017,7 @@ function place(q: number, r: number) {
   const sp = game.current?.special;
   if (sp) {
     hud.toast(`Peça especial: ${SPECIAL_NAME[sp]}. ${specialRule(sp)}`, 'good');
-    tutorial.offer('especial', 'Peça especial', `${SPECIAL_NAME[sp]}: ${specialRule(sp).toLowerCase()} As peças especiais são liberadas jogando e entram duas vezes em cada partida.`);
+    offerTip('especial', { special: { name: SPECIAL_NAME[sp], rule: specialRule(sp) } });
   }
   noteBest();
   // Passar do recorde é um momento: comemora uma vez por partida (não na primeira partida).
@@ -789,12 +1027,14 @@ function place(q: number, r: number) {
     hud.bumpScore('record');
     const w = hexToWorld(res.placed.q, res.placed.r);
     world.flushBirds(w.x, w.z);
-    hud.toast(`Novo recorde! Passou de ${bestAtStart.toLocaleString('pt-BR')} pontos.`, 'good');
+    hud.notice(`Novo recorde! Passou de ${bestAtStart.toLocaleString('pt-BR')} pontos.`);
   }
   if (moves.length >= hintMoves()) hud.hint.style.opacity = '0';
+  // A peça na mão conta na pilha: com 1, é a última. O aviso lembra de onde vêm mais peças.
+  if (!game.rules.infinite && game.current && game.stack === 1) hud.toast(lastPieceNote(game.board.quests.some((q) => q.state === 'active'), game.rules.fixedStack));
   refreshHud();
   const deliveries = res.deliveries.map((p) => `${HARBORS[p.id].name}: entrega concluída, mais ${p.reward} peças. `).join('');
-  hud.say(`${deliveries}${res.points > 0 ? `Mais ${res.points} pontos. ` : ''}Total ${game.board.score.toLocaleString('pt-BR')}. ${game.rules.infinite ? '' : `${game.stack} peças na pilha.`}`);
+  hud.say(`${deliveries}${res.points > 0 ? `Mais ${res.points} pontos. ` : ''}Total ${game.board.score.toLocaleString('pt-BR')}. ${game.rules.infinite ? '' : game.stack === 1 ? 'Última peça da pilha.' : `${game.stack} peças na pilha.`}`);
   persist();
   if (res.eraUp !== null && game.offers.length && !game.over) {
     clearTimeout(choiceTimer);
@@ -834,16 +1074,15 @@ function chooseBlessing(pick: number) {
 function offerTips(res: PlaceResult) {
   const R = game.rules;
   if (R.riverTrade) return;
-  if (res.perfect) tutorial.offer('perfeito', 'Encaixe perfeito', `Todas as bordas que encostam em vizinhas combinaram: +${R.perfectBonus}. Cercar uma peça com 6 vizinhas encaixadas devolve uma peça à pilha.`);
-  if (res.newQuest)
-    tutorial.offer('missao', 'Nova missão', `${questLabel(res.newQuest, theme)}: cumprida, rende +${res.newQuest.reward} peças. Peças com "!" trazem missões; as ativas ficam no canto e com um estandarte no mapa.`);
-  if (res.synergies.length) tutorial.offer('interacao', 'Interação', `Bordas diferentes que "conversam" também pontuam (+${R.synergyPoints}) e erguem uma construção. A prévia acende em dourado antes de colocar.`);
-  if (res.terra?.closedPatches)
-    tutorial.offer('mancha', 'Mancha fechada', `Uma mancha fechada, cercada sem borda aberta, paga de uma vez${res.terra.backTiles ? ' e devolve uma peça' : ''}. Fechar é o contrário de casar: cerque a mancha com outros terrenos.`);
-  if (res.site) tutorial.offer('sitio', 'Sítio descoberto', 'Os carimbos no mapa escondem ruínas (pontos), tesouros (peças), relíquias (os dois) e mirantes (mostram as próximas peças). Coloque uma peça em cima para descobrir.');
-  if (res.eraUp !== null) tutorial.offer('era', 'Nova era', `A vila mudou de era e ganhou +${R.eraTiles} peças. O Centro mudou de forma, e a próxima peça com vila ergue o marco da era.`);
-  if (res.wonder?.started) tutorial.offer('maravilha', 'Maravilha', `Esta peça virou o canteiro da maravilha. Cada peça colocada depois avança uma etapa; pronta, rende +${R.wonderPoints} pontos e +${R.wonderTiles} peças.`);
-  if (!R.infinite && game.stack > 0 && game.stack <= 10) tutorial.offer('pilha', 'Pilha acabando', 'Missões, peças cercadas, sítios e eras devolvem peças à pilha. Vale mirar a missão mais perto de terminar.');
+  if (res.perfect) offerTip('perfeito');
+  if (res.newQuest) offerTip('missao', { quest: { label: questLabel(res.newQuest, theme), reward: res.newQuest.reward } });
+  if (res.synergies.length) offerTip('interacao');
+  if (res.terra?.closedPatches) offerTip('mancha', { backTile: !!res.terra.backTiles });
+  if (res.site) offerTip('sitio');
+  if (res.eraUp !== null) offerTip('era');
+  if (res.wonder?.started) offerTip('maravilha');
+  // Na pilha fixa (Partida rápida) nada devolve peça: a dica ali mentia.
+  if (!R.infinite && !R.fixedStack && game.stack > 0 && game.stack <= 10) offerTip('pilha');
 }
 
 /** O que a peça especial rende, em uma frase (os nomes dos terrenos vêm do tema). */
@@ -854,23 +1093,23 @@ function specialRule(k: SpecialKind) {
 }
 
 function unlockedToast(k: SpecialKind) {
-  hud.toast(`Peça especial liberada: ${SPECIAL_NAME[k]}! Entra na pilha a partir da próxima partida.`, 'good');
+  hud.notice(`Peça especial liberada: ${SPECIAL_NAME[k]}! Entra na pilha a partir da próxima partida.`);
   sfx.quest();
 }
 
 function monumentToast(k: MonumentKind) {
-  hud.toast(`Monumento na praça do Centro: ${MONUMENT_NAME[k]}.`, 'good');
+  hud.notice(`Monumento na praça do Centro: ${MONUMENT_NAME[k]}.`);
   sfx.quest();
 }
 
 /** Soma a partida ao progresso uma vez: ao acabar, ou ao ser trocada por outra depois de 5 jogadas. */
 function commitProgress() {
-  if (special || committed || (!game.over && moves.length < 5)) return;
+  if (special || committed || (!isOver() && moves.length < 5)) return;
   committed = true;
   const w = game.board.wonder;
   for (const k of progress.commit(game.board, rulesTheme.id, !!w && w.stage >= game.rules.wonderStages)) unlockedToast(k);
   // Depois da primeira partida acabada já há o que perder: pede ao navegador que não apague.
-  if (game.over) void requestPersistence();
+  if (isOver()) void requestPersistence();
 }
 
 /** Baixa um .json com tudo o que o jogo guarda no navegador (partida, progresso, preferências). */
@@ -909,7 +1148,14 @@ function importProgress(file: File) {
     // Confere sem gravar (armazenamento falso) para só então perguntar; a gravação real repete a mesma conferência.
     const mem = new Map<string, string>();
     const fake = { get length() { return mem.size; }, key: (i: number) => [...mem.keys()][i] ?? null, getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
-    const check = (k: string, v: string) => (k === 'save' ? (validSave(safeParse(v), true) ? v : null) : k === 'progress' ? cleanProgress(v, themeIds) : v);
+    const modeIds = MODES.map((m) => m.id);
+    // Marcas e dias do desafio: o que não tiver o formato sai, e o resto é gravado limpo.
+    const check = (k: string, v: string) =>
+      k === 'save' ? (validSave(safeParse(v), true) ? v : null)
+      : k === 'progress' ? cleanProgress(v, themeIds)
+      : k === 'marks' ? JSON.stringify(cleanMarks(v, modeIds))
+      : k === 'daily' ? JSON.stringify(cleanDaily(v))
+      : v;
     const dry = importKeys(json, 'retalhos.', check, fake);
     if (!dry.ok) return hud.toast(dry.error);
     hud.showModal(`
@@ -967,11 +1213,69 @@ function ensureTurns() {
   }
 }
 
+/**
+ * Marcas pessoais (J4.2) e o dia do desafio (J4.3), anotados quando a partida acaba. `marksBefore` é o
+ * histórico do modo antes desta partida: fica o mesmo se ela for retomada pelo desfazer e acabar de novo,
+ * para o placar final comparar com as outras partidas e não com ela mesma.
+ */
+const marksNow = () => marksOf(game.board.largestGroups(), game.board.perfects, Object.values(game.board.synergyCount).reduce((a, c) => a + c, 0), game.board.questsCompleted, game.placedCount);
+/** O Entrepostos tem placar próprio (entregas), e a partida de teste não entra no histórico. */
+const marksOn = () => !special && !game.rules.riverTrade;
+function settleEnd() {
+  if (special) return;
+  if (marksOn()) {
+    const all = cleanMarks(store.get('marks'), MODES.map((m) => m.id));
+    marksBefore ??= { prev: all[mode.id] };
+    all[mode.id] = mergeMarks(all[mode.id], marksNow());
+    store.set('marks', JSON.stringify(all));
+  }
+  if (mode.daily) store.set('daily', JSON.stringify(noteDaily(cleanDaily(store.get('daily')), game.seed, game.board.score, dailySeed())));
+}
+
+/** A linha das marcas no placar final: as batidas (com o valor de antes), ou as do modo quando nenhuma caiu. */
+function marksLine() {
+  if (!marksOn() || !marksBefore) return '';
+  const names = theme.terrainNames, prev = marksBefore.prev, now = marksNow();
+  // Pilha fixa (Partida rápida): toda partida tem as mesmas peças, então o número delas não é marca.
+  const skip: MarkId[] = game.rules.fixedStack ? ['tiles'] : [];
+  const hit = beaten(prev, now, skip).slice(0, 3);
+  if (hit.length) return `<p class="marks"><b>${hit.length > 1 ? 'Marcas pessoais batidas' : 'Marca pessoal batida'}:</b> ${hit.map((l) => `${markText(l.id, l.value, names)} <small>(antes ${l.prev.toLocaleString('pt-BR')})</small>`).join(' · ')}.</p>`;
+  const show = prev ?? now;
+  const ids = headline(show, skip);
+  if (!ids.length) return '';
+  return `<p class="muted">${prev ? `Suas marcas em ${mode.name}` : `Primeiras marcas em ${mode.name}`}: ${ids.map((id) => markText(id, show[id], names)).join(' · ')}.</p>`;
+}
+
+/** Desafio do dia no placar final: os dias seguidos e os últimos 14 dias. Quebrar a sequência não tira nada, e o texto só conta. */
+function dailyBlock() {
+  if (!mode.daily || special) return '';
+  const today = dailySeed(), log = cleanDaily(store.get('daily'));
+  const streak = dayStreak(log, today);
+  const cal = dailyCalendar(log, today).map((c) => {
+    const day = `${String(c.d).padStart(2, '0')}/${String(c.m).padStart(2, '0')}`;
+    return `<span class="${c.score !== null ? 'on' : ''}${c.today ? ' today' : ''}" title="${day}${c.score !== null ? ` · ${c.score.toLocaleString('pt-BR')} ${pluralWord(c.score, 'ponto', 'pontos')}` : ' · sem partida'}">${c.d}</span>`;
+  }).join('');
+  const played = Object.keys(log).length;
+  return `<div class="daily-log">
+      <p class="muted">${streak > 1 ? `<b>${streak} dias seguidos</b> de desafio. ` : ''}${plural(played, 'dia jogado', 'dias jogados')} ao todo.${hinted ? ' Esta partida usou o "Onde encaixa": o texto de compartilhar avisa.' : ''}</p>
+      <div class="cal" role="img" aria-label="Últimos 14 dias: ${dailyCalendar(log, today).filter((c) => c.score !== null).length} com partida">${cal}</div>
+    </div>`;
+}
+
+/** O que o cartão do Desafio do dia diz em "Nova partida": o placar de hoje e os dias seguidos. */
+function dailyNote() {
+  const today = dailySeed(), log = cleanDaily(store.get('daily'));
+  const streak = dayStreak(log, today), done = log[today];
+  const parts = [...(done !== undefined ? [`Hoje: ${done.toLocaleString('pt-BR')} ${pluralWord(done, 'ponto', 'pontos')}`] : []), ...(streak > 1 ? [`${streak} dias seguidos`] : [])];
+  return parts.length ? `<small>${parts.join(' · ')}</small>` : '';
+}
+
 /** Placar final em qualquer fim: peça à mão, descarte da última ou preenchimento automático. */
 function scheduleGameOver() {
   if (!game.over || gameOverShown) return;
   gameOverShown = true;
   commitProgress();
+  settleEnd();
   overTimer = window.setTimeout(() => {
     if (!game.over) return;
     // A câmera recua devagar até mostrar o mapa inteiro antes do placar final.
@@ -980,6 +1284,53 @@ function scheduleGameOver() {
       if (game.over) showGameOver();
     }, 900);
   }, 1100);
+}
+
+/** Só a partida sem fim (Zen) pode ser encerrada por quem joga, e com ao menos uma peça posta. */
+const canEnd = () => game.rules.infinite && !isOver() && moves.length > 0 && !special;
+
+/**
+ * "Encerrar e ver o resumo" (J4.4): o Zen não acaba sozinho, então nunca tinha placar final. A partida
+ * passa a valer como acabada (entra no progresso, o save sai, nenhuma peça entra mais), a câmera mostra
+ * a ilha e o placar final abre. O desfazer a retoma.
+ */
+function endGame() {
+  if (!canEnd()) return;
+  ended = true;
+  gameOverShown = true;
+  hud.hideModal();
+  clearHints();
+  hover = null;
+  updateGhost();
+  commitProgress();
+  settleEnd();
+  persist();
+  frameCamera(false);
+  clearTimeout(overTimer);
+  overTimer = window.setTimeout(() => {
+    if (ended) showGameOver();
+  }, 900);
+}
+
+/** Copia o link que abre esta mesma partida: modo, tema das regras e semente (J4.5). */
+async function copyGameLink(btn?: HTMLElement | null) {
+  const url = gameUrl(location.href.split(/[?#]/)[0], { mode: mode.id, theme: rulesTheme.id, seed: game.seed, ...(game.rules.riverTrade ? voyageSettings : {}) });
+  try {
+    await navigator.clipboard.writeText(url);
+    // No placar final o diálogo continua aberto: o próprio botão confirma.
+    if (btn?.isConnected) btn.textContent = 'Link copiado';
+    hud.toast('Link copiado: abre esta partida, com o mesmo modo, tema e semente.', 'good');
+  } catch {
+    // Sem área de transferência (permissão negada, página sem https): o link fica à vista, para copiar à mão.
+    hud.showModal(`
+      <h2 id="modal-title">Link da partida</h2>
+      <p>O navegador não deixou copiar. Selecione o link e copie:</p>
+      <p><input class="link-field" type="text" readonly value="${url.replace(/"/g, '&quot;')}" aria-label="Link da partida"></p>
+      <div class="row"><button class="primary" type="button" data-act="close">Fechar</button></div>`);
+    const field = hud.modalBody.querySelector<HTMLInputElement>('.link-field');
+    field?.addEventListener('focus', () => field.select());
+    field?.select();
+  }
 }
 
 function routeLabel(h: RouteHit) {
@@ -997,6 +1348,7 @@ function refreshRoutePeek() {
     routePeek = [];
     freightPeek = '';
     scorePeek = null;
+    gainPeek = '';
     terraPeek = '';
     vivaPeek = '';
     routePeekAt = '';
@@ -1008,6 +1360,13 @@ function refreshRoutePeek() {
   routePeekAt = key;
   const peek = game.preview(hover.q, hover.r);
   scorePeek = peek ? peek.points : null;
+  sourcePeek = peek && !game.rules.terra ? { matches: peek.matches, perfect: peek.perfect, synergies: peek.synergies.length } : { matches: 0, perfect: false, synergies: 0 };
+  // Depois dos pontos, o que decide a jogada é a pilha: as peças que ela devolve e a missão que cumpre. E a missão
+  // "exatamente N" estourava sem aviso. Fora dos modos em que a pilha não cresce (Zen, Partida rápida) e dos que já
+  // têm a própria etiqueta de peças (Entrepostos, Terra contínua).
+  const R = game.rules;
+  const back = peek && !R.infinite && !R.fixedStack && !R.riverTrade && !R.terra ? peek.tilesGained : 0;
+  gainPeek = !peek ? '' : `${peek.questsDone.length ? ' · cumpre missão' : ''}${back > 0 ? ` · +${back} peça${back > 1 ? 's' : ''}` : ''}${peek.questsFailed.length ? ' · perde missão' : ''}`;
   const cw = peek ? game.check(hover.q, hover.r)?.water : undefined;
   waterPeek = !cw ? '' : cw.sea ? ` · chega ao mar +${cw.gain}` : cw.flows ? (cw.hidden ? ` · nascente escondida +${cw.gain}` : cw.spring ? ` · nascente +${cw.gain}` : ` · água +${cw.gain}`) : ' · água parada';
   routePeek = peek?.routes ?? [];
@@ -1200,7 +1559,7 @@ function showHelp(tab = 'basico') {
       'controles',
       'Controles',
       `<ul>
-        <li>Mouse: clique coloca, botão direito ou <kbd>R</kbd> gira a peça, arrastar move, roda dá zoom, <kbd>Q</kbd>/<kbd>E</kbd> giram a câmera.</li>
+        <li>Mouse: clique coloca, botão direito ou <kbd>R</kbd> gira a peça, arrastar move, roda dá zoom, <kbd>Q</kbd>/<kbd>E</kbd> giram a câmera, <kbd>C</kbd> enquadra a ilha inteira.</li>
         <li>Inclinar a câmera: arrastar com o botão direito para cima ou para baixo, ou <kbd>PgUp</kbd>/<kbd>PgDn</kbd>; <kbd>Home</kbd> volta ao ângulo padrão. No toque, dois dedos para cima ou para baixo. Torcer os dois dedos gira a câmera.</li>
         <li>Toque: toque num espaço para ver a peça, toque de novo (ou ✓) para colocar. No celular o topo fica com o tema, o desfazer e o menu ⋯, e as missões cabem num botão.</li>
         <li>O botão Aa (no ⋯, no celular) abre o tamanho do texto, as cores para daltônicos e o menos movimento.</li>
@@ -1210,6 +1569,7 @@ function showHelp(tab = 'basico') {
         <li>O botão Câmera tira fotos sem a interface (<kbd>P</kbd>) e grava vídeos de até 2 minutos (<kbd>V</kbd>), salvos em MP4 de até 4K.</li>
       </ul>`,
     ],
+    ['dicas', 'Dicas', tipsHelp()],
   ];
   if (R.riverTrade) {
     tabs.splice(1, 2);
@@ -1222,6 +1582,17 @@ function showHelp(tab = 'basico') {
     <div class="tabs" role="tablist">${tabs.map(([id, name]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === pick}">${name}</button>`).join('')}</div>
     ${tabs.map(([id, , html]) => `<section class="tab" data-tab="${id}"${id === pick ? '' : ' hidden'}>${html}</section>`).join('')}
     <div class="row"><button class="primary" type="button" data-act="close">Jogar</button><button class="secondary" type="button" data-act="tips">Rever as dicas</button></div>`);
+}
+
+/** A aba "Dicas" da ajuda (J3.3): as dicas que já apareceram, para reler, com o texto do tema e do modo de agora. */
+function tipsHelp() {
+  const ids = tutorial.seenIds;
+  if (!ids.length) return '<p>As dicas aparecem enquanto você joga, uma de cada vez, quando o assunto acontece. As que você já viu ficam guardadas aqui.</p>';
+  const items = ids.map((id) => {
+    const t = tipText(id, theme, game.rules);
+    return `<li><b>${t.title}</b><span>${t.html}</span></li>`;
+  });
+  return `<p>As dicas que já apareceram, para reler. As outras chegam quando o assunto acontecer; "Rever as dicas" faz todas voltarem a aparecer no jogo.</p><ul class="tip-list">${items.join('')}</ul>`;
 }
 
 /** Terra contínua: o que o modo muda, no "Como jogar". */
@@ -1308,7 +1679,7 @@ function synergyLegend() {
 async function shareResult() {
   const top = terrainPoints(game.board, game.rules).slice(0, 3).map(([t]) => t);
   const base = location.href.split(/[?#]/)[0];
-  const text = `${shareLine(game.seed, game.board.score, top)}\nRegra: ${dailyRule(game.seed).name}`;
+  const text = shareText(game.seed, game.board.score, top, dailyRule(game.seed).name, hinted);
   const url = shareUrl(base, game.seed);
   try {
     if (typeof navigator.share === 'function') {
@@ -1326,7 +1697,8 @@ async function shareResult() {
   }
 }
 
-function showGameOver() {
+function showGameOver(again = false) {
+  overSeen = true;
   ensureTurns();
   const b = game.board;
   noteBest();
@@ -1348,7 +1720,7 @@ function showGameOver() {
   const harborCount = b.ports.filter((p) => p.delivered).length;
   const voyageWon = b.ports.length > 0 && harborCount === b.ports.length;
   const title = game.rules.riverTrade ? voyageWon ? 'Viagem concluída!' : 'A pilha acabou' :
-    record ? 'Novo recorde!' : b.sites.length && !b.sitesLeft() && game.rules.endOnSites ? 'Todos os sítios achados!' : 'Pilha vazia';
+    record ? 'Novo recorde!' : ended ? 'Partida encerrada' : b.sites.length && !b.sitesLeft() && game.rules.endOnSites ? 'Todos os sítios achados!' : 'Pilha vazia';
   hud.showModal(`
     <h2 id="modal-title">${title}</h2>
     <p class="muted">${modeLabel()} · ${theme.name} · semente ${game.seed}</p>
@@ -1360,22 +1732,37 @@ function showGameOver() {
     ${game.rules.riverTrade ? `<p><b>${CHARTS[voyageSettings.layout]} · ${FREIGHT_CONTRACTS[voyageSettings.freight]}</b></p>
       <ul>${b.ports.map((p) => `<li>${HARBORS[p.id].name} · ${p.delivered ? `entrega concluída, +${p.reward} peças` : p.connectedAt !== undefined ? 'em espera' : 'sem ligação à vila'}</li>`).join('')}</ul>
       ${voyageWon ? `<p>Bônus da pilha: +${game.finalSupplyBonus.toLocaleString('pt-BR')} pontos.</p>` : ''}` : ''}
-    ${timelineSvg(turns, shownTheme().terrainColors, theme.ui.accent, theme.terrainNames)}
+    ${timelineSvg(turns, shownTheme().terrainColors, theme.ui.accent, theme.terrainNames, theme.ui.panel)}
     ${game.rules.riverTrade ? '' : `<p class="muted">${details}.</p>`}
     ${b.blessings.length ? `<p class="muted">Cartas da vila: ${b.blessings.map((id) => blessingName(id, theme)).join(', ')}.</p>` : ''}
     ${bestLine ? `<p class="muted">${bestLine}</p>` : ''}
+    ${marksLine()}
+    ${dailyBlock()}
+    ${ended ? `<p class="muted">Você encerrou esta partida. ${mode.undos - undone > 0 ? 'O desfazer (<kbd>U</kbd>) a retoma.' : ''}</p>` : ''}
     ${special ? '' : specialsLine()}
     <div class="row">
       <button class="primary" type="button" data-act="new">Jogar de novo</button>
+      <button class="secondary" type="button" data-act="close">Ver a paisagem</button>
       ${mode.daily ? `<button class="secondary" type="button" data-act="share">Compartilhar</button>` : `<button class="secondary" type="button" data-act="replay-seed">Repetir a semente</button>`}
       <button class="secondary" type="button" data-act="theme">Trocar tema</button>
       ${special ? '' : `<button class="secondary" type="button" data-act="almanac">Almanaque</button>`}
     </div>
-    ${moves.length ? `<div class="row"><button class="secondary" type="button" data-act="film">Gravar o filme da partida</button></div>` : ''}`);
+    <div class="row">
+      ${moves.length ? '<button class="secondary" type="button" data-act="film">Gravar o filme da partida</button>' : ''}
+      ${special ? '' : '<button class="secondary" type="button" data-act="link">Copiar o link</button>'}
+    </div>`);
   if (record) hud.modalBody.querySelector('h2')!.classList.add('record');
+  // Reaberto pelo botão "Placar final": sem a fanfarra nem a contagem de novo.
+  if (again) return;
   sfx.gameOver(record);
   hud.countUp(hud.modalBody.querySelector<HTMLElement>('[data-count]')!, b.score);
 }
+
+/** Depois do placar final fechado (para ver a paisagem), um botão o traz de volta: antes ele não reabria. */
+const overBtn = document.getElementById('btn-over')!;
+overBtn.addEventListener('click', () => {
+  if (isOver()) showGameOver(true);
+});
 
 hud.modal.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest('button');
@@ -1439,10 +1826,18 @@ hud.modal.addEventListener('click', (e) => {
     pendingImport?.();
     return;
   }
+  if (act === 'link') {
+    if (btn?.dataset.close) hud.hideModal();
+    void copyGameLink(btn);
+    return;
+  }
+  if (act === 'end') {
+    endGame();
+    return;
+  }
   if (act === 'tips') {
     tutorial.reset();
     hud.hideModal();
-    store.set('seenHelp', '1');
     hud.toast('As dicas voltam a aparecer conforme você joga.');
     return;
   }
@@ -1450,7 +1845,6 @@ hud.modal.addEventListener('click', (e) => {
   if (e.target === hud.modal && game.offers.length && hud.modalBody.querySelector('.blessings')) return;
   if (e.target === hud.modal || act === 'close') {
     hud.hideModal();
-    store.set('seenHelp', '1');
   } else if (act === 'new') {
     if (mode.id === 'entrepostos') {
       showFreight(false);
@@ -1516,7 +1910,7 @@ function pickTheme(t: Theme) {
   hud.renderQuests(game.board.quests, shownTheme());
   minimap.rebuild(game.board.list, shownTheme().terrainColors, game.board.ports);
   refreshHud(true);
-  if (game.over) {
+  if (isOver()) {
     rulesTheme = t;
     newGame();
   } else if (!mode.daily && JSON.stringify(rulesFor(t, game.seed)) !== JSON.stringify(game.rules)) {
@@ -1617,7 +2011,6 @@ const input = bindInput({
   setHover,
   open: (q, r) => game.board.frontier.has(hkey(q, r)),
   hasPiece: () => !!game.current,
-  gameOver: () => game.over,
   place,
   rotate,
   cycleTime,
@@ -1626,11 +2019,17 @@ const input = bindInput({
   requestNewGame,
   undo,
   toggleMap: () => minimap.toggle(),
+  frameAll: () => frameCamera(false),
   showAlmanac: () => showHelp('almanaque'),
   toggleHints,
   choose: (pick) => !!hud.modalBody.querySelector('.blessings') && chooseBlessing(pick),
 });
 
+// Seta de uma sugestão fora da janela: a câmera vai até a casa (o menor deslocamento que a mostra).
+hud.onEdgeClick = (id) => {
+  const m = hints?.[id - HINT_EDGE_ID];
+  if (m) revealCells([m]);
+};
 hud.onQuestGoto = (q, r, quest) => {
   const w = hexToWorld(q, r);
   world.rig.goal.set(w.x, 0, w.z);
@@ -1763,10 +2162,14 @@ document.getElementById('btn-more')!.addEventListener('click', () => {
       { id: 'help', label: 'Como jogar' },
       { id: 'almanac', label: 'Almanaque' },
       { id: 'new', label: 'Nova partida' },
+      ...(special ? [] : [{ id: 'link', label: 'Copiar o link da partida' }]),
+      ...(canEnd() ? [{ id: 'end', label: 'Encerrar e ver o resumo' }] : []),
       { id: 'a11y', label: 'Acessibilidade' },
     ],
     (id) => {
       if (id === 'a11y') showA11y();
+      else if (id === 'link') void copyGameLink();
+      else if (id === 'end') endGame();
       else if (id === 'almanac') showHelp('almanaque');
       else document.getElementById(`btn-${id}`)?.click();
     },
@@ -2134,9 +2537,10 @@ function step(now: number) {
   last = now;
   // A foto e o vídeo desenham por conta própria.
   if (capture.stage === 'export' || capture.shooting) return;
-  tutorial.tick(hud.modalOpen || capture.stage !== 'play' || capture.take !== null);
+  tutorial.tick(hud.modalOpen || capture.stage !== 'play' || capture.take !== null || guide !== null);
   const c0 = performance.now();
   input.keyboardCamera(dt);
+  noteManual(now);
   if (params.has('demo')) demoStep(dt);
   if (scoutPending && !hud.modalOpen) {
     scoutPending = false;
@@ -2197,18 +2601,39 @@ function step(now: number) {
   if ((hints || hintJob) && hintsKey !== hintsKeyNow()) clearHints();
   stepHints();
   if (hints) {
+    let boxes: ReturnType<typeof hudBoxes> | null = null;
     hints.forEach((m, i) => {
       const s = screenOf(m.q, m.r, 0.5);
       const turn = (m.rot - game.rot + 6) % 6;
       const girar = turn ? ` · girar ${turn}×` : '';
-      markers.push({ id: 300000 + i, x: s.x, y: s.y, visible: s.visible, text: `${i + 1}º · +${m.points}${girar}`, color: theme.ui.accent, kind: 'score' });
+      // Sugestão fora da janela (a câmera andou depois de pedir): uma seta na borda aponta para ela, e o clique leva a câmera até lá.
+      const arrow = edgeArrow(s.x, s.y, innerWidth, innerHeight, HINT_FREE, HINT_PAD, s.behind, (boxes ??= hudBoxes()));
+      if (arrow) markers.push({ id: HINT_EDGE_ID + i, x: arrow.x, y: arrow.y, visible: true, text: `${i + 1}º · +${m.points}`, color: theme.ui.accent, kind: 'edge', angle: arrow.angle });
+      else markers.push({ id: 300000 + i, x: s.x, y: s.y, visible: s.visible, text: `${i + 1}º · +${m.points}${girar}`, color: theme.ui.accent, kind: 'score' });
     });
   }
   // Prévia: o total da jogada, e a rota quando ela entra na conta.
   if (scorePeek !== null && hover) {
     const s = screenOf(hover.q, hover.r, 0.55);
-    const route = routePeek.length ? ` · ${routePeek.map(routeLabel).join(' · ')}` : '';
-    markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text: `+${scorePeek}${terraPeek}${waterPeek}${nbLabel() || vivaPeek}${route}${freightPeek}`, color: theme.ui.accent, kind: 'score' });
+    // Em cima, os pontos e de onde vêm; embaixo, em tom menor, o que só muda a paisagem (vizinhas que sobem ou crescem).
+    const bits = (t: string) => t.split(' · ').filter(Boolean);
+    const { text, sub } = peekLines({ points: scorePeek, ...sourcePeek, extras: [...bits(gainPeek), ...bits(terraPeek), ...bits(waterPeek), ...routePeek.map(routeLabel), ...bits(freightPeek)], scenery: bits(nbLabel() || vivaPeek) });
+    markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text, sub, color: theme.ui.accent, kind: 'score', pulse: guide?.mark === 'etiqueta' });
+  }
+  // Primeira jogada guiada: um anel na casa que mais rende com a peça como está.
+  if (guide?.mark === 'anel' && game.current && !hud.modalOpen) {
+    const cell = guideTarget();
+    if (cell) {
+      const c = hexToWorld(cell.q, cell.r), y = world.heightOf(cell.q, cell.r) + 0.05;
+      const mid = world.project(c.x, y, c.z);
+      let w = 0, h = 0;
+      for (let i = 0; i < 6; i++) {
+        const p = world.project(c.x + HEX_R * 0.62 * Math.cos(i * Math.PI / 3), y, c.z + HEX_R * 0.62 * Math.sin(i * Math.PI / 3));
+        w = Math.max(w, 2 * Math.abs(p.x - mid.x));
+        h = Math.max(h, 2 * Math.abs(p.y - mid.y));
+      }
+      markers.push({ id: 320000, x: mid.x, y: mid.y, visible: mid.visible, text: '', color: theme.ui.accent, kind: 'ring', w, h });
+    }
   }
   // Influência das construções: o ganho aparece com o fantasma numa casa contornada.
   const inf = hover && game.current && !st ? game.board.influenceAt(hover.q, hover.r, game.current.edges) : null;
@@ -2218,6 +2643,8 @@ function step(now: number) {
     markers.push({ id: 200000, x: s.x, y, visible: s.visible, text: `✦ +${inf.points} · ${inf.kinds.map((k) => theme.synergy[k.kind]).join(', ')}`, color: theme.ui.accent, kind: 'influence' });
   }
   hud.updateMarkers(markers);
+  const overChip = !(overSeen && isOver() && !hud.modalOpen && capture.stage === 'play');
+  if (overBtn.hidden !== overChip) overBtn.hidden = overChip;
   const cpuStep = performance.now() - c0;
   cpuAcc += cpuStep;
   benchCpu.ms += cpuStep;
@@ -2269,6 +2696,8 @@ function start(data: unknown) {
   // Um link com ?seed= (desafio) vence a partida salva de outra semente.
   const wantSeed = params.has('bench') ? BENCH_SEED : Math.floor(Number(params.get('seed'))) || 0;
   if (saved && wantSeed > 0 && saved.seed !== wantSeed) saved = null;
+  // O link da partida (J4.5) traz semente, modo e tema: um save da mesma semente em outro modo ou tema é outra partida.
+  if (saved && wantSeed > 0 && ((params.has('mode') && saved.mode !== mode.id) || (params.has('theme') && saved.rulesId !== theme.id))) saved = null;
   // O modo, a carta e o frete do link têm precedência sobre um save diferente.
   const modeOverride = linkedMode === 'entrepostos' ? linkedMode : hashMode?.id;
   if (saved && modeOverride && saved.mode !== modeOverride) saved = null;
@@ -2305,6 +2734,11 @@ function start(data: unknown) {
   // Legibilidade: decorações pretas sobre chão branco (vilas, construções e marcos precisam ler de longe).
   if (params.has('silhueta')) U.silhouette.value = 1;
   if (params.has('valor')) P.valor.value = 1;
+  // `?nitidez=base` (ou `#nitidez=base`): a nitidez e o desfoque de miniatura de antes, para capturas antes e depois com o mesmo build.
+  if (params.get('nitidez') === 'base') {
+    P.sharpness.value = SHARP_BASE;
+    P.crisp.value = 0;
+  }
   if (params.has('calcada')) U.pave.value = 1;
   (window as unknown as { __pools: () => unknown }).__pools = () => world.poolReport();
   (window as unknown as { __ground: () => unknown }).__ground = () => world.groundMemory();
@@ -2374,7 +2808,8 @@ function start(data: unknown) {
   // ?fall=1: centraliza na i-ésima cachoeira assentada (de frente, vista da casa mais baixa).
   if (params.has('fall')) (window as unknown as { __fall: (i: number) => unknown }).__fall(Number(params.get('fall')) || 0);
   if (!special && !resumed && mode.id === 'entrepostos' && !linkedFreight) showFreight(true);
-  else if (!special && mode.id !== 'entrepostos' && !store.get('seenHelp') && !(resumed && moves.length)) showHelp();
+  // A primeira visita começa jogando: a dica "Monte a paisagem" e a faixa de controles ensinam o primeiro lance,
+  // e as outras dicas chegam quando o assunto acontece. A ajuda inteira fica no "?" (antes abria sozinha, com cinco abas).
   requestAnimationFrame((t) => {
     last = t;
     frame(t);

@@ -77,7 +77,7 @@ export const MODES: readonly Mode[] = [
   {
     id: 'relevo',
     name: 'Relevo',
-    tagline: 'Cada peça traz a sua altura: baixa, alta, em rampa, com morro. A altura das bordas também precisa encaixar (1 degrau vale e rende pontos, 2 não). Há nascentes escondidas no mapa: uma peça de água ao lado revela a casa.',
+    tagline: 'Cada peça traz a sua altura (baixa, alta, em rampa, com morro), e as bordas também precisam encaixar nela.',
     // Sem maravilha: o canteiro pede o meio da peça plano, e aqui a peça pode ter degraus.
     rules: { relief: true, stepPoints: 3, fallPoints: 5, wonderStages: 0, springs: true, flowPoints: 8, seaPoints: 60, seaTiles: 2, waterChance: 0.24, hiddenSprings: 4, hiddenSpringPoints: 30 },
     undos: 3,
@@ -86,7 +86,7 @@ export const MODES: readonly Mode[] = [
   {
     id: 'terra',
     name: 'Terra contínua',
-    tagline: 'O Relevo com a paisagem como um campo só. A emenda paga pela continuidade, cada mancha de terra paga quando você a fecha (cerque com outros terrenos) e a água que chega faz render as terras que a esperavam.',
+    tagline: 'O Relevo com a paisagem como um campo só: a emenda paga pela continuidade, e a mancha de terra paga quando você a fecha.',
     // É o Relevo (altura por peça, degraus, águas que descem, nascentes escondidas, fluido) com a pontuação nova: as emendas pagam até 12, o degrau 2 e a cachoeira 3 (menos que no Relevo, para o placar não passar do dele)
     // (o perfeito vale 28), a mancha paga ao crescer e ao ser fechada (no máximo 200 por mancha; a peça de volta fica sem limite), a umidade
     // chega às peças de antes. Sem maravilha, como o Relevo. Números calibrados na bancada (docs/TERRA.md).

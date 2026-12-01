@@ -33,6 +33,8 @@ const ALL = [
   ['legibility'],
   ['storage'],
   ['themes'],
+  ['record'],
+  ['hud-text'],
 ];
 
 const only = process.argv.slice(2);
