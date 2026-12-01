@@ -134,6 +134,30 @@ Limites conhecidos:
 - "Ver no mapa" aponta a última peça em que o segredo apareceu; um segredo que se repete na partida (os de sorte) mostra só a mais recente.
 - A partida de teste (`?auto`, `?demo`) não anota segredos, como antes: lá o Almanaque mostra as pistas mesmo com o kit no mapa.
 
+## Rodada 7, primeira parte: J4.1
+
+Vai na mesma branch da rodada 6, por cima dela (PR #149).
+
+![Rodada 7: o caderno de campo na aba "Caderno", a cor e os móveis liberados no menu "Sua casa" e uma foto com a moldura da paisagem](j7.jpg)
+
+**J4.1, caderno de campo.** Cada paisagem tem sete ou oito marcos, todos de uma partida só: chegar à última era, erguer a maravilha, uma vila de 16 peças, uma mata de 20, um rio de 8, todas as interações na mesma partida, achar todos os sítios e achar um segredo (só onde a paisagem tem segredos). O marco sai num aviso na hora, fica guardado por paisagem (`retalhos.caderno`) e aparece na aba "Caderno" do Almanaque, um bloco por paisagem, o da partida aberto. Os marcos liberam três enfeites da paisagem: com dois, o emblema dela como móvel do brasão; com quatro, a moldura das fotos; com todos, a cor dela entre as cores da casa.
+
+Suposições e o que saiu diferente do plano:
+
+- **Os enfeites existem.** O plano deixava ao Roger escolher entre liberar enfeites ou só registrar. Ele escolheu "Liberar enfeites pequenos" num cartão de decisão em 01/12.
+- **Os marcos são os mesmos em toda paisagem e o texto usa os nomes dela** ("Palmeiral de 20 peças num grupo só", "Chegar à última era: Novo Império", "Erguer a maravilha: Pilone de Karnak"). O plano falava em marcos "ligados ao tema". Marcos próprios de cada tema pediriam um campo novo em cada arquivo de tema, e a Holanda está com o Astra: fica como passo seguinte possível (`Theme` ganharia uma lista opcional e `marcosOf` a somaria).
+- **Nenhum marco é por repetição** (nada de "jogue 10 partidas"): todos saem do tabuleiro de uma partida. Só o do segredo olha para fora dela, porque o segredo é da paisagem.
+- **Os tamanhos foram medidos.** Em 20 partidas do guloso por tema no Clássico: última era em 10 a 16, maravilha em 10 a 13, vila de 16 em 7, mata de 20 em 4, todas as interações em 3 a 5, rio de 8 em 1 a 4 e todos os sítios em nenhuma. A medida do plano ("ainda há o que liberar depois de 20 partidas simuladas") vale: o guloso não completa o caderno de nenhuma paisagem, porque não mira sítios, e a cor da casa pede o caderno inteiro.
+- **A moldura não muda o tamanho da foto.** Ela cobre a beirada da imagem (3% do lado menor em cima e dos lados, o triplo embaixo, com o emblema, o nome da paisagem, o modo e os pontos). Fica desligada até quem joga ligar no modo foto.
+- **Enfeite que o caderno não liberou não vale.** A cor e o móvel de paisagem guardados são conferidos contra o caderno ao abrir o jogo: um backup de outro navegador que os traga sem os marcos cai na cor do tema e na estrela.
+- **O marco vale na paisagem das regras da partida** (a mesma do recorde), também quando o tema à vista foi trocado no meio dela. A partida de teste não anota, e o desfazer não tira o marco.
+
+Limites conhecidos:
+
+- Nos modos sem eras, sem sítios ou sem maravilha, o marco correspondente não pode ser alcançado ali; o caderno não diz em que modo cada um é possível.
+- No Zen a partida não acaba, então os marcos de grupo chegam com paciência. É de propósito: lá ninguém corre.
+- A foto com moldura foi conferida numa janela pequena, porque o nível Cinema por software leva minutos na janela inteira.
+
 ## O que falta e do que depende
 
-- **Rodada 7 (J4.1 caderno de campo e J5.2 descoberta causada, tema a tema):** o caderno entra na aba "Caderno" do Almanaque e os segredos novos usam a pista da J5.1. A Holanda fica com o Astra.
+- **Rodada 7, segunda parte (J5.2 descoberta causada, tema a tema):** os segredos que hoje dependem de contagem passam a nascer do que quem joga monta, e usam a pista da J5.1. A Holanda fica com o Astra.

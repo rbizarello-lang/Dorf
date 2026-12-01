@@ -13,6 +13,7 @@ import { LOOKOUT_MOVES, SITE_REWARD, type SiteKind } from './core/sites';
 import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { mulberry32 } from './core/rng';
 import { T, rotateEdges } from './core/tiles';
+import { SYN_KINDS } from './core/synergy';
 import { previewGrowth } from './core/living';
 import { DIRS, edgeMid, hexDistance, HEX_R, hexToWorld, hkey, unkey, worldToHex } from './core/hex';
 import { routeMarks, type RouteHit, type RouteMark } from './core/routes';
@@ -29,7 +30,10 @@ import { LUZ, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/wo
 import { migrateBests } from './themes/legacy';
 import { THEMES, themeById, type Theme } from './themes/themes';
 import { withSafeColors } from './ui/a11y';
-import { bannerSvg, dress, validBanner, validHouse, type Banner, type HouseColor } from './ui/banner';
+import { bannerSvg, dress, validBanner, validHouse, type Banner, type Unlocked } from './ui/banner';
+import { REWARD_IDS, REWARD_NAME, cleanFieldbook, marcoText, marcosGot, marcosOf, noteMarcos, rewardNeed, rewardsFor, type FieldFacts, type Fieldbook, type RewardId } from './ui/fieldbook';
+import { EMBLEM_NAME, EMBLEM_SVG, FRAME_PALETTE, frameColors } from './ui/frames';
+import type { PhotoFrameSpec } from './ui/photoFrame';
 import { Capture, VIDEO_QUALITIES } from './ui/capture';
 import { plural, pluralWord } from './ui/plural';
 import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel } from './ui/hud';
@@ -194,6 +198,8 @@ function noteSecret(themeId: string, eggId: string) {
   if (all.has(k) || !validSecret(k)) return;
   all.add(k);
   store.set('segredos', JSON.stringify([...all]));
+  // O segredo é anotado no pouso, depois da jogada: o marco do caderno não espera a próxima.
+  if (themeId === rulesTheme.id) noteFieldbook();
 }
 
 // Minimapa (proposta 16): o clique leva a câmera; M abre e fecha.
@@ -203,19 +209,42 @@ const minimap = new Minimap(document.getElementById('minimap')!, store, (x, z) =
 }, store.get('minimal') !== '0');
 const voyagePanel = new VoyagePanel(focusHarbor, () => frameCamera(false), () => showFreight(true));
 
+/**
+ * Caderno de campo (J4.1, `src/ui/fieldbook.ts`): os marcos de cada paisagem ficam em `retalhos.caderno` e liberam
+ * enfeites dela: o emblema como móvel do brasão, a moldura da foto e a cor da casa. Só cosmético, fora do save.
+ */
+const THEME_IDS = THEMES.map((t) => t.id);
+const hasSecrets = (t: Theme) => !!t.eggs?.length;
+const readBook = () => cleanFieldbook(store.get('caderno'), THEME_IDS);
+const bookRewards = (book: Fieldbook, t: Theme) => rewardsFor(marcosGot(book, t.id, hasSecrets(t)).length, marcosOf(hasSecrets(t)).length);
+/** Os enfeites já liberados, de todas as paisagens: cores da casa, móveis do brasão e as paisagens com moldura. */
+function earned(book = readBook()) {
+  const colors: Unlocked[] = [], charges: Unlocked[] = [], frames = new Set<string>();
+  for (const t of THEMES) {
+    const r = bookRewards(book, t);
+    if (r.includes('movel')) charges.push({ id: `emblema:${t.ui.emblem}`, name: EMBLEM_NAME[t.ui.emblem] });
+    if (r.includes('moldura')) frames.add(t.id);
+    if (r.includes('cor')) colors.push({ id: `tema:${t.id}`, name: t.name, hex: t.ui.accent });
+  }
+  return { colors, charges, frames };
+}
+
 // Cor da casa e brasão (proposta 15): a cor troca o destaque do tema no HUD e no mundo.
-let house = validHouse(store.get('house'));
+// A cor e o móvel de paisagem só valem enquanto o caderno os tiver liberado (um backup de outro navegador pode trazê-los sem ele).
+let house = validHouse(store.get('house'), earned().colors);
 let banner = (() => {
   try {
-    return validBanner(JSON.parse(store.get('banner') ?? 'null'));
+    return validBanner(JSON.parse(store.get('banner') ?? 'null'), earned().charges);
   } catch {
     return validBanner(null);
   }
 })();
+/** O tema com a cor da casa (a de paisagem inclusive). */
+const dressed = (t: Theme) => dress(t, house, earned().colors);
 // Os 14 temas viraram 5: o recorde de cada tema fundido passa para o novo (o maior vale). `?theme=` e o tema
 // escolhido de antes passam por `themeById`, que leva o id antigo ao novo ou ao padrão.
 migrateBests(store, MODES.map((m) => m.id));
-let theme: Theme = dress(themeById(params.get('theme') ?? store.get('theme')), house);
+let theme: Theme = dressed(themeById(params.get('theme') ?? store.get('theme')));
 const a11yText = store.get('a11y-text');
 const a11yCalm = store.get('a11y-calm');
 const a11y = {
@@ -1025,6 +1054,7 @@ function place(q: number, r: number) {
       world.setMonuments(progress.monuments);
       for (const k of fresh) monumentToast(k);
     }
+    noteFieldbook();
   }
   let discarded = 0;
   while (game.discardIfStuck()) discarded++;
@@ -1170,6 +1200,7 @@ function importProgress(file: File) {
       : k === 'progress' ? cleanProgress(v, themeIds)
       : k === 'marks' ? JSON.stringify(cleanMarks(v, modeIds))
       : k === 'daily' ? JSON.stringify(cleanDaily(v))
+      : k === 'caderno' ? JSON.stringify(cleanFieldbook(v, themeIds))
       : v;
     const dry = importKeys(json, 'retalhos.', check, fake);
     if (!dry.ok) return hud.toast(dry.error);
@@ -1233,11 +1264,49 @@ function ensureTurns() {
  * histórico do modo antes desta partida: fica o mesmo se ela for retomada pelo desfazer e acabar de novo,
  * para o placar final comparar com as outras partidas e não com ela mesma.
  */
+/** O que a partida mostra ao caderno de campo: tudo do tabuleiro, menos o segredo (que é da paisagem, de qualquer partida). */
+function fieldFacts(): FieldFacts {
+  const b = game.board, R = game.rules;
+  return {
+    groups: b.largestGroups(),
+    lastEra: R.eraScores.length > 1 && b.era >= R.eraScores.length - 1,
+    wonder: !!b.wonder && b.wonder.stage >= R.wonderStages,
+    synergies: Object.values(b.synergyCount).filter((c) => c > 0).length,
+    synergyKinds: SYN_KINDS.length,
+    sitesFound: b.sites.filter((x) => x.found).length,
+    sitesTotal: b.sites.length,
+    secret: secretCount(rulesTheme.id, rulesTheme.eggs, foundSecrets()).got > 0,
+  };
+}
+const fieldNames = (t: Theme) => ({ terrainNames: t.terrainNames, lastEra: (t.eras ?? ERA_NAMES)[ERA_NAMES.length - 1], wonder: t.wonder?.name });
+
+/**
+ * Anota no caderno os marcos que a partida alcançou (na paisagem das regras dela) e avisa: o marco num aviso comum,
+ * o enfeite liberado num cartão que espera o clique. A partida de teste não conta; o desfazer não tira o marco.
+ */
+function noteFieldbook() {
+  if (special) return;
+  const t = rulesTheme, has = hasSecrets(t);
+  const r = noteMarcos(readBook(), t.id, fieldFacts(), has);
+  if (!r.fresh.length) return;
+  store.set('caderno', JSON.stringify(r.book));
+  const total = marcosOf(has).length, got = marcosGot(r.book, t.id, has).length;
+  r.fresh.forEach((id, i) => hud.toast(`Marco do caderno (${got - r.fresh.length + i + 1} de ${total}): ${marcoText(id, fieldNames(t))}`, 'good'));
+  for (const rw of r.rewards) hud.notice(rewardNotice(rw, t));
+}
+function rewardNotice(r: RewardId, t: Theme) {
+  // O nome do tema vai entre parênteses: "de Egito" e "de Holanda" não concordam com todo nome.
+  return r === 'movel' ? `Caderno de campo (${t.name}): o brasão ganhou o móvel ${EMBLEM_NAME[t.ui.emblem]}. Escolha no menu de temas.`
+    : r === 'moldura' ? `Caderno de campo (${t.name}): as fotos desta paisagem ganharam moldura. Ligue no modo foto (tecla P).`
+    : `Caderno de campo (${t.name}) completo: a cor da casa desta paisagem está no menu de temas.`;
+}
+
 const marksNow = () => marksOf(game.board.largestGroups(), game.board.perfects, Object.values(game.board.synergyCount).reduce((a, c) => a + c, 0), game.board.questsCompleted, game.placedCount);
 /** O Entrepostos tem placar próprio (entregas), e a partida de teste não entra no histórico. */
 const marksOn = () => !special && !game.rules.riverTrade;
 function settleEnd() {
   if (special) return;
+  noteFieldbook();
   if (marksOn()) {
     const all = cleanMarks(store.get('marks'), MODES.map((m) => m.id));
     marksBefore ??= { prev: all[mode.id] };
@@ -1698,6 +1767,23 @@ function almanacThemes() {
 }
 
 /** Aba "Caderno": o que as partidas já liberaram (peças especiais, monumentos) e os sítios achados, por tipo. */
+/** O caderno de campo no Almanaque: um bloco por paisagem (a da partida primeiro e aberta), com os marcos e os enfeites. */
+function fieldbookHtml() {
+  const book = readBook();
+  const cur = themeById(rulesTheme.id);
+  const blocks = [cur, ...THEMES.filter((t) => t.id !== cur.id)].map((t) => {
+    const has = hasSecrets(t), all = marcosOf(has), got = marcosGot(book, t.id, has), names = fieldNames(t);
+    const marcos = all.map((id) => `<li class="${got.includes(id) ? 'done' : 'locked'}"><b>${got.includes(id) ? '✓' : '○'}</b> ${marcoText(id, names)}</li>`).join('');
+    const rewards = REWARD_IDS.map((r) => {
+      const need = rewardNeed(r, all.length), on = got.length >= need;
+      const what = r === 'movel' ? `${REWARD_NAME[r]} ${EMBLEM_NAME[t.ui.emblem]}` : REWARD_NAME[r];
+      return `<span class="${on ? 'done' : 'locked'}">${on ? '✓' : `${need === all.length ? 'todos os' : need} ${need === 1 ? 'marco' : 'marcos'}:`} ${what}</span>`;
+    }).join(' · ');
+    return `<details class="almanac-theme"${t.id === cur.id ? ' open' : ''}><summary><b>${t.name}</b> <span class="muted">${got.length} de ${all.length}</span></summary><ul class="almanac-specials">${marcos}</ul><p class="fieldbook-rewards">${rewards}</p></details>`;
+  });
+  return `<div class="almanac-secrets fieldbook">${blocks.join('')}</div>`;
+}
+
 function almanacNotebook() {
   const d = progress.data;
   const left = new Map(progress.pending(special ? null : game.board).map((p) => [p.kind, p]));
@@ -1709,6 +1795,9 @@ function almanacNotebook() {
   }).join('');
   const sites = (Object.keys(SITE_LABEL) as SiteKind[]).map((k) => `<span><i>${SITE_LABEL[k].icon}</i>${SITE_LABEL[k].name} <b>${fmt(d.siteKinds[k])}</b></span>`).join('');
   return `<p class="muted">O que as suas partidas já liberaram. O que está preso diz quanto falta.</p>
+    <h3>Caderno de campo</h3>
+    <p class="muted">Marcos de cada paisagem, alcançados numa partida só. Eles liberam enfeites dela: um móvel para o brasão, a moldura da foto e uma cor da casa.</p>
+    ${fieldbookHtml()}
     <h3>Peças especiais</h3>
     <ul class="almanac-specials">${specials}</ul>
     <h3>Monumentos da praça</h3>
@@ -1987,14 +2076,14 @@ hud.modal.addEventListener('click', (e) => {
 });
 
 /** Troca a cor da casa ou o brasão: o tema é "vestido" de novo e o mundo refeito. */
-function setHouse(color: HouseColor | null, b: Banner) {
+function setHouse(color: string | null, b: Banner) {
   const recolor = color !== house;
   house = color;
   banner = b;
   store.set('house', color);
   store.set('banner', JSON.stringify(b));
   if (recolor) {
-    theme = dress(themeById(theme.id), house);
+    theme = dressed(themeById(theme.id));
     hud.applyTheme(shownTheme());
     world.setTheme(shownTheme(), game.board);
     hud.renderQuests(game.board.quests, shownTheme());
@@ -2010,7 +2099,7 @@ function showCrest() {
 
 function pickTheme(t: Theme) {
   if (capture.take) capture.stopTake('A gravação terminou aqui: o vídeo fica no tema em que começou.');
-  theme = dress(t, house);
+  theme = dressed(t);
   store.set('theme', t.id);
   hud.applyTheme(shownTheme());
   showCrest();
@@ -2087,6 +2176,14 @@ function adaptQuality(dt: number, now: number) {
 // ------------------------------------------------------------------ entrada
 
 /** Foto, gravação e vídeo (src/ui/capture.ts): o estado da tela e a gravação em andamento. */
+/** A moldura da foto do tema à vista (painel e tinta do material dele), se o caderno já a liberou. */
+function photoFrame(): PhotoFrameSpec | null {
+  if (!earned().frames.has(theme.id)) return null;
+  const ui = shownTheme().ui, c = frameColors(ui);
+  const score = game.board.score.toLocaleString('pt-BR');
+  return { panel: c.panel, ink: c.ink, accent: FRAME_PALETTE[ui.frame]?.accent ?? ui.accent, title: theme.name, sub: `${mode.name} · ${score} ${pluralWord(game.board.score, 'ponto', 'pontos')}`, emblem: EMBLEM_SVG[ui.emblem], font: getComputedStyle(document.body).fontFamily || 'sans-serif' };
+}
+
 const capture = new Capture({
   canvas,
   world,
@@ -2102,6 +2199,7 @@ const capture = new Capture({
   updateGhost,
   resetDynres: () => dynres.reset(),
   refreshHud,
+  photoFrame,
 });
 
 function setHover(h: { q: number; r: number } | null) {
@@ -2171,7 +2269,10 @@ hud.themeBtn.addEventListener('click', () => {
       const { got, total } = secretCount(t.id, t.eggs, found);
       return total ? `${got} de ${total} ${total === 1 ? 'segredo' : 'segredos'}` : '';
     };
-    hud.openThemeMenu(theme, pickTheme, { color: house, banner, themeAccent: themeById(theme.id).ui.accent, onChange: setHouse }, note);
+    const e = earned();
+    // O rodapé só aparece enquanto o caderno ainda tem cor ou móvel a liberar.
+    const more = e.colors.length < THEMES.length || e.charges.length < THEMES.length ? 'O caderno de campo, no Almanaque, libera mais cores e móveis.' : '';
+    hud.openThemeMenu(theme, pickTheme, { color: house, banner, themeAccent: themeById(theme.id).ui.accent, colors: e.colors, charges: e.charges, more, onChange: setHouse }, note);
   }
   else hud.closeThemeMenu();
 });
@@ -2808,7 +2909,7 @@ function step(now: number) {
 
 function start(data: unknown) {
   const hotData = data as (Partial<Save> & { theme?: string }) | undefined;
-  if (hotData?.theme) theme = dress(themeById(hotData.theme), house);
+  if (hotData?.theme) theme = dressed(themeById(hotData.theme));
   applyQuality(qualityMode);
   let saved = special ? null : (validSave(hotData) ?? readSave());
   // Um link com ?seed= (desafio) vence a partida salva de outra semente.
@@ -3505,7 +3606,7 @@ sceneHooks.__setViva = (on: boolean) => world.setViva(on, game.board);
   const buf = new Uint8Array(await r.blob.arrayBuffer());
   let bin = '';
   for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-  return { before, during: r.quality, after: world.quality, width: r.width, height: r.height, drawn: r.drawn, ms: r.ms, bytes: r.blob.size, b64: btoa(bin) };
+  return { before, during: r.quality, after: world.quality, width: r.width, height: r.height, drawn: r.drawn, framed: r.framed, ms: r.ms, bytes: r.blob.size, b64: btoa(bin) };
 };
 
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;

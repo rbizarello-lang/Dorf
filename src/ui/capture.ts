@@ -7,6 +7,7 @@ import { SMOOTHING, resample, smooth, type Smoothing } from '../video/path';
 import { renderVideo, type MoveRec, type Script } from '../video/render';
 import { Take, type TakeEvent } from '../video/take';
 import { TIME_ICON, TIME_LABEL, TIME_ORDER, type Hud } from './hud';
+import { drawPhotoFrame, type PhotoFrameSpec } from './photoFrame';
 
 // Foto e vídeo: o modo foto (P), a gravação (V), o filme da partida e a exportação em MP4.
 // O jogo entra pelo `CaptureHost`; daqui só sai o estado da tela (`stage`) e a gravação.
@@ -33,6 +34,8 @@ export interface CaptureHost {
   updateGhost(): void;
   resetDynres(): void;
   refreshHud(instant: boolean): void;
+  /** A moldura da foto do tema à vista, se o caderno de campo já a liberou (J4.1); null = sem moldura. */
+  photoFrame(): PhotoFrameSpec | null;
 }
 
 /** "1:05" para durações. */
@@ -84,6 +87,8 @@ export class Capture {
   private exportCancel = false;
   private photoSize: PhotoSize;
   private photoFrozen = false;
+  /** A foto sai com a moldura do tema (só vale onde o caderno a liberou). Preferência em `retalhos.photoFrame`. */
+  private photoFramed: boolean;
   private readonly photoBar = document.createElement('div');
   private readonly exportBar = document.createElement('div');
   private readonly cameraBtn = document.getElementById('btn-camera')!;
@@ -91,6 +96,7 @@ export class Capture {
   constructor(private h: CaptureHost) {
     const v = h.store.get('photoSize');
     this.photoSize = v && Object.hasOwn(PHOTO_SIZES, v) ? (v as PhotoSize) : '4k';
+    this.photoFramed = h.store.get('photoFrame') === '1';
     this.photoBar.className = 'capture-bar';
     this.photoBar.hidden = true;
     document.body.appendChild(this.photoBar);
@@ -103,6 +109,10 @@ export class Capture {
         const keys = Object.keys(PHOTO_SIZES) as PhotoSize[];
         this.photoSize = keys[(keys.indexOf(this.photoSize) + 1) % keys.length];
         h.store.set('photoSize', this.photoSize);
+        this.renderPhotoBar();
+      } else if (act === 'frame') {
+        this.photoFramed = !this.photoFramed;
+        h.store.set('photoFrame', this.photoFramed ? '1' : '0');
         this.renderPhotoBar();
       } else if (act === 'shoot') void this.shootPhoto();
       else if (act === 'exit') this.exitPhoto();
@@ -182,6 +192,7 @@ export class Capture {
     <button type="button" data-photo="freeze" title="Pausar ou animar o mundo (Espaço)">${this.photoFrozen ? '▶ Animar' : '❚❚ Pausar'}</button>
     <button type="button" data-photo="time" title="Hora do dia (L)">${TIME_ICON[tod]} ${TIME_LABEL[tod]}</button>
     <button type="button" data-photo="size" title="Tamanho da foto">${PHOTO_SIZES[this.photoSize]} · ${p.pw}×${p.ph}</button>
+    ${this.h.photoFrame() ? `<button type="button" data-photo="frame" aria-pressed="${this.photoFramed}" title="Moldura desta paisagem, liberada pelo caderno de campo">Moldura: ${this.photoFramed ? 'sim' : 'não'}</button>` : ''}
     <button type="button" class="primary" data-photo="shoot" title="Salvar a foto (Enter)">Salvar foto</button>
     <button type="button" data-photo="exit" title="Sair do modo foto (Esc)" aria-label="Sair do modo foto">✕</button>`;
   }
@@ -247,9 +258,11 @@ export class Capture {
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(canvas, 0, 0, p.pw, p.ph);
       const drawn = { w: canvas.width, h: canvas.height };
+      const frame = this.photoFramed ? this.h.photoFrame() : null;
+      if (frame) await drawPhotoFrame(ctx, p.pw, p.ph, frame);
       const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/png'));
       if (!blob) throw new Error('imagem vazia');
-      return { blob, width: p.pw, height: p.ph, drawn, quality: 'cinema' as const, prev, ms: performance.now() - t0 };
+      return { blob, width: p.pw, height: p.ph, drawn, quality: 'cinema' as const, prev, framed: !!frame, ms: performance.now() - t0 };
     } finally {
       world.setFixedSize(null);
       if (switched) world.setQuality(prev);

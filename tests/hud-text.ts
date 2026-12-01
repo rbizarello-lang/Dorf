@@ -3,6 +3,8 @@
 // a trégua da câmera que acompanha a ilha (src/ui/follow.ts) e a fila dos avisos (src/ui/toasts.ts).
 // E o texto de cada dica (src/ui/tipText.ts) e o lugar da dica ancorada num cartão (`tipSpot`).
 // E os segredos do Almanaque (src/ui/secrets.ts): a pista do que falta, a lista e a conta por tema.
+// E o caderno de campo (src/ui/fieldbook.ts): os marcos, os enfeites que liberam, o brasão e a cor da casa de
+// paisagem (src/ui/banner.ts) e as medidas da moldura da foto (src/ui/photoFrame.ts).
 import { DEFAULT_RULES } from '../src/core/board';
 import { THEMES } from '../src/themes/themes';
 import { tipText } from '../src/ui/tipText';
@@ -13,6 +15,10 @@ import { MODE_TIPS, TIP_IDS, TIP_META, modeTip, tipSpot } from '../src/ui/tutori
 import type { Quest } from '../src/core/board';
 import { FOLLOW_TRUCE_MS, followNow, followWanted } from '../src/ui/follow';
 import { cleanSecrets, secretCount, secretHint, secretKey, secretRows, validSecret } from '../src/ui/secrets';
+import { MARCO_GROUP, MARCO_IDS, REWARD_IDS, cleanFieldbook, marcoText, marcosGot, marcosMet, marcosOf, noteMarcos, rewardNeed, rewardsFor, type FieldFacts } from '../src/ui/fieldbook';
+import { bannerSvg, chargeEmblem, dress, houseHex, validBanner, validHouse, type Unlocked } from '../src/ui/banner';
+import { EMBLEM_NAME, EMBLEM_SVG } from '../src/ui/frames';
+import { frameLayout } from '../src/ui/photoFrame';
 import type { EggSpec } from '../src/core/eggs';
 import { RUSH, ToastQueue, toastMs } from '../src/ui/toasts';
 import { edgeArrow, foldParts, lastPieceNote, nearestQuest, peekLines, questLeft, questMarker, questShort } from '../src/ui/questText';
@@ -302,6 +308,87 @@ ok(guideWanted(null, false, true) && !guideWanted('1', false, true) && !guideWan
   const kept = cleanSecrets(JSON.stringify(['egito:esfinge', 'Egito:Esfinge', 'sem-dois-pontos', 7, 'a:b', 'a:' + 'x'.repeat(60)]));
   ok([...kept].join() === 'egito:esfinge,a:b' && validSecret('egito:esfinge') && !validSecret('egito'), 'leitura do guardado: só "tema:ovo" no formato');
   ok(cleanSecrets('{x').size === 0 && cleanSecrets(null).size === 0 && cleanSecrets('{"a":1}').size === 0, 'guardado estragado: lista vazia, sem lançar');
+}
+
+// Caderno de campo (J4.1): marcos de uma partida só, por paisagem, e os enfeites que eles liberam.
+{
+  const facts = (o: Partial<FieldFacts> = {}): FieldFacts => ({ groups: [0, 0, 0, 0, 0, 0], lastEra: false, wonder: false, synergies: 0, synergyKinds: 4, sitesFound: 0, sitesTotal: 6, secret: false, ...o });
+  ok(marcosOf(true).length === 8 && marcosOf(false).length === 7 && !marcosOf(false).includes('segredo'), 'seis a oito marcos por paisagem; o do segredo só onde há segredos');
+  ok(marcosMet(facts(), true).length === 0, 'partida vazia: nenhum marco');
+  ok(same(marcosMet(facts({ groups: [40, 19, 40, 15, 7, 40] }), true), []), 'um a menos do tamanho não basta, e prado, roça e trilho não contam');
+  ok(same(marcosMet(facts({ groups: [0, 20, 0, 16, 8, 0] }), true), ['vila', 'mata', 'rio']), 'grupos no tamanho exato contam');
+  ok(same(marcosMet(facts({ lastEra: true, wonder: true, synergies: 4, sitesFound: 6, secret: true }), true), ['era', 'maravilha', 'interacoes', 'sitios', 'segredo']), 'era, maravilha, interações, sítios e segredo');
+  ok(!marcosMet(facts({ synergies: 3, sitesFound: 5 }), true).length && !marcosMet(facts({ sitesFound: 0, sitesTotal: 0, synergies: 0, synergyKinds: 0 }), true).length, 'faltando um não conta; modo sem sítios nem interações não ganha o marco de graça');
+  ok(!marcosMet(facts({ secret: true }), false).length, 'segredo achado numa paisagem sem segredos não vira marco');
+  for (const id of MARCO_IDS) {
+    const g = MARCO_GROUP[id];
+    ok(!g || (g.terrain >= 0 && g.terrain <= 5 && g.size >= 6), `${id}: grupo de um terreno que existe`);
+  }
+  // O texto usa os nomes do tema e cabe numa linha, em todos os temas.
+  for (const th of THEMES) {
+    const names = { terrainNames: th.terrainNames, lastEra: (th.eras ?? ['Aldeia', 'Vila', 'Burgo', 'Cidade'])[3], wonder: th.wonder?.name };
+    const texts = marcosOf(!!th.eggs?.length).map((id) => marcoText(id, names));
+    ok(new Set(texts).size === texts.length && texts.every((x) => x.length >= 12 && x.length <= 64 && !x.includes('undefined')), `${th.id}: um texto curto por marco (${texts.find((x) => x.length > 64 || x.includes('undefined')) ?? ''})`);
+    ok(texts.some((x) => x.startsWith(th.terrainNames[1])) && texts.some((x) => x.includes(names.lastEra)), `${th.id}: os marcos dizem a mata e a última era como o tema as chama`);
+  }
+  ok(marcoText('maravilha', { terrainNames: [], lastEra: 'Cidade' }) === 'Erguer a maravilha' && marcoText('rio', { terrainNames: ['a', 'b', 'c', 'd', 'Nilo', 'f'], lastEra: 'x' }) === 'Nilo de 8 peças num curso só', 'tema sem maravilha e o rio pelo nome');
+  // Enfeites: 2 marcos, 4 marcos e o caderno inteiro.
+  ok(same(REWARD_IDS.map((r) => rewardNeed(r, 8)), [2, 4, 8]) && same(REWARD_IDS.map((r) => rewardNeed(r, 7)), [2, 4, 7]), 'o que cada enfeite pede');
+  ok(same(rewardsFor(1, 8), []) && same(rewardsFor(2, 8), ['movel']) && same(rewardsFor(5, 8), ['movel', 'moldura']) && same(rewardsFor(7, 8), ['movel', 'moldura']) && same(rewardsFor(8, 8), ['movel', 'moldura', 'cor']) && same(rewardsFor(0, 0), []), 'enfeites por contagem');
+  // Anotar: só o que é novo entra, o caderno antigo não muda e o enfeite sai uma vez.
+  const b0 = {};
+  const r1 = noteMarcos(b0, 'egito', facts({ lastEra: true }), true);
+  ok(same(r1.fresh, ['era']) && same(r1.rewards, []) && same(r1.book, { egito: ['era'] }) && same(b0, {}), 'primeiro marco: entra, sem enfeite');
+  const r2 = noteMarcos(r1.book, 'egito', facts({ lastEra: true, wonder: true }), true);
+  ok(same(r2.fresh, ['maravilha']) && same(r2.rewards, ['movel']) && same(r2.book.egito, ['era', 'maravilha']), 'segundo marco libera o móvel');
+  const r3 = noteMarcos(r2.book, 'egito', facts({ lastEra: true, wonder: true }), true);
+  ok(!r3.fresh.length && !r3.rewards.length && r3.book === r2.book, 'a mesma partida de novo: nada novo, o mesmo caderno');
+  const r4 = noteMarcos(r2.book, 'egito', facts({ groups: [0, 20, 0, 16, 8, 0], synergies: 4, sitesFound: 6, secret: true }), true);
+  ok(r4.fresh.length === 6 && same(r4.rewards, ['moldura', 'cor']) && same(r4.book.egito, [...MARCO_IDS]), 'o resto de uma vez: moldura e cor, e a ordem do caderno é a da lista');
+  const r5 = noteMarcos(r2.book, 'holanda', facts({ lastEra: true }), false);
+  ok(same(r5.book, { egito: ['era', 'maravilha'], holanda: ['era'] }), 'cada paisagem tem o seu caderno');
+  const full7 = noteMarcos({}, 'x', facts({ lastEra: true, wonder: true, groups: [0, 20, 0, 16, 8, 0], synergies: 4, sitesFound: 6 }), false);
+  ok(full7.fresh.length === 7 && same(full7.rewards, ['movel', 'moldura', 'cor']), 'paisagem sem segredos: sete marcos completam o caderno');
+  // Leitura do guardado.
+  const dirty = cleanFieldbook(JSON.stringify({ egito: ['era', 'era', 'voar', 7, 'rio'], sumiu: ['era'], holanda: 'era', brasil: [] }), ['egito', 'holanda', 'brasil']);
+  ok(same(dirty, { egito: ['era', 'rio'] }), 'leitura do guardado: só temas e marcos conhecidos, sem repetir');
+  ok(same(cleanFieldbook('{x', ['egito']), {}) && same(cleanFieldbook(null, ['egito']), {}) && same(cleanFieldbook('[1]', ['egito']), {}), 'guardado estragado: caderno vazio, sem lançar');
+  ok(same(marcosGot({ x: ['era', 'segredo'] }, 'x', false), ['era']) && same(marcosGot({}, 'x', true), []), 'o segredo anotado não conta onde não há segredos');
+  // Vinte partidas do guloso por tema no Clássico alcançam no máximo seis destes marcos (medido): sobra o que liberar.
+  ok(rewardsFor(6, 7).length === 2 && rewardsFor(6, 8).length === 2, 'com seis marcos ainda falta a cor da casa');
+}
+
+// Brasão e cor da casa com os enfeites do caderno (src/ui/banner.ts).
+{
+  const colors: Unlocked[] = [{ id: 'tema:egito', name: 'Egito do Nilo', hex: '#94600f' }];
+  const charges: Unlocked[] = [{ id: 'emblema:sol', name: 'Sol' }];
+  ok(validHouse('anil') === 'anil' && validHouse('tema:egito') === null && validHouse('tema:egito', colors) === 'tema:egito' && validHouse('tema:brasil', colors) === null && validHouse(7, colors) === null, 'cor da casa: as oito sempre, a de paisagem só se liberada');
+  ok(houseHex('anil') === '#34508f' && houseHex('tema:egito', colors) === '#94600f' && houseHex('tema:egito') === null && houseHex(null, colors) === null, 'a cor em hex');
+  const t = THEMES[0];
+  ok(dress(t, 'tema:egito', colors).ui.accent === '#94600f' && dress(t, 'tema:egito').ui.accent === t.ui.accent && dress(t, null, colors) === t, 'vestir o tema com a cor de paisagem');
+  ok(validBanner({ metal: 'prata', ordinary: 'cruz', charge: 'emblema:sol' }, charges).charge === 'emblema:sol' && validBanner({ charge: 'emblema:sol' }).charge === 'estrela' && validBanner({ charge: 'emblema:nada' }, [{ id: 'emblema:nada', name: 'x' }]).charge === 'estrela' && validBanner({ charge: 'torre' }).charge === 'torre', 'móvel de paisagem: só o liberado, e só emblema que existe');
+  ok(chargeEmblem('emblema:tulipa') === 'tulipa' && chargeEmblem('estrela') === null && chargeEmblem('emblema:') === null, 'o emblema do móvel');
+  const plain = bannerSvg('#123456', { metal: 'ouro', ordinary: 'asna', charge: 'estrela' });
+  const withEmblem = bannerSvg('#123456', { metal: 'ouro', ordinary: 'asna', charge: 'emblema:sol' });
+  ok(plain !== withEmblem && withEmblem.includes('currentColor') && withEmblem.includes('color="#d9b44a"') && (withEmblem.match(/<svg/g) ?? []).length === 1, 'o brasão desenha o emblema no metal, sem um <svg> dentro do outro');
+  // Todo tema tem emblema com nome e desenho (é o móvel que o caderno dele libera), e nenhum repete o de outro.
+  const seen = new Set<string>();
+  for (const th of THEMES) {
+    ok(!!EMBLEM_NAME[th.ui.emblem] && EMBLEM_SVG[th.ui.emblem].startsWith('<svg '), `${th.id}: emblema com nome e desenho`);
+    ok(!seen.has(th.ui.emblem), `${th.id}: o emblema não repete o de outro tema`);
+    seen.add(th.ui.emblem);
+  }
+}
+
+// Moldura da foto (src/ui/photoFrame.ts): medidas inteiras, janela dentro da foto e legenda dentro da faixa de baixo.
+{
+  for (const [w, h] of [[3840, 2160], [1440, 860], [7680, 4587], [1080, 1920], [320, 200]]) {
+    const L = frameLayout(w, h), win = L.window;
+    const ints = [win.x, win.y, win.w, win.h, L.line, L.baseline, L.titleSize, L.subSize, L.pad, L.emblem.x, L.emblem.y, L.emblem.size].every(Number.isInteger);
+    ok(ints && win.x > 0 && win.y > 0 && win.x + win.w < w && win.y + win.h < h && win.w * win.h > 0.8 * w * h * (w * h > 1e5 ? 1 : 0.8), `${w}×${h}: a janela fica dentro da foto e guarda quase toda a imagem`);
+    const band = h - win.y - win.h;
+    ok(L.baseline > win.y + win.h + L.titleSize && L.baseline < h - 2 && L.emblem.y > win.y + win.h && L.emblem.y + L.emblem.size < h && Math.abs(L.emblem.x + L.emblem.size / 2 - w / 2) <= 1 && band > win.y, `${w}×${h}: a legenda e o emblema cabem na faixa de baixo, mais larga que as outras`);
+  }
 }
 
 if (fails) {

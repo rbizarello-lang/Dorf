@@ -54,6 +54,24 @@ export const EMBLEM_SVG: Record<EmblemId, string> = {
   condor: svg('<path fill="currentColor" d="M12 13.5c2.2-3.4 5.2-5.6 9.2-6.6-2.4 2.8-3.2 5.2-3.2 7.4 1.8.2 3.4 1.2 3.4 3 0 1.8-2 2.8-4.2 2.4-1 1.6-2.8 2.6-5.2 2.6s-4.2-1-5.2-2.6c-2.2.4-4.2-.6-4.2-2.4 0-1.8 1.6-2.8 3.4-3-.0-2.2-.8-4.6-3.2-7.4 4 1 7 3.2 9.2 6.6z"/>'),
 };
 
+/** Nome de cada emblema, para o móvel do brasão que o caderno de campo libera. */
+export const EMBLEM_NAME: Record<EmblemId, string> = {
+  sol: 'Sol',
+  lirio: 'Lírio',
+  tulipa: 'Tulipa',
+  ipe: 'Ipê',
+  floco: 'Floco de neve',
+  planeta: 'Planeta',
+  selo: 'Selo',
+  crisantemo: 'Crisântemo',
+  corvo: 'Corvo',
+  trigo: 'Trigo',
+  sakura: 'Cerejeira',
+  caravela: 'Caravela',
+  estrela: 'Estrela',
+  condor: 'Condor',
+};
+
 /** Aplica a moldura no documento. Chamar depois de pintar as cores do tema. */
 export function applyFrame(ui: Theme['ui']) {
   const root = document.documentElement;
