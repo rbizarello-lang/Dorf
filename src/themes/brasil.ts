@@ -77,6 +77,8 @@ export const brasil: Theme = {
   gates: [{ style: 'porteira', colors: ['#7a5238', '#d8b24a'] }],
   bridge: { style: 'stone', colors: ['#b8b0a0', '#9a9284'] },
   barn: { style: 'paiol', colors: ['#94704c', '#b85437', '#553a28'] },
+  // Sítios de cafezal: caixa-d'água junto ao rio, curral de zebus no pasto, carroça na estrada, sede perto da vila.
+  farmstead: { chance: 0.45, second: 0.35 },
   crops: [
     // O café é a assinatura; a cana, o milho e o algodão completam.
     { style: 'coffee', weight: 0.3, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
@@ -129,7 +131,7 @@ export const brasil: Theme = {
   music: { scale: [0, 2, 4, 5, 7, 9, 10], timbre: 'pluck' },
   wonder: { name: 'Santuário do Bom Jesus', core: 'church', colors: ['#fbf7ee', '#8a4a32', '#c9962e'] },
   eras: ['Pouso', 'Arraial', 'Vila Rica', 'Cidade'],
-  rules: { perfectBonus: 25, synergyBonus: { pasture: 5 } },
+  rules: { perfectBonus: 23 },
   // Easter eggs: a festa de São João (data), a maria-fumaça, os Doze Profetas, a onça na vereda e a revoada de araras.
   eggs: [
     {
@@ -182,5 +184,5 @@ export const brasil: Theme = {
       effect: [{ kind: 'evento', event: 'revoada' }, { kind: 'som', sound: 'brilho' }],
     },
   ],
-  ruleNote: 'Tropeiros: o pouso de tropa (arraial + cerrado) vale 5 pontos a mais, e o encaixe perfeito vale 25.',
+  ruleNote: 'Ouro das Minas: o encaixe perfeito vale 23 pontos em vez de 20.',
 };

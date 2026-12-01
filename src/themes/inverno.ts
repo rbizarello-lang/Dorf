@@ -116,7 +116,9 @@ export const inverno: Theme = {
   wonder: { name: 'Grande Stavkirke', core: 'stave', colors: ['#4a3226', '#3d4652', '#c9a24a'] },
   eras: ['Sítio', 'Vilarejo', 'Entreposto', 'Burgo'],
   center: 'hall',
-  rules: { startTiles: 55, questChance: 0.28, synergyBonus: { lumber: 3 }, seasonLock: 3 },
+  // Regras v15: saem as 55 peças, a chance menor de missão e o +3 por serraria (bônus de interação baixa o placar); com a
+  // produção das construções, 52 peças e taiga +2 passavam da meta de ±8% (docs/propostas/regras/PLANO.md).
+  rules: { matchBonus: { [T.Forest]: 3 }, seasonLock: 3 },
   // Easter eggs: só cosméticos (data e hora do aparelho) ou decididos pela partida (peças, grupos, bordas, sorte).
   eggs: [
     {
@@ -164,5 +166,5 @@ export const inverno: Theme = {
       effect: [{ kind: 'kit', kit: 'troll', scale: 1.3, color: '#8c96a3' }],
     },
   ],
-  ruleNote: 'Começa com 45 peças e missões um pouco mais raras. Lareira: os lenhadores (aldeia + taiga) valem 3 pontos a mais. A paisagem fica no inverno, e o pasto rende +3.',
+  ruleNote: 'Taiga cerrada: cada borda de taiga encaixada vale 3 pontos a mais. A paisagem fica no inverno, e o pasto rende +3.',
 };

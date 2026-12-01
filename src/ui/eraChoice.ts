@@ -37,7 +37,7 @@ export function blessingRule(id: BlessingId, theme: Theme) {
     case 'mill':
     case 'pasture':
     case 'apiary':
-      return `Cada ${theme.synergy[id].toLowerCase()} vale +${BLESSING.synergy} pontos.`;
+      return `Cada ${theme.synergy[id].toLowerCase()} vale +${BLESSING.synergy} pontos e conta por ${1 + BLESSING.produce} na produção das construções.`;
     case 'surveyors':
       return `Cada encaixe perfeito vale +${BLESSING.perfect} pontos.`;
     case 'builders':

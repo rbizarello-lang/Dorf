@@ -70,7 +70,7 @@ const questGlyph = (q: Quest) => (q.kind === 'perfect' || q.kind === 'synergy' ?
 export function questLabel(q: Quest, theme: Theme) {
   const name = theme.terrainNames[q.terrain];
   if (q.kind === 'close') return `Fechar ${name}`;
-  if (q.kind === 'perfect') return `${q.target} encaixes perfeitos`;
+  if (q.kind === 'perfect') return `${q.target} encaixes perfeitos${q.min ? ` com ${q.min}+ vizinhas` : ''}`;
   if (q.kind === 'synergy') return `${q.target}× ${theme.synergy[q.syn!]}`;
   return q.exact ? `${name}: exatamente ${q.target}` : `${name}: ${q.target} ou mais`;
 }
@@ -83,7 +83,7 @@ function questCard(q: Quest, theme: Theme) {
     const open = q.open ?? 0;
     return { title: `Fechar ${theme.terrainNames[q.terrain]}`, sub: open === 1 ? 'falta 1 borda aberta' : `faltam ${open} bordas abertas`, color };
   }
-  if (q.kind === 'perfect') return { title: 'Encaixes perfeitos', sub: count, color: theme.ui.accent };
+  if (q.kind === 'perfect') return { title: 'Encaixes perfeitos', sub: q.min ? `com ${q.min}+ vizinhas · ${count}` : count, color: theme.ui.accent };
   if (q.kind === 'synergy') return { title: theme.synergy[q.syn!], sub: `interações · ${count}`, color };
   return { title: theme.terrainNames[q.terrain], sub: `${q.exact ? `exatamente ${q.target}` : `${q.target} ou mais`} · ${count}`, color };
 }

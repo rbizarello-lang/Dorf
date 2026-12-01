@@ -21,6 +21,7 @@
     "hills": "rolldown tests/hills.ts --file .cache/hills.mjs --format esm --platform node --logLevel silent && node .cache/hills.mjs",
     "terra:view": "rolldown tests/terra-view.ts --file .cache/terra-view.mjs --format esm --platform node --logLevel silent && node .cache/terra-view.mjs",
     "cpu": "rolldown tests/cpu.ts --file .cache/cpu.mjs --format esm --platform node --logLevel silent && node .cache/cpu.mjs",
+    "regras": "rolldown tests/regras-lab.ts --file .cache/regras-lab.mjs --format esm --platform node --logLevel silent && node .cache/regras-lab.mjs",
     "balance": "rolldown tests/balance.ts --file .cache/balance.mjs --format esm --platform node --logLevel silent && node .cache/balance.mjs",
     "bench": "rolldown tests/bench/run.ts --file .cache/bench.mjs --format esm --platform node --logLevel silent && node .cache/bench.mjs",
     "terra:risco": "rolldown tests/terra-risco.ts --file .cache/terra-risco.mjs --format esm --platform node --logLevel silent && node .cache/terra-risco.mjs",

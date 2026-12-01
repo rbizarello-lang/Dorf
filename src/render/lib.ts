@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { housesAtEra } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry } from './relief';
+import { atlanticGeometry, graniteGeometry } from './kits/rio';
 import { awningRoofParts, catGeometry, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { ancientBlossomGeometry, heronGeometry, koiPondGeometry, luckyCatGeometry, niwakiGeometry } from './kits/oriental';
@@ -13,6 +14,8 @@ import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, cheeseParts, dikeBoyParts, drawbridgeParts, duckParts, dutchGableParts, poplarParts, tjalkParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
 import * as seg from './kits/segredos';
+import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
+import { MODELO_IDS, PRIMARIAS, modeloGeometry, type ModeloId } from './kits/modelos';
 import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
 // Biblioteca de "kits": geometrias low-poly com cor por vértice, montadas por tema.
@@ -91,6 +94,8 @@ const ridge = (len: number, y: number, cx = 0, alongZ = false) => {
 const roofBands = (y0: number, y1: number): Part['bands'] => ({ ys: [y0 + (y1 - y0) / 3, y0 + ((y1 - y0) * 2) / 3], f: [0.92, 1, 1.06] });
 
 const tmpC = new THREE.Color();
+const isModelo = (k: string): k is `modelo:${ModeloId}` => k.startsWith('modelo:');
+const modeloId = (k: `modelo:${ModeloId}`) => k.slice(7) as ModeloId;
 
 function kit(parts: Part[]): THREE.BufferGeometry {
   const geos = parts.map((p) => {
@@ -570,6 +575,8 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
       ]);
     case 'round':
       return kit([...(farTree ? [] : [T(0.13)]), { geo: jitter(ico(0.1, 0), 0.018, 1).scale(1, 1.1, 1).translate(0, 0.21, 0), color: '#fff', tint: 1, grad: [0.8, 1.08, 0.1, 0.32] }]);
+    case 'atlantic':
+      return atlanticGeometry(TOOLS, trunk, farTree);
     case 'puff':
       // Copa gorda: mais larga que alta, tronco curto. É a silhueta pesada da mata.
       return kit([...(farTree ? [] : [T(0.09, 0.022)]), { geo: jitter(ico(0.098, 0), 0.018, 12).scale(1.28, 0.95, 1.28).translate(0, 0.18, 0), color: '#fff', tint: 1, grad: [0.78, 1.08, 0.08, 0.3] }]);
@@ -1458,12 +1465,15 @@ function animalGeometry(kind: AnimalKind): THREE.BufferGeometry {
 
 /** Barco com a bandeira da casa na popa (o pano recebe a cor da instância). */
 function boatGeometry(kind: BoatKind, colors: [string, string], part: 'all' | 'hull' = 'all'): THREE.BufferGeometry {
-  const flag = kit([
+  return mergeGeometries([boatBody(kind, colors, part), boatFlag()])!;
+}
+
+/** Bandeira de popa dos barcos que viajam: a cor da instância é a dela. */
+const boatFlag = () =>
+  kit([
     { geo: cyl(0.0015, 0.0018, 0.05, 4, -0.04, 0.012), color: '#4a3a30' },
     { geo: flagGeo(0.028, 0.016, 0.052).rotateY(Math.PI).translate(-0.04, 0, 0), color: '#ffffff', tint: 1 },
   ]);
-  return mergeGeometries([boatBody(kind, colors, part), flag])!;
-}
 
 function boatBody(kind: BoatKind, [hullC, sailC]: [string, string], part: 'all' | 'hull' | 'rig' = 'all'): THREE.BufferGeometry {
   const H = (len: number, w: number, h: number) => ({ geo: hull(len, w, h), color: hullC });
@@ -2640,7 +2650,10 @@ export class Lib {
     if (theme.relief && theme.relief.amp > 0) {
       const foot = theme.ground[0];
       const snow = !!theme.relief.snow;
-      if (theme.relief.style === 'serra') {
+      if (theme.relief.style === 'serra' && theme.relief.granite) {
+        set('peak', graniteGeometry(TOOLS, theme.relief.granite, foot, false));
+        this.farGeos.set('peak', graniteGeometry(TOOLS, theme.relief.granite, foot, true));
+      } else if (theme.relief.style === 'serra') {
         const mist = theme.relief.mist;
         const crown = theme.relief.crown;
         set('peak', peakGeometry({ snow, foot, mist, crown }));
@@ -2656,13 +2669,22 @@ export class Lib {
     if (theme.irrigation) set('shaduf', shadufGeometry());
     // A geometria segue o tema. A chave continua única em qualquer estágio.
     set('barn', barnGeometry(theme.barn));
+    // Sítios de lavoura (`Theme.farmstead`): o celeiro e o curral são os kits de sempre; estes são os que só a fazenda usa.
+    if (theme.farmstead) {
+      const h0 = theme.houses[0];
+      const fc = { walls: h0.walls[0], roofs: h0.roofs[0], wood: theme.trunk, window: theme.window, barn: theme.barn.colors as [string, string, string] };
+      set('farm:silo', siloGeometry(TOOLS, fc));
+      set('farm:tank', tankGeometry(TOOLS, fc));
+      set('farm:cart', cartGeometry(TOOLS, fc));
+      set('farm:house', farmhouseGeometry(TOOLS, fc));
+    }
     set('flower', kit([{ geo: oct(0.014).translate(0, 0.024, 0), color: '#fff', tint: 1 }, { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.02, 0]), color: '#4f7a3a' }]));
     set('lily', kit([{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
     set('animal', animalGeometry(theme.animals.kind));
     // Fauna extra do tema: um kit por espécie (`fauna:<kind>`), o mesmo desenho do bicho de pasto.
-    for (const f of theme.fauna ?? []) if (!this.geos.has(`fauna:${f.kind}`)) set(`fauna:${f.kind}`, animalGeometry(f.kind));
+    for (const f of theme.fauna ?? []) if (!this.geos.has(`fauna:${f.kind}`)) set(`fauna:${f.kind}`, isModelo(f.kind) ? modeloGeometry(modeloId(f.kind)) : animalGeometry(f.kind));
     // O tjalk anda em dois lotes, casco e velame (`boat:rig`), para o `Life` baixar o mastro sob a ponte levadiça.
-    const lowerRig = theme.boat === 'tjalk' && theme.bridge?.style === 'draw';
+    const lowerRig = theme.boat === 'tjalk' && theme.bridge?.style === 'draw' && !theme.models?.boat;
     set('boat', boatGeometry(theme.boat, theme.boatColors, lowerRig ? 'hull' : 'all'));
     if (lowerRig) set('boat:rig', boatBody(theme.boat, theme.boatColors, 'rig'));
     const v = vehicleGeometry(theme.vehicle, theme.vehicleColors, theme.animals.kind);
@@ -2670,7 +2692,12 @@ export class Lib {
     set('vehicle:car', v.car);
     set('cargo', cargoGeometry());
     // Peças de chão do prado (Theme.groundKits): `ground:<kit>`.
-    for (const g of theme.groundKits ?? []) if (!this.geos.has(`ground:${g.kit}`)) set(`ground:${g.kit}`, termiteMoundGeometry(TOOLS));
+    for (const g of theme.groundKits ?? []) {
+      if (this.geos.has(`ground:${g.kit}`)) continue;
+      set(`ground:${g.kit}`, isModelo(g.kit) ? modeloGeometry(modeloId(g.kit)) : termiteMoundGeometry(TOOLS));
+      const far = isModelo(g.kit) ? modeloGeometry(modeloId(g.kit), undefined, true) : null;
+      if (far) this.farGeos.set(`ground:${g.kit}`, far);
+    }
     // Easter eggs com figurantes: a maria-fumaça (locomotiva e dois vagões num kit só) e o balão de São João.
     for (const e of theme.eggs ?? []) for (const x of e.effect) {
       if (x.kind !== 'evento') continue;
@@ -2717,6 +2744,23 @@ export class Lib {
     for (const [k, g] of Object.entries(fishingGeometries(theme))) set(k, g);
     // Barco de pesca ancorado no cais: o casco do tema, sem a bandeira dos que viajam.
     set('moored', boatBody(theme.boat, theme.boatColors));
+    // Piloto de modelos prontos (`Theme.models`, só com `?modelos`): o modelo toma o lugar do kit, com a mesma chave.
+    // O barco que viaja leva a bandeira de sempre (a cor da instância é a dela) e não baixa o mastro sob a ponte.
+    // Os pesados têm versão leve de longe (`farGeos`, a mesma troca das árvores no zoom aberto).
+    // Cada modelo fica também em `modelo:<id>` (e a leve em `longe:<id>`), com as cores de origem, para a galeria
+    // (`?modelos&gallery=modelo:` e `?modelos&gallery=longe:`).
+    if (theme.models)
+      for (const id of MODELO_IDS) {
+        set(`modelo:${id}`, modeloGeometry(id, PRIMARIAS[id]));
+        set(`longe:${id}`, modeloGeometry(id, PRIMARIAS[id], true));
+      }
+    for (const [slot, m] of Object.entries(theme.models ?? {})) {
+      const g = modeloGeometry(m.id, m.primary);
+      this.geos.get(slot)?.dispose();
+      this.geos.set(slot, slot === 'boat' ? mergeGeometries([g, boatFlag()])! : g);
+      const far = slot === 'boat' || slot === 'moored' ? null : modeloGeometry(m.id, m.primary, true);
+      if (far) this.farGeos.set(slot, far);
+    }
   }
 
   geo(key: string) {

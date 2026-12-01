@@ -35,7 +35,7 @@ const ORACLE_SPECIAL: Record<SpecialKind, { edges: T[]; terrain: T; radius: numb
 };
 
 // Cartas da virada de era (cópia independente dos números de src/core/blessings.ts).
-const ORACLE_BLESS = { synergy: 5, perfect: 10, closed: 1, quest: 2, site: 1, lookout: 10 };
+const ORACLE_BLESS = { synergy: 5, produce: 2, perfect: 10, closed: 1, quest: 2, site: 1, lookout: 10 };
 const BLESS_IDS = ['lumber', 'mill', 'pasture', 'apiary', 'surveyors', 'builders', 'pilgrims', 'cartographers'];
 
 // Influência das construções (cópia independente de src/core/synergy.ts): terrenos que contam
@@ -533,10 +533,11 @@ function oraclePayOne(b: Board, placed: Placed, terr: T, isNode: (p: Placed) => 
   return { kind, d: best.d, points: Math.round(4 * best.d * (best.d / 6 + 1)) * 2, tiles: best.d >= 6 ? 1 : 0 };
 }
 
-function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: Policy = 'greedy', mode: Mode = MODES[0], specials: SpecialKind[] = []): GameLog {
+function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: Policy = 'greedy', mode: Mode = MODES[0], specials: SpecialKind[] = [], over: Partial<Rules> = {}): GameLog {
   const prnd = mulberry32(seed ^ 0x5bd1e995);
   const theme = THEMES[themeIdx];
-  const rules = rulesFor(theme, mode, seed);
+  // `over`: botões de `Rules` por cima do modo (as partidas que desligam os botões das regras v15, para cobrir a regra de antes).
+  const rules: Rules = { ...rulesFor(theme, mode, seed), ...over };
   // Zen não acaba: a simulação para num teto de jogadas.
   const maxMoves = rules.infinite ? 70 : Infinity;
   let expectedEra = 0;
@@ -560,8 +561,10 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
 
   const hist = new Map<number, QuestHist>();
   // Contagens próprias do oráculo para as missões de contagem (perfeitos e interações por tipo).
+  // Com `perfectQuestMin`, a missão de perfeitos só conta os de N ou mais vizinhas (o oráculo conta do jeito dele).
   let oraclePerfects = 0;
   const oracleSyn: Record<string, number> = { lumber: 0, mill: 0, pasture: 0, apiary: 0 };
+  let oMade = 0;
   const questBase = new Map<number, number>();
   let expectedScore = 0;
   // Pares de rota já pagos nesta partida (o replay reconstrói o conjunto; o save não o guarda).
@@ -727,8 +730,14 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
     const perfect = rules.terra ? nbs >= 2 && tPerfect : nbs >= 2 && mt === nbs;
     if (perfect) pts += rules.perfectBonus + (oBless.has('surveyors') ? ORACLE_BLESS.perfect : 0);
     assert(res.perfect === perfect, `seed ${seed}: perfect diverge`);
-    if (perfect) oraclePerfects++;
-    for (const k of synKinds) oracleSyn[k]++;
+    if (perfect && nbs >= rules.perfectQuestMin) oraclePerfects++;
+    // As construções produzem (`synergyTilesEvery`): cada interação soma 1 à produção, mais o que a carta do tipo acrescenta;
+    // 1 peça cada vez que a produção da partida cruza um múltiplo de N.
+    const madeBefore = oMade;
+    for (const k of synKinds) {
+      oracleSyn[k]++;
+      oMade += 1 + (oBless.has(k) ? ORACLE_BLESS.produce : 0);
+    }
     assert(res.matches === mt && res.neighbors === nbs, `seed ${seed}: matches/neighbors divergem (${res.matches}/${res.neighbors} vs ${mt}/${nbs})`);
     const closedAfter = new Set(b.list.filter((t) => oracleClosed(b, t)).map((t) => t.index));
     const newlyClosed = [...closedAfter].filter((i) => !closedBefore.has(i));
@@ -736,6 +745,15 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
     for (const t of b.list) assert(t.closed === closedAfter.has(t.index), `seed ${seed}: flag closed inconsistente na peça ${t.index}`);
     pts += newlyClosed.length * rules.closedBonus;
     let gained = waterTiles + newlyClosed.length * (rules.closedTiles + (oBless.has('builders') ? ORACLE_BLESS.closed : 0));
+    let made = 0;
+    if (rules.synergyTilesEvery > 0) {
+      for (let n = madeBefore + 1; n <= oMade; n++) if (n % rules.synergyTilesEvery === 0) {
+        made++;
+        inc('pecas_das_construcoes');
+      }
+    }
+    gained += made;
+    assert(res.produced === made && b.production === oMade, `seed ${seed}: produção ${res.produced} (${b.production}) != oráculo ${made} (${oMade})`);
     ts.closed += newlyClosed.length;
     if (perfect) ts.perfects++;
 
@@ -820,6 +838,9 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
     }
     if (res.newQuest) {
       const nq = res.newQuest;
+      // Missões que crescem (`questGrowth`): a cada N missões cumpridas até aqui (as desta jogada inclusive), a nova pede 1 a mais.
+      const grow = rules.questGrowth > 0 ? Math.floor(b.quests.filter((x) => x.state === 'done').length / rules.questGrowth) : 0;
+      if (grow > 0) inc('missoes_crescidas');
       assert(nq.kind === cur.quest?.kind && nq.anchor === res.placed && nq.state === 'active', `seed ${seed}: nova missão não veio da peça`);
       if (nq.kind === 'group' || nq.kind === 'close') {
         const size = oracleGroupSize(b, nq.anchor, nq.sector);
@@ -829,15 +850,17 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
         for (let s = 0; s < 6; s++) if (nq.anchor.edges[s] === nq.terrain) bestSize = Math.max(bestSize, oracleGroupSize(b, nq.anchor, s));
         assert(size === bestSize, `seed ${seed}: missão não usou o maior grupo`);
         if (nq.kind === 'group') {
-          assert(nq.progress === size && nq.target > size, `seed ${seed}: nova missão inconsistente`);
-          assert(nq.reward === (nq.exact ? rules.exactQuestTiles : rules.groupQuestTiles + Math.floor(nq.target / 6)), `seed ${seed}: recompensa da missão de grupo`);
+          assert(nq.progress === size && nq.target === size + cur.quest!.delta + grow, `seed ${seed}: nova missão inconsistente`);
+          // Prêmio: pelo tamanho do alvo (a regra de sempre) ou, com `questTilesPer`, pelo que a missão pede a mais.
+          const tiles = rules.questTilesPer > 0 ? rules.questTilesBase + Math.floor((nq.target - size) / rules.questTilesPer) + (nq.exact ? rules.exactQuestTiles - rules.groupQuestTiles : 0) : nq.exact ? rules.exactQuestTiles : rules.groupQuestTiles + Math.floor(nq.target / 6);
+          assert(nq.reward === tiles, `seed ${seed}: recompensa da missão de grupo`);
         } else {
           const open = oracleOpenEdges(b, nq.anchor, nq.sector);
           assert(open > 0 && nq.target === open && nq.progress === 0 && nq.reward === rules.closeQuestTiles, `seed ${seed}: nova missão de fechar inconsistente`);
         }
         hist.set(nq.id, { quest: nq, sizes: [size], createdAtMove: log.moves.length });
       } else {
-        assert(nq.target >= 3 && nq.progress === 0 && nq.reward === rules.countQuestTiles && (nq.kind === 'perfect' || !!nq.syn), `seed ${seed}: nova missão de contagem inconsistente`);
+        assert(nq.target >= 3 && nq.target === cur.quest!.delta + grow && nq.progress === 0 && nq.reward === rules.countQuestTiles && (nq.kind === 'perfect' || !!nq.syn), `seed ${seed}: nova missão de contagem inconsistente`);
         questBase.set(nq.id, nq.kind === 'perfect' ? oraclePerfects : oracleSyn[nq.syn!]);
         hist.set(nq.id, { quest: nq, sizes: [], createdAtMove: log.moves.length });
       }
@@ -1070,13 +1093,14 @@ const POLICIES: Policy[] = ['greedy', 'quest', 'random', 'worst'];
 const OLD_MODES = MODES.filter((m) => m.id !== 'relevo' && m.id !== 'terra' && m.id !== 'entrepostos');
 type PlayedLog = GameLog & { policy?: string };
 
-// As partidas simuladas, na ordem de sempre: as N dos modos de antes do Relevo, 60 do Relevo e 60 da Terra contínua.
+// As partidas simuladas, na ordem de sempre: as N dos modos de antes do Relevo, 60 do Relevo, 60 da Terra contínua e 42 com as regras de antes da v15.
 // Cada uma depende só do próprio índice (semente, tema, jogador, modo), então dá para reparti-las entre processos (abaixo).
-type Job = { kind: 'antigos' | 'relevo' | 'terra'; g: number };
+type Job = { kind: 'antigos' | 'relevo' | 'terra' | 'antes'; g: number };
 const JOBS: Job[] = [
   ...Array.from({ length: N_GAMES }, (_, g): Job => ({ kind: 'antigos', g })),
   ...Array.from({ length: 60 }, (_, g): Job => ({ kind: 'relevo', g })),
   ...Array.from({ length: 60 }, (_, g): Job => ({ kind: 'terra', g })),
+  ...Array.from({ length: 42 }, (_, g): Job => ({ kind: 'antes', g })),
 ];
 
 function playOld(g: number): PlayedLog {
@@ -1117,6 +1141,21 @@ function playTerra(g: number): PlayedLog {
   const lg = simulate(seed, themeIdx, g < 20, policy, terra, g % 3 === 1 ? [...SPECIAL_KINDS] : []);
   (lg as GameLog & { policy?: string }).policy = policy;
   inc('modo_terra');
+  return lg;
+}
+// Botões das regras v15 (docs/propostas/regras/PLANO.md): ligados, valem em todas as partidas acima (missão de perfeitos de 3+ vizinhas,
+// prêmio da missão pelo que pede, missões que crescem, construções que produzem). Estas partidas os DESLIGAM todos de uma vez sobre o
+// Clássico, para o outro ramo de cada um (a regra de antes) continuar coberto. Todos os temas e as 4 políticas; as 10 primeiras conferem
+// o resto a cada jogada.
+function playBefore(g: number): PlayedLog {
+  const knobs: Partial<Rules> = { perfectQuestMin: 0, questTilesPer: 0, questGrowth: 0, synergyTilesEvery: 0 };
+  const themeIdx = g % THEMES.length;
+  const policy = POLICIES[Math.floor(g / THEMES.length) % POLICIES.length];
+  const seed = 900000 + g * 7919;
+  seedMathRandom(seed ^ 0xabcdef);
+  const lg = simulate(seed, themeIdx, g < 10, policy, MODES[0], [], knobs);
+  (lg as GameLog & { policy?: string }).policy = policy;
+  inc('regras_de_antes');
   return lg;
 }
 
@@ -1186,7 +1225,7 @@ function runPart(i: number, n: number): Part {
   const out: [number, Light][] = [];
   for (let k = i; k < JOBS.length; k += n) {
     const { kind, g } = JOBS[k];
-    const log = kind === 'antigos' ? playOld(g) : kind === 'relevo' ? playRelevo(g) : playTerra(g);
+    const log = kind === 'antigos' ? playOld(g) : kind === 'relevo' ? playRelevo(g) : kind === 'terra' ? playTerra(g) : playBefore(g);
     checkReplay(log);
     // As 120 primeiras partidas, como sempre.
     if (k < 120) checkContinuation(log);
@@ -1246,6 +1285,7 @@ if (LOGIC_JOBS === 1) {
   for (const [, l] of all.sort((a, b) => a[0] - b[0])) logs.push(l);
 }
 assert((counters.terra_fechamentos ?? 0) > 40 && (counters.terra_pecas_de_volta ?? 0) > 40 && (counters.terra_pontos_umidade ?? 0) > 500, `terra: pouca cobertura (${counters.terra_fechamentos} fechamentos, ${counters.terra_pecas_de_volta} peças de volta, ${counters.terra_pontos_umidade} pontos de umidade)`);
+assert((counters.regras_de_antes ?? 0) === 42 && (counters.pecas_das_construcoes ?? 0) > 20 && (counters.missoes_crescidas ?? 0) > 20, `botões do plano: pouca cobertura (${counters.regras_de_antes} partidas de antes, ${counters.pecas_das_construcoes} peças de construção, ${counters.missoes_crescidas} missões crescidas)`);
 // Partida rápida: a pilha de 30 nunca cresce, então colocadas + descartadas ≤ 30 em toda partida.
 {
   const quick = logs.filter((l) => l.mode === 'rapida');
