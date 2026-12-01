@@ -3661,7 +3661,8 @@ export class World {
   private projV = new THREE.Vector3();
   project(x: number, y: number, z: number) {
     const v = this.projV.set(x, y, z).project(this.camera);
-    return { x: (v.x * 0.5 + 0.5) * this.size.x, y: (-v.y * 0.5 + 0.5) * this.size.y, visible: v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 };
+    // `behind`: o ponto está atrás da câmera (x e y saem espelhados).
+    return { x: (v.x * 0.5 + 0.5) * this.size.x, y: (-v.y * 0.5 + 0.5) * this.size.y, visible: v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2, behind: v.z > 1 };
   }
 
   /** Posição da i-ésima instância dos kits cuja chave começa com `prefix` (`gate`, `egg:`, `fauna:`...), ou null (capturas). */

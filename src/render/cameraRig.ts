@@ -66,7 +66,11 @@ export class CameraRig {
     camera.lookAt(this.target);
   }
 
+  /** Conta os gestos de quem joga (pan, zoom, giro, inclinação): a câmera que acompanha a ilha dá trégua depois de cada um. */
+  manual = 0;
+
   panWorld(dx: number, dz: number, immediate = false) {
+    this.manual++;
     this.goal.x += dx;
     this.goal.z += dz;
     this.clamp();
@@ -82,15 +86,18 @@ export class CameraRig {
   }
 
   zoom(factor: number) {
+    this.manual++;
     this.goalDist = THREE.MathUtils.clamp(this.goalDist * factor, this.minDist, this.maxDist);
   }
 
   rotate(d: number) {
+    this.manual++;
     this.goalYaw += d;
   }
 
   /** Inclina (positivo sobe para a vista de mapa). O ajuste fica preso à faixa em toda distância. */
   incline(d: number) {
+    this.manual++;
     this.goalTilt = this.clampTilt(this.goalTilt + d);
   }
 

@@ -158,7 +158,7 @@ for (const c of cases) {
     if (c.bench && !(await page.evaluate(() => !!window.__bench && !!document.querySelector('.bench table')))) problems.push('o painel do ?bench não apareceu');
     // O cabeçalho do ?bench (placa, navegador, tela, medidor de GPU, nível do Auto) precisa vir junto, para a tabela colada dizer onde foi medida.
     if (c.bench && !(await page.evaluate(() => (window.__bench?.info?.length ?? 0) >= 5 && document.querySelectorAll('.bench li').length >= 5))) problems.push('o cabeçalho do ?bench (placa, tela, medidor de GPU) não apareceu');
-    if (c.mode && !(await page.evaluate((m) => document.getElementById('era')?.textContent?.includes(m) ?? false, c.mode))) problems.push(`o modo na tela não é ${c.mode}`);
+    if (c.mode && !(await page.evaluate((m) => document.getElementById('era')?.dataset.mode?.includes(m) ?? false, c.mode))) problems.push(`o modo na tela não é ${c.mode}`);
     if (c.theme && (await page.locator('#theme-name').textContent())?.trim() !== c.theme) problems.push(`o tema na tela não é ${c.theme}`);
     if (c.freightDialog && !(await page.locator('button[data-act="freight"]').first().isVisible())) problems.push('o diálogo de frete não apareceu');
     if (c.vbuf) {
