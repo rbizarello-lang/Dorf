@@ -1,6 +1,7 @@
 import type { BlessingId } from '../core/blessings';
 import type { Rules } from '../core/board';
 import type { DayPhase, EggSpec } from '../core/eggs';
+import type { ModeloId } from '../render/kits/modelos.data';
 
 // Esquema de tema. Um tema é só dado: paleta, nomes e a escolha de "kits"
 // (formas de árvore, casa, plantação, animal, barco, estrada e veículo).
@@ -195,8 +196,12 @@ export interface CropKind {
  */
 export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffalo' | 'llama' | 'camel' | 'deer' | 'rover' | 'duck' | 'ibis' | 'crocodile' | 'ox' | 'heron' | 'zebu' | 'rhea' | 'maned' | 'anteater' | 'reindeer' | 'moose' | 'fox';
 
+/** Modelo pronto do piloto (`?modelos`, `render/kits/modelos.ts`) no lugar de um kit desenhado em código. */
+export type ModeloKit = `modelo:${ModeloId}`;
 /** Peças de chão do prado (`Theme.groundKits`). */
-export type GroundKit = 'cupinzeiro';
+export type GroundKit = 'cupinzeiro' | ModeloKit;
+/** Kits de um só desenho por tema que um modelo pronto pode substituir (`Theme.models`). */
+export type ModelSlot = 'boat' | 'moored' | 'barn' | 'well' | 'silo';
 /** Bandos de pássaros do céu (`Theme.skyBirds`). */
 export type SkyBirdKit = 'arara';
 
@@ -205,7 +210,7 @@ export type FaunaWhere = 'prado' | 'floresta' | 'campo' | 'margem' | 'agua';
 
 /** Uma espécie extra do tema (além de `animals`, que fica como o bicho de pasto da vila e das cercas). */
 export interface FaunaSpec {
-  kind: AnimalKind;
+  kind: AnimalKind | ModeloKit;
   /** Peso no sorteio entre as espécies do tema (a espécie sorteada vira o bicho da peça). */
   weight: number;
   /** Cores do corpo (sorteadas por bicho). */
@@ -410,6 +415,12 @@ export interface Theme {
    * cores [corpo, asa, ponta da asa]; `n` é o tamanho do bando (padrão 5 a 7; araras voam em pares, 2 a 4).
    */
   skyBirds?: { kit: SkyBirdKit; colors: [string, string, string]; n?: [number, number] };
+  /**
+   * Piloto de modelos prontos (`?modelos`): troca o kit de cada lugar por um modelo convertido de um acervo CC0
+   * (`render/kits/modelos.ts`). `primary` pinta as partes de cor primária do modelo; sem ela, pinta-as a cor da instância.
+   * Nenhum tema o preenche por conta própria: quem o faz é `applyModelos` (`themes/modelos.ts`), só com a chave ligada.
+   */
+  models?: Partial<Record<ModelSlot, { id: ModeloId; primary?: string }>>;
   /**
    * Degraus nas parcelas de plantação: cada parcela vira 2 ou 3 patamares concêntricos baixos, com mureta, e as plantas
    * sobem com eles. A borda da peça fica na altura 0 (a emenda com a vizinha não muda). `styles` limita às culturas
