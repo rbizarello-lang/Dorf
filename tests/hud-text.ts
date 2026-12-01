@@ -2,6 +2,7 @@
 // última peça, a etiqueta do fantasma e a seta de borda da sugestão que ficou fora da janela. E a opção e
 // a trégua da câmera que acompanha a ilha (src/ui/follow.ts) e a fila dos avisos (src/ui/toasts.ts).
 // E o texto de cada dica (src/ui/tipText.ts) e o lugar da dica ancorada num cartão (`tipSpot`).
+// E os segredos do Almanaque (src/ui/secrets.ts): a pista do que falta, a lista e a conta por tema.
 import { DEFAULT_RULES } from '../src/core/board';
 import { THEMES } from '../src/themes/themes';
 import { tipText } from '../src/ui/tipText';
@@ -11,6 +12,8 @@ import { DAILY_KEEP, addDays, cleanDaily, dailyCalendar, dayStreak, isDay, noteD
 import { MODE_TIPS, TIP_IDS, TIP_META, modeTip, tipSpot } from '../src/ui/tutorial';
 import type { Quest } from '../src/core/board';
 import { FOLLOW_TRUCE_MS, followNow, followWanted } from '../src/ui/follow';
+import { cleanSecrets, secretCount, secretHint, secretKey, secretRows, validSecret } from '../src/ui/secrets';
+import type { EggSpec } from '../src/core/eggs';
 import { RUSH, ToastQueue, toastMs } from '../src/ui/toasts';
 import { edgeArrow, foldParts, lastPieceNote, nearestQuest, peekLines, questLeft, questMarker, questShort } from '../src/ui/questText';
 
@@ -263,6 +266,42 @@ ok(guideWanted(null, false, true) && !guideWanted('1', false, true) && !guideWan
   for (let i = 0; i < DAILY_KEEP + 30; i++) many[addDays(20261130, -i)] = i;
   const kept = cleanDaily(JSON.stringify(many));
   ok(Object.keys(kept).length === DAILY_KEEP && kept[20261130] === 0 && kept[addDays(20261130, -DAILY_KEEP)] === undefined, 'guarda no máximo os dias mais recentes');
+}
+
+// Segredos no Almanaque (J5.1): a pista sai dos gatilhos, uma frase e sem números; o achado mostra o nome e o contexto.
+{
+  const names = ['Prado', 'Mata', 'Roça', 'Aldeia', 'Rio', 'Trilho'];
+  const egg = (when: EggSpec['when'], extra: Partial<EggSpec> = {}): EggSpec => ({ id: 'x', name: 'Nome', when, effect: [], ...extra });
+  const hint = (when: EggSpec['when'], extra: Partial<EggSpec> = {}) => secretHint(egg(when, extra), names);
+  ok(hint([{ kind: 'grupo', terrain: 1, min: 8 }]) === 'Junte muitas peças de Mata num grupo só.', 'grupo: o terreno pelo nome do tema, sem o tamanho');
+  ok(hint([{ kind: 'bordas', terrain: 0, min: 6 }, { kind: 'sorte', chance: 0.4 }]) === 'Tem a ver com uma peça quase toda de Prado, com um pouco de sorte.', 'peça quase toda de um terreno, e a sorte no fim');
+  ok(hint([{ kind: 'bordas', terrain: 2, min: 3 }, { kind: 'bordas', terrain: 4, min: 1 }]) === 'Tem a ver com uma peça em que Roça e Rio se encontram.', 'dois terrenos na mesma peça');
+  ok(hint([{ kind: 'bordas', terrain: 5, min: 2, max: 2 }, { kind: 'grupo', terrain: 5, min: 5 }]) === 'Junte muitas peças de Trilho num grupo só.', 'grupo vence a forma da peça');
+  ok(hint([{ kind: 'degrau', terrain: 2 }]) === 'Acontece onde Roça encontra Roça em outra altura do terreno.', 'degrau');
+  ok(hint([{ kind: 'pecas', n: 38 }]) === 'Chega com o tempo: é só levar a partida adiante.' && hint([{ kind: 'pecas', n: 100 }]) === 'Só chega numa partida bem comprida.' && hint([{ kind: 'pecas', n: 1000 }]) === 'Só chega numa partida que parece não ter fim.' && hint([{ kind: 'sorte', chance: 0.1 }]) === 'É questão de sorte: pode vir com qualquer peça.', 'só a contagem de peças (pelo tamanho da espera, sem o número), ou só a sorte');
+  ok(hint([{ kind: 'hora', from: 11.75, to: 12.25 }]) === 'Só acontece por volta do meio-dia.' && hint([{ kind: 'hora', from: 22, to: 2 }, { kind: 'pecas', n: 30, min: true }]) === 'Só acontece tarde da noite, com a partida já adiantada.', 'hora: a parte do dia, inclusive atravessando a meia-noite');
+  ok(hint([{ kind: 'data' }], { holidays: [{ month: 6, day: 13, until: { month: 6, day: 29 } }] }) === 'Só acontece em junho.' && hint([{ kind: 'data' }], { holidays: [{ month: 4, day: 27 }, { month: 12, day: 5 }] }) === 'Só acontece em certos dias do ano.', 'data: o mês quando é um só');
+  ok(hint([{ kind: 'hora', from: 19, to: 23 }, { kind: 'data' }], { holidays: [{ month: 2, day: 1 }] }) === 'Só acontece à noite, em fevereiro.', 'hora e data juntas');
+  ok(hint([{ kind: 'pecas', n: 5 }], { hint: 'Pista do tema.' }) === 'Pista do tema.' && hint([]) === 'Ninguém sabe ainda como acontece.', 'a pista escrita no tema vence, e ovo sem gatilho não quebra');
+  // Todo segredo de todo tema: uma frase só, sem número, sem entregar o nome nem o aviso.
+  let n = 0;
+  for (const th of THEMES) {
+    for (const e of th.eggs ?? []) {
+      n++;
+      const h = secretHint(e, th.terrainNames);
+      ok(h.length >= 12 && h.length <= 110 && !/\d/.test(h) && h.endsWith('.') && (h.match(/[.!?]/g) ?? []).length === 1, `${th.id}/${e.id}: a pista é uma frase curta sem números ("${h}")`);
+      ok(!h.toLowerCase().includes(e.name.toLowerCase()), `${th.id}/${e.id}: a pista não diz o nome`);
+    }
+  }
+  ok(n >= 15, 'os temas têm segredos para conferir');
+  const eggs = [egg([{ kind: 'pecas', n: 3 }], { id: 'a', name: 'Alfa', note: 'aviso', lore: 'contexto' }), egg([{ kind: 'grupo', terrain: 3, min: 9 }], { id: 'b', name: 'Beta', note: 'aviso b' }), egg([{ kind: 'data' }], { id: 'c', name: 'Gama' })];
+  const found = new Set([secretKey('t', 'a'), secretKey('t', 'b'), secretKey('outro', 'c')]);
+  const rows = secretRows('t', eggs, found, names);
+  ok(rows.map((r) => r.name).join() === 'Alfa,Beta,?' && rows[0].text === 'contexto' && rows[1].text === 'aviso b' && rows[2].text === 'Só acontece em certos dias do ano.' && !rows[2].found, 'achado: nome e contexto (ou o aviso); o que falta: "?" e a pista, na ordem do tema');
+  ok(same(secretCount('t', eggs, found), { got: 2, total: 3 }) && same(secretCount('outro', eggs, found), { got: 1, total: 3 }) && same(secretCount('t', undefined, found), { got: 0, total: 0 }), 'a conta é por tema');
+  const kept = cleanSecrets(JSON.stringify(['egito:esfinge', 'Egito:Esfinge', 'sem-dois-pontos', 7, 'a:b', 'a:' + 'x'.repeat(60)]));
+  ok([...kept].join() === 'egito:esfinge,a:b' && validSecret('egito:esfinge') && !validSecret('egito'), 'leitura do guardado: só "tema:ovo" no formato');
+  ok(cleanSecrets('{x').size === 0 && cleanSecrets(null).size === 0 && cleanSecrets('{"a":1}').size === 0, 'guardado estragado: lista vazia, sem lançar');
 }
 
 if (fails) {

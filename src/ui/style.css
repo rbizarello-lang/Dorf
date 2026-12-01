@@ -1293,7 +1293,7 @@ body.capture .over-chip {
   margin: 8px 0 4px;
 }
 
-/* Seis abas (a "Dicas" entrou na J3.3) cabem numa linha só no tamanho de texto padrão. */
+/* As abas da ajuda e as do Almanaque cabem numa linha só no tamanho de texto padrão. */
 .tabs button {
   padding: 7px 11px;
   border: 0;
@@ -1447,18 +1447,63 @@ body.capture .over-chip {
 }
 
 .almanac-secrets {
+  font-size: 14px;
+}
+
+/* Um tema por bloco que abre e fecha: o da partida vem aberto. */
+.almanac-secrets > details {
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.almanac-secrets summary {
+  cursor: pointer;
+}
+
+.almanac-secrets .almanac-specials {
+  margin-top: 2px;
+}
+
+/* Segredo que falta (J5.1): o "?" no lugar do nome e a pista em itálico. */
+.almanac-secrets .locked {
+  font-style: italic;
+}
+.almanac-secrets .locked b {
+  font-style: normal;
+  display: inline-block;
+  min-width: 1.1em;
+}
+
+/* Botão dentro do texto ("ver no mapa"): sublinhado, sem caixa. */
+.sheet button.inline {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* Aba "Recordes" (J4.6): um bloco por modo, com o recorde e as marcas em linhas próprias. */
+.almanac-records {
   list-style: none;
   margin: 0;
   padding: 0;
   font-size: 14px;
 }
-
-.almanac-secrets > li {
-  margin: 0 0 8px;
+.almanac-records > li {
+  display: grid;
+  gap: 1px;
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
 }
-
-.almanac-secrets .almanac-specials {
-  margin-top: 2px;
+.almanac-records small {
+  color: var(--soft);
+}
+.almanac-records .muted {
+  font-size: 13px;
 }
 
 .almanac-specials .locked,

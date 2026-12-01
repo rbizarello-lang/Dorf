@@ -2937,6 +2937,8 @@ export class World {
   private eggKits = new Map<number, NonNullable<BuildOpts['eggs']>>();
   /** Ovos de uma jogada ao vivo, esperando a peça assentar para dispararem. */
   private eggPending = new Map<number, EggSpec[]>();
+  /** Onde cada ovo de peça apareceu nesta partida (a última peça que o disparou): o "ver no mapa" do Almanaque. */
+  private eggAt = new Map<string, number>();
   /** Um ovo disparou numa jogada ao vivo (ou pelo relógio): o jogo mostra o aviso e toca os sons. */
   onEgg?: (egg: EggSpec, sounds: ('sinos' | 'brilho' | 'coro')[], announce: boolean) => void;
   /** Tom de céu de um ovo: `k` vai ao `target` aos poucos; `left` > 0 conta os segundos até soltar. */
@@ -2947,6 +2949,15 @@ export class World {
     this.eggs = null;
     this.eggKits.clear();
     this.eggPending.clear();
+    this.eggAt.clear();
+  }
+
+  /** A casa em que o ovo apareceu nesta partida, ou null (ovo de relógio, ou ainda não aconteceu). */
+  eggSpot(id: string): { q: number; r: number } | null {
+    const key = this.eggAt.get(id);
+    if (key === undefined) return null;
+    const [q, r] = unkey(key);
+    return { q, r };
   }
 
   private eggClear() {
@@ -2969,10 +2980,12 @@ export class World {
       tr.reset();
       this.eggKits.clear();
       this.eggPending.clear();
+      this.eggAt.clear();
     }
     while (tr.count < Math.min(upto, list.length)) {
       const p = list[tr.count];
       for (const h of tr.add({ q: p.q, r: p.r, index: p.index, edges: p.edges, seed: p.def.seed })) {
+        this.eggAt.set(h.egg.id, p.key);
         for (const x of h.egg.effect) {
           if (x.kind !== 'kit') continue;
           const kits = this.eggKits.get(p.key) ?? [];

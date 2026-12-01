@@ -539,12 +539,13 @@ export class Hud {
     $('crest').innerHTML = svg;
   }
 
-  openThemeMenu(current: Theme, onPick: (t: Theme) => void, house?: HouseMenu) {
+  /** `note(t)`: um trecho curto ao lado da época de cada tema (os segredos achados); vazio = nada. */
+  openThemeMenu(current: Theme, onPick: (t: Theme) => void, house?: HouseMenu, note?: (t: Theme) => string) {
     this.closeMenu();
     const opt = (t: Theme) => `<button class="theme-opt" type="button" data-id="${t.id}" aria-current="${t.id === current.id}" title="${esc(t.tagline)}">
         <span class="swatch">${t.terrainColors.slice(0, 5).map((c) => `<i style="background:${c}"></i>`).join('')}</span>
         <strong>${esc(t.name)}</strong>
-        <span>${esc(t.era)}</span>
+        <span>${esc(t.era)}${note?.(t) ? ` · ${esc(note(t))}` : ''}</span>
         ${t.ruleNote ? `<em>${esc(t.ruleNote)}</em>` : ''}
       </button>`;
     this.themeMenu.innerHTML =
@@ -563,7 +564,7 @@ export class Hud {
           else (banner as Record<string, string>)[k] = v;
           house.onChange(color, banner);
           const top = this.themeMenu.scrollTop;
-          this.openThemeMenu(current, onPick, { ...house, color, banner });
+          this.openThemeMenu(current, onPick, { ...house, color, banner }, note);
           this.themeMenu.scrollTop = top;
         }),
       );

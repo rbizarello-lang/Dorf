@@ -58,7 +58,7 @@ O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Re
 
 **Peças especiais:** liberadas jogando, valem para as partidas seguintes e entram duas vezes em cada uma (menos no Desafio do dia, que é igual para todos). A **Estação** (8 missões cumpridas no total) vale +12 por peça com trilho a até 2 casas e +2 peças; o **Moinho d'água** (30 interações) vale +20 por vizinha com plantação e +1 peça; o **Farol** (6 sítios descobertos) vale +10 por peça com rio a até 2 casas e mostra as próximas peças por 5 jogadas. O fim da partida mostra quanto falta para a próxima.
 
-**Almanaque:** a aba Almanaque da ajuda (`H`, a tecla `I`, ou o botão no fim da partida) soma tudo o que já se fez entre as partidas: peças, missões, interações, sítios por tipo, peças especiais (liberadas e quanto falta para as outras) e, por tema, partidas, maior era, maravilha e recorde.
+**Almanaque:** a tecla `I`, o menu ⋯, o botão "Almanaque" da ajuda ou o do fim da partida abrem o que já se fez entre as partidas, em cinco abas. **Paisagens** soma peças, missões e interações e diz, por tema, partidas, maior era, maravilha e recorde. **Caderno** traz as peças especiais (liberadas e quanto falta para as outras), os monumentos e os sítios por tipo. **Segredos** lista os segredos de cada paisagem: o achado com o contexto, e o que falta como "?" com uma pista de uma frase; o segredo que está no mapa da partida aberta tem "ver no mapa", que leva a câmera até ele. **Recordes** mostra, por modo, o recorde em cada paisagem, as marcas pessoais e os dias do Desafio do dia. **Cópia** exporta e importa o progresso. O menu de temas diz quantos segredos de cada paisagem já foram achados ("2 de 5 segredos").
 
 **Bônus de cada tema:** cada época tem uma regra curta, como a Dádiva do Nilo (borda de rio encaixada vale +5) no Egito ou os Moinhos de pôlder (+5 por moinho) na Holanda. Aparece no menu de temas.
 
@@ -116,7 +116,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Som: música e efeitos, só efeitos, mudo | botão Som (cada clique alterna) | botão ♫ |
 | Onde encaixa: as 3 melhores casas da peça, com os pontos e o giro; a câmera desliza o mínimo para as três ficarem à vista, e a que sair da janela depois vira uma seta na borda (clicar leva até ela) | `O` ou botão "Onde encaixa" (a ajuda já usa `H` e `?`); some ao girar ou colocar | botão no menu ⋯ |
 | Minimapa | `M` abre ou fecha; clique leva a câmera | o mesmo; começa fechado (também no computador, com a interface mínima) |
-| Almanaque | `I`, ou a aba Almanaque da ajuda | menu ⋯ |
+| Almanaque | `I`, ou o botão "Almanaque" da ajuda | menu ⋯ |
 | Missões | cartão no canto com a missão mais perto de terminar ("Mata 5/7") e quantas mais há: abre a lista; clicar numa missão leva a câmera até ela. O estandarte no mapa mostra o progresso | o mesmo |
 | Interface mínima (ligada por padrão) | Aa, "Interface mínima": esconde o brasão do placar, começa com o minimapa fechado e apaga a faixa de dicas depois da 1ª jogada | o mesmo |
 | Câmera que acompanha a ilha (ligada por padrão) | Aa, "Câmera acompanha a ilha": depois de cada jogada a câmera desliza o mínimo para a peça e as casas vazias em volta ficarem à vista, sem mudar o zoom; espera 6 s depois de você mexer na câmera | o mesmo |
@@ -134,7 +134,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 
 - **Instalar:** na versão publicada (https), o Chrome e o Edge mostram "Instalar" na barra de endereço, e no celular o menu oferece "Adicionar à tela inicial". Depois da primeira visita o jogo abre também sem internet (um service worker guarda a página; com rede, ele sempre busca a versão mais nova primeiro). O build gera `manifest.webmanifest`, os ícones e `sw.js` ao lado do `index.html`, então publique a pasta `dist/` inteira. Aberto de um arquivo avulso ou em outra página, o jogo funciona igual, só sem a instalação.
 - **Não perder nada:** depois da primeira partida acabada, o jogo pede ao navegador armazenamento persistente (para o progresso não ser apagado quando faltar espaço).
-- **Exportar e importar:** no Almanaque (ajuda, aba "Almanaque"), "Exportar progresso" baixa `retalhos-AAAA-MM-DD.json` com a partida salva, o progresso e as preferências; "Importar progresso" lê esse arquivo em outro aparelho ou navegador, confere tudo campo a campo, pede confirmação e recarrega. Arquivo com qualquer dado inválido é recusado sem gravar nada.
+- **Exportar e importar:** no Almanaque (tecla `I`, aba "Cópia"), "Exportar progresso" baixa `retalhos-AAAA-MM-DD.json` com a partida salva, o progresso e as preferências; "Importar progresso" lê esse arquivo em outro aparelho ou navegador, confere tudo campo a campo, pede confirmação e recarrega. Arquivo com qualquer dado inválido é recusado sem gravar nada.
 
 ## Foto e vídeo
 

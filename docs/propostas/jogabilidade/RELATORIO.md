@@ -105,7 +105,35 @@ Conferido no navegador por software. Marcas: três partidas rápidas seguidas, j
 
 O plano pedia que o carimbo do sítio dissesse o que é e o que rende ao passar o mouse. Conferi antes de escrever código: com o mouse no carimbo, longe da ilha, a etiqueta já diz "◆ Tesouro: +2 peças" (ou "◉ Mirante: +20 pontos · próximas peças à vista por 10 jogadas"). O item saiu do plano sem mudança no jogo. O que continua valendo é o achado passado à frente visual: sobre o mar o carimbo é um traço cinza, difícil de notar antes de o mouse chegar nele.
 
+## Rodada 6: J4.6 e J5.1
+
+Saiu da `main` com o #137 (a seção "Segredos das paisagens") e o #147 já dentro.
+
+![Rodada 6: a aba Segredos com a pista do que falta e "ver no mapa", a aba Recordes por modo e a conta de segredos no menu de temas](j6.jpg)
+
+**J4.6, Almanaque com abas.** O Almanaque deixou de ser uma aba da ajuda e virou um diálogo próprio, com cinco abas: Paisagens, Caderno, Segredos, Recordes e Cópia. A tecla `I`, o menu ⋯ e o botão do fim da partida abrem direto nele; a ajuda ficou com cinco abas e um botão "Almanaque".
+
+O que saiu diferente do plano:
+
+- **A aba "Caderno" já existe, com o que o jogo já libera** (peças especiais, monumentos e os sítios por tipo). O plano a reservava para os marcos da J4.1; deixá-la vazia até lá seria uma aba sem nada. Os marcos entram nela na rodada 7.
+- **A aba "Recordes" mostra mais do que o recorde.** Por modo: o recorde em cada paisagem (o Almanaque só dizia o maior do tema, sem dizer o modo), as marcas pessoais da J4.2 e, embaixo, os dias seguidos e o calendário do Desafio do dia (J4.3), que só apareciam no placar final. Rio e estrada ficam fora das marcas listadas, e o número de peças fica fora na pilha fixa, como no placar final.
+- **A aba se chama "Cópia"**, não "Cópia de segurança": com o nome comprido as cinco abas não cabiam numa linha.
+- O recorde por tema passou a ser lido por `parseBest`, como o placar da partida já fazia: um valor guardado sem semente não conta mais (nenhuma versão do jogo gravou um assim).
+
+**J5.1, pista e "ver no mapa".**
+
+- **A pista sai dos gatilhos do ovo**, não de um texto por segredo: "Junte muitas peças de Tulipas num grupo só.", "Só acontece tarde da noite, com a partida já adiantada.", "Tem a ver com uma peça em que Fiorde e Aldeia se encontram, com um pouco de sorte.". Assim todo tema tem pista sem tocar no arquivo dele (a Holanda segue com o Astra), e o segredo que outro PR trouxer já nasce com a sua. O tema pode escrever a própria (`EggSpec.hint`); nenhum escreve ainda. O teste confere a pista de todo ovo de todo tema: uma frase, sem número e sem o nome do segredo.
+- **Dois segredos do mesmo tema podem ter a mesma pista** (os dois de dezembro do Inverno). Os de contagem de peças se distinguem pelo tamanho da espera ("com o tempo", "numa partida bem comprida", "que parece não ter fim"), sem dizer o número.
+- **O nome do terreno fica como o tema o escreve** ("Nilo", "Campo da cheia"). Em minúsculas, "Nilo" virava "nilo".
+- **"Ver no mapa" vale para o segredo que pôs algo numa peça desta partida** (`World.eggSpot`). Segredo de relógio (hora, data) não tem lugar no mapa e não ganha o botão. O clique fecha o Almanaque, leva a câmera e conta como gesto, para a câmera que acompanha dar a trégua.
+- **O tema da partida vem primeiro e aberto; os outros ficam fechados, só com a conta ("1 de 6"), e abrem com um clique.** Com os cinco temas abertos a aba voltava a ser uma lista comprida. O menu de temas diz "2 de 5 segredos" ao lado da época de cada tema que tem segredos.
+
+Limites conhecidos:
+
+- A pista de grupo não diz o tamanho, então dois segredos de grupo do mesmo terreno teriam a mesma pista (hoje não há).
+- "Ver no mapa" aponta a última peça em que o segredo apareceu; um segredo que se repete na partida (os de sorte) mostra só a mais recente.
+- A partida de teste (`?auto`, `?demo`) não anota segredos, como antes: lá o Almanaque mostra as pistas mesmo com o kit no mapa.
+
 ## O que falta e do que depende
 
-- **Rodada 6 (J4.6 Almanaque com abas e J5.1 pista e "ver no mapa"):** espera o merge do #137, que cria a seção "Segredos das paisagens" no Almanaque. Fazer as abas antes dele daria conflito no mesmo trecho do `main.ts`.
-- **Rodada 7 (J4.1 caderno de campo e J5.2 descoberta causada, tema a tema):** vem depois da 6, porque o caderno mora numa aba do Almanaque e os segredos novos usam a pista da J5.1.
+- **Rodada 7 (J4.1 caderno de campo e J5.2 descoberta causada, tema a tema):** o caderno entra na aba "Caderno" do Almanaque e os segredos novos usam a pista da J5.1. A Holanda fica com o Astra.

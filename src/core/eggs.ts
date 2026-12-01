@@ -82,6 +82,8 @@ export interface EggSpec {
   note?: string;
   /** Contexto mostrado no Almanaque depois de encontrado (de onde vem o costume ou a lenda). Omitir = vale a `note`. */
   lore?: string;
+  /** Pista mostrada no Almanaque enquanto o ovo não foi achado: uma frase, sem números. Omitir = a pista sai dos gatilhos (`secretHint`, `src/ui/secrets.ts`). */
+  hint?: string;
   /** Todos os gatilhos precisam valer (E). Gatilhos de relógio não se misturam com `kit`. */
   when: EggTrigger[];
   /** Datas do gatilho `data`. */
