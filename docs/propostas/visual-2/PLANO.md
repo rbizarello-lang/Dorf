@@ -18,6 +18,22 @@ Os cinco achados, em ordem de valor:
 
 **O que decidir primeiro:** o PR #141 (relevo suave) entrou na `main` em 30/11 (`181b214`). Falta revisar os três em rascunho: #143 (D56), #144 (D57) e #146 (este plano e a nitidez). Quase todo o resto do plano parte deles.
 
+## Diretriz de 01/12: detalhes vivos primeiro
+
+O Roger pediu, em 01/12, que os detalhes sejam privilegiados: enfeites e movimento de pessoas, barcos, trens e animais enriquecem a experiência. Isso muda a ordem do plano. Depois da onda 1 (imagem limpa), a **onda V** abaixo passa na frente das ondas 3 a 5, e cada onda seguinte só fecha com um detalhe vivo junto.
+
+O que o jogo já tem (`life.ts`): barcos, carroças e trens nas rotas, animais de pasto e a fauna do tema, cardumes, pescadores no cais, pássaros, moinhos, trabalhadores nas construções e carregadores nas estradas. O que falta é gente e enfeite **dentro da vila** e no campo, e mais movimento à vista no zoom de jogo.
+
+| # | O quê | Por quê | Esforço |
+| --- | --- | --- | --- |
+| V.1 | Gente na vila: moradores que andam pelas ruas da própria peça, entre as casas, o poço e a pracinha | Hoje a vila só tem fumaça e janela acesa; ninguém mora nela | médio |
+| V.2 | Enfeites de vila por tema: varal, bancas, barris, lenha, canteiro e cerca de quintal | A vila plana do relevo suave ficou vazia; junta com o item 3.1 | médio |
+| V.3 | Mais movimento à vista: medir quantos barcos, carroças e trens aparecem com 45 peças no zoom de jogo e subir o piso | Rota curta quase nunca tem veículo | baixo |
+| V.4 | Campo e pasto vivos: lavrador e espantalho na lavoura, rebanho que pasta junto, pastor | A lavoura e o prado são os terrenos mais parados | médio |
+| V.5 | Beira d'água: lavadeiras, patos e garças na margem, roda-d'água girando | O rio é onde o olho já vai | baixo a médio |
+
+Regras para o detalhe não virar ruído: cada um em pool instanciado (um draw call por kit, onde aparece), de perto inteiro e de longe só o movimento ou nada (a mesma faixa de distância das plantas finas), cores do tema, e o orçamento de sempre (no máximo cerca de 10% de triângulos e draw calls a mais, medido com 300 peças). Tudo pelo `dt` do mundo, para sair igual na foto e no vídeo.
+
 ## Diagnóstico
 
 ### 1. Nitidez: a Alta perde para a Média
