@@ -69,7 +69,7 @@ export const holanda: Theme = {
   barn: { style: 'schuur', colors: ['#302a26', '#b3583d', '#e2c89d'] },
   tulipFields: true,
   crops: [
-    { style: 'tulip', weight: 1, colors: ['#a92b42', '#e7c574', '#d77c91', '#ece0c7', '#b53c53', '#e2ac97'], soil: '#6b5a3e' },
+    { style: 'tulip', weight: 1, colors: ['#cc3027', '#e7bc55', '#dc6c95', '#efe1bd', '#b3274f', '#e68755'], soil: '#6b5a3e' },
   ],
   grass: ['#6f9a42', '#7da64e', '#86ae55'],
   bush: ['#5b8a44', '#6a9448'],

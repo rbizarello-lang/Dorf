@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { DEFAULT_RULES, type Rules } from '../src/core/board';
 import { Game } from '../src/core/game';
-import { boardHill, handHill, logicLevels } from '../src/core/hills';
+import { boardHill, handHill, logicLevels, softHill } from '../src/core/hills';
 import { modeById, modeRules, type ModeId } from '../src/core/modes';
 import { mulberry32 } from '../src/core/rng';
 import { BODY } from '../src/render/lib';
@@ -42,9 +42,10 @@ for (let seed = 1; seed <= N; seed++) {
         g.rot = m.rot;
         if (!g.place(m.q, m.r)) break;
       }
-      for (const p of g.board.list) {
-        const hand = handHill(p.def, logicLevels(g.board, p.def));
-        const hill = boardHill(g.board, p.q, p.r, p.def, p.rot);
+      // As duas Encostas: a de antes (`?relevo=base`) e o relevo suave (D59, o padrão).
+      for (const p of g.board.list) for (const soft of [false, true]) {
+        const hand = soft ? softHill(g.board, p.def) : handHill(p.def, logicLevels(g.board, p.def));
+        const hill = soft ? softHill(g.board, p.def, p) : boardHill(g.board, p.q, p.r, p.def, p.rot);
         const tile = buildTile(p.def.edges, p.def.seed, theme, { detail: 0.65, hill, hand, houses: [] });
         const surface = tile.hill!;
         // O bloco de pedra de qualquer casa da peça: todos os vértices do triângulo dentro do retângulo da fundação e sobre a borda dele.
@@ -66,7 +67,7 @@ for (let seed = 1; seed <= N; seed++) {
             const u = a * body.w * d.sx * k, v = b * body.d * d.sz * k;
             return [d.x + u * cs + v * sn, d.z - u * sn + v * cs];
           };
-          const where = `${theme.id} semente ${seed} ${mode} ${p.q},${p.r} ${d.key}`;
+          const where = `${theme.id} semente ${seed} ${mode}${soft ? ' suave' : ''} ${p.q},${p.r} ${d.key}`;
           const floor = d.y;
           // 1. o chão sob a casa crescida
           let low = Infinity, over = -Infinity;

@@ -31,6 +31,7 @@ export class LiveTile {
     this.groundGeo.setAttribute('position', new THREE.BufferAttribute(build.pos, 3));
     this.groundGeo.setAttribute('color', new THREE.BufferAttribute(build.col, 3));
     this.groundGeo.setAttribute('splat', new THREE.BufferAttribute(build.splat, 4));
+    this.groundGeo.setAttribute('tulipStage', new THREE.BufferAttribute(new Float32Array(build.pos.length / 3).fill(build.tulipStage ?? 0), 1));
     const ground = new THREE.Mesh(this.groundGeo, lib.ground);
     ground.castShadow = shadows;
     ground.receiveShadow = true;

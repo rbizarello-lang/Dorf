@@ -103,7 +103,7 @@ export class PreviewView {
   setFieldPose(def: TileDef | null, pose?: FieldPose) {
     if (def !== this.def) return;
     const last = this.fieldPose;
-    if (last?.x === pose?.x && last?.z === pose?.z && last?.turn === pose?.turn) return;
+    if (last?.x === pose?.x && last?.z === pose?.z && last?.turn === pose?.turn && last?.stage === pose?.stage) return;
     this.fieldPose = pose;
     const a = (pose?.turn ?? 0) * Math.PI / 3, c = Math.cos(a), s = Math.sin(a);
     const x = pose?.x ?? 0, z = pose?.z ?? 0;

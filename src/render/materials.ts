@@ -106,6 +106,8 @@ export const U = {
   lamps: uniform(0),
   /** Halo largo e morno em volta das casas acesas (só o Ultra, à noite): faz as vezes da luz que o SSGI espalhava. */
   halo: uniform(0),
+  /** Luar na borda das casas e das serras (`rimSun`), 0 a 1 com a noite (V10, `LuzSpec.night`). */
+  moonRim: uniform(0),
   /** Estação da partida: 0 primavera, 1 verão, 2 outono, 3 inverno. */
   season: uniform(1),
   /** 1 no inverno: neve nas faces viradas para cima e gelo na beira da água. */
@@ -129,6 +131,8 @@ export const U = {
   land: uniform(0),
   /** Encostas fora do encaixe fluido: o chão lê a normal suave do mapa de alturas (no fluido isso já vale por `land`). */
   hillN: uniform(0),
+  /** Calçamento da vila (`?calcada`, protótipo D58): 0 = terra como sempre, 1 = pedras em fiadas no chão de vila (também na pilha, que é a mesma peça). */
+  pave: uniform(0),
   /** Cor de cada terreno do tema [prado, mata, plantação, vila]: a cor do campo de terreno, para somar só a diferença à cor do vértice. */
   landCol: [uniform(new THREE.Color()), uniform(new THREE.Color()), uniform(new THREE.Color()), uniform(new THREE.Color())],
   /** Modo Relevo: 1 mostra a rocha das encostas íngremes no chão (0 nos outros modos e na pilha) e a cor dela (a rocha do tema). */
@@ -578,6 +582,11 @@ function decoMaterial(o: DecoOpts) {
     // Faces de lado para a câmera e viradas para o sol; o telhado visto de cima fica de fora.
     const rim = float(1).sub(max(dot(normalWorld, v), 0)).pow(2).mul(smoothstep(-0.1, 0.5, dot(normalWorld, U.sunDir)));
     emissive = emissive.add(U.sun.mul(base).mul(rim.mul(o.rimSun)).mul(float(1).sub(U.night)));
+    // Luar (V10): a mesma borda acende em prata à noite, meio na cor da casa, meio num cinza claro, para o telhado escuro
+    // não sumir na mata (Chamonix).
+    // As águas de telhado viradas para a lua ganham um brilho prateado (a parede, de pé, quase não).
+    const moonFace = smoothstep(0.3, 1, dot(normalWorld, U.sunDir)).mul(0.3);
+    emissive = emissive.add(U.sun.mul(base.mul(0.5).add(0.12)).mul(rim.mul(o.rimSun).add(moonFace)).mul(U.moonRim));
   }
   emissive = emissive.add(ERA_GOLD.mul(eraBand(positionWorld, U.time)).mul(2));
   m.emissiveNode = emissive.mul(float(1).sub(U.silhouette));
@@ -743,7 +752,18 @@ export function makeGroundMaterial(land = false) {
   const stroke = texture(brushTex, rot.mul(vec2(0.35, 1.4)));
   const field = vec3(stroke.r.mul(0.36).add(0.82)).mul(mix(vec3(1.07, 0.93, 0.96), vec3(1.06, 1.04, 0.84), stroke.b));
   const pebble = smoothstep(0.7, 0.86, grain);
-  const village = vec3(blot.mul(0.2).add(0.88)).mul(mix(vec3(1), vec3(1.16, 1.12, 1.06), pebble.mul(0.6)));
+  // Calçamento (U.pave): pedras em fiadas desencontradas (~0,07 de lado), cada uma com o seu tom e um rejunte escuro; some ao
+  // longe (cintilaria) e falha em manchas largas (terra batida entre os trechos calçados).
+  const cq = p.mul(vec2(13, 17));
+  const crow = floor(cq.y);
+  const ccol = floor(cq.x.add(crow.mul(0.5)));
+  const cf = vec2(fract(cq.x.add(crow.mul(0.5))), fract(cq.y));
+  const cEdge = min(min(cf.x, float(1).sub(cf.x)).mul(1.3), min(cf.y, float(1).sub(cf.y)));
+  const cStone = smoothstep(0.04, 0.2, cEdge);
+  const cTone = hash(ccol.add(crow.mul(57.3))).sub(0.5).mul(0.22).add(1);
+  const paved = U.pave.mul(smoothstep(0.3, 0.5, blot.add(blot2.mul(0.4)))).mul(smoothstep(18, 8, length(cameraPosition.sub(positionWorld))));
+  const cobble = mix(vec3(0.74, 0.71, 0.67), vec3(1.05, 1.03, 0.99).mul(cTone), cStone);
+  const village = vec3(blot.mul(0.2).add(0.88)).mul(mix(vec3(1), vec3(1.16, 1.12, 1.06), pebble.mul(0.6))).mul(mix(vec3(1), cobble, paved));
   const rest = float(1).sub(sp.x.add(sp.y).add(sp.z).add(sp.w)).max(0);
   const plain = vec3(texture(noiseTex, p.div(3.5)).g.mul(0.2).add(0.9));
   // Endurece os pesos com ruído para a fronteira entre terrenos virar lóbulos: o pincel da
@@ -803,24 +823,36 @@ export function makeGroundMaterial(land = false) {
       const patches = hash(signed(floor(cells.div(5))).mul(61).add(rowSeed).add(71));
       const x = fract(cells).sub(0.5).add(shape.sub(0.5).mul(0.14));
       const y = across.add(tint.sub(0.5).mul(0.13));
-      // As folhas formam a cama do tufo. De perto, a cor aparece sobretudo nas corolas da geometria.
+      const stage = attribute('tulipStage', 'float');
+      const flowering = step(0.5, stage);
+      const mature = step(2.5, stage);
+      const growth = stage.div(3);
       const pixel = max(fwidth(along), fwidth(rows).div(TULIP_ROW_PITCH));
-      const aa = pixel.mul(0.6).clamp(0.025, 0.21);
+      const aa = pixel.mul(0.6).clamp(0.025, 0.19);
       const tuft = (d: N, radius: N | number) => float(1).sub(smoothstep(float(radius).sub(aa), float(radius).add(aa), d));
-      const fullness = mix(0.89, 1.14, patches);
-      const leafDist = length(vec2(x.mul(0.81), y)).add(grain.sub(0.5).mul(0.10));
-      const leaves = tuft(leafDist, fullness.mul(0.47));
-      const bright = tuft(length(vec2(x.add(0.12), y.sub(0.16))), 0.12);
-      const muted = tuft(length(vec2(x.sub(0.14), y.add(0.12))), 0.10);
+      // As quatro fileiras têm terra entre elas, separadas de outro canteiro por um corredor mais largo.
+      const bed = float(1).sub(smoothstep(0.373, 0.450, abs(within)));
+      const furrow = float(1).sub(smoothstep(0.07, 0.46, abs(across))).mul(bed);
+      const fullness = mix(0.90, 1.12, patches);
+      const leafDist = length(vec2(x.mul(0.84), y)).add(grain.sub(0.5).mul(0.08));
+      const leaves = tuft(leafDist, fullness.mul(mix(0.26, 0.43, growth))).mul(bed);
+      const bright = tuft(length(vec2(x.add(0.10), y.sub(0.12))), mix(0.10, 0.20, growth));
+      const muted = tuft(length(vec2(x.sub(0.16), y.add(0.14))), mix(0.07, 0.14, growth));
       const filled = smoothstep(0.05, 0.4, patches).mul(mix(0.72, 1, tint));
-      const soil = U.tulipSoil.mul(mix(0.8, 1.12, fine));
-      const foliage = mix(vec3(0.034, 0.084, 0.019), vec3(0.11, 0.176, 0.041), tint.mul(0.62).add(grain.mul(0.38)));
+      const soil = U.tulipSoil.mul(mix(0.77, 1.12, fine)).mul(mix(1.16, 0.80, furrow));
+      const foliage = mix(vec3(0.033, 0.074, 0.017), vec3(0.105, 0.178, 0.042), tint.mul(0.62).add(grain.mul(0.38)));
       const leafLight = y.mul(0.35).add(0.93).clamp(0.62, 1.08);
-      const vegetation = mix(soil, foliage.mul(leafLight), leaves.mul(0.92));
-      const upClose = mix(vegetation, bloom.mul(0.8), max(bright, muted.mul(0.72)).mul(filled).mul(0.17));
-      const bed = float(1).sub(smoothstep(0.37, 0.49, abs(within)));
-      const atDistance = mix(soil, mix(foliage, bloom, mix(0.35, 0.51, fine)), bed.mul(0.88));
-      const broad = smoothstep(0.28, 0.95, pixel);
+      const vegetation = mix(soil, foliage.mul(leafLight), leaves.mul(0.90));
+      const flowers = max(bright, muted.mul(0.72)).mul(filled).mul(bed).mul(flowering).mul(mix(0.28, 0.76, growth));
+      const upClose = mix(vegetation, bloom.mul(mix(0.85, 1.04, fine)), flowers);
+      // Ao abrir o zoom, a cobertura média funde fileiras maduras e mantém a terra entre os canteiros.
+      const rowCover = mix(0.27, 0.82, growth);
+      const rowStrip = float(1).sub(smoothstep(0.12, 0.48, abs(across)));
+      const distantSoil = U.tulipSoil.mul(mix(0.90, 1.08, fine));
+      const distantPlant = mix(foliage, bloom, flowering.mul(mix(0.09, 0.92, growth)));
+      const canopy = mix(rowStrip, mix(0.70, 1, rowStrip), mature).mul(rowCover).mul(bed);
+      const atDistance = mix(distantSoil, distantPlant, canopy);
+      const broad = smoothstep(0.20, 0.88, pixel);
       const rowColor = mix(upClose, atDistance, broad);
       const cultivated = smoothstep(0.36, 0.78, sp.z.sub(sp.w.mul(0.21))).mul(smoothstep(0.68, 0.86, normalWorld.y));
       rgb.assign(mix(rgb, rowColor, cultivated));
@@ -855,7 +887,9 @@ export function makeGroundMaterial(land = false) {
   const s2 = t2.rg.sub(0.5).mul(wGrass.mul(2.3).add(wVill.mul(0.8)).add(wField.mul(0.6)));
   const s3 = t3.rg.sub(0.5).mul(wGrass.mul(1.3).add(wVill.mul(1.7)).add(0.2)).mul(nearF);
   const furrow = vec2(ca, sa).mul(cos(p.x.mul(ca).add(p.y.mul(sa)).mul(52)).mul(0.22).mul(wField).mul(nearF));
-  const tilt = s1.add(s2).add(s3).add(furrow);
+  // Pedras abauladas: a normal inclina do meio para a borda de cada pedra (só onde há calçamento).
+  const dome = cf.sub(0.5).mul(paved.mul(wVill).mul(0.55)).mul(cStone);
+  const tilt = s1.add(s2).add(s3).add(furrow).add(dome);
   const nW = vec3(nG.x.sub(tilt.x), nG.y, nG.z.sub(tilt.y)).normalize();
   m.normalNode = mix(normalView, cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize(), top);
   m.emissiveNode = ERA_GOLD.mul(eraBand(positionWorld, U.time));

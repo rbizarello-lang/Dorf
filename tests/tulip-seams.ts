@@ -1,6 +1,6 @@
 import { Board, DEFAULT_RULES } from '../src/core/board';
 import { T, type TileDef } from '../src/core/tiles';
-import { edgeMid, hexToWorld } from '../src/core/hex';
+import { edgeMid, hexToWorld, hkey } from '../src/core/hex';
 import type { LiveTile } from '../src/render/liveTile';
 import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_PITCH, TULIP_ROW_PITCH } from '../src/render/tulipFields';
 import { World } from '../src/render/world';
@@ -11,7 +11,7 @@ type Point = readonly [number, number];
 function flowers(tile: LiveTile, q: number, r: number, rot: number): Point[] {
   const center = hexToWorld(q, r);
   const angle = rot * Math.PI / 3, c = Math.cos(angle), s = Math.sin(angle);
-  return tile.build.decos.filter((d) => d.key === 'crop:tulip').map((d) => [
+  return tile.build.decos.filter((d) => (d.key === 'crop:tulip' || d.key === 'crop:tulip-shoot')).map((d) => [
     center.x + d.x * c - d.z * s, center.z + d.x * s + d.z * c,
   ]);
 }
@@ -19,8 +19,8 @@ function flowers(tile: LiveTile, q: number, r: number, rot: number): Point[] {
 const phase = ([x, z]: Point) => (x * TULIP_AXIS_X + z * TULIP_AXIS_Z) / TULIP_PITCH;
 const format = (positions: Point[]) => positions.map(([x, z]) => `${(Math.round(x * 1000) / 1000 || 0).toFixed(3)},${(Math.round(z * 1000) / 1000 || 0).toFixed(3)}`).sort().join('|');
 
-function runCase(world: World, fluid: boolean) {
-  const label = fluid ? 'Fluido' : 'Clássico';
+function runCase(world: World, fluid: boolean, living: boolean) {
+  const label = (fluid ? 'Fluido' : 'Clássico') + (living ? ' com Paisagem viva' : ' sem Paisagem viva');
   const observations: string[] = [];
   const errors: string[] = [];
   const check = (condition: boolean, message: string) => { if (!condition) errors.push(`${label}: ${message}`); };
@@ -40,6 +40,7 @@ function runCase(world: World, fluid: boolean) {
     ghost: LiveTile;
     drops: { live: LiveTile }[];
     preview: { tile: LiveTile };
+    baked: Map<number, { gStart: number; gCount: number; chunk: { ground: { geometry: { getAttribute(name: string): { array: Float32Array } } } } }>;
   };
   const theme = THEMES.find((t) => t.id === 'holanda')!;
   const def = (seed: number): TileDef => ({ seed, edges: Array<T>(6).fill(T.Field), quest: null });
@@ -50,16 +51,27 @@ function runCase(world: World, fluid: boolean) {
     return board;
   };
   const board = setup();
+  const bakedStage = (q: number, r: number, stage: number, state: string) => {
+    const rec = internal.baked.get(hkey(q, r))!;
+    const a = rec.chunk.ground.geometry.getAttribute('tulipStage').array;
+    check(a.subarray(rec.gStart, rec.gStart + rec.gCount).every((value) => value === stage), state);
+  };
+  world.setViva(living);
   world.setFluid(fluid);
   world.setTheme(theme, board);
   world.setPreview(b, 0, 8);
   onRows(flowers(internal.preview.tile, 0, 0, 0), 'pilha');
+  bakedStage(0, 0, living ? 0 : 3, 'estágio inicial do chão assentado');
+  check(internal.preview.tile.build.tulipStage === (living ? 0 : 3), 'estágio inicial da pilha');
+  if (living) check(internal.preview.tile.build.decos.some((d) => d.key === 'crop:tulip-shoot') && !internal.preview.tile.build.decos.some((d) => d.key === 'crop:tulip'), 'a pilha inicial com Paisagem viva deve mostrar brotos');
 
   const ghostAt = (q: number, r: number, rot: number) => {
     const result = board.checkDef(q, r, b, rot);
     check(result.valid, `jogada inválida em (${q},${r}), giro ${rot}`);
     world.setGhost(b, rot, rot * Math.PI / 3, q, r, result);
     const points = flowers(internal.ghost, q, r, rot);
+    check(internal.ghost.build.tulipStage === (living ? 1 : 3), 'estágio do fantasma no primeiro encaixe');
+    check(internal.preview.tile.build.tulipStage === internal.ghost.build.tulipStage, 'pilha e fantasma divergem no estágio do encaixe');
     onRows(points, `fantasma em (${q},${r}), giro ${rot}`, fluid);
     onRows(flowers(internal.preview.tile, q, r, rot), `pilha em (${q},${r}), giro ${rot}`);
     return points;
@@ -82,10 +94,13 @@ function runCase(world: World, fluid: boolean) {
 
   const { placed } = board.place(1, 0, b, 4);
   world.placeAnimated(placed);
+  check(internal.drops[0].live.build.tulipStage === (living ? 1 : 3), 'a peça que cai diverge do estágio previsto');
   check(format(flowers(internal.drops[0].live, 1, 0, 4)) === format(ghost), 'o pouso mudou as posições previstas no fantasma');
   world.seekDrops(5);
   for (let i = 0; i < 12 && (world.pending().drops || world.pending().queue); i++) world.tick(0);
   check(!world.pending().drops && !world.pending().queue, 'a cena não terminou de assentar');
+  bakedStage(0, 0, living ? 1 : 3, 'o chão da vizinha não recebeu o novo estágio');
+  bakedStage(1, 0, living ? 1 : 3, 'o chão assentado da peça nova diverge do fantasma');
 
   const scene = () => world.sceneSig().pieces;
   const baked = scene();
@@ -114,6 +129,19 @@ function runCase(world: World, fluid: boolean) {
   replay.place(1, 0, b, 4);
   world.rebuild(replay);
   check(signature() === original, 'o replay alterou a cena assentada');
+  bakedStage(0, 0, living ? 1 : 3, 'o replay alterou o estágio do chão');
+  if (living) {
+    for (const [i, q, r] of [[2, 0, 1], [3, -1, 1]]) {
+      world.placeAnimated(replay.place(q, r, def(123 + i), 0).placed);
+      world.seekDrops(5);
+      for (let k = 0; k < 12 && (world.pending().drops || world.pending().queue); k++) world.tick(0);
+      bakedStage(0, 0, i, 'o canteiro original não amadureceu com o encaixe');
+    }
+    world.rebuild(setup());
+    bakedStage(0, 0, 0, 'reconstruir após desfazer deve recuperar o chão do estágio de broto');
+    check(scene()['0,0'].decos.some((s) => s.startsWith('crop:tulip-shoot@')), 'reconstruir após desfazer deve recuperar os brotos');
+    observations.push(label + ': estágios 0–3 no chão, estágio previsto na pilha e no fantasma, replay e retorno a brotos');
+  }
   return { observations, errors };
 }
 
@@ -124,7 +152,7 @@ export async function run() {
   hand.style.cssText = 'width: 180px; height: 130px';
   hand.append(world.preview.canvas);
   document.body.append(hand);
-  const results = [runCase(world, false), runCase(world, true)];
+  const results = [runCase(world, false, false), runCase(world, true, false), runCase(world, false, true), runCase(world, true, true)];
   hand.remove();
   return {
     observations: results.flatMap((result) => result.observations),

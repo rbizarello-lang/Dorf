@@ -84,7 +84,7 @@ export function poplarParts(trunk: THREE.ColorRepresentation, far: boolean): Par
 // ---------------------------------------------------------------- plantação
 
 /** Três tulipas em alturas diferentes, cercadas por folhas lanceoladas. A cor da fileira tinge só as corolas. */
-export function tulipParts(): Part[] {
+export function tulipParts(shoot = false): Part[] {
   const geo = (positions: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   const leaves: [x: number, z: number, angle: number, size: number, color: string][] = [
     [0.012, 0.001, 0.22, 1.05, '#587b3f'],
@@ -94,12 +94,13 @@ export function tulipParts(): Part[] {
     [-0.007, -0.003, 2.24, 0.55, '#587b3f'],
     [0.004, 0.007, -0.73, 0.62, '#527344'],
   ];
-  const parts: Part[] = leaves.map(([x, z, angle, size, color]) => {
+  const parts: Part[] = (shoot ? leaves.slice(0, 3) : leaves).map(([x, z, angle, size, color]) => {
     const foot: V3 = [0, 0.006, 0], tip: V3 = [0.025, 0.036, 0];
     const mid: V3 = [0.011, 0.025, 0], left: V3 = [0.009, 0.018, -0.010], right: V3 = [0.009, 0.018, 0.010];
     const blade = geo([...foot, ...right, ...mid, ...mid, ...right, ...tip, ...foot, ...mid, ...left, ...mid, ...tip, ...left]);
-    return { geo: blade.scale(size, size, size).rotateY(angle).translate(x, 0, z), color, grad: [0.65, 1.08, 0.004, 0.036] };
+    return { geo: blade.scale(size, size * (shoot ? 0.78 : 1), size).rotateY(angle).translate(x, 0, z), color, grad: [0.65, 1.08, 0.004, 0.036] };
   });
+  if (shoot) return parts;
   const blooms: [x: number, z: number, stem: number, tilt: number, yaw: number, scale: number][] = [
     [0, -0.006, 0.034, -0.06, 0.03, 1.05],
     [-0.017, 0.005, 0.029, 0.16, 0.5, 0.83],
@@ -111,8 +112,8 @@ export function tulipParts(): Part[] {
       const tip = edge ? (i === 1 || i === 3 ? 0.0035 : 0) : 0;
       return [r * scale * Math.cos(a), stem + (h + tip) * scale, r * scale * Math.sin(a)];
     });
-    const rim = ring(0.0095, 0.017, true);
-    const shoulder = index === 0 ? ring(0.011, 0.009) : rim;
+    const rim = ring(0.013, 0.020, true);
+    const shoulder = index === 0 ? ring(0.015, 0.010) : rim;
     const base: V3 = [0, stem, 0], inside: V3 = [0, stem + 0.008 * scale, 0];
     const outsideFaces: number[] = [], insideFaces: number[] = [];
     for (let i = 0; i < rim.length; i++) {
@@ -124,8 +125,8 @@ export function tulipParts(): Part[] {
     const pose = (g: THREE.BufferGeometry) => g.rotateZ(tilt).rotateY(yaw).translate(x, 0, z);
     const stalk = new THREE.CylinderGeometry(0.0015, 0.0025, stem + 0.001, 3, 1, true).translate(0, stem / 2, 0);
     parts.push({ geo: pose(stalk), color: '#547444' });
-    parts.push({ geo: pose(geo(outsideFaces)), color: '#fff', tint: 1, grad: [0.65, 1.14, stem, stem + 0.019 * scale] });
-    parts.push({ geo: pose(geo(insideFaces)), color: '#ddd', tint: 1, grad: [0.58, 1.04, stem + 0.005 * scale, stem + 0.019 * scale] });
+    parts.push({ geo: pose(geo(outsideFaces)), color: '#fff', tint: 1, grad: [0.76, 1.16, stem, stem + 0.023 * scale] });
+    parts.push({ geo: pose(geo(insideFaces)), color: '#ebebeb', tint: 1, grad: [0.68, 1.12, stem + 0.005 * scale, stem + 0.023 * scale] });
   }
   return parts;
 }
