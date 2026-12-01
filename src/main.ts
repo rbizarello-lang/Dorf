@@ -50,6 +50,7 @@ import { followNow, followWanted } from './ui/follow';
 import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
 import './ui/voyage.css';
+import { LAVOURAS, setLavoura, type Lavoura } from './render/tileBuilder';
 
 // ------------------------------------------------------------------ estado
 
@@ -95,7 +96,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], modelos: [''] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], modelos: [''], lavoura: ['colcha', 'campo', 'viva'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -104,6 +105,11 @@ const params = new URLSearchParams(location.search);
 // Piloto de modelos prontos: com `?modelos` (ou `#modelos`) os temas ganham os modelos convertidos de acervos CC0, antes de
 // qualquer leitura deles. Sem a chave nada muda.
 if (params.has('modelos')) THEMES.forEach(applyModelos);
+// Protótipo da lavoura (`?lavoura=colcha|campo|viva`, docs/propostas/lavoura/): o desenho das parcelas de plantação. Sem a chave nada muda.
+{
+  const lav = params.get('lavoura');
+  if (lav && (LAVOURAS as readonly string[]).includes(lav)) setLavoura(lav as Lavoura);
+}
 // `hud` nasce logo abaixo; o aviso só roda numa gravação, bem depois.
 const warnSaveFailed = once(() => hud.toast(SAVE_FAIL_NOTICE, 'bad'));
 const store = {
