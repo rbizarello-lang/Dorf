@@ -10,6 +10,20 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   </head>
   <body>
+    <!-- Tela de abertura (O2): cobre o HUD ainda vazio enquanto o renderizador sobe e os shaders compilam; main.ts a tira no primeiro quadro do mapa. -->
+    <div id="boot" class="boot" role="status" aria-live="polite">
+      <svg class="boot-hex" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 16V2L28 9z" fill="#89b84a" />
+        <path d="M16 16L28 9v14z" fill="#e8b83a" />
+        <path d="M16 16l12 7-12 7z" fill="#d9643f" />
+        <path d="M16 16v14L4 23z" fill="#3f8f5a" />
+        <path d="M16 16L4 23V9z" fill="#3f8fb8" />
+        <path d="M16 16L4 9l12-7z" fill="#b9a37a" />
+        <path d="M16 2l12 7v14l-12 7-12-7V9z" fill="none" stroke="#4a2c1d" stroke-width="1.6" stroke-linejoin="round" />
+      </svg>
+      <strong class="boot-name">Retalhos</strong>
+      <span id="boot-msg" class="boot-msg">Preparando o mapa…</span>
+    </div>
     <canvas id="scene" aria-label="Tabuleiro de peças hexagonais"></canvas>
 
     <div id="markers" class="layer" aria-hidden="true"></div>
@@ -79,7 +93,10 @@
 
     <p id="hint" class="hint">Clique para colocar · <kbd>R</kbd> ou botão direito gira · arraste para mover · roda para zoom · <kbd>Q</kbd>/<kbd>E</kbd> giram a câmera · <kbd>M</kbd> o mapa</p>
 
+    <button id="btn-over" class="over-chip" type="button" hidden>Placar final</button>
+
     <aside id="tip" class="tip" role="status" aria-live="polite" hidden><b></b><p></p><button type="button" class="secondary">Entendi</button></aside>
+    <aside id="guide" class="tip guide" role="status" aria-live="polite" hidden><small></small><b></b><p></p><button type="button" class="secondary">Pular</button></aside>
     <div id="sr" class="sr-only" aria-live="polite"></div>
 
     <pre id="stats" class="stats" hidden></pre>

@@ -63,13 +63,25 @@ export function terraceFaces(ys: Triple<number>, strengths: Triple<number>): Ter
   return faces;
 }
 
-/** Cota no mesmo subtriângulo que o render usa. Na linha de corte qualquer uma das duas faces dá a mesma cota. */
-export function terraceHeight(faces: readonly TerraceFace[], u: number, v: number) {
-  for (const { points: [a, b, c] } of faces) {
-    const ux = b.u - a.u, uz = b.v - a.v, vx = c.u - a.u, vz = c.v - a.v;
-    const x = u - a.u, z = v - a.v, det = ux * vz - uz * vx;
+/** Números por face na forma compacta: (u, v, y) dos três pontos. */
+export const TERRACE_STRIDE = 9;
+
+/** Acrescenta as faces a `out` na forma compacta (`TERRACE_STRIDE` números por face), para quem só precisa da cota depois. */
+export function packTerraceFaces(faces: readonly TerraceFace[], out: number[]) {
+  for (const { points } of faces) for (const p of points) out.push(p.u, p.v, p.y);
+}
+
+/**
+ * Cota no mesmo subtriângulo que o render usa, lida da forma compacta (`count` faces a partir da face `start`). Na linha de corte
+ * qualquer uma das duas faces dá a mesma cota.
+ */
+export function terraceHeight(data: readonly number[], start: number, count: number, u: number, v: number) {
+  for (let f = start * TERRACE_STRIDE, end = f + count * TERRACE_STRIDE; f < end; f += TERRACE_STRIDE) {
+    const au = data[f], av = data[f + 1], ay = data[f + 2];
+    const ux = data[f + 3] - au, uz = data[f + 4] - av, vx = data[f + 6] - au, vz = data[f + 7] - av;
+    const x = u - au, z = v - av, det = ux * vz - uz * vx;
     const s = (x * vz - z * vx) / det, t = (ux * z - uz * x) / det;
-    if (s >= -1e-8 && t >= -1e-8 && s + t <= 1 + 1e-8) return a.y + (b.y - a.y) * s + (c.y - a.y) * t;
+    if (s >= -1e-8 && t >= -1e-8 && s + t <= 1 + 1e-8) return ay + (data[f + 5] - ay) * s + (data[f + 8] - ay) * t;
   }
   return undefined;
 }

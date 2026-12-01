@@ -207,9 +207,15 @@ kbd {
   font-size: 16px;
 }
 
-.icon-btn[aria-pressed='false'] {
+/* Só o som risca quando desligado (mudo). Clima e "Onde encaixa" desligados são o estado normal:
+   riscados, pareciam recursos bloqueados. Ligados, ganham o contorno do destaque. */
+#btn-sound[aria-pressed='false'] {
   opacity: 0.55;
   text-decoration: line-through;
+}
+
+.icon-btn[aria-pressed='true']:not(#btn-sound) {
+  box-shadow: inset 0 0 0 2px var(--accent), var(--shadow);
 }
 
 .swatch {
@@ -605,6 +611,22 @@ kbd {
   font-size: 17px;
 }
 
+/* A peça na mão é a última da pilha: o rótulo diz "última" e o contador pulsa devagar. */
+.stack-count.last small {
+  color: var(--bad);
+}
+
+.stack-count.last {
+  animation: last-piece 1.6s ease-in-out infinite;
+}
+
+@keyframes last-piece {
+  50% {
+    filter: brightness(1.12);
+    transform: scale(1.07);
+  }
+}
+
 .stack-actions {
   display: flex;
   gap: 10px;
@@ -684,6 +706,31 @@ kbd {
   width: min(420px, calc(100% - 2 * var(--gutter)));
 }
 
+/* Fim de partida com o placar fechado: o botão que o reabre, no lugar da faixa de controles. */
+.over-chip {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  transform: translateX(-50%);
+  height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 19px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font: inherit;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  z-index: 5;
+}
+
+.over-chip[hidden],
+body.capture .over-chip {
+  display: none;
+}
+
 /* Dica das primeiras partidas: um cartão por vez, acima da linha de controles. */
 .tip {
   position: fixed;
@@ -740,6 +787,145 @@ kbd {
   }
 }
 
+/* Dica ancorada num cartão do HUD (J3.2): ao lado dele, com uma ponta virada para ele. O lugar vem
+   de `tipSpot` (--tx, --ty) e a ponta fica a --tc do canto. */
+.tip.anchored {
+  left: var(--tx);
+  top: var(--ty);
+  bottom: auto;
+  transform: none;
+  animation-name: tip-pop;
+}
+
+.tip.anchored::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: var(--panel);
+  transform: rotate(45deg);
+}
+
+.tip.anchored[data-side='left']::after {
+  right: -6px;
+  top: calc(var(--tc) - 7px);
+}
+
+.tip.anchored[data-side='above']::after {
+  bottom: -6px;
+  left: calc(var(--tc) - 7px);
+}
+
+.tip.anchored[data-side='below']::after {
+  top: -6px;
+  left: calc(var(--tc) - 7px);
+}
+
+@keyframes tip-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* As três jogadas guiadas (J3.1): o cartão é o da dica, com o passo ("1 de 3") em cima. */
+.tip.guide small {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.tip.guide small:empty {
+  display: none;
+}
+
+/* O anel da primeira jogada guiada, na casa sugerida (elipse do tamanho da casa na tela). O desenho e o
+   pulso ficam no ::after: animar a escala do próprio marcador o tiraria do lugar (ele é posto por transform). */
+.marker.ring {
+  filter: none;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.marker.ring::before {
+  display: none;
+}
+
+.marker.ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px var(--c),
+    inset 0 0 0 2px var(--c),
+    0 0 18px var(--c);
+  animation: ring-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes ring-pulse {
+  50% {
+    transform: scale(1.14);
+    opacity: 0.7;
+  }
+}
+
+/* A etiqueta do fantasma, quando a guia aponta para ela (só brilho: a escala a tiraria do lugar), e os
+   botões de girar, quando ela pede o giro. */
+.marker.site.pulse {
+  animation: peek-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes peek-pulse {
+  50% {
+    filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 12px var(--c)) brightness(1.18);
+  }
+}
+
+.round-btn.nudge {
+  animation: nudge 1.2s ease-in-out infinite;
+}
+
+@keyframes nudge {
+  50% {
+    scale: 1.14;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+}
+
+/* O link da partida, quando o navegador não deixa copiar (J4.5). */
+.link-field {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 2px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+/* As dicas já vistas, na ajuda (J3.3). */
+.sheet .tip-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.tip-list li {
+  display: grid;
+  gap: 2px;
+  padding-left: 12px;
+  border-left: 3px solid var(--accent);
+}
+
 .toast {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -750,7 +936,13 @@ kbd {
   font-weight: 800;
   font-size: 14px;
   text-align: center;
-  animation: toast 3.2s ease forwards;
+  /* O aviso fica à vista até a fila tirá-lo (`leaving`): com "menos movimento" a entrada é instantânea e ele continua visível. */
+  animation: toast-in 0.25s ease both;
+  transition: opacity 0.3s ease;
+}
+
+.toast.leaving {
+  opacity: 0;
 }
 
 .toast.good {
@@ -766,11 +958,6 @@ kbd {
   padding: 10px 16px;
   text-align: left;
   font-weight: 700;
-  animation-duration: 4.4s;
-}
-
-.toast.summary.bad {
-  animation-duration: 6.4s;
 }
 
 .toast.summary p {
@@ -790,19 +977,38 @@ kbd {
   font-weight: 800;
 }
 
-@keyframes toast {
-  0% {
+@keyframes toast-in {
+  from {
     opacity: 0;
     transform: translateY(-8px);
   }
-  8%,
-  80% {
+  to {
     opacity: 1;
     transform: none;
   }
-  100% {
-    opacity: 0;
-  }
+}
+
+/* Aviso que espera o clique (peça liberada, monumento, recorde). */
+.toast.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+  cursor: pointer;
+  border: 2px solid var(--good);
+}
+
+.toast.notice button {
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 12px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
 }
 
 .floater {
@@ -916,6 +1122,13 @@ kbd {
   border-radius: 50%;
   background: #fff;
   opacity: 0.9;
+}
+
+/* Missão de texto comprido ("12/15"): o pano fica mais largo, para o lado de fora do mastro. */
+.marker.long span {
+  width: 46px;
+  font-size: 11px;
+  letter-spacing: -0.02em;
 }
 
 .stats {
@@ -1076,18 +1289,19 @@ kbd {
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   margin: 8px 0 4px;
 }
 
+/* Seis abas (a "Dicas" entrou na J3.3) cabem numa linha só no tamanho de texto padrão. */
 .tabs button {
-  padding: 7px 14px;
+  padding: 7px 11px;
   border: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 8%, transparent);
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -1142,6 +1356,56 @@ kbd {
   color: var(--soft);
 }
 
+/* Marcas pessoais batidas (J4.2): a única linha do placar final que comemora algo além do recorde. */
+.sheet .marks {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  font-size: 13.5px;
+}
+.sheet .marks small {
+  color: var(--soft);
+}
+
+/* Desafio do dia (J4.3): os últimos 14 dias em quadrinhos. Dia jogado é cheio; hoje tem contorno. */
+.daily-log p {
+  margin-bottom: 0;
+}
+.daily-log .cal {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 4px;
+  margin: 6px 0 10px;
+}
+.daily-log .cal span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  border-radius: 6px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.daily-log .cal span.on {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--panel);
+}
+.daily-log .cal span.today {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.mode-card small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
 /* Almanaque */
 .almanac tr td.none {
   text-align: left;
@@ -1180,6 +1444,21 @@ kbd {
 .almanac-specials {
   margin: 0;
   font-size: 14px;
+}
+
+.almanac-secrets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+}
+
+.almanac-secrets > li {
+  margin: 0 0 8px;
+}
+
+.almanac-secrets .almanac-specials {
+  margin-top: 2px;
 }
 
 .almanac-specials .locked,
@@ -1617,6 +1896,20 @@ body.capture #floaters {
   }
 }
 
+/* Com menos movimento o número que sobe da jogada não anima: fica parado, à vista, até sair (a animação
+   de 0,01 ms acabava no último quadro, invisível). */
+html.calm .floater {
+  animation: none !important;
+  translate: -50% -24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floater {
+    animation: none !important;
+    translate: -50% -24px;
+  }
+}
+
 /* Opção "menos movimento" do painel, além da preferência do sistema. */
 html.calm *,
 html.calm *::before,
@@ -1689,6 +1982,28 @@ html[data-text='l'] .minimap {
 }
 
 .quest-fold[hidden] {
+  display: none;
+}
+
+/* Fechado, o cartão mostra a missão mais perto de terminar; o que não couber vira reticências. */
+.quest-fold .fold-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quest-fold .fold-more {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.quest-fold .fold-more[hidden] {
   display: none;
 }
 
@@ -1844,6 +2159,54 @@ html.min-ui .crest {
   border-style: solid;
   border-color: transparent;
   font-weight: 800;
+}
+/* Etiqueta de duas linhas (o fantasma): os pontos em cima e, em tom menor, o que só muda a paisagem. */
+.marker.site.two {
+  height: auto;
+  min-height: 26px;
+  padding: 3px 11px 4px;
+  place-items: center start;
+  line-height: 1.2;
+}
+.marker.site.two small {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+/* Seta na borda da janela para uma sugestão do "Onde encaixa" que ficou fora da vista: clicar leva a câmera até ela. */
+.marker.edge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  height: 28px;
+  padding: 0 11px 0 9px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  transform-origin: 0 0;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--panel) 80%, transparent);
+}
+.marker.edge::before {
+  display: none;
+}
+/* Ponta de flecha com entalhe (um triângulo quase equilátero não diz para onde aponta). */
+.marker.edge i {
+  flex: none;
+  width: 14px;
+  height: 11px;
+  margin: 0;
+  border-radius: 0;
+  background: #fff;
+  opacity: 1;
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%);
+  transform: rotate(var(--a, 0rad));
 }
 .floater.route {
   font-size: 18px;
@@ -2082,4 +2445,67 @@ html.poster .sheet {
 .bench button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* Tela de abertura (O2): fica por cima de tudo até o primeiro quadro do mapa. O emblema gira de retalho em retalho só com `transform`,
+   que o navegador anima fora da thread principal: segue vivo enquanto o JS monta os materiais e os shaders compilam. */
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  transition: opacity 0.35s ease;
+}
+
+.boot.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.boot-hex {
+  width: 88px;
+  height: 88px;
+  margin-bottom: 6px;
+  filter: drop-shadow(0 6px 10px rgb(60 30 20 / 0.18));
+  animation: boot-turn 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.boot-name {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 36px;
+  line-height: 1;
+}
+
+.boot-msg {
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Um sexto de volta por vez: o hexágono cai sempre no mesmo desenho, com as cores uma casa adiante. */
+@keyframes boot-turn {
+  0% { transform: rotate(0deg); }
+  16.66% { transform: rotate(60deg); }
+  33.33% { transform: rotate(120deg); }
+  50% { transform: rotate(180deg); }
+  66.66% { transform: rotate(240deg); }
+  83.33% { transform: rotate(300deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-hex {
+    animation: none;
+  }
+
+  .boot {
+    transition: none;
+  }
 }

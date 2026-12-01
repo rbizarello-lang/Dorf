@@ -51,10 +51,12 @@ function hull(pts: readonly THREE.Vector3[]): THREE.Vector3[] {
  * centro da tela). Só mexe em `rig.goal` e `rig.goalDist`: inclinação, giro e o zoom de quem joga
  * ficam como estão, e quem centraliza a câmera numa casa (`?at=`, `__goto`...) não passa por aqui.
  * `points` são pontos do tabuleiro no mundo (cantos das casas, na altura do chão).
+ * `maxGrow` = até quanto pode se afastar (1 = só desliza, nunca afasta: a câmera que acompanha a jogada).
+ * Devolve quantos pontos (da amostra) ainda ficaram cobertos ou fora da janela: 0 = tudo à vista.
  */
-export function frameBoard(rig: CameraRig, source: THREE.PerspectiveCamera, points: readonly THREE.Vector3[], boxes = hudBoxes()) {
+export function frameBoard(rig: CameraRig, source: THREE.PerspectiveCamera, points: readonly THREE.Vector3[], boxes = hudBoxes(), maxGrow = MAX_GROW) {
   const w = innerWidth, h = innerHeight;
-  if (!points.length || w < 100 || h < 100) return;
+  if (!points.length || w < 100 || h < 100) return 0;
   const edge = { left: GAP, top: GAP, right: w - GAP, bottom: h - GAP };
   const hv = hull(points);
   const rest = points.filter((p) => !hv.includes(p));
@@ -95,7 +97,7 @@ export function frameBoard(rig: CameraRig, source: THREE.PerspectiveCamera, poin
   const base = rig.goal.clone();
   const cand = new THREE.Vector3();
   let best: { target: THREE.Vector3; d: number; n: number; len: number } | null = null;
-  const dMax = Math.min(rig.maxDist, d0 * MAX_GROW);
+  const dMax = Math.min(rig.maxDist, d0 * maxGrow);
   for (let d = d0; d <= dMax + 1e-6; d = d >= dMax ? Infinity : Math.min(dMax, d * 1.06)) {
     probe.target.copy(base);
     probe.dist = d;
@@ -140,7 +142,8 @@ export function frameBoard(rig: CameraRig, source: THREE.PerspectiveCamera, poin
     }
     if (!best || hit.n < best.n) best = { target: hit.target, d, n: hit.n, len: hit.len };
   }
-  if (!best) return;
+  if (!best) return 0;
   rig.goal.copy(best.target);
   rig.goalDist = best.d;
+  return best.n;
 }

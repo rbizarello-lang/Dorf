@@ -6,7 +6,7 @@ import { villageAccess, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
 import type { DayPhase, EggKit } from '../core/eggs';
 import { mulberry32, pick, randInt, randRange, type Rng, weighted } from '../core/rng';
-import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH } from './relief';
+import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH, peakTop } from './relief';
 import { MAGRA, onMagra } from './magra';
 import { isFlat, makeTerrain, skirtDrop, skirtEnd, skirtWidth, type TerrainSpec } from './terrain';
 import type { SynKind } from '../core/synergy';
@@ -17,6 +17,14 @@ import { gatesOf, type CropKind, type Theme } from '../themes/types';
 import { BODY, CROP_LAYOUT, type HouseMeta } from './lib';
 
 // `corner` e `edgeMid` fazem seno e cosseno a cada chamada e entram nos laços de cada vértice (distância à borda, arrimos): guarda por índice.
+/** Comporta no relevo suave: o espelho do arrozal de baixo cresce este tanto e mede a altura da água a esta distância do centro. */
+const SLUICE_LOW_GROW = 1.3, SLUICE_LOW_AT = INR - 0.17;
+/** Lâmina do arrozal de baixo no relevo suave acima do chão nesse ponto: a encosta é suave (~0,02 por 0,1), e com isso o espelho
+ * sobe uns 7 cm de mapa na direção da borda antes de o chão o cobrir. */
+const SLUICE_LOW_DEPTH = 0.014;
+/** Rego da comporta no relevo suave: meia largura, quanto a lâmina corre acima do chão e o passo ao longo da encosta. */
+const REGO_HW = 0.02, REGO_UP = 0.004, REGO_STEP = 0.01;
+
 const cornerMemo: ([number, number] | undefined)[] = [];
 const edgeMidMemo: ([number, number] | undefined)[] = [];
 const corner = (i: number): [number, number] => (cornerMemo[i + 8] ??= corner0(i));
@@ -84,6 +92,9 @@ export const ROAD_HW = 0.1;
  * abaixo do qual a casa dispensa a fundação, a folga do piso sobre o ponto mais alto do chão e quanto a parede afunda sob o mais baixo.
  */
 export const FOOT_HALF = 0.58;
+/** Cordada: folga da trilha em volta das paredes (meia largura de um montanhista e um tanto) e as saídas tentadas ao longo da borda. */
+const ASCENT_CLEAR = 0.025;
+const ASCENT_OFFSETS = [0, 0.12, -0.12, 0.24, -0.24];
 /** O que cresce do chão (capim, flores, plantas, árvores, tufos do tema): não nasce sobre a fundação. */
 const FOOT_PLANTS = /^(grass|flower|bush|reed|berry|crop:|tree:|ground:)|~$/;
 const FOOT_GRID = 16, FOOT_EDGE = 20, FOOT_MIN = 0.012, FOOT_MARGIN = 0.004, FOOT_SINK = 0.02;
@@ -115,6 +126,8 @@ export interface Deco {
   when?: DayPhase;
   /** Eixo de moinho: as pás acompanham a base do edifício (a `Life` lê a altura do chão ali). */
   support?: readonly [number, number];
+  /** Encaixe fluido: o item anda com o ponto (x, z) do chão em vez do próprio (o marco da cordada fica no ombro da serra deslocada). */
+  anchor?: readonly [number, number];
 }
 
 export interface TileBuild {
@@ -150,6 +163,12 @@ export interface TileBuild {
   fall: { pos: Float32Array; nrm: Float32Array; dat: Float32Array };
   foam: { pos: Float32Array; dat: Float32Array };
   falls: number[];
+  /**
+   * Cordada (`Theme.ascent`): por borda (origem) de onde parte uma subida, a trilha até o marco de pedras, de 4 em 4 números:
+   * x, y, z (local, altura final do chão ou da face da serra) e 1 onde pisa na serra (0 no chão), para o encaixe fluido; `anchor` é o
+   * centro da serra (no fluido, o trecho sobre a rocha anda com ela, como o marco).
+   */
+  ascents?: { edge: number; path: number[]; anchor: [number, number] }[];
 }
 
 export interface BuildOpts {
@@ -171,6 +190,23 @@ export interface BuildOpts {
    * recebe 0 e não desenha nada ali): ela põe a soleira de pedra, a espuma e a névoa, uma corredeira completa por borda; a água não muda.
    */
   rapids?: readonly number[];
+  /**
+   * Clássico com as Encostas: borda (origem) sem peça assentada do outro lado. Onde o rio cai para uma casa vazia mais baixa, a peça
+   * termina a água no lábio de pedra e não desce a lâmina (uma fita branca vertical até o mar); a lâmina e a espuma entram quando a
+   * vizinha chega, porque `lone` está na assinatura e a peça alta é refeita. Sem isto a queda sai como sempre.
+   */
+  lone?: readonly boolean[];
+  /**
+   * Comporta entre arrozais (`Theme.sluice`): por borda (origem) de plantação encaixada noutra de plantação em outro platô, quantos
+   * níveis a vizinha está abaixo (> 0: esta peça é a de cima, abre a comporta e solta o fio de água) ou acima (< 0: esta peça recebe a
+   * água na aba). 0 = nada. Sai só dos dois níveis: a emenda casa em qualquer ordem.
+   */
+  sluice?: readonly number[];
+  /**
+   * Cordada (`Theme.ascent`): bordas (origem) de prado, mata ou vila que encostam numa borda de vila já assentada. Se a peça tem serra, o
+   * ombro virado para cada uma ganha o marco de pedras e a trilha da subida (`TileBuild.ascents`); sem serra, nada muda.
+   */
+  ascent?: readonly boolean[];
   /** 1 = densidade total de plantas e capim; menor em qualidade baixa. */
   detail: number;
   /** Interações nas bordas (setor na orientação de origem). */
@@ -395,6 +431,8 @@ const SCRATCH = new Buf(true);
 /** Encostas: desvio máximo (altura) entre o decalque e o chão antes de dividir o triângulo, e a profundidade máxima da divisão. */
 const DRAPE_TOL = 0.016;
 const DRAPE_DEPTH = 1;
+/** Comprimento de cada trecho do canal de irrigação sobre as Encostas (o decalque segue o chão a cada trecho). */
+const CANAL_STEP = 0.045;
 /** Desnível (entre os vértices) a partir do qual um decalque sobre o arrimo de uma casa é descartado, e o anel em volta da fundação onde vale. */
 export const DRAPE_STEP = 0.05, DRAPE_RING = 0.12;
 const UP: V3 = [0, 1, 0];
@@ -945,18 +983,6 @@ class WaterBuf {
       this.pos.push(x, WATER_Y, z);
       this.flow.push(fx, fz);
       this.bed.push(v.c.r, v.c.g, v.c.b, WATER_Y - y);
-    }
-  }
-
-  /** Película d'água sobre a saia (boca aberta): os vértices ficam onde estão (acompanham a encosta) e `d` é a coluna d'água. */
-  film(a: { p: V3; c: THREE.Color; d: number; at: V2 }, b: { p: V3; c: THREE.Color; d: number; at: V2 }, c: { p: V3; c: THREE.Color; d: number; at: V2 }) {
-    if (a.d <= 0 && b.d <= 0 && c.d <= 0) return;
-    const cross = (b.p[0] - a.p[0]) * (c.p[2] - a.p[2]) - (b.p[2] - a.p[2]) * (c.p[0] - a.p[0]);
-    for (const v of cross > 0 ? [a, c, b] : [a, b, c]) {
-      const [fx, fz] = this.attr(v.at[0], v.at[1]);
-      this.pos.push(...v.p);
-      this.flow.push(fx, fz);
-      this.bed.push(v.c.r, v.c.g, v.c.b, v.d);
     }
   }
 }
@@ -1615,30 +1641,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const hbOf = (v: { p: V3 }) => own0 + v.p[1] / LEVEL_STEP;
     const b0 = V(N, 0), bN = V(0, N);
     cols.push(...wedge(i, b0, hbOf(b0), false));
-    const offset = cols.length;
     for (let k = 0; k <= N; k++) {
       const v = V(N - k, k);
       const keepWater = mouth !== undefined && edges[i] === T.Water && (d0(k) > 0 || d0(Math.max(0, k - 1)) > 0 || d0(Math.min(N, k + 1)) > 0);
       cols.push(column(v, nrm[0], nrm[2], hbOf(v), keepWater));
     }
     cols.push(...wedge((i + 1) % 6, bN, hbOf(bN), true));
-    // Boca de água: a água segue pela encosta como uma película fina (espuma), até metade da saia, e some na beira do rio.
-    if (wb && edges[i] === T.Water) {
-      for (let k = 0; k < N; k++) {
-        const ca = cols[offset + k], cb = cols[offset + k + 1], da = d0(k), db = d0(k + 1);
-        if (da <= 0 && db <= 0) continue;
-        const vt = (col: P[], m: number, d: number, kk: number) => {
-          const th = d * (1 - m / MF);
-          const [bx, , bz] = V(N - kk, kk).p;
-          return { p: [col[m].p[0], col[m].p[1] + 0.003 + th, col[m].p[2]] as V3, c: col[m].c, d: d > 0 ? 0.0025 + th * (m < MF ? 1 : 0) : 0, at: [bx, bz] as V2 };
-        };
-        for (let m = 0; m < MF; m++) {
-          const p0 = vt(ca, m, da, k), p1 = vt(cb, m, db, k + 1), p2 = vt(cb, m + 1, db, k + 1), p3 = vt(ca, m + 1, da, k);
-          wb.film(p0, p1, p2);
-          wb.film(p0, p2, p3);
-        }
-      }
-    }
+    // Boca de água: sem película. A água acaba no lábio raso (`OPEN_LIP`) e a encosta cai logo (`SKIRT_CHUTE`); uma película d'água sobre a
+    // saia, no material da água, lia como uma fita branca vertical na lateral da peça (espuma da água rasa).
     const same = (a: V3, b: V3) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 1e-7;
     const UPH: V3 = [0, 1, 0];
     for (let j = 0; j + 1 < cols.length; j++) {
@@ -1804,7 +1814,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Corte da água na lateral (só aparece na beira aberta do mapa, como num aquário), na altura da água da rampa.
         const r0 = rampY(x0, z0), r1 = rampY(x1, z1);
         const w0 = WATER_Y + r0, w1 = WATER_Y + r1;
-        if (hasWater && !fallHi.includes(i) && (y0 - r0 < WATER_Y - 0.001 || y1 - r1 < WATER_Y - 0.001)) {
+        if (hasWater && (!fallHi.includes(i) || opts.lone?.[i]) && (y0 - r0 < WATER_Y - 0.001 || y1 - r1 < WATER_Y - 0.001)) {
           const c0 = Math.min(y0, w0), c1 = Math.min(y1, w1);
           g.quad([x0, w0, z0], [x1, w1, z1], [x1, c1, z1], [x0, c0, z0], waterSide, waterSide, waterDeep, waterDeep, [mx * 1.01, 0, mz * 1.01]);
         }
@@ -2423,8 +2433,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (cr() < theme.irrigation.cross) chord(cx + ux * (cr() - 0.5) * 0.6 * rad, cz + uz * (cr() - 0.5) * 0.6 * rad, -uz, ux);
         const water = tc(theme.irrigation.color), rim = shade(sc, 0.7);
         for (const [a, b] of canals) {
-          strip(g, [a, b], 0.0165, h + 0.0004, rim, spIn);
-          strip(g, [a, b], 0.0105, h + 0.0009, water);
+          // Com as Encostas o canal é desenhado em trechos curtos antes do `drape`: uma fita longa de 2 triângulos sobre chão curvo ou em
+          // bancadas virava lasca (uns trechos acima das plantas, outros enterrados). Cada trecho sobe pelo chão do próprio lugar.
+          // A água fica 3 mm acima do rebordo para o `up` de cada triângulo (calculado por triângulo) não a enterrar nele.
+          const n = hill ? Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / CANAL_STEP)) : 1;
+          const line: V2[] = [];
+          for (let t = 0; t <= n; t++) line.push([a[0] + ((b[0] - a[0]) * t) / n, a[1] + ((b[1] - a[1]) * t) / n]);
+          strip(g, line, 0.0165, h + 0.0004, rim, spIn);
+          strip(g, line, 0.0105, h + (hill ? 0.0032 : 0.0009), water);
         }
       }
       const nearCanal = (x: number, z: number) => canals.some(([a, b]) => {
@@ -3011,6 +3027,64 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  // --- Comporta entre arrozais (Theme.sluice): a aba da emenda de cima ganha uma taipa com a comporta aberta no meio e um canal até
+  // a borda; as abas dos dois lados alagam (lâmina d'água, reflexo do céu). O fio de água e a espuma vão com a cachoeira, mais abaixo.
+  // Sem sorteio: forma e cor dependem só da borda, do nível e do tema (as duas peças desenham a sua metade em qualquer ordem).
+  const sluiceTheme = theme.sluice;
+  const sluiceY: number[] = [];
+  if (sluiceTheme && opts.sluice) {
+    const c0 = theme.crops[0];
+    const bed = tc(sluiceTheme.glaze ?? c0.soil).clone().multiplyScalar(0.85);
+    const post = tc(sluiceTheme.colors[0]), board = tc(sluiceTheme.colors[1]);
+    // Taipa de terra com capim por cima (a cor do prado do tema puxada para a terra do arrozal), e o flanco de terra escura.
+    const earth = paddyEarth(theme, c0), earthDark = shade(tc(theme.side).clone().lerp(earth, 0.4), 0.9);
+    const dike = tc(theme.ground[T.Grass]).clone().lerp(earth, 0.35);
+    // As abas são decalques (sobem com as Encostas no fim); a lâmina não. Ela fica plana, como a água de um arrozal: na altura do
+    // chão um pouco para dentro da aba, represada na borda pela taipa (mais alta que ela); onde a encosta sobe acima da lâmina, o
+    // chão a esconde e a margem do espelho vira a curva de nível. `sluiceY` guarda a altura para o fio de água e a espuma.
+    const lift = (x: number, z: number) => (hill ? hill.at(x, z) : 0);
+    // Relevo suave (`softHill`): as duas peças se encontram na mesma cota na borda e a terra desce em encosta de uma para a outra,
+    // sem paredão. A de baixo represa a água mais para dentro (a encosta sobe até a borda) e o espelho dela fica maior.
+    const softS = !!opts.hill?.corners;
+    for (let i = 0; i < 6; i++) {
+      const d = opts.sluice[i];
+      if (!d || edges[i] !== T.Field) continue;
+      const ang = Math.PI / 6 + (Math.PI / 3) * i;
+      const nx = Math.cos(ang), nz = Math.sin(ang), tx = -nz, tz = nx;
+      const at = (t: number, dd: number): V2 => [nx * dd + tx * t, nz * dd + tz * t];
+      const ring: V2[] = [];
+      const big = softS && d < 0 ? SLUICE_LOW_GROW : 1;
+      for (let j = 0; j <= ABA_N; j++) {
+        const th = (j / ABA_N) * Math.PI;
+        ring.push(at(ABA_A * big * Math.cos(th) * 0.94, INR - ABA_D * big * 0.94 * Math.sin(th)));
+      }
+      const DT = INR - 0.016;
+      // Na de cima a água fica rente à taipa; na de baixo, que recebe a água, o espelho sobe mais para dentro da aba e se vê de longe.
+      // No relevo suave a de baixo mede só por dentro: o chão junto à borda é a encosta que sobe até a de cima.
+      const wl = softS && d < 0
+        ? ABA_H + SLUICE_LOW_DEPTH + lift(...at(0, SLUICE_LOW_AT))
+        : ABA_H + 0.003 + Math.max(lift(...at(0, d > 0 ? INR - 0.05 : INR - 0.11)), lift(...at(-0.1, DT)), lift(...at(0.1, DT)));
+      sluiceY[i] = wl;
+      pad?.fan(ring.concat([at(-ABA_A * 0.94, INR - 0.004), at(ABA_A * 0.94, INR - 0.004)]), wl, bed, 0.014);
+      // Taipa: mureta de terra ao longo da borda, um dedo acima da água (as Encostas somam o chão a cada vértice dela), aberta no meio:
+      // em cima para a comporta, embaixo para o fio de água que chega.
+      const top = wl + 0.006 - lift(...at(0, DT));
+      const gap = d > 0 ? 0.042 : 0.05;
+      // No relevo suave a água de baixo nem chega à borda (a encosta a represa): sem taipa desse lado.
+      if (!(softS && d < 0)) for (const sg of [-1, 1]) beam(g, at(sg * gap, DT), at(sg * ABA_A * 0.96, DT), 0.0065, 0, top, dike, earthDark);
+      if (d < 0) continue;
+      // Comporta: dois postes, a travessa de cima e a prancha levantada (a água passa por baixo dela).
+      const base = top - 0.006;
+      for (const sg of [-1, 1]) beam(g, at(sg * 0.036, DT - 0.007), at(sg * 0.036, DT + 0.007), 0.0055, 0, base + 0.058, post, shade(post, 0.6));
+      beam(g, at(-0.044, DT), at(0.044, DT), 0.0055, base + 0.05, base + 0.058, post, shade(post, 0.6));
+      beam(g, at(-0.03, DT), at(0.03, DT), 0.0035, base + 0.022, base + 0.042, board, shade(board, 0.6));
+      // Canal: a água da aba corre pela abertura até a borda, onde cai.
+      // No relevo suave o canal plano acaba na comporta: dali em diante o chão desce e o rego (mais abaixo) segue a encosta.
+      const cEnd = softS ? DT : INR;
+      pad?.fan([at(-0.028, INR - 0.1), at(0.028, INR - 0.1), at(0.028, cEnd), at(-0.028, cEnd)], wl + 0.0004, bed, 0.01);
+    }
+  }
+
   // Chão de mata sob cada árvore: terra escura que assenta a copa no chão (Dorfromantik).
   if (trees.length) {
     const floor = tc(theme.ground[T.Forest]).clone().lerp(tc(theme.trunk), 0.35).multiplyScalar(0.62);
@@ -3232,11 +3306,20 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const drop = (edgeLv(i) - opts.levels!.nb[i]) * LEVEL_STEP;
       const Wf = widths[i] + 0.012;
       const seedF = fr();
+      const toVoid = !!opts.lone?.[i];
       // Lábio de pedra: laje atravessando o rio na borda, com o topo um fio acima do fundo (a água corre sobre ela) e um
       // beiral de 7 mm além da borda; a lâmina sai dela.
       const c = onEdge(i, 0.02, 0);
       const lipTop = tc(theme.relief?.rock ?? theme.rock).clone().lerp(WHITE, 0.12);
       beam(g, [c[0] - tx * (Wf + 0.03), c[1] - tz * (Wf + 0.03)], [c[0] + tx * (Wf + 0.03), c[1] + tz * (Wf + 0.03)], 0.027, -0.1, LIP_Y + 0.004, lipTop, shade(rockFall, 0.5));
+      if (toVoid) {
+        // Casa vazia: só o lábio e as pedras (a água acaba rasa na borda). A lâmina, a espuma e a névoa vêm com a vizinha.
+        for (const sg of [-1, 1]) {
+          const [x, z] = onEdge(i, 0.06 + fr() * 0.04, sg * (Wf + 0.045 + fr() * 0.03));
+          D('rock', x, 0, z, fr() * 6, randRange(fr, 1.4, 2.1), vary(fr, rockFall, 0.1));
+        }
+        continue;
+      }
       // Lâmina: curva de lançamento (horizontal no lábio, vertical no pé), um pouco mais larga embaixo.
       const rows = sheetRows.map((o) => {
         const f = Math.max(0, o) / FALL_D;
@@ -3406,6 +3489,128 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       for (let k = 0; k < 3; k++) {
         const [x, z] = at(0.05 + rr() * 0.1, (k - 1) * Wf * 0.62 + (rr() - 0.5) * 0.02);
         D('rock', x, WATER_Y - 0.012, z, rr() * 6, randRange(rr, 0.9, 1.4), vary(rr, rockR, 0.1));
+      }
+    }
+  }
+
+  // --- Comporta entre arrozais (Theme.sluice), a água: na peça de cima, um fio de água sai da comporta e desce o paredão até a aba da
+  // peça de baixo (o mesmo material da cachoeira, bem estreito); na de baixo, a espuma no pé, onde a água chega à aba alagada.
+  if (theme.sluice && opts.sluice) {
+    const HW = 0.026, COLS_S = 3;
+    for (let i = 0; i < 6; i++) {
+      const d = opts.sluice[i];
+      if (!d || edges[i] !== T.Field) continue;
+      const ang = Math.PI / 6 + (Math.PI / 3) * i;
+      const nx = Math.cos(ang), nz = Math.sin(ang), tx = -nz, tz = nx;
+      const mx = nx * INR, mz = nz * INR;
+      const seedF = ((seed >>> 0) % 997) / 997 + i * 0.13;
+      // A mesma altura da lâmina da aba (bloco da comporta, acima).
+      const wl = sluiceY[i] ?? ABA_H + 0.003;
+      if (hill && opts.hill?.corners) {
+        // Relevo suave: sem paredão, a água desce num rego que acompanha a encosta. Cada peça desenha a sua metade, do mesmo jeito em
+        // qualquer ordem: a de cima da comporta à borda, a de baixo da borda até onde a encosta mergulha no espelho dela. A largura é
+        // a mesma na borda, e a cota na borda é a mesma nas duas (o relevo suave casa ali).
+        const rows: { dd: number; y: number }[] = [];
+        if (d > 0) {
+          rows.push({ dd: INR - 0.016, y: wl + 0.0006 });
+          for (let dd = INR - 0.016 + REGO_STEP; dd < INR; dd += REGO_STEP) rows.push({ dd, y: hill.at(nx * dd, nz * dd) + REGO_UP });
+          rows.push({ dd: INR, y: hill.at(mx, mz) + REGO_UP });
+        } else {
+          rows.push({ dd: INR, y: hill.at(mx, mz) + REGO_UP });
+          for (let dd = INR - REGO_STEP; dd > SLUICE_LOW_AT - 0.04; dd -= REGO_STEP) {
+            const y = hill.at(nx * dd, nz * dd) + REGO_UP;
+            if (y <= wl + 0.001) {
+              rows.push({ dd, y: wl + 0.0006 });
+              break;
+            }
+            rows.push({ dd, y });
+          }
+          // Espuma rendada onde o rego entra no espelho: só o rastro (a linha de impacto da cachoeira fica antes da faixa, e o rastro
+          // some sozinho no fim dela), pequena e sem borda dura.
+          const end = rows[rows.length - 1].dd, W = 0.032, L = 0.07;
+          const b0 = FALL_D + 0.05, b1 = 0.21;
+          const q = [[0, -W], [0, W], [1, -W], [1, W]].map(([k, sj]) => {
+            const dd = end + 0.012 - k * L;
+            return { p: [nx * dd + tx * sj, wl + 0.0008, nz * dd + tz * sj] as V3, d: [b0 + (b1 - b0) * k, sj, W, seedF] };
+          });
+          for (const [a, b, c2] of [[q[0], q[2], q[1]], [q[1], q[2], q[3]]]) {
+            for (const v of [a, b, c2]) {
+              foamPos.push(...v.p);
+              foamDat.push(...v.d);
+            }
+          }
+        }
+        // A lâmina corre de cima (v = 0) para baixo (v = 1); a metade de cima vai até 0,5 na borda e a de baixo começa ali.
+        const v0 = d > 0 ? 0 : 0.5;
+        const vert = (k: number, j: number) => {
+          const r = rows[k], sj = (j / COLS_S * 2 - 1) * REGO_HW;
+          const a = rows[Math.max(0, k - 1)], b = rows[Math.min(rows.length - 1, k + 1)];
+          const slope = (b.y - a.y) / (Math.abs(b.dd - a.dd) || 1);
+          const dir = d > 0 ? 1 : -1; // sentido da correnteza ao longo da normal
+          const nl = Math.hypot(slope, 1);
+          const v = v0 + 0.5 * (k / Math.max(1, rows.length - 1));
+          return { p: [nx * r.dd + tx * sj, r.y, nz * r.dd + tz * sj] as V3, n: [(-nx * slope * dir) / nl, 1 / nl, (-nz * slope * dir) / nl] as V3, d: [v, sj, seedF, 1] };
+        };
+        for (let k = 0; k + 1 < rows.length; k++) {
+          for (let j = 0; j < COLS_S; j++) {
+            for (const tri of [[vert(k, j), vert(k + 1, j), vert(k, j + 1)], [vert(k, j + 1), vert(k + 1, j), vert(k + 1, j + 1)]]) {
+              let [p0, p1, p2] = tri;
+              const ux = p1.p[0] - p0.p[0], uy = p1.p[1] - p0.p[1], uz = p1.p[2] - p0.p[2];
+              const vx = p2.p[0] - p0.p[0], vy = p2.p[1] - p0.p[1], vz = p2.p[2] - p0.p[2];
+              const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+              if (cx * p0.n[0] + cy * p0.n[1] + cz * p0.n[2] < 0) [p1, p2] = [p2, p1];
+              for (const q of [p0, p1, p2]) {
+                fallPos.push(...q.p);
+                fallNrm.push(...q.n);
+                fallDat.push(...q.d);
+              }
+            }
+          }
+        }
+        continue;
+      }
+      if (d > 0) {
+        const drop = d * LEVEL_STEP, y0 = wl + 0.0006;
+        const rows = [-0.012, 0, 0.012, 0.024, 0.036, 0.05, 0.062, FALL_D].map((o) => {
+          const f = Math.max(0, o) / FALL_D;
+          const slope = (-drop * 2 * Math.max(0, o)) / (FALL_D * FALL_D);
+          const nl = Math.hypot(slope, 1);
+          return { o, y: y0 - drop * f * f, no: -slope / nl, ny: 1 / nl, v: f * f, half: HW * (1 + 0.6 * f) };
+        });
+        const vert = (r: (typeof rows)[number], j: number) => {
+          const sj = (j / COLS_S * 2 - 1) * r.half;
+          return { p: [mx + nx * r.o + tx * sj, r.y, mz + nz * r.o + tz * sj] as V3, n: [nx * r.no, r.ny, nz * r.no] as V3, d: [r.v, sj, seedF, 1] };
+        };
+        for (let k = 0; k + 1 < rows.length; k++) {
+          for (let j = 0; j < COLS_S; j++) {
+            const a = vert(rows[k], j), b = vert(rows[k], j + 1), c2 = vert(rows[k + 1], j), d2 = vert(rows[k + 1], j + 1);
+            for (const tri of [[a, c2, b], [b, c2, d2]]) {
+              let [p0, p1, p2] = tri;
+              const ux = p1.p[0] - p0.p[0], uy = p1.p[1] - p0.p[1], uz = p1.p[2] - p0.p[2];
+              const vx = p2.p[0] - p0.p[0], vy = p2.p[1] - p0.p[1], vz = p2.p[2] - p0.p[2];
+              const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+              if (cx * p0.n[0] + cy * p0.n[1] + cz * p0.n[2] < 0) [p1, p2] = [p2, p1];
+              for (const q of [p0, p1, p2]) {
+                fallPos.push(...q.p);
+                fallNrm.push(...q.n);
+                fallDat.push(...q.d);
+              }
+            }
+          }
+        }
+      } else {
+        // Espuma no pé do paredão, sobre a aba alagada desta peça (o material recorta a linha de impacto e o rastro).
+        const W = 0.056;
+        const q = [[0, -W], [0, W], [0.12, -W], [0.12, W]].map(([b, sj]) => {
+          const k = 1 - b / INR;
+          return { p: [mx * k + tx * sj, wl + 0.0008, mz * k + tz * sj] as V3, d: [b, sj, W, seedF] };
+        });
+        for (const [a, b, c2] of [[q[0], q[2], q[1]], [q[1], q[2], q[3]]]) {
+          for (const v of [a, b, c2]) {
+            foamPos.push(...v.p);
+            foamDat.push(...v.d);
+          }
+        }
       }
     }
   }
@@ -3580,6 +3785,91 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  // --- Cordada (Theme.ascent): a vila encostou no pé da serra. O ombro da serra virado para cada borda de vila ganha um marco de
+  // pedras no alto, e a trilha sobe da borda até ele: primeiro pelo chão até o pé do lado de fora do ombro, depois pela face dele.
+  // A altura de cada ponto é a da face mais alta da malha (`peakTop`) ou a do chão, a maior: os pés pisam nas facetas. Sem sorteio:
+  // o resto da peça sai igual com ou sem a vila ao lado (a peça é refeita quando a vizinha chega).
+  let ascents: TileBuild['ascents'];
+  const peakDeco = theme.ascent && rel?.style === 'serra' && opts.ascent?.some(Boolean) && relief?.kind === 'peak' ? decos.find((d) => d.key === 'peak') : undefined;
+  if (peakDeco && theme.ascent) {
+    const { x: px, z: pz, y: py, ry, sx, sy, sz } = peakDeco;
+    const cr = Math.cos(ry), sr = Math.sin(ry);
+    const shape = { snow: !!rel?.snow, crown: rel?.crown };
+    const toTile = (kx: number, kz: number): V2 => [px + kx * sx * cr + kz * sz * sr, pz - kx * sx * sr + kz * sz * cr];
+    const rockAt = (x: number, z: number) => {
+      const dx = x - px, dz = z - pz;
+      return py + peakTop(shape, (dx * cr - dz * sr) / sx, (dx * sr + dz * cr) / sz) * sy;
+    };
+    const groundAt = (x: number, z: number) => groundY(x, z) + (hill ? hill.at(x, z) : 0) + (hasSec ? liftAt(x, z) : 0);
+    // Os dois ombros que aparecem acima da encosta do cume (o terceiro fica coberto por ela). O alto de cada um é procurado numa
+    // grade em volta do centro do cone, na própria malha.
+    const shoulders = [1, 2].map((k) => {
+      const [ang, dist, rs] = PEAK_CONES[k];
+      const cx = Math.cos(ang) * dist * PEAK.r, cz = Math.sin(ang) * dist * PEAK.r, R = PEAK.r * rs;
+      let bx = cx, bz = cz, by = -Infinity;
+      for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
+        const kx = cx + (i / 6) * R * 0.45, kz = cz + (j / 6) * R * 0.45, y = peakTop(shape, kx, kz);
+        if (y > by) (by = y), (bx = kx), (bz = kz);
+      }
+      const out = Math.hypot(cx, cz) || 1;
+      return { top: toTile(bx, bz), foot: toTile(cx + (cx / out) * R * 1.05, cz + (cz / out) * R * 1.05) };
+    });
+    // As casas da peça (a planta com a folga da Paisagem viva e mais a largura de um montanhista): a trilha não atravessa parede.
+    const walls = decos.filter((o) => o.key.startsWith('wall:')).map((o) => {
+      const body = BODY[theme.houses[Number(o.key.slice(5))].body];
+      return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body.w * o.sx * FOOT_HALF + ASCENT_CLEAR, hd: body.d * o.sz * FOOT_HALF + ASCENT_CLEAR };
+    });
+    const inWall = (x: number, z: number) => walls.some((h) => Math.abs((x - h.x) * h.cs - (z - h.z) * h.sn) <= h.hw && Math.abs((x - h.x) * h.sn + (z - h.z) * h.cs) <= h.hd);
+    const marked = new Set<number>();
+    const cairn = tc(theme.ascent.cairn);
+    for (let i = 0; i < 6; i++) {
+      if (!opts.ascent![i] || (edges[i] !== T.Grass && edges[i] !== T.Forest && edges[i] !== T.Village)) continue;
+      const [mx, mz] = edgeMid(i);
+      // O ombro cuja direção (a partir do centro da serra) é a mais próxima da borda.
+      const toEdge = Math.atan2(mz - pz, mx - px);
+      let k = 0, bd = Infinity;
+      shoulders.forEach((s, j) => {
+        const a = Math.atan2(s.top[1] - pz, s.top[0] - px) - toEdge, d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+        if (d < bd) (bd = d), (k = j);
+      });
+      const s = shoulders[k];
+      // Trilha: da borda (um fio para dentro) ao pé de fora do ombro, e dele ao alto, parando ao lado do marco. Se uma casa da peça
+      // está no caminho, a saída anda ao longo da borda (meio, depois para os lados); sem saída livre, essa borda fica sem cordada.
+      const ml = Math.hypot(mx, mz), tx = -mz / ml, tz = mx / ml;
+      let path: number[] | undefined;
+      for (const off of ASCENT_OFFSETS) {
+        const start: V2 = [mx * 0.97 + tx * off, mz * 0.97 + tz * off];
+        const legs: [V2, V2][] = [[start, s.foot], [s.foot, s.top]];
+        const pts: number[] = [];
+        let blocked = false;
+        legs.forEach(([a, b], li) => {
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const n = Math.max(2, Math.ceil(len / 0.015));
+          // A última perna para a 0,06 do marco: o guia (meia largura ~0,024) fica ao lado das pedras (raio ~0,035), não dentro.
+          const end = li === legs.length - 1 ? Math.max(0, 1 - 0.06 / Math.max(len, 1e-6)) : 1;
+          for (let j = li ? 1 : 0; j <= n && !blocked; j++) {
+            const t = (j / n) * end, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+            if (inWall(x, z)) blocked = true;
+            const yg = groundAt(x, z), yr = rockAt(x, z);
+            pts.push(x, Math.max(yg, yr), z, yr > yg ? 1 : 0);
+          }
+        });
+        if (!blocked) {
+          path = pts;
+          break;
+        }
+      }
+      if (!path) continue;
+      if (!marked.has(k)) {
+        marked.add(k);
+        const topY = rockAt(s.top[0], s.top[1]);
+        const sc = 1.05 * Math.min(1.2, Math.max(0.85, sx));
+        decos.push({ key: 'cairn', x: s.top[0], y: topY - 0.006, z: s.top[1], ry: Math.atan2(mz - s.top[1], mx - s.top[0]), sx: sc, sy: sc, sz: sc, color: cairn, anchor: [px, pz] });
+      }
+      (ascents ??= []).push({ edge: i, path, anchor: [px, pz] });
+    }
+  }
+
   return {
     hill,
     pos: g.pos.f32(),
@@ -3596,6 +3886,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     fall: { pos: new Float32Array(fallPos), nrm: new Float32Array(fallNrm), dat: new Float32Array(fallDat) },
     foam: { pos: new Float32Array(foamPos), dat: new Float32Array(foamDat) },
     falls,
+    ascents,
   };
 }
 

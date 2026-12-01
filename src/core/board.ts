@@ -471,15 +471,24 @@ export class Board {
     return waterState(this.waterTiles(extra));
   }
 
+  /** Quantas peças têm água corrente e quantos cursos chegaram ao mar com `n` peças no tabuleiro (ver `waterIf`). */
+  private waterBase?: { n: number; flow: number; reached: number };
+
   /** O que uma peça de rio traria à água em (q, r): pontos, se a água dela corre e se o curso chega ao mar. */
   private waterIf(q: number, r: number, edges: readonly T[], level: number, def: TileDef) {
     const R = this.rules;
     const kind = this.springKind(q, r, edges, level, def.seed);
     const spring = kind !== null;
-    const before = this.waterNow();
+    // O "antes" é o mesmo para todas as candidatas do mesmo tabuleiro (a lista só cresce): a IA e o "Onde encaixa" conferem
+    // dezenas de casas e giros por jogada, e refazer a água do tabuleiro a cada uma era metade do custo no Relevo e na Terra.
+    let before = this.waterBase;
+    if (!before || before.n !== this.list.length) {
+      const now = this.waterNow();
+      before = this.waterBase = { n: this.list.length, flow: now.flow.size, reached: now.reached.size };
+    }
     const after = this.waterNow({ q, r, edges, level, spring });
-    const flowing = after.flow.size - before.flow.size;
-    const seas = after.reached.size - before.reached.size;
+    const flowing = after.flow.size - before.flow;
+    const seas = after.reached.size - before.reached;
     const hidden = kind === 'hidden';
     return { gain: flowing * R.flowPoints + seas * R.seaPoints + (hidden ? R.hiddenSpringPoints : 0), flows: after.flow.has(hkey(q, r)), sea: seas > 0, spring, hidden };
   }

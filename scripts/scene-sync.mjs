@@ -35,6 +35,9 @@ const cases = [
   // Sequências sorteadas: quantidade que muda, tipos e ordem que mudam, com a Viva ligada e desligada, no Clássico e no Terra.
   { name: 'sorteio-classico-viva', q: 'theme=holanda&seed=11&mode=classico&viva=1', fuzz: 22, rng: 11 },
   { name: 'sorteio-classico-sem-viva', q: 'theme=oriental&seed=12&mode=classico&viva=0', fuzz: 22, rng: 12 },
+  // Comportas entre arrozais (Theme.sluice): a peça de cima e a de baixo, em qualquer ordem, refeitas igual à reconstrução.
+  { name: 'comporta-oriental', q: 'theme=oriental&seed=7&mode=classico&viva=1', fuzz: 30, rng: 7 },
+  { name: 'comporta-oriental-rapido', q: 'theme=oriental&seed=7&mode=classico&viva=0', fuzz: 22, rng: 8, fast: true },
   { name: 'sorteio-egito-sem-viva', q: 'theme=egito&seed=15&mode=classico&viva=0', fuzz: 22, rng: 15, water: true },
   { name: 'rapido-classico-viva', q: 'theme=brasil&seed=13&mode=classico&viva=1', fuzz: 14, rng: 13, fast: true },
   { name: 'rapido-classico-sem-viva', q: 'theme=egito&seed=14&mode=classico&viva=0', fuzz: 14, rng: 14, fast: true },
@@ -46,6 +49,8 @@ const cases = [
   { name: 'corredeira-terra', q: 'theme=holanda&seed=123&mode=terra&viva=0', fuzz: 26, rng: 123, water: true },
   { name: 'corredeira-relevo', q: 'theme=holanda&seed=123&mode=relevo&viva=0', fuzz: 26, rng: 124, water: true },
   { name: 'corredeira-relevo-rapido', q: 'theme=holanda&seed=123&mode=relevo&viva=1', fuzz: 14, rng: 125, water: true, fast: true, wetRequired: true },
+  // Cordada (Theme.ascent): o marco nasce na peça da serra quando a vila encosta nela, em qualquer ordem, e a subida sai ao vivo.
+  { name: 'cordada-chamonix', q: 'theme=chamonix&seed=2&mode=classico&viva=1', fuzz: 40, rng: 2, village: true, ascentRequired: true },
   // Desfazer e recarga a partir de uma sequência rápida.
   { name: 'desfazer-rapido', q: 'theme=holanda&seed=31&mode=classico&viva=1', fuzz: 10, rng: 31, fast: true, undo: true },
 ].filter((c) => c.name.includes(filter));
@@ -125,18 +130,24 @@ for (const c of cases) {
     } else {
       for (let i = 0; i < c.fuzz; i++) {
         // Com `water`, prefere uma jogada que encoste água em água (onde a corredeira pode nascer).
-        const all = await page.evaluate(() => window.__legalMoves().map((x) => [...x, window.__waterTouch(...x)]));
-        const wet = c.water ? all.filter((x) => x[3] > 0) : [];
+        const all = await page.evaluate((v) => window.__legalMoves().map((x) => [...x, v ? window.__villageTouch(...x) : window.__waterTouch(...x)]), !!c.village);
+        // Com `village`, prefere uma jogada que encoste vila no pé de outra peça (onde a cordada pode nascer).
+        const wet = c.water || c.village ? all.filter((x) => x[3] > 0) : [];
         const list = wet.length && rnd() < 0.85 ? wet : all;
         if (!list.length) break;
         const m = list[Math.floor(rnd() * list.length)];
         if (!(await play(m.slice(0, 3)))) break;
         played.push(m.slice(0, 3));
-        if (m[3] > 0) wetTouches++;
+        if (m[3] > 0 && !c.village) wetTouches++;
         if (!c.fast) await settle();
       }
     }
     await settle();
+    if (c.ascentRequired) {
+      const a = await page.evaluate(() => window.__ascents());
+      if (!a.paths || !a.played) problems.push(`o caso dirigido não exercitou a cordada (${a.paths} trilhas, ${a.played} subidas ao vivo)`);
+      else note += `${a.paths} trilhas de cordada, ${a.played} subidas ao vivo; `;
+    }
     const inc = await page.evaluate(() => window.__sceneSig());
     await page.evaluate(() => window.__rebuildScene());
     await settle();
@@ -149,7 +160,7 @@ for (const c of cases) {
     const wetPieces = Object.values(full.pieces).filter((p) => p.water && !p.water.startsWith('0:')).length;
     if (c.wetRequired && (!wetTouches || wetPieces < 2)) problems.push('o caso dirigido deixou de exercitar um encaixe de água');
     const foam = Object.values(full.pieces).filter((p) => p.falls && p.falls.foam > 0).length;
-    note = `${played.length} jogadas, ${Object.keys(full.pieces).length} peças, ${full.smokeTotal} chaminés, ${full.mistTotal} névoas, ${foam} com corredeira, ${wetPieces} com água, ${wetTouches} jogadas com encaixe de água`;
+    note += `${played.length} jogadas, ${Object.keys(full.pieces).length} peças, ${full.smokeTotal} chaminés, ${full.mistTotal} névoas, ${foam} com corredeira, ${wetPieces} com água, ${wetTouches} jogadas com encaixe de água`;
     // Recarga: o replay do save reconstrói a mesma cena.
     await page.evaluate(() => window.__replayScene());
     await settle();
