@@ -1,19 +1,20 @@
-// Piloto de modelos prontos: converte modelos glTF binário (.glb) de acervos CC0 em geometria embutida no código.
+// Piloto de modelos prontos: converte modelos glTF (.glb e .gltf) e .obj de acervos CC0 em geometria embutida no código.
 // O jogo segue sem pasta de arte: o que entra no repositório é só `src/render/kits/modelos.data.ts`, gerado aqui,
 // com a posição dos vértices, a cor por vértice (lida da paleta do modelo) e os triângulos. Sem textura e sem
 // esqueleto: o modelo vira um kit como os desenhados em código (`color`, `tint`, `glow`, sombreamento por face).
 //
-// Uso: node scripts/modelos.mjs kenney=<pasta> quaternius=<pasta> fazenda=<pasta>   (grava src/render/kits/modelos.data.ts)
+// Uso: node scripts/modelos.mjs kenney=<pasta> quaternius=<pasta> fazenda=<pasta> kaykit=<pasta>   (grava src/render/kits/modelos.data.ts)
 //      node scripts/modelos.mjs ... --cores    (só lista as cores de cada modelo, por área, para escolher a primária)
 // Cada acervo é uma pasta fora do repositório (`ACERVOS`, abaixo, diz o que cada uma contém e de onde vem). Os arquivos
 // de origem NÃO vão para o repositório; o gerado guarda o nome e o sha256 de cada um, para se saber de onde veio e
-// refazer igual. Lê .glb (cor de material ou paleta em PNG ao lado) e .obj com .mtl (cor `Kd` do material).
+// refazer igual. Lê .glb e .gltf com o .bin ao lado (cor de material ou paleta em PNG ao lado) e .obj com .mtl (cor `Kd` do material).
 //
 // Formato de cada modelo (base64 de um binário, little-endian):
 //   u16 vértices, u16 triângulos, f32×3 mínimo da caixa, f32×3 tamanho da caixa,
 //   vértices × (u16×3 posição na caixa), vértices × (u8×3 cor sRGB + u8 papel), triângulos × 3 índices (u8 até 256 vértices, senão u16).
 // Papel 0 = cor fixa. Papel 1 = cor primária: a cor guardada é só o tom (200 = igual à primária), e quem monta o kit
 // decide se a primária vem do tema ou da cor da instância (`modeloGeometry` em src/render/kits/modelos.ts).
+// Papel 2 = cor fixa que acende à noite (o atributo `glow` do kit, como as janelas das casas).
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,6 +25,7 @@ const ACERVOS = {
   kenney: { nome: 'Kenney', url: 'https://kenney.nl', pasta: 'a pasta `3d/` do acervo, um kit por subpasta (`watercraft/boat-row-small.glb`, paleta em `watercraft/Textures/colormap.png`)' },
   quaternius: { nome: 'Quaternius', url: 'https://quaternius.com', pasta: 'os pacotes em .glb, um por subpasta (`ships_pack/Boat.glb`, `nature_pack/CommonTree_1.glb`)' },
   fazenda: { nome: 'Quaternius, Farm Buildings Pack', url: 'https://quaternius.com/packs/farmbuildings.html', pasta: 'a pasta `OBJ/` do pacote (`Barn.obj` e `Barn.mtl`)' },
+  kaykit: { nome: 'KayKit', url: 'https://kaylousberg.com', pasta: 'a pasta `Assets/gltf/` do Medieval Hexagon Pack (`decoration/props/wheelbarrow.gltf`, com o .bin e a paleta `hexagons_medieval.png` ao lado)' },
 };
 
 /**
@@ -32,7 +34,9 @@ const ACERVOS = {
  * `primary` = cor de origem que vira a primária ('#rrggbb'), 'auto' (a de maior área) ou nada (todas fixas);
  * `cells` = simplifica juntando os vértices numa grade de tantas células na maior medida (os pacotes do Quaternius têm
  * 1 a 4 mil triângulos por modelo; o kit mais pesado desenhado em código tem 768); `max` = teto de triângulos do modelo;
- * `far` = as células da versão leve de longe (`MODELOS_LONGE`), que o jogo troca com o zoom aberto como faz com as árvores.
+ * `far` = as células da versão leve de longe (`MODELOS_LONGE`), que o jogo troca com o zoom aberto como faz com as árvores;
+ * `tilt` = inclinação em graus antes de pôr o pé no chão (a escada de mão sai encostada, não a prumo);
+ * `glow` = cores de origem que acendem à noite, como as janelas (a chama do lampião).
  */
 const MODELOS = {
   // A ordem é a da galeria (`?modelos&gallery=modelo:`, 4 por fila): os altos atrás, os miúdos na frente.
@@ -54,6 +58,19 @@ const MODELOS = {
   fogueira: { src: 'kenney:survival/campfire-pit.glb', size: 0.04, turn: 0 },
   placa: { src: 'kenney:survival/signpost.glb', size: 0.03, turn: 0 },
   porco: { src: 'kenney:cube-pets/animal-pig.glb', size: 0.04, turn: 90, primary: 'auto' },
+  // Enfeites pedidos pela frente dos detalhes vivos (`Theme.details`), até ~250 triângulos cada e sem versão de longe:
+  // lá eles entram juntos numa malha por região, escondida com o zoom aberto. Kenney (Holiday, Fantasy Town, Nature
+  // e Survival Kit) e KayKit (Medieval Hexagon Pack).
+  lampiao: { src: 'kenney:holiday/lantern.glb', size: 0.016, turn: 0, glow: ['#ff9c35', '#ffd263'] },
+  escada: { src: 'kaykit:decoration/props/ladder.gltf', size: 0.024, turn: 0, tilt: 12 },
+  carroca: { src: 'kenney:fantasy-town/cart.glb', size: 0.07, turn: 0, cells: 12 },
+  fonte: { src: 'kenney:fantasy-town/fountain-round.glb', size: 0.07, turn: 0, cells: 10, max: 280 },
+  carrinho: { src: 'kaykit:decoration/props/wheelbarrow.gltf', size: 0.04, turn: 0, cells: 10 },
+  banco: { src: 'kenney:holiday/bench.glb', size: 0.045, turn: 0 },
+  canoa: { src: 'kenney:nature/canoe.glb', size: 0.08, turn: 0, primary: 'auto' },
+  caixote: { src: 'kenney:survival/box.glb', size: 0.03, turn: 0 },
+  cogumelos: { src: 'kenney:nature/mushroom_redGroup.glb', size: 0.025, turn: 0, primary: '#f19398' },
+  balde: { src: 'kenney:survival/bucket.glb', size: 0.018, turn: 0 },
 };
 
 const MAX_TRIS = 800;
@@ -99,6 +116,13 @@ function readPng(file) {
 
 function readGlb(file) {
   const b = fs.readFileSync(file);
+  if (file.endsWith('.gltf')) {
+    // glTF em texto: os dados ficam num .bin ao lado (um só, como nos pacotes do KayKit). O sha256 cobre os dois arquivos.
+    const json = JSON.parse(b.toString('utf8'));
+    if (json.buffers.length !== 1 || !json.buffers[0].uri || json.buffers[0].uri.startsWith('data:')) throw new Error(`${file}: esperava um .bin ao lado`);
+    const bin = fs.readFileSync(path.join(path.dirname(file), decodeURIComponent(json.buffers[0].uri)));
+    return { json, bin, sha: createHash('sha256').update(b).update(bin).digest('hex') };
+  }
   if (b.readUInt32LE(0) !== 0x46546c67) throw new Error(`${file}: não é um .glb`);
   let o = 12, json = null, bin = null;
   while (o < b.length) {
@@ -267,7 +291,11 @@ function convert(id, spec, roots, cells = spec.cells) {
   const { tris: all, sha } = triangles(path.join(roots[lib], rel));
   const full = all.filter((t) => area(t) > 1e-10);
   const tris = cells ? simplify(full, cells).filter((t) => area(t) > 1e-10) : full;
-  // Giro em torno de y, centro no plano, pé no chão e escala pela maior medida no plano.
+  // Inclinação (em torno de x), giro em torno de y, centro no plano, pé no chão e escala pela maior medida no plano.
+  if (spec.tilt) {
+    const b = (spec.tilt * Math.PI) / 180, cb = Math.cos(b), sb = Math.sin(b);
+    for (const t of tris) t.p = t.p.map(([x, y, z]) => [x, y * cb - z * sb, y * sb + z * cb]);
+  }
   const a = ((spec.turn ?? 0) * Math.PI) / 180, co = Math.cos(a), si = Math.sin(a);
   for (const t of tris) t.p = t.p.map(([x, y, z]) => [x * co + z * si, y, -x * si + z * co]);
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
@@ -279,6 +307,7 @@ function convert(id, spec, roots, cells = spec.cells) {
   // Cor primária: os vértices perto dela guardam só o tom (200 = igual), para o tema ou a instância darem a cor.
   const pal = palette(tris);
   const prim = spec.primary === 'auto' ? unhex(pal[0][0]) : spec.primary ? unhex(spec.primary) : null;
+  const glow = (spec.glow ?? []).map(unhex);
   const tone = (c) => {
     const v = Math.round(Math.min(255, (200 * lum(c)) / Math.max(lum(prim), 1e-4)));
     return [v, v, v, 1];
@@ -289,7 +318,7 @@ function convert(id, spec, roots, cells = spec.cells) {
   for (const t of tris) {
     for (let k = 0; k < 3; k++) {
       const q = t.p[k].map((v, j) => Math.round(((v - min[j]) / span[j]) * 65535));
-      const c = prim && near(t.c[k], prim) < 40 ? tone(t.c[k]) : [...t.c[k], 0];
+      const c = prim && near(t.c[k], prim) < 40 ? tone(t.c[k]) : [...t.c[k], glow.some((g) => near(t.c[k], g) < 40) ? 2 : 0];
       const key = q.join(',') + '|' + c.join(',');
       if (!verts.has(key)) { verts.set(key, vlist.length); vlist.push({ q, c }); }
       idx.push(verts.get(key));
@@ -333,7 +362,7 @@ if (flag === '--cores') process.exit(0);
 
 const lines = [
   '// GERADO por scripts/modelos.mjs: não edite à mão. Para mudar um modelo, mude a lista `MODELOS` do script e rode de novo.',
-  '// Origem: acervos de ' + [...new Set(Object.values(ACERVOS).map((a) => a.nome.split(',')[0]))].map((n) => `${n} (${Object.values(ACERVOS).find((a) => a.nome.startsWith(n)).url.split('/').slice(0, 3).join('/')})`).join(' e ') + ', todos sob Creative Commons Zero (CC0 1.0): uso livre, sem crédito obrigatório.',
+  '// Origem: acervos de ' + [...new Set(Object.values(ACERVOS).map((a) => a.nome.split(',')[0]))].map((n) => `${n} (${Object.values(ACERVOS).find((a) => a.nome.startsWith(n)).url.split('/').slice(0, 3).join('/')})`).join(', ').replace(/, ([^,]*)$/, ' e $1') + ', todos sob Creative Commons Zero (CC0 1.0): uso livre, sem crédito obrigatório.',
   '// Cada linha traz o acervo, o arquivo de origem e o sha256 dele; os arquivos de origem não ficam no repositório.',
   '// Formato do binário (base64): ver o cabeçalho de scripts/modelos.mjs.',
   'export const MODELOS = {',
