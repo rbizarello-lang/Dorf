@@ -32,7 +32,7 @@ O que o jogo já tem (`life.ts`): barcos, carroças e trens nas rotas, animais d
 | V.4 | Campo e pasto vivos: lavrador e espantalho na lavoura, rebanho que pasta junto, pastor | A lavoura e o prado são os terrenos mais parados | médio |
 | V.5 | Beira d'água: lavadeiras, patos e garças na margem, roda-d'água girando | O rio é onde o olho já vai | baixo a médio |
 
-**Estado em 01/12:** V.2, V.3, V.4 e a lavadeira e as aves do V.5 estão feitos ([relatório da onda V](ONDA-V.md), mecanismo `Theme.details`). O V.1 e os barcos estão com a thread da onda 2 (PR #151). Faltam a cerca de quintal, a roda-d'água girando e os `details` da Holanda (o tema está com o Astra).
+**Estado em 01/12:** V.2, V.3, V.4 e a lavadeira e as aves do V.5 estão feitos ([relatório da onda V](ONDA-V.md), mecanismo `Theme.details`). O V.1 e os barcos estão com a thread da onda 2 (PR #151). Faltam a cerca de quintal, a roda-d'água girando e os `details` da Holanda (o tema está com o Astra). **02/12:** tudo isso está na `main` (#150 e #151); os `details` da Holanda são o item 7 da rodada 3, com o Astra.
 
 **Segunda rodada da onda V (01/12):** o Roger aprovou o caminho e pediu "o triplo ou mais em elementos, que vão aparecendo e deixando o cenário mais complexo conforme o mapa cresce". Feito: cada peça tem uma camada de 0 a 3 pela vizinhança ocupada, e cada camada acrescenta detalhes (de 10 para até 32 tipos por tema; de 2 para 16 a 19 detalhes por peça entre a fronteira e o miolo), com os enfeites parados numa malha só por região. A cerca de quintal entrou. [Relatório](ONDA-V2.md).
 
@@ -132,9 +132,9 @@ A ordem é valor visual por esforço, respeitando o que depende de quê. Nenhum 
 | # | O quê | Por quê | Estado |
 | --- | --- | --- | --- |
 | 1.1 | Nitidez da Alta e do Ultra: RCAS de 0,4 para 0,15 e desfoque de miniatura contido nas duas metades | Ilha 26% mais nítida; o alto da ilha 2,4 vezes | na `main` desde 01/12 (`bf016ae`) |
-| 1.2 | Lajes das casas vazias em repouso só com contorno fino; o preenchimento aparece em volta do fantasma | À noite e no papel eram o elemento mais claro da tela | feito, PR da onda 1 (`?lajes=base` volta) |
-| 1.3 | Névoa rasteira do amanhecer e do entardecer em bancos soltos e quase nada sobre a ilha | As duas horas mais fracas do jogo. O que cobria o mar era a névoa rasteira, não as nuvens | feito, PR da onda 1 (`?nevoa=base` volta) |
-| 1.4 | Brilho do sol no mar com teto pela variação da normal no pixel | Granulado em meio mar no Inverno | feito, PR da onda 1 (`?brilho=base` volta); falta conferir numa GPU de verdade |
+| 1.2 | Lajes das casas vazias em repouso só com contorno fino; o preenchimento aparece em volta do fantasma | À noite e no papel eram o elemento mais claro da tela | na `main` desde 02/12 (#150; `?lajes=base` volta) |
+| 1.3 | Névoa rasteira do amanhecer e do entardecer em bancos soltos e quase nada sobre a ilha | As duas horas mais fracas do jogo. O que cobria o mar era a névoa rasteira, não as nuvens | na `main` desde 02/12 (#150; `?nevoa=base` volta) |
+| 1.4 | Brilho do sol no mar com teto pela variação da normal no pixel | Granulado em meio mar no Inverno | na `main` desde 02/12 (#150; `?brilho=base` volta); o ajuste fino pelo ângulo e pela distância é o item 4 da rodada 3, com o Astra |
 
 Medidas e pranchas da onda 1 em [ONDA-1.md](ONDA-1.md).
 
@@ -147,6 +147,8 @@ Medidas e pranchas da onda 1 em [ONDA-1.md](ONDA-1.md).
 | 2.3 | Mata como mancha escura: chão mais escuro sob a copa e copas mais juntas | No zoom de jogo mata e prado são o mesmo verde | médio | 0.1 |
 | 2.4 | Normal suave no chão em todos os modos | O chão é facetado; nas encostas aparecem os triângulos | médio | 0.1 |
 
+**Estado em 02/12:** 2.1 e 2.3 na `main` (#151); a Holanda segue fora da regra da 2.1 e é o item 7 da rodada 3, com o Astra. 2.2 virou o campo grande, na `main` (#155). 2.4 não foi feito.
+
 ### Onda 3: a vila como lugar
 
 | # | O quê | Por quê | Esforço | Depende de |
@@ -156,6 +158,8 @@ Medidas e pranchas da onda 1 em [ONDA-1.md](ONDA-1.md).
 | 3.3 | Acabamento da Era III por tema: o Egito ganha faixa pintada no lugar do enxaimel | Fidelidade do tema | baixo a médio | nada |
 | 3.4 | Sombra de beiral e de quina assada na cor dos kits | Volume nas casas também na Média e na Baixa; há um protótipo de outubro na branch `claude/project-thread-aez0su` | médio | nada |
 
+**Estado em 02/12:** 3.1 na `main` (#151, quintais; `?vila=base` volta). 3.3 feito na rodada 3 (item 1, abaixo), para o Egito, o Inverno e o Oriente. 3.2 e 3.4 não foram feitos.
+
 ### Onda 4: horas do dia
 
 | # | O quê | Por quê | Esforço |
@@ -163,13 +167,36 @@ Medidas e pranchas da onda 1 em [ONDA-1.md](ONDA-1.md).
 | 4.1 | Gradação por hora com LUT (V9 do plano anterior): noite azul de luar também na areia | A noite do Egito e do Brasil sai parda | médio |
 | 4.2 | Amanhecer com cor: sol baixo rosa e dourado, bruma a um terço | Hoje é cinza-azulado e sem contraste | baixo |
 
+**Estado em 02/12:** 4.1 é parte do item 5 da rodada 3, com o Astra. 4.2 não foi feito.
+
 ### Onda 5: a jogada
 
 | # | O quê | Por quê | Esforço |
 | --- | --- | --- | --- |
 | 5.1 | As bordas que encaixaram acendem por um instante, com o som afinado pelo número de encaixes (V11) | Falta o retorno de "isto encaixou" | médio |
 
+**Estado em 02/12:** o brilho das bordas é o item 10 da rodada 3 (feito, abaixo). O som afinado pelo número de encaixes não foi feito.
+
 Se for para escolher só três depois da onda 0: **2.1, 1.2 e 2.2**. São os que mais mudam a primeira impressão no zoom de jogo.
+
+## Rodada 3 (02/12): a avaliação do Astra sobre a `main` `41e21f6`
+
+O Astra avaliou a `main` `41e21f6` e propôs dez aprimoramentos. O Roger aprovou os dez e dividiu a execução pelos arquivos de cada um, para os dois não mexerem no mesmo lugar. A orientação do Astra está nos arquivos do projeto (`visual-3/ORIENTACAO-ASTRA.md`).
+
+| # | O quê | Com quem | Estado |
+| --- | --- | --- | --- |
+| 9 | Enquadramento no celular: a ilha fica no meio da faixa livre entre os cartões, e a ilha comprida gira até 60° para caber | Claude | feito, PR da rodada 3 (sem parâmetro próprio: `?enquadra=0` desliga todo o enquadramento automático, D54 inclusive) |
+| 1 | Identidade arquitetônica nas eras: a Era III de cada tema tem acabamento próprio (`HouseKind.trimStyle`): faixa pintada no Egito, tabuado no Inverno, treliça `koshi` no Oriente; o enxaimel fica na Holanda, no Brasil e em Chamonix | Claude | feito, PR da rodada 3 (`?gallery=casas&era=2` mostra) |
+| 2 | Vilas em conjuntos: as casas extras ficam em fileira ao longo da rua, de frente para ela, e no encontro de ruas há um largo | Claude | feito, PR da rodada 3 (`?quadra=base` volta) |
+| 10 | O que a jogada transformou: as bordas que encaixaram acendem por um instante, e as vizinhas que crescem com a Paisagem viva soltam um brilho | Claude | feito, PR da rodada 3 (`?realce=0` desliga) |
+| 8 | Cenas cotidianas: os moradores param para conversar na praça e na rua, uns com saco, outros com cesto na cabeça ou de mãos livres | Claude | feito, PR da rodada 3 |
+| 6 | Proporções: bicho com teto de altura perto das casas (a garça ia a 0,21, quase uma casa; agora 0,078) | Claude | feito, PR da rodada 3 |
+| 3 | Chão de longe mais calmo | Astra | com o Astra (`astra/visual-3`) |
+| 4 | Brilho da água pelo ângulo e pela distância | Astra | com o Astra |
+| 5 | Hierarquia da luz à noite (e a 4.1 acima) | Astra | com o Astra |
+| 7 | Acabamento da Holanda (`Theme.details`, vila e telhados na regra) | Astra | com o Astra |
+
+Relatório e pranchas da parte do Claude em [visual-3](../visual-3/RELATORIO-CLAUDE.md).
 
 ## Protótipo desta rodada: nitidez da Alta
 

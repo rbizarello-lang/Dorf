@@ -358,7 +358,85 @@ function caiadoTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number
   return parts;
 }
 
-function trimFor(style: BodyStyle, trim: Col, w: number, h: number, d: number): Part[] {
+/** O acabamento da casa pelo estilo do tema (`HouseKind.trimStyle`): cada estilo é a madeira, a cal ou a pintura do lugar. */
+function trimParts(k: HouseKind, w: number, h: number, d: number): Part[] {
+  const trim = k.trim!;
+  switch (k.trimStyle) {
+    case 'caiado': return caiadoTrim(k.body, trim, w, h, d);
+    case 'faixa': return faixaTrim(k.body, trim, w, h, d);
+    case 'tabuado': return tabuadoTrim(k.body, trim, w, h, d);
+    case 'koshi': return trimFor(k.body, trim, w, h, d, false).concat(koshiSlats(k.body, trim, w, d));
+    default: return trimFor(k.body, trim, w, h, d);
+  }
+}
+
+/** Andares do corpo (para cintas e frisos entre eles). */
+const floorLines = (style: BodyStyle, h: number) => (style === 'tall' ? [0.066, 0.124] : style === 'sobrado' ? [0.07] : []).filter((y) => y < h - 0.02);
+
+/**
+ * Adobe pintado (`faixa`, Egito): friso largo na cor do `trim` logo abaixo da laje, com um filete de ocre-vermelho por
+ * baixo, o mesmo friso entre os andares e a verga sobre a porta. Nada de madeira na fachada: é a parede de barro rebocada.
+ */
+function faixaTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number): Part[] {
+  const ochre = '#b5533a';
+  if (style === 'round') {
+    return [
+      { geo: cyl(w / 2 + 0.003, w / 2 + 0.003, 0.012, 12, 0, h - 0.02), color: trim },
+      { geo: cyl(w / 2 + 0.003, w / 2 + 0.003, 0.003, 12, 0, h - 0.025), color: ochre },
+    ];
+  }
+  const band = (y: number, hh: number, color: Col): Part => ({ geo: box(w + 0.004, hh, d + 0.004, 0, y), color });
+  const parts: Part[] = [band(h - 0.02, 0.012, trim), band(h - 0.025, 0.003, ochre)];
+  for (const y of floorLines(style, h)) parts.push(band(y, 0.006, trim));
+  // Verga de pedra pintada sobre a porta (a porta tem 0,056 a 0,062 de altura).
+  const dh = style === 'tall' ? 0.062 : 0.056;
+  parts.push({ geo: box(0.058, 0.007, 0.006, 0, dh + 0.004, d / 2 + 0.002), color: trim });
+  return parts;
+}
+
+/**
+ * Casa de tábuas (`tabuado`, nórdica): tábuas verticais na cor da própria parede, um pouco mais escuras (o mata-junta),
+ * cunhais e testeira sob o beiral na cor do `trim` (a madeira branca da casa vermelha) e a cinta entre os andares.
+ */
+function tabuadoTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number): Part[] {
+  if (style === 'round') return [{ geo: cyl(w / 2 + 0.004, w / 2 + 0.004, 0.01, 12, 0, h - 0.012), color: trim }];
+  const t = 0.01;
+  const parts: Part[] = [];
+  for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) parts.push({ geo: box(t, h, t, x, 0, z), color: trim });
+  parts.push({ geo: box(w + 0.006, 0.008, d + 0.006, 0, h - 0.012), color: trim });
+  for (const y of floorLines(style, h)) parts.push({ geo: box(w + 0.004, 0.005, d + 0.004, 0, y), color: trim });
+  const faces: [number, number, number, number][] = [
+    [w, 0, 0, d / 2 + Z_BEAM],
+    [w, Math.PI, 0, -d / 2 - Z_BEAM],
+    [d, Math.PI / 2, w / 2 + Z_BEAM, 0],
+    [d, -Math.PI / 2, -w / 2 - Z_BEAM, 0],
+  ];
+  const bh = h * 0.7, by = h * 0.3 - 0.002;
+  for (const [len, rot, ox, oz] of faces) {
+    const n = Math.max(2, Math.round(len / 0.026));
+    for (let i = 1; i < n; i++) {
+      const x = -len / 2 + (i * len) / n;
+      parts.push({ geo: new THREE.PlaneGeometry(0.0035, bh - 0.012).rotateY(rot).translate(ox + Math.cos(rot) * x, by + (bh - 0.012) / 2, oz - Math.sin(rot) * x), color: '#c4c4c4', tint: 1 });
+    }
+  }
+  return parts;
+}
+
+/** Treliça de ripas verticais (`koshi`) no térreo da frente da machiya, por cima das janelas de baixo. */
+function koshiSlats(style: BodyStyle, trim: Col, w: number, d: number): Part[] {
+  if (style === 'round') return [];
+  const parts: Part[] = [];
+  const top = style === 'tall' ? 0.06 : 0.052, lo = 0.016, half = w / 2 - 0.014;
+  for (let x = -half; x <= half + 1e-6; x += 0.0085) {
+    // Deixa o vão da porta livre.
+    if (Math.abs(x) < 0.026) continue;
+    parts.push({ geo: new THREE.PlaneGeometry(0.0026, top - lo).translate(x, lo + (top - lo) / 2, d / 2 + Z_GLASS + 0.001), color: trim });
+  }
+  parts.push({ geo: new THREE.PlaneGeometry(w - 0.02, 0.004).translate(0, top, d / 2 + Z_GLASS + 0.001), color: trim });
+  return parts;
+}
+
+function trimFor(style: BodyStyle, trim: Col, w: number, h: number, d: number, braces = true): Part[] {
   if (style === 'round') return [{ geo: cyl(w / 2 + 0.004, w / 2 + 0.004, 0.012, 12, 0, h - 0.012), color: trim }];
   const t = 0.012;
   const parts: Part[] = [];
@@ -373,6 +451,7 @@ function trimFor(style: BodyStyle, trim: Col, w: number, h: number, d: number): 
   ];
   for (const [len, rot, ox, oz] of faces) {
     for (const y of beams) parts.push({ geo: new THREE.PlaneGeometry(len + t, t).rotateY(rot).translate(ox, y + t / 2, oz), color: trim });
+    if (!braces) continue;
     // Diagonais (escoras) nos cantos de cada painel acima de uma viga, inclinadas para dentro.
     const tops = [...beams.slice(1), h];
     beams.forEach((y0, i) => {
@@ -395,7 +474,7 @@ function wallGeometry(k: HouseKind, win: Col) {
   // Duas faixas de valor: base de pedra 35% mais escura (30% da altura) e reboco em cima.
   const base = (hh: number) => ({ ys: [hh * 0.3], f: [0.65, 1] });
   const parts: Part[] = [{ geo: body, color: k.tone ?? '#ffffff', tint: 1, bands: base(h) }, ...windowsFor(k.body, win, w, h, d, k.bright, k.trim, doorColor(k))];
-  if (k.trim) parts.push(...(k.trimStyle === 'caiado' ? caiadoTrim(k.body, k.trim, w, h, d) : trimFor(k.body, k.trim, w, h, d)));
+  if (k.trim) parts.push(...trimParts(k, w, h, d));
   if (k.body === 'terrace') parts.push(...terraceWallParts(win, doorColor(k), k.bright));
   if (k.body === 'annex') {
     shift(parts, ANNEX.ox);
@@ -1403,9 +1482,21 @@ function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn']) {
  * da casa e sumia entre as plantas (pedido do Roger em 02/12/2026). O escriba é gente e fica do tamanho dos aldeões.
  */
 const BEAST_SCALE = 1.35;
+/**
+ * Proporção conjunta (item 6 da rodada 3 do visual): o aldeão tem ~0,07 de altura e a casa ~0,3. Com os 35% a mais, alguns bichos
+ * passavam de três pessoas (a garça a 0,21, mais alta que a parede da casa; o cervo a 0,14) e brigavam com as casas pelo olho. Teto de
+ * altura por bicho, depois da escala: bicho grande até 1,5 pessoa, os de porte médio até ~1,3, as aves pernaltas até ~1,1. Quem já
+ * estava abaixo do teto não muda (as vacas e as ovelhas do pedido do Roger ficam como estão).
+ */
+const BEAST_CAP = 0.105;
+const BEAST_CAPS: Partial<Record<AnimalKind, number>> = { heron: 0.078, ibis: 0.072, deer: 0.095, rhea: 0.092, maned: 0.085, fox: 0.06 };
 function beastGeometry(kind: AnimalKind): THREE.BufferGeometry {
   const g = animalGeometry(kind);
-  return kind === 'scribe' ? g : g.scale(BEAST_SCALE, BEAST_SCALE, BEAST_SCALE);
+  if (kind === 'scribe') return g;
+  g.scale(BEAST_SCALE, BEAST_SCALE, BEAST_SCALE);
+  g.computeBoundingBox();
+  const h = g.boundingBox!.max.y - Math.min(0, g.boundingBox!.min.y), cap = BEAST_CAPS[kind] ?? BEAST_CAP;
+  return h > cap ? g.scale(cap / h, cap / h, cap / h) : g;
 }
 
 function animalGeometry(kind: AnimalKind): THREE.BufferGeometry {
@@ -1721,7 +1812,7 @@ function lanternFolkGeometry(folk: { skin: string; hat: HatStyle; hatColor: stri
  * Aldeão de 0,05 de altura (0,07 depois da escala), olhando para +x, com o pé na origem: calça, camisa (cor da
  * instância), cabeça, chapéu do tema e a ferramenta do ofício.
  */
-function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
+function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod' | 'walk' | 'basket', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
   const { skin, hat, hatColor } = folk;
   // A lavadeira fica de joelhos, o tronco inclinado para a frente (+x, onde está a água): a cabeça e o chapéu vão junto.
   const kneel = tool === 'wash';
@@ -1762,6 +1853,14 @@ function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' 
     parts.push({ geo: strut([0.006, 0.026, 0.009], [0.062, 0.05, 0.009], 0.0014), color: wood });
     parts.push({ geo: box(0.0006, 0.05, 0.0006, 0.062, 0, 0.009), color: '#e8e4d8' });
     parts.push({ geo: cyl(0.005, 0.004, 0.007, 6, -0.004, 0, -0.014), color: '#c9a45c' });
+  } else if (tool === 'walk') {
+    // Morador de mãos livres: os braços ao lado do corpo (cenas da vila: conversa na praça, o passeio).
+    parts.push({ geo: strut([0, 0.03, 0.0098], [0.002, 0.014, 0.011], 0.0024), color: '#ffffff', tint: 1 }, { geo: strut([0, 0.03, -0.0098], [0.002, 0.014, -0.011], 0.0024), color: '#ffffff', tint: 1 });
+  } else if (tool === 'basket') {
+    // Cesto na cabeça, seguro por uma das mãos: a feira, a roupa lavada, a colheita.
+    parts.push({ geo: cyl(0.012, 0.009, 0.007, 8, 0, 0.0475), color: '#c9a45c', grad: [0.8, 1.05, 0.0475, 0.0545] });
+    parts.push({ geo: cyl(0.011, 0.011, 0.0025, 8, 0, 0.0545), color: '#8fae5a' });
+    parts.push({ geo: strut([0, 0.03, 0.0095], [0.001, 0.049, 0.011], 0.0022), color: skin });
   } else if (tool === 'wash') {
     // A pedra de bater na beira e o pano claro sobre ela.
     parts.push({ geo: box(0.014, 0.004, 0.014, 0.024, 0), color: '#8f8a80' });
@@ -2775,7 +2874,7 @@ export class Lib {
     set('wonder:crown', wonder.crown);
     this.wonderSize = { h: wonder.h, w: wonder.w };
     const folk = theme.folk ?? { skin: '#c99a72', hat: 'none', hatColor: '#000' };
-    for (const t of ['axe', 'hoe', 'sack'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
+    for (const t of ['axe', 'hoe', 'sack', 'walk', 'basket'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;
     // O kit de um detalhe parado é desenhado em código (`PropKit`) ou vem do catálogo de modelos prontos (`modelo:<id>`).

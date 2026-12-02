@@ -6,7 +6,7 @@ import type { Board, Check, PlaceResult, Placed } from '../core/board';
 import type { WaterState } from '../core/water';
 import type { PatchView, TerraView } from '../core/terra';
 import { EggTracker, phaseOfTod, type EggSpec } from '../core/eggs';
-import { DIRS, edgeMid, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
+import { DIRS, edgeMid, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
 import { NO_STAGES, livingStages, previewStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { settledTier, tierReach } from '../core/settled';
@@ -46,6 +46,13 @@ import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { FOOT_HALF, LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type NbWater, type TileBuild } from './tileBuilder';
 import { NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
+
+/** Realce do encaixe ligado (padrão); `?realce=0` o desliga, para capturas antes e depois com o mesmo build. */
+let seamOff = false;
+export const setSeamOff = (on: boolean) => {
+  seamOff = on;
+};
+const WHITE_C = new THREE.Color('#ffffff');
 import { VertexBufferWatch } from './vbuf';
 
 export type { Quality };
@@ -1085,6 +1092,10 @@ export class World {
   private markers: THREE.Mesh[] = [];
   /** Anéis dourados que se abrem em volta da peça (encaixe perfeito, nova era); cada um com o próprio material para apagar sozinho. */
   private halos: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicNodeMaterial>; t: number; dur: number; grow: number }[] = [];
+  /** Realce do encaixe (item 10 da rodada 3 do visual): a emenda de cada borda que casou acende e apaga em ~1,2 s. */
+  private seamGlows: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicNodeMaterial>; t: number }[] = [];
+  /** Até quando (no relógio do mundo) a vizinha que cresce com a Paisagem viva solta folhas e brilho: só depois de uma jogada, não na reconstrução. */
+  private growFxUntil = -1;
   /** Posição das marcas de borda relativa ao fantasma (elas acompanham a peça flutuando). */
   private markerLocal: THREE.Vector3[] = [];
   private ghost: LiveTile | null = null;
@@ -2906,6 +2917,7 @@ export class World {
       this.hillRebakes += n;
     }
     this.hillMs = this.hillTotalMs = performance.now() - t0;
+    this.growFxUntil = this.time + 4;
     // Paisagem viva: as peças cujo estágio mudou (as vizinhas e, na Terra, as da mancha) entram numa fila, que a `tick` esvazia em
     // poucas por quadro (uma mancha grande que fecha muda dezenas de uma vez: o pior quadro não pode juntar todas). As peças que
     // subiram de camada (detalhes vivos: o mapa cresceu em volta delas) entram na mesma fila.
@@ -2998,6 +3010,12 @@ export class World {
     const channel = channelOn && this.channelChanged(p, nextWidths);
     const ground = channel || sig !== rec.sig;
     if (!ground && vsig === rec.vsig) return false;
+    // A vizinha que subiu de estágio logo depois de uma jogada solta folhas e brilho: é onde a etiqueta dizia "N crescem".
+    if (this.vivaOn && this.time < this.growFxUntil && p !== this.board.list[this.board.list.length - 1] && vsig.slice(0, vsig.indexOf('|')) !== rec.vsig.slice(0, rec.vsig.indexOf('|'))) {
+      const { x, z } = hexToWorld(p.q, p.r);
+      this.burst(x, z, 'sparkle', 8, 0.12);
+      if (!this.reducedMotion) this.burst(x, z, 'dust', 3);
+    }
     const oldFlow = this.flows.get(p.key) ?? [0, 0, 0, 0, 0, 0];
     const nextFlow = channelOn && this.pieceRelief && this.board.rules.springs ?
       this.waterOf().flow.get(p.key) ?? [0, 0, 0, 0, 0, 0] : oldFlow;
@@ -3977,6 +3995,7 @@ export class World {
    */
   placeFx(res: PlaceResult) {
     const { x, z } = hexToWorld(res.placed.q, res.placed.r);
+    this.seamFx(res.placed);
     if (this.board && this.harbors && !this.reducedMotion) {
       for (const port of res.deliveries) this.harbors.depart(this.board, port, (q, r) => {
         const key = hkey(q, r);
@@ -4024,6 +4043,58 @@ export class World {
     }
   }
 
+  /**
+   * O que o encaixe juntou: cada borda que casou com a vizinha acende como um fio de luz ao longo da emenda (a água na cor da
+   * água, o resto no brilho do tema), com faíscas por cima. Sem malha nova por jogada: até 6 fios reaproveitados. `?realce=0` desliga.
+   */
+  private seamFx(p: Placed) {
+    if (!this.board || seamOff) return;
+    const c = hexToWorld(p.q, p.r);
+    for (let i = 0; i < 6; i++) {
+      const [dq, dr] = DIRS[i];
+      const nb = this.board.get(p.q + dq, p.r + dr);
+      if (!nb || nb.edges[opposite(i)] !== p.edges[i]) continue;
+      const n = hexToWorld(nb.q, nb.r);
+      const mx = (c.x + n.x) / 2, mz = (c.z + n.z) / 2;
+      // A emenda é perpendicular à reta entre os centros.
+      const ax = -(n.z - c.z), az = n.x - c.x, al = Math.hypot(ax, az) || 1;
+      let s = this.seamGlows.find((o) => !o.mesh.visible);
+      if (!s) {
+        if (this.seamGlows.length >= 6) s = this.seamGlows[0];
+        else {
+          // Cada fio tem a sua malha (8 trechos): os vértices vão para o chão de verdade da emenda, que sobe e desce com as Encostas.
+          const geo = new THREE.PlaneGeometry(HEX_R * 0.9, 0.06, 8, 1).rotateX(-Math.PI / 2);
+          geo.userData.base = (geo.attributes.position.array as Float32Array).slice();
+          const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.renderOrder = 2;
+          this.scene.add(mesh);
+          s = { mesh, t: 0 };
+          this.seamGlows.push(s);
+        }
+      }
+      const water = p.edges[i] === T.Water;
+      s.mesh.material.color.copy(water ? this.waterColor.clone().lerp(WHITE_C, 0.55) : tc(this.theme.sparkle)).multiplyScalar(water ? 1.2 : 1.5);
+      s.mesh.material.opacity = 0;
+      const pos = s.mesh.geometry.attributes.position as THREE.BufferAttribute, base = s.mesh.geometry.userData.base as Float32Array;
+      const ux = ax / al, uz = az / al;
+      for (let v = 0; v < pos.count; v++) {
+        const along = base[v * 3], across = base[v * 3 + 2];
+        const wx = mx + ux * along - uz * across, wz = mz + uz * along + ux * across;
+        pos.setXYZ(v, wx, this.heightAt(wx, wz) + this.riseAt(wx, wz) + 0.035, wz);
+      }
+      pos.needsUpdate = true;
+      s.mesh.geometry.computeBoundingSphere();
+      s.mesh.visible = true;
+      s.t = 0;
+      for (let k = -1; k <= 1; k++) {
+        const t = k * HEX_R * 0.3;
+        const px = mx + (ax / al) * t, pz = mz + (az / al) * t;
+        if (!this.reducedMotion) this.sprites.sparkle(px, pz, tc(this.theme.sparkle), 2, this.heightAt(px, pz) + this.riseAt(px, pz) + 0.05);
+      }
+    }
+  }
+
   /** Bando de pássaros que levanta voo do lugar (marcos da partida). */
   flushBirds(x: number, z: number) {
     if (this.reducedMotion) return;
@@ -4045,6 +4116,14 @@ export class World {
   }
 
   private stepHalos(dt: number) {
+    for (const s of this.seamGlows) {
+      if (!s.mesh.visible) continue;
+      s.t += dt;
+      // Acende rápido (0,15 s) e apaga devagar até 1,3 s.
+      const u = s.t;
+      s.mesh.material.opacity = u < 0.15 ? u / 0.15 : Math.max(0, 1 - (u - 0.15) / 1.15) ** 2;
+      if (u >= 1.3) s.mesh.visible = false;
+    }
     for (const h of this.halos) {
       if (!h.mesh.visible) continue;
       h.t += dt;
@@ -4425,8 +4504,9 @@ export class World {
   }
 
   /** Depuração visual: todos os kits do tema lado a lado (?gallery). */
-  showGallery(only?: string) {
-    // `?gallery=casas` mostra só as casas (parede + telhado de cada tipo), maiores.
+  showGallery(only?: string, era?: number) {
+    // `?gallery=casas` mostra só as casas (parede + telhado de cada tipo), maiores; `&era=0..3` as mostra nessa era.
+    if (era !== undefined) this.lib.setEra(era);
     // Qualquer outro valor filtra pelo prefixo da chave (`?gallery=wonder:`, `?gallery=gate`, `?gallery=egg:`), maiores.
     const keys = [...this.lib.geos.keys()].filter((k) => !k.startsWith('roof:') && (only !== 'casas' || k.startsWith('wall:')) && (!only || only === 'casas' || k.startsWith(only)));
     const cols = Math.ceil(Math.sqrt(keys.length));

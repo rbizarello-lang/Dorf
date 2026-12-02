@@ -60,6 +60,8 @@ export type RoofStyle =
   | 'awning' // laje com toldo de cana listrado sobre o terraço (use com `terrace`)
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
+export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi';
+
 export interface HouseKind {
   weight: number;
   body: BodyStyle;
@@ -72,9 +74,13 @@ export interface HouseKind {
   trim?: string;
   /**
    * Como o `trim` é desenhado: 'enxaimel' (padrão) = vigas e escoras aparentes nos painéis; 'caiado' = parede lisa
-   * de cal com cunhais, cinta entre os andares e molduras de janela e porta na cor do `trim` (casario mineiro).
+   * de cal com cunhais, cinta entre os andares e molduras de janela e porta na cor do `trim` (casario mineiro);
+   * 'faixa' = friso pintado sob a laje e verga sobre a porta, sem madeira (adobe do Egito); 'tabuado' = tábuas
+   * verticais na cor da parede, cunhais e testeira de madeira na cor do `trim` (casa nórdica); 'koshi' = esteios e
+   * vigas sem escoras e a treliça de ripas no térreo da frente (machiya). O estilo também decide o sobrado que
+   * sobe na terceira era (`src/themes/progress.ts`).
    */
-  trimStyle?: 'enxaimel' | 'caiado';
+  trimStyle?: TrimStyle;
   /** Cor da porta. Omitir = a madeira do `trim` escurecida (ou marrom, sem `trim`). */
   door?: string;
   /** Chaminé com fumaça. */
