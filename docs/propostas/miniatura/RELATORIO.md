@@ -80,3 +80,23 @@ O resto está em `src/render/maquete.ts` (novo), `world.ts`, `cameraRig.ts` e `m
 - **Mar de resina**: brilho de verniz e ondas mais paradas com a base ligada.
 - **Poeira no ar** em bolas de desfoque perto da lente (precisa do mesmo cuidado com o vetor de movimento).
 - **Câmera que enquadra a base inteira** na tecla `C` com a maquete ligada (hoje ela mira a ilha).
+
+## 10. A opção "Maquete" em Aa (02/12/2026)
+
+O Roger aprovou o estudo (PR #164, na `main`) e escolheu como a base entra no jogo: uma opção **"Maquete" em Aa, desligada por padrão**. Quem liga joga sobre a bancada, com a base, o foco e a tinta; quem não liga não vê diferença nenhuma. A lente de 30° e o foco inclinado seguem só na chave.
+
+![A opção em Aa: desligada, ligada na Alta, na Média, na Baixa, no Egito e o diálogo](13-opcao-aa.jpg)
+
+- **Guardada** em `retalhos.maquete` (só `'1'` liga), junto das outras opções de Aa; entra sozinha no backup do Almanaque.
+- **A chave vence a opção:** `?miniatura` liga, `?miniatura=base.foco.lente` escolhe as partes e `?miniatura=0` desliga (para capturas com a opção gravada).
+- **Liga e desliga com a partida aberta.** `World.setMiniatura` passou a aceitar qualquer lista, inclusive a vazia: a base desligada fica guardada e escondida, o entorno volta ao plano sem fim, a vinheta, a pincelada, a lente e o plano de foco voltam aos valores de sempre, e o pós só é refeito quando o foco muda (uma troca custa o mesmo que trocar de qualidade).
+- **Baixa:** sem pós não há foco nem cor de maquete; ficam a base e a pincelada.
+
+Conferências desta etapa:
+
+- Roteiro com a partida aberta (Holanda, 45 peças, WebGL2): ligar na Alta, descer para a Média e a Baixa, voltar, desligar, recarregar com a opção gravada nos dois estados. Nenhum erro no console.
+- **Desligar devolve a imagem de antes.** Na Média, a captura depois de ligar e desligar difere 0,21% da captura de controle (outra opção de Aa mexida duas vezes, que refaz o mapa do mesmo jeito): só as pás dos moinhos, que andam. Na Alta, recarregar com a opção gravada como desligada dá 0,20% contra a captura de antes, o mesmo ruído de duas rodadas iguais (grão e moinhos). Logo depois de desligar ao vivo na Alta a diferença é maior (0,7% a 2%) e some com o tempo: é o TRAA recomeçando com o pós novo e as transições que, nas capturas, andam mil vezes mais devagar (`timescale=0.001`).
+- **Com a opção desligada, contra a `main`** (`QUALITY=high npm run compare`, a mesma referência do estudo): 0,000% e média 0,000 nas seis vistas.
+- `npm run check` passou.
+- Smoke: caso novo `maquete-ao-vivo-webgl` (liga pela opção na Alta, confere a base e a chave gravada, desce para a Média e desliga).
+

@@ -34,7 +34,7 @@ import { makeAuroraDome } from './aurora';
 import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
 import { GROUND_COLOR_RANGE, groundAttr16, groundClip, packGround, tulipAlpha, weldGround, type Weld } from './groundMesh';
 import { LandTrace, type TraceWorld } from './landTrace';
-import { P, buildPost, postOptions, type Post, type Quality } from './post';
+import { P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
 import { SkyEnv } from './sky';
 import { FX, Fireflies, Sprites, Weather } from './fx';
 import { LiveTile } from './liveTile';
@@ -1014,28 +1014,36 @@ export class World {
   private voidMat: THREE.MeshStandardNodeMaterial;
   /** Raio explorado que o vazio persegue (terra incógnita). */
   private voidGoal = 6;
-  /** Estudo "mundo em miniatura" (`?miniatura`): a base de maquete (só existe com a chave) e as partes ligadas. */
+  /** Mundo em miniatura (opção "Maquete" de Aa ou `?miniatura`): a base de maquete (criada na primeira vez que liga) e as partes ligadas. */
   private maquete: Maquete | null = null;
   private mini: Record<MiniPart, boolean> = { base: false, foco: false, tinta: false, lente: false, inclinado: false };
   /** Centro (x, z) e raio da face de dentro da moldura: para onde vai e onde está. */
   private miniGoal = new THREE.Vector3(0, 0, 9);
   private miniNow = new THREE.Vector3();
+  /** O plano sem fim do entorno e o disco da base de maquete (criado na primeira vez que a base liga). */
+  private voidPlane!: THREE.BufferGeometry;
+  private voidDisc: THREE.BufferGeometry | null = null;
   /**
-   * Liga as partes do estudo de miniatura: `base` (o entorno vira um disco numa moldura de madeira sobre a bancada, com pincel, potes,
-   * lápis e joaninha), `foco` (desfoque de lente macro pela profundidade, no lugar da faixa da tela) e `tinta` (cor de maquete pintada:
-   * mais saturação e vinheta, menos bruma). Sem a chamada nada muda.
+   * Põe o mundo em miniatura com exatamente as partes da lista (lista vazia = desligado, o jogo de sempre): `base` (o entorno vira um
+   * disco numa moldura de madeira sobre a bancada, com pincel, potes, lápis e joaninha), `foco` (desfoque de lente macro pela
+   * profundidade, no lugar da faixa da tela), `tinta` (cor de maquete pintada: mais saturação e vinheta, menos bruma), `lente` (30°)
+   * e `inclinado` (plano de foco na diagonal). Pode ser chamada com a partida aberta (a opção "Maquete" de Aa): só refaz o pós
+   * quando o foco muda, e a base desligada fica guardada, escondida.
    */
   setMiniatura(parts: readonly MiniPart[]) {
-    for (const p of parts) this.mini[p] = true;
+    for (const p of Object.keys(this.mini) as MiniPart[]) this.mini[p] = parts.includes(p);
     if (this.mini.inclinado) P.slant.value.set(MINI_SLANT[0], MINI_SLANT[1]);
-    if (this.mini.tinta) U.handmade.value = MINI_TINTA.handmade;
-    if (this.mini.lente) {
-      this.camera.fov = FOV_MAQUETE;
+    else P.slant.value.set(0, 0);
+    U.handmade.value = this.mini.tinta ? MINI_TINTA.handmade : 1;
+    if (!this.mini.tinta) P.vignette.value = VIGNETTE;
+    const fov = this.mini.lente ? FOV_MAQUETE : FOV;
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
-      this.rig.setFov(FOV_MAQUETE);
+      this.rig.setFov(fov);
     }
-    if ((this.mini.foco && !postOptions.macro) || (this.mini.inclinado && !postOptions.slant)) {
-      // O foco macro, o foco inclinado e a faixa leve da Média entram na montagem do pós: sem a chave ele compila como sempre.
+    if (postOptions.macro !== this.mini.foco || postOptions.slant !== this.mini.inclinado) {
+      // O foco macro, o foco inclinado e a faixa leve da Média entram na montagem do pós: desligados, ele compila como sempre.
       postOptions.macro = postOptions.mediumTilt = this.mini.foco;
       postOptions.slant = this.mini.inclinado;
       if (this.post) {
@@ -1044,20 +1052,31 @@ export class World {
         this.setQuality(this.quality);
       }
     }
-    if (this.mini.base && !this.maquete) {
-      this.maquete = new Maquete();
-      if (this.theme) this.maquete.setTheme(this.theme);
-      this.scene.add(this.maquete.group);
+    if (this.mini.base) {
+      if (!this.maquete) {
+        this.maquete = new Maquete();
+        if (this.theme) this.maquete.setTheme(this.theme);
+        this.scene.add(this.maquete.group);
+      }
+      this.maquete.group.visible = true;
       // O entorno deixa de ser um plano sem fim: um disco de raio 1, esticado até a moldura a cada quadro.
-      this.voidMesh.geometry.dispose();
-      this.voidMesh.geometry = new THREE.CircleGeometry(1, 128).rotateX(-Math.PI / 2);
+      this.voidDisc ??= new THREE.CircleGeometry(1, 128).rotateX(-Math.PI / 2);
+      this.voidMesh.geometry = this.voidDisc;
+      this.miniNow.z = 0; // nasce no lugar, sem crescer do nada
       if (this.board) this.updateFrontier(this.board);
+    } else if (this.maquete) {
+      this.maquete.group.visible = false;
+      this.voidMesh.geometry = this.voidPlane;
+      this.voidMesh.scale.set(1, 1, 1);
+      this.voidMesh.position.x = 0;
+      this.voidMesh.position.z = 0;
     }
+    this.shadowClock = 0.25;
     if (this.theme) this.applySky();
   }
   /** Centro e raio da base de maquete e onde anda a joaninha (gancho de captura do estudo de miniatura). */
   miniInfo() {
-    return this.maquete ? { x: this.miniNow.x, z: this.miniNow.y, r: this.miniNow.z, bug: this.maquete.bugAt() } : null;
+    return this.maquete && this.mini.base ? { x: this.miniNow.x, z: this.miniNow.y, r: this.miniNow.z, bug: this.maquete.bugAt() } : null;
   }
   /** Carimbos dos sítios ainda escondidos, no plano do vazio. */
   private stamps: THREE.Mesh;
@@ -1267,7 +1286,8 @@ export class World {
     const voidM = makeVoidMaterial();
     this.voidU = voidM.u;
     this.voidMat = voidM.material;
-    const voidMesh = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), voidM.material);
+    this.voidPlane = new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2);
+    const voidMesh = new THREE.Mesh(this.voidPlane, voidM.material);
     this.voidMesh = voidMesh;
     voidMesh.position.y = -TILE_T - 0.1; // um palmo abaixo do fundo das peças: elas pousam no entorno, não flutuam
     voidMesh.renderOrder = -1;
@@ -3250,7 +3270,7 @@ export class World {
     this.slots.count = i;
     this.slots.instanceMatrix.needsUpdate = true;
     this.voidGoal = maxR + 1;
-    if (this.maquete) {
+    if (this.maquete && this.mini.base) {
       // Base de maquete: o círculo que envolve as casas da fronteira (centro da caixa delas; a ilha raramente cresce em volta da origem).
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       const pts: { x: number; z: number }[] = [];
@@ -4680,7 +4700,7 @@ export class World {
     if (this.ascentWait.length) this.tickAscents(dt);
     this.stepSky(realDt);
     this.voidU.radius.value += (this.voidGoal - this.voidU.radius.value) * Math.min(1, realDt / 1.2);
-    if (this.maquete) {
+    if (this.maquete && this.mini.base) {
       // A moldura persegue o círculo da fronteira mais depressa que o entorno desbota (a casa vazia nova não pode ficar de fora).
       // Mapa montado de uma vez (carregar, desfazer, `?auto`): ela já nasce no lugar, sem atravessar as peças enquanto cresce.
       const g = this.miniGoal, n = this.miniNow;
