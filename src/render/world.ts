@@ -18,11 +18,12 @@ import type { SiteKind } from '../core/sites';
 import type { SynHit, SynKind } from '../core/synergy';
 import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
-import { CameraRig, FOV, START_YAW } from './cameraRig';
+import { CameraRig, FOV, FOV_MAQUETE, START_YAW } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
 import { BODY, Lib, WONDER_PODIUM, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { Life } from './life';
 import { HarborLayer } from './harbors';
+import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter } from './materials';
 import { A, fogNode } from './atmosphere';
 import { CL, makeCloudMesh } from './clouds';
@@ -33,7 +34,7 @@ import { makeAuroraDome } from './aurora';
 import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
 import { GROUND_COLOR_RANGE, groundAttr16, groundClip, packGround, tulipAlpha, weldGround, type Weld } from './groundMesh';
 import { LandTrace, type TraceWorld } from './landTrace';
-import { P, buildPost, type Post, type Quality } from './post';
+import { P, buildPost, postOptions, type Post, type Quality } from './post';
 import { SkyEnv } from './sky';
 import { FX, Fireflies, Sprites, Weather } from './fx';
 import { LiveTile } from './liveTile';
@@ -154,6 +155,10 @@ const tmpQ = new THREE.Matrix4();
 /** Seções de andaime em volta da maravilha (3 por lado). */
 const WONDER_SCAFFOLDS = 12;
 const tmpColor = new THREE.Color();
+/** Estudo de miniatura, parte "tinta" (`?miniatura`): multiplicadores da saturação e da bruma, e a vinheta. */
+const MINI_TINTA = { saturation: 1.1, vignette: 0.32, haze: 0.35, handmade: 1.9 };
+/** Estudo de miniatura, parte "inclinado": inclinação do plano de foco (`P.slant`). */
+const MINI_SLANT = [0.5, 0.2];
 const WHITE = new THREE.Color(1, 1, 1);
 /** Instância escondida (escala zero). */
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -1009,6 +1014,51 @@ export class World {
   private voidMat: THREE.MeshStandardNodeMaterial;
   /** Raio explorado que o vazio persegue (terra incógnita). */
   private voidGoal = 6;
+  /** Estudo "mundo em miniatura" (`?miniatura`): a base de maquete (só existe com a chave) e as partes ligadas. */
+  private maquete: Maquete | null = null;
+  private mini: Record<MiniPart, boolean> = { base: false, foco: false, tinta: false, lente: false, inclinado: false };
+  /** Centro (x, z) e raio da face de dentro da moldura: para onde vai e onde está. */
+  private miniGoal = new THREE.Vector3(0, 0, 9);
+  private miniNow = new THREE.Vector3();
+  /**
+   * Liga as partes do estudo de miniatura: `base` (o entorno vira um disco numa moldura de madeira sobre a bancada, com pincel, potes,
+   * lápis e joaninha), `foco` (desfoque de lente macro pela profundidade, no lugar da faixa da tela) e `tinta` (cor de maquete pintada:
+   * mais saturação e vinheta, menos bruma). Sem a chamada nada muda.
+   */
+  setMiniatura(parts: readonly MiniPart[]) {
+    for (const p of parts) this.mini[p] = true;
+    if (this.mini.inclinado) P.slant.value.set(MINI_SLANT[0], MINI_SLANT[1]);
+    if (this.mini.tinta) U.handmade.value = MINI_TINTA.handmade;
+    if (this.mini.lente) {
+      this.camera.fov = FOV_MAQUETE;
+      this.camera.updateProjectionMatrix();
+      this.rig.setFov(FOV_MAQUETE);
+    }
+    if ((this.mini.foco && !postOptions.macro) || (this.mini.inclinado && !postOptions.slant)) {
+      // O foco macro, o foco inclinado e a faixa leve da Média entram na montagem do pós: sem a chave ele compila como sempre.
+      postOptions.macro = postOptions.mediumTilt = this.mini.foco;
+      postOptions.slant = this.mini.inclinado;
+      if (this.post) {
+        this.post.dispose();
+        this.post = null;
+        this.setQuality(this.quality);
+      }
+    }
+    if (this.mini.base && !this.maquete) {
+      this.maquete = new Maquete();
+      if (this.theme) this.maquete.setTheme(this.theme);
+      this.scene.add(this.maquete.group);
+      // O entorno deixa de ser um plano sem fim: um disco de raio 1, esticado até a moldura a cada quadro.
+      this.voidMesh.geometry.dispose();
+      this.voidMesh.geometry = new THREE.CircleGeometry(1, 128).rotateX(-Math.PI / 2);
+      if (this.board) this.updateFrontier(this.board);
+    }
+    if (this.theme) this.applySky();
+  }
+  /** Centro e raio da base de maquete e onde anda a joaninha (gancho de captura do estudo de miniatura). */
+  miniInfo() {
+    return this.maquete ? { x: this.miniNow.x, z: this.miniNow.y, r: this.miniNow.z, bug: this.maquete.bugAt() } : null;
+  }
   /** Carimbos dos sítios ainda escondidos, no plano do vazio. */
   private stamps: THREE.Mesh;
   private stampSig = '';
@@ -1319,6 +1369,7 @@ export class World {
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
     this.eggClear();
     this.setSurround(theme);
+    this.maquete?.setTheme(theme);
     this.skyTarget = this.skyOf(theme, this.timeOfDay);
     this.sky = this.skyOf(theme, this.timeOfDay);
     this.applySky();
@@ -1482,7 +1533,8 @@ export class World {
     A.mistColor.value.copy(s.bg).lerp(WHITE, 0.3 * (1 - s.night * 0.7)).add(tmpColor.copy(s.sun).multiplyScalar(0.05 * s.sunI * (1 - s.night)));
     A.glow.value.copy(s.sun).multiplyScalar(0.12 * s.sunI);
     const atmos = this.theme?.atmos;
-    A.hazeDensity.value = s.haze * (atmos?.haze ?? 1);
+    // Miniatura, "tinta": numa maquete não há quilômetros de ar entre o olho e o fundo, então a bruma quase some.
+    A.hazeDensity.value = s.haze * (atmos?.haze ?? 1) * (this.mini.tinta ? MINI_TINTA.haze : 1);
     if (atmos) A.haze.value.lerp(tmpColor.set(atmos.hazeColor), 0.5);
     A.mist.value = s.mist;
     // Luz que o chão recebe (o sol pela altura dele e o céu), devolvida na cor do mapa do chão.
@@ -3198,6 +3250,24 @@ export class World {
     this.slots.count = i;
     this.slots.instanceMatrix.needsUpdate = true;
     this.voidGoal = maxR + 1;
+    if (this.maquete) {
+      // Base de maquete: o círculo que envolve as casas da fronteira (centro da caixa delas; a ilha raramente cresce em volta da origem).
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      const pts: { x: number; z: number }[] = [];
+      for (const k of board.frontier) {
+        const [q, r] = unkey(k);
+        const w = hexToWorld(q, r);
+        const f = this.fl(w.x, w.z);
+        pts.push(f);
+        x0 = Math.min(x0, f.x); x1 = Math.max(x1, f.x); z0 = Math.min(z0, f.z); z1 = Math.max(z1, f.z);
+      }
+      if (pts.length) {
+        const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        let rad = 3;
+        for (const p of pts) rad = Math.max(rad, Math.hypot(p.x - cx, p.z - cz));
+        this.miniGoal.set(cx, cz, rad + 1 + MAQUETE_MARGIN);
+      }
+    }
     this.updateStamps(board);
     this.rig.bounds = maxR;
   }
@@ -4610,6 +4680,17 @@ export class World {
     if (this.ascentWait.length) this.tickAscents(dt);
     this.stepSky(realDt);
     this.voidU.radius.value += (this.voidGoal - this.voidU.radius.value) * Math.min(1, realDt / 1.2);
+    if (this.maquete) {
+      // A moldura persegue o círculo da fronteira mais depressa que o entorno desbota (a casa vazia nova não pode ficar de fora).
+      // Mapa montado de uma vez (carregar, desfazer, `?auto`): ela já nasce no lugar, sem atravessar as peças enquanto cresce.
+      const g = this.miniGoal, n = this.miniNow;
+      if (n.z === 0 || Math.abs(g.z - n.z) > 2.5 || Math.hypot(g.x - n.x, g.y - n.y) > 2.5) n.copy(g);
+      else n.lerp(g, 1 - Math.exp(-realDt / 0.3));
+      this.voidMesh.scale.set(n.z, 1, n.z);
+      this.voidMesh.position.x = n.x;
+      this.voidMesh.position.z = n.y;
+      this.maquete.update(dt, n.x, n.y, n.z, this.voidMesh.position.y);
+    }
     slotFocus.value.z += (this.slotNearGoal - slotFocus.value.z) * (1 - Math.exp(-realDt * 9));
     this.rig.snap = this.reducedMotion;
     this.rig.update(realDt);
@@ -4644,7 +4725,8 @@ export class World {
     // As nuvens aparecem quando a câmera sobe bem acima delas (não no nível Baixo).
     // A laje é marchada de cima: com a câmera inclinada até perto dela, as nuvens somem.
     const cloudHigh = THREE.MathUtils.smoothstep(this.camera.position.y, CLOUD_TOP + 1.5, CLOUD_TOP + 4);
-    CL.fade.value = this.quality === 'low' ? 0 : THREE.MathUtils.smoothstep(this.rig.dist, 20, 28) * cloudHigh;
+    // Com a base de maquete não há nuvens: a ilha está sobre uma mesa.
+    CL.fade.value = this.quality === 'low' || this.mini.base ? 0 : THREE.MathUtils.smoothstep(this.rig.dist, 20, 28) * cloudHigh;
     CL.focus.value.set(this.rig.target.x, this.rig.target.z, this.rig.dist);
     this.clouds.visible = CL.fade.value > 1e-3;
 
@@ -4670,6 +4752,11 @@ export class World {
     P.light.value.multiply(tintOf(tmpColor.set(g.light), 0.09 * gk, tmpGrade));
     // De longe as cores perdem força na distância: um pouco mais de saturação devolve a leitura.
     P.saturation.value = THREE.MathUtils.lerp(1.06, 1.12, open) * g.saturation;
+    // Miniatura, "tinta": a maquete pintada à mão tem a cor mais cheia que a paisagem de verdade, e a foto dela fecha nos cantos.
+    if (this.mini.tinta) {
+      P.saturation.value *= MINI_TINTA.saturation;
+      P.vignette.value = MINI_TINTA.vignette;
+    }
     const filt = this.theme.atmos?.filter;
     P.filter.value.set(filt?.[0] ?? 1, filt?.[1] ?? 1, filt?.[2] ?? 1);
 
