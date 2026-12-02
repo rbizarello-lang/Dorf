@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { corner as corner0, edgeMid as edgeMid0, INR } from '../core/hex';
 import { hillFlat, hillHeight, hillRiser, type HillProfile } from '../core/hills';
+import { TIER_MAX } from '../core/settled';
 import { HillSurface } from './hillSurface';
 import { villageAccess, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
@@ -13,7 +14,7 @@ import type { SynKind } from '../core/synergy';
 import type { SiteKind } from '../core/sites';
 import type { SpecialKind } from '../core/specials';
 import { isStrict, T, type TileDef } from '../core/tiles';
-import { gatesOf, type CropKind, type FarmsteadKind, type Theme } from '../themes/types';
+import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type FarmsteadKind, type Theme } from '../themes/types';
 import { BODY, CROP_LAYOUT, MURETA_LEN, type HouseMeta } from './lib';
 import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
 
@@ -34,6 +35,17 @@ const edgeMid = (i: number): [number, number] => (edgeMidMemo[i + 8] ??= edgeMid
 // Gera a peça na orientação de origem (rotação 0), em coordenadas locais.
 // O mesmo resultado serve para o fantasma, a animação de queda e o "cozimento"
 // no bloco estático: só muda a matriz. Tudo é determinístico pela semente.
+
+/** Culturas mais altas que uma pessoa (arbusto, cana, parreira): o espantalho dos detalhes vivos some no meio delas e vai para a beira da parcela. */
+const TALL_CROPS: ReadonlySet<CropStyle> = new Set<CropStyle>(['corn', 'sugarcane', 'sunflower', 'vineyard', 'papyrus', 'tea', 'coffee', 'coffeebloom', 'cotton', 'mulberry']);
+/** Distância da lavadeira à casa mais próxima que o sorteio procura (centro a centro). */
+const WASH_HOME = 0.24;
+/** Detalhes vivos: chance de cada casa ganhar mais um enfeite de quintal em cada camada (0 a 3). */
+const YARD_CHANCE = [0.32, 0.36, 0.36, 0.36];
+/** Detalhes vivos: chance, por camada a partir da 1, de o lugar da peça ganhar mais um detalhe parado (`Theme.details.scatter`). */
+const SCATTER_CHANCE = { rua: 0.6, lavoura: 0.65, prado: 0.55, mata: 0.6, margem: 0.6 };
+/** Detalhes vivos: chance, por casa e por camada (0 a 3), de flores à porta. */
+const BLOOM_CHANCE = [0, 0.4, 0.3, 0.3];
 
 export let TILE_T = 0.28;
 /** Altura de um nível de relevo (R2): `Theme.relief.levels` e `core/relief.ts`. Vizinhos diferem 1 nível, então o degrau é 0,3. */
@@ -133,7 +145,7 @@ const DIKE_H = 0.05;
 
 /** spin: pás e rodas; wander: animais; chop/tend/carry: aldeões (golpe de machado, capina, vai e vem);
  * swim: peixe de cardume (gira em volta de um centro, com o raio em `orbit`); bob: barco ancorado. */
-export type Anim = 'spin-z' | 'spin-x' | 'wander' | 'chop' | 'tend' | 'carry' | 'swim' | 'bob';
+export type Anim = 'spin-z' | 'spin-x' | 'wander' | 'chop' | 'tend' | 'carry' | 'swim' | 'bob' | 'watch' | 'scrub' | 'cast';
 
 export interface Deco {
   key: string;
@@ -248,6 +260,11 @@ export interface BuildOpts {
    * ombro virado para cada uma ganha o marco de pedras e a trilha da subida (`TileBuild.ascents`); sem serra, nada muda.
    */
   ascent?: readonly boolean[];
+  /**
+   * Detalhes vivos (`Theme.details`): a camada da casa (0 a 3, `core/settled.ts`), que cresce conforme o mapa a cerca. Cada camada
+   * acrescenta detalhes aos da anterior. Sem isto (pilha, galeria), vale 0: a peça recém-chegada.
+   */
+  tier?: number;
   /**
    * Relevo suave: a água das vizinhas assentadas, para a margem valer dos dois lados da emenda. `reach` é a distância até a água dela
    * (`waterReach`) no ponto local da vizinha; o ponto local desta peça vai para lá por um giro de `turn` sextos de volta e o
@@ -2625,6 +2642,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Cultura e parcelas de cada borda de plantação, para a aba da emenda (mais abaixo).
   const abaCrops: (CropKind | null)[] = [null, null, null, null, null, null];
   const abaPlots: V2[][][] = [[], [], [], [], [], []];
+  // Miolo, raio e altura do topo de cada parcela (-1 nas curvas de nível, onde a altura muda de faixa em faixa): os detalhes vivos
+  // (`Theme.details`) põem o lavrador na beira e o espantalho no meio.
+  const fieldSpots: [number, number, number, number][] = [];
   // Campo grande: células que cobrem a lavoura inteira no lugar das parcelas soltas (lavouraCells), todas da mesma cultura e
   // com as fileiras na mesma direção (`lavDir`).
   const lavCells = LAVOURA === 'campo' && edges.includes(T.Field) ? lavouraCells(edges, seed, theme.crops, [...road.paths, ...water.paths], (x, z) => !!field && field.e(x, z) - (shape.lake ? BANK_EXTRA : 0) < 0.03) : null;
@@ -2729,6 +2749,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // `rise` (Theme.terraces.rise) multiplica a altura do patamar e do beiral (1 = 12 mm por degrau).
       const tH = TERRACE_H * (theme.terraces?.rise ?? 1), tLip = TERRACE_LIP * (theme.terraces?.rise ?? 1);
       const rings: V2[][] = [pts];
+      fieldSpots.push([cx, cz, rad, contour || glaze || TALL_CROPS.has(crop.style) ? -1 : h + (terr - 1) * tH]);
       if (terr > 1) {
         const wall = shade(tc(theme.rock).clone().lerp(sc, 0.3), 0.82);
         for (let j = 1; j < terr; j++) {
@@ -4109,6 +4130,394 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const l = Math.hypot(home.x, home.z) || 1;
     const wx = home.x - (home.x / l) * 0.07, wz = home.z - (home.z / l) * 0.07;
     D('folk:sack', wx, 0, wz, yawTo(-home.x, -home.z), 1, shirt(6), 'carry');
+  }
+
+  // --- Detalhes vivos (Theme.details, onda V do plano visual): enfeites ao lado das casas e bancas na pracinha, lavrador e espantalho
+  // na lavoura, rebanho com pastor no prado e lavadeira na margem. Gerador à parte e depois de tudo o mais: o resto da peça não muda,
+  // e o tema sem `details` não gasta nada. Só usa kits próprios (`prop:<kit>`, `scarecrow`, `folk:staff`, `folk:wash`) e os que já existem.
+  const det = theme.details;
+  if (det) {
+    const tier = Math.max(0, Math.min(TIER_MAX, Math.floor(opts.tier ?? 0)));
+    const inHex = (x: number, z: number, m: number) => [0, 1, 2, 3, 4, 5].every((e) => {
+      const [mx, mz] = edgeMid(e);
+      return (x * mx + z * mz) / INR < INR - m;
+    });
+    const offRoad = (x: number, z: number, m: number) => !road.paths.length || distToPaths(x, z, road.paths) > m;
+    const dry = (x: number, z: number, m: number) => !field || field.e(x, z) - (shape.lake ? BANK_EXTRA : 0) > m;
+    // Distância do ponto ao trecho a-b (ruas da vila e caminhos das portas).
+    const segDist = (x: number, z: number, a: V2, b: V2) => {
+      const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
+      return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+    };
+    const offLane = (x: number, z: number, m: number) => vSectors.every((i) => {
+      const [mx, mz] = edgeMid(i);
+      return segDist(x, z, [mx * 0.94, mz * 0.94], [0, 0]) > 0.036 + m;
+    });
+    // Retângulo de cada casa no chão (com a folga da fundação, que já conta o que a Paisagem viva alarga).
+    const homes = decos.filter((o) => o.key.startsWith('wall:')).map((o) => {
+      const body = BODY[theme.houses[Number(o.key.slice(5))].body];
+      return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body.w * o.sx * FOOT_HALF, hd: body.d * o.sz * FOOT_HALF, door: houses.find((h) => h.x === o.x && h.z === o.z)?.door, sides: [false, false, false, false], bloom: false };
+    });
+    type Home = (typeof homes)[number];
+    const offHomes = (x: number, z: number, m: number, skip?: Home) => homes.every((h) => h === skip || Math.abs((x - h.x) * h.cs - (z - h.z) * h.sn) > h.hw + m || Math.abs((x - h.x) * h.sn + (z - h.z) * h.cs) > h.hd + m);
+    const plotFree = (x: number, z: number) => !fieldSpots.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < pr * 1.2);
+    const grassSecs = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Grass);
+    const forestSecs = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Forest);
+    const plaza = decos.some((o) => o.key === 'well' && o.x === 0 && o.z === 0);
+    const specsAt = (where: DetailWhere, t: number) => (det.scatter ?? []).filter((sp) => sp.where === where && (sp.tier ?? 0) <= t).map((sp) => [sp, sp.weight] as const);
+    const tone = (sp: DetailSpec, pickC: number, shade: number) => tc(sp.colors[Math.floor(pickC * sp.colors.length)]).clone().multiplyScalar(0.94 + shade * 0.12);
+    /** Põe o detalhe parado: `fx`, `fz` é para onde a frente do kit (+z) olha. */
+    const put = (sp: DetailSpec, x: number, z: number, fx: number, fz: number, pickC: number, shade: number) => {
+      D(`prop:${sp.kit}`, x, 0, z, Math.atan2(fx, fz), sp.scale ?? 1, tone(sp, pickC, shade));
+      taken.push([x, z]);
+    };
+
+    // Um lado livre de uma casa, encostado na parede, longe da rua e do caminho da porta: [x, z, para fora x, para fora z].
+    const yardSpot = (h: Home, side0: number, along: number, gap: number, room: number): [number, number, number, number] | null => {
+      for (let k = 0; k < 4; k++) {
+        const side = (side0 + k) % 4;
+        if (h.sides[side]) continue;
+        // Lados 0 e 2: ao longo da largura (±v); 1 e 3: ao longo da profundidade (±u).
+        const u = side % 2 ? (side === 1 ? 1 : -1) * (h.hw + gap) : along * h.hw * 1.2;
+        const v = side % 2 ? along * h.hd * 1.2 : (side === 0 ? 1 : -1) * (h.hd + gap);
+        const x = h.x + u * h.cs + v * h.sn, z = h.z - u * h.sn + v * h.cs;
+        if (!inHex(x, z, 0.08) || !free(x, z, room) || clear(x, z) < 0.06 || !offLane(x, z, 0.05) || !offHomes(x, z, 0.045, h)) continue;
+        if (h.door && segDist(x, z, [h.x, h.z], h.door) < 0.05) continue;
+        h.sides[side] = true;
+        return [x, z, side % 2 ? Math.sign(u) * h.cs : Math.sign(v) * h.sn, side % 2 ? -Math.sign(u) * h.sn : Math.sign(v) * h.cs];
+      }
+      return null;
+    };
+    // Um lugar na pracinha, entre uma rua e outra (na direção dos cantos da peça), a `rad` do poço.
+    const plazaSpot = (c0: number, rad: number): V2 | null => {
+      for (let k = 0; k < 6; k++) {
+        const [kx, kz] = corner((c0 + k * 2 + (k >= 3 ? 1 : 0)) % 6), l = Math.hypot(kx, kz) || 1;
+        const x = (kx / l) * rad, z = (kz / l) * rad;
+        if (free(x, z, 0.07) && clear(x, z) >= 0.06 && offHomes(x, z, 0.045)) return [x, z];
+      }
+      return null;
+    };
+    // Um lugar na beira de uma parcela de plantação, fora dela.
+    const plotEdge = (plot: number, ang: number, room = 0.06): V2 | null => {
+      const [cx, cz, rad] = fieldSpots[plot];
+      for (let k = 0; k < 6; k++) {
+        const a = ang + k * 1.047, x = cx + Math.cos(a) * (rad * 1.2 + 0.02), z = cz + Math.sin(a) * (rad * 1.2 + 0.02);
+        if (inHex(x, z, 0.06) && free(x, z, room) && clear(x, z) >= 0.04 && offHomes(x, z, 0.03) && plotFree(x, z)) return [x, z];
+      }
+      return null;
+    };
+    // Um ponto da margem, a uma distância `d0` a `d1` da água: [x, z, gradiente x, gradiente z] (o gradiente aponta para longe da água).
+    const shoreSpot = (dr: Rng, d0: number, d1: number, tries: number, score?: (x: number, z: number) => number): [number, number, number, number] | null => {
+      let best: [number, number, number, number] | null = null, bestS = Infinity;
+      for (let k = 0; k < tries; k++) {
+        const x = (dr() - 0.5) * 1.7, z = (dr() - 0.5) * 1.7, d = field!.e(x, z);
+        if (d < d0 || d > d1 || !inHex(x, z, 0.12) || !free(x, z, 0.05) || !offRoad(x, z, 0.07) || !offHomes(x, z, 0.05)) continue;
+        const e = 0.02, gx = field!.e(x + e, z) - field!.e(x - e, z), gz = field!.e(x, z + e) - field!.e(x, z - e);
+        if (Math.hypot(gx, gz) < 1e-4) continue;
+        const sc = score ? score(x, z) : 0;
+        if (sc < bestS) (bestS = sc), (best = [x, z, gx, gz]);
+        if (!score) break;
+      }
+      return best;
+    };
+    // Um ponto na beira da estrada: [x, z, para a estrada x, para a estrada z].
+    const roadSpot = (dr: Rng): [number, number, number, number] | null => {
+      for (let k = 0; k < 6; k++) {
+        const path = road.paths[Math.floor(dr() * road.paths.length)], n = path.pts.length;
+        const i = Math.max(1, Math.min(n - 2, Math.floor((0.2 + dr() * 0.6) * n))), side = dr() < 0.5 ? 1 : -1;
+        const [ax, az] = path.pts[i - 1], [bx, bz] = path.pts[i + 1], [px, pz] = path.pts[i];
+        const l = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / l) * side, nz = ((bx - ax) / l) * side;
+        const x = px + nx * (path.hw + 0.045), z = pz + nz * (path.hw + 0.045);
+        if (inHex(x, z, 0.07) && free(x, z, 0.06) && offRoad(x, z, 0.03) && dry(x, z, 0.04) && offHomes(x, z, 0.04) && offLane(x, z, 0.03) && plotFree(x, z)) return [x, z, -nx, -nz];
+      }
+      return null;
+    };
+
+    // O que uma camada deixa para a seguinte: a primeira banca (o vendedor fica atrás dela), o pastor (a fogueira é dele).
+    let stall: V2 | null = null, shepherd: V2 | null = null, farmerPlot = -1, fenceAt = -1;
+    // Divisas da peça: a direção do canto entre duas bordas vizinhas de terrenos diferentes, com vila ou lavoura de um dos lados.
+    const land = (e: T) => e === T.Grass || e === T.Forest || e === T.Field || e === T.Village;
+    const bounds: V2[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = edges[i], b = edges[(i + 1) % 6];
+      if (a === b || !land(a) || !land(b) || !(a === T.Village || a === T.Field || b === T.Village || b === T.Field)) continue;
+      const [ax, az] = edgeMid(i), [bx, bz] = edgeMid((i + 1) % 6), l = Math.hypot(ax + bx, az + bz) || 1;
+      bounds.push([(ax + bx) / l, (az + bz) / l]);
+    }
+    // Cada camada tem o seu gerador e só lê o que as camadas de baixo puseram: a peça na camada 2 tem exatamente o que tinha na 1,
+    // no mesmo lugar, e mais o que a 2 acrescenta. Nada some nem anda quando o mapa cresce em volta.
+    for (let t = 0; t <= tier; t++) {
+      const dr = mulberry32(((seed ^ 0xde7a11) + Math.imul(t, 0x9e3779b1)) >>> 0);
+
+      // Quintal: mais um enfeite encostado num lado livre de parte das casas.
+      const yard = specsAt('quintal', t);
+      if (yard.length)
+        for (const h of homes) {
+          const roll = dr(), side0 = Math.floor(dr() * 4), along = dr() - 0.5, sp = weighted(dr, yard), cr = dr(), sh = dr();
+          if (roll >= YARD_CHANCE[t]) continue;
+          const at = yardSpot(h, side0, along, 0.06, 0.07);
+          if (at) put(sp, at[0], at[1], at[2], at[3], cr, sh);
+        }
+      // Verde de quintal: um arbusto ao pé da parede e, mais tarde, uma árvore pequena da mata do tema. Cópias de kits que já existem.
+      if (t >= 1 && det.garden)
+        for (const h of homes) {
+          const roll = dr(), side0 = Math.floor(dr() * 4), along = dr() - 0.5, kind = weighted(dr, forestKinds), sc = dr(), ry = dr() * 6.28;
+          const col = t === 1 ? vary(dr, tc(pick(dr, theme.bush))) : vary(dr, tc(pick(dr, kind.colors)), 0.1);
+          if (roll >= det.garden) continue;
+          const at = yardSpot(h, side0, along, t === 1 ? 0.05 : 0.085, t === 1 ? 0.06 : 0.085);
+          if (!at) continue;
+          if (t === 1) D('bush', at[0], 0, at[1], ry, 1 + sc * 0.5, col);
+          else {
+            const s = TREE_SCALE * (0.5 + sc * 0.16) * (kind.geo === 'crystal' ? 1.4 : 1);
+            D(`tree:${kind.geo}`, at[0], 0, at[1], ry, [s, s * 1.05, s], col);
+          }
+          taken.push([at[0], at[1]]);
+        }
+
+      // Pracinha: uma banca; depois outra e o vendedor atrás da primeira; depois os enfeites de praça e, por fim, as bandeirolas.
+      if (plaza) {
+        const c0 = Math.floor(dr() * 6), c1 = dr(), c2 = dr(), c3 = dr();
+        if (det.stalls?.length && t <= 1) {
+          const at = plazaSpot(c0, 0.13);
+          if (at) {
+            D('prop:banca', at[0], 0, at[1], Math.atan2(-at[0], -at[1]), 1, tc(det.stalls[Math.floor(c1 * det.stalls.length)]));
+            taken.push(at);
+            if (t === 0) stall = at;
+          }
+        }
+        if (t === 1 && stall) {
+          // O vendedor fica do lado de fora da roda, atrás do balcão, de frente para o poço.
+          const vx = stall[0] * 1.38, vz = stall[1] * 1.38;
+          if (offHomes(vx, vz, 0.02) && free(vx, vz, 0.048)) {
+            D('folk:plain', vx, 0, vz, yawTo(-vx, -vz), 1, shirt(11), 'watch');
+            taken.push([vx, vz]);
+          }
+        }
+        const square = specsAt('praca', t);
+        if (t >= 2 && square.length) {
+          const sp = weighted(dr, square), at = plazaSpot(c0 + 1, 0.135);
+          if (at) put(sp, at[0], at[1], -at[0], -at[1], c2, c3);
+        }
+        if (t >= 2 && det.bunting?.length) {
+          const at = plazaSpot(c0 + (t === 2 ? 3 : 5), 0.2);
+          if (at) {
+            D('prop:bandeirolas', at[0], 0, at[1], Math.atan2(-at[0], -at[1]), 1, tc(det.bunting[Math.floor(c2 * det.bunting.length)]));
+            taken.push(at);
+          }
+        }
+      }
+
+      // Vila: galinhas ciscando num quintal, flores à porta, o cão sentado.
+      if (homes.length) {
+        const hRoll = dr(), hHome = Math.floor(dr() * homes.length), hSide = Math.floor(dr() * 4), hAlong = dr() - 0.5, hN = 2 + Math.floor(dr() * 3);
+        const dRoll = dr(), dHome = Math.floor(dr() * homes.length), dCol = dr(), dTurn = dr();
+        if (t === 1 && det.hens && hRoll < det.hens.chance) {
+          const at = yardSpot(homes[hHome], hSide, hAlong, 0.075, 0.075);
+          if (at) {
+            taken.push([at[0], at[1]]);
+            for (let k = 0; k < hN; k++) {
+              const ang = dr() * Math.PI * 2, d = 0.012 + dr() * 0.02, x = at[0] + at[2] * 0.02 + Math.cos(ang) * d, z = at[1] + at[3] * 0.02 + Math.sin(ang) * d;
+              const ry = dr() * 6, sc = randRange(dr, 0.9, 1.1), col = vary(dr, tc(pick(dr, det.hens.colors)), 0.04);
+              if (offHomes(x, z, 0.03) && clear(x, z) > 0.03) D('yard:hen', x, 0, z, ry, sc, col, 'wander');
+            }
+          }
+        }
+        if (t >= 1)
+          for (const h of homes) {
+            const roll = dr(), col = tc(pick(dr, theme.flowers)), j = [dr(), dr(), dr(), dr(), dr(), dr()];
+            if (roll >= BLOOM_CHANCE[t] || !h.door || h.bloom) continue;
+            h.bloom = true;
+            // Dois ou três pés de flor de cada lado da soleira (a porta fica no caminho, do lado da casa).
+            const dx = h.door[0] - h.x, dz = h.door[1] - h.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+            for (let k = 0; k < 3; k++) {
+              const sd = k % 2 ? 1 : -1, x = h.x + ux * (Math.min(h.hw, h.hd) + 0.022 + j[k] * 0.012) - uz * sd * (0.022 + j[k + 3] * 0.014), z = h.z + uz * (Math.min(h.hw, h.hd) + 0.022 + j[k] * 0.012) + ux * sd * (0.022 + j[k + 3] * 0.014);
+              if (inHex(x, z, 0.05) && free(x, z, 0.02) && offHomes(x, z, 0.012) && offLane(x, z, 0.01) && clear(x, z) > 0.03) D('flower', x, 0, z, 0, 0.9 + j[k] * 0.3, col);
+            }
+          }
+        if (t === 2 && det.dog && dRoll < det.dog.chance) {
+          const h = homes[dHome];
+          if (h.door) {
+            // Sentado ao lado da soleira, olhando para a rua.
+            const dx = h.door[0] - h.x, dz = h.door[1] - h.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, reach = Math.min(h.hw, h.hd) + 0.03;
+            const x = h.x + ux * reach - uz * 0.03, z = h.z + uz * reach + ux * 0.03;
+            if (inHex(x, z, 0.05) && free(x, z, 0.05) && offHomes(x, z, 0.012) && clear(x, z) > 0.03) {
+              D('yard:dog', x, 0, z, yawTo(ux, uz) + (dTurn - 0.5) * 0.8, 1, tc(det.dog.colors[Math.floor(dCol * det.dog.colors.length)]), 'watch');
+              taken.push([x, z]);
+            }
+          }
+        }
+      }
+
+      // Beira da estrada.
+      const way = specsAt('rua', t);
+      if (t >= 1 && way.length && road.paths.length) {
+        const roll = dr(), sp = weighted(dr, way), cr = dr(), sh = dr();
+        const at = roll < SCATTER_CHANCE.rua ? roadSpot(dr) : null;
+        if (at) put(sp, at[0], at[1], at[2], at[3], cr, sh);
+      }
+
+      // Lavoura: o lavrador capina na beira de uma parcela, virado para ela; o espantalho fica no meio de outra (ou na beira, nas
+      // curvas de nível e no lago de gelo, onde a altura do miolo muda). Depois, a colheita na beira das parcelas e outro lavrador.
+      if (fieldSpots.length) {
+        const fRoll = dr(), fPlot = Math.floor(dr() * fieldSpots.length), fAng = dr() * Math.PI * 2;
+        const sRoll = dr(), sPlot = Math.floor(dr() * fieldSpots.length), sAng = dr() * Math.PI * 2, sCol = dr(), sTurn = dr();
+        const farmer = (plot: number) => {
+          const at = plotEdge(plot, fAng);
+          if (!at) return;
+          D('folk:hoe', at[0], 0, at[1], yawTo(fieldSpots[plot][0] - at[0], fieldSpots[plot][1] - at[1]), 1, shirt(7 + t), 'tend');
+          taken.push(at);
+        };
+        if (t === 0 && det.farmer && fRoll < det.farmer) farmer((farmerPlot = fPlot));
+        if (t === 3 && det.farmer && fRoll < det.farmer && fieldSpots.length > 1) farmer(fPlot === farmerPlot ? (fPlot + 1) % fieldSpots.length : fPlot);
+        if (t === 0 && det.scarecrow && sRoll < det.scarecrow.chance) {
+          const [cx, cz, rad, top] = fieldSpots[fieldSpots.length > 1 && sPlot === fPlot ? (sPlot + 1) % fieldSpots.length : sPlot];
+          const color = tc(det.scarecrow.colors[Math.floor(sCol * det.scarecrow.colors.length)]);
+          // Uma casa do setor vizinho pode avançar sobre a parcela: aí o espantalho vai para a beira, como nas curvas de nível.
+          const mx = cx + Math.cos(sAng) * rad * 0.2, mz = cz + Math.sin(sAng) * rad * 0.2;
+          if (top >= 0 && free(mx, mz, 0.06) && offHomes(mx, mz, 0.03)) {
+            D('scarecrow', mx, top + 0.0005, mz, sTurn * Math.PI * 2, 1, color);
+            taken.push([mx, mz]);
+          } else {
+            const at = plotEdge(fieldSpots.length > 1 && sPlot === fPlot ? (sPlot + 1) % fieldSpots.length : sPlot, sAng);
+            if (at) {
+              D('scarecrow', at[0], 0, at[1], sTurn * Math.PI * 2, 1, color);
+              taken.push(at);
+            }
+          }
+        }
+        const crop = specsAt('lavoura', t);
+        if (t >= 1 && crop.length) {
+          const roll = dr(), plot = Math.floor(dr() * fieldSpots.length), ang = dr() * Math.PI * 2, sp = weighted(dr, crop), cr = dr(), sh = dr();
+          const at = roll < SCATTER_CHANCE.lavoura ? plotEdge(plot, ang, 0.07) : null;
+          if (at) {
+            const ox = at[0] - fieldSpots[plot][0], oz = at[1] - fieldSpots[plot][1], l = Math.hypot(ox, oz) || 1;
+            put(sp, at[0], at[1], ox, oz, cr, sh);
+            // Do miolo em diante a colheita se junta em fileira na beira da parcela: mais um ou dois ao lado do primeiro.
+            for (let k = 1; t >= 2 && k <= t - 1; k++) {
+              const sd = k % 2 ? 1 : -1, x = at[0] - (oz / l) * 0.052 * sd, z = at[1] + (ox / l) * 0.052 * sd;
+              if (inHex(x, z, 0.06) && free(x, z, 0.047) && clear(x, z) >= 0.04 && offHomes(x, z, 0.03) && plotFree(x, z)) put(sp, x, z, ox, oz, (cr + k * 0.37) % 1, (sh + k * 0.41) % 1);
+            }
+          }
+        }
+      }
+
+      // Pasto: um rebanho que pasta junto (cada bicho anda em volta do ponto onde nasceu) e, às vezes, o pastor de cajado olhando.
+      // Depois, os enfeites do prado e a fogueira do pastor (acesa à noite).
+      if (t === 0 && det.herd && grassSecs.length >= 2) {
+        const roll = dr(), sec = grassSecs[Math.floor(dr() * grassSecs.length)], n = randInt(dr, det.herd.size[0], det.herd.size[1]), sRoll = dr(), sAng = dr() * Math.PI * 2;
+        const p = roll < det.herd.chance ? samplePoint(dr, sec, 0.22, 0.16) : null;
+        if (p && free(p[0], p[1], 0.1) && clear(p[0], p[1]) > 0.09 && offHomes(p[0], p[1], 0.06)) {
+          for (let a = 0; a < n; a++) {
+            const ang = dr() * Math.PI * 2, d = 0.03 + dr() * 0.06, ax = p[0] + Math.cos(ang) * d, az = p[1] + Math.sin(ang) * d;
+            const ry = dr() * 6, sc = randRange(dr, 0.9, 1.12), col = vary(dr, tc(pick(dr, theme.animals.colors)), 0.05);
+            if (offHomes(ax, az, 0.02) && clear(ax, az) > 0.03) D('animal', ax, 0, az, ry, sc, col, 'wander');
+          }
+          taken.push(p);
+          const sx = p[0] + Math.cos(sAng) * 0.13, sz = p[1] + Math.sin(sAng) * 0.13;
+          if (det.herd.shepherd && sRoll < det.herd.shepherd && inHex(sx, sz, 0.06) && free(sx, sz, 0.05) && clear(sx, sz) > 0.05 && offHomes(sx, sz, 0.03)) {
+            D('folk:staff', sx, 0, sz, yawTo(p[0] - sx, p[1] - sz), 1, shirt(8), 'watch');
+            taken.push((shepherd = [sx, sz]));
+          }
+        }
+      }
+      if (t >= 1 && grassSecs.length) {
+        const mead = specsAt('prado', t);
+        const roll = dr(), sec = grassSecs[Math.floor(dr() * grassSecs.length)], sp = mead.length ? weighted(dr, mead) : null, cr = dr(), sh = dr(), turn = dr() * Math.PI * 2;
+        const p = sp && roll < SCATTER_CHANCE.prado ? samplePoint(dr, sec, 0.2, 0.14) : null;
+        if (sp && p && free(p[0], p[1], 0.08) && clear(p[0], p[1]) > 0.06 && offHomes(p[0], p[1], 0.05) && plotFree(p[0], p[1])) put(sp, p[0], p[1], Math.sin(turn), Math.cos(turn), cr, sh);
+        // Um tufo de flores do tema no pasto (miúdo de perto, mancha de cor de longe).
+        const bRoll = dr(), bSec = grassSecs[Math.floor(dr() * grassSecs.length)], bCol = tc(pick(dr, theme.flowers)), bN = 5 + Math.floor(dr() * 3);
+        const bp = det.meadow && bRoll < det.meadow ? samplePoint(dr, bSec, 0.2, 0.12) : null;
+        if (bp && clear(bp[0], bp[1]) > 0.05 && offHomes(bp[0], bp[1], 0.04) && plotFree(bp[0], bp[1]))
+          for (let k = 0; k < bN; k++) {
+            const ang = dr() * Math.PI * 2, d = 0.012 + dr() * 0.045, x = bp[0] + Math.cos(ang) * d, z = bp[1] + Math.sin(ang) * d, sc = 0.9 + dr() * 0.4;
+            if (inHex(x, z, 0.05) && free(x, z, 0.02) && clear(x, z) > 0.03 && offHomes(x, z, 0.012) && plotFree(x, z)) D('flower', x, 0, z, 0, sc, bCol);
+          }
+        const cRoll = dr(), cAng = dr() * Math.PI * 2;
+        if (t === 2 && shepherd && det.campfire && cRoll < det.campfire) {
+          const x = shepherd[0] + Math.cos(cAng) * 0.06, z = shepherd[1] + Math.sin(cAng) * 0.06;
+          if (inHex(x, z, 0.06) && free(x, z, 0.05) && clear(x, z) > 0.04 && offHomes(x, z, 0.03)) {
+            D('fire', x, 0, z, cAng, 0.36, WHITE);
+            for (let k = 0; k < 3; k++) D('rock', x + Math.cos(cAng + 1 + k * 2.1) * 0.024, 0, z + Math.sin(cAng + 1 + k * 2.1) * 0.024, k * 2, 0.42, tc(theme.rock));
+            taken.push([x, z]);
+          }
+        }
+      }
+
+      // Mata: a pilha de lenha, o toco ou os cestos na orla, e o lenhador ao lado de uma árvore.
+      if (t >= 1 && forestSecs.length) {
+        const wood = specsAt('mata', t);
+        const roll = dr(), sec = forestSecs[Math.floor(dr() * forestSecs.length)], sp = wood.length ? weighted(dr, wood) : null, cr = dr(), sh = dr(), turn = dr() * Math.PI * 2;
+        let p: V2 | null = null;
+        for (let k = 0; k < 10 && sp && roll < SCATTER_CHANCE.mata && !p; k++) {
+          const c = samplePoint(dr, sec, 0.14, 0.07);
+          if (c && free(c[0], c[1], 0.062) && clear(c[0], c[1]) > 0.05 && offHomes(c[0], c[1], 0.05) && plotFree(c[0], c[1])) p = c;
+        }
+        if (sp && p) put(sp, p[0], p[1], Math.sin(turn), Math.cos(turn), cr, sh);
+        const wRoll = dr(), wSec = forestSecs[Math.floor(dr() * forestSecs.length)];
+        if (t === 2 && det.woodcutter && wRoll < det.woodcutter)
+          for (let k = 0; k < 10; k++) {
+            const c = samplePoint(dr, wSec, 0.14, 0.07);
+            if (!c || !free(c[0], c[1], 0.048) || free(c[0], c[1], 0.08) || clear(c[0], c[1]) < 0.05 || !offHomes(c[0], c[1], 0.04) || !plotFree(c[0], c[1])) continue;
+            // De frente para a árvore (ou o que houver) mais próxima.
+            let near: V2 = [0, 0], nd = Infinity;
+            for (const [tx, tz] of taken) {
+              const d2 = (tx - c[0]) ** 2 + (tz - c[1]) ** 2;
+              if (d2 < nd) (nd = d2), (near = [tx, tz]);
+            }
+            D('folk:axe', c[0], 0, c[1], yawTo(near[0] - c[0], near[1] - c[1]), 1, shirt(12), 'chop');
+            taken.push(c);
+            break;
+          }
+      }
+
+      // Cerca de divisa: dois lances retos na linha entre dois terrenos da peça (vila ou lavoura de um lado), do meio para a borda.
+      // Lê de longe como terra demarcada. Uma divisa na camada 2, outra na 3.
+      if (t >= 2 && det.fence?.length && bounds.length > t - 2) {
+        const b0 = Math.floor(dr() * bounds.length), col = tc(det.fence[Math.floor(dr() * det.fence.length)]), sh = dr();
+        if (t === 2) fenceAt = b0;
+        const b = t === 2 ? b0 : (fenceAt + 1 + Math.floor(dr() * (bounds.length - 1))) % bounds.length;
+        if (t === 2 || (fenceAt >= 0 && b !== fenceAt)) {
+          const [ux, uz] = bounds[b];
+          for (const rad of [0.4, 0.61]) {
+            const x = ux * rad, z = uz * rad;
+            if (!inHex(x, z, 0.1) || !free(x, z, 0.05) || !offHomes(x, z, 0.04) || !offRoad(x, z, 0.05) || !dry(x, z, 0.04) || !offLane(x, z, 0.03) || !plotFree(x, z)) continue;
+            D('prop:divisa', x, 0, z, Math.atan2(-uz, ux), 1, col.clone().multiplyScalar(0.94 + sh * 0.12));
+            taken.push([x, z]);
+          }
+        }
+      }
+
+      // Beira d'água: a lavadeira ajoelhada na margem de uma peça com vila, virada para a água; depois, as redes e os cestos na
+      // margem e o pescador de vara.
+      if (field) {
+        const wRoll = dr();
+        if (t === 0 && det.washer && vSectors.length && wRoll < det.washer) {
+          // Entre os pontos de margem que servem, fica o mais perto de uma casa (a lavadeira é da vila, não da outra margem do
+          // lago), mas a um passo dela (WASH_HOME): colada na parede ela some atrás da fundação.
+          const best = shoreSpot(dr, 0.014, 0.04, 60, (x, z) => Math.abs(homes.reduce((m, h) => Math.min(m, Math.hypot(h.x - x, h.z - z)), 9) - WASH_HOME));
+          if (best) {
+            D('folk:wash', best[0], 0, best[1], yawTo(-best[2], -best[3]), 1, shirt(9), 'scrub');
+            taken.push([best[0], best[1]]);
+          }
+        }
+        const shore = specsAt('margem', t);
+        if (t >= 1 && shore.length) {
+          const roll = dr(), sp = weighted(dr, shore), cr = dr(), sh = dr();
+          const at = roll < SCATTER_CHANCE.margem ? shoreSpot(dr, 0.05, 0.1, 24) : null;
+          if (at && clear(at[0], at[1]) > 0.04) put(sp, at[0], at[1], -at[2], -at[3], cr, sh);
+        }
+        const fRoll = dr();
+        if (t === 2 && det.fisher && fRoll < det.fisher) {
+          const at = shoreSpot(dr, 0.012, 0.03, 40);
+          if (at) {
+            D('folk:rod', at[0], 0, at[1], yawTo(-at[2], -at[3]), 1, shirt(10), 'cast');
+            taken.push([at[0], at[1]]);
+          }
+        }
+      }
+    }
   }
 
   // Encostas: decalques, ruas e parcelas seguem a malha do chão; as casas ganham fundação; o resto da decoração assenta no ponto onde está.

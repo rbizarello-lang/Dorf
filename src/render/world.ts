@@ -9,6 +9,8 @@ import { EggTracker, phaseOfTod, type EggSpec } from '../core/eggs';
 import { DIRS, edgeMid, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
 import { NO_STAGES, livingStages, previewStages, stageSig, type StageMap, type Stages } from '../core/living';
+import { settledTier, tierReach } from '../core/settled';
+import { PropLayer, type PropItem } from './propLayer';
 import { developBuild } from './livingBuild';
 import { levelAt, tileProfile, worldHeights } from '../core/relief';
 import { seasonAt } from '../core/seasons';
@@ -21,7 +23,7 @@ import { createRenderer, type Backend } from './gpu';
 import { BODY, Lib, WONDER_PODIUM, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { Life } from './life';
 import { HarborLayer } from './harbors';
-import { CLOUD_TOP, U, makeVoidMaterial, slotAlpha, slotBlob, slotFoot, softShadowFilter } from './materials';
+import { CLOUD_TOP, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter } from './materials';
 import { A, fogNode } from './atmosphere';
 import { CL, makeCloudMesh } from './clouds';
 import { seaMap } from './seaMap';
@@ -75,6 +77,17 @@ const ZENITH_TINT = new THREE.Color(0.86, 0.93, 1.08);
 /** Encostas: tempo (ms) que a `tick` gasta por quadro refazendo as vizinhas de uma jogada (sempre ao menos uma peça). */
 const HILL_BUDGET_MS = 5;
 const DETAIL: Record<Quality, number> = { cinema: 1.6, ultra: 1.35, high: 1, medium: 0.65, low: 0.4 };
+/** Detalhes vivos: a camada mais alta que cada nível desenha (a Baixa e a Média ficam com menos coisa miúda). */
+const TIER_CAP: Record<Quality, number> = { cinema: 3, ultra: 3, high: 3, medium: 2, low: 1 };
+/**
+ * Detalhes vivos: os enfeites parados vão numa malha por bloco de `PROP_REGION` × `PROP_REGION` casas (não pelo super-bloco dos
+ * lotes, que é o mapa quase todo): de perto a câmera só desenha os blocos à vista. Com 8 um mapa de 300 peças abria 8 malhas
+ * (+7 draw calls com tudo à vista); com 12 são 4 ou 5.
+ */
+const PROP_REGION = 12;
+const propRegion = (q: number, r: number) => `${Math.floor(q / PROP_REGION)},${Math.floor(r / PROP_REGION)}`;
+/** Detalhes vivos: até que distância da câmera os enfeites parados fazem sombra (vezes o alcance do nível). */
+const PROP_SHADE_DIST = 8.5;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
 // Conta os draw calls dos passes de sombra (um por cascata redesenhada): é o que mostra, em
 // `stats().shadowDraws`, que num quadro parado o mapa guardado não é refeito.
@@ -994,6 +1007,16 @@ export class World {
   private slots: THREE.InstancedMesh;
   private slotMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.55, depthWrite: false, fog: false });
   private slotCount = 0;
+  /** Para onde vai a força da laje cheia em volta do fantasma (`slotFocus.z`): 1 com o fantasma à vista, 0 em repouso. */
+  private slotNearGoal = 0;
+  /** Brilho do sol no mar com teto (padrão); `false` volta ao de antes (`?brilho=base`). */
+  set seaGlintCap(on: boolean) {
+    this.voidU.glint.value = on ? 1 : 0;
+  }
+  /** Casas vazias em repouso só com contorno (padrão); `false` volta à laje cheia de antes (`?lajes=base`). */
+  set slotsRest(on: boolean) {
+    slotRest.value = on ? 1 : 0;
+  }
   /** Contorno tracejado dourado nas casas onde a peça da vez aproveita a influência de construções. */
   private infl: THREE.InstancedMesh;
   private inflMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.95, depthWrite: false, fog: false });
@@ -1033,7 +1056,8 @@ export class World {
     this.slots.geometry.dispose();
     // Mancha: um disco largo que esmaece (os vizinhos se fundem); sem o fluido, o hexágono de sempre.
     this.slots.geometry = on ? new THREE.CircleGeometry(1.12, 40).rotateX(-Math.PI / 2) : new THREE.CircleGeometry(0.9, 6).rotateX(-Math.PI / 2);
-    this.slotMat.opacityNode = on ? slotBlob() : null;
+    this.slotMat.opacityNode = on ? slotBlob() : slotHex();
+    slotAlpha.value = this.slotMat.opacity * (on ? 1.15 : 1);
     this.slotMat.needsUpdate = true;
     this.infl.geometry.dispose();
     this.infl.geometry = dashGeometry(on);
@@ -1196,6 +1220,7 @@ export class World {
 
     const hex = new THREE.CircleGeometry(0.9, 6).rotateX(-Math.PI / 2);
     this.slotMat.colorNode = slotFoot();
+    this.slotMat.opacityNode = slotHex();
     this.slots = new THREE.InstancedMesh(hex, this.slotMat, 512);
     this.slots.count = 0;
     this.slots.frustumCulled = false;
@@ -1465,7 +1490,8 @@ export class World {
     const over = this.voidU.sea.value ? 0.4 : 1;
     this.slotMat.opacity = (0.55 - s.night * 0.2) * (over + ((sand ? 0.35 : Math.max(over, 0.7)) - over) * s.night);
     // Em mancha (Terra contínua) o centro do disco ficava quase opaco (0,55 × 1,8) e lia como algodão: agora mais fraco e tingido pelo entorno.
-    slotAlpha.value = this.slotMat.opacity * 1.15;
+    // No hexágono `slotAlpha` é a própria opacidade do material (`slotHex` desenha o contorno e o preenchimento a partir dela).
+    slotAlpha.value = this.slotMat.opacity * (this.fluid ? 1.15 : 1);
     this.inflMat.color.set('#e0981c');
     this.sun.color.copy(s.sun);
     this.sun.intensity = s.sunI * (s.key ?? 1);
@@ -2134,8 +2160,33 @@ export class World {
     this.stageCache = null;
     if (board ?? this.board) this.rebuild((board ?? this.board)!);
   }
+  /**
+   * Assinatura do que muda só a decoração da peça: o estágio da Paisagem viva (vazio com ela desligada) e a camada dos detalhes
+   * vivos (`tierOf`). Quando muda, a peça é refeita sem mexer no chão (`rebakeHill`).
+   */
+  private vsigOf(stages: Stages | null, tier: number) {
+    return `${stages ? stageSig(stages) : ''}|${tier}`;
+  }
   private vivaSig(def: TileDef, at?: { q: number; r: number; rot: number }) {
-    return this.vivaOn ? stageSig(this.stagesAt(def, at)) : '';
+    return this.vsigOf(this.vivaOn ? this.stagesAt(def, at) : null, at ? this.tierOf(at.q, at.r) : 0);
+  }
+  /**
+   * Detalhes vivos (`Theme.details`): a camada da casa, de 0 (fronteira) a 3 (miolo), por quantas das casas a até 2 passos estão ocupadas
+   * (`core/settled.ts`). É função do conjunto de peças assentadas, e a própria casa não conta: fantasma, queda e peça assentada leem
+   * o mesmo valor. A Baixa para na camada 1 e a Média na 2 (`TIER_CAP`).
+   */
+  private tierOf(q: number, r: number, board: Board | null = this.board): number {
+    if (!this.theme.details || !board) return 0;
+    if (this.tierForce !== null) return this.tierForce;
+    return Math.min(TIER_CAP[this.quality], settledTier((a, b) => board.tiles.has(hkey(a, b)), q, r));
+  }
+  /** `?camadas=N`: todas as peças na camada N (capturas da mesma ilha em cada camada). Posto antes da partida. */
+  tierForce: number | null = null;
+  /** Quantas peças assentadas há em cada camada (0 a 3), para depuração e testes (`window.__tiers`). */
+  tierHistogram(): number[] {
+    const h = [0, 0, 0, 0];
+    if (this.board) for (const p of this.board.list) h[this.tierOf(p.q, p.r)]++;
+    return h;
   }
 
   /** Assinatura de tudo o que, na vizinhança, muda o chão da peça: o perfil, as bordas abertas e as corredeiras. */
@@ -2157,7 +2208,7 @@ export class World {
       const inverse = warp ? (x: number, z: number) => warp.inverse(x, z, 8) : undefined;
       fieldPose = { ...hexToWorld(at.q, at.r), turn: at.rot, inverse, stage: stages?.[T.Field] };
     }
-    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], synergies, houses: this.lib.houseMeta, flow, special: def.special, continuous: !!this.warp, fieldPose, ...this.hillFor(def, at), ...rest });
+    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, flow, special: def.special, continuous: !!this.warp, fieldPose, ...this.hillFor(def, at), ...rest });
     if (stages) developBuild(tb, def.edges, stages);
     return tb;
   }
@@ -2353,6 +2404,8 @@ export class World {
     this.falls.clear();
     for (const p of this.pools.values()) p.dispose();
     this.pools.clear();
+    for (const layer of this.propLayers.values()) layer.dispose();
+    this.propLayers.clear();
     for (const d of this.drops) d.live.dispose();
     this.drops = [];
     this.chimMap.clear();
@@ -2377,7 +2430,7 @@ export class World {
     this.feedEggs(board.list);
     for (const p of board.list) this.bake(p, this.buildPlaced(p), false);
     this.syncHarbors(board);
-    for (const pool of this.pools.values()) pool.flush();
+    this.flushPools();
     this.updateFrontier(board);
     this.life.sync(board);
     this.fireflies.sync(board);
@@ -2627,6 +2680,69 @@ export class World {
     return c;
   }
 
+  /** Manda à GPU o que mudou nos lotes instanciados e nas camadas de enfeites. */
+  private flushPools() {
+    for (const pool of this.pools.values()) pool.flush();
+    for (const layer of this.propLayers.values()) layer.flush();
+  }
+
+  /**
+   * Detalhes vivos: os enfeites parados (`prop:<kit>` e o espantalho) não vão para um lote por kit, e sim para uma malha só por
+   * bloco de 12×12 casas (`PropLayer`, `propRegion`): o tema tem mais de 20 tipos e cada lote era um draw call. Some de longe (`propsNear`).
+   */
+  private propLayers = new Map<string, PropLayer>();
+  private isProp(key: string) {
+    return key.startsWith('prop:') || key === 'scarecrow';
+  }
+  /** Põe (ou troca) os enfeites parados da peça `p`, lidos da montagem `b` com a matriz `m` da peça. */
+  private setProps(p: Placed, b: TileBuild, m: THREE.Matrix4) {
+    const items: PropItem[] = [];
+    for (const d of b.decos) {
+      if (d.transient || !this.isProp(d.key)) continue;
+      const geo = this.lib.geo(d.key);
+      if (!geo) continue;
+      decoMatrix(d, tmpM);
+      items.push({ key: d.key, geo, m: tmpM.clone().premultiply(m), color: d.color });
+    }
+    const id = propRegion(p.q, p.r);
+    let layer = this.propLayers.get(id);
+    if (!layer) {
+      if (!items.length) return;
+      layer = new PropLayer(this.lib.mats.prop, this.staticRoot);
+      layer.mesh.visible = this.propsNear;
+      layer.mesh.castShadow = this.propsShade;
+      this.propLayers.set(id, layer);
+    }
+    layer.set(p.key, items);
+  }
+  /** Os enfeites parados só de perto (com folga, para não piscar no limite): do zoom aberto não leem e só pesariam. */
+  private propsNear = true;
+  private setPropsNear(on: boolean) {
+    if (on === this.propsNear) return;
+    this.propsNear = on;
+    for (const layer of this.propLayers.values()) layer.mesh.visible = on;
+  }
+  /**
+   * A sombra dos enfeites só com a câmera bem perto: são miúdos, e a sombra de cada um vira menos de um pixel do mapa de sombra
+   * logo que a câmera abre. Sem ela a malha é desenhada uma vez por quadro, não duas (o pé já leva a oclusão de contato).
+   */
+  private propsShade = true;
+  private setPropsShade(on: boolean) {
+    if (on === this.propsShade) return;
+    this.propsShade = on;
+    for (const layer of this.propLayers.values()) layer.mesh.castShadow = on;
+  }
+  /** Enfeites parados e triângulos deles, somados (`window.__tiers`). */
+  propStats() {
+    let items = 0, tris = 0;
+    for (const layer of this.propLayers.values()) {
+      const st = layer.stats;
+      items += st.items;
+      tris += st.tris;
+    }
+    return { items, tris, layers: this.propLayers.size, near: this.propsNear, shade: this.propsShade };
+  }
+
   private pool(key: string, q: number, r: number) {
     const cq = regionOf(q);
     const cr = regionOf(r);
@@ -2672,8 +2788,9 @@ export class World {
       // As pás giram sobre a base do moinho: a `Life` soma a altura do chão ali, na hora (a encosta pode subir depois).
       const base = d.support && new THREE.Vector3(d.support[0], 0, d.support[1]).applyMatrix4(m);
       this.life.addSpinner(d.key, tmpM, d.anim === 'spin-x' ? 'x' : 'z', base?.x, base?.z);
-    } else if (d.anim === 'wander') this.life.addAnimal(d.key, tmpM, d.color, d.when);
+    } else if (d.anim === 'wander') this.life.addAnimal(d.key, tmpM, d.color, d.when, d.key.startsWith('yard:') ? 0.4 : 1);
     else if (d.anim === 'chop' || d.anim === 'tend' || d.anim === 'carry') this.life.addWorker(d.key, tmpM, d.color, d.anim);
+    else if (d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast') this.life.addIdler(d.key, tmpM, d.color, d.anim);
     else if (d.anim === 'swim') this.life.addFish(tmpM, d.color, d.orbit ?? 0);
     else if (d.anim === 'bob') this.life.addBobber(tmpM, d.color);
     else return false;
@@ -2731,20 +2848,21 @@ export class World {
         groundMap.contact(x, z, 0.65, 0.13 * tmpM.getMaxScaleOnAxis());
       }
       const mover = this.addMover(d, m);
-      if (!mover)      {
+      if (!mover && !this.isProp(d.key)) {
         const pool = this.pool(this.isLod(d.key) && this.lodFlip++ % 2 ? `${d.key}~` : d.key, p.q, p.r);
         if (pool) slotted = { pool, i: pool.add(tmpM, d.color) };
       }
       rec.decos.push(slotted);
     }
     this.life.owner = undefined;
+    this.setProps(p, b, m);
     rec.moversSig = this.moversSig(b, m);
     this.setChimneys(p.key, b, m);
     this.setAscents(p, b, m);
     // Cordada: a peça sem serra ignora a vila ao lado (`ascentFor` não guarda nada para ela depois de montada), então a assinatura
     // gravada também fica sem esse pedaço; senão a próxima conferência a refaria à toa.
     if (this.theme.ascent && !rec.keys.includes('peak')) rec.sig = rec.sig.replace(/\|a:[01]*$/, '|a:');
-    if (flush) for (const pool of this.pools.values()) pool.flush();
+    if (flush) this.flushPools();
     // A peça nova entra na sombra no próximo redesenho, sem esperar o relógio de 0,25 s.
     this.shadowClock = 0.25;
   }
@@ -2782,15 +2900,16 @@ export class World {
     this.hillMs = 0;
     this.hillTotalMs = 0;
     if (n) {
-      for (const pool of this.pools.values()) pool.flush();
+      this.flushPools();
       groundMap.flush();
       this.shadowClock = 0.25;
       this.hillRebakes += n;
     }
     this.hillMs = this.hillTotalMs = performance.now() - t0;
     // Paisagem viva: as peças cujo estágio mudou (as vizinhas e, na Terra, as da mancha) entram numa fila, que a `tick` esvazia em
-    // poucas por quadro (uma mancha grande que fecha muda dezenas de uma vez: o pior quadro não pode juntar todas).
-    this.queueLiving();
+    // poucas por quadro (uma mancha grande que fecha muda dezenas de uma vez: o pior quadro não pode juntar todas). As peças que
+    // subiram de camada (detalhes vivos: o mapa cresceu em volta delas) entram na mesma fila.
+    this.queueLiving(p);
   }
 
   /** Encostas: vizinhas à espera de serem refeitas depois de uma jogada (`drainHills`, no `tick`). */
@@ -2807,7 +2926,7 @@ export class World {
       if (p && this.rebakeHill(p)) n++;
     }
     if (n) {
-      for (const pool of this.pools.values()) pool.flush();
+      this.flushPools();
       groundMap.flush();
       this.shadowClock = 0.25;
       this.hillRebakes += n;
@@ -2823,13 +2942,29 @@ export class World {
   /** Quantas peças a paisagem viva refez desde o começo e o pior tempo de CPU de uma rodada, em ms (`window.__living`). */
   livingRebakes = 0;
   livingMaxMs = 0;
-  private queueLiving() {
-    if (!this.vivaOn || !this.board) return;
-    const map = this.stageMap();
+  /**
+   * `around`: a peça que acabou de pousar. A camada dos detalhes vivos só pode mudar a até `TIER_RADIUS` casas dela (`tierReach`); sem
+   * `around` (lote, reconstrução) confere todas.
+   */
+  private queueLiving(around?: Placed) {
+    if (!this.board || (!this.vivaOn && !this.theme.details)) return;
+    const near = around && new Set(tierReach(around.q, around.r).map(([q, r]) => hkey(q, r)));
+    if (!this.vivaOn) {
+      // Só a camada conta: basta olhar as casas ao alcance da peça nova (o que ainda espera na fila de uma jogada anterior fica).
+      if (!near) this.livingQueue = [];
+      for (const key of near ?? this.baked.keys()) {
+        const rec = this.baked.get(key), p = rec && this.board.tiles.get(key);
+        if (rec && p && this.vsigOf(null, this.tierOf(p.q, p.r)) !== rec.vsig && !this.livingQueue.includes(key)) this.livingQueue.push(key);
+      }
+      return;
+    }
     this.livingQueue = [];
+    const map = this.stageMap();
     for (const [key, rec] of this.baked) {
-      const s = map.get(key);
-      if (s && stageSig(s) !== rec.vsig) this.livingQueue.push(key);
+      const s = map.get(key), p = this.board.tiles.get(key);
+      if (!s || !p) continue;
+      const tier = !near || near.has(key) ? this.tierOf(p.q, p.r) : Number(rec.vsig.slice(rec.vsig.lastIndexOf('|') + 1));
+      if (this.vsigOf(s, tier) !== rec.vsig) this.livingQueue.push(key);
     }
   }
   /** Refaz até `max` peças da fila (ou tudo, com `all`). Devolve se ainda resta. */
@@ -2842,7 +2977,7 @@ export class World {
       if (p && this.rebakeHill(p)) n++;
     }
     if (n) {
-      for (const pool of this.pools.values()) pool.flush();
+      this.flushPools();
       groundMap.flush();
       this.shadowClock = 0.25;
       this.livingRebakes += n;
@@ -2918,7 +3053,7 @@ export class World {
       // Quem anda (`Life`) não muda de estágio e não é refeito.
       for (const slot of rec.decos) if (slot) slot.pool.remove(slot.i);
       rec.decos = b.decos.map((d) => {
-        if (d.transient || d.anim === 'spin-z' || d.anim === 'spin-x' || d.anim === 'wander' || d.anim === 'chop' || d.anim === 'tend' || d.anim === 'carry' || d.anim === 'swim' || d.anim === 'bob') return null;
+        if (d.transient || this.isProp(d.key) || d.anim === 'spin-z' || d.anim === 'spin-x' || d.anim === 'wander' || d.anim === 'chop' || d.anim === 'tend' || d.anim === 'carry' || d.anim === 'swim' || d.anim === 'bob' || d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast') return null;
         const pool = this.pool(this.isLod(d.key) && this.lodFlip++ % 2 ? `${d.key}~` : d.key, p.q, p.r);
         if (!pool) return null;
         decoMatrix(d, tmpM);
@@ -2927,6 +3062,8 @@ export class World {
       });
       rec.keys = keys;
     }
+    // Os enfeites parados da peça são reescritos na camada da região (a altura do chão ou a camada dos detalhes mudou).
+    this.setProps(p, b, m);
     // Bichos, aldeões, pás e peixes: se o conjunto (ou o lugar) mudou, os da peça são trocados (a `Life` não conhece a encosta).
     const mv = this.moversSig(b, m);
     if (mv !== rec.moversSig) {
@@ -2971,6 +3108,9 @@ export class World {
         decos.push(`${slot.pool.tag}@${slot.pool.fingerprint(slot.i)}`);
         claimed++;
       }
+      // Os enfeites parados da peça, na camada da região (mesma forma dos lotes: kit, matriz e cor).
+      const pc = this.board?.tiles.get(key);
+      if (pc) decos.push(...(this.propLayers.get(propRegion(pc.q, pc.r))?.digest(key) ?? []));
       const smoke: string[] = [];
       const ch = this.chimMap.get(key) ?? [];
       for (let i = 0; i < ch.length; i += 4) smoke.push([ch[i], ch[i + 1], ch[i + 2], ch[i + 3]].map(r).join(','));
@@ -3093,6 +3233,7 @@ export class World {
     const { x, z } = hexToWorld(p.q, p.r);
     live.group.position.set(x, y0, z);
     this.hoverRing.visible = false;
+    this.slotNearGoal = 0;
     for (const m of this.markers) m.visible = false;
     this.drops.push({ live, placed: p, t: 0, y0, ly, landed: false, hold: live.has(BUILDS) ? SCAFFOLD_DOWN + 0.3 : 0.55, cleared: false, sig: hillSig, vsig: this.vivaSig(p.def, p), widths });
   }
@@ -3163,7 +3304,7 @@ export class World {
     this.queueLiving();
     this.drainLiving(0, true);
     this.syncHarbors(board);
-    for (const pool of this.pools.values()) pool.flush();
+    this.flushPools();
     groundMap.flush();
     this.updateFrontier(board);
     this.life.sync(board);
@@ -3452,6 +3593,10 @@ export class World {
     this.hoverRing.visible = true;
     const hf = this.fl(x, z);
     this.hoverRing.position.set(hf.x, -0.1 + ly, hf.z);
+    // A laje cheia das casas vazias acompanha o fantasma (`slotHex`); a força sobe e desce na `tick`.
+    slotFocus.value.x = hf.x;
+    slotFocus.value.y = hf.z;
+    this.slotNearGoal = 1;
     this.hoverMat.color.set(check.valid ? '#ffffff' : '#ff5a4f');
     for (let i = 0; i < 6; i++) {
       const m = this.markers[i];
@@ -3658,7 +3803,7 @@ export class World {
       if (!p || !real) continue;
       const near = Math.abs(p.q - q) <= 1 && Math.abs(p.r - r) <= 1 && Math.abs(p.q - q + p.r - r) <= 1;
       if (this.hillsOn && near && this.hillSig(p.def, p, c) !== rec.sig) out.rise.push(real);
-      else if (stages && (stageSig(stages.get(key) ?? NO_STAGES) !== rec.vsig ||
+      else if (stages && (stageSig(stages.get(key) ?? NO_STAGES) !== rec.vsig.slice(0, rec.vsig.lastIndexOf('|')) ||
         (p.edges.includes(T.Water) && this.channelChanged(real, this.widthsAt(p.q, p.r, p.def, p.rot, c))))) out.grow.push(real);
     }
     return out;
@@ -3740,6 +3885,7 @@ export class World {
     this.setTerraView(null);
     if (this.ghost) this.ghost.group.visible = false;
     this.hoverRing.visible = false;
+    this.slotNearGoal = 0;
     for (const m of this.markers) m.visible = false;
   }
 
@@ -4043,6 +4189,12 @@ export class World {
   /** Posição da i-ésima instância dos kits cuja chave começa com `prefix` (`gate`, `egg:`, `fauna:`...), ou null (capturas). */
   decoPos(prefix: string, i: number): { x: number; z: number; key: string } | null {
     let n = 0;
+    // Os enfeites parados moram nas camadas por região, não em lotes.
+    for (const layer of this.propLayers.values()) {
+      const list = layer.spots(prefix);
+      if (i - n < list.length) return list[i - n];
+      n += list.length;
+    }
     for (const [id, p] of this.pools) {
       const key = poolKey(id);
       if (!key.startsWith(prefix)) continue;
@@ -4326,6 +4478,7 @@ export class World {
     if (this.ascentWait.length) this.tickAscents(dt);
     this.stepSky(realDt);
     this.voidU.radius.value += (this.voidGoal - this.voidU.radius.value) * Math.min(1, realDt / 1.2);
+    slotFocus.value.z += (this.slotNearGoal - slotFocus.value.z) * (1 - Math.exp(-realDt * 9));
     this.rig.snap = this.reducedMotion;
     this.rig.update(realDt);
     // Relevo: a câmera olha à altura da casa sob o alvo, sem pular entre níveis.
@@ -4593,6 +4746,9 @@ export class World {
     const treeEdge = 18 * reach * spring;
     this.setFarTrees(this.rig.dist > treeEdge + (this.farTrees ? -0.4 : 0.4));
 
+    // Enfeites parados: somem junto com a troca das árvores pela versão leve.
+    this.setPropsNear(this.rig.dist < treeEdge + (this.propsNear ? 0.4 : -0.4));
+    this.setPropsShade(this.rig.dist < PROP_SHADE_DIST * reach + (this.propsShade ? 0.4 : -0.4));
     // Aldeões só de perto, com o mesmo limiar da metade fina das plantas.
     this.life.folkNear = this.rig.dist < 13 * reach;
     this.life.night = U.night.value;

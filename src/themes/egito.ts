@@ -76,6 +76,55 @@ export const egito: Theme = {
   rock: '#b8a482',
   ore: { color: '#b87333', chance: 0.04 },
   berry: '#8a4a1a',
+  // Detalhes vivos: ânforas e redes do Nilo nos quintais, banca de toldo na praça, o camponês na beira do campo, a tropa de jumentos e a lavadeira no rio.
+  details: {
+    // Detalhes parados por lugar; `tier` é a camada da peça em que entram (o cenário cresce com o mapa).
+    scatter: [
+      // Quintal.
+      { kit: 'anforas', where: 'quintal', weight: 1, colors: ['#b8683c', '#c47a48', '#a85a34'] },
+      { kit: 'canteiro', where: 'quintal', weight: 0.6, colors: ['#5f8a3a', '#6f9a44'] },
+      { kit: 'banca', where: 'quintal', weight: 0.45, colors: ['#2f6f8f', '#b8452f', '#d9a53a'] },
+      { kit: 'rede', where: 'quintal', weight: 0.4, colors: ['#8a7a5a', '#9a8a62'] },
+      { kit: 'vasos', where: 'quintal', tier: 1, weight: 0.7, colors: ['#5f8a3a', '#7a9a44', '#8aa84e'] },
+      { kit: 'cestos', where: 'quintal', tier: 1, weight: 0.6, colors: ['#c98a3a', '#8a5a2a', '#d9b04a'] },
+      { kit: 'sacos', where: 'quintal', tier: 2, weight: 0.5, colors: ['#d8c8a0', '#c8b88c'] },
+      { kit: 'tina', where: 'quintal', tier: 2, weight: 0.3, colors: ['#e8dcc0', '#2f6f8f'] },
+      { kit: 'cerca', where: 'quintal', tier: 2, weight: 0.4, colors: ['#ffffff'] },
+      // Pracinha.
+      { kit: 'vasos', where: 'praca', tier: 2, weight: 1, colors: ['#5f8a3a', '#7a9a44'] },
+      { kit: 'anforas', where: 'praca', tier: 2, weight: 0.8, colors: ['#b8683c', '#c47a48'] },
+      // Beira do caminho.
+      { kit: 'marco', where: 'rua', tier: 1, weight: 1, colors: ['#d8c090', '#c9a26a'] },
+      { kit: 'anforas', where: 'rua', tier: 2, weight: 0.5, colors: ['#b8683c', '#a85a34'] },
+      // Lavoura.
+      { kit: 'feixes', where: 'lavoura', tier: 1, weight: 1, colors: ['#d9c06a', '#c8ae58'] },
+      { kit: 'cestos', where: 'lavoura', tier: 1, weight: 0.7, colors: ['#d9b04a', '#c98a3a'] },
+      { kit: 'sacos', where: 'lavoura', tier: 2, weight: 0.6, colors: ['#d8c8a0', '#c8b88c'] },
+      // Prado.
+      { kit: 'bebedouro', where: 'prado', tier: 1, weight: 0.6, colors: ['#c9b48a', '#b8a482'] },
+      { kit: 'feno', where: 'prado', tier: 1, weight: 0.6, colors: ['#d0b060', '#c0a050'] },
+      { kit: 'cestos', where: 'prado', tier: 2, weight: 0.3, colors: ['#c98a3a'] },
+      // Orla da mata.
+      { kit: 'cestos', where: 'mata', tier: 1, weight: 1, colors: ['#8a5a2a', '#c98a3a'] },
+      { kit: 'lenha', where: 'mata', tier: 2, weight: 0.5, colors: ['#8a6a4a', '#7a5a40'] },
+      // Margem.
+      { kit: 'rede', where: 'margem', tier: 1, weight: 1, colors: ['#8a7a5a', '#9a8a62'] },
+      { kit: 'anforas', where: 'margem', tier: 1, weight: 0.7, colors: ['#b8683c', '#c47a48'] },
+      { kit: 'cestos', where: 'margem', tier: 2, weight: 0.5, colors: ['#9ab0b8', '#b8c4c8'] },
+    ],
+    stalls: ['#2f6f8f', '#b8452f', '#d9a53a'],
+    farmer: 0.45,
+    herd: { chance: 0.3, size: [3, 4], shepherd: 0.6 },
+    washer: 0.55,
+    hens: { chance: 0.4, colors: ['#f0e6d0', '#b8743a', '#5a4638'] },
+    dog: { chance: 0.3, colors: ['#d8b070', '#a8845a', '#e8dcc0'] },
+    fisher: 0.45,
+    campfire: 0.5,
+    bunting: ['#2f6f8f', '#b8452f', '#d9a53a'],
+    garden: 0.3,
+    meadow: 0.3,
+    fence: ['#c9a86a', '#b8935a'],
+  },
   animals: { kind: 'donkey', colors: ['#8a7a68', '#7a6a5a', '#9a8a76'] },
   // Gado de chifres de lira nos pastos de várzea, ibis e crocodilo na margem do Nilo (só de dia, o crocodilo toma sol).
   fauna: [

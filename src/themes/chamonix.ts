@@ -58,10 +58,63 @@ export const chamonix: Theme = {
   bush: ['#507044', '#6c8a4f'],
   flowers: ['#f6ebc4', '#eac267', '#9a8aaa'],
   rock: '#81898a',
+  // Detalhes vivos: lenha sob telhado, bebedouro de pedra, medas de feno e varal nos quintais; o lavrador e o espantalho; as vacas com o pastor; a lavadeira no riacho.
+  details: {
+    // Detalhes parados por lugar; `tier` é a camada da peça em que entram (o cenário cresce com o mapa).
+    scatter: [
+      // Quintal.
+      { kit: 'lenha', where: 'quintal', weight: 1, colors: ['#5a4638', '#6a5040', '#4a3a30'] },
+      { kit: 'feno', where: 'quintal', weight: 0.7, colors: ['#d0b870', '#c0a860'] },
+      { kit: 'bebedouro', where: 'quintal', weight: 0.6, colors: ['#a8a49a', '#98948a'] },
+      { kit: 'varal', where: 'quintal', weight: 0.6, colors: ['#a83a2f', '#3f5f8a', '#d8b84a'] },
+      { kit: 'vasos', where: 'quintal', tier: 1, weight: 0.8, colors: ['#c8322a', '#e86a5a', '#d8443a'] },
+      { kit: 'cerca', where: 'quintal', tier: 1, weight: 0.6, colors: ['#ffffff'] },
+      { kit: 'cestos', where: 'quintal', tier: 1, weight: 0.5, colors: ['#c8452f', '#e8c86a'] },
+      { kit: 'tina', where: 'quintal', tier: 1, weight: 0.4, colors: ['#f0ead8', '#3f5f8a'] },
+      { kit: 'sacos', where: 'quintal', tier: 2, weight: 0.4, colors: ['#d8ccb0', '#c8bc9c'] },
+      // Pracinha.
+      { kit: 'bebedouro', where: 'praca', tier: 2, weight: 1, colors: ['#a8a49a', '#98948a'] },
+      { kit: 'vasos', where: 'praca', tier: 2, weight: 0.8, colors: ['#c8322a', '#e86a5a'] },
+      // Beira do caminho.
+      { kit: 'marco', where: 'rua', tier: 1, weight: 1, colors: ['#a8a49a', '#98948a'] },
+      { kit: 'lenha', where: 'rua', tier: 2, weight: 0.5, colors: ['#5a4638', '#6a5040'] },
+      // Lavoura.
+      { kit: 'feixes', where: 'lavoura', tier: 1, weight: 1, colors: ['#d0b870', '#c0a860'] },
+      { kit: 'sacos', where: 'lavoura', tier: 2, weight: 0.5, colors: ['#d8ccb0', '#c8bc9c'] },
+      { kit: 'cestos', where: 'lavoura', tier: 2, weight: 0.4, colors: ['#c8452f', '#e8c86a'] },
+      // Prado.
+      { kit: 'bebedouro', where: 'prado', tier: 1, weight: 0.8, colors: ['#a8a49a', '#98948a'] },
+      { kit: 'feno', where: 'prado', tier: 1, weight: 0.8, colors: ['#d0b870', '#c0a860'] },
+      { kit: 'cerca', where: 'prado', tier: 2, weight: 0.5, colors: ['#ffffff'] },
+      { kit: 'marco', where: 'prado', tier: 2, weight: 0.3, colors: ['#98948a', '#81898a'] },
+      // Orla da mata.
+      { kit: 'lenha', where: 'mata', tier: 1, weight: 1, colors: ['#5a4638', '#6a5040', '#4a3a30'] },
+      { kit: 'cestos', where: 'mata', tier: 2, weight: 0.4, colors: ['#b88a5a', '#c8452f'] },
+      // Margem.
+      { kit: 'tina', where: 'margem', tier: 1, weight: 0.5, colors: ['#f0ead8', '#a83a2f'] },
+      { kit: 'cestos', where: 'margem', tier: 1, weight: 0.5, colors: ['#9ab0b8', '#c8452f'] },
+      { kit: 'rede', where: 'margem', tier: 2, weight: 0.4, colors: ['#6a7468', '#8a8a6a'] },
+    ],
+    stalls: ['#a83a2f', '#2f5f4a'],
+    farmer: 0.4,
+    scarecrow: { chance: 0.3, colors: ['#a83a2f', '#3f5f8a', '#8a6a4a'] },
+    herd: { chance: 0.4, size: [3, 5], shepherd: 0.6 },
+    washer: 0.45,
+    hens: { chance: 0.4, colors: ['#f4efe4', '#c8743a', '#3a3430'] },
+    dog: { chance: 0.4, colors: ['#e8dcc8', '#a8643a'] },
+    fisher: 0.45,
+    woodcutter: 0.45,
+    campfire: 0.5,
+    bunting: ['#a83a2f', '#f0ead8', '#2f5f4a'],
+    garden: 0.35,
+    meadow: 0.5,
+    fence: ['#7a5a3e', '#8a6a4a'],
+  },
   animals: { kind: 'cow', colors: ['#643e2e', '#825c45', '#e1d8c7'] },
   fauna: [
     { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], time: 'tarde', where: 'floresta', chance: 0.14 },
     { kind: 'fox', weight: 1, colors: ['#a45b33', '#bb7341'], time: 'tarde', where: 'prado', chance: 0.12 },
+    { kind: 'duck', weight: 1, colors: ['#f1ece0', '#8a7a62', '#6a7458'], time: 'dia', where: 'agua', chance: 0.35 },
   ],
   ambience: [{ kind: 'agua', weight: 0.75 }, { kind: 'aves', weight: 0.6 }, { kind: 'sinos', weight: 0.28 }],
   boat: 'rowboat',

@@ -23,6 +23,7 @@ import { groundMap } from './render/groundMap';
 import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from './render/framePacing';
 import { readGpuInfo } from './render/gpu';
 import { autoStartTier, gpuName } from './render/gpuTier';
+import { A as FOG } from './render/atmosphere';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
@@ -97,7 +98,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], modelos: [''], lavoura: ['base'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -168,6 +169,12 @@ const world = await createWorld();
 world.hillsOn = params.get('encostas') !== '0';
 // `?relevo=base` (ou `#relevo=base`) volta às Encostas de antes da D59 (almofada por peça, platôs com paredão): capturas antes e depois.
 world.reliefSoft = params.get('relevo') !== 'base';
+// `?camadas=0|1|2|3` (ou `#camadas=`): detalhes vivos com todas as peças na mesma camada, em vez de a camada crescer com o mapa
+// (0 = só o que a peça da fronteira tem; 3 = o miolo). Para capturas da mesma ilha em cada camada, com o mesmo build.
+{
+  const t = params.get('camadas');
+  if (t === '0' || t === '1' || t === '2' || t === '3') world.tierForce = Number(t);
+}
 // `?mata=base`: a mata de antes do item 2.3 da rodada 2 (chão claro, copas menores), para capturas antes e depois.
 setForestBase(params.get('mata') === 'base');
 // `?vila=base`: a vila sem os quintais e as muretas do item 3.1 da rodada 2, para capturas antes e depois.
@@ -2805,6 +2812,12 @@ function start(data: unknown) {
     P.sharpness.value = SHARP_BASE;
     P.crisp.value = 0;
   }
+  // `?lajes=base` (ou `#lajes=base`): as casas vazias com a laje cheia de antes, em vez do contorno em repouso (antes e depois com o mesmo build).
+  if (params.get('lajes') === 'base') world.slotsRest = false;
+  // `?nevoa=base` (ou `#nevoa=base`): a névoa rasteira de antes, que cobria o mar e a ilha no amanhecer e no entardecer.
+  if (params.get('nevoa') === 'base') FOG.mistBanks.value = 0;
+  // `?brilho=base` (ou `#brilho=base`): o brilho do sol no mar sem o teto pela variação da normal no pixel.
+  if (params.get('brilho') === 'base') world.seaGlintCap = false;
   if (params.has('calcada')) U.pave.value = 1;
   (window as unknown as { __pools: () => unknown }).__pools = () => world.poolReport();
   (window as unknown as { __ground: () => unknown }).__ground = () => world.groundMemory();
@@ -3294,8 +3307,10 @@ function start(data: unknown) {
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return f;
 };
-(window as unknown as { __folk: (i?: number, zoom?: number) => boolean }).__folk = (i = 0, zoom) => {
-  const f = world.life.workerPos(i);
+// `kind`: 'staff' (pastor), 'wash' (lavadeira), 'plain' (vendedor), 'rod' (pescador) ou 'dog' (cão) centraliza no i-ésimo deles
+// (detalhes vivos, `Theme.details`); sem ele, no aldeão de ofício.
+(window as unknown as { __folk: (i?: number, zoom?: number, kind?: string) => boolean }).__folk = (i = 0, zoom, kind) => {
+  const f = kind === 'staff' || kind === 'wash' || kind === 'plain' || kind === 'rod' ? world.life.idlerPos(`folk:${kind}`, i) : kind === 'dog' ? world.life.idlerPos('yard:dog', i) : world.life.workerPos(i);
   if (!f) return false;
   world.rig.goal.set(f.x, 0, f.z);
   world.rig.target.set(f.x, 0, f.z);
@@ -3387,6 +3402,8 @@ function start(data: unknown) {
 // Coloca a peça atual na melhor posição, com animação (capturas da queda e da onda).
 (window as unknown as { __hills: () => { rebakes: number; ms: number; total: number } }).__hills = () => ({ rebakes: world.hillRebakes, ms: world.hillMs, total: world.hillTotalMs });
 // Paisagem viva: ligada, peças refeitas por estágio e o pior tempo de uma rodada (ms); `stages` = quantas peças têm algum estágio, por estágio 0 a 3.
+// Detalhes vivos: quantas peças há em cada camada (0 a 3) e quantas a fila refez desde o começo.
+(window as unknown as { __tiers: () => unknown }).__tiers = () => ({ tiers: world.tierHistogram(), rebakes: world.livingRebakes, force: world.tierForce, props: world.propStats() });
 (window as unknown as { __living: () => unknown }).__living = () => ({ on: world.vivaOn, rebakes: world.livingRebakes, maxMs: world.livingMaxMs, stages: world.livingHistogram() });
 // Conferência de cena (E8, `scripts/scene-sync.mjs`): a assinatura do que cada peça tem agora, para comparar com a de uma reconstrução integral.
 // `__legalMoves` lista as jogadas válidas da peça atual; `__playMove` joga uma (com animação); `__land` faz as peças em queda assentarem no próximo quadro;
