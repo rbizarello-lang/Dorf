@@ -3,7 +3,7 @@ import type { TimeOfDay } from '../render/world';
 import { corner } from '../core/hex';
 import type { TileDef } from '../core/tiles';
 import { PERIOD_LABEL, PERIOD_ORDER, THEMES, type Theme } from '../themes/themes';
-import { CHARGES, HOUSE_COLORS, METALS, ORDINARIES, bannerSvg, type Banner, type HouseColor } from './banner';
+import { CHARGES, HOUSE_COLORS, METALS, ORDINARIES, bannerSvg, houseHex, type Banner, type Unlocked } from './banner';
 import { applyFrame } from './frames';
 import { foldParts } from './questText';
 import { recordLine } from './record';
@@ -90,29 +90,39 @@ function questCard(q: Quest, theme: Theme) {
 
 /** Seção "Sua casa" no topo do menu de temas: cor da casa e brasão. */
 export interface HouseMenu {
-  color: HouseColor | null;
+  /** Uma das oito cores da casa, uma das liberadas (`colors`) ou null = a cor do tema. */
+  color: string | null;
   banner: Banner;
   /** Destaque do próprio tema (a opção "Tema"). */
   themeAccent: string;
-  onChange: (color: HouseColor | null, banner: Banner) => void;
+  /** Cores da casa e móveis do brasão que o caderno de campo já liberou (J4.1). */
+  colors?: readonly Unlocked[];
+  charges?: readonly Unlocked[];
+  /** Linha de rodapé: o que o caderno ainda pode liberar. */
+  more?: string;
+  onChange: (color: string | null, banner: Banner) => void;
 }
 
 function houseSection(h: HouseMenu) {
-  const field = h.color ? HOUSE_COLORS[h.color].hex : h.themeAccent;
+  const field = houseHex(h.color, h.colors) ?? h.themeAccent;
   const pressed = (on: boolean) => `aria-pressed="${on}"`;
-  const dots = [`<button class="dot" type="button" data-k="color" data-v="tema" style="--c:${h.themeAccent}" title="Cor do tema" ${pressed(!h.color)}></button>`]
-    .concat(Object.entries(HOUSE_COLORS).map(([id, c]) => `<button class="dot" type="button" data-k="color" data-v="${id}" style="--c:${c.hex}" title="${c.name}" ${pressed(h.color === id)}></button>`))
+  const dot = (id: string, hex: string, name: string, on: boolean, extra = '') => `<button class="dot${extra}" type="button" data-k="color" data-v="${esc(id)}" style="--c:${esc(hex)}" title="${esc(name)}" ${pressed(on)}></button>`;
+  const dots = [dot('tema', h.themeAccent, 'Cor do tema', !h.color)]
+    .concat(Object.entries(HOUSE_COLORS).map(([id, c]) => dot(id, c.hex, c.name, h.color === id)))
+    .concat((h.colors ?? []).map((c) => dot(c.id, c.hex ?? h.themeAccent, c.name, h.color === c.id, ' earned')))
     .join('');
   const row = (k: keyof Banner, list: Record<string, string>) =>
     Object.entries(list)
-      .map(([id, label]) => `<button type="button" data-k="${k}" data-v="${id}" ${pressed(h.banner[k] === id)}>${k === 'metal' ? id[0].toUpperCase() + id.slice(1) : esc(label)}</button>`)
+      .map(([id, label]) => `<button type="button" data-k="${k}" data-v="${esc(id)}" ${pressed(h.banner[k] === id)}>${k === 'metal' ? id[0].toUpperCase() + id.slice(1) : esc(label)}</button>`)
       .join('');
+  const earned = Object.fromEntries((h.charges ?? []).map((c) => [c.id, c.name]));
   return `<h3>Sua casa</h3><div class="house">
     <span class="crest-big">${bannerSvg(field, h.banner, 56)}</span>
     <div class="row">${dots}</div>
     <div class="row">${row('metal', METALS)}</div>
     <div class="row">${row('ordinary', ORDINARIES)}</div>
-    <div class="row">${row('charge', CHARGES)}</div>
+    <div class="row">${row('charge', { ...CHARGES, ...earned })}</div>
+    ${h.more ? `<p class="house-more">${esc(h.more)}</p>` : ''}
   </div>`;
 }
 
@@ -539,12 +549,13 @@ export class Hud {
     $('crest').innerHTML = svg;
   }
 
-  openThemeMenu(current: Theme, onPick: (t: Theme) => void, house?: HouseMenu) {
+  /** `note(t)`: um trecho curto ao lado da época de cada tema (os segredos achados); vazio = nada. */
+  openThemeMenu(current: Theme, onPick: (t: Theme) => void, house?: HouseMenu, note?: (t: Theme) => string) {
     this.closeMenu();
     const opt = (t: Theme) => `<button class="theme-opt" type="button" data-id="${t.id}" aria-current="${t.id === current.id}" title="${esc(t.tagline)}">
         <span class="swatch">${t.terrainColors.slice(0, 5).map((c) => `<i style="background:${c}"></i>`).join('')}</span>
         <strong>${esc(t.name)}</strong>
-        <span>${esc(t.era)}</span>
+        <span>${esc(t.era)}${note?.(t) ? ` · ${esc(note(t))}` : ''}</span>
         ${t.ruleNote ? `<em>${esc(t.ruleNote)}</em>` : ''}
       </button>`;
     this.themeMenu.innerHTML =
@@ -559,11 +570,11 @@ export class Hud {
           const { k, v } = b.dataset as { k: string; v: string };
           const banner = { ...house.banner };
           let color = house.color;
-          if (k === 'color') color = v === 'tema' ? null : (v as HouseColor);
+          if (k === 'color') color = v === 'tema' ? null : v;
           else (banner as Record<string, string>)[k] = v;
           house.onChange(color, banner);
           const top = this.themeMenu.scrollTop;
-          this.openThemeMenu(current, onPick, { ...house, color, banner });
+          this.openThemeMenu(current, onPick, { ...house, color, banner }, note);
           this.themeMenu.scrollTop = top;
         }),
       );

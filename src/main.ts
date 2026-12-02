@@ -7,12 +7,13 @@ import { Game } from './core/game';
 import { MODES, dailyRule, dailySeed, modeById, modeRules, type Mode, type ModeId } from './core/modes';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
 import { gameUrl, shareText, shareUrl, terrainPoints } from './core/share';
-import { beaten, cleanMarks, headline, markText, marksOf, mergeMarks, type MarkId, type Marks } from './ui/marks';
+import { MARK_IDS, MARK_MIN, beaten, cleanMarks, headline, markText, marksOf, mergeMarks, type MarkId, type Marks } from './ui/marks';
 import { cleanDaily, dailyCalendar, dayStreak, noteDaily } from './ui/daily';
 import { LOOKOUT_MOVES, SITE_REWARD, type SiteKind } from './core/sites';
 import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { mulberry32 } from './core/rng';
 import { T, rotateEdges } from './core/tiles';
+import { SYN_KINDS } from './core/synergy';
 import { previewGrowth } from './core/living';
 import { DIRS, edgeMid, hexDistance, HEX_R, hexToWorld, hkey, unkey, worldToHex } from './core/hex';
 import { routeMarks, type RouteHit, type RouteMark } from './core/routes';
@@ -32,7 +33,10 @@ import { migrateBests } from './themes/legacy';
 import { THEMES, themeById, type Theme } from './themes/themes';
 import { applyModelos } from './themes/modelos';
 import { withSafeColors } from './ui/a11y';
-import { bannerSvg, dress, validBanner, validHouse, type Banner, type HouseColor } from './ui/banner';
+import { bannerSvg, dress, validBanner, validHouse, type Banner, type Unlocked } from './ui/banner';
+import { REWARD_IDS, REWARD_NAME, cleanFieldbook, marcoText, marcosGot, marcosOf, noteMarcos, rewardNeed, rewardsFor, type FieldFacts, type Fieldbook, type RewardId } from './ui/fieldbook';
+import { EMBLEM_NAME, EMBLEM_SVG, FRAME_PALETTE, frameColors } from './ui/frames';
+import type { PhotoFrameSpec } from './ui/photoFrame';
 import { Capture, VIDEO_QUALITIES } from './ui/capture';
 import { plural, pluralWord } from './ui/plural';
 import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel } from './ui/hud';
@@ -49,6 +53,7 @@ import { Minimap, timelineSvg, type TurnNote } from './ui/minimap';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, voyageHelp, type Voyage } from './ui/voyage';
 import { frameVoyage } from './ui/voyageCamera';
 import { followNow, followWanted } from './ui/follow';
+import { cleanSecrets, secretCount, secretKey, secretRows, validSecret } from './ui/secrets';
 import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
 import './ui/voyage.css';
@@ -215,20 +220,14 @@ world.onEgg = (egg, sounds, announce) => {
  * Segredos já encontrados (`retalhos.segredos`): lista de "tema:ovo", lida com validação (formato e tamanho) e mostrada no
  * Almanaque. Só cosmético: não entra no save nem no replay.
  */
-const SECRET_RE = /^[a-z0-9-]{1,32}:[a-z0-9-]{1,48}$/;
-function foundSecrets(): Set<string> {
-  try {
-    const v = JSON.parse(store.get('segredos') ?? '[]') as unknown;
-    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && SECRET_RE.test(x)).slice(0, 400) : []);
-  } catch {
-    return new Set();
-  }
-}
+const foundSecrets = () => cleanSecrets(store.get('segredos'));
 function noteSecret(themeId: string, eggId: string) {
-  const all = foundSecrets(), k = `${themeId}:${eggId}`;
-  if (all.has(k) || !SECRET_RE.test(k)) return;
+  const all = foundSecrets(), k = secretKey(themeId, eggId);
+  if (all.has(k) || !validSecret(k)) return;
   all.add(k);
   store.set('segredos', JSON.stringify([...all]));
+  // O segredo é anotado no pouso, depois da jogada: o marco do caderno não espera a próxima.
+  if (themeId === rulesTheme.id) noteFieldbook();
 }
 
 // Minimapa (proposta 16): o clique leva a câmera; M abre e fecha.
@@ -238,19 +237,42 @@ const minimap = new Minimap(document.getElementById('minimap')!, store, (x, z) =
 }, store.get('minimal') !== '0');
 const voyagePanel = new VoyagePanel(focusHarbor, () => frameCamera(false), () => showFreight(true));
 
+/**
+ * Caderno de campo (J4.1, `src/ui/fieldbook.ts`): os marcos de cada paisagem ficam em `retalhos.caderno` e liberam
+ * enfeites dela: o emblema como móvel do brasão, a moldura da foto e a cor da casa. Só cosmético, fora do save.
+ */
+const THEME_IDS = THEMES.map((t) => t.id);
+const hasSecrets = (t: Theme) => !!t.eggs?.length;
+const readBook = () => cleanFieldbook(store.get('caderno'), THEME_IDS);
+const bookRewards = (book: Fieldbook, t: Theme) => rewardsFor(marcosGot(book, t.id, hasSecrets(t)).length, marcosOf(hasSecrets(t)).length);
+/** Os enfeites já liberados, de todas as paisagens: cores da casa, móveis do brasão e as paisagens com moldura. */
+function earned(book = readBook()) {
+  const colors: Unlocked[] = [], charges: Unlocked[] = [], frames = new Set<string>();
+  for (const t of THEMES) {
+    const r = bookRewards(book, t);
+    if (r.includes('movel')) charges.push({ id: `emblema:${t.ui.emblem}`, name: EMBLEM_NAME[t.ui.emblem] });
+    if (r.includes('moldura')) frames.add(t.id);
+    if (r.includes('cor')) colors.push({ id: `tema:${t.id}`, name: t.name, hex: t.ui.accent });
+  }
+  return { colors, charges, frames };
+}
+
 // Cor da casa e brasão (proposta 15): a cor troca o destaque do tema no HUD e no mundo.
-let house = validHouse(store.get('house'));
+// A cor e o móvel de paisagem só valem enquanto o caderno os tiver liberado (um backup de outro navegador pode trazê-los sem ele).
+let house = validHouse(store.get('house'), earned().colors);
 let banner = (() => {
   try {
-    return validBanner(JSON.parse(store.get('banner') ?? 'null'));
+    return validBanner(JSON.parse(store.get('banner') ?? 'null'), earned().charges);
   } catch {
     return validBanner(null);
   }
 })();
+/** O tema com a cor da casa (a de paisagem inclusive). */
+const dressed = (t: Theme) => dress(t, house, earned().colors);
 // Os 14 temas viraram 5: o recorde de cada tema fundido passa para o novo (o maior vale). `?theme=` e o tema
 // escolhido de antes passam por `themeById`, que leva o id antigo ao novo ou ao padrão.
 migrateBests(store, MODES.map((m) => m.id));
-let theme: Theme = dress(themeById(params.get('theme') ?? store.get('theme')), house);
+let theme: Theme = dressed(themeById(params.get('theme') ?? store.get('theme')));
 const a11yText = store.get('a11y-text');
 const a11yCalm = store.get('a11y-calm');
 const a11y = {
@@ -1059,6 +1081,7 @@ function place(q: number, r: number) {
       world.setMonuments(progress.monuments);
       for (const k of fresh) monumentToast(k);
     }
+    noteFieldbook();
   }
   let discarded = 0;
   while (game.discardIfStuck()) discarded++;
@@ -1204,6 +1227,7 @@ function importProgress(file: File) {
       : k === 'progress' ? cleanProgress(v, themeIds)
       : k === 'marks' ? JSON.stringify(cleanMarks(v, modeIds))
       : k === 'daily' ? JSON.stringify(cleanDaily(v))
+      : k === 'caderno' ? JSON.stringify(cleanFieldbook(v, themeIds))
       : v;
     const dry = importKeys(json, 'retalhos.', check, fake);
     if (!dry.ok) return hud.toast(dry.error);
@@ -1267,11 +1291,49 @@ function ensureTurns() {
  * histórico do modo antes desta partida: fica o mesmo se ela for retomada pelo desfazer e acabar de novo,
  * para o placar final comparar com as outras partidas e não com ela mesma.
  */
+/** O que a partida mostra ao caderno de campo: tudo do tabuleiro, menos o segredo (que é da paisagem, de qualquer partida). */
+function fieldFacts(): FieldFacts {
+  const b = game.board, R = game.rules;
+  return {
+    groups: b.largestGroups(),
+    lastEra: R.eraScores.length > 1 && b.era >= R.eraScores.length - 1,
+    wonder: !!b.wonder && b.wonder.stage >= R.wonderStages,
+    synergies: Object.values(b.synergyCount).filter((c) => c > 0).length,
+    synergyKinds: SYN_KINDS.length,
+    sitesFound: b.sites.filter((x) => x.found).length,
+    sitesTotal: b.sites.length,
+    secret: secretCount(rulesTheme.id, rulesTheme.eggs, foundSecrets()).got > 0,
+  };
+}
+const fieldNames = (t: Theme) => ({ terrainNames: t.terrainNames, lastEra: (t.eras ?? ERA_NAMES)[ERA_NAMES.length - 1], wonder: t.wonder?.name });
+
+/**
+ * Anota no caderno os marcos que a partida alcançou (na paisagem das regras dela) e avisa: o marco num aviso comum,
+ * o enfeite liberado num cartão que espera o clique. A partida de teste não conta; o desfazer não tira o marco.
+ */
+function noteFieldbook() {
+  if (special) return;
+  const t = rulesTheme, has = hasSecrets(t);
+  const r = noteMarcos(readBook(), t.id, fieldFacts(), has);
+  if (!r.fresh.length) return;
+  store.set('caderno', JSON.stringify(r.book));
+  const total = marcosOf(has).length, got = marcosGot(r.book, t.id, has).length;
+  r.fresh.forEach((id, i) => hud.toast(`Marco do caderno (${got - r.fresh.length + i + 1} de ${total}): ${marcoText(id, fieldNames(t))}`, 'good'));
+  for (const rw of r.rewards) hud.notice(rewardNotice(rw, t));
+}
+function rewardNotice(r: RewardId, t: Theme) {
+  // O nome do tema vai entre parênteses: "de Egito" e "de Holanda" não concordam com todo nome.
+  return r === 'movel' ? `Caderno de campo (${t.name}): o brasão ganhou o móvel ${EMBLEM_NAME[t.ui.emblem]}. Escolha no menu de temas.`
+    : r === 'moldura' ? `Caderno de campo (${t.name}): as fotos desta paisagem ganharam moldura. Ligue no modo foto (tecla P).`
+    : `Caderno de campo (${t.name}) completo: a cor da casa desta paisagem está no menu de temas.`;
+}
+
 const marksNow = () => marksOf(game.board.largestGroups(), game.board.perfects, Object.values(game.board.synergyCount).reduce((a, c) => a + c, 0), game.board.questsCompleted, game.placedCount);
 /** O Entrepostos tem placar próprio (entregas), e a partida de teste não entra no histórico. */
 const marksOn = () => !special && !game.rules.riverTrade;
 function settleEnd() {
   if (special) return;
+  noteFieldbook();
   if (marksOn()) {
     const all = cleanMarks(store.get('marks'), MODES.map((m) => m.id));
     marksBefore ??= { prev: all[mode.id] };
@@ -1295,20 +1357,26 @@ function marksLine() {
   return `<p class="muted">${prev ? `Suas marcas em ${mode.name}` : `Primeiras marcas em ${mode.name}`}: ${ids.map((id) => markText(id, show[id], names)).join(' · ')}.</p>`;
 }
 
-/** Desafio do dia no placar final: os dias seguidos e os últimos 14 dias. Quebrar a sequência não tira nada, e o texto só conta. */
-function dailyBlock() {
-  if (!mode.daily || special) return '';
+/** Os dias seguidos e os últimos 14 dias do Desafio do dia (placar final e Almanaque). Quebrar a sequência não tira nada, e o texto só conta. */
+function dailyLogHtml(extra = '') {
   const today = dailySeed(), log = cleanDaily(store.get('daily'));
   const streak = dayStreak(log, today);
-  const cal = dailyCalendar(log, today).map((c) => {
+  const days = dailyCalendar(log, today);
+  const cal = days.map((c) => {
     const day = `${String(c.d).padStart(2, '0')}/${String(c.m).padStart(2, '0')}`;
     return `<span class="${c.score !== null ? 'on' : ''}${c.today ? ' today' : ''}" title="${day}${c.score !== null ? ` · ${c.score.toLocaleString('pt-BR')} ${pluralWord(c.score, 'ponto', 'pontos')}` : ' · sem partida'}">${c.d}</span>`;
   }).join('');
   const played = Object.keys(log).length;
   return `<div class="daily-log">
-      <p class="muted">${streak > 1 ? `<b>${streak} dias seguidos</b> de desafio. ` : ''}${plural(played, 'dia jogado', 'dias jogados')} ao todo.${hinted ? ' Esta partida usou o "Onde encaixa": o texto de compartilhar avisa.' : ''}</p>
-      <div class="cal" role="img" aria-label="Últimos 14 dias: ${dailyCalendar(log, today).filter((c) => c.score !== null).length} com partida">${cal}</div>
+      <p class="muted">${streak > 1 ? `<b>${streak} dias seguidos</b> de desafio. ` : ''}${plural(played, 'dia jogado', 'dias jogados')} ao todo.${extra}</p>
+      <div class="cal" role="img" aria-label="Últimos 14 dias: ${days.filter((c) => c.score !== null).length} com partida">${cal}</div>
     </div>`;
+}
+
+/** Desafio do dia no placar final. */
+function dailyBlock() {
+  if (!mode.daily || special) return '';
+  return dailyLogHtml(hinted ? ' Esta partida usou o "Onde encaixa": o texto de compartilhar avisa.' : '');
 }
 
 /** O que o cartão do Desafio do dia diz em "Nova partida": o placar de hoje e os dias seguidos. */
@@ -1564,6 +1632,8 @@ function announce(res: PlaceResult, fairConnected: boolean) {
 
 /** Ajuda em abas: o básico primeiro, o resto por assunto. */
 function showHelp(tab = 'basico') {
+  // O Almanaque saiu da ajuda (J4.6): tem diálogo e abas próprios; o atalho antigo leva até ele.
+  if (tab === 'almanaque') return showAlmanac();
   const R = game.rules;
   const legend = theme.terrainNames.map((n, i) => `<span><i style="background:${shownTheme().terrainColors[i]}">${glyph(`t${i}`, shownTheme().terrainColors[i])}</i>${n}</span>`).join('');
   const wonder = R.wonderStages > 0 && R.eraScores.length > 1;
@@ -1610,7 +1680,6 @@ function showHelp(tab = 'basico') {
         <li><b>Sítios</b>: carimbos no mapa marcam ruínas (pontos), tesouros (peças), relíquias (os dois) e mirantes (mostram as próximas peças). Coloque uma peça em cima para descobrir.</li>
       </ul>`,
     ],
-    ['almanaque', 'Almanaque', almanac()],
     [
       'controles',
       'Controles',
@@ -1637,7 +1706,7 @@ function showHelp(tab = 'basico') {
     <h2 id="modal-title">Retalhos</h2>
     <div class="tabs" role="tablist">${tabs.map(([id, name]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === pick}">${name}</button>`).join('')}</div>
     ${tabs.map(([id, , html]) => `<section class="tab" data-tab="${id}"${id === pick ? '' : ' hidden'}>${html}</section>`).join('')}
-    <div class="row"><button class="primary" type="button" data-act="close">Jogar</button><button class="secondary" type="button" data-act="tips">Rever as dicas</button></div>`);
+    <div class="row"><button class="primary" type="button" data-act="close">Jogar</button><button class="secondary" type="button" data-act="tips">Rever as dicas</button><button class="secondary" type="button" data-act="almanac">Almanaque</button></div>`);
 }
 
 /** A aba "Dicas" da ajuda (J3.3): as dicas que já apareceram, para reler, com o texto do tema e do modo de agora. */
@@ -1663,52 +1732,106 @@ function terraHelp(R: Rules) {
       </ul>`;
 }
 
-/** Maior recorde do tema entre os modos (cada modo guarda o seu). */
-function themeBest(id: string) {
-  const keys = MODES.filter((m) => m.id !== 'entrepostos').map((m) => bestKey(m.id, id));
-  for (const layout of Object.keys(CHARTS) as Voyage['layout'][]) {
-    for (const freight of Object.keys(FREIGHT_CONTRACTS) as Voyage['freight'][]) {
-      keys.push(bestKey('entrepostos', id, { layout, freight }));
+/** O maior recorde de um modo num tema (o Entrepostos guarda um por carta e frete: vale o maior). */
+function modeBest(id: ModeId, themeId: string) {
+  const keys: string[] = [];
+  if (id !== 'entrepostos') keys.push(bestKey(id, themeId));
+  else {
+    for (const layout of Object.keys(CHARTS) as Voyage['layout'][]) {
+      for (const freight of Object.keys(FREIGHT_CONTRACTS) as Voyage['freight'][]) keys.push(bestKey(id, themeId, { layout, freight }));
     }
   }
-  let top = 0;
-  for (const key of keys) {
-    try {
-      const v = JSON.parse(store.get(key) ?? 'null') as { score?: unknown } | null;
-      if (v && Number.isSafeInteger(v.score)) top = Math.max(top, v.score as number);
-    } catch {
-      // valor corrompido: ignora
-    }
-  }
-  return top;
+  return keys.reduce((top, key) => Math.max(top, parseBest(store.get(key))?.score ?? 0), 0);
 }
 
-/** Almanaque: o que já se fez em todas as partidas, lido do progresso guardado no navegador. */
-function almanac() {
+/** Maior recorde do tema entre os modos (cada modo guarda o seu). */
+const themeBest = (id: string) => MODES.reduce((top, m) => Math.max(top, modeBest(m.id, id)), 0);
+
+/** As abas do Almanaque (J4.6), na ordem em que aparecem. */
+const ALMANAC_TABS = [
+  ['paisagens', 'Paisagens'],
+  ['caderno', 'Caderno'],
+  ['segredos', 'Segredos'],
+  ['recordes', 'Recordes'],
+  ['copia', 'Cópia'],
+] as const;
+type AlmanacTab = (typeof ALMANAC_TABS)[number][0];
+
+/**
+ * Almanaque (tecla `I`, menu ⋯, fim da partida): o que já se fez em todas as partidas, lido do que o navegador guarda.
+ * Cinco abas no lugar da lista comprida: as paisagens jogadas, o caderno do que já se liberou, os segredos (com pista
+ * para os que faltam), os recordes e marcas por modo e a cópia de segurança.
+ */
+function showAlmanac(tab: string = 'paisagens') {
+  const html: Record<AlmanacTab, string> = {
+    paisagens: almanacThemes(),
+    caderno: almanacNotebook(),
+    segredos: almanacSecrets(),
+    recordes: almanacRecords(),
+    copia: `<p class="muted">O progresso fica só neste navegador. Exporte para um arquivo como cópia de segurança ou para levar a outro aparelho.</p>
+    <div class="row"><button class="secondary" type="button" data-act="export">Exportar progresso</button><button class="secondary" type="button" data-act="import">Importar progresso</button></div>`,
+  };
+  const pick = ALMANAC_TABS.some(([id]) => id === tab) ? tab : 'paisagens';
+  hud.showModal(`
+    <h2 id="modal-title">Almanaque</h2>
+    <div class="tabs" role="tablist">${ALMANAC_TABS.map(([id, name]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === pick}">${name}</button>`).join('')}</div>
+    ${ALMANAC_TABS.map(([id]) => `<section class="tab" data-tab="${id}"${id === pick ? '' : ' hidden'}>${html[id]}</section>`).join('')}
+    <div class="row"><button class="primary" type="button" data-act="close">Jogar</button><button class="secondary" type="button" data-act="help">Como jogar</button></div>`);
+}
+
+const fmt = (v: number) => v.toLocaleString('pt-BR');
+
+/** Aba "Paisagens": os totais e, por tema, as partidas, a maior era e o recorde. */
+function almanacThemes() {
   const d = progress.data;
   const t = d.totals;
-  const n = (v: number) => v.toLocaleString('pt-BR');
-  const cell = (v: number, label: string) => `<div><b>${n(v)}</b><span>${label}</span></div>`;
-  const left = new Map(progress.pending(special ? null : game.board).map((p) => [p.kind, p]));
-  const specials = SPECIAL_KINDS.map((k) => {
-    const p = left.get(k);
-    return p
-      ? `<li class="locked"><b>${SPECIAL_NAME[k]}</b>: presa, ${p.have} de ${p.need} ${p.label}.</li>`
-      : `<li><b>${SPECIAL_NAME[k]}</b>: liberada, colocada ${n(d.specialsPlaced[k])} ${d.specialsPlaced[k] === 1 ? 'vez' : 'vezes'}. ${specialRule(k)}</li>`;
-  }).join('');
-  const sites = (Object.keys(SITE_LABEL) as SiteKind[]).map((k) => `<span><i>${SITE_LABEL[k].icon}</i>${SITE_LABEL[k].name} <b>${n(d.siteKinds[k])}</b></span>`).join('');
+  const cell = (v: number, label: string) => `<div><b>${fmt(v)}</b><span>${label}</span></div>`;
   const rows = THEMES.map((th) => {
     const r = d.themes[th.id];
     const top = themeBest(th.id);
     if (!r && !top) return `<tr class="locked"><td>${th.name}</td><td colspan="3" class="none">ainda não jogado</td></tr>`;
     const era = (th.eras ?? ERA_NAMES)[r?.era ?? 0] ?? ERA_NAMES[0];
     const wonder = r?.wonder ? ` · ${th.wonder?.name ?? 'maravilha'}` : '';
-    return `<tr><td>${th.name}</td><td>${n(r?.games ?? 0)}</td><td>${era}${wonder}</td><td>${top ? n(top) : '–'}</td></tr>`;
+    return `<tr><td>${th.name}</td><td>${fmt(r?.games ?? 0)}</td><td>${era}${wonder}</td><td>${top ? fmt(top) : '–'}</td></tr>`;
   }).join('');
   return `<p class="muted">Tudo o que você já fez, somado entre as partidas (a atual entra quando acaba).</p>
     <div class="final small">${cell(t.games, 'partidas')}${cell(t.tiles, 'peças')}${cell(t.quests, 'missões')}${cell(t.synergies, 'interações')}${cell(t.perfects, 'perfeitos')}${cell(t.wonders, 'maravilhas')}</div>
-    <h3>Sítios descobertos</h3>
-    <div class="legend sites">${sites}</div>
+    <h3>Temas</h3>
+    <table class="almanac"><thead><tr><th>Tema</th><th>Partidas</th><th>Maior era</th><th>Recorde</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/** Aba "Caderno": o que as partidas já liberaram (peças especiais, monumentos) e os sítios achados, por tipo. */
+/** O caderno de campo no Almanaque: um bloco por paisagem (a da partida primeiro e aberta), com os marcos e os enfeites. */
+function fieldbookHtml() {
+  const book = readBook();
+  const cur = themeById(rulesTheme.id);
+  const blocks = [cur, ...THEMES.filter((t) => t.id !== cur.id)].map((t) => {
+    const has = hasSecrets(t), all = marcosOf(has), got = marcosGot(book, t.id, has), names = fieldNames(t);
+    const marcos = all.map((id) => `<li class="${got.includes(id) ? 'done' : 'locked'}"><b>${got.includes(id) ? '✓' : '○'}</b> ${marcoText(id, names)}</li>`).join('');
+    const rewards = REWARD_IDS.map((r) => {
+      const need = rewardNeed(r, all.length), on = got.length >= need;
+      const what = r === 'movel' ? `${REWARD_NAME[r]} ${EMBLEM_NAME[t.ui.emblem]}` : REWARD_NAME[r];
+      return `<span class="${on ? 'done' : 'locked'}">${on ? '✓' : `${need === all.length ? 'todos os' : need} ${need === 1 ? 'marco' : 'marcos'}:`} ${what}</span>`;
+    }).join(' · ');
+    return `<details class="almanac-theme"${t.id === cur.id ? ' open' : ''}><summary><b>${t.name}</b> <span class="muted">${got.length} de ${all.length}</span></summary><ul class="almanac-specials">${marcos}</ul><p class="fieldbook-rewards">${rewards}</p></details>`;
+  });
+  return `<div class="almanac-secrets fieldbook">${blocks.join('')}</div>`;
+}
+
+function almanacNotebook() {
+  const d = progress.data;
+  const left = new Map(progress.pending(special ? null : game.board).map((p) => [p.kind, p]));
+  const specials = SPECIAL_KINDS.map((k) => {
+    const p = left.get(k);
+    return p
+      ? `<li class="locked"><b>${SPECIAL_NAME[k]}</b>: presa, ${p.have} de ${p.need} ${p.label}.</li>`
+      : `<li><b>${SPECIAL_NAME[k]}</b>: liberada, colocada ${fmt(d.specialsPlaced[k])} ${d.specialsPlaced[k] === 1 ? 'vez' : 'vezes'}. ${specialRule(k)}</li>`;
+  }).join('');
+  const sites = (Object.keys(SITE_LABEL) as SiteKind[]).map((k) => `<span><i>${SITE_LABEL[k].icon}</i>${SITE_LABEL[k].name} <b>${fmt(d.siteKinds[k])}</b></span>`).join('');
+  return `<p class="muted">O que as suas partidas já liberaram. O que está preso diz quanto falta.</p>
+    <h3>Caderno de campo</h3>
+    <p class="muted">Marcos de cada paisagem, alcançados numa partida só. Eles liberam enfeites dela: um móvel para o brasão, a moldura da foto e uma cor da casa.</p>
+    ${fieldbookHtml()}
     <h3>Peças especiais</h3>
     <ul class="almanac-specials">${specials}</ul>
     <h3>Monumentos da praça</h3>
@@ -1717,28 +1840,50 @@ function almanac() {
       const how = k === 'log' ? '10 serrarias numa partida' : k === 'statue' ? 'a primeira maravilha' : '20 relíquias no total';
       return on ? `<li><b>${MONUMENT_NAME[k]}</b>: na praça do Centro.</li>` : `<li class="locked"><b>${MONUMENT_NAME[k]}</b>: preso, ${how}.</li>`;
     }).join('')}</ul>
-    <h3>Segredos das paisagens</h3>
-    ${secretsList()}
-    <h3>Temas</h3>
-    <table class="almanac"><thead><tr><th>Tema</th><th>Partidas</th><th>Maior era</th><th>Recorde</th></tr></thead><tbody>${rows}</tbody></table>
-    <h3>Guardar o progresso</h3>
-    <p class="muted">O progresso fica só neste navegador. Exporte para um arquivo como cópia de segurança ou para levar a outro aparelho.</p>
-    <div class="row"><button class="secondary" type="button" data-act="export">Exportar progresso</button><button class="secondary" type="button" data-act="import">Importar progresso</button></div>`;
+    <h3>Sítios descobertos</h3>
+    <div class="legend sites">${sites}</div>`;
 }
 
-/** Segredos de cada tema: os encontrados com o contexto, os outros só contados (a descoberta é de quem joga). */
-function secretsList() {
+/**
+ * Aba "Segredos" (J5.1): por tema, o achado com o contexto e o que falta como "?" com uma pista (`secretHint`).
+ * O tema da partida vem primeiro, e o segredo que está no mapa desta partida ganha "ver no mapa".
+ */
+function almanacSecrets() {
   const found = foundSecrets();
-  const items = THEMES.flatMap((th) => {
+  const items = [theme, ...THEMES.filter((th) => th.id !== theme.id)].flatMap((th) => {
     const eggs = th.eggs ?? [];
     if (!eggs.length) return [];
-    const got = eggs.filter((e) => found.has(`${th.id}:${e.id}`));
-    const hidden = eggs.length - got.length;
-    const list = got.map((e) => `<li><b>${e.name}</b>: ${e.lore ?? e.note ?? ''}</li>`).join('');
-    const rest = hidden ? `<li class="locked">${hidden === eggs.length ? `Nenhum dos ${eggs.length} encontrado ainda.` : hidden === 1 ? `Falta 1 de ${eggs.length}.` : `Faltam ${hidden} de ${eggs.length}.`}</li>` : '';
-    return [`<li class="almanac-theme"><b>${th.name}</b> <span class="muted">${got.length} de ${eggs.length}</span><ul class="almanac-specials">${list}${rest}</ul></li>`];
+    const { got, total } = secretCount(th.id, eggs, found);
+    const list = secretRows(th.id, eggs, found, th.terrainNames).map((row) => {
+      if (!row.found) return `<li class="locked"><b>?</b> ${row.text}</li>`;
+      const at = th.id === theme.id ? world.eggSpot(row.id) : null;
+      const go = at ? ` <button class="inline" type="button" data-act="secret-go" data-q="${at.q}" data-r="${at.r}">ver no mapa</button>` : '';
+      return `<li><b>${row.name}</b>: ${row.text}${go}</li>`;
+    }).join('');
+    // Só o tema da partida abre: os outros mostram a conta e abrem com um clique, para a aba não virar outra lista comprida.
+    return [`<details class="almanac-theme"${th.id === theme.id ? ' open' : ''}><summary><b>${th.name}</b> <span class="muted">${got} de ${total}</span></summary><ul class="almanac-specials">${list}</ul></details>`];
   });
-  return `<ul class="almanac-secrets">${items.join('')}</ul>`;
+  return `<p class="muted">Cada paisagem guarda alguns segredos, que aparecem enquanto você joga. O que ainda falta fica com uma pista.</p>
+    <div class="almanac-secrets">${items.join('')}</div>`;
+}
+
+/** Aba "Recordes": por modo, o recorde em cada paisagem e as marcas pessoais (J4.2); embaixo, os dias do Desafio do dia (J4.3). */
+function almanacRecords() {
+  const marks = cleanMarks(store.get('marks'), MODES.map((m) => m.id));
+  const rows = MODES.flatMap((m) => {
+    const bests = THEMES.map((th) => ({ name: th.name, score: modeBest(m.id, th.id) })).filter((b) => b.score > 0).sort((a, b) => b.score - a.score);
+    const mk = marks[m.id];
+    const ids = mk ? MARK_IDS.filter((id) => mk[id] >= (id[0] === 'g' ? MARK_MIN : 1) && id !== 'g4' && id !== 'g5' && !(id === 'tiles' && m.rules.fixedStack)) : [];
+    if (!bests.length && !ids.length) return [];
+    const top = bests[0];
+    const others = bests.slice(1).map((b) => `${b.name} ${fmt(b.score)}`).join(' · ');
+    return [`<li><b>${m.name}</b>${top ? `<span>Recorde: <b>${fmt(top.score)}</b> em ${top.name}${others ? ` <small>(${others})</small>` : ''}</span>` : ''}${ids.length ? `<span class="muted">Marcas: ${ids.map((id) => markText(id, mk[id], theme.terrainNames)).join(' · ')}</span>` : ''}</li>`];
+  });
+  const log = cleanDaily(store.get('daily'));
+  const daily = Object.keys(log).length ? `<h3>Desafio do dia</h3>${dailyLogHtml()}` : '';
+  if (!rows.length && !daily) return '<p class="muted">Os recordes e as marcas de cada modo aparecem aqui depois da primeira partida acabada.</p>';
+  return `<p class="muted">O melhor de cada modo. As marcas contam a maior de todas as partidas do modo, em qualquer paisagem.</p>
+    <ul class="almanac-records">${rows.join('')}</ul>${daily}`;
 }
 
 function synergyLegend() {
@@ -1884,7 +2029,22 @@ hud.modal.addEventListener('click', (e) => {
     return;
   }
   if (act === 'almanac') {
-    showHelp('almanaque');
+    showAlmanac();
+    return;
+  }
+  if (act === 'help') {
+    showHelp();
+    return;
+  }
+  if (act === 'secret-go') {
+    // "Ver no mapa": fecha o Almanaque e leva a câmera à peça do segredo. Conta como gesto, para a câmera que acompanha dar trégua.
+    const q = Number(btn?.dataset.q), r = Number(btn?.dataset.r);
+    if (!Number.isInteger(q) || !Number.isInteger(r) || !game.board.get(q, r)) return;
+    hud.hideModal();
+    const { x, z } = hexToWorld(q, r);
+    world.rig.goal.set(x, 0, z);
+    world.rig.goalDist = Math.min(world.rig.goalDist, 9);
+    world.rig.manual++;
     return;
   }
   if (act === 'export') {
@@ -1950,14 +2110,14 @@ hud.modal.addEventListener('click', (e) => {
 });
 
 /** Troca a cor da casa ou o brasão: o tema é "vestido" de novo e o mundo refeito. */
-function setHouse(color: HouseColor | null, b: Banner) {
+function setHouse(color: string | null, b: Banner) {
   const recolor = color !== house;
   house = color;
   banner = b;
   store.set('house', color);
   store.set('banner', JSON.stringify(b));
   if (recolor) {
-    theme = dress(themeById(theme.id), house);
+    theme = dressed(themeById(theme.id));
     hud.applyTheme(shownTheme());
     world.setTheme(shownTheme(), game.board);
     hud.renderQuests(game.board.quests, shownTheme());
@@ -1973,7 +2133,7 @@ function showCrest() {
 
 function pickTheme(t: Theme) {
   if (capture.take) capture.stopTake('A gravação terminou aqui: o vídeo fica no tema em que começou.');
-  theme = dress(t, house);
+  theme = dressed(t);
   store.set('theme', t.id);
   hud.applyTheme(shownTheme());
   showCrest();
@@ -2050,6 +2210,14 @@ function adaptQuality(dt: number, now: number) {
 // ------------------------------------------------------------------ entrada
 
 /** Foto, gravação e vídeo (src/ui/capture.ts): o estado da tela e a gravação em andamento. */
+/** A moldura da foto do tema à vista (painel e tinta do material dele), se o caderno já a liberou. */
+function photoFrame(): PhotoFrameSpec | null {
+  if (!earned().frames.has(theme.id)) return null;
+  const ui = shownTheme().ui, c = frameColors(ui);
+  const score = game.board.score.toLocaleString('pt-BR');
+  return { panel: c.panel, ink: c.ink, accent: FRAME_PALETTE[ui.frame]?.accent ?? ui.accent, title: theme.name, sub: `${mode.name} · ${score} ${pluralWord(game.board.score, 'ponto', 'pontos')}`, emblem: EMBLEM_SVG[ui.emblem], font: getComputedStyle(document.body).fontFamily || 'sans-serif' };
+}
+
 const capture = new Capture({
   canvas,
   world,
@@ -2065,6 +2233,7 @@ const capture = new Capture({
   updateGhost,
   resetDynres: () => dynres.reset(),
   refreshHud,
+  photoFrame,
 });
 
 function setHover(h: { q: number; r: number } | null) {
@@ -2093,7 +2262,7 @@ const input = bindInput({
   undo,
   toggleMap: () => minimap.toggle(),
   frameAll: () => frameCamera(false),
-  showAlmanac: () => showHelp('almanaque'),
+  showAlmanac: () => showAlmanac(),
   toggleHints,
   choose: (pick) => !!hud.modalBody.querySelector('.blessings') && chooseBlessing(pick),
 });
@@ -2127,7 +2296,18 @@ document.getElementById('btn-new')!.addEventListener('click', requestNewGame);
 document.getElementById('btn-undo')!.addEventListener('click', undo);
 document.getElementById('btn-hints')!.addEventListener('click', toggleHints);
 hud.themeBtn.addEventListener('click', () => {
-  if (hud.themeMenu.hidden) hud.openThemeMenu(theme, pickTheme, { color: house, banner, themeAccent: themeById(theme.id).ui.accent, onChange: setHouse });
+  if (hud.themeMenu.hidden) {
+    // Cada tema diz quantos segredos dele já foram achados (J5.1); tema sem segredos não diz nada.
+    const found = foundSecrets();
+    const note = (t: Theme) => {
+      const { got, total } = secretCount(t.id, t.eggs, found);
+      return total ? `${got} de ${total} ${total === 1 ? 'segredo' : 'segredos'}` : '';
+    };
+    const e = earned();
+    // O rodapé só aparece enquanto o caderno ainda tem cor ou móvel a liberar.
+    const more = e.colors.length < THEMES.length || e.charges.length < THEMES.length ? 'O caderno de campo, no Almanaque, libera mais cores e móveis.' : '';
+    hud.openThemeMenu(theme, pickTheme, { color: house, banner, themeAccent: themeById(theme.id).ui.accent, colors: e.colors, charges: e.charges, more, onChange: setHouse }, note);
+  }
   else hud.closeThemeMenu();
 });
 qualityBtn.addEventListener('click', () => {
@@ -2243,7 +2423,7 @@ document.getElementById('btn-more')!.addEventListener('click', () => {
       if (id === 'a11y') showA11y();
       else if (id === 'link') void copyGameLink();
       else if (id === 'end') endGame();
-      else if (id === 'almanac') showHelp('almanaque');
+      else if (id === 'almanac') showAlmanac();
       else document.getElementById(`btn-${id}`)?.click();
     },
   );
@@ -2763,7 +2943,7 @@ function step(now: number) {
 
 function start(data: unknown) {
   const hotData = data as (Partial<Save> & { theme?: string }) | undefined;
-  if (hotData?.theme) theme = dress(themeById(hotData.theme), house);
+  if (hotData?.theme) theme = dressed(themeById(hotData.theme));
   applyQuality(qualityMode);
   let saved = special ? null : (validSave(hotData) ?? readSave());
   // Um link com ?seed= (desafio) vence a partida salva de outra semente.
@@ -3541,7 +3721,7 @@ sceneHooks.__setViva = (on: boolean) => world.setViva(on, game.board);
   const buf = new Uint8Array(await r.blob.arrayBuffer());
   let bin = '';
   for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-  return { before, during: r.quality, after: world.quality, width: r.width, height: r.height, drawn: r.drawn, ms: r.ms, bytes: r.blob.size, b64: btoa(bin) };
+  return { before, during: r.quality, after: world.quality, width: r.width, height: r.height, drawn: r.drawn, framed: r.framed, ms: r.ms, bytes: r.blob.size, b64: btoa(bin) };
 };
 
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;

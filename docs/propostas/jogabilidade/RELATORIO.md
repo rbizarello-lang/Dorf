@@ -105,7 +105,159 @@ Conferido no navegador por software. Marcas: três partidas rápidas seguidas, j
 
 O plano pedia que o carimbo do sítio dissesse o que é e o que rende ao passar o mouse. Conferi antes de escrever código: com o mouse no carimbo, longe da ilha, a etiqueta já diz "◆ Tesouro: +2 peças" (ou "◉ Mirante: +20 pontos · próximas peças à vista por 10 jogadas"). O item saiu do plano sem mudança no jogo. O que continua valendo é o achado passado à frente visual: sobre o mar o carimbo é um traço cinza, difícil de notar antes de o mouse chegar nele.
 
+## Rodada 6: J4.6 e J5.1
+
+Saiu da `main` com o #137 (a seção "Segredos das paisagens") e o #147 já dentro.
+
+![Rodada 6: a aba Segredos com a pista do que falta e "ver no mapa", a aba Recordes por modo e a conta de segredos no menu de temas](j6.jpg)
+
+**J4.6, Almanaque com abas.** O Almanaque deixou de ser uma aba da ajuda e virou um diálogo próprio, com cinco abas: Paisagens, Caderno, Segredos, Recordes e Cópia. A tecla `I`, o menu ⋯ e o botão do fim da partida abrem direto nele; a ajuda ficou com cinco abas e um botão "Almanaque".
+
+O que saiu diferente do plano:
+
+- **A aba "Caderno" já existe, com o que o jogo já libera** (peças especiais, monumentos e os sítios por tipo). O plano a reservava para os marcos da J4.1; deixá-la vazia até lá seria uma aba sem nada. Os marcos entram nela na rodada 7.
+- **A aba "Recordes" mostra mais do que o recorde.** Por modo: o recorde em cada paisagem (o Almanaque só dizia o maior do tema, sem dizer o modo), as marcas pessoais da J4.2 e, embaixo, os dias seguidos e o calendário do Desafio do dia (J4.3), que só apareciam no placar final. Rio e estrada ficam fora das marcas listadas, e o número de peças fica fora na pilha fixa, como no placar final.
+- **A aba se chama "Cópia"**, não "Cópia de segurança": com o nome comprido as cinco abas não cabiam numa linha.
+- O recorde por tema passou a ser lido por `parseBest`, como o placar da partida já fazia: um valor guardado sem semente não conta mais (nenhuma versão do jogo gravou um assim).
+
+**J5.1, pista e "ver no mapa".**
+
+- **A pista sai dos gatilhos do ovo**, não de um texto por segredo: "Junte muitas peças de Tulipas num grupo só.", "Só acontece tarde da noite, com a partida já adiantada.", "Tem a ver com uma peça em que Fiorde e Aldeia se encontram, com um pouco de sorte.". Assim todo tema tem pista sem tocar no arquivo dele (a Holanda segue com o Astra), e o segredo que outro PR trouxer já nasce com a sua. O tema pode escrever a própria (`EggSpec.hint`); nenhum escreve ainda. O teste confere a pista de todo ovo de todo tema: uma frase, sem número e sem o nome do segredo.
+- **Dois segredos do mesmo tema podem ter a mesma pista** (os dois de dezembro do Inverno). Os de contagem de peças se distinguem pelo tamanho da espera ("com o tempo", "numa partida bem comprida", "que parece não ter fim"), sem dizer o número.
+- **O nome do terreno fica como o tema o escreve** ("Nilo", "Campo da cheia"). Em minúsculas, "Nilo" virava "nilo".
+- **"Ver no mapa" vale para o segredo que pôs algo numa peça desta partida** (`World.eggSpot`). Segredo de relógio (hora, data) não tem lugar no mapa e não ganha o botão. O clique fecha o Almanaque, leva a câmera e conta como gesto, para a câmera que acompanha dar a trégua.
+- **O tema da partida vem primeiro e aberto; os outros ficam fechados, só com a conta ("1 de 6"), e abrem com um clique.** Com os cinco temas abertos a aba voltava a ser uma lista comprida. O menu de temas diz "2 de 5 segredos" ao lado da época de cada tema que tem segredos.
+
+Limites conhecidos:
+
+- A pista de grupo não diz o tamanho, então dois segredos de grupo do mesmo terreno teriam a mesma pista (hoje não há).
+- "Ver no mapa" aponta a última peça em que o segredo apareceu; um segredo que se repete na partida (os de sorte) mostra só a mais recente.
+- A partida de teste (`?auto`, `?demo`) não anota segredos, como antes: lá o Almanaque mostra as pistas mesmo com o kit no mapa.
+
+## Rodada 7, primeira parte: J4.1
+
+Vai na mesma branch da rodada 6, por cima dela (PR #149).
+
+![Rodada 7: o caderno de campo na aba "Caderno", a cor e os móveis liberados no menu "Sua casa" e uma foto com a moldura da paisagem](j7.jpg)
+
+**J4.1, caderno de campo.** Cada paisagem tem sete ou oito marcos, todos de uma partida só: chegar à última era, erguer a maravilha, uma vila de 16 peças, uma mata de 20, um rio de 8, todas as interações na mesma partida, achar todos os sítios e achar um segredo (só onde a paisagem tem segredos). O marco sai num aviso na hora, fica guardado por paisagem (`retalhos.caderno`) e aparece na aba "Caderno" do Almanaque, um bloco por paisagem, o da partida aberto. Os marcos liberam três enfeites da paisagem: com dois, o emblema dela como móvel do brasão; com quatro, a moldura das fotos; com todos, a cor dela entre as cores da casa.
+
+Suposições e o que saiu diferente do plano:
+
+- **Os enfeites existem.** O plano deixava ao Roger escolher entre liberar enfeites ou só registrar. Ele escolheu "Liberar enfeites pequenos" num cartão de decisão em 01/12.
+- **Os marcos são os mesmos em toda paisagem e o texto usa os nomes dela** ("Palmeiral de 20 peças num grupo só", "Chegar à última era: Novo Império", "Erguer a maravilha: Pilone de Karnak"). O plano falava em marcos "ligados ao tema". Marcos próprios de cada tema pediriam um campo novo em cada arquivo de tema, e a Holanda está com o Astra: fica como passo seguinte possível (`Theme` ganharia uma lista opcional e `marcosOf` a somaria).
+- **Nenhum marco é por repetição** (nada de "jogue 10 partidas"): todos saem do tabuleiro de uma partida. Só o do segredo olha para fora dela, porque o segredo é da paisagem.
+- **Os tamanhos foram medidos.** Em 20 partidas do guloso por tema no Clássico: última era em 10 a 16, maravilha em 10 a 13, vila de 16 em 7, mata de 20 em 4, todas as interações em 3 a 5, rio de 8 em 1 a 4 e todos os sítios em nenhuma. A medida do plano ("ainda há o que liberar depois de 20 partidas simuladas") vale: o guloso não completa o caderno de nenhuma paisagem, porque não mira sítios, e a cor da casa pede o caderno inteiro.
+- **A moldura não muda o tamanho da foto.** Ela cobre a beirada da imagem (3% do lado menor em cima e dos lados, o triplo embaixo, com o emblema, o nome da paisagem, o modo e os pontos). Fica desligada até quem joga ligar no modo foto.
+- **Enfeite que o caderno não liberou não vale.** A cor e o móvel de paisagem guardados são conferidos contra o caderno ao abrir o jogo: um backup de outro navegador que os traga sem os marcos cai na cor do tema e na estrela.
+- **O marco vale na paisagem das regras da partida** (a mesma do recorde), também quando o tema à vista foi trocado no meio dela. A partida de teste não anota, e o desfazer não tira o marco.
+
+Limites conhecidos:
+
+- Nos modos sem eras, sem sítios ou sem maravilha, o marco correspondente não pode ser alcançado ali; o caderno não diz em que modo cada um é possível.
+- No Zen a partida não acaba, então os marcos de grupo chegam com paciência. É de propósito: lá ninguém corre.
+- A foto com moldura foi conferida numa janela pequena, porque o nível Cinema por software leva minutos na janela inteira.
+
+## Rodada 7, segunda parte: J5.2
+
+Vai na mesma branch, por cima do caderno de campo (PR #149).
+
+![Rodada 7, segunda parte: a esfinge com os íbis ao pé da aldeia, a pirâmide com os bois de arrasto no campo da cheia e o santuário do gato da sorte com os cervos à beira da via de posta](j7b.jpg)
+
+**J5.2, descoberta causada.** Fora da Holanda, três segredos ainda nasciam de uma contagem de peças, e os três passaram a nascer do que quem joga monta:
+
+| Paisagem | Segredo | Antes | Agora | O que fica vivo no mapa |
+|---|---|---|---|---|
+| Egito | Esfinge | a 38ª peça | uma aldeia de 8 peças num grupo só | dois íbis andando aos pés dela |
+| Egito | Pirâmide | a 100ª peça | um campo da cheia de 12 peças | dois bois de arrasto ao pé dela |
+| Oriente | Gato da sorte | a 50ª peça | uma via de posta de 4 peças | dois cervos em volta do santuário |
+
+O kit nasce na peça que completa o grupo, uma vez por partida, e a pista do Almanaque (J5.1) passa a dizer o que fazer ("Junte muitas peças de Aldeia num grupo só."). O texto do aviso e o contexto do Almanaque foram reescritos para contar a causa.
+
+**Efeito novo, `bichos`.** Em 01/12 o Roger pediu que as frentes privilegiem detalhes vivos (gente, barcos, trens, animais). O vestígio do segredo deixou de ser só o kit parado: o efeito `bichos {animal, n?, colors, time?}` põe animais a viver na peça do segredo, andando em volta do kit, com o mesmo passeio da fauna do tema. É dado do tema (qualquer ovo de peça pode usar), sai da semente da peça (replay, desfazer e recarregar refazem os mesmos bichos) e usa o lote `fauna:<espécie>` que o tema já tem: no Egito e no Oriente não há draw call novo.
+
+Suposições e o que saiu diferente do plano:
+
+- **Um PR, não um por tema.** O plano previa um PR por tema. Só duas paisagens tinham segredo de contagem fora da Holanda, e a mudança de cada uma são poucas linhas de dado: foram no #149.
+- **Brasil e Inverno não mudaram.** Os segredos de peça deles já nasciam de grupo ou da forma da peça (os profetas, a revoada, os corvos, a maria-fumaça). Guanabara e Chamonix não têm segredos na `main` (a cordada de Chamonix está em outro PR). A milésima peça da Holanda fica com o Astra.
+- **Os tamanhos foram medidos.** Em 40 partidas do guloso no Clássico: a esfinge em 36 (mediana na 35ª peça, perto de onde ela nascia antes), a pirâmide em 24 (mediana na 50ª; antes pedia a 100ª, que a partida comum não alcança) e o gato da sorte em 7 (mediana na 65ª). A via só encosta nela mesma e o guloso não a estica: quem lê a pista o faz de propósito.
+- **O segredo ganhou lugar aberto e clareira.** A pirâmide nascia escondida no palmeiral da peça. O kit de qualquer segredo vai agora para o ponto mais aberto entre os 40 sorteados, as árvores a menos de 0,17 dele saem e as plantas miúdas a menos de 0,1 também. Vale para os segredos de todos os temas (o lugar de cada kit muda, a regra não). A esfinge e a pirâmide cresceram um pouco (escala 1,15 para 1,45 e 1,25 para 1,5), porque de longe sumiam ao lado das casas.
+- **Conferido no navegador.** Jogando o Egito ao vivo, a esfinge nasceu quando a aldeia chegou a oito peças, com o aviso novo e o marco do caderno; o Almanaque mostra o contexto e o "ver no mapa"; recarregar refaz a esfinge e os íbis, e desfazer a jogada os tira (o achado fica no Almanaque). Triângulos e draw calls não mudam: os bichos usam o lote da fauna que o tema já tem.
+- **Nada muda em regra, pontuação ou replay** (sem `SAVE_VERSION`): o gatilho de grupo já existia e é função do tabuleiro.
+
+Limites conhecidos:
+
+- Os bichos são pequenos, do tamanho da fauna do tema (até 30% maiores): de longe leem como movimento, não como espécie.
+- A Paisagem viva pode pôr árvores novas perto do kit quando a mata da peça cresce.
+- Conferido por software, sem GPU de verdade.
+
+## Rodada 8: segredos causados da Guanabara, do Brasil e do Inverno
+
+Pedido da madrugada de 01/12 (loop de aprimoramento): os três segredos por paisagem que faltavam da lista da Astra, causados por quem joga e com detalhes vivos. Vai na mesma branch (PR #149), por cima da J5.2.
+
+![Rodada 8: o mangue do uçá na beira do canal da Guanabara, o pouso de tropa com as mulas soltas no cerrado do Brasil e a toca da raposa com o rastro de pegadas no Inverno](j8.jpg)
+
+| Paisagem | Segredo | O que quem joga faz | O que fica vivo no mapa |
+|---|---|---|---|
+| Guanabara | Mangue do uçá | leva um canal de 4 peças até uma peça com Mata Atlântica | três mangues-vermelhos de raízes-escora num banco de lama na beira d'água e três caranguejos-uçá andando de lado |
+| Brasil | Pouso de tropa | leva um Caminho de Pedra de 3 peças a uma peça com cerrado aberto em 2 bordas | o rancho de sapé com a carga, a cangalha e o fogo de trempe (a brasa acende à noite) e três mulas soltas pastando em volta |
+| Inverno | A raposa branca | junta um campo de neve de 12 peças | a toca entre pedras escuras com uma tramazeira de bagas vermelhas, um rastro de nove passos de pegadas até a boca dela e duas raposas-do-ártico, a branca e a "azul" |
+
+Cada um nasce uma vez por partida, na peça que completa a condição, entra no Almanaque com contexto (a "andada" do uçá e a APA de Guapi-Mirim, os pousos que viraram cidade, os "fogos da raposa" da aurora) e ganha a pista de antes ("Leve um canal comprido até a Mata Atlântica.").
+
+**O que entrou no motor, tudo como dado do tema:**
+
+- **Lugar preferido do kit (`where`).** O efeito `kit` aceita `where: 'margem' | 'prado' | 'floresta' | 'campo'`: o mangue vai para a terra a poucos centímetros da água, o rancho e a toca para um setor aberto. Sem lugar ali, vale o ponto mais aberto de sempre.
+- **Efeito `rastro`.** Até `n` cópias de um kit em fila curva até a frente do kit do mesmo ovo, cada passo virado para ele. A direção é a melhor de 12 tentadas (a primeira aponta para o miolo da peça), e o kit gira para receber o rastro pela frente.
+- **Bichos novos dos ovos**: `crab` (o uçá, que anda de lado porque o corpo é largo no eixo em que os bichos andam) e `mule` (a mula solta, sem a carga). A cor do primeiro bicho é sorteada e os seguintes seguem a lista do tema: com duas cores e dois bichos sai um de cada.
+- **Um arquivo de kits só para os segredos** (`src/render/kits/segredos.ts`), para não disputar o `lib.ts` nem os arquivos de kit de cada tema com as outras frentes.
+
+Suposições e o que saiu diferente do pedido:
+
+- **Foi no #149, não num PR novo.** O pedido sugeria um PR novo, empilhado no #149 se preciso. Esta frente só envia para a própria branch, que é a do #149: os commits entraram nele. Se o #149 entrar antes, o que vier depois abre um PR novo da mesma branch.
+- **Frequência medida** (40 partidas do guloso no Clássico): o mangue em 23 (mediana na 57ª peça), a raposa em 25 (mediana na 63ª) e o pouso em 10 (mediana na 65ª). A via só encosta nela mesma e o guloso não a estica: quem lê a pista monta o caminho de propósito, como no gato da sorte do Oriente.
+- **A Guanabara ganhou o oitavo marco do caderno de campo.** O marco "um segredo" só existe na paisagem que tem segredos, e ela passou a ter: a cor da casa da Guanabara pede agora os oito.
+- **Legibilidade conferida com o zoom aberto, e dois kits foram refeitos por isso.** A primeira toca era um monte de neve branca sobre a neve, com raposas brancas: de longe não havia nada ali. Virou um afloramento de pedra escura com bonés de neve, um terreiro de neve azulada e a tramazeira de bagas vermelhas, e uma das raposas é a variedade "azul" (cinzenta o ano inteiro, que existe). O caranguejo saiu 1,9 vez maior que o natural e de patas vermelhas, e o mangue ficou mais alto para as raízes aparecerem por baixo da copa.
+- **Custo.** Dois lotes a mais por paisagem (o kit e o bicho ou o rastro), só na partida em que o segredo aparece; os tetos do smoke não mudaram.
+- **Nada muda em regra, pontuação ou replay** (sem `SAVE_VERSION`). A Holanda, a vila e as ruas não foram tocadas; a `guanabara.ts` só ganhou o bloco `eggs` no fim (o #136 da Astra mexe em outras linhas).
+
+Limites conhecidos:
+
+- As pegadas leem de perto; com o zoom aberto quem marca o lugar é a pedra e a tramazeira.
+- Os caranguejos andam em volta do banco de lama, em terra: não entram na água.
+- Achado para a frente do visual: na Guanabara (semente 2, 95 peças) há lascas de chão cinza e verde em algumas encostas perto da borda da peça, também longe do mangue. Não é desta rodada.
+- Conferido por software, sem GPU de verdade.
+
+### Rodada 8, segunda parte: o nilômetro do Egito
+
+Pedido seguinte do loop da noite, no mesmo PR.
+
+![O nilômetro na margem do Nilo, com a escada que desce para a água e os dois escribas, de perto e com o zoom aberto](j8b.jpg)
+
+- **O segredo.** Um Nilo de 4 peças que chega a uma peça com Campo da cheia ganha o nilômetro: um terraço de calcário claro com o poço, a coluna graduada em côvados (capitel dourado, marcas de ocre) e a escada que desce para o rio, mais o toldo listrado do escriba. Dois escribas passam a viver ali, andando em volta dele com o papiro aberto. A pista: "Leve um Nilo comprido até o Campo da cheia." O contexto do Almanaque conta o nilômetro de Elefantina e o imposto calculado pela cheia.
+- **Gente, não só bichos.** O Roger pediu movimento de pessoas entre os detalhes vivos. O escriba (`scribe`) entra pelo mesmo efeito `bichos`: é um kit do tamanho dos aldeões que anda como a fauna, sem código novo no `Life`.
+- **O kit da margem olha para a água.** Com `where: 'margem'` a frente do kit vira para o rio (a direção em que a distância à água cai): a escada do nilômetro desce para o Nilo em qualquer peça. Vale também para o mangue da Guanabara, que só muda de giro.
+- **Frequência medida** (40 partidas do guloso no Clássico): 15, mediana na 60ª peça. Com rio de 6 peças cairia para 9, com 8 para 3.
+- **A correção dos canais.** A lista da Astra punha o nilômetro depois de uma correção dos canais de irrigação. A que está na `main` é a D56 (o canal em trechos curtos sobre as Encostas); é leitura minha que seja essa. O nilômetro não usa os canais: fica na margem do rio.
+- **Conferido** na semente 1 com 95 peças da IA (WebGL2 por software): o nilômetro na margem, de frente para o Nilo, com os dois escribas, de perto e com o zoom aberto; caso novo em `tests/eggs.ts` (o lugar sai da semente, fica na beira em pelo menos 5 de 6 peças, a frente olha para a água molhada mais próxima e os dois escribas ficam em volta).
+- **Limite:** os degraus de baixo da escada são blocos enterrados; onde o barranco for mais baixo que o comum, aparece mais escada do que deveria.
+
+## Rodada 9: polimento dos elementos 3D dos segredos
+
+Pedido do Roger em 01/12: "As ideias são boas, mas os elementos podem ser refinados. Estão em estilo Lego, não creio que seja o caminho. Podemos polir os elementos 3d, esfinge e pirâmide devem ter tamanho adequado, Mangue com elemento gráfico mais refinado e não apenas uma mancha marrom, etc". Leitura que fiz: redesenhar os kits dos segredos com formas curvas no lugar de caixas, pôr a esfinge e a pirâmide em tamanho de monumento e estender o polimento aos outros kits de segredo desta frente (pouso, toca, nilômetro e os bichos deles).
+
+![Antes e depois, na mesma partida e com a mesma câmera: mangue, pouso de tropa, toca da raposa, nilômetro, esfinge e pirâmide](j9.jpg)
+
+- **Por que pareciam Lego.** Todo kit era um punhado de caixas e o material comum dos kits (`deco`) tem faces planas: mesmo uma forma curva saía facetada. Os kits de segredo agora são esculpidos com as ferramentas de `src/render/kits/escultura.ts` (pele entre anéis, tubo ao longo de uma curva, sólido de revolução, bloco chanfrado) e usam o material de normais suaves que o morro já usava (`reliefSoft`), com ângulo de vinco por parte: a quina que deve ficar viva fica, o resto arredonda. Sem material novo.
+- **Mangue.** Seis mangues-vermelhos de tamanhos diferentes, com tronco torto, raízes-escora em arco que entram na água (algumas bifurcadas), raízes aéreas e copa em tufos de vários verdes, sobre bancos de lama de tons diferentes com poças da maré, pneumatóforos, tocas do uçá, folhas caídas, mudas e a canoa do catador. O caranguejo ganhou carapaça abaulada, patas dobradas e pinças.
+- **Esfinge e pirâmide em tamanho de monumento.** A esfinge tem corpo de leão inteiro, nemes listrado, rosto, barba e a estela entre as patas, e mede ~0,46 de comprimento (a casa tem ~0,3). A pirâmide tem 26 fiadas, o topo ainda com o revestimento branco, o piramídio dourado, a pirâmide satélite, o pátio e o templo com obeliscos; a base tem ~0,56 e a altura ~0,42, acima das palmeiras. Antes a esfinge tinha ~0,15 de comprimento e a pirâmide ~0,26 de base e 0,18 de altura, e as duas sumiam entre as casas e as palmeiras.
+- **Lugar de monumento (`size` no efeito `kit`).** O `buildTile` varre a peça numa grade fixa atrás do ponto com mais chão livre (até a borda, a água, a via e as construções), encolhe o kit se não couber (até 55%), limpa árvores, plantas, pedras e bichos do chão que ele ocupa e põe os bichos do ovo em volta do pé. Para o monumento ter onde ficar, os gatilhos passaram a pedir uma peça aberta: a esfinge nasce quando a Aldeia de 8 chega a uma peça com duas bordas de Várzea, e a pirâmide quando o Campo da cheia de 12 chega a uma peça sem Nilo, Trilha nem casas. As pistas do Almanaque e os avisos contam a causa nova.
+- **Frequência medida** (40 partidas do guloso no Clássico): esfinge em 27, mediana na 49ª peça (antes 35, na 39ª); pirâmide em 15, mediana na 47ª (antes 18, na 50ª).
+- **Pouso, mula, toca, nilômetro e escriba.** O pouso virou um rancho de sapé que cede com o peso, sobre esteios roliços, com bruacas, sacos, barril, varal com a manta, trempe com caldeirão e a viola, do tamanho de uma casa (`size`, escala 1,7). A mula tem corpo em barril, pescoço e orelhas de mula. A toca é um monte de neve com pedras arredondadas, boca em arco de pedra e tramazeira de galhos curvos. O nilômetro tem poço redondo, coluna oitavada com capitel de lótus, escada entre muretas, papiro na margem e toldo que cede. O escriba ganhou saiote, peruca e braços roliços.
+- **Custo.** Os kits esculpidos têm de 1,3 a 6,2 mil triângulos (mangue 6.158, pouso 2.176, nilômetro 2.120, esfinge 1.780, toca 1.690, pirâmide 1.344; bichos de 396 a 540), contra a mediana de 100 dos kits comuns. Cada um aparece uma vez por partida: somados ficam abaixo de 1% dos ~1,46 milhão de triângulos de 300 peças na Alta. Nenhum draw call a mais.
+- **Conferido** em partida de verdade (WebGL2 por software), nas mesmas sementes de antes e com a mesma câmera, para o antes e depois: Guanabara semente 2, Brasil semente 3, Inverno semente 2 e Egito sementes 1 e 2. Caso novo em `tests/eggs.ts` (o monumento sai da semente, encolhe dentro dos limites, cabe na peça quando inteiro, deixa o pé limpo e os bichos em volta; com `where`, fica no terreno pedido).
+- **Limites.** De longe a toca e o nilômetro mudam pouco: o ganho deles é de perto. Os outros kits de segredo (profetas, onça, gato, troll, cerejeira, lago da carpa, gato da sorte) e os da Holanda seguem como eram; os da Holanda ficam com a Astra. Falta ver em GPU de verdade.
+
 ## O que falta e do que depende
 
-- **Rodada 6 (J4.6 Almanaque com abas e J5.1 pista e "ver no mapa"):** espera o merge do #137, que cria a seção "Segredos das paisagens" no Almanaque. Fazer as abas antes dele daria conflito no mesmo trecho do `main.ts`.
-- **Rodada 7 (J4.1 caderno de campo e J5.2 descoberta causada, tema a tema):** vem depois da 6, porque o caderno mora numa aba do Almanaque e os segredos novos usam a pista da J5.1.
+- **O plano J1 a J5 está inteiro em PR.** Fica para depois, se o Roger quiser: os segredos da Holanda da lista da Astra (a tulipa dourada e o moinho em celebração, que ficam com ela), a milésima peça da Holanda e marcos de caderno próprios de cada tema.

@@ -136,6 +136,8 @@ export const chamonix: Theme = {
       name: 'A cordada',
       note: 'Dois montanhistas saem do chalé presos à mesma corda e sobem até o ombro da serra.',
       lore: 'Em 8 de agosto de 1786, Jacques Balmat, caçador de cristais de Chamonix, e o médico Michel-Gabriel Paccard chegaram ao alto do Mont Blanc. Em 1821 os guias do vale fundaram a Compagnie des Guides de Chamonix: o cliente subia preso ao guia pela mesma corda, e marcos de pedras empilhadas mostravam a trilha a quem viesse depois.',
+      // A pista do Almanaque (J5.1): o gatilho `cena` não diz nada por si, então o tema a escreve.
+      hint: 'Leve a vila até o pé de uma serra.',
       // O marco e a subida valem para todo encontro de vila com o pé de uma serra (`ascent`); o ovo só dá o aviso e o som, na primeira vez.
       when: [{ kind: 'cena', scene: 'cordada' }],
       effect: [{ kind: 'som', sound: 'sinos' }],

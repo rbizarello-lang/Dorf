@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mulberry32 } from '../../core/rng';
-import { box, cone, cyl, kit, pyramid, taper, type Part } from '../lib';
+import { box, cone, cyl, kit, taper, type Part } from '../lib';
 import { PEAK } from '../relief';
 
 // Kits do Egito do Nilo (T2): falésia de arenito, pilone de entrada, terraço de adobe com toldo, shaduf, ibis, crocodilo,
@@ -311,21 +311,7 @@ export function oxGeometry(): THREE.BufferGeometry {
 
 // ---------------------------------------------------------------- easter eggs
 
-/** Esfinge deitada (cor da arenito pela instância), sobre um soco de pedra; olha para +x. */
-export function sphinxGeometry(): THREE.BufferGeometry {
-  return kit([
-    { geo: box(0.1, 0.008, 0.05), color: '#a89a78', grad: [0.85, 1, 0, 0.008] },
-    { geo: box(0.074, 0.026, 0.03, -0.004, 0.008), color: '#fff', tint: 1, grad: [0.9, 1.05, 0.008, 0.034] },
-    // Patas dianteiras estendidas e a garupa.
-    ...[0.011, -0.011].map((z) => ({ geo: box(0.036, 0.012, 0.009, 0.044, 0.008, z), color: '#fff', tint: 1 })),
-    { geo: box(0.026, 0.034, 0.028, -0.026, 0.008), color: '#fff', tint: 1 },
-    // Peito, cabeça com o toucado (nemes em listras de lápis-lazúli) e a barba.
-    { geo: box(0.016, 0.034, 0.022, 0.022, 0.008), color: '#fff', tint: 1 },
-    { geo: box(0.02, 0.022, 0.02, 0.026, 0.04), color: '#fff', tint: 1 },
-    { geo: box(0.024, 0.016, 0.03, 0.022, 0.044), color: '#2a4b8d' },
-    { geo: box(0.004, 0.012, 0.01, 0.038, 0.034), color: '#d8c48a' },
-  ]);
-}
+// A esfinge e a pirâmide são esculpidas em kits/segredos.ts (`esfingeGeometry`, `piramideGeometry`).
 
 /** Gato sagrado (Bastet): silhueta preta sentada, olhos dourados que brilham. */
 export function catGeometry(): THREE.BufferGeometry {
@@ -337,14 +323,5 @@ export function catGeometry(): THREE.BufferGeometry {
     ...[0.0022, -0.0022].map((z) => ({ geo: box(0.0012, 0.0012, 0.0016, 0.0078, 0.0305, z), color: '#e8b830', glow: 0.7 })),
     // Cauda curva em volta do corpo.
     { geo: new THREE.TorusGeometry(0.008, 0.0016, 3, 8, Math.PI * 1.2).rotateX(Math.PI / 2).translate(-0.002, 0.0016, 0), color: fur },
-  ]);
-}
-
-/** Pirâmide pequena de calcário, com o piramídio dourado que brilha; a cor da instância tinge a pedra. */
-export function miniPyramidGeometry(): THREE.BufferGeometry {
-  const w = 0.17, h = 0.12;
-  return kit([
-    { geo: pyramid(w, h, w, 0), color: '#fff', tint: 1, grad: [0.85, 1.12, 0, h], bands: { ys: [0.03, 0.06, 0.09], f: [0.92, 1, 0.95, 1.04] } },
-    { geo: pyramid(0.026, 0.026, 0.026, h - 0.02), color: '#e8c24a', glow: 0.8 },
   ]);
 }

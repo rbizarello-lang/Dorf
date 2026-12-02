@@ -3,7 +3,8 @@
 // marcos, nas camisas dos aldeões e nas bandeiras dos barcos. Tudo validado contra listas
 // fixas antes de usar (o que vem do localStorage pode ser qualquer coisa).
 
-import type { Theme } from '../themes/types';
+import type { EmblemId, Theme } from '../themes/types';
+import { EMBLEM_SVG } from './frames';
 
 /** Paleta própria, sem as 8 cores puras de outros jogos. */
 export const HOUSE_COLORS = {
@@ -22,31 +23,57 @@ export const METALS = { ouro: '#d9b44a', prata: '#e8e4da' } as const;
 export const ORDINARIES = { faixa: 'Faixa', pala: 'Pala', banda: 'Banda', asna: 'Asna', cruz: 'Cruz', sautor: 'Sautor' } as const;
 export const CHARGES = { estrela: 'Estrela', roda: 'Roda', trigo: 'Feixe de trigo', arvore: 'Árvore', peixe: 'Peixe', torre: 'Torre' } as const;
 
+/** O móvel é um dos seis da casa ou o emblema de uma paisagem, que o caderno de campo libera (`emblema:<id>`). */
+export type Charge = keyof typeof CHARGES | `emblema:${EmblemId}`;
+
 export interface Banner {
   metal: keyof typeof METALS;
   ordinary: keyof typeof ORDINARIES;
-  charge: keyof typeof CHARGES;
+  charge: Charge;
+}
+
+/** Um enfeite que o caderno de campo liberou: cor da casa (`tema:<id>`, com `hex`) ou móvel do brasão (`emblema:<id>`). */
+export interface Unlocked {
+  id: string;
+  name: string;
+  hex?: string;
+}
+
+/** O emblema de um móvel liberado, ou null se o móvel é um dos seis da casa (ou não existe). */
+export function chargeEmblem(charge: string): EmblemId | null {
+  const id = charge.startsWith('emblema:') ? charge.slice(8) : '';
+  return id && Object.hasOwn(EMBLEM_SVG, id) ? (id as EmblemId) : null;
 }
 
 export const DEFAULT_BANNER: Banner = { metal: 'ouro', ordinary: 'asna', charge: 'estrela' };
 
-export function validHouse(v: unknown): HouseColor | null {
-  return typeof v === 'string' && Object.hasOwn(HOUSE_COLORS, v) ? (v as HouseColor) : null;
+/** A cor da casa guardada: uma das oito, ou uma das liberadas pelo caderno (`extra`); o resto vira "cor do tema". */
+export function validHouse(v: unknown, extra: readonly Unlocked[] = []): string | null {
+  return typeof v === 'string' && (Object.hasOwn(HOUSE_COLORS, v) || extra.some((c) => c.id === v && c.hex)) ? v : null;
 }
 
-export function validBanner(raw: unknown): Banner {
+/** O brasão guardado, campo a campo; o móvel de paisagem só vale se estiver entre os liberados (`extra`). */
+export function validBanner(raw: unknown, extra: readonly Unlocked[] = []): Banner {
   const b = raw as Partial<Banner> | null;
   const ok = <T extends object>(list: T, v: unknown): v is keyof T => typeof v === 'string' && Object.hasOwn(list, v);
+  const charge = b?.charge;
   return {
     metal: ok(METALS, b?.metal) ? b!.metal! : DEFAULT_BANNER.metal,
     ordinary: ok(ORDINARIES, b?.ordinary) ? b!.ordinary! : DEFAULT_BANNER.ordinary,
-    charge: ok(CHARGES, b?.charge) ? b!.charge! : DEFAULT_BANNER.charge,
+    charge: ok(CHARGES, charge) || (typeof charge === 'string' && chargeEmblem(charge) !== null && extra.some((c) => c.id === charge)) ? (charge as Charge) : DEFAULT_BANNER.charge,
   };
 }
 
+/** A cor (hex) de uma cor da casa, ou null para "cor do tema". */
+export function houseHex(house: string | null, extra: readonly Unlocked[] = []): string | null {
+  if (!house) return null;
+  return Object.hasOwn(HOUSE_COLORS, house) ? HOUSE_COLORS[house as HouseColor].hex : (extra.find((c) => c.id === house)?.hex ?? null);
+}
+
 /** O tema com a cor da casa no lugar do destaque (sem cor escolhida, o tema fica como é). */
-export function dress(t: Theme, house: HouseColor | null): Theme {
-  return house ? { ...t, ui: { ...t.ui, accent: HOUSE_COLORS[house].hex } } : t;
+export function dress(t: Theme, house: string | null, extra: readonly Unlocked[] = []): Theme {
+  const hex = houseHex(house, extra);
+  return hex ? { ...t, ui: { ...t.ui, accent: hex } } : t;
 }
 
 const SHIELD = 'M2 2 H38 V24 C38 36 28 43 20 46 C12 43 2 36 2 24 Z';
@@ -63,7 +90,7 @@ export function bannerSvg(field: string, b: Banner, size = 40) {
     sautor: '<path d="M-2 4 L4 -2 L42 40 L36 46 Z"/><path d="M42 4 L36 -2 L-2 40 L4 46 Z"/>',
   };
   // O móvel fica num disco do campo, para não se perder em cima da peça.
-  const ch: Record<Banner['charge'], string> = {
+  const ch: Record<keyof typeof CHARGES, string> = {
     estrela: '<path d="M20 6 L22.4 12.6 L29.5 12.9 L24 17.3 L25.9 24 L20 20.1 L14.1 24 L16 17.3 L10.5 12.9 L17.6 12.6 Z"/>',
     roda: '<circle cx="20" cy="15" r="7" fill="none" stroke-width="2"/><path d="M20 8 V22 M13 15 H27 M15 10 L25 20 M25 10 L15 20" stroke-width="1.5"/>',
     trigo: '<path d="M20 23 V7" stroke-width="1.6"/><path d="M20 9 L16 6 M20 9 L24 6 M20 13 L15.5 10 M20 13 L24.5 10 M20 17 L15.5 14 M20 17 L24.5 14" stroke-width="1.6"/>',
@@ -71,11 +98,14 @@ export function bannerSvg(field: string, b: Banner, size = 40) {
     peixe: '<path d="M10 15 C14 9 22 9 26 15 C22 21 14 21 10 15 Z M26 15 L31 11 L31 19 Z"/>',
     torre: '<path d="M14 23 V10 H16 V7 H18 V10 H22 V7 H24 V10 H26 V23 Z"/>',
   };
+  // O emblema da paisagem (24 × 24, traço na `currentColor`) entra no mesmo disco, no metal.
+  const em = chargeEmblem(b.charge);
+  const emblem = em ? EMBLEM_SVG[em].replace(/^<svg[^>]*>|<\/svg>$/g, '') : '';
   return `<svg viewBox="0 0 40 48" width="${size}" height="${(size * 48) / 40}" aria-hidden="true">
     <defs><clipPath id="shield-${size}"><path d="${SHIELD}"/></clipPath></defs>
     <g clip-path="url(#shield-${size})"><rect width="40" height="48" fill="${field}"/><g fill="${m}">${ord[b.ordinary]}</g></g>
     <circle cx="20" cy="15" r="9.5" fill="${field}"/>
-    <g fill="${m}" stroke="${m}" stroke-linecap="round">${ch[b.charge]}</g>
+    ${emblem ? `<g color="${m}" transform="translate(11.6 6.6) scale(0.7)">${emblem}</g>` : `<g fill="${m}" stroke="${m}" stroke-linecap="round">${ch[b.charge as keyof typeof CHARGES] ?? ch.estrela}</g>`}
     <path d="${SHIELD}" fill="none" stroke="${m}" stroke-width="2"/>
   </svg>`;
 }

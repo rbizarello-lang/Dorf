@@ -56,10 +56,13 @@ await p2.waitForTimeout(3000);
 ok((await p2.evaluate(() => navigator.serviceWorker.getRegistrations().then((r) => r.length))) === 0, '?auto não registra o service worker');
 await ctx2.close();
 
-// Backup do Almanaque (a ajuda abre sozinha na primeira visita)
+// Backup do Almanaque: a ajuda leva ao Almanaque, e exportar e importar ficam na aba "Cópia"
 const openAlmanac = async () => {
-  const tab = page.locator('#modal [data-tab="almanaque"]');
-  if (!(await tab.first().isVisible())) await page.click('#btn-help');
+  const tab = page.locator('#modal [data-tab="copia"]');
+  if (!(await tab.first().isVisible())) {
+    await page.click('#btn-help');
+    await page.click('#modal [data-act="almanac"]');
+  }
   await tab.first().click();
 };
 await page.evaluate(() => {

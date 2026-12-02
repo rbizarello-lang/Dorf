@@ -48,8 +48,20 @@ export interface Holiday {
 
 /** Kits decorativos que o efeito 'kit' põe na peça (o desenho está em render/lib.ts, `eggGeometry`). */
 export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'esfinge' | 'gato' | 'ibis' | 'piramide' | 'cerejeira-milenar' | 'lago-carpa' | 'gato-da-sorte' | 'profetas' | 'onca' | 'troll' // troll: troll de pedra com um olho âmbar, de cócoras (Inverno Nórdico)
+  // Segredos causados das paisagens (src/render/kits/segredos.ts): o mangue de raízes-escora na lama (Guanabara), o
+  // rancho do pouso de tropa com o fogo e as bruacas (Brasil), a toca na neve e a pegada do rastro até ela (Inverno), o nilômetro de poço e escada na beira do Nilo (Egito).
+  | 'mangue' | 'pouso' | 'toca' | 'pegada' | 'nilometro'
   // tulipa-dourada: a Semper Augustus de ouro sobre um pedestal de tijolo, no meio do campo de tulipas (Holanda Dourada)
   | 'tulipa-dourada';
+
+/**
+ * Bichos que o efeito 'bichos' põe a viver na peça. São nomes de `AnimalKind` (`src/themes/types.ts`), que o render já
+ * sabe desenhar e fazer andar (o `scribe` é gente: o escriba que mede a cheia anda como os bichos); a lista fica aqui porque `src/core` não importa os temas (o compilador confere em `lib.ts`).
+ */
+export type EggAnimal = 'ibis' | 'heron' | 'deer' | 'fox' | 'duck' | 'ox' | 'reindeer' | 'crab' | 'mule' | 'scribe';
+
+/** Onde o kit do ovo prefere ficar na peça: num setor do terreno (prado, mata, campo de cultivo) ou na beira da água. */
+export type EggWhere = 'prado' | 'floresta' | 'campo' | 'margem';
 
 /** Eventos animados passageiros (render/life.ts). */
 export type EggEvent =
@@ -74,8 +86,24 @@ export type EggEvent =
 export type EggSound = 'sinos' | 'brilho' | 'coro';
 
 export type EggEffect =
-  /** Um kit decorativo na peça (determinístico pela semente). Só com gatilhos de peça. */
-  | { kind: 'kit'; kit: EggKit; scale?: number; color?: string }
+  /**
+   * Um kit decorativo na peça (determinístico pela semente). Só com gatilhos de peça. `where`: o lugar preferido (um
+   * setor do terreno ou a beira da água); sem ele, ou sem esse lugar na peça, o ponto mais aberto.
+   * `size`: o raio do chão que o kit ocupa (monumentos: a pirâmide, a esfinge). Com ele o kit procura o ponto da peça
+   * com esse espaço livre, abre a clareira desse tamanho e, se a peça não tem tanto lugar, encolhe para caber.
+   */
+  | { kind: 'kit'; kit: EggKit; scale?: number; color?: string; where?: EggWhere; size?: number }
+  /**
+   * Um rastro de `n` cópias de um kit miúdo (pegadas) que chega ao kit do mesmo ovo vindo da beira da peça, em curva,
+   * cada cópia assentada no chão do seu ponto e virada para o caminho. Só com gatilhos de peça e depois do efeito 'kit'.
+   */
+  | { kind: 'rastro'; kit: EggKit; n: number; scale?: number; color?: string }
+  /**
+   * Bichos que passam a viver na peça (J5.2): `n` deles (padrão 2), andando em volta do kit do mesmo ovo, ou num ponto livre
+   * se o ovo não tem kit. É o vestígio vivo da descoberta, e fica no mapa como o kit. Só com gatilhos de peça.
+   * `time`: só aparecem nessa fase do dia, como a fauna do tema.
+   */
+  | { kind: 'bichos'; animal: EggAnimal; n?: number; colors: string[]; time?: DayPhase }
   /** Evento animado passageiro no lugar da peça (ou no foco da câmera, para gatilhos de relógio). */
   | { kind: 'evento'; event: EggEvent; color?: string }
   /** Tom de céu por cima da hora do dia, `seconds` de duração (padrão 20; 0 = enquanto o gatilho valer). */
@@ -91,6 +119,8 @@ export interface EggSpec {
   note?: string;
   /** Contexto mostrado no Almanaque depois de encontrado (de onde vem o costume ou a lenda). Omitir = vale a `note`. */
   lore?: string;
+  /** Pista mostrada no Almanaque enquanto o ovo não foi achado: uma frase, sem números. Omitir = a pista sai dos gatilhos (`secretHint`, `src/ui/secrets.ts`). */
+  hint?: string;
   /** Todos os gatilhos precisam valer (E). Gatilhos de relógio não se misturam com `kit`. */
   when: EggTrigger[];
   /** Datas do gatilho `data`. */

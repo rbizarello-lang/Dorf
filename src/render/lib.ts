@@ -4,7 +4,7 @@ import { housesAtEra } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry } from './relief';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
-import { awningRoofParts, catGeometry, crocodileGeometry, ibisGeometry, mesaGeometry, miniPyramidGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, sphinxGeometry, terraceWallParts, TERRACE } from './kits/egito';
+import { awningRoofParts, catGeometry, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { ancientBlossomGeometry, heronGeometry, koiPondGeometry, luckyCatGeometry, niwakiGeometry } from './kits/oriental';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, jaguarGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, profetasGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
@@ -13,6 +13,7 @@ import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeW
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, cheeseParts, dikeBoyParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
+import * as seg from './kits/segredos';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
 import { MODELO_IDS, PRIMARIAS, modeloGeometry, type ModeloId } from './kits/modelos';
@@ -1443,6 +1444,12 @@ function animalGeometry(kind: AnimalKind): THREE.BufferGeometry {
       return inv.mooseGeometry(PRIMS);
     case 'fox':
       return inv.foxGeometry(PRIMS);
+    case 'crab':
+      return seg.crabGeometry(PRIMS);
+    case 'mule':
+      return seg.looseMuleGeometry(PRIMS);
+    case 'scribe':
+      return seg.scribeGeometry(PRIMS);
     case 'rover':
       return kit([
         { geo: box(0.05, 0.016, 0.03, 0, 0.012), color: '#fff', tint: 1 },
@@ -1648,19 +1655,29 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
     case 'menino-dique':
       return kit(dikeBoyParts());
     case 'esfinge':
-      return sphinxGeometry();
+      return seg.esfingeGeometry(PRIMS);
     case 'gato':
       return catGeometry();
     case 'ibis':
       return ibisGeometry();
     case 'piramide':
-      return miniPyramidGeometry();
+      return seg.piramideGeometry(PRIMS);
     case 'profetas':
       return profetasGeometry(TOOLS);
     case 'onca':
       return jaguarGeometry(TOOLS);
     case 'troll':
       return inv.trollGeometry(PRIMS);
+    case 'mangue':
+      return seg.mangueGeometry(PRIMS);
+    case 'pouso':
+      return seg.pousoGeometry(PRIMS);
+    case 'toca':
+      return seg.tocaGeometry(PRIMS);
+    case 'pegada':
+      return seg.pegadaGeometry(PRIMS);
+    case 'nilometro':
+      return seg.nilometroGeometry(PRIMS);
     case 'estela':
       // Pedra erguida com um anel dourado no alto.
       return kit([
@@ -2726,7 +2743,9 @@ export class Lib {
       }
       if (x.event === 'festa-junina' && !this.geos.has('egg:balao')) set('egg:balao', balloonGeometry());
     }
-    for (const e of theme.eggs ?? []) for (const x of e.effect) if (x.kind === 'kit' && !this.geos.has(`egg:${x.kit}`)) set(`egg:${x.kit}`, eggGeometry(x.kit));
+    for (const e of theme.eggs ?? []) for (const x of e.effect) if ((x.kind === 'kit' || x.kind === 'rastro') && !this.geos.has(`egg:${x.kit}`)) set(`egg:${x.kit}`, eggGeometry(x.kit));
+    // Bichos que um ovo põe a viver na peça (efeito 'bichos'): o mesmo lote da fauna do tema, `fauna:<kind>`.
+    for (const e of theme.eggs ?? []) for (const x of e.effect) if (x.kind === 'bichos' && !this.geos.has(`fauna:${x.animal}`)) set(`fauna:${x.animal}`, animalGeometry(x.animal));
     // Trenó do Natal (ovo 'treno'): só existe nos temas que o pedem.
     if (theme.eggs?.some((e) => e.effect.some((x) => x.kind === 'evento' && x.event === 'treno'))) set('egg:sled', inv.skySledGeometry(PRIMS, theme.vehicleColors));
     set('coin', coinGeometry());
@@ -2812,7 +2831,7 @@ export class Lib {
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;
     if (key === 'peak') return this.mats.relief;
-    if (key === 'hill') return this.mats.reliefSoft;
+    if (key === 'hill' || seg.SCULPTED.has(key)) return this.mats.reliefSoft;
     return this.mats.deco;
   }
 
