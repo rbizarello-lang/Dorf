@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, cos, exp, float, fract, length, max, mix, positionGeometry, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, abs, atan, attribute, clamp, cos, dot, exp, float, fract, length, max, mix, positionGeometry, positionPrevious, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { Board } from '../core/board';
 import { hexToWorld } from '../core/hex';
 import { T } from '../core/tiles';
@@ -41,7 +41,21 @@ function quad(n: number, attrs: Record<string, number>) {
   return g;
 }
 
-const billboard = (center: N, local: N) => center.add(FX.right.mul(local.x)).add(FX.up.mul(local.y));
+/**
+ * Quadrado virado para a câmera, já no espaço do mundo. A posição anterior (`positionPrevious`, que o TRAA usa para o vetor de
+ * movimento) passa a ser a da partícula no quadro anterior (`prev`): o vetor é o movimento dela mais o da câmera, e o TRAA a
+ * acompanha. Sem isso a anterior era o vértice cru do quadrado, perto da origem do mundo, e cada
+ * partícula gravava um movimento enorme e falso por cima do cenário (o vetor de movimento não é misturado pelo alfa): o TRAA
+ * perdia a história nesses pixels, que ficavam serrilhados e tremiam, ou puxava a cor de outro lugar e deixava rastros de
+ * contorno soltos no ar. A chuva, a neve, as pétalas, a fumaça das chaminés e os vaga-lumes cobrem muito da tela.
+ */
+const billboard = (center: N, local: N, prev: N) =>
+  Fn(() => {
+    const side = FX.right.mul(local.x).add(FX.up.mul(local.y));
+    const p = center.add(side).toVar();
+    positionPrevious.assign(prev.add(side));
+    return p;
+  })();
 
 // ---------------------------------------------------------------- sprites na CPU
 
@@ -77,12 +91,13 @@ class SpriteLayer {
     additive: boolean,
     private ball = false,
   ) {
-    this.geo = quad(cap, { sPos: 4, sCol: 4, sSeed: 1 });
+    this.geo = quad(cap, { sPos: 4, sCol: 4, sSeed: 1, sVel: 3 });
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, fog: true });
     const sp = attribute('sPos', 'vec4');
     const sc = attribute('sCol', 'vec4');
     const seed = attribute('sSeed', 'float');
-    m.positionNode = billboard(sp.xyz, positionGeometry.xy.mul(sp.w));
+    // A posição do quadro anterior sai da velocidade da partícula (`sVel`, por segundo do mundo, como o `U.dt`).
+    m.positionNode = billboard(sp.xyz, positionGeometry.xy.mul(sp.w), sp.xyz.sub(attribute('sVel', 'vec3').mul(U.dt)));
     const d = length(uv().sub(0.5));
     if (ball) {
       // Raio 1 na borda do disco; a normal da esfera sai da posição no disco.
@@ -117,6 +132,7 @@ class SpriteLayer {
     const pos = this.geo.getAttribute('sPos') as THREE.InstancedBufferAttribute;
     const col = this.geo.getAttribute('sCol') as THREE.InstancedBufferAttribute;
     const sd = this.geo.getAttribute('sSeed') as THREE.InstancedBufferAttribute;
+    const vel = this.geo.getAttribute('sVel') as THREE.InstancedBufferAttribute;
     const out: Particle[] = [];
     let i = 0;
     for (const p of this.list) {
@@ -141,12 +157,14 @@ class SpriteLayer {
       pos.setXYZW(i, p.x, p.y, p.z, p.size * (1 + p.grow * t) * shrink);
       col.setXYZW(i, p.color.r, p.color.g, p.color.b, p.alpha * fade);
       sd.setX(i, p.seed);
+      // O passo deste quadro (antes do arrasto, que é pequeno): o TRAA acompanha a partícula em vez de apagá-la na média.
+      vel.setXYZ(i, p.vx, p.vy, p.vz);
       out.push(p);
       i++;
     }
     this.list = out;
     this.geo.instanceCount = i;
-    pos.needsUpdate = col.needsUpdate = sd.needsUpdate = true;
+    pos.needsUpdate = col.needsUpdate = sd.needsUpdate = vel.needsUpdate = true;
   }
 
   clear() {
@@ -185,7 +203,7 @@ const SPLASH = new THREE.Color(0.95, 0.97, 1);
 export class Sprites {
   readonly group = new THREE.Group();
   private soft = new SpriteLayer(420, false);
-  private glow = new SpriteLayer(260, true);
+  private glow = new SpriteLayer(420, true);
   private balls = new SpriteLayer(240, false, true);
 
   constructor() {
@@ -225,6 +243,16 @@ export class Sprites {
     }
   }
 
+  /** Respingo de uma gota de chuva no chão: duas ou três gotículas que pulam um dedo e caem; `k` = escala da partícula pelo zoom. */
+  rainSplash(x: number, y: number, z: number, k: number) {
+    const n = 2 + (Math.random() < 0.5 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (0.05 + Math.random() * 0.07) * k;
+      this.glow.add({ x, y: y + 0.012, z, vx: Math.cos(a) * sp, vy: (0.16 + Math.random() * 0.16) * k, vz: Math.sin(a) * sp, age: 0, life: 0.32 + Math.random() * 0.16, size: (0.024 + Math.random() * 0.012) * k, grow: -0.4, color: SPLASH, alpha: 0.6, drag: 0.5, gravity: 2.6 * k, seed: Math.random() });
+    }
+  }
+
   /** Névoa do pé de uma cachoeira: uma bola mole e clara que sobe devagar e se afasta da queda (`nx`, `nz` = saída). */
   mist(x: number, y: number, z: number, nx: number, nz: number, color: THREE.Color) {
     const sp = 0.012 + Math.random() * 0.02;
@@ -255,19 +283,21 @@ export class Sprites {
 // ---------------------------------------------------------------- clima no shader
 
 /** Parâmetros de cada tipo de clima (o tema escolhe o tipo, as cores e a densidade). */
-const KINDS: Record<Exclude<WeatherKind, 'none'>, { size: number; fall: [number, number]; drift: number; sway: number; spin: number; flutter: number; aspect: number; glow: number; count: number }> = {
+const KINDS: Record<Exclude<WeatherKind, 'none'>, { size: number; fall: [number, number]; drift: number; sway: number; spin: number; flutter: number; aspect: number; glow: number; count: number; alpha?: number }> = {
   snow: { size: 0.035, fall: [0.22, 0.4], drift: 0.15, sway: 0.12, spin: 0, flutter: 0, aspect: 1, glow: 0.15, count: 900 },
   petals: { size: 0.07, fall: [0.18, 0.32], drift: 0.35, sway: 0.25, spin: 2.2, flutter: 0.85, aspect: 0.62, glow: 0.05, count: 520 },
   leaves: { size: 0.075, fall: [0.25, 0.42], drift: 0.3, sway: 0.3, spin: 2.8, flutter: 0.8, aspect: 0.42, glow: 0, count: 380 },
   dust: { size: 0.022, fall: [0.02, 0.06], drift: 0.9, sway: 0.08, spin: 0, flutter: 0, aspect: 1, glow: 0.05, count: 700 },
   pollen: { size: 0.022, fall: [0.015, 0.05], drift: 0.25, sway: 0.18, spin: 0, flutter: 0, aspect: 1, glow: 0.45, count: 420 },
-  rain: { size: 0.3, fall: [2.6, 3.6], drift: 0.2, sway: 0, spin: 0, flutter: 0, aspect: 0.07, glow: 0.1, count: 1000 },
+  // Chuva: riscos finos e translúcidos, muitos, caindo inclinados pelo vento (antes eram 1000 fusos brancos e largos, opacos a
+  // 90%, que liam como agulhas de gelo). A largura do risco é a da tela, então `aspect` baixo = um pixel ou dois.
+  rain: { size: 0.26, fall: [3.4, 4.6], drift: 0.9, sway: 0, spin: 0, flutter: 0, aspect: 0.032, glow: 0.2, count: 1800, alpha: 0.7 },
 };
 
 export class Weather {
   readonly mesh: THREE.Mesh;
   private geo: THREE.InstancedBufferGeometry;
-  private max = 1000;
+  private max = 2000;
   private u = {
     size: uniform(0.03),
     fallMin: uniform(0.2),
@@ -282,8 +312,10 @@ export class Weather {
     c2: uniform(new THREE.Color('#ffffff')),
     /** Opacidade geral (o clima tocável entra e sai por aqui). */
     amount: uniform(1),
-    /** 1 = sem rotação aleatória (a chuva cai em riscos na vertical). */
+    /** 1 = chuva: sem rotação aleatória, risco inclinado pelo vento e mais claro na ponta de baixo. */
     upright: uniform(0),
+    /** Opacidade máxima de cada partícula (a chuva é um véu de riscos finos, não agulhas brancas). */
+    alpha: uniform(0.9),
   };
   private want = 0;
 
@@ -297,13 +329,25 @@ export class Weather {
     const W = FX.box.x.mul(2);
     const H = FX.box.y;
     const speed = mix(u.fallMin, u.fallMax, s.w);
-    const drift = U.wind.mul(u.drift.mul(t));
     // Presa ao mundo, mas sempre dentro de uma caixa em volta do foco da câmera.
     const wrap = (seed: N, d: N, c: N) => c.add(fract(seed.mul(W).add(d).sub(c).div(W)).sub(0.5).mul(W));
-    const px = wrap(s.x, drift.x, FX.focus.x).add(sin(t.mul(1.3).add(s.w.mul(20))).mul(u.sway));
-    const pz = wrap(s.z, drift.y, FX.focus.z).add(cos(t.mul(1.1).add(s.x.mul(20))).mul(u.sway));
-    const py = float(1).sub(fract(s.y.add(t.mul(speed).div(H)))).mul(H).sub(0.15);
-    const ang = t.mul(u.spin).mul(s.y.sub(0.5).mul(2)).add(s.z.mul(6.283)).mul(float(1).sub(u.upright));
+    const at = (tt: N) => {
+      const drift = U.wind.mul(u.drift.mul(tt));
+      const x = wrap(s.x, drift.x, FX.focus.x).add(sin(tt.mul(1.3).add(s.w.mul(20))).mul(u.sway));
+      const z = wrap(s.z, drift.y, FX.focus.z).add(cos(tt.mul(1.1).add(s.x.mul(20))).mul(u.sway));
+      const y = float(1).sub(fract(s.y.add(tt.mul(speed).div(H)))).mul(H).sub(0.15);
+      return vec3(x, y, z);
+    };
+    const pos = at(t).toVar();
+    const px = pos.x, py = pos.y, pz = pos.z;
+    // Cada gota ou floco grava o próprio movimento (a posição no quadro anterior): o TRAA acompanha a partícula em vez de
+    // apagá-la na média com o fundo.
+    const before = at(t.sub(U.dt));
+    // A chuva cai inclinada pelo vento: o risco segue a direção do movimento na tela (o vento visto pelo eixo lateral da câmera
+    // contra a queda), igual para todas as gotas; os outros climas giram ao acaso.
+    const lateral = dot(vec3(U.wind.x, 0, U.wind.y).mul(u.drift), FX.right);
+    const lean = atan(lateral.div(speed));
+    const ang = mix(t.mul(u.spin).mul(s.y.sub(0.5).mul(2)).add(s.z.mul(6.283)), lean, u.upright);
     const flip = mix(float(1), abs(sin(t.mul(3.1).add(s.x.mul(30)))).max(0.15), u.flutter);
     const sz = u.size.mul(FX.scale).mul(s.w.mul(0.6).add(0.7));
     const lx = positionGeometry.x.mul(sz).mul(u.aspect).mul(flip);
@@ -311,12 +355,19 @@ export class Weather {
     const rx = lx.mul(cos(ang)).sub(ly.mul(sin(ang)));
     const ry = lx.mul(sin(ang)).add(ly.mul(cos(ang)));
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true });
-    m.positionNode = billboard(vec3(px, py, pz), vec2(rx, ry));
+    m.positionNode = billboard(pos, vec2(rx, ry), before);
     const d = length(uv().sub(0.5).mul(2));
+    // Risco de chuva: fino no meio da largura e com a cabeça embaixo, que se apaga num rastro para cima.
+    const across = abs(uv().x.sub(0.5)).mul(2);
+    const v = uv().y;
+    const streak = smoothstep(1, 0.15, across).mul(smoothstep(0, 0.12, v)).mul(float(1).sub(v).pow(1.6));
+    const shape = mix(smoothstep(1, 0.55, d), streak, u.upright);
     const edge = max(abs(px.sub(FX.focus.x)), abs(pz.sub(FX.focus.z))).div(FX.box.x);
     const fade = smoothstep(1, 0.75, edge).mul(smoothstep(-0.15, 0.08, py)).mul(smoothstep(H.sub(0.15), H.sub(0.6), py));
     m.colorNode = mix(u.c1, u.c2, s.x).mul(FX.ambient.mul(float(1).sub(u.glow)).add(u.glow));
-    m.opacityNode = smoothstep(1, 0.55, d).mul(fade).mul(0.9).mul(u.amount);
+    // Na chuva cada gota tem a sua força (umas mais perto do olho que outras), o que tira o ar de cortina uniforme.
+    const each = mix(float(1), s.z.mul(0.7).add(0.3), u.upright);
+    m.opacityNode = shape.mul(fade).mul(u.alpha).mul(each).mul(u.amount);
     this.mesh = new THREE.Mesh(this.geo, m);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
@@ -345,6 +396,7 @@ export class Weather {
     u.aspect.value = k.aspect;
     u.glow.value = k.glow;
     u.upright.value = kind === 'rain' ? 1 : 0;
+    u.alpha.value = k.alpha ?? 0.9;
     u.c1.value.set(colors[0]);
     u.c2.value.set(colors[1]);
     this.want = Math.min(this.max, Math.round(k.count * density));
@@ -377,9 +429,9 @@ export class Fireflies {
     const b = attribute('fBase', 'vec4');
     const t = U.time;
     const ph = b.w;
-    const p = b.xyz.add(vec3(sin(t.mul(0.55).add(ph.mul(7))).mul(0.16), sin(t.mul(1.2).add(ph.mul(3))).mul(0.05).add(0.1), cos(t.mul(0.47).add(ph.mul(5))).mul(0.16)));
+    const at = (tt: N) => b.xyz.add(vec3(sin(tt.mul(0.55).add(ph.mul(7))).mul(0.16), sin(tt.mul(1.2).add(ph.mul(3))).mul(0.05).add(0.1), cos(tt.mul(0.47).add(ph.mul(5))).mul(0.16)));
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
-    m.positionNode = billboard(p, positionGeometry.xy.mul(FX.scale.mul(0.03)));
+    m.positionNode = billboard(at(t), positionGeometry.xy.mul(FX.scale.mul(0.03)), at(t.sub(U.dt)));
     const blink = smoothstep(0.55, 0.95, sin(t.mul(1.7).add(ph.mul(20))).mul(0.5).add(0.5));
     const night = smoothstep(0.55, 0.9, U.night);
     const d = length(uv().sub(0.5).mul(2));

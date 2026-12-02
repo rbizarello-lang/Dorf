@@ -1377,11 +1377,32 @@ export class World {
     const k = this.wxKind ? WX[this.wxKind] : null;
     this.precip.setAmount(e * (k?.opacity ?? 0));
     this.precip.mesh.visible = e > 1e-3;
+    if (this.wxKind === 'rain' && e > 0.05 && this.quality !== 'low') this.rainSplashes(dt, e);
     U.clouds.value = THREE.MathUtils.lerp(this.cloudsBase, k?.clouds ?? this.cloudsBase, e);
     if (this.wxAmt === 0 && target === 0) {
       this.wx = null;
       this.wxKind = null;
       U.clouds.value = this.cloudsBase;
+    }
+  }
+
+  /**
+   * Respingos da chuva no chão das peças à vista, em volta do foco: a chuva toca a paisagem em vez de só passar na frente dela.
+   * Só aparência (sprites da CPU, `Math.random` como as outras partículas). A taxa cresce com a área do disco e tem teto.
+   */
+  private rainSplashes(dt: number, e: number) {
+    const r = Math.min(FX.box.value.x, this.rig.dist * 0.8, 9);
+    let n = Math.min(360, 14 * r * r) * e * dt * (this.quality === 'medium' ? 0.5 : 1);
+    const k = FX.scale.value;
+    const cx = this.rig.target.x, cz = this.rig.target.z;
+    while (n > 0) {
+      if (n < 1 && Math.random() >= n) break;
+      n -= 1;
+      const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r;
+      const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+      const [q, rr] = worldToHex(x, z);
+      if (!this.baked.has(hkey(q, rr))) continue;
+      this.sprites.rainSplash(x, this.heightAt(x, z) + this.riseAt(x, z), z, k);
     }
   }
 
