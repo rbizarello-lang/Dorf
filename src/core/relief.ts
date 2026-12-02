@@ -24,20 +24,38 @@ function lattice(seed: number, ix: number, iz: number): number {
 
 const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
-/** Ruído de valor suave em (x, z), 0..1, com uma célula de `WAVE`. */
-function noise(seed: number, x: number, z: number): number {
-  const fx = Math.floor(x / WAVE), fz = Math.floor(z / WAVE);
-  const u = fade(x / WAVE - fx), v = fade(z / WAVE - fz);
+/** Ruído de valor suave em (x, z), 0..1, com uma célula de `wave`. */
+function noiseW(seed: number, x: number, z: number, wave: number): number {
+  const fx = Math.floor(x / wave), fz = Math.floor(z / wave);
+  const u = fade(x / wave - fx), v = fade(z / wave - fz);
   const a = lattice(seed, fx, fz), b = lattice(seed, fx + 1, fz);
   const c = lattice(seed, fx, fz + 1), d = lattice(seed, fx + 1, fz + 1);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
+const noise = (seed: number, x: number, z: number) => noiseW(seed, x, z, WAVE);
 
 /** O ruído da casa (0..1), antes da escala em níveis. */
 function reliefNoise(seed: number, q: number, r: number): number {
   const { x, z } = hexToWorld(q, r);
   // Duas oitavas (a de cima, fina, só dá um pouco de recorte nas bordas dos platôs).
   return noise(seed ^ 0x2f6a1, x, z) * 0.82 + noise(seed ^ 0x6d3b9, x * 2.1 + 17, z * 2.1 - 9) * 0.18;
+}
+
+/** Comprimento de onda do ondulado (`swellAt`): colinas de 3 a 4 casas de largura, mais largas que os platôs. */
+const SWELL_WAVE = 6;
+/** Faixa do ruído em que o ondulado sobe de 0 a 1: abaixo dela (~45% das casas) fica a planície; acima, o topo (~10%). */
+const SWELL_LO = 0.42;
+const SWELL_HI = 0.72;
+
+/**
+ * Ondulado do relevo suave nos temas sem platô (D60): 0 na planície e até 1 no alto das colinas, como função só da semente e da
+ * casa (vale para casas vazias; a emenda não depende da ordem). Só aparência. A escala em altura é do tema (`relief.swell`).
+ */
+export function swellAt(seed: number, q: number, r: number): number {
+  const { x, z } = hexToWorld(q, r);
+  const v = noiseW(seed ^ 0x5e11, x, z, SWELL_WAVE) * 0.78 + noiseW(seed ^ 0x1b7d3, x + 31, z - 17, 3) * 0.22;
+  const t = Math.max(0, Math.min(1, (v - SWELL_LO) / (SWELL_HI - SWELL_LO)));
+  return t * t * (3 - 2 * t);
 }
 
 /** Altura contínua (em níveis) de uma casa, antes de arredondar. */
