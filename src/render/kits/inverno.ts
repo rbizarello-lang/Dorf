@@ -255,20 +255,6 @@ export function staveWonderParts(P: Prims, [c0, c1, c2]: [string, string, string
 
 // ---------------------------------------------------------------- easter egg: troll
 
-/** Troll de pedra de cócoras, com o nariz grande e um olho âmbar que acende à noite. A instância tinge a pedra. */
-export function trollGeometry(P: Prims): THREE.BufferGeometry {
-  return P.kit([
-    { geo: P.jitter(P.ico(0.026, 0), 0.006, 51).scale(1.1, 0.95, 1).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.05, 0.005, 0.06] },
-    { geo: P.jitter(P.ico(0.016, 0), 0.004, 52).translate(0.002, 0.066, 0.006), color: '#fff', tint: 1 },
-    { geo: at(P.cone(0.006, 0.016, 4), 0.002, 0.064, 0.016, Math.PI / 2 - 0.3), color: '#fff', tint: 1 },
-    { geo: P.oct(0.0042).translate(-0.006, 0.07, 0.019), color: '#ffb84a', glow: 1 },
-    { geo: at(P.box(0.012, 0.03, 0.012), 0.026, 0.006, 0.006, 0, 0, -0.25), color: '#fff', tint: 1 },
-    { geo: at(P.box(0.012, 0.03, 0.012), -0.026, 0.006, 0.006, 0, 0, 0.25), color: '#fff', tint: 1 },
-    { geo: P.box(0.03, 0.007, 0.02, 0, 0, 0.002), color: '#fff', tint: 1 },
-    { geo: P.cone(0.004, 0.01, 4, 0.012, 0.08, 0), color: '#5f7a52' },
-  ]);
-}
-
 /** Trenó do Natal para o céu: rena à frente, trenó atrás e uma lanterna vermelha que brilha. Maior que o do chão (visto de longe). */
 export function skySledGeometry(P: Prims, colors: [string, string]): THREE.BufferGeometry {
   const { head, car } = sledGeometry(P, colors);

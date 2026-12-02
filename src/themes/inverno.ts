@@ -211,7 +211,7 @@ export const inverno: Theme = {
       note: 'Um troll de pedra espreita ao lado da ponte.',
       when: [{ kind: 'bordas', terrain: T.Water, min: 2, max: 2 }, { kind: 'bordas', terrain: T.Village, min: 1 }, { kind: 'sorte', chance: 0.2 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'troll', scale: 1.3, color: '#8c96a3' }],
+      effect: [{ kind: 'kit', kit: 'troll', scale: 2.8, where: 'margem', color: '#6a7480' }],
     },
   ],
   ruleNote: 'Taiga cerrada: cada borda de taiga encaixada vale 3 pontos a mais. A paisagem fica no inverno, e o pasto rende +3.',

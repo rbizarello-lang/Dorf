@@ -207,9 +207,14 @@ export const brasil: Theme = {
     {
       id: 'doze-profetas',
       name: 'Doze Profetas',
-      note: 'Doze profetas de pedra-sabão sobem à escadaria do santuário (o sétimo traz chapéu de tropeiro).',
-      when: [{ kind: 'grupo', terrain: T.Village, min: 12 }],
-      effect: [{ kind: 'kit', kit: 'profetas', scale: 1.6 }, { kind: 'som', sound: 'sinos' }],
+      note: 'O arraial cresceu até o cerrado aberto: no alto do morro sobe o santuário, com doze profetas de pedra-sabão no adro (o sétimo traz chapéu de tropeiro).',
+      lore: 'Em Congonhas, o Aleijadinho esculpiu em pedra-sabão os doze profetas do adro do Santuário do Bom Jesus de Matosinhos, no começo do século XIX. O santuário fica no alto de um morro, de frente para a cidade.',
+      hint: 'Faça um arraial grande chegar ao cerrado aberto.',
+      // O santuário é um monumento e pede chão: nasce na primeira peça do arraial já grande que tem cerrado aberto
+      // (antes saía espremido entre as casas, do tamanho de uma porta).
+      when: [{ kind: 'grupo', terrain: T.Village, min: 12 }, { kind: 'bordas', terrain: T.Grass, min: 2 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'profetas', scale: 2.8, size: 0.12, where: 'prado' }, { kind: 'som', sound: 'sinos' }],
     },
     {
       // J5.2: o Caminho de Pedra que chega ao cerrado aberto ganha o pouso da tropa, e as mulas soltas ficam pastando
@@ -228,7 +233,7 @@ export const brasil: Theme = {
       name: 'Onça na vereda',
       note: 'Uma onça-pintada cochila num tronco, à beira do ribeirão.',
       when: [{ kind: 'bordas', terrain: T.Forest, min: 1 }, { kind: 'bordas', terrain: T.Water, min: 1 }, { kind: 'sorte', chance: 0.05 }],
-      effect: [{ kind: 'kit', kit: 'onca' }],
+      effect: [{ kind: 'kit', kit: 'onca', scale: 2, where: 'margem' }],
     },
     {
       id: 'revoada-das-araras',

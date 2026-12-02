@@ -108,6 +108,8 @@ const EGG_PLANT = /^(crop:|grass|flower|bush|reed)/;
 const EGG_SOLID = /^(wall:|well|landmark|station|special:|mill|silo|gate:|bridge|pier|site:|peak|hill|shaduf|apiary|egg:|icecamp|moored|mine|ore)/;
 const EGG_LOOSE = /^(rock|stump|berry|logs|ground:|animal|fauna:|lily|fence)/;
 const EGG_FIT_MIN = 0.55;
+/** Raio de chão que uma casa tira do monumento de segredo (meia diagonal da casa mais larga, com folga). */
+const EGG_HOUSE = 0.2;
 /** Encostas: inclinação (altura por distância) a partir da qual árvores, plantas e casas fogem. */
 const HILL_STEEP = 0.75;
 /** Quanto a saia afunda (em níveis) abaixo da curva que a peça vizinha segue, para não ficar no mesmo plano que o chão dela. */
@@ -2926,7 +2928,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   };
   const sectors = [0, 1, 2, 3, 4, 5].filter(roomy);
   // Falésia (estilo 'falesia'): arenito longe do rio, então a peça com água fica sem ela.
-  if (rel && rel.amp > 0 && !terr && sectors.length && !(rel.style === 'falesia' && hasWater) && !opts.center && !opts.special && !opts.wonder && !opts.site && opts.eraMark === undefined) {
+  // A peça que ganha um monumento de segredo (kit com `size`) fica sem serra nem morro: o achado é o destaque dela, e
+  // um lago ou um adro debaixo do morro não se via.
+  const eggMonument = !!opts.eggs?.some((e) => e.kit && e.size);
+  if (rel && rel.amp > 0 && !terr && sectors.length && !(rel.style === 'falesia' && hasWater) && !opts.center && !opts.special && !opts.wonder && !opts.site && opts.eraMark === undefined && !eggMonument) {
     const roll = lr(), kindRoll = lr();
     if (roll < Math.min(0.9, rel.amp * 0.6)) {
       // Falésia: só mesas (sem outeiros), para não somar um pool de decoração a mais.
@@ -3853,8 +3858,16 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         let d = clear(x, z);
         for (let i = 0; i < 6; i++) { const [mx, mz] = edgeMid(i); d = Math.min(d, INR - 0.02 - (x * mx + z * mz) / INR); }
         for (const [rx, rz, rr] of reserved) d = Math.min(d, Math.hypot(rx - x, rz - z) - rr);
-        for (const o of decos) if (EGG_SOLID.test(o.key)) d = Math.min(d, Math.hypot(o.x - x, o.z - z) - 0.07);
+        // A casa ocupa bem mais chão que um poço ou um marco (e ainda alarga com a Paisagem viva).
+        for (const o of decos) if (EGG_SOLID.test(o.key)) d = Math.min(d, Math.hypot(o.x - x, o.z - z) - (o.key.startsWith('wall:') ? EGG_HOUSE : 0.07));
         return d;
+      };
+      // A altura do morro decorativo no ponto (0 fora dele): o kit comum foge da encosta e, sem outro lugar, sobe nela.
+      const moundAt = (x: number, z: number) => {
+        if (!relief || relief.kind !== 'hill') return 0;
+        const dx = x - relief.x, dz = z - relief.z, cr = Math.cos(relief.ry), sr = Math.sin(relief.ry);
+        const d = Math.hypot((dx * cr - dz * sr) / (HILL.r * relief.sx), (dx * sr + dz * cr) / (HILL.r * relief.sz));
+        return d < 1 ? Math.max(0, HILL.h * hillProfile(d) * relief.sy) : 0;
       };
       // A tulipa de ouro nasce dentro do campo de tulipas (setor de lavoura), se a peça tiver um.
       const inField = e.kit === 'tulipa-dourada' && edges.includes(T.Field);
@@ -3866,7 +3879,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (inField && tries < 30 && ![[0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]].every(([dx, dz]) => edges[sectorAt(x + dx, z + dz)] === T.Field)) continue;
         if (open < 0) at = [x, z];
         if (big) continue;
-        if (!free(x, z, 0.08) || clear(x, z) <= 0.06) continue;
+        if (!free(x, z, 0.08) || clear(x, z) <= 0.06 || moundAt(x, z) > 0.012) continue;
         let d = EGG_OPEN;
         for (const [tx, tz] of taken) d = Math.min(d, Math.hypot(tx - x, tz - z));
         if (d > open) { open = d; at = [x, z]; }
@@ -3924,7 +3937,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (steps.length === trail.trail) break;
         }
       }
-      D(`egg:${e.kit}`, at[0], 0, at[1], -front, scale, e.color ? tc(e.color) : WHITE);
+      D(`egg:${e.kit}`, at[0], Math.max(0, moundAt(at[0], at[1]) - 0.006), at[1], -front, scale, e.color ? tc(e.color) : WHITE);
       for (const [x, z, ry] of steps) D(`egg:${trail!.kit}`, x, 0, z, ry, trail!.scale ?? 1, trail!.color ? tc(trail!.color) : WHITE);
       taken.push(at);
       // O chão do monumento fica reservado: o que vem depois na peça (os detalhes vivos) não nasce dentro dele.

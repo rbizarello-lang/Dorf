@@ -12,7 +12,7 @@ import { block, curve, floorAt, lathe, loft, sculpt, secX, secY, tube, type SPar
 type Col = THREE.ColorRepresentation;
 
 /** Kits esculpidos (`sculpt`): usam o material de normais suaves (`reliefSoft`), não o de faces planas. */
-export const SCULPTED: ReadonlySet<string> = new Set(['egg:mangue', 'egg:esfinge', 'egg:piramide', 'egg:pouso', 'egg:toca', 'egg:nilometro', 'fauna:crab', 'fauna:mule', 'fauna:scribe']);
+export const SCULPTED: ReadonlySet<string> = new Set(['egg:mangue', 'egg:esfinge', 'egg:piramide', 'egg:pouso', 'egg:toca', 'egg:nilometro', 'egg:profetas', 'egg:onca', 'egg:gato', 'egg:ibis', 'egg:troll', 'egg:cerejeira-milenar', 'egg:lago-carpa', 'egg:gato-da-sorte', 'egg:queijo', 'egg:menino-dique', 'fauna:crab', 'fauna:mule', 'fauna:scribe']);
 
 /** Gira a forma em torno da própria base e só então a põe no lugar. */
 const at = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z);

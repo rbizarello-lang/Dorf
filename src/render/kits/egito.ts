@@ -312,16 +312,3 @@ export function oxGeometry(): THREE.BufferGeometry {
 // ---------------------------------------------------------------- easter eggs
 
 // A esfinge e a pirâmide são esculpidas em kits/segredos.ts (`esfingeGeometry`, `piramideGeometry`).
-
-/** Gato sagrado (Bastet): silhueta preta sentada, olhos dourados que brilham. */
-export function catGeometry(): THREE.BufferGeometry {
-  const fur = '#1c1819';
-  return kit([
-    { geo: new THREE.IcosahedronGeometry(0.0095, 0).scale(0.9, 1.35, 0.9).translate(0, 0.0125, 0), color: fur },
-    { geo: new THREE.IcosahedronGeometry(0.0062, 0).translate(0.002, 0.03, 0), color: fur },
-    ...[0.0035, -0.0035].map((z) => ({ geo: cone(0.0022, 0.0055, 3).translate(0.002, 0.0335, z * 1.0), color: fur })),
-    ...[0.0022, -0.0022].map((z) => ({ geo: box(0.0012, 0.0012, 0.0016, 0.0078, 0.0305, z), color: '#e8b830', glow: 0.7 })),
-    // Cauda curva em volta do corpo.
-    { geo: new THREE.TorusGeometry(0.008, 0.0016, 3, 8, Math.PI * 1.2).rotateX(Math.PI / 2).translate(-0.002, 0.0016, 0), color: fur },
-  ]);
-}
