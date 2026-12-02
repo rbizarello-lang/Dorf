@@ -33,10 +33,10 @@ export class Warp {
   }
 
   /** Inverso aproximado: o ponto do mundo "sem deslocamento" que cai em (x, z) (ponto fixo; o gradiente é < 1). */
-  inverse(x: number, z: number): [number, number] {
+  inverse(x: number, z: number, steps = 4): [number, number] {
     let qx = x, qz = z;
     const d: [number, number] = [0, 0];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < steps; i++) {
       this.at(qx, qz, d);
       qx = x - d[0];
       qz = z - d[1];

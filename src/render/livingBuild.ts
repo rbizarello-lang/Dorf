@@ -69,7 +69,8 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
       if (tree++ % 6 < forest) add.push(copy(d, { x: d.x * 0.93, z: d.z * 0.93, sx: d.sx * 0.72, sy: d.sy * 0.8, sz: d.sz * 0.72, ry: d.ry + 0.8 }));
     } else if (field && k.startsWith('crop:') && edges[sectorAt(d.x, d.z)] === T.Field) {
       d.sy *= 1 + GROW.cropH * field;
-      if (crop++ % 8 < field) add.push(copy(d, { x: d.x * 0.985, z: d.z * 0.985, sx: d.sx * 0.8, sz: d.sz * 0.8, ry: d.ry + 0.1 }));
+      // As tulipas amadurecem na mesma fileira: duplicá-las desloca as flores para fora dos sulcos.
+      if (k !== 'crop:tulip' && k !== 'crop:tulip~' && crop++ % 8 < field) add.push(copy(d, { x: d.x * 0.985, z: d.z * 0.985, sx: d.sx * 0.8, sz: d.sz * 0.8, ry: d.ry + 0.1 }));
       const r = Math.hypot(d.x, d.z);
       if (field >= 2 && !barnAt && r > 0.42 && r < 0.65) barnAt = d;
     } else if (grass && k === 'flower' && edges[sectorAt(d.x, d.z)] === T.Grass && flower++ % 3 < grass) {
