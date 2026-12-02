@@ -100,12 +100,64 @@ export const brasil: Theme = {
   ore: { color: '#e8c04a', chance: 0.05 },
   berry: '#e8a020',
   // O zebu do pasto (e dos bois do carro): branco-acinzentado. A mula da tropa tem pelo próprio.
+  // Detalhes vivos: varal colorido, horta, barris e sacas e a quitanda nos quintais; o lavrador e o espantalho no cafezal; a boiada com o boiadeiro; a lavadeira no rio.
+  details: {
+    // Detalhes parados por lugar; `tier` é a camada da peça em que entram (o cenário cresce com o mapa).
+    scatter: [
+      // Quintal.
+      { kit: 'varal', where: 'quintal', weight: 1, colors: ['#d94f3a', '#e8b83a', '#3f7fb8'] },
+      { kit: 'canteiro', where: 'quintal', weight: 0.8, colors: ['#4f8a3a', '#6a9a3e'] },
+      { kit: 'barris', where: 'quintal', weight: 0.7, colors: ['#d8c8a0', '#c8b88c'] },
+      { kit: 'banca', where: 'quintal', weight: 0.4, colors: ['#c8452f', '#2f7f5f'] },
+      { kit: 'vasos', where: 'quintal', tier: 1, weight: 0.8, colors: ['#4f8a3a', '#d94f3a', '#e8b83a'] },
+      { kit: 'cestos', where: 'quintal', tier: 1, weight: 0.6, colors: ['#b8322a', '#e8943a', '#e4c84a'] },
+      { kit: 'sacos', where: 'quintal', tier: 1, weight: 0.6, colors: ['#d8c8a0', '#c8b88c'] },
+      { kit: 'tina', where: 'quintal', tier: 2, weight: 0.5, colors: ['#f0e8d8', '#3f7fb8'] },
+      { kit: 'cerca', where: 'quintal', tier: 2, weight: 0.5, colors: ['#ffffff'] },
+      // Pracinha.
+      { kit: 'vasos', where: 'praca', tier: 2, weight: 1, colors: ['#d94f3a', '#e8b83a', '#4f8a3a'] },
+      { kit: 'marco', where: 'praca', tier: 2, weight: 0.5, colors: ['#e8e0d0', '#d8cfc0'] },
+      // Beira do caminho.
+      { kit: 'marco', where: 'rua', tier: 1, weight: 1, colors: ['#e8e0d0', '#d8cfc0'] },
+      { kit: 'cestos', where: 'rua', tier: 2, weight: 0.4, colors: ['#e8943a', '#b8322a'] },
+      // Lavoura.
+      { kit: 'sacos', where: 'lavoura', tier: 1, weight: 1, colors: ['#d8c8a0', '#c8b88c'] },
+      { kit: 'cestos', where: 'lavoura', tier: 1, weight: 0.8, colors: ['#b8322a', '#a82a24'] },
+      { kit: 'feixes', where: 'lavoura', tier: 2, weight: 0.5, colors: ['#d8c070', '#c8b060'] },
+      // Prado.
+      { kit: 'bebedouro', where: 'prado', tier: 1, weight: 0.8, colors: ['#b8b0a0', '#a8a090'] },
+      { kit: 'feno', where: 'prado', tier: 1, weight: 0.5, colors: ['#d0b868', '#c0a858'] },
+      { kit: 'cerca', where: 'prado', tier: 2, weight: 0.4, colors: ['#ffffff'] },
+      // Orla da mata.
+      { kit: 'lenha', where: 'mata', tier: 1, weight: 1, colors: ['#7a5a44', '#6a4a38'] },
+      { kit: 'cestos', where: 'mata', tier: 2, weight: 0.4, colors: ['#e4c84a', '#e8943a'] },
+      // Margem.
+      { kit: 'rede', where: 'margem', tier: 1, weight: 0.7, colors: ['#8a7a5a', '#6a8a7a'] },
+      { kit: 'tina', where: 'margem', tier: 1, weight: 0.5, colors: ['#f0e8d8', '#d94f3a'] },
+      { kit: 'cestos', where: 'margem', tier: 2, weight: 0.5, colors: ['#9ab0b8', '#e8943a'] },
+    ],
+    stalls: ['#c8452f', '#2f7f5f', '#e8b83a'],
+    farmer: 0.45,
+    scarecrow: { chance: 0.3, colors: ['#c8452f', '#3f6f9a', '#d8c8a0'] },
+    herd: { chance: 0.35, size: [3, 5], shepherd: 0.6 },
+    washer: 0.6,
+    hens: { chance: 0.45, colors: ['#f4efe4', '#c8743a', '#3a3430', '#d8b070'] },
+    dog: { chance: 0.35, colors: ['#d8b070', '#f0e8d8', '#5a4636'] },
+    fisher: 0.5,
+    woodcutter: 0.3,
+    campfire: 0.5,
+    bunting: ['#d94f3a', '#e8b83a', '#3f7fb8', '#2f7f5f'],
+    garden: 0.4,
+    meadow: 0.45,
+    fence: ['#8a6444', '#a07a52'],
+  },
   animals: { kind: 'zebu', colors: ['#d8d0c4', '#c8bdac', '#e4ddd0'] },
   // Fauna do cerrado: a ema de dia, o lobo-guará na hora dourada e o tamanduá-bandeira de dia.
   fauna: [
     { kind: 'rhea', weight: 0.4, colors: ['#8a7d6c', '#9a8c78', '#7a6e60'], time: 'dia', chance: 0.22 },
     { kind: 'maned', weight: 0.3, colors: ['#d4692a', '#c85a24', '#dc7a34'], time: 'tarde', chance: 0.22 },
     { kind: 'anteater', weight: 0.3, colors: ['#7a6e62', '#8a7e70', '#6a6056'], time: 'dia', chance: 0.22 },
+    { kind: 'heron', weight: 1, colors: ['#f4f2ea', '#e8ece8'], time: 'dia', where: 'margem', chance: 0.35 },
   ],
   // Os bandos de pássaros do céu são de araras, em pares: [corpo vermelho, asa amarela, ponta azul].
   skyBirds: { kit: 'arara', colors: ['#d8262c', '#f2c12e', '#2a5fc4'], n: [2, 4] },

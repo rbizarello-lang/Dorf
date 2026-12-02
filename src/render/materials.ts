@@ -158,7 +158,39 @@ export const slotAlpha = uniform(0.5);
  */
 export const slotBlob = () => {
   const wob = texture(noiseTex, positionWorld.xz.div(2.3)).g.sub(0.5).mul(0.6);
-  return smoothstep(float(1).add(wob), float(0.45).add(wob), length(positionGeometry.xz)).mul(slotAlpha);
+  // Em repouso o véu fica ralo (`SLOT_REST_VEIL`) e só volta ao corpo de antes perto do fantasma.
+  const body = mix(float(1), slotNear().mul(1 - SLOT_REST_VEIL).add(SLOT_REST_VEIL), slotRest);
+  return smoothstep(float(1).add(wob), float(0.45).add(wob), length(positionGeometry.xz)).mul(slotAlpha).mul(body);
+};
+/**
+ * Casas vazias em repouso (visual, rodada 2, item 1.2). A laje cheia era o elemento mais claro da tela à noite e sobre o papel:
+ * disputava com a ilha. Em repouso cada casa vazia é só um contorno fino e um resto de preenchimento; a laje cheia aparece em
+ * volta do fantasma (`slotFocus`: x, z e força de 0 a 1, que o World anima), onde quem joga está olhando.
+ * `slotRest` = 0 volta à laje cheia de sempre (`?lajes=base`).
+ */
+export const slotFocus = uniform(new THREE.Vector3());
+export const slotRest = uniform(1);
+/** Quanto do preenchimento fica em repouso (hexágono) e quanto do véu (mancha do encaixe fluido). */
+const SLOT_REST_FILL = 0.22;
+const SLOT_REST_VEIL = 0.4;
+/** Largura do contorno em fração do apótema e quanto ele pesa a mais que o preenchimento de antes (teto 1 de opacidade). */
+const SLOT_LINE_W = 0.06;
+const SLOT_LINE_GAIN = 1.25;
+/** Piso de opacidade do contorno: na areia à noite a laje é quase transparente e o fio sumia junto. */
+const SLOT_LINE_MIN = 0.3;
+/** Raios (em unidades do mundo) em que a laje cheia começa a sumir e some em volta do fantasma: a casa do fantasma e as vizinhas ficam cheias. */
+const SLOT_NEAR_IN = 2.3;
+const SLOT_NEAR_OUT = 4.6;
+const slotNear = (): N => float(1).sub(smoothstep(SLOT_NEAR_IN, SLOT_NEAR_OUT, length(positionWorld.xz.sub(slotFocus.xy)))).mul(slotFocus.z);
+/** Opacidade da casa vazia em hexágono (raio 0,9, vértice no +x): contorno pela distância à borda, preenchimento pelo fantasma. */
+export const slotHex = () => {
+  const p = abs(positionGeometry.xz);
+  // 0 no meio, 1 na borda do hexágono.
+  const d = max(p.y, p.x.mul(0.8660254).add(p.y.mul(0.5))).div(0.9 * 0.8660254);
+  const line = smoothstep(1 - SLOT_LINE_W - 0.03, 1 - SLOT_LINE_W, d);
+  const fill = slotNear().mul(1 - SLOT_REST_FILL).add(SLOT_REST_FILL);
+  const rest = max(slotAlpha.mul(fill), line.mul(slotAlpha.mul(SLOT_LINE_GAIN).max(SLOT_LINE_MIN))).min(1);
+  return mix(slotAlpha, rest, slotRest);
 };
 /** Pinceladas (noise.ts): traços longos, toques curtos e manchas de tom. */
 export const brushTex = makeBrushTexture();
@@ -601,11 +633,14 @@ function decoMaterial(o: DecoOpts) {
   return m;
 }
 
-export type MatKey = 'deco' | 'relief' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'ice' | 'crystal' | 'glass' | 'fire';
+export type MatKey = 'deco' | 'prop' | 'relief' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'ice' | 'crystal' | 'glass' | 'fire';
 
 export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
   return {
     deco: decoMaterial({ shingles: true, grounded: true, paint: 'wall', rimSun: 0.3 }),
+    // Enfeites parados numa malha só por região (`propLayer.ts`): os vértices já vêm no lugar, então nada aqui pode ler a altura
+    // do vértice no kit (`grounded`); a oclusão do pé é escrita na cor do vértice.
+    prop: decoMaterial({ shingles: true, paint: 'wall', rimSun: 0.3 }),
     // Serra (faces planas) e morro (normais suaves): sem as fileiras de telha do `deco`, que listrariam a rocha.
     relief: decoMaterial({ paint: 'wall', rimSun: 0.3, rock: true }),
     reliefSoft: decoMaterial({ smooth: true, paint: 'wall', rimSun: 0.3 }),
@@ -1256,6 +1291,9 @@ export const footShade = (d: N): N => {
 /** Cor da laje das casas vazias: a do material com a sombra de contato no ponto, lida do mapa do mar (sem malha nem passe novo). */
 export const slotFoot = (): N => materialColor.mul(footShade(texture(seaMap.texture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(SEA_DMAX)));
 
+/** Antisserrilhado do brilho do mar: quanto da variação da normal no pixel vira rugosidade (ao quadrado) e o teto dessa soma. */
+const SEA_GLINT_K = 12;
+const SEA_GLINT_MAX = 0.14;
 /**
  * Terra incógnita: o vazio é um mapa antigo de pergaminho. Perto do tabuleiro (até o raio
  * explorado R), papel com grão e fibras e a grade hexagonal a nanquim, tremida como feita à
@@ -1284,6 +1322,8 @@ export function makeVoidMaterial() {
     /** Terra que aparece em manchas na chapada. */
     earthCol: uniform(new THREE.Color('#a5603a')),
     sky: uniform(new THREE.Color('#9cc8ee')),
+    /** 1 = o brilho do sol no mar com teto pela variação da normal no pixel (padrão); 0 = como antes (`?brilho=base`). */
+    glint: uniform(1),
   };
   // Parte iluminada (recebe a sombra do tabuleiro e a oclusão) e parte emissiva (a cor
   // do tema se mantém igual ao fundo e à névoa, que não são iluminados).
@@ -1344,7 +1384,14 @@ export function makeVoidMaterial() {
   const slope = wave.mul(0.5).add(big.rg.sub(0.5).mul(0.35)).mul(u.sea).mul(float(1).sub(far.mul(0.6)));
   const nW = vec3(normalWorld.x.sub(slope.x), normalWorld.y, normalWorld.z.sub(slope.y)).normalize();
   m.normalNode = cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize();
-  m.roughnessNode = mix(float(1), mix(float(0.16), float(0.6), far), u.sea);
+  // Brilho do sol com teto (visual, rodada 2, item 1.4): com a câmera longe as ondas ficam menores que o pixel, a normal muda de um
+  // pixel para o outro e o reflexo do sol vira um granulado que toma meio mar (Inverno de dia). A variação da normal dentro do pixel
+  // entra na rugosidade (antisserrilhado de brilho: o reflexo se espalha e baixa em vez de piscar); de perto a normal quase não
+  // varia de um pixel para o outro e o brilho fica como era.
+  const nDx = dFdx(nW), nDy = dFdy(nW);
+  const spread = dot(nDx, nDx).add(dot(nDy, nDy)).mul(SEA_GLINT_K).min(SEA_GLINT_MAX).mul(u.glint);
+  const seaRough = mix(float(0.16), float(0.6), far);
+  m.roughnessNode = mix(float(1), seaRough.mul(seaRough).add(spread).sqrt().min(1), u.sea);
 
   const seaLook = Fn(() => {
     const wobble = big.b.sub(0.5).mul(0.2).add(wA.b.sub(0.5).mul(0.08));

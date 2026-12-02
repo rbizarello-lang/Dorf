@@ -18,6 +18,26 @@ Os cinco achados, em ordem de valor:
 
 **O que decidir primeiro:** o PR #141 (relevo suave) entrou na `main` em 30/11 (`181b214`). Falta revisar os três em rascunho: #143 (D56), #144 (D57) e #146 (este plano e a nitidez). Quase todo o resto do plano parte deles.
 
+## Diretriz de 01/12: detalhes vivos primeiro
+
+O Roger pediu, em 01/12, que os detalhes sejam privilegiados: enfeites e movimento de pessoas, barcos, trens e animais enriquecem a experiência. Isso muda a ordem do plano. Depois da onda 1 (imagem limpa), a **onda V** abaixo passa na frente das ondas 3 a 5, e cada onda seguinte só fecha com um detalhe vivo junto.
+
+O que o jogo já tem (`life.ts`): barcos, carroças e trens nas rotas, animais de pasto e a fauna do tema, cardumes, pescadores no cais, pássaros, moinhos, trabalhadores nas construções e carregadores nas estradas. O que falta é gente e enfeite **dentro da vila** e no campo, e mais movimento à vista no zoom de jogo.
+
+| # | O quê | Por quê | Esforço |
+| --- | --- | --- | --- |
+| V.1 | Gente na vila: moradores que andam pelas ruas da própria peça, entre as casas, o poço e a pracinha | Hoje a vila só tem fumaça e janela acesa; ninguém mora nela | médio |
+| V.2 | Enfeites de vila por tema: varal, bancas, barris, lenha, canteiro e cerca de quintal | A vila plana do relevo suave ficou vazia; junta com o item 3.1 | médio |
+| V.3 | Mais movimento à vista: medir quantos barcos, carroças e trens aparecem com 45 peças no zoom de jogo e subir o piso | Rota curta quase nunca tem veículo | baixo |
+| V.4 | Campo e pasto vivos: lavrador e espantalho na lavoura, rebanho que pasta junto, pastor | A lavoura e o prado são os terrenos mais parados | médio |
+| V.5 | Beira d'água: lavadeiras, patos e garças na margem, roda-d'água girando | O rio é onde o olho já vai | baixo a médio |
+
+**Estado em 01/12:** V.2, V.3, V.4 e a lavadeira e as aves do V.5 estão feitos ([relatório da onda V](ONDA-V.md), mecanismo `Theme.details`). O V.1 e os barcos estão com a thread da onda 2 (PR #151). Faltam a cerca de quintal, a roda-d'água girando e os `details` da Holanda (o tema está com o Astra).
+
+**Segunda rodada da onda V (01/12):** o Roger aprovou o caminho e pediu "o triplo ou mais em elementos, que vão aparecendo e deixando o cenário mais complexo conforme o mapa cresce". Feito: cada peça tem uma camada de 0 a 3 pela vizinhança ocupada, e cada camada acrescenta detalhes (de 10 para até 32 tipos por tema; de 2 para 16 a 19 detalhes por peça entre a fronteira e o miolo), com os enfeites parados numa malha só por região. A cerca de quintal entrou. [Relatório](ONDA-V2.md).
+
+Regras para o detalhe não virar ruído: cada um em pool instanciado (um draw call por kit, onde aparece), de perto inteiro e de longe só o movimento ou nada (a mesma faixa de distância das plantas finas), cores do tema, e o orçamento de sempre (no máximo cerca de 10% de triângulos e draw calls a mais, medido com 300 peças). Tudo pelo `dt` do mundo, para sair igual na foto e no vídeo.
+
 ## Diagnóstico
 
 ### 1. Nitidez: a Alta perde para a Média
@@ -109,12 +129,14 @@ A ordem é valor visual por esforço, respeitando o que depende de quê. Nenhum 
 
 ### Onda 1: imagem limpa (esforço baixo)
 
-| # | O quê | Por quê | Esforço | Depende de |
-| --- | --- | --- | --- | --- |
-| 1.1 | Nitidez da Alta e do Ultra: RCAS de 0,4 para 0,15 e desfoque de miniatura contido nas duas metades | Ilha 26% mais nítida; o alto da ilha 2,4 vezes | feito nesta rodada | nada |
-| 1.2 | Lajes das casas vazias em repouso só com contorno fino; o preenchimento aparece perto do ponteiro | À noite e no papel ainda são o elemento mais claro da tela | baixo | 0.3 |
-| 1.3 | Nuvens do amanhecer e do entardecer: metade da cobertura e nenhuma sobre a ilha | As duas horas mais fracas do jogo | baixo | nada |
-| 1.4 | Brilho do sol no mar com teto por distância | Granulado em meio mar no Inverno | baixo | 0.4 |
+| # | O quê | Por quê | Estado |
+| --- | --- | --- | --- |
+| 1.1 | Nitidez da Alta e do Ultra: RCAS de 0,4 para 0,15 e desfoque de miniatura contido nas duas metades | Ilha 26% mais nítida; o alto da ilha 2,4 vezes | na `main` desde 01/12 (`bf016ae`) |
+| 1.2 | Lajes das casas vazias em repouso só com contorno fino; o preenchimento aparece em volta do fantasma | À noite e no papel eram o elemento mais claro da tela | feito, PR da onda 1 (`?lajes=base` volta) |
+| 1.3 | Névoa rasteira do amanhecer e do entardecer em bancos soltos e quase nada sobre a ilha | As duas horas mais fracas do jogo. O que cobria o mar era a névoa rasteira, não as nuvens | feito, PR da onda 1 (`?nevoa=base` volta) |
+| 1.4 | Brilho do sol no mar com teto pela variação da normal no pixel | Granulado em meio mar no Inverno | feito, PR da onda 1 (`?brilho=base` volta); falta conferir numa GPU de verdade |
+
+Medidas e pranchas da onda 1 em [ONDA-1.md](ONDA-1.md).
 
 ### Onda 2: cada terreno lê como massa
 
