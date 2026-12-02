@@ -655,6 +655,12 @@ export interface Theme {
      * cor da névoa do pé da queda (padrão: a da espuma). Tudo opcional.
      */
     fall?: { tint?: string; foam?: string; mist?: string };
+    /**
+     * Ondulado do relevo suave (D60): altura do alto das colinas largas que a semente espalha pelo tabuleiro (`swellAt` em
+     * `core/relief.ts`), com planícies entre elas. Omitido: 0 nos temas com `levels` (os platôs já fazem as colinas) e
+     * `SWELL_DEFAULT` (`world.ts`) nos outros. Só aparência.
+     */
+    swell?: number;
   };
   /** Quanto da neve de inverno cobre as parcelas de plantação (1 = tudo, o padrão; 0 = nada). O lago congelado usa um valor baixo: o gelo azul não some sob a neve. */
   fieldSnow?: number;

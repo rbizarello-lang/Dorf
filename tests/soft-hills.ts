@@ -12,7 +12,7 @@ import { Game } from '../src/core/game';
 import { corner, DIRS, edgeMid, hexToWorld, opposite } from '../src/core/hex';
 import { hillHeight, hillSignature, softHill, SOFT_LEVEL, SOFT_LOGIC, SOFT_MASS, type HillProfile } from '../src/core/hills';
 import { modeById, modeRules, type ModeId } from '../src/core/modes';
-import { levelAt } from '../src/core/relief';
+import { levelAt, swellAt } from '../src/core/relief';
 import { mulberry32 } from '../src/core/rng';
 import { isStrict, T } from '../src/core/tiles';
 import { HillSurface } from '../src/render/hillSurface';
@@ -23,6 +23,7 @@ let failed = 0;
 const check = (ok: boolean, msg: string) => {
   if (!ok && failed++ < 30) console.error('FALHOU (relevo suave):', msg);
 };
+let swollen = 0;
 let games = 0, seamPts = 0, cornerPts = 0, mids = 0, plains = 0, orders = 0, nodes = 0, maxH = 0;
 
 /** Ponto local (orientação de origem) de uma peça a partir de um ponto do mundo. */
@@ -52,16 +53,21 @@ for (let seed = 1; seed <= N && failed < 30; seed++) {
     // Os platôs da semente só valem fora do Relevo e da Terra (lá a altura é da peça).
     const maxLevel = rules.relief ? 0 : theme.relief?.levels ?? 0;
     const levelOf = maxLevel ? (q: number, r: number) => levelAt(seed * 977, q, r, maxLevel) : undefined;
-    const prof = (bd: Board, p: Placed) => softHill(bd, p.def, p, levelOf);
+    // Ondulado (D60): nos temas sem platô, colinas largas da semente; o rio e a via da peça o abaixam (metade por borda de 6).
+    const swellAmp = theme.relief?.swell ?? (theme.relief?.levels ? 0 : 0.45);
+    const swellOf = swellAmp ? (q: number, r: number) => swellAmp * swellAt(seed * 977, q, r) : undefined;
+    const swellH = (p: Placed) => (swellOf ? swellOf(p.q, p.r) * (1 - (0.5 * p.edges.filter(isStrict).length) / 6) : 0);
+    const prof = (bd: Board, p: Placed) => softHill(bd, p.def, p, levelOf, SOFT_LEVEL, swellOf);
     const profiles = new Map<number, HillProfile>();
     for (const p of b.list) profiles.set(p.key, prof(b, p));
+    for (const p of b.list) if (swellH(p) > 0.05) swollen++;
     // Cota no MUNDO: a local mais o levantamento do platô da própria peça (a peça continua levantada; o perfil sai em cota local).
     const lift = (p: Placed) => (levelOf ? SOFT_LEVEL * levelOf(p.q, p.r) : 0);
     const H = (p: Placed, x: number, z: number) => hillHeight(profiles.get(p.key)!, ...toLocal(p, x, z)) + lift(p);
     // Oráculo da altura de uma borda de mundo `w` da peça (refeito aqui): nível da casa, média da peça, terreno da borda, nível lógico.
     const edgeH = (p: Placed, w: number) => {
       const mean = p.edges.reduce((s, t) => s + SOFT_MASS[t], 0) / 6;
-      return SOFT_LEVEL * (levelOf ? levelOf(p.q, p.r) : 0) + mean / 2 + SOFT_MASS[p.edges[w]] / 2 + (rules.relief ? SOFT_LOGIC * (p.heights?.[w] ?? 0) : 0);
+      return SOFT_LEVEL * (levelOf ? levelOf(p.q, p.r) : 0) + swellH(p) + mean / 2 + SOFT_MASS[p.edges[w]] / 2 + (rules.relief ? SOFT_LOGIC * (p.heights?.[w] ?? 0) : 0);
     };
     for (const p of b.list) {
       for (let w = 0; w < 6; w++) {
@@ -111,7 +117,7 @@ for (let seed = 1; seed <= N && failed < 30; seed++) {
         }
       }
       // 3. planície: só prado e cultivo, as 6 vizinhas postas e também só prado e cultivo, e todas no mesmo nível
-      const plain = (t: Placed | undefined) => !!t && t.edges.every((e) => e === T.Grass || e === T.Field) && (!levelOf || levelOf(t.q, t.r) === levelOf(p.q, p.r)) && (!rules.relief || t.heights!.every((v) => v === 0));
+      const plain = (t: Placed | undefined) => !!t && t.edges.every((e) => e === T.Grass || e === T.Field) && (!levelOf || levelOf(t.q, t.r) === levelOf(p.q, p.r)) && swellH(t) === swellH(p) && (!rules.relief || t.heights!.every((v) => v === 0));
       if (plain(p) && DIRS.every(([dq, dr]) => plain(b.get(p.q + dq, p.r + dr)))) {
         const h0 = H(p, ...toWorld(p, 0, 0));
         let flat = true;
@@ -171,4 +177,5 @@ if (failed) {
   console.error(`relevo suave: ${failed} falhas`);
   process.exit(1);
 }
-console.log(`relevo suave ok: ${games} partidas, ${seamPts} amostras de emenda, ${cornerPts} cantos, ${mids} meios de borda, ${nodes} nós da malha, ${plains} planícies, ${orders} ordens; altura máx ${maxH.toFixed(3)}`);
+check(swollen > 100, `ondulado quase sem peças (${swollen})`);
+console.log(`relevo suave ok: ${games} partidas, ${seamPts} amostras de emenda, ${cornerPts} cantos, ${mids} meios de borda, ${nodes} nós da malha, ${plains} planícies, ${swollen} peças no ondulado, ${orders} ordens; altura máx ${maxH.toFixed(3)}`);

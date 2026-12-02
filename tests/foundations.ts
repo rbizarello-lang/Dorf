@@ -12,6 +12,7 @@ import { Game } from '../src/core/game';
 import { boardHill, handHill, logicLevels, softHill } from '../src/core/hills';
 import { modeById, modeRules, type ModeId } from '../src/core/modes';
 import { mulberry32 } from '../src/core/rng';
+import { swellAt } from '../src/core/relief';
 import { BODY } from '../src/render/lib';
 import { GROW } from '../src/render/livingBuild';
 import { buildTile, DRAPE_RING, DRAPE_STEP, FOOT_HALF } from '../src/render/tileBuilder';
@@ -42,10 +43,12 @@ for (let seed = 1; seed <= N; seed++) {
         g.rot = m.rot;
         if (!g.place(m.q, m.r)) break;
       }
+      // Ondulado do relevo suave (D60) no alto das colinas, para as casas também assentarem em encosta larga.
+      const swellOf = (q: number, r: number) => 0.45 * swellAt(seed, q, r);
       // As duas Encostas: a de antes (`?relevo=base`) e o relevo suave (D59, o padrão).
       for (const p of g.board.list) for (const soft of [false, true]) {
         const hand = soft ? softHill(g.board, p.def) : handHill(p.def, logicLevels(g.board, p.def));
-        const hill = soft ? softHill(g.board, p.def, p) : boardHill(g.board, p.q, p.r, p.def, p.rot);
+        const hill = soft ? softHill(g.board, p.def, p, undefined, 0.3, swellOf) : boardHill(g.board, p.q, p.r, p.def, p.rot);
         const tile = buildTile(p.def.edges, p.def.seed, theme, { detail: 0.65, hill, hand, houses: [] });
         const surface = tile.hill!;
         // O bloco de pedra de qualquer casa da peça: todos os vértices do triângulo dentro do retângulo da fundação e sobre a borda dele.

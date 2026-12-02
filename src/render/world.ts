@@ -12,7 +12,7 @@ import { NO_STAGES, livingStages, previewStages, stageSig, type StageMap, type S
 import { settledTier, tierReach } from '../core/settled';
 import { PropLayer, type PropItem } from './propLayer';
 import { developBuild } from './livingBuild';
-import { levelAt, tileProfile, worldHeights } from '../core/relief';
+import { levelAt, swellAt, tileProfile, worldHeights } from '../core/relief';
 import { seasonAt } from '../core/seasons';
 import type { SiteKind } from '../core/sites';
 import type { SynHit, SynKind } from '../core/synergy';
@@ -83,6 +83,8 @@ const ZENITH_TINT = new THREE.Color(0.86, 0.93, 1.08);
 // Ultra e Cinema passam de 1: mais árvores, capim e plantações de perto (alvo: GPUs acima da atual).
 /** Encostas: tempo (ms) que a `tick` gasta por quadro refazendo as vizinhas de uma jogada (sempre ao menos uma peça). */
 const HILL_BUDGET_MS = 5;
+/** Altura do alto das colinas do ondulado (D60) nos temas sem platô e sem `relief.swell`. */
+const SWELL_DEFAULT = 0.45;
 const DETAIL: Record<Quality, number> = { cinema: 1.6, ultra: 1.35, high: 1, medium: 0.65, low: 0.4 };
 /** Detalhes vivos: a camada mais alta que cada nível desenha (a Baixa e a Média ficam com menos coisa miúda). */
 const TIER_CAP: Record<Quality, number> = { cinema: 3, ultra: 3, high: 3, medium: 2, low: 1 };
@@ -1773,6 +1775,18 @@ export class World {
    */
   reliefSoft = true;
 
+  /**
+   * Ondulado do relevo suave (D60, `Theme.relief.swell`): nos temas sem platô o campo era só planície e o morro da mata (a Holanda
+   * ficava chata). Função só da semente e da casa, como o nível; desligado com `?levels=0`.
+   */
+  private get swellOf(): ((q: number, r: number) => number) | undefined {
+    const rel = this.theme?.relief;
+    const amp = rel?.swell ?? (rel?.levels ? 0 : SWELL_DEFAULT);
+    if (!amp || !this.levelsEnabled) return undefined;
+    const seed = this.reliefSeed;
+    return (q, r) => amp * swellAt(seed, q, r);
+  }
+
   /** Altura do chão da casa (q, r) no mundo. */
   heightOf(q: number, r: number): number {
     return this.reliefMax && !this.flatDraw ? this.levelOf(q, r) * LEVEL_STEP : 0;
@@ -1926,7 +1940,7 @@ export class World {
     if (!this.hillsOn || !board) return {};
     const seedLevel = this.reliefMax && !this.pieceRelief ? (q: number, r: number) => this.levelOf(q, r, board) : undefined;
     const hand = this.reliefSoft ? softHill(board, def) : handHill(def, logicLevels(board, def));
-    const hill = !at ? hand : this.reliefSoft ? softHill(board, def, at, seedLevel, LEVEL_STEP) : boardHill(board, at.q, at.r, def, at.rot, seedLevel);
+    const hill = !at ? hand : this.reliefSoft ? softHill(board, def, at, seedLevel, LEVEL_STEP, this.swellOf) : boardHill(board, at.q, at.r, def, at.rot, seedLevel);
     const ascent = at ? this.ascentFor(def, at, board) : undefined;
     const nbw = at && this.reliefSoft ? this.nbWaterFor(at, board) : undefined;
     const nbWater = nbw?.list.length ? nbw.list : undefined, nbSig = nbw?.sig;
