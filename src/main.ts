@@ -3236,6 +3236,19 @@ function start(data: unknown) {
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return { x: f.x, z: f.z, drop: f.drop, w: f.w };
 };
+// Centraliza de frente no i-ésimo moinho de vento (as pás) e devolve o ângulo das pás num quarto de volta, a velocidade e se está na
+// festa dos moinhos (segredo da Tulipomania: param em ~78,5°, a posição de alegria).
+(window as unknown as { __mill: (i?: number, zoom?: number) => unknown }).__mill = (i = 0, zoom) => {
+  const m = world.life.millPos(Number(i) || 0);
+  if (!m) return null;
+  if (zoom) {
+    world.rig.goal.set(m.x, 0, m.z);
+    world.rig.target.set(m.x, 0, m.z);
+    world.rig.yaw = world.rig.goalYaw = Math.atan2(m.fx, m.fz) + 0.35;
+    world.rig.dist = world.rig.goalDist = zoom;
+  }
+  return m;
+};
 // Centraliza a câmera na casa (q, r).
 // `dx`, `dz` deslocam o alvo dentro da casa (em unidades do mundo) e `yaw` gira a câmera: capturas de um canto ou de uma borda.
 (window as unknown as { __goto: (q: number, r: number, zoom?: number, dx?: number, dz?: number, yaw?: number) => void }).__goto = (q, r, zoom, dx = 0, dz = 0, yaw) => {

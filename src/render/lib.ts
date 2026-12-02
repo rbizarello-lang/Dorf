@@ -11,7 +11,7 @@ import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, j
 import { makeFoamMaterial } from './fx';
 import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
 import type { EggKit } from '../core/eggs';
-import { brickGateParts, bulbParts, cheeseParts, dikeBoyParts, drawbridgeParts, duckParts, dutchGableParts, poplarParts, tjalkParts, windmillParts } from './kits/holanda';
+import { brickGateParts, bulbParts, cheeseParts, dikeBoyParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
@@ -853,11 +853,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
       return kit(parts);
     }
     case 'tulip':
-      return kit([
-        { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.05, 0]), color: G },
-        ...green(tuft(2, 0.03, 0.006, 0.01, 0.5, 0, 13)),
-        { geo: oct(0.013).scale(1, 1.4, 1).translate(0, 0.056, 0), color: '#fff', tint: 1 },
-      ]);
+      return kit(tulipParts());
     case 'lavender':
       return kit([
         ...green(tuft(2, 0.025, 0.006, 0.012, 0.5, 0, 17)),
@@ -1645,6 +1641,8 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
         { geo: box(0.05, 0.004, 0.012, 0.022, 0.02).rotateZ(0.5), color: '#4f8a3a' },
         { geo: box(0.05, 0.004, 0.012, -0.022, 0.016).rotateZ(-0.5), color: '#4f8a3a' },
       ]);
+    case 'tulipa-dourada':
+      return kit(goldenTulipParts());
     case 'queijo':
       return kit(cheeseParts());
     case 'menino-dique':
@@ -2654,6 +2652,7 @@ export class Lib {
     gatesOf(theme).forEach((g, i) => set(`gate:${i}`, gateGeometry(g.style, g.colors)));
     if (theme.bridge) set('bridge', bridgeGeometry(theme.bridge.style, theme.bridge.colors));
     for (const c of theme.crops) if (!this.geos.has(`crop:${c.style}`)) set(`crop:${c.style}`, cropGeometry(c.style));
+    if (theme.tulipFields) set('crop:tulip-shoot', kit(tulipParts(true)));
     // Lago congelado: o pesqueiro (tenda, varal e buraco) que cada parcela de gelo pode ganhar.
     if (theme.crops.some((c) => c.style === 'icefield')) set('icecamp', inv.iceCampGeometry(PRIMS));
     const sp = specialsFor(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);

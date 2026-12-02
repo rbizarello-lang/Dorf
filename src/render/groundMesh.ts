@@ -14,6 +14,8 @@ export interface GroundSoup {
   pos: Float32Array;
   col: Float32Array;
   splat: Float32Array;
+  /** Floração das tulipas (`Theme.tulipFields`), 0 a 3, no alfa da cor (livre: o chão é opaco). Sem ela o alfa vai cheio. */
+  tulipStage?: number;
 }
 
 /** Resultado de `weldGround`. Os vetores são de rascunho, reaproveitados: valem só até a chamada seguinte. */
@@ -94,21 +96,25 @@ const q16 = (v: number) => {
   return v > 1 ? Q : 0;
 };
 
-/** Grava em `col` e `spl` (RGBA e 4 pesos em 16 bits, a partir do vértice `at`) a cor e os pesos dos vértices únicos de `w`. O alfa vai cheio. */
+/** Grava em `col` e `spl` (RGBA e 4 pesos em 16 bits, a partir do vértice `at`) a cor e os pesos dos vértices únicos de `w`. O alfa leva a floração (`tulipStage` ÷ 3; cheio sem ela). */
 export function packGround(b: GroundSoup, w: Weld, col: Uint16Array, spl: Uint16Array, at: number) {
   const k4 = 1 / GROUND_COLOR_RANGE;
+  const alpha = tulipAlpha(b.tulipStage);
   for (let k = 0; k < w.unique; k++) {
     const i = w.first[k], o = (at + k) * 4;
     col[o] = q16(b.col[i * 3] * k4);
     col[o + 1] = q16(b.col[i * 3 + 1] * k4);
     col[o + 2] = q16(b.col[i * 3 + 2] * k4);
-    col[o + 3] = Q;
+    col[o + 3] = alpha;
     spl[o] = q16(b.splat[i * 4]);
     spl[o + 1] = q16(b.splat[i * 4 + 1]);
     spl[o + 2] = q16(b.splat[i * 4 + 2]);
     spl[o + 3] = q16(b.splat[i * 4 + 3]);
   }
 }
+
+/** O alfa da cor do chão para a floração das tulipas (0 a 3), em 16 bits. */
+export const tulipAlpha = (stage?: number) => (stage === undefined ? Q : Math.round((Math.max(0, Math.min(3, stage)) / 3) * Q));
 
 /** Atributo de cor ou de pesos do chão: 4 componentes de 16 bits normalizados (no WebGPU, `unorm16x4`, sem cópia de ajuste). */
 export const groundAttr16 = (a: Uint16Array) => new THREE.BufferAttribute(a, 4, true);
