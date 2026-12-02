@@ -51,7 +51,7 @@ Entrepostos e Terra contínua ficam sem a produção (`synergyTilesEvery: 0`): c
 
 - R6, a ordem do "Onde encaixa" por pontos + peças: a etiqueta do fantasma já mostra as peças desde o PR #147. A ordem mexe em `rankMoves`, que o PR #145 (otimização) reescreve em fatias; fica para depois dele, na frente de jogabilidade.
 - R9, a peça que sobra no Entrepostos: é do Astra.
-- R11 (comemoração do perfeito por vizinhas), R12 (placar da IA na mesma semente) e R13 (tirar modos de "Mais modos"): não mudam o replay e podem entrar a qualquer hora.
+- R11 (comemoração do perfeito por vizinhas) e R12 (placar da IA na mesma semente): não mudam o replay e podem entrar a qualquer hora. A R13 (tirar modos de "Mais modos") entrou em 02/12/2026, com o ok do Roger.
 - Guanabara e Chamonix seguem com as regras padrão.
 
 ## Como foi medido

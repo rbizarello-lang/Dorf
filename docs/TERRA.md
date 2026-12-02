@@ -1,6 +1,6 @@
 # Terra contínua: a regra (modo `terra`)
 
-Modo "Terra contínua" (em "Mais modos", em teste): o Relevo (altura por peça, encostas, saias, costa redonda, fluido, águas que descem, nascentes escondidas) com a pontuação abaixo. A regra foi calibrada na bancada (`tests/bench/rules/terra.ts`, `npm run bench -- terra 100`) e levada ao núcleo em `src/core/terra.ts` + `Board`. O jogo e a bancada dão os mesmos pontos, jogada a jogada (`npm run terra:bancada`).
+Modo "Terra contínua" (na lista principal desde a R13, 02/12/2026): o Relevo (altura por peça, encostas, saias, costa redonda, fluido, águas que descem, nascentes escondidas) com a pontuação abaixo. A regra foi calibrada na bancada (`tests/bench/rules/terra.ts`, `npm run bench -- terra 100`) e levada ao núcleo em `src/core/terra.ts` + `Board`. O jogo e a bancada dão os mesmos pontos, jogada a jogada (`npm run terra:bancada`).
 
 ## A regra em uma frase
 
