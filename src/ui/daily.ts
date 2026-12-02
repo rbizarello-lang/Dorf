@@ -55,7 +55,7 @@ export function dayStreak(log: DailyLog, today: number): number {
   return n;
 }
 
-export interface CalDay { seed: number; d: number; m: number; score: number | null; today: boolean }
+interface CalDay { seed: number; d: number; m: number; score: number | null; today: boolean }
 
 /** Os últimos `n` dias, do mais antigo para hoje. */
 export function dailyCalendar(log: DailyLog, today: number, n = 14): CalDay[] {

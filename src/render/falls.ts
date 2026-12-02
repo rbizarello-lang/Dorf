@@ -24,7 +24,7 @@ export function foamGeometry(pos: ArrayLike<number>, dat: ArrayLike<number>) {
 }
 
 /** Uma queda assentada, no mundo: o lábio, a saída (direção para fora da peça alta), a meia-largura e a altura da queda. */
-export interface FallSpot {
+interface FallSpot {
   /** Meio do lábio (x, z) e a altura da água ali. */
   x: number;
   y: number;

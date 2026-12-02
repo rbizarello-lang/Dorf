@@ -4,7 +4,7 @@
 import { hexToWorld } from '../core/hex';
 import type { Pose } from './path';
 
-export interface FilmPlan {
+interface FilmPlan {
   /** Instante (segundos) em que cada jogada cai, na ordem das jogadas. */
   placeAt: number[];
   duration: number;

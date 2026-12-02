@@ -17,14 +17,14 @@ export const HOUSE_COLORS = {
   ardosia: { name: 'Ardósia', hex: '#4f5a66' },
   cobre: { name: 'Cobre', hex: '#b8612e' },
 } as const;
-export type HouseColor = keyof typeof HOUSE_COLORS;
+type HouseColor = keyof typeof HOUSE_COLORS;
 
 export const METALS = { ouro: '#d9b44a', prata: '#e8e4da' } as const;
 export const ORDINARIES = { faixa: 'Faixa', pala: 'Pala', banda: 'Banda', asna: 'Asna', cruz: 'Cruz', sautor: 'Sautor' } as const;
 export const CHARGES = { estrela: 'Estrela', roda: 'Roda', trigo: 'Feixe de trigo', arvore: 'Árvore', peixe: 'Peixe', torre: 'Torre' } as const;
 
 /** O móvel é um dos seis da casa ou o emblema de uma paisagem, que o caderno de campo libera (`emblema:<id>`). */
-export type Charge = keyof typeof CHARGES | `emblema:${EmblemId}`;
+type Charge = keyof typeof CHARGES | `emblema:${EmblemId}`;
 
 export interface Banner {
   metal: keyof typeof METALS;
@@ -45,7 +45,7 @@ export function chargeEmblem(charge: string): EmblemId | null {
   return id && Object.hasOwn(EMBLEM_SVG, id) ? (id as EmblemId) : null;
 }
 
-export const DEFAULT_BANNER: Banner = { metal: 'ouro', ordinary: 'asna', charge: 'estrela' };
+const DEFAULT_BANNER: Banner = { metal: 'ouro', ordinary: 'asna', charge: 'estrela' };
 
 /** A cor da casa guardada: uma das oito, ou uma das liberadas pelo caderno (`extra`); o resto vira "cor do tema". */
 export function validHouse(v: unknown, extra: readonly Unlocked[] = []): string | null {

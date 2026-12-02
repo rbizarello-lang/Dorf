@@ -2,7 +2,7 @@
 // arquivo .json e de volta. Módulo isolado, sem dependência do jogo: copie para outros jogos.
 // Só toca nas chaves do localStorage que começam com o prefixo informado.
 
-export interface Backup {
+interface Backup {
   app: string;
   v: number;
   /** Quando foi exportado (ISO 8601). */
@@ -58,10 +58,10 @@ export function safeWrite(get: () => WritableStore, key: string, value: string |
   }
 }
 
-export const BACKUP_VERSION = 1;
+const BACKUP_VERSION = 1;
 /** Tamanho máximo de um valor importado (UTF-16). Uma partida de 1000 jogadas fica bem abaixo. */
 export const MAX_VALUE = 1_000_000;
-export const MAX_KEYS = 200;
+const MAX_KEYS = 200;
 
 /**
  * Pede ao navegador armazenamento persistente (o localStorage não é varrido sob pouco espaço).

@@ -70,7 +70,7 @@ export function loft(rings: V3[][], caps: [boolean, boolean] = [true, true]): TH
  * Anel superelíptico: centro + u·c(θ) + v·s(θ). `p` = 2 é a elipse; maior que isso, o anel fica mais quadrado
  * (4 = almofada, 8 = quase retângulo de cantos redondos).
  */
-export function ring(c: V3, u: V3, v: V3, n: number, p = 2, phase = 0): V3[] {
+function ring(c: V3, u: V3, v: V3, n: number, p = 2, phase = 0): V3[] {
   const out: V3[] = [];
   for (let k = 0; k < n; k++) {
     const t = phase + (k / n) * Math.PI * 2, cs = Math.cos(t), sn = Math.sin(t);

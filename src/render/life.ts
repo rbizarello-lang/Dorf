@@ -238,7 +238,20 @@ interface Villager {
   x: number;
   z: number;
   heading: number;
+  /** O que ele leva: saco nas costas, cesto na cabeça ou nada (cenas da vila, item 8 da rodada 3 do visual). */
+  kit: VillagerKit;
+  /** Parado na praça agora (a pausa do meio do trajeto). */
+  plaza: boolean;
+  /** Com quem conversa (os dois param, viram um para o outro e gesticulam); null = ninguém. */
+  talk: Villager | null;
+  /** Até quando (relógio do mundo) não puxa conversa de novo: quem acabou de conversar segue o caminho. */
+  chatAfter: number;
 }
+
+const VILLAGER_KITS = ['folk:sack', 'folk:walk', 'folk:basket'] as const;
+type VillagerKit = (typeof VILLAGER_KITS)[number];
+/** Dois moradores que se cruzam a menos disto (no plano) param para conversar, com esta chance por encontro. */
+const CHAT_NEAR = 0.075, CHAT_CHANCE = 0.55;
 
 /** Pontos de trabalho do passo dos moradores (sem alocar a cada quadro). */
 const VP0 = { x: 0, z: 0 }, VP1 = { x: 0, z: 0 };
@@ -636,12 +649,32 @@ export class Life {
           speed: 0.045 + Math.random() * 0.015, wait: Math.random() * 2,
           shirt: new THREE.Color(Math.random() < 0.5 ? th.ui.accent : roofs[Math.floor(Math.random() * roofs.length)]),
           x, z, heading: 0,
+          kit: this.villagerKit(), plaza: false, talk: null, chatAfter: 0,
         };
         this.pickExit(v, ve);
         this.villagerRoute(v);
         this.villagers.push(v);
         per.set(t.key, (per.get(t.key) ?? 0) + 1);
       }
+    }
+  }
+
+  /** O que o morador leva: um em três com o saco de sempre, os outros de mãos livres ou com o cesto (só os kits que o tema tem). */
+  private villagerKit(): VillagerKit {
+    const r = Math.random();
+    const k: VillagerKit = r < 0.34 ? 'folk:sack' : r < 0.7 ? 'folk:walk' : 'folk:basket';
+    return this.lib.geo(k) ? k : 'folk:sack';
+  }
+
+  /** Fim da pausa ou da conversa: os dois seguem o caminho e não puxam conversa de novo logo em seguida. */
+  private endChat(v: Villager) {
+    const o = v.talk;
+    v.talk = null;
+    v.plaza = false;
+    v.chatAfter = this.time + 6;
+    if (o && o.talk === v) {
+      o.talk = null;
+      o.chatAfter = this.time + 6;
     }
   }
 
@@ -701,14 +734,23 @@ export class Life {
   private updateVillagers(dt: number) {
     const p0 = VP0, p1 = VP1;
     for (const v of this.villagers) {
-      if (v.wait > 0) v.wait -= dt;
-      else {
+      if (v.wait > 0) {
+        v.wait -= dt;
+        if (v.wait <= 0 && (v.talk || v.plaza)) this.endChat(v);
+      } else {
         const step = (v.speed * dt) / v.len;
         if (v.stopAt > 0 && v.t < v.stopAt && v.t + step >= v.stopAt) {
-          // Na praça: para de 1 a 3 s.
+          // Na praça: para de 1 a 3 s; se outro morador da mesma peça já está parado ali, os dois conversam.
           v.t = v.stopAt;
           v.stopAt = 0;
           v.wait = 1 + Math.random() * 2;
+          v.plaza = true;
+          const o = this.villagers.find((o) => o !== v && o.tile === v.tile && o.plaza && !o.talk && o.wait > 0.4);
+          if (o) {
+            v.talk = o;
+            o.talk = v;
+            v.wait = o.wait = 3 + Math.random() * 3;
+          }
         } else {
           v.t += step;
           let guard = 0;
@@ -730,6 +772,23 @@ export class Life {
       v.x = p0.x;
       v.z = p0.z;
     }
+    // Encontro na rua: dois moradores que se cruzam param e conversam (uma vez por encontro, e não logo depois de outra conversa).
+    const vs = this.villagers;
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i];
+      if (v.talk || v.wait > 0 || v.chatAfter > this.time) continue;
+      for (let j = i + 1; j < vs.length; j++) {
+        const o = vs[j];
+        if (o.talk || o.wait > 0 || o.chatAfter > this.time || o.tile !== v.tile || Math.hypot(o.x - v.x, o.z - v.z) > CHAT_NEAR) continue;
+        if (Math.random() < CHAT_CHANCE) {
+          v.talk = o;
+          o.talk = v;
+          v.wait = o.wait = 2.5 + Math.random() * 3;
+        } else v.chatAfter = o.chatAfter = this.time + 6;
+        break;
+      }
+    }
+    for (const v of vs) if (v.talk) v.heading = Math.atan2(v.talk.z - v.z, v.talk.x - v.x);
   }
 
   private spawn(net: Placed[], boat: boolean, folk = false) {
@@ -938,6 +997,10 @@ export class Life {
     const show = this.folkNear && this.home > 0;
     const pools = { 'folk:axe': this.pools.get('folk:axe'), 'folk:hoe': this.pools.get('folk:hoe'), 'folk:sack': this.pools.get('folk:sack') };
     for (const p of Object.values(pools)) if (p) p.mesh.visible = show;
+    for (const k of ['folk:walk', 'folk:basket']) {
+      const p = this.pools.get(k);
+      if (p) p.mesh.visible = show;
+    }
     if (!show) return;
     const n = { 'folk:axe': 0, 'folk:hoe': 0, 'folk:sack': 0 };
     const s = this.home;
@@ -983,17 +1046,23 @@ export class Life {
         sack.set(n['folk:sack']++, m4, m.shirt);
       }
     }
-    if (sack) {
-      // Moradores da vila: andam pela beira direita da rua, no chão da peça.
-      for (const v of this.villagers) {
-        const side = 0.02;
-        const ox = -Math.sin(v.heading) * side, oz = Math.cos(v.heading) * side;
-        const bob = v.wait > 0 ? 0 : Math.abs(Math.sin(t * 9 + v.speed * 50)) * 0.003;
-        q4.setFromAxisAngle(UP, -v.heading);
-        m4.compose(v3.set(v.x + ox, 0.005 + bob + this.roadLift(v.x + ox, v.z + oz), v.z + oz), q4, s3.setScalar(s));
-        sack.set(n['folk:sack']++, m4, v.shirt);
-      }
+    // Moradores da vila: andam pela beira direita da rua, no chão da peça; os que conversam ficam de frente um para o
+    // outro e gesticulam (o corpo sobe e desce um pouco, fora de fase entre os dois).
+    const vk = { 'folk:sack': sack, 'folk:walk': this.villagers.length ? this.pool('folk:walk') : null, 'folk:basket': this.villagers.length ? this.pool('folk:basket') : null };
+    const vn = { 'folk:sack': 0, 'folk:walk': 0, 'folk:basket': 0 };
+    for (const v of this.villagers) {
+      const p = vk[v.kit] ?? sack;
+      if (!p) continue;
+      const side = v.talk ? 0 : 0.02;
+      const ox = -Math.sin(v.heading) * side, oz = Math.cos(v.heading) * side;
+      const bob = v.wait > 0 ? 0 : Math.abs(Math.sin(t * 9 + v.speed * 50)) * 0.003;
+      q4.setFromAxisAngle(UP, -v.heading);
+      const nod = v.talk ? 1 - 0.05 * Math.max(0, Math.sin(t * 3.1 + v.speed * 90)) : 1;
+      m4.compose(v3.set(v.x + ox, 0.005 + bob + this.roadLift(v.x + ox, v.z + oz), v.z + oz), q4, s3.set(s, s * nod, s));
+      if (p === sack) sack.set(n['folk:sack']++, m4, v.shirt);
+      else p.set(vn[v.kit]++, m4, v.shirt);
     }
+    for (const k of ['folk:walk', 'folk:basket'] as const) vk[k]?.commit(vn[k]);
     for (const [k, c] of Object.entries(n)) pools[k as keyof typeof n]?.commit(c);
   }
 
@@ -1168,7 +1237,8 @@ export class Life {
 
   /** Posição do i-ésimo morador da vila, ou null (capturas: `window.__morador`). */
   villagerPos(i: number): { x: number; z: number } | null {
-    const v = this.villagers[i];
+    // -1 = o primeiro que conversa agora (capturas das cenas da vila).
+    const v = i < 0 ? this.villagers.find((o) => o.talk) : this.villagers[i];
     return v ? { x: v.x, z: v.z } : null;
   }
 
@@ -1558,6 +1628,7 @@ export class Life {
       vehicles: this.movers.filter((m) => !m.boat && !m.folk).length,
       folk: this.folkCount(),
       villagers: this.villagers.length,
+      chats: this.villagers.filter((v) => v.talk).length / 2,
       scout: this.scoutRide ? 1 : 0,
       animals: this.animals.length,
       passages: this.passages.length,

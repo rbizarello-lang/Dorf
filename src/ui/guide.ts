@@ -8,9 +8,9 @@ export const GUIDE_STEPS = 3;
 /** Quanto tempo o cartão de despedida fica na tela, em ms. */
 export const GUIDE_BYE_MS = 9000;
 
-export interface GuideCard { title: string; html: string }
+interface GuideCard { title: string; html: string }
 /** O que realçar na tela em cada passo: o anel na casa sugerida, os botões de girar, a etiqueta do fantasma. */
-export type GuideMark = 'anel' | 'giro' | 'etiqueta' | null;
+type GuideMark = 'anel' | 'giro' | 'etiqueta' | null;
 
 /** A guia só vale para quem nunca a viu nem viu a dica do primeiro lance, fora dos modos de teste. */
 export function guideWanted(stored: string | null, sawFirstTip: boolean, enabled: boolean) {

@@ -11,7 +11,7 @@ interface AccessTread {
   y: number;
 }
 
-export interface VillageAccess {
+interface VillageAccess {
   from: Point;
   along: Point;
   across: Point;

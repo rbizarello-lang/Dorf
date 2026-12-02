@@ -3,7 +3,7 @@
 // nasce com os valores da base e as predefinições só o sobrescrevem. O id é validado contra a lista fixa `MAGRA_IDS` (invariante 12).
 // Só aparência: nada disto toca regra, pontuação, replay nem save.
 
-export interface Magra {
+interface Magra {
   /** Altura de um nível (a base é 0,3, o `LEVEL_STEP` de tileBuilder) e espessura do fundo comum (`TILE_T`, 0,28). */
   levelStep: number;
   tileT: number;
@@ -30,7 +30,7 @@ export interface Magra {
   pile: number;
 }
 
-export const BASE: Magra = {
+const BASE: Magra = {
   levelStep: 0.3, tileT: 0.28, centerW: 1.5, morro: 0.3, swell: 1,
   skirtMax: 1.0, skirtSlope: 0.7, skirtTalus: 1.4, beiral: 1, sand: 1, soil: 0.7, noShadow: false, ghost: false, pile: 1,
 };
@@ -57,7 +57,7 @@ const PRESETS: Record<string, Partial<Magra>> = {
   'x-sombra': { noShadow: true },
 };
 
-export const MAGRA_IDS = ['base', ...Object.keys(PRESETS)] as const;
+const MAGRA_IDS = ['base', ...Object.keys(PRESETS)] as const;
 
 /** A variante recomendada pelo estudo, ligada por padrão só no build de prévia (e só no modo Relevo, ver `setMagra`). */
 const PREVIEW_ID = 'e';
@@ -80,7 +80,7 @@ function pick(): string {
   return id;
 }
 
-export const MAGRA_ID = pick();
+const MAGRA_ID = pick();
 /**
  * Valores vivos: lidos na hora de usar. Nascem como a base (o Clássico e os testes em Node saem idênticos) e só `setMagra(true)`,
  * chamado pelo mundo ao entrar no modo Relevo, aplica a variante escolhida.

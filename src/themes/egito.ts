@@ -50,8 +50,8 @@ export const egito: Theme = {
   treesPerSector: [3, 5],
   houses: [
     // Terraço de adobe com toldo listrado: o corpo de duas camadas, escada externa e sala em cima.
-    { weight: 0.3, body: 'terrace', roof: 'awning', walls: ['#eadbb8', '#e0c898', '#f0e4c4', '#e8d8b4', '#fbf4e0', '#f6eed8'], roofs: ['#8e6e46', '#7e6040', '#7a5a38', '#6f8f7a', '#a8704a', '#6b5a44'], trim: '#2a4b8d', door: '#3a2a1e' },
-    { weight: 0.29, body: 'cube', roof: 'flat', walls: ['#eadbb8', '#e0c898', '#f0e4c4', '#e8d8b4', '#fbf4e0', '#f6eed8'], roofs: ['#8e6e46', '#7e6040', '#7a5a38', '#6f8f7a', '#a8704a', '#6b5a44'], trim: '#2a4b8d' },
+    { weight: 0.3, body: 'terrace', roof: 'awning', walls: ['#eadbb8', '#e0c898', '#f0e4c4', '#e8d8b4', '#fbf4e0', '#f6eed8'], roofs: ['#8e6e46', '#7e6040', '#7a5a38', '#6f8f7a', '#a8704a', '#6b5a44'], trim: '#2a4b8d', trimStyle: 'faixa', door: '#3a2a1e' },
+    { weight: 0.29, body: 'cube', roof: 'flat', walls: ['#eadbb8', '#e0c898', '#f0e4c4', '#e8d8b4', '#fbf4e0', '#f6eed8'], roofs: ['#8e6e46', '#7e6040', '#7a5a38', '#6f8f7a', '#a8704a', '#6b5a44'], trim: '#2a4b8d', trimStyle: 'faixa' },
     { weight: 0.2, body: 'cottage', roof: 'flat', walls: ['#e6d3a8', '#dcc59a', '#efe0bc', '#fff6e0', '#f2e8cc'], roofs: ['#8a6a44', '#7e6040', '#7a5a38', '#a8704a', '#6f8f7a'] },
     { weight: 0.12, body: 'cube', roof: 'dome', walls: ['#e8d6b0', '#dcc596', '#f2e6c8', '#fff4dc'], roofs: ['#f4e8c0', '#6f9ab0', '#e8cc90', '#8a5a3a', '#a8c0b8'] },
     { weight: 0.07, body: 'annex', roof: 'flat', walls: ['#e6d3a8', '#dcc59a', '#efe0bc', '#fff6e0', '#f2e8cc'], roofs: ['#8a6a44', '#7e6040', '#7a5a38', '#a8704a', '#6f8f7a'], minor: true },

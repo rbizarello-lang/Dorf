@@ -30,7 +30,7 @@ const HARD = 1.6;
 const BAN = 60;
 const BAN_MAX = 600;
 
-export type DynResEvent = 'down' | 'up' | 'floor' | null;
+type DynResEvent = 'down' | 'up' | 'floor' | null;
 
 export class DynRes {
   step = 0;

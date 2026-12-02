@@ -4,7 +4,7 @@
 // manual (`tierForGpu` diz o que a placa aguenta, `autoStartTier` limita a Alta). Funções puras
 // (testes em tests/video.ts).
 
-export type StartTier = 'ultra' | 'high' | 'medium' | 'low';
+type StartTier = 'ultra' | 'high' | 'medium' | 'low';
 
 export interface GpuInfo {
   /** WebGPU (`device.adapterInfo`): fabricante e arquitetura, ex.: 'amd' e 'gcn-4'. */

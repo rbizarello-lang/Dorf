@@ -35,7 +35,7 @@ type V = [number, number, number];
 
 /**
  * Tronco de pirâmide aberto (quatro águas) de y = `yB` (base, `wb` × `db`) a y = `yT` (topo, `wt` × `dt`), com as
- * faces para fora. Serve para a aba do telhado colonial.
+ * faces para fora (com `dt` = 0 vira as quatro águas de cumeeira). Serve para o telhado colonial.
  */
 function frustum(wb: number, db: number, yB: number, wt: number, dt: number, yT: number) {
   const pos: number[] = [];
@@ -51,22 +51,29 @@ function frustum(wb: number, db: number, yB: number, wt: number, dt: number, yT:
 }
 
 /**
- * Telhado colonial brasileiro: quatro águas de duas inclinações, com a aba (o beiral mais baixo e aberto, que
- * "arremata" a água e joga a chuva longe da parede caiada) e um friso escuro nas duas frentes (a cachorrada).
- * ~32 triângulos: bem perto do `hip`, mas a silhueta deixa de ser europeia.
+ * Telhado colonial brasileiro (casario de Minas e de Paraty): quatro águas com cumeeira comprida, paralela à rua,
+ * e tacaniças curtas e mais íngremes nas pontas; um contrafeito baixo (o galbo do beiral, um pouco menos inclinado)
+ * e o beiral curto, que passa da parede só o bastante para a cachorrada, o friso escuro nas duas frentes.
+ * Antes a água era uma pirâmide de beiral largo e aba abatida, que lia como telhado oriental.
+ * ~30 triângulos, como o `hip`.
  */
 export function colonialRoof(T: KitTools, w: number, h: number, d: number): { parts: KitPart[]; top: number } {
-  const rh = 0.058; // altura total acima da parede (o hip tem 0,07): telhado baixo e de beiral largo, como no casario de Minas
-  const yMid = h + 0.012;
-  const upper = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1, true).rotateY(Math.PI / 4).scale(w + 0.012, rh - 0.012, d + 0.012).translate(0, yMid + (rh - 0.012) / 2, 0);
-  const skirt = frustum(w + 0.074, d + 0.074, h - 0.005, w + 0.012, d + 0.012, yMid);
+  const o = 0.014; // beiral além da parede (o `hip` usa 0,016)
+  const yE = h - 0.004; // pé do beiral, logo abaixo do topo da parede
+  const yK = h + 0.006; // fim do contrafeito
+  const rh = 0.05; // da linha do contrafeito à cumeeira: ~39° nas águas compridas
+  const wk = w + 0.006, dk = d + 0.006;
+  // Tacaniça: a ponta recua 0,28 da profundidade (as águas compridas recuam 0,5), então a cumeeira fica comprida.
+  const ridge = Math.max(0, wk - dk * 0.56);
+  const kick = frustum(w + o * 2, d + o * 2, yE, wk, dk, yK);
+  const hip = frustum(wk, dk, yK, ridge, 0, yK + rh);
   const parts: KitPart[] = [
-    { geo: upper, color: '#fff', tint: 1, bands: T.roofBands(yMid, h + rh) },
-    { geo: skirt, color: '#fff', tint: 1, bands: T.roofBands(h - 0.007, yMid) },
+    { geo: kick, color: '#fff', tint: 1, bands: T.roofBands(yE - 0.002, yK) },
+    { geo: hip, color: '#fff', tint: 1, bands: T.roofBands(yK, yK + rh) },
   ];
-  // Friso do beiral: tábua escura na ponta da aba, nas duas frentes (não nas empenas).
-  for (const z of [(d + 0.074) / 2, -(d + 0.074) / 2]) parts.push({ geo: T.box(w + 0.074, 0.005, 0.004, 0, h - 0.0095, z), color: '#4a3326' });
-  return { parts, top: h + rh };
+  // Cachorrada: tábua escura na ponta do beiral, nas duas frentes (não nas tacaniças).
+  for (const z of [d / 2 + o, -d / 2 - o]) parts.push({ geo: T.box(w + o * 2, 0.005, 0.004, 0, yE - 0.0055, z), color: '#4a3326' });
+  return { parts, top: yK + rh };
 }
 
 // ---------------------------------------------------------------- fauna e bichos

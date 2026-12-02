@@ -9,7 +9,7 @@ import * as THREE from 'three/webgpu';
 const W = 64;
 const H = 32;
 
-export interface SkyColors {
+interface SkyColors {
   zenith: THREE.Color;
   horizon: THREE.Color;
   ground: THREE.Color;

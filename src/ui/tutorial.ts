@@ -46,23 +46,23 @@ export const TIP_META: Record<TipId, { prio: 1 | 2 | 3; anchor?: TipAnchor }> = 
 };
 
 /** Jogadas entre duas dicas comuns. */
-export const TIP_GAP = 3;
+const TIP_GAP = 3;
 /** Jogadas entre uma dica e uma de perigo (nunca duas na mesma jogada). */
-export const TIP_GAP_URGENT = 1;
+const TIP_GAP_URGENT = 1;
 /** Jogadas que uma dica comum espera na fila antes de desistir. */
-export const TIP_KEEP = 3;
+const TIP_KEEP = 3;
 
 /** `sticky`: a dica fica até a próxima jogada (ou o "Entendi"), sem sumir sozinha. */
 interface Tip { id: TipId; title: string; html: string; sticky: boolean; prio: number; anchor: TipAnchor | null; at: number; resume: boolean }
 
-export interface TipStore {
+interface TipStore {
   get(k: string): string | null;
   set(k: string, v: string | null): void;
 }
 
-export interface TipBox { l: number; t: number; r: number; b: number }
+interface TipBox { l: number; t: number; r: number; b: number }
 /** Onde o cartão da dica fica em relação ao cartão do HUD, e a que distância do canto vai a ponta. */
-export interface TipSpot { x: number; y: number; side: 'left' | 'above' | 'below'; caret: number }
+interface TipSpot { x: number; y: number; side: 'left' | 'above' | 'below'; caret: number }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 

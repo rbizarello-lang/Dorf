@@ -4,7 +4,7 @@
 // as partes (um Blob guarda os quadros sem ocupar a memória do script). Sem dependências e sem
 // DOM: os testes rodam em Node (tests/video.ts).
 
-export interface Mp4Video {
+interface Mp4Video {
   codec: 'avc' | 'vp9';
   width: number;
   height: number;

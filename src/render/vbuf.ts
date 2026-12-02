@@ -6,7 +6,7 @@ import type * as THREE from 'three/webgpu';
  * do jeito que o `RenderObject` do three monta os buffers (instanceMatrix = 1; atributos intercalados do mesmo buffer = 1).
  * O gancho `window.__vbuf()` (`?vbuf`) devolve as malhas com `pior` >= `perto`. Não depende do backend: vale em WebGL2.
  */
-export const VBUF_LIMIT = 8;
+const VBUF_LIMIT = 8;
 
 interface RenderObjectLike {
   object: THREE.Object3D;
@@ -20,7 +20,7 @@ interface ObjectsLike {
   createRenderObject: (...args: unknown[]) => RenderObjectLike;
 }
 
-export interface VbufRow {
+interface VbufRow {
   /** Chave do pool (ou o nome da malha). */
   key: string;
   /** Buffers de vértice distintos que o pipeline usa agora. */

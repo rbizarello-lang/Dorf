@@ -11,7 +11,7 @@ export type Marks = Record<MarkId, number>;
 export const MARK_MIN = 3;
 
 /** Uma marca batida: o valor desta partida e o que valia antes. */
-export interface MarkLine { id: MarkId; value: number; prev: number }
+interface MarkLine { id: MarkId; value: number; prev: number }
 
 const nat = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 1e7 ? (v as number) : 0);
 

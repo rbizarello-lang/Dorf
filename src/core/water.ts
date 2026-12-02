@@ -31,7 +31,7 @@ export interface WaterState {
 }
 
 /** Chance de uma peça de rio com no máximo 2 bordas de água, acima do nível 0, ser nascente. */
-export const SPRING_CHANCE = 0.3;
+const SPRING_CHANCE = 0.3;
 const SALT = 0x5b21d;
 
 /** Uma peça de rio no nível 1 ou mais, com 1 ou 2 bordas de água (nem lago nem terra seca), pode ser nascente. */
@@ -102,7 +102,7 @@ export function springRevealed(sites: readonly SpringSite[], q: number, r: numbe
 
 const waterEdges = (t: WaterTile) => t.edges.filter((e) => e === T.Water).length;
 /** O "mar": um lago (3+ bordas de água) ou água no nível 0. */
-export const isSea = (t: WaterTile) => t.level === 0 || waterEdges(t) >= 3;
+const isSea = (t: WaterTile) => t.level === 0 || waterEdges(t) >= 3;
 
 export function waterState(tiles: readonly WaterTile[]): WaterState {
   const byKey = new Map<number, WaterTile>();
@@ -139,6 +139,3 @@ export function waterState(tiles: readonly WaterTile[]): WaterState {
   }
   return { flow, reached };
 }
-
-/** Pontos e peças pelo que a água rende no estado `st`. */
-export const waterScore = (st: WaterState, flowPoints: number, seaPoints: number) => st.flow.size * flowPoints + st.reached.size * seaPoints;

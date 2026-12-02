@@ -11,7 +11,7 @@ export type SpecialKind = 'station' | 'watermill' | 'lighthouse';
 /** Ordem de liberação (e de sorteio das posições). */
 export const SPECIAL_KINDS: readonly SpecialKind[] = ['station', 'watermill', 'lighthouse'];
 
-export interface SpecialSpec {
+interface SpecialSpec {
   /** Bordas na orientação de origem (a peça é sempre a mesma; só a decoração varia). */
   edges: readonly T[];
   /** Conta as peças a até `radius` hexágonos que tenham ao menos uma borda deste terreno. */

@@ -106,13 +106,13 @@ export function seamPoints(s: number, matchPoints: number): number {
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** O que a regra precisa de um tabuleiro: as peças colocadas e a busca por casa. `Board` cumpre. */
-export interface TerraTile {
+interface TerraTile {
   q: number;
   r: number;
   index: number;
   edges: readonly T[];
 }
-export interface TerraMap {
+interface TerraMap {
   readonly list: readonly TerraTile[];
   get(q: number, r: number): TerraTile | undefined;
 }

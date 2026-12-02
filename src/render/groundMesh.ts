@@ -10,7 +10,7 @@
 import * as THREE from 'three/webgpu';
 
 /** O que a soldagem precisa do `TileBuild`: os três atributos do chão, por vértice de triângulo solto. */
-export interface GroundSoup {
+interface GroundSoup {
   pos: Float32Array;
   col: Float32Array;
   splat: Float32Array;

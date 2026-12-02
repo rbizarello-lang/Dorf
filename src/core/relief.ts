@@ -34,14 +34,14 @@ function noise(seed: number, x: number, z: number): number {
 }
 
 /** O ruído da casa (0..1), antes da escala em níveis. */
-export function reliefNoise(seed: number, q: number, r: number): number {
+function reliefNoise(seed: number, q: number, r: number): number {
   const { x, z } = hexToWorld(q, r);
   // Duas oitavas (a de cima, fina, só dá um pouco de recorte nas bordas dos platôs).
   return noise(seed ^ 0x2f6a1, x, z) * 0.82 + noise(seed ^ 0x6d3b9, x * 2.1 + 17, z * 2.1 - 9) * 0.18;
 }
 
 /** Altura contínua (em níveis) de uma casa, antes de arredondar. */
-export function reliefHeight(seed: number, q: number, r: number, maxLevel: number): number {
+function reliefHeight(seed: number, q: number, r: number, maxLevel: number): number {
   const v = reliefNoise(seed, q, r);
   const h = (v - T1) / WIDTH + 0.5;
   const cap = CAP0 + CAP_SLOPE * (hexDistance(q, r, 0, 0) - 1);
@@ -92,7 +92,7 @@ export function levelAt(seed: number, q: number, r: number, maxLevel: number): n
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Perfil de altura de uma peça: nível de cada borda/setor (na orientação de origem) e do morro no meio. */
-export interface Profile {
+interface Profile {
   /** Nível (0 a 2) de cada setor, o mesmo da borda `i`. */
   h: number[];
   /** Nível do meio da peça (o pico): o maior dos setores, ou um a mais no morro. */

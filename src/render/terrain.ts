@@ -37,7 +37,7 @@ export interface TerrainSpec {
   env?: readonly boolean[];
 }
 
-export interface Terrain {
+interface Terrain {
   /** Altura em níveis no ponto (x, z) da peça; `k` (0 a 1) atenua o relevo, mas a saia da vizinha não some (a peça de rio segura as margens). */
   at(x: number, z: number, k?: number): number;
   /** Módulo da inclinação (níveis por unidade do mundo): a decoração foge do que é íngreme. */

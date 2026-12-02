@@ -35,20 +35,20 @@ export interface HillProfile {
 }
 
 /** Normal para fora de cada borda (a borda `i` está a 30° + 60°·i). */
-export const NORMAL = Array.from({ length: 6 }, (_, i) => {
+const NORMAL = Array.from({ length: 6 }, (_, i) => {
   const angle = ((i + 0.5) * Math.PI) / 3;
   return [Math.cos(angle), Math.sin(angle)] as const;
 });
 /** Altura própria de cada terreno (índice = `T`): mata e casario têm mais massa; prado e cultivo formam o sopé; rio e trilho, o vale. */
 export const MASS: readonly number[] = [0.16, 0.3, 0.22, 0.26, 0, 0];
 /** Quanto o ombro de uma borda sobe a cada encaixe igual (até 3). */
-export const RISE: readonly number[] = [0.085, 0.1, 0.09, 0.09, 0, 0];
+const RISE: readonly number[] = [0.085, 0.1, 0.09, 0.09, 0, 0];
 /** Altura da faixa da bancada. */
-export const BAND = 0.075;
+const BAND = 0.075;
 /** Relevo por peça (Relevo e Terra): quanto cada nível lógico de altura da borda ergue o ombro e a divisa (só aparência). */
-export const LOGIC_RISE = 0.05;
+const LOGIC_RISE = 0.05;
 
-export function ease(low: number, high: number, value: number) {
+function ease(low: number, high: number, value: number) {
   const t = Math.max(0, Math.min(1, (value - low) / (high - low)));
   return t * t * (3 - 2 * t);
 }
@@ -150,7 +150,7 @@ export const SOFT_LEVEL = 0.3;
 /** Altura de cada nível lógico da borda (Relevo e Terra). */
 export const SOFT_LOGIC = 0.07;
 /** Morro do miolo das peças de mata: a base, e o que cada encaixe de mata soma (até 3). */
-export const SOFT_BUMP = [0.1, 0.04] as const;
+const SOFT_BUMP = [0.1, 0.04] as const;
 const SQRT3 = Math.sqrt(3);
 
 interface SoftTile {
@@ -160,7 +160,7 @@ interface SoftTile {
 }
 
 /** Altura da borda de mundo `w` de uma peça (arestas e níveis lógicos em orientação de mundo). */
-export function softEdge(tile: SoftTile, w: number) {
+function softEdge(tile: SoftTile, w: number) {
   let own = 0;
   for (const t of tile.edges) own += SOFT_MASS[t];
   return SOFT_LEVEL * tile.level + 0.5 * (own / 6) + 0.5 * SOFT_MASS[tile.edges[w]] + SOFT_LOGIC * (tile.heights?.[w] ?? 0);

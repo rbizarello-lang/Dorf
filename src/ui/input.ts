@@ -9,7 +9,7 @@ import type { Hud } from './hud';
 
 type Hex = { q: number; r: number };
 
-export interface InputHost {
+interface InputHost {
   canvas: HTMLCanvasElement;
   world: World;
   hud: Hud;
@@ -39,7 +39,7 @@ export interface InputHost {
   choose(pick: number): boolean;
 }
 
-export interface Input {
+interface Input {
   /** Câmera pelas teclas seguradas (WASD, setas, Q/E, PgUp/PgDn), a cada quadro. */
   keyboardCamera(dt: number): void;
   tiltBy(d: number): void;

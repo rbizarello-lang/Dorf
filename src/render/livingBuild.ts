@@ -10,9 +10,21 @@ import type { Deco, TileBuild } from './tileBuilder';
 
 /**
  * Quanto cada estágio soma (por estágio): altura e largura das casas (a altura = `house` + até `houseTall` por casa; a largura
- * chega a `houseWide` e NUNCA passa dele: a fundação da D47 supõe no máximo +15% no estágio 3, `FOOT_HALF`), das copas e altura das plantas; tamanho do celeiro.
- * Antes (D53) a casa subia 0,22 por estágio (+66% no 3) e alargava 5%: virava torre estreita, todas iguais. */
-export const GROW = { house: 0.075, houseTall: 0.06, houseWide: 0.05, treeH: 0.18, treeW: 0.08, cropH: 0.12, barn: 0.55 } as const;
+ * chega a `houseWide` e NUNCA passa dele: a fundação da D47 supõe no máximo +15% no estágio 3, `FOOT_HALF`), das copas e altura das plantas; tamanho do celeiro
+ * no estágio 2 (`barn`) e o que ele ganha no 3 (`barnUp`).
+ * Antes (D53) a casa subia 0,22 por estágio (+66% no 3) e alargava 5%: virava torre estreita, todas iguais. O celeiro saía a 0,55 a 0,75
+ * do kit (o paiol ficava com 5 cm de largura, menor que um pé de café e um terço de uma casa); agora fica do porte de uma casa pequena (1,7 a 1,9),
+ * abaixo do celeiro do sítio de lavoura (`Theme.farmstead`, 2,0). */
+export const GROW = { house: 0.075, houseTall: 0.06, houseWide: 0.05, treeH: 0.18, treeW: 0.08, cropH: 0.12, barn: 1.7, barnUp: 0.2 } as const;
+
+/** Onde o celeiro fica: no eixo de um setor de plantação, a esta fração do meio da borda (longe das vias e da água dos outros setores). */
+const BARN_AT = 0.58;
+/** Raio do chão que o celeiro ocupa, no tamanho do estágio 3: o que estiver aqui dentro sai (plantas, capim) ou o impede (o resto). */
+const BARN_R = 0.13;
+/** O que o celeiro pode cobrir: plantas, capim, flores, pedras e arbustos somem debaixo dele. */
+const BARN_OVER = /^(crop:|grass|flower|rock|bush|stump)/;
+/** O que anda e não impede o celeiro (o bicho passeia em volta). */
+const BARN_PASS = /^(animal|fauna:|folk:)/;
 
 const MIDS = [0, 1, 2, 3, 4, 5].map((i) => edgeMid(i));
 
@@ -53,7 +65,6 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
   if (!town && !forest && !field && !grass) return;
   const add: Deco[] = [];
   let tree = 0, crop = 0, flower = 0;
-  let barnAt: Deco | null = null;
   for (const d of tile.decos) {
     const k = d.key;
     if (town && (k.startsWith('wall:') || k.startsWith('roof:'))) {
@@ -71,8 +82,6 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
       d.sy *= 1 + GROW.cropH * field;
       // As tulipas amadurecem na mesma fileira: duplicá-las desloca as flores para fora dos sulcos.
       if (k !== 'crop:tulip' && k !== 'crop:tulip~' && crop++ % 8 < field) add.push(copy(d, { x: d.x * 0.985, z: d.z * 0.985, sx: d.sx * 0.8, sz: d.sz * 0.8, ry: d.ry + 0.1 }));
-      const r = Math.hypot(d.x, d.z);
-      if (field >= 2 && !barnAt && r > 0.42 && r < 0.65) barnAt = d;
     } else if (grass && k === 'flower' && edges[sectorAt(d.x, d.z)] === T.Grass && flower++ % 3 < grass) {
       add.push(copy(d, { x: d.x + 0.012, z: d.z - 0.01, sx: d.sx * 0.9, sz: d.sz * 0.9 }));
     }
@@ -90,14 +99,27 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
       if (near) tile.chimneys[i + 1] = near.y + (tile.chimneys[i + 1] - near.y) * houseGrowth(near.x, near.z, town)[0];
     }
   }
-  // Celeiro (estágios 2 e 3) num trecho já plantado: as plantas sob ele cedem lugar, e ele olha para o centro da peça.
-  if (barnAt) {
-    const b = barnAt as Deco;
-    const near = (d: Deco) => d.key.startsWith('crop:') && Math.hypot(d.x - b.x, d.z - b.z) < 0.1;
-    tile.decos = tile.decos.filter((d) => !near(d));
-    for (let i = add.length - 1; i >= 0; i--) if (near(add[i])) add.splice(i, 1);
-    const s = GROW.barn + 0.1 * (field - 1);
-    add.push({ ...b, key: 'barn', color: b.color.clone().set('#ffffff'), ry: Math.atan2(b.x, b.z) + Math.PI, sx: s, sy: s, sz: s });
+  // Celeiro (estágios 2 e 3) no eixo do primeiro setor de plantação com o chão livre: as plantas sob ele cedem lugar, e ele olha
+  // para o centro da peça. A cota é a da planta mais próxima (já assentada na encosta). Sem setor livre, a peça fica sem celeiro.
+  if (field >= 2) {
+    for (let i = 0; i < 6; i++) {
+      if (edges[i] !== T.Field) continue;
+      const bx = MIDS[i][0] * BARN_AT, bz = MIDS[i][1] * BARN_AT;
+      const under = (d: Deco) => Math.hypot(d.x - bx, d.z - bz) < BARN_R;
+      if (tile.decos.some((d) => under(d) && !BARN_OVER.test(d.key) && !BARN_PASS.test(d.key))) continue;
+      let base: Deco | null = null, bd = 0.08;
+      for (const d of tile.decos) {
+        const dd = Math.hypot(d.x - bx, d.z - bz);
+        if (d.key.startsWith('crop:') && dd < bd) (bd = dd), (base = d);
+      }
+      if (!base) continue;
+      const b = base as Deco;
+      tile.decos = tile.decos.filter((d) => !(under(d) && BARN_OVER.test(d.key)));
+      for (let j = add.length - 1; j >= 0; j--) if (under(add[j]) && BARN_OVER.test(add[j].key)) add.splice(j, 1);
+      const s = GROW.barn + GROW.barnUp * (field - 2);
+      add.push({ ...b, key: 'barn', x: bx, z: bz, color: b.color.clone().set('#ffffff'), ry: Math.atan2(bx, bz) + Math.PI, sx: s, sy: s, sz: s });
+      break;
+    }
   }
   tile.decos.push(...add);
 }

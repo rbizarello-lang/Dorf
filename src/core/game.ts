@@ -10,7 +10,7 @@ import { routePosts } from './routes';
 import type { TerraView } from './terra';
 import { T, generateTile, rotateEdges, type TileDef } from './tiles';
 
-export interface Move {
+interface Move {
   q: number;
   r: number;
   rot: number;

@@ -10,7 +10,7 @@ export const PITCH_MAX = 1.31;
  * a lente mais aberta dá perspectiva (o perto fica maior que o longe) e tira o achatado.
  */
 export const FOV = 40;
-export const LENS = Math.tan((32 / 2) * THREE.MathUtils.DEG2RAD) / Math.tan((FOV / 2) * THREE.MathUtils.DEG2RAD);
+const LENS = Math.tan((32 / 2) * THREE.MathUtils.DEG2RAD) / Math.tan((FOV / 2) * THREE.MathUtils.DEG2RAD);
 
 /** Giro inicial da câmera (a luz de diorama põe o sol em relação a ele). */
 export const START_YAW = 0.55;
@@ -87,7 +87,8 @@ export class CameraRig {
 
   zoom(factor: number) {
     this.manual++;
-    this.goalDist = THREE.MathUtils.clamp(this.goalDist * factor, this.minDist, this.maxDist);
+    // O enquadramento em retrato pode passar do teto (`NARROW_MAX_DIST`): dali o zoom só aproxima, sem pulo.
+    this.goalDist = THREE.MathUtils.clamp(this.goalDist * factor, this.minDist, Math.max(this.maxDist, this.goalDist));
   }
 
   rotate(d: number) {

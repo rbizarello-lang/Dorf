@@ -39,7 +39,7 @@ export const UNLOCKS: Record<SpecialKind, { what: Counted; need: number; label: 
 
 const SITE_KINDS: readonly SiteKind[] = ['ruin', 'treasure', 'relic', 'lookout'];
 
-export interface Totals {
+interface Totals {
   games: number;
   tiles: number;
   quests: number;
@@ -49,14 +49,14 @@ export interface Totals {
   wonders: number;
 }
 
-export interface ThemeRecord {
+interface ThemeRecord {
   games: number;
   /** Maior era alcançada (0 a 3). */
   era: number;
   wonder: boolean;
 }
 
-export interface ProgressData {
+interface ProgressData {
   totals: Totals;
   siteKinds: Record<SiteKind, number>;
   specialsPlaced: Record<SpecialKind, number>;

@@ -1,13 +1,13 @@
 type Triple<T> = readonly [T, T, T];
 
-export interface TerracePoint {
+interface TerracePoint {
   u: number;
   v: number;
   y: number;
   strength: number;
 }
 
-export interface TerraceFace {
+interface TerraceFace {
   kind: 'bench' | 'wall' | 'coping';
   points: Triple<TerracePoint>;
 }
