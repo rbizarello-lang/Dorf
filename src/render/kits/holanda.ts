@@ -83,10 +83,58 @@ export function poplarParts(trunk: THREE.ColorRepresentation, far: boolean): Par
 
 // ---------------------------------------------------------------- plantação
 
+/** Três tulipas em alturas diferentes, cercadas por folhas lanceoladas. A cor da fileira tinge só as corolas. */
+export function tulipParts(shoot = false): Part[] {
+  const geo = (positions: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const leaves: [x: number, z: number, angle: number, size: number, color: string][] = [
+    [0.012, 0.001, 0.22, 1.05, '#62874a'],
+    [-0.011, 0.003, 2.73, 0.98, '#6e9152'],
+    [0.004, -0.004, 1.72, 0.77, '#557a47'],
+    [-0.002, 0.004, -1.6, 0.81, '#7c9a5c'],
+    [-0.007, -0.003, 2.24, 0.55, '#587b3f'],
+    [0.004, 0.007, -0.73, 0.62, '#527344'],
+  ];
+  const parts: Part[] = (shoot ? leaves.slice(0, 3) : leaves).map(([x, z, angle, size, color]) => {
+    const foot: V3 = [0, 0.006, 0], tip: V3 = [0.025, 0.036, 0];
+    const mid: V3 = [0.011, 0.025, 0], left: V3 = [0.009, 0.018, -0.010], right: V3 = [0.009, 0.018, 0.010];
+    const blade = geo([...foot, ...right, ...mid, ...mid, ...right, ...tip, ...foot, ...mid, ...left, ...mid, ...tip, ...left]);
+    return { geo: blade.scale(size, size * (shoot ? 0.78 : 1), size).rotateY(angle).translate(x, 0, z), color, grad: [0.65, 1.08, 0.004, 0.036] };
+  });
+  if (shoot) return parts;
+  const blooms: [x: number, z: number, stem: number, tilt: number, yaw: number, scale: number][] = [
+    [0, -0.006, 0.034, -0.06, 0.03, 1.25],
+    [-0.017, 0.005, 0.029, 0.16, 0.5, 1.0],
+    [0.016, 0.006, 0.032, -0.14, -0.5, 1.1],
+  ];
+  for (const [index, [x, z, stem, tilt, yaw, scale]] of blooms.entries()) {
+    const ring = (r: number, h: number, edge = false): V3[] => Array.from({ length: 5 }, (_, i) => {
+      const a = i * Math.PI * 2 / 5;
+      const tip = edge ? (i === 1 || i === 3 ? 0.0035 : 0) : 0;
+      return [r * scale * Math.cos(a), stem + (h + tip) * scale, r * scale * Math.sin(a)];
+    });
+    const rim = ring(0.013, 0.020, true);
+    const shoulder = index === 0 ? ring(0.015, 0.010) : rim;
+    const base: V3 = [0, stem, 0], inside: V3 = [0, stem + 0.008 * scale, 0];
+    const outsideFaces: number[] = [], insideFaces: number[] = [];
+    for (let i = 0; i < rim.length; i++) {
+      const j = (i + 1) % rim.length;
+      outsideFaces.push(...base, ...shoulder[i], ...shoulder[j]);
+      if (shoulder !== rim) outsideFaces.push(...shoulder[i], ...rim[i], ...rim[j], ...shoulder[i], ...rim[j], ...shoulder[j]);
+      insideFaces.push(...rim[i], ...inside, ...rim[j]);
+    }
+    const pose = (g: THREE.BufferGeometry) => g.rotateZ(tilt).rotateY(yaw).translate(x, 0, z);
+    const stalk = new THREE.CylinderGeometry(0.0015, 0.0025, stem + 0.001, 3, 1, true).translate(0, stem / 2, 0);
+    parts.push({ geo: pose(stalk), color: '#547444' });
+    parts.push({ geo: pose(geo(outsideFaces)), color: '#fff', tint: 1, grad: [0.76, 1.16, stem, stem + 0.023 * scale] });
+    parts.push({ geo: pose(geo(insideFaces)), color: '#ebebeb', tint: 1, grad: [0.68, 1.12, stem + 0.005 * scale, stem + 0.023 * scale] });
+  }
+  return parts;
+}
+
 /** Jacinto: espiga cônica de florzinhas sobre duas folhas largas (a cor da flor vem da fileira). */
 export function bulbParts(): Part[] {
   const spike = (r: number, h: number, y: number) => ({ geo: new THREE.ConeGeometry(r, h, 5, 1, true).translate(0, y + h / 2, 0), color: '#fff', tint: 1, grad: [0.8, 1.14, 0.03, 0.08] as [number, number, number, number] });
-  // 13 triângulos (a tulipa tem 15): duas folhas, o caule e a espiga em dois cones abertos.
+  // 13 triângulos: duas folhas, o caule e a espiga em dois cones abertos.
   return [
     { geo: tri([-0.005, 0, 0], [0.005, 0, 0], [0.004, 0.034, 0.014]), color: '#4f8a3a' },
     { geo: tri([0, 0, -0.005], [0, 0, 0.005], [-0.014, 0.03, -0.004]), color: '#4f8a3a' },
@@ -285,4 +333,76 @@ export function windmillParts(wall: string, roof: string, det: string, win: stri
     { geo: box(0.014, 0.018, 0.006, 0, 0.14, 0.056), color: win, glow: 1 },
     { geo: box(0.014, 0.018, 0.006, 0, 0.17, -0.049), color: win, glow: 1 },
   ];
+}
+
+// ---------------------------------------------------------------- segredo (Tulipomania)
+
+/**
+ * Concha de uma pétala de tulipa: faixa curva em volta do eixo y, centrada no ângulo `th`, com `half` de meia abertura (radianos).
+ * O raio segue o perfil de taça (estreito no pé, barriga, boca um pouco fechada) e a ponta é arredondada. As duas faces, porque de
+ * cima se vê o lado de dentro.
+ */
+function petalShell(th: number, half: number, r0: number, h: number, y0: number, open: number): THREE.BufferGeometry {
+  const NU = 4, NV = 6;
+  const at = (iu: number, iv: number): V3 => {
+    const v = iv / NV;
+    // A ponta arredondada: a largura cai a zero no alto como um quarto de elipse.
+    const wv = v < 0.72 ? 1 : Math.sqrt(Math.max(0, 1 - ((v - 0.72) / 0.28) ** 2));
+    const a = th + (iu / NU - 0.5) * 2 * half * wv;
+    const r = r0 * (0.32 + 0.95 * Math.sin(Math.min(1, v * 1.15) * Math.PI * 0.62) + open * v * v);
+    // A pétala é côncava: o meio dela fica um pouco mais para fora que as beiras.
+    const bulge = 1 + 0.12 * Math.cos((iu / NU - 0.5) * Math.PI) * Math.sin(v * Math.PI);
+    return [Math.cos(a) * r * bulge, y0 + v * h, Math.sin(a) * r * bulge];
+  };
+  const out: number[] = [];
+  for (let iv = 0; iv < NV; iv++)
+    for (let iu = 0; iu < NU; iu++) {
+      const a = at(iu, iv), b = at(iu + 1, iv), c = at(iu + 1, iv + 1), d = at(iu, iv + 1);
+      out.push(...a, ...c, ...b, ...a, ...d, ...c); // fora
+      out.push(...a, ...b, ...c, ...a, ...c, ...d); // dentro
+    }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+}
+
+/** Folha larga e arqueada de tulipa, do pé do caule para fora (ângulo `th`), afinando até a ponta. Duas faces. */
+function tulipLeaf(th: number, len: number, y0: number, lean: number): THREE.BufferGeometry {
+  const N = 5;
+  const c = Math.cos(th), s = Math.sin(th);
+  const at = (k: number, side: number): V3 => {
+    const t = k / N;
+    const w = 0.011 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)) * (1 - t * 0.6);
+    // Sobe e se debruça para fora: a curva da folha.
+    const out = len * (0.12 + lean * t * t), up = len * (t * 0.95 - lean * 0.35 * t * t);
+    return [c * out - s * w * side, y0 + up, s * out + c * w * side];
+  };
+  const out: number[] = [];
+  for (let k = 0; k < N; k++) {
+    const a = at(k, -1), b = at(k, 1), cc = at(k + 1, 1), d = at(k + 1, -1);
+    out.push(...a, ...b, ...cc, ...a, ...cc, ...d, ...a, ...cc, ...b, ...a, ...d, ...cc);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+}
+
+/**
+ * A tulipa de ouro da Tulipomania: uma Semper Augustus dourada, alta como uma casa, sobre um pedestal de tijolo com degrau e
+ * capitel de arenito, como um monumento no meio do campo. Pétalas em duas voltas (três de fora, três de dentro, mais altas),
+ * folhas largas e arqueadas e o caule; o ouro acende de leve à noite.
+ */
+export function goldenTulipParts(): Part[] {
+  const gold = '#e9b83c', leafGold = '#c99a2e', brick = '#a04c34', stone = '#e4d8bc';
+  const parts: Part[] = [
+    { geo: cyl(0.07, 0.074, 0.01, 8), color: stone },
+    { geo: cyl(0.05, 0.055, 0.036, 8, 0, 0.01), color: brick, grad: [0.82, 1.04, 0.01, 0.046] },
+    { geo: cyl(0.06, 0.053, 0.009, 8, 0, 0.046), color: stone },
+  ];
+  const y0 = 0.055;
+  parts.push({ geo: cyl(0.0042, 0.0062, 0.082, 6, 0, y0), color: leafGold, grad: [0.85, 1.05, y0, y0 + 0.08], glow: 0.12 });
+  parts.push({ geo: tulipLeaf(0.4, 0.06, y0 + 0.004, 0.55), color: leafGold, grad: [0.8, 1.1, y0, y0 + 0.06], glow: 0.1 });
+  parts.push({ geo: tulipLeaf(0.4 + Math.PI * 0.95, 0.07, y0 + 0.002, 0.45), color: leafGold, grad: [0.8, 1.1, y0, y0 + 0.07], glow: 0.1 });
+  const cup = y0 + 0.078;
+  for (let i = 0; i < 3; i++) {
+    parts.push({ geo: petalShell((i * Math.PI * 2) / 3, 0.62, 0.019, 0.05, cup, 0.06), color: gold, grad: [0.78, 1.22, cup, cup + 0.05], glow: 0.35 });
+    parts.push({ geo: petalShell((i * Math.PI * 2) / 3 + Math.PI / 3, 0.6, 0.016, 0.055, cup + 0.002, 0), color: gold, grad: [0.85, 1.28, cup, cup + 0.055], glow: 0.35 });
+  }
+  return parts;
 }

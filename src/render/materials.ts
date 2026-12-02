@@ -4,6 +4,7 @@ import {
   BRDF_Lambert,
   F_Schlick,
   Fn,
+  If,
   Loop,
   abs,
   attribute,
@@ -68,6 +69,7 @@ import { auroraSky } from './aurora';
 import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap } from './seaMap';
 import { CAUSTIC_FRAMES, CAUSTIC_SIZE, makeBrushTexture, makeCausticTexture, makeNoiseTexture, makeWaterTexture } from './noise';
+import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PALETTE_SIZE, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS } from './tulipFields';
 
 // Materiais do jogo em TSL (nós do three.js), que compilam tanto para WebGPU
 // quanto para WebGL2. Atributos por vértice dos kits (ver lib.ts):
@@ -119,6 +121,10 @@ export const U = {
   snow: uniform(0),
   /** Quanto da neve de inverno cobre as parcelas de plantação do chão (Theme.fieldSnow; 1 = tudo, como sempre). */
   fieldSnow: uniform(1),
+  tulipField: uniform(0),
+  tulipPreview: uniform(new THREE.Vector4(TULIP_AXIS_X, TULIP_AXIS_Z, 0, 0)),
+  tulipSoil: uniform(new THREE.Color()),
+  tulipColors: Array.from({ length: TULIP_PALETTE_SIZE }, () => uniform(new THREE.Color())),
   /** Força do vento do tema (1 = o balanço de sempre). */
   gust: uniform(1),
   /** Várzea (Theme.floodplain): 1 liga a cor fértil perto do rio (0 na pilha e nos temas sem ela), alcance em unidades do mundo e a cor. */
@@ -802,7 +808,67 @@ export function makeGroundMaterial(land = false) {
   const riverD = texture(riverMap.texture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(RIVER_DMAX);
   const nearRiver = float(1).sub(smoothstep(U.floodReach.mul(0.3), U.floodReach, riverD));
   const fertile = nearRiver.mul(U.flood).mul(sp.x.add(sp.z).mul(1.4).min(1)).mul(top).mul(0.92);
-  const base = mix(base0, U.floodColor, fertile);
+  const base = Fn(() => {
+    const rgb = mix(base0, U.floodColor, fertile).toVar();
+    If(U.tulipField.greaterThan(0), () => {
+      // A pilha projeta a peça local nas fileiras da casa-alvo, mesmo durante o giro.
+      const preview = positionGeometry.xz.dot(U.tulipPreview.xy).add(U.tulipPreview.z);
+      const rows = mix(preview, p.dot(vec2(TULIP_AXIS_X, TULIP_AXIS_Z)), U.seam).div(TULIP_PITCH);
+      const band = floor(rows).sub(floor(rows.div(TULIP_PALETTE_SIZE)).mul(TULIP_PALETTE_SIZE));
+      let bloom: N = U.tulipColors[0];
+      for (let i = 1; i < TULIP_PALETTE_SIZE; i++) bloom = select(band.equal(i), U.tulipColors[i], bloom);
+      const previewAlong = positionGeometry.xz.dot(vec2(U.tulipPreview.y.negate(), U.tulipPreview.x)).add(U.tulipPreview.w);
+      const along = mix(previewAlong, p.dot(vec2(-TULIP_AXIS_Z, TULIP_AXIS_X)), U.seam).div(TULIP_CLUSTER_PITCH);
+      const within = fract(rows).sub(0.5);
+      const rowCount = within.div(TULIP_ROW_PITCH).add(TULIP_ROWS / 2);
+      const rowId = floor(rowCount).clamp(0, TULIP_ROWS - 1);
+      const across = rowCount.sub(rowId).sub(0.5);
+      const cells = along.add(mod(rowId, 2).mul(0.5));
+      const cell = floor(cells);
+      const signed = (n: N) => abs(n).mul(2).add(step(0, n));
+      const rowSeed = signed(floor(rows)).mul(787).add(rowId.mul(193));
+      const tint = hash(signed(cell).mul(61).add(rowSeed));
+      const shape = hash(signed(cell).mul(61).add(rowSeed).add(21));
+      const patches = hash(signed(floor(cells.div(5))).mul(61).add(rowSeed).add(71));
+      const x = fract(cells).sub(0.5).add(shape.sub(0.5).mul(0.14));
+      const y = across.add(tint.sub(0.5).mul(0.13));
+      const stage = vertexColor().a.mul(3);
+      // Até o canteiro sozinho já mostra alguma cor: as primeiras flores abrem antes do primeiro encaixe.
+      const flowering = mix(0.45, 1, step(0.5, stage));
+      const mature = step(2.5, stage);
+      const growth = stage.div(3);
+      const pixel = max(fwidth(along), fwidth(rows).div(TULIP_ROW_PITCH));
+      const aa = pixel.mul(0.6).clamp(0.025, 0.19);
+      const tuft = (d: N, radius: N | number) => float(1).sub(smoothstep(float(radius).sub(aa), float(radius).add(aa), d));
+      // As quatro fileiras têm terra entre elas, separadas de outro canteiro por um corredor mais largo.
+      const bed = float(1).sub(smoothstep(0.373, 0.450, abs(within)));
+      const furrow = float(1).sub(smoothstep(0.07, 0.46, abs(across))).mul(bed);
+      const fullness = mix(0.90, 1.12, patches);
+      const leafDist = length(vec2(x.mul(0.84), y)).add(grain.sub(0.5).mul(0.08));
+      const leaves = tuft(leafDist, fullness.mul(mix(0.26, 0.56, growth))).mul(bed);
+      const bright = tuft(length(vec2(x.add(0.10), y.sub(0.12))), mix(0.10, 0.2, growth));
+      const muted = tuft(length(vec2(x.sub(0.16), y.add(0.14))), mix(0.07, 0.14, growth));
+      const filled = smoothstep(0.05, 0.4, patches).mul(mix(0.72, 1, tint));
+      const soil = U.tulipSoil.mul(mix(0.77, 1.12, fine)).mul(mix(1.16, 0.80, furrow));
+      const foliage = mix(vec3(0.033, 0.074, 0.017), vec3(0.105, 0.178, 0.042), tint.mul(0.62).add(grain.mul(0.38)));
+      const leafLight = y.mul(0.35).add(0.93).clamp(0.62, 1.08);
+      const vegetation = mix(soil, foliage.mul(leafLight), leaves.mul(0.90));
+      const flowers = max(bright, muted.mul(0.72)).mul(filled).mul(bed).mul(flowering).mul(mix(0.22, 0.5, growth));
+      const upClose = mix(vegetation, bloom.mul(mix(0.85, 1.04, fine)), flowers);
+      // Ao abrir o zoom, a cobertura média funde fileiras maduras e mantém a terra entre os canteiros.
+      const rowCover = mix(0.3, 0.97, growth);
+      const rowStrip = float(1).sub(smoothstep(0.12, 0.48, abs(across)));
+      const distantSoil = U.tulipSoil.mul(mix(0.90, 1.08, fine));
+      const distantPlant = mix(foliage, bloom, flowering.mul(mix(0.3, 1, growth)));
+      const canopy = mix(rowStrip, mix(0.70, 1, rowStrip), mature).mul(rowCover).mul(bed);
+      const atDistance = mix(distantSoil, distantPlant, canopy);
+      const broad = smoothstep(0.20, 0.88, pixel);
+      const rowColor = mix(upClose, atDistance, broad);
+      const cultivated = smoothstep(0.36, 0.78, sp.z.sub(sp.w.mul(0.21))).mul(smoothstep(0.68, 0.86, normalWorld.y));
+      rgb.assign(mix(rgb, rowColor, cultivated));
+    });
+    return rgb;
+  })();
   // `fieldSnow` (Theme.fieldSnow) tira neve só das parcelas de plantação (o gelo do lago congelado); 1 = como sempre.
   // Sombreamento de fundo: as depressões do micro-relevo (altura do mapa) escurecem e os cumes clareiam um pouco.
   const hgt = t2.b.mul(0.6).add(t3.b.mul(0.4));

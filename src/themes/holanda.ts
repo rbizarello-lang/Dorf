@@ -67,12 +67,9 @@ export const holanda: Theme = {
   gate: { style: 'brick', colors: ['#a04c34', '#e4d8bc'] },
   bridge: { style: 'draw', colors: ['#2f2a26', '#f1e6d2'] },
   barn: { style: 'schuur', colors: ['#302a26', '#b3583d', '#e2c89d'] },
+  tulipFields: true,
   crops: [
-    // Faixas de cor em linhas retas: tulipas (o carro-chefe), jacintos e cereais.
-    { style: 'tulip', weight: 0.46, colors: ['#e63946', '#f4c430', '#f28bb8', '#fbf6ee', '#9b5de5', '#ff7f2a'], soil: '#6b5a3e' },
-    { style: 'bulb', weight: 0.26, colors: ['#4a6fd8', '#f28bb8', '#fbf6ee', '#9b5de5', '#f4c430'], soil: '#6b5a3e' },
-    { style: 'wheat', weight: 0.16, colors: ['#e8b54a', '#f0c45c'], soil: '#8a7a50' },
-    { style: 'barley', weight: 0.12, colors: ['#d9c06a', '#cfb45a'], soil: '#857650' },
+    { style: 'tulip', weight: 1, colors: ['#d92b3a', '#f2c230', '#ee7fae', '#f3ecdc', '#8d55d6', '#f2742a'], soil: '#6b5a3e' },
   ],
   grass: ['#6f9a42', '#7da64e', '#86ae55'],
   bush: ['#5b8a44', '#6a9448'],
@@ -124,10 +121,13 @@ export const holanda: Theme = {
     {
       id: 'tulipomania',
       name: 'Tulipomania',
-      note: 'Tulipomania, 1637: um bulbo vale uma casa.',
+      // Segredo causado: quem junta sete peças de lavoura num campo só de tulipas ganha a tulipa de ouro no meio dele (fica no mapa) e
+      // os moinhos em volta param um tempo na posição de alegria, o jeito holandês de anunciar uma festa à vizinhança.
+      note: 'Tulipomania: o campo de tulipas cresceu tanto que ergueram uma tulipa de ouro no meio dele, e os moinhos param na posição de alegria.',
+      lore: "Entre 1634 e 1637 os bulbos de tulipa viraram mercadoria de especulação nas Províncias Unidas: um só bulbo da Semper Augustus, branca de chamas vermelhas, chegou a ser oferecido pelo preço de uma casa de canal em Amsterdã, até o mercado desabar em fevereiro de 1637. As chamas vinham de um vírus, o que só se soube no século XX. Os moinhos holandeses ainda falam pelas pás: paradas um pouco antes do alto, na 'vreugdestand', anunciam uma festa; um pouco depois, o luto.",
       when: [{ kind: 'grupo', terrain: T.Field, min: 7 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'bulbo-dourado', scale: 1.8, color: '#f4c430' }, { kind: 'som', sound: 'brilho' }],
+      effect: [{ kind: 'kit', kit: 'tulipa-dourada', scale: 1.5 }, { kind: 'evento', event: 'moinhos-festa' }, { kind: 'som', sound: 'sinos' }],
     },
     {
       id: 'menino-dique',

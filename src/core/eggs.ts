@@ -50,7 +50,9 @@ export interface Holiday {
 export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'esfinge' | 'gato' | 'ibis' | 'piramide' | 'cerejeira-milenar' | 'lago-carpa' | 'gato-da-sorte' | 'profetas' | 'onca' | 'troll' // troll: troll de pedra com um olho âmbar, de cócoras (Inverno Nórdico)
   // Segredos causados das paisagens (src/render/kits/segredos.ts): o mangue de raízes-escora na lama (Guanabara), o
   // rancho do pouso de tropa com o fogo e as bruacas (Brasil), a toca na neve e a pegada do rastro até ela (Inverno), o nilômetro de poço e escada na beira do Nilo (Egito).
-  | 'mangue' | 'pouso' | 'toca' | 'pegada' | 'nilometro';
+  | 'mangue' | 'pouso' | 'toca' | 'pegada' | 'nilometro'
+  // tulipa-dourada: a Semper Augustus de ouro sobre um pedestal de tijolo, no meio do campo de tulipas (Holanda Dourada)
+  | 'tulipa-dourada';
 
 /**
  * Bichos que o efeito 'bichos' põe a viver na peça. São nomes de `AnimalKind` (`src/themes/types.ts`), que o render já
@@ -76,7 +78,9 @@ export type EggEvent =
   /** Dois corvos (Hugin e Munin) rodando sobre o foco. */
   | 'corvos'
   /** Trenó de rena com uma luz vermelha atravessando o céu. */
-  | 'treno';
+  | 'treno'
+  /** Os moinhos de vento em volta param na "posição de alegria" (vreugdestand) por um tempo, e pétalas sobem do campo. */
+  | 'moinhos-festa';
 
 /** Sons sintetizados do ovo (audio.ts, `Sfx.egg`). */
 export type EggSound = 'sinos' | 'brilho' | 'coro';
