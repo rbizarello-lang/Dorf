@@ -157,13 +157,23 @@ interface SoftTile {
   edges: readonly T[];
   heights?: readonly number[];
   level: number;
+  /** Ondulado da casa (D60, temas sem platô), já em altura e já abrandado pelo rio e pela via da peça. */
+  swell: number;
+}
+
+/** Quanto o rio e a via abaixam o ondulado da peça (por borda estrita, de 6): os vales seguem a água. */
+const SWELL_STRICT = 0.5;
+
+function softSwell(edges: readonly T[], raw: number) {
+  if (!raw) return 0;
+  return raw * (1 - (SWELL_STRICT * edges.filter(isStrict).length) / 6);
 }
 
 /** Altura da borda de mundo `w` de uma peça (arestas e níveis lógicos em orientação de mundo). */
 function softEdge(tile: SoftTile, w: number) {
   let own = 0;
   for (const t of tile.edges) own += SOFT_MASS[t];
-  return SOFT_LEVEL * tile.level + 0.5 * (own / 6) + 0.5 * SOFT_MASS[tile.edges[w]] + SOFT_LOGIC * (tile.heights?.[w] ?? 0);
+  return SOFT_LEVEL * tile.level + tile.swell + 0.5 * (own / 6) + 0.5 * SOFT_MASS[tile.edges[w]] + SOFT_LOGIC * (tile.heights?.[w] ?? 0);
 }
 
 /**
@@ -175,16 +185,16 @@ function softEdge(tile: SoftTile, w: number) {
  * própria peça. A terra pode ficar abaixo do pé da peça (cota negativa): entre dois platôs a encosta de terra atravessa a
  * divisa como no resto do campo, e só o rio e a via, presos ao platô, mostram o degrau.
  */
-export function softHill(board: Board | null, def: TileDef, at?: { q: number; r: number; rot: number }, levelOf?: (q: number, r: number) => number, lift = SOFT_LEVEL): HillProfile {
+export function softHill(board: Board | null, def: TileDef, at?: { q: number; r: number; rot: number }, levelOf?: (q: number, r: number) => number, lift = SOFT_LEVEL, swellOf?: (q: number, r: number) => number): HillProfile {
   const rot = at?.rot ?? 0;
   const edgesW = rotateEdges(def.edges, rot);
   const placed = at && board?.get(at.q, at.r);
   const heightsW = board?.rules.relief ? (placed && placed.def === def ? placed.heights : board.heightsOf(def, rot)) : undefined;
-  const own: SoftTile = { edges: edgesW, heights: heightsW, level: at && levelOf ? levelOf(at.q, at.r) : 0 };
+  const own: SoftTile = { edges: edgesW, heights: heightsW, level: at && levelOf ? levelOf(at.q, at.r) : 0, swell: at && swellOf ? softSwell(def.edges, swellOf(at.q, at.r)) : 0 };
   const nbOf = (w: number): SoftTile | undefined => {
     if (!at || !board) return undefined;
     const n = board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
-    return n && { edges: n.edges, heights: board.rules.relief ? n.heights : undefined, level: levelOf ? levelOf(n.q, n.r) : 0 };
+    return n && { edges: n.edges, heights: board.rules.relief ? n.heights : undefined, level: levelOf ? levelOf(n.q, n.r) : 0, swell: swellOf ? softSwell(n.edges, swellOf(n.q, n.r)) : 0 };
   };
   const nbs = [0, 1, 2, 3, 4, 5].map(nbOf);
   const rims = [0, 0, 0, 0, 0, 0], corners = [0, 0, 0, 0, 0, 0];
