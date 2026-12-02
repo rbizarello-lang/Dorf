@@ -34,7 +34,7 @@ Medida (12 partidas de 60 peças por tema, cota em 5 pontos de cada peça):
 | `npm run check` (typecheck, knip, 27 testes com as 600 partidas, build) | verde |
 | `tests/soft-hills.ts` | 36 partidas, ~170 mil amostras de emenda nos dois lados, 35 mil cantos, 70 mil nós da malha, 324 peças no ondulado, 108 ordens de jogada; o oráculo soma o ondulado por conta própria |
 | `tests/foundations.ts` (com o ondulado) | 8983 casas, o chão nunca passa do piso |
-| `npm run scene` (cena incremental × reconstrução) | ver o PR |
+| `npm run scene` (cena incremental × reconstrução) | igual nos 20 casos (Holanda, Oriente, Relevo e Terra, com e sem Paisagem viva, rápidas e desfazer) |
 | Custo, Holanda 40 peças | triângulos 208,5 mil → 209,6 mil (+0,5%), mesmos draw calls (a malha do chão do relevo suave já tinha 6 divisões) |
 
 ## 5. O que fica para depois
