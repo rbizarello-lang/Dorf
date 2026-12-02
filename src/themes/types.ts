@@ -58,7 +58,7 @@ export type RoofStyle =
   | 'cross' // cumeeira cruzada: dois telhados de duas águas em cruz
   | 'cone' // cônico (cabanas redondas)
   | 'awning' // laje com toldo de cana listrado sobre o terraço (use com `terrace`)
-  | 'colonial'; // colonial brasileiro: quatro águas com aba (beiral mais baixo e aberto) e friso de cachorrada
+  | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
 export interface HouseKind {
   weight: number;
