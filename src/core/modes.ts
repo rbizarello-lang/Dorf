@@ -67,7 +67,6 @@ export const MODES: readonly Mode[] = [
     tagline: 'Mais trilhos. Mercados e portos da mesma rede rendem pela distância, e a rota de 6 ou mais casas devolve uma peça.',
     rules: { railChance: 0.2, routes: true },
     undos: 3,
-    more: true,
   },
   {
     id: 'rapida',
@@ -85,7 +84,6 @@ export const MODES: readonly Mode[] = [
     // Sem maravilha: o canteiro pede o meio da peça plano, e aqui a peça pode ter degraus.
     rules: { relief: true, stepPoints: 3, fallPoints: 5, wonderStages: 0, springs: true, flowPoints: 8, seaPoints: 60, seaTiles: 2, waterChance: 0.24, hiddenSprings: 4, hiddenSpringPoints: 30 },
     undos: 3,
-    more: true,
   },
   {
     id: 'terra',
@@ -98,7 +96,6 @@ export const MODES: readonly Mode[] = [
     // construções devolveria peças demais; a peça de volta do modo é a da mancha fechada.
     rules: { relief: true, stepPoints: 2, fallPoints: 3, wonderStages: 0, springs: true, flowPoints: 8, seaPoints: 60, seaTiles: 2, waterChance: 0.24, hiddenSprings: 4, hiddenSpringPoints: 30, terra: true, matchPoints: 12, perfectBonus: 28, closedBonus: 30, terraCloseCap: 200, synergyTilesEvery: 0 },
     undos: 3,
-    more: true,
   },
 ];
 
