@@ -61,6 +61,10 @@ const cases = [
   // Piloto de modelos prontos: a chave pelo hash (a prévia publicada só recebe o hash), nos dois backends.
   { name: 'modelos', q: 'theme=holanda&seed=3&auto=12&quality=low', hash: '#modelos', backend: 'webgpu' },
   { name: 'modelos-webgl', q: 'theme=brasil&seed=5&auto=12&quality=high&viva=1&modelos&webgl', backend: 'webgl2' },
+  // Estudo do mundo em miniatura (`?miniatura`): a base de maquete, o foco macro, a lente e o foco inclinado na Alta; a faixa leve na Média; pelo hash, como na prévia publicada.
+  { name: 'miniatura-webgl', q: 'theme=egito&seed=5&auto=12&quality=high&miniatura=base.foco.tinta.lente.inclinado&webgl', backend: 'webgl2' },
+  { name: 'miniatura-media-webgl', q: 'theme=holanda&seed=5&auto=12&quality=medium&miniatura&webgl', backend: 'webgl2' },
+  { name: 'miniatura', q: 'theme=oriental&seed=5&auto=12&quality=high', hash: '#miniatura', backend: 'webgpu' },
   // Alta e Ultra ligam sombras, GTAO, TRAA, bloom e tilt-shift: poucas peças bastam para compilar tudo.
   { name: 'webgpu-alta', q: 'theme=inverno&seed=5&auto=8&quality=high', backend: 'webgpu', tiles: 9 },
   { name: 'webgpu-ultra', q: 'theme=oriental&seed=5&auto=8&quality=ultra', backend: 'webgpu', tiles: 9 },

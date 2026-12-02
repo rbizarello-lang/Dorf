@@ -25,6 +25,7 @@ import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from 
 import { readGpuInfo } from './render/gpu';
 import { autoStartTier, gpuName } from './render/gpuTier';
 import { A as FOG } from './render/atmosphere';
+import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, setSeamOff, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
@@ -103,7 +104,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: MINI_SETS };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -3050,6 +3051,21 @@ function start(data: unknown) {
   // `?brilho=base` (ou `#brilho=base`): o brilho do sol no mar sem o teto pela variação da normal no pixel.
   if (params.get('brilho') === 'base') world.seaGlintCap = false;
   if (params.has('calcada')) U.pave.value = 1;
+  // `?miniatura` (ou `#miniatura`): o estudo do mundo em miniatura (docs/propostas/miniatura/). Sem valor liga a base, o foco e a tinta;
+  // `?miniatura=base.foco.lente` liga só as partes da lista (`MINI_PARTS`, nessa ordem). `__mini()` devolve o centro e o raio da base e onde anda a joaninha, e deixa mexer nos números do foco sem recompilar.
+  {
+    const mini = params.get('miniatura');
+    if (mini !== null && MINI_SETS.includes(mini)) {
+      world.setMiniatura(mini ? (mini.split('.') as MiniPart[]) : MINI_DEFAULT);
+      (window as unknown as { __mini: (o?: { dead?: number; near?: number; span?: number; radius?: number }) => unknown }).__mini = (o) => {
+        if (o?.dead !== undefined) P.macroDead.value = o.dead;
+        if (o?.near !== undefined) P.macroNear.value = o.near;
+        if (o?.span !== undefined) P.macroSpan.value = o.span;
+        if (o?.radius !== undefined) P.macroRadius.value = o.radius;
+        return { ...world.miniInfo(), dead: P.macroDead.value, span: P.macroSpan.value, radius: P.macroRadius.value };
+      };
+    }
+  }
   (window as unknown as { __pools: () => unknown }).__pools = () => world.poolReport();
   (window as unknown as { __ground: () => unknown }).__ground = () => world.groundMemory();
   // Tempo de GPU por quadro e por passe (`?gpu` ou `?bench`): `__gpu()` devolve o acumulado desde a última chamada.

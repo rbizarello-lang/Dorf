@@ -80,6 +80,8 @@ import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PALETTE_SIZE, TU
 /** Uniformes globais, atualizados pelo World a cada quadro. */
 export const U = {
   time: uniform(0),
+  /** Força da pincelada nas copas, nas paredes e na lavoura (1 = a de sempre); o estudo de miniatura (`?miniatura`, parte "tinta") a aumenta. */
+  handmade: uniform(1),
   /** Passo do quadro (para o vetor de movimento das plantas no antisserrilhado temporal). */
   dt: uniform(1 / 60),
   wind: uniform(new THREE.Vector2(0.8, 0.6).normalize()),
@@ -532,12 +534,12 @@ function decoMaterial(o: DecoOpts) {
     if (o.paint === 'canopy') {
       const b = texture(brushTex, vec2(pg.x.add(pg.z.mul(0.6)), pg.y.add(pg.z.mul(0.3))).mul(3).add(off));
       // Toque claro ou escuro, e um tom mais quente ou mais frio de um toque para outro.
-      const dab = vec3(b.g.mul(0.4).add(0.8)).mul(mix(vec3(0.95, 1.0, 1.05), vec3(1.06, 1.0, 0.88), b.b));
+      const dab = vec3(b.g.sub(0.5).mul(0.4).mul(U.handmade).add(1)).mul(mix(vec3(0.95, 1.0, 1.05), vec3(1.06, 1.0, 0.88), b.b));
       base = base.mul(mix(vec3(1), dab, tint));
     } else {
       const wall = tint.mul(smoothstep(0.5, 0.3, abs(normalWorld.y)));
       const b = texture(brushTex, vec2(pg.y.mul(1.5), pg.x.add(pg.z).mul(3)).add(off));
-      base = base.mul(b.r.sub(0.5).mul(0.16).mul(wall).add(1));
+      base = base.mul(b.r.sub(0.5).mul(0.16).mul(U.handmade).mul(wall).add(1));
     }
   }
   if (o.rock) {
@@ -794,7 +796,7 @@ export function makeGroundMaterial(land = false) {
   const ca = cos(ang), sa = sin(ang);
   const rot = vec2(p.x.mul(ca).add(p.y.mul(sa)), p.y.mul(ca).sub(p.x.mul(sa)));
   const stroke = texture(brushTex, rot.mul(vec2(0.35, 1.4)));
-  const field = vec3(stroke.r.mul(0.36).add(0.82)).mul(mix(vec3(1.07, 0.93, 0.96), vec3(1.06, 1.04, 0.84), stroke.b));
+  const field = vec3(stroke.r.sub(0.5).mul(0.36).mul(U.handmade).add(1)).mul(mix(vec3(1.07, 0.93, 0.96), vec3(1.06, 1.04, 0.84), stroke.b));
   const pebble = smoothstep(0.7, 0.86, grain);
   // Calçamento (U.pave): pedras em fiadas desencontradas (~0,07 de lado), cada uma com o seu tom e um rejunte escuro; some ao
   // longe (cintilaria) e falha em manchas largas (terra batida entre os trechos calçados).

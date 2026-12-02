@@ -79,6 +79,22 @@ export const P = {
   sharpness: uniform(0.15),
   /** Miniatura contida (1, o padrão): as duas metades da tela com a faixa nítida larga e o desfoque a 60%. 0 = como antes (`?nitidez=base`). */
   crisp: uniform(1),
+  /**
+   * Estudo de miniatura (`?miniatura`, parte "foco", ligada na montagem por `postOptions.macro`): o desfoque de miniatura troca a
+   * faixa da tela pelo foco de lente macro, medido na profundidade (nítido no plano do alvo da câmera, borrado para a frente e para o fundo).
+   * `macroDead` e `macroSpan` = quanto da distância ao foco fica nítido e em quanto mais o desfoque chega ao máximo
+   * (fração da profundidade do ponto); `macroNear` alarga a zona nítida do lado de cá do foco; `macroRadius` = raio máximo, em fração da altura da tela.
+   */
+  macroDead: uniform(0.15),
+  macroNear: uniform(1.5),
+  macroSpan: uniform(0.4),
+  macroRadius: uniform(0.02),
+  /**
+   * Foco inclinado (`?miniatura=inclinado`): quanto a distância do foco muda de um lado ao outro da tela (x) e de cima a baixo (y),
+   * em fração dela. (0, 0) = plano de foco de frente para a câmera, como sempre. Com x e y positivos a faixa nítida fica mais
+   * estreita e corre na diagonal, como na foto de maquete com a lente basculada.
+   */
+  slant: uniform(new THREE.Vector2(0, 0)),
   /** Filtro do tema (atmos.filter): multiplica a imagem, canal a canal. */
   filter: uniform(new THREE.Vector3(1, 1, 1)),
   /** Gradação por hora (world.ts): os realces puxam para a cor do sol e as sombras para o tom oposto. */
@@ -150,6 +166,16 @@ const aberration = (tex: any) =>
     return vec4(tex.sample(screenUV.add(d.mul(k))).r, c.g, tex.sample(screenUV.sub(d.mul(k))).b, c.a);
   })();
 
+/** Distância do foco no pixel: a do alvo da câmera, inclinada por `P.slant` (zero = a mesma em toda a tela). */
+const slanted = () => P.focus.mul(float(1).add(dot(screenUV.sub(0.5), P.slant)));
+
+/**
+ * Opções do estudo de miniatura que valem na montagem (trocar pede refazer o pós); com todas em `false` o pós compila como sempre.
+ * `macro`: o desfoque de miniatura lê a profundidade (foco de lente macro). `slant`: a distância do foco passa por `slanted()`
+ * (no foco macro e na profundidade de campo do Cinema). `mediumTilt`: a Média ganha a faixa de desfoque leve (8 amostras).
+ */
+export const postOptions = { macro: false, slant: false, mediumTilt: false };
+
 /**
  * Desfoque de miniatura (tilt-shift): a imagem nítida numa faixa horizontal no meio da tela e
  * borrada para o alto e para o pé, o ar de maquete das referências. Custa uma cópia em meia
@@ -158,7 +184,7 @@ const aberration = (tex: any) =>
  * A câmera orbital mantém o foco no centro da tela, então a faixa nítida segue o foco sozinha.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const tiltShift = (full: any) => {
+const tiltShift = (full: any, viewZ: any, taps = 16) => {
   const texel = vec2(1).div(vec2(full.size(0)));
   const half = rtt(
     Fn(() => {
@@ -181,19 +207,27 @@ const tiltShift = (full: any) => {
     const half0 = select(foot, float(0.2), mix(float(0.11), float(0.2), P.crisp));
     const span = select(foot, float(0.3), mix(float(0.39), float(0.3), P.crisp));
     const gain = select(foot, float(0.6), mix(float(1), float(0.6), P.crisp));
-    const m = dy.sub(half0).div(span).clamp(0, 1).pow(1.5).mul(gain).mul(P.tilt);
+    let m: any = dy.sub(half0).div(span).clamp(0, 1).pow(1.5).mul(gain).mul(P.tilt); // eslint-disable-line @typescript-eslint/no-explicit-any
+    // Foco de lente macro (estudo de miniatura): o desfoque cresce com a distância ao plano do foco, dividida pela profundidade do
+    // ponto (o círculo de confusão de uma lente fina vai com |1/foco - 1/z|). Sem a profundidade (Média, com MSAA) só existe a faixa.
+    if (viewZ) {
+      const z = viewZ.negate().max(1e-3);
+      // Para a frente do foco a zona nítida é mais larga (`macroNear` × a de trás): é ali, perto de quem joga, que as peças entram.
+      const off = z.sub(postOptions.slant ? slanted() : P.focus).div(z);
+      m = off.abs().sub(P.macroDead.mul(select(off.lessThan(0), P.macroNear, float(1)))).div(P.macroSpan).clamp(0, 1).pow(1.3);
+    }
     const sharp = full.sample(screenUV);
     // Raio em fração da altura da tela, com o x corrigido pela proporção.
     const aspect = vec2(texel.x.div(texel.y), 1);
-    const radius = m.mul(0.016);
+    const radius = viewZ ? m.mul(P.macroRadius) : m.mul(0.016);
     let acc: any = vec3(0); // eslint-disable-line @typescript-eslint/no-explicit-any
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < taps; i++) {
       // Espiral de girassol: amostras bem espalhadas sem padrão de grade.
       const a = i * 2.39996323;
-      const r = Math.sqrt((i + 0.5) / 16);
+      const r = Math.sqrt((i + 0.5) / taps);
       acc = acc.add(half.sample(screenUV.add(vec2(Math.cos(a) * r, Math.sin(a) * r).mul(aspect).mul(radius))).rgb);
     }
-    return vec4(mix(sharp.rgb, acc.div(16), smoothstep(0, 0.1, m)), sharp.a);
+    return vec4(mix(sharp.rgb, acc.div(taps), smoothstep(0, 0.1, m)), sharp.a);
   })();
   return { out, full, half };
 };
@@ -326,6 +360,9 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
     ? { ao: fx.includes('ao') ? CONFIG[q].ao || 0.5 : 0, gi: fx.includes('gi'), ssr: fx.includes('ssr'), rays: fx.includes('rays'), bloom: fx.includes('bloom'), dof: fx.includes('dof'), tilt: fx.includes('tilt'), ink: fx.includes('ink') && !fx.includes('msaa'), aa: fx.includes('traa') ? 'traa' : fx.includes('msaa') ? 'msaa' : 'fxaa', finish: fx.includes('finish'), film: fx.includes('film') }
     : { ...CONFIG[q] };
   if (!rayLight) cfg.rays = false;
+  // Estudo de miniatura: a Média ganha a faixa de desfoque, com metade das amostras e sem ler a profundidade (o passe dela tem MSAA).
+  const lightTilt = q === 'medium' && !fx && postOptions.mediumTilt;
+  if (lightTilt) cfg.tilt = true;
   const disposables: { dispose(): void }[] = [];
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera, { samples: cfg.aa === 'msaa' ? 4 : 0 });
@@ -479,13 +516,13 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   }
 
   if (cfg.dof) {
-    const d = dof(node, scenePass.getViewZNode(), P.focus, P.focalLength, P.bokeh);
+    const d = dof(node, scenePass.getViewZNode(), postOptions.slant ? slanted() : P.focus, P.focalLength, P.bokeh);
     disposables.push(d);
     node = d;
   }
 
   if (cfg.tilt) {
-    const t = tiltShift(convertToTexture(node));
+    const t = lightTilt ? tiltShift(convertToTexture(node), null, 8) : tiltShift(convertToTexture(node), postOptions.macro ? scenePass.getViewZNode() : null);
     disposables.push(t.full, t.half);
     node = t.out;
   }

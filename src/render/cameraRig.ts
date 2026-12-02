@@ -10,7 +10,9 @@ export const PITCH_MAX = 1.31;
  * a lente mais aberta dá perspectiva (o perto fica maior que o longe) e tira o achatado.
  */
 export const FOV = 40;
-const LENS = Math.tan((32 / 2) * THREE.MathUtils.DEG2RAD) / Math.tan((FOV / 2) * THREE.MathUtils.DEG2RAD);
+const lensOf = (fov: number) => Math.tan((32 / 2) * THREE.MathUtils.DEG2RAD) / Math.tan((fov / 2) * THREE.MathUtils.DEG2RAD);
+/** Lente de maquete (estudo de miniatura, `?miniatura=lente`): campo mais fechado, a câmera recua e a perspectiva achata como numa foto de longe. */
+export const FOV_MAQUETE = 30;
 
 /** Giro inicial da câmera (a luz de diorama põe o sol em relação a ele). */
 export const START_YAW = 0.55;
@@ -47,7 +49,13 @@ export class CameraRig {
 
   /** Distância real da câmera ao alvo (a lente mais aberta chega mais perto). */
   get eye() {
-    return this.dist * LENS;
+    return this.dist * this.lens;
+  }
+
+  /** Campo de visão vertical em graus (padrão `FOV`); quem troca também põe o mesmo valor na câmera. */
+  private lens = lensOf(FOV);
+  setFov(fov: number) {
+    this.lens = lensOf(fov);
   }
 
   update(dt: number) {
