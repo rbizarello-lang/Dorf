@@ -283,33 +283,6 @@ export function brickGateParts(brick: string, stone: string): Part[] {
 
 // ---------------------------------------------------------------- easter eggs
 
-/** Queijo gigante: roda de gouda amarela com casca de cera vermelha e uma cunha cortada. */
-export function cheeseParts(): Part[] {
-  return [
-    { geo: cyl(0.06, 0.062, 0.05, 14), color: '#e8b830', grad: [0.82, 1.08, 0, 0.05] },
-    { geo: cyl(0.055, 0.06, 0.012, 14, 0, 0.05), color: '#c8201a' },
-    { geo: new THREE.CircleGeometry(0.052, 14).rotateX(-Math.PI / 2).translate(0, 0.0625, 0), color: '#d83a2a' },
-    { geo: new THREE.BoxGeometry(0.03, 0.04, 0.062).rotateY(0.5).translate(0.052, 0.03, 0.02), color: '#f4d25a' },
-  ];
-}
-
-/** O menino do dique: agachado, de barrete azul e tamancos, com o dedo no buraco e uma gota que escorre. */
-export function dikeBoyParts(): Part[] {
-  return [
-    // Trecho de dique com o buraco.
-    { geo: box(0.09, 0.05, 0.05), color: '#7c6a54', grad: [0.75, 1.05, 0, 0.05] },
-    { geo: new THREE.CircleGeometry(0.007, 6).translate(0.0, 0.026, 0.0253), color: '#1e1a16' },
-    // O menino.
-    { geo: box(0.016, 0.02, 0.012, -0.012, 0.0, 0.052), color: '#3a5a8a' },
-    { geo: box(0.014, 0.02, 0.012, -0.012, 0.018, 0.052), color: '#c0392b' },
-    { geo: oct(0.0085).translate(-0.012, 0.047, 0.052), color: '#e8bfa0' },
-    { geo: cone(0.0095, 0.012, 5, -0.012, 0.052, 0.052), color: '#2f4a7a' },
-    { geo: strut([-0.006, 0.03, 0.054], [0.0, 0.028, 0.03], 0.004), color: '#e8bfa0' },
-    // A gota (brilha de leve).
-    { geo: oct(0.0042).scale(0.8, 1.4, 0.8).translate(0.004, 0.012, 0.03), color: '#9fd0ef', glow: 0.4 },
-  ];
-}
-
 // ---------------------------------------------------------------- moinho de vento
 
 /**

@@ -184,7 +184,7 @@ export const egito: Theme = {
       note: 'Cheia perfeita: o campo inteiro bebe do Nilo e um íbis desce para pescar.',
       when: [{ kind: 'bordas', terrain: T.Field, min: 3 }, { kind: 'bordas', terrain: T.Water, min: 1 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'ibis', scale: 1.9 }, { kind: 'som', sound: 'brilho' }],
+      effect: [{ kind: 'kit', kit: 'ibis', scale: 2.6, where: 'margem' }, { kind: 'som', sound: 'brilho' }],
     },
     {
       id: 'gato-de-bastet',
@@ -192,7 +192,7 @@ export const egito: Theme = {
       note: 'Um gato preto se senta entre as casas, vigiando o grão.',
       when: [{ kind: 'bordas', terrain: T.Village, min: 3 }, { kind: 'sorte', chance: 0.1 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'gato', scale: 1.7 }],
+      effect: [{ kind: 'kit', kit: 'gato', scale: 2.8, size: 0.035 }],
     },
     {
       id: 'piramide-de-gize',

@@ -4,16 +4,17 @@ import { housesAtEra } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry } from './relief';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
-import { awningRoofParts, catGeometry, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
+import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
-import { ancientBlossomGeometry, heronGeometry, koiPondGeometry, luckyCatGeometry, niwakiGeometry } from './kits/oriental';
-import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, jaguarGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, profetasGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
+import { heronGeometry, niwakiGeometry } from './kits/oriental';
+import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
 import { makeFoamMaterial } from './fx';
 import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
 import type { EggKit } from '../core/eggs';
-import { brickGateParts, bulbParts, cheeseParts, dikeBoyParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
+import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
 import * as seg from './kits/segredos';
+import * as ach from './kits/achados';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
 import { MODELO_IDS, PRIMARIAS, modeloGeometry, type ModeloId } from './kits/modelos';
@@ -1651,23 +1652,23 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
     case 'tulipa-dourada':
       return kit(goldenTulipParts());
     case 'queijo':
-      return kit(cheeseParts());
+      return ach.queijoGeometry(PRIMS);
     case 'menino-dique':
-      return kit(dikeBoyParts());
+      return ach.meninoDiqueGeometry(PRIMS);
     case 'esfinge':
       return seg.esfingeGeometry(PRIMS);
     case 'gato':
-      return catGeometry();
+      return ach.bastetGeometry(PRIMS);
     case 'ibis':
-      return ibisGeometry();
+      return ach.ibisPescadorGeometry(PRIMS);
     case 'piramide':
       return seg.piramideGeometry(PRIMS);
     case 'profetas':
-      return profetasGeometry(TOOLS);
+      return ach.profetasGeometry(PRIMS);
     case 'onca':
-      return jaguarGeometry(TOOLS);
+      return ach.oncaGeometry(PRIMS);
     case 'troll':
-      return inv.trollGeometry(PRIMS);
+      return ach.trollGeometry(PRIMS);
     case 'mangue':
       return seg.mangueGeometry(PRIMS);
     case 'pouso':
@@ -1687,11 +1688,11 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
         { geo: cyl(0.014, 0.014, 0.004, 8, 0, 0.08).rotateX(Math.PI / 2).translate(0, 0, 0.011), color: '#fff', tint: 1, glow: 0.7 },
       ]);
     case 'cerejeira-milenar':
-      return ancientBlossomGeometry('#4e3a30');
+      return ach.cerejeiraGeometry(PRIMS, '#4e3a30');
     case 'lago-carpa':
-      return koiPondGeometry();
+      return ach.lagoCarpaGeometry(PRIMS);
     case 'gato-da-sorte':
-      return luckyCatGeometry();
+      return ach.gatoSorteGeometry(PRIMS);
   }
 }
 

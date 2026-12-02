@@ -135,7 +135,7 @@ export const holanda: Theme = {
       note: 'Haarlem: um menino segura o dique com o dedo.',
       when: [{ kind: 'bordas', terrain: T.Rail, min: 2 }, { kind: 'bordas', terrain: T.Water, min: 1 }, { kind: 'sorte', chance: 0.35 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'menino-dique', scale: 1.5 }],
+      effect: [{ kind: 'kit', kit: 'menino-dique', scale: 2, where: 'margem' }],
     },
     {
       id: 'queijo-gigante',
@@ -143,7 +143,7 @@ export const holanda: Theme = {
       note: 'Um pôlder perfeito, e no meio dele, um queijo do tamanho de uma casa.',
       when: [{ kind: 'bordas', terrain: T.Grass, min: 6 }, { kind: 'sorte', chance: 0.4 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'queijo', scale: 1.6 }],
+      effect: [{ kind: 'kit', kit: 'queijo', scale: 3, size: 0.075 }],
     },
     {
       id: 'ronda-noturna',

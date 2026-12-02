@@ -256,7 +256,37 @@ Pedido do Roger em 01/12: "As ideias são boas, mas os elementos podem ser refin
 - **Pouso, mula, toca, nilômetro e escriba.** O pouso virou um rancho de sapé que cede com o peso, sobre esteios roliços, com bruacas, sacos, barril, varal com a manta, trempe com caldeirão e a viola, do tamanho de uma casa (`size`, escala 1,7). A mula tem corpo em barril, pescoço e orelhas de mula. A toca é um monte de neve com pedras arredondadas, boca em arco de pedra e tramazeira de galhos curvos. O nilômetro tem poço redondo, coluna oitavada com capitel de lótus, escada entre muretas, papiro na margem e toldo que cede. O escriba ganhou saiote, peruca e braços roliços.
 - **Custo.** Os kits esculpidos têm de 1,3 a 6,2 mil triângulos (mangue 6.158, pouso 2.176, nilômetro 2.120, esfinge 1.780, toca 1.690, pirâmide 1.344; bichos de 396 a 540), contra a mediana de 100 dos kits comuns. Cada um aparece uma vez por partida: somados ficam abaixo de 1% dos ~1,46 milhão de triângulos de 300 peças na Alta. Nenhum draw call a mais.
 - **Conferido** em partida de verdade (WebGL2 por software), nas mesmas sementes de antes e com a mesma câmera, para o antes e depois: Guanabara semente 2, Brasil semente 3, Inverno semente 2 e Egito sementes 1 e 2. Caso novo em `tests/eggs.ts` (o monumento sai da semente, encolhe dentro dos limites, cabe na peça quando inteiro, deixa o pé limpo e os bichos em volta; com `where`, fica no terreno pedido).
-- **Limites.** De longe a toca e o nilômetro mudam pouco: o ganho deles é de perto. Os outros kits de segredo (profetas, onça, gato, troll, cerejeira, lago da carpa, gato da sorte) e os da Holanda seguem como eram; os da Holanda ficam com a Astra. Falta ver em GPU de verdade.
+- **Limites.** De longe a toca e o nilômetro mudam pouco: o ganho deles é de perto. Os outros kits de segredo (profetas, onça, gato, troll, cerejeira, lago da carpa, gato da sorte) e os da Holanda ficaram para a rodada 10. Falta ver em GPU de verdade.
+
+## Rodada 10: os dez segredos que ainda eram de caixas
+
+O Roger respondeu "Muito melhor" à rodada 9 (02/12) e a coordenação liberou o polimento dos kits de segredo que tinham ficado de fora: os Doze Profetas e a onça (Brasil), o gato de Bastet e o íbis (Egito), o troll (Inverno), a cerejeira milenar, o lago da Grande Carpa e o gato da sorte (Oriente), o queijo gigante e o menino do dique (Holanda). A tulipa de ouro não entrou: é da frente das tulipas e já nasceu esculpida.
+
+![Antes e depois de perto, na galeria, com a mesma câmera](j10.jpg)
+
+![Os dez dentro da partida](j10b.jpg)
+
+- **Kits novos** em `src/render/kits/achados.ts`, com as ferramentas de `escultura.ts` e o material de normais suaves (as dez chaves entraram em `SCULPTED`). As funções de caixas saíram de `kits/brasil.ts`, `egito.ts`, `inverno.ts`, `oriental.ts` e `holanda.ts`.
+  - **Doze Profetas:** o adro em dois terraços com a escadaria, a igreja de duas torres e os doze profetas de pedra-sabão nos parapeitos, cada um com o seu gesto (o sétimo de chapéu de tropeiro).
+  - **Onça:** deitada de comprido num tronco caído, o queixo no tronco, patas e cauda pendendo, rosetas no pelo.
+  - **Gato de Bastet:** a estátua preta sentada num pedestal de calcário, de coleira de ouro e olhos que acendem, com o grão e as ânforas ao pé.
+  - **Íbis:** o íbis sagrado pescando numa poça entre papiros, com o bico em curva e um peixinho.
+  - **Troll:** um pedregulho de cócoras, nariz pendente, presas, um olho âmbar que acende, musgo, neve e um pinheirinho nas costas.
+  - **Cerejeira milenar:** tronco grosso e retorcido sobre raízes à mostra, a corda sagrada, galhos em curva (um deles escorado), nuvens de flor, pétalas no chão, torii, lanterna de pedra e as pedras do caminho.
+  - **Lago da Grande Carpa:** bacia de pedras roliças com musgo, água de jade, nenúfares e lótus, a carpa dourada em arco no ar (cabeça rombuda, barriga clara, manchas, cauda em leque), respingos e ondas, bica de bambu, lanterna e íris.
+  - **Gato da sorte:** o maneki-neko de coleira e guizo, a pata erguida e a moeda, num santuário de pilares vermelhos e telhado de beiral erguido, com lanternas de papel e a caixa das oferendas.
+  - **Queijo gigante:** a roda dourada com a fatia tirada (massa clara e furos à mostra), o selo vermelho, a escada, a faca de duas alças, a bandeirinha e dois ratos.
+  - **Menino do dique:** um trecho de dique de terra com capim, o remendo de pedras, o menino de barrete azul com o dedo no buraco, o fio de água, a poça e a lanterna da vigília.
+- **Ferramentas novas em `escultura.ts`:** `sweep` (seção que muda ao longo de uma curva, com transporte paralelo: o corpo da carpa; o `tube` passou a usá-la) e `wedge` (revolução parcial: a roda de queijo com a fatia tirada, a folha de nenúfar com o rasgo, os anéis de onda).
+- **O defeito maior não era a forma: os dez quase não se viam na partida.** Conferindo dentro do jogo, na distância em que se joga, os profetas saíam espremidos entre as casas do tamanho de uma porta, o lago da carpa ficava debaixo do morro decorativo da peça, a cerejeira milenar era do tamanho das árvores vizinhas, o gato de Bastet nascia colado na parede de uma casa e o troll, cinza-claro, sumia na neve. Corrigido assim:
+  - **Tamanho de monumento** (`scale` e `size` nos temas): profetas 2,8 (até ~0,65 de frente), cerejeira 1,7 (copa de ~0,6, acima da mata), lago 2 (~0,5), gato da sorte 2,1 (altura de uma casa), queijo 3 (a roda com ~0,37: "do tamanho de uma casa", como diz o aviso), gato de Bastet 2,8, troll 2,8 (e pedra mais escura, `#6a7480`), onça 2, íbis 2,6, menino do dique 2.
+  - **Lugar:** a onça, o íbis, o troll e o menino do dique vão para a beira da água (`where: 'margem'`, a frente virada para ela; o dique fica com as costas para a água e o menino do lado da terra). Os profetas pedem agora uma peça do arraial grande com duas bordas de cerrado e ficam no cerrado (`where: 'prado'`): o santuário de Congonhas fica num morro de frente para a cidade. O aviso, a pista e o `lore` contam a causa nova.
+  - **`buildTile`:** a peça que ganha um monumento de segredo fica sem serra nem morro decorativo; o kit comum foge da encosta do morro e, sem outro lugar, sobe nela (`moundAt`); a casa passa a tirar do monumento um raio de 0,2 (`EGG_HOUSE`; antes 0,07, o de um poço).
+  - **Um por partida:** a cerejeira milenar, o lago da carpa e os profetas ganharam `once` (três lagos de carpa na mesma ilha tiravam a graça do achado).
+- **Frequência** (IA gulosa, 90 peças, sementes 1 a 24, Clássico): os profetas aparecem em 11 partidas (antes do gatilho novo, em 13); a onça em 13. Os outros gatilhos não mudaram. O menino do dique é raro com a gulosa (nenhuma de 70 sementes): a captura dele usou um gatilho de teste, fora do repositório.
+- **Custo.** De 646 a 5.508 triângulos por kit (profetas 5.508, lago 3.480, cerejeira 2.888, onça 1.662, menino 1.486, troll 1.484, queijo 1.312, gato da sorte 1.246, gato de Bastet 920, íbis 646), cada um uma vez por partida; somados, menos de 1,5% dos ~1,46 milhão de triângulos de 300 peças na Alta. Nenhum draw call a mais.
+- **Conferido** em partida de verdade (WebGL2 por software): Oriente semente 4, Brasil semente 2, Egito semente 6, Inverno semente 3 e Holanda semente 1. Caso novo em `tests/eggs.ts` (a peça com monumento fica sem morro; o kit comum não fica enterrado na encosta). `npm run check` e o smoke em WebGL2 passam.
+- **Limites.** O gato de Bastet e o íbis continuam pequenos com o zoom aberto (são um gato e uma ave): leem de perto e na distância média. O menino do dique, na beira de um lago, fica com um lado do dique dentro da água, de propósito. Falta ver em GPU de verdade.
 
 ## O que falta e do que depende
 

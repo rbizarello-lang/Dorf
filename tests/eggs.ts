@@ -470,6 +470,30 @@ for (const th of THEMES) {
     if (mixed[sectorOf(kit.x, kit.z)] === T.Grass) onGrass++;
   }
   ok(onGrass === 5, `monumento com where: fica no terreno pedido (${onGrass} de 5)`);
+
+  // O morro decorativo e o segredo: a peça com monumento fica sem serra nem morro (o lago ficava debaixo dele), e o kit
+  // comum foge da encosta ou, sem outro lugar, sobe nela. O raio do morro (0,45 no molde) está escrito aqui.
+  const ori = THEMES.find((t) => t.id === 'oriental')!;
+  const meadow = [T.Grass, T.Grass, T.Grass, T.Grass, T.Forest, T.Grass];
+  let hills = 0, cleared = 0, buried = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const plain = buildTile(meadow, seed * 7919, ori, base);
+    const mound = plain.decos.find((d) => d.key === 'hill' || d.key === 'peak');
+    if (!mound) continue;
+    hills++;
+    const big = buildTile(meadow, seed * 7919, ori, { ...base, eggs: [{ id: 'l', kit: 'lago-carpa', size: 0.125, scale: 2 }] });
+    if (big.decos.some((d) => d.key === 'egg:lago-carpa') && !big.decos.some((d) => d.key === 'hill' || d.key === 'peak')) cleared++;
+    if (mound.key !== 'hill') continue;
+    const small = buildTile(meadow, seed * 7919, ori, { ...base, eggs: [{ id: 'g', kit: 'gato-da-sorte', scale: 1 }] });
+    const kit = small.decos.find((d) => d.key === 'egg:gato-da-sorte')!, hill = small.decos.find((d) => d.key === 'hill')!;
+    const dx = kit.x - hill.x, dz = kit.z - hill.z, c = Math.cos(hill.ry), sn = Math.sin(hill.ry);
+    const d = Math.hypot((dx * c - dz * sn) / (0.45 * hill.sx), (dx * sn + dz * c) / (0.45 * hill.sz));
+    // Na barra do morro (o último quinto do raio) a encosta tem milímetros: ali o kit pode ficar no chão.
+    if (d < 0.8 && kit.y <= 0) buried++;
+  }
+  ok(hills >= 10, `morro: a amostra tem peças com relevo (${hills} de 60)`);
+  ok(cleared === hills, `morro: a peça com monumento fica sem serra nem morro (${cleared} de ${hills})`);
+  ok(buried === 0, `morro: o kit comum não fica enterrado na encosta (${buried})`);
 }
 
 if (fails) {

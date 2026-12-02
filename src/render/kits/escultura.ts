@@ -97,20 +97,43 @@ export function curve(pts: V3[], n: number): V3[] {
   return c.getPoints(n).map((p) => [p.x, p.y, p.z]);
 }
 
-/** Tubo ao longo de um caminho, de raio `r0` no começo a `r1` no fim (galhos, raízes, caudas). */
-export function tube(path: V3[], r0: number, r1 = r0, seg = 6, caps: [boolean, boolean] = [true, true]): THREE.BufferGeometry {
-  const P = path.map((p) => new THREE.Vector3(...p));
+/**
+ * Corpo ao longo de um caminho com a seção que muda: `sec(t)` dá as meias medidas [lado, alto] em cada ponto, com `t`
+ * de 0 (começo) a 1 (fim). O "alto" segue a normal levada ao longo do caminho, que começa para cima (peixes, troncos
+ * achatados, a cumeeira de um torii). `p` é o expoente do anel (2 = elipse).
+ */
+export function sweep(path: V3[], sec: (t: number) => [number, number], seg = 8, p = 2, caps: [boolean, boolean] = [true, true]): THREE.BufferGeometry {
+  const P = path.map((q) => new THREE.Vector3(...q));
   const tan = (i: number) => P[Math.min(i + 1, P.length - 1)].clone().sub(P[Math.max(i - 1, 0)]).normalize();
   const t0 = tan(0);
   const nrm = Math.abs(t0.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
   const rings: V3[][] = [];
   for (let i = 0; i < P.length; i++) {
     const t = tan(i);
-    // Transporte paralelo: a normal anterior deitada no plano do anel novo, para o tubo não torcer.
+    // Transporte paralelo: a normal anterior deitada no plano do anel novo, para o corpo não torcer.
     nrm.sub(t.clone().multiplyScalar(nrm.dot(t))).normalize();
     const b = t.clone().cross(nrm);
-    const r = r0 + (r1 - r0) * (i / Math.max(1, P.length - 1));
-    rings.push(ring([P[i].x, P[i].y, P[i].z], [nrm.x * r, nrm.y * r, nrm.z * r], [b.x * r, b.y * r, b.z * r], seg));
+    const [w, h] = sec(i / Math.max(1, P.length - 1));
+    rings.push(ring([P[i].x, P[i].y, P[i].z], [nrm.x * h, nrm.y * h, nrm.z * h], [b.x * w, b.y * w, b.z * w], seg, p));
+  }
+  return loft(rings, caps);
+}
+
+/** Tubo ao longo de um caminho, de raio `r0` no começo a `r1` no fim (galhos, raízes, caudas). */
+export function tube(path: V3[], r0: number, r1 = r0, seg = 6, caps: [boolean, boolean] = [true, true]): THREE.BufferGeometry {
+  return sweep(path, (t) => { const r = r0 + (r1 - r0) * t; return [r, r]; }, seg, 2, caps);
+}
+
+/**
+ * Fatia de um sólido de revolução: o perfil [raio, altura] gira só de `a0` a `a1` (radianos, em torno do eixo vertical,
+ * 0 = +x). `caps` fecha as duas faces do corte. Com o perfil começando e acabando no eixo (raio 0) sai um sólido
+ * fechado: a roda de queijo com a fatia tirada, a própria fatia, a folha de nenúfar com o seu rasgo.
+ */
+export function wedge(profile: [number, number][], seg: number, a0: number, a1: number, caps: [boolean, boolean] = [true, true]): THREE.BufferGeometry {
+  const rings: V3[][] = [];
+  for (let k = 0; k <= seg; k++) {
+    const a = a0 + ((a1 - a0) * k) / seg, c = Math.cos(a), sn = Math.sin(a);
+    rings.push(profile.map(([r, y]) => [r * c, y, r * sn] as V3));
   }
   return loft(rings, caps);
 }
