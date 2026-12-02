@@ -77,6 +77,18 @@ let yardBase = false;
 export const setYardBase = (on: boolean) => {
   yardBase = on;
 };
+/**
+ * Vila em quadras (item 2 da rodada 3 do visual): as casas de uma rua ficam de frente para ela, na mesma linha de fachada,
+ * lado a lado com a casa dominante ou do outro lado da rua (os lotes extras não caem mais em qualquer ponto do setor), a
+ * rua é mais larga e, onde duas ruas de vila se encontram sem pracinha, abre-se um largo. Só as casas extras mudam de
+ * lugar (gerador `r4`, à parte); a casa dominante e o resto da peça saem iguais. `?quadra=base` volta à vila de antes.
+ */
+const ROW_FRONT = 0.085;
+const ROW_LANE = 0.048;
+let rowBase = false;
+export const setRowBase = (on: boolean) => {
+  rowBase = on;
+};
 /** Fator do chão da mata (o campo de terreno da Terra contínua, `U.landCol`, usa o mesmo). */
 export const forestDark = () => (forestBase ? 1 : FOREST_DARK);
 /** Inclinação (altura por distância) acima da qual a decoração não assenta: ~17°, o resto é encosta de rocha. */
@@ -3016,8 +3028,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // 25% das casas de vila giram (um quarto delas 90°, o resto ±20°) para quebrar a grade de cumeeiras.
     if (sector >= 0) {
       const q = rv(), sg = rv() < 0.5 ? -1 : 1;
-      if (q < 0.1) ry += Math.PI / 2;
-      else if (q < 0.25) ry += sg * 0.35;
+      // Em quadra, só a casa dominante pode girar (e só um pouco): as da fila olham para a rua.
+      if (rowBase) {
+        if (q < 0.1) ry += Math.PI / 2;
+        else if (q < 0.25) ry += sg * 0.35;
+      } else if (!small && q < 0.25) ry += sg * 0.12;
     }
     const kx = randRange(prng, 0.8, kind.body === 'long' ? 1.1 : 1.3), kz = randRange(prng, 0.8, 1.3);
     const sc: [number, number, number] = [s * kx, s * sy, s * kz];
@@ -3209,12 +3224,21 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const [mx, mz] = edgeMid(i);
     const ux = mx / INR, uz = mz / INR;
     const sectorAng = -(Math.PI / 6 + (Math.PI / 3) * i);
+    // Quadra: os lotes ao lado da dominante (mesmo lado da rua) e defronte dela, na mesma linha de fachada.
+    const domAlong = (dom.x * ux + dom.z * uz) / INR, domSide = Math.sign(-uz * dom.x + ux * dom.z) || 1;
+    const rowSlots: [number, number][] = [];
+    for (const [da, sd] of [[0.32, 1], [-0.32, 1], [0, -1], [0.3, -1], [-0.3, -1], [0.16, -1], [-0.16, -1]] as const) {
+      const along = domAlong + da;
+      if (along >= 0.2 && along <= 0.86) rowSlots.push([along, sd * domSide]);
+    }
     const lotsAt = (count: number, range: [number, number]) => {
       for (let k = 0, tries = 0; k < count && tries < 10; tries++) {
-        const along = 0.3 + r4() * 0.46;
-        const sd = r4() < 0.5 ? -1 : 1;
+        const slot = rowBase ? null : rowSlots[tries];
+        if (!rowBase && !slot) break;
+        const along = slot ? slot[0] : 0.3 + r4() * 0.46;
+        const sd = slot ? slot[1] : r4() < 0.5 ? -1 : 1;
         const sc = (range[0] + range[1]) / 2;
-        const off = sd * (0.17 + r4() * 0.08 + houseR(sc) * 0.6);
+        const off = slot ? sd * (ROW_FRONT + houseR(sc) * 0.75) : sd * (0.17 + r4() * 0.08 + houseR(sc) * 0.6);
         const hx = ux * INR * along - uz * off, hz = uz * INR * along + ux * off;
         if (!free(hx, hz, 0.06) || clear(hx, hz) < 0.1 || Math.hypot(hx, hz) > INR - 0.1) continue;
         if (houses.some((h) => Math.hypot(h.x - hx, h.z - hz) < houseR(h.s) + houseR(sc) + 0.03)) continue;
@@ -3591,7 +3615,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const vg = tc(theme.ground[T.Village]);
     const dirt = vg.clone().lerp(tc(theme.roadBed), 0.45).multiplyScalar(0.8);
     // Rua e pracinha bem mais claras que o chão da vila: é a malha que faz as casas lerem em quarteirões.
-    const trail = vg.clone().lerp(tc(theme.roadBed), 0.25).lerp(WHITE, 0.38);
+    // Em quadra a rua puxa para a terra batida das estradas do tema (mais escura e mais quente que o chão claro da vila): a
+    // malha de ruas se lê também onde o chão da vila já é claro (Brasil, Egito), e não só no tom branco de antes.
+    const trail = rowBase ? vg.clone().lerp(tc(theme.roadBed), 0.25).lerp(WHITE, 0.38) : vg.clone().lerp(tc(theme.roadBed), 0.62).multiplyScalar(0.94);
     const VILLAGE: Splat = [0, 0, 0, 1];
     const plaza = !opts.center && vSectors.length >= 3 && clear(0, 0) > 0.14 && free(0, 0, 0.12);
     // Trechos da rua que não pisam em rio, estrada nem construção reservada.
@@ -3612,8 +3638,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const [mx, mz] = edgeMid(i);
       const l = Math.hypot(mx, mz) || 1;
       const end = plaza ? 0.14 : opts.center ? 0.3 : vSectors.length >= 2 || houses.some((h) => h.sector === i) ? 0 : 0.25;
-      lane([mx * 0.94, mz * 0.94], [(mx / l) * end, (mz / l) * end], 0.036);
+      lane([mx * 0.94, mz * 0.94], [(mx / l) * end, (mz / l) * end], rowBase ? 0.036 : ROW_LANE);
     }
+    // Largo: duas ou mais ruas de vila se encontram no meio da peça sem pracinha (a pracinha pede 3 bordas).
+    if (!rowBase && !plaza && !opts.center && vSectors.length >= 2 && open(0, 0) && free(0, 0, 0.06)) disc(g, 0, 0, 0.1, 0.0046, trail, 12, VILLAGE);
     for (const h of houses) {
       disc(g, h.x, h.z, 0.075 * h.s, 0.004, dirt, 8, VILLAGE);
       if (h.door) {

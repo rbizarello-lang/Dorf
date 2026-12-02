@@ -54,7 +54,7 @@ function hull(pts: readonly THREE.Vector3[]): THREE.Vector3[] {
  * `maxGrow` = até quanto pode se afastar (1 = só desliza, nunca afasta: a câmera que acompanha a jogada).
  * Devolve quantos pontos (da amostra) ainda ficaram cobertos ou fora da janela: 0 = tudo à vista.
  */
-export function frameBoard(rig: CameraRig, source: THREE.PerspectiveCamera, points: readonly THREE.Vector3[], boxes = hudBoxes(), maxGrow = MAX_GROW) {
+export function frameBoard(rig: CameraRig, source: THREE.PerspectiveCamera, points: readonly THREE.Vector3[], boxes = hudBoxes(), maxGrow = MAX_GROW, maxDist: number = rig.maxDist, center = false) {
   const w = innerWidth, h = innerHeight;
   if (!points.length || w < 100 || h < 100) return 0;
   const edge = { left: GAP, top: GAP, right: w - GAP, bottom: h - GAP };
@@ -93,16 +93,51 @@ export function frameBoard(rig: CameraRig, source: THREE.PerspectiveCamera, poin
     return n;
   };
 
+  /** Alvo que põe o centro da caixa da ilha projetada no centro da faixa livre (a perspectiva pede umas voltas). */
+  const centerIn = (start: THREE.Vector3, d: number) => {
+    const t = start.clone();
+    const mid = w / 2;
+    let top = edge.top, bottom = edge.bottom;
+    for (const r of boxes) {
+      if (r.bottom < h / 2) top = Math.max(top, r.bottom);
+      else if (r.top > h / 2) bottom = Math.min(bottom, r.top);
+    }
+    for (let it = 0; it < 4; it++) {
+      probe.target.copy(t);
+      probe.dist = d;
+      probe.apply(camera);
+      camera.updateMatrixWorld();
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of sample) {
+        v.copy(p).project(camera);
+        const x = (v.x + 1) * w / 2, y = (1 - v.y) * h / 2;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      if (!ground(mid, (top + bottom) / 2, a) || !ground((x0 + x1) / 2, (y0 + y1) / 2, b)) break;
+      t.add(b.sub(a));
+    }
+    return t;
+  };
+
   const d0 = rig.goalDist;
   const base = rig.goal.clone();
   const cand = new THREE.Vector3();
   let best: { target: THREE.Vector3; d: number; n: number; len: number } | null = null;
-  const dMax = Math.min(rig.maxDist, d0 * maxGrow);
+  const dMax = Math.min(maxDist, d0 * maxGrow);
   for (let d = d0; d <= dMax + 1e-6; d = d >= dMax ? Infinity : Math.min(dMax, d * 1.06)) {
     probe.target.copy(base);
     probe.dist = d;
     probe.apply(camera);
     camera.updateMatrixWorld();
+    if (center) {
+      // Tela estreita: nada de deslizar a ilha para o alto (lá a perspectiva a encolhe e ela parece caber);
+      // a ilha fica centrada na faixa livre e só a distância muda.
+      const t = centerIn(base, d);
+      const n = bad(t, d);
+      if (!best || n < best.n) best = { target: t, d, n, len: 0 };
+      if (n === 0) break;
+      continue;
+    }
     if (!ground(w / 2, h / 2, a)) continue;
     // Desloca o centro da vista numa grade de pontos da tela; vale o de menor deslocamento sem sobreposição.
     // Antes de qualquer teste (que move a câmera de prova): o chão sob cada ponto da grade, na vista base.
@@ -143,6 +178,13 @@ export function frameBoard(rig: CameraRig, source: THREE.PerspectiveCamera, poin
     if (!best || hit.n < best.n) best = { target: hit.target, d, n: hit.n, len: hit.len };
   }
   if (!best) return 0;
+  if (best.n > 0) {
+    // Nada livra todos os pontos (ilha larga numa tela estreita): o menor número de pontos cobertos
+    // empurrava a ilha para o alto da tela, onde a perspectiva a encolhe. Fica a maior distância
+    // tentada, com a ilha centrada na faixa livre entre os cartões de cima e os de baixo.
+    best = { target: centerIn(base, dMax), d: dMax, n: 0, len: 0 };
+    best.n = bad(best.target, dMax);
+  }
   rig.goal.copy(best.target);
   rig.goalDist = best.d;
   return best.n;
