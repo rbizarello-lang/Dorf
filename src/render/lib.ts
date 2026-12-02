@@ -1398,6 +1398,16 @@ function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn']) {
 
 // ---------------------------------------------------------------- animais, barcos, veículos
 
+/**
+ * Bichos do mapa (pasto, fauna do tema e os dos segredos) 35% maiores que o desenho: no zoom de jogo a vaca tinha um terço
+ * da casa e sumia entre as plantas (pedido do Roger em 02/12/2026). O escriba é gente e fica do tamanho dos aldeões.
+ */
+const BEAST_SCALE = 1.35;
+function beastGeometry(kind: AnimalKind): THREE.BufferGeometry {
+  const g = animalGeometry(kind);
+  return kind === 'scribe' ? g : g.scale(BEAST_SCALE, BEAST_SCALE, BEAST_SCALE);
+}
+
 function animalGeometry(kind: AnimalKind): THREE.BufferGeometry {
   const leg = (x: number, z: number, h: number, c: Col) => ({ geo: box(0.006, h, 0.006, x, 0, z), color: c });
   const legs = (lx: number, lz: number, h: number, c: Col) => [leg(lx, lz, h, c), leg(lx, -lz, h, c), leg(-lx, lz, h, c), leg(-lx, -lz, h, c)];
@@ -2716,9 +2726,9 @@ export class Lib {
     }
     set('flower', kit([{ geo: oct(0.014).translate(0, 0.024, 0), color: '#fff', tint: 1 }, { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.02, 0]), color: '#4f7a3a' }]));
     set('lily', kit([{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
-    set('animal', animalGeometry(theme.animals.kind));
+    set('animal', beastGeometry(theme.animals.kind));
     // Fauna extra do tema: um kit por espécie (`fauna:<kind>`), o mesmo desenho do bicho de pasto.
-    for (const f of theme.fauna ?? []) if (!this.geos.has(`fauna:${f.kind}`)) set(`fauna:${f.kind}`, isModelo(f.kind) ? modeloGeometry(modeloId(f.kind)) : animalGeometry(f.kind));
+    for (const f of theme.fauna ?? []) if (!this.geos.has(`fauna:${f.kind}`)) set(`fauna:${f.kind}`, isModelo(f.kind) ? modeloGeometry(modeloId(f.kind)) : beastGeometry(f.kind));
     // O tjalk anda em dois lotes, casco e velame (`boat:rig`), para o `Life` baixar o mastro sob a ponte levadiça.
     const lowerRig = theme.boat === 'tjalk' && theme.bridge?.style === 'draw' && !theme.models?.boat;
     set('boat', boatGeometry(theme.boat, theme.boatColors, lowerRig ? 'hull' : 'all'));
@@ -2745,7 +2755,7 @@ export class Lib {
     }
     for (const e of theme.eggs ?? []) for (const x of e.effect) if ((x.kind === 'kit' || x.kind === 'rastro') && !this.geos.has(`egg:${x.kit}`)) set(`egg:${x.kit}`, eggGeometry(x.kit));
     // Bichos que um ovo põe a viver na peça (efeito 'bichos'): o mesmo lote da fauna do tema, `fauna:<kind>`.
-    for (const e of theme.eggs ?? []) for (const x of e.effect) if (x.kind === 'bichos' && !this.geos.has(`fauna:${x.animal}`)) set(`fauna:${x.animal}`, animalGeometry(x.animal));
+    for (const e of theme.eggs ?? []) for (const x of e.effect) if (x.kind === 'bichos' && !this.geos.has(`fauna:${x.animal}`)) set(`fauna:${x.animal}`, beastGeometry(x.animal));
     // Trenó do Natal (ovo 'treno'): só existe nos temas que o pedem.
     if (theme.eggs?.some((e) => e.effect.some((x) => x.kind === 'evento' && x.event === 'treno'))) set('egg:sled', inv.skySledGeometry(PRIMS, theme.vehicleColors));
     set('coin', coinGeometry());
