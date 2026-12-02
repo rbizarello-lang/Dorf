@@ -30,7 +30,7 @@ export interface Script {
   gameUi: boolean;
 }
 
-export interface RenderOptions {
+interface RenderOptions {
   size: VideoSize;
   quality: Quality;
   /** Pixels desenhados por pixel do vídeo em cada eixo (o Cinema desenha 1,5× e reduz). */

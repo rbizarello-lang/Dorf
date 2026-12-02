@@ -2,7 +2,7 @@
 // Cantos nos ângulos 0°, 60°, ... e a borda i fica entre o canto i e o i+1
 // (ponto médio a 30° + 60°·i). Ângulos medidos no plano XZ com atan2(z, x).
 
-export const SQRT3 = Math.sqrt(3);
+const SQRT3 = Math.sqrt(3);
 /** Raio externo (centro → canto). */
 export const HEX_R = 1;
 /** Raio interno (centro → meio da borda). */

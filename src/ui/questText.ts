@@ -67,7 +67,7 @@ export function lastPieceNote(activeQuest: boolean, fixedStack: boolean) {
   return activeQuest ? 'Última peça. Cumprir uma missão devolve peças à pilha.' : 'Última peça. Cercar uma peça com 6 vizinhas encaixadas devolve uma à pilha.';
 }
 
-export interface PeekParts {
+interface PeekParts {
   points: number;
   /** Bordas que encaixam e se o encaixe é perfeito; 0 e false onde a regra não conta bordas (Terra contínua). */
   matches: number;
@@ -94,10 +94,10 @@ export function peekLines(p: PeekParts) {
   return { text: parts.join(' · '), sub: p.scenery.filter(Boolean).join(' · ') };
 }
 
-export interface Inset { l: number; t: number; r: number; b: number }
-export interface Box { left: number; top: number; right: number; bottom: number }
+interface Inset { l: number; t: number; r: number; b: number }
+interface Box { left: number; top: number; right: number; bottom: number }
 
-export interface EdgeArrow {
+interface EdgeArrow {
   x: number;
   y: number;
   /** Para onde a seta aponta, em radianos (0 = direita, π/2 = para baixo, como na tela). */

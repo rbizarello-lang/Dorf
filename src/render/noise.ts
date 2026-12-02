@@ -248,7 +248,7 @@ function causticVolume(S: number, F: number, seed: number): Uint8Array {
 const CAUSTIC_SEED = 97;
 
 /** O volume inteiro, na hora (scripts e testes). */
-export function makeCausticData(): Uint8Array {
+function makeCausticData(): Uint8Array {
   return causticVolume(CAUSTIC_SIZE, CAUSTIC_FRAMES, CAUSTIC_SEED);
 }
 

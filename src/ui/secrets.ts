@@ -66,7 +66,7 @@ export function secretHint(egg: EggSpec, terrainNames: readonly string[]): strin
 }
 
 /** Uma linha da lista de segredos: o achado diz o nome e o contexto; o que falta é "?" com a pista. */
-export interface SecretRow {
+interface SecretRow {
   id: string;
   found: boolean;
   name: string;

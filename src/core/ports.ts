@@ -102,7 +102,7 @@ export function riverPath(edgesAt: RiverEdges, q: number, r: number, from: reado
   return [unkey(origin), ...path.reverse()];
 }
 
-export interface Voyage {
+interface Voyage {
   connected: Port[];
   shipments: { port: Port; tiles: number }[];
   joins: boolean;

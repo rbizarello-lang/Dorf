@@ -22,7 +22,7 @@ export interface TipEvent {
 /** Cartão de modo (J3.4): três linhas, não mais. */
 const lines = (...l: [string, string, string]) => l.join('<br>');
 
-export interface TipText { title: string; html: string }
+interface TipText { title: string; html: string }
 
 export function tipText(id: TipId, theme: Theme, R: Rules, ev: TipEvent = {}): TipText {
   const water = theme.terrainNames[T.Water], rail = theme.terrainNames[T.Rail];

@@ -8,7 +8,7 @@ import type { ModeloId } from '../render/kits/modelos.data';
 // O renderizador sabe desenhar cada kit; o tema escolhe e colore.
 // Índices de terreno (enum T): 0 Prado, 1 Floresta, 2 Plantação, 3 Vila, 4 Rio, 5 Estrada/trilhos.
 
-export type Period = 'antiguidade' | 'medieval' | 'moderna' | 'contemporanea' | 'futuro' | 'fantasia';
+type Period = 'antiguidade' | 'medieval' | 'moderna' | 'contemporanea' | 'futuro' | 'fantasia';
 
 export type TreeGeo =
   | 'conifer' // pinheiro em camadas
@@ -94,7 +94,7 @@ export interface HouseKind {
 
 /** Remate do palácio no Centro da vila, na última era. */
 /** Timbre da melodia do tema (sintetizado em src/audio.ts). */
-export type MusicTimbre =
+type MusicTimbre =
   | 'flute' // seno com sopro (padrão)
   | 'reed' // palheta: dente-de-serra abafado
   | 'pluck' // corda dedilhada (Karplus-Strong)
@@ -102,7 +102,7 @@ export type MusicTimbre =
   | 'glass'; // vidro: seno com parcial aguda
 
 /** Forma da maravilha do tema (geometria paramétrica em lib.ts). */
-export type WonderCore =
+type WonderCore =
   | 'castle' // torre de menagem e 4 torres de conto
   | 'civic' // paço municipal: bloco com frontão e lanterna
   | 'church' // igreja colonial de duas torres
@@ -202,9 +202,9 @@ export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffal
 /** Modelo pronto do piloto (`?modelos`, `render/kits/modelos.ts`) no lugar de um kit desenhado em código. */
 export type ModeloKit = `modelo:${ModeloId}`;
 /** Peças de chão do prado (`Theme.groundKits`). */
-export type GroundKit = 'cupinzeiro' | ModeloKit;
+type GroundKit = 'cupinzeiro' | ModeloKit;
 /** Kits de um só desenho por tema que um modelo pronto pode substituir (`Theme.models`). */
-export type ModelSlot = 'boat' | 'moored' | 'barn' | 'well' | 'silo';
+type ModelSlot = 'boat' | 'moored' | 'barn' | 'well' | 'silo';
 /**
  * Enfeites desenhados em código (`Theme.details.scatter`). Um kit novo entra com o valor aqui e o `case` em `propGeometry`
  * (render/kits/vila.ts): o compilador cobra a entrada.
@@ -271,7 +271,7 @@ export interface DetailSpec {
  * árvores de quintal, a cerca de divisa, as bandeirolas da praça e a colheita em fileira. Camada 3: o segundo lavrador, outra
  * divisa, outro fio de bandeirolas e mais uma rodada de tudo.
  */
-export interface ThemeDetails {
+interface ThemeDetails {
   /** Detalhes parados por lugar. Em cada camada, cada lugar da peça sorteia mais um entre os que já valem nela. */
   scatter?: DetailSpec[];
   /** Bancas na pracinha (peça com vila em 3 ou mais bordas e o poço no meio): as cores dos toldos. Uma na camada 0, outra e o vendedor na 1. */
@@ -310,13 +310,13 @@ export interface ThemeDetails {
   fence?: string[];
 }
 /** Bandos de pássaros do céu (`Theme.skyBirds`). */
-export type SkyBirdKit = 'arara';
+type SkyBirdKit = 'arara';
 
 /** Onde uma espécie de `Theme.fauna` aparece: no prado, na mata, no campo de cultivo, na beira do rio ou dentro da água. */
-export type FaunaWhere = 'prado' | 'floresta' | 'campo' | 'margem' | 'agua';
+type FaunaWhere = 'prado' | 'floresta' | 'campo' | 'margem' | 'agua';
 
 /** Uma espécie extra do tema (além de `animals`, que fica como o bicho de pasto da vila e das cercas). */
-export interface FaunaSpec {
+interface FaunaSpec {
   kind: AnimalKind | ModeloKit;
   /** Peso no sorteio entre as espécies do tema (a espécie sorteada vira o bicho da peça). */
   weight: number;
@@ -331,7 +331,7 @@ export interface FaunaSpec {
 }
 
 /** Sons de ambiente sintetizados que um tema pode pedir (audio.ts, `Sfx.setThemeAmbience`). */
-export type AmbienceKind = 'aves' | 'sapos' | 'grilos' | 'cigarras' | 'vento' | 'gelo' | 'sinos' | 'agua';
+type AmbienceKind = 'aves' | 'sapos' | 'grilos' | 'cigarras' | 'vento' | 'gelo' | 'sinos' | 'agua';
 
 export interface AmbienceSpec {
   kind: AmbienceKind;
@@ -352,11 +352,11 @@ export type BoatKind =
   | 'paddle' // vapor de roda de pás na popa
   | 'hover';
 /** Como a borda "linha" (índice 5) é desenhada. */
-export type RoadStyle = 'rail' | 'dirt' | 'stone' | 'sand' | 'maglev' | 'dike' | 'stepstone'; // stepstone: terra batida com lajes de passo (tobiishi), sem trilhos nem sulcos paralelos
+type RoadStyle = 'rail' | 'dirt' | 'stone' | 'sand' | 'maglev' | 'dike' | 'stepstone'; // stepstone: terra batida com lajes de passo (tobiishi), sem trilhos nem sulcos paralelos
 /** O que anda pela linha: trem, carroça, caravana de animais, maglev. */
 export type VehicleKind = 'steam' | 'cart' | 'caravan' | 'maglev' | 'oxcart' | 'sled';
 /** Estrutura construída quando vila encosta em plantação. */
-export type MillStyle =
+type MillStyle =
   | 'windmill' // moinho de vento com pás de pano
   | 'granary' // celeiro de silos redondos
   | 'windpump' // moinho-bomba americano: torre de treliça, rotor de aço e caixa d'água
@@ -398,7 +398,7 @@ export type EmblemId =
   | 'estrela'
   | 'condor';
 /** Bruma, vento e filtro de cor do tema, por cima da hora do dia. */
-export interface Atmos {
+interface Atmos {
   /** Multiplica a densidade da bruma da hora. 1 deixa a hora como está. */
   haze: number;
   /** Cor para onde a bruma puxa. */

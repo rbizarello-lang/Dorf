@@ -13,11 +13,11 @@ import { drawPhotoFrame, type PhotoFrameSpec } from './photoFrame';
 // O jogo entra pelo `CaptureHost`; daqui só sai o estado da tela (`stage`) e a gravação.
 
 /** O que a tela está fazendo: o jogo, o modo foto, ou um vídeo sendo desenhado (o laço não desenha). */
-export type Stage = 'play' | 'photo' | 'export';
+type Stage = 'play' | 'photo' | 'export';
 /** O estado do jogo quando a gravação começou. */
 type TakeStart = Pick<Script, 'theme' | 'seed' | 'rules' | 'specials' | 'prefix' | 'tod'>;
 
-export interface CaptureHost {
+interface CaptureHost {
   canvas: HTMLCanvasElement;
   world: World;
   hud: Hud;
@@ -71,7 +71,7 @@ function photoPixels(size: PhotoSize) {
 /** A foto é desenhada 1,5× acima do tamanho final e reduzida (a supersamplagem do Cinema). */
 const PHOTO_SUPERSAMPLE = 1.5;
 
-export const RESOLUTIONS = { 1080: '1080p', 1440: '1440p', 2160: '4K' } as const;
+const RESOLUTIONS = { 1080: '1080p', 1440: '1440p', 2160: '4K' } as const;
 export const VIDEO_QUALITIES = ['cinema', 'ultra', 'high'] as const;
 const CAMERAS: Record<Smoothing, string> = { off: 'Como gravada', light: 'Suave', cinematic: 'Cinematográfica' };
 

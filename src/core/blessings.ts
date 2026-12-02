@@ -7,7 +7,7 @@ import type { SynKind } from './synergy';
 
 export type BlessingId = 'lumber' | 'mill' | 'pasture' | 'apiary' | 'surveyors' | 'builders' | 'pilgrims' | 'cartographers';
 
-export const BLESSING_IDS: readonly BlessingId[] = ['lumber', 'mill', 'pasture', 'apiary', 'surveyors', 'builders', 'pilgrims', 'cartographers'];
+const BLESSING_IDS: readonly BlessingId[] = ['lumber', 'mill', 'pasture', 'apiary', 'surveyors', 'builders', 'pilgrims', 'cartographers'];
 
 /** Os números de cada carta (o oráculo dos testes reimplementa os efeitos com os mesmos valores). */
 export const BLESSING = {

@@ -5,7 +5,7 @@ import type { KitPart, KitTools } from './brasil';
 // curral reaproveitam os kits que já existem (`barn`, `fence`). Convenções do lib: a frente (porta)
 // fica em +z, a carroça olha para +x e todos ficam sobre o chão (y = 0); `tint = 1` deixa a cor da instância tingir a parte.
 
-export interface FarmColors {
+interface FarmColors {
   /** Parede e telhado da casa do tema (a sede) e a madeira. */
   walls: string;
   roofs: string;

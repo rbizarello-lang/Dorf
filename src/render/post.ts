@@ -115,7 +115,7 @@ const WATER_MASK = (r: any) => smoothstep(0.02, 0.04, r).mul(smoothstep(0.14, 0.
  * médios e escuros. Esta só atua nos realces (bloom, brilhos na água).
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const shoulder = (x: any) => {
+const shoulder = (x: any) => {
   const a = 0.8;
   return x.min(a).add(float(1).sub(x.sub(a).max(0).div(1 - a).negate().exp()).mul(1 - a));
 };

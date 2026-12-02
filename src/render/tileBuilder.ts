@@ -115,7 +115,7 @@ export const WATER_Y = -0.02;
 /** Fundo do rio no lábio da cachoeira: 12 mm de água por cima. */
 const LIP_Y = WATER_Y - 0.012;
 const BED_Y = 0.004;
-export const RIVER_HW = 0.19;
+const RIVER_HW = 0.19;
 /** Meia-largura do rio na borda (estreito, normal, largo), com o peso de cada uma. */
 const RIVER_WIDTHS: ReadonlyArray<readonly [number, number]> = [
   [0.13, 0.3],
@@ -140,7 +140,7 @@ const BED_DEPTH = 0.048;
 const BANK_W = 0.075;
 /** Relevo suave: até que distância da borda a água da vizinha do outro lado entra na conta da margem (`BuildOpts.nbWater`). */
 const NB_BANK_REACH = 0.5;
-export const ROAD_HW = 0.1;
+const ROAD_HW = 0.1;
 /**
  * Fundação das casas nas Encostas: metade da largura da fundação em frações da parede (a Paisagem viva alarga a casa até 15% depois
  * da montagem, então a pedra já nasce larga o bastante), a grade e a fileira de lado com que se mede o chão sob ela, o desnível
@@ -160,7 +160,7 @@ const DIKE_H = 0.05;
 
 /** spin: pás e rodas; wander: animais; chop/tend/carry: aldeões (golpe de machado, capina, vai e vem);
  * swim: peixe de cardume (gira em volta de um centro, com o raio em `orbit`); bob: barco ancorado. */
-export type Anim = 'spin-z' | 'spin-x' | 'wander' | 'chop' | 'tend' | 'carry' | 'swim' | 'bob' | 'watch' | 'scrub' | 'cast';
+type Anim = 'spin-z' | 'spin-x' | 'wander' | 'chop' | 'tend' | 'carry' | 'swim' | 'bob' | 'watch' | 'scrub' | 'cast';
 
 export interface Deco {
   key: string;
@@ -545,7 +545,7 @@ const BERRY_CHANCE = 0.06;
 const LANDMARK_SCALE = 1.25;
 const LUSH = new THREE.Color('#5fa83a');
 
-export interface Path {
+interface Path {
   pts: V2[];
   hw: number;
   /** Meia-largura em cada ponto (rios de largura variável); sem isso, vale `hw`. */
@@ -569,16 +569,6 @@ function line(a: V2, b: V2, n: number): V2[] {
     out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
   }
   return out;
-}
-
-/** Caminhos de rio/estrada dentro da peça: curva entre duas bordas, ou retas até o centro. */
-export function pathsFor(edges: readonly T[], terr: T, hw: number): { paths: Path[]; idx: number[] } {
-  const idx: number[] = [];
-  for (let i = 0; i < 6; i++) if (edges[i] === terr) idx.push(i);
-  const paths: Path[] = [];
-  if (idx.length === 2) paths.push({ pts: bezier(edgeMid(idx[0]), [0, 0], edgeMid(idx[1]), 16), hw });
-  else for (const i of idx) paths.push({ pts: line(edgeMid(i), [0, 0], 8), hw });
-  return { paths, idx };
 }
 
 /** Peso de cada terreno ao escolher para que lado a via se curva: ela foge da vila e da mata. */
@@ -767,7 +757,7 @@ function polyEdgeDist(x: number, z: number, pts: V2[]) {
  */
 export type Lavoura = 'campo' | 'base';
 export const LAVOURAS: readonly Lavoura[] = ['base'];
-export let LAVOURA: Lavoura = 'campo';
+let LAVOURA: Lavoura = 'campo';
 export function setLavoura(v: Lavoura) {
   LAVOURA = v;
 }
@@ -914,7 +904,7 @@ function polyEdgeDistOut(x: number, z: number, pts: V2[], out: boolean[]) {
   return best;
 }
 
-export interface WaterShape {
+interface WaterShape {
   /** Bordas de água. */
   idx: number[];
   /** Meia-largura preferida em cada borda (0 onde não há água). */

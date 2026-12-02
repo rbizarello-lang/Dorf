@@ -6,31 +6,31 @@ import { corner, edgeMid, hexToWorld } from '../core/hex';
 import type { SiteKind } from '../core/sites';
 import { T } from '../core/tiles';
 
-export interface MapTile {
+interface MapTile {
   q: number;
   r: number;
   edges: readonly number[];
 }
 
-export interface MapQuest {
+interface MapQuest {
   q: number;
   r: number;
   color: string;
 }
 
-export interface MapSite {
+interface MapSite {
   q: number;
   r: number;
   kind: SiteKind;
 }
 
-export interface MapNode {
+interface MapNode {
   q: number;
   r: number;
   kind: 'market' | 'port' | 'both';
 }
 
-export interface MapHarbor {
+interface MapHarbor {
   q: number;
   r: number;
   id: number;
@@ -38,7 +38,7 @@ export interface MapHarbor {
   delivered: boolean;
 }
 
-export interface MapFrame {
+interface MapFrame {
   quests: readonly MapQuest[];
   sites: readonly MapSite[];
   /** Mercados e portos da Estrada Real. */

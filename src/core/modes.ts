@@ -107,7 +107,7 @@ export function dailySeed(d = new Date()) {
 }
 
 /** Uma variação de regra do Desafio do dia: só dados de `Rules`, que o oráculo dos testes já cobre. */
-export interface DailyRule {
+interface DailyRule {
   id: string;
   name: string;
   /** Uma frase para o jogador, mostrada ao começar. */

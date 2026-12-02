@@ -68,7 +68,7 @@ class Mesh {
   }
 }
 
-export interface PeakOpts {
+interface PeakOpts {
   /** Neve nos cumes (pela altura, com a linha irregular). */
   snow: boolean;
   /** Cor do pé da serra (o chão de prado do tema: a rocha nasce da terra sem emenda). */
@@ -183,7 +183,7 @@ export function hillProfile(d: number) {
   return Math.max(-0.1, Math.pow(Math.cos(Math.min(1, d) * Math.PI * 0.5), 1.25) * 1.1 - 0.1);
 }
 
-export interface HillOpts {
+interface HillOpts {
   /** Versão leve para o zoom aberto. */
   far?: boolean;
 }

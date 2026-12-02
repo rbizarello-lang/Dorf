@@ -5,9 +5,9 @@ import type { EmblemId, FrameKind, Theme } from '../themes/types';
 // substitui painel e tinta quando o material pede (madeira escura, metal); no papel
 // valem as cores do próprio tema. Tinta × painel fica em 7:1 ou mais (tests/legibility.ts).
 
-export const FRAME_KINDS: readonly FrameKind[] = ['papel', 'pergaminho', 'papiro', 'madeira', 'seda', 'washi', 'metal', 'pedra'];
+const FRAME_KINDS: readonly FrameKind[] = ['papel', 'pergaminho', 'papiro', 'madeira', 'seda', 'washi', 'metal', 'pedra'];
 
-export interface FramePalette {
+interface FramePalette {
   panel: string;
   ink: string;
   soft: string;

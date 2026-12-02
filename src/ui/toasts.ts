@@ -12,10 +12,10 @@ export function toastMs(lines: readonly ToastLine[]) {
 }
 
 /** Com tantos avisos esperando, cada um que entra fica menos tempo (a fila comprida atrasaria o aviso). */
-export const RUSH_AT = 2;
+const RUSH_AT = 2;
 export const RUSH = 0.6;
 
-export interface QueueHost<T> {
+interface QueueHost<T> {
   show(item: T, ms: number): void;
   hide(item: T): void;
   /** `setTimeout`, ou o relógio falso do teste. */

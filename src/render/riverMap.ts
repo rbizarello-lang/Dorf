@@ -8,14 +8,14 @@ import { GROUND_EXTENT } from './groundMap';
 // então a ordem das peças não importa: um rio posto depois também fertiliza o campo que já estava lá.
 // O material do chão lê o mapa (materials.ts); sem `floodplain` no tema, ninguém o preenche.
 
-export const RIVER_SIZE = 512;
+const RIVER_SIZE = 512;
 /** Distância máxima guardada, em unidades do mundo (o resto vale "longe"). */
 export const RIVER_DMAX = 6;
 const TEXEL = (GROUND_EXTENT * 2) / RIVER_SIZE;
 /** Pontos da água mais próximos que isto contam como um só. */
 const GRID = 0.07;
 
-export class RiverMap {
+class RiverMap {
   readonly data = new Uint8Array(RIVER_SIZE * RIVER_SIZE).fill(255);
   readonly texture: THREE.DataTexture;
   private dirty = false;

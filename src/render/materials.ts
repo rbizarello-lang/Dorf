@@ -193,8 +193,8 @@ export const slotHex = () => {
   return mix(slotAlpha, rest, slotRest);
 };
 /** Pinceladas (noise.ts): traços longos, toques curtos e manchas de tom. */
-export const brushTex = makeBrushTexture();
-export const waterTex = makeWaterTexture();
+const brushTex = makeBrushTexture();
+const waterTex = makeWaterTexture();
 
 // Os tipos do TSL distinguem nós "variáveis" de expressões e travam composições válidas;
 // nos auxiliares abaixo usamos um tipo aberto (a validação real é a compilação do shader).
@@ -211,7 +211,7 @@ export const CLOUD_TOP = 6.6;
 const cloudDrift = (): N => vec2(U.time.mul(0.13), U.time.mul(0.071));
 
 /** Ruído da cobertura de nuvens em (x, z): manchas grandes que andam com o vento. */
-export const cloudField = (xz: N2): N => texture(noiseTex, xz.add(cloudDrift()).div(42)).r;
+const cloudField = (xz: N2): N => texture(noiseTex, xz.add(cloudDrift()).div(42)).r;
 
 /**
  * Onde há nuvem de verdade (0 a 1): cúmulos menores agrupados dentro das manchas mais densas.
@@ -227,7 +227,7 @@ export const cloudPuff = (xz: N2): N => {
  * Sombra das nuvens (1 = sol pleno): só escurece a luz direta. Lê a cobertura no ponto em que
  * o raio até o sol cruza a camada das nuvens, então cada sombra fica sob a sua nuvem.
  */
-export const cloudLight = Fn(([p]: [N2]) => {
+const cloudLight = Fn(([p]: [N2]) => {
   const q = p.add(U.sunDir.xz.div(U.sunDir.y.max(0.15)).mul((CLOUD_BASE + CLOUD_TOP) / 2));
   // Véu leve onde o ruído passa da metade e sombra mais funda sob os cúmulos.
   return float(1).sub(U.clouds.mul(smoothstep(0.47, 0.7, cloudField(q))).mul(1.8)).sub(cloudPuff(q).mul(0.3));
@@ -962,7 +962,7 @@ const CAUSTIC_TILE = 0.6;
 const CAUSTIC_LOOP = 7;
 const CAUSTIC_GAIN = 0.8;
 
-export const causticTex = makeCausticTexture();
+const causticTex = makeCausticTexture();
 
 /** Esteiras dos barcos, preenchidas pelo life.ts: (x, z, rumo × força), os mais perto da câmera. */
 export const WAKE_MAX = 8;
@@ -1283,7 +1283,7 @@ export function makeFallMaterial() {
  * do `seaMap`, que cada peça pinta ao assentar). O entorno e a laje das casas vazias usam a MESMA curva: sem
  * a laje a sombra sumia (a laje, clara e meio opaca, cobre toda a faixa onde ela cai).
  */
-export const footShade = (d: N): N => {
+const footShade = (d: N): N => {
   const wide = float(1).sub(smoothstep(0.0, 1.3, d)).pow(1.5);
   const tight = float(1).sub(smoothstep(0.0, 0.35, d)).pow(2);
   return float(1).sub(wide.mul(0.66)).mul(float(1).sub(tight.mul(0.4)));

@@ -200,14 +200,14 @@ export interface Placed {
 }
 
 /** Terra contínua, na prévia de uma peça: continuidade e pontos de cada borda encostada (NaN / 0 sem vizinho) e se a peça é perfeita. */
-export interface TerraCheck {
+interface TerraCheck {
   s: number[];
   pay: number[];
   perfect: boolean;
 }
 
 /** Terra contínua, o que uma jogada rendeu além das emendas. */
-export interface TerraResult {
+interface TerraResult {
   /** Pontos das emendas (já com o perfeito e as interações fora; só a soma das bordas). */
   seams: number;
   /** Crescimento das manchas (sobre a maior marca) e fechamento (manchas cercadas). */

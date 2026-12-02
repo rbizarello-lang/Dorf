@@ -16,7 +16,7 @@ export const TIME_ICON: Record<TimeOfDay, string> = { dawn: '◒', aurora: '✺'
 /** Ordem do botão e da tecla L: o dia passa uma hora por vez. */
 export const TIME_ORDER: TimeOfDay[] = ['dawn', 'aurora', 'day', 'golden', 'dusk', 'night'];
 
-export interface MarkerView {
+interface MarkerView {
   id: number;
   x: number;
   y: number;
@@ -89,7 +89,7 @@ function questCard(q: Quest, theme: Theme) {
 }
 
 /** Seção "Sua casa" no topo do menu de temas: cor da casa e brasão. */
-export interface HouseMenu {
+interface HouseMenu {
   /** Uma das oito cores da casa, uma das liberadas (`colors`) ou null = a cor do tema. */
   color: string | null;
   banner: Banner;
@@ -127,7 +127,7 @@ function houseSection(h: HouseMenu) {
 }
 
 /** Opção de um menu do topo (qualidade, câmera). */
-export interface MenuItem {
+interface MenuItem {
   id: string;
   label: string;
   note?: string;

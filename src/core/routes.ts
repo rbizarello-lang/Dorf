@@ -39,7 +39,7 @@ function marketAt(edges: readonly T[], special?: string): boolean {
 }
 
 /** Porto: vila colada a rio ou lago dentro da peça. */
-export function isPort(p: Placed): boolean {
+function isPort(p: Placed): boolean {
   return portAt(p.edges);
 }
 
