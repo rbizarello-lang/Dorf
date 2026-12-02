@@ -18,7 +18,7 @@ import { previewGrowth } from './core/living';
 import { DIRS, edgeMid, hexDistance, HEX_R, hexToWorld, hkey, unkey, worldToHex } from './core/hex';
 import { routeMarks, type RouteHit, type RouteMark } from './core/routes';
 import type { PassingWeather, Quality, TimeOfDay } from './render/world';
-import { PITCH_MAX, PITCH_MIN } from './render/cameraRig';
+import { PITCH_MAX, PITCH_MIN, START_YAW } from './render/cameraRig';
 import { DynRes } from './render/dynres';
 import { groundMap } from './render/groundMap';
 import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from './render/framePacing';
@@ -27,8 +27,8 @@ import { autoStartTier, gpuName } from './render/gpuTier';
 import { A as FOG } from './render/atmosphere';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
-import { LUZ, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
-import { setForestBase, setYardBase } from './render/tileBuilder';
+import { LUZ, setSeamOff, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
+import { setForestBase, setRowBase, setYardBase } from './render/tileBuilder';
 import { migrateBests } from './themes/legacy';
 import { THEMES, themeById, type Theme } from './themes/themes';
 import { applyModelos } from './themes/modelos';
@@ -103,7 +103,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -184,6 +184,8 @@ world.reliefSoft = params.get('relevo') !== 'base';
 setForestBase(params.get('mata') === 'base');
 // `?vila=base`: a vila sem os quintais e as muretas do item 3.1 da rodada 2, para capturas antes e depois.
 setYardBase(params.get('vila') === 'base');
+setRowBase(params.get('quadra') === 'base');
+setSeamOff(params.get('realce') === '0');
 // `?chao=base`: o chão dos temas de antes da onda 2 (vila como foco de valor, `Theme.groundBefore`); os telhados ficam os novos.
 if (params.get('chao') === 'base') for (const th of THEMES) if (th.groundBefore) th.ground = th.groundBefore;
 {
@@ -886,6 +888,41 @@ function undo() {
   hud.toast(left - 1 > 0 && left - 1 < 99 ? `Jogada desfeita · restam ${left - 1}` : 'Jogada desfeita');
 }
 
+/** Até onde o enquadramento afasta a câmera em retrato: a ilha larga não cabia na largura com o teto de 46. */
+const NARROW_MAX_DIST = 64;
+
+/** Até quanto o enquadramento em retrato gira a câmera a partir do giro inicial: a luz de diorama fica a 105° dele, e até 60° o sol segue de lado. */
+const NARROW_TURN = Math.PI / 3;
+
+/**
+ * Em retrato, a ilha comprida deitada na largura ficava pequena e com a tela vazia em cima e embaixo:
+ * gira a câmera (até `NARROW_TURN` do giro inicial) para o lado comprido ficar na altura da tela. Só
+ * gira se a ilha couber pelo menos 12% maior; quem já girou para longe do início fica com o seu giro.
+ */
+function turnLongAxis(tiles: readonly { q: number; r: number }[], aspect: number) {
+  const rig = world.rig;
+  const off = Math.atan2(Math.sin(rig.goalYaw - START_YAW), Math.cos(rig.goalYaw - START_YAW));
+  if (Math.abs(off) > NARROW_TURN + 1e-3 || tiles.length < 4) return;
+  const pts = tiles.map(({ q, r }) => hexToWorld(q, r));
+  // Largura e fundo da ilha vistos de um giro; o fundo encolhe pela inclinação da câmera de longe.
+  const need = (yaw: number) => {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    let w0 = Infinity, w1 = -Infinity, d0 = Infinity, d1 = -Infinity;
+    for (const p of pts) {
+      const across = p.x * fz - p.z * fx, along = p.x * fx + p.z * fz;
+      w0 = Math.min(w0, across); w1 = Math.max(w1, across); d0 = Math.min(d0, along); d1 = Math.max(d1, along);
+    }
+    return Math.max(w1 - w0 + 2 * HEX_R, (d1 - d0 + 2 * HEX_R) * Math.sin(rig.basePitch(rig.maxDist)) * aspect * 1.25);
+  };
+  const now = need(rig.goalYaw);
+  let best = rig.goalYaw, bestNeed = now;
+  for (let d = -NARROW_TURN; d <= NARROW_TURN + 1e-6; d += Math.PI / 36) {
+    const n = need(START_YAW + d);
+    if (n < bestNeed) { best = START_YAW + d; bestNeed = n; }
+  }
+  if (bestNeed < now * 0.88) rig.goalYaw = rig.goalYaw + Math.atan2(Math.sin(best - rig.goalYaw), Math.cos(best - rig.goalYaw));
+}
+
 function frameCamera(instant: boolean) {
   const b = game.board;
   const landmarks = b.ports.length ? [...b.list, ...b.ports] : b.list;
@@ -904,9 +941,18 @@ function frameCamera(instant: boolean) {
   world.rig.goal.set(cx, 0, cz);
   // Em retrato (celular) a largura é o limite: afasta a câmera proporcionalmente.
   const aspect = Math.min(1.4, Math.max(0.45, window.innerWidth / Math.max(1, window.innerHeight)));
-  world.rig.goalDist = THREE.MathUtils.clamp((maxR * (b.ports.length ? 2.5 : 2.1) + 5) * Math.max(1, 1.25 / aspect), 7, 46);
+  const narrow = Math.max(1, 1.25 / aspect);
+  world.rig.goalDist = THREE.MathUtils.clamp((maxR * (b.ports.length ? 2.5 : 2.1) + 5) * narrow, 7, 46);
   // `?enquadra=0` volta à fórmula de antes (capturas antes e depois com o mesmo build).
-  if (!b.ports.length && params.get('enquadra') !== '0') {
+  const fit = !b.ports.length && params.get('enquadra') !== '0';
+  // Em retrato o `frameBoard` acha a distância: parte da fórmula da tela larga e se afasta só até a ilha
+  // caber entre os cartões (a fórmula multiplicada pela proporção deixava a ilha pequena e, além do teto
+  // de 46, sem caber: o enquadramento a empurrava para o alto da tela).
+  if (fit && narrow > 1) {
+    world.rig.goalDist = THREE.MathUtils.clamp(maxR * 2.1 + 5, 7, 46);
+    turnLongAxis(landmarks, aspect);
+  }
+  if (fit) {
     // O HUD cobre cantos da tela (pilha, placar, barra): o centro da vista e, se preciso, a distância
     // saem do que está de fato à vista, sem mexer em inclinação, giro nem no zoom de quem joga.
     const seen = new Set<string>();
@@ -921,7 +967,11 @@ function frameCamera(instant: boolean) {
         pts.push(new THREE.Vector3(x, y, z));
       }
     }
-    frameBoard(world.rig, world.camera, pts);
+    if (narrow > 1) {
+      frameBoard(world.rig, world.camera, pts, undefined, 1.6 * narrow, NARROW_MAX_DIST, true);
+      // Um respiro de 4% além do justo (o `frameBoard` para no primeiro passo em que tudo cabe).
+      if (world.rig.goalDist > maxR * 2.1 + 5) world.rig.goalDist = Math.min(NARROW_MAX_DIST, world.rig.goalDist * 1.04);
+    } else frameBoard(world.rig, world.camera, pts);
   }
   if (b.ports.length) {
     const marks = landmarks.map(({ q, r }) => {
@@ -933,6 +983,7 @@ function frameCamera(instant: boolean) {
   if (instant) {
     world.rig.target.copy(world.rig.goal);
     world.rig.dist = world.rig.goalDist;
+    world.rig.yaw = world.rig.goalYaw;
   }
 }
 
@@ -3037,7 +3088,7 @@ function start(data: unknown) {
     });
   if (params.has('bench')) void runBench();
   if (params.has('perf')) void (window as unknown as { __perf: (s?: number) => Promise<unknown> }).__perf(5);
-  if (params.has('gallery')) (window as unknown as { __gallery: string[] }).__gallery = world.showGallery(params.get('gallery') ?? undefined);
+  if (params.has('gallery')) (window as unknown as { __gallery: string[] }).__gallery = world.showGallery(params.get('gallery') ?? undefined, ['0', '1', '2', '3'].includes(params.get('era') ?? '') ? Number(params.get('era')) : undefined);
   if (params.has('yaw')) world.rig.yaw = world.rig.goalYaw = Number(params.get('yaw'));
   if (params.has('zoom')) world.rig.dist = world.rig.goalDist = Number(params.get('zoom'));
   // Inclinação guardada (ajuste em radianos) ou pedida pela URL (graus acima do chão, para capturas).
@@ -3478,6 +3529,7 @@ function start(data: unknown) {
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return true;
 };
+// (`__morador(-1)`: o primeiro morador que está conversando.)
 // Centraliza a câmera embaixo do i-ésimo bando de pássaros do céu (eles voam a ~1,5 a 2,3 acima do chão).
 (window as unknown as { __bando: (i?: number, zoom?: number) => { x: number; y: number; z: number } | null }).__bando = (i = 0, zoom) => {
   const f = world.life.flockPos(i);

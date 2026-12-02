@@ -87,7 +87,8 @@ export class CameraRig {
 
   zoom(factor: number) {
     this.manual++;
-    this.goalDist = THREE.MathUtils.clamp(this.goalDist * factor, this.minDist, this.maxDist);
+    // O enquadramento em retrato pode passar do teto (`NARROW_MAX_DIST`): dali o zoom só aproxima, sem pulo.
+    this.goalDist = THREE.MathUtils.clamp(this.goalDist * factor, this.minDist, Math.max(this.maxDist, this.goalDist));
   }
 
   rotate(d: number) {
