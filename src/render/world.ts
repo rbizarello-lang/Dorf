@@ -163,8 +163,20 @@ const WEATHER: Record<Quality, number> = { cinema: 1, ultra: 1, high: 1, medium:
 // uma tela 4K renderiza 8 milhões de pixels em qualquer nível, e descer de Ultra para Alta
 // não alivia a GPU (o custo do GTAO, do TRAA e do desfoque cresce com a área).
 // O Cinema desenha 1,5× acima da densidade da tela em cada eixo (supersamplagem): até 4K × 2,25.
-const DPR_MAX: Record<Quality, number> = { cinema: 3, ultra: 1.5, high: 1.25, medium: 1.25, low: 1 };
+// A Alta ia até 1,25: numa tela com escala de 150% a imagem saía 17% menor que a tela em cada eixo e o navegador a ampliava
+// 1,2× (traço de tinta engrossado e serrilhado, tudo mole). O orçamento de pixels já protege a placa: a mesma Alta desenha
+// 1440p inteiros num monitor de 1440p a 100%.
+const DPR_MAX: Record<Quality, number> = { cinema: 3, ultra: 1.5, high: 1.5, medium: 1.25, low: 1 };
 const PIXELS: Record<Quality, number> = { cinema: 3840 * 2160 * 2.25, ultra: 3840 * 2160, high: 2560 * 1440, medium: 1920 * 1080, low: 1920 * 1080 };
+/**
+ * Resolução da tela (`World.setNativeRes`): os tetos da Alta quando o Auto roda numa placa que aguenta o Ultra. Numa tela 4K
+ * a 150% a Alta desenhava 1440p e o navegador ampliava 1,5×; com estes tetos ela desenha os pixels da tela (até 4K), e a
+ * resolução dinâmica do Auto cede se o quadro ficar lento.
+ */
+const NATIVE_DPR = 2;
+/** O teto de densidade da Alta de antes (`World.resBase`). */
+const DPR_BASE_HIGH = 1.25;
+const NATIVE_PIXELS = 3840 * 2160;
 const SUPERSAMPLE: Record<Quality, number> = { cinema: 1.5, ultra: 1, high: 1, medium: 1, low: 1 };
 /** Lado máximo de textura garantido pelo WebGPU: o desenho nunca passa disso. */
 const MAX_SIDE = 8192;
@@ -1139,6 +1151,10 @@ export class World {
   private size = new THREE.Vector2(1, 1);
   /** Resolução dinâmica do modo Auto (dynres.ts): fração do lado da imagem do nível. */
   private resScale = 1;
+  /** A Alta com os tetos de resolução da tela (`NATIVE_DPR`, `NATIVE_PIXELS`). */
+  private nativeRes = false;
+  /** `?nativa=0`: a Alta com o teto de densidade de antes (`DPR_BASE_HIGH`), para capturas antes e depois com o mesmo build. */
+  resBase = false;
   /** Desenho em tamanho fixo (foto e vídeo): tamanho lógico e pixels por unidade. */
   private fixed: { w: number; h: number; ratio: number } | null = null;
   /** 0 congela o mundo (modo foto); a câmera e a luz continuam respondendo. */
@@ -1665,6 +1681,13 @@ export class World {
     this.resize();
   }
 
+  /** A Alta desenha os pixels da tela (até 4K) em vez de parar em 1440p: o Auto liga numa placa que aguenta o Ultra (main.ts). */
+  setNativeRes(on: boolean) {
+    if (on === this.nativeRes) return;
+    this.nativeRes = on;
+    this.resize();
+  }
+
   /**
    * Desenha num tamanho fixo, sem olhar a janela (foto e vídeo): `w`×`h` lógicos com `ratio`
    * pixels por unidade, que é a supersamplagem. `null` volta ao tamanho da tela.
@@ -1684,7 +1707,8 @@ export class World {
       w = this.canvas.clientWidth || window.innerWidth;
       h = this.canvas.clientHeight || window.innerHeight;
       const q = this.quality;
-      dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], DPR_MAX[q], Math.sqrt(PIXELS[q] / (w * h)), MAX_SIDE / Math.max(w, h)) * this.resScale;
+      const native = this.nativeRes && q === 'high';
+      dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], native ? NATIVE_DPR : this.resBase && q === 'high' ? DPR_BASE_HIGH : DPR_MAX[q], Math.sqrt((native ? NATIVE_PIXELS : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h)) * this.resScale;
       cell = dpr / (window.devicePixelRatio || 1);
     }
     this.size.set(w, h);

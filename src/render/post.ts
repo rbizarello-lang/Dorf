@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, cameraProjectionMatrixInverse, cameraWorldMatrix, convertToTexture, diffuseColor, dot, float, getViewPosition, hash, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, renderOutput, rtt, roughness, sample, screenCoordinate, screenUV, select, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, cameraProjectionMatrixInverse, cameraWorldMatrix, convertToTexture, diffuseColor, dot, float, getViewPosition, hash, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, renderOutput, rtt, roughness, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
@@ -54,6 +54,8 @@ const CONFIG: Record<Exclude<Quality, 'low'>, Config> = {
 
 /** A nitidez do RCAS de antes da rodada 2 do visual (`?nitidez=base`). */
 export const SHARP_BASE = 0.4;
+/** Força da lente de antes (`P.lensBase` = 1), em UV. */
+const LENS_BASE = 0.0028;
 
 /** Parâmetros ajustáveis em tempo real (sem recompilar). */
 export const P = {
@@ -84,8 +86,10 @@ export const P = {
   /** Gradação por hora (world.ts): os realces puxam para a cor do sol e as sombras para o tom oposto. */
   shade: uniform(new THREE.Color(1, 1, 1)),
   light: uniform(new THREE.Color(1, 1, 1)),
-  /** Cinema: deslocamento das cores nos cantos da tela (fração da tela) e força do grão. */
-  aberration: uniform(0.0028),
+  /** Lente: deslocamento máximo de cada cor nas bordas da tela (fração da altura; ver `aberration`) e força do grão. */
+  aberration: uniform(0.0007),
+  /** 1 = a lente de antes (`LENS_BASE`, em fração da largura e sem teto), para capturas antes e depois (`?nitidez=base`). */
+  lensBase: uniform(0),
   grain: uniform(0.032),
   /** Muda a cada quadro (world.ts): o grão não fica parado na tela. */
   grainSeed: uniform(0),
@@ -140,14 +144,25 @@ const grade = Fn(([c]: [ReturnType<typeof vec4>]) => {
 /**
  * Aberração cromática lateral, como numa lente: o vermelho abre e o azul fecha em direção às
  * bordas, com o deslocamento crescendo com o quadrado da distância ao centro (nada no meio).
+ *
+ * A distância é medida em meias alturas da tela e para de crescer em 1 (`P.aberration` = o deslocamento máximo de cada canal,
+ * em fração da altura: 0,0007 dá ~0,75 px em 1080p). Antes a conta era em UV, com a largura inteira: numa janela larga a franja
+ * vermelha e ciano chegava a 1,7 px por canal nas laterais e 2,7 px nos cantos, e toda aresta ali saía dobrada (lia como
+ * serrilhado e falta de foco). `P.lensBase` = 1 volta a essa conta (`?nitidez=base`).
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const aberration = (tex: any) =>
   Fn(() => {
     const d = screenUV.sub(0.5);
-    const k = dot(d, d).mul(P.aberration).mul(2);
+    const aspect = screenSize.x.div(screenSize.y);
+    const e = vec2(d.x.mul(aspect), d.y).mul(2);
+    const r = length(e).max(1e-4);
+    const amt = r.mul(r).min(1).mul(P.aberration);
+    const off = vec2(e.x.div(aspect), e.y).div(r).mul(amt);
+    const wide = d.mul(dot(d, d).mul(LENS_BASE).mul(2));
+    const o = mix(off, wide, P.lensBase);
     const c = tex.sample(screenUV);
-    return vec4(tex.sample(screenUV.add(d.mul(k))).r, c.g, tex.sample(screenUV.sub(d.mul(k))).b, c.a);
+    return vec4(tex.sample(screenUV.add(o)).r, c.g, tex.sample(screenUV.sub(o)).b, c.a);
   })();
 
 /**
