@@ -45,7 +45,7 @@ import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { FOOT_HALF, LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type NbWater, type TileBuild } from './tileBuilder';
-import { NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
+import { NIGHT_FOCUS, NIGHT_GRADE, NIGHT_LIGHT } from './nightLight';
 
 /** Realce do encaixe ligado (padrão); `?realce=0` o desliga, para capturas antes e depois com o mesmo build. */
 let seamOff = false;
@@ -1033,6 +1033,17 @@ export class World {
   /** Brilho do sol no mar com teto (padrão); `false` volta ao de antes (`?brilho=base`). */
   set seaGlintCap(on: boolean) {
     this.voidU.glint.value = on ? 1 : 0;
+  }
+  /** Gradação da noite e luz das janelas por casa (padrão); `false` volta à noite de antes da rodada 3 (`?noite=base`). */
+  nightGrade = true;
+  /** Ajuste do mar ao vivo (`window.__mar`): mar calmo de longe e antisserrilhado do brilho, sem recompilar. Devolve os valores. */
+  seaTune(o: Partial<Record<'calm' | 'rough' | 'from' | 'to' | 'k' | 'max', number>> = {}) {
+    const u = this.voidU;
+    const set = (v: THREE.Vector2, axis: 'x' | 'y', n?: number) => { if (typeof n === 'number' && Number.isFinite(n)) v[axis] = n; };
+    set(u.calm.value, 'x', o.calm); set(u.calm.value, 'y', o.rough);
+    set(u.calmAt.value, 'x', o.from); set(u.calmAt.value, 'y', o.to);
+    set(u.glintK.value, 'x', o.k); set(u.glintK.value, 'y', o.max);
+    return { calm: u.calm.value.x, rough: u.calm.value.y, from: u.calmAt.value.x, to: u.calmAt.value.y, k: u.glintK.value.x, max: u.glintK.value.y };
   }
   /** Casas vazias em repouso só com contorno (padrão); `false` volta à laje cheia de antes (`?lajes=base`). */
   set slotsRest(on: boolean) {
@@ -4692,6 +4703,16 @@ export class World {
     const g = this.theme.grade, gk = 0.55 + 0.45 * day;
     P.shade.value.multiply(tintOf(tmpColor.set(g.shadow), 0.16 * gk, tmpGrade));
     P.light.value.multiply(tintOf(tmpColor.set(g.light), 0.09 * gk, tmpGrade));
+    // Gradação da noite (`NIGHT_GRADE`): a sombra esfria e os focos de luz puxam para a cor das janelas do tema.
+    if (this.nightGrade) {
+      const nk = THREE.MathUtils.smoothstep(this.sky.night, 0.25, 0.9);
+      // Tema de chão quente (areia, chapada) leva a sombra fria inteira; o de chão verde ou branco, que à noite já sai azulado,
+      // só uma parte, para não lavar o verde. O quanto o prado puxa para o vermelho, em sRGB, de 0 a `NIGHT_GRADE.warmAt`.
+      const hex = parseInt(this.theme.ground[0].slice(1), 16), r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
+      const warm = NIGHT_GRADE.coolMin + (1 - NIGHT_GRADE.coolMin) * THREE.MathUtils.clamp((r - (g + b) / 2) / 255 / NIGHT_GRADE.warmAt, 0, 1);
+      P.shade.value.multiply(tintOf(tmpColor.set(NIGHT_GRADE.shade), NIGHT_GRADE.shadeK * warm * nk, tmpGrade));
+      P.light.value.multiply(tintOf(tmpColor.set(this.theme.window), NIGHT_GRADE.lightK * nk, tmpGrade));
+    }
     // De longe as cores perdem força na distância: um pouco mais de saturação devolve a leitura.
     P.saturation.value = THREE.MathUtils.lerp(1.06, 1.12, open) * g.saturation;
     const filt = this.theme.atmos?.filter;

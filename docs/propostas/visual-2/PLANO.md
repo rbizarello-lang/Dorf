@@ -191,12 +191,12 @@ O Astra avaliou a `main` `41e21f6` e propôs dez aprimoramentos. O Roger aprovou
 | 10 | O que a jogada transformou: as bordas que encaixaram acendem por um instante, e as vizinhas que crescem com a Paisagem viva soltam um brilho | Claude | feito, PR da rodada 3 (`?realce=0` desliga) |
 | 8 | Cenas cotidianas: os moradores param para conversar na praça e na rua, uns com saco, outros com cesto na cabeça ou de mãos livres | Claude | feito, PR da rodada 3 |
 | 6 | Proporções: bicho com teto de altura perto das casas (a garça ia a 0,21, quase uma casa; agora 0,078) | Claude | feito, PR da rodada 3 |
-| 3 | Chão de longe mais calmo | Astra | com o Astra (`astra/visual-3`) |
-| 4 | Brilho da água pelo ângulo e pela distância | Astra | com o Astra |
-| 5 | Hierarquia da luz à noite (e a 4.1 acima) | Astra | com o Astra |
-| 7 | Acabamento da Holanda (`Theme.details`, vila e telhados na regra) | Astra | com o Astra |
+| 3 | Chão de longe mais calmo: o micro-relevo e o salpicado de cor somem onde um pixel cobre mais chão | Claude (era do Astra) | feito, PR da nitidez e dos itens 3, 4, 5 e 7 (`?detalhe=base` volta) |
+| 4 | Brilho da água pelo ângulo e pela distância: mar calmo de longe, o reflexo do sol numa faixa só | Claude (era do Astra) | feito, mesmo PR (`?mar=base` volta) |
+| 5 | Hierarquia da luz à noite (e a 4.1 acima): cada casa com a sua luz, sombra fria e focos quentes | Claude (era do Astra) | feito, mesmo PR (`?noite=base` volta) |
+| 7 | Acabamento da Holanda (`Theme.details`, vila e telhados na regra) | Claude (era do Astra) | feito, mesmo PR (`?chao=base` volta o chão); o `trimStyle` de tijolo não foi feito |
 
-Relatório e pranchas da parte do Claude em [visual-3](../visual-3/RELATORIO-CLAUDE.md).
+Relatório e pranchas da parte do Claude em [visual-3](../visual-3/RELATORIO-CLAUDE.md). Em 02/12 o Roger passou ao Claude os quatro itens do Astra, que não tinham começado, junto com a avaliação da nitidez: [relatório e pranchas](../visual-3/RELATORIO.md). Falta conferir em GPU real.
 
 ## Protótipo desta rodada: nitidez da Alta
 

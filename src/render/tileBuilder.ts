@@ -28,6 +28,8 @@ const SLUICE_LOW_DEPTH = 0.014;
 const REGO_HW = 0.02, REGO_UP = 0.004, REGO_STEP = 0.01;
 
 const cornerMemo: ([number, number] | undefined)[] = [];
+/** Campo de tulipas: a que fração do caminho do centro ao meio da borda fica o ponto que serve de parcela aos detalhes vivos. */
+const TULIP_SPOT = 0.6;
 const edgeMidMemo: ([number, number] | undefined)[] = [];
 const corner = (i: number): [number, number] => (cornerMemo[i + 8] ??= corner0(i));
 const edgeMid = (i: number): [number, number] => (edgeMidMemo[i + 8] ??= edgeMid0(i));
@@ -3514,6 +3516,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const yaw = yawTo(-TULIP_AXIS_Z * cs + TULIP_AXIS_X * sn, TULIP_AXIS_X * cs + TULIP_AXIS_Z * sn);
     const occupancy = Math.min(0.83, 0.45 + detail * 0.31);
     const flowers = mulberry32((seed ^ 0xfa10e5) >>> 0);
+    // O campo de tulipas não tem parcelas: um ponto no meio de cada setor de lavoura faz as vezes de uma, para os detalhes vivos
+    // (`Theme.details`) porem o lavrador, o espantalho e os cestos da colheita entre os canteiros.
+    for (let i = 0; i < 6; i++) {
+      if (edges[i] !== T.Field) continue;
+      const [mx, mz] = edgeMid(i);
+      fieldSpots.push([mx * TULIP_SPOT, mz * TULIP_SPOT, 0.07, -1]);
+    }
     for (let band = Math.floor((u0 - reach) / TULIP_PITCH); band * TULIP_PITCH < u0 + reach; band++) {
       const color = tc(tulips.colors[tulipBandColor(band) % tulips.colors.length]);
       for (let i = 0; i < TULIP_ROWS; i++) {

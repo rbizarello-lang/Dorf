@@ -2941,6 +2941,7 @@ export class Lib {
     if (this.domeKeys.has(key)) return this.mats.glass;
     if (key === 'peak') return this.mats.relief;
     if (key === 'hill' || seg.SCULPTED.has(key)) return this.mats.reliefSoft;
+    if (key.startsWith('wall:') || key.startsWith('roof:')) return this.mats.house;
     return this.mats.deco;
   }
 

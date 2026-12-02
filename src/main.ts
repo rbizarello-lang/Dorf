@@ -103,7 +103,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], nativa: ['0', '1'], lente: ['base'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], nativa: ['0', '1'], lente: ['base'], mar: ['base'], detalhe: ['base'], noite: ['base'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -3055,6 +3055,15 @@ function start(data: unknown) {
   if (params.get('lajes') === 'base') world.slotsRest = false;
   // `?nevoa=base` (ou `#nevoa=base`): a névoa rasteira de antes, que cobria o mar e a ilha no amanhecer e no entardecer.
   if (params.get('nevoa') === 'base') FOG.mistBanks.value = 0;
+  // `?noite=base` (ou `#noite=base`): a noite de antes da rodada 3 (todas as janelas iguais, sem a gradação fria e quente), para capturas antes e depois.
+  if (params.get('noite') === 'base') {
+    U.nightVary.value = 0;
+    world.nightGrade = false;
+  }
+  // `?detalhe=base` (ou `#detalhe=base`): o detalhe miúdo do chão igual a qualquer distância, como antes da rodada 3 (antes e depois com o mesmo build).
+  if (params.get('detalhe') === 'base') U.groundCalm.value.set(0, 0);
+  // `?mar=base` (ou `#mar=base`): o mar sem a calma de longe da rodada 3 (ondas e brilho iguais a qualquer distância), para capturas antes e depois.
+  if (params.get('mar') === 'base') world.seaTune({ calm: 0, rough: 0.16 });
   // `?brilho=base` (ou `#brilho=base`): o brilho do sol no mar sem o teto pela variação da normal no pixel.
   if (params.get('brilho') === 'base') world.seaGlintCap = false;
   if (params.has('calcada')) U.pave.value = 1;
@@ -3344,6 +3353,14 @@ function start(data: unknown) {
   world.playEgg(egg, world.rig.target.x, world.rig.target.z);
   return egg.name;
 };
+// Chão calmo de longe (rodada 3 do visual, item 3): `relevo` = quanto do micro-relevo some no panorama, `cor` = quanto do salpicado de cor.
+(window as unknown as { __chao: (o?: { relevo?: number; cor?: number }) => unknown }).__chao = (o) => {
+  if (typeof o?.relevo === 'number' && Number.isFinite(o.relevo)) U.groundCalm.value.x = o.relevo;
+  if (typeof o?.cor === 'number' && Number.isFinite(o.cor)) U.groundCalm.value.y = o.cor;
+  return { relevo: U.groundCalm.value.x, cor: U.groundCalm.value.y };
+};
+// Mar calmo de longe e brilho do sol (rodada 3 do visual, item 4): mexe nos números sem recompilar.
+(window as unknown as { __mar: (o?: Parameters<typeof world.seaTune>[0]) => unknown }).__mar = (o) => world.seaTune(o);
 // Experimentos do pós (nitidez, lente, grão, traço): mexe nos uniformes de `P` sem recompilar, para comparar na mesma cena.
 (window as unknown as { __pos: (o: Partial<Record<'sharpness' | 'aberration' | 'grain' | 'ink' | 'crisp', number>>) => unknown }).__pos = (o) => {
   for (const k of ['sharpness', 'aberration', 'grain', 'ink', 'crisp'] as const) if (typeof o?.[k] === 'number' && Number.isFinite(o[k])) P[k].value = o[k]!;

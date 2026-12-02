@@ -70,6 +70,7 @@ import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap } from './seaMap';
 import { CAUSTIC_FRAMES, CAUSTIC_SIZE, makeBrushTexture, makeCausticTexture, makeNoiseTexture, makeWaterTexture } from './noise';
 import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PALETTE_SIZE, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS } from './tulipFields';
+import { NIGHT_VARY } from './nightLight';
 
 // Materiais do jogo em TSL (nós do three.js), que compilam tanto para WebGPU
 // quanto para WebGL2. Atributos por vértice dos kits (ver lib.ts):
@@ -115,6 +116,11 @@ export const U = {
   halo: uniform(0),
   /** Luar na borda das casas e das serras (`rimSun`), 0 a 1 com a noite (V10, `LuzSpec.night`). */
   moonRim: uniform(0),
+  /**
+   * Hierarquia da luz à noite (rodada 3 do visual, item 5): 1 = cada casa com a sua luz (umas apagadas, a maioria fraca, poucas
+   * fortes, da brasa ao tom do tema: `NIGHT_VARY` em `nightLight.ts`); 0 = todas as janelas iguais, como antes (`?noite=base`).
+   */
+  nightVary: uniform(1),
   /** Estação da partida: 0 primavera, 1 verão, 2 outono, 3 inverno. */
   season: uniform(1),
   /** 1 no inverno: neve nas faces viradas para cima e gelo na beira da água. */
@@ -140,6 +146,12 @@ export const U = {
   hillN: uniform(0),
   /** Calçamento da vila (`?calcada`, protótipo D58): 0 = terra como sempre, 1 = pedras em fiadas no chão de vila (também na pilha, que é a mesma peça). */
   pave: uniform(0),
+  /**
+   * Chão calmo de longe (rodada 3 do visual, item 3): x = quanto do micro-relevo (a normal inclinada por tufos e torrões) some,
+   * y = quanto do salpicado de cor (grão, folhiço, pedrinhas, cavidades) some, onde um pixel cobre mais chão (`GROUND_CALM_AT`).
+   * As manchas largas ficam. `?detalhe=base` zera os dois; `window.__chao` mexe.
+   */
+  groundCalm: uniform(new THREE.Vector2(0.75, 0.6)),
   /** Cor de cada terreno do tema [prado, mata, plantação, vila]: a cor do campo de terreno, para somar só a diferença à cor do vértice. */
   landCol: [uniform(new THREE.Color()), uniform(new THREE.Color()), uniform(new THREE.Color()), uniform(new THREE.Color())],
   /** Modo Relevo: 1 mostra a rocha das encostas íngremes no chão (0 nos outros modos e na pilha) e a cor dela (a rocha do tema). */
@@ -434,6 +446,8 @@ interface DecoOpts {
   paint?: 'canopy' | 'wall';
   /** Copa perene (conífera): a estação não a tinge, só a neve. */
   evergreen?: boolean;
+  /** Casas: a luz das janelas varia de casa para casa (`U.nightVary`, `NIGHT_VARY`). Marcos, lampiões e o resto ficam na luz cheia. */
+  vary?: boolean;
   /** Quanto da neve de inverno cobre as faces de cima (1 = a de sempre; o gelo do lago congelado quase não leva). */
   snow?: number;
   roughness?: number;
@@ -590,6 +604,15 @@ function decoMaterial(o: DecoOpts) {
   // Cada janela acende num momento diferente do anoitecer.
   const lit = smoothstep(0, 0.25, U.night.mul(1.25).sub(hash(instanceIndex).mul(0.5)));
   let emissive: N3 = U.glow.mul(glow).mul(varying(lit, 'vLit')).mul(2.6);
+  if (o.vary) {
+    // Cada casa tem a sua noite: parte dorme de janela apagada, a maioria fica à meia-luz e poucas brilham forte; a cor vai da
+    // brasa (lareira, vela) ao tom do tema. O que não é casa (igreja, marco, lampião, banca) segue na luz cheia e vira o foco.
+    const awake = step(NIGHT_VARY.asleep, hash(instanceIndex.add(71)));
+    const h = hash(instanceIndex.add(37));
+    const level = mix(float(NIGHT_VARY.dim), float(NIGHT_VARY.bright), h.mul(h).mul(h));
+    const ember = mix(vec3(...NIGHT_VARY.ember), vec3(1), smoothstep(0.0, NIGHT_VARY.emberShare, hash(instanceIndex.add(53))));
+    emissive = emissive.mul(varying(mix(vec3(1), ember.mul(level).mul(awake), U.nightVary), 'vHouseLight'));
+  }
   if (o.emissive) emissive = emissive.add(uniform(new THREE.Color(o.emissive)).mul(o.emissiveIntensity ?? 0.6));
   if (o.rim) {
     const v = toCam.div(camDist);
@@ -633,11 +656,13 @@ function decoMaterial(o: DecoOpts) {
   return m;
 }
 
-export type MatKey = 'deco' | 'prop' | 'relief' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'ice' | 'crystal' | 'glass' | 'fire';
+export type MatKey = 'deco' | 'house' | 'prop' | 'relief' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'ice' | 'crystal' | 'glass' | 'fire';
 
 export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
   return {
     deco: decoMaterial({ shingles: true, grounded: true, paint: 'wall', rimSun: 0.3 }),
+    // Paredes e telhados das casas: o `deco` com a luz das janelas variando de casa para casa.
+    house: decoMaterial({ shingles: true, grounded: true, paint: 'wall', rimSun: 0.3, vary: true }),
     // Enfeites parados numa malha só por região (`propLayer.ts`): os vértices já vêm no lugar, então nada aqui pode ler a altura
     // do vértice no kit (`grounded`); a oclusão do pé é escrita na cor do vértice.
     prop: decoMaterial({ shingles: true, paint: 'wall', rimSun: 0.3 }),
@@ -687,6 +712,8 @@ const LAND_NOISE_AMP: readonly [number, number, number, number] = [0.34, 0.34, 0
 /** Passo da diferença central do mapa de alturas (um pouco mais de um texel): quanto mais largo, mais lisa a encosta. */
 const RELIEF_E = 0.19;
 
+/** Chão calmo de longe: tamanhos do pixel no mundo (unidades) entre os quais o detalhe miúdo do chão some (`U.groundCalm`). */
+const GROUND_CALM_AT: [number, number] = [0.009, 0.026];
 /**
  * Peso da costura de cor (1 na borda do hexágono, 0 a SEAM_WIDTH para dentro) e a cor média do
  * mapa do chão em volta do ponto, só das peças já postas. O mip borrado é o mesmo dos dois lados
@@ -775,6 +802,11 @@ export function makeGroundMaterial(land = false) {
     const sumN = sp0.x.add(sp0.y).add(sp0.z).add(sp0.w);
     nG = mix(normalWorld, nS, U.hillN.mul(have).mul(smoothstep(0.35, 0.7, normalWorld.y)).mul(smoothstep(0.0, 0.12, sumN)).mul(float(1).sub(smoothstep(0.6, 1.0, grad)))).normalize();
   }
+  // Quanto chão cabe num pixel: 0 de perto, 1 no panorama (`GROUND_CALM_AT`). De longe o relevo miúdo virava um pontilhado de
+  // claro e escuro que disputava a vista com casas e árvores (Brasil); as pedras, os sulcos e os tufos ficam para o zoom de perto.
+  const calmG = smoothstep(GROUND_CALM_AT[0], GROUND_CALM_AT[1], length(fwidth(p)));
+  const calmN = float(1).sub(calmG.mul(U.groundCalm.x));
+  const calmC = calmG.mul(U.groundCalm.y);
   const blot = texture(noiseTex, p.div(2.6)).g;
   const blot2 = texture(noiseTex, p.div(1.1).add(vec2(0.31, 0.77))).r;
   const fine = texture(noiseTex, p.mul(0.85)).b;
@@ -785,8 +817,8 @@ export function makeGroundMaterial(land = false) {
   // Manchas de escala grande (~12 unidades): oliva e limão atravessando várias peças.
   const big = texture(noiseTex, p.div(12).add(vec2(0.13, 0.41))).g;
   const patch = mix(vec3(0.9, 0.93, 0.84), vec3(1.1, 1.08, 0.94), big).mul(big.sub(0.5).mul(0.5).add(1));
-  const grass = mix(cool, warm, blot).mul(patch).mul(blot2.mul(0.18).add(0.86)).mul(fine.sub(0.5).mul(0.14).add(1));
-  const litter = smoothstep(0.62, 0.8, grain);
+  const grass = mix(cool, warm, blot).mul(patch).mul(mix(blot2.mul(0.18).add(0.86), float(0.95), calmC)).mul(mix(fine.sub(0.5).mul(0.14).add(1), float(1), calmC));
+  const litter = smoothstep(0.62, 0.8, grain).mul(float(1).sub(calmC));
   const forest = mix(vec3(0.74, 0.8, 0.74), vec3(0.98, 0.96, 0.9), blot.mul(0.7).add(blot2.mul(0.3))).mul(mix(vec3(1), vec3(1.25, 1.02, 0.7), litter.mul(0.55)));
   // Plantação pintada: traços longos de pincel cuja direção gira devagar pelo mapa, e o tom
   // passa do rosado ao dourado de um traço para outro (os campos do Dorfromantik).
@@ -795,7 +827,7 @@ export function makeGroundMaterial(land = false) {
   const rot = vec2(p.x.mul(ca).add(p.y.mul(sa)), p.y.mul(ca).sub(p.x.mul(sa)));
   const stroke = texture(brushTex, rot.mul(vec2(0.35, 1.4)));
   const field = vec3(stroke.r.mul(0.36).add(0.82)).mul(mix(vec3(1.07, 0.93, 0.96), vec3(1.06, 1.04, 0.84), stroke.b));
-  const pebble = smoothstep(0.7, 0.86, grain);
+  const pebble = smoothstep(0.7, 0.86, grain).mul(float(1).sub(calmC));
   // Calçamento (U.pave): pedras em fiadas desencontradas (~0,07 de lado), cada uma com o seu tom e um rejunte escuro; some ao
   // longe (cintilaria) e falha em manchas largas (terra batida entre os trechos calçados).
   const cq = p.mul(vec2(13, 17));
@@ -907,7 +939,7 @@ export function makeGroundMaterial(land = false) {
   // `fieldSnow` (Theme.fieldSnow) tira neve só das parcelas de plantação (o gelo do lago congelado); 1 = como sempre.
   // Sombreamento de fundo: as depressões do micro-relevo (altura do mapa) escurecem e os cumes clareiam um pouco.
   const hgt = t2.b.mul(0.6).add(t3.b.mul(0.4));
-  const cavity = mix(float(1), hgt.sub(0.5).mul(0.7).add(0.98).clamp(0.84, 1.06), nearF.mul(0.35).add(0.65).mul(wGrass.mul(0.9).add(0.3).min(1)));
+  const cavity = mix(float(1), hgt.sub(0.5).mul(0.7).add(0.98).clamp(0.84, 1.06), nearF.mul(0.35).add(0.65).mul(wGrass.mul(0.9).add(0.3).min(1)).mul(float(1).sub(calmC)));
   // Inclinação (para os morros do relevo): o prado e a mata ficam terrosos nas encostas e pedregosos nas mais íngremes.
   const ny = nG.y;
   const dirtK = smoothstep(0.97, 0.82, ny).mul(top).mul(sp.x.add(sp.y).min(1));
@@ -934,7 +966,7 @@ export function makeGroundMaterial(land = false) {
   const furrow = vec2(ca, sa).mul(cos(p.x.mul(ca).add(p.y.mul(sa)).mul(52)).mul(0.22).mul(wField).mul(nearF));
   // Pedras abauladas: a normal inclina do meio para a borda de cada pedra (só onde há calçamento).
   const dome = cf.sub(0.5).mul(paved.mul(wVill).mul(0.55)).mul(cStone);
-  const tilt = s1.add(s2).add(s3).add(furrow).add(dome);
+  const tilt = s1.mul(calmN.mul(0.5).add(0.5)).add(s2.mul(calmN)).add(s3).add(furrow).add(dome);
   const nW = vec3(nG.x.sub(tilt.x), nG.y, nG.z.sub(tilt.y)).normalize();
   m.normalNode = mix(normalView, cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize(), top);
   m.emissiveNode = ERA_GOLD.mul(eraBand(positionWorld, U.time));
@@ -1295,6 +1327,15 @@ export const slotFoot = (): N => materialColor.mul(footShade(texture(seaMap.text
 const SEA_GLINT_K = 12;
 const SEA_GLINT_MAX = 0.14;
 /**
+ * Mar calmo de longe (rodada 3 do visual, item 4): onde um pixel cobre mais mar (câmera aberta, ou rente ao horizonte) as ondas
+ * miúdas perdem altura e a água fica mais fosca. `SEA_CALM_AT` são os tamanhos do pixel no mundo entre os quais isso entra,
+ * `SEA_CALM` o quanto da inclinação das ondas some e `SEA_CALM_ROUGH` a rugosidade a que a água chega. Com menos inclinação
+ * o reflexo do sol se junta numa faixa só, em vez de faiscar em meio mar, e com mais rugosidade cada faísca brilha menos.
+ */
+const SEA_CALM_AT: [number, number] = [0.006, 0.03];
+const SEA_CALM = 0.5;
+const SEA_CALM_ROUGH = 0.3;
+/**
  * Terra incógnita: o vazio é um mapa antigo de pergaminho. Perto do tabuleiro (até o raio
  * explorado R), papel com grão e fibras e a grade hexagonal a nanquim, tremida como feita à
  * mão; de R a R+4 a tinta desbota e o papel puxa para o sépia; além disso, uma névoa clara
@@ -1324,6 +1365,12 @@ export function makeVoidMaterial() {
     sky: uniform(new THREE.Color('#9cc8ee')),
     /** 1 = o brilho do sol no mar com teto pela variação da normal no pixel (padrão); 0 = como antes (`?brilho=base`). */
     glint: uniform(1),
+    /** Mar calmo de longe: x = quanto da inclinação das ondas some, y = rugosidade de longe (`SEA_CALM`, `SEA_CALM_ROUGH`; `window.__mar` mexe). */
+    calm: uniform(new THREE.Vector2(SEA_CALM, SEA_CALM_ROUGH)),
+    /** Tamanhos do pixel no mundo entre os quais o mar acalma (`SEA_CALM_AT`). */
+    calmAt: uniform(new THREE.Vector2(SEA_CALM_AT[0], SEA_CALM_AT[1])),
+    /** Antisserrilhado do brilho: x = `SEA_GLINT_K`, y = `SEA_GLINT_MAX`. */
+    glintK: uniform(new THREE.Vector2(SEA_GLINT_K, SEA_GLINT_MAX)),
   };
   // Parte iluminada (recebe a sombra do tabuleiro e a oclusão) e parte emissiva (a cor
   // do tema se mantém igual ao fundo e à névoa, que não são iluminados).
@@ -1381,7 +1428,9 @@ export function makeVoidMaterial() {
   const wA = texture(waterTex, p.div(1.35).add(vec2(t.mul(0.011), t.mul(-0.007))));
   const wB = texture(waterTex, p.div(1.1).add(vec2(t.mul(-0.009).add(0.37), t.mul(0.008).add(0.61))));
   const wave = wA.rg.add(wB.rg).sub(1).mul(0.5);
-  const slope = wave.mul(0.5).add(big.rg.sub(0.5).mul(0.35)).mul(u.sea).mul(float(1).sub(far.mul(0.6)));
+  // Quanto mar cabe num pixel: 0 de perto, 1 com a câmera aberta ou rente ao horizonte (`SEA_CALM_AT`).
+  const away = smoothstep(u.calmAt.x, u.calmAt.y, length(fwidth(p))).mul(u.glint);
+  const slope = wave.mul(float(1).sub(away.mul(u.calm.x))).mul(0.5).add(big.rg.sub(0.5).mul(0.35)).mul(u.sea).mul(float(1).sub(far.mul(0.6)));
   const nW = vec3(normalWorld.x.sub(slope.x), normalWorld.y, normalWorld.z.sub(slope.y)).normalize();
   m.normalNode = cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize();
   // Brilho do sol com teto (visual, rodada 2, item 1.4): com a câmera longe as ondas ficam menores que o pixel, a normal muda de um
@@ -1389,8 +1438,8 @@ export function makeVoidMaterial() {
   // entra na rugosidade (antisserrilhado de brilho: o reflexo se espalha e baixa em vez de piscar); de perto a normal quase não
   // varia de um pixel para o outro e o brilho fica como era.
   const nDx = dFdx(nW), nDy = dFdy(nW);
-  const spread = dot(nDx, nDx).add(dot(nDy, nDy)).mul(SEA_GLINT_K).min(SEA_GLINT_MAX).mul(u.glint);
-  const seaRough = mix(float(0.16), float(0.6), far);
+  const spread = dot(nDx, nDx).add(dot(nDy, nDy)).mul(u.glintK.x).min(u.glintK.y).mul(u.glint);
+  const seaRough = mix(mix(float(0.16), u.calm.y, away), float(0.6), far);
   m.roughnessNode = mix(float(1), seaRough.mul(seaRough).add(spread).sqrt().min(1), u.sea);
 
   const seaLook = Fn(() => {
