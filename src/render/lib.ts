@@ -776,7 +776,7 @@ function crownVol(g: THREE.BufferGeometry): THREE.BufferGeometry {
 
 // ---------------------------------------------------------------- plantações
 
-export interface CropLayout {
+interface CropLayout {
   rowGap: number;
   step: number;
   scale: [number, number];
@@ -2863,4 +2863,4 @@ export class Lib {
 
 // Primitivas para os arquivos de kits por tema (src/render/kits/*.ts). Eles importam daqui e este arquivo os importa de volta:
 // o ciclo é inofensivo porque os kits só chamam estas funções depois que os dois módulos carregaram.
-export { box, cone, cyl, kit, lean, pyramid, strut, taper, jitter };
+export { box, cone, cyl, kit, strut, taper, jitter };

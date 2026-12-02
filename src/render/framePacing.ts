@@ -7,11 +7,11 @@
 // (invariante 13 do AGENTS.md), então nada salta nem acelera ao voltar à taxa cheia.
 
 /** Segundos sem entrada até cair para 30 qps. */
-export const IDLE_30_MS = 4000;
+const IDLE_30_MS = 4000;
 /** Segundos sem entrada até cair para 20 qps. */
-export const IDLE_20_MS = 15000;
-export const FPS_IDLE = 30;
-export const FPS_DEEP = 20;
+const IDLE_20_MS = 15000;
+const FPS_IDLE = 30;
+const FPS_DEEP = 20;
 
 export interface PacingState {
   /** Falso em gravação, foto, medição e testes de carga: a economia falsearia o que se mede. */
@@ -40,7 +40,7 @@ export function targetFps(s: PacingState): number {
 export const isEconomy = (fps: number) => fps > 0 && fps <= FPS_IDLE;
 
 /** Piso do teto: abaixo de 58 qps o movimento já não parece fluido. */
-export const CAP_FLOOR = 58;
+const CAP_FLOOR = 58;
 
 /**
  * Teto de quadros por segundo do Auto para um monitor de `hz`: o submúltiplo exato do refresh que

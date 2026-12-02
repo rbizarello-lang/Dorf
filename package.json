@@ -10,6 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "knip": "knip --no-progress",
     "shots": "node scripts/screenshots.mjs",
     "compare": "node scripts/compare.mjs",
     "smoke": "node scripts/smoke.mjs",
@@ -27,7 +28,7 @@
     "terra:risco": "rolldown tests/terra-risco.ts --file .cache/terra-risco.mjs --format esm --platform node --logLevel silent && node .cache/terra-risco.mjs",
     "terra:perf": "rolldown tests/terra-perf.ts --file .cache/terra-perf.mjs --format esm --platform node --logLevel silent && node .cache/terra-perf.mjs",
     "terra:bancada": "rolldown tests/terra-bancada.ts --file .cache/terra-bancada.mjs --format esm --platform node --logLevel silent && node .cache/terra-bancada.mjs",
-    "check": "npm run typecheck && npm test && npm run build"
+    "check": "npm run typecheck && npm run knip && npm test && npm run build"
   },
   "repository": {
     "type": "git",
@@ -43,6 +44,7 @@
   },
   "devDependencies": {
     "@types/three": "^0.186.0",
+    "knip": "6.50.0",
     "playwright-core": "^1.63.0",
     "rolldown": "^1.2.11",
     "typescript": "^7.0.2",

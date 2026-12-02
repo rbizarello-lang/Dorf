@@ -11,7 +11,7 @@ import { U } from './materials';
 // são refeitas só depois que o fantasma para numa casa (o mesmo atraso do campo do chão), nunca a cada quadro.
 
 /** Uma fileira de pontos (x, z) do contorno, aberta ou fechada em laço; `open` = trecho que dá para o vazio. */
-export interface Chain {
+interface Chain {
   p: number[];
   loop: boolean;
   open: boolean;
@@ -31,7 +31,7 @@ function ends(s: PatchSeg): [number, number, number, number] {
 const keyOf = (x: number, z: number) => `${Math.round(x * 400)},${Math.round(z * 400)}`;
 
 /** Liga os trechos soltos em fileiras: segue de um ao próximo enquanto o canto é de só dois trechos do mesmo tipo (aberto ou parede). */
-export function chainSegs(segs: readonly PatchSeg[]): Chain[] {
+function chainSegs(segs: readonly PatchSeg[]): Chain[] {
   const n = segs.length;
   const pts = segs.map(ends);
   const ka: string[] = [], kb: string[] = [];
@@ -103,7 +103,7 @@ export function chainSegs(segs: readonly PatchSeg[]): Chain[] {
 }
 
 /** Corta as quinas (Chaikin): o contorno da regra anda por lados e raios de hexágono; arredondado, lê como o limite de uma mancha. */
-export function smoothChain(c: Chain, iters = 2): Chain {
+function smoothChain(c: Chain, iters = 2): Chain {
   let p = c.p;
   for (let it = 0; it < iters; it++) {
     const n = p.length / 2;
@@ -462,4 +462,3 @@ export class LandTrace {
   }
 }
 
-export { ends as segEnds };

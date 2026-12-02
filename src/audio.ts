@@ -6,7 +6,7 @@ import type { AmbienceSpec } from './themes/types';
 
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
 
-export type Mood = 'dawn' | 'day' | 'golden' | 'dusk' | 'night';
+type Mood = 'dawn' | 'day' | 'golden' | 'dusk' | 'night';
 /** Música ambiente por hora do dia: escala (semitons), duração da batida e chance de nota por batida. */
 const MOODS: Record<Mood, { scale: number[]; beat: number; density: number; root: number }> = {
   dawn: { scale: [0, 2, 4, 7, 9], beat: 0.82, density: 0.28, root: 2 },
@@ -18,7 +18,7 @@ const MOODS: Record<Mood, { scale: number[]; beat: number; density: number; root
 const PAD_BEATS = 16;
 
 /** Estilo musical do tema (Theme.music). Sem ele, a escala da hora do dia e a flauta. */
-export interface MusicStyle {
+interface MusicStyle {
   scale: number[];
   timbre: 'flute' | 'reed' | 'pluck' | 'bell' | 'glass';
 }
@@ -27,7 +27,7 @@ export interface MusicStyle {
  * Paisagem perto do foco da câmera, de 0 a 1 por camada (fração das bordas por terreno).
  * `near` é 1 com a câmera rente ao chão e 0 no zoom mais aberto: de longe só se ouve o vento.
  */
-export interface Ambience {
+interface Ambience {
   open: number;
   forest: number;
   water: number;
@@ -39,13 +39,13 @@ export interface Ambience {
 }
 
 /** O que a peça colocada tem, para o som de assentar (respingo, folhas, trilho). */
-export interface Landing {
+interface Landing {
   water: boolean;
   forest: boolean;
   rail: boolean;
 }
 
-export type SpecialSound = 'station' | 'watermill' | 'lighthouse';
+type SpecialSound = 'station' | 'watermill' | 'lighthouse';
 
 export class Sfx {
   private ctx: AudioContext | null = null;

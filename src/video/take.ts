@@ -4,7 +4,7 @@
 import type { Pose } from './path';
 
 /** Duração máxima de uma gravação, em segundos. */
-export const TAKE_MAX = 120;
+const TAKE_MAX = 120;
 
 export type TakeEvent =
   | { t: number; kind: 'place'; q: number; r: number; rot: number; picks?: number[] }

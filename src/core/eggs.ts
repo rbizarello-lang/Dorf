@@ -13,7 +13,7 @@ import { isStrict, type T } from './tiles';
 //     som), ficam fora do save e do replay e nunca mexem na peça nem na pontuação.
 
 /** Bordas de terreno: o mesmo enum de `tiles.ts`. */
-export type EggTerrain = T;
+type EggTerrain = T;
 
 export type EggTrigger =
   /** A n-ésima peça colocada (a inicial é a 1ª). Com `min`, vale da n-ésima em diante. */
@@ -40,7 +40,7 @@ export type EggTrigger =
   | { kind: 'data' };
 
 /** Dia do ano em que o ovo vale: `until` (opcional) estende o período até aquele dia (pode virar o ano). */
-export interface Holiday {
+interface Holiday {
   month: number; // 1 a 12
   day: number; // 1 a 31
   until?: { month: number; day: number };
@@ -64,7 +64,7 @@ export type EggAnimal = 'ibis' | 'heron' | 'deer' | 'fox' | 'duck' | 'ox' | 'rei
 export type EggWhere = 'prado' | 'floresta' | 'campo' | 'margem';
 
 /** Eventos animados passageiros (render/life.ts). */
-export type EggEvent =
+type EggEvent =
   /** Bando de pássaros dourados que sobe em espiral do lugar da peça. */
   | 'bando-dourado'
   /** Fila de aldeões com lanterna cruzando a peça. */
@@ -85,7 +85,7 @@ export type EggEvent =
 /** Sons sintetizados do ovo (audio.ts, `Sfx.egg`). */
 export type EggSound = 'sinos' | 'brilho' | 'coro';
 
-export type EggEffect =
+type EggEffect =
   /**
    * Um kit decorativo na peça (determinístico pela semente). Só com gatilhos de peça. `where`: o lugar preferido (um
    * setor do terreno ou a beira da água); sem ele, ou sem esse lugar na peça, o ponto mais aberto.
@@ -159,7 +159,7 @@ export function eggRoll(seed: number, id: string): number {
 }
 
 const TILE_KINDS = new Set(['pecas', 'grupo', 'bordas', 'sorte', 'degrau']);
-export const isTileTrigger = (t: EggTrigger) => TILE_KINDS.has(t.kind);
+const isTileTrigger = (t: EggTrigger) => TILE_KINDS.has(t.kind);
 /** O ovo se decide só pela partida (nenhum gatilho de relógio)? Então pode pôr kit na peça. */
 export const isTileEgg = (e: EggSpec) => e.when.length > 0 && e.when.every(isTileTrigger);
 /** O ovo depende do relógio? */
@@ -176,7 +176,7 @@ export interface EggTile {
   seed: number;
 }
 
-export interface EggHit {
+interface EggHit {
   egg: EggSpec;
   tile: EggTile;
 }

@@ -2,7 +2,7 @@
 // guardado é da própria partida e o que o desfazer faz a ele. Puro, testado em tests/record.ts.
 
 /** O valor guardado. `prev` e `prevSeed` são o recorde que valia antes da partida que bateu este. */
-export interface BestRec {
+interface BestRec {
   score: number;
   seed: number;
   prev?: number;

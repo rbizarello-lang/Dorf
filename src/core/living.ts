@@ -115,16 +115,6 @@ export function livingStages(board: Board): StageMap {
   return out;
 }
 
-/** Peças cujos estágios mudaram de um mapa para o outro (peça nova incluída). */
-export function stageChanges(before: StageMap, after: StageMap): number[] {
-  const keys: number[] = [];
-  for (const [k, s] of after) {
-    const b = before.get(k);
-    if (!b || stageSig(b) !== stageSig(s)) keys.push(k);
-  }
-  return keys;
-}
-
 /**
  * Estágios que a peça de bordas `edges` (mundo) teria na casa vazia (q, r): só os encaixes, sem as manchas da Terra (o fantasma mostra o
  * que já se sabe sem refazer as manchas). Usada no fantasma; ao pousar, `livingStages` dá o valor final.

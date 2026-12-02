@@ -11,7 +11,6 @@ export enum T {
   Water = 4,
   Rail = 5,
 }
-export const TERRAIN_COUNT = 6;
 export const LAND: readonly T[] = [T.Grass, T.Forest, T.Field, T.Village];
 /** Bordas que exigem continuidade (rio só encosta em rio, trilho só em trilho). */
 export const isStrict = (t: T) => t === T.Water || t === T.Rail;
@@ -25,7 +24,7 @@ export const isStrict = (t: T) => t === T.Water || t === T.Rail;
  */
 export type QuestKind = 'group' | 'close' | 'perfect' | 'synergy';
 
-export interface QuestSpec {
+interface QuestSpec {
   kind: QuestKind;
   terrain: T;
   /** group: quanto o grupo precisa crescer; perfect e synergy: quantas vezes. */

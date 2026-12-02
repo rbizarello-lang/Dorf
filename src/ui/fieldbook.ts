@@ -5,7 +5,7 @@
 
 /** Na ordem em que o caderno os mostra: do que quase toda partida longa alcança ao que pede intenção. */
 export const MARCO_IDS = ['era', 'maravilha', 'vila', 'mata', 'rio', 'interacoes', 'sitios', 'segredo'] as const;
-export type MarcoId = (typeof MARCO_IDS)[number];
+type MarcoId = (typeof MARCO_IDS)[number];
 
 /**
  * Tamanho do grupo de cada marco de terreno (índice do enum T). Medido com 20 partidas do guloso por tema no
@@ -50,7 +50,7 @@ function met(id: MarcoId, f: FieldFacts): boolean {
 export const marcosMet = (f: FieldFacts, hasSecrets: boolean): MarcoId[] => marcosOf(hasSecrets).filter((id) => met(id, f));
 
 /** Os nomes do tema que o texto dos marcos usa. */
-export interface FieldNames {
+interface FieldNames {
   terrainNames: readonly string[];
   /** Nome da última era ("Cidade", "Novo Império"). */
   lastEra: string;

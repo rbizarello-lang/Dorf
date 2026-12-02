@@ -16,7 +16,7 @@ export interface PhotoFrameSpec {
   font: string;
 }
 
-export interface FrameLayout {
+interface FrameLayout {
   /** A janela por onde a foto aparece. */
   window: { x: number; y: number; w: number; h: number };
   /** Espessura do fio em volta da janela. */
