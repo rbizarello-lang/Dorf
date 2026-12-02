@@ -65,6 +65,8 @@ const cases = [
   { name: 'miniatura-webgl', q: 'theme=egito&seed=5&auto=12&quality=high&miniatura=base.foco.tinta.lente.inclinado&webgl', backend: 'webgl2' },
   { name: 'miniatura-media-webgl', q: 'theme=holanda&seed=5&auto=12&quality=medium&miniatura&webgl', backend: 'webgl2' },
   { name: 'miniatura', q: 'theme=oriental&seed=5&auto=12&quality=high', hash: '#miniatura', backend: 'webgpu' },
+  // A opção "Maquete" de Aa com a partida aberta: liga na Alta (base, foco macro e tinta; o pós é refeito), desce para a Média e desliga.
+  { name: 'maquete-ao-vivo-webgl', q: 'theme=brasil&seed=5&auto=8&quality=high&webgl', backend: 'webgl2', tiles: 9, maquete: true },
   // Alta e Ultra ligam sombras, GTAO, TRAA, bloom e tilt-shift: poucas peças bastam para compilar tudo.
   { name: 'webgpu-alta', q: 'theme=inverno&seed=5&auto=8&quality=high', backend: 'webgpu', tiles: 9 },
   { name: 'webgpu-ultra', q: 'theme=oriental&seed=5&auto=8&quality=ultra', backend: 'webgpu', tiles: 9 },
@@ -191,6 +193,25 @@ for (const c of cases.filter((x) => x.name.includes(filter))) {
     stats = await page.evaluate(() => window.__stats ?? null);
     const lbl = (id) => page.evaluate((i) => document.getElementById(i)?.textContent?.trim(), id);
     console.log(`  ao vivo: hora final "${await lbl('btn-time')}", qualidade "${await lbl('btn-quality')}"`);
+  }
+  if (c.maquete && stats?.tiles >= want(c) && !errors.length) {
+    const toggle = () => page.evaluate(() => {
+      document.getElementById('btn-a11y').click();
+      document.querySelector('input[name="maquete"]').click();
+      document.querySelector('form.a11y button').click();
+    });
+    const state = () => page.evaluate(() => ({ r: window.__mini?.().r ?? 0, pref: localStorage.getItem('retalhos.maquete') }));
+    await toggle();
+    await page.waitForTimeout(2500);
+    const on = await state();
+    if (!(on.r > 3) || on.pref !== '1') errors.push(`a opção Maquete não ligou a base (${JSON.stringify(on)})`);
+    await pick(page, 'medium');
+    await page.waitForTimeout(2000);
+    await toggle();
+    await page.waitForTimeout(2500);
+    const off = await state();
+    if (off.r !== 0 || off.pref !== '0') errors.push(`a opção Maquete não desligou a base (${JSON.stringify(off)})`);
+    console.log(`  maquete: ligada com raio ${on.r.toFixed(1)}, desligada na Média`);
   }
   if (c.vida && stats?.tiles >= want(c) && !errors.length) {
     const wait = (ms) => page.waitForTimeout(ms);

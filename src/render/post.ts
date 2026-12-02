@@ -55,10 +55,13 @@ const CONFIG: Record<Exclude<Quality, 'low'>, Config> = {
 /** A nitidez do RCAS de antes da rodada 2 do visual (`?nitidez=base`). */
 export const SHARP_BASE = 0.4;
 
+/** A vinheta de sempre (a `tinta` da miniatura a fecha mais, e ao desligar volta a este valor). */
+export const VIGNETTE = 0.22;
+
 /** Parâmetros ajustáveis em tempo real (sem recompilar). */
 export const P = {
   aoStrength: uniform(0.85),
-  vignette: uniform(0.22),
+  vignette: uniform(VIGNETTE),
   saturation: uniform(1.06),
   focus: uniform(10),
   focalLength: uniform(4),
