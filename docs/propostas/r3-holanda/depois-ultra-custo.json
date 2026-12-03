@@ -1,0 +1,119 @@
+{
+  "browser": "158.0.8127.89",
+  "viewport": [
+    1280,
+    800
+  ],
+  "records": [
+    {
+      "name": "custo-holanda",
+      "query": "theme=holanda&stress=300&quality=ultra&seed=42&viva=1&timescale=0",
+      "stats": {
+        "fps": 60.01936108422072,
+        "ms": 16.661290322580644,
+        "cpu": 6.864516129011228,
+        "calls": 120,
+        "triangles": 1317837,
+        "chunks": 12,
+        "pools": 51,
+        "instances": 36791,
+        "groundTris": 326246,
+        "life": {
+          "boats": 19,
+          "vehicles": 8,
+          "folk": 104,
+          "villagers": 60,
+          "scout": 1,
+          "animals": 305,
+          "passages": 0,
+          "fauna": 135,
+          "faunaKinds": {
+            "sheep": 64,
+            "horse": 46,
+            "duck": 25
+          },
+          "spinners": 42,
+          "birds": 16
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 42,
+        "tiles": 301,
+        "quality": "ultra",
+        "res": 1,
+        "pace": 0,
+        "steps": 189,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "load": {
+        "logic": 73.90000000037253,
+        "bake": 1249.7999999998137,
+        "tiles": 301
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "custo-perto-holanda",
+      "query": "theme=holanda&stress=300&quality=ultra&seed=42&viva=1&timescale=0&zoom=9",
+      "stats": {
+        "fps": 59.99612928198174,
+        "ms": 16.667741935483892,
+        "cpu": 7.190322580642157,
+        "calls": 133,
+        "triangles": 2270655,
+        "chunks": 12,
+        "pools": 51,
+        "instances": 36791,
+        "groundTris": 326246,
+        "life": {
+          "boats": 19,
+          "vehicles": 8,
+          "folk": 104,
+          "villagers": 60,
+          "scout": 1,
+          "animals": 305,
+          "passages": 0,
+          "fauna": 135,
+          "faunaKinds": {
+            "sheep": 64,
+            "horse": 46,
+            "duck": 25
+          },
+          "spinners": 42,
+          "birds": 18
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 45,
+        "tiles": 301,
+        "quality": "ultra",
+        "res": 1,
+        "pace": 0,
+        "steps": 205,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "load": {
+        "logic": 87,
+        "bake": 1238.3999999999069,
+        "tiles": 301
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    }
+  ]
+}
