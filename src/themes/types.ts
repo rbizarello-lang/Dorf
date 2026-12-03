@@ -55,6 +55,8 @@ export type RoofStyle =
   | 'bell' // empena de sino (barroca holandesa): cintura estreita, remate arredondado, em arenito claro
   | 'neck' // empena de pescoço: ombros em rampa e pescoço reto e alto, de tijolo, com viga de içamento
   | 'steep' // duas águas muito íngreme, com beiral curto (empena alta e estreita)
+  | 'spout' // empena de bico (tuitgevel): triângulo de tijolo com um remate quadrado no alto, a do armazém de canal
+  | 'reed' // duas águas de junco, íngremes, com a empena de tábua voltada para a rua (a casa de madeira de antes do tijolo)
   | 'cross' // cumeeira cruzada: dois telhados de duas águas em cruz
   | 'cone' // cônico (cabanas redondas)
   | 'awning' // laje com toldo de cana listrado sobre o terraço (use com `terrace`)
@@ -87,6 +89,12 @@ export interface HouseKind {
   chimney?: boolean;
   /** Variante rara de silhueta: fica de fora da escolha do sobrado da terceira era (`risingKind`). */
   minor?: boolean;
+  /**
+   * O telhado deste tipo nas eras em que o dele ainda não existia: `{ 1: 'stepgable', 2: 'neck' }` = escalonada na segunda era,
+   * de pescoço na terceira e o `roof` do tipo só na última (a empena holandesa pela época). Era sem entrada = o `roof`. A primeira
+   * era fica com `Theme.early`. Só a geometria muda (`housesAtEra`): lugar, cor e número de casas ficam.
+   */
+  roofAt?: Partial<Record<1 | 2 | 3, RoofStyle>>;
   // Os campos abaixo vêm da era da vila (src/themes/progress.ts); o tema não precisa escrevê-los.
   /** Escala da casa inteira (padrão 1). */
   scale?: number;
@@ -111,6 +119,7 @@ type MusicTimbre =
 type WonderCore =
   | 'castle' // torre de menagem e 4 torres de conto
   | 'civic' // paço municipal: bloco com frontão e lanterna
+  | 'stadhuis' // prefeitura clássica de arenito (Van Campen): corpo largo com avanço central, frontão, telhado de ardósia e cúpula
   | 'church' // igreja colonial de duas torres
   | 'ice' // palácio de blocos de gelo que brilham
   | 'tree' // árvore milenar com torii
@@ -138,7 +147,8 @@ export type CenterCrown =
   | 'pagoda' // três beirais empilhados
   | 'pyramid' // pirâmide com piramídio dourado
   | 'stepped' // plataforma em degraus com disco do sol
-  | 'hall'; // salão de telhado íngreme com tábuas cruzadas
+  | 'hall' // salão de telhado íngreme com tábuas cruzadas
+  | 'waag'; // a sequência das cidades de canal: casas de tábua em volta do poço, casa da balança, prefeitura de empena e a Waag de torreões
 
 export type Landmark =
   | 'church' // igreja com torre e agulha
@@ -148,6 +158,8 @@ export type Landmark =
   | 'pyramid' // pirâmide
   | 'obelisk' // obelisco
   | 'windmill' // moinho de vento como marco
+  | 'stellingmolen' // moinho de torre com galeria (o da cidade, mais alto que as casas), esculpido
+  | 'kerk' // torre de igreja de tijolo com coroa de madeira e chumbo (De Keyser), esculpida
   | 'temple' // templo de colunas
   | 'stave' // igreja de madeira escalonada (nórdica)
   | 'dome' // cúpula grande (Marte)
@@ -485,6 +497,13 @@ export interface Theme {
   // --- vila
   houses: HouseKind[];
   landmark: Landmark;
+  /**
+   * Outros marcos do tema, além do `landmark`: cada peça com marco sorteia um pela própria semente (gerador à parte, o resto da
+   * peça não muda), com o `landmark` valendo o peso que sobra até 1. O marco da era continua sendo o `landmark`. Lote `landmark:<i>`.
+   */
+  landmarks?: { kind: Landmark; weight: number; colors: [string, string, string] }[];
+  /** Tamanho do marco sobre o padrão (1). O moinho de cidade e a torre de igreja passam das casas. */
+  landmarkScale?: number;
   /** Chance de uma peça com 3+ setores de vila ganhar o marco no centro. */
   landmarkChance: number;
   /** Paleta do marco: [parede, telhado, detalhe]. */
@@ -507,7 +526,7 @@ export interface Theme {
   /** Cultiva a tulipa em faixas contínuas; requer um cultivo com estilo tulip. */
   tulipFields?: boolean;
   /** Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. */
-  barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur'; colors: [string, string, string] };
+  barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur' | 'stolp'; colors: [string, string, string] };
   /**
    * Sítios de lavoura (opcional, só paisagem): a peça com 2 ou mais bordas de plantação ganha, com chance `chance`, uma construção de
    * fazenda dentro da plantação, escolhida pelo que a peça toca: caixa-d'água com rio, curral com bichos com prado, carroça com estrada,
@@ -681,9 +700,25 @@ export interface Theme {
    * A arquitetura do tema de antes do estudo de dezembro de 2026 (docs/propostas/arquitetura/): o que `?arquitetura=base`
    * põe de volta, para capturas antes e depois com o mesmo build. Só os campos que o estudo mudou.
    */
-  archBefore?: Partial<Pick<Theme, 'houses' | 'mill'>>;
-  /** Remate do Centro da vila na última era (padrão: 'spire'). */
+  archBefore?: Partial<Pick<Theme, 'houses' | 'mill' | 'early' | 'rows' | 'landmark' | 'landmarks' | 'landmarkScale' | 'landmarkColors' | 'center' | 'centerScale' | 'wonder' | 'barn' | 'bridge'>>;
+  /**
+   * A primeira era do tema, no lugar da taipa e palha de todos: o tom que multiplica a parede, o telhado que toma o lugar dos
+   * telhados trabalhados, o acabamento (e a cor dele) e a escala. Omitir = taipa clara e palha em meio cilindro, sem acabamento.
+   */
+  early?: { tone?: string; roof?: RoofStyle; trim?: string; trimStyle?: TrimStyle; scale?: number };
+  /**
+   * Casas em fileira (a casa de canal): as casas extras de cada rua encostam na casa dominante, parede com parede e na mesma
+   * linha de fachada, todas de frente para a rua, e podem ser dos tipos altos. `scale` é o tamanho delas sobre o da dominante
+   * [mínimo, máximo] e `extra`, quantas a mais por rua. Omitir = casas soltas, como sempre. Só implantação (`tileBuilder`).
+   */
+  rows?: { scale: [number, number]; extra?: number };
+  /** Remate do Centro da vila na última era (padrão: 'spire'); 'waag' troca as quatro eras do Centro. */
   center?: CenterCrown;
+  /**
+   * Tamanho do Centro da vila sobre o padrão (1): o prédio da praça passa das casas em volta. A praça, a reserva de chão da peça
+   * inicial e o anel dos monumentos crescem junto. Só aparência.
+   */
+  centerScale?: number;
   /** Maravilha da última era: nome, forma, cores [principal, telhado, detalhe] e andares (pagode). */
   wonder?: { name: string; core: WonderCore; colors: [string, string, string]; stories?: number };
   /** Escala da música (semitons a partir da tônica, em ordem) e timbre da melodia; a fanfarra de era também usa. */

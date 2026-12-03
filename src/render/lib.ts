@@ -15,6 +15,8 @@ import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts,
 import * as inv from './kits/inverno';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
+import * as cid from './kits/cidade';
+import { sculpt } from './kits/escultura';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
 import { MODELO_IDS, PRIMARIAS, modeloGeometry, type ModeloId } from './kits/modelos';
@@ -528,6 +530,7 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
   const o = 0.016; // beiral
   const parts: Part[] = [];
   let top = h;
+  let chimTop: number | undefined;
   const round = body === 'round';
   switch (style) {
     case 'flat': {
@@ -587,8 +590,27 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
       top = h + r * 0.8;
       break;
     }
+    case 'reed': {
+      // Junco: duas águas íngremes e grossas com a cumeeira ao longo de z, a empena de tábua para a rua (a casa de madeira de
+      // antes do tijolo). A cor é a do junco curtido; a da instância só a varia de leve.
+      const rh = 0.105, ov = 0.03;
+      const g = new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
+      g.scale(d + ov, rh / 1.5, (w + ov) / 1.732).translate(0, h + rh / 3, 0).rotateY(Math.PI / 2);
+      parts.push({ geo: g, color: '#a89a72', tint: 0.22, bands: roofBands(h, h + rh) });
+      parts.push({ geo: ridge(d + ov + 0.006, h + rh + 0.003, 0, true), color: '#7f7556' });
+      for (const sg of [1, -1]) {
+        const z = sg * (d / 2 + ov / 2 + 0.0015), gh = rh * (w / (w + ov));
+        // Empena de tábua escura, com a portinhola do sótão.
+        const gable = tri([(-sg * w) / 2, h, z], [(sg * w) / 2, h, z], [0, h + gh, z]);
+        parts.push({ geo: gable, color: '#4c3b2e', grad: [1.05, 0.8, h, h + gh] });
+        parts.push({ geo: new THREE.PlaneGeometry(0.02, 0.026).rotateY(sg > 0 ? 0 : Math.PI).translate(0, h + gh * 0.34, z + sg * 0.001), color: '#241c17' });
+      }
+      top = h + rh;
+      break;
+    }
     case 'stepgable':
     case 'bell':
+    case 'spout':
     case 'neck': {
       const rh = style === 'stepgable' ? 0.085 : 0.1;
       const g = new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
@@ -603,7 +625,9 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
             parts.push({ geo: box(sw, rh / 3 + 0.006, 0.012, 0, h + (s * rh) / 3, z), color: '#9a4a32' });
           }
         }
-      top = style === 'stepgable' ? h + rh : h + rh * 1.4;
+      top = style === 'stepgable' ? h + rh : style === 'spout' ? h + rh * 1.2 : h + rh * 1.4;
+      // A chaminé mede-se pela cumeeira, não pelo remate da empena (que passa dela): senão vira um pilar acima do frontão.
+      chimTop = h + rh + 0.012;
       break;
     }
     default: {
@@ -645,10 +669,12 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
   }
   let chim: [number, number, number] | null = null;
   if (chimney && style !== 'dome' && !round) {
-    const cx = w * 0.26 + ox;
-    const cy = style === 'flat' ? h + 0.02 : h + (top - h) * 0.45;
-    parts.push({ geo: box(0.018, top - cy + 0.018, 0.018, cx, cy, -d * 0.12), color: '#7a6a60' });
-    chim = [cx, top + 0.03, -d * 0.12];
+    // Na empena holandesa a cumeeira corre para o fundo e a água é íngreme: a chaminé sai junto da cumeeira, senão vira um poste.
+    const cx = w * (chimTop === undefined ? 0.26 : 0.13) + ox;
+    const ct = chimTop ?? top;
+    const cy = style === 'flat' ? h + 0.02 : h + (ct - h) * 0.45;
+    parts.push({ geo: box(0.018, ct - cy + 0.018, 0.018, cx, cy, -d * 0.12), color: '#7a6a60' });
+    chim = [cx, ct + 0.03, -d * 0.12];
   }
   if (pennant) {
     // Mastro no alto do telhado e flâmula de rabo de andorinha, parada (a casa é instância estática).
@@ -1045,7 +1071,12 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
 
 // ---------------------------------------------------------------- marcos
 
-function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, string], win: Col): THREE.BufferGeometry | null {
+/** Marcos cujo kit é esculpido (normais suaves) e tem versão leve de longe: `Lib.applyTheme` os manda para `softKeys` e `farGeos`. */
+const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk']);
+/** Marcos com pás (`sails`): o moinho baixo do pôlder e o de galeria da cidade. */
+const SAIL_MARKS: ReadonlySet<Landmark> = new Set(['windmill', 'stellingmolen']);
+
+function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, string], win: Col, far = false): THREE.BufferGeometry | null {
   const gable = (w: number, rh: number, d: number, y: number) => new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(w, rh / 1.5, d / 1.732).translate(0, y + rh / 3, 0);
   const pyr = (w: number, h: number, d: number, y: number) => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(0, y + h / 2, 0);
   switch (kind) {
@@ -1113,6 +1144,10 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
       ]);
     case 'windmill':
       return windmillBody(wall, roof, det, win);
+    case 'stellingmolen':
+      return cid.stellingmolenGeometry(PRIMS, [wall, roof, det], String(win), DOOR, far);
+    case 'kerk':
+      return cid.kerkGeometry(PRIMS, [wall, roof, det], String(win), '#3a2a22', far);
     case 'temple':
       return kit([
         { geo: box(0.32, 0.03, 0.24), color: roof },
@@ -1494,6 +1529,8 @@ function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn']) {
         { geo: gable(0.096, 0.037, 0.085, 0.075), color: roof },
         door(0.016, 0.016, 0.029, 0.026),
       ]);
+    case 'stolp':
+      return cid.stolpGeometry(PRIMS, [wall, roof, detail], '#2f4a38', '#f6d8a0');
   }
 }
 
@@ -2161,6 +2198,9 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
     case 'stave':
       P.push(...inv.staveWonderParts(PRIMS, w.colors, win));
       break;
+    case 'stadhuis':
+      P.push(...cid.stadhuisParts(PRIMS, w.colors, win));
+      break;
     case 'rings': {
       for (let i = 0; i < 6; i++) {
         const r = 0.34 - i * 0.045, y = i * 0.035;
@@ -2172,7 +2212,8 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
       break;
     }
   }
-  const body = kit(P);
+  // Partes com `soft` (a cúpula da prefeitura) pedem as normais suaves do `sculpt`; o resto sai como sempre.
+  const body = P.some((p) => 'soft' in p) ? sculpt(PRIMS, P) : kit(P);
   body.computeBoundingBox();
   const bb = body.boundingBox!;
   const h = bb.max.y, wd = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
@@ -2279,6 +2320,12 @@ function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
     { geo: flagGeo(0.075, 0.04, h - 0.026).translate(x, y, z), color: '#ffffff', tint: 1 },
   ];
   const parts: Part[] = [];
+  if (theme.center === 'waag') {
+    // Cidade de canal: das casas de tábua à Waag (kits/cidade.ts), com as bandeiras da casa.
+    const tall = theme.houses.find((k) => k.body === 'tall') ?? theme.houses[0];
+    const c = cid.waagCenterParts(PRIMS, era, { brick: tall.walls[0], tile: hr, plank: new THREE.Color(tall.walls[0]).multiply(new THREE.Color('#6a5a4c')), sand: '#e4d8bc', slate: '#4d5560', wood, stone, win, door: tall.door ?? DOOR });
+    return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
+  }
   if (era <= 0) {
     // Fogueira no meio de três cabanas redondas, com as portas voltadas para o fogo.
     for (let k = 0; k < 3; k++) {
@@ -2792,9 +2839,20 @@ export class Lib {
       }),
     );
     this.setEra(this.era);
-    set('landmark', landmarkGeometry(theme.landmark, theme.landmarkColors, theme.window));
+    // Marcos: o do tema (`landmark`) e os outros (`landmarks`, lote `landmark:<i>`). Os esculpidos levam normais suaves
+    // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`World.setFarTrees`).
+    this.softKeys.clear();
+    const marks: [string, Landmark, [string, string, string]][] = [['landmark', theme.landmark, theme.landmarkColors], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind, m.colors] as [string, Landmark, [string, string, string]])];
+    for (const [key, kind, colors] of marks) {
+      set(key, landmarkGeometry(kind, colors, theme.window));
+      if (!SCULPTED_MARKS.has(kind)) continue;
+      this.softKeys.add(key);
+      this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
+    }
+    if (theme.center === 'waag') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
+    if (theme.wonder?.core === 'stadhuis') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
-    if (theme.landmark === 'windmill' || theme.mill === 'windmill') set('sails', sailsGeometry(ld, '#f3ead8'));
+    if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill') set('sails', sailsGeometry(ld, '#f3ead8'));
     set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
     if (theme.mill === 'windpump') set('rotor', rotorGeometry());
     gatesOf(theme).forEach((g, i) => set(`gate:${i}`, gateGeometry(g.style, g.colors)));
@@ -2962,7 +3020,7 @@ export class Lib {
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;
     if (key === 'peak') return this.mats.relief;
-    if (key === 'hill' || seg.SCULPTED.has(key)) return this.mats.reliefSoft;
+    if (key === 'hill' || seg.SCULPTED.has(key) || this.softKeys.has(key)) return this.mats.reliefSoft;
     return this.mats.deco;
   }
 
@@ -2973,6 +3031,8 @@ export class Lib {
   }
 
   private domeKeys = new Set<string>();
+  /** Kits esculpidos do tema (marcos, Centro e maravilha da cidade de canal): normais suaves, material `reliefSoft`. */
+  private softKeys = new Set<string>();
   private litKeys = new Map<string, boolean>();
 
   /** O kit tem janela que acende à noite (brilho cheio)? Esses ganham lampião (groundMap.ts). */

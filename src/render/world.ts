@@ -714,7 +714,7 @@ interface Drop {
 }
 
 /** Construções de interação: sobem do chão depois que a peça assenta. */
-const BUILDS: ReadonlySet<string> = new Set(['logs', 'mill', 'sails', 'rotor', 'fence', 'apiary', 'landmark', 'pennant']);
+const BUILDS: ReadonlySet<string> = new Set(['logs', 'mill', 'sails', 'rotor', 'fence', 'apiary', 'landmark', 'landmark:0', 'landmark:1', 'landmark:2', 'pennant']);
 /** Instante (depois de assentar) em que o andaime começa a desmontar. */
 const SCAFFOLD_DOWN = 0.9;
 const easeOutBack = (x: number) => 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);
@@ -2608,7 +2608,8 @@ export class World {
     const geo = this.lib.geo(`center:${era}`);
     if (!geo) return;
     const m = new THREE.InstancedMesh(instGeometry(geo, 1), this.lib.material('center'), 1);
-    m.setMatrixAt(0, tmpM.identity());
+    const k = this.theme.centerScale ?? 1;
+    m.setMatrixAt(0, tmpM.makeScale(k, k, k));
     setInstColor(m, 0, tmpColor.set(this.theme.ui.accent));
     m.castShadow = this.quality !== 'low';
     m.receiveShadow = true;
@@ -2636,7 +2637,9 @@ export class World {
       const geo = this.lib.geo(`monument:${k}`);
       const ang = spots[k];
       if (!geo || ang === undefined) continue;
-      const x = Math.cos(ang) * 0.23, z = Math.sin(ang) * 0.23;
+      // A praça cresce com o Centro (`Theme.centerScale`): os monumentos acompanham o anel das cabanas.
+      const ring = 0.23 * (this.theme.centerScale ?? 1);
+      const x = Math.cos(ang) * ring, z = Math.sin(ang) * ring;
       const mesh = new THREE.InstancedMesh(instGeometry(geo, 1), this.lib.material(`monument:${k}`), 1);
       mesh.setMatrixAt(0, tmpM.makeTranslation(x, 0, z).multiply(tmpM2.makeRotationY(Math.atan2(x, z))));
       setInstColor(mesh, 0, tmpColor.set('#ffffff'));
@@ -2716,7 +2719,8 @@ export class World {
       xz = 0.7 + 0.3 * Math.min(1, b * 1.6);
       if (b >= 1) this.centerAnim = -1;
     }
-    this.center?.setMatrixAt(0, tmpM.makeScale(xz, y, xz));
+    const k = this.theme.centerScale ?? 1;
+    this.center?.setMatrixAt(0, tmpM.makeScale(xz * k, y * k, xz * k));
     if (this.center) this.center.instanceMatrix.needsUpdate = true;
   }
 

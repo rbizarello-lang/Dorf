@@ -5,7 +5,7 @@ Thread "arquitetura" (03/12/2026), a pedido do Roger: estudar a arquitetura de c
 - **Entrega:** [ESTUDO.md](ESTUDO.md), com 15 pranchas em `pranchas/` (as quatro eras, a vila de perto, a maravilha e o Centro de cada tema, e os marcos na galeria). Nenhum código do jogo mudou.
 - **Achados principais:** a Holanda fica de enxaimel alemão da Era II em diante; a Era I e o Centro da vila são os mesmos em todos os temas (cabana de meio cilindro, castelo de torreões); os marcos são pilhas de caixas do tamanho de uma casa (a stavkirke e o pagode têm a mesma forma); o telhado de quatro águas é uma pirâmide; Chamonix usa os silos do Egito e o celeiro da Holanda.
 - **Propostas:** 51 itens em quatro ondas (A, dado; B, acabamentos e telhados; C, marcos esculpidos e centros; D, implantação), todas atrás de `?arquitetura=base`.
-- **Decisões do Roger:** D1 (rigor ou enfeite), D2 (parede do Brasil), D3 (Oriente: Japão ou China), D4 (eras em Chamonix), D5 (por onde começar).
+- **Decisões do Roger:** D1 (rigor ou enfeite), D2 (parede do Brasil), D3 (Oriente: Japão ou China), D4 (eras em Chamonix), D5 (por onde começar). Respondidas em 03/12/2026: a D5 ("Holanda inteira como piloto", abaixo) e a D4, por outro caminho (Chamonix fica e vira o tema Alpes, com as eras ligadas; o redesenho vem depois do piloto). D1, D2 e D3 seguem abertas.
 - **Limites:** capturas por software (forma e cor, não desempenho); custos são estimativas; os fatos marcados [C] no estudo não foram conferidos numa fonte e precisam ser antes de virar geometria. A Guanabara espera a thread que estuda a saída dela.
 - **Suposição:** sem resposta sobre o alcance, tratei "arquitetura" como casas, eras, marcos, portais, pontes, celeiros, Centro da vila e maravilha; vegetação, lavoura e bichos ficaram de fora.
 
@@ -28,3 +28,29 @@ Feita enquanto as decisões D1 a D5 esperam o Roger, só com o que não depende 
 **Ficou de fora, de propósito:** o Oriente (depende da D3), as cores do Egito (D1) e as paredes do Brasil (D2). A cor da porta e a janela de cruzeta da Holanda são [C] no estudo: se a fonte disser outra coisa, é uma linha em `holanda.ts`.
 
 **O que ainda incomoda na Holanda:** as casas altas continuam soltas, e a lateral cega de tijolo aparece (na casa de canal real ela encosta na vizinha). Isso é a proposta H2 (casas em fileira), da onda D.
+
+## Piloto da Holanda (03/12/2026): a Holanda inteira
+
+O Roger escolheu, na D5, fazer a Holanda inteira como piloto antes de mexer nos outros temas. Entraram as propostas H2 a H7 e o Centro da vila (T5) da Holanda; a H8 foi conferida e não mudou. Tudo atrás de `?arquitetura=base`, no mesmo PR.
+
+- **H2, casas de canal em fileira (`Theme.rows`):** as casas extras de cada rua encostam na casa dominante, parede com parede e na mesma linha de fachada, de frente para a rua; a frente é estreita e o lote, fundo. A lateral cega de tijolo, que aparecia nas casas soltas, fica escondida na vizinha. Limite do molde: a rua de cada peça vai da borda ao centro, então a fileira tem duas ou três casas e muda de direção a cada 60°; uma frente contínua de canal pediria ruas que atravessam a peça (fica para depois).
+- **H3, a empena pela época (`HouseKind.roofAt`):** escalonada na Vila mercante, de pescoço na Cidade das guildas e de sino só no Século de Ouro; o armazém ganhou a empena de bico (`spout`), com a viga de guincho.
+- **H4, a Era I de madeira (`Theme.early`):** casa de tábua escura com telhado íngreme de junco e a empena para a rua, no lugar da cabana de taipa e palha em meio cilindro, que é de todos os temas.
+- **H5, marcos em escala (`Theme.landmarks`, `Theme.landmarkScale`):** o moinho de torre com galeria (base de tijolo, corpo e boné de junco) e a torre de igreja de tijolo com a coroa, à maneira de De Keyser. Os dois são esculpidos (`kits/cidade.ts`), passam das cumeeiras e têm versão leve de longe. Antes o marco era um moinho de caixas da altura de uma casa.
+- **H6, a maravilha:** a prefeitura de Amsterdã de Van Campen (arenito, frontão, telhado de ardósia e cúpula), no lugar do salão genérico.
+- **T5, o Centro da vila (`center: 'waag'`):** casas de tábua em volta do fogo, casa da balança com toldo e queijos, prefeitura de empena escalonada com campanário e a Waag de torreões, no lugar do castelo de torreões de todos os temas. Depois de ver a primeira prancha o Roger pediu o Centro maior ("em tamanho desproporcional"): ele saía do tamanho de uma casa. Agora tem o dobro (`Theme.centerScale: 2`), e a praça, o chão plano da peça inicial, a reserva e o anel dos monumentos crescem junto.
+- **H7, a stolp:** a fazenda de telhado em pirâmide de junco do pôlder, no lugar do galpão de tábua, como celeiro da lavoura (aparece com a Paisagem viva).
+- **H8, a ponte levadiça: não mudou.** A fonte diz que o vão central da Magere Brug é de madeira pintada de branco, mas a ponte de hoje é de 1934 e a primeira no lugar, de 1691, tinha treze arcos; não achei fonte para a cor no século XVII. A ponte do jogo já tem os quadros em creme, e fica assim. Correção ao estudo: a data de 1640 em [F10] estava errada (é 1691).
+
+![As quatro eras, antes e depois](pranchas/piloto-holanda-eras.jpg)
+![A vila de perto, antes e depois](pranchas/piloto-holanda-perto.jpg)
+![O Centro da vila nas quatro eras](pranchas/piloto-holanda-centro.jpg)
+![Vista de jogo, marcos, maravilha e celeiro](pranchas/piloto-holanda-marcos.jpg)
+
+**Três acertos de kit que valem também com `?arquitetura=base`** (o "antes" não é idêntico à `main` nesses detalhes): a folha da empena holandesa (sino, pescoço) ficava 1 mm atrás da ponta do telhado e não aparecia, agora fica à frente; a chaminé dessas casas saía do meio da água íngreme como um poste, agora sai junto da cumeeira; a viga de guincho encolheu.
+
+**Custo.** Medido com 300 peças na Alta (`docs/propostas/holanda-peso/custo.mjs`), com a chave e sem ela, no mesmo build: de perto (zoom 9) 2.202.939 → 2.220.898 triângulos (+0,8%) e 132 → 133 chamadas; a meia distância (zoom 14) 2.194.267 → 2.215.571 (+1,0%) e 124 → 125; no panorama 1.280.196 → 1.279.872 (igual) e 117 → 118. As instâncias caem de 31.774 para 30.797, porque a fileira põe menos casas que as soltas. A primeira versão da fileira, mais cheia, dava +4%. Os marcos esculpidos têm versão leve de longe (moinho 808 triângulos de perto e 188 de longe; torre 936 e 380). O Centro em dobro só muda a escala de uma malha.
+
+**Testes:** `npm run check` passou (typecheck, knip, os 27 testes e o build).
+
+**O que ainda incomoda:** as casas dominantes continuam grandes para a peça (escala 1,65 a 1,95, de todos os temas), então a vila de três ou mais bordas fica cheia; de costas, as empenas das três eras de tijolo se parecem (a diferença está na fachada da rua); o cais e o canal no meio da rua (a casa de canal de verdade olha para a água) dependem de a rua virar canal, que é mudança de regra de desenho da vila e não entrou.

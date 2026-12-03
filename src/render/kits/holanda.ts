@@ -33,35 +33,40 @@ function strut(a: V3, b: V3, t: number) {
  * Empena holandesa da fachada de uma casa de telhado de duas águas com cumeeira ao longo de z (a fachada fica em
  * z = ±d/2, com a largura `w` em x). Uma folha só (sem espessura), uma por fachada: `bell` é a empena de sino
  * (cintura estreita e remate arredondado, em arenito claro), `neck` é a de pescoço (ombros em rampa e um pescoço
- * reto e alto, em tijolo, com a viga de içamento no alto). A base acompanha o telhado (y = h) e o perfil sobe
- * além da cumeeira (`rh`), então a empena esconde o triângulo do telhado.
+ * reto e alto, em tijolo, com a viga de içamento no alto), `spout` é a de bico (tuitgevel, a do armazém: o triângulo de
+ * tijolo que acompanha o telhado, com um remate quadrado no alto e a viga de içamento). A base acompanha o telhado
+ * (y = h) e o perfil sobe além da cumeeira (`rh`), então a empena esconde o triângulo do telhado.
  */
-export function dutchGableParts(style: 'bell' | 'neck', w: number, d: number, h: number, rh: number, brick: string, stone: string): Part[] {
+export function dutchGableParts(style: 'bell' | 'neck' | 'spout', w: number, d: number, h: number, rh: number, brick: string, stone: string): Part[] {
   // Perfil da metade direita (x ≥ 0), de baixo para cima: [x em frações de w/2, y em frações de rh].
   const half: [number, number][] =
     style === 'bell'
       ? [[1.04, 0], [1.04, 0.22], [0.86, 0.4], [0.58, 0.52], [0.46, 0.68], [0.48, 0.9], [0.62, 1.08], [0.6, 1.22], [0.4, 1.34], [0.18, 1.4], [0, 1.42]]
-      : [[1.04, 0], [1.04, 0.2], [0.84, 0.3], [0.7, 0.55], [0.5, 0.62], [0.5, 1.2], [0.58, 1.26], [0.58, 1.36], [0, 1.36]];
+      : style === 'spout'
+        ? [[1.04, 0], [1.04, 0.12], [0.24, 0.98], [0.24, 1.2], [0, 1.2]]
+        : [[1.04, 0], [1.04, 0.2], [0.84, 0.3], [0.7, 0.55], [0.5, 0.62], [0.5, 1.2], [0.58, 1.26], [0.58, 1.36], [0, 1.36]];
   const pts = [...half.map(([x, y]) => new THREE.Vector2((x * w) / 2, y * rh)), ...half.slice(0, -1).reverse().map(([x, y]) => new THREE.Vector2((-x * w) / 2, y * rh))];
   const shape = new THREE.Shape(pts);
   const face = (sign: 1 | -1) => {
     const g = new THREE.ShapeGeometry(shape);
     // A folha olha para fora da fachada: a ordem dos vértices do ShapeGeometry olha para +z.
     if (sign < 0) g.rotateY(Math.PI);
-    return g.translate(0, h, sign * (d / 2 + 0.004));
+    // 7,5 mm à frente da parede: o prisma do telhado passa 5 mm dela, e a folha tem de ficar na frente da ponta dele.
+    return g.translate(0, h, sign * (d / 2 + 0.0075));
   };
   const color = style === 'bell' ? stone : brick;
   const parts: Part[] = [{ geo: face(1), color }, { geo: face(-1), color }];
-  const top = h + 1.36 * rh;
-  // Cornija de arenito no remate e, no pescoço, a viga de içamento com a roldana (o gancho das mudanças).
-  if (style === 'neck') {
+  const top = h + (style === 'spout' ? 1.2 : 1.36) * rh;
+  // Cornija de arenito no remate e, no pescoço e no bico, a viga de içamento com a roldana (o gancho das mudanças).
+  if (style !== 'bell') {
     for (const sg of [1, -1]) {
-      parts.push({ geo: box(w * 0.5, 0.006, 0.014, 0, top - 0.002, sg * (d / 2 + 0.006)), color: stone });
-      parts.push({ geo: box(0.006, 0.006, 0.03, 0, top - 0.012, sg * (d / 2 + 0.018)), color: '#3e3530' });
-      parts.push({ geo: box(0.003, 0.02, 0.003, 0, top - 0.032, sg * (d / 2 + 0.03)), color: '#3e3530' });
+      // Cornija fina e viga curta: na escala da casa dominante (quase 2×) uma viga comprida lia como um T solto sobre a rua.
+      parts.push({ geo: box(w * (style === 'spout' ? 0.3 : 0.5), 0.005, 0.008, 0, top - 0.002, sg * (d / 2 + 0.0085)), color: stone });
+      parts.push({ geo: box(0.0045, 0.0045, 0.016, 0, top - 0.012, sg * (d / 2 + 0.0155)), color: '#3e3530' });
+      parts.push({ geo: box(0.0025, 0.012, 0.0025, 0, top - 0.024, sg * (d / 2 + 0.021)), color: '#3e3530' });
     }
   } else {
-    for (const sg of [1, -1]) parts.push({ geo: oct(0.008).translate(0, top + 0.004, sg * (d / 2 + 0.004)), color: '#c9a24a' });
+    for (const sg of [1, -1]) parts.push({ geo: oct(0.008).translate(0, top + 0.004, sg * (d / 2 + 0.0075)), color: '#c9a24a' });
   }
   return parts;
 }
