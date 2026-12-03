@@ -104,6 +104,9 @@ const EGG_GLADE = 0.17;
 const EGG_FOOT = 0.1;
 /** Faixa da beira (distância à água) em que fica o kit de `where: 'margem'`, e o passo do rastro (efeito 'rastro'). */
 const EGG_BANK: [number, number] = [0.035, 0.085];
+/** A faixa da beira do monumento da margem, em partes do raio dele (o meio em terra, a frente na linha d'água), e a meia-casca do barco do ovo (efeito 'barco'). */
+const EGG_BANK_BIG: [number, number] = [0.55, 0.95];
+const EGG_HULL = 0.068;
 const EGG_STEP = 0.045;
 const EGG_PLANT = /^(crop:|grass|flower|bush|reed)/;
 /** Monumento (`size` no efeito 'kit'): o que é construção e ele não pode cobrir; o que é solto e sai do chão dele; e o quanto ele encolhe, no máximo, para caber. */
@@ -358,7 +361,7 @@ export interface BuildOpts {
    * (efeito 'kit', com o lugar preferido em `where`), bichos que passam a viver na peça (efeito 'bichos', `life`) ou um
    * rastro de `trail` cópias do kit até o kit do mesmo ovo (efeito 'rastro'), na ordem dos efeitos do ovo.
    */
-  eggs?: { id: string; kit?: EggKit; scale?: number; color?: string; where?: EggWhere; size?: number; trail?: number; life?: { animal: EggAnimal; n: number; colors: string[]; time?: DayPhase } }[];
+  eggs?: { id: string; kit?: EggKit; scale?: number; color?: string; where?: EggWhere; size?: number; trail?: number; life?: { animal: EggAnimal; n: number; colors: string[]; time?: DayPhase }; boat?: boolean }[];
 }
 
 type V2 = [number, number];
@@ -3800,9 +3803,30 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Quem decide é a partida (core/eggs.ts), nunca o relógio; a posição sai da semente da peça.
   if (opts.eggs?.length) {
     const er = mulberry32((seed ^ 0xe66e66) >>> 0);
-    /** Onde ficou o kit de cada ovo, a escala e o raio do chão que ele ocupa (0 sem `size`): os bichos do mesmo ovo andam em volta, mais longe do kit maior. */
-    const kitAt = new Map<string, [number, number, number, number]>();
+    /**
+     * Onde ficou o kit de cada ovo, a escala, o raio do chão que ele ocupa (0 sem `size`) e para onde olha a frente: os
+     * bichos do mesmo ovo andam em volta, mais longe do kit maior, e o barco ancora ao lado da frente dele.
+     */
+    const kitAt = new Map<string, [number, number, number, number, number]>();
     for (const [ei, e] of opts.eggs.entries()) {
+      if (e.boat) {
+        // Barco do ovo: o barco do tema ancorado na água, ao lado da frente do kit do mesmo ovo (a escada do nilômetro),
+        // com o casco paralelo à margem, balançando. Sem gerador: o lado sai da semente e o lugar é o primeiro, numa
+        // ordem fixa, em que o casco inteiro fica na água funda e dentro da peça. Sem esse lugar, nada.
+        const home = kitAt.get(e.id);
+        if (!home || !field) continue;
+        const [kx, kz, ks, , f] = home, ux = Math.cos(f), uz = Math.sin(f), vx = -uz, vz = ux, side = (seed >>> 11) & 1 ? 1 : -1;
+        const deep = (x: number, z: number) => field.e(x, z) < -0.03 && Math.hypot(x, z) < INR - 0.06;
+        let got: V2 | null = null;
+        for (let k = 0; k < 10 && !got; k++)
+          for (const sg of [side, -side]) {
+            const t = (0.2 + k * 0.024) * ks, l = (0.1 + (k % 3) * 0.02) * ks * sg;
+            const bx = kx + ux * t + vx * l, bz = kz + uz * t + vz * l;
+            if (deep(bx, bz) && deep(bx + vx * EGG_HULL, bz + vz * EGG_HULL) && deep(bx - vx * EGG_HULL, bz - vz * EGG_HULL)) { got = [bx, bz]; break; }
+          }
+        if (got) D('moored', got[0], WATER_Y, got[1], -(f + Math.PI / 2), 1.05, WHITE, 'bob');
+        continue;
+      }
       if (e.life) {
         // Bichos do ovo (J5.2): gerador à parte, para não mexer no lugar dos kits. Em volta do kit do mesmo ovo, em terra
         // firme; sem kit (ou sem lugar em volta dele), num ponto livre da peça.
@@ -3830,10 +3854,25 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (!e.kit) continue;
       // O rastro é desenhado junto do kit a que ele chega (abaixo): o kit escolhe o lado e vira a frente para ele.
       if (e.trail) continue;
+      // Monumento (`size`): o raio de chão que o kit pede. Vale o ponto com mais lugar livre até esse raio, medido até a
+      // água, a estrada, a borda da peça e o que é construção (as árvores e as plantas saem na clareira, abaixo).
+      const big = e.size ? e.size * (e.scale ?? 1) : 0;
+      // `wet`: o monumento da margem mede o lugar sem a água, que ele atravessa de propósito (a escada desce para o rio).
+      const room = (x: number, z: number, wet = true) => {
+        let d = wet ? clear(x, z) : road.paths.length ? distToPaths(x, z, road.paths) : Infinity;
+        for (let i = 0; i < 6; i++) { const [mx, mz] = edgeMid(i); d = Math.min(d, INR - 0.02 - (x * mx + z * mz) / INR); }
+        for (const [rx, rz, rr] of reserved) d = Math.min(d, Math.hypot(rx - x, rz - z) - rr);
+        // A casa ocupa bem mais chão que um poço ou um marco (e ainda alarga com a Paisagem viva).
+        for (const o of decos) if (EGG_SOLID.test(o.key)) d = Math.min(d, Math.hypot(o.x - x, o.z - z) - (o.key.startsWith('wall:') ? EGG_HOUSE : 0.07));
+        return d;
+      };
       // O lugar preferido (`where`): um setor do terreno pedido ou a beira da água. Gerador à parte, para o kit sem
       // `where` ficar onde estava. Não havendo esse lugar na peça, vale o ponto mais aberto, abaixo.
-      let pref: V2 | null = null;
+      // O monumento da margem fica com o meio em terra e a frente na linha d'água: a faixa dele é mais larga e mais
+      // longe da água (`EGG_BANK_BIG`, em partes do raio), e entre os pontos dela vale o de mais lugar em seco.
+      let pref: V2 | null = null, prefRoom = 0;
       if (e.where) {
+        const band: [number, number] = big && e.where === 'margem' ? [big * EGG_BANK_BIG[0], big * EGG_BANK_BIG[1]] : EGG_BANK;
         const wr2 = mulberry32((seed ^ 0x3a9e77 ^ Math.imul(ei, 0x9e3779b1)) >>> 0);
         const terr = e.where === 'prado' ? T.Grass : e.where === 'floresta' ? T.Forest : T.Field;
         const secs = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === terr);
@@ -3846,7 +3885,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             const x = (wr2() - 0.5) * 2, z = (wr2() - 0.5) * 2;
             const d = field.e(x, z);
             // Na faixa de lama logo fora da água, longe da estrada e dentro da peça.
-            if (Math.hypot(x, z) < INR - 0.16 && d > EGG_BANK[0] && d < EGG_BANK[1] && (!road.paths.length || distToPaths(x, z, road.paths) > 0.1)) p = [x, z];
+            if (Math.hypot(x, z) < INR - 0.16 && d > band[0] && d < band[1] && (!road.paths.length || distToPaths(x, z, road.paths) > 0.1)) p = [x, z];
           } else if (secs.length) {
             p = samplePoint(wr2, secs[Math.floor(wr2() * secs.length)], 0.2, 0.16);
             if (p && clear(p[0], p[1]) <= 0.08) p = null;
@@ -3854,23 +3893,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (!p || !free(p[0], p[1], 0.08)) continue;
           let d = EGG_OPEN;
           for (const [tx, tz] of taken) d = Math.min(d, Math.hypot(tx - p[0], tz - p[1]));
+          if (big && e.where === 'margem') { const r = room(p[0], p[1], false); d = Math.min(r, big * 1.15) - Math.hypot(p[0], p[1]) * 0.02; if (d > best) prefRoom = r; }
           if (d > best) { best = d; pref = p; }
         }
       }
       // O lugar mais aberto entre 40 sorteios (sempre os 40, para o giro sair do mesmo ponto do gerador): longe de casas,
       // árvores e do que mais já ocupa a peça, até `EGG_OPEN`. Sem nenhum lugar válido, o último sorteado, como antes.
       let at: V2 = [0, 0], open = -1;
-      // Monumento (`size`): o raio de chão que o kit pede. Vale o ponto com mais lugar livre até esse raio, medido até a
-      // água, a estrada, a borda da peça e o que é construção (as árvores e as plantas saem na clareira, abaixo).
-      const big = e.size ? e.size * (e.scale ?? 1) : 0;
-      const room = (x: number, z: number) => {
-        let d = clear(x, z);
-        for (let i = 0; i < 6; i++) { const [mx, mz] = edgeMid(i); d = Math.min(d, INR - 0.02 - (x * mx + z * mz) / INR); }
-        for (const [rx, rz, rr] of reserved) d = Math.min(d, Math.hypot(rx - x, rz - z) - rr);
-        // A casa ocupa bem mais chão que um poço ou um marco (e ainda alarga com a Paisagem viva).
-        for (const o of decos) if (EGG_SOLID.test(o.key)) d = Math.min(d, Math.hypot(o.x - x, o.z - z) - (o.key.startsWith('wall:') ? EGG_HOUSE : 0.07));
-        return d;
-      };
       // A altura do morro decorativo no ponto (0 fora dele): o kit comum foge da encosta e, sem outro lugar, sobe nela.
       const moundAt = (x: number, z: number) => {
         if (!relief || relief.kind !== 'hill') return 0;
@@ -3904,8 +3933,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
       // O lugar sorteado de `where` vale para o kit comum e para o monumento da margem (a faixa da beira é estreita).
       if (pref && (!big || e.where === 'margem')) at = pref;
-      // Sem tanto lugar na peça, o monumento encolhe para caber (até `EGG_FIT_MIN` do tamanho).
-      const fit = big ? THREE.MathUtils.clamp(open / big, EGG_FIT_MIN, 1) : 1, foot = big * fit;
+      // Sem tanto lugar na peça, o monumento encolhe para caber (até `EGG_FIT_MIN` do tamanho); o da margem, pelo lugar em seco do ponto dele.
+      const fit = big ? THREE.MathUtils.clamp((pref && e.where === 'margem' ? prefRoom : open) / big, EGG_FIT_MIN, 1) : 1, foot = big * fit;
       // Clareira: a árvore que ficaria por cima do segredo sai (uma pirâmide no meio do palmeiral não se via), e as
       // plantas miúdas que atravessariam o kit também. O monumento limpa todo o chão que ocupa, pedras e bichos inclusive.
       for (let i = decos.length - 1; i >= 0; i--) {
@@ -3921,6 +3950,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (pref && e.where === 'margem' && field) {
         const h = 0.02, gx = field.e(at[0] + h, at[1]) - field.e(at[0] - h, at[1]), gz = field.e(at[0], at[1] + h) - field.e(at[0], at[1] - h);
         if (Math.hypot(gx, gz) > 1e-6) front = Math.atan2(-gz, -gx);
+        // O monumento fica mais longe da água, onde a inclinação do campo já não aponta bem: vale a direção da água mais
+        // funda a um raio dele, entre 32 (a escada desce para o fundo do rio, não para a quina de uma enseada).
+        if (big) {
+          let low = Infinity;
+          for (let k = 0; k < 32; k++) {
+            const a = (k / 32) * Math.PI * 2, d = field.e(at[0] + Math.cos(a) * big * 1.2, at[1] + Math.sin(a) * big * 1.2);
+            if (d < low) { low = d; front = a; }
+          }
+        }
       }
       const trail = opts.eggs.find((o) => o.id === e.id && o.trail);
       let steps: [number, number, number][] = [];
@@ -3951,7 +3989,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       taken.push(at);
       // O chão do monumento fica reservado: o que vem depois na peça (os detalhes vivos) não nasce dentro dele.
       if (foot) reserved.push([at[0], at[1], foot]);
-      kitAt.set(e.id, [at[0], at[1], scale, foot]);
+      kitAt.set(e.id, [at[0], at[1], scale, foot, front]);
     }
   }
 

@@ -413,61 +413,94 @@ export function piramideGeometry(P: Prims): THREE.BufferGeometry {
 const LIME = '#f1e7cf';
 
 /**
- * Nilômetro: um terraço de calcário claro, de quinas chanfradas, com o poço redondo no meio (a água do Nilo entra
- * por baixo), a coluna oitavada graduada em côvados de pé dentro dele, com o capitel de lótus dourado, e a escada
- * entre muretas que desce para o rio em +x (o kit na margem vira a frente para a água), com touceiras de papiro dos
- * dois lados. Atrás, o toldo listrado do escriba, que cede com o peso do pano, o banco e os jarros. O calcário quase
- * branco, a água turquesa e as listras de ocre é que o destacam da areia dourada.
+ * Nilômetro, em tamanho de monumento (a casa tem ~0,3 de largura): um terraço de calcário claro, de quinas chanfradas
+ * e cornija pintada, com o poço redondo no meio (a água do Nilo entra por baixo) e a coluna oitavada graduada em côvados
+ * de pé dentro dele, alta como uma casa e com o capitel de lótus dourado, que é o que se vê de longe. Na quina de trás,
+ * o mastro de templo com a flâmula de lápis e ocre. Para o rio, em +x (o kit na margem vira a frente para a água), a
+ * escada larga entre muretas que descem com ela, com as marcas de cheia pintadas nas muretas, e touceiras de papiro
+ * dos dois lados. Atrás, na escala dos escribas, o toldo listrado que cede com o peso do pano, o banco, o rolo, os
+ * jarros e a estela em que se anota a cheia. O calcário quase branco, a água turquesa e o ouro é que o destacam da
+ * areia dourada.
  */
 export function nilometroGeometry(P: Prims): THREE.BufferGeometry {
-  const TOP = 0.024, R = 0.034, CX = 0.012, AW = -0.058, AY = TOP + 0.062;
+  const TOP = 0.032, R = 0.05, CX = -0.004, AW = -0.105, AZ = -0.052, AY = TOP + 0.062, H = 0.25;
   const parts: SPart[] = [
-    { geo: block(0.17, TOP, 0.14, 0.005), color: LIME, soft: 50, grad: [0.8, 1.04, 0, TOP] },
-    // Faixa pintada na borda do terraço: lápis-lazúli e ocre, como a cornija dos templos.
-    { geo: block(0.1735, 0.005, 0.1435, 0.0012, 0, TOP - 0.01), color: LAPIS },
-    { geo: block(0.175, 0.003, 0.145, 0.0008, 0, TOP - 0.015), color: OCHRE },
+    // O terraço desce até bem abaixo do chão: na encosta da margem a quina de baixo não fica no ar.
+    { geo: block(0.25, TOP + 0.07, 0.22, 0.007, -0.012, -0.07), color: LIME, soft: 50, grad: [0.72, 1.04, -0.02, TOP] },
+    // Cornija pintada na borda do terraço: lápis-lazúli e ocre, como a dos templos.
+    { geo: block(0.2535, 0.006, 0.2235, 0.0014, -0.012, TOP - 0.012), color: LAPIS },
+    { geo: block(0.255, 0.0035, 0.225, 0.001, -0.012, TOP - 0.019), color: OCHRE },
     // O poço: a mureta redonda e a água parada, turquesa e mais escura no meio.
-    { geo: lathe([[R + 0.009, TOP - 0.001], [R + 0.0096, TOP + 0.008], [R + 0.007, TOP + 0.011], [R + 0.0012, TOP + 0.011], [R, TOP + 0.009], [R, TOP + 0.001]], 16, CX, 0), color: '#d9caa6', soft: 50 },
-    { geo: lathe([[R, TOP + 0.0045], [0, TOP + 0.0045]], 16, CX, 0), color: '#2f9aa6' },
-    { geo: lathe([[R * 0.62, TOP + 0.005], [0, TOP + 0.005]], 12, CX, 0), color: '#1f7f93' },
-    // A coluna graduada: base, fuste oitavado que afina, as marcas dos côvados e o capitel de lótus sobre a faixa azul.
-    { geo: lathe([[0.0128, TOP], [0.0128, TOP + 0.006], [0.0094, TOP + 0.0092], [0.0088, TOP + 0.06], [0.0081, TOP + 0.105]], 8, CX, 0), color: '#fbf5e4', grad: [0.86, 1.04, TOP, TOP + 0.105] },
-    { geo: lathe([[0.0096, TOP + 0.105], [0.0096, TOP + 0.11]], 8, CX, 0), color: LAPIS },
-    { geo: lathe([[0.0086, TOP + 0.11], [0.0096, TOP + 0.115], [0.0146, TOP + 0.125], [0.0152, TOP + 0.1275], [0.0126, TOP + 0.129], [0, TOP + 0.129]], 8, CX, 0), color: '#e2b23c', soft: 55 },
+    { geo: lathe([[R + 0.012, TOP - 0.001], [R + 0.0128, TOP + 0.011], [R + 0.0095, TOP + 0.015], [R + 0.0016, TOP + 0.015], [R, TOP + 0.012], [R, TOP + 0.001]], 20, CX, 0), color: '#d9caa6', soft: 50 },
+    { geo: lathe([[R, TOP + 0.006], [0, TOP + 0.006]], 20, CX, 0), color: '#2f9aa6' },
+    { geo: lathe([[R * 0.62, TOP + 0.0065], [0, TOP + 0.0065]], 14, CX, 0), color: '#1f7f93' },
+    // A coluna graduada: base em degraus, fuste oitavado que afina, as faixas dos côvados e o capitel de lótus sobre a
+    // faixa azul. O capitel abre em pétalas (o perfil sobe e desce) e acende um pouco ao sol poente.
+    { geo: lathe([[0.029, TOP], [0.029, TOP + 0.009], [0.0235, TOP + 0.012], [0.0235, TOP + 0.018], [0.02, TOP + 0.022], [0.019, TOP + H * 0.55], [0.0172, TOP + H]], 8, CX, 0), color: '#fbf5e4', soft: 30, grad: [0.84, 1.05, TOP, TOP + H] },
+    { geo: lathe([[0.019, TOP + H], [0.019, TOP + H + 0.009]], 8, CX, 0), color: LAPIS },
+    { geo: lathe([[0.018, TOP + H + 0.009], [0.022, TOP + H + 0.016], [0.031, TOP + H + 0.029], [0.038, TOP + H + 0.038], [0.0385, TOP + H + 0.041], [0.032, TOP + H + 0.043], [0.014, TOP + H + 0.045], [0, TOP + H + 0.045]], 8, CX, 0), color: '#e8b638', soft: 55, glow: 0.25 },
+    // O ábaco no alto do capitel, onde os escribas penduravam a régua.
+    { geo: block(0.036, 0.008, 0.036, 0.0018, CX, TOP + H + 0.044), color: '#f3e6c4' },
   ];
-  for (let i = 0; i < 6; i++) {
-    const y = TOP + 0.02 + i * 0.014, r = 0.0094 - i * 0.0001;
-    parts.push({ geo: lathe([[r, y], [r, y + 0.0024]], 8, CX, 0), color: i % 2 ? '#3a2c22' : OCHRE });
+  for (let i = 0; i < 10; i++) {
+    const y = TOP + 0.03 + i * 0.021, r = 0.0192 - i * 0.00018;
+    parts.push({ geo: lathe([[r, y], [r, y + 0.0036]], 8, CX, 0), color: i % 2 ? '#3a2c22' : OCHRE });
   }
   // A escada: cada degrau é um bloco até bem abaixo do chão (o que a margem não cobre aparece, o resto fica
   // enterrado), entre duas muretas que descem com ela.
-  for (let i = 0; i < 6; i++) parts.push({ geo: block(0.0225, TOP - (i + 1) * 0.011 + 0.06, 0.062, 0.0018, 0.096 + i * 0.022, -0.06), color: i % 2 ? '#e2d5b4' : LIME, soft: 50 });
+  const SX = 0.112, SW = 0.096;
+  for (let i = 0; i < 7; i++) parts.push({ geo: block(0.028, TOP - (i + 1) * 0.012 + 0.08, SW, 0.002, SX + 0.014 + i * 0.026, -0.08), color: i % 2 ? '#e2d5b4' : LIME, soft: 50 });
   for (const sz of [1, -1]) {
-    const rail = (x: number, y: number): V3[] => [[x, -0.06, sz * 0.031], [x, -0.06, sz * 0.0415], [x, y, sz * 0.0415], [x, y, sz * 0.031]];
-    parts.push({ geo: loft([rail(0.084, TOP + 0.008), rail(0.092, TOP + 0.008), rail(0.224, TOP - 0.058)]), color: '#d9caa6' });
+    const z0 = sz * (SW / 2), z1 = sz * (SW / 2 + 0.014);
+    const rail = (x: number, y: number): V3[] => [[x, -0.08, z0], [x, -0.08, z1], [x, y, z1], [x, y, z0]];
+    parts.push({ geo: loft([rail(SX - 0.006, TOP + 0.012), rail(SX + 0.004, TOP + 0.012), rail(SX + 0.19, TOP - 0.07)]), color: '#d9caa6' });
+    // As marcas da cheia na face de fora da mureta: traços de ocre de côvado em côvado, e a linha azul da cheia boa.
+    for (let k = 0; k < 4; k++) {
+      const x = SX + 0.03 + k * 0.034, y = TOP + 0.012 - ((x - SX - 0.004) / 0.186) * 0.082;
+      parts.push({ geo: block(0.004, 0.012, 0.0016, 0.0004, x, y - 0.016, z1 + sz * 0.0008), color: k === 1 ? LAPIS : OCHRE });
+    }
     // Papiro: hastes finas que abrem em leque, cada uma com o penacho no alto.
-    for (let k = 0; k < 5; k++) {
-      const bx = 0.104 + (k % 3) * 0.012, bz = sz * (0.054 + (k % 2) * 0.008), lx = (k - 2) * 0.006, lz = sz * (0.004 + k * 0.002), h = 0.046 + ((k * 7) % 5) * 0.005;
-      parts.push({ geo: tube([[bx, -0.04, bz], [bx + lx * 0.4, h * 0.55, bz + lz * 0.4], [bx + lx, h, bz + lz]], 0.0012, 0.0009, 3), color: '#6f9a45' });
-      parts.push({ geo: P.ico(1, 0).scale(0.0078, 0.0042, 0.0078).translate(bx + lx, h + 0.002, bz + lz), color: k % 2 ? '#8fbf52' : '#a9c765', soft: 70 });
+    for (let k = 0; k < 7; k++) {
+      const bx = SX + 0.02 + (k % 4) * 0.014, bz = sz * (SW / 2 + 0.03 + (k % 3) * 0.009), lx = (k - 3) * 0.006, lz = sz * (0.004 + k * 0.002), h = 0.056 + ((k * 7) % 5) * 0.006;
+      parts.push({ geo: tube([[bx, -0.04, bz], [bx + lx * 0.4, h * 0.55, bz + lz * 0.4], [bx + lx, h, bz + lz]], 0.0014, 0.001, 3), color: '#6f9a45' });
+      parts.push({ geo: P.ico(1, 0).scale(0.0092, 0.005, 0.0092).translate(bx + lx, h + 0.002, bz + lz), color: k % 2 ? '#8fbf52' : '#a9c765', soft: 70 });
     }
   }
-  // O posto do escriba: esteios torneados, o toldo de listras que cede no meio, o banco, o rolo e dois jarros.
-  for (const [dx, dz] of [[-0.023, 0.051], [0.023, 0.051], [-0.023, -0.051], [0.023, -0.051]] as const) {
-    parts.push({ geo: lathe([[0.003, TOP], [0.0022, TOP + 0.03], [0.0026, AY + 0.002]], 5, AW + dx, dz), color: '#6a4a30', soft: 70 });
+  // O mastro de templo na quina de trás: fuste de cedro, ponta dourada e a flâmula de duas cores, que ondula ao vento.
+  const MX = -0.118, MZ = 0.092, MH = 0.33;
+  parts.push(
+    { geo: block(0.026, 0.012, 0.026, 0.003, MX, TOP, MZ), color: '#d9caa6' },
+    { geo: lathe([[0.0046, TOP + 0.012], [0.0038, TOP + MH * 0.6], [0.0026, TOP + MH]], 6, MX, MZ), color: '#7a5434', soft: 70 },
+    { geo: lathe([[0.004, TOP + MH], [0, TOP + MH + 0.014]], 6, MX, MZ), color: '#e8b638', glow: 0.25 },
+  );
+  for (const [k, c] of [[0, LAPIS], [1, '#c8442e']] as const) {
+    const y0 = TOP + MH - 0.012 - k * 0.022;
+    const flag: V3[][] = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+      const x = MX - 0.003 - t * 0.085, z = MZ + Math.sin(t * 5.2 + k) * 0.007 * t, y = y0 - t * t * 0.014, w = 0.0095 * (1 - t * 0.55);
+      return [[x, y - w, z - 0.0008], [x, y - w, z + 0.0008], [x, y + w, z + 0.0008], [x, y + w, z - 0.0008]];
+    });
+    parts.push({ geo: loft(flag), color: c });
   }
-  const sag = (z: number) => AY + 0.0035 - 0.0075 * (1 - (z / 0.056) ** 2);
+  // O posto do escriba: esteios torneados, o toldo de listras que cede no meio, o banco, o rolo, dois jarros e a estela.
+  for (const [dx, dz] of [[-0.023, 0.04], [0.023, 0.04], [-0.023, -0.04], [0.023, -0.04]] as const) {
+    parts.push({ geo: lathe([[0.003, TOP], [0.0022, TOP + 0.03], [0.0026, AY + 0.002]], 5, AW + dx, AZ + dz), color: '#6a4a30', soft: 70 });
+  }
+  const sag = (z: number) => AY + 0.0035 - 0.0075 * (1 - (z / 0.045) ** 2);
   for (let i = 0; i < 5; i++) {
-    const z0 = -0.056 + i * 0.0224;
-    const rings = [0, 0.5, 1].map((t): V3[] => { const z = z0 + t * 0.0224, y = sag(z); return [[AW - 0.028, y + 0.0011, z], [AW + 0.028, y + 0.0011, z], [AW + 0.028, y - 0.0011, z], [AW - 0.028, y - 0.0011, z]]; });
+    const z0 = -0.045 + i * 0.018;
+    const rings = [0, 0.5, 1].map((t): V3[] => { const z = z0 + t * 0.018, y = sag(z); return [[AW - 0.028, y + 0.0011, AZ + z], [AW + 0.028, y + 0.0011, AZ + z], [AW + 0.028, y - 0.0011, AZ + z], [AW - 0.028, y - 0.0011, AZ + z]]; });
     parts.push({ geo: loft(rings), color: i % 2 ? '#f6efdc' : OCHRE, soft: 40 });
   }
   const jar: [number, number][] = [[0.004, 0], [0.0082, 0.006], [0.0088, 0.011], [0.0052, 0.017], [0.0062, 0.02], [0, 0.0195]];
   parts.push(
-    { geo: block(0.016, 0.01, 0.022, 0.0025, AW, TOP, 0.004), color: '#8a6a44', soft: 50 },
-    { geo: tube([[AW - 0.004, TOP + 0.0115, -0.003], [AW + 0.004, TOP + 0.0115, 0.011]], 0.0016, 0.0016, 5), color: '#efe2b4', soft: 70 },
-    { geo: lathe(jar, 8, AW + 0.004, -0.03).translate(0, TOP, 0), color: '#c47a4a', soft: 60 },
-    { geo: lathe(jar, 8).scale(0.82, 0.8, 0.82).translate(AW - 0.012, TOP, -0.04), color: '#b56a40', soft: 60 },
+    { geo: block(0.016, 0.01, 0.022, 0.0025, AW, TOP, AZ + 0.004), color: '#8a6a44', soft: 50 },
+    { geo: tube([[AW - 0.004, TOP + 0.0115, AZ - 0.003], [AW + 0.004, TOP + 0.0115, AZ + 0.011]], 0.0016, 0.0016, 5), color: '#efe2b4', soft: 70 },
+    { geo: lathe(jar, 8, AW + 0.004, AZ - 0.026).translate(0, TOP, 0), color: '#c47a4a', soft: 60 },
+    { geo: lathe(jar, 8).scale(0.82, 0.8, 0.82).translate(AW - 0.012, TOP, AZ - 0.034), color: '#b56a40', soft: 60 },
+    // A estela da cheia: pedra de topo redondo, com a faixa azul e o disco dourado no alto.
+    { geo: loft([0, 0.5, 1].map((t) => secX(-0.105 + t * 0.008, TOP, TOP + 0.058 - t * 0.003, 0.016, 10, 2.6, 0.03))), color: '#f6efdc', soft: 40 },
+    { geo: block(0.009, 0.004, 0.028, 0.0008, -0.1, TOP + 0.04, 0.03), color: LAPIS },
+    { geo: lathe([[0.0042, 0], [0.0042, 0.002], [0, 0.002]], 8).rotateZ(Math.PI / 2).translate(-0.0955, TOP + 0.05, 0.03), color: '#e8b638', glow: 0.2 },
   );
   return sculpt(P, parts);
 }
