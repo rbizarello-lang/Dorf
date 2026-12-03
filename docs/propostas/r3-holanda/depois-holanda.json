@@ -1,0 +1,309 @@
+{
+  "browser": "158.0.8127.89",
+  "viewport": [
+    1280,
+    800
+  ],
+  "records": [
+    {
+      "name": "holanda-panorama",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=holanda",
+      "stats": {
+        "fps": 59.99612928198171,
+        "ms": 16.6677419354839,
+        "cpu": 4.703225806430583,
+        "calls": 90,
+        "triangles": 168219,
+        "chunks": 4,
+        "pools": 46,
+        "instances": 4482,
+        "groundTris": 51192,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 41,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 51,
+          "passages": 0,
+          "fauna": 25,
+          "faunaKinds": {
+            "sheep": 12,
+            "horse": 7,
+            "duck": 6
+          },
+          "spinners": 14,
+          "birds": 20
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 188,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "holanda-vila",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=holanda&focus=3&zoom=6",
+      "stats": {
+        "fps": 60.00774293457216,
+        "ms": 16.664516129032272,
+        "cpu": 5.635483871048857,
+        "calls": 100,
+        "triangles": 273060,
+        "chunks": 4,
+        "pools": 46,
+        "instances": 4482,
+        "groundTris": 51192,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 41,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 51,
+          "passages": 0,
+          "fauna": 25,
+          "faunaKinds": {
+            "sheep": 12,
+            "horse": 7,
+            "duck": 6
+          },
+          "spinners": 14,
+          "birds": 17
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 210,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "holanda-canal",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=holanda&focus=4&zoom=6",
+      "stats": {
+        "fps": 59.99999999999997,
+        "ms": 16.666666666666675,
+        "cpu": 4.8699999999875825,
+        "calls": 95,
+        "triangles": 268852,
+        "chunks": 4,
+        "pools": 46,
+        "instances": 4482,
+        "groundTris": 51192,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 41,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 51,
+          "passages": 0,
+          "fauna": 25,
+          "faunaKinds": {
+            "sheep": 12,
+            "horse": 7,
+            "duck": 6
+          },
+          "spinners": 14,
+          "birds": 17
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 183,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "holanda-noite",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=night&quality=high&timescale=0.01&theme=holanda&focus=3&zoom=7",
+      "stats": {
+        "fps": 59.999999999999986,
+        "ms": 16.66666666666667,
+        "cpu": 5.766666666697711,
+        "calls": 98,
+        "triangles": 270706,
+        "chunks": 4,
+        "pools": 46,
+        "instances": 4482,
+        "groundTris": 51192,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 41,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 51,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "sheep": 0,
+            "horse": 0,
+            "duck": 0
+          },
+          "spinners": 14,
+          "birds": 20
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 204,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "holanda-valor",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=holanda&valor=",
+      "stats": {
+        "fps": 59.99999999999997,
+        "ms": 16.666666666666675,
+        "cpu": 5.27333333340163,
+        "calls": 90,
+        "triangles": 168211,
+        "chunks": 4,
+        "pools": 46,
+        "instances": 4482,
+        "groundTris": 51192,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 41,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 51,
+          "passages": 0,
+          "fauna": 25,
+          "faunaKinds": {
+            "sheep": 12,
+            "horse": 7,
+            "duck": 6
+          },
+          "spinners": 14,
+          "birds": 18
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 211,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "holanda-webgl",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=holanda&focus=3&zoom=6&webgl=",
+      "stats": {
+        "fps": 60.01936108422072,
+        "ms": 16.661290322580644,
+        "cpu": 6.880645161314357,
+        "calls": 100,
+        "triangles": 273068,
+        "chunks": 4,
+        "pools": 46,
+        "instances": 4482,
+        "groundTris": 51192,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 41,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 51,
+          "passages": 0,
+          "fauna": 25,
+          "faunaKinds": {
+            "sheep": 12,
+            "horse": 7,
+            "duck": 6
+          },
+          "spinners": 14,
+          "birds": 19
+        },
+        "eggSky": 0,
+        "backend": "webgl2",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 205,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    }
+  ]
+}
