@@ -27,7 +27,7 @@ const modeIds = MODES.map((m) => m.id);
 const rec = (score: number, seed: number) => JSON.stringify({ score, seed });
 
 // --- o catálogo
-ok(THEMES.map((t) => t.id).join() === 'holanda,egito,oriental,brasil,inverno,guanabara,chamonix', 'os 7 temas, a Holanda primeiro (padrão)');
+ok(THEMES.map((t) => t.id).join() === 'holanda,egito,oriental,brasil,inverno,chamonix', 'os temas, a Holanda primeiro (padrão)');
 ok(new Set(THEMES.map((t) => t.id)).size === THEMES.length, 'ids únicos');
 ok(themeById(null).id === 'holanda' && themeById(undefined).id === 'holanda' && themeById('').id === 'holanda', 'sem id vale o padrão');
 for (const t of THEMES) {
@@ -39,7 +39,7 @@ for (const t of THEMES) {
 }
 
 // --- ?theme= e tema salvo antigos
-const alvo: Record<string, string> = { sakura: 'oriental', song: 'oriental', edo: 'oriental', cerrado: 'brasil', colonial: 'brasil', viking: 'inverno', vale: 'holanda', marte: 'holanda', toscana: 'holanda', oeste: 'holanda', andes: 'holanda' };
+const alvo: Record<string, string> = { sakura: 'oriental', song: 'oriental', edo: 'oriental', cerrado: 'brasil', colonial: 'brasil', viking: 'inverno', guanabara: 'brasil', vale: 'holanda', marte: 'holanda', toscana: 'holanda', oeste: 'holanda', andes: 'holanda' };
 for (const [velho, novo] of Object.entries(alvo)) ok(themeById(velho).id === novo, `?theme=${velho} cai em ${novo}`);
 ok(themeById('constructor').id === 'holanda' && themeById('__proto__').id === 'holanda' && themeById('toString').id === 'holanda', 'ids de protótipo não escapam da validação');
 ok(themeById('inexistente').id === 'holanda', 'id desconhecido vale o padrão');
@@ -80,6 +80,17 @@ ok(themeById('inexistente').id === 'holanda', 'id desconhecido vale o padrão');
   t.set('best.classico.edo', rec(350, 9));
   migrateBests(t, modeIds);
   ok(t.get('best.classico.oriental') === rec(350, 9), 'sem recorde no tema novo, o antigo é copiado');
+}
+{
+  // Guanabara (03/12/2026): o recorde vai para o Brasil, fica o maior
+  const s = new Mem();
+  s.set('best.classico.guanabara', rec(2100, 5));
+  s.set('best.classico.brasil', rec(1800, 6));
+  s.set('best.terra.guanabara', rec(900, 7));
+  s.set('best.terra.brasil', rec(1200, 8));
+  ok(migrateBests(s, modeIds) === 2, 'migrou as duas chaves');
+  ok(s.get('best.classico.brasil') === rec(2100, 5) && s.get('best.terra.brasil') === rec(1200, 8), 'Guanabara no Brasil, fica o maior');
+  ok(s.get('best.classico.guanabara') === null && s.get('best.terra.guanabara') === null, 'as chaves da Guanabara somem');
 }
 
 // --- progresso: o registro dos temas removidos fica guardado, sem uso, e o validador não o joga fora nem quebra

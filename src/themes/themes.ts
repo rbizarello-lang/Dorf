@@ -3,7 +3,6 @@ import { egito } from './egito';
 import { oriental } from './oriental';
 import { brasil } from './brasil';
 import { inverno } from './inverno';
-import { guanabara } from './guanabara';
 import { chamonix } from './chamonix';
 import type { Theme } from './types';
 
@@ -11,7 +10,9 @@ export type * from './types';
 
 // Os temas do jogo, um arquivo por tema (src/themes/<id>.ts). Tudo é dado: nenhum tema tem código
 // próprio. O primeiro é o padrão (Holanda Dourada). A consolidação de 14 para 5 está em docs/TEMAS.md.
-export const THEMES: Theme[] = [holanda, egito, oriental, brasil, inverno, guanabara, chamonix];
+// A Guanabara saiu em 03/12/2026 (parecida demais com o Brasil Dourado, docs/TEMAS.md): o arquivo fica, fora do
+// catálogo, porque o teste do mangue (tests/eggs.ts) o lê.
+export const THEMES: Theme[] = [holanda, egito, oriental, brasil, inverno, chamonix];
 
 export const PERIOD_LABEL: Record<Theme['period'], string> = {
   antiguidade: 'Antiguidade',
@@ -35,6 +36,7 @@ export const MERGED_THEMES: Readonly<Record<string, string>> = {
   cerrado: 'brasil',
   colonial: 'brasil',
   viking: 'inverno',
+  guanabara: 'brasil',
 };
 
 /** O tema de um id vindo da URL ou do armazenamento: id atual, id fundido (vai para o novo) ou o padrão (vale, marte, toscana, oeste e andes saíram sem herdeiro). */

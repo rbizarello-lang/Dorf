@@ -8,6 +8,7 @@ import { mulberry32 } from '../src/core/rng';
 import { isStrict, T } from '../src/core/tiles';
 import { levelAt } from '../src/core/relief';
 import { THEMES } from '../src/themes/themes';
+import { guanabara } from '../src/themes/guanabara';
 import { buildTile } from '../src/render/tileBuilder';
 import { clockEggs, EggTracker, eggRoll, hourOf, inHours, inHoliday, isClockEgg, isTileEgg, phaseOfTod, type EggSpec, type EggTile } from '../src/core/eggs';
 
@@ -359,7 +360,7 @@ for (const th of THEMES) {
   ok(moved >= 3, `where: o lugar preferido muda o lugar do kit (${moved} de 6)`);
   ok(snow >= 4, `where: quase sempre há lugar na neve (${snow} de 6)`);
   // Na beira d'água: a peça de canal e mata da Guanabara põe o mangue fora do ponto mais aberto, sempre no mesmo lugar.
-  const gua = THEMES.find((t) => t.id === 'guanabara')!;
+  const gua = guanabara; // fora do catálogo desde 03/12/2026, mas o kit do mangue segue no motor
   const wet = [T.Water, T.Forest, T.Forest, T.Water, T.Grass, T.Grass];
   let onBank = 0;
   for (const seed of [5, 81, 640, 7777, 52001, 31337]) {

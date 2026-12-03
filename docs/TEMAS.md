@@ -14,16 +14,21 @@
 >
 > **Regras v15 (01/12/2026).** Os bônus por interação saíram de todos os temas, porque baixavam o placar (`docs/propostas/regras/PLANO.md`). Hoje: Holanda, borda de tulipas +3; Egito, 48 peças, rio +5 e verão; Oriente, arrozal +3, perfeito 22 e primavera; Brasil, perfeito 23; Inverno, taiga +3 e inverno. Guanabara e Chamonix usam as regras padrão. Como as regras mudaram, o `SAVE_VERSION` subiu para 15.
 >
-> **Migração.** `?theme=` e o tema escolhido guardados com um id antigo levam ao tema novo (`sakura`, `song`, `edo` → `oriental`; `cerrado`, `colonial` → `brasil`; `viking` → `inverno`; os demais → `holanda`). O recorde `best.<modo>.<tema>` dos temas fundidos passa para o tema novo, ficando o maior, uma vez, na leitura (`src/themes/legacy.ts`). A partida salva de um tema que saiu ou foi fundido é descartada com o aviso de versão anterior (sem mudar `SAVE_VERSION`: a regra do tema muda, mas as dos temas que ficaram não). O registro de `retalhos.progress` dos temas removidos fica guardado, sem uso.
+> **Migração.** `?theme=` e o tema escolhido guardados com um id antigo levam ao tema novo (`sakura`, `song`, `edo` → `oriental`; `cerrado`, `colonial` → `brasil`; `viking` → `inverno`; desde 03/12/2026, `guanabara` → `brasil`; os demais → `holanda`). O recorde `best.<modo>.<tema>` dos temas fundidos passa para o tema novo, ficando o maior, uma vez, na leitura (`src/themes/legacy.ts`). A partida salva de um tema que saiu ou foi fundido é descartada com o aviso de versão anterior (sem mudar `SAVE_VERSION`: a regra do tema muda, mas as dos temas que ficaram não). O registro de `retalhos.progress` dos temas removidos fica guardado, sem uso.
 >
 > **Anacronismos declarados.** O Brasil Dourado junta o Cerrado de hoje e as Minas do século XVIII sem ano exato: o café em larga escala e a maria-fumaça mineira são do século XIX; o tema trata tudo como "Brasil interior". O Terraços do Oriente é uma paisagem de rolo pintado (da China Song ao Japão Edo), com torii e casa de pátio na mesma vila. O Inverno Nórdico é atemporal (casa longa de turfa, stuga vermelha e drakkar convivem). O que ainda falta de cada fusão (terraços de arroz, rena, trenó, lago congelado, aurora, cachoeira, cupinzeiro, fauna do cerrado, telhado colonial, portais em lista) está nos relatórios da rodada 3 e entra nas etapas seguintes.
 
-## Guanabara e Chamonix
+## Guanabara (fora do catálogo desde 03/12/2026)
 
-- **Guanabara (`guanabara`).** Fundo de mar, morros de pedra cinza com copas densas, faixas de restinga e casario claro de telha de barro e laje. Na beira d'água aparecem os veleiros e as garças. O Paço da Baía fecha o crescimento do povoado. Segredo (`eggs`): *Mangue do uçá*, quando um canal de 4 peças chega a uma peça com Mata Atlântica: três mangues-vermelhos de raízes-escora nascem num banco de lama na beira d'água (`where: 'margem'`) e três caranguejos-uçá passam a viver ali, andando de lado.
+Saiu por decisão do Roger, para abrir lugar à Provença, à Nova Inglaterra no outono e à Capadócia bizantina (estudo "Novos temas para o Retalhos", 03/12/2026). A medida foi a distância de cor (ΔE em CIELAB, metade chão, 20% telhado, 15% água, 15% parede) até o tema mais parecido: a Guanabara ficava a 9,8 do Brasil Dourado, quando os outros pares passam de 16 (o Chamonix ficava a 10,0 do Terraços do Oriente, mas fica e vira "Alpes", redesenhado pela thread de arquitetura para se afastar dele).
+
+- `guanabara` → `brasil` em `MERGED_THEMES`: `?theme=`, o tema escolhido e os recordes passam para o Brasil Dourado; a partida salva dela é descartada com o aviso.
+- O arquivo `src/themes/guanabara.ts` fica, fora de `THEMES`, porque `tests/eggs.ts` (o mangue na margem) o lê. O mangue e o caranguejo-uçá seguem no motor (`kits/segredos.ts`), para um tema novo usar.
+- O que ela tinha: fundo de mar, morros de granito, restinga, casario de telha e laje, veleiros e garças, o Paço da Baía e o segredo *Mangue do uçá*.
+
+## Chamonix
+
 - **Chamonix (`chamonix`).** Vale verde com floresta de abetos, neve nos cumes e prados de feno. Chalés escuros e hospedarias claras distinguem o casario. A ferrovia leva a locomotiva a vapor pelo vale e a Ponte do Montenvers é a maravilha.
-
-Os dois temas usam os kits procedurais do jogo, com paisagem de verão e as regras padrão do modo escolhido. Cada tema tem seu id e seus recordes.
 
 ## Terraços do Oriente (`oriental`): etapa T3 da rodada 3
 
