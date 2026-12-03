@@ -3406,7 +3406,7 @@ export class World {
     const eggs = this.eggKits.get(p.key);
     const lvs = this.levelsFor(p.q, p.r, p.rot, p.def);
     const hillSig = this.hillSig(p.def, p);
-    const sig = `${p.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${p.eraMark ?? ''}|${p.site ?? ''}|${p.wonder ? 'w' : ''}|${eggs?.map((e) => (e.kit ? `${e.kit}${e.trail ?? ''}` : `${e.life?.animal}${e.life?.n}`)).join('+') ?? ''}|${levelSig(lvs)}|${hillSig}|${this.vivaSig(p.def, p)}`;
+    const sig = `${p.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${p.eraMark ?? ''}|${p.site ?? ''}|${p.wonder ? 'w' : ''}|${eggs?.map((e) => (e.kit ? `${e.kit}${e.trail ?? ''}` : e.boat ? 'barco' : `${e.life?.animal}${e.life?.n}`)).join('+') ?? ''}|${levelSig(lvs)}|${hillSig}|${this.vivaSig(p.def, p)}`;
     let live: LiveTile;
     const ly = this.heightOf(p.q, p.r);
     let y0 = ly + 1.2;
@@ -3569,12 +3569,13 @@ export class World {
       for (const h of tr.add({ q: p.q, r: p.r, index: p.index, edges: p.edges, seed: p.def.seed })) {
         this.eggAt.set(h.egg.id, p.key);
         for (const x of h.egg.effect) {
-          if (x.kind !== 'kit' && x.kind !== 'bichos' && x.kind !== 'rastro') continue;
+          if (x.kind !== 'kit' && x.kind !== 'bichos' && x.kind !== 'rastro' && x.kind !== 'barco') continue;
           const kits = this.eggKits.get(p.key) ?? [];
           kits.push(
             x.kind === 'kit' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, where: x.where, size: x.size }
               : x.kind === 'rastro' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, trail: x.n }
-                : { id: h.egg.id, life: { animal: x.animal, n: x.n ?? 2, colors: x.colors, time: x.time } },
+                : x.kind === 'barco' ? { id: h.egg.id, boat: true }
+                  : { id: h.egg.id, life: { animal: x.animal, n: x.n ?? 2, colors: x.colors, time: x.time } },
           );
           this.eggKits.set(p.key, kits);
         }
@@ -3612,6 +3613,13 @@ export class World {
           this.burst(x, z, 'sparkle', 46, 0.08);
         }
         else if (f.event === 'revoada') this.life.flush(x, z, false, 16);
+        else if (f.event === 'cheia') {
+          // A cheia: a onda do pouso passa e, 1,2 s depois, outra corre pelo chão a partir da peça, com brilhos na água
+          // (a mesma fila de ondas atrasadas da comporta) e um bando que levanta voo da margem.
+          this.sluiceFx.push({ x, z, t: 1.2 });
+          this.burst(x, z, 'sparkle', 24, 0.04);
+          this.life.flush(x, z, false, 6);
+        }
         else if (f.event === 'maria-fumaca') {
           // Atravessa a peça pelos trilhos: de uma borda de trilho à outra (ou ao longo de uma qualquer, sem a peça).
           const rail = tile ? [0, 1, 2, 3, 4, 5].filter((i) => tile.edges[i] === T.Rail) : [];

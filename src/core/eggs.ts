@@ -80,7 +80,9 @@ type EggEvent =
   /** Trenó de rena com uma luz vermelha atravessando o céu. */
   | 'treno'
   /** Os moinhos de vento em volta param na "posição de alegria" (vreugdestand) por um tempo, e pétalas sobem do campo. */
-  | 'moinhos-festa';
+  | 'moinhos-festa'
+  /** A cheia: um pouco depois do pouso, a onda corre pelo chão a partir da peça, brilhos sobem da água e um bando levanta voo da margem. */
+  | 'cheia';
 
 /** Sons sintetizados do ovo (audio.ts, `Sfx.egg`). */
 export type EggSound = 'sinos' | 'brilho' | 'coro';
@@ -104,6 +106,12 @@ type EggEffect =
    * `time`: só aparecem nessa fase do dia, como a fauna do tema.
    */
   | { kind: 'bichos'; animal: EggAnimal; n?: number; colors: string[]; time?: DayPhase }
+  /**
+   * O barco do tema ancorado na água, ao lado da frente do kit do mesmo ovo (o kit da margem vira a frente para a água),
+   * com o casco paralelo à margem, balançando. Fica no mapa como o kit. Só com gatilhos de peça e depois do efeito 'kit';
+   * sem água funda ao lado do kit, nada.
+   */
+  | { kind: 'barco' }
   /** Evento animado passageiro no lugar da peça (ou no foco da câmera, para gatilhos de relógio). */
   | { kind: 'evento'; event: EggEvent; color?: string }
   /** Tom de céu por cima da hora do dia, `seconds` de duração (padrão 20; 0 = enquanto o gatilho valer). */
