@@ -15,6 +15,7 @@ O Roger pediu que os dois agentes trabalhem em sincronia no mesmo repositório. 
 ## Quem faz o quê
 | Tarefa | Dono | Branch | Estado |
 |---|---|---|---|
+| Rodada 3 visual: água (4), noite (5), chão (3) e Holanda (7), dividida com o Claude pelo Roger | Codex | `codex/r3-agua`, `codex/r3-noite`, `codex/r3-chao`, `codex/r3-holanda` | PR separado por item, com antes/depois na RTX 3060. Relatórios em `docs/propostas/r3-<item>/` na branch correspondente. Reservados: materiais, pós e dados da Holanda; nenhum ajuste em tileBuilder, lib, life, frameBoard ou progress. Merge pelo Roger |
 | E5 Encostas no jogo todo (modelo do Astra) | Claude | `dorf/e5-encostas` | na `main` (#117) |
 | E6 Paisagem viva no jogo (ideia do Roger, referência do Astra) | Claude | `dorf/e5-encostas` | na `main` (#117); continuidade nas linhas de celeiros e canais |
 | Patamares de vila em geometria (muro de arrimo, como a Aldeia na crista) | Astra | `astra/e5-patamares` a partir de `fcc7530` | na `main` (#117), [relatório e prancha](propostas/e5-patamares/RELATORIO.md) |
