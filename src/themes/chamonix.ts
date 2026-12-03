@@ -38,11 +38,22 @@ export const chamonix: Theme = {
   ],
   trunk: '#584936',
   treesPerSector: [6, 9],
+  // Pacote de lugar (docs/propostas/pacote-chamonix/): peso, proporção e altura de cada tipo medidos nas pegadas de
+  // 2.245 prédios do centro de Chamonix (Overture Maps, origem OpenStreetMap), por quartis. Chalé = casa e pegadas de
+  // 45 a 260 m²; hospedaria = hotel, apartamentos, comércio e pegadas de 260 m² ou mais; anexo = garagem, abrigo,
+  // telheiro e pegadas abaixo de 45 m². As cores seguem as de antes: no vale não há medida limpa delas ainda.
   houses: [
+    { weight: 0.57, body: 'cottage', roof: 'gable', walls: ['#65452f', '#78533b', '#87634a', '#5d4032'], roofs: ['#3c4855', '#4d5964', '#485560'], trim: '#53392b', door: '#455e41', chimney: true, scale: 1.08, kx: [0.93, 1.39], kz: [0.85, 1], sy: [0.84, 1.13] },
+    { weight: 0.14, body: 'sobrado', roof: 'hip', walls: ['#ded6bf', '#e5dcc8', '#d6c8b1', '#ddd0bf'], roofs: ['#424b55', '#56616a', '#505660'], trim: '#6c685a', door: '#694638', chimney: true, scale: 1.13, kx: [0.81, 1.35], kz: [0.85, 1], sy: [0.79, 1.27] },
+    { weight: 0.29, body: 'annex', roof: 'gable', walls: ['#785d48', '#927b60', '#a09078'], roofs: ['#455360', '#50565d', '#614a40'], trim: '#543d2e', minor: true, kx: [1.11, 1.6], kz: [0.85, 1], sy: [0.53, 0.83] },
+  ],
+  // As casas de antes do pacote (escolhidas à mão): `?casas=base`.
+  housesBefore: [
     { weight: 0.51, body: 'cottage', roof: 'gable', walls: ['#65452f', '#78533b', '#87634a', '#5d4032'], roofs: ['#3c4855', '#4d5964', '#485560'], trim: '#53392b', door: '#455e41', chimney: true, scale: 1.08 },
     { weight: 0.32, body: 'sobrado', roof: 'hip', walls: ['#ded6bf', '#e5dcc8', '#d6c8b1', '#ddd0bf'], roofs: ['#424b55', '#56616a', '#505660'], trim: '#6c685a', door: '#694638', chimney: true, scale: 1.13 },
     { weight: 0.17, body: 'annex', roof: 'gable', walls: ['#785d48', '#927b60', '#a09078'], roofs: ['#455360', '#50565d', '#614a40'], trim: '#543d2e', minor: true },
   ],
+  credit: 'Proporção das casas de Chamonix medida nos dados © OpenStreetMap contributors, Overture Maps Foundation (ODbL).',
   landmark: 'church',
   landmarkChance: 0.12,
   landmarkColors: ['#e0dac8', '#535d68', '#ad946e'],

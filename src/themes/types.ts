@@ -87,6 +87,14 @@ export interface HouseKind {
   chimney?: boolean;
   /** Variante rara de silhueta: fica de fora da escolha do sobrado da terceira era (`risingKind`). */
   minor?: boolean;
+  /**
+   * Proporção medida no lugar real (pacote de lugar, `docs/propostas/pacote-chamonix/`): faixas da escala de largura (`kx`),
+   * de profundidade (`kz`) e de altura (`sy`) de cada casa deste tipo. Omitir = as faixas de sempre (0,8 a 1,3 no plano,
+   * 0,92 a 1,12 na altura). Cada sorteio gasta o mesmo número do gerador, então o resto da peça não muda.
+   */
+  kx?: [number, number];
+  kz?: [number, number];
+  sy?: [number, number];
   // Os campos abaixo vêm da era da vila (src/themes/progress.ts); o tema não precisa escrevê-los.
   /** Escala da casa inteira (padrão 1). */
   scale?: number;
@@ -456,6 +464,10 @@ export interface Theme {
   ground: [string, string, string, string, string, string];
   /** O `ground` de antes da onda 2 do visual (vila como foco de valor): `?chao=base` o devolve, para capturas antes e depois. */
   groundBefore?: [string, string, string, string, string, string];
+  /** As `houses` de antes do pacote de lugar (formas medidas em dados abertos): `?casas=base` as devolve, para capturas antes e depois. */
+  housesBefore?: HouseKind[];
+  /** Crédito dos dados abertos usados no tema (atribuição da ODbL), mostrado na ajuda. */
+  credit?: string;
   side: string;
   sideDark: string;
   water: string;

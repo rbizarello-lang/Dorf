@@ -3028,7 +3028,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // Uma casa dominante grande de cumeeira paralela à rua (de longe ela se lê sozinha) e, ao redor,
     // casas médias e pequenas nos lotes extras. Escala anisotrópica (kx, kz) do D27 por cima da escala do lote.
     const s = small ? randRange(R, small[0], small[1]) * (kind.body === 'long' ? 0.85 : 1) : randRange(R, 1.65, 1.95) * (kind.body === 'long' ? 0.9 : 1);
-    const sy = randRange(R, 0.92, 1.12);
+    const sy = kind.sy ? randRange(R, kind.sy[0], kind.sy[1]) : randRange(R, 0.92, 1.12);
     let ry = sector >= 0 ? baseAng + (R() - 0.5) * 0.08 : baseAng + (R() < 0.5 ? 0 : Math.PI / 2) + (R() - 0.5) * 0.12;
     // 25% das casas de vila giram (um quarto delas 90°, o resto ±20°) para quebrar a grade de cumeeiras.
     if (sector >= 0) {
@@ -3039,7 +3039,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         else if (q < 0.25) ry += sg * 0.35;
       } else if (!small && q < 0.25) ry += sg * 0.12;
     }
-    const kx = randRange(prng, 0.8, kind.body === 'long' ? 1.1 : 1.3), kz = randRange(prng, 0.8, 1.3);
+    // O pacote de lugar troca só as faixas (`kind.kx/kz`); o gerador gasta o mesmo tanto.
+    const kx = kind.kx ? randRange(prng, kind.kx[0], kind.kx[1]) : randRange(prng, 0.8, kind.body === 'long' ? 1.1 : 1.3), kz = kind.kz ? randRange(prng, kind.kz[0], kind.kz[1]) : randRange(prng, 0.8, 1.3);
     const sc: [number, number, number] = [s * kx, s * sy, s * kz];
     // Encostas: a casa assenta no trecho mais plano ao redor do lote (a forma da peça "na mão", então ela não muda de lugar quando a encosta sobe).
     if (hill && hand && sector >= 0) {
