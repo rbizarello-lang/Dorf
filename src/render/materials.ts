@@ -993,6 +993,8 @@ interface WaterShade {
   lit: N;
   /** Quanto do reflexo do céu passa (1 = todo); a comporta (U.sluice) o apaga e acende. Omitir = 1. */
   sky?: N;
+  /** Ganho do brilho solar: o remanso e a água distante deixam mais leito e cor à vista. */
+  glint: N;
 }
 
 /**
@@ -1017,7 +1019,7 @@ class WaterLighting extends SplitLighting {
     reflectedLight.directDiffuse.addAssign(lightColor.mul(bedNL).mul((BRDF_Lambert as N)({ diffuseColor: this.shade.lit })).mul(F.oneMinus()));
     const dotNL = normalView.dot(lightDirection).clamp();
     const spec = (BRDF_GGX as N)({ lightDirection, f0: specularColorBlended, f90: float(1), roughness });
-    reflectedLight.directSpecular.addAssign(lightColor.mul(dotNL).mul(spec).mul(this.multiScatteringCompensation as N));
+    reflectedLight.directSpecular.addAssign(lightColor.mul(dotNL).mul(spec).mul(this.multiScatteringCompensation as N).mul(this.shade.glint));
   }
 
   indirectSpecular(builder: N) {
@@ -1145,7 +1147,9 @@ export function makeWaterMaterial() {
   const nn = mix(nB, nA, wA);
   const big = texture(waterTex, p.mul(0.23).add(vec2(t.mul(-0.004), t.mul(0.006))));
   const extra = ripples(p, depth).toVar();
-  const slope = nn.rg.sub(0.5).mul(2).mul(0.55).add(big.rg.sub(0.5).mul(0.5)).add(extra.xy);
+  const flowWave = smoothstep(0.12, 0.85, speed).mul(0.22).add(0.22);
+  const pixelWave = float(1).sub(smoothstep(0.025, 0.09, length(fwidth(p))).mul(0.65));
+  const slope = nn.rg.sub(0.5).mul(2).mul(flowWave).mul(pixelWave).add(big.rg.sub(0.5).mul(0.3)).add(extra.xy);
   const nW = vec3(slope.x.negate(), 1, slope.y.negate()).normalize().toVar();
   m.normalNode = cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize();
 
@@ -1223,6 +1227,8 @@ export function makeWaterMaterial() {
   const bedW = vec3(bedSlope.x.negate(), 1, bedSlope.y.negate()).normalize();
   const lit = mix(seen.mul(caustic).add(murk), foamCol, foam);
   m.shade = {
+    glint: mix(float(0.72), float(0.28), smoothstep(8, 32, length(cameraPosition.sub(positionWorld))))
+      .mul(mix(float(0.65), float(1), smoothstep(0.2, 0.75, abs(view.y)))),
     bedN: cameraViewMatrix.mul(vec4(bedW, 0)).xyz.normalize(),
     lit: mix(lit, mud, dry.mul(0.85)).add(foamCol.mul(sRing.mul(0.4))),
     // Antes do anel, o espelho ainda não reflete o céu; no anel, reflete a mais (a água acabou de chegar e está lisa).
@@ -1296,6 +1302,23 @@ export const slotFoot = (): N => materialColor.mul(footShade(texture(seaMap.text
 /** Antisserrilhado do brilho do mar: quanto da variação da normal no pixel vira rugosidade (ao quadrado) e o teto dessa soma. */
 const SEA_GLINT_K = 12;
 const SEA_GLINT_MAX = 0.14;
+
+/** O sol do entorno não deve disputar o foco com a ilha; a cor e a sombra continuam iluminadas. */
+class SeaLighting extends THREE.PhysicalLightingModel {
+  constructor(private gain: N) { super(); }
+
+  direct(input: N, builder: N) {
+    const previous = input.reflectedLight.directSpecular.toVar();
+    super.direct(input, builder);
+    input.reflectedLight.directSpecular.assign(mix(previous, input.reflectedLight.directSpecular, this.gain));
+  }
+}
+
+class SeaMaterial extends THREE.MeshStandardNodeMaterial {
+  glintGain: N = float(1);
+
+  setupLightingModel() { return new SeaLighting(this.glintGain); }
+}
 /**
  * Terra incógnita: o vazio é um mapa antigo de pergaminho. Perto do tabuleiro (até o raio
  * explorado R), papel com grão e fibras e a grade hexagonal a nanquim, tremida como feita à
@@ -1329,7 +1352,7 @@ export function makeVoidMaterial() {
   };
   // Parte iluminada (recebe a sombra do tabuleiro e a oclusão) e parte emissiva (a cor
   // do tema se mantém igual ao fundo e à névoa, que não são iluminados).
-  const m = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
+  const m = new SeaMaterial({ roughness: 1, metalness: 0 });
   m.envMapIntensity = 0;
   const grid = Fn(() => {
     const p = positionWorld.xz;
@@ -1383,7 +1406,16 @@ export function makeVoidMaterial() {
   const wA = texture(waterTex, p.div(1.35).add(vec2(t.mul(0.011), t.mul(-0.007))));
   const wB = texture(waterTex, p.div(1.1).add(vec2(t.mul(-0.009).add(0.37), t.mul(0.008).add(0.61))));
   const wave = wA.rg.add(wB.rg).sub(1).mul(0.5);
-  const slope = wave.mul(0.5).add(big.rg.sub(0.5).mul(0.35)).mul(u.sea).mul(float(1).sub(far.mul(0.6)));
+  const view = cameraPosition.sub(positionWorld).normalize();
+  const distanceFade = smoothstep(12, 48, length(cameraPosition.sub(positionWorld)));
+  const pixelFade = smoothstep(0.025, 0.11, length(fwidth(p)));
+  // Bancos largos de água calma, movidos pelo relógio do mundo. A onda miúda perde força antes de virar um pixel.
+  const windPatch = texture(noiseTex, p.div(12).add(vec2(t.mul(0.002), t.mul(-0.001)))).g;
+  const activity = smoothstep(0.34, 0.68, windPatch);
+  const fineWave = mix(float(0.22), float(0.72), activity).mul(float(1).sub(pixelFade.mul(0.75)));
+  const oldSlope = wave.mul(0.5).add(big.rg.sub(0.5).mul(0.35));
+  const calmSlope = wave.mul(0.5).mul(fineWave).add(big.rg.sub(0.5).mul(0.18));
+  const slope = mix(oldSlope, calmSlope, u.glint).mul(u.sea).mul(float(1).sub(far.mul(0.6)));
   const nW = vec3(normalWorld.x.sub(slope.x), normalWorld.y, normalWorld.z.sub(slope.y)).normalize();
   m.normalNode = cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize();
   // Brilho do sol com teto (visual, rodada 2, item 1.4): com a câmera longe as ondas ficam menores que o pixel, a normal muda de um
@@ -1394,6 +1426,10 @@ export function makeVoidMaterial() {
   const spread = dot(nDx, nDx).add(dot(nDy, nDy)).mul(SEA_GLINT_K).min(SEA_GLINT_MAX).mul(u.glint);
   const seaRough = mix(float(0.16), float(0.6), far);
   m.roughnessNode = mix(float(1), seaRough.mul(seaRough).add(spread).sqrt().min(1), u.sea);
+  // Atenua o reflexo direto, sem apagar a espuma, o céu ou a aurora. Em vista rasante o brilho ocupa menos do quadro.
+  const grazing = smoothstep(0.8, 0.25, abs(view.y));
+  const gain = mix(float(0.55), float(0.18), distanceFade).mul(mix(float(0.5), float(1), activity)).mul(float(1).sub(grazing.mul(0.35)));
+  m.glintGain = mix(float(1), gain, u.sea.mul(u.glint));
 
   const seaLook = Fn(() => {
     const wobble = big.b.sub(0.5).mul(0.2).add(wA.b.sub(0.5).mul(0.08));
@@ -1403,7 +1439,6 @@ export function makeVoidMaterial() {
     let water: N = mix(u.shallow, u.deep, depth.pow(0.7));
     water = water.mul(float(0.9).add(wA.b.mul(0.2)).add(wB.b.mul(0.1)).sub(0.1));
     // Brilho do céu pela inclinação da onda (Fresnel simples): mais forte rente ao horizonte.
-    const view = cameraPosition.sub(positionWorld).normalize();
     const fres = float(1).sub(dot(view, nW).max(0)).pow(4).mul(0.85).add(0.04);
     water = mix(water, u.sky, fres.mul(float(1).sub(far)).mul(0.45));
     // Aurora boreal (Theme.skyFx): a cortina refletida no mar; some com `U.aurora` em 0.

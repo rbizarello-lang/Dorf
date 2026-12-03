@@ -1,0 +1,117 @@
+{
+  "browser": "158.0.8127.38",
+  "viewport": [
+    1280,
+    800
+  ],
+  "records": [
+    {
+      "name": "custo-inverno",
+      "query": "theme=inverno&stress=300&quality=high&seed=42&viva=1",
+      "stats": {
+        "fps": 60,
+        "ms": 16.666666666666668,
+        "cpu": 6.383333333581686,
+        "calls": 120,
+        "triangles": 1127452,
+        "chunks": 12,
+        "pools": 52,
+        "instances": 36522,
+        "groundTris": 407490,
+        "life": {
+          "boats": 19,
+          "vehicles": 8,
+          "folk": 119,
+          "villagers": 60,
+          "scout": 1,
+          "animals": 302,
+          "passages": 0,
+          "fauna": 2,
+          "faunaKinds": {
+            "fox": 2,
+            "moose": 0
+          },
+          "spinners": 9,
+          "birds": 17
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 18,
+        "tiles": 301,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 243,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "load": {
+        "logic": 87.10000000149012,
+        "bake": 1508,
+        "tiles": 301
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "custo-perto-inverno",
+      "query": "theme=inverno&stress=300&quality=high&seed=42&viva=1&zoom=9",
+      "stats": {
+        "fps": 59.98800239952004,
+        "ms": 16.670000000000016,
+        "cpu": 6.6966666658719385,
+        "calls": 132,
+        "triangles": 1811016,
+        "chunks": 12,
+        "pools": 52,
+        "instances": 36522,
+        "groundTris": 407490,
+        "life": {
+          "boats": 19,
+          "vehicles": 8,
+          "folk": 119,
+          "villagers": 60,
+          "scout": 1,
+          "animals": 302,
+          "passages": 0,
+          "fauna": 2,
+          "faunaKinds": {
+            "fox": 2,
+            "moose": 0
+          },
+          "spinners": 9,
+          "birds": 16
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 16,
+        "tiles": 301,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 211,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "load": {
+        "logic": 86,
+        "bake": 1481,
+        "tiles": 301
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    }
+  ]
+}
