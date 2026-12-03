@@ -58,6 +58,7 @@ import {
   uniform,
   uniformArray,
   varying,
+  vertexIndex,
   vec2,
   vec3,
   vec4,
@@ -589,7 +590,22 @@ function decoMaterial(o: DecoOpts) {
   m.colorNode = mix(seasoned, vec3(0.02), U.silhouette);
   // Cada janela acende num momento diferente do anoitecer.
   const lit = smoothstep(0, 0.25, U.night.mul(1.25).sub(hash(instanceIndex).mul(0.5)));
-  let emissive: N3 = U.glow.mul(glow).mul(varying(lit, 'vLit')).mul(2.6);
+  // Superfícies grandes com brilho parcial (cúpulas e ornamentos) conservam cor; os focos pequenos continuam fortes.
+  let emissive: N3 = U.glow.mul(glow).mul(varying(lit, 'vLit')).mul(mix(float(1.35), float(2.6), step(0.9, glow)));
+  if (o.grounded) {
+    // Os vidros são pares de triângulos no kit não indexado. Um índice por plano evita cortar o vidro em células.
+    const seed = floor(vertexIndex.toFloat().div(6));
+    const window = step(0.9, glow).mul(step(0.025, positionGeometry.y)).mul(step(positionGeometry.y, 0.22));
+    const room = hash(seed.add(instanceIndex.mul(17)));
+    const occupied = step(0.28, room);
+    // Sortear no vértice: o arredondamento da interpolação do índice não pode virar cintilação por pixel.
+    const light = varying(smoothstep(0.02, 0.28, U.night.sub(room.mul(0.42))).mul(occupied), 'vRoomLight');
+    const warmth: N3 = varying(mix(vec3(1, 0.48, 0.19), vec3(1, 0.87, 0.63), hash(seed.add(instanceIndex).add(43))), 'vRoomWarmth');
+    const strength = varying(mix(float(0.38), float(0.86), hash(seed.add(instanceIndex.mul(7)).add(11))), 'vRoomStrength');
+    emissive = mix(emissive, U.glow.mul(warmth).mul(glow).mul(light).mul(strength), window);
+    // O vidro apagado recebe o céu escuro, em vez de continuar amarelo como a janela acesa.
+    m.colorNode = mix(m.colorNode, vec3(0.022, 0.035, 0.052), window.mul(U.night).mul(float(1).sub(light.mul(0.65))).mul(float(1).sub(U.silhouette)));
+  }
   if (o.emissive) emissive = emissive.add(uniform(new THREE.Color(o.emissive)).mul(o.emissiveIntensity ?? 0.6));
   if (o.rim) {
     const v = toCam.div(camDist);
@@ -1433,7 +1449,8 @@ export function makeVoidMaterial() {
     const farS = smoothstep(u.radius.add(6), u.radius.add(16), length(p.sub(u.center)));
     const col = mix(u.sandCol.mul(shade), u.sandCol.mul(0.8), dust);
     // À noite a duna esfria para o tom do luar (o `fill` da hora) em vez de virar um marrom chapado.
-    const moon = mix(col, u.fill.mul(1.25), U.night.mul(0.4));
+    const moonTint: N3 = vec3(0.82, 1.08, 1.55);
+    const moon = mix(col, u.fill.mul(moonTint), U.night.mul(0.7));
     return mix(moon, u.bg.mul(0.95), farS.mul(0.8));
   })();
 

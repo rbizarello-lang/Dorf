@@ -1,0 +1,27 @@
+
+> retalhos@0.1.0 smoke
+> node scripts/smoke.mjs
+
+ok: bench em 10.8 s (61 peças, 141 draw calls)
+ok: webgpu em 8.2 s (13 peças, 50 draw calls)
+ok: webgl em 12.8 s (13 peças, 47 draw calls)
+ok: guanabara em 6.9 s (9 peças, 45 draw calls)
+ok: chamonix-webgl em 7.4 s (9 peças, 41 draw calls)
+ok: relevo em 9.7 s (13 peças, 55 draw calls)
+ok: relevo-webgl em 8.8 s (13 peças, 59 draw calls)
+ok: terra em 9.8 s (13 peças, 58 draw calls)
+ok: terra-hash-webgl em 8.8 s (13 peças, 61 draw calls)
+ok: entrepostos em 9.8 s (13 peças, 52 draw calls)
+ok: entrepostos-hash-webgl em 8.5 s (13 peças, 51 draw calls)
+ok: entrepostos-dialogo-webgl em 8.0 s (7 peças, 48 draw calls)
+  orçamento: programas de shader 53 (teto 61), draw calls 150 (teto 160), triângulos desenhados 321710 (teto 378000), instâncias 6200 (teto 18300), triângulos de chão por peça 1043 (teto 1270), bytes de chão por peça 52622 (teto 70700), memória JS (MB) 61 (teto 78), cortes 0 (teto 0)
+ok: buffers-de-vertice em 22.6 s (61 peças, 144 draw calls)
+ok: vida-dos-buffers em 41.8 s (16 peças, 116 draw calls)
+ok: vida-dos-buffers-webgl em 28.9 s (16 peças, 116 draw calls)
+ok: hash-invalido em 8.6 s (13 peças, 50 draw calls)
+ok: modelos em 8.6 s (13 peças, 57 draw calls)
+ok: modelos-webgl em 10.2 s (13 peças, 109 draw calls)
+ok: webgpu-alta em 8.1 s (9 peças, 86 draw calls)
+ok: webgpu-ultra em 12.1 s (9 peças, 171 draw calls)
+  ao vivo: hora final "Noite☾", qualidade "Média"
+ok: ao-vivo-webgl em 24.8 s (7 peças, 58 draw calls)

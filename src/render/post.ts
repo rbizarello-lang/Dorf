@@ -130,7 +130,10 @@ const grade = Fn(([c]: [ReturnType<typeof vec4>]) => {
   const v = smoothstep(0.9, 0.25, length(p));
   const lit = c.rgb.mul(mix(float(1).sub(P.vignette), float(1), v));
   const l = dot(lit, vec3(0.299, 0.587, 0.114));
-  const rgb = lit.mul(mix(vec3(1), P.shade, smoothstep(0.3, 0.02, l))).mul(mix(vec3(1), P.light, smoothstep(0.35, 0.85, l))).mul(P.filter);
+  // O luar esfria só os tons baixos; a cor quente de lampiões e janelas continua nos realces.
+  const moonShade = mix(vec3(1), vec3(0.86, 0.98, 1.18), U.night.mul(smoothstep(0.28, 0.035, l)));
+  const rgb = lit.mul(mix(vec3(1), P.shade, smoothstep(0.3, 0.02, l))).mul(mix(vec3(1), P.light, smoothstep(0.35, 0.85, l)))
+    .mul(mix(P.filter, vec3(1), U.night.mul(0.6))).mul(moonShade);
   const sat = P.saturation.mul(smoothstep(0, 0.06, l).mul(0.12).add(0.88));
   const out = shoulder(mix(vec3(l), rgb, sat));
   // `?valor`: a imagem em cinza, para conferir a estrutura de valores (claro e escuro) antes da cor.
