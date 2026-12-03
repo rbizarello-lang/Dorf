@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs';
 import { launch } from './browser.mjs';
 
 const base = process.argv[2] ?? 'http://127.0.0.1:4173/';
-const themes = ['holanda', 'egito', 'oriental', 'brasil', 'inverno', 'chamonix', 'provenca', 'novainglaterra'];
+const themes = ['holanda', 'egito', 'oriental', 'brasil', 'inverno', 'chamonix', 'provenca', 'novainglaterra', 'capadocia'];
 const kinds = ['rain', 'snow', 'sun'];
 const wait = Number(process.env.WAIT ?? 2500);
 const shots = Object.fromEntries((process.env.SHOTS ?? '').split(',').filter(Boolean).map((s) => s.split(':')));

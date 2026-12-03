@@ -17,6 +17,7 @@ import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
+import * as cap from './kits/capadocia';
 import { bandCrop } from './tulipFields';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
@@ -1773,6 +1774,8 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
       return prov.abadiaGeometry(PRIMS);
     case 'acucar':
       return ni.sugarShackGeometry(PRIMS);
+    case 'pombal':
+      return cap.pombalGeometry(PRIMS);
     case 'queijo':
       return ach.queijoGeometry(PRIMS);
     case 'menino-dique':
@@ -2163,6 +2166,9 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
       break;
     case 'roundbarn':
       P.push(...ni.roundBarnParts(PRIMS, w.colors, win));
+      break;
+    case 'uchisar':
+      P.push(...cap.uchisarParts(PRIMS, w.colors, win));
       break;
     case 'rings': {
       for (let i = 0; i < 6; i++) {
@@ -2834,6 +2840,10 @@ export class Lib {
         const crown = theme.relief.crown;
         set('peak', peakGeometry({ snow, foot, mist, crown }));
         this.farGeos.set('peak', peakGeometry({ snow, foot, mist, crown, far: true }));
+      } else if (theme.relief.style === 'chamine') {
+        // Chaminés de fada: o grupo de cones de tufo com chapéu, no mesmo `peak` (mesma pegada da serra).
+        set('peak', cap.fairyChimneyGeometry(PRIMS));
+        this.farGeos.set('peak', cap.fairyChimneyGeometry(PRIMS, { far: true }));
       } else if (theme.relief.style === 'falesia') {
         // Falésia: mesas de arenito de topo chato, no mesmo `peak` (mesma pegada da serra).
         set('peak', mesaGeometry({ foot }));
@@ -2971,7 +2981,7 @@ export class Lib {
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;
     if (key === 'peak') return this.mats.relief;
-    if (key === 'hill' || seg.SCULPTED.has(key) || prov.PROV_SCULPTED.has(key) || ni.NI_SCULPTED.has(key)) return this.mats.reliefSoft;
+    if (key === 'hill' || seg.SCULPTED.has(key) || prov.PROV_SCULPTED.has(key) || ni.NI_SCULPTED.has(key) || cap.CAP_SCULPTED.has(key)) return this.mats.reliefSoft;
     return this.mats.deco;
   }
 

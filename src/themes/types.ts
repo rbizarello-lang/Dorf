@@ -123,7 +123,8 @@ type WonderCore =
   | 'trestle' // ponte ferroviária de cavalete
   | 'rings' // terraços circulares em degraus
   | 'stave' // grande stavkirke: nave, três torres escalonadas, galeria e cabeças de dragão
-  | 'roundbarn'; // celeiro redondo de pedra dos Shakers: tambor, telhado cônico, lanternim e rampa
+  | 'roundbarn' // celeiro redondo de pedra dos Shakers: tambor, telhado cônico, lanternim e rampa
+  | 'uchisar'; // mosteiro-fortaleza escavado num pico de tufo: fileiras de celas, igreja na base, escada e cruz
 
 /** Chapéu dos aldeões. */
 export type HatStyle =
@@ -410,7 +411,8 @@ export type EmblemId =
   | 'estrela'
   | 'condor'
   | 'lavanda'
-  | 'bordo';
+  | 'bordo'
+  | 'pomba';
 /** Bruma, vento e filtro de cor do tema, por cima da hora do dia. */
 interface Atmos {
   /** Multiplica a densidade da bruma da hora. 1 deixa a hora como está. */
@@ -641,7 +643,8 @@ export interface Theme {
    */
   relief?: {
     amp: number;
-    style: 'suave' | 'serra' | 'terraco' | 'falesia' | 'dique';
+    /** 'chamine': chaminés de fada de tufo com chapéu de basalto (Capadócia), no pool `peak`, sem morros. */
+    style: 'suave' | 'serra' | 'terraco' | 'falesia' | 'dique' | 'chamine';
     /** Para 'serra', domo costeiro com dois tons de rocha e a cor da mata no pé. */
     granite?: [string, string, string];
     snow?: boolean;

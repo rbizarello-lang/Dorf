@@ -56,7 +56,9 @@ export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'e
   // abadia: a abadia cisterciense de Sénanque com o claustro e as fileiras de lavanda (Provença; src/render/kits/provenca.ts)
   | 'abadia'
   // acucar: a cabana de açúcar de bordo com o vapor, a fornalha, a lenha e os baldes nos troncos (Nova Inglaterra; src/render/kits/novainglaterra.ts)
-  | 'acucar';
+  | 'acucar'
+  // pombal: o pombal escavado no tufo com a fachada pintada, a escada e os pombos (Capadócia; src/render/kits/capadocia.ts)
+  | 'pombal';
 
 /**
  * Bichos que o efeito 'bichos' põe a viver na peça. São nomes de `AnimalKind` (`src/themes/types.ts`), que o render já

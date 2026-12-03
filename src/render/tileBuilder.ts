@@ -2940,8 +2940,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   if (rel && rel.amp > 0 && !terr && sectors.length && !(rel.style === 'falesia' && hasWater) && !opts.center && !opts.special && !opts.wonder && !opts.site && opts.eraMark === undefined && !eggMonument) {
     const roll = lr(), kindRoll = lr();
     if (roll < Math.min(0.9, rel.amp * 0.6)) {
-      // Falésia: só mesas (sem outeiros), para não somar um pool de decoração a mais.
-      const kind = rel.style === 'falesia' || (rel.style === 'serra' && kindRoll < 0.55) ? 'peak' : 'hill';
+      // Falésia e chaminés de fada: só o `peak` (sem outeiros), para não somar um pool de decoração a mais.
+      const kind = rel.style === 'falesia' || rel.style === 'chamine' || (rel.style === 'serra' && kindRoll < 0.55) ? 'peak' : 'hill';
       const s0 = randRange(lr, 0.85, 1.3);
       const kx = randRange(lr, 0.88, 1.18), kz = randRange(lr, 0.88, 1.18);
       const ky = randRange(lr, 0.85, 1.3), kh = randRange(lr, 0.8, 1.5), ry = lr() * Math.PI * 2;

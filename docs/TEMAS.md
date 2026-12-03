@@ -56,6 +56,17 @@ Segundo dos três temas novos. Vermont e New Hampshire entre 1820 e 1860: a era 
 - **Segredos.** *Cabana de açúcar* (causado: mata de 7 peças ou mais que encoste na vila; a cabana de tábuas com o vapor saindo do lanternim, a fornalha, a lenha e os baldes nos troncos, com dois veados em volta) e *Feira do condado* (1 a 7 de outubro). O Almanaque dá o crédito da técnica do açúcar de bordo aos Abenaki e diz que a colheita da seiva é em março.
 - **Anacronismos e cuidados:** nem todo celeiro era vermelho (muitos ficavam sem pintura); o vapor da cabana é de março, não do outono, e o texto do segredo assume isso.
 
+## Capadócia (`capadocia`), desde 03/12/2026
+
+Terceiro dos três temas novos. A Anatólia central nos séculos X e XI, quando os vales de Göreme, Ihlara e Soğanlı se encheram de igrejas e mosteiros escavados no tufo vulcânico. É o primeiro tema do período medieval do catálogo.
+
+- **Chaminés de fada** (`relief: { style: 'chamine' }`, `kits/capadocia.ts`): no pool `peak`, como a falésia do Egito, um grupo de cinco cones de tufo sobre um talude comum, cada um afinando até o pescoço e coberto por um chapéu de basalto escuro mais largo que ele. Sulcos verticais de erosão, tufo mais escuro no pé e, nas duas maiores, porta e janelas escavadas (uma acende à noite). A versão de longe tem a mesma silhueta, sem os vãos. A cor do tufo vem de `relief.rock`; o material da rocha esfria as faces íngremes, por isso a cor do tema é mais quente do que o tufo real.
+- **Vila de tufo.** Casas cúbicas e de terraço de blocos de tufo rosado, com moldura de pedra mais escura (`trimStyle: 'faixa'`), e a capela de cúpula baixa como variante. O chão da vila é a poeira de tufo, mais clara e mais fria que as paredes (`tests/legibility.ts`). Sem mudança de material com a era; o remate do Centro é a cúpula.
+- **Lavoura e vale.** Vinhas na terra vermelha (o vinho da Capadócia já era famoso em Bizâncio) e trigo no planalto; álamos, nogueiras e salgueiros no fundo do vale; cabras com o pastor, burros e camelos de caravana ao entardecer. Poeira no ar e cigarras.
+- **Maravilha:** o mosteiro-fortaleza num pico de tufo (núcleo novo `uchisar`): o pico largo furado de fileiras de celas (as da frente acendem à noite), o ombro baixo com chapéu escuro, a igreja escavada na base com três arcos e a faixa de afresco azul, a escada cortada na rocha e a cruz no alto.
+- **Segredos.** *O pombal pintado* (causado: um vinhedo de 6 peças ou mais que chegue a uma peça com duas bordas de planalto; o pombal escavado com a fachada de ocre e cal, os buracos de pouso, a escada de mão e os pombos pousados e no ar, e um bando levanta voo) e *Dia de São Basílio* (1º de janeiro: Basílio de Cesareia, bispo da capital da Capadócia e autor das regras monásticas do Oriente). Nas partidas do guloso de 70 peças, o pombal aparece em metade das sementes.
+- **Anacronismos e cuidados:** sem balões (são do fim do século XX), sem caricatura de monge e sem números fixos sobre as cidades subterrâneas. Muitos pombais de pé são dos séculos XVIII e XIX; o texto do segredo diz isso.
+
 ## Terraços do Oriente (`oriental`): etapa T3 da rodada 3
 
 O que o tema tem hoje, depois do aprofundamento (as seções de `song`, `edo` e `sakura` mais abaixo são a pesquisa histórica de origem):

@@ -6,6 +6,7 @@ import { inverno } from './inverno';
 import { chamonix } from './chamonix';
 import { provenca } from './provenca';
 import { novainglaterra } from './novainglaterra';
+import { capadocia } from './capadocia';
 import type { Theme } from './types';
 
 export type * from './types';
@@ -14,7 +15,7 @@ export type * from './types';
 // próprio. O primeiro é o padrão (Holanda Dourada). A consolidação de 14 para 5 está em docs/TEMAS.md.
 // A Guanabara saiu em 03/12/2026 (parecida demais com o Brasil Dourado, docs/TEMAS.md): o arquivo fica, fora do
 // catálogo, porque o teste do mangue (tests/eggs.ts) o lê.
-export const THEMES: Theme[] = [holanda, egito, oriental, brasil, inverno, chamonix, provenca, novainglaterra];
+export const THEMES: Theme[] = [holanda, egito, oriental, brasil, inverno, chamonix, provenca, novainglaterra, capadocia];
 
 export const PERIOD_LABEL: Record<Theme['period'], string> = {
   antiguidade: 'Antiguidade',
