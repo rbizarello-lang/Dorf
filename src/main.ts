@@ -105,7 +105,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], vegetacao: ['base'], estacao: ['0', '1', '2', '3'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -181,6 +181,15 @@ world.reliefSoft = params.get('relevo') !== 'base';
 {
   const t = params.get('camadas');
   if (t === '0' || t === '1' || t === '2' || t === '3') world.tierForce = Number(t);
+}
+// `?vegetacao=base` (ou `#vegetacao=base`): a mata, o capim e as flores de antes do estudo da vegetação (`Theme.floraBefore`,
+// docs/propostas/vegetacao/), para capturas antes e depois com o mesmo build.
+if (params.get('vegetacao') === 'base') for (const th of THEMES) if (th.floraBefore) Object.assign(th, th.floraBefore);
+// `?estacao=0|1|2|3` (ou `#estacao=`): a paisagem numa estação só (primavera, verão, outono, inverno), por cima do tema e das
+// jogadas. Só a aparência: os pontos da estação seguem a partida. Para capturas da mesma ilha em cada estação.
+{
+  const e = params.get('estacao');
+  if (e === '0' || e === '1' || e === '2' || e === '3') world.seasonForce = Number(e) as 0 | 1 | 2 | 3;
 }
 // `?mata=base`: a mata de antes do item 2.3 da rodada 2 (chão claro, copas menores), para capturas antes e depois.
 setForestBase(params.get('mata') === 'base');

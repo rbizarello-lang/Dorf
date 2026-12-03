@@ -1444,11 +1444,14 @@ export class World {
     this.shadowClock = 0.25;
   }
 
+  /** `?estacao=`: a estação desenhada, por cima do tema e das jogadas (capturas). */
+  seasonForce: 0 | 1 | 2 | 3 | null = null;
+
   /** Estação visual: o tema pode travar (Inverno, Sakura); senão segue as jogadas, com o mesmo trinco da pontuação. */
   private applySeason() {
     const n = this.board?.list.length ?? 0;
     // A peça do centro não conta: a estação visível é a da última jogada.
-    const s = this.theme?.season ?? seasonAt(Math.max(0, n - 2), this.board?.rules.seasonLock);
+    const s = this.seasonForce ?? this.theme?.season ?? seasonAt(Math.max(0, n - 2), this.board?.rules.seasonLock);
     U.season.value = s;
     U.snow.value = s === 3 ? 1 : 0;
   }
@@ -4702,7 +4705,9 @@ export class World {
       const x = (i % cols) * 0.45, z = Math.floor(i / cols) * 0.45;
       const s = k.startsWith('crop:') || k === 'grass' || k === 'flower' || only ? 2.2 : 1.4;
       for (const [kk, gg] of roof ? ([[k, geo], [`roof:${k.slice(5)}`, roof]] as const) : ([[k, geo]] as const)) {
-        const mesh = new THREE.InstancedMesh(instGeometry(gg, 1), this.lib.material(kk), 1);
+        // A árvore sai com a primeira cor de copa que o tema dá a ela (sem isso a copa tingida ficava branca).
+        const hue = kk.startsWith('tree:') ? this.theme?.forest.find((f) => `tree:${f.geo}` === kk)?.colors[0] : undefined;
+        const mesh = new THREE.InstancedMesh(instGeometry(gg, 1, hue ? new Float32Array(new THREE.Color(hue).toArray()) : undefined), this.lib.material(kk), 1);
         mesh.setMatrixAt(0, tmpM.makeScale(s, s, s).setPosition(x - (cols * 0.45) / 2, 0, z - (cols * 0.45) / 2));
         mesh.castShadow = true;
         root.add(mesh);

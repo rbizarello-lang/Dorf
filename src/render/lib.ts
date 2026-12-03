@@ -4,6 +4,7 @@ import { housesAtEra } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry } from './relief';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
+import { floraParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
@@ -778,6 +779,19 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
       ]);
     case 'niwaki':
       return niwakiGeometry(trunk, farTree);
+    // Árvores-assinatura do estudo da vegetação (kits/flora.ts).
+    case 'pollard':
+    case 'alder':
+    case 'doum':
+    case 'sugi':
+    case 'momiji':
+    case 'buriti':
+    case 'tortuosa':
+    case 'scots':
+    case 'birchbare':
+    case 'larch':
+    case 'arolla':
+      return kit(floraParts(geo, trunk, farTree));
     case 'waxpalm': {
       // Palmeira-de-cera dos Andes: o tronco claro e altíssimo é o que a identifica. D53: copa com 8 folhas largas e coroa cheia.
       const parts: Part[] = [{ geo: cyl(0.011, 0.015, 0.46, 5), color: '#d8d2c2', grad: [0.85, 1.05, 0, 0.46] }];
@@ -793,13 +807,13 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
 }
 
 /** Suavidade da copa (`softCanopy`): as formas esguias ficam menos lisas, para a quina da copa existir de longe. */
-const SOFT: Partial<Record<TreeGeo, number>> = { cypress: 0.45, spire: 0.5 };
+const SOFT: Partial<Record<TreeGeo, number>> = { cypress: 0.45, spire: 0.5, sugi: 0.5, larch: 0.4, pollard: 0.6 };
 
-/** Copas perenes: a estação (primavera clara, outono ocre) não as tinge, só a neve (material `evergreen`). */
-const EVERGREEN: ReadonlySet<string> = new Set<TreeGeo>(['conifer', 'spire', 'cypress', 'umbrella', 'araucaria', 'niwaki']);
+/** Copas perenes: a estação (primavera clara, outono ocre) não as tinge, só a neve (material `evergreen`). O bordo `momiji` não é perene: está aqui para a primavera travada do Oriente não o desbotar para o rosa da cerejeira. */
+const EVERGREEN: ReadonlySet<string> = new Set<TreeGeo>(['conifer', 'spire', 'cypress', 'umbrella', 'araucaria', 'niwaki', 'sugi', 'scots', 'arolla', 'momiji']);
 
 /** Formas com ponta, folha ou cristal: a quina é a forma, então ficam facetadas. */
-const FACETED: ReadonlySet<TreeGeo> = new Set<TreeGeo>(['crystal', 'cactus', 'palm', 'waxpalm', 'bamboo']);
+const FACETED: ReadonlySet<TreeGeo> = new Set<TreeGeo>(['crystal', 'cactus', 'palm', 'waxpalm', 'bamboo', 'doum', 'buriti', 'birchbare']);
 
 /**
  * Copa arredondada: a normal das partes tingidas aponta do centro da copa (elipsoide do

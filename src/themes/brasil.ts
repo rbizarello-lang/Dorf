@@ -46,17 +46,32 @@ export const brasil: Theme = {
   vehicle: 'oxcart',
   vehicleColors: ['#7a5238', '#d9c08a'],
   forest: [
-    // Cerrado: árvores tortas (oliveira lê como pequi e lixeira) e ipês de quatro cores.
-    { geo: 'olive', weight: 0.24, colors: ['#7a9a4a', '#869f55', '#6a8a40'] },
+    // Cerrado (estudo da vegetação): a árvore torta de casca grossa e copa rala (pequi, pau-terra, lixeira) e os ipês de
+    // quatro cores, que florescem sem folha na seca.
+    { geo: 'tortuosa', weight: 0.26, colors: ['#7a9a4a', '#869f55', '#6a8a40'] },
     { geo: 'blossom', weight: 0.14, colors: ['#f2c12e', '#f5cf3a', '#e8b21e'] },
     { geo: 'blossom', weight: 0.09, colors: ['#e96fae', '#d85c9e', '#f18cc0'] },
     { geo: 'blossom', weight: 0.04, colors: ['#f6efe4', '#efe4d2'] },
     { geo: 'blossom', weight: 0.05, colors: ['#c58ad0', '#b872c8', '#d9a0d8'] },
-    // Grota: copa redonda e densa, com buriti e jerivá.
+    // Grota: copa redonda e densa. O buriti, palmeira de leque, só anda em fila pela vereda (peça com água); a macaúba e
+    // o jerivá, de folha em pena, ficam no pasto e no quintal. A palmeira-de-cera que havia aqui é dos Andes.
     { geo: 'round', weight: 0.2, colors: ['#3f7a44', '#4f8a48', '#35683c'] },
-    { geo: 'waxpalm', weight: 0.1, colors: ['#5f9a40', '#6aa545'] },
+    { geo: 'buriti', weight: 0.1, colors: ['#5f9a40', '#6aa545', '#548c3a'], near: 'agua' },
     { geo: 'palm', weight: 0.12, colors: ['#4f8a3a', '#5f9a40'] },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'olive', weight: 0.24, colors: ['#7a9a4a', '#869f55', '#6a8a40'] },
+      { geo: 'blossom', weight: 0.14, colors: ['#f2c12e', '#f5cf3a', '#e8b21e'] },
+      { geo: 'blossom', weight: 0.09, colors: ['#e96fae', '#d85c9e', '#f18cc0'] },
+      { geo: 'blossom', weight: 0.04, colors: ['#f6efe4', '#efe4d2'] },
+      { geo: 'blossom', weight: 0.05, colors: ['#c58ad0', '#b872c8', '#d9a0d8'] },
+      { geo: 'round', weight: 0.2, colors: ['#3f7a44', '#4f8a48', '#35683c'] },
+      { geo: 'waxpalm', weight: 0.1, colors: ['#5f9a40', '#6aa545'] },
+      { geo: 'palm', weight: 0.12, colors: ['#4f8a3a', '#5f9a40'] },
+    ],
+  },
   trunk: '#5a3b2a',
   treesPerSector: [3, 6],
   houses: [

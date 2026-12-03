@@ -1,6 +1,7 @@
 import type { BlessingId } from '../core/blessings';
 import type { Rules } from '../core/board';
 import type { DayPhase, EggSpec } from '../core/eggs';
+import type { FloraGeo } from '../render/kits/flora';
 import type { ModeloId } from '../render/kits/modelos.data';
 
 // Esquema de tema. Um tema é só dado: paleta, nomes e a escolha de "kits"
@@ -30,7 +31,8 @@ export type TreeGeo =
   | 'umbrella' // pinheiro-manso: tronco alto e copa chata em guarda-sol
   | 'waxpalm' // palmeira-de-cera: tronco muito alto e claro, copa pequena
   | 'poplar' // álamo: coluna estreita e alta de três blocos (alamedas e cortinados de pôlder)
-  | 'niwaki'; // pinheiro podado de jardim: tronco torcido e nuvens de agulhas achatadas (perene)
+  | 'niwaki' // pinheiro podado de jardim: tronco torcido e nuvens de agulhas achatadas (perene)
+  | FloraGeo; // árvores-assinatura do estudo da vegetação, cada uma comentada em render/kits/flora.ts
 
 /** Corpo da casa (as proporções mudam o caráter da vila). */
 export type BodyStyle =
@@ -454,6 +456,11 @@ export interface Theme {
   // --- chão
   /** Cor do chão de cada terreno (índice = T). */
   ground: [string, string, string, string, string, string];
+  /**
+   * A vegetação de antes do estudo da vegetação (docs/propostas/vegetacao/): os campos que a onda mudou, como eram.
+   * `?vegetacao=base` os devolve ao tema, para capturas antes e depois com o mesmo build.
+   */
+  floraBefore?: Partial<Pick<Theme, 'forest' | 'treesPerSector' | 'forestRows' | 'grass' | 'bush' | 'flowers' | 'berry' | 'relief'>>;
   /** O `ground` de antes da onda 2 do visual (vila como foco de valor): `?chao=base` o devolve, para capturas antes e depois. */
   groundBefore?: [string, string, string, string, string, string];
   side: string;
@@ -473,7 +480,11 @@ export interface Theme {
   vehicleColors: [string, string];
 
   // --- floresta
-  forest: { geo: TreeGeo; weight: number; colors: string[] }[];
+  /**
+   * Espécies da mata, sorteadas pelo peso. `near: 'agua'` é a espécie de beira d'água: pesa bem mais na peça que tem rio ou
+   * lago e quase some na peça seca (o salgueiro das valas, o buriti da vereda).
+   */
+  forest: { geo: TreeGeo; weight: number; colors: string[]; near?: 'agua' }[];
   trunk: string;
   treesPerSector: [number, number];
   /**

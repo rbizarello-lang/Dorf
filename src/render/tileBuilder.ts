@@ -555,6 +555,8 @@ const SPLAT_WALL: Splat = [0, 0, 0.2, 0];
  * não do tamanho de cada árvore. Os marcos seguem maiores que o natural (`LANDMARK_SCALE`).
  */
 const TREE_SCALE = 0.85;
+/** Peso da espécie de beira d'água (`forest[].near`) na peça com água e na peça sem ela. */
+const NEAR_WET = 3.2, NEAR_DRY = 0.12;
 /** Mistura no `mulberry32(seed ^ …)` que sorteia as árvores das peças de mata, para o resto da peça não depender da quantidade delas. */
 const FOREST_SEED = 0x5f0e5;
 /** Mistura no gerador do relevo decorativo (`Theme.relief`): serra ou morro, posição, tamanho e o que sobe a encosta. */
@@ -2986,7 +2988,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   }
 
   // --- Árvores, casas, capim, animais.
-  const forestKinds = theme.forest.map((k) => [k, k.weight] as const);
+  // Espécie de beira d'água (`near: 'agua'`): na peça com rio ou lago pesa `NEAR_WET` vezes mais e, na peça seca, quase some
+  // (salgueiro de vala, buriti de vereda). Só o peso muda: o sorteio gasta o mesmo do gerador, e sem o campo nada muda.
+  const wetTile = edges.includes(T.Water);
+  const forestKinds = theme.forest.map((k) => [k, k.weight * (k.near === 'agua' ? (wetTile ? NEAR_WET : NEAR_DRY) : 1)] as const);
   // Clareira da serraria: as árvores perto dela viram tocos (sem sorteio a mais, para o resto
   // da peça sair igual).
   const clearings = (opts.synergies ?? []).filter((h) => h.kind === 'lumber').map((h) => edgeMid(h.sector));

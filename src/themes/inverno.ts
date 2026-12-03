@@ -43,11 +43,24 @@ export const inverno: Theme = {
   vehicle: 'sled',
   vehicleColors: ['#6a4a34', '#a83a2e'],
   forest: [
-    { geo: 'conifer', weight: 0.48, colors: ['#2e5a4c', '#3b6b58', '#24493f', '#355f52'] },
-    { geo: 'spire', weight: 0.17, colors: ['#24493f', '#2a5446', '#1f4238'] },
-    { geo: 'birch', weight: 0.2, colors: ['#dfe9ee', '#cfdde4'] },
-    { geo: 'conifer', weight: 0.15, colors: ['#dfe9ee', '#cfdde4'] },
+    // Taiga no inverno (estudo da vegetação): o abeto-da-noruega estreito e escuro, o pinheiro-silvestre de tronco
+    // alaranjado e copa só no alto (a árvore dos morros de pedra e da turfa), a bétula sem folhas, de tronco branco e ramos
+    // arroxeados, e uma parte das coníferas carregada de neve.
+    { geo: 'conifer', weight: 0.3, colors: ['#2e5a4c', '#3b6b58', '#24493f', '#355f52'] },
+    { geo: 'spire', weight: 0.2, colors: ['#24493f', '#2a5446', '#1f4238'] },
+    { geo: 'scots', weight: 0.2, colors: ['#3f6a5c', '#356052', '#477462'] },
+    { geo: 'birchbare', weight: 0.2, colors: ['#7a5a62', '#6a4c58', '#8a6a6a'] },
+    { geo: 'conifer', weight: 0.1, colors: ['#dfe9ee', '#cfdde4'] },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'conifer', weight: 0.48, colors: ['#2e5a4c', '#3b6b58', '#24493f', '#355f52'] },
+      { geo: 'spire', weight: 0.17, colors: ['#24493f', '#2a5446', '#1f4238'] },
+      { geo: 'birch', weight: 0.2, colors: ['#dfe9ee', '#cfdde4'] },
+      { geo: 'conifer', weight: 0.15, colors: ['#dfe9ee', '#cfdde4'] },
+    ],
+  },
   trunk: '#4b3a30',
   treesPerSector: [5, 8],
   houses: [

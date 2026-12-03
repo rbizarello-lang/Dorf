@@ -1,0 +1,99 @@
+// Vegetação dos temas (estudo em docs/propostas/vegetacao/): a mata de cada tema precisa ser reconhecível pela SILHUETA, não só
+// pela cor. Confere, sem GPU: (1) cada árvore de cada tema monta, tem folhagem que a cor da instância tinge, fica de pé na origem e
+// cabe no orçamento de triângulos, de perto e na versão leve de longe; (2) nenhum par de temas tem a maior parte da mata feita das
+// mesmas formas; (3) cada tema tem uma forma de árvore que nenhum outro usa, com peso para aparecer.
+import * as THREE from 'three/webgpu';
+import { Lib } from '../src/render/lib';
+import { THEMES } from '../src/themes/themes';
+
+/** Triângulos de uma árvore de perto e de longe: a mata tem dezenas por peça (a mediana dos kits do jogo é ~100). */
+const MAX_NEAR = 260;
+const MAX_FAR = 110;
+/** Altura máxima de uma árvore, na medida do kit (a conífera tem 0,47; o sugi, a mais alta, 0,62). */
+const MAX_HEIGHT = 0.7;
+/** Parte da mata (0 a 1) que dois temas podem ter nas mesmas formas. Era 0,67 entre o Inverno e Chamonix. */
+const MAX_SHARED = 0.4;
+/** Peso mínimo, na mata do tema, das formas que só ele usa. */
+const MIN_OWN = 0.15;
+/** Temas ainda sem árvore própria, com o motivo (some da lista quando o tema ganhar a sua). */
+const OWN_PENDING: Record<string, string> = {
+  novainglaterra: 'espera o olmo em vaso e o pinheiro-branco (onda 2 do estudo)',
+};
+
+let fails = 0;
+const ok = (c: boolean, msg: string) => {
+  if (!c) {
+    fails++;
+    console.error('FALHOU:', msg);
+  }
+};
+const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+
+const lib = new Lib();
+let kits = 0, worst = 0, worstKey = '';
+const mix = new Map<string, Map<string, number>>();
+for (const theme of THEMES) {
+  lib.applyTheme(theme);
+  const total = theme.forest.reduce((s, f) => s + f.weight, 0);
+  const shapes = new Map<string, number>();
+  for (const f of theme.forest) shapes.set(f.geo, (shapes.get(f.geo) ?? 0) + f.weight / total);
+  mix.set(theme.id, shapes);
+  ok(Math.abs(total - 1) < 0.011, `${theme.id}: os pesos da mata somam ${total.toFixed(3)}, não 1`);
+  for (const geo of shapes.keys()) {
+    const key = `tree:${geo}`, near = lib.geo(key), far = lib.farGeo(key);
+    ok(!!near && !!far, `${theme.id}: ${key} sem geometria de perto ou de longe`);
+    if (!near || !far) continue;
+    kits++;
+    const n = tris(near), f = tris(far);
+    if (n > worst) (worst = n), (worstKey = `${theme.id} ${key}`);
+    ok(n <= MAX_NEAR, `${theme.id}: ${key} tem ${n} triângulos de perto (teto ${MAX_NEAR})`);
+    ok(f <= MAX_FAR && f <= n, `${theme.id}: ${key} tem ${f} triângulos de longe (teto ${MAX_FAR}, e nunca mais que os ${n} de perto)`);
+    for (const [name, g] of [['perto', near], ['longe', far]] as const) {
+      g.computeBoundingBox();
+      const b = g.boundingBox!;
+      ok(b.min.y > -0.012 && b.min.y < 0.2, `${theme.id}: ${key} (${name}) não tem o pé no chão (y de ${b.min.y.toFixed(3)})`);
+      ok(b.max.y <= MAX_HEIGHT, `${theme.id}: ${key} (${name}) tem ${b.max.y.toFixed(2)} de altura (teto ${MAX_HEIGHT})`);
+      ok(Math.max(Math.abs(b.min.x), b.max.x, Math.abs(b.min.z), b.max.z) < 0.26, `${theme.id}: ${key} (${name}) sai do lugar da árvore no plano`);
+      const tint = g.attributes.tint;
+      let tinted = 0;
+      for (let i = 0; i < tint.count; i++) if (tint.getX(i) > 0.5) tinted++;
+      ok(tinted > 0, `${theme.id}: ${key} (${name}) não tem folhagem tingida pela cor da instância`);
+      ok(!!g.attributes.vol, `${theme.id}: ${key} (${name}) sem o atributo de volume da copa (vento)`);
+    }
+  }
+  for (const f of theme.forest) for (const c of f.colors) ok(/^#[0-9a-f]{6}$/i.test(c), `${theme.id}: cor de copa inválida "${c}"`);
+}
+
+// (2) Formas em comum entre cada par de temas: a soma, forma a forma, do menor dos dois pesos.
+const ids = [...mix.keys()];
+let top = 0, topPair = '';
+for (let i = 0; i < ids.length; i++) {
+  for (let j = i + 1; j < ids.length; j++) {
+    let shared = 0;
+    for (const [geo, w] of mix.get(ids[i])!) shared += Math.min(w, mix.get(ids[j])!.get(geo) ?? 0);
+    if (shared > top) (top = shared), (topPair = `${ids[i]} e ${ids[j]}`);
+    ok(shared <= MAX_SHARED + 1e-9, `${ids[i]} e ${ids[j]} têm ${Math.round(shared * 100)}% da mata nas mesmas formas de árvore (teto ${MAX_SHARED * 100}%)`);
+  }
+}
+
+// (3) A árvore que só o tema tem.
+for (const id of ids) {
+  let own = 0;
+  const names: string[] = [];
+  for (const [geo, w] of mix.get(id)!) {
+    if (ids.some((o) => o !== id && mix.get(o)!.has(geo))) continue;
+    own += w;
+    names.push(geo);
+  }
+  if (OWN_PENDING[id]) {
+    ok(own < MIN_OWN, `${id} já tem árvore própria (${names.join(', ')}): tire-o de OWN_PENDING`);
+    continue;
+  }
+  ok(own >= MIN_OWN - 1e-9, `${id}: só ${Math.round(own * 100)}% da mata é de formas que nenhum outro tema usa (mínimo ${MIN_OWN * 100}%)${names.length ? `: ${names.join(', ')}` : ''}`);
+}
+
+console.log(`flora: ${ids.length} temas, ${kits} árvores; a mais pesada tem ${worst} triângulos (${worstKey}); o par mais parecido é ${topPair}, com ${Math.round(top * 100)}% das formas em comum`);
+if (fails) {
+  console.error(`${fails} falha(s)`);
+  process.exit(1);
+}

@@ -41,11 +41,22 @@ export const egito: Theme = {
   vehicle: 'caravan',
   vehicleColors: ['#b5533a', '#2a4b8d'],
   forest: [
-    { geo: 'palm', weight: 0.63, colors: ['#5f8f3c', '#6ea044', '#4f8238'] },
-    { geo: 'round', weight: 0.25, colors: ['#7a9c46', '#8aaa4e', '#6f9040'] },
-    // Acácia de copa chata em guarda-sol, a sombra do deserto.
-    { geo: 'umbrella', weight: 0.12, colors: ['#8fa060', '#9caa68', '#7f9256'] },
+    // Tamareira e palmeira-dum (a do tronco em forquilha, sagrada, de frutos achados nas tumbas) junto da água; o sicômoro
+    // de copa redonda e escura, a "árvore da vida" dos jardins; e a acácia do Nilo, de copa cheia e verde-acinzentada (a copa
+    // chata em guarda-sol é das acácias de savana).
+    { geo: 'palm', weight: 0.42, colors: ['#5f8f3c', '#6ea044', '#4f8238'] },
+    { geo: 'doum', weight: 0.2, colors: ['#7a9a52', '#6c8f4a', '#86a45c'] },
+    { geo: 'round', weight: 0.24, colors: ['#5f8a3f', '#6b9646', '#527c38'] },
+    { geo: 'puff', weight: 0.14, colors: ['#8fa060', '#9caa68', '#7f9256'] },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'palm', weight: 0.63, colors: ['#5f8f3c', '#6ea044', '#4f8238'] },
+      { geo: 'round', weight: 0.25, colors: ['#7a9c46', '#8aaa4e', '#6f9040'] },
+      { geo: 'umbrella', weight: 0.12, colors: ['#8fa060', '#9caa68', '#7f9256'] },
+    ],
+  },
   trunk: '#7a5a3a',
   treesPerSector: [3, 5],
   houses: [

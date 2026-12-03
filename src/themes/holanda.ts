@@ -37,16 +37,29 @@ export const holanda: Theme = {
   vehicle: 'cart',
   vehicleColors: ['#6a4a34', '#c9a24a'],
   forest: [
-    // Alameda: cada fileira da peça é de uma espécie só (`forestRows`), então o peso é o da fileira. O álamo domina
-    // (a linha de horizonte holandesa); salgueiro, carvalho e bétula quebram a monotonia e o amarelo-outono é raro.
-    { geo: 'poplar', weight: 0.42, colors: ['#3a7a4e', '#2f6e48', '#437f50'] },
-    { geo: 'poplar', weight: 0.14, colors: ['#5f8f52', '#6c9d5a'] },
-    { geo: 'willow', weight: 0.12, colors: ['#5f8a4a', '#6d9852'] },
-    { geo: 'oak', weight: 0.14, colors: ['#2f7a52', '#3a8454', '#2b6e4e'] },
-    { geo: 'puff', weight: 0.1, colors: ['#245a4a', '#2d6a50'] },
+    // Pôlder do século XVII (estudo da vegetação): a alameda é de amieiros desramados, como a de Middelharnis (Hobbema,
+    // 1689), e as valas têm salgueiros de talhadia alta (knotwilg). O álamo em coluna e o salgueiro-chorão só chegaram ao
+    // norte da Europa no século XVIII. Cada fileira da peça é de uma espécie só (`forestRows`): o peso é o da fileira.
+    { geo: 'alder', weight: 0.36, colors: ['#3a7a4e', '#2f6e48', '#437f50'] },
+    { geo: 'pollard', weight: 0.2, colors: ['#8fa878', '#9db386', '#839c6c'], near: 'agua' },
+    // Carvalho dos bosques e das quintas; olmo e tília (copa gorda e escura) das praças e dos canais; bétula das areias.
+    { geo: 'oak', weight: 0.16, colors: ['#2f7a52', '#3a8454', '#2b6e4e'] },
+    { geo: 'puff', weight: 0.2, colors: ['#245a4a', '#2d6a50', '#356f4c'] },
     { geo: 'birch', weight: 0.06, colors: ['#5f8f52', '#6c9d5a'] },
     { geo: 'puff', weight: 0.02, colors: ['#c9803a', '#b8553a'] },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'poplar', weight: 0.42, colors: ['#3a7a4e', '#2f6e48', '#437f50'] },
+      { geo: 'poplar', weight: 0.14, colors: ['#5f8f52', '#6c9d5a'] },
+      { geo: 'willow', weight: 0.12, colors: ['#5f8a4a', '#6d9852'] },
+      { geo: 'oak', weight: 0.14, colors: ['#2f7a52', '#3a8454', '#2b6e4e'] },
+      { geo: 'puff', weight: 0.1, colors: ['#245a4a', '#2d6a50'] },
+      { geo: 'birch', weight: 0.06, colors: ['#5f8f52', '#6c9d5a'] },
+      { geo: 'puff', weight: 0.02, colors: ['#c9803a', '#b8553a'] },
+    ],
+  },
   forestRows: true,
   trunk: '#5a4232',
   treesPerSector: [4, 7],
