@@ -1,0 +1,312 @@
+{
+  "browser": "158.0.8127.38",
+  "viewport": [
+    1280,
+    800
+  ],
+  "records": [
+    {
+      "name": "brasil-panorama",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=brasil",
+      "stats": {
+        "fps": 60,
+        "ms": 16.666666666666668,
+        "cpu": 5.88666666696469,
+        "calls": 95,
+        "triangles": 207832,
+        "chunks": 4,
+        "pools": 54,
+        "instances": 5566,
+        "groundTris": 72096,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 47,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 36,
+          "passages": 0,
+          "fauna": 10,
+          "faunaKinds": {
+            "rhea": 7,
+            "maned": 0,
+            "heron": 1,
+            "anteater": 2
+          },
+          "spinners": 3,
+          "birds": 10
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 201,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "brasil-perto",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=brasil&focus=0&zoom=6",
+      "stats": {
+        "fps": 59.99999999999997,
+        "ms": 16.666666666666675,
+        "cpu": 5.636666666467985,
+        "calls": 104,
+        "triangles": 317357,
+        "chunks": 4,
+        "pools": 54,
+        "instances": 5566,
+        "groundTris": 72096,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 47,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 36,
+          "passages": 0,
+          "fauna": 10,
+          "faunaKinds": {
+            "rhea": 7,
+            "maned": 0,
+            "heron": 1,
+            "anteater": 2
+          },
+          "spinners": 3,
+          "birds": 9
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 211,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "brasil-vila",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=brasil&focus=3&zoom=6",
+      "stats": {
+        "fps": 59.99999999999997,
+        "ms": 16.666666666666675,
+        "cpu": 5.030000000695387,
+        "calls": 106,
+        "triangles": 318009,
+        "chunks": 4,
+        "pools": 54,
+        "instances": 5566,
+        "groundTris": 72096,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 47,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 36,
+          "passages": 0,
+          "fauna": 10,
+          "faunaKinds": {
+            "rhea": 7,
+            "maned": 0,
+            "heron": 1,
+            "anteater": 2
+          },
+          "spinners": 3,
+          "birds": 10
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 208,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "egito-perto",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=egito&focus=0&zoom=6",
+      "stats": {
+        "fps": 60.00774293457214,
+        "ms": 16.664516129032275,
+        "cpu": 6.145161291043604,
+        "calls": 99,
+        "triangles": 288110,
+        "chunks": 4,
+        "pools": 50,
+        "instances": 6119,
+        "groundTris": 61990,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 45,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 45,
+          "passages": 0,
+          "fauna": 14,
+          "faunaKinds": {
+            "ox": 11,
+            "ibis": 1,
+            "scribe": 2
+          },
+          "spinners": 3,
+          "birds": 19
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 183,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "oriente",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=oriental",
+      "stats": {
+        "fps": 60.00774293457236,
+        "ms": 16.66451612903221,
+        "cpu": 6.087096773087978,
+        "calls": 100,
+        "triangles": 224962,
+        "chunks": 4,
+        "pools": 51,
+        "instances": 4560,
+        "groundTris": 72024,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 48,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 48,
+          "passages": 0,
+          "fauna": 10,
+          "faunaKinds": {
+            "deer": 0,
+            "buffalo": 10
+          },
+          "spinners": 3,
+          "birds": 17
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 184,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "brasil-webgl",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=brasil&webgl=",
+      "stats": {
+        "fps": 60.00774293457195,
+        "ms": 16.66451612903233,
+        "cpu": 6.8645161294168044,
+        "calls": 95,
+        "triangles": 207768,
+        "chunks": 4,
+        "pools": 54,
+        "instances": 5566,
+        "groundTris": 72096,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 47,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 36,
+          "passages": 0,
+          "fauna": 10,
+          "faunaKinds": {
+            "rhea": 7,
+            "maned": 0,
+            "heron": 1,
+            "anteater": 2
+          },
+          "spinners": 3,
+          "birds": 8
+        },
+        "eggSky": 0,
+        "backend": "webgl2",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 208,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    }
+  ]
+}
