@@ -23,7 +23,7 @@ import { DynRes } from './render/dynres';
 import { groundMap } from './render/groundMap';
 import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from './render/framePacing';
 import { readGpuInfo } from './render/gpu';
-import { autoStartTier, gpuName } from './render/gpuTier';
+import { autoStartTier, gpuName, tierForGpu } from './render/gpuTier';
 import { A as FOG } from './render/atmosphere';
 import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
@@ -104,7 +104,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -2240,6 +2240,12 @@ const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
 const autoStart: Quality = autoStartTier(gpu, coarsePointer);
 const LOWER: Record<Quality, Quality> = { cinema: 'ultra', ultra: 'high', high: 'medium', medium: 'low', low: 'low' };
 let autoLevel: Quality = autoStart;
+// Placa que aguenta o Ultra: a Alta (do Auto, que nunca escolhe o Ultra, ou escolhida à mão) desenha os pixels da tela (até 4K)
+// em vez de parar em 1440p e deixar o navegador ampliar; no Auto, se o quadro ficar lento, a resolução dinâmica cede.
+// `?nativa=1` força em qualquer placa e `?nativa=0` volta aos tetos de antes (densidade 1,25 e 1440p), para capturas antes e depois.
+const nativeRes = params.get('nativa') === '1' || (params.get('nativa') !== '0' && tierForGpu(gpu) === 'ultra');
+world.resBase = params.get('nativa') === '0';
+world.setNativeRes(nativeRes);
 /** Resolução dinâmica do Auto: cede antes de o nível descer. */
 const dynres = new DynRes();
 
@@ -3061,6 +3067,8 @@ function start(data: unknown) {
     P.sharpness.value = SHARP_BASE;
     P.crisp.value = 0;
   }
+  // `?lente=base` (ou `#lente=base`): a franja colorida da lente de antes (em fração da largura, sem teto), para capturas antes e depois.
+  if (params.get('lente') === 'base') P.lensBase.value = 1;
   // `?lajes=base` (ou `#lajes=base`): as casas vazias com a laje cheia de antes, em vez do contorno em repouso (antes e depois com o mesmo build).
   if (params.get('lajes') === 'base') world.slotsRest = false;
   // `?nevoa=base` (ou `#nevoa=base`): a névoa rasteira de antes, que cobria o mar e a ilha no amanhecer e no entardecer.
@@ -3363,6 +3371,11 @@ function start(data: unknown) {
   if (!egg) return null;
   world.playEgg(egg, world.rig.target.x, world.rig.target.z);
   return egg.name;
+};
+// Experimentos do pós (nitidez, lente, grão, traço): mexe nos uniformes de `P` sem recompilar, para comparar na mesma cena.
+(window as unknown as { __pos: (o: Partial<Record<'sharpness' | 'aberration' | 'grain' | 'ink' | 'crisp', number>>) => unknown }).__pos = (o) => {
+  for (const k of ['sharpness', 'aberration', 'grain', 'ink', 'crisp'] as const) if (typeof o?.[k] === 'number' && Number.isFinite(o[k])) P[k].value = o[k]!;
+  return { sharpness: P.sharpness.value, aberration: P.aberration.value, grain: P.grain.value, ink: P.ink.value, crisp: P.crisp.value };
 };
 // Experimentos de luz: `__luz` mexe por cima da hora (giro, elevação, luz direta, céu); `__luzPreset` troca o preset e,
 // com `ajuste`, os números dele (só nesta aba).
