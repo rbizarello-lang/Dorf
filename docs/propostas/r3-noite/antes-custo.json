@@ -1,0 +1,119 @@
+{
+  "browser": "158.0.8127.89",
+  "viewport": [
+    1280,
+    800
+  ],
+  "records": [
+    {
+      "name": "custo-chamonix",
+      "query": "theme=chamonix&stress=300&quality=high&seed=42&viva=1&timescale=0",
+      "stats": {
+        "fps": 60,
+        "ms": 16.666666666666668,
+        "cpu": 5.516666666697711,
+        "calls": 104,
+        "triangles": 1043126,
+        "chunks": 12,
+        "pools": 39,
+        "instances": 64016,
+        "groundTris": 384683,
+        "life": {
+          "boats": 19,
+          "vehicles": 8,
+          "folk": 120,
+          "villagers": 17,
+          "scout": 1,
+          "animals": 376,
+          "passages": 0,
+          "fauna": 21,
+          "faunaKinds": {
+            "duck": 21,
+            "fox": 0,
+            "deer": 0
+          },
+          "spinners": 9,
+          "birds": 17
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 14,
+        "tiles": 301,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 186,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "load": {
+        "logic": 79.89999999990687,
+        "bake": 1591.8000000002794,
+        "tiles": 301
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "custo-perto-chamonix",
+      "query": "theme=chamonix&stress=300&quality=high&seed=42&viva=1&timescale=0&zoom=9",
+      "stats": {
+        "fps": 59.99999999999997,
+        "ms": 16.666666666666675,
+        "cpu": 6.236666666638727,
+        "calls": 119,
+        "triangles": 1753815,
+        "chunks": 12,
+        "pools": 39,
+        "instances": 64016,
+        "groundTris": 384683,
+        "life": {
+          "boats": 19,
+          "vehicles": 8,
+          "folk": 120,
+          "villagers": 17,
+          "scout": 1,
+          "animals": 376,
+          "passages": 0,
+          "fauna": 21,
+          "faunaKinds": {
+            "duck": 21,
+            "fox": 0,
+            "deer": 0
+          },
+          "spinners": 9,
+          "birds": 19
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 15,
+        "tiles": 301,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 203,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "load": {
+        "logic": 65.5,
+        "bake": 1270.8000000002794,
+        "tiles": 301
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    }
+  ]
+}
