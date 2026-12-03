@@ -166,14 +166,16 @@ export const oriental: Theme = {
       name: 'Cerejeira milenar',
       note: 'Um bosque de oito peças floresce: uma cerejeira milenar brota no coração dele.',
       when: [{ kind: 'grupo', terrain: T.Forest, min: 8 }],
-      effect: [{ kind: 'kit', kit: 'cerejeira-milenar', scale: 1.25, color: '#f4a3c0' }, { kind: 'ceu', tint: '#f8c3d6', strength: 0.4, seconds: 14 }, { kind: 'som', sound: 'brilho' }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'cerejeira-milenar', scale: 1.7, size: 0.1, color: '#f4a3c0' }, { kind: 'ceu', tint: '#f8c3d6', strength: 0.4, seconds: 14 }, { kind: 'som', sound: 'brilho' }],
     },
     {
       id: 'grande-carpa',
       name: 'A Grande Carpa',
       note: 'Num lago do jardim, uma carpa dourada salta e promete boa sorte.',
       when: [{ kind: 'bordas', terrain: T.Grass, min: 4 }, { kind: 'sorte', chance: 0.18 }],
-      effect: [{ kind: 'kit', kit: 'lago-carpa', scale: 1.3 }, { kind: 'som', sound: 'brilho' }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'lago-carpa', scale: 2, size: 0.125 }, { kind: 'som', sound: 'brilho' }],
     },
     {
       id: 'agua-no-arrozal',
@@ -195,7 +197,7 @@ export const oriental: Theme = {
       // estica o faz de propósito; os cervos ficam na peça, andando em volta do santuário.
       when: [{ kind: 'grupo', terrain: T.Rail, min: 4 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'gato-da-sorte', scale: 1.35, color: '#f4eee2' }, { kind: 'bichos', animal: 'deer', n: 2, colors: ['#a8764a', '#9a6a44', '#b58656'] }, { kind: 'som', sound: 'sinos' }],
+      effect: [{ kind: 'kit', kit: 'gato-da-sorte', scale: 2.1, size: 0.055, color: '#f4eee2' }, { kind: 'bichos', animal: 'deer', n: 2, colors: ['#a8764a', '#9a6a44', '#b58656'] }, { kind: 'som', sound: 'sinos' }],
     },
     {
       id: 'noite-de-lanternas',

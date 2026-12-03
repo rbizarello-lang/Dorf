@@ -191,12 +191,12 @@ O Astra avaliou a `main` `41e21f6` e propôs dez aprimoramentos. O Roger aprovou
 | 10 | O que a jogada transformou: as bordas que encaixaram acendem por um instante, e as vizinhas que crescem com a Paisagem viva soltam um brilho | Claude | feito, PR da rodada 3 (`?realce=0` desliga) |
 | 8 | Cenas cotidianas: os moradores param para conversar na praça e na rua, uns com saco, outros com cesto na cabeça ou de mãos livres | Claude | feito, PR da rodada 3 |
 | 6 | Proporções: bicho com teto de altura perto das casas (a garça ia a 0,21, quase uma casa; agora 0,078) | Claude | feito, PR da rodada 3 |
-| 3 | Chão de longe mais calmo: o micro-relevo e o salpicado de cor somem onde um pixel cobre mais chão | Claude (era do Astra) | feito, PR da nitidez e dos itens 3, 4, 5 e 7 (`?detalhe=base` volta) |
-| 4 | Brilho da água pelo ângulo e pela distância: mar calmo de longe, o reflexo do sol numa faixa só | Claude (era do Astra) | feito, mesmo PR (`?mar=base` volta) |
-| 5 | Hierarquia da luz à noite (e a 4.1 acima): cada casa com a sua luz, sombra fria e focos quentes | Claude (era do Astra) | feito, mesmo PR (`?noite=base` volta) |
-| 7 | Acabamento da Holanda (`Theme.details`, vila e telhados na regra) | Claude (era do Astra) | feito, mesmo PR (`?chao=base` volta o chão); o `trimStyle` de tijolo não foi feito |
+| 3 | Chão de longe mais calmo: o micro-relevo e as cavidades somem pela distância e pelo tamanho no pixel | Astra | feito, PR #168 (na `main` em 03/12) |
+| 4 | Brilho da água pelo ângulo e pela distância: bancos de água calma no mar, brilho do sol menor de longe e rasante, ondulação do rio pela correnteza | Astra | feito, PR #167 |
+| 5 | Hierarquia da luz à noite (e a 4.1 acima): cada vidro com ocupação, força e tom próprios, sombra fria e focos quentes | Astra | feito, PR #170 |
+| 7 | Acabamento da Holanda (`Theme.details`, vila e telhados na regra) | Astra, com um acréscimo do Claude | feito, PR #169; o PR #165 soma o lavrador, o espantalho e os cestos da colheita dentro do campo de tulipas (`TULIP_SPOT`) e `?chao=base` para a Holanda. O `trimStyle` de tijolo não foi feito |
 
-Relatório e pranchas da parte do Claude em [visual-3](../visual-3/RELATORIO-CLAUDE.md). Em 02/12 o Roger passou ao Claude os quatro itens do Astra, que não tinham começado, junto com a avaliação da nitidez: [relatório e pranchas](../visual-3/RELATORIO.md). Falta conferir em GPU real.
+Relatório e pranchas da parte do Claude em [visual-3](../visual-3/RELATORIO-CLAUDE.md). Os itens 3, 4, 5 e 7 foram feitos duas vezes (pelo Astra, em GPU real, e pelo Claude no PR #165, por software); em 03/12 o Roger pediu a comparação e ficou o do Astra nos quatro, com o que o #165 soma: a nitidez e a gente no campo de tulipas. [Comparação item a item e pranchas](../visual-3/RELATORIO.md).
 
 ## Protótipo desta rodada: nitidez da Alta
 

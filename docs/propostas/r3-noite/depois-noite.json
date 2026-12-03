@@ -1,0 +1,308 @@
+{
+  "browser": "158.0.8127.89",
+  "viewport": [
+    1280,
+    800
+  ],
+  "records": [
+    {
+      "name": "chamonix-vila",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=night&quality=high&timescale=0.01&theme=chamonix&focus=3&zoom=7",
+      "stats": {
+        "fps": 60,
+        "ms": 16.666666666666668,
+        "cpu": 5.459999999947225,
+        "calls": 90,
+        "triangles": 225834,
+        "chunks": 4,
+        "pools": 36,
+        "instances": 6971,
+        "groundTris": 57157,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 46,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 56,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "fox": 0,
+            "deer": 0,
+            "duck": 0
+          },
+          "spinners": 3,
+          "birds": 15
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 187,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "egito-panorama",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=night&quality=high&timescale=0.01&theme=egito",
+      "stats": {
+        "fps": 59.99999999999997,
+        "ms": 16.666666666666675,
+        "cpu": 5.100000000046566,
+        "calls": 91,
+        "triangles": 195504,
+        "chunks": 4,
+        "pools": 50,
+        "instances": 6119,
+        "groundTris": 61990,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 45,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 45,
+          "passages": 0,
+          "fauna": 13,
+          "faunaKinds": {
+            "ox": 11,
+            "ibis": 0,
+            "scribe": 2
+          },
+          "spinners": 3,
+          "birds": 17
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 183,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "egito-vila",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=night&quality=high&timescale=0.01&theme=egito&focus=3&zoom=7",
+      "stats": {
+        "fps": 60.00774293457213,
+        "ms": 16.66451612903228,
+        "cpu": 5.796774193569417,
+        "calls": 102,
+        "triangles": 288514,
+        "chunks": 4,
+        "pools": 50,
+        "instances": 6119,
+        "groundTris": 61990,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 45,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 45,
+          "passages": 0,
+          "fauna": 13,
+          "faunaKinds": {
+            "ox": 11,
+            "ibis": 0,
+            "scribe": 2
+          },
+          "spinners": 3,
+          "birds": 17
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 185,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "holanda-noite",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=night&quality=high&timescale=0.01&theme=holanda",
+      "stats": {
+        "fps": 59.99999999999997,
+        "ms": 16.666666666666675,
+        "cpu": 5.223333333308498,
+        "calls": 87,
+        "triangles": 164317,
+        "chunks": 4,
+        "pools": 46,
+        "instances": 4394,
+        "groundTris": 51192,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 38,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 39,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "sheep": 0,
+            "horse": 0,
+            "duck": 0
+          },
+          "spinners": 14,
+          "birds": 18
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 185,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "inverno-noite",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=night&quality=high&timescale=0.01&theme=inverno",
+      "stats": {
+        "fps": 59.99999999999997,
+        "ms": 16.666666666666675,
+        "cpu": 5.253333333320915,
+        "calls": 88,
+        "triangles": 160149,
+        "chunks": 4,
+        "pools": 45,
+        "instances": 4642,
+        "groundTris": 59958,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 39,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 24,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "fox": 0,
+            "moose": 0
+          },
+          "spinners": 3,
+          "birds": 18
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 185,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    },
+    {
+      "name": "chamonix-webgl",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=night&quality=high&timescale=0.01&theme=chamonix&focus=3&zoom=7&webgl=",
+      "stats": {
+        "fps": 60.00774293457195,
+        "ms": 16.66451612903233,
+        "cpu": 6.925806451618912,
+        "calls": 90,
+        "triangles": 225854,
+        "chunks": 4,
+        "pools": 36,
+        "instances": 6971,
+        "groundTris": 57157,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 46,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 56,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "fox": 0,
+            "deer": 0,
+            "duck": 0
+          },
+          "spinners": 3,
+          "birds": 20
+        },
+        "eggSky": 0,
+        "backend": "webgl2",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 205,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "sampleFrames": 60,
+      "errors": []
+    }
+  ]
+}

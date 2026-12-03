@@ -25,6 +25,7 @@ import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from 
 import { readGpuInfo } from './render/gpu';
 import { autoStartTier, gpuName, tierForGpu } from './render/gpuTier';
 import { A as FOG } from './render/atmosphere';
+import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, setSeamOff, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
@@ -103,7 +104,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], nativa: ['0', '1'], lente: ['base'], mar: ['base'], detalhe: ['base'], noite: ['base'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -202,6 +203,15 @@ function vivaWanted(m: { id: string }): boolean {
   const v = store.get('viva');
   return v === '1' ? true : v === '0' ? false : vivaDefault(m);
 }
+// Maquete (opção de Aa, `retalhos.maquete`: só '1' liga, vem desligada): a ilha sobre a bancada, com o foco macro e a tinta (`MINI_DEFAULT`).
+// `?miniatura` (ou `#miniatura`) vence a opção: sem valor liga as mesmas três partes, `=base.foco.lente` só as da lista e `=0` desliga.
+const miniForce: readonly MiniPart[] | null = (() => {
+  const m = params.get('miniatura');
+  if (m === null || !(m === '0' || MINI_SETS.includes(m))) return null;
+  return m === '0' ? [] : m ? (m.split('.') as MiniPart[]) : MINI_DEFAULT;
+})();
+let maqueteOn = store.get('maquete') === '1';
+const miniParts = (): readonly MiniPart[] => miniForce ?? (maqueteOn ? MINI_DEFAULT : []);
 // `?levels=0` desliga o relevo (platôs): o tabuleiro sai plano, como antes (comparar capturas).
 world.levelsEnabled = params.get('levels') !== '0';
 {
@@ -334,6 +344,8 @@ function showA11y() {
       <p>Depois de cada jogada, a câmera desliza o mínimo para a peça e as casas vazias em volta dela ficarem à vista, sem mudar o zoom. Ela espera alguns segundos depois de você mexer na câmera.</p>
       <label><input type="checkbox" name="viva"${vivaWanted(mode) ? ' checked' : ''}> Paisagem viva</label>
       <p>As casas sobem, a mata adensa e o cultivo ganha celeiro conforme as bordas iguais se encaixam (na Terra contínua, também com as manchas grandes e fechadas). É só a aparência: os pontos não mudam. Vem ligada no Zen e na Terra contínua.</p>
+      <label><input type="checkbox" name="maquete"${maqueteOn ? ' checked' : ''}> Maquete</label>
+      <p>A ilha fica numa moldura de madeira sobre a bancada, com pincel, potes de tinta e uma joaninha; o foco vira o de uma lente de perto e as cores ficam mais cheias. É só a aparência. Vem desligada.</p>
       <label><input type="checkbox" name="questtrace"${a11y.questTrace ? ' checked' : ''}> Mostrar a missão no chão</label>
       <p>Ao escolher uma missão de grupo na lista, o chão desenha o contorno do grupo e pulsa as bordas que ainda dão para o vazio (o que falta para fechar).</p>
       <button type="button" class="secondary">Fechar</button>
@@ -355,6 +367,12 @@ function showA11y() {
     store.set('follow', followOn ? '1' : '0');
     store.set('viva', (form.querySelector('input[name="viva"]') as HTMLInputElement).checked ? '1' : '0');
     world.vivaOn = vivaWanted(mode);
+    const maquete = (form.querySelector('input[name="maquete"]') as HTMLInputElement).checked;
+    if (maquete !== maqueteOn) {
+      maqueteOn = maquete;
+      store.set('maquete', maquete ? '1' : '0');
+      world.setMiniatura(miniParts());
+    }
     applyA11y();
     const s = shownTheme();
     world.setTheme(s, game.board);
@@ -3055,18 +3073,19 @@ function start(data: unknown) {
   if (params.get('lajes') === 'base') world.slotsRest = false;
   // `?nevoa=base` (ou `#nevoa=base`): a névoa rasteira de antes, que cobria o mar e a ilha no amanhecer e no entardecer.
   if (params.get('nevoa') === 'base') FOG.mistBanks.value = 0;
-  // `?noite=base` (ou `#noite=base`): a noite de antes da rodada 3 (todas as janelas iguais, sem a gradação fria e quente), para capturas antes e depois.
-  if (params.get('noite') === 'base') {
-    U.nightVary.value = 0;
-    world.nightGrade = false;
-  }
-  // `?detalhe=base` (ou `#detalhe=base`): o detalhe miúdo do chão igual a qualquer distância, como antes da rodada 3 (antes e depois com o mesmo build).
-  if (params.get('detalhe') === 'base') U.groundCalm.value.set(0, 0);
-  // `?mar=base` (ou `#mar=base`): o mar sem a calma de longe da rodada 3 (ondas e brilho iguais a qualquer distância), para capturas antes e depois.
-  if (params.get('mar') === 'base') world.seaTune({ calm: 0, rough: 0.16 });
   // `?brilho=base` (ou `#brilho=base`): o brilho do sol no mar sem o teto pela variação da normal no pixel.
   if (params.get('brilho') === 'base') world.seaGlintCap = false;
   if (params.has('calcada')) U.pave.value = 1;
+  // Mundo em miniatura (docs/propostas/miniatura/): a opção "Maquete" de Aa ou `?miniatura` (`miniParts`, acima). `__mini()` devolve o centro
+  // e o raio da base e onde anda a joaninha (só os números do foco com a base desligada), e deixa mexer no foco sem recompilar.
+  if (miniParts().length) world.setMiniatura(miniParts());
+  (window as unknown as { __mini: (o?: { dead?: number; near?: number; span?: number; radius?: number }) => unknown }).__mini = (o) => {
+    if (o?.dead !== undefined) P.macroDead.value = o.dead;
+    if (o?.near !== undefined) P.macroNear.value = o.near;
+    if (o?.span !== undefined) P.macroSpan.value = o.span;
+    if (o?.radius !== undefined) P.macroRadius.value = o.radius;
+    return { ...world.miniInfo(), dead: P.macroDead.value, span: P.macroSpan.value, radius: P.macroRadius.value };
+  };
   (window as unknown as { __pools: () => unknown }).__pools = () => world.poolReport();
   (window as unknown as { __ground: () => unknown }).__ground = () => world.groundMemory();
   // Tempo de GPU por quadro e por passe (`?gpu` ou `?bench`): `__gpu()` devolve o acumulado desde a última chamada.
@@ -3353,14 +3372,6 @@ function start(data: unknown) {
   world.playEgg(egg, world.rig.target.x, world.rig.target.z);
   return egg.name;
 };
-// Chão calmo de longe (rodada 3 do visual, item 3): `relevo` = quanto do micro-relevo some no panorama, `cor` = quanto do salpicado de cor.
-(window as unknown as { __chao: (o?: { relevo?: number; cor?: number }) => unknown }).__chao = (o) => {
-  if (typeof o?.relevo === 'number' && Number.isFinite(o.relevo)) U.groundCalm.value.x = o.relevo;
-  if (typeof o?.cor === 'number' && Number.isFinite(o.cor)) U.groundCalm.value.y = o.cor;
-  return { relevo: U.groundCalm.value.x, cor: U.groundCalm.value.y };
-};
-// Mar calmo de longe e brilho do sol (rodada 3 do visual, item 4): mexe nos números sem recompilar.
-(window as unknown as { __mar: (o?: Parameters<typeof world.seaTune>[0]) => unknown }).__mar = (o) => world.seaTune(o);
 // Experimentos do pós (nitidez, lente, grão, traço): mexe nos uniformes de `P` sem recompilar, para comparar na mesma cena.
 (window as unknown as { __pos: (o: Partial<Record<'sharpness' | 'aberration' | 'grain' | 'ink' | 'crisp', number>>) => unknown }).__pos = (o) => {
   for (const k of ['sharpness', 'aberration', 'grain', 'ink', 'crisp'] as const) if (typeof o?.[k] === 'number' && Number.isFinite(o[k])) P[k].value = o[k]!;

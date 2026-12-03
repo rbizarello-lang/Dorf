@@ -60,6 +60,33 @@ for (const theme of THEMES) {
     }
   }
 }
+// A luz de cada vidro usa um par de triângulos do kit. Uma edição da casa não pode separar esse par e criar
+// duas intensidades na mesma janela. Confere as quatro eras, inclusive as geometrias que trocam durante a partida.
+let windows = 0;
+for (const theme of THEMES) {
+  lib.applyTheme(theme);
+  for (let era = 0; era < 4; era++) {
+    lib.setEra(era);
+    for (const [key, g] of lib.geos) {
+      if (!key.startsWith('wall:')) continue;
+      const pos = g.getAttribute('position'), glow = g.getAttribute('glow');
+      ok(!g.index, `${theme.id}/${key}, era ${era}: vidros precisam dos vértices próprios de cada plano`);
+      for (let i = 0; i + 5 < pos.count; i += 3) {
+        let glass = true;
+        for (let j = i; j < i + 6; j++) {
+          if (glow.getX(j) < 0.9 || pos.getY(j) < 0.025 || pos.getY(j) > 0.22) glass = false;
+        }
+        if (!glass) continue;
+        ok(i % 6 === 0, `${theme.id}/${key}, era ${era}: o vidro em ${i} cruza dois grupos de iluminação`);
+        windows++;
+        i += 3;
+      }
+    }
+  }
+}
+ok(windows > 0, 'a amostra precisa incluir vidros de casas');
+console.log(`Janelas: ${windows} planos nas quatro eras, pares de triângulos preservados.`);
+
 if (fails) {
   console.error(`${fails} falha(s) em ${kits} kits`);
   process.exit(1);

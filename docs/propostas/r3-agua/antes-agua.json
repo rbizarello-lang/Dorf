@@ -1,0 +1,298 @@
+{
+  "browser": "158.0.8127.38",
+  "viewport": [
+    1280,
+    800
+  ],
+  "records": [
+    {
+      "name": "inverno-panorama",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=inverno",
+      "stats": {
+        "fps": 59.98800239952003,
+        "ms": 16.67000000000002,
+        "cpu": 3.1533333332588276,
+        "calls": 87,
+        "triangles": 159185,
+        "chunks": 4,
+        "pools": 45,
+        "instances": 4642,
+        "groundTris": 59958,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 39,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 24,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "fox": 0,
+            "moose": 0
+          },
+          "spinners": 3,
+          "birds": 17
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 182,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "errors": []
+    },
+    {
+      "name": "inverno-perto",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=inverno&zoom=9&focus=4",
+      "stats": {
+        "fps": 59.99999999999997,
+        "ms": 16.666666666666675,
+        "cpu": 3.1400000002235173,
+        "calls": 91,
+        "triangles": 233461,
+        "chunks": 4,
+        "pools": 45,
+        "instances": 4642,
+        "groundTris": 59958,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 39,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 24,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "fox": 0,
+            "moose": 0
+          },
+          "spinners": 3,
+          "birds": 19
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 196,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "errors": []
+    },
+    {
+      "name": "inverno-rasante",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=inverno&zoom=20&pitch=0.4&yaw=1.2",
+      "stats": {
+        "fps": 60.01936108422072,
+        "ms": 16.661290322580644,
+        "cpu": 3.2032258059949643,
+        "calls": 86,
+        "triangles": 159175,
+        "chunks": 4,
+        "pools": 45,
+        "instances": 4642,
+        "groundTris": 59958,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 39,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 24,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "fox": 0,
+            "moose": 0
+          },
+          "spinners": 3,
+          "birds": 15
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 211,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "errors": []
+    },
+    {
+      "name": "holanda-dourada",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=golden&quality=high&timescale=0.01&theme=holanda",
+      "stats": {
+        "fps": 60.00774293457213,
+        "ms": 16.66451612903228,
+        "cpu": 3.629032258064516,
+        "calls": 87,
+        "triangles": 164325,
+        "chunks": 4,
+        "pools": 46,
+        "instances": 4394,
+        "groundTris": 51192,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 38,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 39,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "sheep": 0,
+            "horse": 0,
+            "duck": 0
+          },
+          "spinners": 14,
+          "birds": 20
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 210,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "errors": []
+    },
+    {
+      "name": "oriente-rio",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=oriental&focus=4&zoom=6",
+      "stats": {
+        "fps": 59.999999999999986,
+        "ms": 16.66666666666667,
+        "cpu": 3.6333333334575095,
+        "calls": 98,
+        "triangles": 243552,
+        "chunks": 4,
+        "pools": 51,
+        "instances": 4560,
+        "groundTris": 72024,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 48,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 48,
+          "passages": 0,
+          "fauna": 10,
+          "faunaKinds": {
+            "deer": 0,
+            "buffalo": 10
+          },
+          "spinners": 3,
+          "birds": 18
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 207,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "errors": []
+    },
+    {
+      "name": "inverno-webgl",
+      "query": "mode=zen&seed=11&auto=45&viva=1&time=day&quality=high&timescale=0.01&theme=inverno&webgl=",
+      "stats": {
+        "fps": 60,
+        "ms": 16.666666666666668,
+        "cpu": 5.383333333333334,
+        "calls": 87,
+        "triangles": 159189,
+        "chunks": 4,
+        "pools": 45,
+        "instances": 4642,
+        "groundTris": 59958,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 39,
+          "villagers": 32,
+          "scout": 1,
+          "animals": 24,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "fox": 0,
+            "moose": 0
+          },
+          "spinners": 3,
+          "birds": 18
+        },
+        "eggSky": 0,
+        "backend": "webgl2",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 192,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 0
+      },
+      "pending": {
+        "drops": 0,
+        "queue": 0
+      },
+      "errors": []
+    }
+  ]
+}
