@@ -1,10 +1,23 @@
 import { T } from '../core/tiles';
-import type { Theme } from './types';
+import type { HouseKind, Theme } from './types';
 
 // Holanda Dourada: o tema padrão e o modelo histórico dos demais (pôlderes, canais, moinhos e tulipas, século XVII).
 // T1 (rodada 3): terra ganha da água, plana e medida a régua. A Estrada é um dique (aterro gramado com caminho de tijolo),
 // o Bosque é alameda de álamos em fileira reta, as casas ganham empenas de sino e de pescoço, o canal é turvo e o barco é
 // o tjalk. Luz de Vermeer: sombras frias e realces âmbar. Chuva fina pelo clima tocável (sem pólen no ar).
+
+/** As casas de antes do estudo da arquitetura (`?arquitetura=base`, docs/propostas/arquitetura/). */
+const HOUSES_BEFORE: HouseKind[] = [
+    // Casas de empena: tijolo vermelho e alaranjado, creme e arenito; o preto-alcatroado fica nos celeiros (anexos).
+    // Telhados em famílias de terracota e ardósia quente; a ardósia se concentra nas casas de canal.
+    // A empena escalonada é a principal; a de pescoço e a de sino são as das ruas ricas do canal.
+    { weight: 0.3, body: 'tall', roof: 'stepgable', walls: ['#d8a888', '#e8dcc4', '#c66a44', '#a85a3c', '#9a4a32', '#f1e6d2', '#e2c9a8'], roofs: ['#a94f34', '#b65b3d', '#87422f', '#74402f', '#9c6548'], trim: '#f1e6d2', chimney: true },
+    { weight: 0.2, body: 'tall', roof: 'neck', walls: ['#e8dcc4', '#d8a888', '#c66a44', '#e2c9a8', '#a85a3c', '#f1e6d2'], roofs: ['#6b6560', '#585755', '#8e4935', '#a45438'], trim: '#f1e6d2', chimney: true },
+    { weight: 0.14, body: 'tall', roof: 'bell', walls: ['#c66a44', '#b8643e', '#d8a888', '#a85a3c', '#e2c9a8', '#9a4a32'], roofs: ['#675e56', '#7b4434', '#a2563b', '#594f49'], trim: '#e4d8bc', chimney: true },
+    { weight: 0.28, body: 'cottage', roof: 'gable', walls: ['#f1e6d2', '#e8dcc4', '#d99a74', '#c66a44', '#b0563a', '#fbf3e6'], roofs: ['#aa5338', '#995036', '#bd704b', '#85432f'], trim: '#f1e6d2', chimney: true },
+    { weight: 0.1, body: 'tall', roof: 'steep', walls: ['#d8a888', '#e8dcc4', '#c66a44', '#a85a3c', '#9a4a32', '#f1e6d2', '#e2c9a8'], roofs: ['#a94f34', '#b65b3d', '#87422f', '#74402f', '#9c6548'], trim: '#f1e6d2', chimney: true, minor: true },
+    { weight: 0.08, body: 'annex', roof: 'gable', walls: ['#2f2a28', '#3e3530', '#4a3a30', '#e8dcc4', '#c66a44'], roofs: ['#975037', '#7e4130', '#685b4f'], trim: '#f1e6d2', chimney: true, minor: true },
+];
 
 export const holanda: Theme = {
   id: 'holanda',
@@ -51,16 +64,18 @@ export const holanda: Theme = {
   trunk: '#5a4232',
   treesPerSector: [4, 7],
   houses: [
-    // Casas de empena: tijolo vermelho e alaranjado, creme e arenito; o preto-alcatroado fica nos celeiros (anexos).
+    // Casas de canal de tijolo (`tijolo`: cordões de arenito, janela de cruzeta, porta verde-escura), com uma fachada de
+    // arenito de vez em quando; a casa baixa do campo é caiada ou de tijolo; o celeiro (anexo) é de tábua preta ou verde, do Zaan.
     // Telhados em famílias de terracota e ardósia quente; a ardósia se concentra nas casas de canal.
     // A empena escalonada é a principal; a de pescoço e a de sino são as das ruas ricas do canal.
-    { weight: 0.3, body: 'tall', roof: 'stepgable', walls: ['#d8a888', '#e8dcc4', '#c66a44', '#a85a3c', '#9a4a32', '#f1e6d2', '#e2c9a8'], roofs: ['#a94f34', '#b65b3d', '#87422f', '#74402f', '#9c6548'], trim: '#f1e6d2', chimney: true },
-    { weight: 0.2, body: 'tall', roof: 'neck', walls: ['#e8dcc4', '#d8a888', '#c66a44', '#e2c9a8', '#a85a3c', '#f1e6d2'], roofs: ['#6b6560', '#585755', '#8e4935', '#a45438'], trim: '#f1e6d2', chimney: true },
-    { weight: 0.14, body: 'tall', roof: 'bell', walls: ['#c66a44', '#b8643e', '#d8a888', '#a85a3c', '#e2c9a8', '#9a4a32'], roofs: ['#675e56', '#7b4434', '#a2563b', '#594f49'], trim: '#e4d8bc', chimney: true },
-    { weight: 0.28, body: 'cottage', roof: 'gable', walls: ['#f1e6d2', '#e8dcc4', '#d99a74', '#c66a44', '#b0563a', '#fbf3e6'], roofs: ['#aa5338', '#995036', '#bd704b', '#85432f'], trim: '#f1e6d2', chimney: true },
-    { weight: 0.1, body: 'tall', roof: 'steep', walls: ['#d8a888', '#e8dcc4', '#c66a44', '#a85a3c', '#9a4a32', '#f1e6d2', '#e2c9a8'], roofs: ['#a94f34', '#b65b3d', '#87422f', '#74402f', '#9c6548'], trim: '#f1e6d2', chimney: true, minor: true },
-    { weight: 0.08, body: 'annex', roof: 'gable', walls: ['#2f2a28', '#3e3530', '#4a3a30', '#e8dcc4', '#c66a44'], roofs: ['#975037', '#7e4130', '#685b4f'], trim: '#f1e6d2', chimney: true, minor: true },
+    { weight: 0.3, body: 'tall', roof: 'stepgable', walls: ['#a85a3c', '#9a4a32', '#b8643e', '#8e4630', '#c66a44', '#7e4034', '#e2c9a8'], roofs: ['#a94f34', '#b65b3d', '#87422f', '#74402f', '#9c6548'], trim: '#f1e6d2', trimStyle: 'tijolo', door: '#263a2e', chimney: true },
+    { weight: 0.2, body: 'tall', roof: 'neck', walls: ['#a85a3c', '#9a4a32', '#8e4630', '#b8643e', '#7e4034', '#e8dcc4'], roofs: ['#6b6560', '#585755', '#8e4935', '#a45438'], trim: '#f1e6d2', trimStyle: 'tijolo', door: '#263a2e', chimney: true },
+    { weight: 0.14, body: 'tall', roof: 'bell', walls: ['#c66a44', '#b8643e', '#a85a3c', '#9a4a32', '#8e4630', '#e2c9a8'], roofs: ['#675e56', '#7b4434', '#a2563b', '#594f49'], trim: '#e4d8bc', trimStyle: 'tijolo', door: '#263a2e', chimney: true },
+    { weight: 0.28, body: 'cottage', roof: 'gable', walls: ['#f1e6d2', '#e8dcc4', '#d99a74', '#c66a44', '#b0563a', '#fbf3e6'], roofs: ['#aa5338', '#995036', '#bd704b', '#85432f'], trim: '#f1e6d2', trimStyle: 'tijolo', chimney: true },
+    { weight: 0.1, body: 'tall', roof: 'steep', walls: ['#a85a3c', '#9a4a32', '#b8643e', '#8e4630', '#c66a44', '#7e4034', '#e2c9a8'], roofs: ['#a94f34', '#b65b3d', '#87422f', '#74402f', '#9c6548'], trim: '#f1e6d2', trimStyle: 'tijolo', door: '#263a2e', chimney: true, minor: true },
+    { weight: 0.08, body: 'annex', roof: 'gable', walls: ['#2f2a28', '#3e3530', '#4a3a30', '#3f5a44', '#35503e'], roofs: ['#975037', '#7e4130', '#685b4f'], trim: '#f1e6d2', trimStyle: 'tabuado', chimney: true, minor: true },
   ],
+  archBefore: { houses: HOUSES_BEFORE },
   landmark: 'windmill',
   landmarkChance: 0.2,
   landmarkColors: ['#e6dac0', '#4a3a30', '#5a4030'],

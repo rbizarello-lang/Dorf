@@ -60,7 +60,7 @@ export type RoofStyle =
   | 'awning' // laje com toldo de cana listrado sobre o terraço (use com `terrace`)
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
-export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi';
+export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo';
 
 export interface HouseKind {
   weight: number;
@@ -677,6 +677,11 @@ export interface Theme {
   blessingNames?: Partial<Record<BlessingId, string>>;
   /** `false` = as casas não mudam com a era (módulos pré-fabricados não começam como taipa e palha). */
   eraHouses?: false;
+  /**
+   * A arquitetura do tema de antes do estudo de dezembro de 2026 (docs/propostas/arquitetura/): o que `?arquitetura=base`
+   * põe de volta, para capturas antes e depois com o mesmo build. Só os campos que o estudo mudou.
+   */
+  archBefore?: Partial<Pick<Theme, 'houses' | 'mill'>>;
   /** Remate do Centro da vila na última era (padrão: 'spire'). */
   center?: CenterCrown;
   /** Maravilha da última era: nome, forma, cores [principal, telhado, detalhe] e andares (pagode). */

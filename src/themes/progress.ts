@@ -18,7 +18,7 @@ const ADOBE = '#e6d6b6';
  * enxaimel (e a machiya); o casario caiado, o adobe pintado e a casa de tábuas sobem para o sobrado largo de dois.
  * Antes, todo tema sem `caiado` virava a mesma torre de enxaimel.
  */
-const RISE: Record<TrimStyle, BodyStyle> = { enxaimel: 'tall', koshi: 'tall', caiado: 'sobrado', faixa: 'sobrado', tabuado: 'sobrado' };
+const RISE: Record<TrimStyle, BodyStyle> = { enxaimel: 'tall', koshi: 'tall', tijolo: 'tall', caiado: 'sobrado', faixa: 'sobrado', tabuado: 'sobrado' };
 
 /** O acabamento do tema: o da primeira casa que tem `trim` (o tema sem nenhum fica no enxaimel). */
 const themeTrim = (theme: Theme): TrimStyle => theme.houses.find((k) => k.trim)?.trimStyle ?? 'enxaimel';

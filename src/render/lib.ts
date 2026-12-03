@@ -279,7 +279,7 @@ const doorColor = (k: HouseKind): Col => k.door ?? (k.trim ? new THREE.Color(k.t
 // para não brigar na profundidade: enxaimel 0,002, moldura 0,0025, vidro e porta 0,0035.
 const Z_BEAM = 0.002, Z_FRAME = 0.0025, Z_GLASS = 0.0035;
 
-function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number, bright = 1, trim?: Col, door: Col = DOOR): Part[] {
+function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number, bright = 1, trim?: Col, door: Col = DOOR, cross = false): Part[] {
   const parts: Part[] = [];
   const M = 0.005; // largura da moldura além do vidro
   // Moldura só onde o tema tem `trim` (poupa 2 triângulos por janela nos outros).
@@ -295,6 +295,11 @@ function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number,
     if (trim) parts.push(frame(pane(gw + 2 * M, gh + 2 * M, fx, y - M, fz2, rot)));
     const [gx, gz] = at(Z_GLASS);
     parts.push({ geo: pane(gw, gh, gx, y, gz, rot), color: win, glow: bright });
+    // Janela de cruzeta (fachada de tijolo): montante e travessa na cor da moldura, só na frente e nos fundos.
+    if (cross && trim && face === 'z') {
+      const cz = z + sgn * (Z_GLASS + 0.0008), bar = 0.0036;
+      parts.push(frame(pane(bar, gh, x, y, cz, rot)), frame(pane(gw, bar, x, y + gh * 0.6, cz, rot)));
+    }
   };
   const fz = d / 2, bz = -d / 2;
   const sx = w / 2;
@@ -367,6 +372,7 @@ function trimParts(k: HouseKind, w: number, h: number, d: number): Part[] {
     case 'faixa': return faixaTrim(k.body, trim, w, h, d);
     case 'tabuado': return tabuadoTrim(k.body, trim, w, h, d);
     case 'koshi': return trimFor(k.body, trim, w, h, d, false).concat(koshiSlats(k.body, trim, w, d));
+    case 'tijolo': return tijoloTrim(k.body, trim, w, h, d);
     default: return trimFor(k.body, trim, w, h, d);
   }
 }
@@ -423,6 +429,21 @@ function tabuadoTrim(style: BodyStyle, trim: Col, w: number, h: number, d: numbe
   return parts;
 }
 
+/**
+ * Fachada de tijolo (`tijolo`, a casa de canal holandesa do século XVII): parede lisa, sem madeira aparente, com cordões
+ * claros de arenito entre os andares e sob a empena, e o degrau de pedra à porta. As janelas de cruzeta vêm de `windowsFor`.
+ * O enxaimel de escoras é da casa alemã; em Amsterdã a fachada de madeira já tinha dado lugar ao tijolo
+ * (docs/propostas/arquitetura/ESTUDO.md). Sai com menos triângulos que o enxaimel.
+ */
+function tijoloTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number): Part[] {
+  if (style === 'round') return [{ geo: cyl(w / 2 + 0.003, w / 2 + 0.003, 0.006, 12, 0, h - 0.012), color: trim }];
+  // Os cordões passam entre as molduras das janelas de cada andar (ver as alturas em `windowsFor`).
+  const ys = style === 'tall' ? [0.078, 0.139] : floorLines(style, h);
+  const parts: Part[] = [...ys, h - 0.006].map((y) => ({ geo: box(w + 2 * Z_BEAM, 0.0045, d + 2 * Z_BEAM, 0, y), color: trim }));
+  parts.push({ geo: box(0.056, 0.007, 0.016, 0, 0, d / 2 + 0.008), color: '#b9b2a4' });
+  return parts;
+}
+
 /** Treliça de ripas verticais (`koshi`) no térreo da frente da machiya, por cima das janelas de baixo. */
 function koshiSlats(style: BodyStyle, trim: Col, w: number, d: number): Part[] {
   if (style === 'round') return [];
@@ -474,7 +495,7 @@ function wallGeometry(k: HouseKind, win: Col) {
   const body = k.body === 'round' ? cyl(w / 2, w / 2, h, 12) : box(w, h, d);
   // Duas faixas de valor: base de pedra 35% mais escura (30% da altura) e reboco em cima.
   const base = (hh: number) => ({ ys: [hh * 0.3], f: [0.65, 1] });
-  const parts: Part[] = [{ geo: body, color: k.tone ?? '#ffffff', tint: 1, bands: base(h) }, ...windowsFor(k.body, win, w, h, d, k.bright, k.trim, doorColor(k))];
+  const parts: Part[] = [{ geo: body, color: k.tone ?? '#ffffff', tint: 1, bands: base(h) }, ...windowsFor(k.body, win, w, h, d, k.bright, k.trim, doorColor(k), k.trimStyle === 'tijolo')];
   if (k.trim) parts.push(...trimParts(k, w, h, d));
   if (k.body === 'terrace') parts.push(...terraceWallParts(win, doorColor(k), k.bright));
   if (k.body === 'annex') {

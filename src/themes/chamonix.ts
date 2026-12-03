@@ -1,6 +1,13 @@
-import type { Theme } from './types';
+import type { HouseKind, Theme } from './types';
 
 // O fundo do vale fica verde no verão. A neve pertence aos cumes, acima da faixa de abetos.
+/** As casas de antes do estudo da arquitetura (`?arquitetura=base`, docs/propostas/arquitetura/). */
+const HOUSES_BEFORE: HouseKind[] = [
+    { weight: 0.51, body: 'cottage', roof: 'gable', walls: ['#65452f', '#78533b', '#87634a', '#5d4032'], roofs: ['#3c4855', '#4d5964', '#485560'], trim: '#53392b', door: '#455e41', chimney: true, scale: 1.08 },
+    { weight: 0.32, body: 'sobrado', roof: 'hip', walls: ['#ded6bf', '#e5dcc8', '#d6c8b1', '#ddd0bf'], roofs: ['#424b55', '#56616a', '#505660'], trim: '#6c685a', door: '#694638', chimney: true, scale: 1.13 },
+    { weight: 0.17, body: 'annex', roof: 'gable', walls: ['#785d48', '#927b60', '#a09078'], roofs: ['#455360', '#50565d', '#614a40'], trim: '#543d2e', minor: true },
+];
+
 export const chamonix: Theme = {
   id: 'chamonix',
   name: 'Chamonix',
@@ -40,14 +47,15 @@ export const chamonix: Theme = {
   treesPerSector: [6, 9],
   houses: [
     { weight: 0.51, body: 'cottage', roof: 'gable', walls: ['#65452f', '#78533b', '#87634a', '#5d4032'], roofs: ['#3c4855', '#4d5964', '#485560'], trim: '#53392b', door: '#455e41', chimney: true, scale: 1.08 },
-    { weight: 0.32, body: 'sobrado', roof: 'hip', walls: ['#ded6bf', '#e5dcc8', '#d6c8b1', '#ddd0bf'], roofs: ['#424b55', '#56616a', '#505660'], trim: '#6c685a', door: '#694638', chimney: true, scale: 1.13 },
+    { weight: 0.32, body: 'sobrado', roof: 'hip', walls: ['#ded6bf', '#e5dcc8', '#d6c8b1', '#ddd0bf'], roofs: ['#424b55', '#56616a', '#505660'], trim: '#6c685a', trimStyle: 'caiado', door: '#694638', chimney: true, scale: 1.13 },
     { weight: 0.17, body: 'annex', roof: 'gable', walls: ['#785d48', '#927b60', '#a09078'], roofs: ['#455360', '#50565d', '#614a40'], trim: '#543d2e', minor: true },
   ],
+  archBefore: { houses: HOUSES_BEFORE, mill: 'granary' },
   landmark: 'church',
   landmarkChance: 0.12,
   landmarkColors: ['#e0dac8', '#535d68', '#ad946e'],
   window: '#ffd59b',
-  mill: 'granary',
+  mill: 'stilt',
   bridge: { style: 'stone', colors: ['#9b9e98', '#c0bfb3'] },
   // As hastes baixas e os tons do capim maduro representam as parcelas de feno.
   crops: [
