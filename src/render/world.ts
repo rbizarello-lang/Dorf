@@ -91,11 +91,19 @@ const DETAIL: Record<Quality, number> = { cinema: 1.6, ultra: 1.35, high: 1, med
 const TIER_CAP: Record<Quality, number> = { cinema: 3, ultra: 3, high: 3, medium: 2, low: 1 };
 /**
  * Detalhes vivos: os enfeites parados vão numa malha por bloco de `PROP_REGION` × `PROP_REGION` casas (não pelo super-bloco dos
- * lotes, que é o mapa quase todo): de perto a câmera só desenha os blocos à vista. Com 8 um mapa de 300 peças abria 8 malhas
- * (+7 draw calls com tudo à vista); com 12 são 4 ou 5.
+ * lotes, que é o mapa quase todo): de perto a câmera só desenha os blocos à vista e os perto dela (`cullProps`). Com 12 um bloco
+ * que entrava no quadro por um canto, lá no fundo, mandava à GPU todos os enfeites dele; com 6 o corte por distância acerta o
+ * que de fato está longe (Holanda de perto, 300 peças: -75 mil triângulos), ao custo de um draw call a mais com a câmera baixa.
+ * Do zoom aberto a malha toda some, então os blocos a mais não pesam no panorama.
  */
-const PROP_REGION = 12;
+const PROP_REGION = 6;
 const propRegion = (q: number, r: number) => `${Math.floor(q / PROP_REGION)},${Math.floor(r / PROP_REGION)}`;
+/**
+ * Detalhes vivos: a camada de enfeites de um bloco some quando o ponto dela mais perto da câmera fica além de `PROP_FAR` vezes o
+ * alcance da malha toda (o da troca das árvores pela versão leve, em distância real), com `PROP_FAR_HYST` de folga.
+ */
+const PROP_FAR = 1;
+const PROP_FAR_HYST = 0.6;
 /** Detalhes vivos: até que distância da câmera os enfeites parados fazem sombra (vezes o alcance do nível). */
 const PROP_SHADE_DIST = 8.5;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
@@ -2834,7 +2842,8 @@ export class World {
 
   /**
    * Detalhes vivos: os enfeites parados (`prop:<kit>` e o espantalho) não vão para um lote por kit, e sim para uma malha só por
-   * bloco de 12×12 casas (`PropLayer`, `propRegion`): o tema tem mais de 20 tipos e cada lote era um draw call. Some de longe (`propsNear`).
+   * bloco de 6×6 casas (`PropLayer`, `propRegion`): o tema tem mais de 20 tipos e cada lote era um draw call. Some de longe (`propsNear`)
+   * e, bloco a bloco, quando fica longe da câmera (`cullProps`).
    */
   private propLayers = new Map<string, PropLayer>();
   private isProp(key: string) {
@@ -2867,6 +2876,21 @@ export class World {
     if (on === this.propsNear) return;
     this.propsNear = on;
     for (const layer of this.propLayers.values()) layer.mesh.visible = on;
+  }
+  /**
+   * Com a câmera baixa, de perto, o fundo da tela fica longe: a camada de um bloco inteiro entrava no quadro por um canto e
+   * mandava à GPU os triângulos de todos os enfeites dele, que lá atrás têm poucos pixels. Cada camada some quando
+   * o ponto dela mais perto da câmera fica além do mesmo alcance em que a malha toda some no zoom aberto (`edge`, em distância
+   * real da câmera), com folga para não piscar. Só esconde: nada é refeito.
+   */
+  private cullProps(edge: number) {
+    if (!this.propsNear) return;
+    const eye = this.camera.position;
+    for (const layer of this.propLayers.values()) {
+      if (layer.bounds.isEmpty()) continue;
+      const d = layer.bounds.distanceToPoint(eye);
+      layer.mesh.visible = d < edge + (layer.mesh.visible ? PROP_FAR_HYST : -PROP_FAR_HYST);
+    }
   }
   /**
    * A sombra dos enfeites só com a câmera bem perto: são miúdos, e a sombra de cada um vira menos de um pixel do mapa de sombra
@@ -3386,7 +3410,7 @@ export class World {
     const eggs = this.eggKits.get(p.key);
     const lvs = this.levelsFor(p.q, p.r, p.rot, p.def);
     const hillSig = this.hillSig(p.def, p);
-    const sig = `${p.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${p.eraMark ?? ''}|${p.site ?? ''}|${p.wonder ? 'w' : ''}|${eggs?.map((e) => (e.kit ? `${e.kit}${e.trail ?? ''}` : `${e.life?.animal}${e.life?.n}`)).join('+') ?? ''}|${levelSig(lvs)}|${hillSig}|${this.vivaSig(p.def, p)}`;
+    const sig = `${p.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${p.eraMark ?? ''}|${p.site ?? ''}|${p.wonder ? 'w' : ''}|${eggs?.map((e) => (e.kit ? `${e.kit}${e.trail ?? ''}` : e.boat ? 'barco' : `${e.life?.animal}${e.life?.n}`)).join('+') ?? ''}|${levelSig(lvs)}|${hillSig}|${this.vivaSig(p.def, p)}`;
     let live: LiveTile;
     const ly = this.heightOf(p.q, p.r);
     let y0 = ly + 1.2;
@@ -3549,12 +3573,13 @@ export class World {
       for (const h of tr.add({ q: p.q, r: p.r, index: p.index, edges: p.edges, seed: p.def.seed })) {
         this.eggAt.set(h.egg.id, p.key);
         for (const x of h.egg.effect) {
-          if (x.kind !== 'kit' && x.kind !== 'bichos' && x.kind !== 'rastro') continue;
+          if (x.kind !== 'kit' && x.kind !== 'bichos' && x.kind !== 'rastro' && x.kind !== 'barco') continue;
           const kits = this.eggKits.get(p.key) ?? [];
           kits.push(
             x.kind === 'kit' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, where: x.where, size: x.size }
               : x.kind === 'rastro' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, trail: x.n }
-                : { id: h.egg.id, life: { animal: x.animal, n: x.n ?? 2, colors: x.colors, time: x.time } },
+                : x.kind === 'barco' ? { id: h.egg.id, boat: true }
+                  : { id: h.egg.id, life: { animal: x.animal, n: x.n ?? 2, colors: x.colors, time: x.time } },
           );
           this.eggKits.set(p.key, kits);
         }
@@ -3592,6 +3617,13 @@ export class World {
           this.burst(x, z, 'sparkle', 46, 0.08);
         }
         else if (f.event === 'revoada') this.life.flush(x, z, false, 16);
+        else if (f.event === 'cheia') {
+          // A cheia: a onda do pouso passa e, 1,2 s depois, outra corre pelo chão a partir da peça, com brilhos na água
+          // (a mesma fila de ondas atrasadas da comporta) e um bando que levanta voo da margem.
+          this.sluiceFx.push({ x, z, t: 1.2 });
+          this.burst(x, z, 'sparkle', 24, 0.04);
+          this.life.flush(x, z, false, 6);
+        }
         else if (f.event === 'maria-fumaca') {
           // Atravessa a peça pelos trilhos: de uma borda de trilho à outra (ou ao longo de uma qualquer, sem a peça).
           const rail = tile ? [0, 1, 2, 3, 4, 5].filter((i) => tile.edges[i] === T.Rail) : [];
@@ -4157,9 +4189,12 @@ export class World {
         return slot?.chunk.freightWater(slot.start, slot.count, true);
       }, (x, z) => this.fl(x, z));
     }
+    // Encaixe perfeito (R11): o brilho e o anel crescem com as vizinhas (2 = o de sempre); com as 6, o bando de pássaros.
     if (res.perfect) {
-      this.burst(x, z, 'sparkle', 26);
-      this.halo(x, z);
+      const n = Math.max(2, Math.min(6, res.neighbors));
+      this.burst(x, z, 'sparkle', 14 + 6 * n);
+      this.halo(x, z, 1 + 0.15 * (n - 2));
+      if (n === 6 && !this.reducedMotion) this.flushBirds(x, z);
     }
     if (res.placed.eraMark !== undefined) {
       this.burst(x, z, 'sparkle', 30, 0.3);
@@ -5015,6 +5050,7 @@ export class World {
 
     // Enfeites parados: somem junto com a troca das árvores pela versão leve.
     this.setPropsNear(this.rig.dist < treeEdge + (this.propsNear ? 0.4 : -0.4));
+    this.cullProps(treeEdge * (this.rig.eye / this.rig.dist) * PROP_FAR);
     this.setPropsShade(this.rig.dist < PROP_SHADE_DIST * reach + (this.propsShade ? 0.4 : -0.4));
     // Aldeões só de perto, com o mesmo limiar da metade fina das plantas.
     this.life.folkNear = this.rig.dist < 13 * reach;
