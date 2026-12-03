@@ -38,7 +38,7 @@ A cada 5 missões cumpridas, as novas pedem 1 a mais (no grupo e nas de contagem
 
 Na primeira partida, três jogadas guiadas mostram onde encaixar (um anel no mapa), como girar e onde ler os pontos; dá para pular a qualquer momento. Na primeira vez que um modo abre, um cartão de três linhas diz o que ele muda. Nas primeiras partidas, um cartão curto explica cada coisa na primeira vez que ela acontece (encaixe perfeito, missão, interação, sítio, era, maravilha). Sai no máximo uma dica a cada três jogadas, e a que fala da pilha, das missões ou da era aparece ao lado do cartão dela. A ajuda (`?`) tem abas por assunto, a aba "Dicas" com as que já apareceram, para reler, e um botão para rever as dicas no jogo. No placar, a linha da era diz só a era; o modo e a estação aparecem ao passar o mouse nela.
 
-O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Repetir a semente" joga a mesma sequência de peças de novo. A linha do recorde no placar só aparece quando já existe um recorde de outra partida, e passa a dizer "novo recorde · antes N" quando a partida o supera. "Ver a paisagem" fecha o placar final, e o botão "Placar final" o reabre.
+O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Repetir a semente" joga a mesma sequência de peças de novo. A linha do recorde no placar só aparece quando já existe um recorde de outra partida, e passa a dizer "novo recorde · antes N" quando a partida o supera. "Ver a paisagem" fecha o placar final, e o botão "Placar final" o reabre. O placar final também diz quanto a IA do jogo (a mesma do `?demo`) fez com as mesmas peças, para separar a sorte da semente do que foi jogado (menos no Zen e no Entrepostos).
 
 **Estações:** a cada 20 jogadas a paisagem muda — primavera, verão, outono e inverno — e uma interação passa a valer +3: colmeias, moinho, serraria e pasto, nessa ordem. No inverno a neve pousa nas faces de cima e a beira dos rios congela. O Inverno Nórdico fica no inverno, o Terraços do Oriente na primavera e o Egito do Nilo no verão. No Desafio do dia a pontuação da estação gira igual para todos; esses dois temas continuam com a paisagem da estação deles. À noite, as construções têm fogueira e, em alguns temas, a estrada ganha lanternas. O botão de hora também tem a aurora, com sol baixo e rosado.
 
@@ -89,7 +89,7 @@ O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Re
 | Entrega direta | Grãos, +4 peças | Madeira, +6 peças | Ferragens, +8 peças |
 | Madeira para a Feira | +10 peças se a Serraria se ligar antes ou no mesmo turno. Se a Feira se ligar antes, espera pela Serraria e recebe +4 peças | Madeira, +6 peças | Ferragens, +8 peças |
 
-A terceira entrega encerra a viagem e cada peça restante vale 20 pontos. A viagem também acaba se a pilha esvaziar. Cada carta e frete têm recorde próprio por tema.
+A terceira entrega encerra a viagem e cada peça restante vale 30 pontos. A viagem também acaba se a pilha esvaziar. Cada carta e frete têm recorde próprio por tema.
 
 **Encostas (em todos os modos e temas):** o chão de cada peça tem um morro suave ou uma serra baixa, e as casas, as árvores e as plantações acompanham a subida. É só aparência: não muda pontos, peças nem partidas salvas. Dá para voltar ao desenho de antes com `?encostas=0` (na prévia publicada, `#encostas=0`).
 
@@ -118,7 +118,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Amanhecer, dia, hora dourada, entardecer e noite | `L` ou botão ☀ | botão ☀ |
 | Clima passageiro: chuva, neve e sol por 30 s, um depois do outro | botão Clima, ou clique no céu (fora do chão) | botão Clima (no ⋯), ou toque no céu |
 | Som: música e efeitos, só efeitos, mudo | botão Som (cada clique alterna) | botão ♫ |
-| Onde encaixa: as 3 melhores casas da peça, com os pontos e o giro; a câmera desliza o mínimo para as três ficarem à vista, e a que sair da janela depois vira uma seta na borda (clicar leva até ela) | `O` ou botão "Onde encaixa" (a ajuda já usa `H` e `?`); some ao girar ou colocar | botão no menu ⋯ |
+| Onde encaixa: as 3 melhores casas da peça, com os pontos, as peças que a jogada devolve e o giro; a câmera desliza o mínimo para as três ficarem à vista, e a que sair da janela depois vira uma seta na borda (clicar leva até ela) | `O` ou botão "Onde encaixa" (a ajuda já usa `H` e `?`); some ao girar ou colocar | botão no menu ⋯ |
 | Minimapa | `M` abre ou fecha; clique leva a câmera | o mesmo; começa fechado (também no computador, com a interface mínima) |
 | Almanaque | `I`, ou o botão "Almanaque" da ajuda | menu ⋯ |
 | Missões | cartão no canto com a missão mais perto de terminar ("Mata 5/7") e quantas mais há: abre a lista; clicar numa missão leva a câmera até ela. O estandarte no mapa mostra o progresso | o mesmo |
