@@ -27,7 +27,7 @@ const modeIds = MODES.map((m) => m.id);
 const rec = (score: number, seed: number) => JSON.stringify({ score, seed });
 
 // --- o catálogo
-ok(THEMES.map((t) => t.id).join() === 'holanda,egito,oriental,brasil,inverno,chamonix', 'os temas, a Holanda primeiro (padrão)');
+ok(THEMES.map((t) => t.id).join() === 'holanda,egito,oriental,brasil,inverno,chamonix,provenca', 'os temas, a Holanda primeiro (padrão)');
 ok(new Set(THEMES.map((t) => t.id)).size === THEMES.length, 'ids únicos');
 ok(themeById(null).id === 'holanda' && themeById(undefined).id === 'holanda' && themeById('').id === 'holanda', 'sem id vale o padrão');
 for (const t of THEMES) {

@@ -32,6 +32,7 @@ import { bayMouth } from './bay';
 import { riverMap } from './riverMap';
 import { makeAuroraDome } from './aurora';
 import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
+import { bandCrop } from './tulipFields';
 import { GROUND_COLOR_RANGE, groundAttr16, groundClip, packGround, tulipAlpha, weldGround, type Weld } from './groundMesh';
 import { LandTrace, type TraceWorld } from './landTrace';
 import { P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
@@ -1396,11 +1397,14 @@ export class World {
     }
     U.fieldSnow.value = theme.fieldSnow ?? 1;
     U.tulipField.value = theme.tulipFields ? 1 : 0;
-    const tulip = theme.crops.find((crop) => crop.style === 'tulip');
-    if (tulip && theme.tulipFields) {
+    const tulip = bandCrop(theme);
+    if (tulip) {
       U.tulipSoil.value.set(tulip.soil);
       for (let i = 0; i < U.tulipColors.length; i++) U.tulipColors[i].value.set(tulip.colors[i % tulip.colors.length]);
     }
+    // A folha da lavanda é cinza-sálvia, não o verde da tulipa.
+    if (tulip?.style === 'lavender') U.tulipLeaf.value.set(1.56, 1.18, 2.9);
+    else U.tulipLeaf.value.set(1, 1, 1);
     U.rockColor.value.set(theme.relief?.rock ?? theme.rock);
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
     this.eggClear();

@@ -15,6 +15,8 @@ import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts,
 import * as inv from './kits/inverno';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
+import * as prov from './kits/provenca';
+import { bandCrop } from './tulipFields';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
 import { MODELO_IDS, PRIMARIAS, modeloGeometry, type ModeloId } from './kits/modelos';
@@ -533,6 +535,12 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
       const rh = 0.09;
       parts.push({ geo: cone(r, rh, round ? 12 : 4, 0, h, 0).rotateY(round ? 0 : Math.PI / 4), color: '#fff', tint: 1, bands: roofBands(h, h + rh) });
       top = h + rh;
+      break;
+    }
+    case 'canal': {
+      const c = prov.canalRoof(TOOLS, w, h, d);
+      parts.push(...c.parts);
+      top = c.top;
       break;
     }
     case 'colonial': {
@@ -1752,6 +1760,8 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
       ]);
     case 'tulipa-dourada':
       return kit(goldenTulipParts());
+    case 'abadia':
+      return prov.abadiaGeometry(PRIMS);
     case 'queijo':
       return ach.queijoGeometry(PRIMS);
     case 'menino-dique':
@@ -2773,13 +2783,19 @@ export class Lib {
     this.setEra(this.era);
     set('landmark', landmarkGeometry(theme.landmark, theme.landmarkColors, theme.window));
     const [lw, lr, ld] = theme.landmarkColors;
-    if (theme.landmark === 'windmill' || theme.mill === 'windmill') set('sails', sailsGeometry(ld, '#f3ead8'));
-    set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
+    if (theme.landmark === 'windmill' || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
+    set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'tower' ? kit(prov.towerMillParts(lw, lr, ld, theme.window, DOOR)) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
     if (theme.mill === 'windpump') set('rotor', rotorGeometry());
     gatesOf(theme).forEach((g, i) => set(`gate:${i}`, gateGeometry(g.style, g.colors)));
     if (theme.bridge) set('bridge', bridgeGeometry(theme.bridge.style, theme.bridge.colors));
+    // Campo em faixas: a tulipa (Holanda) usa o kit de sempre; a lavanda (Provença) vira a touceira comprida da fileira.
+    const band = bandCrop(theme);
+    if (band?.style === 'tulip') set('crop:tulip-shoot', kit(tulipParts(true)));
+    if (band?.style === 'lavender') {
+      set('crop:lavender', prov.lavenderRowGeometry(PRIMS));
+      set('crop:lavender-shoot', prov.lavenderRowGeometry(PRIMS, true));
+    }
     for (const c of theme.crops) if (!this.geos.has(`crop:${c.style}`)) set(`crop:${c.style}`, cropGeometry(c.style));
-    if (theme.tulipFields) set('crop:tulip-shoot', kit(tulipParts(true)));
     // Lago congelado: o pesqueiro (tenda, varal e buraco) que cada parcela de gelo pode ganhar.
     if (theme.crops.some((c) => c.style === 'icefield')) set('icecamp', inv.iceCampGeometry(PRIMS));
     const sp = specialsFor(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);
@@ -2840,7 +2856,7 @@ export class Lib {
     // Peças de chão do prado (Theme.groundKits): `ground:<kit>`.
     for (const g of theme.groundKits ?? []) {
       if (this.geos.has(`ground:${g.kit}`)) continue;
-      set(`ground:${g.kit}`, isModelo(g.kit) ? modeloGeometry(modeloId(g.kit)) : termiteMoundGeometry(TOOLS));
+      set(`ground:${g.kit}`, isModelo(g.kit) ? modeloGeometry(modeloId(g.kit)) : g.kit === 'borie' ? prov.borieGeometry(PRIMS).scale(1.5, 1.5, 1.5) : termiteMoundGeometry(TOOLS));
       const far = isModelo(g.kit) ? modeloGeometry(modeloId(g.kit), undefined, true) : null;
       if (far) this.farGeos.set(`ground:${g.kit}`, far);
     }
@@ -2941,7 +2957,7 @@ export class Lib {
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;
     if (key === 'peak') return this.mats.relief;
-    if (key === 'hill' || seg.SCULPTED.has(key)) return this.mats.reliefSoft;
+    if (key === 'hill' || seg.SCULPTED.has(key) || prov.PROV_SCULPTED.has(key)) return this.mats.reliefSoft;
     return this.mats.deco;
   }
 

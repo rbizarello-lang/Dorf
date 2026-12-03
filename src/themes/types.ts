@@ -58,6 +58,7 @@ export type RoofStyle =
   | 'cross' // cumeeira cruzada: dois telhados de duas águas em cruz
   | 'cone' // cônico (cabanas redondas)
   | 'awning' // laje com toldo de cana listrado sobre o terraço (use com `terrace`)
+  | 'canal' // telha-canal provençal: duas águas baixas (~22°), fiadas de telha em sulcos e a génoise clara sob o beiral
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
 export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi';
@@ -208,7 +209,7 @@ export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffal
 /** Modelo pronto do piloto (`?modelos`, `render/kits/modelos.ts`) no lugar de um kit desenhado em código. */
 export type ModeloKit = `modelo:${ModeloId}`;
 /** Peças de chão do prado (`Theme.groundKits`). */
-type GroundKit = 'cupinzeiro' | ModeloKit;
+type GroundKit = 'cupinzeiro' | 'borie' | ModeloKit; // borie: cabana de pedra seca da garrigue (Provença), esculpida
 /** Kits de um só desenho por tema que um modelo pronto pode substituir (`Theme.models`). */
 type ModelSlot = 'boat' | 'moored' | 'barn' | 'well' | 'silo';
 /**
@@ -367,6 +368,7 @@ type MillStyle =
   | 'granary' // celeiro de silos redondos
   | 'windpump' // moinho-bomba americano: torre de treliça, rotor de aço e caixa d'água
   | 'stilt' // armazém sobre estacas (estabur, celeiro elevado)
+  | 'tower' // moinho de torre de pedra (Provença): torre redonda caiada, boné cônico e rabo de orientação; as mesmas pás do `windmill`
   | 'engenho'; // engenho de açúcar: casa caiada com roda d'água, chaminé de tijolo e cana empilhada
 
 /** Portal sobre a estrada na entrada da vila. */
@@ -402,7 +404,8 @@ export type EmblemId =
   | 'sakura'
   | 'caravela'
   | 'estrela'
-  | 'condor';
+  | 'condor'
+  | 'lavanda';
 /** Bruma, vento e filtro de cor do tema, por cima da hora do dia. */
 interface Atmos {
   /** Multiplica a densidade da bruma da hora. 1 deixa a hora como está. */
@@ -504,7 +507,10 @@ export interface Theme {
 
   // --- plantação e prado
   crops: CropKind[];
-  /** Cultiva a tulipa em faixas contínuas; requer um cultivo com estilo tulip. */
+  /**
+   * Campo em faixas contínuas que atravessam as peças: a primeira cultura de estilo `tulip` (Holanda, faixas de cor) ou
+   * `lavender` (Provença, fileiras de lavanda) vira o campo inteiro (`bandCrop` em `lib.ts`). Sem uma delas, nada.
+   */
   tulipFields?: boolean;
   /** Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. */
   barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur'; colors: [string, string, string] };

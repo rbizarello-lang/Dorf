@@ -52,7 +52,9 @@ export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'e
   // rancho do pouso de tropa com o fogo e as bruacas (Brasil), a toca na neve e a pegada do rastro até ela (Inverno), o nilômetro de poço e escada na beira do Nilo (Egito).
   | 'mangue' | 'pouso' | 'toca' | 'pegada' | 'nilometro'
   // tulipa-dourada: a Semper Augustus de ouro sobre um pedestal de tijolo, no meio do campo de tulipas (Holanda Dourada)
-  | 'tulipa-dourada';
+  | 'tulipa-dourada'
+  // abadia: a abadia cisterciense de Sénanque com o claustro e as fileiras de lavanda (Provença; src/render/kits/provenca.ts)
+  | 'abadia';
 
 /**
  * Bichos que o efeito 'bichos' põe a viver na peça. São nomes de `AnimalKind` (`src/themes/types.ts`), que o render já

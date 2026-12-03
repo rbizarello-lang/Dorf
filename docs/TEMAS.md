@@ -30,6 +30,19 @@ Saiu por decisão do Roger, para abrir lugar à Provença, à Nova Inglaterra no
 
 - **Chamonix (`chamonix`).** Vale verde com floresta de abetos, neve nos cumes e prados de feno. Chalés escuros e hospedarias claras distinguem o casario. A ferrovia leva a locomotiva a vapor pelo vale e a Ponte do Montenvers é a maravilha.
 
+## Provença (`provenca`), desde 03/12/2026
+
+Primeiro dos três temas novos do estudo "Novos temas para o Retalhos". Sul da França entre 1880 e 1935, quando a lavanda deixou de ser colhida no mato e passou a ser plantada em fileiras para as destilarias de Grasse. A paleta foi escolhida para não encostar em nenhum tema do catálogo: roxo da lavanda, ocre de Roussillon, verde-prata do olival e o branco-creme do calcário.
+
+- **Lavanda em faixas.** O campo de faixas da Holanda (`tulipFields`) ficou genérico: `bandCrop(theme)` (`tulipFields.ts`) acha a cultura do campo (tulipa ou lavanda), e a Provença usa o mesmo mecanismo com fileiras roxas que atravessam as emendas. As plantas são moitas arredondadas com as espigas por cima (`lavenderRowGeometry`, `kits/provenca.ts`); com a Paisagem viva elas crescem e escurecem a cada encaixe de lavoura. A folha de longe vem de `U.tulipLeaf` (verde-cinza na lavanda, verde no tulipa).
+- **Aldeia de pedra ocre.** Três tipos de casa com o telhado novo `canal` (telha-canal romana, com as calhas em relevo e o beiral de génoise), paredes do creme ao ocre de Roussillon e janelas de venezianas pintadas. O chão da vila é claro (`#efe6d2`) para as paredes lerem contra ele (`tests/legibility.ts`).
+- **Garrigue, olival e ciprestes.** O prado é a garrigue seca, a mata mistura oliveira, cipreste e pinheiro-manso, e as serras são calcário claro (os Alpilles), com ciprestes e oliveiras na encosta. O entorno é a `chapada` (capim seco com terra ocre).
+- **Moinho de torre** (`mill: 'tower'`): torre de pedra com boné cônico que gira com as pás e o rabo de orientação atrás, como os de Fontvieille.
+- **Bories** (`groundKits`, kit `borie`): cabanas de pedra seca em falsa abóbada, de uma a duas na garrigue.
+- **Detalhes vivos:** vasos de barro, varal, ânforas, barris, bebedouro de pedra na praça, feixes e cestos de lavanda na lavoura, cabras e cavalos da Camargue, cigarras de dia e o sino da aldeia ao longe.
+- **Segredos.** *Abadia da lavanda* (causado: um campo de lavanda de 6 peças ou mais que encoste no olival ergue a abadia cisterciense de pedra no meio da lavoura, com as fileiras na frente e o canto dos monges; kit esculpido `abadia`, inspirado em Sénanque) e *Noite de São João* (23 e 24 de junho: procissão, céu quente e sinos).
+- **Anacronismos assumidos:** a maravilha é o Palácio dos Papas de Avignon (século XIV), seis séculos antes da lavanda em fileiras; o celeiro usa o kit genérico `schuur`; a lavanda na frente da abadia é do século XX, como o próprio Almanaque conta.
+
 ## Terraços do Oriente (`oriental`): etapa T3 da rodada 3
 
 O que o tema tem hoje, depois do aprofundamento (as seções de `song`, `edo` e `sakura` mais abaixo são a pesquisa histórica de origem):

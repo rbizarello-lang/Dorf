@@ -16,7 +16,7 @@ import type { SpecialKind } from '../core/specials';
 import { isStrict, T, type TileDef } from '../core/tiles';
 import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type FarmsteadKind, type Theme } from '../themes/types';
 import { BODY, CROP_LAYOUT, MURETA_LEN, type HouseMeta } from './lib';
-import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
+import { bandCrop, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
 
 // `corner` e `edgeMid` fazem seno e cosseno a cada chamada e entram nos laços de cada vértice (distância à borda, arrimos): guarda por índice.
 /** Comporta no relevo suave: o espelho do arrozal de baixo cresce este tanto e mede a altura da água a esta distância do centro. */
@@ -1597,7 +1597,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const lavGround = (() => {
     if (LAVOURA !== 'campo') return null;
     const c = weighted(mulberry32((seed ^ LAV_SEED) >>> 0), theme.crops.map((k) => [k, k.weight] as const));
-    return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'bulb' ? 0.15 : 0.5);
+    return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'bulb' || c.style === 'lavender' ? 0.15 : 0.5);
   })();
   const groundCols = edges.map((t) => {
     const c = tc(theme.ground[t]);
@@ -2343,11 +2343,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       scaffold(x, z, ry, 0.26, 0.04);
       for (let a = 0; a < 3; a++) D('animal', x + (rng() - 0.5) * 0.1, 0, z + (rng() - 0.5) * 0.1, rng() * 6, randRange(rng, 0.9, 1.15), vary(rng, tc(pick(rng, theme.animals.colors)), 0.05), 'wander');
     } else if (s.kind === 'mill') {
-      const sc = (theme.mill === 'windmill' ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
+      const sails = theme.mill === 'windmill' || theme.mill === 'tower';
+      const sc = (sails ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
       const face = Math.atan2(-mx, -mz); // +z local (porta e pás) voltado para o centro da peça
       D('mill', x, 0, z, face, sc, WHITE);
-      scaffold(x, z, face, 0.17 * sc, theme.mill === 'windmill' || theme.mill === 'windpump' ? 0.34 * sc : 0.2 * sc);
-      if (theme.mill === 'windmill') {
+      scaffold(x, z, face, 0.17 * sc, sails || theme.mill === 'windpump' ? 0.34 * sc : 0.2 * sc);
+      if (sails) {
         // Cubo das pás: à frente do capuz, na direção +z local do moinho.
         const fx = Math.sin(face) * 0.078 * sc, fz = Math.cos(face) * 0.078 * sc;
         D('sails', x + fx, 0.255 * sc, z + fz, face, sc, WHITE, 'spin-z');
@@ -2661,7 +2662,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   }
 
   // --- Plantações: parcelas de terra com fileiras de plantas.
-  const tulips = theme.tulipFields ? theme.crops.find((c) => c.style === 'tulip') : undefined;
+  const tulips = bandCrop(theme);
   const tulipStage = tulips && edges.includes(T.Field) ? opts.fieldPose?.stage ?? 3 : undefined;
   const cropKinds = theme.crops.map((c) => [c, c.weight] as const);
   // Cultura e parcelas de cada borda de plantação, para a aba da emenda (mais abaixo).
@@ -2731,7 +2732,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const h = glaze ? 0.006 + k * 0.0006 : 0.006 + k * 0.002;
       const hTop = glaze ? 0.0013 : 0;
       // De longe a parcela precisa "ler" como a cultura: a terra puxa a cor da planta.
-      const tintAmt = crop.style === 'rice' ? 0.2 : crop.style === 'tulip' || crop.style === 'bulb' ? 0.1 : 0.42;
+      const tintAmt = crop.style === 'rice' ? 0.2 : crop.style === 'tulip' || crop.style === 'bulb' || crop.style === 'lavender' ? 0.1 : 0.42;
       const sc0 = vary(rng, soil.clone().lerp(tc(crop.colors[0]), tintAmt), 0.08);
       // Arrozal alagado: a água é a lâmina dos patamares, então o chão em volta é terra (e não a cor da água).
       const sc = flooded ? paddyEarth(theme, crop) : sc0;
@@ -3411,7 +3412,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     };
     const inner = ring(0, 0), outer = ring(0.04, 0.04);
     const c0 = theme.crops[0];
-    const sc = floodedCrop(theme, c0) ? paddyEarth(theme, c0) : tc(c0.soil).clone().lerp(tc(c0.colors[0]), c0.style === 'rice' ? 0.2 : c0.style === 'tulip' || c0.style === 'bulb' ? 0.1 : 0.42);
+    const sc = floodedCrop(theme, c0) ? paddyEarth(theme, c0) : tc(c0.soil).clone().lerp(tc(c0.colors[0]), c0.style === 'rice' ? 0.2 : c0.style === 'tulip' || c0.style === 'bulb' || c0.style === 'lavender' ? 0.1 : 0.42);
     const edge = c0.rim ? tc(c0.rim) : sc.clone().lerp(groundCols[i], 0.6);
     const spIn: Splat = [0, 0, 0.6, 0], spOut: Splat = c0.rim ? [0, 0, 0.8, 0] : [0, 0, 0.25, 0];
     if (c0.glaze) pad?.fan(inner, ABA_H + 0.0012, tc(c0.glaze), c0.glazeDepth ?? 0.014);
@@ -3555,7 +3556,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const size = scale * (0.76 + tulipStage * 0.08);
           // No canteiro ainda sem encaixe, uma em cada três já abriu (menor): o campo novo tem cor, e os encaixes o enchem.
           const bud = tulipStage === 0 && (k + i) % 3 === 0;
-          D(tulipStage === 0 && !bud ? 'crop:tulip-shoot' : 'crop:tulip', x, 0, z, turn, bud ? [size * 0.85, scale * 0.8, size * 0.85] : [size, scale, size], tint);
+          D(tulipStage === 0 && !bud ? `crop:${tulips.style}-shoot` : `crop:${tulips.style}`, x, 0, z, turn, bud ? [size * 0.85, scale * 0.8, size * 0.85] : [size, scale, size], tint);
         }
       }
     }
