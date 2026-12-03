@@ -43,6 +43,19 @@ Primeiro dos três temas novos do estudo "Novos temas para o Retalhos". Sul da F
 - **Segredos.** *Abadia da lavanda* (causado: um campo de lavanda de 6 peças ou mais que encoste no olival ergue a abadia cisterciense de pedra no meio da lavoura, com as fileiras na frente e o canto dos monges; kit esculpido `abadia`, inspirado em Sénanque) e *Noite de São João* (23 e 24 de junho: procissão, céu quente e sinos).
 - **Anacronismos assumidos:** a maravilha é o Palácio dos Papas de Avignon (século XIV), seis séculos antes da lavanda em fileiras; o celeiro usa o kit genérico `schuur`; a lavanda na frente da abadia é do século XX, como o próprio Almanaque conta.
 
+## Nova Inglaterra (`novainglaterra`), desde 03/12/2026
+
+Segundo dos três temas novos. Vermont e New Hampshire entre 1820 e 1860: a era de ouro dos muros de pedra (1775 a 1825), a treliça de madeira patenteada por Ithiel Town em 1820 e as pontes cobertas, antes da guerra e das fábricas. O ano fica travado no outono (`season: 2`), e com isso cada estação tem o seu tema: Oriente na primavera, Egito no verão, Nova Inglaterra no outono e Inverno no inverno.
+
+- **Mata em fogo.** Bordos em vermelho, laranja e ouro (`round`, `oak`, `birch`) com o pinheiro escuro de contraste; folhas caindo no ar (`weather: 'leaves'`).
+- **Vila de tábuas.** Casa Cape de tábuas brancas com molduras e persianas verdes (`trimStyle: 'caiado'`), celeiro comprido de tábuas verticais vermelhas (`'tabuado'`; o vermelho vinha da tinta caseira de óxido de ferro, leite e cal) e o sobrado Federal de quatro águas. As casas não mudam de material com a era (`eraHouses: false`): a vila cresce em número. O chão da vila foi escurecido para as paredes brancas lerem (`tests/legibility.ts`). O marco é a igreja de torre fina e o remate do Centro é a agulha.
+- **Ponte coberta** (`bridge: 'covered'`, `kits/novainglaterra.ts`): caixa comprida de tábuas vermelhas com telhado, portais claros e boca escura, sobre cabeceiras de pedra.
+- **Lavoura na colheita.** Duas culturas novas: `shock` (medas de milho amarradas de pé no restolho, com abóboras ao pé) e `pumpkin` (abóbora gomada na rama seca), mais a aveia madura (`wheat`).
+- **Maravilha:** o Celeiro Redondo dos Shakers (Hancock, 1826), núcleo novo `roundbarn`: tambor de pedra, telhado cônico, lanternim de doze lados e a rampa até a porta de cima.
+- **Detalhes vivos:** lenha, feno, varal e bebedouro nos quintais, gado com pastor, lenhador, pescador, veado e alce ao entardecer, barco a remo no lago, carro de bois na estrada.
+- **Segredos.** *Cabana de açúcar* (causado: mata de 7 peças ou mais que encoste na vila; a cabana de tábuas com o vapor saindo do lanternim, a fornalha, a lenha e os baldes nos troncos, com dois veados em volta) e *Feira do condado* (1 a 7 de outubro). O Almanaque dá o crédito da técnica do açúcar de bordo aos Abenaki e diz que a colheita da seiva é em março.
+- **Anacronismos e cuidados:** nem todo celeiro era vermelho (muitos ficavam sem pintura); o vapor da cabana é de março, não do outono, e o texto do segredo assume isso.
+
 ## Terraços do Oriente (`oriental`): etapa T3 da rodada 3
 
 O que o tema tem hoje, depois do aprofundamento (as seções de `song`, `edo` e `sakura` mais abaixo são a pesquisa histórica de origem):

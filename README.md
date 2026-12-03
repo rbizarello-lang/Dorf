@@ -1,6 +1,6 @@
 # Retalhos
 
-Puzzle relaxante de peças hexagonais, no gênero de Dorfromantik, com **7 temas de países e épocas**, **interações entre tipos de borda** e um mundo que se mexe: trigo ondulando ao vento, barcos descendo os rios, carroças e caravanas nas estradas, moinhos girando, animais pastando e janelas que acendem à noite. Feito com Three.js (WebGPU, com WebGL2 automático onde não houver WebGPU), TypeScript e Vite, sem nenhum arquivo de arte: peças, casas, plantações, animais e sons são gerados em código.
+Puzzle relaxante de peças hexagonais, no gênero de Dorfromantik, com **8 temas de países e épocas**, **interações entre tipos de borda** e um mundo que se mexe: trigo ondulando ao vento, barcos descendo os rios, carroças e caravanas nas estradas, moinhos girando, animais pastando e janelas que acendem à noite. Feito com Three.js (WebGPU, com WebGL2 automático onde não houver WebGPU), TypeScript e Vite, sem nenhum arquivo de arte: peças, casas, plantações, animais e sons são gerados em código.
 
 ![Holanda Dourada](docs/screens/holanda.png)
 
@@ -171,16 +171,17 @@ O botão de qualidade abre a lista: **Auto**, **Ultra**, **Alta**, **Média** e 
 | Séculos XIX a XXI | **Inverno Nórdico** | Escandinávia no inverno, sem data: casas longas de turfa, cabanas vermelhas, drakkars no fiorde, lago congelado com pesca no gelo no lugar da lavoura, trenó de rena na trilha, alce e raposa-do-ártico, pórtico de dragões, aurora boreal à noite e a Grande Stavkirke. Ovos: a aurora do solstício (20 a 22/12), o trenó de rena (24 e 25/12), Hugin e Munin sobre o lago e o troll da ponte |
 | Séculos XIX a XXI | **Chamonix** | Alpes franceses no início do século XX, com neve nos cumes, abetos no vale verde, chalés de madeira, hospedarias, campos de feno, rio glacial e trem a vapor. Paisagem de verão e regras padrão. Vai ser redesenhado como "Alpes" (Suíça, norte da Itália), para se afastar do Terraços do Oriente |
 | Séculos XIX a XXI | **Provença** | Sul da França, de 1880 a 1935: lavanda em faixas roxas que atravessam as peças (com a Paisagem viva, as fileiras crescem a cada encaixe de lavoura), garrigue seca, olivais, ciprestes e pinheiros-mansos, aldeias de pedra ocre com telha-canal, moinhos de torre, bories de pedra seca e serras de calcário claro. Cigarras de dia. Segredos: a abadia cisterciense no meio da lavanda e a Noite de São João (23 e 24/6) |
+| Séculos XIX a XXI | **Nova Inglaterra** | Vermont e New Hampshire de 1820 a 1860, sempre no outono: mata de bordos vermelhos, laranja e dourados com pinheiros escuros, casas de tábuas brancas com persianas verdes, celeiros vermelhos, a torre branca da meeting house, ponte coberta sobre o riacho e a lavoura na colheita (medas de milho e abóboras). Maravilha: o Celeiro Redondo dos Shakers. Segredos: a cabana de açúcar de bordo, que conta a técnica dos Abenaki, e a feira do condado (1 a 7/10) |
 
 Na consolidação de 14 para 5 temas, o Jardim Sakura, o Jade Song e o Edo Tranquilo viraram o Terraços do Oriente, o Cerrado Dourado e a Minas Colonial viraram o Brasil Dourado e a Terra dos Vikings foi para o Inverno Nórdico. Vale Pastel, Colônia Marciana, Toscana, Velho Oeste e Andes saíram. Links com `?theme=` antigo, o tema escolhido e os recordes dos temas fundidos passam para o tema novo. A partida salva de um tema que saiu é descartada. O que veio de cada tema está em [docs/TEMAS.md](docs/TEMAS.md).
 
-Em dezembro de 2026 a Guanabara (parecida demais com o Brasil Dourado) saiu para abrir lugar a temas novos: os links, o tema escolhido e os recordes dela passam para o Brasil Dourado. O primeiro dos três temas novos é a Provença; a Nova Inglaterra no outono e a Capadócia bizantina vêm depois.
+Em dezembro de 2026 a Guanabara (parecida demais com o Brasil Dourado) saiu para abrir lugar a temas novos: os links, o tema escolhido e os recordes dela passam para o Brasil Dourado. Os dois primeiros dos três temas novos são a Provença e a Nova Inglaterra no outono; a Capadócia bizantina vem depois.
 
 ## Parâmetros de URL
 
 | Parâmetro | Efeito |
 |---|---|
-| `?theme=egito` | tema inicial: `holanda` (padrão), `egito`, `oriental`, `brasil`, `inverno`, `chamonix` ou `provenca` (ids antigos como `sakura`, `viking` e `guanabara` continuam funcionando) |
+| `?theme=egito` | tema inicial: `holanda` (padrão), `egito`, `oriental`, `brasil`, `inverno`, `chamonix`, `provenca` ou `novainglaterra` (ids antigos como `sakura`, `viking` e `guanabara` continuam funcionando) |
 | `?seed=123` | partida reproduzível: a mesma semente dá a mesma sequência de peças. "Copiar o link" (no placar final, no diálogo "Nova partida" e no menu ⋯) monta o endereço com `?mode=`, `?theme=` e `?seed=` da partida aberta |
 | `?time=night` | `dawn`, `aurora`, `day`, `golden`, `dusk` ou `night` |
 | `?quality=high` | `auto`, `ultra`, `high`, `medium` ou `low` (`cinema` vira `ultra`; só vale junto de `?debug`, `?perf`, `?stress`, `?auto` ou `?demo`, para medir) |

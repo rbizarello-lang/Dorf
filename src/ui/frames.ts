@@ -52,6 +52,7 @@ export const EMBLEM_SVG: Record<EmblemId, string> = {
   caravela: svg('<path fill="currentColor" d="M4 17.5h16l-1.6 2.2H5.6z"/><path fill="currentColor" d="M11.2 16.5V5.2L4.5 16.5zM12.8 16.5V7.2l6.2 9.3z"/>'),
   estrela: svg('<path fill="currentColor" d="M12 2.4l2.4 6.2 6.6.4-5 4.2 1.7 6.4L12 16.2 6.3 19.6 8 13.2 3 9l6.6-.4z"/>'),
   condor: svg('<path fill="currentColor" d="M12 13.5c2.2-3.4 5.2-5.6 9.2-6.6-2.4 2.8-3.2 5.2-3.2 7.4 1.8.2 3.4 1.2 3.4 3 0 1.8-2 2.8-4.2 2.4-1 1.6-2.8 2.6-5.2 2.6s-4.2-1-5.2-2.6c-2.2.4-4.2-.6-4.2-2.4 0-1.8 1.6-2.8 3.4-3-.0-2.2-.8-4.6-3.2-7.4 4 1 7 3.2 9.2 6.6z"/>'),
+  bordo: svg('<path fill="currentColor" d="M12 1.5 L13.7 5.2 L15.9 4.2 L15.3 8.8 L18.6 6.4 L19.3 8.2 L22.2 7.6 L21.1 10.9 L22.5 11.9 L17.8 15.8 L18.4 17.6 L13.1 16.9 L13.1 22.5 L10.9 22.5 L10.9 16.9 L5.6 17.6 L6.2 15.8 L1.5 11.9 L2.9 10.9 L1.8 7.6 L4.7 8.2 L5.4 6.4 L8.7 8.8 L8.1 4.2 L10.3 5.2z"/>'),
   lavanda: svg('<g fill="currentColor"><path d="M11.3 22V9.5h1.4V22z"/><ellipse cx="12" cy="4.2" rx="1.5" ry="2"/><ellipse cx="10.3" cy="7" rx="1.5" ry="1.9" transform="rotate(-25 10.3 7)"/><ellipse cx="13.7" cy="7" rx="1.5" ry="1.9" transform="rotate(25 13.7 7)"/><ellipse cx="10.2" cy="10.2" rx="1.5" ry="1.9" transform="rotate(-25 10.2 10.2)"/><ellipse cx="13.8" cy="10.2" rx="1.5" ry="1.9" transform="rotate(25 13.8 10.2)"/><path d="M12 17c-2.6-.4-4.4-2.2-5-4.6 2.4.4 4.2 2 5 4.6zM12 19c2.6-.4 4.4-2.2 5-4.6-2.4.4-4.2 2-5 4.6z"/></g>'),
 };
 
@@ -72,6 +73,7 @@ export const EMBLEM_NAME: Record<EmblemId, string> = {
   estrela: 'Estrela',
   condor: 'Condor',
   lavanda: 'Lavanda',
+  bordo: 'Folha de bordo',
 };
 
 /** Aplica a moldura no documento. Chamar depois de pintar as cores do tema. */

@@ -16,6 +16,7 @@ import * as inv from './kits/inverno';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as prov from './kits/provenca';
+import * as ni from './kits/novainglaterra';
 import { bandCrop } from './tulipFields';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
@@ -896,6 +897,8 @@ export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
   mulberry: { rowGap: 0.066, step: 0.05, scale: [0.9, 1.1], rowColor: false },
   hydro: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false },
   icefield: { rowGap: 0.1, step: 0.09, scale: [0.85, 1.25], rowColor: false, sparse: 0.6 },
+  shock: { rowGap: 0.11, step: 0.1, scale: [0.9, 1.1], rowColor: false, sparse: 0.85 },
+  pumpkin: { rowGap: 0.07, step: 0.06, scale: [0.85, 1.2], rowColor: false, sparse: 0.85 },
 };
 
 function tuft(n: number, h: number, w: number, spread: number, earAt: number, droop = 0, seed = 1): THREE.BufferGeometry[] {
@@ -1004,6 +1007,10 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
       ]);
     case 'bulb':
       return kit(bulbParts());
+    case 'shock':
+      return ni.cornShockGeometry(PRIMS);
+    case 'pumpkin':
+      return ni.pumpkinGeometry(PRIMS);
     case 'flax':
       return kit([
         ...green(tuft(4, 0.075, 0.0035, 0.01, 0.85, 0.004, 35)),
@@ -1341,6 +1348,8 @@ function bridgeGeometry(style: BridgeStyle, [main, det]: [string, string]): THRE
     }
     case 'draw':
       return kit(drawbridgeParts(main, det));
+    case 'covered':
+      return ni.coveredBridgeGeometry(PRIMS, main, det);
     case 'wood': {
       // Arco alto de madeira: tabuleiro em lombada sobre vigas cruzadas, guarda-corpo pintado.
       // Alto o bastante para os barcos passarem por baixo.
@@ -1762,6 +1771,8 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
       return kit(goldenTulipParts());
     case 'abadia':
       return prov.abadiaGeometry(PRIMS);
+    case 'acucar':
+      return ni.sugarShackGeometry(PRIMS);
     case 'queijo':
       return ach.queijoGeometry(PRIMS);
     case 'menino-dique':
@@ -2149,6 +2160,9 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
     }
     case 'stave':
       P.push(...inv.staveWonderParts(PRIMS, w.colors, win));
+      break;
+    case 'roundbarn':
+      P.push(...ni.roundBarnParts(PRIMS, w.colors, win));
       break;
     case 'rings': {
       for (let i = 0; i < 6; i++) {
@@ -2957,7 +2971,7 @@ export class Lib {
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;
     if (key === 'peak') return this.mats.relief;
-    if (key === 'hill' || seg.SCULPTED.has(key) || prov.PROV_SCULPTED.has(key)) return this.mats.reliefSoft;
+    if (key === 'hill' || seg.SCULPTED.has(key) || prov.PROV_SCULPTED.has(key) || ni.NI_SCULPTED.has(key)) return this.mats.reliefSoft;
     return this.mats.deco;
   }
 

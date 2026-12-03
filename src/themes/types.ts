@@ -122,7 +122,8 @@ type WonderCore =
   | 'dome' // cúpula de gomos com lanterna e campanário
   | 'trestle' // ponte ferroviária de cavalete
   | 'rings' // terraços circulares em degraus
-  | 'stave'; // grande stavkirke: nave, três torres escalonadas, galeria e cabeças de dragão
+  | 'stave' // grande stavkirke: nave, três torres escalonadas, galeria e cabeças de dragão
+  | 'roundbarn'; // celeiro redondo de pedra dos Shakers: tambor, telhado cônico, lanternim e rampa
 
 /** Chapéu dos aldeões. */
 export type HatStyle =
@@ -179,7 +180,9 @@ export type CropStyle =
   | 'coffeebloom' // cafezal em florada: o café com a copa coberta de flores brancas
   | 'icefield' // lago congelado: rachaduras claras e buracos de pesca no gelo (o campo do Inverno Nórdico)
   | 'hydro' // hidroponia luminosa (ficção)
-  | 'bulb'; // jacinto: espiga cônica de florzinhas em fileiras de cor
+  | 'bulb' // jacinto: espiga cônica de florzinhas em fileiras de cor
+  | 'shock' // meda de milho: os pés cortados amarrados em cone para secar no campo, com abóboras ao pé (cor = palha)
+  | 'pumpkin'; // abóbora gomada sobre a rama baixa do fim do outono (cor = abóbora)
 
 export interface CropKind {
   style: CropStyle;
@@ -385,7 +388,8 @@ export type BridgeStyle =
   | 'stone' // arco de pedra com parapeito
   | 'wood' // arco alto de madeira com guarda-corpo (ponte arco-íris, taikobashi)
   | 'rope' // ponte de corda pênsil, tabuado e cabos
-  | 'draw'; // ponte levadiça de contrapeso (fechada): tabuleiro baixo, pórticos e correntes
+  | 'draw' // ponte levadiça de contrapeso (fechada): tabuleiro baixo, pórticos e correntes
+  | 'covered'; // ponte coberta de tábuas (Nova Inglaterra): caixa comprida com telhado, portais claros e boca escura
 
 /** Material dos painéis: o tema escolhe, o CSS desenha sem arquivo. */
 export type FrameKind = 'papel' | 'pergaminho' | 'papiro' | 'madeira' | 'seda' | 'washi' | 'metal' | 'pedra';
@@ -405,7 +409,8 @@ export type EmblemId =
   | 'caravela'
   | 'estrela'
   | 'condor'
-  | 'lavanda';
+  | 'lavanda'
+  | 'bordo';
 /** Bruma, vento e filtro de cor do tema, por cima da hora do dia. */
 interface Atmos {
   /** Multiplica a densidade da bruma da hora. 1 deixa a hora como está. */
