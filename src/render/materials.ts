@@ -817,7 +817,10 @@ export function makeGroundMaterial(land = false) {
   const sw = hard.mul(sp.x.add(sp.y).add(sp.z).add(sp.w).div(hard.x.add(hard.y).add(hard.z).add(hard.w).max(0.001)));
   const t2 = texture(waterTex, p.mul(2.3).add(vec2(0.17, 0.43)));
   const t3 = texture(waterTex, p.mul(6.4).add(vec2(0.61, 0.29)));
-  const nearF = smoothstep(24, 7, length(cameraPosition.sub(positionWorld)));
+  // O micro-relevo só se lê quando cabe em vários pixels; no panorama prevalecem a cor e a encosta larga.
+  const micro = smoothstep(20, 7, length(cameraPosition.sub(positionWorld)))
+    .mul(float(1).sub(smoothstep(0.018, 0.065, length(fwidth(p)))));
+  const roughPatch = smoothstep(0.52, 0.76, blot2).mul(0.65).add(0.35);
   const wGrass = sp.x.add(sp.y.mul(0.9));
   const detail = grass.mul(sw.x).add(forest.mul(sw.y)).add(field.mul(sw.z)).add(village.mul(sw.w)).add(plain.mul(rest));
   // Topo × lateral (normal plana de cada triângulo).
@@ -907,7 +910,7 @@ export function makeGroundMaterial(land = false) {
   // `fieldSnow` (Theme.fieldSnow) tira neve só das parcelas de plantação (o gelo do lago congelado); 1 = como sempre.
   // Sombreamento de fundo: as depressões do micro-relevo (altura do mapa) escurecem e os cumes clareiam um pouco.
   const hgt = t2.b.mul(0.6).add(t3.b.mul(0.4));
-  const cavity = mix(float(1), hgt.sub(0.5).mul(0.7).add(0.98).clamp(0.84, 1.06), nearF.mul(0.35).add(0.65).mul(wGrass.mul(0.9).add(0.3).min(1)));
+  const cavity = mix(float(1), hgt.sub(0.5).mul(0.7).add(0.98).clamp(0.84, 1.06), micro.mul(roughPatch).mul(wGrass.mul(0.9).add(0.3).min(1)));
   // Inclinação (para os morros do relevo): o prado e a mata ficam terrosos nas encostas e pedregosos nas mais íngremes.
   const ny = nG.y;
   const dirtK = smoothstep(0.97, 0.82, ny).mul(top).mul(sp.x.add(sp.y).min(1));
@@ -928,12 +931,12 @@ export function makeGroundMaterial(land = false) {
   // Micro-relevo: três escalas do mapa de declive (a mesma textura da água) inclinam a normal, então a luz rasante lê tufos de
   // capim, folhiço, torrões e pedregulhos; as escalas finas somem com a distância (cintilariam). Nos campos, sulcos na direção do pincel.
   const wField = sp.z, wVill = sp.w;
-  const s1 = texture(waterTex, p.mul(0.45)).rg.sub(0.5).mul(sp.x.add(sp.y).mul(0.5).add(0.12));
-  const s2 = t2.rg.sub(0.5).mul(wGrass.mul(2.3).add(wVill.mul(0.8)).add(wField.mul(0.6)));
-  const s3 = t3.rg.sub(0.5).mul(wGrass.mul(1.3).add(wVill.mul(1.7)).add(0.2)).mul(nearF);
-  const furrow = vec2(ca, sa).mul(cos(p.x.mul(ca).add(p.y.mul(sa)).mul(52)).mul(0.22).mul(wField).mul(nearF));
+  const s1 = texture(waterTex, p.mul(0.45)).rg.sub(0.5).mul(sp.x.add(sp.y).mul(0.18).add(0.06));
+  const s2 = t2.rg.sub(0.5).mul(wGrass.mul(1.25).add(wVill.mul(0.55)).add(wField.mul(0.4))).mul(micro.mul(0.88).add(0.12)).mul(roughPatch);
+  const s3 = t3.rg.sub(0.5).mul(wGrass.mul(0.9).add(wVill.mul(1.1)).add(0.15)).mul(micro).mul(roughPatch);
+  const furrow = vec2(ca, sa).mul(cos(p.x.mul(ca).add(p.y.mul(sa)).mul(52)).mul(0.22).mul(wField).mul(micro));
   // Pedras abauladas: a normal inclina do meio para a borda de cada pedra (só onde há calçamento).
-  const dome = cf.sub(0.5).mul(paved.mul(wVill).mul(0.55)).mul(cStone);
+  const dome = cf.sub(0.5).mul(paved.mul(wVill).mul(0.55)).mul(cStone).mul(micro);
   const tilt = s1.add(s2).add(s3).add(furrow).add(dome);
   const nW = vec3(nG.x.sub(tilt.x), nG.y, nG.z.sub(tilt.y)).normalize();
   m.normalNode = mix(normalView, cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize(), top);
