@@ -4,6 +4,7 @@ import { SEASON_KIND, SEASON_NAME, seasonAt } from './core/seasons';
 import { DEFAULT_RULES, type PlaceResult, type Rules } from './core/board';
 import { clockEggs } from './core/eggs';
 import { Game } from './core/game';
+import { rivalFits, rivalJob } from './core/rival';
 import { MODES, dailyRule, dailySeed, modeById, modeRules, type Mode, type ModeId } from './core/modes';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
 import { gameUrl, shareText, shareUrl, terrainPoints } from './core/share';
@@ -409,7 +410,7 @@ const nbLabel = () => {
   return `${rise ? ` · ${rise} ${rise > 1 ? 'sobem' : 'sobe'}` : ''}${grow ? ` · ${grow} cresc${grow > 1 ? 'em' : 'e'}` : ''}`;
 };
 /** "Onde encaixa": as melhores casas da peça atual. Valem só para a jogada e o giro em que foram pedidas. */
-let hints: { q: number; r: number; rot: number; points: number }[] | null = null;
+let hints: { q: number; r: number; rot: number; points: number; tiles: number }[] | null = null;
 /** A conta do "Onde encaixa" em andamento (O9): anda alguns ms por quadro em `stepHints`, para não travar o quadro com o mapa grande. */
 let hintJob: ReturnType<Game['rankMovesJob']> | null = null;
 const HINT_BUDGET_MS = 8;
@@ -419,6 +420,8 @@ let hinted = false;
 /** O histórico de marcas do modo antes desta partida (J4.2, ver `settleEnd`); null enquanto ela não acabou. */
 let marksBefore: { prev: Marks | undefined } | null = null;
 const hintsKeyNow = () => `${moves.length}:${game.board.list.length}:${game.rot}:${game.stack}:${game.seed}`;
+/** As peças que a sugestão devolve (R6: a ordem as conta, então a etiqueta as mostra). */
+const hintTiles = (n: number) => n > 0 ? ` · +${n} peça${n > 1 ? 's' : ''}` : '';
 function clearHints() {
   if (!hints && !hintJob) return;
   hints = null;
@@ -442,6 +445,32 @@ function stepHints() {
   }
   // Sugestão fora da janela ou debaixo de um cartão não aparecia (a etiqueta some): a câmera se ajeita para mostrar as três.
   revealCells(hints);
+}
+/**
+ * A partida da IA na mesma semente (R12): começa quando o placar final abre e anda alguns ms por quadro, como o "Onde
+ * encaixa". `rivalKey` diz de qual partida ela é: reabrir o placar não refaz a conta.
+ */
+let rival: ReturnType<typeof rivalJob> | null = null;
+let rivalKey = '';
+let rivalDone = false;
+function startRival() {
+  const key = `${game.seed}:${JSON.stringify(game.rules)}:${game.specials.join(',')}`;
+  if (key === rivalKey) return;
+  rivalKey = key;
+  rivalDone = false;
+  rival = special || !rivalFits(game.rules) ? null : rivalJob(game.seed, game.rules, game.specials);
+}
+const rivalText = () => rival && rivalDone ? `Com as mesmas peças, a IA do jogo fez ${rival.score.toLocaleString('pt-BR')} ${pluralWord(rival.score, 'ponto', 'pontos')} (${rival.tiles} ${pluralWord(rival.tiles, 'peça', 'peças')}).` : '';
+function stepRival() {
+  if (!rival || rivalDone) return;
+  const t0 = performance.now();
+  while (!rival.step(4)) if (performance.now() - t0 >= HINT_BUDGET_MS) return;
+  rivalDone = true;
+  const el = hud.modalBody.querySelector<HTMLElement>('[data-rival]');
+  if (el) {
+    el.textContent = rivalText();
+    el.hidden = false;
+  }
 }
 function toggleHints() {
   const btn = document.getElementById('btn-hints')!;
@@ -1130,7 +1159,7 @@ function place(q: number, r: number) {
       renderGuide();
     }
   }
-  buzz(res.perfect ? 20 : 12);
+  buzz(res.perfect ? 12 + 4 * Math.min(6, res.neighbors) : 12);
   moves.push([q, r, rot]);
   noteTurn(res);
   refreshTradeMarks();
@@ -1592,8 +1621,9 @@ function announce(res: PlaceResult, fairConnected: boolean) {
     hud.bumpScore(res.perfect || res.synergies.length ? 'big' : '');
   }
   if (res.perfect) {
-    sfx.perfect();
-    hud.floater(s.x, s.y - 46, 'Perfeito!', 'big');
+    // R11: a comemoração cresce com as vizinhas (som, brilho e o texto a partir de 4).
+    sfx.perfect(res.neighbors);
+    hud.floater(s.x, s.y - 46, res.neighbors >= 4 ? `Perfeito · ${res.neighbors} vizinhas!` : 'Perfeito!', 'big');
   }
   const notes: { text: string; kind?: '' | 'good' | 'bad' }[] = [];
   for (const p of res.deliveries) {
@@ -1993,6 +2023,7 @@ function showGameOver(again = false) {
   const record = !special && b.score > bestAtStart && b.score > 0;
   const hasQuests = (game.rules.maxQuests > 0 && game.rules.questChance > 0) || b.questsCompleted > 0;
   const nSites = b.sites.length;
+  startRival();
   const nSyn = Object.values(b.synergyCount).reduce((a, c) => a + c, 0);
   const details = [
     `Era ${eraName(b.era)}`,
@@ -2023,6 +2054,7 @@ function showGameOver(again = false) {
     ${game.rules.riverTrade ? '' : `<p class="muted">${details}.</p>`}
     ${b.blessings.length ? `<p class="muted">Cartas da vila: ${b.blessings.map((id) => blessingName(id, theme)).join(', ')}.</p>` : ''}
     ${bestLine ? `<p class="muted">${bestLine}</p>` : ''}
+    ${rival ? `<p class="muted" data-rival${rivalDone ? '' : ' hidden'}>${rivalText()}</p>` : ''}
     ${marksLine()}
     ${dailyBlock()}
     ${ended ? `<p class="muted">Você encerrou esta partida. ${mode.undos - undone > 0 ? 'O desfazer (<kbd>U</kbd>) a retoma.' : ''}</p>` : ''}
@@ -2928,6 +2960,7 @@ function step(now: number) {
   // Onde encaixa: some ao colocar a peça ou girar (a chave muda).
   if ((hints || hintJob) && hintsKey !== hintsKeyNow()) clearHints();
   stepHints();
+  stepRival();
   if (hints) {
     let boxes: ReturnType<typeof hudBoxes> | null = null;
     hints.forEach((m, i) => {
@@ -2936,8 +2969,8 @@ function step(now: number) {
       const girar = turn ? ` · girar ${turn}×` : '';
       // Sugestão fora da janela (a câmera andou depois de pedir): uma seta na borda aponta para ela, e o clique leva a câmera até lá.
       const arrow = edgeArrow(s.x, s.y, innerWidth, innerHeight, HINT_FREE, HINT_PAD, s.behind, (boxes ??= hudBoxes()));
-      if (arrow) markers.push({ id: HINT_EDGE_ID + i, x: arrow.x, y: arrow.y, visible: true, text: `${i + 1}º · +${m.points}`, color: theme.ui.accent, kind: 'edge', angle: arrow.angle });
-      else markers.push({ id: 300000 + i, x: s.x, y: s.y, visible: s.visible, text: `${i + 1}º · +${m.points}${girar}`, color: theme.ui.accent, kind: 'score' });
+      if (arrow) markers.push({ id: HINT_EDGE_ID + i, x: arrow.x, y: arrow.y, visible: true, text: `${i + 1}º · +${m.points}${hintTiles(m.tiles)}`, color: theme.ui.accent, kind: 'edge', angle: arrow.angle });
+      else markers.push({ id: 300000 + i, x: s.x, y: s.y, visible: s.visible, text: `${i + 1}º · +${m.points}${hintTiles(m.tiles)}${girar}`, color: theme.ui.accent, kind: 'score' });
     });
   }
   // Prévia: o total da jogada, e a rota quando ela entra na conta.

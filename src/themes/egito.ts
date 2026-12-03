@@ -210,14 +210,22 @@ export const egito: Theme = {
     {
       id: 'nilometro',
       name: 'Nilômetro',
-      note: 'O Nilo comprido chegou ao campo da cheia: os escribas erguem o nilômetro na margem e passam a medir a água, côvado a côvado.',
+      note: 'O Nilo comprido chegou ao campo da cheia: os escribas erguem o nilômetro na margem, um barco encosta ao pé da escada e a cheia começa a ser medida, côvado a côvado.',
       lore: 'Na ilha de Elefantina, degraus de pedra marcados em côvados desciam até o Nilo. A altura da cheia dizia se o ano seria de fartura ou de fome, e era por ela que os escribas calculavam o imposto da colheita.',
       hint: 'Leve um Nilo comprido até o Campo da cheia.',
-      // Causado por quem joga: o rio de quatro peças que chega a uma peça com campo. O poço com a coluna graduada vai
-      // para a margem, de frente para a água, e dois escribas passam a viver ali, andando em volta dele com o papiro.
+      // Causado por quem joga: o rio de quatro peças que chega a uma peça com campo. O nilômetro é um monumento (`size`):
+      // o terraço fica em terra e a escada desce para a água, a coluna de capitel dourado da altura de uma casa. Ficam
+      // vivos ali dois escribas andando com o papiro, um íbis de dia e o barco do Nilo ancorado ao lado da escada.
       when: [{ kind: 'grupo', terrain: T.Water, min: 4 }, { kind: 'bordas', terrain: T.Field, min: 1 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'nilometro', scale: 1.25, where: 'margem' }, { kind: 'bichos', animal: 'scribe', n: 2, colors: ['#f6f1e2', '#e6d8b4'] }, { kind: 'som', sound: 'sinos' }],
+      effect: [
+        { kind: 'kit', kit: 'nilometro', scale: 1.3, size: 0.15, where: 'margem' },
+        { kind: 'bichos', animal: 'scribe', n: 2, colors: ['#f6f1e2', '#e6d8b4'] },
+        { kind: 'bichos', animal: 'ibis', n: 1, colors: ['#f4f0e6'], time: 'dia' },
+        { kind: 'barco' },
+        { kind: 'evento', event: 'cheia' },
+        { kind: 'som', sound: 'sinos' },
+      ],
     },
     {
       id: 'ra-a-pino',

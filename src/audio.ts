@@ -880,8 +880,10 @@ export class Sfx {
     if (era >= 3) [0, 2, 4].forEach((d) => this.bell(1046.5 * Math.pow(2, semi(d) / 12), t0 + 0.54, 3, 0.035, this.master!));
   }
 
-  perfect() {
-    [7, 12, 16].forEach((s, i) => this.note(s, 0.12 + i * 0.08, 0.7, 0.1));
+  /** Encaixe perfeito (R11): o arpejo cresce com as vizinhas, de duas notas (2 vizinhas) até subir uma oitava e meia (6). */
+  perfect(neighbors = 3) {
+    const n = Math.max(2, Math.min(6, neighbors));
+    [7, 12, 16, 19, 24, 28].slice(0, n).forEach((s, i) => this.note(s, 0.12 + i * 0.08, n >= 5 ? 1 : 0.7, 0.1));
   }
 
   quest() {

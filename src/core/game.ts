@@ -221,10 +221,13 @@ export class Game {
   /**
    * As `n` melhores casas para a peça atual ("Onde encaixa"), com o giro e os pontos reais da
    * jogada (a mesma conta de `place`, sobre uma cópia do tabuleiro). Determinística: não usa
-   * sorteio, não mexe em nada e, para cada casa, fica com o melhor giro. Desempate estável:
-   * mais pontos, depois menor q, menor r e menor giro.
+   * sorteio, não mexe em nada e, para cada casa, fica com o melhor giro. `tiles` são as peças
+   * que a jogada devolve (0 nos modos em que a pilha não cresce), para a etiqueta. A ordem é só
+   * pelos pontos: contar cada peça como 40 pontos (R6) foi medido com as regras v15 e não rendeu
+   * mais (docs/propostas/regras/PLANO.md). Desempate estável: mais pontos, depois menor q,
+   * menor r e menor giro.
    */
-  rankMoves(n: number): (Move & { points: number })[] {
+  rankMoves(n: number): (Move & { points: number; tiles: number })[] {
     const job = this.rankMovesJob(n);
     while (!job.step(Infinity)) {
       // de uma vez
@@ -238,20 +241,21 @@ export class Game {
    * devolve `true` quando acabou; aí `moves` tem a resposta, igual à de `rankMoves`. A fronteira é copiada ao pedir:
    * se a partida mudar no meio (jogada, giro, desfazer), quem chama joga o pedido fora.
    */
-  rankMovesJob(n: number): { step(cells: number): boolean; moves: (Move & { points: number })[] } {
+  rankMovesJob(n: number): { step(cells: number): boolean; moves: (Move & { points: number; tiles: number })[] } {
     const def = this.current;
     const cells = def && n > 0 ? [...this.board.frontier] : [];
-    const out: (Move & { points: number })[] = [];
+    const out: (Move & { points: number; tiles: number })[] = [];
+    const counts = !this.rules.fixedStack && !this.rules.infinite;
     let i = 0;
     const job = {
-      moves: [] as (Move & { points: number })[],
+      moves: [] as (Move & { points: number; tiles: number })[],
       step: (count: number) => {
         for (let c = 0; c < count && i < cells.length; c++, i++) {
           const [q, r] = unkey(cells[i]);
-          let best: (Move & { points: number }) | null = null;
+          let best: (Move & { points: number; tiles: number }) | null = null;
           for (let rot = 0; rot < 6; rot++) {
             const res = this.previewAt(q, r, rot);
-            if (res && (!best || res.points > best.points)) best = { q, r, rot, score: res.points, points: res.points };
+            if (res && (!best || res.points > best.points)) best = { q, r, rot, score: res.points, points: res.points, tiles: counts ? res.tilesGained : 0 };
           }
           if (best) out.push(best);
         }

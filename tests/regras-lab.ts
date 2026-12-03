@@ -11,6 +11,8 @@
 //     --regras='{"closedTiles":0}'   campos de `Rules` por cima do modo e do tema (variações de regra, sem mexer no código)
 //     --nome=base                rótulo da variação (vai no registro)
 //     --cartas='{"produce":2}'   números das cartas da era (`BLESSING`) por cima dos do código
+//     --carta-rio=confluencia    carta do Entrepostos (`Rules.layout`: confluencia | forquilha | enseada); padrão a do jogo (confluencia)
+//     --frete=direto             frete do Entrepostos (`Rules.freight`: direto | madeira); padrão o do jogo (direto)
 //     --carta=primeira           carta da era: primeira (padrão, como o painel) | interacao (prefere as 4 de interação) | outras (prefere as outras 4)
 //     --teto=400                 jogadas por partida antes de parar (a partida que bate no teto conta como "não acaba")
 //     --saida=.cache/regras.jsonl   acrescenta uma linha JSON por partida (padrão: só o resumo na tela)
@@ -24,6 +26,9 @@
 //   economia    pontos + o valor das peças que a jogada devolve + o avanço das missões ativas
 //   planejador  o `economia` olhando a peça seguinte, que o jogo mostra
 //   explorador  o `economia` puxado para o sítio escondido mais perto, e que acha o último assim que pode (o jeito "certo" de jogar os Exploradores)
+//   mercador    (Entrepostos) o `economia` puxado para levar o rio da vila ao cais pendente mais perto (bônus por casa que a água ligada ganha em direção a ele) e que entrega
+//               quando pode; na última entrega faz a conta fria: só a fecha se a pilha que sobra, a `leftoverPoints` por peça, vale mais do que continuar jogando
+//   mercador-apressado  o `mercador` que fecha a última entrega assim que pode, sem conta
 // No modo que acaba ao achar o último sítio, o `economia` faz a conta fria: só o acha se a pilha que sobra, a `leftoverPoints` por peça,
 // vale mais do que continuar jogando com ela (cada peça na pilha rende uns 60 pontos, contando as que ela ainda traz).
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
@@ -31,14 +36,14 @@ import { dirname } from 'node:path';
 import { DEFAULT_RULES, type Board, type PlaceResult, type Quest, type Rules } from '../src/core/board';
 import { BLESSING } from '../src/core/blessings';
 import { Game } from '../src/core/game';
-import { hexDistance, unkey } from '../src/core/hex';
+import { DIRS, hexDistance, hkey, opposite, unkey } from '../src/core/hex';
 import { modeById, modeRules } from '../src/core/modes';
 import { mulberry32 } from '../src/core/rng';
 import { SITE_REWARD } from '../src/core/sites';
 import { T, type TileDef } from '../src/core/tiles';
 import { THEMES } from '../src/themes/themes';
 
-type PlayerId = 'aleatorio' | 'guloso' | 'pontos' | 'economia' | 'planejador' | 'explorador' | 'pecas';
+type PlayerId = 'aleatorio' | 'guloso' | 'pontos' | 'economia' | 'planejador' | 'explorador' | 'pecas' | 'mercador' | 'mercador-apressado';
 type QKind = 'grupo' | 'exata' | 'fechar' | 'perfeitos' | 'interacao';
 const QKINDS: QKind[] = ['grupo', 'exata', 'fechar', 'perfeitos', 'interacao'];
 const qkind = (q: Quest): QKind => (q.kind === 'group' ? (q.exact ? 'exata' : 'grupo') : q.kind === 'close' ? 'fechar' : q.kind === 'perfect' ? 'perfeitos' : 'interacao');
@@ -80,6 +85,8 @@ interface Rec {
   active: number[];
   /** Sítios achados e se a partida acabou pelo objetivo do modo (último sítio ou último frete). */
   sites: number;
+  /** Entrepostos: cais que receberam o frete. */
+  cais?: number;
   goal: boolean;
   /** Por classe de peça (terra só, com rio, com trilho): jogadas, pontos e jogadas de 1 vizinha só (peça "solta"). */
   cls: Record<'terra' | 'rio' | 'trilho', { n: number; pts: number; solo: number }>;
@@ -123,6 +130,47 @@ function sameRot(def: TileDef, rot: number) {
   return false;
 }
 let relief = false;
+
+/** Casas ligadas à vila pela água (as duas bordas encostadas são de água), a mesma conta de `voyage` em `core/ports.ts`. */
+function riverCells(b: Board): [number, number][] {
+  const seen = new Set([hkey(0, 0)]);
+  const out: [number, number][] = [[0, 0]];
+  for (let i = 0; i < out.length; i++) {
+    const [q, r] = out[i];
+    const e = b.get(q, r)?.edges;
+    if (!e) continue;
+    for (let d = 0; d < 6; d++) {
+      if (e[d] !== T.Water) continue;
+      const x = q + DIRS[d][0], y = r + DIRS[d][1];
+      if (seen.has(hkey(x, y)) || b.get(x, y)?.edges[opposite(d)] !== T.Water) continue;
+      seen.add(hkey(x, y));
+      out.push([x, y]);
+    }
+  }
+  return out;
+}
+
+/** Distância (em casas) da água ligada à vila até o cais pendente mais perto; 0 sem cais pendente. */
+function portGap(b: Board) {
+  const pend = b.ports.filter((p) => !p.delivered);
+  if (!pend.length) return 0;
+  let d = 99;
+  for (const [q, r] of riverCells(b)) for (const p of pend) d = Math.min(d, hexDistance(q, r, p.q, p.r));
+  return d;
+}
+
+/** Nota do `mercador`: o `economia` mais 30 por casa que o rio ganha em direção ao cais pendente; na última entrega, a conta fria da pilha (ou, no apressado, um prêmio que vence tudo). */
+function tradeValue(before: Board, c: Cand, rules: Rules, stack: number, hasty: boolean) {
+  let v = econValue(before, c, rules, stack);
+  v += 30 * (portGap(before) - portGap(c.board));
+  // Terra posta ao lado de um cais pendente fecha a casa por onde o rio entraria (a água só encosta em água): não a ponha lá.
+  if (!c.board.get(c.q, c.r)!.edges.includes(T.Water)) for (const p of before.ports) if (!p.delivered && hexDistance(c.q, c.r, p.q, p.r) <= 1) v -= 150;
+  if (c.board.ports.length && c.board.ports.every((p) => p.delivered)) {
+    const left = Math.max(0, stack + (rules.fixedStack ? 0 : c.res.tilesGained) - 1);
+    v += hasty ? 100000 : left * rules.leftoverPoints - left * 60;
+  }
+  return v;
+}
 
 /** Nota do `economia`: pontos, peças devolvidas e avanço das missões que já estavam ativas. */
 function econValue(before: Board, c: Cand, rules: Rules, stack = 0, hunter = false) {
@@ -216,8 +264,18 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
         if (jogador === 'aleatorio') move = cands[Math.floor(rand() * cands.length)];
         else {
           if (jogador === 'pecas') for (const c of cands) c.v = c.res.points + (rules.fixedStack || rules.infinite ? 0 : TILE_V * c.res.tilesGained);
+          else if (jogador === 'mercador' || jogador === 'mercador-apressado') for (const c of cands) c.v = tradeValue(game.board, c, rules, game.stack, jogador === 'mercador-apressado');
           else if (jogador !== 'pontos') for (const c of cands) c.v = econValue(game.board, c, rules, game.stack, jogador === 'explorador');
-          if (jogador === 'planejador') {
+          if (jogador === 'mercador' || jogador === 'mercador-apressado') {
+            // Olha a peça seguinte nas 8 melhores (só um rio reto ou torto na hora certa chega ao cais, e o guloso de um passo se perde).
+            const top = cands.slice().sort((a, b) => b.v - a.v).slice(0, 8);
+            for (const c of top) {
+              let nb = 0;
+              for (const x of candidates(c.board, game.next)) nb = Math.max(nb, tradeValue(c.board, x, rules, game.stack + c.res.tilesGained - 1, jogador === 'mercador-apressado'));
+              c.v += nb;
+            }
+            move = pickBest(top, rand);
+          } else if (jogador === 'planejador') {
             // Olha a peça seguinte nas 6 melhores: soma a melhor resposta dela (pela mesma nota).
             const top = cands.slice().sort((a, b) => b.v - a.v).slice(0, 6);
             for (const c of top) {
@@ -346,7 +404,7 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
     while (game.discardIfStuck());
   }
   for (const q of game.board.quests) if (q.state === 'active') quests[qkind(q)].open++;
-  return { nome, modo: mode.id, tema: theme.id, jogador, seed, score: game.board.score, tiles: game.placedCount, capped, discards: game.discarded, era: game.board.era, eraAt, wonderAt, perfects: game.board.perfects, syn, closed, quests, tilesFrom, pts, dec, stack, placeN, perfN, active, ql, cls, sites: game.board.sites.filter((x) => x.found).length, goal: game.finalSupplyBonus > 0 || (rules.endOnSites && game.board.sites.length > 0 && game.board.sitesLeft() === 0) || (rules.riverTrade && game.board.ports.length > 0 && game.board.ports.every((x) => x.delivered)) };
+  return { nome, modo: mode.id, tema: theme.id, jogador, seed, score: game.board.score, tiles: game.placedCount, capped, discards: game.discarded, era: game.board.era, eraAt, wonderAt, perfects: game.board.perfects, syn, closed, quests, tilesFrom, pts, dec, stack, placeN, perfN, active, ql, cls, sites: game.board.sites.filter((x) => x.found).length, cais: game.board.ports.filter((x) => x.delivered).length, goal: game.finalSupplyBonus > 0 || (rules.endOnSites && game.board.sites.length > 0 && game.board.sitesLeft() === 0) || (rules.riverTrade && game.board.ports.length > 0 && game.board.ports.every((x) => x.delivered)) };
 }
 
 // ------------------------------------------------------------------ resumo
@@ -489,7 +547,7 @@ function summary(recs: Rec[]) {
 
 const args = new Map<string, string>();
 for (const a of process.argv.slice(2)) {
-  const m = /^--([a-z]+)(?:=(.*))?$/.exec(a);
+  const m = /^--([a-z-]+)(?:=(.*))?$/.exec(a);
   if (m) args.set(m[1], m[2] ?? '1');
 }
 if (args.has('resumo')) {
@@ -503,6 +561,8 @@ if (args.has('resumo')) {
   const ate = Number(args.get('ate') ?? 40);
   const over = args.has('regras') ? (JSON.parse(args.get('regras')!) as Partial<Rules>) : {};
   if (args.has('cartas')) Object.assign(BLESSING, JSON.parse(args.get('cartas')!) as Partial<typeof BLESSING>);
+  if (args.has('carta-rio')) over.layout = args.get('carta-rio') as Rules['layout'];
+  if (args.has('frete')) over.freight = args.get('frete') as Rules['freight'];
   const nome = args.get('nome') ?? 'base';
   const teto = Number(args.get('teto') ?? 400);
   const saida = args.get('saida');

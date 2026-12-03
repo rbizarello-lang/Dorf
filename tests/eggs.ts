@@ -374,9 +374,12 @@ for (const th of THEMES) {
   // próxima do kit (um vértice molhado da malha da água) fica do lado da frente dele.
   const egi = THEMES.find((t) => t.id === 'egito')!;
   const nile = [T.Water, T.Field, T.Field, T.Water, T.Grass, T.Grass];
-  let faced = 0, banked = 0;
+  let faced = 0, banked = 0, boats = 0;
+  // Os números do ovo do tema: o nilômetro é um monumento da margem (`size`), e o barco ancora ao lado da escada.
+  const nil = egi.eggs!.find((e) => e.id === 'nilometro')!.effect.find((f) => f.kind === 'kit')!;
+  ok(nil.kind === 'kit' && !!nil.size && nil.where === 'margem', 'margem: o nilômetro do tema é um monumento da margem');
   for (const seed of [5, 81, 640, 7777, 52001, 31337]) {
-    const eggs = [{ id: 'n', kit: 'nilometro' as const, where: 'margem' as const }, { id: 'n', life: { animal: 'scribe' as const, n: 2, colors: ['#fff', '#eee'] } }];
+    const eggs = [{ id: 'n', kit: 'nilometro' as const, where: 'margem' as const, scale: nil.kind === 'kit' ? nil.scale : 1, size: nil.kind === 'kit' ? nil.size : 0 }, { id: 'n', life: { animal: 'scribe' as const, n: 2, colors: ['#fff', '#eee'] } }, { id: 'n', boat: true }];
     const b = buildTile(nile, seed, egi, { ...base, eggs }), again = buildTile(nile, seed, egi, { ...base, eggs });
     const k = b.decos.find((d) => d.key === 'egg:nilometro')!, k2 = again.decos.find((d) => d.key === 'egg:nilometro')!;
     ok(!!k && k.x === k2.x && k.z === k2.z && k.ry === k2.ry, `margem: o nilômetro sai da semente (${seed})`);
@@ -391,11 +394,29 @@ for (const th of THEMES) {
       if (d < near) { near = d; wx = b.water[i]; wz = b.water[i + 2]; }
     }
     if ((Math.cos(k.ry) * (wx - k.x) - Math.sin(k.ry) * (wz - k.z)) / near > 0.5) faced++;
+    // O monumento fica com o meio em terra: a água funda mais próxima está à frente dele, não embaixo.
+    ok(near > 0.08, `margem: o meio do nilômetro fica em terra (${near.toFixed(3)}, ${seed})`);
     const folk = b.decos.filter((d) => d.key === 'fauna:scribe');
-    ok(folk.length === 2 && folk.every((d) => Math.hypot(d.x - k.x, d.z - k.z) < 0.4), `margem: os dois escribas ficam em volta do nilômetro (${seed})`);
+    ok(folk.length === 2 && folk.every((d) => Math.hypot(d.x - k.x, d.z - k.z) < 0.5), `margem: os dois escribas ficam em volta do nilômetro (${seed})`);
+    // O barco do ovo: na água funda, perto da frente do kit, com o casco paralelo à margem (o giro do kit menos 90°).
+    const boat = b.decos.filter((d) => d.key === 'moored' && d.anim === 'bob').find((d) => Math.abs(Math.cos(d.ry - (k.ry - Math.PI / 2)) - 1) < 1e-6);
+    const again2 = again.decos.find((d) => d.key === 'moored' && boat && d.x === boat.x && d.z === boat.z);
+    if (boat) {
+      boats++;
+      ok(!!again2, `barco: sai da semente (${seed})`);
+      let wet = Infinity;
+      for (let i = 0, v = 0; i < b.water.length; i += 3, v++) if (b.wbed[v * 4 + 3] > 0.01) wet = Math.min(wet, Math.hypot(b.water[i] - boat.x, b.water[i + 2] - boat.z));
+      ok(wet < 0.06, `barco: fica sobre a água (${wet.toFixed(3)}, ${seed})`);
+      const d = Math.hypot(boat.x - k.x, boat.z - k.z), ahead = (Math.cos(k.ry) * (boat.x - k.x) - Math.sin(k.ry) * (boat.z - k.z)) / d;
+      ok(d < 0.6 && ahead > 0.3, `barco: ao lado da frente do nilômetro (${d.toFixed(2)}, ${ahead.toFixed(2)}, ${seed})`);
+    }
   }
   ok(banked >= 5, `margem: o nilômetro vai para a beira do Nilo (${banked} de 6)`);
   ok(faced === banked, `margem: a frente do kit olha para a água (${faced} de ${banked})`);
+  ok(boats >= 4, `barco: quase sempre há água funda ao lado da escada (${boats} de 6)`);
+  // Sem kit do mesmo ovo, o barco não nasce.
+  const bobs = (b: ReturnType<typeof buildTile>) => b.decos.filter((d) => d.key === 'moored').length;
+  ok(bobs(buildTile(nile, 5, egi, { ...base, eggs: [{ id: 'n', boat: true }] })) === bobs(buildTile(nile, 5, egi, base)), 'barco: sem o kit, nada');
 }
 
 // --- clareira do segredo: nenhuma árvore em cima do kit, e sem ele a mata da peça fica como era
