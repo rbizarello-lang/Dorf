@@ -2,6 +2,7 @@
 // Cenários sintéticos: peça travada / descarte / fim de jogo por descarte / semente vs. sequência de peças.
 import { Board, DEFAULT_RULES, type Rules } from '../src/core/board';
 import { Game } from '../src/core/game';
+import { rivalFits, rivalJob } from '../src/core/rival';
 import { DIRS, hkey, unkey } from '../src/core/hex';
 import { previewRoutes, routePoints } from '../src/core/routes';
 import { T, generateTile, rotateEdges, type TileDef } from '../src/core/tiles';
@@ -245,12 +246,12 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
   ok(score(T.Village, T.Field, {}, 20) === 8, 'depois do centro e de 20 peças, a jogada seguinte é verão: moinho vale 5+3');
 }
 
-// ---- 10) "Onde encaixa": a 1ª sugestão é a jogada de maior pontuação (oráculo por força bruta)
+// ---- 10) "Onde encaixa": a 1ª sugestão é a jogada de maior pontuação, com as peças que ela devolve (oráculo por força bruta)
 {
   console.log('Cenário 10: rankMoves');
   type Mv = [number, number, number] | null; // null = descarte
-  // Oráculo: refaz a partida do zero por replay e joga de verdade cada (casa, giro); os pontos são os de place().
-  const realPoints = (seed: number, hist: Mv[], q: number, r: number, rot: number) => {
+  // Oráculo: refaz a partida do zero por replay e joga de verdade cada (casa, giro); os pontos e as peças são os de place().
+  const realPlay = (seed: number, hist: Mv[], q: number, r: number, rot: number) => {
     const g = new Game(seed, rules);
     for (const h of hist) {
       if (!h) g.discardIfStuck();
@@ -260,8 +261,10 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
       }
     }
     g.rot = rot;
-    return g.place(q, r)?.points ?? null;
+    const res = g.place(q, r);
+    return res ? { points: res.points, tiles: res.tilesGained } : null;
   };
+  const realPoints = (seed: number, hist: Mv[], q: number, r: number, rot: number) => realPlay(seed, hist, q, r, rot)?.points ?? null;
   let moments = 0, wrongTop = 0, wrongPts = 0, unstable = 0, mutated = 0, sliced = 0;
   for (const seed of [3, 11, 29, 47]) {
     const g = new Game(seed, rules);
@@ -293,7 +296,10 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
           }
         }
         if (!top.length || top[0].points !== best) wrongTop++;
-        for (const m of top) if (realPoints(seed, hist, m.q, m.r, m.rot) !== m.points) wrongPts++;
+        for (const m of top) {
+          const real = realPlay(seed, hist, m.q, m.r, m.rot);
+          if (real?.points !== m.points || real.tiles !== m.tiles) wrongPts++;
+        }
         if (top.some((m, i) => i > 0 && m.points > top[i - 1].points)) wrongTop++;
         if (new Set(top.map((m) => `${m.q},${m.r}`)).size !== top.length) wrongTop++;
       }
@@ -315,7 +321,7 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
   }
   ok(moments >= 40, `${moments} momentos conferidos`);
   ok(wrongTop === 0, 'a 1ª sugestão tem a maior pontuação de todas as casas e giros, em ordem e sem casa repetida');
-  ok(wrongPts === 0, 'os pontos de cada sugestão são os que place() paga');
+  ok(wrongPts === 0, 'os pontos e as peças de cada sugestão são os que place() paga');
   ok(unstable === 0 && mutated === 0, 'determinística e sem efeito colateral');
   ok(sliced === 0, 'em fatias (rankMovesJob), uma casa por chamada, dá a mesma lista e só no fim');
 }
@@ -558,6 +564,37 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
     const r = b.place(1, 0, land(F), 0);
     ok(r.terra === undefined && b.get(1, 0)!.comp === undefined, 'fora da Terra contínua o resultado e a peça não trazem nada da regra');
   }
+}
+
+// ---- 15) Referência do placar (R12): a partida da IA na mesma semente, refeita aqui sem o `rivalJob`.
+{
+  console.log('Cenário 15: partida da IA na mesma semente');
+  let wrong = 0, sliced = 0;
+  for (const seed of [5, 17]) {
+    const r: Rules = { ...rules };
+    const job = rivalJob(seed, r, []);
+    while (!job.step(1)) {
+      // uma jogada por chamada, como o jogo entre dois quadros
+    }
+    const again = rivalJob(seed, r, []);
+    while (!again.step(1000));
+    if (again.score !== job.score || again.tiles !== job.tiles) sliced++;
+    // Oráculo: o guloso do jogo com o desempate de um gerador da semente, a primeira carta e o descarte.
+    const g = new Game(seed, r, []);
+    const rand = mulberry32(seed ^ 0x51a1);
+    for (;;) {
+      while (g.discardIfStuck());
+      const m = g.current && g.placedCount < 400 ? g.bestMove(rand) : null;
+      if (!m) break;
+      g.rot = m.rot;
+      g.place(m.q, m.r);
+      while (g.offers.length) g.choose(0);
+    }
+    if (g.board.score !== job.score || g.placedCount !== job.tiles || job.tiles < 30) wrong++;
+  }
+  ok(wrong === 0, 'a IA joga a partida inteira da semente, com o placar do guloso do jogo');
+  ok(sliced === 0, 'em fatias ou de uma vez, o mesmo placar');
+  ok(!rivalFits({ ...rules, infinite: true }) && !rivalFits({ ...rules, riverTrade: true }) && rivalFits(rules), 'sem referência no Zen nem no Entrepostos');
 }
 
 console.log(bad ? `\n${bad} FALHA(S)` : '\nTodos os cenários sintéticos passaram');

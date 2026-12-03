@@ -128,7 +128,7 @@ class JourneyOracle {
     const rewards = quote.shipments.reduce((sum, [, amount]) => sum + amount, 0);
     const stock = stack - 1 + rewards + result.closed.length;
     const won = quote.ports.every((port) => port.paid !== undefined);
-    const bonus = won ? stock * 20 : 0;
+    const bonus = won ? stock * 30 : 0;
     assert.equal(result.tilesGained, rewards + result.closed.length, `${context}: suprimentos ganhos`);
     assert.equal(game.stack, won ? 0 : stock, `${context}: pilha líquida`);
     assert.equal(game.finalSupplyBonus, bonus, `${context}: bônus de estoque`);
@@ -182,8 +182,8 @@ function fixture(freight: FreightContractId, adjacent = false) {
   approach(2);
   assert.equal(land(2, [[2, 8]]).stack, 31);
   approach(1);
-  assert.equal(land(1, [[1, 6]]).bonus, 700);
-  assert.equal(game.board.score, 770);
+  assert.equal(land(1, [[1, 6]]).bonus, 1050);
+  assert.equal(game.board.score, 1120);
   assert.equal(game.place(...at(4, 0)), null);
 }
 
@@ -195,7 +195,7 @@ function fixture(freight: FreightContractId, adjacent = false) {
   first.approach(1);
   assert.equal(first.land(1, [[1, 6], [0, 4]]).stack, 30);
   first.approach(2);
-  assert.equal(first.land(2, [[2, 8]]).bonus, 720);
+  assert.equal(first.land(2, [[2, 8]]).bonus, 1080);
 
   const after = fixture('madeira');
   after.approach(1);
@@ -203,7 +203,7 @@ function fixture(freight: FreightContractId, adjacent = false) {
   after.approach(0);
   assert.equal(after.land(0, [[0, 10]]).stack, 36);
   after.approach(2);
-  assert.equal(after.land(2, [[2, 8]]).bonus, 840);
+  assert.equal(after.land(2, [[2, 8]]).bonus, 1260);
 
   const { at, place, heading, game } = fixture('madeira', true);
   const water = [heading, other(heading)];

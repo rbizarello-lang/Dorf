@@ -58,7 +58,9 @@ export const MODES: readonly Mode[] = [
     name: 'Entrepostos',
     tagline: 'Comece com 24 peças e leve o rio da vila até os três cais. Escolha a carta e o frete.',
     // `synergyTilesEvery: 0`: a viagem é contada peça a peça, então as construções não produzem aqui.
-    rules: { riverTrade: true, startTiles: 24, sites: 0, maxQuests: 0, blessings: false, influence: false, wonderStages: 0, eraTiles: 0, synergyTilesEvery: 0 },
+    // A peça que sobra vale 30 (R9; era 20): com 20, segurar a última entrega e jogar a pilha até o fim rendia 9% a mais do
+    // que fechar a viagem logo; com 30 fechar rende uns 5% a mais (docs/propostas/regras/PLANO.md, R9).
+    rules: { leftoverPoints: 30, riverTrade: true, startTiles: 24, sites: 0, maxQuests: 0, blessings: false, influence: false, wonderStages: 0, eraTiles: 0, synergyTilesEvery: 0 },
     undos: 5,
   },
   {

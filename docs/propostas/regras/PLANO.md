@@ -49,9 +49,20 @@ Entrepostos e Terra contínua ficam sem a produção (`synergyTilesEvery: 0`): c
 
 **O que não entrou e por quê:**
 
-- R6, a ordem do "Onde encaixa" por pontos + peças: a etiqueta do fantasma já mostra as peças desde o PR #147. A ordem mexe em `rankMoves`, que o PR #145 (otimização) reescreve em fatias; fica para depois dele, na frente de jogabilidade.
-- R9, a peça que sobra no Entrepostos: é do Astra.
-- R11 (comemoração do perfeito por vizinhas) e R12 (placar da IA na mesma semente): não mudam o replay e podem entrar a qualquer hora. A R13 (tirar modos de "Mais modos") entrou em 02/12/2026, com o ok do Roger.
+- R6, R9, R11 e R12 entraram em 03/12/2026 (abaixo). A R13 (tirar modos de "Mais modos") entrou em 02/12/2026, com o ok do Roger.
+
+## O que entrou depois (03/12/2026)
+
+Nada disto muda o replay: sem `SAVE_VERSION` novo. Medidas em [dados/r6-r9.md](dados/r6-r9.md).
+
+| # | O que mudou | Onde |
+|---|---|---|
+| R6 | **O "Onde encaixa" mostra as peças que a jogada devolve** ("1º · +45 · +1 peça"), mas **continua ordenado só pelos pontos**. Ordenar por pontos + 40 por peça foi medido de novo com as regras v15 e não rende: −0,4% a −3,7% pareado com pesos de 15 a 70, e o p90 cai de 10.146 para ~8.200. Com a produção (R10), contar peças leva às interações (62 → 89 por partida) e estraga os cercos (20 → 13). O +5,8% do plano era das regras de antes. | `Game.rankMovesJob` (`tiles`), `main.ts` (`hintTiles`) |
+| R9 | **Entrepostos: a peça que sobra vale 30** (era 20). Com 20, segurar a última entrega e jogar a pilha até o fim rendia 9% a mais do que fechar a viagem; o empate fica perto de 26. O laboratório ganhou os jogadores `mercador` e `mercador-apressado` e as opções `--carta-rio=` e `--frete=`. O save é apagado no fim da partida, então a sobra nunca entra num replay; os recordes antigos do modo ficam um pouco mais fáceis de bater. | `modes.ts` |
+| R11 | **O encaixe perfeito comemora pelo número de vizinhas:** o arpejo vai de 2 notas (2 vizinhas) a 6 (6 vizinhas), o brilho de 26 a 50 faíscas, o anel cresce até 1,6× e, com as 6 vizinhas, sobe o bando de pássaros; a partir de 4 o texto diz "Perfeito · 5 vizinhas!". Com 2 vizinhas fica como era. O vídeo mostra o mesmo (`World.placeFx`). | `audio.ts`, `world.ts`, `main.ts` |
+| R12 | **O placar final diz quanto a IA do jogo fez com as mesmas peças** ("Com as mesmas peças, a IA do jogo fez 942 pontos (30 peças)."). É a gulosa do `?demo` (`Game.bestMove`), com o desempate de um gerador da semente e a primeira carta da era: o número é o mesmo em qualquer máquina. A conta começa quando o placar abre e anda 8 ms por quadro. Não aparece no Zen (não acaba), no Entrepostos (a IA não leva o frete) nem em partida de teste. | `core/rival.ts`, `main.ts` |
+
+Para o Entrepostos fica uma pergunta de desenho, sem mudança: nem o `mercador`, que olha uma peça à frente, entrega os três cais em mais de 12% das partidas (metade para no primeiro), e com pilha de 200 peças ainda não fecha. À mão a viagem fecha em 14 jogadas, então o jogador automático é fraco; mas, se quem joga também tiver dificuldade, a folga está nas peças de canal (`channelTile`), não na pontuação.
 - Guanabara e Chamonix seguem com as regras padrão.
 
 ## Como foi medido
@@ -226,7 +237,7 @@ R3 e R4 juntas custam 5% a 9% do placar (medido: −4,8% ± 1,8 e −9,0% ± 3,2
 
 | # | Mudança | Evidência | Efeito medido | Custo | Replay |
 |---|---|---|---|---|---|
-| R6 | **Mostrar as peças na etiqueta do fantasma ("+40 · +5 peças") e ordenar o "Onde encaixa" por pontos + 40 por peça.** É interface, da frente de jogabilidade; fica aqui porque sai do D1. | D1 | +5,8% para quem segue a dica; a etiqueta passa a dizer o que a jogada vale. | P | não |
+| R6 | **Mostrar as peças na etiqueta do fantasma ("+40 · +5 peças") e ordenar o "Onde encaixa" por pontos + 40 por peça.** É interface, da frente de jogabilidade; fica aqui porque sai do D1. | D1 | +5,8% para quem segue a dica (regras de antes; com as v15, nada: ver [O que entrou depois](#o-que-entrou-depois-03122026)); a etiqueta passa a dizer o que a jogada vale. | P | não |
 | R7 | **Missões que crescem:** a cada 5 missões cumpridas, as novas pedem 1 a mais (botão `questGrowth: 5`, já no código). | D6 | `planejador`: p90 de 336 para 268 peças, nenhuma partida no teto, placar −12%. `economia`: −7%, p90 de 217 para 183. `pontos`: −1%. Freia só quem está longe. | P | sim |
 | R8 | **Cartas de interação:** as quatro são a metade fraca do baralho; ver [Cartas da era](#cartas-da-era). Reforçar ou trocar. | D2 | Hoje, preferir sempre as outras quatro rende 20 a 26 pontos percentuais a mais do que preferir as de interação: a escolha não é escolha. | P a M | sim |
 | R9 | **Entrepostos: conferir a peça que sobra** (20 hoje; a conta pede 35 a 40). É do Astra. | D4 | estimativa, não simulada | P | só o modo |

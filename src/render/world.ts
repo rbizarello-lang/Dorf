@@ -4185,9 +4185,12 @@ export class World {
         return slot?.chunk.freightWater(slot.start, slot.count, true);
       }, (x, z) => this.fl(x, z));
     }
+    // Encaixe perfeito (R11): o brilho e o anel crescem com as vizinhas (2 = o de sempre); com as 6, o bando de pássaros.
     if (res.perfect) {
-      this.burst(x, z, 'sparkle', 26);
-      this.halo(x, z);
+      const n = Math.max(2, Math.min(6, res.neighbors));
+      this.burst(x, z, 'sparkle', 14 + 6 * n);
+      this.halo(x, z, 1 + 0.15 * (n - 2));
+      if (n === 6 && !this.reducedMotion) this.flushBirds(x, z);
     }
     if (res.placed.eraMark !== undefined) {
       this.burst(x, z, 'sparkle', 30, 0.3);
