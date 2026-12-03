@@ -70,6 +70,8 @@ export class PropLayer {
   private hi = 0;
   private full = true;
   private boundsDirty = false;
+  /** Caixa do que os enfeites ocupam (vazia sem enfeite): o `World` mede dela a distância da câmera para esconder a camada longe. */
+  readonly bounds = new THREE.Box3();
 
   constructor(
     private mat: THREE.Material,
@@ -225,7 +227,7 @@ export class PropLayer {
     if (!this.boundsDirty) return;
     this.boundsDirty = false;
     // A esfera cobre o que os enfeites ocupam (as faixas vazias ficam na origem e não contam).
-    const box = new THREE.Box3();
+    const box = this.bounds.makeEmpty();
     for (const s of this.segs.values()) for (const it of s.items) {
       box.expandByPoint(v.set(it.x, it.y0, it.z));
       box.expandByPoint(v.set(it.x, it.y1, it.z));

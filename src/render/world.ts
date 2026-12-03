@@ -91,11 +91,19 @@ const DETAIL: Record<Quality, number> = { cinema: 1.6, ultra: 1.35, high: 1, med
 const TIER_CAP: Record<Quality, number> = { cinema: 3, ultra: 3, high: 3, medium: 2, low: 1 };
 /**
  * Detalhes vivos: os enfeites parados vão numa malha por bloco de `PROP_REGION` × `PROP_REGION` casas (não pelo super-bloco dos
- * lotes, que é o mapa quase todo): de perto a câmera só desenha os blocos à vista. Com 8 um mapa de 300 peças abria 8 malhas
- * (+7 draw calls com tudo à vista); com 12 são 4 ou 5.
+ * lotes, que é o mapa quase todo): de perto a câmera só desenha os blocos à vista e os perto dela (`cullProps`). Com 12 um bloco
+ * que entrava no quadro por um canto, lá no fundo, mandava à GPU todos os enfeites dele; com 6 o corte por distância acerta o
+ * que de fato está longe (Holanda de perto, 300 peças: -75 mil triângulos), ao custo de um draw call a mais com a câmera baixa.
+ * Do zoom aberto a malha toda some, então os blocos a mais não pesam no panorama.
  */
-const PROP_REGION = 12;
+const PROP_REGION = 6;
 const propRegion = (q: number, r: number) => `${Math.floor(q / PROP_REGION)},${Math.floor(r / PROP_REGION)}`;
+/**
+ * Detalhes vivos: a camada de enfeites de um bloco some quando o ponto dela mais perto da câmera fica além de `PROP_FAR` vezes o
+ * alcance da malha toda (o da troca das árvores pela versão leve, em distância real), com `PROP_FAR_HYST` de folga.
+ */
+const PROP_FAR = 1;
+const PROP_FAR_HYST = 0.6;
 /** Detalhes vivos: até que distância da câmera os enfeites parados fazem sombra (vezes o alcance do nível). */
 const PROP_SHADE_DIST = 8.5;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
@@ -2830,7 +2838,8 @@ export class World {
 
   /**
    * Detalhes vivos: os enfeites parados (`prop:<kit>` e o espantalho) não vão para um lote por kit, e sim para uma malha só por
-   * bloco de 12×12 casas (`PropLayer`, `propRegion`): o tema tem mais de 20 tipos e cada lote era um draw call. Some de longe (`propsNear`).
+   * bloco de 6×6 casas (`PropLayer`, `propRegion`): o tema tem mais de 20 tipos e cada lote era um draw call. Some de longe (`propsNear`)
+   * e, bloco a bloco, quando fica longe da câmera (`cullProps`).
    */
   private propLayers = new Map<string, PropLayer>();
   private isProp(key: string) {
@@ -2863,6 +2872,21 @@ export class World {
     if (on === this.propsNear) return;
     this.propsNear = on;
     for (const layer of this.propLayers.values()) layer.mesh.visible = on;
+  }
+  /**
+   * Com a câmera baixa, de perto, o fundo da tela fica longe: a camada de um bloco inteiro entrava no quadro por um canto e
+   * mandava à GPU os triângulos de todos os enfeites dele, que lá atrás têm poucos pixels. Cada camada some quando
+   * o ponto dela mais perto da câmera fica além do mesmo alcance em que a malha toda some no zoom aberto (`edge`, em distância
+   * real da câmera), com folga para não piscar. Só esconde: nada é refeito.
+   */
+  private cullProps(edge: number) {
+    if (!this.propsNear) return;
+    const eye = this.camera.position;
+    for (const layer of this.propLayers.values()) {
+      if (layer.bounds.isEmpty()) continue;
+      const d = layer.bounds.distanceToPoint(eye);
+      layer.mesh.visible = d < edge + (layer.mesh.visible ? PROP_FAR_HYST : -PROP_FAR_HYST);
+    }
   }
   /**
    * A sombra dos enfeites só com a câmera bem perto: são miúdos, e a sombra de cada um vira menos de um pixel do mapa de sombra
@@ -5011,6 +5035,7 @@ export class World {
 
     // Enfeites parados: somem junto com a troca das árvores pela versão leve.
     this.setPropsNear(this.rig.dist < treeEdge + (this.propsNear ? 0.4 : -0.4));
+    this.cullProps(treeEdge * (this.rig.eye / this.rig.dist) * PROP_FAR);
     this.setPropsShade(this.rig.dist < PROP_SHADE_DIST * reach + (this.propsShade ? 0.4 : -0.4));
     // Aldeões só de perto, com o mesmo limiar da metade fina das plantas.
     this.life.folkNear = this.rig.dist < 13 * reach;
