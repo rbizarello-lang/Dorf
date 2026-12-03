@@ -3,10 +3,13 @@ import type { Theme } from './types';
 
 // Capadócia bizantina (estudo "Novos temas para o Retalhos", 03/12/2026): a Anatólia central nos séculos X e XI, quando
 // os vales de Göreme, Ihlara e Soğanlı se encheram de igrejas e mosteiros escavados no tufo vulcânico. O relevo do tema
-// são as chaminés de fada (cones de tufo claro com chapéu de basalto, `relief.style: 'chamine'`), a vila é de casas
+// são as chaminés de fada (cones de tufo claro com chapéu de basalto, `relief.style: 'chamine'`) e, em parte das peças,
+// um maciço de tufo com a fachada de um mosteiro escavada (`relief.monastery`, pedido do Roger em 03/12/2026), a vila é de casas
 // cúbicas de pedra de tufo com terraço, a lavoura é de vinhas e trigo no fundo dos vales, e os pombais pintados de ocre
 // adubam as vinhas. A maravilha é o mosteiro-fortaleza num pico furado de celas (como Uçhisar). Cuidados do estudo: sem
-// balões (são do século XX), sem caricatura de monge e sem números fixos sobre as cidades subterrâneas.
+// caricatura de monge e sem números fixos sobre as cidades subterrâneas. Os balões de ar quente (`balloons`) são um
+// anacronismo de propósito, pedido do Roger em 03/12/2026: só existem lá desde os anos 1990, mas são a imagem da
+// Capadócia de hoje.
 
 export const capadocia: Theme = {
   id: 'capadocia',
@@ -117,6 +120,8 @@ export const capadocia: Theme = {
     fence: ['#a8907a', '#9a8068'],
   },
   animals: { kind: 'goat', colors: ['#3a302a', '#e8dcc8', '#8a6a4a'] },
+  // Anacronismo pedido pelo Roger: os balões da Capadócia de hoje, à deriva no vento da manhã.
+  balloons: { colors: ['#d23a2a', '#e8a62b', '#2f6fb8', '#3f9a5a', '#9a4ea8', '#e46a2a'], n: [4, 6] },
   fauna: [
     { kind: 'donkey', weight: 1, colors: ['#8a7a6a', '#6a5a4a', '#a89a8a'], time: 'dia', where: 'prado', chance: 0.18 },
     { kind: 'camel', weight: 0.4, colors: ['#b8946a', '#a8845a'], time: 'tarde', where: 'prado', chance: 0.1 },
@@ -133,7 +138,7 @@ export const capadocia: Theme = {
   atmos: { haze: 1.05, hazeColor: '#d8d8d8', wind: 0.6, filter: [1.01, 1, 1.02] },
   season: 1,
   // O relevo são as chaminés de fada: tufo claro com chapéu de basalto, em grupos sobre um talude comum.
-  relief: { amp: 0.6, style: 'chamine', rock: '#dcaa82' },
+  relief: { amp: 0.6, style: 'chamine', rock: '#dcaa82', monastery: 0.4 },
   synergy: { lumber: 'Carpintaria do vale', mill: 'Lagar de pedra', pasture: 'Pasto das cabras', apiary: 'Colmeias do vale' },
   blessingNames: { cartographers: 'Guias de caravana', builders: 'Talhadores de tufo', pilgrims: 'Hospedeiros dos peregrinos' },
   folk: { skin: '#cfa888', hat: 'scarf', hatColor: '#8e4a3a' },

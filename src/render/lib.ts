@@ -2844,6 +2844,10 @@ export class Lib {
         // Chaminés de fada: o grupo de cones de tufo com chapéu, no mesmo `peak` (mesma pegada da serra).
         set('peak', cap.fairyChimneyGeometry(PRIMS));
         this.farGeos.set('peak', cap.fairyChimneyGeometry(PRIMS, { far: true }));
+        if (theme.relief.monastery) {
+          set('mosteiro', cap.rockMonasteryGeometry(PRIMS));
+          this.farGeos.set('mosteiro', cap.rockMonasteryGeometry(PRIMS, { far: true }));
+        }
       } else if (theme.relief.style === 'falesia') {
         // Falésia: mesas de arenito de topo chato, no mesmo `peak` (mesma pegada da serra).
         set('peak', mesaGeometry({ foot }));
@@ -2901,6 +2905,7 @@ export class Lib {
     set('coin', coinGeometry());
     set('bird', theme.skyBirds?.kit === 'arara' ? macawGeometry(TOOLS, theme.skyBirds.colors) : birdGeometry());
     set('bird:gold', birdGeometry('#f4c63a', 0.5));
+    if (theme.balloons) set('balloon', cap.hotAirBalloonGeometry(PRIMS));
     for (let e = 0; e < 4; e++) set(`center:${e}`, centerGeometry(e, theme));
     set('monument:log', monumentGeometry('log', theme.trunk));
     set('monument:statue', monumentGeometry('statue', theme.trunk));
@@ -2980,7 +2985,8 @@ export class Lib {
     if (key === 'crop:icefield' || key === 'icecamp') return this.mats.ice;
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;
-    if (key === 'peak') return this.mats.relief;
+    // O mosteiro escavado da Capadócia (`relief.monastery`) toma o lugar das chaminés: a mesma rocha.
+    if (key === 'peak' || key === 'mosteiro') return this.mats.relief;
     if (key === 'hill' || seg.SCULPTED.has(key) || prov.PROV_SCULPTED.has(key) || ni.NI_SCULPTED.has(key) || cap.CAP_SCULPTED.has(key)) return this.mats.reliefSoft;
     return this.mats.deco;
   }

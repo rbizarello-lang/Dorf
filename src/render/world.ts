@@ -4492,14 +4492,16 @@ export class World {
   }
 
   /** Posição da i-ésima serra ou morro assentado (`window.__relief`), ou null. */
-  reliefPos(i: number): { x: number; z: number; kind: string } | null {
-    const all: { x: number; z: number; kind: string }[] = [];
+  reliefPos(i: number): { x: number; z: number; kind: string; fx: number; fz: number } | null {
+    const all: { x: number; z: number; kind: string; fx: number; fz: number }[] = [];
     for (const [k, p] of this.pools) {
       const kind = poolKey(k);
-      if (kind !== 'peak' && kind !== 'hill') continue;
+      if (kind !== 'peak' && kind !== 'hill' && kind !== 'mosteiro') continue;
       for (let j = 0; j < p.count; j++) {
         p.mesh.getMatrixAt(j, tmpM);
-        all.push({ x: tmpM.elements[12], z: tmpM.elements[14], kind });
+        // fx, fz: para onde aponta a frente (+x) do kit, já girado.
+        const e = tmpM.elements, n = Math.hypot(e[0], e[2]) || 1;
+        all.push({ x: e[12], z: e[14], kind, fx: e[0] / n, fz: e[2] / n });
       }
     }
     return all[i] ?? null;

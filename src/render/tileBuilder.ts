@@ -2973,7 +2973,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const { x, z, ry, sx, sy, sz, reach } = relief;
         if (kind === 'peak') {
           // Em platô a serra encolhe (o platô já soma 0,3 a 0,6 de altura): o conjunto fica abaixo de ~1,3 sobre o nível 0.
-          D('peak', x, 0, z, ry, [sx, sy * (lv ? (lv.own === 1 ? 0.78 : 0.62) : 1), sz], vary(lr, tc(rel.rock ?? theme.rock), 0.08));
+          // Chaminés de fada: parte das peças ganha o mosteiro escavado (`relief.monastery`), por um sorteio à parte (o resto não muda).
+          const mon = rel.style === 'chamine' && !!rel.monastery && mulberry32((seed ^ RELIEF_SEED ^ 0x40a57) >>> 0)() < rel.monastery;
+          D(mon ? 'mosteiro' : 'peak', x, 0, z, ry, [sx, sy * (lv ? (lv.own === 1 ? 0.78 : 0.62) : 1), sz], vary(lr, tc(rel.rock ?? theme.rock), 0.08));
           reserved.push([x, z, reach * 0.85]);
         } else {
           const gi = [sectorAt(x, z), 0, 1, 2, 3, 4, 5].find((i) => edges[i] === T.Grass || edges[i] === T.Forest) ?? 0;

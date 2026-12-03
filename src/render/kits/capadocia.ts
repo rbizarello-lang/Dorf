@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { KPart, Prims } from './inverno';
-import { lathe, sculpt, type SPart } from './escultura';
+import { lathe, sculpt, wedge, type SPart } from './escultura';
 import { PEAK } from '../relief';
 
 // Kits da Capadócia bizantina (Anatólia, séculos X e XI): as chaminés de fada de tufo com chapéu de basalto (o relevo do
@@ -11,7 +11,7 @@ import { PEAK } from '../relief';
 type Col = THREE.ColorRepresentation;
 
 /** Kits esculpidos daqui (material de normais suaves, `reliefSoft`, escolhido em `Lib.material`). */
-export const CAP_SCULPTED: ReadonlySet<string> = new Set(['egg:pombal']);
+export const CAP_SCULPTED: ReadonlySet<string> = new Set(['egg:pombal', 'balloon']);
 
 const CAP = '#5e4c42'; // chapéu de basalto
 const HOLE = '#3a2a24'; // vão escavado
@@ -153,4 +153,156 @@ export function pombalGeometry(P: Prims): THREE.BufferGeometry {
   dove(0.02, 0.19, -0.04, 1.2, 2.4, true);
   dove(-0.05, 0.17, 0.03, 1.2, 4.1, true);
   return sculpt(P, parts);
+}
+
+/**
+ * Balão de ar quente (`Theme.balloons`): o envelope em gomos alternados (a cor da instância e um creme), a boca escura, o
+ * queimador que acende à noite e o cesto de vime pendurado por quatro cabos. Fora de época de propósito: os balões
+ * sobrevoam a Capadócia desde os anos de 1990 e viraram a imagem dela. Pé do cesto em y = 0; uns 0,3 de altura (um balão
+ * real tem três ou quatro vezes a altura de uma casa).
+ */
+export function hotAirBalloonGeometry(P: Prims): THREE.BufferGeometry {
+  const prof: [number, number][] = [[0.02, 0.07], [0.032, 0.095], [0.062, 0.14], [0.082, 0.19], [0.087, 0.225], [0.077, 0.26], [0.048, 0.285], [0, 0.294]];
+  const parts: SPart[] = [];
+  const G = 12;
+  for (let i = 0; i < G; i++) {
+    const a0 = (i / G) * Math.PI * 2, a1 = ((i + 1) / G) * Math.PI * 2;
+    parts.push(i % 2 ? { geo: wedge(prof, 2, a0, a1, [false, false]), color: '#f3ead8', soft: 50 } : { geo: wedge(prof, 2, a0, a1, [false, false]), color: '#fff', tint: 1, soft: 50 });
+  }
+  // A boca do envelope (anel escuro) e o queimador.
+  parts.push({ geo: P.cyl(0.021, 0.019, 0.006, 10, 0, 0.066), color: '#3a2e28' });
+  parts.push({ geo: P.cyl(0.006, 0.008, 0.01, 6, 0, 0.046), color: '#4a4440' });
+  parts.push({ geo: P.oct(0.006).translate(0, 0.06, 0), color: '#ffb347', glow: 1 });
+  // O cesto de vime e os cabos até a boca.
+  parts.push({ geo: P.box(0.026, 0.02, 0.026), color: '#8a6440' });
+  parts.push({ geo: P.box(0.028, 0.004, 0.028, 0, 0.019, 0), color: '#5e4430' });
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) parts.push({ geo: P.strut([sx * 0.012, 0.022, sz * 0.012], [sx * 0.014, 0.068, sz * 0.014], 0.0012), color: '#3a2e28' });
+  return sculpt(P, parts);
+}
+
+/** Face da frente do mosteiro escavado: a rocha é cortada em parede quase vertical a partir deste x (em +x). */
+const MON_FACE = 0.2;
+/** Perfil do maciço do mosteiro (raio, altura), alongado em z por `MON_LONG`. */
+const MON_PROF: [number, number][] = [[0.3, 0], [0.29, 0.15], [0.275, 0.3], [0.25, 0.42], [0.2, 0.52], [0.14, 0.6], [0.07, 0.66], [0, 0.69]];
+const MON_LONG = 1.15;
+
+/**
+ * Mosteiro escavado na rocha (pedido do Roger, 03/12/2026): um maciço de tufo arredondado, cortado na frente (+x) numa
+ * parede quase vertical onde os monges esculpiram a fachada, como em Göreme, Selime e no vale de Ihlara: o portal de arco
+ * em ferradura, a arcada cega com pilastras, a cornija, a fileira de janelas da galeria de cima (as da frente acesas à
+ * noite), a cruz em relevo, a faixa pintada de ocre e cal dos buracos de pombo e a escada cortada na rocha. Nos flancos,
+ * celas soltas; no alto, duas chaminés de fada com o chapéu de basalto. A cor da instância é o tufo (`tint = 1`); vãos e
+ * pintura têm cor fixa. Fica no lugar de uma parte das chaminés (`Theme.relief.monastery`), na mesma pegada delas.
+ * `far` = a versão leve de longe: o maciço, as chaminés e os vãos maiores.
+ */
+export function rockMonasteryGeometry(P: Prims, o: { far?: boolean } = {}): THREE.BufferGeometry {
+  const far = !!o.far;
+  const parts: KPart[] = [];
+  // Raio do perfil na altura y e x da face da frente nessa altura (a parede tem um leve talude no pé).
+  const rAt = (y: number) => {
+    for (let i = 1; i < MON_PROF.length; i++) {
+      const [r0, y0] = MON_PROF[i - 1], [r1, y1] = MON_PROF[i];
+      if (y <= y1) return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+    }
+    return 0;
+  };
+  const hAt = (r: number) => {
+    for (let i = 1; i < MON_PROF.length; i++) {
+      const [r0, y0] = MON_PROF[i - 1], [r1, y1] = MON_PROF[i];
+      if (r >= r1) return y0 + ((y1 - y0) * (r0 - r)) / (r0 - r1);
+    }
+    return MON_PROF[MON_PROF.length - 1][1];
+  };
+  const faceX = (y: number) => MON_FACE + Math.max(0, rAt(y) - MON_FACE) * 0.12;
+  // O maciço: torno alongado em z, com a frente aplainada em parede, em faixas de tufo de tons diferentes (os estratos de
+  // cinza vulcânica, brancos, rosados e ocres). As faixas são tornos separados com os mesmos ângulos e o mesmo desvio, que é
+  // função só da posição: as emendas casam sem fresta.
+  const roughen = (g: THREE.BufferGeometry) => {
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      // Sulcos de erosão verticais nos flancos (como nas chaminés), mais fundos a meia altura, e um roído miúdo; a frente fica
+      // lisa para a fachada.
+      const a = Math.atan2(z / MON_LONG, x), side = 1 - Math.max(0, Math.cos(a)) ** 2;
+      const flute = (0.11 * Math.sin(a * 11 + 1.3) + 0.05 * Math.sin(a * 5 + 0.4)) * Math.sin((Math.PI * Math.min(y, 0.66)) / 0.66) * side;
+      const k = 1 + flute + (far ? 0 : 0.035 * Math.sin(x * 41 + z * 29) * Math.sin(y * 37 + x * 13) * side);
+      const nx = x * k;
+      pos.setXYZ(i, nx > MON_FACE ? MON_FACE + (nx - MON_FACE) * 0.12 : nx, y, z * k);
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+  const band = (ya: number, yb: number) => {
+    const pts: [number, number][] = [[rAt(ya), ya], ...MON_PROF.filter(([, y]) => y > ya && y < yb), [rAt(yb), yb]];
+    return lathe(pts, far ? 8 : 24).scale(1, 1, MON_LONG);
+  };
+  const top = MON_PROF[MON_PROF.length - 1][1];
+  const bands: [number, number, string][] = far ? [[0, top, '#fff']] : [[0, 0.16, '#f2e2d6'], [0.16, 0.3, '#fff'], [0.3, 0.42, '#f4d2c2'], [0.42, 0.54, '#fff6ea'], [0.54, top, '#ecd8c6']];
+  for (const [ya, yb, c] of bands) parts.push({ geo: roughen(band(ya, yb)), color: c, tint: 1, grad: [0.86, 1.06, 0, top] });
+  // Dois ombros mais baixos fundidos ao maciço, dos lados e atrás: o conjunto lê como um penhasco roído, não como uma cúpula.
+  for (const [x, z, r, H, k] of [[-0.1, 0.27, 0.18, 0.4, 0], [-0.06, -0.28, 0.16, 0.32, 1]] as const) {
+    const g = lathe([[r, 0], [r * 0.9, H * 0.3], [r * 0.66, H * 0.65], [r * 0.34, H * 0.92], [0, H]], far ? 6 : 13);
+    if (!far) {
+      const gp = g.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < gp.count; i++) {
+        const a = Math.atan2(gp.getZ(i), gp.getX(i)), f = 1 + 0.09 * Math.sin(a * 7 + k * 2) * Math.sin((Math.PI * gp.getY(i)) / H);
+        gp.setX(i, gp.getX(i) * f);
+        gp.setZ(i, gp.getZ(i) * f);
+      }
+    }
+    parts.push({ geo: (far ? g : P.jitter(g, 0.006, 84 + k)).translate(x, 0, z), color: '#fff', tint: 1, grad: [0.86, 1.06, 0, H] });
+  }
+  // Talude de cascalho de tufo em volta do pé.
+  parts.push({ geo: lathe([[0.46, 0], [0.36, 0.025], [0.26, 0.04], [0, 0.045]], far ? 8 : 16).scale(1, 1, MON_LONG), color: '#fff', tint: 1, grad: [0.8, 0.92, 0, 0.045] });
+  // Três chaminés de fada brotando do alto do maciço, atrás da fachada.
+  for (const [x, z, r, H, k] of [[-0.05, 0.04, 0.07, 0.24, 0], [-0.03, -0.16, 0.055, 0.18, 1], [-0.1, 0.27, 0.06, 0.2, 2]] as const) {
+    const y0 = k === 2 ? 0.36 : hAt(Math.hypot(x, z / MON_LONG)) - 0.03;
+    const prof: [number, number][] = [[r, 0], [r * 0.9, H * 0.25], [r * 0.62, H * 0.6], [r * 0.42, H * 0.84], [0, H * 0.84]];
+    const g = lathe(prof, far ? 6 : 11);
+    parts.push({ geo: (far ? g : P.jitter(g, r * 0.04, 90 + k)).translate(x, y0, z), color: '#fff', tint: 1, grad: [1.06, 0.88, 0, H] });
+    parts.push({ geo: lathe([[r * 0.62, 0], [r * 0.56, r * 0.22], [r * 0.28, r * 0.5], [0, r * 0.6]], far ? 5 : 9).rotateZ(0.08 - k * 0.14).translate(x, y0 + H * 0.84 - r * 0.04, z), color: CAP });
+  }
+  const g0 = 0.045; // chão da fachada (o alto do talude junto à parede)
+  // Vão escavado na face: a caixa escura e, por cima, o arco (um disco de eixo em x, metade dentro da caixa).
+  const opening = (y: number, z: number, w: number, h: number, color: Col, glow = 0, tint = 0) => {
+    const fx = faceX(y + h / 2);
+    parts.push({ geo: P.box(0.012, h, w, fx, y, z), color, glow, tint });
+    parts.push({ geo: P.cyl(w / 2, w / 2, 0.012, far ? 6 : 10).translate(0, -0.006, 0).rotateZ(Math.PI / 2).translate(fx, y + h, z), color, glow, tint });
+  };
+  // Relevo que sai da parede (pilastras, cornijas, degraus), do tufo da instância, um pouco mais claro.
+  const relief = (y: number, z: number, w: number, h: number, d = 0.016) => parts.push({ geo: P.box(d, h, w, faceX(y + h / 2) + d * 0.25, y, z), color: '#fff', tint: 1, grad: [1.1, 1.0, 0, 0.45] });
+  if (far) {
+    opening(g0, 0, 0.06, 0.075, HOLE);
+    for (const z of [-0.1, 0.1]) opening(g0 + 0.14, z, 0.03, 0.035, HOLE);
+    return P.kit(parts);
+  }
+  // Andar de baixo: o portal de arco em ferradura e a arcada cega, dois nichos de cada lado entre pilastras.
+  opening(g0, 0, 0.052, 0.07, HOLE);
+  for (const z of [-0.142, -0.074, 0.074, 0.142]) opening(g0 + 0.008, z, 0.044, 0.058, '#8e7060', 0, 1);
+  for (const z of [-0.178, -0.108, -0.04, 0.04, 0.108, 0.178]) relief(g0, z, 0.014, 0.094);
+  // Cornija sobre a arcada.
+  relief(g0 + 0.1, 0, 0.39, 0.01, 0.02);
+  // Galeria de cima: cinco janelas de arco, a do meio dá lugar à cruz em relevo; as de dentro acendem à noite.
+  for (const [z, lit] of [[-0.13, 0], [-0.065, 0.9], [0.065, 0.9]] as const) opening(g0 + 0.125, z, 0.026, 0.032, lit ? '#ffcf8a' : HOLE, lit);
+  relief(g0 + 0.122, 0, 0.008, 0.05, 0.012);
+  relief(g0 + 0.152, 0, 0.032, 0.008, 0.012);
+  relief(g0 + 0.185, 0, 0.36, 0.008, 0.018);
+  // Terceiro andar: celas pequenas, sem moldura (as celas dos monges, sobre a igreja).
+  for (const z of [-0.12, -0.04, 0.04, 0.12]) parts.push({ geo: P.box(0.012, 0.026, 0.018, faceX(g0 + 0.23), g0 + 0.215, z), color: HOLE });
+  for (const z of [-0.08, 0, 0.08]) parts.push({ geo: P.box(0.012, 0.024, 0.016, faceX(g0 + 0.36), g0 + 0.345, z), color: HOLE });
+  // Faixa pintada dos buracos de pombo: cal com molduras de ocre e as fileiras de vãos.
+  const py = g0 + 0.29, pfx = faceX(py + 0.02) + 0.004;
+  parts.push({ geo: P.box(0.004, 0.04, 0.16, pfx, py, 0), color: '#efe4d0' });
+  for (const y of [py - 0.002, py + 0.038]) parts.push({ geo: P.box(0.006, 0.006, 0.17, pfx + 0.001, y, 0), color: '#a8442f' });
+  for (let i = 0; i < 7; i++) parts.push({ geo: P.box(0.006, 0.008, 0.008, pfx + 0.001, py + 0.016, -0.066 + i * 0.022), color: HOLE });
+  // Escada cortada na rocha subindo pelo flanco direito até uma porta alta.
+  for (let i = 0; i < 6; i++) relief(g0 + i * 0.022, 0.236 - i * 0.011, 0.026, 0.008, 0.022);
+  opening(g0 + 0.135, 0.17, 0.026, 0.04, HOLE);
+  // Celas soltas nos flancos e atrás (a luz de uma ou outra acende à noite).
+  for (const [a, y, lit] of [[1.7, 0.16, 0], [2.3, 0.24, 0.8], [2.9, 0.12, 0], [3.5, 0.28, 0], [4.1, 0.18, 0.8], [4.7, 0.1, 0]] as const) {
+    const r = rAt(y) * 0.97, x = Math.cos(a) * r, z = Math.sin(a) * r * MON_LONG;
+    const n = Math.atan2(Math.sin(a) / MON_LONG, Math.cos(a));
+    parts.push({ geo: P.box(0.012, 0.03, 0.02).rotateY(-n).translate(x, y, z), color: lit ? '#ffcf8a' : HOLE, glow: lit });
+  }
+  return P.kit(parts);
 }

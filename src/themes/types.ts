@@ -555,6 +555,12 @@ export interface Theme {
    */
   skyBirds?: { kit: SkyBirdKit; colors: [string, string, string]; n?: [number, number] };
   /**
+   * Balões de ar quente à deriva sobre o tabuleiro (kit `balloon`, `kits/capadocia.ts`): de dia e na hora dourada, todos
+   * no mesmo vento, devagar, e somem à noite. `colors` são as cores dos gomos (uma por balão, em rodízio); `n` é quantos
+   * (padrão 3 a 5). Só aparência: andam pelo `dt` do mundo, fora do save e do replay.
+   */
+  balloons?: { colors: string[]; n?: [number, number] };
+  /**
    * Piloto de modelos prontos (`?modelos`): troca o kit de cada lugar por um modelo convertido de um acervo CC0
    * (`render/kits/modelos.ts`). `primary` pinta as partes de cor primária do modelo; sem ela, pinta-as a cor da instância.
    * Nenhum tema o preenche por conta própria: quem o faz é `applyModelos` (`themes/modelos.ts`), só com a chave ligada.
@@ -675,6 +681,11 @@ export interface Theme {
      * `SWELL_DEFAULT` (`world.ts`) nos outros. Só aparência.
      */
     swell?: number;
+    /**
+     * Só com 'chamine': a chance (0 a 1) de a peça com relevo ganhar, no lugar das chaminés, um mosteiro escavado na rocha
+     * (kit `mosteiro`, `kits/capadocia.ts`: o maciço de tufo com a fachada esculpida), por um sorteio à parte da semente.
+     */
+    monastery?: number;
   };
   /** Quanto da neve de inverno cobre as parcelas de plantação (1 = tudo, o padrão; 0 = nada). O lago congelado usa um valor baixo: o gelo azul não some sob a neve. */
   fieldSnow?: number;
