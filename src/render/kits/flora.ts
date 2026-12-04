@@ -36,10 +36,12 @@ export type FloraGeo =
   | 'whitepine' // pinheiro-branco: mastro reto com bandejas horizontais desencontradas e o topo torto
   | 'sugarmaple' // bordo-açucareiro no outono: copa oval cheia, amarela embaixo e vermelha em cima
   | 'openpoplar' // choupo de copa aberta: alto e estreito, mas em tufos soltos com o tronco à vista (não a coluna fechada)
-  | 'apricot'; // damasqueiro em flor: árvore de pomar, baixa, em taça, com as flores em pipoca nos ramos
+  | 'apricot' // damasqueiro em flor: árvore de pomar, baixa, em taça, com as flores em pipoca nos ramos
+  | 'apple' // macieira de pomar: baixa, tronco curto e torto que abre em taça podada, copa larga em tufos e maçãs vermelhas
+  | 'orange'; // laranjeira de quintal: tronco curto, copa quase esférica, densa e escura que desce ao chão, com laranjas
 
 /** Todas as formas deste arquivo: o teste monta cada uma, esteja ou não na mata de um tema. */
-export const FLORA_GEOS: readonly FloraGeo[] = ['pollard', 'alder', 'doum', 'sugi', 'momiji', 'buriti', 'tortuosa', 'scots', 'birchbare', 'larch', 'arolla', 'ipe', 'mango', 'rowan', 'akamatsu', 'tamarisk', 'plane', 'aleppo', 'oldolive', 'elm', 'whitepine', 'sugarmaple', 'openpoplar', 'apricot'];
+export const FLORA_GEOS: readonly FloraGeo[] = ['pollard', 'alder', 'doum', 'sugi', 'momiji', 'buriti', 'tortuosa', 'scots', 'birchbare', 'larch', 'arolla', 'ipe', 'mango', 'rowan', 'akamatsu', 'tamarisk', 'plane', 'aleppo', 'oldolive', 'elm', 'whitepine', 'sugarmaple', 'openpoplar', 'apricot', 'apple', 'orange'];
 
 type V3 = [number, number, number];
 type Col = THREE.ColorRepresentation;
@@ -376,6 +378,37 @@ export function floraParts(geo: FloraGeo, trunk: Col, far: boolean): Part[] {
         parts.push(blob(far ? 0.06 : 0.044, [1.15, 0.85, 1.15], [tip[0], tip[1] + 0.012, tip[2]], 180 + i, [0.86, 1.12, 0.14, 0.24]));
       }
       parts.push(blob(0.05, [1.15, 0.85, 1.15], [0.004, 0.235, 0], 186, [0.9, 1.14, 0.2, 0.28]));
+      return parts;
+    }
+    case 'apple': {
+      // Pomar podado em taça: tronco curto e torto, quatro galhos grossos que abrem, uma massa de folhas em cada ponta e as
+      // maçãs (cor fixa, vermelhas) salpicadas na borda da copa.
+      const bark = '#5b4a3f', fork: V3 = [0.004, 0.075, 0.002];
+      const parts: Part[] = [wood([0, 0, 0], [0.012, 0.035, 0.004], 0.03, 0.026, bark), wood([0.012, 0.035, 0.004], fork, 0.026, 0.02, bark)];
+      const fruit = (at: V3, r: number): Part => ({ geo: new THREE.OctahedronGeometry(r, 0).translate(...at), color: '#c4302b', grad: [0.85, 1.12, 0.1, 0.3] });
+      for (let i = 0; i < 4; i++) {
+        const a = 0.5 + i * 1.57, out = 0.1, tip: V3 = [Math.cos(a) * out, 0.16 + (i % 2) * 0.012, Math.sin(a) * out];
+        if (!far) parts.push(wood(fork, [tip[0] * 0.8, tip[1] - 0.025, tip[2] * 0.8], 0.012, 0.008, bark));
+        parts.push(blob(far ? 0.085 : 0.068, [1.2, 0.74, 1.15], tip, 200 + i, [0.74, 1.1, 0.12, 0.24]));
+        if (!far) parts.push(fruit([tip[0] + Math.cos(a + 0.5) * 0.075, tip[1] - 0.008, tip[2] + Math.sin(a + 0.5) * 0.075], 0.013), fruit([tip[0] + Math.cos(a - 0.7) * 0.06, tip[1] + 0.034, tip[2] + Math.sin(a - 0.7) * 0.06], 0.012));
+      }
+      parts.push(blob(far ? 0.075 : 0.06, [1.2, 0.7, 1.2], [0, 0.215, 0], 210, [0.86, 1.12, 0.18, 0.26]));
+      if (!far) parts.push(fruit([0.03, 0.2, 0.05], 0.013));
+      return parts;
+    }
+    case 'orange': {
+      // Copa quase esférica e densa, que desce perto do chão: uma massa grande, uma saia de lóbulos em volta e um no alto;
+      // as laranjas (cor fixa) aparecem na superfície.
+      const bark = '#4f3d33';
+      const parts: Part[] = [];
+      if (!far) parts.push(wood([0, 0, 0], [0.004, 0.065, 0], 0.03, 0.024, bark));
+      parts.push(blob(0.115, [1.05, 0.95, 1.05], [0, 0.16, 0], 220, [0.66, 1.08, 0.06, 0.27]));
+      for (let i = 0; i < (far ? 3 : 5); i++) {
+        const a = (i / (far ? 3 : 5)) * Math.PI * 2 + 0.4;
+        parts.push(blob(far ? 0.085 : 0.07, [1.1, 0.8, 1.1], [Math.cos(a) * 0.085, 0.095, Math.sin(a) * 0.085], 221 + i, [0.62, 1, 0.05, 0.16]));
+        if (!far) parts.push({ geo: new THREE.OctahedronGeometry(0.016, 0).translate(Math.cos(a + 0.4) * 0.15, 0.13 + (i % 2) * 0.05, Math.sin(a + 0.4) * 0.15), color: '#ee8a1c', grad: [0.85, 1.12, 0.1, 0.25] });
+      }
+      parts.push(blob(far ? 0.075 : 0.065, [1.15, 0.78, 1.15], [0.01, 0.24, 0], 230, [0.88, 1.12, 0.2, 0.3]));
       return parts;
     }
   }

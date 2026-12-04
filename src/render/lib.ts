@@ -17,6 +17,7 @@ import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts,
 import * as inv from './kits/inverno';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
+import * as anc from './kits/ancias';
 import * as cid from './kits/cidade';
 import { alpeCenterParts, bulboGeometry, campanileGeometry, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
 import { capelaGeometry, piloneGeometry, temploCenterParts } from './kits/nilo';
@@ -1175,6 +1176,8 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
     case 'sugarmaple':
     case 'openpoplar':
     case 'apricot':
+    case 'apple':
+    case 'orange':
       return kit(floraParts(geo, trunk, farTree));
     case 'waxpalm': {
       // Palmeira-de-cera dos Andes: o tronco claro e altíssimo é o que a identifica. D53: copa com 8 folhas largas e coroa cheia.
@@ -1209,7 +1212,7 @@ const SOFT: Partial<Record<TreeGeo, number>> = { cypress: 0.45, spire: 0.5, sugi
  * perene: está aqui para a primavera travada do Oriente não o desbotar para o rosa da cerejeira. O mesmo vale para as que são a cor
  * de uma estação só (o ipê em flor, o bordo de outono, o damasqueiro em flor) e para a galharia nua da sorveira.
  */
-const EVERGREEN: ReadonlySet<string> = new Set<TreeGeo>(['conifer', 'spire', 'cypress', 'umbrella', 'araucaria', 'niwaki', 'sugi', 'scots', 'arolla', 'momiji', 'akamatsu', 'aleppo', 'whitepine', 'olive', 'oldolive', 'mango', 'ipe', 'sugarmaple', 'apricot', 'rowan']);
+const EVERGREEN: ReadonlySet<string> = new Set<TreeGeo>(['conifer', 'spire', 'cypress', 'umbrella', 'araucaria', 'niwaki', 'sugi', 'scots', 'arolla', 'momiji', 'akamatsu', 'aleppo', 'whitepine', 'olive', 'oldolive', 'mango', 'orange', 'ipe', 'sugarmaple', 'apricot', 'rowan']);
 
 /** Formas com ponta, folha ou cristal: a quina é a forma, então ficam facetadas. */
 const FACETED: ReadonlySet<TreeGeo> = new Set<TreeGeo>(['crystal', 'cactus', 'palm', 'waxpalm', 'bamboo', 'doum', 'buriti', 'birchbare', 'rowan']);
@@ -1289,6 +1292,8 @@ export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
   lavender: { rowGap: 0.052, step: 0.04, scale: [0.8, 1.0], rowColor: false },
   sunflower: { rowGap: 0.05, step: 0.036, scale: [1.05, 1.3], rowColor: false },
   vineyard: { rowGap: 0.065, step: 0.045, scale: [1, 1.1], rowColor: false },
+  gobelet: { rowGap: 0.082, step: 0.078, scale: [0.9, 1.1], rowColor: false },
+  cassava: { rowGap: 0.06, step: 0.048, scale: [0.85, 1.15], rowColor: false },
   papyrus: { rowGap: 0.06, step: 0.05, scale: [0.85, 1.15], rowColor: false },
   tea: { rowGap: 0.06, step: 0.05, scale: [0.95, 1.1], rowColor: false },
   coffee: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false },
@@ -1431,6 +1436,37 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
         { geo: cyl(0.003, 0.004, 0.025, 4).rotateZ(0.6).translate(0.006, 0.03, 0), color: '#6a5040' },
         { geo: jitter(ico(0.03, 0), 0.006, 36).scale(1.1, 0.85, 1.1).translate(0, 0.058, 0), color: '#fff', tint: 1, grad: [0.75, 1.08, 0.035, 0.085] },
       ]);
+    case 'gobelet': {
+      // Vinha em taça (cepa baixa, sem estaca nem arame, Provença e Capadócia): o toco torto se abre em quatro braços curtos e
+      // cada braço carrega um tufo de folhas; os quatro tufos fazem uma taça baixa e larga, com os cachos à sombra dela. As cepas ficam
+      // soltas, com a terra à vista entre elas (`CROP_LAYOUT`): coladas, a vinha lia como um tapete de alface. Três braços e três tufos,
+      // de madeira sem tampa (94 triângulos): com quatro de cada e as tampas a cepa custava 160, e a vinha cobre meia Provença.
+      const stem = (rt: number, rb: number, h: number, seg: number) => new THREE.CylinderGeometry(rt, rb, h, seg, 1, true).translate(0, h / 2, 0);
+      const parts: Part[] = [{ geo: stem(0.0045, 0.0065, 0.022, 4).rotateZ(0.12), color: '#5a4030' }];
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2 + 0.4, ax = Math.cos(a), az = Math.sin(a);
+        parts.push({ geo: stem(0.0022, 0.0034, 0.018, 3).rotateZ(-0.75).rotateY(-a).translate(ax * 0.002, 0.018, az * 0.002), color: '#5a4030' });
+        parts.push({ geo: jitter(ico(0.014, 0), 0.003, 40 + k).scale(1.15, 0.8, 1.15).translate(ax * 0.013, 0.033 + (k % 2) * 0.004, az * 0.013), color: '#fff', tint: 1, grad: [0.72, 1.1, 0.024, 0.045] });
+      }
+      parts.push({ geo: oct(0.006).scale(0.8, 1.3, 0.8).translate(0.008, 0.021, 0.004), color: '#4a2246' });
+      return kit(parts);
+    }
+    case 'cassava': {
+      // Mandioca da roça mineira: três hastes finas e claras, cada uma com uma estrela de folhas palmadas no alto.
+      const parts: Part[] = [];
+      for (const [x, z, h, k] of [
+        [0, 0, 0.075, 0],
+        [0.011, 0.007, 0.062, 1],
+        [-0.009, 0.009, 0.068, 2],
+      ]) {
+        parts.push({ geo: cyl(0.0018, 0.0026, h, 3, x, 0, z), color: '#a08468' });
+        for (let j = 0; j < 5; j++) {
+          const a = (j / 5) * Math.PI * 2 + k * 0.7;
+          parts.push({ geo: new THREE.PlaneGeometry(0.006, 0.026).translate(0, 0.013, 0).rotateX(-1.05).rotateY(-a + Math.PI / 2).translate(x, h - 0.004, z), color: '#fff', tint: 1, grad: [0.78, 1.08, h - 0.03, h] });
+        }
+      }
+      return kit(parts);
+    }
     case 'icefield':
       return inv.icefieldGeometry(PRIMS);
     case 'hydro':
@@ -2256,6 +2292,15 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
       return ach.lagoCarpaGeometry(PRIMS);
     case 'gato-da-sorte':
       return ach.gatoSorteGeometry(PRIMS);
+    case 'tilia-ancia':
+    case 'sicomoro-ancia':
+    case 'jequitiba-ancia':
+    case 'freixo-ancia':
+    case 'larico-ancia':
+    case 'oliveira-ancia':
+    case 'carvalho-ancia':
+    case 'cinar-ancia':
+      return anc.anciaGeometry(PRIMS, kit_);
   }
 }
 
@@ -3242,8 +3287,8 @@ export class Lib {
     this.farGeos.clear();
     for (const g of this.closeGeos.values()) g.dispose();
     this.closeGeos.clear();
-    // As árvores da mata, mais as que só aparecem em fileira ou na praça (`hedgerows`, `squareTree`).
-    for (const f of [...theme.forest, ...(theme.hedgerows ?? []), ...(theme.squareTree ? [theme.squareTree] : [])]) {
+    // As árvores da mata, mais as que só aparecem em fileira, na praça ou no pomar (`hedgerows`, `squareTree`, `orchard`).
+    for (const f of [...theme.forest, ...(theme.hedgerows ?? []), ...(theme.squareTree ? [theme.squareTree] : []), ...(theme.orchard ? [theme.orchard] : [])]) {
       if (this.geos.has(`tree:${f.geo}`)) continue;
       // Nível 0 = de perto (só a miniatura tem), 1 = vista de jogo, 2 = de longe.
       const build = (lod: Lod) => {

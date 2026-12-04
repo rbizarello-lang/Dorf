@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
+import { loft } from './escultura';
 import type { TreeGeo } from '../../themes/types';
-import { rnd, bole, bough, crown, parts, roots, tuft, type Col, type Lod, type V3 } from './arvore';
+import { bole, bough, crown, parts, roots, tuft, type Col, type Lod, type V3 } from './arvore';
 
 // Folhosas em estilo de miniatura (ferramentas e contrato em arvore.ts): copa em tufos sobre galhos à vista.
 // Um `case` por espécie; espécie sem `case` devolve null e fica com o desenho de antes.
@@ -99,23 +100,53 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       );
     }
     case 'willow': {
-      // Salgueiro-chorão: tronco inclinado que abre em braços arqueados, copa baixa e larga em três tufos achatados e,
-      // em volta, a cortina de ramos pendentes, tufos esticados para baixo quase até o chão.
+      // Salgueiro-chorão: tronco inclinado que abre em dois braços, copa abobadada (três massas achatadas, a do meio
+      // mais alta) e, caindo da beira dela, uma cascata de ramos finos: cada ramo é uma vara de arame que sobe um
+      // pouco, arqueia para fora e pende, com franja de folhinhas alongadas que diminuem para a ponta. Os ramos
+      // ficam espaçados (o tronco aparece por dentro da cortina) e os de dentro são mais curtos que os de fora. Nos
+      // níveis 1 e 2 a franja perde folhinhas; no 2 a cascata inteira é uma saia aberta de 6 lados.
       const fork: V3 = [0.012, 0.13, 0];
-      const n = lod === 2 ? 6 : 8;
-      return parts(
+      const dome = [
+        crown(0.075, [0.015, 0.222, 0], 460, lod, { s: [1.25, 0.7, 1.2], sprigs: lod === 0 ? 0 : 2, sprig: 0.45 }),
+        crown(0.055, [-0.05, 0.2, 0.02], 461, lod, { s: [1.2, 0.6, 1.15], sprigs: 0 }),
+        crown(0.055, [0.07, 0.205, -0.015], 462, lod, { s: [1.2, 0.6, 1.15], sprigs: 0 }),
+      ];
+      const out: Part[] = parts(
         bole([[0, 0, 0], [0.01, 0.07, 0.002], fork], 0.026, 0.02, trunk, lod, { flare: 0.5 }),
-        roots(3, 0.024, 0.055, trunk, lod, 12),
-        bough(fork, [-0.05, 0.19, 0.02], 0.012, 0.007, trunk, lod),
-        bough(fork, [0.07, 0.2, -0.015], 0.012, 0.007, trunk, lod),
-        crown(0.075, [0.015, 0.215, 0], 460, lod, { s: [1.3, 0.6, 1.25], sprigs: 2, sprig: 0.45 }),
-        crown(0.055, [-0.05, 0.2, 0.02], 461, lod, { s: [1.2, 0.6, 1.15], sprigs: 1 }),
-        crown(0.055, [0.07, 0.205, -0.015], 462, lod, { s: [1.2, 0.6, 1.15], sprigs: 1 }),
-        Array.from({ length: n }, (_, i) => {
-          const a = (i / n) * Math.PI * 2 + 0.2 + rnd(i, 5) * 0.4, h = 0.12 + rnd(i + 7, 5) * 0.045, rr = 0.09 + rnd(i + 3, 5) * 0.025;
-          return tuft(0.027, [0.015 + Math.cos(a) * rr, 0.205 - h * 0.47, Math.sin(a) * rr], 470 + i, lod, { s: [0.62, h / 0.054, 0.62], flat: 0, light: [0.74, 1.05], small: true });
-        }),
+        bough(fork, [-0.05, 0.19, 0.02], 0.012, 0.007, trunk, lod === 0 ? 1 : lod),
+        bough(fork, [0.07, 0.2, -0.015], 0.012, 0.007, trunk, lod === 0 ? 1 : lod),
+        dome,
       );
+      if (lod === 2) {
+        out.push({ geo: new THREE.CylinderGeometry(0.1, 0.118, 0.17, 6, 1, true).translate(0.015, 0.125, 0), color: '#fff', tint: 1, grad: [0.7, 1.05, 0.04, 0.21] });
+        return out;
+      }
+      // A cortina: três saias de folhagem penduradas da beira da copa (a de fora mais comprida), de pregas verticais e
+      // barra em pontas desiguais (a franja), com duas janelas abertas por onde o tronco aparece. Tudo tingido pela cor
+      // da instância; as pregas mais claras na ponta e escuras no vinco dão a cascata de ramos.
+      const cx = 0.015;
+      const skirtOf = (n: number, rad: number, hem: number, drop: number, seed: number, top = 0.205): THREE.BufferGeometry => {
+        const rings: V3[][] = [[], [], []];
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * Math.PI * 2 + seed, ca = Math.cos(a), sa = Math.sin(a), odd = k % 2;
+          const gap = [1.25, 4.35].some((w) => Math.abs(Math.atan2(Math.sin(a - w), Math.cos(a - w))) < 0.3);
+          const pr = rad * (odd ? 1.1 : 0.96), y = gap ? 0.15 : odd ? hem - drop * (0.5 + 0.5 * ((k * 5) % 3) / 2) : hem + drop * 0.5;
+          rings[0].push([cx + ca * rad * 0.72, top, sa * rad * 0.72]);
+          rings[1].push([cx + ca * pr, top - 0.05, sa * pr]);
+          rings[2].push([cx + ca * pr * (gap ? 0.9 : odd ? 1.05 : 1), y, sa * pr * (gap ? 0.9 : odd ? 1.05 : 1)]);
+        }
+        const g = loft(rings, [false, false]), pos = g.attributes.position as THREE.BufferAttribute, sh = new Float32Array(pos.count);
+        for (let v = 0; v < pos.count; v++) {
+          const ang = Math.atan2(pos.getZ(v), pos.getX(v) - cx) - seed, pf = 0.5 - 0.5 * Math.cos(ang * (n / 2));
+          sh[v] = (0.74 + 0.46 * THREE.MathUtils.clamp((top + 0.005 - pos.getY(v)) / 0.16, 0, 1)) * (0.8 + 0.36 * pf);
+        }
+        g.setAttribute('shade', new THREE.BufferAttribute(sh, 1));
+        return g;
+      };
+      const sk = (g: THREE.BufferGeometry): Part => ({ geo: g, color: '#fff', tint: 1, round: true });
+      out.push(sk(skirtOf(lod === 0 ? 32 : 16, 0.105, 0.095, 0.075, 0.1)), sk(skirtOf(lod === 0 ? 40 : 20, 0.113, 0.105, 0.06, 0.55)));
+      if (lod === 0) out.push(sk(skirtOf(22, 0.085, 0.115, 0.05, 0.4, 0.2)), sk(skirtOf(14, 0.06, 0.13, 0.04, 0.9, 0.2)));
+      return out;
     }
     case 'mango': {
       // Mangueira: domo denso, largo e escuro que desce quase ao chão, de lóbulos sobrepostos (seis em volta, um grande

@@ -18,7 +18,7 @@ import { housesAtEra } from '../themes/progress';
 import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type FarmsteadKind, type Landmark, type Theme } from '../themes/types';
 import { BODY, CROP_LAYOUT, MURETA_LEN, type HouseMeta } from './lib';
 import { STELLING_HUB } from './kits/cidade';
-import { bandCrop, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
+import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
 
 // `corner` e `edgeMid` fazem seno e cosseno a cada chamada e entram nos laços de cada vértice (distância à borda, arrimos): guarda por índice.
 /** Comporta no relevo suave: o espelho do arrozal de baixo cresce este tanto e mede a altura da água a esta distância do centro. */
@@ -1626,9 +1626,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const dL = opts.continuous ? 0 : (tone() - 0.5) * 0.12, dH = opts.continuous ? 0 : ((tone() - 0.5) * 16) / 360;
   // Campo grande: o chão da lavoura deixa de ser terra nua e toma a cor da cultura da peça (a mesma que `lavouraCells` sorteia
   // primeiro); na tulipa e no bulbo, pouco, para as faixas de cor não sumirem.
+  // Lavoura mista (`pieceBand`): a peça que não sorteia a cultura das faixas planta as outras culturas, e o chão não desenha o canteiro.
+  const tulips = pieceBand(theme, seed);
+  const offBand = !tulips && !!bandCrop(theme);
+  const fieldCrops = offBand ? theme.crops.filter((c) => c !== bandCrop(theme)) : theme.crops;
   const lavGround = (() => {
     if (LAVOURA !== 'campo') return null;
-    const c = weighted(mulberry32((seed ^ LAV_SEED) >>> 0), theme.crops.map((k) => [k, k.weight] as const));
+    const c = tulips ?? weighted(mulberry32((seed ^ LAV_SEED) >>> 0), fieldCrops.map((k) => [k, k.weight] as const));
     return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'bulb' || c.style === 'lavender' ? 0.15 : 0.5);
   })();
   const groundCols = edges.map((t) => {
@@ -2733,9 +2737,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   }
 
   // --- Plantações: parcelas de terra com fileiras de plantas.
-  const tulips = bandCrop(theme);
-  const tulipStage = tulips && edges.includes(T.Field) ? opts.fieldPose?.stage ?? 3 : undefined;
-  const cropKinds = theme.crops.map((c) => [c, c.weight] as const);
+  const tulipStage = edges.includes(T.Field) ? (tulips ? opts.fieldPose?.stage ?? 3 : offBand ? NO_BAND : undefined) : undefined;
+  const cropKinds = fieldCrops.map((c) => [c, c.weight] as const);
   // Cultura e parcelas de cada borda de plantação, para a aba da emenda (mais abaixo).
   const abaCrops: (CropKind | null)[] = [null, null, null, null, null, null];
   const abaPlots: V2[][][] = [[], [], [], [], [], []];
@@ -2744,7 +2747,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const fieldSpots: [number, number, number, number][] = [];
   // Campo grande: células que cobrem a lavoura inteira no lugar das parcelas soltas (lavouraCells), todas da mesma cultura e
   // com as fileiras na mesma direção (`lavDir`).
-  const lavCells = LAVOURA === 'campo' && edges.includes(T.Field) ? lavouraCells(edges, seed, theme.crops, [...road.paths, ...water.paths], (x, z) => !!field && field.e(x, z) - (shape.lake ? BANK_EXTRA : 0) < 0.03) : null;
+  const lavCells = LAVOURA === 'campo' && edges.includes(T.Field) ? lavouraCells(edges, seed, fieldCrops, [...road.paths, ...water.paths], (x, z) => !!field && field.e(x, z) - (shape.lake ? BANK_EXTRA : 0) < 0.03) : null;
   const lavDir = mulberry32((seed ^ LAV_SEED ^ 0x9e37) >>> 0)() * Math.PI;
   for (let i = 0; i < 6; i++) {
     if (edges[i] !== T.Field || tulips) continue;
@@ -3065,7 +3068,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const wetTile = edges.includes(T.Water);
   // Onda 4 do estudo: o mesmo com a peça que tem via, vila ou plantação (`near: 'via' | 'vila' | 'campo'`).
   const nearTile = { agua: wetTile, via: edges.includes(T.Rail), vila: edges.includes(T.Village), campo: edges.includes(T.Field) };
-  const forestKinds = theme.forest.map((k) => [k, k.weight * (k.near ? (nearTile[k.near] ? NEAR_WET : NEAR_DRY) : 1)] as const);
+  // Faixas de altitude (`forest[].alt`, onda 4): o peso da espécie pelo nível da casa; sem nível (pilha, galeria), o de sempre.
+  const altBand = opts.levels ? Math.max(0, Math.min(2, Math.round(opts.levels.own))) : -1;
+  const forestKinds = theme.forest.map((k) => [k, k.weight * (k.near ? (nearTile[k.near] ? NEAR_WET : NEAR_DRY) : 1) * (k.alt && altBand >= 0 ? k.alt[altBand] : 1)] as const);
   // Densidade da mata por bioma (`Theme.forestOpen`): rala no seco, fechada na beira d'água.
   const forestOpen = theme.forestOpen ? (wetTile ? (theme.forestOpen.wet ?? 1) : theme.forestOpen.dry) : 1;
   // Clareira da serraria: as árvores perto dela viram tocos (sem sorteio a mais, para o resto
@@ -4500,7 +4505,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // --- Arrumação da vegetação (onda 4 do estudo): árvores em fileira na beira da água ou da via (`Theme.hedgerows`) e a árvore da
   // praça (`Theme.squareTree`). Gerador à parte e antes dos detalhes vivos (que desviam delas): o resto da peça não muda, e o tema
   // sem os campos não gasta nada.
-  if (theme.hedgerows?.length || theme.squareTree) {
+  if (theme.hedgerows?.length || theme.squareTree || theme.orchard) {
     const hr = mulberry32((seed ^ 0x4ed9e0) >>> 0);
     const walls = decos.filter((o) => o.key.startsWith('wall:') || o.key === 'well' || o.key === 'bridge' || o.key.startsWith('gate'));
     const offWalls = (x: number, z: number, m: number) => walls.every((o) => Math.hypot(o.x - x, o.z - z) > m);
@@ -4545,6 +4550,33 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (!free(x, z, 0.06) || !offWalls(x, z, 0.1) || (road.paths.length && distToPaths(x, z, road.paths) < 0.05)) continue;
           plant(sq.geo, sq.colors, x, z, sq.scale ?? 1.9);
           break;
+        }
+      }
+    }
+    // Pomar em grade (`Theme.orchard`): um setor de prado vizinho de um setor de vila ou de lavoura da mesma peça. As fileiras correm
+    // paralelas à borda do setor, a partir dela; cada árvore só entra em chão livre, seco e fora da via e das casas. Gerador próprio.
+    const orc = theme.orchard;
+    if (orc) {
+      const or = mulberry32((seed ^ 0x90a4ad) >>> 0);
+      const roll = or(), pickS = or();
+      const near = (i: number) => edges[(i + 1) % 6] === T.Village || edges[(i + 5) % 6] === T.Village || edges[(i + 1) % 6] === T.Field || edges[(i + 5) % 6] === T.Field;
+      const secs = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Grass && near(i));
+      if (roll < orc.chance && secs.length && !opts.center) {
+        const i = secs[Math.floor(pickS * secs.length) % secs.length], pitch = orc.pitch ?? 0.18;
+        const [mx, mz] = edgeMid(i), nx = mx / INR, nz = mz / INR, tx = -nz, tz = nx;
+        for (let d = INR - 0.11; d > 0.3; d -= pitch) {
+          // Meia largura do setor nesta distância do centro (60° de abertura), menos a folga para o setor vizinho.
+          const half = d * Math.tan(Math.PI / 6) - 0.07;
+          for (let u = -Math.floor(half / pitch) * pitch; u <= half + 1e-6; u += pitch) {
+            const x = nx * d + tx * u + (or() - 0.5) * 0.012, z = nz * d + tz * u + (or() - 0.5) * 0.012;
+            if (!free(x, z, 0.07) || !offWalls(x, z, 0.12)) continue;
+            if (field && field.e(x, z) < 0.04) continue;
+            if (road.paths.length && distToPaths(x, z, road.paths) < 0.06) continue;
+            const s = (orc.scale ?? 0.62) * TREE_SCALE * (0.94 + or() * 0.12);
+            D(`tree:${orc.geo}`, x, 0, z, or() * Math.PI * 2, [s, s * (0.95 + or() * 0.1), s], vary(or, tc(pick(or, orc.colors)), 0.06));
+            taken.push([x, z]);
+            trees.push([x, z, s]);
+          }
         }
       }
     }
