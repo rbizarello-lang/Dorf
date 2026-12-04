@@ -309,7 +309,6 @@ interface Flock {
   gold?: boolean;
 }
 
-/** Fila de figurantes que cruza o mapa em linha reta e some (easter eggs): `n` instâncias do kit `key`. */
 /** Balão de ar quente à deriva (`Theme.balloons`): todos no mesmo vento, que muda a cada partida. */
 interface Balloon {
   x: number;
@@ -324,6 +323,29 @@ interface Balloon {
   color: THREE.Color;
 }
 
+/** Bando de arribação em V (`Theme.migration`): sai de fora do tabuleiro e o cruza em linha reta. */
+interface Migration {
+  x0: number;
+  z0: number;
+  /** Direção do voo (unitária). */
+  dx: number;
+  dz: number;
+  h: number;
+  n: number;
+  /** Distância já voada e a da travessia inteira. */
+  t: number;
+  len: number;
+  ph: number;
+}
+
+/** Batida de asa por ave de arribação: [ritmo, quanto a asa fecha]. A cegonha plana quase o tempo todo. */
+const MIGRANT_FLAP: Record<string, [number, number]> = { ganso: [3.4, 0.55], flamingo: [3.0, 0.45], cegonha: [1.1, 0.22] };
+/** Velocidade do bando (unidades por segundo), a escala das aves e o espaço entre elas no V. */
+const MIGRANT_SPEED = 0.42;
+const MIGRANT_SIZE = 1.5;
+const MIGRANT_GAP = 0.15;
+
+/** Fila de figurantes que cruza o mapa em linha reta e some (easter eggs): `n` instâncias do kit `key`. */
 interface Passage {
   key: string;
   n: number;
@@ -430,6 +452,11 @@ export class Life {
   private balloonTiles: [number, number][] = [];
   /** 1 de dia e na hora dourada, 0 à noite: os balões descem e somem com o escuro. */
   private balloonVis = 0;
+  private migration: Migration | null = null;
+  /** Segundos até o próximo bando de arribação passar. */
+  private migrantWait = 0;
+  /** Meio e raio do tabuleiro, refeitos a cada jogada, para o bando o atravessar. */
+  private migrantArea = { cx: 0, cz: 0, r: 0 };
   private passages: Passage[] = [];
   private passageKeys = new Set<string>();
   private ropes: RopeTeam[] = [];
@@ -489,6 +516,9 @@ export class Life {
     this.flocks = [];
     this.balloons = [];
     this.balloonVis = 0;
+    this.migration = null;
+    this.migrantWait = 0;
+    this.migrantArea.r = 0;
     this.workers = [];
     this.idlers = [];
     this.villagers = [];
@@ -627,6 +657,7 @@ export class Life {
     }
     if (this.lib.geo('folk:sack')) this.syncVillagers(board);
     if (th.balloons && board.list.length >= 4) this.syncBalloons(board, th.balloons);
+    if (th.migration && board.list.length >= 4) this.syncMigration(board);
     if (th.period !== 'futuro' && !this.flocks.some((f) => f.ttl === undefined) && board.list.length >= 6) {
       // Bandos do tema (Theme.skyBirds, araras): menores, em pares.
       const sb = th.skyBirds ? (th.skyBirds.n ?? [2, 4]) : null;
@@ -936,6 +967,7 @@ export class Life {
     this.updateScout(dt);
     this.updateBirds(dt);
     this.updateBalloons(dt);
+    this.updateMigration(dt);
     this.updatePassages(dt);
     this.updateRopes(dt);
   }
@@ -1678,6 +1710,95 @@ export class Life {
     bp.commit(i);
   }
 
+  private syncMigration(board: Board) {
+    let cx = 0, cz = 0;
+    for (const t of board.list) {
+      const w = hexToWorld(t.q, t.r);
+      cx += w.x;
+      cz += w.z;
+    }
+    cx /= board.list.length;
+    cz /= board.list.length;
+    let r = 0;
+    for (const t of board.list) {
+      const w = hexToWorld(t.q, t.r);
+      r = Math.max(r, Math.hypot(w.x - cx, w.z - cz));
+    }
+    const first = this.migrantArea.r === 0;
+    Object.assign(this.migrantArea, { cx, cz, r });
+    // O primeiro bando passa logo no começo da partida (quem joga ainda olha o céu); os outros, de tempos em tempos.
+    if (first) this.migrantWait = 12 + Math.random() * 14;
+  }
+
+  /** Solta um bando de arribação agora: entra por fora do tabuleiro, numa direção sorteada, e passa perto do meio. `at` (0 a 1) já o põe nessa fração da travessia (capturas). */
+  migrate(at = 0) {
+    const spec = this.theme.migration;
+    const A = this.migrantArea;
+    if (!spec || !A.r) return false;
+    const a = Math.random() * Math.PI * 2;
+    const dx = Math.cos(a), dz = Math.sin(a);
+    const off = (Math.random() - 0.5) * A.r * 0.8;
+    const reach = A.r + 4;
+    const [lo, hi] = spec.n ?? [7, 11];
+    this.migration = {
+      x0: A.cx - dx * reach - dz * off,
+      z0: A.cz - dz * reach + dx * off,
+      dx, dz,
+      h: 2.1 + Math.random() * 0.7,
+      n: lo + Math.floor(Math.random() * (hi - lo + 1)),
+      t: 0,
+      len: reach * 2 + (hi + 1) * MIGRANT_GAP,
+      ph: Math.random() * 6.28,
+    };
+    this.migration.t = this.migration.len * at;
+    return true;
+  }
+
+  /** Onde anda a ave da frente do bando de arribação, para o gancho `__migracao`. */
+  migrantPos() {
+    const m = this.migration;
+    return m ? { x: m.x0 + m.dx * m.t, y: m.h, z: m.z0 + m.dz * m.t } : null;
+  }
+
+  private updateMigration(dt: number) {
+    const spec = this.theme.migration;
+    if (!spec) return;
+    if (!this.migration) {
+      if (!this.migrantArea.r) return;
+      this.migrantWait -= dt;
+      if (this.migrantWait > 0) return;
+      const every = spec.every ?? 50;
+      this.migrantWait = every * (0.7 + Math.random() * 0.6);
+      // À noite não passa bando: a vez fica para depois.
+      if (this.phase === 'noite' || !this.migrate()) return;
+    }
+    const mp = this.pool('migrant', false);
+    const m = this.migration!;
+    m.t += MIGRANT_SPEED * dt;
+    m.ph += dt;
+    if (m.t > m.len) {
+      this.migration = null;
+      mp?.commit(0);
+      return;
+    }
+    if (!mp) return;
+    const [rate, fold] = MIGRANT_FLAP[spec.kit] ?? [3, 0.5];
+    const heading = Math.atan2(m.dz, m.dx);
+    q4.setFromAxisAngle(UP, -heading);
+    const lx = m.x0 + m.dx * m.t, lz = m.z0 + m.dz * m.t;
+    for (let k = 0; k < m.n; k++) {
+      // V aberto, com um braço mais comprido que o outro e cada ave um pouco fora da linha (o bando de verdade não é régua).
+      const row = Math.ceil(k / 2), side = k % 2 ? 1 : -1;
+      const back = row * MIGRANT_GAP * (1 + 0.06 * Math.sin(k * 2.1)), lat = side * row * MIGRANT_GAP * 0.78;
+      const bob = Math.sin(m.ph * 0.9 + k * 0.8) * 0.025;
+      const x = lx - m.dx * back - m.dz * lat, z = lz - m.dz * back + m.dx * lat;
+      const flap = 1 - fold * Math.abs(Math.sin(m.ph * rate + k * 0.55));
+      m4.compose(v3.set(x, m.h - row * 0.012 + bob, z), q4, s3.set(MIGRANT_SIZE, MIGRANT_SIZE, MIGRANT_SIZE * flap));
+      mp.set(k, m4, WHITE);
+    }
+    mp.commit(m.n);
+  }
+
   private updateBirds(dt: number) {
     const bp = this.flocks.length ? this.pool('bird', false) : null;
     if (!bp) return;
@@ -1738,6 +1859,7 @@ export class Life {
       spinners: this.spinners.length,
       birds: this.flocks.reduce((a, f) => a + f.n, 0),
       balloons: this.balloons.length,
+      migrants: this.migration?.n ?? 0,
     };
   }
 

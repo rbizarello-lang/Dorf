@@ -72,10 +72,12 @@ export const capadocia: Theme = {
   landmarkColors: ['#e2c4a2', '#8a5a44', '#2f4c8c'],
   window: '#ffd59b',
   mill: 'stilt',
+  gate: { style: 'kervansaray', colors: ['#dcb894', '#9a5a44'] },
   bridge: { style: 'stone', colors: ['#d9b99b', '#8a5a44'] },
-  // Vinhas baixas no solo vulcânico (o vinho da Capadócia já era famoso em Bizâncio) e trigo no planalto.
+  // Vinhas baixas no solo vulcânico (o vinho da Capadócia já era famoso em Bizâncio) e trigo no planalto. A folha é verde de
+  // verão em três tons próximos: com o vermelho e o ocre de antes, as fileiras sobre a terra vermelha liam como confete.
   crops: [
-    { style: 'vineyard', weight: 0.6, colors: ['#8e4a3a', '#9a5a3a', '#7c8f4a'], soil: '#a8805e' },
+    { style: 'vineyard', weight: 0.6, colors: ['#6e8a3c', '#7a9444', '#647e38'], soil: '#a8805e' },
     { style: 'wheat', weight: 0.4, colors: ['#d3b063', '#c8a050'], soil: '#c4a880' },
   ],
   barn: { style: 'schuur', colors: ['#e2c4a2', '#8a5a44', '#5e4c42'] },
@@ -137,6 +139,8 @@ export const capadocia: Theme = {
     fence: ['#a8907a', '#9a8068'],
   },
   animals: { kind: 'goat', colors: ['#3a302a', '#e8dcc8', '#8a6a4a'] },
+  // Agulhas de tufo soltas no prado: a paisagem das chaminés de fada vai além das peças com relevo.
+  groundKits: [{ kit: 'chamine', chance: 0.45, colors: ['#e2bc98', '#dcaa82', '#e8c8a8'], count: [1, 1] }],
   // Anacronismo pedido pelo Roger: os balões da Capadócia de hoje, à deriva no vento da manhã.
   balloons: { colors: ['#d23a2a', '#e8a62b', '#2f6fb8', '#3f9a5a', '#9a4ea8', '#e46a2a'], n: [4, 6] },
   fauna: [
@@ -155,7 +159,9 @@ export const capadocia: Theme = {
   atmos: { haze: 1.05, hazeColor: '#d8d8d8', wind: 0.6, filter: [1.01, 1, 1.02] },
   season: 1,
   // O relevo são as chaminés de fada: tufo claro com chapéu de basalto, em grupos sobre um talude comum.
-  relief: { amp: 0.6, style: 'chamine', rock: '#dcaa82', monastery: 0.4 },
+  relief: { amp: 0.9, style: 'chamine', rock: '#dcaa82', monastery: 0.4 },
+  // Cegonhas-brancas de passagem pela Anatólia, planando em bando entre a Europa e a África.
+  migration: { kit: 'cegonha', colors: ['#f4f1ea', '#1c1a18', '#d0442c'], n: [6, 10], every: 60 },
   synergy: { lumber: 'Carpintaria do vale', mill: 'Lagar de pedra', pasture: 'Pasto das cabras', apiary: 'Colmeias do vale' },
   blessingNames: { cartographers: 'Guias de caravana', builders: 'Talhadores de tufo', pilgrims: 'Hospedeiros dos peregrinos' },
   folk: { skin: '#cfa888', hat: 'scarf', hatColor: '#8e4a3a' },

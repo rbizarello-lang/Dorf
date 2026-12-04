@@ -73,6 +73,7 @@ export const provenca: Theme = {
   window: '#ffd59b',
   // O moinho de torre de pedra (Fontvieille, as "Cartas do meu moinho").
   mill: 'tower',
+  gate: { style: 'portail', colors: ['#e0d5bc', '#2c2a28'] },
   bridge: { style: 'stone', colors: ['#c8bc9e', '#dcd2bc'] },
   barn: { style: 'schuur', colors: ['#d8c7a6', '#b5643c', '#7a6a52'] },
   // Campo em faixas: a lavanda de Grasse em fileiras que atravessam as peças, em tons quase iguais (a faixa de cor é sutil).
@@ -126,7 +127,9 @@ export const provenca: Theme = {
     bunting: ['#c8362a', '#f2ead8', '#e8c84a'],
     garden: 0.3,
     meadow: 0.45,
-    fence: ['#8a6a4a', '#7a5a3e'],
+    // Muretes de pedra seca de calcário, como os das bories e dos terraços da garrigue.
+    fence: ['#d6ccb4', '#cbbfa2', '#ddd2ba'],
+    fenceKit: 'muro',
   },
   animals: { kind: 'sheep', colors: ['#ece4d2', '#d8ccb4', '#e4dccb'] },
   fauna: [
@@ -150,6 +153,8 @@ export const provenca: Theme = {
   season: 1,
   // Os Alpilles: serras baixas de calcário claro, com ciprestes e oliveiras subindo a encosta.
   relief: { amp: 0.55, style: 'serra', levels: 1, rock: '#ddd3bd', slopeTrees: ['cypress', 'olive'] },
+  // Flamingos da Camargue indo e vindo do delta do Ródano, rosa com as rêmiges pretas.
+  migration: { kit: 'flamingo', colors: ['#f4b8bc', '#1c1a18', '#e0606e'], n: [7, 11] },
   synergy: { lumber: 'Oficina do tanoeiro', mill: 'Moinho de óleo', pasture: 'Aprisco de pedra', apiary: 'Colmeias da lavanda' },
   blessingNames: { cartographers: 'Felibres', builders: 'Mestres pedreiros', pilgrims: 'Romeiros de Saintes-Maries' },
   folk: { skin: '#dcb896', hat: 'straw', hatColor: '#d8c088' },

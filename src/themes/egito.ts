@@ -1,10 +1,25 @@
 import { T } from '../core/tiles';
-import type { Theme } from './types';
+import type { HouseKind, Theme } from './types';
 
 // Egito do Nilo: Novo Império, c. 1300 a.C. A Dádiva do Nilo (borda de rio encaixada vale +5) é a regra do tema.
 // Peça-assinatura (T2): a várzea. O chão perto do rio vira terra negra e fértil (Kemet) e o resto é duna dourada (Deshret):
 // a faixa verde acompanha o Nilo e o deserto cerca tudo. Falésias de arenito longe do rio, canais de irrigação com shaduf,
-// terraços de adobe com toldo listrado, pilone na entrada da vila, ibis e crocodilo na margem, gado de chifres de lira.
+// casas caiadas de terraço com abrigo de esteira, o templo de pilone dominando a vila, ibis e crocodilo na margem, gado de chifres de lira.
+
+/** Cal sobre tijolo de barro: brancos quentes, um deles mais gasto. */
+const WALLS = ['#f6f1e4', '#f2ead8', '#f8f4ea', '#efe6d0', '#f4eede'];
+/** Barro batido do terraço. */
+const MUD = ['#c7ad7c', '#bfa372', '#cbb284', '#b89c6c'];
+
+// As casas de antes do estudo da arquitetura (`?arquitetura=base`): a faixa azul sob a laje, a laje escura e a casa de cúpula.
+const HOUSES_BEFORE: HouseKind[] = [
+  // Terraço de adobe com toldo listrado: o corpo de duas camadas, escada externa e sala em cima.
+  { weight: 0.3, body: 'terrace', roof: 'awning', walls: ['#eadbb8', '#e0c898', '#f0e4c4', '#e8d8b4', '#fbf4e0', '#f6eed8'], roofs: ['#8e6e46', '#7e6040', '#7a5a38', '#6f8f7a', '#a8704a', '#6b5a44'], trim: '#2a4b8d', trimStyle: 'faixa', door: '#3a2a1e' },
+  { weight: 0.29, body: 'cube', roof: 'flat', walls: ['#eadbb8', '#e0c898', '#f0e4c4', '#e8d8b4', '#fbf4e0', '#f6eed8'], roofs: ['#8e6e46', '#7e6040', '#7a5a38', '#6f8f7a', '#a8704a', '#6b5a44'], trim: '#2a4b8d', trimStyle: 'faixa' },
+  { weight: 0.2, body: 'cottage', roof: 'flat', walls: ['#e6d3a8', '#dcc59a', '#efe0bc', '#fff6e0', '#f2e8cc'], roofs: ['#8a6a44', '#7e6040', '#7a5a38', '#a8704a', '#6f8f7a'] },
+  { weight: 0.12, body: 'cube', roof: 'dome', walls: ['#e8d6b0', '#dcc596', '#f2e6c8', '#fff4dc'], roofs: ['#f4e8c0', '#6f9ab0', '#e8cc90', '#8a5a3a', '#a8c0b8'] },
+  { weight: 0.07, body: 'annex', roof: 'flat', walls: ['#e6d3a8', '#dcc59a', '#efe0bc', '#fff6e0', '#f2e8cc'], roofs: ['#8a6a44', '#7e6040', '#7a5a38', '#a8704a', '#6f8f7a'], minor: true },
+];
 
 export const egito: Theme = {
   id: 'egito',
@@ -62,14 +77,26 @@ export const egito: Theme = {
   trunk: '#7a5a3a',
   treesPerSector: [3, 5],
   houses: [
-    // Terraço de adobe com toldo listrado: o corpo de duas camadas, escada externa e sala em cima.
-    { weight: 0.3, body: 'terrace', roof: 'awning', walls: ['#eadbb8', '#e0c898', '#f0e4c4', '#e8d8b4', '#fbf4e0', '#f6eed8'], roofs: ['#8e6e46', '#7e6040', '#7a5a38', '#6f8f7a', '#a8704a', '#6b5a44'], trim: '#2a4b8d', trimStyle: 'faixa', door: '#3a2a1e' },
-    { weight: 0.29, body: 'cube', roof: 'flat', walls: ['#eadbb8', '#e0c898', '#f0e4c4', '#e8d8b4', '#fbf4e0', '#f6eed8'], roofs: ['#8e6e46', '#7e6040', '#7a5a38', '#6f8f7a', '#a8704a', '#6b5a44'], trim: '#2a4b8d', trimStyle: 'faixa' },
-    { weight: 0.2, body: 'cottage', roof: 'flat', walls: ['#e6d3a8', '#dcc59a', '#efe0bc', '#fff6e0', '#f2e8cc'], roofs: ['#8a6a44', '#7e6040', '#7a5a38', '#a8704a', '#6f8f7a'] },
-    { weight: 0.12, body: 'cube', roof: 'dome', walls: ['#e8d6b0', '#dcc596', '#f2e6c8', '#fff4dc'], roofs: ['#f4e8c0', '#6f9ab0', '#e8cc90', '#8a5a3a', '#a8c0b8'] },
-    { weight: 0.07, body: 'annex', roof: 'flat', walls: ['#e6d3a8', '#dcc59a', '#efe0bc', '#fff6e0', '#f2e8cc'], roofs: ['#8a6a44', '#7e6040', '#7a5a38', '#a8704a', '#6f8f7a'], minor: true },
+    // Casa de Deir el-Medina: tijolo de barro caiado, a cor só na porta (vermelha, com o batente azul), janelas em fenda e o
+    // terraço de barro batido com o parapeito em volta. A de dois corpos tem a escada externa, a sala de cima e o toldo de esteira.
+    { weight: 0.3, body: 'terrace', roof: 'terraco', walls: WALLS, roofs: MUD, trim: '#2a4b8d', trimStyle: 'batente', door: '#a8432e' },
+    { weight: 0.3, body: 'cube', roof: 'terraco', walls: WALLS, roofs: MUD, trim: '#2a4b8d', trimStyle: 'batente', door: '#a8432e' },
+    { weight: 0.21, body: 'cottage', roof: 'terraco', walls: WALLS, roofs: MUD, trim: '#a8432e', trimStyle: 'batente', door: '#2f5f96' },
+    // Armazém de abóbadas de berço, de tijolo de barro sem cal (os do Ramesseum): toma o lugar da casa de cúpula, que não tem fonte.
+    { weight: 0.1, body: 'long', roof: 'berco', walls: ['#d6bf94', '#ccb488', '#dcc8a0'], roofs: ['#c7ad7c', '#bfa372', '#cbb284'], trim: '#8a5a3a', trimStyle: 'batente', door: '#6a4a2a', minor: true },
+    { weight: 0.09, body: 'annex', roof: 'terraco', walls: WALLS, roofs: MUD, trim: '#2a4b8d', trimStyle: 'batente', door: '#a8432e', minor: true },
   ],
-  landmark: 'pylon',
+  // A primeira era é a aldeia de antes da cal: o mesmo terraço, em tijolo de barro cru.
+  early: { tone: '#d9c296', scale: 0.85 },
+  archBefore: {
+    houses: HOUSES_BEFORE, early: undefined,
+    landmark: 'pylon', landmarks: undefined, landmarkScale: undefined,
+    center: 'pyramid', centerScale: undefined,
+  },
+  // O templo de pilone em escala domina a vila; em parte das vilas, a capela de túmulo com a pirâmide de tijolo (Deir el-Medina).
+  landmark: 'pilone',
+  landmarks: [{ kind: 'capela', weight: 0.35, colors: ['#f4eede', '#c9ad7c', '#3a3632'] }],
+  landmarkScale: 1.7,
   landmarkChance: 0.12,
   landmarkColors: ['#e8d3a0', '#c9a24a', '#2a4b8d'],
   window: '#ffcf7a',
@@ -180,7 +207,9 @@ export const egito: Theme = {
   music: { scale: [0, 1, 4, 5, 7, 8, 10], timbre: 'flute' },
   wonder: { name: 'Pilone de Karnak', core: 'pylon', colors: ['#e8d3a0', '#c9b088', '#3a5a8a'] },
   eras: ['Pré-dinástico', 'Antigo Império', 'Médio Império', 'Novo Império'],
-  center: 'pyramid',
+  // O centro da vila é o templo, não um castelo: do santuário de junco ao templo de pilone.
+  center: 'templo',
+  centerScale: 2,
   // Easter eggs (src/core/eggs.ts), sem data inventada: dois por contagem de peças, um por combinação de bordas, um por
   // sorte da peça e um pela hora do aparelho (meio-dia).
   eggs: [
