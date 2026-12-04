@@ -1583,7 +1583,7 @@ function contourTerraces(o: ContourIn) {
       // Talude de terra em volta da faixa que sobe: do piso da parcela até o piso da faixa (nas arestas que não são curva de nível).
       const onCut = cuts.some((v) => Math.abs(q[k][1] - v) < 1e-7 && Math.abs(q[(k + 1) % q.length][1] - v) < 1e-7);
       const mx = (a[0] + d[0]) / 2 - c[0], mz = (a[1] + d[1]) / 2 - c[1];
-      if (j > 0 && !onCut && y - h > 1e-4) {
+      if (j > 0 && !onCut && y - h > 0.002) {
         g.quad([a[0], h, a[1]], [d[0], h, d[1]], [d[0], y, d[1]], [a[0], y, a[1]], earthFoot, earthFoot, earthWall, earthWall, [mx, 0, mz], SPLAT_WALL);
       }
       // Taipa dos lados (só no arrozal alagado): um dorso de terra com o capim na crista, que sobe um dedo acima do piso e desce
