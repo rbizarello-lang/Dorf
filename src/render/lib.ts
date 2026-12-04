@@ -27,6 +27,7 @@ import { sculpt } from './kits/escultura';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as cap from './kits/capadocia';
+import { tufoCenterParts } from './kits/capadocia';
 import * as portais from './kits/portais';
 import * as aves from './kits/aves';
 import { bandCrop } from './tulipFields';
@@ -1535,7 +1536,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
 // ---------------------------------------------------------------- marcos
 
 /** Marcos cujo kit é esculpido (normais suaves) e tem versão leve de longe: `Lib.applyTheme` os manda para `softKeys` e `farGeos`. */
-const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo', 'campanile', 'pilone', 'capela', 'matriz', 'ermida', 'gojunoto', 'jinja']);
+const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo', 'campanile', 'pilone', 'capela', 'romanica', 'meetinghouse', 'bizantina', 'pigeonnier', 'schoolhouse', 'kilise', 'matriz', 'ermida', 'gojunoto', 'jinja']);
 /** Marcos com pás (`sails`): o moinho baixo do pôlder e o de galeria da cidade. */
 const SAIL_MARKS: ReadonlySet<Landmark> = new Set(['windmill', 'stellingmolen']);
 
@@ -1619,6 +1620,18 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
       return piloneGeometry(PRIMS, [wall, roof, det], String(win), '#7a5a36', far);
     case 'capela':
       return capelaGeometry(PRIMS, [wall, roof, det], '#a8432e', far);
+    case 'romanica':
+      return prov.romanicaGeometry(PRIMS, [wall, roof, det], win, '#5a3e2a', far);
+    case 'meetinghouse':
+      return ni.meetinghouseGeometry(PRIMS, [wall, roof, det], win, '#7a2a22', far);
+    case 'pigeonnier':
+      return prov.pigeonnierGeometry(PRIMS, [wall, roof, det], win, '#5a3e2a', far);
+    case 'schoolhouse':
+      return ni.schoolhouseGeometry(PRIMS, [wall, roof, det], win, '#2f3a32', far);
+    case 'kilise':
+      return cap.kiliseGeometry(PRIMS, [wall, roof, det], win, '#3a2a24', far);
+    case 'bizantina':
+      return cap.bizantinaGeometry(PRIMS, [wall, roof, det], win, '#4a3326', far);
     case 'matriz':
       return matrizGeometry(PRIMS, [wall, roof, det], String(win), '#2f6f4a', far);
     case 'ermida':
@@ -2020,6 +2033,12 @@ function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn']) {
       return cid.stolpGeometry(PRIMS, [wall, roof, detail], '#2f4a38', '#f6d8a0');
     case 'fenil':
       return fenilGeometry(PRIMS, [wall, roof, detail]);
+    case 'bergerie':
+      return prov.bergerieGeometry(PRIMS, [wall, roof, detail]);
+    case 'gambrel':
+      return ni.gambrelGeometry(PRIMS, [wall, roof, detail]);
+    case 'ahir':
+      return cap.ahirGeometry(PRIMS, [wall, roof, detail]);
   }
 }
 
@@ -2305,10 +2324,16 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
       return kit(goldenTulipParts());
     case 'abadia':
       return prov.abadiaGeometry(PRIMS);
+    case 'lavoir':
+      return prov.lavoirGeometry(PRIMS);
     case 'acucar':
       return ni.sugarShackGeometry(PRIMS);
+    case 'merinos':
+      return ni.merinosGeometry(PRIMS);
     case 'pombal':
       return cap.pombalGeometry(PRIMS);
+    case 'cidade-subterranea':
+      return cap.cidadeSubterraneaGeometry(PRIMS);
     case 'queijo':
       return ach.queijoGeometry(PRIMS);
     case 'menino-dique':
@@ -2724,6 +2749,9 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
     case 'uchisar':
       P.push(...cap.uchisarParts(PRIMS, w.colors, win));
       break;
+    case 'papas':
+      P.push(...prov.papasParts(PRIMS, w.colors, win));
+      break;
     case 'rings': {
       for (let i = 0; i < 6; i++) {
         const r = 0.34 - i * 0.045, y = i * 0.035;
@@ -2746,7 +2774,13 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
     { geo: box(0.7, ph * 0.5, 0.7, 0, ph * 0.5), color: stone, grad: [0.9, 1.1, ph * 0.5, ph] },
     { geo: box(0.2, ph * 0.5, 0.08, 0, 0, 0.42), color: stone },
   ]);
-  const crown: Part[] = [{ geo: oct(0.03).scale(1, 1.6, 1).translate(0, ph + h + 0.03, 0), color: GOLD, glow: 0.4 }];
+  // O pináculo vai sobre o ponto mais alto do corpo (a média dos vértices do topo): na maioria o meio, mas a torre mais
+  // alta do Palácio dos Papas fica num canto, e no meio o pináculo ficaria solto no ar.
+  const pos = body.getAttribute('position');
+  let tx = 0, tz = 0, tn = 0;
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > h - 0.003) (tx += pos.getX(i)), (tz += pos.getZ(i)), tn++;
+  const [cx, cz] = tn && Math.hypot(tx / tn, tz / tn) > 0.03 ? [tx / tn, tz / tn] : [0, 0];
+  const crown: Part[] = [{ geo: oct(0.03).scale(1, 1.6, 1).translate(cx, ph + h + 0.03, cz), color: GOLD, glow: 0.4 }];
   for (const [x, z] of [[-0.32, -0.32], [0.32, -0.32], [-0.32, 0.32], [0.32, 0.32]]) {
     crown.push({ geo: cyl(0.004, 0.005, 0.24, 5, x, ph, z), color: theme.trunk });
     crown.push({ geo: flagGeo(0.1, 0.055, 0.2).translate(x, ph, z), color: '#ffffff', tint: 1 });
@@ -2853,6 +2887,24 @@ function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
     // Nilo: do santuário de junco ao templo de pilone (kits/nilo.ts), com os mastros da casa.
     const [sandstone, gold, blue] = theme.landmarkColors;
     const c = temploCenterParts(PRIMS, era, { cal: hw, mud: hr, stone: sandstone, gold, blue, red: '#b5533a', reed: '#b89a5c', green: '#5f8f5a', wood: '#7a5a36', win });
+    return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
+  }
+  if (theme.center === 'praca') {
+    // Provença: da fonte entre cabanons à prefeitura com a torre do relógio (kits/provenca.ts), com as bandeiras da casa.
+    const k = theme.houses[0];
+    const c = prov.pracaCenterParts(PRIMS, era, { wall: k.walls[0], roof: k.roofs[0], stone: lw, shutter: k.trim ?? '#5f7f6a', iron: '#2e2a28', win, door: k.door ?? DOOR });
+    return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
+  }
+  if (theme.center === 'tufo') {
+    // Capadócia: das celas de eremitas à cidade das igrejas, sempre na rocha (kits/capadocia.ts), com as bandeiras da casa.
+    const k = theme.houses[0];
+    const c = tufoCenterParts(PRIMS, era, { tuff: lw, wall: k.walls[0], roof: k.roofs[0], trim: k.trim ?? '#8a5a44', fresco: theme.landmarkColors[2], win, door: k.door ?? DOOR });
+    return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
+  }
+  if (theme.center === 'green') {
+    // Nova Inglaterra: da cabana de troncos à cidade do moinho (kits/novainglaterra.ts), com as bandeiras da casa.
+    const [k, k2] = theme.houses;
+    const c = ni.greenCenterParts(PRIMS, era, { white: k.walls[0], red: (k2 ?? k).walls[0], roof: k.roofs[0], shutter: k.trim ?? '#2f4a3a', brick: '#9a4a34', log: '#6e5a44', win, door: k.door ?? DOOR });
     return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
   }
   if (theme.center === 'camara') {
@@ -3408,7 +3460,7 @@ export class Lib {
       this.softKeys.add(key);
       this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
     }
-    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'camara' || theme.center === 'joka') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
+    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'praca' || theme.center === 'green' || theme.center === 'tufo' || theme.center === 'camara' || theme.center === 'joka') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
     if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser' || theme.wonder?.core === 'porcelana') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));

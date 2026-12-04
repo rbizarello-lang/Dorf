@@ -6,7 +6,7 @@ import type { Theme } from './types';
 // outono (`season: 2`): a mata é de bordos em vermelho, laranja e ouro com o pinheiro-branco escuro de contraste, a lavoura
 // está na colheita (medas de milho e abóboras), o casario é de tábuas brancas com celeiros vermelhos, a torre branca da
 // meeting house marca a vila e o rio passa sob a ponte coberta. Fecha o ciclo das estações: Oriente na primavera, Egito no
-// verão, Nova Inglaterra no outono e Inverno no inverno. Segredo causado: a cabana de açúcar de bordo dos Abenaki.
+// verão, Nova Inglaterra no outono e Inverno no inverno. Segredos causados: a cabana de açúcar de bordo dos Abenaki e o redil das merinos.
 
 export const novainglaterra: Theme = {
   id: 'novainglaterra',
@@ -67,7 +67,11 @@ export const novainglaterra: Theme = {
     { weight: 0.2, body: 'tall', roof: 'hip', walls: ['#ede8dc', '#e8e0cc'], roofs: ['#4e4c50', '#5a5654'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
   ],
 
-  landmark: 'church',
+  // Marco: a casa de reunião congregacional de tábuas brancas, com a torre de campanário, lanterna e agulha, em escala e esculpida.
+  landmark: 'meetinghouse',
+  // Em parte das vilas, a escola vermelha de uma sala, com o campanário.
+  landmarks: [{ kind: 'schoolhouse', weight: 0.35, colors: ['#8e2f22', '#5e5852', '#ede8dc'] }],
+  landmarkScale: 1.5,
   landmarkChance: 0.18,
   landmarkColors: ['#ede8dc', '#6a5f55', '#2f4a3a'],
   window: '#ffd59b',
@@ -81,7 +85,7 @@ export const novainglaterra: Theme = {
     { style: 'pumpkin', weight: 0.35, colors: ['#d9721f', '#e08030', '#c86418', '#e89a3a'], soil: '#5e4a34' },
     { style: 'wheat', weight: 0.2, colors: ['#c8a85a', '#d8b86a'], soil: '#8a7048' },
   ],
-  barn: { style: 'schuur', colors: ['#8e2f22', '#6a5f55', '#ede8dc'] },
+  barn: { style: 'gambrel', colors: ['#8e2f22', '#5e5852', '#ede8dc'] },
   grass: ['#b9a261', '#a89450', '#c4ae6a'],
   bush: ['#9a5a2a', '#b3421f', '#c98a3a'],
   flowers: ['#7b5aa6', '#d8b21f', '#d9721f'],
@@ -106,6 +110,8 @@ export const novainglaterra: Theme = {
       { kit: 'cerca', where: 'quintal', tier: 1, weight: 0.6, colors: ['#ffffff'] },
       { kit: 'cestos', where: 'quintal', tier: 1, weight: 0.5, colors: ['#c8452f', '#e8c86a'] },
       { kit: 'tina', where: 'quintal', tier: 1, weight: 0.4, colors: ['#f0ead8', '#3f5f8a'] },
+      // A sidra do outono: os barris e o engradado de maçãs vermelhas e amarelas.
+      { kit: 'sidra', where: 'quintal', tier: 1, weight: 0.6, colors: ['#b5332a', '#c8442a', '#d8a030'] },
       { kit: 'sacos', where: 'quintal', tier: 2, weight: 0.4, colors: ['#d8ccb0', '#c8bc9c'] },
       // Pracinha.
       { kit: 'bebedouro', where: 'praca', tier: 2, weight: 1, colors: ['#a8a49a', '#98948a'] },
@@ -115,6 +121,7 @@ export const novainglaterra: Theme = {
       { kit: 'lenha', where: 'rua', tier: 2, weight: 0.5, colors: ['#5a4638', '#6a5040'] },
       // Lavoura.
       { kit: 'feixes', where: 'lavoura', tier: 1, weight: 1, colors: ['#d0b870', '#c0a860'] },
+      { kit: 'sidra', where: 'lavoura', tier: 2, weight: 0.5, colors: ['#b5332a', '#d8a030'] },
       { kit: 'sacos', where: 'lavoura', tier: 2, weight: 0.5, colors: ['#d8ccb0', '#c8bc9c'] },
       { kit: 'cestos', where: 'lavoura', tier: 2, weight: 0.4, colors: ['#c8452f', '#e8c86a'] },
       // Prado.
@@ -174,7 +181,9 @@ export const novainglaterra: Theme = {
   // Maravilha: o Celeiro Redondo de Pedra dos Shakers (Hancock, 1826).
   wonder: { name: 'Celeiro Redondo dos Shakers', core: 'roundbarn', colors: ['#aaa496', '#5a5048', '#ede8dc'] },
   eras: ['Clareira', 'Povoado', 'Vila da praça', 'Cidade do moinho'],
-  center: 'spire',
+  // Centro da vila: da clareira de troncos ao "green" da cidade do moinho, o dobro das casas.
+  center: 'green',
+  centerScale: 2,
   // As casas de tábuas não começam como taipa e palha: a vila cresce em número, não muda de material.
   eraHouses: false,
   eggs: [
@@ -189,6 +198,18 @@ export const novainglaterra: Theme = {
       when: [{ kind: 'grupo', terrain: T.Forest, min: 7 }, { kind: 'bordas', terrain: T.Village, min: 1 }],
       once: true,
       effect: [{ kind: 'kit', kit: 'acucar', scale: 2.6, size: 0.1, where: 'floresta' }, { kind: 'bichos', animal: 'deer', n: 2, colors: ['#8a6247', '#aa7c58'] }, { kind: 'som', sound: 'sinos' }],
+    },
+    {
+      // Segredo causado: um pasto grande que chega à vila vira o redil das merinos, com o muro de pedra seca, o telheiro de
+      // tosquia e os fardos de lã, e as ovelhas passam a pastar em volta.
+      id: 'merinos',
+      name: 'A febre das merinos',
+      note: 'O pasto chegou à vila: os vizinhos fecham um redil de pedra seca, armam o telheiro de tosquia e as merinas pastam em volta.',
+      lore: 'Quando a guerra de Napoleão na Espanha acabou com o monopólio espanhol das merinas, William Jarvis, cônsul americano em Lisboa, mandou milhares delas para a sua fazenda em Vermont, em 1810 e 1811. Veio a febre da lã: a mata virou pasto e os muros de pedra seca que cortam a Nova Inglaterra foram erguidos, em boa parte, para segurar as ovelhas. Nos anos 1840 a lã do Oeste e o fim das tarifas derrubaram o preço, e muitos pastos voltaram a ser mata.',
+      hint: 'Faça um pasto grande chegar até a vila.',
+      when: [{ kind: 'grupo', terrain: T.Grass, min: 10 }, { kind: 'bordas', terrain: T.Village, min: 1 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'merinos', scale: 2.4, size: 0.09, where: 'prado' }, { kind: 'bichos', animal: 'sheep', n: 3, colors: ['#ece6d4', '#e2dac6'] }, { kind: 'som', sound: 'sinos' }],
     },
     {
       id: 'feira-do-condado',
