@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Prims } from './inverno';
 import { lathe, loft, sculpt, type SPart, type V3 } from './escultura';
+import { MARK_LIGHTS } from './luzes';
 
 // O Nilo do estudo da arquitetura (docs/propostas/arquitetura/ESTUDO.md, seção Egito): o templo de pilone e a capela de túmulo
 // de Deir el-Medina, marcos em escala e esculpidos, com versão leve de longe, e as quatro eras do Centro da vila (`center:
@@ -55,7 +56,13 @@ function tools(P: Prims, c: NiloColors, parts: SPart[]) {
     add(new THREE.CircleGeometry(r, 10).translate(x, y, z + 0.0012), c.gold, { glow: 0.4 });
     for (const s of [1, -1]) add(new THREE.PlaneGeometry(r * 3.4, r * 0.9).translate(x + s * r * 2.5, y, z + 0.0008), c.blue);
   };
-  return { add, batter, cavetto, column, obelisk, mast, gap, sun };
+  /** Braseiro de templo: o pedestal de pedra que abre em taça e a chama, que acende à noite como as janelas (estudo da luz, onda 2). */
+  const brazier = (x: number, z: number, y = 0, k = 1) => {
+    if (!MARK_LIGHTS) return;
+    add(lathe([[0.0062 * k, y], [0.0034 * k, y + 0.006 * k], [0.0034 * k, y + 0.021 * k], [0.0082 * k, y + 0.027 * k]], 6, x, z), shade(c.stone, 0.78), { soft: 60 });
+    add(lathe([[0.0066 * k, y + 0.0272 * k], [0.0042 * k, y + 0.034 * k], [0.0006 * k, y + 0.044 * k]], 6, x, z), '#ffb45a', { glow: 1 });
+  };
+  return { add, batter, cavetto, column, obelisk, mast, gap, sun, brazier };
 }
 
 /**
@@ -96,6 +103,8 @@ function piloneParts(P: Prims, c: NiloColors, big: boolean, far: boolean): { par
   t.cavetto(0.021, 0.02, GH + 0.006, 0, PZ, c.stone, c.red, 0.8);
   t.gap(0.024, GH * 0.66, 0, 0.006, PZ + 0.0204);
   if (!far) t.sun(0, GH * 0.84, PZ + 0.0204);
+  // Braseiros dos dois lados do portal: de noite a entrada do templo fica acesa.
+  if (!far) for (const s of [1, -1]) t.brazier(s * 0.021, PZ + 0.04, 0.006, big ? 1.25 : 1.15);
   // Obeliscos à frente, um de cada lado do eixo.
   for (const s of [1, -1]) t.obelisk(s * (big ? 0.04 : 0.036), PZ + 0.07, TH * 0.88, 0.0088, 0.006);
   // Pátio murado atrás do pilone.
@@ -172,6 +181,7 @@ export function capelaGeometry(P: Prims, [cal, mud, cap]: C3, door: Col, far = f
   t.add(P.box(0.03, 0.012, 0.022, 0.03, 0.005, Y0 + 0.05), shade(cal, 0.85));
   for (const [x, z] of [[0.058, Y0 + 0.02], [0.066, Y0 + 0.038]]) t.add(lathe([[0.004, 0.005], [0.008, 0.014], [0.006, 0.026], [0.0035, 0.03]], 6, x, z), '#b8683c', { soft: 60 });
   t.sun(0, 0.07, Y0 + YD + 0.0102, 0.005);
+  t.brazier(-0.028, Y0 + 0.078, 0.005, 1.1);
   return sculpt(P, parts);
 }
 
@@ -206,6 +216,7 @@ export function temploCenterParts(P: Prims, era: number, c: NiloColors): { parts
     t.add(P.box(0.03, 0.004, 0.006, 0.07, 0.106, 0.06), c.wood);
     t.add(lathe([[0.004, 0.11], [0.009, 0.118], [0.004, 0.13]], 6, 0.07, 0.06), c.gold, { soft: 60 });
     for (const [x, z] of [[-0.07, 0.07], [-0.085, 0.05], [-0.06, 0.045]]) t.add(lathe([[0.005, 0], [0.011, 0.012], [0.008, 0.028], [0.0045, 0.033]], 6, x, z), '#b8683c', { soft: 60 });
+    t.brazier(-0.03, 0.085, 0, 1.2);
     // Duas cabanas redondas de barro ao lado, as casas de quem cuida do santuário.
     for (const s of [1, -1]) t.add(lathe([[0.034, 0], [0.036, 0.03], [0.026, 0.052], [0.008, 0.064]], 8, s * 0.2, -0.02 + s * 0.03), c.mud, { soft: 60, grad: [0.84, 1.08, 0, 0.064] });
     for (const s of [1, -1]) t.add(P.box(0.018, 0.03, 0.004, s * 0.2 - s * 0.035, 0, -0.02 + s * 0.03), DARK);
@@ -234,6 +245,7 @@ export function temploCenterParts(P: Prims, era: number, c: NiloColors): { parts
     t.add(P.box(0.04, 0.014, 0.03, 0, 0.005, 0.045), c.stone, { grad: [0.84, 1.05, 0, 0.02] });
     t.add(P.box(0.03, 0.004, 0.022, 0, 0.019, 0.045), shade(c.stone, 0.9));
     t.obelisk(-0.085, 0.07, 0.11, 0.0075, 0.005);
+    for (const s of [1, -1]) t.brazier(s * 0.05, CZ + CD + 0.022, 0.005, 1.2);
     // Depósito de abóbada de berço, de tijolo de barro, encostado no muro.
     const r = 0.03;
     t.add(P.box(0.06, 0.035, 0.1, 0.105, 0.005, -0.05), c.mud, { grad: [0.84, 1.04, 0, 0.04] });
@@ -259,6 +271,7 @@ export function temploCenterParts(P: Prims, era: number, c: NiloColors): { parts
   t.sun(0, TY + PH + 0.011, PZ + 0.0122, 0.0045);
   t.obelisk(0.115, T1 - 0.03, 0.19, 0.0095, TY);
   for (const s of [1, -1]) flags.push([s * 0.06, 0, T1 + 0.03, 0.22]);
+  for (const s of [1, -1]) t.brazier(s * 0.052, T1 - 0.014, TY, 1.25);
   // Jarros de oferenda ao pé da rampa.
   for (const s of [1, -1]) t.add(lathe([[0.006, 0], [0.012, 0.014], [0.009, 0.034], [0.005, 0.04]], 6, s * 0.05, T1 + 0.085), '#b8683c', { soft: 60 });
   return { parts, flags };

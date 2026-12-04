@@ -171,6 +171,7 @@ export const chamonix: Theme = {
     fisher: 0.45,
     woodcutter: 0.45,
     campfire: 0.5,
+    bonfire: 0.5,
     bunting: ['#a83a2f', '#f0ead8', '#2f5f4a'],
     garden: 0.35,
     meadow: 0.5,
@@ -223,6 +224,8 @@ export const chamonix: Theme = {
       effect: [{ kind: 'kit', kit: 'larico-ancia', scale: 1.5, size: 0.07, where: 'floresta', color: '#a9b246' }, { kind: 'ceu', tint: '#e6efc4', strength: 0.3, seconds: 12 }, { kind: 'som', sound: 'brilho' }],
     },
   ],
+  // Luz de rua (estudo da luz, onda 2): a lanterna de ferro em poste de lariço, com telhadinho.
+  streetLight: { kit: 'alpina', color: '#6b4a32' },
   synergy: { lumber: 'Serraria do vale', mill: 'Celeiro de feno', pasture: 'Pasto de verão', apiary: 'Colmeias do prado' },
   blessingNames: { cartographers: 'Guias do maciço', builders: 'Mestres carpinteiros', pilgrims: 'Hospedeiros do vale' },
   folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558' },

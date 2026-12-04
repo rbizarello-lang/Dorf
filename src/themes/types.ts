@@ -320,6 +320,17 @@ export type PropKit =
   | 'lavanda' // secador com ramos de lavanda de cabeça para baixo e o cesto (Provença)
   | 'sidra'; // barris de sidra e o engradado de maçãs (Nova Inglaterra)
 
+/**
+ * Luz de rua (`Theme.streetLight`, `kits/luzes.ts`), todas de pé no chão e com a frente (+z) virada para a rua:
+ * `lampiao` = poste de madeira com lanterna de quatro vidros e capelo com chaminé (Amsterdã, século XVII); `braseiro` = tigela
+ * de barro com fogo sobre tripé; `andon` = lanterna de papel em caixa de madeira com telhadinho, sobre poste (o tsuji-andon de
+ * Edo); `braco` = poste de ferro com braço em voluta e lanterna sextavada pendurada; `tocha` = cesto de ferro com fogo sobre
+ * estaca; `alpina` = poste de madeira com braço, telhadinho de tabuinhas e lanterna pendurada; `ferragem` = pilar de pedra com
+ * braço de ferro batido e lanterna; `poste` = poste torneado pintado com lanterna de quatro vidros e capelo em pirâmide;
+ * `nicho` = pedra de tufo com a lamparina acesa num nicho em arco.
+ */
+export type StreetLight = 'lampiao' | 'braseiro' | 'andon' | 'braco' | 'tocha' | 'alpina' | 'ferragem' | 'poste' | 'nicho';
+
 /** Lugar da peça onde um detalhe parado pode ficar (`DetailSpec.where`). */
 export type DetailWhere =
   | 'quintal' // encostado num lado de uma casa, de frente para fora
@@ -383,6 +394,8 @@ interface ThemeDetails {
   woodcutter?: number;
   /** Fogueira do pastor ao lado do rebanho, acesa à noite (camada 2): chance por rebanho com pastor. */
   campfire?: number;
+  /** Fogueira na pracinha da vila grande, com a roda de pedras, acesa à noite e com a poça de luz dela (camada 3): chance por peça com pracinha. */
+  bonfire?: number;
   /** Bandeirolas na pracinha (um fio na camada 2, outro na 3): as cores. */
   bunting?: string[];
   /**
@@ -913,6 +926,15 @@ export interface Theme {
   seasonLook?: Partial<Record<0 | 1 | 2 | 3, SeasonLook>>;
   /** Lanternas ao longo da estrada, acesas à noite. */
   roadLamps?: boolean;
+  /**
+   * Luz de rua do tema (estudo da luz, onda 2): o lampião, o braseiro ou a tocha do lugar, com a poça de luz no chão ao pé dele.
+   * Um por rua de vila (com chance `lane`, padrão 0,36), um na pracinha, um na beira da água da peça de vila (`bank`, padrão 0,6:
+   * é ele que o reflexo da água mostra) e um na estrada da peça de vila, no máximo três por peça; com `roadLamps`, ao longo de toda estrada, no lugar da
+   * lanterna comum. `color` tinge o corpo (poste, estaca, pilar ou rocha); o ferro e a chama são do kit. É um enfeite parado
+   * (`prop:luz`): não custa draw call e some de longe com os outros, mas a poça fica. Gerador à parte, antes dos detalhes vivos e
+   * sem depender da camada: o lampião não muda de lugar quando o mapa cresce. `?luz=diorama` e `?luz=base` voltam ao de antes.
+   */
+  streetLight?: { kit: StreetLight; color: string; lane?: number; bank?: number };
   /** Nomes das interações entre bordas neste tema. */
   synergy: { lumber: string; mill: string; pasture: string; apiary: string };
   rules?: Partial<Rules>;
