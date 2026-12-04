@@ -28,7 +28,7 @@ Saiu por decisão do Roger, para abrir lugar à Provença, à Nova Inglaterra no
 
 ## Chamonix
 
-- **Chamonix (`chamonix`).** Vale verde com floresta de abetos, neve nos cumes e prados de feno. Chalés escuros e hospedarias claras distinguem o casario. A ferrovia leva a locomotiva a vapor pelo vale e a Ponte do Montenvers é a maravilha.
+- **Alpes (`chamonix`; até dezembro de 2026 o tema se chamava Chamonix, redesenho em `docs/propostas/arquitetura/ALPES.md`).** Vale verde com floresta de abetos, neve nos cumes e prados de feno. O casario junta uma casa de cada região: o chalé de base caiada e madeira em cima, com telhado largo e pedras, a casa engadina de cal riscada e a casa de pedra de telhado de lajes. O marco é a igreja de torre de bulbo ou o campanário de pedra, e o Centro da vila vai das cabanas do alpe ao grande hotel. A ferrovia leva a locomotiva a vapor pelo vale e o viaduto de Landwasser é a maravilha.
 
 ## Provença (`provenca`), desde 03/12/2026
 

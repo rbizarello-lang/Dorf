@@ -55,13 +55,17 @@ export type RoofStyle =
   | 'bell' // empena de sino (barroca holandesa): cintura estreita, remate arredondado, em arenito claro
   | 'neck' // empena de pescoço: ombros em rampa e pescoço reto e alto, de tijolo, com viga de içamento
   | 'steep' // duas águas muito íngreme, com beiral curto (empena alta e estreita)
+  | 'spout' // empena de bico (tuitgevel): triângulo de tijolo com um remate quadrado no alto, a do armazém de canal
+  | 'chalet' // chalé alpino: duas águas de pouca inclinação, cumeeira para o fundo, beiral largo dos quatro lados, empena de madeira para a rua e pedras segurando a cobertura
+  | 'lajes' // lajes de pedra (piode, lose): duas águas baixas em fiadas grossas, cumeeira para o fundo, beiral curto; a empena é de alvenaria, na cor da parede (casa de pedra e casa engadina dos Alpes)
+  | 'reed' // duas águas de junco, íngremes, com a empena de tábua voltada para a rua (a casa de madeira de antes do tijolo)
   | 'cross' // cumeeira cruzada: dois telhados de duas águas em cruz
   | 'cone' // cônico (cabanas redondas)
   | 'awning' // laje com toldo de cana listrado sobre o terraço (use com `terrace`)
   | 'canal' // telha-canal provençal: duas águas baixas (~22°), fiadas de telha em sulcos e a génoise clara sob o beiral
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
-export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi';
+export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra';
 
 export interface HouseKind {
   weight: number;
@@ -78,16 +82,30 @@ export interface HouseKind {
    * de cal com cunhais, cinta entre os andares e molduras de janela e porta na cor do `trim` (casario mineiro);
    * 'faixa' = friso pintado sob a laje e verga sobre a porta, sem madeira (adobe do Egito); 'tabuado' = tábuas
    * verticais na cor da parede, cunhais e testeira de madeira na cor do `trim` (casa nórdica); 'koshi' = esteios e
-   * vigas sem escoras e a treliça de ripas no térreo da frente (machiya). O estilo também decide o sobrado que
+   * vigas sem escoras e a treliça de ripas no térreo da frente (machiya); 'chale' = balcão de madeira corrido na fachada, com a
+   * floreira de gerânios (o chalé alpino; use com `base`); 'esgrafito' = parede de cal riscada na cor do `trim`: cunhais de blocos
+   * alternados, friso de losangos, portão em arco e, no sobrado, o balcão fechado (a casa engadina); 'pedra' = pedra aparente,
+   * com verga clara e o balcão de madeira aberto com o milho a secar (a casa do Vale de Aosta e do Ticino). O estilo também decide o sobrado que
    * sobe na terceira era (`src/themes/progress.ts`).
    */
   trimStyle?: TrimStyle;
+  /**
+   * Casa de dois materiais: a cor da base de alvenaria (o térreo, ou os 40% de baixo da casa térrea), que a cor sorteada da parede
+   * não tinge; `walls` passa a ser só a madeira de cima. Omitir = parede de um material só. A primeira era não a usa.
+   */
+  base?: string;
   /** Cor da porta. Omitir = a madeira do `trim` escurecida (ou marrom, sem `trim`). */
   door?: string;
   /** Chaminé com fumaça. */
   chimney?: boolean;
   /** Variante rara de silhueta: fica de fora da escolha do sobrado da terceira era (`risingKind`). */
   minor?: boolean;
+  /**
+   * O telhado deste tipo nas eras em que o dele ainda não existia: `{ 1: 'stepgable', 2: 'neck' }` = escalonada na segunda era,
+   * de pescoço na terceira e o `roof` do tipo só na última (a empena holandesa pela época). Era sem entrada = o `roof`. A primeira
+   * era fica com `Theme.early`. Só a geometria muda (`housesAtEra`): lugar, cor e número de casas ficam.
+   */
+  roofAt?: Partial<Record<1 | 2 | 3, RoofStyle>>;
   // Os campos abaixo vêm da era da vila (src/themes/progress.ts); o tema não precisa escrevê-los.
   /** Escala da casa inteira (padrão 1). */
   scale?: number;
@@ -112,6 +130,7 @@ type MusicTimbre =
 type WonderCore =
   | 'castle' // torre de menagem e 4 torres de conto
   | 'civic' // paço municipal: bloco com frontão e lanterna
+  | 'stadhuis' // prefeitura clássica de arenito (Van Campen): corpo largo com avanço central, frontão, telhado de ardósia e cúpula
   | 'church' // igreja colonial de duas torres
   | 'ice' // palácio de blocos de gelo que brilham
   | 'tree' // árvore milenar com torii
@@ -121,6 +140,7 @@ type WonderCore =
   | 'hall' // grande salão com cumeeiras de dragão
   | 'dome' // cúpula de gomos com lanterna e campanário
   | 'trestle' // ponte ferroviária de cavalete
+  | 'landwasser' // viaduto ferroviário de seis arcos de pedra, em curva, com a boca do túnel no paredão
   | 'rings' // terraços circulares em degraus
   | 'stave' // grande stavkirke: nave, três torres escalonadas, galeria e cabeças de dragão
   | 'roundbarn' // celeiro redondo de pedra dos Shakers: tambor, telhado cônico, lanternim e rampa
@@ -141,7 +161,9 @@ export type CenterCrown =
   | 'pagoda' // três beirais empilhados
   | 'pyramid' // pirâmide com piramídio dourado
   | 'stepped' // plataforma em degraus com disco do sol
-  | 'hall'; // salão de telhado íngreme com tábuas cruzadas
+  | 'hall' // salão de telhado íngreme com tábuas cruzadas
+  | 'alpe' // a sequência dos Alpes: cabanas de tronco em volta do bebedouro, capela de tabuinhas, casa comunal de arcada e esgrafito e o grande hotel de mansarda
+  | 'waag'; // a sequência das cidades de canal: casas de tábua em volta do poço, casa da balança, prefeitura de empena e a Waag de torreões
 
 export type Landmark =
   | 'church' // igreja com torre e agulha
@@ -151,6 +173,10 @@ export type Landmark =
   | 'pyramid' // pirâmide
   | 'obelisk' // obelisco
   | 'windmill' // moinho de vento como marco
+  | 'stellingmolen' // moinho de torre com galeria (o da cidade, mais alto que as casas), esculpido
+  | 'bulbo' // igreja alpina de torre de bulbo (Saboia, Tirol): nave caiada e torre com sineira, relógio e bulbo de cobre, esculpida
+  | 'campanile' // campanário românico de pedra (Aosta, Ticino): torre esguia de vãos em arco e pirâmide de lajes, ao lado da igreja baixa com abside, esculpido
+  | 'kerk' // torre de igreja de tijolo com coroa de madeira e chumbo (De Keyser), esculpida
   | 'temple' // templo de colunas
   | 'stave' // igreja de madeira escalonada (nórdica)
   | 'dome' // cúpula grande (Marte)
@@ -208,7 +234,7 @@ export interface CropKind {
  */
 /** Construção de fazenda de `Theme.farmstead` (kits `barn`, `farm:tank`, `fence` com bichos, `farm:silo`, `farm:cart`, `farm:house`). */
 export type FarmsteadKind = 'barn' | 'tank' | 'pen' | 'silo' | 'cart' | 'house';
-export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffalo' | 'llama' | 'camel' | 'deer' | 'rover' | 'duck' | 'ibis' | 'crocodile' | 'ox' | 'heron' | 'zebu' | 'rhea' | 'maned' | 'anteater' | 'reindeer' | 'moose' | 'fox' | 'crab' | 'mule' | 'scribe';
+export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffalo' | 'llama' | 'camel' | 'deer' | 'rover' | 'duck' | 'ibis' | 'crocodile' | 'ox' | 'heron' | 'zebu' | 'rhea' | 'maned' | 'anteater' | 'reindeer' | 'moose' | 'fox' | 'crab' | 'mule' | 'scribe' | 'ibex' | 'marmot';
 
 /** Modelo pronto do piloto (`?modelos`, `render/kits/modelos.ts`) no lugar de um kit desenhado em código. */
 export type ModeloKit = `modelo:${ModeloId}`;
@@ -372,6 +398,7 @@ type MillStyle =
   | 'granary' // celeiro de silos redondos
   | 'windpump' // moinho-bomba americano: torre de treliça, rotor de aço e caixa d'água
   | 'stilt' // armazém sobre estacas (estabur, celeiro elevado)
+  | 'raccard' // celeiro de troncos dos Alpes sobre pilares com disco de pedra contra os ratos (raccard, mazot, Stadel)
   | 'tower' // moinho de torre de pedra (Provença): torre redonda caiada, boné cônico e rabo de orientação; as mesmas pás do `windmill`
   | 'engenho'; // engenho de açúcar: casa caiada com roda d'água, chaminé de tijolo e cana empilhada
 
@@ -495,6 +522,13 @@ export interface Theme {
   // --- vila
   houses: HouseKind[];
   landmark: Landmark;
+  /**
+   * Outros marcos do tema, além do `landmark`: cada peça com marco sorteia um pela própria semente (gerador à parte, o resto da
+   * peça não muda), com o `landmark` valendo o peso que sobra até 1. O marco da era continua sendo o `landmark`. Lote `landmark:<i>`.
+   */
+  landmarks?: { kind: Landmark; weight: number; colors: [string, string, string] }[];
+  /** Tamanho do marco sobre o padrão (1). O moinho de cidade e a torre de igreja passam das casas. */
+  landmarkScale?: number;
   /** Chance de uma peça com 3+ setores de vila ganhar o marco no centro. */
   landmarkChance: number;
   /** Paleta do marco: [parede, telhado, detalhe]. */
@@ -520,7 +554,7 @@ export interface Theme {
    */
   tulipFields?: boolean;
   /** Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. */
-  barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur'; colors: [string, string, string] };
+  barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur' | 'stolp' | 'fenil'; colors: [string, string, string] };
   /**
    * Sítios de lavoura (opcional, só paisagem): a peça com 2 ou mais bordas de plantação ganha, com chance `chance`, uma construção de
    * fazenda dentro da plantação, escolhida pelo que a peça toca: caixa-d'água com rio, curral com bichos com prado, carroça com estrada,
@@ -730,8 +764,30 @@ export interface Theme {
   blessingNames?: Partial<Record<BlessingId, string>>;
   /** `false` = as casas não mudam com a era (módulos pré-fabricados não começam como taipa e palha). */
   eraHouses?: false;
-  /** Remate do Centro da vila na última era (padrão: 'spire'). */
+  /**
+   * A arquitetura do tema de antes do estudo de dezembro de 2026 (docs/propostas/arquitetura/): o que `?arquitetura=base`
+   * põe de volta, para capturas antes e depois com o mesmo build. Só os campos que o estudo mudou (no tema redesenhado por
+   * inteiro, como os Alpes, também o nome, a paleta e as eras).
+   */
+  archBefore?: Partial<Omit<Theme, 'id' | 'archBefore'>>;
+  /**
+   * A primeira era do tema, no lugar da taipa e palha de todos: o tom que multiplica a parede, o telhado que toma o lugar dos
+   * telhados trabalhados, o acabamento (e a cor dele) e a escala. Omitir = taipa clara e palha em meio cilindro, sem acabamento.
+   */
+  early?: { tone?: string; roof?: RoofStyle; trim?: string; trimStyle?: TrimStyle; scale?: number };
+  /**
+   * Casas em fileira (a casa de canal): as casas extras de cada rua encostam na casa dominante, parede com parede e na mesma
+   * linha de fachada, todas de frente para a rua, e podem ser dos tipos altos. `scale` é o tamanho delas sobre o da dominante
+   * [mínimo, máximo] e `extra`, quantas a mais por rua. Omitir = casas soltas, como sempre. Só implantação (`tileBuilder`).
+   */
+  rows?: { scale: [number, number]; extra?: number };
+  /** Remate do Centro da vila na última era (padrão: 'spire'); 'waag' troca as quatro eras do Centro. */
   center?: CenterCrown;
+  /**
+   * Tamanho do Centro da vila sobre o padrão (1): o prédio da praça passa das casas em volta. A praça, a reserva de chão da peça
+   * inicial e o anel dos monumentos crescem junto. Só aparência.
+   */
+  centerScale?: number;
   /** Maravilha da última era: nome, forma, cores [principal, telhado, detalhe] e andares (pagode). */
   wonder?: { name: string; core: WonderCore; colors: [string, string, string]; stories?: number };
   /** Escala da música (semitons a partir da tônica, em ordem) e timbre da melodia; a fanfarra de era também usa. */

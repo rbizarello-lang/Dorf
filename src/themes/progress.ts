@@ -7,18 +7,19 @@
 import type { BodyStyle, HouseKind, RoofStyle, Theme, TrimStyle } from './types';
 
 /** Telhados trabalhados que, na primeira era, ainda são de palha. Os outros já são do lugar. */
-const EARLY_THATCH = new Set<RoofStyle>(['gable', 'hip', 'stepgable', 'bell', 'neck', 'colonial']);
+const EARLY_THATCH = new Set<RoofStyle>(['gable', 'hip', 'stepgable', 'bell', 'neck', 'spout', 'colonial']);
 /** Telhados que cabem num sobrado (palha, grama, cone e cúpula não). */
-const TALL_ROOFS = new Set<RoofStyle>(['gable', 'hip', 'flat', 'stepgable', 'bell', 'neck', 'pagoda', 'steep', 'cross', 'colonial', 'canal']);
+const TALL_ROOFS = new Set<RoofStyle>(['gable', 'hip', 'flat', 'stepgable', 'bell', 'neck', 'spout', 'pagoda', 'steep', 'cross', 'colonial', 'chalet', 'lajes', 'canal']);
 /** Parede de taipa: o tom multiplica a cor sorteada da parede. */
 const ADOBE = '#e6d6b6';
 
 /**
  * O sobrado que sobe na terceira era, pelo acabamento do tema: a torre estreita de três andares é a casa de
  * enxaimel (e a machiya); o casario caiado, o adobe pintado e a casa de tábuas sobem para o sobrado largo de dois.
- * Antes, todo tema sem `caiado` virava a mesma torre de enxaimel.
+ * Antes, todo tema sem `caiado` virava a mesma torre de enxaimel. A casa baixa de tijolo sobe para a casa larga de dois
+ * andares com o beiral para a rua: a estreita e alta já é a casa de canal do tema, e na fileira a larga não abre fresta.
  */
-const RISE: Record<TrimStyle, BodyStyle> = { enxaimel: 'tall', koshi: 'tall', caiado: 'sobrado', faixa: 'sobrado', tabuado: 'sobrado' };
+const RISE: Record<TrimStyle, BodyStyle> = { enxaimel: 'tall', koshi: 'tall', tijolo: 'sobrado', caiado: 'sobrado', faixa: 'sobrado', tabuado: 'sobrado', chale: 'sobrado', esgrafito: 'sobrado', pedra: 'sobrado' };
 
 /** O acabamento do tema: o da primeira casa que tem `trim` (o tema sem nenhum fica no enxaimel). */
 const themeTrim = (theme: Theme): TrimStyle => theme.houses.find((k) => k.trim)?.trimStyle ?? 'enxaimel';
@@ -35,15 +36,23 @@ function risingKind(houses: HouseKind[]) {
 
 /** As casas do tema numa era (0 a 3). */
 export function housesAtEra(theme: Theme, era: number): HouseKind[] {
-  if (theme.eraHouses === false || era === 1) return theme.houses;
+  if (theme.eraHouses === false) return theme.houses;
+  // O telhado do tipo na era: o dele, ou o de antes de ele existir (`roofAt`, a empena pela época).
+  const roofOf = (k: HouseKind) => k.roofAt?.[Math.min(3, era) as 1 | 2 | 3] ?? k.roof;
+  if (era === 1) return theme.houses.some((k) => k.roofAt?.[1]) ? theme.houses.map((k) => ({ ...k, roof: roofOf(k) })) : theme.houses;
   if (era <= 0) {
+    // A primeira era é a taipa e palha de todos ou a do tema (`Theme.early`: a casa de tábua e junco, por exemplo).
+    const e = theme.early;
     return theme.houses.map((k) => ({
       ...k,
       body: k.body === 'tall' || k.body === 'sobrado' ? 'cottage' : k.body,
-      roof: EARLY_THATCH.has(k.roof) ? 'thatch' : k.roof,
-      trim: undefined,
-      tone: ADOBE,
-      scale: 0.85,
+      roof: EARLY_THATCH.has(k.roof) ? e?.roof ?? 'thatch' : k.roof,
+      trim: e?.trim,
+      trimStyle: e?.trimStyle ?? k.trimStyle,
+      tone: e?.tone ?? ADOBE,
+      // A base de alvenaria vem depois: a primeira casa é de um material só.
+      base: undefined,
+      scale: e?.scale ?? 0.85,
     }));
   }
   const rise = risingKind(theme.houses);
@@ -52,7 +61,7 @@ export function housesAtEra(theme: Theme, era: number): HouseKind[] {
     // A casa que ganha acabamento na segunda era o ganha no estilo do tema (o adobe do Egito não vira enxaimel azul).
     const trimStyle = k.trimStyle ?? style;
     const body = i === rise ? RISE[trimStyle] : k.body;
-    const out: HouseKind = { ...k, body, trim: k.trim ?? theme.landmarkColors[2], trimStyle };
+    const out: HouseKind = { ...k, body, roof: roofOf(k), trim: k.trim ?? theme.landmarkColors[2], trimStyle };
     if (era >= 3) {
       out.bright = 1.5;
       if (body === 'tall' || body === 'sobrado') out.pennant = theme.ui.accent;
