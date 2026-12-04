@@ -41,7 +41,7 @@ export const inverno: Theme = {
   sun: '#fff1e0',
   sunIntensity: 2.0,
   sunDir: [-0.4, 0.75, -0.55],
-  diorama: { key: 1.15, fill: 0.85 },
+  diorama: { key: 1.15, fill: 0.85, lamps: 0.5 },
   hemiSky: '#eef4ff',
   hemiGround: '#8f9aa8',
   hemiIntensity: 1.45,

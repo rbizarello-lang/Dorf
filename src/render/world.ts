@@ -37,7 +37,7 @@ import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
 import { bandCrop } from './tulipFields';
 import { GROUND_COLOR_RANGE, groundAttr16, groundClip, packGround, tulipAlpha, weldGround, type Weld } from './groundMesh';
 import { LandTrace, type TraceWorld } from './landTrace';
-import { P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
+import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
 import { SkyEnv } from './sky';
 import { FX, Fireflies, Sprites, Weather } from './fx';
 import { LiveTile } from './liveTile';
@@ -50,7 +50,7 @@ import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { FOOT_HALF, LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type NbWater, type TileBuild } from './tileBuilder';
-import { NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
+import { NIGHT_DEEP, NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
 
 /** Realce do encaixe ligado (padrão); `?realce=0` o desliga, para capturas antes e depois com o mesmo build. */
 let seamOff = false;
@@ -160,6 +160,8 @@ const STAMP_LIFT = SLOT_LIFT + 0.02;
 const INFL_LIFT = SLOT_LIFT + 0.014;
 /** Tom da laje das casas vazias à noite (luar frio). */
 const SLOT_MOON = new THREE.Color('#b9c8ee');
+/** Estudo da luz: quanto a laje das casas vazias escurece à noite sobre o entorno seco escuro (`NIGHT_DEEP.land`). */
+const SLOT_DEEP = 0.7;
 /** Escurecimento da laje de dia sobre fundo claro (D57): multiplica o `fill` do entorno, mais nos canais azul e verde (quente). */
 const SLOT_DAY = new THREE.Color(0.74, 0.68, 0.6);
 /** O mesmo sobre areia e chapada: o fundo ali tem textura e é escuro em partes, então a laje precisa de mais corpo. */
@@ -235,6 +237,11 @@ const LAMPS_ULTRA = 9;
 const HALO_ULTRA = 2;
 /** Ambiente morno que o Ultra soma à noite (na luz rebatida do chão) no lugar do que o SSGI espalhava. */
 const WARM_ULTRA = new THREE.Color(0.45, 0.3, 0.15);
+/** Estudo da luz: quanto a poça de luz avança para a frente da casa (em tamanhos do kit) e o raio dela (desvio da gaussiana). */
+const LAMP_FRONT = 0.09;
+const LAMP_SIGMA = 0.115;
+/** Estudo da luz: o tom frio que a areia, a chapada e o pergaminho do entorno pegam com a noite funda (vezes `NIGHT_DEEP.land`). */
+const LAND_MOON = [0.84, 0.98, 1.3] as const;
 /** Força das poças dos lampiões com a noite fechada. */
 const LAMPS = 5;
 
@@ -821,6 +828,12 @@ const WX: Record<PassingWeather, { kind: 'rain' | 'snow' | 'pollen'; colors: [st
 };
 
 const tmpSnap = new THREE.Vector3();
+const tmpFit = new THREE.Vector3();
+/** Raio do filtro da sombra do sol, em texels: o de sempre e o piso do borrão de largura fixa (abaixo dele o degrau do texel aparece). */
+const SHADOW_RADIUS = 1.6;
+const SHADOW_RADIUS_MIN = 0.55;
+/** Folga do mapa de sombra ajustado ao tabuleiro, além do círculo das casas da fronteira (a sombra comprida da hora dourada cai para fora). */
+const SHADOW_MARGIN = 1;
 const tmpGrade = new THREE.Color();
 const tmpColor2 = new THREE.Color();
 const axX = new THREE.Vector3();
@@ -860,18 +873,33 @@ export interface LuzSpec {
   fill: number;
   /** Hora dourada: elevação do sol (graus), cor que o sol puxa e quanto, cor fria que o céu puxa e quanto, a bruma (fração) e a luz direta (no lugar de `key`). */
   gold?: { elev: number; sun: string; sunK: number; sky: string; skyK: number; haze: number; key: number };
-  /** Noite com foco (V10): ver `NIGHT_FOCUS` em nightLight.ts. O Ultra mantém o halo próprio (`HALO_ULTRA`). */
-  night?: { glow: number; halo: number; hemi: number; moonRim: number };
+  /** Noite com foco (V10): ver `NIGHT_FOCUS` em nightLight.ts. O Ultra mantém o halo próprio (`HALO_ULTRA`). os campos opcionais são do estudo da luz (`NIGHT_DEEP`). */
+  night?: { glow: number; halo: number; hemi: number; moonRim: number; moon?: number; lamps?: number; bloom?: number; curve?: number; glint?: number; land?: number; sea?: number };
+  /**
+   * Sombra do sol (estudo da luz): `fit` ajusta o mapa de sombra ao tabuleiro quando ele é menor que a vista (o mapa cobria o mar em
+   * volta, onde nada faz sombra, e a sombra das casas saía borrada); `blur` é a largura do borrão da sombra em unidades do mundo
+   * (antes era fixa em texels: com o zoom aberto a sombra de uma casa virava mancha).
+   */
+  shadow?: { fit: boolean; blur: number };
 }
-export const LUZ: Record<'base' | 'diorama', LuzSpec | null> = {
+export const LUZ: Record<'base' | 'diorama' | 'estudo', LuzSpec | null> = {
   base: null,
   diorama: { az: 105, drop: 6, minElev: 32, key: 1.7, fill: 0.8, gold: { elev: 32, sun: '#ffb05a', sunK: 0.5, sky: '#8ea9d8', skyK: 0.5, haze: 0.35, key: 2 }, night: { ...NIGHT_FOCUS } },
+  estudo: {
+    az: 105, drop: 6, minElev: 32, key: 1.7, fill: 0.8,
+    gold: { elev: 27, sun: '#ffb05a', sunK: 0.5, sky: '#8ea9d8', skyK: 0.55, haze: 0.35, key: 2.3 },
+    night: { ...NIGHT_DEEP },
+    shadow: { fit: true, blur: 0.016 },
+  },
 };
 export type Luz = keyof typeof LUZ;
 
 function luzSky(s: Sky, tod: TimeOfDay, luz: Luz, theme: Theme): Sky {
   const L = LUZ[luz];
-  if (L?.night && tod === 'night') s.hemiI *= L.night.hemi;
+  if (L?.night && tod === 'night') {
+    s.hemiI *= L.night.hemi;
+    s.sunI *= L.night.moon ?? 1;
+  }
   if (!L || (tod !== 'day' && tod !== 'golden')) return s;
   const d = s.sunDir, h = Math.hypot(d.x, d.z);
   const cam = Math.atan2(Math.cos(START_YAW), Math.sin(START_YAW));
@@ -1367,7 +1395,7 @@ export class World {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.02;
-    this.sun.shadow.radius = 1.6;
+    this.sun.shadow.radius = SHADOW_RADIUS;
     (this.sun.shadow as THREE.LightShadow & { filterNode?: unknown }).filterNode = softShadowFilter;
     this.scene.add(this.sun, this.sun.target);
     this.rayLight.castShadow = false;
@@ -1667,8 +1695,8 @@ export class World {
     return o;
   }
 
-  /** Preset de luz (`?luz=`, ver `LUZ`): o padrão é a luz de diorama; `?luz=base` volta à luz de antes, para comparar. */
-  luzPreset: Luz = 'diorama';
+  /** Preset de luz (`?luz=`, ver `LUZ`): o padrão é o do estudo da luz; `?luz=diorama` e `?luz=base` voltam às de antes, para comparar. */
+  luzPreset: Luz = 'estudo';
   private skyOf(theme: Theme, tod: TimeOfDay): Sky {
     return luzSky(skyFor(theme, tod), tod, this.luzPreset, theme);
   }
@@ -1714,10 +1742,15 @@ export class World {
     const nightK = THREE.MathUtils.smoothstep(s.night, 0.25, 0.9);
     const bounceK = this.quality === 'ultra' ? BOUNCE_ULTRA + (BOUNCE_ULTRA_NIGHT - BOUNCE_ULTRA) * nightK : BOUNCE;
     U.bounce.value.copy(s.sun).multiplyScalar(s.sunI * (s.key ?? 1) * up).add(tmpColor.copy(s.hemiSky).multiplyScalar(s.hemiI)).multiplyScalar(bounceK);
-    U.lamps.value = nightK * (this.quality === 'ultra' ? LAMPS_ULTRA : LAMPS);
+    const N = LUZ[this.luzPreset]?.night;
+    U.lamps.value = nightK * (this.quality === 'ultra' ? LAMPS_ULTRA : LAMPS) * (N?.lamps ? N.lamps * (this.theme?.diorama?.lamps ?? 1) : 1);
+    // Noite funda: o brilho em volta das luzes sobe e o limiar desce com a noite; a curva de contraste entra junto.
+    P.bloomStrength.value = BLOOM + ((N?.bloom ?? BLOOM) - BLOOM) * nightK;
+    P.bloomThreshold.value = BLOOM_THRESHOLD - (N?.bloom ? 0.3 : 0) * nightK;
+    P.nightCurve.value = (N?.curve ?? 0) * nightK;
+    U.lampGlint.value = (N?.glint ?? 0) * nightK;
     // Ovo 'ceu' com `aurora`: a cortina aparece pálida mesmo de dia (solstício do Inverno Nórdico).
     U.aurora.value = Math.max(this.theme?.skyFx === 'aurora' ? nightK : 0, this.eggSky.k * this.eggSky.aurora);
-    const N = LUZ[this.luzPreset]?.night;
     U.halo.value = nightK * (this.quality === 'ultra' ? HALO_ULTRA : N?.halo ?? 0);
     U.moonRim.value = nightK * (N?.moonRim ?? 0);
     if (this.theme) U.glow.value.set(this.theme.window).multiplyScalar(1 + ((N?.glow ?? 1) - 1) * nightK);
@@ -1729,6 +1762,11 @@ export class World {
     this.voidU.bg.value.copy(s.bg);
     this.voidU.sky.value.copy(s.hemiSky).multiplyScalar(Math.min(1, s.hemiI * 0.75));
     this.voidU.fill.value.copy(s.fill);
+    // Entorno ao luar: o mar mais fundo, e a areia, a chapada e o pergaminho mais escuros que o chão do tabuleiro e frios, para o
+    // entorno não ser a maior mancha clara da noite.
+    this.voidU.seaDim.value = 1 + ((N?.sea ?? 1) - 1) * nightK;
+    const land = N?.land ?? 1;
+    this.voidU.landDim.value.setRGB(1 + (land * LAND_MOON[0] - 1) * nightK, 1 + (land * LAND_MOON[1] - 1) * nightK, 1 + (land * LAND_MOON[2] - 1) * nightK);
     this.voidU.line.value.copy(s.line);
     // À noite a laje clareia para um tom de luar e perde menos opacidade: escura sobre o mar escuro ela sumia. Sobre a areia o luar é
     // mais fraco (D51): a laje azulada contra a duna morna desenhava uma grade forte no Egito.
@@ -1741,6 +1779,8 @@ export class World {
     // O anel de foco branco pesava sobre fundo claro (D57): mais leve onde o entorno é claro (mede o `fill` da hora, então à noite volta ao normal).
     this.hoverLight = sea ? 0 : THREE.MathUtils.smoothstep(0.2126 * s.fill.r + 0.7152 * s.fill.g + 0.0722 * s.fill.b, 0.45, 0.75);
     this.slotMat.color.lerp(SLOT_MOON, s.night * (sand ? 0.3 : sea ? 0.5 : 0.55));
+    // Com o entorno seco escuro da noite funda, a laje clara de antes vira a coisa mais clara em volta: desce junto, sem sumir.
+    if (!sea && N?.land) this.slotMat.color.multiplyScalar(1 - (1 - SLOT_DEEP) * nightK);
     // Nanquim dos carimbos: a tinta do tema diluída no papel.
     if (this.theme) this.stampMat.color.set(this.theme.ui.ink).lerp(s.fill, 0.5);
     // Sobre o mar e a areia as casas livres são só uma sombra leve: o fundo já é cenário, não papel. À noite o mar sobe a 0,7 (escuro,
@@ -3539,7 +3579,11 @@ export class World {
         // Uma poça por casa com janela, umas mais fortes que outras (sorteio pela posição).
         const x = tmpM.elements[12], z = tmpM.elements[14];
         const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
-        groundMap.lantern(x, z, 0.28 + 0.2 * h);
+        // Estudo da luz: a poça fica à frente da casa (a porta e as janelas da fachada, +z do kit), não centrada nela, e é mais
+        // estreita e mais forte: entre uma casa e outra sobra chão ao luar, e a vila deixa de ser uma mancha clara por igual.
+        // O eixo +z do kit vezes a escala já dá o avanço em tamanhos do kit.
+        if (LUZ[this.luzPreset]?.night?.lamps) groundMap.lantern(x + tmpM.elements[8] * LAMP_FRONT, z + tmpM.elements[10] * LAMP_FRONT, 0.4 + 0.3 * h, LAMP_SIGMA);
+        else groundMap.lantern(x, z, 0.28 + 0.2 * h);
         // Sombra de contato: o chão escurece em volta da casa (0 draw call; o material do chão lê o mapa).
         groundMap.contact(x, z, 0.65, 0.13 * tmpM.getMaxScaleOnAxis());
       }
@@ -5394,8 +5438,17 @@ export class World {
     // luz fica parada, senão o mapa velho escorrega em relação ao chão.
     this.shadowClock += realDt;
     const sd = this.sky.sunDir;
-    const ext = Math.min(28, this.rig.dist * 0.95 + 2);
-    const tx = this.rig.target.x, tz = this.rig.target.z;
+    const view = Math.min(28, this.rig.dist * 0.95 + 2);
+    // Estudo da luz: o mapa de sombra não cobre mais o entorno vazio. Com o tabuleiro menor que a vista ele se fecha no círculo
+    // das casas da fronteira (`voidGoal`), e o centro só acompanha a câmera até onde ainda cobre esse círculo: a mesma textura
+    // desenha uma área menor e a sombra das casas sai mais firme. Com a câmera perto nada muda.
+    const SH = LUZ[this.luzPreset]?.shadow;
+    const shReach = this.voidGoal + SHADOW_MARGIN;
+    // Com a base de maquete, os objetos da bancada fazem sombra fora desse círculo: vale a vista inteira.
+    const fit = !!SH?.fit && !this.mini.base;
+    const ext = fit ? Math.min(view, shReach) : view;
+    const lim = fit ? shReach - ext : Infinity;
+    const tx = THREE.MathUtils.clamp(this.rig.target.x, -lim, lim), tz = THREE.MathUtils.clamp(this.rig.target.z, -lim, lim);
     // Com cascatas (Ultra e Cinema) vale a mesma regra, com limiares mais finos: o mapa é de 4096
     // sobre um recorte pequeno. O sol se mover mais de ~0,4°, a câmera andar ou girar, uma peça
     // assentar (shadowClock forçado) ou passarem 0,25 s (árvores ao vento, barcos, moinhos) refaz.
@@ -5422,10 +5475,10 @@ export class World {
     const shadowDue = this.csm ? csmDue
       : this.shadowClock >= 0.25
         || Math.hypot(tx - this.shadowAt.x, tz - this.shadowAt.y) > 0.35
-        || Math.abs(this.rig.dist - this.shadowDist) > 0.4;
+        || Math.abs(ext - this.shadowDist) > 0.38;
     if (shadowDue) {
       this.shadowAt.set(tx, tz);
-      this.shadowDist = this.rig.dist;
+      this.shadowDist = ext;
       this.shadowClock = 0;
       if (!this.csm) this.sun.shadow.needsUpdate = true;
       else {
@@ -5436,7 +5489,11 @@ export class World {
       }
       // Sem cascatas, o centro da sombra anda de texel em texel no plano da luz: as bordas não
       // tremem quando a câmera desliza (as cascatas do Ultra já se prendem à grade sozinhas).
-      const t = this.csm ? this.rig.target : snapToTexel(this.rig.target, sd, (2 * ext) / this.sun.shadow.mapSize.x, tmpSnap);
+      const texel = (2 * ext) / this.sun.shadow.mapSize.x;
+      const t = this.csm ? this.rig.target : snapToTexel(tmpFit.set(tx, this.rig.target.y, tz), sd, texel, tmpSnap);
+      // O borrão da sombra tem largura fixa no MUNDO (o filtro tem 4 amostras de lado): com o mapa largo ele não engole mais a sombra
+      // de uma casa, e de perto fica como era (1,6 texel).
+      if (!this.csm) this.sun.shadow.radius = SH ? THREE.MathUtils.clamp(SH.blur / (4 * texel), SHADOW_RADIUS_MIN, SHADOW_RADIUS) : SHADOW_RADIUS;
       this.sun.target.position.copy(t);
       this.sun.position.set(t.x + sd.x * 20, t.y + sd.y * 20, t.z + sd.z * 20);
       if (this.csm) {

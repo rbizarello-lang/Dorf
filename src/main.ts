@@ -31,7 +31,7 @@ import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, setSeamOff, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
 import { setForestBase, setRowBase, setYardBase } from './render/tileBuilder';
-import { setTreeBase } from './render/lib';
+import { setLanternBase, setTreeBase } from './render/lib';
 import { migrateBests } from './themes/legacy';
 import { THEMES, themeById, type Theme } from './themes/themes';
 import { applyModelos } from './themes/modelos';
@@ -221,6 +221,8 @@ if (params.get('maravilha') === 'base') for (const th of THEMES) if (th.wonder?.
 {
   const luz = params.get('luz');
   if (luz && Object.hasOwn(LUZ, luz)) world.luzPreset = luz as Luz;
+  // As lanternas de barcos, cais e carroças vieram com o estudo da luz: as chaves de antes dele as tiram.
+  setLanternBase(luz === 'base' || luz === 'diorama');
 }
 // Paisagem viva (`core/living.ts`, `render/livingBuild.ts`): casas que sobem, mata que adensa, cultivo com celeiro, conforme os encaixes
 // (e, na Terra, as manchas). Só aparência. `?viva=0|1` (ou `#viva=0|1`) força; sem isso vale a preferência gravada em Aa (`retalhos.viva`,
