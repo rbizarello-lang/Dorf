@@ -68,6 +68,62 @@ export function bulboGeometry(P: Prims, [wall, roof, det]: C3, win: Col, door: C
   return sculpt(P, parts);
 }
 
+/**
+ * Campanário românico de pedra (`campanile`): a torre das igrejas do Vale de Aosta e do Ticino, quadrada e esguia, de pedra
+ * aparente, com os andares marcados por cordões e as aberturas em arco que aumentam para cima (uma, duas, três), sob uma
+ * pirâmide de lajes com pináculos nos cantos. Fica ao lado da fachada de uma igreja baixa de pedra, com abside redonda e
+ * telhado de lajes. Cores: pedra, lajes, cantaria clara. `far` = versão leve do zoom aberto.
+ */
+export function campanileGeometry(P: Prims, [wall, roof, det]: C3, win: Col, door: Col, far = false): THREE.BufferGeometry {
+  const T = 0.062, TX = 0.052, TZ = 0.07, SH = 0.31; // lado, centro e altura da torre
+  const NW = 0.1, NL = 0.17, NH = 0.086, NX = -0.028, NZ = -0.012; // nave
+  const tiers = [0.1, 0.165, 0.235, SH]; // topo de cada andar
+  const parts: SPart[] = [
+    { geo: P.box(NW, NH, NL, NX, 0, NZ), color: wall, grad: [0.82, 1.04, 0, NH] },
+    { geo: prism(NW + 0.014, 0.042, NL + 0.01, NH - 0.002, NX, NZ), color: roof, grad: [0.86, 1.06, NH, NH + 0.042] },
+    // Abside redonda, com a meia cúpula de lajes.
+    { geo: P.cyl(0.036, 0.036, NH - 0.012, far ? 6 : 10, NX, 0, NZ - NL / 2), color: wall, grad: [0.82, 1.04, 0, NH] },
+    { geo: P.cone(0.04, 0.03, far ? 6 : 10, NX, NH - 0.012, NZ - NL / 2), color: roof },
+    { geo: P.box(T + 0.01, 0.012, T + 0.01, TX, 0, TZ), color: det },
+    { geo: block(T, SH - 0.012, T, 0.0015, TX, 0.012, TZ), color: wall, grad: [0.8, 1.06, 0, SH] },
+    { geo: P.box(T + 0.008, 0.006, T + 0.008, TX, SH, TZ), color: det },
+    { geo: P.pyramid(T + 0.012, 0.082, T + 0.012, SH + 0.006).translate(TX, 0, TZ), color: roof, grad: [0.84, 1.1, SH, SH + 0.09] },
+  ];
+  if (far) return sculpt(P, parts);
+  /** Folha rente à parede (2 triângulos), com a base em y = 0, a `dx` do eixo da face. */
+  const flat = (w: number, h: number, dx = 0) => new THREE.PlaneGeometry(w, h).translate(dx, h / 2, 0);
+  for (const y of tiers.slice(0, 3)) parts.push({ geo: P.box(T + 0.005, 0.004, T + 0.005, TX, y, TZ), color: det });
+  for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) parts.push({ geo: P.cone(0.006, 0.022, 4, TX + x * (T / 2 - 0.002), SH + 0.006, TZ + z * (T / 2 - 0.002)), color: det });
+  parts.push({ geo: P.box(0.002, 0.026, 0.002, TX, SH + 0.086, TZ), color: DARK }, { geo: P.box(0.012, 0.002, 0.002, TX, SH + 0.102, TZ), color: DARK });
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    /** Vão em arco na face `a` da torre: retângulo escuro com o meio-círculo por cima, a `dx` do eixo da face. */
+    const arch = (dx: number, w: number, h: number, y: number) => {
+      parts.push({ geo: onFace(flat(w, h, dx), a, T / 2 + 0.0012, y, TX, TZ), color: DARK });
+      parts.push({ geo: onFace(new THREE.CircleGeometry(w / 2, 6, 0, Math.PI).translate(dx, y + h, 0), a, T / 2 + 0.0012, 0, TX, TZ), color: DARK });
+    };
+    arch(0, 0.006, 0.022, 0.05);
+    arch(0, 0.012, 0.024, tiers[0] + 0.022);
+    for (const dx of [-0.009, 0.009]) arch(dx, 0.011, 0.026, tiers[1] + 0.022);
+    for (const dx of [-0.017, 0, 0.017]) arch(dx, 0.011, 0.03, tiers[2] + 0.022);
+    // As colunetas claras entre os vãos e a faixa de arquinhos sob cada cordão.
+    parts.push({ geo: onFace(flat(0.003, 0.03), a, T / 2 + 0.002, tiers[1] + 0.022, TX, TZ), color: det });
+    for (const dx of [-0.0085, 0.0085]) parts.push({ geo: onFace(flat(0.003, 0.034, dx), a, T / 2 + 0.002, tiers[2] + 0.022, TX, TZ), color: det });
+    for (const y of tiers) parts.push({ geo: onFace(flat(T - 0.006, 0.004), a, T / 2 + 0.0012, y - 0.008, TX, TZ), color: new THREE.Color(wall).multiplyScalar(0.72) });
+  }
+  // Fachada da igreja: portal em arco, óculo e as janelas estreitas dos lados.
+  const fz = NZ + NL / 2;
+  parts.push({ geo: P.box(0.024, 0.04, 0.004, NX, 0, fz + 0.0006), color: door });
+  parts.push({ geo: new THREE.CircleGeometry(0.012, 8, 0, Math.PI).translate(NX, 0.04, fz + 0.0028), color: door });
+  parts.push({ geo: new THREE.CircleGeometry(0.009, 10).translate(NX, NH + 0.006, fz + 0.0058), color: win, glow: 1 });
+  parts.push({ geo: P.box(0.003, 0.02, 0.003, NX, NH + 0.04, NZ + NL / 2 - 0.004), color: det }, { geo: P.box(0.011, 0.003, 0.003, NX, NH + 0.05, NZ + NL / 2 - 0.004), color: det });
+  for (const z of [-0.05, 0, 0.05]) {
+    parts.push({ geo: P.box(0.004, 0.028, 0.008, NX - NW / 2 - 0.0004, 0.036, NZ + z), color: win, glow: 1 });
+    if (z < 0.04) parts.push({ geo: P.box(0.004, 0.028, 0.008, NX + NW / 2 + 0.0004, 0.036, NZ + z), color: win, glow: 1 });
+  }
+  return sculpt(P, parts);
+}
+
 // ---------------------------------------------------------------- Centro da vila
 
 type V3 = [number, number, number];

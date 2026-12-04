@@ -71,13 +71,15 @@ export const chamonix: Theme = {
     terrainColors: ['#8bad62', '#295840', '#d0b25f', '#87665a', '#568397', '#594d46'],
     ground: GROUND_BEFORE, water: '#709eaa', bank: '#c2c5b6', grass: ['#769453', '#97af63', '#afbb71'],
     houses: HOUSES_BEFORE, early: undefined, eraHouses: false, mill: 'granary',
-    center: 'spire', centerScale: undefined, landmark: 'church', landmarkScale: undefined, landmarkColors: ['#e0dac8', '#535d68', '#ad946e'],
+    center: 'spire', centerScale: undefined, landmark: 'church', landmarks: undefined, landmarkScale: undefined, landmarkColors: ['#e0dac8', '#535d68', '#ad946e'],
     wonder: { name: 'Ponte do Montenvers', core: 'trestle', colors: ['#827163', '#424c54', '#9e3d32'] },
     barn: { style: 'schuur', colors: ['#79573e', '#474f58', '#9a876d'] }, fauna: FAUNA_BEFORE,
     eras: ['Povoado', 'Vila do vale', 'Estação alpina', 'Chamonix'],
   },
   // A igreja de torre de bulbo, em escala: passa de duas vezes a cumeeira de um chalé.
   landmark: 'bulbo',
+  // O campanário românico de pedra do lado italiano (Aosta, Ticino) divide as vilas com a torre de bulbo.
+  landmarks: [{ kind: 'campanile', weight: 0.4, colors: ['#a9a59a', '#8a8d8e', '#d6d0c0'] }],
   landmarkScale: 1.5,
   landmarkChance: 0.12,
   landmarkColors: ['#f1ece0', '#7a5a44', '#b9b2a4'],

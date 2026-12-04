@@ -16,7 +16,7 @@ import * as inv from './kits/inverno';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as cid from './kits/cidade';
-import { alpeCenterParts, bulboGeometry, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
+import { alpeCenterParts, bulboGeometry, campanileGeometry, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
 import { sculpt } from './kits/escultura';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
@@ -1133,7 +1133,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
 // ---------------------------------------------------------------- marcos
 
 /** Marcos cujo kit é esculpido (normais suaves) e tem versão leve de longe: `Lib.applyTheme` os manda para `softKeys` e `farGeos`. */
-const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo']);
+const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo', 'campanile']);
 /** Marcos com pás (`sails`): o moinho baixo do pôlder e o de galeria da cidade. */
 const SAIL_MARKS: ReadonlySet<Landmark> = new Set(['windmill', 'stellingmolen']);
 
@@ -1211,6 +1211,8 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
       return cid.kerkGeometry(PRIMS, [wall, roof, det], String(win), '#3a2a22', far);
     case 'bulbo':
       return bulboGeometry(PRIMS, [wall, roof, det], String(win), '#4a3324', far);
+    case 'campanile':
+      return campanileGeometry(PRIMS, [wall, roof, det], String(win), '#4a3324', far);
     case 'temple':
       return kit([
         { geo: box(0.32, 0.03, 0.24), color: roof },

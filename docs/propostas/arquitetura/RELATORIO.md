@@ -107,4 +107,14 @@ No lugar da ponte de cavalete de madeira (`trestle`), o viaduto da Ferrovia Rét
 
 **Testes:** typecheck, knip, os 27 testes e o build passaram.
 
-**O que ainda falta nos Alpes:** as casas da opção que o Roger escolher (passo 2) e o campanário de pedra como segundo marco. Visto de passagem e não mexido: o cervo (`deer`, de vários temas) tem a cabeça solta do corpo na galeria.
+## Alpes: o campanário de pedra (04/12/2026)
+
+- **Campanário românico** (`landmarks`, `kind: 'campanile'`, peso 0,4): o segundo marco do tema, o da vertente italiana (Vale de Aosta, Ticino, Valtellina). Torre quadrada de pedra aparente, separada em andares por cordões, com as aberturas em arco crescendo para cima (uma fresta, uma, duas e três), agulha de pirâmide de lajes com pináculos nos cantos e cruz; ao pé, a igrejinha baixa de telhado de lajes, com portal, óculo e abside redonda. Cada vila com marco sorteia um dos dois pela própria semente (gerador à parte, como na Holanda): quatro em cada dez ganham o campanário, as outras a igreja de bulbo. Em escala (1,5×), como a igreja.
+- **Peso:** 666 triângulos de perto e 156 de longe (a igreja de bulbo tem 908 e 360). As aberturas, as faixas e as colunetas são planos sobre a face da torre, não caixas: a primeira versão tinha 1.282 triângulos e a imagem é a mesma. Como o campanário toma o lugar de parte das igrejas, os triângulos do tema não sobem; entra uma chamada de desenho a mais onde ele aparece (o lote `landmark:0`).
+- `?arquitetura=base` tira o campanário junto com o resto.
+
+![Alpes: o campanário](pranchas/alpes-campanario.jpg)
+
+**Testes:** typecheck, knip, os 27 testes e o build passaram.
+
+**O que ainda falta nos Alpes:** só as casas da opção que o Roger escolher (passo 2). Visto de passagem e não mexido: o cervo (`deer`, de vários temas) tem a cabeça solta do corpo na galeria.

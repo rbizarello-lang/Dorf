@@ -169,6 +169,7 @@ export type Landmark =
   | 'windmill' // moinho de vento como marco
   | 'stellingmolen' // moinho de torre com galeria (o da cidade, mais alto que as casas), esculpido
   | 'bulbo' // igreja alpina de torre de bulbo (Saboia, Tirol): nave caiada e torre com sineira, relógio e bulbo de cobre, esculpida
+  | 'campanile' // campanário românico de pedra (Aosta, Ticino): torre esguia de vãos em arco e pirâmide de lajes, ao lado da igreja baixa com abside, esculpido
   | 'kerk' // torre de igreja de tijolo com coroa de madeira e chumbo (De Keyser), esculpida
   | 'temple' // templo de colunas
   | 'stave' // igreja de madeira escalonada (nórdica)
