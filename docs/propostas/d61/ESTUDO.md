@@ -96,7 +96,7 @@ O que só uma placa de verdade mede: o custo de preencher os pixels dos maciços
 
 ## 6. O que fica em aberto
 
-1. **Quais temas ficam com a serra.** Os cinco estão ligados neste PR; cada um é uma linha de dado no arquivo do tema e sai sem deixar rastro.
+1. ~~Quais temas ficam com a serra.~~ **Decidido pelo Roger em 04/12/2026: os cinco** (Alpes, Inverno, Oriente, Egito e Brasil); a Holanda segue plana. Cada um é uma linha de dado no arquivo do tema.
 2. **A linha `relief:` de `chamonix.ts` e de `oriental.ts`** também é mexida pela thread de vegetação (`slopeTrees`) e a de `chamonix.ts` pela de arquitetura (o redesenho dos Alpes): o conflito é juntar os campos.
 3. **Platôs nos Alpes mudam o tabuleiro de quem já joga Chamonix** (só a aparência; partidas salvas abrem iguais nas regras).
 4. **Vegetação por altitude dentro das peças** (bordo embaixo, abeto no meio, lariço no alto) é da thread de vegetação; o nível da casa já chega ao `buildTile` (`opts.levels.own`), então ela pode usar o mesmo dado que a serra usa.
