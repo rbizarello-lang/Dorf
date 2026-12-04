@@ -48,7 +48,7 @@ export const chamonix: Theme = {
     ],
     flowers: ['#f6ebc4', '#eac267', '#9a8aaa'],
     bush: ['#507044', '#6c8a4f'],
-    relief: { amp: 0.83, style: 'serra', tall: 1.3, snow: true, rock: '#727c83', slopeTrees: ['spire', 'conifer'] },
+    relief: { amp: 0.83, style: 'serra', levels: 2, crest: 0.4, tall: 1.3, snow: true, rock: '#727c83', slopeTrees: ['spire', 'conifer'], range: { height: 6.4, density: 0.72, treeline: 1.0, pasture: 1.55, snowline: 2.15, forest: '#3d5a40', stone: '#8d949a' } },
   },
   trunk: '#584936',
   treesPerSector: [6, 9],
@@ -148,7 +148,7 @@ export const chamonix: Theme = {
   atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
   season: 1,
   // Na encosta só sobem o cembro e o lariço (o andar subalpino); o abeto fica na mata de baixo.
-  relief: { amp: 0.83, style: 'serra', tall: 1.3, snow: true, rock: '#727c83', slopeTrees: ['arolla', 'larch'] },
+  relief: { amp: 0.83, style: 'serra', tall: 1.3, snow: true, rock: '#727c83', levels: 2, crest: 0.4, slopeTrees: ['arolla', 'larch'], range: { height: 6.4, density: 0.72, treeline: 1.0, pasture: 1.55, snowline: 2.15, forest: '#3d5a40', stone: '#8d949a' } },
   // Onde a vila encosta no pé de uma serra, o ombro dela ganha um marco de pedras e uma cordada sobe do chalé até ele.
   ascent: { colors: ['#e8341c', '#f5c518', '#f08a24'], cairn: '#7d817f' },
   eggs: [

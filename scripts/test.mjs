@@ -21,6 +21,8 @@ const ALL = [
   ['terra-view', '8'],
   ['entrepostos'],
   ['relief'],
+  ['ranges'],
+  ['range-layer'],
   ['village-terraces'],
   ['inner-bays'],
   ['village-access'],
