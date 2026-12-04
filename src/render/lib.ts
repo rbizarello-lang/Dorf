@@ -22,6 +22,7 @@ import { sculpt } from './kits/escultura';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as cap from './kits/capadocia';
+import * as aves from './kits/aves';
 import { bandCrop } from './tulipFields';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
@@ -3237,7 +3238,7 @@ export class Lib {
     // Peças de chão do prado (Theme.groundKits): `ground:<kit>`.
     for (const g of theme.groundKits ?? []) {
       if (this.geos.has(`ground:${g.kit}`)) continue;
-      set(`ground:${g.kit}`, isModelo(g.kit) ? modeloGeometry(modeloId(g.kit)) : g.kit === 'borie' ? prov.borieGeometry(PRIMS).scale(1.5, 1.5, 1.5) : termiteMoundGeometry(TOOLS));
+      set(`ground:${g.kit}`, isModelo(g.kit) ? modeloGeometry(modeloId(g.kit)) : g.kit === 'borie' ? prov.borieGeometry(PRIMS).scale(1.5, 1.5, 1.5) : g.kit === 'chamine' ? cap.pinnacleGeometry(PRIMS).scale(1.9, 1.9, 1.9) : termiteMoundGeometry(TOOLS));
       const far = isModelo(g.kit) ? modeloGeometry(modeloId(g.kit), undefined, true) : null;
       if (far) this.farGeos.set(`ground:${g.kit}`, far);
     }
@@ -3259,6 +3260,7 @@ export class Lib {
     set('bird', theme.skyBirds?.kit === 'arara' ? macawGeometry(TOOLS, theme.skyBirds.colors) : birdGeometry());
     set('bird:gold', birdGeometry('#f4c63a', 0.5));
     if (theme.balloons) set('balloon', cap.hotAirBalloonGeometry(PRIMS));
+    if (theme.migration) set('migrant', aves.migrantGeometry(PRIMS, theme.migration.kit, theme.migration.colors));
     for (let e = 0; e < 4; e++) set(`center:${e}`, centerGeometry(e, theme));
     set('monument:log', monumentGeometry('log', theme.trunk));
     set('monument:statue', monumentGeometry('statue', theme.trunk));
@@ -3277,7 +3279,7 @@ export class Lib {
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;
     // O kit de um detalhe parado é desenhado em código (`PropKit`) ou vem do catálogo de modelos prontos (`modelo:<id>`).
-    const props = new Set<PropKit | ModeloKit>([...(det?.scatter ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : []), ...(det?.bunting?.length ? (['bandeirolas'] as const) : []), ...(det?.fence?.length ? (['divisa'] as const) : [])]);
+    const props = new Set<PropKit | ModeloKit>([...(det?.scatter ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : []), ...(det?.bunting?.length ? (['bandeirolas'] as const) : []), ...(det?.fence?.length ? [det.fenceKit ?? 'divisa'] : [])]);
     const light = new Set((det?.scatter ?? []).filter((p) => p.light).map((p) => p.kit));
     for (const k of props) set(`prop:${k}`, isModelo(k) ? (light.has(k) && modeloGeometry(modeloId(k), undefined, true)) || modeloGeometry(modeloId(k)) : propGeometry(k, theme.trunk));
     if (det?.scarecrow) set('scarecrow', scarecrowGeometry(theme.trunk));
