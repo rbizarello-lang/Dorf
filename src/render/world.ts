@@ -4696,33 +4696,36 @@ export class World {
     if (era !== undefined) this.lib.setEra(era);
     // Qualquer outro valor filtra pelo prefixo da chave (`?gallery=wonder:`, `?gallery=gate`, `?gallery=egg:`), maiores.
     const keys = [...this.lib.geos.keys()].filter((k) => !k.startsWith('roof:') && (only !== 'casas' || k.startsWith('wall:')) && (!only || only === 'casas' || k.startsWith(only)));
-    const cols = Math.ceil(Math.sqrt(keys.length));
+    // Só árvores (`?gallery=tree:`): em fila larga, com espaço para a copa de cada uma (na grade apertada elas se cobriam).
+    const trees = !!only && only.startsWith('tree');
+    const cols = trees ? keys.length : Math.ceil(Math.sqrt(keys.length));
+    const gap = trees ? 0.82 : 0.45;
     const root = new THREE.Group();
     keys.forEach((k, i) => {
       const geo = this.lib.geo(k)!;
       // Parede e telhado da mesma casa (`wall:i` e `roof:i`) vão juntos, na posição da parede.
       const roof = k.startsWith('wall:') ? this.lib.geo(`roof:${k.slice(5)}`) : null;
-      const x = (i % cols) * 0.45, z = Math.floor(i / cols) * 0.45;
+      const x = (i % cols) * gap, z = Math.floor(i / cols) * (trees ? 1.1 : gap);
       const s = k.startsWith('crop:') || k === 'grass' || k === 'flower' || only ? 2.2 : 1.4;
       for (const [kk, gg] of roof ? ([[k, geo], [`roof:${k.slice(5)}`, roof]] as const) : ([[k, geo]] as const)) {
         // A árvore sai com a primeira cor de copa que o tema dá a ela (sem isso a copa tingida ficava branca).
         const hue = kk.startsWith('tree:') ? this.theme?.forest.find((f) => `tree:${f.geo}` === kk)?.colors[0] : undefined;
         const mesh = new THREE.InstancedMesh(instGeometry(gg, 1, hue ? new Float32Array(new THREE.Color(hue).toArray()) : undefined), this.lib.material(kk), 1);
-        mesh.setMatrixAt(0, tmpM.makeScale(s, s, s).setPosition(x - (cols * 0.45) / 2, 0, z - (cols * 0.45) / 2));
+        mesh.setMatrixAt(0, tmpM.makeScale(s, s, s).setPosition(x - ((cols - (trees ? 1 : 0)) * gap) / 2, 0, z - (trees ? 0.3 : (cols * gap) / 2)));
         mesh.castShadow = true;
         root.add(mesh);
       }
     });
     const floorMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.9 });
     floorMat.colorNode = vec3(0.48, 0.58, 0.28);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(cols * 0.5, cols * 0.5).rotateX(-Math.PI / 2), floorMat);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(cols * (trees ? gap + 0.1 : 0.5), trees ? 2.6 : cols * 0.5).rotateX(-Math.PI / 2), floorMat);
     floor.receiveShadow = true;
     root.add(floor);
     this.scene.add(root);
     this.staticRoot.visible = false;
     this.rig.goal.set(0, 0, 0);
     this.rig.target.set(0, 0, 0);
-    this.rig.dist = this.rig.goalDist = cols * (only === 'casas' ? 1.0 : only ? 1.1 : 0.62);
+    this.rig.dist = this.rig.goalDist = cols * (only === 'casas' ? 1.0 : trees ? 1.15 : only ? 1.1 : 0.62);
     return keys;
   }
 

@@ -44,10 +44,12 @@ export const egito: Theme = {
     // Tamareira e palmeira-dum (a do tronco em forquilha, sagrada, de frutos achados nas tumbas) junto da água; o sicômoro
     // de copa redonda e escura, a "árvore da vida" dos jardins; e a acácia do Nilo, de copa cheia e verde-acinzentada (a copa
     // chata em guarda-sol é das acácias de savana).
-    { geo: 'palm', weight: 0.42, colors: ['#5f8f3c', '#6ea044', '#4f8238'] },
+    { geo: 'palm', weight: 0.36, colors: ['#5f8f3c', '#6ea044', '#4f8238'] },
     { geo: 'doum', weight: 0.2, colors: ['#7a9a52', '#6c8f4a', '#86a45c'] },
     { geo: 'round', weight: 0.24, colors: ['#5f8a3f', '#6b9646', '#527c38'] },
-    { geo: 'puff', weight: 0.14, colors: ['#8fa060', '#9caa68', '#7f9256'] },
+    { geo: 'puff', weight: 0.1, colors: ['#8fa060', '#9caa68', '#7f9256'] },
+    // Onda 2: a tamargueira, moita alta de plumas rosadas que fecha a margem (dela era a madeira miúda do dia a dia).
+    { geo: 'tamarisk', weight: 0.1, colors: ['#d8a8a2', '#cfa0a8', '#e0b8ac'], near: 'agua' },
   ],
   // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
   floraBefore: {

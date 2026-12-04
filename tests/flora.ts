@@ -3,6 +3,7 @@
 // cabe no orçamento de triângulos, de perto e na versão leve de longe; (2) nenhum par de temas tem a maior parte da mata feita das
 // mesmas formas; (3) cada tema tem uma forma de árvore que nenhum outro usa, com peso para aparecer.
 import * as THREE from 'three/webgpu';
+import { FLORA_GEOS, floraParts } from '../src/render/kits/flora';
 import { Lib } from '../src/render/lib';
 import { THEMES } from '../src/themes/themes';
 
@@ -64,6 +65,24 @@ for (const theme of THEMES) {
   for (const f of theme.forest) for (const c of f.colors) ok(/^#[0-9a-f]{6}$/i.test(c), `${theme.id}: cor de copa inválida "${c}"`);
 }
 
+// (1b) As formas de `kits/flora.ts` que ainda não estão na mata de nenhum tema (as dos temas que vão entrar) montam e cabem no
+// mesmo orçamento: quem as ligar a um tema não descobre o peso depois.
+let loose = 0;
+for (const geo of FLORA_GEOS) {
+  if ([...mix.values()].some((m) => m.has(geo))) continue;
+  loose++;
+  for (const far of [false, true]) {
+    const parts = floraParts(geo, '#5a4232', far);
+    const n = parts.reduce((s, p) => s + tris(p.geo), 0), cap = far ? MAX_FAR : MAX_NEAR;
+    ok(n <= cap, `tree:${geo} (${far ? 'longe' : 'perto'}, fora de tema) tem ${n} triângulos (teto ${cap})`);
+    ok(parts.some((p) => (p.tint ?? 0) > 0.5), `tree:${geo} (fora de tema) não tem folhagem tingida pela cor da instância`);
+    const box = new THREE.Box3();
+    for (const p of parts) box.union(p.geo.computeBoundingBox() ?? p.geo.boundingBox!);
+    ok(box.min.y > -0.012 && box.min.y < 0.2 && box.max.y <= MAX_HEIGHT, `tree:${geo} (${far ? 'longe' : 'perto'}, fora de tema) vai de ${box.min.y.toFixed(3)} a ${box.max.y.toFixed(2)} de altura`);
+    ok(Math.max(Math.abs(box.min.x), box.max.x, Math.abs(box.min.z), box.max.z) < 0.26, `tree:${geo} (${far ? 'longe' : 'perto'}, fora de tema) sai do lugar da árvore no plano`);
+  }
+}
+
 // (2) Formas em comum entre cada par de temas: a soma, forma a forma, do menor dos dois pesos.
 const ids = [...mix.keys()];
 let top = 0, topPair = '';
@@ -92,7 +111,7 @@ for (const id of ids) {
   ok(own >= MIN_OWN - 1e-9, `${id}: só ${Math.round(own * 100)}% da mata é de formas que nenhum outro tema usa (mínimo ${MIN_OWN * 100}%)${names.length ? `: ${names.join(', ')}` : ''}`);
 }
 
-console.log(`flora: ${ids.length} temas, ${kits} árvores; a mais pesada tem ${worst} triângulos (${worstKey}); o par mais parecido é ${topPair}, com ${Math.round(top * 100)}% das formas em comum`);
+console.log(`flora: ${ids.length} temas, ${kits} árvores e ${loose} formas à espera de tema; a mais pesada tem ${worst} triângulos (${worstKey}); o par mais parecido é ${topPair}, com ${Math.round(top * 100)}% das formas em comum`);
 if (fails) {
   console.error(`${fails} falha(s)`);
   process.exit(1);

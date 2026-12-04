@@ -49,13 +49,15 @@ export const brasil: Theme = {
     // Cerrado (estudo da vegetação): a árvore torta de casca grossa e copa rala (pequi, pau-terra, lixeira) e os ipês de
     // quatro cores, que florescem sem folha na seca.
     { geo: 'tortuosa', weight: 0.26, colors: ['#7a9a4a', '#869f55', '#6a8a40'] },
-    { geo: 'blossom', weight: 0.14, colors: ['#f2c12e', '#f5cf3a', '#e8b21e'] },
-    { geo: 'blossom', weight: 0.09, colors: ['#e96fae', '#d85c9e', '#f18cc0'] },
-    { geo: 'blossom', weight: 0.04, colors: ['#f6efe4', '#efe4d2'] },
-    { geo: 'blossom', weight: 0.05, colors: ['#c58ad0', '#b872c8', '#d9a0d8'] },
-    // Grota: copa redonda e densa. O buriti, palmeira de leque, só anda em fila pela vereda (peça com água); a macaúba e
+    // Onda 2: o ipê em flor não tem folha. A forma é a galharia escura com um cacho de cor na ponta de cada galho, e não a
+    // copa cheia da cerejeira, que o Brasil dividia com o Oriente.
+    { geo: 'ipe', weight: 0.14, colors: ['#f2c12e', '#f5cf3a', '#e8b21e'] },
+    { geo: 'ipe', weight: 0.09, colors: ['#e96fae', '#d85c9e', '#f18cc0'] },
+    { geo: 'ipe', weight: 0.04, colors: ['#f6efe4', '#efe4d2'] },
+    { geo: 'ipe', weight: 0.05, colors: ['#c58ad0', '#b872c8', '#d9a0d8'] },
+    // Grota e quintal: a mangueira, cúpula larga e escura que desce quase ao chão (a copa redonda era a mesma do Egito). O buriti, palmeira de leque, só anda em fila pela vereda (peça com água); a macaúba e
     // o jerivá, de folha em pena, ficam no pasto e no quintal. A palmeira-de-cera que havia aqui é dos Andes.
-    { geo: 'round', weight: 0.2, colors: ['#3f7a44', '#4f8a48', '#35683c'] },
+    { geo: 'mango', weight: 0.2, colors: ['#35683c', '#3f7a44', '#2f5e38'] },
     { geo: 'buriti', weight: 0.1, colors: ['#5f9a40', '#6aa545', '#548c3a'], near: 'agua' },
     { geo: 'palm', weight: 0.12, colors: ['#4f8a3a', '#5f9a40'] },
   ],
