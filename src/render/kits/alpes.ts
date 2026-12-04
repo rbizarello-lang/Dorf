@@ -301,7 +301,9 @@ export function landwasserParts(P: Prims, [stone, bed, red]: C3, win: Col, rock:
     sh.lineTo(ar, ys);
     sh.absarc(0, ys, ar, 0, Math.PI, false);
     sh.lineTo(-chord / 2 - 0.002, ys);
-    const g = new THREE.ExtrudeGeometry(sh, { depth: WD, bevelEnabled: false, curveSegments: 7 }).toNonIndexed();
+    // O r186 já entrega o ExtrudeGeometry sem índice: `toNonIndexed` só avisava no console.
+    const ex = new THREE.ExtrudeGeometry(sh, { depth: WD, bevelEnabled: false, curveSegments: 7 });
+    const g = ex.index ? ex.toNonIndexed() : ex;
     g.deleteAttribute('uv');
     g.deleteAttribute('normal');
     // O x da forma vai para a tangente (-sen t, cos t).
