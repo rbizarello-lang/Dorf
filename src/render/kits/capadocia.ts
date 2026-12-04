@@ -354,24 +354,24 @@ export function cidadeSubterraneaGeometry(P: Prims): THREE.BufferGeometry {
   parts.push({ geo: P.jitter(P.taper(P.box(0.03, 0.05, 0.084, 0.082, 0, 0), 0.8), 0.003, 0x5c1), color: TUFF, grad: [0.86, 1.06, 0, 0.05] });
   parts.push({ geo: P.box(0.004, 0.03, 0.03, 0.098, 0, 0.004), color: HOLE });
   parts.push({ geo: P.cyl(0.015, 0.015, 0.004, 12).rotateZ(Math.PI / 2).translate(0.098, 0.03, 0.004), color: HOLE });
-  parts.push({ geo: P.box(0.006, 0.004, 0.006, 0.104, 0, 0.026), color: '#9a5a3a' });
-  parts.push({ geo: P.oct(0.0035).translate(0.104, 0.008, 0.026), color: '#ffc46a', glow: 1 });
+  parts.push({ geo: P.box(0.006, 0.004, 0.006, 0.104, 0.002, 0.004), color: '#9a5a3a' });
+  parts.push({ geo: P.oct(0.0035).translate(0.104, 0.01, 0.004), color: '#ffc46a', glow: 1 });
   // O corte que desce até a boca: chão escuro entre dois muretes de tufo, com os degraus marcados. Lê de cima, de qualquer lado.
   parts.push({ geo: P.box(0.07, 0.002, 0.034, 0.133, 0, 0.004), color: DARK });
   for (let i = 0; i < 5; i++) parts.push({ geo: P.box(0.004, 0.003, 0.03, 0.108 + i * 0.013, 0, 0.004), color: '#b48a68' });
   for (const z of [-0.016, 0.024]) parts.push({ geo: P.jitter(P.box(0.07, 0.013, 0.008, 0.133, 0, z), 0.0018, 0x5d0 + z * 1e3), color: '#c4966e', grad: [0.84, 1.04, 0, 0.013] });
   // A mó de rolar: o disco grande em pé ao lado da boca, a face para +x, com o furo do meio, sobre o trilho de pedra.
   parts.push({ geo: P.cyl(0.032, 0.032, 0.014, 20).rotateZ(Math.PI / 2).translate(0.104, 0.032, -0.05), color: '#b89272', soft: 30 });
-  parts.push({ geo: P.cyl(0.007, 0.007, 0.016, 8).rotateZ(Math.PI / 2).translate(0.104, 0.032, -0.05), color: HOLE });
+  parts.push({ geo: P.cyl(0.007, 0.007, 0.018, 8).rotateZ(Math.PI / 2).translate(0.1055, 0.032, -0.05), color: HOLE });
   parts.push({ geo: P.box(0.018, 0.004, 0.07, 0.104, 0, -0.04), color: '#a8835f' });
   // Os poços de ventilação no alto: bocas escuras com parapeito de pedra, que leem de cima.
-  for (const [x0, z0] of [[-0.02, 0.025], [0.015, -0.03], [-0.036, -0.016]] as const) {
+  for (const [x0, z0] of [[-0.02, 0.025], [0.015, -0.03], [-0.03, -0.013]] as const) {
     const x = x0 + back(2)[0], z = z0 + back(2)[1];
     parts.push({ geo: lathe([[0.012, 0], [0.012, 0.01], [0.007, 0.01], [0.007, 0.002]], 12, x, z).translate(0, H - 0.002, 0), color: '#e4c6a2', soft: 30 });
     parts.push({ geo: P.cyl(0.0072, 0.0072, 0.003, 10, x, H + 0.001, z), color: HOLE });
   }
   // Potes de barro de mantimentos no pé da face.
-  for (const [x, z, s] of [[0.11, 0.05, 1], [0.118, 0.06, 0.8], [0.104, 0.064, 0.9]] as const)
+  for (const [x, z, s] of [[0.108, 0.048, 1], [0.126, 0.062, 0.8], [0.104, 0.07, 0.9]] as const)
     parts.push({ geo: lathe([[0.006 * s, 0], [0.01 * s, 0.008 * s], [0.008 * s, 0.018 * s], [0.004 * s, 0.022 * s], [0.005 * s, 0.025 * s], [0, 0.025 * s]], 10, x, z), color: '#a85a3a', soft: 40 });
   return sculpt(P, parts);
 }
