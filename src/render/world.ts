@@ -5444,8 +5444,9 @@ export class World {
     // desenha uma área menor e a sombra das casas sai mais firme. Com a câmera perto nada muda.
     const SH = LUZ[this.luzPreset]?.shadow;
     const shReach = this.voidGoal + SHADOW_MARGIN;
-    // Com a base de maquete, os objetos da bancada fazem sombra fora desse círculo: vale a vista inteira.
-    const fit = !!SH?.fit && !this.mini.base;
+    // Com a base de maquete, os objetos da bancada fazem sombra fora desse círculo: vale a vista inteira. Com cascatas (Ultra e
+    // Cinema) o mapa único não é lido e `ext` só enquadra o mapa dos raios de luz, que segue a câmera: também a vista inteira.
+    const fit = !!SH?.fit && !this.mini.base && !this.csm;
     const ext = fit ? Math.min(view, shReach) : view;
     const lim = fit ? shReach - ext : Infinity;
     const tx = THREE.MathUtils.clamp(this.rig.target.x, -lim, lim), tz = THREE.MathUtils.clamp(this.rig.target.z, -lim, lim);
@@ -5492,7 +5493,7 @@ export class World {
       const texel = (2 * ext) / this.sun.shadow.mapSize.x;
       const t = this.csm ? this.rig.target : snapToTexel(tmpFit.set(tx, this.rig.target.y, tz), sd, texel, tmpSnap);
       // O borrão da sombra tem largura fixa no MUNDO (o filtro tem 4 amostras de lado): com o mapa largo ele não engole mais a sombra
-      // de uma casa, e de perto fica como era (1,6 texel).
+      // de uma casa. De perto ela também fica mais firme que antes (~0,85 texel no zoom mais fechado; o teto de 1,6 é o de sempre).
       if (!this.csm) this.sun.shadow.radius = SH ? THREE.MathUtils.clamp(SH.blur / (4 * texel), SHADOW_RADIUS_MIN, SHADOW_RADIUS) : SHADOW_RADIUS;
       this.sun.target.position.copy(t);
       this.sun.position.set(t.x + sd.x * 20, t.y + sd.y * 20, t.z + sd.z * 20);
