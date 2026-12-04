@@ -65,6 +65,26 @@ Nada disto muda o replay: sem `SAVE_VERSION` novo. Medidas em [dados/r6-r9.md](d
 Para o Entrepostos fica uma pergunta de desenho, sem mudança: nem o `mercador`, que olha uma peça à frente, entrega os três cais em mais de 12% das partidas (metade para no primeiro), e com pilha de 200 peças ainda não fecha. À mão a viagem fecha em 14 jogadas, então o jogador automático é fraco; mas, se quem joga também tiver dificuldade, a folga está nas peças de canal (`channelTile`), não na pontuação.
 - Guanabara e Chamonix seguem com as regras padrão.
 
+## Teto de peças dos cercos (R14, regras v16, 03/12/2026)
+
+**Problema.** Com 8 temas, `tests/logic.ts` passou a ter uma partida do guloso no Brasil (semente 1038389) que não acabava: depois de 5.000 jogadas ainda havia 989 peças na pilha. Com 7 temas a mesma semente não acaba em nenhum tema, só não caía na amostra. A causa é a carta Mestres de obras: cada peça cercada devolve 2 peças em vez de 1, e num tabuleiro compacto o guloso cerca uma peça a cada duas jogadas (1.604 cercos em 3.000 jogadas). Só os cercos já devolvem 1,07 peça por jogada, e a pilha cresce sem fim. Em 2.100 partidas do guloso (300 sementes × 7 temas, carta sorteada, como o teste), 7 não acabavam (todas com a carta) e a mais comprida das que acabavam teve 537 jogadas.
+
+**Regra.** `Rules.closedCap` = 60: os cercos devolvem no máximo 60 peças por partida, contando as da carta. Depois disso o cerco segue pagando os 30 pontos. Quando o teto é alcançado, um aviso diz que daqui em diante os cercos rendem só os pontos, e o número que sobe da peça cercada passa a ser "Cercada +30". O teto vale em todos os modos (é o mesmo campo de `Rules`). Muda o replay das partidas que passam do teto: `SAVE_VERSION` 16.
+
+**Medidas** (média do placar contra sem teto; peças p90):
+
+| Teto | guloso (2.100 partidas) | `pontos` (120, carta "outras") | `economia` (120, "outras") | `planejador` (16, "outras") | jogadas do guloso (p99 / máx.) |
+|---|---|---|---|---|---|
+| sem teto | 7 partidas não acabam | 7.922 · 216 peças | 8.168 · 242 | 9.386 · 263 | 273 / 537 (as que acabam) |
+| 25 | −9,4% | | | | 168 / 197 |
+| 40 | −6,0% | −9,4% · 170 | −2,8% · 225 | | 183 / 212 |
+| **60** | **−3,5%** | **−4,9% · 188** | **−0,5% · 235** | **−0,1% · 263** | **199 / 233** |
+| 80 | −2,3% | −2,4% · 201 | 0,0% · 244 | | 222 / 252 |
+
+A mediana não muda com 60 em nenhum jogador; o teto só corta a cauda das partidas que viram bola de neve. Com 60 nenhuma das 2.100 partidas fica sem fim, e o `tests/logic.ts` com 8 temas passa (sem o teto, falha na semente 1038389). O teto é uma garantia: as outras fontes de peças (missões, produção, eras, sítios) não chegam perto de 1 peça por jogada sozinhas.
+
+**Oráculo.** `tests/logic.ts` reimplementa o teto (soma das peças dos cercos na partida) e as 42 partidas com as regras de antes usam teto 6, para o oráculo passar muitas vezes por ele (contador `cercos_no_teto`). O laboratório conta as peças dos cercos por `PlaceResult.closedBack` (peças de cada cerco, depois do teto).
+
 ## Como foi medido
 
 - **Painel do repositório** (`npm run balance -- 80`): 80 partidas por modo e por tema, quatro jogadores. Tabela em [dados/painel-base.md](dados/painel-base.md).

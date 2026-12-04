@@ -554,6 +554,7 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
   const b = game.board;
   // Terra contínua: o estado do oráculo (marcas das manchas, peças devolvidas, umidade já rendida).
   const oT = rules.terra ? oTerraStart(b) : null;
+  let oClosedBack = 0;
   const specialsSeen = new Set<SpecialKind>();
   const log: GameLog = { seed, themeId: theme.id, rules, specials, moves: [], snapshots: [], finalScore: 0, finalStack: 0, placed: 0, discarded: 0, quests: 0, mode: mode.id };
   const ts = (themeStats[theme.id] ??= { games: 0, moves: 0, score: 0, discards: 0, questsDone: 0, questsFailed: 0, exactDone: 0, exactFailed: 0, closed: 0, perfects: 0, maxActive: 0, overshootGames: 0 });
@@ -744,7 +745,14 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
     assert(newlyClosed.length === res.closed.length, `seed ${seed}: closed diverge (${newlyClosed.length} vs ${res.closed.length})`);
     for (const t of b.list) assert(t.closed === closedAfter.has(t.index), `seed ${seed}: flag closed inconsistente na peça ${t.index}`);
     pts += newlyClosed.length * rules.closedBonus;
-    let gained = waterTiles + newlyClosed.length * (rules.closedTiles + (oBless.has('builders') ? ORACLE_BLESS.closed : 0));
+    // Peças dos cercos: cada peça cercada devolve `closedTiles` (+1 com Mestres de obras), até `closedCap` na partida inteira.
+    let closedGain = newlyClosed.length * (rules.closedTiles + (oBless.has('builders') ? ORACLE_BLESS.closed : 0));
+    if (rules.closedCap > 0 && closedGain > rules.closedCap - oClosedBack) {
+      closedGain = Math.max(0, rules.closedCap - oClosedBack);
+      inc('cercos_no_teto');
+    }
+    oClosedBack += closedGain;
+    let gained = waterTiles + closedGain;
     let made = 0;
     if (rules.synergyTilesEvery > 0) {
       for (let n = madeBefore + 1; n <= oMade; n++) if (n % rules.synergyTilesEvery === 0) {
@@ -1146,9 +1154,10 @@ function playTerra(g: number): PlayedLog {
 // Botões das regras v15 (docs/propostas/regras/PLANO.md): ligados, valem em todas as partidas acima (missão de perfeitos de 3+ vizinhas,
 // prêmio da missão pelo que pede, missões que crescem, construções que produzem). Estas partidas os DESLIGAM todos de uma vez sobre o
 // Clássico, para o outro ramo de cada um (a regra de antes) continuar coberto. Todos os temas e as 4 políticas; as 10 primeiras conferem
-// o resto a cada jogada.
+// o resto a cada jogada. O teto de peças dos cercos (v16) fica BAIXO aqui (6), e não desligado: assim o oráculo passa muitas vezes
+// pelo teto, que nas partidas acima só as mais compridas alcançam, e nenhuma partida corre o risco de não acabar.
 function playBefore(g: number): PlayedLog {
-  const knobs: Partial<Rules> = { perfectQuestMin: 0, questTilesPer: 0, questGrowth: 0, synergyTilesEvery: 0 };
+  const knobs: Partial<Rules> = { perfectQuestMin: 0, questTilesPer: 0, questGrowth: 0, synergyTilesEvery: 0, closedCap: 6 };
   const themeIdx = g % THEMES.length;
   const policy = POLICIES[Math.floor(g / THEMES.length) % POLICIES.length];
   const seed = 900000 + g * 7919;

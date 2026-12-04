@@ -352,7 +352,7 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
     if (res.tilesGained > 0) {
       const b = game.board;
       const tq = res.questsDone.reduce((a, q) => a + q.reward + (b.blessed('pilgrims') ? BLESSING.quest : 0), 0);
-      const tc = res.closed.length * (R.closedTiles + (b.blessed('builders') ? BLESSING.closed : 0));
+      const tc = res.closedBack.reduce((a, n) => a + n, 0);
       const te = res.eraUp !== null ? R.eraTiles : 0;
       const ts = res.site ? SITE_REWARD[res.site.kind].tiles + (b.blessed('cartographers') ? BLESSING.site : 0) : 0;
       const tw = res.wonder?.done ? R.wonderTiles : 0;

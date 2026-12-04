@@ -41,7 +41,7 @@ export function blessingRule(id: BlessingId, theme: Theme) {
     case 'surveyors':
       return `Cada encaixe perfeito vale +${BLESSING.perfect} pontos.`;
     case 'builders':
-      return `Cada peça cercada devolve +${BLESSING.closed} peça a mais.`;
+      return `Cada peça cercada devolve +${BLESSING.closed} peça a mais, dentro do teto de peças dos cercos.`;
     case 'pilgrims':
       return `Cada missão cumprida dá +${BLESSING.quest} peças a mais.`;
     case 'cartographers':
