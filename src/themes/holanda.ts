@@ -89,6 +89,8 @@ export const holanda: Theme = {
   grass: ['#6f9a42', '#7da64e', '#86ae55'],
   bush: ['#5b8a44', '#6a9448'],
   flowers: ['#ffffff', '#f4c430', '#e63946'],
+  // Onda 3: a taboa na beira do canal e o pasto florido em tapete (margarida, botão-de-ouro), não em pontos soltos.
+  undergrowth: { reed: 'cattail', flower: 'carpet' },
   rock: '#8a847a',
   berry: '#c0283a',
   // Quintais de canal e feira das guildas: os gestos vêm primeiro; o miolo assentado ganha jardim e carga na margem.

@@ -122,6 +122,16 @@ export const U = {
   season: uniform(1),
   /** 1 no inverno: neve nas faces viradas para cima e gelo na beira da água. */
   snow: uniform(0),
+  /**
+   * Estação com cara própria no tema (`Theme.seasonLook`, estudo da vegetação): `seasonStd` desliga a tinta padrão das copas
+   * (primavera clara, outono ocre); `seasonLeaf` é para onde as copas que perdem a folha puxam (rgb, e em `a` quanto), em
+   * `seasonLeafShare` das árvores; `seasonGround` é para onde puxam o prado e as plantas rasteiras (rgb e quanto). Tudo em 0 =
+   * a estação de sempre.
+   */
+  seasonStd: uniform(1),
+  seasonLeaf: uniform(new THREE.Vector4(0, 0, 0, 0)),
+  seasonLeafShare: uniform(1),
+  seasonGround: uniform(new THREE.Vector4(0, 0, 0, 0)),
   /** Quanto da neve de inverno cobre as parcelas de plantação do chão (Theme.fieldSnow; 1 = tudo, como sempre). */
   fieldSnow: uniform(1),
   tulipField: uniform(0),
@@ -460,13 +470,16 @@ const seasonFoliage = (base: N3, evergreen = false): N3 => {
   // Perene (pinheiros, abetos, ciprestes): a primavera não clareia e o outono não amarela; só a neve vale. Sem isso, a copa
   // verde-escura puxava 35% para o rosa-pálido da primavera e saía cinza-lavanda (temas de primavera travada).
   if (evergreen) return snowOn(base, 0.62);
-  const spring = float(1).sub(smoothstep(0.05, 0.5, abs(U.season)));
-  const autumn = float(1).sub(smoothstep(0.05, 0.5, abs(U.season.sub(2))));
+  const spring = float(1).sub(smoothstep(0.05, 0.5, abs(U.season))).mul(U.seasonStd);
+  const autumn = float(1).sub(smoothstep(0.05, 0.5, abs(U.season.sub(2)))).mul(U.seasonStd);
   const fall = mix(vec3(0.851, 0.51, 0.169), vec3(0.722, 0.263, 0.165), step(0.5, hash(instanceIndex)));
   // Só parte das árvores vira (hash por instância): o resto da mata segue verde e o contraste de valor fica.
   const turns = step(hash(instanceIndex.add(13)), 0.3);
   const blossomed = mix(base, mix(base, vec3(1, 0.93, 0.96), 0.35), spring);
-  return snowOn(mix(blossomed, mix(blossomed, fall, turns.mul(0.3)), autumn), 0.62);
+  const std = mix(blossomed, mix(blossomed, fall, turns.mul(0.3)), autumn);
+  // Estação própria do tema: a parte das copas que vira puxa para a cor dela (a seca do cerrado, a galharia do inverno).
+  const own = U.seasonLeaf.w.mul(step(hash(instanceIndex.add(29)), U.seasonLeafShare));
+  return snowOn(mix(std, U.seasonLeaf.xyz, own), 0.62);
 };
 
 /** Fogueira: dois cones na cor do vértice, cintilando, só com a noite. */
@@ -588,6 +601,8 @@ function decoMaterial(o: DecoOpts) {
     base = mix(base, base.mul(contactAo).mul(stain).mul(rise), sideK);
   }
   // Telhados e paredes: neve contida, para o branco do inverno não apagar a casa.
+  // As plantas rasteiras (capim, lavoura, junco) acompanham o chão na estação própria do tema: douram com ele na seca.
+  if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.7));
   const seasoned = o.paint === 'canopy' ? seasonFoliage(base, o.evergreen) : snowOn(base, 0.55 * (o.snow ?? 1));
   m.colorNode = mix(seasoned, vec3(0.02), U.silhouette);
   // Cada janela acende num momento diferente do anoitecer.

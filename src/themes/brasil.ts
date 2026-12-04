@@ -113,6 +113,9 @@ export const brasil: Theme = {
   grass: ['#b9ad52', '#c9bc60', '#a89c48'],
   bush: ['#7a8a3e', '#8e9540', '#5f8a44'],
   flowers: ['#f2c12e', '#e96fae', '#ffffff', '#c58ad0'],
+  // Onda 3: o chão do cerrado. Capim em touceira alta, a canela-de-ema (caule escuro com a roseta no alto) no lugar da moita
+  // redonda, a sempre-viva de haste comprida e a taboa no brejo.
+  undergrowth: { grass: 'tussock', bush: 'rosette', flower: 'stalk', reed: 'cattail' },
   rock: '#b8805c',
   ore: { color: '#e8c04a', chance: 0.05 },
   berry: '#e8a020',

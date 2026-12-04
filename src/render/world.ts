@@ -106,6 +106,8 @@ const PROP_FAR = 1;
 const PROP_FAR_HYST = 0.6;
 /** Detalhes vivos: até que distância da câmera os enfeites parados fazem sombra (vezes o alcance do nível). */
 const PROP_SHADE_DIST = 8.5;
+/** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
+const TREE_CLOSE = 9.5;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
 // Conta os draw calls dos passes de sombra (um por cascata redesenhada): é o que mostra, em
 // `stats().shadowDraws`, que num quadro parado o mapa guardado não é refeito.
@@ -2921,7 +2923,7 @@ export class World {
       // Chave com "~" = metade "fina" de plantas e capim, escondida de longe (nível de detalhe).
       const fine = key.endsWith('~');
       const base = fine ? key.slice(0, -1) : key;
-      const geo = (this.farTrees && !fine && this.lib.farGeo(base)) || this.lib.geo(base);
+      const geo = this.lib.lodGeo(base, fine ? 1 : this.treeLod)!;
       if (!geo) return null;
       p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base));
       p.tag = base;
@@ -2930,14 +2932,25 @@ export class World {
     return p;
   }
 
-  /** Árvores, arbustos e pedras de longe: os lotes com versão leve (`Lib.farGeo`) trocam para a geometria leve (mesmas instâncias e cores, `Pool.retarget`). */
-  private farTrees = false;
-  private setFarTrees(on: boolean) {
-    if (on === this.farTrees) return;
-    this.farTrees = on;
+  /**
+   * Nível de detalhe das árvores, dos arbustos e das pedras: 2 = de longe, os lotes com versão leve (`Lib.farGeo`) trocam para ela;
+   * 0 = de perto, as árvores de miniatura trocam para a versão cheia (`Lib.closeGeo`); 1 = a vista de jogo. Mesmas instâncias e
+   * cores (`Pool.retarget`), sem lote novo.
+   */
+  private treeLod: 0 | 1 | 2 = 1;
+  /** A versão de perto só entra da Alta para cima: a Média e a Baixa ficam com a da vista de jogo. */
+  private get closeTrees() {
+    return this.quality !== 'medium' && this.quality !== 'low';
+  }
+  private setTreeLod(lod: 0 | 1 | 2) {
+    if (lod === this.treeLod) return;
+    const was = this.treeLod;
+    this.treeLod = lod;
     for (const [id, pool] of this.pools) {
       const k = poolKey(id);
-      if (this.lib.farGeo(k)) pool.retarget((on ? this.lib.farGeo(k) : this.lib.geo(k))!);
+      if (this.isLod(k)) continue;
+      const a = this.lib.lodGeo(k, was), b = this.lib.lodGeo(k, lod);
+      if (a !== b && b) pool.retarget(b);
     }
   }
 
@@ -4537,7 +4550,7 @@ export class World {
       .map(([k, p]) => {
         const kit = poolKey(k);
         const base = kit.endsWith('~') ? kit.slice(0, -1) : kit;
-        return { k, n: p.count, tris: (p.count * (((this.farTrees && this.lib.farGeo(base)) || this.lib.geo(base))?.attributes.position.count ?? 0)) / 3, shadow: p.mesh.castShadow };
+        return { k, n: p.count, tris: (p.count * (this.lib.lodGeo(base, this.treeLod)?.attributes.position.count ?? 0)) / 3, shadow: p.mesh.castShadow };
       })
       .sort((a, b) => b.tris - a.tris);
   }
@@ -4691,7 +4704,7 @@ export class World {
   }
 
   /** Depuração visual: todos os kits do tema lado a lado (?gallery). */
-  showGallery(only?: string, era?: number) {
+  showGallery(only?: string, era?: number, lod: 0 | 1 | 2 = 0) {
     // `?gallery=casas` mostra só as casas (parede + telhado de cada tipo), maiores; `&era=0..3` as mostra nessa era.
     if (era !== undefined) this.lib.setEra(era);
     // Qualquer outro valor filtra pelo prefixo da chave (`?gallery=wonder:`, `?gallery=gate`, `?gallery=egg:`), maiores.
@@ -4702,7 +4715,8 @@ export class World {
     const gap = trees ? 0.82 : 0.45;
     const root = new THREE.Group();
     keys.forEach((k, i) => {
-      const geo = this.lib.geo(k)!;
+      // As árvores saem no nível de detalhe pedido (`&lod=0|1|2`: de perto, vista de jogo, de longe; padrão de perto).
+      const geo = (trees ? this.lib.lodGeo(k, lod) : this.lib.geo(k))!;
       // Parede e telhado da mesma casa (`wall:i` e `roof:i`) vão juntos, na posição da parede.
       const roof = k.startsWith('wall:') ? this.lib.geo(`roof:${k.slice(5)}`) : null;
       const x = (i % cols) * gap, z = Math.floor(i / cols) * (trees ? 1.1 : gap);
@@ -5050,7 +5064,10 @@ export class World {
     // Árvores leves: bem depois de a metade fina sumir, quando a copa já é uma mancha de poucos pixels
     // (com folga de ±0,4, para não piscar no limite).
     const treeEdge = 18 * reach * spring;
-    this.setFarTrees(this.rig.dist > treeEdge + (this.farTrees ? -0.4 : 0.4));
+    // De perto (só da Alta para cima) as árvores de miniatura mostram a versão cheia; a área à vista é pequena e o custo cabe.
+    const closeEdge = this.closeTrees ? TREE_CLOSE * reach : 0;
+    const d = this.rig.dist, lod = this.treeLod;
+    this.setTreeLod(d > treeEdge + (lod === 2 ? -0.4 : 0.4) ? 2 : d < closeEdge + (lod === 0 ? 0.4 : -0.4) ? 0 : 1);
 
     // Enfeites parados: somem junto com a troca das árvores pela versão leve.
     this.setPropsNear(this.rig.dist < treeEdge + (this.propsNear ? 0.4 : -0.4));

@@ -4,7 +4,8 @@ import { housesAtEra } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry } from './relief';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
-import { floraParts } from './kits/flora';
+import { miniTree, type Lod } from './kits/arvore';
+import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
@@ -38,6 +39,8 @@ export interface Part {
   grad?: [number, number, number, number];
   /** Faixas de valor: a peça é fatiada nos planos horizontais `ys` e cada faixa (de baixo para cima) leva o fator `f` (telhas, base de pedra). */
   bands?: { ys: number[]; f: number[] };
+  /** Normais suaves: a parte é soldada por posição e a luz corre por ela sem quina (tufo de copa, tronco). Sem `bands`. */
+  round?: boolean;
 }
 
 /**
@@ -100,9 +103,35 @@ const tmpC = new THREE.Color();
 const isModelo = (k: string): k is `modelo:${ModeloId}` => k.startsWith('modelo:');
 const modeloId = (k: `modelo:${ModeloId}`) => k.slice(7) as ModeloId;
 
+/** Normais suaves de uma malha de triângulos soltos: a média, por posição, das faces que se tocam ali (peso da área). */
+function roundNormals(g: THREE.BufferGeometry) {
+  const pos = g.attributes.position as THREE.BufferAttribute, n = pos.count;
+  const acc = new Map<string, [number, number, number]>();
+  const keys: string[] = new Array(n);
+  const q = (v: number) => Math.round(v * 2e4);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < n; i += 3) {
+    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
+    b.sub(a); c.sub(a); b.cross(c);
+    for (let k = 0; k < 3; k++) {
+      const key = (keys[i + k] = `${q(pos.getX(i + k))},${q(pos.getY(i + k))},${q(pos.getZ(i + k))}`);
+      const s = acc.get(key);
+      if (s) { s[0] += b.x; s[1] += b.y; s[2] += b.z; } else acc.set(key, [b.x, b.y, b.z]);
+    }
+  }
+  const out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const s = acc.get(keys[i])!, l = Math.hypot(s[0], s[1], s[2]) || 1;
+    out[i * 3] = s[0] / l; out[i * 3 + 1] = s[1] / l; out[i * 3 + 2] = s[2] / l;
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+}
+
 function kit(parts: Part[]): THREE.BufferGeometry {
   const geos = parts.map((p) => {
     let g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+    // `shade` (opcional, um fator por vértice) entra na cor: as ferramentas das árvores escurecem o vão entre os tufos com ele.
+    const shade = p.bands ? null : ((g.attributes.shade as THREE.BufferAttribute | undefined)?.array ?? null);
     for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k);
     let band: number[] | null = null;
     if (p.bands) ({ geo: g, band } = sliceBands(g, p.bands.ys));
@@ -114,6 +143,7 @@ function kit(parts: Part[]): THREE.BufferGeometry {
     const pos = g.attributes.position;
     for (let i = 0; i < n; i++) {
       let f = band ? p.bands!.f[band[i]] : 1;
+      if (shade) f *= shade[i];
       if (p.grad) {
         const [a, b, y0, y1] = p.grad;
         const t = THREE.MathUtils.clamp((pos.getY(i) - y0) / (y1 - y0 || 1), 0, 1);
@@ -126,11 +156,12 @@ function kit(parts: Part[]): THREE.BufferGeometry {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('tint', new THREE.BufferAttribute(tint, 1));
     g.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
+    // A normal é da parte (os triângulos são soltos, então a conta por parte dá o mesmo que a da malha junta).
+    if (p.round && !p.bands) roundNormals(g);
+    else g.computeVertexNormals();
     return g;
   });
-  const out = mergeGeometries(geos)!;
-  out.computeVertexNormals();
-  return out;
+  return mergeGeometries(geos)!;
 }
 
 // ---------------------------------------------------------------- primitivas
@@ -818,6 +849,17 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
     }
   }
 }
+
+/**
+ * `?arvores=base`: as árvores de antes das de miniatura (para capturas antes e depois com o mesmo build). Com o padrão, a espécie
+ * que tem desenho de miniatura (`miniTree`, kits/arvore.ts) sai em três níveis de detalhe; as outras ficam como eram.
+ */
+let treeBase = false;
+export function setTreeBase(on: boolean) {
+  treeBase = on;
+}
+/** Na árvore de miniatura cada tufo tem a sua luz: a copa só puxa um tanto para o elipsoide, para o conjunto ter um lado claro. */
+const MINI_SOFT = 0.4;
 
 /** Suavidade da copa (`softCanopy`): as formas esguias ficam menos lisas, para a quina da copa existir de longe. */
 const SOFT: Partial<Record<TreeGeo, number>> = { cypress: 0.45, spire: 0.5, sugi: 0.5, larch: 0.4, pollard: 0.6, whitepine: 0.4, openpoplar: 0.55, tamarisk: 0.4 };
@@ -2769,10 +2811,19 @@ export class Lib {
 
     for (const g of this.farGeos.values()) g.dispose();
     this.farGeos.clear();
+    for (const g of this.closeGeos.values()) g.dispose();
+    this.closeGeos.clear();
     for (const f of theme.forest) {
       if (this.geos.has(`tree:${f.geo}`)) continue;
-      const build = (far: boolean) => {
-        farTree = far;
+      // Nível 0 = de perto (só a miniatura tem), 1 = vista de jogo, 2 = de longe.
+      const build = (lod: Lod) => {
+        const mini = treeBase ? null : miniTree(f.geo, theme.trunk, lod);
+        if (mini) {
+          const g = kit(mini);
+          return crownVol(FACETED.has(f.geo) ? g : softCanopy(g, Math.min(SOFT[f.geo] ?? 0.75, MINI_SOFT)));
+        }
+        if (lod === 0) return null;
+        farTree = lod === 2;
         treeBuild = true;
         try {
           const g = treeGeometry(f.geo, theme.trunk);
@@ -2782,8 +2833,10 @@ export class Lib {
           treeBuild = false;
         }
       };
-      set(`tree:${f.geo}`, build(false));
-      this.farGeos.set(`tree:${f.geo}`, build(true));
+      set(`tree:${f.geo}`, build(1));
+      this.farGeos.set(`tree:${f.geo}`, build(2)!);
+      const close = build(0);
+      if (close) this.closeGeos.set(`tree:${f.geo}`, close);
     }
     this.domeKeys.clear();
     theme.houses.forEach((k, i) => k.roof === 'dome' && this.domeKeys.add(`roof:${i}`));
@@ -2816,12 +2869,14 @@ export class Lib {
     const sp = specialsFor(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);
     for (const [k, g] of Object.entries(sp)) set(k, g);
     if (theme.mill === 'granary') set('mill', sp.granary);
-    set('grass', kit(tuft(4, 0.042, 0.0045, 0.012, 0.75, 0.004, 23).map((geo) => ({ geo, color: '#fff', tint: 1, grad: [0.6, 1.12, 0, 0.045] as [number, number, number, number] }))));
-    set('reed', kit(tuft(5, 0.07, 0.004, 0.012, 0.8, 0.01, 29).map((geo) => ({ geo, color: '#4f7a3a', grad: [0.6, 1.1, 0, 0.07] as [number, number, number, number] }))));
-    set('bush', crownVol(softCanopy(kit([{ geo: jitter(ico(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]))));
+    // Sub-bosque com forma por tema (`Theme.undergrowth`, kits/flora.ts); sem o campo, as formas de sempre. As chaves não mudam.
+    const ug = theme.undergrowth;
+    set('grass', kit(grassParts(ug?.grass) ?? tuft(4, 0.042, 0.0045, 0.012, 0.75, 0.004, 23).map((geo) => ({ geo, color: '#fff', tint: 1, grad: [0.6, 1.12, 0, 0.045] as [number, number, number, number] }))));
+    set('reed', kit(reedParts(ug?.reed, ug?.reedHead) ?? tuft(5, 0.07, 0.004, 0.012, 0.8, 0.01, 29).map((geo) => ({ geo, color: '#4f7a3a', grad: [0.6, 1.1, 0, 0.07] as [number, number, number, number] }))));
+    set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, false, ug?.bushAccent) ?? [{ geo: jitter(ico(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]))));
     set('rock', kit([{ geo: new THREE.DodecahedronGeometry(0.04, 0).scale(1, 0.6, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     // Versões leves para o zoom aberto (octaedros), no mesmo molde das árvores.
-    this.farGeos.set('bush', crownVol(softCanopy(kit([{ geo: jitter(new THREE.OctahedronGeometry(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]))));
+    this.farGeos.set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, true, ug?.bushAccent) ?? [{ geo: jitter(new THREE.OctahedronGeometry(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]))));
     this.farGeos.set('rock', kit([{ geo: new THREE.OctahedronGeometry(0.042, 0).scale(1, 0.55, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     // Relevo decorativo (Theme.relief): serra e morro, com a versão leve no mesmo molde das árvores.
     if (theme.relief && theme.relief.amp > 0) {
@@ -2855,8 +2910,8 @@ export class Lib {
       set('farm:cart', cartGeometry(TOOLS, fc));
       set('farm:house', farmhouseGeometry(TOOLS, fc));
     }
-    set('flower', kit([{ geo: oct(0.014).translate(0, 0.024, 0), color: '#fff', tint: 1 }, { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.02, 0]), color: '#4f7a3a' }]));
-    set('lily', kit([{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
+    set('flower', kit(flowerParts(ug?.flower) ?? [{ geo: oct(0.014).translate(0, 0.024, 0), color: '#fff', tint: 1 }, { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.02, 0]), color: '#4f7a3a' }]));
+    set('lily', kit(lilyParts(ug?.lily, ug?.lilyFlower) ?? [{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
     set('animal', beastGeometry(theme.animals.kind));
     // Fauna extra do tema: um kit por espécie (`fauna:<kind>`), o mesmo desenho do bicho de pasto.
     for (const f of theme.fauna ?? []) if (!this.geos.has(`fauna:${f.kind}`)) set(`fauna:${f.kind}`, isModelo(f.kind) ? modeloGeometry(modeloId(f.kind)) : beastGeometry(f.kind));
@@ -2962,6 +3017,15 @@ export class Lib {
     return this.farGeos.get(key) ?? null;
   }
   private farGeos = new Map<string, THREE.BufferGeometry>();
+  /** Versão de perto das árvores de miniatura (nível 0): só existe para a espécie que tem uma. */
+  closeGeo(key: string) {
+    return this.closeGeos.get(key) ?? null;
+  }
+  private closeGeos = new Map<string, THREE.BufferGeometry>();
+  /** A geometria do lote no nível pedido (0 = de perto, 1 = vista de jogo, 2 = de longe), caindo na de sempre quando o nível não existe. */
+  lodGeo(key: string, lod: Lod) {
+    return (lod === 2 ? this.farGeos.get(key) : lod === 0 ? this.closeGeos.get(key) : undefined) ?? this.geos.get(key) ?? null;
+  }
 
   material(key: string): THREE.Material {
     if (key === 'fire') return this.mats.fire;

@@ -380,3 +380,179 @@ export function floraParts(geo: FloraGeo, trunk: Col, far: boolean): Part[] {
     }
   }
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sub-bosque (onda 3 do estudo): arbusto, capim, flor, planta de margem e planta d'água com forma por tema
+// (`Theme.undergrowth`). As chaves dos lotes não mudam (`bush`, `grass`, `flower`, `reed`, `lily`): trocar a forma não
+// custa draw call. O valor padrão de cada lugar (`round`, `tuft`, `dot`, `reed`, `lily`) é a forma de sempre, de lib.ts.
+
+export type BushGeo =
+  | 'round' // a bola de sempre
+  | 'cushion' // almofada rasteira e larga (urze, zimbro anão, a garrigue)
+  | 'bloom' // moita baixa coberta de flores na cor de `bushAccent` (alpenrose, azaleia)
+  | 'thorn' // moita de espinhos, aberta em estrela (o mato seco da beira do deserto e da estepe)
+  | 'sumac' // hastes eretas, cada uma com um tufo de folhas e uma espiga na cor de `bushAccent` (sumagre)
+  | 'rosette'; // caule curto e escuro com uma roseta de folhas duras no alto (canela-de-ema)
+export type GrassGeo =
+  | 'tuft' // o tufo de sempre
+  | 'tussock' // touceira alta, de folhas que arqueiam (capim do cerrado, da estepe)
+  | 'fern' // roseta baixa de frondes deitadas (o chão da mata de cedros)
+  | 'straw'; // poucas hastes secas e finas, de pé (o que sobra acima da neve)
+export type FlowerGeo =
+  | 'dot' // uma flor por haste, como sempre
+  | 'carpet' // várias cabeças miúdas rentes ao chão: lê como mancha de cor (pasto florido, prado de feno)
+  | 'stalk'; // haste alta com uma coroa de pétalas finas (lírio-aranha, sempre-viva)
+export type ReedGeo =
+  | 'reed' // o junco de sempre
+  | 'cattail' // taboa: folhas em fita e espigas escuras em charuto
+  | 'papyrus' // papiro: caule nu e alto com um penacho em estrela
+  | 'dry'; // caniço seco, cor de palha (a margem no inverno)
+export type LilyGeo =
+  | 'lily' // a folha redonda com um botão, de sempre
+  | 'lotus'; // lótus: a folha e uma flor aberta, erguida acima dela, na cor de `lilyFlower`
+
+/** Triângulos soltos, um a cada três pontos. */
+function flat(...pts: V3[]) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts.flat()), 3));
+  return g;
+}
+
+/** Folha em pipa que sai de `from`, sobe `h`, pende `lean` na direção `ang` e fecha em ponta (2 triângulos). */
+function frond(h: number, w: number, lean: number, ang: number, droop = 0, from: V3 = [0, 0, 0]) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  const P = (side: number, t: number, dy = 0): V3 => [from[0] + c * lean * t - s * side, from[1] + h * t + dy, from[2] + s * lean * t + c * side];
+  const base = P(0, 0), l = P(-w, 0.6), r = P(w, 0.6), tip = P(0, 1, -droop);
+  return flat(base, r, l, l, r, tip);
+}
+
+const LEAF: Col = '#557f3e';
+
+/** Arbusto do tema, ou null para a forma de sempre. `accent` é a cor fixa da flor ou do fruto. */
+export function bushParts(geo: BushGeo | undefined, far: boolean, accent: Col = '#d8527a'): Part[] | null {
+  const mound = (r: number, s: V3, at: V3, seed: number, grad: Grad): Part => ({ geo: (far ? new THREE.OctahedronGeometry(r, 0) : jitter(new THREE.IcosahedronGeometry(r, 0), r * 0.2, seed)).scale(...s).translate(...at), color: '#fff', tint: 1, grad });
+  switch (geo) {
+    case 'cushion': {
+      const parts = [mound(0.05, [1.5, 0.46, 1.3], [0, 0.016, 0], 201, [0.74, 1.1, 0, 0.04])];
+      if (!far) parts.push({ geo: new THREE.OctahedronGeometry(0.034, 0).scale(1.35, 0.5, 1.2).translate(0.05, 0.013, 0.032), color: '#fff', tint: 1, grad: [0.74, 1.06, 0, 0.03] });
+      return parts;
+    }
+    case 'bloom': {
+      const parts = [mound(0.05, [1.15, 0.78, 1.15], [0, 0.03, 0], 211, [0.72, 1.04, 0, 0.07])];
+      if (far) parts.push({ geo: new THREE.OctahedronGeometry(0.032, 0).scale(1.2, 0.34, 1.2).translate(0, 0.066, 0), color: accent });
+      else
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 + 0.5, d = i ? 0.034 : 0;
+          parts.push({ geo: new THREE.TetrahedronGeometry(0.015, 0).rotateY(i).translate(Math.cos(a) * d, i ? 0.058 : 0.072, Math.sin(a) * d), color: accent });
+        }
+      return parts;
+    }
+    case 'thorn': {
+      const parts: Part[] = [{ geo: new THREE.OctahedronGeometry(0.026, 0).scale(1.2, 0.8, 1.2).translate(0, 0.02, 0), color: '#fff', tint: 1, grad: [0.7, 1, 0, 0.04] }];
+      const n = far ? 3 : 7;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + 0.3, lean = 0.55 + (i % 3) * 0.3, h = 0.07 + (i % 2) * 0.018;
+        parts.push({ geo: new THREE.ConeGeometry(far ? 0.013 : 0.009, h, 3, 1).translate(0, h / 2, 0).rotateZ(-lean).rotateY(a).translate(0, 0.012, 0), color: '#fff', tint: 1, grad: [0.78, 1.14, 0.01, 0.08] });
+      }
+      return parts;
+    }
+    case 'sumac': {
+      const parts: Part[] = [];
+      const n = far ? 1 : 3;
+      for (let i = 0; i < n; i++) {
+        const a = (i / 3) * Math.PI * 2 + 0.7, top: V3 = far ? [0, 0.07, 0] : [Math.cos(a) * 0.03, 0.062 + i * 0.012, Math.sin(a) * 0.03];
+        if (!far) parts.push({ geo: limb([0, 0, 0], top, 0.005, 0.003, 3), color: '#5a4238' });
+        parts.push({ geo: new THREE.OctahedronGeometry(far ? 0.045 : 0.03, 0).scale(1.3, 0.42, 1.3).translate(top[0], top[1], top[2]), color: '#fff', tint: 1, grad: [0.78, 1.1, 0.04, 0.1] });
+        parts.push({ geo: new THREE.ConeGeometry(far ? 0.016 : 0.011, 0.042, 4, 1).translate(top[0], top[1] + 0.028, top[2]), color: accent });
+      }
+      return parts;
+    }
+    case 'rosette': {
+      const parts: Part[] = [{ geo: limb([0, 0, 0], [0.004, 0.045, 0], 0.012, 0.01, far ? 3 : 5), color: '#3d322b' }];
+      if (far) parts.push({ geo: new THREE.OctahedronGeometry(0.036, 0).scale(1.2, 0.7, 1.2).translate(0.004, 0.06, 0), color: '#fff', tint: 1 });
+      else
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * Math.PI * 2, lean = i === 6 ? 0 : 0.75 + (i % 2) * 0.3;
+          parts.push({ geo: new THREE.ConeGeometry(0.008, 0.06, 3, 1).translate(0, 0.03, 0).rotateZ(-lean).rotateY(a).translate(0.004, 0.042, 0), color: '#fff', tint: 1, grad: [0.76, 1.14, 0.04, 0.1] });
+        }
+      return parts;
+    }
+    default:
+      return null;
+  }
+}
+
+/** Capim do tema, ou null para o tufo de sempre. Vai no material das plantas (duas faces, balança pelo pé). */
+export function grassParts(geo: GrassGeo | undefined): Part[] | null {
+  switch (geo) {
+    case 'tussock':
+      return Array.from({ length: 7 }, (_, i) => ({ geo: frond(0.066 + (i % 3) * 0.012, 0.0052, 0.018 + (i % 4) * 0.01, (i / 7) * Math.PI * 2 + i * 0.3, 0.012), color: '#fff', tint: 1, grad: [0.58, 1.14, 0, 0.08] as Grad }));
+    case 'fern':
+      return Array.from({ length: 5 }, (_, i) => ({ geo: frond(0.02 + (i % 2) * 0.008, 0.013, 0.05 + (i % 3) * 0.008, (i / 5) * Math.PI * 2 + 0.4, 0.008), color: '#fff', tint: 1, grad: [0.62, 1.1, 0, 0.03] as Grad }));
+    case 'straw':
+      // Palha seca: a cor é quase fixa (a do capim do tema, no Inverno, é a da neve).
+      return Array.from({ length: 3 }, (_, i) => ({ geo: frond(0.058 + i * 0.012, 0.003, 0.006 + i * 0.006, i * 2.3 + 0.5, 0.004, [Math.cos(i * 2.3) * 0.008, 0, Math.sin(i * 2.3) * 0.008]), color: '#c2ac74', tint: 0.25, grad: [0.7, 1.1, 0, 0.07] as Grad }));
+    default:
+      return null;
+  }
+}
+
+/** Flor do tema, ou null para a de sempre. A cor da instância é a da flor. */
+export function flowerParts(geo: FlowerGeo | undefined): Part[] | null {
+  switch (geo) {
+    case 'carpet': {
+      const parts: Part[] = [];
+      for (let i = 0; i < 5; i++) {
+        const a = i * 2.4 + 0.3, d = i ? 0.018 + (i % 3) * 0.009 : 0;
+        parts.push({ geo: new THREE.TetrahedronGeometry(0.0095, 0).rotateY(i * 1.3).translate(Math.cos(a) * d, 0.012 + (i % 2) * 0.005, Math.sin(a) * d), color: '#fff', tint: 1 });
+      }
+      parts.push({ geo: frond(0.012, 0.008, 0.02, 1.1), color: LEAF }, { geo: frond(0.012, 0.008, 0.02, 4.0), color: LEAF });
+      return parts;
+    }
+    case 'stalk': {
+      const top: V3 = [0.002, 0.05, 0];
+      const parts: Part[] = [{ geo: flat([-0.002, 0, 0], [0.002, 0, 0], top), color: LEAF }];
+      for (let i = 0; i < 6; i++) parts.push({ geo: frond(0.012, 0.0045, 0.02, (i / 6) * Math.PI * 2, 0.004, top), color: '#fff', tint: 1 });
+      return parts;
+    }
+    default:
+      return null;
+  }
+}
+
+/** Planta de margem do tema, ou null para o junco de sempre. Cores fixas (a instância é branca); `head` é a da espiga ou do penacho. */
+export function reedParts(geo: ReedGeo | undefined, head?: Col): Part[] | null {
+  switch (geo) {
+    case 'cattail': {
+      const parts: Part[] = Array.from({ length: 4 }, (_, i) => ({ geo: frond(0.066 + (i % 2) * 0.014, 0.004, 0.008 + (i % 3) * 0.006, i * 1.7 + 0.3, 0.006), color: '#5c8a44', grad: [0.6, 1.1, 0, 0.08] as Grad }));
+      for (const [x, z, y] of [[0.007, 0.004, 0.074], [-0.006, -0.005, 0.088]]) {
+        parts.push({ geo: flat([x - 0.0015, 0, z], [x + 0.0015, 0, z], [x, y, z]), color: '#5c8a44' });
+        parts.push({ geo: new THREE.OctahedronGeometry(0.0055, 0).scale(1, 3.2, 1).translate(x, y, z), color: head ?? '#6a4630' });
+      }
+      return parts;
+    }
+    case 'papyrus': {
+      const parts: Part[] = [];
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.1 + 0.4, h = 0.085 + i * 0.014, top: V3 = [Math.cos(a) * (0.006 + i * 0.006), h, Math.sin(a) * (0.006 + i * 0.006)];
+        parts.push({ geo: flat([top[0] * 0.3 - 0.002, 0, top[2] * 0.3], [top[0] * 0.3 + 0.002, 0, top[2] * 0.3], top), color: '#5f9a4a', grad: [0.6, 1.05, 0, 0.1] });
+        for (let k = 0; k < 5; k++) parts.push({ geo: frond(0.014, 0.003, 0.024, (k / 5) * Math.PI * 2 + i, 0.006, top), color: head ?? '#a9c060' });
+      }
+      return parts;
+    }
+    case 'dry':
+      return Array.from({ length: 5 }, (_, i) => ({ geo: frond(0.06 + (i % 3) * 0.012, 0.0036, 0.008 + (i % 2) * 0.008, (i / 5) * Math.PI * 2 + i * 0.4, 0.008), color: head ?? '#cdbf94', grad: [0.66, 1.08, 0, 0.08] as Grad }));
+    default:
+      return null;
+  }
+}
+
+/** Planta d'água do tema, ou null para a de sempre. A cor da instância tinge a folha; `flower` é a cor fixa da flor. */
+export function lilyParts(geo: LilyGeo | undefined, flower: Col = '#f3a8c4'): Part[] | null {
+  if (geo !== 'lotus') return null;
+  const parts: Part[] = [{ geo: new THREE.CylinderGeometry(0.035, 0.035, 0.006, 7).translate(0, 0.014, 0), color: '#fff', tint: 1 }];
+  const at: V3 = [0.012, 0.017, 0.006];
+  for (let i = 0; i < 6; i++) parts.push({ geo: new THREE.ConeGeometry(0.007, 0.03, 3, 1).translate(0, 0.015, 0).rotateZ(-0.62).rotateY((i / 6) * Math.PI * 2).translate(...at), color: flower });
+  parts.push({ geo: new THREE.OctahedronGeometry(0.006, 0).translate(at[0], at[1] + 0.012, at[2]), color: '#f2cf5a' });
+  return parts;
+}

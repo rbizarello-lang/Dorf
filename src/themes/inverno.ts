@@ -97,6 +97,8 @@ export const inverno: Theme = {
   grass: ['#e9f0f5', '#d9e3ea', '#f4f8fb'],
   bush: ['#3b6b58', '#dfe9ee'],
   flowers: ['#ffffff', '#cfe3ff'],
+  // Onda 3: o que aparece acima da neve. Urze e zimbro em almofada rasteira, hastes de palha seca e o caniço cor de palha.
+  undergrowth: { bush: 'cushion', grass: 'straw', reed: 'dry' },
   rock: '#8c96a3',
   ore: { color: '#8a5a3a', chance: 0.04 },
   berry: '#b0202a',

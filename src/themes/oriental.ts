@@ -106,7 +106,10 @@ export const oriental: Theme = {
   // Onde dois arrozais se encontram em platôs diferentes, a taipa de cima abre uma comporta e a água desce ao de baixo.
   sluice: { colors: ['#5a4232', '#8a6a4a'] },
   grass: ['#93b080', '#a0c08e', '#86a874'],
-  bush: ['#5f8f5a', '#4f6f52', '#f4a3c0'],
+  // Onda 3: a azaleia é a moita verde coberta de flor (antes, um terço das moitas era uma bola rosa inteira); samambaia no chão
+  // da mata, lírio de haste alta no prado e o lótus rosa nos tanques.
+  bush: ['#5f8f5a', '#4f6f52', '#57805a'],
+  undergrowth: { bush: 'bloom', bushAccent: '#f4a3c0', grass: 'fern', flower: 'stalk', lily: 'lotus', lilyFlower: '#f3a8c4' },
   flowers: ['#fbf6ee', '#f3c9d2', '#c9b6e0', '#f0b6c4'],
   rock: '#8f9590',
   // Detalhes vivos: lanterna de pedra, horta, varal de anil e sacos de arroz nos quintais; o lavrador e o espantalho no arrozal; búfalos com o menino que os guarda.

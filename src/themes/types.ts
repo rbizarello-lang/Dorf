@@ -1,7 +1,7 @@
 import type { BlessingId } from '../core/blessings';
 import type { Rules } from '../core/board';
 import type { DayPhase, EggSpec } from '../core/eggs';
-import type { FloraGeo } from '../render/kits/flora';
+import type { BushGeo, FloraGeo, FlowerGeo, GrassGeo, LilyGeo, ReedGeo } from '../render/kits/flora';
 import type { ModeloId } from '../render/kits/modelos.data';
 
 // Esquema de tema. Um tema é só dado: paleta, nomes e a escolha de "kits"
@@ -529,6 +529,14 @@ export interface Theme {
   grass: string[];
   bush: string[];
   flowers: string[];
+  /**
+   * Sub-bosque com forma por tema (estudo da vegetação, onda 3): o arbusto, o capim, a flor, a planta de margem e a planta d'água
+   * deixam de ser os mesmos em todo tema. Cada lugar é opcional (omitido = a forma de sempre) e continua no mesmo lote, então trocar
+   * a forma não custa draw call. As cores seguem vindo de `bush`, `grass`, `flowers` e `lily`; aqui só entram as cores fixas da forma:
+   * `bushAccent` (a flor do `bloom`, a espiga do `sumac`), `reedHead` (a espiga da taboa, o penacho do papiro, a palha do caniço
+   * seco) e `lilyFlower` (a flor do lótus).
+   */
+  undergrowth?: { bush?: BushGeo; bushAccent?: string; grass?: GrassGeo; flower?: FlowerGeo; reed?: ReedGeo; reedHead?: string; lily?: LilyGeo; lilyFlower?: string };
   rock: string;
   /** Jazida no prado: cor do minério e chance por setor; com vila encostada na peça, vira mina. Omitir = sem jazidas. */
   ore?: { color: string; chance: number };

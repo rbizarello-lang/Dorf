@@ -1,15 +1,22 @@
 // Vegetação dos temas (estudo em docs/propostas/vegetacao/): a mata de cada tema precisa ser reconhecível pela SILHUETA, não só
 // pela cor. Confere, sem GPU: (1) cada árvore de cada tema monta, tem folhagem que a cor da instância tinge, fica de pé na origem e
 // cabe no orçamento de triângulos, de perto e na versão leve de longe; (2) nenhum par de temas tem a maior parte da mata feita das
-// mesmas formas; (3) cada tema tem uma forma de árvore que nenhum outro usa, com peso para aparecer.
+// mesmas formas; (3) cada tema tem uma forma de árvore que nenhum outro usa, com peso para aparecer; (4) cada árvore de miniatura
+// (kits/arvore.ts) monta nos três níveis de detalhe, cabe no teto de cada um e põe as massas no mesmo lugar nos três.
 import * as THREE from 'three/webgpu';
+import { miniTree, type Lod } from '../src/render/kits/arvore';
 import { FLORA_GEOS, floraParts } from '../src/render/kits/flora';
+import type { TreeGeo } from '../src/themes/types';
 import { Lib } from '../src/render/lib';
 import { THEMES } from '../src/themes/themes';
 
 /** Triângulos de uma árvore de perto e de longe: a mata tem dezenas por peça (a mediana dos kits do jogo é ~100). */
 const MAX_NEAR = 260;
 const MAX_FAR = 110;
+/** Árvore de miniatura, por nível de detalhe (0 = de perto, só com a câmera a menos de `TREE_CLOSE`; 1 = vista de jogo; 2 = de longe). */
+const MAX_MINI: Record<Lod, number> = { 0: 900, 1: MAX_NEAR, 2: MAX_FAR };
+/** As formas de árvore de antes do estudo (as de `FloraGeo` vêm de `FLORA_GEOS`): a lista de quem pode ter miniatura. */
+const CLASSIC: TreeGeo[] = ['conifer', 'round', 'atlantic', 'blossom', 'palm', 'crystal', 'cypress', 'puff', 'spire', 'olive', 'oak', 'birch', 'cactus', 'bamboo', 'araucaria', 'willow', 'umbrella', 'waxpalm', 'poplar', 'niwaki'];
 /** Altura máxima de uma árvore, na medida do kit (a conífera tem 0,47; o sugi, a mais alta, 0,62). */
 const MAX_HEIGHT = 0.7;
 /** Parte da mata (0 a 1) que dois temas podem ter nas mesmas formas. Era 0,67 entre o Inverno e Chamonix. */
@@ -46,6 +53,8 @@ for (const theme of THEMES) {
     if (!near || !far) continue;
     kits++;
     const n = tris(near), f = tris(far);
+    const close = lib.closeGeo(key);
+    if (close) ok(tris(close) <= MAX_MINI[0] && tris(close) >= n, `${theme.id}: ${key} tem ${tris(close)} triângulos na versão de perto (teto ${MAX_MINI[0]}, e nunca menos que os ${n} da vista de jogo)`);
     if (n > worst) (worst = n), (worstKey = `${theme.id} ${key}`);
     ok(n <= MAX_NEAR, `${theme.id}: ${key} tem ${n} triângulos de perto (teto ${MAX_NEAR})`);
     ok(f <= MAX_FAR && f <= n, `${theme.id}: ${key} tem ${f} triângulos de longe (teto ${MAX_FAR}, e nunca mais que os ${n} de perto)`);
@@ -111,6 +120,43 @@ for (const id of ids) {
   ok(own >= MIN_OWN - 1e-9, `${id}: só ${Math.round(own * 100)}% da mata é de formas que nenhum outro tema usa (mínimo ${MIN_OWN * 100}%)${names.length ? `: ${names.join(', ')}` : ''}`);
 }
 
+// (4) Árvores de miniatura: toda espécie que tem uma a tem nos três níveis, dentro do teto, com a folhagem tingida, o pé no chão e
+// as massas no mesmo lugar (a copa, medida pela caixa das partes tingidas, não pode pular na troca de nível).
+let minis = 0, miniWorst = 0, miniWorstKey = '';
+const miniBox = (parts: NonNullable<ReturnType<typeof miniTree>>, leaf: boolean) => {
+  const box = new THREE.Box3();
+  for (const p of parts) if (!leaf || (p.tint ?? 0) > 0.5) box.union(p.geo.computeBoundingBox() ?? p.geo.boundingBox!);
+  return box;
+};
+for (const geo of new Set<TreeGeo>([...CLASSIC, ...FLORA_GEOS])) {
+  const lods = ([0, 1, 2] as const).map((l) => miniTree(geo, '#5a4232', l));
+  if (lods.every((l) => !l)) continue;
+  ok(lods.every((l) => !!l), `tree:${geo}: a miniatura falta em algum nível de detalhe (tem de existir nos três)`);
+  if (!lods.every((l) => !!l)) continue;
+  minis++;
+  const count = lods.map((l) => l!.reduce((s, p) => s + tris(p.geo), 0));
+  if (count[0] > miniWorst) (miniWorst = count[0]), (miniWorstKey = geo);
+  ok(count[0] >= count[1] && count[1] >= count[2], `tree:${geo}: os níveis têm ${count.join(' / ')} triângulos (tem de cair do 0 para o 2)`);
+  const leaf0 = miniBox(lods[0]!, true), c0 = leaf0.getCenter(new THREE.Vector3()), s0 = leaf0.getSize(new THREE.Vector3());
+  ([0, 1, 2] as const).forEach((l) => {
+    const parts = lods[l]!;
+    ok(count[l] <= MAX_MINI[l], `tree:${geo} (nível ${l}) tem ${count[l]} triângulos (teto ${MAX_MINI[l]})`);
+    ok(parts.some((p) => (p.tint ?? 0) > 0.5), `tree:${geo} (nível ${l}) não tem folhagem tingida pela cor da instância`);
+    const box = miniBox(parts, false);
+    ok(box.min.y > -0.012 && box.min.y < 0.2 && box.max.y <= MAX_HEIGHT, `tree:${geo} (nível ${l}) vai de ${box.min.y.toFixed(3)} a ${box.max.y.toFixed(2)} de altura (teto ${MAX_HEIGHT})`);
+    ok(Math.max(Math.abs(box.min.x), box.max.x, Math.abs(box.min.z), box.max.z) < 0.26, `tree:${geo} (nível ${l}) sai do lugar da árvore no plano`);
+    for (const p of parts) {
+      const a = p.geo.attributes.position.array as Float32Array;
+      ok(a.every((v) => Number.isFinite(v)), `tree:${geo} (nível ${l}) tem vértice sem número`);
+    }
+    if (l === 0) return;
+    const leaf = miniBox(parts, true), c = leaf.getCenter(new THREE.Vector3()), sz = leaf.getSize(new THREE.Vector3());
+    ok(c.distanceTo(c0) < 0.045, `tree:${geo}: a copa do nível ${l} está a ${c.distanceTo(c0).toFixed(3)} da do nível 0 (as massas têm de ficar no lugar)`);
+    for (const ax of ['x', 'y', 'z'] as const) ok(sz[ax] > s0[ax] * 0.68 && sz[ax] < s0[ax] * 1.3, `tree:${geo}: a copa do nível ${l} mede ${sz[ax].toFixed(3)} em ${ax}, e a do nível 0 mede ${s0[ax].toFixed(3)}`);
+  });
+}
+
+console.log(`flora: ${minis} árvores de miniatura; a mais pesada de perto tem ${miniWorst} triângulos (${miniWorstKey})`);
 console.log(`flora: ${ids.length} temas, ${kits} árvores e ${loose} formas à espera de tema; a mais pesada tem ${worst} triângulos (${worstKey}); o par mais parecido é ${topPair}, com ${Math.round(top * 100)}% das formas em comum`);
 if (fails) {
   console.error(`${fails} falha(s)`);

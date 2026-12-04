@@ -69,8 +69,10 @@ export const chamonix: Theme = {
   ],
   barn: { style: 'schuur', colors: ['#79573e', '#474f58', '#9a876d'] },
   grass: ['#769453', '#97af63', '#afbb71'],
-  // Arbustos: o verde do amieiro, o escuro do pinheiro-mugo e o rosa da alpenrose (rododendro-ferrugíneo) em flor.
-  bush: ['#507044', '#6c8a4f', '#2f4a3a', '#c9587c'],
+  // Arbustos: o verde do amieiro e o escuro do pinheiro-mugo. Onda 3: a alpenrose (rododendro-ferrugíneo) é a moita baixa coberta
+  // de flor, não mais uma bola rosa inteira; e o prado de feno floresce em tapete.
+  bush: ['#507044', '#6c8a4f', '#2f4a3a'],
+  undergrowth: { bush: 'bloom', bushAccent: '#d8527a', flower: 'carpet' },
   // Prado de feno florido: leontodo e botão-de-ouro, margarida, alpenrose e o azul da genciana.
   flowers: ['#f6ebc4', '#eac267', '#d8527a', '#3f5fc4', '#9a8aaa'],
   rock: '#81898a',
