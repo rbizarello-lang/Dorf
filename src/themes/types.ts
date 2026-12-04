@@ -1,6 +1,7 @@
 import type { BlessingId } from '../core/blessings';
 import type { Rules } from '../core/board';
 import type { DayPhase, EggSpec } from '../core/eggs';
+import type { MassifForm } from '../core/massif';
 import type { ModeloId } from '../render/kits/modelos.data';
 
 // Esquema de tema. Um tema é só dado: paleta, nomes e a escolha de "kits"
@@ -695,11 +696,19 @@ export interface Theme {
      * `treeline` (fim da mata), `pasture` (fim do pasto) e `snowline` (começo da neve); cores `forest`, `meadow` e `stone` (padrão:
      * a mata e o prado do tema e a rocha do relevo). O pé de cada maciço acompanha o entorno do tema (`surround`): some na névoa do
      * pergaminho, afunda na areia ou entra direto no mar. Só aparência: nada disto entra em regra, save ou replay.
+     * `form` é a forma dos maciços (`core/massif.ts`; padrão `serra`): `serra` (cristas e grotas), `domo` (morros redondos que se
+     * encostam), `mesa` (chapada de topo chato com paredão e talude) ou `vulcao` (um cone só, de flancos côncavos). `giant` troca a
+     * forma dos maciços mais altos do sorteio (`share`, a fração deles, padrão 0,08) e os faz `scale` vezes maiores (padrão 1,5): o
+     * vulcão solitário no horizonte de morros, a serra de rocha acima do mar de morros. `forest2` é uma segunda cor de mata, em
+     * manchas largas (a folhagem de outono).
      */
     range?: {
       height: number;
       density: number;
       spread?: number;
+      form?: MassifForm;
+      giant?: { form: MassifForm; scale?: number; share?: number };
+      forest2?: string;
       treeline?: number;
       pasture?: number;
       snowline?: number;

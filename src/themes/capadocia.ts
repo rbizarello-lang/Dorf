@@ -138,7 +138,7 @@ export const capadocia: Theme = {
   atmos: { haze: 1.05, hazeColor: '#d8d8d8', wind: 0.6, filter: [1.01, 1, 1.02] },
   season: 1,
   // O relevo são as chaminés de fada: tufo claro com chapéu de basalto, em grupos sobre um talude comum.
-  relief: { amp: 0.6, style: 'chamine', rock: '#dcaa82', monastery: 0.4 },
+  relief: { amp: 0.6, style: 'chamine', rock: '#dcaa82', monastery: 0.4, range: { height: 2.4, density: 0.55, spread: 1.7, form: 'mesa', treeline: 0, pasture: 0, snowline: 99, stone: '#dcaa82' } },
   synergy: { lumber: 'Carpintaria do vale', mill: 'Lagar de pedra', pasture: 'Pasto das cabras', apiary: 'Colmeias do vale' },
   blessingNames: { cartographers: 'Guias de caravana', builders: 'Talhadores de tufo', pilgrims: 'Hospedeiros dos peregrinos' },
   folk: { skin: '#cfa888', hat: 'scarf', hatColor: '#8e4a3a' },

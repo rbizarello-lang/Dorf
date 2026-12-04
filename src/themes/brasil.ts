@@ -162,7 +162,7 @@ export const brasil: Theme = {
   // Os bandos de pássaros do céu são de araras, em pares: [corpo vermelho, asa amarela, ponta azul].
   skyBirds: { kit: 'arara', colors: ['#d8262c', '#f2c12e', '#2a5fc4'], n: [2, 4] },
   // Serras e chapadões de rocha avermelhada com mata no topo (sem neve).
-  relief: { amp: 0.75, style: 'serra', levels: 2, rock: '#b0583a', crown: '#3f7a44', range: { height: 3.6, density: 0.65, spread: 1.45, treeline: 0.9, pasture: 99, snowline: 99, forest: '#3f7a44', meadow: '#b9ad5c', stone: '#b0603f' } },
+  relief: { amp: 0.75, style: 'serra', levels: 2, rock: '#b0583a', crown: '#3f7a44', range: { height: 3.2, density: 0.7, spread: 1.45, form: 'domo', giant: { form: 'serra', scale: 1.45, share: 0.14 }, treeline: 0.9, pasture: 99, snowline: 99, forest: '#3f7a44', meadow: '#b9ad5c', stone: '#b0603f' } },
   ambience: [
     { kind: 'cigarras', weight: 0.8 },
     { kind: 'aves', weight: 0.55 },

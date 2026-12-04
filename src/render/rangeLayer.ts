@@ -2,8 +2,8 @@
 // ser é conta pura (`core/ranges.ts`: grade da semente, lei do pé e lei da vista); aqui ficam o molde facetado, os lotes
 // instanciados (um por molde, +3 draw calls) e a animação de recuar quando o tabuleiro cresce. Só aparência.
 import * as THREE from 'three/webgpu';
-import { MASSIF_CELLS, MASSIF_CELLS_LIGHT, MASSIF_KINDS, massifMould } from '../core/massif';
-import { RANGE_FOOT_SIGHT, RANGE_SIGHT, rangeCrown, rangeSites, type RangeSite, type RangeSpec } from '../core/ranges';
+import { MASSIF_CELLS, MASSIF_CELLS_LIGHT, MASSIF_KINDS, massifMould, type MassifForm } from '../core/massif';
+import { RANGE_FOOT_SIGHT, RANGE_SIGHT, rangeCrown, rangeSites, rangeTop, type RangeSite, type RangeSpec } from '../core/ranges';
 import { makeRangeMaterial } from './materials';
 
 /** Segundos para o maciço chegar ao tamanho novo (a serra recua devagar, não pisca). */
@@ -12,8 +12,8 @@ const EASE = 0.9;
 const CAM_CLEAR = 1.4;
 
 /** O molde de `core/massif.ts` como geometria (triângulos soltos, normal por face). */
-function massifGeometry(kind: number, cells: number): THREE.BufferGeometry {
-  const { pos, col } = massifMould(kind, cells);
+function massifGeometry(form: MassifForm, kind: number, cells: number): THREE.BufferGeometry {
+  const { pos, col } = massifMould(form, kind, cells);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -52,6 +52,8 @@ export class RangeLayer {
   private spec: RangeSpec | null = null;
   /** De que mundo são os `items`: a semente e as medidas do tema. Mudou, a lista recomeça do zero (a grade é outra). */
   private world = '';
+  /** As formas dos moldes que estão nas geometrias (`forms`). */
+  private shapes = '';
   private light = false;
   private baseY = 0;
   private cap = 0;
@@ -66,9 +68,18 @@ export class RangeLayer {
     this.group.visible = false;
   }
 
+  /** As formas dos moldes do tema, na ordem dos lotes: os gigantes, se houver, ficam com o último. */
+  private static forms(spec: RangeSpec | null): string {
+    if (!spec) return '';
+    return Array.from({ length: MASSIF_KINDS }, (_, k) => (spec.giant && k === MASSIF_KINDS - 1 ? spec.giant.form : spec.form)).join(' ');
+  }
+
   /** Liga com as medidas do tema (null = o tema não tem cordilheira) e escolhe o molde cheio ou o leve. */
   configure(spec: RangeSpec | null, light: boolean) {
-    if (light !== this.light && this.geos.length) this.drop();
+    // Outro molde (qualidade) ou outra forma (tema): as geometrias e os lotes são refeitos na próxima sincronia.
+    const forms = RangeLayer.forms(spec);
+    if ((light !== this.light || (spec && forms !== this.shapes)) && this.geos.length) this.drop();
+    if (spec) this.shapes = forms;
     this.light = light;
     this.spec = spec;
     this.group.visible = !!spec;
@@ -94,7 +105,10 @@ export class RangeLayer {
   }
 
   private ensure(n: number) {
-    if (!this.geos.length) for (let k = 0; k < MASSIF_KINDS; k++) this.geos.push(massifGeometry(k, this.light ? MASSIF_CELLS_LIGHT : MASSIF_CELLS));
+    if (!this.geos.length) {
+      const forms = this.shapes.split(' ') as MassifForm[];
+      for (let k = 0; k < MASSIF_KINDS; k++) this.geos.push(massifGeometry(forms[k], k, this.light ? MASSIF_CELLS_LIGHT : MASSIF_CELLS));
+    }
     if (n <= this.cap && this.meshes.length) return;
     for (const m of this.meshes) {
       this.group.remove(m);
@@ -122,7 +136,8 @@ export class RangeLayer {
     if (!this.spec) return;
     this.baseY = baseY;
     // Outra semente ou outras medidas: a casa (i, j) da grade guarda outro maciço. Nada do que estava desenhado serve.
-    const world = [seed, this.spec.height, this.spec.density, this.spec.spread].join(' ');
+    const g = this.spec.giant;
+    const world = [seed, this.spec.height, this.spec.density, this.spec.spread, this.shapes, g?.scale ?? 1, g?.share ?? 0].join(' ');
     if (world !== this.world) {
       this.world = world;
       this.items.clear();
@@ -166,7 +181,8 @@ export class RangeLayer {
     let k = 1;
     const cx = view.x - site.x, cz = view.z - site.z;
     const dc = Math.hypot(cx, cz), r = site.r * it.rule;
-    if (dc < r) k = Math.min(k, Math.max(0, view.y - this.baseY - CAM_CLEAR) / (1 - dc / r) / h);
+    // Câmera em cima da pegada: o maciço baixa até o teto dele dali para fora (cume ou ombro) ficar `CAM_CLEAR` abaixo dela.
+    if (dc < r) k = Math.min(k, Math.max(0, view.y - this.baseY - CAM_CLEAR) / Math.max(1e-6, rangeTop(site, dc / r) * it.rule));
     // Do lado de cá do alvo: o raio da câmera até a borda protegida do tabuleiro passa por cima do maciço (cume e ombros)?
     const tx = view.tx - site.x, tz = view.tz - site.z;
     const side = (cx * tx + cz * tz) / Math.max(1e-6, dc * Math.hypot(tx, tz));
@@ -231,11 +247,11 @@ export class RangeLayer {
   }
 
   /** Os maciços como estão desenhados (centro, giro, raio do pé e altura do cume): para os testes compararem duas camadas. */
-  drawn(): { key: string; x: number; z: number; ry: number; kind: number; r: number; h: number }[] {
+  drawn(): { key: string; x: number; z: number; ry: number; form: MassifForm; kind: number; r: number; h: number }[] {
     const out = [];
     for (const [key, it] of this.items) {
       const now = it.grow * Math.max(0, it.look);
-      if (now > 0) out.push({ key, x: it.site.x, z: it.site.z, ry: it.site.ry, kind: it.site.kind, r: it.site.r * now, h: it.site.h * now });
+      if (now > 0) out.push({ key, x: it.site.x, z: it.site.z, ry: it.site.ry, form: it.site.form, kind: it.site.kind, r: it.site.r * now, h: it.site.h * now });
     }
     return out;
   }

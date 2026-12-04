@@ -3,6 +3,7 @@
 // defeito que a revisão do PR #179 achou: a casa da grade guardava o maciço antigo e recebia a escala do novo). Confere também as
 // matrizes das instâncias, o recuo pelo `dt` do mundo e o limite da câmera pelo tempo real.
 import * as THREE from 'three/webgpu';
+import { MASSIF_CELLS, MASSIF_CELLS_LIGHT, massifMould } from '../src/core/massif';
 import { rangeSites, type RangeSpec } from '../src/core/ranges';
 import { RangeLayer } from '../src/render/rangeLayer';
 
@@ -14,8 +15,9 @@ const check = (ok: boolean, msg: string) => {
   }
 };
 
-const ALPES: RangeSpec = { height: 6.4, density: 0.72, spread: 1.1 };
-const EGITO: RangeSpec = { height: 3.2, density: 0.55, spread: 1.5 };
+const ALPES: RangeSpec = { height: 6.4, density: 0.72, spread: 1.1, form: 'serra' };
+const EGITO: RangeSpec = { height: 3.2, density: 0.55, spread: 1.5, form: 'mesa' };
+const ORIENTE: RangeSpec = { height: 3.4, density: 0.6, spread: 1.3, form: 'domo', giant: { form: 'vulcao', scale: 1.9, share: 0.2 } };
 /** Tabuleiro em espiral de `n` casas a partir da origem. */
 function board(n: number) {
   const out = [{ q: 0, r: 0 }];
@@ -36,13 +38,13 @@ function board(n: number) {
 const sig = (layer: RangeLayer) =>
   layer
     .drawn()
-    .map((m) => [m.key, m.kind, ...[m.x, m.z, m.ry, m.r, m.h].map((v) => v.toFixed(5))].join(' '))
+    .map((m) => [m.key, m.form, m.kind, ...[m.x, m.z, m.ry, m.r, m.h].map((v) => v.toFixed(5))].join(' '))
     .sort()
     .join('\n');
 /** O que as leis mandam desenhar, escrito a partir de `rangeSites` (sem passar pela camada). */
 const want = (seed: number, tiles: { q: number; r: number }[], spec: RangeSpec) =>
   rangeSites(seed, tiles, spec)
-    .map((m) => [m.site.i + ',' + m.site.j, m.site.kind, ...[m.site.x, m.site.z, m.site.ry, m.site.r * m.scale, m.site.h * m.scale].map((v) => v.toFixed(5))].join(' '))
+    .map((m) => [m.site.i + ',' + m.site.j, m.site.form, m.site.kind, ...[m.site.x, m.site.z, m.site.ry, m.site.r * m.scale, m.site.h * m.scale].map((v) => v.toFixed(5))].join(' '))
     .sort()
     .join('\n');
 const fresh = (seed: number, tiles: { q: number; r: number }[], spec: RangeSpec) => {
@@ -78,6 +80,32 @@ c.configure(ALPES, false);
 c.sync(7, small, 0, true);
 c.update(0, 0, null);
 check(sig(c) === sig(a), 'voltar ao tema não devolve a mesma serra');
+
+// 3b. Tema de outra forma (mesas) e tema com gigantes (morros e vulcões): os lotes trocam de molde, e a lista é a do tema de agora.
+{
+  const tris = (layer: RangeLayer) => layer.group.children.map((m) => (m as THREE.InstancedMesh).geometry.getAttribute('position').count / 3).join(' ');
+  const g = fresh(7, small, ALPES);
+  const alpine = tris(g);
+  g.configure(ORIENTE, false);
+  g.sync(7, small, 0, true);
+  g.update(0, 0, null);
+  check(sig(g) === want(7, small, ORIENTE), 'depois de trocar para um tema de outra forma a camada não desenha a serra dele');
+  check(tris(g) !== alpine && tris(g) === tris(fresh(7, small, ORIENTE)), 'os lotes não trocaram de molde com a forma do tema');
+  check(g.drawn().some((m) => m.form === 'vulcao' && m.kind === 2) && g.drawn().every((m) => (m.form === 'vulcao') === (m.kind === 2)), 'os gigantes não estão (só) no último molde');
+  // Molde cheio para o leve (troca de qualidade) com a camada viva: os mesmos maciços, em lotes mais leves.
+  const full = g.stats().tris;
+  g.configure(ORIENTE, true);
+  g.sync(7, small, 0, true);
+  g.update(0, 0, null);
+  check(sig(g) === want(7, small, ORIENTE) && g.stats().tris < full * 0.7 && g.stats().draws === 3, `molde leve: a serra mudou ou não ficou mais leve (${g.stats().tris} de ${full})`);
+  // Desliga e religa sem sincronizar no meio (o caminho da maquete): nada desenhado enquanto desligada, a mesma serra na volta.
+  g.configure(null, true);
+  g.configure(ORIENTE, false);
+  check(g.drawn().length === 0, 'religar sem sincronizar desenhou maciços guardados');
+  g.sync(7, small, 0, true);
+  g.update(0, 0, null);
+  check(sig(g) === want(7, small, ORIENTE) && g.stats().tris === full, 'religar depois da maquete não devolve a mesma serra');
+}
 
 // 4. Troca de semente sem ser instantânea (não acontece hoje, mas a camada não pode misturar): cresce do zero até a serra certa.
 const d = fresh(3, small, ALPES);
@@ -146,6 +174,28 @@ check(sig(d) === sig(a), 'troca de semente animada não chega à serra certa');
     if (m.h < top - 0.05) lower++;
   }
   check(lower > 0 && f.drawn().length <= a.drawn().length, 'a câmera rasante não baixou nenhum maciço no primeiro quadro');
+  // O que a câmera promete, conferido com os vértices do molde: de um maciço que está bem entre a câmera e o alvo, nenhum ponto
+  // passa do raio que sai da câmera e chega ao chão na borda protegida do tabuleiro (a `d` - 2,75 do eixo dele, do outro lado).
+  const hexAt = (t: { q: number; r: number }) => ({ x: 1.5 * t.q, z: Math.sqrt(3) * (t.r + t.q / 2) });
+  let rays = 0;
+  for (const m of f.drawn()) {
+    const cx = view.x - m.x, cz = view.z - m.z, tx = view.tx - m.x, tz = view.tz - m.z;
+    const dc = Math.hypot(cx, cz);
+    if ((cx * tx + cz * tz) / (dc * Math.hypot(tx, tz)) > -0.3) continue;
+    const d = Math.min(...small.map((t) => Math.hypot(hexAt(t).x - m.x, hexAt(t).z - m.z)));
+    const reach = Math.max(0.5, d - 2.75), ray = view.y / Math.max(1, dc + reach);
+    if (ray >= 0.58) continue;
+    rays++;
+    for (const cells of [MASSIF_CELLS, MASSIF_CELLS_LIGHT]) {
+      const { pos } = massifMould(m.form, m.kind, cells);
+      for (let k = 0; k < pos.length; k += 3) {
+        if (pos[k + 1] <= 0) continue;
+        const over = pos[k + 1] * m.h + ray * Math.hypot(pos[k], pos[k + 2]) * m.r - ray * reach;
+        check(over <= 1e-6, `maciço ${m.key} passa ${over.toFixed(3)} do raio da câmera rasante`);
+      }
+    }
+  }
+  check(rays >= 3, `poucos maciços entre a câmera rasante e o alvo para conferir (${rays})`);
   // De volta ao alto, com o mundo parado: a serra volta ao tamanho de regra pelo tempo real.
   for (let k = 0; k < 600; k++) f.update(0, 1 / 60, { x: 0, y: 60, z: 1, tx: 0, tz: 0 });
   check(sig(f) === sig(a), 'com a câmera de volta ao alto a serra não volta ao tamanho de regra');

@@ -8,6 +8,18 @@ export const MASSIF_KINDS = 3;
 export const MASSIF_CELLS = 11;
 export const MASSIF_CELLS_LIGHT = 7;
 
+/**
+ * Forma do maciço: cada paisagem tem a sua montanha.
+ *  - `serra`: cume e ombros em crista, encosta côncava com cristas e grotas (Alpes, fiordes);
+ *  - `domo`: morros redondos que se encostam, de topo largo e pé suave (mar de morros, Apalaches);
+ *  - `mesa`: chapada de topo chato, paredão e talude, com a borda recortada por grotas (falésias do deserto, tufo);
+ *  - `vulcao`: um cone só, de flancos côncavos e pé muito largo (o vulcão solitário no horizonte).
+ */
+export type MassifForm = 'serra' | 'domo' | 'mesa' | 'vulcao';
+export const MASSIF_FORMS: readonly MassifForm[] = ['serra', 'domo', 'mesa', 'vulcao'];
+/** Semente de cada forma (a `serra` fica em 0: os moldes dela são os de antes das formas). */
+const FORM_SEED: Record<MassifForm, number> = { serra: 0, domo: 0x1d0e0, mesa: 0x2e5a0, vulcao: 0x3f0c0 };
+
 interface Summit {
   x: number;
   z: number;
@@ -23,27 +35,79 @@ export interface MassifMould {
   col: Float32Array;
 }
 
+/** Mesa: até onde vai o topo chato, onde acaba o paredão (em partes do raio) e a altura do pé do paredão. */
+const MESA_TOP = 0.5;
+const MESA_WALL = 0.63;
+const MESA_FOOT = 0.4;
+
 /**
- * Molde de um maciço na medida 1 (pegada de raio 1, cume principal de altura 1): um campo de alturas facetado, união de um cume
- * principal e de dois ou três ombros ao longo de uma linha de cumeada, cada um com cristas e grotas (o raio do cone varia com o
- * ângulo em dente de serra). Um campo só, e não cones que se atravessam: os cumes ficam ligados por selas, como numa serra de
- * verdade. A cor do vértice é só o tom da faceta (o material põe mata, pasto, rocha e neve pela cota do mundo).
+ * Altura (0 a 1) de um cume da forma a `t` do eixo dele (0 no eixo, 1 no pé) e o quanto o raio cresce na crista (`ridge` 1) em
+ * relação à grota (`ridge` 0). O pé nunca passa de 1,2 raio do cume: é o que a conta dos ombros supõe.
  */
-export function massifMould(kind: number, cells: number): MassifMould {
-  const rng = mulberry32(0x5e22a1 + kind * 7919);
+function slope(form: MassifForm, t: number, ridge: number): number {
+  if (form === 'serra') return Math.pow(1 - t, 1.28) * (0.9 + 0.1 * ridge);
+  // Redondo em cima e deitado no pé; a crista quase não pesa (morro não tem aresta).
+  if (form === 'domo') return Math.pow(1 - t * t, 1.7) * (0.96 + 0.04 * ridge);
+  if (form === 'mesa') {
+    if (t < MESA_TOP) return 1 - 0.05 * (t / MESA_TOP);
+    if (t < MESA_WALL) return 0.95 + (MESA_FOOT - 0.95) * ((t - MESA_TOP) / (MESA_WALL - MESA_TOP));
+    return MESA_FOOT * Math.pow(1 - (t - MESA_WALL) / (1 - MESA_WALL), 1.15);
+  }
+  // Vulcão: flanco bem côncavo (metade da altura já a um quinto do raio) e sulcos de erosão rasos.
+  return Math.pow(1 - t, 2.3) * (0.94 + 0.06 * ridge);
+}
+const girth = (form: MassifForm, ridge: number): number =>
+  form === 'serra' ? 0.82 + 0.36 * ridge : form === 'domo' ? 0.9 + 0.2 * ridge : form === 'mesa' ? 0.78 + 0.42 * Math.pow(ridge, 0.7) : 0.95 + 0.07 * ridge;
+
+/** Os cumes do molde `kind` da forma: o principal (altura 1) e os ombros, cada um com o seu raio, a sua altura e os seus lobos. */
+function summitsOf(form: MassifForm, kind: number, rng: () => number): Summit[] {
   const axis = rng() * Math.PI;
   const ax = Math.cos(axis), az = Math.sin(axis);
-  const summits: Summit[] = [{ x: (rng() - 0.5) * 0.1, z: (rng() - 0.5) * 0.1, r: 0.78, h: 1, lobes: 5 + (kind % 2), phase: rng() * 6.28 }];
+  if (form === 'vulcao') {
+    const out: Summit[] = [{ x: (rng() - 0.5) * 0.06, z: (rng() - 0.5) * 0.06, r: 0.93, h: 1, lobes: 9 + kind * 2, phase: rng() * 6.28 }];
+    // Um cone parasita no flanco em dois dos três moldes (a cratera lateral dos vulcões de verdade).
+    if (kind > 0) {
+      const t = 0.3 + rng() * 0.12;
+      out.push({ x: ax * t, z: az * t, r: 0.16, h: 0.36 + rng() * 0.08, lobes: 5, phase: rng() * 6.28 });
+    }
+    return out;
+  }
+  const main = form === 'serra' ? 0.78 : form === 'domo' ? 0.76 : 0.74;
+  const out: Summit[] = [{ x: (rng() - 0.5) * 0.1, z: (rng() - 0.5) * 0.1, r: main, h: 1, lobes: form === 'domo' ? 3 + (kind % 2) : 5 + (kind % 2), phase: rng() * 6.28 }];
   const extra = 2 + (kind % 2);
   for (let k = 0; k < extra; k++) {
     // Ombros alternados dos dois lados do cume, cada vez mais longe e mais baixos, um pouco fora da linha.
     const side = k % 2 ? -1 : 1;
-    const t = side * (0.3 + 0.12 * k + rng() * 0.1);
-    const off = (rng() - 0.5) * 0.26;
+    if (form === 'serra') {
+      const t = side * (0.3 + 0.12 * k + rng() * 0.1);
+      const off = (rng() - 0.5) * 0.26;
+      const x = ax * t - az * off, z = az * t + ax * off;
+      const r = Math.min(0.5 - 0.05 * k + rng() * 0.08, 0.95 - Math.hypot(x, z)) / 1.18;
+      out.push({ x, z, r, h: 0.74 - 0.12 * k + rng() * 0.1, lobes: 4 + Math.floor(rng() * 3), phase: rng() * 6.28 });
+      continue;
+    }
+    // Morros: vizinhos quase da altura do principal, bem encostados. Mesas: degraus e testemunhos mais baixos, mais afastados.
+    const dome = form === 'domo';
+    const t = side * ((dome ? 0.34 : 0.42) + 0.1 * k + rng() * 0.1);
+    const off = (rng() - 0.5) * (dome ? 0.4 : 0.3);
     const x = ax * t - az * off, z = az * t + ax * off;
-    const r = Math.min(0.5 - 0.05 * k + rng() * 0.08, 0.95 - Math.hypot(x, z)) / 1.18;
-    summits.push({ x, z, r, h: 0.74 - 0.12 * k + rng() * 0.1, lobes: 4 + Math.floor(rng() * 3), phase: rng() * 6.28 });
+    const r = Math.min((dome ? 0.56 : 0.46) - 0.05 * k + rng() * 0.08, 0.96 - Math.hypot(x, z)) / 1.2;
+    const h = dome ? 0.84 - 0.1 * k + rng() * 0.1 : 0.66 - 0.12 * k + rng() * 0.14;
+    out.push({ x, z, r, h, lobes: dome ? 3 + Math.floor(rng() * 2) : 4 + Math.floor(rng() * 3), phase: rng() * 6.28 });
   }
+  return out;
+}
+
+/**
+ * Molde de um maciço na medida 1 (pegada de raio 1, cume principal de altura 1): um campo de alturas facetado, união de um cume
+ * principal e de dois ou três ombros ao longo de uma linha de cumeada, cada um com cristas e grotas (o raio varia com o ângulo em
+ * dente de serra). Um campo só, e não cones que se atravessam: os cumes ficam ligados por selas, como numa serra de verdade. A
+ * forma (`MassifForm`) troca o perfil de cada cume e o arranjo dos ombros. A cor do vértice é só o tom da faceta (o material põe
+ * mata, pasto, rocha e neve pela cota do mundo).
+ */
+export function massifMould(form: MassifForm, kind: number, cells: number): MassifMould {
+  const rng = mulberry32(0x5e22a1 + kind * 7919 + FORM_SEED[form]);
+  const summits = summitsOf(form, kind, rng);
   const height = (x: number, z: number) => {
     let best = 0;
     for (const s of summits) {
@@ -51,9 +115,8 @@ export function massifMould(kind: number, cells: number): MassifMould {
       const turn = (Math.atan2(dz, dx) * s.lobes) / (Math.PI * 2) + s.phase;
       // Dente de serra: 1 na crista, 0 na grota.
       const ridge = Math.abs(2 * (turn - Math.floor(turn)) - 1);
-      const t = Math.hypot(dx, dz) / (s.r * (0.82 + 0.36 * ridge));
-      // Encosta côncava (mais em pé perto do cume, deitada no pé) e a crista um pouco mais alta que a grota.
-      if (t < 1) best = Math.max(best, s.h * Math.pow(1 - t, 1.28) * (0.9 + 0.1 * ridge));
+      const t = Math.hypot(dx, dz) / (s.r * girth(form, ridge));
+      if (t < 1) best = Math.max(best, s.h * slope(form, t, ridge));
     }
     return best;
   };
@@ -124,17 +187,18 @@ export interface MassifProfile {
   crown: readonly (readonly [number, number])[];
 }
 
-const PROFILES: (MassifProfile | undefined)[] = [];
+const PROFILES = new Map<string, MassifProfile>();
 
-/** Perfil do molde `kind`, do molde cheio e do leve juntos (o render troca um pelo outro pela qualidade). Calculado uma vez. */
-export function massifProfile(kind: number): MassifProfile {
+/** Perfil do molde `kind` da forma, do molde cheio e do leve juntos (o render troca um pelo outro pela qualidade). Calculado uma vez. */
+export function massifProfile(form: MassifForm, kind: number): MassifProfile {
   const k = ((kind % MASSIF_KINDS) + MASSIF_KINDS) % MASSIF_KINDS;
-  const done = PROFILES[k];
+  const id = form + k;
+  const done = PROFILES.get(id);
   if (done) return done;
   const pts: [number, number][] = [];
   let reach = 0;
   for (const cells of [MASSIF_CELLS, MASSIF_CELLS_LIGHT]) {
-    const { pos } = massifMould(k, cells);
+    const { pos } = massifMould(form, k, cells);
     for (let t = 0; t < pos.length; t += 9) {
       for (let a = 0; a < 3; a++) {
         const i = t + a * 3, j = t + ((a + 1) % 3) * 3;
@@ -163,5 +227,7 @@ export function massifProfile(kind: number): MassifProfile {
       crown.push(p);
     }
   }
-  return (PROFILES[k] = { reach, crown });
+  const profile = { reach, crown };
+  PROFILES.set(id, profile);
+  return profile;
 }

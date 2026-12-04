@@ -2,7 +2,7 @@
 // maciço (cheio e leve, no giro e no tamanho em que são desenhados), contra TODAS as casas do tabuleiro e da fronteira (o código só
 // olha a peça mais próxima e a coroa do molde), determinismo, independência da ordem das jogadas e a serra que só recua.
 // Só aparência: nada disto entra no replay. A geometria das casas é reescrita aqui (grade flat-top de raio 1), sem chamar hex.ts.
-import { MASSIF_CELLS, MASSIF_CELLS_LIGHT, MASSIF_KINDS, massifMould } from '../src/core/massif';
+import { MASSIF_CELLS, MASSIF_CELLS_LIGHT, MASSIF_FORMS, MASSIF_KINDS, massifMould, type MassifForm } from '../src/core/massif';
 import { RANGE_REACH, rangeSites, type RangeSpec } from '../src/core/ranges';
 import { mulberry32 } from '../src/core/rng';
 
@@ -63,13 +63,13 @@ const CELL = points(0, 0);
  * Os pontos do molde que contam: `up` são os vértices acima do chão (x, y, z seguidos) e `foot` os pontos (x, z) em que a malha
  * toca o chão ou sai dele (o vértice acima do chão e o ponto em que a aresta cruza a cota 0). Lidos dos triângulos, sem repetição.
  */
-function mouldPoints(kind: number) {
+function mouldPoints(form: MassifForm, kind: number) {
   const up: number[] = [], foot: number[] = [];
   const seen = new Set<string>();
   let far = 0, top = 0;
   for (const cells of [MASSIF_CELLS, MASSIF_CELLS_LIGHT]) {
-    const { pos } = massifMould(kind, cells);
-    check(pos.length > 0 && pos.length % 9 === 0, `molde ${kind}/${cells}: ${pos.length} números não são triângulos`);
+    const { pos } = massifMould(form, kind, cells);
+    check(pos.length > 0 && pos.length % 9 === 0, `molde ${form} ${kind}/${cells}: ${pos.length} números não são triângulos`);
     for (let t = 0; t < pos.length; t += 9) {
       for (let a = 0; a < 3; a++) {
         const i = t + a * 3, j = t + ((a + 1) % 3) * 3;
@@ -91,26 +91,34 @@ function mouldPoints(kind: number) {
     }
   }
   for (let k = 0; k < foot.length; k += 2) far = Math.max(far, Math.hypot(foot[k], foot[k + 1]));
-  // As duas medidas que a poda do laço abaixo supõe (o molde cabe em 1,1 raio e não passa da altura 1).
-  check(far <= 1.1 && top <= 1.0001 && top > 0.85, `molde ${kind}: alcance ${far.toFixed(3)} ou altura ${top.toFixed(3)} fora do esperado`);
+  // As duas medidas que a poda do laço abaixo supõe (o molde cabe em 1,25 raio, contando a face que desce do último nó de dentro
+  // até o primeiro de fora, e não passa da altura 1).
+  check(far <= 1.25 && top <= 1.0001 && top > 0.85, `molde ${form} ${kind}: alcance ${far.toFixed(3)} ou altura ${top.toFixed(3)} fora do esperado`);
   return { up, foot };
 }
-const MOULDS = Array.from({ length: MASSIF_KINDS }, (_, k) => mouldPoints(k));
-check(JSON.stringify(Array.from(massifMould(1, MASSIF_CELLS).pos)) === JSON.stringify(Array.from(massifMould(1, MASSIF_CELLS).pos)), 'o molde muda de uma chamada para outra');
+const MOULDS = new Map(MASSIF_FORMS.map((f) => [f, Array.from({ length: MASSIF_KINDS }, (_, k) => mouldPoints(f, k))]));
+for (const f of MASSIF_FORMS) check(JSON.stringify(Array.from(massifMould(f, 1, MASSIF_CELLS).pos)) === JSON.stringify(Array.from(massifMould(f, 1, MASSIF_CELLS).pos)), `o molde ${f} muda de uma chamada para outra`);
 
 // A inclinação mais baixa da curva do zoom (0,56 rad, `cameraRig.ts`): um raio que desce da câmera nunca é mais deitado que isto.
 const SIGHT = Math.tan(0.56);
+// Os temas de hoje e os casos de borda: cada forma, com e sem gigantes, estreita e larga.
 const SPECS: RangeSpec[] = [
-  { height: 6.4, density: 0.72, spread: 1.1 },
-  { height: 5.8, density: 0.5, spread: 0.55 },
-  { height: 3.2, density: 0.55, spread: 1.5 },
+  { height: 6.4, density: 0.72, spread: 1.1, form: 'serra' },
+  { height: 5.8, density: 0.5, spread: 0.55, form: 'serra' },
+  { height: 3.2, density: 0.55, spread: 1.5, form: 'mesa' },
+  { height: 2.4, density: 0.6, spread: 1.8, form: 'mesa' },
+  { height: 3.4, density: 0.7, spread: 1.6, form: 'domo' },
+  { height: 3.4, density: 0.6, spread: 1.3, form: 'domo', giant: { form: 'vulcao', scale: 1.9, share: 0.08 } },
+  { height: 3.6, density: 0.65, spread: 1.45, form: 'domo', giant: { form: 'serra', scale: 1.4, share: 0.2 } },
+  { height: 5, density: 0.5, spread: 1.2, form: 'vulcao' },
 ];
 const sig = (list: ReturnType<typeof rangeSites>) =>
   list
-    .map((m) => [m.site.i, m.site.j, m.site.x, m.site.z, m.site.r, m.site.h, m.d, m.scale].map((v) => v.toFixed(6)).join(' '))
+    .map((m) => [m.site.form, m.site.kind, ...[m.site.i, m.site.j, m.site.x, m.site.z, m.site.r, m.site.h, m.d, m.scale].map((v) => v.toFixed(6))].join(' '))
     .sort()
     .join('\n');
 
+const formsSeen = new Map<string, number>();
 let boards = 0, massifs = 0, tallest = 0, closest = Infinity, tightFoot = Infinity, steepest = 0, steepestOf = '';
 for (const spec of SPECS) {
   for (const seed of [1, 7, 42, 2026, 20261203, 0x9e3779b9]) {
@@ -125,19 +133,24 @@ for (const spec of SPECS) {
       check(sig(rangeSites(seed, [...tiles].reverse(), spec)) === sig(list), `semente ${seed}: a ordem das peças muda a serra`);
       const cells = guarded(tiles);
       for (const m of list) {
-        const name = `maciço ${m.site.i},${m.site.j} (semente ${seed}, ${n} peças, molde ${m.site.kind})`;
+        const name = `maciço ${m.site.i},${m.site.j} (semente ${seed}, ${n} peças, ${m.site.form} ${m.site.kind})`;
         check(m.scale > 0 && m.scale <= 1 && m.d <= RANGE_REACH + 1e-9, `${name}: escala ${m.scale} ou distância ${m.d} fora da faixa`);
-        check(m.site.h <= spec.height * 1.13 && m.site.h >= spec.height * 0.49, `${name}: altura ${m.site.h} fora do que o tema pede`);
+        const isGiant = !!spec.giant && m.site.kind === MASSIF_KINDS - 1;
+        const grow = isGiant ? spec.giant!.scale : 1;
+        check(m.site.h <= spec.height * 1.13 * grow && m.site.h >= spec.height * 0.49 * grow, `${name}: altura ${m.site.h} fora do que o tema pede`);
+        // A forma é a do tema; a dos gigantes, só no último molde, que os outros não usam.
+        check(m.site.form === (isGiant ? spec.giant!.form : spec.form), `${name}: forma ${m.site.form} que o tema não pediu`);
+        formsSeen.set(m.site.form, (formsSeen.get(m.site.form) ?? 0) + 1);
         check(Number.isInteger(m.site.kind) && m.site.kind >= 0 && m.site.kind < MASSIF_KINDS, `${name}: molde que não existe`);
         const r = m.site.r * m.scale, h = m.site.h * m.scale;
-        tallest = Math.max(tallest, h / spec.height);
+        if (!isGiant) tallest = Math.max(tallest, h / spec.height);
         closest = Math.min(closest, m.d);
         // O molde como o render o desenha: escala (r, h, r), giro `ry` em volta do eixo vertical (x' = x cos + z sin,
         // z' = -x sin + z cos, a rotação do three.js) e o centro do maciço.
         const cos = Math.cos(m.site.ry), sin = Math.sin(m.site.ry);
-        const { up, foot } = MOULDS[m.site.kind];
-        // Só as casas a que o maciço poderia chegar (pé de até 1,1 raio; cume visto a 32° até h / tan): as outras passam com folga.
-        const near = cells.filter((c) => Math.hypot(c.x - m.site.x, c.z - m.site.z) < r * 1.1 + h / SIGHT + 1.01);
+        const { up, foot } = MOULDS.get(m.site.form)![m.site.kind];
+        // Só as casas a que o maciço poderia chegar (pé de até 1,25 raio; cume visto a 32° até h / tan): as outras passam com folga.
+        const near = cells.filter((c) => Math.hypot(c.x - m.site.x, c.z - m.site.z) < r * 1.25 + h / SIGHT + 1.01);
         // Lei do pé: nenhum ponto do maciço à flor do chão ou acima dele entra numa casa, ocupada ou vazia (a casa cabe no círculo de raio 1).
         for (let k = 0; k < foot.length; k += 2) {
           const x = m.site.x + (foot[k] * cos + foot[k + 1] * sin) * r, z = m.site.z + (-foot[k] * sin + foot[k + 1] * cos) * r;
@@ -179,11 +192,12 @@ check(sig(rangeSites(1, [{ q: 0, r: 0 }], SPECS[0])) !== sig(rangeSites(2, [{ q:
 check(tallest > 0.95, `nenhum maciço chega perto da altura cheia (maior: ${tallest.toFixed(2)})`);
 check(closest < 5, `nenhum maciço perto do tabuleiro (o mais próximo a ${closest.toFixed(2)})`);
 check(rangeSites(7, [], SPECS[0]).length === 0, 'tabuleiro vazio com serra');
+for (const f of MASSIF_FORMS) check((formsSeen.get(f) ?? 0) > 50, `a forma ${f} quase não apareceu (${formsSeen.get(f) ?? 0})`);
 
 // Um teste só para a vista (o laço acima guarda o pior caso): a tangente do ponto de maciço mais alto visto de uma casa.
 check(Math.sqrt(steepest) <= SIGHT, `${steepestOf}: um ponto do maciço sobe a ${Math.sqrt(steepest).toFixed(3)} visto de uma casa (o jogo olha a ${SIGHT.toFixed(3)})`);
 
-console.log(`serras: ${boards} tabuleiros, ${massifs} maciços, folga mínima do pé ${tightFoot.toFixed(3)}, ponto mais alto visto de uma casa a ${Math.sqrt(steepest).toFixed(3)} (limite ${SIGHT.toFixed(3)}), o mais próximo a ${closest.toFixed(2)}`);
+console.log(`serras: ${boards} tabuleiros, ${massifs} maciços (${[...formsSeen].map(([f, n]) => `${f} ${n}`).join(', ')}), folga mínima do pé ${tightFoot.toFixed(3)}, ponto mais alto visto de uma casa a ${Math.sqrt(steepest).toFixed(3)} (limite ${SIGHT.toFixed(3)}), o mais próximo a ${closest.toFixed(2)}`);
 if (failed) {
   console.error(`${failed} falha(s)`);
   process.exit(1);
