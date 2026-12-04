@@ -4576,7 +4576,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             const wob = cl ? (hr() - 0.5) * 0.03 : 0;
             const nx = (-(bz - az) / len) * side, nz = ((bx - ax) / len) * side, off = hw + (h.along === 'agua' ? 0.085 : 0.07) + wob;
             const x = ax + (bx - ax) * t + nx * off, z = az + (bz - az) * t + nz * off;
-            // A altura do grupo varia mais (o cipreste velho e o novo lado a lado); sorteada antes do teste, para o lugar não mudar a conta.
+            // No grupo a altura varia mais: o cipreste velho e o novo lado a lado.
             const tall = cl ? 0.78 + hr() * 0.5 : 1;
             // Dentro da peça, em seco, fora da via, das casas e do que já está plantado.
             if (Math.hypot(x, z) > INR - 0.1 || !free(x, z, 0.075) || !offWalls(x, z, 0.14)) continue;
