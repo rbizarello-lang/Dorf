@@ -593,9 +593,22 @@ export interface Theme {
   /**
    * Árvores em fileira (onda 4 do estudo): com chance `chance` por peça, uma fila de `geo` acompanha a beira da água (`along:
    * 'agua'`) ou da via (`'via'`), de `gap` em `gap` (padrão 0,16), de um lado só ou dos dois (`both`). O salgueiro-de-cabeça na
-   * vala, o cedro na estrada do santuário, a palmeira na margem. Gerador à parte: o resto da peça não muda.
+   * vala, o cedro na estrada do santuário, a palmeira na margem. Gerador à parte: o resto da peça não muda. Com `clumps`, a fila
+   * vira grupos soltos: de `trees[0]` a `trees[1]` vagas seguidas (a vaga sem chão livre fica vazia, e o grupo sai menor), depois
+   * uma pausa de `pause[0]` a `pause[1]` vagas, cada lado por conta própria, com o passo, a distância da beira e a altura variando
+   * um pouco (os ciprestes da Provença, que marcam a estrada aqui e ali, sem fechar a alameda). Sem `clumps`, a fila corre a beira
+   * inteira.
    */
-  hedgerows?: { geo: TreeGeo; colors: string[]; along: 'agua' | 'via'; chance: number; gap?: number; scale?: number; both?: boolean }[];
+  hedgerows?: {
+    geo: TreeGeo;
+    colors: string[];
+    along: 'agua' | 'via';
+    chance: number;
+    gap?: number;
+    scale?: number;
+    both?: boolean;
+    clumps?: { trees: [number, number]; pause: [number, number] };
+  }[];
   /** A árvore da praça (onda 4 do estudo): uma árvore grande ao lado do poço, na peça de vila com pracinha (a tília, o plátano, o olmo). */
   squareTree?: { geo: TreeGeo; colors: string[]; scale?: number };
   /**
