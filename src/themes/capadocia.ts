@@ -170,6 +170,18 @@ export const capadocia: Theme = {
       effect: [{ kind: 'kit', kit: 'pombal', scale: 2.6, size: 0.09, where: 'prado' }, { kind: 'evento', event: 'revoada' }, { kind: 'som', sound: 'brilho' }],
     },
     {
+      // Segredo causado: uma vila grande que chega ao planalto aberto abre a entrada da cidade subterrânea, com a mó de pedra
+      // que fecha a passagem rolada para o lado, os respiros em volta e os burros que levam as talhas para baixo.
+      id: 'cidade-subterranea',
+      name: 'A cidade subterrânea',
+      note: 'A vila cresceu até o planalto: os moradores abrem na rocha a entrada da cidade de baixo, com a mó de pedra pronta para fechar a passagem.',
+      lore: 'Debaixo das vilas da Capadócia há cidades inteiras escavadas no tufo, como Derinkuyu e Kaymaklı, com oito andares ou mais, poços de ventilação, estábulos, adegas, capelas e lugar para milhares de pessoas e seus animais. Serviam de refúgio nas guerras e nas incursões: cada andar se fechava por dentro com uma mó de pedra de quase uma tonelada, rolada num nicho ao lado da passagem. Derinkuyu foi achada em 1963, quando um morador derrubou a parede de casa e deu com um túnel.',
+      hint: 'Faça uma vila grande chegar até o planalto aberto.',
+      when: [{ kind: 'grupo', terrain: T.Village, min: 8 }, { kind: 'bordas', terrain: T.Grass, min: 2 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'cidade-subterranea', scale: 2.2, size: 0.1, where: 'prado' }, { kind: 'bichos', animal: 'donkey', n: 2, colors: ['#8a7a6a', '#6a5a4a'] }, { kind: 'som', sound: 'sinos' }],
+    },
+    {
       id: 'sao-basilio',
       name: 'Dia de São Basílio',
       note: 'Primeiro de janeiro: dia de São Basílio, bispo de Cesareia, e os sinos das igrejas escavadas tocam pelo vale.',

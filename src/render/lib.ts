@@ -2101,6 +2101,8 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
       return ni.sugarShackGeometry(PRIMS);
     case 'pombal':
       return cap.pombalGeometry(PRIMS);
+    case 'cidade-subterranea':
+      return cap.cidadeSubterraneaGeometry(PRIMS);
     case 'queijo':
       return ach.queijoGeometry(PRIMS);
     case 'menino-dique':
