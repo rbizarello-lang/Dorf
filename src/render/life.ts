@@ -165,8 +165,8 @@ interface Worker {
   phase: number;
 }
 
-/** Kits de quem fica parado no lugar: pastor, lavadeira, vendedor, pescador e o cão de quintal. */
-const IDLER_KEYS = ['folk:staff', 'folk:wash', 'folk:plain', 'folk:rod', 'yard:dog'] as const;
+/** Kits de quem fica parado no lugar: pastor, lavadeira, vendedor, pescador, o cão de quintal e, no arrozal, quem planta e a garça. */
+const IDLER_KEYS = ['folk:staff', 'folk:wash', 'folk:plain', 'folk:rod', 'yard:dog', 'folk:plant', 'wade:heron'] as const;
 type IdlerKey = (typeof IDLER_KEYS)[number];
 
 /** Gente parada no lugar (detalhes vivos, `Theme.details`): o pastor que olha o rebanho, a lavadeira na margem, o vendedor atrás da banca, o pescador de vara e o cão sentado à porta. */
@@ -174,7 +174,7 @@ interface Idler {
   /** Peça (chave) que pôs este item: refazer a peça troca os dela (`dropOwner`). */
   owner?: number;
   key: IdlerKey;
-  anim: 'watch' | 'scrub' | 'cast';
+  anim: 'watch' | 'scrub' | 'cast' | 'plant';
   base: THREE.Matrix4;
   color: THREE.Color;
   phase: number;
@@ -579,8 +579,11 @@ export class Life {
     this.workers.push({ key, anim, base: world.clone(), color: color.clone(), phase: Math.random() * 20, owner: this.owner });
   }
 
-  /** Pastor, vendedor e cão (`watch`: olham em volta), lavadeira (`scrub`: esfrega o pano na pedra) ou pescador (`cast`: a vara sobe e desce). */
-  addIdler(key: string, world: THREE.Matrix4, color: THREE.Color, anim: 'watch' | 'scrub' | 'cast') {
+  /**
+   * Pastor, vendedor, cão e garça (`watch`: olham em volta), lavadeira (`scrub`: esfrega o pano na pedra), pescador (`cast`: a vara
+   * sobe e desce) ou quem planta no arrozal (`plant`: o corpo desce até a água, finca a muda e sobe, um passo de cada vez).
+   */
+  addIdler(key: string, world: THREE.Matrix4, color: THREE.Color, anim: 'watch' | 'scrub' | 'cast' | 'plant') {
     if (!(IDLER_KEYS as readonly string[]).includes(key)) return;
     if (this.idlers.length >= IDLER_MAX || !this.pool(key)) return;
     this.idlers.push({ key: key as IdlerKey, anim, base: world.clone(), color: color.clone(), phase: Math.random() * 20, owner: this.owner });
@@ -1149,6 +1152,11 @@ export class Life {
         const cyc = (t + w.phase) % 11;
         const tug = cyc < 0.5 ? Math.sin(Math.PI * (cyc / 0.5)) * 0.2 : 0;
         m4.copy(w.base).multiply(m4b.makeRotationZ(Math.sin((t + w.phase) * 0.7) * 0.025 + tug));
+      } else if (w.anim === 'plant') {
+        // Finca uma muda a cada 1,6 s: o corpo desce (gira para a frente em torno do pé) e volta; a cada quatro, uma pausa de pé.
+        const cyc = (t + w.phase) % 8;
+        const a = cyc < 6.4 ? Math.max(0, Math.sin(Math.PI * 2 * (cyc / 1.6))) : 0;
+        m4.copy(w.base).multiply(m4b.makeRotationZ(-a * 0.16 + (cyc >= 6.4 ? 0.12 * Math.sin(Math.PI * ((cyc - 6.4) / 1.6)) : 0)));
       } else {
         // Seis esfregadas a 2,2 Hz (o corpo vai e volta sobre a pedra), depois 1,5 s torcendo o pano parada.
         const cyc = (t + w.phase) % (6 / 2.2 + 1.5);
@@ -1161,7 +1169,7 @@ export class Life {
     }
     for (const k of IDLER_KEYS) this.pools.get(k)?.commit(n[k]);
   }
-  private idlerCount: Record<IdlerKey, number> = { 'folk:staff': 0, 'folk:wash': 0, 'folk:plain': 0, 'folk:rod': 0, 'yard:dog': 0 };
+  private idlerCount: Record<IdlerKey, number> = { 'folk:staff': 0, 'folk:wash': 0, 'folk:plain': 0, 'folk:rod': 0, 'yard:dog': 0, 'folk:plant': 0, 'wade:heron': 0 };
 
   /** Posição do i-ésimo pastor ou lavadeira (`Idler`) do kit, ou null (capturas). */
   idlerPos(key: string, i: number): { x: number; z: number } | null {

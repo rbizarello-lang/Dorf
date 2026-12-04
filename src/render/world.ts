@@ -3714,7 +3714,7 @@ export class World {
       this.life.addSpinner(d.key, tmpM, d.anim === 'spin-x' ? 'x' : 'z', base?.x, base?.z);
     } else if (d.anim === 'wander') this.life.addAnimal(d.key, tmpM, d.color, d.when, d.key.startsWith('yard:') ? 0.4 : 1);
     else if (d.anim === 'chop' || d.anim === 'tend' || d.anim === 'carry') this.life.addWorker(d.key, tmpM, d.color, d.anim);
-    else if (d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast') this.life.addIdler(d.key, tmpM, d.color, d.anim);
+    else if (d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast' || d.anim === 'plant') this.life.addIdler(d.key, tmpM, d.color, d.anim);
     else if (d.anim === 'swim') this.life.addFish(tmpM, d.color, d.orbit ?? 0);
     else if (d.anim === 'bob') this.life.addBobber(tmpM, d.color);
     else return false;
@@ -3987,7 +3987,7 @@ export class World {
       // Quem anda (`Life`) não muda de estágio e não é refeito.
       for (const slot of rec.decos) if (slot) slot.pool.remove(slot.i);
       rec.decos = b.decos.map((d) => {
-        if (d.transient || this.isProp(d.key) || d.anim === 'spin-z' || d.anim === 'spin-x' || d.anim === 'wander' || d.anim === 'chop' || d.anim === 'tend' || d.anim === 'carry' || d.anim === 'swim' || d.anim === 'bob' || d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast') return null;
+        if (d.transient || this.isProp(d.key) || d.anim === 'spin-z' || d.anim === 'spin-x' || d.anim === 'wander' || d.anim === 'chop' || d.anim === 'tend' || d.anim === 'carry' || d.anim === 'swim' || d.anim === 'bob' || d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast' || d.anim === 'plant') return null;
         const pool = this.pool(this.isLod(d.key) && this.lodFlip++ % 2 ? `${d.key}~` : d.key, p.q, p.r);
         if (!pool) return null;
         decoMatrix(d, tmpM);

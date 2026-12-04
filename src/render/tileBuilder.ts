@@ -3,6 +3,7 @@ import { corner as corner0, edgeMid as edgeMid0, INR } from '../core/hex';
 import { hillFlat, hillHeight, hillRiser, type HillProfile } from '../core/hills';
 import { TIER_MAX } from '../core/settled';
 import { HillSurface } from './hillSurface';
+import * as rice from './kits/arrozal';
 import { villageAccess, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
 import type { DayPhase, EggAnimal, EggKit, EggWhere } from '../core/eggs';
@@ -195,7 +196,7 @@ export const FOOT_HALF = 0.58;
 const ASCENT_CLEAR = 0.025;
 const ASCENT_OFFSETS = [0, 0.12, -0.12, 0.24, -0.24];
 /** O que cresce do chão (capim, flores, plantas, árvores, tufos do tema): não nasce sobre a fundação. */
-const FOOT_PLANTS = /^(grass|flower|bush|reed|berry|crop:|tree:|ground:)|~$/;
+const FOOT_PLANTS = /^(grass|flower|bush|reed|berry|crop:|row:|tree:|ground:)|~$/;
 const FOOT_GRID = 16, FOOT_EDGE = 20, FOOT_MIN = 0.012, FOOT_MARGIN = 0.004, FOOT_SINK = 0.02;
 /** Altura em que veículos andam (maglev flutua sobre a via). */
 export const ROAD_Y = { rail: 0.03, dirt: 0.006, stone: 0.008, sand: 0.006, maglev: 0.075, dike: 0.054, stepstone: 0.007 } as const;
@@ -204,7 +205,7 @@ const DIKE_H = 0.05;
 
 /** spin: pás e rodas; wander: animais; chop/tend/carry: aldeões (golpe de machado, capina, vai e vem);
  * swim: peixe de cardume (gira em volta de um centro, com o raio em `orbit`); bob: barco ancorado. */
-type Anim = 'spin-z' | 'spin-x' | 'wander' | 'chop' | 'tend' | 'carry' | 'swim' | 'bob' | 'watch' | 'scrub' | 'cast';
+type Anim = 'spin-z' | 'spin-x' | 'wander' | 'chop' | 'tend' | 'carry' | 'swim' | 'bob' | 'watch' | 'scrub' | 'cast' | 'plant';
 
 export interface Deco {
   key: string;
@@ -817,6 +818,22 @@ let LAVOURA: Lavoura = 'campo';
 export function setLavoura(v: Lavoura) {
   LAVOURA = v;
 }
+/**
+ * Arrozal polido (dezembro de 2026, thread "Polir a plantação do Oriente"): nas curvas de nível a lâmina d'água sobe com o chão das
+ * Encostas (antes ficava por baixo dele e só aparecia junto da comporta), cobre o patamar inteiro até a taipa, que é de terra com
+ * capim e fecha a faixa também dos lados; o arroz verde fica mais cheio, o maduro mais denso e com o talhão colhido, e o chá vira
+ * sebe contínua. `?arrozal=base` volta ao desenho de antes, para capturas antes e depois com o mesmo build. Só aparência.
+ */
+let ARROZAL_BASE = false;
+export function setArrozalBase(on: boolean) {
+  ARROZAL_BASE = on;
+}
+/** Passo fixo do trecho de sebe (o chá): o trecho mede `TEA_ROW_LEN` e é esticado até o passo mais a sobra que o emenda ao próximo. */
+const TEA_ROW_STEP = 0.07, TEA_ROW_OVER = 1.55;
+/** Coluna d'água do arrozal: no miolo do patamar e na beira. A beira fica acima de 0,016, onde o material da água desenha a renda de espuma do raso: a lâmina do arrozal é calma, e a taipa já marca a borda. */
+const PADDY_DEEP = 0.032, PADDY_SHORE = 0.017;
+/** Taipa lateral do patamar alagado: largura da faixa (topo mais talude para dentro) a partir da borda da faixa. */
+const PADDY_RIM = 0.013;
 /** Afastamento das plantas nas células do campo (fileira e passo), contra a parcela de antes: o campo cobre a lavoura inteira,
  *  e sem o corte a peça de plantação ganhava ~20% de triângulos. As plantas crescem um pouco para o campo não ralear. */
 const CAMPO_SPREAD = 1.3, CAMPO_GROW = 1.12;
@@ -1382,6 +1399,29 @@ class PaddyBuf {
   pos: number[] = [];
   flow: number[] = [];
   bed: number[] = [];
+  /**
+   * Lâmina que acompanha o chão das Encostas (o patamar do arrozal em curva de nível): os MESMOS triângulos do piso, um pouco acima
+   * dele, guardados num `Buf` (o leito vai na cor e a coluna d'água no 1º peso) para o `drape` do piso valer igual. Como a divisão
+   * e o levantamento do `drape` dependem só de (x, z) e do chão, a lâmina sobe exatamente com o piso e nunca fica embaixo dele.
+   */
+  private lay = new Buf(true);
+  private settled = false;
+  layTri(a: V3, b: V3, c: V3, bed: THREE.Color, da: number, db: number, dc: number) {
+    this.lay.tri(a, b, c, bed, bed, bed, UP, [da, 0, 0, 0], [db, 0, 0, 0], [dc, 0, 0, 0]);
+  }
+  /** Passa a lâmina guardada para a malha da água, levantada pelo chão das Encostas quando há (`hill`). Uma vez só. */
+  settle(hill?: HillSurface | null, steepSkip?: (x: number, z: number) => boolean) {
+    if (this.settled) return;
+    this.settled = true;
+    if (!this.lay.pos.length) return;
+    if (hill) this.lay.drape(0, hill, steepSkip);
+    const P = this.lay.pos.f32(), C = this.lay.col.f32(), S = this.lay.spl.f32();
+    for (let v = 0; v < P.length / 3; v++) {
+      this.pos.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
+      this.flow.push(0, 0);
+      this.bed.push(C[v * 3], C[v * 3 + 1], C[v * 3 + 2], S[v * 4]);
+    }
+  }
   /** Leque de um polígono plano em `y`; `depth` é a coluna d'água que o material enxerga (a absorção e a espuma da beira dependem dela). */
   fan(poly: V2[], y: number, bed: THREE.Color, depth: number) {
     if (poly.length < 3) return;
@@ -1469,6 +1509,12 @@ interface ContourIn {
   earth: THREE.Color;
   bed: THREE.Color;
   spIn: Splat;
+  /**
+   * Arrozal polido (fora do `?arrozal=base`): a taipa tem topo de capim (`top`) e flanco de terra (`wall`); com `pad`, a lâmina
+   * cobre o patamar inteiro e sobe com ele (`PaddyBuf.layTri`), e a faixa ganha taipa também nas bordas que não são curva de nível.
+   * `stubble` faz da primeira faixa (a da frente) um talhão já colhido, nessa cor de restolho.
+   */
+  bund?: { top: THREE.Color; wall: THREE.Color; stubble?: THREE.Color };
 }
 
 /**
@@ -1504,10 +1550,15 @@ function contourTerraces(o: ContourIn) {
   b.push(hi + 1);
   const cuts = b.slice(1, -1);
   const BW = 0.014, SL = 0.006; // largura do topo da mureta e do talude de dentro
-  const earthTop = shade(o.earth, 1.28), earthWall = shade(o.earth, 0.95), earthFoot = shade(o.earth, 0.8);
+  const earthTop = o.bund ? o.bund.top : shade(o.earth, 1.28), earthWall = o.bund ? o.bund.wall : shade(o.earth, 0.95), earthFoot = o.bund ? shade(o.bund.wall, 0.8) : shade(o.earth, 0.8);
+  const lay = !!(o.bund && pad);
+  /** Faixa colhida (o talhão de restolho do arroz maduro): a primeira que existir. */
+  let harvested = -1;
   const ctr = (poly: V2[]): V2 => [poly.reduce((s, q) => s + q[0], 0) / poly.length, poly.reduce((s, q) => s + q[1], 0) / poly.length];
   const cs = ctr(sh);
-  const bands: { y: number; plant: V2[] }[] = [];
+  const bands: { y: number; plant: V2[]; j: number }[] = [];
+  /** Contorno de cada faixa no plano da peça e a altura do piso dela (`yAt`). */
+  const floors: { y: number; R: V2[] }[] = [];
   for (let j = 0; j < n; j++) {
     const y = h + 0.001 + j * tH;
     let q = sh;
@@ -1517,14 +1568,32 @@ function contourTerraces(o: ContourIn) {
     q = densifyCuts(q, cuts);
     const c = from(ctr(q));
     const R = q.map(from);
+    if (o.bund?.stubble && harvested < 0) harvested = j;
+    const tread = harvested === j ? o.bund!.stubble! : o.tread;
+    floors.push({ y, R });
+    // Lâmina sobre o patamar inteiro: os mesmos triângulos do piso, meia taipa acima (a taipa fica acima da água).
+    const wy = y + tLip * 0.5;
     for (let k = 0; k < R.length; k++) {
       const a = R[k], d = R[(k + 1) % R.length];
-      g.tri([c[0], y, c[1]], [a[0], y, a[1]], [d[0], y, d[1]], o.tread, o.tread, o.tread, UP, o.spIn);
+      g.tri([c[0], y, c[1]], [a[0], y, a[1]], [d[0], y, d[1]], tread, tread, tread, UP, o.spIn);
+      if (lay) pad!.layTri([c[0], wy, c[1]], [a[0], wy, a[1]], [d[0], wy, d[1]], o.bed, PADDY_DEEP, PADDY_SHORE, PADDY_SHORE);
       // Talude de terra em volta da faixa que sobe: do piso da parcela até o piso da faixa (nas arestas que não são curva de nível).
       const onCut = cuts.some((v) => Math.abs(q[k][1] - v) < 1e-7 && Math.abs(q[(k + 1) % q.length][1] - v) < 1e-7);
+      const mx = (a[0] + d[0]) / 2 - c[0], mz = (a[1] + d[1]) / 2 - c[1];
       if (j > 0 && !onCut) {
-        const mx = (a[0] + d[0]) / 2 - c[0], mz = (a[1] + d[1]) / 2 - c[1];
         g.quad([a[0], h, a[1]], [d[0], h, d[1]], [d[0], y, d[1]], [a[0], y, a[1]], earthFoot, earthFoot, earthWall, earthWall, [mx, 0, mz], SPLAT_WALL);
+      }
+      // Taipa dos lados (só no arrozal alagado): um dorso de terra com o capim na crista, que sobe um dedo acima do piso e desce
+      // para dentro da água, para a lâmina ficar represada também onde a faixa acaba sem curva de nível. Duas faces só (custo).
+      if (lay && !onCut) {
+        const into = (p: V2, f: number): V2 => {
+          const ex = c[0] - p[0], ez = c[1] - p[1], l = Math.hypot(ex, ez) || 1, t = Math.min(f, l * 0.4) / l;
+          return [p[0] + ex * t, p[1] + ez * t];
+        };
+        const a1 = into(a, PADDY_RIM * 0.4), d1 = into(d, PADDY_RIM * 0.4), a2 = into(a, PADDY_RIM), d2 = into(d, PADDY_RIM);
+        const yt = y + tLip;
+        g.quad([a[0], y, a[1]], [d[0], y, d[1]], [d1[0], yt, d1[1]], [a1[0], yt, a1[1]], earthFoot, earthFoot, earthTop, earthTop, [mx, 0.5, mz], SPLAT_WALL);
+        g.quad([a1[0], yt, a1[1]], [d1[0], yt, d1[1]], [d2[0], y, d2[1]], [a2[0], y, a2[1]], earthTop, earthTop, earthWall, earthWall, [-mx * 0.7, 0.7, -mz * 0.7], o.spIn);
       }
     }
     // Água: a parcela inteira encolhida 10%, afastada da mureta da frente e rente ao paredão de trás.
@@ -1534,8 +1603,8 @@ function contourTerraces(o: ContourIn) {
     if (wHi < Infinity) w = clipBand(w, wHi, false);
     if (w.length >= 3) {
       w = densifyCuts(w, [wLo, wHi]);
-      bands.push({ y, plant: w });
-      pad?.fan(w.map(from), y + tLip * 0.5, o.bed, 0.014);
+      bands.push({ y, plant: w, j });
+      if (!lay) pad?.fan(w.map(from), y + tLip * 0.5, o.bed, 0.014);
     }
   }
   // Muretas: no limite de cada faixa de cima, o paredão que sobe da faixa da frente, o topo da mureta e o talude para dentro da água.
@@ -1563,8 +1632,9 @@ function contourTerraces(o: ContourIn) {
      * Fileiras de plantas que seguem a curva, de `gap` em `gap` (afastadas `edge` da borda da água): chama
      * `fn(x, y, z, tangenteX, tangenteZ, distânciaÀBorda)` por planta.
      */
-    rows(gap: number, step: number, edge: number, rr: Rng, fn: (x: number, y: number, z: number, dx: number, dz: number, d: number) => void) {
+    rows(gap: number, step: number, edge: number, rr: Rng, fn: (x: number, y: number, z: number, dx: number, dz: number, d: number) => void, jit = 1) {
       for (const band of bands) {
+        if (band.j === harvested) continue;
         const poly = band.plant;
         const smin = Math.min(...poly.map((q) => q[1])), smax = Math.max(...poly.map((q) => q[1]));
         const nr = Math.max(1, Math.floor((smax - smin - 2 * edge) / gap) + 1);
@@ -1580,12 +1650,43 @@ function contourTerraces(o: ContourIn) {
             ub = Math.max(ub, u);
           }
           for (let u = ua + edge + step * 0.25 + (row % 2) * step * 0.5; u <= ub - edge; u += step) {
-            const uj = u + (rr() - 0.5) * step * 0.2, sj = sv + (rr() - 0.5) * gap * 0.2;
+            const uj = u + (rr() - 0.5) * step * 0.2 * jit, sj = sv + (rr() - 0.5) * gap * 0.2 * jit;
             const [x, z] = from([uj, sj]);
             const bd = amp * om * Math.cos(om * uj + ph);
             fn(x, band.y, z, tx + bd * nx, tz + bd * nz, polyEdgeDist(uj, sj, poly));
           }
         }
+      }
+    },
+    /** Altura do piso da faixa que contém (x, z) (a parcela, fora de todas). */
+    yAt(x: number, z: number) {
+      let y = h;
+      for (const f of floors) if (insidePoly(x, z, f.R)) y = Math.max(y, f.y);
+      return y;
+    },
+    /**
+     * O talhão colhido (`bund.stubble`): a linha do meio da faixa, em trechos de `len`, longe `edge` das pontas: chama
+     * `fn(x, y, z, tangenteX, tangenteZ)` no meio de cada trecho (onde fica o varal de secagem).
+     */
+    harvest(len: number, edge: number, fn: (x: number, y: number, z: number, dx: number, dz: number) => void) {
+      const band = bands.find((b) => b.j === harvested);
+      if (!band) return;
+      const poly = band.plant;
+      const sv = (Math.min(...poly.map((q) => q[1])) + Math.max(...poly.map((q) => q[1]))) / 2;
+      let ua = Infinity, ub = -Infinity;
+      for (let i = 0; i < poly.length; i++) {
+        const p = poly[i], q = poly[(i + 1) % poly.length];
+        if (p[1] > sv === q[1] > sv) continue;
+        const u = p[0] + ((q[0] - p[0]) * (sv - p[1])) / (q[1] - p[1]);
+        ua = Math.min(ua, u);
+        ub = Math.max(ub, u);
+      }
+      const m = Math.floor((ub - ua - 2 * edge) / len);
+      for (let k = 0; k < m; k++) {
+        const u = (ua + ub) / 2 + (k - (m - 1) / 2) * len;
+        const [x, z] = from([u, sv]);
+        const bd = amp * om * Math.cos(om * u + ph);
+        fn(x, band.y, z, tx + bd * nx, tz + bd * nz);
       }
     },
   };
@@ -1645,6 +1746,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const lavGround = (() => {
     if (LAVOURA !== 'campo') return null;
     const c = tulips ?? weighted(mulberry32((seed ^ LAV_SEED) >>> 0), fieldCrops.map((k) => [k, k.weight] as const));
+    // Arroz maduro em colheita (Theme.terraces.paddy.racks): o chão é lama de restolho, não a areia dourada da cor da cultura.
+    if (!ARROZAL_BASE && c.dry && theme.terraces?.paddy?.racks) return shade(tc(c.soil).clone().lerp(tc(c.colors[0]), 0.3).lerp(tc(theme.side), 0.3), 0.84);
     return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'bulb' || c.style === 'lavender' ? 0.15 : 0.5);
   })();
   const groundCols = edges.map((t) => {
@@ -2823,8 +2926,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // De longe a parcela precisa "ler" como a cultura: a terra puxa a cor da planta.
       const tintAmt = crop.style === 'rice' ? 0.2 : crop.style === 'tulip' || crop.style === 'bulb' || crop.style === 'lavender' ? 0.1 : 0.42;
       const sc0 = vary(rng, soil.clone().lerp(tc(crop.colors[0]), tintAmt), 0.08);
-      // Arrozal alagado: a água é a lâmina dos patamares, então o chão em volta é terra (e não a cor da água).
-      const sc = flooded ? paddyEarth(theme, crop) : sc0;
+      // Arrozal alagado: a água é a lâmina dos patamares, então o chão em volta é terra (e não a cor da água). Polido: a beira da
+      // parcela em volta dos patamares é capim pisado (como o topo das taipas), não um calçamento cinza.
+      const sc = flooded ? (ARROZAL_BASE ? paddyEarth(theme, crop) : shade(tc(theme.ground[T.Grass]).clone().lerp(tc(theme.side), 0.32), 0.97)) : sc0;
       // Sem parede lateral: o leque tem dois anéis, o interno na cor da terra e o externo
       // (bisel de ~0,04, altura 0) misturado ao chão, para a parcela se fundir ao prado.
       const gc = groundCols[i];
@@ -2887,12 +2991,25 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
       // Curvas de nível: o `rng` da peça gasta o mesmo de antes (o laço das plantas abaixo roda inteiro, sem emitir), e as
       // faixas, a água e as plantas novas saem de geradores derivados.
+      // Arrozal polido: taipa de terra com capim por cima; o leito sob a lâmina é lama escura (a água lê pelo céu que reflete, não
+      // pela cor do fundo); o arroz maduro com varal (`paddy.racks`) tem a faixa da frente colhida, em restolho.
+      const polish = !ARROZAL_BASE;
+      const paddyLife = polish ? theme.terraces?.paddy : undefined;
+      const mudBed = shade(tc(theme.side).clone().lerp(tc(crop.soil), 0.35), 0.62);
+      const bund = polish
+        ? {
+            top: shade(tc(theme.ground[T.Grass]).clone().lerp(tc(theme.side), 0.22), 1.02),
+            wall: shade(tc(theme.side).clone().lerp(tc(crop.soil), 0.25), 1.05),
+            stubble: crop.dry && paddyLife?.racks ? shade(tc(paddyLife.racks[1]).clone().lerp(tc(theme.side), 0.45), 0.92) : undefined,
+          }
+        : undefined;
       const rows = contour && terrCfg
         ? contourTerraces({
             g, pad: flooded ? pad : null, pts, cx, cz, h, tH, tLip, levels: terrCfg.levels,
             theta: mulberry32((seed ^ 0x7e44ace) >>> 0)() * Math.PI,
             rng: mulberry32((seed ^ 0x7e44ace) + i * 131 + k * 17),
-            tread: sc, earth: shade(tc(theme.side).clone().lerp(tc(theme.ground[T.Grass]), 0.4), 1.25), bed: flooded ? shade(tc(crop.soil), 0.85) : shade(sc, 0.6), spIn,
+            tread: polish && crop.dry ? shade(tc(theme.side).clone().lerp(tc(crop.soil), 0.5), 0.86) : sc, earth: shade(tc(theme.side).clone().lerp(tc(theme.ground[T.Grass]), 0.4), 1.25),
+            bed: flooded ? (polish ? mudBed : shade(tc(crop.soil), 0.85)) : shade(sc, 0.6), spIn, bund,
           })
         : null;
       const levelAt = (x: number, z: number) => {
@@ -2970,22 +3087,73 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (L.sparse !== undefined && fr() > L.sparse) continue;
           const s = s0 * (isLush ? 1.12 : 1) * (cell ? CAMPO_GROW : 1) * (0.45 + 0.55 * edgeT);
           if (isLush && !rowCol) c = c.lerp(LUSH, 0.22);
-          if (!rows) D(`crop:${crop.style}`, x, h + hTop + levelAt(x, z) * tH, z, yaw, s, c);
+          if (!rows) {
+            if (L.row && !ARROZAL_BASE) D(`row:${crop.style}`, x, h + hTop + levelAt(x, z) * tH, z, yaw, [(step * TEA_ROW_OVER) / rice.TEA_ROW_LEN, s, s], c);
+            else D(`crop:${crop.style}`, x, h + hTop + levelAt(x, z) * tH, z, yaw, s, c);
+          }
         }
       }
       if (rows) {
         const pr2 = mulberry32((seed ^ 0x9a7b1e) + i * 131 + k * 17);
         const hedge = crop.style === 'tea' || crop.style === 'vineyard' || crop.style === 'lavender';
-        // Arroz na água: mudas pequenas em fileiras abertas (a lâmina é o que a parcela mostra).
-        const rg = (flooded ? 0.058 : L.rowGap) * dens * spread, rs = (flooded ? 0.054 : L.step) * dens * spread;
+        const polished = !ARROZAL_BASE;
+        const row = polished && !!L.row;
+        // Arroz na água: mudas em fileiras abertas (a lâmina é o que a parcela mostra). Polido: fileiras mais juntas e touceiras
+        // maiores (o arrozal verde lia ralo), e o maduro bem denso (de longe, um tapete dourado e não terra com tufos).
+        const rg = row ? L.rowGap * dens * spread : polished && flooded ? 0.048 * dens * spread : polished && crop.dry ? 0.034 * dens * spread : (flooded ? 0.058 : L.rowGap) * dens * spread;
+        const rs = row ? TEA_ROW_STEP : polished && flooded ? 0.044 * dens * spread : polished && crop.dry ? 0.03 * dens * spread : (flooded ? 0.054 : L.step) * dens * spread;
+        const grow = polished && flooded ? 0.86 : polished && crop.dry ? 1.14 : flooded ? 0.72 : 1;
         rows.rows(rg, rs, flooded ? 0.012 : 0.01, pr2, (x, y, z, dx, dz, d) => {
           if (!free(x, z, 0) || (cell && clear(x, z) < 0.02)) return;
           const edgeT = smooth(0, 0.035, d);
           let c = vary(pr2, pr2() < 0.7 ? base : tc(pick(pr2, crop.colors)), 0.06);
           if (isLush) c = c.lerp(LUSH, 0.22);
-          const s = randRange(pr2, L.scale[0], L.scale[1]) * (flooded ? 0.72 : 1) * (isLush ? 1.12 : 1) * (0.6 + 0.4 * edgeT);
-          D(`crop:${crop.style}`, x, y, z, hedge ? yawTo(dx, dz) : pr2() * Math.PI * 2, s, c);
-        });
+          const s = randRange(pr2, L.scale[0], L.scale[1]) * grow * (isLush ? 1.12 : 1) * (0.6 + 0.4 * edgeT);
+          // Sebe: o trecho cobre o passo e a sobra (emenda com o próximo, também na curva), com a cor e a medida da parcela (um trecho
+          // diferente do vizinho lia como gomos soltos); só a altura e a largura afinam na ponta da fileira.
+          const hs = (isLush ? 1.12 : 1) * (0.55 + 0.45 * edgeT);
+          if (row) D(`row:${crop.style}`, x, y, z, yawTo(dx, dz), [(rs * TEA_ROW_OVER) / rice.TEA_ROW_LEN, hs, hs], isLush ? base.clone().lerp(LUSH, 0.22) : base);
+          else D(`crop:${crop.style}`, x, y, z, hedge ? yawTo(dx, dz) : pr2() * Math.PI * 2, s, c);
+        }, row ? 0 : 1);
+        // Vida no arrozal (Theme.terraces.paddy), por um gerador à parte: o talhão colhido do arroz maduro com o varal de secagem e
+        // quem colhe ao lado; na parcela alagada, quem planta curvado na lâmina e a garça parada nela.
+        if (paddyLife) {
+          const lr = mulberry32((seed ^ 0x9add1e) + i * 131 + k * 17);
+          if (crop.dry && paddyLife.racks) {
+            let first: V3 | null = null;
+            rows.harvest(0.26, 0.01, (x, y, z, dx, dz) => {
+              if (!free(x, z, 0.04) || (cell && clear(x, z) < 0.06)) return;
+              D('hazakake', x, y, z, yawTo(dx, dz), 1, WHITE);
+              reserved.push([x, z, 0.06]);
+              first ??= [x, y, z];
+            });
+            if (first && paddyLife.planter && lr() < paddyLife.planter + 0.3) {
+              const [x, y, z] = first as V3, side = lr() < 0.5 ? -1 : 1, ang = lr() * Math.PI * 2;
+              const px = x + Math.cos(ang) * 0.05, pz = z + Math.sin(ang) * 0.05 * side;
+              if (free(px, pz, 0.02)) D('folk:plant', px, y, pz, yawTo(x - px, z - pz), 1, shirt(11 + k), 'plant');
+            }
+          }
+          if (flooded) {
+            const poly = pts.map(([x, z]) => [cx + (x - cx) * 0.55, cz + (z - cz) * 0.55] as V2);
+            const spot = (): V2 | null => {
+              for (let tr = 0; tr < 8; tr++) {
+                const x = cx + (lr() - 0.5) * rad * 1.1, z = cz + (lr() - 0.5) * rad * 1.1;
+                if (insidePoly(x, z, poly) && free(x, z, 0.03) && (!cell || clear(x, z) > 0.06)) return [x, z];
+              }
+              return null;
+            };
+            const roll = lr(), heronRoll = lr(), turn = lr();
+            if (paddyLife.planter && roll < paddyLife.planter) {
+              const at = spot();
+              // Em pé na lâmina: a altura é a do patamar sob ele (o mais alto cujo contorno o contém, nas faixas da curva de nível).
+              if (at) D('folk:plant', at[0], rows.yAt(at[0], at[1]) + tLip * 0.4, at[1], lavDir + turn * Math.PI, 1, shirt(13 + k), 'plant');
+            }
+            if (paddyLife.heron && heronRoll < paddyLife.heron.chance) {
+              const at = spot();
+              if (at) D('wade:heron', at[0], rows.yAt(at[0], at[1]) + tLip * 0.3, at[1], lr() * Math.PI * 2, randRange(lr, 0.95, 1.1), vary(lr, tc(pick(lr, paddyLife.heron.colors)), 0.04), 'watch');
+            }
+          }
+        }
       }
       // Lago congelado: um pesqueiro (tenda, buraco, varal) perto do meio de algumas parcelas, por um gerador à parte.
       if (crop.style === 'icefield') {
@@ -5024,7 +5192,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const body = BODY[theme.houses[Number(o.key.slice(5))].body];
       return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body.w * o.sx * FOOT_HALF + DRAPE_RING, hd: body.d * o.sz * FOOT_HALF + DRAPE_RING };
     });
-    g.drape(groundEnd, hill, (x, z) => homes.some((h) => Math.abs((x - h.x) * h.cs - (z - h.z) * h.sn) <= h.hw && Math.abs((x - h.x) * h.sn + (z - h.z) * h.cs) <= h.hd));
+    const nearHome = (x: number, z: number) => homes.some((h) => Math.abs((x - h.x) * h.cs - (z - h.z) * h.sn) <= h.hw && Math.abs((x - h.x) * h.sn + (z - h.z) * h.cs) <= h.hd);
+    g.drape(groundEnd, hill, nearHome);
+    // A lâmina dos patamares alagados sobe pelo mesmo `drape` do piso (mesmos triângulos, mesmo levantamento).
+    pad?.settle(hill, nearHome);
     const pads = new Map<string, number>();
     const decalEnd = g.pos.length;
     const blocks: { x: number; z: number; cs: number; sn: number; hw: number; hd: number; floor: number }[] = [];
@@ -5267,6 +5438,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  // Sem Encostas a lâmina guardada do arrozal entra na água sem levantar.
+  pad?.settle();
   return {
     hill,
     pos: g.pos.f32(),

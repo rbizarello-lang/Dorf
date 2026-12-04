@@ -748,6 +748,13 @@ export interface Theme {
      * (reflexo do céu, brilho do sol, cáusticas), com o arroz saindo dela. Padrão: desligado.
      */
     flooded?: boolean;
+    /**
+     * Vida no arrozal em curvas de nível (só aparência, gerador à parte): `planter` é a chance de uma parcela alagada ganhar alguém
+     * plantando, curvado na lâmina (`folk:plant`); `heron` põe uma garça parada na água (`wade:heron`, que vira a cabeça devagar);
+     * `racks` ([madeira, palha]) faz das culturas `dry` uma colheita: um patamar já cortado, em restolho, com o varal de secagem
+     * (`hazakake`) e quem colhe ao lado. `?arrozal=base` desliga tudo isto (e o resto do polimento do arrozal).
+     */
+    paddy?: { planter?: number; heron?: { chance: number; colors: string[] }; racks?: [string, string] };
   };
   /**
    * Comporta entre arrozais (Terraços do Oriente): onde uma borda de plantação encaixa noutra de plantação e as duas casas estão

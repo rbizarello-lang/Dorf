@@ -142,7 +142,12 @@ export const oriental: Theme = {
   ],
   // Arrozais em curvas de nível do Sudeste Asiático: a parcela inteira vira 2 ou 3 patamares largos, com mureta fina de terra
   // na frente de cada um e uma lâmina d'água rasa que reflete o céu (o chá sobe os mesmos degraus, sem água).
-  terraces: { levels: 3, rise: 1.3, contour: true, flooded: true },
+  // Vida no arrozal: quem planta curvado na lâmina, a garça-branca parada nela e, no arroz maduro, o talhão colhido com o varal
+  // de bambu (hazakake) onde os feixes secam.
+  terraces: {
+    levels: 3, rise: 1.3, contour: true, flooded: true,
+    paddy: { planter: 0.4, heron: { chance: 0.3, colors: ['#f4f6f2', '#eef2ee'] }, racks: ['#8a6a48', '#d6b45a'] },
+  },
   // Onde dois arrozais se encontram em platôs diferentes, a taipa de cima abre uma comporta e a água desce ao de baixo.
   sluice: { colors: ['#5a4232', '#8a6a4a'] },
   grass: ['#93b080', '#a0c08e', '#86a874'],
