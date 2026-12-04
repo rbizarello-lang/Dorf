@@ -2597,6 +2597,9 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
     case 'matosinhos':
       P.push(...matosinhosParts(PRIMS, w.colors, win));
       break;
+    case 'porcelana':
+      P.push(...edo.porcelanaParts(PRIMS, w.colors, win));
+      break;
     case 'roundbarn':
       P.push(...ni.roundBarnParts(PRIMS, w.colors, win));
       break;
@@ -3276,7 +3279,7 @@ export class Lib {
       this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
     }
     if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'camara' || theme.center === 'joka') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
-    if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser') this.softKeys.add('wonder:body');
+    if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser' || theme.wonder?.core === 'porcelana') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
     set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'tower' ? kit(prov.towerMillParts(lw, lr, ld, theme.window, DOOR)) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);

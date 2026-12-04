@@ -144,6 +144,7 @@ type WonderCore =
   | 'elevator' // elevador espacial: cabo alto com anéis de luz
   | 'pylon' // pilone, obeliscos e avenida de esfinges
   | 'pagoda' // pagode octogonal de `stories` andares
+  | 'porcelana' // Torre de Porcelana de Nanquim: pagode octogonal de nove andares, de porcelana branca e beirais vidrados, esculpido
   | 'hall' // grande salão com cumeeiras de dragão
   | 'dome' // cúpula de gomos com lanterna e campanário
   | 'trestle' // ponte ferroviária de cavalete

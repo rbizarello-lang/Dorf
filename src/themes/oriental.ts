@@ -103,6 +103,7 @@ export const oriental: Theme = {
     ],
     center: 'pagoda', centerScale: undefined,
     eras: ['Mura', 'Vila de mercado', 'Cidade murada', 'Capital'],
+    wonder: { name: 'Grande Pagode', core: 'pagoda', colors: ['#9a4a34', '#3f4650', '#d9b45a'], stories: 9 },
   },
   // O pagode de cinco andares do templo domina a vila; em parte delas, o santuário xintoísta com o grande torii.
   landmark: 'gojunoto',
@@ -263,7 +264,8 @@ export const oriental: Theme = {
   folk: { skin: '#e3b890', hat: 'straw', hatColor: '#b8975a' },
   // Escala iwato (Edo), de som mais escuro; o timbre é a corda dedilhada do koto e do guzheng.
   music: { scale: [0, 1, 5, 7, 8], timbre: 'pluck' },
-  wonder: { name: 'Grande Pagode', core: 'pagoda', colors: ['#9a4a34', '#3f4650', '#d9b45a'], stories: 9 },
+  // Da China fica só a maravilha (D3): a Torre de Porcelana de Nanquim, o pagode Ming de nove andares.
+  wonder: { name: 'Torre de Porcelana', core: 'porcelana', colors: ['#f3f0e8', '#4f8a64', '#d9b45a'], stories: 9 },
   eras: ['Mura', 'Vila de mercado', 'Vila de posta', 'Cidade de castelo'],
   // Da aldeia de colmo à torre do castelo; o prédio da praça passa das casas.
   center: 'joka',

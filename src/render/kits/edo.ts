@@ -463,7 +463,7 @@ export function jokaCenterParts(P: Prims, era: number, c: EdoColors): { parts: S
     t.tiled(0.034, 0.034, FH, 0.022, 0, 0, fx, fz, 0.004);
     t.add(P.cone(0.007, 0.012, 6, fx, FH - 0.014, fz), c.gold, { glow: 0.3 });
     t.add(P.strut([fx - 0.02, 0, fz + 0.03], [fx - 0.012, FH - 0.03, fz + 0.024], 0.003), shade(c.wood, 1.2));
-    // Lanternas do caminho e o marco de légua (`ichirizuka`).
+    // Lanternas de pedra dos dois lados do portão.
     for (const s of [1, -1]) t.toro(gx + s * 0.06, 0, Z1 + 0.03, 1.2);
     flags.push([-0.15, 0, 0.11, 0.23]);
     return grown(1.18);
@@ -525,4 +525,105 @@ export function jokaCenterParts(P: Prims, era: number, c: EdoColors): { parts: S
   for (const s of [1, -1]) t.toro(-0.045 + s * 0.058, 0, 0.135, 1.2);
   flags.push([-0.17, 0, 0.14, 0.24], [0.185, 0, 0.14, 0.22]);
   return { parts, flags };
+}
+
+// ---------------------------------------------------------------- maravilha
+
+/** Anel de um octógono de apótema `a` (distância do eixo à face): as faces ficam viradas para os múltiplos de 45° (0 = +z). */
+const octo = (y: number, a: number): V3[] => {
+  const R = a / Math.cos(Math.PI / 8);
+  return Array.from({ length: 8 }, (_, k): V3 => {
+    const t = -(k + 0.5) * (Math.PI / 4);
+    return [R * Math.sin(t), y, R * Math.cos(t)];
+  });
+};
+/**
+ * Anel de beiral octogonal de 16 pontos: os oito cantos sobem `lift` (o beiral arrebitado da tradição chinesa) e o meio de
+ * cada face fica em `y`.
+ */
+const octEave = (y: number, a: number, lift: number): V3[] => {
+  const R = a / Math.cos(Math.PI / 8), out: V3[] = [];
+  for (let k = 0; k < 8; k++) {
+    const tc = -(k + 0.5) * (Math.PI / 4), tm = -(k + 1) * (Math.PI / 4);
+    out.push([R * Math.sin(tc), y + lift, R * Math.cos(tc)], [a * Math.sin(tm), y, a * Math.cos(tm)]);
+  }
+  return out;
+};
+/** Faixa octogonal entre os apótemas `aIn` e `aOut`, de `y0` a `y1` (parapeito, friso). */
+const octBand = (aOut: number, aIn: number, y0: number, y1: number) => {
+  const a = octo(y0, aOut), b = octo(y1, aOut), c = octo(y1, aIn), d = octo(y0, aIn);
+  return loft([a, b, c, d, a], [false, false]);
+};
+
+/**
+ * A maravilha `porcelana`: a Torre de Porcelana de Nanquim, o pagode do templo de Bao'en (dinastia Ming, 1412 a 1431), que os
+ * viajantes europeus contavam entre as maravilhas do mundo. Octogonal, de nove andares que estreitam para o alto, revestida de
+ * tijolo de porcelana branca, com os beirais de telha vidrada verde de cantos arrebitados, as portas em arco nas quatro faces
+ * principais, as lanternas penduradas nos cantos de cada beiral (acesas à noite) e, no alto, a agulha de ouro com os anéis.
+ * Sobre o pedestal de mármore de cintura (`xumizuo`), com a balaustrada e as quatro escadas. Cores: porcelana, vidrado,
+ * ouro. É o pagode chinês da decisão D3: o resto do tema é o Japão de Edo.
+ */
+export function porcelanaParts(P: Prims, [porcelain, glaze, gold]: C3, win: Col): SPart[] {
+  const parts: SPart[] = [];
+  const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => parts.push({ geo, color, ...extra });
+  const marble = '#e6e2d6', door = '#3a2a22', band = '#c9a646';
+  // Pedestal de cintura: base, cintura recuada e coroa, com a balaustrada e as escadas nas quatro faces principais.
+  const A = 0.3, PY = 0.07;
+  add(loft([octo(0, A), octo(0.022, A), octo(0.03, A - 0.022), octo(0.05, A - 0.022), octo(0.058, A + 0.004), octo(PY, A + 0.004)]), marble, { grad: [0.8, 1.04, 0, PY] });
+  add(octBand(A + 0.002, A - 0.004, PY, PY + 0.016), marble);
+  for (let k = 0; k < 8; k++) {
+    const t = -(k + 0.5) * (Math.PI / 4), R = (A - 0.001) / Math.cos(Math.PI / 8);
+    add(P.box(0.009, 0.024, 0.009, R * Math.sin(t), PY, R * Math.cos(t)), marble);
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    for (let s = 0; s < 4; s++) add(onFace(P.box(0.1, PY * (1 - s / 4), 0.022, 0, 0, 0.011), a, A + s * 0.02 - 0.004, 0), shade(marble, 0.94 + (s % 2) * 0.05));
+  }
+  // Nove andares: corpo octogonal de porcelana, friso amarelo vidrado sob o beiral e o beiral de telha verde.
+  const N = 9;
+  let y = PY;
+  for (let i = 0; i < N; i++) {
+    const a = 0.185 - i * 0.0102, H = i === 0 ? 0.112 : 0.082 - i * 0.0022, last = i === N - 1;
+    add(loft([octo(y, a * 1.012), octo(y + H, a)], [false, false]), porcelain, { grad: [0.86, 1.05, y, y + H] });
+    add(octBand(a + 0.005, a - 0.002, y + H - 0.014, y + H), band);
+    if (i === 0) add(octBand(a + 0.008, a - 0.002, y, y + 0.012), shade(marble, 0.92));
+    const fw = 2 * a * Math.tan(Math.PI / 8);
+    for (let k = 0; k < 8; k++) {
+      const f = (k * Math.PI) / 4;
+      // Cantos: a coluna de vidrado verde em cada aresta.
+      const R = a / Math.cos(Math.PI / 8), t = f + Math.PI / 8;
+      add(P.box(0.007, H - 0.014, 0.007, (R + 0.0005) * Math.sin(t), y, (R + 0.0005) * Math.cos(t)), shade(glaze, 0.9));
+      if (k % 2 === 0) {
+        // Porta em arco nas quatro faces principais, com a moldura de ouro.
+        const dw = Math.min(fw * 0.42, i === 0 ? 0.05 : 0.034), dh = i === 0 ? 0.06 : H * 0.48, dy = y + (i === 0 ? 0.012 : H * 0.12);
+        add(onFace(pane(dw + 0.008, dh + 0.004), f, a + 0.0008, dy - 0.002), band);
+        add(onFace(new THREE.CircleGeometry(dw / 2 + 0.004, 8, 0, Math.PI).translate(0, dh + 0.002, 0), f, a + 0.0008, dy - 0.002), band);
+        add(onFace(pane(dw, dh), f, a + 0.0016, dy), door);
+        add(onFace(new THREE.CircleGeometry(dw / 2, 8, 0, Math.PI).translate(0, dh, 0), f, a + 0.0016, dy), door);
+      } else {
+        // Janela acesa nas faces de esguelha.
+        const ww = Math.min(fw * 0.32, 0.022), wh = H * 0.32, wy = y + H * 0.28;
+        add(onFace(pane(ww + 0.006, wh + 0.006), f, a + 0.0008, wy - 0.003), band);
+        add(onFace(pane(ww, wh), f, a + 0.0016, wy), win, { glow: 1 });
+      }
+    }
+    y += H;
+    // Beiral: do lábio arrebitado sobe em curva côncava até o corpo do andar de cima.
+    const e = 0.07 - i * 0.0018, lift = 0.016 - i * 0.0006, rise = last ? 0.07 : 0.032;
+    const top = last ? 0.018 : 0.185 - (i + 1) * 0.0102 - 0.004;
+    add(loft([octEave(y - 0.006, a + e - 0.004, lift), octEave(y, a + e, lift), octEave(y + rise * 0.32, (a + e + top) / 2, lift * 0.25), octEave(y + rise, top, 0)], [true, !last]), glaze, { grad: [0.82, 1.12, y - 0.006, y + rise], soft: 38 });
+    // Lanternas penduradas nos oito cantos do beiral.
+    const Rl = (a + e - 0.006) / Math.cos(Math.PI / 8);
+    for (let k = 0; k < 8; k++) {
+      const t = -(k + 0.5) * (Math.PI / 4);
+      add(P.oct(0.0065).scale(1, 1.4, 1).translate(Rl * Math.sin(t), y + lift - 0.016, Rl * Math.cos(t)), win, { glow: 1 });
+    }
+    y += last ? rise : rise * 0.55;
+  }
+  // Agulha de ouro: a base de lótus, a tigela, os nove anéis e a joia do alto.
+  const prof: [number, number][] = [[0.026, y - 0.004], [0.026, y + 0.006], [0.016, y + 0.012], [0.02, y + 0.024], [0.007, y + 0.032]];
+  for (let k = 0; k < 9; k++) prof.push([0.0155 - k * 0.0011, y + 0.04 + k * 0.012], [0.006, y + 0.046 + k * 0.012]);
+  prof.push([0.011, y + 0.152], [0.004, y + 0.17], [0.009, y + 0.18], [0, y + 0.198]);
+  add(lathe(prof, 8, 0, 0), gold, { soft: 30, glow: 0.25, grad: [0.86, 1.12, y, y + 0.2] });
+  return parts;
 }
