@@ -11,13 +11,13 @@ const EASE = 0.9;
 /** Folga entre a câmera e a encosta: o maciço em que a câmera entraria baixa até ficar este tanto abaixo dela. */
 const CAM_CLEAR = 1.4;
 
-/** O molde de `core/massif.ts` como geometria (triângulos soltos, normal por face). */
+/** O molde de `core/massif.ts` como geometria (triângulos soltos, com a normal suave do campo; o material junta a da faceta). */
 function massifGeometry(form: MassifForm, kind: number, cells: number): THREE.BufferGeometry {
-  const { pos, col } = massifMould(form, kind, cells);
+  const { pos, col, nrm } = massifMould(form, kind, cells);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
+  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   return g;
 }
 
