@@ -229,6 +229,8 @@ export type CropStyle =
   | 'lavender' // lavanda em fileiras de tufos
   | 'sunflower' // girassol
   | 'vineyard' // vinha em espaldeira
+  | 'gobelet' // vinha em taça: cepa baixa sem estaca nem arame, em grade (Provença, Capadócia)
+  | 'cassava' // mandioca: hastes finas com estrelas de folhas palmadas (a roça mineira)
   | 'sugarcane' // cana-de-açúcar alta
   | 'papyrus' // papiro
   | 'tea' // chá em sebes arredondadas
@@ -534,12 +536,13 @@ export interface Theme {
   /** Cor do chão de cada terreno (índice = T). */
   ground: [string, string, string, string, string, string];
   /**
-   * A vegetação de antes do estudo da vegetação (docs/propostas/vegetacao/): os campos que a onda mudou, como eram.
+   * A vegetação de antes do estudo da vegetação (docs/propostas/vegetacao/): os campos que a onda mudou, como eram (a mata, o
+   * capim, as flores e, onde as decisões D3 e D4 mexeram, a lavoura).
    * `?vegetacao=base` os devolve ao tema, para capturas antes e depois com o mesmo build. Do relevo só vale `slopeTrees`
    * (as árvores que sobem a encosta), posto por cima do `relief` de agora: uma cópia da linha inteira desfaria, na chave, o que
    * outra frente mudasse no relevo depois.
    */
-  floraBefore?: Partial<Pick<Theme, 'forest' | 'treesPerSector' | 'forestRows' | 'grass' | 'bush' | 'flowers' | 'berry'>> & { slopeTrees?: TreeGeo[] };
+  floraBefore?: Partial<Pick<Theme, 'forest' | 'treesPerSector' | 'forestRows' | 'grass' | 'bush' | 'flowers' | 'berry' | 'crops' | 'terraces'>> & { slopeTrees?: TreeGeo[] };
   /** O `ground` de antes da onda 2 do visual (vila como foco de valor): `?chao=base` o devolve, para capturas antes e depois. */
   groundBefore?: [string, string, string, string, string, string];
   side: string;
@@ -563,8 +566,10 @@ export interface Theme {
    * Espécies da mata, sorteadas pelo peso. `near: 'agua'` é a espécie de beira d'água: pesa bem mais na peça que tem rio ou
    * lago e quase some na peça seca (o salgueiro das valas, o buriti da vereda). `'via'`, `'vila'` e `'campo'` fazem o mesmo com a
    * peça que tem estrada ou trilho, vila ou plantação (o plátano da aldeia, o cipreste de quebra-vento da lavoura).
+   * `alt` são as faixas de altitude (onda 4): o peso da espécie multiplicado por `alt[n]` na casa de nível `n` (0 a 2, os platôs de
+   * `relief.levels`): a faia embaixo, o abeto no meio e o cembro no alto. A peça sem nível (pilha, galeria) usa o peso de sempre.
    */
-  forest: { geo: TreeGeo; weight: number; colors: string[]; near?: 'agua' | 'via' | 'vila' | 'campo' }[];
+  forest: { geo: TreeGeo; weight: number; colors: string[]; near?: 'agua' | 'via' | 'vila' | 'campo'; alt?: [number, number, number] }[];
   /**
    * Densidade da mata por bioma (onda 4 do estudo): multiplica o número de árvores de cada setor de mata na peça seca (`dry`) e
    * na peça com rio ou lago (`wet`, padrão 1). O cerrado é ralo e a mata ciliar, fechada. Omitir = 1 nas duas.
@@ -578,6 +583,14 @@ export interface Theme {
   hedgerows?: { geo: TreeGeo; colors: string[]; along: 'agua' | 'via'; chance: number; gap?: number; scale?: number; both?: boolean }[];
   /** A árvore da praça (onda 4 do estudo): uma árvore grande ao lado do poço, na peça de vila com pracinha (a tília, o plátano, o olmo). */
   squareTree?: { geo: TreeGeo; colors: string[]; scale?: number };
+  /**
+   * Pomar em grade (onda 4 do estudo): com chance `chance` por peça, um setor de prado ao lado da vila ou da lavoura da mesma peça
+   * vira pomar, árvores baixas de `geo` (`scale`, padrão 0,62) em fileiras retas a cada `pitch` (padrão 0,18), viradas para a borda do
+   * setor. O passo é maior que a copa: com as copas coladas o pomar lia como um capão de mata. A macieira holandesa, alpina e da Nova
+   * Inglaterra, a laranjeira mineira, o olival provençal, o damasqueiro da Capadócia, o tamareiral do Nilo. Gerador à parte, depois
+   * das fileiras e da árvore da praça: o resto da peça não muda.
+   */
+  orchard?: { geo: TreeGeo; colors: string[]; chance: number; pitch?: number; scale?: number };
   trunk: string;
   treesPerSector: [number, number];
   /**

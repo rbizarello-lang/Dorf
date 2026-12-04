@@ -185,8 +185,8 @@ world.reliefSoft = params.get('relevo') !== 'base';
   if (t === '0' || t === '1' || t === '2' || t === '3') world.tierForce = Number(t);
 }
 // Campos que as ondas 3 e 4 do estudo da vegetação acrescentaram aos temas: a chave de volta os tira.
-const FLORA_OFF = { undergrowth: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined } satisfies Partial<Theme>;
-// `?vegetacao=base` (ou `#vegetacao=base`): a mata, o capim e as flores de antes do estudo da vegetação (`Theme.floraBefore`,
+const FLORA_OFF = { undergrowth: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined, orchard: undefined } satisfies Partial<Theme>;
+// `?vegetacao=base` (ou `#vegetacao=base`): a mata, o capim, as flores e a lavoura de antes do estudo da vegetação (`Theme.floraBefore`,
 // docs/propostas/vegetacao/), para capturas antes e depois com o mesmo build.
 if (params.get('vegetacao') === 'base') {
   for (const th of THEMES) {

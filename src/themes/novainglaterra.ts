@@ -90,6 +90,8 @@ export const novainglaterra: Theme = {
   // Arrumação (onda 4 do estudo da vegetação): os bordos na beira da estrada e o olmo do largo da vila.
   hedgerows: [{ geo: 'sugarmaple', colors: ['#e08a2a', '#d9741e', '#c8521f'], along: 'via', chance: 0.45, gap: 0.22 }],
   squareTree: { geo: 'elm', colors: ['#e0b02b', '#d9a02b'], scale: 2.1 },
+  // Pomar de macieiras da fazenda, já amarelando no outono, com as maçãs à vista.
+  orchard: { geo: 'apple', colors: ['#9aae52', '#a8a84a', '#8aa24a'], chance: 0.35, pitch: 0.19, scale: 0.6 },
   rock: '#8c8a82',
   // Detalhes vivos: lenha sob telhado, bebedouro de pedra, medas de feno e varal nos quintais; o lavrador e o espantalho; as vacas com o pastor; a lavadeira no riacho.
   details: {
@@ -196,6 +198,16 @@ export const novainglaterra: Theme = {
       when: [{ kind: 'data' }],
       holidays: [{ month: 10, day: 1, until: { month: 10, day: 7 } }],
       effect: [{ kind: 'evento', event: 'procissao' }, { kind: 'ceu', tint: '#ffb060', strength: 0.18, seconds: 0 }, { kind: 'som', sound: 'sinos' }],
+    },
+    {
+      // Segredo causado (onda 4 do estudo de vegetação, kits/ancias.ts): a mata que cresce ganha no coração o Charter Oak de Hartford, de galhos largos e horizontais, com o oco e o muro de pedra.
+      id: 'charter-oak',
+      name: 'O Charter Oak',
+      note: 'A mata chegou à beira do vale: no coração dela um carvalho-branco enorme abre os galhos largos sobre o muro, como o Charter Oak de Hartford.',
+      lore: 'Segundo a tradição, em 1687 a carta colonial de Connecticut foi escondida no oco de um carvalho-branco em Hartford, quando o governador Andros veio tomá-la; o Charter Oak virou símbolo da liberdade da colônia. Caiu numa tempestade em 21 de agosto de 1856, e a madeira virou cadeiras, molduras e lembranças.',
+      when: [{ kind: 'grupo', terrain: T.Forest, min: 11 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'carvalho-ancia', scale: 1.8, size: 0.07, where: 'floresta', color: '#628f3c' }, { kind: 'ceu', tint: '#e2edb4', strength: 0.3, seconds: 12 }, { kind: 'som', sound: 'brilho' }],
     },
   ],
 };

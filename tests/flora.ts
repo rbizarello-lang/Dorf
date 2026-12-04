@@ -70,6 +70,11 @@ for (const theme of THEMES) {
     }
   }
   for (const f of theme.forest) for (const c of f.colors) ok(/^#[0-9a-f]{6}$/i.test(c), `${theme.id}: cor de copa inválida "${c}"`);
+  // As árvores de fora da mata (fileira, praça e pomar) também precisam do lote: sem a geometria registrada, a árvore some em silêncio.
+  for (const f of [...(theme.hedgerows ?? []), ...(theme.squareTree ? [theme.squareTree] : []), ...(theme.orchard ? [theme.orchard] : [])]) {
+    ok(!!lib.geo(`tree:${f.geo}`) && !!lib.farGeo(`tree:${f.geo}`), `${theme.id}: tree:${f.geo}, fora da mata, sem geometria de perto ou de longe`);
+    for (const c of f.colors) ok(/^#[0-9a-f]{6}$/i.test(c), `${theme.id}: cor de copa inválida "${c}" em tree:${f.geo}`);
+  }
   // As árvores que sobem a encosta (`relief.slopeTrees`) são da mata do tema, e as de antes (`floraBefore.slopeTrees`) da mata de
   // antes: uma espécie fora da lista da mata é ignorada em silêncio, e a encosta ficaria com a mata inteira ou com uma espécie só.
   const forestNow = new Set(theme.forest.map((f) => f.geo)), forestWas = new Set((theme.floraBefore?.forest ?? theme.forest).map((f) => f.geo));

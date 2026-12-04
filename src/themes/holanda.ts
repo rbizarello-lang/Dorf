@@ -130,6 +130,8 @@ export const holanda: Theme = {
   // Arrumação (onda 4 do estudo da vegetação): o salgueiro-de-cabeça em fila na beira da vala e a tília da praça.
   hedgerows: [{ geo: 'pollard', colors: ['#7fa85a', '#8ab562', '#6f9a50'], along: 'agua', chance: 0.7, gap: 0.17 }],
   squareTree: { geo: 'round', colors: ['#5f9a4a', '#6aa552'], scale: 1.9 },
+  // Pomar da Betuwe: macieiras baixas em grade no prado ao lado da vila e da lavoura.
+  orchard: { geo: 'apple', colors: ['#6f9e48', '#7aa84e', '#679244'], chance: 0.3, pitch: 0.19, scale: 0.6 },
   // O inverno da Pequena Era do Gelo: a neve fica, e as copas de folha caduca viram galharia parda (sem verde sob a neve).
   seasonLook: {
     3: { leaf: { color: '#6e5c4a', amount: 0.72, share: 0.85 }, ground: { color: '#a8a27a', amount: 0.3 } },
@@ -257,6 +259,16 @@ export const holanda: Theme = {
       when: [{ kind: 'data' }],
       holidays: [{ month: 4, day: 27 }],
       effect: [{ kind: 'ceu', tint: '#ff8a2a', strength: 0.3, seconds: 0 }, { kind: 'som', sound: 'sinos' }],
+    },
+    {
+      // Segredo causado (onda 4 do estudo de vegetação, kits/ancias.ts): a mata que cresce ganha no coração a tília da vila, oca e de copa podada, com o banco em volta.
+      id: 'tilia-da-vila',
+      name: 'A tília da vila',
+      note: 'A mata de dez peças fechou o bosque: no coração dele uma tília velha e oca abre a copa podada sobre o banco onde os vizinhos se sentam.',
+      lore: 'Em muitas aldeias do norte da Europa a tília (dorpslinde, em holandês) era plantada no meio do povoado, junto da igreja ou do largo: à sombra dela os vizinhos se reuniam, se resolviam as questões da aldeia e se dançava nas festas. Os galhos eram podados e escorados para a copa ficar larga e baixa, e as mais velhas engrossavam e ficavam ocas, com um banco redondo em volta.',
+      when: [{ kind: 'grupo', terrain: T.Forest, min: 10 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'tilia-ancia', scale: 2, size: 0.07, where: 'floresta', color: '#86b552' }, { kind: 'ceu', tint: '#e9efb8', strength: 0.3, seconds: 12 }, { kind: 'som', sound: 'brilho' }],
     },
   ],
   ruleNote: 'Campos de tulipas: cada borda de tulipas encaixada vale 3 pontos a mais.',

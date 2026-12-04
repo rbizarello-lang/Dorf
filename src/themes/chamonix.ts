@@ -1,3 +1,4 @@
+import { T } from '../core/tiles';
 import type { HouseKind, Theme } from './types';
 
 // O fundo do vale fica verde no verão. A neve pertence aos cumes, acima da faixa de abetos.
@@ -51,10 +52,11 @@ export const chamonix: Theme = {
   forest: [
     // Andares dos Alpes (estudo da vegetação): o lariço claro e ralo, a única conífera que perde as agulhas; o abeto-vermelho
     // escuro; o pinheiro-cembro no limite das árvores; e o bordo de copa cheia junto dos chalés, no lugar da bétula.
-    { geo: 'larch', weight: 0.38, colors: ['#7fa052', '#8cab5a', '#739848'] },
-    { geo: 'spire', weight: 0.3, colors: ['#254e37', '#315c40', '#3c6342'] },
-    { geo: 'arolla', weight: 0.16, colors: ['#2c5044', '#345c4c', '#28483e'] },
-    { geo: 'round', weight: 0.16, colors: ['#5f8f4a', '#6f9c52', '#55843f'] },
+    // Faixas de altitude pelo platô (`alt`, onda 4): o bordo embaixo, junto dos chalés; o abeto no meio; o cembro no alto.
+    { geo: 'larch', weight: 0.38, colors: ['#7fa052', '#8cab5a', '#739848'], alt: [0.8, 1.2, 1.1] },
+    { geo: 'spire', weight: 0.3, colors: ['#254e37', '#315c40', '#3c6342'], alt: [1.1, 1.3, 0.45] },
+    { geo: 'arolla', weight: 0.16, colors: ['#2c5044', '#345c4c', '#28483e'], alt: [0.25, 0.8, 2.6] },
+    { geo: 'round', weight: 0.16, colors: ['#5f8f4a', '#6f9c52', '#55843f'], alt: [2, 0.6, 0.12] },
   ],
   // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
   floraBefore: {
@@ -117,6 +119,8 @@ export const chamonix: Theme = {
   undergrowth: { bush: 'bloom', bushAccent: '#d8527a', flower: 'carpet' },
   // Arrumação (onda 4 do estudo da vegetação): a tília da praça da aldeia.
   squareTree: { geo: 'round', colors: ['#5f8f4a', '#6c9a52'], scale: 1.9 },
+  // Pomar de macieiras altas junto à aldeia (Obstgarten), com o capim do pasto por baixo.
+  orchard: { geo: 'apple', colors: ['#6f9a4a', '#7ca552', '#668f44'], chance: 0.25, pitch: 0.21, scale: 0.68 },
   // Prado de feno florido: leontodo e botão-de-ouro, margarida, alpenrose e o azul da genciana.
   flowers: ['#f6ebc4', '#eac267', '#d8527a', '#3f5fc4', '#9a8aaa'],
   rock: '#81898a',
@@ -207,6 +211,16 @@ export const chamonix: Theme = {
       // O marco e a subida valem para todo encontro de vila com o pé de uma serra (`ascent`); o ovo só dá o aviso e o som, na primeira vez.
       when: [{ kind: 'cena', scene: 'cordada' }],
       effect: [{ kind: 'som', sound: 'sinos' }],
+    },
+    {
+      // Segredo causado (onda 4 do estudo de vegetação, kits/ancias.ts): a mata que cresce ganha no coração o lariço milenar, de casca fendida e copa rala e alta, com o muro do pasto.
+      id: 'larico-milenar',
+      name: 'O lariço milenar',
+      note: 'O bosque fechou: no coração dele um lariço milenar, de casca fendida, estende os galhos caídos sobre o muro do pasto.',
+      lore: 'O lariço (Larix decidua) é a conífera dos Alpes que troca as agulhas no outono, e os velhos passam de oitocentos anos: a casca grossa e fendida o protege do fogo e do frio. Os Urlärchen perto da capela de Santa Gertrudes, no Val d’Ultimo, no Sul do Tirol, são tidos como os mais velhos dos Alpes. Nas pastagens de altitude, os lariços grandes eram deixados em pé para a sombra do gado.',
+      when: [{ kind: 'grupo', terrain: T.Forest, min: 10 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'larico-ancia', scale: 1.5, size: 0.07, where: 'floresta', color: '#a9b246' }, { kind: 'ceu', tint: '#e6efc4', strength: 0.3, seconds: 12 }, { kind: 'som', sound: 'brilho' }],
     },
   ],
   synergy: { lumber: 'Serraria do vale', mill: 'Celeiro de feno', pasture: 'Pasto de verão', apiary: 'Colmeias do prado' },

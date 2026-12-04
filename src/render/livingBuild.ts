@@ -81,7 +81,7 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
     } else if (field && k.startsWith('crop:') && edges[sectorAt(d.x, d.z)] === T.Field) {
       d.sy *= 1 + GROW.cropH * field;
       // O campo em faixas (tulipa, lavanda) amadurece na mesma fileira: duplicar desloca as flores para fora dos sulcos.
-      if (tile.tulipStage === undefined && crop++ % 8 < field) add.push(copy(d, { x: d.x * 0.985, z: d.z * 0.985, sx: d.sx * 0.8, sz: d.sz * 0.8, ry: d.ry + 0.1 }));
+      if ((tile.tulipStage === undefined || tile.tulipStage < 0) && crop++ % 8 < field) add.push(copy(d, { x: d.x * 0.985, z: d.z * 0.985, sx: d.sx * 0.8, sz: d.sz * 0.8, ry: d.ry + 0.1 }));
     } else if (grass && k === 'flower' && edges[sectorAt(d.x, d.z)] === T.Grass && flower++ % 3 < grass) {
       add.push(copy(d, { x: d.x + 0.012, z: d.z - 0.01, sx: d.sx * 0.9, sz: d.sz * 0.9 }));
     }
