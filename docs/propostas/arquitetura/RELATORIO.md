@@ -119,7 +119,7 @@ No lugar da ponte de cavalete de madeira (`trestle`), o viaduto da Ferrovia Rét
 
 ## Alpes, passo 2 (04/12/2026): uma casa de cada região
 
-Feito pela opção recomendada da proposta (A, o mosaico), sem esperar a resposta: o cartão continua aberto e, se o Roger escolher outra, as casas mudam por dado (ver o fim da seção).
+Feito pela opção A da proposta, o mosaico, que o Roger escolheu no cartão em 04/12/2026.
 
 - **Casa engadina** (`trimStyle: 'esgrafito'`, 20% das casas): o bloco largo de cal da Engadina, de dois andares, com o esgrafito riscado em cinza: cunhais de blocos alternados nos quatro cantos, filete sob o beiral, friso de losangos no pé da empena, molduras nas janelas, o portão em arco por onde entrava o carro de feno e o balcão fechado (Erker) no andar de cima. Tudo em planos sobre a parede, menos o balcão.
 - **Casa de pedra** (`trimStyle: 'pedra'`, 18%): o rústico do Vale de Aosta, do Ticino e da Valtellina, de pedra aparente, com pedras mais escuras e blocos claros de granito marcados na parede, verga de granito sobre a porta e o balcão de madeira aberto, com as réstias de milho a secar na trave. Sem cal e sem gerânios: é o que a separa do chalé. Na terceira era vira sobrado (é a casa que sobe).
@@ -136,6 +136,4 @@ Feito pela opção recomendada da proposta (A, o mosaico), sem esperar a respost
 
 **Limite visto nas capturas:** na sombra, a cal da casa engadina puxa para um cinza esverdeado (a luz do céu e a rebatida do prado do tema); ao sol lê como branco-creme. Não mexi na luz do tema.
 
-**Se o Roger escolher outra opção:** a B (um vale suíço) tira as duas casas novas da lista `houses` e fica só com os chalés; a C (regiões pelas eras) usa as mesmas três casas, repartidas pelas eras em vez de lado a lado, o que pede trabalho novo em `progress.ts`. Nos dois casos o telhado de lajes e os dois acabamentos continuam servindo.
-
-**O que ainda falta nos Alpes:** a resposta do Roger no cartão das regiões. Visto de passagem e não mexido: o cervo (`deer`, de vários temas) tem a cabeça solta do corpo na galeria.
+**O que ainda falta nos Alpes:** nada da proposta; o tema espera a revisão do Roger no PR. Visto de passagem e não mexido: o cervo (`deer`, de vários temas) tem a cabeça solta do corpo na galeria.
