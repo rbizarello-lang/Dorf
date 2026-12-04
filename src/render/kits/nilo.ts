@@ -208,7 +208,7 @@ export function temploCenterParts(P: Prims, era: number, c: NiloColors): { parts
     for (const [x, z] of [[-0.07, 0.07], [-0.085, 0.05], [-0.06, 0.045]]) t.add(lathe([[0.005, 0], [0.011, 0.012], [0.008, 0.028], [0.0045, 0.033]], 6, x, z), '#b8683c', { soft: 60 });
     // Duas cabanas redondas de barro ao lado, as casas de quem cuida do santuário.
     for (const s of [1, -1]) t.add(lathe([[0.034, 0], [0.036, 0.03], [0.026, 0.052], [0.008, 0.064]], 8, s * 0.2, -0.02 + s * 0.03), c.mud, { soft: 60, grad: [0.84, 1.08, 0, 0.064] });
-    for (const s of [1, -1]) t.add(P.box(0.018, 0.03, 0.004, s * 0.2 - s * 0.035, 0, -0.02 + s * 0.03).rotateY(0), DARK);
+    for (const s of [1, -1]) t.add(P.box(0.018, 0.03, 0.004, s * 0.2 - s * 0.035, 0, -0.02 + s * 0.03), DARK);
     return { parts, flags };
   }
   if (era === 1) {
@@ -259,7 +259,7 @@ export function temploCenterParts(P: Prims, era: number, c: NiloColors): { parts
   t.sun(0, TY + PH + 0.011, PZ + 0.0122, 0.0045);
   t.obelisk(0.115, T1 - 0.03, 0.19, 0.0095, TY);
   for (const s of [1, -1]) flags.push([s * 0.06, 0, T1 + 0.03, 0.22]);
-  // Muro baixo de tijolo caiado dos lados do terraço e duas tamareiras de vaso? Não: só os jarros de oferenda na rampa.
+  // Jarros de oferenda ao pé da rampa.
   for (const s of [1, -1]) t.add(lathe([[0.006, 0], [0.012, 0.014], [0.009, 0.034], [0.005, 0.04]], 6, s * 0.05, T1 + 0.085), '#b8683c', { soft: 60 });
   return { parts, flags };
 }
