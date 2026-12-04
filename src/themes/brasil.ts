@@ -12,6 +12,11 @@ import type { HouseKind, Theme } from './types';
 // araras no céu; o carro de boi e a tropa de mulas andam pelo caminho de pedra ("Estrada Real" é o nome de um modo de
 // jogo, por isso nenhum elemento do tema usa esse nome); serras de rocha vermelha com mata no topo; o entorno é a chapada de capim.
 
+/** Cal das paredes: brancos quentes. */
+const CAL = ['#fbf7ee', '#f7f2e6', '#fffaf0', '#f4eedd', '#f9f4e8', '#f6f0e0', '#fbf7ee'];
+/** Telha de barro, sempre vermelha. */
+const TELHA = ['#b5542f', '#c4623a', '#a44a2c', '#8a4a32', '#d07a48', '#b86a44'];
+
 /** As casas de antes do estudo da arquitetura (`?arquitetura=base`, docs/propostas/arquitetura/). */
 const HOUSES_BEFORE: HouseKind[] = [
     // Sobrado caiado de esquadria azul-colonial (Ouro Preto, Tiradentes): dois andares mais largos que altos, com sacada de ferro.
@@ -59,34 +64,68 @@ export const brasil: Theme = {
   vehicle: 'oxcart',
   vehicleColors: ['#7a5238', '#d9c08a'],
   forest: [
-    // Cerrado: árvores tortas (oliveira lê como pequi e lixeira) e ipês de quatro cores.
-    { geo: 'olive', weight: 0.24, colors: ['#7a9a4a', '#869f55', '#6a8a40'] },
-    { geo: 'blossom', weight: 0.14, colors: ['#f2c12e', '#f5cf3a', '#e8b21e'] },
-    { geo: 'blossom', weight: 0.09, colors: ['#e96fae', '#d85c9e', '#f18cc0'] },
-    { geo: 'blossom', weight: 0.04, colors: ['#f6efe4', '#efe4d2'] },
-    { geo: 'blossom', weight: 0.05, colors: ['#c58ad0', '#b872c8', '#d9a0d8'] },
-    // Grota: copa redonda e densa, com buriti e jerivá.
-    { geo: 'round', weight: 0.2, colors: ['#3f7a44', '#4f8a48', '#35683c'] },
-    { geo: 'waxpalm', weight: 0.1, colors: ['#5f9a40', '#6aa545'] },
+    // Cerrado (estudo da vegetação): a árvore torta de casca grossa e copa rala (pequi, pau-terra, lixeira) e os ipês de
+    // quatro cores, que florescem sem folha na seca.
+    { geo: 'tortuosa', weight: 0.26, colors: ['#7a9a4a', '#869f55', '#6a8a40'] },
+    // Onda 2: o ipê em flor não tem folha. A forma é a galharia escura com um cacho de cor na ponta de cada galho, e não a
+    // copa cheia da cerejeira, que o Brasil dividia com o Oriente.
+    { geo: 'ipe', weight: 0.14, colors: ['#f2c12e', '#f5cf3a', '#e8b21e'] },
+    { geo: 'ipe', weight: 0.09, colors: ['#e96fae', '#d85c9e', '#f18cc0'] },
+    { geo: 'ipe', weight: 0.04, colors: ['#f6efe4', '#efe4d2'] },
+    { geo: 'ipe', weight: 0.05, colors: ['#c58ad0', '#b872c8', '#d9a0d8'] },
+    // Grota e quintal: a mangueira, cúpula larga e escura que desce quase ao chão (a copa redonda era a mesma do Egito). O buriti, palmeira de leque, só anda em fila pela vereda (peça com água); a macaúba e
+    // o jerivá, de folha em pena, ficam no pasto e no quintal. A palmeira-de-cera que havia aqui é dos Andes.
+    { geo: 'mango', weight: 0.2, colors: ['#35683c', '#3f7a44', '#2f5e38'] },
+    { geo: 'buriti', weight: 0.1, colors: ['#5f9a40', '#6aa545', '#548c3a'], near: 'agua' },
     { geo: 'palm', weight: 0.12, colors: ['#4f8a3a', '#5f9a40'] },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'olive', weight: 0.24, colors: ['#7a9a4a', '#869f55', '#6a8a40'] },
+      { geo: 'blossom', weight: 0.14, colors: ['#f2c12e', '#f5cf3a', '#e8b21e'] },
+      { geo: 'blossom', weight: 0.09, colors: ['#e96fae', '#d85c9e', '#f18cc0'] },
+      { geo: 'blossom', weight: 0.04, colors: ['#f6efe4', '#efe4d2'] },
+      { geo: 'blossom', weight: 0.05, colors: ['#c58ad0', '#b872c8', '#d9a0d8'] },
+      { geo: 'round', weight: 0.2, colors: ['#3f7a44', '#4f8a48', '#35683c'] },
+      { geo: 'waxpalm', weight: 0.1, colors: ['#5f9a40', '#6aa545'] },
+      { geo: 'palm', weight: 0.12, colors: ['#4f8a3a', '#5f9a40'] },
+    ],
+  },
   trunk: '#5a3b2a',
   treesPerSector: [3, 6],
   houses: [
-    // Sobrado caiado de esquadria azul-colonial (Ouro Preto, Tiradentes): dois andares mais largos que altos, com sacada de ferro.
-    { weight: 0.35, body: 'sobrado', trimStyle: 'caiado', roof: 'colonial', walls: ['#fbf7ee', '#f4eedd', '#fffaf0', '#f1e3c0', '#f2a888', '#bfd8e0'], roofs: ['#b5542f', '#c4623a', '#a44a2c', '#8a4a32', '#d07a48', '#b86a44'], trim: '#2f6fa8' },
-    // Casa térrea de cores do Cerrado, numa gama menor que a de antes.
-    { weight: 0.35, body: 'cottage', trimStyle: 'caiado', roof: 'colonial', walls: ['#fbf7ee', '#f6e27a', '#8ec3e6', '#f19b8a', '#b9e1a4', '#f1e3c0'], roofs: ['#b5502f', '#c4623a', '#a8452a', '#8a4a32', '#cf7448'], trim: '#d19a2e' },
+    // Casario mineiro (D2 do estudo da arquitetura): a parede é caiada e a cor fica na esquadria, nos cunhais e na cimalha de
+    // madeira pintada (azul, verde, sangue-de-boi, ocre). De vez em quando uma casa ocre ou rosa.
+    // Sobrado de balcão de treliça, azul-colonial ou verde.
+    { weight: 0.22, body: 'sobrado', trimStyle: 'rotula', roof: 'colonial', walls: [...CAL, '#f1d9a0'], roofs: TELHA, trim: '#2f6fa8', door: '#28598a' },
+    { weight: 0.13, body: 'sobrado', trimStyle: 'rotula', roof: 'colonial', walls: CAL, roofs: TELHA, trim: '#2f7a52', door: '#276544' },
+    // Casa térrea de porta e janela, de esquadria ocre ou sangue-de-boi.
+    { weight: 0.22, body: 'cottage', trimStyle: 'rotula', roof: 'colonial', walls: [...CAL, '#f0c8b4'], roofs: TELHA, trim: '#d19a2e', door: '#8a5a2a' },
+    { weight: 0.15, body: 'cottage', trimStyle: 'rotula', roof: 'colonial', walls: CAL, roofs: TELHA, trim: '#a8402f', door: '#8c3526' },
     // Fazenda: casa comprida com varanda.
-    { weight: 0.2, body: 'long', trimStyle: 'caiado', roof: 'colonial', walls: ['#fbf7ee', '#eee6d6', '#f2a888', '#9fc0d0'], roofs: ['#b5542f', '#c4623a', '#8a4a32', '#d07a48'], trim: '#a8402f' },
-    // Paiol e cumeeira cruzada, raros.
-    { weight: 0.08, body: 'annex', trimStyle: 'caiado', roof: 'colonial', walls: ['#fbf7ee', '#eee6d6', '#f2a888', '#9fc0d0'], roofs: ['#b5542f', '#c4623a', '#8a4a32', '#d07a48'], trim: '#a8402f', minor: true },
-    { weight: 0.06, body: 'cottage', trimStyle: 'caiado', roof: 'cross', walls: ['#fbf7ee', '#f1e3c0', '#f2a888', '#f2c88a', '#bfd8e0'], roofs: ['#b5542f', '#c4623a', '#a44a2c', '#8a4a32'], trim: '#2f7a52', minor: true },
+    { weight: 0.2, body: 'long', trimStyle: 'rotula', roof: 'colonial', walls: [...CAL, '#f1d9a0'], roofs: TELHA, trim: '#2f6fa8', door: '#28598a' },
+    // Paiol, raro.
+    { weight: 0.08, body: 'annex', trimStyle: 'rotula', roof: 'colonial', walls: CAL, roofs: TELHA, trim: '#2f7a52', door: '#276544', minor: true },
   ],
-  archBefore: { houses: HOUSES_BEFORE },
-  landmark: 'baroque',
+  // A primeira era é o arraial das lavras: pau a pique sem cal, coberto de sapé.
+  early: { tone: '#d2b48c', roof: 'sape', scale: 0.88 },
+  archBefore: {
+    houses: HOUSES_BEFORE, early: undefined,
+    landmark: 'baroque', landmarks: undefined, landmarkScale: undefined, landmarkColors: ['#fbf7ee', '#b5542f', '#c9962e'],
+    center: undefined, centerScale: undefined,
+    wonder: { name: 'Santuário do Bom Jesus', core: 'church', colors: ['#fbf7ee', '#8a4a32', '#c9962e'] },
+  },
+  // A igreja de irmandade, de torres cilíndricas e frontão sinuoso, domina o arraial; em parte das vilas, a capela das primeiras lavras.
+  landmark: 'matriz',
+  landmarks: [{ kind: 'ermida', weight: 0.35, colors: ['#fbf7ee', '#b5542f', '#2f6fa8'] }],
+  landmarkScale: 1.5,
   landmarkChance: 0.13,
-  landmarkColors: ['#fbf7ee', '#b5542f', '#c9962e'],
+  // [cal, telha, cantaria]
+  landmarkColors: ['#fbf7ee', '#b5542f', '#c9bfa6'],
+  // Do rancho de tropeiros à Casa de Câmara e Cadeia.
+  center: 'camara',
+  centerScale: 2.3,
   window: '#ffd98a',
   mill: 'engenho',
   // Porteira da fazenda onde a estrada entra na vila.
@@ -110,6 +149,21 @@ export const brasil: Theme = {
   grass: ['#b9ad52', '#c9bc60', '#a89c48'],
   bush: ['#7a8a3e', '#8e9540', '#5f8a44'],
   flowers: ['#f2c12e', '#e96fae', '#ffffff', '#c58ad0'],
+  // Onda 3: o chão do cerrado. Capim em touceira alta, a canela-de-ema (caule escuro com a roseta no alto) no lugar da moita
+  // redonda, a sempre-viva de haste comprida e a taboa no brejo.
+  undergrowth: { grass: 'tussock', bush: 'rosette', flower: 'stalk', reed: 'cattail' },
+  // Arrumação (onda 4 do estudo da vegetação): o cerrado é ralo e a mata ciliar, fechada; os buritis em fila na vereda; e a mangueira da praça.
+  forestOpen: { dry: 0.62, wet: 1.3 },
+  hedgerows: [{ geo: 'buriti', colors: ['#5f9a40', '#6aa545', '#548c3a'], along: 'agua', chance: 0.65, gap: 0.19 }],
+  squareTree: { geo: 'mango', colors: ['#35683c', '#3f7a44'], scale: 2.0 },
+  // No cerrado o ano tem duas estações: as águas (o capim verde e alto) e a seca (o capim vira palha dourada e parte das árvores
+  // perde a folha). Não neva: a estação fria é a "Seca".
+  seasonLook: {
+    0: { name: 'Chuvas', ground: { color: '#86a843', amount: 0.42 } },
+    1: { name: 'Verão', ground: { color: '#9aa84a', amount: 0.2 } },
+    2: { name: 'Estiagem', ground: { color: '#d2b04e', amount: 0.35 }, leaf: { color: '#b89a4e', amount: 0.3, share: 0.3 } },
+    3: { name: 'Seca', snow: 0, ground: { color: '#d8b458', amount: 0.6 }, leaf: { color: '#a8875a', amount: 0.5, share: 0.45 } },
+  },
   rock: '#b8805c',
   ore: { color: '#e8c04a', chance: 0.05 },
   berry: '#e8a020',
@@ -197,7 +251,7 @@ export const brasil: Theme = {
   blessingNames: { cartographers: 'Bandeirantes', pilgrims: 'Romeiros' },
   folk: { skin: '#a8714a', hat: 'straw', hatColor: '#d8c9a0' },
   music: { scale: [0, 2, 4, 5, 7, 9, 10], timbre: 'pluck' },
-  wonder: { name: 'Santuário do Bom Jesus', core: 'church', colors: ['#fbf7ee', '#8a4a32', '#c9962e'] },
+  wonder: { name: 'Santuário do Bom Jesus', core: 'matosinhos', colors: ['#fbf7ee', '#a44a2c', '#d9b44a'] },
   eras: ['Pouso', 'Arraial', 'Vila Rica', 'Cidade'],
   rules: { perfectBonus: 23 },
   // Easter eggs: a festa de São João (data), a maria-fumaça, os Doze Profetas, a onça na vereda e a revoada de araras.

@@ -19,7 +19,7 @@ const ADOBE = '#e6d6b6';
  * Antes, todo tema sem `caiado` virava a mesma torre de enxaimel. A casa baixa de tijolo sobe para a casa larga de dois
  * andares com o beiral para a rua: a estreita e alta já é a casa de canal do tema, e na fileira a larga não abre fresta.
  */
-const RISE: Record<TrimStyle, BodyStyle> = { enxaimel: 'tall', koshi: 'tall', tijolo: 'sobrado', caiado: 'sobrado', faixa: 'sobrado', tabuado: 'sobrado', chale: 'sobrado', esgrafito: 'sobrado', pedra: 'sobrado', batente: 'sobrado' };
+const RISE: Record<TrimStyle, BodyStyle> = { enxaimel: 'tall', koshi: 'tall', tijolo: 'sobrado', caiado: 'sobrado', faixa: 'sobrado', tabuado: 'sobrado', chale: 'sobrado', esgrafito: 'sobrado', pedra: 'sobrado', batente: 'sobrado', rotula: 'sobrado' };
 
 /** O acabamento do tema: o da primeira casa que tem `trim` (o tema sem nenhum fica no enxaimel). */
 const themeTrim = (theme: Theme): TrimStyle => theme.houses.find((k) => k.trim)?.trimStyle ?? 'enxaimel';

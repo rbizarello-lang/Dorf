@@ -581,6 +581,8 @@ const SPLAT_WALL: Splat = [0, 0, 0.2, 0];
  * não do tamanho de cada árvore. Os marcos seguem maiores que o natural (`LANDMARK_SCALE`).
  */
 const TREE_SCALE = 0.85;
+/** Peso da espécie de beira d'água (`forest[].near`) na peça com água e na peça sem ela. */
+const NEAR_WET = 3.2, NEAR_DRY = 0.12;
 /** Mistura no `mulberry32(seed ^ …)` que sorteia as árvores das peças de mata, para o resto da peça não depender da quantidade delas. */
 const FOREST_SEED = 0x5f0e5;
 /** Mistura no gerador do relevo decorativo (`Theme.relief`): serra ou morro, posição, tamanho e o que sobe a encosta. */
@@ -1597,7 +1599,7 @@ const WIDE_LANDMARKS: ReadonlySet<string> = new Set(['pyramid', 'pylon', 'kancha
 /** Cubo das pás dos marcos que as têm, no espaço do kit: [altura, avanço à frente]. O de galeria vem de `STELLING_HUB` (kits/cidade.ts). */
 const SAIL_HUB: Partial<Record<Landmark, [number, number]>> = { windmill: [0.255, 0.078], stellingmolen: [STELLING_HUB.y, STELLING_HUB.z] };
 /** Raio de chão que o marco pede em volta do centro, na escala 1 (o giro das pás do moinho de galeria, a nave da igreja). */
-const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.165, kerk: 0.15, bulbo: 0.15, campanile: 0.15, pilone: 0.19, capela: 0.14 };
+const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.165, kerk: 0.15, bulbo: 0.15, campanile: 0.15, pilone: 0.19, capela: 0.14, matriz: 0.27, ermida: 0.235 };
 
 /** Ângulo de rotação em y que leva o eixo x local para a direção (dx, dz). */
 const yawTo = (dx: number, dz: number) => Math.atan2(-dz, dx);
@@ -3069,7 +3071,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   }
 
   // --- Árvores, casas, capim, animais.
-  const forestKinds = theme.forest.map((k) => [k, k.weight] as const);
+  // Espécie de beira d'água (`near: 'agua'`): na peça com rio ou lago pesa `NEAR_WET` vezes mais e, na peça seca, quase some
+  // (salgueiro de vala, buriti de vereda). Só o peso muda: o sorteio gasta o mesmo do gerador, e sem o campo nada muda.
+  const wetTile = edges.includes(T.Water);
+  // Onda 4 do estudo: o mesmo com a peça que tem via, vila ou plantação (`near: 'via' | 'vila' | 'campo'`).
+  const nearTile = { agua: wetTile, via: edges.includes(T.Rail), vila: edges.includes(T.Village), campo: edges.includes(T.Field) };
+  const forestKinds = theme.forest.map((k) => [k, k.weight * (k.near ? (nearTile[k.near] ? NEAR_WET : NEAR_DRY) : 1)] as const);
+  // Densidade da mata por bioma (`Theme.forestOpen`): rala no seco, fechada na beira d'água.
+  const forestOpen = theme.forestOpen ? (wetTile ? (theme.forestOpen.wet ?? 1) : theme.forestOpen.dry) : 1;
   // Clareira da serraria: as árvores perto dela viram tocos (sem sorteio a mais, para o resto
   // da peça sair igual).
   const clearings = (opts.synergies ?? []).filter((h) => h.kind === 'lumber').map((h) => edgeMid(h.sector));
@@ -3226,7 +3235,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Mata em massa: muitas copas pequenas, 2 a 3× o número antigo, num gerador derivado (o resto da peça não muda com a contagem).
       // Cada árvore é a melhor de alguns candidatos (a mais longe das vizinhas): sem buracos nem grumos.
       // Franja: perto de um setor vizinho que não é mata, as árvores ficam menores e mais ralas, com arbusto no meio.
-      const n = Math.max(5, Math.round(randInt(frng, theme.treesPerSector[0], theme.treesPerSector[1]) * 1.75));  // o antigo era ×0,7: aqui ≈2,5× a contagem de antes
+      const n = Math.max(forestOpen < 1 ? 3 : 5, Math.round(randInt(frng, theme.treesPerSector[0], theme.treesPerSector[1]) * 1.75 * forestOpen));  // o antigo era ×0,7: aqui ≈2,5× a contagem de antes
       const [cax, caz] = corner(i), [cbx, cbz] = corner((i + 1) % 6);
       const fringeOf = (x: number, z: number) => {
         // Distância até a divisa com cada setor vizinho (a reta do centro ao canto), só se o vizinho não é mata.
@@ -4514,6 +4523,59 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const l = Math.hypot(home.x, home.z) || 1;
     const wx = home.x - (home.x / l) * 0.07, wz = home.z - (home.z / l) * 0.07;
     D('folk:sack', wx, 0, wz, yawTo(-home.x, -home.z), 1, shirt(6), 'carry');
+  }
+
+  // --- Arrumação da vegetação (onda 4 do estudo): árvores em fileira na beira da água ou da via (`Theme.hedgerows`) e a árvore da
+  // praça (`Theme.squareTree`). Gerador à parte e antes dos detalhes vivos (que desviam delas): o resto da peça não muda, e o tema
+  // sem os campos não gasta nada.
+  if (theme.hedgerows?.length || theme.squareTree) {
+    const hr = mulberry32((seed ^ 0x4ed9e0) >>> 0);
+    const walls = decos.filter((o) => o.key.startsWith('wall:') || o.key === 'well' || o.key === 'bridge' || o.key.startsWith('gate'));
+    const offWalls = (x: number, z: number, m: number) => walls.every((o) => Math.hypot(o.x - x, o.z - z) > m);
+    const plant = (geo: string, colors: string[], x: number, z: number, scale: number) => {
+      const s = scale * TREE_SCALE * (0.92 + hr() * 0.2), ry = hr() * Math.PI * 2;
+      D(`tree:${geo}`, x, 0, z, ry, [s, s * (0.95 + hr() * 0.15), s], vary(hr, tc(pick(hr, colors)), 0.08));
+      taken.push([x, z]);
+      trees.push([x, z, s]);
+    };
+    for (const h of theme.hedgerows ?? []) {
+      // Os sorteios da fileira saem sempre, tenha ou não a peça a água ou a via: a fileira seguinte não muda com esta.
+      const roll = hr(), which = hr(), side0 = hr() < 0.5 ? 1 : -1, phase = hr();
+      const paths = h.along === 'agua' ? water.paths : road.paths;
+      if (roll >= h.chance || !paths.length || opts.center) continue;
+      const path = paths[Math.floor(which * paths.length) % paths.length], gap = h.gap ?? 0.16;
+      for (const side of h.both ? [side0, -side0] : [side0]) {
+        let acc = gap * (0.25 + phase * 0.5);
+        for (let i = 1; i < path.pts.length; i++) {
+          const [ax, az] = path.pts[i - 1], [bx, bz] = path.pts[i], len = Math.hypot(bx - ax, bz - az);
+          if (len < 1e-5) continue;
+          for (; acc < len; acc += gap) {
+            const t = acc / len, hw = path.hws ? path.hws[i - 1] + (path.hws[i] - path.hws[i - 1]) * t : path.hw;
+            const nx = (-(bz - az) / len) * side, nz = ((bx - ax) / len) * side, off = hw + (h.along === 'agua' ? 0.085 : 0.07);
+            const x = ax + (bx - ax) * t + nx * off, z = az + (bz - az) * t + nz * off;
+            // Dentro da peça, em seco, fora da via, das casas e do que já está plantado.
+            if (Math.hypot(x, z) > INR - 0.1 || !free(x, z, 0.075) || !offWalls(x, z, 0.14)) continue;
+            if (field && field.e(x, z) < 0.035) continue;
+            if (road.paths.length && distToPaths(x, z, road.paths) < 0.055) continue;
+            plant(h.geo, h.colors, x, z, h.scale ?? 1);
+          }
+          acc -= len;
+        }
+      }
+    }
+    const sq = theme.squareTree;
+    if (sq) {
+      const c0 = Math.floor(hr() * 6);
+      // Só na pracinha (o poço no meio da peça): a árvore fica entre duas ruas, na direção de um canto da peça.
+      if (decos.some((o) => o.key === 'well' && o.x === 0 && o.z === 0)) {
+        for (let k = 0; k < 6; k++) {
+          const [kx, kz] = corner((c0 + k) % 6), l = Math.hypot(kx, kz) || 1, x = (kx / l) * 0.115, z = (kz / l) * 0.115;
+          if (!free(x, z, 0.06) || !offWalls(x, z, 0.1) || (road.paths.length && distToPaths(x, z, road.paths) < 0.05)) continue;
+          plant(sq.geo, sq.colors, x, z, sq.scale ?? 1.9);
+          break;
+        }
+      }
+    }
   }
 
   // --- Detalhes vivos (Theme.details, onda V do plano visual): enfeites ao lado das casas e bancas na pracinha, lavrador e espantalho
