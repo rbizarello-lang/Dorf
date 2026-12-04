@@ -33,6 +33,7 @@ const ALL = [
   ['ground-mesh'],
   ['falls'],
   ['cordada'],
+  ['tile-relief'],
   ['details'],
   ['eggs'],
   ['video'],

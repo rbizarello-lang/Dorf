@@ -217,7 +217,7 @@ export const oriental: Theme = {
     { kind: 'buffalo', weight: 1, colors: ['#5c5e5e', '#6d6f6f'], time: 'dia', where: 'campo', chance: 0.3 },
   ],
   // Serras de névoa em tinta (rocha cinza-azulada, sem neve, pinheiros na encosta) no estilo de rolo pintado.
-  relief: { amp: 1.1, style: 'serra', levels: 2, rock: '#7d8c99', mist: '#dfe8ea', tall: 1.3, slopeTrees: ['sugi', 'akamatsu'], range: { height: 5.8, density: 0.5, spread: 0.55, treeline: 99, pasture: 0, snowline: 99, forest: '#46705a', stone: '#8b98a2', veil: '#dfe8ea' } },
+  relief: { amp: 1.1, style: 'serra', levels: 2, rock: '#7d8c99', mist: '#dfe8ea', tall: 1.3, slopeTrees: ['sugi', 'akamatsu'], peaks: 0.18, knoll: { tall: 1.5, trees: 5 }, range: { height: 3, density: 0.6, spread: 1.25, form: 'domo', giant: { form: 'vulcao', scale: 2.3, share: 0.07 }, treeline: 3.2, pasture: 0, snowline: 3.8, forest: '#46705a', stone: '#6f7f95', veil: '#dfe8ea' } },
   ambience: [
     { kind: 'sapos', weight: 0.7 },
     { kind: 'cigarras', weight: 0.6 },

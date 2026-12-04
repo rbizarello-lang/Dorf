@@ -1475,12 +1475,15 @@ export class World {
       return;
     }
     RANGE.forest.value.set(spec.forest ?? theme.ground[1]).multiplyScalar(spec.forest ? 1 : 0.8);
+    if (spec.forest2) RANGE.forest2.value.set(spec.forest2);
+    else RANGE.forest2.value.copy(RANGE.forest.value);
     RANGE.meadow.value.set(spec.meadow ?? theme.ground[0]);
     RANGE.stone.value.set(spec.stone ?? theme.relief?.rock ?? theme.rock);
     RANGE.lines.value.set(spec.treeline ?? spec.height * 0.2, spec.pasture ?? spec.height * 0.32, spec.snowline ?? spec.height * 0.45);
     RANGE.base.value = this.voidMesh.position.y;
     this.rangeFoot();
-    this.range.configure({ height: spec.height, density: spec.density, spread: spec.spread ?? 1.1 }, this.quality === 'low' || this.quality === 'medium');
+    const giant = spec.giant ? { form: spec.giant.form, scale: spec.giant.scale ?? 1.5, share: spec.giant.share ?? 0.08 } : undefined;
+    this.range.configure({ height: spec.height, density: spec.density, spread: spec.spread ?? 1.1, form: spec.form ?? 'serra', giant }, this.quality === 'low' || this.quality === 'medium');
     if (this.board) this.range.sync(this.reliefSeed, this.board.list, this.voidMesh.position.y, true);
   }
 
