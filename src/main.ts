@@ -2821,7 +2821,7 @@ function updateAmbience(now: number) {
     near: tiles ? THREE.MathUtils.clamp(1 - (world.rig.dist - world.rig.minDist) / 20, 0, 1) : 0,
     // Cachoeira: 1 a menos de uma casa do foco, cai até 0 a seis casas (a distância no plano até a queda mais próxima).
     fall: THREE.MathUtils.clamp(1 - (world.nearestFall(world.rig.target.x, world.rig.target.z) - 1.5) / 9, 0, 1),
-    // Bando de arribação: 1 a menos de duas casas do foco, cai até 0 a umas oito (distância no plano até a ave da frente).
+    // Bando de arribação: 1 a menos de 3 unidades do foco (casa e meia), cai até 0 a 15 (umas sete casas e meia), no plano até a ave da frente.
     flock: flockNear(),
   });
 }
