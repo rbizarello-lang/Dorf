@@ -2551,7 +2551,13 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
     { geo: box(0.7, ph * 0.5, 0.7, 0, ph * 0.5), color: stone, grad: [0.9, 1.1, ph * 0.5, ph] },
     { geo: box(0.2, ph * 0.5, 0.08, 0, 0, 0.42), color: stone },
   ]);
-  const crown: Part[] = [{ geo: oct(0.03).scale(1, 1.6, 1).translate(0, ph + h + 0.03, 0), color: GOLD, glow: 0.4 }];
+  // O pináculo vai sobre o ponto mais alto do corpo (a média dos vértices do topo): na maioria o meio, mas a torre mais
+  // alta do Palácio dos Papas fica num canto, e no meio o pináculo ficaria solto no ar.
+  const pos = body.getAttribute('position');
+  let tx = 0, tz = 0, tn = 0;
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > h - 0.003) (tx += pos.getX(i)), (tz += pos.getZ(i)), tn++;
+  const [cx, cz] = tn && Math.hypot(tx / tn, tz / tn) > 0.03 ? [tx / tn, tz / tn] : [0, 0];
+  const crown: Part[] = [{ geo: oct(0.03).scale(1, 1.6, 1).translate(cx, ph + h + 0.03, cz), color: GOLD, glow: 0.4 }];
   for (const [x, z] of [[-0.32, -0.32], [0.32, -0.32], [-0.32, 0.32], [0.32, 0.32]]) {
     crown.push({ geo: cyl(0.004, 0.005, 0.24, 5, x, ph, z), color: theme.trunk });
     crown.push({ geo: flagGeo(0.1, 0.055, 0.2).translate(x, ph, z), color: '#ffffff', tint: 1 });

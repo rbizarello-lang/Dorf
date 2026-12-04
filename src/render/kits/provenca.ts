@@ -660,7 +660,7 @@ export function papasParts(P: Prims, [stone, shade, tile]: [Col, Col, Col], win:
   const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<KPart> = {}) => parts.push({ geo, color, ...extra });
   const deep = new THREE.Color(stone).multiplyScalar(0.84), dark = '#3a2e26', gold = '#d8b04a';
   /** Ameias em volta de um retângulo: merlões de 0,01 a cada ~0,022, no topo `y`. */
-  const crenel = (x0: number, x1: number, z0: number, z1: number, y: number) => {
+  const crenel = (x0: number, x1: number, z0: number, z1: number, y: number, back = true) => {
     const row = (a: number, b: number, f: (t: number) => [number, number]) => {
       const n = Math.max(2, Math.round((b - a) / 0.022));
       for (let i = 0; i <= n; i++) {
@@ -669,17 +669,17 @@ export function papasParts(P: Prims, [stone, shade, tile]: [Col, Col, Col], win:
       }
     };
     row(x0, x1, (t) => [t, z0]);
-    row(x0, x1, (t) => [t, z1]);
+    if (back) row(x0, x1, (t) => [t, z1]);
     row(z0 + 0.022, z1 - 0.022, (t) => [x0, t]);
     row(z0 + 0.022, z1 - 0.022, (t) => [x1, t]);
   };
-  /** Bloco de pedra com o cinto de matacães (a cornija que avança, com a sombra embaixo) e as ameias por cima. */
-  const keep = (x0: number, x1: number, z0: number, z1: number, h: number) => {
+  /** Bloco de pedra com o cinto de matacães (a cornija que avança, com a sombra embaixo) e as ameias por cima; `front` = false tira a fileira de +z (encostada noutro bloco mais alto). */
+  const keep = (x0: number, x1: number, z0: number, z1: number, h: number, front = true) => {
     const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     add(P.box(w, h, d, cx, 0, cz), stone, { grad: [0.8, 1.04, 0, h] });
     add(P.box(w + 0.012, 0.006, d + 0.012, cx, h - 0.02, cz), shade);
     add(P.box(w + 0.014, 0.016, d + 0.014, cx, h - 0.014, cz), stone);
-    crenel(x0 - 0.002, x1 + 0.002, z0 - 0.002, z1 + 0.002, h + 0.002);
+    crenel(x0 - 0.002, x1 + 0.002, z0 - 0.002, z1 + 0.002, h + 0.002, front);
   };
   /** Lanceta (janela estreita de ponta) numa face: `nz`/`nx` dizem a face (+z, -z, +x, -x). */
   const lancet = (x: number, y: number, z: number, face: 'z' | '-z' | 'x' | '-x', h = 0.03) => {
@@ -692,7 +692,7 @@ export function papasParts(P: Prims, [stone, shade, tile]: [Col, Col, Col], win:
 
   // Palácio Velho (atrás, mais baixo) e Palácio Novo (na frente).
   const FZ = 0.16, FH = 0.22;
-  keep(-0.2, 0.16, -0.24, 0.0, 0.19);
+  keep(-0.2, 0.16, -0.24, 0.0, 0.19, false);
   keep(-0.22, 0.22, 0.0, FZ, FH);
   // A fachada de grandes arcos: cinco vãos ogivais rebaixados entre contrafortes; o do meio guarda o portal.
   const BW = 0.088;
@@ -704,7 +704,7 @@ export function papasParts(P: Prims, [stone, shade, tile]: [Col, Col, Col], win:
   for (let k = 0; k <= 5; k++) {
     const x = -0.22 + BW * k;
     if (k === 2 || k === 3) continue; // as torrinhas do portal tomam o lugar destes dois
-    add(P.box(0.016, FH - 0.02, 0.014, x, 0, FZ + 0.007), stone, { grad: [0.82, 1.04, 0, FH] });
+    add(P.box(0.016, FH - 0.016, 0.014, x, 0, FZ + 0.007), stone, { grad: [0.82, 1.04, 0, FH] });
   }
   // Portal dos Champeaux: a porta em ogiva e as duas torrinhas de agulha.
   add(P.box(0.04, 0.06, 0.003, 0, 0, FZ + 0.0026), dark);
@@ -720,27 +720,30 @@ export function papasParts(P: Prims, [stone, shade, tile]: [Col, Col, Col], win:
   // As torres quadradas, de alturas diferentes.
   const towers: [number, number, number, number, number][] = [
     [-0.16, -0.17, 0.12, 0.12, 0.42], // Trouillas, a mais alta
-    [0.11, -0.19, 0.12, 0.1, 0.36], // dos Anjos (passa um pouco do Palácio Velho: sem face em comum com ele)
-    [0.2, 0.12, 0.09, 0.09, 0.32], // da Campana, na quina da fachada
-    [-0.2, 0.15, 0.08, 0.08, 0.28], // da Gâche, que avança da fachada
+    [0.11, -0.2, 0.12, 0.1, 0.36], // dos Anjos (passa 1 cm do Palácio Velho atrás e do lado: sem face em comum com ele)
+    [0.235, 0.11, 0.08, 0.08, 0.32], // da Campana, nas quinas da fachada, atrás do plano dos arcos
+    [-0.23, 0.11, 0.07, 0.08, 0.28], // da Gâche
   ];
   for (const [x, z, w, d, h] of towers) {
     keep(x - w / 2, x + w / 2, z - d / 2, z + d / 2, h);
-    for (const y of [h * 0.55, h * 0.75]) {
-      lancet(x, y, z + d / 2 + 0.0008, 'z');
+    for (const y of [h - 0.095, h - 0.05]) {
+      // A face +z das torres da fachada fica atrás do Palácio Novo até a cornija dele: lá a lanceta só vai acima dela.
+      if (!(z + d / 2 < FZ + 0.01 && z + d / 2 > 0 && y < FH + 0.018)) lancet(x, y, z + d / 2 + 0.0008, 'z');
       lancet(x + (x > 0 ? 1 : -1) * (w / 2 + 0.0008), y, z, x > 0 ? 'x' : '-x');
     }
   }
   // Notre-Dame des Doms, à esquerda: a nave de telha e o campanário com a lanterna e a Virgem dourada.
   const CX = -0.3;
-  add(P.box(0.07, 0.11, 0.17, CX, 0, -0.06), stone, { grad: [0.8, 1.04, 0, 0.11] });
-  add(prism(0.08, 0.03, 0.18, 0.11, CX, -0.06), tile, { grad: [0.86, 1.06, 0.11, 0.14] });
+  add(P.box(0.07, 0.11, 0.19, CX, 0, -0.05), stone, { grad: [0.8, 1.04, 0, 0.11] });
+  add(prism(0.08, 0.03, 0.2, 0.11, CX, -0.05), tile, { grad: [0.86, 1.06, 0.11, 0.14] });
   add(P.box(0.056, 0.2, 0.056, CX, 0, 0.07), stone, { grad: [0.8, 1.04, 0, 0.2] });
   add(P.box(0.062, 0.008, 0.062, CX, 0.2, 0.07), shade);
   for (const y of [0.13, 0.17]) lancet(CX, y, 0.07 + 0.0288, 'z', 0.022);
   add(P.cyl(0.018, 0.02, 0.04, 8, CX, 0.208, 0.07), stone);
   add(P.cone(0.022, 0.016, 8, CX, 0.248, 0.07), shade);
-  add(P.cone(0.009, 0.034, 6, CX, 0.262, 0.07), gold, { glow: 0.35 });
-  add(P.oct(0.0055).scale(1, 1.3, 1).translate(CX, 0.3, 0.07), gold, { glow: 0.35 });
+  add(P.cone(0.012, 0.044, 6, CX, 0.254, 0.07), gold, { glow: 0.35 });
+  add(P.oct(0.0077).scale(1, 1.3, 1).translate(CX, 0.296, 0.07), gold, { glow: 0.35 });
+  // O conjunto pende para a catedral: desloca tudo para o meio do pódio.
+  for (const p of parts) p.geo.translate(0.03, 0, 0);
   return parts;
 }
