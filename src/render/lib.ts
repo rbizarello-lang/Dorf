@@ -17,6 +17,7 @@ import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as cid from './kits/cidade';
 import { alpeCenterParts, bulboGeometry, campanileGeometry, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
+import { capelaGeometry, piloneGeometry, temploCenterParts } from './kits/nilo';
 import { sculpt } from './kits/escultura';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
@@ -286,7 +287,7 @@ const doorColor = (k: HouseKind): Col => k.door ?? (k.trim ? new THREE.Color(k.t
 // para não brigar na profundidade: enxaimel 0,002, moldura 0,0025, vidro e porta 0,0035.
 const Z_BEAM = 0.002, Z_FRAME = 0.0025, Z_GLASS = 0.0035;
 
-function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number, bright = 1, trim?: Col, door: Col = DOOR, cross = false): Part[] {
+function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number, bright = 1, trim?: Col, door: Col = DOOR, cross = false, slit = false): Part[] {
   const parts: Part[] = [];
   const M = 0.005; // largura da moldura além do vidro
   // Moldura só onde o tema tem `trim` (poupa 2 triângulos por janela nos outros).
@@ -299,7 +300,8 @@ function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number,
     const at = (off: number) => (face === 'z' ? [x, z + sgn * off] : [x + sgn * off, z]);
     const rot = face === 'z' ? (z > 0 ? 0 : Math.PI) : x > 0 ? Math.PI / 2 : -Math.PI / 2;
     const [fx, fz2] = at(Z_FRAME);
-    if (trim) parts.push(frame(pane(gw + 2 * M, gh + 2 * M, fx, y - M, fz2, rot)));
+    // Janela em fenda (`slit`): sem moldura, só o vão.
+    if (trim && !slit) parts.push(frame(pane(gw + 2 * M, gh + 2 * M, fx, y - M, fz2, rot)));
     const [gx, gz] = at(Z_GLASS);
     parts.push({ geo: pane(gw, gh, gx, y, gz, rot), color: win, glow: bright });
     // Janela de cruzeta (fachada de tijolo): montante e travessa na cor da moldura, só na frente e nos fundos.
@@ -327,10 +329,12 @@ function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number,
   const sobrado = style === 'sobrado';
   const floors = style === 'tall' ? 3 : sobrado ? 2 : 1;
   const cols = style === 'long' ? [-0.09, -0.05, 0.05, 0.09] : style === 'tall' ? [-0.024, 0.024] : sobrado ? [-0.054, 0, 0.054] : [-0.042, 0.042];
-  const ws = style === 'cube' ? 0.026 : 0.03;
-  const wh = ws * 1.2;
+  // Em fenda: a janela pequena e alta da casa de tijolo de barro, perto do teto (a luz entra, o calor não).
+  const ws = slit ? 0.012 : style === 'cube' ? 0.026 : 0.03;
+  const wh = slit ? 0.02 : ws * 1.2;
+  const up = slit ? 0.018 : 0;
   for (let f = 0; f < floors; f++) {
-    const y = sobrado ? 0.03 + f * 0.066 : floors > 1 ? 0.035 + f * 0.058 : h * 0.42;
+    const y = up + (sobrado ? 0.03 + f * 0.066 : floors > 1 ? 0.035 + f * 0.058 : h * 0.42);
     for (const x of cols) {
       if (f === 0 && Math.abs(x) < 0.03 && style !== 'long') continue;
       glass(ws, wh, x, y, fz, 'z');
@@ -339,8 +343,8 @@ function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number,
   }
   if (style !== 'tall') {
     for (const y of sobrado ? [0.03, 0.096] : [h * 0.42]) {
-      glass(ws, wh, sx, y, 0, 'x');
-      glass(ws, wh, -sx, y, 0, 'x');
+      glass(ws, wh, sx, y + up, 0, 'x');
+      glass(ws, wh, -sx, y + up, 0, 'x');
     }
   }
   doorPart(0.04, style === 'tall' ? 0.062 : 0.056, fz);
@@ -377,6 +381,7 @@ function trimParts(k: HouseKind, win: Col, w: number, h: number, d: number): Par
   switch (k.trimStyle) {
     case 'caiado': return caiadoTrim(k.body, trim, w, h, d);
     case 'faixa': return faixaTrim(k.body, trim, w, h, d);
+    case 'batente': return batenteTrim(k.body, trim, w, h, d);
     case 'tabuado': return tabuadoTrim(k.body, trim, w, h, d);
     case 'koshi': return trimFor(k.body, trim, w, h, d, false).concat(koshiSlats(k.body, trim, w, d));
     case 'tijolo': return tijoloTrim(k.body, trim, w, h, d);
@@ -394,6 +399,20 @@ const floorLines = (style: BodyStyle, h: number) => (style === 'tall' ? [0.066, 
  * Adobe pintado (`faixa`, Egito): friso largo na cor do `trim` logo abaixo da laje, com um filete de ocre-vermelho por
  * baixo, o mesmo friso entre os andares e a verga sobre a porta. Nada de madeira na fachada: é a parede de barro rebocada.
  */
+/**
+ * Casa caiada do Nilo (`batente`, Deir el-Medina): a cor fica só na porta. Verga pintada sobre o batente (o batente é a moldura
+ * da porta, na cor do `trim`), um friso ocre fino sob o parapeito e a cinta entre os andares do sobrado. Sem faixa na parede.
+ */
+function batenteTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number): Part[] {
+  const ochre = '#c08a4a';
+  if (style === 'round') return [{ geo: cyl(w / 2 + 0.002, w / 2 + 0.002, 0.004, 12, 0, h - 0.012), color: ochre }];
+  const parts: Part[] = [{ geo: box(w + 0.003, 0.004, d + 0.003, 0, h - 0.012), color: ochre }];
+  for (const y of floorLines(style, h)) parts.push({ geo: box(w + 0.003, 0.004, d + 0.003, 0, y), color: ochre });
+  const dh = style === 'tall' ? 0.062 : 0.056;
+  parts.push({ geo: box(0.06, 0.008, 0.006, 0, dh + 0.004, d / 2 + 0.002), color: trim });
+  return parts;
+}
+
 function faixaTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number): Part[] {
   const ochre = '#b5533a';
   if (style === 'round') {
@@ -618,7 +637,7 @@ function wallGeometry(k: HouseKind, win: Col) {
   const body = k.body === 'round' ? cyl(w / 2, w / 2, h, 12) : box(w, h, d);
   // Duas faixas de valor: base de pedra 35% mais escura (30% da altura) e reboco em cima.
   // A cal riscada e a pedra aparente descem até o chão quase na mesma cor: o soco delas é só um tom abaixo.
-  const sock = k.trimStyle === 'esgrafito' ? 0.87 : k.trimStyle === 'pedra' ? 0.8 : 0.65;
+  const sock = k.trimStyle === 'esgrafito' ? 0.87 : k.trimStyle === 'pedra' ? 0.8 : k.trimStyle === 'batente' ? 0.74 : 0.65;
   const base = (hh: number) => ({ ys: [hh * 0.3], f: [sock, 1] });
   // Casa de dois materiais (`HouseKind.base`): a alvenaria de baixo tem cor própria e só a madeira de cima leva a cor sorteada.
   const hb = k.base && k.body !== 'round' ? baseTop(k.body, h) : 0;
@@ -631,9 +650,11 @@ function wallGeometry(k: HouseKind, win: Col) {
     for (const sg of [1, -1]) walls.push({ geo: tri([(-sg * w) / 2, h, (sg * d) / 2], [(sg * w) / 2, h, (sg * d) / 2], [0, h + gh, (sg * d) / 2]), color: k.tone ?? '#ffffff', tint: 1 });
     walls.push({ geo: new THREE.PlaneGeometry(0.012, 0.018).translate(0, h + gh * 0.42, d / 2 + Z_GLASS), color: '#2a2320' });
   }
-  const parts: Part[] = [...walls, ...windowsFor(k.body, win, w, h, d, k.bright, k.trim, doorColor(k), k.trimStyle === 'tijolo')];
+  // Terraço egípcio: o parapeito é a própria parede que passa do piso do terraço, então sobe com ela e leva a cor dela.
+  if (k.roof === 'terraco' && k.body !== 'round' && k.body !== 'terrace') walls.push(...parapet(w, d, h, TERRACO_RIM).map((geo) => ({ geo, color: k.tone ?? '#ffffff', tint: 1 })));
+  const parts: Part[] = [...walls, ...windowsFor(k.body, win, w, h, d, k.bright, k.trim, doorColor(k), k.trimStyle === 'tijolo', k.trimStyle === 'batente')];
   if (k.trim) parts.push(...trimParts(k, win, w, h, d));
-  if (k.body === 'terrace') parts.push(...terraceWallParts(win, doorColor(k), k.bright));
+  if (k.body === 'terrace') parts.push(...terraceWallParts(win, doorColor(k), k.bright, k.roof === 'terraco'));
   if (k.body === 'annex') {
     shift(parts, ANNEX.ox);
     const a = ANNEX;
@@ -645,6 +666,19 @@ function wallGeometry(k: HouseKind, win: Col) {
   }
   const g = kit(parts);
   return k.scale ? g.scale(k.scale, k.scale, k.scale) : g;
+}
+
+/** Altura e espessura do parapeito do terraço egípcio (`roof: 'terraco'`). */
+const TERRACO_RIM = 0.018, TERRACO_T = 0.009;
+/** Parapeito em volta de uma laje de `w` por `d` na altura `y`: quatro muretas, as da frente e do fundo por cima das laterais. */
+function parapet(w: number, d: number, y: number, hh: number): THREE.BufferGeometry[] {
+  const t = TERRACO_T, e = 0.003;
+  return [
+    box(w + 2 * e, hh, t, 0, y, d / 2 + e - t / 2),
+    box(w + 2 * e, hh, t, 0, y, -d / 2 - e + t / 2),
+    box(t, hh, d + 2 * e - 2 * t, w / 2 + e - t / 2, y, 0),
+    box(t, hh, d + 2 * e - 2 * t, -w / 2 - e + t / 2, y, 0),
+  ];
 }
 
 /** Telhado de um tipo de casa, com a flâmula da última era e a escala da era. */
@@ -673,6 +707,37 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
       parts.push({ geo: box(w + 0.01, 0.012, 0.008, 0, h + 0.014, d / 2), color: '#fff', tint: 1 });
       parts.push({ geo: box(w + 0.01, 0.012, 0.008, 0, h + 0.014, -d / 2), color: '#fff', tint: 1 });
       top = h + 0.026;
+      break;
+    }
+    case 'terraco': {
+      if (body === 'terrace') {
+        const aw = awningRoofParts(true);
+        parts.push(...aw.parts);
+        top = aw.top;
+        break;
+      }
+      // Piso de barro batido dentro do parapeito (que é da parede) e o abrigo de esteira num canto do fundo: duas forquilhas
+      // e a esteira de junco apoiada no parapeito, onde se dormia no calor e se guardava o grão.
+      const fl = 0.006, mat = '#b89a5c';
+      parts.push({ geo: box(w - 0.006, fl, d - 0.006, 0, h), color: '#fff', tint: 1 });
+      const mx = -w / 2 + 0.036, mz0 = -d / 2 + 0.004, mz1 = -d / 2 + 0.05, yb = h + TERRACO_RIM + 0.012, yf = h + 0.03;
+      const len = Math.hypot(mz1 - mz0, yb - yf), tilt = Math.atan2(yb - yf, mz1 - mz0);
+      parts.push({ geo: new THREE.BoxGeometry(0.058, 0.003, len).rotateX(tilt).translate(mx, (yb + yf) / 2, (mz0 + mz1) / 2), color: mat, grad: [0.86, 1.08, yf, yb] });
+      for (const x of [mx - 0.025, mx + 0.025]) parts.push({ geo: box(0.004, yf - h, 0.004, x, h, mz1 - 0.003), color: '#6a4a2a' });
+      // Celeiro de barro em colmeia no canto oposto (o grão da casa ficava no terraço) e duas talhas ao lado.
+      const gx = w / 2 - 0.03, gz = d / 2 - 0.032;
+      parts.push({ geo: cyl(0.012, 0.017, 0.02, 7, gx, h + fl, gz), color: '#c9ae80', grad: [0.84, 1.06, h, h + 0.03] });
+      parts.push({ geo: new THREE.ConeGeometry(0.012, 0.01, 7).translate(gx, h + fl + 0.025, gz), color: '#bfa372' });
+      parts.push({ geo: cyl(0.004, 0.006, 0.012, 6, gx - 0.026, h + fl, gz + 0.004), color: '#a8553a' });
+      top = h + TERRACO_RIM + 0.014;
+      break;
+    }
+    case 'berco': {
+      // Duas abóbadas de berço lado a lado, ao comprido: tijolo de barro, com o tímpano fechado nas pontas.
+      const r = d / 4 + 0.003, len = w + 0.006;
+      for (const z of [-d / 4, d / 4]) parts.push({ geo: new THREE.CylinderGeometry(r, r, len, 8, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(0, h, z), color: '#fff', tint: 1, grad: [0.86, 1.08, h, h + r] });
+      parts.push({ geo: box(len, 0.006, d + 0.008, 0, h - 0.004), color: '#fff', tint: 1 });
+      top = h + r;
       break;
     }
     case 'awning': {
@@ -1268,7 +1333,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
 // ---------------------------------------------------------------- marcos
 
 /** Marcos cujo kit é esculpido (normais suaves) e tem versão leve de longe: `Lib.applyTheme` os manda para `softKeys` e `farGeos`. */
-const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo', 'campanile']);
+const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo', 'campanile', 'pilone', 'capela']);
 /** Marcos com pás (`sails`): o moinho baixo do pôlder e o de galeria da cidade. */
 const SAIL_MARKS: ReadonlySet<Landmark> = new Set(['windmill', 'stellingmolen']);
 
@@ -1348,6 +1413,10 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
       return bulboGeometry(PRIMS, [wall, roof, det], String(win), '#4a3324', far);
     case 'campanile':
       return campanileGeometry(PRIMS, [wall, roof, det], String(win), '#4a3324', far);
+    case 'pilone':
+      return piloneGeometry(PRIMS, [wall, roof, det], String(win), '#7a5a36', far);
+    case 'capela':
+      return capelaGeometry(PRIMS, [wall, roof, det], '#a8432e', far);
     case 'temple':
       return kit([
         { geo: box(0.32, 0.03, 0.24), color: roof },
@@ -2549,6 +2618,12 @@ function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
     const c = cid.waagCenterParts(PRIMS, era, { brick: tall.walls[0], tile: hr, plank: new THREE.Color(tall.walls[0]).multiply(new THREE.Color('#6a5a4c')), sand: '#e4d8bc', slate: '#4d5560', wood, stone, win, door: tall.door ?? DOOR });
     return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
   }
+  if (theme.center === 'templo') {
+    // Nilo: do santuário de junco ao templo de pilone (kits/nilo.ts), com os mastros da casa.
+    const [sandstone, gold, blue] = theme.landmarkColors;
+    const c = temploCenterParts(PRIMS, era, { cal: hw, mud: hr, stone: sandstone, gold, blue, red: '#b5533a', reed: '#b89a5c', green: '#5f8f5a', wood: '#7a5a36', win });
+    return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
+  }
   if (theme.center === 'alpe') {
     // Alpes: do alpe de verão ao grande hotel (kits/alpes.ts), com as bandeiras da casa.
     const k = theme.houses[0];
@@ -3078,7 +3153,7 @@ export class Lib {
       this.softKeys.add(key);
       this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
     }
-    if (theme.center === 'waag' || theme.center === 'alpe') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
+    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
     if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
