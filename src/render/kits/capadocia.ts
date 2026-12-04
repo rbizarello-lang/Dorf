@@ -754,9 +754,9 @@ export function ahirGeometry(P: Prims, [tuff, wood, det]: [Col, Col, Col]): THRE
   parts.push({ geo: P.box(0.0016, 0.024, 0.002, -0.01, 0, FZ + 0.0022), color: det });
   parts.push({ geo: P.box(0.008, 0.008, 0.002, 0.018, 0.016, FZ + 0.0006), color: HOLE });
   // As talhas de barro e o monte de palha ao lado.
-  for (const [x, z, h] of [[0.03, FZ + 0.01, 0.018], [0.041, FZ + 0.004, 0.014]] as const) {
-    parts.push({ geo: lathe([[0.003, 0], [0.007, 0.004], [0.0075, h * 0.6], [0.004, h], [0.0045, h + 0.002], [0, h + 0.002]], 7, x, z), color: '#b0613e' });
+  for (const [x, z, h] of [[0.029, FZ + 0.011, 0.018], [0.044, FZ + 0.004, 0.014]] as const) {
+    parts.push({ geo: lathe([[0.003, 0], [0.0075, h * 0.45], [0.004, h], [0, h + 0.002]], 6, x, z), color: '#b0613e' });
   }
-  parts.push({ geo: P.jitter(P.ico(0.014, 1), 0.003, 9).scale(1.1, 0.75, 1).translate(-0.044, 0.008, FZ + 0.004), color: '#d8c25a' });
+  parts.push({ geo: P.jitter(P.ico(0.014, 0), 0.002, 9).scale(1.1, 0.75, 1).translate(-0.044, 0.008, FZ + 0.004), color: '#d8c25a' });
   return P.kit(parts);
 }

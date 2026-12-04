@@ -612,15 +612,15 @@ export function bergerieGeometry(P: Prims, [wall, roof, det]: [Col, Col, Col]): 
     { geo: P.box(W, H - 0.006, D, 0, 0.006), color: wall, grad: [0.82, 1.05, 0, H] },
     { geo: prism(D, RH, W, H - 0.001, 0, 0, true), color: wall, grad: [0.9, 1.04, H, top] },
     // Génoise: a fiada de cal e a de telha sob o beiral, na frente e atrás.
-    { geo: P.box(W, 0.003, D + 0.005, 0, H - 0.007), color: lime },
+    { geo: P.box(W - 0.002, 0.003, D + 0.005, 0, H - 0.007), color: lime },
     { geo: P.box(W + 0.002, 0.003, D + 0.009, 0, H - 0.004), color: roof },
     { geo: ridgeSlab(W + 0.012, D / 2, RH, top, E, 1), color: roof, grad: [0.86, 1.06, H, top] },
     { geo: ridgeSlab(W + 0.012, D / 2, RH, top, E, -1), color: roof, grad: [0.86, 1.06, H, top] },
-    { geo: P.box(W + 0.014, 0.004, 0.007, 0, top - 0.001), color: new THREE.Color(roof).multiplyScalar(0.85) },
+    { geo: P.box(W + 0.014, 0.004, 0.007, 0, top + 0.001), color: new THREE.Color(roof).multiplyScalar(0.85) },
     // Porta larga em arco, com a aduela de pedra.
-    { geo: P.box(0.026, 0.02, 0.003, -0.014, 0.006, fz + 0.0006), color: dark },
-    { geo: new THREE.CircleGeometry(0.013, 8, 0, Math.PI).translate(-0.014, 0.026, fz + 0.0016), color: dark },
-    { geo: new THREE.RingGeometry(0.013, 0.017, 8, 1, 0, Math.PI).translate(-0.014, 0.026, fz + 0.0022), color: det },
+    { geo: P.box(0.026, 0.016, 0.003, -0.014, 0.006, fz + 0.0006), color: dark },
+    { geo: new THREE.CircleGeometry(0.013, 8, 0, Math.PI).translate(-0.014, 0.022, fz + 0.0016), color: dark },
+    { geo: new THREE.RingGeometry(0.013, 0.017, 8, 1, 0, Math.PI).translate(-0.014, 0.022, fz + 0.0022), color: det },
     // Janela de persianas.
     { geo: P.box(0.009, 0.011, 0.003, 0.026, 0.02, fz + 0.0006), color: dark },
     { geo: P.box(0.006, 0.012, 0.003, 0.0175, 0.0195, fz + 0.001), color: shutter },
@@ -630,15 +630,17 @@ export function bergerieGeometry(P: Prims, [wall, roof, det]: [Col, Col, Col]): 
   ];
   // Puxado de uma água no lado -x, aberto na frente, com a lenha empilhada.
   const LX = -W / 2 - 0.015, LW = 0.03, LD = D - 0.012, lh = 0.03, a = 0.3;
-  parts.push({ geo: P.box(LW, lh, LD, LX, 0), color: wall, grad: [0.82, 1.04, 0, lh] });
+  // A parede do puxado acompanha a placa: o topo cai de dentro (junto do celeiro) para fora, sem cunha aberta.
+  const y0 = lh + 0.002 + Math.tan(a) * (LW + 0.002), slope = (d: number) => y0 - d * Math.tan(a) - 0.0005;
+  parts.push({ geo: slopedBox(LD, slope(LW + 0.002), slope(0.002), LW, 0, 0, 0).rotateY(Math.PI / 2).translate(LX, 0, 0), color: wall, grad: [0.82, 1.04, 0, y0] });
   parts.push({ geo: P.box(LW - 0.006, lh - 0.008, 0.003, LX, 0, LD / 2 + 0.0006), color: dark });
-  for (let i = 0; i < 3; i++) parts.push({ geo: P.cyl(0.003, 0.003, LW - 0.01, 5).rotateZ(Math.PI / 2).translate(LX, 0.004 + i * 0.005, LD / 2 + 0.0035), color: '#8a6a4a' });
+  for (let i = 0; i < 3; i++) parts.push({ geo: P.cyl(0.003, 0.003, LW - 0.01, 5).rotateZ(Math.PI / 2).translate(LX + (LW - 0.01) / 2, 0.004 + i * 0.005, LD / 2 + 0.0035), color: '#8a6a4a' });
   const sl = LW + 0.01;
-  parts.push({ geo: new THREE.BoxGeometry(sl, 0.004, LD + 0.008).translate(-sl / 2, 0.002, 0).rotateZ(a).translate(-W / 2 + 0.002, lh + 0.002 + Math.tan(a) * (LW + 0.002), 0), color: roof });
+  parts.push({ geo: new THREE.BoxGeometry(sl, 0.004, LD + 0.008).translate(-sl / 2, 0.002, 0).rotateZ(a).translate(-W / 2 + 0.002, y0, 0), color: roof });
   // Cocho de pedra e o cipreste atrás.
   parts.push({ geo: P.box(0.028, 0.008, 0.01, 0.026, 0, fz + 0.012), color: det });
   parts.push({ geo: P.box(0.024, 0.002, 0.006, 0.026, 0.0065, fz + 0.012), color: '#5f8aa0' });
-  parts.push({ geo: P.box(0.003, 0.008, 0.003, 0.04, 0, -fz - 0.014), color: '#5a4030' });
-  parts.push({ geo: lathe([[0, 0.006], [0.011, 0.012], [0.013, 0.03], [0.009, 0.06], [0.002, 0.085], [0, 0.088]], 6, 0.04, -fz - 0.014), color: '#2f4a2c', grad: [0.8, 1.1, 0.006, 0.085] });
+  parts.push({ geo: P.box(0.003, 0.008, 0.003, 0.04, 0, -fz - 0.02), color: '#5a4030' });
+  parts.push({ geo: lathe([[0, 0.006], [0.011, 0.012], [0.013, 0.03], [0.009, 0.06], [0.002, 0.085], [0, 0.088]], 6, 0.04, -fz - 0.02), color: '#2f4a2c', grad: [0.8, 1.1, 0.006, 0.085] });
   return P.kit(parts);
 }

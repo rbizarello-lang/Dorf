@@ -620,7 +620,7 @@ export function gambrelGeometry(P: Prims, [wall, roof, trim]: [Col, Col, Col]): 
   parts.push({ geo: P.box(0.02, 0.003, 0.004, 0, HW + 0.016, dz + 0.0004), color: trim });
   parts.push({ geo: P.box(0.004, 0.004, 0.016, 0, HK + 0.002, fz + 0.006), color: trim });
   // Tábuas de canto brancas e as janelinhas do estábulo dos lados.
-  for (const x of [-W / 2, W / 2]) for (const z of [-fz, fz]) parts.push({ geo: P.box(0.004, HW - S, 0.004, x - Math.sign(x) * 0.0015, S, z - Math.sign(z) * 0.0015), color: trim });
+  for (const x of [-W / 2, W / 2]) for (const z of [-fz, fz]) parts.push({ geo: P.box(0.004, HW - S, 0.004, x - Math.sign(x) * 0.0008, S, z - Math.sign(z) * 0.0008), color: trim });
   for (const s of [-1, 1]) for (const z of [-0.022, 0.018]) {
     parts.push({ geo: P.box(0.003, 0.01, 0.012, s * (W / 2 + 0.0006), S + 0.014, z), color: trim });
     parts.push({ geo: P.box(0.003, 0.007, 0.009, s * (W / 2 + 0.0012), S + 0.0155, z), color: dark });
@@ -628,7 +628,7 @@ export function gambrelGeometry(P: Prims, [wall, roof, trim]: [Col, Col, Col]): 
   // Cúpula de ventilação com as venezianas, o telhadinho em pirâmide e o cata-vento.
   const cy = HR - 0.004;
   parts.push({ geo: P.box(0.013, 0.016, 0.013, 0, cy, 0), color: trim });
-  parts.push({ geo: P.box(0.014, 0.008, 0.009, 0, cy + 0.005, 0), color: dark });
+  parts.push({ geo: P.box(0.009, 0.008, 0.014, 0, cy + 0.005, 0), color: dark });
   parts.push({ geo: P.cone(0.012, 0.012, 4).rotateY(Math.PI / 4).translate(0, cy + 0.016, 0), color: roof });
   parts.push({ geo: P.box(0.0014, 0.012, 0.0014, 0, cy + 0.026, 0), color: '#3a3430' });
   parts.push({ geo: P.box(0.011, 0.003, 0.001, 0.002, cy + 0.034, 0), color: '#c9a24a' });
