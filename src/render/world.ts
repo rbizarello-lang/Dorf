@@ -2906,8 +2906,9 @@ export class World {
     if (st && st.board === board && st.key === w.tile.key) return st;
     const span = viaductSpan(board, (q, r) => this.levelOf(q, r, board));
     if (!span) return (this.spanState = null);
-    const sig = `${w.tile.key}.${span.dir}.${span.bend}.${span.cells.length}`;
-    // A mesma obra num tabuleiro refeito (desfazer, carregar) guarda a altura já lida: a ponte não pula.
+    // A semente e o tema entram na assinatura: outra partida com o canteiro na mesma casa lê a altura do próprio chão.
+    const sig = `${this.theme.id}.${this.reliefSeed}.${w.tile.key}.${span.dir}.${span.bend}.${span.cells.length}`;
+    // A mesma obra num tabuleiro refeito na mesma sessão (desfazer) guarda a altura já lida: a ponte não pula.
     const deck = st && st.sig === sig ? st.deck : undefined;
     return (this.spanState = { board, key: w.tile.key, span, plan: viaductPlan(span, deck?.portal), keys: new Set(span.cells.map((c) => c.key)), sig, deck });
   }
