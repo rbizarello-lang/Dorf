@@ -55,10 +55,16 @@ export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'e
   | 'tulipa-dourada'
   // abadia: a abadia cisterciense de Sénanque com o claustro e as fileiras de lavanda (Provença; src/render/kits/provenca.ts)
   | 'abadia'
+  // lavoir: o lavadouro da aldeia, tanque de pedra coberto de telha-canal com a bica, o varal e o cesto (Provença; src/render/kits/provenca.ts)
+  | 'lavoir'
   // acucar: a cabana de açúcar de bordo com o vapor, a fornalha, a lenha e os baldes nos troncos (Nova Inglaterra; src/render/kits/novainglaterra.ts)
   | 'acucar'
+  // merinos: o redil de muro de pedra seca com o telheiro de tosquia, os fardos de lã e as ovelhas merinas (Nova Inglaterra; src/render/kits/novainglaterra.ts)
+  | 'merinos'
   // pombal: o pombal escavado no tufo com a fachada pintada, a escada e os pombos (Capadócia; src/render/kits/capadocia.ts)
   | 'pombal'
+  // cidade-subterranea: a boca da cidade subterrânea no tufo, com a rampa, a mó de rolar e os poços de ventilação (Capadócia)
+  | 'cidade-subterranea'
   // As árvores anciãs de cada paisagem, esculpidas (src/render/kits/ancias.ts): a tília da vila (Holanda), o sicômoro de Hátor (Egito), o jequitibá (Brasil), o freixo da fazenda (Inverno), o lariço milenar (Alpes), a oliveira milenar (Provença), o Charter Oak (Nova Inglaterra) e o plátano milenar (Capadócia)
   | 'tilia-ancia' | 'sicomoro-ancia' | 'jequitiba-ancia' | 'freixo-ancia' | 'larico-ancia' | 'oliveira-ancia' | 'carvalho-ancia' | 'cinar-ancia';
 
@@ -66,7 +72,7 @@ export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'e
  * Bichos que o efeito 'bichos' põe a viver na peça. São nomes de `AnimalKind` (`src/themes/types.ts`), que o render já
  * sabe desenhar e fazer andar (o `scribe` é gente: o escriba que mede a cheia anda como os bichos); a lista fica aqui porque `src/core` não importa os temas (o compilador confere em `lib.ts`).
  */
-export type EggAnimal = 'ibis' | 'heron' | 'deer' | 'fox' | 'duck' | 'ox' | 'reindeer' | 'crab' | 'mule' | 'scribe';
+export type EggAnimal = 'ibis' | 'heron' | 'deer' | 'fox' | 'duck' | 'ox' | 'reindeer' | 'crab' | 'mule' | 'scribe' | 'donkey' | 'sheep';
 
 /** Onde o kit do ovo prefere ficar na peça: num setor do terreno (prado, mata, campo de cultivo) ou na beira da água. */
 export type EggWhere = 'prado' | 'floresta' | 'campo' | 'margem';
