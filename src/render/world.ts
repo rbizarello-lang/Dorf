@@ -724,7 +724,7 @@ interface Drop {
 }
 
 /** Construções de interação: sobem do chão depois que a peça assenta. */
-const BUILDS: ReadonlySet<string> = new Set(['logs', 'mill', 'sails', 'rotor', 'fence', 'apiary', 'landmark', 'pennant']);
+const BUILDS: ReadonlySet<string> = new Set(['logs', 'mill', 'sails', 'rotor', 'fence', 'apiary', 'landmark', 'landmark:0', 'landmark:1', 'landmark:2', 'pennant']);
 /** Instante (depois de assentar) em que o andaime começa a desmontar. */
 const SCAFFOLD_DOWN = 0.9;
 const easeOutBack = (x: number) => 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);
@@ -2671,7 +2671,8 @@ export class World {
     const geo = this.lib.geo(`center:${era}`);
     if (!geo) return;
     const m = new THREE.InstancedMesh(instGeometry(geo, 1), this.lib.material('center'), 1);
-    m.setMatrixAt(0, tmpM.identity());
+    const k = this.theme.centerScale ?? 1;
+    m.setMatrixAt(0, tmpM.makeScale(k, k, k));
     setInstColor(m, 0, tmpColor.set(this.theme.ui.accent));
     m.castShadow = this.quality !== 'low';
     m.receiveShadow = true;
@@ -2699,7 +2700,9 @@ export class World {
       const geo = this.lib.geo(`monument:${k}`);
       const ang = spots[k];
       if (!geo || ang === undefined) continue;
-      const x = Math.cos(ang) * 0.23, z = Math.sin(ang) * 0.23;
+      // A praça cresce com o Centro (`Theme.centerScale`): os monumentos acompanham o anel das cabanas.
+      const ring = 0.23 * (this.theme.centerScale ?? 1);
+      const x = Math.cos(ang) * ring, z = Math.sin(ang) * ring;
       const mesh = new THREE.InstancedMesh(instGeometry(geo, 1), this.lib.material(`monument:${k}`), 1);
       mesh.setMatrixAt(0, tmpM.makeTranslation(x, 0, z).multiply(tmpM2.makeRotationY(Math.atan2(x, z))));
       setInstColor(mesh, 0, tmpColor.set('#ffffff'));
@@ -2779,7 +2782,8 @@ export class World {
       xz = 0.7 + 0.3 * Math.min(1, b * 1.6);
       if (b >= 1) this.centerAnim = -1;
     }
-    this.center?.setMatrixAt(0, tmpM.makeScale(xz, y, xz));
+    const k = this.theme.centerScale ?? 1;
+    this.center?.setMatrixAt(0, tmpM.makeScale(xz * k, y * k, xz * k));
     if (this.center) this.center.instanceMatrix.needsUpdate = true;
   }
 
@@ -2849,12 +2853,14 @@ export class World {
     const k = this.wonderShown / full;
     const { h, w } = this.lib.wonderSize;
     const y0 = WONDER_PODIUM;
-    W.base.setMatrixAt(0, tmpM.makeTranslation(W.x, W.y, W.z));
-    W.body.setMatrixAt(0, tmpM.makeTranslation(W.x, W.y + y0, W.z).multiply(tmpM2.makeScale(1, Math.max(0.001, k), 1)));
+    // O canteiro fica na cota do miolo plano da peça (`coreH` em `buildTile`), que muda quando uma vizinha refaz a encosta.
+    const Wy = W.y + this.riseAt(W.x, W.z);
+    W.base.setMatrixAt(0, tmpM.makeTranslation(W.x, Wy, W.z));
+    W.body.setMatrixAt(0, tmpM.makeTranslation(W.x, Wy + y0, W.z).multiply(tmpM2.makeScale(1, Math.max(0.001, k), 1)));
     W.body.visible = k > 0.001;
     const done = this.wonderShown >= full;
     W.crown.visible = done;
-    W.crown.setMatrixAt(0, tmpM.makeTranslation(W.x, W.y, W.z));
+    W.crown.setMatrixAt(0, tmpM.makeTranslation(W.x, Wy, W.z));
     if (W.scaffold) {
       // Andaime em volta da obra: três seções por lado, viradas para fora, da altura da obra.
       W.scaffold.visible = !done;
@@ -2865,7 +2871,7 @@ export class World {
         for (const t of [-0.62, 0, 0.62]) {
           const lx = t * half, lz = half;
           const c = Math.cos(ang), sn = Math.sin(ang);
-          tmpM.makeTranslation(W.x + lx * c + lz * sn, W.y + y0, W.z - lx * sn + lz * c).multiply(tmpM2.makeRotationY(ang)).multiply(tmpQ.makeScale(1.3, sy, 0.5));
+          tmpM.makeTranslation(W.x + lx * c + lz * sn, Wy + y0, W.z - lx * sn + lz * c).multiply(tmpM2.makeRotationY(ang)).multiply(tmpQ.makeScale(1.3, sy, 0.5));
           W.scaffold.setMatrixAt(i++, tmpM);
         }
       }

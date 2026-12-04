@@ -40,7 +40,7 @@ const cases = [
   { name: 'provenca', q: 'theme=provenca&seed=7&auto=8&quality=low', backend: 'webgpu', theme: 'Provença', tiles: 9 },
   { name: 'novainglaterra-webgl', q: 'theme=novainglaterra&seed=7&auto=8&quality=low&webgl', backend: 'webgl2', theme: 'Nova Inglaterra', tiles: 9 },
   { name: 'capadocia-webgl', q: 'theme=capadocia&seed=7&auto=8&quality=low&webgl', backend: 'webgl2', theme: 'Capadócia', tiles: 9 },
-  { name: 'chamonix-webgl', q: 'mode=terra&theme=chamonix&seed=7&auto=8&quality=low&webgl', backend: 'webgl2', theme: 'Chamonix', mode: 'Terra contínua', tiles: 9 },
+  { name: 'chamonix-webgl', q: 'mode=terra&theme=chamonix&seed=7&auto=8&quality=low&webgl', backend: 'webgl2', theme: 'Alpes', mode: 'Terra contínua', tiles: 9 },
   // O modo Relevo liga o encaixe fluido (chão, água e costa deslocados) por padrão: confere os dois backends.
   { name: 'relevo', q: 'mode=relevo&theme=holanda&seed=3&auto=12&quality=low', backend: 'webgpu' },
   { name: 'relevo-webgl', q: 'mode=relevo&theme=oriental&seed=3&auto=12&quality=low&webgl', backend: 'webgl2' },
