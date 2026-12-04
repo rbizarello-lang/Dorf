@@ -32,6 +32,7 @@ import { bayMouth } from './bay';
 import { riverMap } from './riverMap';
 import { makeAuroraDome } from './aurora';
 import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
+import { bandCrop } from './tulipFields';
 import { GROUND_COLOR_RANGE, groundAttr16, groundClip, packGround, tulipAlpha, weldGround, type Weld } from './groundMesh';
 import { LandTrace, type TraceWorld } from './landTrace';
 import { P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
@@ -1406,11 +1407,14 @@ export class World {
     }
     U.fieldSnow.value = theme.fieldSnow ?? 1;
     U.tulipField.value = theme.tulipFields ? 1 : 0;
-    const tulip = theme.crops.find((crop) => crop.style === 'tulip');
-    if (tulip && theme.tulipFields) {
+    const tulip = bandCrop(theme);
+    if (tulip) {
       U.tulipSoil.value.set(tulip.soil);
       for (let i = 0; i < U.tulipColors.length; i++) U.tulipColors[i].value.set(tulip.colors[i % tulip.colors.length]);
     }
+    // A folha da lavanda é cinza-sálvia, não o verde da tulipa.
+    if (tulip?.style === 'lavender') U.tulipLeaf.value.set(1.56, 1.18, 2.9);
+    else U.tulipLeaf.value.set(1, 1, 1);
     U.rockColor.value.set(theme.relief?.rock ?? theme.rock);
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
     this.eggClear();
@@ -4504,14 +4508,16 @@ export class World {
   }
 
   /** Posição da i-ésima serra ou morro assentado (`window.__relief`), ou null. */
-  reliefPos(i: number): { x: number; z: number; kind: string } | null {
-    const all: { x: number; z: number; kind: string }[] = [];
+  reliefPos(i: number): { x: number; z: number; kind: string; fx: number; fz: number } | null {
+    const all: { x: number; z: number; kind: string; fx: number; fz: number }[] = [];
     for (const [k, p] of this.pools) {
       const kind = poolKey(k);
-      if (kind !== 'peak' && kind !== 'hill') continue;
+      if (kind !== 'peak' && kind !== 'hill' && kind !== 'mosteiro') continue;
       for (let j = 0; j < p.count; j++) {
         p.mesh.getMatrixAt(j, tmpM);
-        all.push({ x: tmpM.elements[12], z: tmpM.elements[14], kind });
+        // fx, fz: para onde aponta a frente (+x) do kit, já girado.
+        const e = tmpM.elements, n = Math.hypot(e[0], e[2]) || 1;
+        all.push({ x: e[12], z: e[14], kind, fx: e[0] / n, fz: e[2] / n });
       }
     }
     return all[i] ?? null;

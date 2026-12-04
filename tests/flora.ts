@@ -24,9 +24,7 @@ const MAX_SHARED = 0.4;
 /** Peso mínimo, na mata do tema, das formas que só ele usa. */
 const MIN_OWN = 0.15;
 /** Temas ainda sem árvore própria, com o motivo (some da lista quando o tema ganhar a sua). */
-const OWN_PENDING: Record<string, string> = {
-  novainglaterra: 'espera o olmo em vaso e o pinheiro-branco (onda 2 do estudo)',
-};
+const OWN_PENDING: Record<string, string> = {};
 
 let fails = 0;
 const ok = (c: boolean, msg: string) => {

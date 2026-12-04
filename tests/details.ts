@@ -199,7 +199,7 @@ for (const theme of THEMES) {
   const kinds = Object.keys(count).filter((k) => k !== 'banca na praça').length;
   totals.push(`${theme.id} ${kinds} tipos, ${perTier.map((v) => (v / (layouts.length * SEEDS)).toFixed(1)).join(' → ')} por peça`);
 }
-ok(totals.length >= 6, `seis temas com detalhes (${totals.length})`);
+ok(totals.length === THEMES.length, `todos os temas com detalhes (${totals.length} de ${THEMES.length})`);
 
 // Cada kit de enfeite monta com os atributos do contrato (cor, tinta, brilho) e poucos triângulos.
 const KITS: Record<PropKit, true> = { varal: true, banca: true, barris: true, lenha: true, canteiro: true, anforas: true, toro: true, secador: true, rede: true, feno: true, bebedouro: true, vasos: true, cestos: true, sacos: true, feixes: true, tina: true, marco: true, cerca: true, bandeirolas: true, divisa: true };

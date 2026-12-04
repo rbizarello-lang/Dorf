@@ -31,7 +31,7 @@ export type FloraGeo =
   | 'tamarisk' // tamargueira: moita alta de varas arqueadas, cada uma com uma pluma (a margem do Nilo)
   | 'plane' // plátano podado em candelabro: tronco claro e malhado, braços grossos e a copa em mesa (a praça da Provença)
   | 'aleppo' // pinheiro-de-alepo: tronco torto e deitado pelo vento, copa clara amontoada de um lado só
-  | 'olive' // oliveira: tronco grosso e retorcido que se abre em dois, com dois lóbulos de copa prateada
+  | 'oldolive' // oliveira velha: tronco grosso e retorcido que se abre em dois, com dois lóbulos de copa prateada
   | 'elm' // olmo-americano: fuste limpo que se abre em vaso e segura um guarda-chuva largo, de pontas caídas
   | 'whitepine' // pinheiro-branco: mastro reto com bandejas horizontais desencontradas e o topo torto
   | 'sugarmaple' // bordo-açucareiro no outono: copa oval cheia, amarela embaixo e vermelha em cima
@@ -39,7 +39,7 @@ export type FloraGeo =
   | 'apricot'; // damasqueiro em flor: árvore de pomar, baixa, em taça, com as flores em pipoca nos ramos
 
 /** Todas as formas deste arquivo: o teste monta cada uma, esteja ou não na mata de um tema. */
-export const FLORA_GEOS: readonly FloraGeo[] = ['pollard', 'alder', 'doum', 'sugi', 'momiji', 'buriti', 'tortuosa', 'scots', 'birchbare', 'larch', 'arolla', 'ipe', 'mango', 'rowan', 'akamatsu', 'tamarisk', 'plane', 'aleppo', 'olive', 'elm', 'whitepine', 'sugarmaple', 'openpoplar', 'apricot'];
+export const FLORA_GEOS: readonly FloraGeo[] = ['pollard', 'alder', 'doum', 'sugi', 'momiji', 'buriti', 'tortuosa', 'scots', 'birchbare', 'larch', 'arolla', 'ipe', 'mango', 'rowan', 'akamatsu', 'tamarisk', 'plane', 'aleppo', 'oldolive', 'elm', 'whitepine', 'sugarmaple', 'openpoplar', 'apricot'];
 
 type V3 = [number, number, number];
 type Col = THREE.ColorRepresentation;
@@ -307,7 +307,7 @@ export function floraParts(geo: FloraGeo, trunk: Col, far: boolean): Part[] {
       if (!far) parts.push(blob(0.052, [1.1, 0.85, 1.1], [0.17, 0.25, -0.02], 124, [0.72, 1.04, 0.21, 0.29]));
       return parts;
     }
-    case 'olive': {
+    case 'oldolive': {
       // Tronco de séculos: curto, grosso e torcido, abre em dois braços; a copa são dois lóbulos baixos, com o vão entre eles.
       const bark = '#6e6156', fork: V3 = [0.012, 0.075, 0.004];
       const parts: Part[] = [wood([0, 0, 0], fork, 0.036, 0.028, bark)];

@@ -1,0 +1,192 @@
+import { T } from '../core/tiles';
+import type { Theme } from './types';
+
+// Nova Inglaterra no outono (estudo "Novos temas para o Retalhos", 03/12/2026): Vermont e New Hampshire entre 1820 e
+// 1860, a era de ouro dos muros de pedra e das pontes cobertas, antes da guerra e das fábricas. O ano fica travado no
+// outono (`season: 2`): a mata é de bordos em vermelho, laranja e ouro com o pinheiro-branco escuro de contraste, a lavoura
+// está na colheita (medas de milho e abóboras), o casario é de tábuas brancas com celeiros vermelhos, a torre branca da
+// meeting house marca a vila e o rio passa sob a ponte coberta. Fecha o ciclo das estações: Oriente na primavera, Egito no
+// verão, Nova Inglaterra no outono e Inverno no inverno. Segredo causado: a cabana de açúcar de bordo dos Abenaki.
+
+export const novainglaterra: Theme = {
+  id: 'novainglaterra',
+  name: 'Nova Inglaterra',
+  era: 'Vermont e New Hampshire · 1820 a 1860, no outono',
+  period: 'contemporanea',
+  tagline: 'Bordos em fogo, celeiros vermelhos, a torre branca da igreja e muros de pedra entre os campos.',
+  terrainNames: ['Pasto', 'Bosque de bordos', 'Lavoura', 'Vila', 'Riacho', 'Estrada de terra'],
+  terrainColors: ['#b9a261', '#b3421f', '#c98a3a', '#ede8dc', '#3f5e6c', '#8c7a62'],
+  bg: '#d9cdb8',
+  voidFill: '#d8cbb2',
+  voidLine: '#ebe2d0',
+  sun: '#fff1d6',
+  sunIntensity: 2.45,
+  sunDir: [-0.48, 0.76, -0.4],
+  hemiSky: '#e5f0ff',
+  hemiGround: '#8a7a58',
+  hemiIntensity: 1.55,
+  // Vila clara (tábuas e cascalho) acima do pasto seco; o chão da lavoura é o restolho da colheita.
+  ground: ['#a89a5a', '#7a5a38', '#b89050', '#c6bca0', '#8a9a8a', '#9a8a6a'],
+  side: '#717573',
+  sideDark: '#454b4e',
+  water: '#3f5e6c',
+  bank: '#c2c5b6',
+  road: 'dirt',
+  roadBed: '#9a8a6a',
+  roadDetail: '#6a5a46',
+  sleeper: '#5f4939',
+  vehicle: 'oxcart',
+  vehicleColors: ['#8e2f22', '#6a5f55'],
+  // Mata do estudo da vegetação: o bordo-açucareiro com o outono subindo pela copa (a base na cor da instância, o alto já
+  // vermelho), o pinheiro-branco de bandejas escuras, o olmo em vaso do largo da vila, o carvalho e a bétula.
+  forest: [
+    { geo: 'sugarmaple', weight: 0.34, colors: ['#e08a2a', '#d9741e', '#e0b02b', '#c8521f'] },
+    { geo: 'whitepine', weight: 0.24, colors: ['#2f4a3a', '#38553f', '#2a4436'] },
+    { geo: 'elm', weight: 0.14, colors: ['#e0b02b', '#d9a02b', '#e8c040'] },
+    { geo: 'oak', weight: 0.16, colors: ['#b3321f', '#c8421f', '#a82a1a'] },
+    { geo: 'birch', weight: 0.12, colors: ['#e0b02b', '#e8c040'] },
+  ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'round', weight: 0.4, colors: ['#b3321f', '#c8421f', '#a82a1a'] },
+      { geo: 'oak', weight: 0.25, colors: ['#d9741e', '#c8641a', '#e08a2a'] },
+      { geo: 'birch', weight: 0.15, colors: ['#e0b02b', '#e8c040'] },
+      { geo: 'conifer', weight: 0.2, colors: ['#2f4a3a', '#38553f'] },
+    ],
+    relief: { amp: 0.5, style: 'serra', tall: 0.9, rock: '#8c8a82', slopeTrees: ['whitepine', 'sugarmaple'] },
+  },
+  trunk: '#584936',
+  treesPerSector: [6, 9],
+  // Casa de tábuas branca com as molduras e as persianas verdes (Cape e Federal), o celeiro comprido de tábuas
+  // verticais vermelhas (tinta caseira de óxido de ferro, leite e cal) e o sobrado Federal de quatro águas. Telhado de
+  // telha de madeira acinzentada.
+  houses: [
+    { weight: 0.45, body: 'cottage', roof: 'gable', walls: ['#f2eee4', '#f6f2ea', '#ebe5d6'], roofs: ['#6e655c', '#7a6e62', '#5e5852'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
+    { weight: 0.35, body: 'long', roof: 'gable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#5e5852', '#6e655c'], trim: '#ede8dc', trimStyle: 'tabuado' },
+    { weight: 0.2, body: 'tall', roof: 'hip', walls: ['#ede8dc', '#e8e0cc'], roofs: ['#4e4c50', '#5a5654'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
+  ],
+
+  landmark: 'church',
+  landmarkChance: 0.18,
+  landmarkColors: ['#ede8dc', '#6a5f55', '#2f4a3a'],
+  window: '#ffd59b',
+  mill: 'granary',
+  // Ponte coberta de tábuas vermelhas (a treliça de Ithiel Town é de 1820).
+  bridge: { style: 'covered', colors: ['#8e2f22', '#5a5048'] },
+  // A lavoura na colheita: medas de milho de pé no restolho, abóboras na rama seca e a aveia madura.
+  crops: [
+    { style: 'shock', weight: 0.45, colors: ['#d2b46a', '#c4a55a', '#dcc078'], soil: '#8a6e48' },
+    { style: 'pumpkin', weight: 0.35, colors: ['#d9721f', '#e08030', '#c86418', '#e89a3a'], soil: '#5e4a34' },
+    { style: 'wheat', weight: 0.2, colors: ['#c8a85a', '#d8b86a'], soil: '#8a7048' },
+  ],
+  barn: { style: 'schuur', colors: ['#8e2f22', '#6a5f55', '#ede8dc'] },
+  grass: ['#b9a261', '#a89450', '#c4ae6a'],
+  bush: ['#9a5a2a', '#b3421f', '#c98a3a'],
+  flowers: ['#7b5aa6', '#d8b21f', '#d9721f'],
+  // Beira de mata de outono: o sumagre de espigas vermelhas e a samambaia.
+  undergrowth: { bush: 'sumac', bushAccent: '#a02a22', grass: 'fern' },
+  rock: '#8c8a82',
+  // Detalhes vivos: lenha sob telhado, bebedouro de pedra, medas de feno e varal nos quintais; o lavrador e o espantalho; as vacas com o pastor; a lavadeira no riacho.
+  details: {
+    // Detalhes parados por lugar; `tier` é a camada da peça em que entram (o cenário cresce com o mapa).
+    scatter: [
+      // Quintal.
+      { kit: 'lenha', where: 'quintal', weight: 1, colors: ['#5a4638', '#6a5040', '#4a3a30'] },
+      { kit: 'feno', where: 'quintal', weight: 0.7, colors: ['#d0b870', '#c0a860'] },
+      { kit: 'bebedouro', where: 'quintal', weight: 0.6, colors: ['#a8a49a', '#98948a'] },
+      { kit: 'varal', where: 'quintal', weight: 0.6, colors: ['#a83a2f', '#3f5f8a', '#d8b84a'] },
+      { kit: 'vasos', where: 'quintal', tier: 1, weight: 0.8, colors: ['#c8322a', '#e86a5a', '#d8443a'] },
+      { kit: 'cerca', where: 'quintal', tier: 1, weight: 0.6, colors: ['#ffffff'] },
+      { kit: 'cestos', where: 'quintal', tier: 1, weight: 0.5, colors: ['#c8452f', '#e8c86a'] },
+      { kit: 'tina', where: 'quintal', tier: 1, weight: 0.4, colors: ['#f0ead8', '#3f5f8a'] },
+      { kit: 'sacos', where: 'quintal', tier: 2, weight: 0.4, colors: ['#d8ccb0', '#c8bc9c'] },
+      // Pracinha.
+      { kit: 'bebedouro', where: 'praca', tier: 2, weight: 1, colors: ['#a8a49a', '#98948a'] },
+      { kit: 'vasos', where: 'praca', tier: 2, weight: 0.8, colors: ['#c8322a', '#e86a5a'] },
+      // Beira do caminho.
+      { kit: 'marco', where: 'rua', tier: 1, weight: 1, colors: ['#a8a49a', '#98948a'] },
+      { kit: 'lenha', where: 'rua', tier: 2, weight: 0.5, colors: ['#5a4638', '#6a5040'] },
+      // Lavoura.
+      { kit: 'feixes', where: 'lavoura', tier: 1, weight: 1, colors: ['#d0b870', '#c0a860'] },
+      { kit: 'sacos', where: 'lavoura', tier: 2, weight: 0.5, colors: ['#d8ccb0', '#c8bc9c'] },
+      { kit: 'cestos', where: 'lavoura', tier: 2, weight: 0.4, colors: ['#c8452f', '#e8c86a'] },
+      // Prado.
+      { kit: 'bebedouro', where: 'prado', tier: 1, weight: 0.8, colors: ['#a8a49a', '#98948a'] },
+      { kit: 'feno', where: 'prado', tier: 1, weight: 0.8, colors: ['#d0b870', '#c0a860'] },
+      { kit: 'cerca', where: 'prado', tier: 2, weight: 0.5, colors: ['#ffffff'] },
+      { kit: 'marco', where: 'prado', tier: 2, weight: 0.3, colors: ['#98948a', '#81898a'] },
+      // Orla da mata.
+      { kit: 'lenha', where: 'mata', tier: 1, weight: 1, colors: ['#5a4638', '#6a5040', '#4a3a30'] },
+      { kit: 'cestos', where: 'mata', tier: 2, weight: 0.4, colors: ['#b88a5a', '#c8452f'] },
+      // Margem.
+      { kit: 'tina', where: 'margem', tier: 1, weight: 0.5, colors: ['#f0ead8', '#a83a2f'] },
+      { kit: 'cestos', where: 'margem', tier: 1, weight: 0.5, colors: ['#9ab0b8', '#c8452f'] },
+      { kit: 'rede', where: 'margem', tier: 2, weight: 0.4, colors: ['#6a7468', '#8a8a6a'] },
+    ],
+    stalls: ['#a83a2f', '#2f5f4a'],
+    farmer: 0.4,
+    scarecrow: { chance: 0.3, colors: ['#a83a2f', '#3f5f8a', '#8a6a4a'] },
+    herd: { chance: 0.4, size: [3, 5], shepherd: 0.6 },
+    washer: 0.45,
+    hens: { chance: 0.4, colors: ['#f4efe4', '#c8743a', '#3a3430'] },
+    dog: { chance: 0.4, colors: ['#e8dcc8', '#a8643a'] },
+    fisher: 0.45,
+    woodcutter: 0.45,
+    campfire: 0.5,
+    bunting: ['#a83a2f', '#f0ead8', '#2f5f4a'],
+    garden: 0.35,
+    meadow: 0.5,
+    fence: ['#7a5a3e', '#8a6a4a'],
+  },
+  animals: { kind: 'cow', colors: ['#1e1a18', '#efe8dc', '#8a5a3a'] },
+  fauna: [
+    { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], time: 'tarde', where: 'floresta', chance: 0.2 },
+    { kind: 'moose', weight: 0.5, colors: ['#4a3a2a', '#5a4434'], time: 'tarde', where: 'agua', chance: 0.12 },
+  ],
+  ambience: [{ kind: 'agua', weight: 0.75 }, { kind: 'aves', weight: 0.6 }, { kind: 'sinos', weight: 0.28 }],
+  boat: 'rowboat',
+  boatColors: ['#76563e', '#b19571'],
+  lily: '#dce6d6',
+  smoke: '#d6dad7',
+  weather: { kind: 'leaves', colors: ['#c8421f', '#e0a02b'], density: 0.35 },
+  sparkle: '#f4f5de',
+  ui: { accent: '#8e2f22', panel: '#f4eee2', ink: '#2e2420', soft: '#6a5a50', frame: 'madeira', emblem: 'bordo' },
+  grade: { shadow: '#5a6a8a', light: '#f8d8a0', saturation: 1.05 },
+  atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
+  season: 2,
+  relief: { amp: 0.5, style: 'serra', tall: 0.9, rock: '#8c8a82', slopeTrees: ['conifer', 'round'] },
+  synergy: { lumber: 'Serraria do riacho', mill: 'Moinho de cidra', pasture: 'Pasto murado', apiary: 'Colmeias do pomar' },
+  blessingNames: { cartographers: 'Agrimensores', builders: 'Mestres carpinteiros', pilgrims: 'Viajantes da diligência' },
+  folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558' },
+  music: { scale: [0, 2, 4, 5, 7, 9, 11], timbre: 'bell' },
+  // Maravilha: o Celeiro Redondo de Pedra dos Shakers (Hancock, 1826).
+  wonder: { name: 'Celeiro Redondo dos Shakers', core: 'roundbarn', colors: ['#aaa496', '#5a5048', '#ede8dc'] },
+  eras: ['Clareira', 'Povoado', 'Vila da praça', 'Cidade do moinho'],
+  center: 'spire',
+  // As casas de tábuas não começam como taipa e palha: a vila cresce em número, não muda de material.
+  eraHouses: false,
+  eggs: [
+    {
+      // Segredo causado: uma mata grande de bordos que encosta na vila ganha a cabana de açúcar no meio das árvores, com o
+      // vapor saindo do lanternim e os baldes nos troncos.
+      id: 'cabana-de-acucar',
+      name: 'Cabana de açúcar',
+      note: 'A mata de bordos chegou à vila: os vizinhos furam os troncos, penduram os baldes e fervem a seiva na cabana de açúcar.',
+      lore: 'O açúcar de bordo é técnica dos Abenaki e de outros povos da floresta do nordeste: talhar o tronco no degelo, recolher a seiva e ferver até virar xarope e açúcar. Os colonos a aprenderam com eles e a registraram em 1704 e em 1722. A colheita é em março, quando as noites ainda gelam e os dias já esquentam; no outono o bordo só pinta a mata.',
+      hint: 'Faça uma mata grande de bordos chegar até a vila.',
+      when: [{ kind: 'grupo', terrain: T.Forest, min: 7 }, { kind: 'bordas', terrain: T.Village, min: 1 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'acucar', scale: 2.6, size: 0.1, where: 'floresta' }, { kind: 'bichos', animal: 'deer', n: 2, colors: ['#8a6247', '#aa7c58'] }, { kind: 'som', sound: 'sinos' }],
+    },
+    {
+      id: 'feira-do-condado',
+      name: 'Feira do condado',
+      note: 'Primeira semana de outubro: a vila desce para a feira do condado, com o gado enfeitado e as abóboras na balança.',
+      lore: 'Elkanah Watson levou duas ovelhas merino para a praça de Pittsfield, Massachusetts, em 1807, e em 1811 organizou ali a primeira feira agrícola do condado de Berkshire, com prêmios para o melhor gado e a melhor colheita. Nos anos de 1820 cada condado da Nova Inglaterra tinha a sua, sempre no começo do outono.',
+      when: [{ kind: 'data' }],
+      holidays: [{ month: 10, day: 1, until: { month: 10, day: 7 } }],
+      effect: [{ kind: 'evento', event: 'procissao' }, { kind: 'ceu', tint: '#ffb060', strength: 0.18, seconds: 0 }, { kind: 'som', sound: 'sinos' }],
+    },
+  ],
+};
