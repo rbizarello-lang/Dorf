@@ -360,7 +360,7 @@ export function greenCenterParts(P: Prims, era: number, c: GreenColors): { parts
   };
   /** Cerca branca de estacas entre dois pontos do chão (o "green" cercado para o gado não entrar). */
   const pickets = (x0: number, z0: number, x1: number, z1: number) => {
-    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(len / 0.009));
+    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(len / 0.012));
     add(P.strut([x0, 0.012, z0], [x1, 0.012, z1], 0.0022), c.white);
     for (let i = 0; i <= n; i++) {
       const t = i / n;
@@ -374,12 +374,12 @@ export function greenCenterParts(P: Prims, era: number, c: GreenColors): { parts
     add(P.box(W + 0.006, 0.006, D + 0.006, X, 0, Z), '#8c8a82');
     for (let i = 0; i < 6; i++) {
       const y = 0.006 + i * 0.0074;
-      for (const s of [-1, 1]) add(P.cyl(0.0042, 0.0042, W + 0.01, 6).rotateZ(Math.PI / 2).translate(X + (W + 0.01) / 2, y + 0.004, Z + s * (D / 2 - 0.002)), c.log);
-      for (const s of [-1, 1]) add(P.cyl(0.0042, 0.0042, D + 0.01, 6).rotateX(Math.PI / 2).translate(X + s * (W / 2 - 0.002), y + 0.0077, Z - (D + 0.01) / 2), c.log);
+      for (const s of [-1, 1]) add(P.cyl(0.0042, 0.0042, W + 0.01, 5).rotateZ(Math.PI / 2).translate(X + (W + 0.01) / 2, y + 0.004, Z + s * (D / 2 - 0.002)), c.log);
+      for (const s of [-1, 1]) add(P.cyl(0.0042, 0.0042, D + 0.01, 5).rotateX(Math.PI / 2).translate(X + s * (W / 2 - 0.002), y + 0.0077, Z - (D + 0.01) / 2), c.log);
     }
-    add(P.box(W - 0.008, H - 0.008, D - 0.008, X, 0.006, Z), new THREE.Color(c.log as THREE.ColorRepresentation).multiplyScalar(0.8));
+    add(P.box(W - 0.008, H - 0.006, D - 0.008, X, 0.006, Z), new THREE.Color(c.log as THREE.ColorRepresentation).multiplyScalar(0.8));
     add(prism(D + 0.024, 0.034, W + 0.02, H + 0.004, X, Z, true), c.roof, { grad: [0.86, 1.08, H, H + 0.034] });
-    add(P.box(0.012, 0.014, 0.012, X + 0.03, H + 0.014, Z), '#8c8a82');
+    add(P.box(0.012, 0.045, 0.012, X + 0.03, H + 0.02, Z - 0.012), '#8c8a82');
     add(P.box(0.02, 0.032, 0.003, X, 0.006, Z + D / 2 + 0.004), c.door);
     add(P.box(0.012, 0.012, 0.003, X + 0.028, 0.024, Z + D / 2 + 0.004), c.win, lit);
     // Poço de vara.
@@ -402,12 +402,13 @@ export function greenCenterParts(P: Prims, era: number, c: GreenColors): { parts
     const W = 0.11, D = 0.09, H = 0.072;
     add(P.box(W + 0.006, 0.008, D + 0.006, x, 0, z), '#8c8a82');
     add(P.box(W, H - 0.008, D, x, 0.008, z), c.red, { grad: [0.84, 1.05, 0, H] });
-    add(prism(W + 0.012, 0.03, D + 0.012, H, x, z, true), c.roof);
+    add(prism(W + 0.012, 0.03, D + 0.004, H, x, z - 0.004), c.roof);
     // Frontão falso de tábua branca, com a tabuleta escura do nome.
-    add(P.box(W, 0.026, 0.004, x, H, z + D / 2 - 0.002), c.white);
+    add(P.box(W, 0.034, 0.004, x, H, z + D / 2 - 0.002), c.white);
     add(P.box(W * 0.7, 0.01, 0.002, x, H + 0.008, z + D / 2 + 0.0008), DARK);
     const fz = z + D / 2;
     add(P.box(W + 0.01, 0.004, 0.03, x, 0.012, fz + 0.015), '#9a8a70');
+    add(P.box(W + 0.006, 0.012, 0.028, x, 0, fz + 0.015), '#8c8a82');
     add(P.box(W + 0.014, 0.004, 0.034, x, 0.05, fz + 0.016), c.roof);
     for (const s of [-1, -0.33, 0.33, 1]) add(P.box(0.004, 0.038, 0.004, x + s * (W / 2 + 0.002), 0.012, fz + 0.03), c.white);
     add(P.box(0.022, 0.036, 0.002, x, 0.012, fz + 0.0006), c.door);
@@ -420,6 +421,10 @@ export function greenCenterParts(P: Prims, era: number, c: GreenColors): { parts
     add(P.cyl(0.016, 0.017, 0.02, 10, 0.12, 0, 0.06), '#8c8a82');
     for (const s of [-1, 1]) add(P.box(0.004, 0.05, 0.004, 0.12 + s * 0.016, 0.02, 0.06), c.log);
     add(prism(0.044, 0.016, 0.03, 0.068, 0.12, 0.06, true), c.roof);
+    add(P.box(0.032, 0.0024, 0.0024, 0.12, 0.062, 0.06), c.log);
+    add(P.cyl(0.006, 0.006, 0.004, 8).rotateZ(Math.PI / 2).translate(0.122, 0.062, 0.06), '#7a5a3a');
+    add(P.box(0.001, 0.034, 0.001, 0.12, 0.028, 0.0655), DARK);
+    add(P.cyl(0.005, 0.004, 0.008, 6, 0.12, 0.02, 0.0655), '#7a5a3a');
     for (const s of [-1, 1]) add(P.box(0.004, 0.02, 0.004, -0.02 + s * 0.04, 0, 0.07), c.log);
     add(P.box(0.084, 0.004, 0.004, -0.02, 0.018, 0.07), c.log);
     maple(-0.15, 0.06);
@@ -438,17 +443,17 @@ export function greenCenterParts(P: Prims, era: number, c: GreenColors): { parts
   /** Casa da câmara: Greek Revival de tábua branca, com o pórtico de quatro colunas, o frontão triangular e o lanternim. */
   const townHall = (x: number, z: number) => {
     const W = 0.1, D = 0.12, H = 0.09;
-    add(P.box(W + 0.01, 0.01, D + 0.03, x, 0, z + 0.01), '#a9a59a');
+    add(P.box(W + 0.01, 0.01, D + 0.04, x, 0, z + 0.015), '#a9a59a');
     add(P.box(W, H - 0.01, D, x, 0.01, z), c.white, { grad: [0.88, 1.04, 0, H] });
-    add(prism(W + 0.012, 0.04, D + 0.03, H, x, z + 0.012), c.roof, { grad: [0.88, 1.06, H, H + 0.04] });
+    add(prism(W + 0.012, 0.04, D + 0.024, H, x, z + 0.009), c.roof, { grad: [0.88, 1.06, H, H + 0.04] });
     const fz = z + D / 2;
     // Frontão: o triângulo de tábua sobre as colunas, com a janela em leque.
     add(prism(W + 0.004, 0.038, 0.006, H, x, fz + 0.024), c.white);
-    add(new THREE.CircleGeometry(0.008, 8, 0, Math.PI).translate(x, H + 0.008, fz + 0.0275), c.win, lit);
+    add(new THREE.CircleGeometry(0.008, 8, 0, Math.PI).translate(x, H + 0.008, fz + 0.0285), c.win, lit);
     add(P.box(W + 0.008, 0.008, 0.032, x, H - 0.008, fz + 0.012), c.white);
     for (let i = 0; i < 4; i++) add(P.cyl(0.0045, 0.0052, H - 0.018, 8, x - 0.036 + i * 0.024, 0.01, fz + 0.022), c.white);
-    add(P.box(0.022, 0.044, 0.002, x, 0.01, fz + 0.0006), c.door);
-    add(new THREE.CircleGeometry(0.011, 8, 0, Math.PI).translate(x, 0.054, fz + 0.0016), c.win, lit);
+    add(P.box(0.014, 0.044, 0.002, x, 0.01, fz + 0.0006), c.door);
+    add(new THREE.CircleGeometry(0.007, 8, 0, Math.PI).translate(x, 0.054, fz + 0.0016), c.win, lit);
     for (const s of [-1, 1]) {
       for (const y of [0.02, 0.058]) for (const zz of [-0.03, 0.015]) {
         add(P.box(0.002, 0.022, 0.012, x + s * (W / 2 + 0.0006), y, z + zz), c.win, lit);
@@ -469,7 +474,7 @@ export function greenCenterParts(P: Prims, era: number, c: GreenColors): { parts
     elm(-0.16, -0.02);
     elm(0.16, -0.06, 0.16, 0.05);
     elm(-0.06, 0.09, 0.14, 0.045);
-    return { parts, flags: [[0.06, 0, 0.09, 0.2]] };
+    return { parts, flags: [[0.09, 0, -0.01, 0.2]] };
   }
   // Cidade do moinho: a casa da câmara, o coreto no gramado e a fiação de tijolo ao fundo, com a torre do sino.
   townHall(-0.07, -0.07);
@@ -489,7 +494,7 @@ export function greenCenterParts(P: Prims, era: number, c: GreenColors): { parts
   const MX = 0.1, MZ = -0.11, MW = 0.12, MD = 0.06, MH = 0.11;
   add(P.box(MW, MH, MD, MX, 0, MZ), c.brick, { grad: [0.84, 1.04, 0, MH] });
   add(prism(MD + 0.01, 0.02, MW + 0.01, MH, MX, MZ, true), c.roof);
-  for (let f = 0; f < 3; f++) for (let i = 0; i < 5; i++) add(P.box(0.012, 0.018, 0.002, MX - MW / 2 + 0.014 + i * 0.023, 0.014 + f * 0.032, MZ + MD / 2 + 0.0006), c.win, lit);
+  for (let f = 0; f < 3; f++) for (let i = 1; i < 5; i++) add(P.box(0.012, 0.018, 0.002, MX - MW / 2 + 0.014 + i * 0.023, 0.014 + f * 0.032, MZ + MD / 2 + 0.0006), c.win, lit);
   const TX = MX - MW / 2 + 0.012;
   add(P.box(0.026, MH + 0.04, 0.026, TX, 0, MZ + MD / 2 + 0.006), c.brick);
   add(P.box(0.02, 0.024, 0.02, TX, MH + 0.04, MZ + MD / 2 + 0.006), c.white);
