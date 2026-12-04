@@ -338,8 +338,8 @@ export interface PracaColors {
 }
 
 /**
- * As quatro eras do Centro da vila da Provença (`center: 'praca'`): a praça de aldeia à sombra dos plátanos, sempre com a
- * fonte no meio. Começa com a fonte de pedra entre dois cabanons, ganha o mercado coberto de pilares (a halle), depois a
+ * As quatro eras do Centro da vila da Provença (`center: 'praca'`): a praça de aldeia à sombra dos plátanos, com a
+ * fonte sempre à vista, no meio da praça ou na frente do prédio. Começa com a fonte de pedra entre dois cabanons, ganha o mercado coberto de pilares (a halle), depois a
  * prefeitura de aldeia com o relógio e o campanário de ferro batido, e acaba na prefeitura grande com a torre do relógio
  * (como a de Aix e a de Salon), a fonte monumental de quatro bicas com o obelisco e o café de toldo listrado. Medidas na escala
  * das casas, antes do `centerScale`. `flags` = [x, y, z, altura] dos mastros, que levam a cor da casa.
@@ -373,7 +373,7 @@ export function pracaCenterParts(P: Prims, era: number, c: PracaColors): { parts
     }
     add(P.box(0.036, 0.006, 0.036, x, 0.036, z), c.stone);
     add(P.taper(P.box(0.014, 0.08, 0.014, x, 0.042, z), 0.55), c.stone, { grad: [0.86, 1.06, 0.042, 0.122] });
-    add(P.cone(0.006, 0.012, 4, x, 0.122, z).rotateY(0), c.stone);
+    add(P.cone(0.0054, 0.012, 4, 0, 0, 0).rotateY(Math.PI / 4).translate(x, 0.122, z), c.stone);
   };
   /** Telhado de telha-canal: duas águas baixas, cumeeira ao longo de x, com a génoise clara sob o beiral. */
   const canal = (w: number, d: number, y: number, x: number, z: number) => {
@@ -396,6 +396,8 @@ export function pracaCenterParts(P: Prims, era: number, c: PracaColors): { parts
       add(P.strut([x + dx * r, y + h * 0.45, z + dz * r], [x, y + h, z], 0.0016), c.iron);
     }
     add(lathe([[0.002, 0.016], [0.005, 0.014], [0.007, 0.006], [0.009, 0], [0, 0]], 8).scale(s, s, s).translate(x, y + h * 0.18, z), '#8a6a32', { soft: 60 });
+    // A haste que prende o sino no alto da gaiola.
+    add(P.box(0.0016, h * 0.82 - 0.016 * s + 0.002, 0.0016, x, y + h * 0.18 + 0.016 * s - 0.001, z), c.iron);
     add(P.box(0.0016, 0.014 * s, 0.0016, x, y + h, z), c.iron);
     add(P.box(0.008 * s, 0.0016, 0.0016, x, y + h + 0.009 * s, z), c.iron);
   };
@@ -431,7 +433,7 @@ export function pracaCenterParts(P: Prims, era: number, c: PracaColors): { parts
     fountain(0.02, 0.1);
     platane(-0.15, 0.1);
     platane(0.16, 0.08, 0.15, 0.045);
-    return { parts, flags: [[-0.1, 0, 0.12, 0.2]] };
+    return { parts, flags: [[-0.09, 0, 0.12, 0.2]] };
   }
   /** Prefeitura de reboco ocre: dois ou três andares de janelas com persianas, a porta em arco, a cornija, o frontão com o relógio
    * e a gaiola do sino em cima. A fachada olha para +z. */
@@ -447,7 +449,7 @@ export function pracaCenterParts(P: Prims, era: number, c: PracaColors): { parts
     add(P.box(0.03, 0.044, 0.003, x, 0.012, fz + 0.0006), c.door);
     add(new THREE.CircleGeometry(0.015, 10, 0, Math.PI).translate(x, 0.056, fz + 0.0016), c.door);
     add(new THREE.RingGeometry(0.015, 0.019, 10, 1, 0, Math.PI).translate(x, 0.056, fz + 0.0022), c.stone);
-    const cols = Math.max(2, Math.round(W / 0.04));
+    const cols = 2 * Math.round((W / 0.04 - 1) / 2) + 1; // ímpar: sempre há a janela do meio, a do balcão
     for (let f = 0; f < floors; f++) {
       for (let i = 0; i < cols; i++) {
         const wx = x - W / 2 + (W / cols) * (i + 0.5);
@@ -461,10 +463,10 @@ export function pracaCenterParts(P: Prims, era: number, c: PracaColors): { parts
     // Frontão com o relógio e a gaiola do sino.
     const ty = H + 0.004;
     add(P.box(0.05, 0.03, 0.012, x, ty, fz - 0.006), c.wall, { grad: [0.9, 1.04, ty, ty + 0.03] });
-    add(prism(0.056, 0.014, 0.014, ty + 0.03, x, fz - 0.006), c.roof);
+    add(prism(0.056, 0.014, 0.02, ty + 0.03, x, fz - 0.006), c.roof);
     add(new THREE.CircleGeometry(0.0095, 12).translate(x, ty + 0.016, fz + 0.0012), '#f4ecd8', { glow: 0.3 });
     add(new THREE.RingGeometry(0.0095, 0.0115, 12).translate(x, ty + 0.016, fz + 0.0014), c.iron);
-    ironCage(x, ty + 0.044, fz - 0.006);
+    ironCage(x, ty + 0.04, fz - 0.006); // os pés pousam nas águas do frontão
     return H;
   };
   if (era === 2) {
@@ -499,7 +501,7 @@ export function pracaCenterParts(P: Prims, era: number, c: PracaColors): { parts
   add(P.box(0.026, 0.034, 0.002, CX + 0.01, 0.004, CZ - 0.0045), c.win, lit);
   // O toldo cai para a frente: cada faixa gira em torno da beira presa à parede.
   for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(0.012, 0.0022, 0.03).translate(0, 0, 0.015).rotateX(0.3).translate(CX - 0.014 + i * 0.012, 0.05, CZ - 0.005), i % 2 ? cream : '#b5643c');
-  for (const [x, z] of [[CX - 0.012, CZ + 0.036], [CX + 0.022, CZ + 0.04]] as const) {
+  for (const [x, z] of [[CX - 0.012, CZ + 0.016], [CX + 0.022, CZ + 0.02]] as const) {
     add(P.cyl(0.0012, 0.0012, 0.018, 4, x, 0, z), c.iron);
     add(P.cyl(0.008, 0.008, 0.002, 8, x, 0.018, z), c.iron);
     for (const s of [-1, 1]) add(P.box(0.007, 0.011, 0.007, x + s * 0.012, 0, z), '#4a5a3a');
