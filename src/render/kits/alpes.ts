@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Prims } from './inverno';
 import { onFace, poly, prism } from './cidade';
-import { block, lathe, loft, sculpt, type SPart } from './escultura';
+import { block, curve, lathe, loft, sculpt, tube, type SPart } from './escultura';
 
 // Os Alpes (docs/propostas/arquitetura/ALPES.md): o que o tema ganhou ao deixar de ser só Chamonix. Kits esculpidos, em escala
 // de marco (`Theme.landmarkScale`), com versão leve de longe. Medidas na escala das casas: a torre passa de duas vezes a
@@ -324,4 +324,102 @@ export function landwasserParts(P: Prims, [stone, bed, red]: C3, win: Col, rock:
     fir(x, 0, z, h);
   }
   return parts;
+}
+
+// ---------------------------------------------------------------- lavoura: raccard e granja de feno
+
+/**
+ * Raccard (ou *mazot*, *Stadel*; a *torba* do Ticino é a mesma ideia): o celeiro de centeio do Valais, caixa de troncos de
+ * lariço escurecido pousada em pilares curtos com um disco largo de pedra em cima, que os ratos não passam, tudo sobre um
+ * embasamento de alvenaria. Telhado baixo de lajes com pedras. Cores: madeira, lajes, pedra. A frente é o +z.
+ */
+export function raccardGeometry(P: Prims, wood: Col, slab: Col, stone: Col): THREE.BufferGeometry {
+  const W = 0.092, D = 0.08, B = 0.03, PH = 0.022, Y = B + PH + 0.005, BH = 0.062;
+  const dark = new THREE.Color(wood).multiplyScalar(0.7);
+  const parts: SPart[] = [
+    // Embasamento caiado, com a porta da cave.
+    { geo: P.box(W + 0.004, B, D + 0.004), color: stone, grad: [0.86, 1.12, 0, B] },
+    { geo: P.box(0.018, 0.02, 0.003, -0.014, 0, D / 2 + 0.003), color: dark },
+    // A caixa de troncos, com as cabeças das toras saindo nos cantos.
+    { geo: P.box(W, BH, D, 0, Y), color: wood, grad: [0.82, 1.06, Y, Y + BH] },
+    { geo: P.box(0.02, 0.03, 0.003, 0.012, Y + 0.008, D / 2 + 0.001), color: dark },
+    { geo: P.box(W * 0.56, 0.004, 0.018, 0.006, Y, D / 2 + 0.009), color: dark },
+    { geo: P.strut([-0.026, 0, D / 2 + 0.03], [-0.006, Y, D / 2 + 0.014], 0.012), color: dark },
+  ];
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    const px = x * (W / 2 - 0.007), pz = z * (D / 2 - 0.007);
+    parts.push({ geo: P.cyl(0.005, 0.006, PH, 5, px, B, pz), color: dark });
+    parts.push({ geo: P.cyl(0.019, 0.017, 0.005, 8, px, B + PH, pz), color: '#b9b5a9' });
+    for (const y of [0.012, 0.03, 0.048]) parts.push({ geo: P.box(0.006, 0.006, 0.006, x * (W / 2 + 0.002), Y + y, z * (D / 2 + 0.002)), color: dark });
+  }
+  for (const y of [0.02, 0.041]) parts.push({ geo: P.box(W + 0.002, 0.002, D + 0.002, 0, Y + y), color: dark });
+  // Telhado baixo de lajes, cumeeira de frente a fundo, beiral largo e três pedras.
+  const yE = Y + BH, RW = W + 0.04, RH = 0.03;
+  parts.push({ geo: prism(RW, RH, D + 0.036, yE - 0.004), color: slab, grad: [0.78, 1.0, yE, yE + RH] });
+  parts.push({ geo: prism(W, RH * 0.72, D + 0.002, yE - 0.002), color: wood });
+  for (const [x, z] of [[-0.03, 0.02], [0.028, -0.024], [0.034, 0.03]]) parts.push({ geo: P.box(0.012, 0.005, 0.01, x, yE + RH * (1 - Math.abs(x) / (RW / 2)) - 0.003, z), color: '#8d8d86' });
+  return P.kit(parts);
+}
+
+/**
+ * Granja de feno dos Alpes (`fenil`, o *fenil* ou *Heustadel*): caixa de troncos sobre um soco de pedra, portão largo, o feno
+ * à vista na empena aberta e o telhado baixo de lajes. Cabe na clareira do celeiro do cultivo, com a frente no +z.
+ */
+export function fenilGeometry(P: Prims, [wall, roof, detail]: C3): THREE.BufferGeometry {
+  const W = 0.098, D = 0.066, S = 0.008, H = 0.04, yE = S + H, RH = 0.03;
+  const dark = new THREE.Color(wall).multiplyScalar(0.68);
+  return P.kit([
+    { geo: P.box(W + 0.004, S, D + 0.004), color: detail },
+    { geo: P.box(W, H, D, 0, S), color: wall, grad: [0.82, 1.05, S, yE] },
+    { geo: P.box(W + 0.003, 0.002, D + 0.003, 0, S + 0.014), color: dark },
+    { geo: P.box(W + 0.003, 0.002, D + 0.003, 0, S + 0.028), color: dark },
+    { geo: P.box(0.036, 0.03, 0.003, 0, S, D / 2 + 0.001), color: dark },
+    { geo: prism(W + 0.036, RH, D + 0.03, yE - 0.004), color: roof, grad: [0.8, 1.02, yE, yE + RH] },
+    { geo: prism(W, RH * 0.74, D + 0.002, yE - 0.002), color: wall },
+    // O feno na empena aberta e um monte ao lado da porta.
+    { geo: prism(W * 0.8, RH * 0.6, 0.006, yE, 0, D / 2 + 0.003), color: '#d8c25a' },
+    { geo: P.jitter(P.ico(0.014, 1), 0.003, 9).scale(1.2, 0.8, 1).translate(0.04, 0.008, D / 2 + 0.016), color: '#d8c25a' },
+    { geo: P.box(0.014, 0.005, 0.01, -0.024, yE + RH * 0.5, 0.012), color: '#8d8d86' },
+    { geo: P.box(0.012, 0.005, 0.01, 0.03, yE + RH * 0.42, -0.014), color: '#8d8d86' },
+  ]);
+}
+
+// ---------------------------------------------------------------- bichos
+
+const legs4 = (P: Prims, lx: number, lz: number, h: number, c: Col, w: number): SPart[] =>
+  [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => ({ geo: P.box(w, h, w, a * lx, 0, b * lz), color: c }));
+
+/** Cabra-montês (íbex): corpo atarracado, barbicha e os dois chifres compridos e nodosos, recurvados para trás. Olha para o +x. */
+export function ibexGeometry(P: Prims): THREE.BufferGeometry {
+  const horn = (z: number): SPart => ({
+    geo: tube(curve([[0.03, 0.058, z * 0.6], [0.022, 0.082, z], [0.004, 0.094, z * 1.5], [-0.014, 0.084, z * 1.9]], 6), 0.0036, 0.0012, 5),
+    color: '#5a4a3c',
+  });
+  return P.kit([
+    { geo: P.box(0.044, 0.022, 0.017, 0, 0.026), color: '#fff', tint: 1 },
+    { geo: P.box(0.034, 0.005, 0.014, -0.002, 0.023), color: '#e9dfcb' },
+    { geo: P.box(0.012, 0.022, 0.012, 0.021, 0.04).rotateZ(-0.12), color: '#fff', tint: 1 },
+    { geo: P.box(0.018, 0.011, 0.01, 0.034, 0.052), color: '#fff', tint: 1 },
+    { geo: P.box(0.004, 0.004, 0.006, 0.044, 0.053), color: DARK },
+    { geo: P.cone(0.003, 0.01, 4, 0.036, 0.042).rotateZ(Math.PI), color: '#3a2e26' },
+    { geo: P.box(0.005, 0.007, 0.005, -0.024, 0.042), color: '#3a2e26' },
+    horn(0.004), horn(-0.004),
+    ...legs4(P, 0.015, 0.0055, 0.027, '#3a2e26', 0.005),
+  ]);
+}
+
+/** Marmota de sentinela: em pé nas patas de trás, gorducha, de focinho claro, vigiando o prado. Olha para o +x. */
+export function marmotGeometry(P: Prims): THREE.BufferGeometry {
+  return P.kit([
+    { geo: P.ico(0.011, 1).scale(1, 1.55, 1.05).translate(0, 0.017, 0), color: '#fff', tint: 1 },
+    { geo: P.ico(0.0075, 1).scale(1.1, 0.95, 1).translate(0.003, 0.038, 0), color: '#fff', tint: 1 },
+    { geo: P.box(0.005, 0.004, 0.006, 0.01, 0.036), color: '#e9dcc4' },
+    { geo: P.box(0.002, 0.002, 0.003, 0.0125, 0.0375), color: DARK },
+    { geo: P.box(0.002, 0.003, 0.003, 0.001, 0.045, 0.006), color: '#3a2e26' },
+    { geo: P.box(0.002, 0.003, 0.003, 0.001, 0.045, -0.006), color: '#3a2e26' },
+    { geo: P.box(0.008, 0.003, 0.003, 0.008, 0.024, 0.006), color: '#3a2e26' },
+    { geo: P.box(0.008, 0.003, 0.003, 0.008, 0.024, -0.006), color: '#3a2e26' },
+    { geo: P.box(0.007, 0.012, 0.009, 0.006, 0.014), color: '#e9dcc4' },
+    { geo: P.ico(0.005, 0).scale(2.2, 0.8, 1).translate(-0.016, 0.005, 0), color: '#3a2e26' },
+  ]);
 }

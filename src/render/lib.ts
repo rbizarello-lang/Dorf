@@ -16,7 +16,7 @@ import * as inv from './kits/inverno';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as cid from './kits/cidade';
-import { alpeCenterParts, bulboGeometry, landwasserParts } from './kits/alpes';
+import { alpeCenterParts, bulboGeometry, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
 import { sculpt } from './kits/escultura';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
@@ -1594,6 +1594,8 @@ function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn']) {
       ]);
     case 'stolp':
       return cid.stolpGeometry(PRIMS, [wall, roof, detail], '#2f4a38', '#f6d8a0');
+    case 'fenil':
+      return fenilGeometry(PRIMS, [wall, roof, detail]);
   }
 }
 
@@ -1611,7 +1613,7 @@ const BEAST_SCALE = 1.35;
  * estava abaixo do teto não muda (as vacas e as ovelhas do pedido do Roger ficam como estão).
  */
 const BEAST_CAP = 0.105;
-const BEAST_CAPS: Partial<Record<AnimalKind, number>> = { heron: 0.078, ibis: 0.072, deer: 0.095, rhea: 0.092, maned: 0.085, fox: 0.06 };
+const BEAST_CAPS: Partial<Record<AnimalKind, number>> = { heron: 0.078, ibis: 0.072, deer: 0.095, rhea: 0.092, maned: 0.085, fox: 0.06, marmot: 0.05 };
 function beastGeometry(kind: AnimalKind): THREE.BufferGeometry {
   const g = animalGeometry(kind);
   if (kind === 'scribe') return g;
@@ -1673,6 +1675,10 @@ function animalGeometry(kind: AnimalKind): THREE.BufferGeometry {
       return seg.looseMuleGeometry(PRIMS);
     case 'scribe':
       return seg.scribeGeometry(PRIMS);
+    case 'ibex':
+      return ibexGeometry(PRIMS);
+    case 'marmot':
+      return marmotGeometry(PRIMS);
     case 'rover':
       return kit([
         { geo: box(0.05, 0.016, 0.03, 0, 0.012), color: '#fff', tint: 1 },
@@ -2925,7 +2931,7 @@ export class Lib {
     if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill') set('sails', sailsGeometry(ld, '#f3ead8'));
-    set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
+    set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
     if (theme.mill === 'windpump') set('rotor', rotorGeometry());
     gatesOf(theme).forEach((g, i) => set(`gate:${i}`, gateGeometry(g.style, g.colors)));
     if (theme.bridge) set('bridge', bridgeGeometry(theme.bridge.style, theme.bridge.colors));

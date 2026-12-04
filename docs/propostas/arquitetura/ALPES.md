@@ -1,6 +1,6 @@
 # Alpes: proposta de redesenho do tema Chamonix
 
-**Data:** 03/12/2026. **Estado (04/12/2026):** esperando a escolha do Roger na pergunta 1. Já feitos, atrás de `?arquitetura=base`: o passo 1 (chalé, telhado, paleta, eras), a igreja de bulbo, o Centro da vila e a maravilha (escolhas 2 a 6 e 8 da tabela abaixo); ver o [relatório](RELATORIO.md). Faltam as casas da opção escolhida, o campanário de pedra, o raccard, a granja e os bichos.
+**Data:** 03/12/2026. **Estado (04/12/2026):** esperando a escolha do Roger na pergunta 1. Já feitos, atrás de `?arquitetura=base`: o passo 1 (chalé, telhado, paleta, eras), a igreja de bulbo, o Centro da vila, a maravilha, o raccard, a granja de feno, a cabra-montês e a marmota (escolhas 2 a 9 da tabela abaixo); ver o [relatório](RELATORIO.md). Faltam as casas da opção escolhida e o campanário de pedra.
 
 ## De onde vem
 

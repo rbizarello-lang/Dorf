@@ -94,3 +94,17 @@ Adiantado enquanto a pergunta das regiões espera, porque vale em qualquer das t
 No lugar da ponte de cavalete de madeira (`trestle`), o viaduto da Ferrovia Rética de 1901 a 1902 (`wonder.core: 'landwasser'`, `landwasserParts` em `kits/alpes.ts`): seis arcos de volta inteira de calcário escuro sobre pilares que afinam para cima, em curva (73° de abertura; a real tem uns 78°), a boca do túnel aberta direto no paredão, a encosta do outro lado, abetos para dar a medida e o trem a vapor de vagões vermelhos a caminho do túnel. Esculpido, 2.346 triângulos, um por partida. `?arquitetura=base` volta à ponte de cavalete.
 
 ![Alpes: a maravilha, antes e depois](pranchas/alpes-maravilha.jpg)
+
+## Alpes, passo 4 (04/12/2026): raccard, granja de feno e bichos
+
+- **Raccard** (`mill: 'raccard'`): a construção da lavoura vira o celeiro de centeio do Valais, caixa de troncos de lariço com as cabeças das toras nos cantos, pousada em pilares curtos com disco de pedra contra os ratos, sobre embasamento de pedra; telhado baixo de lajes com pedras. No lugar do armazém sobre estacas genérico da primeira onda (e do celeiro de silos do Egito de antes).
+- **Granja de feno** (`barn.style: 'fenil'`): o celeiro do cultivo deixa de ser o `schuur` da Holanda; caixa de troncos sobre soco de pedra, portão largo, telhado de lajes e o feno ao lado.
+- **Bichos** (`fauna`): a cabra-montês, de chifres compridos recurvados, e a marmota de sentinela, em pé, de dia no prado. A raposa continua com a tarde.
+
+![Alpes, passo 4](pranchas/alpes-passo4.jpg)
+
+**Custo de todo o tema Alpes** (passos 1, 3 e 4), com 300 peças na Alta, com a chave e sem ela no mesmo build: de perto (zoom 9) 1.726.609 → 1.800.751 triângulos (+4,3%) e 122 → 126 chamadas; no panorama 1.080.777 → 1.145.512 (+6,0%) e 104 → 108 chamadas. Por kit: raccard 508 triângulos, granja 200, cabra-montês 268, marmota 264. Dentro da regra dos 10%.
+
+**Testes:** typecheck, knip, os 27 testes e o build passaram.
+
+**O que ainda falta nos Alpes:** as casas da opção que o Roger escolher (passo 2) e o campanário de pedra como segundo marco. Visto de passagem e não mexido: o cervo (`deer`, de vários temas) tem a cabeça solta do corpo na galeria.

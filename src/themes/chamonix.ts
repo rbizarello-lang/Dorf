@@ -10,6 +10,11 @@ const HOUSES_BEFORE: HouseKind[] = [
 
 // O tema nasceu como Chamonix e virou "Alpes" em dezembro de 2026 (docs/propostas/arquitetura/ALPES.md): o id fica, para
 // ninguém perder partida, recorde nem caderno. `?arquitetura=base` põe de volta o nome, a paleta e as casas de antes.
+const FAUNA_BEFORE: Theme['fauna'] = [
+  { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], time: 'tarde', where: 'floresta', chance: 0.14 },
+  { kind: 'fox', weight: 1, colors: ['#a45b33', '#bb7341'], time: 'tarde', where: 'prado', chance: 0.12 },
+  { kind: 'duck', weight: 1, colors: ['#f1ece0', '#8a7a62', '#6a7458'], time: 'dia', where: 'agua', chance: 0.35 },
+];
 const GROUND_BEFORE: Theme['ground'] = ['#84a35d', '#516c45', '#a2a155', '#bab59c', '#9ca9a4', '#90917f'];
 
 export const chamonix: Theme = {
@@ -68,6 +73,7 @@ export const chamonix: Theme = {
     houses: HOUSES_BEFORE, early: undefined, eraHouses: false, mill: 'granary',
     center: 'spire', centerScale: undefined, landmark: 'church', landmarkScale: undefined, landmarkColors: ['#e0dac8', '#535d68', '#ad946e'],
     wonder: { name: 'Ponte do Montenvers', core: 'trestle', colors: ['#827163', '#424c54', '#9e3d32'] },
+    barn: { style: 'schuur', colors: ['#79573e', '#474f58', '#9a876d'] }, fauna: FAUNA_BEFORE,
     eras: ['Povoado', 'Vila do vale', 'Estação alpina', 'Chamonix'],
   },
   // A igreja de torre de bulbo, em escala: passa de duas vezes a cumeeira de um chalé.
@@ -76,13 +82,13 @@ export const chamonix: Theme = {
   landmarkChance: 0.12,
   landmarkColors: ['#f1ece0', '#7a5a44', '#b9b2a4'],
   window: '#ffd59b',
-  mill: 'stilt',
+  mill: 'raccard',
   bridge: { style: 'stone', colors: ['#9b9e98', '#c0bfb3'] },
   // As hastes baixas e os tons do capim maduro representam as parcelas de feno.
   crops: [
     { style: 'barley', weight: 1, colors: ['#c8b267', '#d7bf7a', '#b3ad63', '#cfc383'], soil: '#9da15c' },
   ],
-  barn: { style: 'schuur', colors: ['#79573e', '#474f58', '#9a876d'] },
+  barn: { style: 'fenil', colors: ['#6f4630', '#9a9ea0', '#a9a69c'] },
   grass: ['#86a653', '#a3bd62', '#bccb74'],
   bush: ['#507044', '#6c8a4f'],
   flowers: ['#f6ebc4', '#eac267', '#9a8aaa'],
@@ -144,6 +150,9 @@ export const chamonix: Theme = {
     { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], time: 'tarde', where: 'floresta', chance: 0.14 },
     { kind: 'fox', weight: 1, colors: ['#a45b33', '#bb7341'], time: 'tarde', where: 'prado', chance: 0.12 },
     { kind: 'duck', weight: 1, colors: ['#f1ece0', '#8a7a62', '#6a7458'], time: 'dia', where: 'agua', chance: 0.35 },
+    // A cabra-montês e a marmota de sentinela, de dia no prado alpino (a raposa fica com a tarde).
+    { kind: 'ibex', weight: 1, colors: ['#8a6a4c', '#9a7a58', '#7a5c44'], time: 'dia', where: 'prado', chance: 0.2 },
+    { kind: 'marmot', weight: 1.2, colors: ['#9a7650', '#876443', '#a88860'], time: 'dia', where: 'prado', chance: 0.2 },
   ],
   ambience: [{ kind: 'agua', weight: 0.75 }, { kind: 'aves', weight: 0.6 }, { kind: 'sinos', weight: 0.28 }],
   boat: 'rowboat',

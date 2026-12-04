@@ -225,7 +225,7 @@ export interface CropKind {
  */
 /** Construção de fazenda de `Theme.farmstead` (kits `barn`, `farm:tank`, `fence` com bichos, `farm:silo`, `farm:cart`, `farm:house`). */
 export type FarmsteadKind = 'barn' | 'tank' | 'pen' | 'silo' | 'cart' | 'house';
-export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffalo' | 'llama' | 'camel' | 'deer' | 'rover' | 'duck' | 'ibis' | 'crocodile' | 'ox' | 'heron' | 'zebu' | 'rhea' | 'maned' | 'anteater' | 'reindeer' | 'moose' | 'fox' | 'crab' | 'mule' | 'scribe';
+export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffalo' | 'llama' | 'camel' | 'deer' | 'rover' | 'duck' | 'ibis' | 'crocodile' | 'ox' | 'heron' | 'zebu' | 'rhea' | 'maned' | 'anteater' | 'reindeer' | 'moose' | 'fox' | 'crab' | 'mule' | 'scribe' | 'ibex' | 'marmot';
 
 /** Modelo pronto do piloto (`?modelos`, `render/kits/modelos.ts`) no lugar de um kit desenhado em código. */
 export type ModeloKit = `modelo:${ModeloId}`;
@@ -389,6 +389,7 @@ type MillStyle =
   | 'granary' // celeiro de silos redondos
   | 'windpump' // moinho-bomba americano: torre de treliça, rotor de aço e caixa d'água
   | 'stilt' // armazém sobre estacas (estabur, celeiro elevado)
+  | 'raccard' // celeiro de troncos dos Alpes sobre pilares com disco de pedra contra os ratos (raccard, mazot, Stadel)
   | 'engenho'; // engenho de açúcar: casa caiada com roda d'água, chaminé de tijolo e cana empilhada
 
 /** Portal sobre a estrada na entrada da vila. */
@@ -536,7 +537,7 @@ export interface Theme {
   /** Cultiva a tulipa em faixas contínuas; requer um cultivo com estilo tulip. */
   tulipFields?: boolean;
   /** Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. */
-  barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur' | 'stolp'; colors: [string, string, string] };
+  barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur' | 'stolp' | 'fenil'; colors: [string, string, string] };
   /**
    * Sítios de lavoura (opcional, só paisagem): a peça com 2 ou mais bordas de plantação ganha, com chance `chance`, uma construção de
    * fazenda dentro da plantação, escolhida pelo que a peça toca: caixa-d'água com rio, curral com bichos com prado, carroça com estrada,
