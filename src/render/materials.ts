@@ -660,7 +660,7 @@ function decoMaterial(o: DecoOpts) {
   }
   // Telhados e paredes: neve contida, para o branco do inverno não apagar a casa.
   // As plantas rasteiras (capim, lavoura, junco) acompanham o chão na estação própria do tema: douram com ele na seca.
-  if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.7));
+  if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.45));
   const seasoned = o.paint === 'canopy' ? seasonFoliage(base, o.evergreen) : snowOn(base, 0.55 * (o.snow ?? 1));
   m.colorNode = mix(seasoned, vec3(0.02), U.silhouette);
   // Cada janela acende num momento diferente do anoitecer.

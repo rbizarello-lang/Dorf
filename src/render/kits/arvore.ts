@@ -145,12 +145,12 @@ export interface BoleOpts {
 
 /**
  * Tronco ao longo de um caminho, mais fino em cima e alargando em raiz no pé. Nível 0: 7 lados e o caminho suavizado;
- * nível 1: 5 lados; nível 2: 3 lados e o caminho cru.
+ * nível 1: 4 lados; nível 2: 3 lados e o caminho cru.
  */
 export function bole(path: V3[], r0: number, r1: number, color: Col, lod: Lod, o: BoleOpts = {}): Part {
   const flare = o.flare ?? 0.7, [l0, l1] = o.light ?? [0.78, 1.06], bark = o.bark ?? 0.1;
   const pts = lod === 0 ? curve(path, Math.max(4, path.length * 2)) : lod === 1 ? curve(path, Math.max(2, path.length)) : path;
-  const g = sweep(pts, (t) => { const r = (r0 + (r1 - r0) * t) * (1 + flare * Math.exp(-t * 9)); return [r, r]; }, lod === 0 ? 7 : lod === 1 ? 5 : 3, 2, [false, false]);
+  const g = sweep(pts, (t) => { const r = (r0 + (r1 - r0) * t) * (1 + flare * Math.exp(-t * 9)); return [r, r]; }, lod === 0 ? 7 : lod === 1 ? 4 : 3, 2, [false, false]);
   const pos = g.attributes.position as THREE.BufferAttribute;
   const y0 = path[0][1], y1 = path[path.length - 1][1];
   const shade = new Float32Array(pos.count);

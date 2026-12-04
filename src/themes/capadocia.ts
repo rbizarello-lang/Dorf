@@ -87,7 +87,7 @@ export const capadocia: Theme = {
   // Arrumação (onda 4 do estudo da vegetação): a estepe é rala e o vale, fechado; os álamos em fila na beira do riacho; o damasqueiro é do pomar; e a nogueira da praça.
   forestOpen: { dry: 0.6, wet: 1.25 },
   hedgerows: [{ geo: 'openpoplar', colors: ['#7f9150', '#8a9a5a', '#6f8a48'], along: 'agua', chance: 0.65, gap: 0.15 }],
-  squareTree: { geo: 'round', colors: ['#8a9a5a', '#9aa86a'], scale: 1.35 },
+  squareTree: { geo: 'round', colors: ['#8a9a5a', '#9aa86a'], scale: 2.0 },
   rock: '#d9b99b',
   // Detalhes vivos: jarros de barro, lenha, cestos de uva e sacos de trigo nos quintais; o lavrador e o espantalho nas
   // vinhas; as cabras com o pastor; a lavadeira no riacho.

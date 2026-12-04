@@ -119,7 +119,7 @@ export const brasil: Theme = {
   // Arrumação (onda 4 do estudo da vegetação): o cerrado é ralo e a mata ciliar, fechada; os buritis em fila na vereda; e a mangueira da praça.
   forestOpen: { dry: 0.62, wet: 1.3 },
   hedgerows: [{ geo: 'buriti', colors: ['#5f9a40', '#6aa545', '#548c3a'], along: 'agua', chance: 0.65, gap: 0.19 }],
-  squareTree: { geo: 'mango', colors: ['#35683c', '#3f7a44'], scale: 1.35 },
+  squareTree: { geo: 'mango', colors: ['#35683c', '#3f7a44'], scale: 2.0 },
   // No cerrado o ano tem duas estações: as águas (o capim verde e alto) e a seca (o capim vira palha dourada e parte das árvores
   // perde a folha). Não neva: a estação fria é a "Seca".
   seasonLook: {

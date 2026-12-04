@@ -115,7 +115,7 @@ export const oriental: Theme = {
     { geo: 'sugi', colors: ['#2f5a44', '#356349', '#2a513e'], along: 'via', chance: 0.55, gap: 0.15, both: true },
     { geo: 'willow', colors: ['#8fb86a', '#a0c477'], along: 'agua', chance: 0.4, gap: 0.24 },
   ],
-  squareTree: { geo: 'blossom', colors: ['#f7b7cf', '#f4a3c0'], scale: 1.3 },
+  squareTree: { geo: 'blossom', colors: ['#f7b7cf', '#f4a3c0'], scale: 1.9 },
   flowers: ['#fbf6ee', '#f3c9d2', '#c9b6e0', '#f0b6c4'],
   rock: '#8f9590',
   // Detalhes vivos: lanterna de pedra, horta, varal de anil e sacos de arroz nos quintais; o lavrador e o espantalho no arrozal; búfalos com o menino que os guarda.

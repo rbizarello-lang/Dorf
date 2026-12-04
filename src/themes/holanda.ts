@@ -93,7 +93,7 @@ export const holanda: Theme = {
   undergrowth: { reed: 'cattail', flower: 'carpet' },
   // Arrumação (onda 4 do estudo da vegetação): o salgueiro-de-cabeça em fila na beira da vala e a tília da praça.
   hedgerows: [{ geo: 'pollard', colors: ['#7fa85a', '#8ab562', '#6f9a50'], along: 'agua', chance: 0.7, gap: 0.17 }],
-  squareTree: { geo: 'round', colors: ['#5f9a4a', '#6aa552'], scale: 1.3 },
+  squareTree: { geo: 'round', colors: ['#5f9a4a', '#6aa552'], scale: 1.9 },
   // O inverno da Pequena Era do Gelo: a neve fica, e as copas de folha caduca viram galharia parda (sem verde sob a neve).
   seasonLook: {
     3: { leaf: { color: '#6e5c4a', amount: 0.72, share: 0.85 }, ground: { color: '#a8a27a', amount: 0.3 } },

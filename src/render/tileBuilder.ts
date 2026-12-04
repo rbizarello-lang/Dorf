@@ -4419,7 +4419,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         for (let k = 0; k < 6; k++) {
           const [kx, kz] = corner((c0 + k) % 6), l = Math.hypot(kx, kz) || 1, x = (kx / l) * 0.115, z = (kz / l) * 0.115;
           if (!free(x, z, 0.06) || !offWalls(x, z, 0.1) || (road.paths.length && distToPaths(x, z, road.paths) < 0.05)) continue;
-          plant(sq.geo, sq.colors, x, z, sq.scale ?? 1.3);
+          plant(sq.geo, sq.colors, x, z, sq.scale ?? 1.9);
           break;
         }
       }

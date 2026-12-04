@@ -91,7 +91,7 @@ export const egito: Theme = {
   // Arrumação (onda 4 do estudo da vegetação): fora da beira do Nilo quase não há árvore; na margem, as tamareiras em fila; e o sicômoro da praça.
   forestOpen: { dry: 0.55, wet: 1.2 },
   hedgerows: [{ geo: 'palm', colors: ['#5f8a3a', '#6a9440'], along: 'agua', chance: 0.6, gap: 0.2 }],
-  squareTree: { geo: 'round', colors: ['#5a8a3a', '#668f40'], scale: 1.35 },
+  squareTree: { geo: 'round', colors: ['#5a8a3a', '#668f40'], scale: 2.0 },
   rock: '#b8a482',
   ore: { color: '#b87333', chance: 0.04 },
   berry: '#8a4a1a',

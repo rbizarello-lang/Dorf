@@ -110,6 +110,10 @@ const PROP_FAR_HYST = 0.6;
 const PROP_SHADE_DIST = 8.5;
 /** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
 const TREE_CLOSE = 9.5;
+// A versão de perto das árvores de miniatura não vale para o tabuleiro inteiro: só as `CLOSE_MAX` árvores mais próximas do alvo
+// da câmera, a até `CLOSE_R` dele, passam para um lote à parte com a forma cheia (`World.syncClose`). Uma árvore de perto tem
+// 5 a 12 vezes os triângulos da vista de jogo; trocar todas, como faz a versão leve de longe, mais que dobrava a cena.
+const CLOSE_R = 4, CLOSE_OUT = 0.6, CLOSE_MAX = 140, CLOSE_STEP = 0.3, CLOSE_EVERY = 4;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
 // Conta os draw calls dos passes de sombra (um por cascata redesenhada): é o que mostra, em
 // `stats().shadowDraws`, que num quadro parado o mapa guardado não é refeito.
@@ -320,8 +324,35 @@ class Pool {
     return this.count - 1;
   }
 
+  /**
+   * Chamado antes de `set` e `remove` mexerem na instância `i`: o `World` devolve a árvore que estava emprestada ao lote de
+   * perto (a matriz daqui está zerada enquanto dura o empréstimo).
+   */
+  guard: ((p: Pool, i: number) => void) | null = null;
+
+  /** Copia a matriz da instância `i` para `out` (16 números) e devolve `out`. */
+  matrixAt(i: number, out: Float32Array) {
+    const e = this.mesh.instanceMatrix.array as Float32Array;
+    for (let k = 0; k < 16; k++) out[k] = e[i * 16 + k];
+    return out;
+  }
+  colorAt(i: number, out: THREE.Color) {
+    const c = this.mesh.geometry.getAttribute('iColor').array as Float32Array;
+    return out.setRGB(c[i * 3], c[i * 3 + 1], c[i * 3 + 2]);
+  }
+  /** Esconde a instância sem soltá-la (o empréstimo ao lote de perto) e a traz de volta com a matriz guardada. */
+  hide(i: number) {
+    this.mesh.setMatrixAt(i, ZERO_M);
+    this.touch(i);
+  }
+  show(i: number, m: Float32Array) {
+    (this.mesh.instanceMatrix.array as Float32Array).set(m, i * 16);
+    this.touch(i);
+  }
+
   /** Reescreve uma instância (a peça vizinha mudou de encosta: mesma árvore, outra altura). */
   set(i: number, m: THREE.Matrix4, c: THREE.Color) {
+    this.guard?.(this, i);
     this.mesh.setMatrixAt(i, m);
     setInstColor(this.mesh, i, c);
     this.touch(i);
@@ -330,6 +361,7 @@ class Pool {
 
   /** Esconde a instância (escala zero) e a deixa livre para a próxima. */
   remove(i: number) {
+    this.guard?.(this, i);
     this.mesh.setMatrixAt(i, ZERO_M);
     this.touch(i);
     this.free.push(i);
@@ -2623,6 +2655,12 @@ export class World {
     this.falls.clear();
     for (const p of this.pools.values()) p.dispose();
     this.pools.clear();
+    for (const p of this.closePools.values()) p.dispose();
+    this.closePools.clear();
+    this.lent.clear();
+    this.closeTouched.clear();
+    this.lentCount = 0;
+    this.closeOn = false;
     for (const layer of this.propLayers.values()) layer.dispose();
     this.propLayers.clear();
     for (const d of this.drops) d.live.dispose();
@@ -2902,6 +2940,7 @@ export class World {
   /** Manda à GPU o que mudou nos lotes instanciados e nas camadas de enfeites. */
   private flushPools() {
     for (const pool of this.pools.values()) pool.flush();
+    for (const pool of this.closePools.values()) pool.flush();
     for (const layer of this.propLayers.values()) layer.flush();
   }
 
@@ -2987,35 +3026,136 @@ export class World {
       // Chave com "~" = metade "fina" de plantas e capim, escondida de longe (nível de detalhe).
       const fine = key.endsWith('~');
       const base = fine ? key.slice(0, -1) : key;
-      const geo = this.lib.lodGeo(base, fine ? 1 : this.treeLod)!;
+      const geo = this.lib.lodGeo(base, fine ? 1 : this.farTrees ? 2 : 1)!;
       if (!geo) return null;
       p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base));
       p.tag = base;
+      if (!fine && base.startsWith('tree:')) p.guard = this.unlend;
       this.pools.set(id, p);
     }
     return p;
   }
 
   /**
-   * Nível de detalhe das árvores, dos arbustos e das pedras: 2 = de longe, os lotes com versão leve (`Lib.farGeo`) trocam para ela;
-   * 0 = de perto, as árvores de miniatura trocam para a versão cheia (`Lib.closeGeo`); 1 = a vista de jogo. Mesmas instâncias e
-   * cores (`Pool.retarget`), sem lote novo.
+   * Versão leve de longe: árvores, arbustos, pedras e serras trocam de forma no lote inteiro (`Lib.farGeo`, `Pool.retarget`:
+   * mesmas instâncias e cores, sem lote novo).
    */
-  private treeLod: 0 | 1 | 2 = 1;
+  private farTrees = false;
+  private setFarTrees(far: boolean) {
+    if (far === this.farTrees) return;
+    this.farTrees = far;
+    for (const [id, pool] of this.pools) {
+      const k = poolKey(id);
+      if (this.isLod(k)) continue;
+      const a = this.lib.lodGeo(k, far ? 1 : 2), b = this.lib.lodGeo(k, far ? 2 : 1);
+      if (a !== b && b) pool.retarget(b);
+    }
+  }
+
   /** A versão de perto só entra da Alta para cima: a Média e a Baixa ficam com a da vista de jogo. */
   private get closeTrees() {
     return this.quality !== 'medium' && this.quality !== 'low';
   }
-  private setTreeLod(lod: 0 | 1 | 2) {
-    if (lod === this.treeLod) return;
-    const was = this.treeLod;
-    this.treeLod = lod;
-    for (const [id, pool] of this.pools) {
-      const k = poolKey(id);
-      if (this.isLod(k)) continue;
-      const a = this.lib.lodGeo(k, was), b = this.lib.lodGeo(k, lod);
-      if (a !== b && b) pool.retarget(b);
+  /** Lotes das árvores de perto (`Lib.closeGeo`), um por lote de árvore que já emprestou alguma; mesma chave de `pools`. */
+  private closePools = new Map<string, Pool>();
+  /** Árvores emprestadas: por lote de origem, a instância de lá, a do lote de perto e a matriz guardada. */
+  private lent = new Map<Pool, Map<number, { to: Pool; ci: number; m: Float32Array }>>();
+  private lentCount = 0;
+  private closeOn = false;
+  private closeAt = new THREE.Vector2(1e9, 1e9);
+  private closeClock = 0;
+  /** Uma peça assentou ou foi refeita: as árvores dela podem ter entrado no raio. */
+  private closeDirty = false;
+  /** Devolve a árvore `i` do lote `p` ao lote de origem (chamado pelo próprio lote antes de mexer nela). */
+  private unlend = (p: Pool, i: number) => {
+    const of = this.lent.get(p), rec = of?.get(i);
+    if (!rec) return;
+    p.show(i, rec.m);
+    rec.to.remove(rec.ci);
+    this.closeTouched.add(p).add(rec.to);
+    of!.delete(i);
+    this.lentCount--;
+    this.closeDirty = true;
+  };
+  /** Árvores de perto agora (`window.__arvores`): ligado, quantas emprestadas e em quantos lotes. */
+  closeStats() {
+    return { on: this.closeOn, lent: this.lentCount, pools: [...this.closePools.values()].filter((p) => p.live > 0).length, max: CLOSE_MAX, far: this.farTrees };
+  }
+  /** Lotes em que o empréstimo mexeu desde o último envio à GPU. */
+  private closeTouched = new Set<Pool>();
+  private flushClose() {
+    for (const p of this.closeTouched) p.flush();
+    this.closeTouched.clear();
+    // Lote de perto vazio não desenha (as instâncias soltas ficam com escala zero, mas a chamada continuaria lá).
+    for (const p of this.closePools.values()) p.mesh.visible = p.live > 0;
+  }
+  private unlendAll() {
+    for (const [p, of] of this.lent) for (const i of [...of.keys()]) this.unlend(p, i);
+    this.flushClose();
+  }
+  /**
+   * Árvores de perto: com a câmera a menos de `TREE_CLOSE`, as árvores de miniatura mais próximas do alvo passam para um lote
+   * com a forma cheia, e a instância de origem fica escondida até a câmera se afastar (ou até a peça ser refeita: `Pool.guard`).
+   * Só aparência; nada disto entra na conferência de cena (`sceneSig` devolve tudo antes de ler).
+   */
+  private syncClose(on: boolean) {
+    // No máximo uma rodada a cada `CLOSE_EVERY` quadros (em quadros, não em tempo: o `?timescale=` encolhe o `dt` que chega aqui).
+    this.closeClock++;
+    if (!on) {
+      if (this.closeOn) this.unlendAll();
+      this.closeOn = false;
+      return;
     }
+    const tx = this.rig.target.x, tz = this.rig.target.z;
+    const moved = Math.hypot(tx - this.closeAt.x, tz - this.closeAt.y) > CLOSE_STEP;
+    if (this.closeOn && !moved && !this.closeDirty) return;
+    if (this.closeClock < CLOSE_EVERY) return;
+    this.closeClock = 0;
+    this.closeOn = true;
+    this.closeDirty = false;
+    this.closeAt.set(tx, tz);
+    const near: { id: string; p: Pool; i: number; d: number; has: boolean }[] = [];
+    for (const [id, p] of this.pools) {
+      const k = poolKey(id);
+      if (!k.startsWith('tree:') || k.endsWith('~') || !this.lib.closeGeo(k)) continue;
+      const of = this.lent.get(p), e = p.mesh.instanceMatrix.array as Float32Array;
+      for (let i = 0; i < p.count; i++) {
+        const rec = of?.get(i), o = i * 16;
+        // Instância solta (escala zero) não é árvore; a emprestada também está zerada, mas tem a matriz guardada.
+        if (!rec && e[o] === 0 && e[o + 2] === 0 && e[o + 5] === 0) continue;
+        const d = Math.hypot((rec ? rec.m[12] : e[o + 12]) - tx, (rec ? rec.m[14] : e[o + 14]) - tz);
+        if (d < CLOSE_R + (rec ? CLOSE_OUT : 0)) near.push({ id, p, i, d, has: !!rec });
+      }
+    }
+    // A que já está emprestada vale um pouco mais perto do que é: o teto não fica trocando duas árvores vizinhas.
+    near.sort((a, b) => a.d - (a.has ? CLOSE_OUT : 0) - (b.d - (b.has ? CLOSE_OUT : 0)));
+    const keep = new Set<string>();
+    for (const n of near.slice(0, CLOSE_MAX)) keep.add(`${n.id}#${n.i}`);
+    for (const [id, p] of this.pools) {
+      const of = this.lent.get(p);
+      if (of) for (const i of [...of.keys()]) if (!keep.has(`${id}#${i}`)) this.unlend(p, i);
+    }
+    for (const n of near.slice(0, CLOSE_MAX)) {
+      if (n.has) continue;
+      const k = poolKey(n.id);
+      let to = this.closePools.get(n.id);
+      if (!to) {
+        to = new Pool(this.lib.closeGeo(k)!, this.lib.material(k), this.staticRoot, this.lib.castsShadow(k), 32);
+        to.tag = k;
+        this.closePools.set(n.id, to);
+      }
+      const m = n.p.matrixAt(n.i, new Float32Array(16));
+      const ci = to.add(tmpM.fromArray(m), n.p.colorAt(n.i, tmpColor));
+      n.p.hide(n.i);
+      this.closeTouched.add(n.p).add(to);
+      let of = this.lent.get(n.p);
+      if (!of) this.lent.set(n.p, (of = new Map()));
+      of.set(n.i, { to, ci, m });
+      this.lentCount++;
+    }
+    // O empréstimo mexeu só em matrizes: o que mudou não foi a peça, e a troca não pede outra rodada.
+    this.closeDirty = false;
+    this.flushClose();
   }
 
   private lodFlip = 0;
@@ -3350,6 +3490,7 @@ export class World {
   }
 
   sceneSig() {
+    this.unlendAll();
     this.falls.flush();
     const r = (v: number) => (Math.round(v * 1000) / 1000 || 0).toFixed(3);
     const pieces: Record<string, { decos: string[]; ground: string; water: string | null; wf: string; smoke: string[]; falls: unknown }> = {};
@@ -4618,7 +4759,7 @@ export class World {
       .map(([k, p]) => {
         const kit = poolKey(k);
         const base = kit.endsWith('~') ? kit.slice(0, -1) : kit;
-        return { k, n: p.count, tris: (p.count * (this.lib.lodGeo(base, this.treeLod)?.attributes.position.count ?? 0)) / 3, shadow: p.mesh.castShadow };
+        return { k, n: p.count, tris: (p.count * (this.lib.lodGeo(base, this.farTrees ? 2 : 1)?.attributes.position.count ?? 0)) / 3, shadow: p.mesh.castShadow };
       })
       .sort((a, b) => b.tris - a.tris);
   }
@@ -5138,10 +5279,9 @@ export class World {
     // Árvores leves: bem depois de a metade fina sumir, quando a copa já é uma mancha de poucos pixels
     // (com folga de ±0,4, para não piscar no limite).
     const treeEdge = 18 * reach * spring;
-    // De perto (só da Alta para cima) as árvores de miniatura mostram a versão cheia; a área à vista é pequena e o custo cabe.
-    const closeEdge = this.closeTrees ? TREE_CLOSE * reach : 0;
-    const d = this.rig.dist, lod = this.treeLod;
-    this.setTreeLod(d > treeEdge + (lod === 2 ? -0.4 : 0.4) ? 2 : d < closeEdge + (lod === 0 ? 0.4 : -0.4) ? 0 : 1);
+    this.setFarTrees(this.rig.dist > treeEdge + (this.farTrees ? -0.4 : 0.4));
+    // De perto (só da Alta para cima) as árvores de miniatura em volta do alvo da câmera mostram a versão cheia.
+    this.syncClose(this.closeTrees && this.rig.dist < TREE_CLOSE * reach + (this.closeOn ? 0.4 : -0.4));
 
     // Enfeites parados: somem junto com a troca das árvores pela versão leve.
     this.setPropsNear(this.rig.dist < treeEdge + (this.propsNear ? 0.4 : -0.4));

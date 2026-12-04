@@ -74,7 +74,7 @@ export const chamonix: Theme = {
   bush: ['#507044', '#6c8a4f', '#2f4a3a'],
   undergrowth: { bush: 'bloom', bushAccent: '#d8527a', flower: 'carpet' },
   // Arrumação (onda 4 do estudo da vegetação): a tília da praça da aldeia.
-  squareTree: { geo: 'round', colors: ['#5f8f4a', '#6c9a52'], scale: 1.3 },
+  squareTree: { geo: 'round', colors: ['#5f8f4a', '#6c9a52'], scale: 1.9 },
   // Prado de feno florido: leontodo e botão-de-ouro, margarida, alpenrose e o azul da genciana.
   flowers: ['#f6ebc4', '#eac267', '#d8527a', '#3f5fc4', '#9a8aaa'],
   rock: '#81898a',

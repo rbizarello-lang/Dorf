@@ -3751,6 +3751,8 @@ function start(data: unknown) {
 // `__rebuildScene` refaz o mapa do zero com o tabuleiro de agora; `__replayScene` refaz a partida pelo replay (como a recarga do save); `__undoMove` é o desfazer.
 const sceneHooks = window as unknown as Record<string, unknown>;
 sceneHooks.__sceneSig = () => world.sceneSig();
+// Árvores de perto (nível 0 das árvores de miniatura): quantas estão emprestadas ao lote de perto agora.
+(window as unknown as { __arvores: () => unknown }).__arvores = () => world.closeStats();
 sceneHooks.__legalMoves = () => {
   const out: number[][] = [];
   if (!game.current) return out;
