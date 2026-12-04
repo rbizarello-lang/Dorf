@@ -124,13 +124,14 @@ const SPECS: Record<AnciaKit, AnciaSpec> = {
     crown: { R: 0.062, sy: 0.74, lift: 0.3, sat: 0.7, inner: 5, along: [0.7, 1], k: [0.84, 1.1] },
     extras: (P) => [...ringBench(0.058), rockAt(P, 0.1, -0.075, 0.009, '#8d8b82', 2)],
   },
-  // Egito: o sicômoro de Hátor (Ficus sycomorus): tronco curto e largo, raízes à vista, copa enorme e baixa.
+  // Egito: o sicômoro de Hátor (Ficus sycomorus): tronco curto e largo, raízes à vista, copa enorme e baixa. O tronco
+  // fica alto o bastante para aparecer sob a copa: mais baixo, de longe a árvore virava um monte verde no chão.
   'sicomoro-ancia': {
     seed: 23, bark: '#8a6a4a', dark: '#2a1c12',
-    trunk: { h: 0.1, r0: 0.056, r1: 0.046, flare: 0.75, oval: 0.12, wob: 0.004, rough: 0.0042 },
-    roots: { n: 7, reach: 0.075, r: 0.017 },
+    trunk: { h: 0.135, r0: 0.056, r1: 0.046, flare: 0.75, oval: 0.12, wob: 0.004, rough: 0.0042 },
+    roots: { n: 7, reach: 0.085, r: 0.017 },
     limbs: { n: 8, len: 0.17, rise: 0.3, droop: 0.04, r: 0.0185, sub: 1, at: [0.9, 1] },
-    crown: { R: 0.082, sy: 0.5, lift: 0.28, sat: 0.8, inner: 4, along: [0.6, 1], k: [0.82, 1.1] },
+    crown: { R: 0.08, sy: 0.44, lift: 0.28, sat: 0.8, inner: 4, along: [0.65, 1], k: [0.82, 1.1] },
     extras: (P) => offering(P, 0.14),
   },
   // Brasil: o jequitibá-rosa: fuste altíssimo e reto sobre sapopemas, copa em guarda-chuva acima da mata.
