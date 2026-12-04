@@ -91,6 +91,13 @@ export const holanda: Theme = {
   flowers: ['#ffffff', '#f4c430', '#e63946'],
   // Onda 3: a taboa na beira do canal e o pasto florido em tapete (margarida, botão-de-ouro), não em pontos soltos.
   undergrowth: { reed: 'cattail', flower: 'carpet' },
+  // Arrumação (onda 4 do estudo da vegetação): o salgueiro-de-cabeça em fila na beira da vala e a tília da praça.
+  hedgerows: [{ geo: 'pollard', colors: ['#7fa85a', '#8ab562', '#6f9a50'], along: 'agua', chance: 0.7, gap: 0.17 }],
+  squareTree: { geo: 'round', colors: ['#5f9a4a', '#6aa552'], scale: 1.3 },
+  // O inverno da Pequena Era do Gelo: a neve fica, e as copas de folha caduca viram galharia parda (sem verde sob a neve).
+  seasonLook: {
+    3: { leaf: { color: '#6e5c4a', amount: 0.72, share: 0.85 }, ground: { color: '#a8a27a', amount: 0.3 } },
+  },
   rock: '#8a847a',
   berry: '#c0283a',
   // Quintais de canal e feira das guildas: os gestos vêm primeiro; o miolo assentado ganha jardim e carga na margem.

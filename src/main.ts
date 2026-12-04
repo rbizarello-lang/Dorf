@@ -185,7 +185,7 @@ world.reliefSoft = params.get('relevo') !== 'base';
   if (t === '0' || t === '1' || t === '2' || t === '3') world.tierForce = Number(t);
 }
 // Campos que as ondas 3 e 4 do estudo da vegetação acrescentaram aos temas: a chave de volta os tira.
-const FLORA_OFF = { undergrowth: undefined } satisfies Partial<Theme>;
+const FLORA_OFF = { undergrowth: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined } satisfies Partial<Theme>;
 // `?vegetacao=base` (ou `#vegetacao=base`): a mata, o capim e as flores de antes do estudo da vegetação (`Theme.floraBefore`,
 // docs/propostas/vegetacao/), para capturas antes e depois com o mesmo build.
 if (params.get('vegetacao') === 'base') for (const th of THEMES) if (th.floraBefore) Object.assign(th, FLORA_OFF, th.floraBefore);
@@ -1063,7 +1063,8 @@ function refreshHud(instant = false) {
   hud.setStack(game.stack, game.rules.infinite);
   const b = game.board, es = game.rules.eraScores;
   const nextAt = es[b.era + 1];
-  const season = SEASON_NAME[seasonAt(Math.max(0, b.list.length - 2), game.rules.seasonLock)];
+  const seasonNow = seasonAt(Math.max(0, b.list.length - 2), game.rules.seasonLock);
+  const season = theme.seasonLook?.[seasonNow]?.name ?? SEASON_NAME[seasonNow];
   const showsEra = es.length > 1 && !game.rules.riverTrade;
   // A linha diz só a era (J3.5); a estação e o modo ficam na dica de contexto dela. Sem eras, a linha é o modo.
   const eraLeft = showsEra && nextAt !== undefined ? ` Faltam ${(nextAt - b.score).toLocaleString('pt-BR')} pontos para a próxima era, que traz peças.` : '';
@@ -1739,7 +1740,7 @@ function announce(res: PlaceResult, fairConnected: boolean) {
   if (res.leftoverBonus && !game.rules.riverTrade) notes.push({ text: `Sítios completos: +${res.leftoverBonus} pelas peças que sobraram`, kind: 'good' });
   if (game.rules.seasonBonus && theme.season === undefined && game.rules.seasonLock === undefined && res.placed.index > 1 && (res.placed.index - 1) % 20 === 0) {
     const s = seasonAt(res.placed.index - 1);
-    notes.push({ text: `${SEASON_NAME[s]}: ${theme.synergy[SEASON_KIND[s]]} rende +3`, kind: 'good' });
+    notes.push({ text: `${theme.seasonLook?.[s]?.name ?? SEASON_NAME[s]}: ${theme.synergy[SEASON_KIND[s]]} rende +3`, kind: 'good' });
   }
   if (notes.length) {
     if (res.points > 0) notes.unshift({ text: `+${res.points}`, kind: 'good' });

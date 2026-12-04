@@ -953,7 +953,9 @@ export function makeGroundMaterial(land = false) {
   const slopeTone = mix(mix(vec3(1), vec3(1.18, 0.92, 0.68), dirtK.mul(0.8)), vec3(0.86, 0.88, 0.95), slopeRock.mul(0.7));
   // Sombra de contato das casas (mapa do chão): escurece o chão colado à parede; 0 na pilha, que não tem mapa.
   const contact = texture(groundMap.shadeTexture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(U.seam).mul(top);
-  const ground = snowOn(base.mul(mix(sideF, detail.mul(cavity).mul(slopeTone), top)).mul(gusted).mul(mix(vec3(1), vec3(0.5, 0.52, 0.58), contact.mul(0.85))), mix(float(0.85), float(0.85).mul(U.fieldSnow), sp.z.min(1)));
+  // Estação própria do tema (`Theme.seasonLook`): o prado e a mata puxam para a cor dela (a palha da seca), só no topo da peça.
+  const seasonal: N3 = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(wGrass.min(1)).mul(top));
+  const ground = snowOn(seasonal.mul(mix(sideF, detail.mul(cavity).mul(slopeTone), top)).mul(gusted).mul(mix(vec3(1), vec3(0.5, 0.52, 0.58), contact.mul(0.85))), mix(float(0.85), float(0.85).mul(U.fieldSnow), sp.z.min(1)));
   // Rocha pela inclinação (modo Relevo): só onde a encosta é íngreme, em estratos discretos por altura (cada faixa com o seu valor).
   // A lateral quase vertical fica de fora: ela já tem as camadas de terra e rocha da própria malha.
   const lean = float(1).sub(nG.y);

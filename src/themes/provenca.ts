@@ -44,7 +44,7 @@ export const provenca: Theme = {
   forest: [
     { geo: 'oldolive', weight: 0.34, colors: ['#8a9670', '#97a27a', '#7c8a62'] },
     { geo: 'aleppo', weight: 0.22, colors: ['#6f8a48', '#7a9450', '#62803f'] },
-    { geo: 'cypress', weight: 0.2, colors: ['#2f4a32', '#38553a', '#2a4430'] },
+    { geo: 'cypress', weight: 0.2, colors: ['#2f4a32', '#38553a', '#2a4430'], near: 'campo' },
     { geo: 'plane', weight: 0.14, colors: ['#7f9a4a', '#8aa552', '#718c40'] },
     { geo: 'umbrella', weight: 0.1, colors: ['#4f6a3e', '#5a7444'] },
   ],
@@ -83,6 +83,9 @@ export const provenca: Theme = {
   flowers: ['#c8362a', '#e8c84a', '#8a6fc0'],
   // Garrigue: almofadas baixas de tomilho e alecrim, e a flor em haste (a papoula, o íris).
   undergrowth: { bush: 'cushion', flower: 'stalk' },
+  // Arrumação (onda 4 do estudo da vegetação): os plátanos dos dois lados da estrada e o plátano da praça; o cipreste é o quebra-vento da lavoura.
+  hedgerows: [{ geo: 'plane', colors: ['#7f9a4a', '#8aa552', '#718c40'], along: 'via', chance: 0.6, gap: 0.2, both: true }],
+  squareTree: { geo: 'plane', colors: ['#7f9a4a', '#8aa552'], scale: 1.35 },
   rock: '#d6ccb4',
   // Detalhes vivos: jarras de barro e varal nos quintais, a fonte de pedra na praça, medas na garrigue, cestos da colheita
   // da lavanda; o rebanho com o pastor, a lavadeira no rio e as bandeirolas da festa da aldeia.

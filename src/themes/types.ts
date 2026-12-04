@@ -34,6 +34,20 @@ export type TreeGeo =
   | 'niwaki' // pinheiro podado de jardim: tronco torcido e nuvens de agulhas achatadas (perene)
   | FloraGeo; // árvores-assinatura do estudo da vegetação, cada uma comentada em render/kits/flora.ts
 
+/** A cara de uma estação num tema (`Theme.seasonLook`). */
+export interface SeasonLook {
+  /** Nome da estação no tema ("Seca" no lugar de "Inverno"). */
+  name?: string;
+  /** Neve (0 a 1). */
+  snow?: number;
+  /** Mantém a tinta padrão das copas nesta estação. */
+  std?: boolean;
+  /** Copas de folha caduca: a cor para onde puxam, quanto (0 a 1) e a parte das árvores que vira (padrão 1). As perenes não mudam. */
+  leaf?: { color: string; amount: number; share?: number };
+  /** Prado, capim e plantas rasteiras: a cor para onde puxam e quanto (0 a 1). */
+  ground?: { color: string; amount: number };
+}
+
 /** Corpo da casa (as proporções mudam o caráter da vila). */
 export type BodyStyle =
   | 'cottage' // casa comum de dois águas
@@ -492,9 +506,23 @@ export interface Theme {
   // --- floresta
   /**
    * Espécies da mata, sorteadas pelo peso. `near: 'agua'` é a espécie de beira d'água: pesa bem mais na peça que tem rio ou
-   * lago e quase some na peça seca (o salgueiro das valas, o buriti da vereda).
+   * lago e quase some na peça seca (o salgueiro das valas, o buriti da vereda). `'via'`, `'vila'` e `'campo'` fazem o mesmo com a
+   * peça que tem estrada ou trilho, vila ou plantação (o plátano da aldeia, o cipreste de quebra-vento da lavoura).
    */
-  forest: { geo: TreeGeo; weight: number; colors: string[]; near?: 'agua' }[];
+  forest: { geo: TreeGeo; weight: number; colors: string[]; near?: 'agua' | 'via' | 'vila' | 'campo' }[];
+  /**
+   * Densidade da mata por bioma (onda 4 do estudo): multiplica o número de árvores de cada setor de mata na peça seca (`dry`) e
+   * na peça com rio ou lago (`wet`, padrão 1). O cerrado é ralo e a mata ciliar, fechada. Omitir = 1 nas duas.
+   */
+  forestOpen?: { dry: number; wet?: number };
+  /**
+   * Árvores em fileira (onda 4 do estudo): com chance `chance` por peça, uma fila de `geo` acompanha a beira da água (`along:
+   * 'agua'`) ou da via (`'via'`), de `gap` em `gap` (padrão 0,16), de um lado só ou dos dois (`both`). O salgueiro-de-cabeça na
+   * vala, o cedro na estrada do santuário, a palmeira na margem. Gerador à parte: o resto da peça não muda.
+   */
+  hedgerows?: { geo: TreeGeo; colors: string[]; along: 'agua' | 'via'; chance: number; gap?: number; scale?: number; both?: boolean }[];
+  /** A árvore da praça (onda 4 do estudo): uma árvore grande ao lado do poço, na peça de vila com pracinha (a tília, o plátano, o olmo). */
+  squareTree?: { geo: TreeGeo; colors: string[]; scale?: number };
   trunk: string;
   treesPerSector: [number, number];
   /**
@@ -710,6 +738,13 @@ export interface Theme {
   fieldSnow?: number;
   /** Trava a paisagem numa estação (0 primavera, 1 verão, 2 outono, 3 inverno). A pontuação usa `rules.seasonLock`. */
   season?: 0 | 1 | 2 | 3;
+  /**
+   * Estação com cara própria (estudo da vegetação): por estação (0 a 3), o nome que o jogo mostra, quanta neve cai (padrão: 1 no
+   * inverno, 0 nas outras), para onde puxam as copas que perdem a folha e para onde puxam o prado e as plantas rasteiras. A
+   * estação que tem entrada aqui não leva a tinta padrão das copas (primavera clara, outono ocre), a menos de `std`. Só
+   * aparência: a pontuação da estação não muda. Omitir = as quatro estações de sempre (nevava no cerrado).
+   */
+  seasonLook?: Partial<Record<0 | 1 | 2 | 3, SeasonLook>>;
   /** Lanternas ao longo da estrada, acesas à noite. */
   roadLamps?: boolean;
   /** Nomes das interações entre bordas neste tema. */

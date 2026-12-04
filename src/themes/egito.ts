@@ -88,6 +88,10 @@ export const egito: Theme = {
   flowers: ['#fbf6ee', '#f4d35a', '#e9b25c', '#9ccbe0'],
   // Onda 3: o papiro (caule nu com o penacho em estrela) e o lótus azul, as duas plantas do Nilo; fora da várzea, mato de espinho.
   undergrowth: { reed: 'papyrus', reedHead: '#b4c46a', lily: 'lotus', lilyFlower: '#8fb0ea', bush: 'thorn' },
+  // Arrumação (onda 4 do estudo da vegetação): fora da beira do Nilo quase não há árvore; na margem, as tamareiras em fila; e o sicômoro da praça.
+  forestOpen: { dry: 0.55, wet: 1.2 },
+  hedgerows: [{ geo: 'palm', colors: ['#5f8a3a', '#6a9440'], along: 'agua', chance: 0.6, gap: 0.2 }],
+  squareTree: { geo: 'round', colors: ['#5a8a3a', '#668f40'], scale: 1.35 },
   rock: '#b8a482',
   ore: { color: '#b87333', chance: 0.04 },
   berry: '#8a4a1a',

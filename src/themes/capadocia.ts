@@ -46,7 +46,7 @@ export const capadocia: Theme = {
   // pomares, a oliveira-do-paraíso prateada (a forma da oliveira velha) e a nogueira de copa redonda.
   forest: [
     { geo: 'openpoplar', weight: 0.38, colors: ['#7f9150', '#8a9a5a', '#6f8a48'] },
-    { geo: 'apricot', weight: 0.26, colors: ['#f2d8d8', '#f6e4de', '#eec6cc'] },
+    { geo: 'apricot', weight: 0.26, colors: ['#f2d8d8', '#f6e4de', '#eec6cc'], near: 'campo' },
     { geo: 'oldolive', weight: 0.2, colors: ['#a8b094', '#b4ba9c', '#9aa486'] },
     { geo: 'round', weight: 0.16, colors: ['#8a9a5a', '#9aa86a'] },
   ],
@@ -84,6 +84,10 @@ export const capadocia: Theme = {
   flowers: ['#c8362a', '#e8d8c8', '#9a6ab0'],
   // Estepe: moita de espinhos e capim de palha.
   undergrowth: { bush: 'thorn', grass: 'straw' },
+  // Arrumação (onda 4 do estudo da vegetação): a estepe é rala e o vale, fechado; os álamos em fila na beira do riacho; o damasqueiro é do pomar; e a nogueira da praça.
+  forestOpen: { dry: 0.6, wet: 1.25 },
+  hedgerows: [{ geo: 'openpoplar', colors: ['#7f9150', '#8a9a5a', '#6f8a48'], along: 'agua', chance: 0.65, gap: 0.15 }],
+  squareTree: { geo: 'round', colors: ['#8a9a5a', '#9aa86a'], scale: 1.35 },
   rock: '#d9b99b',
   // Detalhes vivos: jarros de barro, lenha, cestos de uva e sacos de trigo nos quintais; o lavrador e o espantalho nas
   // vinhas; as cabras com o pastor; a lavadeira no riacho.

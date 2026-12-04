@@ -1459,7 +1459,16 @@ export class World {
     // A peça do centro não conta: a estação visível é a da última jogada.
     const s = this.seasonForce ?? this.theme?.season ?? seasonAt(Math.max(0, n - 2), this.board?.rules.seasonLock);
     U.season.value = s;
-    U.snow.value = s === 3 ? 1 : 0;
+    // Estação com cara própria no tema (`Theme.seasonLook`): sem neve no cerrado, capim de palha na seca.
+    const look = this.theme?.seasonLook?.[s];
+    U.snow.value = look?.snow ?? (s === 3 ? 1 : 0);
+    U.seasonStd.value = look && !look.std ? 0 : 1;
+    const leaf = look?.leaf, ground = look?.ground;
+    if (leaf) tmpColor.set(leaf.color);
+    U.seasonLeaf.value.set(leaf ? tmpColor.r : 0, leaf ? tmpColor.g : 0, leaf ? tmpColor.b : 0, leaf?.amount ?? 0);
+    U.seasonLeafShare.value = leaf?.share ?? 1;
+    if (ground) tmpColor.set(ground.color);
+    U.seasonGround.value.set(ground ? tmpColor.r : 0, ground ? tmpColor.g : 0, ground ? tmpColor.b : 0, ground?.amount ?? 0);
   }
 
   /** Tipo do clima tocável em curso (ou null). */
@@ -4729,7 +4738,7 @@ export class World {
       const s = k.startsWith('crop:') || k === 'grass' || k === 'flower' || only ? 2.2 : 1.4;
       for (const [kk, gg] of roof ? ([[k, geo], [`roof:${k.slice(5)}`, roof]] as const) : ([[k, geo]] as const)) {
         // A árvore sai com a primeira cor de copa que o tema dá a ela (sem isso a copa tingida ficava branca).
-        const hue = kk.startsWith('tree:') ? this.theme?.forest.find((f) => `tree:${f.geo}` === kk)?.colors[0] : undefined;
+        const hue = kk.startsWith('tree:') ? [...(this.theme?.forest ?? []), ...(this.theme?.hedgerows ?? []), ...(this.theme?.squareTree ? [this.theme.squareTree] : [])].find((f) => `tree:${f.geo}` === kk)?.colors[0] : undefined;
         const mesh = new THREE.InstancedMesh(instGeometry(gg, 1, hue ? new Float32Array(new THREE.Color(hue).toArray()) : undefined), this.lib.material(kk), 1);
         mesh.setMatrixAt(0, tmpM.makeScale(s, s, s).setPosition(x - ((cols - (trees ? 1 : 0)) * gap) / 2, 0, z - (trees ? 0.3 : (cols * gap) / 2)));
         mesh.castShadow = true;

@@ -110,6 +110,12 @@ export const oriental: Theme = {
   // da mata, lírio de haste alta no prado e o lótus rosa nos tanques.
   bush: ['#5f8f5a', '#4f6f52', '#57805a'],
   undergrowth: { bush: 'bloom', bushAccent: '#f4a3c0', grass: 'fern', flower: 'stalk', lily: 'lotus', lilyFlower: '#f3a8c4' },
+  // Arrumação (onda 4 do estudo da vegetação): a alameda de cedros da estrada do santuário, o chorão na beira d'água e a cerejeira da praça.
+  hedgerows: [
+    { geo: 'sugi', colors: ['#2f5a44', '#356349', '#2a513e'], along: 'via', chance: 0.55, gap: 0.15, both: true },
+    { geo: 'willow', colors: ['#8fb86a', '#a0c477'], along: 'agua', chance: 0.4, gap: 0.24 },
+  ],
+  squareTree: { geo: 'blossom', colors: ['#f7b7cf', '#f4a3c0'], scale: 1.3 },
   flowers: ['#fbf6ee', '#f3c9d2', '#c9b6e0', '#f0b6c4'],
   rock: '#8f9590',
   // Detalhes vivos: lanterna de pedra, horta, varal de anil e sacos de arroz nos quintais; o lavrador e o espantalho no arrozal; búfalos com o menino que os guarda.

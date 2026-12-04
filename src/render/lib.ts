@@ -2843,7 +2843,8 @@ export class Lib {
     this.farGeos.clear();
     for (const g of this.closeGeos.values()) g.dispose();
     this.closeGeos.clear();
-    for (const f of theme.forest) {
+    // As árvores da mata, mais as que só aparecem em fileira ou na praça (`hedgerows`, `squareTree`).
+    for (const f of [...theme.forest, ...(theme.hedgerows ?? []), ...(theme.squareTree ? [theme.squareTree] : [])]) {
       if (this.geos.has(`tree:${f.geo}`)) continue;
       // Nível 0 = de perto (só a miniatura tem), 1 = vista de jogo, 2 = de longe.
       const build = (lod: Lod) => {
