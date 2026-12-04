@@ -33,8 +33,10 @@ import {
   mod,
   modelWorldMatrix,
   normalGeometry,
+  normalFlat,
   normalView,
   normalWorld,
+  normalWorldGeometry,
   output,
   positionGeometry,
   positionLocal,
@@ -393,33 +395,57 @@ export const RANGE = {
 /**
  * Material dos maciços da cordilheira: os andares saem da COTA DO MUNDO (mata no pé, pasto, rocha e neve), não do molde, então o
  * maciço que encolhe perto do tabuleiro vira um morro de mata e o gigante do fundo fica com a neve: a linha da neve é a mesma em
- * toda a serra. Faces íngremes mostram a rocha em qualquer cota. Facetado como a serra das peças; recebe a sombra das nuvens.
+ * toda a serra. Faces íngremes mostram a rocha em qualquer cota. Facetado de leve (a normal mistura faceta e campo); recebe a sombra das nuvens.
  */
+/** Quanto da normal da cordilheira é a do campo (o resto é a da faceta). */
+const RANGE_SMOOTH = 0.6;
+
 export function makeRangeMaterial() {
-  const m = new LitMaterial({ roughness: 0.95, metalness: 0, flatShading: true });
+  const m = new LitMaterial({ roughness: 0.95, metalness: 0 });
   const p = positionWorld;
   const y = p.y.sub(RANGE.base);
   const line: N = RANGE.lines, forest: N3 = RANGE.forest, meadow: N3 = RANGE.meadow, stone: N3 = RANGE.stone;
-  // As linhas ondulam com um ruído largo do mundo (a mata sobe pelos vales, a neve desce pelas grotas).
+  // Rodada 4: a normal é meio a da faceta, meio a do campo (`MassifMould.nrm`): ainda se veem os planos da escultura, mas a encosta
+  // não quebra em pirâmide nem risca o traço de tinta a cada aresta. Os andares leem só a do campo (`normalWorldGeometry`: a `normalWorld` daria a mistura), que é contínua.
+  m.normalNode = mix(normalFlat, normalView, RANGE_SMOOTH).normalize();
+  // As linhas ondulam com um ruído largo do mundo (a mata sobe pelos vales, a neve desce pelas grotas) e um miúdo que recorta a divisa.
   const wob = texture(noiseTex, p.xz.mul(0.09)).r.sub(0.5).mul(1.1).add(texture(noiseTex, p.xz.mul(0.41)).g.sub(0.5).mul(0.4));
-  const up = normalWorld.y;
-  const face: N3 = vertexColor().rgb;
-  // Rocha: estratos largos (a serra é dezenas de vezes maior que a da peça) e a faceta mais clara ou mais escura.
+  const fine = texture(noiseTex, p.xz.mul(1.15)).b.sub(0.5);
+  const up = normalWorldGeometry.y;
+  const vc = vertexColor();
+  const face: N3 = vec3(vc.r);
+  // A forma do lugar, do molde: +1 na crista, -1 na grota. É ela que desenha as divisas, como na montanha de verdade: a mata sobe
+  // pelas grotas e desce pelas costelas, a neve escorre pelos corredores e o vento a tira das cristas.
+  const curv = vc.g.mul(2).sub(1);
+  // Rocha: estratos largos (a serra é dezenas de vezes maior que a da peça), a grota mais escura (a sombra da ravina) e a crista só um pouco mais clara.
   const strata = texture(noiseTex, vec2(p.x.add(p.z).mul(0.21), y.mul(1.3))).g.mul(0.3).add(0.85);
-  let col: N3 = stone.mul(strata).mul(face);
-  const grass = float(1).sub(smoothstep(line.y.sub(0.3), line.y.add(0.3), y.add(wob.mul(0.8)))).mul(smoothstep(0.42, 0.66, up));
-  col = mix(col, meadow.mul(face.mul(0.5).add(0.5)), grass);
-  // Copas: manchas miúdas claras e escuras (a mata lê como mata, não como grama), e a faceta pesa menos que na rocha.
-  const canopy = smoothstep(0.25, 0.75, texture(noiseTex, p.xz.mul(3.1)).b).mul(0.42).add(0.72);
-  const wood = float(1).sub(smoothstep(line.x.sub(0.22), line.x.add(0.22), y.add(wob.mul(0.6)))).mul(smoothstep(0.3, 0.55, up));
+  let col: N3 = stone.mul(strata).mul(face).mul(curv.max(0).mul(0.06).add(curv.min(0).mul(0.2)).add(1));
+  // Pasto: acima da mata, nas faces deitadas, em manchas de dois verdes; a rocha aflora primeiro nas costelas.
+  const meadowEdge = y.add(wob.mul(0.8)).add(fine.mul(0.5)).sub(line.y).add(curv.mul(0.3));
+  const grass = float(1).sub(smoothstep(-0.12, 0.12, meadowEdge)).mul(smoothstep(0.45, 0.62, up));
+  const pasture: N3 = mix(meadow, meadow.mul(vec3(1.1, 1.05, 0.8)), smoothstep(0.35, 0.65, texture(noiseTex, p.xz.mul(0.62)).g));
+  col = mix(col, pasture.mul(face.mul(0.4).add(0.6)), grass);
+  // Mata: a densidade cai até a linha e as copas viram tufos soltos (a divisa lê como árvores rareando, não como faixa).
+  const treeEdge = y.add(wob.mul(0.6)).add(fine.mul(0.4)).sub(line.x).add(curv.mul(0.45));
+  const dense = float(1).sub(smoothstep(-0.55, 0.18, treeEdge)).mul(smoothstep(0.3, 0.55, up));
+  const tufts = texture(noiseTex, p.xz.mul(4.3)).b;
+  const wood = smoothstep(tufts.sub(0.12), tufts.add(0.12), dense);
+  // Copas: claro e escuro miúdos (cada copa e o vão entre elas), mais escuro na grota.
+  const canopy = smoothstep(0.3, 0.7, texture(noiseTex, p.xz.mul(7.7)).r).mul(0.4).add(0.66).mul(curv.mul(0.1).add(1));
   // Duas cores de mata em manchas do tamanho de um bosque (a mesma cor nos temas de mata de uma cor só).
   const grove = smoothstep(0.38, 0.62, texture(noiseTex, p.xz.mul(0.33)).r.mul(0.7).add(texture(noiseTex, p.xz.mul(1.7)).g.mul(0.3)));
   const leaves: N3 = mix(forest, RANGE.forest2, grove);
-  col = mix(col, leaves.mul(canopy).mul(face.mul(0.4).add(0.6)), wood);
-  // Neve: nas faces deitadas a partir da linha; bem acima dela, em quase tudo (o gelo eterno dos gigantes).
-  const snowY = y.add(wob.mul(0.9)).sub(line.z);
-  const snow = max(smoothstep(-0.25, 0.25, snowY).mul(smoothstep(0.22, 0.5, up)), smoothstep(0.9, 1.9, snowY).mul(0.88));
-  col = mix(col, SNOW.mul(face.mul(0.25).add(0.75)), snow);
+  col = mix(col, leaves.mul(canopy).mul(face.mul(0.3).add(0.7)), wood);
+  // Neve: a linha desce pelas grotas e sobe nas cristas, com escorridos verticais; face muito em pé segura pouca. Bem acima da linha,
+  // quase tudo (o gelo eterno dos gigantes); abaixo dela, restos nos patamares deitados.
+  const streak = texture(noiseTex, vec2(p.x.mul(1.3).add(p.z.mul(0.9)), y.mul(0.22))).r.sub(0.5);
+  const snowEdge = y.add(wob.mul(0.9)).add(fine.mul(0.6)).add(streak.mul(0.8)).sub(line.z).sub(curv.mul(0.55));
+  const hold = smoothstep(0.26, 0.5, up);
+  const patch = smoothstep(0.8, 0.92, up).mul(smoothstep(-0.9, -0.25, snowEdge)).mul(smoothstep(0.55, 0.68, texture(noiseTex, p.xz.mul(1.9)).g));
+  const snow = max(max(smoothstep(-0.08, 0.08, snowEdge).mul(hold), smoothstep(0.8, 1.6, snowEdge).mul(0.9)), patch);
+  // A neve da grota e da face virada para baixo fica azulada (a sombra na neve é fria).
+  const snowCol: N3 = mix(SNOW, SNOW.mul(vec3(0.84, 0.89, 0.98)), curv.negate().max(0).mul(0.6).add(float(1).sub(up).mul(0.35)).min(1));
+  col = mix(col, snowCol.mul(face.mul(0.2).add(0.8)), snow);
   // O pé se funde no chão do entorno, sem linha de corte: some numa barra de altura irregular na cor do entorno (com a mesma parte
   // própria e a mesma parte iluminada dele) e um véu mais fino sobe um pouco pela mata. No mar (`veil` 0) a rocha entra na água.
   const foot: N3 = RANGE.foot;
