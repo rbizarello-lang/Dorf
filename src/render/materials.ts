@@ -36,6 +36,7 @@ import {
   normalFlat,
   normalView,
   normalWorld,
+  normalWorldGeometry,
   output,
   positionGeometry,
   positionLocal,
@@ -405,12 +406,12 @@ export function makeRangeMaterial() {
   const y = p.y.sub(RANGE.base);
   const line: N = RANGE.lines, forest: N3 = RANGE.forest, meadow: N3 = RANGE.meadow, stone: N3 = RANGE.stone;
   // Rodada 4: a normal é meio a da faceta, meio a do campo (`MassifMould.nrm`): ainda se veem os planos da escultura, mas a encosta
-  // não quebra em pirâmide nem risca o traço de tinta a cada aresta. Os andares leem só a do campo (`normalWorld`), que é contínua.
+  // não quebra em pirâmide nem risca o traço de tinta a cada aresta. Os andares leem só a do campo (`normalWorldGeometry`: a `normalWorld` daria a mistura), que é contínua.
   m.normalNode = mix(normalFlat, normalView, RANGE_SMOOTH).normalize();
   // As linhas ondulam com um ruído largo do mundo (a mata sobe pelos vales, a neve desce pelas grotas) e um miúdo que recorta a divisa.
   const wob = texture(noiseTex, p.xz.mul(0.09)).r.sub(0.5).mul(1.1).add(texture(noiseTex, p.xz.mul(0.41)).g.sub(0.5).mul(0.4));
   const fine = texture(noiseTex, p.xz.mul(1.15)).b.sub(0.5);
-  const up = normalWorld.y;
+  const up = normalWorldGeometry.y;
   const vc = vertexColor();
   const face: N3 = vec3(vc.r);
   // A forma do lugar, do molde: +1 na crista, -1 na grota. É ela que desenha as divisas, como na montanha de verdade: a mata sobe

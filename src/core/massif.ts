@@ -173,7 +173,8 @@ export function massifMould(form: MassifForm, kind: number, cells: number): Mass
     const h = smooth(x, z);
     return h > 0 ? Math.max(0.004, detail(form, x, z, h, noiseSeed)) : h;
   };
-  // O ponto mais alto volta a ter altura 1 depois do recorte (é a medida que `ranges.ts` usa): os cumes e uma grade fina.
+  // O ponto mais alto volta a ter altura 1 depois do recorte (é a medida que `ranges.ts` usa), medido nos cumes e numa grade fina:
+  // nenhum vértice passa de 1, e o máximo que cai entre as amostras deixa o molde no máximo ~3% mais baixo (o domo), o que só folga as leis.
   let peak = Math.max(...summits.map((s) => carved(s.x, s.z)), 1e-6);
   for (let j = 0; j <= 48; j++) for (let i = 0; i <= 48; i++) peak = Math.max(peak, carved(-1 + i / 24, -1 + j / 24));
   const height = (x: number, z: number) => carved(x, z) / peak;

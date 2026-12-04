@@ -97,6 +97,20 @@ function mouldPoints(form: MassifForm, kind: number) {
   return { up, foot };
 }
 const MOULDS = new Map(MASSIF_FORMS.map((f) => [f, Array.from({ length: MASSIF_KINDS }, (_, k) => mouldPoints(f, k))]));
+// O que o material lê do molde (rodada 4): uma normal unitária e para cima por vértice, e a curvatura no canal verde, entre 0 e 1.
+for (const f of MASSIF_FORMS) {
+  for (let k = 0; k < MASSIF_KINDS; k++) {
+    for (const cells of [MASSIF_CELLS, MASSIF_CELLS_LIGHT]) {
+      const { pos, col, nrm } = massifMould(f, k, cells);
+      check(nrm.length === pos.length && col.length === pos.length, `molde ${f} ${k}/${cells}: normais ou cores fora do tamanho`);
+      let bad = 0;
+      for (let i = 0; i < nrm.length; i += 3) {
+        if (Math.abs(Math.hypot(nrm[i], nrm[i + 1], nrm[i + 2]) - 1) > 1e-5 || nrm[i + 1] <= 0 || col[i + 1] < 0 || col[i + 1] > 1) bad++;
+      }
+      check(bad === 0, `molde ${f} ${k}/${cells}: ${bad} vértices com normal torta ou curvatura fora de 0 a 1`);
+    }
+  }
+}
 for (const f of MASSIF_FORMS) check(JSON.stringify(Array.from(massifMould(f, 1, MASSIF_CELLS).pos)) === JSON.stringify(Array.from(massifMould(f, 1, MASSIF_CELLS).pos)), `o molde ${f} muda de uma chamada para outra`);
 
 // A inclinação mais baixa da curva do zoom (0,56 rad, `cameraRig.ts`): um raio que desce da câmera nunca é mais deitado que isto.

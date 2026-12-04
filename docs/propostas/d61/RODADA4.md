@@ -69,3 +69,20 @@ Nada disto entra em regra, pontos, save ou replay. É só aparência, sem `SAVE_
 
 - Conferir em GPU real o custo com o zoom aberto (pendente desde a rodada 1).
 - À noite, o traço de tinta dos maciços do fundo atravessa a névoa e aparece solto. Isso já acontecia antes desta rodada (prancha 29) e é do pós (`ink` em `post.ts`), não do molde.
+
+## 6. Revisão independente
+
+Um revisor de fora leu o diff e conferiu os 24 moldes em Node (4 formas, 3 moldes, cheio e leve). O resultado foi **aprovado com ressalvas**, todas atendidas:
+
+- **Normal dos andares.** Os andares liam `normalWorld`, que no r186 já é a normal misturada do material, e não a do campo como dizia o comentário. Agora leem `normalWorldGeometry`, a normal contínua de verdade. A neve e o pasto perderam o resto de faceta (prancha 24, refeita).
+- **Altura 1.** Nenhum vértice passa de 1. No domo, o máximo entre as amostras deixa o molde até ~3% mais baixo, o que só folga as leis. O comentário agora diz isso.
+- **Teste.** `tests/ranges.ts` passa a conferir o que o material lê de cada molde: a normal é unitária e aponta para cima, e a curvatura fica entre 0 e 1.
+
+O revisor também conferiu, sem achar defeito:
+- determinismo;
+- pegada preservada;
+- orientação das faces (nenhuma virada para baixo);
+- sinal da curvatura;
+- inversa transposta da escala da instância na normal;
+- temas sem neve (`snowline: 99`) sem neve perdida;
+- números de triângulos da seção 4.
