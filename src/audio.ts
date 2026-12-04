@@ -2,7 +2,7 @@
 // Só inicia depois do primeiro gesto do jogador (exigência dos navegadores).
 
 import type { EggSound } from './core/eggs';
-import type { AmbienceSpec } from './themes/types';
+import type { AmbienceSpec, MigrantKit } from './themes/types';
 
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
 
@@ -36,6 +36,8 @@ interface Ambience {
   near: number;
   /** Cachoeira (R3): 0 sem nenhuma por perto, 1 ao pé de uma; o jogo tira da distância do foco da câmera à mais próxima. */
   fall: number;
+  /** Bando de arribação (`Theme.migration`): 0 sem bando no céu, 1 com ele passando sobre o foco da câmera. */
+  flock: number;
 }
 
 /** O que a peça colocada tem, para o som de assentar (respingo, folhas, trilho). */
@@ -63,10 +65,11 @@ export class Sfx {
   /** Som de ambiente: vento e água em laço contínuo, pássaros, grilos e vila sorteados. */
   private amb: { bus: GainNode; wind: GainNode; windF: BiquadFilterNode; water: GainNode; fall: GainNode } | null = null;
   private noise: AudioBuffer | null = null;
-  private mix: Ambience = { open: 0, forest: 0, water: 0, village: 0, rail: 0, near: 0, fall: 0 };
+  private mix: Ambience = { open: 0, forest: 0, water: 0, village: 0, rail: 0, near: 0, fall: 0, flock: 0 };
   private nextGust = 0;
   /** Sons de ambiente que o tema pede (Theme.ambience), somados ao ambiente por proximidade. */
   private themeAmb: readonly AmbienceSpec[] = [];
+  private flockKit: MigrantKit | undefined;
   enabled = true;
   /** Música ambiente ligada (só toca com `enabled`). */
   music = true;
@@ -122,6 +125,11 @@ export class Sfx {
   /** Paisagem perto do foco da câmera (o jogo chama algumas vezes por segundo). */
   setAmbience(m: Ambience) {
     this.mix = m;
+  }
+
+  /** A ave do bando de arribação do tema, para o chamado dela quando o bando passa (sem bando, nada). */
+  setFlockKit(kit: MigrantKit | undefined) {
+    this.flockKit = kit;
   }
 
   /** Sons de ambiente do tema (aves, sapos, grilos, cigarras, vento, gelo, sinos, água); sem lista, só o ambiente de sempre. */
@@ -233,6 +241,8 @@ export class Sfx {
     }
     if (Math.random() < 0.004 * m.rail * near) this.whistle(0.35, a.bus, 0.012);
     for (const s of this.themeAmb) this.themeSound(s, m, this.mood, near);
+    // O bando de arribação se ouve de longe (está alto): o chamado não depende do zoom, só de quão perto passa do foco.
+    if (this.flockKit && m.flock > 0 && Math.random() < 0.12 * m.flock) this.flockCall(this.flockKit, m.flock);
   }
 
   /** Sorteia, nesta fração de segundo, o som solto de um item de `Theme.ambience` (o peso escala a chance e o volume). */
@@ -263,6 +273,64 @@ export class Sfx {
       case 'agua':
         if (rnd < 0.25 * w * m.water * near) this.drip();
         break;
+    }
+  }
+
+  /**
+   * Chamado do bando de arribação. Ganso: duas a quatro buzinadas nasais curtas, às vezes de duas aves em alturas diferentes.
+   * Flamingo: grunhidos mais graves, em série. Cegonha: quase não tem voz, e o som dela é o matraquear do bico (estalos
+   * secos e rápidos de ruído) que se ouve no bando ao passar.
+   */
+  private flockCall(kit: MigrantKit, near: number) {
+    const ctx = this.ctx!;
+    const out = this.ambOut(0.5 + 0.5 * near);
+    let t = ctx.currentTime + Math.random() * 0.15;
+    if (kit === 'cegonha') {
+      const n = 8 + Math.floor(Math.random() * 8), step = 1 / (13 + Math.random() * 5);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1800 + Math.random() * 900;
+      bp.Q.value = 2.5;
+      bp.connect(out);
+      for (let i = 0; i < n; i++, t += step) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer(ctx);
+        const g = ctx.createGain();
+        const v = 0.05 * (1 - (0.6 * i) / n);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+        src.connect(g).connect(bp);
+        src.start(t, Math.random() * 1.8);
+        src.stop(t + 0.04);
+      }
+      return;
+    }
+    const goose = kit === 'ganso';
+    const voices = goose && Math.random() < 0.5 ? 2 : 1;
+    for (let v = 0; v < voices; v++) {
+      const f0 = (goose ? 330 : 210) * (1 + v * 0.18) * (0.92 + Math.random() * 0.16);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = goose ? 1100 : 650;
+      bp.Q.value = goose ? 2.2 : 1.6;
+      bp.connect(out);
+      let tv = t + v * (0.09 + Math.random() * 0.1);
+      const n = goose ? 2 + Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++, tv += (goose ? 0.26 : 0.17) + Math.random() * 0.08) {
+        const dur = goose ? 0.13 : 0.09;
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(f0 * 1.06, tv);
+        o.frequency.exponentialRampToValueAtTime(f0 * (goose ? 0.88 : 0.8), tv + dur);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, tv);
+        g.gain.exponentialRampToValueAtTime(goose ? 0.03 : 0.022, tv + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, tv + dur);
+        o.connect(g).connect(bp);
+        o.start(tv);
+        o.stop(tv + dur + 0.02);
+      }
     }
   }
 
