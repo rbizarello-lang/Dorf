@@ -167,7 +167,7 @@ export const provenca: Theme = {
       hint: 'Leve um rio comprido até a aldeia.',
       when: [{ kind: 'grupo', terrain: T.Water, min: 4 }, { kind: 'bordas', terrain: T.Village, min: 1 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'lavoir', scale: 2.2, size: 0.1, where: 'margem' }, { kind: 'bichos', animal: 'duck', n: 2, colors: ['#f2eee4', '#7a6a52'] }, { kind: 'som', sound: 'sinos' }],
+      effect: [{ kind: 'kit', kit: 'lavoir', scale: 2.6, size: 0.1, where: 'margem' }, { kind: 'bichos', animal: 'duck', n: 2, colors: ['#f2eee4', '#7a6a52'] }, { kind: 'som', sound: 'sinos' }],
     },
     {
       id: 'noite-de-sao-joao',

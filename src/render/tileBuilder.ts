@@ -134,7 +134,8 @@ const EGG_STEP = 0.045;
 const EGG_PLANT = /^(crop:|grass|flower|bush|reed)/;
 /** Monumento (`size` no efeito 'kit'): o que é construção e ele não pode cobrir; o que é solto e sai do chão dele; e o quanto ele encolhe, no máximo, para caber. */
 const EGG_SOLID = /^(wall:|well|landmark|station|special:|mill|silo|gate:|bridge|pier|site:|peak|hill|shaduf|apiary|egg:|icecamp|moored|mine|ore)/;
-const EGG_LOOSE = /^(rock|stump|berry|logs|ground:|animal|fauna:|lily|fence)/;
+// A mureta do quintal da casa (rodada 2 do visual) é solta: sem isso ela atravessava o lavadouro no quintal da casa da margem.
+const EGG_LOOSE = /^(rock|stump|berry|logs|ground:|animal|fauna:|lily|fence|mureta)/;
 const EGG_FIT_MIN = 0.55;
 /** Raio de chão que uma casa tira do monumento de segredo (meia diagonal da casa mais larga, com folga). */
 const EGG_HOUSE = 0.2;
