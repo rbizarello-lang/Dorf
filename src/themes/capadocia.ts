@@ -190,6 +190,8 @@ export const capadocia: Theme = {
   centerScale: 2,
   // A pedra é a mesma desde as celas de eremita: a vila cresce, não troca de material.
   eraHouses: false,
+  // Celas de eremitas: casinhas de tufo cru, sem a faixa pintada e menores; a aldeia de cantaria vem na segunda era.
+  early: { tone: '#e4d0b4', scale: 0.8 },
   eggs: [
     {
       // Segredo causado: um vinhedo grande que chega ao planalto aberto ganha o pombal pintado, com os pombos pousados e no
