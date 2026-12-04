@@ -26,7 +26,7 @@ Dois campos novos em `Theme.relief`, só dado (invariante 8). `peaks` só vale n
 
 Pranchas (antes à esquerda, depois à direita): [Oriente de perto](18-oriente-morros.jpg), [Oriente no zoom de jogo](19-oriente-longe.jpg), [Nova Inglaterra](20-nova-inglaterra-morro.jpg), [Provença](21-provenca-calcario.jpg).
 
-Nada disto entra em regra, pontos, save ou replay (só aparência, sem `SAVE_VERSION`). Os temas sem os campos saem idênticos (`tests/tile-relief.ts` compara a peça com os campos no valor padrão e sem eles).
+Nada disto entra em regra, pontos, save ou replay (só aparência, sem `SAVE_VERSION`). Os campos `peaks` e `knoll` não mudam os temas que não os usam (`tests/tile-relief.ts` compara a peça com os campos no valor padrão e sem eles). A correção da cota das árvores em cima do morro (seção 3, item 2) vale para todos os temas com as Encostas ligadas: na amostra do revisor, de 16 a 68 de 372 peças de partida mudam na Holanda, no Brasil, no Inverno, nos Alpes e na Capadócia (só a altura da árvore ou da moita do morro); sem as Encostas, saem idênticos. O `npm run compare` acusa essa diferença.
 
 ## 3. Revisão independente
 
