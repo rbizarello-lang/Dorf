@@ -56,6 +56,8 @@ export const provenca: Theme = {
   ],
   // Marco: a igreja românica de pedra com o campanário de parede de dois sinos (Saint-Gabriel, Gordes), em escala e esculpida.
   landmark: 'romanica',
+  // Em parte das vilas, o pombal de torre do campo, com a faixa de azulejo verde contra os ratos.
+  landmarks: [{ kind: 'pigeonnier', weight: 0.35, colors: ['#dccfb2', '#b5643c', '#4f7d66'] }],
   landmarkScale: 1.5,
   landmarkChance: 0.12,
   landmarkColors: ['#dccfb2', '#b5643c', '#7a6a52'],

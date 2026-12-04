@@ -194,6 +194,9 @@ export type Landmark =
   | 'capela' // capela de túmulo de Deir el-Medina, esculpida: pátio murado com portal e a capela caiada com a pirâmide de tijolo por cima
   | 'romanica' // igreja românica da Provença em escala, esculpida: nave baixa de pedra com abside, telha-canal e o campanário de parede de dois sinos, com dois ciprestes
   | 'meetinghouse' // casa de reunião congregacional da Nova Inglaterra em escala, esculpida: nave de tábuas brancas e torre de andares (campanário, lanterna, agulha)
+  | 'pigeonnier' // pombal de torre da Provença em escala, esculpido: torre quadrada de pedra com telhado de uma água, a parede da frente com os buracos e o peitoril, a faixa de azulejo contra os ratos e um cipreste
+  | 'schoolhouse' // escola de uma sala da Nova Inglaterra em escala, esculpida: tábuas vermelhas, empena para a frente, duas portas, campanário branco com o sino
+  | 'kilise' // igreja escavada numa chaminé de fada da Capadócia em escala, esculpida: fachada talhada com arcos, colunas e afresco, celas dos monges e duas chaminés menores
   | 'bizantina' // igreja bizantina de cruz inscrita em escala, esculpida: cantaria de tufo em faixas, braços da cruz, tambor com cúpula, absides e nártex
   | 'kancha' // templo inca de pedra, paredes inclinadas e nichos trapezoidais
   | 'none';

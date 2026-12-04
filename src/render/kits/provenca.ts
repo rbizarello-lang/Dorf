@@ -511,3 +511,76 @@ export function pracaCenterParts(P: Prims, era: number, c: PracaColors): { parts
   platane(0.19, -0.09, 0.15, 0.045);
   return { parts, flags: [[-0.085, 0, 0.0, 0.22], [0.15, 0, -0.02, 0.22]] };
 }
+
+// ---------------------------------------------------------------- pombal (marco)
+
+/** Caixa de topo inclinado: altura `hb` atrás (-z) e `hf` na frente (+z), pé em `y`. */
+const slopedBox = (w: number, hb: number, hf: number, d: number, x: number, y: number, z: number) => {
+  const g = new THREE.BoxGeometry(w, 1, d).translate(0, 0.5, 0);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.5) p.setY(i, hb + ((hf - hb) * (p.getZ(i) + d / 2)) / d);
+  return g.translate(x, y, z);
+};
+
+/**
+ * Pombal de torre da Provença (`pigeonnier`, marco em escala, `Theme.landmarkScale`): a torre quadrada de pedra que os
+ * fazendeiros erguiam no campo depois da Revolução, quando ter pombos deixou de ser privilégio do senhor (o pombo dava carne e
+ * o adubo da horta). Telhado de uma água para o norte (atrás), a parede da frente subindo acima dele com a fileira de buracos e
+ * o peitoril de pedra onde os pombos pousam, e a faixa de azulejo vidrado em volta da torre, lisa demais para o rato subir.
+ * Cunhais de pedra, a porta baixa e um cipreste ao lado. Cores: pedra, telha, azulejo. A frente fica em +z. `far` = versão
+ * leve do zoom aberto.
+ */
+export function pigeonnierGeometry(P: Prims, [wall, roof, glaze]: [Col, Col, Col], win: Col, door: Col, far = false): THREE.BufferGeometry {
+  const T = 0.09, H = 0.19, RS = 0.035; // lado, altura atrás e quanto a frente sobe
+  const fz = T / 2;
+  const cypress = '#2f4a2c';
+  /** Leva a peça para cima da torre, com a mesma inclinação do topo dela (o beiral de trás desce um pouco além da parede). */
+  const onSlope = (g: THREE.BufferGeometry) => {
+    const p = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.012 + H + (RS * (p.getZ(i) + T / 2)) / T);
+    return g;
+  };
+  const parts: SPart[] = [
+    { geo: P.box(T + 0.012, 0.012, T + 0.012, 0, 0, 0), color: new THREE.Color(wall).multiplyScalar(0.82) },
+    { geo: slopedBox(T, H, H + RS, T, 0, 0.012, 0), color: wall, grad: [0.84, 1.05, 0, H + RS] },
+    // Faixa de azulejo vidrado contra os ratos, com a cornija de pedra por baixo.
+    { geo: P.box(T + 0.008, 0.012, T + 0.008, 0, 0.122, 0), color: glaze },
+    { geo: P.box(T + 0.006, 0.004, T + 0.006, 0, 0.118, 0), color: STONE },
+    // Telhado de telha-canal de uma água, com o beiral atrás e dos lados.
+    { geo: onSlope(P.box(T + 0.014, 0.006, 0.091, 0, 0, -0.0065)), color: roof },
+    // A parede da frente sobe acima do telhado, com o capeamento de telha.
+    { geo: P.box(T + 0.002, 0.036, 0.012, 0, H + RS + 0.006, fz - 0.006), color: wall, grad: [0.9, 1.04, H + RS, H + RS + 0.036] },
+    { geo: P.box(T + 0.008, 0.005, 0.018, 0, H + RS + 0.042, fz - 0.006), color: roof },
+  ];
+  if (far) {
+    parts.push({ geo: P.cone(0.016, 0.12, 5, -0.075, 0, 0.06), color: cypress });
+    return sculpt(P, parts);
+  }
+  // Cunhais de pedra clara nos quatro cantos.
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    for (let k = 0; k < 7; k++) {
+      const y = 0.016 + k * 0.026, long = k % 2 === 0;
+      if (y > H - 0.01) break;
+      parts.push({ geo: P.box(long ? 0.016 : 0.009, 0.012, long ? 0.009 : 0.016, sx * (T / 2 - (long ? 0.006 : 0.0025)), y, sz * (T / 2 - (long ? 0.0025 : 0.006))), color: STONE });
+    }
+  }
+  // Os buracos dos pombos na parede alta, o peitoril de pouso e dois pombos nele.
+  const py = H + RS + 0.014;
+  for (let i = 0; i < 5; i++) {
+    const x = -0.032 + i * 0.016;
+    parts.push({ geo: P.box(0.007, 0.01, 0.002, x, py, fz + 0.0006), color: DARK });
+    parts.push({ geo: new THREE.CircleGeometry(0.0035, 6, 0, Math.PI).translate(x, py + 0.01, fz + 0.0012), color: DARK });
+  }
+  parts.push({ geo: P.box(T + 0.006, 0.004, 0.012, 0, py - 0.005, fz + 0.005), color: STONE });
+  for (const [x, ry] of [[-0.02, 0.4], [0.026, 2.6]] as const) parts.push({ geo: P.oct(0.005).scale(1.5, 0.9, 0.9).rotateY(ry).translate(x, py + 0.0035, fz + 0.007), color: '#e8e4dc' });
+  // A porta baixa de madeira com a verga de pedra, a janelinha de cima e a seteira do lado.
+  parts.push({ geo: P.box(0.024, 0.036, 0.003, 0, 0.012, fz + 0.0006), color: door });
+  parts.push({ geo: P.box(0.032, 0.006, 0.006, 0, 0.048, fz + 0.002), color: STONE });
+  parts.push({ geo: P.box(0.012, 0.016, 0.002, 0, 0.08, fz + 0.0006), color: win, glow: 1 });
+  parts.push({ geo: P.box(0.002, 0.024, 0.006, T / 2 + 0.0006, 0.07, 0), color: DARK });
+  // Cipreste ao lado da torre.
+  const x = -0.075, z = 0.06, h = 0.13, r = 0.016;
+  parts.push({ geo: P.box(0.004, 0.012, 0.004, x, 0, z), color: '#5a4030' });
+  parts.push({ geo: lathe([[0, 0.008], [r * 0.8, 0.014], [r, h * 0.35], [r * 0.7, h * 0.7], [0.002, h], [0, h + 0.004]], 7, x, z), color: cypress, soft: 70, grad: [0.8, 1.1, 0.008, h] });
+  return sculpt(P, parts);
+}

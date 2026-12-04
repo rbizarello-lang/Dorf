@@ -504,3 +504,70 @@ export function greenCenterParts(P: Prims, era: number, c: GreenColors): { parts
   elm(0.17, 0.05, 0.16, 0.05);
   return { parts, flags: [[0.0, 0, 0.0, 0.2], [-0.15, 0, -0.1, 0.2]] };
 }
+
+// ---------------------------------------------------------------- escola (marco)
+
+/**
+ * Escola de uma sala da Nova Inglaterra (`schoolhouse`, marco em escala, `Theme.landmarkScale`): a casinha de tábuas
+ * vermelhas com a empena para a estrada, as duas portas da frente (uma para os meninos, outra para as meninas), as três
+ * janelas altas de cada lado e o campanário de tábua branca na ponta da cumeeira, com o sino que chamava para a aula. Atrás,
+ * a chaminé do fogão de ferro; no pátio, a bomba d'água. Cores: tábua, telhado, moldura. A frente fica em +z. `far` = versão
+ * leve do zoom aberto.
+ */
+export function schoolhouseGeometry(P: Prims, [wall, roof, trim]: [Col, Col, Col], win: Col, door: Col, far = false): THREE.BufferGeometry {
+  const W = 0.09, L = 0.13, H = 0.07, RH = 0.046; // largura, comprimento, pé-direito e altura do telhado
+  const fz = L / 2, ridge = H + RH;
+  const th = Math.atan2(RH, W / 2), EAVE = 0.008;
+  const parts: SPart[] = [
+    { geo: P.box(W + 0.008, 0.008, L + 0.008, 0, 0, 0), color: STONE },
+    { geo: P.box(W, H - 0.008, L, 0, 0.008, 0), color: wall, grad: [0.84, 1.05, 0, H] },
+    // A empena de tábua, do tamanho exato das paredes, sob as duas águas do telhado.
+    { geo: prism(W, RH, L, H), color: wall, grad: [0.9, 1.06, H, ridge] },
+  ];
+  // As duas águas: placas finas que passam um pouco das paredes nos lados e nas pontas.
+  const s = (W / 2 + EAVE) / Math.cos(th);
+  for (const sd of [-1, 1]) {
+    const mx = (sd * (W / 2 + EAVE)) / 2, my = ridge - ((W / 2 + EAVE) / 2) * Math.tan(th);
+    const g = new THREE.BoxGeometry(s, 0.006, L + 2 * EAVE).translate(0, 0.003, 0).rotateZ(-sd * th).translate(mx, my, 0);
+    parts.push({ geo: g, color: roof, grad: [0.88, 1.08, H, ridge] });
+  }
+  // Campanário na ponta da frente da cumeeira: a base de tábua, os quatro esteios, o sino e o telhadinho em pirâmide.
+  const BZ = fz - 0.018, BS = 0.026, by = ridge - 0.012, bt = by + 0.026;
+  parts.push({ geo: P.box(BS, 0.026, BS, 0, by, BZ), color: trim });
+  parts.push({ geo: P.box(BS + 0.004, 0.003, BS + 0.004, 0, bt, BZ), color: trim });
+  const py = bt + 0.024;
+  parts.push({ geo: P.cone(0.021, 0.02, 4).rotateY(Math.PI / 4).translate(0, py, BZ), color: roof });
+  if (far) {
+    parts.push({ geo: P.box(BS - 0.006, 0.024, BS - 0.006, 0, bt, BZ), color: trim });
+    return sculpt(P, parts);
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push({ geo: P.box(0.003, 0.024, 0.003, sx * (BS / 2 - 0.002), bt, BZ + sz * (BS / 2 - 0.002)), color: trim });
+  parts.push({ geo: lathe([[0.002, 0.014], [0.0045, 0.012], [0.006, 0.005], [0.0075, 0], [0, 0]], 8, 0, BZ).translate(0, bt + 0.006, 0), color: '#8a6a32', soft: 60 });
+  parts.push({ geo: P.box(0.0016, 0.006, 0.0016, 0, bt + 0.019, BZ), color: DARK });
+  parts.push({ geo: P.box(0.0016, 0.004, 0.0016, 0, py + 0.019, BZ), color: DARK });
+  parts.push({ geo: P.oct(0.0028).translate(0, py + 0.024, BZ), color: '#c9a24a', glow: 0.3 });
+  // Tábuas de canto e a cimalha branca sob o beiral.
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push({ geo: P.box(0.005, H - 0.008, 0.005, sx * (W / 2 - 0.0015), 0.008, sz * (L / 2 - 0.0015)), color: trim });
+  for (const sx of [-1, 1]) parts.push({ geo: P.box(0.004, 0.005, L + 0.002, sx * (W / 2 + 0.0004), H - 0.005, 0), color: trim });
+  // As duas portas da frente, cada uma com a moldura branca, e a tabuleta escura entre elas.
+  for (const sx of [-1, 1]) {
+    parts.push({ geo: P.box(0.022, 0.044, 0.002, sx * 0.022, 0.008, fz + 0.0006), color: trim });
+    parts.push({ geo: P.box(0.016, 0.04, 0.002, sx * 0.022, 0.008, fz + 0.0014), color: door });
+  }
+  parts.push({ geo: P.box(0.044, 0.01, 0.002, 0, 0.06, fz + 0.0006), color: trim });
+  parts.push({ geo: P.box(0.038, 0.006, 0.002, 0, 0.062, fz + 0.0014), color: DARK });
+  parts.push({ geo: new THREE.CircleGeometry(0.008, 10).translate(0, H + 0.016, fz + 0.0008), color: win, glow: 1 });
+  // Três janelas altas de cada lado, com a moldura branca.
+  for (const sx of [-1, 1]) for (const z of [-0.04, 0, 0.04]) {
+    parts.push({ geo: P.box(0.002, 0.036, 0.02, sx * (W / 2 + 0.0004), 0.022, z), color: trim });
+    parts.push({ geo: P.box(0.002, 0.03, 0.014, sx * (W / 2 + 0.0012), 0.025, z), color: win, glow: 1 });
+  }
+  // Chaminé de tijolo do fogão, atrás, rente à cumeeira.
+  parts.push({ geo: P.box(0.012, 0.03, 0.012, 0, ridge - 0.012, -fz + 0.014), color: '#8a4a34' });
+  // A bomba d'água do pátio, com a alavanca, e o cocho.
+  parts.push({ geo: P.box(0.006, 0.03, 0.006, 0.07, 0, 0.09), color: '#3a4a3a' });
+  parts.push({ geo: P.strut([0.07, 0.028, 0.09], [0.07 - 0.016, 0.036, 0.09], 0.0018), color: '#3a4a3a' });
+  parts.push({ geo: P.box(0.004, 0.003, 0.008, 0.07, 0.022, 0.094), color: '#3a4a3a' });
+  parts.push({ geo: P.box(0.024, 0.008, 0.012, 0.07, 0, 0.104), color: '#7a5a3a' });
+  return sculpt(P, parts);
+}

@@ -1336,7 +1336,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
 // ---------------------------------------------------------------- marcos
 
 /** Marcos cujo kit é esculpido (normais suaves) e tem versão leve de longe: `Lib.applyTheme` os manda para `softKeys` e `farGeos`. */
-const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo', 'campanile', 'pilone', 'capela', 'romanica', 'meetinghouse', 'bizantina']);
+const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo', 'campanile', 'pilone', 'capela', 'romanica', 'meetinghouse', 'bizantina', 'pigeonnier', 'schoolhouse', 'kilise']);
 /** Marcos com pás (`sails`): o moinho baixo do pôlder e o de galeria da cidade. */
 const SAIL_MARKS: ReadonlySet<Landmark> = new Set(['windmill', 'stellingmolen']);
 
@@ -1424,6 +1424,12 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
       return prov.romanicaGeometry(PRIMS, [wall, roof, det], win, '#5a3e2a', far);
     case 'meetinghouse':
       return ni.meetinghouseGeometry(PRIMS, [wall, roof, det], win, '#7a2a22', far);
+    case 'pigeonnier':
+      return prov.pigeonnierGeometry(PRIMS, [wall, roof, det], win, '#5a3e2a', far);
+    case 'schoolhouse':
+      return ni.schoolhouseGeometry(PRIMS, [wall, roof, det], win, '#2f3a32', far);
+    case 'kilise':
+      return cap.kiliseGeometry(PRIMS, [wall, roof, det], win, '#3a2a24', far);
     case 'bizantina':
       return cap.bizantinaGeometry(PRIMS, [wall, roof, det], win, '#4a3326', far);
     case 'temple':

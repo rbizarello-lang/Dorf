@@ -459,20 +459,15 @@ export interface TufoColors {
   tuff: Col; wall: Col; roof: Col; trim: Col; fresco: Col; win: Col; door: Col;
 }
 
+type RAt = (y: number) => number;
+type AddFn = (geo: THREE.BufferGeometry, color: Col, extra?: Partial<SPart>) => void;
+
 /**
- * As quatro eras do Centro da vila da Capadócia (`center: 'tufo'`): o vale das chaminés de fada furadas de celas, que vira
- * aldeia e depois cidade, sem nunca sair da rocha. Celas de eremitas: as chaminés com a porta e as janelas escavadas, a escada
- * de mão e a fogueira. Aldeia de tufo: a casa de cantaria encostada na chaminé, com a escada para o terraço, o forno de barro
- * (tandır) e a parreira. Vila dos pombais: a rocha grande com a fachada do pombal pintada de cal e ocre, o sobrado de arcos
- * e a fonte de bica (çeşme). Cidade das igrejas: a igreja escavada na rocha, com colunas, arcos e a faixa de afresco azul, e o
- * casarão de pedra com o balcão fechado (cumba) sobre a rua, como os de Mustafapaşa. A frente fica em +z. Medidas na escala
- * das casas, antes do `centerScale`. `flags` = [x, y, z, altura] dos mastros, que levam a cor da casa.
+ * Ferramentas da rocha escavada, para o Centro `tufo` e o marco `kilise`: a chaminé de fada, o vão rente à face e o painel
+ * da fachada. `seg` = lados das chaminés (menos na versão de longe).
  */
-export function tufoCenterParts(P: Prims, era: number, c: TufoColors): { parts: SPart[]; flags: [number, number, number, number][] } {
-  const parts: SPart[] = [];
-  const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => parts.push({ geo, color, ...extra });
-  const lit = { glow: 1 };
-  const lamp = '#ffcf8a', wood = '#6a5038', leaf = '#7f8f46';
+function rockTools(P: Prims, add: AddFn, tuff: Col, seg = 12) {
+  const lamp = '#ffcf8a';
   /**
    * Chaminé de fada: o cone de tufo que afina até o pescoço e o chapéu de basalto. Devolve o raio do fuste na altura y,
    * para os vãos ficarem rentes à face.
@@ -481,8 +476,8 @@ export function tufoCenterParts(P: Prims, era: number, c: TufoColors): { parts: 
     const neck = 0.84;
     // O pé se abre um pouco, como o talude de cascalho que junta as chaminés.
     const prof: [number, number][] = [[r * 1.12, 0], [r, H * 0.05], [r * 0.92, H * 0.18], [r * 0.72, H * 0.5], [r * 0.5, H * 0.74], [r * 0.42, H * neck], [0, H * neck]];
-    add(lathe(prof, 12, x, z), c.tuff, { soft: 60, grad: [1.08, 0.86, 0, H] });
-    add(lathe([[r * 0.62, 0], [r * 0.58, r * 0.22], [r * 0.3, r * 0.5], [0, r * 0.62]], 9).rotateZ(tilt).translate(x, H * neck - r * 0.04, z), CAP, { soft: 50 });
+    add(lathe(prof, seg, x, z), tuff, { soft: 60, grad: [1.08, 0.86, 0, H] });
+    add(lathe([[r * 0.62, 0], [r * 0.58, r * 0.22], [r * 0.3, r * 0.5], [0, r * 0.62]], Math.max(5, seg - 3)).rotateZ(tilt).translate(x, H * neck - r * 0.04, z), CAP, { soft: 50 });
     return (y: number) => {
       for (let i = 1; i < prof.length; i++) {
         const [r0, y0] = prof[i - 1], [r1, y1] = prof[i];
@@ -491,7 +486,6 @@ export function tufoCenterParts(P: Prims, era: number, c: TufoColors): { parts: 
       return 0;
     };
   };
-  type RAt = (y: number) => number;
   /** Vão escavado na rocha, na direção `a` (0 = frente, +z), rente à face: retângulo com o arco em cima. */
   const hole = (rAt: RAt, a: number, x: number, z: number, y: number, w: number, h: number, glow = 0) => {
     // O vão se inclina com a face da rocha (mais funda em cima), para não saltar dela.
@@ -512,6 +506,24 @@ export function tufoCenterParts(P: Prims, era: number, c: TufoColors): { parts: 
     const front = (y: number) => r - (y - y0) * Math.tan(t);
     return { put: (g: THREE.BufferGeometry, dx: number, y: number, col: Col) => add(onFace(g.rotateX(-t), 0, front(y) + 0.0012, y, x + dx, z), col) };
   };
+  return { chimney, hole, panel };
+}
+
+/**
+ * As quatro eras do Centro da vila da Capadócia (`center: 'tufo'`): o vale das chaminés de fada furadas de celas, que vira
+ * aldeia e depois cidade, sem nunca sair da rocha. Celas de eremitas: as chaminés com a porta e as janelas escavadas, a escada
+ * de mão e a fogueira. Aldeia de tufo: a casa de cantaria encostada na chaminé, com a escada para o terraço, o forno de barro
+ * (tandır) e a parreira. Vila dos pombais: a rocha grande com a fachada do pombal pintada de cal e ocre, o sobrado de arcos
+ * e a fonte de bica (çeşme). Cidade das igrejas: a igreja escavada na rocha, com colunas, arcos e a faixa de afresco azul, e o
+ * casarão de pedra com o balcão fechado (cumba) sobre a rua, como os de Mustafapaşa. A frente fica em +z. Medidas na escala
+ * das casas, antes do `centerScale`. `flags` = [x, y, z, altura] dos mastros, que levam a cor da casa.
+ */
+export function tufoCenterParts(P: Prims, era: number, c: TufoColors): { parts: SPart[]; flags: [number, number, number, number][] } {
+  const parts: SPart[] = [];
+  const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => parts.push({ geo, color, ...extra });
+  const lit = { glow: 1 };
+  const wood = '#6a5038', leaf = '#7f8f46';
+  const { chimney, hole, panel } = rockTools(P, add, c.tuff);
   /** Janela ou porta em arco na face +z de um prédio cuja fachada fica em `fz`. */
   const arch = (x: number, y: number, fz: number, w: number, h: number, color: Col, glow = 0) => {
     const extra = glow ? { glow } : {};
@@ -651,4 +663,64 @@ export function tufoCenterParts(P: Prims, era: number, c: TufoColors): { parts: 
   vine(0.05, 0.11, 0.06, 0.04);
   flags.push([-0.18, 0, 0.04, 0.22], [0.18, 0, 0.06, 0.22]);
   return { parts, flags };
+}
+
+// ---------------------------------------------------------------- igreja escavada (marco)
+
+/**
+ * Igreja escavada numa chaminé de fada (`kilise`, marco em escala, `Theme.landmarkScale`): a outra igreja da Capadócia, a que
+ * não se construía mas se cavava na rocha, como a Igreja Escura de Göreme e o mosteiro das Moças. A chaminé grande leva na
+ * frente a fachada talhada: três arcos sobre colunas, a faixa de afresco azul, a arcada cega de cinco arcos e a cruz no alto;
+ * mais acima, as celas dos monges, com a luz da lamparina. Ao lado, duas chaminés menores com a porta e a janela, e um
+ * damasqueiro. Cores: tufo, cantaria, afresco. A frente fica em +z. `far` = versão leve do zoom aberto.
+ */
+export function kiliseGeometry(P: Prims, [tuff, det, fresco]: [Col, Col, Col], _win: Col, door: Col, far = false): THREE.BufferGeometry {
+  const parts: SPart[] = [];
+  const add: AddFn = (geo, color, extra = {}) => parts.push({ geo, color, ...extra });
+  const { chimney, hole, panel } = rockTools(P, add, tuff, far ? 7 : 12);
+  const AX = 0, AZ = -0.02;
+  const A = chimney(AX, AZ, 0.1, 0.3, 0.03);
+  const B = chimney(0.1, -0.07, 0.045, 0.16, -0.07);
+  chimney(-0.1, -0.08, 0.035, 0.11, 0.08);
+  // A fachada talhada: o corte plano da rocha, um pouco mais claro que ela.
+  const lighter = new THREE.Color(tuff).multiplyScalar(1.06);
+  const pf = panel(A, AX, AZ, 0, 0.11, 0.084, lighter);
+  const wood = '#6a5038';
+  if (far) {
+    add(P.cone(0.026, 0.07, 5, -0.09, 0.03, 0.07), '#7f8f46');
+    add(P.box(0.004, 0.03, 0.004, -0.09, 0, 0.07), wood);
+    return sculpt(P, parts);
+  }
+  // Três arcos escuros sobre o chão, a porta no do meio, com quatro colunas entre eles.
+  for (const dx of [-0.026, 0, 0.026]) {
+    pf.put(P.box(0.016, 0.034, 0.003), dx, 0.004, dx ? HOLE : door);
+    pf.put(new THREE.CircleGeometry(0.008, 8, 0, Math.PI), dx, 0.038, dx ? HOLE : door);
+  }
+  for (const dx of [-0.039, -0.013, 0.013, 0.039]) pf.put(P.box(0.005, 0.046, 0.004), dx, 0, tuff);
+  pf.put(P.box(0.08, 0.004, 0.004), 0, 0.046, det);
+  // A faixa de afresco e a arcada cega de cima, com a cornija e a cruz talhada.
+  pf.put(P.box(0.074, 0.01, 0.003), 0, 0.054, fresco);
+  pf.put(P.box(0.08, 0.004, 0.004), 0, 0.066, det);
+  for (let i = 0; i < 5; i++) {
+    const dx = -0.028 + i * 0.014;
+    pf.put(P.box(0.008, 0.014, 0.003), dx, 0.072, '#b79a7c');
+    pf.put(new THREE.CircleGeometry(0.004, 6, 0, Math.PI), dx, 0.086, '#b79a7c');
+  }
+  pf.put(P.box(0.084, 0.004, 0.004), 0, 0.094, det);
+  pf.put(P.box(0.004, 0.014, 0.003), 0, 0.098, det);
+  pf.put(P.box(0.011, 0.004, 0.003), 0, 0.106, det);
+  // As celas dos monges, mais acima, umas com a lamparina acesa.
+  hole(A, 0.55, AX, AZ, 0.14, 0.012, 0.014, 0.8);
+  hole(A, -0.6, AX, AZ, 0.16, 0.012, 0.014);
+  hole(A, 0.05, AX, AZ, 0.19, 0.01, 0.012, 0.8);
+  hole(A, -0.15, AX, AZ, 0.215, 0.009, 0.01);
+  hole(A, 1.3, AX, AZ, 0.12, 0.012, 0.014);
+  // A porta e a janela da chaminé do lado.
+  hole(B, 0.2, 0.1, -0.07, 0.004, 0.016, 0.024);
+  hole(B, -0.4, 0.1, -0.07, 0.07, 0.01, 0.012, 0.8);
+  // Damasqueiro na frente, de lado, e dois pombos no chapéu.
+  add(P.cyl(0.003, 0.005, 0.04, 6, -0.09, 0, 0.07), wood);
+  add(lathe([[0, 0.03], [0.026, 0.036], [0.03, 0.05], [0.018, 0.066], [0, 0.07]], 8, -0.09, 0.07), '#7f8f46', { soft: 70, grad: [0.82, 1.1, 0.03, 0.07] });
+  for (const [x, z, ry] of [[0.012, 0.002, 0.6], [-0.016, -0.03, 2.4]] as const) add(P.oct(0.005).scale(1.5, 0.9, 0.9).rotateY(ry).translate(x, 0.304, z), '#f2efe8');
+  return sculpt(P, parts);
 }

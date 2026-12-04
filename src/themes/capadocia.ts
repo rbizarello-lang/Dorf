@@ -58,6 +58,8 @@ export const capadocia: Theme = {
   ],
   // Marco: a igreja bizantina de cruz inscrita, de cantaria de tufo com tambor e cúpula (Karagedik, Çanlı Kilise), em escala e esculpida.
   landmark: 'bizantina',
+  // Em parte das vilas, a igreja que se cavava em vez de se construir, na chaminé de fada.
+  landmarks: [{ kind: 'kilise', weight: 0.4, colors: ['#e2c4a2', '#8a5a44', '#2f4c8c'] }],
   landmarkScale: 1.5,
   landmarkChance: 0.1,
   landmarkColors: ['#e2c4a2', '#8a5a44', '#2f4c8c'],
