@@ -188,7 +188,7 @@ const ROOM = { w: 0.074, h: 0.05, d: 0.058, x: -0.022, z: -0.026 };
 const SLAB = 0.014;
 
 /** Partes que a `wallGeometry` acrescenta ao cubo: sala do andar de cima, escada externa e vão da porta de cima. */
-export function terraceWallParts(win: THREE.ColorRepresentation, door: THREE.ColorRepresentation, bright = 1): Part[] {
+export function terraceWallParts(win: THREE.ColorRepresentation, door: THREE.ColorRepresentation, bright = 1, rim = false): Part[] {
   const { w, h, d } = TERRACE;
   const y0 = h + SLAB;
   const parts: Part[] = [
@@ -197,6 +197,17 @@ export function terraceWallParts(win: THREE.ColorRepresentation, door: THREE.Col
     { geo: new THREE.PlaneGeometry(0.02, 0.03).translate(ROOM.x - 0.014, y0 + 0.015, ROOM.z + ROOM.d / 2 + 0.0035), color: door },
     { geo: new THREE.PlaneGeometry(0.016, 0.02).translate(ROOM.x + 0.018, y0 + 0.026, ROOM.z + ROOM.d / 2 + 0.0035), color: win, glow: bright },
   ];
+  // Terraço egípcio (`roof: 'terraco'`): o parapeito é a parede que passa do piso, em volta da parte aberta (a sala do andar de
+  // cima fecha o canto do fundo e a escada chega pela lateral +x, onde a mureta abre).
+  if (rim) {
+    const t = 0.009, hh = 0.016, e = 0.003;
+    parts.push(
+      { geo: box(w + 2 * e, hh, t, 0, y0, d / 2 + e - t / 2), color: '#fff', tint: 1 },
+      { geo: box(t, hh, d + 2 * e - t, -w / 2 - e + t / 2, y0, -t / 2), color: '#fff', tint: 1 },
+      { geo: box(w / 2 + e - (ROOM.x + ROOM.w / 2), hh, t, (w / 2 + e + ROOM.x + ROOM.w / 2) / 2, y0, -d / 2 - e + t / 2), color: '#fff', tint: 1 },
+      { geo: box(t, hh, d * 0.42, w / 2 + e - t / 2, y0, d / 2 + e - d * 0.21), color: '#fff', tint: 1 },
+    );
+  }
   // Escada externa pela lateral +x: sobe de frente para trás, até a altura do terraço.
   const n = 5;
   for (let i = 0; i < n; i++) {
@@ -210,18 +221,23 @@ export function terraceWallParts(win: THREE.ColorRepresentation, door: THREE.Col
  * Telhado do terraço (`awning`): laje do cubo, laje da sala do andar de cima e o toldo de cana listrado em lapis-lazúli,
  * marfim e ocre sobre a frente do terraço, com dois esteios. Laje com `tint = 1`; toldo e esteios têm cor fixa.
  */
-export function awningRoofParts(): { parts: Part[]; top: number } {
+export function awningRoofParts(plain = false): { parts: Part[]; top: number } {
   const { w, h, d } = TERRACE;
   const y0 = h + SLAB;
   const parts: Part[] = [
     { geo: box(w + 0.01, SLAB, d + 0.01, 0, h), color: '#fff', tint: 1 },
-    // Mureta baixa no lado da escada e no fundo.
-    { geo: box(0.008, 0.01, d + 0.01, -w / 2 - 0.001, h + SLAB), color: '#fff', tint: 1 },
-    { geo: box(w + 0.01, 0.01, 0.008, 0, h + SLAB, -d / 2), color: '#fff', tint: 1 },
     { geo: box(ROOM.w + 0.008, 0.012, ROOM.d + 0.008, ROOM.x, y0 + ROOM.h), color: '#fff', tint: 1 },
   ];
-  // Toldo: sobre a metade da frente do terraço, caindo para a frente, com listras no sentido do declive.
-  const colors = ['#2a4b8d', '#efe6cf', '#b5533a', '#efe6cf'];
+  // Mureta baixa no lado da escada e no fundo (no terraço egípcio o parapeito vem com a parede).
+  if (!plain) {
+    parts.push(
+      { geo: box(0.008, 0.01, d + 0.01, -w / 2 - 0.001, h + SLAB), color: '#fff', tint: 1 },
+      { geo: box(w + 0.01, 0.01, 0.008, 0, h + SLAB, -d / 2), color: '#fff', tint: 1 },
+    );
+  }
+  // Toldo: sobre a metade da frente do terraço, caindo para a frente, com listras no sentido do declive. Liso (`plain`), é a
+  // esteira de junco, em dois tons de palha.
+  const colors = plain ? ['#b89a5c', '#c4a868', '#b89a5c', '#ad9054'] : ['#2a4b8d', '#efe6cf', '#b5533a', '#efe6cf'];
   const z0 = d / 2 + 0.012, z1 = 0.012, yHi = y0 + 0.052, yLo = y0 + 0.034;
   const len = Math.hypot(z0 - z1, yHi - yLo), tilt = Math.atan2(yHi - yLo, z0 - z1);
   const sw = 0.02;
