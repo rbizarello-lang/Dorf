@@ -36,7 +36,8 @@ function risingKind(houses: HouseKind[]) {
 
 /** As casas do tema numa era (0 a 3). */
 export function housesAtEra(theme: Theme, era: number): HouseKind[] {
-  if (theme.eraHouses === false) return theme.houses;
+  // Sem eras de casa, a vila só cresce em número; com `early`, a primeira era ainda é a do tema (a cabana do começo).
+  if (theme.eraHouses === false && (era > 0 || !theme.early)) return theme.houses;
   // O telhado do tipo na era: o dele, ou o de antes de ele existir (`roofAt`, a empena pela época).
   const roofOf = (k: HouseKind) => k.roofAt?.[Math.min(3, era) as 1 | 2 | 3] ?? k.roof;
   if (era === 1) return theme.houses.some((k) => k.roofAt?.[1]) ? theme.houses.map((k) => ({ ...k, roof: roofOf(k) })) : theme.houses;

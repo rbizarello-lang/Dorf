@@ -903,7 +903,10 @@ export interface Theme {
   eras?: [string, string, string, string];
   /** Nomes próprios do tema para as cartas da virada de era (src/core/blessings.ts). */
   blessingNames?: Partial<Record<BlessingId, string>>;
-  /** `false` = as casas não mudam com a era (módulos pré-fabricados não começam como taipa e palha). */
+  /**
+   * `false` = as casas não mudam com a era (módulos pré-fabricados não começam como taipa e palha). Com `early`, só a primeira
+   * era muda (a cabana do começo) e da segunda em diante as casas são as do tema.
+   */
   eraHouses?: false;
   /**
    * A arquitetura do tema de antes do estudo de dezembro de 2026 (docs/propostas/arquitetura/): o que `?arquitetura=base`

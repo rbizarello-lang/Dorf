@@ -68,6 +68,8 @@ export const provenca: Theme = {
     // Cabanon: a casinha de pedra da vinha e do olival.
     { weight: 0.22, body: 'cottage', roof: 'canal', walls: ['#d6c4a0', '#cbb68e', '#bfa27a'], roofs: ['#b06a44', '#a85a36'], trim: '#8a7fae', trimStyle: 'caiado', minor: true },
   ],
+  // O Mas: pedra crua sem o reboco ocre e persianas de madeira sem tinta; a telha-canal já é a do lugar (não vira palha).
+  early: { tone: '#ece2cc', trim: '#7a6450', scale: 0.85 },
   // Marco: a igreja românica de pedra com o campanário de parede de dois sinos (Saint-Gabriel, Gordes), em escala e esculpida.
   landmark: 'romanica',
   // Em parte das vilas, o pombal de torre do campo, com a faixa de azulejo verde contra os ratos.

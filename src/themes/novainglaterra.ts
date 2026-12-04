@@ -186,6 +186,9 @@ export const novainglaterra: Theme = {
   centerScale: 2,
   // As casas de tábuas não começam como taipa e palha: a vila cresce em número, não muda de material.
   eraHouses: false,
+  // A Clareira: as casas de tábua sem pintura e telhado de colmo dos primeiros anos (Plymouth, 1620), menores; a tinta branca
+  // e vermelha e as telhas de madeira chegam no Povoado.
+  early: { tone: '#8f7c66', roof: 'reed', trim: '#5a4a3a', trimStyle: 'tabuado', scale: 0.85 },
   eggs: [
     {
       // Segredo causado: uma mata grande de bordos que encosta na vila ganha a cabana de açúcar no meio das árvores, com o
