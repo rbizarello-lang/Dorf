@@ -223,7 +223,10 @@ export interface Deco {
   transient?: boolean;
   /** Bicho da fauna do tema: só aparece nesta fase do dia (`Theme.fauna[].time`). */
   when?: DayPhase;
-  /** Eixo de moinho: as pás acompanham a base do edifício (a `Life` lê a altura do chão ali). */
+  /**
+   * Eixo de moinho: as pás acompanham a base do edifício (a `Life` lê a altura do chão ali). Num item parado, o ponto cuja cota de
+   * chão o levanta nas Encostas: a árvore e a moita em cima do morro decorativo sobem com o centro do morro.
+   */
   support?: readonly [number, number];
   /** Encaixe fluido: o item anda com o ponto (x, z) do chão em vez do próprio (o marco da cordada fica no ombro da serra deslocada). */
   anchor?: readonly [number, number];
@@ -586,6 +589,13 @@ const NEAR_WET = 3.2, NEAR_DRY = 0.12;
 const FOREST_SEED = 0x5f0e5;
 /** Mistura no gerador do relevo decorativo (`Theme.relief`): serra ou morro, posição, tamanho e o que sobe a encosta. */
 const RELIEF_SEED = 0x3d9a1c7;
+/** Parte das peças com relevo que ganha serra de rocha no estilo 'serra' (o resto ganha morro), sem `Theme.relief.peaks`. */
+const PEAK_SHARE = 0.55;
+/** Folga mínima da água e da via para as árvores do morro com arvoredo (`Theme.relief.knoll.trees`). */
+const GROVE_BANK = 0.07;
+/** O arvoredo do morro fica a esta folga da planta das casas (`GROVE_WALL`) e a este meio lado do marco, do poço e das outras construções (`GROVE_MARK`). */
+const GROVE_WALL = 0.03, GROVE_MARK = 0.1;
+const GROVE_SOLID = /^(landmark|well$|mill$|farm:|barn$|gate|special:|syn:)/;
 /** Chance de um arbusto de frutas por setor de prado (nos temas com `berry`). */
 const BERRY_CHANCE = 0.06;
 const LANDMARK_SCALE = 1.25;
@@ -3020,7 +3030,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const crest = opts.levels && rel.crest ? 1 + 0.35 * rel.crest * (opts.levels.own - 1) : 1;
     if (roll < Math.min(0.9, rel.amp * 0.6)) {
       // Falésia e chaminés de fada: só o `peak` (sem outeiros), para não somar um pool de decoração a mais.
-      const kind = rel.style === 'falesia' || rel.style === 'chamine' || (rel.style === 'serra' && kindRoll < 0.55) ? 'peak' : 'hill';
+      // `relief.peaks`: quanto das peças com relevo é serra de rocha (o resto é morro); o sorteio é o mesmo, só o corte muda.
+      const kind = rel.style === 'falesia' || rel.style === 'chamine' || (rel.style === 'serra' && kindRoll < (rel.peaks ?? PEAK_SHARE)) ? 'peak' : 'hill';
       const s0 = randRange(lr, 0.85, 1.3) * crest;
       const kx = randRange(lr, 0.88, 1.18), kz = randRange(lr, 0.88, 1.18);
       const ky = randRange(lr, 0.85, 1.3), kh = randRange(lr, 0.8, 1.5), ry = lr() * Math.PI * 2;
@@ -3034,7 +3045,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const tall = kind === 'peak' ? rel.tall ?? 1 : 1;
         const sx = (s * kx * (dike ? 1.3 : 1)) / Math.sqrt(tall), sz = (s * kz * (dike ? 0.3 : 1)) / Math.sqrt(tall);
         // Altura total até ~0,85 (a câmera baixa não esconde mais que uma casa atrás).
-        const sy = (kind === 'peak' ? Math.max(0.75, Math.min(1.05, (s / crest) * ky * 0.95)) * tall : kh * (0.6 + 0.4 * f) * (dike ? 0.2 : 1)) * crest;
+        const sy = (kind === 'peak' ? Math.max(0.75, Math.min(1.05, (s / crest) * ky * 0.95)) * tall : kh * (0.6 + 0.4 * f) * (dike ? 0.2 : rel.knoll?.tall ?? 1)) * crest;
         const reach = kind === 'peak' ? PEAK_REACH * PEAK.r * Math.max(sx, sz) : HILL.r * 1.07 * Math.max(sx, sz);
         const maxD = Math.max(0.02, 0.8 - reach);
         for (let t = 0; t < 6 && !relief; t++) {
@@ -3450,14 +3461,29 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     };
     // Na serra, os ombros são mais altos que a encosta do cume principal: a mata não sobe por onde eles passam.
     const inShoulder = (t: number, d: number) => kind === 'peak' && PEAK_CONES.slice(1).some(([a, r, rs]) => Math.hypot(Math.cos(t) * d - Math.cos(a) * r, Math.sin(t) * d - Math.sin(a) * r) < rs * 1.35);
-    const room = (px: number, pz: number, minD: number) => Math.hypot(px, pz) < INR - 0.1 && clear(px, pz) > 0.03 && taken.every(([tx, tz]) => (tx - px) ** 2 + (tz - pz) ** 2 >= minD * minD);
     const forests = edges.filter((e) => e === T.Forest).length;
+    // `relief.knoll.trees`: o morro tem arvoredo próprio, com ou sem borda de mata na peça (os morros de mata do Oriente).
+    const grove = kind === 'hill' ? rel?.knoll?.trees ?? 0 : 0;
+    // Com arvoredo, mais folga da água e da via: são mais árvores, e a copa passava da margem.
+    const bank = grove > 0 ? GROVE_BANK : 0.03;
+    // E fora das casas e das construções da peça: a casa só entra em `taken` pelo centro (a planta dela é bem maior que a folga entre
+    // árvores) e o marco e o poço ficam em `reserved`, que a mata da encosta não lê.
+    const solid = grove > 0 ? decos.filter((o) => o.key.startsWith('wall:') || GROVE_SOLID.test(o.key)).map((o) => {
+      const body = o.key.startsWith('wall:') ? BODY[theme.houses[Number(o.key.slice(5))].body] : undefined;
+      return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body ? body.w * o.sx * FOOT_HALF + GROVE_WALL : GROVE_MARK, hd: body ? body.d * o.sz * FOOT_HALF + GROVE_WALL : GROVE_MARK };
+    }) : [];
+    const offSolid = (px: number, pz: number) => solid.every((o) => Math.abs((px - o.x) * o.cs - (pz - o.z) * o.sn) > o.hw || Math.abs((px - o.x) * o.sn + (pz - o.z) * o.cs) > o.hd);
+    const room = (px: number, pz: number, minD: number) => Math.hypot(px, pz) < INR - 0.1 && clear(px, pz) > bank && offSolid(px, pz) && taken.every(([tx, tz]) => (tx - px) ** 2 + (tz - pz) ** 2 >= minD * minD);
+    // O que nasce em cima do morro acompanha o morro, que é assentado pela cota do chão no centro dele (Encostas).
+    const onMound = (y: number) => {
+      if (kind === 'hill' && y > 0) decos[decos.length - 1].support = [cx, cz];
+    };
     const wr = mulberry32((seed ^ RELIEF_SEED ^ 0x77) >>> 0);
     // `Theme.relief.slopeTrees`: só estas árvores sobem a encosta (pinheiros nas serras do Oriente); omitido, a mata inteira.
     const slopeOnly = forestKinds.filter(([k]) => rel?.slopeTrees?.includes(k.geo));
     const slopeKinds = slopeOnly.length ? slopeOnly : forestKinds;
-    if (forests > 0) {
-      for (let n = Math.round(forests * (kind === 'hill' ? 1.5 : 1) + wr() * 3), tries = 0; n > 0 && tries < 40; tries++) {
+    if (forests > 0 || grove > 0) {
+      for (let n = Math.round(forests * (kind === 'hill' ? 1.5 : 1) + grove + wr() * 3), tries = 0; n > 0 && tries < 40; tries++) {
         const t = wr() * Math.PI * 2, d = kind === 'peak' ? randRange(wr, 1.1, 1.3) : randRange(wr, 0.25, 0.92);
         if (inShoulder(t, d)) continue;
         const p = onSlope(t, d);
@@ -3465,6 +3491,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const k = weighted(wr, slopeKinds);
         const sc = randRange(wr, 0.7, 1.05) * TREE_SCALE * (k.geo === 'crystal' ? 1.4 : k.geo === 'cactus' ? 1.1 : 1);
         D(`tree:${k.geo}`, p.x, p.y > 0 ? p.y - 0.004 : 0, p.z, wr() * 6.28, [sc, sc * randRange(wr, 0.9, 1.15), sc], vary(wr, tc(pick(wr, k.colors)), 0.1));
+        onMound(p.y);
         taken.push([p.x, p.z]);
         n--;
       }
@@ -3473,6 +3500,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const p = onSlope(wr() * Math.PI * 2, randRange(wr, 0.1, 0.6));
         if (!room(p.x, p.z, 0.08)) continue;
         D('bush', p.x, Math.max(0, p.y - 0.004), p.z, wr() * 6, randRange(wr, 1.1, 1.8), vary(wr, tc(pick(wr, theme.bush))));
+        onMound(p.y - 0.004);
         taken.push([p.x, p.z]);
         n--;
       }
@@ -5081,6 +5109,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // O piso da casa (parede e telhado) é uma cota absoluta: a mesma do topo da fundação.
       const floor = d.key.startsWith('wall:') || d.key.startsWith('roof:') ? pads.get(x + ',' + z) : undefined;
       if (floor !== undefined) d.y = floor;
+      // A árvore e a moita do morro decorativo sobem com ele (a cota do centro do morro), nunca abaixo do chão do próprio ponto.
+      else if (d.support) d.y = Math.max(d.y + hill.at(x, z), hill.at(d.x, d.z));
       else d.y += hill.at(x, z);
     }
     for (const [o, floor] of lifts) o.y = Math.max(o.y, floor);

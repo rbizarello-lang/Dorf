@@ -375,6 +375,8 @@ const shadowWithClouds = Fn(([shadow]: [N]) => shadow.mul(cloudLight(positionWor
 /** Cordilheira do entorno (`Theme.relief.range`, `rangeLayer.ts`): cores e cotas dos andares da montanha; o World as põe ao trocar de tema. */
 export const RANGE = {
   forest: uniform(new THREE.Color('#3f5a3c')),
+  /** Segunda cor de mata, em manchas largas (a folhagem de outono); igual à primeira nos temas que não a pedem. */
+  forest2: uniform(new THREE.Color('#3f5a3c')),
   meadow: uniform(new THREE.Color('#84a35d')),
   stone: uniform(new THREE.Color('#7c858a')),
   /** Cotas acima do pé dos maciços: fim da mata, fim do pasto e começo da neve. */
@@ -410,7 +412,10 @@ export function makeRangeMaterial() {
   // Copas: manchas miúdas claras e escuras (a mata lê como mata, não como grama), e a faceta pesa menos que na rocha.
   const canopy = smoothstep(0.25, 0.75, texture(noiseTex, p.xz.mul(3.1)).b).mul(0.42).add(0.72);
   const wood = float(1).sub(smoothstep(line.x.sub(0.22), line.x.add(0.22), y.add(wob.mul(0.6)))).mul(smoothstep(0.3, 0.55, up));
-  col = mix(col, forest.mul(canopy).mul(face.mul(0.4).add(0.6)), wood);
+  // Duas cores de mata em manchas do tamanho de um bosque (a mesma cor nos temas de mata de uma cor só).
+  const grove = smoothstep(0.38, 0.62, texture(noiseTex, p.xz.mul(0.33)).r.mul(0.7).add(texture(noiseTex, p.xz.mul(1.7)).g.mul(0.3)));
+  const leaves: N3 = mix(forest, RANGE.forest2, grove);
+  col = mix(col, leaves.mul(canopy).mul(face.mul(0.4).add(0.6)), wood);
   // Neve: nas faces deitadas a partir da linha; bem acima dela, em quase tudo (o gelo eterno dos gigantes).
   const snowY = y.add(wob.mul(0.9)).sub(line.z);
   const snow = max(smoothstep(-0.25, 0.25, snowY).mul(smoothstep(0.22, 0.5, up)), smoothstep(0.9, 1.9, snowY).mul(0.88));
