@@ -3,7 +3,7 @@ import type { HouseKind, Theme } from './types';
 
 // Terraços do Oriente: fusão dos antigos Jardim Sakura, Jade Song e Edo Tranquilo numa paisagem de
 // rolo pintado do Leste Asiático, sem data exata. A China Song dá a escala (rio largo, arroz, bambu,
-// junco, pagode); o Japão Edo dá o desenho da vila (machiya, torii, estrada de posta, pinheiro); a
+// junco); o Japão Edo dá o desenho da vila (machiya, pagode, torii, estrada de posta, pinheiro); a
 // primavera do Sakura fica como estação travada. Saíram o trem-bala (anacrônico), a ferrovia, a barcaça,
 // as jazidas, o trigo e a amoreira como lavoura. Os motivos estão em docs/TEMAS.md.
 // Estudo da arquitetura (04/12/2026, decisão D3 do Roger): a vila, os marcos e o Centro passam a ser só do Japão de Edo (a
