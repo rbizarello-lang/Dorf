@@ -239,7 +239,7 @@ export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffal
 /** Modelo pronto do piloto (`?modelos`, `render/kits/modelos.ts`) no lugar de um kit desenhado em código. */
 export type ModeloKit = `modelo:${ModeloId}`;
 /** Peças de chão do prado (`Theme.groundKits`). */
-type GroundKit = 'cupinzeiro' | 'borie' | ModeloKit; // borie: cabana de pedra seca da garrigue (Provença), esculpida
+type GroundKit = 'cupinzeiro' | 'borie' | 'chamine' | ModeloKit; // borie: cabana de pedra seca da garrigue (Provença), esculpida; chamine: agulhas de tufo soltas (Capadócia)
 /** Kits de um só desenho por tema que um modelo pronto pode substituir (`Theme.models`). */
 type ModelSlot = 'boat' | 'moored' | 'barn' | 'well' | 'silo';
 /**
@@ -266,7 +266,8 @@ export type PropKit =
   | 'marco' // marco de pedra de beira de caminho
   | 'cerca' // cercado de quintal em L
   | 'bandeirolas' // dois mastros e um fio de bandeirolas (praça em festa)
-  | 'divisa'; // lance reto de cerca de divisa entre dois terrenos (`ThemeDetails.fence`)
+  | 'divisa' // lance reto de cerca de divisa entre dois terrenos (`ThemeDetails.fence`)
+  | 'muro'; // lance de muro de pedra seca, a divisa de `ThemeDetails.fenceKit: 'muro'`
 
 /** Lugar da peça onde um detalhe parado pode ficar (`DetailSpec.where`). */
 export type DetailWhere =
@@ -345,9 +346,13 @@ interface ThemeDetails {
    * lado, outro terreno do outro) ganha dois lances de cerca; na 3, outra divisa.
    */
   fence?: string[];
+  /** Kit da divisa (padrão `divisa`, a cerca de madeira): `muro` = muro de pedra seca, e `fence` passa a dar as cores da pedra. */
+  fenceKit?: 'divisa' | 'muro';
 }
 /** Bandos de pássaros do céu (`Theme.skyBirds`). */
 type SkyBirdKit = 'arara';
+/** Ave de arribação do bando em V (`Theme.migration`, `kits/aves.ts`). */
+export type MigrantKit = 'ganso' | 'cegonha' | 'flamingo';
 
 /** Onde uma espécie de `Theme.fauna` aparece: no prado, na mata, no campo de cultivo, na beira do rio ou dentro da água. */
 type FaunaWhere = 'prado' | 'floresta' | 'campo' | 'margem' | 'agua';
@@ -594,6 +599,13 @@ export interface Theme {
    * (padrão 3 a 5). Só aparência: andam pelo `dt` do mundo, fora do save e do replay.
    */
   balloons?: { colors: string[]; n?: [number, number] };
+  /**
+   * Aves de arribação: de tempos em tempos (`every` segundos, padrão 50, com sorteio em volta) um bando grande em V atravessa o
+   * céu de um lado do tabuleiro ao outro, em linha reta e alto, de dia e na hora dourada (kit `migrant`, `kits/aves.ts`).
+   * `colors` = [corpo, pescoço ou rêmiges, bico e pernas ou mancha], como em `migrantGeometry`; `n` é o tamanho do bando
+   * (padrão 7 a 11). Só aparência: anda pelo `dt` do mundo, com sorteio passageiro, fora do save e do replay.
+   */
+  migration?: { kit: MigrantKit; colors: [string, string, string]; n?: [number, number]; every?: number };
   /**
    * Piloto de modelos prontos (`?modelos`): troca o kit de cada lugar por um modelo convertido de um acervo CC0
    * (`render/kits/modelos.ts`). `primary` pinta as partes de cor primária do modelo; sem ela, pinta-as a cor da instância.

@@ -3636,6 +3636,17 @@ function start(data: unknown) {
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return b;
 };
+// Solta agora o bando de arribação do tema (`Theme.migration`), já na fração `at` da travessia (0,5 = sobre o meio do
+// tabuleiro), e centraliza a câmera na ave da frente.
+(window as unknown as { __migracao: (zoom?: number, at?: number) => { x: number; y: number; z: number } | null }).__migracao = (zoom, at = 0.5) => {
+  if (!world.life.migrate(at)) return null;
+  const b = world.life.migrantPos();
+  if (!b) return null;
+  world.rig.goal.set(b.x, b.y, b.z);
+  world.rig.target.set(b.x, b.y, b.z);
+  if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+  return b;
+};
 // `kind`: 'staff' (pastor), 'wash' (lavadeira), 'plain' (vendedor), 'rod' (pescador) ou 'dog' (cão) centraliza no i-ésimo deles
 // (detalhes vivos, `Theme.details`); sem ele, no aldeão de ofício.
 (window as unknown as { __folk: (i?: number, zoom?: number, kind?: string) => boolean }).__folk = (i = 0, zoom, kind) => {
