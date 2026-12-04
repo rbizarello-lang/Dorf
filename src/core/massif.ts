@@ -4,9 +4,12 @@ import { mulberry32 } from './rng';
 
 /** Moldes diferentes de maciço (cada um é um lote no render). */
 export const MASSIF_KINDS = 3;
-/** Divisões da grade do molde por lado: cheia (170 a 225 triângulos) e leve (73 a 96, Baixa e Média). */
-export const MASSIF_CELLS = 11;
-export const MASSIF_CELLS_LIGHT = 7;
+/**
+ * Divisões da grade do molde por lado: cheia (Alta e acima) e leve (Baixa e Média). A rodada 4 da D61 passou de 11 e 7 para 17 e 10:
+ * com 11 as faces eram tão grandes que a montanha lia como pirâmide de papel, e a crista recortada (`detail`) não cabia na malha.
+ */
+export const MASSIF_CELLS = 17;
+export const MASSIF_CELLS_LIGHT = 10;
 
 /**
  * Forma do maciço: cada paisagem tem a sua montanha.
@@ -30,9 +33,53 @@ interface Summit {
 }
 
 export interface MassifMould {
-  /** Triângulos soltos (x, y, z), face para cima, e o tom de cada vértice (r, g, b). */
+  /**
+   * Triângulos soltos (x, y, z), face para cima, e o que o material lê de cada vértice: no vermelho e no azul o tom da faceta, no
+   * verde a forma do lugar (0,5 = encosta lisa, acima disso crista, abaixo grota: `MOULD_CURV`).
+   */
   pos: Float32Array;
   col: Float32Array;
+  /** Normal suave de cada vértice (a do campo de alturas, não a da faceta): o material mistura as duas. */
+  nrm: Float32Array;
+}
+
+/** Quanto da curvatura (altura do nó menos a média em volta, em partes do passo da grade) vale 1 no canal verde. */
+const MOULD_CURV = 0.8;
+
+/** Ruído de valor 2D, determinístico (0 a 1), para o recorte das cristas. Sem `Math.random`: o molde é o mesmo em toda máquina. */
+function vnoise(x: number, z: number, seed: number): number {
+  const xi = Math.floor(x), zi = Math.floor(z);
+  const fx = x - xi, fz = z - zi;
+  const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+  const at = (i: number, j: number) => {
+    let h = Math.imul(i, 0x27d4eb2d) ^ Math.imul(j, 0x165667b1) ^ seed;
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const a = at(xi, zi), b = at(xi + 1, zi), c = at(xi, zi + 1), d = at(xi + 1, zi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+/**
+ * Recorte da forma (rodada 4 da D61): soma ao campo liso dos cumes um relevo miúdo, para a silhueta deixar de ser polígono e a
+ * encosta ganhar costelas. Na serra é ruído em crista (|ruído| invertido: arestas finas e vales largos), mais forte no alto, que é
+ * onde a rocha fica nua; o domo só ondula; a mesa guarda o topo chato e recorta o talude; o vulcão ganha sulcos de erosão.
+ */
+function detail(form: MassifForm, x: number, z: number, h: number, seed: number): number {
+  if (h <= 0) return h;
+  const ridged = (f: number, s: number) => 1 - Math.abs(2 * vnoise(x * f, z * f, s) - 1);
+  if (form === 'serra') {
+    const n = 0.6 * ridged(2.6, seed) + 0.4 * ridged(5.3, seed ^ 0x9e37);
+    return h + 0.13 * (n - 0.55) * Math.min(1, h / 0.3);
+  }
+  if (form === 'domo') return h + 0.05 * (vnoise(x * 2.2, z * 2.2, seed) - 0.5) * Math.min(1, h / 0.2);
+  if (form === 'mesa') {
+    // O topo (acima de 0,93) fica chato; o paredão e o talude ganham reentrâncias.
+    const wall = h < 0.93 ? 1 : Math.max(0, (0.98 - h) / 0.05);
+    return h + 0.06 * (ridged(3.4, seed) - 0.55) * wall * Math.min(1, h / 0.15);
+  }
+  return h + 0.05 * (ridged(4.2, seed) - 0.55) * Math.min(1, h / 0.25) * (1 - h);
 }
 
 /** Mesa: até onde vai o topo chato, onde acaba o paredão (em partes do raio) e a altura do pé do paredão. */
@@ -108,7 +155,8 @@ function summitsOf(form: MassifForm, kind: number, rng: () => number): Summit[] 
 export function massifMould(form: MassifForm, kind: number, cells: number): MassifMould {
   const rng = mulberry32(0x5e22a1 + kind * 7919 + FORM_SEED[form]);
   const summits = summitsOf(form, kind, rng);
-  const height = (x: number, z: number) => {
+  const noiseSeed = 0x4d3a1 + kind * 977 + FORM_SEED[form];
+  const smooth = (x: number, z: number) => {
     let best = 0;
     for (const s of summits) {
       const dx = x - s.x, dz = z - s.z;
@@ -120,6 +168,16 @@ export function massifMould(form: MassifForm, kind: number, cells: number): Mass
     }
     return best;
   };
+  // O recorte nunca leva ao chão um ponto que estava acima dele: a pegada é a do campo liso.
+  const carved = (x: number, z: number) => {
+    const h = smooth(x, z);
+    return h > 0 ? Math.max(0.004, detail(form, x, z, h, noiseSeed)) : h;
+  };
+  // O ponto mais alto volta a ter altura 1 depois do recorte (é a medida que `ranges.ts` usa), medido nos cumes e numa grade fina:
+  // nenhum vértice passa de 1, e o máximo que cai entre as amostras deixa o molde no máximo ~3% mais baixo (o domo), o que só folga as leis.
+  let peak = Math.max(...summits.map((s) => carved(s.x, s.z)), 1e-6);
+  for (let j = 0; j <= 48; j++) for (let i = 0; i <= 48; i++) peak = Math.max(peak, carved(-1 + i / 24, -1 + j / 24));
+  const height = (x: number, z: number) => carved(x, z) / peak;
   // Grade triangular (linhas alternadas deslocadas meio passo), com cada nó sorteado em até 28% do passo.
   const step = 2 / cells, rows = Math.ceil(2 / (step * 0.866)) + 1, cols = cells + 2;
   const node: [number, number, number][] = [];
@@ -143,23 +201,36 @@ export function massifMould(form: MassifForm, kind: number, cells: number): Mass
     node[near][0] = s.x;
     node[near][2] = s.z;
   }
+  const nrm: [number, number, number][] = [];
+  const curv: number[] = [];
+  const e = step * 0.5;
   for (const n of node) {
     const h = height(n[0], n[2]);
     // Fora do maciço o nó afunda um pouco: a encosta entra no chão do vale em vez de acabar numa quina no ar.
     n[1] = h > 0 ? h : -0.035;
+    // Normal do campo (diferença central) e curvatura: o nó contra a média de seis pontos a um passo (crista > 0, grota < 0).
+    const gx = (height(n[0] + e, n[2]) - height(n[0] - e, n[2])) / (2 * e);
+    const gz = (height(n[0], n[2] + e) - height(n[0], n[2] - e)) / (2 * e);
+    const l = Math.hypot(gx, 1, gz);
+    nrm.push(h > 0 ? [-gx / l, 1 / l, -gz / l] : [0, 1, 0]);
+    let ring = 0;
+    for (let a = 0; a < 6; a++) ring += height(n[0] + Math.cos((a * Math.PI) / 3) * step, n[2] + Math.sin((a * Math.PI) / 3) * step);
+    curv.push(h > 0 ? Math.max(-1, Math.min(1, (h - ring / 6) / (step * MOULD_CURV))) : 0);
   }
-  const pos: number[] = [], col: number[] = [];
+  const pos: number[] = [], col: number[] = [], nor: number[] = [];
   const tri = (a: number, b: number, c: number) => {
     const A = node[a], B = node[b], C = node[c];
     if (Math.max(A[1], B[1], C[1]) <= 0) return;
     const ux = B[0] - A[0], uz = B[2] - A[2];
     const vx = C[0] - A[0], vz = C[2] - A[2];
     // Face para cima: o y da normal (u × v) positivo.
-    const order = uz * vx - ux * vz >= 0 ? [A, B, C] : [A, C, B];
+    const order = uz * vx - ux * vz >= 0 ? [a, b, c] : [a, c, b];
     const tone = 0.86 + rng() * 0.26;
-    for (const p of order) {
+    for (const k of order) {
+      const p = node[k];
       pos.push(p[0], p[1], p[2]);
-      col.push(tone, tone * (0.98 + rng() * 0.04), tone);
+      col.push(tone, 0.5 + 0.5 * curv[k], tone);
+      nor.push(...nrm[k]);
     }
   };
   for (let j = 0; j + 1 < rows; j++) {
@@ -174,7 +245,7 @@ export function massifMould(form: MassifForm, kind: number, cells: number): Mass
       }
     }
   }
-  return { pos: new Float32Array(pos), col: new Float32Array(col) };
+  return { pos: new Float32Array(pos), col: new Float32Array(col), nrm: new Float32Array(nor) };
 }
 
 export interface MassifProfile {

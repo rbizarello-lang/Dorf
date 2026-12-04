@@ -69,7 +69,11 @@ for (const theme of serras) {
   const allHill = withRelief(bare, { peaks: 0 }), allPeak = withRelief(bare, { peaks: 1 }), few = withRelief(bare, { peaks: 0.2 });
   // 3. O morro alto e o arvoredo.
   const high = withRelief(allHill, { knoll: { tall: 1.5 } });
-  const wooded = withRelief(allHill, { knoll: { trees: 5 } });
+  // O arvoredo é conferido sem a arrumação da vegetação (fileiras, pomar e árvore da praça, `Theme.hedgerows`/`orchard`/
+  // `squareTree`): ela desvia das árvores que já estão na peça, e uma árvore do arvoredo no caminho faz a fileira ou o pomar pular
+  // uma vaga e sair noutro lugar. Isso é da arrumação, não do arvoredo, e acusava árvores "a mais" fora do morro.
+  const calmHill: Theme = { ...allHill, hedgerows: undefined, orchard: undefined, squareTree: undefined };
+  const wooded = withRelief(calmHill, { knoll: { trees: 5 } });
   const slope = new Set((theme.relief!.slopeTrees?.length ? theme.forest.filter((k) => theme.relief!.slopeTrees!.includes(k.geo)) : theme.forest).map((k) => `tree:${k.geo}`));
   let had = 0, peaksFew = 0, hadFew = 0, anyA = 0, anyH = 0, anyP = 0;
   for (const edges of layouts) {
@@ -98,7 +102,7 @@ for (const theme of serras) {
       tallest = Math.max(tallest, HILL.h * hh.sy);
 
       // Arvoredo: o morro não muda; as árvores a mais ficam em cima dele, são das que sobem a encosta e pisam na superfície dele.
-      const plain = buildTile(edges, seed, allHill, base), bw = buildTile(edges, seed, wooded, base), hw = reliefOf(bw)!;
+      const plain = buildTile(edges, seed, calmHill, base), bw = buildTile(edges, seed, wooded, base), hw = reliefOf(bw)!;
       ok(hw.x === rh.x && hw.z === rh.z && hw.sy === rh.sy, `${theme.id}: o arvoredo não mexe no morro (${seed})`);
       const cr = Math.cos(hw.ry), sr = Math.sin(hw.ry);
       const onHill = (b: TileBuild) => b.decos.filter((d) => d.key.startsWith('tree:') && d.y > 0.002).filter((d) => {
