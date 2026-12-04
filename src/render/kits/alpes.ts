@@ -1,0 +1,206 @@
+import * as THREE from 'three/webgpu';
+import type { Prims } from './inverno';
+import { onFace, poly, prism } from './cidade';
+import { block, lathe, loft, sculpt, type SPart } from './escultura';
+
+// Os Alpes (docs/propostas/arquitetura/ALPES.md): o que o tema ganhou ao deixar de ser só Chamonix. Kits esculpidos, em escala
+// de marco (`Theme.landmarkScale`), com versão leve de longe. Medidas na escala das casas: a torre passa de duas vezes a
+// cumeeira de um chalé.
+
+type Col = THREE.ColorRepresentation;
+type C3 = [string, string, string];
+
+const DARK = '#241d19';
+const GOLD = '#d9b44a';
+/** Cobre com pátina: a cobertura dos bulbos da Saboia e do Tirol (cobre, ou escamas de ferro branco). */
+const COPPER = '#5f9c8e';
+
+/**
+ * Igreja de torre de bulbo (`bulbo`): nave caiada de telhado íngreme de tabuinhas e a torre quadrada na frente, com a sineira,
+ * o relógio e o bulbo de cobre sobre um tambor oitavado, rematado por um lanternim e a cruz. É a torre das igrejas barrocas da
+ * Saboia (Chamonix, 1807; Combloux, 1828), da Baviera, do Tirol e do nordeste da Itália. `far` = versão leve do zoom aberto.
+ */
+export function bulboGeometry(P: Prims, [wall, roof, det]: C3, win: Col, door: Col, far = false): THREE.BufferGeometry {
+  const T = 0.07, TZ = 0.095, SH = 0.255; // lado e centro da torre, altura do fuste
+  const NW = 0.128, NL = 0.19, NH = 0.118, NZ = TZ - T / 2 - NL / 2 + 0.006; // nave
+  const B = SH + 0.008, BH = 0.058; // sineira
+  const Y = B + BH + 0.006; // pé da cobertura
+  const seg = far ? 6 : 10;
+  const parts: SPart[] = [
+    { geo: P.box(NW, NH, NL, 0, 0, NZ), color: wall, grad: [0.84, 1.05, 0, NH] },
+    { geo: prism(NW + 0.016, 0.092, NL + 0.008, NH - 0.002, 0, NZ), color: roof, grad: [0.9, 1.1, NH, NH + 0.092] },
+    { geo: P.box(T + 0.012, 0.014, T + 0.012, 0, 0, TZ), color: det },
+    { geo: block(T, SH - 0.012, T, 0.002, 0, 0.012, TZ), color: wall, grad: [0.84, 1.06, 0, SH] },
+    { geo: P.box(T + 0.012, 0.008, T + 0.012, 0, SH, TZ), color: det },
+    { geo: block(T - 0.008, BH, T - 0.008, 0.002, 0, B, TZ), color: wall, grad: [0.92, 1.06, B, B + BH] },
+    { geo: P.box(T + 0.006, 0.006, T + 0.006, 0, B + BH, TZ), color: det },
+    // A saia de tabuinhas que leva do quadrado da torre ao tambor oitavado.
+    { geo: loft([poly(Y, T / 2 + 0.006, 4, 0, TZ), poly(Y + 0.03, 0.017, 4, 0, TZ)], [false, false]), color: roof, grad: [0.9, 1.08, Y, Y + 0.03] },
+    // Tambor, bulbo, garganta e lanternim numa peça só de revolução.
+    {
+      geo: lathe([[0.019, Y + 0.026], [0.019, Y + 0.04], [0.031, Y + 0.05], [0.039, Y + 0.066], [0.038, Y + 0.082], [0.03, Y + 0.098], [0.017, Y + 0.112], [0.0085, Y + 0.122], [0.0065, Y + 0.134], [0.012, Y + 0.14], [0.013, Y + 0.15], [0.007, Y + 0.16], [0.002, Y + 0.172], [0, Y + 0.174]], seg, 0, TZ),
+      color: COPPER, soft: 70, grad: [0.84, 1.16, Y + 0.026, Y + 0.17],
+    },
+    { geo: P.oct(0.0075).translate(0, Y + 0.178, TZ), color: GOLD, glow: 0.4 },
+  ];
+  if (far) return sculpt(P, parts);
+  parts.push({ geo: P.box(0.0022, 0.03, 0.0022, 0, Y + 0.183, TZ), color: GOLD }, { geo: P.box(0.014, 0.0022, 0.0022, 0, Y + 0.201, TZ), color: GOLD });
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    // Sineira: o vão em arco (um retângulo com o meio-círculo por cima) e, abaixo dela, o relógio.
+    parts.push({ geo: onFace(P.box(0.02, 0.03, 0.004), a, T / 2 - 0.0045, B + 0.008, 0, TZ), color: DARK });
+    parts.push({ geo: onFace(new THREE.CircleGeometry(0.01, 10, 0, Math.PI).translate(0, B + 0.038, 0), a, T / 2 - 0.0024, 0, 0, TZ), color: DARK });
+    parts.push({ geo: onFace(new THREE.CircleGeometry(0.0155, 12), a, T / 2 + 0.0016, SH - 0.036, 0, TZ), color: '#f4ecd8', glow: 0.3 });
+    parts.push({ geo: onFace(new THREE.CircleGeometry(0.0185, 12), a, T / 2 + 0.0008, SH - 0.036, 0, TZ), color: det });
+    parts.push({ geo: onFace(P.box(0.012, 0.03, 0.003), a, T / 2 - 0.0008, 0.12, 0, TZ), color: DARK });
+  }
+  // Portal com alpendre de tabuinhas na torre; janelas em arco e o lanternim da nave.
+  parts.push({ geo: P.box(0.03, 0.05, 0.005, 0, 0.014, TZ + T / 2 + 0.0008), color: door });
+  parts.push({ geo: prism(0.056, 0.02, 0.03, 0.068, 0, TZ + T / 2 + 0.013), color: roof });
+  for (const s of [1, -1]) {
+    parts.push({ geo: P.box(0.003, 0.054, 0.003, s * 0.024, 0.014, TZ + T / 2 + 0.024), color: '#5b4333' });
+    for (const z of [-0.06, 0, 0.06]) {
+      parts.push({ geo: P.box(0.004, 0.05, 0.018, s * (NW / 2 + 0.0004), 0.04, NZ + z), color: win, glow: 1 });
+      parts.push({ geo: new THREE.CircleGeometry(0.009, 8, 0, Math.PI).rotateY((s * Math.PI) / 2).translate(s * (NW / 2 + 0.0024), 0.09, NZ + z), color: win, glow: 1 });
+    }
+  }
+  parts.push({ geo: P.box(0.012, 0.018, 0.012, 0, NH + 0.084, NZ - 0.06), color: wall }, { geo: P.cone(0.011, 0.03, 4, 0, NH + 0.102, NZ - 0.06), color: roof });
+  return sculpt(P, parts);
+}
+
+// ---------------------------------------------------------------- Centro da vila
+
+type V3 = [number, number, number];
+const rect = (y: number, hw: number, hd: number, x = 0, z = 0): V3[] => [[x + hw, y, z - hd], [x + hw, y, z + hd], [x - hw, y, z + hd], [x - hw, y, z - hd]];
+/** Leva a forma para (x, z) com o +z dela virado para o centro. */
+const facing = (g: THREE.BufferGeometry, x: number, z: number) => g.rotateY(Math.atan2(-x, -z)).translate(x, 0, z);
+
+export interface AlpeColors {
+  /** Cal da parede, madeira do andar de cima, tronco escurecido, tabuinha do telhado, laje de pedra, pedra do chão, janela, porta e gerânio. */
+  wall: Col; wood: Col; log: Col; roof: Col; slab: Col; stone: Col; win: Col; door: Col; red: Col;
+}
+
+/**
+ * As quatro eras do Centro da vila dos Alpes (`center: 'alpe'`): o alpe de verão (cabanas de tronco em volta do bebedouro), a
+ * capela de tabuinhas com a fonte, a casa comunal de arcada e faixa de esgrafito, e o grande hotel de mansarda com torreão, da
+ * época em que o trem trouxe os viajantes. `flags` = [x, y, z, altura] dos mastros, que levam a cor da casa.
+ */
+export function alpeCenterParts(P: Prims, era: number, c: AlpeColors): { parts: SPart[]; flags: [number, number, number, number][] } {
+  const parts: SPart[] = [];
+  const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => parts.push({ geo, color, ...extra });
+  const lit = { glow: 1 };
+  /** Bebedouro de pedra com a bica de madeira: a fonte de toda aldeia de montanha. */
+  const trough = (x: number, z: number, len = 0.09) => {
+    add(P.box(len, 0.02, 0.034, x, 0, z), c.stone, { grad: [0.82, 1.05, 0, 0.02] });
+    add(P.box(len - 0.012, 0.002, 0.022, x, 0.0195, z), '#6fb6c4');
+    add(P.box(0.007, 0.05, 0.007, x - len / 2 - 0.006, 0, z), c.log);
+    add(P.box(0.022, 0.004, 0.004, x - len / 2 + 0.006, 0.04, z), c.log);
+  };
+  /** Telhado de chalé: duas águas baixas com beiral largo e pedras, cumeeira ao longo de z; `w` e `len` já com o beiral. */
+  const chaletRoof = (w: number, len: number, y: number, x: number, z: number, color: Col, rise = 0.3) => {
+    const h = (w / 2) * rise;
+    add(prism(w + 0.008, h, len + 0.008, y - 0.004, x, z), '#4a392d');
+    add(prism(w, h, len, y, x, z), color, { grad: [0.9, 1.08, y, y + h] });
+    for (const sg of [-1, 1]) for (const kz of [-0.28, 0.24]) add(P.box(0.013, 0.006, 0.011, x + sg * w * 0.24, y + h * 0.52 + 0.001, z + kz * len).rotateZ(0), '#8d8d86');
+    return h;
+  };
+  if (era <= 0) {
+    for (let k = 0; k < 3; k++) {
+      const a = Math.PI / 2 + (k * Math.PI * 2) / 3, x = Math.cos(a) * 0.16, z = Math.sin(a) * 0.16;
+      const hut: SPart[] = [];
+      const push = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => hut.push({ geo, color, ...extra });
+      push(P.box(0.082, 0.012, 0.094), c.stone);
+      push(P.box(0.076, 0.04, 0.088, 0, 0.012), c.log, { grad: [0.84, 1.05, 0.012, 0.052] });
+      push(prism(0.118, 0.008 + 0.022, 0.126, 0.046), '#4a392d');
+      push(prism(0.112, 0.024, 0.12, 0.052), c.slab, { grad: [0.74, 0.92, 0.052, 0.076] });
+      for (const sg of [-1, 1]) push(P.box(0.013, 0.006, 0.011, sg * 0.028, 0.064, 0.01 * sg), '#77776f');
+      push(P.box(0.02, 0.032, 0.004, 0, 0.012, 0.045), c.door);
+      for (const p of hut) add(facing(p.geo, x, z), p.color, p);
+    }
+    trough(0.01, 0);
+    // A cruz do alpe e os latões de leite.
+    add(P.box(0.006, 0.09, 0.006, -0.19, 0, 0.02), c.log);
+    add(P.box(0.036, 0.006, 0.006, -0.19, 0.062, 0.02), c.log);
+    for (const [x, z] of [[0.07, 0.03], [0.085, 0.045]]) add(P.cyl(0.006, 0.008, 0.022, 6, x, 0, z), '#b9c0c4');
+    return { parts, flags: [] };
+  }
+  if (era === 1) {
+    // Capela caiada de telhado íngreme de tabuinhas, com o campanário de madeira na cumeeira e o alpendre.
+    const W = 0.11, L = 0.16, H = 0.085;
+    add(P.box(W + 0.01, 0.01, L + 0.01), c.stone);
+    add(P.box(W, H, L, 0, 0.01), c.wall, { grad: [0.86, 1.05, 0.01, H + 0.01] });
+    add(prism(W + 0.02, 0.085, L + 0.03, H + 0.008), c.roof, { grad: [0.88, 1.1, H, H + 0.09] });
+    add(P.box(0.03, 0.036, 0.03, 0, H + 0.07, L / 2 - 0.03), c.log);
+    add(P.cone(0.028, 0.06, 4, 0, H + 0.106, L / 2 - 0.03).rotateY(0), c.roof);
+    add(P.oct(0.005).translate(0, H + 0.17, L / 2 - 0.03), GOLD, { glow: 0.4 });
+    add(P.box(0.026, 0.046, 0.004, 0, 0.01, L / 2 + 0.001), c.door);
+    add(prism(0.056, 0.018, 0.03, 0.062, 0, L / 2 + 0.013), c.roof);
+    for (const s of [1, -1]) {
+      add(P.box(0.003, 0.054, 0.003, s * 0.024, 0.01, L / 2 + 0.025), c.log);
+      for (const z of [-0.04, 0.02]) add(P.box(0.004, 0.036, 0.014, s * (W / 2 + 0.0004), 0.034, z), c.win, lit);
+    }
+    trough(0.14, 0.05, 0.08);
+    return { parts, flags: [[-0.13, 0, 0.09, 0.2]] };
+  }
+  if (era === 2) {
+    // Casa comunal: térreo de arcada, faixa de esgrafito entre os andares, madeira em cima, balcão de gerânios e o telhado largo.
+    const W = 0.21, L = 0.15, H1 = 0.07, H2 = 0.062;
+    add(P.box(W + 0.014, 0.01, L + 0.014), c.stone);
+    add(P.box(W, H1, L, 0, 0.01), c.wall, { grad: [0.88, 1.04, 0.01, H1 + 0.01] });
+    add(P.box(W + 0.002, 0.012, L + 0.002, 0, H1 + 0.004), '#b9ad9a');
+    for (let i = -4; i <= 4; i++) add(P.box(0.009, 0.009, 0.002, i * 0.022, H1 + 0.0055, L / 2 + 0.0016).rotateZ(0), '#6e665c');
+    add(P.box(W, H2, L, 0, H1 + 0.016), c.wood, { grad: [0.9, 1.06, H1 + 0.016, H1 + H2 + 0.016] });
+    for (const x of [-0.066, 0, 0.066]) {
+      add(P.box(0.04, 0.036, 0.004, x, 0.01, L / 2 + 0.0006), DARK);
+      add(new THREE.CircleGeometry(0.02, 10, 0, Math.PI).translate(x, 0.046, L / 2 + 0.0027), DARK);
+      add(P.box(0.03, 0.03, 0.004, x, H1 + 0.03, L / 2 + 0.0006), c.win, lit);
+    }
+    for (const s of [1, -1]) for (const z of [-0.04, 0.04]) for (const y of [0.03, H1 + 0.03]) add(P.box(0.004, 0.03, 0.026, s * (W / 2 + 0.0004), y, z), c.win, lit);
+    add(P.box(W + 0.016, 0.004, 0.024, 0, H1 + 0.016, L / 2 + 0.012), '#4a3324');
+    add(P.box(W + 0.016, 0.013, 0.003, 0, H1 + 0.02, L / 2 + 0.0225), '#4a3324');
+    add(P.box(W * 0.9, 0.006, 0.006, 0, H1 + 0.032, L / 2 + 0.023), c.red);
+    const top = H1 + H2 + 0.016, rh = chaletRoof(W + 0.07, L + 0.07, top - 0.012, 0, 0, c.roof, 0.42);
+    // Torrezinha do relógio na cumeeira.
+    add(P.box(0.03, 0.04, 0.03, 0, top + rh - 0.02, 0.02), c.wall);
+    add(P.cone(0.027, 0.05, 4, 0, top + rh + 0.02, 0.02), c.roof);
+    add(new THREE.CircleGeometry(0.009, 10).translate(0, top + rh + 0.002, 0.0356), '#f4ecd8', { glow: 0.3 });
+    trough(0.19, 0.09, 0.07);
+    return { parts, flags: [[-0.15, 0, 0.11, 0.24], [0.15, 0, 0.11, 0.24]] };
+  }
+  // Grande hotel: três andares de janelas acesas, varanda de toldo no térreo, mansarda de ardósia com águas-furtadas e o torreão.
+  const W = 0.27, L = 0.15, FH = 0.052, N = 3, H = N * FH, SLATE = '#59626c';
+  add(P.box(W + 0.016, 0.012, L + 0.016), c.stone);
+  add(P.box(W, H, L, 0, 0.012), c.wall, { grad: [0.88, 1.05, 0.012, H + 0.012] });
+  for (let f = 1; f <= N; f++) add(P.box(W + 0.005, 0.004, L + 0.005, 0, 0.012 + f * FH - 0.004), '#cfc6b4');
+  for (let f = 0; f < N; f++) {
+    for (let i = -3; i <= 3; i++) {
+      if (f === 0 && i === 0) continue;
+      add(P.box(0.022, 0.03, 0.004, i * 0.038, 0.012 + f * FH + 0.012, L / 2 + 0.0006), c.win, lit);
+      add(P.box(0.022, 0.03, 0.004, i * 0.038, 0.012 + f * FH + 0.012, -L / 2 - 0.0006), c.win, lit);
+    }
+    for (const s of [1, -1]) for (const z of [-0.04, 0.04]) add(P.box(0.004, 0.03, 0.022, s * (W / 2 + 0.0004), 0.012 + f * FH + 0.012, z), c.win, lit);
+  }
+  add(P.box(0.03, 0.044, 0.004, 0, 0.012, L / 2 + 0.0008), c.door);
+  // Varanda: toldo listrado sobre esteios, e os balcões de ferro com gerânios no primeiro andar.
+  for (let i = -5; i <= 5; i++) add(P.box(0.0245, 0.003, 0.034, i * 0.0245, 0.058, L / 2 + 0.017).rotateX(0), i % 2 ? '#f1ece0' : c.red);
+  for (const x of [-0.13, -0.045, 0.045, 0.13]) add(P.box(0.003, 0.046, 0.003, x, 0.012, L / 2 + 0.032), '#2a2622');
+  add(P.box(W * 0.92, 0.005, 0.005, 0, 0.012 + FH + 0.006, L / 2 + 0.006), c.red);
+  // Mansarda: água íngreme, cimalha e o terraço de cima; águas-furtadas na frente.
+  const my = 0.012 + H;
+  add(P.box(W + 0.012, 0.006, L + 0.012, 0, my), '#cfc6b4');
+  add(loft([rect(my + 0.006, W / 2 + 0.002, L / 2 + 0.002), rect(my + 0.046, W / 2 - 0.02, L / 2 - 0.022)], [false, true]), SLATE, { grad: [0.88, 1.1, my, my + 0.046] });
+  for (const x of [-0.095, -0.045, 0.045, 0.095]) {
+    add(P.box(0.022, 0.024, 0.02, x, my + 0.008, L / 2 - 0.006), c.wall);
+    add(P.box(0.014, 0.016, 0.003, x, my + 0.012, L / 2 + 0.0045), c.win, lit);
+    add(prism(0.028, 0.01, 0.024, my + 0.032, x, L / 2 - 0.006), SLATE);
+  }
+  // Torreão central, um andar acima da cimalha, com a agulha de ardósia e o mastro.
+  add(block(0.064, H + 0.05, 0.05, 0.003, 0, 0.012, L / 2 + 0.006), c.wall, { grad: [0.9, 1.05, 0.012, H + 0.062] });
+  add(P.box(0.07, 0.005, 0.056, 0, my + 0.05, L / 2 + 0.006), '#cfc6b4');
+  add(loft([rect(my + 0.055, 0.034, 0.027, 0, L / 2 + 0.006), rect(my + 0.12, 0.006, 0.005, 0, L / 2 + 0.006)], [false, true]), SLATE, { grad: [0.88, 1.12, my + 0.055, my + 0.12] });
+  add(P.box(0.022, 0.028, 0.003, 0, my + 0.014, L / 2 + 0.0315), c.win, lit);
+  add(P.box(0.03, 0.044, 0.004, 0, 0.012, L / 2 + 0.0315), c.door);
+  for (const s of [1, -1]) add(P.box(0.014, 0.05, 0.014, s * 0.09, my + 0.04, -0.02), '#8a7a70');
+  trough(0.21, 0.1, 0.07);
+  return { parts, flags: [[0, my + 0.115, L / 2 + 0.006, 0.07], [-0.18, 0, 0.1, 0.26], [0.18, 0, 0.12, 0.26]] };
+}

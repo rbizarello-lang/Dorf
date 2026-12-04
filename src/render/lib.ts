@@ -16,6 +16,7 @@ import * as inv from './kits/inverno';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as cid from './kits/cidade';
+import { alpeCenterParts, bulboGeometry } from './kits/alpes';
 import { sculpt } from './kits/escultura';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
@@ -1132,7 +1133,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
 // ---------------------------------------------------------------- marcos
 
 /** Marcos cujo kit é esculpido (normais suaves) e tem versão leve de longe: `Lib.applyTheme` os manda para `softKeys` e `farGeos`. */
-const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk']);
+const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo']);
 /** Marcos com pás (`sails`): o moinho baixo do pôlder e o de galeria da cidade. */
 const SAIL_MARKS: ReadonlySet<Landmark> = new Set(['windmill', 'stellingmolen']);
 
@@ -1208,6 +1209,8 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
       return cid.stellingmolenGeometry(PRIMS, [wall, roof, det], String(win), DOOR, far);
     case 'kerk':
       return cid.kerkGeometry(PRIMS, [wall, roof, det], String(win), '#3a2a22', far);
+    case 'bulbo':
+      return bulboGeometry(PRIMS, [wall, roof, det], String(win), '#4a3324', far);
     case 'temple':
       return kit([
         { geo: box(0.32, 0.03, 0.24), color: roof },
@@ -2386,6 +2389,12 @@ function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
     const c = cid.waagCenterParts(PRIMS, era, { brick: tall.walls[0], tile: hr, plank: new THREE.Color(tall.walls[0]).multiply(new THREE.Color('#6a5a4c')), sand: '#e4d8bc', slate: '#4d5560', wood, stone, win, door: tall.door ?? DOOR });
     return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
   }
+  if (theme.center === 'alpe') {
+    // Alpes: do alpe de verão ao grande hotel (kits/alpes.ts), com as bandeiras da casa.
+    const k = theme.houses[0];
+    const c = alpeCenterParts(PRIMS, era, { wall: k.base ?? '#f3eee4', wood: k.walls[0], log: new THREE.Color(k.walls[0]).multiplyScalar(0.72), roof: hr, slab: '#9a9ea0', stone, win, door: k.door ?? DOOR, red: '#cf3a2c' });
+    return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
+  }
   if (era <= 0) {
     // Fogueira no meio de três cabanas redondas, com as portas voltadas para o fogo.
     for (let k = 0; k < 3; k++) {
@@ -2909,7 +2918,7 @@ export class Lib {
       this.softKeys.add(key);
       this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
     }
-    if (theme.center === 'waag') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
+    if (theme.center === 'waag' || theme.center === 'alpe') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
     if (theme.wonder?.core === 'stadhuis') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill') set('sails', sailsGeometry(ld, '#f3ead8'));

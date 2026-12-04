@@ -72,4 +72,19 @@ O Roger decidiu manter Chamonix e transformá-lo no tema "Alpes" (Suíça, norte
 
 **Testes:** typecheck, knip, os 27 testes e o build passaram. O teste de legibilidade pegou a parede branca sumindo no chão claro da vila; o chão da vila ficou um tom abaixo (`#d0c9b6`) e a parede da hospedaria virou madeira.
 
-**O que falta** (passos 2 a 4 da proposta): as casas da opção que o Roger escolher, a igreja e o Centro da vila (ainda o castelo de cones azuis), a maravilha, o raccard e os bichos. A mata e as flores são da thread da vegetação.
+**O que falta** (passos 2 a 4 da proposta): as casas da opção que o Roger escolher, a maravilha, o raccard e os bichos. A mata e as flores são da thread da vegetação.
+
+## Alpes, passo 3 em parte (04/12/2026): igreja de bulbo e Centro da vila
+
+Adiantado enquanto a pergunta das regiões espera, porque vale em qualquer das três opções. Tudo atrás de `?arquitetura=base`.
+
+- **Igreja de torre de bulbo** (`landmark: 'bulbo'`, `kits/alpes.ts`): nave caiada de telhado íngreme de tabuinhas, torre quadrada com sineira e relógio, saia de tabuinhas e o bulbo de cobre esverdeado com lanterna, bola dourada e cruz. Esculpida (bulbo de revolução), com versão leve de longe, e em escala (`landmarkScale: 1.5`): passa dos chalés, como o moinho da Holanda.
+- **Centro da vila** (`center: 'alpe'`, `centerScale: 2`), no lugar do castelo de cones azuis de todos os temas: Era I, três cabanas de tronco com telhado de lajes em volta do bebedouro de pedra, com a cruz do alpe e os latões de leite; Era II, capela caiada com sineira e alpendre; Era III, casa comunal de arcada, faixa de esgrafito, andar de madeira, balcão de gerânios e telhado largo de chalé; Era IV, grande hotel de três andares com varanda de toldo listrado, mansarda de ardósia e pavilhão central.
+
+![Alpes: Centro da vila e igreja, antes e depois](pranchas/alpes-passo3.jpg)
+
+**Custo.** A igreja tem 908 triângulos de perto e 360 de longe (uma por vila com marco); o Centro é um objeto só por partida (240 a 1.336 triângulos conforme a era). Na vista de 90 peças: 481.088 → 501.611 triângulos (+4,3%, somando o passo 1) e 100 → 102 chamadas.
+
+**Testes:** typecheck, knip, os 27 testes e o build passaram.
+
+**Armadilha de captura:** com `timescale` baixo a sombra guardada não é refeita quando o `__era` troca o Centro (o relógio dela anda pelo tempo freado); nas capturas, um passo de zoom antes da foto a refaz. No jogo a sombra acompanha.

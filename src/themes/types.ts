@@ -155,6 +155,7 @@ export type CenterCrown =
   | 'pyramid' // pirâmide com piramídio dourado
   | 'stepped' // plataforma em degraus com disco do sol
   | 'hall' // salão de telhado íngreme com tábuas cruzadas
+  | 'alpe' // a sequência dos Alpes: cabanas de tronco em volta do bebedouro, capela de tabuinhas, casa comunal de arcada e esgrafito e o grande hotel de mansarda
   | 'waag'; // a sequência das cidades de canal: casas de tábua em volta do poço, casa da balança, prefeitura de empena e a Waag de torreões
 
 export type Landmark =
@@ -166,6 +167,7 @@ export type Landmark =
   | 'obelisk' // obelisco
   | 'windmill' // moinho de vento como marco
   | 'stellingmolen' // moinho de torre com galeria (o da cidade, mais alto que as casas), esculpido
+  | 'bulbo' // igreja alpina de torre de bulbo (Saboia, Tirol): nave caiada e torre com sineira, relógio e bulbo de cobre, esculpida
   | 'kerk' // torre de igreja de tijolo com coroa de madeira e chumbo (De Keyser), esculpida
   | 'temple' // templo de colunas
   | 'stave' // igreja de madeira escalonada (nórdica)

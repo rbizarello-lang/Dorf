@@ -20,7 +20,7 @@ const shade = (c: Col, f: number) => new THREE.Color(c).multiplyScalar(f);
  * Anel regular de `n` lados com uma FACE virada para +z (e, no oitavado e no quadrado, também para ±x e -z): `r` é a distância
  * do centro à face, então uma janela posta em z = r encosta na parede.
  */
-const poly = (y: number, r: number, n = 8, x = 0, z = 0): V3[] => {
+export const poly = (y: number, r: number, n = 8, x = 0, z = 0): V3[] => {
   const R = r / Math.cos(Math.PI / n), out: V3[] = [];
   for (let k = 0; k < n; k++) {
     const a = ((k + 0.5) / n) * Math.PI * 2;
@@ -33,7 +33,7 @@ const rect = (y: number, hw: number, hd: number, x = 0, z = 0): V3[] => [[x + hw
 /** Aro de seção retangular (corrimão, tabuado da galeria): raio médio `r` até a face, meia espessura `t`, altura `h`. */
 const hoop = (y: number, r: number, t: number, h: number, n = 8, x = 0, z = 0) => loft([poly(y, r + t, n, x, z), poly(y + h, r + t, n, x, z), poly(y + h, r - t, n, x, z), poly(y, r - t, n, x, z), poly(y, r + t, n, x, z)], [false, false]);
 /** Telhado de duas águas: prisma de largura `w`, altura `h` e comprimento `len`, com a cumeeira ao longo de z (`alongX` = de x). */
-const prism = (w: number, h: number, len: number, y: number, x = 0, z = 0, alongX = false) => {
+export const prism = (w: number, h: number, len: number, y: number, x = 0, z = 0, alongX = false) => {
   const tri = (zz: number): V3[] => [[-w / 2, y, zz], [w / 2, y, zz], [0, y + h, zz]];
   const g = loft([tri(-len / 2), tri(len / 2)], [true, true]);
   if (alongX) g.rotateY(Math.PI / 2);
@@ -42,7 +42,7 @@ const prism = (w: number, h: number, len: number, y: number, x = 0, z = 0, along
 /** Folha plana virada para +z, com a base em y = 0 (janela, relógio): depois `onFace` a encosta numa parede. */
 const pane = (w: number, h: number) => new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0);
 /** Encosta numa parede a forma feita de frente para +z: sobe a `y`, avança `r` e gira `a` em torno do eixo (0 = +z, π/2 = +x). */
-const onFace = (g: THREE.BufferGeometry, a: number, r: number, y: number, x = 0, z = 0) => g.translate(0, y, r).rotateY(a).translate(x, 0, z);
+export const onFace = (g: THREE.BufferGeometry, a: number, r: number, y: number, x = 0, z = 0) => g.translate(0, y, r).rotateY(a).translate(x, 0, z);
 /** Leva a forma para (x, z) com o +z dela virado para o centro. */
 const facing = (g: THREE.BufferGeometry, x: number, z: number) => g.rotateY(Math.atan2(-x, -z)).translate(x, 0, z);
 
