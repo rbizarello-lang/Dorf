@@ -3,6 +3,7 @@ import type { Part } from '../lib';
 import type { TreeGeo } from '../../themes/types';
 import { loft, sweep, type V3 } from './escultura';
 import { folhosa } from './arvores-folhosas';
+import { florida } from './arvores-floridas';
 import { conifera } from './arvores-coniferas';
 import { palmeira } from './arvores-palmeiras';
 
@@ -10,8 +11,8 @@ import { palmeira } from './arvores-palmeiras';
 // A árvore de maquete é feita de um tronco de arame torcido, com raiz e galhos à vista, e de TUFOS de espuma colados nos
 // galhos: a copa nunca é um sólido só, é um cacho de massas de tamanhos diferentes, com vãos escuros entre elas. Este
 // arquivo tem as ferramentas (copa em tufos, tronco com raiz, galho, saia de conífera, fronde de palmeira) e a porta
-// de entrada `miniTree`; as espécies ficam nos arquivos de família (`arvores-folhosas.ts`, `arvores-coniferas.ts`,
-// `arvores-palmeiras.ts`), cada uma com um `case`. Espécie sem `case` devolve null e fica com o desenho de antes.
+// de entrada `miniTree`; as espécies ficam nos arquivos de família (`arvores-folhosas.ts`, `arvores-floridas.ts`,
+// `arvores-coniferas.ts`, `arvores-palmeiras.ts`), cada uma com um `case`. Espécie sem `case` devolve null e fica com o desenho de antes.
 //
 // Três níveis de detalhe da MESMA árvore (`Lod`), para o detalhe não pesar na vista de jogo:
 //   0 = de perto (a câmera chegou; é aqui que a miniatura aparece inteira), teto de 900 triângulos;
@@ -267,5 +268,5 @@ export const parts = (...p: Bits[]): Part[] => (p.flat(4) as (Part | null | fals
 
 /** A árvore de miniatura da espécie no nível pedido, ou null se a espécie ainda não tem uma (fica a de antes). */
 export function miniTree(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
-  return folhosa(geo, trunk, lod) ?? conifera(geo, trunk, lod) ?? palmeira(geo, trunk, lod);
+  return folhosa(geo, trunk, lod) ?? florida(geo, trunk, lod) ?? conifera(geo, trunk, lod) ?? palmeira(geo, trunk, lod);
 }
