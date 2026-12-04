@@ -322,3 +322,180 @@ export function meetinghouseGeometry(P: Prims, [wall, roof, det]: [string, strin
   }
   return sculpt(P, parts);
 }
+
+// ---------------------------------------------------------------- Centro da vila (o "green")
+
+export interface GreenColors {
+  /** Tábua branca, tábua vermelha, telhado de ardósia, persiana, tijolo, tronco, janela e porta. */
+  white: Col; red: Col; roof: Col; shutter: Col; brick: Col; log: Col; win: Col; door: Col;
+}
+
+/**
+ * As quatro eras do Centro da vila da Nova Inglaterra (`center: 'green'`): a clareira com a cabana de troncos e o poço de
+ * balde e vara; o povoado com o armazém de tábua vermelha e o alpendre; a praça (o "green", o pasto comum que virou praça),
+ * com a casa da câmara em estilo Greek Revival, de colunas e frontão, a cerca de estacas e os olmos; e a cidade do moinho, com
+ * o coreto oitavado no meio do gramado e a fiação de tijolo com a torre do sino ao fundo. Folhas no outono, como o tema. Medidas
+ * na escala das casas, antes do `centerScale`. `flags` = [x, y, z, altura] dos mastros, que levam a cor da casa.
+ */
+export function greenCenterParts(P: Prims, era: number, c: GreenColors): { parts: SPart[]; flags: [number, number, number, number][] } {
+  const parts: SPart[] = [];
+  const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => parts.push({ geo, color, ...extra });
+  const lit = { glow: 1 };
+  const grass = '#8a9a4a', bark = '#5a4a3c';
+  /** Olmo em vaso: o tronco que se abre em galhos e a copa larga em guarda-chuva, que fazia a sombra das ruas da região. */
+  const elm = (x: number, z: number, h = 0.17, r = 0.055, leaf: Col = '#d99a2e') => {
+    add(P.cyl(0.005, 0.008, h * 0.5, 6, x, 0, z), bark);
+    for (const a of [0.4, 2.5, 4.6]) add(P.strut([x, h * 0.42, z], [x + Math.cos(a) * r * 0.45, h * 0.66, z + Math.sin(a) * r * 0.45], 0.0032), bark);
+    add(lathe([[0, h * 0.6], [r * 0.55, h * 0.64], [r, h * 0.8], [r * 0.95, h * 0.92], [r * 0.5, h * 0.99], [0, h]], 9, x, z), leaf, { soft: 70, grad: [0.78, 1.12, h * 0.6, h] });
+  };
+  /** Bordo jovem: copa redonda vermelha, mais baixa que o olmo. */
+  const maple = (x: number, z: number, h = 0.11) => {
+    add(P.cyl(0.004, 0.006, h * 0.5, 6, x, 0, z), bark);
+    add(lathe([[0, h * 0.4], [0.03, h * 0.5], [0.036, h * 0.72], [0.022, h * 0.94], [0, h]], 8, x, z), '#c8452a', { soft: 70, grad: [0.8, 1.1, h * 0.4, h] });
+  };
+  /** Janela de guilhotina com as duas persianas, na face +z de um prédio cuja fachada está em `fz`. */
+  const sash = (x: number, y: number, fz: number, w = 0.012, h = 0.022) => {
+    add(P.box(w, h, 0.002, x, y, fz + 0.0006), c.win, lit);
+    for (const s of [-1, 1]) add(P.box(w * 0.48, h, 0.002, x + s * (w * 0.74 + 0.001), y, fz + 0.0012), c.shutter);
+  };
+  /** Cerca branca de estacas entre dois pontos do chão (o "green" cercado para o gado não entrar). */
+  const pickets = (x0: number, z0: number, x1: number, z1: number) => {
+    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(len / 0.009));
+    add(P.strut([x0, 0.012, z0], [x1, 0.012, z1], 0.0022), c.white);
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      add(P.box(0.0024, 0.017, 0.0024, x0 + (x1 - x0) * t, 0, z0 + (z1 - z0) * t), c.white);
+    }
+  };
+  if (era <= 0) {
+    // Clareira: cabana de troncos de telhado de tábua, o poço de vara (a vara pivota num forcado, com o balde na ponta),
+    // a lenha e os tocos do mato derrubado.
+    const W = 0.1, D = 0.07, H = 0.05, X = -0.03, Z = -0.05;
+    add(P.box(W + 0.006, 0.006, D + 0.006, X, 0, Z), '#8c8a82');
+    for (let i = 0; i < 6; i++) {
+      const y = 0.006 + i * 0.0074;
+      for (const s of [-1, 1]) add(P.cyl(0.0042, 0.0042, W + 0.01, 6).rotateZ(Math.PI / 2).translate(X + (W + 0.01) / 2, y + 0.004, Z + s * (D / 2 - 0.002)), c.log);
+      for (const s of [-1, 1]) add(P.cyl(0.0042, 0.0042, D + 0.01, 6).rotateX(Math.PI / 2).translate(X + s * (W / 2 - 0.002), y + 0.0077, Z - (D + 0.01) / 2), c.log);
+    }
+    add(P.box(W - 0.008, H - 0.008, D - 0.008, X, 0.006, Z), new THREE.Color(c.log as THREE.ColorRepresentation).multiplyScalar(0.8));
+    add(prism(D + 0.024, 0.034, W + 0.02, H + 0.004, X, Z, true), c.roof, { grad: [0.86, 1.08, H, H + 0.034] });
+    add(P.box(0.012, 0.014, 0.012, X + 0.03, H + 0.014, Z), '#8c8a82');
+    add(P.box(0.02, 0.032, 0.003, X, 0.006, Z + D / 2 + 0.004), c.door);
+    add(P.box(0.012, 0.012, 0.003, X + 0.028, 0.024, Z + D / 2 + 0.004), c.win, lit);
+    // Poço de vara.
+    const WX = 0.1, WZ = 0.05;
+    add(P.cyl(0.016, 0.017, 0.02, 10, WX, 0, WZ), '#8c8a82');
+    add(P.cyl(0.012, 0.012, 0.002, 10, WX, 0.0195, WZ), '#3a4a52');
+    add(P.box(0.004, 0.06, 0.004, WX + 0.034, 0, WZ), c.log);
+    add(P.strut([WX + 0.06, 0.03, WZ], [WX - 0.004, 0.085, WZ], 0.0026), c.log);
+    add(P.box(0.001, 0.05, 0.001, WX - 0.004, 0.035, WZ), DARK);
+    add(P.cyl(0.005, 0.004, 0.008, 6, WX - 0.004, 0.028, WZ), '#7a5a3a');
+    // Lenha empilhada e os tocos.
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 4 - i; j++) add(P.cyl(0.004, 0.004, 0.04, 6).rotateX(Math.PI / 2).translate(0.06 + j * 0.0082 + i * 0.004, 0.004 + i * 0.0072, -0.1 + 0.02), c.log);
+    for (const [x, z] of [[-0.14, 0.08], [0.0, 0.12], [-0.06, 0.15]] as const) add(P.cyl(0.008, 0.01, 0.01, 7, x, 0, z), '#9a7a58');
+    maple(-0.15, -0.1);
+    elm(0.16, -0.08, 0.15, 0.05);
+    return { parts, flags: [] };
+  }
+  /** Armazém de tábua vermelha com o frontão falso, o alpendre de colunas e os barris; a fachada olha para +z. */
+  const store = (x: number, z: number) => {
+    const W = 0.11, D = 0.09, H = 0.072;
+    add(P.box(W + 0.006, 0.008, D + 0.006, x, 0, z), '#8c8a82');
+    add(P.box(W, H - 0.008, D, x, 0.008, z), c.red, { grad: [0.84, 1.05, 0, H] });
+    add(prism(W + 0.012, 0.03, D + 0.012, H, x, z, true), c.roof);
+    // Frontão falso de tábua branca, com a tabuleta escura do nome.
+    add(P.box(W, 0.026, 0.004, x, H, z + D / 2 - 0.002), c.white);
+    add(P.box(W * 0.7, 0.01, 0.002, x, H + 0.008, z + D / 2 + 0.0008), DARK);
+    const fz = z + D / 2;
+    add(P.box(W + 0.01, 0.004, 0.03, x, 0.012, fz + 0.015), '#9a8a70');
+    add(P.box(W + 0.014, 0.004, 0.034, x, 0.05, fz + 0.016), c.roof);
+    for (const s of [-1, -0.33, 0.33, 1]) add(P.box(0.004, 0.038, 0.004, x + s * (W / 2 + 0.002), 0.012, fz + 0.03), c.white);
+    add(P.box(0.022, 0.036, 0.002, x, 0.012, fz + 0.0006), c.door);
+    for (const s of [-1, 1]) sash(x + s * 0.034, 0.02, fz, 0.016, 0.024);
+    for (const [bx, bz] of [[x + 0.07, fz + 0.012], [x + 0.072, fz - 0.008]] as const) add(lathe([[0.0075, 0], [0.0085, 0.01], [0.0075, 0.02], [0, 0.02]], 8, bx, bz), '#8a5a34');
+  };
+  if (era === 1) {
+    store(-0.02, -0.07);
+    // Poço de roldana com telhadinho, a barra de amarrar os cavalos e os bordos.
+    add(P.cyl(0.016, 0.017, 0.02, 10, 0.12, 0, 0.06), '#8c8a82');
+    for (const s of [-1, 1]) add(P.box(0.004, 0.05, 0.004, 0.12 + s * 0.016, 0.02, 0.06), c.log);
+    add(prism(0.044, 0.016, 0.03, 0.068, 0.12, 0.06, true), c.roof);
+    for (const s of [-1, 1]) add(P.box(0.004, 0.02, 0.004, -0.02 + s * 0.04, 0, 0.07), c.log);
+    add(P.box(0.084, 0.004, 0.004, -0.02, 0.018, 0.07), c.log);
+    maple(-0.15, 0.06);
+    maple(0.15, -0.08);
+    elm(-0.1, 0.15, 0.15, 0.05);
+    return { parts, flags: [[0.1, 0, -0.04, 0.2]] };
+  }
+  /** O gramado da praça, com a cerca de estacas nos quatro lados (aberta no meio de cada lado). */
+  const green = (x: number, z: number, w: number, d: number) => {
+    add(P.box(w, 0.003, d, x, 0, z), grass);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      pickets(x + sx * w / 2, z + sz * d / 2, x + sx * 0.012, z + sz * d / 2);
+      pickets(x + sx * w / 2, z + sz * d / 2, x + sx * w / 2, z + sz * 0.012);
+    }
+  };
+  /** Casa da câmara: Greek Revival de tábua branca, com o pórtico de quatro colunas, o frontão triangular e o lanternim. */
+  const townHall = (x: number, z: number) => {
+    const W = 0.1, D = 0.12, H = 0.09;
+    add(P.box(W + 0.01, 0.01, D + 0.03, x, 0, z + 0.01), '#a9a59a');
+    add(P.box(W, H - 0.01, D, x, 0.01, z), c.white, { grad: [0.88, 1.04, 0, H] });
+    add(prism(W + 0.012, 0.04, D + 0.03, H, x, z + 0.012), c.roof, { grad: [0.88, 1.06, H, H + 0.04] });
+    const fz = z + D / 2;
+    // Frontão: o triângulo de tábua sobre as colunas, com a janela em leque.
+    add(prism(W + 0.004, 0.038, 0.006, H, x, fz + 0.024), c.white);
+    add(new THREE.CircleGeometry(0.008, 8, 0, Math.PI).translate(x, H + 0.008, fz + 0.0275), c.win, lit);
+    add(P.box(W + 0.008, 0.008, 0.032, x, H - 0.008, fz + 0.012), c.white);
+    for (let i = 0; i < 4; i++) add(P.cyl(0.0045, 0.0052, H - 0.018, 8, x - 0.036 + i * 0.024, 0.01, fz + 0.022), c.white);
+    add(P.box(0.022, 0.044, 0.002, x, 0.01, fz + 0.0006), c.door);
+    add(new THREE.CircleGeometry(0.011, 8, 0, Math.PI).translate(x, 0.054, fz + 0.0016), c.win, lit);
+    for (const s of [-1, 1]) {
+      for (const y of [0.02, 0.058]) for (const zz of [-0.03, 0.015]) {
+        add(P.box(0.002, 0.022, 0.012, x + s * (W / 2 + 0.0006), y, z + zz), c.win, lit);
+        for (const t of [-1, 1]) add(P.box(0.002, 0.022, 0.0058, x + s * (W / 2 + 0.0012), y, z + zz + t * 0.0099), c.shutter);
+      }
+    }
+    // Lanternim branco com a cúpula e o cata-vento.
+    const ly = H + 0.026;
+    add(P.box(0.03, 0.03, 0.03, x, ly, z - 0.02), c.white);
+    for (let k = 0; k < 4; k++) add(onFace(P.box(0.012, 0.018, 0.002), (k * Math.PI) / 2, 0.0156, ly + 0.006, x, z - 0.02), DARK);
+    add(lathe([[0.019, ly + 0.03], [0.016, ly + 0.04], [0.008, ly + 0.05], [0, ly + 0.054]], 8, x, z - 0.02), c.roof, { soft: 60 });
+    add(P.box(0.0016, 0.02, 0.0016, x, ly + 0.054, z - 0.02), DARK);
+    add(P.box(0.014, 0.003, 0.0012, x + 0.002, ly + 0.068, z - 0.02), '#c9a24a');
+  };
+  if (era === 2) {
+    townHall(0, -0.09);
+    green(0, 0.09, 0.2, 0.12);
+    elm(-0.16, -0.02);
+    elm(0.16, -0.06, 0.16, 0.05);
+    elm(-0.06, 0.09, 0.14, 0.045);
+    return { parts, flags: [[0.06, 0, 0.09, 0.2]] };
+  }
+  // Cidade do moinho: a casa da câmara, o coreto no gramado e a fiação de tijolo ao fundo, com a torre do sino.
+  townHall(-0.07, -0.07);
+  green(0.0, 0.1, 0.26, 0.12);
+  // Coreto oitavado: o soco de pedra, oito colunas brancas, o guarda-corpo e o telhado em pirâmide com o pináculo.
+  const BX = 0.03, BZ = 0.1, BR = 0.03;
+  add(P.cyl(BR + 0.004, BR + 0.004, 0.012, 8, BX, 0, BZ), '#a9a59a');
+  for (let k = 0; k < 8; k++) {
+    const a = ((k + 0.5) / 8) * Math.PI * 2;
+    add(P.box(0.003, 0.04, 0.003, BX + Math.cos(a) * BR, 0.012, BZ + Math.sin(a) * BR), c.white);
+  }
+  add(P.cyl(BR + 0.0016, BR + 0.0016, 0.008, 8, BX, 0.014, BZ), c.white);
+  add(P.cyl(BR - 0.002, BR - 0.002, 0.009, 8, BX, 0.0135, BZ), DARK);
+  add(P.cone(BR + 0.012, 0.03, 8, BX, 0.052, BZ), c.roof, { grad: [0.86, 1.08, 0.052, 0.082] });
+  add(P.box(0.0016, 0.016, 0.0016, BX, 0.08, BZ), DARK);
+  // Fiação de tijolo: três andares de janelas em fileira e a torre do sino com a cúpula branca.
+  const MX = 0.1, MZ = -0.11, MW = 0.12, MD = 0.06, MH = 0.11;
+  add(P.box(MW, MH, MD, MX, 0, MZ), c.brick, { grad: [0.84, 1.04, 0, MH] });
+  add(prism(MD + 0.01, 0.02, MW + 0.01, MH, MX, MZ, true), c.roof);
+  for (let f = 0; f < 3; f++) for (let i = 0; i < 5; i++) add(P.box(0.012, 0.018, 0.002, MX - MW / 2 + 0.014 + i * 0.023, 0.014 + f * 0.032, MZ + MD / 2 + 0.0006), c.win, lit);
+  const TX = MX - MW / 2 + 0.012;
+  add(P.box(0.026, MH + 0.04, 0.026, TX, 0, MZ + MD / 2 + 0.006), c.brick);
+  add(P.box(0.02, 0.024, 0.02, TX, MH + 0.04, MZ + MD / 2 + 0.006), c.white);
+  for (let k = 0; k < 4; k++) add(onFace(P.box(0.01, 0.016, 0.002), (k * Math.PI) / 2, 0.0106, MH + 0.044, TX, MZ + MD / 2 + 0.006), DARK);
+  add(lathe([[0.013, MH + 0.064], [0.011, MH + 0.072], [0.005, MH + 0.08], [0, MH + 0.084]], 8, TX, MZ + MD / 2 + 0.006), c.roof, { soft: 60 });
+  elm(-0.18, 0.06);
+  elm(0.17, 0.05, 0.16, 0.05);
+  return { parts, flags: [[0.0, 0, 0.0, 0.2], [-0.15, 0, -0.1, 0.2]] };
+}

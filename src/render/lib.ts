@@ -2650,6 +2650,12 @@ function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
     const c = prov.pracaCenterParts(PRIMS, era, { wall: k.walls[0], roof: k.roofs[0], stone: lw, shutter: k.trim ?? '#5f7f6a', iron: '#2e2a28', win, door: k.door ?? DOOR });
     return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
   }
+  if (theme.center === 'green') {
+    // Nova Inglaterra: da cabana de troncos à cidade do moinho (kits/novainglaterra.ts), com as bandeiras da casa.
+    const [k, k2] = theme.houses;
+    const c = ni.greenCenterParts(PRIMS, era, { white: k.walls[0], red: (k2 ?? k).walls[0], roof: k.roofs[0], shutter: k.trim ?? '#2f4a3a', brick: '#9a4a34', log: '#6e5a44', win, door: k.door ?? DOOR });
+    return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
+  }
   if (theme.center === 'alpe') {
     // Alpes: do alpe de verão ao grande hotel (kits/alpes.ts), com as bandeiras da casa.
     const k = theme.houses[0];
@@ -3179,7 +3185,7 @@ export class Lib {
       this.softKeys.add(key);
       this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
     }
-    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'praca') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
+    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'praca' || theme.center === 'green') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
     if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));

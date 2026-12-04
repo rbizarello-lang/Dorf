@@ -159,7 +159,9 @@ export const novainglaterra: Theme = {
   // Maravilha: o Celeiro Redondo de Pedra dos Shakers (Hancock, 1826).
   wonder: { name: 'Celeiro Redondo dos Shakers', core: 'roundbarn', colors: ['#aaa496', '#5a5048', '#ede8dc'] },
   eras: ['Clareira', 'Povoado', 'Vila da praça', 'Cidade do moinho'],
-  center: 'spire',
+  // Centro da vila: da clareira de troncos ao "green" da cidade do moinho, o dobro das casas.
+  center: 'green',
+  centerScale: 2,
   // As casas de tábuas não começam como taipa e palha: a vila cresce em número, não muda de material.
   eraHouses: false,
   eggs: [
