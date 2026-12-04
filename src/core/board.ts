@@ -18,6 +18,11 @@ export interface Rules {
   /** Bônus ao cercar uma peça com 6 vizinhos, todos encaixados. */
   closedBonus: number;
   closedTiles: number;
+  /**
+   * Teto de peças que os cercos devolvem por partida, com a carta Mestres de obras (0 = sem teto). O cerco segue pagando os pontos.
+   * Sem ele, num tabuleiro compacto o guloso cerca uma peça a cada duas jogadas e, com a carta (2 peças por cerco), a pilha não acabava.
+   */
+  closedCap: number;
   questChance: number;
   maxQuests: number;
   /** Pontos por borda de interação (bordas diferentes que "conversam"). */
@@ -119,6 +124,7 @@ export const DEFAULT_RULES: Rules = {
   perfectBonus: 20,
   closedBonus: 30,
   closedTiles: 1,
+  closedCap: 60,
   questChance: 0.32,
   maxQuests: 4,
   synergyPoints: 5,
@@ -292,6 +298,8 @@ export interface PlaceResult {
   water?: { points: number; flowing: number; seas: number; spring: boolean; hidden: boolean };
   perfect: boolean;
   closed: Placed[];
+  /** Peças que cada cerco de `closed` devolveu (0 depois do teto `Rules.closedCap`; já contadas em `tilesGained`). */
+  closedBack: number[];
   synergies: SynHit[];
   tilesGained: number;
   questsDone: Quest[];
@@ -355,6 +363,8 @@ export class Board {
   /** Terra contínua: maiores marcas das manchas (crescimento e fechamento; o replay as reconstrói) e peças já devolvidas por manchas fechadas. */
   terraBest: PatchField = { patch: 0, closed: 0, closedN: 0, backN: 0 };
   terraBack = 0;
+  /** Peças já devolvidas pelos cercos (o teto é `Rules.closedCap`). */
+  closedBack = 0;
   /** Terra contínua: manchas mantidas peça a peça (união-busca incremental); a prévia herda a do tabuleiro. */
   patches?: PatchCache;
   // Union-find sobre (peça, setor): refeito a cada jogada, O(n).
@@ -559,6 +569,7 @@ export class Board {
     }
     b.terraBest = { ...this.terraBest };
     b.terraBack = this.terraBack;
+    b.closedBack = this.closedBack;
     b.score = this.score;
     b.perfects = this.perfects;
     b.questPerfects = this.questPerfects;
@@ -742,6 +753,7 @@ export class Board {
 
     // Peças que acabaram de ficar cercadas por 6 vizinhos encaixados.
     const closed: Placed[] = [];
+    const closedBack: number[] = [];
     let tilesGained = seaTilesGain;
     // As construções produzem: cada vez que a produção cruza um múltiplo de N, 1 peça entra na pilha.
     const produced = R.synergyTilesEvery > 0 ? Math.floor(this.production / R.synergyTilesEvery) - Math.floor(madeBefore / R.synergyTilesEvery) : 0;
@@ -799,7 +811,11 @@ export class Board {
       t.closed = true;
       closed.push(t);
       points += R.closedBonus;
-      tilesGained += R.closedTiles + (this.blessed('builders') ? BLESSING.closed : 0);
+      let back = R.closedTiles + (this.blessed('builders') ? BLESSING.closed : 0);
+      if (R.closedCap > 0) back = Math.min(back, Math.max(0, R.closedCap - this.closedBack));
+      this.closedBack += back;
+      closedBack.push(back);
+      tilesGained += back;
     }
 
     this.extendGroups(placed);
@@ -902,7 +918,7 @@ export class Board {
       eraUp = this.era;
       this.markPending = this.era;
     }
-    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, synergies: c.synergies, tilesGained, questsDone, questsFailed, newQuest, site, eraUp, wonder, special, influence: c.influence, produced, routes, deliveries };
+    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, closedBack, synergies: c.synergies, tilesGained, questsDone, questsFailed, newQuest, site, eraUp, wonder, special, influence: c.influence, produced, routes, deliveries };
   }
 
   blessed(id: BlessingId) {
