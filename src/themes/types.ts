@@ -949,10 +949,12 @@ export interface Theme {
    * Maravilha da última era: nome, forma, cores [principal, telhado, detalhe] e andares (pagode). `span` faz dela uma maravilha de
    * paisagem: a regra é a mesma (o canteiro é uma peça e a obra cresce uma etapa por jogada), mas o desenho sai do canteiro e passa
    * pelas peças vizinhas mais velhas, escolhidas pelo terreno (`core/wonderSpan.ts`). `'viaduto'`: o viaduto atravessa o vale até a
-   * rocha da ponta, onde a via entra num túnel, com a estação no canteiro e o trem indo e vindo (Alpes). Sem o campo, o kit `core` no
-   * canteiro, como sempre (`?maravilha=base` o devolve).
+   * rocha da ponta, onde a via entra num túnel, com a estação no canteiro e o trem indo e vindo (Alpes). `'muralha'`: o kit `core`
+   * fica no canteiro e, ao lado dele, nasce uma segunda obra em outro ponto do mapa, a muralha com a passagem fortificada num vale e
+   * os braços pelos altos das peças mais velhas, que continua crescendo pelas peças postas depois junto das pontas (Oriente; cores
+   * em `spanColors`: [tijolo, telha, laca]). Sem o campo, o kit `core` no canteiro, como sempre (`?maravilha=base` o devolve).
    */
-  wonder?: { name: string; core: WonderCore; colors: [string, string, string]; stories?: number; span?: 'viaduto' };
+  wonder?: { name: string; core: WonderCore; colors: [string, string, string]; stories?: number; span?: 'viaduto' | 'muralha'; spanColors?: [string, string, string] };
   /** Escala da música (semitons a partir da tônica, em ordem) e timbre da melodia; a fanfarra de era também usa. */
   music?: { scale: number[]; timbre: MusicTimbre };
   /** Aldeões: cor da pele, chapéu e cor do chapéu (padrão: sem chapéu). A camisa usa as cores dos telhados. */
