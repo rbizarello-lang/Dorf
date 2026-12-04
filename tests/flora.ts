@@ -70,6 +70,11 @@ for (const theme of THEMES) {
     }
   }
   for (const f of theme.forest) for (const c of f.colors) ok(/^#[0-9a-f]{6}$/i.test(c), `${theme.id}: cor de copa inválida "${c}"`);
+  // As árvores que sobem a encosta (`relief.slopeTrees`) são da mata do tema, e as de antes (`floraBefore.relief`) da mata de
+  // antes: uma espécie fora da lista da mata é ignorada em silêncio, e a encosta ficaria com a mata inteira ou com uma espécie só.
+  const forestNow = new Set(theme.forest.map((f) => f.geo)), forestWas = new Set((theme.floraBefore?.forest ?? theme.forest).map((f) => f.geo));
+  for (const g of theme.relief?.slopeTrees ?? []) ok(forestNow.has(g), `${theme.id}: a árvore de encosta "${g}" não está na mata do tema`);
+  for (const g of (theme.floraBefore?.relief ?? theme.relief)?.slopeTrees ?? []) ok(forestWas.has(g), `${theme.id}: a árvore de encosta de antes "${g}" não está na mata de antes`);
 }
 
 // (1b) As formas de `kits/flora.ts` que ainda não estão na mata de nenhum tema (as dos temas que vão entrar) montam e cabem no

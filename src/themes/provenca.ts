@@ -55,7 +55,7 @@ export const provenca: Theme = {
       { geo: 'cypress', weight: 0.28, colors: ['#2f4a32', '#38553a', '#2a4430'] },
       { geo: 'umbrella', weight: 0.22, colors: ['#4f6a3e', '#5a7444'] },
     ],
-    relief: { amp: 0.55, style: 'serra', levels: 1, rock: '#ddd3bd', slopeTrees: ['cypress', 'aleppo'] },
+    relief: { amp: 0.55, style: 'serra', levels: 1, rock: '#ddd3bd', slopeTrees: ['cypress', 'olive'] },
   },
   trunk: '#5e4a36',
   treesPerSector: [6, 9],
@@ -152,7 +152,7 @@ export const provenca: Theme = {
   atmos: { haze: 0.9, hazeColor: '#d8e2e8', wind: 1.2, filter: [1.0, 0.995, 1.02] },
   season: 1,
   // Os Alpilles: serras baixas de calcário claro, com ciprestes e oliveiras subindo a encosta.
-  relief: { amp: 0.55, style: 'serra', levels: 1, rock: '#ddd3bd', slopeTrees: ['cypress', 'olive'] },
+  relief: { amp: 0.55, style: 'serra', levels: 1, rock: '#ddd3bd', slopeTrees: ['cypress', 'aleppo'] },
   // Flamingos da Camargue indo e vindo do delta do Ródano, rosa com as rêmiges pretas.
   migration: { kit: 'flamingo', colors: ['#f4b8bc', '#1c1a18', '#e0606e'], n: [7, 11] },
   synergy: { lumber: 'Oficina do tanoeiro', mill: 'Moinho de óleo', pasture: 'Aprisco de pedra', apiary: 'Colmeias da lavanda' },

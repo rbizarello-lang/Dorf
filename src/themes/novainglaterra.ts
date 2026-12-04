@@ -54,7 +54,7 @@ export const novainglaterra: Theme = {
       { geo: 'birch', weight: 0.15, colors: ['#e0b02b', '#e8c040'] },
       { geo: 'conifer', weight: 0.2, colors: ['#2f4a3a', '#38553f'] },
     ],
-    relief: { amp: 0.5, style: 'serra', tall: 0.9, rock: '#8c8a82', slopeTrees: ['whitepine', 'sugarmaple'] },
+    relief: { amp: 0.5, style: 'serra', tall: 0.9, rock: '#8c8a82', slopeTrees: ['conifer', 'round'] },
   },
   trunk: '#584936',
   treesPerSector: [6, 9],
@@ -162,7 +162,7 @@ export const novainglaterra: Theme = {
   grade: { shadow: '#5a6a8a', light: '#f8d8a0', saturation: 1.05 },
   atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
   season: 2,
-  relief: { amp: 0.5, style: 'serra', tall: 0.9, rock: '#8c8a82', slopeTrees: ['conifer', 'round'] },
+  relief: { amp: 0.5, style: 'serra', tall: 0.9, rock: '#8c8a82', slopeTrees: ['whitepine', 'sugarmaple'] },
   // Gansos-do-canadá em V descendo para o sul: a cena do outono na Nova Inglaterra.
   migration: { kit: 'ganso', colors: ['#8a7a66', '#1e1c1a', '#f2efe8'], n: [9, 13], every: 45 },
   synergy: { lumber: 'Serraria do riacho', mill: 'Moinho de cidra', pasture: 'Pasto murado', apiary: 'Colmeias do pomar' },
