@@ -326,6 +326,8 @@ function lean(list: Part[]): Part[] {
     }
     const p0 = g[0].p, tinted = (p0.tint ?? 0) >= 1 && p0.color === '#fff';
     seeds.forEach((_, n) => {
+      // Dois tufos no mesmo ponto deixam uma semente sem ninguém: massa nenhuma, em vez de uma de tamanho infinito.
+      if (lo[n][0] > hi[n][0]) return;
       const c: V3 = [(lo[n][0] + hi[n][0]) / 2, (lo[n][1] + hi[n][1]) / 2, (lo[n][2] + hi[n][2]) / 2];
       const s: V3 = [(hi[n][0] - lo[n][0]) / 2, (hi[n][1] - lo[n][1]) / 2, (hi[n][2] - lo[n][2]) / 2];
       out.push(tuft(1, c, 5 + n * 7, 2, { s, lobes: 0.1, flat: 0, ...(tinted ? {} : { color: p0.color, tint: p0.tint }) }));

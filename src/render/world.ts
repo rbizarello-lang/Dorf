@@ -3097,6 +3097,7 @@ export class World {
   private midOn = false;
   private closeAt = new THREE.Vector2(1e9, 1e9);
   private ringEye = new THREE.Vector3(1e9, 1e9, 1e9);
+  private ringAspect = 0;
   private closeClock = 0;
   private ringSync = 0;
   /** Uma peça assentou ou foi refeita: as árvores dela podem ter entrado num anel. */
@@ -3171,7 +3172,9 @@ export class World {
       return;
     }
     const cam = this.camera, tx = this.rig.target.x, tz = this.rig.target.z;
-    const moved = !this.ringOn || mid !== this.midOn || close !== this.closeOn || Math.hypot(tx - this.closeAt.x, tz - this.closeAt.y) > CLOSE_STEP || cam.position.distanceTo(this.ringEye) > CLOSE_STEP;
+    const moved = !this.ringOn || mid !== this.midOn || close !== this.closeOn || Math.hypot(tx - this.closeAt.x, tz - this.closeAt.y) > CLOSE_STEP || cam.position.distanceTo(this.ringEye) > CLOSE_STEP
+      // A janela que muda de forma muda o que cabe na tela, com a câmera parada.
+      || cam.aspect !== this.ringAspect;
     if (!moved && !this.closeDirty) return;
     // Câmera andando: no máximo uma rodada a cada `CLOSE_EVERY` quadros (em quadros, não em tempo: o `?timescale=` encolhe o
     // `dt` que chega aqui). A peça que assentou ou foi refeita não espera: as árvores dela apareceriam um instante na forma de longe.
@@ -3182,6 +3185,7 @@ export class World {
     this.closeOn = close;
     this.closeAt.set(tx, tz);
     this.ringEye.copy(cam.position);
+    this.ringAspect = cam.aspect;
     cam.updateMatrixWorld();
     const e = tmpVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements;
     const sync = ++this.ringSync;
