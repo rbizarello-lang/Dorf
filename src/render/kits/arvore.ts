@@ -27,7 +27,6 @@ import { palmeira } from './arvores-palmeiras';
 
 export type Lod = 0 | 1 | 2;
 export type Col = THREE.ColorRepresentation;
-export type Grad = [number, number, number, number];
 export type { V3 };
 
 // ---------------------------------------------------------------- ruído
@@ -38,7 +37,7 @@ const hash3 = (x: number, y: number, z: number, s: number) => {
 };
 
 /** Ruído de valor suave (0 a 1) em 3D: a mesma posição dá sempre o mesmo valor, então a malha não abre fresta. */
-export function noise3(x: number, y: number, z: number, seed: number) {
+function noise3(x: number, y: number, z: number, seed: number) {
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
   const fx = x - xi, fy = y - yi, fz = z - zi;
   const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), sz = fz * fz * (3 - 2 * fz);

@@ -35,7 +35,7 @@ export type TreeGeo =
   | FloraGeo; // árvores-assinatura do estudo da vegetação, cada uma comentada em render/kits/flora.ts
 
 /** A cara de uma estação num tema (`Theme.seasonLook`). */
-export interface SeasonLook {
+interface SeasonLook {
   /** Nome da estação no tema ("Seca" no lugar de "Inverno"). */
   name?: string;
   /** Neve (0 a 1). */

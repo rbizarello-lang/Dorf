@@ -19,6 +19,9 @@ function stick(a: V3, b: V3, r0: number, r1: number, color: Col, lod: Lod, o: { 
   return { geo: tube(pts, r0, r1, lod === 0 ? 4 : 3, [false, false]), color, tint: o.tint, grad: o.shade, round: lod === 0 };
 }
 
+/** Como o `bough`, mas existe também no nível 2 (haste reta de 3 lados): sem ele as massas ficam soltas no ar de longe. */
+const arm = (a: V3, b: V3, r0: number, r1: number, color: Col, lod: Lod, sag = 0.012): Part => (lod === 2 ? stick(a, b, r0, r1, color, lod) : bough(a, b, r0, r1, color, lod, sag)!);
+
 export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
   switch (geo) {
     case 'blossom': {
@@ -29,8 +32,8 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       return parts(
         bole([[0, 0, 0], [0.002, 0.014, 0], [0.014, 0.055, 0.004], fork], 0.026, 0.018, trunk, lod, { flare: 0.9 }),
         roots(2, 0.018, 0.06, trunk, lod, 7),
-        arms.map(([at, r, k]) => [bough(fork, [at[0] * 0.78, at[1] - 0.034, at[2] * 0.78], 0.015, 0.008, trunk, lod, 0.016), crown(r, at, 400 + k, lod, { s: [1.18, 0.74, 1.12], sprigs: 2, sprig: 0.5, lobes: 0.34 })]).flat(),
-        bough(fork, [-0.012, 0.27, -0.02], 0.012, 0.007, trunk, lod),
+        arms.map(([at, r, k]) => [arm(fork, [at[0] * 0.78, at[1] - 0.034, at[2] * 0.78], 0.015, 0.008, trunk, lod, 0.016), crown(r, at, 400 + k, lod, { s: [1.18, 0.74, 1.12], sprigs: 2, sprig: 0.5, lobes: 0.34 })]).flat(),
+        arm(fork, [-0.012, 0.27, -0.02], 0.012, 0.007, trunk, lod),
         crown(0.05, [-0.014, 0.322, -0.018], 410, lod, { s: [1.15, 0.78, 1.1], light: [0.9, 1.16], sprigs: 1, sprig: 0.55 }),
         // Cachos baixos, pendurados nos braços: soltam a silhueta e deixam o galho à vista acima deles.
         tuft(0.034, [-0.118, 0.158, 0.05], 420, lod, { small: true, s: [1.2, 0.8, 1.1] }),
@@ -46,9 +49,9 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
         bole([[0, 0, 0], [0.002, 0.014, 0], [0.016, 0.034, 0.008], [-0.012, 0.068, 0.002], fork], 0.036, 0.026, bark, lod, { flare: 0.9, bark: 0.24, light: [0.7, 1.05] }),
         lod === 0 && { geo: new THREE.IcosahedronGeometry(0.03, 0).scale(1.1, 0.8, 1).translate(0.018, 0.052, 0.012), color: bark, round: true },
         roots(3, 0.022, 0.08, bark, lod, 9),
-        bough(fork, [-0.038, 0.136, 0.012], 0.019, 0.013, bark, lod, 0.01), bough([-0.038, 0.136, 0.012], l, 0.013, 0.009, bark, lod, 0.01),
-        bough(fork, [0.042, 0.152, -0.01], 0.019, 0.013, bark, lod, 0.01), bough([0.042, 0.152, -0.01], r, 0.013, 0.009, bark, lod, 0.01),
-        lod < 2 && bough(fork, [0.002, 0.2, 0.03], 0.01, 0.006, bark, lod),
+        arm(fork, [-0.038, 0.136, 0.012], 0.019, 0.013, bark, lod, 0.01), arm([-0.038, 0.136, 0.012], l, 0.013, 0.009, bark, lod, 0.01),
+        arm(fork, [0.042, 0.152, -0.01], 0.019, 0.013, bark, lod, 0.01), arm([0.042, 0.152, -0.01], r, 0.013, 0.009, bark, lod, 0.01),
+        lod < 2 && arm(fork, [0.002, 0.2, 0.03], 0.01, 0.006, bark, lod),
         crown(0.07, [-0.09, 0.2, 0.022], 430, lod, { s: [1.2, 0.74, 1.1], flat: 0.45, light: [0.74, 1.12], sprigs: 2, sprig: 0.5 }),
         crown(0.066, [0.098, 0.236, -0.026], 431, lod, { s: [1.15, 0.78, 1.1], flat: 0.45, light: [0.76, 1.12], sprigs: 2, sprig: 0.5 }),
         tuft(0.04, [0.004, 0.268, 0.032], 432, lod, { s: [1.15, 0.8, 1.1], light: [0.86, 1.14], small: true }),
@@ -62,7 +65,8 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       const out: Part[] = parts(bole([[0, 0, 0], [0.01, 0.07, 0.003], fork], 0.024, 0.016, bark, lod, { flare: 0.8, bark: 0.2 }));
       tips.forEach(([t, mid], i) => {
         const r = i === 4 ? 0.054 : 0.062 - (i % 2) * 0.006;
-        out.push(stick(fork, mid, 0.011, 0.008, bark, lod));
+        if (lod === 2) out.push(stick(fork, [t[0] * 0.9, t[1] - 0.028, t[2] * 0.9], 0.009, 0.005, bark, lod));
+        else out.push(stick(fork, mid, 0.011, 0.008, bark, lod));
         if (lod < 2) out.push(stick(mid, [t[0] * 0.9, t[1] - 0.028, t[2] * 0.9], 0.008, 0.005, bark, lod));
         if (lod < 2 || i % 2 === 0) out.push(...crown(r, t, 70 + i, lod, { s: [1.2, 0.7, 1.2], sprigs: 1, sprig: 0.5, lobes: 0.3 }));
         else out.push(tuft(r, t, 70 + i, lod, { s: [1.2, 0.7, 1.2] }));
@@ -77,7 +81,8 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + 0.9, out0 = 0.075 + (i % 2) * 0.02, tip: V3 = [Math.cos(a) * out0, 0.17 + (i % 3) * 0.022, Math.sin(a) * out0];
         const mid: V3 = [Math.cos(a) * out0 * 0.5, 0.115 + (i % 3) * 0.01, Math.sin(a) * out0 * 0.5];
-        if (lod < 2) out.push(stick(fork, mid, 0.01, 0.007, bark, lod), stick(mid, tip, 0.007, 0.004, bark, lod));
+        if (lod === 2) out.push(stick(fork, tip, 0.008, 0.004, bark, lod));
+        else out.push(stick(fork, mid, 0.01, 0.007, bark, lod), stick(mid, tip, 0.007, 0.004, bark, lod));
         out.push(tuft(0.046, [tip[0], tip[1] + 0.012, tip[2]], 180 + i, lod, { small: true, s: [1.15, 0.85, 1.15], light: [0.86, 1.14] }));
         // Bolinhas a mais ao longo do ramo (só de perto e na vista de jogo; de longe ficam as da ponta).
         if (lod < 2 && i < 4) out.push(tuft(0.03, [mid[0] * 1.15 + Math.cos(a + 0.5) * 0.02, mid[1] + 0.045, mid[2] * 1.15 + Math.sin(a + 0.5) * 0.02], 190 + i, lod, { small: true, light: [0.9, 1.14] }));
@@ -91,7 +96,7 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       const fork: V3 = [-0.008, 0.075, 0.004];
       const trays: [V3, number, number][] = [[[-0.07, 0.15, 0.024], 0.095, 21], [[0.065, 0.185, -0.03], 0.092, 22], [[-0.01, 0.238, 0.01], 0.075, 23]];
       const out: Part[] = parts(bole([[0, 0, 0], [-0.004, 0.04, 0.002], fork], 0.022, 0.015, trunk, lod, { flare: 0.7 }), roots(2, 0.02, 0.05, trunk, lod, 4));
-      out.push(...parts(bough(fork, [-0.07, 0.13, 0.02], 0.012, 0.007, trunk, lod), bough(fork, [0.06, 0.155, -0.024], 0.012, 0.007, trunk, lod), bough(fork, [-0.012, 0.2, 0.006], 0.01, 0.006, trunk, lod, 0.01)));
+      out.push(...parts(arm(fork, [-0.07, 0.13, 0.02], 0.012, 0.007, trunk, lod), arm(fork, [0.06, 0.155, -0.024], 0.012, 0.007, trunk, lod), arm(fork, [-0.012, 0.2, 0.006], 0.01, 0.006, trunk, lod, 0.01)));
       for (const [at, r, k] of trays) {
         out.push(tuft(r, at, k, lod, { s: [1.3, 0.26, 1.15], flat: 0.6, lobes: 0.2, light: [0.74, 1.1] }));
         if (lod < 2) out.push(tuft(r * 0.52, [at[0] + r * 0.28, at[1] + 0.022, at[2] - r * 0.18], k + 40, lod, { small: true, s: [1.3, 0.34, 1.15], flat: 0.5, light: [0.86, 1.16] }));
@@ -105,7 +110,7 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       return parts(
         bole([[0, 0, 0], [0.006, 0.07, 0.002], fork], 0.026, 0.018, trunk, lod, { flare: 0.8 }),
         roots(3, 0.024, 0.06, trunk, lod, 6),
-        bough(fork, [-0.05, 0.19, 0.016], 0.012, 0.007, trunk, lod), bough(fork, [0.048, 0.2, -0.016], 0.012, 0.007, trunk, lod),
+        arm(fork, [-0.05, 0.19, 0.016], 0.012, 0.007, trunk, lod), arm(fork, [0.048, 0.2, -0.016], 0.012, 0.007, trunk, lod),
         crown(0.105, [0, 0.245, 0], 161, lod, { s: [1, 1.14, 1], sprigs: 4, sprig: 0.42, up: 0.1 }),
         crown(0.082, [0.006, 0.318, 0.004], 162, lod, { s: [1.1, 0.95, 1.1], color: '#d8452c', tint: 0.3, sprigs: 3, sprig: 0.45, light: [0.84, 1.14] }),
         tuft(0.05, [-0.07, 0.29, 0.03], 163, lod, { small: true, s: [1.1, 0.8, 1.1], color: '#e2702c', tint: 0.3 }),
@@ -119,9 +124,9 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
         bole([[0, 0, 0], [0.002, 0.014, 0], [0.014, 0.035, 0.004], k1, [0.01, 0.105, -0.004], k2], 0.032, 0.02, bark, lod, { flare: 0.8, bark: 0.3, light: [0.7, 1.05] }),
         roots(3, 0.02, 0.07, bark, lod, 8),
         lod === 0 && { geo: new THREE.IcosahedronGeometry(0.02, 0).scale(1.1, 0.8, 1).translate(0.044, 0.07, 0.01), color: bark, round: true },
-        bough(k2, [-0.05, 0.168, 0.01], 0.014, 0.01, bark, lod, 0.012), bough([-0.05, 0.168, 0.01], [-0.093, 0.19, 0.026], 0.01, 0.006, bark, lod, 0.01),
-        bough(k2, [0.034, 0.18, -0.02], 0.014, 0.01, bark, lod, 0.012), bough([0.034, 0.18, -0.02], [0.07, 0.206, -0.034], 0.01, 0.006, bark, lod, 0.01),
-        bough(k2, [-0.008, 0.2, 0.014], 0.011, 0.007, bark, lod, 0.01), bough([-0.008, 0.2, 0.014], [-0.006, 0.245, 0.034], 0.008, 0.005, bark, lod),
+        arm(k2, [-0.05, 0.168, 0.01], 0.014, 0.01, bark, lod, 0.012), arm([-0.05, 0.168, 0.01], [-0.093, 0.19, 0.026], 0.01, 0.006, bark, lod, 0.01),
+        arm(k2, [0.034, 0.18, -0.02], 0.014, 0.01, bark, lod, 0.012), arm([0.034, 0.18, -0.02], [0.07, 0.206, -0.034], 0.01, 0.006, bark, lod, 0.01),
+        arm(k2, [-0.008, 0.2, 0.014], 0.011, 0.007, bark, lod, 0.01), arm([-0.008, 0.2, 0.014], [-0.006, 0.245, 0.034], 0.008, 0.005, bark, lod),
         tuft(0.06, [-0.098, 0.208, 0.026], 31, lod, { s: [1.25, 0.55, 1.1], flat: 0.5, lobes: 0.3, light: [0.76, 1.1] }),
         tuft(0.064, [0.072, 0.226, -0.034], 32, lod, { s: [1.2, 0.55, 1.15], flat: 0.5, lobes: 0.3, light: [0.76, 1.1] }),
         tuft(0.05, [-0.006, 0.266, 0.034], 33, lod, { s: [1.15, 0.6, 1.1], flat: 0.5, lobes: 0.3, light: [0.8, 1.12] }),
