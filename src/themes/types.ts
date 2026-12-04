@@ -325,6 +325,8 @@ interface ThemeDetails {
 }
 /** Bandos de pássaros do céu (`Theme.skyBirds`). */
 type SkyBirdKit = 'arara';
+/** Ave de arribação do bando em V (`Theme.migration`, `kits/aves.ts`). */
+export type MigrantKit = 'ganso' | 'cegonha' | 'flamingo';
 
 /** Onde uma espécie de `Theme.fauna` aparece: no prado, na mata, no campo de cultivo, na beira do rio ou dentro da água. */
 type FaunaWhere = 'prado' | 'floresta' | 'campo' | 'margem' | 'agua';
@@ -564,6 +566,13 @@ export interface Theme {
    */
   balloons?: { colors: string[]; n?: [number, number] };
   /**
+   * Aves de arribação: de tempos em tempos (`every` segundos, padrão 50, com sorteio em volta) um bando grande em V atravessa o
+   * céu de um lado do tabuleiro ao outro, em linha reta e alto, de dia e na hora dourada (kit `migrant`, `kits/aves.ts`).
+   * `colors` = [corpo, pescoço ou rêmiges, bico e pernas ou mancha], como em `migrantGeometry`; `n` é o tamanho do bando
+   * (padrão 7 a 11). Só aparência: anda pelo `dt` do mundo, com sorteio passageiro, fora do save e do replay.
+   */
+  migration?: { kit: MigrantKit; colors: [string, string, string]; n?: [number, number]; every?: number };
+  /**
    * Piloto de modelos prontos (`?modelos`): troca o kit de cada lugar por um modelo convertido de um acervo CC0
    * (`render/kits/modelos.ts`). `primary` pinta as partes de cor primária do modelo; sem ela, pinta-as a cor da instância.
    * Nenhum tema o preenche por conta própria: quem o faz é `applyModelos` (`themes/modelos.ts`), só com a chave ligada.
@@ -684,6 +693,34 @@ export interface Theme {
      * `SWELL_DEFAULT` (`world.ts`) nos outros. Só aparência.
      */
     swell?: number;
+    /**
+     * Relevo pela altitude (0 a 1; só com `levels`): a serra e o morro da peça crescem com o platô da casa, de 1 - 0,35·crest no
+     * fundo do vale (nível 0) a 1 + 0,35·crest no nível 2 (largura e altura). Omitido = o mesmo tamanho em todo nível. Não muda
+     * quem tem serra (a peça da pilha e a assentada mostram a mesma coisa) nem gasta sorteio.
+     */
+    crest?: number;
+    /**
+     * Cordilheira do entorno (`core/ranges.ts`, `render/rangeLayer.ts`): maciços grandes EM VOLTA do tabuleiro, numa grade da semente,
+     * que recuam quando o tabuleiro cresce para perto (o pé nunca entra nas casas vazias da fronteira e nenhum ponto do maciço tapa uma casa nas
+     * inclinações do jogo). `height` = altura dos maiores cumes, em unidades do mundo (a peça tem raio 1); `density` = fração das casas
+     * da grade com maciço (0 a 1); `spread` = largura da base sobre a altura (padrão 1,1). Andares da montanha, em cota do mundo:
+     * `treeline` (fim da mata), `pasture` (fim do pasto) e `snowline` (começo da neve); cores `forest`, `meadow` e `stone` (padrão:
+     * a mata e o prado do tema e a rocha do relevo). O pé de cada maciço acompanha o entorno do tema (`surround`): some na névoa do
+     * pergaminho, afunda na areia ou entra direto no mar. Só aparência: nada disto entra em regra, save ou replay.
+     */
+    range?: {
+      height: number;
+      density: number;
+      spread?: number;
+      treeline?: number;
+      pasture?: number;
+      snowline?: number;
+      forest?: string;
+      meadow?: string;
+      stone?: string;
+      /** Névoa no pé dos maciços, desta cor, em qualquer entorno (os picos de tinta do Oriente saem da bruma sobre o mar). */
+      veil?: string;
+    };
     /**
      * Só com 'chamine': a chance (0 a 1) de a peça com relevo ganhar, no lugar das chaminés, um mosteiro escavado na rocha
      * (kit `mosteiro`, `kits/capadocia.ts`: o maciço de tufo com a fachada esculpida), por um sorteio à parte da semente.

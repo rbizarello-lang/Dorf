@@ -134,6 +134,8 @@ export const provenca: Theme = {
   season: 1,
   // Os Alpilles: serras baixas de calcário claro, com ciprestes e oliveiras subindo a encosta.
   relief: { amp: 0.55, style: 'serra', levels: 1, rock: '#ddd3bd', slopeTrees: ['cypress', 'olive'] },
+  // Flamingos da Camargue indo e vindo do delta do Ródano, rosa com as rêmiges pretas.
+  migration: { kit: 'flamingo', colors: ['#f4b8bc', '#1c1a18', '#e0606e'], n: [7, 11] },
   synergy: { lumber: 'Oficina do tanoeiro', mill: 'Moinho de óleo', pasture: 'Aprisco de pedra', apiary: 'Colmeias da lavanda' },
   blessingNames: { cartographers: 'Felibres', builders: 'Mestres pedreiros', pilgrims: 'Romeiros de Saintes-Maries' },
   folk: { skin: '#dcb896', hat: 'straw', hatColor: '#d8c088' },

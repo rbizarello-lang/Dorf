@@ -24,7 +24,7 @@ import { BODY, Lib, WONDER_PODIUM, instGeometry, postStampGeometry, setInstColor
 import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
-import { CLOUD_TOP, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter } from './materials';
+import { CLOUD_TOP, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
 import { A, fogNode } from './atmosphere';
 import { CL, makeCloudMesh } from './clouds';
 import { seaMap } from './seaMap';
@@ -41,6 +41,7 @@ import { FX, Fireflies, Sprites, Weather } from './fx';
 import { LiveTile } from './liveTile';
 import { PreviewView } from './preview';
 import { FallLayer } from './falls';
+import { RangeLayer } from './rangeLayer';
 import { FALL_D } from './relief';
 import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
@@ -1035,6 +1036,9 @@ export class World {
   private voidMat: THREE.MeshStandardNodeMaterial;
   /** Raio explorado que o vazio persegue (terra incógnita). */
   private voidGoal = 6;
+  /** Cordilheira do entorno (`Theme.relief.range`): criada com a cena, vazia nos temas sem ela. `?serras=0` a desliga (capturas antes e depois). */
+  private range = new RangeLayer();
+  rangeEnabled = true;
   /** Mundo em miniatura (opção "Maquete" de Aa ou `?miniatura`): a base de maquete (criada na primeira vez que liga) e as partes ligadas. */
   private maquete: Maquete | null = null;
   private mini: Record<MiniPart, boolean> = { base: false, foco: false, tinta: false, lente: false, inclinado: false };
@@ -1093,7 +1097,11 @@ export class World {
       this.voidMesh.position.z = 0;
     }
     this.shadowClock = 0.25;
-    if (this.theme) this.applySky();
+    if (this.theme) {
+      // A base de maquete tira a cordilheira (o disco na moldura não tem horizonte).
+      this.setRange();
+      this.applySky();
+    }
   }
   /** Centro e raio da base de maquete e onde anda a joaninha (gancho de captura do estudo de miniatura). */
   miniInfo() {
@@ -1318,6 +1326,7 @@ export class World {
     voidMesh.renderOrder = -1;
     voidMesh.receiveShadow = true;
     this.scene.add(voidMesh);
+    this.scene.add(this.range.group);
 
     this.stamps = new THREE.Mesh(new THREE.BufferGeometry(), this.stampMat);
     this.stamps.position.y = -TILE_T - 0.1 + STAMP_LIFT; // no pé das peças (ver STAMP_LIFT)
@@ -1391,6 +1400,44 @@ export class World {
     }
   }
 
+  /** O tema tem cordilheira e ela pode aparecer (a base de maquete e `?serras=0` a tiram). */
+  private rangeOn(theme: Theme | undefined = this.theme) {
+    return !!theme?.relief?.range && this.rangeEnabled && !this.mini.base;
+  }
+
+  /**
+   * O chão em que o pé dos maciços se funde, pelo entorno do tema: a névoa do pergaminho na cor da hora (meio própria, meio
+   * iluminada, como o vazio), a areia ou a chapada; no mar não há véu, a rocha entra direto na água, a não ser que o tema peça a névoa (`range.veil`).
+   */
+  private rangeFoot() {
+    const mode = this.theme?.surround ?? 'pergaminho';
+    const veil = this.theme?.relief?.range?.veil;
+    const day = 1 - 0.7 * U.night.value;
+    RANGE.veil.value = mode === 'mar' && !veil ? 0 : 1;
+    if (veil) RANGE.foot.value.set(veil).multiplyScalar(day);
+    else if (mode === 'pergaminho') RANGE.foot.value.copy(this.voidU.bg.value);
+    else RANGE.foot.value.copy(this.voidU.sandCol.value);
+    RANGE.footEmit.value = veil ? 0.6 : mode === 'pergaminho' ? 0.62 : 0.45 * day;
+  }
+
+  /** Liga ou desliga a cordilheira do tema e põe as cores e as cotas dos andares (mata, pasto, rocha, neve). */
+  private setRange() {
+    const theme = this.theme;
+    const spec = theme?.relief?.range;
+    if (!theme || !spec || !this.rangeOn(theme)) {
+      this.range.configure(null, false);
+      return;
+    }
+    RANGE.forest.value.set(spec.forest ?? theme.ground[1]).multiplyScalar(spec.forest ? 1 : 0.8);
+    RANGE.meadow.value.set(spec.meadow ?? theme.ground[0]);
+    RANGE.stone.value.set(spec.stone ?? theme.relief?.rock ?? theme.rock);
+    RANGE.lines.value.set(spec.treeline ?? spec.height * 0.2, spec.pasture ?? spec.height * 0.32, spec.snowline ?? spec.height * 0.45);
+    RANGE.base.value = this.voidMesh.position.y;
+    this.rangeFoot();
+    this.range.configure({ height: spec.height, density: spec.density, spread: spec.spread ?? 1.1 }, this.quality === 'low' || this.quality === 'medium');
+    if (this.board) this.range.sync(this.reliefSeed, this.board.list, this.voidMesh.position.y, true);
+  }
+
   setTheme(theme: Theme, board: Board) {
     this.theme = theme;
     this.lib.applyTheme(theme);
@@ -1417,6 +1464,7 @@ export class World {
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
     this.eggClear();
     this.setSurround(theme);
+    this.setRange();
     this.maquete?.setTheme(theme);
     this.skyTarget = this.skyOf(theme, this.timeOfDay);
     this.sky = this.skyOf(theme, this.timeOfDay);
@@ -1639,6 +1687,7 @@ export class World {
     this.envColors.intensity = s.hemiI;
     this.env.update(this.envColors);
     U.night.value = s.night;
+    this.rangeFoot();
   }
 
   private envColors = { zenith: new THREE.Color(), horizon: new THREE.Color(), ground: new THREE.Color(), sun: new THREE.Color(), sunDir: new THREE.Vector3(), intensity: 1 };
@@ -1669,6 +1718,8 @@ export class World {
     this.quality = q;
     // O reforço da luz rebatida do Ultra vale já; no construtor o céu ainda não existe.
     if (this.sky) this.applySky();
+    // A cordilheira troca o molde cheio pelo leve na Baixa e na Média.
+    if (this.theme) this.setRange();
     const shadows = q !== 'low' && !MAGRA.noShadow;
     if (this.renderer.shadowMap.enabled !== shadows) {
       this.renderer.shadowMap.enabled = shadows;
@@ -2585,7 +2636,7 @@ export class World {
     for (const p of board.list) this.bake(p, this.buildPlaced(p), false);
     this.syncHarbors(board);
     this.flushPools();
-    this.updateFrontier(board);
+    this.updateFrontier(board, true);
     this.life.sync(board);
     this.fireflies.sync(board);
     this.centerAnim = -1;
@@ -3306,8 +3357,10 @@ export class World {
     return { pieces, settled: this.baked.size, pending: this.pending(), orphans: live - claimed, smokeTotal: this.chimneys.length / 4, mistTotal: this.falls.spots.length, life: this.life.staticCounts() };
   }
 
-  updateFrontier(board: Board) {
+  updateFrontier(board: Board, snap = false) {
     this.board = board;
+    // A cordilheira recua do tabuleiro que cresce: aos poucos numa jogada, de uma vez no mapa montado em lote.
+    if (this.range.on) this.range.sync(this.reliefSeed, board.list, this.voidMesh.position.y, snap);
     let i = 0;
     let maxR = 3;
     for (const k of board.frontier) {
@@ -3501,7 +3554,7 @@ export class World {
     this.syncHarbors(board);
     this.flushPools();
     groundMap.flush();
-    this.updateFrontier(board);
+    this.updateFrontier(board, true);
     this.life.sync(board);
     this.fireflies.sync(board);
     this.syncWonder(board, false);
@@ -4674,7 +4727,7 @@ export class World {
     for (const c of this.chunks.values()) tris += c.triangles();
     let inst = 0;
     for (const p of this.pools.values()) inst += p.count;
-    return { calls: info.render.drawCalls, triangles: info.render.triangles, chunks: this.chunks.size, pools: this.pools.size, instances: inst, groundTris: tris, life: this.life.counts(), eggSky: this.eggSky.k, backend: this.backend, shadowDraws: shadowCount.draws, shadowPasses: shadowCount.passes };
+    return { calls: info.render.drawCalls, triangles: info.render.triangles, chunks: this.chunks.size, pools: this.pools.size, instances: inst, groundTris: tris, life: this.life.counts(), eggSky: this.eggSky.k, backend: this.backend, shadowDraws: shadowCount.draws, shadowPasses: shadowCount.passes, range: this.range.stats() };
   }
 
   setPreview(def: TileDef | null, angle: number, stack: number) {
@@ -4787,6 +4840,12 @@ export class World {
       this.rig.target.y = this.focusY;
     }
     this.rig.apply(this.camera);
+    // A serra recua pelo `dt` do mundo (invariante 13); o limite da câmera segue o tempo real, como a câmera: o maciço do lado de cá
+    // baixa quando quem joga inclina a vista, mesmo no modo foto.
+    if (this.range.on) {
+      const c = this.camera.position;
+      this.range.update(dt, realDt, { x: c.x, y: c.y, z: c.z, tx: this.rig.target.x, tz: this.rig.target.z });
+    }
 
     // Distâncias de verdade até a câmera (rig.eye), não o enquadramento (rig.dist).
     const eye = this.rig.eye;
