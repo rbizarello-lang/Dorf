@@ -3476,13 +3476,15 @@ function start(data: unknown) {
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return found ? `achado:${found.site}` : `escondido:${(st as { kind: string }).kind}`;
 };
-// Relevo decorativo: centraliza na i-ésima serra ou morro assentado e devolve qual (`peak` ou `hill`).
-(window as unknown as { __relief: (i?: number, zoom?: number) => string | null }).__relief = (i = 0, zoom) => {
+// Relevo decorativo: centraliza na i-ésima serra ou morro assentado e devolve qual (`peak`, `hill` ou `mosteiro`); com
+// `frente`, gira a câmera para olhar a frente do kit (a fachada do mosteiro escavado).
+(window as unknown as { __relief: (i?: number, zoom?: number, frente?: boolean) => string | null }).__relief = (i = 0, zoom, frente) => {
   const r = world.reliefPos(i);
   if (!r) return null;
   world.rig.goal.set(r.x, 0, r.z);
   world.rig.target.set(r.x, 0, r.z);
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+  if (frente) world.rig.yaw = world.rig.goalYaw = Math.atan2(r.fx, r.fz);
   return r.kind;
 };
 // Cordada (Theme.ascent): centraliza na i-ésima trilha assentada (vila encostada no pé de uma serra) e solta a subida com `idade` s já
@@ -3619,6 +3621,15 @@ function start(data: unknown) {
   world.rig.target.set(f.x, 0, f.z);
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return f;
+};
+// Centraliza a câmera no i-ésimo balão de ar quente (`Theme.balloons`), mirando a meia altura dele.
+(window as unknown as { __balao: (i?: number, zoom?: number) => { x: number; y: number; z: number } | null }).__balao = (i = 0, zoom) => {
+  const b = world.life.balloonPos(i);
+  if (!b) return null;
+  world.rig.goal.set(b.x, b.y * 0.5, b.z);
+  world.rig.target.set(b.x, b.y * 0.5, b.z);
+  if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+  return b;
 };
 // `kind`: 'staff' (pastor), 'wash' (lavadeira), 'plain' (vendedor), 'rod' (pescador) ou 'dog' (cão) centraliza no i-ésimo deles
 // (detalhes vivos, `Theme.details`); sem ele, no aldeão de ofício.

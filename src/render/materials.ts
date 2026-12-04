@@ -127,6 +127,8 @@ export const U = {
   tulipField: uniform(0),
   tulipPreview: uniform(new THREE.Vector4(TULIP_AXIS_X, TULIP_AXIS_Z, 0, 0)),
   tulipSoil: uniform(new THREE.Color()),
+  /** Tom da folhagem do campo em faixas, multiplicado no verde da tulipa (1 = como sempre; a lavanda puxa para o cinza-sálvia). */
+  tulipLeaf: uniform(new THREE.Vector3(1, 1, 1)),
   tulipColors: Array.from({ length: TULIP_PALETTE_SIZE }, () => uniform(new THREE.Color())),
   /** Força do vento do tema (1 = o balanço de sempre). */
   gust: uniform(1),
@@ -906,7 +908,7 @@ export function makeGroundMaterial(land = false) {
       const muted = tuft(length(vec2(x.sub(0.16), y.add(0.14))), mix(0.07, 0.14, growth));
       const filled = smoothstep(0.05, 0.4, patches).mul(mix(0.72, 1, tint));
       const soil = U.tulipSoil.mul(mix(0.77, 1.12, fine)).mul(mix(1.16, 0.80, furrow));
-      const foliage = mix(vec3(0.033, 0.074, 0.017), vec3(0.105, 0.178, 0.042), tint.mul(0.62).add(grain.mul(0.38)));
+      const foliage = mix(vec3(0.033, 0.074, 0.017), vec3(0.105, 0.178, 0.042), tint.mul(0.62).add(grain.mul(0.38))).mul(U.tulipLeaf);
       const leafLight = y.mul(0.35).add(0.93).clamp(0.62, 1.08);
       const vegetation = mix(soil, foliage.mul(leafLight), leaves.mul(0.90));
       const flowers = max(bright, muted.mul(0.72)).mul(filled).mul(bed).mul(flowering).mul(mix(0.22, 0.5, growth));

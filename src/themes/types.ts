@@ -58,6 +58,7 @@ export type RoofStyle =
   | 'cross' // cumeeira cruzada: dois telhados de duas águas em cruz
   | 'cone' // cônico (cabanas redondas)
   | 'awning' // laje com toldo de cana listrado sobre o terraço (use com `terrace`)
+  | 'canal' // telha-canal provençal: duas águas baixas (~22°), fiadas de telha em sulcos e a génoise clara sob o beiral
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
 export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi';
@@ -121,7 +122,9 @@ type WonderCore =
   | 'dome' // cúpula de gomos com lanterna e campanário
   | 'trestle' // ponte ferroviária de cavalete
   | 'rings' // terraços circulares em degraus
-  | 'stave'; // grande stavkirke: nave, três torres escalonadas, galeria e cabeças de dragão
+  | 'stave' // grande stavkirke: nave, três torres escalonadas, galeria e cabeças de dragão
+  | 'roundbarn' // celeiro redondo de pedra dos Shakers: tambor, telhado cônico, lanternim e rampa
+  | 'uchisar'; // mosteiro-fortaleza escavado num pico de tufo: fileiras de celas, igreja na base, escada e cruz
 
 /** Chapéu dos aldeões. */
 export type HatStyle =
@@ -178,7 +181,9 @@ export type CropStyle =
   | 'coffeebloom' // cafezal em florada: o café com a copa coberta de flores brancas
   | 'icefield' // lago congelado: rachaduras claras e buracos de pesca no gelo (o campo do Inverno Nórdico)
   | 'hydro' // hidroponia luminosa (ficção)
-  | 'bulb'; // jacinto: espiga cônica de florzinhas em fileiras de cor
+  | 'bulb' // jacinto: espiga cônica de florzinhas em fileiras de cor
+  | 'shock' // meda de milho: os pés cortados amarrados em cone para secar no campo, com abóboras ao pé (cor = palha)
+  | 'pumpkin'; // abóbora gomada sobre a rama baixa do fim do outono (cor = abóbora)
 
 export interface CropKind {
   style: CropStyle;
@@ -208,7 +213,7 @@ export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffal
 /** Modelo pronto do piloto (`?modelos`, `render/kits/modelos.ts`) no lugar de um kit desenhado em código. */
 export type ModeloKit = `modelo:${ModeloId}`;
 /** Peças de chão do prado (`Theme.groundKits`). */
-type GroundKit = 'cupinzeiro' | ModeloKit;
+type GroundKit = 'cupinzeiro' | 'borie' | ModeloKit; // borie: cabana de pedra seca da garrigue (Provença), esculpida
 /** Kits de um só desenho por tema que um modelo pronto pode substituir (`Theme.models`). */
 type ModelSlot = 'boat' | 'moored' | 'barn' | 'well' | 'silo';
 /**
@@ -367,6 +372,7 @@ type MillStyle =
   | 'granary' // celeiro de silos redondos
   | 'windpump' // moinho-bomba americano: torre de treliça, rotor de aço e caixa d'água
   | 'stilt' // armazém sobre estacas (estabur, celeiro elevado)
+  | 'tower' // moinho de torre de pedra (Provença): torre redonda caiada, boné cônico e rabo de orientação; as mesmas pás do `windmill`
   | 'engenho'; // engenho de açúcar: casa caiada com roda d'água, chaminé de tijolo e cana empilhada
 
 /** Portal sobre a estrada na entrada da vila. */
@@ -383,7 +389,8 @@ export type BridgeStyle =
   | 'stone' // arco de pedra com parapeito
   | 'wood' // arco alto de madeira com guarda-corpo (ponte arco-íris, taikobashi)
   | 'rope' // ponte de corda pênsil, tabuado e cabos
-  | 'draw'; // ponte levadiça de contrapeso (fechada): tabuleiro baixo, pórticos e correntes
+  | 'draw' // ponte levadiça de contrapeso (fechada): tabuleiro baixo, pórticos e correntes
+  | 'covered'; // ponte coberta de tábuas (Nova Inglaterra): caixa comprida com telhado, portais claros e boca escura
 
 /** Material dos painéis: o tema escolhe, o CSS desenha sem arquivo. */
 export type FrameKind = 'papel' | 'pergaminho' | 'papiro' | 'madeira' | 'seda' | 'washi' | 'metal' | 'pedra';
@@ -402,7 +409,10 @@ export type EmblemId =
   | 'sakura'
   | 'caravela'
   | 'estrela'
-  | 'condor';
+  | 'condor'
+  | 'lavanda'
+  | 'bordo'
+  | 'pomba';
 /** Bruma, vento e filtro de cor do tema, por cima da hora do dia. */
 interface Atmos {
   /** Multiplica a densidade da bruma da hora. 1 deixa a hora como está. */
@@ -504,7 +514,10 @@ export interface Theme {
 
   // --- plantação e prado
   crops: CropKind[];
-  /** Cultiva a tulipa em faixas contínuas; requer um cultivo com estilo tulip. */
+  /**
+   * Campo em faixas contínuas que atravessam as peças: a primeira cultura de estilo `tulip` (Holanda, faixas de cor) ou
+   * `lavender` (Provença, fileiras de lavanda) vira o campo inteiro (`bandCrop` em `lib.ts`). Sem uma delas, nada.
+   */
   tulipFields?: boolean;
   /** Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. */
   barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur'; colors: [string, string, string] };
@@ -541,6 +554,12 @@ export interface Theme {
    * cores [corpo, asa, ponta da asa]; `n` é o tamanho do bando (padrão 5 a 7; araras voam em pares, 2 a 4).
    */
   skyBirds?: { kit: SkyBirdKit; colors: [string, string, string]; n?: [number, number] };
+  /**
+   * Balões de ar quente à deriva sobre o tabuleiro (kit `balloon`, `kits/capadocia.ts`): de dia e na hora dourada, todos
+   * no mesmo vento, devagar, e somem à noite. `colors` são as cores dos gomos (uma por balão, em rodízio); `n` é quantos
+   * (padrão 3 a 5). Só aparência: andam pelo `dt` do mundo, fora do save e do replay.
+   */
+  balloons?: { colors: string[]; n?: [number, number] };
   /**
    * Piloto de modelos prontos (`?modelos`): troca o kit de cada lugar por um modelo convertido de um acervo CC0
    * (`render/kits/modelos.ts`). `primary` pinta as partes de cor primária do modelo; sem ela, pinta-as a cor da instância.
@@ -630,7 +649,8 @@ export interface Theme {
    */
   relief?: {
     amp: number;
-    style: 'suave' | 'serra' | 'terraco' | 'falesia' | 'dique';
+    /** 'chamine': chaminés de fada de tufo com chapéu de basalto (Capadócia), no pool `peak`, sem morros. */
+    style: 'suave' | 'serra' | 'terraco' | 'falesia' | 'dique' | 'chamine';
     /** Para 'serra', domo costeiro com dois tons de rocha e a cor da mata no pé. */
     granite?: [string, string, string];
     snow?: boolean;
@@ -661,6 +681,11 @@ export interface Theme {
      * `SWELL_DEFAULT` (`world.ts`) nos outros. Só aparência.
      */
     swell?: number;
+    /**
+     * Só com 'chamine': a chance (0 a 1) de a peça com relevo ganhar, no lugar das chaminés, um mosteiro escavado na rocha
+     * (kit `mosteiro`, `kits/capadocia.ts`: o maciço de tufo com a fachada esculpida), por um sorteio à parte da semente.
+     */
+    monastery?: number;
   };
   /** Quanto da neve de inverno cobre as parcelas de plantação (1 = tudo, o padrão; 0 = nada). O lago congelado usa um valor baixo: o gelo azul não some sob a neve. */
   fieldSnow?: number;

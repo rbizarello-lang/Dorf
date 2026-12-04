@@ -1,0 +1,176 @@
+import { T } from '../core/tiles';
+import type { Theme } from './types';
+
+// Capadócia bizantina (estudo "Novos temas para o Retalhos", 03/12/2026): a Anatólia central nos séculos X e XI, quando
+// os vales de Göreme, Ihlara e Soğanlı se encheram de igrejas e mosteiros escavados no tufo vulcânico. O relevo do tema
+// são as chaminés de fada (cones de tufo claro com chapéu de basalto, `relief.style: 'chamine'`) e, em parte das peças,
+// um maciço de tufo com a fachada de um mosteiro escavada (`relief.monastery`, pedido do Roger em 03/12/2026), a vila é de casas
+// cúbicas de pedra de tufo com terraço, a lavoura é de vinhas e trigo no fundo dos vales, e os pombais pintados de ocre
+// adubam as vinhas. A maravilha é o mosteiro-fortaleza num pico furado de celas (como Uçhisar). Cuidados do estudo: sem
+// caricatura de monge e sem números fixos sobre as cidades subterrâneas. Os balões de ar quente (`balloons`) são um
+// anacronismo de propósito, pedido do Roger em 03/12/2026: só existem lá desde os anos 1990, mas são a imagem da
+// Capadócia de hoje.
+
+export const capadocia: Theme = {
+  id: 'capadocia',
+  name: 'Capadócia',
+  era: 'Anatólia bizantina · séculos X e XI',
+  period: 'medieval',
+  tagline: 'Igrejas e pombais escavados no tufo rosado, vinhas nos vales e chaminés de pedra com chapéu escuro.',
+  terrainNames: ['Planalto', 'Vale de álamos', 'Vinhedo', 'Vila de tufo', 'Riacho do vale', 'Trilha de caravana'],
+  terrainColors: ['#c9b27c', '#7f9150', '#8e4a3a', '#d8cfbe', '#6a9aa8', '#b89a7a'],
+  bg: '#ead8c4',
+  voidFill: '#e2c8aa',
+  voidLine: '#f0e0cc',
+  sun: '#fff1d6',
+  sunIntensity: 2.45,
+  sunDir: [-0.48, 0.76, -0.4],
+  hemiSky: '#e5f0ff',
+  hemiGround: '#8a7a5c',
+  hemiIntensity: 1.55,
+  // O planalto seco, o vale verde de álamos, a terra vermelha das vinhas e a vila de poeira de tufo, mais clara e mais
+  // fria que as paredes rosadas (senão a casa some no chão).
+  ground: ['#b8a474', '#7a8a52', '#9a6a52', '#d6cfc0', '#a8b0a0', '#c8aa88'],
+  side: '#c8a088',
+  sideDark: '#8a5a44',
+  water: '#5a8f9a',
+  bank: '#c2c5b6',
+  road: 'dirt',
+  roadBed: '#d8bc98',
+  roadDetail: '#a88a6a',
+  sleeper: '#5f4939',
+  vehicle: 'oxcart',
+  vehicleColors: ['#8a5a44', '#5e4c42'],
+  // O fundo dos vales: álamos em fila na beira do riacho, nogueiras e damasqueiros de copa redonda e salgueiros.
+  forest: [
+    { geo: 'poplar', weight: 0.5, colors: ['#7f9150', '#8a9a5a', '#6f8a48'] },
+    { geo: 'round', weight: 0.3, colors: ['#8a9a5a', '#9aa86a'] },
+    { geo: 'willow', weight: 0.2, colors: ['#8aa060', '#7a9050'] },
+  ],
+  trunk: '#584936',
+  treesPerSector: [5, 8],
+  // Casas de blocos de tufo, cúbicas e de terraço, com a porta em arco e a moldura de pedra mais escura; a casa de
+  // cúpula baixa é a capela da família.
+  houses: [
+    { weight: 0.5, body: 'cube', roof: 'flat', walls: ['#e8c4a4', '#e2b896', '#e6bc98', '#dcb08e'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
+    { weight: 0.32, body: 'terrace', roof: 'flat', walls: ['#e2b896', '#e8c4a4', '#d8aa88'], roofs: ['#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
+    { weight: 0.18, body: 'cube', roof: 'dome', walls: ['#e6bc98', '#e2b896'], roofs: ['#d2ae8c', '#c8a080'], trim: '#5e4c42', trimStyle: 'faixa', minor: true },
+  ],
+  landmark: 'tower',
+  landmarkChance: 0.1,
+  landmarkColors: ['#e2c4a2', '#8a5a44', '#2f4c8c'],
+  window: '#ffd59b',
+  mill: 'stilt',
+  bridge: { style: 'stone', colors: ['#d9b99b', '#8a5a44'] },
+  // Vinhas baixas no solo vulcânico (o vinho da Capadócia já era famoso em Bizâncio) e trigo no planalto.
+  crops: [
+    { style: 'vineyard', weight: 0.6, colors: ['#8e4a3a', '#9a5a3a', '#7c8f4a'], soil: '#a8805e' },
+    { style: 'wheat', weight: 0.4, colors: ['#d3b063', '#c8a050'], soil: '#c4a880' },
+  ],
+  barn: { style: 'schuur', colors: ['#e2c4a2', '#8a5a44', '#5e4c42'] },
+  grass: ['#b8a474', '#aa9868', '#a8a06a'],
+  bush: ['#7f9150', '#8a9a5a'],
+  flowers: ['#c8362a', '#e8d8c8', '#9a6ab0'],
+  rock: '#d9b99b',
+  // Detalhes vivos: jarros de barro, lenha, cestos de uva e sacos de trigo nos quintais; o lavrador e o espantalho nas
+  // vinhas; as cabras com o pastor; a lavadeira no riacho.
+  details: {
+    scatter: [
+      // Quintal.
+      { kit: 'lenha', where: 'quintal', weight: 1, colors: ['#5a4638', '#6a5040', '#4a3a30'] },
+      { kit: 'vasos', where: 'quintal', weight: 0.9, colors: ['#b8643a', '#a8583a', '#c87a4a'] },
+      { kit: 'varal', where: 'quintal', weight: 0.5, colors: ['#a83a2f', '#2f4c8c', '#d8b84a'] },
+      { kit: 'cestos', where: 'quintal', tier: 1, weight: 0.7, colors: ['#7a3a4a', '#c8a050'] },
+      { kit: 'tina', where: 'quintal', tier: 1, weight: 0.4, colors: ['#e8dcc8', '#8a5a44'] },
+      { kit: 'sacos', where: 'quintal', tier: 2, weight: 0.5, colors: ['#d8ccb0', '#c8bc9c'] },
+      // Pracinha.
+      { kit: 'bebedouro', where: 'praca', tier: 2, weight: 1, colors: ['#d2b896', '#c8a888'] },
+      { kit: 'vasos', where: 'praca', tier: 2, weight: 0.8, colors: ['#b8643a', '#c87a4a'] },
+      // Beira do caminho.
+      { kit: 'marco', where: 'rua', tier: 1, weight: 1, colors: ['#d2b896', '#c8a888'] },
+      { kit: 'sacos', where: 'rua', tier: 2, weight: 0.5, colors: ['#d8ccb0', '#c8bc9c'] },
+      // Lavoura.
+      { kit: 'cestos', where: 'lavoura', tier: 1, weight: 1, colors: ['#7a3a4a', '#8e4a3a'] },
+      { kit: 'feixes', where: 'lavoura', tier: 1, weight: 0.6, colors: ['#d0b870', '#c0a860'] },
+      { kit: 'sacos', where: 'lavoura', tier: 2, weight: 0.5, colors: ['#d8ccb0', '#c8bc9c'] },
+      // Planalto.
+      { kit: 'bebedouro', where: 'prado', tier: 1, weight: 0.8, colors: ['#d2b896', '#c8a888'] },
+      { kit: 'marco', where: 'prado', tier: 2, weight: 0.5, colors: ['#d2b896', '#b8a080'] },
+      // Orla da mata.
+      { kit: 'lenha', where: 'mata', tier: 1, weight: 1, colors: ['#5a4638', '#6a5040', '#4a3a30'] },
+      { kit: 'cestos', where: 'mata', tier: 2, weight: 0.4, colors: ['#b88a5a', '#7a3a4a'] },
+      // Margem.
+      { kit: 'tina', where: 'margem', tier: 1, weight: 0.5, colors: ['#e8dcc8', '#8a5a44'] },
+      { kit: 'vasos', where: 'margem', tier: 1, weight: 0.5, colors: ['#b8643a', '#a8583a'] },
+      { kit: 'rede', where: 'margem', tier: 2, weight: 0.3, colors: ['#6a7468', '#8a8a6a'] },
+    ],
+    stalls: ['#8e4a3a', '#2f4c8c'],
+    farmer: 0.4,
+    scarecrow: { chance: 0.25, colors: ['#8e4a3a', '#2f4c8c', '#8a6a4a'] },
+    herd: { chance: 0.4, size: [3, 5], shepherd: 0.6 },
+    washer: 0.45,
+    hens: { chance: 0.35, colors: ['#f4efe4', '#c8743a', '#3a3430'] },
+    dog: { chance: 0.35, colors: ['#e8dcc8', '#a8843a'] },
+    fisher: 0.3,
+    woodcutter: 0.35,
+    campfire: 0.5,
+    bunting: ['#8e4a3a', '#f0e4d0', '#2f4c8c'],
+    garden: 0.3,
+    meadow: 0.45,
+    fence: ['#a8907a', '#9a8068'],
+  },
+  animals: { kind: 'goat', colors: ['#3a302a', '#e8dcc8', '#8a6a4a'] },
+  // Anacronismo pedido pelo Roger: os balões da Capadócia de hoje, à deriva no vento da manhã.
+  balloons: { colors: ['#d23a2a', '#e8a62b', '#2f6fb8', '#3f9a5a', '#9a4ea8', '#e46a2a'], n: [4, 6] },
+  fauna: [
+    { kind: 'donkey', weight: 1, colors: ['#8a7a6a', '#6a5a4a', '#a89a8a'], time: 'dia', where: 'prado', chance: 0.18 },
+    { kind: 'camel', weight: 0.4, colors: ['#b8946a', '#a8845a'], time: 'tarde', where: 'prado', chance: 0.1 },
+  ],
+  ambience: [{ kind: 'vento', weight: 0.4 }, { kind: 'aves', weight: 0.6 }, { kind: 'cigarras', weight: 0.5 }, { kind: 'sinos', weight: 0.22 }],
+  boat: 'rowboat',
+  boatColors: ['#76563e', '#b19571'],
+  lily: '#dce6d6',
+  smoke: '#d6dad7',
+  weather: { kind: 'dust', colors: ['#ecdcc4', '#e0c8a8'], density: 0.22 },
+  sparkle: '#f4ecd8',
+  ui: { accent: '#8a4a3a', panel: '#f6ece0', ink: '#3a2a24', soft: '#7a6258', frame: 'pedra', emblem: 'pomba' },
+  grade: { shadow: '#7a6a9a', light: '#f8dcc0', saturation: 1.0 },
+  atmos: { haze: 1.05, hazeColor: '#d8d8d8', wind: 0.6, filter: [1.01, 1, 1.02] },
+  season: 1,
+  // O relevo são as chaminés de fada: tufo claro com chapéu de basalto, em grupos sobre um talude comum.
+  relief: { amp: 0.6, style: 'chamine', rock: '#dcaa82', monastery: 0.4 },
+  synergy: { lumber: 'Carpintaria do vale', mill: 'Lagar de pedra', pasture: 'Pasto das cabras', apiary: 'Colmeias do vale' },
+  blessingNames: { cartographers: 'Guias de caravana', builders: 'Talhadores de tufo', pilgrims: 'Hospedeiros dos peregrinos' },
+  folk: { skin: '#cfa888', hat: 'scarf', hatColor: '#8e4a3a' },
+  // Modo frígio com a terça maior (o som das melodias da Anatólia), na flauta.
+  music: { scale: [0, 1, 4, 5, 7, 8, 10], timbre: 'flute' },
+  // Maravilha: o mosteiro-fortaleza escavado num pico de tufo, como o de Uçhisar.
+  wonder: { name: 'Mosteiro de Uçhisar', core: 'uchisar', colors: ['#e2c4a2', '#8a5a44', '#2f4c8c'] },
+  eras: ['Celas de eremitas', 'Aldeia de tufo', 'Vila dos pombais', 'Cidade das igrejas'],
+  center: 'dome',
+  // A pedra é a mesma desde as celas de eremita: a vila cresce, não troca de material.
+  eraHouses: false,
+  eggs: [
+    {
+      // Segredo causado: um vinhedo grande que chega ao planalto aberto ganha o pombal pintado, com os pombos pousados e no
+      // ar. O esterco dos pombos adubava as vinhas do solo vulcânico.
+      id: 'pombal',
+      name: 'O pombal pintado',
+      note: 'O vinhedo cresceu até o planalto: os vizinhos escavam um pombal na rocha e pintam a fachada de ocre e cal para chamar os pombos.',
+      lore: 'Os vales da Capadócia têm centenas de pombais escavados no tufo, com as fachadas pintadas de ocre vermelho e cal em volta dos buracos de pouso. O esterco recolhido uma vez por ano adubava as vinhas e os pomares do solo vulcânico, pobre em matéria orgânica. Muitos dos que estão de pé são dos séculos XVIII e XIX, mas a técnica vem de muito antes.',
+      hint: 'Faça um vinhedo grande chegar até o planalto aberto.',
+      when: [{ kind: 'grupo', terrain: T.Field, min: 6 }, { kind: 'bordas', terrain: T.Grass, min: 2 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'pombal', scale: 2.6, size: 0.09, where: 'prado' }, { kind: 'evento', event: 'revoada' }, { kind: 'som', sound: 'brilho' }],
+    },
+    {
+      id: 'sao-basilio',
+      name: 'Dia de São Basílio',
+      note: 'Primeiro de janeiro: dia de São Basílio, bispo de Cesareia, e os sinos das igrejas escavadas tocam pelo vale.',
+      lore: 'Basílio de Cesareia (c. 330 a 379), bispo da capital da Capadócia, escreveu as regras da vida monástica que o Oriente cristão segue até hoje e fundou, às portas da cidade, um conjunto de hospital, albergue e asilo. Com Gregório de Nazianzo e Gregório de Nissa forma os Padres Capadócios. A Igreja do Oriente o festeja em 1º de janeiro, o dia da sua morte.',
+      when: [{ kind: 'data' }],
+      holidays: [{ month: 1, day: 1 }],
+      effect: [{ kind: 'evento', event: 'procissao' }, { kind: 'ceu', tint: '#ffd8a0', strength: 0.15, seconds: 0 }, { kind: 'som', sound: 'coro' }],
+    },
+  ],
+};
