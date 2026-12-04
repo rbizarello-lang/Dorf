@@ -34,6 +34,7 @@ const ALL = [
   ['falls'],
   ['cordada'],
   ['tile-relief'],
+  ['wonder-span', '40'],
   ['details'],
   ['eggs'],
   ['video'],
