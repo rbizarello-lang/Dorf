@@ -528,9 +528,11 @@ export interface Theme {
   ground: [string, string, string, string, string, string];
   /**
    * A vegetação de antes do estudo da vegetação (docs/propostas/vegetacao/): os campos que a onda mudou, como eram.
-   * `?vegetacao=base` os devolve ao tema, para capturas antes e depois com o mesmo build.
+   * `?vegetacao=base` os devolve ao tema, para capturas antes e depois com o mesmo build. Do relevo só vale `slopeTrees`
+   * (as árvores que sobem a encosta), posto por cima do `relief` de agora: uma cópia da linha inteira desfaria, na chave, o que
+   * outra frente mudasse no relevo depois.
    */
-  floraBefore?: Partial<Pick<Theme, 'forest' | 'treesPerSector' | 'forestRows' | 'grass' | 'bush' | 'flowers' | 'berry' | 'relief'>>;
+  floraBefore?: Partial<Pick<Theme, 'forest' | 'treesPerSector' | 'forestRows' | 'grass' | 'bush' | 'flowers' | 'berry'>> & { slopeTrees?: TreeGeo[] };
   /** O `ground` de antes da onda 2 do visual (vila como foco de valor): `?chao=base` o devolve, para capturas antes e depois. */
   groundBefore?: [string, string, string, string, string, string];
   side: string;

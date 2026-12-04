@@ -54,7 +54,7 @@ export const novainglaterra: Theme = {
       { geo: 'birch', weight: 0.15, colors: ['#e0b02b', '#e8c040'] },
       { geo: 'conifer', weight: 0.2, colors: ['#2f4a3a', '#38553f'] },
     ],
-    relief: { amp: 0.5, style: 'serra', tall: 0.9, rock: '#8c8a82', slopeTrees: ['conifer', 'round'] },
+    slopeTrees: ['conifer', 'round'],
   },
   trunk: '#584936',
   treesPerSector: [6, 9],

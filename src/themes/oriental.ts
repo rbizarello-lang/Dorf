@@ -64,7 +64,7 @@ export const oriental: Theme = {
       { geo: 'willow', weight: 0.08, colors: ['#8fb86a', '#a0c477', '#7fa85e'] },
       { geo: 'round', weight: 0.07, colors: ['#c8583c', '#d9703f', '#b84a34'] },
     ],
-    relief: { amp: 1.1, style: 'serra', levels: 2, rock: '#7d8c99', mist: '#dfe8ea', tall: 1.3, slopeTrees: ['conifer', 'niwaki'], range: { height: 5.8, density: 0.5, spread: 0.55, treeline: 99, pasture: 0, snowline: 99, forest: '#46705a', stone: '#8b98a2', veil: '#dfe8ea' } },
+    slopeTrees: ['conifer', 'niwaki'],
   },
   trunk: '#4e3a30',
   treesPerSector: [4, 7],

@@ -65,7 +65,7 @@ export const chamonix: Theme = {
     ],
     flowers: ['#f6ebc4', '#eac267', '#9a8aaa'],
     bush: ['#507044', '#6c8a4f'],
-    relief: { amp: 0.83, style: 'serra', levels: 2, crest: 0.4, tall: 1.3, snow: true, rock: '#727c83', slopeTrees: ['spire', 'conifer'], range: { height: 6.4, density: 0.72, treeline: 1.0, pasture: 1.55, snowline: 2.15, forest: '#3d5a40', stone: '#8d949a' } },
+    slopeTrees: ['spire', 'conifer'],
   },
   trunk: '#584936',
   treesPerSector: [6, 9],

@@ -188,7 +188,14 @@ world.reliefSoft = params.get('relevo') !== 'base';
 const FLORA_OFF = { undergrowth: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined } satisfies Partial<Theme>;
 // `?vegetacao=base` (ou `#vegetacao=base`): a mata, o capim e as flores de antes do estudo da vegetação (`Theme.floraBefore`,
 // docs/propostas/vegetacao/), para capturas antes e depois com o mesmo build.
-if (params.get('vegetacao') === 'base') for (const th of THEMES) if (th.floraBefore) Object.assign(th, FLORA_OFF, th.floraBefore);
+if (params.get('vegetacao') === 'base') {
+  for (const th of THEMES) {
+    if (!th.floraBefore) continue;
+    const { slopeTrees, ...before } = th.floraBefore;
+    Object.assign(th, FLORA_OFF, before);
+    if (slopeTrees && th.relief) th.relief = { ...th.relief, slopeTrees };
+  }
+}
 // `?estacao=0|1|2|3` (ou `#estacao=`): a paisagem numa estação só (primavera, verão, outono, inverno), por cima do tema e das
 // jogadas. Só a aparência: os pontos da estação seguem a partida. Para capturas da mesma ilha em cada estação.
 {
