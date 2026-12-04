@@ -82,9 +82,12 @@ export type RoofStyle =
   | 'berco' // abóbadas de berço de tijolo de barro, duas lado a lado ao comprido (os armazéns do Ramesseum); use com `long`
   | 'canal' // telha-canal provençal: duas águas baixas (~22°), fiadas de telha em sulcos e a génoise clara sob o beiral
   | 'sape' // sapé: duas águas grossas de capim, com a cumeeira ao comprido (a casa de pau a pique das primeiras lavras)
+  | 'kirizuma' // machiya do Japão de Edo: duas águas de telha cinza levemente côncavas, cumeeira paralela à rua e beiral fundo para ela; a empena é da parede, na cor dela
+  | 'irimoya' // quatro águas com empena (Japão): a saia de quatro águas e, por cima, as duas águas com a empena de reboco claro
+  | 'kayabuki' // colmo japonês: quatro águas grossas e íngremes de capim, com a capa de casca na cumeeira (a casa de lavrador e a primeira era)
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
-export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula';
+export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya';
 
 export interface HouseKind {
   weight: number;
@@ -105,7 +108,7 @@ export interface HouseKind {
    * floreira de gerânios (o chalé alpino; use com `base`); 'esgrafito' = parede de cal riscada na cor do `trim`: cunhais de blocos
    * alternados, friso de losangos, portão em arco e, no sobrado, o balcão fechado (a casa engadina); 'pedra' = pedra aparente,
    * com verga clara e o balcão de madeira aberto com o milho a secar (a casa do Vale de Aosta e do Ticino). 'batente' = a casa caiada de
-   * Deir el-Medina: só o batente e a verga da porta na cor do `trim`, um friso ocre fino sob o parapeito e as janelas pequenas e altas, em fenda. 'rotula' = o casario mineiro: cunhais e cimalha de madeira pintada e, no sobrado, o balcão de madeira de peitoril em treliça. O estilo também decide o sobrado que
+   * Deir el-Medina: só o batente e a verga da porta na cor do `trim`, um friso ocre fino sob o parapeito e as janelas pequenas e altas, em fenda. 'rotula' = o casario mineiro: cunhais e cimalha de madeira pintada e, no sobrado, o balcão de madeira de peitoril em treliça. 'machiya' = a casa de comerciante do Japão de Edo: treliça de ripas e cortina de pano no térreo, alpendre de telha entre os andares e o andar de cima baixo, de reboco claro com janelas de fenda; no corpo `cube`, o armazém caiado de rodapé escuro. O estilo também decide o sobrado que
    * sobe na terceira era (`src/themes/progress.ts`).
    */
   trimStyle?: TrimStyle;
@@ -157,6 +160,7 @@ type WonderCore =
   | 'elevator' // elevador espacial: cabo alto com anéis de luz
   | 'pylon' // pilone, obeliscos e avenida de esfinges
   | 'pagoda' // pagode octogonal de `stories` andares
+  | 'porcelana' // Torre de Porcelana de Nanquim: pagode octogonal de nove andares, de porcelana branca e beirais vidrados, esculpido
   | 'hall' // grande salão com cumeeiras de dragão
   | 'dome' // cúpula de gomos com lanterna e campanário
   | 'trestle' // ponte ferroviária de cavalete
@@ -183,6 +187,7 @@ export type CenterCrown =
   | 'pyramid' // pirâmide com piramídio dourado
   | 'stepped' // plataforma em degraus com disco do sol
   | 'hall' // salão de telhado íngreme com tábuas cruzadas
+  | 'joka' // a sequência do Japão de Edo: aldeia de colmo em volta do poço, santuário com torii e casa de chá, estalagem oficial murada com a torre de vigia de incêndio e a torre do castelo sobre a base de pedra
   | 'camara' // a sequência das Minas: rancho de tropeiros, capela do arraial com o pouso, Casa de Câmara com o pelourinho e a Casa de Câmara e Cadeia de torre do relógio, escadaria e chafariz
   | 'templo' // a sequência do Nilo: santuário de junco com os mastros, capela de tijolo no pátio murado, templo de pórtico de colunas e o templo de pilone com obeliscos
   | 'alpe' // a sequência dos Alpes: cabanas de tronco em volta do bebedouro, capela de tabuinhas, casa comunal de arcada e esgrafito e o grande hotel de mansarda
@@ -192,6 +197,8 @@ export type Landmark =
   | 'church' // igreja com torre e agulha
   | 'baroque' // igreja barroca de duas torres (colonial)
   | 'matriz' // igreja do rococó mineiro, esculpida: nave caiada, frontão sinuoso, duas torres cilíndricas recuadas de coruchéu em bulbo e o adro murado com o cruzeiro
+  | 'gojunoto' // pagode budista japonês de cinco andares, esculpido: planta quadrada, beirais fundos de cantos arrebitados e a agulha de bronze dos nove anéis
+  | 'jinja' // santuário xintoísta, esculpido: salão de vermelhão sobre a plataforma de pedra, telhado de casca com as tesouras na cumeeira, o grande torii, lanternas de pedra e flâmulas
   | 'ermida' // capela de arraial, esculpida: nave pequena de esquadria pintada, uma torre quadrada de coruchéu de telha e o cruzeiro de madeira
   | 'tower' // torre de pedra alta (Toscana, castelo)
   | 'pagoda' // pagode de 3 andares

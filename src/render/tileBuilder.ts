@@ -1589,7 +1589,7 @@ const WIDE_LANDMARKS: ReadonlySet<string> = new Set(['pyramid', 'pylon', 'kancha
 /** Cubo das pás dos marcos que as têm, no espaço do kit: [altura, avanço à frente]. O de galeria vem de `STELLING_HUB` (kits/cidade.ts). */
 const SAIL_HUB: Partial<Record<Landmark, [number, number]>> = { windmill: [0.255, 0.078], stellingmolen: [STELLING_HUB.y, STELLING_HUB.z] };
 /** Raio de chão que o marco pede em volta do centro, na escala 1 (o giro das pás do moinho de galeria, a nave da igreja). */
-const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.165, kerk: 0.15, bulbo: 0.15, campanile: 0.15, pilone: 0.19, capela: 0.14, matriz: 0.27, ermida: 0.235 };
+const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.165, kerk: 0.15, bulbo: 0.15, campanile: 0.15, pilone: 0.19, capela: 0.14, matriz: 0.27, ermida: 0.235, gojunoto: 0.11, jinja: 0.22 };
 
 /** Ângulo de rotação em y que leva o eixo x local para a direção (dx, dz). */
 const yawTo = (dx: number, dz: number) => Math.atan2(-dz, dx);
@@ -1785,6 +1785,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // O Centro da vila em escala (`Theme.centerScale`) pede uma praça maior: o miolo plano da peça inicial cresce com ela.
   const centerK = theme.centerScale ?? 1;
   const podiumIn = opts.center ? Math.max(0.43, Math.min(0.64, 0.3 * centerK + 0.03)) : 0.43, podiumOut = podiumIn + 0.22;
+  // A praça do Centro cabe no miolo plano: fora dele o decalque pega a encosta, cada triângulo do leque sobe um tanto diferente
+  // e a diferença aparece como riscos do meio à beira (Centro com escala acima de 2,1).
+  const plazaR = Math.min(0.29 * centerK, podiumIn - 0.02);
   const hand = hillOn ? opts.hand ?? opts.hill : undefined;
   // Margem das vizinhas (relevo suave): cada uma só conta perto da borda virada para ela, onde a água dela pode estar perto.
   const nbs = hillOn && opts.hill!.corners ? (opts.nbWater ?? []).map((n) => {
@@ -3764,7 +3767,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Praça de terra batida sob o Centro da vila.
   if (opts.center) {
     const vg = tc(theme.ground[T.Village]);
-    disc(g, 0, 0, 0.29 * centerK, 0.004, vg.clone().lerp(tc(theme.roadBed), 0.35).multiplyScalar(0.92), 18, [0, 0, 0, 1]);
+    disc(g, 0, 0, plazaR, 0.004, vg.clone().lerp(tc(theme.roadBed), 0.35).multiplyScalar(0.92), 18, [0, 0, 0, 1]);
   }
 
   // --- Vida na vila: lotes de terra batida sob as casas, uma rua clara do meio de cada borda de
@@ -3798,7 +3801,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const i of vSectors) {
       const [mx, mz] = edgeMid(i);
       const l = Math.hypot(mx, mz) || 1;
-      const end = plaza ? 0.14 : opts.center ? 0.3 * centerK : vSectors.length >= 2 || houses.some((h) => h.sector === i) ? 0 : 0.25;
+      const end = plaza ? 0.14 : opts.center ? plazaR * (0.3 / 0.29) : vSectors.length >= 2 || houses.some((h) => h.sector === i) ? 0 : 0.25;
       lane([mx * 0.94, mz * 0.94], [(mx / l) * end, (mz / l) * end], rowBase ? 0.036 : ROW_LANE);
     }
     // Largo: duas ou mais ruas de vila se encontram no meio da peça sem pracinha (a pracinha pede 3 bordas).
