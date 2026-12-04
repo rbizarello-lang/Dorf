@@ -11,7 +11,7 @@
 //      vazia fica escondida atrás de um maciço nas inclinações do jogo.
 // O tabuleiro cresce e a serra recua: o maciço perto da peça nova encolhe até sumir (o vale se abre).
 import { hexToWorld } from './hex';
-import { MASSIF_KINDS, massifProfile, type MassifForm } from './massif';
+import { MASSIF_KINDS, ROOF_STEP, massifProfile, type MassifForm } from './massif';
 
 /** Passo da grade dos maciços, em unidades do mundo (o passo entre casas é ~1,73). */
 const RANGE_GRID = 4.6;
@@ -96,13 +96,13 @@ export function rangeCrown(site: { r: number; h: number; form: MassifForm; kind:
 }
 
 /**
- * A maior altura do maciço em tamanho cheio a `rho` raios do eixo ou mais longe (0 fora do pé): o teto de quem está em cima da
- * encosta, pela coroa do molde (os ombros contam; o cone do cume ao pé ficaria até 12% da altura abaixo deles).
+ * Teto do maciço em tamanho cheio a `rho` raios do eixo ou mais longe (0 fora do pé): nenhum ponto da superfície dali para fora
+ * passa dele. Sai das faces do molde (`MassifProfile.roof`, exato a cada `ROOF_STEP`), não só dos vértices; no cume vale a altura
+ * cheia, e os ombros contam (o cone do cume ao pé ficaria até 12% da altura abaixo deles).
  */
 export function rangeTop(site: { h: number; form: MassifForm; kind: number }, rho: number): number {
-  let top = 0;
-  for (const [far, y] of massifProfile(site.form, site.kind).crown) if (far >= rho) top = Math.max(top, y);
-  return top * site.h;
+  const roof = massifProfile(site.form, site.kind).roof;
+  return roof[Math.min(roof.length - 1, Math.max(0, Math.floor(rho / ROOF_STEP)))] * site.h;
 }
 
 /** Escala (0 a 1) do maciço cuja peça mais próxima está a `d` do centro dele: as duas leis acima, com a entrada suave. */

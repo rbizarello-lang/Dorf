@@ -35,7 +35,7 @@ Um tema pode pedir que os maciços mais altos do sorteio troquem de forma e cres
 
 ### As leis valem sozinhas para qualquer forma
 
-A lei do pé e a lei da vista leem o perfil do molde de verdade (`massifProfile`: alcance do pé e coroa). Uma mesa tem o topo largo, então a mesma conta a deixa mais baixa ou mais longe que uma serra da mesma altura, sem regra nova. O teste confere as duas leis por força bruta com os vértices reais de cada forma (240 tabuleiros, 15 mil maciços): o ponto de maciço mais alto visto de uma casa fica a 0,574 de tangente, contra 0,627 do jogo; a folga mínima do pé é 0,39.
+A lei do pé e a lei da vista leem o perfil do molde de verdade (`massifProfile`: alcance do pé e coroa). Uma mesa tem o topo largo, então a mesma conta a deixa mais baixa ou mais longe que uma serra da mesma altura, sem regra nova. O teste confere as duas leis por força bruta com os vértices reais de cada forma (300 tabuleiros, 18 mil maciços, inclusive os extremos: todo maciço gigante e três vezes maior, pegada três vezes a altura, pegada de um terço dela): o ponto de maciço mais alto visto de uma casa fica a 0,574 de tangente, contra 0,627 do jogo; a folga mínima do pé é 0,37.
 
 ### Segunda cor de mata (`range.forest2`)
 
@@ -58,7 +58,7 @@ A thread dos temas novos concordou com a serra nos três temas dela e passou as 
 
 ### O que a segunda revisão do PR #179 sugeriu, feito aqui
 
-- A folga da câmera sobre a encosta usa o teto real do molde (`rangeTop`), não o cone.
+- A folga da câmera sobre a encosta usa o teto do molde (`rangeTop`), não o cone. O teto sai exato das faces do molde (`MassifProfile.roof`), e não só dos vértices: a terceira revisão mediu que a coroa de vértices deixava a superfície passar até 0,44 da altura acima dela. O teste confere o miolo de cada face.
 - O limite da câmera rasante tem oráculo no teste (os vértices do molde contra o raio da câmera).
 - O teste cobre a troca de molde cheio para leve, a troca de forma e o desligar e religar da maquete.
 - A folga do pé subiu de 3,0 para 3,1, por causa do encaixe fluido, que desloca o desenho das casas em até 0,3.
@@ -81,5 +81,9 @@ Nos temas que já tinham serra a troca de forma quase não mexe: Egito -0,2%, Br
 
 1. **O Oriente mudou de cara** (de picos de tinta para morros e vulcão). É dado de uma linha; se o Roger preferir os picos, voltam.
 2. **A Holanda ficou mais plana** dentro do tabuleiro. Também é um número só (`swell`).
-3. **GPU real:** a mesma pendência da rodada 1 (custo de pixels com o zoom aberto).
+3. **GPU real:** a mesma pendência da rodada 1 (custo de pixels com o zoom aberto). A segunda cor de mata soma duas leituras de textura por pixel de maciço em todos os temas (nos que não a usam as duas cores são iguais); só a GPU real diz se vale separar.
 4. **Próxima rodada:** o relevo de dentro das peças por tema (a serra da peça ainda é a mesma em quase todos), e a neve do vulcão do Oriente acompanhar a estação.
+
+## 5. Revisão independente (04/12)
+
+Aprovada, sem defeito que bloqueie. O revisor confirmou que a serra saiu idêntica à de antes (moldes e perfil comparados bit a bit com a `main`), tentou derrubar as duas leis com 11 mil maciços nos extremos (amostrando o miolo das faces e o disco inteiro de cada casa) e não conseguiu. As sugestões dele entraram antes do merge: o teto exato da encosta para a câmera, os extremos e a troca de volta (tema com gigantes para tema sem) nos testes, e os números do molde leve (73 a 96 triângulos, não ~60).

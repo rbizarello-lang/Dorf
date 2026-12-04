@@ -4,7 +4,7 @@ import { mulberry32 } from './rng';
 
 /** Moldes diferentes de maciço (cada um é um lote no render). */
 export const MASSIF_KINDS = 3;
-/** Divisões da grade do molde por lado: cheia (~170 triângulos) e leve (~60, Baixa e Média). */
+/** Divisões da grade do molde por lado: cheia (170 a 225 triângulos) e leve (73 a 96, Baixa e Média). */
 export const MASSIF_CELLS = 11;
 export const MASSIF_CELLS_LIGHT = 7;
 
@@ -185,6 +185,62 @@ export interface MassifProfile {
    * vista precisa: um raio que passa por cima de todos eles passa por cima do maciço inteiro, em qualquer giro.
    */
   crown: readonly (readonly [number, number])[];
+  /**
+   * Teto: a maior altura da SUPERFÍCIE do molde a `k · ROOF_STEP` raios do eixo ou mais longe (não cresce com `k`). A coroa, só de
+   * vértices, não serve para isso: a face entre um vértice de perto e um de longe passa acima dos vértices de longe. Sai exato de
+   * cada triângulo (`faceTop`), cheio e leve.
+   */
+  roof: readonly number[];
+}
+
+/** Passo da tabela do teto (`MassifProfile.roof`), em raios da pegada. */
+export const ROOF_STEP = 1 / 48;
+
+/**
+ * A maior altura do triângulo (vértices em `p[t .. t+8]`) entre os pontos a `rho` ou mais do eixo; 0 se não há nenhum acima do chão.
+ * A altura é linear no triângulo, então o máximo fora do disco de raio `rho` fica num vértice de fora, num cruzamento de aresta com
+ * o círculo ou no ponto do círculo para onde a face sobe (se ele cai dentro do triângulo).
+ */
+function faceTop(p: Float32Array, t: number, rho: number): number {
+  let top = 0;
+  for (let a = 0; a < 3; a++) {
+    const i = t + a * 3, j = t + ((a + 1) % 3) * 3;
+    const x = p[i], y = p[i + 1], z = p[i + 2], dx = p[j] - x, dy = p[j + 1] - y, dz = p[j + 2] - z;
+    if (x * x + z * z >= rho * rho) top = Math.max(top, y);
+    const qa = dx * dx + dz * dz, qb = 2 * (x * dx + z * dz), qc = x * x + z * z - rho * rho;
+    const disc = qb * qb - 4 * qa * qc;
+    if (qa > 0 && disc >= 0) {
+      const root = Math.sqrt(disc);
+      for (const u of [(-qb - root) / (2 * qa), (-qb + root) / (2 * qa)]) if (u >= 0 && u <= 1) top = Math.max(top, y + dy * u);
+    }
+  }
+  // O ponto do círculo na direção em que a face sobe: y = y0 + gx·(x - x0) + gz·(z - z0) no plano do triângulo.
+  const x0 = p[t], y0 = p[t + 1], z0 = p[t + 2];
+  const ux = p[t + 3] - x0, uy = p[t + 4] - y0, uz = p[t + 5] - z0, vx = p[t + 6] - x0, vy = p[t + 7] - y0, vz = p[t + 8] - z0;
+  const det = ux * vz - uz * vx;
+  if (Math.abs(det) > 1e-12 && rho > 0) {
+    const gx = (uy * vz - vy * uz) / det, gz = (ux * vy - vx * uy) / det, g = Math.hypot(gx, gz);
+    if (g > 1e-12) {
+      const px = (rho * gx) / g - x0, pz = (rho * gz) / g - z0;
+      const a = (px * vz - pz * vx) / det, b = (ux * pz - uz * px) / det;
+      if (a >= 0 && b >= 0 && a + b <= 1) top = Math.max(top, y0 + uy * a + vy * b);
+    }
+  }
+  return top;
+}
+
+/** Dos pares [longe, alto], os que nenhum outro vence nas duas medidas: do mais longe para o mais perto, fica quem sobe. */
+function pareto(pts: [number, number][]): [number, number][] {
+  pts.sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+  const out: [number, number][] = [];
+  let top = 0;
+  for (const p of pts) {
+    if (p[1] > top) {
+      top = p[1];
+      out.push(p);
+    }
+  }
+  return out;
 }
 
 const PROFILES = new Map<string, MassifProfile>();
@@ -196,9 +252,12 @@ export function massifProfile(form: MassifForm, kind: number): MassifProfile {
   const done = PROFILES.get(id);
   if (done) return done;
   const pts: [number, number][] = [];
+  const roof: number[] = [];
+  const moulds: Float32Array[] = [];
   let reach = 0;
   for (const cells of [MASSIF_CELLS, MASSIF_CELLS_LIGHT]) {
     const { pos } = massifMould(form, k, cells);
+    moulds.push(pos);
     for (let t = 0; t < pos.length; t += 9) {
       for (let a = 0; a < 3; a++) {
         const i = t + a * 3, j = t + ((a + 1) % 3) * 3;
@@ -217,17 +276,14 @@ export function massifProfile(form: MassifForm, kind: number): MassifProfile {
       }
     }
   }
-  // Fronteira de Pareto: do mais longe para o mais perto do eixo, fica quem é mais alto que todos os que estão mais longe.
-  pts.sort((a, b) => b[0] - a[0] || b[1] - a[1]);
-  const crown: [number, number][] = [];
-  let top = 0;
-  for (const p of pts) {
-    if (p[1] > top) {
-      top = p[1];
-      crown.push(p);
-    }
+  // O teto, degrau a degrau para fora, até passar do pé (o último degrau é 0).
+  for (let n = 0; ; n++) {
+    let top = 0;
+    for (const pos of moulds) for (let t = 0; t < pos.length; t += 9) top = Math.max(top, faceTop(pos, t, n * ROOF_STEP));
+    roof.push(top);
+    if (top <= 0) break;
   }
-  const profile = { reach, crown };
+  const profile = { reach, crown: pareto(pts), roof };
   PROFILES.set(id, profile);
   return profile;
 }

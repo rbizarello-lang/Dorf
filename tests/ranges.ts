@@ -3,7 +3,7 @@
 // olha a peça mais próxima e a coroa do molde), determinismo, independência da ordem das jogadas e a serra que só recua.
 // Só aparência: nada disto entra no replay. A geometria das casas é reescrita aqui (grade flat-top de raio 1), sem chamar hex.ts.
 import { MASSIF_CELLS, MASSIF_CELLS_LIGHT, MASSIF_FORMS, MASSIF_KINDS, massifMould, type MassifForm } from '../src/core/massif';
-import { RANGE_REACH, rangeSites, type RangeSpec } from '../src/core/ranges';
+import { RANGE_REACH, rangeSites, rangeTop, type RangeSpec } from '../src/core/ranges';
 import { mulberry32 } from '../src/core/rng';
 
 let failed = 0;
@@ -102,6 +102,40 @@ for (const f of MASSIF_FORMS) check(JSON.stringify(Array.from(massifMould(f, 1, 
 // A inclinação mais baixa da curva do zoom (0,56 rad, `cameraRig.ts`): um raio que desce da câmera nunca é mais deitado que isto.
 const SIGHT = Math.tan(0.56);
 // Os temas de hoje e os casos de borda: cada forma, com e sem gigantes, estreita e larga.
+// O teto de quem está em cima da encosta (`rangeTop`, que a câmera usa): nenhum ponto da SUPERFÍCIE do molde, a `rho` do eixo ou
+// mais longe, passa dele. Confere o miolo das faces (não só os vértices), no molde cheio e no leve; no cume vale a altura cheia.
+// E é um teto justo: a cada 0,02 raio fica a menos de 0,12 da altura acima do ponto mais alto amostrado dali para fora.
+{
+  let worst = 0, loose = 0;
+  for (const form of MASSIF_FORMS) {
+    for (let kind = 0; kind < MASSIF_KINDS; kind++) {
+      const site = { h: 1, form, kind };
+      const env = new Float64Array(80);
+      for (const cells of [MASSIF_CELLS, MASSIF_CELLS_LIGHT]) {
+        const { pos } = massifMould(form, kind, cells);
+        for (let t = 0; t < pos.length; t += 9) {
+          for (let a = 0; a <= 10; a++) {
+            for (let b = 0; a + b <= 10; b++) {
+              const u = a / 10, v = b / 10, w = 1 - u - v;
+              const x = pos[t] * u + pos[t + 3] * v + pos[t + 6] * w, y = pos[t + 1] * u + pos[t + 4] * v + pos[t + 7] * w, z = pos[t + 2] * u + pos[t + 5] * v + pos[t + 8] * w;
+              if (y <= 0) continue;
+              const rho = Math.hypot(x, z), k = Math.min(79, Math.floor(rho / 0.02));
+              worst = Math.max(worst, y - rangeTop(site, rho));
+              env[k] = Math.max(env[k], y);
+            }
+          }
+        }
+      }
+      for (let k = 78; k >= 0; k--) env[k] = Math.max(env[k], env[k + 1]);
+      for (let k = 0; k < 80; k++) loose = Math.max(loose, rangeTop(site, k * 0.02) - env[k]);
+      check(Math.abs(rangeTop(site, 0) - env[0]) < 1e-9, `${form} ${kind}: o teto no eixo (${rangeTop(site, 0).toFixed(3)}) não é o cume (${env[0].toFixed(3)})`);
+      check(rangeTop(site, 9) === 0, `${form} ${kind}: há teto fora do pé`);
+    }
+  }
+  check(worst <= 1e-9, `um ponto da superfície do molde passa ${worst.toFixed(3)} acima do teto de \`rangeTop\``);
+  check(loose < 0.12, `o teto de \`rangeTop\` ficou frouxo (${loose.toFixed(3)} da altura acima da superfície)`);
+}
+
 const SPECS: RangeSpec[] = [
   { height: 6.4, density: 0.72, spread: 1.1, form: 'serra' },
   { height: 5.8, density: 0.5, spread: 0.55, form: 'serra' },
@@ -111,6 +145,9 @@ const SPECS: RangeSpec[] = [
   { height: 3.4, density: 0.6, spread: 1.3, form: 'domo', giant: { form: 'vulcao', scale: 1.9, share: 0.08 } },
   { height: 3.6, density: 0.65, spread: 1.45, form: 'domo', giant: { form: 'serra', scale: 1.4, share: 0.2 } },
   { height: 5, density: 0.5, spread: 1.2, form: 'vulcao' },
+  // Os extremos: todo maciço gigante e bem maior, pegada muito larga; e pegada muito estreita.
+  { height: 4, density: 0.6, spread: 3, form: 'mesa', giant: { form: 'domo', scale: 3, share: 1 } },
+  { height: 5, density: 0.6, spread: 0.3, form: 'vulcao', giant: { form: 'serra', scale: 1, share: 0 } },
 ];
 const sig = (list: ReturnType<typeof rangeSites>) =>
   list

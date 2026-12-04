@@ -105,6 +105,11 @@ check(sig(c) === sig(a), 'voltar ao tema não devolve a mesma serra');
   g.sync(7, small, 0, true);
   g.update(0, 0, null);
   check(sig(g) === want(7, small, ORIENTE) && g.stats().tris === full, 'religar depois da maquete não devolve a mesma serra');
+  // A volta: de um tema com gigantes para um sem (o último lote deixa de ser vulcão e volta a ser serra).
+  g.configure(ALPES, false);
+  g.sync(7, small, 0, true);
+  g.update(0, 0, null);
+  check(sig(g) === want(7, small, ALPES) && tris(g) === alpine && g.drawn().every((m) => m.form === 'serra'), 'de volta do tema com gigantes a camada não desenha a serra de antes');
 }
 
 // 4. Troca de semente sem ser instantânea (não acontece hoje, mas a camada não pode misturar): cresce do zero até a serra certa.
