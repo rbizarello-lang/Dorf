@@ -17,7 +17,8 @@ import { palmeira } from './arvores-palmeiras';
 // Três níveis de detalhe da MESMA árvore (`Lod`), para o detalhe não pesar na vista de jogo:
 //   0 = de perto (a câmera chegou; é aqui que a miniatura aparece inteira), teto de 900 triângulos;
 //   1 = vista de jogo (as mesmas massas com menos faces), teto de 260;
-//   2 = de longe (octaedros e cones de 3 lados, sem tronco onde a copa o esconde), teto de 110.
+//   2 = de longe (octaedros e cones de 3 lados, sem tronco onde a copa o esconde), teto de 110; os tufos da espécie
+//       são juntados em duas ou três massas (`lean`), porque é nesta forma que o lote inteiro fica (ver `World.syncTrees`).
 // As massas grandes têm de estar no mesmo lugar e com o mesmo tamanho nos três níveis: a troca não pode dar pulo.
 //
 // Contrato das partes, o de lib.ts: `color: '#fff', tint: 1` é a folhagem (a cor da instância a tinge; `softCanopy`
@@ -67,10 +68,16 @@ export interface TuftOpts {
   small?: boolean;
 }
 
+/** Centro e meias medidas de cada tufo (para o nível 2 juntar os tufos em poucas massas, `lean`). */
+const BLOB = new WeakMap<Part, number[]>();
+
+const MID_BLOB = 0.062;
+
 /** A esfera de partida do tufo: 80 faces (massa de perto), 32 (raminho de perto), 20 (massa na vista de jogo) ou 8. */
 function blob(r: number, lod: Lod, small: boolean): THREE.BufferGeometry {
   if (lod === 0) return small ? new THREE.OctahedronGeometry(r, 1) : new THREE.IcosahedronGeometry(r, 1);
-  return lod === 1 && !small ? new THREE.IcosahedronGeometry(r, 0) : new THREE.OctahedronGeometry(r, 0);
+  // Na vista de jogo a massa pequena (raio abaixo de `MID_BLOB`) tem 8 faces: com 40 pixels de árvore, não se vê a diferença.
+  return lod === 1 && !small && r >= MID_BLOB ? new THREE.IcosahedronGeometry(r, 0) : new THREE.OctahedronGeometry(r, 0);
 }
 
 /**
@@ -95,11 +102,13 @@ export function tuft(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts = {}
     shade[i] = (0.84 + (n - 0.5) * 0.62) * (l0 + (l1 - l0) * (y * 0.5 + 0.5));
   }
   g.setAttribute('shade', new THREE.BufferAttribute(shade, 1));
-  return { geo: g, color: o.color ?? '#fff', tint: o.color ? (o.tint ?? 0) : 1, round: true };
+  const part: Part = { geo: g, color: o.color ?? '#fff', tint: o.color ? (o.tint ?? 0) : 1, round: true };
+  BLOB.set(part, [at[0], at[1], at[2], r * sx, r * sy, r * sz]);
+  return part;
 }
 
 export interface CrownOpts extends TuftOpts {
-  /** Tufos pequenos colados na superfície da massa (nível 0; no nível 1 entra metade deles, no 2 nenhum). Padrão 6. */
+  /** Tufos pequenos colados na superfície da massa (nível 0; no nível 1 entra um terço deles, no 2 nenhum). Padrão 6. */
   sprigs?: number;
   /** Tamanho dos tufos pequenos em relação à massa (padrão 0,42). */
   sprig?: number;
@@ -113,12 +122,12 @@ export interface CrownOpts extends TuftOpts {
  */
 export function crown(r: number, at: V3, seed: number, lod: Lod, o: CrownOpts = {}): Part[] {
   const parts = [tuft(r, at, seed, lod, o)];
-  const all = o.sprigs ?? 6, n = lod === 0 ? all : lod === 1 ? Math.ceil(all / 2) : 0;
+  const all = o.sprigs ?? 6, n = lod === 0 ? all : lod === 1 ? Math.ceil(all / 3) : 0;
   const [sx, sy, sz] = o.s ?? [1, 1, 1], k = o.sprig ?? 0.42, up = o.up ?? 0.25;
   for (let i = 0; i < n; i++) {
     // Do topo para o equador (e um pouco abaixo dele): `t` desce de 1 até -0,35 quando `up` é 0. O lugar de cada raminho
     // sai do índice entre TODOS (`all`), não entre os do nível: os que ficam no nível 1 estão onde estavam no 0.
-    const j = lod === 1 ? i * 2 : i;
+    const j = lod === 1 ? i * 3 : i;
     const t = 1 - ((j + 0.5) / all) * (1.35 - up), a = j * 2.39996 + seed, h = Math.sqrt(Math.max(0, 1 - t * t));
     const sr = r * k * (0.8 + rnd(j, seed) * 0.45), out = 0.86 + rnd(j + 31, seed) * 0.14;
     parts.push(tuft(sr, [at[0] + Math.cos(a) * h * r * sx * out, at[1] + t * r * sy * out, at[2] + Math.sin(a) * h * r * sz * out], seed + 17 * (j + 1), lod, { ...o, s: [1, 0.85, 1], lobes: 0.2, small: true }));
@@ -143,13 +152,20 @@ export interface BoleOpts {
   bark?: number;
 }
 
+/** Nível 2: a reta do pé à ponta do caminho; o pé sobe o que o anel inclinado desceria abaixo do chão. */
+function straight(path: V3[], r: number): V3[] {
+  const a = path[0], b = path[path.length - 1], run = Math.hypot(b[0] - a[0], b[2] - a[2]), len = Math.hypot(run, b[1] - a[1]) || 1;
+  return [[a[0], a[1] + (r * run) / len, a[2]], b];
+}
+
 /**
  * Tronco ao longo de um caminho, mais fino em cima e alargando em raiz no pé. Nível 0: 7 lados e o caminho suavizado;
- * nível 1: 4 lados; nível 2: 3 lados e o caminho cru.
+ * nível 1: 4 lados e um trecho a menos; nível 2: 3 lados e uma reta do pé à ponta.
  */
 export function bole(path: V3[], r0: number, r1: number, color: Col, lod: Lod, o: BoleOpts = {}): Part {
-  const flare = o.flare ?? 0.7, [l0, l1] = o.light ?? [0.78, 1.06], bark = o.bark ?? 0.1;
-  const pts = lod === 0 ? curve(path, Math.max(4, path.length * 2)) : lod === 1 ? curve(path, Math.max(2, path.length)) : path;
+  // No nível 2 o tronco é uma reta de dois anéis: com o alargamento inteiro do pé ele viraria uma pirâmide.
+  const flare = (o.flare ?? 0.7) * (lod === 2 ? 0.3 : 1), [l0, l1] = o.light ?? [0.78, 1.06], bark = o.bark ?? 0.1;
+  const pts = lod === 0 ? curve(path, Math.max(4, path.length * 2)) : lod === 1 ? curve(path, Math.max(2, path.length - 1)) : straight(path, r0 * (1 + flare));
   const g = sweep(pts, (t) => { const r = (r0 + (r1 - r0) * t) * (1 + flare * Math.exp(-t * 9)); return [r, r]; }, lod === 0 ? 7 : lod === 1 ? 4 : 3, 2, [false, false]);
   const pos = g.attributes.position as THREE.BufferAttribute;
   const y0 = path[0][1], y1 = path[path.length - 1][1];
@@ -267,5 +283,53 @@ export const parts = (...p: Bits[]): Part[] => (p.flat(4) as (Part | null | fals
 
 /** A árvore de miniatura da espécie no nível pedido, ou null se a espécie ainda não tem uma (fica a de antes). */
 export function miniTree(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
-  return folhosa(geo, trunk, lod) ?? florida(geo, trunk, lod) ?? conifera(geo, trunk, lod) ?? palmeira(geo, trunk, lod);
+  const list = folhosa(geo, trunk, lod) ?? florida(geo, trunk, lod) ?? conifera(geo, trunk, lod) ?? palmeira(geo, trunk, lod);
+  return list && lod === 2 ? lean(list) : list;
+}
+
+/** Quantas massas sobram no nível 2 para `n` tufos da mesma cor. */
+const leanCount = (n: number) => (n <= 2 ? n : n <= 5 ? 2 : 3);
+
+/**
+ * Nível 2: junta os tufos de cada cor em duas ou três massas (um octaedro do tamanho da caixa de cada grupo). A caixa da
+ * copa fica a mesma, então a troca de nível não pula; o que se perde é o recorte entre os tufos, que de longe não se vê.
+ * Os grupos saem dos tufos maiores, cada um o mais longe possível dos já escolhidos (sem sorteio: a forma é sempre a mesma).
+ */
+function lean(list: Part[]): Part[] {
+  const out: Part[] = [], byColor = new Map<string, { p: Part; b: number[] }[]>();
+  for (const p of list) {
+    const b = BLOB.get(p);
+    if (!b) { out.push(p); continue; }
+    const k = `${String(p.color)}|${p.tint ?? 0}`;
+    byColor.set(k, [...(byColor.get(k) ?? []), { p, b }]);
+  }
+  for (const g of byColor.values()) {
+    const K = leanCount(g.length);
+    if (K === g.length) { out.push(...g.map((x) => x.p)); continue; }
+    const vol = (b: number[]) => b[3] * b[4] * b[5], far = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const top = Math.max(...g.map((x) => vol(x.b)));
+    const seeds = [g.reduce((a, x) => (vol(x.b) > vol(a.b) ? x : a))];
+    while (seeds.length < K) {
+      let best = g[0], score = -1;
+      for (const x of g) {
+        if (seeds.includes(x)) continue;
+        const sc = Math.min(...seeds.map((s) => far(s.b, x.b))) * (0.5 + vol(x.b) / top);
+        if (sc > score) { score = sc; best = x; }
+      }
+      seeds.push(best);
+    }
+    const lo = seeds.map(() => [Infinity, Infinity, Infinity]), hi = seeds.map(() => [-Infinity, -Infinity, -Infinity]);
+    for (const x of g) {
+      let n = 0;
+      for (let k = 1; k < K; k++) if (far(seeds[k].b, x.b) < far(seeds[n].b, x.b)) n = k;
+      for (let a = 0; a < 3; a++) { lo[n][a] = Math.min(lo[n][a], x.b[a] - x.b[a + 3]); hi[n][a] = Math.max(hi[n][a], x.b[a] + x.b[a + 3]); }
+    }
+    const p0 = g[0].p, tinted = (p0.tint ?? 0) >= 1 && p0.color === '#fff';
+    seeds.forEach((_, n) => {
+      const c: V3 = [(lo[n][0] + hi[n][0]) / 2, (lo[n][1] + hi[n][1]) / 2, (lo[n][2] + hi[n][2]) / 2];
+      const s: V3 = [(hi[n][0] - lo[n][0]) / 2, (hi[n][1] - lo[n][1]) / 2, (hi[n][2] - lo[n][2]) / 2];
+      out.push(tuft(1, c, 5 + n * 7, 2, { s, lobes: 0.1, flat: 0, ...(tinted ? {} : { color: p0.color, tint: p0.tint }) }));
+    });
+  }
+  return out;
 }

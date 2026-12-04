@@ -464,9 +464,34 @@ Pedido do Roger em 04/12/2026: "Buscar um aprimoramento do desenho das árvores.
 - **Copa em tufos:** vários tufos irregulares de tamanhos diferentes (`tuft`, `crown` em `kits/arvore.ts`), com raminhos menores no contorno, mais escuros embaixo e mais claros no alto.
 - **Tronco de verdade:** alarga no pé, com raízes à mostra nas árvores grandes, curva-se e abre em galhos que se veem por baixo da copa (`bole`, `bough`, `roots`).
 - **Coníferas em andares** de saia irregular com pontas caídas (`skirt`), e não cones lisos; **palmeiras** com folhas arqueadas uma a uma (`frond`) e estipe com anéis.
-- **Três níveis de detalhe da mesma árvore:** de perto (até 900 triângulos, só com a câmera a menos de 9,5 e da Alta para cima), na vista de jogo (até 260) e de longe (até 110). As massas grandes ficam no mesmo lugar nos três, para a troca não saltar; o teste confere.
+- **Três níveis de detalhe da mesma árvore:** de perto (até 900 triângulos), na vista de jogo (até 260) e de longe (até 110). As massas grandes ficam no mesmo lugar nos três, para a troca não saltar; o teste confere.
+- **O detalhe fica onde a câmera está.** A mata inteira é desenhada na forma de longe, e só as árvores que estão na tela e perto do olho passam para a forma da vista de jogo (no máximo 2.600); com a câmera a menos de 9,5 e da Alta para cima, as 140 mais próximas do ponto para onde a câmera olha ganham a forma cheia. Assim o custo acompanha o que se vê, e não o tamanho do tabuleiro. A primeira versão trocava a mata inteira de uma vez e punha 37% de triângulos a mais na vista de jogo da Holanda com 300 peças (medidas em "Custo das ondas 2 a 4 e das árvores de miniatura").
 
 As espécies estão em quatro arquivos de família (`kits/arvores-folhosas.ts`, `-floridas.ts`, `-coniferas.ts`, `-palmeiras.ts`), desenhadas por quatro agentes em paralelo sobre as mesmas ferramentas, com revisão das pranchas a cada entrega. `?arvores=base` volta às árvores de antes, e `?gallery=tree:&theme=<tema>&lod=0|1|2` mostra cada nível.
+
+## Custo das ondas 2 a 4 e das árvores de miniatura
+
+Medido no mesmo build, com 300 peças, na Alta, Paisagem viva ligada e por software (`?webgl&stress=300&seed=42&quality=high&viva=1&theme=<tema>`), com e sem `&arvores=base&vegetacao=base`, em três distâncias de câmera: de longe (`rig.dist` 24, a mata toda na forma leve), na vista de jogo (13) e de perto (7, dentro da mata). Triângulos desenhados e draw calls, o maior de seis quadros:
+
+| Tema | Longe antes | depois | | Jogo antes | depois | | Perto antes | depois | | Draw calls (jogo) | (perto) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Holanda | 1.276 mil | 1.351 mil | +5,9% | 2.100 mil | 2.089 mil | -0,5% | 2.043 mil | 2.141 mil | +4,8% | 118 → 125 | 123 → 133 |
+| Egito | 1.495 mil | 1.430 mil | -4,3% | 2.263 mil | 2.138 mil | -5,5% | 2.214 mil | 2.187 mil | -1,2% | 131 → 138 | 136 → 148 |
+| Oriente | 1.180 mil | 1.295 mil | +9,7% | 1.793 mil | 1.766 mil | -1,5% | 1.736 mil | 1.805 mil | +4,0% | 130 → 138 | 135 → 150 |
+| Brasil | 1.698 mil | 1.753 mil | +3,2% | 2.621 mil | 2.626 mil | +0,2% | 2.573 mil | 2.681 mil | +4,2% | 140 → 143 | 146 → 154 |
+| Inverno | 1.212 mil | 1.309 mil | +8,0% | 1.811 mil | 1.806 mil | -0,3% | 1.762 mil | 1.822 mil | +3,4% | 123 → 130 | 129 → 141 |
+| Alpes | 1.116 mil | 1.222 mil | +9,5% | 1.743 mil | 1.826 mil | +4,8% | 1.707 mil | 1.849 mil | +8,3% | 113 → 115 | 120 → 126 |
+| Provença | 1.237 mil | 1.375 mil | +11,2% | 1.970 mil | 2.033 mil | +3,2% | 1.925 mil | 2.090 mil | +8,6% | 112 → 119 | 117 → 129 |
+| Nova Inglaterra | 1.915 mil | 2.053 mil | +7,2% | 3.442 mil | 3.469 mil | +0,8% | 3.393 mil | 3.526 mil | +3,9% | 110 → 116 | 116 → 127 |
+| Capadócia | 1.348 mil | 1.336 mil | -0,9% | 2.227 mil | 2.089 mil | -6,2% | 2.186 mil | 2.147 mil | -1,8% | 108 → 113 | 114 → 123 |
+
+- **Vista de jogo:** de -6,2% a +4,8%. É onde se joga, e é onde a primeira versão das miniaturas falhava: com a mata inteira trocada para o nível 1 de uma vez, a Holanda ia a 2.884 mil triângulos (+37%) e os Alpes a 2.496 mil (+43%). Com o detalhe emprestado só às árvores na tela e perto do olho (de 335 a 858 árvores nestas cenas), o custo ficou no de antes.
+- **De longe:** até +9,7%, menos a Provença, com +11,2%. O que pesa ali não é a forma leve das árvores (22 a 34 triângulos na Provença, contra 10 a 38 de antes): são as árvores a mais da alameda de plátanos dos dois lados de cada estrada, que é a marca do tema. A alameda já foi espaçada (passo de 0,20 para 0,24) e a oliveira de longe perdeu dois galhos; o resto é o preço da alameda.
+- **De perto:** até +8,6%. As 140 árvores na forma cheia somam perto de 100 mil triângulos, e o resto da mata, na forma de longe, devolve uma parte.
+- **Draw calls:** cada espécie à vista custa um lote a mais no anel do meio e outro no de perto. Na vista de jogo são 2 a 8 a mais (até +6,3%); de perto, 6 a 15: o Oriente e a Provença passam um pouco dos 10% (+11,1% e +10,3%) e os outros ficam até +9,5%. São lotes pequenos (140 árvores de perto no total) e somem quando a câmera se afasta.
+- **Sem a chave, cena pequena:** o caso de orçamento do smoke (Holanda, 61 peças, câmera aberta) mede 365 mil triângulos, dentro do teto de 378 mil que já existia, e 152 draw calls (teto 160): os tetos não mudaram.
+
+As árvores de miniatura têm, na média da mata de cada tema, 453 a 798 triângulos de perto, 97 a 149 na vista de jogo (as de antes tinham 36 a 121) e 15 a 45 de longe (13 a 48). As instâncias da mata não mudam com as miniaturas; as fileiras e a árvore da praça somam árvores, e a mata rala do Egito, do Brasil e da Capadócia tira.
 
 ## Decisões para o Roger
 

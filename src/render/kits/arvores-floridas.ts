@@ -49,8 +49,11 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
         bole([[0, 0, 0], [0.002, 0.014, 0], [0.016, 0.034, 0.008], [-0.012, 0.068, 0.002], fork], 0.036, 0.026, bark, lod, { flare: 0.9, bark: 0.24, light: [0.7, 1.05] }),
         lod === 0 && { geo: new THREE.IcosahedronGeometry(0.03, 0).scale(1.1, 0.8, 1).translate(0.018, 0.052, 0.012), color: bark, round: true },
         roots(3, 0.022, 0.08, bark, lod, 9),
-        arm(fork, [-0.038, 0.136, 0.012], 0.019, 0.013, bark, lod, 0.01), arm([-0.038, 0.136, 0.012], l, 0.013, 0.009, bark, lod, 0.01),
-        arm(fork, [0.042, 0.152, -0.01], 0.019, 0.013, bark, lod, 0.01), arm([0.042, 0.152, -0.01], r, 0.013, 0.009, bark, lod, 0.01),
+        // De longe cada braço é uma haste só, da forquilha à copa (a oliveira é um terço da mata da Provença).
+        lod === 2 ? [arm(fork, l, 0.019, 0.009, bark, lod), arm(fork, r, 0.019, 0.009, bark, lod)] : [
+          arm(fork, [-0.038, 0.136, 0.012], 0.019, 0.013, bark, lod, 0.01), arm([-0.038, 0.136, 0.012], l, 0.013, 0.009, bark, lod, 0.01),
+          arm(fork, [0.042, 0.152, -0.01], 0.019, 0.013, bark, lod, 0.01), arm([0.042, 0.152, -0.01], r, 0.013, 0.009, bark, lod, 0.01),
+        ],
         lod < 2 && arm(fork, [0.002, 0.2, 0.03], 0.01, 0.006, bark, lod),
         crown(0.07, [-0.09, 0.2, 0.022], 430, lod, { s: [1.2, 0.74, 1.1], flat: 0.45, light: [0.74, 1.12], sprigs: 2, sprig: 0.5 }),
         crown(0.066, [0.098, 0.236, -0.026], 431, lod, { s: [1.15, 0.78, 1.1], flat: 0.45, light: [0.76, 1.12], sprigs: 2, sprig: 0.5 }),

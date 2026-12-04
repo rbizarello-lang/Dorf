@@ -84,7 +84,7 @@ export const provenca: Theme = {
   // Garrigue: almofadas baixas de tomilho e alecrim, e a flor em haste (a papoula, o íris).
   undergrowth: { bush: 'cushion', flower: 'stalk' },
   // Arrumação (onda 4 do estudo da vegetação): os plátanos dos dois lados da estrada e o plátano da praça; o cipreste é o quebra-vento da lavoura.
-  hedgerows: [{ geo: 'plane', colors: ['#7f9a4a', '#8aa552', '#718c40'], along: 'via', chance: 0.6, gap: 0.2, both: true }],
+  hedgerows: [{ geo: 'plane', colors: ['#7f9a4a', '#8aa552', '#718c40'], along: 'via', chance: 0.6, gap: 0.24, both: true }],
   squareTree: { geo: 'plane', colors: ['#7f9a4a', '#8aa552'], scale: 2.0 },
   rock: '#d6ccb4',
   // Detalhes vivos: jarras de barro e varal nos quintais, a fonte de pedra na praça, medas na garrigue, cestos da colheita
