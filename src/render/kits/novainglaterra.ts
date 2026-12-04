@@ -531,6 +531,8 @@ export function schoolhouseGeometry(P: Prims, [wall, roof, trim]: [Col, Col, Col
     const g = new THREE.BoxGeometry(s, 0.006, L + 2 * EAVE).translate(0, 0.003, 0).rotateZ(-sd * th).translate(mx, my, 0);
     parts.push({ geo: g, color: roof, grad: [0.88, 1.08, H, ridge] });
   }
+  // Tábua de cumeeira: fecha o V onde as duas placas se encontram.
+  parts.push({ geo: P.box(0.012, 0.005, L + 2 * EAVE, 0, ridge - 0.001, 0), color: roof });
   // Campanário na ponta da frente da cumeeira: a base de tábua, os quatro esteios, o sino e o telhadinho em pirâmide.
   const BZ = fz - 0.018, BS = 0.026, by = ridge - 0.012, bt = by + 0.026;
   parts.push({ geo: P.box(BS, 0.026, BS, 0, by, BZ), color: trim });
@@ -563,7 +565,7 @@ export function schoolhouseGeometry(P: Prims, [wall, roof, trim]: [Col, Col, Col
     parts.push({ geo: P.box(0.002, 0.03, 0.014, sx * (W / 2 + 0.0012), 0.025, z), color: win, glow: 1 });
   }
   // Chaminé de tijolo do fogão, atrás, rente à cumeeira.
-  parts.push({ geo: P.box(0.012, 0.03, 0.012, 0, ridge - 0.012, -fz + 0.014), color: '#8a4a34' });
+  parts.push({ geo: P.box(0.012, 0.045, 0.012, 0, ridge - 0.012, -fz + 0.014), color: '#8a4a34' });
   // A bomba d'água do pátio, com a alavanca, e o cocho.
   parts.push({ geo: P.box(0.006, 0.03, 0.006, 0.07, 0, 0.09), color: '#3a4a3a' });
   parts.push({ geo: P.strut([0.07, 0.028, 0.09], [0.07 - 0.016, 0.036, 0.09], 0.0018), color: '#3a4a3a' });

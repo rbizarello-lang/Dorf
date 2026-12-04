@@ -548,8 +548,8 @@ export function pigeonnierGeometry(P: Prims, [wall, roof, glaze]: [Col, Col, Col
     { geo: P.box(T + 0.006, 0.004, T + 0.006, 0, 0.118, 0), color: STONE },
     // Telhado de telha-canal de uma água, com o beiral atrás e dos lados.
     { geo: onSlope(P.box(T + 0.014, 0.006, 0.091, 0, 0, -0.0065)), color: roof },
-    // A parede da frente sobe acima do telhado, com o capeamento de telha.
-    { geo: P.box(T + 0.002, 0.036, 0.012, 0, H + RS + 0.006, fz - 0.006), color: wall, grad: [0.9, 1.04, H + RS, H + RS + 0.036] },
+    // A parede da frente sobe acima do telhado, com o capeamento de telha; a mureta começa no topo da parede (sem face em comum com ela).
+    { geo: P.box(T + 0.002, 0.03, 0.012, 0, H + RS + 0.012, fz - 0.006), color: wall, grad: [0.9, 1.04, H + RS + 0.012, H + RS + 0.042] },
     { geo: P.box(T + 0.008, 0.005, 0.018, 0, H + RS + 0.042, fz - 0.006), color: roof },
   ];
   if (far) {

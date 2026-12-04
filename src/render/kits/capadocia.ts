@@ -684,7 +684,7 @@ export function kiliseGeometry(P: Prims, [tuff, det, fresco]: [Col, Col, Col], _
   chimney(-0.1, -0.08, 0.035, 0.11, 0.08);
   // A fachada talhada: o corte plano da rocha, um pouco mais claro que ela.
   const lighter = new THREE.Color(tuff).multiplyScalar(1.06);
-  const pf = panel(A, AX, AZ, 0, 0.11, 0.084, lighter);
+  const pf = panel(A, AX, AZ, 0, 0.12, 0.09, lighter);
   const wood = '#6a5038';
   if (far) {
     add(P.cone(0.026, 0.07, 5, -0.09, 0.03, 0.07), '#7f8f46');
