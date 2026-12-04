@@ -13,10 +13,10 @@ Capturas de perto, semente 7, 60 peças, Alta.
 
 ## 2. O que mudou
 
-Dois campos novos em `Theme.relief`, só dado (invariante 8), só no estilo `serra`:
+Dois campos novos em `Theme.relief`, só dado (invariante 8). `peaks` só vale no estilo `serra`; `knoll` vale para todo morro da peça:
 
-- **`peaks`** (0 a 1, padrão 0,55): a parte das peças com relevo que ganha serra de rocha; o resto ganha morro. O sorteio é o mesmo de sempre, só o corte muda: o morro que já era morro sai igual, a serra que fica é a mesma, e a peça que perde a serra ganha um morro (em poucas peças a outra pegada não cabe, e o relevo some ou aparece: menos de 6% na amostra do teste).
-- **`knoll: { tall?, trees? }`**: o morro do tema. `tall` multiplica a altura; `trees` é o arvoredo que sobe por ele mesmo na peça sem borda de mata, com as árvores de `slopeTrees`. Sem `trees`, o morro sem mata só tem moitas, como sempre.
+- **`peaks`** (0 a 1, padrão 0,55): a parte das peças com relevo que ganha serra de rocha; o resto ganha morro. O sorteio é o mesmo de sempre, só o corte muda: o morro que já era morro sai igual, a serra que fica é a mesma, e a peça que perde a serra ganha um morro. A pegada do morro é menor que a da serra, então ele cabe em peças onde a serra não cabia: com o corte mais baixo, MAIS peças têm relevo (na amostra do teste, do corte padrão para o de 0,2: Oriente 861 → 952, Nova Inglaterra 346 → 389, de 10% a 13% a mais). Nunca o contrário: toda peça que tinha relevo continua com relevo.
+- **`knoll: { tall?, trees? }`**: o morro do tema. `tall` multiplica a altura; `trees` é o arvoredo que sobe por ele mesmo, com ou sem borda de mata na peça, com as árvores de `slopeTrees`, longe da água e da via (7 cm) e fora da planta das casas, do marco, do poço e das outras construções. Sem `trees`, o morro sem mata só tem moitas, como sempre.
 
 | tema | antes | depois |
 |---|---|---|
@@ -28,22 +28,31 @@ Pranchas (antes à esquerda, depois à direita): [Oriente de perto](18-oriente-m
 
 Nada disto entra em regra, pontos, save ou replay (só aparência, sem `SAVE_VERSION`). Os temas sem os campos saem idênticos (`tests/tile-relief.ts` compara a peça com os campos no valor padrão e sem eles).
 
-## 3. Custo
+## 3. Revisão independente
+
+Um revisor de fora (sem o meu raciocínio, só o código) aprovou com ressalvas. O que mudou por causa dela:
+
+1. **A frase sobre o relevo que some ou aparece estava errada** (dizia menos de 6%): o morro cabe onde a serra não cabia, e o número de peças com relevo sobe de 10% a 13%. Texto corrigido aqui, no `AGENTS.md` e no comentário de `types.ts`; o teste confere agora que nenhuma peça perde o relevo e que o número só sobe.
+2. **As árvores do morro com as Encostas:** o morro é assentado pela cota do chão no centro dele, e cada árvore em cima dele subia pela cota do próprio ponto. Numa encosta, a árvore do lado de baixo afundava no morro e a do lado de cima flutuava (até 0,46 de diferença). Agora a árvore e a moita em cima do morro sobem com o centro do morro (`Deco.support`), nunca abaixo do chão do próprio ponto. Isso vale para todo tema com morro (as moitas e as árvores de mata que já subiam o morro também afundavam); sem as Encostas a peça sai igual, bit a bit.
+3. **O arvoredo entrava em casa e na água:** com 5 árvores a mais por morro, algumas caíam dentro da planta de uma casa ou com a copa sobre o rio. O arvoredo agora respeita a planta exata das casas (`FOOT_HALF`), o marco, o poço e as construções, e fica a 7 cm da água e da via.
+4. **Teste mais forte:** dez desenhos de peça (com vila, rio, lavoura e estrada), a conferência das Encostas em partidas de verdade (147 morros, 1465 árvores e moitas, todas na cota do centro do morro) e a do arvoredo (23 487 árvores, nenhuma em casa, construção ou água).
+
+## 4. Custo
 
 `RUNS=300:high node scripts/stress.mjs` com `&webgl&zoom=30`, por software (valem triângulos e instâncias):
 
 | tema | triângulos antes | depois | instâncias antes | depois | draw calls |
 |---|---|---|---|---|---|
-| Oriente | 1103 mil | 1113 mil (+0,9%) | 31,4 mil | 32,0 mil (+1,9%) | 124 → 127 (oscila com o quadro da sombra) |
+| Oriente | 1103 mil | 1113 mil (+0,9%; igual depois da revisão) | 31,4 mil | 32,0 mil (+1,9%) | 124 → 127 (oscila com o quadro da sombra) |
 | Nova Inglaterra | 1674 mil | 1679 mil (+0,3%) | 33,3 mil | 33,6 mil (+1,0%) | 110 → 107 |
 
 O arvoredo usa os lotes de árvore que o tema já tem: nenhum lote novo.
 
-## 4. Teste
+## 5. Teste
 
 `tests/tile-relief.ts` (no `npm test`), com `buildTile` em Node, nos seis temas de serra, 5 desenhos de peça, 260 sementes cada: campos no padrão não mudam a peça; corte 0 só dá morro e corte 1 só serra; o morro do corte padrão não muda no corte menor e a serra do corte menor é a do corte padrão; corte 0,2 dá perto de 20% de serras; o morro alto cresce só na altura, na proporção pedida, e fica abaixo de 0,75; cada árvore erguida fica dentro do morro, pisa na superfície dele (`hillProfile`) e é das de `slopeTrees`; o morro sem mata ganha em média 6 árvores com `trees: 5`.
 
-## 5. O que fica em aberto
+## 6. O que fica em aberto
 
 1. **O pico de tinta do Oriente** ficou raro (18% das peças com relevo). É um número; se o Roger quiser os picos de volta, voltam.
 2. **Brasil:** o "mar de morros" do horizonte pediria mais morros e menos chapadas dentro do tabuleiro, mas a chapada de rocha vermelha é a cara do tema; não mexi.

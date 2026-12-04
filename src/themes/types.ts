@@ -721,13 +721,14 @@ export interface Theme {
     slopeTrees?: TreeGeo[];
     /**
      * Só com 'serra': a parte das peças com relevo que ganha serra de rocha (0 a 1; padrão 0,55); o resto ganha morro. Não gasta
-     * sorteio: a peça só troca a serra pelo morro (em poucas, a outra pegada não cabe e o relevo some ou aparece), e o morro que já
-     * era morro não muda. O país de morros de mata usa um valor baixo.
+     * sorteio: a peça só troca a serra pelo morro, e o morro que já era morro não muda. O morro cabe onde a serra não cabia, então
+     * um valor menor dá mais peças com relevo, nunca menos. O país de morros de mata usa um valor baixo.
      */
     peaks?: number;
     /**
-     * O morro do tema: `tall` multiplica a altura (padrão 1) e `trees` é o arvoredo que sobe por ele mesmo na peça sem borda de
-     * mata (padrão 0: só moitas, como sempre), com as árvores de `slopeTrees`. Os morros de mata do Oriente.
+     * O morro do tema: `tall` multiplica a altura (padrão 1) e `trees` é o arvoredo que sobe por ele mesmo, com ou sem borda
+     * de mata na peça (padrão 0: sem mata, só moitas, como sempre), com as árvores de `slopeTrees`. Vale para todo morro da peça,
+     * de qualquer estilo. Os morros de mata do Oriente.
      */
     knoll?: { tall?: number; trees?: number };
     /**
