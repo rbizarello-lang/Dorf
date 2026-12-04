@@ -171,6 +171,18 @@ export const novainglaterra: Theme = {
       effect: [{ kind: 'kit', kit: 'acucar', scale: 2.6, size: 0.1, where: 'floresta' }, { kind: 'bichos', animal: 'deer', n: 2, colors: ['#8a6247', '#aa7c58'] }, { kind: 'som', sound: 'sinos' }],
     },
     {
+      // Segredo causado: um pasto grande que chega à vila vira o redil das merinos, com o muro de pedra seca, o telheiro de
+      // tosquia e os fardos de lã, e as ovelhas passam a pastar em volta.
+      id: 'merinos',
+      name: 'A febre das merinos',
+      note: 'O pasto chegou à vila: os vizinhos fecham um redil de pedra seca, armam o telheiro de tosquia e as merinas pastam em volta.',
+      lore: 'Quando a guerra de Napoleão na Espanha acabou com o monopólio espanhol das merinas, William Jarvis, cônsul americano em Lisboa, mandou milhares delas para a sua fazenda em Vermont, em 1810 e 1811. Veio a febre da lã: a mata virou pasto e os muros de pedra seca que cortam a Nova Inglaterra foram erguidos, em boa parte, para segurar as ovelhas. Nos anos 1840 a lã do Oeste e o fim das tarifas derrubaram o preço, e muitos pastos voltaram a ser mata.',
+      hint: 'Faça um pasto grande chegar até a vila.',
+      when: [{ kind: 'grupo', terrain: T.Grass, min: 10 }, { kind: 'bordas', terrain: T.Village, min: 1 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'merinos', scale: 2.4, size: 0.09, where: 'prado' }, { kind: 'bichos', animal: 'sheep', n: 3, colors: ['#ece6d4', '#e2dac6'] }, { kind: 'som', sound: 'sinos' }],
+    },
+    {
       id: 'feira-do-condado',
       name: 'Feira do condado',
       note: 'Primeira semana de outubro: a vila desce para a feira do condado, com o gado enfeitado e as abóboras na balança.',

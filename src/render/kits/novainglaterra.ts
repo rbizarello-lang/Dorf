@@ -10,7 +10,7 @@ import { block, lathe, sculpt, type SPart } from './escultura';
 type Col = THREE.ColorRepresentation;
 
 /** Kits esculpidos daqui (material de normais suaves, `reliefSoft`, escolhido em `Lib.material`). */
-export const NI_SCULPTED: ReadonlySet<string> = new Set(['egg:acucar']);
+export const NI_SCULPTED: ReadonlySet<string> = new Set(['egg:acucar', 'egg:merinos']);
 
 const WHITE = '#ede8dc';
 const DARK = '#2a2420';
@@ -186,6 +186,54 @@ export function sugarShackGeometry(P: Prims): THREE.BufferGeometry {
     parts.push({ geo: P.cyl(0.0045, 0.006, 0.05, 6, x, 0, z), color: '#6a645c' });
     parts.push({ geo: P.cyl(0.0042, 0.0034, 0.008, 6, x + 0.007, 0.02, z), color: '#a8aaa8' });
     parts.push({ geo: P.jitter(P.ico(0.024, 1), 0.004, Math.round(x * 1000)).scale(1, 0.85, 1).translate(x, 0.066, z), color: x < 0 ? (z > 0 ? '#b3321f' : '#e0b02b') : '#d9741e', soft: 50 });
+  }
+  return sculpt(P, parts);
+}
+
+// ---------------------------------------------------------------- redil das merinos (segredo)
+
+/**
+ * O redil das merinos, segredo causado: o curral de muro de pedra seca de cantos redondos, com a cancela de varas aberta na
+ * frente (+x), o telheiro de tosquia de tábua vermelha num canto, os fardos de lã à porta e as ovelhas dentro, brancas e
+ * felpudas. ~0,16 de comprimento antes da escala do ovo.
+ */
+export function merinosGeometry(P: Prims): THREE.BufferGeometry {
+  const RED = '#8e2f22', ROOF = '#5a5048', WOOL = '#ece6d4', WOOD = '#7a5e44';
+  const parts: SPart[] = [{ geo: P.jitter(lathe([[1, -0.004], [0.97, 0.0014], [0, 0.0014]], 14).scale(0.082, 1, 0.062), 0.006, 77).translate(-0.008, 0, 0), color: '#8a7c58', soft: 50 }];
+  // O muro: pedras em blocos baixos ao longo de um retângulo de cantos redondos, com o vão da cancela na frente.
+  const A = 0.076, B = 0.056, n = 40;
+  const ring: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t);
+    // Superelipse: o retângulo de cantos redondos com um parâmetro só.
+    ring.push([-0.008 + Math.sign(c) * Math.abs(c) ** (2 / 5) * A, Math.sign(sn) * Math.abs(sn) ** (2 / 5) * B]);
+  }
+  for (let i = 0; i < n; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % n], mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    if (mx > 0.06 && Math.abs(mz) < 0.016) continue; // o vão da cancela
+    const len = Math.hypot(x1 - x0, z1 - z0) + 0.003, ang = Math.atan2(z1 - z0, x1 - x0);
+    const h = 0.014 + ((i * 7) % 5) * 0.0012;
+    parts.push({ geo: P.jitter(new THREE.BoxGeometry(len, h, 0.009).rotateY(-ang).translate(mx, h / 2, mz), 0.0012, 300 + i), color: i % 3 ? '#8c8a82' : '#9a968a', grad: [0.82, 1.06, 0, h] });
+  }
+  // A cancela de varas aberta, encostada no muro, e os dois mourões do vão.
+  for (const z of [0.017, -0.017]) parts.push({ geo: P.box(0.006, 0.022, 0.006, 0.066, 0, z), color: WOOD });
+  for (const y of [0.005, 0.011, 0.017]) parts.push({ geo: new THREE.BoxGeometry(0.03, 0.0025, 0.0025).rotateY(-1.25).translate(0.074, y, 0.03), color: '#a08462' });
+  // O telheiro de tosquia no canto de trás: tábuas vermelhas, a frente aberta escura e o telhado de duas águas.
+  parts.push({ geo: block(0.04, 0.032, 0.036, 0.001, -0.052, 0, -0.028), color: RED, grad: [0.8, 1.04, 0, 0.032] });
+  parts.push({ geo: P.box(0.002, 0.024, 0.026, -0.0315, 0, -0.028), color: DARK });
+  parts.push({ geo: gable(0.048, 0.02, 0.044, 0.032).translate(-0.052, 0, -0.028), color: ROOF, grad: [0.8, 1.06, 0.032, 0.052] });
+  // Os fardos de lã à porta do telheiro, amarrados.
+  for (const [x, z, s] of [[-0.022, -0.04, 1], [-0.022, -0.024, 0.9], [-0.012, -0.034, 0.85]] as const)
+    parts.push({ geo: lathe([[0.007 * s, 0], [0.009 * s, 0.006 * s], [0.0085 * s, 0.014 * s], [0, 0.016 * s]], 9, x, z), color: '#e4dcc4', soft: 50 });
+  // As ovelhas: corpo felpudo, cabeça clara de merino e as pernas escuras, viradas para lados diferentes.
+  // Do tamanho das que andam em volta (o lote `fauna:sheep`), senão as de dentro pareciam cordeiros.
+  for (const [x, z, a] of [[0.016, 0.026, 0.4], [0.036, -0.014, 2.6], [-0.01, 0.002, -0.9], [-0.03, 0.034, 0.1]] as const) {
+    const sheep: SPart[] = [
+      { geo: P.jitter(P.ico(0.015, 1), 0.002, Math.round(x * 1e4) + 9).scale(1.35, 0.9, 1).translate(0, 0.019, 0), color: WOOL, soft: 70 },
+      { geo: P.jitter(P.ico(0.0075, 1), 0.001, 5).scale(1.3, 1, 0.9).translate(0.023, 0.024, 0), color: '#d8ccb4', soft: 70 },
+      ...[[0.011, 0.007], [0.011, -0.007], [-0.011, 0.007], [-0.011, -0.007]].map(([lx, lz]): SPart => ({ geo: P.box(0.0032, 0.009, 0.0032, lx, 0, lz), color: '#3a302a' })),
+    ];
+    for (const p of sheep) parts.push({ ...p, geo: p.geo.rotateY(a).translate(x, 0, z) });
   }
   return sculpt(P, parts);
 }
