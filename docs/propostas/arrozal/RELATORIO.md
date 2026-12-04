@@ -13,6 +13,12 @@ Pedido do Roger (04/12/2026, ao ver a prancha da Muralha): "o que me incomodou f
 | Arroz maduro sobre areia nua | sem colheita nem secagem | a faixa da frente do patamar fica colhida, com o varal de secagem (`hazakake`, esculpido: pernas em tesoura e a cortina de feixes) |
 | Nada vivo no arrozal | — | `Theme.terraces.paddy`: quem planta curvado na lâmina (`folk:plant`, idler `plant`), a garça parada (`wade:heron`, idler `watch`) e, no maduro, quem trabalha ao lado do varal |
 
+## Sem pedestal (04/12/2026, segundo pedido do Roger)
+
+Ao ver as pranchas, o Roger pediu para tirar "a forma (hexagonal, retangular, quadrado) base onde a plantação está": "ela deixa o visual feio e irreal". Era o patamar em curva de nível (`Theme.terraces.contour`), que só o Oriente ainda usa (o café em terraços do Brasil saiu no estudo de vegetação, e Egito, Provença e os outros plantam rente ao chão): a parcela subia 6 mm a 2 cm sobre o prado e cada faixa subia mais 1,5 cm (`TERRACE_H` × `rise`), com paredão de terra na frente e talude dos lados, então cada talhão lia como uma laje recortada em cima do chão.
+
+Agora, fora do `?arrozal=base`: a parcela fica rente ao chão (`h` de 2,5 mm, com degraus de 0,8 mm só contra o z-fighting), as faixas ficam no mesmo plano (`tH` = 0), a divisa entre elas é uma taipa baixa de terra de duas faces em rampa, com o capim na crista (nada de paredão), e o miolo vai a 95% da parcela (era 88%): entre um talhão e o do lado sobra só a faixa de uma taipa, e a lavoura lê como um campo dividido, não como poças soltas na terra. O passo do arroz cresceu um pouco para pagar o miolo maior. Pranchas `p-sem-pedestal-perto.jpg` e `p-sem-pedestal-jogo.jpg` (antes = a `main`).
+
 ## Custo
 
 `?stress=300&quality=high&seed=42&theme=oriental&webgl`, contra `&arrozal=base` (mesmo build):
@@ -21,8 +27,9 @@ Pedido do Roger (04/12/2026, ao ver a prancha da Muralha): "o que me incomodou f
 |---|---|---|---|---|
 | antes | 129 | 1.325.580 | 31.909 | 494 mil |
 | depois | 130 | 1.435.277 (+8,3%) | 33.725 | 538 mil |
+| sem pedestal | 130 | 1.437.183 (+8,3%) | 34.346 | 570 mil |
 
-O chão sobe pela lâmina e pelas taipas; o arroz sobe pela densidade; o chá cai (uma sebe por trecho no lugar das duas metades `crop:tea` e `crop:tea~`). As sebes de chá não fazem sombra, como as outras plantações (`castsShadow`); o varal faz.
+(Nesta medida o chão de antes saiu 536 mil, e não 494 mil: o contador de chão do `__stats` varia com o quadro da medida; os triângulos totais batem.) O chão sobe pela lâmina e pelas taipas; o arroz sobe pela densidade; o chá cai (uma sebe por trecho no lugar das duas metades `crop:tea` e `crop:tea~`). As sebes de chá não fazem sombra, como as outras plantações (`castsShadow`); o varal faz.
 
 ## Pranchas
 

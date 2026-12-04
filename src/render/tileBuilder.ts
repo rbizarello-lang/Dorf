@@ -1539,8 +1539,11 @@ function contourTerraces(o: ContourIn) {
     const s = q[1] + bend(q[0]);
     return [cx + q[0] * tx + s * nx, cz + q[0] * tz + s * nz];
   };
-  // Miolo: a parcela encolhida 12% e a 0,07 da borda da peça (o desnível nunca chega à emenda com a vizinha).
-  const sh = o.pts.map(([x, z]) => to(clampTile(cx + (x - cx) * 0.88, cz + (z - cz) * 0.88, INR - 0.07)));
+  // Miolo: a parcela encolhida 12% (5% no polido) e a 0,07 da borda da peça (o desnível nunca chega à emenda com a vizinha).
+  // No arrozal polido o miolo vai a 95%: entre um talhão e o do lado fica só a faixa de uma taipa, e a lavoura lê como um campo
+  // dividido por taipas, não como poças soltas no meio da terra.
+  const SH = o.bund ? 0.95 : 0.88;
+  const sh = o.pts.map(([x, z]) => to(clampTile(cx + (x - cx) * SH, cz + (z - cz) * SH, INR - 0.07)));
   const lo = Math.min(...sh.map((q) => q[1])), hi = Math.max(...sh.map((q) => q[1]));
   const n = Math.max(2, Math.min(3, Math.round(o.levels), hi - lo > 0.31 ? 3 : 2));
   const wts = Array.from({ length: n }, () => 0.85 + r() * 0.3);
@@ -1580,7 +1583,7 @@ function contourTerraces(o: ContourIn) {
       // Talude de terra em volta da faixa que sobe: do piso da parcela até o piso da faixa (nas arestas que não são curva de nível).
       const onCut = cuts.some((v) => Math.abs(q[k][1] - v) < 1e-7 && Math.abs(q[(k + 1) % q.length][1] - v) < 1e-7);
       const mx = (a[0] + d[0]) / 2 - c[0], mz = (a[1] + d[1]) / 2 - c[1];
-      if (j > 0 && !onCut) {
+      if (j > 0 && !onCut && y - h > 1e-4) {
         g.quad([a[0], h, a[1]], [d[0], h, d[1]], [d[0], y, d[1]], [a[0], y, a[1]], earthFoot, earthFoot, earthWall, earthWall, [mx, 0, mz], SPLAT_WALL);
       }
       // Taipa dos lados (só no arrozal alagado): um dorso de terra com o capim na crista, que sobe um dedo acima do piso e desce
@@ -1616,6 +1619,21 @@ function contourTerraces(o: ContourIn) {
     const yLo = h + 0.001 + (j - 1) * tH, yHi = h + 0.001 + j * tH;
     // Topo e talude só onde cabem dentro do contorno: as pontas ficam a 2 cm do fim da curva.
     const inset = (k: number) => Math.min(Math.max(ua + ((ub - ua) * k) / m, ua + 0.02), ub - 0.02);
+    // Arrozal polido: as faixas estão no mesmo plano, e a divisa é uma taipa baixa de terra, com o capim na crista e os dois flancos
+    // em rampa até o piso (nada de paredão de frente). A água das duas faixas chega ao pé dela e a crista fica acima da lâmina.
+    if (o.bund) {
+      const yt = yHi + tLip, FL = 0.007;
+      for (let k = 0; k < m; k++) {
+        const v0 = inset(k), v1 = inset(k + 1);
+        if (v1 - v0 < 1e-5) continue;
+        // Dorso de duas faces (custo): a crista, na cor do capim, é a aresta do meio.
+        const p0 = from([v0, b[j] - FL]), p1 = from([v1, b[j] - FL]), t0 = from([v0, b[j] + BW / 2]), t1 = from([v1, b[j] + BW / 2]);
+        const s0 = from([v0, b[j] + BW + FL]), s1 = from([v1, b[j] + BW + FL]);
+        g.quad([p0[0], yLo, p0[1]], [p1[0], yLo, p1[1]], [t1[0], yt, t1[1]], [t0[0], yt, t0[1]], earthWall, earthWall, earthTop, earthTop, [-nx * 0.7, 0.7, -nz * 0.7], SPLAT_WALL);
+        g.quad([t0[0], yt, t0[1]], [t1[0], yt, t1[1]], [s1[0], yHi, s1[1]], [s0[0], yHi, s0[1]], earthTop, earthTop, earthWall, earthWall, [nx * 0.7, 0.7, nz * 0.7], o.spIn);
+      }
+      continue;
+    }
     for (let k = 0; k < m; k++) {
       const u0 = ua + ((ub - ua) * k) / m, u1 = ua + ((ub - ua) * (k + 1)) / m;
       const f0 = from([u0, b[j]]), f1 = from([u1, b[j]]);
@@ -2921,7 +2939,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Lago com lâmina (CropKind.glaze): as parcelas se emendam na mesma altura (degraus de 0,6 mm só contra o z-fighting),
       // e a lâmina, as rachaduras e o pesqueiro assentam sobre ela.
       const glaze = crop.glaze ? tc(crop.glaze) : null;
-      const h = glaze ? 0.006 + k * 0.0006 : 0.006 + k * 0.002;
+      // Arrozal polido (curva de nível fora do `?arrozal=base`): a parcela fica rente ao chão, sem o pedestal de 6 mm a 2 cm que a
+      // fazia ler como uma laje recortada (hexágono, quadrado) posta sobre o prado; os degraus de 0,8 mm são só contra o z-fighting.
+      const h = glaze ? 0.006 + k * 0.0006 : contour && !ARROZAL_BASE ? 0.0025 + k * 0.0008 : 0.006 + k * 0.002;
       const hTop = glaze ? 0.0013 : 0;
       // De longe a parcela precisa "ler" como a cultura: a terra puxa a cor da planta.
       const tintAmt = crop.style === 'rice' ? 0.2 : crop.style === 'tulip' || crop.style === 'bulb' || crop.style === 'lavender' ? 0.1 : 0.42;
@@ -2966,7 +2986,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // do chão muda: a borda externa da parcela continua na altura 0 e o rng da peça não gasta nada.
       const terr = terrCfg && !contour ? Math.max(1, Math.min(3, Math.round(terrCfg.levels))) : 1;
       // `rise` (Theme.terraces.rise) multiplica a altura do patamar e do beiral (1 = 12 mm por degrau).
-      const tH = TERRACE_H * (theme.terraces?.rise ?? 1), tLip = TERRACE_LIP * (theme.terraces?.rise ?? 1);
+      // No arrozal polido as faixas da curva de nível ficam no mesmo plano (`tH` = 0): o arrozal plano de verdade é rente ao chão e
+      // só as taipas sobem um dedo; o degrau de 1,5 cm por faixa empilhava a parcela em pódio.
+      const tH = contour && !ARROZAL_BASE ? 0 : TERRACE_H * (theme.terraces?.rise ?? 1), tLip = TERRACE_LIP * (theme.terraces?.rise ?? 1);
       const rings: V2[][] = [pts];
       fieldSpots.push([cx, cz, rad, contour || glaze || TALL_CROPS.has(crop.style) ? -1 : h + (terr - 1) * tH]);
       if (terr > 1) {
@@ -3102,8 +3124,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const row = polished && !!L.row;
         // Arroz na água: mudas em fileiras abertas (a lâmina é o que a parcela mostra). Polido: fileiras mais juntas e touceiras
         // maiores (o arrozal verde lia ralo), e o maduro bem denso (de longe, um tapete dourado e não terra com tufos).
-        const rg = row ? L.rowGap * dens * spread : polished && flooded ? 0.048 * dens * spread : polished && crop.dry ? 0.034 * dens * spread : (flooded ? 0.058 : L.rowGap) * dens * spread;
-        const rs = row ? TEA_ROW_STEP : polished && flooded ? 0.044 * dens * spread : polished && crop.dry ? 0.03 * dens * spread : (flooded ? 0.054 : L.step) * dens * spread;
+        // (O passo do polido já paga o miolo maior, de 95%: a mesma conta de plantas por talhão.)
+        const rg = row ? L.rowGap * dens * spread : polished && flooded ? 0.052 * dens * spread : polished && crop.dry ? 0.037 * dens * spread : (flooded ? 0.058 : L.rowGap) * dens * spread;
+        const rs = row ? TEA_ROW_STEP : polished && flooded ? 0.047 * dens * spread : polished && crop.dry ? 0.032 * dens * spread : (flooded ? 0.054 : L.step) * dens * spread;
         const grow = polished && flooded ? 0.86 : polished && crop.dry ? 1.14 : flooded ? 0.72 : 1;
         rows.rows(rg, rs, flooded ? 0.012 : 0.01, pr2, (x, y, z, dx, dz, d) => {
           if (!free(x, z, 0) || (cell && clear(x, z) < 0.02)) return;
