@@ -58,11 +58,26 @@ export const inverno: Theme = {
   vehicle: 'sled',
   vehicleColors: ['#6a4a34', '#a83a2e'],
   forest: [
-    { geo: 'conifer', weight: 0.48, colors: ['#2e5a4c', '#3b6b58', '#24493f', '#355f52'] },
-    { geo: 'spire', weight: 0.17, colors: ['#24493f', '#2a5446', '#1f4238'] },
-    { geo: 'birch', weight: 0.2, colors: ['#dfe9ee', '#cfdde4'] },
-    { geo: 'conifer', weight: 0.15, colors: ['#dfe9ee', '#cfdde4'] },
+    // Taiga no inverno (estudo da vegetação): o abeto-da-noruega estreito e escuro, o pinheiro-silvestre de tronco
+    // alaranjado e copa só no alto (a árvore dos morros de pedra e da turfa), a bétula sem folhas, de tronco branco e ramos
+    // arroxeados, e uma parte das coníferas carregada de neve.
+    { geo: 'conifer', weight: 0.3, colors: ['#2e5a4c', '#3b6b58', '#24493f', '#355f52'] },
+    { geo: 'spire', weight: 0.2, colors: ['#24493f', '#2a5446', '#1f4238'] },
+    { geo: 'scots', weight: 0.2, colors: ['#3f6a5c', '#356052', '#477462'] },
+    { geo: 'birchbare', weight: 0.16, colors: ['#7a5a62', '#6a4c58', '#8a6a6a'] },
+    { geo: 'conifer', weight: 0.06, colors: ['#dfe9ee', '#cfdde4'] },
+    // Onda 2: a sorveira, que guarda os cachos de bagas vermelhas no inverno (a árvore plantada junto das casas, contra o azar).
+    { geo: 'rowan', weight: 0.08, colors: ['#6a4c58', '#7a5a62'] },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'conifer', weight: 0.48, colors: ['#2e5a4c', '#3b6b58', '#24493f', '#355f52'] },
+      { geo: 'spire', weight: 0.17, colors: ['#24493f', '#2a5446', '#1f4238'] },
+      { geo: 'birch', weight: 0.2, colors: ['#dfe9ee', '#cfdde4'] },
+      { geo: 'conifer', weight: 0.15, colors: ['#dfe9ee', '#cfdde4'] },
+    ],
+  },
   trunk: '#4b3a30',
   treesPerSector: [5, 8],
   houses: [
@@ -98,6 +113,11 @@ export const inverno: Theme = {
   grass: ['#e9f0f5', '#d9e3ea', '#f4f8fb'],
   bush: ['#3b6b58', '#dfe9ee'],
   flowers: ['#ffffff', '#cfe3ff'],
+  // Onda 3: o que aparece acima da neve. Urze e zimbro em almofada rasteira, hastes de palha seca e o caniço cor de palha.
+  undergrowth: { bush: 'cushion', grass: 'straw', reed: 'dry' },
+  // Arrumação (onda 4 do estudo da vegetação): as bétulas na beira do caminho e a sorveira do terreiro (a árvore da casa).
+  hedgerows: [{ geo: 'birchbare', colors: ['#dfe9ee', '#cfdde4'], along: 'via', chance: 0.4, gap: 0.2 }],
+  squareTree: { geo: 'rowan', colors: ['#6a4c58', '#7a5a62'], scale: 1.9 },
   rock: '#8c96a3',
   ore: { color: '#8a5a3a', chance: 0.04 },
   berry: '#b0202a',

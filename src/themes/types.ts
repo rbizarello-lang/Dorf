@@ -1,6 +1,7 @@
 import type { BlessingId } from '../core/blessings';
 import type { Rules } from '../core/board';
 import type { DayPhase, EggSpec } from '../core/eggs';
+import type { BushGeo, FloraGeo, FlowerGeo, GrassGeo, LilyGeo, ReedGeo } from '../render/kits/flora';
 import type { ModeloId } from '../render/kits/modelos.data';
 
 // Esquema de tema. Um tema é só dado: paleta, nomes e a escolha de "kits"
@@ -30,7 +31,22 @@ export type TreeGeo =
   | 'umbrella' // pinheiro-manso: tronco alto e copa chata em guarda-sol
   | 'waxpalm' // palmeira-de-cera: tronco muito alto e claro, copa pequena
   | 'poplar' // álamo: coluna estreita e alta de três blocos (alamedas e cortinados de pôlder)
-  | 'niwaki'; // pinheiro podado de jardim: tronco torcido e nuvens de agulhas achatadas (perene)
+  | 'niwaki' // pinheiro podado de jardim: tronco torcido e nuvens de agulhas achatadas (perene)
+  | FloraGeo; // árvores-assinatura do estudo da vegetação, cada uma comentada em render/kits/flora.ts
+
+/** A cara de uma estação num tema (`Theme.seasonLook`). */
+interface SeasonLook {
+  /** Nome da estação no tema ("Seca" no lugar de "Inverno"). */
+  name?: string;
+  /** Neve (0 a 1). */
+  snow?: number;
+  /** Mantém a tinta padrão das copas nesta estação. */
+  std?: boolean;
+  /** Copas de folha caduca: a cor para onde puxam, quanto (0 a 1) e a parte das árvores que vira (padrão 1). As perenes não mudam. */
+  leaf?: { color: string; amount: number; share?: number };
+  /** Prado, capim e plantas rasteiras: a cor para onde puxam e quanto (0 a 1). */
+  ground?: { color: string; amount: number };
+}
 
 /** Corpo da casa (as proporções mudam o caráter da vila). */
 export type BodyStyle =
@@ -517,6 +533,13 @@ export interface Theme {
   // --- chão
   /** Cor do chão de cada terreno (índice = T). */
   ground: [string, string, string, string, string, string];
+  /**
+   * A vegetação de antes do estudo da vegetação (docs/propostas/vegetacao/): os campos que a onda mudou, como eram.
+   * `?vegetacao=base` os devolve ao tema, para capturas antes e depois com o mesmo build. Do relevo só vale `slopeTrees`
+   * (as árvores que sobem a encosta), posto por cima do `relief` de agora: uma cópia da linha inteira desfaria, na chave, o que
+   * outra frente mudasse no relevo depois.
+   */
+  floraBefore?: Partial<Pick<Theme, 'forest' | 'treesPerSector' | 'forestRows' | 'grass' | 'bush' | 'flowers' | 'berry'>> & { slopeTrees?: TreeGeo[] };
   /** O `ground` de antes da onda 2 do visual (vila como foco de valor): `?chao=base` o devolve, para capturas antes e depois. */
   groundBefore?: [string, string, string, string, string, string];
   side: string;
@@ -536,7 +559,25 @@ export interface Theme {
   vehicleColors: [string, string];
 
   // --- floresta
-  forest: { geo: TreeGeo; weight: number; colors: string[] }[];
+  /**
+   * Espécies da mata, sorteadas pelo peso. `near: 'agua'` é a espécie de beira d'água: pesa bem mais na peça que tem rio ou
+   * lago e quase some na peça seca (o salgueiro das valas, o buriti da vereda). `'via'`, `'vila'` e `'campo'` fazem o mesmo com a
+   * peça que tem estrada ou trilho, vila ou plantação (o plátano da aldeia, o cipreste de quebra-vento da lavoura).
+   */
+  forest: { geo: TreeGeo; weight: number; colors: string[]; near?: 'agua' | 'via' | 'vila' | 'campo' }[];
+  /**
+   * Densidade da mata por bioma (onda 4 do estudo): multiplica o número de árvores de cada setor de mata na peça seca (`dry`) e
+   * na peça com rio ou lago (`wet`, padrão 1). O cerrado é ralo e a mata ciliar, fechada. Omitir = 1 nas duas.
+   */
+  forestOpen?: { dry: number; wet?: number };
+  /**
+   * Árvores em fileira (onda 4 do estudo): com chance `chance` por peça, uma fila de `geo` acompanha a beira da água (`along:
+   * 'agua'`) ou da via (`'via'`), de `gap` em `gap` (padrão 0,16), de um lado só ou dos dois (`both`). O salgueiro-de-cabeça na
+   * vala, o cedro na estrada do santuário, a palmeira na margem. Gerador à parte: o resto da peça não muda.
+   */
+  hedgerows?: { geo: TreeGeo; colors: string[]; along: 'agua' | 'via'; chance: number; gap?: number; scale?: number; both?: boolean }[];
+  /** A árvore da praça (onda 4 do estudo): uma árvore grande ao lado do poço, na peça de vila com pracinha (a tília, o plátano, o olmo). */
+  squareTree?: { geo: TreeGeo; colors: string[]; scale?: number };
   trunk: string;
   treesPerSector: [number, number];
   /**
@@ -591,6 +632,14 @@ export interface Theme {
   grass: string[];
   bush: string[];
   flowers: string[];
+  /**
+   * Sub-bosque com forma por tema (estudo da vegetação, onda 3): o arbusto, o capim, a flor, a planta de margem e a planta d'água
+   * deixam de ser os mesmos em todo tema. Cada lugar é opcional (omitido = a forma de sempre) e continua no mesmo lote, então trocar
+   * a forma não custa draw call. As cores seguem vindo de `bush`, `grass`, `flowers` e `lily`; aqui só entram as cores fixas da forma:
+   * `bushAccent` (a flor do `bloom`, a espiga do `sumac`), `reedHead` (a espiga da taboa, o penacho do papiro, a palha do caniço
+   * seco) e `lilyFlower` (a flor do lótus).
+   */
+  undergrowth?: { bush?: BushGeo; bushAccent?: string; grass?: GrassGeo; flower?: FlowerGeo; reed?: ReedGeo; reedHead?: string; lily?: LilyGeo; lilyFlower?: string };
   rock: string;
   /** Jazida no prado: cor do minério e chance por setor; com vila encostada na peça, vira mina. Omitir = sem jazidas. */
   ore?: { color: string; chance: number };
@@ -786,6 +835,13 @@ export interface Theme {
   fieldSnow?: number;
   /** Trava a paisagem numa estação (0 primavera, 1 verão, 2 outono, 3 inverno). A pontuação usa `rules.seasonLock`. */
   season?: 0 | 1 | 2 | 3;
+  /**
+   * Estação com cara própria (estudo da vegetação): por estação (0 a 3), o nome que o jogo mostra, quanta neve cai (padrão: 1 no
+   * inverno, 0 nas outras), para onde puxam as copas que perdem a folha e para onde puxam o prado e as plantas rasteiras. A
+   * estação que tem entrada aqui não leva a tinta padrão das copas (primavera clara, outono ocre), a menos de `std`. Só
+   * aparência: a pontuação da estação não muda. Omitir = as quatro estações de sempre (nevava no cerrado).
+   */
+  seasonLook?: Partial<Record<0 | 1 | 2 | 3, SeasonLook>>;
   /** Lanternas ao longo da estrada, acesas à noite. */
   roadLamps?: boolean;
   /** Nomes das interações entre bordas neste tema. */

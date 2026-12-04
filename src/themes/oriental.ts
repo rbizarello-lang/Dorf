@@ -66,13 +66,29 @@ export const oriental: Theme = {
   vehicle: 'cart',
   vehicleColors: ['#7a5238', '#b23a2e'],
   forest: [
-    { geo: 'bamboo', weight: 0.3, colors: ['#6f9f4f', '#82b05c', '#5f9048'] },
-    { geo: 'niwaki', weight: 0.2, colors: ['#2f5340', '#284836', '#3a6049'] },
-    { geo: 'conifer', weight: 0.2, colors: ['#30594a', '#3a6757', '#294d3f'] },
+    // Japão de Edo (estudo da vegetação): o sugi, chama escura e altíssima das alamedas de santuário, no lugar da conífera
+    // genérica; o bordo momiji em camadas baixas no lugar da copa redonda vermelha; o bambu fica como bosque de beira de vila.
+    { geo: 'sugi', weight: 0.24, colors: ['#2a4f40', '#31594a', '#25473a'] },
+    { geo: 'bamboo', weight: 0.22, colors: ['#6f9f4f', '#82b05c', '#5f9048'] },
+    // Onda 2: fora do jardim, o pinheiro é o akamatsu, de tronco vermelho em S e copa em bandejas; o niwaki é o pinheiro podado.
+    { geo: 'akamatsu', weight: 0.12, colors: ['#3a6049', '#2f5340', '#45694c'] },
+    { geo: 'niwaki', weight: 0.04, colors: ['#2f5340', '#284836', '#3a6049'] },
     { geo: 'blossom', weight: 0.15, colors: ['#f7b7cf', '#f4a3c0', '#fbd0de', '#f3c9d2'] },
-    { geo: 'willow', weight: 0.08, colors: ['#8fb86a', '#a0c477', '#7fa85e'] },
-    { geo: 'round', weight: 0.07, colors: ['#c8583c', '#d9703f', '#b84a34'] },
+    { geo: 'momiji', weight: 0.13, colors: ['#c8583c', '#d9703f', '#86a860', '#7a9e58'] },
+    { geo: 'willow', weight: 0.1, colors: ['#8fb86a', '#a0c477', '#7fa85e'], near: 'agua' },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'bamboo', weight: 0.3, colors: ['#6f9f4f', '#82b05c', '#5f9048'] },
+      { geo: 'niwaki', weight: 0.2, colors: ['#2f5340', '#284836', '#3a6049'] },
+      { geo: 'conifer', weight: 0.2, colors: ['#30594a', '#3a6757', '#294d3f'] },
+      { geo: 'blossom', weight: 0.15, colors: ['#f7b7cf', '#f4a3c0', '#fbd0de', '#f3c9d2'] },
+      { geo: 'willow', weight: 0.08, colors: ['#8fb86a', '#a0c477', '#7fa85e'] },
+      { geo: 'round', weight: 0.07, colors: ['#c8583c', '#d9703f', '#b84a34'] },
+    ],
+    slopeTrees: ['conifer', 'niwaki'],
+  },
   trunk: '#4e3a30',
   treesPerSector: [4, 7],
   // Japão de Edo (decisão D3 do estudo da arquitetura): a rua de casas de comerciante. Madeira escura de cedro, reboco de terra
@@ -130,7 +146,16 @@ export const oriental: Theme = {
   // Onde dois arrozais se encontram em platôs diferentes, a taipa de cima abre uma comporta e a água desce ao de baixo.
   sluice: { colors: ['#5a4232', '#8a6a4a'] },
   grass: ['#93b080', '#a0c08e', '#86a874'],
-  bush: ['#5f8f5a', '#4f6f52', '#f4a3c0'],
+  // Onda 3: a azaleia é a moita verde coberta de flor (antes, um terço das moitas era uma bola rosa inteira); samambaia no chão
+  // da mata, lírio de haste alta no prado e o lótus rosa nos tanques.
+  bush: ['#5f8f5a', '#4f6f52', '#57805a'],
+  undergrowth: { bush: 'bloom', bushAccent: '#f4a3c0', grass: 'fern', flower: 'stalk', lily: 'lotus', lilyFlower: '#f3a8c4' },
+  // Arrumação (onda 4 do estudo da vegetação): a alameda de cedros da estrada do santuário, o chorão na beira d'água e a cerejeira da praça.
+  hedgerows: [
+    { geo: 'sugi', colors: ['#2f5a44', '#356349', '#2a513e'], along: 'via', chance: 0.55, gap: 0.15, both: true },
+    { geo: 'willow', colors: ['#8fb86a', '#a0c477'], along: 'agua', chance: 0.4, gap: 0.24 },
+  ],
+  squareTree: { geo: 'blossom', colors: ['#f7b7cf', '#f4a3c0'], scale: 1.9 },
   flowers: ['#fbf6ee', '#f3c9d2', '#c9b6e0', '#f0b6c4'],
   rock: '#8f9590',
   // Detalhes vivos: lanterna de pedra, horta, varal de anil e sacos de arroz nos quintais; o lavrador e o espantalho no arrozal; búfalos com o menino que os guarda.
@@ -192,7 +217,7 @@ export const oriental: Theme = {
     { kind: 'buffalo', weight: 1, colors: ['#5c5e5e', '#6d6f6f'], time: 'dia', where: 'campo', chance: 0.3 },
   ],
   // Serras de névoa em tinta (rocha cinza-azulada, sem neve, pinheiros na encosta) no estilo de rolo pintado.
-  relief: { amp: 1.1, style: 'serra', levels: 2, rock: '#7d8c99', mist: '#dfe8ea', tall: 1.3, slopeTrees: ['conifer', 'niwaki'], range: { height: 5.8, density: 0.5, spread: 0.55, treeline: 99, pasture: 0, snowline: 99, forest: '#46705a', stone: '#8b98a2', veil: '#dfe8ea' } },
+  relief: { amp: 1.1, style: 'serra', levels: 2, rock: '#7d8c99', mist: '#dfe8ea', tall: 1.3, slopeTrees: ['sugi', 'akamatsu'], range: { height: 5.8, density: 0.5, spread: 0.55, treeline: 99, pasture: 0, snowline: 99, forest: '#46705a', stone: '#8b98a2', veil: '#dfe8ea' } },
   ambience: [
     { kind: 'sapos', weight: 0.7 },
     { kind: 'cigarras', weight: 0.6 },

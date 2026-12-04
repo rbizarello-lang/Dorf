@@ -39,11 +39,24 @@ export const provenca: Theme = {
   sleeper: '#5f4939',
   vehicle: 'cart',
   vehicleColors: ['#6f7faf', '#b5643c'],
+  // Mata do estudo da vegetação: a oliveira velha de tronco torcido e copa prateada, o pinheiro-de-alepo deitado pelo mistral, o
+  // cipreste de quebra-vento e o plátano podado da praça e da estrada; o pinheiro-manso fica de resto.
   forest: [
-    { geo: 'olive', weight: 0.5, colors: ['#8a9670', '#97a27a', '#7c8a62'] },
-    { geo: 'cypress', weight: 0.28, colors: ['#2f4a32', '#38553a', '#2a4430'] },
-    { geo: 'umbrella', weight: 0.22, colors: ['#4f6a3e', '#5a7444'] },
+    { geo: 'oldolive', weight: 0.34, colors: ['#8a9670', '#97a27a', '#7c8a62'] },
+    { geo: 'aleppo', weight: 0.22, colors: ['#6f8a48', '#7a9450', '#62803f'] },
+    { geo: 'cypress', weight: 0.2, colors: ['#2f4a32', '#38553a', '#2a4430'], near: 'campo' },
+    { geo: 'plane', weight: 0.14, colors: ['#7f9a4a', '#8aa552', '#718c40'] },
+    { geo: 'umbrella', weight: 0.1, colors: ['#4f6a3e', '#5a7444'] },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'olive', weight: 0.5, colors: ['#8a9670', '#97a27a', '#7c8a62'] },
+      { geo: 'cypress', weight: 0.28, colors: ['#2f4a32', '#38553a', '#2a4430'] },
+      { geo: 'umbrella', weight: 0.22, colors: ['#4f6a3e', '#5a7444'] },
+    ],
+    slopeTrees: ['cypress', 'olive'],
+  },
   trunk: '#5e4a36',
   treesPerSector: [6, 9],
   houses: [
@@ -69,6 +82,11 @@ export const provenca: Theme = {
   grass: ['#b2aa70', '#c0b47c', '#a09a62'],
   bush: ['#6e7f55', '#7f8a5e'],
   flowers: ['#c8362a', '#e8c84a', '#8a6fc0'],
+  // Garrigue: almofadas baixas de tomilho e alecrim, e a flor em haste (a papoula, o íris).
+  undergrowth: { bush: 'cushion', flower: 'stalk' },
+  // Arrumação (onda 4 do estudo da vegetação): os plátanos dos dois lados da estrada e o plátano da praça; o cipreste é o quebra-vento da lavoura.
+  hedgerows: [{ geo: 'plane', colors: ['#7f9a4a', '#8aa552', '#718c40'], along: 'via', chance: 0.6, gap: 0.24, both: true }],
+  squareTree: { geo: 'plane', colors: ['#7f9a4a', '#8aa552'], scale: 2.0 },
   rock: '#d6ccb4',
   // Detalhes vivos: jarras de barro e varal nos quintais, a fonte de pedra na praça, medas na garrigue, cestos da colheita
   // da lavanda; o rebanho com o pastor, a lavadeira no rio e as bandeirolas da festa da aldeia.
@@ -133,8 +151,8 @@ export const provenca: Theme = {
   grade: { shadow: '#6a6aa0', light: '#f6e2b2', saturation: 1.04 },
   atmos: { haze: 0.9, hazeColor: '#d8e2e8', wind: 1.2, filter: [1.0, 0.995, 1.02] },
   season: 1,
-  // Os Alpilles: serras baixas de calcário claro, com ciprestes e oliveiras subindo a encosta.
-  relief: { amp: 0.55, style: 'serra', levels: 1, rock: '#ddd3bd', slopeTrees: ['cypress', 'olive'] },
+  // Os Alpilles: serras baixas de calcário claro, com pinheiros-de-alepo e ciprestes subindo a encosta.
+  relief: { amp: 0.55, style: 'serra', levels: 1, rock: '#ddd3bd', slopeTrees: ['cypress', 'aleppo'] },
   // Flamingos da Camargue indo e vindo do delta do Ródano, rosa com as rêmiges pretas.
   migration: { kit: 'flamingo', colors: ['#f4b8bc', '#1c1a18', '#e0606e'], n: [7, 11] },
   synergy: { lumber: 'Oficina do tanoeiro', mill: 'Moinho de óleo', pasture: 'Aprisco de pedra', apiary: 'Colmeias da lavanda' },
