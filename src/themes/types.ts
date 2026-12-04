@@ -717,6 +717,17 @@ export interface Theme {
     /** Árvores que sobem a encosta (as `geo` da mata do tema); omitir = a mata inteira. Pinheiros nas serras do Oriente. */
     slopeTrees?: TreeGeo[];
     /**
+     * Só com 'serra': a parte das peças com relevo que ganha serra de rocha (0 a 1; padrão 0,55); o resto ganha morro. Não gasta
+     * sorteio: a peça só troca a serra pelo morro (em poucas, a outra pegada não cabe e o relevo some ou aparece), e o morro que já
+     * era morro não muda. O país de morros de mata usa um valor baixo.
+     */
+    peaks?: number;
+    /**
+     * O morro do tema: `tall` multiplica a altura (padrão 1) e `trees` é o arvoredo que sobe por ele mesmo na peça sem borda de
+     * mata (padrão 0: só moitas, como sempre), com as árvores de `slopeTrees`. Os morros de mata do Oriente.
+     */
+    knoll?: { tall?: number; trees?: number };
+    /**
      * Níveis de altura do tabuleiro (R2): 0 ou omitido = plano (como antes); 1 ou 2 = platôs de até esse nível (`core/relief.ts`,
      * função só da semente), a peça assenta na altura da casa e a parede de rocha (`rock`) desce até o fundo comum.
      * Estrada e trilho descem em rampa até a vizinha mais baixa e o rio cai em cachoeira (`fall`). Só aparência: regras e replay não mudam.

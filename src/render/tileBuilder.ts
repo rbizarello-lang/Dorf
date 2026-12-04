@@ -582,6 +582,8 @@ const TREE_SCALE = 0.85;
 const FOREST_SEED = 0x5f0e5;
 /** Mistura no gerador do relevo decorativo (`Theme.relief`): serra ou morro, posição, tamanho e o que sobe a encosta. */
 const RELIEF_SEED = 0x3d9a1c7;
+/** Parte das peças com relevo que ganha serra de rocha no estilo 'serra' (o resto ganha morro), sem `Theme.relief.peaks`. */
+const PEAK_SHARE = 0.55;
 /** Chance de um arbusto de frutas por setor de prado (nos temas com `berry`). */
 const BERRY_CHANCE = 0.06;
 const LANDMARK_SCALE = 1.25;
@@ -3010,7 +3012,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const crest = opts.levels && rel.crest ? 1 + 0.35 * rel.crest * (opts.levels.own - 1) : 1;
     if (roll < Math.min(0.9, rel.amp * 0.6)) {
       // Falésia e chaminés de fada: só o `peak` (sem outeiros), para não somar um pool de decoração a mais.
-      const kind = rel.style === 'falesia' || rel.style === 'chamine' || (rel.style === 'serra' && kindRoll < 0.55) ? 'peak' : 'hill';
+      // `relief.peaks`: quanto das peças com relevo é serra de rocha (o resto é morro); o sorteio é o mesmo, só o corte muda.
+      const kind = rel.style === 'falesia' || rel.style === 'chamine' || (rel.style === 'serra' && kindRoll < (rel.peaks ?? PEAK_SHARE)) ? 'peak' : 'hill';
       const s0 = randRange(lr, 0.85, 1.3) * crest;
       const kx = randRange(lr, 0.88, 1.18), kz = randRange(lr, 0.88, 1.18);
       const ky = randRange(lr, 0.85, 1.3), kh = randRange(lr, 0.8, 1.5), ry = lr() * Math.PI * 2;
@@ -3024,7 +3027,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const tall = kind === 'peak' ? rel.tall ?? 1 : 1;
         const sx = (s * kx * (dike ? 1.3 : 1)) / Math.sqrt(tall), sz = (s * kz * (dike ? 0.3 : 1)) / Math.sqrt(tall);
         // Altura total até ~0,85 (a câmera baixa não esconde mais que uma casa atrás).
-        const sy = (kind === 'peak' ? Math.max(0.75, Math.min(1.05, (s / crest) * ky * 0.95)) * tall : kh * (0.6 + 0.4 * f) * (dike ? 0.2 : 1)) * crest;
+        const sy = (kind === 'peak' ? Math.max(0.75, Math.min(1.05, (s / crest) * ky * 0.95)) * tall : kh * (0.6 + 0.4 * f) * (dike ? 0.2 : rel.knoll?.tall ?? 1)) * crest;
         const reach = kind === 'peak' ? PEAK_REACH * PEAK.r * Math.max(sx, sz) : HILL.r * 1.07 * Math.max(sx, sz);
         const maxD = Math.max(0.02, 0.8 - reach);
         for (let t = 0; t < 6 && !relief; t++) {
@@ -3437,8 +3440,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // `Theme.relief.slopeTrees`: só estas árvores sobem a encosta (pinheiros nas serras do Oriente); omitido, a mata inteira.
     const slopeOnly = forestKinds.filter(([k]) => rel?.slopeTrees?.includes(k.geo));
     const slopeKinds = slopeOnly.length ? slopeOnly : forestKinds;
-    if (forests > 0) {
-      for (let n = Math.round(forests * (kind === 'hill' ? 1.5 : 1) + wr() * 3), tries = 0; n > 0 && tries < 40; tries++) {
+    // `relief.knoll.trees`: o morro tem arvoredo próprio, com ou sem borda de mata na peça (os morros de mata do Oriente).
+    const grove = kind === 'hill' ? rel?.knoll?.trees ?? 0 : 0;
+    if (forests > 0 || grove > 0) {
+      for (let n = Math.round(forests * (kind === 'hill' ? 1.5 : 1) + grove + wr() * 3), tries = 0; n > 0 && tries < 40; tries++) {
         const t = wr() * Math.PI * 2, d = kind === 'peak' ? randRange(wr, 1.1, 1.3) : randRange(wr, 0.25, 0.92);
         if (inShoulder(t, d)) continue;
         const p = onSlope(t, d);
