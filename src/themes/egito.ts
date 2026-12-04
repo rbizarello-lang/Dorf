@@ -56,11 +56,24 @@ export const egito: Theme = {
   vehicle: 'caravan',
   vehicleColors: ['#b5533a', '#2a4b8d'],
   forest: [
-    { geo: 'palm', weight: 0.63, colors: ['#5f8f3c', '#6ea044', '#4f8238'] },
-    { geo: 'round', weight: 0.25, colors: ['#7a9c46', '#8aaa4e', '#6f9040'] },
-    // Acácia de copa chata em guarda-sol, a sombra do deserto.
-    { geo: 'umbrella', weight: 0.12, colors: ['#8fa060', '#9caa68', '#7f9256'] },
+    // Tamareira e palmeira-dum (a do tronco em forquilha, sagrada, de frutos achados nas tumbas) junto da água; o sicômoro
+    // de copa redonda e escura, a "árvore da vida" dos jardins; e a acácia do Nilo, de copa cheia e verde-acinzentada (a copa
+    // chata em guarda-sol é das acácias de savana).
+    { geo: 'palm', weight: 0.36, colors: ['#5f8f3c', '#6ea044', '#4f8238'] },
+    { geo: 'doum', weight: 0.2, colors: ['#7a9a52', '#6c8f4a', '#86a45c'] },
+    { geo: 'round', weight: 0.24, colors: ['#5f8a3f', '#6b9646', '#527c38'] },
+    { geo: 'puff', weight: 0.1, colors: ['#8fa060', '#9caa68', '#7f9256'] },
+    // Onda 2: a tamargueira, moita alta de plumas rosadas que fecha a margem (dela era a madeira miúda do dia a dia).
+    { geo: 'tamarisk', weight: 0.1, colors: ['#d8a8a2', '#cfa0a8', '#e0b8ac'], near: 'agua' },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'palm', weight: 0.63, colors: ['#5f8f3c', '#6ea044', '#4f8238'] },
+      { geo: 'round', weight: 0.25, colors: ['#7a9c46', '#8aaa4e', '#6f9040'] },
+      { geo: 'umbrella', weight: 0.12, colors: ['#8fa060', '#9caa68', '#7f9256'] },
+    ],
+  },
   trunk: '#7a5a3a',
   treesPerSector: [3, 5],
   houses: [
@@ -100,6 +113,14 @@ export const egito: Theme = {
   grass: ['#a8a85c', '#b8b66a', '#98984e'],
   bush: ['#7f9a4e', '#8fa85a'],
   flowers: ['#fbf6ee', '#f4d35a', '#e9b25c', '#9ccbe0'],
+  // Onda 3: o papiro (caule nu com o penacho em estrela) e o lótus azul, as duas plantas do Nilo; fora da várzea, mato de espinho.
+  undergrowth: { reed: 'papyrus', reedHead: '#b4c46a', lily: 'lotus', lilyFlower: '#8fb0ea', bush: 'thorn' },
+  // Arrumação (onda 4 do estudo da vegetação): fora da beira do Nilo quase não há árvore; na margem, as tamareiras em fila; e o sicômoro da praça.
+  forestOpen: { dry: 0.55, wet: 1.2 },
+  hedgerows: [{ geo: 'palm', colors: ['#5f8a3a', '#6a9440'], along: 'agua', chance: 0.6, gap: 0.2 }],
+  squareTree: { geo: 'round', colors: ['#5a8a3a', '#668f40'], scale: 2.0 },
+  // O tamareiral em grade junto da aldeia e da lavoura (onda 4).
+  orchard: { geo: 'palm', colors: ['#5f8f3c', '#6ea044', '#4f8238'], chance: 0.3, pitch: 0.2, scale: 0.75 },
   rock: '#b8a482',
   ore: { color: '#b87333', chance: 0.04 },
   berry: '#8a4a1a',
@@ -262,6 +283,16 @@ export const egito: Theme = {
       note: 'Meio-dia: Rá cruza o céu e o deserto arde em ouro.',
       when: [{ kind: 'hora', from: 11.75, to: 12.25 }],
       effect: [{ kind: 'ceu', tint: '#ffd566', strength: 0.35, seconds: 0 }, { kind: 'evento', event: 'bando-dourado' }, { kind: 'som', sound: 'brilho' }],
+    },
+    {
+      // Segredo causado (onda 4 do estudo de vegetação, kits/ancias.ts): a mata que cresce ganha no coração o sicômoro de Hátor, de tronco curto e largo, raízes à vista e copa baixa.
+      id: 'sicomoro-de-hator',
+      name: 'O sicômoro de Hátor',
+      note: 'A mata da várzea cresceu: no coração dela um sicômoro enorme abre a copa baixa, e alguém deixa uma jarra de oferenda à sombra.',
+      lore: 'No Egito antigo o sicômoro (Ficus sycomorus) era a árvore de Hátor, a "Senhora do Sicômoro do Sul": nos textos funerários ela oferecia água e figos aos mortos. Crescia à beira das aldeias, dava sombra, figos baratos e madeira para caixões, e à sombra dele se deixavam oferendas.',
+      when: [{ kind: 'grupo', terrain: T.Forest, min: 9 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'sicomoro-ancia', scale: 1.9, size: 0.07, where: 'floresta', color: '#5a9440' }, { kind: 'ceu', tint: '#d9e8a8', strength: 0.3, seconds: 12 }, { kind: 'som', sound: 'brilho' }],
     },
   ],
   rules: { startTiles: 48, matchBonus: { [T.Water]: 5 }, seasonLock: 1 },

@@ -18,7 +18,7 @@ import { housesAtEra } from '../themes/progress';
 import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type FarmsteadKind, type Landmark, type Theme } from '../themes/types';
 import { BODY, CROP_LAYOUT, MURETA_LEN, type HouseMeta } from './lib';
 import { STELLING_HUB } from './kits/cidade';
-import { bandCrop, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
+import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
 
 // `corner` e `edgeMid` fazem seno e cosseno a cada chamada e entram nos laços de cada vértice (distância à borda, arrimos): guarda por índice.
 /** Comporta no relevo suave: o espelho do arrozal de baixo cresce este tanto e mede a altura da água a esta distância do centro. */
@@ -580,6 +580,8 @@ const SPLAT_WALL: Splat = [0, 0, 0.2, 0];
  * não do tamanho de cada árvore. Os marcos seguem maiores que o natural (`LANDMARK_SCALE`).
  */
 const TREE_SCALE = 0.85;
+/** Peso da espécie de beira d'água (`forest[].near`) na peça com água e na peça sem ela. */
+const NEAR_WET = 3.2, NEAR_DRY = 0.12;
 /** Mistura no `mulberry32(seed ^ …)` que sorteia as árvores das peças de mata, para o resto da peça não depender da quantidade delas. */
 const FOREST_SEED = 0x5f0e5;
 /** Mistura no gerador do relevo decorativo (`Theme.relief`): serra ou morro, posição, tamanho e o que sobe a encosta. */
@@ -1589,7 +1591,7 @@ const WIDE_LANDMARKS: ReadonlySet<string> = new Set(['pyramid', 'pylon', 'kancha
 /** Cubo das pás dos marcos que as têm, no espaço do kit: [altura, avanço à frente]. O de galeria vem de `STELLING_HUB` (kits/cidade.ts). */
 const SAIL_HUB: Partial<Record<Landmark, [number, number]>> = { windmill: [0.255, 0.078], stellingmolen: [STELLING_HUB.y, STELLING_HUB.z] };
 /** Raio de chão que o marco pede em volta do centro, na escala 1 (o giro das pás do moinho de galeria, a nave da igreja). */
-const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.165, kerk: 0.15, bulbo: 0.15, campanile: 0.15, pilone: 0.19, capela: 0.14, romanica: 0.155, meetinghouse: 0.185, bizantina: 0.145, pigeonnier: 0.115, schoolhouse: 0.14, kilise: 0.175 };
+const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.165, kerk: 0.15, bulbo: 0.15, campanile: 0.15, pilone: 0.19, capela: 0.14, romanica: 0.155, meetinghouse: 0.185, bizantina: 0.145, pigeonnier: 0.115, schoolhouse: 0.14, kilise: 0.175, matriz: 0.27, ermida: 0.235, gojunoto: 0.11, jinja: 0.22 };
 
 /** Ângulo de rotação em y que leva o eixo x local para a direção (dx, dz). */
 const yawTo = (dx: number, dz: number) => Math.atan2(-dz, dx);
@@ -1626,9 +1628,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const dL = opts.continuous ? 0 : (tone() - 0.5) * 0.12, dH = opts.continuous ? 0 : ((tone() - 0.5) * 16) / 360;
   // Campo grande: o chão da lavoura deixa de ser terra nua e toma a cor da cultura da peça (a mesma que `lavouraCells` sorteia
   // primeiro); na tulipa e no bulbo, pouco, para as faixas de cor não sumirem.
+  // Lavoura mista (`pieceBand`): a peça que não sorteia a cultura das faixas planta as outras culturas, e o chão não desenha o canteiro.
+  const tulips = pieceBand(theme, seed);
+  const offBand = !tulips && !!bandCrop(theme);
+  const fieldCrops = offBand ? theme.crops.filter((c) => c !== bandCrop(theme)) : theme.crops;
   const lavGround = (() => {
     if (LAVOURA !== 'campo') return null;
-    const c = weighted(mulberry32((seed ^ LAV_SEED) >>> 0), theme.crops.map((k) => [k, k.weight] as const));
+    const c = tulips ?? weighted(mulberry32((seed ^ LAV_SEED) >>> 0), fieldCrops.map((k) => [k, k.weight] as const));
     return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'bulb' || c.style === 'lavender' ? 0.15 : 0.5);
   })();
   const groundCols = edges.map((t) => {
@@ -1781,6 +1787,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // O Centro da vila em escala (`Theme.centerScale`) pede uma praça maior: o miolo plano da peça inicial cresce com ela.
   const centerK = theme.centerScale ?? 1;
   const podiumIn = opts.center ? Math.max(0.43, Math.min(0.64, 0.3 * centerK + 0.03)) : 0.43, podiumOut = podiumIn + 0.22;
+  // A praça do Centro cabe no miolo plano: fora dele o decalque pega a encosta, cada triângulo do leque sobe um tanto diferente
+  // e a diferença aparece como riscos do meio à beira (Centro com escala acima de 2,1).
+  const plazaR = Math.min(0.29 * centerK, podiumIn - 0.02);
   const hand = hillOn ? opts.hand ?? opts.hill : undefined;
   // Margem das vizinhas (relevo suave): cada uma só conta perto da borda virada para ela, onde a água dela pode estar perto.
   const nbs = hillOn && opts.hill!.corners ? (opts.nbWater ?? []).map((n) => {
@@ -2733,9 +2742,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   }
 
   // --- Plantações: parcelas de terra com fileiras de plantas.
-  const tulips = bandCrop(theme);
-  const tulipStage = tulips && edges.includes(T.Field) ? opts.fieldPose?.stage ?? 3 : undefined;
-  const cropKinds = theme.crops.map((c) => [c, c.weight] as const);
+  const tulipStage = edges.includes(T.Field) ? (tulips ? opts.fieldPose?.stage ?? 3 : offBand ? NO_BAND : undefined) : undefined;
+  const cropKinds = fieldCrops.map((c) => [c, c.weight] as const);
   // Cultura e parcelas de cada borda de plantação, para a aba da emenda (mais abaixo).
   const abaCrops: (CropKind | null)[] = [null, null, null, null, null, null];
   const abaPlots: V2[][][] = [[], [], [], [], [], []];
@@ -2744,7 +2752,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const fieldSpots: [number, number, number, number][] = [];
   // Campo grande: células que cobrem a lavoura inteira no lugar das parcelas soltas (lavouraCells), todas da mesma cultura e
   // com as fileiras na mesma direção (`lavDir`).
-  const lavCells = LAVOURA === 'campo' && edges.includes(T.Field) ? lavouraCells(edges, seed, theme.crops, [...road.paths, ...water.paths], (x, z) => !!field && field.e(x, z) - (shape.lake ? BANK_EXTRA : 0) < 0.03) : null;
+  const lavCells = LAVOURA === 'campo' && edges.includes(T.Field) ? lavouraCells(edges, seed, fieldCrops, [...road.paths, ...water.paths], (x, z) => !!field && field.e(x, z) - (shape.lake ? BANK_EXTRA : 0) < 0.03) : null;
   const lavDir = mulberry32((seed ^ LAV_SEED ^ 0x9e37) >>> 0)() * Math.PI;
   for (let i = 0; i < 6; i++) {
     if (edges[i] !== T.Field || tulips) continue;
@@ -3060,7 +3068,16 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   }
 
   // --- Árvores, casas, capim, animais.
-  const forestKinds = theme.forest.map((k) => [k, k.weight] as const);
+  // Espécie de beira d'água (`near: 'agua'`): na peça com rio ou lago pesa `NEAR_WET` vezes mais e, na peça seca, quase some
+  // (salgueiro de vala, buriti de vereda). Só o peso muda: o sorteio gasta o mesmo do gerador, e sem o campo nada muda.
+  const wetTile = edges.includes(T.Water);
+  // Onda 4 do estudo: o mesmo com a peça que tem via, vila ou plantação (`near: 'via' | 'vila' | 'campo'`).
+  const nearTile = { agua: wetTile, via: edges.includes(T.Rail), vila: edges.includes(T.Village), campo: edges.includes(T.Field) };
+  // Faixas de altitude (`forest[].alt`, onda 4): o peso da espécie pelo nível da casa; sem nível (pilha, galeria), o de sempre.
+  const altBand = opts.levels ? Math.max(0, Math.min(2, Math.round(opts.levels.own))) : -1;
+  const forestKinds = theme.forest.map((k) => [k, k.weight * (k.near ? (nearTile[k.near] ? NEAR_WET : NEAR_DRY) : 1) * (k.alt && altBand >= 0 ? k.alt[altBand] : 1)] as const);
+  // Densidade da mata por bioma (`Theme.forestOpen`): rala no seco, fechada na beira d'água.
+  const forestOpen = theme.forestOpen ? (wetTile ? (theme.forestOpen.wet ?? 1) : theme.forestOpen.dry) : 1;
   // Clareira da serraria: as árvores perto dela viram tocos (sem sorteio a mais, para o resto
   // da peça sair igual).
   const clearings = (opts.synergies ?? []).filter((h) => h.kind === 'lumber').map((h) => edgeMid(h.sector));
@@ -3217,7 +3234,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Mata em massa: muitas copas pequenas, 2 a 3× o número antigo, num gerador derivado (o resto da peça não muda com a contagem).
       // Cada árvore é a melhor de alguns candidatos (a mais longe das vizinhas): sem buracos nem grumos.
       // Franja: perto de um setor vizinho que não é mata, as árvores ficam menores e mais ralas, com arbusto no meio.
-      const n = Math.max(5, Math.round(randInt(frng, theme.treesPerSector[0], theme.treesPerSector[1]) * 1.75));  // o antigo era ×0,7: aqui ≈2,5× a contagem de antes
+      const n = Math.max(forestOpen < 1 ? 3 : 5, Math.round(randInt(frng, theme.treesPerSector[0], theme.treesPerSector[1]) * 1.75 * forestOpen));  // o antigo era ×0,7: aqui ≈2,5× a contagem de antes
       const [cax, caz] = corner(i), [cbx, cbz] = corner((i + 1) % 6);
       const fringeOf = (x: number, z: number) => {
         // Distância até a divisa com cada setor vizinho (a reta do centro ao canto), só se o vizinho não é mata.
@@ -3752,7 +3769,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Praça de terra batida sob o Centro da vila.
   if (opts.center) {
     const vg = tc(theme.ground[T.Village]);
-    disc(g, 0, 0, 0.29 * centerK, 0.004, vg.clone().lerp(tc(theme.roadBed), 0.35).multiplyScalar(0.92), 18, [0, 0, 0, 1]);
+    disc(g, 0, 0, plazaR, 0.004, vg.clone().lerp(tc(theme.roadBed), 0.35).multiplyScalar(0.92), 18, [0, 0, 0, 1]);
   }
 
   // --- Vida na vila: lotes de terra batida sob as casas, uma rua clara do meio de cada borda de
@@ -3786,7 +3803,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const i of vSectors) {
       const [mx, mz] = edgeMid(i);
       const l = Math.hypot(mx, mz) || 1;
-      const end = plaza ? 0.14 : opts.center ? 0.3 * centerK : vSectors.length >= 2 || houses.some((h) => h.sector === i) ? 0 : 0.25;
+      const end = plaza ? 0.14 : opts.center ? plazaR * (0.3 / 0.29) : vSectors.length >= 2 || houses.some((h) => h.sector === i) ? 0 : 0.25;
       lane([mx * 0.94, mz * 0.94], [(mx / l) * end, (mz / l) * end], rowBase ? 0.036 : ROW_LANE);
     }
     // Largo: duas ou mais ruas de vila se encontram no meio da peça sem pracinha (a pracinha pede 3 bordas).
@@ -4488,6 +4505,86 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const l = Math.hypot(home.x, home.z) || 1;
     const wx = home.x - (home.x / l) * 0.07, wz = home.z - (home.z / l) * 0.07;
     D('folk:sack', wx, 0, wz, yawTo(-home.x, -home.z), 1, shirt(6), 'carry');
+  }
+
+  // --- Arrumação da vegetação (onda 4 do estudo): árvores em fileira na beira da água ou da via (`Theme.hedgerows`) e a árvore da
+  // praça (`Theme.squareTree`). Gerador à parte e antes dos detalhes vivos (que desviam delas): o resto da peça não muda, e o tema
+  // sem os campos não gasta nada.
+  if (theme.hedgerows?.length || theme.squareTree || theme.orchard) {
+    const hr = mulberry32((seed ^ 0x4ed9e0) >>> 0);
+    const walls = decos.filter((o) => o.key.startsWith('wall:') || o.key === 'well' || o.key === 'bridge' || o.key.startsWith('gate'));
+    const offWalls = (x: number, z: number, m: number) => walls.every((o) => Math.hypot(o.x - x, o.z - z) > m);
+    const plant = (geo: string, colors: string[], x: number, z: number, scale: number) => {
+      const s = scale * TREE_SCALE * (0.92 + hr() * 0.2), ry = hr() * Math.PI * 2;
+      D(`tree:${geo}`, x, 0, z, ry, [s, s * (0.95 + hr() * 0.15), s], vary(hr, tc(pick(hr, colors)), 0.08));
+      taken.push([x, z]);
+      trees.push([x, z, s]);
+    };
+    for (const h of theme.hedgerows ?? []) {
+      // Os sorteios da fileira saem sempre, tenha ou não a peça a água ou a via: a fileira seguinte não muda com esta.
+      const roll = hr(), which = hr(), side0 = hr() < 0.5 ? 1 : -1, phase = hr();
+      const paths = h.along === 'agua' ? water.paths : road.paths;
+      if (roll >= h.chance || !paths.length || opts.center) continue;
+      const path = paths[Math.floor(which * paths.length) % paths.length], gap = h.gap ?? 0.16;
+      for (const side of h.both ? [side0, -side0] : [side0]) {
+        let acc = gap * (0.25 + phase * 0.5);
+        for (let i = 1; i < path.pts.length; i++) {
+          const [ax, az] = path.pts[i - 1], [bx, bz] = path.pts[i], len = Math.hypot(bx - ax, bz - az);
+          if (len < 1e-5) continue;
+          for (; acc < len; acc += gap) {
+            const t = acc / len, hw = path.hws ? path.hws[i - 1] + (path.hws[i] - path.hws[i - 1]) * t : path.hw;
+            const nx = (-(bz - az) / len) * side, nz = ((bx - ax) / len) * side, off = hw + (h.along === 'agua' ? 0.085 : 0.07);
+            const x = ax + (bx - ax) * t + nx * off, z = az + (bz - az) * t + nz * off;
+            // Dentro da peça, em seco, fora da via, das casas e do que já está plantado.
+            if (Math.hypot(x, z) > INR - 0.1 || !free(x, z, 0.075) || !offWalls(x, z, 0.14)) continue;
+            if (field && field.e(x, z) < 0.035) continue;
+            if (road.paths.length && distToPaths(x, z, road.paths) < 0.055) continue;
+            plant(h.geo, h.colors, x, z, h.scale ?? 1);
+          }
+          acc -= len;
+        }
+      }
+    }
+    const sq = theme.squareTree;
+    if (sq) {
+      const c0 = Math.floor(hr() * 6);
+      // Só na pracinha (o poço no meio da peça): a árvore fica entre duas ruas, na direção de um canto da peça.
+      if (decos.some((o) => o.key === 'well' && o.x === 0 && o.z === 0)) {
+        for (let k = 0; k < 6; k++) {
+          const [kx, kz] = corner((c0 + k) % 6), l = Math.hypot(kx, kz) || 1, x = (kx / l) * 0.115, z = (kz / l) * 0.115;
+          if (!free(x, z, 0.06) || !offWalls(x, z, 0.1) || (road.paths.length && distToPaths(x, z, road.paths) < 0.05)) continue;
+          plant(sq.geo, sq.colors, x, z, sq.scale ?? 1.9);
+          break;
+        }
+      }
+    }
+    // Pomar em grade (`Theme.orchard`): um setor de prado vizinho de um setor de vila ou de lavoura da mesma peça. As fileiras correm
+    // paralelas à borda do setor, a partir dela; cada árvore só entra em chão livre, seco e fora da via e das casas. Gerador próprio.
+    const orc = theme.orchard;
+    if (orc) {
+      const or = mulberry32((seed ^ 0x90a4ad) >>> 0);
+      const roll = or(), pickS = or();
+      const near = (i: number) => edges[(i + 1) % 6] === T.Village || edges[(i + 5) % 6] === T.Village || edges[(i + 1) % 6] === T.Field || edges[(i + 5) % 6] === T.Field;
+      const secs = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Grass && near(i));
+      if (roll < orc.chance && secs.length && !opts.center) {
+        const i = secs[Math.floor(pickS * secs.length) % secs.length], pitch = orc.pitch ?? 0.18;
+        const [mx, mz] = edgeMid(i), nx = mx / INR, nz = mz / INR, tx = -nz, tz = nx;
+        for (let d = INR - 0.11; d > 0.3; d -= pitch) {
+          // Meia largura do setor nesta distância do centro (60° de abertura), menos a folga para o setor vizinho.
+          const half = d * Math.tan(Math.PI / 6) - 0.07;
+          for (let u = -Math.floor(half / pitch) * pitch; u <= half + 1e-6; u += pitch) {
+            const x = nx * d + tx * u + (or() - 0.5) * 0.012, z = nz * d + tz * u + (or() - 0.5) * 0.012;
+            if (!free(x, z, 0.07) || !offWalls(x, z, 0.12)) continue;
+            if (field && field.e(x, z) < 0.04) continue;
+            if (road.paths.length && distToPaths(x, z, road.paths) < 0.06) continue;
+            const s = (orc.scale ?? 0.62) * TREE_SCALE * (0.94 + or() * 0.12);
+            D(`tree:${orc.geo}`, x, 0, z, or() * Math.PI * 2, [s, s * (0.95 + or() * 0.1), s], vary(or, tc(pick(or, orc.colors)), 0.06));
+            taken.push([x, z]);
+            trees.push([x, z, s]);
+          }
+        }
+      }
+    }
   }
 
   // --- Detalhes vivos (Theme.details, onda V do plano visual): enfeites ao lado das casas e bancas na pracinha, lavrador e espantalho

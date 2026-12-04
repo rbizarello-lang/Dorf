@@ -58,11 +58,28 @@ export const inverno: Theme = {
   vehicle: 'sled',
   vehicleColors: ['#6a4a34', '#a83a2e'],
   forest: [
-    { geo: 'conifer', weight: 0.48, colors: ['#2e5a4c', '#3b6b58', '#24493f', '#355f52'] },
-    { geo: 'spire', weight: 0.17, colors: ['#24493f', '#2a5446', '#1f4238'] },
-    { geo: 'birch', weight: 0.2, colors: ['#dfe9ee', '#cfdde4'] },
-    { geo: 'conifer', weight: 0.15, colors: ['#dfe9ee', '#cfdde4'] },
+    // Taiga no inverno (estudo da vegetação): o abeto-da-noruega estreito e escuro, o pinheiro-silvestre de tronco
+    // alaranjado e copa só no alto (a árvore dos morros de pedra e da turfa), a bétula sem folhas, de tronco branco e ramos
+    // arroxeados, e uma parte das coníferas carregada de neve.
+    // Faixas de altitude pelo platô (`alt`, onda 4): no alto a taiga rareia em pinheiro solto e bétula torta de montanha, e as
+    // coníferas carregam mais neve.
+    { geo: 'conifer', weight: 0.3, colors: ['#2e5a4c', '#3b6b58', '#24493f', '#355f52'], alt: [1.2, 1, 0.7] },
+    { geo: 'spire', weight: 0.2, colors: ['#24493f', '#2a5446', '#1f4238'], alt: [1.2, 1, 0.6] },
+    { geo: 'scots', weight: 0.2, colors: ['#3f6a5c', '#356052', '#477462'], alt: [0.8, 1, 1.5] },
+    { geo: 'birchbare', weight: 0.16, colors: ['#7a5a62', '#6a4c58', '#8a6a6a'], alt: [0.7, 1, 1.8] },
+    { geo: 'conifer', weight: 0.06, colors: ['#dfe9ee', '#cfdde4'], alt: [0.5, 1, 2] },
+    // Onda 2: a sorveira, que guarda os cachos de bagas vermelhas no inverno (a árvore plantada junto das casas, contra o azar).
+    { geo: 'rowan', weight: 0.08, colors: ['#6a4c58', '#7a5a62'], alt: [1.8, 0.8, 0.3] },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'conifer', weight: 0.48, colors: ['#2e5a4c', '#3b6b58', '#24493f', '#355f52'] },
+      { geo: 'spire', weight: 0.17, colors: ['#24493f', '#2a5446', '#1f4238'] },
+      { geo: 'birch', weight: 0.2, colors: ['#dfe9ee', '#cfdde4'] },
+      { geo: 'conifer', weight: 0.15, colors: ['#dfe9ee', '#cfdde4'] },
+    ],
+  },
   trunk: '#4b3a30',
   treesPerSector: [5, 8],
   houses: [
@@ -98,6 +115,11 @@ export const inverno: Theme = {
   grass: ['#e9f0f5', '#d9e3ea', '#f4f8fb'],
   bush: ['#3b6b58', '#dfe9ee'],
   flowers: ['#ffffff', '#cfe3ff'],
+  // Onda 3: o que aparece acima da neve. Urze e zimbro em almofada rasteira, hastes de palha seca e o caniço cor de palha.
+  undergrowth: { bush: 'cushion', grass: 'straw', reed: 'dry' },
+  // Arrumação (onda 4 do estudo da vegetação): as bétulas na beira do caminho e a sorveira do terreiro (a árvore da casa).
+  hedgerows: [{ geo: 'birchbare', colors: ['#dfe9ee', '#cfdde4'], along: 'via', chance: 0.4, gap: 0.2 }],
+  squareTree: { geo: 'rowan', colors: ['#6a4c58', '#7a5a62'], scale: 1.9 },
   rock: '#8c96a3',
   ore: { color: '#8a5a3a', chance: 0.04 },
   berry: '#b0202a',
@@ -228,6 +250,16 @@ export const inverno: Theme = {
       when: [{ kind: 'bordas', terrain: T.Water, min: 2, max: 2 }, { kind: 'bordas', terrain: T.Village, min: 1 }, { kind: 'sorte', chance: 0.2 }],
       once: true,
       effect: [{ kind: 'kit', kit: 'troll', scale: 2.8, where: 'margem', color: '#6a7480' }],
+    },
+    {
+      // Segredo causado (onda 4 do estudo de vegetação, kits/ancias.ts): a mata que cresce ganha no coração o freixo da fazenda (o tuntre), nodoso, nu, com neve nos galhos e corvos.
+      id: 'freixo-da-fazenda',
+      name: 'O freixo da fazenda',
+      note: 'A mata fechou a ponta da fazenda: um freixo velho e nodoso estende os galhos nus, com corvos pousados, e alguém deixou leite ao pé dele.',
+      lore: 'Nas fazendas da Escandinávia o tuntre (vårdträd, a árvore guardiã) ficava junto da casa e protegia a família e o gado: não se cortava um galho dele, e se derramava leite ou cerveja nas raízes. Muitos eram freixos, olmos ou tílias. Na mitologia nórdica o freixo é Yggdrasil, a árvore que sustenta os mundos.',
+      when: [{ kind: 'grupo', terrain: T.Forest, min: 10 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'freixo-ancia', scale: 1.6, size: 0.07, where: 'floresta' }, { kind: 'ceu', tint: '#dfeaf5', strength: 0.3, seconds: 12 }, { kind: 'som', sound: 'brilho' }],
     },
   ],
   ruleNote: 'Taiga cerrada: cada borda de taiga encaixada vale 3 pontos a mais. A paisagem fica no inverno, e o pasto rende +3.',

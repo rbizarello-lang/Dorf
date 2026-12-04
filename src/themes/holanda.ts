@@ -50,16 +50,29 @@ export const holanda: Theme = {
   vehicle: 'cart',
   vehicleColors: ['#6a4a34', '#c9a24a'],
   forest: [
-    // Alameda: cada fileira da peça é de uma espécie só (`forestRows`), então o peso é o da fileira. O álamo domina
-    // (a linha de horizonte holandesa); salgueiro, carvalho e bétula quebram a monotonia e o amarelo-outono é raro.
-    { geo: 'poplar', weight: 0.42, colors: ['#3a7a4e', '#2f6e48', '#437f50'] },
-    { geo: 'poplar', weight: 0.14, colors: ['#5f8f52', '#6c9d5a'] },
-    { geo: 'willow', weight: 0.12, colors: ['#5f8a4a', '#6d9852'] },
-    { geo: 'oak', weight: 0.14, colors: ['#2f7a52', '#3a8454', '#2b6e4e'] },
-    { geo: 'puff', weight: 0.1, colors: ['#245a4a', '#2d6a50'] },
+    // Pôlder do século XVII (estudo da vegetação): a alameda é de amieiros desramados, como a de Middelharnis (Hobbema,
+    // 1689), e as valas têm salgueiros de talhadia alta (knotwilg). O álamo em coluna e o salgueiro-chorão só chegaram ao
+    // norte da Europa no século XVIII. Cada fileira da peça é de uma espécie só (`forestRows`): o peso é o da fileira.
+    { geo: 'alder', weight: 0.36, colors: ['#3a7a4e', '#2f6e48', '#437f50'] },
+    { geo: 'pollard', weight: 0.2, colors: ['#8fa878', '#9db386', '#839c6c'], near: 'agua' },
+    // Carvalho dos bosques e das quintas; olmo e tília (copa gorda e escura) das praças e dos canais; bétula das areias.
+    { geo: 'oak', weight: 0.16, colors: ['#2f7a52', '#3a8454', '#2b6e4e'] },
+    { geo: 'puff', weight: 0.2, colors: ['#245a4a', '#2d6a50', '#356f4c'] },
     { geo: 'birch', weight: 0.06, colors: ['#5f8f52', '#6c9d5a'] },
     { geo: 'puff', weight: 0.02, colors: ['#c9803a', '#b8553a'] },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'poplar', weight: 0.42, colors: ['#3a7a4e', '#2f6e48', '#437f50'] },
+      { geo: 'poplar', weight: 0.14, colors: ['#5f8f52', '#6c9d5a'] },
+      { geo: 'willow', weight: 0.12, colors: ['#5f8a4a', '#6d9852'] },
+      { geo: 'oak', weight: 0.14, colors: ['#2f7a52', '#3a8454', '#2b6e4e'] },
+      { geo: 'puff', weight: 0.1, colors: ['#245a4a', '#2d6a50'] },
+      { geo: 'birch', weight: 0.06, colors: ['#5f8f52', '#6c9d5a'] },
+      { geo: 'puff', weight: 0.02, colors: ['#c9803a', '#b8553a'] },
+    ],
+  },
   forestRows: true,
   trunk: '#5a4232',
   treesPerSector: [4, 7],
@@ -112,6 +125,17 @@ export const holanda: Theme = {
   grass: ['#6f9a42', '#7da64e', '#86ae55'],
   bush: ['#5b8a44', '#6a9448'],
   flowers: ['#ffffff', '#f4c430', '#e63946'],
+  // Onda 3: a taboa na beira do canal e o pasto florido em tapete (margarida, botão-de-ouro), não em pontos soltos.
+  undergrowth: { reed: 'cattail', flower: 'carpet' },
+  // Arrumação (onda 4 do estudo da vegetação): o salgueiro-de-cabeça em fila na beira da vala e a tília da praça.
+  hedgerows: [{ geo: 'pollard', colors: ['#7fa85a', '#8ab562', '#6f9a50'], along: 'agua', chance: 0.7, gap: 0.17 }],
+  squareTree: { geo: 'round', colors: ['#5f9a4a', '#6aa552'], scale: 1.9 },
+  // Pomar da Betuwe: macieiras baixas em grade no prado ao lado da vila e da lavoura.
+  orchard: { geo: 'apple', colors: ['#6f9e48', '#7aa84e', '#679244'], chance: 0.3, pitch: 0.19, scale: 0.6 },
+  // O inverno da Pequena Era do Gelo: a neve fica, e as copas de folha caduca viram galharia parda (sem verde sob a neve).
+  seasonLook: {
+    3: { leaf: { color: '#6e5c4a', amount: 0.72, share: 0.85 }, ground: { color: '#a8a27a', amount: 0.3 } },
+  },
   rock: '#8a847a',
   berry: '#c0283a',
   // Quintais de canal e feira das guildas: os gestos vêm primeiro; o miolo assentado ganha jardim e carga na margem.
@@ -235,6 +259,16 @@ export const holanda: Theme = {
       when: [{ kind: 'data' }],
       holidays: [{ month: 4, day: 27 }],
       effect: [{ kind: 'ceu', tint: '#ff8a2a', strength: 0.3, seconds: 0 }, { kind: 'som', sound: 'sinos' }],
+    },
+    {
+      // Segredo causado (onda 4 do estudo de vegetação, kits/ancias.ts): a mata que cresce ganha no coração a tília da vila, oca e de copa podada, com o banco em volta.
+      id: 'tilia-da-vila',
+      name: 'A tília da vila',
+      note: 'A mata de dez peças fechou o bosque: no coração dele uma tília velha e oca abre a copa podada sobre o banco onde os vizinhos se sentam.',
+      lore: 'Em muitas aldeias do norte da Europa a tília (dorpslinde, em holandês) era plantada no meio do povoado, junto da igreja ou do largo: à sombra dela os vizinhos se reuniam, se resolviam as questões da aldeia e se dançava nas festas. Os galhos eram podados e escorados para a copa ficar larga e baixa, e as mais velhas engrossavam e ficavam ocas, com um banco redondo em volta.',
+      when: [{ kind: 'grupo', terrain: T.Forest, min: 10 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'tilia-ancia', scale: 2, size: 0.07, where: 'floresta', color: '#86b552' }, { kind: 'ceu', tint: '#e9efb8', strength: 0.3, seconds: 12 }, { kind: 'som', sound: 'brilho' }],
     },
   ],
   ruleNote: 'Campos de tulipas: cada borda de tulipas encaixada vale 3 pontos a mais.',

@@ -1,16 +1,39 @@
 import { T } from '../core/tiles';
-import type { Theme } from './types';
+import type { HouseKind, Theme } from './types';
 
 // Terraços do Oriente: fusão dos antigos Jardim Sakura, Jade Song e Edo Tranquilo numa paisagem de
 // rolo pintado do Leste Asiático, sem data exata. A China Song dá a escala (rio largo, arroz, bambu,
-// junco, pagode); o Japão Edo dá o desenho da vila (machiya, torii, estrada de posta, pinheiro); a
+// junco); o Japão Edo dá o desenho da vila (machiya, pagode, torii, estrada de posta, pinheiro); a
 // primavera do Sakura fica como estação travada. Saíram o trem-bala (anacrônico), a ferrovia, a barcaça,
 // as jazidas, o trigo e a amoreira como lavoura. Os motivos estão em docs/TEMAS.md.
+// Estudo da arquitetura (04/12/2026, decisão D3 do Roger): a vila, os marcos e o Centro passam a ser só do Japão de Edo (a
+// machiya de cedro e cal sob telha de forno, o pagode de cinco andares, o santuário, a cidade de castelo); da China fica a
+// maravilha. A paisagem de antes volta com `?arquitetura=base` (`archBefore`).
+
+// As casas de antes do estudo da arquitetura (`?arquitetura=base`): a mistura de machiya de Edo com a casa de pátio Song.
+  // Telhado de uma cor só: a telha cinza-azulada (ibushi) domina, e o cinabre fica na casa de pátio e na casa de chá.
+const HOUSES_BEFORE: HouseKind[] = [
+    // Machiya (Edo): sobrado de madeira escura com reboco claro nas frestas.
+    { weight: 0.35, body: 'tall', roof: 'hip', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#53402f', '#8a6a50', '#a88a68'], roofs: ['#4a5468', '#3e4a5c', '#55607a', '#5e6678', '#46536a', '#2f3848'], trim: '#e2d8c2', trimStyle: 'koshi' },
+    // Casa de pátio (Song): gesso claro, beiral curvo e viga cinabre.
+    { weight: 0.3, body: 'cottage', roof: 'pagoda', walls: ['#f1ead8', '#e6ddc6', '#efe6d2', '#6e5640', '#8a6a50', '#f6f0e2'], roofs: ['#3e4a5c', '#2f3d4f', '#3e4c64', '#46536a', '#4a5468', '#a85a4a'], trim: '#6b4530', trimStyle: 'koshi' },
+    // Nagaya: fileira comprida de madeira.
+    { weight: 0.15, body: 'long', roof: 'hip', walls: ['#6a5240', '#5b4535', '#7a6048', '#a88a68', '#e0d4ba'], roofs: ['#4a5468', '#55607a', '#3e4a5c', '#46536a', '#2f3848'], trim: '#d8ceb6', trimStyle: 'koshi' },
+    // Casa de chá: sobrado claro de beiral curvo e moldura vermelha.
+    { weight: 0.1, body: 'tall', roof: 'pagoda', walls: ['#efe4cc', '#fbf6ea', '#b89a74', '#f6f0e2'], roofs: ['#46536a', '#3e4a5c', '#8a4a3a', '#2f3848'], trim: '#a8482f', trimStyle: 'koshi' },
+    // Kura (depósito caiado) e a cumeeira cruzada.
+    { weight: 0.08, body: 'annex', roof: 'pagoda', walls: ['#f3ede2', '#e6dccb', '#efe4d3', '#7a5a40', '#8a6a4a'], roofs: ['#3e4a5c', '#2f3d4f', '#46536a', '#3e4c64', '#2f3848'], trim: '#5a3a2e', trimStyle: 'koshi', minor: true },
+    { weight: 0.06, body: 'cottage', roof: 'cross', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#8a6a50', '#a88a68'], roofs: ['#4a5468', '#3e4a5c', '#55607a', '#46536a', '#2f3848'], trim: '#e2d8c2', trimStyle: 'koshi', minor: true },
+];
+
+// Cedro escuro (queimado ou envelhecido) das fachadas e a telha cinza de forno (`ibushi-gawara`).
+const SUGI = ['#5b4535', '#4e3c2e', '#6a5240', '#463527', '#53402f', '#ece4d0'];
+const KAWARA = ['#4a5468', '#3e4a5c', '#55607a', '#46536a', '#5e6678', '#2f3848'];
 
 export const oriental: Theme = {
   id: 'oriental',
   name: 'Terraços do Oriente',
-  era: 'Leste Asiático · paisagem de rolo, da China Song ao Japão Edo',
+  era: 'Japão do período Edo · vilas de posta e cidades de castelo',
   period: 'moderna',
   tagline: 'Arrozais em terraço, bambuzais e pinheiros, torii e pagodes numa manhã de névoa.',
   terrainNames: ['Colina', 'Bosque', 'Arrozal', 'Aldeia', 'Rio', 'Via de posta'],
@@ -43,39 +66,72 @@ export const oriental: Theme = {
   vehicle: 'cart',
   vehicleColors: ['#7a5238', '#b23a2e'],
   forest: [
-    { geo: 'bamboo', weight: 0.3, colors: ['#6f9f4f', '#82b05c', '#5f9048'] },
-    { geo: 'niwaki', weight: 0.2, colors: ['#2f5340', '#284836', '#3a6049'] },
-    { geo: 'conifer', weight: 0.2, colors: ['#30594a', '#3a6757', '#294d3f'] },
+    // Japão de Edo (estudo da vegetação): o sugi, chama escura e altíssima das alamedas de santuário, no lugar da conífera
+    // genérica; o bordo momiji em camadas baixas no lugar da copa redonda vermelha; o bambu fica como bosque de beira de vila.
+    { geo: 'sugi', weight: 0.24, colors: ['#2a4f40', '#31594a', '#25473a'] },
+    { geo: 'bamboo', weight: 0.22, colors: ['#6f9f4f', '#82b05c', '#5f9048'] },
+    // Onda 2: fora do jardim, o pinheiro é o akamatsu, de tronco vermelho em S e copa em bandejas; o niwaki é o pinheiro podado.
+    { geo: 'akamatsu', weight: 0.12, colors: ['#3a6049', '#2f5340', '#45694c'] },
+    { geo: 'niwaki', weight: 0.04, colors: ['#2f5340', '#284836', '#3a6049'] },
     { geo: 'blossom', weight: 0.15, colors: ['#f7b7cf', '#f4a3c0', '#fbd0de', '#f3c9d2'] },
-    { geo: 'willow', weight: 0.08, colors: ['#8fb86a', '#a0c477', '#7fa85e'] },
-    { geo: 'round', weight: 0.07, colors: ['#c8583c', '#d9703f', '#b84a34'] },
+    { geo: 'momiji', weight: 0.13, colors: ['#c8583c', '#d9703f', '#86a860', '#7a9e58'] },
+    { geo: 'willow', weight: 0.1, colors: ['#8fb86a', '#a0c477', '#7fa85e'], near: 'agua' },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'bamboo', weight: 0.3, colors: ['#6f9f4f', '#82b05c', '#5f9048'] },
+      { geo: 'niwaki', weight: 0.2, colors: ['#2f5340', '#284836', '#3a6049'] },
+      { geo: 'conifer', weight: 0.2, colors: ['#30594a', '#3a6757', '#294d3f'] },
+      { geo: 'blossom', weight: 0.15, colors: ['#f7b7cf', '#f4a3c0', '#fbd0de', '#f3c9d2'] },
+      { geo: 'willow', weight: 0.08, colors: ['#8fb86a', '#a0c477', '#7fa85e'] },
+      { geo: 'round', weight: 0.07, colors: ['#c8583c', '#d9703f', '#b84a34'] },
+    ],
+    slopeTrees: ['conifer', 'niwaki'],
+  },
   trunk: '#4e3a30',
   treesPerSector: [4, 7],
-  // Telhado de uma cor só: a telha cinza-azulada (ibushi) domina, e o cinabre fica na casa de pátio e na casa de chá.
+  // Japão de Edo (decisão D3 do estudo da arquitetura): a rua de casas de comerciante. Madeira escura de cedro, reboco de terra
+  // e a telha cinza de forno numa cor só; o vermelhão fica no santuário e no pagode. Na primeira era, a aldeia é de colmo.
   houses: [
-    // Machiya (Edo): sobrado de madeira escura com reboco claro nas frestas.
-    { weight: 0.35, body: 'tall', roof: 'hip', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#53402f', '#8a6a50', '#a88a68'], roofs: ['#4a5468', '#3e4a5c', '#55607a', '#5e6678', '#46536a', '#2f3848'], trim: '#e2d8c2', trimStyle: 'koshi' },
-    // Casa de pátio (Song): gesso claro, beiral curvo e viga cinabre.
-    { weight: 0.3, body: 'cottage', roof: 'pagoda', walls: ['#f1ead8', '#e6ddc6', '#efe6d2', '#6e5640', '#8a6a50', '#f6f0e2'], roofs: ['#3e4a5c', '#2f3d4f', '#3e4c64', '#46536a', '#4a5468', '#a85a4a'], trim: '#6b4530', trimStyle: 'koshi' },
-    // Nagaya: fileira comprida de madeira.
-    { weight: 0.15, body: 'long', roof: 'hip', walls: ['#6a5240', '#5b4535', '#7a6048', '#a88a68', '#e0d4ba'], roofs: ['#4a5468', '#55607a', '#3e4a5c', '#46536a', '#2f3848'], trim: '#d8ceb6', trimStyle: 'koshi' },
-    // Casa de chá: sobrado claro de beiral curvo e moldura vermelha.
-    { weight: 0.1, body: 'tall', roof: 'pagoda', walls: ['#efe4cc', '#fbf6ea', '#b89a74', '#f6f0e2'], roofs: ['#46536a', '#3e4a5c', '#8a4a3a', '#2f3848'], trim: '#a8482f', trimStyle: 'koshi' },
-    // Kura (depósito caiado) e a cumeeira cruzada.
-    { weight: 0.08, body: 'annex', roof: 'pagoda', walls: ['#f3ede2', '#e6dccb', '#efe4d3', '#7a5a40', '#8a6a4a'], roofs: ['#3e4a5c', '#2f3d4f', '#46536a', '#3e4c64', '#2f3848'], trim: '#5a3a2e', trimStyle: 'koshi', minor: true },
-    { weight: 0.06, body: 'cottage', roof: 'cross', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#8a6a50', '#a88a68'], roofs: ['#4a5468', '#3e4a5c', '#55607a', '#46536a', '#2f3848'], trim: '#e2d8c2', trimStyle: 'koshi', minor: true },
+    // Machiya: o sobrado baixo de treliça no térreo, alpendre de telha e andar de cima de reboco com janelas de fenda.
+    { weight: 0.34, body: 'sobrado', roof: 'kirizuma', walls: SUGI, roofs: KAWARA, trim: '#7a3b2a', trimStyle: 'machiya' },
+    // A machiya térrea das ruas de trás.
+    { weight: 0.26, body: 'cottage', roof: 'kirizuma', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#ece4d0', '#b79d76', '#463527'], roofs: KAWARA, trim: '#7a3b2a', trimStyle: 'machiya' },
+    // Nagaya: a casa comprida de aluguel, de várias portas.
+    { weight: 0.14, body: 'long', roof: 'kirizuma', walls: ['#6a5240', '#5b4535', '#7a6048', '#8a6a50', '#ece4d0'], roofs: KAWARA, trim: '#5a3326', trimStyle: 'machiya' },
+    // Estalagem (hatago) e casa do chefe da aldeia: reboco de terra e o telhado de quatro águas com empena.
+    { weight: 0.12, body: 'cottage', roof: 'irimoya', walls: ['#ece4d0', '#f3ecdc', '#b79d76', '#f1ead8', '#6a5240'], roofs: KAWARA, trim: '#4a3528', trimStyle: 'machiya' },
+    // Kura: o armazém de taipa caiada, à prova de fogo.
+    { weight: 0.08, body: 'cube', roof: 'kirizuma', walls: ['#f3ede2', '#efe6d6', '#e9e0cc', '#f6f1e6'], roofs: KAWARA, trim: '#3c424c', trimStyle: 'machiya', minor: true },
+    // Minka: a casa de lavrador de colmo, que fica na beira da vila.
+    { weight: 0.06, body: 'cottage', roof: 'kayabuki', walls: ['#ece4d0', '#b79d76', '#6a5240', '#5b4535'], roofs: ['#b7a26c', '#a8935e', '#c2ad76'], trim: '#4a3528', trimStyle: 'machiya', minor: true },
   ],
-  landmark: 'pagoda',
+  // A aldeia da primeira era: parede de terra e colmo, sem treliça nem telha.
+  early: { tone: '#e6d8bc', roof: 'kayabuki', scale: 0.9 },
+  archBefore: {
+    era: 'Leste Asiático · paisagem de rolo, da China Song ao Japão Edo',
+    houses: HOUSES_BEFORE, early: undefined,
+    landmark: 'pagoda', landmarks: undefined, landmarkScale: undefined, landmarkColors: ['#9a4a34', '#3f4650', '#d9b45a'],
+    gates: [
+      { style: 'torii', colors: ['#c8402e', '#2a2624'] },
+      { style: 'paifang', colors: ['#a8362a', '#3f6b5a'] },
+    ],
+    center: 'pagoda', centerScale: undefined,
+    eras: ['Mura', 'Vila de mercado', 'Cidade murada', 'Capital'],
+    wonder: { name: 'Grande Pagode', core: 'pagoda', colors: ['#9a4a34', '#3f4650', '#d9b45a'], stories: 9 },
+  },
+  // O pagode de cinco andares do templo domina a vila; em parte delas, o santuário xintoísta com o grande torii.
+  landmark: 'gojunoto',
+  landmarks: [{ kind: 'jinja', weight: 0.35, colors: ['#b8402c', '#5b4a3c', '#d9b45a'] }],
+  landmarkScale: 1.5,
   landmarkChance: 0.13,
-  landmarkColors: ['#9a4a34', '#3f4650', '#d9b45a'],
+  // [vermelhão, telha, bronze dourado]
+  landmarkColors: ['#b8402c', '#3f4650', '#d9b45a'],
   window: '#ffdf9a',
   mill: 'stilt',
-  // Torii (Edo) e paifang (Song) convivem: cada portal sorteia o seu estilo pela semente da peça.
-  gates: [
-    { style: 'torii', colors: ['#c8402e', '#2a2624'] },
-    { style: 'paifang', colors: ['#a8362a', '#3f6b5a'] },
-  ],
+  // O portal da vila é o torii (o paifang chinês ficou com `?arquitetura=base`).
+  gates: [{ style: 'torii', colors: ['#c8402e', '#2a2624'] }],
   bridge: { style: 'wood', colors: ['#8a6a4a', '#c8402e'] },
   barn: { style: 'kura', colors: ['#ece1cb', '#3a4850', '#77423a'] },
   crops: [
@@ -90,7 +146,16 @@ export const oriental: Theme = {
   // Onde dois arrozais se encontram em platôs diferentes, a taipa de cima abre uma comporta e a água desce ao de baixo.
   sluice: { colors: ['#5a4232', '#8a6a4a'] },
   grass: ['#93b080', '#a0c08e', '#86a874'],
-  bush: ['#5f8f5a', '#4f6f52', '#f4a3c0'],
+  // Onda 3: a azaleia é a moita verde coberta de flor (antes, um terço das moitas era uma bola rosa inteira); samambaia no chão
+  // da mata, lírio de haste alta no prado e o lótus rosa nos tanques.
+  bush: ['#5f8f5a', '#4f6f52', '#57805a'],
+  undergrowth: { bush: 'bloom', bushAccent: '#f4a3c0', grass: 'fern', flower: 'stalk', lily: 'lotus', lilyFlower: '#f3a8c4' },
+  // Arrumação (onda 4 do estudo da vegetação): a alameda de cedros da estrada do santuário, o chorão na beira d'água e a cerejeira da praça.
+  hedgerows: [
+    { geo: 'sugi', colors: ['#2f5a44', '#356349', '#2a513e'], along: 'via', chance: 0.55, gap: 0.15, both: true },
+    { geo: 'willow', colors: ['#8fb86a', '#a0c477'], along: 'agua', chance: 0.4, gap: 0.24 },
+  ],
+  squareTree: { geo: 'blossom', colors: ['#f7b7cf', '#f4a3c0'], scale: 1.9 },
   flowers: ['#fbf6ee', '#f3c9d2', '#c9b6e0', '#f0b6c4'],
   rock: '#8f9590',
   // Detalhes vivos: lanterna de pedra, horta, varal de anil e sacos de arroz nos quintais; o lavrador e o espantalho no arrozal; búfalos com o menino que os guarda.
@@ -152,7 +217,7 @@ export const oriental: Theme = {
     { kind: 'buffalo', weight: 1, colors: ['#5c5e5e', '#6d6f6f'], time: 'dia', where: 'campo', chance: 0.3 },
   ],
   // Serras de névoa em tinta (rocha cinza-azulada, sem neve, pinheiros na encosta) no estilo de rolo pintado.
-  relief: { amp: 1.1, style: 'serra', levels: 2, rock: '#7d8c99', mist: '#dfe8ea', tall: 1.3, slopeTrees: ['conifer', 'niwaki'], range: { height: 5.8, density: 0.5, spread: 0.55, treeline: 99, pasture: 0, snowline: 99, forest: '#46705a', stone: '#8b98a2', veil: '#dfe8ea' } },
+  relief: { amp: 1.1, style: 'serra', levels: 2, rock: '#7d8c99', mist: '#dfe8ea', tall: 1.3, slopeTrees: ['sugi', 'akamatsu'], range: { height: 5.8, density: 0.5, spread: 0.55, treeline: 99, pasture: 0, snowline: 99, forest: '#46705a', stone: '#8b98a2', veil: '#dfe8ea' } },
   ambience: [
     { kind: 'sapos', weight: 0.7 },
     { kind: 'cigarras', weight: 0.6 },
@@ -224,9 +289,12 @@ export const oriental: Theme = {
   folk: { skin: '#e3b890', hat: 'straw', hatColor: '#b8975a' },
   // Escala iwato (Edo), de som mais escuro; o timbre é a corda dedilhada do koto e do guzheng.
   music: { scale: [0, 1, 5, 7, 8], timbre: 'pluck' },
-  wonder: { name: 'Grande Pagode', core: 'pagoda', colors: ['#9a4a34', '#3f4650', '#d9b45a'], stories: 9 },
-  eras: ['Mura', 'Vila de mercado', 'Cidade murada', 'Capital'],
-  center: 'pagoda',
+  // Da China fica só a maravilha (D3): a Torre de Porcelana de Nanquim, o pagode Ming de nove andares.
+  wonder: { name: 'Torre de Porcelana', core: 'porcelana', colors: ['#f3f0e8', '#4f8a64', '#d9b45a'], stories: 9 },
+  eras: ['Mura', 'Vila de mercado', 'Vila de posta', 'Cidade de castelo'],
+  // Da aldeia de colmo à torre do castelo; o prédio da praça passa das casas.
+  center: 'joka',
+  centerScale: 2.4,
   rules: { matchBonus: { [T.Field]: 3 }, perfectBonus: 22, seasonLock: 0 },
   ruleNote: 'Arrozal em terraço: cada borda de arrozal encaixada vale 3 pontos a mais, e o encaixe perfeito vale 22. A paisagem fica na primavera, e as colmeias rendem +3.',
 };

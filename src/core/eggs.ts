@@ -64,7 +64,9 @@ export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'e
   // pombal: o pombal escavado no tufo com a fachada pintada, a escada e os pombos (Capadócia; src/render/kits/capadocia.ts)
   | 'pombal'
   // cidade-subterranea: a boca da cidade subterrânea no tufo, com a rampa, a mó de rolar e os poços de ventilação (Capadócia)
-  | 'cidade-subterranea';
+  | 'cidade-subterranea'
+  // As árvores anciãs de cada paisagem, esculpidas (src/render/kits/ancias.ts): a tília da vila (Holanda), o sicômoro de Hátor (Egito), o jequitibá (Brasil), o freixo da fazenda (Inverno), o lariço milenar (Alpes), a oliveira milenar (Provença), o Charter Oak (Nova Inglaterra) e o plátano milenar (Capadócia)
+  | 'tilia-ancia' | 'sicomoro-ancia' | 'jequitiba-ancia' | 'freixo-ancia' | 'larico-ancia' | 'oliveira-ancia' | 'carvalho-ancia' | 'cinar-ancia';
 
 /**
  * Bichos que o efeito 'bichos' põe a viver na peça. São nomes de `AnimalKind` (`src/themes/types.ts`), que o render já

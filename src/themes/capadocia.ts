@@ -42,11 +42,26 @@ export const capadocia: Theme = {
   vehicle: 'oxcart',
   vehicleColors: ['#8a5a44', '#5e4c42'],
   // O fundo dos vales: álamos em fila na beira do riacho, nogueiras e damasqueiros de copa redonda e salgueiros.
+  // Mata do estudo da vegetação: o álamo de copa aberta dos vales (o colunar é do século XVIII), o damasqueiro em flor dos
+  // pomares, a oliveira-do-paraíso prateada (a forma da oliveira velha) e a nogueira de copa redonda.
   forest: [
-    { geo: 'poplar', weight: 0.5, colors: ['#7f9150', '#8a9a5a', '#6f8a48'] },
-    { geo: 'round', weight: 0.3, colors: ['#8a9a5a', '#9aa86a'] },
-    { geo: 'willow', weight: 0.2, colors: ['#8aa060', '#7a9050'] },
+    { geo: 'openpoplar', weight: 0.38, colors: ['#7f9150', '#8a9a5a', '#6f8a48'] },
+    { geo: 'apricot', weight: 0.26, colors: ['#f2d8d8', '#f6e4de', '#eec6cc'], near: 'campo' },
+    { geo: 'oldolive', weight: 0.2, colors: ['#a8b094', '#b4ba9c', '#9aa486'] },
+    { geo: 'round', weight: 0.16, colors: ['#8a9a5a', '#9aa86a'] },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'poplar', weight: 0.5, colors: ['#7f9150', '#8a9a5a', '#6f8a48'] },
+      { geo: 'round', weight: 0.3, colors: ['#8a9a5a', '#9aa86a'] },
+      { geo: 'willow', weight: 0.2, colors: ['#8aa060', '#7a9050'] },
+    ],
+    crops: [
+      { style: 'vineyard', weight: 0.6, colors: ['#6e8a3c', '#7a9444', '#647e38'], soil: '#a8805e' },
+      { style: 'wheat', weight: 0.4, colors: ['#d3b063', '#c8a050'], soil: '#c4a880' },
+    ],
+  },
   trunk: '#584936',
   treesPerSector: [5, 8],
   // Casas de blocos de tufo, cúbicas e de terraço, com a porta em arco e a moldura de pedra mais escura; a casa de
@@ -70,13 +85,22 @@ export const capadocia: Theme = {
   // Vinhas baixas no solo vulcânico (o vinho da Capadócia já era famoso em Bizâncio) e trigo no planalto. A folha é verde de
   // verão em três tons próximos: com o vermelho e o ocre de antes, as fileiras sobre a terra vermelha liam como confete.
   crops: [
-    { style: 'vineyard', weight: 0.6, colors: ['#6e8a3c', '#7a9444', '#647e38'], soil: '#a8805e' },
+    // A vinha rasteira do tufo vulcânico, sem estaca nem arame (C3 do estudo da vegetação), no lugar da espaldeira.
+    { style: 'gobelet', weight: 0.6, colors: ['#6e8a3c', '#7a9444', '#647e38'], soil: '#a8805e' },
     { style: 'wheat', weight: 0.4, colors: ['#d3b063', '#c8a050'], soil: '#c4a880' },
   ],
   barn: { style: 'ahir', colors: ['#e2c4a2', '#7a5438', '#5e4c42'] },
   grass: ['#b8a474', '#aa9868', '#a8a06a'],
   bush: ['#7f9150', '#8a9a5a'],
   flowers: ['#c8362a', '#e8d8c8', '#9a6ab0'],
+  // Estepe: moita de espinhos e capim de palha.
+  undergrowth: { bush: 'thorn', grass: 'straw' },
+  // Arrumação (onda 4 do estudo da vegetação): a estepe é rala e o vale, fechado; os álamos em fila na beira do riacho; o damasqueiro é do pomar; e a nogueira da praça.
+  forestOpen: { dry: 0.6, wet: 1.25 },
+  hedgerows: [{ geo: 'openpoplar', colors: ['#7f9150', '#8a9a5a', '#6f8a48'], along: 'agua', chance: 0.65, gap: 0.15 }],
+  squareTree: { geo: 'round', colors: ['#8a9a5a', '#9aa86a'], scale: 2.0 },
+  // O pomar de damasqueiros no fundo do vale, junto da aldeia e da lavoura (onda 4).
+  orchard: { geo: 'apricot', colors: ['#f2d8d8', '#f6e4de', '#eec6cc'], chance: 0.35, pitch: 0.17, scale: 0.7 },
   rock: '#d9b99b',
   // Detalhes vivos: jarros de barro, lenha, cestos de uva e sacos de trigo nos quintais; o lavrador e o espantalho nas
   // vinhas; as cabras com o pastor; a lavadeira no riacho.
@@ -199,6 +223,16 @@ export const capadocia: Theme = {
       when: [{ kind: 'data' }],
       holidays: [{ month: 1, day: 1 }],
       effect: [{ kind: 'evento', event: 'procissao' }, { kind: 'ceu', tint: '#ffd8a0', strength: 0.15, seconds: 0 }, { kind: 'som', sound: 'coro' }],
+    },
+    {
+      // Segredo causado (onda 4 do estudo de vegetação, kits/ancias.ts): a mata que cresce ganha no coração o plátano milenar (çınar), de tronco colossal e oco, com o cocho de água.
+      id: 'cinar-milenar',
+      name: 'O plátano milenar',
+      note: 'O bosque cresceu junto ao vale: um plátano milenar, de tronco colossal e oco, abre a copa larga sobre o cocho de água.',
+      lore: 'O plátano-oriental (çınar, Platanus orientalis) é a árvore das fontes e das praças da Anatólia: plantado junto da água, dá sombra larga ao pé das igrejas, dos mosteiros e dos caravançarais. Vive séculos, o tronco se abre em ocos onde cabem pessoas, e a casca se solta em placas e deixa manchas claras.',
+      when: [{ kind: 'grupo', terrain: T.Forest, min: 9 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'cinar-ancia', scale: 1.9, size: 0.07, where: 'floresta', color: '#74a043' }, { kind: 'ceu', tint: '#e2edb4', strength: 0.3, seconds: 12 }, { kind: 'som', sound: 'brilho' }],
     },
   ],
 };

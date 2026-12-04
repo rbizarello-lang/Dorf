@@ -4,6 +4,8 @@ import { housesAtEra } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry } from './relief';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
+import { miniTree, type Lod } from './kits/arvore';
+import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
@@ -15,9 +17,12 @@ import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts,
 import * as inv from './kits/inverno';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
+import * as anc from './kits/ancias';
 import * as cid from './kits/cidade';
 import { alpeCenterParts, bulboGeometry, campanileGeometry, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
 import { capelaGeometry, piloneGeometry, temploCenterParts } from './kits/nilo';
+import { camaraCenterParts, ermidaGeometry, matosinhosParts, matrizGeometry } from './kits/minas';
+import * as edo from './kits/edo';
 import { sculpt } from './kits/escultura';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
@@ -48,6 +53,8 @@ export interface Part {
   grad?: [number, number, number, number];
   /** Faixas de valor: a peça é fatiada nos planos horizontais `ys` e cada faixa (de baixo para cima) leva o fator `f` (telhas, base de pedra). */
   bands?: { ys: number[]; f: number[] };
+  /** Normais suaves: a parte é soldada por posição e a luz corre por ela sem quina (tufo de copa, tronco). Sem `bands`. */
+  round?: boolean;
 }
 
 /**
@@ -110,9 +117,35 @@ const tmpC = new THREE.Color();
 const isModelo = (k: string): k is `modelo:${ModeloId}` => k.startsWith('modelo:');
 const modeloId = (k: `modelo:${ModeloId}`) => k.slice(7) as ModeloId;
 
+/** Normais suaves de uma malha de triângulos soltos: a média, por posição, das faces que se tocam ali (peso da área). */
+function roundNormals(g: THREE.BufferGeometry) {
+  const pos = g.attributes.position as THREE.BufferAttribute, n = pos.count;
+  const acc = new Map<string, [number, number, number]>();
+  const keys: string[] = new Array(n);
+  const q = (v: number) => Math.round(v * 2e4);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < n; i += 3) {
+    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
+    b.sub(a); c.sub(a); b.cross(c);
+    for (let k = 0; k < 3; k++) {
+      const key = (keys[i + k] = `${q(pos.getX(i + k))},${q(pos.getY(i + k))},${q(pos.getZ(i + k))}`);
+      const s = acc.get(key);
+      if (s) { s[0] += b.x; s[1] += b.y; s[2] += b.z; } else acc.set(key, [b.x, b.y, b.z]);
+    }
+  }
+  const out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const s = acc.get(keys[i])!, l = Math.hypot(s[0], s[1], s[2]) || 1;
+    out[i * 3] = s[0] / l; out[i * 3 + 1] = s[1] / l; out[i * 3 + 2] = s[2] / l;
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+}
+
 function kit(parts: Part[]): THREE.BufferGeometry {
   const geos = parts.map((p) => {
     let g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+    // `shade` (opcional, um fator por vértice) entra na cor: as ferramentas das árvores escurecem o vão entre os tufos com ele.
+    const shade = p.bands ? null : ((g.attributes.shade as THREE.BufferAttribute | undefined)?.array ?? null);
     for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k);
     let band: number[] | null = null;
     if (p.bands) ({ geo: g, band } = sliceBands(g, p.bands.ys));
@@ -124,6 +157,7 @@ function kit(parts: Part[]): THREE.BufferGeometry {
     const pos = g.attributes.position;
     for (let i = 0; i < n; i++) {
       let f = band ? p.bands!.f[band[i]] : 1;
+      if (shade) f *= shade[i];
       if (p.grad) {
         const [a, b, y0, y1] = p.grad;
         const t = THREE.MathUtils.clamp((pos.getY(i) - y0) / (y1 - y0 || 1), 0, 1);
@@ -136,11 +170,12 @@ function kit(parts: Part[]): THREE.BufferGeometry {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('tint', new THREE.BufferAttribute(tint, 1));
     g.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
+    // A normal é da parte (os triângulos são soltos, então a conta por parte dá o mesmo que a da malha junta).
+    if (p.round && !p.bands) roundNormals(g);
+    else g.computeVertexNormals();
     return g;
   });
-  const out = mergeGeometries(geos)!;
-  out.computeVertexNormals();
-  return out;
+  return mergeGeometries(geos)!;
 }
 
 // ---------------------------------------------------------------- primitivas
@@ -378,15 +413,39 @@ function caiadoTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number
   return parts;
 }
 
+/**
+ * Casario mineiro (`trimStyle: 'rotula'`): a parede caiada com os cunhais e a cimalha de madeira pintada e, no sobrado, a cinta
+ * entre os andares e o balcão de madeira de peitoril fechado em treliça (rótula e muxarabi), que só ao longo do século XIX deu
+ * lugar ao ferro do `caiado`.
+ */
+function rotulaTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number): Part[] {
+  const t = 0.007;
+  const parts: Part[] = [];
+  for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) parts.push({ geo: box(t, h, t, x, 0, z), color: trim });
+  parts.push({ geo: box(w + 0.005, 0.004, d + 0.005, 0, h - 0.012), color: trim });
+  if (style !== 'sobrado') return parts;
+  parts.push({ geo: box(w + 0.004, 0.003, d + 0.004, 0, 0.07), color: trim });
+  // Balcão: o piso de tábua, o peitoril fechado na cor da esquadria e a treliça de ripas um tom abaixo, com o corrimão.
+  const z0 = d / 2, hw = 0.04, dark = new THREE.Color(trim).multiplyScalar(0.7), wood = '#5a3b2a';
+  parts.push({ geo: box(hw * 2 + 0.004, 0.004, 0.024, 0, 0.074, z0 + 0.011), color: wood });
+  parts.push({ geo: box(hw * 2, 0.016, 0.003, 0, 0.078, z0 + 0.021), color: trim });
+  for (const x of [-hw, hw]) parts.push({ geo: box(0.003, 0.016, 0.022, x, 0.078, z0 + 0.011), color: trim });
+  for (let i = 0; i < 5; i++) parts.push({ geo: box(0.0018, 0.014, 0.0012, -hw + ((i + 0.5) * hw * 2) / 5, 0.079, z0 + 0.0228), color: dark });
+  parts.push({ geo: box(hw * 2 + 0.004, 0.003, 0.004, 0, 0.094, z0 + 0.021), color: dark });
+  return parts;
+}
+
 /** O acabamento da casa pelo estilo do tema (`HouseKind.trimStyle`): cada estilo é a madeira, a cal ou a pintura do lugar. */
 function trimParts(k: HouseKind, win: Col, w: number, h: number, d: number): Part[] {
   const trim = k.trim!;
   switch (k.trimStyle) {
     case 'caiado': return caiadoTrim(k.body, trim, w, h, d);
+    case 'rotula': return rotulaTrim(k.body, trim, w, h, d);
     case 'faixa': return faixaTrim(k.body, trim, w, h, d);
     case 'batente': return batenteTrim(k.body, trim, w, h, d);
     case 'tabuado': return tabuadoTrim(k.body, trim, w, h, d);
     case 'koshi': return trimFor(k.body, trim, w, h, d, false).concat(koshiSlats(k.body, trim, w, d));
+    case 'machiya': return machiyaTrim(k.body, trim, w, h, d);
     case 'tijolo': return tijoloTrim(k.body, trim, w, h, d);
     case 'chale': return chaleTrim(k.body, trim, w, h, d);
     case 'esgrafito': return esgrafitoTrim(k, win, w, h, d);
@@ -603,6 +662,46 @@ function koshiSlats(style: BodyStyle, trim: Col, w: number, d: number): Part[] {
   return parts;
 }
 
+/** Telha cinza de forno do alpendre e reboco claro do andar de cima da machiya. */
+const KAWARA = '#4b5462', SHIKKUI = '#e9e0cc', TIMBER = '#43332a';
+/**
+ * Machiya (`trimStyle: 'machiya'`, a casa de comerciante do Japão de Edo): no térreo, a treliça de ripas (`koshi`) e a
+ * cortina de pano (`noren`) sobre a porta; entre os andares do sobrado, o alpendre de telha (`hisashi`); no andar de cima,
+ * baixo, o pano de reboco claro com as janelas de fenda (`mushiko-mado`). No corpo `cube` é o armazém de taipa caiada
+ * (`kura`): rodapé de ladrilho escuro e a aba de telha sobre a porta.
+ */
+function machiyaTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number): Part[] {
+  if (style === 'round') return [];
+  const z0 = d / 2, parts: Part[] = [];
+  if (style === 'cube') {
+    facesOf(w, d).forEach((f) => parts.push({ geo: onWall(new THREE.PlaneGeometry(f[0], h * 0.3), 0, h * 0.15, f), color: '#3c424c' }));
+    parts.push({ geo: new THREE.BoxGeometry(0.056, 0.004, 0.016).rotateX(0.3).translate(0, 0.064, z0 + 0.007), color: KAWARA });
+    return parts;
+  }
+  // Estrutura aparente: esteios escuros nos cantos, a viga sob o beiral e o rodapé de tábua nos lados e no fundo.
+  const two = style === 'sobrado' || style === 'tall', wains = two ? 0.022 : Math.min(0.03, h * 0.42 - 0.008);
+  for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) parts.push({ geo: box(0.007, h, 0.007, x, 0, z), color: TIMBER });
+  facesOf(w, d).slice(1).forEach((f) => {
+    parts.push({ geo: onWall(new THREE.PlaneGeometry(f[0], wains), 0, wains / 2, f), color: TIMBER });
+    parts.push({ geo: onWall(new THREE.PlaneGeometry(f[0], 0.006), 0, h - 0.004, f), color: TIMBER });
+    if (two) parts.push({ geo: onWall(new THREE.PlaneGeometry(f[0], 0.006), 0, 0.071, f), color: TIMBER });
+  });
+  parts.push(...koshiSlats(style, trim, w, d));
+  // Noren: o pano de anil (ou de vermelho-óxido na casa comprida) sobre a porta, com o emblema claro.
+  const dh = style === 'tall' ? 0.062 : 0.056;
+  parts.push({ geo: new THREE.PlaneGeometry(0.046, 0.016).translate(0, dh - 0.006, z0 + Z_GLASS + 0.0016), color: style === 'long' ? '#8a3a2c' : '#2f4f7a' });
+  parts.push({ geo: new THREE.PlaneGeometry(0.007, 0.007).rotateZ(Math.PI / 4).translate(0, dh - 0.006, z0 + Z_GLASS + 0.0022), color: '#efe6d2' });
+  if (!two) return parts;
+  // Alpendre de telha entre os andares e o pano de reboco do andar de cima, atrás das janelas.
+  const fy = style === 'tall' ? 0.066 : 0.07, out = 0.024, ph = h - fy - 0.022;
+  parts.push({ geo: new THREE.BoxGeometry(w + 0.012, 0.005, out + 0.004).rotateX(0.32).translate(0, fy + 0.002, z0 + out / 2), color: KAWARA });
+  parts.push({ geo: new THREE.PlaneGeometry(w - 0.016, ph).translate(0, fy + 0.01 + ph / 2, z0 + Z_BEAM), color: SHIKKUI });
+  if (style !== 'sobrado') return parts;
+  // Janelas de fenda: duas barras de reboco por cima de cada janela do andar de cima.
+  for (const cx of [-0.054, 0, 0.054]) for (const o of [-0.0055, 0.0055]) parts.push({ geo: new THREE.PlaneGeometry(0.0034, 0.036).translate(cx + o, 0.114, z0 + Z_GLASS + 0.001), color: SHIKKUI });
+  return parts;
+}
+
 function trimFor(style: BodyStyle, trim: Col, w: number, h: number, d: number, braces = true): Part[] {
   if (style === 'round') return [{ geo: cyl(w / 2 + 0.004, w / 2 + 0.004, 0.012, 12, 0, h - 0.012), color: trim }];
   const t = 0.012;
@@ -640,7 +739,7 @@ function wallGeometry(k: HouseKind, win: Col) {
   const body = k.body === 'round' ? cyl(w / 2, w / 2, h, 12) : box(w, h, d);
   // Duas faixas de valor: base de pedra 35% mais escura (30% da altura) e reboco em cima.
   // A cal riscada e a pedra aparente descem até o chão quase na mesma cor: o soco delas é só um tom abaixo.
-  const sock = k.trimStyle === 'esgrafito' ? 0.87 : k.trimStyle === 'pedra' ? 0.8 : k.trimStyle === 'batente' ? 0.74 : 0.65;
+  const sock = k.trimStyle === 'esgrafito' ? 0.87 : k.trimStyle === 'pedra' ? 0.8 : k.trimStyle === 'batente' ? 0.74 : k.trimStyle === 'rotula' ? 0.88 : k.trimStyle === 'machiya' ? 0.8 : 0.65;
   const base = (hh: number) => ({ ys: [hh * 0.3], f: [sock, 1] });
   // Casa de dois materiais (`HouseKind.base`): a alvenaria de baixo tem cor própria e só a madeira de cima leva a cor sorteada.
   const hb = k.base && k.body !== 'round' ? baseTop(k.body, h) : 0;
@@ -652,6 +751,11 @@ function wallGeometry(k: HouseKind, win: Col) {
     const gh = (w / 2) * Math.tan(LAJES_PITCH);
     for (const sg of [1, -1]) walls.push({ geo: tri([(-sg * w) / 2, h, (sg * d) / 2], [(sg * w) / 2, h, (sg * d) / 2], [0, h + gh, (sg * d) / 2]), color: k.tone ?? '#ffffff', tint: 1 });
     walls.push({ geo: new THREE.PlaneGeometry(0.012, 0.018).translate(0, h + gh * 0.42, d / 2 + Z_GLASS), color: '#2a2320' });
+  }
+  // Machiya: a empena sob as duas águas de telha é da parede e leva a cor dela.
+  if (k.roof === 'kirizuma' && k.body !== 'round') {
+    const gh = edo.kirizumaRise(d) - 0.012;
+    for (const sg of [1, -1]) walls.push({ geo: tri([(sg * w) / 2, h, (sg * d) / 2], [(sg * w) / 2, h, (-sg * d) / 2], [(sg * w) / 2, h + gh, 0]), color: k.tone ?? '#ffffff', tint: 1 });
   }
   // Terraço egípcio: o parapeito é a própria parede que passa do piso do terraço, então sobe com ela e leva a cor dela.
   if (k.roof === 'terraco' && k.body !== 'round' && k.body !== 'terrace') walls.push(...parapet(w, d, h, TERRACO_RIM).map((geo) => ({ geo, color: k.tone ?? '#ffffff', tint: 1 })));
@@ -751,7 +855,8 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
     }
     case 'dome': {
       const r = Math.max(w, d) / 2 + 0.004;
-      parts.push({ geo: new THREE.SphereGeometry(r, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, h, 0), color: '#fff', tint: 1, glow: 0.35 });
+      // Sem `glow`: a cúpula não é janela, e com ele a vila ficava salpicada de bolas acesas à noite.
+      parts.push({ geo: new THREE.SphereGeometry(r, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, h, 0), color: '#fff', tint: 1 });
       top = h + r;
       break;
     }
@@ -764,6 +869,14 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
     }
     case 'canal': {
       const c = prov.canalRoof(TOOLS, w, h, d);
+      parts.push(...c.parts);
+      top = c.top;
+      break;
+    }
+    case 'kirizuma':
+    case 'irimoya':
+    case 'kayabuki': {
+      const c = (style === 'kirizuma' ? edo.kirizumaRoof : style === 'irimoya' ? edo.irimoyaRoof : edo.kayabukiRoof)(TOOLS, w, h, d);
       parts.push(...c.parts);
       top = c.top;
       break;
@@ -788,6 +901,17 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
       parts.push({ geo: a, color: '#fff', tint: 1, bands: roofBands(h, h + 0.05) }, { geo: b, color: '#fff', tint: 1, bands: roofBands(h + 0.03, h + 0.09) });
       parts.push({ geo: box(w * 0.5, 0.02, d * 0.5, 0, h + 0.02), color: '#fff', tint: 1 });
       top = h + 0.09;
+      break;
+    }
+    case 'sape': {
+      // Sapé: duas águas grossas de capim com a cumeeira ao comprido e o beiral para a rua (a casa de pau a pique). A cor é a
+      // do capim seco; a da instância só a varia de leve.
+      const rh = 0.075, ov = 0.026;
+      const g = new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
+      g.scale(w + ov, rh / 1.5, (d + ov * 1.6) / 1.732).translate(0, h + rh / 3, 0);
+      parts.push({ geo: g, color: '#c2a868', tint: 0.2, bands: roofBands(h, h + rh) });
+      parts.push({ geo: ridge(w + ov + 0.006, h + rh + 0.003), color: '#9c8650' });
+      top = h + rh;
       break;
     }
     case 'thatch': {
@@ -1083,6 +1207,34 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
       ]);
     case 'niwaki':
       return niwakiGeometry(trunk, farTree);
+    // Árvores-assinatura do estudo da vegetação (kits/flora.ts).
+    case 'pollard':
+    case 'alder':
+    case 'doum':
+    case 'sugi':
+    case 'momiji':
+    case 'buriti':
+    case 'tortuosa':
+    case 'scots':
+    case 'birchbare':
+    case 'larch':
+    case 'arolla':
+    case 'ipe':
+    case 'mango':
+    case 'rowan':
+    case 'akamatsu':
+    case 'tamarisk':
+    case 'plane':
+    case 'aleppo':
+    case 'oldolive':
+    case 'elm':
+    case 'whitepine':
+    case 'sugarmaple':
+    case 'openpoplar':
+    case 'apricot':
+    case 'apple':
+    case 'orange':
+      return kit(floraParts(geo, trunk, farTree));
     case 'waxpalm': {
       // Palmeira-de-cera dos Andes: o tronco claro e altíssimo é o que a identifica. D53: copa com 8 folhas largas e coroa cheia.
       const parts: Part[] = [{ geo: cyl(0.011, 0.015, 0.46, 5), color: '#d8d2c2', grad: [0.85, 1.05, 0, 0.46] }];
@@ -1097,14 +1249,29 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
   }
 }
 
-/** Suavidade da copa (`softCanopy`): as formas esguias ficam menos lisas, para a quina da copa existir de longe. */
-const SOFT: Partial<Record<TreeGeo, number>> = { cypress: 0.45, spire: 0.5 };
+/**
+ * `?arvores=base`: as árvores de antes das de miniatura (para capturas antes e depois com o mesmo build). Com o padrão, a espécie
+ * que tem desenho de miniatura (`miniTree`, kits/arvore.ts) sai em três níveis de detalhe; as outras ficam como eram.
+ */
+let treeBase = false;
+export function setTreeBase(on: boolean) {
+  treeBase = on;
+}
+/** Na árvore de miniatura cada tufo tem a sua luz: a copa só puxa um tanto para o elipsoide, para o conjunto ter um lado claro. */
+const MINI_SOFT = 0.4;
 
-/** Copas perenes: a estação (primavera clara, outono ocre) não as tinge, só a neve (material `evergreen`). */
-const EVERGREEN: ReadonlySet<string> = new Set<TreeGeo>(['conifer', 'spire', 'cypress', 'umbrella', 'araucaria', 'niwaki']);
+/** Suavidade da copa (`softCanopy`): as formas esguias ficam menos lisas, para a quina da copa existir de longe. */
+const SOFT: Partial<Record<TreeGeo, number>> = { cypress: 0.45, spire: 0.5, sugi: 0.5, larch: 0.4, pollard: 0.6, whitepine: 0.4, openpoplar: 0.55, tamarisk: 0.4 };
+
+/**
+ * Copas perenes: a estação (primavera clara, outono ocre) não as tinge, só a neve (material `evergreen`). O bordo `momiji` não é
+ * perene: está aqui para a primavera travada do Oriente não o desbotar para o rosa da cerejeira. O mesmo vale para as que são a cor
+ * de uma estação só (o ipê em flor, o bordo de outono, o damasqueiro em flor) e para a galharia nua da sorveira.
+ */
+const EVERGREEN: ReadonlySet<string> = new Set<TreeGeo>(['conifer', 'spire', 'cypress', 'umbrella', 'araucaria', 'niwaki', 'sugi', 'scots', 'arolla', 'momiji', 'akamatsu', 'aleppo', 'whitepine', 'olive', 'oldolive', 'mango', 'orange', 'ipe', 'sugarmaple', 'apricot', 'rowan']);
 
 /** Formas com ponta, folha ou cristal: a quina é a forma, então ficam facetadas. */
-const FACETED: ReadonlySet<TreeGeo> = new Set<TreeGeo>(['crystal', 'cactus', 'palm', 'waxpalm', 'bamboo']);
+const FACETED: ReadonlySet<TreeGeo> = new Set<TreeGeo>(['crystal', 'cactus', 'palm', 'waxpalm', 'bamboo', 'doum', 'buriti', 'birchbare', 'rowan']);
 
 /**
  * Copa arredondada: a normal das partes tingidas aponta do centro da copa (elipsoide do
@@ -1181,6 +1348,8 @@ export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
   lavender: { rowGap: 0.052, step: 0.04, scale: [0.8, 1.0], rowColor: false },
   sunflower: { rowGap: 0.05, step: 0.036, scale: [1.05, 1.3], rowColor: false },
   vineyard: { rowGap: 0.065, step: 0.045, scale: [1, 1.1], rowColor: false },
+  gobelet: { rowGap: 0.082, step: 0.078, scale: [0.9, 1.1], rowColor: false },
+  cassava: { rowGap: 0.06, step: 0.048, scale: [0.85, 1.15], rowColor: false },
   papyrus: { rowGap: 0.06, step: 0.05, scale: [0.85, 1.15], rowColor: false },
   tea: { rowGap: 0.06, step: 0.05, scale: [0.95, 1.1], rowColor: false },
   coffee: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false },
@@ -1323,6 +1492,37 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
         { geo: cyl(0.003, 0.004, 0.025, 4).rotateZ(0.6).translate(0.006, 0.03, 0), color: '#6a5040' },
         { geo: jitter(ico(0.03, 0), 0.006, 36).scale(1.1, 0.85, 1.1).translate(0, 0.058, 0), color: '#fff', tint: 1, grad: [0.75, 1.08, 0.035, 0.085] },
       ]);
+    case 'gobelet': {
+      // Vinha em taça (cepa baixa, sem estaca nem arame, Provença e Capadócia): o toco torto se abre em quatro braços curtos e
+      // cada braço carrega um tufo de folhas; os quatro tufos fazem uma taça baixa e larga, com os cachos à sombra dela. As cepas ficam
+      // soltas, com a terra à vista entre elas (`CROP_LAYOUT`): coladas, a vinha lia como um tapete de alface. Três braços e três tufos,
+      // de madeira sem tampa (94 triângulos): com quatro de cada e as tampas a cepa custava 160, e a vinha cobre meia Provença.
+      const stem = (rt: number, rb: number, h: number, seg: number) => new THREE.CylinderGeometry(rt, rb, h, seg, 1, true).translate(0, h / 2, 0);
+      const parts: Part[] = [{ geo: stem(0.0045, 0.0065, 0.022, 4).rotateZ(0.12), color: '#5a4030' }];
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2 + 0.4, ax = Math.cos(a), az = Math.sin(a);
+        parts.push({ geo: stem(0.0022, 0.0034, 0.018, 3).rotateZ(-0.75).rotateY(-a).translate(ax * 0.002, 0.018, az * 0.002), color: '#5a4030' });
+        parts.push({ geo: jitter(ico(0.014, 0), 0.003, 40 + k).scale(1.15, 0.8, 1.15).translate(ax * 0.013, 0.033 + (k % 2) * 0.004, az * 0.013), color: '#fff', tint: 1, grad: [0.72, 1.1, 0.024, 0.045] });
+      }
+      parts.push({ geo: oct(0.006).scale(0.8, 1.3, 0.8).translate(0.008, 0.021, 0.004), color: '#4a2246' });
+      return kit(parts);
+    }
+    case 'cassava': {
+      // Mandioca da roça mineira: três hastes finas e claras, cada uma com uma estrela de folhas palmadas no alto.
+      const parts: Part[] = [];
+      for (const [x, z, h, k] of [
+        [0, 0, 0.075, 0],
+        [0.011, 0.007, 0.062, 1],
+        [-0.009, 0.009, 0.068, 2],
+      ]) {
+        parts.push({ geo: cyl(0.0018, 0.0026, h, 3, x, 0, z), color: '#a08468' });
+        for (let j = 0; j < 5; j++) {
+          const a = (j / 5) * Math.PI * 2 + k * 0.7;
+          parts.push({ geo: new THREE.PlaneGeometry(0.006, 0.026).translate(0, 0.013, 0).rotateX(-1.05).rotateY(-a + Math.PI / 2).translate(x, h - 0.004, z), color: '#fff', tint: 1, grad: [0.78, 1.08, h - 0.03, h] });
+        }
+      }
+      return kit(parts);
+    }
     case 'icefield':
       return inv.icefieldGeometry(PRIMS);
     case 'hydro':
@@ -1336,7 +1536,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
 // ---------------------------------------------------------------- marcos
 
 /** Marcos cujo kit é esculpido (normais suaves) e tem versão leve de longe: `Lib.applyTheme` os manda para `softKeys` e `farGeos`. */
-const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo', 'campanile', 'pilone', 'capela', 'romanica', 'meetinghouse', 'bizantina', 'pigeonnier', 'schoolhouse', 'kilise']);
+const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo', 'campanile', 'pilone', 'capela', 'romanica', 'meetinghouse', 'bizantina', 'pigeonnier', 'schoolhouse', 'kilise', 'matriz', 'ermida', 'gojunoto', 'jinja']);
 /** Marcos com pás (`sails`): o moinho baixo do pôlder e o de galeria da cidade. */
 const SAIL_MARKS: ReadonlySet<Landmark> = new Set(['windmill', 'stellingmolen']);
 
@@ -1432,6 +1632,14 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
       return cap.kiliseGeometry(PRIMS, [wall, roof, det], win, '#3a2a24', far);
     case 'bizantina':
       return cap.bizantinaGeometry(PRIMS, [wall, roof, det], win, '#4a3326', far);
+    case 'matriz':
+      return matrizGeometry(PRIMS, [wall, roof, det], String(win), '#2f6f4a', far);
+    case 'ermida':
+      return ermidaGeometry(PRIMS, [wall, roof, det], String(win), far);
+    case 'gojunoto':
+      return edo.gojunotoGeometry(PRIMS, [wall, roof, det], String(win), far);
+    case 'jinja':
+      return edo.jinjaGeometry(PRIMS, [wall, roof, det], String(win), far);
     case 'temple':
       return kit([
         { geo: box(0.32, 0.03, 0.24), color: roof },
@@ -2168,6 +2376,15 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
       return ach.lagoCarpaGeometry(PRIMS);
     case 'gato-da-sorte':
       return ach.gatoSorteGeometry(PRIMS);
+    case 'tilia-ancia':
+    case 'sicomoro-ancia':
+    case 'jequitiba-ancia':
+    case 'freixo-ancia':
+    case 'larico-ancia':
+    case 'oliveira-ancia':
+    case 'carvalho-ancia':
+    case 'cinar-ancia':
+      return anc.anciaGeometry(PRIMS, kit_);
   }
 }
 
@@ -2520,6 +2737,12 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
     case 'landwasser':
       P.push(...landwasserParts(PRIMS, w.colors, win, stone));
       break;
+    case 'matosinhos':
+      P.push(...matosinhosParts(PRIMS, w.colors, win));
+      break;
+    case 'porcelana':
+      P.push(...edo.porcelanaParts(PRIMS, w.colors, win));
+      break;
     case 'roundbarn':
       P.push(...ni.roundBarnParts(PRIMS, w.colors, win));
       break;
@@ -2682,6 +2905,18 @@ function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
     // Nova Inglaterra: da cabana de troncos à cidade do moinho (kits/novainglaterra.ts), com as bandeiras da casa.
     const [k, k2] = theme.houses;
     const c = ni.greenCenterParts(PRIMS, era, { white: k.walls[0], red: (k2 ?? k).walls[0], roof: k.roofs[0], shutter: k.trim ?? '#2f4a3a', brick: '#9a4a34', log: '#6e5a44', win, door: k.door ?? DOOR });
+    return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
+  }
+  if (theme.center === 'camara') {
+    // Minas: do rancho de tropeiros à Casa de Câmara e Cadeia (kits/minas.ts), com as bandeiras da casa.
+    const [cal, telha, pedra] = theme.landmarkColors;
+    const c = camaraCenterParts(PRIMS, era, { cal, telha, pedra, madeira: theme.houses[0].trim ?? '#2f6fa8', ouro: GOLD, sape: '#c2a868', barro: '#c9a47c', pau: wood, win });
+    return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
+  }
+  if (theme.center === 'joka') {
+    // Japão de Edo: da aldeia de colmo à torre do castelo (kits/edo.ts), com as bandeiras da casa.
+    const [red, tile, gold] = theme.landmarkColors;
+    const c = edo.jokaCenterParts(PRIMS, era, { wood: theme.houses[0].walls[0], plaster: '#efe6d2', tile, stone, thatch: '#b7a26c', red, gold, bark: '#5b4a3c', earth: '#cbb894', win });
     return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
   }
   if (theme.center === 'alpe') {
@@ -3170,10 +3405,20 @@ export class Lib {
 
     for (const g of this.farGeos.values()) g.dispose();
     this.farGeos.clear();
-    for (const f of theme.forest) {
+    for (const g of this.closeGeos.values()) g.dispose();
+    this.closeGeos.clear();
+    // As árvores da mata, mais as que só aparecem em fileira, na praça ou no pomar (`hedgerows`, `squareTree`, `orchard`).
+    for (const f of [...theme.forest, ...(theme.hedgerows ?? []), ...(theme.squareTree ? [theme.squareTree] : []), ...(theme.orchard ? [theme.orchard] : [])]) {
       if (this.geos.has(`tree:${f.geo}`)) continue;
-      const build = (far: boolean) => {
-        farTree = far;
+      // Nível 0 = de perto (só a miniatura tem), 1 = vista de jogo, 2 = de longe.
+      const build = (lod: Lod) => {
+        const mini = treeBase ? null : miniTree(f.geo, theme.trunk, lod);
+        if (mini) {
+          const g = kit(mini);
+          return crownVol(FACETED.has(f.geo) ? g : softCanopy(g, Math.min(SOFT[f.geo] ?? 0.75, MINI_SOFT)));
+        }
+        if (lod === 0) return null;
+        farTree = lod === 2;
         treeBuild = true;
         try {
           const g = treeGeometry(f.geo, theme.trunk);
@@ -3183,8 +3428,10 @@ export class Lib {
           treeBuild = false;
         }
       };
-      set(`tree:${f.geo}`, build(false));
-      this.farGeos.set(`tree:${f.geo}`, build(true));
+      set(`tree:${f.geo}`, build(1));
+      this.farGeos.set(`tree:${f.geo}`, build(2)!);
+      const close = build(0);
+      if (close) this.closeGeos.set(`tree:${f.geo}`, close);
     }
     this.domeKeys.clear();
     theme.houses.forEach((k, i) => k.roof === 'dome' && this.domeKeys.add(`roof:${i}`));
@@ -3213,8 +3460,8 @@ export class Lib {
       this.softKeys.add(key);
       this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
     }
-    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'praca' || theme.center === 'green' || theme.center === 'tufo') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
-    if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser') this.softKeys.add('wonder:body');
+    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'praca' || theme.center === 'green' || theme.center === 'tufo' || theme.center === 'camara' || theme.center === 'joka') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
+    if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser' || theme.wonder?.core === 'porcelana') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
     set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'tower' ? kit(prov.towerMillParts(lw, lr, ld, theme.window, DOOR)) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
@@ -3234,12 +3481,14 @@ export class Lib {
     const sp = specialsFor(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);
     for (const [k, g] of Object.entries(sp)) set(k, g);
     if (theme.mill === 'granary') set('mill', sp.granary);
-    set('grass', kit(tuft(4, 0.042, 0.0045, 0.012, 0.75, 0.004, 23).map((geo) => ({ geo, color: '#fff', tint: 1, grad: [0.6, 1.12, 0, 0.045] as [number, number, number, number] }))));
-    set('reed', kit(tuft(5, 0.07, 0.004, 0.012, 0.8, 0.01, 29).map((geo) => ({ geo, color: '#4f7a3a', grad: [0.6, 1.1, 0, 0.07] as [number, number, number, number] }))));
-    set('bush', crownVol(softCanopy(kit([{ geo: jitter(ico(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]))));
+    // Sub-bosque com forma por tema (`Theme.undergrowth`, kits/flora.ts); sem o campo, as formas de sempre. As chaves não mudam.
+    const ug = theme.undergrowth;
+    set('grass', kit(grassParts(ug?.grass) ?? tuft(4, 0.042, 0.0045, 0.012, 0.75, 0.004, 23).map((geo) => ({ geo, color: '#fff', tint: 1, grad: [0.6, 1.12, 0, 0.045] as [number, number, number, number] }))));
+    set('reed', kit(reedParts(ug?.reed, ug?.reedHead) ?? tuft(5, 0.07, 0.004, 0.012, 0.8, 0.01, 29).map((geo) => ({ geo, color: '#4f7a3a', grad: [0.6, 1.1, 0, 0.07] as [number, number, number, number] }))));
+    set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, false, ug?.bushAccent) ?? [{ geo: jitter(ico(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]))));
     set('rock', kit([{ geo: new THREE.DodecahedronGeometry(0.04, 0).scale(1, 0.6, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     // Versões leves para o zoom aberto (octaedros), no mesmo molde das árvores.
-    this.farGeos.set('bush', crownVol(softCanopy(kit([{ geo: jitter(new THREE.OctahedronGeometry(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]))));
+    this.farGeos.set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, true, ug?.bushAccent) ?? [{ geo: jitter(new THREE.OctahedronGeometry(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]))));
     this.farGeos.set('rock', kit([{ geo: new THREE.OctahedronGeometry(0.042, 0).scale(1, 0.55, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     // Relevo decorativo (Theme.relief): serra e morro, com a versão leve no mesmo molde das árvores.
     if (theme.relief && theme.relief.amp > 0) {
@@ -3281,8 +3530,8 @@ export class Lib {
       set('farm:cart', cartGeometry(TOOLS, fc));
       set('farm:house', farmhouseGeometry(TOOLS, fc));
     }
-    set('flower', kit([{ geo: oct(0.014).translate(0, 0.024, 0), color: '#fff', tint: 1 }, { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.02, 0]), color: '#4f7a3a' }]));
-    set('lily', kit([{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
+    set('flower', kit(flowerParts(ug?.flower) ?? [{ geo: oct(0.014).translate(0, 0.024, 0), color: '#fff', tint: 1 }, { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.02, 0]), color: '#4f7a3a' }]));
+    set('lily', kit(lilyParts(ug?.lily, ug?.lilyFlower) ?? [{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
     set('animal', beastGeometry(theme.animals.kind));
     // Fauna extra do tema: um kit por espécie (`fauna:<kind>`), o mesmo desenho do bicho de pasto.
     for (const f of theme.fauna ?? []) if (!this.geos.has(`fauna:${f.kind}`)) set(`fauna:${f.kind}`, isModelo(f.kind) ? modeloGeometry(modeloId(f.kind)) : beastGeometry(f.kind));
@@ -3390,6 +3639,15 @@ export class Lib {
     return this.farGeos.get(key) ?? null;
   }
   private farGeos = new Map<string, THREE.BufferGeometry>();
+  /** Versão de perto das árvores de miniatura (nível 0): só existe para a espécie que tem uma. */
+  closeGeo(key: string) {
+    return this.closeGeos.get(key) ?? null;
+  }
+  private closeGeos = new Map<string, THREE.BufferGeometry>();
+  /** A geometria do lote no nível pedido (0 = de perto, 1 = vista de jogo, 2 = de longe), caindo na de sempre quando o nível não existe. */
+  lodGeo(key: string, lod: Lod) {
+    return (lod === 2 ? this.farGeos.get(key) : lod === 0 ? this.closeGeos.get(key) : undefined) ?? this.geos.get(key) ?? null;
+  }
 
   material(key: string): THREE.Material {
     if (key === 'fire') return this.mats.fire;
