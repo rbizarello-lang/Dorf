@@ -375,6 +375,7 @@ function trimParts(k: HouseKind, w: number, h: number, d: number): Part[] {
     case 'tabuado': return tabuadoTrim(k.body, trim, w, h, d);
     case 'koshi': return trimFor(k.body, trim, w, h, d, false).concat(koshiSlats(k.body, trim, w, d));
     case 'tijolo': return tijoloTrim(k.body, trim, w, h, d);
+    case 'chale': return chaleTrim(k.body, trim, w, h, d);
     default: return trimFor(k.body, trim, w, h, d);
   }
 }
@@ -446,6 +447,28 @@ function tijoloTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number
   return parts;
 }
 
+/** Altura da base de alvenaria da casa de dois materiais (`HouseKind.base`): o térreo do sobrado, 40% da casa térrea. */
+const baseTop = (style: BodyStyle, h: number) => (style === 'sobrado' ? 0.07 : style === 'tall' ? 0.066 : h * 0.4);
+
+/**
+ * Chalé alpino (`chale`): o balcão de madeira corrido na fachada da rua, com o parapeito de tábua e a floreira de gerânios
+ * vermelhos por cima. No sobrado fica no andar de cima; na casa térrea, sob a empena, à sombra do beiral do telhado `chalet`.
+ * A parede de dois materiais (base caiada, madeira em cima) vem de `HouseKind.base`, em `wallGeometry`.
+ */
+function chaleTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number): Part[] {
+  if (style === 'round') return [];
+  const y = style === 'sobrado' || style === 'tall' ? baseTop(style, h) : h - 0.016;
+  const bw = w + 0.014, z0 = d / 2, out = 0.022;
+  const parts: Part[] = [
+    { geo: box(bw, 0.004, out, 0, y, z0 + out / 2), color: trim },
+    { geo: box(bw, 0.013, 0.003, 0, y + 0.004, z0 + out - 0.0015), color: trim },
+    { geo: box(bw * 0.86, 0.006, 0.006, 0, y + 0.016, z0 + out - 0.001), color: '#cf3a2c' },
+  ];
+  // As laterais do parapeito: um plano por lado, visto de fora.
+  for (const sg of [-1, 1]) parts.push({ geo: new THREE.PlaneGeometry(out, 0.013).rotateY((sg * Math.PI) / 2).translate((sg * bw) / 2, y + 0.0105, z0 + out / 2), color: trim });
+  return parts;
+}
+
 /** Treliça de ripas verticais (`koshi`) no térreo da frente da machiya, por cima das janelas de baixo. */
 function koshiSlats(style: BodyStyle, trim: Col, w: number, d: number): Part[] {
   if (style === 'round') return [];
@@ -497,7 +520,12 @@ function wallGeometry(k: HouseKind, win: Col) {
   const body = k.body === 'round' ? cyl(w / 2, w / 2, h, 12) : box(w, h, d);
   // Duas faixas de valor: base de pedra 35% mais escura (30% da altura) e reboco em cima.
   const base = (hh: number) => ({ ys: [hh * 0.3], f: [0.65, 1] });
-  const parts: Part[] = [{ geo: body, color: k.tone ?? '#ffffff', tint: 1, bands: base(h) }, ...windowsFor(k.body, win, w, h, d, k.bright, k.trim, doorColor(k), k.trimStyle === 'tijolo')];
+  // Casa de dois materiais (`HouseKind.base`): a alvenaria de baixo tem cor própria e só a madeira de cima leva a cor sorteada.
+  const hb = k.base && k.body !== 'round' ? baseTop(k.body, h) : 0;
+  const walls: Part[] = hb
+    ? [{ geo: box(w, hb, d), color: k.base!, bands: { ys: [hb * 0.3], f: [0.82, 1] } }, { geo: box(w, h - hb, d, 0, hb), color: k.tone ?? '#ffffff', tint: 1, grad: [0.9, 1.04, hb, h] }]
+    : [{ geo: body, color: k.tone ?? '#ffffff', tint: 1, bands: base(h) }];
+  const parts: Part[] = [...walls, ...windowsFor(k.body, win, w, h, d, k.bright, k.trim, doorColor(k), k.trimStyle === 'tijolo')];
   if (k.trim) parts.push(...trimParts(k, w, h, d));
   if (k.body === 'terrace') parts.push(...terraceWallParts(win, doorColor(k), k.bright));
   if (k.body === 'annex') {
@@ -531,6 +559,7 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
   const parts: Part[] = [];
   let top = h;
   let chimTop: number | undefined;
+  let chimW = 0.018;
   const round = body === 'round';
   switch (style) {
     case 'flat': {
@@ -588,6 +617,37 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
       g.scale(1, 0.8, 1).translate(0, h, 0);
       parts.push({ geo: g, color: '#fff', tint: 1, bands: roofBands(h, h + r * 0.8) });
       top = h + r * 0.8;
+      break;
+    }
+    case 'chalet': {
+      // Chalé alpino: duas águas de pouca inclinação (~24°) com a cumeeira ao longo de z e o beiral largo dos quatro lados. Cada
+      // água é uma laje de duas camadas (a madeira escura por baixo, a cobertura na cor do telhado por cima), não um prisma
+      // cheio: sob o beiral se vê a parede e a empena de tábua. Pedras seguram a cobertura, como nas tabuinhas de verdade.
+      const es = 0.026, ef = 0.032, t = 0.006, pitch = 0.42;
+      const sx = w / 2 + es, len = d + ef * 2, tan = Math.tan(pitch), cos = Math.cos(pitch), sin = Math.sin(pitch);
+      const yEave = h - es * tan, yRidge = yEave + sx * tan, L = sx / cos + 0.004;
+      for (const sg of [-1, 1]) {
+        const slab = (grow: number, lift: number) => new THREE.BoxGeometry(L + grow, t, len + grow).rotateZ(-sg * pitch).translate((sg * sx) / 2 + sg * sin * lift, (yEave + yRidge) / 2 + cos * lift, 0);
+        parts.push({ geo: slab(0.006, t / 2), color: '#4a392d' });
+        // Gradiente no lugar das faixas de telha: fatiar a laje inclinada triplicava os triângulos dela.
+        parts.push({ geo: slab(0, t * 1.5), color: '#fff', tint: 1, grad: [0.9, 1.07, yEave, yRidge + t * 2] });
+        // Três pedras por água, a meia altura.
+        for (const kz of [-0.3, 0.02, 0.31]) {
+          const px = sg * sx * (0.5 + kz * 0.2), py = yRidge - Math.abs(px) * tan + t * 2 / cos + 0.002;
+          parts.push({ geo: new THREE.BoxGeometry(0.015, 0.006, 0.012).rotateY(kz * 2.3).rotateZ(-sg * pitch).translate(px, py, kz * len), color: '#8d8d86' });
+        }
+      }
+      parts.push({ geo: ridge(len + 0.008, yRidge + t * 2 / cos + 0.004, 0, true), color: '#3e3028' });
+      const gh = (w / 2) * tan;
+      for (const sg of [1, -1]) {
+        const z = sg * (d / 2);
+        // Empena de tábua, no plano da parede; na da rua, a portinhola do sótão.
+        parts.push({ geo: tri([(-sg * w) / 2, h, z], [(sg * w) / 2, h, z], [0, h + gh, z]), color: '#5b4333', grad: [1.06, 0.84, h, h + gh] });
+        if (sg > 0) parts.push({ geo: new THREE.PlaneGeometry(0.018, 0.016).translate(0, h + gh * 0.36, z + 0.001), color: '#241c17' });
+      }
+      top = yRidge + t * 2;
+      chimTop = top + 0.004;
+      chimW = 0.014;
       break;
     }
     case 'reed': {
@@ -673,8 +733,8 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
     const cx = w * (chimTop === undefined ? 0.26 : 0.13) + ox;
     const ct = chimTop ?? top;
     const cy = style === 'flat' ? h + 0.02 : h + (ct - h) * 0.45;
-    parts.push({ geo: box(0.018, ct - cy + 0.018, 0.018, cx, cy, -d * 0.12), color: '#7a6a60' });
-    chim = [cx, ct + 0.03, -d * 0.12];
+    parts.push({ geo: box(chimW, ct - cy + chimW, chimW, cx, cy, -d * 0.12), color: '#7a6a60' });
+    chim = [cx, ct + chimW + 0.012, -d * 0.12];
   }
   if (pennant) {
     // Mastro no alto do telhado e flâmula de rabo de andorinha, parada (a casa é instância estática).

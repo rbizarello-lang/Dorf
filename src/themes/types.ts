@@ -56,13 +56,14 @@ export type RoofStyle =
   | 'neck' // empena de pescoço: ombros em rampa e pescoço reto e alto, de tijolo, com viga de içamento
   | 'steep' // duas águas muito íngreme, com beiral curto (empena alta e estreita)
   | 'spout' // empena de bico (tuitgevel): triângulo de tijolo com um remate quadrado no alto, a do armazém de canal
+  | 'chalet' // chalé alpino: duas águas de pouca inclinação, cumeeira para o fundo, beiral largo dos quatro lados, empena de madeira para a rua e pedras segurando a cobertura
   | 'reed' // duas águas de junco, íngremes, com a empena de tábua voltada para a rua (a casa de madeira de antes do tijolo)
   | 'cross' // cumeeira cruzada: dois telhados de duas águas em cruz
   | 'cone' // cônico (cabanas redondas)
   | 'awning' // laje com toldo de cana listrado sobre o terraço (use com `terrace`)
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
-export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo';
+export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale';
 
 export interface HouseKind {
   weight: number;
@@ -79,10 +80,16 @@ export interface HouseKind {
    * de cal com cunhais, cinta entre os andares e molduras de janela e porta na cor do `trim` (casario mineiro);
    * 'faixa' = friso pintado sob a laje e verga sobre a porta, sem madeira (adobe do Egito); 'tabuado' = tábuas
    * verticais na cor da parede, cunhais e testeira de madeira na cor do `trim` (casa nórdica); 'koshi' = esteios e
-   * vigas sem escoras e a treliça de ripas no térreo da frente (machiya). O estilo também decide o sobrado que
+   * vigas sem escoras e a treliça de ripas no térreo da frente (machiya); 'chale' = balcão de madeira corrido na fachada, com a
+   * floreira de gerânios (o chalé alpino; use com `base`). O estilo também decide o sobrado que
    * sobe na terceira era (`src/themes/progress.ts`).
    */
   trimStyle?: TrimStyle;
+  /**
+   * Casa de dois materiais: a cor da base de alvenaria (o térreo, ou os 40% de baixo da casa térrea), que a cor sorteada da parede
+   * não tinge; `walls` passa a ser só a madeira de cima. Omitir = parede de um material só. A primeira era não a usa.
+   */
+  base?: string;
   /** Cor da porta. Omitir = a madeira do `trim` escurecida (ou marrom, sem `trim`). */
   door?: string;
   /** Chaminé com fumaça. */
@@ -698,9 +705,10 @@ export interface Theme {
   eraHouses?: false;
   /**
    * A arquitetura do tema de antes do estudo de dezembro de 2026 (docs/propostas/arquitetura/): o que `?arquitetura=base`
-   * põe de volta, para capturas antes e depois com o mesmo build. Só os campos que o estudo mudou.
+   * põe de volta, para capturas antes e depois com o mesmo build. Só os campos que o estudo mudou (no tema redesenhado por
+   * inteiro, como os Alpes, também o nome, a paleta e as eras).
    */
-  archBefore?: Partial<Pick<Theme, 'houses' | 'mill' | 'early' | 'rows' | 'landmark' | 'landmarks' | 'landmarkScale' | 'landmarkColors' | 'center' | 'centerScale' | 'wonder' | 'barn' | 'bridge'>>;
+  archBefore?: Partial<Omit<Theme, 'id' | 'archBefore'>>;
   /**
    * A primeira era do tema, no lugar da taipa e palha de todos: o tom que multiplica a parede, o telhado que toma o lugar dos
    * telhados trabalhados, o acabamento (e a cor dele) e a escala. Omitir = taipa clara e palha em meio cilindro, sem acabamento.

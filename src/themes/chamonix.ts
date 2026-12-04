@@ -8,14 +8,18 @@ const HOUSES_BEFORE: HouseKind[] = [
     { weight: 0.17, body: 'annex', roof: 'gable', walls: ['#785d48', '#927b60', '#a09078'], roofs: ['#455360', '#50565d', '#614a40'], trim: '#543d2e', minor: true },
 ];
 
+// O tema nasceu como Chamonix e virou "Alpes" em dezembro de 2026 (docs/propostas/arquitetura/ALPES.md): o id fica, para
+// ninguém perder partida, recorde nem caderno. `?arquitetura=base` põe de volta o nome, a paleta e as casas de antes.
+const GROUND_BEFORE: Theme['ground'] = ['#84a35d', '#516c45', '#a2a155', '#bab59c', '#9ca9a4', '#90917f'];
+
 export const chamonix: Theme = {
   id: 'chamonix',
-  name: 'Chamonix',
-  era: 'Alpes franceses · início do século XX',
+  name: 'Alpes',
+  era: 'Suíça, Saboia e norte da Itália · 1860 a 1910',
   period: 'contemporanea',
-  tagline: 'Chalés e hospedarias de telhado cinza, prados de feno e o Arve aos pés do Mont Blanc.',
-  terrainNames: ['Prado alpino', 'Mata de abetos', 'Campo de feno', 'Vila', 'Arve', 'Ferrovia do vale'],
-  terrainColors: ['#8bad62', '#295840', '#d0b25f', '#87665a', '#568397', '#594d46'],
+  tagline: 'Chalés de base caiada e telhado largo com pedras, gerânios nos balcões, prados de feno e a torrente verde do degelo.',
+  terrainNames: ['Prado alpino', 'Mata de abetos', 'Campo de feno', 'Vila', 'Torrente', 'Ferrovia do vale'],
+  terrainColors: ['#a3c05c', '#295840', '#d8c25a', '#87665a', '#3fa7ae', '#594d46'],
   bg: '#bfcdd3',
   voidFill: '#d9dfd4',
   voidLine: '#edf0e8',
@@ -25,13 +29,14 @@ export const chamonix: Theme = {
   hemiSky: '#e5f0ff',
   hemiGround: '#7b825c',
   hemiIntensity: 1.55,
-  // Vila um pouco mais clara que a lavoura e 10 acima do prado (item 2.1; era '#b2ad94', L* 71).
-  ground: ['#84a35d', '#516c45', '#a2a155', '#bab59c', '#9ca9a4', '#90917f'],
+  // Prado claro de verão, vila de cal e cascalho claro: longe do chão do Oriente (a paleta medida pela thread de novos temas).
+  ground: ['#a0bc5a', '#4a6a42', '#c4b659', '#d0c9b6', '#a9b4ae', '#96968a'],
   groundBefore: ['#84a35d', '#516c45', '#a2a155', '#b2ad94', '#9ca9a4', '#90917f'],
   side: '#717573',
   sideDark: '#454b4e',
-  water: '#709eaa',
-  bank: '#c2c5b6',
+  // Água de degelo: turquesa leitosa, com margem de cascalho claro.
+  water: '#55bcc0',
+  bank: '#d3d3c6',
   road: 'rail',
   roadBed: '#8b8d83',
   roadDetail: '#555d62',
@@ -46,11 +51,23 @@ export const chamonix: Theme = {
   trunk: '#584936',
   treesPerSector: [6, 9],
   houses: [
-    { weight: 0.51, body: 'cottage', roof: 'gable', walls: ['#65452f', '#78533b', '#87634a', '#5d4032'], roofs: ['#3c4855', '#4d5964', '#485560'], trim: '#53392b', door: '#455e41', chimney: true, scale: 1.08 },
-    { weight: 0.32, body: 'sobrado', roof: 'hip', walls: ['#ded6bf', '#e5dcc8', '#d6c8b1', '#ddd0bf'], roofs: ['#424b55', '#56616a', '#505660'], trim: '#6c685a', trimStyle: 'caiado', door: '#694638', chimney: true, scale: 1.13 },
-    { weight: 0.17, body: 'annex', roof: 'gable', walls: ['#785d48', '#927b60', '#a09078'], roofs: ['#455360', '#50565d', '#614a40'], trim: '#543d2e', minor: true },
+    // Chalé: base caiada, madeira em cima, telhado baixo de tabuinhas com pedras e balcão de gerânios.
+    { weight: 0.51, body: 'cottage', roof: 'chalet', walls: ['#6f4630', '#7d5238', '#8a6042', '#5f3d2c'], roofs: ['#86583c', '#74492f', '#9a9ea0', '#8b7a6a'], base: '#f3eee4', trim: '#4a3324', trimStyle: 'chale', door: '#3f5a40', chimney: true, scale: 1.08 },
+    // O chalé grande de fazenda: térreo de alvenaria caiada, andar de madeira clara de lariço e o balcão corrido.
+    { weight: 0.32, body: 'sobrado', roof: 'chalet', walls: ['#8a6042', '#96704e', '#7d5238', '#a07a56'], roofs: ['#86583c', '#74492f', '#9a9ea0'], base: '#f5f0e6', trim: '#4a3324', trimStyle: 'chale', door: '#694638', chimney: true, scale: 1.13 },
+    { weight: 0.17, body: 'annex', roof: 'chalet', walls: ['#785d48', '#8a6a50', '#6a4a36'], roofs: ['#8b7a6a', '#9a9ea0', '#74492f'], base: '#ece4d4', trim: '#4a3324', trimStyle: 'chale', minor: true },
   ],
-  archBefore: { houses: HOUSES_BEFORE, mill: 'granary' },
+  // A primeira era é o alpe de verão: cabanas de tronco escurecido pelo sol, sem a base de cal.
+  early: { tone: '#8f7a68', trim: '#3e2c22', trimStyle: 'tabuado', scale: 0.9 },
+  archBefore: {
+    name: 'Chamonix', era: 'Alpes franceses · início do século XX',
+    tagline: 'Chalés e hospedarias de telhado cinza, prados de feno e o Arve aos pés do Mont Blanc.',
+    terrainNames: ['Prado alpino', 'Mata de abetos', 'Campo de feno', 'Vila', 'Arve', 'Ferrovia do vale'],
+    terrainColors: ['#8bad62', '#295840', '#d0b25f', '#87665a', '#568397', '#594d46'],
+    ground: GROUND_BEFORE, water: '#709eaa', bank: '#c2c5b6', grass: ['#769453', '#97af63', '#afbb71'],
+    houses: HOUSES_BEFORE, early: undefined, eraHouses: false, mill: 'granary',
+    eras: ['Povoado', 'Vila do vale', 'Estação alpina', 'Chamonix'],
+  },
   landmark: 'church',
   landmarkChance: 0.12,
   landmarkColors: ['#e0dac8', '#535d68', '#ad946e'],
@@ -62,7 +79,7 @@ export const chamonix: Theme = {
     { style: 'barley', weight: 1, colors: ['#c8b267', '#d7bf7a', '#b3ad63', '#cfc383'], soil: '#9da15c' },
   ],
   barn: { style: 'schuur', colors: ['#79573e', '#474f58', '#9a876d'] },
-  grass: ['#769453', '#97af63', '#afbb71'],
+  grass: ['#86a653', '#a3bd62', '#bccb74'],
   bush: ['#507044', '#6c8a4f'],
   flowers: ['#f6ebc4', '#eac267', '#9a8aaa'],
   rock: '#81898a',
@@ -156,7 +173,6 @@ export const chamonix: Theme = {
   folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558' },
   music: { scale: [0, 2, 4, 5, 7, 9, 11], timbre: 'bell' },
   wonder: { name: 'Ponte do Montenvers', core: 'trestle', colors: ['#827163', '#424c54', '#9e3d32'] },
-  eras: ['Povoado', 'Vila do vale', 'Estação alpina', 'Chamonix'],
+  eras: ['Alpe de verão', 'Vila do vale', 'Estação alpina', 'Grande hotel'],
   center: 'spire',
-  eraHouses: false,
 };

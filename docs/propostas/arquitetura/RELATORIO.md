@@ -54,3 +54,22 @@ O Roger escolheu, na D5, fazer a Holanda inteira como piloto antes de mexer nos 
 **Testes:** `npm run check` passou (typecheck, knip, os 27 testes e o build).
 
 **O que ainda incomoda:** as casas dominantes continuam grandes para a peça (escala 1,65 a 1,95, de todos os temas), então a vila de três ou mais bordas fica cheia; de costas, as empenas das três eras de tijolo se parecem (a diferença está na fachada da rua); o cais e o canal no meio da rua (a casa de canal de verdade olha para a água) dependem de a rua virar canal, que é mudança de regra de desenho da vila e não entrou.
+
+## Alpes, passo 1 (03/12/2026): o que vale em qualquer opção
+
+O Roger decidiu manter Chamonix e transformá-lo no tema "Alpes" (Suíça, norte da Itália), para se afastar do Oriente. A proposta, com as escolhas e as fontes, está em [ALPES.md](ALPES.md); a pergunta de como juntar as regiões espera a resposta dele. Este passo faz só o que entra em qualquer das três opções, atrás de `?arquitetura=base` (que põe de volta também o nome, a paleta e as eras).
+
+- **Nome:** "Alpes", com o id `chamonix` mantido (ninguém perde partida, recorde nem caderno).
+- **Chalé de dois materiais** (`HouseKind.base`): térreo de alvenaria caiada e madeira em cima, no chalé pequeno, no chalé grande de fazenda (que toma o lugar da hospedaria de enxaimel) e na casa com anexo.
+- **Telhado de chalé** (`roof: 'chalet'`): pouca inclinação, cumeeira para o fundo, beiral largo dos quatro lados, empena de tábua para a rua e pedras sobre a cobertura; cores de tabuinha castanha e de pedra cinza no lugar da ardósia azul.
+- **Balcão com gerânios** (`trimStyle: 'chale'`).
+- **Paleta:** prado mais claro, vila de cal, torrente turquesa de degelo.
+- **Eras ligadas:** a primeira é o alpe de verão, de cabanas de tronco escuro (`Theme.early`); os nomes passam a Alpe de verão, Vila do vale, Estação alpina e Grande hotel.
+
+![Alpes, passo 1: antes e depois](pranchas/alpes-passo1.jpg)
+
+**Custo.** Com 300 peças na Alta, com a chave e sem ela no mesmo build: de perto (zoom 9) 1.726.697 → 1.765.421 triângulos (+2,2%), chamadas iguais (122); no panorama 1.080.785 → 1.119.489 (+3,6%) e 104 → 106 chamadas. O telhado de chalé tem mais faces que o prisma de antes (duas lajes de duas camadas, pedras, empenas); a primeira versão dava +5,0% de perto, e trocar as faixas de telha por um gradiente (fatiar a laje inclinada triplicava os triângulos dela) trouxe a +2,2%.
+
+**Testes:** typecheck, knip, os 27 testes e o build passaram. O teste de legibilidade pegou a parede branca sumindo no chão claro da vila; o chão da vila ficou um tom abaixo (`#d0c9b6`) e a parede da hospedaria virou madeira.
+
+**O que falta** (passos 2 a 4 da proposta): as casas da opção que o Roger escolher, a igreja e o Centro da vila (ainda o castelo de cones azuis), a maravilha, o raccard e os bichos. A mata e as flores são da thread da vegetação.

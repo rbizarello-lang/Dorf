@@ -21,7 +21,7 @@
 ## Guanabara e Chamonix
 
 - **Guanabara (`guanabara`).** Fundo de mar, morros de pedra cinza com copas densas, faixas de restinga e casario claro de telha de barro e laje. Na beira d'água aparecem os veleiros e as garças. O Paço da Baía fecha o crescimento do povoado. Segredo (`eggs`): *Mangue do uçá*, quando um canal de 4 peças chega a uma peça com Mata Atlântica: três mangues-vermelhos de raízes-escora nascem num banco de lama na beira d'água (`where: 'margem'`) e três caranguejos-uçá passam a viver ali, andando de lado.
-- **Chamonix (`chamonix`).** Vale verde com floresta de abetos, neve nos cumes e prados de feno. Chalés escuros e hospedarias claras distinguem o casario. A ferrovia leva a locomotiva a vapor pelo vale e a Ponte do Montenvers é a maravilha.
+- **Alpes (`chamonix`; até dezembro de 2026 o tema se chamava Chamonix, redesenho em `docs/propostas/arquitetura/ALPES.md`).** Vale verde com floresta de abetos, neve nos cumes e prados de feno. Chalés escuros e hospedarias claras distinguem o casario. A ferrovia leva a locomotiva a vapor pelo vale e a Ponte do Montenvers é a maravilha.
 
 Os dois temas usam os kits procedurais do jogo, com paisagem de verão e as regras padrão do modo escolhido. Cada tema tem seu id e seus recordes.
 
