@@ -72,7 +72,7 @@ export const novainglaterra: Theme = {
     { style: 'pumpkin', weight: 0.35, colors: ['#d9721f', '#e08030', '#c86418', '#e89a3a'], soil: '#5e4a34' },
     { style: 'wheat', weight: 0.2, colors: ['#c8a85a', '#d8b86a'], soil: '#8a7048' },
   ],
-  barn: { style: 'schuur', colors: ['#8e2f22', '#6a5f55', '#ede8dc'] },
+  barn: { style: 'gambrel', colors: ['#8e2f22', '#5e5852', '#ede8dc'] },
   grass: ['#b9a261', '#a89450', '#c4ae6a'],
   bush: ['#9a5a2a', '#b3421f', '#c98a3a'],
   flowers: ['#7b5aa6', '#d8b21f', '#d9721f'],

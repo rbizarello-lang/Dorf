@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { KPart, Prims } from './inverno';
-import { block, lathe, sculpt, type SPart } from './escultura';
+import { block, lathe, loft, sculpt, type SPart, type V3 } from './escultura';
 import { onFace, prism } from './cidade';
 
 // Kits da Nova Inglaterra no outono (Vermont e New Hampshire, 1820 a 1860): a ponte coberta de treliça, as medas de
@@ -572,4 +572,65 @@ export function schoolhouseGeometry(P: Prims, [wall, roof, trim]: [Col, Col, Col
   parts.push({ geo: P.box(0.004, 0.003, 0.008, 0.07, 0.022, 0.094), color: '#3a4a3a' });
   parts.push({ geo: P.box(0.024, 0.008, 0.012, 0.07, 0, 0.104), color: '#7a5a3a' });
   return sculpt(P, parts);
+}
+
+// ---------------------------------------------------------------- celeiro do cultivo
+
+/** Placa de telhado sobre o trecho (ax, ay)–(bx, by) do perfil no plano xy, com `len` ao longo de z, passando `e0` e `e1` das pontas. */
+const profileSlab = (ax: number, ay: number, bx: number, by: number, len: number, e0: number, e1: number, t = 0.004) => {
+  const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
+  const s = d + e0 + e1, c = (e1 - e0) / 2;
+  // A normal para fora do perfil (à esquerda do sentido a→b, que corre de baixo para cima nos dois lados por construção).
+  const nx = ax > 0 ? uy : -uy, ny = ax > 0 ? -ux : ux;
+  const mx = (ax + bx) / 2 + ux * c + (nx * t) / 2, my = (ay + by) / 2 + uy * c + (ny * t) / 2;
+  return new THREE.BoxGeometry(s, t, len).rotateZ(Math.atan2(dy, dx)).translate(mx, my, 0);
+};
+
+/**
+ * Celeiro do cultivo da Nova Inglaterra (`barn.style: 'gambrel'`): o celeiro de tábua vermelha de telhado de duas
+ * inclinações (gambrel), de empena para a frente, sobre o embasamento de pedra; o portão grande de correr com as travessas em
+ * X brancas, a porta do palheiro com a viga do guincho, as tábuas de canto brancas e a cúpula de ventilação na cumeeira com o
+ * cata-vento. Kit comum (uma instância por lavoura que cresce): faces planas e poucas partes. Frente em +z.
+ */
+export function gambrelGeometry(P: Prims, [wall, roof, trim]: [Col, Col, Col]): THREE.BufferGeometry {
+  const W = 0.074, L = 0.09, S = 0.008, HW = 0.042, K = 0.026, HK = HW + 0.024, HR = HW + 0.036, E = 0.007;
+  const fz = L / 2, stone = '#8d877c', dark = new THREE.Color(wall).multiplyScalar(0.7);
+  const ring = (z: number): V3[] => [[-W / 2, S, z], [W / 2, S, z], [W / 2, HW, z], [K, HK, z], [0, HR, z], [-K, HK, z], [-W / 2, HW, z]];
+  const parts: KPart[] = [
+    { geo: P.box(W + 0.006, S, L + 0.006), color: stone },
+    { geo: loft([ring(-fz), ring(fz)]), color: wall, grad: [0.84, 1.05, S, HR] },
+  ];
+  // As quatro placas do gambrel: a de baixo, íngreme, e a de cima, deitada, dos dois lados.
+  for (const s of [-1, 1]) {
+    parts.push({ geo: profileSlab(s * W / 2, HW, s * K, HK, L + 2 * E, 0.007, 0.001), color: roof, grad: [0.86, 1.06, HW, HR] });
+    parts.push({ geo: profileSlab(s * K, HK, 0, HR, L + 2 * E, 0.001, 0.002), color: roof, grad: [0.86, 1.06, HW, HR] });
+  }
+  parts.push({ geo: P.box(0.006, 0.004, L + 2 * E, 0, HR + 0.001), color: roof });
+  // Portão de correr com o quadro e as travessas em X; a porta do palheiro e a viga do guincho em cima.
+  const dz = fz + 0.0006, DW = 0.034, DH = 0.036;
+  parts.push({ geo: P.box(DW, DH, 0.003, 0, S, dz), color: dark });
+  for (const x of [-DW / 2, 0, DW / 2]) parts.push({ geo: P.box(0.003, DH, 0.004, x, S, dz + 0.0004), color: trim });
+  parts.push({ geo: P.box(DW + 0.003, 0.003, 0.004, 0, S + DH - 0.001, dz + 0.0004), color: trim });
+  for (const s of [-1, 1]) {
+    const x0 = (s * DW) / 4;
+    parts.push({ geo: P.strut([x0 - DW / 4 + 0.002, S + 0.002, dz + 0.002], [x0 + DW / 4 - 0.002, S + DH - 0.003, dz + 0.002], 0.0024), color: trim });
+    parts.push({ geo: P.strut([x0 + DW / 4 - 0.002, S + 0.002, dz + 0.002], [x0 - DW / 4 + 0.002, S + DH - 0.003, dz + 0.002], 0.0024), color: trim });
+  }
+  parts.push({ geo: P.box(0.016, 0.014, 0.003, 0, HW + 0.002, dz), color: dark });
+  parts.push({ geo: P.box(0.02, 0.003, 0.004, 0, HW + 0.016, dz + 0.0004), color: trim });
+  parts.push({ geo: P.box(0.004, 0.004, 0.016, 0, HK + 0.002, fz + 0.006), color: trim });
+  // Tábuas de canto brancas e as janelinhas do estábulo dos lados.
+  for (const x of [-W / 2, W / 2]) for (const z of [-fz, fz]) parts.push({ geo: P.box(0.004, HW - S, 0.004, x - Math.sign(x) * 0.0015, S, z - Math.sign(z) * 0.0015), color: trim });
+  for (const s of [-1, 1]) for (const z of [-0.022, 0.018]) {
+    parts.push({ geo: P.box(0.003, 0.01, 0.012, s * (W / 2 + 0.0006), S + 0.014, z), color: trim });
+    parts.push({ geo: P.box(0.003, 0.007, 0.009, s * (W / 2 + 0.0012), S + 0.0155, z), color: dark });
+  }
+  // Cúpula de ventilação com as venezianas, o telhadinho em pirâmide e o cata-vento.
+  const cy = HR - 0.004;
+  parts.push({ geo: P.box(0.013, 0.016, 0.013, 0, cy, 0), color: trim });
+  parts.push({ geo: P.box(0.014, 0.008, 0.009, 0, cy + 0.005, 0), color: dark });
+  parts.push({ geo: P.cone(0.012, 0.012, 4).rotateY(Math.PI / 4).translate(0, cy + 0.016, 0), color: roof });
+  parts.push({ geo: P.box(0.0014, 0.012, 0.0014, 0, cy + 0.026, 0), color: '#3a3430' });
+  parts.push({ geo: P.box(0.011, 0.003, 0.001, 0.002, cy + 0.034, 0), color: '#c9a24a' });
+  return P.kit(parts);
 }

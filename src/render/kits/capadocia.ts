@@ -724,3 +724,39 @@ export function kiliseGeometry(P: Prims, [tuff, det, fresco]: [Col, Col, Col], _
   for (const [x, z, ry] of [[0.012, 0.002, 0.6], [-0.016, -0.03, 2.4]] as const) add(P.oct(0.005).scale(1.5, 0.9, 0.9).rotateY(ry).translate(x, 0.304, z), '#f2efe8');
   return sculpt(P, parts);
 }
+
+// ---------------------------------------------------------------- celeiro do cultivo
+
+/**
+ * Celeiro do cultivo da Capadócia (`barn.style: 'ahir'`): o depósito escavado num morrote de tufo, como os que guardam a
+ * colheita e os bichos até hoje nos vales de Göreme. A frente é um muro de cantaria com a porta de madeira em arco e, em cima,
+ * a faixa caiada com os buracos dos pombos (o adubo das vinhas); ao lado, as talhas de barro e o monte de palha. Kit comum (uma
+ * instância por lavoura que cresce): faces planas e poucas partes, e o morrote facetado lê como rocha. Frente em +z.
+ */
+export function ahirGeometry(P: Prims, [tuff, wood, det]: [Col, Col, Col]): THREE.BufferGeometry {
+  const MZ = -0.024, FZ = 0.03, FW = 0.068, FH = 0.042, FD = 0.02;
+  const cut = new THREE.Color(tuff).multiplyScalar(1.05);
+  const parts: KPart[] = [
+    // O morrote de tufo, facetado, mais largo que fundo.
+    { geo: lathe([[0.046, 0], [0.045, 0.022], [0.038, 0.046], [0.026, 0.064], [0.011, 0.074], [0, 0.077]], 9, 0, 0).scale(1.15, 1, 1).translate(0, 0, MZ), color: tuff, grad: [0.84, 1.06, 0, 0.077] },
+    { geo: P.jitter(P.ico(0.014, 0), 0.003, 5).scale(1.2, 0.7, 1).translate(0.05, 0.005, -0.004), color: tuff },
+    // O muro da frente, de cantaria, com a beirada de pedra escura.
+    { geo: P.box(FW, FH, FD, 0, 0, FZ - FD / 2), color: cut, grad: [0.86, 1.04, 0, FH] },
+    { geo: P.box(FW + 0.004, 0.004, FD + 0.003, 0, FH, FZ - FD / 2), color: det },
+    // A faixa caiada com os buracos dos pombos.
+    { geo: P.box(FW - 0.01, 0.01, 0.002, 0, FH - 0.013, FZ + 0.0006), color: '#f1ead8' },
+  ];
+  for (let i = 0; i < 5; i++) parts.push({ geo: P.box(0.004, 0.005, 0.002, -0.024 + i * 0.012, FH - 0.0105, FZ + 0.0014), color: HOLE });
+  // Porta de madeira em arco, com a verga de pedra, e a janelinha.
+  parts.push({ geo: P.box(0.02, 0.018, 0.003, -0.01, 0, FZ + 0.0006), color: wood });
+  parts.push({ geo: new THREE.CircleGeometry(0.01, 8, 0, Math.PI).translate(-0.01, 0.018, FZ + 0.0016), color: wood });
+  parts.push({ geo: new THREE.RingGeometry(0.01, 0.013, 8, 1, 0, Math.PI).translate(-0.01, 0.018, FZ + 0.0022), color: det });
+  parts.push({ geo: P.box(0.0016, 0.024, 0.002, -0.01, 0, FZ + 0.0022), color: det });
+  parts.push({ geo: P.box(0.008, 0.008, 0.002, 0.018, 0.016, FZ + 0.0006), color: HOLE });
+  // As talhas de barro e o monte de palha ao lado.
+  for (const [x, z, h] of [[0.03, FZ + 0.01, 0.018], [0.041, FZ + 0.004, 0.014]] as const) {
+    parts.push({ geo: lathe([[0.003, 0], [0.007, 0.004], [0.0075, h * 0.6], [0.004, h], [0.0045, h + 0.002], [0, h + 0.002]], 7, x, z), color: '#b0613e' });
+  }
+  parts.push({ geo: P.jitter(P.ico(0.014, 1), 0.003, 9).scale(1.1, 0.75, 1).translate(-0.044, 0.008, FZ + 0.004), color: '#d8c25a' });
+  return P.kit(parts);
+}

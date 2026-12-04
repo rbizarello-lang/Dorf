@@ -66,7 +66,7 @@ export const provenca: Theme = {
   mill: 'tower',
   gate: { style: 'portail', colors: ['#e0d5bc', '#2c2a28'] },
   bridge: { style: 'stone', colors: ['#c8bc9e', '#dcd2bc'] },
-  barn: { style: 'schuur', colors: ['#d8c7a6', '#b5643c', '#7a6a52'] },
+  barn: { style: 'bergerie', colors: ['#d8c7a6', '#b5643c', '#8a7a62'] },
   // Campo em faixas: a lavanda de Grasse em fileiras que atravessam as peças, em tons quase iguais (a faixa de cor é sutil).
   tulipFields: true,
   crops: [{ style: 'lavender', weight: 1, colors: ['#7b6bb5', '#8574bd', '#6f60aa', '#8a7cc2', '#7766b0', '#9283c6'], soil: '#a89676' }],

@@ -580,8 +580,12 @@ export interface Theme {
    * `lavender` (Provença, fileiras de lavanda) vira o campo inteiro (`bandCrop` em `lib.ts`). Sem uma delas, nada.
    */
   tulipFields?: boolean;
-  /** Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. */
-  barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur' | 'stolp' | 'fenil'; colors: [string, string, string] };
+  /**
+   * Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. `bergerie` é o aprisco de pedra do mas provençal,
+   * `gambrel` o celeiro vermelho de telhado de duas inclinações da Nova Inglaterra e `ahir` o depósito escavado num morrote de
+   * tufo da Capadócia (paleta [tufo, madeira, pedra escura]).
+   */
+  barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur' | 'stolp' | 'fenil' | 'bergerie' | 'gambrel' | 'ahir'; colors: [string, string, string] };
   /**
    * Sítios de lavoura (opcional, só paisagem): a peça com 2 ou mais bordas de plantação ganha, com chance `chance`, uma construção de
    * fazenda dentro da plantação, escolhida pelo que a peça toca: caixa-d'água com rio, curral com bichos com prado, carroça com estrada,

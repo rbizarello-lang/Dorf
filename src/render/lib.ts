@@ -1825,6 +1825,12 @@ function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn']) {
       return cid.stolpGeometry(PRIMS, [wall, roof, detail], '#2f4a38', '#f6d8a0');
     case 'fenil':
       return fenilGeometry(PRIMS, [wall, roof, detail]);
+    case 'bergerie':
+      return prov.bergerieGeometry(PRIMS, [wall, roof, detail]);
+    case 'gambrel':
+      return ni.gambrelGeometry(PRIMS, [wall, roof, detail]);
+    case 'ahir':
+      return cap.ahirGeometry(PRIMS, [wall, roof, detail]);
   }
 }
 

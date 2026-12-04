@@ -73,7 +73,7 @@ export const capadocia: Theme = {
     { style: 'vineyard', weight: 0.6, colors: ['#6e8a3c', '#7a9444', '#647e38'], soil: '#a8805e' },
     { style: 'wheat', weight: 0.4, colors: ['#d3b063', '#c8a050'], soil: '#c4a880' },
   ],
-  barn: { style: 'schuur', colors: ['#e2c4a2', '#8a5a44', '#5e4c42'] },
+  barn: { style: 'ahir', colors: ['#e2c4a2', '#7a5438', '#5e4c42'] },
   grass: ['#b8a474', '#aa9868', '#a8a06a'],
   bush: ['#7f9150', '#8a9a5a'],
   flowers: ['#c8362a', '#e8d8c8', '#9a6ab0'],
