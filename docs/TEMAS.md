@@ -42,6 +42,7 @@ Primeiro dos três temas novos do estudo "Novos temas para o Retalhos". Sul da F
 - **Detalhes vivos:** vasos de barro, varal, ânforas, barris, bebedouro de pedra na praça, feixes e cestos de lavanda na lavoura, cabras e cavalos da Camargue, cigarras de dia e o sino da aldeia ao longe.
 - **Segredos.** *Abadia da lavanda* (causado: um campo de lavanda de 6 peças ou mais que encoste no olival ergue a abadia cisterciense de pedra no meio da lavoura, com as fileiras na frente e o canto dos monges; kit esculpido `abadia`, inspirado em Sénanque) e *Noite de São João* (23 e 24 de junho: procissão, céu quente e sinos).
 - **Anacronismos assumidos:** a maravilha é o Palácio dos Papas de Avignon (século XIV), seis séculos antes da lavanda em fileiras; o celeiro usa o kit genérico `schuur`; a lavanda na frente da abadia é do século XX, como o próprio Almanaque conta.
+- **Flamingos da Camargue** (`migration`, kit `flamingo`): de tempos em tempos um bando rosa, de pescoço e pernas esticados, passa entre o delta do Ródano e as lagoas. Com o relevo em platôs a câmera do `__migracao` segue o chão: use `&levels=0` nas capturas.
 
 ## Nova Inglaterra (`novainglaterra`), desde 03/12/2026
 
@@ -55,6 +56,7 @@ Segundo dos três temas novos. Vermont e New Hampshire entre 1820 e 1860: a era 
 - **Detalhes vivos:** lenha, feno, varal e bebedouro nos quintais, gado com pastor, lenhador, pescador, veado e alce ao entardecer, barco a remo no lago, carro de bois na estrada.
 - **Segredos.** *Cabana de açúcar* (causado: mata de 7 peças ou mais que encoste na vila; a cabana de tábuas com o vapor saindo do lanternim, a fornalha, a lenha e os baldes nos troncos, com dois veados em volta) e *Feira do condado* (1 a 7 de outubro). O Almanaque dá o crédito da técnica do açúcar de bordo aos Abenaki e diz que a colheita da seiva é em março.
 - **Anacronismos e cuidados:** nem todo celeiro era vermelho (muitos ficavam sem pintura); o vapor da cabana é de março, não do outono, e o texto do segredo assume isso.
+- **Gansos de arribação** (`migration`, kit `ganso`): de tempos em tempos um V de nove a treze gansos-do-canadá cruza o céu, como no outono da Nova Inglaterra, quando descem para o sul. Só aparência; `__migracao(zoom)` solta um bando e centraliza nele.
 
 ## Capadócia (`capadocia`), desde 03/12/2026
 
@@ -68,6 +70,7 @@ Terceiro dos três temas novos. A Anatólia central nos séculos X e XI, quando 
 - **Segredos.** *O pombal pintado* (causado: um vinhedo de 6 peças ou mais que chegue a uma peça com duas bordas de planalto; o pombal escavado com a fachada de ocre e cal, os buracos de pouso, a escada de mão e os pombos pousados e no ar, e um bando levanta voo) e *Dia de São Basílio* (1º de janeiro: Basílio de Cesareia, bispo da capital da Capadócia e autor das regras monásticas do Oriente). Nas partidas do guloso de 70 peças, o pombal aparece em metade das sementes.
 - **Balões** (`balloons`, kit `balloon`): quatro a seis balões de ar quente à deriva no mesmo vento, devagar, de dia e na hora dourada; à noite descem e somem. Anacronismo de propósito, pedido do Roger em 03/12/2026: os voos começaram em 1991, mas são a imagem da Capadócia de hoje. Só aparência, fora do save. `__balao(i, zoom)` centraliza num deles.
 - **Anacronismos e cuidados:** os balões (acima), de propósito; sem caricatura de monge e sem números fixos sobre as cidades subterrâneas. Muitos pombais de pé são dos séculos XVIII e XIX; o texto do segredo diz isso.
+- **Cegonhas de passagem** (`migration`, kit `cegonha`): a Anatólia fica numa das grandes rotas das cegonhas-brancas entre a Europa e a África, e o bando passa planando, branco com as rêmiges pretas e as pernas vermelhas para trás.
 
 ## Terraços do Oriente (`oriental`): etapa T3 da rodada 3
 

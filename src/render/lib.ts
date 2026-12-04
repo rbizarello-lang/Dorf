@@ -18,6 +18,7 @@ import * as ach from './kits/achados';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as cap from './kits/capadocia';
+import * as aves from './kits/aves';
 import { bandCrop } from './tulipFields';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
@@ -2906,6 +2907,7 @@ export class Lib {
     set('bird', theme.skyBirds?.kit === 'arara' ? macawGeometry(TOOLS, theme.skyBirds.colors) : birdGeometry());
     set('bird:gold', birdGeometry('#f4c63a', 0.5));
     if (theme.balloons) set('balloon', cap.hotAirBalloonGeometry(PRIMS));
+    if (theme.migration) set('migrant', aves.migrantGeometry(PRIMS, theme.migration.kit, theme.migration.colors));
     for (let e = 0; e < 4; e++) set(`center:${e}`, centerGeometry(e, theme));
     set('monument:log', monumentGeometry('log', theme.trunk));
     set('monument:statue', monumentGeometry('statue', theme.trunk));

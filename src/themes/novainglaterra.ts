@@ -141,6 +141,8 @@ export const novainglaterra: Theme = {
   atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
   season: 2,
   relief: { amp: 0.5, style: 'serra', tall: 0.9, rock: '#8c8a82', slopeTrees: ['conifer', 'round'] },
+  // Gansos-do-canadá em V descendo para o sul: a cena do outono na Nova Inglaterra.
+  migration: { kit: 'ganso', colors: ['#8a7a66', '#1e1c1a', '#f2efe8'], n: [9, 13], every: 45 },
   synergy: { lumber: 'Serraria do riacho', mill: 'Moinho de cidra', pasture: 'Pasto murado', apiary: 'Colmeias do pomar' },
   blessingNames: { cartographers: 'Agrimensores', builders: 'Mestres carpinteiros', pilgrims: 'Viajantes da diligência' },
   folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558' },

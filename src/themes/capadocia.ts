@@ -62,9 +62,10 @@ export const capadocia: Theme = {
   window: '#ffd59b',
   mill: 'stilt',
   bridge: { style: 'stone', colors: ['#d9b99b', '#8a5a44'] },
-  // Vinhas baixas no solo vulcânico (o vinho da Capadócia já era famoso em Bizâncio) e trigo no planalto.
+  // Vinhas baixas no solo vulcânico (o vinho da Capadócia já era famoso em Bizâncio) e trigo no planalto. A folha é verde de
+  // verão em três tons próximos: com o vermelho e o ocre de antes, as fileiras sobre a terra vermelha liam como confete.
   crops: [
-    { style: 'vineyard', weight: 0.6, colors: ['#8e4a3a', '#9a5a3a', '#7c8f4a'], soil: '#a8805e' },
+    { style: 'vineyard', weight: 0.6, colors: ['#6e8a3c', '#7a9444', '#647e38'], soil: '#a8805e' },
     { style: 'wheat', weight: 0.4, colors: ['#d3b063', '#c8a050'], soil: '#c4a880' },
   ],
   barn: { style: 'schuur', colors: ['#e2c4a2', '#8a5a44', '#5e4c42'] },
@@ -139,6 +140,8 @@ export const capadocia: Theme = {
   season: 1,
   // O relevo são as chaminés de fada: tufo claro com chapéu de basalto, em grupos sobre um talude comum.
   relief: { amp: 0.6, style: 'chamine', rock: '#dcaa82', monastery: 0.4 },
+  // Cegonhas-brancas de passagem pela Anatólia, planando em bando entre a Europa e a África.
+  migration: { kit: 'cegonha', colors: ['#f4f1ea', '#1c1a18', '#d0442c'], n: [6, 10], every: 60 },
   synergy: { lumber: 'Carpintaria do vale', mill: 'Lagar de pedra', pasture: 'Pasto das cabras', apiary: 'Colmeias do vale' },
   blessingNames: { cartographers: 'Guias de caravana', builders: 'Talhadores de tufo', pilgrims: 'Hospedeiros dos peregrinos' },
   folk: { skin: '#cfa888', hat: 'scarf', hatColor: '#8e4a3a' },

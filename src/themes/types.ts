@@ -322,6 +322,8 @@ interface ThemeDetails {
 }
 /** Bandos de pássaros do céu (`Theme.skyBirds`). */
 type SkyBirdKit = 'arara';
+/** Ave de arribação do bando em V (`Theme.migration`, `kits/aves.ts`). */
+export type MigrantKit = 'ganso' | 'cegonha' | 'flamingo';
 
 /** Onde uma espécie de `Theme.fauna` aparece: no prado, na mata, no campo de cultivo, na beira do rio ou dentro da água. */
 type FaunaWhere = 'prado' | 'floresta' | 'campo' | 'margem' | 'agua';
@@ -560,6 +562,13 @@ export interface Theme {
    * (padrão 3 a 5). Só aparência: andam pelo `dt` do mundo, fora do save e do replay.
    */
   balloons?: { colors: string[]; n?: [number, number] };
+  /**
+   * Aves de arribação: de tempos em tempos (`every` segundos, padrão 50, com sorteio em volta) um bando grande em V atravessa o
+   * céu de um lado do tabuleiro ao outro, em linha reta e alto, de dia e na hora dourada (kit `migrant`, `kits/aves.ts`).
+   * `colors` = [corpo, pescoço ou rêmiges, bico e pernas ou mancha], como em `migrantGeometry`; `n` é o tamanho do bando
+   * (padrão 7 a 11). Só aparência: anda pelo `dt` do mundo, com sorteio passageiro, fora do save e do replay.
+   */
+  migration?: { kit: MigrantKit; colors: [string, string, string]; n?: [number, number]; every?: number };
   /**
    * Piloto de modelos prontos (`?modelos`): troca o kit de cada lugar por um modelo convertido de um acervo CC0
    * (`render/kits/modelos.ts`). `primary` pinta as partes de cor primária do modelo; sem ela, pinta-as a cor da instância.
