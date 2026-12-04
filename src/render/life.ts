@@ -310,6 +310,20 @@ interface Flock {
 }
 
 /** Fila de figurantes que cruza o mapa em linha reta e some (easter eggs): `n` instâncias do kit `key`. */
+/** Balão de ar quente à deriva (`Theme.balloons`): todos no mesmo vento, que muda a cada partida. */
+interface Balloon {
+  x: number;
+  z: number;
+  h: number;
+  /** Fase do balanço e do giro lento. */
+  ph: number;
+  spin: number;
+  size: number;
+  /** Velocidade própria (fração do vento). */
+  v: number;
+  color: THREE.Color;
+}
+
 interface Passage {
   key: string;
   n: number;
@@ -409,6 +423,13 @@ export class Life {
   private movers: Mover[] = [];
   private wakeList: Mover[] = [];
   private flocks: Flock[] = [];
+  private balloons: Balloon[] = [];
+  /** Vento dos balões (direção) e o meio e o raio do tabuleiro, refeitos a cada jogada. */
+  private balloonWind = { x: 1, z: 0, cx: 0, cz: 0, r: 3 };
+  /** Centros das peças: cada balão passa sobre uma delas (o tabuleiro é irregular, e o raio sozinho os mandava para o mar). */
+  private balloonTiles: [number, number][] = [];
+  /** 1 de dia e na hora dourada, 0 à noite: os balões descem e somem com o escuro. */
+  private balloonVis = 0;
   private passages: Passage[] = [];
   private passageKeys = new Set<string>();
   private ropes: RopeTeam[] = [];
@@ -466,6 +487,8 @@ export class Life {
     this.ropeLive = false;
     this.movers = [];
     this.flocks = [];
+    this.balloons = [];
+    this.balloonVis = 0;
     this.workers = [];
     this.idlers = [];
     this.villagers = [];
@@ -603,6 +626,7 @@ export class Life {
       }
     }
     if (this.lib.geo('folk:sack')) this.syncVillagers(board);
+    if (th.balloons && board.list.length >= 4) this.syncBalloons(board, th.balloons);
     if (th.period !== 'futuro' && !this.flocks.some((f) => f.ttl === undefined) && board.list.length >= 6) {
       // Bandos do tema (Theme.skyBirds, araras): menores, em pares.
       const sb = th.skyBirds ? (th.skyBirds.n ?? [2, 4]) : null;
@@ -911,6 +935,7 @@ export class Life {
     this.updateIdlers();
     this.updateScout(dt);
     this.updateBirds(dt);
+    this.updateBalloons(dt);
     this.updatePassages(dt);
     this.updateRopes(dt);
   }
@@ -1248,6 +1273,12 @@ export class Life {
     return f ? { x: f.cx + Math.cos(f.ang) * f.r, y: f.h, z: f.cz + Math.sin(f.ang) * f.r } : null;
   }
 
+  /** Onde anda o i-ésimo balão (`Theme.balloons`), para o gancho `__balao`. */
+  balloonPos(i: number) {
+    const b = this.balloons[i];
+    return b ? { x: b.x, y: b.h, z: b.z } : null;
+  }
+
   /** Esteiras para o shader da água: os barcos andando mais perto de (x, z). */
   wakes(x: number, z: number) {
     const near = this.wakeList;
@@ -1578,6 +1609,75 @@ export class Life {
     if (!this.passages.length) this.passageKeys.clear();
   }
 
+  private syncBalloons(board: Board, spec: NonNullable<Theme['balloons']>) {
+    let cx = 0, cz = 0;
+    for (const t of board.list) {
+      const w = hexToWorld(t.q, t.r);
+      cx += w.x;
+      cz += w.z;
+    }
+    cx /= board.list.length;
+    cz /= board.list.length;
+    let r = 0;
+    this.balloonTiles = [];
+    for (const t of board.list) {
+      const w = hexToWorld(t.q, t.r);
+      r = Math.max(r, Math.hypot(w.x - cx, w.z - cz));
+      this.balloonTiles.push([w.x, w.z]);
+    }
+    const W = this.balloonWind;
+    W.cx = cx;
+    W.cz = cz;
+    W.r = r + 1;
+    if (this.balloons.length) return;
+    // Primeira vez na partida: um vento só para todos (o de lá sopra de manhã cedo, fraco e constante).
+    const a = Math.random() * Math.PI * 2;
+    W.x = Math.cos(a);
+    W.z = Math.sin(a);
+    const [lo, hi] = spec.n ?? [3, 5];
+    const n = lo + Math.floor(Math.random() * (hi - lo + 1));
+    this.balloonVis = this.phase === 'noite' ? 0 : 1;
+    for (let k = 0; k < n; k++) {
+      // Já sobre o tabuleiro, cada um perto de uma peça: ninguém espera o primeiro chegar da borda.
+      const [tx, tz] = this.balloonTiles[Math.floor(Math.random() * this.balloonTiles.length)];
+      this.balloons.push({ x: tx + (Math.random() - 0.5) * 0.8, z: tz + (Math.random() - 0.5) * 0.8, h: 1.1 + Math.random() * 1.2, ph: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.12, size: 1.8 + Math.random() * 0.7, v: 0.8 + Math.random() * 0.4, color: new THREE.Color(spec.colors[k % spec.colors.length]) });
+    }
+  }
+
+  private updateBalloons(dt: number) {
+    if (!this.balloons.length) return;
+    const bp = this.pool('balloon');
+    if (!bp) return;
+    const want = this.phase === 'noite' ? 0 : 1;
+    this.balloonVis += (want - this.balloonVis) * Math.min(1, dt * 0.25);
+    const W = this.balloonWind;
+    const speed = 0.06;
+    let i = 0;
+    for (const b of this.balloons) {
+      b.x += W.x * speed * b.v * dt;
+      b.z += W.z * speed * b.v * dt;
+      b.ph += dt;
+      // Saiu pelo lado de baixo do vento: volta pelo de cima, na faixa de uma peça sorteada (passa sobre terra), em outra altura.
+      const along = (b.x - W.cx) * W.x + (b.z - W.cz) * W.z;
+      if (along > W.r && this.balloonTiles.length) {
+        const [tx, tz] = this.balloonTiles[Math.floor(Math.random() * this.balloonTiles.length)];
+        const back = (tx - W.cx) * W.x + (tz - W.cz) * W.z + W.r;
+        b.x = tx - W.x * back;
+        b.z = tz - W.z * back;
+        b.h = 1.1 + Math.random() * 1.2;
+      }
+      if (this.balloonVis < 0.02) continue;
+      // À noite descem e encolhem até sumir (pousam longe, fora da vista).
+      const vis = this.balloonVis;
+      const y = b.h * (0.55 + 0.45 * vis) + Math.sin(b.ph * 0.4) * 0.05;
+      q4.setFromAxisAngle(UP, b.ph * b.spin);
+      const s = b.size * vis;
+      m4.compose(v3.set(b.x, y, b.z), q4, s3.set(s, s, s));
+      bp.set(i++, m4, b.color);
+    }
+    bp.commit(i);
+  }
+
   private updateBirds(dt: number) {
     const bp = this.flocks.length ? this.pool('bird', false) : null;
     if (!bp) return;
@@ -1637,6 +1737,7 @@ export class Life {
       faunaKinds: Object.fromEntries([...new Set(this.animals.filter((a) => a.key.startsWith('fauna:')).map((a) => a.key.slice(6)))].map((k) => [k, this.animals.filter((a) => a.key === `fauna:${k}` && a.vis > 0.5).length])),
       spinners: this.spinners.length,
       birds: this.flocks.reduce((a, f) => a + f.n, 0),
+      balloons: this.balloons.length,
     };
   }
 

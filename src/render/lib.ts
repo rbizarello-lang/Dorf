@@ -18,6 +18,10 @@ import * as ach from './kits/achados';
 import * as cid from './kits/cidade';
 import { alpeCenterParts, bulboGeometry, campanileGeometry, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
 import { sculpt } from './kits/escultura';
+import * as prov from './kits/provenca';
+import * as ni from './kits/novainglaterra';
+import * as cap from './kits/capadocia';
+import { bandCrop } from './tulipFields';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
 import { MODELO_IDS, PRIMARIAS, modeloGeometry, type ModeloId } from './kits/modelos';
@@ -690,6 +694,12 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
       top = h + rh;
       break;
     }
+    case 'canal': {
+      const c = prov.canalRoof(TOOLS, w, h, d);
+      parts.push(...c.parts);
+      top = c.top;
+      break;
+    }
     case 'colonial': {
       const c = colonialRoof(TOOLS, w, h, d);
       parts.push(...c.parts);
@@ -1115,6 +1125,8 @@ export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
   mulberry: { rowGap: 0.066, step: 0.05, scale: [0.9, 1.1], rowColor: false },
   hydro: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false },
   icefield: { rowGap: 0.1, step: 0.09, scale: [0.85, 1.25], rowColor: false, sparse: 0.6 },
+  shock: { rowGap: 0.11, step: 0.1, scale: [0.9, 1.1], rowColor: false, sparse: 0.85 },
+  pumpkin: { rowGap: 0.07, step: 0.06, scale: [0.85, 1.2], rowColor: false, sparse: 0.85 },
 };
 
 function tuft(n: number, h: number, w: number, spread: number, earAt: number, droop = 0, seed = 1): THREE.BufferGeometry[] {
@@ -1223,6 +1235,10 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
       ]);
     case 'bulb':
       return kit(bulbParts());
+    case 'shock':
+      return ni.cornShockGeometry(PRIMS);
+    case 'pumpkin':
+      return ni.pumpkinGeometry(PRIMS);
     case 'flax':
       return kit([
         ...green(tuft(4, 0.075, 0.0035, 0.01, 0.85, 0.004, 35)),
@@ -1573,6 +1589,8 @@ function bridgeGeometry(style: BridgeStyle, [main, det]: [string, string]): THRE
     }
     case 'draw':
       return kit(drawbridgeParts(main, det));
+    case 'covered':
+      return ni.coveredBridgeGeometry(PRIMS, main, det);
     case 'wood': {
       // Arco alto de madeira: tabuleiro em lombada sobre vigas cruzadas, guarda-corpo pintado.
       // Alto o bastante para os barcos passarem por baixo.
@@ -2000,6 +2018,12 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
       ]);
     case 'tulipa-dourada':
       return kit(goldenTulipParts());
+    case 'abadia':
+      return prov.abadiaGeometry(PRIMS);
+    case 'acucar':
+      return ni.sugarShackGeometry(PRIMS);
+    case 'pombal':
+      return cap.pombalGeometry(PRIMS);
     case 'queijo':
       return ach.queijoGeometry(PRIMS);
     case 'menino-dique':
@@ -2393,6 +2417,12 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
       break;
     case 'landwasser':
       P.push(...landwasserParts(PRIMS, w.colors, win, stone));
+      break;
+    case 'roundbarn':
+      P.push(...ni.roundBarnParts(PRIMS, w.colors, win));
+      break;
+    case 'uchisar':
+      P.push(...cap.uchisarParts(PRIMS, w.colors, win));
       break;
     case 'rings': {
       for (let i = 0; i < 6; i++) {
@@ -3051,13 +3081,19 @@ export class Lib {
     if (theme.center === 'waag' || theme.center === 'alpe') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
     if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
-    if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill') set('sails', sailsGeometry(ld, '#f3ead8'));
-    set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
+    if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
+    set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'tower' ? kit(prov.towerMillParts(lw, lr, ld, theme.window, DOOR)) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
     if (theme.mill === 'windpump') set('rotor', rotorGeometry());
     gatesOf(theme).forEach((g, i) => set(`gate:${i}`, gateGeometry(g.style, g.colors)));
     if (theme.bridge) set('bridge', bridgeGeometry(theme.bridge.style, theme.bridge.colors));
+    // Campo em faixas: a tulipa (Holanda) usa o kit de sempre; a lavanda (Provença) vira a touceira comprida da fileira.
+    const band = bandCrop(theme);
+    if (band?.style === 'tulip') set('crop:tulip-shoot', kit(tulipParts(true)));
+    if (band?.style === 'lavender') {
+      set('crop:lavender', prov.lavenderRowGeometry(PRIMS));
+      set('crop:lavender-shoot', prov.lavenderRowGeometry(PRIMS, true));
+    }
     for (const c of theme.crops) if (!this.geos.has(`crop:${c.style}`)) set(`crop:${c.style}`, cropGeometry(c.style));
-    if (theme.tulipFields) set('crop:tulip-shoot', kit(tulipParts(true)));
     // Lago congelado: o pesqueiro (tenda, varal e buraco) que cada parcela de gelo pode ganhar.
     if (theme.crops.some((c) => c.style === 'icefield')) set('icecamp', inv.iceCampGeometry(PRIMS));
     const sp = specialsFor(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);
@@ -3082,6 +3118,14 @@ export class Lib {
         const crown = theme.relief.crown;
         set('peak', peakGeometry({ snow, foot, mist, crown }));
         this.farGeos.set('peak', peakGeometry({ snow, foot, mist, crown, far: true }));
+      } else if (theme.relief.style === 'chamine') {
+        // Chaminés de fada: o grupo de cones de tufo com chapéu, no mesmo `peak` (mesma pegada da serra).
+        set('peak', cap.fairyChimneyGeometry(PRIMS));
+        this.farGeos.set('peak', cap.fairyChimneyGeometry(PRIMS, { far: true }));
+        if (theme.relief.monastery) {
+          set('mosteiro', cap.rockMonasteryGeometry(PRIMS));
+          this.farGeos.set('mosteiro', cap.rockMonasteryGeometry(PRIMS, { far: true }));
+        }
       } else if (theme.relief.style === 'falesia') {
         // Falésia: mesas de arenito de topo chato, no mesmo `peak` (mesma pegada da serra).
         set('peak', mesaGeometry({ foot }));
@@ -3118,7 +3162,7 @@ export class Lib {
     // Peças de chão do prado (Theme.groundKits): `ground:<kit>`.
     for (const g of theme.groundKits ?? []) {
       if (this.geos.has(`ground:${g.kit}`)) continue;
-      set(`ground:${g.kit}`, isModelo(g.kit) ? modeloGeometry(modeloId(g.kit)) : termiteMoundGeometry(TOOLS));
+      set(`ground:${g.kit}`, isModelo(g.kit) ? modeloGeometry(modeloId(g.kit)) : g.kit === 'borie' ? prov.borieGeometry(PRIMS).scale(1.5, 1.5, 1.5) : termiteMoundGeometry(TOOLS));
       const far = isModelo(g.kit) ? modeloGeometry(modeloId(g.kit), undefined, true) : null;
       if (far) this.farGeos.set(`ground:${g.kit}`, far);
     }
@@ -3139,6 +3183,7 @@ export class Lib {
     set('coin', coinGeometry());
     set('bird', theme.skyBirds?.kit === 'arara' ? macawGeometry(TOOLS, theme.skyBirds.colors) : birdGeometry());
     set('bird:gold', birdGeometry('#f4c63a', 0.5));
+    if (theme.balloons) set('balloon', cap.hotAirBalloonGeometry(PRIMS));
     for (let e = 0; e < 4; e++) set(`center:${e}`, centerGeometry(e, theme));
     set('monument:log', monumentGeometry('log', theme.trunk));
     set('monument:statue', monumentGeometry('statue', theme.trunk));
@@ -3218,8 +3263,9 @@ export class Lib {
     if (key === 'crop:icefield' || key === 'icecamp') return this.mats.ice;
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;
-    if (key === 'peak') return this.mats.relief;
-    if (key === 'hill' || seg.SCULPTED.has(key) || this.softKeys.has(key)) return this.mats.reliefSoft;
+    // O mosteiro escavado da Capadócia (`relief.monastery`) toma o lugar das chaminés: a mesma rocha.
+    if (key === 'peak' || key === 'mosteiro') return this.mats.relief;
+    if (key === 'hill' || seg.SCULPTED.has(key) || prov.PROV_SCULPTED.has(key) || ni.NI_SCULPTED.has(key) || cap.CAP_SCULPTED.has(key) || this.softKeys.has(key)) return this.mats.reliefSoft;
     return this.mats.deco;
   }
 
