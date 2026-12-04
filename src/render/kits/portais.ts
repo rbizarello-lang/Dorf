@@ -72,7 +72,7 @@ export function arborGeometry(P: Prims, [main, top]: [string, string]): THREE.Bu
     for (let i = 0; i < 7; i++) {
       const x = s * (X + 0.016 + i * 0.016);
       parts.push({ geo: P.box(0.006, 0.05, 0.003, x, 0), color: main });
-      parts.push({ geo: P.cone(0.0042, 0.008, 4, x, 0.05).rotateY(Math.PI / 4), color: main });
+      parts.push({ geo: P.cone(0.0042, 0.008, 4).rotateY(Math.PI / 4).translate(x, 0.05, 0), color: main });
     }
     for (const h of [0.014, 0.038]) parts.push({ geo: P.box(0.12, 0.004, 0.003, s * (X + 0.064), h, -0.003), color: main });
   }
@@ -123,8 +123,9 @@ export function kervansarayGeometry(P: Prims, [main, top]: [string, string]): TH
   parts.push(...archFill(P, arch, -w, w, H, D, 12, main, top));
   parts.push({ geo: P.box(2 * W - 0.024, 0.014, 0.004, 0, H - 0.024, D / 2 + 0.002), color: top });
   parts.push({ geo: P.box(2 * W + 0.01, 0.01, D + 0.01, 0, H), color: main, grad: [1.08, 1.08, 0, 1] });
-  // O nicho: o fundo escuro do portal (porta de madeira) e as fiadas de muqarnas, pequenas pirâmides em degraus no alto.
-  parts.push({ geo: P.box(2 * w, y0 + 0.06, 0.01, 0, 0, -D / 2 + 0.006), color: shade });
+  // O nicho: as duas folhas da porta de madeira abertas contra os lados do vão (a estrada passa) e as fiadas de muqarnas,
+  // pequenas pirâmides em degraus no alto.
+  for (const s of [1, -1]) parts.push({ geo: P.box(0.006, y0 + 0.02, 0.05, s * (w - 0.005), 0, -0.004), color: shade });
   for (let row = 0; row < 3; row++) {
     const k = 5 - row, y = y0 + 0.035 + row * 0.014;
     for (let i = 0; i < k; i++) {
