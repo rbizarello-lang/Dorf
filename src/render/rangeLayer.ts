@@ -2,120 +2,21 @@
 // ser é conta pura (`core/ranges.ts`: grade da semente, lei do pé e lei da vista); aqui ficam o molde facetado, os lotes
 // instanciados (um por molde, +3 draw calls) e a animação de recuar quando o tabuleiro cresce. Só aparência.
 import * as THREE from 'three/webgpu';
-import { RANGE_FOOT_SIGHT, RANGE_SIGHT, rangeSites, type RangeSite, type RangeSpec } from '../core/ranges';
-import { mulberry32 } from '../core/rng';
+import { MASSIF_CELLS, MASSIF_CELLS_LIGHT, MASSIF_KINDS, massifMould } from '../core/massif';
+import { RANGE_FOOT_SIGHT, RANGE_SIGHT, rangeCrown, rangeSites, type RangeSite, type RangeSpec } from '../core/ranges';
 import { makeRangeMaterial } from './materials';
 
-/** Moldes diferentes de maciço (cada um é um lote). */
-const KINDS = 3;
-/** Divisões da grade do molde por lado: cheia (~170 triângulos) e leve (~60, Baixa e Média). */
-const CELLS = 11;
-const CELLS_LIGHT = 7;
 /** Segundos para o maciço chegar ao tamanho novo (a serra recua devagar, não pisca). */
 const EASE = 0.9;
 /** Folga entre a câmera e a encosta: o maciço em que a câmera entraria baixa até ficar este tanto abaixo dela. */
 const CAM_CLEAR = 1.4;
 
-interface Summit {
-  x: number;
-  z: number;
-  r: number;
-  h: number;
-  lobes: number;
-  phase: number;
-}
-
-/**
- * Molde de um maciço na medida 1 (pegada de raio 1, cume principal de altura 1): um campo de alturas facetado, união de um cume
- * principal e de dois ou três ombros ao longo de uma linha de cumeada, cada um com cristas e grotas (o raio do cone varia com o
- * ângulo em dente de serra). Um campo só, e não cones que se atravessam: os cumes ficam ligados por selas, como numa serra de
- * verdade. A cor do vértice é só o tom da faceta (o material põe mata, pasto, rocha e neve pela cota do mundo).
- */
+/** O molde de `core/massif.ts` como geometria (triângulos soltos, normal por face). */
 function massifGeometry(kind: number, cells: number): THREE.BufferGeometry {
-  const rng = mulberry32(0x5e22a1 + kind * 7919);
-  const axis = rng() * Math.PI;
-  const ax = Math.cos(axis), az = Math.sin(axis);
-  const summits: Summit[] = [{ x: (rng() - 0.5) * 0.1, z: (rng() - 0.5) * 0.1, r: 0.78, h: 1, lobes: 5 + (kind % 2), phase: rng() * 6.28 }];
-  const extra = 2 + (kind % 2);
-  for (let k = 0; k < extra; k++) {
-    // Ombros alternados dos dois lados do cume, cada vez mais longe e mais baixos, um pouco fora da linha.
-    const side = k % 2 ? -1 : 1;
-    const t = side * (0.3 + 0.12 * k + rng() * 0.1);
-    const off = (rng() - 0.5) * 0.26;
-    const x = ax * t - az * off, z = az * t + ax * off;
-    const r = Math.min(0.5 - 0.05 * k + rng() * 0.08, 0.95 - Math.hypot(x, z)) / 1.18;
-    summits.push({ x, z, r, h: 0.74 - 0.12 * k + rng() * 0.1, lobes: 4 + Math.floor(rng() * 3), phase: rng() * 6.28 });
-  }
-  const height = (x: number, z: number) => {
-    let best = 0;
-    for (const s of summits) {
-      const dx = x - s.x, dz = z - s.z;
-      const turn = (Math.atan2(dz, dx) * s.lobes) / (Math.PI * 2) + s.phase;
-      // Dente de serra: 1 na crista, 0 na grota.
-      const ridge = Math.abs(2 * (turn - Math.floor(turn)) - 1);
-      const t = Math.hypot(dx, dz) / (s.r * (0.82 + 0.36 * ridge));
-      // Encosta côncava (mais em pé perto do cume, deitada no pé) e a crista um pouco mais alta que a grota.
-      if (t < 1) best = Math.max(best, s.h * Math.pow(1 - t, 1.28) * (0.9 + 0.1 * ridge));
-    }
-    return best;
-  };
-  // Grade triangular (linhas alternadas deslocadas meio passo), com cada nó sorteado em até 28% do passo.
-  const step = 2 / cells, rows = Math.ceil(2 / (step * 0.866)) + 1, cols = cells + 2;
-  const node: [number, number, number][] = [];
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) {
-      const x = -1 - step * 0.5 + (i + (j & 1) * 0.5 + (rng() - 0.5) * 0.56) * step;
-      const z = -1 + (j + (rng() - 0.5) * 0.56) * step * 0.866;
-      node.push([x, 0, z]);
-    }
-  }
-  // O nó mais perto de cada cume vai para o cume: a ponta existe na malha.
-  for (const s of summits) {
-    let near = 0, nd = Infinity;
-    node.forEach((n, k) => {
-      const d = Math.hypot(n[0] - s.x, n[2] - s.z);
-      if (d < nd) {
-        nd = d;
-        near = k;
-      }
-    });
-    node[near][0] = s.x;
-    node[near][2] = s.z;
-  }
-  for (const n of node) {
-    const h = height(n[0], n[2]);
-    // Fora do maciço o nó afunda um pouco: a encosta entra no chão do vale em vez de acabar numa quina no ar.
-    n[1] = h > 0 ? h : -0.035;
-  }
-  const pos: number[] = [], col: number[] = [];
-  const tri = (a: number, b: number, c: number) => {
-    const A = node[a], B = node[b], C = node[c];
-    if (Math.max(A[1], B[1], C[1]) <= 0) return;
-    const ux = B[0] - A[0], uz = B[2] - A[2];
-    const vx = C[0] - A[0], vz = C[2] - A[2];
-    // Face para cima: o y da normal (u × v) positivo.
-    const order = uz * vx - ux * vz >= 0 ? [A, B, C] : [A, C, B];
-    const tone = 0.86 + rng() * 0.26;
-    for (const p of order) {
-      pos.push(p[0], p[1], p[2]);
-      col.push(tone, tone * (0.98 + rng() * 0.04), tone);
-    }
-  };
-  for (let j = 0; j + 1 < rows; j++) {
-    for (let i = 0; i + 1 < cols; i++) {
-      const a = j * cols + i, b = a + 1, c = a + cols, d = c + 1;
-      if (j & 1) {
-        tri(a, b, d);
-        tri(a, d, c);
-      } else {
-        tri(a, b, c);
-        tri(b, d, c);
-      }
-    }
-  }
+  const { pos, col } = massifMould(kind, cells);
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
   return g;
 }
@@ -124,9 +25,11 @@ interface Item {
   site: RangeSite;
   /** Distância do centro do maciço ao centro da peça mais próxima. */
   d: number;
-  /** Tamanho (0 a 1) que as leis do tabuleiro permitem e o desenhado agora (que ainda passa pelo limite da câmera). */
+  /** Tamanho (0 a 1) que as leis do tabuleiro permitem e o que já cresceu ou recuou até agora (anda pelo `dt` do mundo). */
   rule: number;
-  now: number;
+  grow: number;
+  /** Quanto a câmera deixa do maciço (0 a 1, anda pelo tempo real); -1 = ainda não medido, entra já no valor certo. */
+  look: number;
   /** Marca de varredura do `sync`: quem não reaparece na lista encolhe até sumir. */
   seen: boolean;
 }
@@ -147,6 +50,8 @@ export class RangeLayer {
   private geos: THREE.BufferGeometry[] = [];
   private items = new Map<string, Item>();
   private spec: RangeSpec | null = null;
+  /** De que mundo são os `items`: a semente e as medidas do tema. Mudou, a lista recomeça do zero (a grade é outra). */
+  private world = '';
   private light = false;
   private baseY = 0;
   private cap = 0;
@@ -189,7 +94,7 @@ export class RangeLayer {
   }
 
   private ensure(n: number) {
-    if (!this.geos.length) for (let k = 0; k < KINDS; k++) this.geos.push(massifGeometry(k, this.light ? CELLS_LIGHT : CELLS));
+    if (!this.geos.length) for (let k = 0; k < MASSIF_KINDS; k++) this.geos.push(massifGeometry(k, this.light ? MASSIF_CELLS_LIGHT : MASSIF_CELLS));
     if (n <= this.cap && this.meshes.length) return;
     for (const m of this.meshes) {
       this.group.remove(m);
@@ -216,21 +121,31 @@ export class RangeLayer {
   sync(seed: number, tiles: Iterable<{ q: number; r: number }>, baseY: number, instant: boolean) {
     if (!this.spec) return;
     this.baseY = baseY;
+    // Outra semente ou outras medidas: a casa (i, j) da grade guarda outro maciço. Nada do que estava desenhado serve.
+    const world = [seed, this.spec.height, this.spec.density, this.spec.spread].join(' ');
+    if (world !== this.world) {
+      this.world = world;
+      this.items.clear();
+    }
     for (const it of this.items.values()) it.seen = false;
     const list = rangeSites(seed, tiles, this.spec);
     for (const { site, d, scale } of list) {
       const key = site.i + ',' + site.j;
       const it = this.items.get(key);
       if (it) {
+        it.site = site;
         it.rule = scale;
         it.d = d;
         it.seen = true;
-        if (instant) it.now = scale;
-      } else this.items.set(key, { site, d, rule: scale, now: instant ? scale : 0, seen: true });
+        if (instant) {
+          it.grow = scale;
+          it.look = -1;
+        }
+      } else this.items.set(key, { site, d, rule: scale, grow: instant ? scale : 0, look: -1, seen: true });
     }
     for (const [key, it] of this.items) {
       if (it.seen) continue;
-      // Saiu da lista (o tabuleiro chegou perto demais ou a partida mudou): encolhe até sumir.
+      // Saiu da lista (o tabuleiro chegou perto demais): encolhe até sumir.
       it.rule = 0;
       if (instant) this.items.delete(key);
     }
@@ -252,7 +167,7 @@ export class RangeLayer {
     const cx = view.x - site.x, cz = view.z - site.z;
     const dc = Math.hypot(cx, cz), r = site.r * it.rule;
     if (dc < r) k = Math.min(k, Math.max(0, view.y - this.baseY - CAM_CLEAR) / (1 - dc / r) / h);
-    // Do lado de cá do alvo: o raio da câmera até a borda protegida do tabuleiro passa por cima do cume?
+    // Do lado de cá do alvo: o raio da câmera até a borda protegida do tabuleiro passa por cima do maciço (cume e ombros)?
     const tx = view.tx - site.x, tz = view.tz - site.z;
     const side = (cx * tx + cz * tz) / Math.max(1e-6, dc * Math.hypot(tx, tz));
     if (side < 0.2) {
@@ -260,25 +175,38 @@ export class RangeLayer {
       const slope = Math.max(0, view.y - this.baseY) / Math.max(1, dc + reach);
       if (slope < RANGE_SIGHT) {
         const w = Math.min(1, (0.2 - side) / 0.5);
-        k = Math.min(k, 1 - w * (1 - (slope * reach) / h));
+        k = Math.min(k, 1 - w * (1 - (slope * reach) / (rangeCrown(site, slope) * it.rule)));
       }
     }
     return Math.max(0, Math.min(1, k));
   }
 
-  /** Anda os tamanhos (pelo `dt` do mundo) e regrava as matrizes quando algo mudou. */
-  update(dt: number, view: RangeView | null) {
+  /**
+   * Anda os tamanhos e regrava as matrizes quando algo mudou. A serra que recua é animação do mundo e anda pelo `dt` dele (no
+   * vídeo, 1/60 por quadro; na foto, parada); o limite da câmera segue o tempo real (`realDt`), como a câmera, para responder a
+   * quem inclina a vista com o mundo parado.
+   */
+  update(dt: number, realDt: number, view: RangeView | null) {
     if (!this.spec || !this.meshes.length) return;
-    const step = dt > 0 ? Math.min(1, dt / EASE) : 0;
+    const kg = dt > 0 ? Math.min(1, (dt / EASE) * 3) : 0;
+    const kl = realDt > 0 ? Math.min(1, (realDt / EASE) * 3) : 0;
     let moved = this.dirty;
     for (const [key, it] of this.items) {
-      const goal = it.rule * (view ? this.viewLimit(it, view) : 1);
-      if (Math.abs(goal - it.now) > 1e-4) {
-        it.now = step > 0 ? it.now + (goal - it.now) * Math.min(1, step * 3) : it.now;
-        if (Math.abs(goal - it.now) < 2e-3) it.now = goal;
+      const lim = view ? this.viewLimit(it, view) : 1;
+      if (it.look < 0) {
+        it.look = lim;
+        moved = true;
+      } else if (kl > 0 && Math.abs(lim - it.look) > 1e-4) {
+        it.look += (lim - it.look) * kl;
+        if (Math.abs(lim - it.look) < 2e-3) it.look = lim;
         moved = true;
       }
-      if (it.rule === 0 && it.now < 0.02) {
+      if (kg > 0 && Math.abs(it.rule - it.grow) > 1e-4) {
+        it.grow += (it.rule - it.grow) * kg;
+        if (Math.abs(it.rule - it.grow) < 2e-3) it.grow = it.rule;
+        moved = true;
+      }
+      if (it.rule === 0 && it.grow < 0.02) {
         this.items.delete(key);
         moved = true;
       }
@@ -287,14 +215,14 @@ export class RangeLayer {
     this.dirty = false;
     const n = new Array<number>(this.meshes.length).fill(0);
     for (const it of this.items.values()) {
-      if (it.now <= 0) continue;
+      const now = it.grow * it.look;
+      if (now <= 0) continue;
       const { site } = it;
-      const mesh = this.meshes[site.kind % this.meshes.length];
       const k = site.kind % this.meshes.length;
       this.q.setFromAxisAngle(this.up, site.ry);
       this.v.set(site.x, this.baseY, site.z);
-      this.s.set(site.r * it.now, site.h * it.now, site.r * it.now);
-      mesh.setMatrixAt(n[k]++, this.m4.compose(this.v, this.q, this.s));
+      this.s.set(site.r * now, site.h * now, site.r * now);
+      this.meshes[k].setMatrixAt(n[k]++, this.m4.compose(this.v, this.q, this.s));
     }
     this.meshes.forEach((m, k) => {
       m.count = n[k];
@@ -302,14 +230,26 @@ export class RangeLayer {
     });
   }
 
+  /** Os maciços como estão desenhados (centro, giro, raio do pé e altura do cume): para os testes compararem duas camadas. */
+  drawn(): { key: string; x: number; z: number; ry: number; kind: number; r: number; h: number }[] {
+    const out = [];
+    for (const [key, it] of this.items) {
+      const now = it.grow * Math.max(0, it.look);
+      if (now > 0) out.push({ key, x: it.site.x, z: it.site.z, ry: it.site.ry, kind: it.site.kind, r: it.site.r * now, h: it.site.h * now });
+    }
+    return out;
+  }
+
   /** Para as estatísticas e os testes de cena: maciços à vista, triângulos e o maior cume desenhado. */
   stats() {
     let shown = 0, tris = 0, top = 0;
     for (const it of this.items.values()) {
-      if (it.now <= 0) continue;
+      // Antes do primeiro quadro (`look` ainda sem medir) vale o tamanho de regra.
+      const now = it.grow * (it.look < 0 ? 1 : it.look);
+      if (now <= 0) continue;
       shown++;
-      tris += (this.geos[it.site.kind % KINDS]?.getAttribute('position').count ?? 0) / 3;
-      top = Math.max(top, it.site.h * it.now);
+      tris += (this.geos[it.site.kind % MASSIF_KINDS]?.getAttribute('position').count ?? 0) / 3;
+      top = Math.max(top, it.site.h * now);
     }
     return { on: this.on, shown, tris, top: Math.round(top * 100) / 100, draws: this.meshes.filter((m) => m.count > 0).length };
   }

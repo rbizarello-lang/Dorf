@@ -4834,10 +4834,11 @@ export class World {
       this.rig.target.y = this.focusY;
     }
     this.rig.apply(this.camera);
-    // A cordilheira segue o tempo real, como a câmera: o maciço do lado de cá baixa quando quem joga inclina a vista, mesmo no modo foto.
+    // A serra recua pelo `dt` do mundo (invariante 13); o limite da câmera segue o tempo real, como a câmera: o maciço do lado de cá
+    // baixa quando quem joga inclina a vista, mesmo no modo foto.
     if (this.range.on) {
       const c = this.camera.position;
-      this.range.update(realDt, { x: c.x, y: c.y, z: c.z, tx: this.rig.target.x, tz: this.rig.target.z });
+      this.range.update(dt, realDt, { x: c.x, y: c.y, z: c.z, tx: this.rig.target.x, tz: this.rig.target.z });
     }
 
     // Distâncias de verdade até a câmera (rig.eye), não o enquadramento (rig.dist).

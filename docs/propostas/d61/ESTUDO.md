@@ -70,10 +70,20 @@ Para os três temas novos, que estão no PR #176 e são de outra thread, fica a 
 ## 4. O que cada peça de código faz
 
 - `src/core/ranges.ts` (puro): a grade dos maciços (função só da semente e do tema) e as duas leis. Recalcula tudo do conjunto de peças, nunca da ordem das jogadas.
-- `src/render/rangeLayer.ts`: o molde do maciço (um campo de alturas facetado com cume, ombros, cristas e grotas; 3 moldes), 3 lotes instanciados e o tamanho que anda aos poucos.
+- `src/core/massif.ts` (puro): o molde do maciço (um campo de alturas facetado com cume, ombros, cristas e grotas; 3 moldes) e o perfil dele que as leis leem (alcance do pé e coroa).
+- `src/render/rangeLayer.ts`: o molde como geometria, 3 lotes instanciados e o tamanho que anda aos poucos (o recuo pelo tempo do mundo; o limite da câmera pelo tempo real).
 - `makeRangeMaterial` em `src/render/materials.ts`: os andares pela cota do mundo, o pé no entorno do tema, a neve do inverno e a sombra das nuvens.
 - `Theme.relief.range` e `Theme.relief.crest` em `src/themes/types.ts`: o tema só preenche dados (invariante 8).
-- `tests/ranges.ts`: as duas leis conferidas por força bruta contra todas as casas do tabuleiro e da fronteira, em 90 tabuleiros; a ordem das peças não muda a serra; uma peça a mais nunca faz um maciço crescer.
+- `tests/ranges.ts`: as duas leis conferidas por força bruta, com os vértices de verdade de cada maciço, contra todas as casas do tabuleiro e da fronteira, em 90 tabuleiros; a ordem das peças não muda a serra; uma peça a mais nunca faz um maciço crescer.
+- `tests/range-layer.ts`: a camada desenha sempre a serra da semente e do tema de agora (também depois de outra partida ou de outro tema), recua pelo tempo do mundo e baixa com a câmera rasante.
+
+### Revisão independente (04/12)
+
+Um agente revisor leu o PR #179 antes do merge e o reprovou por um defeito real: ao começar outra partida ou trocar de tema, a camada guardava em cada casa da grade o maciço antigo (lugar, tamanho e molde) e lhe dava a escala calculada para o novo, o que podia pôr um pé dentro de uma casa ou um cume na frente da fronteira. Corrigido (a lista recomeça quando a semente ou as medidas do tema mudam) e coberto pelo teste novo. Na mesma passagem:
+
+- **A lei da vista deixou de supor um cone.** Os ombros do molde ficam acima da reta do cume ao pé. Medido com os vértices de verdade: nos 90 tabuleiros do teste a lei antiga não chegou a ser furada (o ponto mais alto visto de uma casa ficava a 0,592 de tangente, contra o limite de 0,627 do jogo), mas a conta não o garantia para os maciços largos (Egito e Brasil poderiam chegar a 0,66). A lei nova usa a coroa do molde e fica em 0,574, abaixo dos 0,58 que ela promete.
+- **O recuo da serra anda pelo tempo do mundo** (invariante 13: no vídeo, 1/60 por quadro; na foto, parado). Só o limite da câmera segue o tempo real.
+- **Sem piscar na troca:** depois de uma troca instantânea o limite da câmera já vale no primeiro quadro.
 
 O que não mudou: a serra de dentro das peças (`relief.ts`, que a Capadócia também usa) e o campo de alturas dos outros temas.
 

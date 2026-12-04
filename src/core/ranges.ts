@@ -3,12 +3,15 @@
 // CONJUNTO de peças assentadas (a que distância está a peça mais próxima), nunca da ordem das jogadas.
 //
 // Duas leis seguram o tamanho de cada maciço, pela distância `d` do centro dele ao centro da peça mais próxima:
-//   1. pé: a base (raio r × escala) nunca entra no anel das casas vazias da fronteira (`RANGE_FOOT`);
-//   2. vista: o cume (altura h × escala) nunca passa de `RANGE_SIGHT` × (d - RANGE_FOOT_SIGHT), a linha de quem olha de uma casa da
-//      fronteira para fora na inclinação mais baixa da curva do zoom (32°, tan = 0,62). Um cone que cumpre isso no cume cumpre em
-//      toda a encosta: nenhuma peça nem casa vazia fica escondida atrás de um maciço nas inclinações do jogo.
+//   1. pé: a base (raio r × escala, vezes o alcance real do molde) nunca entra no anel das casas vazias da fronteira (`RANGE_FOOT`);
+//   2. vista: nenhum ponto do maciço passa da linha de quem olha de uma casa da fronteira para fora na inclinação mais baixa da
+//      curva do zoom (32°, tan = 0,62): um ponto a `ρ` do eixo e de altura `y` (em medidas do molde) cumpre
+//      y × h × escala ≤ `RANGE_SIGHT` × (d - RANGE_FOOT_SIGHT - ρ × r × escala). O maciço não é um cone: os ombros ficam acima da
+//      reta do cume ao pé, então a conta usa a coroa do molde de verdade (`massifProfile`), no pior giro. Nenhuma peça nem casa
+//      vazia fica escondida atrás de um maciço nas inclinações do jogo.
 // O tabuleiro cresce e a serra recua: o maciço perto da peça nova encolhe até sumir (o vale se abre).
 import { hexToWorld } from './hex';
+import { MASSIF_KINDS, massifProfile } from './massif';
 
 /** Passo da grade dos maciços, em unidades do mundo (o passo entre casas é ~1,73). */
 const RANGE_GRID = 4.6;
@@ -40,7 +43,7 @@ export interface RangeSite {
   r: number;
   h: number;
   ry: number;
-  /** Molde (0 a 2) e tom (0 a 1) do maciço. */
+  /** Molde (0 a `MASSIF_KINDS` - 1) e tom (0 a 1) do maciço. */
   kind: number;
   tone: number;
 }
@@ -63,12 +66,23 @@ function rangeSite(seed: number, i: number, j: number, spec: RangeSpec): RangeSi
   const big = hash(s, i, j, 3);
   const h = spec.height * (0.5 + 0.5 * big * big + 0.12 * hash(s, i, j, 4));
   const r = h * spec.spread * (0.85 + 0.3 * hash(s, i, j, 5));
-  return { i, j, x, z, r, h, ry: hash(s, i, j, 6) * Math.PI * 2, kind: Math.floor(hash(s, i, j, 7) * 3) % 3, tone: hash(s, i, j, 8) };
+  return { i, j, x, z, r, h, ry: hash(s, i, j, 6) * Math.PI * 2, kind: Math.floor(hash(s, i, j, 7) * MASSIF_KINDS) % MASSIF_KINDS, tone: hash(s, i, j, 8) };
+}
+
+/**
+ * O termo da lei da vista para um raio de inclinação `slope` (tangente): o maior `y × h + slope × ρ × r` da coroa do molde. Um
+ * maciço de escala k fica abaixo do raio que parte de um ponto a `D` do eixo quando k × rangeCrown ≤ slope × D.
+ */
+export function rangeCrown(site: { r: number; h: number; kind: number }, slope: number): number {
+  let top = 0;
+  for (const [rho, y] of massifProfile(site.kind).crown) top = Math.max(top, y * site.h + slope * rho * site.r);
+  return top;
 }
 
 /** Escala (0 a 1) do maciço cuja peça mais próxima está a `d` do centro dele: as duas leis acima, com a entrada suave. */
-function rangeScale(site: { r: number; h: number }, d: number): number {
-  const k = Math.min(1, (d - RANGE_FOOT) / site.r, (RANGE_SIGHT * (d - RANGE_FOOT_SIGHT)) / site.h);
+function rangeScale(site: { r: number; h: number; kind: number }, d: number): number {
+  const reach = Math.max(1, massifProfile(site.kind).reach);
+  const k = Math.min(1, (d - RANGE_FOOT) / (site.r * reach), (RANGE_SIGHT * (d - RANGE_FOOT_SIGHT)) / rangeCrown(site, RANGE_SIGHT));
   return k < RANGE_MIN ? 0 : k;
 }
 

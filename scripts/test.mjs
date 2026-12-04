@@ -22,6 +22,7 @@ const ALL = [
   ['entrepostos'],
   ['relief'],
   ['ranges'],
+  ['range-layer'],
   ['village-terraces'],
   ['inner-bays'],
   ['village-access'],
