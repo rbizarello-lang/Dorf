@@ -362,6 +362,62 @@ export const indirectShare = (m: THREE.Material | null | undefined): N =>
 /** Recebe a sombra do sol e multiplica pelas nuvens (o tipo do three declara a função sem parâmetro). */
 const shadowWithClouds = Fn(([shadow]: [N]) => shadow.mul(cloudLight(positionWorld.xz))) as unknown as () => THREE.Node;
 
+/** Cordilheira do entorno (`Theme.relief.range`, `rangeLayer.ts`): cores e cotas dos andares da montanha; o World as põe ao trocar de tema. */
+export const RANGE = {
+  forest: uniform(new THREE.Color('#3f5a3c')),
+  meadow: uniform(new THREE.Color('#84a35d')),
+  stone: uniform(new THREE.Color('#7c858a')),
+  /** Cotas acima do pé dos maciços: fim da mata, fim do pasto e começo da neve. */
+  lines: uniform(new THREE.Vector3(1.2, 2, 2.8)),
+  /** Altura do chão do entorno (o pé dos maciços). */
+  base: uniform(0),
+  /** Cor do chão em que o pé se funde e quanto dela é própria (não iluminada), como no entorno: o pergaminho guarda a cor à noite. */
+  foot: uniform(new THREE.Color('#bfcdd3')),
+  footEmit: uniform(0.6),
+  /** 1 = o pé some num véu da cor do entorno (névoa do pergaminho, areia); 0 = entra direto no chão (o mar). */
+  veil: uniform(1),
+};
+
+/**
+ * Material dos maciços da cordilheira: os andares saem da COTA DO MUNDO (mata no pé, pasto, rocha e neve), não do molde, então o
+ * maciço que encolhe perto do tabuleiro vira um morro de mata e o gigante do fundo fica com a neve: a linha da neve é a mesma em
+ * toda a serra. Faces íngremes mostram a rocha em qualquer cota. Facetado como a serra das peças; recebe a sombra das nuvens.
+ */
+export function makeRangeMaterial() {
+  const m = new LitMaterial({ roughness: 0.95, metalness: 0, flatShading: true });
+  const p = positionWorld;
+  const y = p.y.sub(RANGE.base);
+  const line: N = RANGE.lines, forest: N3 = RANGE.forest, meadow: N3 = RANGE.meadow, stone: N3 = RANGE.stone;
+  // As linhas ondulam com um ruído largo do mundo (a mata sobe pelos vales, a neve desce pelas grotas).
+  const wob = texture(noiseTex, p.xz.mul(0.09)).r.sub(0.5).mul(1.1).add(texture(noiseTex, p.xz.mul(0.41)).g.sub(0.5).mul(0.4));
+  const up = normalWorld.y;
+  const face: N3 = vertexColor().rgb;
+  // Rocha: estratos largos (a serra é dezenas de vezes maior que a da peça) e a faceta mais clara ou mais escura.
+  const strata = texture(noiseTex, vec2(p.x.add(p.z).mul(0.21), y.mul(1.3))).g.mul(0.3).add(0.85);
+  let col: N3 = stone.mul(strata).mul(face);
+  const grass = float(1).sub(smoothstep(line.y.sub(0.3), line.y.add(0.3), y.add(wob.mul(0.8)))).mul(smoothstep(0.42, 0.66, up));
+  col = mix(col, meadow.mul(face.mul(0.5).add(0.5)), grass);
+  // Copas: manchas miúdas claras e escuras (a mata lê como mata, não como grama), e a faceta pesa menos que na rocha.
+  const canopy = smoothstep(0.25, 0.75, texture(noiseTex, p.xz.mul(3.1)).b).mul(0.42).add(0.72);
+  const wood = float(1).sub(smoothstep(line.x.sub(0.22), line.x.add(0.22), y.add(wob.mul(0.6)))).mul(smoothstep(0.3, 0.55, up));
+  col = mix(col, forest.mul(canopy).mul(face.mul(0.4).add(0.6)), wood);
+  // Neve: nas faces deitadas a partir da linha; bem acima dela, em quase tudo (o gelo eterno dos gigantes).
+  const snowY = y.add(wob.mul(0.9)).sub(line.z);
+  const snow = max(smoothstep(-0.25, 0.25, snowY).mul(smoothstep(0.22, 0.5, up)), smoothstep(0.9, 1.9, snowY).mul(0.88));
+  col = mix(col, SNOW.mul(face.mul(0.25).add(0.75)), snow);
+  // O pé se funde no chão do entorno, sem linha de corte: some numa barra de altura irregular na cor do entorno (com a mesma parte
+  // própria e a mesma parte iluminada dele) e um véu mais fino sobe um pouco pela mata. No mar (`veil` 0) a rocha entra na água.
+  const foot: N3 = RANGE.foot;
+  const veil = float(1).sub(smoothstep(0.05, 0.5, y.add(wob.mul(0.35)))).max(float(1).sub(smoothstep(0.2, 1.5, y)).mul(0.3)).mul(RANGE.veil);
+  const lit = mix(snowOn(col, 0.85), foot.mul(float(1).sub(RANGE.footEmit)), veil);
+  m.colorNode = mix(lit, vec3(0.9), U.silhouette);
+  // A neve devolve a luz do céu mesmo na face em sombra (de dia): sem isso o cume em contraluz sai cinza-azulado e não lê como neve.
+  const glare = SNOW.mul(snow).mul(float(1).sub(veil)).mul(float(1).sub(U.night)).mul(0.22);
+  m.emissiveNode = foot.mul(RANGE.footEmit).mul(veil).add(glare).mul(float(1).sub(U.silhouette));
+  m.receivedShadowNode = shadowWithClouds;
+  return m;
+}
+
 export function makeHarborMaterial() {
   const material = new LitMaterial({ vertexColors: true, roughness: 0.88 });
   material.receivedShadowNode = shadowWithClouds;
