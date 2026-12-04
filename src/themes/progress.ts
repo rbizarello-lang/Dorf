@@ -9,7 +9,7 @@ import type { BodyStyle, HouseKind, RoofStyle, Theme, TrimStyle } from './types'
 /** Telhados trabalhados que, na primeira era, ainda são de palha. Os outros já são do lugar. */
 const EARLY_THATCH = new Set<RoofStyle>(['gable', 'hip', 'stepgable', 'bell', 'neck', 'spout', 'colonial']);
 /** Telhados que cabem num sobrado (palha, grama, cone e cúpula não). */
-const TALL_ROOFS = new Set<RoofStyle>(['gable', 'hip', 'flat', 'stepgable', 'bell', 'neck', 'spout', 'pagoda', 'steep', 'cross', 'colonial', 'chalet', 'lajes', 'canal']);
+const TALL_ROOFS = new Set<RoofStyle>(['gable', 'hip', 'flat', 'stepgable', 'bell', 'neck', 'spout', 'pagoda', 'steep', 'cross', 'colonial', 'chalet', 'lajes', 'canal', 'terraco']);
 /** Parede de taipa: o tom multiplica a cor sorteada da parede. */
 const ADOBE = '#e6d6b6';
 
@@ -19,7 +19,7 @@ const ADOBE = '#e6d6b6';
  * Antes, todo tema sem `caiado` virava a mesma torre de enxaimel. A casa baixa de tijolo sobe para a casa larga de dois
  * andares com o beiral para a rua: a estreita e alta já é a casa de canal do tema, e na fileira a larga não abre fresta.
  */
-const RISE: Record<TrimStyle, BodyStyle> = { enxaimel: 'tall', koshi: 'tall', tijolo: 'sobrado', caiado: 'sobrado', faixa: 'sobrado', tabuado: 'sobrado', chale: 'sobrado', esgrafito: 'sobrado', pedra: 'sobrado' };
+const RISE: Record<TrimStyle, BodyStyle> = { enxaimel: 'tall', koshi: 'tall', tijolo: 'sobrado', caiado: 'sobrado', faixa: 'sobrado', tabuado: 'sobrado', chale: 'sobrado', esgrafito: 'sobrado', pedra: 'sobrado', batente: 'sobrado' };
 
 /** O acabamento do tema: o da primeira casa que tem `trim` (o tema sem nenhum fica no enxaimel). */
 const themeTrim = (theme: Theme): TrimStyle => theme.houses.find((k) => k.trim)?.trimStyle ?? 'enxaimel';
