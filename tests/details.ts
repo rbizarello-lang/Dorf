@@ -207,7 +207,7 @@ for (const theme of THEMES) {
 ok(totals.length === THEMES.length, `todos os temas com detalhes (${totals.length} de ${THEMES.length})`);
 
 // Cada kit de enfeite monta com os atributos do contrato (cor, tinta, brilho) e poucos triângulos.
-const KITS: Record<PropKit, true> = { varal: true, banca: true, barris: true, lenha: true, canteiro: true, anforas: true, toro: true, secador: true, rede: true, feno: true, bebedouro: true, vasos: true, cestos: true, sacos: true, feixes: true, tina: true, marco: true, cerca: true, bandeirolas: true, divisa: true };
+const KITS: Record<PropKit, true> = { varal: true, banca: true, barris: true, lenha: true, canteiro: true, anforas: true, toro: true, secador: true, rede: true, feno: true, bebedouro: true, vasos: true, cestos: true, sacos: true, feixes: true, tina: true, marco: true, cerca: true, bandeirolas: true, divisa: true, muro: true, tapetes: true, damascos: true, lavanda: true, sidra: true };
 for (const g of [...(Object.keys(KITS) as PropKit[]).map((k) => [k, propGeometry(k, '#6a4a32')] as const), ['espantalho', scarecrowGeometry('#6a4a32')] as const, ['galinha', henGeometry()] as const, ['cão', dogGeometry()] as const]) {
   const [name, geo] = g;
   const tris = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
@@ -215,7 +215,9 @@ for (const g of [...(Object.keys(KITS) as PropKit[]).map((k) => [k, propGeometry
   ok(tris > 10 && tris <= 260, `${name}: ${tris} triângulos (até 260)`);
   geo.computeBoundingBox();
   const b = geo.boundingBox!;
-  ok(b.min.y > -0.002 && b.max.y < 0.15 && b.max.x - b.min.x < 0.2 && b.max.z - b.min.z < 0.12, `${name}: pé no chão e tamanho de quintal (${(b.max.x - b.min.x).toFixed(3)} × ${b.max.y.toFixed(3)} × ${(b.max.z - b.min.z).toFixed(3)})`);
+  // O lance de muro é comprido por natureza (vai de canto a canto da divisa): ganha um pouco mais de largura.
+  const wide = name === 'muro' ? 0.24 : 0.2;
+  ok(b.min.y > -0.002 && b.max.y < 0.15 && b.max.x - b.min.x < wide && b.max.z - b.min.z < 0.12, `${name}: pé no chão e tamanho de quintal (${(b.max.x - b.min.x).toFixed(3)} × ${b.max.y.toFixed(3)} × ${(b.max.z - b.min.z).toFixed(3)})`);
 }
 
 if (fails) {

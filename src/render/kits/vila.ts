@@ -273,7 +273,7 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
         parts.push({ geo: box(0.022, 0.002, 0.022, tx, 0.013, 0), color: '#c9a45c' });
         for (let i = 0; i < 9; i++) {
           const fx = tx + ((i % 3) - 1) * 0.0062 + ((i * 7 + k) % 3) * 0.0006, fz = (Math.floor(i / 3) - 1) * 0.0062;
-          parts.push({ geo: new THREE.IcosahedronGeometry(0.0026, 0).scale(1, 0.7, 1).translate(fx, 0.0165, fz), color: '#ffffff', tint: 1 });
+          parts.push({ geo: new THREE.OctahedronGeometry(0.0026, 0).scale(1, 0.7, 1).translate(fx, 0.0165, fz), color: '#ffffff', tint: 1 });
         }
       }
       break;
@@ -281,18 +281,18 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
     case 'lavanda': {
       // Secador de lavanda: dois esteios, a vara e cinco ramos pendurados de cabeça para baixo, os talos atados e a flor na
       // cor da instância.
-      parts.push({ geo: cyl(0.0018, 0.0022, 0.036, 5, -0.026, 0, 0), color: wood }, { geo: cyl(0.0018, 0.0022, 0.036, 5, 0.026, 0, 0), color: wood });
-      parts.push({ geo: cyl(0.0015, 0.0015, 0.056, 5).rotateZ(Math.PI / 2).translate(0.028, 0.035, 0), color: wood });
+      parts.push({ geo: cyl(0.0018, 0.0022, 0.036, 4, -0.026, 0, 0), color: wood }, { geo: cyl(0.0018, 0.0022, 0.036, 4, 0.026, 0, 0), color: wood });
+      parts.push({ geo: cyl(0.0015, 0.0015, 0.056, 4).rotateZ(Math.PI / 2).translate(0.028, 0.035, 0), color: wood });
       for (let i = 0; i < 5; i++) {
         const x = -0.018 + i * 0.009, drop = 0.004 + (i % 2) * 0.002;
         // O talo sobe até a vara: o ramo fica preso nela, não solto no ar.
-        parts.push({ geo: cyl(0.0024, 0.0016, 0.008 + drop, 5).translate(x, 0.035 - drop - 0.008, 0), color: '#7d8c6c' });
+        parts.push({ geo: cyl(0.0024, 0.0016, 0.008 + drop, 3).translate(x, 0.035 - drop - 0.008, 0), color: '#7d8c6c' });
         parts.push({ geo: box(0.0034, 0.0016, 0.0034, x, 0.035 - drop - 0.002, 0), color: '#8a6a44' });
-        parts.push({ geo: cone(0.0042, 0.013, 6).rotateX(Math.PI).translate(x, 0.035 - drop - 0.008, 0), color: '#ffffff', tint: 1, grad: [0.8, 1.06, 0.01, 0.025] });
+        parts.push({ geo: cone(0.0042, 0.013, 5).rotateX(Math.PI).translate(x, 0.035 - drop - 0.008, 0), color: '#ffffff', tint: 1, grad: [0.8, 1.06, 0.01, 0.025] });
       }
       // Um cesto de ramos cortados no pé do secador.
-      parts.push({ geo: cyl(0.0075, 0.0058, 0.008, 7, 0.006, 0, 0.012), color: '#c9a45c' });
-      parts.push({ geo: new THREE.IcosahedronGeometry(0.0068, 0).scale(1, 0.55, 1).translate(0.006, 0.0085, 0.012), color: '#ffffff', tint: 1 });
+      parts.push({ geo: cyl(0.0075, 0.0058, 0.008, 6, 0.006, 0, 0.012), color: '#c9a45c' });
+      parts.push({ geo: new THREE.OctahedronGeometry(0.0068, 0).scale(1, 0.55, 1).translate(0.006, 0.0085, 0.012), color: '#ffffff', tint: 1 });
       break;
     }
     case 'sidra': {
@@ -305,8 +305,8 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
       }
       parts.push({ geo: box(0.022, 0.011, 0.016, 0.014, 0, 0.008), color: '#b08a5a', grad: [0.82, 1.04, 0, 0.011] });
       for (const y of [0.003, 0.0075]) parts.push({ geo: box(0.0225, 0.0015, 0.0165, 0.014, y, 0.008), color: '#8a6a44' });
-      for (let i = 0; i < 6; i++) parts.push({ geo: new THREE.IcosahedronGeometry(0.0034, 0).translate(0.0072 + (i % 3) * 0.0068, 0.0115, 0.0045 + Math.floor(i / 3) * 0.007), color: '#ffffff', tint: 1 });
-      for (const [x, z] of [[-0.004, 0.016], [0.027, 0.02]] as const) parts.push({ geo: new THREE.IcosahedronGeometry(0.0032, 0).translate(x, 0.0032, z), color: '#ffffff', tint: 1 });
+      for (let i = 0; i < 6; i++) parts.push({ geo: new THREE.OctahedronGeometry(0.0034, 0).translate(0.0072 + (i % 3) * 0.0068, 0.0115, 0.0045 + Math.floor(i / 3) * 0.007), color: '#ffffff', tint: 1 });
+      for (const [x, z] of [[-0.004, 0.016], [0.027, 0.02]] as const) parts.push({ geo: new THREE.OctahedronGeometry(0.0032, 0).translate(x, 0.0032, z), color: '#ffffff', tint: 1 });
       break;
     }
   }
