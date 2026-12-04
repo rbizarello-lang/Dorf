@@ -218,27 +218,42 @@ export function palmeira(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
     }
     case 'bamboo': {
       // Touceira cheia: nove colmos de alturas diferentes (até 0,52, perto do sugi e do akamatsu) que sobem juntos e
-      // se arqueiam para fora no alto; cada um acaba num penacho largo de folhagem (uma massa achatada mais folhas
-      // lanceoladas que pendem) e, no nível 0, leva mais um raminho a três quartos da altura. Os nós marcam o colmo.
+      // se arqueiam para fora no alto. De perto o bambu não tem copa: a folhagem são leques de folhas lanceoladas em
+      // raminhos no alto do colmo, alternando de lado e pendendo para fora. Os nós marcam o colmo.
       const n = 9, out: Part[] = [];
       for (let i = 0; i < n; i++) {
         const a = i * 2.4 + 0.3, r = 0.01 + (i % 3) * 0.013, h = 0.37 + (i % 4) * 0.045 + rnd(i, 9) * 0.03, lean = 0.08 + (i % 3) * 0.022 + rnd(i, 4) * 0.01;
         const x0 = Math.cos(a) * r, z0 = Math.sin(a) * r, dx = Math.cos(a + 0.35) * lean, dz = Math.sin(a + 0.35) * lean;
-        // O colmo sobe quase reto e só arqueia no terço de cima: o desvio cresce com t elevado a 2,4.
+        // O colmo sobe quase reto e só arqueia no terço de cima: o desvio cresce com t elevado a 2,1.
         const at = (t: number): V3 => [x0 + dx * t ** 2.1, h * t, z0 + dz * t ** 2.1];
         const w0 = 0.0095, w1 = 0.0058;
         const stem = lod === 0 ? [at(0), at(0.35), at(0.7), at(1)] : [at(0), at(1)];
         out.push({ ...limbSimple(stem, w0, w1, '#93aa52', lod), tint: 0.3 });
         if (lod === 0) for (const t of [0.55]) { const p = at(t); out.push({ geo: new THREE.CylinderGeometry(0.0108 - 0.003 * t, 0.0108 - 0.003 * t, 0.005, 4, 1, true).translate(p[0], p[1], p[2]), color: '#6f8240', tint: 0.2 }); }
-        // Penachos: o do alto (cheio) e, no nível 0, outro menor mais baixo, virado para fora.
-        const tufts: [number, number][] = lod === 0 && i % 2 ? [[0.99, 1], [0.76, 0.62]] : [[0.99, 1]];
-        tufts.forEach(([t, k], j) => {
-          const p = at(t);
-          out.push(tuft(0.02 * k, [p[0] + dx * 0.15 * j, p[1] + 0.006, p[2] + dz * 0.15 * j], 600 + i * 3 + j, lod === 0 ? 1 : lod, { s: [1.3, 0.8, 1.3], flat: 0.12, lobes: 0.2, light: [0.8, 1.14], small: true }));
-          const m = lod === 2 ? 0 : lod === 1 ? 3 : j === 0 ? 7 : 2;
-          for (let q = 0; q < m; q++) {
-            const b = a + (q / m) * Math.PI * 2 + rnd(q + i, j + 5) * 0.8, len = 0.074 * k * (0.85 + rnd(q + 7, i) * 0.3);
-            out.push(blade(p, [p[0] + Math.cos(b) * len, p[1] + (q % 2 ? 0.012 : -0.002) * k - len * 0.6, p[2] + Math.sin(b) * len], 0.0135 * k, 0.9 + (q % 2) * 0.2, lod));
+        if (lod > 0) {
+          // Vista de jogo e de longe: um penacho cheio no alto (massa achatada e, no nível 1, três folhas que pendem). Na
+          // distância de jogo ele lê como a folhagem da touceira; só de perto parecia margarida, e lá entram os leques. De longe
+          // o penacho desce e sai um pouco, para ficar no meio da folhagem dos leques.
+          const p = at(0.99);
+          const lo = lod === 2 ? 1 : 0;
+          out.push(tuft(0.02, [p[0] + dx * 0.15 * lo, p[1] + 0.006 - 0.016 * lo, p[2] + dz * 0.15 * lo], 600 + i * 3, lod, { s: [1.3, 0.8, 1.3], flat: 0.12, lobes: 0.2, light: [0.8, 1.14], small: true }));
+          if (lod === 1) for (let q = 0; q < 3; q++) {
+            const b = a + (q / 3) * Math.PI * 2 + rnd(q + i, 5) * 0.8, len = 0.074 * (0.85 + rnd(q + 7, i) * 0.3);
+            out.push(blade(p, [p[0] + Math.cos(b) * len, p[1] + (q % 2 ? 0.012 : -0.002) - len * 0.6, p[2] + Math.sin(b) * len], 0.0135, 0.9 + (q % 2) * 0.2, lod));
+          }
+          continue;
+        }
+        // De perto: leques de folhas presos em raminhos no alto do colmo, [altura no colmo, folhas]. As folhas de um leque
+        // pendem quase juntas, como dedos (abertas em leque, liam como pé de pássaro). A ponta (t = 0,99) cai para fora;
+        // os outros saem de lado, alternando.
+        const out0 = Math.atan2(dz, dx);
+        const fans: [number, number][] = [[0.86, 2], [0.92, 3], [0.96, 3], [0.995, 3]];
+        fans.forEach(([t, cnt], f) => {
+          const p = at(t), tip = t > 0.95, side = (i + f) % 2 ? 1 : -1;
+          const psi = tip ? out0 : out0 + side * 0.95, o: V3 = [p[0] + Math.cos(psi) * 0.012, p[1] - 0.004, p[2] + Math.sin(psi) * 0.012];
+          for (let q = 0; q < cnt; q++) {
+            const b = psi + (q - (cnt - 1) / 2) * 0.32 + (rnd(q + i * 5, f + 11) - 0.5) * 0.25, len = 0.064 * (0.85 + rnd(q + 7, i + f) * 0.3);
+            out.push(blade(o, [o[0] + Math.cos(b) * len * 0.85, o[1] - len * (tip ? 0.8 : 0.6), o[2] + Math.sin(b) * len * 0.8], 0.0105, 0.9 + (q % 2) * 0.2, lod));
           }
         });
       }

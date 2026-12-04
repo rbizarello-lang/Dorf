@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
-import { loft } from './escultura';
 import type { TreeGeo } from '../../themes/types';
 import { bole, bough, crown, parts, roots, tuft, type Col, type Lod, type V3 } from './arvore';
 
@@ -100,52 +99,57 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       );
     }
     case 'willow': {
-      // Salgueiro-chorão: tronco inclinado que abre em dois braços, copa abobadada (três massas achatadas, a do meio
-      // mais alta) e, caindo da beira dela, uma cascata de ramos finos: cada ramo é uma vara de arame que sobe um
-      // pouco, arqueia para fora e pende, com franja de folhinhas alongadas que diminuem para a ponta. Os ramos
-      // ficam espaçados (o tronco aparece por dentro da cortina) e os de dentro são mais curtos que os de fora. Nos
-      // níveis 1 e 2 a franja perde folhinhas; no 2 a cascata inteira é uma saia aberta de 6 lados.
-      const fork: V3 = [0.012, 0.13, 0];
-      const dome = [
-        crown(0.075, [0.015, 0.222, 0], 460, lod, { s: [1.25, 0.7, 1.2], sprigs: lod === 0 ? 0 : 2, sprig: 0.45 }),
-        crown(0.055, [-0.05, 0.2, 0.02], 461, lod, { s: [1.2, 0.6, 1.15], sprigs: 0 }),
-        crown(0.055, [0.07, 0.205, -0.015], 462, lod, { s: [1.2, 0.6, 1.15], sprigs: 0 }),
-      ];
+      // Salgueiro-chorão: tronco inclinado que abre em dois braços e, por cima, uma cortina de ramos que cai quase até o
+      // chão. A silhueta é um monte de feno, mais largo que alto e mais largo embaixo que no alto, não um chapéu: a cortina
+      // nasce por cima da copa e desce abrindo, então nada se projeta para fora da franja (a copa saliente sobre uma saia
+      // mais estreita lia como água-viva). No nível 2 a cortina é um cone aberto.
+      const fork: V3 = [0.016, 0.11, 0.004];
       const out: Part[] = parts(
-        bole([[0, 0, 0], [0.01, 0.07, 0.002], fork], 0.026, 0.02, trunk, lod, { flare: 0.5 }),
-        bough(fork, [-0.05, 0.19, 0.02], 0.012, 0.007, trunk, lod === 0 ? 1 : lod),
-        bough(fork, [0.07, 0.2, -0.015], 0.012, 0.007, trunk, lod === 0 ? 1 : lod),
-        dome,
+        bole([[0, 0, 0], [0.008, 0.055, 0.002], fork], 0.026, 0.019, trunk, lod, { flare: 0.55 }),
+        lod === 0 && roots(3, 0.02, 0.04, trunk, lod, 22),
+        bough(fork, [-0.035, 0.2, 0.025], 0.011, 0.006, trunk, lod === 0 ? 1 : lod),
+        bough(fork, [0.06, 0.21, -0.02], 0.011, 0.006, trunk, lod === 0 ? 1 : lod),
+        crown(0.08, [0.015, 0.226, 0], 460, lod, { s: [1.3, 0.6, 1.3], light: [0.8, 1.12], sprigs: 0 }),
       );
+      const cx = 0.015;
       if (lod === 2) {
-        out.push({ geo: new THREE.CylinderGeometry(0.1, 0.118, 0.17, 6, 1, true).translate(0.015, 0.125, 0), color: '#fff', tint: 1, grad: [0.7, 1.05, 0.04, 0.21] });
+        out.push({ geo: new THREE.CylinderGeometry(0.1, 0.145, 0.205, 6, 1, true).translate(cx, 0.142, 0), color: '#fff', tint: 1, grad: [0.7, 1.05, 0.04, 0.24] });
         return out;
       }
-      // A cortina: três saias de folhagem penduradas da beira da copa (a de fora mais comprida), de pregas verticais e
-      // barra em pontas desiguais (a franja), com duas janelas abertas por onde o tronco aparece. Tudo tingido pela cor
-      // da instância; as pregas mais claras na ponta e escuras no vinco dão a cascata de ramos.
-      const cx = 0.015;
-      const skirtOf = (n: number, rad: number, hem: number, drop: number, seed: number, top = 0.205): THREE.BufferGeometry => {
-        const rings: V3[][] = [[], [], []];
-        for (let k = 0; k < n; k++) {
-          const a = (k / n) * Math.PI * 2 + seed, ca = Math.cos(a), sa = Math.sin(a), odd = k % 2;
-          const gap = [1.25, 4.35].some((w) => Math.abs(Math.atan2(Math.sin(a - w), Math.cos(a - w))) < 0.3);
-          const pr = rad * (odd ? 1.1 : 0.96), y = gap ? 0.15 : odd ? hem - drop * (0.5 + 0.5 * ((k * 5) % 3) / 2) : hem + drop * 0.5;
-          rings[0].push([cx + ca * rad * 0.72, top, sa * rad * 0.72]);
-          rings[1].push([cx + ca * pr, top - 0.05, sa * pr]);
-          rings[2].push([cx + ca * pr * (gap ? 0.9 : odd ? 1.05 : 1), y, sa * pr * (gap ? 0.9 : odd ? 1.05 : 1)]);
+      // A cortina são cascatas: lâminas em arco que nascem por cima da copa, cada uma num ponto da beira, se abaulam para
+      // fora e caem abrindo, com a barra em ramos de comprimentos desiguais. As cascatas se sobrepõem em duas camadas (as de
+      // dentro mais escuras), e o alto de cada uma fica numa altura: a copa sai irregular e a cortina, em mechas. Duas
+      // cascatas acabam alto e mostram o tronco.
+      const m = lod === 0 ? 10 : 6, cols = lod === 0 ? 9 : 5, half = (Math.PI / m) * 1.3;
+      const r01 = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+      for (let c = 0; c < m; c++) {
+        const th = (c / m) * Math.PI * 2 + 0.35 + 0.3 * r01(c, 1), inner = c % 2 === 1, win = c === 1 || c === Math.floor(m / 2) + 1;
+        const rs = 0.114 * (inner ? 0.9 : 1), top = 0.252 + 0.016 * r01(c, 2), hem = win ? 0.14 : 0.04 + 0.04 * r01(c, 3);
+        const rows: { r: number; y: number }[] = [{ r: rs * 0.45, y: top }, { r: rs, y: top - 0.034 }, { r: rs * 1.12, y: (top - 0.034 + hem) / 2 + 0.012 }, { r: rs * 1.25, y: hem }];
+        const grid: V3[][] = rows.map((row, ri) => Array.from({ length: cols }, (_, j): V3 => {
+          const u = j / (cols - 1), a = th - half + 2 * half * u, edge = (1 - 0.05 * Math.abs(u * 2 - 1)) * (ri < 2 ? 1 : j % 2 ? 1.035 : 0.95);
+          const y = ri < 3 ? row.y : row.y - (j % 2 ? 0.012 + 0.028 * r01(c * 9 + j, 4) : -0.012);
+          return [cx + Math.cos(a) * row.r * edge, y, Math.sin(a) * row.r * edge];
+        }));
+        const v: number[] = [], shd: number[] = [];
+        const put = (p: V3, j: number) => { v.push(...p); shd.push((0.68 + 0.52 * THREE.MathUtils.clamp((0.26 - p[1]) / 0.2, 0, 1)) * (j % 2 ? 1 : 0.86) * (inner ? 0.84 : 1)); };
+        for (let ri = 0; ri + 1 < grid.length; ri++) for (let j = 0; j + 1 < cols; j++) {
+          const quad: [V3, number][][] = [[[grid[ri][j], j], [grid[ri + 1][j], j], [grid[ri + 1][j + 1], j + 1]], [[grid[ri][j], j], [grid[ri + 1][j + 1], j + 1], [grid[ri][j + 1], j + 1]]];
+          for (const t of quad) {
+            // Virada para fora do eixo da árvore (o material das árvores só tem a frente).
+            const [a, b, d] = t.map((q) => q[0]);
+            const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = d[0] - a[0], wy = d[1] - a[1], wz = d[2] - a[2];
+            const nx = uy * wz - uz * wy, nz = ux * wy - uy * wx, mx = (a[0] + b[0] + d[0]) / 3 - cx, mz = (a[2] + b[2] + d[2]) / 3;
+            const tri = nx * mx + nz * mz < 0 ? [t[0], t[2], t[1]] : t;
+            for (const [p, j] of tri) put(p, j);
+          }
         }
-        const g = loft(rings, [false, false]), pos = g.attributes.position as THREE.BufferAttribute, sh = new Float32Array(pos.count);
-        for (let v = 0; v < pos.count; v++) {
-          const ang = Math.atan2(pos.getZ(v), pos.getX(v) - cx) - seed, pf = 0.5 - 0.5 * Math.cos(ang * (n / 2));
-          sh[v] = (0.74 + 0.46 * THREE.MathUtils.clamp((top + 0.005 - pos.getY(v)) / 0.16, 0, 1)) * (0.8 + 0.36 * pf);
-        }
-        g.setAttribute('shade', new THREE.BufferAttribute(sh, 1));
-        return g;
-      };
-      const sk = (g: THREE.BufferGeometry): Part => ({ geo: g, color: '#fff', tint: 1, round: true });
-      out.push(sk(skirtOf(lod === 0 ? 32 : 16, 0.105, 0.095, 0.075, 0.1)), sk(skirtOf(lod === 0 ? 40 : 20, 0.113, 0.105, 0.06, 0.55)));
-      if (lod === 0) out.push(sk(skirtOf(22, 0.085, 0.115, 0.05, 0.4, 0.2)), sk(skirtOf(14, 0.06, 0.13, 0.04, 0.9, 0.2)));
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+        g.setAttribute('shade', new THREE.Float32BufferAttribute(shd, 1));
+        g.computeVertexNormals();
+        out.push({ geo: g, color: '#fff', tint: 1, round: true });
+      }
       return out;
     }
     case 'mango': {
