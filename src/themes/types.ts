@@ -136,6 +136,7 @@ type WonderCore =
   | 'hall' // grande salão com cumeeiras de dragão
   | 'dome' // cúpula de gomos com lanterna e campanário
   | 'trestle' // ponte ferroviária de cavalete
+  | 'landwasser' // viaduto ferroviário de seis arcos de pedra, em curva, com a boca do túnel no paredão
   | 'rings' // terraços circulares em degraus
   | 'stave'; // grande stavkirke: nave, três torres escalonadas, galeria e cabeças de dragão
 

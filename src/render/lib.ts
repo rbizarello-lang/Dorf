@@ -16,7 +16,7 @@ import * as inv from './kits/inverno';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as cid from './kits/cidade';
-import { alpeCenterParts, bulboGeometry } from './kits/alpes';
+import { alpeCenterParts, bulboGeometry, landwasserParts } from './kits/alpes';
 import { sculpt } from './kits/escultura';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
@@ -2264,6 +2264,9 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
     case 'stadhuis':
       P.push(...cid.stadhuisParts(PRIMS, w.colors, win));
       break;
+    case 'landwasser':
+      P.push(...landwasserParts(PRIMS, w.colors, win, stone));
+      break;
     case 'rings': {
       for (let i = 0; i < 6; i++) {
         const r = 0.34 - i * 0.045, y = i * 0.035;
@@ -2919,7 +2922,7 @@ export class Lib {
       this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
     }
     if (theme.center === 'waag' || theme.center === 'alpe') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
-    if (theme.wonder?.core === 'stadhuis') this.softKeys.add('wonder:body');
+    if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill') set('sails', sailsGeometry(ld, '#f3ead8'));
     set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);

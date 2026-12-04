@@ -204,3 +204,124 @@ export function alpeCenterParts(P: Prims, era: number, c: AlpeColors): { parts: 
   trough(0.21, 0.1, 0.07);
   return { parts, flags: [[0, my + 0.115, L / 2 + 0.006, 0.07], [-0.18, 0, 0.1, 0.26], [0.18, 0, 0.12, 0.26]] };
 }
+
+/**
+ * Viaduto de Landwasser (maravilha `landwasser`): a ponte da Ferrovia Rética perto de Filisur, de 1901 a 1902. Seis arcos de
+ * calcário escuro sobre pilares que afinam para cima, 65 m de altura, em curva de 100 m de raio, e a boca do túnel aberta
+ * direto no paredão de rocha. Aqui a curva tem quase a abertura da real (73° contra uns 78°), numa planta de 0,7. O trem a vapor segue
+ * para o túnel. Cores: [pedra, lastro e parapeito, vagões].
+ */
+export function landwasserParts(P: Prims, [stone, bed, red]: C3, win: Col, rock: Col): SPart[] {
+  const parts: SPart[] = [];
+  const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => parts.push({ geo, color, ...extra });
+  const R = 0.42, A = Math.asin(0.25 / 0.42), N = 6, H = 0.3, WD = 0.05, DK = 0.012;
+  const XM = (R * (1 + Math.cos(A))) / 2;
+  /** Ponto da curva no ângulo `t`, a `r` do centro dela (R = eixo da via). */
+  const at = (t: number, r = R): [number, number] => [r * Math.cos(t) - XM, r * Math.sin(t)];
+  /** Barra de seção retangular ao longo da curva, de `t0` a `t1`. */
+  const bar = (t0: number, t1: number, r0: number, r1: number, y0: number, y1: number, n = 14) => {
+    const rings: V3[][] = [];
+    for (let i = 0; i <= n; i++) {
+      const t = t0 + ((t1 - t0) * i) / n, [xi, zi] = at(t, r0), [xo, zo] = at(t, r1);
+      rings.push([[xo, y0, zo], [xo, y1, zo], [xi, y1, zi], [xi, y0, zi]]);
+    }
+    return loft(rings);
+  };
+  /** Retângulo deitado, girado para a tangente da curva no ângulo `t`. */
+  const quad = (t: number, y: number, along: number, across: number): V3[] => {
+    const [x, z] = at(t), c = Math.cos(t), s = Math.sin(t);
+    return ([[1, 1], [1, -1], [-1, -1], [-1, 1]] as const).map(([u, v]) => [x + c * v * across - s * u * along, y, z + s * v * across + c * u * along]);
+  };
+  const step = (2 * A) / N, chord = 2 * R * Math.sin(step / 2), PW = 0.02;
+  const ar = (chord - PW) / 2, yT = H - DK, ys = yT - 0.012 - ar;
+  // Tímpanos: a parede entre dois pilares, com o arco de volta inteira recortado.
+  for (let i = 0; i < N; i++) {
+    const t = -A + step * (i + 0.5), [mx, mz] = at(t, R * Math.cos(step / 2));
+    const sh = new THREE.Shape();
+    sh.moveTo(-chord / 2 - 0.002, ys);
+    sh.lineTo(-chord / 2 - 0.002, yT);
+    sh.lineTo(chord / 2 + 0.002, yT);
+    sh.lineTo(chord / 2 + 0.002, ys);
+    sh.lineTo(ar, ys);
+    sh.absarc(0, ys, ar, 0, Math.PI, false);
+    sh.lineTo(-chord / 2 - 0.002, ys);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: WD, bevelEnabled: false, curveSegments: 7 }).toNonIndexed();
+    g.deleteAttribute('uv');
+    g.deleteAttribute('normal');
+    // O x da forma vai para a tangente (-sen t, cos t).
+    add(g.translate(0, 0, -WD / 2).rotateY(t - Math.PI / 2).translate(mx, 0, mz), stone, { grad: [0.86, 1.04, ys, yT] });
+  }
+  // Pilares: afinam para cima, como os de verdade; os das pontas nascem da encosta.
+  for (let i = 0; i <= N; i++) {
+    const t = -A + step * i, end = i === 0 || i === N;
+    add(loft([quad(t, 0, 0.017, WD / 2 + 0.009), quad(t, ys + 0.004, PW / 2, WD / 2)]), stone, { grad: [0.74, 1.02, 0, ys] });
+    if (!end) add(loft([quad(t, 0, 0.022, WD / 2 + 0.014), quad(t, 0.014, 0.02, WD / 2 + 0.012)]), stone, { grad: [0.7, 0.8, 0, 0.014] });
+  }
+  // Tabuleiro, cornija, parapeitos, lastro e trilhos, tudo na curva.
+  const t0 = -A - 0.12, t1 = A + 0.07;
+  add(bar(t0, t1, R - WD / 2 - 0.004, R + WD / 2 + 0.004, yT, H), stone, { grad: [1.0, 1.1, yT, H] });
+  for (const s of [-1, 1]) add(bar(t0, t1, R + s * (WD / 2 + 0.004) - 0.003, R + s * (WD / 2 + 0.004) + 0.003, H, H + 0.009), bed);
+  add(bar(t0, t1, R - 0.017, R + 0.017, H, H + 0.003), bed, { grad: [0.8, 0.9, H, H + 0.003] });
+  for (const s of [-1, 1]) add(bar(t0, t1, R + s * 0.009 - 0.0016, R + s * 0.009 + 0.0016, H + 0.003, H + 0.0055, 10), '#2a2622');
+  // O paredão do túnel (lado +z) e a encosta do outro lado: rocha facetada de anéis irregulares, como as serras do jogo.
+  const crag = (t: number, r: number, hs: [number, number, number][], seed: number) => {
+    const [cx, cz] = at(t, r);
+    let k = seed;
+    const rnd = () => ((k = (k * 16807) % 2147483647) / 2147483647);
+    const top = hs[hs.length - 1][0];
+    const rings: V3[][] = hs.map(([y, ra, rb], n) => Array.from({ length: 7 }, (_, j): V3 => {
+      const a = ((j + (n % 2) * 0.5) / 7) * Math.PI * 2, w = 0.74 + rnd() * 0.5;
+      // `ra` ao longo da via, `rb` de través.
+      const u = Math.cos(a) * ra * w, v = Math.sin(a) * rb * w;
+      return [cx - Math.sin(t) * u + Math.cos(t) * v, n === 0 ? 0 : y + (rnd() - 0.5) * 0.03, cz + Math.cos(t) * u + Math.sin(t) * v];
+    }));
+    add(loft(rings), rock, { grad: [0.66, 1.1, 0, top] });
+    // Relva no topo.
+    const [ty, ta, tb] = hs[hs.length - 1];
+    add(P.jitter(P.ico(1, 1), 0.12, seed).scale(tb * 0.9, 0.012, ta * 0.9).rotateY(-t).translate(cx, ty + 0.004, cz), '#7f9a52');
+    return [cx, ty + 0.012, cz] as const;
+  };
+  const cliff = crag(A + 0.12, R - 0.004, [[0, 0.058, 0.098], [0.11, 0.055, 0.094], [0.24, 0.05, 0.088], [0.35, 0.046, 0.08], [H + 0.105, 0.036, 0.062]], 71);
+  const bank = crag(-A - 0.12, R + 0.004, [[0, 0.06, 0.098], [0.1, 0.054, 0.09], [0.2, 0.048, 0.08], [H + 0.012, 0.04, 0.066]], 23);
+  // Boca do túnel: moldura de cantaria e o vão escuro.
+  {
+    const t = A + 0.035, [x, z] = at(t);
+    const frame = (g: THREE.BufferGeometry) => g.rotateY(-t).translate(x, 0, z);
+    add(frame(block(0.058, 0.056, 0.03, 0.003, 0, H - 0.004, 0)), stone, { grad: [0.96, 1.1, H, H + 0.056] });
+    add(frame(P.box(0.036, 0.04, 0.004, 0, H + 0.003, -0.0145)), DARK);
+    add(frame(P.cyl(0.018, 0.018, 0.004, 10).rotateX(Math.PI / 2).translate(0, H + 0.043, -0.0145)), DARK);
+  }
+  // O trem a vapor, a caminho do túnel: locomotiva e dois vagões na tangente da curva.
+  const car = (t: number, build: (push: (g: THREE.BufferGeometry, c: Col, e?: Partial<SPart>) => void) => void) => {
+    const [x, z] = at(t);
+    build((g, c, e = {}) => add(g.rotateY(-t).translate(x, H + 0.0055, z), c, e));
+  };
+  car(A - 0.2, (push) => {
+    push(P.box(0.022, 0.006, 0.062), '#2a2622');
+    push(P.cyl(0.0095, 0.0095, 0.036, 8).rotateX(Math.PI / 2).translate(0, 0.0155, 0.01), '#30343a');
+    push(P.box(0.022, 0.024, 0.02, 0, 0.006, -0.02), '#30343a');
+    push(P.box(0.025, 0.003, 0.023, 0, 0.03, -0.02), '#1f2226');
+    push(P.cyl(0.0045, 0.0035, 0.012, 6, 0, 0.024, 0.022), '#1f2226');
+    push(P.cyl(0.004, 0.004, 0.005, 6, 0, 0.024, 0.006), GOLD);
+    push(P.box(0.0225, 0.007, 0.006, 0, 0.018, -0.02), win, { glow: 1 });
+  });
+  for (const t of [A - 0.36, A - 0.51]) car(t, (push) => {
+    push(P.box(0.02, 0.004, 0.064), '#2a2622');
+    push(P.box(0.022, 0.018, 0.066, 0, 0.004), red, { grad: [0.86, 1.06, 0.004, 0.022] });
+    push(P.box(0.0225, 0.006, 0.056, 0, 0.012), win, { glow: 1 });
+    push(P.box(0.023, 0.003, 0.068, 0, 0.022), '#e6dfcf');
+  });
+  // Abetos no alto do paredão, na encosta e ao pé dos pilares, para dar a medida da altura.
+  const fir = (x: number, y: number, z: number, h: number) => {
+    add(P.cyl(0.004, 0.005, 0.016, 5, x, y, z), '#4a3324');
+    add(P.cone(0.024, h * 0.62, 6, x, y + 0.012, z), '#2f4a38', { grad: [0.78, 1.1, y, y + h] });
+    add(P.cone(0.017, h * 0.55, 6, x, y + 0.012 + h * 0.4, z), '#35523d', { grad: [0.85, 1.15, y, y + h] });
+  };
+  for (const [dx, dz, h] of [[0.03, 0.012, 0.085], [-0.035, -0.004, 0.07], [0.0, 0.03, 0.06]] as const) fir(cliff[0] + dx, cliff[1], cliff[2] + dz, h);
+  for (const [dx, dz, h] of [[0.045, -0.01, 0.075], [-0.04, -0.016, 0.065]] as const) fir(bank[0] + dx, bank[1], bank[2] + dz, h);
+  for (const [t, r, h] of [[-A * 0.55, R + 0.1, 0.085], [-A * 0.2, R + 0.14, 0.07], [A * 0.5, R + 0.12, 0.08], [A * 0.1, R - 0.1, 0.075], [-A * 0.5, R - 0.09, 0.065]] as const) {
+    const [x, z] = at(t, r);
+    fir(x, 0, z, h);
+  }
+  return parts;
+}

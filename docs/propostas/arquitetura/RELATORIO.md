@@ -72,7 +72,7 @@ O Roger decidiu manter Chamonix e transformá-lo no tema "Alpes" (Suíça, norte
 
 **Testes:** typecheck, knip, os 27 testes e o build passaram. O teste de legibilidade pegou a parede branca sumindo no chão claro da vila; o chão da vila ficou um tom abaixo (`#d0c9b6`) e a parede da hospedaria virou madeira.
 
-**O que falta** (passos 2 a 4 da proposta): as casas da opção que o Roger escolher, a maravilha, o raccard e os bichos. A mata e as flores são da thread da vegetação.
+**O que falta** (passos 2 a 4 da proposta): as casas da opção que o Roger escolher, o raccard e os bichos. A mata e as flores são da thread da vegetação.
 
 ## Alpes, passo 3 em parte (04/12/2026): igreja de bulbo e Centro da vila
 
@@ -88,3 +88,9 @@ Adiantado enquanto a pergunta das regiões espera, porque vale em qualquer das t
 **Testes:** typecheck, knip, os 27 testes e o build passaram.
 
 **Armadilha de captura:** com `timescale` baixo a sombra guardada não é refeita quando o `__era` troca o Centro (o relógio dela anda pelo tempo freado); nas capturas, um passo de zoom antes da foto a refaz. No jogo a sombra acompanha.
+
+## Alpes: a maravilha (04/12/2026): viaduto de Landwasser
+
+No lugar da ponte de cavalete de madeira (`trestle`), o viaduto da Ferrovia Rética de 1901 a 1902 (`wonder.core: 'landwasser'`, `landwasserParts` em `kits/alpes.ts`): seis arcos de volta inteira de calcário escuro sobre pilares que afinam para cima, em curva (73° de abertura; a real tem uns 78°), a boca do túnel aberta direto no paredão, a encosta do outro lado, abetos para dar a medida e o trem a vapor de vagões vermelhos a caminho do túnel. Esculpido, 2.346 triângulos, um por partida. `?arquitetura=base` volta à ponte de cavalete.
+
+![Alpes: a maravilha, antes e depois](pranchas/alpes-maravilha.jpg)
