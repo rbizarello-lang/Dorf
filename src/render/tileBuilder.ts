@@ -4542,9 +4542,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const hr = mulberry32((seed ^ 0x4ed9e0) >>> 0);
     const walls = decos.filter((o) => o.key.startsWith('wall:') || o.key === 'well' || o.key === 'bridge' || o.key.startsWith('gate'));
     const offWalls = (x: number, z: number, m: number) => walls.every((o) => Math.hypot(o.x - x, o.z - z) > m);
-    const plant = (geo: string, colors: string[], x: number, z: number, scale: number) => {
+    const plant = (geo: string, colors: string[], x: number, z: number, scale: number, tall = 1) => {
       const s = scale * TREE_SCALE * (0.92 + hr() * 0.2), ry = hr() * Math.PI * 2;
-      D(`tree:${geo}`, x, 0, z, ry, [s, s * (0.95 + hr() * 0.15), s], vary(hr, tc(pick(hr, colors)), 0.08));
+      D(`tree:${geo}`, x, 0, z, ry, [s, s * (0.95 + hr() * 0.15) * tall, s], vary(hr, tc(pick(hr, colors)), 0.08));
       taken.push([x, z]);
       trees.push([x, z, s]);
     };
@@ -4553,21 +4553,36 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const roll = hr(), which = hr(), side0 = hr() < 0.5 ? 1 : -1, phase = hr();
       const paths = h.along === 'agua' ? water.paths : road.paths;
       if (roll >= h.chance || !paths.length || opts.center) continue;
-      const path = paths[Math.floor(which * paths.length) % paths.length], gap = h.gap ?? 0.16;
+      const path = paths[Math.floor(which * paths.length) % paths.length], gap = h.gap ?? 0.16, cl = h.clumps;
+      // Em grupos (`clumps`): quantas árvores seguidas e quantas vagas de pausa, sorteadas de novo a cada grupo.
+      const span = (r: [number, number]) => r[0] + Math.floor(hr() * (r[1] - r[0] + 1));
       for (const side of h.both ? [side0, -side0] : [side0]) {
         let acc = gap * (0.25 + phase * 0.5);
+        // Cada lado começa num ponto diferente do ciclo (às vezes já no grupo, às vezes no meio da pausa).
+        let run = 0, rest = cl ? Math.floor(hr() * (cl.pause[1] + 1)) : 0;
         for (let i = 1; i < path.pts.length; i++) {
           const [ax, az] = path.pts[i - 1], [bx, bz] = path.pts[i], len = Math.hypot(bx - ax, bz - az);
           if (len < 1e-5) continue;
-          for (; acc < len; acc += gap) {
+          for (; acc < len; acc += cl ? gap * (0.8 + hr() * 0.4) : gap) {
+            if (cl) {
+              if (rest > 0) {
+                rest--;
+                continue;
+              }
+              if (run === 0) run = span(cl.trees);
+              if (--run === 0) rest = span(cl.pause);
+            }
             const t = acc / len, hw = path.hws ? path.hws[i - 1] + (path.hws[i] - path.hws[i - 1]) * t : path.hw;
-            const nx = (-(bz - az) / len) * side, nz = ((bx - ax) / len) * side, off = hw + (h.along === 'agua' ? 0.085 : 0.07);
+            const wob = cl ? (hr() - 0.5) * 0.03 : 0;
+            const nx = (-(bz - az) / len) * side, nz = ((bx - ax) / len) * side, off = hw + (h.along === 'agua' ? 0.085 : 0.07) + wob;
             const x = ax + (bx - ax) * t + nx * off, z = az + (bz - az) * t + nz * off;
+            // A altura do grupo varia mais (o cipreste velho e o novo lado a lado); sorteada antes do teste, para o lugar não mudar a conta.
+            const tall = cl ? 0.78 + hr() * 0.5 : 1;
             // Dentro da peça, em seco, fora da via, das casas e do que já está plantado.
             if (Math.hypot(x, z) > INR - 0.1 || !free(x, z, 0.075) || !offWalls(x, z, 0.14)) continue;
             if (field && field.e(x, z) < 0.035) continue;
             if (road.paths.length && distToPaths(x, z, road.paths) < 0.055) continue;
-            plant(h.geo, h.colors, x, z, h.scale ?? 1);
+            plant(h.geo, h.colors, x, z, h.scale ?? 1, tall);
           }
           acc -= len;
         }
