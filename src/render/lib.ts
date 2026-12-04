@@ -20,7 +20,8 @@ import * as ach from './kits/achados';
 import * as anc from './kits/ancias';
 import * as cid from './kits/cidade';
 import { viaductGeometry, viaductTrain, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
-import type { ViaductPlan } from '../core/wonderSpan';
+import type { ViaductPlan, WallPlan } from '../core/wonderSpan';
+import { guardGeometry, wallGeometry as muralhaGeometry, type WallGeo } from './kits/muralha';
 import { alpeCenterParts, bulboGeometry, campanileGeometry, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
 import { capelaGeometry, piloneGeometry, temploCenterParts } from './kits/nilo';
 import { camaraCenterParts, ermidaGeometry, matosinhosParts, matrizGeometry } from './kits/minas';
@@ -3601,13 +3602,29 @@ export class Lib {
     set('wonder:body', wonder.body);
     set('wonder:crown', wonder.crown);
     this.wonderSize = { h: wonder.h, w: wonder.w };
-    // Maravilha de paisagem (`wonder.span`): o viaduto é montado pelo `World` no vão escolhido (`viaduct`); aqui só o trem dele.
-    this.span = theme.wonder?.span ? { colors: theme.wonder.colors, rock: theme.rock, win: theme.window } : null;
-    if (this.span) {
+    // Maravilha de paisagem (`wonder.span`): o viaduto e a muralha são montados pelo `World` no vão escolhido (`viaduct`, `wall`); aqui
+    // só o trem do viaduto e o guarda da ronda da muralha.
+    const span = theme.wonder?.span;
+    this.span = span ? { colors: theme.wonder!.colors, rock: theme.rock, win: theme.window, wall: theme.wonder!.spanColors ?? ['#8e8a82', '#4b5056', '#9b3326'], peak: null } : null;
+    if (span === 'viaduto') {
       const t = viaductTrain(PRIMS, theme.wonder!.colors[2], theme.window);
       set('wonder:loco', t.loco);
       set('wonder:car', t.car);
+      // A montanha do túnel é a serra do próprio tema (a mesma das peças), com a cor da rocha já na malha: a instância da maravilha tem
+      // outra cor.
+      const pk = this.geos.get('peak');
+      if (pk) {
+        const g = pk.clone(), col = g.attributes.color as THREE.BufferAttribute, tint = g.attributes.tint as THREE.BufferAttribute;
+        const rc = new THREE.Color(theme.relief?.rock ?? theme.rock);
+        for (let i = 0; i < col.count; i++) {
+          const t = tint.getX(i);
+          col.setXYZ(i, col.getX(i) * (1 - t + t * rc.r), col.getY(i) * (1 - t + t * rc.g), col.getZ(i) * (1 - t + t * rc.b));
+          tint.setX(i, 0);
+        }
+        this.span!.peak = g;
+      }
     }
+    if (span === 'muralha') set('muralha:guard', guardGeometry(PRIMS, this.span!.wall[2]));
     const folk = theme.folk ?? { skin: '#c99a72', hat: 'none', hatColor: '#000' };
     for (const t of ['axe', 'hoe', 'sack', 'walk', 'basket'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
@@ -3662,10 +3679,14 @@ export class Lib {
   }
 
   /** Cores da maravilha de paisagem do tema (`wonder.span`), ou null sem ela. */
-  private span: { colors: [string, string, string]; rock: string; win: string } | null = null;
+  private span: { colors: [string, string, string]; rock: string; win: string; wall: [string, string, string]; peak: THREE.BufferGeometry | null } | null = null;
   /** O viaduto de paisagem montado no vão (`core/wonderSpan.ts`), na altura do chão que o `World` lê: ver `kits/viaduto.ts`. */
   viaduct(plan: ViaductPlan, deck: ViaductDeck, ground: (x: number, z: number) => number, ox: number, oz: number, side: 1 | -1): ViaductGeo | null {
-    return this.span ? viaductGeometry(PRIMS, plan, deck, ground, ox, oz, side, this.span.colors, this.span.rock, this.span.win) : null;
+    return this.span ? viaductGeometry(PRIMS, plan, deck, ground, ox, oz, side, this.span.colors, this.span.rock, this.span.win, this.span.peak) : null;
+  }
+  /** A muralha de paisagem (`wonder.span: 'muralha'`) no traçado escolhido, na altura do chão que o `World` lê: ver `kits/muralha.ts`. */
+  wall(plan: WallPlan, ground: (x: number, z: number) => number, ox: number, oz: number): WallGeo | null {
+    return this.span ? muralhaGeometry(PRIMS, plan, ground, ox, oz, this.span.wall, this.span.rock, this.span.win) : null;
   }
 
   /** Versão leve (árvore, arbusto, pedra) para o zoom aberto: mesma silhueta e cores, bem menos faces. */

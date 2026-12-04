@@ -58,6 +58,9 @@ const cases = [
   // Maravilha de paisagem (Alpes): joga a gulosa até o canteiro e mais 8 jogadas (vizinhas novas em volta do vão); as peças do vão
   // perdem a decoração debaixo da obra, e a reconstrução e a recarga têm de tirar o mesmo.
   { name: 'maravilha-alpes', q: 'theme=chamonix&seed=5&mode=classico&viva=1', best: 160, after: 8, wonderRequired: true },
+  // Muralha (Oriente): nasce numa peça mais velha que o canteiro e cresce sobre as peças postas depois nas pontas; a reconstrução e a
+  // recarga têm de dar a mesma muralha, do mesmo tamanho, e tirar a mesma decoração debaixo dela.
+  { name: 'maravilha-muralha', q: 'theme=oriental&seed=5&mode=classico&viva=1', best: 160, after: 14, wonderRequired: true },
   { name: 'desfazer-rapido', q: 'theme=holanda&seed=31&mode=classico&viva=1', fuzz: 10, rng: 31, fast: true, undo: true },
 ].filter((c) => c.name.includes(filter));
 
@@ -174,7 +177,7 @@ for (const c of cases) {
     if (c.wonderRequired) {
       const sp = await page.evaluate(() => window.__span());
       if (!sp || !sp.bays) problems.push('o caso dirigido não chegou à maravilha de paisagem');
-      else note += `viaduto de ${sp.cells.length} casas, ${sp.bays} arcos, ${Math.round(sp.tris)} triângulos; `;
+      else note += `${sp.kind ?? 'viaduto'} de ${sp.cells.length} casas, ${sp.bays} arcos, ${Math.round(sp.tris)} triângulos; `;
     }
     const inc = await page.evaluate(() => window.__sceneSig());
     const incSpan = c.wonderRequired ? await page.evaluate(() => JSON.stringify(window.__span()?.cells)) : '';

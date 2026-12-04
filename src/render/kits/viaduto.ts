@@ -3,6 +3,8 @@ import { VIADUCT as VIA_PLAN, type ViaductPlan } from '../../core/wonderSpan';
 import type { KPart, Prims } from './inverno';
 import { block, loft, sculpt, type SPart, type V3 } from './escultura';
 import { prism } from './cidade';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { PEAK, PEAK_REACH } from '../relief';
 
 // O viaduto de paisagem dos Alpes (`Theme.wonder.span: 'viaduto'`): a mesma obra do kit `landwasser`, mas do tamanho do vale. A
 // planta sai de `core/wonderSpan.ts` (as peças do vão, a curva, os pilares); a altura, do chão de verdade em cada ponto (a encosta das
@@ -43,9 +45,26 @@ export const VIA = {
   /** O quanto a obra pode subir para ganhar o vão livre no meio, e o terrapleno mais alto que isso pode deixar sobre o canteiro. */
   lift: 0.45,
   stand: 0.32,
-  /** Meia largura do terrapleno da estação e a altura da rocha acima do tabuleiro. */
+  /** Meia largura do terrapleno da estação, a altura do paredão da boca acima do tabuleiro e a do cume da montanha. */
   terrace: 0.145,
-  crag: 0.17,
+  crag: 0.2,
+  mount: 0.52,
+  /**
+   * A serra do tema atrás da boca: o quanto o meio dela fica além do centro do que sai da ponta (`VIADUCT.mountBack`), a escala no plano
+   * e a da altura (a das peças é 0,6 a 1,2 no plano; esta passa delas na altura), e a escala das serras das peças de além.
+   */
+  mountAhead: 0.1,
+  peak: 0.95,
+  peakTall: 1.4,
+  ridge: 0.7,
+  /** Os ombros da serra da ponta, dos dois lados da boca: escala no plano, da altura, e o quanto ficam para trás e para o lado. */
+  shoulder: 0.58,
+  shoulderTall: 1.15,
+  shoulderBack: 0.18,
+  shoulderSide: 0.36,
+  /** A serra baixa da sela, entre a ponta e cada peça de além. */
+  saddle: 0.5,
+  saddleTall: 1.0,
 } as const;
 
 /**
@@ -127,7 +146,7 @@ const count = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attribut
  * Monta o viaduto no mundo, com a origem em (`ox`, `oz`) (o meio do canteiro). `ground` é a altura do chão desenhado; `side` é o lado
  * da estação (1 ou -1, à esquerda ou à direita de quem vai para o túnel). Cores: [pedra, lastro e parapeito, vagões], a rocha e a janela.
  */
-export function viaductGeometry(P: Prims, plan: ViaductPlan, deck: ViaductDeck, ground: (x: number, z: number) => number, ox: number, oz: number, side: 1 | -1, [stone, bed]: [string, string, string], rock: Col, win: Col): ViaductGeo {
+export function viaductGeometry(P: Prims, plan: ViaductPlan, deck: ViaductDeck, ground: (x: number, z: number) => number, ox: number, oz: number, side: 1 | -1, [stone, bed]: [string, string, string], rock: Col, win: Col, peak: THREE.BufferGeometry | null = null): ViaductGeo {
   const L = plan.len;
   /** Ponto do mundo em `s`, deslocado `off` para a esquerda da via, já na origem da malha. */
   const pt = (s: number, off = 0): [number, number] => {
@@ -164,6 +183,8 @@ export function viaductGeometry(P: Prims, plan: ViaductPlan, deck: ViaductDeck, 
   const W = VIA.width / 2;
   // ---------------------------------------------------------------- base: terrapleno, estação, rocha e túnel
   const base: SPart[] = [];
+  /** As serras da montanha do túnel, já no lugar (entram na malha da base depois do resto). */
+  const peaks: THREE.BufferGeometry[] = [];
   const addB = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => base.push({ geo, color, ...extra });
   const back = -0.2, T = VIA.terrace, tTop = deck.a - VIA.slab;
   {
@@ -286,22 +307,31 @@ export function viaductGeometry(P: Prims, plan: ViaductPlan, deck: ViaductDeck, 
       addB(place(P.box(0.009, 0.01, 0.009), ls, -side * 0.05, y + 0.05), '#ffd98a', { glow: 1 });
     }
   }
-  // A rocha do túnel: o esporão da serra, em três lóbulos de anéis irregulares com degraus de estrato, como as serras do jogo; a face do
-  // lado do canteiro fica na boca do túnel. Talude de blocos no pé, relva e abetos em cima.
+  // A montanha do túnel (pedido do Roger em 04/12/2026: maior, mais extensa, verossímil, como o paredão do Landwasser): o paredão de
+  // rocha em que a via entra (a face do lado do canteiro é a boca), o maciço atrás dele, bem mais alto, com a mata subindo as encostas e
+  // o cume de rocha nevado, os ombros dos lados e, nas peças de além (`plan.ridges`), os espinhaços que continuam a serra, com a sela da
+  // emenda. Cada parte é um lóbulo de anéis irregulares com degraus de estrato, como as serras do jogo; talude de blocos no pé.
   const cragTop = deck.b + VIA.crag;
   /** O alto da rocha da boca (a bandeira fica nele). */
   let cragY = cragTop;
   {
-    const ca = plan.crag, h = plan.heading(1);
+    const ca = plan.crag, h = plan.heading(1), ch = Math.cos(h), sh = Math.sin(h);
+    const [c0x, c0z] = pt(ca);
     let k = 9173;
     const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647;
+    /** Do mundo (já na origem da malha) para (ao longo, de través) a partir do centro da rocha. */
+    const local = (x: number, z: number): [number, number] => [(x - c0x) * ch + (z - c0z) * sh, -(x - c0x) * sh + (z - c0z) * ch];
     const fir = (x: number, y: number, z: number, hh: number) => {
       addB(P.cyl(0.004, 0.005, 0.016, 5, x, y, z), '#4a3324');
       addB(P.cone(0.026, hh * 0.62, 6, x, y + 0.012, z), FIR, { grad: [0.78, 1.1, y, y + hh] });
       addB(P.cone(0.018, hh * 0.55, 6, x, y + 0.012 + hh * 0.4, z), '#35523d', { grad: [0.85, 1.15, y, y + hh] });
     };
-    /** Um lóbulo: centro (ao longo, de través), meias medidas, topo, e se a face da boca é dele. */
-    const lobe = (du: number, dv: number, rA: number, rB: number, top: number, face: boolean, firs: number) => {
+    type Lobe = { face?: boolean; top?: number; slope?: number; snow?: boolean; talus?: number };
+    /**
+     * Um lóbulo: centro (ao longo, de través, a partir da rocha), meias medidas e o alto. `face`: o lado da boca fica no lugar (a parede
+     * do túnel); `top`: abetos no alto; `slope`: abetos nas encostas; `snow`: o cume nevado no lugar da relva; `talus`: blocos no pé.
+     */
+    const lobe = (du: number, dv: number, rA: number, rB: number, top: number, o: Lobe = {}) => {
       let foot = Infinity, hi = -Infinity;
       for (const [u, v] of [[0, 0], [-1, 0], [1, 0], [0, 1], [0, -1], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7], [0.7, 0.7]]) {
         const g = gr(ca + du + u * rA, dv + v * rB);
@@ -312,43 +342,100 @@ export function viaductGeometry(P: Prims, plan: ViaductPlan, deck: ViaductDeck, 
       // Na encosta do morro a rocha passa do chão mais alto em volta dela (a via entra por baixo).
       const topY = Math.max(top, hi + 0.07);
       const H = topY - foot;
-      // Estratos: cada anel sai um pouco para fora ou para dentro do anterior, como as camadas da rocha.
-      const lv: [number, number][] = [[0, 1.08], [0.08, 1.0], [0.3, 0.97], [0.34, 0.9], [0.58, 0.88], [0.62, 0.8], [0.84, 0.74], [0.96, 0.6], [1, 0.42]];
+      // Estratos: cada anel sai um pouco para fora ou para dentro do anterior, como as camadas da rocha. Os lóbulos grandes variam menos
+      // de raio (a montanha não vira estrela) e sobem com a encosta mais deitada no pé, como o talude de uma serra.
+      const big = Math.max(rA, rB) > 0.3;
+      const lv: [number, number][] = big
+        ? [[0, 1.08], [0.06, 1.0], [0.2, 0.9], [0.24, 0.82], [0.42, 0.74], [0.47, 0.66], [0.66, 0.54], [0.84, 0.38], [0.95, 0.24], [1, 0.1]]
+        : [[0, 1.08], [0.08, 1.0], [0.3, 0.97], [0.34, 0.9], [0.58, 0.88], [0.62, 0.8], [0.84, 0.74], [0.96, 0.6], [1, 0.42]];
       const [cx, cz] = pt(ca + du, dv);
-      const rings: V3[][] = lv.map(([f, fr], n) => Array.from({ length: 10 }, (_, j): V3 => {
-        const a = ((j + (n % 2) * 0.5) / 10) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
-        // O lado da boca fica no lugar: a face da rocha é a parede do túnel.
-        const flat = face && c < -0.55 && f > 0.02 && f < 0.97;
-        const w = flat ? 0.86 / fr : 0.74 + rnd() * 0.48;
+      const N = big ? 12 : 10;
+      const rings: V3[][] = lv.map(([f, fr], n) => Array.from({ length: N }, (_, j): V3 => {
+        const a = ((j + (n % 2) * 0.5) / N) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+        const flat = o.face && c < -0.55 && f > 0.02 && f < 0.97;
+        const w = flat ? 0.86 / fr : big ? 0.82 + rnd() * 0.3 : 0.74 + rnd() * 0.48;
         const u = c * rA * fr * w, v = sn * rB * fr * (flat ? 1 : w);
         const y = n === 0 ? foot : n === lv.length - 1 ? topY : foot + H * f + (rnd() - 0.5) * 0.03;
-        return [cx + Math.cos(h) * u - Math.sin(h) * v, y, cz + Math.sin(h) * u + Math.cos(h) * v];
+        return [cx + ch * u - sh * v, y, cz + sh * u + ch * v];
       }));
-      if (face) cragY = topY;
+      if (o.face) cragY = topY;
       addB(loft(rings), rock, { grad: [0.58, 1.1, foot, topY] });
-      addB(P.jitter(P.ico(1, 1), 0.14, 31 + firs).scale(rA * 0.42, 0.016, rB * 0.46).rotateY(-h).translate(cx, topY - 0.004, cz), GRASS);
-      for (let i = 0; i < firs; i++) {
+      if (o.snow) {
+        // O cume nevado: a neve cobre o alto e escorre um pouco pelas faces.
+        addB(P.jitter(P.ico(1, 1), 0.2, 53).scale(rA * 0.34, 0.05, rB * 0.34).rotateY(-h).translate(cx, topY - 0.022, cz), '#eef2f5', { grad: [0.86, 1.04, topY - 0.06, topY + 0.02] });
+      } else addB(P.jitter(P.ico(1, 1), 0.14, 31 + (o.top ?? 0)).scale(rA * 0.42, 0.016, rB * 0.46).rotateY(-h).translate(cx, topY - 0.004, cz), GRASS);
+      for (let i = 0; i < (o.top ?? 0); i++) {
         const a = rnd() * Math.PI * 2, r = 0.25 + rnd() * 0.45;
         const [x, z] = pt(ca + du + Math.cos(a) * rA * 0.36 * r, dv + Math.sin(a) * rB * 0.36 * r);
         fir(x, topY - 0.006, z, 0.06 + rnd() * 0.04);
       }
+      // A mata sobe a encosta: abetos nos estratos de baixo e do meio, nunca na face da boca.
+      for (let i = 0; i < (o.slope ?? 0); i++) {
+        const n = 1 + Math.floor(rnd() * (big ? 5 : 4)), j = Math.floor(rnd() * N);
+        const a = ((j + (n % 2) * 0.5) / N) * Math.PI * 2;
+        if (o.face && Math.cos(a) < -0.2) continue;
+        const [px, py, pz] = rings[n][j];
+        fir(cx + (px - cx) * 0.93, py - 0.006, cz + (pz - cz) * 0.93, 0.055 + rnd() * 0.045);
+      }
       // Talude: blocos caídos no pé, do lado do vale.
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < (o.talus ?? 4); i++) {
         const a = Math.PI * (0.55 + rnd() * 0.9), r = 1.02 + rnd() * 0.12;
         const [x, z] = pt(ca + du + Math.cos(a) * rA * r, dv + Math.sin(a) * rB * r);
         const sz = 0.018 + rnd() * 0.02;
-        addB(P.jitter(P.ico(1, 0), 0.25, 7 + i + firs * 13).scale(sz, sz * 0.7, sz).translate(x, ground(x + ox, z + oz) + sz * 0.2, z), rock, { grad: [0.7, 0.95, 0, 2] });
+        addB(P.jitter(P.ico(1, 0), 0.25, 7 + i + (o.slope ?? 0) * 13).scale(sz, sz * 0.7, sz).translate(x, ground(x + ox, z + oz) + sz * 0.2, z), rock, { grad: [0.7, 0.95, 0, 2] });
       }
     };
     const early = plan.len + VIA_PLAN.crag - ca;
-    if (early < 0.1) {
-      lobe(0, 0, 0.25, 0.3, cragTop, true, 6);
-      lobe(0.1, 0.3, 0.19, 0.17, cragTop - 0.06 - rnd() * 0.04, false, 3);
-      lobe(0.12, -0.3, 0.18, 0.16, cragTop - 0.09 - rnd() * 0.05, false, 2);
+    if (early < 0.1 && peak) {
+      // Com a serra do tema, a rocha da boca é só o paredão ao pé dela, mais largo: os ombros são serras (abaixo), não torres de rocha.
+      lobe(0, 0, 0.24, 0.36, cragTop, { face: true, top: 2, slope: 2 });
+    } else if (early < 0.1) {
+      lobe(0, 0, 0.25, 0.32, cragTop, { face: true, top: 3, slope: 2 });
+      lobe(0.12, 0.36, 0.2, 0.2, cragTop + 0.08 + rnd() * 0.05, { top: 2, slope: 3, talus: 2 });
+      lobe(0.12, -0.36, 0.2, 0.2, cragTop + 0.05 + rnd() * 0.05, { top: 1, slope: 3, talus: 2 });
     } else {
       // A via entrou no morro antes do meio da ponta: a rocha da boca, mais estreita, e um espinhaço de rocha por cima do túnel até lá.
-      lobe(0, 0, 0.24, 0.24, cragTop, true, 5);
-      for (let du = 0.24; du < early + 0.08; du += 0.22) lobe(du, (rnd() - 0.5) * 0.06, 0.15, 0.19, 0, false, 1 + Math.floor(rnd() * 2));
+      lobe(0, 0, 0.24, 0.24, cragTop, { face: true, top: 3, slope: 2 });
+      for (let du = 0.24; du < early + 0.08; du += 0.22) lobe(du, (rnd() - 0.5) * 0.06, 0.15, 0.19, 0, { top: 1 + Math.floor(rnd() * 2) });
+    }
+    // O maciço atrás da boca: a serra do próprio tema (`peak`, a mesma das peças), maior que as delas, com os ombros para os lados e para
+    // trás (nenhum na frente da boca) e a mata de abetos no pé. Sem a serra no tema, um lóbulo de rocha nevado.
+    const mu = plan.len + VIA_PLAN.mountBack + VIA.mountAhead - ca;
+    const [mx, mz] = pt(ca + mu, 0);
+    const massif = (x: number, z: number, s: number, tall: number, turn: number, firs: number) => {
+      if (!peak) return false;
+      const reach = PEAK_REACH * PEAK.r * s;
+      let f = ground(x + ox, z + oz);
+      for (let i = 0; i < 8; i++) f = Math.min(f, ground(x + ox + Math.cos(i * 0.785) * reach * 0.7, z + oz + Math.sin(i * 0.785) * reach * 0.7));
+      peaks.push(peak.clone().scale(s, s * tall, s).rotateY(-(h + turn)).translate(x, f - 0.015, z));
+      // A mata no pé da serra: abetos num anel em volta do cone principal, no chão.
+      for (let i = 0; i < firs; i++) {
+        const a = rnd() * Math.PI * 2, r = PEAK.r * s * (0.98 + rnd() * 0.2);
+        const fx = x + Math.cos(a) * r, fz = z + Math.sin(a) * r;
+        const [lu] = local(fx, fz);
+        if (lu < -0.02 && Math.abs(local(fx, fz)[1]) < 0.2) continue;
+        fir(fx, ground(fx + ox, fz + oz) - 0.004, fz, 0.06 + rnd() * 0.05);
+      }
+      return true;
+    };
+    const summit = Math.max(deck.b + VIA.mount, cragTop + 0.2);
+    if (!massif(mx, mz, VIA.peak, VIA.peakTall, 1.2, 14)) lobe(mu, (rnd() - 0.5) * 0.08, 0.34, 0.4, summit + rnd() * 0.05, { slope: 10, snow: true, talus: 3 });
+    else if (early < 0.1) {
+      // Os ombros: duas serras menores dos lados da boca, um pouco para trás, para o paredão ficar no pé de um maciço e não sozinho.
+      for (const sd of [1, -1]) {
+        const [x, z] = pt(ca + mu - VIA.shoulderBack, sd * VIA.shoulderSide);
+        massif(x, z, VIA.shoulder * (0.9 + rnd() * 0.2), VIA.shoulderTall * (0.9 + rnd() * 0.2), rnd() * Math.PI * 2, 6);
+      }
+    }
+    // A serra continua pelas peças de além: uma serra em cada uma, um pouco menor, e a sela baixa na emenda com a ponta.
+    for (const [x, z] of plan.ridges) {
+      const [ru, rv] = local(x - ox, z - oz);
+      if (!massif(x - ox, z - oz, VIA.ridge * (0.92 + rnd() * 0.16), VIA.peakTall * (0.85 + rnd() * 0.2), rnd() * Math.PI * 2, 10)) lobe(ru, rv, 0.36, 0.36, summit - 0.12 - rnd() * 0.1, { top: 2, slope: 8, talus: 2 });
+      const sx = (x - ox + mx) / 2, sz = (z - oz + mz) / 2;
+      if (!massif(sx, sz, VIA.saddle, VIA.saddleTall, rnd() * Math.PI * 2, 6)) {
+        const [su, sv] = local(sx, sz);
+        lobe(su, sv, 0.22, 0.22, summit - 0.3 - rnd() * 0.06, { top: 2, slope: 4, talus: 0 });
+      }
     }
   }
   // A boca do túnel: moldura de cantaria e o vão escuro de volta inteira.
@@ -455,7 +542,8 @@ export function viaductGeometry(P: Prims, plan: ViaductPlan, deck: ViaductDeck, 
   const bodyGeo = sculpt(P, body);
   // `kit` monta as partes na ordem e sem índice: a contagem por arco vale se o total bater.
   if (bodyGeo.attributes.position.count !== verts) bays.fill(bodyGeo.attributes.position.count);
-  return { base: sculpt(P, base), body: bodyGeo, bays, crown: sculpt(P, crown), works };
+  const baseGeo = sculpt(P, base);
+  return { base: peaks.length ? mergeGeometries([baseGeo, ...peaks]) ?? baseGeo : baseGeo, body: bodyGeo, bays, crown: sculpt(P, crown), works };
 }
 
 /**
