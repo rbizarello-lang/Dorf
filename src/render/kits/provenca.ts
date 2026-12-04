@@ -264,7 +264,8 @@ export function lavoirGeometry(P: Prims): THREE.BufferGeometry {
 export function romanicaGeometry(P: Prims, [wall, roof, det]: [string, string, string], win: Col, door: Col, far = false): THREE.BufferGeometry {
   const NW = 0.13, NL = 0.2, NH = 0.1, RH = 0.03; // nave e altura do telhado
   const FZ = NL / 2; // plano da fachada
-  const BW = 0.086, BT = 0.022, BY = NH + RH - 0.006, BH = 0.15; // parede dos sinos: largura, espessura, pé, altura
+  const BW = 0.086, BT = 0.022, BY = NH, BH = 0.174; // parede dos sinos: largura, espessura, pé (nasce da fachada; o telhado a abraça), altura
+  const OY = BY + 0.096, OH = 0.042; // pé e altura dos vãos dos sinos
   const seg = far ? 6 : 12;
   const dark = '#3a2e26', bronze = '#8a6a32', cypress = '#2f4a2c';
   const parts: SPart[] = [
@@ -275,24 +276,31 @@ export function romanicaGeometry(P: Prims, [wall, roof, det]: [string, string, s
     // Abside: meia torre redonda atrás, com a meia cúpula de lajes.
     { geo: wedge([[0, 0], [0.05, 0], [0.05, NH - 0.022], [0, NH - 0.022]], seg, Math.PI, Math.PI * 2).translate(0, 0, -FZ + 0.002), color: wall, grad: [0.84, 1.05, 0, NH] },
     { geo: wedge([[0, NH - 0.022], [0.056, NH - 0.022], [0.05, NH - 0.014], [0.034, NH + 0.004], [0, NH + 0.014]], seg, Math.PI, Math.PI * 2).translate(0, 0, -FZ + 0.002), color: roof },
-    // Parede dos sinos sobre a fachada, com o frontão em ponta e a cruz.
-    { geo: block(BW, BH, BT, 0.0015, 0, BY, FZ - BT / 2), color: wall, grad: [0.86, 1.06, BY, BY + BH] },
+    // Parede dos sinos sobre a fachada, em pedaços para os dois vãos ficarem abertos: o pano de baixo, os três pilares entre
+    // os vãos e o pano de cima; o frontão em ponta e a cruz no alto.
+    { geo: P.box(BW, OY - BY, BT, 0, BY, FZ - BT / 2), color: wall, grad: [0.86, 1.06, BY, BY + BH] },
+    { geo: P.box(0.01, OH, BT, -BW / 2 + 0.005, OY, FZ - BT / 2), color: wall },
+    { geo: P.box(0.018, OH, BT, 0, OY, FZ - BT / 2), color: wall },
+    { geo: P.box(0.01, OH, BT, BW / 2 - 0.005, OY, FZ - BT / 2), color: wall },
+    { geo: P.box(BW, BY + BH - OY - OH, BT, 0, OY + OH, FZ - BT / 2), color: wall, grad: [0.92, 1.06, OY + OH, BY + BH] },
     { geo: prism(BW + 0.008, 0.034, BT + 0.006, BY + BH, 0, FZ - BT / 2), color: roof },
     { geo: P.box(0.004, 0.03, 0.004, 0, BY + BH + 0.03, FZ - BT / 2), color: dark },
     { geo: P.box(0.018, 0.004, 0.004, 0, BY + BH + 0.048, FZ - BT / 2), color: dark },
   ];
-  // Os dois vãos dos sinos atravessam a parede (frente e costas); o sino fica no meio da espessura.
+  // Os dois vãos são abertos (dá para ver o céu por eles); o arco em cima é a sombra pintada no pano de cima, nas duas
+  // faces. O sino pende no meio do vão, preso à trave.
   for (const s of [-1, 1]) {
-    const x = s * 0.021, y = BY + 0.072;
+    const x = s * 0.021;
     for (const face of [1, -1]) {
-      const z = FZ - BT / 2 + face * (BT / 2 + 0.0008);
-      parts.push({ geo: P.box(0.024, 0.042, 0.0016, x, y, z), color: dark });
-      parts.push({ geo: new THREE.CircleGeometry(0.012, far ? 4 : 8, 0, Math.PI).rotateY(face > 0 ? 0 : Math.PI).translate(x, y + 0.042, z), color: dark });
+      parts.push({ geo: new THREE.CircleGeometry(0.012, far ? 4 : 8, 0, Math.PI).rotateY(face > 0 ? 0 : Math.PI).translate(x, OY + OH, FZ - BT / 2 + face * (BT / 2 + 0.0008)), color: dark });
     }
-    if (!far) parts.push({ geo: lathe([[0.002, 0.03], [0.006, 0.028], [0.008, 0.016], [0.011, 0.002], [0.012, 0], [0, 0]], 8, x, FZ - BT / 2).translate(0, y + 0.012, 0), color: bronze, soft: 60 });
+    if (!far) {
+      parts.push({ geo: P.box(0.024, 0.003, 0.004, x, OY + OH - 0.004, FZ - BT / 2), color: dark });
+      parts.push({ geo: lathe([[0.002, 0.03], [0.006, 0.028], [0.008, 0.016], [0.011, 0.002], [0.0115, 0], [0, 0]], 8, x, FZ - BT / 2).translate(0, OY + OH - 0.034, 0), color: bronze, soft: 60 });
+    }
   }
   if (far) {
-    parts.push({ geo: P.cone(0.016, 0.1, 5, -0.09, 0, FZ - 0.01), color: cypress }, { geo: P.cone(0.014, 0.085, 5, 0.09, 0, FZ - 0.01), color: cypress });
+    parts.push({ geo: P.cone(0.017, 0.134, 5, -0.092, 0, FZ - 0.012), color: cypress }, { geo: P.cone(0.015, 0.114, 5, 0.094, 0, FZ - 0.012), color: cypress });
     return sculpt(P, parts);
   }
   // Portal em arco com duas arquivoltas de cantaria, o tímpano escuro e a porta; o óculo acima.
@@ -302,15 +310,15 @@ export function romanicaGeometry(P: Prims, [wall, roof, det]: [string, string, s
     parts.push({ geo: new THREE.RingGeometry(r - 0.004, r, 10, 1, 0, Math.PI).translate(0, 0.056, FZ + z), color: det });
     for (const s of [-1, 1]) parts.push({ geo: P.box(0.004, 0.046, 0.004, s * (r - 0.002), 0.01, FZ + z - 0.001), color: det });
   }
-  parts.push({ geo: new THREE.RingGeometry(0.007, 0.011, 10).translate(0, NH - 0.014, FZ + 0.0026), color: det });
-  parts.push({ geo: new THREE.CircleGeometry(0.007, 10).translate(0, NH - 0.014, FZ + 0.0024), color: win, glow: 1 });
+  parts.push({ geo: new THREE.RingGeometry(0.0055, 0.008, 10).translate(0, 0.0925, FZ + 0.0026), color: det });
+  parts.push({ geo: new THREE.CircleGeometry(0.0055, 10).translate(0, 0.0925, FZ + 0.0024), color: win, glow: 1 });
   // Janelas estreitas em arco dos lados (seteiras românicas) e os contrafortes.
   for (const s of [-1, 1]) {
     for (const z of [-0.055, 0.0, 0.055]) {
       parts.push({ geo: P.box(0.003, 0.026, 0.007, s * (NW / 2 + 0.0004), 0.05, z), color: win, glow: 1 });
       parts.push({ geo: new THREE.CircleGeometry(0.0035, 6, 0, Math.PI).rotateY((s * Math.PI) / 2).translate(s * (NW / 2 + 0.0018), 0.076, z), color: win, glow: 1 });
     }
-    for (const z of [-0.082, -0.028, 0.028, 0.082]) parts.push({ geo: P.taper(P.box(0.012, NH - 0.02, 0.01, s * (NW / 2 + 0.005), 0.01, z), 0.6), color: wall });
+    for (const z of [-0.082, -0.028, 0.028, 0.082]) parts.push({ geo: P.box(0.01, NH - 0.03, 0.01, s * (NW / 2 + 0.005), 0.01, z), color: wall });
     // Cornija sob o beiral.
     parts.push({ geo: P.box(0.006, 0.005, NL + 0.004, s * (NW / 2 + 0.002), NH - 0.006, 0), color: det });
   }

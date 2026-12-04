@@ -260,14 +260,16 @@ export function meetinghouseGeometry(P: Prims, [wall, roof, det]: [string, strin
     { geo: P.box(NW + 0.008, 0.008, NL + 0.008, 0, 0, 0), color: STONE },
     { geo: P.box(NW, NH - 0.008, NL, 0, 0.008, 0), color: wall, grad: [0.86, 1.04, 0, NH] },
     { geo: prism(NW + 0.014, RH, NL + 0.012, NH), color: roof, grad: [0.88, 1.08, NH, NH + RH] },
+    // A empena das pontas é de tábua, não de ardósia: um prisma da parede, mais baixo, que sai um fio além do telhado.
+    { geo: prism(NW, (RH * NW) / (NW + 0.014), NL + 0.014, NH), color: wall },
     // Torre: o quadrado, a cornija, o campanário de venezianas e a cornija de cima.
     { geo: P.box(T + 0.008, 0.008, T + 0.008, 0, 0, TZ), color: STONE },
     { geo: P.box(T, TH - 0.008, T, 0, 0.008, TZ), color: wall, grad: [0.86, 1.04, 0, TH] },
     { geo: P.box(T + 0.008, 0.006, T + 0.008, 0, TH, TZ), color: wall },
     { geo: P.box(BT, BH, BT, 0, TH + 0.006, TZ), color: wall, grad: [0.9, 1.04, TH, TH + BH] },
     { geo: P.box(BT + 0.008, 0.006, BT + 0.008, 0, TH + BH + 0.006, TZ), color: wall },
-    // Lanterna: o tambor oitavado e o anel da cornija.
-    { geo: P.cyl(0.02, 0.022, LH, seg, 0, LY, TZ), color: wall, grad: [0.9, 1.05, LY, LY + LH] },
+    // Lanterna: o anel da cornija; o miolo é escuro (entre as colunetas, mais abaixo) e, de longe, um tambor da parede.
+    { geo: P.cyl(0.02, 0.022, LH, seg, 0, LY, TZ), color: far ? wall : DARK, grad: [0.9, 1.05, LY, LY + LH] },
     { geo: P.cyl(0.025, 0.025, 0.005, seg, 0, LY + LH - 0.001, TZ), color: wall },
     // Agulha fina, com o pé que abraça a cornija.
     { geo: lathe([[0.021, SY], [0.018, SY + 0.01], [0.0035, SY + SH], [0, SY + SH + 0.004]], seg, 0, TZ), color: wall, soft: 40, grad: [0.86, 1.06, SY, SY + SH] },
@@ -279,6 +281,7 @@ export function meetinghouseGeometry(P: Prims, [wall, roof, det]: [string, strin
   parts.push({ geo: P.box(0.016, 0.004, 0.0012, 0.002, SY + SH + 0.02, TZ), color: gold });
   // Venezianas do campanário (quatro faces), colunetas da lanterna e o relógio no quadrado da torre.
   for (let k = 0; k < 4; k++) {
+    if (k === 2) continue; // atrás, a veneziana e o relógio ficariam dentro do telhado da nave
     const a = (k * Math.PI) / 2;
     parts.push({ geo: onFace(P.box(0.026, 0.03, 0.002), a, BT / 2 + 0.0006, TH + 0.012, 0, TZ), color: '#4a4440' });
     for (let j = 0; j < 4; j++) parts.push({ geo: onFace(P.box(0.026, 0.0016, 0.003), a, BT / 2 + 0.0012, TH + 0.016 + j * 0.007, 0, TZ), color: wall });
@@ -289,7 +292,6 @@ export function meetinghouseGeometry(P: Prims, [wall, roof, det]: [string, strin
     const a = ((k + 0.5) / 8) * Math.PI * 2;
     parts.push({ geo: P.box(0.0034, LH - 0.004, 0.0034, Math.cos(a) * 0.022, LY, TZ + Math.sin(a) * 0.022), color: wall });
   }
-  parts.push({ geo: P.cyl(0.016, 0.016, LH - 0.006, 8, 0, LY + 0.002, TZ), color: DARK });
   // Porta da torre com a bandeira em leque e o frontão; pilastras nos cantos da torre e da nave.
   const fz = TZ + T / 2;
   parts.push({ geo: P.box(0.022, 0.044, 0.003, 0, 0.008, fz + 0.0006), color: door });
@@ -315,8 +317,8 @@ export function meetinghouseGeometry(P: Prims, [wall, roof, det]: [string, strin
   }
   // A cerca branca de estacas do adro, dos dois lados da frente.
   for (const s of [-1, 1]) {
-    parts.push({ geo: P.box(0.05, 0.0024, 0.0024, s * 0.072, 0.012, fz + 0.03), color: '#fbf8f0' });
-    for (let i = 0; i < 8; i++) parts.push({ geo: P.box(0.0026, 0.018, 0.0018, s * (0.05 + i * 0.0066), 0, fz + 0.03), color: '#fbf8f0' });
+    parts.push({ geo: P.box(0.038, 0.0024, 0.0024, s * 0.066, 0.012, fz + 0.014), color: '#fbf8f0' });
+    for (let i = 0; i < 6; i++) parts.push({ geo: P.box(0.0026, 0.018, 0.0018, s * (0.05 + i * 0.0066), 0, fz + 0.014), color: '#fbf8f0' });
   }
   return sculpt(P, parts);
 }
