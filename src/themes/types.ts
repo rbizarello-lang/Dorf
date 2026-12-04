@@ -415,7 +415,10 @@ export type GateStyle =
   | 'brick' // portão de cidade de tijolo (stadspoort): pilares, frontão de degraus e torrezinha com relógio
   | 'pylon' // pilone egípcio: duas torres de paredes inclinadas, cornija e travessa
   | 'porteira' // porteira de fazenda: mourões, travessa com tabuleta e uma folha aberta
-  | 'dragon'; // pórtico de madeira escura com cabeças de dragão nos pilares (nórdico)
+  | 'dragon' // pórtico de madeira escura com cabeças de dragão nos pilares (nórdico)
+  | 'portail' // portal de aldeia provençal: arco pleno de calcário e campanário de ferro batido com o sino
+  | 'arbor' // arco de treliça branco com cercas de estacas e hera vermelha de outono (Nova Inglaterra)
+  | 'kervansaray'; // portal de caravançarai seljúcida: pishtaq de pedra, arco quebrado, muqarnas e faixas lavradas
 /** Ponte de pedestres sobre o rio, entre a vila e a outra margem. */
 export type BridgeStyle =
   | 'stone' // arco de pedra com parapeito
