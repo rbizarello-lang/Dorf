@@ -80,6 +80,8 @@ export const provenca: Theme = {
       { kit: 'anforas', where: 'quintal', tier: 1, weight: 0.6, colors: ['#c47448', '#b06a44'] },
       { kit: 'canteiro', where: 'quintal', tier: 1, weight: 0.5, colors: ['#6e7f55', '#8a9670'] },
       { kit: 'barris', where: 'quintal', tier: 2, weight: 0.4, colors: ['#8a6a4a', '#6f5a40'] },
+      // A lavanda colhida secando de cabeça para baixo, à porta e na beira do campo.
+      { kit: 'lavanda', where: 'quintal', tier: 1, weight: 0.6, colors: ['#8a78c0', '#7b6bb5'] },
       { kit: 'bebedouro', where: 'praca', tier: 1, weight: 1, colors: ['#d6ccb4', '#c8bc9e'] },
       { kit: 'vasos', where: 'praca', tier: 2, weight: 0.8, colors: ['#c47448', '#8a7fae'] },
       { kit: 'marco', where: 'rua', tier: 1, weight: 1, colors: ['#d6ccb4', '#c8bc9e'] },
@@ -87,6 +89,7 @@ export const provenca: Theme = {
       // Colheita da lavanda: os feixes atados e os sacos para a destilaria.
       { kit: 'feixes', where: 'lavoura', tier: 1, weight: 1, colors: ['#8574bd', '#7b6bb5'] },
       { kit: 'cestos', where: 'lavoura', tier: 1, weight: 0.8, colors: ['#8a7cc2', '#c8a86a'] },
+      { kit: 'lavanda', where: 'lavoura', tier: 2, weight: 0.6, colors: ['#8a78c0', '#7b6bb5'] },
       { kit: 'sacos', where: 'lavoura', tier: 2, weight: 0.6, colors: ['#d8ccb0', '#c8bc9c'] },
       { kit: 'feno', where: 'prado', tier: 1, weight: 0.8, colors: ['#d0b870', '#c0a860'] },
       { kit: 'bebedouro', where: 'prado', tier: 1, weight: 0.7, colors: ['#d6ccb4', '#c8bc9e'] },

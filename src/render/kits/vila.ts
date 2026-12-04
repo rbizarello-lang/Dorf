@@ -248,6 +248,67 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
       }
       break;
     }
+    case 'tapetes': {
+      // Kilims pendurados para arejar: dois esteios e a vara, um tapete na cor da instância com as faixas escuras e claras do
+      // tear, outro de desenho fixo, e um enrolado no chão. Cada tapete cai dos dois lados da vara.
+      parts.push({ geo: cyl(0.0018, 0.0022, 0.032, 5, -0.032, 0, 0), color: wood }, { geo: cyl(0.0018, 0.0022, 0.032, 5, 0.032, 0, 0), color: wood });
+      parts.push({ geo: cyl(0.0015, 0.0015, 0.068, 5).rotateZ(Math.PI / 2).translate(0.034, 0.031, 0), color: wood });
+      const rug = (x: number, w: number, h: number, base: string, tint: number, bands: [number, string][]) => {
+        for (const side of [1, -1]) {
+          const z = side * 0.0022, hh = side > 0 ? h : h * 0.7;
+          parts.push({ geo: box(w, hh, 0.001, x, 0.031 - hh, z), color: base, tint, grad: [0.84, 1.04, 0.031 - hh, 0.031] });
+          if (side > 0) for (const [f, c] of bands) parts.push({ geo: box(w + 0.0004, 0.0022, 0.0012, x, 0.031 - h * f, z + 0.0004), color: c });
+        }
+      };
+      rug(-0.014, 0.028, 0.025, '#ffffff', 1, [[0.25, '#2f2a3c'], [0.5, '#e8dcc0'], [0.78, '#2f2a3c']]);
+      rug(0.017, 0.024, 0.022, '#9a3a2e', 0, [[0.2, '#e0b050'], [0.45, '#2f4c8c'], [0.7, '#e0b050'], [0.9, '#2f4c8c']]);
+      parts.push({ geo: cyl(0.0042, 0.0042, 0.03, 7).rotateZ(Math.PI / 2).translate(0.015, 0.0042, 0.016), color: '#ffffff', tint: 1, grad: [0.82, 1.04, 0, 0.0084] });
+      break;
+    }
+    case 'damascos': {
+      // Damascos (ou uvas) secando ao sol: o cavalete baixo de madeira e duas bandejas rasas cheias de frutas, na cor da instância.
+      for (const [x, z] of [[-0.022, -0.01], [0.022, -0.01], [-0.022, 0.01], [0.022, 0.01]] as const) parts.push({ geo: box(0.0025, 0.011, 0.0025, x, 0, z), color: wood });
+      parts.push({ geo: box(0.05, 0.002, 0.026, 0, 0.011, 0), color: wood });
+      for (const [tx, k] of [[-0.012, 0], [0.012, 1]] as const) {
+        parts.push({ geo: box(0.022, 0.002, 0.022, tx, 0.013, 0), color: '#c9a45c' });
+        for (let i = 0; i < 9; i++) {
+          const fx = tx + ((i % 3) - 1) * 0.0062 + ((i * 7 + k) % 3) * 0.0006, fz = (Math.floor(i / 3) - 1) * 0.0062;
+          parts.push({ geo: new THREE.IcosahedronGeometry(0.0026, 0).scale(1, 0.7, 1).translate(fx, 0.0165, fz), color: '#ffffff', tint: 1 });
+        }
+      }
+      break;
+    }
+    case 'lavanda': {
+      // Secador de lavanda: dois esteios, a vara e cinco ramos pendurados de cabeça para baixo, os talos atados e a flor na
+      // cor da instância.
+      parts.push({ geo: cyl(0.0018, 0.0022, 0.036, 5, -0.026, 0, 0), color: wood }, { geo: cyl(0.0018, 0.0022, 0.036, 5, 0.026, 0, 0), color: wood });
+      parts.push({ geo: cyl(0.0015, 0.0015, 0.056, 5).rotateZ(Math.PI / 2).translate(0.028, 0.035, 0), color: wood });
+      for (let i = 0; i < 5; i++) {
+        const x = -0.018 + i * 0.009, drop = 0.004 + (i % 2) * 0.002;
+        // O talo sobe até a vara: o ramo fica preso nela, não solto no ar.
+        parts.push({ geo: cyl(0.0024, 0.0016, 0.008 + drop, 5).translate(x, 0.035 - drop - 0.008, 0), color: '#7d8c6c' });
+        parts.push({ geo: box(0.0034, 0.0016, 0.0034, x, 0.035 - drop - 0.002, 0), color: '#8a6a44' });
+        parts.push({ geo: cone(0.0042, 0.013, 6).rotateX(Math.PI).translate(x, 0.035 - drop - 0.008, 0), color: '#ffffff', tint: 1, grad: [0.8, 1.06, 0.01, 0.025] });
+      }
+      // Um cesto de ramos cortados no pé do secador.
+      parts.push({ geo: cyl(0.0075, 0.0058, 0.008, 7, 0.006, 0, 0.012), color: '#c9a45c' });
+      parts.push({ geo: new THREE.IcosahedronGeometry(0.0068, 0).scale(1, 0.55, 1).translate(0.006, 0.0085, 0.012), color: '#ffffff', tint: 1 });
+      break;
+    }
+    case 'sidra': {
+      // Sidra da colheita: dois barris de pé com aros, um engradado de ripas cheio de maçãs na cor da instância e duas
+      // maçãs caídas no chão.
+      const barrel = '#8a5a34';
+      for (const [x, z, h] of [[-0.014, -0.004, 0.02], [0.001, -0.01, 0.018]] as const) {
+        parts.push({ geo: cyl(0.0078, 0.0078, h, 8, x, 0, z), color: barrel, grad: [0.8, 1.08, 0, h] });
+        for (const y of [h * 0.2, h * 0.7]) parts.push({ geo: tube(0.0083, 0.0083, 0.002, 8, x, y, z), color: '#4a4038' });
+      }
+      parts.push({ geo: box(0.022, 0.011, 0.016, 0.014, 0, 0.008), color: '#b08a5a', grad: [0.82, 1.04, 0, 0.011] });
+      for (const y of [0.003, 0.0075]) parts.push({ geo: box(0.0225, 0.0015, 0.0165, 0.014, y, 0.008), color: '#8a6a44' });
+      for (let i = 0; i < 6; i++) parts.push({ geo: new THREE.IcosahedronGeometry(0.0034, 0).translate(0.0072 + (i % 3) * 0.0068, 0.0115, 0.0045 + Math.floor(i / 3) * 0.007), color: '#ffffff', tint: 1 });
+      for (const [x, z] of [[-0.004, 0.016], [0.027, 0.02]] as const) parts.push({ geo: new THREE.IcosahedronGeometry(0.0032, 0).translate(x, 0.0032, z), color: '#ffffff', tint: 1 });
+      break;
+    }
   }
   return kit(parts).scale(PROP_SCALE, PROP_SCALE, PROP_SCALE);
 }

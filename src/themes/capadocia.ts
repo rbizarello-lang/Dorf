@@ -85,6 +85,9 @@ export const capadocia: Theme = {
       { kit: 'cestos', where: 'quintal', tier: 1, weight: 0.7, colors: ['#7a3a4a', '#c8a050'] },
       { kit: 'tina', where: 'quintal', tier: 1, weight: 0.4, colors: ['#e8dcc8', '#8a5a44'] },
       { kit: 'sacos', where: 'quintal', tier: 2, weight: 0.5, colors: ['#d8ccb0', '#c8bc9c'] },
+      // Os kilims arejando na vara e os damascos secando ao sol, na cor da fruta (ou a uva roxa das vinhas).
+      { kit: 'tapetes', where: 'quintal', tier: 1, weight: 0.6, colors: ['#a83a2f', '#2f4c8c', '#c8803a'] },
+      { kit: 'damascos', where: 'quintal', weight: 0.6, colors: ['#e8902a', '#d87a20', '#6a3a5a'] },
       // Pracinha.
       { kit: 'bebedouro', where: 'praca', tier: 2, weight: 1, colors: ['#d2b896', '#c8a888'] },
       { kit: 'vasos', where: 'praca', tier: 2, weight: 0.8, colors: ['#b8643a', '#c87a4a'] },
@@ -94,6 +97,7 @@ export const capadocia: Theme = {
       // Lavoura.
       { kit: 'cestos', where: 'lavoura', tier: 1, weight: 1, colors: ['#7a3a4a', '#8e4a3a'] },
       { kit: 'feixes', where: 'lavoura', tier: 1, weight: 0.6, colors: ['#d0b870', '#c0a860'] },
+      { kit: 'damascos', where: 'lavoura', tier: 2, weight: 0.6, colors: ['#e8902a', '#6a3a5a'] },
       { kit: 'sacos', where: 'lavoura', tier: 2, weight: 0.5, colors: ['#d8ccb0', '#c8bc9c'] },
       // Planalto.
       { kit: 'bebedouro', where: 'prado', tier: 1, weight: 0.8, colors: ['#d2b896', '#c8a888'] },

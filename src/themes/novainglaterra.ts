@@ -86,6 +86,8 @@ export const novainglaterra: Theme = {
       { kit: 'cerca', where: 'quintal', tier: 1, weight: 0.6, colors: ['#ffffff'] },
       { kit: 'cestos', where: 'quintal', tier: 1, weight: 0.5, colors: ['#c8452f', '#e8c86a'] },
       { kit: 'tina', where: 'quintal', tier: 1, weight: 0.4, colors: ['#f0ead8', '#3f5f8a'] },
+      // A sidra do outono: os barris e o engradado de maçãs vermelhas e amarelas.
+      { kit: 'sidra', where: 'quintal', tier: 1, weight: 0.6, colors: ['#b5332a', '#c8442a', '#d8a030'] },
       { kit: 'sacos', where: 'quintal', tier: 2, weight: 0.4, colors: ['#d8ccb0', '#c8bc9c'] },
       // Pracinha.
       { kit: 'bebedouro', where: 'praca', tier: 2, weight: 1, colors: ['#a8a49a', '#98948a'] },
@@ -95,6 +97,7 @@ export const novainglaterra: Theme = {
       { kit: 'lenha', where: 'rua', tier: 2, weight: 0.5, colors: ['#5a4638', '#6a5040'] },
       // Lavoura.
       { kit: 'feixes', where: 'lavoura', tier: 1, weight: 1, colors: ['#d0b870', '#c0a860'] },
+      { kit: 'sidra', where: 'lavoura', tier: 2, weight: 0.5, colors: ['#b5332a', '#d8a030'] },
       { kit: 'sacos', where: 'lavoura', tier: 2, weight: 0.5, colors: ['#d8ccb0', '#c8bc9c'] },
       { kit: 'cestos', where: 'lavoura', tier: 2, weight: 0.4, colors: ['#c8452f', '#e8c86a'] },
       // Prado.

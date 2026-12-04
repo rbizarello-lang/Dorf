@@ -273,7 +273,11 @@ export type PropKit =
   | 'cerca' // cercado de quintal em L
   | 'bandeirolas' // dois mastros e um fio de bandeirolas (praça em festa)
   | 'divisa' // lance reto de cerca de divisa entre dois terrenos (`ThemeDetails.fence`)
-  | 'muro'; // lance de muro de pedra seca, a divisa de `ThemeDetails.fenceKit: 'muro'`
+  | 'muro' // lance de muro de pedra seca, a divisa de `ThemeDetails.fenceKit: 'muro'`
+  | 'tapetes' // kilims pendurados numa vara e um enrolado no chão (Capadócia)
+  | 'damascos' // cavalete com bandejas de frutas secando ao sol (Capadócia)
+  | 'lavanda' // secador com ramos de lavanda de cabeça para baixo e o cesto (Provença)
+  | 'sidra'; // barris de sidra e o engradado de maçãs (Nova Inglaterra)
 
 /** Lugar da peça onde um detalhe parado pode ficar (`DetailSpec.where`). */
 export type DetailWhere =
