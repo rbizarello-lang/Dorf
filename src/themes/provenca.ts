@@ -158,6 +158,18 @@ export const provenca: Theme = {
       effect: [{ kind: 'kit', kit: 'abadia', scale: 2.6, size: 0.13, where: 'campo' }, { kind: 'som', sound: 'coro' }],
     },
     {
+      // Segredo causado: um rio comprido que chega à aldeia ganha o lavadouro de pedra na margem, com a roupa estendida e os
+      // patos na água. O rio só encosta nele mesmo, então quem o leva até a vila o faz de propósito.
+      id: 'lavadouro',
+      name: 'O lavadouro da aldeia',
+      note: 'O rio chegou à aldeia: os moradores cobrem um tanque de pedra na margem, e a roupa já está no varal.',
+      lore: 'Quase toda aldeia da Provença tem o seu lavoir, um tanque de pedra coberto, cheio por uma bica e com a borda inclinada onde se esfregava e batia a roupa. A maior parte foi construída no século XIX, depois das epidemias de cólera, quando a lei francesa de 1851 passou a pagar parte da obra dos lavadouros públicos. As lavadeiras iam de joelhos, num caixote forrado de palha, e o lavadouro era o lugar das notícias da aldeia.',
+      hint: 'Leve um rio comprido até a aldeia.',
+      when: [{ kind: 'grupo', terrain: T.Water, min: 4 }, { kind: 'bordas', terrain: T.Village, min: 1 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'lavoir', scale: 2.2, size: 0.1, where: 'margem' }, { kind: 'bichos', animal: 'duck', n: 2, colors: ['#f2eee4', '#7a6a52'] }, { kind: 'som', sound: 'sinos' }],
+    },
+    {
       id: 'noite-de-sao-joao',
       name: 'Noite de São João',
       note: 'Noite de São João: a aldeia desce com lanternas para acender a fogueira na praça.',

@@ -55,6 +55,8 @@ export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'e
   | 'tulipa-dourada'
   // abadia: a abadia cisterciense de Sénanque com o claustro e as fileiras de lavanda (Provença; src/render/kits/provenca.ts)
   | 'abadia'
+  // lavoir: o lavadouro da aldeia, tanque de pedra coberto de telha-canal com a bica, o varal e o cesto (Provença; src/render/kits/provenca.ts)
+  | 'lavoir'
   // acucar: a cabana de açúcar de bordo com o vapor, a fornalha, a lenha e os baldes nos troncos (Nova Inglaterra; src/render/kits/novainglaterra.ts)
   | 'acucar'
   // pombal: o pombal escavado no tufo com a fachada pintada, a escada e os pombos (Capadócia; src/render/kits/capadocia.ts)

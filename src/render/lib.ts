@@ -2097,6 +2097,8 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
       return kit(goldenTulipParts());
     case 'abadia':
       return prov.abadiaGeometry(PRIMS);
+    case 'lavoir':
+      return prov.lavoirGeometry(PRIMS);
     case 'acucar':
       return ni.sugarShackGeometry(PRIMS);
     case 'pombal':
