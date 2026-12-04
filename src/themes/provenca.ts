@@ -108,7 +108,9 @@ export const provenca: Theme = {
     bunting: ['#c8362a', '#f2ead8', '#e8c84a'],
     garden: 0.3,
     meadow: 0.45,
-    fence: ['#8a6a4a', '#7a5a3e'],
+    // Muretes de pedra seca de calcário, como os das bories e dos terraços da garrigue.
+    fence: ['#d6ccb4', '#cbbfa2', '#ddd2ba'],
+    fenceKit: 'muro',
   },
   animals: { kind: 'sheep', colors: ['#ece4d2', '#d8ccb4', '#e4dccb'] },
   fauna: [

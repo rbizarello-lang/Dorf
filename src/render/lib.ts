@@ -2884,7 +2884,7 @@ export class Lib {
     // Peças de chão do prado (Theme.groundKits): `ground:<kit>`.
     for (const g of theme.groundKits ?? []) {
       if (this.geos.has(`ground:${g.kit}`)) continue;
-      set(`ground:${g.kit}`, isModelo(g.kit) ? modeloGeometry(modeloId(g.kit)) : g.kit === 'borie' ? prov.borieGeometry(PRIMS).scale(1.5, 1.5, 1.5) : termiteMoundGeometry(TOOLS));
+      set(`ground:${g.kit}`, isModelo(g.kit) ? modeloGeometry(modeloId(g.kit)) : g.kit === 'borie' ? prov.borieGeometry(PRIMS).scale(1.5, 1.5, 1.5) : g.kit === 'chamine' ? cap.pinnacleGeometry(PRIMS).scale(1.9, 1.9, 1.9) : termiteMoundGeometry(TOOLS));
       const far = isModelo(g.kit) ? modeloGeometry(modeloId(g.kit), undefined, true) : null;
       if (far) this.farGeos.set(`ground:${g.kit}`, far);
     }
@@ -2924,7 +2924,7 @@ export class Lib {
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;
     // O kit de um detalhe parado é desenhado em código (`PropKit`) ou vem do catálogo de modelos prontos (`modelo:<id>`).
-    const props = new Set<PropKit | ModeloKit>([...(det?.scatter ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : []), ...(det?.bunting?.length ? (['bandeirolas'] as const) : []), ...(det?.fence?.length ? (['divisa'] as const) : [])]);
+    const props = new Set<PropKit | ModeloKit>([...(det?.scatter ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : []), ...(det?.bunting?.length ? (['bandeirolas'] as const) : []), ...(det?.fence?.length ? [det.fenceKit ?? 'divisa'] : [])]);
     const light = new Set((det?.scatter ?? []).filter((p) => p.light).map((p) => p.kit));
     for (const k of props) set(`prop:${k}`, isModelo(k) ? (light.has(k) && modeloGeometry(modeloId(k), undefined, true)) || modeloGeometry(modeloId(k)) : propGeometry(k, theme.trunk));
     if (det?.scarecrow) set('scarecrow', scarecrowGeometry(theme.trunk));

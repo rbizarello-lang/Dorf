@@ -113,6 +113,11 @@ const inHex = (x: number, z: number) => [0, 1, 2, 3, 4, 5].every((e) => {
 const totals: string[] = [];
 for (const theme of THEMES) {
   const det = theme.details;
+  // Kit da divisa (`fenceKit`: cerca de madeira ou muro de pedra). Se o mesmo kit também é enfeite solto do tema, as regras só
+  // da divisa (camada, vila ou lavoura, quantas por peça) não valem para ele.
+  const fk = `prop:${det?.fenceKit ?? 'divisa'}`;
+  const fenceOnly = !(det?.scatter ?? []).some((p) => `prop:${p.kit}` === fk);
+  const late = (k: string) => (k === fk ? (fenceOnly ? 2 : 0) : (LATE[k] ?? 0));
   const bare: Theme = { ...theme, details: undefined };
   const count: Record<string, number> = {};
   const add = (k: string) => (count[k] = (count[k] ?? 0) + 1);
@@ -135,7 +140,7 @@ for (const theme of THEMES) {
         const body = BODY[theme.houses[Number(o.key.slice(5))].body];
         return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body.w * o.sx * FOOT_HALF, hd: body.d * o.sz * FOOT_HALF };
       });
-      const kits = new Set<string>([...(det.scatter ?? []).map((p) => `prop:${p.kit}`), ...(det.stalls?.length ? ['prop:banca'] : []), ...(det.bunting?.length ? ['prop:bandeirolas'] : []), ...(det.fence?.length ? ['prop:divisa'] : [])]);
+      const kits = new Set<string>([...(det.scatter ?? []).map((p) => `prop:${p.kit}`), ...(det.stalls?.length ? ['prop:banca'] : []), ...(det.bunting?.length ? ['prop:bandeirolas'] : []), ...(det.fence?.length ? [fk] : [])]);
       tiers.forEach((withD, tier) => {
         // O resto da peça não muda: o chão, a água e toda a decoração de antes, na mesma ordem; os detalhes vêm depois.
         ok(same(plain.pos, withD.pos) && same(plain.col, withD.col) && same(plain.water, withD.water), `${theme.id}: o chão e a água não mudam (${where}, camada ${tier})`);
@@ -154,7 +159,7 @@ for (const theme of THEMES) {
           // Fora da planta de toda casa (a mesma planta da fundação, que já conta o que a Paisagem viva alarga).
           ok(walls.every((h) => Math.abs((d.x - h.x) * h.cs - (d.z - h.z) * h.sn) > h.hw || Math.abs((d.x - h.x) * h.sn + (d.z - h.z) * h.cs) > h.hd), `${theme.id}: ${d.key} fora das casas (${where})`);
           ok(d.anim === ANIM[d.key], `${theme.id}: ${d.key} com o movimento certo (${d.anim})`);
-          ok((isTree(d.key) ? 2 : (LATE[d.key] ?? 0)) <= tier, `${theme.id}: ${d.key} só a partir da camada ${LATE[d.key]} (apareceu na ${tier})`);
+          ok((isTree(d.key) ? 2 : late(d.key)) <= tier, `${theme.id}: ${d.key} só a partir da camada ${late(d.key)} (apareceu na ${tier})`);
           if (tier === 3) add(d.key === 'prop:banca' && Math.hypot(d.x, d.z) < 0.14 ? 'banca na praça' : isTree(d.key) ? 'árvore de quintal' : d.key);
         }
         if (tier < 3) return;
@@ -168,8 +173,8 @@ for (const theme of THEMES) {
         ok(edges.includes(W) || !num('folk:rod'), `${theme.id}: pescador só com água (${seed})`);
         ok(edges.includes(F) || !num('folk:axe'), `${theme.id}: lenhador só com mata (${seed})`);
         ok(edges.includes(V) || (!num('yard:hen') && !num('yard:dog') && !num('folk:plain') && !num('prop:bandeirolas') && !num('bush') && !extra.some((d) => isTree(d.key))), `${theme.id}: galinhas, cão, vendedor, bandeirolas e verde de quintal só com vila (${seed})`);
-        ok(edges.includes(V) || edges.includes(C) || !num('prop:divisa'), `${theme.id}: cerca de divisa só com vila ou lavoura (${seed})`);
-        ok(num('prop:divisa') <= 4 && num('prop:bandeirolas') <= 2, `${theme.id}: até duas divisas e dois fios de bandeirolas (${where})`);
+        ok(edges.includes(V) || edges.includes(C) || !(fenceOnly && num(fk)), `${theme.id}: cerca de divisa só com vila ou lavoura (${seed})`);
+        ok((!fenceOnly || num(fk) <= 4) && num('prop:bandeirolas') <= 2, `${theme.id}: até duas divisas e dois fios de bandeirolas (${where})`);
         ok(num('folk:staff') > 0 || !num('fire'), `${theme.id}: fogueira só com pastor (${seed})`);
         ok(num('folk:hoe') <= 2 && num('yard:hen') <= 4 && ['scarecrow', 'folk:wash', 'folk:staff', 'folk:rod', 'folk:axe', 'folk:plain', 'yard:dog', 'fire'].every((k) => num(k) <= 1), `${theme.id}: no máximo um de cada por peça (${where})`);
         if (det.herd) ok(num('animal') <= det.herd.size[1], `${theme.id}: o rebanho cabe no tamanho pedido (${seed})`);
@@ -183,7 +188,7 @@ for (const theme of THEMES) {
   for (const p of det.scatter ?? []) ok((count[`prop:${p.kit}`] ?? 0) > 3, `${theme.id}: o enfeite ${p.kit} aparece (${count[`prop:${p.kit}`] ?? 0})`);
   if (det.stalls?.length) ok((count['banca na praça'] ?? 0) > 5 && (count['folk:plain'] ?? 0) > 5, `${theme.id}: há bancas na pracinha (${count['banca na praça'] ?? 0}) e vendedores (${count['folk:plain'] ?? 0})`);
   if (det.bunting?.length) ok((count['prop:bandeirolas'] ?? 0) > 5, `${theme.id}: há bandeirolas (${count['prop:bandeirolas'] ?? 0})`);
-  if (det.fence?.length) ok((count['prop:divisa'] ?? 0) > 40, `${theme.id}: há cercas de divisa (${count['prop:divisa'] ?? 0})`);
+  if (det.fence?.length) ok((count[fk] ?? 0) > 40, `${theme.id}: há cercas de divisa (${count[fk] ?? 0})`);
   if (det.garden) ok((count.bush ?? 0) > 20 && (count['árvore de quintal'] ?? 0) > 20, `${theme.id}: há verde de quintal (${count.bush ?? 0} arbustos, ${count['árvore de quintal'] ?? 0} árvores)`);
   if (det.farmer) ok((count['folk:hoe'] ?? 0) > 20, `${theme.id}: há lavradores (${count['folk:hoe'] ?? 0})`);
   if (det.scarecrow) ok((count.scarecrow ?? 0) > 20, `${theme.id}: há espantalhos (${count.scarecrow ?? 0})`);

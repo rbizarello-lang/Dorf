@@ -4712,7 +4712,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           for (const rad of [0.4, 0.61]) {
             const x = ux * rad, z = uz * rad;
             if (!inHex(x, z, 0.1) || !free(x, z, 0.05) || !offHomes(x, z, 0.04) || !offRoad(x, z, 0.05) || !dry(x, z, 0.04) || !offLane(x, z, 0.03) || !plotFree(x, z)) continue;
-            D('prop:divisa', x, 0, z, Math.atan2(-uz, ux), 1, col.clone().multiplyScalar(0.94 + sh * 0.12));
+            D(`prop:${det.fenceKit ?? 'divisa'}`, x, 0, z, Math.atan2(-uz, ux), 1, col.clone().multiplyScalar(0.94 + sh * 0.12));
             taken.push([x, z]);
           }
         }

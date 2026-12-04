@@ -99,6 +99,7 @@ export const novainglaterra: Theme = {
       // Prado.
       { kit: 'bebedouro', where: 'prado', tier: 1, weight: 0.8, colors: ['#a8a49a', '#98948a'] },
       { kit: 'feno', where: 'prado', tier: 1, weight: 0.8, colors: ['#d0b870', '#c0a860'] },
+      { kit: 'muro', where: 'prado', tier: 1, weight: 0.9, colors: ['#9a978e', '#8a877e', '#a6a199'] },
       { kit: 'cerca', where: 'prado', tier: 2, weight: 0.5, colors: ['#ffffff'] },
       { kit: 'marco', where: 'prado', tier: 2, weight: 0.3, colors: ['#98948a', '#81898a'] },
       // Orla da mata.
@@ -122,7 +123,9 @@ export const novainglaterra: Theme = {
     bunting: ['#a83a2f', '#f0ead8', '#2f5f4a'],
     garden: 0.35,
     meadow: 0.5,
-    fence: ['#7a5a3e', '#8a6a4a'],
+    // Divisas de pedra seca: as pedras que o arado tirava do campo viravam os muros baixos que cortam os pastos da região.
+    fence: ['#9a978e', '#8a877e', '#a6a199'],
+    fenceKit: 'muro',
   },
   animals: { kind: 'cow', colors: ['#1e1a18', '#efe8dc', '#8a5a3a'] },
   fauna: [

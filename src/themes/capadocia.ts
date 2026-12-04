@@ -121,6 +121,8 @@ export const capadocia: Theme = {
   },
   animals: { kind: 'goat', colors: ['#3a302a', '#e8dcc8', '#8a6a4a'] },
   // Anacronismo pedido pelo Roger: os balões da Capadócia de hoje, à deriva no vento da manhã.
+  // Agulhas de tufo soltas no prado: a paisagem das chaminés de fada vai além das peças com relevo.
+  groundKits: [{ kit: 'chamine', chance: 0.45, colors: ['#e2bc98', '#dcaa82', '#e8c8a8'], count: [1, 1] }],
   balloons: { colors: ['#d23a2a', '#e8a62b', '#2f6fb8', '#3f9a5a', '#9a4ea8', '#e46a2a'], n: [4, 6] },
   fauna: [
     { kind: 'donkey', weight: 1, colors: ['#8a7a6a', '#6a5a4a', '#a89a8a'], time: 'dia', where: 'prado', chance: 0.18 },
@@ -138,7 +140,7 @@ export const capadocia: Theme = {
   atmos: { haze: 1.05, hazeColor: '#d8d8d8', wind: 0.6, filter: [1.01, 1, 1.02] },
   season: 1,
   // O relevo são as chaminés de fada: tufo claro com chapéu de basalto, em grupos sobre um talude comum.
-  relief: { amp: 0.6, style: 'chamine', rock: '#dcaa82', monastery: 0.4 },
+  relief: { amp: 0.9, style: 'chamine', rock: '#dcaa82', monastery: 0.4 },
   synergy: { lumber: 'Carpintaria do vale', mill: 'Lagar de pedra', pasture: 'Pasto das cabras', apiary: 'Colmeias do vale' },
   blessingNames: { cartographers: 'Guias de caravana', builders: 'Talhadores de tufo', pilgrims: 'Hospedeiros dos peregrinos' },
   folk: { skin: '#cfa888', hat: 'scarf', hatColor: '#8e4a3a' },
