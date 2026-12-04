@@ -2140,11 +2140,28 @@ function boatGeometry(kind: BoatKind, colors: [string, string], part: 'all' | 'h
   return mergeGeometries([boatBody(kind, colors, part), boatFlag()])!;
 }
 
-/** Bandeira de popa dos barcos que viajam: a cor da instância é a dela. */
+/**
+ * Estudo da luz: lanternas de bordo e de carroça (`?luz=diorama` e `?luz=base` as tiram, para capturas antes e depois com o mesmo
+ * build). São geometria dos kits que já existem (`glow`), então acendem com a noite como as janelas, sem lote nem draw call.
+ */
+let LANTERNS = true;
+export function setLanternBase(on: boolean) {
+  LANTERNS = !on;
+}
+
+/** Lanterna num gancho: a haste, o vidro aceso à noite e a tampa. `x`, `y`, `z` é o pé da haste; `h` a altura dela. */
+const hangLantern = (x: number, y: number, z: number, h: number): Part[] => [
+  { geo: cyl(0.0014, 0.0017, h, 4, x, y, z), color: '#3a342c' },
+  { geo: box(0.011, 0.012, 0.011, x, y + h - 0.001, z), color: '#ffd98a', glow: 1 },
+  { geo: cone(0.0095, 0.006, 4, x, y + h + 0.011, z), color: '#2a2622' },
+];
+
+/** Bandeira de popa dos barcos que viajam (a cor da instância é a dela) e, na proa, a lanterna de bordo. */
 const boatFlag = () =>
   kit([
     { geo: cyl(0.0015, 0.0018, 0.05, 4, -0.04, 0.012), color: '#4a3a30' },
     { geo: flagGeo(0.028, 0.016, 0.052).rotateY(Math.PI).translate(-0.04, 0, 0), color: '#ffffff', tint: 1 },
+    ...(LANTERNS ? hangLantern(0.043, 0.012, 0, 0.026) : []),
   ]);
 
 function boatBody(kind: BoatKind, [hullC, sailC]: [string, string], part: 'all' | 'hull' | 'rig' = 'all'): THREE.BufferGeometry {
@@ -2272,7 +2289,7 @@ function vehicleGeometry(kind: VehicleKind, [body, det]: [string, string], anima
       return {
         head: animalGeometry('horse'),
         // Caçamba aberta: os caixotes (`cargo`) sentam na borda de cima (y = 0,034).
-        car: kit([{ geo: box(0.05, 0.016, 0.034, 0, 0.018), color: body }, ...wheels([0], 0.016, 0.02), { geo: box(0.04, 0.003, 0.003, 0.04, 0.024, 0.01), color: '#5a4032' }, { geo: box(0.04, 0.003, 0.003, 0.04, 0.024, -0.01), color: '#5a4032' }]),
+        car: kit([{ geo: box(0.05, 0.016, 0.034, 0, 0.018), color: body }, ...wheels([0], 0.016, 0.02), { geo: box(0.04, 0.003, 0.003, 0.04, 0.024, 0.01), color: '#5a4032' }, { geo: box(0.04, 0.003, 0.003, 0.04, 0.024, -0.01), color: '#5a4032' }, ...(LANTERNS ? hangLantern(0.022, 0.03, 0.015, 0.016) : [])]),
       };
     case 'oxcart':
       // Carro de boi à frente e, atrás, uma mula de tropa carregada (o comboio da estrada).
@@ -3636,7 +3653,8 @@ export class Lib {
     for (const [k, g] of Object.entries(workedGeometries(theme))) set(k, g);
     for (const [k, g] of Object.entries(fishingGeometries(theme))) set(k, g);
     // Barco de pesca ancorado no cais: o casco do tema, sem a bandeira dos que viajam.
-    set('moored', boatBody(theme.boat, theme.boatColors));
+    // Leva a lanterna de popa acesa à noite (estudo da luz): o cais vira um ponto de luz na água.
+    set('moored', LANTERNS ? mergeGeometries([boatBody(theme.boat, theme.boatColors), kit(hangLantern(-0.04, 0.012, 0, 0.024))])! : boatBody(theme.boat, theme.boatColors));
     // Piloto de modelos prontos (`Theme.models`, só com `?modelos`): o modelo toma o lugar do kit, com a mesma chave.
     // O barco que viaja leva a bandeira de sempre (a cor da instância é a dela) e não baixa o mastro sob a ponte.
     // Os pesados têm versão leve de longe (`farGeos`, a mesma troca das árvores no zoom aberto).

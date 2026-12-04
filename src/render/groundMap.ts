@@ -200,10 +200,10 @@ export class GroundMap {
   }
 
   /** Soma a poça de luz de um lampião em (x, z), com força `amp` no centro (0 a 1). */
-  lantern(x: number, z: number, amp: number) {
+  lantern(x: number, z: number, amp: number, sigma = LANTERN_SIGMA) {
     const cu = (x + GROUND_EXTENT) / TEXEL - 0.5, cv = (z + GROUND_EXTENT) / TEXEL - 0.5;
-    const r = Math.ceil((3 * LANTERN_SIGMA) / TEXEL);
-    const k = (TEXEL * TEXEL) / (2 * LANTERN_SIGMA * LANTERN_SIGMA);
+    const r = Math.ceil((3 * sigma) / TEXEL);
+    const k = (TEXEL * TEXEL) / (2 * sigma * sigma);
     const u0 = Math.round(cu), v0 = Math.round(cv);
     for (let v = Math.max(0, v0 - r); v <= Math.min(GROUND_SIZE - 1, v0 + r); v++) {
       for (let u = Math.max(0, u0 - r); u <= Math.min(GROUND_SIZE - 1, u0 + r); u++) {

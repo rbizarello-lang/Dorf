@@ -16,3 +16,16 @@ export const NIGHT_LIGHT = {
  * das serras, para o telhado escuro não sumir na mata.
  */
 export const NIGHT_FOCUS = { glow: 1.5, halo: 2, hemi: 0.85, moonRim: 0.7 } as const;
+
+/**
+ * Noite funda (estudo da luz, dezembro de 2026; `docs/propostas/luz/ESTUDO.md`): a noite deixa de ser o dia com um filtro azul.
+ * O céu pesa menos e o luar um pouco mais (`hemi` multiplica o céu, `moon` o luar): a face virada para a lua segue clara e o
+ * lado de sombra escurece, então o relevo e as casas ganham volume. O chão deitado perde 6% da luz (luar × 0,8 + céu × 0,5, a
+ * conta do teste de legibilidade, que lê estes números). `curve` é a curva de contraste da noite no pós (os tons baixos descem,
+ * os realces quentes ficam; a Baixa não tem pós e fica sem ela); `bloom` é a força do brilho em volta das janelas e dos
+ * lampiões com a noite fechada (o limiar também desce); `lamps` multiplica as poças dos lampiões, que passam a cair à frente
+ * da porta de cada casa, `glint` é o reflexo dessas luzes na água,
+ * `land` escurece (e esfria) o entorno seco (pergaminho, areia, chapada), que era a maior mancha clara da noite, e `sea`
+ * escurece o mar do entorno.
+ */
+export const NIGHT_DEEP = { glow: 1.7, halo: 1.3, hemi: 0.62, moonRim: 0.7, moon: 1.05, lamps: 1.2, bloom: 0.85, curve: 0.45, glint: 1.9, land: 0.55, sea: 0.52 } as const;
