@@ -6,7 +6,7 @@ import type { Theme } from './types';
 // Grasse. A lavoura é o campo de lavanda em faixas (`tulipFields`, o mesmo campo contínuo das tulipas da Holanda), a mata é
 // olival com cipreste e pinheiro-manso, o casario é de pedra e reboco ocre com telha-canal baixa e persianas pintadas, e a
 // garrigue (o prado) tem as bories de pedra seca dos pastores. O entorno é a chapada de capim seco com manchas de ocre
-// (Roussillon), as serras são de calcário claro (os Alpilles), e o ar tem cigarras. Segredo causado: a abadia de Sénanque.
+// (Roussillon), as serras são de calcário claro (os Alpilles), e o ar tem cigarras. Segredos causados: a abadia de Sénanque e o lavadouro da aldeia.
 
 export const provenca: Theme = {
   id: 'provenca',
