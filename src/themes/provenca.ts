@@ -148,7 +148,9 @@ export const provenca: Theme = {
   music: { scale: [0, 2, 4, 5, 7, 9, 10], timbre: 'reed' },
   wonder: { name: 'Palácio dos Papas', core: 'castle', colors: ['#dccfb2', '#8a7a62', '#b5643c'] },
   eras: ['Mas', 'Aldeia', 'Burgo do mercado', 'Cidade das fontes'],
-  center: 'spire',
+  // Centro da vila: a praça dos plátanos, da fonte entre cabanons à prefeitura com a torre do relógio (kits/provenca.ts).
+  center: 'praca',
+  centerScale: 2,
   eggs: [
     {
       // Segredo causado: quem junta um campo grande de lavanda que encosta no olival ganha a abadia cisterciense no meio da

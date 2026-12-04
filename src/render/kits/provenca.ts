@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { KitPart, KitTools } from './brasil';
 import type { KPart, Prims } from './inverno';
 import { block, curve, lathe, sculpt, sweep, wedge, type SPart, type V3 } from './escultura';
-import { prism } from './cidade';
+import { onFace, prism } from './cidade';
 
 // Kits da Provença (sul da França, 1880 a 1935): o telhado de telha-canal, a lavanda em fileiras do campo em faixas,
 // a borie de pedra seca da garrigue, o moinho de torre de pedra e a abadia cisterciense do segredo. As primitivas vêm
@@ -328,4 +328,184 @@ export function romanicaGeometry(P: Prims, [wall, roof, det]: [string, string, s
     parts.push({ geo: lathe([[0, 0.008], [r * 0.8, 0.014], [r, h * 0.35], [r * 0.7, h * 0.7], [0.002, h], [0, h + 0.004]], 7, x, FZ - 0.012), color: cypress, soft: 70, grad: [0.8, 1.1, 0.008, h] });
   }
   return sculpt(P, parts);
+}
+
+// ---------------------------------------------------------------- Centro da vila (a praça)
+
+export interface PracaColors {
+  /** Reboco ocre, telha-canal, calcário, persiana, ferro batido, janela e porta. */
+  wall: Col; roof: Col; stone: Col; shutter: Col; iron: Col; win: Col; door: Col;
+}
+
+/**
+ * As quatro eras do Centro da vila da Provença (`center: 'praca'`): a praça de aldeia à sombra dos plátanos, sempre com a
+ * fonte no meio. Começa com a fonte de pedra entre dois cabanons, ganha o mercado coberto de pilares (a halle), depois a
+ * prefeitura de aldeia com o relógio e o campanário de ferro batido, e acaba na prefeitura grande com a torre do relógio
+ * (como a de Aix e a de Salon), a fonte monumental de quatro bicas com o obelisco e o café de toldo listrado. Medidas na escala
+ * das casas, antes do `centerScale`. `flags` = [x, y, z, altura] dos mastros, que levam a cor da casa.
+ */
+export function pracaCenterParts(P: Prims, era: number, c: PracaColors): { parts: SPart[]; flags: [number, number, number, number][] } {
+  const parts: SPart[] = [];
+  const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => parts.push({ geo, color, ...extra });
+  const lit = { glow: 1 };
+  const water = '#7fb8c0', leaf = '#6c8a46', bark = '#b9ad92', cream = '#efe4c8';
+  /** Plátano: tronco claro e malhado, copa larga e redonda (a sombra de toda praça do Midi). */
+  const platane = (x: number, z: number, h = 0.16, r = 0.05) => {
+    add(P.cyl(0.006, 0.009, h * 0.56, 6, x, 0, z), bark, { grad: [0.8, 1.06, 0, h * 0.5] });
+    add(lathe([[0, h * 0.44], [r * 0.7, h * 0.5], [r, h * 0.66], [r * 0.92, h * 0.84], [r * 0.5, h * 0.97], [0, h]], 9, x, z), leaf, { soft: 70, grad: [0.78, 1.12, h * 0.44, h] });
+  };
+  /** Fonte de pedra: a bacia redonda com a água e a coluna da bica no meio; `big` põe as quatro bicas e o obelisco. */
+  const fountain = (x: number, z: number, big = false) => {
+    const R = big ? 0.06 : 0.04;
+    add(lathe([[0, 0], [R + 0.004, 0], [R + 0.004, 0.014], [R, 0.018], [R - 0.006, 0.018], [R - 0.006, 0.006], [0, 0.006]], 16, x, z), c.stone, { grad: [0.84, 1.04, 0, 0.018] });
+    add(P.cyl(R - 0.006, R - 0.006, 0.009, 16, x, 0.006, z), water);
+    if (!big) {
+      add(lathe([[0.008, 0], [0.006, 0.03], [0.014, 0.036], [0.012, 0.042], [0.004, 0.046], [0.005, 0.054], [0, 0.058]], 8, x, z), c.stone, { soft: 50 });
+      add(P.cyl(0.0012, 0.0012, 0.018, 4, x + 0.011, 0.014, z), water);
+      return;
+    }
+    // Pedestal com as quatro bicas, cada uma com o fio de água até a bacia, e o obelisco por cima.
+    add(P.box(0.03, 0.03, 0.03, x, 0.006, z), c.stone, { grad: [0.84, 1.04, 0.006, 0.036] });
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2, dx = Math.cos(a), dz = Math.sin(a);
+      add(P.box(0.004, 0.004, 0.004, x + dx * 0.017, 0.028, z + dz * 0.017), c.iron);
+      add(P.cyl(0.0012, 0.0012, 0.016, 4, x + dx * 0.021, 0.012, z + dz * 0.021), water);
+    }
+    add(P.box(0.036, 0.006, 0.036, x, 0.036, z), c.stone);
+    add(P.taper(P.box(0.014, 0.08, 0.014, x, 0.042, z), 0.55), c.stone, { grad: [0.86, 1.06, 0.042, 0.122] });
+    add(P.cone(0.006, 0.012, 4, x, 0.122, z).rotateY(0), c.stone);
+  };
+  /** Telhado de telha-canal: duas águas baixas, cumeeira ao longo de x, com a génoise clara sob o beiral. */
+  const canal = (w: number, d: number, y: number, x: number, z: number) => {
+    const h = d * 0.2;
+    add(prism(d + 0.014, h, w + 0.012, y, x, z, true), c.roof, { grad: [0.88, 1.08, y, y + h] });
+    for (const s of [-1, 1]) add(P.box(w + 0.004, 0.005, 0.006, x, y - 0.005, z + s * (d / 2 + 0.001)), cream);
+    return h;
+  };
+  /** Janela com as duas persianas abertas, na face +z de um prédio cujo plano da fachada está em `fz`. */
+  const window2 = (x: number, y: number, fz: number, w = 0.013, h = 0.022) => {
+    add(P.box(w, h, 0.002, x, y, fz + 0.0006), c.win, lit);
+    for (const s of [-1, 1]) add(P.box(w * 0.5, h, 0.002, x + s * (w * 0.75 + 0.0012), y, fz + 0.0012), c.shutter);
+  };
+  /** Gaiola de ferro batido do sino (o campanário de ferro, que deixa passar o mistral): quatro hastes em bulbo, o sino e a cruz. */
+  const ironCage = (x: number, y: number, z: number, s = 1) => {
+    const r = 0.016 * s, h = 0.04 * s;
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2 + Math.PI / 4, dx = Math.cos(a), dz = Math.sin(a);
+      add(P.strut([x + dx * r * 0.7, y, z + dz * r * 0.7], [x + dx * r, y + h * 0.45, z + dz * r], 0.0016), c.iron);
+      add(P.strut([x + dx * r, y + h * 0.45, z + dz * r], [x, y + h, z], 0.0016), c.iron);
+    }
+    add(lathe([[0.002, 0.016], [0.005, 0.014], [0.007, 0.006], [0.009, 0], [0, 0]], 8).scale(s, s, s).translate(x, y + h * 0.18, z), '#8a6a32', { soft: 60 });
+    add(P.box(0.0016, 0.014 * s, 0.0016, x, y + h, z), c.iron);
+    add(P.box(0.008 * s, 0.0016, 0.0016, x, y + h + 0.009 * s, z), c.iron);
+  };
+  if (era <= 0) {
+    // A fonte entre dois cabanons de pedra, à sombra de dois plátanos, e o banco.
+    fountain(0, 0);
+    for (const [x, z, a] of [[-0.14, -0.06, 0.5], [0.13, -0.1, -0.4]] as const) {
+      const hut: SPart[] = [];
+      const push = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => hut.push({ geo, color, ...extra });
+      push(P.box(0.07, 0.05, 0.06), c.stone, { grad: [0.84, 1.04, 0, 0.05] });
+      push(prism(0.074, 0.016, 0.08, 0.05, 0, 0, true), c.roof);
+      push(P.box(0.018, 0.032, 0.003, 0, 0, 0.0305), c.door);
+      for (const p of hut) add(p.geo.rotateY(a).translate(x, 0, z), p.color, p);
+    }
+    platane(-0.07, 0.12);
+    platane(0.12, 0.08, 0.15, 0.045);
+    add(P.box(0.05, 0.004, 0.012, 0.03, 0.012, 0.1), '#8a6a44');
+    for (const s of [-1, 1]) add(P.box(0.004, 0.012, 0.01, 0.03 + s * 0.02, 0, 0.1), c.stone);
+    return { parts, flags: [] };
+  }
+  if (era === 1) {
+    // O mercado coberto: seis pilares de pedra sob o telhado de telha-canal, com as bancas de frutas e lavanda embaixo.
+    const W = 0.18, D = 0.11, H = 0.07, Z = -0.05;
+    add(P.box(W + 0.01, 0.008, D + 0.01, 0, 0, Z), c.stone);
+    for (const x of [-W / 2 + 0.008, 0, W / 2 - 0.008]) for (const z of [-D / 2 + 0.008, D / 2 - 0.008]) add(P.box(0.012, H, 0.012, x, 0.008, Z + z), c.stone, { grad: [0.84, 1.04, 0, H] });
+    add(P.box(W + 0.006, 0.008, D + 0.006, 0, H + 0.004, Z), cream);
+    canal(W, D, H + 0.012, 0, Z);
+    for (const [x, col] of [[-0.045, '#e0a040'], [0.045, '#8a6ab0']] as const) {
+      add(P.box(0.06, 0.004, 0.03, x, 0.024, Z), '#8a6a44');
+      for (const s of [-1, 1]) add(P.box(0.004, 0.024, 0.026, x + s * 0.026, 0, Z), '#6e5236');
+      for (let i = 0; i < 5; i++) add(P.oct(0.006).translate(x - 0.022 + i * 0.011, 0.031, Z + (i % 2) * 0.008 - 0.004), col);
+    }
+    fountain(0.02, 0.1);
+    platane(-0.15, 0.1);
+    platane(0.16, 0.08, 0.15, 0.045);
+    return { parts, flags: [[-0.1, 0, 0.12, 0.2]] };
+  }
+  /** Prefeitura de reboco ocre: dois ou três andares de janelas com persianas, a porta em arco, a cornija, o frontão com o relógio
+   * e a gaiola do sino em cima. A fachada olha para +z. */
+  const mairie = (W: number, D: number, floors: number, x: number, z: number) => {
+    const FH = 0.058, H = 0.012 + floors * FH;
+    add(P.box(W + 0.008, 0.012, D + 0.008, x, 0, z), c.stone);
+    add(P.box(W, H - 0.012, D, x, 0.012, z), c.wall, { grad: [0.86, 1.05, 0, H] });
+    add(P.box(W + 0.006, 0.006, D + 0.006, x, H - 0.002, z), cream);
+    canal(W, D, H + 0.004, x, z);
+    const fz = z + D / 2;
+    // Cunhais de pedra nos cantos e o soco do térreo.
+    for (const s of [-1, 1]) add(P.box(0.008, H - 0.012, 0.008, x + s * (W / 2 - 0.003), 0.012, fz - 0.003), c.stone);
+    add(P.box(0.03, 0.044, 0.003, x, 0.012, fz + 0.0006), c.door);
+    add(new THREE.CircleGeometry(0.015, 10, 0, Math.PI).translate(x, 0.056, fz + 0.0016), c.door);
+    add(new THREE.RingGeometry(0.015, 0.019, 10, 1, 0, Math.PI).translate(x, 0.056, fz + 0.0022), c.stone);
+    const cols = Math.max(2, Math.round(W / 0.04));
+    for (let f = 0; f < floors; f++) {
+      for (let i = 0; i < cols; i++) {
+        const wx = x - W / 2 + (W / cols) * (i + 0.5);
+        if (f === 0 && Math.abs(wx - x) < 0.03) continue;
+        window2(wx, 0.026 + f * FH, fz);
+      }
+    }
+    // Balcão de ferro sob a janela do meio do primeiro andar.
+    add(P.box(0.03, 0.002, 0.008, x, 0.012 + FH + 0.012, fz + 0.004), c.iron);
+    add(P.box(0.03, 0.01, 0.0012, x, 0.012 + FH + 0.013, fz + 0.0078), c.iron);
+    // Frontão com o relógio e a gaiola do sino.
+    const ty = H + 0.004;
+    add(P.box(0.05, 0.03, 0.012, x, ty, fz - 0.006), c.wall, { grad: [0.9, 1.04, ty, ty + 0.03] });
+    add(prism(0.056, 0.014, 0.014, ty + 0.03, x, fz - 0.006), c.roof);
+    add(new THREE.CircleGeometry(0.0095, 12).translate(x, ty + 0.016, fz + 0.0012), '#f4ecd8', { glow: 0.3 });
+    add(new THREE.RingGeometry(0.0095, 0.0115, 12).translate(x, ty + 0.016, fz + 0.0014), c.iron);
+    ironCage(x, ty + 0.044, fz - 0.006);
+    return H;
+  };
+  if (era === 2) {
+    mairie(0.17, 0.1, 2, 0, -0.07);
+    fountain(0, 0.09);
+    platane(-0.15, 0.06);
+    platane(0.15, 0.06, 0.15, 0.045);
+    platane(-0.12, 0.16, 0.14, 0.04);
+    // Os mastros ficam nas quinas da fachada, sem tapar as janelas.
+    return { parts, flags: [[-0.11, 0, -0.01, 0.2], [0.11, 0, -0.01, 0.2]] };
+  }
+  // A prefeitura grande, a torre do relógio ao lado, a fonte monumental e o café de toldo.
+  mairie(0.2, 0.11, 3, 0.03, -0.08);
+  const TX = -0.12, TZ = -0.06, T = 0.05, TH = 0.25;
+  add(P.box(T + 0.008, 0.012, T + 0.008, TX, 0, TZ), c.stone);
+  add(block(T, TH - 0.012, T, 0.0015, TX, 0.012, TZ), c.stone, { grad: [0.84, 1.06, 0, TH] });
+  for (const y of [0.09, 0.17]) add(P.box(T + 0.004, 0.004, T + 0.004, TX, y, TZ), cream);
+  add(P.box(T + 0.008, 0.008, T + 0.008, TX, TH, TZ), cream);
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    add(onFace(new THREE.CircleGeometry(0.012, 12), a, T / 2 + 0.0012, TH - 0.03, TX, TZ), '#f4ecd8', { glow: 0.3 });
+    add(onFace(new THREE.RingGeometry(0.012, 0.0145, 12), a, T / 2 + 0.0016, TH - 0.03, TX, TZ), c.iron);
+    add(onFace(P.box(0.008, 0.02, 0.002), a, T / 2 + 0.0004, 0.12, TX, TZ), c.win, lit);
+  }
+  add(P.box(0.022, 0.036, 0.003, TX, 0.012, TZ + T / 2 + 0.0006), c.door);
+  ironCage(TX, TH + 0.008, TZ, 1.6);
+  fountain(0.02, 0.1, true);
+  // Café de toldo listrado na quina da praça, com as mesinhas de ferro e as cadeiras.
+  const CX = 0.17, CZ = 0.1;
+  add(P.box(0.06, 0.06, 0.05, CX + 0.01, 0.004, CZ - 0.03), c.wall, { grad: [0.86, 1.04, 0, 0.06] });
+  add(prism(0.064, 0.014, 0.054, 0.064, CX + 0.01, CZ - 0.03), c.roof);
+  add(P.box(0.026, 0.034, 0.002, CX + 0.01, 0.004, CZ - 0.0045), c.win, lit);
+  // O toldo cai para a frente: cada faixa gira em torno da beira presa à parede.
+  for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(0.012, 0.0022, 0.03).translate(0, 0, 0.015).rotateX(0.3).translate(CX - 0.014 + i * 0.012, 0.05, CZ - 0.005), i % 2 ? cream : '#b5643c');
+  for (const [x, z] of [[CX - 0.012, CZ + 0.036], [CX + 0.022, CZ + 0.04]] as const) {
+    add(P.cyl(0.0012, 0.0012, 0.018, 4, x, 0, z), c.iron);
+    add(P.cyl(0.008, 0.008, 0.002, 8, x, 0.018, z), c.iron);
+    for (const s of [-1, 1]) add(P.box(0.007, 0.011, 0.007, x + s * 0.012, 0, z), '#4a5a3a');
+  }
+  // Os plátanos ficam dos lados: na frente, tapariam a fonte.
+  platane(-0.16, 0.12);
+  platane(0.19, -0.09, 0.15, 0.045);
+  return { parts, flags: [[-0.085, 0, 0.0, 0.22], [0.15, 0, -0.02, 0.22]] };
 }
