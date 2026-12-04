@@ -2798,12 +2798,14 @@ export class World {
     const k = this.wonderShown / full;
     const { h, w } = this.lib.wonderSize;
     const y0 = WONDER_PODIUM;
-    W.base.setMatrixAt(0, tmpM.makeTranslation(W.x, W.y, W.z));
-    W.body.setMatrixAt(0, tmpM.makeTranslation(W.x, W.y + y0, W.z).multiply(tmpM2.makeScale(1, Math.max(0.001, k), 1)));
+    // O canteiro fica na cota do miolo plano da peça (`coreH` em `buildTile`), que muda quando uma vizinha refaz a encosta.
+    const Wy = W.y + this.riseAt(W.x, W.z);
+    W.base.setMatrixAt(0, tmpM.makeTranslation(W.x, Wy, W.z));
+    W.body.setMatrixAt(0, tmpM.makeTranslation(W.x, Wy + y0, W.z).multiply(tmpM2.makeScale(1, Math.max(0.001, k), 1)));
     W.body.visible = k > 0.001;
     const done = this.wonderShown >= full;
     W.crown.visible = done;
-    W.crown.setMatrixAt(0, tmpM.makeTranslation(W.x, W.y, W.z));
+    W.crown.setMatrixAt(0, tmpM.makeTranslation(W.x, Wy, W.z));
     if (W.scaffold) {
       // Andaime em volta da obra: três seções por lado, viradas para fora, da altura da obra.
       W.scaffold.visible = !done;
@@ -2814,7 +2816,7 @@ export class World {
         for (const t of [-0.62, 0, 0.62]) {
           const lx = t * half, lz = half;
           const c = Math.cos(ang), sn = Math.sin(ang);
-          tmpM.makeTranslation(W.x + lx * c + lz * sn, W.y + y0, W.z - lx * sn + lz * c).multiply(tmpM2.makeRotationY(ang)).multiply(tmpQ.makeScale(1.3, sy, 0.5));
+          tmpM.makeTranslation(W.x + lx * c + lz * sn, Wy + y0, W.z - lx * sn + lz * c).multiply(tmpM2.makeRotationY(ang)).multiply(tmpQ.makeScale(1.3, sy, 0.5));
           W.scaffold.setMatrixAt(i++, tmpM);
         }
       }

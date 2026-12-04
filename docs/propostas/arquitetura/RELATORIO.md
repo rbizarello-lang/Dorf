@@ -137,3 +137,9 @@ Feito pela opção A da proposta, o mosaico, que o Roger escolheu no cartão em 
 **Limite visto nas capturas:** na sombra, a cal da casa engadina puxa para um cinza esverdeado (a luz do céu e a rebatida do prado do tema); ao sol lê como branco-creme. Não mexi na luz do tema.
 
 **O que ainda falta nos Alpes:** nada da proposta; o tema espera a revisão do Roger no PR. Visto de passagem e não mexido: o cervo (`deer`, de vários temas) tem a cabeça solta do corpo na galeria.
+
+## A maravilha no buraco (04/12/2026)
+
+O Roger perguntou por que as maravilhas ficavam num buraco. A causa não era da maravilha: a peça que a recebe aplaina o miolo para a obra caber, e esse patamar ficava na cota 0 da peça, enquanto o relevo suave (D59) sobe o terreno em toda a volta (mata, encaixes, ondulado). Valia para todos os temas e também para o marco de era, a peça especial, o sítio e a nascente.
+
+Agora o patamar fica na cota média do terreno em volta dele (`coreH` em `buildTile`), e a maravilha, que o `World` põe por fora da peça, sobe com o chão (`stepWonder` soma `riseAt`). A peça do Centro, a peça com água ou via e `?relevo=base` ficam como estavam. Não depende de `?arquitetura=base`: é correção do relevo. Prancha: [maravilha-buraco.jpg](pranchas/maravilha-buraco.jpg). Os 27 testes passam e a cena incremental (`npm run scene`) segue igual à reconstrução.

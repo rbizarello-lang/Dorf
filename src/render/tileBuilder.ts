@@ -1795,7 +1795,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const d = Math.max(0, clearance);
     return d === Infinity ? Infinity : (grade * d * d) / (d + 0.045); // ∞/∞ daria NaN
   };
-  const hill = hillOn ? new HillSurface(opts.hill!, N, (x, z, side, boundary) => {
+  // A cota da encosta num ponto, sem o miolo plano (`flatCore`), que entra depois.
+  const rawHill = (x: number, z: number, side: number, boundary: boolean): number => {
     const h = hillHeight(opts.hill!, x, z);
     // Relevo suave: a cota é local e pode ser negativa (a peça de platô fica acima do campo; ver `softHill`).
     const soft = !!opts.hill!.corners;
@@ -1816,19 +1817,35 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const cap = Math.min(bankHeight, roadHeight);
     // Abaixo do platô (relevo suave), o espelho do teto: a terra desce do rio e da via com o mesmo declive, nunca abaixo da água.
     if (h < 0) {
-      const podium = flatCore ? smooth(podiumIn, podiumOut, Math.hypot(x, z)) : 1;
       const seamNeg = !isStrict(edges[side]) ? 1 - smooth(0, 0.19, Math.max(0, INR - (x * edgeMid(side)[0] + z * edgeMid(side)[1]) / INR)) : 0;
       const floored = Math.max(h, -cap);
-      return (floored + (h - floored) * seamNeg) * podium;
+      return floored + (h - floored) * seamNeg;
     }
     const limit = Math.max(shared, cap);
     // A transição suave ainda deixa a margem ganhar altura entre dois estágios.
     const top = cap === 0 ? 0 : h <= 0.45 * limit ? h : limit - (0.55 * limit) / (1 + (h / limit - 0.45) / 0.55);
     const seam = !isStrict(edges[side]) && opts.hill!.rims[side] > 0 ? (1 - smooth(0, 0.19, toEdge)) * smooth(0, 0.07, cap) : 0;
-    const podium = flatCore ? smooth(podiumIn, podiumOut, Math.hypot(x, z)) : 1;
     // Perto da divisa a cota volta à da borda, que já desce com a margem: voltar à cota crua levantava uma lâmina de chão ao lado da
     // boca do rio, no canto entre a borda seca e a de água (as lascas da Guanabara).
-    return (top + (Math.min(h, bankHeight) - top) * seam) * podium;
+    return top + (Math.min(h, bankHeight) - top) * seam;
+  };
+  // O miolo plano fica na cota do terreno em volta dele (a média de um anel em `podiumOut`), não na cota 0: com a encosta subindo
+  // em toda a volta, o patamar no 0 punha a maravilha, o marco e a peça especial no fundo de um buraco. Fica no 0, como antes, a
+  // peça do Centro (o Centro e os monumentos são postos pelo `World` na cota 0), a peça com água ou via (o leito e a pista ficam no
+  // fundo do vale) e o relevo de antes (`?relevo=base`).
+  let coreH = 0;
+  if (hillOn && flatCore && !opts.center && !!opts.hill!.corners && !field && !road.paths.length) {
+    const K = 12;
+    for (let k = 0; k < K; k++) {
+      const a = ((k + 0.5) / K) * Math.PI * 2, x = Math.cos(a) * podiumOut, z = Math.sin(a) * podiumOut;
+      coreH += rawHill(x, z, Math.floor((a * 3) / Math.PI) % 6, false) / K;
+    }
+  }
+  const hill = hillOn ? new HillSurface(opts.hill!, N, (x, z, side, boundary) => {
+    const h = rawHill(x, z, side, boundary);
+    if (!flatCore) return h;
+    const podium = smooth(podiumIn, podiumOut, Math.hypot(x, z));
+    return h * podium + coreH * (1 - podium);
   }) : undefined;
   hillSurf = hill;
   // Arrimos seguem a cota da encosta. Na faixa da emenda e perto do leito ou da via vale o perfil original.
