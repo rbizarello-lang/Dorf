@@ -289,8 +289,9 @@ export const oriental: Theme = {
   folk: { skin: '#e3b890', hat: 'straw', hatColor: '#b8975a' },
   // Escala iwato (Edo), de som mais escuro; o timbre é a corda dedilhada do koto e do guzheng.
   music: { scale: [0, 1, 5, 7, 8], timbre: 'pluck' },
-  // Da China fica só a maravilha (D3): a Torre de Porcelana de Nanquim, o pagode Ming de nove andares.
-  wonder: { name: 'Torre de Porcelana', core: 'porcelana', colors: ['#f3f0e8', '#4f8a64', '#d9b45a'], stories: 9 },
+  // Da China fica só a maravilha (D3): a Torre de Porcelana de Nanquim, o pagode Ming de nove andares. Com ela nasce a Muralha (pedido
+  // do Roger em 04/12/2026), em outro ponto do mapa: a passagem fortificada num vale e os braços pelos altos, de tijolo cinza Ming.
+  wonder: { name: 'Torre de Porcelana', core: 'porcelana', colors: ['#f3f0e8', '#4f8a64', '#d9b45a'], stories: 9, span: 'muralha', spanColors: ['#8e8a82', '#4b5056', '#9b3326'] },
   eras: ['Mura', 'Vila de mercado', 'Vila de posta', 'Cidade de castelo'],
   // Da aldeia de colmo à torre do castelo; o prédio da praça passa das casas.
   center: 'joka',

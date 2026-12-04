@@ -22,7 +22,8 @@ import { CameraRig, FOV, FOV_MAQUETE, START_YAW } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
 import { BODY, Lib, WONDER_PODIUM, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { VIA, deckAt, viaductDeck, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
-import { keepIn, viaductPlan, viaductSpan, type ViaductPlan, type WonderSpan } from '../core/wonderSpan';
+import { keepIn, viaductPlan, viaductSpan, wallPlan, wallSpan, type ViaductPlan, type WallPlan, type WallSpan, type WonderSpan } from '../core/wonderSpan';
+import { MUR, type WallGeo } from './kits/muralha';
 import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
@@ -193,6 +194,28 @@ interface WonderSpanDraw {
   clock: number;
   puff: number;
 }
+/**
+ * A muralha de paisagem (`Theme.wonder.span: 'muralha'`), ao lado da maravilha do canteiro e noutro lugar do mapa: a malha (alicerces,
+ * corpo, remate), o andaime, os guardas da ronda e os relógios deles e dos faróis. `sig` = a muralha desenhada (as peças dela); `dirty` =
+ * uma peça dela foi refeita; `grow` = segundos da obra que ainda aparece onde a muralha acabou de crescer, em `heads`.
+ */
+interface WallDraw {
+  sig: string;
+  geo: WallGeo;
+  base: THREE.InstancedMesh;
+  body: THREE.InstancedMesh;
+  crown: THREE.InstancedMesh;
+  scaffold: THREE.InstancedMesh;
+  guard: THREE.InstancedMesh;
+  dirty: boolean;
+  clock: number;
+  puff: number;
+  grow: number;
+  heads: WallGeo['works'][number];
+}
+/** Guardas da ronda: passo (unidades por segundo), pausa em cada ponta (s), quantos no máximo. Faróis: o ciclo do revezamento, o intervalo entre uma torre e a seguinte e quanto cada uma fumega (s). */
+const PATROL = { speed: 0.045, pause: 3.2, max: 8 };
+const BEACON = { cycle: 46, relay: 2.4, burn: 8, puff: 0.34 };
 /** Estudo de miniatura, parte "tinta" (`?miniatura`): multiplicadores da saturação e da bruma, e a vinheta. */
 const MINI_TINTA = { saturation: 1.1, vignette: 0.32, haze: 0.35, handmade: 1.9 };
 /** Estudo de miniatura, parte "inclinado": inclinação do plano de foco (`P.slant`). */
@@ -2877,14 +2900,15 @@ export class World {
   // ---------------------------------------------------------------- maravilha
 
   /** Pódio, corpo, remate e andaime da maravilha: objetos avulsos, como o Centro. */
-  private wonder: { key: number; x: number; y: number; z: number; base: THREE.InstancedMesh; body: THREE.InstancedMesh; crown: THREE.InstancedMesh; scaffold: THREE.InstancedMesh | null; span?: WonderSpanDraw } | null = null;
+  private wonder: { key: number; x: number; y: number; z: number; base: THREE.InstancedMesh; body: THREE.InstancedMesh; crown: THREE.InstancedMesh; scaffold: THREE.InstancedMesh | null; span?: WonderSpanDraw; wall?: WallDraw } | null = null;
   /** Etapa mostrada (anda devagar até a etapa da regra) e a etapa alvo. */
   private wonderShown = 0;
   private wonderTarget = 0;
 
   private disposeWonder() {
     if (!this.wonder) return;
-    for (const m of [this.wonder.base, this.wonder.body, this.wonder.crown, this.wonder.scaffold, this.wonder.span?.loco, this.wonder.span?.car]) {
+    const wl = this.wonder.wall;
+    for (const m of [this.wonder.base, this.wonder.body, this.wonder.crown, this.wonder.scaffold, this.wonder.span?.loco, this.wonder.span?.car, wl?.base, wl?.body, wl?.crown, wl?.scaffold, wl?.guard]) {
       if (!m) continue;
       this.staticRoot.remove(m);
       m.geometry.dispose();
@@ -2901,28 +2925,47 @@ export class World {
   private spanState: { board: Board; key: number; span: WonderSpan; plan: ViaductPlan; keys: Set<number>; sig: string; deck?: ViaductDeck } | null = null;
   private spanOf(): typeof this.spanState {
     const board = this.board, w = board?.wonder;
-    if (!board || !w || !this.theme.wonder?.span) return null;
+    if (!board || !w || this.theme.wonder?.span !== 'viaduto') return null;
     const st = this.spanState;
     if (st && st.board === board && st.key === w.tile.key) return st;
-    const span = viaductSpan(board, (q, r) => this.levelOf(q, r, board));
+    // A peça com o kit de um segredo não recebe a montanha de além da ponta (o ovo é decidido quando a peça pousa).
+    const span = viaductSpan(board, (q, r) => this.levelOf(q, r, board), (p) => this.eggKits.has(p.key));
     if (!span) return (this.spanState = null);
     // A semente e o tema entram na assinatura: outra partida com o canteiro na mesma casa lê a altura do próprio chão.
-    const sig = `${this.theme.id}.${this.reliefSeed}.${w.tile.key}.${span.dir}.${span.bend}.${span.cells.length}`;
+    const sig = `${this.theme.id}.${this.reliefSeed}.${w.tile.key}.${span.dir}.${span.bend}.${span.cells.length}.${span.mount.map((c) => c.key).join('.')}`;
     // A mesma obra num tabuleiro refeito na mesma sessão (desfazer) guarda a altura já lida: a ponte não pula.
     const deck = st && st.sig === sig ? st.deck : undefined;
-    return (this.spanState = { board, key: w.tile.key, span, plan: viaductPlan(span, deck?.portal), keys: new Set(span.cells.map((c) => c.key)), sig, deck });
+    return (this.spanState = { board, key: w.tile.key, span, plan: viaductPlan(span, deck?.portal), keys: new Set([...span.cells, ...span.mount].map((c) => c.key)), sig, deck });
   }
-  /** A parte da assinatura da peça que muda quando o viaduto passa por ela (a decoração debaixo da obra sai). */
+  /**
+   * A muralha de paisagem (`span: 'muralha'`): a origem e os braços escolhidos no tabuleiro de agora (`wallSpan`), refeitos quando chega
+   * peça nova (a muralha cresce sobre as peças que chegam encostadas nas pontas). Função das peças e dos índices, então é a mesma na
+   * jogada, no replay e na reconstrução.
+   */
+  private wallState: { board: Board; key: number; n: number; eggs: number; span: WallSpan; plan: WallPlan; keys: Set<number>; sig: string } | null = null;
+  private wallOf(): typeof this.wallState {
+    const board = this.board, w = board?.wonder;
+    if (!board || !w || this.theme.wonder?.span !== 'muralha') return null;
+    const st = this.wallState, eggs = this.eggKits.size;
+    if (st && st.board === board && st.key === w.tile.key && st.n === board.list.length && st.eggs === eggs) return st;
+    // A peça com o kit de um segredo fica fora (o ovo é decidido quando a peça pousa, antes desta conta).
+    const span = wallSpan(board, (q, r) => this.levelOf(q, r, board), (p) => this.eggKits.has(p.key));
+    if (!span) return (this.wallState = null);
+    const sig = `${this.theme.id}.${this.reliefSeed}.m${span.cells.map((c) => c.key).join('.')}`;
+    return (this.wallState = { board, key: w.tile.key, n: board.list.length, eggs, span, plan: wallPlan(span), keys: new Set(span.cells.map((c) => c.key)), sig });
+  }
+  /** A parte da assinatura da peça que muda quando a obra de paisagem passa por ela (a decoração debaixo da obra sai). */
   private spanSig(at: { q: number; r: number }): string {
-    const st = this.spanOf();
-    return st?.keys.has(hkey(at.q, at.r)) ? st.sig : '';
+    const k = hkey(at.q, at.r), st = this.spanOf(), wl = this.wallOf();
+    return (st?.keys.has(k) ? st.sig : '') + (wl?.keys.has(k) ? wl.sig : '');
   }
-  /** Tira da peça o que ficaria dentro da obra: árvores, casas e enfeites ao pé dos pilares, debaixo do tabuleiro e na rocha do túnel. */
+  /** Tira da peça o que ficaria dentro da obra: árvores, casas e enfeites ao pé dos pilares, debaixo do tabuleiro e na rocha do túnel, e junto da muralha. */
   private clearSpan(tb: TileBuild, at: { q: number; r: number; rot: number }) {
-    const st = this.spanOf();
-    if (!st?.keys.has(hkey(at.q, at.r))) return;
+    const k = hkey(at.q, at.r), st = this.spanOf(), wl = this.wallOf();
+    const circles = [...(st?.keys.has(k) ? keepIn(st.plan, at.q, at.r) : []), ...(wl?.keys.has(k) ? keepIn(wl.plan, at.q, at.r) : [])];
+    if (!circles.length) return;
     const o = hexToWorld(at.q, at.r), a = (at.rot * Math.PI) / 3, c = Math.cos(a), sn = Math.sin(a);
-    const keep = keepIn(st.plan, at.q, at.r).map(([x, z, rad]) => {
+    const keep = circles.map(([x, z, rad]) => {
       const dx = x - o.x, dz = z - o.z;
       return [dx * c + dz * sn, -dx * sn + dz * c, rad * rad] as const;
     });
@@ -2955,14 +2998,15 @@ export class World {
         const loco = mk('wonder:loco', true, this.lib.geo('wonder:loco'), 1), car = mk('wonder:car', true, this.lib.geo('wonder:car'), 2);
         loco.count = car.count = 0;
         this.wonder = { key: w.tile.key, x, y: 0, z, base: mk('wonder:base', true, geo.base), body: mk('wonder:body', true, geo.body), crown: mk('wonder:crown', true, geo.crown), scaffold, span: { geo, loco, car, dirty: false, clock: 0, puff: 0 } };
-        // As peças do vão perdem o que ficaria dentro da obra: entram na fila das Encostas (`clearSpan` na montagem).
-        for (const c of st.span.cells) if (this.baked.has(c.key) && !this.hillQueue.includes(c.key)) this.hillQueue.push(c.key);
+        // As peças do vão e da montanha perdem o que ficaria dentro da obra: entram na fila das Encostas (`clearSpan` na montagem).
+        for (const c of [...st.span.cells, ...st.span.mount]) if (this.baked.has(c.key) && !this.hillQueue.includes(c.key)) this.hillQueue.push(c.key);
       } else {
         this.wonder = { key: w.tile.key, x, y: this.heightOf(w.tile.q, w.tile.r), z, base: mk('wonder:base'), body: mk('wonder:body'), crown: mk('wonder:crown'), scaffold };
       }
       this.wonderShown = animate ? 0 : w.stage;
       if (animate) this.burst(x, z, 'dust', 30);
     }
+    this.syncWall(animate);
     const before = this.wonderTarget;
     this.wonderTarget = w.stage;
     if (!animate) this.wonderShown = w.stage;
@@ -2986,11 +3030,21 @@ export class World {
 
   /** Depuração (`window.__span`): o vão da maravilha de paisagem, a altura do tabuleiro, os arcos e o que está desenhado. */
   spanInfo() {
+    const wl = this.wallOf(), D = this.wonder?.wall;
+    if (wl) {
+      const box = D ? new THREE.Box3().setFromBufferAttribute(D.geo.body.attributes.position as THREE.BufferAttribute) : null;
+      return {
+        kind: 'muralha', origin: [wl.span.origin.q, wl.span.origin.r, wl.span.origin.index], cells: wl.span.cells.map((c) => [c.q, c.r, c.index]), arms: wl.span.arms.map((a) => a.length), first: wl.span.first,
+        len: wl.plan.len, gate: wl.plan.gate, towers: wl.plan.towers.length, side: wl.plan.side, bays: D?.geo.bays.length ?? 0, verts: D?.geo.bays[D.geo.bays.length - 1] ?? 0, drawn: D?.body.geometry.drawRange.count ?? 0,
+        tris: D ? (D.geo.base.attributes.position.count + D.geo.body.attributes.position.count + D.geo.crown.attributes.position.count) / 3 : 0,
+        box: box && [box.min.toArray(), box.max.toArray()], guards: D?.guard.count ?? 0, beacons: D?.geo.beacons.length ?? 0,
+      };
+    }
     const st = this.spanOf(), S = this.wonder?.span;
     if (!st) return null;
     const box = S ? new THREE.Box3().setFromBufferAttribute(S.geo.body.attributes.position as THREE.BufferAttribute) : null;
     return {
-      cells: st.span.cells.map((c) => [c.q, c.r, c.index]), dir: st.span.dir, bend: st.span.bend, len: st.plan.len, piers: st.plan.piers.length, deck: st.deck ?? null,
+      cells: st.span.cells.map((c) => [c.q, c.r, c.index]), mount: st.span.mount.map((c) => [c.q, c.r, c.index]), dir: st.span.dir, bend: st.span.bend, len: st.plan.len, piers: st.plan.piers.length, deck: st.deck ?? null,
       bays: S?.geo.bays.length ?? 0, verts: S?.geo.bays[S.geo.bays.length - 1] ?? 0, drawn: this.wonder?.body.geometry.drawRange.count ?? 0,
       tris: S ? (S.geo.base.attributes.position.count + S.geo.body.attributes.position.count + S.geo.crown.attributes.position.count) / 3 : 0,
       box: box && [box.min.toArray(), box.max.toArray()], train: S ? S.loco.count + S.car.count : 0,
@@ -3073,6 +3127,7 @@ export class World {
       W.scaffold.instanceMatrix.needsUpdate = true;
     }
     for (const m of [W.base, W.body, W.crown]) m.instanceMatrix.needsUpdate = true;
+    if (W.wall) this.stepWall(W.wall, k, done, dt);
   }
 
   /**
@@ -3171,6 +3226,179 @@ export class World {
         this.life.onSmoke(x + Math.cos(h) * 0.026, deckAt(plan, st.deck, s) + VIA.railTop + 0.056, z + Math.sin(h) * 0.026);
       }
     }
+  }
+
+  /** Monta a muralha da planta de agora, no chão de agora. */
+  private wallGeo(st: NonNullable<typeof this.wallState>): WallGeo | null {
+    const o = hexToWorld(st.span.origin.q, st.span.origin.r);
+    return this.lib.wall(st.plan, this.groundY, o.x, o.z);
+  }
+
+  /**
+   * Cria, refaz ou desfaz a muralha conforme o tabuleiro: ela nasce com o canteiro da maravilha e cresce quando chega peça encostada numa
+   * ponta (`wallSpan`). Com `animate`, o trecho novo de uma muralha pronta aparece com poeira e andaime por uns segundos; as peças dela
+   * entram na fila das Encostas, para tirar a decoração de perto do muro (`clearSpan`).
+   */
+  private syncWall(animate: boolean) {
+    const W = this.wonder;
+    if (!W) return;
+    const st = this.wallOf();
+    if (!st) {
+      if (W.wall) {
+        for (const m of [W.wall.base, W.wall.body, W.wall.crown, W.wall.scaffold, W.wall.guard]) {
+          this.staticRoot.remove(m);
+          m.geometry.dispose();
+          m.dispose();
+        }
+        W.wall = undefined;
+      }
+      return;
+    }
+    if (W.wall?.sig === st.sig) return;
+    const geo = this.wallGeo(st);
+    if (!geo) return;
+    const old = W.wall;
+    const was = new Set(old ? (old.sig.split('.m')[1] ?? '').split('.').map(Number) : []);
+    if (old) {
+      old.base = this.swapWonderMesh(old.base, 'muralha:base', geo.base);
+      old.body = this.swapWonderMesh(old.body, 'muralha:body', geo.body);
+      old.crown = this.swapWonderMesh(old.crown, 'muralha:crown', geo.crown);
+      old.geo = geo;
+      old.sig = st.sig;
+    } else {
+      const mk = (key: string, g: THREE.BufferGeometry | null, n = 1) => this.wonderMesh(key, g, n);
+      const guard = mk('muralha:guard', this.lib.geo('muralha:guard'), PATROL.max);
+      const scaffold = mk('scaffold', this.lib.geo('scaffold'), 8);
+      guard.count = scaffold.count = 0;
+      W.wall = { sig: st.sig, geo, base: mk('muralha:base', geo.base), body: mk('muralha:body', geo.body), crown: mk('muralha:crown', geo.crown), scaffold, guard, dirty: false, clock: 0, puff: 0, grow: 0, heads: [] };
+    }
+    // As peças da muralha perdem o que ficaria junto do muro: a fila das Encostas as refaz (a assinatura delas mudou).
+    for (const c of st.span.cells) if (this.baked.has(c.key) && !this.hillQueue.includes(c.key)) this.hillQueue.push(c.key);
+    // A muralha pronta que cresce: poeira e andaime nas peças novas, por uns segundos.
+    if (old && animate) {
+      const fresh = st.span.cells.filter((c) => !was.has(c.key));
+      W.wall!.heads = fresh.map((c) => {
+        const o = hexToWorld(c.q, c.r);
+        let best = 0, bd = Infinity;
+        st.plan.pts.forEach(([x, z], i) => {
+          const d = (x - o.x) ** 2 + (z - o.z) ** 2;
+          if (d < bd) (bd = d), (best = i);
+        });
+        const [x, z] = st.plan.pts[best], g = this.groundY(x, z);
+        this.burst(x, z, 'dust', 26);
+        return { x, z, y0: g - 0.02, y1: geo.walk[best] + MUR.towerH * 0.6, ry: st.plan.heading(st.plan.s[best]) };
+      });
+      W.wall!.grow = W.wall!.heads.length ? 3.5 : 0;
+    }
+  }
+
+  /** O meio da passagem da muralha, para a câmera (`window.__muralha`); null sem muralha. */
+  wallFocus(): [number, number] | null {
+    const st = this.wonder?.wall && this.wallOf();
+    return st ? st.plan.at(st.plan.gate) : null;
+  }
+
+  /**
+   * A muralha a cada quadro: a obra trecho a trecho da passagem para as pontas (`bays`), o andaime nas frentes da obra e, pronta, os
+   * guardas da ronda entre as torres e os faróis que se revezam de uma ponta à outra (fumaça só de perto).
+   */
+  private stepWall(D: WallDraw, k: number, done: boolean, dt: number) {
+    const st = this.wallOf();
+    if (!st) return;
+    if (D.dirty) {
+      // Uma peça da muralha foi refeita (encosta nova): a muralha segue o chão.
+      D.dirty = false;
+      const geo = this.wallGeo(st);
+      if (geo) {
+        D.geo = geo;
+        D.base = this.swapWonderMesh(D.base, 'muralha:base', geo.base);
+        D.body = this.swapWonderMesh(D.body, 'muralha:body', geo.body);
+        D.crown = this.swapWonderMesh(D.crown, 'muralha:crown', geo.crown);
+      }
+    }
+    const { geo } = D, o = hexToWorld(st.span.origin.q, st.span.origin.r);
+    tmpM.makeTranslation(o.x, 0, o.z);
+    for (const m of [D.base, D.body, D.crown]) {
+      m.setMatrixAt(0, tmpM);
+      m.instanceMatrix.needsUpdate = true;
+    }
+    const nB = geo.bays.length, total = geo.bays[nB - 1] ?? 0;
+    const f = k * nB, i = Math.floor(f);
+    let n = total;
+    if (i < nB) {
+      const a = i > 0 ? geo.bays[i - 1] : 0;
+      n = a + Math.floor(((geo.bays[i] - a) * (f - i)) / 3) * 3;
+    }
+    D.body.geometry.setDrawRange(0, n);
+    D.body.visible = n > 0;
+    D.crown.visible = done;
+    // O andaime: nas frentes da obra em construção ou, na muralha pronta que cresceu, nas peças novas por uns segundos.
+    D.grow = Math.max(0, D.grow - dt);
+    const heads = !done ? geo.works[Math.min(nB - 1, i)] ?? [] : D.grow > 0 ? D.heads : [];
+    let c = 0;
+    for (const wk of heads) {
+      const cx = Math.cos(wk.ry), sz = Math.sin(wk.ry), sy = Math.max(0.05, wk.y1 - wk.y0);
+      for (const t of [-0.1, 0.1]) {
+        if (c >= 8) break;
+        tmpM.makeTranslation(wk.x + cx * t, wk.y0, wk.z + sz * t).multiply(tmpM2.makeRotationY(-wk.ry)).multiply(tmpQ.makeScale(0.7, sy, 0.62));
+        D.scaffold.setMatrixAt(c++, tmpM);
+      }
+    }
+    D.scaffold.count = c;
+    D.scaffold.visible = c > 0;
+    D.scaffold.instanceMatrix.needsUpdate = true;
+    this.stepPatrol(st.plan, D, done, dt);
+  }
+
+  /** Altura do passadiço da muralha em `s`. */
+  private wallWalk(plan: WallPlan, walk: number[], s: number) {
+    let lo = 0, hi = plan.s.length - 1;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (plan.s[m] <= s) lo = m;
+      else hi = m;
+    }
+    const f = Math.min(1, Math.max(0, (s - plan.s[lo]) / Math.max(1e-9, plan.s[hi] - plan.s[lo])));
+    return walk[lo] + (walk[hi] - walk[lo]) * f;
+  }
+
+  /** A ronda: um guarda por trecho entre a passagem e as torres, indo e vindo com uma pausa em cada ponta; e o revezamento dos faróis. */
+  private stepPatrol(plan: WallPlan, D: WallDraw, done: boolean, dt: number) {
+    if (!done) {
+      D.guard.count = 0;
+      return;
+    }
+    D.clock += dt;
+    const stops = [...plan.towers, plan.gate].sort((a, b) => a - b);
+    let g = 0;
+    for (let i = 0; i + 1 < stops.length && g < PATROL.max; i++) {
+      const a = stops[i] + 0.09, b = stops[i + 1] - 0.09, L = b - a;
+      if (L < 0.12) continue;
+      const run = L / PATROL.speed, cyc = 2 * (run + PATROL.pause);
+      const t = (D.clock + i * 7.3) % cyc;
+      let s = a, dir = 1;
+      if (t < PATROL.pause) s = a;
+      else if (t < PATROL.pause + run) s = a + L * ((t - PATROL.pause) / run);
+      else if (t < 2 * PATROL.pause + run) (s = b), (dir = -1);
+      else (s = b - L * ((t - 2 * PATROL.pause - run) / run)), (dir = -1);
+      const [x, z] = plan.at(s), h = plan.heading(s) + (dir < 0 ? Math.PI : 0), off = -plan.side * 0.014;
+      const nx = -Math.sin(plan.heading(s)), nz = Math.cos(plan.heading(s));
+      tmpQuat.setFromAxisAngle(UP, -h);
+      D.guard.setMatrixAt(g++, tmpM.compose(tmpV.set(x + nx * off, this.wallWalk(plan, D.geo.walk, s) + 0.002, z + nz * off), tmpQuat, tmpS.set(1, 1, 1)));
+    }
+    D.guard.count = g;
+    D.guard.instanceMatrix.needsUpdate = true;
+    // Os faróis: de tempos em tempos o sinal corre de uma ponta à outra, uma torre depois da outra (cada ciclo num sentido).
+    if (this.rig.dist >= 18 || dt <= 0 || !D.geo.beacons.length) return;
+    D.puff -= dt;
+    if (D.puff > 0) return;
+    D.puff = BEACON.puff;
+    const B = [...D.geo.beacons].sort((a, b) => a[3] - b[3]);
+    const lap = Math.floor(D.clock / BEACON.cycle), t = D.clock % BEACON.cycle;
+    B.forEach((p, j) => {
+      const at = (lap % 2 ? B.length - 1 - j : j) * BEACON.relay;
+      if (t >= at && t < at + BEACON.burn) this.life.onSmoke(p[0], p[1] + 0.01, p[2]);
+    });
   }
 
   private chunkFor(q: number, r: number) {
@@ -3738,6 +3966,7 @@ export class World {
       this.surfaces.set(p.key, b.hill);
       // O viaduto de paisagem assenta no chão das peças do vão: refeito no próximo passo.
       if (this.wonder?.span && this.spanState?.keys.has(p.key)) this.wonder.span.dirty = true;
+      if (this.wonder?.wall && this.wallState?.keys.has(p.key)) this.wonder.wall.dirty = true;
       if (channel) {
         this.life.refreshRiver(p);
         this.syncHarbors(this.board);

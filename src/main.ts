@@ -3648,6 +3648,16 @@ function start(data: unknown) {
 };
 // Maravilha de paisagem (`wonder.span`): o vão, a altura do tabuleiro, os arcos e quanto do corpo está desenhado.
 (window as unknown as { __span: () => unknown }).__span = () => world.spanInfo();
+// Muralha de paisagem (Oriente): centraliza na passagem fortificada; `giro` (radianos) vira a câmera.
+(window as unknown as { __muralha: (zoom?: number, giro?: number) => boolean }).__muralha = (zoom, giro) => {
+  const at = world.wallFocus();
+  if (!at) return false;
+  world.rig.goal.set(at[0], 0, at[1]);
+  world.rig.target.set(at[0], 0, at[1]);
+  if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+  if (giro !== undefined) world.rig.yaw = world.rig.goalYaw = giro;
+  return true;
+};
 (window as unknown as { __morador: (i?: number, zoom?: number) => boolean }).__morador = (i = 0, zoom) => {
   const f = world.life.villagerPos(i);
   if (!f) return false;
