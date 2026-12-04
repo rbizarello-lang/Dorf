@@ -91,6 +91,14 @@ export const brasil: Theme = {
       { geo: 'waxpalm', weight: 0.1, colors: ['#5f9a40', '#6aa545'] },
       { geo: 'palm', weight: 0.12, colors: ['#4f8a3a', '#5f9a40'] },
     ],
+    crops: [
+      { style: 'coffee', weight: 0.3, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
+      { style: 'coffeebloom', weight: 0.14, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
+      { style: 'sugarcane', weight: 0.3, colors: ['#86b04a', '#9cc457', '#78a442'], soil: '#a5603a' },
+      { style: 'corn', weight: 0.13, colors: ['#93b84a', '#a3c455'], soil: '#a06a44' },
+      { style: 'cotton', weight: 0.13, colors: ['#f8f6f0'], soil: '#a86a44' },
+    ],
+    terraces: { levels: 3, styles: ['coffee', 'coffeebloom'] },
   },
   trunk: '#5a3b2a',
   treesPerSector: [3, 6],
@@ -135,15 +143,15 @@ export const brasil: Theme = {
   // Sítios de cafezal: caixa-d'água junto ao rio, curral de zebus no pasto, carroça na estrada, sede perto da vila.
   farmstead: { chance: 0.45, second: 0.35 },
   crops: [
-    // O café é a assinatura; a cana, o milho e o algodão completam.
-    { style: 'coffee', weight: 0.3, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
-    { style: 'coffeebloom', weight: 0.14, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
-    { style: 'sugarcane', weight: 0.3, colors: ['#86b04a', '#9cc457', '#78a442'], soil: '#a5603a' },
-    { style: 'corn', weight: 0.13, colors: ['#93b84a', '#a3c455'], soil: '#a06a44' },
-    { style: 'cotton', weight: 0.13, colors: ['#f8f6f0'], soil: '#a86a44' },
+    // A roça do ciclo do ouro (D3 do estudo da vegetação): milho, mandioca e cana são a maioria; o café, que só pesa em Minas
+    // depois de 1860, fica com menos de um quinto e sem patamar (no Brasil as ruas do cafezal seguem a curva de nível, sem terraço).
+    { style: 'corn', weight: 0.26, colors: ['#93b84a', '#a3c455'], soil: '#a06a44' },
+    { style: 'cassava', weight: 0.2, colors: ['#5f8f46', '#6a9a4e', '#58853f'], soil: '#9a5a36' },
+    { style: 'sugarcane', weight: 0.24, colors: ['#86b04a', '#9cc457', '#78a442'], soil: '#a5603a' },
+    { style: 'coffee', weight: 0.12, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
+    { style: 'coffeebloom', weight: 0.06, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
+    { style: 'cotton', weight: 0.12, colors: ['#f8f6f0'], soil: '#a86a44' },
   ],
-  // O café sobe a encosta em patamares de curva de nível; canavial, milho e algodão ficam no plano.
-  terraces: { levels: 3, styles: ['coffee', 'coffeebloom'] },
   // Cupinzeiros de terra vermelha pelo cerrado.
   groundKits: [{ kit: 'cupinzeiro', chance: 0.55, colors: ['#a55a38', '#b06a42', '#94502e', '#bf7448'], count: [1, 3] }],
   grass: ['#b9ad52', '#c9bc60', '#a89c48'],
@@ -156,6 +164,8 @@ export const brasil: Theme = {
   forestOpen: { dry: 0.62, wet: 1.3 },
   hedgerows: [{ geo: 'buriti', colors: ['#5f9a40', '#6aa545', '#548c3a'], along: 'agua', chance: 0.65, gap: 0.19 }],
   squareTree: { geo: 'mango', colors: ['#35683c', '#3f7a44'], scale: 2.0 },
+  // Laranjal do quintal mineiro: laranjeiras de copa fechada em grade, ao lado das casas e da roça.
+  orchard: { geo: 'orange', colors: ['#2f6a34', '#3a7a3c', '#2a5e30'], chance: 0.3, pitch: 0.18, scale: 0.6 },
   // No cerrado o ano tem duas estações: as águas (o capim verde e alto) e a seca (o capim vira palha dourada e parte das árvores
   // perde a folha). Não neva: a estação fria é a "Seca".
   seasonLook: {
@@ -309,6 +319,16 @@ export const brasil: Theme = {
       note: 'A grota é tão grande que as araras levantam voo, gritando.',
       when: [{ kind: 'grupo', terrain: T.Forest, min: 14 }],
       effect: [{ kind: 'evento', event: 'revoada' }, { kind: 'som', sound: 'brilho' }],
+    },
+    {
+      // Segredo causado (onda 4 do estudo de vegetação, kits/ancias.ts): a mata que cresce ganha no coração o jequitibá-rosa, de fuste altíssimo sobre sapopemas e copa em guarda-chuva.
+      id: 'jequitiba-rosa',
+      name: 'O jequitibá-rosa',
+      note: 'A mata fechou: no coração dela um jequitibá-rosa ergue o fuste reto sobre as sapopemas e abre a copa acima de todas as árvores.',
+      lore: 'O jequitibá-rosa (Cariniana legalis) é uma das maiores árvores da Mata Atlântica: passa de 40 metros, tem troncos de mais de 3 metros de diâmetro e pode viver mais de mil anos. As raízes tabulares, as sapopemas, o escoram no solo raso. A madeira clara foi muito cortada nos séculos XVIII e XIX, e os exemplares velhos que sobraram viraram marcos de beira de estrada e de fazenda.',
+      when: [{ kind: 'grupo', terrain: T.Forest, min: 10 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'jequitiba-ancia', scale: 1.4, size: 0.07, where: 'floresta', color: '#3b8a50' }, { kind: 'ceu', tint: '#cfe8b0', strength: 0.3, seconds: 12 }, { kind: 'som', sound: 'brilho' }],
     },
   ],
   ruleNote: 'Ouro das Minas: o encaixe perfeito vale 23 pontos em vez de 20.',

@@ -80,6 +80,15 @@ function limb(path: V3[], r0: number, r1: number, color: Col, lod: Lod, shade = 
   return { geo: g, color, round: lod < 2 };
 }
 
+/** Colmo ou vara de poucas faces: 4 lados no nível 0 e 3 nos outros, sem tampas. */
+function limbSimple(path: V3[], r0: number, r1: number, color: Col, lod: Lod): Part {
+  const g = sweep(path, (t) => { const r = r0 + (r1 - r0) * t; return [r, r]; }, lod === 0 ? 4 : 3, 2, [false, false]);
+  const pos = g.attributes.position as THREE.BufferAttribute, y0 = path[0][1], y1 = path[path.length - 1][1], sh = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) sh[i] = 0.78 + 0.32 * THREE.MathUtils.clamp((pos.getY(i) - y0) / (y1 - y0 || 1), 0, 1);
+  g.setAttribute('shade', new THREE.BufferAttribute(sh, 1));
+  return { geo: g, color, round: false };
+}
+
 /** Folha lanceolada solta (losango dobrado na nervura): sai de `a`, aponta para `b`, `w` de largura, dobrada `bend`. */
 function blade(a: V3, b: V3, w: number, f: number, lod: Lod): Part {
   const m: V3 = [a[0] + (b[0] - a[0]) * 0.45, a[1] + (b[1] - a[1]) * 0.45, a[2] + (b[2] - a[2]) * 0.45];
@@ -174,54 +183,63 @@ export function palmeira(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       return out;
     }
     case 'buriti': {
-      // Palmeira de vereda: estipe reto, alto e claro; coroa esférica de leques redondos; as folhas velhas pendem secas
-      // sob a coroa e o cacho de frutos castanho-avermelhados cai entre elas.
-      const top = 0.4, c: V3 = [0, top + 0.03, 0];
+      // Palmeira de vereda: estipe reto, alto e claro, com os anéis das folhas velhas; no alto uma coroa GRANDE e aberta
+      // de costapalmadas (pecíolo comprido que arqueia e leque largo na ponta) em três anéis: as de cima sobem, as do
+      // meio abrem, as de baixo caem; logo abaixo, a saia de folhas secas pendentes e o cacho de frutos castanhos.
+      const top = 0.38, c: V3 = [0, top + 0.03, 0];
       const path: V3[] = [[0, 0, 0], [0.003, top * 0.5, 0.002], [0, top, 0]];
       const out: Part[] = parts(bole(path, 0.017, 0.012, '#aaa092', lod, { flare: 0.45, bark: 0.14 }));
       if (lod === 0) out.push(...rings(curve(path, 10), 0.013, 5, '#8c8374', 0.12, 0.85));
-      // Miolo da coroa.
-      out.push({ geo: new THREE.OctahedronGeometry(0.052, lod === 0 ? 1 : 0).scale(1.1, 0.95, 1.1).translate(c[0], c[1] + 0.005, c[2]), color: '#fff', tint: 1, grad: [0.78, 1.1, top - 0.03, top + 0.09], round: lod === 0 });
-      // Folhas velhas, secas, pendendo ao redor do pé da coroa.
-      const dry = lod === 2 ? 0 : lod === 1 ? 3 : 6;
+      out.push({ geo: new THREE.OctahedronGeometry(0.034, lod === 0 ? 1 : 0).scale(1.1, 0.95, 1.1).translate(c[0], c[1] + 0.004, c[2]), color: '#fff', tint: 1, grad: [0.78, 1.1, top - 0.03, top + 0.07], round: lod === 0 });
+      // Folhas velhas, secas, pendendo ao redor do pé da coroa, mais longas e abertas que as de antes.
+      const dry = lod === 2 ? 0 : lod === 1 ? 4 : 8;
       for (let i = 0; i < dry; i++) {
-        const a = (i / dry) * Math.PI * 2 + 0.5, p0: V3 = [Math.cos(a) * 0.02, top + 0.005, Math.sin(a) * 0.02], p1: V3 = [Math.cos(a) * 0.05, top - 0.1 + rnd(i, 2) * 0.014, Math.sin(a) * 0.05];
-        const lf = blade(p0, p1, 0.016, 1, lod);
-        out.push({ geo: lf.geo, color: i % 2 ? '#8a6a3c' : '#a07e48' });
+        const a = (i / dry) * Math.PI * 2 + 0.5, p0: V3 = [Math.cos(a) * 0.018, top + 0.008, Math.sin(a) * 0.018], p1: V3 = [Math.cos(a) * 0.06, top - 0.115 + rnd(i, 2) * 0.02, Math.sin(a) * 0.06];
+        out.push({ geo: blade(p0, p1, 0.018, 1, lod).geo, color: i % 2 ? '#8a6a3c' : '#a07e48' });
       }
-      // Cacho de frutos entre as folhas secas.
       if (lod === 0) for (let i = 0; i < 5; i++) out.push({ geo: new THREE.OctahedronGeometry(0.0095, 0).scale(1, 1.2, 1).translate(0.014 + Math.cos(i * 1.9) * 0.012, top - 0.026 - i * 0.008, Math.sin(i * 1.9) * 0.012), color: i % 2 ? '#7a3a22' : '#93482a' });
-      // Leques: um anel para cima (o coração), um aberto, e um caído.
-      const rings3: [number, number, number, number][] = lod === 2 ? [[5, 0.5, 0.82, 0]] : [[lod === 0 ? 5 : 4, 1.1, 0.85, 0.2], [lod === 0 ? 6 : 5, 0.6, 0.98, 1.0], [lod === 0 ? 5 : 4, 0.08, 0.95, 0.5]];
-      rings3.forEach(([m, el, sz, off], r) => {
+      // Costapalmadas: [quantas, elevação do pecíolo, comprimento do pecíolo, elevação do leque, queda do leque, giro].
+      const rings3: [number, number, number, number, number, number][] = lod === 2
+        ? [[3, 1.1, 0.07, 0.8, 0.2, 0.2], [4, 0.45, 0.1, 0.2, 0.4, 1.0]]
+        : [[4, 1.2, 0.07, 0.85, 0.2, 0.2], [6, 0.62, 0.1, 0.3, 0.35, 1.0], [4, 0.12, 0.1, -0.15, 0.5, 0.6]];
+      const green = '#8e9a5c';
+      rings3.forEach(([m, pe, pl, fe, dr, off], r) => {
         for (let i = 0; i < m; i++) {
-          const a = (i / m) * Math.PI * 2 + off + rnd(i, r + 7) * 0.25;
-          out.push(fan([c[0], c[1] + 0.006, c[2]], a, el, 0.088 * sz * (0.92 + rnd(i + 3, r) * 0.16), 1.35, 3, lod, { droop: r === 2 ? 0.34 : 0.2, fold: 0.1, back: lod === 0 && el < 0.9 }));
+          const a = (i / m) * Math.PI * 2 + off + rnd(i, r + 7) * 0.3, k = 0.92 + rnd(i + 3, r) * 0.16, L = pl * k;
+          const ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(pe), se = Math.sin(pe);
+          const tip: V3 = [c[0] + ca * ce * L, c[1] + 0.004 + se * L, c[2] + sa * ce * L];
+          const mid: V3 = [(c[0] + tip[0]) / 2, (c[1] + tip[1]) / 2 + 0.01, (c[2] + tip[2]) / 2];
+          // O pecíolo é uma vara fina de poucas faces; o leque nasce na ponta dele.
+          out.push({ geo: sweep(lod === 0 ? [[c[0], c[1] + 0.004, c[2]], mid, tip] : [[c[0], c[1] + 0.004, c[2]], tip], (t) => { const w = 0.0032 - 0.0014 * t; return [w, w]; }, 3, 2, [false, false]), color: green });
+          out.push(fan(tip, a, fe, 0.108 * k, 1.5, 3, lod, { droop: dr, fold: 0.1, back: lod === 0 && fe < 0.6 }));
         }
       });
       return out;
     }
     case 'bamboo': {
-      // Touceira: seis colmos com nós que se abrem para fora; cada um acaba num penacho de folhas lanceoladas que pendem,
-      // e o nível 0 põe mais um tufo a três quartos da altura. Os vãos entre os colmos é que fazem o bambu.
-      const n = 6;
-      const out: Part[] = [];
+      // Touceira cheia: nove colmos de alturas diferentes (até 0,52, perto do sugi e do akamatsu) que sobem juntos e
+      // se arqueiam para fora no alto; cada um acaba num penacho largo de folhagem (uma massa achatada mais folhas
+      // lanceoladas que pendem) e, no nível 0, leva mais um raminho a três quartos da altura. Os nós marcam o colmo.
+      const n = 9, out: Part[] = [];
       for (let i = 0; i < n; i++) {
-        const a = i * 2.4 + 0.3, r = 0.012 + (i % 3) * 0.014, h = 0.3 + (i % 4) * 0.045 + rnd(i, 9) * 0.02, lean = 0.05 + (i % 3) * 0.028;
-        const x0 = Math.cos(a) * r, z0 = Math.sin(a) * r, dx = Math.cos(a) * lean, dz = Math.sin(a) * lean;
-        const at = (t: number): V3 => [x0 + dx * t * t * 1.4, h * t, z0 + dz * t * t * 1.4];
-        out.push({ ...limb([at(0), at(0.5), at(1)], 0.0078, 0.0052, '#93aa52', lod, [0.78, 1.1]), tint: 0.3 });
-        if (lod === 0) for (const t of [0.3, 0.52, 0.74]) { const p = at(t); out.push({ geo: new THREE.CylinderGeometry(0.0088, 0.0088, 0.005, 5, 1, true).translate(p[0], p[1], p[2]), color: '#6f8240', tint: 0.2 }); }
-        // Tufos de folhas: o do alto (cheio, com o fundo) e, no nível 0, outro mais baixo, menor, virado para fora.
-        const tufts: [number, number][] = lod === 0 ? [[0.98, 1], [0.76, 0.72]] : [[0.98, 1]];
+        const a = i * 2.4 + 0.3, r = 0.01 + (i % 3) * 0.013, h = 0.37 + (i % 4) * 0.045 + rnd(i, 9) * 0.03, lean = 0.08 + (i % 3) * 0.022 + rnd(i, 4) * 0.01;
+        const x0 = Math.cos(a) * r, z0 = Math.sin(a) * r, dx = Math.cos(a + 0.35) * lean, dz = Math.sin(a + 0.35) * lean;
+        // O colmo sobe quase reto e só arqueia no terço de cima: o desvio cresce com t elevado a 2,4.
+        const at = (t: number): V3 => [x0 + dx * t ** 2.1, h * t, z0 + dz * t ** 2.1];
+        const w0 = 0.0095, w1 = 0.0058;
+        const stem = lod === 0 ? [at(0), at(0.35), at(0.7), at(1)] : [at(0), at(1)];
+        out.push({ ...limbSimple(stem, w0, w1, '#93aa52', lod), tint: 0.3 });
+        if (lod === 0) for (const t of [0.55]) { const p = at(t); out.push({ geo: new THREE.CylinderGeometry(0.0108 - 0.003 * t, 0.0108 - 0.003 * t, 0.005, 4, 1, true).translate(p[0], p[1], p[2]), color: '#6f8240', tint: 0.2 }); }
+        // Penachos: o do alto (cheio) e, no nível 0, outro menor mais baixo, virado para fora.
+        const tufts: [number, number][] = lod === 0 && i % 2 ? [[0.99, 1], [0.76, 0.62]] : [[0.99, 1]];
         tufts.forEach(([t, k], j) => {
-          const p = at(t), m = lod === 2 ? 0 : lod === 1 ? 5 : j === 0 ? 7 : 4;
+          const p = at(t);
+          out.push(tuft(0.02 * k, [p[0] + dx * 0.15 * j, p[1] + 0.006, p[2] + dz * 0.15 * j], 600 + i * 3 + j, lod === 0 ? 1 : lod, { s: [1.3, 0.8, 1.3], flat: 0.12, lobes: 0.2, light: [0.8, 1.14], small: true }));
+          const m = lod === 2 ? 0 : lod === 1 ? 3 : j === 0 ? 7 : 2;
           for (let q = 0; q < m; q++) {
-            const b = a + (q / m) * Math.PI * 2 + rnd(q + i, j + 5) * 0.8, len = 0.07 * k * (0.85 + rnd(q + 7, i) * 0.3);
-            const lf = blade(p, [p[0] + Math.cos(b) * len, p[1] + (q % 2 ? 0.01 : -0.006) * k - len * 0.22, p[2] + Math.sin(b) * len], 0.0125 * k, 0.86 + (q % 2) * 0.22, j === 0 ? lod : 1);
-            out.push(lf);
+            const b = a + (q / m) * Math.PI * 2 + rnd(q + i, j + 5) * 0.8, len = 0.074 * k * (0.85 + rnd(q + 7, i) * 0.3);
+            out.push(blade(p, [p[0] + Math.cos(b) * len, p[1] + (q % 2 ? 0.012 : -0.002) * k - len * 0.6, p[2] + Math.sin(b) * len], 0.0135 * k, 0.9 + (q % 2) * 0.2, lod));
           }
-          if (lod === 2 && j === 0) out.push({ geo: new THREE.OctahedronGeometry(0.04, 0).scale(1.15, 0.65, 1.15).translate(p[0], p[1] - 0.008, p[2]), color: '#fff', tint: 1, grad: [0.85, 1.1, p[1] - 0.03, p[1] + 0.03] });
         });
       }
       return out;
