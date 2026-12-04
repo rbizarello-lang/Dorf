@@ -55,6 +55,9 @@ const cases = [
   // Árvores de perto: com a câmera baixa na Alta, as árvores em volta do alvo estão emprestadas ao lote da forma cheia enquanto as
   // peças pousam e as vizinhas são refeitas (`Pool.guard`). O `quality=high` daqui vence o `quality=medium` do fim da URL.
   { name: 'arvores-de-perto', q: 'theme=holanda&seed=11&mode=classico&viva=1&quality=high&zoom=5&segue=0', fuzz: 22, rng: 11, closeRequired: true },
+  // Maravilha de paisagem (Alpes): joga a gulosa até o canteiro e mais 8 jogadas (vizinhas novas em volta do vão); as peças do vão
+  // perdem a decoração debaixo da obra, e a reconstrução e a recarga têm de tirar o mesmo.
+  { name: 'maravilha-alpes', q: 'theme=chamonix&seed=5&mode=classico&viva=1', best: 160, after: 8, wonderRequired: true },
   { name: 'desfazer-rapido', q: 'theme=holanda&seed=31&mode=classico&viva=1', fuzz: 10, rng: 31, fast: true, undo: true },
 ].filter((c) => c.name.includes(filter));
 
@@ -124,7 +127,17 @@ for (const c of cases) {
     const play = (m) => page.evaluate(([q, r, rot]) => window.__playMove(q, r, rot), m);
     const played = [];
     let wetTouches = 0;
-    if (c.moves) {
+    if (c.best) {
+      let extra = -1;
+      for (let i = 0; i < c.best && extra < c.after; i++) {
+        const m = await page.evaluate(() => window.__bestMove());
+        if (!m || !(await play(m))) break;
+        played.push(m);
+        await settle();
+        if (extra >= 0) extra++;
+        else if (await page.evaluate(() => !!window.__span())) extra = 0;
+      }
+    } else if (c.moves) {
       for (const m of c.moves) {
         if (!(await play(m))) problems.push(`a jogada ${m} não foi aceita`);
         else played.push(m);
@@ -158,7 +171,13 @@ for (const c of cases) {
       if (!t.on || !t.lent) problems.push('o caso não exercitou as árvores de perto (nenhuma emprestada)');
       else note += `${t.lent} árvores de perto em ${t.pools} lotes; `;
     }
+    if (c.wonderRequired) {
+      const sp = await page.evaluate(() => window.__span());
+      if (!sp || !sp.bays) problems.push('o caso dirigido não chegou à maravilha de paisagem');
+      else note += `viaduto de ${sp.cells.length} casas, ${sp.bays} arcos, ${Math.round(sp.tris)} triângulos; `;
+    }
     const inc = await page.evaluate(() => window.__sceneSig());
+    const incSpan = c.wonderRequired ? await page.evaluate(() => JSON.stringify(window.__span()?.cells)) : '';
     await page.evaluate(() => window.__rebuildScene());
     await settle();
     const full = await page.evaluate(() => window.__sceneSig());
@@ -166,6 +185,7 @@ for (const c of cases) {
       if (Object.keys(scene.pieces).length !== scene.settled) problems.push(`${phase}: a assinatura não tem uma chave por peça assentada`);
     }
     for (const d of [...diffPieces(inc, full, checkWater), ...diffTotals(inc, full)]) problems.push(`incremental x integral: ${d}`);
+    if (c.wonderRequired && incSpan !== (await page.evaluate(() => JSON.stringify(window.__span()?.cells)))) problems.push('a reconstrução escolheu outro vão para a maravilha');
     if (inc.orphans || full.orphans) problems.push(`instâncias órfãs: ${inc.orphans} / ${full.orphans}`);
     const wetPieces = Object.values(full.pieces).filter((p) => p.water && !p.water.startsWith('0:')).length;
     if (c.wetRequired && (!wetTouches || wetPieces < 2)) problems.push('o caso dirigido deixou de exercitar um encaixe de água');

@@ -929,8 +929,14 @@ export interface Theme {
    * inicial e o anel dos monumentos crescem junto. Só aparência.
    */
   centerScale?: number;
-  /** Maravilha da última era: nome, forma, cores [principal, telhado, detalhe] e andares (pagode). */
-  wonder?: { name: string; core: WonderCore; colors: [string, string, string]; stories?: number };
+  /**
+   * Maravilha da última era: nome, forma, cores [principal, telhado, detalhe] e andares (pagode). `span` faz dela uma maravilha de
+   * paisagem: a regra é a mesma (o canteiro é uma peça e a obra cresce uma etapa por jogada), mas o desenho sai do canteiro e passa
+   * pelas peças vizinhas mais velhas, escolhidas pelo terreno (`core/wonderSpan.ts`). `'viaduto'`: o viaduto atravessa o vale até a
+   * rocha da ponta, onde a via entra num túnel, com a estação no canteiro e o trem indo e vindo (Alpes). Sem o campo, o kit `core` no
+   * canteiro, como sempre (`?maravilha=base` o devolve).
+   */
+  wonder?: { name: string; core: WonderCore; colors: [string, string, string]; stories?: number; span?: 'viaduto' };
   /** Escala da música (semitons a partir da tônica, em ordem) e timbre da melodia; a fanfarra de era também usa. */
   music?: { scale: number[]; timbre: MusicTimbre };
   /** Aldeões: cor da pele, chapéu e cor do chapéu (padrão: sem chapéu). A camisa usa as cores dos telhados. */

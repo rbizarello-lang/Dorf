@@ -107,7 +107,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], vegetacao: ['base'], arvores: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -215,6 +215,9 @@ if (params.get('chao') === 'base') for (const th of THEMES) if (th.groundBefore)
 // `?arquitetura=base` (ou `#arquitetura=base`): as casas e as construções de antes do estudo da arquitetura (`Theme.archBefore`,
 // docs/propostas/arquitetura/), para capturas antes e depois com o mesmo build.
 if (params.get('arquitetura') === 'base') for (const th of THEMES) if (th.archBefore) Object.assign(th, th.archBefore);
+// `?maravilha=base` (ou `#maravilha=base`): a maravilha de paisagem (`wonder.span`, o viaduto dos Alpes pelo vale) volta ao kit numa
+// peça só, no canteiro, para capturas antes e depois com o mesmo build.
+if (params.get('maravilha') === 'base') for (const th of THEMES) if (th.wonder?.span) th.wonder = { ...th.wonder, span: undefined };
 {
   const luz = params.get('luz');
   if (luz && Object.hasOwn(LUZ, luz)) world.luzPreset = luz as Luz;
@@ -3635,13 +3638,16 @@ function start(data: unknown) {
 (window as unknown as { __wonder: (stage?: number, zoom?: number) => boolean }).__wonder = (stage, zoom) => {
   const w = game.board.wonder;
   if (!w) return false;
-  const { x, z } = hexToWorld(w.tile.q, w.tile.r);
+  if (stage !== undefined) world.syncWonder({ wonder: { tile: w.tile, stage }, rules: game.rules } as typeof game.board, false);
+  // Na maravilha de paisagem, o meio do vão.
+  const [x, z] = world.wonderFocus() ?? ((o) => [o.x, o.z])(hexToWorld(w.tile.q, w.tile.r));
   world.rig.goal.set(x, 0, z);
   world.rig.target.set(x, 0, z);
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
-  if (stage !== undefined) world.syncWonder({ wonder: { tile: w.tile, stage }, rules: game.rules } as typeof game.board, false);
   return true;
 };
+// Maravilha de paisagem (`wonder.span`): o vão, a altura do tabuleiro, os arcos e quanto do corpo está desenhado.
+(window as unknown as { __span: () => unknown }).__span = () => world.spanInfo();
 (window as unknown as { __morador: (i?: number, zoom?: number) => boolean }).__morador = (i = 0, zoom) => {
   const f = world.life.villagerPos(i);
   if (!f) return false;
@@ -3845,6 +3851,12 @@ sceneHooks.__tileGeo = (q: number, r: number) => {
 };
 sceneHooks.__replayScene = () => newGame(game.seed, moves.map((m) => [...m] as MoveRec), game.board.score, undone, game.specials);
 sceneHooks.__undoMove = () => undo();
+// A jogada gulosa com desempate fixo (o teste de cena chega à maravilha sempre pelo mesmo caminho); escolhe antes a 1ª carta da era.
+sceneHooks.__bestMove = () => {
+  while (game.offers.length && chooseBlessing(0));
+  const m = game.current && !game.offers.length ? game.bestMove(() => 0.5) : null;
+  return m && [m.q, m.r, m.rot];
+};
 sceneHooks.__setViva = (on: boolean) => world.setViva(on, game.board);
 (window as unknown as { __placeBest: () => boolean }).__placeBest = () => {
   const m = game.bestMove();

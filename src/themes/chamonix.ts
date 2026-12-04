@@ -227,7 +227,7 @@ export const chamonix: Theme = {
   blessingNames: { cartographers: 'Guias do maciço', builders: 'Mestres carpinteiros', pilgrims: 'Hospedeiros do vale' },
   folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558' },
   music: { scale: [0, 2, 4, 5, 7, 9, 11], timbre: 'bell' },
-  wonder: { name: 'Viaduto de Landwasser', core: 'landwasser', colors: ['#857f76', '#5a5e62', '#b3352b'] },
+  wonder: { name: 'Viaduto de Landwasser', core: 'landwasser', colors: ['#857f76', '#5a5e62', '#b3352b'], span: 'viaduto' },
   eras: ['Alpe de verão', 'Vila do vale', 'Estação alpina', 'Grande hotel'],
   center: 'alpe',
   centerScale: 2,

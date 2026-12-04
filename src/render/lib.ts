@@ -19,6 +19,8 @@ import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as anc from './kits/ancias';
 import * as cid from './kits/cidade';
+import { viaductGeometry, viaductTrain, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
+import type { ViaductPlan } from '../core/wonderSpan';
 import { alpeCenterParts, bulboGeometry, campanileGeometry, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
 import { capelaGeometry, piloneGeometry, temploCenterParts } from './kits/nilo';
 import { camaraCenterParts, ermidaGeometry, matosinhosParts, matrizGeometry } from './kits/minas';
@@ -3582,6 +3584,13 @@ export class Lib {
     set('wonder:body', wonder.body);
     set('wonder:crown', wonder.crown);
     this.wonderSize = { h: wonder.h, w: wonder.w };
+    // Maravilha de paisagem (`wonder.span`): o viaduto é montado pelo `World` no vão escolhido (`viaduct`); aqui só o trem dele.
+    this.span = theme.wonder?.span ? { colors: theme.wonder.colors, rock: theme.rock, win: theme.window } : null;
+    if (this.span) {
+      const t = viaductTrain(PRIMS, theme.wonder!.colors[2], theme.window);
+      set('wonder:loco', t.loco);
+      set('wonder:car', t.car);
+    }
     const folk = theme.folk ?? { skin: '#c99a72', hat: 'none', hatColor: '#000' };
     for (const t of ['axe', 'hoe', 'sack', 'walk', 'basket'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
@@ -3632,6 +3641,13 @@ export class Lib {
 
   geo(key: string) {
     return this.geos.get(key) ?? null;
+  }
+
+  /** Cores da maravilha de paisagem do tema (`wonder.span`), ou null sem ela. */
+  private span: { colors: [string, string, string]; rock: string; win: string } | null = null;
+  /** O viaduto de paisagem montado no vão (`core/wonderSpan.ts`), na altura do chão que o `World` lê: ver `kits/viaduto.ts`. */
+  viaduct(plan: ViaductPlan, deck: ViaductDeck, ground: (x: number, z: number) => number, ox: number, oz: number, side: 1 | -1): ViaductGeo | null {
+    return this.span ? viaductGeometry(PRIMS, plan, deck, ground, ox, oz, side, this.span.colors, this.span.rock, this.span.win) : null;
   }
 
   /** Versão leve (árvore, arbusto, pedra) para o zoom aberto: mesma silhueta e cores, bem menos faces. */
