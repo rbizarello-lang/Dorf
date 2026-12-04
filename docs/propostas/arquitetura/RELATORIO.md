@@ -117,4 +117,25 @@ No lugar da ponte de cavalete de madeira (`trestle`), o viaduto da Ferrovia Rét
 
 **Testes:** typecheck, knip, os 27 testes e o build passaram.
 
-**O que ainda falta nos Alpes:** só as casas da opção que o Roger escolher (passo 2). Visto de passagem e não mexido: o cervo (`deer`, de vários temas) tem a cabeça solta do corpo na galeria.
+## Alpes, passo 2 (04/12/2026): uma casa de cada região
+
+Feito pela opção recomendada da proposta (A, o mosaico), sem esperar a resposta: o cartão continua aberto e, se o Roger escolher outra, as casas mudam por dado (ver o fim da seção).
+
+- **Casa engadina** (`trimStyle: 'esgrafito'`, 20% das casas): o bloco largo de cal da Engadina, de dois andares, com o esgrafito riscado em cinza: cunhais de blocos alternados nos quatro cantos, filete sob o beiral, friso de losangos no pé da empena, molduras nas janelas, o portão em arco por onde entrava o carro de feno e o balcão fechado (Erker) no andar de cima. Tudo em planos sobre a parede, menos o balcão.
+- **Casa de pedra** (`trimStyle: 'pedra'`, 18%): o rústico do Vale de Aosta, do Ticino e da Valtellina, de pedra aparente, com pedras mais escuras e blocos claros de granito marcados na parede, verga de granito sobre a porta e o balcão de madeira aberto, com as réstias de milho a secar na trave. Sem cal e sem gerânios: é o que a separa do chalé. Na terceira era vira sobrado (é a casa que sobe).
+- **Telhado de lajes** (`roof: 'lajes'`), nas duas: duas águas baixas em três fiadas grossas de pedra que se sobrepõem em degrau, pedras de cumeeira, beiral curto. A empena é de alvenaria, então é desenhada com a parede e leva a cor dela.
+- **Chalés:** continuam os dois (40% e 22%); o anexo saiu para o tema ficar em quatro tipos de casa.
+- **Eras:** no alpe de verão as quatro viram cabanas de tronco escuro, duas com lajes e duas com tabuinhas; a vila do vale tem os três tipos; na estação alpina a casa de pedra sobe.
+- **Cor:** o cinza das lajes é quente, para os telhados do tema continuarem com uma cor dominante (unidade 0,88; com cinza frio caía a 0,70 e o teste recusava). Parede clara contra o chão claro da vila: ΔE mínimo 12.
+
+![Alpes, passo 2](pranchas/alpes-passo2.jpg)
+
+**Custo de todo o tema Alpes agora** (passos 1 a 4 e o campanário), com 300 peças na Alta, com a chave e sem ela no mesmo build: de perto (zoom 9) 1.726.565 → 1.809.705 triângulos (+4,8%) e 124 → 127 chamadas; no panorama 1.080.805 → 1.153.290 (+6,7%) e 106 → 109 chamadas. Por casa: engadina 326 triângulos, pedra 272 (340 como sobrado), chalé 250, chalé grande 282. Dentro da regra dos 10%.
+
+**Testes:** typecheck, knip, os 27 testes e o build passaram.
+
+**Limite visto nas capturas:** na sombra, a cal da casa engadina puxa para um cinza esverdeado (a luz do céu e a rebatida do prado do tema); ao sol lê como branco-creme. Não mexi na luz do tema.
+
+**Se o Roger escolher outra opção:** a B (um vale suíço) tira as duas casas novas da lista `houses` e fica só com os chalés; a C (regiões pelas eras) usa as mesmas três casas, repartidas pelas eras em vez de lado a lado, o que pede trabalho novo em `progress.ts`. Nos dois casos o telhado de lajes e os dois acabamentos continuam servindo.
+
+**O que ainda falta nos Alpes:** a resposta do Roger no cartão das regiões. Visto de passagem e não mexido: o cervo (`deer`, de vários temas) tem a cabeça solta do corpo na galeria.

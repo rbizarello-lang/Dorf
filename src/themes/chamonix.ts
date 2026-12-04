@@ -55,12 +55,17 @@ export const chamonix: Theme = {
   ],
   trunk: '#584936',
   treesPerSector: [6, 9],
+  // Uma casa de cada região (docs/propostas/arquitetura/ALPES.md, opção A): o chalé do Oberland e da Saboia, a casa engadina
+  // de esgrafito e a casa de pedra do Vale de Aosta e do Ticino.
   houses: [
     // Chalé: base caiada, madeira em cima, telhado baixo de tabuinhas com pedras e balcão de gerânios.
-    { weight: 0.51, body: 'cottage', roof: 'chalet', walls: ['#6f4630', '#7d5238', '#8a6042', '#5f3d2c'], roofs: ['#86583c', '#74492f', '#9a9ea0', '#8b7a6a'], base: '#f3eee4', trim: '#4a3324', trimStyle: 'chale', door: '#3f5a40', chimney: true, scale: 1.08 },
+    { weight: 0.4, body: 'cottage', roof: 'chalet', walls: ['#6f4630', '#7d5238', '#8a6042', '#5f3d2c'], roofs: ['#86583c', '#74492f', '#9a9ea0', '#8b7a6a'], base: '#f3eee4', trim: '#4a3324', trimStyle: 'chale', door: '#3f5a40', chimney: true, scale: 1.08 },
     // O chalé grande de fazenda: térreo de alvenaria caiada, andar de madeira clara de lariço e o balcão corrido.
-    { weight: 0.32, body: 'sobrado', roof: 'chalet', walls: ['#8a6042', '#96704e', '#7d5238', '#a07a56'], roofs: ['#86583c', '#74492f', '#9a9ea0'], base: '#f5f0e6', trim: '#4a3324', trimStyle: 'chale', door: '#694638', chimney: true, scale: 1.13 },
-    { weight: 0.17, body: 'annex', roof: 'chalet', walls: ['#785d48', '#8a6a50', '#6a4a36'], roofs: ['#8b7a6a', '#9a9ea0', '#74492f'], base: '#ece4d4', trim: '#4a3324', trimStyle: 'chale', minor: true },
+    { weight: 0.22, body: 'sobrado', roof: 'chalet', walls: ['#8a6042', '#96704e', '#7d5238', '#a07a56'], roofs: ['#86583c', '#74492f', '#9a9ea0'], base: '#f5f0e6', trim: '#4a3324', trimStyle: 'chale', door: '#694638', chimney: true, scale: 1.13 },
+    // Casa engadina: bloco largo de cal com os cantos e o friso riscados, portão em arco, balcão fechado e telhado de lajes.
+    { weight: 0.2, body: 'sobrado', roof: 'lajes', walls: ['#f6f1e8', '#f3ecdd', '#f0d9b0', '#f7f3ec'], roofs: ['#8f8a82', '#9c968c', '#847e75'], trim: '#979185', trimStyle: 'esgrafito', door: '#6b4a33', chimney: true, scale: 1.1 },
+    // Casa de pedra do lado italiano: pedra aparente, telhado de lajes, balcão aberto com o milho a secar. Vira sobrado na terceira era.
+    { weight: 0.18, body: 'cottage', roof: 'lajes', walls: ['#b0a48f', '#a69a86', '#b3a996', '#9c917f'], roofs: ['#8a857d', '#958f86', '#7d7870'], trim: '#5a4636', trimStyle: 'pedra', door: '#5a4030', chimney: true, scale: 1.06 },
   ],
   // A primeira era é o alpe de verão: cabanas de tronco escurecido pelo sol, sem a base de cal.
   early: { tone: '#8f7a68', trim: '#3e2c22', trimStyle: 'tabuado', scale: 0.9 },

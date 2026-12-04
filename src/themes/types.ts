@@ -57,13 +57,14 @@ export type RoofStyle =
   | 'steep' // duas águas muito íngreme, com beiral curto (empena alta e estreita)
   | 'spout' // empena de bico (tuitgevel): triângulo de tijolo com um remate quadrado no alto, a do armazém de canal
   | 'chalet' // chalé alpino: duas águas de pouca inclinação, cumeeira para o fundo, beiral largo dos quatro lados, empena de madeira para a rua e pedras segurando a cobertura
+  | 'lajes' // lajes de pedra (piode, lose): duas águas baixas em fiadas grossas, cumeeira para o fundo, beiral curto; a empena é de alvenaria, na cor da parede (casa de pedra e casa engadina dos Alpes)
   | 'reed' // duas águas de junco, íngremes, com a empena de tábua voltada para a rua (a casa de madeira de antes do tijolo)
   | 'cross' // cumeeira cruzada: dois telhados de duas águas em cruz
   | 'cone' // cônico (cabanas redondas)
   | 'awning' // laje com toldo de cana listrado sobre o terraço (use com `terrace`)
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
-export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale';
+export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra';
 
 export interface HouseKind {
   weight: number;
@@ -81,7 +82,9 @@ export interface HouseKind {
    * 'faixa' = friso pintado sob a laje e verga sobre a porta, sem madeira (adobe do Egito); 'tabuado' = tábuas
    * verticais na cor da parede, cunhais e testeira de madeira na cor do `trim` (casa nórdica); 'koshi' = esteios e
    * vigas sem escoras e a treliça de ripas no térreo da frente (machiya); 'chale' = balcão de madeira corrido na fachada, com a
-   * floreira de gerânios (o chalé alpino; use com `base`). O estilo também decide o sobrado que
+   * floreira de gerânios (o chalé alpino; use com `base`); 'esgrafito' = parede de cal riscada na cor do `trim`: cunhais de blocos
+   * alternados, friso de losangos, portão em arco e, no sobrado, o balcão fechado (a casa engadina); 'pedra' = pedra aparente,
+   * com verga clara e o balcão de madeira aberto com o milho a secar (a casa do Vale de Aosta e do Ticino). O estilo também decide o sobrado que
    * sobe na terceira era (`src/themes/progress.ts`).
    */
   trimStyle?: TrimStyle;
