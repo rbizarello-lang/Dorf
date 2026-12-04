@@ -2,10 +2,12 @@
 // pela cor. Confere, sem GPU: (1) cada árvore de cada tema monta, tem folhagem que a cor da instância tinge, fica de pé na origem e
 // cabe no orçamento de triângulos, de perto e na versão leve de longe; (2) nenhum par de temas tem a maior parte da mata feita das
 // mesmas formas; (3) cada tema tem uma forma de árvore que nenhum outro usa, com peso para aparecer; (4) cada árvore de miniatura
-// (kits/arvore.ts) monta nos três níveis de detalhe, cabe no teto de cada um e põe as massas no mesmo lugar nos três.
+// (kits/arvore.ts) monta nos três níveis de detalhe, cabe no teto de cada um e põe as massas no mesmo lugar nos três; (5) a árvore
+// anciã de cada paisagem (kits/ancias.ts, segredo da mata) monta, fica de pé, tem copa tingida e sai maior que a mata em volta.
 import * as THREE from 'three/webgpu';
 import { miniTree, type Lod } from '../src/render/kits/arvore';
 import { FLORA_GEOS, floraParts } from '../src/render/kits/flora';
+import { ANCIA_KITS } from '../src/render/kits/ancias';
 import type { TreeGeo } from '../src/themes/types';
 import { Lib } from '../src/render/lib';
 import { THEMES } from '../src/themes/themes';
@@ -70,6 +72,11 @@ for (const theme of THEMES) {
     }
   }
   for (const f of theme.forest) for (const c of f.colors) ok(/^#[0-9a-f]{6}$/i.test(c), `${theme.id}: cor de copa inválida "${c}"`);
+  // As árvores de fora da mata (fileira, praça e pomar) também precisam do lote: sem a geometria registrada, a árvore some em silêncio.
+  for (const f of [...(theme.hedgerows ?? []), ...(theme.squareTree ? [theme.squareTree] : []), ...(theme.orchard ? [theme.orchard] : [])]) {
+    ok(!!lib.geo(`tree:${f.geo}`) && !!lib.farGeo(`tree:${f.geo}`), `${theme.id}: tree:${f.geo}, fora da mata, sem geometria de perto ou de longe`);
+    for (const c of f.colors) ok(/^#[0-9a-f]{6}$/i.test(c), `${theme.id}: cor de copa inválida "${c}" em tree:${f.geo}`);
+  }
   // As árvores que sobem a encosta (`relief.slopeTrees`) são da mata do tema, e as de antes (`floraBefore.slopeTrees`) da mata de
   // antes: uma espécie fora da lista da mata é ignorada em silêncio, e a encosta ficaria com a mata inteira ou com uma espécie só.
   const forestNow = new Set(theme.forest.map((f) => f.geo)), forestWas = new Set((theme.floraBefore?.forest ?? theme.forest).map((f) => f.geo));
@@ -159,6 +166,44 @@ for (const geo of new Set<TreeGeo>([...CLASSIC, ...FLORA_GEOS])) {
     for (const ax of ['x', 'y', 'z'] as const) ok(sz[ax] > s0[ax] * 0.68 && sz[ax] < s0[ax] * 1.3, `tree:${geo}: a copa do nível ${l} mede ${sz[ax].toFixed(3)} em ${ax}, e a do nível 0 mede ${s0[ax].toFixed(3)}`);
   });
 }
+
+// Árvores anciãs: kit esculpido de segredo, um por paisagem, posto na mata pelo efeito `kit` do ovo (com `scale` e `size`). Não têm
+// versão leve nem níveis de detalhe (aparecem uma vez por partida), então o que se confere é o kit inteiro, na escala do ovo.
+/** Triângulos de uma árvore anciã: os kits de segredo esculpidos vão de 1,3 a 6 mil. */
+const MAX_ANCIA = 6000;
+/** Altura mínima de uma anciã já na escala do ovo: tem de passar da mata em volta (as árvores comuns chegam a ~0,5). */
+const ANCIA_TALL = 0.5;
+/** Raio máximo no plano, na escala do ovo: a peça tem ~1 do centro à borda, e o kit encolhe se não couber (`size`). */
+const ANCIA_WIDE = 0.7;
+const anciaUse = new Map<string, string[]>();
+for (const theme of THEMES) {
+  lib.applyTheme(theme);
+  for (const e of theme.eggs ?? []) for (const x of e.effect) {
+    if (x.kind !== 'kit' || !(ANCIA_KITS as readonly string[]).includes(x.kit)) continue;
+    anciaUse.set(theme.id, [...(anciaUse.get(theme.id) ?? []), x.kit]);
+    const key = `egg:${x.kit}`, g = lib.geo(key);
+    ok(!!g, `${theme.id}: ${key} sem geometria`);
+    if (!g) continue;
+    ok(x.where === 'floresta' && !!x.size, `${theme.id}: ${key} sem o lugar na mata (where) ou sem o raio de chão (size)`);
+    ok(tris(g) <= MAX_ANCIA, `${theme.id}: ${key} tem ${tris(g)} triângulos (teto ${MAX_ANCIA})`);
+    const a = g.attributes.position.array as Float32Array;
+    ok(a.every((v) => Number.isFinite(v)), `${theme.id}: ${key} tem vértice sem número`);
+    g.computeBoundingBox();
+    const b = g.boundingBox!, sc = x.scale ?? 1, wide = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) * sc;
+    ok(b.min.y > -0.04 && b.min.y < 0.005, `${theme.id}: ${key} não tem o pé no chão (y de ${b.min.y.toFixed(3)})`);
+    ok(b.max.y * sc >= ANCIA_TALL, `${theme.id}: ${key} tem ${(b.max.y * sc).toFixed(2)} de altura na escala do ovo (mínimo ${ANCIA_TALL}: tem de passar da mata)`);
+    ok(wide <= ANCIA_WIDE, `${theme.id}: ${key} abre ${wide.toFixed(2)} no plano na escala do ovo (teto ${ANCIA_WIDE})`);
+    // O freixo do Inverno é nu e vem sem cor no ovo; quem dá a cor precisa de copa que a receba, senão a cor some em silêncio.
+    if (!x.color) continue;
+    const tint = g.attributes.tint;
+    let tinted = 0;
+    for (let i = 0; i < tint.count; i++) if (tint.getX(i) > 0.5) tinted++;
+    ok(tinted > 0, `${theme.id}: ${key} não tem folhagem tingida pela cor do ovo (${x.color})`);
+  }
+}
+for (const [id, list] of anciaUse) ok(list.length === 1, `${id}: ${list.length} árvores anciãs (uma por paisagem)`);
+for (const k of ANCIA_KITS) ok([...anciaUse.values()].some((l) => l.includes(k)), `egg:${k} não é usada por tema nenhum`);
+console.log(`flora: ${anciaUse.size} árvores anciãs, uma por paisagem`);
 
 console.log(`flora: ${minis} árvores de miniatura; a mais pesada de perto tem ${miniWorst} triângulos (${miniWorstKey})`);
 console.log(`flora: ${ids.length} temas, ${kits} árvores e ${loose} formas à espera de tema; a mais pesada tem ${worst} triângulos (${worstKey}); o par mais parecido é ${topPair}, com ${Math.round(top * 100)}% das formas em comum`);

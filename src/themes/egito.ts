@@ -119,6 +119,8 @@ export const egito: Theme = {
   forestOpen: { dry: 0.55, wet: 1.2 },
   hedgerows: [{ geo: 'palm', colors: ['#5f8a3a', '#6a9440'], along: 'agua', chance: 0.6, gap: 0.2 }],
   squareTree: { geo: 'round', colors: ['#5a8a3a', '#668f40'], scale: 2.0 },
+  // O tamareiral em grade junto da aldeia e da lavoura (onda 4).
+  orchard: { geo: 'palm', colors: ['#5f8f3c', '#6ea044', '#4f8238'], chance: 0.3, pitch: 0.2, scale: 0.75 },
   rock: '#b8a482',
   ore: { color: '#b87333', chance: 0.04 },
   berry: '#8a4a1a',
@@ -281,6 +283,16 @@ export const egito: Theme = {
       note: 'Meio-dia: Rá cruza o céu e o deserto arde em ouro.',
       when: [{ kind: 'hora', from: 11.75, to: 12.25 }],
       effect: [{ kind: 'ceu', tint: '#ffd566', strength: 0.35, seconds: 0 }, { kind: 'evento', event: 'bando-dourado' }, { kind: 'som', sound: 'brilho' }],
+    },
+    {
+      // Segredo causado (onda 4 do estudo de vegetação, kits/ancias.ts): a mata que cresce ganha no coração o sicômoro de Hátor, de tronco curto e largo, raízes à vista e copa baixa.
+      id: 'sicomoro-de-hator',
+      name: 'O sicômoro de Hátor',
+      note: 'A mata da várzea cresceu: no coração dela um sicômoro enorme abre a copa baixa, e alguém deixa uma jarra de oferenda à sombra.',
+      lore: 'No Egito antigo o sicômoro (Ficus sycomorus) era a árvore de Hátor, a "Senhora do Sicômoro do Sul": nos textos funerários ela oferecia água e figos aos mortos. Crescia à beira das aldeias, dava sombra, figos baratos e madeira para caixões, e à sombra dele se deixavam oferendas.',
+      when: [{ kind: 'grupo', terrain: T.Forest, min: 9 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'sicomoro-ancia', scale: 1.9, size: 0.07, where: 'floresta', color: '#5a9440' }, { kind: 'ceu', tint: '#d9e8a8', strength: 0.3, seconds: 12 }, { kind: 'som', sound: 'brilho' }],
     },
   ],
   rules: { startTiles: 48, matchBonus: { [T.Water]: 5 }, seasonLock: 1 },

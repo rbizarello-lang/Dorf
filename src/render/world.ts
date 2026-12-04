@@ -5020,7 +5020,7 @@ export class World {
       const s = k.startsWith('crop:') || k === 'grass' || k === 'flower' || only ? 2.2 : 1.4;
       for (const [kk, gg] of roof ? ([[k, geo], [`roof:${k.slice(5)}`, roof]] as const) : ([[k, geo]] as const)) {
         // A árvore sai com a primeira cor de copa que o tema dá a ela (sem isso a copa tingida ficava branca).
-        const hue = kk.startsWith('tree:') ? [...(this.theme?.forest ?? []), ...(this.theme?.hedgerows ?? []), ...(this.theme?.squareTree ? [this.theme.squareTree] : [])].find((f) => `tree:${f.geo}` === kk)?.colors[0] : undefined;
+        const hue = kk.startsWith('tree:') ? [...(this.theme?.forest ?? []), ...(this.theme?.hedgerows ?? []), ...(this.theme?.squareTree ? [this.theme.squareTree] : []), ...(this.theme?.orchard ? [this.theme.orchard] : [])].find((f) => `tree:${f.geo}` === kk)?.colors[0] : undefined;
         const mesh = new THREE.InstancedMesh(instGeometry(gg, 1, hue ? new Float32Array(new THREE.Color(hue).toArray()) : undefined), this.lib.material(kk), 1);
         mesh.setMatrixAt(0, tmpM.makeScale(s, s, s).setPosition(x - ((cols - (trees ? 1 : 0)) * gap) / 2, 0, z - (trees ? 0.3 : (cols * gap) / 2)));
         mesh.castShadow = true;

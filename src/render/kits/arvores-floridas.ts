@@ -93,6 +93,40 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       out.push(tuft(0.05, [0.004, 0.238, 0], 186, lod, { small: true, s: [1.15, 0.85, 1.15], light: [0.9, 1.16] }));
       return out;
     }
+    case 'apple': {
+      // Macieira de pomar podada em taça: tronco curto e torto, quatro galhos grossos que abrem, uma massa larga e irregular em
+      // cada ponta (com tufos colados), uma no centro e um tufo baixo pendendo; as maçãs, de cor fixa, ficam na borda da copa.
+      const bark = '#5b4a3f', fork: V3 = [0.004, 0.075, 0.002];
+      const out: Part[] = parts(bole([[0, 0, 0], [0.01, 0.04, 0.004], fork], 0.022, 0.017, bark, lod, { flare: 0.8, bark: 0.22 }), roots(2, 0.018, 0.05, bark, lod, 3));
+      const apple = (at: V3, r: number): Part => ({ geo: new THREE.OctahedronGeometry(r, 0).translate(...at), color: '#c4302b', grad: [0.85, 1.12, 0.1, 0.3], round: lod === 0 });
+      for (let i = 0; i < 4; i++) {
+        const a = 0.5 + i * 1.57, o = 0.1, tip: V3 = [Math.cos(a) * o, 0.16 + (i % 2) * 0.012, Math.sin(a) * o];
+        out.push(arm(fork, [tip[0] * 0.8, tip[1] - 0.025, tip[2] * 0.8], 0.013, 0.008, bark, lod, 0.012));
+        out.push(...crown(0.068, tip, 240 + i, lod, { s: [1.2, 0.74, 1.15], sprigs: 1, sprig: 0.5, light: [0.74, 1.1] }));
+        if (lod < 2) out.push(apple([tip[0] + Math.cos(a + 0.5) * 0.08, tip[1] - 0.008, tip[2] + Math.sin(a + 0.5) * 0.08], 0.0135), apple([tip[0] + Math.cos(a - 0.7) * 0.062, tip[1] + 0.036, tip[2] + Math.sin(a - 0.7) * 0.062], 0.0125));
+      }
+      out.push(...crown(0.06, [0, 0.215, 0], 250, lod, { s: [1.2, 0.7, 1.2], sprigs: 1, sprig: 0.5, light: [0.86, 1.14] }));
+      if (lod < 2) out.push(tuft(0.036, [0.04, 0.115, -0.06], 251, lod, { small: true, s: [1.2, 0.8, 1.1], light: [0.66, 1] }));
+      if (lod === 2) out.push(apple([0.07, 0.17, 0.09], 0.02), apple([-0.09, 0.19, 0.0], 0.02));
+      else out.push(apple([0.03, 0.2, 0.052], 0.0135));
+      return out;
+    }
+    case 'orange': {
+      // Laranjeira de quintal: tronco curto e grosso quase escondido, uma copa quase esférica e densa (verde-escura, a cor da
+      // instância) com tufos colados, uma saia de lóbulos que desce perto do chão e um lóbulo no alto; as laranjas, de cor fixa, aparecem na superfície.
+      const bark = '#4f3d33';
+      const fruit = (at: V3, r: number): Part => ({ geo: new THREE.OctahedronGeometry(r, 0).translate(...at), color: '#ee8a1c', grad: [0.85, 1.12, 0.1, 0.25], round: lod === 0 });
+      const out: Part[] = parts(lod < 2 && bole([[0, 0, 0], [0.004, 0.03, 0], [0.004, 0.065, 0]], 0.032, 0.025, bark, lod, { flare: 0.7 }), roots(3, 0.024, 0.045, bark, lod, 6));
+      out.push(...crown(0.115, [0, 0.16, 0], 260, lod, { s: [1.05, 0.95, 1.05], light: [0.66, 1.08], sprigs: 2, sprig: 0.4, up: 0.3 }));
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + 0.4;
+        out.push(tuft(0.07, [Math.cos(a) * 0.085, 0.095, Math.sin(a) * 0.085], 261 + i, lod, { s: [1.1, 0.8, 1.1], light: [0.62, 1] }));
+        if (lod < 2 || i < 2) out.push(fruit([Math.cos(a + 0.4) * 0.15, 0.13 + (i % 2) * 0.05, Math.sin(a + 0.4) * 0.15], lod === 2 ? 0.022 : 0.0165));
+      }
+      out.push(...crown(0.065, [0.01, 0.24, 0], 270, lod, { s: [1.15, 0.78, 1.15], light: [0.88, 1.12], sprigs: 2, sprig: 0.45 }));
+      if (lod === 0) out.push(fruit([0.07, 0.22, 0.07], 0.0155), fruit([-0.06, 0.24, -0.05], 0.015));
+      return out;
+    }
     case 'momiji': {
       // Mais larga que alta: o tronco abre cedo e segura bandejas de folhas finas e horizontais, cada uma com uma
       // segunda camada menor no alto e um pedaço de galho vazando entre elas.

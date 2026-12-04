@@ -185,8 +185,8 @@ world.reliefSoft = params.get('relevo') !== 'base';
   if (t === '0' || t === '1' || t === '2' || t === '3') world.tierForce = Number(t);
 }
 // Campos que as ondas 3 e 4 do estudo da vegetação acrescentaram aos temas: a chave de volta os tira.
-const FLORA_OFF = { undergrowth: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined } satisfies Partial<Theme>;
-// `?vegetacao=base` (ou `#vegetacao=base`): a mata, o capim e as flores de antes do estudo da vegetação (`Theme.floraBefore`,
+const FLORA_OFF = { undergrowth: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined, orchard: undefined } satisfies Partial<Theme>;
+// `?vegetacao=base` (ou `#vegetacao=base`): a mata, o capim, as flores e a lavoura de antes do estudo da vegetação (`Theme.floraBefore`,
 // docs/propostas/vegetacao/), para capturas antes e depois com o mesmo build.
 if (params.get('vegetacao') === 'base') {
   for (const th of THEMES) {
@@ -810,6 +810,7 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   world.setMonuments(progress.monuments);
   sfx.setStyle(theme.music, game.board.era);
   sfx.setThemeAmbience(theme.ambience);
+  sfx.setFlockKit(theme.migration?.kit);
   hud.applyTheme(shownTheme());
   showCrest();
   hud.renderQuests(game.board.quests, shownTheme());
@@ -2275,6 +2276,7 @@ function pickTheme(t: Theme) {
   world.setTheme(shownTheme(), game.board);
   sfx.setStyle(t.music, game.board.era);
   sfx.setThemeAmbience(t.ambience);
+  sfx.setFlockKit(t.migration?.kit);
   hud.renderQuests(game.board.quests, shownTheme());
   minimap.rebuild(game.board.list, shownTheme().terrainColors, game.board.ports);
   refreshHud(true);
@@ -2808,6 +2810,13 @@ async function runBench() {
   render('Pronto. A câmera girou devagar sobre o mesmo tabuleiro em cada passo.');
 }
 
+/** Quão perto do foco da câmera passa o bando de arribação (`Theme.migration`): 0 sem bando, 1 em cima dele. */
+function flockNear() {
+  const b = world.life.migrantPos();
+  if (!b) return 0;
+  return THREE.MathUtils.clamp(1 - (Math.hypot(b.x - world.rig.target.x, b.z - world.rig.target.z) - 3) / 12, 0, 1);
+}
+
 /**
  * Som de ambiente: a paisagem num raio de 3 casas em volta do foco da câmera. Cada terreno
  * pesa pela fração das bordas, vezes o quanto do raio já tem peça (o vazio é só vento).
@@ -2834,6 +2843,8 @@ function updateAmbience(now: number) {
     near: tiles ? THREE.MathUtils.clamp(1 - (world.rig.dist - world.rig.minDist) / 20, 0, 1) : 0,
     // Cachoeira: 1 a menos de uma casa do foco, cai até 0 a seis casas (a distância no plano até a queda mais próxima).
     fall: THREE.MathUtils.clamp(1 - (world.nearestFall(world.rig.target.x, world.rig.target.z) - 1.5) / 9, 0, 1),
+    // Bando de arribação: 1 a menos de 3 unidades do foco (casa e meia), cai até 0 a 15 (umas sete casas e meia), no plano até a ave da frente.
+    flock: flockNear(),
   });
 }
 

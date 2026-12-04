@@ -56,6 +56,7 @@ export const provenca: Theme = {
       { geo: 'umbrella', weight: 0.22, colors: ['#4f6a3e', '#5a7444'] },
     ],
     slopeTrees: ['cypress', 'olive'],
+    crops: [{ style: 'lavender', weight: 1, colors: ['#7b6bb5', '#8574bd', '#6f60aa', '#8a7cc2', '#7766b0', '#9283c6'], soil: '#a89676' }],
   },
   trunk: '#5e4a36',
   treesPerSector: [6, 9],
@@ -78,7 +79,13 @@ export const provenca: Theme = {
   barn: { style: 'schuur', colors: ['#d8c7a6', '#b5643c', '#7a6a52'] },
   // Campo em faixas: a lavanda de Grasse em fileiras que atravessam as peças, em tons quase iguais (a faixa de cor é sutil).
   tulipFields: true,
-  crops: [{ style: 'lavender', weight: 1, colors: ['#7b6bb5', '#8574bd', '#6f60aa', '#8a7cc2', '#7766b0', '#9283c6'], soil: '#a89676' }],
+  // Lavoura mista (D4 do estudo da vegetação): a lavanda em faixas é a assinatura e a cultura mais comum, mas divide o campo com a
+  // vinha em taça (cepa baixa, sem estaca nem arame) e o trigo, como a Provença de antes do lavandim em fileiras contínuas.
+  crops: [
+    { style: 'lavender', weight: 0.5, colors: ['#7b6bb5', '#8574bd', '#6f60aa', '#8a7cc2', '#7766b0', '#9283c6'], soil: '#a89676' },
+    { style: 'gobelet', weight: 0.28, colors: ['#6f8a3e', '#7c9446', '#667f38'], soil: '#b39c78' },
+    { style: 'wheat', weight: 0.22, colors: ['#d8b868', '#cfa956'], soil: '#bba47e' },
+  ],
   grass: ['#b2aa70', '#c0b47c', '#a09a62'],
   bush: ['#6e7f55', '#7f8a5e'],
   flowers: ['#c8362a', '#e8c84a', '#8a6fc0'],
@@ -87,6 +94,8 @@ export const provenca: Theme = {
   // Arrumação (onda 4 do estudo da vegetação): os plátanos dos dois lados da estrada e o plátano da praça; o cipreste é o quebra-vento da lavoura.
   hedgerows: [{ geo: 'plane', colors: ['#7f9a4a', '#8aa552', '#718c40'], along: 'via', chance: 0.6, gap: 0.24, both: true }],
   squareTree: { geo: 'plane', colors: ['#7f9a4a', '#8aa552'], scale: 2.0 },
+  // O olival em grade, junto do mas e da lavoura (onda 4).
+  orchard: { geo: 'oldolive', colors: ['#8a9670', '#97a27a', '#9aa486'], chance: 0.35, pitch: 0.19, scale: 0.6 },
   rock: '#d6ccb4',
   // Detalhes vivos: jarras de barro e varal nos quintais, a fonte de pedra na praça, medas na garrigue, cestos da colheita
   // da lavanda; o rebanho com o pastor, a lavadeira no rio e as bandeirolas da festa da aldeia.
@@ -183,6 +192,16 @@ export const provenca: Theme = {
       when: [{ kind: 'data' }],
       holidays: [{ month: 6, day: 23, until: { month: 6, day: 24 } }],
       effect: [{ kind: 'evento', event: 'procissao' }, { kind: 'ceu', tint: '#ffb070', strength: 0.22, seconds: 0 }, { kind: 'som', sound: 'sinos' }],
+    },
+    {
+      // Segredo causado (onda 4 do estudo de vegetação, kits/ancias.ts): a mata que cresce ganha no coração a oliveira milenar, de várias pernas retorcidas, oca e prateada, sobre o restanque.
+      id: 'oliveira-milenar',
+      name: 'A oliveira milenar',
+      note: 'O olival cresceu: no coração dele uma oliveira milenar, de tronco oco e retorcido em várias pernas, prateia sobre o muro de pedra seca.',
+      lore: 'A oliveira vive séculos e, quando o tronco apodrece por dentro, rebrota em várias pernas retorcidas. A de Roquebrune-Cap-Martin, na Costa Azul, é estimada em cerca de dois mil anos. Na Provença os olivais ficam em terraços de pedra seca, os restanques, e o óleo, o fruto e a madeira sustentaram as aldeias.',
+      when: [{ kind: 'grupo', terrain: T.Forest, min: 9 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'oliveira-ancia', scale: 2.1, size: 0.07, where: 'floresta', color: '#9fb28c' }, { kind: 'ceu', tint: '#e4ecd2', strength: 0.3, seconds: 12 }, { kind: 'som', sound: 'brilho' }],
     },
   ],
 };

@@ -65,7 +65,7 @@ import {
   vertexColor,
 } from 'three/tsl';
 import { GROUND_EXTENT, GROUND_SIZE, HEIGHT_RANGE, groundMap } from './groundMap';
-import { GROUND_COLOR_RANGE } from './groundMesh';
+import { GROUND_COLOR_RANGE, TULIP_OFF, TULIP_TOP } from './groundMesh';
 import { auroraSky } from './aurora';
 import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap } from './seaMap';
@@ -966,7 +966,10 @@ export function makeGroundMaterial(land = false) {
       const patches = hash(signed(floor(cells.div(5))).mul(61).add(rowSeed).add(71));
       const x = fract(cells).sub(0.5).add(shape.sub(0.5).mul(0.14));
       const y = across.add(tint.sub(0.5).mul(0.13));
-      const stage = vertexColor().a.mul(3);
+      // O alfa leva a floração (0 a `TULIP_TOP`) ou marca a peça de lavoura mista fora das faixas (`TULIP_OFF`, `groundMesh.ts`).
+      const tulipA = vertexColor().a;
+      const stage = tulipA.div(TULIP_TOP).min(1).mul(3);
+      const offBand = step((TULIP_TOP + TULIP_OFF) / 2, tulipA).mul(step(tulipA, (TULIP_OFF + 1) / 2));
       // Até o canteiro sozinho já mostra alguma cor: as primeiras flores abrem antes do primeiro encaixe.
       const flowering = mix(0.45, 1, step(0.5, stage));
       const mature = step(2.5, stage);
@@ -998,7 +1001,7 @@ export function makeGroundMaterial(land = false) {
       const atDistance = mix(distantSoil, distantPlant, canopy);
       const broad = smoothstep(0.20, 0.88, pixel);
       const rowColor = mix(upClose, atDistance, broad);
-      const cultivated = smoothstep(0.36, 0.78, sp.z.sub(sp.w.mul(0.21))).mul(smoothstep(0.68, 0.86, normalWorld.y));
+      const cultivated = smoothstep(0.36, 0.78, sp.z.sub(sp.w.mul(0.21))).mul(smoothstep(0.68, 0.86, normalWorld.y)).mul(float(1).sub(offBand));
       rgb.assign(mix(rgb, rowColor, cultivated));
     });
     return rgb;

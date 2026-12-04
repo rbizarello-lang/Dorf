@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
 import type { TreeGeo } from '../../themes/types';
-import { rnd, bole, bough, crown, parts, roots, tuft, type Col, type Lod, type V3 } from './arvore';
+import { bole, bough, crown, parts, roots, tuft, type Col, type Lod, type V3 } from './arvore';
 
 // Folhosas em estilo de miniatura (ferramentas e contrato em arvore.ts): copa em tufos sobre galhos à vista.
 // Um `case` por espécie; espécie sem `case` devolve null e fica com o desenho de antes.
@@ -99,23 +99,58 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       );
     }
     case 'willow': {
-      // Salgueiro-chorão: tronco inclinado que abre em braços arqueados, copa baixa e larga em três tufos achatados e,
-      // em volta, a cortina de ramos pendentes, tufos esticados para baixo quase até o chão.
-      const fork: V3 = [0.012, 0.13, 0];
-      const n = lod === 2 ? 6 : 8;
-      return parts(
-        bole([[0, 0, 0], [0.01, 0.07, 0.002], fork], 0.026, 0.02, trunk, lod, { flare: 0.5 }),
-        roots(3, 0.024, 0.055, trunk, lod, 12),
-        bough(fork, [-0.05, 0.19, 0.02], 0.012, 0.007, trunk, lod),
-        bough(fork, [0.07, 0.2, -0.015], 0.012, 0.007, trunk, lod),
-        crown(0.075, [0.015, 0.215, 0], 460, lod, { s: [1.3, 0.6, 1.25], sprigs: 2, sprig: 0.45 }),
-        crown(0.055, [-0.05, 0.2, 0.02], 461, lod, { s: [1.2, 0.6, 1.15], sprigs: 1 }),
-        crown(0.055, [0.07, 0.205, -0.015], 462, lod, { s: [1.2, 0.6, 1.15], sprigs: 1 }),
-        Array.from({ length: n }, (_, i) => {
-          const a = (i / n) * Math.PI * 2 + 0.2 + rnd(i, 5) * 0.4, h = 0.12 + rnd(i + 7, 5) * 0.045, rr = 0.09 + rnd(i + 3, 5) * 0.025;
-          return tuft(0.027, [0.015 + Math.cos(a) * rr, 0.205 - h * 0.47, Math.sin(a) * rr], 470 + i, lod, { s: [0.62, h / 0.054, 0.62], flat: 0, light: [0.74, 1.05], small: true });
-        }),
+      // Salgueiro-chorão: tronco inclinado que abre em dois braços e, por cima, uma cortina de ramos que cai quase até o
+      // chão. A silhueta é um monte de feno, mais largo que alto e mais largo embaixo que no alto, não um chapéu: a cortina
+      // nasce por cima da copa e desce abrindo, então nada se projeta para fora da franja (a copa saliente sobre uma saia
+      // mais estreita lia como água-viva). No nível 2 a cortina é um cone aberto.
+      const fork: V3 = [0.016, 0.11, 0.004];
+      const out: Part[] = parts(
+        bole([[0, 0, 0], [0.008, 0.055, 0.002], fork], 0.026, 0.019, trunk, lod, { flare: 0.55 }),
+        lod === 0 && roots(3, 0.02, 0.04, trunk, lod, 22),
+        bough(fork, [-0.035, 0.2, 0.025], 0.011, 0.006, trunk, lod === 0 ? 1 : lod),
+        bough(fork, [0.06, 0.21, -0.02], 0.011, 0.006, trunk, lod === 0 ? 1 : lod),
+        crown(0.08, [0.015, 0.226, 0], 460, lod, { s: [1.3, 0.6, 1.3], light: [0.8, 1.12], sprigs: 0 }),
       );
+      const cx = 0.015;
+      if (lod === 2) {
+        out.push({ geo: new THREE.CylinderGeometry(0.1, 0.145, 0.205, 6, 1, true).translate(cx, 0.142, 0), color: '#fff', tint: 1, grad: [0.7, 1.05, 0.04, 0.24] });
+        return out;
+      }
+      // A cortina são cascatas: lâminas em arco que nascem por cima da copa, cada uma num ponto da beira, se abaulam para
+      // fora e caem abrindo, com a barra em ramos de comprimentos desiguais. As cascatas se sobrepõem em duas camadas (as de
+      // dentro mais escuras), e o alto de cada uma fica numa altura: a copa sai irregular e a cortina, em mechas. Duas
+      // cascatas acabam alto e mostram o tronco.
+      const m = lod === 0 ? 10 : 6, cols = lod === 0 ? 9 : 5, half = (Math.PI / m) * 1.3;
+      const r01 = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+      for (let c = 0; c < m; c++) {
+        const th = (c / m) * Math.PI * 2 + 0.35 + 0.3 * r01(c, 1), inner = c % 2 === 1, win = c === 1 || c === Math.floor(m / 2) + 1;
+        const rs = 0.114 * (inner ? 0.9 : 1), top = 0.252 + 0.016 * r01(c, 2), hem = win ? 0.14 : 0.04 + 0.04 * r01(c, 3);
+        const rows: { r: number; y: number }[] = [{ r: rs * 0.45, y: top }, { r: rs, y: top - 0.034 }, { r: rs * 1.12, y: (top - 0.034 + hem) / 2 + 0.012 }, { r: rs * 1.25, y: hem }];
+        const grid: V3[][] = rows.map((row, ri) => Array.from({ length: cols }, (_, j): V3 => {
+          const u = j / (cols - 1), a = th - half + 2 * half * u, edge = (1 - 0.05 * Math.abs(u * 2 - 1)) * (ri < 2 ? 1 : j % 2 ? 1.035 : 0.95);
+          const y = ri < 3 ? row.y : row.y - (j % 2 ? 0.012 + 0.028 * r01(c * 9 + j, 4) : -0.012);
+          return [cx + Math.cos(a) * row.r * edge, y, Math.sin(a) * row.r * edge];
+        }));
+        const v: number[] = [], shd: number[] = [];
+        const put = (p: V3, j: number) => { v.push(...p); shd.push((0.68 + 0.52 * THREE.MathUtils.clamp((0.26 - p[1]) / 0.2, 0, 1)) * (j % 2 ? 1 : 0.86) * (inner ? 0.84 : 1)); };
+        for (let ri = 0; ri + 1 < grid.length; ri++) for (let j = 0; j + 1 < cols; j++) {
+          const quad: [V3, number][][] = [[[grid[ri][j], j], [grid[ri + 1][j], j], [grid[ri + 1][j + 1], j + 1]], [[grid[ri][j], j], [grid[ri + 1][j + 1], j + 1], [grid[ri][j + 1], j + 1]]];
+          for (const t of quad) {
+            // Virada para fora do eixo da árvore (o material das árvores só tem a frente).
+            const [a, b, d] = t.map((q) => q[0]);
+            const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = d[0] - a[0], wy = d[1] - a[1], wz = d[2] - a[2];
+            const nx = uy * wz - uz * wy, nz = ux * wy - uy * wx, mx = (a[0] + b[0] + d[0]) / 3 - cx, mz = (a[2] + b[2] + d[2]) / 3;
+            const tri = nx * mx + nz * mz < 0 ? [t[0], t[2], t[1]] : t;
+            for (const [p, j] of tri) put(p, j);
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+        g.setAttribute('shade', new THREE.Float32BufferAttribute(shd, 1));
+        g.computeVertexNormals();
+        out.push({ geo: g, color: '#fff', tint: 1, round: true });
+      }
+      return out;
     }
     case 'mango': {
       // Mangueira: domo denso, largo e escuro que desce quase ao chão, de lóbulos sobrepostos (seis em volta, um grande

@@ -3,7 +3,7 @@
 // de chaves de texto (outra conta, sem a tabela de dispersão) que a soldagem não deixou repetido nem juntou vértices diferentes.
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
-import { GROUND_COLOR_RANGE, groundClip, groundGeometry, packGround, weldGround } from '../src/render/groundMesh';
+import { GROUND_COLOR_RANGE, groundClip, groundGeometry, packGround, TULIP_OFF, TULIP_TOP, weldGround } from '../src/render/groundMesh';
 import { buildTile } from '../src/render/tileBuilder';
 import { THEMES } from '../src/themes/themes';
 
@@ -58,13 +58,16 @@ for (const theme of THEMES) {
     const pos = g.getAttribute('position'), col = g.getAttribute('color'), spl = g.getAttribute('splat'), idx = g.getIndex()!;
     ok(idx.count === n && pos.count === w.unique, `${name}: tamanhos da geometria`);
     ok(col.itemSize === 4 && spl.itemSize === 4 && col.normalized && spl.normalized, `${name}: cor e pesos em 4 × 16 bits normalizados`);
+    // O alfa é a floração das faixas de tulipa: cheio sem faixa, `TULIP_OFF` na lavoura fora da faixa, estágio ÷ 3 × `TULIP_TOP` na faixa.
+    const st = b.tulipStage;
+    const alpha = st === undefined ? 1 : st < 0 ? TULIP_OFF : (Math.max(0, Math.min(3, st)) / 3) * TULIP_TOP;
     let bad = 0;
     for (let v = 0; v < n; v++) {
       const u = idx.getX(v);
       if (pos.getX(u) !== b.pos[v * 3] || pos.getY(u) !== b.pos[v * 3 + 1] || pos.getZ(u) !== b.pos[v * 3 + 2]) bad++;
       for (let c = 0; c < 3; c++) if (Math.abs(col.getComponent(u, c) * GROUND_COLOR_RANGE - b.col[v * 3 + c]) > (0.5 * GROUND_COLOR_RANGE) / Q + 1e-9) bad++;
       for (let c = 0; c < 4; c++) if (Math.abs(spl.getComponent(u, c) - b.splat[v * 4 + c]) > 0.5 / Q + 1e-9) bad++;
-      if (col.getComponent(u, 3) !== 1) bad++;
+      if (Math.abs(col.getComponent(u, 3) - alpha) > 0.5 / Q + 1e-9) bad++;
     }
     ok(bad === 0, `${name}: ${bad} valores diferentes depois de desfazer o índice`);
     g.dispose();

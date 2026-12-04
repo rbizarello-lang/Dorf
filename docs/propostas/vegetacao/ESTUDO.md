@@ -394,7 +394,7 @@ Mata: álamo colunar 50%, copa redonda 30%, salgueiro-chorão 20%. Vinha em espa
 | **1. A árvore de cada tema** | 11 formas novas com versão leve; árvore de beira d'água (`near: 'agua'`); flores e arbusto dos Alpes; teste de formas em comum; chaves `?vegetacao=base` e `?estacao=` | `kits/flora.ts`, seis temas, `tileBuilder.ts` (uma linha), `tests/flora.ts` | medido abaixo | **feita** |
 | **2. Temas novos e florações** | Provença (plátano, alepo, oliveira), Nova Inglaterra (olmo, pinheiro-branco, bordo em degradê), Capadócia (álamo aberto, damasqueiro, oliveira-do-paraíso); ipê sem folhas; sorveira; akamatsu; tamargueira; mangueira | `kits/flora.ts`, os temas novos | uma forma = um lote onde aparece; trocas, não acréscimos | **feita** |
 | **3. Chão e estações** | arbusto, flor e capim com forma por tema (`Theme.undergrowth`); estações por tema (`Theme.seasonLook`: nome, neve, tinta das copas e do capim por estação) | `lib.ts`, `materials.ts`, `world.ts`, temas | arbusto e flor já são lotes: trocar a forma não custa draw call | **feita** |
-| **4. Arrumação** | fileira e sebe por espécie, pomar em grade, mata de galeria, faixas de altitude, densidade por bioma, árvore de praça, árvore-monumento esculpida (uma por partida, `kits/escultura.ts`) | `tileBuilder.ts` (bloco da floresta), temas | menos árvores nos temas ralos compensa as fileiras | **feita em parte**: fileiras (`hedgerows`), mata de galeria e densidade (`forestOpen`), árvore de praça (`squareTree`), vizinhança (`near`); faltam pomar em grade, faixas de altitude e árvore-monumento |
+| **4. Arrumação** | fileira e sebe por espécie, pomar em grade, mata de galeria, faixas de altitude, densidade por bioma, árvore de praça, árvore-monumento esculpida (uma por partida, `kits/escultura.ts`) | `tileBuilder.ts` (bloco da floresta), temas | menos árvores nos temas ralos compensa as fileiras | **feita**: fileiras (`hedgerows`), mata de galeria e densidade (`forestOpen`), árvore de praça (`squareTree`), vizinhança (`near`); na retomada, pomar em grade (`orchard`), faixas de altitude (`forest[].alt`) e a árvore anciã de cada paisagem (segredo) |
 
 Regras que valem para todas: cada mudança atrás de `?vegetacao=base`; custo por tema abaixo de +10% em triângulos e draw calls; kit de destaque esculpido, nunca em caixas; nada de `if (theme.id)` (invariante 8); a aparência da peça continua saindo só de `(bordas, semente, tema, opções)` (invariante 3).
 
@@ -457,6 +457,16 @@ O teste das formas em comum (`tests/flora.ts`) passou a valer para os nove temas
 
 As fileiras e a árvore da praça saem de um gerador à parte, depois de tudo o mais: o resto da peça não muda de lugar. A árvore só entra onde há chão livre (fora de casas, lavoura, água e via).
 
+**Onda 4, o que faltava (retomada de 04/12/2026).** Os três itens que tinham ficado de fora, mais as decisões D3 e D4:
+
+- **Pomar em grade (`Theme.orchard`).** Um setor de prado ao lado da vila ou da lavoura vira pomar, com árvores baixas em fileiras retas viradas para a borda do setor. Duas formas novas, em miniatura nos três níveis: a macieira podada em taça, com maçãs vermelhas (Holanda, Alpes e Nova Inglaterra, esta com a copa já amarelando), e a laranjeira de copa fechada até o chão, com laranjas (Brasil). A Provença ganhou o olival, a Capadócia o damasqueiral e o Egito o tamareiral, com as árvores que já tinham. O passo entre as árvores é maior que a copa: na primeira versão as copas se tocavam e o pomar lia como um capão de mata.
+- **Faixas de altitude (`forest[].alt`).** Nos temas com platôs, o peso de cada árvore muda com o nível da casa. Nos Alpes a faia e o abeto ficam no vale, o lariço na meia encosta e o cembro no alto (2,6 vezes o peso de sempre no nível 2, um quarto dele no vale); no Inverno a sorveira desce, e o pinheiro-silvestre, a bétula e o abeto nevado sobem. A pilha e a galeria, sem nível, ficam com o peso de sempre.
+- **Árvore anciã (um segredo por paisagem).** Quando a mata passa de 9 a 11 peças (o número muda por tema), nasce uma árvore monumental esculpida numa peça de mata: a tília da vila na Holanda, o sicômoro de Hátor no Egito, o jequitibá-rosa no Brasil, o freixo da fazenda no Inverno, o lariço milenar nos Alpes, a oliveira milenar na Provença, o Charter Oak na Nova Inglaterra e o plátano milenar (çınar) na Capadócia. O Oriente já tinha a cerejeira milenar. Um gerador só (`kits/ancias.ts`: raízes ou sapopemas, tronco oco, galhos grossos à vista, copa em massas) com uma especificação por espécie; de 4,3 a 6,6 mil triângulos, como os outros segredos esculpidos, que aparecem uma vez por partida. Em 40 partidas do guloso, o segredo nasceu em 31 a 36, entre a peça 38 e a 46 (mediana).
+- **D3, o café do Brasil:** ficou, com menos peso (de 44% para 18% da lavoura, somando a florada) e fora dos terraços; a roça do ciclo do ouro (milho, cana, mandioca e algodão) passou a ser a maioria, e a mandioca é cultura nova (`cassava`: hastes finas com estrelas de folhas palmadas).
+- **D4, a Provença:** a lavanda segue como assinatura (metade das lavouras) e ganhou ao lado a vinha em taça e o trigo. Cada peça sorteia se a lavoura dela é a de lavanda, que segue em faixas que atravessam as emendas, ou outra cultura em campo grande; o chão da peça que não é de faixa leva uma marca no alfa da cor (`NO_BAND`) para o material não pintar faixa nela. A vinha em taça (`gobelet`: toco torto, quatro braços, tufos de folha e cachos) é cultura nova, e também troca a vinha em espaldeira da Capadócia, que lá é rasteira. As cepas ficam soltas, com a terra à vista entre elas.
+
+`?vegetacao=base` desfaz também isso: tira o pomar e as faixas de altitude e volta às culturas e aos terraços de antes (`floraBefore.crops` e `floraBefore.terraces`). As árvores anciãs são segredos e não entram na chave.
+
 ## Árvores de miniatura
 
 Pedido do Roger em 04/12/2026: "Buscar um aprimoramento do desenho das árvores. Menos geométricas, mais detalhadas, ao estilo de uma miniatura." As árvores do jogo eram uma ou duas esferas facetadas, ou cones empilhados, sobre um cilindro. Agora cada espécie é montada como uma árvore de maquete:
@@ -466,6 +476,8 @@ Pedido do Roger em 04/12/2026: "Buscar um aprimoramento do desenho das árvores.
 - **Coníferas em andares** de saia irregular com pontas caídas (`skirt`), e não cones lisos; **palmeiras** com folhas arqueadas uma a uma (`frond`) e estipe com anéis.
 - **Três níveis de detalhe da mesma árvore:** de perto (até 900 triângulos), na vista de jogo (até 260) e de longe (até 110). As massas grandes ficam no mesmo lugar nos três, para a troca não saltar; o teste confere.
 - **O detalhe fica onde a câmera está.** A mata inteira é desenhada na forma de longe, e só as árvores que estão na tela e perto do olho passam para a forma da vista de jogo (no máximo 2.600); com a câmera a menos de 9,5 e da Alta para cima, as 140 mais próximas do ponto para onde a câmera olha ganham a forma cheia. Assim o custo acompanha o que se vê, e não o tamanho do tabuleiro. A primeira versão trocava a mata inteira de uma vez e punha 37% de triângulos a mais na vista de jogo da Holanda com 300 peças (medidas em "Custo das ondas 2 a 4 e das árvores de miniatura").
+
+**Acabamento de perto (04/12/2026, depois do #191).** Três formas que liam errado de perto foram refeitas: o chorão é um monte de cascatas em arco que nascem por cima da copa e caem abrindo, em duas camadas e com a barra em ramos desiguais (antes, uma copa saliente sobre uma saia estreita, que lia como água-viva); o bambu, só no nível de perto, troca o penacho redondo por leques de folhas que pendem como dedos, ao longo do alto do colmo (o penacho com folhas em volta lia como margarida; na vista de jogo ele fica, porque lá lê como a folhagem da touceira); e o sicômoro de Hátor, árvore anciã do Egito, tem o tronco mais alto, que aparece sob a copa. O Oriente com 300 peças fica em -0,2% de triângulos.
 
 As espécies estão em quatro arquivos de família (`kits/arvores-folhosas.ts`, `-floridas.ts`, `-coniferas.ts`, `-palmeiras.ts`), desenhadas por quatro agentes em paralelo sobre as mesmas ferramentas, com revisão das pranchas a cada entrega. `?arvores=base` volta às árvores de antes, e `?gallery=tree:&theme=<tema>&lod=0|1|2` mostra cada nível.
 
@@ -493,9 +505,27 @@ Medido no mesmo build, com 300 peças, na Alta, Paisagem viva ligada e por softw
 
 As árvores de miniatura têm, na média da mata de cada tema, 453 a 798 triângulos de perto, 97 a 149 na vista de jogo (as de antes tinham 36 a 121) e 15 a 45 de longe (13 a 48). As instâncias da mata não mudam com as miniaturas; as fileiras e a árvore da praça somam árvores, e a mata rala do Egito, do Brasil e da Capadócia tira.
 
+## Custo da retomada
+
+Medido com `RUNS=300:high node scripts/stress.mjs` e `&webgl&viva=1&theme=<tema>` (300 peças, Alta, Paisagem viva, por software, enquadramento padrão), no build do #187 e no desta retomada. O número do quadro varia quando a sombra guardada é refeita nele: a medida que destoou foi refeita.
+
+| Tema | Triângulos antes | depois | | Draw calls | Instâncias |
+|---|---|---|---|---|---|
+| Holanda | 1.354 mil | 1.371 mil | +1,3% | 119 → 121 | 31.131 → 31.321 |
+| Oriente | 1.298 mil | 1.292 mil | -0,5% | 129 → 126 | 38.113 → 38.113 |
+| Brasil | 1.715 mil | 1.698 mil | -1,0% | 133 → 139 | 46.188 → 46.680 |
+| Provença | 1.383 mil | 1.488 mil | +7,6% | 113 → 116 | 35.947 → 41.905 |
+| Nova Inglaterra | 2.076 mil | 2.096 mil | +1,0% | 107 → 112 | 40.729 → 40.954 |
+| Capadócia | 1.359 mil | 1.345 mil | -1,0% | 105 → 106 | 51.744 → 43.026 |
+
+- **Provença:** a primeira vinha em taça tinha 160 triângulos por cepa e punha o tema em +20%; a Capadócia, onde a vinha pesa 60% da lavoura, em +27%. A cepa passou a três braços e três tufos de madeira sem tampa (94 triângulos) e as cepas ficaram mais espaçadas (passo de 0,07 para 0,078). O que sobra na Provença é o trigo: o campo grande planta muitas espigas leves (15 triângulos cada), e é ele que sobe as instâncias em 17%.
+- **Capadócia:** as instâncias caem 17% porque a vinha rasteira é mais espaçada que a espaldeira de antes.
+- **Pomar e árvore anciã:** um lote a mais por espécie onde aparecem (2 a 6 draw calls); a árvore anciã, de 4 a 6,6 mil triângulos, nasce uma vez por partida.
+- **Chorão, buriti e bambu:** o bambu de antes pesava mais na forma de longe; no Oriente o total desce um pouco.
+
 ## Decisões para o Roger
 
-**Resposta do Roger (04/12/2026):** seguir com as ondas 2, 3 e 4, sem esperar aprovação. Em cada decisão abaixo foi aplicada a opção recomendada; as que são de outra thread (D3, o café; D4, a lavanda) ficam registradas para ela.
+**Resposta do Roger (04/12/2026):** seguir com as ondas 2, 3 e 4, sem esperar aprovação. Em cada decisão abaixo foi aplicada a opção recomendada, inclusive em D3 (o café fica, sem terraço e com menos peso) e D4 (lavanda com vinha em taça e trigo), que entraram na retomada da onda 4.
 
 ### D1. Rigor ou enfeite, quando os dois brigam?
 
