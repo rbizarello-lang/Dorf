@@ -57,6 +57,10 @@ export const SHARP_BASE = 0.4;
 /** Força da lente de antes (`P.lensBase` = 1), em UV. */
 const LENS_BASE = 0.0028;
 
+/** Força e limiar do brilho (bloom) de dia. */
+export const BLOOM = 0.35;
+export const BLOOM_THRESHOLD = 0.92;
+
 /** A vinheta de sempre (a `tinta` da miniatura a fecha mais, e ao desligar volta a este valor). */
 export const VIGNETTE = 0.22;
 
@@ -70,7 +74,11 @@ export const P = {
   /** Força do desfoque de miniatura (0 a 1): some de perto, cheia no zoom aberto. */
   tilt: uniform(1),
   bokeh: uniform(1.2),
-  bloomStrength: uniform(0.35),
+  bloomStrength: uniform(BLOOM),
+  /** Limiar do brilho: desce à noite (estudo da luz), para as janelas e os lampiões ganharem o halo sem estourar o dia. */
+  bloomThreshold: uniform(BLOOM_THRESHOLD),
+  /** Curva de contraste da noite (0 = nenhuma): os tons baixos descem e os realces quentes ficam (`NIGHT_DEEP.curve`). */
+  nightCurve: uniform(0),
   giStrength: uniform(0.8),
   reflection: uniform(0.9),
   /** Intensidade dos raios de luz; world.ts aumenta no amanhecer e no entardecer. */
@@ -143,6 +151,9 @@ const shoulder = (x: any) => {
   return x.min(a).add(float(1).sub(x.sub(a).max(0).div(1 - a).negate().exp()).mul(1 - a));
 };
 
+/** Luminância linear em que a curva da noite não mexe: o chão ao luar fica logo abaixo e o chão aceso pelos lampiões, acima. */
+const NIGHT_PIVOT = 0.085;
+
 /**
  * Vinheta, gradação por zona, saturação e o ombro, em espaço linear. Os realces ganham um
  * toque da cor do sol e as sombras um do tom oposto (na tarde: realce dourado, sombra azulada,
@@ -158,7 +169,11 @@ const grade = Fn(([c]: [ReturnType<typeof vec4>]) => {
   const rgb = lit.mul(mix(vec3(1), P.shade, smoothstep(0.3, 0.02, l))).mul(mix(vec3(1), P.light, smoothstep(0.35, 0.85, l)))
     .mul(mix(P.filter, vec3(1), U.night.mul(0.6))).mul(moonShade);
   const sat = P.saturation.mul(smoothstep(0, 0.06, l).mul(0.12).add(0.88));
-  const out = shoulder(mix(vec3(l), rgb, sat));
+  // Noite funda (estudo da luz): uma curva de potência em volta do pivô (expoente 1 + curva). Abaixo dele os tons descem, acima
+  // sobem, e em volta dele o contraste cresce: a noite deixa de ser um azul médio de ponta a ponta, o lado de sombra escurece e o
+  // que está aceso continua aceso. Com a curva em 0 o fator é 1.
+  const deep = l.max(1e-4).div(NIGHT_PIVOT).pow(P.nightCurve).clamp(0.4, 1.25);
+  const out = shoulder(mix(vec3(l), rgb, sat).mul(deep));
   // `?valor`: a imagem em cinza, para conferir a estrutura de valores (claro e escuro) antes da cor.
   return vec4(mix(out, vec3(dot(out, vec3(0.2126, 0.7152, 0.0722))), P.valor), c.a);
 });
@@ -531,7 +546,7 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   }
 
   if (cfg.bloom) {
-    const b = bloom(node, P.bloomStrength, 0.45, 0.92);
+    const b = bloom(node, P.bloomStrength, 0.45, P.bloomThreshold as unknown as number);
     disposables.push(b);
     node = node.add(b);
   }

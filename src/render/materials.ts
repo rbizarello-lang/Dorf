@@ -118,6 +118,8 @@ export const U = {
   lamps: uniform(0),
   /** Halo largo e morno em volta das casas acesas (só o Ultra, à noite): faz as vezes da luz que o SSGI espalhava. */
   halo: uniform(0),
+  /** Reflexo das luzes das casas e dos lampiões na água, 0 de dia (estudo da luz, `NIGHT_DEEP.glint`). */
+  lampGlint: uniform(0),
   /** Luar na borda das casas e das serras (`rimSun`), 0 a 1 com a noite (V10, `LuzSpec.night`). */
   moonRim: uniform(0),
   /** Estação da partida: 0 primavera, 1 verão, 2 outono, 3 inverno. */
@@ -1370,6 +1372,15 @@ export function makeWaterMaterial() {
   const kernel = min(dot(dnx, dnx).add(dot(dny, dny)).mul(0.5), 0.18);
   m.roughnessNode = mix(mix(float(0.05 ** 4).add(kernel).sqrt().sqrt(), float(0.6), foam), float(0.75), dry);
   ssrMask.set(m, mix(float(0.065), float(0.2), foam));
+  // Luzes na água (estudo da luz): o reflexo de uma luz baixa numa água ondulada é um risco comprido que vem na direção de quem
+  // olha. Cada ponto da água lê a luz dos lampiões (o alfa do mapa do chão) em três distâncias para o lado de lá, com o desvio da
+  // onda: perto de uma casa acesa o rio ganha riscos mornos que tremem com a correnteza. Três leituras, sem passe; de dia vale 0.
+  const away = p.sub(cameraPosition.xz).normalize();
+  const lampAt = (reach: number, lod: number) => texture(groundMap.texture, p.add(away.mul(reach)).add(slope.mul(reach * 0.9)).div(GROUND_EXTENT * 2).add(0.5)).level(float(lod)).a;
+  const lights = lampAt(0.1, 1).mul(0.4).add(lampAt(0.3, 1.6).mul(0.34)).add(lampAt(0.65, 2.4).mul(0.26));
+  // A onda quebra o risco em traços (a face da onda virada para a luz reflete, a outra não).
+  const dash = smoothstep(-0.25, 0.35, dot(slope, away).negate()).mul(0.75).add(0.25);
+  m.emissiveNode = (U.glow as N).mul(lights.mul(dash).mul(U.lampGlint)).mul(float(1).sub(foam)).mul(float(1).sub(dry));
   m.receivedShadowNode = shadowWithClouds;
   return m;
 }
@@ -1474,6 +1485,10 @@ export function makeVoidMaterial() {
     sandCol: uniform(new THREE.Color('#e6d4a6')),
     /** Terra que aparece em manchas na chapada. */
     earthCol: uniform(new THREE.Color('#a5603a')),
+    /** Tom que multiplica o entorno seco (pergaminho, areia e chapada; o mar não): branco de dia; com a noite funda escurece e esfria (`NIGHT_DEEP.land`, posto pelo `applySky`). */
+    landDim: uniform(new THREE.Color(1, 1, 1)),
+    /** Quanto o mar do entorno escurece com a noite funda (1 = como sempre; `NIGHT_DEEP.sea`). */
+    seaDim: uniform(1),
     sky: uniform(new THREE.Color('#9cc8ee')),
     /** 1 = o brilho do sol no mar com teto pela variação da normal no pixel (padrão); 0 = como antes (`?brilho=base`). */
     glint: uniform(1),
@@ -1618,7 +1633,7 @@ export function makeVoidMaterial() {
     return mix(col.mul(float(1).sub(dust)), u.bg.mul(0.95), farS.mul(0.8));
   })();
 
-  const surround = mix(mix(grid, seaLook, u.sea), mix(sandLook, capimLook, u.cap), u.sand);
+  const surround = mix(mix(grid.mul(u.landDim), seaLook.mul(u.seaDim), u.sea), mix(sandLook, capimLook, u.cap).mul(u.landDim), u.sand);
   // Mar e areia usam a luz da cena (sol, sombra do tabuleiro). A areia guarda mais emissão que o mar:
   // sob o céu colorido de um tema (Marte) a parte iluminada sozinha tingiria demais a cor dela.
   const dim = float(1).sub(U.night.mul(0.7));
