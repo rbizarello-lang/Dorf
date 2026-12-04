@@ -134,7 +134,8 @@ const EGG_STEP = 0.045;
 const EGG_PLANT = /^(crop:|grass|flower|bush|reed)/;
 /** Monumento (`size` no efeito 'kit'): o que é construção e ele não pode cobrir; o que é solto e sai do chão dele; e o quanto ele encolhe, no máximo, para caber. */
 const EGG_SOLID = /^(wall:|well|landmark|station|special:|mill|silo|gate:|bridge|pier|site:|peak|hill|shaduf|apiary|egg:|icecamp|moored|mine|ore)/;
-// A mureta do quintal da casa (rodada 2 do visual) é solta: sem isso ela atravessava o lavadouro no quintal da casa da margem.
+// A mureta do quintal da casa (rodada 2 do visual) é solta: sem isso ela atravessava o lavadouro no quintal da casa da
+// margem. Ela é comprida (esticada em x), então sai pela ponta mais perto, não pelo centro; o disco de grama do quintal fica.
 const EGG_LOOSE = /^(rock|stump|berry|logs|ground:|animal|fauna:|lily|fence|mureta)/;
 const EGG_FIT_MIN = 0.55;
 /** Raio de chão que uma casa tira do monumento de segredo (meia diagonal da casa mais larga, com folga). */
@@ -4070,7 +4071,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // plantas miúdas que atravessariam o kit também. O monumento limpa todo o chão que ocupa, pedras e bichos inclusive.
       for (let i = decos.length - 1; i >= 0; i--) {
         const d = decos[i], near = Math.hypot(d.x - at[0], d.z - at[1]);
-        if ((d.key.startsWith('tree:') && near < Math.max(EGG_GLADE, foot + 0.05)) || (EGG_PLANT.test(d.key) && near < Math.max(EGG_FOOT, foot + 0.015)) || (big && EGG_LOOSE.test(d.key) && near < foot)) decos.splice(i, 1);
+        if ((d.key.startsWith('tree:') && near < Math.max(EGG_GLADE, foot + 0.05)) || (EGG_PLANT.test(d.key) && near < Math.max(EGG_FOOT, foot + 0.015)) || (big && EGG_LOOSE.test(d.key) && near - (d.key === 'mureta' ? (d.sx * MURETA_LEN) / 2 : 0) < foot)) decos.splice(i, 1);
       }
       // Rastro (efeito 'rastro', as pegadas): chega pela frente do kit numa curva suave, vindo de longe dele. Entre 12
       // lados (o primeiro é o miolo da peça, o mais comprido) vale o que deixa mais passos no chão: o passo que cairia na

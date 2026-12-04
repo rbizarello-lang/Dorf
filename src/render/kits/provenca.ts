@@ -218,18 +218,19 @@ export function lavoirGeometry(P: Prims): THREE.BufferGeometry {
   const parts: SPart[] = [
     // O lajeado e o tanque: quatro muretes baixos com a capa clara e a água dentro.
     { geo: block(0.1, 0.006, 0.094, 0.002, 0, 0, 0), color: PAVE, grad: [0.9, 1.02, 0, 0.006] },
-    { geo: P.box(0.058, 0.014, 0.04, 0.008, 0.004, 0), color: WATER },
+    { geo: P.box(0.058, 0.012, 0.04, 0.008, 0.004, 0), color: WATER },
   ];
   for (const [w, d, x, z] of [[0.072, 0.007, 0.008, 0.0235], [0.072, 0.007, 0.008, -0.0235], [0.007, 0.04, -0.0245, 0], [0.007, 0.04, 0.0405, 0]] as const) {
     parts.push({ geo: P.box(w, 0.018, d, x, 0, z), color: STONE, grad: [0.86, 1.04, 0, 0.018] });
     // A pedra de bater: a capa inclinada para dentro do tanque, nos lados compridos.
-    const tilt = d < w ? Math.sign(z) * 0.35 : 0;
+    const tilt = d < w ? -Math.sign(z) * 0.35 : 0;
     parts.push({ geo: new THREE.BoxGeometry(w + 0.002, 0.003, d + 0.004).rotateX(tilt).translate(x, 0.0195, z), color: '#e8dcc4' });
   }
   // A parede do fundo, a bica de bronze com o fio d'água e a máscara de pedra.
   parts.push({ geo: block(0.01, 0.058, 0.094, 0.0012, -0.045, 0, 0), color: STONE, grad: [0.86, 1.05, 0, 0.058] });
-  parts.push({ geo: P.cyl(0.0022, 0.0022, 0.014, 6).rotateZ(Math.PI / 2).translate(-0.034, 0.034, 0), color: '#6a6a52' });
-  parts.push({ geo: P.box(0.003, 0.016, 0.0024, -0.0275, 0.018, 0), color: '#cfe6ea' });
+  // O cilindro nasce com o pé em y = 0: deitado, vai de x = -0,014 a 0, e a ponta da bica fica sobre a água (x > -0,021).
+  parts.push({ geo: P.cyl(0.0022, 0.0022, 0.014, 6).rotateZ(Math.PI / 2).translate(-0.019, 0.034, 0), color: '#6a6a52' });
+  parts.push({ geo: P.box(0.003, 0.018, 0.0024, -0.0175, 0.016, 0), color: '#cfe6ea' });
   parts.push({ geo: lathe([[0.008, 0], [0.008, 0.004], [0.006, 0.01], [0, 0.012]], 8).rotateZ(-Math.PI / 2).translate(-0.04, 0.034, 0), color: '#e8dcc4', soft: 40 });
   // Os dois pilares da frente e o telhado de uma água, caindo do fundo para a frente, com os canais das telhas.
   for (const z of [0.042, -0.042]) parts.push({ geo: block(0.009, 0.046, 0.009, 0.001, 0.046, 0, z), color: STONE, grad: [0.86, 1.04, 0, 0.046] });
@@ -241,8 +242,8 @@ export function lavoirGeometry(P: Prims): THREE.BufferGeometry {
   // A roupa: lençóis dobrados na borda do tanque, o cesto de vime e o varal com as peças estendidas ao lado.
   parts.push({ geo: new THREE.BoxGeometry(0.016, 0.002, 0.012).rotateX(0.35).translate(0.0, 0.022, 0.024), color: LINEN });
   parts.push({ geo: new THREE.BoxGeometry(0.014, 0.002, 0.011).rotateX(-0.35).translate(0.02, 0.022, -0.024), color: '#d6e2ec' });
-  parts.push({ geo: lathe([[0.006, 0], [0.009, 0.006], [0.0095, 0.009], [0, 0.009]], 10, 0.03, 0.04), color: '#a8834e', soft: 40 });
-  parts.push({ geo: P.ico(0.0065, 0).scale(1, 0.5, 1).translate(0.03, 0.0095, 0.04), color: LINEN });
+  parts.push({ geo: lathe([[0.006, 0], [0.009, 0.006], [0.0095, 0.009], [0, 0.009]], 10, 0.03, 0.036).translate(0, 0.006, 0), color: '#a8834e', soft: 40 });
+  parts.push({ geo: P.ico(0.0065, 0).scale(1, 0.5, 1).translate(0.03, 0.0155, 0.036), color: LINEN });
   for (const x of [-0.035, 0.04]) parts.push({ geo: P.box(0.003, 0.036, 0.003, x, 0, 0.066), color: '#7a6248' });
   parts.push({ geo: P.box(0.076, 0.0012, 0.0012, 0.0025, 0.034, 0.066), color: '#e8e2d4' });
   for (const [x, w, h, c] of [[-0.022, 0.016, 0.02, LINEN], [-0.003, 0.012, 0.016, '#c76a5a'], [0.016, 0.018, 0.022, LINEN], [0.032, 0.01, 0.014, '#8aa7c8']] as const)
