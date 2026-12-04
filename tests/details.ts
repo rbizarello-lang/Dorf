@@ -215,9 +215,10 @@ for (const g of [...(Object.keys(KITS) as PropKit[]).map((k) => [k, propGeometry
   ok(tris > 10 && tris <= 260, `${name}: ${tris} triângulos (até 260)`);
   geo.computeBoundingBox();
   const b = geo.boundingBox!;
-  // O lance de muro é comprido por natureza (vai de canto a canto da divisa): ganha um pouco mais de largura.
-  const wide = name === 'muro' ? 0.24 : 0.2;
-  ok(b.min.y > -0.002 && b.max.y < 0.15 && b.max.x - b.min.x < wide && b.max.z - b.min.z < 0.12, `${name}: pé no chão e tamanho de quintal (${(b.max.x - b.min.x).toFixed(3)} × ${b.max.y.toFixed(3)} × ${(b.max.z - b.min.z).toFixed(3)})`);
+  // O lance de muro é comprido por natureza (vai de canto a canto da divisa) e as pedras tortas da fiada de baixo afundam
+  // um pouco no chão: ganha mais largura e mais folga embaixo.
+  const wall = name === 'muro', wide = wall ? 0.24 : 0.2, sink = wall ? -0.006 : -0.002;
+  ok(b.min.y > sink && b.max.y < 0.15 && b.max.x - b.min.x < wide && b.max.z - b.min.z < 0.12, `${name}: pé no chão e tamanho de quintal (${(b.max.x - b.min.x).toFixed(3)} × ${b.max.y.toFixed(3)} × ${(b.max.z - b.min.z).toFixed(3)})`);
 }
 
 if (fails) {
