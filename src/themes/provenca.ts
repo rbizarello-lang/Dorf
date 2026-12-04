@@ -96,8 +96,9 @@ export const provenca: Theme = {
   // Garrigue: almofadas baixas de tomilho e alecrim, e a flor em haste (a papoula, o íris).
   undergrowth: { bush: 'cushion', flower: 'stalk' },
   // Arrumação (onda 4 do estudo da vegetação): a estrada ladeada de ciprestes, como a entrada dos mas e das vilas toscanas (pedido do
-  // Roger em 04/12/2026; na Provença o cipreste em fileira é o quebra-vento do mistral, e os de Van Gogh são de Saint-Rémy); onde a
-  // fileira de ciprestes não sai, os plátanos dos dois lados da estrada. O plátano da praça; na mata, o cipreste segue na lavoura.
+  // Roger em 04/12/2026; na Provença o cipreste em fileira é o quebra-vento do mistral, e os de Van Gogh são de Saint-Rémy). Os
+  // plátanos de antes sorteiam à parte e só ocupam o chão que os ciprestes deixaram livre: a estrada sem ciprestes e os vãos da
+  // fileira. O plátano grande fica na praça.
   hedgerows: [
     { geo: 'cypress', colors: ['#2f4a32', '#38553a', '#2a4430'], along: 'via', chance: 0.7, gap: 0.15, scale: 1.15, both: true },
     { geo: 'plane', colors: ['#7f9a4a', '#8aa552', '#718c40'], along: 'via', chance: 0.6, gap: 0.24, both: true },
