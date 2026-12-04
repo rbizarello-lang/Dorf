@@ -60,6 +60,7 @@ export const novainglaterra: Theme = {
   window: '#ffd59b',
   mill: 'granary',
   // Ponte coberta de tábuas vermelhas (a treliça de Ithiel Town é de 1820).
+  gate: { style: 'arbor', colors: ['#f2eee4', '#b5332a'] },
   bridge: { style: 'covered', colors: ['#8e2f22', '#5a5048'] },
   // A lavoura na colheita: medas de milho de pé no restolho, abóboras na rama seca e a aveia madura.
   crops: [

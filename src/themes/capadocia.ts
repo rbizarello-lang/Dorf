@@ -61,6 +61,7 @@ export const capadocia: Theme = {
   landmarkColors: ['#e2c4a2', '#8a5a44', '#2f4c8c'],
   window: '#ffd59b',
   mill: 'stilt',
+  gate: { style: 'kervansaray', colors: ['#dcb894', '#9a5a44'] },
   bridge: { style: 'stone', colors: ['#d9b99b', '#8a5a44'] },
   // Vinhas baixas no solo vulcânico (o vinho da Capadócia já era famoso em Bizâncio) e trigo no planalto. A folha é verde de
   // verão em três tons próximos: com o vermelho e o ocre de antes, as fileiras sobre a terra vermelha liam como confete.
