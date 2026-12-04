@@ -22,7 +22,7 @@ const BARN_AT = 0.58;
 /** Raio do chão que o celeiro ocupa, no tamanho do estágio 3: o que estiver aqui dentro sai (plantas, capim) ou o impede (o resto). */
 const BARN_R = 0.13;
 /** O que o celeiro pode cobrir: plantas, capim, flores, pedras e arbustos somem debaixo dele. */
-const BARN_OVER = /^(crop:|grass|flower|rock|bush|stump)/;
+const BARN_OVER = /^(crop:|row:|grass|flower|rock|bush|stump)/;
 /** O que anda e não impede o celeiro (o bicho passeia em volta). */
 const BARN_PASS = /^(animal|fauna:|folk:)/;
 
@@ -82,6 +82,10 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
       d.sy *= 1 + GROW.cropH * field;
       // O campo em faixas (tulipa, lavanda) amadurece na mesma fileira: duplicar desloca as flores para fora dos sulcos.
       if ((tile.tulipStage === undefined || tile.tulipStage < 0) && crop++ % 8 < field) add.push(copy(d, { x: d.x * 0.985, z: d.z * 0.985, sx: d.sx * 0.8, sz: d.sz * 0.8, ry: d.ry + 0.1 }));
+    } else if (field && k.startsWith('row:') && edges[sectorAt(d.x, d.z)] === T.Field) {
+      // Sebe contínua (o chá do Oriente): só cresce na altura e na largura; uma cópia se sobreporia ao trecho vizinho.
+      d.sy *= 1 + GROW.cropH * field;
+      d.sz *= 1 + GROW.cropH * 0.5 * field;
     } else if (grass && k === 'flower' && edges[sectorAt(d.x, d.z)] === T.Grass && flower++ % 3 < grass) {
       add.push(copy(d, { x: d.x + 0.012, z: d.z - 0.01, sx: d.sx * 0.9, sz: d.sz * 0.9 }));
     }
@@ -110,7 +114,7 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
       let base: Deco | null = null, bd = 0.08;
       for (const d of tile.decos) {
         const dd = Math.hypot(d.x - bx, d.z - bz);
-        if (d.key.startsWith('crop:') && dd < bd) (bd = dd), (base = d);
+        if ((d.key.startsWith('crop:') || d.key.startsWith('row:')) && dd < bd) (bd = dd), (base = d);
       }
       if (!base) continue;
       const b = base as Deco;

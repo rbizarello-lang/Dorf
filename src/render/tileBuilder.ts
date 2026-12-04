@@ -3083,12 +3083,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           let c = rowCol ?? (R() < 0.7 ? base : tc(pick(R, crop.colors)));
           c = vary(R, c, 0.06);
           const yaw = hedge ? yawTo(ux, uz) : R() * Math.PI * 2;
-          if (fr() < (1 - edgeT) * 0.55) continue;
-          if (L.sparse !== undefined && fr() > L.sparse) continue;
+          // A sebe contínua não rareia (abriria buracos na fileira); os sorteios correm do mesmo jeito.
+          const hedgeRow = !!L.row && !ARROZAL_BASE;
+          if (fr() < (1 - edgeT) * 0.55 && !hedgeRow) continue;
+          if (L.sparse !== undefined && fr() > L.sparse && !hedgeRow) continue;
           const s = s0 * (isLush ? 1.12 : 1) * (cell ? CAMPO_GROW : 1) * (0.45 + 0.55 * edgeT);
           if (isLush && !rowCol) c = c.lerp(LUSH, 0.22);
           if (!rows) {
-            if (L.row && !ARROZAL_BASE) D(`row:${crop.style}`, x, h + hTop + levelAt(x, z) * tH, z, yaw, [(step * TEA_ROW_OVER) / rice.TEA_ROW_LEN, s, s], c);
+            if (hedgeRow) D(`row:${crop.style}`, x, h + hTop + levelAt(x, z) * tH, z, yaw, [(step * TEA_ROW_OVER) / rice.TEA_ROW_LEN, s, s], c);
             else D(`crop:${crop.style}`, x, h + hTop + levelAt(x, z) * tH, z, yaw, s, c);
           }
         }
