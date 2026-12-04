@@ -451,3 +451,204 @@ export function bizantinaGeometry(P: Prims, [wall, roof, det]: [string, string, 
   }
   return sculpt(P, parts);
 }
+
+// ---------------------------------------------------------------- Centro da vila (a cidade de tufo)
+
+export interface TufoColors {
+  /** Tufo das chaminés, parede de cantaria, terraço, faixa de ocre, azul do afresco, janela e porta. */
+  tuff: Col; wall: Col; roof: Col; trim: Col; fresco: Col; win: Col; door: Col;
+}
+
+/**
+ * As quatro eras do Centro da vila da Capadócia (`center: 'tufo'`): o vale das chaminés de fada furadas de celas, que vira
+ * aldeia e depois cidade, sem nunca sair da rocha. Celas de eremitas: as chaminés com a porta e as janelas escavadas, a escada
+ * de mão e a fogueira. Aldeia de tufo: a casa de cantaria encostada na chaminé, com a escada para o terraço, o forno de barro
+ * (tandır) e a parreira. Vila dos pombais: a rocha grande com a fachada do pombal pintada de cal e ocre, o sobrado de arcos
+ * e a fonte de bica (çeşme). Cidade das igrejas: a igreja escavada na rocha, com colunas, arcos e a faixa de afresco azul, e o
+ * casarão de pedra com o balcão fechado (cumba) sobre a rua, como os de Mustafapaşa. A frente fica em +z. Medidas na escala
+ * das casas, antes do `centerScale`. `flags` = [x, y, z, altura] dos mastros, que levam a cor da casa.
+ */
+export function tufoCenterParts(P: Prims, era: number, c: TufoColors): { parts: SPart[]; flags: [number, number, number, number][] } {
+  const parts: SPart[] = [];
+  const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => parts.push({ geo, color, ...extra });
+  const lit = { glow: 1 };
+  const lamp = '#ffcf8a', wood = '#6a5038', leaf = '#7f8f46';
+  /**
+   * Chaminé de fada: o cone de tufo que afina até o pescoço e o chapéu de basalto. Devolve o raio do fuste na altura y,
+   * para os vãos ficarem rentes à face.
+   */
+  const chimney = (x: number, z: number, r: number, H: number, tilt = 0) => {
+    const neck = 0.84;
+    // O pé se abre um pouco, como o talude de cascalho que junta as chaminés.
+    const prof: [number, number][] = [[r * 1.12, 0], [r, H * 0.05], [r * 0.92, H * 0.18], [r * 0.72, H * 0.5], [r * 0.5, H * 0.74], [r * 0.42, H * neck], [0, H * neck]];
+    add(lathe(prof, 12, x, z), c.tuff, { soft: 60, grad: [1.08, 0.86, 0, H] });
+    add(lathe([[r * 0.62, 0], [r * 0.58, r * 0.22], [r * 0.3, r * 0.5], [0, r * 0.62]], 9).rotateZ(tilt).translate(x, H * neck - r * 0.04, z), CAP, { soft: 50 });
+    return (y: number) => {
+      for (let i = 1; i < prof.length; i++) {
+        const [r0, y0] = prof[i - 1], [r1, y1] = prof[i];
+        if (y <= y1) return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+      }
+      return 0;
+    };
+  };
+  type RAt = (y: number) => number;
+  /** Vão escavado na rocha, na direção `a` (0 = frente, +z), rente à face: retângulo com o arco em cima. */
+  const hole = (rAt: RAt, a: number, x: number, z: number, y: number, w: number, h: number, glow = 0) => {
+    // O vão se inclina com a face da rocha (mais funda em cima), para não saltar dela.
+    const r0 = rAt(y), t = Math.atan2(r0 - rAt(y + h + w / 2), h + w / 2), d = 0.004;
+    const color = glow ? lamp : HOLE, extra = glow ? { glow } : {};
+    add(onFace(P.box(w, h, d).translate(0, 0, -d / 2).rotateX(-t), a, r0 + 0.001, y, x, z), color, extra);
+    add(onFace(new THREE.CircleGeometry(w / 2, 8, 0, Math.PI).rotateX(-t), a, r0 + 0.0012 - h * Math.tan(t), y + h, x, z), color, extra);
+  };
+  /**
+   * Painel plano na frente (+z) da rocha, inclinado com a face dela e fundo o bastante para a curva não aparecer atrás das
+   * quinas. `put` põe uma peça rente ao painel, deslocada `dx` para o lado, na altura `y`.
+   */
+  const panel = (rAt: RAt, x: number, z: number, y0: number, h: number, w: number, color: Col) => {
+    const r0 = rAt(y0), t = Math.atan2(r0 - rAt(y0 + h), h), d = 0.004 + (w * w) / (8 * r0);
+    // O plano fica na secante da curva: as quinas saem pouco e o meio entra pouco.
+    const r = r0 + 0.001 - (w * w) / (16 * r0);
+    add(onFace(P.box(w, h, d).translate(0, 0, -d / 2).rotateX(-t), 0, r, y0, x, z), color);
+    const front = (y: number) => r - (y - y0) * Math.tan(t);
+    return { put: (g: THREE.BufferGeometry, dx: number, y: number, col: Col) => add(onFace(g.rotateX(-t), 0, front(y) + 0.0012, y, x + dx, z), col) };
+  };
+  /** Janela ou porta em arco na face +z de um prédio cuja fachada fica em `fz`. */
+  const arch = (x: number, y: number, fz: number, w: number, h: number, color: Col, glow = 0) => {
+    const extra = glow ? { glow } : {};
+    add(P.box(w, h, 0.002, x, y, fz + 0.0006), color, extra);
+    add(new THREE.CircleGeometry(w / 2, 8, 0, Math.PI).translate(x, y + h, fz + 0.0016), color, extra);
+  };
+  /** Parreira: quatro postes, as ripas e a copa de folhas por cima, com os cachos. */
+  const vine = (x: number, z: number, w: number, d: number) => {
+    const h = 0.05;
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) add(P.box(0.003, h, 0.003, x + (sx * w) / 2, 0, z + (sz * d) / 2), wood);
+    for (const s of [-1, 1]) add(P.box(w + 0.006, 0.003, 0.003, x, h, z + (s * d) / 2), wood);
+    // A copa em três tufos de alturas diferentes, para não ler como uma laje.
+    for (let k = 0; k < 3; k++) add(P.jitter(P.box((w + 0.012) / 3 + 0.006, 0.008 + 0.003 * (k % 2), d + 0.008 - 0.004 * k, x + ((k - 1) * (w + 0.012)) / 3, h + 0.001 + 0.002 * (k % 2), z), 0.003, 41 + k), leaf, { grad: [0.86, 1.08, h, h + 0.012] });
+    for (const dx of [-0.3, 0.1, 0.35]) add(P.oct(0.0035).scale(1, 1.4, 1).translate(x + dx * w, h - 0.003, z + d * 0.2), '#5a3a5a');
+  };
+  /** Fonte de bica (çeşme): o muro de cantaria com o nicho em arco, a bica e o cocho de pedra. Frente em +z. */
+  const cesme = (x: number, z: number) => {
+    add(P.box(0.05, 0.05, 0.014, x, 0, z), c.wall, { grad: [0.86, 1.04, 0, 0.05] });
+    add(P.box(0.056, 0.006, 0.02, x, 0.05, z), c.trim);
+    arch(x, 0.014, z + 0.007, 0.022, 0.016, '#b89878');
+    add(P.box(0.002, 0.002, 0.008, x, 0.024, z + 0.011), '#8a8a86');
+    add(P.box(0.04, 0.012, 0.016, x, 0, z + 0.015), '#bfa88c');
+    add(P.box(0.034, 0.002, 0.01, x, 0.0113, z + 0.015), '#5a86a0');
+  };
+  /** Casa de cantaria de terraço: o cubo de tufo cortado, a faixa de ocre, a porta e as janelas em arco. Frente em +z. */
+  const house = (x: number, z: number, W: number, D: number, H: number, floors: number) => {
+    add(block(W, H, D, 0.0015, x, 0, z), c.wall, { grad: [0.84, 1.04, 0, H] });
+    add(P.box(W + 0.004, 0.006, D + 0.004, x, H, z), c.roof);
+    for (const s of [-1, 1]) add(P.box(0.004, 0.008, D + 0.004, x + s * (W / 2), H + 0.006, z), c.roof);
+    for (const s of [-1, 1]) add(P.box(W + 0.004, 0.008, 0.004, x, H + 0.006, z + (s * D) / 2), c.roof);
+    add(P.box(W + 0.002, 0.004, D + 0.002, x, H - 0.012, z), c.trim);
+    const fz = z + D / 2;
+    arch(x, 0, fz, 0.02, 0.028, c.door);
+    const fh = (H - 0.012) / floors;
+    for (let f = 0; f < floors; f++) for (const s of [-1, 1]) arch(x + s * W * 0.3, 0.012 + f * fh + (f ? 0.004 : 0.008), fz, 0.012, 0.014, c.win, 1);
+    if (floors > 1) add(P.box(W + 0.002, 0.003, D + 0.002, x, fh + 0.008, z), c.trim);
+    return fz;
+  };
+  const flags: [number, number, number, number][] = [];
+  if (era <= 0) {
+    // Celas de eremitas: três chaminés furadas de celas, a escada de mão e a fogueira de pedras.
+    const A = chimney(-0.06, -0.07, 0.07, 0.24, 0.05);
+    hole(A, 0, -0.06, -0.07, 0.006, 0.022, 0.03);
+    hole(A, 0.5, -0.06, -0.07, 0.085, 0.012, 0.014, 0.8);
+    hole(A, -0.4, -0.06, -0.07, 0.11, 0.01, 0.012);
+    const B = chimney(0.09, -0.1, 0.05, 0.17, -0.06);
+    hole(B, -0.3, 0.09, -0.1, 0.006, 0.016, 0.022);
+    hole(B, 0.2, 0.09, -0.1, 0.07, 0.01, 0.012, 0.8);
+    chimney(-0.16, 0.03, 0.035, 0.11, 0.08);
+    // Escada de mão até a janela alta da chaminé grande.
+    // Montada de frente para a janela (a = 0,5) e girada com ela: o pé afastado da rocha, o topo encostado ao lado do vão.
+    const la = 0.5, Rt = A(0.09) + 0.0012, Rb = A(0) + 0.03;
+    for (const dx of [-0.007, 0.007]) add(P.strut([dx, 0, Rb], [dx, 0.09, Rt], 0.0022).rotateY(la).translate(-0.06, 0, -0.07), wood);
+    for (let i = 1; i < 7; i++) {
+      const t = i / 7;
+      add(P.box(0.014, 0.002, 0.002, 0, 0.09 * t, Rb + (Rt - Rb) * t).rotateY(la).translate(-0.06, 0, -0.07), wood);
+    }
+    // Fogueira de pedras com a brasa e o tripé.
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2;
+      add(P.jitter(P.ico(0.006, 0), 0.0012, k + 3).translate(0.06 + Math.cos(a) * 0.016, 0.003, 0.08 + Math.sin(a) * 0.016), '#8c8278');
+    }
+    add(P.oct(0.008).scale(1, 0.6, 1).translate(0.06, 0.004, 0.08), '#e0782e', { glow: 1 });
+    for (const s of [-1, 1]) add(P.strut([0.06 + s * 0.022, 0, 0.08], [0.06, 0.04, 0.08], 0.0016), wood);
+    // Damasqueiro novo no canto.
+    add(P.cyl(0.003, 0.005, 0.04, 6, 0.15, 0, 0.06), wood);
+    add(lathe([[0, 0.03], [0.026, 0.036], [0.03, 0.05], [0.018, 0.066], [0, 0.07]], 8, 0.15, 0.06), leaf, { soft: 70, grad: [0.82, 1.1, 0.03, 0.07] });
+    return { parts, flags };
+  }
+  if (era === 1) {
+    // Aldeia de tufo: a casa de cantaria encostada na chaminé, com a escada de pedra até o terraço, o forno e a parreira.
+    const A = chimney(-0.09, -0.09, 0.075, 0.25, 0.05);
+    hole(A, 0, -0.09, -0.09, 0.006, 0.022, 0.03);
+    hole(A, 0.35, -0.09, -0.09, 0.1, 0.012, 0.014, 0.8);
+    hole(A, -0.5, -0.09, -0.09, 0.07, 0.012, 0.014);
+    chimney(0.15, -0.13, 0.042, 0.14, -0.08);
+    const fz = house(0.05, -0.05, 0.1, 0.08, 0.07, 1);
+    // Escada externa ao longo da parede de +x, até o terraço.
+    for (let i = 0; i < 6; i++) add(P.box(0.014, 0.012 * (i + 1), 0.012, 0.107, 0, fz - 0.006 - i * 0.012), c.wall);
+    // Forno de barro (tandır) em cúpula, com a boca e a lenha.
+    add(lathe([[0.022, 0], [0.021, 0.012], [0.014, 0.026], [0, 0.03]], 10, -0.12, 0.08), '#c99a72', { soft: 60 });
+    add(onFace(P.box(0.012, 0.01, 0.004), 0, 0.02, 0.002, -0.12, 0.08), '#e0782e', { glow: 0.6 });
+    for (let i = 0; i < 3; i++) add(P.cyl(0.003, 0.003, 0.03, 5).rotateZ(Math.PI / 2).translate(-0.065, 0.003 + i * 0.0055, 0.09 - i * 0.002), wood);
+    vine(-0.02, 0.05, 0.07, 0.05);
+    flags.push([-0.17, 0, 0, 0.2]);
+    return { parts, flags };
+  }
+  if (era === 2) {
+    // Vila dos pombais: a rocha grande com a fachada do pombal, o sobrado de arcos e a fonte.
+    const A = chimney(-0.07, -0.08, 0.095, 0.29, 0.04);
+    // Fachada do pombal pintada na frente: o quadro de cal, as faixas de ocre e as fileiras de buracos.
+    const PY = 0.08, PH = 0.06;
+    const pf = panel(A, -0.07, -0.08, PY, PH, 0.06, '#efe4d0');
+    for (const y of [PY + 0.004, PY + PH - 0.006]) pf.put(P.box(0.06, 0.005, 0.003), 0, y, '#a8442f');
+    for (const [y, n] of [[PY + 0.016, 5], [PY + 0.03, 5], [PY + 0.044, 4]] as const) {
+      for (let i = 0; i < n; i++) pf.put(P.box(0.005, 0.006, 0.003), -0.02 + (i * 0.04) / (n - 1), y, HOLE);
+    }
+    hole(A, 0, -0.07, -0.08, 0.006, 0.024, 0.032);
+    hole(A, 0.7, -0.07, -0.08, 0.05, 0.012, 0.014, 0.8);
+    hole(A, -0.6, -0.07, -0.08, 0.16, 0.01, 0.012);
+    chimney(0.16, -0.12, 0.04, 0.13, -0.07);
+    const fz = house(0.08, -0.02, 0.1, 0.08, 0.1, 2);
+    add(P.box(0.026, 0.004, 0.012, 0.08, 0.044, fz + 0.006), c.roof);
+    cesme(-0.1, 0.1);
+    // Pombos no chapéu e no ar.
+    for (const [x, y, z] of [[-0.07, 0.302, -0.08], [0.03, 0.2, 0.04], [-0.02, 0.24, 0.06]] as const) add(P.oct(0.005).scale(1.5, 0.9, 0.9).translate(x, y, z), '#f2efe8');
+    flags.push([0.17, 0, 0.06, 0.2]);
+    return { parts, flags };
+  }
+  // Cidade das igrejas: a igreja escavada na rocha, o casarão de pedra com a cumba e a fonte.
+  const A = chimney(-0.07, -0.09, 0.11, 0.3, 0.03);
+  // Fachada da igreja escavada: o recorte plano na rocha, duas colunas, três arcos escuros e a faixa de afresco.
+  const GY = 0, GH = 0.07, rc = (A(GY) + A(GY + GH)) / 2, gd = 0.006 + A(GY) - A(GY + GH);
+  add(onFace(P.box(0.074, GH, gd), 0, rc - 0.001, GY, -0.07, -0.09), c.tuff, { grad: [0.9, 1.02, 0, GH] });
+  // A rocha desce em rampa até o alto do corte, em vez de terminar num patamar.
+  add(onFace(prism(2 * gd, gd * 0.8, 0.078, 0, 0, 0, true), 0, rc - 0.001 + gd / 2 - gd, GY + GH, -0.07, -0.09), c.tuff);
+  const ff = A(GY) + 0.0012;
+  for (const dx of [-0.022, 0, 0.022]) {
+    add(onFace(P.box(0.014, 0.03, 0.004), 0, ff, GY + 0.004, -0.07 + dx, -0.09), HOLE);
+    add(onFace(new THREE.CircleGeometry(0.007, 8, 0, Math.PI), 0, ff + 0.0022, GY + 0.034, -0.07 + dx, -0.09), HOLE);
+  }
+  for (const dx of [-0.011, 0.011]) add(onFace(P.cyl(0.003, 0.0034, 0.04, 6), 0, ff + 0.003, GY, -0.07 + dx, -0.09), c.tuff);
+  add(onFace(P.box(0.066, 0.008, 0.003), 0, ff + 0.0016, GY + 0.048, -0.07, -0.09), c.fresco);
+  add(onFace(P.box(0.003, 0.012, 0.003), 0, ff + 0.0016, GY + 0.058, -0.07, -0.09), c.trim);
+  add(onFace(P.box(0.009, 0.003, 0.003), 0, ff + 0.0016, GY + 0.0625, -0.07, -0.09), c.trim);
+  hole(A, 0.6, -0.07, -0.09, 0.11, 0.012, 0.014, 0.8);
+  hole(A, -0.5, -0.07, -0.09, 0.13, 0.01, 0.012, 0.8);
+  hole(A, 0.1, -0.07, -0.09, 0.17, 0.01, 0.012);
+  chimney(0.17, -0.15, 0.042, 0.15, -0.07);
+  // Casarão de pedra de dois andares, com o balcão fechado (cumba) do andar de cima sobre a rua.
+  const fz = house(0.1, -0.03, 0.11, 0.09, 0.11, 2);
+  add(P.box(0.044, 0.04, 0.02, 0.1, 0.056, fz + 0.01), c.wall, { grad: [0.86, 1.04, 0.056, 0.096] });
+  add(P.box(0.05, 0.005, 0.026, 0.1, 0.096, fz + 0.01), c.roof);
+  for (let k = 0; k < 3; k++) add(P.strut([0.084 + k * 0.016, 0.044, fz], [0.084 + k * 0.016, 0.056, fz + 0.016], 0.0024), c.trim);
+  for (const dx of [-0.012, 0.012]) add(P.box(0.012, 0.02, 0.002, 0.1 + dx, 0.066, fz + 0.0206), c.win, lit);
+  cesme(-0.11, 0.1);
+  vine(0.05, 0.11, 0.06, 0.04);
+  flags.push([-0.18, 0, 0.04, 0.22], [0.18, 0, 0.06, 0.22]);
+  return { parts, flags };
+}
