@@ -189,6 +189,9 @@ export type Landmark =
   | 'pylon' // templo egípcio: pilone trapezoidal com dois obeliscos
   | 'pilone' // templo de pilone em escala, esculpido: duas torres em talude com cornija de gola, mastros com flâmulas, o portal com o disco alado, o par de obeliscos e o pátio murado atrás
   | 'capela' // capela de túmulo de Deir el-Medina, esculpida: pátio murado com portal e a capela caiada com a pirâmide de tijolo por cima
+  | 'romanica' // igreja românica da Provença em escala, esculpida: nave baixa de pedra com abside, telha-canal e o campanário de parede de dois sinos, com dois ciprestes
+  | 'meetinghouse' // casa de reunião congregacional da Nova Inglaterra em escala, esculpida: nave de tábuas brancas e torre de andares (campanário, lanterna, agulha)
+  | 'bizantina' // igreja bizantina de cruz inscrita em escala, esculpida: cantaria de tufo em faixas, braços da cruz, tambor com cúpula, absides e nártex
   | 'kancha' // templo inca de pedra, paredes inclinadas e nichos trapezoidais
   | 'none';
 

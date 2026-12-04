@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { KPart, Prims } from './inverno';
 import { block, lathe, sculpt, type SPart } from './escultura';
+import { onFace, prism } from './cidade';
 
 // Kits da Nova Inglaterra no outono (Vermont e New Hampshire, 1820 a 1860): a ponte coberta de treliça, as medas de
 // milho e a abóbora do campo de colheita, o celeiro redondo de pedra dos Shakers (maravilha), o redil das merinos e a cabana de açúcar de
@@ -234,6 +235,88 @@ export function merinosGeometry(P: Prims): THREE.BufferGeometry {
       ...[[0.011, 0.007], [0.011, -0.007], [-0.011, 0.007], [-0.011, -0.007]].map(([lx, lz]): SPart => ({ geo: P.box(0.0032, 0.009, 0.0032, lx, 0, lz), color: '#3a302a' })),
     ];
     for (const p of sheep) parts.push({ ...p, geo: p.geo.rotateY(a).translate(x, 0, z) });
+  }
+  return sculpt(P, parts);
+}
+
+// ---------------------------------------------------------------- casa de reunião (marco)
+
+/**
+ * Casa de reunião da vila (`meetinghouse`, marco em escala, `Theme.landmarkScale`): a igreja congregacional de tábuas brancas
+ * da praça (o "green") da Nova Inglaterra, como as de Peacham, Newfane e Strafford: a nave de empena para a frente, com
+ * pilastras nos cantos e janelas altas de persianas verdes, e a torre na fachada, em andares que afinam: o quadrado da base
+ * com a porta e a bandeira em leque, o campanário de venezianas, a lanterna oitavada de colunas e a agulha fina com o
+ * cata-vento. Cores: tábua, telhado de ardósia, persiana. A frente fica em +z. `far` = versão leve do zoom aberto.
+ */
+export function meetinghouseGeometry(P: Prims, [wall, roof, det]: [string, string, string], win: Col, door: Col, far = false): THREE.BufferGeometry {
+  const NW = 0.13, NL = 0.19, NH = 0.12, RH = 0.062; // nave
+  const T = 0.062, TZ = NL / 2 + T / 2 - 0.01, TH = NH + 0.02; // torre: lado, centro, topo do quadrado
+  const BH = 0.044, BT = T - 0.012; // campanário
+  const LY = TH + BH + 0.012, LH = 0.036; // lanterna oitavada
+  const SY = LY + LH + 0.004, SH = 0.13; // agulha
+  const seg = far ? 6 : 8;
+  const gold = '#c9a24a';
+  const parts: SPart[] = [
+    { geo: P.box(NW + 0.008, 0.008, NL + 0.008, 0, 0, 0), color: STONE },
+    { geo: P.box(NW, NH - 0.008, NL, 0, 0.008, 0), color: wall, grad: [0.86, 1.04, 0, NH] },
+    { geo: prism(NW + 0.014, RH, NL + 0.012, NH), color: roof, grad: [0.88, 1.08, NH, NH + RH] },
+    // Torre: o quadrado, a cornija, o campanário de venezianas e a cornija de cima.
+    { geo: P.box(T + 0.008, 0.008, T + 0.008, 0, 0, TZ), color: STONE },
+    { geo: P.box(T, TH - 0.008, T, 0, 0.008, TZ), color: wall, grad: [0.86, 1.04, 0, TH] },
+    { geo: P.box(T + 0.008, 0.006, T + 0.008, 0, TH, TZ), color: wall },
+    { geo: P.box(BT, BH, BT, 0, TH + 0.006, TZ), color: wall, grad: [0.9, 1.04, TH, TH + BH] },
+    { geo: P.box(BT + 0.008, 0.006, BT + 0.008, 0, TH + BH + 0.006, TZ), color: wall },
+    // Lanterna: o tambor oitavado e o anel da cornija.
+    { geo: P.cyl(0.02, 0.022, LH, seg, 0, LY, TZ), color: wall, grad: [0.9, 1.05, LY, LY + LH] },
+    { geo: P.cyl(0.025, 0.025, 0.005, seg, 0, LY + LH - 0.001, TZ), color: wall },
+    // Agulha fina, com o pé que abraça a cornija.
+    { geo: lathe([[0.021, SY], [0.018, SY + 0.01], [0.0035, SY + SH], [0, SY + SH + 0.004]], seg, 0, TZ), color: wall, soft: 40, grad: [0.86, 1.06, SY, SY + SH] },
+    { geo: P.oct(0.004).translate(0, SY + SH + 0.006, TZ), color: gold, glow: 0.3 },
+  ];
+  if (far) return sculpt(P, parts);
+  // Cata-vento: a haste e o galo (uma seta) no alto da agulha.
+  parts.push({ geo: P.box(0.0016, 0.022, 0.0016, 0, SY + SH + 0.004, TZ), color: DARK });
+  parts.push({ geo: P.box(0.016, 0.004, 0.0012, 0.002, SY + SH + 0.02, TZ), color: gold });
+  // Venezianas do campanário (quatro faces), colunetas da lanterna e o relógio no quadrado da torre.
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    parts.push({ geo: onFace(P.box(0.026, 0.03, 0.002), a, BT / 2 + 0.0006, TH + 0.012, 0, TZ), color: '#4a4440' });
+    for (let j = 0; j < 4; j++) parts.push({ geo: onFace(P.box(0.026, 0.0016, 0.003), a, BT / 2 + 0.0012, TH + 0.016 + j * 0.007, 0, TZ), color: wall });
+    parts.push({ geo: onFace(new THREE.CircleGeometry(0.0115, 12), a, T / 2 + 0.0012, TH - 0.022, 0, TZ), color: '#f4ecd8', glow: 0.3 });
+    parts.push({ geo: onFace(new THREE.RingGeometry(0.0115, 0.0145, 12), a, T / 2 + 0.0014, TH - 0.022, 0, TZ), color: DARK });
+  }
+  for (let k = 0; k < 8; k++) {
+    const a = ((k + 0.5) / 8) * Math.PI * 2;
+    parts.push({ geo: P.box(0.0034, LH - 0.004, 0.0034, Math.cos(a) * 0.022, LY, TZ + Math.sin(a) * 0.022), color: wall });
+  }
+  parts.push({ geo: P.cyl(0.016, 0.016, LH - 0.006, 8, 0, LY + 0.002, TZ), color: DARK });
+  // Porta da torre com a bandeira em leque e o frontão; pilastras nos cantos da torre e da nave.
+  const fz = TZ + T / 2;
+  parts.push({ geo: P.box(0.022, 0.044, 0.003, 0, 0.008, fz + 0.0006), color: door });
+  parts.push({ geo: new THREE.CircleGeometry(0.011, 10, 0, Math.PI).translate(0, 0.052, fz + 0.0016), color: win, glow: 0.8 });
+  parts.push({ geo: prism(0.036, 0.012, 0.004, 0.066, 0, fz + 0.002), color: wall });
+  for (const [x, z, h] of [[T / 2, fz, TH], [-T / 2, fz, TH], [NW / 2, NL / 2, NH], [-NW / 2, NL / 2, NH], [NW / 2, -NL / 2, NH], [-NW / 2, -NL / 2, NH]] as const) {
+    parts.push({ geo: P.box(0.006, h - 0.008, 0.006, x - Math.sign(x) * 0.002, 0.008, z - Math.sign(z) * 0.002), color: '#fbf8f0' });
+  }
+  // Janelas altas de guilhotina com as persianas verdes, dois andares dos lados; uma na frente, de cada lado da torre.
+  const sash = (x: number, y: number, z: number, side: 'x' | 'z') => {
+    const w = 0.014, h = 0.03;
+    const ax = side === 'x' ? Math.sign(x) : 0, az = side === 'z' ? Math.sign(z) : 0;
+    const pane = side === 'x' ? P.box(0.003, h, w, x, y, z) : P.box(w, h, 0.003, x, y, z);
+    parts.push({ geo: pane, color: win, glow: 1 });
+    for (const s of [-1, 1]) {
+      const off = (w / 2 + 0.0045) * s;
+      parts.push({ geo: side === 'x' ? P.box(0.003, h, 0.008, x + ax * 0.0008, y, z + off) : P.box(0.008, h, 0.003, x + off, y, z + az * 0.0008), color: det });
+    }
+  };
+  for (const s of [-1, 1]) {
+    for (const z of [-0.06, 0, 0.06]) for (const y of [0.022, 0.068]) sash(s * (NW / 2 + 0.0004), y, z, 'x');
+    sash(s * 0.048, 0.068, NL / 2 + 0.0004, 'z');
+  }
+  // A cerca branca de estacas do adro, dos dois lados da frente.
+  for (const s of [-1, 1]) {
+    parts.push({ geo: P.box(0.05, 0.0024, 0.0024, s * 0.072, 0.012, fz + 0.03), color: '#fbf8f0' });
+    for (let i = 0; i < 8; i++) parts.push({ geo: P.box(0.0026, 0.018, 0.0018, s * (0.05 + i * 0.0066), 0, fz + 0.03), color: '#fbf8f0' });
   }
   return sculpt(P, parts);
 }

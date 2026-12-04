@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { KPart, Prims } from './inverno';
-import { lathe, sculpt, wedge, type SPart } from './escultura';
+import { block, lathe, sculpt, wedge, type SPart } from './escultura';
+import { onFace, prism } from './cidade';
 import { PEAK } from '../relief';
 
 // Kits da Capadócia bizantina (Anatólia, séculos X e XI): as chaminés de fada de tufo com chapéu de basalto (o relevo do
@@ -373,5 +374,83 @@ export function cidadeSubterraneaGeometry(P: Prims): THREE.BufferGeometry {
   // Potes de barro de mantimentos no pé da face.
   for (const [x, z, s] of [[0.108, 0.048, 1], [0.126, 0.062, 0.8], [0.104, 0.07, 0.9]] as const)
     parts.push({ geo: lathe([[0.006 * s, 0], [0.01 * s, 0.008 * s], [0.008 * s, 0.018 * s], [0.004 * s, 0.022 * s], [0.005 * s, 0.025 * s], [0, 0.025 * s]], 10, x, z), color: '#a85a3a', soft: 40 });
+  return sculpt(P, parts);
+}
+
+// ---------------------------------------------------------------- igreja de cruz inscrita (marco)
+
+/**
+ * Igreja bizantina de cruz inscrita (`bizantina`, marco em escala, `Theme.landmarkScale`): a que se construía, e não se
+ * escavava, nos vales do século X e XI, como a Karagedik de Ihlara e a Çanlı Kilise de Akhisar. Corpo quadrado de cantaria de
+ * tufo em fiadas alternadas claras e escuras, os quatro braços da cruz mais altos que os cantos, com as empenas de telhado de
+ * lajes, e no cruzamento o tambor de janelas em arco com a cúpula baixa de telha; atrás, as três absides, a do meio maior, e
+ * na frente o nártex baixo com o portal. Cores: tufo, telha e o azul da faixa de afresco do nártex (as fiadas são o tufo mais escuro). A frente fica em +z. `far` = versão
+ * leve do zoom aberto.
+ */
+export function bizantinaGeometry(P: Prims, [wall, roof, det]: [string, string, string], win: Col, door: Col, far = false): THREE.BufferGeometry {
+  const S = 0.13, CH = 0.08; // lado do quadrado e altura dos cantos
+  const AW = 0.052, AH = 0.112, ARH = 0.024; // braços da cruz: largura, altura da parede, altura da empena
+  const DR = 0.032, DY = AH + ARH - 0.004, DH = 0.056; // tambor
+  const NZ = S / 2 + 0.03, NH = 0.06; // nártex: centro e altura
+  const seg = far ? 8 : 16;
+  // As fiadas escuras e o soco são o próprio tufo, mais escuro; a terceira cor (o azul do tema) fica só na faixa de afresco.
+  const band = new THREE.Color(wall).multiplyScalar(0.7);
+  const parts: SPart[] = [
+    { geo: P.box(S + 0.016, 0.01, S + 0.07, 0, 0, 0.022), color: band },
+    // Cantos baixos e os dois braços da cruz, que sobem acima deles com as empenas.
+    { geo: block(S, CH - 0.01, S, 0.002, 0, 0.01, 0), color: wall, grad: [0.84, 1.04, 0, CH] },
+    { geo: P.box(S + 0.006, 0.004, S + 0.006, 0, CH, 0), color: roof },
+    { geo: block(AW, AH - 0.01, S + 0.004, 0.0015, 0, 0.01, 0), color: wall, grad: [0.84, 1.05, 0, AH] },
+    { geo: block(S + 0.004, AH - 0.01, AW, 0.0015, 0, 0.01, 0), color: wall, grad: [0.84, 1.05, 0, AH] },
+    { geo: prism(AW + 0.008, ARH, S + 0.012, AH), color: roof, grad: [0.88, 1.06, AH, AH + ARH] },
+    { geo: prism(AW + 0.008, ARH, S + 0.012, AH, 0, 0, true), color: roof, grad: [0.88, 1.06, AH, AH + ARH] },
+    // Tambor e cúpula.
+    { geo: P.cyl(DR, DR + 0.002, DH, seg, 0, DY, 0), color: wall, grad: [0.88, 1.05, DY, DY + DH] },
+    { geo: P.cyl(DR + 0.005, DR + 0.005, 0.004, seg, 0, DY + DH - 0.002, 0), color: band },
+    { geo: lathe([[DR + 0.004, DY + DH], [DR - 0.002, DY + DH + 0.014], [DR * 0.62, DY + DH + 0.026], [0, DY + DH + 0.032]], seg, 0, 0), color: roof, soft: 70, grad: [0.86, 1.1, DY + DH, DY + DH + 0.03] },
+    // Abside do meio (maior) e as duas laterais, atrás (-z), com as meias cúpulas.
+    { geo: wedge([[0, 0], [0.034, 0], [0.034, AH - 0.024], [0, AH - 0.024]], seg, Math.PI, Math.PI * 2).translate(0, 0, -S / 2 + 0.002), color: wall, grad: [0.84, 1.04, 0, AH] },
+    { geo: wedge([[0, AH - 0.024], [0.038, AH - 0.024], [0.03, AH - 0.012], [0, AH - 0.004]], seg, Math.PI, Math.PI * 2).translate(0, 0, -S / 2 + 0.002), color: roof },
+    // Nártex: o pórtico baixo na frente, com telhado de uma água.
+    { geo: block(S - 0.02, NH - 0.01, 0.05, 0.0015, 0, 0.01, NZ), color: wall, grad: [0.84, 1.04, 0, NH] },
+    { geo: prism(0.058, 0.016, S - 0.008, NH, 0, NZ, true), color: roof },
+  ];
+  for (const s of [-1, 1]) {
+    parts.push({ geo: wedge([[0, 0], [0.018, 0], [0.018, CH - 0.02], [0, CH - 0.02]], seg / 2, Math.PI, Math.PI * 2).translate(s * 0.044, 0, -S / 2 + 0.002), color: wall });
+    parts.push({ geo: wedge([[0, CH - 0.02], [0.021, CH - 0.02], [0.014, CH - 0.012], [0, CH - 0.008]], seg / 2, Math.PI, Math.PI * 2).translate(s * 0.044, 0, -S / 2 + 0.002), color: roof });
+  }
+  if (far) return sculpt(P, parts);
+  // Cruz no alto da cúpula.
+  const top = DY + DH + 0.032;
+  parts.push({ geo: P.box(0.0026, 0.026, 0.0026, 0, top, 0), color: '#3a2e28' }, { geo: P.box(0.014, 0.0026, 0.0026, 0, top + 0.016, 0), color: '#3a2e28' });
+  // Fiadas escuras de pedra (a cantaria em faixas) em volta dos cantos, dos braços e do tambor.
+  for (const y of [0.03, 0.055]) parts.push({ geo: P.box(S + 0.0016, 0.004, S + 0.0016, 0, y, 0), color: band });
+  for (const y of [0.088, 0.104]) {
+    parts.push({ geo: P.box(AW + 0.0016, 0.004, S + 0.0056, 0, y, 0), color: band });
+    parts.push({ geo: P.box(S + 0.0056, 0.004, AW + 0.0016, 0, y, 0), color: band });
+  }
+  parts.push({ geo: P.cyl(DR + 0.0014, DR + 0.0016, 0.004, seg, 0, DY + 0.006, 0), color: band });
+  // Janelas em arco do tambor (oito) e as de cada braço da cruz.
+  for (let k = 0; k < 8; k++) {
+    const a = ((k + 0.5) / 8) * Math.PI * 2;
+    parts.push({ geo: onFace(P.box(0.007, 0.018, 0.003), a, DR - 0.0004, DY + 0.014, 0, 0), color: win, glow: 1 });
+    parts.push({ geo: onFace(new THREE.CircleGeometry(0.0035, 6, 0, Math.PI).translate(0, DY + 0.032, 0), a, DR + 0.0012, 0, 0, 0), color: win, glow: 1 });
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    if (k === 0) continue; // a frente (+z) tem o nártex
+    parts.push({ geo: onFace(P.box(0.009, 0.024, 0.003), a, S / 2 + 0.0008, 0.074, 0, 0), color: win, glow: 1 });
+    parts.push({ geo: onFace(new THREE.CircleGeometry(0.0045, 6, 0, Math.PI).translate(0, 0.098, 0), a, S / 2 + 0.002, 0, 0, 0), color: win, glow: 1 });
+  }
+  // Portal do nártex em arco de ferradura, com a faixa de afresco por cima, e as duas janelinhas dos lados.
+  const fz = NZ + 0.025;
+  parts.push({ geo: P.box(0.024, 0.034, 0.003, 0, 0.01, fz + 0.0006), color: door });
+  parts.push({ geo: new THREE.CircleGeometry(0.0135, 10, -0.25, Math.PI + 0.5).translate(0, 0.044, fz + 0.0016), color: door });
+  parts.push({ geo: new THREE.RingGeometry(0.0135, 0.0175, 10, 1, -0.25, Math.PI + 0.5).translate(0, 0.044, fz + 0.0022), color: band });
+  parts.push({ geo: P.box(S - 0.03, 0.006, 0.002, 0, NH - 0.012, fz + 0.0008), color: det });
+  for (const s of [-1, 1]) {
+    parts.push({ geo: P.box(0.008, 0.016, 0.003, s * 0.04, 0.026, fz + 0.0006), color: win, glow: 1 });
+    parts.push({ geo: new THREE.CircleGeometry(0.004, 6, 0, Math.PI).translate(s * 0.04, 0.042, fz + 0.0016), color: win, glow: 1 });
+  }
   return sculpt(P, parts);
 }

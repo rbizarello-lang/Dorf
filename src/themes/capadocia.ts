@@ -56,7 +56,9 @@ export const capadocia: Theme = {
     { weight: 0.32, body: 'terrace', roof: 'flat', walls: ['#e2b896', '#e8c4a4', '#d8aa88'], roofs: ['#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
     { weight: 0.18, body: 'cube', roof: 'dome', walls: ['#e6bc98', '#e2b896'], roofs: ['#d2ae8c', '#c8a080'], trim: '#5e4c42', trimStyle: 'faixa', minor: true },
   ],
-  landmark: 'tower',
+  // Marco: a igreja bizantina de cruz inscrita, de cantaria de tufo com tambor e cúpula (Karagedik, Çanlı Kilise), em escala e esculpida.
+  landmark: 'bizantina',
+  landmarkScale: 1.5,
   landmarkChance: 0.1,
   landmarkColors: ['#e2c4a2', '#8a5a44', '#2f4c8c'],
   window: '#ffd59b',

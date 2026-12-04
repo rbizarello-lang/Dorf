@@ -54,7 +54,9 @@ export const novainglaterra: Theme = {
     { weight: 0.2, body: 'tall', roof: 'hip', walls: ['#ede8dc', '#e8e0cc'], roofs: ['#4e4c50', '#5a5654'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
   ],
 
-  landmark: 'church',
+  // Marco: a casa de reunião congregacional de tábuas brancas, com a torre de campanário, lanterna e agulha, em escala e esculpida.
+  landmark: 'meetinghouse',
+  landmarkScale: 1.5,
   landmarkChance: 0.18,
   landmarkColors: ['#ede8dc', '#6a5f55', '#2f4a3a'],
   window: '#ffd59b',
