@@ -661,6 +661,34 @@ export interface Theme {
      * `SWELL_DEFAULT` (`world.ts`) nos outros. Só aparência.
      */
     swell?: number;
+    /**
+     * Relevo pela altitude (0 a 1; só com `levels`): a serra e o morro da peça crescem com o platô da casa, de 1 - 0,35·crest no
+     * fundo do vale (nível 0) a 1 + 0,35·crest no nível 2 (largura e altura). Omitido = o mesmo tamanho em todo nível. Não muda
+     * quem tem serra (a peça da pilha e a assentada mostram a mesma coisa) nem gasta sorteio.
+     */
+    crest?: number;
+    /**
+     * Cordilheira do entorno (`core/ranges.ts`, `render/rangeLayer.ts`): maciços grandes EM VOLTA do tabuleiro, numa grade da semente,
+     * que recuam quando o tabuleiro cresce para perto (o pé nunca entra nas casas vazias da fronteira e o cume nunca tapa uma casa nas
+     * inclinações do jogo). `height` = altura dos maiores cumes, em unidades do mundo (a peça tem raio 1); `density` = fração das casas
+     * da grade com maciço (0 a 1); `spread` = largura da base sobre a altura (padrão 1,1). Andares da montanha, em cota do mundo:
+     * `treeline` (fim da mata), `pasture` (fim do pasto) e `snowline` (começo da neve); cores `forest`, `meadow` e `stone` (padrão:
+     * a mata e o prado do tema e a rocha do relevo). O pé de cada maciço acompanha o entorno do tema (`surround`): some na névoa do
+     * pergaminho, afunda na areia ou entra direto no mar. Só aparência: nada disto entra em regra, save ou replay.
+     */
+    range?: {
+      height: number;
+      density: number;
+      spread?: number;
+      treeline?: number;
+      pasture?: number;
+      snowline?: number;
+      forest?: string;
+      meadow?: string;
+      stone?: string;
+      /** Névoa no pé dos maciços, desta cor, em qualquer entorno (os picos de tinta do Oriente saem da bruma sobre o mar). */
+      veil?: string;
+    };
   };
   /** Quanto da neve de inverno cobre as parcelas de plantação (1 = tudo, o padrão; 0 = nada). O lago congelado usa um valor baixo: o gelo azul não some sob a neve. */
   fieldSnow?: number;

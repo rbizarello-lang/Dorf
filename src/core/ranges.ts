@@ -1,0 +1,109 @@
+// Cordilheira do entorno (`Theme.relief.range`): as montanhas grandes ficam EM VOLTA do tabuleiro, não nas peças. Só aparência:
+// regras, pontuação e replay não leem nada daqui. Tudo é função pura da semente (onde fica cada maciço e de que tamanho) e do
+// CONJUNTO de peças assentadas (a que distância está a peça mais próxima), nunca da ordem das jogadas.
+//
+// Duas leis seguram o tamanho de cada maciço, pela distância `d` do centro dele ao centro da peça mais próxima:
+//   1. pé: a base (raio r × escala) nunca entra no anel das casas vazias da fronteira (`RANGE_FOOT`);
+//   2. vista: o cume (altura h × escala) nunca passa de `RANGE_SIGHT` × (d - RANGE_FOOT_SIGHT), a linha de quem olha de uma casa da
+//      fronteira para fora na inclinação mais baixa da curva do zoom (32°, tan = 0,62). Um cone que cumpre isso no cume cumpre em
+//      toda a encosta: nenhuma peça nem casa vazia fica escondida atrás de um maciço nas inclinações do jogo.
+// O tabuleiro cresce e a serra recua: o maciço perto da peça nova encolhe até sumir (o vale se abre).
+import { hexToWorld } from './hex';
+
+/** Passo da grade dos maciços, em unidades do mundo (o passo entre casas é ~1,73). */
+const RANGE_GRID = 4.6;
+/** Até que distância da peça mais próxima há maciços (além disso a névoa de alcance já levou tudo para o fundo). */
+export const RANGE_REACH = 21;
+/** Distância mínima do pé do maciço ao centro da peça mais próxima: o anel das casas vazias (centro a 1,73, canto a 2,73) fica livre. */
+const RANGE_FOOT = 3.0;
+/** Linha de vista: tangente da inclinação mais baixa da curva do zoom (0,56 rad), com folga, a partir da borda da casa vazia. */
+export const RANGE_SIGHT = 0.58;
+export const RANGE_FOOT_SIGHT = 2.75;
+/** Abaixo desta escala o maciço não aparece (um cume do tamanho de uma pedra na beira do tabuleiro não lê como serra). */
+const RANGE_MIN = 0.3;
+
+export interface RangeSpec {
+  /** Altura dos maiores cumes, em unidades do mundo (a peça tem raio 1; a serra da peça tem ~0,9). */
+  height: number;
+  /** Fração das casas da grade com maciço (0 a 1). */
+  density: number;
+  /** Largura da base em relação à altura (1 = encosta média de 45°; menor = mais íngreme). */
+  spread: number;
+}
+
+export interface RangeSite {
+  i: number;
+  j: number;
+  x: number;
+  z: number;
+  /** Raio da base e altura do cume, em tamanho cheio. */
+  r: number;
+  h: number;
+  ry: number;
+  /** Molde (0 a 2) e tom (0 a 1) do maciço. */
+  kind: number;
+  tone: number;
+}
+
+function hash(seed: number, i: number, j: number, k: number): number {
+  let n = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(seed | 0, 2246822519) + Math.imul(k, 3266489917)) | 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  n = Math.imul(n ^ (n >>> 16), 2246822519);
+  return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
+}
+
+/** O maciço da casa (i, j) da grade, ou null se ela fica vazia. Função só da semente e do tema. */
+function rangeSite(seed: number, i: number, j: number, spec: RangeSpec): RangeSite | null {
+  const s = seed ^ 0x51e77a;
+  if (hash(s, i, j, 0) >= spec.density) return null;
+  // Linhas alternadas deslocadas meia casa (grade triangular) e um sorteio de até 30% do passo: a serra não se alinha em fileiras.
+  const x = (i + (j & 1) * 0.5 + (hash(s, i, j, 1) - 0.5) * 0.6) * RANGE_GRID;
+  const z = (j + (hash(s, i, j, 2) - 0.5) * 0.6) * RANGE_GRID * 0.87;
+  // Tamanho: muitos médios e alguns gigantes (o quadrado do sorteio empurra para baixo).
+  const big = hash(s, i, j, 3);
+  const h = spec.height * (0.5 + 0.5 * big * big + 0.12 * hash(s, i, j, 4));
+  const r = h * spec.spread * (0.85 + 0.3 * hash(s, i, j, 5));
+  return { i, j, x, z, r, h, ry: hash(s, i, j, 6) * Math.PI * 2, kind: Math.floor(hash(s, i, j, 7) * 3) % 3, tone: hash(s, i, j, 8) };
+}
+
+/** Escala (0 a 1) do maciço cuja peça mais próxima está a `d` do centro dele: as duas leis acima, com a entrada suave. */
+function rangeScale(site: { r: number; h: number }, d: number): number {
+  const k = Math.min(1, (d - RANGE_FOOT) / site.r, (RANGE_SIGHT * (d - RANGE_FOOT_SIGHT)) / site.h);
+  return k < RANGE_MIN ? 0 : k;
+}
+
+/**
+ * Os maciços à vista para um conjunto de peças (casas axiais): cada um com a distância à peça mais próxima e a escala.
+ * Recalcula tudo do zero (algumas centenas de casas da grade × as peças): a resposta não depende da ordem das jogadas.
+ */
+export function rangeSites(seed: number, tiles: Iterable<{ q: number; r: number }>, spec: RangeSpec): { site: RangeSite; d: number; scale: number }[] {
+  const pts: number[] = [];
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const t of tiles) {
+    const { x, z } = hexToWorld(t.q, t.r);
+    pts.push(x, z);
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
+  const out: { site: RangeSite; d: number; scale: number }[] = [];
+  if (!pts.length) return out;
+  const gz = RANGE_GRID * 0.87, pad = RANGE_REACH + RANGE_GRID;
+  for (let j = Math.floor((z0 - pad) / gz); j <= Math.ceil((z1 + pad) / gz); j++) {
+    for (let i = Math.floor((x0 - pad) / RANGE_GRID) - 1; i <= Math.ceil((x1 + pad) / RANGE_GRID); i++) {
+      const site = rangeSite(seed, i, j, spec);
+      if (!site) continue;
+      let d2 = Infinity;
+      for (let k = 0; k < pts.length; k += 2) {
+        const dx = pts[k] - site.x, dz = pts[k + 1] - site.z, v = dx * dx + dz * dz;
+        if (v < d2) d2 = v;
+      }
+      const d = Math.sqrt(d2);
+      if (d > RANGE_REACH) continue;
+      const scale = rangeScale(site, d);
+      if (scale > 0) out.push({ site, d, scale });
+    }
+  }
+  return out;
+}

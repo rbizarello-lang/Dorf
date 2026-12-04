@@ -2938,10 +2938,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const eggMonument = !!opts.eggs?.some((e) => e.kit && e.size);
   if (rel && rel.amp > 0 && !terr && sectors.length && !(rel.style === 'falesia' && hasWater) && !opts.center && !opts.special && !opts.wonder && !opts.site && opts.eraMark === undefined && !eggMonument) {
     const roll = lr(), kindRoll = lr();
+    // Relevo pela altitude (`relief.crest`, só com platôs): a serra e o morro crescem com o nível da casa. O fator vai de
+    // 1 - 0,35·crest no fundo do vale a 1 + 0,35·crest no nível 2; quem tem serra continua com ela (a pilha não mente).
+    const crest = opts.levels && rel.crest ? 1 + 0.35 * rel.crest * (opts.levels.own - 1) : 1;
     if (roll < Math.min(0.9, rel.amp * 0.6)) {
       // Falésia: só mesas (sem outeiros), para não somar um pool de decoração a mais.
       const kind = rel.style === 'falesia' || (rel.style === 'serra' && kindRoll < 0.55) ? 'peak' : 'hill';
-      const s0 = randRange(lr, 0.85, 1.3);
+      const s0 = randRange(lr, 0.85, 1.3) * crest;
       const kx = randRange(lr, 0.88, 1.18), kz = randRange(lr, 0.88, 1.18);
       const ky = randRange(lr, 0.85, 1.3), kh = randRange(lr, 0.8, 1.5), ry = lr() * Math.PI * 2;
       // Se a peça não comporta o tamanho sorteado, tenta de novo menor (a pegada tem de caber nos setores livres).
@@ -2954,7 +2957,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const tall = kind === 'peak' ? rel.tall ?? 1 : 1;
         const sx = (s * kx * (dike ? 1.3 : 1)) / Math.sqrt(tall), sz = (s * kz * (dike ? 0.3 : 1)) / Math.sqrt(tall);
         // Altura total até ~0,85 (a câmera baixa não esconde mais que uma casa atrás).
-        const sy = kind === 'peak' ? Math.max(0.75, Math.min(1.05, s * ky * 0.95)) * tall : kh * (0.6 + 0.4 * f) * (dike ? 0.2 : 1);
+        const sy = (kind === 'peak' ? Math.max(0.75, Math.min(1.05, (s / crest) * ky * 0.95)) * tall : kh * (0.6 + 0.4 * f) * (dike ? 0.2 : 1)) * crest;
         const reach = kind === 'peak' ? PEAK_REACH * PEAK.r * Math.max(sx, sz) : HILL.r * 1.07 * Math.max(sx, sz);
         const maxD = Math.max(0.02, 0.8 - reach);
         for (let t = 0; t < 6 && !relief; t++) {
