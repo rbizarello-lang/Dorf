@@ -6,7 +6,7 @@ import type { Theme } from './types';
 // outono (`season: 2`): a mata é de bordos em vermelho, laranja e ouro com o pinheiro-branco escuro de contraste, a lavoura
 // está na colheita (medas de milho e abóboras), o casario é de tábuas brancas com celeiros vermelhos, a torre branca da
 // meeting house marca a vila e o rio passa sob a ponte coberta. Fecha o ciclo das estações: Oriente na primavera, Egito no
-// verão, Nova Inglaterra no outono e Inverno no inverno. Segredo causado: a cabana de açúcar de bordo dos Abenaki.
+// verão, Nova Inglaterra no outono e Inverno no inverno. Segredos causados: a cabana de açúcar de bordo dos Abenaki e o redil das merinos.
 
 export const novainglaterra: Theme = {
   id: 'novainglaterra',

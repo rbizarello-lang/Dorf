@@ -3,8 +3,8 @@ import type { KPart, Prims } from './inverno';
 import { block, lathe, sculpt, type SPart } from './escultura';
 
 // Kits da Nova Inglaterra no outono (Vermont e New Hampshire, 1820 a 1860): a ponte coberta de treliça, as medas de
-// milho e a abóbora do campo de colheita, o celeiro redondo de pedra dos Shakers (maravilha) e a cabana de açúcar de
-// bordo do segredo. As primitivas vêm do lib.ts por injeção (`Prims`), sem import em ciclo. Convenções do lib: a frente
+// milho e a abóbora do campo de colheita, o celeiro redondo de pedra dos Shakers (maravilha), o redil das merinos e a cabana de açúcar de
+// bordo dos segredos. As primitivas vêm do lib.ts por injeção (`Prims`), sem import em ciclo. Convenções do lib: a frente
 // fica em +x, o pé em y = 0; `tint = 1` deixa a cor da instância tingir a parte; `glow` acende à noite.
 
 type Col = THREE.ColorRepresentation;
