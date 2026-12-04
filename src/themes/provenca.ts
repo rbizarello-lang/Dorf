@@ -6,7 +6,7 @@ import type { Theme } from './types';
 // Grasse. A lavoura é o campo de lavanda em faixas (`tulipFields`, o mesmo campo contínuo das tulipas da Holanda), a mata é
 // olival com cipreste e pinheiro-manso, o casario é de pedra e reboco ocre com telha-canal baixa e persianas pintadas, e a
 // garrigue (o prado) tem as bories de pedra seca dos pastores. O entorno é a chapada de capim seco com manchas de ocre
-// (Roussillon), as serras são de calcário claro (os Alpilles), e o ar tem cigarras. Segredo causado: a abadia de Sénanque.
+// (Roussillon), as serras são de calcário claro (os Alpilles), e o ar tem cigarras. Segredos causados: a abadia de Sénanque e o lavadouro da aldeia.
 
 export const provenca: Theme = {
   id: 'provenca',
@@ -68,7 +68,11 @@ export const provenca: Theme = {
     // Cabanon: a casinha de pedra da vinha e do olival.
     { weight: 0.22, body: 'cottage', roof: 'canal', walls: ['#d6c4a0', '#cbb68e', '#bfa27a'], roofs: ['#b06a44', '#a85a36'], trim: '#8a7fae', trimStyle: 'caiado', minor: true },
   ],
-  landmark: 'tower',
+  // Marco: a igreja românica de pedra com o campanário de parede de dois sinos (Saint-Gabriel, Gordes), em escala e esculpida.
+  landmark: 'romanica',
+  // Em parte das vilas, o pombal de torre do campo, com a faixa de azulejo verde contra os ratos.
+  landmarks: [{ kind: 'pigeonnier', weight: 0.35, colors: ['#dccfb2', '#b5643c', '#4f7d66'] }],
+  landmarkScale: 1.5,
   landmarkChance: 0.12,
   landmarkColors: ['#dccfb2', '#b5643c', '#7a6a52'],
   window: '#ffd59b',
@@ -76,7 +80,7 @@ export const provenca: Theme = {
   mill: 'tower',
   gate: { style: 'portail', colors: ['#e0d5bc', '#2c2a28'] },
   bridge: { style: 'stone', colors: ['#c8bc9e', '#dcd2bc'] },
-  barn: { style: 'schuur', colors: ['#d8c7a6', '#b5643c', '#7a6a52'] },
+  barn: { style: 'bergerie', colors: ['#d8c7a6', '#b5643c', '#8a7a62'] },
   // Campo em faixas: a lavanda de Grasse em fileiras que atravessam as peças, em tons quase iguais (a faixa de cor é sutil).
   tulipFields: true,
   // Lavoura mista (D4 do estudo da vegetação): a lavanda em faixas é a assinatura e a cultura mais comum, mas divide o campo com a
@@ -107,6 +111,8 @@ export const provenca: Theme = {
       { kit: 'anforas', where: 'quintal', tier: 1, weight: 0.6, colors: ['#c47448', '#b06a44'] },
       { kit: 'canteiro', where: 'quintal', tier: 1, weight: 0.5, colors: ['#6e7f55', '#8a9670'] },
       { kit: 'barris', where: 'quintal', tier: 2, weight: 0.4, colors: ['#8a6a4a', '#6f5a40'] },
+      // A lavanda colhida secando de cabeça para baixo, à porta e na beira do campo.
+      { kit: 'lavanda', where: 'quintal', tier: 1, weight: 0.6, colors: ['#8a78c0', '#7b6bb5'] },
       { kit: 'bebedouro', where: 'praca', tier: 1, weight: 1, colors: ['#d6ccb4', '#c8bc9e'] },
       { kit: 'vasos', where: 'praca', tier: 2, weight: 0.8, colors: ['#c47448', '#8a7fae'] },
       { kit: 'marco', where: 'rua', tier: 1, weight: 1, colors: ['#d6ccb4', '#c8bc9e'] },
@@ -114,6 +120,7 @@ export const provenca: Theme = {
       // Colheita da lavanda: os feixes atados e os sacos para a destilaria.
       { kit: 'feixes', where: 'lavoura', tier: 1, weight: 1, colors: ['#8574bd', '#7b6bb5'] },
       { kit: 'cestos', where: 'lavoura', tier: 1, weight: 0.8, colors: ['#8a7cc2', '#c8a86a'] },
+      { kit: 'lavanda', where: 'lavoura', tier: 2, weight: 0.6, colors: ['#8a78c0', '#7b6bb5'] },
       { kit: 'sacos', where: 'lavoura', tier: 2, weight: 0.6, colors: ['#d8ccb0', '#c8bc9c'] },
       { kit: 'feno', where: 'prado', tier: 1, weight: 0.8, colors: ['#d0b870', '#c0a860'] },
       { kit: 'bebedouro', where: 'prado', tier: 1, weight: 0.7, colors: ['#d6ccb4', '#c8bc9e'] },
@@ -168,9 +175,11 @@ export const provenca: Theme = {
   blessingNames: { cartographers: 'Felibres', builders: 'Mestres pedreiros', pilgrims: 'Romeiros de Saintes-Maries' },
   folk: { skin: '#dcb896', hat: 'straw', hatColor: '#d8c088' },
   music: { scale: [0, 2, 4, 5, 7, 9, 10], timbre: 'reed' },
-  wonder: { name: 'Palácio dos Papas', core: 'castle', colors: ['#dccfb2', '#8a7a62', '#b5643c'] },
+  wonder: { name: 'Palácio dos Papas', core: 'papas', colors: ['#dccfb2', '#8a7a62', '#b5643c'] },
   eras: ['Mas', 'Aldeia', 'Burgo do mercado', 'Cidade das fontes'],
-  center: 'spire',
+  // Centro da vila: a praça dos plátanos, da fonte entre cabanons à prefeitura com a torre do relógio (kits/provenca.ts).
+  center: 'praca',
+  centerScale: 2,
   eggs: [
     {
       // Segredo causado: quem junta um campo grande de lavanda que encosta no olival ganha a abadia cisterciense no meio da
@@ -183,6 +192,18 @@ export const provenca: Theme = {
       when: [{ kind: 'grupo', terrain: T.Field, min: 6 }, { kind: 'bordas', terrain: T.Forest, min: 1 }],
       once: true,
       effect: [{ kind: 'kit', kit: 'abadia', scale: 2.6, size: 0.13, where: 'campo' }, { kind: 'som', sound: 'coro' }],
+    },
+    {
+      // Segredo causado: um rio comprido que chega à aldeia ganha o lavadouro de pedra na margem, com a roupa estendida e os
+      // patos na água. O rio só encosta nele mesmo, então quem o leva até a vila o faz de propósito.
+      id: 'lavadouro',
+      name: 'O lavadouro da aldeia',
+      note: 'O rio chegou à aldeia: os moradores cobrem um tanque de pedra na margem, e a roupa já está no varal.',
+      lore: 'Quase toda aldeia da Provença tem o seu lavoir, um tanque de pedra coberto, cheio por uma bica e com a borda inclinada onde se esfregava e batia a roupa. A maior parte foi construída no século XIX, depois das epidemias de cólera, quando a lei francesa de 1851 passou a pagar parte da obra dos lavadouros públicos. As lavadeiras iam de joelhos, num caixote forrado de palha, e o lavadouro era o lugar das notícias da aldeia.',
+      hint: 'Leve um rio comprido até a aldeia.',
+      when: [{ kind: 'grupo', terrain: T.Water, min: 4 }, { kind: 'bordas', terrain: T.Village, min: 1 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'lavoir', scale: 2.6, size: 0.1, where: 'margem' }, { kind: 'bichos', animal: 'duck', n: 2, colors: ['#f2eee4', '#7a6a52'] }, { kind: 'som', sound: 'sinos' }],
     },
     {
       id: 'noite-de-sao-joao',

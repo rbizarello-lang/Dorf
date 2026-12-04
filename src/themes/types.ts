@@ -169,6 +169,7 @@ type WonderCore =
   | 'rings' // terraços circulares em degraus
   | 'stave' // grande stavkirke: nave, três torres escalonadas, galeria e cabeças de dragão
   | 'roundbarn' // celeiro redondo de pedra dos Shakers: tambor, telhado cônico, lanternim e rampa
+  | 'papas' // Palácio dos Papas de Avignon: fachada de arcos ogivais, portal entre torrinhas, torres de ameias e a catedral com a Virgem dourada
   | 'matosinhos' // santuário do Bom Jesus de Matosinhos (Congonhas): igreja de duas torres no alto do adro murado, a escadaria com os doze profetas e as capelas dos Passos na ladeira
   | 'uchisar'; // mosteiro-fortaleza escavado num pico de tufo: fileiras de celas, igreja na base, escada e cruz
 
@@ -192,6 +193,9 @@ export type CenterCrown =
   | 'camara' // a sequência das Minas: rancho de tropeiros, capela do arraial com o pouso, Casa de Câmara com o pelourinho e a Casa de Câmara e Cadeia de torre do relógio, escadaria e chafariz
   | 'templo' // a sequência do Nilo: santuário de junco com os mastros, capela de tijolo no pátio murado, templo de pórtico de colunas e o templo de pilone com obeliscos
   | 'alpe' // a sequência dos Alpes: cabanas de tronco em volta do bebedouro, capela de tabuinhas, casa comunal de arcada e esgrafito e o grande hotel de mansarda
+  | 'tufo' // a sequência da Capadócia: as chaminés de fada com as celas de eremitas, a casa de cantaria encostada na rocha com o forno e a parreira, o pombal pintado com o sobrado de arcos e a fonte, e a igreja escavada com o casarão de balcão fechado
+  | 'green' // a sequência da Nova Inglaterra: a cabana de troncos com o poço de vara, o armazém de tábua vermelha, a casa da câmara de colunas no gramado cercado e a cidade do moinho, com o coreto e a fiação de tijolo
+  | 'praca' // a sequência da Provença: a fonte entre cabanons sob os plátanos, o mercado coberto, a prefeitura de aldeia com o campanário de ferro e a prefeitura grande com a torre do relógio, a fonte de quatro bicas e o café
   | 'waag'; // a sequência das cidades de canal: casas de tábua em volta do poço, casa da balança, prefeitura de empena e a Waag de torreões
 
 export type Landmark =
@@ -218,6 +222,12 @@ export type Landmark =
   | 'pylon' // templo egípcio: pilone trapezoidal com dois obeliscos
   | 'pilone' // templo de pilone em escala, esculpido: duas torres em talude com cornija de gola, mastros com flâmulas, o portal com o disco alado, o par de obeliscos e o pátio murado atrás
   | 'capela' // capela de túmulo de Deir el-Medina, esculpida: pátio murado com portal e a capela caiada com a pirâmide de tijolo por cima
+  | 'romanica' // igreja românica da Provença em escala, esculpida: nave baixa de pedra com abside, telha-canal e o campanário de parede de dois sinos, com dois ciprestes
+  | 'meetinghouse' // casa de reunião congregacional da Nova Inglaterra em escala, esculpida: nave de tábuas brancas e torre de andares (campanário, lanterna, agulha)
+  | 'pigeonnier' // pombal de torre da Provença em escala, esculpido: torre quadrada de pedra com telhado de uma água, a parede da frente com os buracos e o peitoril, a faixa de azulejo contra os ratos e um cipreste
+  | 'schoolhouse' // escola de uma sala da Nova Inglaterra em escala, esculpida: tábuas vermelhas, empena para a frente, duas portas, campanário branco com o sino
+  | 'kilise' // igreja escavada numa chaminé de fada da Capadócia em escala, esculpida: fachada talhada com arcos, colunas e afresco, celas dos monges e duas chaminés menores
+  | 'bizantina' // igreja bizantina de cruz inscrita em escala, esculpida: cantaria de tufo em faixas, braços da cruz, tambor com cúpula, absides e nártex
   | 'kancha' // templo inca de pedra, paredes inclinadas e nichos trapezoidais
   | 'none';
 
@@ -304,7 +314,11 @@ export type PropKit =
   | 'cerca' // cercado de quintal em L
   | 'bandeirolas' // dois mastros e um fio de bandeirolas (praça em festa)
   | 'divisa' // lance reto de cerca de divisa entre dois terrenos (`ThemeDetails.fence`)
-  | 'muro'; // lance de muro de pedra seca, a divisa de `ThemeDetails.fenceKit: 'muro'`
+  | 'muro' // lance de muro de pedra seca, a divisa de `ThemeDetails.fenceKit: 'muro'`
+  | 'tapetes' // kilims pendurados numa vara e um enrolado no chão (Capadócia)
+  | 'damascos' // cavalete com bandejas de frutas secando ao sol (Capadócia)
+  | 'lavanda' // secador com ramos de lavanda de cabeça para baixo e o cesto (Provença)
+  | 'sidra'; // barris de sidra e o engradado de maçãs (Nova Inglaterra)
 
 /** Lugar da peça onde um detalhe parado pode ficar (`DetailSpec.where`). */
 export type DetailWhere =
@@ -634,8 +648,12 @@ export interface Theme {
    * `lavender` (Provença, fileiras de lavanda) vira o campo inteiro (`bandCrop` em `lib.ts`). Sem uma delas, nada.
    */
   tulipFields?: boolean;
-  /** Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. */
-  barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur' | 'stolp' | 'fenil'; colors: [string, string, string] };
+  /**
+   * Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. `bergerie` é o aprisco de pedra do mas provençal,
+   * `gambrel` o celeiro vermelho de telhado de duas inclinações da Nova Inglaterra e `ahir` o depósito escavado num morrote de
+   * tufo da Capadócia (paleta [tufo, madeira, pedra escura]).
+   */
+  barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur' | 'stolp' | 'fenil' | 'bergerie' | 'gambrel' | 'ahir'; colors: [string, string, string] };
   /**
    * Sítios de lavoura (opcional, só paisagem): a peça com 2 ou mais bordas de plantação ganha, com chance `chance`, uma construção de
    * fazenda dentro da plantação, escolhida pelo que a peça toca: caixa-d'água com rio, curral com bichos com prado, carroça com estrada,

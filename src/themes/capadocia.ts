@@ -71,7 +71,11 @@ export const capadocia: Theme = {
     { weight: 0.32, body: 'terrace', roof: 'flat', walls: ['#e2b896', '#e8c4a4', '#d8aa88'], roofs: ['#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
     { weight: 0.18, body: 'cube', roof: 'dome', walls: ['#e6bc98', '#e2b896'], roofs: ['#d2ae8c', '#c8a080'], trim: '#5e4c42', trimStyle: 'faixa', minor: true },
   ],
-  landmark: 'tower',
+  // Marco: a igreja bizantina de cruz inscrita, de cantaria de tufo com tambor e cúpula (Karagedik, Çanlı Kilise), em escala e esculpida.
+  landmark: 'bizantina',
+  // Em parte das vilas, a igreja que se cavava em vez de se construir, na chaminé de fada.
+  landmarks: [{ kind: 'kilise', weight: 0.4, colors: ['#e2c4a2', '#8a5a44', '#2f4c8c'] }],
+  landmarkScale: 1.5,
   landmarkChance: 0.1,
   landmarkColors: ['#e2c4a2', '#8a5a44', '#2f4c8c'],
   window: '#ffd59b',
@@ -85,7 +89,7 @@ export const capadocia: Theme = {
     { style: 'gobelet', weight: 0.6, colors: ['#6e8a3c', '#7a9444', '#647e38'], soil: '#a8805e' },
     { style: 'wheat', weight: 0.4, colors: ['#d3b063', '#c8a050'], soil: '#c4a880' },
   ],
-  barn: { style: 'schuur', colors: ['#e2c4a2', '#8a5a44', '#5e4c42'] },
+  barn: { style: 'ahir', colors: ['#e2c4a2', '#7a5438', '#5e4c42'] },
   grass: ['#b8a474', '#aa9868', '#a8a06a'],
   bush: ['#7f9150', '#8a9a5a'],
   flowers: ['#c8362a', '#e8d8c8', '#9a6ab0'],
@@ -109,6 +113,9 @@ export const capadocia: Theme = {
       { kit: 'cestos', where: 'quintal', tier: 1, weight: 0.7, colors: ['#7a3a4a', '#c8a050'] },
       { kit: 'tina', where: 'quintal', tier: 1, weight: 0.4, colors: ['#e8dcc8', '#8a5a44'] },
       { kit: 'sacos', where: 'quintal', tier: 2, weight: 0.5, colors: ['#d8ccb0', '#c8bc9c'] },
+      // Os kilims arejando na vara e os damascos secando ao sol, na cor da fruta (ou a uva roxa das vinhas).
+      { kit: 'tapetes', where: 'quintal', tier: 1, weight: 0.6, colors: ['#a83a2f', '#2f4c8c', '#c8803a'] },
+      { kit: 'damascos', where: 'quintal', weight: 0.6, colors: ['#e8902a', '#d87a20', '#6a3a5a'] },
       // Pracinha.
       { kit: 'bebedouro', where: 'praca', tier: 2, weight: 1, colors: ['#d2b896', '#c8a888'] },
       { kit: 'vasos', where: 'praca', tier: 2, weight: 0.8, colors: ['#b8643a', '#c87a4a'] },
@@ -118,6 +125,7 @@ export const capadocia: Theme = {
       // Lavoura.
       { kit: 'cestos', where: 'lavoura', tier: 1, weight: 1, colors: ['#7a3a4a', '#8e4a3a'] },
       { kit: 'feixes', where: 'lavoura', tier: 1, weight: 0.6, colors: ['#d0b870', '#c0a860'] },
+      { kit: 'damascos', where: 'lavoura', tier: 2, weight: 0.6, colors: ['#e8902a', '#6a3a5a'] },
       { kit: 'sacos', where: 'lavoura', tier: 2, weight: 0.5, colors: ['#d8ccb0', '#c8bc9c'] },
       // Planalto.
       { kit: 'bebedouro', where: 'prado', tier: 1, weight: 0.8, colors: ['#d2b896', '#c8a888'] },
@@ -177,7 +185,9 @@ export const capadocia: Theme = {
   // Maravilha: o mosteiro-fortaleza escavado num pico de tufo, como o de Uçhisar.
   wonder: { name: 'Mosteiro de Uçhisar', core: 'uchisar', colors: ['#e2c4a2', '#8a5a44', '#2f4c8c'] },
   eras: ['Celas de eremitas', 'Aldeia de tufo', 'Vila dos pombais', 'Cidade das igrejas'],
-  center: 'dome',
+  // Centro da vila: das celas escavadas nas chaminés de fada à cidade das igrejas, o dobro das casas.
+  center: 'tufo',
+  centerScale: 2,
   // A pedra é a mesma desde as celas de eremita: a vila cresce, não troca de material.
   eraHouses: false,
   eggs: [
@@ -192,6 +202,18 @@ export const capadocia: Theme = {
       when: [{ kind: 'grupo', terrain: T.Field, min: 6 }, { kind: 'bordas', terrain: T.Grass, min: 2 }],
       once: true,
       effect: [{ kind: 'kit', kit: 'pombal', scale: 2.6, size: 0.09, where: 'prado' }, { kind: 'evento', event: 'revoada' }, { kind: 'som', sound: 'brilho' }],
+    },
+    {
+      // Segredo causado: uma vila grande que chega ao planalto aberto abre a entrada da cidade subterrânea, com a mó de pedra
+      // que fecha a passagem rolada para o lado, os respiros em volta e os burros que levam as talhas para baixo.
+      id: 'cidade-subterranea',
+      name: 'A cidade subterrânea',
+      note: 'A vila cresceu até o planalto: os moradores abrem na rocha a entrada da cidade de baixo, com a mó de pedra pronta para fechar a passagem.',
+      lore: 'Debaixo das vilas da Capadócia há cidades inteiras escavadas no tufo, como Derinkuyu e Kaymaklı, com muitos andares, poços de ventilação, estábulos, adegas, capelas e lugar para a aldeia inteira e os seus animais. Serviam de refúgio nas guerras e nas incursões: cada andar se fechava por dentro com uma mó de pedra enorme, rolada num nicho ao lado da passagem. Derinkuyu foi redescoberta no século XX, quando um morador derrubou a parede de casa e deu com um túnel.',
+      hint: 'Faça uma vila grande chegar até o planalto aberto.',
+      when: [{ kind: 'grupo', terrain: T.Village, min: 8 }, { kind: 'bordas', terrain: T.Grass, min: 2 }],
+      once: true,
+      effect: [{ kind: 'kit', kit: 'cidade-subterranea', scale: 2.2, size: 0.14, where: 'prado' }, { kind: 'bichos', animal: 'donkey', n: 2, colors: ['#8a7a6a', '#6a5a4a'] }, { kind: 'som', sound: 'sinos' }],
     },
     {
       id: 'sao-basilio',

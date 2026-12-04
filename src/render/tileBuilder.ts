@@ -134,7 +134,9 @@ const EGG_STEP = 0.045;
 const EGG_PLANT = /^(crop:|grass|flower|bush|reed)/;
 /** Monumento (`size` no efeito 'kit'): o que é construção e ele não pode cobrir; o que é solto e sai do chão dele; e o quanto ele encolhe, no máximo, para caber. */
 const EGG_SOLID = /^(wall:|well|landmark|station|special:|mill|silo|gate:|bridge|pier|site:|peak|hill|shaduf|apiary|egg:|icecamp|moored|mine|ore)/;
-const EGG_LOOSE = /^(rock|stump|berry|logs|ground:|animal|fauna:|lily|fence)/;
+// A mureta do quintal da casa (rodada 2 do visual) é solta: sem isso ela atravessava o lavadouro no quintal da casa da
+// margem. Ela é comprida (esticada em x), então sai pela ponta mais perto, não pelo centro; o disco de grama do quintal fica.
+const EGG_LOOSE = /^(rock|stump|berry|logs|ground:|animal|fauna:|lily|fence|mureta)/;
 const EGG_FIT_MIN = 0.55;
 /** Raio de chão que uma casa tira do monumento de segredo (meia diagonal da casa mais larga, com folga). */
 const EGG_HOUSE = 0.2;
@@ -1599,7 +1601,7 @@ const WIDE_LANDMARKS: ReadonlySet<string> = new Set(['pyramid', 'pylon', 'kancha
 /** Cubo das pás dos marcos que as têm, no espaço do kit: [altura, avanço à frente]. O de galeria vem de `STELLING_HUB` (kits/cidade.ts). */
 const SAIL_HUB: Partial<Record<Landmark, [number, number]>> = { windmill: [0.255, 0.078], stellingmolen: [STELLING_HUB.y, STELLING_HUB.z] };
 /** Raio de chão que o marco pede em volta do centro, na escala 1 (o giro das pás do moinho de galeria, a nave da igreja). */
-const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.165, kerk: 0.15, bulbo: 0.15, campanile: 0.15, pilone: 0.19, capela: 0.14, matriz: 0.27, ermida: 0.235, gojunoto: 0.11, jinja: 0.22 };
+const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.165, kerk: 0.15, bulbo: 0.15, campanile: 0.15, pilone: 0.19, capela: 0.14, romanica: 0.155, meetinghouse: 0.185, bizantina: 0.145, pigeonnier: 0.115, schoolhouse: 0.14, kilise: 0.175, matriz: 0.27, ermida: 0.235, gojunoto: 0.11, jinja: 0.22 };
 
 /** Ângulo de rotação em y que leva o eixo x local para a direção (dx, dz). */
 const yawTo = (dx: number, dz: number) => Math.atan2(-dz, dx);
@@ -4114,7 +4116,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // plantas miúdas que atravessariam o kit também. O monumento limpa todo o chão que ocupa, pedras e bichos inclusive.
       for (let i = decos.length - 1; i >= 0; i--) {
         const d = decos[i], near = Math.hypot(d.x - at[0], d.z - at[1]);
-        if ((d.key.startsWith('tree:') && near < Math.max(EGG_GLADE, foot + 0.05)) || (EGG_PLANT.test(d.key) && near < Math.max(EGG_FOOT, foot + 0.015)) || (big && EGG_LOOSE.test(d.key) && near < foot)) decos.splice(i, 1);
+        if ((d.key.startsWith('tree:') && near < Math.max(EGG_GLADE, foot + 0.05)) || (EGG_PLANT.test(d.key) && near < Math.max(EGG_FOOT, foot + 0.015)) || (big && EGG_LOOSE.test(d.key) && near - (d.key === 'mureta' ? (d.sx * MURETA_LEN) / 2 : 0) < foot)) decos.splice(i, 1);
       }
       // Rastro (efeito 'rastro', as pegadas): chega pela frente do kit numa curva suave, vindo de longe dele. Entre 12
       // lados (o primeiro é o miolo da peça, o mais comprido) vale o que deixa mais passos no chão: o passo que cairia na
