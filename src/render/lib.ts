@@ -20,6 +20,7 @@ import * as ach from './kits/achados';
 import * as cid from './kits/cidade';
 import { alpeCenterParts, bulboGeometry, campanileGeometry, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
 import { capelaGeometry, piloneGeometry, temploCenterParts } from './kits/nilo';
+import { camaraCenterParts, ermidaGeometry, matosinhosParts, matrizGeometry } from './kits/minas';
 import { sculpt } from './kits/escultura';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
@@ -409,11 +410,34 @@ function caiadoTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number
   return parts;
 }
 
+/**
+ * Casario mineiro (`trimStyle: 'rotula'`): a parede caiada com os cunhais e a cimalha de madeira pintada e, no sobrado, a cinta
+ * entre os andares e o balcão de madeira de peitoril fechado em treliça (rótula e muxarabi), que só ao longo do século XIX deu
+ * lugar ao ferro do `caiado`.
+ */
+function rotulaTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number): Part[] {
+  const t = 0.007;
+  const parts: Part[] = [];
+  for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) parts.push({ geo: box(t, h, t, x, 0, z), color: trim });
+  parts.push({ geo: box(w + 0.005, 0.004, d + 0.005, 0, h - 0.012), color: trim });
+  if (style !== 'sobrado') return parts;
+  parts.push({ geo: box(w + 0.004, 0.003, d + 0.004, 0, 0.07), color: trim });
+  // Balcão: o piso de tábua, o peitoril fechado na cor da esquadria e a treliça de ripas um tom abaixo, com o corrimão.
+  const z0 = d / 2, hw = 0.04, dark = new THREE.Color(trim).multiplyScalar(0.7), wood = '#5a3b2a';
+  parts.push({ geo: box(hw * 2 + 0.004, 0.004, 0.024, 0, 0.074, z0 + 0.011), color: wood });
+  parts.push({ geo: box(hw * 2, 0.016, 0.003, 0, 0.078, z0 + 0.021), color: trim });
+  for (const x of [-hw, hw]) parts.push({ geo: box(0.003, 0.016, 0.022, x, 0.078, z0 + 0.011), color: trim });
+  for (let i = 0; i < 5; i++) parts.push({ geo: box(0.0018, 0.014, 0.0012, -hw + ((i + 0.5) * hw * 2) / 5, 0.079, z0 + 0.0228), color: dark });
+  parts.push({ geo: box(hw * 2 + 0.004, 0.003, 0.004, 0, 0.094, z0 + 0.021), color: dark });
+  return parts;
+}
+
 /** O acabamento da casa pelo estilo do tema (`HouseKind.trimStyle`): cada estilo é a madeira, a cal ou a pintura do lugar. */
 function trimParts(k: HouseKind, win: Col, w: number, h: number, d: number): Part[] {
   const trim = k.trim!;
   switch (k.trimStyle) {
     case 'caiado': return caiadoTrim(k.body, trim, w, h, d);
+    case 'rotula': return rotulaTrim(k.body, trim, w, h, d);
     case 'faixa': return faixaTrim(k.body, trim, w, h, d);
     case 'batente': return batenteTrim(k.body, trim, w, h, d);
     case 'tabuado': return tabuadoTrim(k.body, trim, w, h, d);
@@ -671,7 +695,7 @@ function wallGeometry(k: HouseKind, win: Col) {
   const body = k.body === 'round' ? cyl(w / 2, w / 2, h, 12) : box(w, h, d);
   // Duas faixas de valor: base de pedra 35% mais escura (30% da altura) e reboco em cima.
   // A cal riscada e a pedra aparente descem até o chão quase na mesma cor: o soco delas é só um tom abaixo.
-  const sock = k.trimStyle === 'esgrafito' ? 0.87 : k.trimStyle === 'pedra' ? 0.8 : k.trimStyle === 'batente' ? 0.74 : 0.65;
+  const sock = k.trimStyle === 'esgrafito' ? 0.87 : k.trimStyle === 'pedra' ? 0.8 : k.trimStyle === 'batente' ? 0.74 : k.trimStyle === 'rotula' ? 0.88 : 0.65;
   const base = (hh: number) => ({ ys: [hh * 0.3], f: [sock, 1] });
   // Casa de dois materiais (`HouseKind.base`): a alvenaria de baixo tem cor própria e só a madeira de cima leva a cor sorteada.
   const hb = k.base && k.body !== 'round' ? baseTop(k.body, h) : 0;
@@ -782,7 +806,8 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
     }
     case 'dome': {
       const r = Math.max(w, d) / 2 + 0.004;
-      parts.push({ geo: new THREE.SphereGeometry(r, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, h, 0), color: '#fff', tint: 1, glow: 0.35 });
+      // Sem `glow`: a cúpula não é janela, e com ele a vila ficava salpicada de bolas acesas à noite.
+      parts.push({ geo: new THREE.SphereGeometry(r, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, h, 0), color: '#fff', tint: 1 });
       top = h + r;
       break;
     }
@@ -819,6 +844,17 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
       parts.push({ geo: a, color: '#fff', tint: 1, bands: roofBands(h, h + 0.05) }, { geo: b, color: '#fff', tint: 1, bands: roofBands(h + 0.03, h + 0.09) });
       parts.push({ geo: box(w * 0.5, 0.02, d * 0.5, 0, h + 0.02), color: '#fff', tint: 1 });
       top = h + 0.09;
+      break;
+    }
+    case 'sape': {
+      // Sapé: duas águas grossas de capim com a cumeeira ao comprido e o beiral para a rua (a casa de pau a pique). A cor é a
+      // do capim seco; a da instância só a varia de leve.
+      const rh = 0.075, ov = 0.026;
+      const g = new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
+      g.scale(w + ov, rh / 1.5, (d + ov * 1.6) / 1.732).translate(0, h + rh / 3, 0);
+      parts.push({ geo: g, color: '#c2a868', tint: 0.2, bands: roofBands(h, h + rh) });
+      parts.push({ geo: ridge(w + ov + 0.006, h + rh + 0.003), color: '#9c8650' });
+      top = h + rh;
       break;
     }
     case 'thatch': {
@@ -1408,7 +1444,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
 // ---------------------------------------------------------------- marcos
 
 /** Marcos cujo kit é esculpido (normais suaves) e tem versão leve de longe: `Lib.applyTheme` os manda para `softKeys` e `farGeos`. */
-const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo', 'campanile', 'pilone', 'capela']);
+const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo', 'campanile', 'pilone', 'capela', 'matriz', 'ermida']);
 /** Marcos com pás (`sails`): o moinho baixo do pôlder e o de galeria da cidade. */
 const SAIL_MARKS: ReadonlySet<Landmark> = new Set(['windmill', 'stellingmolen']);
 
@@ -1492,6 +1528,10 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
       return piloneGeometry(PRIMS, [wall, roof, det], String(win), '#7a5a36', far);
     case 'capela':
       return capelaGeometry(PRIMS, [wall, roof, det], '#a8432e', far);
+    case 'matriz':
+      return matrizGeometry(PRIMS, [wall, roof, det], String(win), '#2f6f4a', far);
+    case 'ermida':
+      return ermidaGeometry(PRIMS, [wall, roof, det], String(win), far);
     case 'temple':
       return kit([
         { geo: box(0.32, 0.03, 0.24), color: roof },
@@ -2568,6 +2608,9 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
     case 'landwasser':
       P.push(...landwasserParts(PRIMS, w.colors, win, stone));
       break;
+    case 'matosinhos':
+      P.push(...matosinhosParts(PRIMS, w.colors, win));
+      break;
     case 'roundbarn':
       P.push(...ni.roundBarnParts(PRIMS, w.colors, win));
       break;
@@ -2703,6 +2746,12 @@ function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
     // Nilo: do santuário de junco ao templo de pilone (kits/nilo.ts), com os mastros da casa.
     const [sandstone, gold, blue] = theme.landmarkColors;
     const c = temploCenterParts(PRIMS, era, { cal: hw, mud: hr, stone: sandstone, gold, blue, red: '#b5533a', reed: '#b89a5c', green: '#5f8f5a', wood: '#7a5a36', win });
+    return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
+  }
+  if (theme.center === 'camara') {
+    // Minas: do rancho de tropeiros à Casa de Câmara e Cadeia (kits/minas.ts), com as bandeiras da casa.
+    const [cal, telha, pedra] = theme.landmarkColors;
+    const c = camaraCenterParts(PRIMS, era, { cal, telha, pedra, madeira: theme.houses[0].trim ?? '#2f6fa8', ouro: GOLD, sape: '#c2a868', barro: '#c9a47c', pau: wood, win });
     return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
   }
   if (theme.center === 'alpe') {
@@ -3246,7 +3295,7 @@ export class Lib {
       this.softKeys.add(key);
       this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
     }
-    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
+    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'camara') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
     if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
