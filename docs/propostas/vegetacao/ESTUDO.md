@@ -1,6 +1,6 @@
-# Vegetação dos temas: estudo e primeira onda
+# Vegetação dos temas: estudo e as quatro ondas
 
-Dezembro de 2026. Pedido do Roger: com a mesma ideia do estudo de arquitetura (`docs/propostas/arquitetura/ESTUDO.md`), aprofundar a vegetação de cada tema, de modo a distinguir um do outro. Este documento compara o que o jogo desenha com a flora real de cada lugar e época, mostra onde os temas se confundem e propõe os ajustes em ondas. A primeira onda já está no código deste PR, atrás da chave `?vegetacao=base` (que volta à mata de antes), para comparar no mesmo build.
+Dezembro de 2026. Pedido do Roger: com a mesma ideia do estudo de arquitetura (`docs/propostas/arquitetura/ESTUDO.md`), aprofundar a vegetação de cada tema, de modo a distinguir um do outro. Este documento compara o que o jogo desenha com a flora real de cada lugar e época, mostra onde os temas se confundem e propõe os ajustes em ondas. As quatro ondas estão no código (o Roger mandou seguir com as ondas 2, 3 e 4 em 04/12/2026, valendo a recomendação em cada decisão), atrás da chave `?vegetacao=base` (que volta à mata de antes), para comparar no mesmo build. No mesmo dia ele pediu árvores "menos geométricas, mais detalhadas, ao estilo de uma miniatura": estão em "Árvores de miniatura", atrás de `?arvores=base`.
 
 ## Resumo
 
@@ -18,11 +18,11 @@ A vegetação do jogo tem o mesmo defeito que a arquitetura tinha: os **detalhes
 O que proponho, em quatro ondas (detalhe em "Plano em ondas"):
 
 - **Onda 1, a árvore de cada tema (feita neste PR):** onze formas novas de árvore para os seis temas que ficam, com a versão leve de longe; árvores de beira d'água que só aparecem perto da água; flores e arbusto dos Alpes. O par mais parecido caiu de 67% para 32%, e todo tema passou a ter pelo menos 20% da mata em formas só dele.
-- **Onda 2, os temas novos e as florações:** as árvores da Provença, da Nova Inglaterra e da Capadócia (quando o PR #176 entrar), o ipê que floresce sem folhas, a sorveira de bagas do Inverno, o pinheiro-vermelho do Oriente.
-- **Onda 3, o chão e as estações:** arbusto, flor e capim com forma por tema; estações próprias de cada lugar (o Brasil ganha seca no lugar da neve).
-- **Onda 4, a arrumação:** pomar em grade, sebe e quebra-vento, faixas por altitude, densidade por bioma, a árvore de praça e a árvore-monumento esculpida.
+- **Onda 2, os temas novos e as florações (feita):** as árvores da Provença, da Nova Inglaterra e da Capadócia, o ipê que floresce sem folhas, a sorveira de bagas do Inverno, o pinheiro-vermelho do Oriente.
+- **Onda 3, o chão e as estações (feita):** arbusto, flor e capim com forma por tema; estações próprias de cada lugar (o Brasil ganha seca no lugar da neve).
+- **Onda 4, a arrumação (feita em parte):** fileira por espécie ao longo do rio e da estrada, mata de galeria e densidade por bioma, árvore de praça e árvore que prefere a vizinhança da lavoura, da via ou da vila. Ficaram de fora o pomar em grade, as faixas de altitude (dependem do relevo dos Alpes, PR #179) e a árvore-monumento esculpida.
 
-Há cinco decisões que são do Roger, no fim ("Decisões para o Roger").
+Havia cinco decisões do Roger, no fim ("Decisões para o Roger"): em 04/12/2026 ele mandou seguir sem esperar aprovação, e em todas vale a opção recomendada.
 
 ## Como o estudo foi feito
 
@@ -391,10 +391,10 @@ Mata: álamo colunar 50%, copa redonda 30%, salgueiro-chorão 20%. Vinha em espa
 
 | Onda | O que entra | Arquivos | Custo esperado | Estado |
 |---|---|---|---|---|
-| **1. A árvore de cada tema** | 11 formas novas com versão leve; árvore de beira d'água (`near: 'agua'`); flores e arbusto dos Alpes; teste de formas em comum; chaves `?vegetacao=base` e `?estacao=` | `kits/flora.ts`, seis temas, `tileBuilder.ts` (uma linha), `tests/flora.ts` | medido abaixo | **feita neste PR** |
-| **2. Temas novos e florações** | Provença (plátano, alepo, oliveira), Nova Inglaterra (olmo, pinheiro-branco, bordo em degradê), Capadócia (álamo aberto, damasqueiro, oliveira-do-paraíso); ipê sem folhas; sorveira; akamatsu; tamargueira; mangueira | `kits/flora.ts`, os temas novos | uma forma = um lote onde aparece; trocas, não acréscimos | depende do PR #176 e da decisão D5 |
-| **3. Chão e estações** | arbusto, flor e capim com forma por tema (`Theme.undergrowth`); estações por tema (`Theme.seasons`: paleta e o que o "inverno" faz) | `lib.ts`, `materials.ts`, `world.ts`, temas | arbusto e flor já são lotes: trocar a forma não custa draw call | depende das decisões D2 e D5 |
-| **4. Arrumação** | fileira e sebe por espécie, pomar em grade, mata de galeria, faixas de altitude, densidade por bioma, árvore de praça, árvore-monumento esculpida (uma por partida, `kits/escultura.ts`) | `tileBuilder.ts` (bloco da floresta), temas | menos árvores nos temas ralos compensa as fileiras | depende da D5; mexe no arquivo que mais threads editam |
+| **1. A árvore de cada tema** | 11 formas novas com versão leve; árvore de beira d'água (`near: 'agua'`); flores e arbusto dos Alpes; teste de formas em comum; chaves `?vegetacao=base` e `?estacao=` | `kits/flora.ts`, seis temas, `tileBuilder.ts` (uma linha), `tests/flora.ts` | medido abaixo | **feita** |
+| **2. Temas novos e florações** | Provença (plátano, alepo, oliveira), Nova Inglaterra (olmo, pinheiro-branco, bordo em degradê), Capadócia (álamo aberto, damasqueiro, oliveira-do-paraíso); ipê sem folhas; sorveira; akamatsu; tamargueira; mangueira | `kits/flora.ts`, os temas novos | uma forma = um lote onde aparece; trocas, não acréscimos | **feita** |
+| **3. Chão e estações** | arbusto, flor e capim com forma por tema (`Theme.undergrowth`); estações por tema (`Theme.seasonLook`: nome, neve, tinta das copas e do capim por estação) | `lib.ts`, `materials.ts`, `world.ts`, temas | arbusto e flor já são lotes: trocar a forma não custa draw call | **feita** |
+| **4. Arrumação** | fileira e sebe por espécie, pomar em grade, mata de galeria, faixas de altitude, densidade por bioma, árvore de praça, árvore-monumento esculpida (uma por partida, `kits/escultura.ts`) | `tileBuilder.ts` (bloco da floresta), temas | menos árvores nos temas ralos compensa as fileiras | **feita em parte**: fileiras (`hedgerows`), mata de galeria e densidade (`forestOpen`), árvore de praça (`squareTree`), vizinhança (`near`); faltam pomar em grade, faixas de altitude e árvore-monumento |
 
 Regras que valem para todas: cada mudança atrás de `?vegetacao=base`; custo por tema abaixo de +10% em triângulos e draw calls; kit de destaque esculpido, nunca em caixas; nada de `if (theme.id)` (invariante 8); a aparência da peça continua saindo só de `(bordas, semente, tema, opções)` (invariante 3).
 
@@ -413,7 +413,64 @@ Medido com `RUNS=300:high EXTRA='&webgl&theme=<tema>&viva=1' node scripts/stress
 
 Todos abaixo dos 10% por tema. Cada forma nova é um lote (um draw call) onde aparece, e três temas trocaram formas em vez de somar. De perto, com a câmera dentro da mata (90 peças, `zoom=5`), o pior caso medido foi a Holanda, com +7,2% de triângulos, antes de o amieiro perder dois tufos. As árvores novas têm de 28 a 182 triângulos de perto (a palmeira-dum é a mais pesada) e de 9 a 54 de longe; o teste cobra o teto de 260 e 110. As instâncias não mudam: é a mesma quantidade de árvores, nos mesmos lugares.
 
+## O que as ondas 2 a 4 fizeram
+
+**Onda 2 (árvores).** Treze formas novas em `kits/flora.ts`, todas com versão leve: o ipê que floresce sem folhas (`ipe`, em quatro cores) e a mangueira de copa fechada (`mango`) no Brasil, onde saíram a palmeira-de-cera andina e a mata no alto; a sorveira de bagas (`rowan`) no Inverno; o pinheiro-vermelho (`akamatsu`) no Oriente, com o `niwaki` reduzido a 4% e fora da serra; a tamargueira (`tamarisk`) na beira do Nilo; e as árvores dos três temas novos:
+
+| Tema | Mata de antes | Mata de agora |
+|---|---|---|
+| Provença | oliveira 50%, cipreste 28%, pinheiro-manso 22% | oliveira velha de tronco torcido (`oldolive`) 34%, pinheiro-de-alepo (`aleppo`) 22%, cipreste 20% (junto à lavoura), plátano (`plane`) 14%, pinheiro-manso 10% |
+| Nova Inglaterra | copa redonda 40%, carvalho 25%, bétula 15% | bordo-açucareiro em degradê (`sugarmaple`) 34%, pinheiro-branco (`whitepine`) 24%, carvalho 16%, olmo em vaso (`elm`) 14%, bétula 12% |
+| Capadócia | álamo colunar 50%, copa redonda 30%, chorão 20% | álamo de copa aberta (`openpoplar`) 38%, damasqueiro (`apricot`) 26% (junto à lavoura), oliveira-do-paraíso prateada 20%, copa redonda 16% |
+
+O teste das formas em comum (`tests/flora.ts`) passou a valer para os nove temas, sem tema na lista de espera: o par mais parecido é a Holanda com a Nova Inglaterra, com 22%.
+
+**Onda 3, o chão (`Theme.undergrowth`).** Arbusto, capim, flor, junco e nenúfar ganharam formas por tema, nos mesmos lotes de antes (não custa draw call):
+
+| Tema | O que mudou no chão |
+|---|---|
+| Holanda | taboa no canal, flores em tapete |
+| Egito | papiro de umbela e lótus azul na água, arbusto espinhento |
+| Oriente | azaleia em flor, samambaia, flor de haste, lótus rosa |
+| Brasil | capim em touceira, canela-de-ema em roseta, flor de haste, taboa |
+| Inverno | almofada baixa de urze, palha, junco seco |
+| Alpes | rododendro em flor, flores em tapete |
+| Provença | almofada de garrigue, flor de haste |
+| Nova Inglaterra | sumagre vermelho, samambaia |
+| Capadócia | arbusto espinhento, palha |
+
+**Onda 3, as estações (`Theme.seasonLook`).** Cada tema pode dizer o que cada estação faz nele. No Brasil a neve saiu: o ano virou **chuvas** (capim verde vivo), **verão**, **estiagem** (capim que doura, 30% das copas amarelando) e **seca** (capim de palha, 45% das copas ralas e pardas, sem neve); os nomes aparecem no placar. Na Holanda o inverno ficou de galho nu (85% das copas em pardo) sobre capim desbotado. Os outros temas seguem com a estação travada que tinham. A regra das estações (a cada 20 jogadas) não mudou: só o que se vê.
+
+**Onda 4, a arrumação.** Quatro mecanismos, todos dado do tema:
+
+| Tema | Fileira (`hedgerows`) | Praça (`squareTree`) | Densidade (`forestOpen`) |
+|---|---|---|---|
+| Holanda | salgueiros-de-cabeça ao longo do canal | tília de copa redonda | |
+| Egito | palmeiras na margem do Nilo | sicômoro | mata rala no seco (55%), fechada na água (120%) |
+| Oriente | cedros dos dois lados do caminho, chorões na água | cerejeira | |
+| Brasil | buritis na vereda | mangueira | cerrado ralo (62%), mata de galeria (130%) |
+| Inverno | bétulas na beira do caminho | sorveira | |
+| Alpes | | tília | |
+| Provença | alameda de plátanos dos dois lados da estrada | plátano | |
+| Nova Inglaterra | bordos na beira da estrada | olmo | |
+| Capadócia | álamos ao longo do riacho | copa redonda | estepe rala (60%), vale fechado (125%) |
+
+As fileiras e a árvore da praça saem de um gerador à parte, depois de tudo o mais: o resto da peça não muda de lugar. A árvore só entra onde há chão livre (fora de casas, lavoura, água e via).
+
+## Árvores de miniatura
+
+Pedido do Roger em 04/12/2026: "Buscar um aprimoramento do desenho das árvores. Menos geométricas, mais detalhadas, ao estilo de uma miniatura." As árvores do jogo eram uma ou duas esferas facetadas, ou cones empilhados, sobre um cilindro. Agora cada espécie é montada como uma árvore de maquete:
+
+- **Copa em tufos:** vários tufos irregulares de tamanhos diferentes (`tuft`, `crown` em `kits/arvore.ts`), com raminhos menores no contorno, mais escuros embaixo e mais claros no alto.
+- **Tronco de verdade:** alarga no pé, com raízes à mostra nas árvores grandes, curva-se e abre em galhos que se veem por baixo da copa (`bole`, `bough`, `roots`).
+- **Coníferas em andares** de saia irregular com pontas caídas (`skirt`), e não cones lisos; **palmeiras** com folhas arqueadas uma a uma (`frond`) e estipe com anéis.
+- **Três níveis de detalhe da mesma árvore:** de perto (até 900 triângulos, só com a câmera a menos de 9,5 e da Alta para cima), na vista de jogo (até 260) e de longe (até 110). As massas grandes ficam no mesmo lugar nos três, para a troca não saltar; o teste confere.
+
+As espécies estão em quatro arquivos de família (`kits/arvores-folhosas.ts`, `-floridas.ts`, `-coniferas.ts`, `-palmeiras.ts`), desenhadas por quatro agentes em paralelo sobre as mesmas ferramentas, com revisão das pranchas a cada entrega. `?arvores=base` volta às árvores de antes, e `?gallery=tree:&theme=<tema>&lod=0|1|2` mostra cada nível.
+
 ## Decisões para o Roger
+
+**Resposta do Roger (04/12/2026):** seguir com as ondas 2, 3 e 4, sem esperar aprovação. Em cada decisão abaixo foi aplicada a opção recomendada; as que são de outra thread (D3, o café; D4, a lavanda) ficam registradas para ela.
 
 ### D1. Rigor ou enfeite, quando os dois brigam?
 
