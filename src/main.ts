@@ -70,9 +70,10 @@ type MoveRec = number[];
  * v14: guarda carta e contrato do Entrepostos.
  * v15: regras novas (docs/propostas/regras/PLANO.md): missões, produção das construções, bônus dos temas e cartas da era.
  * O replay de todos os modos mudou, então os saves anteriores são descartados com o aviso de versão anterior.
+ * v16: teto de peças que os cercos devolvem por partida (`Rules.closedCap`).
  */
 interface Save {
-  v: 15;
+  v: 16;
   seed: number;
   rulesId: string;
   mode: ModeId;
@@ -85,7 +86,7 @@ interface Save {
   /** Só Entrepostos: carta e contrato são fixados antes da primeira jogada. */
   voyage?: Voyage;
 }
-const SAVE_VERSION = 15;
+const SAVE_VERSION = 16;
 interface Hot {
   snapshot?: (fn: () => unknown) => void;
   ready?: (fn: (data: unknown) => void) => void;
@@ -1666,9 +1667,15 @@ function announce(res: PlaceResult, fairConnected: boolean) {
     hud.floater(s.x, s.y - (res.perfect ? 78 : 46), `Produção +${res.produced} peça${res.produced > 1 ? 's' : ''}`, 'tiles');
   }
   if (res.placed.eraMark !== undefined) notes.push({ text: `Marco da era: ${eraName(res.placed.eraMark)}`, kind: 'good' });
-  for (const t of res.closed) {
+  res.closed.forEach((t, k) => {
     const p = screenOf(t.q, t.r);
-    hud.floater(p.x, p.y - 20, '+1 peça', 'tiles');
+    const n = res.closedBack[k] ?? 0;
+    hud.floater(p.x, p.y - 20, n > 0 ? `+${n} peça${n > 1 ? 's' : ''}` : `Cercada +${game.rules.closedBonus}`, n > 0 ? 'tiles' : '');
+  });
+  // O teto de peças dos cercos acabou de ser alcançado: avisa uma vez, para a falta da peça não parecer erro.
+  const cap = game.rules.closedCap;
+  if (cap > 0 && res.closedBack.some((n) => n > 0) && game.board.closedBack >= cap && !game.rules.fixedStack && !game.rules.infinite) {
+    notes.push({ text: `Os cercos já devolveram ${cap} peças nesta partida: daqui em diante rendem só os pontos` });
   }
   for (const q of res.questsDone) {
     sfx.quest();
@@ -1749,7 +1756,7 @@ function showHelp(tab = 'basico') {
       <ul>
         <li><b>${theme.terrainNames[4]}</b> e <b>${theme.terrainNames[5]}</b> precisam continuar: só encostam neles mesmos.</li>
         <li><b>Encaixe perfeito</b>: a peça encosta em 2 ou mais vizinhas e todas as bordas combinam (+${R.perfectBonus}).</li>
-        <li>Cercar uma peça com 6 vizinhas encaixadas rende <b>+${R.closedTiles} peça</b>.</li>
+        <li>Cercar uma peça com 6 vizinhas encaixadas rende <b>+${R.closedTiles} peça</b>${R.closedCap > 0 ? `, até ${R.closedCap} peças por partida (depois, só os pontos)` : ''}.</li>
         <li>A cada 20 jogadas a estação muda (primavera, verão, outono, inverno) e uma interação rende +3: colmeias, moinho, serraria e pasto, nessa ordem.</li>
         <li>Com o fantasma sobre a casa, a etiqueta mostra os pontos da jogada antes de colocar.</li>
         ${R.routes ? `<li><b>Estrada Real</b>: mercados e portos da mesma rede rendem pela distância, uma vez. 2 casas valem 22, 4 valem 54 e 6 valem 96 e devolvem uma peça. A etiqueta marca cada um no mapa, e a prévia soma a rota no total.</li>` : ''}
