@@ -23,6 +23,7 @@ import { sculpt } from './kits/escultura';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as cap from './kits/capadocia';
+import * as portais from './kits/portais';
 import * as aves from './kits/aves';
 import { bandCrop } from './tulipFields';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
@@ -1648,6 +1649,12 @@ function gateGeometry(style: GateStyle, [main, top]: [string, string]): THREE.Bu
       return porteiraGeometry(TOOLS, [main, top]);
     case 'dragon':
       return inv.dragonGateGeometry(PRIMS, [main, top]);
+    case 'portail':
+      return portais.portailGeometry(PRIMS, [main, top]);
+    case 'arbor':
+      return portais.arborGeometry(PRIMS, [main, top]);
+    case 'kervansaray':
+      return portais.kervansarayGeometry(PRIMS, [main, top]);
     case 'inca':
       // Portal de pedra trapezoidal (como o Inti Punku): ombreiras que se inclinam para dentro.
       return kit([

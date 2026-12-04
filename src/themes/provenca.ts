@@ -60,6 +60,7 @@ export const provenca: Theme = {
   window: '#ffd59b',
   // O moinho de torre de pedra (Fontvieille, as "Cartas do meu moinho").
   mill: 'tower',
+  gate: { style: 'portail', colors: ['#e0d5bc', '#2c2a28'] },
   bridge: { style: 'stone', colors: ['#c8bc9e', '#dcd2bc'] },
   barn: { style: 'schuur', colors: ['#d8c7a6', '#b5643c', '#7a6a52'] },
   // Campo em faixas: a lavanda de Grasse em fileiras que atravessam as peças, em tons quase iguais (a faixa de cor é sutil).
