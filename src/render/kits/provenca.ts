@@ -644,3 +644,103 @@ export function bergerieGeometry(P: Prims, [wall, roof, det]: [Col, Col, Col]): 
   parts.push({ geo: lathe([[0, 0.006], [0.011, 0.012], [0.013, 0.03], [0.009, 0.06], [0.002, 0.085], [0, 0.088]], 6, 0.04, -fz - 0.02), color: '#2f4a2c', grad: [0.8, 1.1, 0.006, 0.085] });
   return P.kit(parts);
 }
+
+// ---------------------------------------------------------------- Palácio dos Papas (maravilha)
+
+/**
+ * O Palácio dos Papas de Avignon (`wonder.core: 'papas'`), a maior construção gótica de pedra do século XIV: o Palácio
+ * Novo na frente, com a fachada de grandes arcos ogivais entre contrafortes que sobem até as ameias (os matacães sobre
+ * arcos), o portal dos Champeaux entre as duas torrinhas de agulha; atrás, o Palácio Velho mais baixo e as torres quadradas
+ * de alturas diferentes, com o cinto de matacães e as ameias: a de Trouillas (a mais alta), a dos Anjos, a da Campana e a
+ * da Gâche. Ao lado, a catedral de Notre-Dame des Doms com o campanário e a Virgem dourada no alto. Calcário claro, a
+ * sombra dos arcos e a telha da catedral (`[pedra, sombra, telha]`). A frente fica em +z.
+ */
+export function papasParts(P: Prims, [stone, shade, tile]: [Col, Col, Col], win: Col): KPart[] {
+  const parts: KPart[] = [];
+  const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<KPart> = {}) => parts.push({ geo, color, ...extra });
+  const deep = new THREE.Color(stone).multiplyScalar(0.84), dark = '#3a2e26', gold = '#d8b04a';
+  /** Ameias em volta de um retângulo: merlões de 0,01 a cada ~0,022, no topo `y`. */
+  const crenel = (x0: number, x1: number, z0: number, z1: number, y: number) => {
+    const row = (a: number, b: number, f: (t: number) => [number, number]) => {
+      const n = Math.max(2, Math.round((b - a) / 0.022));
+      for (let i = 0; i <= n; i++) {
+        const [x, z] = f(a + ((b - a) * i) / n);
+        add(P.box(0.01, 0.014, 0.01, x, y, z), stone);
+      }
+    };
+    row(x0, x1, (t) => [t, z0]);
+    row(x0, x1, (t) => [t, z1]);
+    row(z0 + 0.022, z1 - 0.022, (t) => [x0, t]);
+    row(z0 + 0.022, z1 - 0.022, (t) => [x1, t]);
+  };
+  /** Bloco de pedra com o cinto de matacães (a cornija que avança, com a sombra embaixo) e as ameias por cima. */
+  const keep = (x0: number, x1: number, z0: number, z1: number, h: number) => {
+    const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    add(P.box(w, h, d, cx, 0, cz), stone, { grad: [0.8, 1.04, 0, h] });
+    add(P.box(w + 0.012, 0.006, d + 0.012, cx, h - 0.02, cz), shade);
+    add(P.box(w + 0.014, 0.016, d + 0.014, cx, h - 0.014, cz), stone);
+    crenel(x0 - 0.002, x1 + 0.002, z0 - 0.002, z1 + 0.002, h + 0.002);
+  };
+  /** Lanceta (janela estreita de ponta) numa face: `nz`/`nx` dizem a face (+z, -z, +x, -x). */
+  const lancet = (x: number, y: number, z: number, face: 'z' | '-z' | 'x' | '-x', h = 0.03) => {
+    const g = P.box(0.008, h, 0.003, 0, y, 0);
+    const t = prism(0.008, 0.006, 0.003, y + h);
+    const a = face === 'z' ? 0 : face === '-z' ? Math.PI : face === 'x' ? Math.PI / 2 : -Math.PI / 2;
+    add(g.rotateY(a).translate(x, 0, z), win, { glow: 0.9 });
+    add(t.rotateY(a).translate(x, 0, z), win, { glow: 0.9 });
+  };
+
+  // Palácio Velho (atrás, mais baixo) e Palácio Novo (na frente).
+  const FZ = 0.16, FH = 0.22;
+  keep(-0.2, 0.16, -0.24, 0.0, 0.19);
+  keep(-0.22, 0.22, 0.0, FZ, FH);
+  // A fachada de grandes arcos: cinco vãos ogivais rebaixados entre contrafortes; o do meio guarda o portal.
+  const BW = 0.088;
+  for (let k = 0; k < 5; k++) {
+    const x = -0.22 + BW * (k + 0.5);
+    add(P.box(BW - 0.02, 0.15, 0.002, x, 0.012, FZ + 0.0008), deep);
+    add(prism(BW - 0.02, 0.034, 0.002, 0.162, x, FZ + 0.0008), deep);
+  }
+  for (let k = 0; k <= 5; k++) {
+    const x = -0.22 + BW * k;
+    if (k === 2 || k === 3) continue; // as torrinhas do portal tomam o lugar destes dois
+    add(P.box(0.016, FH - 0.02, 0.014, x, 0, FZ + 0.007), stone, { grad: [0.82, 1.04, 0, FH] });
+  }
+  // Portal dos Champeaux: a porta em ogiva e as duas torrinhas de agulha.
+  add(P.box(0.04, 0.06, 0.003, 0, 0, FZ + 0.0026), dark);
+  add(prism(0.04, 0.022, 0.003, 0.06, 0, FZ + 0.0026), dark);
+  add(prism(0.05, 0.028, 0.004, 0.056, 0, FZ + 0.0016), stone);
+  for (const s of [-1, 1]) {
+    const x = s * BW / 2;
+    add(P.cyl(0.017, 0.019, 0.27, 6, x, 0, FZ + 0.012), stone, { grad: [0.82, 1.05, 0, 0.27] });
+    add(P.cyl(0.022, 0.022, 0.008, 6, x, 0.27, FZ + 0.012), shade);
+    add(P.cone(0.02, 0.07, 6, x, 0.278, FZ + 0.012), stone, { grad: [0.9, 1.08, 0.278, 0.348] });
+    lancet(x, 0.18, FZ + 0.012 + 0.018, 'z', 0.024);
+  }
+  // As torres quadradas, de alturas diferentes.
+  const towers: [number, number, number, number, number][] = [
+    [-0.16, -0.17, 0.12, 0.12, 0.42], // Trouillas, a mais alta
+    [0.11, -0.19, 0.12, 0.1, 0.36], // dos Anjos (passa um pouco do Palácio Velho: sem face em comum com ele)
+    [0.2, 0.12, 0.09, 0.09, 0.32], // da Campana, na quina da fachada
+    [-0.2, 0.15, 0.08, 0.08, 0.28], // da Gâche, que avança da fachada
+  ];
+  for (const [x, z, w, d, h] of towers) {
+    keep(x - w / 2, x + w / 2, z - d / 2, z + d / 2, h);
+    for (const y of [h * 0.55, h * 0.75]) {
+      lancet(x, y, z + d / 2 + 0.0008, 'z');
+      lancet(x + (x > 0 ? 1 : -1) * (w / 2 + 0.0008), y, z, x > 0 ? 'x' : '-x');
+    }
+  }
+  // Notre-Dame des Doms, à esquerda: a nave de telha e o campanário com a lanterna e a Virgem dourada.
+  const CX = -0.3;
+  add(P.box(0.07, 0.11, 0.17, CX, 0, -0.06), stone, { grad: [0.8, 1.04, 0, 0.11] });
+  add(prism(0.08, 0.03, 0.18, 0.11, CX, -0.06), tile, { grad: [0.86, 1.06, 0.11, 0.14] });
+  add(P.box(0.056, 0.2, 0.056, CX, 0, 0.07), stone, { grad: [0.8, 1.04, 0, 0.2] });
+  add(P.box(0.062, 0.008, 0.062, CX, 0.2, 0.07), shade);
+  for (const y of [0.13, 0.17]) lancet(CX, y, 0.07 + 0.0288, 'z', 0.022);
+  add(P.cyl(0.018, 0.02, 0.04, 8, CX, 0.208, 0.07), stone);
+  add(P.cone(0.022, 0.016, 8, CX, 0.248, 0.07), shade);
+  add(P.cone(0.009, 0.034, 6, CX, 0.262, 0.07), gold, { glow: 0.35 });
+  add(P.oct(0.0055).scale(1, 1.3, 1).translate(CX, 0.3, 0.07), gold, { glow: 0.35 });
+  return parts;
+}

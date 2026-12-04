@@ -148,7 +148,7 @@ export const provenca: Theme = {
   blessingNames: { cartographers: 'Felibres', builders: 'Mestres pedreiros', pilgrims: 'Romeiros de Saintes-Maries' },
   folk: { skin: '#dcb896', hat: 'straw', hatColor: '#d8c088' },
   music: { scale: [0, 2, 4, 5, 7, 9, 10], timbre: 'reed' },
-  wonder: { name: 'Palácio dos Papas', core: 'castle', colors: ['#dccfb2', '#8a7a62', '#b5643c'] },
+  wonder: { name: 'Palácio dos Papas', core: 'papas', colors: ['#dccfb2', '#8a7a62', '#b5643c'] },
   eras: ['Mas', 'Aldeia', 'Burgo do mercado', 'Cidade das fontes'],
   // Centro da vila: a praça dos plátanos, da fonte entre cabanons à prefeitura com a torre do relógio (kits/provenca.ts).
   center: 'praca',

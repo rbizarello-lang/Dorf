@@ -2526,6 +2526,9 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
     case 'uchisar':
       P.push(...cap.uchisarParts(PRIMS, w.colors, win));
       break;
+    case 'papas':
+      P.push(...prov.papasParts(PRIMS, w.colors, win));
+      break;
     case 'rings': {
       for (let i = 0; i < 6; i++) {
         const r = 0.34 - i * 0.045, y = i * 0.035;

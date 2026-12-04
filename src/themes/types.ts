@@ -147,6 +147,7 @@ type WonderCore =
   | 'rings' // terraços circulares em degraus
   | 'stave' // grande stavkirke: nave, três torres escalonadas, galeria e cabeças de dragão
   | 'roundbarn' // celeiro redondo de pedra dos Shakers: tambor, telhado cônico, lanternim e rampa
+  | 'papas' // Palácio dos Papas de Avignon: fachada de arcos ogivais, portal entre torrinhas, torres de ameias e a catedral com a Virgem dourada
   | 'uchisar'; // mosteiro-fortaleza escavado num pico de tufo: fileiras de celas, igreja na base, escada e cruz
 
 /** Chapéu dos aldeões. */
