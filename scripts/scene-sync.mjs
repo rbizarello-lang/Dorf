@@ -52,6 +52,9 @@ const cases = [
   // Cordada (Theme.ascent): o marco nasce na peça da serra quando a vila encosta nela, em qualquer ordem, e a subida sai ao vivo.
   { name: 'cordada-chamonix', q: 'theme=chamonix&seed=2&mode=classico&viva=1', fuzz: 40, rng: 2, village: true, ascentRequired: true },
   // Desfazer e recarga a partir de uma sequência rápida.
+  // Árvores de perto: com a câmera baixa na Alta, as árvores em volta do alvo estão emprestadas ao lote da forma cheia enquanto as
+  // peças pousam e as vizinhas são refeitas (`Pool.guard`). O `quality=high` daqui vence o `quality=medium` do fim da URL.
+  { name: 'arvores-de-perto', q: 'theme=holanda&seed=11&mode=classico&viva=1&quality=high&zoom=5&segue=0', fuzz: 22, rng: 11, closeRequired: true },
   { name: 'desfazer-rapido', q: 'theme=holanda&seed=31&mode=classico&viva=1', fuzz: 10, rng: 31, fast: true, undo: true },
 ].filter((c) => c.name.includes(filter));
 
@@ -147,6 +150,13 @@ for (const c of cases) {
       const a = await page.evaluate(() => window.__ascents());
       if (!a.paths || !a.played) problems.push(`o caso dirigido não exercitou a cordada (${a.paths} trilhas, ${a.played} subidas ao vivo)`);
       else note += `${a.paths} trilhas de cordada, ${a.played} subidas ao vivo; `;
+    }
+    if (c.closeRequired) {
+      // Dois quadros para o empréstimo pegar as árvores das últimas peças.
+      await page.waitForFunction(() => window.__arvores().lent > 0, null, { timeout: TIMEOUT }).catch(() => {});
+      const t = await page.evaluate(() => window.__arvores());
+      if (!t.on || !t.lent) problems.push('o caso não exercitou as árvores de perto (nenhuma emprestada)');
+      else note += `${t.lent} árvores de perto em ${t.pools} lotes; `;
     }
     const inc = await page.evaluate(() => window.__sceneSig());
     await page.evaluate(() => window.__rebuildScene());

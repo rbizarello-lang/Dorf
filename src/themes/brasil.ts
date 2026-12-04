@@ -64,17 +64,34 @@ export const brasil: Theme = {
   vehicle: 'oxcart',
   vehicleColors: ['#7a5238', '#d9c08a'],
   forest: [
-    // Cerrado: árvores tortas (oliveira lê como pequi e lixeira) e ipês de quatro cores.
-    { geo: 'olive', weight: 0.24, colors: ['#7a9a4a', '#869f55', '#6a8a40'] },
-    { geo: 'blossom', weight: 0.14, colors: ['#f2c12e', '#f5cf3a', '#e8b21e'] },
-    { geo: 'blossom', weight: 0.09, colors: ['#e96fae', '#d85c9e', '#f18cc0'] },
-    { geo: 'blossom', weight: 0.04, colors: ['#f6efe4', '#efe4d2'] },
-    { geo: 'blossom', weight: 0.05, colors: ['#c58ad0', '#b872c8', '#d9a0d8'] },
-    // Grota: copa redonda e densa, com buriti e jerivá.
-    { geo: 'round', weight: 0.2, colors: ['#3f7a44', '#4f8a48', '#35683c'] },
-    { geo: 'waxpalm', weight: 0.1, colors: ['#5f9a40', '#6aa545'] },
+    // Cerrado (estudo da vegetação): a árvore torta de casca grossa e copa rala (pequi, pau-terra, lixeira) e os ipês de
+    // quatro cores, que florescem sem folha na seca.
+    { geo: 'tortuosa', weight: 0.26, colors: ['#7a9a4a', '#869f55', '#6a8a40'] },
+    // Onda 2: o ipê em flor não tem folha. A forma é a galharia escura com um cacho de cor na ponta de cada galho, e não a
+    // copa cheia da cerejeira, que o Brasil dividia com o Oriente.
+    { geo: 'ipe', weight: 0.14, colors: ['#f2c12e', '#f5cf3a', '#e8b21e'] },
+    { geo: 'ipe', weight: 0.09, colors: ['#e96fae', '#d85c9e', '#f18cc0'] },
+    { geo: 'ipe', weight: 0.04, colors: ['#f6efe4', '#efe4d2'] },
+    { geo: 'ipe', weight: 0.05, colors: ['#c58ad0', '#b872c8', '#d9a0d8'] },
+    // Grota e quintal: a mangueira, cúpula larga e escura que desce quase ao chão (a copa redonda era a mesma do Egito). O buriti, palmeira de leque, só anda em fila pela vereda (peça com água); a macaúba e
+    // o jerivá, de folha em pena, ficam no pasto e no quintal. A palmeira-de-cera que havia aqui é dos Andes.
+    { geo: 'mango', weight: 0.2, colors: ['#35683c', '#3f7a44', '#2f5e38'] },
+    { geo: 'buriti', weight: 0.1, colors: ['#5f9a40', '#6aa545', '#548c3a'], near: 'agua' },
     { geo: 'palm', weight: 0.12, colors: ['#4f8a3a', '#5f9a40'] },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'olive', weight: 0.24, colors: ['#7a9a4a', '#869f55', '#6a8a40'] },
+      { geo: 'blossom', weight: 0.14, colors: ['#f2c12e', '#f5cf3a', '#e8b21e'] },
+      { geo: 'blossom', weight: 0.09, colors: ['#e96fae', '#d85c9e', '#f18cc0'] },
+      { geo: 'blossom', weight: 0.04, colors: ['#f6efe4', '#efe4d2'] },
+      { geo: 'blossom', weight: 0.05, colors: ['#c58ad0', '#b872c8', '#d9a0d8'] },
+      { geo: 'round', weight: 0.2, colors: ['#3f7a44', '#4f8a48', '#35683c'] },
+      { geo: 'waxpalm', weight: 0.1, colors: ['#5f9a40', '#6aa545'] },
+      { geo: 'palm', weight: 0.12, colors: ['#4f8a3a', '#5f9a40'] },
+    ],
+  },
   trunk: '#5a3b2a',
   treesPerSector: [3, 6],
   houses: [
@@ -132,6 +149,21 @@ export const brasil: Theme = {
   grass: ['#b9ad52', '#c9bc60', '#a89c48'],
   bush: ['#7a8a3e', '#8e9540', '#5f8a44'],
   flowers: ['#f2c12e', '#e96fae', '#ffffff', '#c58ad0'],
+  // Onda 3: o chão do cerrado. Capim em touceira alta, a canela-de-ema (caule escuro com a roseta no alto) no lugar da moita
+  // redonda, a sempre-viva de haste comprida e a taboa no brejo.
+  undergrowth: { grass: 'tussock', bush: 'rosette', flower: 'stalk', reed: 'cattail' },
+  // Arrumação (onda 4 do estudo da vegetação): o cerrado é ralo e a mata ciliar, fechada; os buritis em fila na vereda; e a mangueira da praça.
+  forestOpen: { dry: 0.62, wet: 1.3 },
+  hedgerows: [{ geo: 'buriti', colors: ['#5f9a40', '#6aa545', '#548c3a'], along: 'agua', chance: 0.65, gap: 0.19 }],
+  squareTree: { geo: 'mango', colors: ['#35683c', '#3f7a44'], scale: 2.0 },
+  // No cerrado o ano tem duas estações: as águas (o capim verde e alto) e a seca (o capim vira palha dourada e parte das árvores
+  // perde a folha). Não neva: a estação fria é a "Seca".
+  seasonLook: {
+    0: { name: 'Chuvas', ground: { color: '#86a843', amount: 0.42 } },
+    1: { name: 'Verão', ground: { color: '#9aa84a', amount: 0.2 } },
+    2: { name: 'Estiagem', ground: { color: '#d2b04e', amount: 0.35 }, leaf: { color: '#b89a4e', amount: 0.3, share: 0.3 } },
+    3: { name: 'Seca', snow: 0, ground: { color: '#d8b458', amount: 0.6 }, leaf: { color: '#a8875a', amount: 0.5, share: 0.45 } },
+  },
   rock: '#b8805c',
   ore: { color: '#e8c04a', chance: 0.05 },
   berry: '#e8a020',

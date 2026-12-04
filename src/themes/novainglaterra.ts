@@ -37,12 +37,25 @@ export const novainglaterra: Theme = {
   sleeper: '#5f4939',
   vehicle: 'oxcart',
   vehicleColors: ['#8e2f22', '#6a5f55'],
+  // Mata do estudo da vegetação: o bordo-açucareiro com o outono subindo pela copa (a base na cor da instância, o alto já
+  // vermelho), o pinheiro-branco de bandejas escuras, o olmo em vaso do largo da vila, o carvalho e a bétula.
   forest: [
-    { geo: 'round', weight: 0.4, colors: ['#b3321f', '#c8421f', '#a82a1a'] },
-    { geo: 'oak', weight: 0.25, colors: ['#d9741e', '#c8641a', '#e08a2a'] },
-    { geo: 'birch', weight: 0.15, colors: ['#e0b02b', '#e8c040'] },
-    { geo: 'conifer', weight: 0.2, colors: ['#2f4a3a', '#38553f'] },
+    { geo: 'sugarmaple', weight: 0.34, colors: ['#e08a2a', '#d9741e', '#e0b02b', '#c8521f'] },
+    { geo: 'whitepine', weight: 0.24, colors: ['#2f4a3a', '#38553f', '#2a4436'] },
+    { geo: 'elm', weight: 0.14, colors: ['#e0b02b', '#d9a02b', '#e8c040'] },
+    { geo: 'oak', weight: 0.16, colors: ['#b3321f', '#c8421f', '#a82a1a'] },
+    { geo: 'birch', weight: 0.12, colors: ['#e0b02b', '#e8c040'] },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'round', weight: 0.4, colors: ['#b3321f', '#c8421f', '#a82a1a'] },
+      { geo: 'oak', weight: 0.25, colors: ['#d9741e', '#c8641a', '#e08a2a'] },
+      { geo: 'birch', weight: 0.15, colors: ['#e0b02b', '#e8c040'] },
+      { geo: 'conifer', weight: 0.2, colors: ['#2f4a3a', '#38553f'] },
+    ],
+    slopeTrees: ['conifer', 'round'],
+  },
   trunk: '#584936',
   treesPerSector: [6, 9],
   // Casa de tábuas branca com as molduras e as persianas verdes (Cape e Federal), o celeiro comprido de tábuas
@@ -72,6 +85,11 @@ export const novainglaterra: Theme = {
   grass: ['#b9a261', '#a89450', '#c4ae6a'],
   bush: ['#9a5a2a', '#b3421f', '#c98a3a'],
   flowers: ['#7b5aa6', '#d8b21f', '#d9721f'],
+  // Beira de mata de outono: o sumagre de espigas vermelhas e a samambaia.
+  undergrowth: { bush: 'sumac', bushAccent: '#a02a22', grass: 'fern' },
+  // Arrumação (onda 4 do estudo da vegetação): os bordos na beira da estrada e o olmo do largo da vila.
+  hedgerows: [{ geo: 'sugarmaple', colors: ['#e08a2a', '#d9741e', '#c8521f'], along: 'via', chance: 0.45, gap: 0.22 }],
+  squareTree: { geo: 'elm', colors: ['#e0b02b', '#d9a02b'], scale: 2.1 },
   rock: '#8c8a82',
   // Detalhes vivos: lenha sob telhado, bebedouro de pedra, medas de feno e varal nos quintais; o lavrador e o espantalho; as vacas com o pastor; a lavadeira no riacho.
   details: {
@@ -144,7 +162,7 @@ export const novainglaterra: Theme = {
   grade: { shadow: '#5a6a8a', light: '#f8d8a0', saturation: 1.05 },
   atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
   season: 2,
-  relief: { amp: 0.5, style: 'serra', tall: 0.9, rock: '#8c8a82', slopeTrees: ['conifer', 'round'] },
+  relief: { amp: 0.5, style: 'serra', tall: 0.9, rock: '#8c8a82', slopeTrees: ['whitepine', 'sugarmaple'] },
   // Gansos-do-canadá em V descendo para o sul: a cena do outono na Nova Inglaterra.
   migration: { kit: 'ganso', colors: ['#8a7a66', '#1e1c1a', '#f2efe8'], n: [9, 13], every: 45 },
   synergy: { lumber: 'Serraria do riacho', mill: 'Moinho de cidra', pasture: 'Pasto murado', apiary: 'Colmeias do pomar' },

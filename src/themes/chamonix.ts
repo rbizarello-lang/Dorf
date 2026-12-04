@@ -49,10 +49,24 @@ export const chamonix: Theme = {
   vehicle: 'steam',
   vehicleColors: ['#9e3d32', '#34373c'],
   forest: [
-    { geo: 'spire', weight: 0.5, colors: ['#254e37', '#315c40', '#3c6342'] },
-    { geo: 'conifer', weight: 0.38, colors: ['#365d3b', '#487348', '#567c4b'] },
-    { geo: 'birch', weight: 0.12, colors: ['#75934e', '#87a65c', '#65874f'] },
+    // Andares dos Alpes (estudo da vegetação): o lariço claro e ralo, a única conífera que perde as agulhas; o abeto-vermelho
+    // escuro; o pinheiro-cembro no limite das árvores; e o bordo de copa cheia junto dos chalés, no lugar da bétula.
+    { geo: 'larch', weight: 0.38, colors: ['#7fa052', '#8cab5a', '#739848'] },
+    { geo: 'spire', weight: 0.3, colors: ['#254e37', '#315c40', '#3c6342'] },
+    { geo: 'arolla', weight: 0.16, colors: ['#2c5044', '#345c4c', '#28483e'] },
+    { geo: 'round', weight: 0.16, colors: ['#5f8f4a', '#6f9c52', '#55843f'] },
   ],
+  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
+  floraBefore: {
+    forest: [
+      { geo: 'spire', weight: 0.5, colors: ['#254e37', '#315c40', '#3c6342'] },
+      { geo: 'conifer', weight: 0.38, colors: ['#365d3b', '#487348', '#567c4b'] },
+      { geo: 'birch', weight: 0.12, colors: ['#75934e', '#87a65c', '#65874f'] },
+    ],
+    flowers: ['#f6ebc4', '#eac267', '#9a8aaa'],
+    bush: ['#507044', '#6c8a4f'],
+    slopeTrees: ['spire', 'conifer'],
+  },
   trunk: '#584936',
   treesPerSector: [6, 9],
   // Uma casa de cada região (docs/propostas/arquitetura/ALPES.md, opção A): o chalé do Oberland e da Saboia, a casa engadina
@@ -97,8 +111,14 @@ export const chamonix: Theme = {
   ],
   barn: { style: 'fenil', colors: ['#6f4630', '#9a9ea0', '#a9a69c'] },
   grass: ['#86a653', '#a3bd62', '#bccb74'],
-  bush: ['#507044', '#6c8a4f'],
-  flowers: ['#f6ebc4', '#eac267', '#9a8aaa'],
+  // Arbustos: o verde do amieiro e o escuro do pinheiro-mugo. Onda 3: a alpenrose (rododendro-ferrugíneo) é a moita baixa coberta
+  // de flor, não mais uma bola rosa inteira; e o prado de feno floresce em tapete.
+  bush: ['#507044', '#6c8a4f', '#2f4a3a'],
+  undergrowth: { bush: 'bloom', bushAccent: '#d8527a', flower: 'carpet' },
+  // Arrumação (onda 4 do estudo da vegetação): a tília da praça da aldeia.
+  squareTree: { geo: 'round', colors: ['#5f8f4a', '#6c9a52'], scale: 1.9 },
+  // Prado de feno florido: leontodo e botão-de-ouro, margarida, alpenrose e o azul da genciana.
+  flowers: ['#f6ebc4', '#eac267', '#d8527a', '#3f5fc4', '#9a8aaa'],
   rock: '#81898a',
   // Detalhes vivos: lenha sob telhado, bebedouro de pedra, medas de feno e varal nos quintais; o lavrador e o espantalho; as vacas com o pastor; a lavadeira no riacho.
   details: {
@@ -172,7 +192,8 @@ export const chamonix: Theme = {
   grade: { shadow: '#6a82a0', light: '#f0dfb9', saturation: 0.95 },
   atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
   season: 1,
-  relief: { amp: 0.83, style: 'serra', levels: 2, crest: 0.4, tall: 1.3, snow: true, rock: '#727c83', slopeTrees: ['spire', 'conifer'], range: { height: 6.4, density: 0.72, treeline: 1.0, pasture: 1.55, snowline: 2.15, forest: '#3d5a40', stone: '#8d949a' } },
+  // Na encosta só sobem o cembro e o lariço (o andar subalpino); o abeto fica na mata de baixo.
+  relief: { amp: 0.83, style: 'serra', tall: 1.3, snow: true, rock: '#727c83', levels: 2, crest: 0.4, slopeTrees: ['arolla', 'larch'], range: { height: 6.4, density: 0.72, treeline: 1.0, pasture: 1.55, snowline: 2.15, forest: '#3d5a40', stone: '#8d949a' } },
   // Onde a vila encosta no pé de uma serra, o ombro dela ganha um marco de pedras e uma cordada sobe do chalé até ele.
   ascent: { colors: ['#e8341c', '#f5c518', '#f08a24'], cairn: '#7d817f' },
   eggs: [
