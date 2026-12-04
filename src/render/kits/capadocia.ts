@@ -26,6 +26,29 @@ const CHIMNEYS: readonly [number, number, number, number][] = [
 ];
 
 /**
+ * Chaminés soltas do prado (`ground:chamine`, `Theme.groundKits`): três agulhas de tufo pequenas sobre um talude baixo, cada
+ * uma com o seu chapéu de basalto. Leem como as chaminés de fada de longe, mas cabem num canto de prado, fora do relevo da peça,
+ * e espalham a paisagem do tema pelo tabuleiro. Poucos lados (~330 triângulos; o lib a aumenta 1,9×, do porte de uma casa); a cor da instância é o tufo.
+ */
+export function pinnacleGeometry(P: Prims): THREE.BufferGeometry {
+  const parts: KPart[] = [];
+  parts.push({ geo: lathe([[0.085, 0], [0.06, 0.012], [0.03, 0.02], [0, 0.022]], 8), color: '#fff', tint: 1, grad: [0.82, 0.94, 0, 0.022] });
+  const spires: readonly [number, number, number, number][] = [
+    [0, 0, 0.028, 0.17],
+    [0.036, 0.022, 0.02, 0.12],
+    [-0.03, 0.026, 0.017, 0.095],
+  ];
+  spires.forEach(([x, z, r, H], k) => {
+    const neck = 0.86;
+    const g = lathe([[r, 0], [r * 0.9, H * 0.2], [r * 0.66, H * 0.52], [r * 0.44, H * 0.76], [r * 0.38, H * neck], [0, H * neck]], 7);
+    parts.push({ geo: P.jitter(g, r * 0.05, 70 + k).translate(x, 0, z), color: '#fff', tint: 1, grad: [1.08, 0.86, 0, H] });
+    const cap = lathe([[r * 0.64, 0], [r * 0.58, r * 0.24], [r * 0.28, r * 0.5], [0, r * 0.6]], 6);
+    parts.push({ geo: cap.rotateZ((k - 1) * 0.08).translate(x, H * neck - r * 0.05, z), color: CAP });
+  });
+  return P.kit(parts);
+}
+
+/**
  * Chaminés de fada (peribacaları): um grupo de cones de tufo claro sobre um talude comum, cada um afinando até o pescoço
  * e coberto por um chapéu de basalto escuro, mais largo que o pescoço. A erosão deixa sulcos verticais e o tufo mais
  * claro embaixo; nas duas maiores há portas e janelas escavadas (celas de eremita). A cor da instância é o tufo; o

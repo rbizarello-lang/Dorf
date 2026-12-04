@@ -221,6 +221,33 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
       for (const y of [0.0068, 0.0142]) parts.push({ geo: box(0.095, 0.002, 0.0014, 0, y, 0), color: '#ffffff', tint: 1 });
       break;
     }
+    case 'muro': {
+      // Muro de pedra seca (os stone walls da Nova Inglaterra, os murets da Provença): duas fiadas de pedras soltas, desencontradas,
+      // de tamanhos e tons diferentes, e uma fiada de capa mais estreita. A cor da instância tinge a pedra; o tom de cada pedra
+      // varia em volta dela. Mais comprido que o lance de cerca (`divisa`): os dois lances de uma divisa quase se emendam e leem
+      // de longe como uma linha só.
+      const L = 0.056;
+      // Pedra de campo, não bloco: cada uma com altura, fundo e inclinação próprios e as quinas bem tortas.
+      const stone = (x: number, y: number, w: number, h: number, d: number, k: number, tone: number): Part => {
+        const hh = h * (0.8 + ((k * 13) % 7) * 0.07), dd = d * (0.82 + ((k * 11) % 5) * 0.08);
+        const g = box(w, hh, dd, 0, -hh / 2, 0).rotateZ((((k * 17) % 9) - 4) * 0.045).rotateY((((k * 7) % 5) - 2) * 0.09);
+        return { geo: jitter(g.translate(x, y + hh / 2, (((k * 5) % 3) - 1) * 0.0012), Math.min(w, hh) * 0.42, 0x5707e + k), color: new THREE.Color('#ffffff').multiplyScalar(tone), tint: 1 };
+      };
+      let k = 0;
+      for (const [y, h, off] of [[0, 0.0085, 0], [0.008, 0.0075, 0.007]] as const) {
+        for (let x = -L + off; x < L - 0.002; k++) {
+          const w = 0.013 + ((k * 7) % 5) * 0.0018;
+          parts.push(stone(Math.min(x + w / 2, L - w / 2), y, w, h, 0.014 - y * 0.3, k, 0.84 + ((k * 3) % 4) * 0.055));
+          x += w + 0.0007;
+        }
+      }
+      for (let x = -L + 0.003; x < L - 0.003; k++) {
+        const w = 0.016 + ((k * 5) % 3) * 0.0024;
+        parts.push(stone(Math.min(x + w / 2, L - 0.003 - w / 2), 0.0152, w, 0.0046, 0.0098, k, 0.92 + ((k * 2) % 3) * 0.04));
+        x += w + 0.0009;
+      }
+      break;
+    }
   }
   return kit(parts).scale(PROP_SCALE, PROP_SCALE, PROP_SCALE);
 }

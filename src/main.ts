@@ -106,7 +106,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], serras: ['0'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], serras: ['0'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -191,6 +191,9 @@ setRowBase(params.get('quadra') === 'base');
 setSeamOff(params.get('realce') === '0');
 // `?chao=base`: o chão dos temas de antes da onda 2 (vila como foco de valor, `Theme.groundBefore`); os telhados ficam os novos.
 if (params.get('chao') === 'base') for (const th of THEMES) if (th.groundBefore) th.ground = th.groundBefore;
+// `?arquitetura=base` (ou `#arquitetura=base`): as casas e as construções de antes do estudo da arquitetura (`Theme.archBefore`,
+// docs/propostas/arquitetura/), para capturas antes e depois com o mesmo build.
+if (params.get('arquitetura') === 'base') for (const th of THEMES) if (th.archBefore) Object.assign(th, th.archBefore);
 {
   const luz = params.get('luz');
   if (luz && Object.hasOwn(LUZ, luz)) world.luzPreset = luz as Luz;
@@ -3630,6 +3633,17 @@ function start(data: unknown) {
   if (!b) return null;
   world.rig.goal.set(b.x, b.y * 0.5, b.z);
   world.rig.target.set(b.x, b.y * 0.5, b.z);
+  if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+  return b;
+};
+// Solta agora o bando de arribação do tema (`Theme.migration`), já na fração `at` da travessia (0,5 = sobre o meio do
+// tabuleiro), e centraliza a câmera na ave da frente.
+(window as unknown as { __migracao: (zoom?: number, at?: number) => { x: number; y: number; z: number } | null }).__migracao = (zoom, at = 0.5) => {
+  if (!world.life.migrate(at)) return null;
+  const b = world.life.migrantPos();
+  if (!b) return null;
+  world.rig.goal.set(b.x, b.y, b.z);
+  world.rig.target.set(b.x, b.y, b.z);
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return b;
 };
