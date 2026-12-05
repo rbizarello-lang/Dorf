@@ -2837,6 +2837,11 @@ export class World {
   private centerNext = 0;
   /** A era do tabuleiro que o mundo já mostra (rebuild, eraUp e lote instantâneo); os ganchos de depuração não mexem nela. */
   private syncedEra = 0;
+  /**
+   * Cota do miolo plano da peça inicial (`coreH` em `buildTile`): o Centro e os monumentos ficam nela, não na cota 0, senão a praça
+   * afundava num buraco quando a encosta subia em volta. Muda quando uma vizinha refaz a encosta da peça (`syncCenterLift`).
+   */
+  private centerLift = 0;
 
   /** O Centro é um objeto avulso sobre a peça inicial, fora dos pools: trocar de era não reconstrói nada. */
   private setCenter(era: number) {
@@ -2851,7 +2856,8 @@ export class World {
     if (!geo) return;
     const m = new THREE.InstancedMesh(instGeometry(geo, 1), this.lib.material('center'), 1);
     const k = this.theme.centerScale ?? 1;
-    m.setMatrixAt(0, tmpM.makeScale(k, k, k));
+    this.centerLift = this.riseAt(0, 0);
+    m.setMatrixAt(0, tmpM.makeTranslation(0, this.centerLift, 0).multiply(tmpM2.makeScale(k, k, k)));
     setInstColor(m, 0, tmpColor.set(this.theme.ui.accent));
     m.castShadow = this.quality !== 'low';
     m.receiveShadow = true;
@@ -2883,7 +2889,7 @@ export class World {
       const ring = 0.23 * (this.theme.centerScale ?? 1);
       const x = Math.cos(ang) * ring, z = Math.sin(ang) * ring;
       const mesh = new THREE.InstancedMesh(instGeometry(geo, 1), this.lib.material(`monument:${k}`), 1);
-      mesh.setMatrixAt(0, tmpM.makeTranslation(x, 0, z).multiply(tmpM2.makeRotationY(Math.atan2(x, z))));
+      mesh.setMatrixAt(0, tmpM.makeTranslation(x, this.riseAt(x, z), z).multiply(tmpM2.makeRotationY(Math.atan2(x, z))));
       setInstColor(mesh, 0, tmpColor.set('#ffffff'));
       mesh.castShadow = this.quality !== 'low';
       mesh.receiveShadow = true;
@@ -2944,7 +2950,22 @@ export class World {
     }
   }
 
+  /** O Centro e os monumentos acompanham a cota da praça quando a peça inicial é refeita (uma vizinha mudou a encosta dela). */
+  private syncCenterLift() {
+    if (!this.center) return;
+    const lift = this.riseAt(0, 0);
+    if (Math.abs(lift - this.centerLift) < 1e-4) return;
+    this.centerLift = lift;
+    if (this.monumentMeshes.length) this.placeMonuments();
+    if (this.centerAnim >= 0) return; // a animação da era reescreve a matriz neste quadro
+    const k = this.theme.centerScale ?? 1;
+    this.center.setMatrixAt(0, tmpM.makeTranslation(0, lift, 0).multiply(tmpM2.makeScale(k, k, k)));
+    this.center.instanceMatrix.needsUpdate = true;
+    this.center.computeBoundingSphere();
+  }
+
   private stepCenter(dt: number) {
+    this.syncCenterLift();
     if (this.centerAnim < 0 || !this.center) return;
     const t = (this.centerAnim += dt);
     const SINK = 0.22, RISE = 0.9;
@@ -2953,7 +2974,7 @@ export class World {
     else {
       if (this.centerEra !== this.centerNext) {
         this.setCenter(this.centerNext);
-        this.burst(0, 0, 'dust', 34);
+        this.burst(0, 0, 'dust', 34, 0, this.centerLift);
         this.setHouseEra(this.centerNext, true);
       }
       const b = Math.min(1, (t - SINK) / RISE);
@@ -2962,7 +2983,7 @@ export class World {
       if (b >= 1) this.centerAnim = -1;
     }
     const k = this.theme.centerScale ?? 1;
-    this.center?.setMatrixAt(0, tmpM.makeScale(xz * k, y * k, xz * k));
+    this.center?.setMatrixAt(0, tmpM.makeTranslation(0, this.centerLift, 0).multiply(tmpM2.makeScale(xz * k, y * k, xz * k)));
     if (this.center) this.center.instanceMatrix.needsUpdate = true;
   }
 
@@ -5211,8 +5232,8 @@ export class World {
     }
   }
 
-  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0) {
-    const h = this.heightAt(x, z);
+  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0, lift = 0) {
+    const h = this.heightAt(x, z) + lift;
     if (kind === 'dust') this.sprites.dust(x, z, tc(this.theme.smoke), n, h);
     else this.sprites.sparkle(x, z, tc(this.theme.sparkle), n, y + h);
   }
