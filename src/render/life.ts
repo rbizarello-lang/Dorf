@@ -372,14 +372,16 @@ interface SkyStyle {
   size: number;
 }
 const SKY_BASE: SkyStyle = { form: 'v', rate: 7, fold: 0.65, glide: 0, bank: 0, spread: 0, n: [5, 7], h: [1.5, 2.3], r: [1.2, 2.8], w: [0.22, 0.37], size: 1 };
+// Ritmo calmo (preferência do Roger, 05/12/2026: "movimentos devem ser mais lentos"): a volta mais rápida (o andorinhão) leva
+// ~13 s, e as ondas de cada ave no bando solto levam de 10 a 25 s.
 const SKY_STYLE: Partial<Record<SkyBirdKit, Partial<SkyStyle>>> = {
-  kievit: { form: 'loose', rate: 4.2, fold: 0.75, glide: 0.08, bank: 0.35, spread: 0.32, n: [6, 10], h: [1.1, 1.7], r: [1.0, 2.2], w: [0.22, 0.34], size: 1.25 },
-  abutre: { form: 'kettle', rate: 2.2, fold: 0.3, glide: 0.88, bank: 0.32, n: [2, 4], h: [2.2, 3.0], r: [0.9, 1.6], w: [0.12, 0.18], size: 1.15 },
-  milhafre: { form: 'kettle', rate: 2.6, fold: 0.32, glide: 0.82, bank: 0.38, n: [2, 5], h: [1.9, 2.7], r: [0.8, 1.5], w: [0.14, 0.21], size: 1.15 },
-  corvo: { form: 'loose', rate: 3.0, fold: 0.5, glide: 0.18, bank: 0.2, spread: 0.3, n: [3, 6], h: [1.4, 2.1], r: [1.2, 2.4], w: [0.14, 0.22], size: 1.2 },
-  gralha: { form: 'loose', rate: 6.0, fold: 0.6, glide: 0.4, bank: 0.55, spread: 0.42, n: [7, 12], h: [1.6, 2.6], r: [0.8, 1.8], w: [0.28, 0.45], size: 1.25 },
-  andorinhao: { form: 'loose', rate: 12, fold: 0.45, glide: 0.45, bank: 0.6, spread: 0.6, n: [6, 10], h: [1.0, 1.6], r: [1.4, 2.6], w: [0.5, 0.75], size: 1.55 },
-  pombo: { form: 'loose', rate: 9, fold: 0.6, glide: 0.25, bank: 0.45, spread: 0.16, n: [8, 13], h: [1.3, 2.0], r: [0.9, 1.8], w: [0.34, 0.48], size: 1.3 },
+  kievit: { form: 'loose', rate: 4.2, fold: 0.75, glide: 0.08, bank: 0.35, spread: 0.32, n: [6, 10], h: [1.1, 1.7], r: [1.0, 2.2], w: [0.16, 0.26], size: 1.25 },
+  abutre: { form: 'kettle', rate: 2.2, fold: 0.3, glide: 0.88, bank: 0.32, n: [2, 4], h: [2.2, 3.0], r: [0.9, 1.6], w: [0.09, 0.14], size: 1.15 },
+  milhafre: { form: 'kettle', rate: 2.6, fold: 0.32, glide: 0.82, bank: 0.38, n: [2, 5], h: [1.9, 2.7], r: [0.8, 1.5], w: [0.1, 0.16], size: 1.15 },
+  corvo: { form: 'loose', rate: 3.0, fold: 0.5, glide: 0.18, bank: 0.2, spread: 0.3, n: [3, 6], h: [1.4, 2.1], r: [1.2, 2.4], w: [0.12, 0.18], size: 1.2 },
+  gralha: { form: 'loose', rate: 5.0, fold: 0.6, glide: 0.4, bank: 0.55, spread: 0.42, n: [7, 12], h: [1.6, 2.6], r: [0.8, 1.8], w: [0.2, 0.32], size: 1.25 },
+  andorinhao: { form: 'loose', rate: 10, fold: 0.45, glide: 0.45, bank: 0.6, spread: 0.6, n: [6, 10], h: [1.0, 1.6], r: [1.4, 2.6], w: [0.32, 0.48], size: 1.55 },
+  pombo: { form: 'loose', rate: 7.5, fold: 0.6, glide: 0.25, bank: 0.45, spread: 0.16, n: [8, 13], h: [1.3, 2.0], r: [0.9, 1.8], w: [0.24, 0.34], size: 1.3 },
 };
 const skyStyles = new Map<SkyBirdKit | undefined, SkyStyle>();
 /** O estilo de voo da ave, resolvido uma vez por kit (o `updateBirds` o lê a cada quadro). */
@@ -1970,7 +1972,7 @@ export class Life {
         // de verdade (a do bando mais a da onda), e a ave inclina para o lado em que está virando.
         const vx0 = -Math.sin(f.ang) * f.r * f.w, vz0 = Math.cos(f.ang) * f.r * f.w;
         for (let k = 0; k < f.n; k++) {
-          const ak = 0.35 + 0.55 * frac(k * 0.37 + 0.2), bk = 0.3 + 0.55 * frac(k * 0.71 + 0.5), pk = k * 2.1, qk = k * 1.3;
+          const ak = 0.25 + 0.4 * frac(k * 0.37 + 0.2), bk = 0.22 + 0.4 * frac(k * 0.71 + 0.5), pk = k * 2.1, qk = k * 1.3;
           const sp = st.spread * (0.4 + 0.6 * frac(k * 0.29 + 0.3));
           const ox = Math.sin(t * ak + pk) * sp, oz = Math.cos(t * bk + qk) * sp;
           const vx = vx0 + Math.cos(t * ak + pk) * sp * ak, vz = vz0 - Math.sin(t * bk + qk) * sp * bk;
