@@ -224,6 +224,7 @@ export const brasil: Theme = {
     fisher: 0.5,
     woodcutter: 0.3,
     campfire: 0.5,
+    bonfire: 0.5,
     bunting: ['#d94f3a', '#e8b83a', '#3f7fb8', '#2f7f5f'],
     garden: 0.4,
     meadow: 0.45,
@@ -257,6 +258,8 @@ export const brasil: Theme = {
   grade: { shadow: '#5a5a8c', light: '#ffc070', saturation: 1.06 },
   atmos: { haze: 0.9, hazeColor: '#f0e2c0', wind: 0.85, filter: [1.04, 1, 0.94] },
   roadLamps: true,
+  // Luz de rua (estudo da luz, onda 2): o lampião de braço de ferro das vilas do ouro.
+  streetLight: { kit: 'braco', color: '#2f3a36' },
   synergy: { lumber: 'Serraria', mill: 'Engenho', pasture: 'Pouso de tropa', apiary: 'Apiário de jataí' },
   blessingNames: { cartographers: 'Bandeirantes', pilgrims: 'Romeiros' },
   folk: { skin: '#a8714a', hat: 'straw', hatColor: '#d8c9a0' },

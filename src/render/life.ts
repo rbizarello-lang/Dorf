@@ -11,6 +11,7 @@ import { WAKES, WAKE_MAX, WAKE_N } from './materials';
 import { LEVEL_STEP, railCurve, RAMP_ROAD, ROAD_Y, WATER_Y } from './tileBuilder';
 import { TJALK_MAST_FOOT } from './kits/holanda';
 import { warpPath, type Warp } from './fluid';
+import { HALO_R, makeHalo } from './beam';
 
 // Vida do mapa: tudo que se move depois de assentado.
 // - pás de moinho e rodas d'água girando
@@ -246,7 +247,12 @@ interface Villager {
   talk: Villager | null;
   /** Até quando (relógio do mundo) não puxa conversa de novo: quem acabou de conversar segue o caminho. */
   chatAfter: number;
+  /** Vigia da noite (estudo da luz, onda 2): quando os outros se recolhem, este segue a ronda com a lanterna acesa. */
+  watch: boolean;
 }
+
+/** Um vigia a cada tantos moradores (o primeiro morador do mapa já é um). */
+const WATCH_EVERY = 4;
 
 const VILLAGER_KITS = ['folk:sack', 'folk:walk', 'folk:basket'] as const;
 type VillagerKit = (typeof VILLAGER_KITS)[number];
@@ -526,6 +532,7 @@ export class Life {
     this.bobbers = [];
     this.bridges = [];
     this.scoutRide = null;
+    if (this.halo) this.halo.visible = false;
     this.theme = theme;
     this.beast.set(theme.animals.colors[0]);
     this.house.set(theme.ui.accent);
@@ -705,6 +712,7 @@ export class Life {
           shirt: new THREE.Color(Math.random() < 0.5 ? th.ui.accent : roofs[Math.floor(Math.random() * roofs.length)]),
           x, z, heading: 0,
           kit: this.villagerKit(), plaza: false, talk: null, chatAfter: 0,
+          watch: this.villagers.filter((o) => o.watch).length * WATCH_EVERY <= this.villagers.length,
         };
         this.pickExit(v, ve);
         this.villagerRoute(v);
@@ -800,7 +808,8 @@ export class Life {
           v.stopAt = 0;
           v.wait = 1 + Math.random() * 2;
           v.plaza = true;
-          const o = this.villagers.find((o) => o !== v && o.tile === v.tile && o.plaza && !o.talk && o.wait > 0.4);
+          // De noite só o vigia está na rua: ninguém com quem conversar.
+          const o = this.home < 1 ? undefined : this.villagers.find((o) => o !== v && o.tile === v.tile && o.plaza && !o.talk && o.wait > 0.4);
           if (o) {
             v.talk = o;
             o.talk = v;
@@ -831,7 +840,7 @@ export class Life {
     const vs = this.villagers;
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];
-      if (v.talk || v.wait > 0 || v.chatAfter > this.time) continue;
+      if (v.talk || v.wait > 0 || v.chatAfter > this.time || this.home < 1) continue;
       for (let j = i + 1; j < vs.length; j++) {
         const o = vs[j];
         if (o.talk || o.wait > 0 || o.chatAfter > this.time || o.tile !== v.tile || Math.hypot(o.x - v.x, o.z - v.z) > CHAT_NEAR) continue;
@@ -1058,6 +1067,7 @@ export class Life {
       const p = this.pools.get(k);
       if (p) p.mesh.visible = show;
     }
+    this.updateWatch();
     if (!show) return;
     const n = { 'folk:axe': 0, 'folk:hoe': 0, 'folk:sack': 0 };
     const s = this.home;
@@ -1122,6 +1132,47 @@ export class Life {
     for (const k of ['folk:walk', 'folk:basket'] as const) vk[k]?.commit(vn[k]);
     for (const [k, c] of Object.entries(n)) pools[k as keyof typeof n]?.commit(c);
   }
+
+  /** Vigias da noite (`Villager.watch`): quando a gente se recolhe (`home` cai), o vigia troca de figura (a de lanterna cresce
+   * enquanto a de dia encolhe, no mesmo lugar) e segue a ronda pelas ruas, com o halo da lanterna no chão. Só de perto. */
+  private updateWatch() {
+    const k = 1 - this.home;
+    const on = this.watch && this.folkNear && k > 0 && !!this.lib.geo('folk:watch') && this.villagers.some((v) => v.watch);
+    const had = this.pools.get('folk:watch');
+    if (had) had.mesh.visible = on;
+    if (this.halo) this.halo.visible = on;
+    this.watching = 0;
+    if (!on) return;
+    const p = this.pool('folk:watch');
+    if (!p) return;
+    if (!this.halo) this.root.add((this.halo = makeHalo(VILLAGER_MAX)));
+    const halo = this.halo;
+    halo.visible = true;
+    const t = this.time;
+    let n = 0;
+    for (const v of this.villagers) {
+      if (!v.watch) continue;
+      const ox = -Math.sin(v.heading) * 0.02, oz = Math.cos(v.heading) * 0.02;
+      const x = v.x + ox, z = v.z + oz, y = 0.005 + this.roadLift(x, z);
+      const bob = v.wait > 0 ? 0 : Math.abs(Math.sin(t * 9 + v.speed * 50)) * 0.003;
+      q4.setFromAxisAngle(UP, -v.heading);
+      m4.compose(v3.set(x, y + bob, z), q4, s3.setScalar(k));
+      p.set(n, m4, v.shirt);
+      // O halo fica um pouco à frente, onde a lanterna está, e respira de leve com a chama.
+      const r = HALO_R * k * (1 + 0.04 * Math.sin(t * 5.3 + v.speed * 70));
+      m4.compose(v3.set(x + Math.cos(v.heading) * 0.014, y + 0.007, z + Math.sin(v.heading) * 0.014), q4.identity(), s3.set(r, 1, r));
+      halo.setMatrixAt(n, m4);
+      n++;
+    }
+    p.commit(n);
+    halo.count = n;
+    halo.instanceMatrix.needsUpdate = true;
+    this.watching = n;
+  }
+  /** Liga os vigias (a luz padrão; `?luz=diorama`, `?luz=base` e `?luzes=base` os tiram). */
+  watch = true;
+  private halo: THREE.InstancedMesh | null = null;
+  private watching = 0;
 
   /** Pastores, lavadeiras, vendedores, pescadores e cães: como os aldeões, só de perto e de dia (`home`, que o `updateFolk` acabou de atualizar). */
   private updateIdlers() {
@@ -1849,6 +1900,7 @@ export class Life {
       vehicles: this.movers.filter((m) => !m.boat && !m.folk).length,
       folk: this.folkCount(),
       villagers: this.villagers.length,
+      watchmen: this.watching,
       chats: this.villagers.filter((v) => v.talk).length / 2,
       scout: this.scoutRide ? 1 : 0,
       animals: this.animals.length,
