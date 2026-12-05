@@ -1908,11 +1908,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     return Math.max(under(top + (Math.min(h, bankHeight) - top) * seam), floor);
   };
   // O miolo plano fica na cota do terreno em volta dele (a média de um anel em `podiumOut`), não na cota 0: com a encosta subindo
-  // em toda a volta, o patamar no 0 punha a maravilha, o marco e a peça especial no fundo de um buraco. Fica no 0, como antes, a
-  // peça do Centro (o Centro e os monumentos são postos pelo `World` na cota 0), a peça com água ou via (o leito e a pista ficam no
-  // fundo do vale) e o relevo de antes (`?relevo=base`).
+  // em toda a volta, o patamar no 0 punha a maravilha, o marco, a peça especial e a praça do Centro no fundo de um buraco (o `World`
+  // lê a cota com `riseAt` e põe ali o Centro, os monumentos e a maravilha). Fica no 0, como antes, a peça com água ou via (o leito e a
+  // pista ficam no fundo do vale) e o relevo de antes (`?relevo=base`).
   let coreH = 0;
-  if (hillOn && flatCore && !opts.center && !!opts.hill!.corners && !field && !road.paths.length) {
+  if (hillOn && flatCore && !!opts.hill!.corners && !field && !road.paths.length) {
     const K = 12;
     for (let k = 0; k < K; k++) {
       const a = ((k + 0.5) / K) * Math.PI * 2, x = Math.cos(a) * podiumOut, z = Math.sin(a) * podiumOut;
