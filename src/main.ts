@@ -107,7 +107,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], estacao: ['0', '1', '2', '3'], serras: ['0'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -206,8 +206,13 @@ if (params.get('vegetacao') === 'base') {
 setForestBase(params.get('mata') === 'base');
 // `?vila=base`: a vila sem os quintais e as muretas do item 3.1 da rodada 2, para capturas antes e depois.
 setYardBase(params.get('vila') === 'base');
-// `?arrozal=base` (ou `#arrozal=base`): o arrozal e o chá de antes do polimento de 04/12/2026 (lâmina, taipas, sebe do chá, colheita).
-setArrozalBase(params.get('arrozal') === 'base');
+// `?arrozal=base` (ou `#arrozal=base`): o arrozal em patamares de antes do polimento de 04/12/2026; `?arrozal=patamar`, os patamares
+// polidos (rentes ao chão, lâmina drapeada, sebe do chá, colheita). Sem a chave, o campo grande alagado (`Theme.paddyFields`).
+{
+  const a = params.get('arrozal');
+  if (a === 'base' || a === 'patamar') for (const th of THEMES) if (th.arrozalBefore) Object.assign(th, th.arrozalBefore);
+  setArrozalBase(a === 'base');
+}
 // `?arvores=base` (ou `#arvores=base`): as árvores de antes das de miniatura, para capturas antes e depois com o mesmo build.
 setTreeBase(params.get('arvores') === 'base');
 setRowBase(params.get('quadra') === 'base');

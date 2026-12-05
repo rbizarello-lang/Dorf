@@ -67,7 +67,7 @@ import {
   vertexColor,
 } from 'three/tsl';
 import { GROUND_EXTENT, GROUND_SIZE, HEIGHT_RANGE, groundMap } from './groundMap';
-import { GROUND_COLOR_RANGE, TULIP_OFF, TULIP_TOP } from './groundMesh';
+import { GROUND_COLOR_RANGE, PADDY_A, TULIP_OFF, TULIP_TOP } from './groundMesh';
 import { auroraSky } from './aurora';
 import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap } from './seaMap';
@@ -144,6 +144,11 @@ export const U = {
   /** Tom da folhagem do campo em faixas, multiplicado no verde da tulipa (1 = como sempre; a lavanda puxa para o cinza-sálvia). */
   tulipLeaf: uniform(new THREE.Vector3(1, 1, 1)),
   tulipColors: Array.from({ length: TULIP_PALETTE_SIZE }, () => uniform(new THREE.Color())),
+  /** Arrozal alagado no campo grande (Theme.paddyFields): 1 liga a água e as taipas no chão das peças marcadas (`PADDY_A`); a cor da água, a da taipa e o passo dos talhões. */
+  paddyField: uniform(0),
+  paddyWater: uniform(new THREE.Color('#3f6b66')),
+  paddyBund: uniform(new THREE.Color('#7d8a55')),
+  paddyPitch: uniform(0.34),
   /** Força do vento do tema (1 = o balanço de sempre). */
   gust: uniform(1),
   /** Várzea (Theme.floodplain): 1 liga a cor fértil perto do rio (0 na pilha e nos temas sem ela), alcance em unidades do mundo e a cor. */
@@ -848,6 +853,10 @@ const seamAt = Fn(() => {
   return vec4(col, k);
 });
 
+/** Arrozal alagado (Theme.paddyFields): passo padrão dos talhões, giro da grade das taipas no mundo e meia largura da taipa (unidades do mundo). */
+export const PADDY_PITCH = 0.34;
+const PADDY_TURN = 0.38, PADDY_BUND = 0.0075;
+
 export function makeGroundMaterial(land = false) {
   const m = new LitMaterial({ roughness: 0.95, metalness: 0, flatShading: true });
   m.positionNode = displaced();
@@ -970,6 +979,27 @@ export function makeGroundMaterial(land = false) {
   const riverD = texture(riverMap.texture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(RIVER_DMAX);
   const nearRiver = float(1).sub(smoothstep(U.floodReach.mul(0.3), U.floodReach, riverD));
   const fertile = nearRiver.mul(U.flood).mul(sp.x.add(sp.z).mul(1.4).min(1)).mul(top).mul(0.92);
+  // --- Arrozal alagado no campo grande (U.paddyField, Theme.paddyFields): na peça marcada pelo alfa da cor (`PADDY_A`), o chão da
+  // lavoura vira água rasa com taipas finas numa grade do mundo, então os talhões se emendam de peça em peça, sem corredor de prado.
+  const padA = vertexColor().a;
+  // Só nas células da lavoura (`lavouraCells`): o miolo delas leva peso de plantação 0,6 e nada dos outros (`spIn` no `tileBuilder`),
+  // a beira 0,25 e o resto do setor, 1. Pelos pesos do vértice (`sp0`), que o campo contínuo não troca: a água acaba no contorno
+  // arredondado do campo, e não na reta do hexágono.
+  const padCell = smoothstep(0.3, 0.55, sp0.z).mul(float(1).sub(smoothstep(0.75, 0.9, sp0.x.add(sp0.y).add(sp0.z).add(sp0.w))));
+  const padK = U.paddyField.mul(step(PADDY_A - 0.03, padA)).mul(step(padA, PADDY_A + 0.03)).mul(padCell).mul(smoothstep(0.68, 0.86, normalWorld.y));
+  // A grade gira `PADDY_TURN` e ondula pelo ruído (a taipa segue o terreno, não a régua); cada faixa tem o seu comprimento de talhão.
+  const pw = p.add(vec2(texture(noiseTex, p.mul(0.37)).a, texture(noiseTex, p.mul(0.37).add(vec2(0.41, 0.17))).a).sub(0.5).mul(0.09));
+  const pu = pw.dot(vec2(Math.cos(PADDY_TURN), Math.sin(PADDY_TURN))).div(U.paddyPitch);
+  const pRow = floor(pu);
+  const pLen = hash(pRow.mul(1.7).add(3.1)).mul(0.9).add(0.9);
+  const pv = pw.dot(vec2(-Math.sin(PADDY_TURN), Math.cos(PADDY_TURN))).div(U.paddyPitch.mul(pLen)).add(hash(pRow.add(11.3)));
+  const pCol = floor(pv);
+  const padD = min(min(fract(pu), float(1).sub(fract(pu))), min(fract(pv), float(1).sub(fract(pv))).mul(pLen)).mul(U.paddyPitch);
+  const padAA = fwidth(padD).mul(0.8).max(0.0008);
+  const padBund = float(1).sub(smoothstep(float(PADDY_BUND).sub(padAA), float(PADDY_BUND).add(padAA), padD));
+  // Água sem taipa (rugosidade baixa e normal lisa: o céu aparece nela); cada talhão com o seu tom, um mais claro, outro de lama.
+  const padWet = padK.mul(float(1).sub(padBund));
+  const padTone = hash(pRow.mul(31.7).add(pCol.mul(7.3)));
   const base = Fn(() => {
     const rgb = mix(base0, U.floodColor, fertile).toVar();
     If(U.tulipField.greaterThan(0), () => {
@@ -1032,6 +1062,11 @@ export function makeGroundMaterial(land = false) {
       const cultivated = smoothstep(0.36, 0.78, sp.z.sub(sp.w.mul(0.21))).mul(smoothstep(0.68, 0.86, normalWorld.y)).mul(float(1).sub(offBand));
       rgb.assign(mix(rgb, rowColor, cultivated));
     });
+    If(U.paddyField.greaterThan(0), () => {
+      const water = U.paddyWater.mul(mix(0.8, 1.14, padTone)).mul(mix(0.94, 1.05, fine));
+      const bund = U.paddyBund.mul(mix(0.84, 1.1, grain));
+      rgb.assign(mix(rgb, mix(water, bund, padBund), padK));
+    });
     return rgb;
   })();
   // `fieldSnow` (Theme.fieldSnow) tira neve só das parcelas de plantação (o gelo do lago congelado); 1 = como sempre.
@@ -1066,9 +1101,10 @@ export function makeGroundMaterial(land = false) {
   const furrow = vec2(ca, sa).mul(cos(p.x.mul(ca).add(p.y.mul(sa)).mul(52)).mul(0.22).mul(wField).mul(micro));
   // Pedras abauladas: a normal inclina do meio para a borda de cada pedra (só onde há calçamento).
   const dome = cf.sub(0.5).mul(paved.mul(wVill).mul(0.55)).mul(cStone).mul(micro);
-  const tilt = s1.add(s2).add(s3).add(furrow).add(dome);
+  const tilt = s1.add(s2).add(s3).add(furrow).add(dome).mul(float(1).sub(padWet.mul(0.85)));
   const nW = vec3(nG.x.sub(tilt.x), nG.y, nG.z.sub(tilt.y)).normalize();
   m.normalNode = mix(normalView, cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize(), top);
+  m.roughnessNode = mix(float(0.95), float(0.32), padWet);
   m.emissiveNode = ERA_GOLD.mul(eraBand(positionWorld, U.time));
   m.receivedShadowNode = shadowWithClouds;
   return m;

@@ -19,6 +19,14 @@ Ao ver as pranchas, o Roger pediu para tirar "a forma (hexagonal, retangular, qu
 
 Agora, fora do `?arrozal=base`: a parcela fica rente ao chão (`h` de 2,5 mm, com degraus de 0,8 mm só contra o z-fighting), as faixas ficam no mesmo plano (`tH` = 0), a divisa entre elas é uma taipa baixa de terra de duas faces em rampa, com o capim na crista (nada de paredão), e o miolo vai a 95% da parcela (era 88%): entre um talhão e o do lado sobra só a faixa de uma taipa, e a lavoura lê como um campo dividido, não como poças soltas na terra. O passo do arroz cresceu um pouco para pagar o miolo maior. Pranchas `p-sem-pedestal-perto.jpg` e `p-sem-pedestal-jogo.jpg` (antes = a `main`).
 
+## Campo grande alagado (04/12/2026, terceiro pedido do Roger)
+
+Com a prancha dos nove temas à vista, o Roger escreveu: "o oriente é, de fato, o único que manteve o estilo anterior. É o problema a ser ajustado. Os demais estão bons." A crítica de design (agente Fable, a pedido dele) apontou a borda escura e dura dos talhões, os lóbulos azuis com corredores de prado entre eles, o azul chapado que lia como piscina e três tratamentos diferentes na mesma peça (faixas, sebes sobre terra nua, canteiros cercados), e recomendou o campo grande dos outros temas com a água e as taipas no material do chão.
+
+Feito assim: o Oriente perde os patamares (`Theme.terraces` foi para `Theme.arrozalBefore`) e planta no campo grande, como os outros oito. A peça de arroz de lâmina marca o chão pelo alfa da cor (`PADDY_A`, `groundMesh.ts`), e o material do chão (`U.paddyField`, `Theme.paddyFields`) desenha nela, só dentro das células da lavoura (pelos pesos do vértice: o miolo das células leva 0,6 de plantação e o resto do setor, 1), a água verde-petróleo com rugosidade baixa e normal lisa, um tom por talhão, e as taipas finas numa grade do mundo girada e ondulada pelo ruído, com talhões de comprimento próprio em cada faixa: os talhões se emendam de peça em peça, sem geometria nova. As mudas se abrem 1,25× e ficam a 85% (`PADDY_OPEN`, `PADDY_SEEDLING`) para a água aparecer entre elas. A vida do arrozal passa para `paddyFields.life`: quem planta e a garça no alagado, e um varal de secagem por peça de arroz maduro (vários liam como cerca). O chão do arroz de lâmina ficou um tom mais fundo (`soil`), para a beira do campo não clarear.
+
+`?arrozal=base` volta ao arrozal da `main` e `?arrozal=patamar`, aos patamares polidos deste PR (rentes ao chão, talhões colados). Prancha `p-campo-alagado.jpg` (antes = a `main`).
+
 ## Custo
 
 `?stress=300&quality=high&seed=42&theme=oriental&webgl`, contra `&arrozal=base` (mesmo build):
@@ -28,6 +36,7 @@ Agora, fora do `?arrozal=base`: a parcela fica rente ao chão (`h` de 2,5 mm, co
 | antes | 129 | 1.325.580 | 31.909 | 494 mil |
 | depois | 130 | 1.435.277 (+8,3%) | 33.725 | 538 mil |
 | sem pedestal | 130 | 1.437.183 (+8,3%) | 34.346 | 570 mil |
+| campo grande alagado | 132 | 1.425 mil (+7,4%) | 45.429 | n/d |
 
 (Nesta medida o chão de antes saiu 536 mil, e não 494 mil: o contador de chão do `__stats` varia com o quadro da medida; os triângulos totais batem.) O chão sobe pela lâmina e pelas taipas; o arroz sobe pela densidade; o chá cai (uma sebe por trecho no lugar das duas metades `crop:tea` e `crop:tea~`). As sebes de chá não fazem sombra, como as outras plantações (`castsShadow`); o varal faz.
 

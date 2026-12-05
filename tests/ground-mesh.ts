@@ -3,7 +3,7 @@
 // de chaves de texto (outra conta, sem a tabela de dispersão) que a soldagem não deixou repetido nem juntou vértices diferentes.
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
-import { GROUND_COLOR_RANGE, groundClip, groundGeometry, packGround, TULIP_OFF, TULIP_TOP, weldGround } from '../src/render/groundMesh';
+import { GROUND_COLOR_RANGE, groundClip, groundGeometry, packGround, PADDY_A, TULIP_OFF, TULIP_TOP, weldGround } from '../src/render/groundMesh';
 import { buildTile } from '../src/render/tileBuilder';
 import { THEMES } from '../src/themes/themes';
 
@@ -58,9 +58,10 @@ for (const theme of THEMES) {
     const pos = g.getAttribute('position'), col = g.getAttribute('color'), spl = g.getAttribute('splat'), idx = g.getIndex()!;
     ok(idx.count === n && pos.count === w.unique, `${name}: tamanhos da geometria`);
     ok(col.itemSize === 4 && spl.itemSize === 4 && col.normalized && spl.normalized, `${name}: cor e pesos em 4 × 16 bits normalizados`);
-    // O alfa é a floração das faixas de tulipa: cheio sem faixa, `TULIP_OFF` na lavoura fora da faixa, estágio ÷ 3 × `TULIP_TOP` na faixa.
+    // O alfa é a floração das faixas de tulipa: cheio sem faixa, `TULIP_OFF` na lavoura fora da faixa, estágio ÷ 3 × `TULIP_TOP` na faixa;
+    // o arrozal alagado (estágio -2, `Theme.paddyFields`) leva `PADDY_A`.
     const st = b.tulipStage;
-    const alpha = st === undefined ? 1 : st < 0 ? TULIP_OFF : (Math.max(0, Math.min(3, st)) / 3) * TULIP_TOP;
+    const alpha = st === undefined ? 1 : st === -2 ? PADDY_A : st < 0 ? TULIP_OFF : (Math.max(0, Math.min(3, st)) / 3) * TULIP_TOP;
     let bad = 0;
     for (let v = 0; v < n; v++) {
       const u = idx.getX(v);

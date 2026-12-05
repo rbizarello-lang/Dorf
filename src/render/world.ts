@@ -27,7 +27,7 @@ import { MUR, type WallGeo } from './kits/muralha';
 import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
-import { CLOUD_TOP, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
+import { CLOUD_TOP, PADDY_PITCH, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
 import { A, fogNode } from './atmosphere';
 import { CL, makeCloudMesh } from './clouds';
 import { seaMap } from './seaMap';
@@ -1567,6 +1567,13 @@ export class World {
     }
     U.fieldSnow.value = theme.fieldSnow ?? 1;
     U.tulipField.value = theme.tulipFields ? 1 : 0;
+    // Arrozal alagado no campo grande (Theme.paddyFields): a água e as taipas que o material do chão desenha na peça marcada.
+    U.paddyField.value = theme.paddyFields ? 1 : 0;
+    if (theme.paddyFields) {
+      U.paddyWater.value.set(theme.paddyFields.water);
+      U.paddyBund.value.set(theme.paddyFields.bund);
+      U.paddyPitch.value = theme.paddyFields.pitch ?? PADDY_PITCH;
+    }
     const tulip = bandCrop(theme);
     if (tulip) {
       U.tulipSoil.value.set(tulip.soil);

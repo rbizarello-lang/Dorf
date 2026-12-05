@@ -3667,8 +3667,8 @@ export class Lib {
     if (det?.fisher) set('folk:rod', folkGeometry('rod', folk, theme.trunk));
     if (det?.hens) set('yard:hen', henGeometry());
     if (det?.dog) set('yard:dog', dogGeometry());
-    // Vida no arrozal (Theme.terraces.paddy): quem planta na lâmina, a garça parada nela e o varal de secagem do talhão colhido.
-    const paddy = theme.terraces?.paddy;
+    // Vida no arrozal (Theme.terraces.paddy ou Theme.paddyFields.life): quem planta na lâmina, a garça parada nela e o varal de secagem do talhão colhido.
+    const paddy = theme.terraces?.paddy ?? theme.paddyFields?.life;
     if (paddy?.planter) set('folk:plant', folkGeometry('plant', folk, theme.trunk));
     if (paddy?.heron) set('wade:heron', heronGeometry());
     if (paddy?.racks) {

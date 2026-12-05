@@ -521,6 +521,9 @@ export type WeatherKind =
   | 'pollen' // penugem e pólen flutuando, brilham contra a luz
   | 'rain'; // riscos finos e rápidos: só o clima tocável usa (nenhum tema escolhe)
 
+/** Vida no arrozal: chance de quem planta curvado, a garça parada na água (chance e cores) e o varal de secagem do arroz maduro [madeira, palha]. */
+type PaddyLife = { planter?: number; heron?: { chance: number; colors: string[] }; racks?: [string, string] };
+
 export interface Theme {
   id: string;
   name: string;
@@ -666,6 +669,14 @@ export interface Theme {
    */
   tulipFields?: boolean;
   /**
+   * Arrozal alagado no campo grande (pedido do Roger em 04/12/2026: a lavoura do Oriente como a dos outros temas, sem patamares
+   * nem lâminas soltas): a peça cuja lavoura é de arroz de lâmina (`rice` sem `dry`) leva a água no PRÓPRIO chão, desenhada pelo
+   * material (`U.paddyField`): o chão do campo vira `water` (fosco de longe, com o brilho do céu pela rugosidade baixa) e as
+   * taipas são fios de `bund` numa grade do mundo, a `pitch` (padrão 0,34) por talhão, que atravessam as emendas. Sem geometria.
+   * `life` é a vida do arrozal, como em `terraces.paddy`: quem planta e a garça no alagado, o varal de secagem no maduro.
+   */
+  paddyFields?: { water: string; bund: string; pitch?: number; life?: PaddyLife };
+  /**
    * Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. `bergerie` é o aprisco de pedra do mas provençal,
    * `gambrel` o celeiro vermelho de telhado de duas inclinações da Nova Inglaterra e `ahir` o depósito escavado num morrote de
    * tufo da Capadócia (paleta [tufo, madeira, pedra escura]).
@@ -758,7 +769,7 @@ export interface Theme {
      * `racks` ([madeira, palha]) faz das culturas `dry` uma colheita: um patamar já cortado, em restolho, com o varal de secagem
      * (`hazakake`) e quem colhe ao lado. `?arrozal=base` desliga tudo isto (e o resto do polimento do arrozal).
      */
-    paddy?: { planter?: number; heron?: { chance: number; colors: string[] }; racks?: [string, string] };
+    paddy?: PaddyLife;
   };
   /**
    * Comporta entre arrozais (Terraços do Oriente): onde uma borda de plantação encaixa noutra de plantação e as duas casas estão
@@ -938,6 +949,8 @@ export interface Theme {
    * inteiro, como os Alpes, também o nome, a paleta e as eras).
    */
   archBefore?: Partial<Omit<Theme, 'id' | 'archBefore'>>;
+  /** O arrozal em patamares de antes do campo grande alagado (`paddyFields`): `?arrozal=base` e `?arrozal=patamar` o põem de volta. */
+  arrozalBefore?: Partial<Pick<Theme, 'terraces' | 'paddyFields' | 'crops'>>;
   /**
    * A primeira era do tema, no lugar da taipa e palha de todos: o tom que multiplica a parede, o telhado que toma o lugar dos
    * telhados trabalhados, o acabamento (e a cor dele) e a escala. Omitir = taipa clara e palha em meio cilindro, sem acabamento.
