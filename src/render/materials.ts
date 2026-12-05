@@ -625,7 +625,7 @@ function decoMaterial(o: DecoOpts) {
     m.positionNode = displaced((p, t, now) => {
       const b = cropBend(p, hgt, t);
       if (now) sheen.assign(b.gust.mul(clamp(hgt.mul(14), 0, 1)));
-      const down = sink && rest ? sink.add(rest) : sink ?? rest;
+      const down = sink && rest ? sink.add(rest).min(0.2) : sink ?? rest;
       return down ? b.d.sub(vec3(0, down, 0)) : b.d;
     });
     base = base.mul(sheen.mul(0.22).add(1));
@@ -1104,7 +1104,8 @@ export function makeGroundMaterial(land = false) {
   // a normal inclina do meio da faixa para os corredores, na direção das fileiras.
   const banded = cultivated.mul(U.tulipCarpet);
   const furrow = vec2(ca, sa).mul(cos(p.x.mul(ca).add(p.y.mul(sa)).mul(52)).mul(0.22).mul(wField).mul(micro).mul(float(1).sub(banded)));
-  const bedTilt = vec2(TULIP_AXIS_X, TULIP_AXIS_Z).mul(within.mul(-0.55).mul(bed).mul(banded).mul(micro.mul(0.6).add(0.4)));
+  // Na pilha as fileiras seguem o eixo da casa-alvo (`U.tulipPreview`), como as faixas de cor.
+  const bedTilt = mix(U.tulipPreview.xy, vec2(TULIP_AXIS_X, TULIP_AXIS_Z), U.seam).mul(within.mul(-0.55).mul(bed).mul(banded).mul(micro.mul(0.6).add(0.4)));
   // Pedras abauladas: a normal inclina do meio para a borda de cada pedra (só onde há calçamento).
   const dome = cf.sub(0.5).mul(paved.mul(wVill).mul(0.55)).mul(cStone).mul(micro);
   const tilt = s1.add(s2).add(s3).add(furrow).add(dome).add(bedTilt);
