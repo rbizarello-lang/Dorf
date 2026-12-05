@@ -1657,6 +1657,10 @@ export class World {
     U.seasonLeafShare.value = leaf?.share ?? 1;
     if (ground) tmpColor.set(ground.color);
     U.seasonGround.value.set(ground ? tmpColor.r : 0, ground ? tmpColor.g : 0, ground ? tmpColor.b : 0, ground?.amount ?? 0);
+    // Campo em faixas em repouso (a palha do inverno da Holanda): o chão cobre os canteiros e as flores afundam.
+    const rest = this.theme?.tulipFields ? look?.fieldRest : undefined;
+    if (rest) tmpColor.set(rest);
+    U.bandRest.value.set(rest ? tmpColor.r : 0, rest ? tmpColor.g : 0, rest ? tmpColor.b : 0, rest ? 1 : 0);
   }
 
   /** Tipo do clima tocável em curso (ou null). */
@@ -2255,8 +2259,11 @@ export class World {
       // Ponto local desta peça -> mundo (giro de `at.rot` sextos) -> local da vizinha (giro de -nb.rot, menos o centro dela).
       const { x: nx, z: nz } = hexToWorld(nb.q, nb.r);
       const b = -(nb.rot * Math.PI) / 3, dx = nx - cx, dz = nz - cz;
-      list.push({ reach, edge: (w - at.rot + 6) % 6, turn: at.rot - nb.rot, ox: dx * Math.cos(b) - dz * Math.sin(b), oz: dx * Math.sin(b) + dz * Math.cos(b) });
-      sig += `${w}:${key};`;
+      // Platôs da semente: a água da vizinha fica na altura dela (o Relevo e a Terra desenham tudo no nível 0), também a da vizinha
+      // do outro lado de uma cachoeira, senão a emenda seca ao lado da queda, entre esta peça e uma terceira, abria um degrau.
+      const rise = this.flatDraw ? 0 : (this.levelOf(nb.q, nb.r, board) - this.levelOf(at.q, at.r, board)) * LEVEL_STEP;
+      list.push({ reach, edge: (w - at.rot + 6) % 6, turn: at.rot - nb.rot, ox: dx * Math.cos(b) - dz * Math.sin(b), oz: dx * Math.sin(b) + dz * Math.cos(b), rise });
+      sig += `${w}:${key}:${rise};`;
     }
     return { list, sig };
   }

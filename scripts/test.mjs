@@ -32,6 +32,7 @@ const ALL = [
   ['modelos'],
   ['ground-mesh'],
   ['falls'],
+  ['water-seams'],
   ['cordada'],
   ['tile-relief'],
   ['wonder-span', '40'],
