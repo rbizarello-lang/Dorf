@@ -32,6 +32,12 @@ export interface HillProfile {
   corners?: number[];
   center?: number;
   bump?: number;
+  /**
+   * Relevo suave: quais bordas (orientação de origem) já têm vizinha assentada. A margem da água de uma vizinha só puxa a terra
+   * para baixo na divisa com outra peça, onde as duas precisam chegar à mesma cota; na borda ainda aberta a terra fica como está
+   * (a peça é refeita quando a vizinha chega, porque isto entra na assinatura).
+   */
+  seamed?: boolean[];
 }
 
 /** Normal para fora de cada borda (a borda `i` está a 30° + 60°·i). */
@@ -240,6 +246,7 @@ export function softHill(board: Board | null, def: TileDef, at?: { q: number; r:
     corners,
     center,
     bump,
+    seamed: def.edges.map((_, i) => !!nbs[(i + rot) % 6]),
   };
 }
 
@@ -327,5 +334,5 @@ export function hillRiser(profile: HillProfile, x: number, z: number) {
 export function hillSignature(profile: HillProfile | undefined) {
   if (!profile) return '';
   const base = `${profile.shoulders.map((v) => v.toFixed(4)).join(',')}/${profile.rims.map((v) => v.toFixed(4)).join(',')}`;
-  return profile.corners ? `${base}/${profile.corners.map((v) => v.toFixed(4)).join(',')}/${profile.bump!.toFixed(4)}` : base;
+  return profile.corners ? `${base}/${profile.corners.map((v) => v.toFixed(4)).join(',')}/${profile.bump!.toFixed(4)}/${profile.seamed?.map(Number).join('') ?? ''}` : base;
 }

@@ -47,6 +47,11 @@ interface SeasonLook {
   leaf?: { color: string; amount: number; share?: number };
   /** Prado, capim e plantas rasteiras: a cor para onde puxam e quanto (0 a 1). */
   ground?: { color: string; amount: number };
+  /**
+   * O campo em faixas (`Theme.tulipFields`) repousa nesta estação: os canteiros ficam cobertos (a cor é a da cobertura, a palha
+   * dos campos de bulbos no inverno), sem flor, e a neve fica nos corredores. Só aparência.
+   */
+  fieldRest?: string;
 }
 
 /** Corpo da casa (as proporções mudam o caráter da vila). */
@@ -320,6 +325,17 @@ export type PropKit =
   | 'lavanda' // secador com ramos de lavanda de cabeça para baixo e o cesto (Provença)
   | 'sidra'; // barris de sidra e o engradado de maçãs (Nova Inglaterra)
 
+/**
+ * Luz de rua (`Theme.streetLight`, `kits/luzes.ts`), todas de pé no chão e com a frente (+z) virada para a rua:
+ * `lampiao` = poste de madeira com lanterna de quatro vidros e capelo com chaminé (Amsterdã, século XVII); `braseiro` = tigela
+ * de barro com fogo sobre tripé; `andon` = lanterna de papel em caixa de madeira com telhadinho, sobre poste (o tsuji-andon de
+ * Edo); `braco` = poste de ferro com braço em voluta e lanterna sextavada pendurada; `tocha` = cesto de ferro com fogo sobre
+ * estaca; `alpina` = poste de madeira com braço, telhadinho de tabuinhas e lanterna pendurada; `ferragem` = pilar de pedra com
+ * braço de ferro batido e lanterna; `poste` = poste torneado pintado com lanterna de quatro vidros e capelo em pirâmide;
+ * `nicho` = pedra de tufo com a lamparina acesa num nicho em arco.
+ */
+export type StreetLight = 'lampiao' | 'braseiro' | 'andon' | 'braco' | 'tocha' | 'alpina' | 'ferragem' | 'poste' | 'nicho';
+
 /** Lugar da peça onde um detalhe parado pode ficar (`DetailSpec.where`). */
 export type DetailWhere =
   | 'quintal' // encostado num lado de uma casa, de frente para fora
@@ -383,6 +399,8 @@ interface ThemeDetails {
   woodcutter?: number;
   /** Fogueira do pastor ao lado do rebanho, acesa à noite (camada 2): chance por rebanho com pastor. */
   campfire?: number;
+  /** Fogueira na pracinha da vila grande, com a roda de pedras, acesa à noite e com a poça de luz dela (camada 3): chance por peça com pracinha. */
+  bonfire?: number;
   /** Bandeirolas na pracinha (um fio na camada 2, outro na 3): as cores. */
   bunting?: string[];
   /**
@@ -400,10 +418,20 @@ interface ThemeDetails {
   /** Kit da divisa (padrão `divisa`, a cerca de madeira): `muro` = muro de pedra seca, e `fence` passa a dar as cores da pedra. */
   fenceKit?: 'divisa' | 'muro';
 }
-/** Bandos de pássaros do céu (`Theme.skyBirds`). */
-type SkyBirdKit = 'arara';
-/** Ave de arribação do bando em V (`Theme.migration`, `kits/aves.ts`). */
-export type MigrantKit = 'ganso' | 'cegonha' | 'flamingo';
+/**
+ * Bandos de pássaros do céu (`Theme.skyBirds`), as aves do lugar (`kits/aves.ts`; a arara em `kits/brasil.ts`). Cada uma voa
+ * do seu jeito (`SKY_STYLE` em `life.ts`): `kievit` (abibe dos pôlderes, bando solto e bater mole), `abutre` (abutre-do-egito)
+ * e `milhafre` (o tobi das gravuras de Edo) planam em círculos na térmica, `corvo` bate devagar e sem pressa, `gralha`
+ * (gralha-de-bico-amarelo dos Alpes) faz acrobacia em bando, `andorinhao` corta o céu baixo e rápido, `pombo` dá voltas em
+ * bando cerrado.
+ */
+export type SkyBirdKit = 'arara' | 'kievit' | 'abutre' | 'milhafre' | 'corvo' | 'gralha' | 'andorinhao' | 'pombo';
+/**
+ * Ave de arribação do bando em V (`Theme.migration`, `kits/aves.ts`): `ganso` (ganso-do-canadá), `ganso-bravo` (o ganso-bravo
+ * cinzento que inverna na Holanda), `cegonha`, `flamingo`, `ibis` (íbis-sagrado), `tancho` (grou-japonês), `grou` (grou-comum),
+ * `bigua` (o biguá dos rios brasileiros) e `cisne` (cisne-bravo do Norte).
+ */
+export type MigrantKit = 'ganso' | 'ganso-bravo' | 'cegonha' | 'flamingo' | 'ibis' | 'tancho' | 'grou' | 'bigua' | 'cisne';
 
 /** Onde uma espécie de `Theme.fauna` aparece: no prado, na mata, no campo de cultivo, na beira do rio ou dentro da água. */
 type FaunaWhere = 'prado' | 'floresta' | 'campo' | 'margem' | 'agua';
@@ -720,9 +748,12 @@ export interface Theme {
   details?: ThemeDetails;
   /**
    * Bandos do céu no lugar dos pássaros escuros de sempre (os bandos que dão voltas sobre o tabuleiro): o kit e as
-   * cores [corpo, asa, ponta da asa]; `n` é o tamanho do bando (padrão 5 a 7; araras voam em pares, 2 a 4).
+   * cores [corpo, asa, ponta da asa]; `n` é o tamanho do bando (padrão: o do jeito de voar da ave, `SKY_STYLE` em `life.ts`;
+   * araras voam em pares, 2 a 4). As aves do lugar se recolhem à noite.
    */
   skyBirds?: { kit: SkyBirdKit; colors: [string, string, string]; n?: [number, number] };
+  /** O que o estudo das aves (dezembro de 2026) acrescentou ao tema: `?aves=base` tira esses campos, para capturas antes e depois. */
+  birdsAdded?: ('migration' | 'skyBirds')[];
   /**
    * Balões de ar quente à deriva sobre o tabuleiro (kit `balloon`, `kits/capadocia.ts`): de dia e na hora dourada, todos
    * no mesmo vento, devagar, e somem à noite. `colors` são as cores dos gomos (uma por balão, em rodízio); `n` é quantos
@@ -794,11 +825,10 @@ export interface Theme {
    */
   floodplain?: { reach: number; color: string };
   /**
-   * Canais de irrigação (Egito): cada parcela de plantação ganha um canal de água em fileira (às vezes com um canal
-   * cruzado), e as plantas abrem espaço para ele. `color` é a água do canal; `cross` é a chance do canal cruzado.
-   * Só geometria do chão da parcela (o gerador da peça não gasta nada; os canais saem de um gerador à parte).
+   * Irrigação (Egito): o shaduf na margem de todo campo que toca o rio. Os canais de água que cortavam as parcelas saíram em
+   * 05/12/2026 (pedido do Roger: liam como faixas chapadas cor de piscina sobre a lavoura).
    */
-  irrigation?: { color: string; cross: number };
+  irrigation?: boolean;
   /** Efeito de céu: 'aurora' = cortina boreal verde e violeta animada por `U.time`, só à noite: refletida no mar (`surround: 'mar'`), como brilho no fundo da névoa e na cúpula do céu quando o horizonte entra na tela (câmera baixa). O nível Baixo não a desenha. */
   skyFx?: 'aurora';
   /** Sons de ambiente do tema (aves, sapos, grilos, cigarras, vento, gelo, sinos, água), sintetizados. */
@@ -931,6 +961,15 @@ export interface Theme {
   seasonLook?: Partial<Record<0 | 1 | 2 | 3, SeasonLook>>;
   /** Lanternas ao longo da estrada, acesas à noite. */
   roadLamps?: boolean;
+  /**
+   * Luz de rua do tema (estudo da luz, onda 2): o lampião, o braseiro ou a tocha do lugar, com a poça de luz no chão ao pé dele.
+   * Um por rua de vila (com chance `lane`, padrão 0,36), um na pracinha, um na beira da água da peça de vila (`bank`, padrão 0,6:
+   * é ele que o reflexo da água mostra) e um na estrada da peça de vila, no máximo três por peça; com `roadLamps`, ao longo de toda estrada, no lugar da
+   * lanterna comum. `color` tinge o corpo (poste, estaca, pilar ou rocha); o ferro e a chama são do kit. É um enfeite parado
+   * (`prop:luz`): não custa draw call e some de longe com os outros, mas a poça fica. Gerador à parte, antes dos detalhes vivos e
+   * sem depender da camada nem da encosta: o lampião fica onde está quando o mapa cresce. `?luz=diorama` e `?luz=base` voltam ao de antes.
+   */
+  streetLight?: { kit: StreetLight; color: string; lane?: number; bank?: number };
   /** Nomes das interações entre bordas neste tema. */
   synergy: { lumber: string; mill: string; pasture: string; apiary: string };
   rules?: Partial<Rules>;

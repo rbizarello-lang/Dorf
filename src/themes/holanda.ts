@@ -134,7 +134,8 @@ export const holanda: Theme = {
   orchard: { geo: 'apple', colors: ['#6f9e48', '#7aa84e', '#679244'], chance: 0.3, pitch: 0.19, scale: 0.6 },
   // O inverno da Pequena Era do Gelo: a neve fica, e as copas de folha caduca viram galharia parda (sem verde sob a neve).
   seasonLook: {
-    3: { leaf: { color: '#6e5c4a', amount: 0.72, share: 0.85 }, ground: { color: '#a8a27a', amount: 0.3 } },
+    // Os bulbos dormem sob a palha que os cultivadores espalham contra a geada: faixas douradas, a neve nos corredores.
+    3: { leaf: { color: '#6e5c4a', amount: 0.72, share: 0.85 }, ground: { color: '#a8a27a', amount: 0.3 }, fieldRest: '#bba272' },
   },
   rock: '#8a847a',
   berry: '#c0283a',
@@ -170,12 +171,17 @@ export const holanda: Theme = {
     fisher: 0.5,
     woodcutter: 0.2,
     campfire: 0.25,
+    bonfire: 0.25,
     bunting: ['#a64b37', '#e0d3ab', '#395f76'],
     garden: 0.18,
     meadow: 0.25,
     fence: ['#b6a688', '#938467'],
   },
   animals: { kind: 'cow', colors: ['#f2efe8', '#2f2a28', '#f2efe8'] },
+  // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
+  migration: { kit: 'ganso-bravo', colors: ['#8a8378', '#958f85', '#e8893a'], n: [9, 13] },
+  skyBirds: { kit: 'kievit', colors: ['#24332c', '#1a241f', '#f2f0e8'] },
+  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     // Ovelhas nos diques e nos pastos, cavalos de tração nas parcelas e patos nos canais.
     { kind: 'sheep', weight: 1, colors: ['#f2efe8', '#e8e2d4', '#f7f4ee'], time: 'dia', where: 'prado', chance: 0.3 },
@@ -200,6 +206,8 @@ export const holanda: Theme = {
     { kind: 'aves', weight: 0.35 },
     { kind: 'agua', weight: 0.4 },
   ],
+  // Luz de rua (estudo da luz, onda 2): o lampião de óleo de Amsterdã, em poste de madeira pintada.
+  streetLight: { kit: 'lampiao', color: '#34443c' },
   synergy: { lumber: 'Moinho serrador', mill: 'Moinho de drenagem', pasture: 'Pasto de vacas', apiary: 'Colmeias' },
   blessingNames: { cartographers: 'Cartógrafos de Blaeu', builders: 'Mestres de obra', pilgrims: 'Mercadores da Companhia' },
   folk: { skin: '#e8bfa0', hat: 'cap', hatColor: '#f2efe6' },

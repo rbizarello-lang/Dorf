@@ -164,6 +164,7 @@ export const inverno: Theme = {
     fisher: 0.5,
     woodcutter: 0.45,
     campfire: 0.6,
+    bonfire: 0.7,
     bunting: ['#a8322a', '#2f4f6f', '#e8e0d0'],
     garden: 0.3,
     meadow: 0.25,
@@ -171,6 +172,10 @@ export const inverno: Theme = {
   },
   animals: { kind: 'reindeer', colors: ['#a39482', '#8c7c69', '#b8aa97'] },
   // Bichos de passagem: o alce (raro e solitário, na mata ao entardecer) e a raposa-do-ártico no campo nevado.
+  // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
+  migration: { kit: 'cisne', colors: ['#f6f4ee', '#1a1816', '#e8c43a'], n: [5, 9], every: 60 },
+  skyBirds: { kit: 'corvo', colors: ['#17181c', '#22232a', '#101114'] },
+  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     { kind: 'moose', weight: 1, colors: ['#5a4636', '#4a3a2e', '#68503c'], time: 'tarde', where: 'floresta', chance: 0.14 },
     { kind: 'fox', weight: 1, colors: ['#f2f6f9', '#dfe6ec', '#d6c8b4'], time: 'tarde', where: 'prado', chance: 0.18 },
@@ -195,6 +200,8 @@ export const inverno: Theme = {
   season: 3,
   fieldSnow: 0.12,
   relief: { amp: 0.9, style: 'serra', levels: 2, snow: true, rock: '#56616f', range: { height: 5.2, density: 0.6, spread: 0.85, treeline: 0.45, pasture: 0.45, snowline: 1.1, forest: '#3c4f4a', meadow: '#dfe7ee', stone: '#5f6a78' } },
+  // Luz de rua (estudo da luz, onda 2): o cesto de ferro com fogo sobre a estaca alcatroada.
+  streetLight: { kit: 'tocha', color: '#3a2e26' },
   synergy: { lumber: 'Lenhadores e serraria', mill: 'Estabur de peixe', pasture: 'Curral de renas', apiary: 'Colmeias de hidromel' },
   blessingNames: { cartographers: 'Navegadores', builders: 'Construtores de salões', pilgrims: 'Escaldos' },
   folk: { skin: '#e8c4a8', hat: 'hood', hatColor: '#a83a2e' },

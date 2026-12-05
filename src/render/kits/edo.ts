@@ -3,6 +3,7 @@ import type { KitPart, KitTools } from './brasil';
 import type { Prims } from './inverno';
 import { onFace, prism } from './cidade';
 import { lathe, loft, sculpt, type SPart, type V3 } from './escultura';
+import { MARK_LIGHTS } from './luzes';
 
 // O Japão de Edo do estudo da arquitetura (docs/propostas/arquitetura/ESTUDO.md, seção Oriente, decisão D3): os telhados da
 // casa de comerciante (duas águas de telha com o beiral para a rua, o de quatro águas com empena e o de colmo da primeira
@@ -256,6 +257,8 @@ export function gojunotoGeometry(P: Prims, [red, tile, gold]: C3, win: Col, far 
   const t = tools(P, c, parts, far);
   t.add(P.box(0.136, 0.012, 0.136), c.stone, { grad: [0.82, 1.04, 0, 0.012] });
   if (!far) for (let k = 0; k < 4; k++) t.add(onFace(P.box(0.04, 0.007, 0.012, 0, 0, 0.006), (k * Math.PI) / 2, 0.068, 0), shade(c.stone, 0.92));
+  // Par de lanternas de pedra na frente da plataforma: de noite o pé do pagode fica aceso (estudo da luz, onda 2).
+  if (MARK_LIGHTS) for (const s of [1, -1]) t.toro(s * 0.05, 0.012, 0.055, 1.15);
   let y = 0.012;
   for (let i = 0; i < 5; i++) {
     const bw = 0.034 - i * 0.0038, bh = i === 0 ? 0.046 : 0.034, ew = 0.08 - i * 0.0088, last = i === 4;

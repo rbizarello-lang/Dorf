@@ -171,12 +171,17 @@ export const chamonix: Theme = {
     fisher: 0.45,
     woodcutter: 0.45,
     campfire: 0.5,
+    bonfire: 0.5,
     bunting: ['#a83a2f', '#f0ead8', '#2f5f4a'],
     garden: 0.35,
     meadow: 0.5,
     fence: ['#7a5a3e', '#8a6a4a'],
   },
   animals: { kind: 'cow', colors: ['#643e2e', '#825c45', '#e1d8c7'] },
+  // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
+  migration: { kit: 'grou', colors: ['#9fa1a1', '#2a2826', '#b8302a'], n: [9, 15], every: 60 },
+  skyBirds: { kit: 'gralha', colors: ['#15161a', '#1f2026', '#f0cc3c'] },
+  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], time: 'tarde', where: 'floresta', chance: 0.14 },
     { kind: 'fox', weight: 1, colors: ['#a45b33', '#bb7341'], time: 'tarde', where: 'prado', chance: 0.12 },
@@ -223,6 +228,8 @@ export const chamonix: Theme = {
       effect: [{ kind: 'kit', kit: 'larico-ancia', scale: 1.5, size: 0.07, where: 'floresta', color: '#a9b246' }, { kind: 'ceu', tint: '#e6efc4', strength: 0.3, seconds: 12 }, { kind: 'som', sound: 'brilho' }],
     },
   ],
+  // Luz de rua (estudo da luz, onda 2): a lanterna de ferro em poste de lariço, com telhadinho.
+  streetLight: { kit: 'alpina', color: '#6b4a32' },
   synergy: { lumber: 'Serraria do vale', mill: 'Celeiro de feno', pasture: 'Pasto de verão', apiary: 'Colmeias do prado' },
   blessingNames: { cartographers: 'Guias do maciço', builders: 'Mestres carpinteiros', pilgrims: 'Hospedeiros do vale' },
   folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558' },

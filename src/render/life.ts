@@ -5,12 +5,13 @@ import { DIRS, edgeMid, hexToWorld, hkey, INR, opposite, worldToHex } from '../c
 import type { DayPhase } from '../core/eggs';
 import { isMarket, networks } from '../core/routes';
 import { T } from '../core/tiles';
-import type { Theme } from '../themes/types';
+import type { MigrantKit, SkyBirdKit, Theme } from '../themes/types';
 import { instGeometry, setInstColor, type Lib } from './lib';
 import { WAKES, WAKE_MAX, WAKE_N } from './materials';
 import { LEVEL_STEP, railCurve, RAMP_ROAD, ROAD_Y, WATER_Y } from './tileBuilder';
 import { TJALK_MAST_FOOT } from './kits/holanda';
 import { warpPath, type Warp } from './fluid';
+import { HALO_R, makeHalo } from './beam';
 
 // Vida do mapa: tudo que se move depois de assentado.
 // - pás de moinho e rodas d'água girando
@@ -246,7 +247,12 @@ interface Villager {
   talk: Villager | null;
   /** Até quando (relógio do mundo) não puxa conversa de novo: quem acabou de conversar segue o caminho. */
   chatAfter: number;
+  /** Vigia da noite (estudo da luz, onda 2): quando os outros se recolhem, este segue a ronda com a lanterna acesa. */
+  watch: boolean;
 }
+
+/** Um vigia a cada tantos moradores (o primeiro morador do mapa já é um). */
+const WATCH_EVERY = 4;
 
 const VILLAGER_KITS = ['folk:sack', 'folk:walk', 'folk:basket'] as const;
 type VillagerKit = (typeof VILLAGER_KITS)[number];
@@ -339,7 +345,54 @@ interface Migration {
 }
 
 /** Batida de asa por ave de arribação: [ritmo, quanto a asa fecha]. A cegonha plana quase o tempo todo. */
-const MIGRANT_FLAP: Record<string, [number, number]> = { ganso: [3.4, 0.55], flamingo: [3.0, 0.45], cegonha: [1.1, 0.22] };
+const MIGRANT_FLAP: Record<MigrantKit, [number, number]> = {
+  ganso: [3.4, 0.55], 'ganso-bravo': [3.3, 0.55], flamingo: [3.0, 0.45], cegonha: [1.1, 0.22], ibis: [3.8, 0.5],
+  tancho: [2.0, 0.38], grou: [2.2, 0.4], bigua: [4.6, 0.5], cisne: [2.3, 0.5],
+};
+
+/**
+ * Como voa cada ave do lugar (`Theme.skyBirds`). `form`: `v` = o bando de sempre, em ponta de flecha, dando voltas;
+ * `kettle` = cada ave no seu círculo da térmica, em alturas diferentes (quem plana: abutre, milhafre); `loose` = bando solto,
+ * cada ave serpenteando em volta do meio do bando (`spread`). `rate` e `fold` são o ritmo e o quanto a asa fecha; `glide` é a
+ * parte do tempo planando (0 = bate sem parar); `bank` inclina a ave para dentro da curva (radianos). `n`, `h`, `r` e `w`
+ * sorteiam o tamanho do bando, a altura, o raio da volta e a velocidade dela (radianos por segundo).
+ */
+interface SkyStyle {
+  form: 'v' | 'kettle' | 'loose';
+  rate: number;
+  fold: number;
+  glide: number;
+  bank: number;
+  spread: number;
+  n: [number, number];
+  h: [number, number];
+  r: [number, number];
+  w: [number, number];
+  /** Escala da ave no céu: a do jogo é maior que a de verdade, ao lado das casas, senão o bando some no zoom de jogo. */
+  size: number;
+}
+const SKY_BASE: SkyStyle = { form: 'v', rate: 7, fold: 0.65, glide: 0, bank: 0, spread: 0, n: [5, 7], h: [1.5, 2.3], r: [1.2, 2.8], w: [0.22, 0.37], size: 1 };
+// Ritmo calmo (preferência do Roger, 05/12/2026: "movimentos devem ser mais lentos"): a volta mais rápida (o andorinhão) leva
+// ~13 s, e as ondas de cada ave no bando solto levam de 10 a 25 s.
+const SKY_STYLE: Partial<Record<SkyBirdKit, Partial<SkyStyle>>> = {
+  kievit: { form: 'loose', rate: 4.2, fold: 0.75, glide: 0.08, bank: 0.35, spread: 0.32, n: [6, 10], h: [1.1, 1.7], r: [1.0, 2.2], w: [0.16, 0.26], size: 1.25 },
+  abutre: { form: 'kettle', rate: 2.2, fold: 0.3, glide: 0.88, bank: 0.32, n: [2, 4], h: [2.2, 3.0], r: [0.9, 1.6], w: [0.09, 0.14], size: 1.15 },
+  milhafre: { form: 'kettle', rate: 2.6, fold: 0.32, glide: 0.82, bank: 0.38, n: [2, 5], h: [1.9, 2.7], r: [0.8, 1.5], w: [0.1, 0.16], size: 1.15 },
+  corvo: { form: 'loose', rate: 3.0, fold: 0.5, glide: 0.18, bank: 0.2, spread: 0.3, n: [3, 6], h: [1.4, 2.1], r: [1.2, 2.4], w: [0.12, 0.18], size: 1.2 },
+  gralha: { form: 'loose', rate: 5.0, fold: 0.6, glide: 0.4, bank: 0.55, spread: 0.42, n: [7, 12], h: [1.6, 2.6], r: [0.8, 1.8], w: [0.2, 0.32], size: 1.25 },
+  andorinhao: { form: 'loose', rate: 10, fold: 0.45, glide: 0.45, bank: 0.6, spread: 0.6, n: [6, 10], h: [1.0, 1.6], r: [1.4, 2.6], w: [0.32, 0.48], size: 1.55 },
+  pombo: { form: 'loose', rate: 7.5, fold: 0.6, glide: 0.25, bank: 0.45, spread: 0.16, n: [8, 13], h: [1.3, 2.0], r: [0.9, 1.8], w: [0.24, 0.34], size: 1.3 },
+};
+const skyStyles = new Map<SkyBirdKit | undefined, SkyStyle>();
+/** O estilo de voo da ave, resolvido uma vez por kit (o `updateBirds` o lê a cada quadro). */
+const skyStyle = (kit?: SkyBirdKit): SkyStyle => {
+  let st = skyStyles.get(kit);
+  if (!st) skyStyles.set(kit, (st = { ...SKY_BASE, ...(kit ? SKY_STYLE[kit] : undefined) }));
+  return st;
+};
+/** Parte fracionária: os números de cada ave do bando saem do índice dela, sem sorteio a cada quadro. */
+const frac = (v: number) => v - Math.floor(v);
+const qRoll = new THREE.Quaternion();
 /** Velocidade do bando (unidades por segundo), a escala das aves e o espaço entre elas no V. */
 const MIGRANT_SPEED = 0.42;
 const MIGRANT_SIZE = 1.5;
@@ -452,6 +505,8 @@ export class Life {
   private balloonTiles: [number, number][] = [];
   /** 1 de dia e na hora dourada, 0 à noite: os balões descem e somem com o escuro. */
   private balloonVis = 0;
+  /** 1 de dia e na hora dourada, 0 à noite: as aves do lugar (`Theme.skyBirds`) se recolhem com o escuro. */
+  private skyVis = 1;
   private migration: Migration | null = null;
   /** Segundos até o próximo bando de arribação passar. */
   private migrantWait = 0;
@@ -526,6 +581,7 @@ export class Life {
     this.bobbers = [];
     this.bridges = [];
     this.scoutRide = null;
+    if (this.halo) this.halo.visible = false;
     this.theme = theme;
     this.beast.set(theme.animals.colors[0]);
     this.house.set(theme.ui.accent);
@@ -662,12 +718,16 @@ export class Life {
     if (th.balloons && board.list.length >= 4) this.syncBalloons(board, th.balloons);
     if (th.migration && board.list.length >= 4) this.syncMigration(board);
     if (th.period !== 'futuro' && !this.flocks.some((f) => f.ttl === undefined) && board.list.length >= 6) {
-      // Bandos do tema (Theme.skyBirds, araras): menores, em pares.
-      const sb = th.skyBirds ? (th.skyBirds.n ?? [2, 4]) : null;
+      // Bandos do tema (Theme.skyBirds): as aves do lugar, cada uma no seu jeito de voar (SKY_STYLE); as araras, em pares.
+      const st = skyStyle(th.skyBirds?.kit);
+      const [nl, nh] = th.skyBirds?.n ?? st.n;
+      // A partida que abre de noite não mostra as aves do lugar para depois as recolher: elas chegam de manhã.
+      this.skyVis = th.skyBirds && this.phase === 'noite' ? 0 : 1;
+      const pick = ([a, b]: [number, number]) => a + Math.random() * (b - a);
       for (let f = 0; f < 3; f++) {
         const t = board.list[Math.floor(Math.random() * board.list.length)];
         const { x, z } = hexToWorld(t.q, t.r);
-        this.flocks.push({ cx: x, cz: z, tx: x, tz: z, r: 1.2 + Math.random() * 1.6, h: 1.5 + Math.random() * 0.8, w: (Math.random() < 0.5 ? -1 : 1) * (0.22 + Math.random() * 0.15), ang: Math.random() * 6, n: sb ? sb[0] + Math.floor(Math.random() * (sb[1] - sb[0] + 1)) : 5 + Math.floor(Math.random() * 3), retarget: 10 + Math.random() * 20 });
+        this.flocks.push({ cx: x, cz: z, tx: x, tz: z, r: pick(st.r), h: pick(st.h), w: (Math.random() < 0.5 ? -1 : 1) * pick(st.w), ang: Math.random() * 6, n: nl + Math.floor(Math.random() * (nh - nl + 1)), retarget: 10 + Math.random() * 20 });
       }
     }
   }
@@ -708,6 +768,7 @@ export class Life {
           shirt: new THREE.Color(Math.random() < 0.5 ? th.ui.accent : roofs[Math.floor(Math.random() * roofs.length)]),
           x, z, heading: 0,
           kit: this.villagerKit(), plaza: false, talk: null, chatAfter: 0,
+          watch: this.villagers.filter((o) => o.watch).length * WATCH_EVERY <= this.villagers.length,
         };
         this.pickExit(v, ve);
         this.villagerRoute(v);
@@ -803,7 +864,8 @@ export class Life {
           v.stopAt = 0;
           v.wait = 1 + Math.random() * 2;
           v.plaza = true;
-          const o = this.villagers.find((o) => o !== v && o.tile === v.tile && o.plaza && !o.talk && o.wait > 0.4);
+          // De noite só o vigia está na rua: ninguém com quem conversar.
+          const o = this.home < 1 ? undefined : this.villagers.find((o) => o !== v && o.tile === v.tile && o.plaza && !o.talk && o.wait > 0.4);
           if (o) {
             v.talk = o;
             o.talk = v;
@@ -834,7 +896,7 @@ export class Life {
     const vs = this.villagers;
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];
-      if (v.talk || v.wait > 0 || v.chatAfter > this.time) continue;
+      if (v.talk || v.wait > 0 || v.chatAfter > this.time || this.home < 1) continue;
       for (let j = i + 1; j < vs.length; j++) {
         const o = vs[j];
         if (o.talk || o.wait > 0 || o.chatAfter > this.time || o.tile !== v.tile || Math.hypot(o.x - v.x, o.z - v.z) > CHAT_NEAR) continue;
@@ -1061,6 +1123,7 @@ export class Life {
       const p = this.pools.get(k);
       if (p) p.mesh.visible = show;
     }
+    this.updateWatch();
     if (!show) return;
     const n = { 'folk:axe': 0, 'folk:hoe': 0, 'folk:sack': 0 };
     const s = this.home;
@@ -1125,6 +1188,47 @@ export class Life {
     for (const k of ['folk:walk', 'folk:basket'] as const) vk[k]?.commit(vn[k]);
     for (const [k, c] of Object.entries(n)) pools[k as keyof typeof n]?.commit(c);
   }
+
+  /** Vigias da noite (`Villager.watch`): quando a gente se recolhe (`home` cai), o vigia troca de figura (a de lanterna cresce
+   * enquanto a de dia encolhe, no mesmo lugar) e segue a ronda pelas ruas, com o halo da lanterna no chão. Só de perto. */
+  private updateWatch() {
+    const k = 1 - this.home;
+    const on = this.watch && this.folkNear && k > 0 && !!this.lib.geo('folk:watch') && this.villagers.some((v) => v.watch);
+    const had = this.pools.get('folk:watch');
+    if (had) had.mesh.visible = on;
+    if (this.halo) this.halo.visible = on;
+    this.watching = 0;
+    if (!on) return;
+    const p = this.pool('folk:watch');
+    if (!p) return;
+    if (!this.halo) this.root.add((this.halo = makeHalo(VILLAGER_MAX)));
+    const halo = this.halo;
+    halo.visible = true;
+    const t = this.time;
+    let n = 0;
+    for (const v of this.villagers) {
+      if (!v.watch) continue;
+      const ox = -Math.sin(v.heading) * 0.02, oz = Math.cos(v.heading) * 0.02;
+      const x = v.x + ox, z = v.z + oz, y = 0.005 + this.roadLift(x, z);
+      const bob = v.wait > 0 ? 0 : Math.abs(Math.sin(t * 9 + v.speed * 50)) * 0.003;
+      q4.setFromAxisAngle(UP, -v.heading);
+      m4.compose(v3.set(x, y + bob, z), q4, s3.setScalar(k));
+      p.set(n, m4, v.shirt);
+      // O halo fica um pouco à frente, onde a lanterna está, e respira de leve com a chama.
+      const r = HALO_R * k * (1 + 0.04 * Math.sin(t * 5.3 + v.speed * 70));
+      m4.compose(v3.set(x + Math.cos(v.heading) * 0.014, y + 0.007, z + Math.sin(v.heading) * 0.014), q4.identity(), s3.set(r, 1, r));
+      halo.setMatrixAt(n, m4);
+      n++;
+    }
+    p.commit(n);
+    halo.count = n;
+    halo.instanceMatrix.needsUpdate = true;
+    this.watching = n;
+  }
+  /** Liga os vigias (a luz padrão; `?luz=diorama`, `?luz=base` e `?luzes=base` os tiram). */
+  watch = true;
+  private halo: THREE.InstancedMesh | null = null;
+  private watching = 0;
 
   /** Pastores, lavadeiras, vendedores, pescadores e cães: como os aldeões, só de perto e de dia (`home`, que o `updateFolk` acabou de atualizar). */
   private updateIdlers() {
@@ -1790,7 +1894,7 @@ export class Life {
       return;
     }
     if (!mp) return;
-    const [rate, fold] = MIGRANT_FLAP[spec.kit] ?? [3, 0.5];
+    const [rate, fold] = MIGRANT_FLAP[spec.kit];
     const heading = Math.atan2(m.dz, m.dx);
     q4.setFromAxisAngle(UP, -heading);
     const lx = m.x0 + m.dx * m.t, lz = m.z0 + m.dz * m.t;
@@ -1812,7 +1916,26 @@ export class Life {
     if (!bp) return;
     const gp = this.flocks.some((f) => f.gold) ? this.pool('bird:gold', false) : this.pools.get('bird:gold') ?? null;
     this.flocks = this.flocks.filter((f) => f.ttl === undefined || f.ttl > 0);
+    const sky = this.theme.skyBirds;
+    const st = skyStyle(sky?.kit);
+    // As aves do lugar se recolhem à noite e voltam de manhã: sobem e encolhem até sumir (os pássaros escuros de sempre, sem
+    // `skyBirds`, seguem voando, como antes).
+    this.skyVis += ((sky && this.phase === 'noite' ? 0 : 1) - this.skyVis) * Math.min(1, dt * 0.6);
+    const glideAt = Math.cos(Math.PI * st.glide);
+    const t = this.time;
     let i = 0, gi = 0;
+    const put = (f: Flock, k: number, x: number, y: number, z: number, heading: number, inner: number, vis: number) => {
+      // Bate a asa, com pausas planando (glide): a ave plana enquanto a onda lenta dela passa do limiar.
+      const g = st.glide > 0 ? 1 - THREE.MathUtils.smoothstep(Math.sin(t * 0.45 + k * 1.9), glideAt - 0.15, glideAt + 0.15) : 1;
+      const flap = f.gold || f.ttl !== undefined || st.form === 'v' ? 0.35 + 0.65 * Math.abs(Math.sin(t * 7 + k * 1.3)) : 1 - st.fold * g * Math.abs(Math.sin(t * st.rate + k * 1.3));
+      q4.setFromAxisAngle(UP, -heading);
+      // Só os bandos do lugar inclinam: o dourado e os de passagem (`ttl`) voam como sempre.
+      if (st.bank && !f.gold && f.ttl === undefined) q4.multiply(qRoll.setFromAxisAngle(X_AXIS, inner * st.bank * (0.8 + 0.4 * frac(k * 0.41))));
+      const sc = (f.gold ? 1.9 : f.ttl !== undefined ? 1 : st.size) * vis;
+      m4.compose(v3.set(x, y, z), q4, s3.set(sc, sc, sc * flap));
+      if (f.gold && gp) gp.set(gi++, m4, WHITE);
+      else bp.set(i++, m4, WHITE);
+    };
     for (const f of this.flocks) {
       if (f.ttl !== undefined) {
         f.ttl -= dt;
@@ -1823,8 +1946,8 @@ export class Life {
       f.ang += f.w * dt;
       f.retarget -= dt;
       if (f.retarget < 0 && this.board?.list.length) {
-        const t = this.board.list[Math.floor(Math.random() * this.board.list.length)];
-        const w = hexToWorld(t.q, t.r);
+        const tl = this.board.list[Math.floor(Math.random() * this.board.list.length)];
+        const w = hexToWorld(tl.q, tl.r);
         f.tx = w.x;
         f.tz = w.z;
         f.retarget = 15 + Math.random() * 25;
@@ -1832,19 +1955,48 @@ export class Life {
       const pull = f.ttl !== undefined ? 0.25 : 0.05;
       f.cx += (f.tx - f.cx) * Math.min(1, dt * pull);
       f.cz += (f.tz - f.cz) * Math.min(1, dt * pull);
+      const own = f.ttl === undefined && !f.gold;
+      const vis = own ? this.skyVis : 1;
+      if (vis < 0.02) continue;
+      const lift = (1 - vis) * 1.6;
+      const turn = f.w > 0 ? 1 : -1;
+      const form = own ? st.form : 'v';
+      if (form === 'kettle') {
+        // Térmica: cada ave no seu círculo, de raio, altura e passo próprios, todas em volta do mesmo meio.
+        for (let k = 0; k < f.n; k++) {
+          const rk = f.r * (0.45 + 0.55 * frac(k * 0.618 + 0.1));
+          const a = f.ang * (0.8 + 0.4 * frac(k * 0.37)) + k * 2.39;
+          const y = f.h + lift + 0.35 * frac(k * 0.53) + Math.sin(t * 0.3 + k) * 0.04;
+          put(f, k, f.cx + Math.cos(a) * rk, y, f.cz + Math.sin(a) * rk, a + (turn * Math.PI) / 2, turn, vis);
+        }
+        continue;
+      }
       const x = f.cx + Math.cos(f.ang) * f.r;
       const z = f.cz + Math.sin(f.ang) * f.r;
-      const heading = f.ang + (f.w > 0 ? Math.PI / 2 : -Math.PI / 2);
+      const heading = f.ang + (turn * Math.PI) / 2;
       const hx = Math.cos(heading), hz = Math.sin(heading);
+      if (form === 'loose') {
+        // Bando solto: cada ave serpenteia em volta do meio do bando, por duas ondas lentas próprias; o rumo é o da velocidade
+        // de verdade (a do bando mais a da onda), e a ave inclina para o lado em que está virando.
+        const vx0 = -Math.sin(f.ang) * f.r * f.w, vz0 = Math.cos(f.ang) * f.r * f.w;
+        for (let k = 0; k < f.n; k++) {
+          const ak = 0.25 + 0.4 * frac(k * 0.37 + 0.2), bk = 0.22 + 0.4 * frac(k * 0.71 + 0.5), pk = k * 2.1, qk = k * 1.3;
+          const sp = st.spread * (0.4 + 0.6 * frac(k * 0.29 + 0.3));
+          const ox = Math.sin(t * ak + pk) * sp, oz = Math.cos(t * bk + qk) * sp;
+          const vx = vx0 + Math.cos(t * ak + pk) * sp * ak, vz = vz0 - Math.sin(t * bk + qk) * sp * bk;
+          // Curvatura: o produto vetorial da velocidade com a aceleração diz para que lado a ave vira.
+          const ax = -Math.cos(f.ang) * f.r * f.w * f.w - Math.sin(t * ak + pk) * sp * ak * ak, az = -Math.sin(f.ang) * f.r * f.w * f.w - Math.cos(t * bk + qk) * sp * bk * bk;
+          const cross = vx * az - vz * ax;
+          const y = f.h + lift + Math.sin(t * (0.5 + ak) + k) * 0.06 * (1 + st.spread);
+          put(f, k, x + ox, y, z + oz, Math.atan2(vz, vx), THREE.MathUtils.clamp(cross * 12, -1, 1), vis);
+        }
+        continue;
+      }
       for (let k = 0; k < f.n; k++) {
         const row = Math.ceil(k / 2), side = k % 2 ? 1 : -1;
         const bx = x - hx * row * 0.07 - hz * side * row * 0.06;
         const bz = z - hz * row * 0.07 + hx * side * row * 0.06;
-        const flap = 0.35 + 0.65 * Math.abs(Math.sin(this.time * 7 + k * 1.3));
-        q4.setFromAxisAngle(UP, -heading);
-        m4.compose(v3.set(bx, f.h + Math.sin(this.time * 1.5 + k) * 0.03, bz), q4, s3.set(f.gold ? 1.9 : 1, f.gold ? 1.9 : 1, (f.gold ? 1.9 : 1) * flap));
-        if (f.gold && gp) gp.set(gi++, m4, WHITE);
-        else bp.set(i++, m4, WHITE);
+        put(f, k, bx, f.h + lift + Math.sin(t * 1.5 + k) * 0.03, bz, heading, turn, vis);
       }
     }
     bp.commit(i);
@@ -1857,6 +2009,7 @@ export class Life {
       vehicles: this.movers.filter((m) => !m.boat && !m.folk).length,
       folk: this.folkCount(),
       villagers: this.villagers.length,
+      watchmen: this.watching,
       chats: this.villagers.filter((v) => v.talk).length / 2,
       scout: this.scoutRide ? 1 : 0,
       animals: this.animals.length,

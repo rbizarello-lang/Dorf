@@ -226,6 +226,7 @@ export const oriental: Theme = {
     fisher: 0.5,
     woodcutter: 0.35,
     campfire: 0.4,
+    bonfire: 0.3,
     bunting: ['#b8322a', '#2f4f7a', '#e8c85a'],
     garden: 0.35,
     meadow: 0.45,
@@ -233,6 +234,10 @@ export const oriental: Theme = {
   },
   animals: { kind: 'buffalo', colors: ['#6d6f6f', '#5c5e5e', '#7d7f7c'] },
   // Fauna: garça-branca na margem de dia, sika no bosque ao fim da tarde, búfalos no arrozal.
+  // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
+  migration: { kit: 'tancho', colors: ['#f4f2ec', '#1a1816', '#c8282c'], n: [5, 9], every: 60 },
+  skyBirds: { kit: 'milhafre', colors: ['#5a4434', '#2e241c', '#9a8470'] },
+  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     { kind: 'heron', weight: 1, colors: ['#f4f6f2', '#e8eeea', '#b4bec8'], time: 'dia', where: 'margem', chance: 0.45 },
     { kind: 'deer', weight: 1, colors: ['#a8764a', '#9a6a44', '#b58656'], time: 'tarde', where: 'floresta', chance: 0.3 },
@@ -306,6 +311,8 @@ export const oriental: Theme = {
   atmos: { haze: 1.1, hazeColor: '#e2ece6', wind: 0.6, filter: [1, 1, 1] },
   season: 0,
   roadLamps: true,
+  // Luz de rua (estudo da luz, onda 2): o tsuji-andon de Edo, a lanterna de papel da esquina.
+  streetLight: { kit: 'andon', color: '#4a3528' },
   synergy: { lumber: 'Oficina de bambu', mill: 'Armazém kura', pasture: 'Curral de búfalos', apiary: 'Colmeias' },
   blessingNames: { surveyors: 'Agrimensores imperiais', cartographers: 'Cartógrafos da corte', pilgrims: 'Monges itinerantes' },
   folk: { skin: '#e3b890', hat: 'straw', hatColor: '#b8975a' },

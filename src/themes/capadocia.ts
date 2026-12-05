@@ -148,6 +148,7 @@ export const capadocia: Theme = {
     fisher: 0.3,
     woodcutter: 0.35,
     campfire: 0.5,
+    bonfire: 0.5,
     bunting: ['#8e4a3a', '#f0e4d0', '#2f4c8c'],
     garden: 0.3,
     meadow: 0.45,
@@ -158,6 +159,9 @@ export const capadocia: Theme = {
   groundKits: [{ kit: 'chamine', chance: 0.45, colors: ['#e2bc98', '#dcaa82', '#e8c8a8'], count: [1, 1] }],
   // Anacronismo pedido pelo Roger: os balões da Capadócia de hoje, à deriva no vento da manhã.
   balloons: { colors: ['#d23a2a', '#e8a62b', '#2f6fb8', '#3f9a5a', '#9a4ea8', '#e46a2a'], n: [4, 6] },
+  // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
+  skyBirds: { kit: 'pombo', colors: ['#8e939c', '#3c3e44', '#5d7c6c'] },
+  birdsAdded: ['skyBirds'],
   fauna: [
     { kind: 'donkey', weight: 1, colors: ['#8a7a6a', '#6a5a4a', '#a89a8a'], time: 'dia', where: 'prado', chance: 0.18 },
     { kind: 'camel', weight: 0.4, colors: ['#b8946a', '#a8845a'], time: 'tarde', where: 'prado', chance: 0.1 },
@@ -177,6 +181,8 @@ export const capadocia: Theme = {
   relief: { amp: 0.9, style: 'chamine', rock: '#dcaa82', monastery: 0.4, range: { height: 2.4, density: 0.55, spread: 1.7, form: 'mesa', treeline: 0, pasture: 0, snowline: 99, stone: '#dcaa82' } },
   // Cegonhas-brancas de passagem pela Anatólia, planando em bando entre a Europa e a África.
   migration: { kit: 'cegonha', colors: ['#f4f1ea', '#1c1a18', '#d0442c'], n: [6, 10], every: 60 },
+  // Luz de rua (estudo da luz, onda 2): a lamparina no nicho de uma pedra de tufo.
+  streetLight: { kit: 'nicho', color: '#d9c4a0' },
   synergy: { lumber: 'Carpintaria do vale', mill: 'Lagar de pedra', pasture: 'Pasto das cabras', apiary: 'Colmeias do vale' },
   blessingNames: { cartographers: 'Guias de caravana', builders: 'Talhadores de tufo', pilgrims: 'Hospedeiros dos peregrinos' },
   folk: { skin: '#cfa888', hat: 'scarf', hatColor: '#8e4a3a' },
