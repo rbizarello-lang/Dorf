@@ -4675,8 +4675,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const offHomes = (x: number, z: number, m: number, skip?: Home) => homes.every((h) => h === skip || Math.abs((x - h.x) * h.cs - (z - h.z) * h.sn) > h.hw + m || Math.abs((x - h.x) * h.sn + (z - h.z) * h.cs) > h.hd + m);
 
   // --- Luz de rua (Theme.streetLight, estudo da luz, onda 2): o lampião do tema na pracinha, numa parte das ruas da vila, na beira
-  // da água da peça de vila e na estrada que passa por ela. Gerador à parte e antes dos detalhes vivos, sem ler a camada: a luz
-  // não muda de lugar quando o mapa cresce (a poça dela é pintada no mapa do chão uma vez só), e os detalhes desviam dela.
+  // da água da peça de vila e na estrada que passa por ela. Gerador à parte e antes dos detalhes vivos, sem ler a camada nem a
+  // encosta: a luz fica onde está quando o mapa cresce, e os detalhes desviam dela. Só o que a peça refeita muda em volta (a margem
+  // do canal vivo, uma árvore que saiu do lugar) a move, e aí o `World` leva a poça junto (`lampSweep`).
   const street = streetBase ? undefined : theme.streetLight;
   const lit: V2[] = [];
   let villageLit = 0;
@@ -4723,7 +4724,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       place: for (const d of [along, along + 0.14, along - 0.12]) {
         for (const sd of [side0, -side0]) {
           const x = ux * d - uz * sd * 0.075, z = uz * d + ux * sd * 0.075;
-          if (clear(x, z) > 0.05 && villageLamp(x, z, uz * sd, -ux * sd)) break place;
+          // Sem `clear`: ele lê a encosta, que muda com as vizinhas, e a luz tem de ficar onde está.
+          if (offRoad(x, z, 0.05) && dry(x, z, 0.05) && villageLamp(x, z, uz * sd, -ux * sd)) break place;
         }
       }
     }
@@ -4912,7 +4914,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         }
         // Fogueira da praça (estudo da luz, onda 2): só no miolo da vila grande, com a roda de pedras. Gerador próprio, para as
         // outras camadas não mudarem; a poça de luz dela nasce quando a peça é refeita (`World.lampPool`).
-        if (t === 3 && det.bonfire) {
+        if (t === 3 && det.bonfire && !streetBase) {
           const br = mulberry32((seed ^ BONFIRE_SEED) >>> 0), roll = br(), corner0 = Math.floor(br() * 6);
           const at = roll < det.bonfire ? plazaSpot(corner0, 0.118) : null;
           if (at) {

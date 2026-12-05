@@ -2,8 +2,11 @@
 // cabe no orçamento; a luz fica dentro da peça, fora das casas e longe das outras luzes; não depende da camada dos detalhes
 // vivos (a poça dela é pintada no mapa do chão uma vez só: a luz não pode mudar de lugar quando o mapa cresce); não mexe no chão
 // nem no resto da decoração; e a chave de antes (`setStreetBase`) devolve a peça de antes, com a lanterna comum na estrada.
+// A chave de antes também tira a fogueira da praça (camada 3 dos detalhes). E a poça de uma luz sai do mapa do chão como entrou
+// (`GroundMap.unlantern`): a peça refeita que muda uma luz de lugar não deixa mancha de luz sem fonte.
 import { INR, edgeMid } from '../src/core/hex';
 import { T } from '../src/core/tiles';
+import { GroundMap, GROUND_EXTENT, GROUND_SIZE } from '../src/render/groundMap';
 import { BODY, STREET_LIGHT } from '../src/render/lib';
 import { streetLightGeometry } from '../src/render/kits/luzes';
 import { buildTile, FOOT_HALF, setStreetBase, type Deco } from '../src/render/tileBuilder';
@@ -124,6 +127,48 @@ for (const theme of THEMES) {
   ok(most <= (theme.roadLamps ? 6 : 3), `${theme.id}: teto de luzes numa peça (${most})`);
   totals.push(`${theme.id} ${mean.toFixed(2)} (${((100 * withLamp) / villages).toFixed(0)}%, máx. ${most})`);
 }
+// --- A fogueira da praça é da onda 2: a chave de antes a tira, e o resto da peça (com os detalhes ligados) fica como era.
+let bonfires = 0;
+const fires = (b: { decos: Deco[] }) => b.decos.filter((d) => d.key === 'fire').length;
+for (const theme of THEMES) {
+  if (!theme.details?.bonfire) continue;
+  const noFire: Theme = { ...theme, streetLight: undefined, details: { ...theme.details, bonfire: undefined } };
+  for (const edges of layouts.slice(0, 3)) {
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      const opts = { ...base, tier: 3 };
+      setStreetBase(false);
+      const on = buildTile(edges, seed, theme, opts), ref = buildTile(edges, seed, noFire, opts);
+      setStreetBase(true);
+      const before = buildTile(edges, seed, theme, opts);
+      setStreetBase(false);
+      bonfires += fires(on) - fires(ref);
+      ok(sig(before.decos) === sig(ref.decos), `a chave de antes tira a fogueira da praça (${theme.id} ${edges.join('')}/${seed})`);
+    }
+  }
+}
+ok(bonfires > 0, `a fogueira da praça aparece na amostra (${bonfires})`);
+
+// --- A poça sai como entrou: duas poças que se cruzam, tira-se uma, e o mapa fica como o de só a outra (a menos do arredondamento).
+{
+  const both = new GroundMap(), only = new GroundMap();
+  const A = [0.31, -0.42, 0.7, 0.1] as const, B = [0.42, -0.36, 0.62, 0.12] as const;
+  both.lantern(...A);
+  both.lantern(...B);
+  both.unlantern(...A);
+  only.lantern(...B);
+  let worst = 0, lit = 0;
+  for (let i = 3; i < GROUND_SIZE * GROUND_SIZE * 4; i += 4) {
+    worst = Math.max(worst, Math.abs(both.data[i] - only.data[i]));
+    if (only.data[i] > 8) lit++;
+  }
+  ok(lit > 20, `a poça de teste pinta o mapa (${lit} texels; alcance ${GROUND_EXTENT})`);
+  ok(worst <= 3, `tirar uma poça deixa a vizinha como estava (pior diferença ${worst} de 255)`);
+  both.unlantern(...B);
+  let left = 0;
+  for (let i = 3; i < GROUND_SIZE * GROUND_SIZE * 4; i += 4) left = Math.max(left, both.data[i]);
+  ok(left <= 3, `sem luz nenhuma o mapa volta ao escuro (resto ${left} de 255)`);
+}
+
 console.log(`triângulos por kit: ${weights.join(' · ')}`);
 console.log(`luzes de rua por peça de vila: ${totals.join(' · ')}`);
 console.log(fails ? `FALHAS: ${fails}` : 'luzes: tudo certo');

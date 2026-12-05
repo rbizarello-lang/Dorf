@@ -932,7 +932,7 @@ export interface Theme {
    * é ele que o reflexo da água mostra) e um na estrada da peça de vila, no máximo três por peça; com `roadLamps`, ao longo de toda estrada, no lugar da
    * lanterna comum. `color` tinge o corpo (poste, estaca, pilar ou rocha); o ferro e a chama são do kit. É um enfeite parado
    * (`prop:luz`): não custa draw call e some de longe com os outros, mas a poça fica. Gerador à parte, antes dos detalhes vivos e
-   * sem depender da camada: o lampião não muda de lugar quando o mapa cresce. `?luz=diorama` e `?luz=base` voltam ao de antes.
+   * sem depender da camada nem da encosta: o lampião fica onde está quando o mapa cresce. `?luz=diorama` e `?luz=base` voltam ao de antes.
    */
   streetLight?: { kit: StreetLight; color: string; lane?: number; bank?: number };
   /** Nomes das interações entre bordas neste tema. */

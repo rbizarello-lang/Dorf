@@ -491,7 +491,7 @@ interface GroundSlot {
 }
 
 /** O que o `World` guarda de cada peça assentada para refazê-la no lugar (Encostas, Paisagem viva). */
-type BakedRec = GroundSlot & { sig: string; vsig: string; keys: string[]; chunk: Chunk; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string; lamps?: Set<string> };
+type BakedRec = GroundSlot & { sig: string; vsig: string; keys: string[]; chunk: Chunk; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string; lamps?: Map<string, readonly [number, number, number, number]> };
 
 class Chunk {
   readonly ground: THREE.Mesh;
@@ -3992,16 +3992,41 @@ export class World {
    * Devolve true quando o kit é um deles (com a luz do estudo; nas de antes vale o caminho antigo). O mapa do chão só soma, então
    * cada peça guarda as poças que já pintou: a peça refeita (camada dos detalhes, encosta) pinta só as luzes novas.
    */
-  private lampPool(rec: BakedRec, d: Deco, m: THREE.Matrix4): boolean {
+  private lampPool(rec: BakedRec, d: Deco, m: THREE.Matrix4, seen?: Set<string>): boolean {
     const lamp = LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase ? this.lib.lamp(d.key) : undefined;
     if (!lamp) return false;
     const x = m.elements[12], z = m.elements[14], id = `${d.key}:${Math.round(x * 200)},${Math.round(z * 200)}`;
+    seen?.add(id);
     if (rec.lamps?.has(id)) return true;
-    (rec.lamps ??= new Set()).add(id);
     // Umas mais fortes que outras, pela posição (como as das casas).
     const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
-    groundMap.lantern(x, z, lamp[0] * (0.85 + 0.3 * h), lamp[1] * Math.min(1.4, Math.max(0.7, m.getMaxScaleOnAxis())));
+    const pool = [x, z, lamp[0] * (0.85 + 0.3 * h), lamp[1] * Math.min(1.4, Math.max(0.7, m.getMaxScaleOnAxis()))] as const;
+    (rec.lamps ??= new Map()).set(id, pool);
+    this.lampPaint();
+    groundMap.lantern(...pool);
     return true;
+  }
+
+  /**
+   * A peça refeita pode ter mudado uma luz de lugar (a encosta ou a margem mudou com a vizinha, e a decoração em volta com ela):
+   * a poça da luz que saiu é tirada do mapa do chão, senão ficava uma mancha de luz sem fonte.
+   */
+  private lampSweep(rec: BakedRec, seen: Set<string>) {
+    if (!rec.lamps) return;
+    for (const [id, pool] of rec.lamps) {
+      if (seen.has(id)) continue;
+      this.lampPaint();
+      groundMap.unlantern(...pool);
+      rec.lamps.delete(id);
+    }
+  }
+
+  /** Antes de mexer numa poça fora do pouso: as pré-visualizações do fantasma saem (devolveriam o que guardaram por cima) e voltam no próximo quadro. */
+  private lampPaint() {
+    if (this.paintSig === '') return;
+    groundMap.unpreview();
+    seaMap.unpreview();
+    this.paintSig = null;
   }
 
   /** Refaz uma peça assentada se o perfil (o chão) ou o estágio da paisagem viva dela mudou. Devolve se refez. */
@@ -4091,12 +4116,15 @@ export class World {
     }
     // Os enfeites parados da peça são reescritos na camada da região (a altura do chão ou a camada dos detalhes mudou).
     this.setProps(p, b, m);
-    // A luz que chegou com a camada nova (a lanterna de pedra, a fogueira do pastor) ganha a poça dela; as que já tinham não repetem.
+    // A luz que chegou com a camada nova (a lanterna de pedra, a fogueira do pastor) ganha a poça dela; as que já tinham não repetem,
+    // e a que mudou de lugar ou saiu leva a poça consigo (`lampSweep`).
+    const lampsNow = new Set<string>();
     for (const d of b.decos) {
       if (d.transient || !this.lib.lamp(d.key)) continue;
       decoMatrix(d, tmpM);
-      this.lampPool(rec, d, tmpM.premultiply(m));
+      this.lampPool(rec, d, tmpM.premultiply(m), lampsNow);
     }
+    this.lampSweep(rec, lampsNow);
     // Bichos, aldeões, pás e peixes: se o conjunto (ou o lugar) mudou, os da peça são trocados (a `Life` não conhece a encosta).
     const mv = this.moversSig(b, m);
     if (mv !== rec.moversSig) {
