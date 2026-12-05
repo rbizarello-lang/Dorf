@@ -157,6 +157,9 @@ export const novainglaterra: Theme = {
     fenceKit: 'muro',
   },
   animals: { kind: 'cow', colors: ['#1e1a18', '#efe8dc', '#8a5a3a'] },
+  // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
+  skyBirds: { kit: 'corvo', colors: ['#141519', '#1e1f25', '#0e0f12'] },
+  birdsAdded: ['skyBirds'],
   fauna: [
     { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], time: 'tarde', where: 'floresta', chance: 0.2 },
     { kind: 'moose', weight: 0.5, colors: ['#4a3a2a', '#5a4434'], time: 'tarde', where: 'agua', chance: 0.12 },

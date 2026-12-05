@@ -232,6 +232,9 @@ export const brasil: Theme = {
   },
   animals: { kind: 'zebu', colors: ['#d8d0c4', '#c8bdac', '#e4ddd0'] },
   // Fauna do cerrado: a ema de dia, o lobo-guará na hora dourada e o tamanduá-bandeira de dia.
+  // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
+  migration: { kit: 'bigua', colors: ['#23211f', '#3b332c', '#c9b48a'], n: [9, 15], every: 45 },
+  birdsAdded: ['migration'],
   fauna: [
     { kind: 'rhea', weight: 0.4, colors: ['#8a7d6c', '#9a8c78', '#7a6e60'], time: 'dia', chance: 0.22 },
     { kind: 'maned', weight: 0.3, colors: ['#d4692a', '#c85a24', '#dc7a34'], time: 'tarde', chance: 0.22 },

@@ -159,6 +159,9 @@ export const capadocia: Theme = {
   groundKits: [{ kit: 'chamine', chance: 0.45, colors: ['#e2bc98', '#dcaa82', '#e8c8a8'], count: [1, 1] }],
   // Anacronismo pedido pelo Roger: os balões da Capadócia de hoje, à deriva no vento da manhã.
   balloons: { colors: ['#d23a2a', '#e8a62b', '#2f6fb8', '#3f9a5a', '#9a4ea8', '#e46a2a'], n: [4, 6] },
+  // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
+  skyBirds: { kit: 'pombo', colors: ['#8e939c', '#3c3e44', '#5d7c6c'] },
+  birdsAdded: ['skyBirds'],
   fauna: [
     { kind: 'donkey', weight: 1, colors: ['#8a7a6a', '#6a5a4a', '#a89a8a'], time: 'dia', where: 'prado', chance: 0.18 },
     { kind: 'camel', weight: 0.4, colors: ['#b8946a', '#a8845a'], time: 'tarde', where: 'prado', chance: 0.1 },

@@ -158,6 +158,9 @@ export const provenca: Theme = {
     fenceKit: 'muro',
   },
   animals: { kind: 'sheep', colors: ['#ece4d2', '#d8ccb4', '#e4dccb'] },
+  // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
+  skyBirds: { kit: 'andorinhao', colors: ['#2c2723', '#1f1c19', '#d2cabd'] },
+  birdsAdded: ['skyBirds'],
   fauna: [
     // Cabras na garrigue e os cavalos brancos da Camargue na beira d'água.
     { kind: 'goat', weight: 1, colors: ['#d8ccb4', '#6a5a4a', '#ece4d2'], time: 'dia', where: 'prado', chance: 0.2 },

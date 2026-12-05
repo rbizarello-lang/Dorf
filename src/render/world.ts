@@ -1657,6 +1657,10 @@ export class World {
     U.seasonLeafShare.value = leaf?.share ?? 1;
     if (ground) tmpColor.set(ground.color);
     U.seasonGround.value.set(ground ? tmpColor.r : 0, ground ? tmpColor.g : 0, ground ? tmpColor.b : 0, ground?.amount ?? 0);
+    // Campo em faixas em repouso (a palha do inverno da Holanda): o chão cobre os canteiros e as flores afundam.
+    const rest = this.theme?.tulipFields ? look?.fieldRest : undefined;
+    if (rest) tmpColor.set(rest);
+    U.bandRest.value.set(rest ? tmpColor.r : 0, rest ? tmpColor.g : 0, rest ? tmpColor.b : 0, rest ? 1 : 0);
   }
 
   /** Tipo do clima tocável em curso (ou null). */
@@ -2255,8 +2259,11 @@ export class World {
       // Ponto local desta peça -> mundo (giro de `at.rot` sextos) -> local da vizinha (giro de -nb.rot, menos o centro dela).
       const { x: nx, z: nz } = hexToWorld(nb.q, nb.r);
       const b = -(nb.rot * Math.PI) / 3, dx = nx - cx, dz = nz - cz;
-      list.push({ reach, edge: (w - at.rot + 6) % 6, turn: at.rot - nb.rot, ox: dx * Math.cos(b) - dz * Math.sin(b), oz: dx * Math.sin(b) + dz * Math.cos(b) });
-      sig += `${w}:${key};`;
+      // Platôs da semente: a água da vizinha fica na altura dela (o Relevo e a Terra desenham tudo no nível 0), também a da vizinha
+      // do outro lado de uma cachoeira, senão a emenda seca ao lado da queda, entre esta peça e uma terceira, abria um degrau.
+      const rise = this.flatDraw ? 0 : (this.levelOf(nb.q, nb.r, board) - this.levelOf(at.q, at.r, board)) * LEVEL_STEP;
+      list.push({ reach, edge: (w - at.rot + 6) % 6, turn: at.rot - nb.rot, ox: dx * Math.cos(b) - dz * Math.sin(b), oz: dx * Math.sin(b) + dz * Math.cos(b), rise });
+      sig += `${w}:${key}:${rise};`;
     }
     return { list, sig };
   }
@@ -2837,6 +2844,11 @@ export class World {
   private centerNext = 0;
   /** A era do tabuleiro que o mundo já mostra (rebuild, eraUp e lote instantâneo); os ganchos de depuração não mexem nela. */
   private syncedEra = 0;
+  /**
+   * Cota do miolo plano da peça inicial (`coreH` em `buildTile`): o Centro e os monumentos ficam nela, não na cota 0, senão a praça
+   * afundava num buraco quando a encosta subia em volta. Muda quando uma vizinha refaz a encosta da peça (`syncCenterLift`).
+   */
+  private centerLift = 0;
 
   /** O Centro é um objeto avulso sobre a peça inicial, fora dos pools: trocar de era não reconstrói nada. */
   private setCenter(era: number) {
@@ -2851,7 +2863,8 @@ export class World {
     if (!geo) return;
     const m = new THREE.InstancedMesh(instGeometry(geo, 1), this.lib.material('center'), 1);
     const k = this.theme.centerScale ?? 1;
-    m.setMatrixAt(0, tmpM.makeScale(k, k, k));
+    this.centerLift = this.riseAt(0, 0);
+    m.setMatrixAt(0, tmpM.makeTranslation(0, this.centerLift, 0).multiply(tmpM2.makeScale(k, k, k)));
     setInstColor(m, 0, tmpColor.set(this.theme.ui.accent));
     m.castShadow = this.quality !== 'low';
     m.receiveShadow = true;
@@ -2883,7 +2896,7 @@ export class World {
       const ring = 0.23 * (this.theme.centerScale ?? 1);
       const x = Math.cos(ang) * ring, z = Math.sin(ang) * ring;
       const mesh = new THREE.InstancedMesh(instGeometry(geo, 1), this.lib.material(`monument:${k}`), 1);
-      mesh.setMatrixAt(0, tmpM.makeTranslation(x, 0, z).multiply(tmpM2.makeRotationY(Math.atan2(x, z))));
+      mesh.setMatrixAt(0, tmpM.makeTranslation(x, this.riseAt(x, z), z).multiply(tmpM2.makeRotationY(Math.atan2(x, z))));
       setInstColor(mesh, 0, tmpColor.set('#ffffff'));
       mesh.castShadow = this.quality !== 'low';
       mesh.receiveShadow = true;
@@ -2944,7 +2957,22 @@ export class World {
     }
   }
 
+  /** O Centro e os monumentos acompanham a cota da praça quando a peça inicial é refeita (uma vizinha mudou a encosta dela). */
+  private syncCenterLift() {
+    if (!this.center) return;
+    const lift = this.riseAt(0, 0);
+    if (Math.abs(lift - this.centerLift) < 1e-4) return;
+    this.centerLift = lift;
+    if (this.monumentMeshes.length) this.placeMonuments();
+    if (this.centerAnim >= 0) return; // a animação da era reescreve a matriz neste quadro
+    const k = this.theme.centerScale ?? 1;
+    this.center.setMatrixAt(0, tmpM.makeTranslation(0, lift, 0).multiply(tmpM2.makeScale(k, k, k)));
+    this.center.instanceMatrix.needsUpdate = true;
+    this.center.computeBoundingSphere();
+  }
+
   private stepCenter(dt: number) {
+    this.syncCenterLift();
     if (this.centerAnim < 0 || !this.center) return;
     const t = (this.centerAnim += dt);
     const SINK = 0.22, RISE = 0.9;
@@ -2953,7 +2981,7 @@ export class World {
     else {
       if (this.centerEra !== this.centerNext) {
         this.setCenter(this.centerNext);
-        this.burst(0, 0, 'dust', 34);
+        this.burst(0, 0, 'dust', 34, 0, this.centerLift);
         this.setHouseEra(this.centerNext, true);
       }
       const b = Math.min(1, (t - SINK) / RISE);
@@ -2962,7 +2990,7 @@ export class World {
       if (b >= 1) this.centerAnim = -1;
     }
     const k = this.theme.centerScale ?? 1;
-    this.center?.setMatrixAt(0, tmpM.makeScale(xz * k, y * k, xz * k));
+    this.center?.setMatrixAt(0, tmpM.makeTranslation(0, this.centerLift, 0).multiply(tmpM2.makeScale(xz * k, y * k, xz * k)));
     if (this.center) this.center.instanceMatrix.needsUpdate = true;
   }
 
@@ -5211,8 +5239,8 @@ export class World {
     }
   }
 
-  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0) {
-    const h = this.heightAt(x, z);
+  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0, lift = 0) {
+    const h = this.heightAt(x, z) + lift;
     if (kind === 'dust') this.sprites.dust(x, z, tc(this.theme.smoke), n, h);
     else this.sprites.sparkle(x, z, tc(this.theme.sparkle), n, y + h);
   }
@@ -5652,6 +5680,7 @@ export class World {
     // O vento muda de direção devagar.
     const wa = 0.65 + Math.sin(this.time * 0.05) * 0.5;
     U.wind.value.set(Math.cos(wa), Math.sin(wa));
+    U.windDrift.value.addScaledVector(U.wind.value, dt);
     U.gust.value = this.theme?.atmos?.wind ?? 1;
     this.applySeason();
     this.stepWeather(dt);
