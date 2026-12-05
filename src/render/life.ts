@@ -381,7 +381,13 @@ const SKY_STYLE: Partial<Record<SkyBirdKit, Partial<SkyStyle>>> = {
   andorinhao: { form: 'loose', rate: 12, fold: 0.45, glide: 0.45, bank: 0.6, spread: 0.6, n: [6, 10], h: [1.0, 1.6], r: [1.4, 2.6], w: [0.5, 0.75], size: 1.55 },
   pombo: { form: 'loose', rate: 9, fold: 0.6, glide: 0.25, bank: 0.45, spread: 0.16, n: [8, 13], h: [1.3, 2.0], r: [0.9, 1.8], w: [0.34, 0.48], size: 1.3 },
 };
-const skyStyle = (kit?: SkyBirdKit): SkyStyle => ({ ...SKY_BASE, ...(kit ? SKY_STYLE[kit] : undefined) });
+const skyStyles = new Map<SkyBirdKit | undefined, SkyStyle>();
+/** O estilo de voo da ave, resolvido uma vez por kit (o `updateBirds` o lê a cada quadro). */
+const skyStyle = (kit?: SkyBirdKit): SkyStyle => {
+  let st = skyStyles.get(kit);
+  if (!st) skyStyles.set(kit, (st = { ...SKY_BASE, ...(kit ? SKY_STYLE[kit] : undefined) }));
+  return st;
+};
 /** Parte fracionária: os números de cada ave do bando saem do índice dela, sem sorteio a cada quadro. */
 const frac = (v: number) => v - Math.floor(v);
 const qRoll = new THREE.Quaternion();
@@ -710,6 +716,8 @@ export class Life {
       // Bandos do tema (Theme.skyBirds): as aves do lugar, cada uma no seu jeito de voar (SKY_STYLE); as araras, em pares.
       const st = skyStyle(th.skyBirds?.kit);
       const [nl, nh] = th.skyBirds?.n ?? st.n;
+      // A partida que abre de noite não mostra as aves do lugar para depois as recolher: elas chegam de manhã.
+      this.skyVis = th.skyBirds && this.phase === 'noite' ? 0 : 1;
       const pick = ([a, b]: [number, number]) => a + Math.random() * (b - a);
       for (let f = 0; f < 3; f++) {
         const t = board.list[Math.floor(Math.random() * board.list.length)];
@@ -1911,7 +1919,8 @@ export class Life {
       const g = st.glide > 0 ? 1 - THREE.MathUtils.smoothstep(Math.sin(t * 0.45 + k * 1.9), glideAt - 0.15, glideAt + 0.15) : 1;
       const flap = f.gold || f.ttl !== undefined || st.form === 'v' ? 0.35 + 0.65 * Math.abs(Math.sin(t * 7 + k * 1.3)) : 1 - st.fold * g * Math.abs(Math.sin(t * st.rate + k * 1.3));
       q4.setFromAxisAngle(UP, -heading);
-      if (st.bank && !f.gold) q4.multiply(qRoll.setFromAxisAngle(X_AXIS, inner * st.bank * (0.8 + 0.4 * frac(k * 0.41))));
+      // Só os bandos do lugar inclinam: o dourado e os de passagem (`ttl`) voam como sempre.
+      if (st.bank && !f.gold && f.ttl === undefined) q4.multiply(qRoll.setFromAxisAngle(X_AXIS, inner * st.bank * (0.8 + 0.4 * frac(k * 0.41))));
       const sc = (f.gold ? 1.9 : f.ttl !== undefined ? 1 : st.size) * vis;
       m4.compose(v3.set(x, y, z), q4, s3.set(sc, sc, sc * flap));
       if (f.gold && gp) gp.set(gi++, m4, WHITE);
