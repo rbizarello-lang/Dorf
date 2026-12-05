@@ -9,6 +9,7 @@ import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } 
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
+import * as rice from './kits/arrozal';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
 import { makeFoamMaterial } from './fx';
 import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
@@ -1340,6 +1341,11 @@ interface CropLayout {
   rowColor: boolean;
   /** Fração das posições da grade que ganham planta (omitido = todas): o gelo tem poucos buracos, não uma lavoura. */
   sparse?: number;
+  /**
+   * A fileira é uma sebe contínua (o chá do chabatake): cada planta vira um trecho `row:<estilo>` (kits/arrozal.ts) esticado até
+   * o passo da fileira, com passo fixo (`TEA_ROW_STEP`, não cai com a qualidade: a sebe não pode abrir buracos).
+   */
+  row?: boolean;
 }
 
 export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
@@ -1355,7 +1361,7 @@ export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
   gobelet: { rowGap: 0.082, step: 0.078, scale: [0.9, 1.1], rowColor: false },
   cassava: { rowGap: 0.06, step: 0.048, scale: [0.85, 1.15], rowColor: false },
   papyrus: { rowGap: 0.06, step: 0.05, scale: [0.85, 1.15], rowColor: false },
-  tea: { rowGap: 0.06, step: 0.05, scale: [0.95, 1.1], rowColor: false },
+  tea: { rowGap: 0.06, step: 0.05, scale: [0.95, 1.1], rowColor: false, row: true },
   coffee: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false },
   coffeebloom: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false },
   cotton: { rowGap: 0.055, step: 0.045, scale: [0.9, 1.1], rowColor: false },
@@ -2425,8 +2431,21 @@ function lanternFolkGeometry(folk: { skin: string; hat: HatStyle; hatColor: stri
  * Aldeão de 0,05 de altura (0,07 depois da escala), olhando para +x, com o pé na origem: calça, camisa (cor da
  * instância), cabeça, chapéu do tema e a ferramenta do ofício.
  */
-function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod' | 'walk' | 'basket' | 'watch', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
+function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod' | 'walk' | 'basket' | 'watch' | 'plant', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
   const { skin, hat, hatColor } = folk;
+  if (tool === 'plant') {
+    // Quem planta ou colhe o arroz: de pé na lâmina, o tronco dobrado para a frente (+x), o chapéu de palha largo e cônico virado
+    // para a água, um braço no chão e o outro com o maço de mudas. O balanço (`plant` na `Life`) é o corpo descendo e subindo.
+    return kit([
+      { geo: box(0.009, 0.017, 0.013), color: '#3f4650' },
+      { geo: cyl(0.0085, 0.0105, 0.022, 6).rotateZ(-1.05).translate(0.004, 0.017, 0), color: '#ffffff', tint: 1, grad: [0.85, 1.05, 0.014, 0.03] },
+      { geo: ico(0.0072).translate(0.024, 0.027, 0), color: skin },
+      { geo: cone(0.019, 0.008, 8, 0, 0).rotateZ(-0.9).translate(0.026, 0.03, 0), color: '#d8c07a', grad: [0.82, 1.08, 0, 0.01] },
+      { geo: strut([0.014, 0.024, 0.009], [0.026, 0.004, 0.011], 0.0022), color: skin },
+      { geo: strut([0.014, 0.024, -0.009], [0.02, 0.012, -0.012], 0.0022), color: skin },
+      { geo: cone(0.005, 0.012, 4, 0.021, 0.004, -0.013), color: '#7fb26e' },
+    ]).scale(1.4, 1.4, 1.4);
+  }
   // A lavadeira fica de joelhos, o tronco inclinado para a frente (+x, onde está a água): a cabeça e o chapéu vão junto.
   const kneel = tool === 'wash';
   const hx = kneel ? 0.0125 : 0, hy = kneel ? -0.014 : 0;
@@ -3521,6 +3540,14 @@ export class Lib {
       set('crop:lavender-shoot', prov.lavenderRowGeometry(PRIMS, true));
     }
     for (const c of theme.crops) if (!this.geos.has(`crop:${c.style}`)) set(`crop:${c.style}`, cropGeometry(c.style));
+    // Cultura em sebe contínua (`CropLayout.row`, o chá): o trecho esculpido que o `tileBuilder` estica até o passo da fileira.
+    // Normais suaves e sem vento (`row:` vai para o `reliefSoft`), e a versão leve de longe troca no lote inteiro, como as moitas.
+    for (const c of theme.crops) {
+      if (!CROP_LAYOUT[c.style].row || this.geos.has(`row:${c.style}`)) continue;
+      set(`row:${c.style}`, rice.teaRowGeometry(PRIMS));
+      this.farGeos.set(`row:${c.style}`, rice.teaRowGeometry(PRIMS, true));
+      this.softKeys.add(`row:${c.style}`);
+    }
     // Lago congelado: o pesqueiro (tenda, varal e buraco) que cada parcela de gelo pode ganhar.
     if (theme.crops.some((c) => c.style === 'icefield')) set('icecamp', inv.iceCampGeometry(PRIMS));
     const sp = specialsFor(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);
@@ -3668,6 +3695,14 @@ export class Lib {
     if (det?.fisher) set('folk:rod', folkGeometry('rod', folk, theme.trunk));
     if (det?.hens) set('yard:hen', henGeometry());
     if (det?.dog) set('yard:dog', dogGeometry());
+    // Vida no arrozal (Theme.terraces.paddy ou Theme.paddyFields.life): quem planta na lâmina, a garça parada nela e o varal de secagem do talhão colhido.
+    const paddy = theme.terraces?.paddy ?? theme.paddyFields?.life;
+    if (paddy?.planter) set('folk:plant', folkGeometry('plant', folk, theme.trunk));
+    if (paddy?.heron) set('wade:heron', heronGeometry());
+    if (paddy?.racks) {
+      set('hazakake', rice.hazakakeGeometry(PRIMS, paddy.racks[0], paddy.racks[1]));
+      this.softKeys.add('hazakake');
+    }
     set('egg:folk', lanternFolkGeometry(folk, theme.trunk));
     // Cordada (Theme.ascent): o marco de pedras no ombro da serra, os montanhistas e a corda entre eles.
     if (theme.ascent) {
@@ -3777,9 +3812,9 @@ export class Lib {
     return v;
   }
 
-  /** Plantas e capim não projetam sombra (economia grande, quase invisível). */
+  /** Plantas e capim não projetam sombra (economia grande, quase invisível); as sebes de chá (`row:`) também não: o degradê do kit já as assenta. */
   castsShadow(key: string) {
-    return !(key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower' || key === 'lily' || key === 'fire' || key === 'lantern');
+    return !(key.startsWith('crop:') || key.startsWith('row:') || key === 'grass' || key === 'reed' || key === 'flower' || key === 'lily' || key === 'fire' || key === 'lantern');
   }
 }
 

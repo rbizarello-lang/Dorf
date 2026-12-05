@@ -92,6 +92,9 @@ const Q = 65535;
 /** Alfa do canteiro maduro e da peça fora das faixas (lido no material do chão, `makeGroundMaterial`). */
 export const TULIP_TOP = 0.9;
 export const TULIP_OFF = 0.95;
+/** Estágio e alfa da peça de arrozal alagado (`Theme.paddyFields`): o material do chão desenha a água e as taipas nela. */
+export const PADDY_STAGE = -2;
+export const PADDY_A = 0.8;
 const q16 = (v: number) => {
   if (v >= 0 && v <= 1) return Math.round(v * Q);
   // Folga de arredondamento do float32 não conta como corte.
@@ -120,7 +123,7 @@ export function packGround(b: GroundSoup, w: Weld, col: Uint16Array, spl: Uint16
  * O alfa da cor do chão para a floração das tulipas, em 16 bits: o estágio (0 a 3) vai de 0 a `TULIP_TOP`; a peça de lavoura fora
  * das faixas (`NO_BAND`, estágio negativo) leva `TULIP_OFF`; sem estágio, o alfa cheio (o canteiro maduro, como sempre).
  */
-export const tulipAlpha = (stage?: number) => (stage === undefined ? Q : stage < 0 ? Math.round(TULIP_OFF * Q) : Math.round((Math.max(0, Math.min(3, stage)) / 3) * TULIP_TOP * Q));
+export const tulipAlpha = (stage?: number) => (stage === undefined ? Q : stage === PADDY_STAGE ? Math.round(PADDY_A * Q) : stage < 0 ? Math.round(TULIP_OFF * Q) : Math.round((Math.max(0, Math.min(3, stage)) / 3) * TULIP_TOP * Q));
 
 /** Atributo de cor ou de pesos do chão: 4 componentes de 16 bits normalizados (no WebGPU, `unorm16x4`, sem cópia de ajuste). */
 export const groundAttr16 = (a: Uint16Array) => new THREE.BufferAttribute(a, 4, true);

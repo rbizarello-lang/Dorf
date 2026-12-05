@@ -28,7 +28,7 @@ import { MUR, type WallGeo } from './kits/muralha';
 import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
-import { CLOUD_TOP, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
+import { CLOUD_TOP, PADDY_PITCH, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
 import { A, fogNode } from './atmosphere';
 import { CL, makeCloudMesh } from './clouds';
 import { seaMap } from './seaMap';
@@ -1594,6 +1594,13 @@ export class World {
     }
     U.fieldSnow.value = theme.fieldSnow ?? 1;
     U.tulipField.value = theme.tulipFields ? 1 : 0;
+    // Arrozal alagado no campo grande (Theme.paddyFields): a água e as taipas que o material do chão desenha na peça marcada.
+    U.paddyField.value = theme.paddyFields ? 1 : 0;
+    if (theme.paddyFields) {
+      U.paddyWater.value.set(theme.paddyFields.water);
+      U.paddyBund.value.set(theme.paddyFields.bund);
+      U.paddyPitch.value = theme.paddyFields.pitch ?? PADDY_PITCH;
+    }
     const tulip = bandCrop(theme);
     if (tulip) {
       U.tulipSoil.value.set(tulip.soil);
@@ -3811,7 +3818,7 @@ export class World {
       this.life.addSpinner(d.key, tmpM, d.anim === 'spin-x' ? 'x' : 'z', base?.x, base?.z);
     } else if (d.anim === 'wander') this.life.addAnimal(d.key, tmpM, d.color, d.when, d.key.startsWith('yard:') ? 0.4 : 1);
     else if (d.anim === 'chop' || d.anim === 'tend' || d.anim === 'carry') this.life.addWorker(d.key, tmpM, d.color, d.anim);
-    else if (d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast') this.life.addIdler(d.key, tmpM, d.color, d.anim);
+    else if (d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast' || d.anim === 'plant') this.life.addIdler(d.key, tmpM, d.color, d.anim);
     else if (d.anim === 'swim') this.life.addFish(tmpM, d.color, d.orbit ?? 0);
     else if (d.anim === 'bob') this.life.addBobber(tmpM, d.color);
     else return false;
@@ -4133,7 +4140,7 @@ export class World {
       // Quem anda (`Life`) não muda de estágio e não é refeito.
       for (const slot of rec.decos) if (slot) slot.pool.remove(slot.i);
       rec.decos = b.decos.map((d) => {
-        if (d.transient || this.isProp(d.key) || d.anim === 'spin-z' || d.anim === 'spin-x' || d.anim === 'wander' || d.anim === 'chop' || d.anim === 'tend' || d.anim === 'carry' || d.anim === 'swim' || d.anim === 'bob' || d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast') return null;
+        if (d.transient || this.isProp(d.key) || d.anim === 'spin-z' || d.anim === 'spin-x' || d.anim === 'wander' || d.anim === 'chop' || d.anim === 'tend' || d.anim === 'carry' || d.anim === 'swim' || d.anim === 'bob' || d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast' || d.anim === 'plant') return null;
         const pool = this.pool(this.isLod(d.key) && this.lodFlip++ % 2 ? `${d.key}~` : d.key, p.q, p.r);
         if (!pool) return null;
         decoMatrix(d, tmpM);

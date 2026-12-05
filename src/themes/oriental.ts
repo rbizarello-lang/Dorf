@@ -135,14 +135,36 @@ export const oriental: Theme = {
   bridge: { style: 'wood', colors: ['#8a6a4a', '#c8402e'] },
   barn: { style: 'kura', colors: ['#ece1cb', '#3a4850', '#77423a'] },
   crops: [
-    { style: 'rice', weight: 0.5, colors: ['#8fc07a', '#a3ce86', '#7fb26e'], soil: '#7fb0ab' },
+    { style: 'rice', weight: 0.5, colors: ['#8fc07a', '#a3ce86', '#7fb26e'], soil: '#5f877a' },
     // Arroz maduro num campo drenado: dourado sobre lama, em vez de lâmina d'água.
     { style: 'rice', weight: 0.1, colors: ['#d9b84a', '#e6c860', '#cfa93e'], soil: '#9a8a5e', dry: true },
     { style: 'tea', weight: 0.4, colors: ['#4f8f4a', '#5f9f55', '#437f44'], soil: '#8a7856' },
   ],
-  // Arrozais em curvas de nível do Sudeste Asiático: a parcela inteira vira 2 ou 3 patamares largos, com mureta fina de terra
-  // na frente de cada um e uma lâmina d'água rasa que reflete o céu (o chá sobe os mesmos degraus, sem água).
-  terraces: { levels: 3, rise: 1.3, contour: true, flooded: true },
+  // Campo grande alagado (04/12/2026, a pedido do Roger: a lavoura do Oriente lia no estilo antigo, de patamares e lâminas soltas,
+  // ao lado dos outros oito temas): a água é o chão do próprio campo, com as taipas finas numa grade que atravessa as peças.
+  paddyFields: {
+    water: '#44706a', bund: '#6c774d',
+    life: { planter: 0.4, heron: { chance: 0.3, colors: ['#f4f6f2', '#eef2ee'] }, racks: ['#8a6a48', '#d6b45a'] },
+  },
+  // Os patamares em curva de nível de antes, para `?arrozal=base` (o de antes do polimento) e `?arrozal=patamar` (o polido).
+  arrozalBefore: {
+    paddyFields: undefined,
+    // O chão verde-água do arroz de lâmina (no campo grande alagado ele é um tom mais fundo, para a beira não clarear).
+    crops: [
+      { style: 'rice', weight: 0.5, colors: ['#8fc07a', '#a3ce86', '#7fb26e'], soil: '#7fb0ab' },
+      // Arroz maduro num campo drenado: dourado sobre lama, em vez de lâmina d'água.
+      { style: 'rice', weight: 0.1, colors: ['#d9b84a', '#e6c860', '#cfa93e'], soil: '#9a8a5e', dry: true },
+      { style: 'tea', weight: 0.4, colors: ['#4f8f4a', '#5f9f55', '#437f44'], soil: '#8a7856' },
+    ],
+    // Arrozais em curvas de nível do Sudeste Asiático: a parcela inteira vira 2 ou 3 patamares largos, com mureta fina de terra
+    // na frente de cada um e uma lâmina d'água rasa que reflete o céu (o chá sobe os mesmos degraus, sem água).
+    // Vida no arrozal: quem planta curvado na lâmina, a garça-branca parada nela e, no arroz maduro, o talhão colhido com o varal
+    // de bambu (hazakake) onde os feixes secam.
+    terraces: {
+      levels: 3, rise: 1.3, contour: true, flooded: true,
+      paddy: { planter: 0.4, heron: { chance: 0.3, colors: ['#f4f6f2', '#eef2ee'] }, racks: ['#8a6a48', '#d6b45a'] },
+    },
+  },
   // Onde dois arrozais se encontram em platôs diferentes, a taipa de cima abre uma comporta e a água desce ao de baixo.
   sluice: { colors: ['#5a4232', '#8a6a4a'] },
   grass: ['#93b080', '#a0c08e', '#86a874'],
