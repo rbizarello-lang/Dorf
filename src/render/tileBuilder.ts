@@ -17,7 +17,7 @@ import type { SpecialKind } from '../core/specials';
 import { isStrict, T, type TileDef } from '../core/tiles';
 import { housesAtEra } from '../themes/progress';
 import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type FarmsteadKind, type Landmark, type Theme } from '../themes/types';
-import { BODY, CROP_LAYOUT, MURETA_LEN, type HouseMeta } from './lib';
+import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta } from './lib';
 import { STELLING_HUB } from './kits/cidade';
 import { PADDY_STAGE } from './groundMesh';
 import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
@@ -83,6 +83,24 @@ let yardBase = false;
 export const setYardBase = (on: boolean) => {
   yardBase = on;
 };
+
+/**
+ * Luz de rua do tema (estudo da luz, onda 2, `Theme.streetLight`): `?luzes=base`, `?luz=diorama` e `?luz=base` voltam ao de antes (sem ela, e
+ * com a lanterna comum na estrada dos temas com `roadLamps`). Gerador à parte (`STREET_SEED`): o resto da peça sai igual.
+ */
+let streetBase = false;
+export const setStreetBase = (on: boolean) => {
+  streetBase = on;
+};
+const STREET_SEED = 0x1a47e5;
+const BONFIRE_SEED = 0xb0f17e;
+/** Chance de cada rua de vila ganhar a sua luz, e da peça de vila com água ganhar a da margem (o tema pode dar as dele). */
+const STREET_LANE = 0.36;
+const STREET_BANK = 0.6;
+/** Teto de luzes de rua postas pela vila numa peça (as da estrada dos temas com `roadLamps` não contam). */
+const STREET_MAX = 3;
+/** Passo das luzes ao longo da estrada (`roadLamps`), em lados alternados: entre uma poça e outra sobra chão escuro. */
+const STREET_ROAD_STEP = 0.5;
 /**
  * Vila em quadras (item 2 da rodada 3 do visual): as casas de uma rua ficam de frente para ela, na mesma linha de fachada,
  * lado a lado com a casa dominante ou do outro lado da rua (os lotes extras não caem mais em qualquer ponto do setor), a
@@ -184,6 +202,8 @@ const BANK_EXTRA = 0.055;
 /** Profundidade do leito e largura da margem inclinada (a partir da linha d'água nominal). */
 const BED_DEPTH = 0.048;
 const BANK_W = 0.075;
+/** Relevo suave abaixo do platô: até que distância além da margem a terra fica na cota da água antes de descer (ver `rawHill`). */
+const BANK_HOLD = 0.05;
 /** Relevo suave: até que distância da borda a água da vizinha do outro lado entra na conta da margem (`BuildOpts.nbWater`). */
 const NB_BANK_REACH = 0.5;
 const ROAD_HW = 0.1;
@@ -241,6 +261,12 @@ export interface NbWater {
   turn: number;
   ox: number;
   oz: number;
+  /**
+   * Quanto a água da vizinha fica acima desta peça (platôs da semente: nível dela menos o daqui, vezes `LEVEL_STEP`). A margem dela
+   * vale na altura dela: sem isso a peça baixa ficava presa à cota da própria água ao lado do rio da vizinha alta, e a emenda
+   * abria um degrau (a encosta da alta descia até a cota certa, a baixa não subia).
+   */
+  rise?: number;
 }
 
 export interface TileBuild {
@@ -567,8 +593,6 @@ const DRAPE_TOL = 0.016;
 const DISC_TOL = 0.004;
 const DISC_PROBE: readonly (readonly [number, number])[] = [[1 / 3, 1 / 3], [0.5, 0], [0, 0.5], [0.5, 0.5], [0.25, 0.25], [0.75, 0], [0, 0.75], [0.5, 0.25], [0.25, 0.5], [0.375, 0.375]];
 const DRAPE_DEPTH = 1;
-/** Comprimento de cada trecho do canal de irrigação sobre as Encostas (o decalque segue o chão a cada trecho). */
-const CANAL_STEP = 0.045;
 /** Desnível (entre os vértices) a partir do qual um decalque sobre o arrimo de uma casa é descartado, e o anel em volta da fundação onde vale. */
 export const DRAPE_STEP = 0.05, DRAPE_RING = 0.12;
 const UP: V3 = [0, 1, 0];
@@ -1317,7 +1341,12 @@ class WaterBuf {
   flow: number[] = [];
   bed: number[] = [];
   private cache = new Map<string, [number, number]>();
-  constructor(private field: { at: (x: number, z: number) => [number, number] }) {}
+  /**
+   * `wet` diz se o ponto está no corpo d'água (leito ou margem do rio, lago, poço). Chão que só desce abaixo da linha d'água,
+   * como a encosta de uma peça de platô a caminho da vizinha mais baixa (relevo suave), não é água: alagar esse chão punha uma
+   * lâmina reta, presa à borda do hexágono, sobre um paredão azul na emenda.
+   */
+  constructor(private field: { at: (x: number, z: number) => [number, number] }, private wet: (x: number, z: number) => boolean = () => true) {}
 
   private attr(x: number, z: number) {
     const k = `${x.toFixed(4)},${z.toFixed(4)}`;
@@ -1328,6 +1357,7 @@ class WaterBuf {
 
   tri(a: { p: V3; c: THREE.Color }, b: { p: V3; c: THREE.Color }, c: { p: V3; c: THREE.Color }) {
     if (Math.min(a.p[1], b.p[1], c.p[1]) > WATER_Y - 1e-4) return;
+    if (!this.wet(a.p[0], a.p[2]) && !this.wet(b.p[0], b.p[2]) && !this.wet(c.p[0], c.p[2])) return;
     // Sempre virado para cima.
     const cross = (b.p[0] - a.p[0]) * (c.p[2] - a.p[2]) - (b.p[2] - a.p[2]) * (c.p[0] - a.p[0]);
     for (const v of cross > 0 ? [a, c, b] : [a, b, c]) {
@@ -1936,7 +1966,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const i of fallHi) k = Math.max(k, 1 + 1.6 * (1 - smooth(0, 0.5, edgeDist(i, x, z))));
     return [fx * k, fz * k];
   } } : field;
-  const wb = wField ? new WaterBuf(wField) : null;
+  /** O ponto está no corpo d'água: só ali a água cobre o chão abaixo da linha d'água e corta a lateral (ver `WaterBuf`). */
+  const inWater = (x: number, z: number) => !!field && field.e(x, z) < BANK_W;
+  const wb = wField ? new WaterBuf(wField, inWater) : null;
   // Lâmina d'água dos patamares alagados (Theme.terraces.flooded): vai para o mesmo mesh da água dos rios.
   const pad = theme.terraces?.flooded || theme.crops.some((c) => c.glaze) ? new PaddyBuf() : null;
 
@@ -1960,12 +1992,21 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Margem das vizinhas (relevo suave): cada uma só conta perto da borda virada para ela, onde a água dela pode estar perto.
   const nbs = hillOn && opts.hill!.corners ? (opts.nbWater ?? []).map((n) => {
     const c = Math.cos((n.turn * Math.PI) / 3), sn = Math.sin((n.turn * Math.PI) / 3), [mx, mz] = edgeMid(n.edge);
-    return { reach: n.reach, c, sn, ox: n.ox, oz: n.oz, mx, mz };
+    return { reach: n.reach, c, sn, ox: n.ox, oz: n.oz, mx, mz, rise: n.rise ?? 0 };
   }) : [];
-  const nbReach = (x: number, z: number) => {
-    let e = Infinity;
-    for (const n of nbs) if (INR - (x * n.mx + z * n.mz) / INR < NB_BANK_REACH) e = Math.min(e, n.reach(x * n.c - z * n.sn - n.ox, x * n.sn + z * n.c - n.oz));
-    return e;
+  // Teto e piso que a água das vizinhas põe na terra, na cota desta peça: o teto é a margem acima da água dela (a mesma conta da
+  // água daqui), o piso é o espelho, a água dela menos a margem. Os dois somam a altura da água da vizinha (`NbWater.rise`), então
+  // no mundo a conta é a mesma dos dois lados da emenda, também entre platôs.
+  let nbCeil = Infinity, nbFloor = -Infinity;
+  const nbBanks = (x: number, z: number) => {
+    nbCeil = Infinity;
+    nbFloor = -Infinity;
+    for (const n of nbs) {
+      if (INR - (x * n.mx + z * n.mz) / INR >= NB_BANK_REACH) continue;
+      const r = rate(n.reach(x * n.c - z * n.sn - n.ox, x * n.sn + z * n.c - n.oz) - BANK_W, 0.76);
+      nbCeil = Math.min(nbCeil, r + n.rise);
+      nbFloor = Math.max(nbFloor, n.rise - r);
+    }
   };
   // Um dique estreito não sustenta um espigão: a altura disponível cresce com a distância livre à margem e à estrada, com declive limitado.
   const rate = (clearance: number, grade: number) => {
@@ -1978,25 +2019,41 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // Relevo suave: a cota é local e pode ser negativa (a peça de platô fica acima do campo; ver `softHill`).
     const soft = !!opts.hill!.corners;
     if (h <= 0 && !soft) return 0;
-    const nbBank = nbs.length ? rate(nbReach(x, z) - BANK_W, 0.76) : Infinity;
+    nbBanks(x, z);
+    // A margem das vizinhas só puxa a terra na divisa com outra peça (`HillProfile.seamed`; no canto, qualquer das duas bordas):
+    // na borda ainda aberta, ao lado de uma cachoeira para um lago mais baixo, ela abria um buraco que nenhuma peça fechava.
+    const seamed = opts.hill!.seamed;
+    const atCorner = boundary && x * x + z * z > 0.998;
+    const joined = !seamed || seamed[side] || (atCorner && seamed[(x * corner(side)[0] + z * corner(side)[1] > 0.999 ? side + 5 : side + 1) % 6]);
+    const nbBank = boundary && !joined ? Infinity : nbCeil;
     // Na borda seca as duas peças leem a mesma curva, então a emenda casa. Perto de água (desta peça ou de uma vizinha) ela desce com a
     // margem: as duas leem a menor distância entre as águas das duas (e das que tocam os cantos), e o número sai igual dos dois lados.
     // O canto pertence a duas bordas (e a três peças): se uma delas é seca, vale a curva da borda seca nos dois setores, senão o setor
     // da borda de água leria outra cota e o canto abriria uma fresta.
     const dry = !isStrict(edges[side]) || (soft && boundary && x * x + z * z > 0.998 && !isStrict(edges[(x * corner(side)[0] + z * corner(side)[1] > 0.999 ? side + 5 : side + 1) % 6]));
-    if (boundary && dry) return Math.min(h, field ? rate(field.e(x, z) - BANK_W, 0.76) : Infinity, nbBank);
+    // A margem do rio daqui nunca afunda abaixo da água dele (`floor`: fica na cota da água até `BANK_HOLD` além da margem e só
+    // depois desce, com o declive dela): onde o rio passa rente a uma divisa com uma vizinha mais baixa sobra ali um barranco
+    // curto, a escarpa do rio, em vez da água sem chão por baixo.
+    const ownBank = field ? rate(field.e(x, z) - BANK_W, 0.76) : Infinity;
+    const floor = field ? -rate(field.e(x, z) - BANK_W - BANK_HOLD, 0.76) : -Infinity;
+    if (boundary && dry) return Math.max(Math.min(h, ownBank, nbBank), floor);
     const bankHeight = Math.min(field ? rate(field.e(x, z) - BANK_W, 0.76) : Infinity, nbBank);
     const roadHeight = road.paths.length ? rate(distToPaths(x, z, road.paths) - 0.025, 0.8) : Infinity;
     const [mx, mz] = edgeMid(side);
     const toEdge = Math.max(0, INR - (x * mx + z * mz) / INR);
     // Uma crista que vem da vizinha já tem cota fixada na divisa: dissipa-se por este lado e jamais atravessa o leito ou a pista.
     const shared = Math.min(nbBank, Math.max(0, opts.hill!.rims[side] - toEdge) * Math.max(0, 1 - toEdge / 0.28));
-    const cap = Math.min(bankHeight, roadHeight);
+    // A água de uma vizinha mais baixa deixa o teto abaixo de zero. A conta segue com o teto da água e da via daqui, e o da
+    // vizinha só entra perto da divisa seca (`toDry`), onde as duas peças precisam chegar à mesma cota; no resto da peça a margem
+    // do rio daqui manda (pela borda do rio o degrau é de propósito, e a margem ao lado da queda não afunda na água).
+    const cap = Math.min(ownBank, Math.max(0, nbBank), roadHeight);
+    const toDry = !isStrict(edges[side]) && (!seamed || seamed[side]) ? 1 - smooth(0, 0.19, toEdge) : 0;
+    const under = (v: number) => (nbBank < v ? v + (nbBank - v) * toDry : v);
     // Abaixo do platô (relevo suave), o espelho do teto: a terra desce do rio e da via com o mesmo declive, nunca abaixo da água.
     if (h < 0) {
-      const seamNeg = !isStrict(edges[side]) ? 1 - smooth(0, 0.19, Math.max(0, INR - (x * edgeMid(side)[0] + z * edgeMid(side)[1]) / INR)) : 0;
-      const floored = Math.max(h, -cap);
-      return floored + (h - floored) * seamNeg;
+      // O espelho da água de uma vizinha mais alta não levanta a terra daqui (perto da divisa a cota volta à da borda, logo abaixo).
+      const floored = Math.max(h, floor, -roadHeight, Math.min(0, nbFloor));
+      return Math.max(under(floored + (h - floored) * toDry), floor);
     }
     const limit = Math.max(shared, cap);
     // A transição suave ainda deixa a margem ganhar altura entre dois estágios.
@@ -2004,14 +2061,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const seam = !isStrict(edges[side]) && opts.hill!.rims[side] > 0 ? (1 - smooth(0, 0.19, toEdge)) * smooth(0, 0.07, cap) : 0;
     // Perto da divisa a cota volta à da borda, que já desce com a margem: voltar à cota crua levantava uma lâmina de chão ao lado da
     // boca do rio, no canto entre a borda seca e a de água (as lascas da Guanabara).
-    return top + (Math.min(h, bankHeight) - top) * seam;
+    return Math.max(under(top + (Math.min(h, bankHeight) - top) * seam), floor);
   };
   // O miolo plano fica na cota do terreno em volta dele (a média de um anel em `podiumOut`), não na cota 0: com a encosta subindo
-  // em toda a volta, o patamar no 0 punha a maravilha, o marco e a peça especial no fundo de um buraco. Fica no 0, como antes, a
-  // peça do Centro (o Centro e os monumentos são postos pelo `World` na cota 0), a peça com água ou via (o leito e a pista ficam no
-  // fundo do vale) e o relevo de antes (`?relevo=base`).
+  // em toda a volta, o patamar no 0 punha a maravilha, o marco, a peça especial e a praça do Centro no fundo de um buraco (o `World`
+  // lê a cota com `riseAt` e põe ali o Centro, os monumentos e a maravilha). Fica no 0, como antes, a peça com água ou via (o leito e a
+  // pista ficam no fundo do vale) e o relevo de antes (`?relevo=base`).
   let coreH = 0;
-  if (hillOn && flatCore && !opts.center && !!opts.hill!.corners && !field && !road.paths.length) {
+  if (hillOn && flatCore && !!opts.hill!.corners && !field && !road.paths.length) {
     const K = 12;
     for (let k = 0; k < K; k++) {
       const a = ((k + 0.5) / K) * Math.PI * 2, x = Math.cos(a) * podiumOut, z = Math.sin(a) * podiumOut;
@@ -2329,20 +2386,24 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Corte da água na lateral (só aparece na beira aberta do mapa, como num aquário), na altura da água da rampa.
         const r0 = rampY(x0, z0), r1 = rampY(x1, z1);
         const w0 = WATER_Y + r0, w1 = WATER_Y + r1;
-        if (hasWater && (!fallHi.includes(i) || opts.lone?.[i]) && (y0 - r0 < WATER_Y - 0.001 || y1 - r1 < WATER_Y - 0.001)) {
+        if (hasWater && (!fallHi.includes(i) || opts.lone?.[i]) && (y0 - r0 < WATER_Y - 0.001 || y1 - r1 < WATER_Y - 0.001) && (inWater(x0, z0) || inWater(x1, z1))) {
           const c0 = Math.min(y0, w0), c1 = Math.min(y1, w1);
           g.quad([x0, w0, z0], [x1, w1, z1], [x1, c1, z1], [x0, c0, z0], waterSide, waterSide, waterDeep, waterDeep, [mx * 1.01, 0, mz * 1.01]);
         }
         continue;
       }
+      // Cada camada fica abaixo da de cima: a borda de uma peça de platô pode descer abaixo do pé (relevo suave, cota negativa), e as
+      // camadas em cota fixa subiam acima do chão como uma lâmina de parede em pé na emenda.
       const b0 = Math.min(y0 - 0.05, -0.05), b1 = Math.min(y1 - 0.05, -0.05);
+      const m0 = Math.min(-0.11, b0), m1 = Math.min(-0.11, b1);
+      const r0 = Math.min(rockY[k], m0), r1 = Math.min(rockY[k + wallStep], m1);
+      const f0 = Math.min(-TILE_T, r0), f1 = Math.min(-TILE_T, r1);
       g.quad([x0, y0, z0], [x1, y1, z1], [x1, b1, z1], [x0, b0, z0], l0, l1, l1, l0, nrm);
-      g.quad([x0, b0, z0], [x1, b1, z1], [x1, -0.11, z1], [x0, -0.11, z0], side, side, midC, midC, nrm);
-      const r0 = rockY[k], r1 = rockY[k + wallStep];
-      g.quad([x0, -0.11, z0], [x1, -0.11, z1], [x1, r1, z1], [x0, r0, z0], midC, midC, soilC, soilC, nrm);
-      g.quad([x0, r0, z0], [x1, r1, z1], [x1, -TILE_T, z1], [x0, -TILE_T, z0], rockTop, rockTop, rockBot, rockBot, nrm);
+      g.quad([x0, b0, z0], [x1, b1, z1], [x1, m1, z1], [x0, m0, z0], side, side, midC, midC, nrm);
+      g.quad([x0, m0, z0], [x1, m1, z1], [x1, r1, z1], [x0, r0, z0], midC, midC, soilC, soilC, nrm);
+      g.quad([x0, r0, z0], [x1, r1, z1], [x1, f1, z1], [x0, f0, z0], rockTop, rockTop, rockBot, rockBot, nrm);
       // Corte da água na lateral (só aparece na beira aberta do mapa, como num aquário).
-      if (y0 < WATER_Y - 0.001 || y1 < WATER_Y - 0.001) {
+      if ((y0 < WATER_Y - 0.001 || y1 < WATER_Y - 0.001) && (inWater(x0, z0) || inWater(x1, z1))) {
         const c0 = Math.min(y0, WATER_Y), c1 = Math.min(y1, WATER_Y);
         g.quad([x0, WATER_Y, z0], [x1, WATER_Y, z1], [x1, c1, z1], [x0, c0, z0], waterSide, waterSide, waterDeep, waterDeep, [mx * 1.01, 0, mz * 1.01]);
       }
@@ -2365,6 +2426,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const [rx, rz, rr] of reserved) if ((rx - x) ** 2 + (rz - z) ** 2 < rr * rr) return false;
     return true;
   };
+  /** O ponto está dentro da peça, a `m` ou mais de toda borda? */
+  const inHex = (x: number, z: number, m: number) => [0, 1, 2, 3, 4, 5].every((e) => {
+    const [mx, mz] = edgeMid(e);
+    return (x * mx + z * mz) / INR < INR - m;
+  });
   // O Centro da vila reserva a praça dele, que cresce com `Theme.centerScale`.
   if (opts.center) reserved.push([0, 0, 0.3 * centerK]);
 
@@ -2490,7 +2556,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         for (let k = 0; k < p.pts.length - 1; k++) beam(g, p.pts[k], p.pts[k + 1], 0.024, 0.05, 0.062, beamC, shade(beamC, 0.7));
         alongPath(p.pts, 0.06, 0.16, (cx, cz, tx, tz) => beam(g, [cx - tx * 0.012, cz - tz * 0.012], [cx + tx * 0.012, cz + tz * 0.012], 0.012, 0, 0.052, shade(beamC, 0.8), shade(beamC, 0.6)));
       }
-      if (theme.roadLamps) {
+      if (theme.roadLamps && (streetBase || !theme.streetLight)) {
         alongPath(p.pts, 0.2, 0.32, (cx, cz, tx, tz) => {
           D('lantern', cx - tz * (p.hw + 0.05), 0, cz + tx * (p.hw + 0.05), yawTo(tx, tz), 1, WHITE);
         });
@@ -3126,41 +3192,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const dir = cell ? lavDir : rng() * Math.PI;
       const ux = Math.cos(dir), uz = Math.sin(dir);
       const base = tc(pick(rng, crop.colors));
-      // Canais de irrigação (Theme.irrigation): um canal reto no sentido das fileiras e, às vezes, outro cruzado,
-      // cortando a parcela de lado a lado (a corda do polígono). Gerador à parte: o rng da peça não gasta nada.
-      const canals: [V2, V2][] = [];
-      if (theme.irrigation) {
-        const cr = mulberry32((seed ^ 0xca4a1) + i * 131 + k * 17);
-        const chord = (ox: number, oz: number, dx: number, dz: number) => {
-          let a: V2 | null = null, b: V2 | null = null;
-          for (let t = -rad * 1.5; t <= rad * 1.5; t += 0.008) {
-            const x = ox + dx * t, z = oz + dz * t;
-            if (!insidePoly(x, z, pts)) continue;
-            if (!a) a = [x, z];
-            b = [x, z];
-          }
-          if (a && b && Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.12) canals.push([a, b]);
-        };
-        const off = (cr() - 0.5) * 0.5 * rad;
-        chord(cx - uz * off, cz + ux * off, ux, uz);
-        if (cr() < theme.irrigation.cross) chord(cx + ux * (cr() - 0.5) * 0.6 * rad, cz + uz * (cr() - 0.5) * 0.6 * rad, -uz, ux);
-        const water = tc(theme.irrigation.color), rim = shade(sc, 0.7);
-        for (const [a, b] of canals) {
-          // Com as Encostas o canal é desenhado em trechos curtos antes do `drape`: uma fita longa de 2 triângulos sobre chão curvo ou em
-          // bancadas virava lasca (uns trechos acima das plantas, outros enterrados). Cada trecho sobe pelo chão do próprio lugar.
-          // A água fica 3 mm acima do rebordo para o `up` de cada triângulo (calculado por triângulo) não a enterrar nele.
-          const n = hill ? Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / CANAL_STEP)) : 1;
-          const line: V2[] = [];
-          for (let t = 0; t <= n; t++) line.push([a[0] + ((b[0] - a[0]) * t) / n, a[1] + ((b[1] - a[1]) * t) / n]);
-          strip(g, line, 0.0165, h + 0.0004, rim, spIn);
-          strip(g, line, 0.0105, h + (hill ? 0.0032 : 0.0009), water);
-        }
-      }
-      const nearCanal = (x: number, z: number) => canals.some(([a, b]) => {
-        const dx = b[0] - a[0], dz = b[1] - a[1];
-        const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
-        return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < 0.024;
-      });
       // Vida no arrozal do campo grande (Theme.paddyFields.life), por um gerador à parte (o rng da peça não muda): no alagado, quem
       // planta curvado e a garça parada na água; no maduro, o varal de secagem (hazakake) e quem colhe ao lado. O varal reserva o
       // chão antes das plantas, que abrem espaço para ele.
@@ -3207,7 +3238,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const z = cz + uz * t + ux * o + (rng() - 0.5) * step * 0.25;
           if (!insidePoly(x, z, inner) || !free(x, z, 0)) continue; // não planta dentro de construções
           if (cell && clear(x, z) < 0.02) continue; // a célula do campo encosta no rio e na estrada: a planta não entra neles
-          if (canals.length && nearCanal(x, z)) continue; // as plantas abrem espaço para o canal
           // Dentro do polígono antigo (86%) os sorteios saem do rng da peça, na mesma ordem de
           // antes: cultura e cor das parcelas não mudam. Só a faixa nova de borda usa o derivado.
           const hedge = crop.style === 'tea' || crop.style === 'vineyard' || crop.style === 'lavender';
@@ -4967,35 +4997,120 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  // --- Lugares da vila que os detalhes e as luzes de rua consultam: dentro da peça, fora da estrada, da água, das ruas e das casas.
+  const offRoad = (x: number, z: number, m: number) => !road.paths.length || distToPaths(x, z, road.paths) > m;
+  const dry = (x: number, z: number, m: number) => !field || field.e(x, z) - (shape.lake ? BANK_EXTRA : 0) > m;
+  // Distância do ponto ao trecho a-b (ruas da vila e caminhos das portas).
+  const segDist = (x: number, z: number, a: V2, b: V2) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
+    return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+  };
+  const offLane = (x: number, z: number, m: number) => vSectors.every((i) => {
+    const [mx, mz] = edgeMid(i);
+    return segDist(x, z, [mx * 0.94, mz * 0.94], [0, 0]) > 0.036 + m;
+  });
+  // Retângulo de cada casa no chão (com a folga da fundação, que já conta o que a Paisagem viva alarga).
+  const homes = decos.filter((o) => o.key.startsWith('wall:')).map((o) => {
+    const body = BODY[theme.houses[Number(o.key.slice(5))].body];
+    return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body.w * o.sx * FOOT_HALF, hd: body.d * o.sz * FOOT_HALF, door: houses.find((h) => h.x === o.x && h.z === o.z)?.door, sides: [false, false, false, false], bloom: false };
+  });
+  type Home = (typeof homes)[number];
+  const offHomes = (x: number, z: number, m: number, skip?: Home) => homes.every((h) => h === skip || Math.abs((x - h.x) * h.cs - (z - h.z) * h.sn) > h.hw + m || Math.abs((x - h.x) * h.sn + (z - h.z) * h.cs) > h.hd + m);
+
+  // --- Luz de rua (Theme.streetLight, estudo da luz, onda 2): o lampião do tema na pracinha, numa parte das ruas da vila, na beira
+  // da água da peça de vila e na estrada que passa por ela. Gerador à parte e antes dos detalhes vivos, sem ler a camada nem a
+  // encosta: a luz fica onde está quando o mapa cresce, e os detalhes desviam dela. Só o que a peça refeita muda em volta (a margem
+  // do canal vivo, uma árvore que saiu do lugar) a move, e aí o `World` leva a poça junto (`lampSweep`).
+  const street = streetBase ? undefined : theme.streetLight;
+  const lit: V2[] = [];
+  let villageLit = 0;
+  /** Põe a luz de rua com a frente virada para (`fx`, `fz`), se o lugar estiver livre e longe de outra luz da peça. */
+  const lamp = (x: number, z: number, fx: number, fz: number, apart = 0.3) => {
+    if (!inHex(x, z, 0.07) || !free(x, z, 0.05) || !offHomes(x, z, 0.035) || !dry(x, z, 0.03) || !offRoad(x, z, 0.035)) return false;
+    if (lit.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < apart)) return false;
+    D(STREET_LIGHT, x, 0, z, Math.atan2(fx, fz), 1, tc(street!.color));
+    taken.push([x, z]);
+    lit.push([x, z]);
+    return true;
+  };
+  // Temas com `roadLamps`: a luz de rua do tema ao longo de toda estrada, no lugar da lanterna comum, mais espaçada e em lados
+  // alternados (entre uma poça e outra sobra chão escuro), com a frente para a estrada.
+  if (street && theme.roadLamps) {
+    for (const p of road.paths) {
+      alongPath(p.pts, 0.25, STREET_ROAD_STEP, (cx, cz, tx, tz, k) => {
+        const sd = k % 2 ? -1 : 1;
+        lamp(cx - tz * sd * (p.hw + 0.05), cz + tx * sd * (p.hw + 0.05), tz * sd, -tx * sd, 0.24);
+      });
+    }
+  }
+  if (street && vSectors.length && !opts.center) {
+    const sr = mulberry32((seed ^ STREET_SEED) >>> 0);
+    /** As luzes da vila têm teto por peça (as da estrada toda, acima, não contam). */
+    const villageLamp = (x: number, z: number, fx: number, fz: number, apart?: number) => {
+      if (villageLit >= STREET_MAX || !lamp(x, z, fx, fz, apart)) return false;
+      villageLit++;
+      return true;
+    };
+    // Pracinha: ao lado do poço, na direção de um canto da peça (entre uma rua e outra).
+    const c0 = Math.floor(sr() * 6);
+    if (decos.some((o) => o.key === 'well' && o.x === 0 && o.z === 0)) {
+      for (let k = 0; k < 6; k++) {
+        const [kx, kz] = corner((c0 + k) % 6), l = Math.hypot(kx, kz) || 1;
+        if (villageLamp((kx / l) * 0.105, (kz / l) * 0.105, -kx, -kz)) break;
+      }
+    }
+    // Ruas: uma luz na beira de parte delas, a meio caminho entre a borda e o centro, do lado que estiver livre.
+    for (const i of vSectors) {
+      const roll = sr(), along = 0.34 + sr() * 0.22, side0 = sr() < 0.5 ? 1 : -1;
+      if (roll >= (street.lane ?? STREET_LANE)) continue;
+      const [mx, mz] = edgeMid(i), l = Math.hypot(mx, mz) || 1, ux = mx / l, uz = mz / l;
+      place: for (const d of [along, along + 0.14, along - 0.12]) {
+        for (const sd of [side0, -side0]) {
+          const x = ux * d - uz * sd * 0.075, z = uz * d + ux * sd * 0.075;
+          // Sem `clear`: ele lê a encosta, que muda com as vizinhas, e a luz tem de ficar onde está.
+          if (offRoad(x, z, 0.05) && dry(x, z, 0.05) && villageLamp(x, z, uz * sd, -ux * sd)) break place;
+        }
+      }
+    }
+    // Beira d'água: uma luz rente à margem, perto das casas. É a que o reflexo da água mostra (`U.lampGlint`).
+    if (field && homes.length) {
+      const roll = sr();
+      let best: [number, number, number, number] | null = null, bestD = 0.42;
+      for (let k = 0; k < 16; k++) {
+        const x = (sr() - 0.5) * 1.6, z = (sr() - 0.5) * 1.6;
+        if (roll >= (street.bank ?? STREET_BANK)) continue;
+        const d = field.e(x, z) - (shape.lake ? BANK_EXTRA : 0);
+        if (d < 0.035 || d > 0.075 || !offLane(x, z, 0.03)) continue;
+        const near = Math.min(...homes.map((h) => Math.hypot(h.x - x, h.z - z)));
+        if (near >= bestD) continue;
+        const e = 0.02, gx = field.e(x + e, z) - field.e(x - e, z), gz = field.e(x, z + e) - field.e(x, z - e);
+        if (Math.hypot(gx, gz) < 1e-4) continue;
+        (bestD = near), (best = [x, z, gx, gz]);
+      }
+      // A frente olha para a terra (a rua da margem), de costas para a água.
+      if (best) villageLamp(best[0], best[1], best[2], best[3], 0.22);
+    }
+    // Estrada que passa pela peça de vila (nos temas com `roadLamps` a estrada toda já tem as dela).
+    if (!theme.roadLamps && road.paths.length) {
+      const path = road.paths[Math.floor(sr() * road.paths.length)], n = path.pts.length, t0 = 0.3 + sr() * 0.4, side0 = sr() < 0.5 ? 1 : -1;
+      place: for (const t of [t0, t0 + 0.2, t0 - 0.2]) {
+        const i = Math.max(1, Math.min(n - 2, Math.round(t * (n - 1))));
+        const [ax, az] = path.pts[i - 1], [bx, bz] = path.pts[i + 1], [px, pz] = path.pts[i], l = Math.hypot(bx - ax, bz - az) || 1;
+        for (const sd of [side0, -side0]) {
+          const nx = (-(bz - az) / l) * sd, nz = ((bx - ax) / l) * sd;
+          if (offLane(px + nx * (path.hw + 0.05), pz + nz * (path.hw + 0.05), 0.02) && villageLamp(px + nx * (path.hw + 0.05), pz + nz * (path.hw + 0.05), -nx, -nz)) break place;
+        }
+      }
+    }
+  }
+
   // --- Detalhes vivos (Theme.details, onda V do plano visual): enfeites ao lado das casas e bancas na pracinha, lavrador e espantalho
   // na lavoura, rebanho com pastor no prado e lavadeira na margem. Gerador à parte e depois de tudo o mais: o resto da peça não muda,
   // e o tema sem `details` não gasta nada. Só usa kits próprios (`prop:<kit>`, `scarecrow`, `folk:staff`, `folk:wash`) e os que já existem.
   const det = theme.details;
   if (det) {
     const tier = Math.max(0, Math.min(TIER_MAX, Math.floor(opts.tier ?? 0)));
-    const inHex = (x: number, z: number, m: number) => [0, 1, 2, 3, 4, 5].every((e) => {
-      const [mx, mz] = edgeMid(e);
-      return (x * mx + z * mz) / INR < INR - m;
-    });
-    const offRoad = (x: number, z: number, m: number) => !road.paths.length || distToPaths(x, z, road.paths) > m;
-    const dry = (x: number, z: number, m: number) => !field || field.e(x, z) - (shape.lake ? BANK_EXTRA : 0) > m;
-    // Distância do ponto ao trecho a-b (ruas da vila e caminhos das portas).
-    const segDist = (x: number, z: number, a: V2, b: V2) => {
-      const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
-      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
-      return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
-    };
-    const offLane = (x: number, z: number, m: number) => vSectors.every((i) => {
-      const [mx, mz] = edgeMid(i);
-      return segDist(x, z, [mx * 0.94, mz * 0.94], [0, 0]) > 0.036 + m;
-    });
-    // Retângulo de cada casa no chão (com a folga da fundação, que já conta o que a Paisagem viva alarga).
-    const homes = decos.filter((o) => o.key.startsWith('wall:')).map((o) => {
-      const body = BODY[theme.houses[Number(o.key.slice(5))].body];
-      return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body.w * o.sx * FOOT_HALF, hd: body.d * o.sz * FOOT_HALF, door: houses.find((h) => h.x === o.x && h.z === o.z)?.door, sides: [false, false, false, false], bloom: false };
-    });
-    type Home = (typeof homes)[number];
-    const offHomes = (x: number, z: number, m: number, skip?: Home) => homes.every((h) => h === skip || Math.abs((x - h.x) * h.cs - (z - h.z) * h.sn) > h.hw + m || Math.abs((x - h.x) * h.sn + (z - h.z) * h.cs) > h.hd + m);
     const plotFree = (x: number, z: number) => !fieldSpots.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < pr * 1.2);
     const grassSecs = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Grass);
     const forestSecs = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Forest);
@@ -5138,6 +5253,17 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const at = plazaSpot(c0 + (t === 2 ? 3 : 5), 0.2);
           if (at) {
             D('prop:bandeirolas', at[0], 0, at[1], Math.atan2(-at[0], -at[1]), 1, tc(det.bunting[Math.floor(c2 * det.bunting.length)]));
+            taken.push(at);
+          }
+        }
+        // Fogueira da praça (estudo da luz, onda 2): só no miolo da vila grande, com a roda de pedras. Gerador próprio, para as
+        // outras camadas não mudarem; a poça de luz dela nasce quando a peça é refeita (`World.lampPool`).
+        if (t === 3 && det.bonfire && !streetBase) {
+          const br = mulberry32((seed ^ BONFIRE_SEED) >>> 0), roll = br(), corner0 = Math.floor(br() * 6);
+          const at = roll < det.bonfire ? plazaSpot(corner0, 0.118) : null;
+          if (at) {
+            D('fire', at[0], 0, at[1], 0, 0.42, WHITE);
+            for (let k = 0; k < 4; k++) D('rock', at[0] + Math.cos(k * 1.571 + 0.4) * 0.027, 0, at[1] + Math.sin(k * 1.571 + 0.4) * 0.027, k * 2, 0.42, tc(theme.rock));
             taken.push(at);
           }
         }

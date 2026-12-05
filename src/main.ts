@@ -30,7 +30,8 @@ import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, setSeamOff, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
-import { setArrozalBase, setForestBase, setRowBase, setYardBase } from './render/tileBuilder';
+import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase } from './render/tileBuilder';
+import { setMarkLightsBase } from './render/kits/luzes';
 import { setBushBase } from './render/kits/flora';
 import { setLanternBase, setTreeBase } from './render/lib';
 import { migrateBests } from './themes/legacy';
@@ -108,7 +109,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -117,6 +118,12 @@ const params = new URLSearchParams(location.search);
 // Piloto de modelos prontos: com `?modelos` (ou `#modelos`) os temas ganham os modelos convertidos de acervos CC0, antes de
 // qualquer leitura deles. Sem a chave nada muda.
 if (params.has('modelos')) THEMES.forEach(applyModelos);
+// `?tulipas=base` (ou `#tulipas=base`): o campo em faixas de antes (terra com tufos na vista de jogo, a cor cheia só bem de longe,
+// e as flores sob a neve no inverno), para capturas antes e depois com o mesmo build.
+if (params.get('tulipas') === 'base') {
+  U.tulipCarpet.value = 0;
+  for (const th of THEMES) for (const look of Object.values(th.seasonLook ?? {})) if (look) delete look.fieldRest;
+}
 // Lavoura (docs/propostas/lavoura/): o campo grande é o padrão; `?lavoura=base` volta às parcelas soltas de antes (capturas antes e depois).
 {
   const lav = params.get('lavoura');
@@ -228,6 +235,9 @@ if (params.get('chao') === 'base') for (const th of THEMES) if (th.groundBefore)
 // `?arquitetura=base` (ou `#arquitetura=base`): as casas e as construções de antes do estudo da arquitetura (`Theme.archBefore`,
 // docs/propostas/arquitetura/), para capturas antes e depois com o mesmo build.
 if (params.get('arquitetura') === 'base') for (const th of THEMES) if (th.archBefore) Object.assign(th, th.archBefore);
+// `?aves=base` (ou `#aves=base`): as aves do céu de antes do estudo das aves (os pássaros escuros de sempre e o bando em V só nos
+// três temas que o tinham), para capturas antes e depois com o mesmo build.
+if (params.get('aves') === 'base') for (const th of THEMES) for (const k of th.birdsAdded ?? []) th[k] = undefined;
 // `?maravilha=base` (ou `#maravilha=base`): a maravilha de paisagem (`wonder.span`, o viaduto dos Alpes pelo vale) volta ao kit numa
 // peça só, no canteiro, para capturas antes e depois com o mesmo build.
 if (params.get('maravilha') === 'base') for (const th of THEMES) if (th.wonder?.span) th.wonder = { ...th.wonder, span: undefined };
@@ -236,6 +246,10 @@ if (params.get('maravilha') === 'base') for (const th of THEMES) if (th.wonder?.
   if (luz && Object.hasOwn(LUZ, luz)) world.luzPreset = luz as Luz;
   // As lanternas de barcos, cais e carroças vieram com o estudo da luz: as chaves de antes dele as tiram.
   setLanternBase(luz === 'base' || luz === 'diorama');
+  // As luzes de cada lugar (onda 2 do estudo): `?luzes=base` tira só elas, com a luz do estudo; as chaves de antes do estudo também.
+  setStreetBase(luz === 'base' || luz === 'diorama' || params.get('luzes') === 'base');
+  setMarkLightsBase(luz === 'base' || luz === 'diorama' || params.get('luzes') === 'base');
+  world.luzesBase = params.get('luzes') === 'base';
 }
 // Paisagem viva (`core/living.ts`, `render/livingBuild.ts`): casas que sobem, mata que adensa, cultivo com celeiro, conforme os encaixes
 // (e, na Terra, as manchas). Só aparência. `?viva=0|1` (ou `#viva=0|1`) força; sem isso vale a preferência gravada em Aa (`retalhos.viva`,
@@ -3163,6 +3177,9 @@ function start(data: unknown) {
     P.sharpness.value = SHARP_BASE;
     P.crisp.value = 0;
   }
+  // `?nitidez=meia` (e `base`): o desfoque de miniatura troca pela cópia em meia resolução logo que a máscara sai do zero, como
+  // antes de 05/12/2026 (o alto e o pé da tela saíam moles no zoom de jogo).
+  if (params.get('nitidez') === 'base' || params.get('nitidez') === 'meia') P.blurPx.value = 0;
   // `?lente=base` (ou `#lente=base`): a franja colorida da lente de antes (em fração da largura, sem teto), para capturas antes e depois.
   if (params.get('lente') === 'base') P.lensBase.value = 1;
   // `?lajes=base` (ou `#lajes=base`): as casas vazias com a laje cheia de antes, em vez do contorno em repouso (antes e depois com o mesmo build).
@@ -3469,9 +3486,9 @@ function start(data: unknown) {
   return egg.name;
 };
 // Experimentos do pós (nitidez, lente, grão, traço): mexe nos uniformes de `P` sem recompilar, para comparar na mesma cena.
-(window as unknown as { __pos: (o: Partial<Record<'sharpness' | 'aberration' | 'grain' | 'ink' | 'crisp', number>>) => unknown }).__pos = (o) => {
-  for (const k of ['sharpness', 'aberration', 'grain', 'ink', 'crisp'] as const) if (typeof o?.[k] === 'number' && Number.isFinite(o[k])) P[k].value = o[k]!;
-  return { sharpness: P.sharpness.value, aberration: P.aberration.value, grain: P.grain.value, ink: P.ink.value, crisp: P.crisp.value };
+(window as unknown as { __pos: (o: Partial<Record<'sharpness' | 'aberration' | 'grain' | 'ink' | 'crisp' | 'blurPx', number>>) => unknown }).__pos = (o) => {
+  for (const k of ['sharpness', 'aberration', 'grain', 'ink', 'crisp', 'blurPx'] as const) if (typeof o?.[k] === 'number' && Number.isFinite(o[k])) P[k].value = o[k]!;
+  return { sharpness: P.sharpness.value, aberration: P.aberration.value, grain: P.grain.value, ink: P.ink.value, crisp: P.crisp.value, blurPx: P.blurPx.value };
 };
 // Experimentos de luz: `__luz` mexe por cima da hora (giro, elevação, luz direta, céu); `__luzPreset` troca o preset e,
 // com `ajuste`, os números dele (só nesta aba).
@@ -3683,11 +3700,12 @@ function start(data: unknown) {
 };
 // (`__morador(-1)`: o primeiro morador que está conversando.)
 // Centraliza a câmera embaixo do i-ésimo bando de pássaros do céu (eles voam a ~1,5 a 2,3 acima do chão).
-(window as unknown as { __bando: (i?: number, zoom?: number) => { x: number; y: number; z: number } | null }).__bando = (i = 0, zoom) => {
+// Com `alto`, mira a altura do bando (as aves do lugar, de perto); sem ele, o chão embaixo dele.
+(window as unknown as { __bando: (i?: number, zoom?: number, alto?: boolean) => { x: number; y: number; z: number } | null }).__bando = (i = 0, zoom, alto) => {
   const f = world.life.flockPos(i);
   if (!f) return null;
-  world.rig.goal.set(f.x, 0, f.z);
-  world.rig.target.set(f.x, 0, f.z);
+  world.rig.goal.set(f.x, alto ? f.y : 0, f.z);
+  world.rig.target.set(f.x, alto ? f.y : 0, f.z);
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return f;
 };

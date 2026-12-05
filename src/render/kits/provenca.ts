@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { KitPart, KitTools } from './brasil';
 import type { KPart, Prims } from './inverno';
 import { block, curve, lathe, sculpt, sweep, wedge, type SPart, type V3 } from './escultura';
+import { MARK_LIGHTS } from './luzes';
 import { onFace, prism } from './cidade';
 
 // Kits da Provença (sul da França, 1880 a 1935): o telhado de telha-canal, a lavanda em fileiras do campo em faixas,
@@ -410,6 +411,8 @@ export function pracaCenterParts(P: Prims, era: number, c: PracaColors): { parts
       push(P.box(0.07, 0.05, 0.06), c.stone, { grad: [0.84, 1.04, 0, 0.05] });
       push(prism(0.074, 0.016, 0.08, 0.05, 0, 0, true), c.roof);
       push(P.box(0.018, 0.032, 0.003, 0, 0, 0.0305), c.door);
+      // A janela do cabanon, acesa à noite (estudo da luz, onda 2).
+      if (MARK_LIGHTS) push(P.box(0.011, 0.012, 0.002, 0.021, 0.022, 0.0305), c.win, lit);
       for (const p of hut) add(p.geo.rotateY(a).translate(x, 0, z), p.color, p);
     }
     platane(-0.07, 0.12);
@@ -430,6 +433,13 @@ export function pracaCenterParts(P: Prims, era: number, c: PracaColors): { parts
       for (const s of [-1, 1]) add(P.box(0.004, 0.024, 0.026, x + s * 0.026, 0, Z), '#6e5236');
       for (let i = 0; i < 5; i++) add(P.oct(0.006).translate(x - 0.022 + i * 0.011, 0.031, Z + (i % 2) * 0.008 - 0.004), col);
     }
+    // Lanternas de ferro penduradas na viga da frente do mercado, uma em cada vão (estudo da luz, onda 2).
+    if (MARK_LIGHTS)
+      for (const x of [-0.043, 0.043]) {
+        add(P.box(0.0014, 0.012, 0.0014, x, H - 0.008, Z + D / 2 - 0.008), c.iron);
+        add(P.box(0.009, 0.011, 0.009, x, H - 0.019, Z + D / 2 - 0.008), c.win, lit);
+        add(P.cone(0.0075, 0.005, 4, x, H - 0.008, Z + D / 2 - 0.008), c.iron);
+      }
     fountain(0.02, 0.1);
     platane(-0.15, 0.1);
     platane(0.16, 0.08, 0.15, 0.045);

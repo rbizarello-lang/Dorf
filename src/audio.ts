@@ -279,7 +279,8 @@ export class Sfx {
   /**
    * Chamado do bando de arribação. Ganso: duas a quatro buzinadas nasais curtas, às vezes de duas aves em alturas diferentes.
    * Flamingo: grunhidos mais graves, em série. Cegonha: quase não tem voz, e o som dela é o matraquear do bico (estalos
-   * secos e rápidos de ruído) que se ouve no bando ao passar.
+   * secos e rápidos de ruído) que se ouve no bando ao passar. Ganso-bravo: buzinadas mais graves e seguidas. Íbis e biguá:
+   * grunhidos baixos e poucos. Grous: o clarim rolado; cisne-bravo: a trompa de duas notas.
    */
   private flockCall(kit: MigrantKit, near: number) {
     const ctx = this.ctx!;
@@ -306,26 +307,82 @@ export class Sfx {
       }
       return;
     }
-    const goose = kit === 'ganso';
-    const voices = goose && Math.random() < 0.5 ? 2 : 1;
+    if (kit === 'tancho' || kit === 'grou' || kit === 'cisne') {
+      // Grou: o clarim rolado ("krrooo"), de uma ou duas aves em dueto, com o tremor rápido que dá o rolar. Cisne-bravo: o
+      // "whup-ah" de trompa, duas ou três notas curtas, a segunda mais alta.
+      const swan = kit === 'cisne';
+      const voices = Math.random() < 0.5 ? 2 : 1;
+      for (let v = 0; v < voices; v++) {
+        const f0 = (swan ? 430 : kit === 'tancho' ? 640 : 560) * (1 + v * 0.12) * (0.94 + Math.random() * 0.12);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = f0 * 2.2;
+        bp.Q.value = 1.4;
+        bp.connect(out);
+        let tv = t + v * (0.2 + Math.random() * 0.15);
+        const n = swan ? 2 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < n; i++) {
+          const dur = swan ? 0.22 : 0.42 + Math.random() * 0.12;
+          const f = f0 * (swan && i % 2 ? 1.22 : 1);
+          const o = ctx.createOscillator();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(f * 0.96, tv);
+          o.frequency.linearRampToValueAtTime(f * 1.03, tv + dur * 0.3);
+          o.frequency.exponentialRampToValueAtTime(f * 0.9, tv + dur);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, tv);
+          g.gain.exponentialRampToValueAtTime(0.024, tv + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.0001, tv + dur);
+          let node: AudioNode = o.connect(g);
+          if (!swan) {
+            // O rolar do grou: o volume treme a ~24 Hz.
+            const trem = ctx.createGain();
+            trem.gain.value = 0.6;
+            const lfo = ctx.createOscillator();
+            lfo.frequency.value = 22 + Math.random() * 6;
+            const depth = ctx.createGain();
+            depth.gain.value = 0.4;
+            lfo.connect(depth).connect(trem.gain);
+            lfo.start(tv);
+            lfo.stop(tv + dur + 0.02);
+            node = node.connect(trem);
+          }
+          node.connect(bp);
+          o.start(tv);
+          o.stop(tv + dur + 0.02);
+          tv += dur + (swan ? 0.12 : 0.35) + Math.random() * 0.1;
+        }
+      }
+      return;
+    }
+    // Buzinadas (gansos) e grunhidos (flamingo, íbis, biguá): o tom de partida, o filtro, quantas, o passo e a duração de cada.
+    const V: Record<'ganso' | 'ganso-bravo' | 'flamingo' | 'ibis' | 'bigua', { f0: number; bp: number; q: number; n: [number, number]; step: number; dur: number; gain: number; end: number; duo: number }> = {
+      ganso: { f0: 330, bp: 1100, q: 2.2, n: [2, 4], step: 0.26, dur: 0.13, gain: 0.03, end: 0.88, duo: 0.5 },
+      'ganso-bravo': { f0: 255, bp: 900, q: 2, n: [3, 5], step: 0.2, dur: 0.12, gain: 0.03, end: 0.84, duo: 0.5 },
+      flamingo: { f0: 210, bp: 650, q: 1.6, n: [3, 5], step: 0.17, dur: 0.09, gain: 0.022, end: 0.8, duo: 0 },
+      ibis: { f0: 170, bp: 520, q: 1.4, n: [1, 3], step: 0.22, dur: 0.1, gain: 0.014, end: 0.78, duo: 0 },
+      bigua: { f0: 140, bp: 460, q: 1.5, n: [2, 4], step: 0.15, dur: 0.08, gain: 0.018, end: 0.75, duo: 0 },
+    };
+    const c = V[kit];
+    const voices = Math.random() < c.duo ? 2 : 1;
     for (let v = 0; v < voices; v++) {
-      const f0 = (goose ? 330 : 210) * (1 + v * 0.18) * (0.92 + Math.random() * 0.16);
+      const f0 = c.f0 * (1 + v * 0.18) * (0.92 + Math.random() * 0.16);
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = goose ? 1100 : 650;
-      bp.Q.value = goose ? 2.2 : 1.6;
+      bp.frequency.value = c.bp;
+      bp.Q.value = c.q;
       bp.connect(out);
       let tv = t + v * (0.09 + Math.random() * 0.1);
-      const n = goose ? 2 + Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 3);
-      for (let i = 0; i < n; i++, tv += (goose ? 0.26 : 0.17) + Math.random() * 0.08) {
-        const dur = goose ? 0.13 : 0.09;
+      const n = c.n[0] + Math.floor(Math.random() * (c.n[1] - c.n[0] + 1));
+      for (let i = 0; i < n; i++, tv += c.step + Math.random() * 0.08) {
+        const dur = c.dur;
         const o = ctx.createOscillator();
         o.type = 'sawtooth';
         o.frequency.setValueAtTime(f0 * 1.06, tv);
-        o.frequency.exponentialRampToValueAtTime(f0 * (goose ? 0.88 : 0.8), tv + dur);
+        o.frequency.exponentialRampToValueAtTime(f0 * c.end, tv + dur);
         const g = ctx.createGain();
         g.gain.setValueAtTime(0.0001, tv);
-        g.gain.exponentialRampToValueAtTime(goose ? 0.03 : 0.022, tv + 0.02);
+        g.gain.exponentialRampToValueAtTime(c.gain, tv + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0001, tv + dur);
         o.connect(g).connect(bp);
         o.start(tv);

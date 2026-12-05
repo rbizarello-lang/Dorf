@@ -201,16 +201,29 @@ export class GroundMap {
 
   /** Soma a poça de luz de um lampião em (x, z), com força `amp` no centro (0 a 1). */
   lantern(x: number, z: number, amp: number, sigma = LANTERN_SIGMA) {
+    this.pool(x, z, amp, sigma, false);
+  }
+
+  /**
+   * Tira a poça que `lantern` somou com os mesmos números (a luz que mudou de lugar quando a peça foi refeita). A soma é
+   * 1 − (1 − a)(1 − g), então a volta é 1 − (1 − a) / (1 − g): as poças vizinhas ficam, a menos do arredondamento de 8 bits.
+   */
+  unlantern(x: number, z: number, amp: number, sigma = LANTERN_SIGMA) {
+    this.pool(x, z, amp, sigma, true);
+  }
+
+  private pool(x: number, z: number, amp: number, sigma: number, undo: boolean) {
     const cu = (x + GROUND_EXTENT) / TEXEL - 0.5, cv = (z + GROUND_EXTENT) / TEXEL - 0.5;
     const r = Math.ceil((3 * sigma) / TEXEL);
     const k = (TEXEL * TEXEL) / (2 * sigma * sigma);
     const u0 = Math.round(cu), v0 = Math.round(cv);
     for (let v = Math.max(0, v0 - r); v <= Math.min(GROUND_SIZE - 1, v0 + r); v++) {
       for (let u = Math.max(0, u0 - r); u <= Math.min(GROUND_SIZE - 1, u0 + r); u++) {
-        const g = amp * Math.exp(-((u - cu) ** 2 + (v - cv) ** 2) * k);
+        const g = Math.min(0.98, amp * Math.exp(-((u - cu) ** 2 + (v - cv) ** 2) * k));
         const i = (v * GROUND_SIZE + u) * 4 + 3;
+        const dark = 1 - this.data[i] / 255;
         // Poças que se cruzam somam sem estourar: 1 − (1 − a)(1 − g).
-        this.data[i] = to8(1 - (1 - this.data[i] / 255) * (1 - g));
+        this.data[i] = to8(undo ? Math.max(0, 1 - dark / (1 - g)) : 1 - dark * (1 - g));
       }
     }
     this.dirty = true;

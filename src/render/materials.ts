@@ -88,6 +88,12 @@ export const U = {
   /** Passo do quadro (para o vetor de movimento das plantas no antisserrilhado temporal). */
   dt: uniform(1 / 60),
   wind: uniform(new THREE.Vector2(0.8, 0.6).normalize()),
+  /**
+   * Caminho que o vento já andou (a soma de `wind` × `dt`, feita em `World.tick`). Quem desliza um ruído com o vento lê
+   * daqui, nunca `wind` × `time`: a direção do vento muda devagar, e multiplicada pelo tempo da sessão ela arrastava o
+   * desenho inteiro de lado cada vez mais depressa (depois de uns minutos, manchas cruzando o mapa a várias peças por segundo).
+   */
+  windDrift: uniform(new THREE.Vector2()),
   night: uniform(0),
   clouds: uniform(0.16),
   sparkle: uniform(new THREE.Color('#ffffff')),
@@ -149,6 +155,16 @@ export const U = {
   paddyWater: uniform(new THREE.Color('#3f6b66')),
   paddyBund: uniform(new THREE.Color('#7d8a55')),
   paddyPitch: uniform(0.34),
+  /**
+   * Tapete do campo em faixas: 1 = os canteiros maduros cobrem a terra com a cor da flor já na vista de jogo (faixas contínuas,
+   * como os bollenvelden vistos de longe); 0 = o desenho de antes (`?tulipas=base`), terra com tufos e a cor só bem de longe.
+   */
+  tulipCarpet: uniform(1),
+  /**
+   * Campo em faixas em repouso (`SeasonLook.fieldRest`, o inverno da Holanda): rgb é a cobertura dos canteiros (palha) e `w`, de
+   * 0 a 1, quanto. Em repouso o chão mostra os canteiros cobertos, a neve fica nos sulcos e as flores (`crop:<faixa>`) afundam.
+   */
+  bandRest: uniform(new THREE.Vector4(0, 0, 0, 0)),
   /** Lago congelado no campo grande (Theme.iceFields): 1 liga o gelo no chão das peças marcadas (`PADDY_A`); gelo limpo, leitoso e a neve soprada. */
   iceField: uniform(0),
   iceDeep: uniform(new THREE.Color('#5f86a3')),
@@ -511,6 +527,8 @@ interface DecoOpts {
   sway?: 'tree' | 'crop';
   /** Metade fina das plantas (chaves com "~"): cada instância afunda no chão quando `U.fine` cai. */
   fade?: boolean;
+  /** Flores do campo em faixas: afundam no chão enquanto o campo repousa (`U.bandRest`, a palha do inverno). */
+  rest?: boolean;
   /**
    * Casas assentadas no chão (kits tingidos): oclusão de contato nos primeiros centímetros da parede, desgaste e umidade no pé,
    * leve gradiente de altura e, com `shingles`, variação de cor telha a telha.
@@ -621,10 +639,13 @@ function decoMaterial(o: DecoOpts) {
     sheenV = sheen;
     // Cada planta tem a sua vez de afundar (some sem pipocar); 0,2 cabe na espessura da peça.
     const sink = o.fade ? float(1).sub(smoothstep(0, 0.25, U.fine.mul(1.25).sub(hash(instanceIndex)))).mul(0.2) : null;
+    // O canteiro coberto de palha não tem flor: as plantas descem para dentro da peça (0,2 cabe na espessura dela).
+    const rest = o.rest ? U.bandRest.w.mul(0.2) : null;
     m.positionNode = displaced((p, t, now) => {
       const b = cropBend(p, hgt, t);
       if (now) sheen.assign(b.gust.mul(clamp(hgt.mul(14), 0, 1)));
-      return sink ? b.d.sub(vec3(0, sink, 0)) : b.d;
+      const down = sink && rest ? sink.add(rest).min(0.2) : sink ?? rest;
+      return down ? b.d.sub(vec3(0, down, 0)) : b.d;
     });
     base = base.mul(sheen.mul(0.22).add(1));
   } else m.positionNode = displaced(undefined, true);
@@ -770,7 +791,7 @@ function decoMaterial(o: DecoOpts) {
   return m;
 }
 
-export type MatKey = 'deco' | 'prop' | 'relief' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'ice' | 'crystal' | 'glass' | 'fire';
+export type MatKey = 'deco' | 'prop' | 'relief' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire';
 
 export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
   return {
@@ -787,6 +808,9 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     evergreen: decoMaterial({ sway: 'tree', roughness: 0.9, rim: true, smooth: true, paint: 'canopy', evergreen: true, translucent: 2, volume: true }),
     crop: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, silk: 4.5 }),
     cropFine: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, fade: true, silk: 4.5 }),
+    // As flores do campo em faixas num tema que tem estação de repouso (`SeasonLook.fieldRest`): as mesmas, mais o afundar.
+    cropRest: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, silk: 4.5, rest: true }),
+    cropRestFine: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, fade: true, silk: 4.5, rest: true }),
     // Lago congelado (rachaduras, buracos e pesqueiro): quase sem neve por cima, para o gelo e a água escura lerem.
     ice: decoMaterial({ roughness: 0.55, side: THREE.DoubleSide, snow: 0.12 }),
     crystal: decoMaterial({ sway: 'tree', roughness: 0.25, metalness: 0.1, emissive: '#3a2a66', emissiveIntensity: 0.6 }),
@@ -809,6 +833,13 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
 /** Faixa (do mundo) em que a cor de uma peça se mistura com a da vizinha, e o nível do mip que a borra. */
 const SEAM_WIDTH = 0.35;
 const SEAM_LOD = 2.2;
+
+/**
+ * Rajada no chão: quanto do caminho do vento (`U.windDrift`) cada ruído anda. Dividido pela frequência do ruído (0,055 e 0,19)
+ * dá a velocidade no mundo: ~0,5 e ~0,3 unidade por segundo. Antes eram 2 e 1,1, e o Roger as viu como sombras rápidas (05/12/2026).
+ */
+const GUST_WIDE = 0.0275;
+const GUST_FINE = 0.057;
 
 /**
  * Campo de terreno do mundo (terra contínua). O mapa dos pesos de terreno é lido em um nível borrado do mip, num ponto deslocado
@@ -972,9 +1003,10 @@ export function makeGroundMaterial(land = false) {
   const top = smoothstep(0.55, 0.9, nG.y);
   // Rajada no chão: manchas largas de luz que correm no rumo do vento (como as ondas que dobram o trigo), em prado,
   // mata e plantação. A média fica em 1 e `U.gust` a escala; no pó do mapa (vila) e na lateral não entra.
-  const drift = U.wind.mul(U.time);
-  const gA = texture(noiseTex, p.mul(0.055).sub(drift.mul(0.11))).g;
-  const gB = texture(noiseTex, p.mul(0.19).add(vec2(0.37, 0.12)).sub(drift.mul(0.21))).r;
+  // Devagar, como sombra de nuvem alta: as manchas largas a ~0,5 unidade por segundo (um quarto de peça) e as miúdas a ~0,3.
+  const drift = U.windDrift;
+  const gA = texture(noiseTex, p.mul(0.055).sub(drift.mul(GUST_WIDE))).g;
+  const gB = texture(noiseTex, p.mul(0.19).add(vec2(0.37, 0.12)).sub(drift.mul(GUST_FINE))).r;
   const gustField = gA.mul(0.65).add(gB.mul(0.35)).sub(0.5);
   const gustAmt = sw.x.add(sw.y.mul(0.7)).add(sw.z).min(1).mul(top).mul(U.gust.min(2));
   const gustTone = mix(vec3(0.96, 0.98, 1.04), vec3(1.06, 1.04, 0.93), gustField.mul(2.2).add(0.5).clamp(0, 1));
@@ -988,9 +1020,24 @@ export function makeGroundMaterial(land = false) {
   // Na terra contínua a divisa entre peças é do campo (acima), e a costura do hexágono (que supõe a grade sem deslocamento) fica de fora.
   const base0 = land ? mix(max(vcol.add(landShift), 0), seam.rgb, seam.a.mul(top).mul(float(1).sub(U.land))) : mix(vcol, seam.rgb, seam.a.mul(top));
   // Várzea: o prado e a plantação perto da água puxam para a cor fértil do tema (mapa de distância ao rio).
+  // A plantação conta por inteiro já com 1/4 do peso: a célula da lavoura leva 0,6 e o bisel dela 0,25 (`tileBuilder`), e com o
+  // peso cru o bisel ficava menos fértil que o chão em volta e desenhava um contorno claro em cada célula (lóbulos com borda).
   const riverD = texture(riverMap.texture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(RIVER_DMAX);
   const nearRiver = float(1).sub(smoothstep(U.floodReach.mul(0.3), U.floodReach, riverD));
-  const fertile = nearRiver.mul(U.flood).mul(sp.x.add(sp.z).mul(1.4).min(1)).mul(top).mul(0.92);
+  const fertile = nearRiver.mul(U.flood).mul(sp.x.mul(1.4).add(sp.z.mul(4)).min(1)).mul(top).mul(0.92);
+  // Campo em faixas (`Theme.tulipFields`): a coordenada do canteiro fica fora do `If` porque a neve, mais abaixo, também a lê.
+  // A pilha projeta a peça local nas fileiras da casa-alvo, mesmo durante o giro.
+  const tulipPreview = positionGeometry.xz.dot(U.tulipPreview.xy).add(U.tulipPreview.z);
+  const rows = mix(tulipPreview, p.dot(vec2(TULIP_AXIS_X, TULIP_AXIS_Z)), U.seam).div(TULIP_PITCH);
+  const within = fract(rows).sub(0.5);
+  // As cinco fileiras de um canteiro ficam no meio da faixa, separadas do canteiro vizinho por um corredor de terra.
+  const bed = float(1).sub(smoothstep(0.373, 0.450, abs(within)));
+  // O alfa leva a floração (0 a `TULIP_TOP`) ou marca a peça de lavoura mista fora das faixas (`TULIP_OFF`, `groundMesh.ts`).
+  const tulipA = vertexColor().a;
+  const offBand = step((TULIP_TOP + TULIP_OFF) / 2, tulipA).mul(step(tulipA, (TULIP_OFF + 1) / 2));
+  const cultivated = smoothstep(0.36, 0.78, sp.z.sub(sp.w.mul(0.21))).mul(smoothstep(0.68, 0.86, normalWorld.y)).mul(float(1).sub(offBand)).mul(step(0.5, U.tulipField));
+  // Em repouso (a palha do inverno), a neve cobre os corredores e só polvilha o alto dos canteiros.
+  const bedRest = U.bandRest.w.mul(cultivated).mul(bed);
   // --- Arrozal alagado no campo grande (U.paddyField, Theme.paddyFields): na peça marcada pelo alfa da cor (`PADDY_A`), o chão da
   // lavoura vira água rasa com taipas finas numa grade do mundo, então os talhões se emendam de peça em peça, sem corredor de prado.
   // Tudo dentro de um ramo uniforme: nos outros temas (`U.paddyField` = 0) o chão não paga as leituras do ruído nem a grade.
@@ -1055,15 +1102,12 @@ export function makeGroundMaterial(land = false) {
   const base = Fn(() => {
     const rgb = mix(base0, U.floodColor, fertile).toVar();
     If(U.tulipField.greaterThan(0), () => {
-      // A pilha projeta a peça local nas fileiras da casa-alvo, mesmo durante o giro.
-      const preview = positionGeometry.xz.dot(U.tulipPreview.xy).add(U.tulipPreview.z);
-      const rows = mix(preview, p.dot(vec2(TULIP_AXIS_X, TULIP_AXIS_Z)), U.seam).div(TULIP_PITCH);
+      const cp = U.tulipCarpet;
       const band = floor(rows).sub(floor(rows.div(TULIP_PALETTE_SIZE)).mul(TULIP_PALETTE_SIZE));
       let bloom: N = U.tulipColors[0];
       for (let i = 1; i < TULIP_PALETTE_SIZE; i++) bloom = select(band.equal(i), U.tulipColors[i], bloom);
       const previewAlong = positionGeometry.xz.dot(vec2(U.tulipPreview.y.negate(), U.tulipPreview.x)).add(U.tulipPreview.w);
       const along = mix(previewAlong, p.dot(vec2(-TULIP_AXIS_Z, TULIP_AXIS_X)), U.seam).div(TULIP_CLUSTER_PITCH);
-      const within = fract(rows).sub(0.5);
       const rowCount = within.div(TULIP_ROW_PITCH).add(TULIP_ROWS / 2);
       const rowId = floor(rowCount).clamp(0, TULIP_ROWS - 1);
       const across = rowCount.sub(rowId).sub(0.5);
@@ -1076,10 +1120,7 @@ export function makeGroundMaterial(land = false) {
       const patches = hash(signed(floor(cells.div(5))).mul(61).add(rowSeed).add(71));
       const x = fract(cells).sub(0.5).add(shape.sub(0.5).mul(0.14));
       const y = across.add(tint.sub(0.5).mul(0.13));
-      // O alfa leva a floração (0 a `TULIP_TOP`) ou marca a peça de lavoura mista fora das faixas (`TULIP_OFF`, `groundMesh.ts`).
-      const tulipA = vertexColor().a;
       const stage = tulipA.div(TULIP_TOP).min(1).mul(3);
-      const offBand = step((TULIP_TOP + TULIP_OFF) / 2, tulipA).mul(step(tulipA, (TULIP_OFF + 1) / 2));
       // Até o canteiro sozinho já mostra alguma cor: as primeiras flores abrem antes do primeiro encaixe.
       const flowering = mix(0.45, 1, step(0.5, stage));
       const mature = step(2.5, stage);
@@ -1087,31 +1128,43 @@ export function makeGroundMaterial(land = false) {
       const pixel = max(fwidth(along), fwidth(rows).div(TULIP_ROW_PITCH));
       const aa = pixel.mul(0.6).clamp(0.025, 0.19);
       const tuft = (d: N, radius: N | number) => float(1).sub(smoothstep(float(radius).sub(aa), float(radius).add(aa), d));
-      // As quatro fileiras têm terra entre elas, separadas de outro canteiro por um corredor mais largo.
-      const bed = float(1).sub(smoothstep(0.373, 0.450, abs(within)));
       const furrow = float(1).sub(smoothstep(0.07, 0.46, abs(across))).mul(bed);
       const fullness = mix(0.90, 1.12, patches);
       const leafDist = length(vec2(x.mul(0.84), y)).add(grain.sub(0.5).mul(0.08));
       const leaves = tuft(leafDist, fullness.mul(mix(0.26, 0.56, growth))).mul(bed);
-      const bright = tuft(length(vec2(x.add(0.10), y.sub(0.12))), mix(0.10, 0.2, growth));
-      const muted = tuft(length(vec2(x.sub(0.16), y.add(0.14))), mix(0.07, 0.14, growth));
+      // No tapete (padrão) as corolas maduras são maiores e quase se tocam ao longo da fileira.
+      const bright = tuft(length(vec2(x.add(0.10), y.sub(0.12))), mix(0.10, mix(0.2, 0.27, cp), growth));
+      const muted = tuft(length(vec2(x.sub(0.16), y.add(0.14))), mix(0.07, mix(0.14, 0.2, cp), growth));
       const filled = smoothstep(0.05, 0.4, patches).mul(mix(0.72, 1, tint));
       const soil = U.tulipSoil.mul(mix(0.77, 1.12, fine)).mul(mix(1.16, 0.80, furrow));
       const foliage = mix(vec3(0.033, 0.074, 0.017), vec3(0.105, 0.178, 0.042), tint.mul(0.62).add(grain.mul(0.38))).mul(U.tulipLeaf);
       const leafLight = y.mul(0.35).add(0.93).clamp(0.62, 1.08);
-      const vegetation = mix(soil, foliage.mul(leafLight), leaves.mul(0.90));
-      const flowers = max(bright, muted.mul(0.72)).mul(filled).mul(bed).mul(flowering).mul(mix(0.22, 0.5, growth));
+      const rowStrip = float(1).sub(smoothstep(0.12, 0.48, abs(across)));
+      // Tapete: no canteiro florido, entre uma corola e outra aparecem folhas e pétalas na sombra, não a terra. É o que faz o
+      // canteiro ler como uma faixa cheia de cor na vista de jogo, com as flores de volume (`crop:<faixa>`) por cima.
+      const carpet = cp.mul(bed).mul(flowering).mul(smoothstep(0.2, 1, growth)).mul(mix(0.78, 1, rowStrip));
+      const shaded = mix(foliage, bloom.mul(0.55), 0.7).mul(leafLight);
+      const vegetation = mix(mix(soil, foliage.mul(leafLight), leaves.mul(0.90)), shaded, carpet.mul(0.88));
+      const flowers = max(bright, muted.mul(0.72)).mul(filled).mul(bed).mul(flowering).mul(mix(mix(0.22, 0.5, growth), mix(0.32, 0.95, growth), cp));
       const upClose = mix(vegetation, bloom.mul(mix(0.85, 1.04, fine)), flowers);
       // Ao abrir o zoom, a cobertura média funde fileiras maduras e mantém a terra entre os canteiros.
       const rowCover = mix(0.3, 0.97, growth);
-      const rowStrip = float(1).sub(smoothstep(0.12, 0.48, abs(across)));
       const distantSoil = U.tulipSoil.mul(mix(0.90, 1.08, fine));
       const distantPlant = mix(foliage, bloom, flowering.mul(mix(0.3, 1, growth)));
-      const canopy = mix(rowStrip, mix(0.70, 1, rowStrip), mature).mul(rowCover).mul(bed);
+      const canopy = mix(rowStrip, mix(mix(0.70, 0.88, cp), 1, rowStrip), mature).mul(rowCover).mul(bed);
       const atDistance = mix(distantSoil, distantPlant, canopy);
-      const broad = smoothstep(0.20, 0.88, pixel);
-      const rowColor = mix(upClose, atDistance, broad);
-      const cultivated = smoothstep(0.36, 0.78, sp.z.sub(sp.w.mul(0.21))).mul(smoothstep(0.68, 0.86, normalWorld.y)).mul(float(1).sub(offBand));
+      // A média de longe entra cedo no tapete (o canteiro já é cor cheia na vista de jogo); no desenho de antes, só bem de longe.
+      const broad = mix(smoothstep(0.20, 0.88, pixel), smoothstep(0.07, 0.42, pixel), cp);
+      const rowColor = mix(upClose, atDistance, broad).toVar();
+      // Repouso (inverno): os canteiros cobertos de palha, abaulados, com fibras ao longo da fileira; a terra molhada nos corredores.
+      If(U.bandRest.w.greaterThan(0), () => {
+        const ridge = float(1).sub(abs(within).div(0.42).pow(2)).clamp(0, 1);
+        // Fibras finas ao longo da fileira e as cinco fileiras cobertas, cada uma um pouco abaulada.
+        const fiber = texture(noiseTex, vec2(along.mul(0.35), rows.mul(11))).g;
+        const rowHump = mix(0.88, 1.04, float(1).sub(smoothstep(0.15, 0.5, abs(across))));
+        const straw = U.bandRest.xyz.mul(mix(0.88, 1.08, fiber)).mul(rowHump).mul(mix(0.84, 1.04, ridge)).mul(mix(0.95, 1.04, fine));
+        rowColor.assign(mix(rowColor, mix(distantSoil.mul(0.7), straw, bed), U.bandRest.w));
+      });
       rgb.assign(mix(rgb, rowColor, cultivated));
     });
     If(U.iceField.greaterThan(0), () => {
@@ -1141,7 +1194,7 @@ export function makeGroundMaterial(land = false) {
   // Estação própria do tema (`Theme.seasonLook`): o prado e a mata puxam para a cor dela (a palha da seca), só no topo da peça.
   const seasonal: N3 = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(wGrass.min(1)).mul(top));
   // No gelo o pincel da plantação, o relevo miúdo do capim e a rajada não entram (o gelo tem a própria variação).
-  const ground = snowOn(seasonal.mul(mix(sideF, mix(detail.mul(cavity).mul(slopeTone), vec3(1), iceK), top)).mul(mix(gusted, vec3(1), iceK)).mul(mix(vec3(1), vec3(0.5, 0.52, 0.58), contact.mul(0.85))), mix(float(0.85), float(0.85).mul(U.fieldSnow), sp.z.min(1)));
+  const ground = snowOn(seasonal.mul(mix(sideF, mix(detail.mul(cavity).mul(slopeTone), vec3(1), iceK), top)).mul(mix(gusted, vec3(1), iceK)).mul(mix(vec3(1), vec3(0.5, 0.52, 0.58), contact.mul(0.85))), mix(float(0.85), float(0.85).mul(U.fieldSnow), sp.z.min(1)).mul(float(1).sub(bedRest.mul(0.6))));
   // Rocha pela inclinação (modo Relevo): só onde a encosta é íngreme, em estratos discretos por altura (cada faixa com o seu valor).
   // A lateral quase vertical fica de fora: ela já tem as camadas de terra e rocha da própria malha.
   const lean = float(1).sub(nG.y);
@@ -1157,10 +1210,15 @@ export function makeGroundMaterial(land = false) {
   const s1 = texture(waterTex, p.mul(0.45)).rg.sub(0.5).mul(sp.x.add(sp.y).mul(0.18).add(0.06));
   const s2 = t2.rg.sub(0.5).mul(wGrass.mul(1.25).add(wVill.mul(0.55)).add(wField.mul(0.4))).mul(micro.mul(0.88).add(0.12)).mul(roughPatch);
   const s3 = t3.rg.sub(0.5).mul(wGrass.mul(0.9).add(wVill.mul(1.1)).add(0.15)).mul(micro).mul(roughPatch);
-  const furrow = vec2(ca, sa).mul(cos(p.x.mul(ca).add(p.y.mul(sa)).mul(52)).mul(0.22).mul(wField).mul(micro));
+  // No campo em faixas os sulcos do pincel (que giram com o ruído e liam como veio de madeira) dão lugar ao canteiro abaulado:
+  // a normal inclina do meio da faixa para os corredores, na direção das fileiras.
+  const banded = cultivated.mul(U.tulipCarpet);
+  const furrow = vec2(ca, sa).mul(cos(p.x.mul(ca).add(p.y.mul(sa)).mul(52)).mul(0.22).mul(wField).mul(micro).mul(float(1).sub(banded)));
+  // Na pilha as fileiras seguem o eixo da casa-alvo (`U.tulipPreview`), como as faixas de cor.
+  const bedTilt = mix(U.tulipPreview.xy, vec2(TULIP_AXIS_X, TULIP_AXIS_Z), U.seam).mul(within.mul(-0.55).mul(bed).mul(banded).mul(micro.mul(0.6).add(0.4)));
   // Pedras abauladas: a normal inclina do meio para a borda de cada pedra (só onde há calçamento).
   const dome = cf.sub(0.5).mul(paved.mul(wVill).mul(0.55)).mul(cStone).mul(micro);
-  const tilt = s1.add(s2).add(s3).add(furrow).add(dome).mul(float(1).sub(padWet.mul(0.85))).mul(float(1).sub(iceK.mul(0.8)));
+  const tilt = s1.add(s2).add(s3).add(furrow).add(dome).add(bedTilt).mul(float(1).sub(padWet.mul(0.85))).mul(float(1).sub(iceK.mul(0.8)));
   // O gelo é liso: a normal puxa para cima (a faceta plana de cada triângulo brilhava em losangos no reflexo do céu).
   const nW = mix(vec3(nG.x.sub(tilt.x), nG.y, nG.z.sub(tilt.y)).normalize(), vec3(0, 1, 0), iceK.mul(0.75)).normalize();
   m.normalNode = mix(normalView, cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize(), top);

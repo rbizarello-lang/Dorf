@@ -21,6 +21,7 @@ import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE, START_YAW } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
 import { BODY, Lib, WONDER_PODIUM, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
+import { BEAM_SPEED, makeBeam } from './beam';
 import { VIA, deckAt, viaductDeck, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
 import { keepIn, viaductPlan, viaductSpan, wallPlan, wallSpan, type ViaductPlan, type WallPlan, type WallSpan, type WonderSpan } from '../core/wonderSpan';
 import { MUR, type WallGeo } from './kits/muralha';
@@ -50,7 +51,7 @@ import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
-import { FOOT_HALF, LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type NbWater, type TileBuild } from './tileBuilder';
+import { FOOT_HALF, LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type NbWater, type TileBuild } from './tileBuilder';
 import { NIGHT_DEEP, NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
 
 /** Realce do encaixe ligado (padrão); `?realce=0` o desliga, para capturas antes e depois com o mesmo build. */
@@ -490,7 +491,7 @@ interface GroundSlot {
 }
 
 /** O que o `World` guarda de cada peça assentada para refazê-la no lugar (Encostas, Paisagem viva). */
-type BakedRec = GroundSlot & { sig: string; vsig: string; keys: string[]; chunk: Chunk; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string };
+type BakedRec = GroundSlot & { sig: string; vsig: string; keys: string[]; chunk: Chunk; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string; lamps?: Map<string, readonly [number, number, number, number]> };
 
 class Chunk {
   readonly ground: THREE.Mesh;
@@ -1096,6 +1097,32 @@ export class World {
    * o número de casas de agora (e não o de quando a peça pousou). `chimneys` junta tudo, só remontado quando alguma mudou.
    */
   private chimMap = new Map<number, number[]>();
+  /** Fachos dos faróis assentados (estudo da luz, onda 2), por peça: giram pelo tempo do mundo e só aparecem à noite. */
+  private beams = new Map<number, THREE.Mesh>();
+  /** Altura da lanterna do farol no kit (`special:lighthouse`, lib.ts), antes da escala da peça. */
+  private static readonly BEAM_Y = 0.405;
+  /** `?luzes=base`: sem as luzes da onda 2 do estudo (o facho do farol, o vigia da noite e as poças das luzes de rua, das fogueiras e da lanterna de pedra), para capturas antes e depois com o mesmo build. */
+  luzesBase = false;
+  /** Põe (ou tira, com a luz de antes do estudo) o facho do farol da peça `key`, lido da montagem `b` com a matriz `m`. */
+  private setBeam(key: number, b: TileBuild, m: THREE.Matrix4) {
+    const d = LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase ? b.decos.find((o) => o.key === 'special:lighthouse') : undefined;
+    let beam = this.beams.get(key);
+    if (!d) {
+      if (beam) this.cloudScene.remove(beam);
+      this.beams.delete(key);
+      return;
+    }
+    if (!beam) {
+      beam = makeBeam();
+      // Cada farol começa numa fase: dois faróis não giram em compasso.
+      beam.rotation.y = (Math.abs(Math.sin(key * 12.9898) * 43758.5453) % 1) * Math.PI * 2;
+      this.cloudScene.add(beam);
+      this.beams.set(key, beam);
+    }
+    decoMatrix(d, tmpM);
+    tmpM.premultiply(m);
+    beam.position.set(tmpM.elements[12], tmpM.elements[13] + World.BEAM_Y * d.sy, tmpM.elements[14]);
+  }
   private chimFlat: number[] = [];
   private chimDirty = false;
   private get chimneys(): number[] {
@@ -1644,6 +1671,10 @@ export class World {
     U.seasonLeafShare.value = leaf?.share ?? 1;
     if (ground) tmpColor.set(ground.color);
     U.seasonGround.value.set(ground ? tmpColor.r : 0, ground ? tmpColor.g : 0, ground ? tmpColor.b : 0, ground?.amount ?? 0);
+    // Campo em faixas em repouso (a palha do inverno da Holanda): o chão cobre os canteiros e as flores afundam.
+    const rest = this.theme?.tulipFields ? look?.fieldRest : undefined;
+    if (rest) tmpColor.set(rest);
+    U.bandRest.value.set(rest ? tmpColor.r : 0, rest ? tmpColor.g : 0, rest ? tmpColor.b : 0, rest ? 1 : 0);
   }
 
   /** Tipo do clima tocável em curso (ou null). */
@@ -2242,8 +2273,11 @@ export class World {
       // Ponto local desta peça -> mundo (giro de `at.rot` sextos) -> local da vizinha (giro de -nb.rot, menos o centro dela).
       const { x: nx, z: nz } = hexToWorld(nb.q, nb.r);
       const b = -(nb.rot * Math.PI) / 3, dx = nx - cx, dz = nz - cz;
-      list.push({ reach, edge: (w - at.rot + 6) % 6, turn: at.rot - nb.rot, ox: dx * Math.cos(b) - dz * Math.sin(b), oz: dx * Math.sin(b) + dz * Math.cos(b) });
-      sig += `${w}:${key};`;
+      // Platôs da semente: a água da vizinha fica na altura dela (o Relevo e a Terra desenham tudo no nível 0), também a da vizinha
+      // do outro lado de uma cachoeira, senão a emenda seca ao lado da queda, entre esta peça e uma terceira, abria um degrau.
+      const rise = this.flatDraw ? 0 : (this.levelOf(nb.q, nb.r, board) - this.levelOf(at.q, at.r, board)) * LEVEL_STEP;
+      list.push({ reach, edge: (w - at.rot + 6) % 6, turn: at.rot - nb.rot, ox: dx * Math.cos(b) - dz * Math.sin(b), oz: dx * Math.sin(b) + dz * Math.cos(b), rise });
+      sig += `${w}:${key}:${rise};`;
     }
     return { list, sig };
   }
@@ -2778,6 +2812,8 @@ export class World {
     for (const d of this.drops) d.live.dispose();
     this.drops = [];
     this.chimMap.clear();
+    for (const beam of this.beams.values()) this.cloudScene.remove(beam);
+    this.beams.clear();
     this.chimDirty = true;
     this.sprites.clear();
     this.life.reset(this.theme);
@@ -2822,6 +2858,11 @@ export class World {
   private centerNext = 0;
   /** A era do tabuleiro que o mundo já mostra (rebuild, eraUp e lote instantâneo); os ganchos de depuração não mexem nela. */
   private syncedEra = 0;
+  /**
+   * Cota do miolo plano da peça inicial (`coreH` em `buildTile`): o Centro e os monumentos ficam nela, não na cota 0, senão a praça
+   * afundava num buraco quando a encosta subia em volta. Muda quando uma vizinha refaz a encosta da peça (`syncCenterLift`).
+   */
+  private centerLift = 0;
 
   /** O Centro é um objeto avulso sobre a peça inicial, fora dos pools: trocar de era não reconstrói nada. */
   private setCenter(era: number) {
@@ -2836,7 +2877,8 @@ export class World {
     if (!geo) return;
     const m = new THREE.InstancedMesh(instGeometry(geo, 1), this.lib.material('center'), 1);
     const k = this.theme.centerScale ?? 1;
-    m.setMatrixAt(0, tmpM.makeScale(k, k, k));
+    this.centerLift = this.riseAt(0, 0);
+    m.setMatrixAt(0, tmpM.makeTranslation(0, this.centerLift, 0).multiply(tmpM2.makeScale(k, k, k)));
     setInstColor(m, 0, tmpColor.set(this.theme.ui.accent));
     m.castShadow = this.quality !== 'low';
     m.receiveShadow = true;
@@ -2868,7 +2910,7 @@ export class World {
       const ring = 0.23 * (this.theme.centerScale ?? 1);
       const x = Math.cos(ang) * ring, z = Math.sin(ang) * ring;
       const mesh = new THREE.InstancedMesh(instGeometry(geo, 1), this.lib.material(`monument:${k}`), 1);
-      mesh.setMatrixAt(0, tmpM.makeTranslation(x, 0, z).multiply(tmpM2.makeRotationY(Math.atan2(x, z))));
+      mesh.setMatrixAt(0, tmpM.makeTranslation(x, this.riseAt(x, z), z).multiply(tmpM2.makeRotationY(Math.atan2(x, z))));
       setInstColor(mesh, 0, tmpColor.set('#ffffff'));
       mesh.castShadow = this.quality !== 'low';
       mesh.receiveShadow = true;
@@ -2929,7 +2971,22 @@ export class World {
     }
   }
 
+  /** O Centro e os monumentos acompanham a cota da praça quando a peça inicial é refeita (uma vizinha mudou a encosta dela). */
+  private syncCenterLift() {
+    if (!this.center) return;
+    const lift = this.riseAt(0, 0);
+    if (Math.abs(lift - this.centerLift) < 1e-4) return;
+    this.centerLift = lift;
+    if (this.monumentMeshes.length) this.placeMonuments();
+    if (this.centerAnim >= 0) return; // a animação da era reescreve a matriz neste quadro
+    const k = this.theme.centerScale ?? 1;
+    this.center.setMatrixAt(0, tmpM.makeTranslation(0, lift, 0).multiply(tmpM2.makeScale(k, k, k)));
+    this.center.instanceMatrix.needsUpdate = true;
+    this.center.computeBoundingSphere();
+  }
+
   private stepCenter(dt: number) {
+    this.syncCenterLift();
     if (this.centerAnim < 0 || !this.center) return;
     const t = (this.centerAnim += dt);
     const SINK = 0.22, RISE = 0.9;
@@ -2938,7 +2995,7 @@ export class World {
     else {
       if (this.centerEra !== this.centerNext) {
         this.setCenter(this.centerNext);
-        this.burst(0, 0, 'dust', 34);
+        this.burst(0, 0, 'dust', 34, 0, this.centerLift);
         this.setHouseEra(this.centerNext, true);
       }
       const b = Math.min(1, (t - SINK) / RISE);
@@ -2947,7 +3004,7 @@ export class World {
       if (b >= 1) this.centerAnim = -1;
     }
     const k = this.theme.centerScale ?? 1;
-    this.center?.setMatrixAt(0, tmpM.makeScale(xz * k, y * k, xz * k));
+    this.center?.setMatrixAt(0, tmpM.makeTranslation(0, this.centerLift, 0).multiply(tmpM2.makeScale(xz * k, y * k, xz * k)));
     if (this.center) this.center.instanceMatrix.needsUpdate = true;
   }
 
@@ -3817,7 +3874,9 @@ export class World {
       let slotted: { pool: Pool; i: number } | null = null;
       decoMatrix(d, tmpM);
       tmpM.premultiply(m);
-      if (this.lib.lit(d.key)) {
+      if (this.lampPool(rec, d, tmpM)) {
+        // Luz de rua, lanterna de pedra, fogueira: a poça nasce no pé dela (`lampPool`).
+      } else if (this.lib.lit(d.key)) {
         // Uma poça por casa com janela, umas mais fortes que outras (sorteio pela posição).
         const x = tmpM.elements[12], z = tmpM.elements[14];
         const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
@@ -3840,6 +3899,7 @@ export class World {
     this.setProps(p, b, m);
     rec.moversSig = this.moversSig(b, m);
     this.setChimneys(p.key, b, m);
+    this.setBeam(p.key, b, m);
     this.setAscents(p, b, m);
     // Cordada: a peça sem serra ignora a vila ao lado (`ascentFor` não guarda nada para ela depois de montada), então a assinatura
     // gravada também fica sem esse pedaço; senão a próxima conferência a refaria à toa.
@@ -3969,6 +4029,48 @@ export class World {
     return this.livingQueue.length > 0;
   }
 
+  /**
+   * Poça de luz de um kit que é luz por si (`Lib.lamp`: luz de rua, lanterna, lanterna de pedra, fogueira), com `m` já no mundo.
+   * Devolve true quando o kit é um deles (com a luz do estudo; nas de antes vale o caminho antigo). O mapa do chão só soma, então
+   * cada peça guarda as poças que já pintou: a peça refeita (camada dos detalhes, encosta) pinta só as luzes novas.
+   */
+  private lampPool(rec: BakedRec, d: Deco, m: THREE.Matrix4, seen?: Set<string>): boolean {
+    const lamp = LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase ? this.lib.lamp(d.key) : undefined;
+    if (!lamp) return false;
+    const x = m.elements[12], z = m.elements[14], id = `${d.key}:${Math.round(x * 200)},${Math.round(z * 200)}`;
+    seen?.add(id);
+    if (rec.lamps?.has(id)) return true;
+    // Umas mais fortes que outras, pela posição (como as das casas).
+    const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+    const pool = [x, z, lamp[0] * (0.85 + 0.3 * h), lamp[1] * Math.min(1.4, Math.max(0.7, m.getMaxScaleOnAxis()))] as const;
+    (rec.lamps ??= new Map()).set(id, pool);
+    this.lampPaint();
+    groundMap.lantern(...pool);
+    return true;
+  }
+
+  /**
+   * A peça refeita pode ter mudado uma luz de lugar (a encosta ou a margem mudou com a vizinha, e a decoração em volta com ela):
+   * a poça da luz que saiu é tirada do mapa do chão, senão ficava uma mancha de luz sem fonte.
+   */
+  private lampSweep(rec: BakedRec, seen: Set<string>) {
+    if (!rec.lamps) return;
+    for (const [id, pool] of rec.lamps) {
+      if (seen.has(id)) continue;
+      this.lampPaint();
+      groundMap.unlantern(...pool);
+      rec.lamps.delete(id);
+    }
+  }
+
+  /** Antes de mexer numa poça fora do pouso: as pré-visualizações do fantasma saem (devolveriam o que guardaram por cima) e voltam no próximo quadro. */
+  private lampPaint() {
+    if (this.paintSig === '') return;
+    groundMap.unpreview();
+    seaMap.unpreview();
+    this.paintSig = null;
+  }
+
   /** Refaz uma peça assentada se o perfil (o chão) ou o estágio da paisagem viva dela mudou. Devolve se refez. */
   private rebakeHill(p: Placed): boolean {
     const rec = this.baked.get(p.key);
@@ -4056,6 +4158,15 @@ export class World {
     }
     // Os enfeites parados da peça são reescritos na camada da região (a altura do chão ou a camada dos detalhes mudou).
     this.setProps(p, b, m);
+    // A luz que chegou com a camada nova (a lanterna de pedra, a fogueira do pastor) ganha a poça dela; as que já tinham não repetem,
+    // e a que mudou de lugar ou saiu leva a poça consigo (`lampSweep`).
+    const lampsNow = new Set<string>();
+    for (const d of b.decos) {
+      if (d.transient || !this.lib.lamp(d.key)) continue;
+      decoMatrix(d, tmpM);
+      this.lampPool(rec, d, tmpM.premultiply(m), lampsNow);
+    }
+    this.lampSweep(rec, lampsNow);
     // Bichos, aldeões, pás e peixes: se o conjunto (ou o lugar) mudou, os da peça são trocados (a `Life` não conhece a encosta).
     const mv = this.moversSig(b, m);
     if (mv !== rec.moversSig) {
@@ -4072,6 +4183,7 @@ export class World {
     }
     // As chaminés seguem as casas de agora: o número delas pode ter mudado (a encosta muda onde a casa assenta), então a lista é refeita.
     this.setChimneys(p.key, b, m);
+    this.setBeam(p.key, b, m);
     this.setAscents(p, b, m);
     rec.sig = sig;
     rec.vsig = vsig;
@@ -5141,8 +5253,8 @@ export class World {
     }
   }
 
-  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0) {
-    const h = this.heightAt(x, z);
+  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0, lift = 0) {
+    const h = this.heightAt(x, z) + lift;
     if (kind === 'dust') this.sprites.dust(x, z, tc(this.theme.smoke), n, h);
     else this.sprites.sparkle(x, z, tc(this.theme.sparkle), n, y + h);
   }
@@ -5582,6 +5694,7 @@ export class World {
     // O vento muda de direção devagar.
     const wa = 0.65 + Math.sin(this.time * 0.05) * 0.5;
     U.wind.value.set(Math.cos(wa), Math.sin(wa));
+    U.windDrift.value.addScaledVector(U.wind.value, dt);
     U.gust.value = this.theme?.atmos?.wind ?? 1;
     this.applySeason();
     this.stepWeather(dt);
@@ -5633,6 +5746,14 @@ export class World {
     this.stepNeighbors(dt);
     groundMap.flush();
     riverMap.flush();
+    // Fachos dos faróis: giram pelo tempo do mundo (param na foto) e só existem à noite.
+    if (this.beams.size) {
+      const on = this.quality !== 'low' && U.night.value > 0.03;
+      for (const beam of this.beams.values()) {
+        beam.visible = on;
+        beam.rotation.y += dt * BEAM_SPEED;
+      }
+    }
     // Aurora boreal: a cúpula acompanha a câmera e só existe à noite, quando o tema a pede.
     this.auroraDome.visible = this.quality !== 'low' && U.aurora.value > 0.01;
     this.auroraDome.position.copy(this.camera.position);
@@ -5903,6 +6024,7 @@ export class World {
     this.setPropsShade(this.rig.dist < PROP_SHADE_DIST * reach + (this.propsShade ? 0.4 : -0.4));
     // Aldeões só de perto, com o mesmo limiar da metade fina das plantas.
     this.life.folkNear = this.rig.dist < 13 * reach;
+    this.life.watch = !!LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase;
     this.life.night = U.night.value;
     this.life.phase = phaseOfTod(this.timeOfDay);
     this.life.update(dt);

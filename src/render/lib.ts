@@ -37,6 +37,7 @@ import * as aves from './kits/aves';
 import { bandCrop } from './tulipFields';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
+import { streetLightGeometry } from './kits/luzes';
 import { MODELO_IDS, PRIMARIAS, modeloGeometry, type ModeloId } from './kits/modelos';
 import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type ModeloKit, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
@@ -2430,7 +2431,7 @@ function lanternFolkGeometry(folk: { skin: string; hat: HatStyle; hatColor: stri
  * Aldeão de 0,05 de altura (0,07 depois da escala), olhando para +x, com o pé na origem: calça, camisa (cor da
  * instância), cabeça, chapéu do tema e a ferramenta do ofício.
  */
-function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod' | 'walk' | 'basket' | 'plant', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
+function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod' | 'walk' | 'basket' | 'watch' | 'plant', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
   const { skin, hat, hatColor } = folk;
   if (tool === 'plant') {
     // Quem planta ou colhe o arroz: de pé na lâmina, o tronco dobrado para a frente (+x), o chapéu de palha largo e cônico virado
@@ -2487,6 +2488,14 @@ function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' 
   } else if (tool === 'walk') {
     // Morador de mãos livres: os braços ao lado do corpo (cenas da vila: conversa na praça, o passeio).
     parts.push({ geo: strut([0, 0.03, 0.0098], [0.002, 0.014, 0.011], 0.0024), color: '#ffffff', tint: 1 }, { geo: strut([0, 0.03, -0.0098], [0.002, 0.014, -0.011], 0.0024), color: '#ffffff', tint: 1 });
+  } else if (tool === 'watch') {
+    // Vigia da noite: o braço estendido com a lanterna pendurada (acende como as janelas) e o bastão na outra mão.
+    parts.push({ geo: strut([0.001, 0.03, 0.0098], [0.017, 0.0265, 0.011], 0.0024), color: '#ffffff', tint: 1 });
+    parts.push({ geo: strut([0.017, 0.0265, 0.011], [0.017, 0.0215, 0.011], 0.0009), color: '#2a2622' });
+    parts.push({ geo: box(0.0078, 0.009, 0.0078, 0.017, 0.0125, 0.011), color: '#ffd98a', glow: 1 });
+    parts.push({ geo: cone(0.0062, 0.0042, 4, 0.017, 0.0215, 0.011), color: '#2a2622' });
+    parts.push({ geo: strut([0, 0.03, -0.0098], [0.003, 0.021, -0.0112], 0.0024), color: '#ffffff', tint: 1 });
+    parts.push({ geo: strut([0.001, 0, -0.0118], [0.004, 0.052, -0.0118], 0.0016), color: wood });
   } else if (tool === 'basket') {
     // Cesto na cabeça, seguro por uma das mãos: a feira, a roupa lavada, a colheita.
     parts.push({ geo: cyl(0.012, 0.009, 0.007, 8, 0, 0.0475), color: '#c9a45c', grad: [0.8, 1.05, 0.0475, 0.0545] });
@@ -3392,6 +3401,20 @@ function lanternGeometry(): THREE.BufferGeometry {
   ]);
 }
 
+/** Chave do kit da luz de rua do tema (`Theme.streetLight`): enfeite parado, na malha da região. */
+export const STREET_LIGHT = 'prop:luz';
+/**
+ * Kits que são uma luz no chão por si (estudo da luz, onda 2): [força, raio] da poça de luz, que nasce no pé deles, sem o avanço
+ * para a frente nem a sombra de contato das casas. A lanterna de pedra (`prop:toro`) e a fogueira (`fire`) não tinham poça.
+ */
+const LAMPS: Record<string, readonly [number, number]> = {
+  [STREET_LIGHT]: [0.62, 0.1],
+  lantern: [0.55, 0.105],
+  'prop:toro': [0.4, 0.075],
+  fire: [0.55, 0.12],
+  'special:lighthouse': [0.5, 0.2],
+};
+
 export class Lib {
   private readonly groundFlat = makeGroundMaterial();
   private groundField: ReturnType<typeof makeGroundMaterial> | null = null;
@@ -3509,6 +3532,8 @@ export class Lib {
     if (theme.bridge) set('bridge', bridgeGeometry(theme.bridge.style, theme.bridge.colors));
     // Campo em faixas: a tulipa (Holanda) usa o kit de sempre; a lavanda (Provença) vira a touceira comprida da fileira.
     const band = bandCrop(theme);
+    // Com estação de repouso no tema (`SeasonLook.fieldRest`), as flores das faixas usam o material que afunda nessa estação.
+    this.restCrop = band && Object.values(theme.seasonLook ?? {}).some((l) => l?.fieldRest) ? `crop:${band.style}` : null;
     if (band?.style === 'tulip') set('crop:tulip-shoot', kit(tulipParts(true)));
     if (band?.style === 'lavender') {
       set('crop:lavender', prov.lavenderRowGeometry(PRIMS));
@@ -3615,7 +3640,8 @@ export class Lib {
     // Trenó do Natal (ovo 'treno'): só existe nos temas que o pedem.
     if (theme.eggs?.some((e) => e.effect.some((x) => x.kind === 'evento' && x.event === 'treno'))) set('egg:sled', inv.skySledGeometry(PRIMS, theme.vehicleColors));
     set('coin', coinGeometry());
-    set('bird', theme.skyBirds?.kit === 'arara' ? macawGeometry(TOOLS, theme.skyBirds.colors) : birdGeometry());
+    const sky = theme.skyBirds;
+    set('bird', !sky ? birdGeometry() : sky.kit === 'arara' ? macawGeometry(TOOLS, sky.colors) : aves.skyBirdGeometry(PRIMS, sky.kit, sky.colors));
     set('bird:gold', birdGeometry('#f4c63a', 0.5));
     if (theme.balloons) set('balloon', cap.hotAirBalloonGeometry(PRIMS));
     if (theme.migration) set('migrant', aves.migrantGeometry(PRIMS, theme.migration.kit, theme.migration.colors));
@@ -3656,13 +3682,15 @@ export class Lib {
     }
     if (span === 'muralha') set('muralha:guard', guardGeometry(PRIMS, this.span!.wall[2]));
     const folk = theme.folk ?? { skin: '#c99a72', hat: 'none', hatColor: '#000' };
-    for (const t of ['axe', 'hoe', 'sack', 'walk', 'basket'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
+    for (const t of ['axe', 'hoe', 'sack', 'walk', 'basket', 'watch'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;
     // O kit de um detalhe parado é desenhado em código (`PropKit`) ou vem do catálogo de modelos prontos (`modelo:<id>`).
     const props = new Set<PropKit | ModeloKit>([...(det?.scatter ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : []), ...(det?.bunting?.length ? (['bandeirolas'] as const) : []), ...(det?.fence?.length ? [det.fenceKit ?? 'divisa'] : [])]);
     const light = new Set((det?.scatter ?? []).filter((p) => p.light).map((p) => p.kit));
     for (const k of props) set(`prop:${k}`, isModelo(k) ? (light.has(k) && modeloGeometry(modeloId(k), undefined, true)) || modeloGeometry(modeloId(k)) : propGeometry(k, theme.trunk));
+    // Luz de rua do tema (estudo da luz, onda 2): um enfeite parado como os outros, com a poça de luz ao pé (`LAMPS`).
+    if (theme.streetLight) set(STREET_LIGHT, streetLightGeometry(theme.streetLight.kit));
     if (det?.scarecrow) set('scarecrow', scarecrowGeometry(theme.trunk));
     if (det?.herd?.shepherd) set('folk:staff', folkGeometry('staff', folk, theme.trunk));
     if (det?.washer) set('folk:wash', folkGeometry('wash', folk, theme.trunk));
@@ -3748,6 +3776,7 @@ export class Lib {
     if (key.startsWith('tree:')) return EVERGREEN.has(key.slice(5)) ? this.mats.evergreen : this.mats.foliage;
     if (key === 'bush') return this.mats.foliage;
     if (key === 'crop:icefield' || key === 'icecamp' || key === 'icehole') return this.mats.ice;
+    if (this.restCrop && key.startsWith(this.restCrop)) return this.mats.cropRest;
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;
     // O mosteiro escavado da Capadócia (`relief.monastery`) toma o lugar das chaminés: a mesma rocha.
@@ -3759,7 +3788,15 @@ export class Lib {
   /** Material da metade fina das plantas (chaves com "~"): o mesmo, afundando com `U.fine`. */
   fineMaterial(key: string): THREE.Material {
     const m = this.material(key);
-    return m === this.mats.crop ? this.mats.cropFine : m;
+    return m === this.mats.crop ? this.mats.cropFine : m === this.mats.cropRest ? this.mats.cropRestFine : m;
+  }
+
+  /** Prefixo das chaves das flores do campo em faixas que repousam numa estação (`crop:tulip`, também o broto), ou null. */
+  private restCrop: string | null = null;
+
+  /** O kit é uma luz no chão por si (`LAMPS`)? Devolve [força, raio] da poça dele, ou undefined. */
+  lamp(key: string): readonly [number, number] | undefined {
+    return Object.hasOwn(LAMPS, key) ? LAMPS[key] : undefined;
   }
 
   private domeKeys = new Set<string>();
