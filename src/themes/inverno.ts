@@ -113,10 +113,11 @@ export const inverno: Theme = {
     { style: 'barley', weight: 0.22, colors: ['#d9c9a0', '#e6dbc0', '#cbbb92'], soil: '#dfe6ec' },
   ],
   grass: ['#e9f0f5', '#d9e3ea', '#f4f8fb'],
-  bush: ['#3b6b58', '#dfe9ee'],
+  // Zimbro e urze escuros: a neve do topo vem do material (a moita quase branca de antes sumia na neve como uma placa).
+  bush: ['#3b6b58', '#45604c', '#5b5a46'],
   flowers: ['#ffffff', '#cfe3ff'],
   // Onda 3: o que aparece acima da neve. Urze e zimbro em almofada rasteira, hastes de palha seca e o caniço cor de palha.
-  undergrowth: { bush: 'cushion', grass: 'straw', reed: 'dry' },
+  undergrowth: { bush: 'tufts', grass: 'straw', reed: 'dry' },
   // Arrumação (onda 4 do estudo da vegetação): as bétulas na beira do caminho e a sorveira do terreiro (a árvore da casa).
   hedgerows: [{ geo: 'birchbare', colors: ['#dfe9ee', '#cfdde4'], along: 'via', chance: 0.4, gap: 0.2 }],
   squareTree: { geo: 'rowan', colors: ['#6a4c58', '#7a5a62'], scale: 1.9 },
@@ -194,6 +195,10 @@ export const inverno: Theme = {
   atmos: { haze: 1.4, hazeColor: '#d5e4f2', wind: 0.9, filter: [0.94, 0.98, 1.06] },
   season: 3,
   fieldSnow: 0.12,
+  // Gelo no próprio chão do lago (05/12/2026): manchas de gelo limpo e leitoso, rachaduras e neve soprada, contínuas de peça em
+  // peça; poucos buracos, em volta das tendas, com o pescador ao lado. `?gelo=base` volta ao lago de lâmina e à moita de antes.
+  iceFields: { deep: '#55798f', milk: '#adc6d6', snow: '#eef3f7', holes: 0.45 },
+  iceBefore: { iceFields: undefined, bush: ['#3b6b58', '#dfe9ee'], undergrowth: { bush: 'cushion', grass: 'straw', reed: 'dry' } },
   relief: { amp: 0.9, style: 'serra', levels: 2, snow: true, rock: '#56616f', range: { height: 5.2, density: 0.6, spread: 0.85, treeline: 0.45, pasture: 0.45, snowline: 1.1, forest: '#3c4f4a', meadow: '#dfe7ee', stone: '#5f6a78' } },
   synergy: { lumber: 'Lenhadores e serraria', mill: 'Estabur de peixe', pasture: 'Curral de renas', apiary: 'Colmeias de hidromel' },
   blessingNames: { cartographers: 'Navegadores', builders: 'Construtores de salões', pilgrims: 'Escaldos' },

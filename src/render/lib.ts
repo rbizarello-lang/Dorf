@@ -5,7 +5,7 @@ import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry } from './relief';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
 import { miniTree, type Lod } from './kits/arvore';
-import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
+import { bushIsMini, bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
@@ -3525,6 +3525,7 @@ export class Lib {
     }
     // Lago congelado: o pesqueiro (tenda, varal e buraco) que cada parcela de gelo pode ganhar.
     if (theme.crops.some((c) => c.style === 'icefield')) set('icecamp', inv.iceCampGeometry(PRIMS));
+    if (theme.iceFields && theme.crops.some((c) => c.style === 'icefield')) set('icehole', inv.iceHoleGeometry(PRIMS));
     const sp = specialsFor(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);
     for (const [k, g] of Object.entries(sp)) set(k, g);
     if (theme.mill === 'granary') set('mill', sp.granary);
@@ -3532,10 +3533,12 @@ export class Lib {
     const ug = theme.undergrowth;
     set('grass', kit(grassParts(ug?.grass) ?? tuft(4, 0.042, 0.0045, 0.012, 0.75, 0.004, 23).map((geo) => ({ geo, color: '#fff', tint: 1, grad: [0.6, 1.12, 0, 0.045] as [number, number, number, number] }))));
     set('reed', kit(reedParts(ug?.reed, ug?.reedHead) ?? tuft(5, 0.07, 0.004, 0.012, 0.8, 0.01, 29).map((geo) => ({ geo, color: '#4f7a3a', grad: [0.6, 1.1, 0, 0.07] as [number, number, number, number] }))));
-    set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, false, ug?.bushAccent) ?? [{ geo: jitter(ico(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]))));
+    // As moitas em tufos (`bushParts`) ficam com o alisamento das árvores de miniatura, para os lóbulos aparecerem.
+    const bushSoft = bushIsMini(ug?.bush) ? MINI_SOFT : 0.75;
+    set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, false, ug?.bushAccent) ?? [{ geo: jitter(ico(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]), bushSoft)));
     set('rock', kit([{ geo: new THREE.DodecahedronGeometry(0.04, 0).scale(1, 0.6, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     // Versões leves para o zoom aberto (octaedros), no mesmo molde das árvores.
-    this.farGeos.set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, true, ug?.bushAccent) ?? [{ geo: jitter(new THREE.OctahedronGeometry(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]))));
+    this.farGeos.set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, true, ug?.bushAccent) ?? [{ geo: jitter(new THREE.OctahedronGeometry(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]), bushSoft)));
     this.farGeos.set('rock', kit([{ geo: new THREE.OctahedronGeometry(0.042, 0).scale(1, 0.55, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     // Relevo decorativo (Theme.relief): serra e morro, com a versão leve no mesmo molde das árvores.
     if (theme.relief && theme.relief.amp > 0) {
@@ -3664,7 +3667,7 @@ export class Lib {
     if (det?.herd?.shepherd) set('folk:staff', folkGeometry('staff', folk, theme.trunk));
     if (det?.washer) set('folk:wash', folkGeometry('wash', folk, theme.trunk));
     if (det?.stalls?.length) set('folk:plain', folkGeometry('plain', folk, theme.trunk));
-    if (det?.fisher) set('folk:rod', folkGeometry('rod', folk, theme.trunk));
+    if (det?.fisher || theme.iceFields) set('folk:rod', folkGeometry('rod', folk, theme.trunk));
     if (det?.hens) set('yard:hen', henGeometry());
     if (det?.dog) set('yard:dog', dogGeometry());
     // Vida no arrozal (Theme.terraces.paddy ou Theme.paddyFields.life): quem planta na lâmina, a garça parada nela e o varal de secagem do talhão colhido.
@@ -3744,7 +3747,7 @@ export class Lib {
     if (key === 'tree:crystal') return this.mats.crystal;
     if (key.startsWith('tree:')) return EVERGREEN.has(key.slice(5)) ? this.mats.evergreen : this.mats.foliage;
     if (key === 'bush') return this.mats.foliage;
-    if (key === 'crop:icefield' || key === 'icecamp') return this.mats.ice;
+    if (key === 'crop:icefield' || key === 'icecamp' || key === 'icehole') return this.mats.ice;
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;
     // O mosteiro escavado da Capadócia (`relief.monastery`) toma o lugar das chaminés: a mesma rocha.

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
+import { tuft } from './arvore';
 
 // Árvores-assinatura dos temas (estudo da vegetação, docs/propostas/vegetacao/). Cada tema tinha a mata montada com as
 // mesmas formas genéricas (conífera de três saias, copa redonda, álamo em coluna) e só a cor mudava; aqui ficam as
@@ -422,6 +423,7 @@ export function floraParts(geo: FloraGeo, trunk: Col, far: boolean): Part[] {
 export type BushGeo =
   | 'round' // a bola de sempre
   | 'cushion' // almofada rasteira e larga (urze, zimbro anão, a garrigue)
+  | 'tufts' // dois ou três montinhos altos e irregulares com raminhos de fora: a moita sob a neve que ainda lê como planta (zimbro do Inverno)
   | 'bloom' // moita baixa coberta de flores na cor de `bushAccent` (alpenrose, azaleia)
   | 'thorn' // moita de espinhos, aberta em estrela (o mato seco da beira do deserto e da estepe)
   | 'sumac' // hastes eretas, cada uma com um tufo de folhas e uma espiga na cor de `bushAccent` (sumagre)
@@ -461,22 +463,90 @@ function frond(h: number, w: number, lean: number, ang: number, droop = 0, from:
 
 const LEAF: Col = '#557f3e';
 
-/** Arbusto do tema, ou null para a forma de sempre. `accent` é a cor fixa da flor ou do fruto. */
-export function bushParts(geo: BushGeo | undefined, far: boolean, accent: Col = '#d8527a'): Part[] | null {
+/** Raio de partida do tufo de arbusto: com ele o `tuft` da vista de jogo tem 20 faces (abaixo disso, 8), e a massa é encolhida depois. */
+const BUD_R = 0.062;
+
+/**
+ * Um tufo de moita (05/12/2026, pedido do Roger: "melhorar definição e detalhes" dos arbustos, que liam como gemas facetadas): a
+ * massa de espuma das árvores de miniatura (`tuft`, lóbulos de ruído, fundo dos vãos mais escuro, normais suaves) no tamanho de um
+ * arbusto. De perto, 20 faces; de longe (`far`), 8, no mesmo lugar e do mesmo tamanho.
+ */
+function bud(r: number, at: V3, seed: number, far: boolean, s: V3 = [1, 1, 1], flat = 0.45): Part {
+  const p = tuft(BUD_R, [0, 0, 0], seed, far ? 2 : 1, { s, lobes: 0.3, flat, light: [0.7, 1.12] });
+  p.geo.scale(r / BUD_R, r / BUD_R, r / BUD_R).translate(at[0], at[1], at[2]);
+  return p;
+}
+
+/** Raminho miúdo que fura a massa (só de perto): três lados, na cor da folhagem um pouco mais escura no pé. */
+const sprig = (x: number, z: number, y: number, len: number, lean: number, ang: number): Part => ({
+  geo: new THREE.ConeGeometry(0.005, len, 3, 1).translate(0, len / 2, 0).rotateZ(lean).rotateY(ang).translate(x, y, z),
+  color: '#fff',
+  tint: 1,
+  grad: [0.62, 0.95, y, y + len],
+});
+
+/** `?arbustos=base`: as moitas de antes dos tufos (a gema de 20 faces, a almofada e a moita florida de uma massa só), para capturas antes e depois. */
+let BUSH_BASE = false;
+export function setBushBase(on: boolean) {
+  BUSH_BASE = on;
+}
+
+/** As moitas de antes (`?arbustos=base`); null = a bola de sempre, em lib.ts. */
+function bushBefore(geo: BushGeo | undefined, far: boolean, accent: Col): Part[] | null {
   const mound = (r: number, s: V3, at: V3, seed: number, grad: Grad): Part => ({ geo: (far ? new THREE.OctahedronGeometry(r, 0) : jitter(new THREE.IcosahedronGeometry(r, 0), r * 0.2, seed)).scale(...s).translate(...at), color: '#fff', tint: 1, grad });
+  if (geo === 'cushion' || geo === 'tufts') {
+    const parts = [mound(0.05, [1.5, 0.46, 1.3], [0, 0.016, 0], 201, [0.74, 1.1, 0, 0.04])];
+    if (!far) parts.push({ geo: new THREE.OctahedronGeometry(0.034, 0).scale(1.35, 0.5, 1.2).translate(0.05, 0.013, 0.032), color: '#fff', tint: 1, grad: [0.74, 1.06, 0, 0.03] });
+    return parts;
+  }
+  if (geo === 'bloom') {
+    const parts = [mound(0.05, [1.15, 0.78, 1.15], [0, 0.03, 0], 211, [0.72, 1.04, 0, 0.07])];
+    if (far) parts.push({ geo: new THREE.OctahedronGeometry(0.032, 0).scale(1.2, 0.34, 1.2).translate(0, 0.066, 0), color: accent });
+    else
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + 0.5, d = i ? 0.034 : 0;
+        parts.push({ geo: new THREE.TetrahedronGeometry(0.015, 0).rotateY(i).translate(Math.cos(a) * d, i ? 0.058 : 0.072, Math.sin(a) * d), color: accent });
+      }
+    return parts;
+  }
+  return null;
+}
+
+/** A moita é das de tufos (e não a de antes nem uma das formas abertas)? */
+export const bushIsMini = (geo: BushGeo | undefined) => !BUSH_BASE && (geo === undefined || geo === 'round' || geo === 'cushion' || geo === 'tufts' || geo === 'bloom');
+
+/** Arbusto do tema. `accent` é a cor fixa da flor ou do fruto. Sem `geo` (ou `round`), a moita redonda de três tufos. */
+export function bushParts(geo: BushGeo | undefined, far: boolean, accent: Col = '#d8527a'): Part[] | null {
+  if (BUSH_BASE && (geo === undefined || geo === 'round' || geo === 'cushion' || geo === 'tufts' || geo === 'bloom')) return bushBefore(geo, far, accent);
   switch (geo) {
+    case undefined:
+    case 'round': {
+      // Três tufos de tamanhos diferentes encostados (a silhueta deixa de ser uma bola) e, de perto, dois raminhos de fora.
+      const parts = [bud(0.036, [0, 0.03, 0], 301, far, [1.15, 0.9, 1.05]), bud(0.028, [0.033, 0.022, 0.016], 303, far), bud(0.024, [-0.027, 0.02, 0.022], 307, far, [1.05, 0.9, 1])];
+      if (!far) parts.push(bud(0.017, [0.006, 0.054, -0.012], 311, false), sprig(-0.02, -0.014, 0.03, 0.03, 0.5, 0.8), sprig(0.03, -0.006, 0.026, 0.026, -0.55, -0.4));
+      return parts;
+    }
     case 'cushion': {
-      const parts = [mound(0.05, [1.5, 0.46, 1.3], [0, 0.016, 0], 201, [0.74, 1.1, 0, 0.04])];
-      if (!far) parts.push({ geo: new THREE.OctahedronGeometry(0.034, 0).scale(1.35, 0.5, 1.2).translate(0.05, 0.013, 0.032), color: '#fff', tint: 1, grad: [0.74, 1.06, 0, 0.03] });
+      // Almofada rasteira (urze, zimbro anão, a garrigue): tufos baixos e largos encostados, que não leem mais como uma placa.
+      const parts = [bud(0.036, [0, 0.016, 0], 201, far, [1.35, 0.62, 1.2], 0.6), bud(0.027, [0.04, 0.012, 0.022], 203, far, [1.25, 0.6, 1.15], 0.6), bud(0.024, [-0.034, 0.011, 0.02], 207, far, [1.2, 0.62, 1.2], 0.6)];
+      if (!far) parts.push(bud(0.018, [0.01, 0.03, -0.018], 209, false, [1.1, 0.7, 1.1]));
+      return parts;
+    }
+    case 'tufts': {
+      // Moita sob a neve (zimbro do Inverno): a almofada achatada, com neve no topo, lia como uma placa poligonal solta no prado
+      // nevado. Aqui ela é alta e encaroçada, o verde fica nos flancos (a neve só pega o que está virado para cima) e os raminhos
+      // furam a neve.
+      const parts = [bud(0.034, [0, 0.024, 0], 221, far, [1.1, 0.95, 1]), bud(0.027, [0.036, 0.018, 0.016], 223, far, [1, 0.9, 1.1]), bud(0.021, [-0.028, 0.015, 0.024], 227, far, [1.05, 0.85, 1])];
+      if (!far) parts.push(sprig(0.006, -0.012, 0.03, 0.034, 0.3, 0.5), sprig(0.03, 0.026, 0.026, 0.03, -0.4, 2.1), sprig(-0.02, 0.01, 0.024, 0.03, 0.5, -1.2));
       return parts;
     }
     case 'bloom': {
-      const parts = [mound(0.05, [1.15, 0.78, 1.15], [0, 0.03, 0], 211, [0.72, 1.04, 0, 0.07])];
+      const parts = [bud(0.04, [0, 0.03, 0], 211, far, [1.1, 0.85, 1.1]), bud(0.027, [0.035, 0.024, -0.02], 213, far)];
       if (far) parts.push({ geo: new THREE.OctahedronGeometry(0.032, 0).scale(1.2, 0.34, 1.2).translate(0, 0.066, 0), color: accent });
       else
-        for (let i = 0; i < 5; i++) {
-          const a = (i / 5) * Math.PI * 2 + 0.5, d = i ? 0.034 : 0;
-          parts.push({ geo: new THREE.TetrahedronGeometry(0.015, 0).rotateY(i).translate(Math.cos(a) * d, i ? 0.058 : 0.072, Math.sin(a) * d), color: accent });
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + 0.5, d = i ? 0.034 : 0;
+          parts.push({ geo: new THREE.TetrahedronGeometry(0.014, 0).rotateY(i).translate(Math.cos(a) * d, i ? 0.056 : 0.07, Math.sin(a) * d), color: accent });
         }
       return parts;
     }
