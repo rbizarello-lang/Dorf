@@ -282,16 +282,21 @@ export class Sprites {
 
 // ---------------------------------------------------------------- clima no shader
 
-/** Parâmetros de cada tipo de clima (o tema escolhe o tipo, as cores e a densidade). */
+/**
+ * Parâmetros de cada tipo de clima (o tema escolhe o tipo, as cores e a densidade). `fall` é a queda e `drift` o quanto do
+ * caminho do vento a partícula acompanha, em unidades do mundo por segundo. Ritmo calmo de propósito (pedido do Roger em
+ * 05/12/2026, "movimentos devem ser mais lentos"): a casa tem ~0,3 de altura, então a neve a 0,3 por segundo descia uma casa
+ * inteira por segundo. A neve, as pétalas e as folhas caem a ~60% do que caíam, a chuva a ~75%, e a poeira corre a metade.
+ */
 const KINDS: Record<Exclude<WeatherKind, 'none'>, { size: number; fall: [number, number]; drift: number; sway: number; spin: number; flutter: number; aspect: number; glow: number; count: number; alpha?: number }> = {
-  snow: { size: 0.035, fall: [0.22, 0.4], drift: 0.15, sway: 0.12, spin: 0, flutter: 0, aspect: 1, glow: 0.15, count: 900 },
-  petals: { size: 0.07, fall: [0.18, 0.32], drift: 0.35, sway: 0.25, spin: 2.2, flutter: 0.85, aspect: 0.62, glow: 0.05, count: 520 },
-  leaves: { size: 0.075, fall: [0.25, 0.42], drift: 0.3, sway: 0.3, spin: 2.8, flutter: 0.8, aspect: 0.42, glow: 0, count: 380 },
-  dust: { size: 0.022, fall: [0.02, 0.06], drift: 0.9, sway: 0.08, spin: 0, flutter: 0, aspect: 1, glow: 0.05, count: 700 },
+  snow: { size: 0.035, fall: [0.12, 0.22], drift: 0.12, sway: 0.12, spin: 0, flutter: 0, aspect: 1, glow: 0.15, count: 900 },
+  petals: { size: 0.07, fall: [0.1, 0.19], drift: 0.24, sway: 0.25, spin: 1.5, flutter: 0.85, aspect: 0.62, glow: 0.05, count: 520 },
+  leaves: { size: 0.075, fall: [0.14, 0.25], drift: 0.2, sway: 0.3, spin: 1.9, flutter: 0.8, aspect: 0.42, glow: 0, count: 380 },
+  dust: { size: 0.022, fall: [0.02, 0.06], drift: 0.45, sway: 0.08, spin: 0, flutter: 0, aspect: 1, glow: 0.05, count: 700 },
   pollen: { size: 0.022, fall: [0.015, 0.05], drift: 0.25, sway: 0.18, spin: 0, flutter: 0, aspect: 1, glow: 0.45, count: 420 },
   // Chuva: riscos finos e translúcidos, muitos, caindo inclinados pelo vento (antes eram 1000 fusos brancos e largos, opacos a
   // 90%, que liam como agulhas de gelo). A largura do risco é a da tela, então `aspect` baixo = um pixel ou dois.
-  rain: { size: 0.26, fall: [3.4, 4.6], drift: 0.9, sway: 0, spin: 0, flutter: 0, aspect: 0.032, glow: 0.2, count: 1800, alpha: 0.7 },
+  rain: { size: 0.26, fall: [2.6, 3.5], drift: 0.7, sway: 0, spin: 0, flutter: 0, aspect: 0.032, glow: 0.2, count: 1800, alpha: 0.7 },
 };
 
 export class Weather {
@@ -331,24 +336,25 @@ export class Weather {
     const speed = mix(u.fallMin, u.fallMax, s.w);
     // Presa ao mundo, mas sempre dentro de uma caixa em volta do foco da câmera.
     const wrap = (seed: N, d: N, c: N) => c.add(fract(seed.mul(W).add(d).sub(c).div(W)).sub(0.5).mul(W));
-    const at = (tt: N) => {
-      const drift = U.wind.mul(u.drift.mul(tt));
-      const x = wrap(s.x, drift.x, FX.focus.x).add(sin(tt.mul(1.3).add(s.w.mul(20))).mul(u.sway));
-      const z = wrap(s.z, drift.y, FX.focus.z).add(cos(tt.mul(1.1).add(s.x.mul(20))).mul(u.sway));
+    // `gone` é o caminho do vento até o instante `tt` (`U.windDrift`, não `wind` × tempo: ver o comentário do uniforme).
+    const at = (tt: N, gone: N) => {
+      const drift = gone.mul(u.drift);
+      const x = wrap(s.x, drift.x, FX.focus.x).add(sin(tt.mul(0.9).add(s.w.mul(20))).mul(u.sway));
+      const z = wrap(s.z, drift.y, FX.focus.z).add(cos(tt.mul(0.75).add(s.x.mul(20))).mul(u.sway));
       const y = float(1).sub(fract(s.y.add(tt.mul(speed).div(H)))).mul(H).sub(0.15);
       return vec3(x, y, z);
     };
-    const pos = at(t).toVar();
+    const pos = at(t, U.windDrift).toVar();
     const px = pos.x, py = pos.y, pz = pos.z;
     // Cada gota ou floco grava o próprio movimento (a posição no quadro anterior): o TRAA acompanha a partícula em vez de
     // apagá-la na média com o fundo.
-    const before = at(t.sub(U.dt));
+    const before = at(t.sub(U.dt), U.windDrift.sub(U.wind.mul(U.dt)));
     // A chuva cai inclinada pelo vento: o risco segue a direção do movimento na tela (o vento visto pelo eixo lateral da câmera
     // contra a queda), igual para todas as gotas; os outros climas giram ao acaso.
     const lateral = dot(vec3(U.wind.x, 0, U.wind.y).mul(u.drift), FX.right);
     const lean = atan(lateral.div(speed));
     const ang = mix(t.mul(u.spin).mul(s.y.sub(0.5).mul(2)).add(s.z.mul(6.283)), lean, u.upright);
-    const flip = mix(float(1), abs(sin(t.mul(3.1).add(s.x.mul(30)))).max(0.15), u.flutter);
+    const flip = mix(float(1), abs(sin(t.mul(2.2).add(s.x.mul(30)))).max(0.15), u.flutter);
     const sz = u.size.mul(FX.scale).mul(s.w.mul(0.6).add(0.7));
     const lx = positionGeometry.x.mul(sz).mul(u.aspect).mul(flip);
     const ly = positionGeometry.y.mul(sz);

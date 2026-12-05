@@ -64,7 +64,7 @@ export const fogNode = Fn(() => {
   const y = max(positionWorld.y, -0.06);
   const dy = cameraPosition.y.sub(y);
   // Manchas da névoa rasteira, que andam devagar com o vento.
-  const drift = U.wind.mul(U.time.mul(0.012));
+  const drift = U.windDrift.mul(0.012);
   const patch = texture(noiseTex, positionWorld.xz.div(9).add(drift).add(vec2(0.37, 0.11))).a;
   // Em bancos: só as manchas mais densas do ruído, sem o véu de fundo, e rala acima do pé das peças (a ilha fica limpa).
   const banks = mix(smoothstep(0.35, 0.72, patch).mul(1.6).add(0.15), smoothstep(0.55, 0.82, patch).mul(1.6).add(0.02), A.mistBanks);
