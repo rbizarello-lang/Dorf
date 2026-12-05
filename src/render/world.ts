@@ -5680,6 +5680,7 @@ export class World {
     // O vento muda de direção devagar.
     const wa = 0.65 + Math.sin(this.time * 0.05) * 0.5;
     U.wind.value.set(Math.cos(wa), Math.sin(wa));
+    U.windDrift.value.addScaledVector(U.wind.value, dt);
     U.gust.value = this.theme?.atmos?.wind ?? 1;
     this.applySeason();
     this.stepWeather(dt);

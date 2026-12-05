@@ -88,6 +88,12 @@ export const U = {
   /** Passo do quadro (para o vetor de movimento das plantas no antisserrilhado temporal). */
   dt: uniform(1 / 60),
   wind: uniform(new THREE.Vector2(0.8, 0.6).normalize()),
+  /**
+   * Caminho que o vento já andou (a soma de `wind` × `dt`, feita em `World.tick`). Quem desliza um ruído com o vento lê
+   * daqui, nunca `wind` × `time`: a direção do vento muda devagar, e multiplicada pelo tempo da sessão ela arrastava o
+   * desenho inteiro de lado cada vez mais depressa (depois de uns minutos, manchas cruzando o mapa a várias peças por segundo).
+   */
+  windDrift: uniform(new THREE.Vector2()),
   night: uniform(0),
   clouds: uniform(0.16),
   sparkle: uniform(new THREE.Color('#ffffff')),
@@ -814,6 +820,13 @@ const SEAM_WIDTH = 0.35;
 const SEAM_LOD = 2.2;
 
 /**
+ * Rajada no chão: quanto do caminho do vento (`U.windDrift`) cada ruído anda. Dividido pela frequência do ruído (0,055 e 0,19)
+ * dá a velocidade no mundo: ~0,5 e ~0,3 unidade por segundo. Antes eram 2 e 1,1, e o Roger as viu como sombras rápidas (05/12/2026).
+ */
+const GUST_WIDE = 0.0275;
+const GUST_FINE = 0.057;
+
+/**
  * Campo de terreno do mundo (terra contínua). O mapa dos pesos de terreno é lido em um nível borrado do mip, num ponto deslocado
  * por ruído do mundo; cada peso ganha um ruído próprio e o terreno que vence vira a mancha, com a borda mole de `LAND_SOFT` (em peso).
  * Borrar arredonda a quina do hexágono; deslocar e somar ruído faz o contorno ondular; a mesma conta vale nos dois lados de uma emenda.
@@ -969,9 +982,10 @@ export function makeGroundMaterial(land = false) {
   const top = smoothstep(0.55, 0.9, nG.y);
   // Rajada no chão: manchas largas de luz que correm no rumo do vento (como as ondas que dobram o trigo), em prado,
   // mata e plantação. A média fica em 1 e `U.gust` a escala; no pó do mapa (vila) e na lateral não entra.
-  const drift = U.wind.mul(U.time);
-  const gA = texture(noiseTex, p.mul(0.055).sub(drift.mul(0.11))).g;
-  const gB = texture(noiseTex, p.mul(0.19).add(vec2(0.37, 0.12)).sub(drift.mul(0.21))).r;
+  // Devagar, como sombra de nuvem alta: as manchas largas a ~0,5 unidade por segundo (um quarto de peça) e as miúdas a ~0,3.
+  const drift = U.windDrift;
+  const gA = texture(noiseTex, p.mul(0.055).sub(drift.mul(GUST_WIDE))).g;
+  const gB = texture(noiseTex, p.mul(0.19).add(vec2(0.37, 0.12)).sub(drift.mul(GUST_FINE))).r;
   const gustField = gA.mul(0.65).add(gB.mul(0.35)).sub(0.5);
   const gustAmt = sw.x.add(sw.y.mul(0.7)).add(sw.z).min(1).mul(top).mul(U.gust.min(2));
   const gustTone = mix(vec3(0.96, 0.98, 1.04), vec3(1.06, 1.04, 0.93), gustField.mul(2.2).add(0.5).clamp(0, 1));
