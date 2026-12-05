@@ -985,9 +985,11 @@ export function makeGroundMaterial(land = false) {
   // Na terra contínua a divisa entre peças é do campo (acima), e a costura do hexágono (que supõe a grade sem deslocamento) fica de fora.
   const base0 = land ? mix(max(vcol.add(landShift), 0), seam.rgb, seam.a.mul(top).mul(float(1).sub(U.land))) : mix(vcol, seam.rgb, seam.a.mul(top));
   // Várzea: o prado e a plantação perto da água puxam para a cor fértil do tema (mapa de distância ao rio).
+  // A plantação conta por inteiro já com 1/4 do peso: a célula da lavoura leva 0,6 e o bisel dela 0,25 (`tileBuilder`), e com o
+  // peso cru o bisel ficava menos fértil que o chão em volta e desenhava um contorno claro em cada célula (lóbulos com borda).
   const riverD = texture(riverMap.texture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(RIVER_DMAX);
   const nearRiver = float(1).sub(smoothstep(U.floodReach.mul(0.3), U.floodReach, riverD));
-  const fertile = nearRiver.mul(U.flood).mul(sp.x.add(sp.z).mul(1.4).min(1)).mul(top).mul(0.92);
+  const fertile = nearRiver.mul(U.flood).mul(sp.x.mul(1.4).add(sp.z.mul(4)).min(1)).mul(top).mul(0.92);
   // Campo em faixas (`Theme.tulipFields`): a coordenada do canteiro fica fora do `If` porque a neve, mais abaixo, também a lê.
   // A pilha projeta a peça local nas fileiras da casa-alvo, mesmo durante o giro.
   const tulipPreview = positionGeometry.xz.dot(U.tulipPreview.xy).add(U.tulipPreview.z);

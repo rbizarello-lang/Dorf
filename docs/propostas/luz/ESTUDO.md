@@ -1,4 +1,4 @@
-# Luz e iluminação do tabuleiro: estudo e a primeira onda
+# Luz e iluminação do tabuleiro: estudo e as duas primeiras ondas
 
 Dezembro de 2026. Pedido do Roger: avaliar a luz e a iluminação do tabuleiro, o efeito do sol de dia e o das luzes das casas e dos demais elementos à noite, pensando em beleza visual sem pesar demais o jogo. Este documento mede o que o jogo mostra hoje, diz o que está errado e por quê, propõe o que mudar em ondas (com o custo de cada uma) e registra o que a primeira onda já fez.
 
@@ -16,7 +16,7 @@ A hora dourada tinha um quinto defeito, menor: o sol ficava na mesma altura do d
 O que proponho, em três ondas (detalhe em "Propostas em ondas"):
 
 - **Onda 1, a luz que já existe, bem usada (feita neste PR):** sombra do sol ajustada ao tabuleiro, hora dourada com o sol mais baixo, noite funda, poça de luz à porta de cada casa, brilho em volta das janelas, reflexo das luzes na água, lanternas nos barcos e nas carroças, entorno escuro à noite. Custo medido com 300 peças: os mesmos draw calls, +0,07% de triângulos, nenhum programa de shader e nenhuma textura a mais; três leituras de textura na água e uma potência no pós.
-- **Onda 2, as fontes de luz de cada lugar (proposta, a próxima):** lampião de rua por tema, como dado (o lampião de óleo de Amsterdã, o braseiro do Nilo, a lanterna de pedra de Edo, o lampião de braço das Minas, a tocha nórdica), o facho do farol, a fogueira da praça, o vigia com lanterna, os marcos e o Centro acesos.
+- **Onda 2, as luzes de cada lugar (feita em seguida, PR próprio):** lampião de rua por tema, como dado (o lampião de óleo de Amsterdã, o braseiro do Nilo, a lanterna de papel de Edo, o lampião de braço das Minas, a tocha nórdica), o facho do farol, a fogueira da praça, o vigia com lanterna, os marcos e o Centro acesos.
 - **Onda 3, o que pede GPU de verdade ou decisão de arte:** entardecer e amanhecer recalibrados, lua e estrelas no mar, sombra das nuvens mais marcada de dia.
 
 ## Como o estudo foi feito
@@ -144,30 +144,51 @@ Teste de carga com 300 peças, Alta, `seed=42`, por software (WebGL2, porque o W
 
 ## Propostas em ondas
 
-### Onda 2: as fontes de luz de cada lugar
+### Onda 2: as luzes de cada lugar (feita)
 
-Hoje só o Brasil e o Oriente têm lampião de estrada, e é o mesmo poste genérico nos dois. A proposta é que cada tema tenha a sua luz de rua, como dado do tema, esculpida (nada de caixa sobre palito), com a poça dela no mapa do chão:
+Até aqui só o Brasil e o Oriente tinham lampião de estrada, e era o mesmo poste genérico nos dois; fora das janelas, a vila não tinha fonte de luz própria. A onda 2 dá a cada tema a sua luz de rua, como dado do tema (`Theme.streetLight`), esculpida, com a poça dela no mapa do chão:
 
-| Tema | Luz de rua | Nota |
+| Tema | Luz de rua (`kit`) | O que é |
 |---|---|---|
-| Holanda | lampião de óleo em poste, de quatro vidros | é a lanterna de Jan van der Heyden: Amsterdã ganhou iluminação pública em 1669, uma das primeiras da Europa, dentro da época do tema (de memória, conferir antes de escrever no jogo) |
-| Egito | braseiro de barro sobre tripé | fogo aberto, luz mais laranja |
-| Oriente | lanterna de pedra (tōrō) nos caminhos e lanterna de papel nas portas | o kit `toro` já existe como enfeite; falta acender o chão |
-| Brasil | lampião de braço de ferro preso à casa | o das cidades do ouro |
-| Inverno | tocha de ferro em estaca | fogo que oscila |
-| Alpes | lanterna de ferro em poste de madeira | |
-| Provença | lanterna de ferro batido em braço | |
-| Nova Inglaterra | poste branco de lampião de óleo de baleia | |
-| Capadócia | lamparina em nicho na rocha | a luz sai de dentro do tufo |
+| Holanda | `lampiao` | lampião de óleo de quatro vidros em poste de madeira, com o chapéu de chaminé: o das cidades de canal da segunda metade do século XVII, quando Amsterdã ganhou iluminação pública com as lanternas de Jan van der Heyden |
+| Egito | `braseiro` | braseiro de barro sobre tripé, fogo aberto |
+| Oriente | `andon` | lanterna de papel em poste de cedro, com telhadinho, sobre base de pedra; a lanterna de pedra (`tōrō`), que já existia como enfeite, passou a acender o chão |
+| Brasil | `braco` | lampião de ferro de braço, de vidro sextavado, sobre soco de pedra |
+| Inverno | `tocha` | tocha em cesto de ferro sobre estaca |
+| Alpes | `alpina` | lanterna pendurada num braço de lariço, sob telhadinho de tabuinhas |
+| Provença | `ferragem` | lanterna de ferro batido presa a um pilar de calcário |
+| Nova Inglaterra | `poste` | poste branco torneado com lanterna de vidro |
+| Capadócia | `nicho` | lamparina em nicho escavado num cone de tufo: a luz sai de dentro da rocha |
 
-Mais quatro itens, pequenos:
+**Onde entra.** Ao lado do poço da pracinha, em cerca de um terço das ruas de vila, na margem quando a peça de vila tem água (é a que o reflexo da água mostra) e, nos temas de estrada iluminada, ao longo da estrada, de um lado e do outro, mais espaçada que o poste de antes. No máximo três por peça de vila; em média, perto de uma (0,92 a 1,14 conforme o tema). Entre uma poça e outra sobra chão escuro: a vila à noite tem ritmo, e não um clarão. A luz de rua é igual em todas as camadas dos detalhes vivos, porque a poça é pintada uma vez; os detalhes desviam dela.
 
-- **Facho do farol** (peça especial): um cone de luz que gira devagar, só à noite. Um draw call onde há farol.
-- **Fogueira na praça** nas vilas grandes, com a poça dela tremendo, e brasa nas fogueiras de pastor que já existem.
-- **Vigia noturno:** um dos moradores que andam pela vila carrega lanterna à noite (os moradores hoje somem à noite).
-- **Marcos e Centro acesos:** vitrais da igreja, tochas do templo, lanternas do pagode. Hoje os marcos esculpidos quase não têm vidro que acenda.
+**O resto da onda.**
 
-Custo estimado: um lote por tema (um draw call) e 60 a 90 triângulos por lampião; com 300 peças, na ordem de 2% a 3% de triângulos. Medir antes de ligar.
+- **Poça das luzes que já existiam.** A lanterna de pedra, as fogueiras (a do pastor, as dos marcos e das construções especiais) e o farol passaram a acender o chão. A peça refeita quando o mapa cresce só pinta as luzes novas.
+- **Fogueira da praça.** No miolo das vilas grandes (camada 3 dos detalhes), uma fogueira com a roda de pedras ao lado do poço, por chance do tema (0,25 na Holanda a 0,7 no Inverno).
+- **Facho do farol.** Dois cones de luz opostos, que giram devagar em volta da lanterna (uma volta em 14 s), só à noite. Somados por cima da imagem antes do antisserrilhado temporal, sem gravar vetor de movimento. Um draw call por farol; a Baixa não tem.
+- **Vigia da noite.** Os moradores se recolhem à noite; um a cada quatro agora troca de figura (lanterna numa mão, bastão na outra) e segue a ronda pelas ruas, com a poça de luz andando com ele no chão. Só de perto, como toda a gente da vila.
+- **Marcos e Centro acesos.** Braseiros dos dois lados do portal do templo e na capela do Egito, e nas três primeiras eras do Centro dele; par de lanternas de pedra na plataforma do pagode; janela acesa nas cabanas da primeira era dos Alpes e da Provença, e lanternas no mercado coberto da Provença. Os outros marcos já tinham vidro que acende.
+
+**Custo medido** (300 peças, Alta, `seed=42`, WebGL2 por software, com e sem `?luzes=base`):
+
+| Cena | Draw calls sem → com | Triângulos sem → com |
+|---|---|---|
+| Vista do teste de carga (zoom aberto), Holanda | 119 → 119 | 1.335 mil → 1.335 mil (os enfeites somem de longe) |
+| De perto (`zoom=9`), Holanda, noite | 227 → 227 | 2.883 mil → 2.901 mil (+0,61%) |
+| De perto, Holanda, dia | 234 → 234 | 2.911 mil → 2.928 mil (+0,61%) |
+| De perto, Oriente, noite | 250 → 252 | 2.608 mil → 2.627 mil (+0,72%) |
+| Vista de jogo (`zoom=14`), Brasil, noite | 221 → 223 | 2.893 mil → 2.902 mil (+0,34%) |
+
+- Cada luz de rua tem de 140 a 176 triângulos e vai na malha de enfeites da região (`PropLayer`): nove formas, nenhum draw call a mais. A estimativa do estudo era 60 a 90 triângulos por lampião e 2% a 3% no total; a forma esculpida pesa o dobro, mas há menos lampiões do que eu supunha, e o total ficou em menos de 1%.
+- Os dois draw calls a mais da noite de perto são o lote do vigia e o do halo dele.
+- As poças são texels do mapa do chão que já existia: nenhuma textura, nenhum passe, nenhum programa de shader novo no chão.
+- Orçamentos do smoke (61 peças, Alta): 53 programas de shader (teto 61), 158 draw calls (teto 160), 366,5 mil triângulos (teto 378 mil). Nenhum teto subiu.
+- **Não medido:** tempo de quadro em GPU real.
+
+**Como conferir.** `?luzes=base` (ou `#luzes=base`) tira só a onda 2, com a luz padrão; `?gallery=prop:luz&theme=<id>&time=night` mostra a luz de rua do tema; `window.__stats.life.watchmen` conta os vigias que estão na rua. Pranchas: `pranchas/luzes-de-rua.jpg` (as nove formas, de noite e de dia), `pranchas/onda2-vila-1.jpg` a `onda2-vila-3.jpg` (a vila à noite, sem e com), `pranchas/onda2-jogo.jpg` (a vista de jogo), `pranchas/onda2-cenas.jpg` (o farol e o vigia) e `pranchas/onda2-marcos.jpg` (o templo, a capela e o pagode).
+
+**O que ficou de fora.** A lanterna de papel nas portas do Oriente (a luz de rua e a de pedra já ocupam o lugar) e o tremor das poças das fogueiras (a poça é parada no mapa do chão; fazê-la tremer pede um termo por pixel de chão, e prefiro medir em GPU real antes).
 
 ### Onda 3: o que pede GPU de verdade ou decisão de arte
 
@@ -184,6 +205,7 @@ Custo estimado: um lote por tema (um draw call) e 60 a 90 triângulos por lampi�
 
 ## Como conferir
 
+- `?luzes=base` (ou `#luzes=base`): tira só a onda 2 (luz de rua, poças novas, fogueira da praça, facho do farol, vigia, luzes dos marcos), com a luz padrão.
 - `?luz=diorama` (ou `#luz=diorama`): a luz de antes do estudo, com o mesmo build. `?luz=base`: a de antes da D58.
 - `?time=night`, `?time=golden`, `?time=day`; `&zoom=4.5&focus=3` leva à vila; `&focus=4` ao rio.
 - `window.__luzPreset('estudo', { night: { ... } })` mexe nos números da noite com a partida aberta (as poças já pintadas não mudam).

@@ -171,6 +171,7 @@ export const holanda: Theme = {
     fisher: 0.5,
     woodcutter: 0.2,
     campfire: 0.25,
+    bonfire: 0.25,
     bunting: ['#a64b37', '#e0d3ab', '#395f76'],
     garden: 0.18,
     meadow: 0.25,
@@ -201,6 +202,8 @@ export const holanda: Theme = {
     { kind: 'aves', weight: 0.35 },
     { kind: 'agua', weight: 0.4 },
   ],
+  // Luz de rua (estudo da luz, onda 2): o lampião de óleo de Amsterdã, em poste de madeira pintada.
+  streetLight: { kit: 'lampiao', color: '#34443c' },
   synergy: { lumber: 'Moinho serrador', mill: 'Moinho de drenagem', pasture: 'Pasto de vacas', apiary: 'Colmeias' },
   blessingNames: { cartographers: 'Cartógrafos de Blaeu', builders: 'Mestres de obra', pilgrims: 'Mercadores da Companhia' },
   folk: { skin: '#e8bfa0', hat: 'cap', hatColor: '#f2efe6' },

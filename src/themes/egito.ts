@@ -168,6 +168,7 @@ export const egito: Theme = {
     dog: { chance: 0.3, colors: ['#d8b070', '#a8845a', '#e8dcc0'] },
     fisher: 0.45,
     campfire: 0.5,
+    bonfire: 0.5,
     bunting: ['#2f6f8f', '#b8452f', '#d9a53a'],
     garden: 0.3,
     meadow: 0.3,
@@ -180,8 +181,8 @@ export const egito: Theme = {
     { kind: 'ibis', weight: 0.65, colors: ['#f4f0e6', '#ece6d8'], time: 'dia', where: 'margem', chance: 0.4 },
     { kind: 'crocodile', weight: 0.35, colors: ['#5f7a4a', '#6b8452', '#586a40'], time: 'dia', where: 'margem', chance: 0.4 },
   ],
-  // Canais de irrigação nos canteiros e shaduf na margem: a água do Nilo levada ao campo.
-  irrigation: { color: '#3fb8b4', cross: 0.55 },
+  // Shaduf na margem: a água do Nilo levada ao campo.
+  irrigation: true,
   // Várzea: o chão perto do Nilo vira terra negra; longe do rio vale a duna de `ground`.
   floodplain: { reach: 1.7, color: '#4f4326' },
   // Falésias de arenito (estilo 'falesia') longe do rio, sem neve.
@@ -203,6 +204,8 @@ export const egito: Theme = {
   ui: { accent: '#94600f', panel: '#fbf5e6', ink: '#3a2a14', soft: '#7d6640', frame: 'papiro', emblem: 'sol' },
   grade: { shadow: '#4a6a9a', light: '#ffc86a', saturation: 1.04 },
   atmos: { haze: 1.45, hazeColor: '#e6d2a4', wind: 0.65, filter: [1.05, 1, 0.9] },
+  // Luz de rua (estudo da luz, onda 2): o braseiro de barro sobre tripé de madeira.
+  streetLight: { kit: 'braseiro', color: '#7a5a3a' },
   synergy: { lumber: 'Oficina de palmeira', mill: 'Celeiro real', pasture: 'Curral de gado', apiary: 'Colmeias de barro' },
   blessingNames: { cartographers: 'Escribas do faraó', builders: 'Construtores de pirâmides', pilgrims: 'Peregrinos de Karnak' },
   folk: { skin: '#a8714a', hat: 'scarf', hatColor: '#f2ead6' },
