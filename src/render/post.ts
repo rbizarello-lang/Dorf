@@ -63,6 +63,8 @@ export const BLOOM_THRESHOLD = 0.92;
 
 /** A vinheta de sempre (a `tinta` da miniatura a fecha mais, e ao desligar volta a este valor). */
 export const VIGNETTE = 0.22;
+/** Raio do borrão, em pixels da imagem cheia, a partir do qual o desfoque de miniatura entra (ver `P.blurPx`). */
+const BLUR_PX = 1.5;
 
 /** Parâmetros ajustáveis em tempo real (sem recompilar). */
 export const P = {
@@ -101,7 +103,14 @@ export const P = {
   macroDead: uniform(0.15),
   macroNear: uniform(1.5),
   macroSpan: uniform(0.4),
-  macroRadius: uniform(0.02),
+  // Metade do de antes (0,02 até 05/12/2026): o Roger achou o esmaecimento da Maquete forte demais e pediu 50% menos.
+  macroRadius: uniform(0.01),
+  /**
+   * Onde o desfoque de miniatura passa a usar a cópia em meia resolução: a imagem cheia fica até o raio do borrão passar de
+   * `blurPx` pixels e some de vez em 3×. 0 = a regra de antes, que trocava pela meia resolução logo que a máscara saía do zero
+   * e amolecia o alto e o pé da tela (`?nitidez=meia` e `?nitidez=base`).
+   */
+  blurPx: uniform(BLUR_PX),
   /**
    * Foco inclinado (`?miniatura=inclinado`): quanto a distância do foco muda de um lado ao outro da tela (x) e de cima a baixo (y),
    * em fração dela. (0, 0) = plano de foco de frente para a câmera, como sempre. Com x e y positivos a faixa nítida fica mais
@@ -263,7 +272,14 @@ const tiltShift = (full: any, viewZ: any, taps = 16) => {
       const r = Math.sqrt((i + 0.5) / taps);
       acc = acc.add(half.sample(screenUV.add(vec2(Math.cos(a) * r, Math.sin(a) * r).mul(aspect).mul(radius))).rgb);
     }
-    return vec4(mix(sharp.rgb, acc.div(taps), smoothstep(0, 0.1, m)), sharp.a);
+    // A mistura vai pelo tamanho do borrão em pixels, não pela máscara: o borrão lê a cópia em MEIA resolução, e com a regra de
+    // antes (`smoothstep(0, 0.1, m)`, `?nitidez=base`) a imagem já trocava pela meia resolução onde o raio mal passava de um
+    // pixel. No zoom de jogo isso amolecia o alto e o pé da tela inteiros (58% da altura), sem desfoque que se visse; no foco
+    // macro da Maquete a zona nítida escapava disso, e era por isso que ela parecia mais definida. Agora a imagem fica a cheia
+    // até o raio passar de um texel da meia resolução (`BLUR_PX`).
+    const px = radius.div(texel.y);
+    const blend = select(P.blurPx.greaterThan(0), smoothstep(P.blurPx, P.blurPx.mul(3), px), smoothstep(0, 0.1, m));
+    return vec4(mix(sharp.rgb, acc.div(taps), blend), sharp.a);
   })();
   return { out, full, half };
 };
