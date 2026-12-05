@@ -413,10 +413,20 @@ interface ThemeDetails {
   /** Kit da divisa (padrão `divisa`, a cerca de madeira): `muro` = muro de pedra seca, e `fence` passa a dar as cores da pedra. */
   fenceKit?: 'divisa' | 'muro';
 }
-/** Bandos de pássaros do céu (`Theme.skyBirds`). */
-type SkyBirdKit = 'arara';
-/** Ave de arribação do bando em V (`Theme.migration`, `kits/aves.ts`). */
-export type MigrantKit = 'ganso' | 'cegonha' | 'flamingo';
+/**
+ * Bandos de pássaros do céu (`Theme.skyBirds`), as aves do lugar (`kits/aves.ts`; a arara em `kits/brasil.ts`). Cada uma voa
+ * do seu jeito (`SKY_STYLE` em `life.ts`): `kievit` (abibe dos pôlderes, bando solto e bater mole), `abutre` (abutre-do-egito)
+ * e `milhafre` (o tobi das gravuras de Edo) planam em círculos na térmica, `corvo` bate devagar e sem pressa, `gralha`
+ * (gralha-de-bico-amarelo dos Alpes) faz acrobacia em bando, `andorinhao` corta o céu baixo e rápido, `pombo` dá voltas em
+ * bando cerrado.
+ */
+export type SkyBirdKit = 'arara' | 'kievit' | 'abutre' | 'milhafre' | 'corvo' | 'gralha' | 'andorinhao' | 'pombo';
+/**
+ * Ave de arribação do bando em V (`Theme.migration`, `kits/aves.ts`): `ganso` (ganso-do-canadá), `ganso-bravo` (o ganso-bravo
+ * cinzento que inverna na Holanda), `cegonha`, `flamingo`, `ibis` (íbis-sagrado), `tancho` (grou-japonês), `grou` (grou-comum),
+ * `bigua` (o biguá dos rios brasileiros) e `cisne` (cisne-bravo do Norte).
+ */
+export type MigrantKit = 'ganso' | 'ganso-bravo' | 'cegonha' | 'flamingo' | 'ibis' | 'tancho' | 'grou' | 'bigua' | 'cisne';
 
 /** Onde uma espécie de `Theme.fauna` aparece: no prado, na mata, no campo de cultivo, na beira do rio ou dentro da água. */
 type FaunaWhere = 'prado' | 'floresta' | 'campo' | 'margem' | 'agua';
@@ -722,9 +732,12 @@ export interface Theme {
   details?: ThemeDetails;
   /**
    * Bandos do céu no lugar dos pássaros escuros de sempre (os bandos que dão voltas sobre o tabuleiro): o kit e as
-   * cores [corpo, asa, ponta da asa]; `n` é o tamanho do bando (padrão 5 a 7; araras voam em pares, 2 a 4).
+   * cores [corpo, asa, ponta da asa]; `n` é o tamanho do bando (padrão: o do jeito de voar da ave, `SKY_STYLE` em `life.ts`;
+   * araras voam em pares, 2 a 4). As aves do lugar se recolhem à noite.
    */
   skyBirds?: { kit: SkyBirdKit; colors: [string, string, string]; n?: [number, number] };
+  /** O que o estudo das aves (dezembro de 2026) acrescentou ao tema: `?aves=base` tira esses campos, para capturas antes e depois. */
+  birdsAdded?: ('migration' | 'skyBirds')[];
   /**
    * Balões de ar quente à deriva sobre o tabuleiro (kit `balloon`, `kits/capadocia.ts`): de dia e na hora dourada, todos
    * no mesmo vento, devagar, e somem à noite. `colors` são as cores dos gomos (uma por balão, em rodízio); `n` é quantos

@@ -172,6 +172,10 @@ export const inverno: Theme = {
   },
   animals: { kind: 'reindeer', colors: ['#a39482', '#8c7c69', '#b8aa97'] },
   // Bichos de passagem: o alce (raro e solitário, na mata ao entardecer) e a raposa-do-ártico no campo nevado.
+  // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
+  migration: { kit: 'cisne', colors: ['#f6f4ee', '#1a1816', '#e8c43a'], n: [5, 9], every: 60 },
+  skyBirds: { kit: 'corvo', colors: ['#17181c', '#22232a', '#101114'] },
+  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     { kind: 'moose', weight: 1, colors: ['#5a4636', '#4a3a2e', '#68503c'], time: 'tarde', where: 'floresta', chance: 0.14 },
     { kind: 'fox', weight: 1, colors: ['#f2f6f9', '#dfe6ec', '#d6c8b4'], time: 'tarde', where: 'prado', chance: 0.18 },

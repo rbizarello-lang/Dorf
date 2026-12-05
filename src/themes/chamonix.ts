@@ -178,6 +178,10 @@ export const chamonix: Theme = {
     fence: ['#7a5a3e', '#8a6a4a'],
   },
   animals: { kind: 'cow', colors: ['#643e2e', '#825c45', '#e1d8c7'] },
+  // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
+  migration: { kit: 'grou', colors: ['#9fa1a1', '#2a2826', '#b8302a'], n: [9, 15], every: 60 },
+  skyBirds: { kit: 'gralha', colors: ['#15161a', '#1f2026', '#f0cc3c'] },
+  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], time: 'tarde', where: 'floresta', chance: 0.14 },
     { kind: 'fox', weight: 1, colors: ['#a45b33', '#bb7341'], time: 'tarde', where: 'prado', chance: 0.12 },

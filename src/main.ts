@@ -108,7 +108,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -218,6 +218,9 @@ if (params.get('chao') === 'base') for (const th of THEMES) if (th.groundBefore)
 if (params.get('arquitetura') === 'base') for (const th of THEMES) if (th.archBefore) Object.assign(th, th.archBefore);
 // `?maravilha=base` (ou `#maravilha=base`): a maravilha de paisagem (`wonder.span`, o viaduto dos Alpes pelo vale) volta ao kit numa
 // peça só, no canteiro, para capturas antes e depois com o mesmo build.
+// `?aves=base` (ou `#aves=base`): as aves do céu de antes do estudo das aves (os pássaros escuros de sempre e o bando em V só nos
+// três temas que o tinham), para capturas antes e depois com o mesmo build.
+if (params.get('aves') === 'base') for (const th of THEMES) for (const k of th.birdsAdded ?? []) th[k] = undefined;
 if (params.get('maravilha') === 'base') for (const th of THEMES) if (th.wonder?.span) th.wonder = { ...th.wonder, span: undefined };
 {
   const luz = params.get('luz');
@@ -3675,11 +3678,12 @@ function start(data: unknown) {
 };
 // (`__morador(-1)`: o primeiro morador que está conversando.)
 // Centraliza a câmera embaixo do i-ésimo bando de pássaros do céu (eles voam a ~1,5 a 2,3 acima do chão).
-(window as unknown as { __bando: (i?: number, zoom?: number) => { x: number; y: number; z: number } | null }).__bando = (i = 0, zoom) => {
+// Com `alto`, mira a altura do bando (as aves do lugar, de perto); sem ele, o chão embaixo dele.
+(window as unknown as { __bando: (i?: number, zoom?: number, alto?: boolean) => { x: number; y: number; z: number } | null }).__bando = (i = 0, zoom, alto) => {
   const f = world.life.flockPos(i);
   if (!f) return null;
-  world.rig.goal.set(f.x, 0, f.z);
-  world.rig.target.set(f.x, 0, f.z);
+  world.rig.goal.set(f.x, alto ? f.y : 0, f.z);
+  world.rig.target.set(f.x, alto ? f.y : 0, f.z);
   if (zoom) world.rig.dist = world.rig.goalDist = zoom;
   return f;
 };

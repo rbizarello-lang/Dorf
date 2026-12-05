@@ -3608,7 +3608,8 @@ export class Lib {
     // Trenó do Natal (ovo 'treno'): só existe nos temas que o pedem.
     if (theme.eggs?.some((e) => e.effect.some((x) => x.kind === 'evento' && x.event === 'treno'))) set('egg:sled', inv.skySledGeometry(PRIMS, theme.vehicleColors));
     set('coin', coinGeometry());
-    set('bird', theme.skyBirds?.kit === 'arara' ? macawGeometry(TOOLS, theme.skyBirds.colors) : birdGeometry());
+    const sky = theme.skyBirds;
+    set('bird', !sky ? birdGeometry() : sky.kit === 'arara' ? macawGeometry(TOOLS, sky.colors) : aves.skyBirdGeometry(PRIMS, sky.kit, sky.colors));
     set('bird:gold', birdGeometry('#f4c63a', 0.5));
     if (theme.balloons) set('balloon', cap.hotAirBalloonGeometry(PRIMS));
     if (theme.migration) set('migrant', aves.migrantGeometry(PRIMS, theme.migration.kit, theme.migration.colors));

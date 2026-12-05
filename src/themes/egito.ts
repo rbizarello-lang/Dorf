@@ -176,6 +176,10 @@ export const egito: Theme = {
   },
   animals: { kind: 'donkey', colors: ['#8a7a68', '#7a6a5a', '#9a8a76'] },
   // Gado de chifres de lira nos pastos de várzea, ibis e crocodilo na margem do Nilo (só de dia, o crocodilo toma sol).
+  // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
+  migration: { kit: 'ibis', colors: ['#f1ede4', '#1d1a18', '#2a2522'], n: [7, 11] },
+  skyBirds: { kit: 'abutre', colors: ['#eee6d6', '#1e1b18', '#e8b83a'] },
+  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     { kind: 'ox', weight: 1, colors: ['#f0e8d8', '#7a4a2a', '#2f2a28', '#c8a070'], where: 'prado', chance: 0.25 },
     { kind: 'ibis', weight: 0.65, colors: ['#f4f0e6', '#ece6d8'], time: 'dia', where: 'margem', chance: 0.4 },
