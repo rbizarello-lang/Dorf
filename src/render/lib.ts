@@ -3490,6 +3490,8 @@ export class Lib {
     if (theme.bridge) set('bridge', bridgeGeometry(theme.bridge.style, theme.bridge.colors));
     // Campo em faixas: a tulipa (Holanda) usa o kit de sempre; a lavanda (Provença) vira a touceira comprida da fileira.
     const band = bandCrop(theme);
+    // Com estação de repouso no tema (`SeasonLook.fieldRest`), as flores das faixas usam o material que afunda nessa estação.
+    this.restCrop = band && Object.values(theme.seasonLook ?? {}).some((l) => l?.fieldRest) ? `crop:${band.style}` : null;
     if (band?.style === 'tulip') set('crop:tulip-shoot', kit(tulipParts(true)));
     if (band?.style === 'lavender') {
       set('crop:lavender', prov.lavenderRowGeometry(PRIMS));
@@ -3710,6 +3712,7 @@ export class Lib {
     if (key.startsWith('tree:')) return EVERGREEN.has(key.slice(5)) ? this.mats.evergreen : this.mats.foliage;
     if (key === 'bush') return this.mats.foliage;
     if (key === 'crop:icefield' || key === 'icecamp') return this.mats.ice;
+    if (this.restCrop && key.startsWith(this.restCrop)) return this.mats.cropRest;
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;
     // O mosteiro escavado da Capadócia (`relief.monastery`) toma o lugar das chaminés: a mesma rocha.
@@ -3721,8 +3724,11 @@ export class Lib {
   /** Material da metade fina das plantas (chaves com "~"): o mesmo, afundando com `U.fine`. */
   fineMaterial(key: string): THREE.Material {
     const m = this.material(key);
-    return m === this.mats.crop ? this.mats.cropFine : m;
+    return m === this.mats.crop ? this.mats.cropFine : m === this.mats.cropRest ? this.mats.cropRestFine : m;
   }
+
+  /** Prefixo das chaves das flores do campo em faixas que repousam numa estação (`crop:tulip`, também o broto), ou null. */
+  private restCrop: string | null = null;
 
   private domeKeys = new Set<string>();
   /** Kits esculpidos do tema (marcos, Centro e maravilha da cidade de canal): normais suaves, material `reliefSoft`. */
