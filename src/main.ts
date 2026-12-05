@@ -30,7 +30,8 @@ import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, setSeamOff, WEATHER_SECONDS, World, type Luz, type LuzSpec } from './render/world';
-import { setForestBase, setRowBase, setYardBase } from './render/tileBuilder';
+import { setForestBase, setRowBase, setStreetBase, setYardBase } from './render/tileBuilder';
+import { setMarkLightsBase } from './render/kits/luzes';
 import { setLanternBase, setTreeBase } from './render/lib';
 import { migrateBests } from './themes/legacy';
 import { THEMES, themeById, type Theme } from './themes/themes';
@@ -107,7 +108,7 @@ const params = new URLSearchParams(location.search);
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -223,6 +224,10 @@ if (params.get('maravilha') === 'base') for (const th of THEMES) if (th.wonder?.
   if (luz && Object.hasOwn(LUZ, luz)) world.luzPreset = luz as Luz;
   // As lanternas de barcos, cais e carroças vieram com o estudo da luz: as chaves de antes dele as tiram.
   setLanternBase(luz === 'base' || luz === 'diorama');
+  // As luzes de cada lugar (onda 2 do estudo): `?luzes=base` tira só elas, com a luz do estudo; as chaves de antes do estudo também.
+  setStreetBase(luz === 'base' || luz === 'diorama' || params.get('luzes') === 'base');
+  setMarkLightsBase(luz === 'base' || luz === 'diorama' || params.get('luzes') === 'base');
+  world.luzesBase = params.get('luzes') === 'base';
 }
 // Paisagem viva (`core/living.ts`, `render/livingBuild.ts`): casas que sobem, mata que adensa, cultivo com celeiro, conforme os encaixes
 // (e, na Terra, as manchas). Só aparência. `?viva=0|1` (ou `#viva=0|1`) força; sem isso vale a preferência gravada em Aa (`retalhos.viva`,

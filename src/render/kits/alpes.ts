@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Prims } from './inverno';
 import { onFace, poly, prism } from './cidade';
 import { block, curve, lathe, loft, sculpt, tube, type SPart } from './escultura';
+import { MARK_LIGHTS } from './luzes';
 
 // Os Alpes (docs/propostas/arquitetura/ALPES.md): o que o tema ganhou ao deixar de ser só Chamonix. Kits esculpidos, em escala
 // de marco (`Theme.landmarkScale`), com versão leve de longe. Medidas na escala das casas: a torre passa de duas vezes a
@@ -171,6 +172,8 @@ export function alpeCenterParts(P: Prims, era: number, c: AlpeColors): { parts: 
       push(prism(0.112, 0.024, 0.12, 0.052), c.slab, { grad: [0.74, 0.92, 0.052, 0.076] });
       for (const sg of [-1, 1]) push(P.box(0.013, 0.006, 0.011, sg * 0.028, 0.064, 0.01 * sg), '#77776f');
       push(P.box(0.02, 0.032, 0.004, 0, 0.012, 0.045), c.door);
+      // A janelinha ao lado da porta, acesa à noite (estudo da luz, onda 2).
+      if (MARK_LIGHTS) push(P.box(0.011, 0.011, 0.002, 0.024, 0.027, 0.0445), c.win, lit);
       for (const p of hut) add(facing(p.geo, x, z), p.color, p);
     }
     trough(0.01, 0);

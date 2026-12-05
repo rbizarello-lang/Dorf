@@ -149,6 +149,7 @@ export const provenca: Theme = {
     fisher: 0.35,
     woodcutter: 0.25,
     campfire: 0.45,
+    bonfire: 0.35,
     bunting: ['#c8362a', '#f2ead8', '#e8c84a'],
     garden: 0.3,
     meadow: 0.45,
@@ -180,6 +181,8 @@ export const provenca: Theme = {
   relief: { amp: 0.55, style: 'serra', levels: 1, rock: '#ddd3bd', slopeTrees: ['cypress', 'aleppo'], range: { height: 2.8, density: 0.5, spread: 1.5, treeline: 1.25, pasture: 0, snowline: 99, forest: '#56683f', stone: '#e6d7b3' } },
   // Flamingos da Camargue indo e vindo do delta do Ródano, rosa com as rêmiges pretas.
   migration: { kit: 'flamingo', colors: ['#f4b8bc', '#1c1a18', '#e0606e'], n: [7, 11] },
+  // Luz de rua (estudo da luz, onda 2): a lanterna de ferro batido em pilar de calcário.
+  streetLight: { kit: 'ferragem', color: '#d6c9ae' },
   synergy: { lumber: 'Oficina do tanoeiro', mill: 'Moinho de óleo', pasture: 'Aprisco de pedra', apiary: 'Colmeias da lavanda' },
   blessingNames: { cartographers: 'Felibres', builders: 'Mestres pedreiros', pilgrims: 'Romeiros de Saintes-Maries' },
   folk: { skin: '#dcb896', hat: 'straw', hatColor: '#d8c088' },
