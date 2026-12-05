@@ -981,25 +981,36 @@ export function makeGroundMaterial(land = false) {
   const fertile = nearRiver.mul(U.flood).mul(sp.x.add(sp.z).mul(1.4).min(1)).mul(top).mul(0.92);
   // --- Arrozal alagado no campo grande (U.paddyField, Theme.paddyFields): na peça marcada pelo alfa da cor (`PADDY_A`), o chão da
   // lavoura vira água rasa com taipas finas numa grade do mundo, então os talhões se emendam de peça em peça, sem corredor de prado.
-  const padA = vertexColor().a;
-  // Só nas células da lavoura (`lavouraCells`): o miolo delas leva peso de plantação 0,6 e nada dos outros (`spIn` no `tileBuilder`),
-  // a beira 0,25 e o resto do setor, 1. Pelos pesos do vértice (`sp0`), que o campo contínuo não troca: a água acaba no contorno
-  // arredondado do campo, e não na reta do hexágono.
-  const padCell = smoothstep(0.3, 0.55, sp0.z).mul(float(1).sub(smoothstep(0.75, 0.9, sp0.x.add(sp0.y).add(sp0.z).add(sp0.w))));
-  const padK = U.paddyField.mul(step(PADDY_A - 0.03, padA)).mul(step(padA, PADDY_A + 0.03)).mul(padCell).mul(smoothstep(0.68, 0.86, normalWorld.y));
-  // A grade gira `PADDY_TURN` e ondula pelo ruído (a taipa segue o terreno, não a régua); cada faixa tem o seu comprimento de talhão.
-  const pw = p.add(vec2(texture(noiseTex, p.mul(0.37)).a, texture(noiseTex, p.mul(0.37).add(vec2(0.41, 0.17))).a).sub(0.5).mul(0.09));
-  const pu = pw.dot(vec2(Math.cos(PADDY_TURN), Math.sin(PADDY_TURN))).div(U.paddyPitch);
-  const pRow = floor(pu);
-  const pLen = hash(pRow.mul(1.7).add(3.1)).mul(0.9).add(0.9);
-  const pv = pw.dot(vec2(-Math.sin(PADDY_TURN), Math.cos(PADDY_TURN))).div(U.paddyPitch.mul(pLen)).add(hash(pRow.add(11.3)));
-  const pCol = floor(pv);
-  const padD = min(min(fract(pu), float(1).sub(fract(pu))), min(fract(pv), float(1).sub(fract(pv))).mul(pLen)).mul(U.paddyPitch);
-  const padAA = fwidth(padD).mul(0.8).max(0.0008);
-  const padBund = float(1).sub(smoothstep(float(PADDY_BUND).sub(padAA), float(PADDY_BUND).add(padAA), padD));
-  // Água sem taipa (rugosidade baixa e normal lisa: o céu aparece nela); cada talhão com o seu tom, um mais claro, outro de lama.
+  // Tudo dentro de um ramo uniforme: nos outros temas (`U.paddyField` = 0) o chão não paga as leituras do ruído nem a grade.
+  // `pad` = (força da água e da taipa, taipa, tom do talhão).
+  const pad = Fn(() => {
+    const r = vec3(0).toVar();
+    If(U.paddyField.greaterThan(0), () => {
+      const padA = vertexColor().a;
+      // Só nas células da lavoura (`lavouraCells`): o miolo delas leva peso de plantação 0,6 e nada dos outros (`spIn` no `tileBuilder`),
+      // a beira 0,25 e o resto do setor, 1. Pelos pesos do vértice (`sp0`), que o campo contínuo não troca: a água acaba no contorno
+      // arredondado do campo, e não na reta do hexágono.
+      const padCell = smoothstep(0.3, 0.55, sp0.z).mul(float(1).sub(smoothstep(0.75, 0.9, sp0.x.add(sp0.y).add(sp0.z).add(sp0.w))));
+      const padK = U.paddyField.mul(step(PADDY_A - 0.03, padA)).mul(step(padA, PADDY_A + 0.03)).mul(padCell).mul(smoothstep(0.68, 0.86, normalWorld.y));
+      // A grade gira `PADDY_TURN` e ondula pelo ruído (a taipa segue o terreno, não a régua); cada faixa tem o seu comprimento de talhão.
+      const pw = p.add(vec2(texture(noiseTex, p.mul(0.37)).a, texture(noiseTex, p.mul(0.37).add(vec2(0.41, 0.17))).a).sub(0.5).mul(0.09));
+      const pu = pw.dot(vec2(Math.cos(PADDY_TURN), Math.sin(PADDY_TURN))).div(U.paddyPitch);
+      const pRow = floor(pu);
+      const pLen = hash(pRow.mul(1.7).add(3.1)).mul(0.9).add(0.9);
+      const pv = pw.dot(vec2(-Math.sin(PADDY_TURN), Math.cos(PADDY_TURN))).div(U.paddyPitch.mul(pLen)).add(hash(pRow.add(11.3)));
+      const pCol = floor(pv);
+      const padD = min(min(fract(pu), float(1).sub(fract(pu))), min(fract(pv), float(1).sub(fract(pv))).mul(pLen)).mul(U.paddyPitch);
+      const padAA = fwidth(padD).mul(0.8).max(0.0008);
+      const padBund = float(1).sub(smoothstep(float(PADDY_BUND).sub(padAA), float(PADDY_BUND).add(padAA), padD));
+      // Cada talhão com o seu tom, um mais claro, outro de lama.
+      const padTone = hash(pRow.mul(31.7).add(pCol.mul(7.3)));
+      r.assign(vec3(padK, padBund, padTone));
+    });
+    return r;
+  })();
+  const padK = pad.x, padBund = pad.y, padTone = pad.z;
+  // Água sem taipa: rugosidade baixa e normal lisa, o céu aparece nela.
   const padWet = padK.mul(float(1).sub(padBund));
-  const padTone = hash(pRow.mul(31.7).add(pCol.mul(7.3)));
   const base = Fn(() => {
     const rgb = mix(base0, U.floodColor, fertile).toVar();
     If(U.tulipField.greaterThan(0), () => {

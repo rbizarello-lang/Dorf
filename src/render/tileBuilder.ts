@@ -3145,7 +3145,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const at = racksLeft > 0 ? spot(0.1) : null;
           if (at) {
             racksLeft--;
-            const ux = Math.cos(dir), uz = Math.sin(dir);
             D('hazakake', at[0], yAt(at[0], at[1]), at[1], yawTo(ux, uz), 1, WHITE);
             for (const t of [-0.1, 0, 0.1]) reserved.push([at[0] + ux * t, at[1] + uz * t, 0.05]);
             if (pLife.planter && lr() < pLife.planter + 0.3) {

@@ -767,7 +767,7 @@ export interface Theme {
      * Vida no arrozal em curvas de nível (só aparência, gerador à parte): `planter` é a chance de uma parcela alagada ganhar alguém
      * plantando, curvado na lâmina (`folk:plant`); `heron` põe uma garça parada na água (`wade:heron`, que vira a cabeça devagar);
      * `racks` ([madeira, palha]) faz das culturas `dry` uma colheita: um patamar já cortado, em restolho, com o varal de secagem
-     * (`hazakake`) e quem colhe ao lado. `?arrozal=base` desliga tudo isto (e o resto do polimento do arrozal).
+     * (`hazakake`) e quem colhe ao lado. `?arrozal=base` desliga tudo isto (e o resto do polimento do arrozal); `?arrozal=patamar` o mantém. No campo grande alagado, a vida vem de `paddyFields.life`.
      */
     paddy?: PaddyLife;
   };
