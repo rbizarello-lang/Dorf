@@ -286,12 +286,12 @@ export class Sprites {
  * Parâmetros de cada tipo de clima (o tema escolhe o tipo, as cores e a densidade). `fall` é a queda e `drift` o quanto do
  * caminho do vento a partícula acompanha, em unidades do mundo por segundo. Ritmo calmo de propósito (pedido do Roger em
  * 05/12/2026, "movimentos devem ser mais lentos"): a casa tem ~0,3 de altura, então a neve a 0,3 por segundo descia uma casa
- * inteira por segundo. A neve, as pétalas e as folhas caem a ~60% do que caíam, a chuva a ~75%, e a poeira corre a metade.
+ * inteira por segundo. A neve, as pétalas e as folhas caem e derivam a ~60% do que faziam (a mesma inclinação de antes), a chuva a ~75%, e a poeira corre a metade.
  */
 const KINDS: Record<Exclude<WeatherKind, 'none'>, { size: number; fall: [number, number]; drift: number; sway: number; spin: number; flutter: number; aspect: number; glow: number; count: number; alpha?: number }> = {
-  snow: { size: 0.035, fall: [0.12, 0.22], drift: 0.12, sway: 0.12, spin: 0, flutter: 0, aspect: 1, glow: 0.15, count: 900 },
-  petals: { size: 0.07, fall: [0.1, 0.19], drift: 0.24, sway: 0.25, spin: 1.5, flutter: 0.85, aspect: 0.62, glow: 0.05, count: 520 },
-  leaves: { size: 0.075, fall: [0.14, 0.25], drift: 0.2, sway: 0.3, spin: 1.9, flutter: 0.8, aspect: 0.42, glow: 0, count: 380 },
+  snow: { size: 0.035, fall: [0.12, 0.22], drift: 0.09, sway: 0.12, spin: 0, flutter: 0, aspect: 1, glow: 0.15, count: 900 },
+  petals: { size: 0.07, fall: [0.1, 0.19], drift: 0.21, sway: 0.25, spin: 1.5, flutter: 0.85, aspect: 0.62, glow: 0.05, count: 520 },
+  leaves: { size: 0.075, fall: [0.14, 0.25], drift: 0.18, sway: 0.3, spin: 1.9, flutter: 0.8, aspect: 0.42, glow: 0, count: 380 },
   dust: { size: 0.022, fall: [0.02, 0.06], drift: 0.45, sway: 0.08, spin: 0, flutter: 0, aspect: 1, glow: 0.05, count: 700 },
   pollen: { size: 0.022, fall: [0.015, 0.05], drift: 0.25, sway: 0.18, spin: 0, flutter: 0, aspect: 1, glow: 0.45, count: 420 },
   // Chuva: riscos finos e translúcidos, muitos, caindo inclinados pelo vento (antes eram 1000 fusos brancos e largos, opacos a
