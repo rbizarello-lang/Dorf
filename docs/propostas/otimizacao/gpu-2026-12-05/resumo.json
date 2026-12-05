@@ -1,0 +1,14 @@
+{
+  "count": 72,
+  "passes": {
+    "Pós-processamento": 2.0082920873846115,
+    "Cena principal": 2.700969479323023,
+    "Nuvens": 0.3419703819081356,
+    "Sombras": 0.04238026147378834
+  },
+  "worstGPU": "Oriente, dia, Relevo, Ultra",
+  "worstCPU": "Egito, noite, Relevo, Ultra",
+  "worstLand": "Provença, dia, Clássico, Ultra",
+  "worstFrame": "Oriente, dia, Relevo, Ultra",
+  "interruptions": 71
+}

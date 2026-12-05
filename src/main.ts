@@ -2678,12 +2678,19 @@ interface BenchRow {
   res: string;
   ratio: number;
   fps: number;
+  /** FPS pela média dos intervalos e pelo 1% de quadros mais lentos (não o percentil isolado). */
+  meanFps: number;
+  low1Fps: number;
+  frameSamples: number[];
   p95Ms: number;
   /** Tempo de JS por quadro (lógica do jogo e envio dos comandos à GPU), em ms. */
   cpuMs: number;
   /** Tempo de GPU por quadro (timestamp query): mediana e p95, ou null quando o navegador não oferece. */
   gpuMs: number | null;
   gpuP95Ms: number | null;
+  gpuMeanMs: number | null;
+  gpuSamples: number[];
+  gpuPasses: { label: string; ms: number[] }[];
   calls: number;
   triangles: number;
   /** Quanto sobra do orçamento de 16,7 ms (60 qps). */
@@ -2727,8 +2734,8 @@ async function runBench() {
       `Auto começaria em: ${qualityLabel[autoStart]}`,
     ];
   };
-  const head = ['Modo', 'Nível', 'Resolução interna', 'FPS (mediana)', 'p95 (ms)', 'Pior quadro (ms)', 'CPU (ms)', 'GPU (ms)', 'GPU p95 (ms)', 'Draw calls', 'Triângulos (mil)', 'Fantasma (ms)', 'Jogada (ms)', 'Pico da queda (ms)', 'Folga'];
-  const cells = (r: BenchRow) => [r.mode, r.quality, `${r.res} (x${round1(r.ratio)})`, String(r.fps), String(r.p95Ms), String(r.worstMs), String(r.cpuMs), r.gpuMs === null ? 'n/d' : String(r.gpuMs), r.gpuP95Ms === null ? 'n/d' : String(r.gpuP95Ms), String(r.calls), String(Math.round(r.triangles / 1000)), String(r.ghostMs), String(r.placeMs), String(r.landMs), r.slack];
+  const head = ['Modo', 'Nível', 'Resolução interna', 'FPS (mediana)', 'FPS (média)', '1% low', 'p95 (ms)', 'Pior quadro (ms)', 'CPU (ms)', 'GPU (ms)', 'GPU média (ms)', 'GPU p95 (ms)', 'Draw calls', 'Triângulos (mil)', 'Fantasma (ms)', 'Jogada (ms)', 'Pico da queda (ms)', 'Folga'];
+  const cells = (r: BenchRow) => [r.mode, r.quality, `${r.res} (x${round1(r.ratio)})`, String(r.fps), String(r.meanFps), String(r.low1Fps), String(r.p95Ms), String(r.worstMs), String(r.cpuMs), r.gpuMs === null ? 'n/d' : String(r.gpuMs), r.gpuMeanMs === null ? 'n/d' : String(r.gpuMeanMs), r.gpuP95Ms === null ? 'n/d' : String(r.gpuP95Ms), String(r.calls), String(Math.round(r.triangles / 1000)), String(r.ghostMs), String(r.placeMs), String(r.landMs), r.slack];
   const render = (status: string) => {
     out.info = info();
     const body = rows.map(cells);
@@ -2749,7 +2756,9 @@ async function runBench() {
   const rig = world.rig;
   const yaw0 = rig.goalYaw;
   let bestFps = 0;
-  const plan = benchPlan(params.get('bench'));
+  // Uma etapa por página facilita medir em lote sem misturar custo de troca de nível com o de desenho.
+  const onlyLevel = params.get('benchlevel');
+  const plan = benchPlan(params.get('bench')).filter(({ level }) => !BENCH_LEVELS.includes(onlyLevel as Quality) || level === onlyLevel);
   for (const { mode: modeId, level } of plan) {
     applyQuality(level);
     const label = `${modeById(modeId).name} · ${qualityLabel[level]}`;
@@ -2784,7 +2793,14 @@ async function runBench() {
     samples.sort((a, b) => a - b);
     const mid = samples[Math.floor(samples.length / 2)] ?? 0;
     const p95 = pct(samples, 0.95);
-    const gpuT = world.gpuTake().frames.sort((a, b) => a - b);
+    const gpuSample = world.gpuTake();
+    const gpuT = gpuSample.frames.sort((a, b) => a - b);
+    const average = (a: number[]) => a.length ? a.reduce((s, n) => s + n, 0) / a.length : 0;
+    const meanMs = average(samples);
+    const low1Ms = average(samples.slice(-Math.max(1, Math.ceil(samples.length * 0.01))));
+    const meanFps = meanMs > 0 ? round1(1000 / meanMs) : 0;
+    const low1Fps = low1Ms > 0 ? round1(1000 / low1Ms) : 0;
+    const gpuMeanMs = gpuT.length >= 5 ? round1(average(gpuT)) : null;
     const cpuMs = benchCpu.n > cpu0.n ? (benchCpu.ms - cpu0.ms) / (benchCpu.n - cpu0.n) : 0;
     const d = world.drawInfo();
     const s = world.stats();
@@ -2831,7 +2847,7 @@ async function runBench() {
     // Folga: sem o medidor de GPU, só dá para dizer que o quadro cabe quando o FPS encosta no refresh.
     const busy = Math.max(cpuMs, gpuP95Ms ?? 0);
     const slack = gpuP95Ms === null ? (fps < 55 ? 'pesado' : 'cabe (sem medidor de GPU)') : busy <= 10 ? 'folga' : busy <= 1000 / 60 ? 'no limite' : 'pesado';
-    rows.push({ mode: modeById(modeId).name, quality: qualityLabel[level], res: `${d.w}x${d.h}`, ratio: d.ratio, fps, p95Ms: round1(p95), cpuMs: round1(cpuMs), gpuMs, gpuP95Ms, calls: s.calls, triangles: s.triangles, slack, worstMs, ghostMs: round1(picks.length ? ghostTotal / picks.length : 0), placeMs: round1(placeMs), landMs: round1(landMs) });
+    rows.push({ mode: modeById(modeId).name, quality: qualityLabel[level], res: `${d.w}x${d.h}`, ratio: d.ratio, fps, meanFps, low1Fps, frameSamples: samples, p95Ms: round1(p95), cpuMs: round1(cpuMs), gpuMs, gpuMeanMs, gpuP95Ms, gpuSamples: gpuT, gpuPasses: gpuSample.passes, calls: s.calls, triangles: s.triangles, slack, worstMs, ghostMs: round1(picks.length ? ghostTotal / picks.length : 0), placeMs: round1(placeMs), landMs: round1(landMs) });
   }
   rig.goalYaw = yaw0;
   // Sem pelo menos ~24 qps em algum nível não há como adivinhar a taxa do monitor (placa lenta demais, ou software).
@@ -3208,6 +3224,7 @@ function start(data: unknown) {
     new Promise((resolve) => {
       const n = Math.min(30, Math.max(1, Number(seconds) || 5));
       measuring++;
+      const cpu0 = { ...benchCpu };
       const samples: number[] = [];
       let prev = performance.now();
       const stop = prev + n * 1000;
@@ -3216,6 +3233,10 @@ function start(data: unknown) {
         prev = now;
         if (now < stop) requestAnimationFrame(sample);
         else {
+          const stable = samples.slice(1).sort((a, b) => a - b);
+          const mean = (a: number[]) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
+          const meanMs = mean(stable);
+          const low1Ms = mean(stable.slice(-Math.max(1, Math.ceil(stable.length * 0.01))));
           samples.sort((a, b) => a - b);
           const mid = samples[Math.floor(samples.length / 2)] ?? 0;
           const p95 = samples[Math.min(samples.length - 1, Math.floor(samples.length * 0.95))] ?? 0;
@@ -3225,6 +3246,10 @@ function start(data: unknown) {
             p95Ms: Math.round(p95 * 10) / 10,
             frames: samples.length,
             ...(window as unknown as { __stats?: object }).__stats,
+            meanFps: meanMs > 0 ? round1(1000 / meanMs) : 0,
+            low1Fps: low1Ms > 0 ? round1(1000 / low1Ms) : 0,
+            cpuMeanMs: benchCpu.n > cpu0.n ? (benchCpu.ms - cpu0.ms) / (benchCpu.n - cpu0.n) : 0,
+            frameSamples: stable,
           };
           measuring--;
           perfNote = `medição ${result.fps} FPS (mediana) · p95 ${result.p95Ms} ms`;

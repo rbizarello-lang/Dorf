@@ -1,0 +1,12 @@
+{
+  "count": 56,
+  "passes": {
+    "Pós-processamento": 1.9718545246324857,
+    "Cena principal": 2.406263954656437,
+    "Nuvens": 0.353805054542777,
+    "Sombras": 0.02964565740521829
+  },
+  "worstGPU": "Egito, dia, Clássico, Ultra",
+  "worstCPU": "Brasil, noite, Clássico, Ultra",
+  "worstLand": "Brasil, dia, Relevo, Alta"
+}
