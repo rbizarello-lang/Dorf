@@ -47,6 +47,11 @@ interface SeasonLook {
   leaf?: { color: string; amount: number; share?: number };
   /** Prado, capim e plantas rasteiras: a cor para onde puxam e quanto (0 a 1). */
   ground?: { color: string; amount: number };
+  /**
+   * O campo em faixas (`Theme.tulipFields`) repousa nesta estação: os canteiros ficam cobertos (a cor é a da cobertura, a palha
+   * dos campos de bulbos no inverno), sem flor, e a neve fica nos corredores. Só aparência.
+   */
+  fieldRest?: string;
 }
 
 /** Corpo da casa (as proporções mudam o caráter da vila). */

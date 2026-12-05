@@ -134,7 +134,8 @@ export const holanda: Theme = {
   orchard: { geo: 'apple', colors: ['#6f9e48', '#7aa84e', '#679244'], chance: 0.3, pitch: 0.19, scale: 0.6 },
   // O inverno da Pequena Era do Gelo: a neve fica, e as copas de folha caduca viram galharia parda (sem verde sob a neve).
   seasonLook: {
-    3: { leaf: { color: '#6e5c4a', amount: 0.72, share: 0.85 }, ground: { color: '#a8a27a', amount: 0.3 } },
+    // Os bulbos dormem sob a palha que os cultivadores espalham contra a geada: faixas douradas, a neve nos corredores.
+    3: { leaf: { color: '#6e5c4a', amount: 0.72, share: 0.85 }, ground: { color: '#a8a27a', amount: 0.3 }, fieldRest: '#bba272' },
   },
   rock: '#8a847a',
   berry: '#c0283a',
