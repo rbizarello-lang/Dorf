@@ -204,6 +204,7 @@ export const oriental: Theme = {
     fisher: 0.5,
     woodcutter: 0.35,
     campfire: 0.4,
+    bonfire: 0.3,
     bunting: ['#b8322a', '#2f4f7a', '#e8c85a'],
     garden: 0.35,
     meadow: 0.45,
@@ -284,6 +285,8 @@ export const oriental: Theme = {
   atmos: { haze: 1.1, hazeColor: '#e2ece6', wind: 0.6, filter: [1, 1, 1] },
   season: 0,
   roadLamps: true,
+  // Luz de rua (estudo da luz, onda 2): o tsuji-andon de Edo, a lanterna de papel da esquina.
+  streetLight: { kit: 'andon', color: '#4a3528' },
   synergy: { lumber: 'Oficina de bambu', mill: 'Armazém kura', pasture: 'Curral de búfalos', apiary: 'Colmeias' },
   blessingNames: { surveyors: 'Agrimensores imperiais', cartographers: 'Cartógrafos da corte', pilgrims: 'Monges itinerantes' },
   folk: { skin: '#e3b890', hat: 'straw', hatColor: '#b8975a' },

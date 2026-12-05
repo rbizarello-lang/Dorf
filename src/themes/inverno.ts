@@ -164,6 +164,7 @@ export const inverno: Theme = {
     fisher: 0.5,
     woodcutter: 0.45,
     campfire: 0.6,
+    bonfire: 0.7,
     bunting: ['#a8322a', '#2f4f6f', '#e8e0d0'],
     garden: 0.3,
     meadow: 0.25,
@@ -195,6 +196,8 @@ export const inverno: Theme = {
   season: 3,
   fieldSnow: 0.12,
   relief: { amp: 0.9, style: 'serra', levels: 2, snow: true, rock: '#56616f', range: { height: 5.2, density: 0.6, spread: 0.85, treeline: 0.45, pasture: 0.45, snowline: 1.1, forest: '#3c4f4a', meadow: '#dfe7ee', stone: '#5f6a78' } },
+  // Luz de rua (estudo da luz, onda 2): o cesto de ferro com fogo sobre a estaca alcatroada.
+  streetLight: { kit: 'tocha', color: '#3a2e26' },
   synergy: { lumber: 'Lenhadores e serraria', mill: 'Estabur de peixe', pasture: 'Curral de renas', apiary: 'Colmeias de hidromel' },
   blessingNames: { cartographers: 'Navegadores', builders: 'Construtores de salões', pilgrims: 'Escaldos' },
   folk: { skin: '#e8c4a8', hat: 'hood', hatColor: '#a83a2e' },

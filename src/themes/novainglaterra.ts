@@ -148,6 +148,7 @@ export const novainglaterra: Theme = {
     fisher: 0.45,
     woodcutter: 0.45,
     campfire: 0.5,
+    bonfire: 0.4,
     bunting: ['#a83a2f', '#f0ead8', '#2f5f4a'],
     garden: 0.35,
     meadow: 0.5,
@@ -174,6 +175,8 @@ export const novainglaterra: Theme = {
   relief: { amp: 0.5, style: 'serra', tall: 0.9, rock: '#8c8a82', slopeTrees: ['whitepine', 'sugarmaple'], peaks: 0.2, knoll: { tall: 1.35, trees: 4 }, range: { height: 3, density: 0.75, spread: 1.6, form: 'domo', treeline: 99, pasture: 0, snowline: 99, forest: '#b5532e', forest2: '#d39a3a', stone: '#8c8a82' } },
   // Gansos-do-canadá em V descendo para o sul: a cena do outono na Nova Inglaterra.
   migration: { kit: 'ganso', colors: ['#8a7a66', '#1e1c1a', '#f2efe8'], n: [9, 13], every: 45 },
+  // Luz de rua (estudo da luz, onda 2): o poste branco de lampião de óleo.
+  streetLight: { kit: 'poste', color: '#f0ece2' },
   synergy: { lumber: 'Serraria do riacho', mill: 'Moinho de cidra', pasture: 'Pasto murado', apiary: 'Colmeias do pomar' },
   blessingNames: { cartographers: 'Agrimensores', builders: 'Mestres carpinteiros', pilgrims: 'Viajantes da diligência' },
   folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558' },

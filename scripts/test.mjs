@@ -37,6 +37,7 @@ const ALL = [
   ['tile-relief'],
   ['wonder-span', '40'],
   ['details'],
+  ['luzes'],
   ['eggs'],
   ['video'],
   ['legibility'],
