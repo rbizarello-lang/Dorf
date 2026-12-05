@@ -145,6 +145,20 @@ export function icefieldGeometry(P: Prims): THREE.BufferGeometry {
 }
 
 /**
+ * Buraco de pesca aberto no gelo (Theme.iceFields): água escura de contorno irregular, a borda de gelo moído em volta e, de um
+ * lado, o monte de lascas que a broca tirou. Poucos por talhão, perto das tendas: o lago não fica carimbado.
+ */
+export function iceHoleGeometry(P: Prims): THREE.BufferGeometry {
+  return P.kit([
+    { geo: P.jitter(P.cyl(0.026, 0.03, 0.0014, 11), 0.004, 71).scale(1, 1, 0.86), color: '#e4f0f6' },
+    { geo: P.jitter(P.cyl(0.0165, 0.0165, 0.0016, 9, 0, 0.0004, 0), 0.0025, 73).scale(1, 1, 0.9), color: '#123247' },
+    { geo: P.jitter(P.ico(0.012, 0), 0.002, 75).scale(1.5, 0.42, 1.1).translate(0.032, 0.0012, 0.008), color: '#f2f8fb' },
+    { geo: P.jitter(P.ico(0.0075, 0), 0.0015, 77).scale(1.3, 0.5, 1).translate(0.026, 0.001, -0.016), color: '#d6e8f2' },
+    { geo: P.box(0.009, 0.004, 0.007, -0.03, 0, 0.012).rotateY(0.5), color: '#bcd6e6' },
+  ]);
+}
+
+/**
  * Pesqueiro no gelo (um por parcela): tenda de lona sobre o buraco, varal de peixe seco e um banquinho. A cor da
  * instância tinge a lona (ocre, vermelho, azul-ardósia). Origem no chão da parcela, frente da tenda para +z.
  */
@@ -155,7 +169,8 @@ export function iceCampGeometry(P: Prims): THREE.BufferGeometry {
     // Tenda: pirâmide baixa de lona, com a porta escura na frente e o pé de neve no chão.
     { geo: P.pyramid(0.082, 0.068, 0.082, 0.0), color: '#fff', tint: 1, grad: [0.8, 1.12, 0, 0.068] },
     { geo: P.box(0.016, 0.03, 0.004, 0, 0, 0.037), color: '#2a2018' },
-    { geo: P.box(0.09, 0.006, 0.09, 0, 0, 0), color: '#f4fbff' },
+    // Pé de neve batida em volta da tenda: um monte baixo de contorno solto (era uma laje quadrada).
+    { geo: P.jitter(P.cyl(0.056, 0.066, 0.005, 11), 0.007, 79), color: '#f4fbff' },
     { geo: P.box(0.006, 0.014, 0.006, 0.0, 0.066, 0), color: '#4a3a30' },
     // Varal: dois postes e uma travessa, com seis bacalhaus pendurados.
     { geo: P.box(0.004, 0.056, 0.004, 0.07, 0, -0.045), color: '#5a4636' },

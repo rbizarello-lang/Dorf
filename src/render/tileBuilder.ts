@@ -153,7 +153,7 @@ const EGG_HULL = 0.068;
 const EGG_STEP = 0.045;
 const EGG_PLANT = /^(crop:|grass|flower|bush|reed)/;
 /** Monumento (`size` no efeito 'kit'): o que é construção e ele não pode cobrir; o que é solto e sai do chão dele; e o quanto ele encolhe, no máximo, para caber. */
-const EGG_SOLID = /^(wall:|well|landmark|station|special:|mill|silo|gate:|bridge|pier|site:|peak|hill|shaduf|apiary|egg:|icecamp|moored|mine|ore)/;
+const EGG_SOLID = /^(wall:|well|landmark|station|special:|mill|silo|gate:|bridge|pier|site:|peak|hill|shaduf|apiary|egg:|icecamp|icehole|moored|mine|ore)/;
 // A mureta do quintal da casa (rodada 2 do visual) é solta: sem isso ela atravessava o lavadouro no quintal da casa da
 // margem. Ela é comprida (esticada em x), então sai pela ponta mais perto, não pelo centro; o disco de grama do quintal fica.
 const EGG_LOOSE = /^(rock|stump|berry|logs|ground:|animal|fauna:|lily|fence|mureta)/;
@@ -857,6 +857,12 @@ export function setArrozalBase(on: boolean) {
 const TEA_ROW_STEP = 0.07, TEA_ROW_OVER = 1.55;
 /** Arrozal alagado no campo grande (Theme.paddyFields): quanto as mudas se abrem (passo e fileira) e o tamanho delas, para a água aparecer. */
 const PADDY_OPEN = 1.25, PADDY_SEEDLING = 0.85;
+/** Lago congelado com o gelo no chão (Theme.iceFields): distância dos buracos à tenda e do pescador ao buraco (a ponta da vara de `folk:rod`). */
+const ICE_HOLE_NEAR = 0.1, ICE_ROD = 0.062;
+/** Divisões de cada triângulo do leque do talhão de gelo (ver o laço das parcelas). */
+const ICE_GRID = 3;
+/** Altura do dique (relief.style 'dique') sobre a do morro: com 0,2 ele era quase um decalque, e na neve lia como uma película. */
+const DIKE_TALL = 0.28;
 /** Coluna d'água do arrozal: no miolo do patamar e na beira. A beira fica acima de 0,016, onde o material da água desenha a renda de espuma do raso: a lâmina do arrozal é calma, e a taipa já marca a borda. */
 const PADDY_DEEP = 0.032, PADDY_SHORE = 0.017;
 /** Taipa lateral do patamar alagado: largura da faixa (topo mais talude para dentro) a partir da borda da faixa. Os talhões vizinhos
@@ -2981,7 +2987,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Arrozal alagado no campo grande (Theme.paddyFields): a peça de arroz de lâmina marca o chão (alfa `PADDY_A`) e o material desenha
   // a água e as taipas nele (a cultura é uma só por peça, `lavouraCells`).
   const paddy = !!theme.paddyFields && !!lavCells?.some((cs) => cs.some((c) => c.crop.style === 'rice' && !c.crop.dry));
-  const tulipStage = edges.includes(T.Field) ? (tulips ? opts.fieldPose?.stage ?? 3 : offBand ? NO_BAND : paddy ? PADDY_STAGE : undefined) : undefined;
+  // Lago congelado no campo grande (Theme.iceFields): a mesma marca, e o material desenha o gelo (o tema tem um ou outro).
+  const icy = !!theme.iceFields && !!lavCells?.some((cs) => cs.some((c) => c.crop.style === 'icefield'));
+  const tulipStage = edges.includes(T.Field) ? (tulips ? opts.fieldPose?.stage ?? 3 : offBand ? NO_BAND : paddy || icy ? PADDY_STAGE : undefined) : undefined;
   const lavDir = mulberry32((seed ^ LAV_SEED ^ 0x9e37) >>> 0)() * Math.PI;
   // Um varal de secagem por peça de arroz maduro no campo grande (`paddyFields.life`): mais que isso lia como cerca entre canteiros.
   let racksLeft = 1;
@@ -3038,23 +3046,25 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const cz = pts.reduce((s, q) => s + q[1], 0) / sides;
       // Lago com lâmina (CropKind.glaze): as parcelas se emendam na mesma altura (degraus de 0,6 mm só contra o z-fighting),
       // e a lâmina, as rachaduras e o pesqueiro assentam sobre ela.
-      const glaze = crop.glaze ? tc(crop.glaze) : null;
+      // Gelo no chão (Theme.iceFields): sem a lâmina, sem a margem dura e rente ao chão, como o arrozal do campo grande.
+      const iceCell = icy && !!cell && crop.style === 'icefield';
+      const glaze = crop.glaze && !iceCell ? tc(crop.glaze) : null;
       // Arrozal polido (curva de nível fora do `?arrozal=base`): a parcela fica rente ao chão, sem o pedestal de 6 mm a 2 cm que a
       // fazia ler como uma laje recortada (hexágono, quadrado) posta sobre o prado; os degraus de 0,8 mm são só contra o z-fighting.
-      const h = glaze ? 0.006 + k * 0.0006 : contour && !ARROZAL_BASE ? 0.0025 + k * 0.0008 : 0.006 + k * 0.002;
+      const h = glaze ? 0.006 + k * 0.0006 : iceCell ? 0.0025 + k * 0.0002 : contour && !ARROZAL_BASE ? 0.0025 + k * 0.0008 : 0.006 + k * 0.002;
       const hTop = glaze ? 0.0013 : 0;
       // De longe a parcela precisa "ler" como a cultura: a terra puxa a cor da planta.
       const tintAmt = crop.style === 'rice' ? 0.2 : crop.style === 'tulip' || crop.style === 'bulb' || crop.style === 'lavender' ? 0.1 : 0.42;
       const sc0 = vary(rng, soil.clone().lerp(tc(crop.colors[0]), tintAmt), 0.08);
       // Arrozal alagado: a água é a lâmina dos patamares, então o chão em volta é terra (e não a cor da água). Polido: a beira da
       // parcela em volta dos patamares é capim pisado (como o topo das taipas), não um calçamento cinza.
-      const sc = flooded ? (ARROZAL_BASE ? paddyEarth(theme, crop) : shade(tc(theme.ground[T.Grass]).clone().lerp(tc(theme.side), 0.32), 0.97)) : sc0;
+      const sc = iceCell ? tc(theme.iceFields!.milk) : flooded ? (ARROZAL_BASE ? paddyEarth(theme, crop) : shade(tc(theme.ground[T.Grass]).clone().lerp(tc(theme.side), 0.32), 0.97)) : sc0;
       // Sem parede lateral: o leque tem dois anéis, o interno na cor da terra e o externo
       // (bisel de ~0,04, altura 0) misturado ao chão, para a parcela se fundir ao prado.
       const gc = groundCols[i];
       // Margem dura (CropKind.rim): o bisel acaba na cor da margem, não no chão, e com o peso cheio da plantação (a neve do
       // `fieldSnow` não a cobre).
-      const rim = crop.rim ? tc(crop.rim) : null;
+      const rim = crop.rim && !iceCell ? tc(crop.rim) : null;
       const edge = rim ?? sc.clone().lerp(gc, 0.6);
       const clampIn = (x: number, z: number): V2 => {
         for (let e = 0; e < 6; e++) {
@@ -3075,9 +3085,34 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const spIn: Splat = [0, 0, 0.6, 0], spOut: Splat = rim ? [0, 0, 0.8, 0] : [0, 0, 0.25, 0];
       // Lâmina sobre a parcela inteira (no mesmo mesh da água: reflexo do céu e brilho do sol).
       if (glaze) pad?.fan(pts.map(([x, z]) => [cx + (x - cx) * 1.02, cz + (z - cz) * 1.02] as V2), h + 0.0012, glaze, crop.glazeDepth ?? 0.014);
+      // Gelo no chão: o leque em grade miúda e igual (as arestas que dois triângulos dividem têm os mesmos pontos), para o `drape`
+      // das Encostas não abrir frestas nem degraus entre os triângulos compridos do leque (sem a lâmina por cima, elas apareciam
+      // como fios escuros). O leque é o do contorno de cantos vivos (`LavCell.sharp`): o arredondado abria um triângulo de chão
+      // onde três talhões se encontram.
+      if (iceCell) {
+        const sh = cell!.sharp;
+        for (let j = 0; j < sh.length; j++) {
+          const a = sh[j], b = sh[(j + 1) % sh.length];
+          const at = (u: number, v: number): V3 => [cx + (a[0] - cx) * u + (b[0] - cx) * v, h, cz + (a[1] - cz) * u + (b[1] - cz) * v];
+          for (let u = 0; u < ICE_GRID; u++)
+            for (let v = 0; v < ICE_GRID - u; v++) {
+              g.tri(at(u / ICE_GRID, v / ICE_GRID), at((u + 1) / ICE_GRID, v / ICE_GRID), at(u / ICE_GRID, (v + 1) / ICE_GRID), sc, sc, sc, UP, spIn);
+              if (u + v < ICE_GRID - 1) g.tri(at((u + 1) / ICE_GRID, v / ICE_GRID), at((u + 1) / ICE_GRID, (v + 1) / ICE_GRID), at(u / ICE_GRID, (v + 1) / ICE_GRID), sc, sc, sc, UP, spIn);
+            }
+        }
+      }
       for (let j = 0; j < sides; j++) {
         const j2 = (j + 1) % sides;
         const a = pts[j], b = pts[j2], ao = outer[j], bo = outer[j2];
+        if (iceCell) {
+          // A beira que dá para outro talhão fica gelo e na mesma altura (os dois gelos se encobrem sem divisa); só a que dá para
+          // fora do lago desce ao chão.
+          const outside = !cell || cell.out[j];
+          const yo = outside ? 0.001 : h, eo = outside ? edge : sc, so = outside ? spOut : spIn;
+          g.tri([a[0], h, a[1]], [ao[0], yo, ao[1]], [bo[0], yo, bo[1]], sc, eo, eo, UP, spIn, so, so);
+          g.tri([a[0], h, a[1]], [bo[0], yo, bo[1]], [b[0], h, b[1]], sc, eo, sc, UP, spIn, so, spIn);
+          continue;
+        }
         g.tri([cx, h, cz], [a[0], h, a[1]], [b[0], h, b[1]], sc, sc, sc, UP, spIn);
         g.tri([a[0], h, a[1]], [ao[0], 0.001, ao[1]], [bo[0], 0.001, bo[1]], sc, edge, edge, UP, spIn, spOut, spOut);
         g.tri([a[0], h, a[1]], [bo[0], 0.001, bo[1]], [b[0], h, b[1]], sc, edge, sc, UP, spIn, spOut, spIn);
@@ -3219,7 +3254,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (L.sparse !== undefined && fr() > L.sparse && !hedgeRow) continue;
           const s = s0 * (isLush ? 1.12 : 1) * (cell ? CAMPO_GROW : 1) * (0.45 + 0.55 * edgeT);
           if (isLush && !rowCol) c = c.lerp(LUSH, 0.22);
-          if (!rows) {
+          if (!rows && !iceCell) {
             if (hedgeRow) D(`row:${crop.style}`, x, h + hTop + levelAt(x, z) * tH, z, yaw, [(step * TEA_ROW_OVER) / rice.TEA_ROW_LEN, s, s], c);
             else D(`crop:${crop.style}`, x, h + hTop + levelAt(x, z) * tH, z, yaw, s, c);
           }
@@ -3294,9 +3329,40 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const roll = cr(), ox = (cr() - 0.5) * rad * 0.7, oz = (cr() - 0.5) * rad * 0.7, yaw = cr() * Math.PI * 2;
         const walls = theme.houses[0].walls, tent = tc(walls[Math.floor(cr() * walls.length)]);
         const x = cx + ox, z = cz + oz;
-        if (roll < (k === 1 ? 0.55 : 0.16) && rad > 0.17 && insidePoly(x, z, old) && free(x, z, 0.1) && clear(x, z) > 0.12) {
+        const camp = roll < (k === 1 ? 0.55 : 0.16) && rad > 0.17 && insidePoly(x, z, old) && free(x, z, 0.1) && clear(x, z) > 0.12;
+        if (camp) {
           D('icecamp', x, h + hTop, z, yaw, 1, tent);
           reserved.push([x, z, 0.1]);
+        }
+        // Gelo no chão (Theme.iceFields): no lugar de um buraco em cada planta, poucos buracos de verdade, por um gerador à parte (o
+        // rng da peça não muda). Perto da tenda, um ou dois; no talhão sem tenda, às vezes um, solto. Ao lado de parte deles, o
+        // pescador com a vara sobre o buraco (o mesmo `folk:rod` da margem, que mexe a vara). É do lago, não dos detalhes vivos
+        // (`Theme.details`): a decoração de antes dos detalhes não muda com eles.
+        if (iceCell) {
+          const hr = mulberry32((seed ^ 0x1ce401) + i * 131 + k * 17);
+          const want: V2[] = [];
+          if (camp) {
+            const n = hr() < 0.55 ? 2 : 1;
+            for (let t = 0; t < n; t++) {
+              const a = yaw + 1.7 + t * 2.1 + (hr() - 0.5) * 0.7, d = ICE_HOLE_NEAR + hr() * 0.04;
+              want.push([x + Math.cos(a) * d, z + Math.sin(a) * d]);
+            }
+          } else if (hr() < (theme.iceFields!.holes ?? 0.5)) want.push([cx + (hr() - 0.5) * rad * 0.9, cz + (hr() - 0.5) * rad * 0.9]);
+          const core = pts.map(([px, pz]) => [cx + (px - cx) * 0.8, cz + (pz - cz) * 0.8] as V2);
+          let fishers = 0;
+          for (const [hx, hz] of want) {
+            const spin = hr() * Math.PI * 2, size = randRange(hr, 0.85, 1.15), fRoll = hr(), fa = hr() * Math.PI * 2;
+            if (!insidePoly(hx, hz, core) || !free(hx, hz, 0.03) || clear(hx, hz) < 0.06) continue;
+            D('icehole', hx, h, hz, spin, size, WHITE);
+            reserved.push([hx, hz, 0.03]);
+            // O pescador fica a um comprimento de vara do buraco, virado para ele (a ponta da vara cai sobre a água).
+            const ux = Math.cos(fa), uz = Math.sin(fa), px = hx - ux * ICE_ROD, pz = hz - uz * ICE_ROD;
+            if (fishers < 1 && fRoll < (camp ? 0.65 : 0.8) && insidePoly(px, pz, core) && free(px, pz, 0.015)) {
+              D('folk:rod', px, h, pz, yawTo(ux, uz), 1, shirt(12 + k), 'cast');
+              reserved.push([px, pz, 0.015]);
+              fishers++;
+            }
+          }
         }
       }
     }
@@ -3346,7 +3412,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const tall = kind === 'peak' ? rel.tall ?? 1 : 1;
         const sx = (s * kx * (dike ? 1.3 : 1)) / Math.sqrt(tall), sz = (s * kz * (dike ? 0.3 : 1)) / Math.sqrt(tall);
         // Altura total até ~0,85 (a câmera baixa não esconde mais que uma casa atrás).
-        const sy = (kind === 'peak' ? Math.max(0.75, Math.min(1.05, (s / crest) * ky * 0.95)) * tall : kh * (0.6 + 0.4 * f) * (dike ? 0.2 : rel.knoll?.tall ?? 1)) * crest;
+        const sy = (kind === 'peak' ? Math.max(0.75, Math.min(1.05, (s / crest) * ky * 0.95)) * tall : kh * (0.6 + 0.4 * f) * (dike ? DIKE_TALL : rel.knoll?.tall ?? 1)) * crest;
         const reach = kind === 'peak' ? PEAK_REACH * PEAK.r * Math.max(sx, sz) : HILL.r * 1.07 * Math.max(sx, sz);
         const maxD = Math.max(0.02, 0.8 - reach);
         for (let t = 0; t < 6 && !relief; t++) {

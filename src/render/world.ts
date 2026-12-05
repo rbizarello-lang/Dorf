@@ -1601,6 +1601,13 @@ export class World {
       U.paddyBund.value.set(theme.paddyFields.bund);
       U.paddyPitch.value = theme.paddyFields.pitch ?? PADDY_PITCH;
     }
+    // Lago congelado no campo grande (Theme.iceFields): o gelo que o material do chão desenha na peça marcada.
+    U.iceField.value = theme.iceFields ? 1 : 0;
+    if (theme.iceFields) {
+      U.iceDeep.value.set(theme.iceFields.deep);
+      U.iceMilk.value.set(theme.iceFields.milk);
+      U.iceSnow.value.set(theme.iceFields.snow);
+    }
     const tulip = bandCrop(theme);
     if (tulip) {
       U.tulipSoil.value.set(tulip.soil);

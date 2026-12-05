@@ -705,6 +705,15 @@ export interface Theme {
    */
   paddyFields?: { water: string; bund: string; pitch?: number; life?: PaddyLife };
   /**
+   * Lago congelado no campo grande (pedido do Roger em 05/12/2026: a lâmina plana do `glaze` aparecia em lóbulos azuis de piscina
+   * onde o chão curvo descia, e os buracos de pesca carimbavam o lago inteiro): a peça cuja lavoura é `icefield` leva o gelo no
+   * PRÓPRIO chão, desenhado pelo material (`U.iceField`): gelo limpo e escuro (`deep`) e leitoso (`milk`) em manchas largas do
+   * mundo, rachaduras finas e línguas de neve soprada (`snow`) no rumo do vento, tudo contínuo de peça em peça e sem lâmina. Os
+   * buracos de pesca são poucos (`holes` é a chance de um talhão sem tenda ganhar um, com o pescador ao lado) e ficam em volta das
+   * tendas. Sem o campo, o lago de antes (`glaze`, `rim` e o buraco em cada planta).
+   */
+  iceFields?: { deep: string; milk: string; snow: string; holes?: number };
+  /**
    * Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. `bergerie` é o aprisco de pedra do mas provençal,
    * `gambrel` o celeiro vermelho de telhado de duas inclinações da Nova Inglaterra e `ahir` o depósito escavado num morrote de
    * tufo da Capadócia (paleta [tufo, madeira, pedra escura]).
@@ -990,6 +999,8 @@ export interface Theme {
   archBefore?: Partial<Omit<Theme, 'id' | 'archBefore'>>;
   /** O arrozal em patamares de antes do campo grande alagado (`paddyFields`): `?arrozal=base` e `?arrozal=patamar` o põem de volta. */
   arrozalBefore?: Partial<Pick<Theme, 'terraces' | 'paddyFields' | 'crops'>>;
+  /** O lago congelado de antes do gelo no chão (`iceFields`) e a moita de antes: `?gelo=base` os põe de volta. */
+  iceBefore?: Partial<Pick<Theme, 'iceFields' | 'bush' | 'undergrowth'>>;
   /**
    * A primeira era do tema, no lugar da taipa e palha de todos: o tom que multiplica a parede, o telhado que toma o lugar dos
    * telhados trabalhados, o acabamento (e a cor dele) e a escala. Omitir = taipa clara e palha em meio cilindro, sem acabamento.
