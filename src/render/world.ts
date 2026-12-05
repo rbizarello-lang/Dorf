@@ -2228,8 +2228,11 @@ export class World {
       // Ponto local desta peça -> mundo (giro de `at.rot` sextos) -> local da vizinha (giro de -nb.rot, menos o centro dela).
       const { x: nx, z: nz } = hexToWorld(nb.q, nb.r);
       const b = -(nb.rot * Math.PI) / 3, dx = nx - cx, dz = nz - cz;
-      list.push({ reach, edge: (w - at.rot + 6) % 6, turn: at.rot - nb.rot, ox: dx * Math.cos(b) - dz * Math.sin(b), oz: dx * Math.sin(b) + dz * Math.cos(b) });
-      sig += `${w}:${key};`;
+      // Platôs da semente: a água da vizinha fica na altura dela (o Relevo e a Terra desenham tudo no nível 0), também a da vizinha
+      // do outro lado de uma cachoeira, senão a emenda seca ao lado da queda, entre esta peça e uma terceira, abria um degrau.
+      const rise = this.flatDraw ? 0 : (this.levelOf(nb.q, nb.r, board) - this.levelOf(at.q, at.r, board)) * LEVEL_STEP;
+      list.push({ reach, edge: (w - at.rot + 6) % 6, turn: at.rot - nb.rot, ox: dx * Math.cos(b) - dz * Math.sin(b), oz: dx * Math.sin(b) + dz * Math.cos(b), rise });
+      sig += `${w}:${key}:${rise};`;
     }
     return { list, sig };
   }

@@ -182,6 +182,8 @@ const BANK_EXTRA = 0.055;
 /** Profundidade do leito e largura da margem inclinada (a partir da linha d'água nominal). */
 const BED_DEPTH = 0.048;
 const BANK_W = 0.075;
+/** Relevo suave abaixo do platô: até que distância além da margem a terra fica na cota da água antes de descer (ver `rawHill`). */
+const BANK_HOLD = 0.05;
 /** Relevo suave: até que distância da borda a água da vizinha do outro lado entra na conta da margem (`BuildOpts.nbWater`). */
 const NB_BANK_REACH = 0.5;
 const ROAD_HW = 0.1;
@@ -239,6 +241,12 @@ export interface NbWater {
   turn: number;
   ox: number;
   oz: number;
+  /**
+   * Quanto a água da vizinha fica acima desta peça (platôs da semente: nível dela menos o daqui, vezes `LEVEL_STEP`). A margem dela
+   * vale na altura dela: sem isso a peça baixa ficava presa à cota da própria água ao lado do rio da vizinha alta, e a emenda
+   * abria um degrau (a encosta da alta descia até a cota certa, a baixa não subia).
+   */
+  rise?: number;
 }
 
 export interface TileBuild {
@@ -1266,7 +1274,12 @@ class WaterBuf {
   flow: number[] = [];
   bed: number[] = [];
   private cache = new Map<string, [number, number]>();
-  constructor(private field: { at: (x: number, z: number) => [number, number] }) {}
+  /**
+   * `wet` diz se o ponto está no corpo d'água (leito ou margem do rio, lago, poço). Chão que só desce abaixo da linha d'água,
+   * como a encosta de uma peça de platô a caminho da vizinha mais baixa (relevo suave), não é água: alagar esse chão punha uma
+   * lâmina reta, presa à borda do hexágono, sobre um paredão azul na emenda.
+   */
+  constructor(private field: { at: (x: number, z: number) => [number, number] }, private wet: (x: number, z: number) => boolean = () => true) {}
 
   private attr(x: number, z: number) {
     const k = `${x.toFixed(4)},${z.toFixed(4)}`;
@@ -1277,6 +1290,7 @@ class WaterBuf {
 
   tri(a: { p: V3; c: THREE.Color }, b: { p: V3; c: THREE.Color }, c: { p: V3; c: THREE.Color }) {
     if (Math.min(a.p[1], b.p[1], c.p[1]) > WATER_Y - 1e-4) return;
+    if (!this.wet(a.p[0], a.p[2]) && !this.wet(b.p[0], b.p[2]) && !this.wet(c.p[0], c.p[2])) return;
     // Sempre virado para cima.
     const cross = (b.p[0] - a.p[0]) * (c.p[2] - a.p[2]) - (b.p[2] - a.p[2]) * (c.p[0] - a.p[0]);
     for (const v of cross > 0 ? [a, c, b] : [a, b, c]) {
@@ -1780,7 +1794,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const i of fallHi) k = Math.max(k, 1 + 1.6 * (1 - smooth(0, 0.5, edgeDist(i, x, z))));
     return [fx * k, fz * k];
   } } : field;
-  const wb = wField ? new WaterBuf(wField) : null;
+  /** O ponto está no corpo d'água: só ali a água cobre o chão abaixo da linha d'água e corta a lateral (ver `WaterBuf`). */
+  const inWater = (x: number, z: number) => !!field && field.e(x, z) < BANK_W;
+  const wb = wField ? new WaterBuf(wField, inWater) : null;
   // Lâmina d'água dos patamares alagados (Theme.terraces.flooded): vai para o mesmo mesh da água dos rios.
   const pad = theme.terraces?.flooded || theme.crops.some((c) => c.glaze) ? new PaddyBuf() : null;
 
@@ -1804,12 +1820,21 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Margem das vizinhas (relevo suave): cada uma só conta perto da borda virada para ela, onde a água dela pode estar perto.
   const nbs = hillOn && opts.hill!.corners ? (opts.nbWater ?? []).map((n) => {
     const c = Math.cos((n.turn * Math.PI) / 3), sn = Math.sin((n.turn * Math.PI) / 3), [mx, mz] = edgeMid(n.edge);
-    return { reach: n.reach, c, sn, ox: n.ox, oz: n.oz, mx, mz };
+    return { reach: n.reach, c, sn, ox: n.ox, oz: n.oz, mx, mz, rise: n.rise ?? 0 };
   }) : [];
-  const nbReach = (x: number, z: number) => {
-    let e = Infinity;
-    for (const n of nbs) if (INR - (x * n.mx + z * n.mz) / INR < NB_BANK_REACH) e = Math.min(e, n.reach(x * n.c - z * n.sn - n.ox, x * n.sn + z * n.c - n.oz));
-    return e;
+  // Teto e piso que a água das vizinhas põe na terra, na cota desta peça: o teto é a margem acima da água dela (a mesma conta da
+  // água daqui), o piso é o espelho, a água dela menos a margem. Os dois somam a altura da água da vizinha (`NbWater.rise`), então
+  // no mundo a conta é a mesma dos dois lados da emenda, também entre platôs.
+  let nbCeil = Infinity, nbFloor = -Infinity;
+  const nbBanks = (x: number, z: number) => {
+    nbCeil = Infinity;
+    nbFloor = -Infinity;
+    for (const n of nbs) {
+      if (INR - (x * n.mx + z * n.mz) / INR >= NB_BANK_REACH) continue;
+      const r = rate(n.reach(x * n.c - z * n.sn - n.ox, x * n.sn + z * n.c - n.oz) - BANK_W, 0.76);
+      nbCeil = Math.min(nbCeil, r + n.rise);
+      nbFloor = Math.max(nbFloor, n.rise - r);
+    }
   };
   // Um dique estreito não sustenta um espigão: a altura disponível cresce com a distância livre à margem e à estrada, com declive limitado.
   const rate = (clearance: number, grade: number) => {
@@ -1822,25 +1847,41 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // Relevo suave: a cota é local e pode ser negativa (a peça de platô fica acima do campo; ver `softHill`).
     const soft = !!opts.hill!.corners;
     if (h <= 0 && !soft) return 0;
-    const nbBank = nbs.length ? rate(nbReach(x, z) - BANK_W, 0.76) : Infinity;
+    nbBanks(x, z);
+    // A margem das vizinhas só puxa a terra na divisa com outra peça (`HillProfile.seamed`; no canto, qualquer das duas bordas):
+    // na borda ainda aberta, ao lado de uma cachoeira para um lago mais baixo, ela abria um buraco que nenhuma peça fechava.
+    const seamed = opts.hill!.seamed;
+    const atCorner = boundary && x * x + z * z > 0.998;
+    const joined = !seamed || seamed[side] || (atCorner && seamed[(x * corner(side)[0] + z * corner(side)[1] > 0.999 ? side + 5 : side + 1) % 6]);
+    const nbBank = boundary && !joined ? Infinity : nbCeil;
     // Na borda seca as duas peças leem a mesma curva, então a emenda casa. Perto de água (desta peça ou de uma vizinha) ela desce com a
     // margem: as duas leem a menor distância entre as águas das duas (e das que tocam os cantos), e o número sai igual dos dois lados.
     // O canto pertence a duas bordas (e a três peças): se uma delas é seca, vale a curva da borda seca nos dois setores, senão o setor
     // da borda de água leria outra cota e o canto abriria uma fresta.
     const dry = !isStrict(edges[side]) || (soft && boundary && x * x + z * z > 0.998 && !isStrict(edges[(x * corner(side)[0] + z * corner(side)[1] > 0.999 ? side + 5 : side + 1) % 6]));
-    if (boundary && dry) return Math.min(h, field ? rate(field.e(x, z) - BANK_W, 0.76) : Infinity, nbBank);
+    // A margem do rio daqui nunca afunda abaixo da água dele (`floor`: fica na cota da água até `BANK_HOLD` além da margem e só
+    // depois desce, com o declive dela): onde o rio passa rente a uma divisa com uma vizinha mais baixa sobra ali um barranco
+    // curto, a escarpa do rio, em vez da água sem chão por baixo.
+    const ownBank = field ? rate(field.e(x, z) - BANK_W, 0.76) : Infinity;
+    const floor = field ? -rate(field.e(x, z) - BANK_W - BANK_HOLD, 0.76) : -Infinity;
+    if (boundary && dry) return Math.max(Math.min(h, ownBank, nbBank), floor);
     const bankHeight = Math.min(field ? rate(field.e(x, z) - BANK_W, 0.76) : Infinity, nbBank);
     const roadHeight = road.paths.length ? rate(distToPaths(x, z, road.paths) - 0.025, 0.8) : Infinity;
     const [mx, mz] = edgeMid(side);
     const toEdge = Math.max(0, INR - (x * mx + z * mz) / INR);
     // Uma crista que vem da vizinha já tem cota fixada na divisa: dissipa-se por este lado e jamais atravessa o leito ou a pista.
     const shared = Math.min(nbBank, Math.max(0, opts.hill!.rims[side] - toEdge) * Math.max(0, 1 - toEdge / 0.28));
-    const cap = Math.min(bankHeight, roadHeight);
+    // A água de uma vizinha mais baixa deixa o teto abaixo de zero. A conta segue com o teto da água e da via daqui, e o da
+    // vizinha só entra perto da divisa seca (`toDry`), onde as duas peças precisam chegar à mesma cota; no resto da peça a margem
+    // do rio daqui manda (pela borda do rio o degrau é de propósito, e a margem ao lado da queda não afunda na água).
+    const cap = Math.min(ownBank, Math.max(0, nbBank), roadHeight);
+    const toDry = !isStrict(edges[side]) && (!seamed || seamed[side]) ? 1 - smooth(0, 0.19, toEdge) : 0;
+    const under = (v: number) => (nbBank < v ? v + (nbBank - v) * toDry : v);
     // Abaixo do platô (relevo suave), o espelho do teto: a terra desce do rio e da via com o mesmo declive, nunca abaixo da água.
     if (h < 0) {
-      const seamNeg = !isStrict(edges[side]) ? 1 - smooth(0, 0.19, Math.max(0, INR - (x * edgeMid(side)[0] + z * edgeMid(side)[1]) / INR)) : 0;
-      const floored = Math.max(h, -cap);
-      return floored + (h - floored) * seamNeg;
+      // O espelho da água de uma vizinha mais alta não levanta a terra daqui (perto da divisa a cota volta à da borda, logo abaixo).
+      const floored = Math.max(h, floor, -roadHeight, Math.min(0, nbFloor));
+      return Math.max(under(floored + (h - floored) * toDry), floor);
     }
     const limit = Math.max(shared, cap);
     // A transição suave ainda deixa a margem ganhar altura entre dois estágios.
@@ -1848,7 +1889,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const seam = !isStrict(edges[side]) && opts.hill!.rims[side] > 0 ? (1 - smooth(0, 0.19, toEdge)) * smooth(0, 0.07, cap) : 0;
     // Perto da divisa a cota volta à da borda, que já desce com a margem: voltar à cota crua levantava uma lâmina de chão ao lado da
     // boca do rio, no canto entre a borda seca e a de água (as lascas da Guanabara).
-    return top + (Math.min(h, bankHeight) - top) * seam;
+    return Math.max(under(top + (Math.min(h, bankHeight) - top) * seam), floor);
   };
   // O miolo plano fica na cota do terreno em volta dele (a média de um anel em `podiumOut`), não na cota 0: com a encosta subindo
   // em toda a volta, o patamar no 0 punha a maravilha, o marco e a peça especial no fundo de um buraco. Fica no 0, como antes, a
@@ -2173,20 +2214,24 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Corte da água na lateral (só aparece na beira aberta do mapa, como num aquário), na altura da água da rampa.
         const r0 = rampY(x0, z0), r1 = rampY(x1, z1);
         const w0 = WATER_Y + r0, w1 = WATER_Y + r1;
-        if (hasWater && (!fallHi.includes(i) || opts.lone?.[i]) && (y0 - r0 < WATER_Y - 0.001 || y1 - r1 < WATER_Y - 0.001)) {
+        if (hasWater && (!fallHi.includes(i) || opts.lone?.[i]) && (y0 - r0 < WATER_Y - 0.001 || y1 - r1 < WATER_Y - 0.001) && (inWater(x0, z0) || inWater(x1, z1))) {
           const c0 = Math.min(y0, w0), c1 = Math.min(y1, w1);
           g.quad([x0, w0, z0], [x1, w1, z1], [x1, c1, z1], [x0, c0, z0], waterSide, waterSide, waterDeep, waterDeep, [mx * 1.01, 0, mz * 1.01]);
         }
         continue;
       }
+      // Cada camada fica abaixo da de cima: a borda de uma peça de platô pode descer abaixo do pé (relevo suave, cota negativa), e as
+      // camadas em cota fixa subiam acima do chão como uma lâmina de parede em pé na emenda.
       const b0 = Math.min(y0 - 0.05, -0.05), b1 = Math.min(y1 - 0.05, -0.05);
+      const m0 = Math.min(-0.11, b0), m1 = Math.min(-0.11, b1);
+      const r0 = Math.min(rockY[k], m0), r1 = Math.min(rockY[k + wallStep], m1);
+      const f0 = Math.min(-TILE_T, r0), f1 = Math.min(-TILE_T, r1);
       g.quad([x0, y0, z0], [x1, y1, z1], [x1, b1, z1], [x0, b0, z0], l0, l1, l1, l0, nrm);
-      g.quad([x0, b0, z0], [x1, b1, z1], [x1, -0.11, z1], [x0, -0.11, z0], side, side, midC, midC, nrm);
-      const r0 = rockY[k], r1 = rockY[k + wallStep];
-      g.quad([x0, -0.11, z0], [x1, -0.11, z1], [x1, r1, z1], [x0, r0, z0], midC, midC, soilC, soilC, nrm);
-      g.quad([x0, r0, z0], [x1, r1, z1], [x1, -TILE_T, z1], [x0, -TILE_T, z0], rockTop, rockTop, rockBot, rockBot, nrm);
+      g.quad([x0, b0, z0], [x1, b1, z1], [x1, m1, z1], [x0, m0, z0], side, side, midC, midC, nrm);
+      g.quad([x0, m0, z0], [x1, m1, z1], [x1, r1, z1], [x0, r0, z0], midC, midC, soilC, soilC, nrm);
+      g.quad([x0, r0, z0], [x1, r1, z1], [x1, f1, z1], [x0, f0, z0], rockTop, rockTop, rockBot, rockBot, nrm);
       // Corte da água na lateral (só aparece na beira aberta do mapa, como num aquário).
-      if (y0 < WATER_Y - 0.001 || y1 < WATER_Y - 0.001) {
+      if ((y0 < WATER_Y - 0.001 || y1 < WATER_Y - 0.001) && (inWater(x0, z0) || inWater(x1, z1))) {
         const c0 = Math.min(y0, WATER_Y), c1 = Math.min(y1, WATER_Y);
         g.quad([x0, WATER_Y, z0], [x1, WATER_Y, z1], [x1, c1, z1], [x0, c0, z0], waterSide, waterSide, waterDeep, waterDeep, [mx * 1.01, 0, mz * 1.01]);
       }
