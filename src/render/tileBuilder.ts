@@ -565,8 +565,6 @@ const DRAPE_TOL = 0.016;
 const DISC_TOL = 0.004;
 const DISC_PROBE: readonly (readonly [number, number])[] = [[1 / 3, 1 / 3], [0.5, 0], [0, 0.5], [0.5, 0.5], [0.25, 0.25], [0.75, 0], [0, 0.75], [0.5, 0.25], [0.25, 0.5], [0.375, 0.375]];
 const DRAPE_DEPTH = 1;
-/** Comprimento de cada trecho do canal de irrigação sobre as Encostas (o decalque segue o chão a cada trecho). */
-const CANAL_STEP = 0.045;
 /** Desnível (entre os vértices) a partir do qual um decalque sobre o arrimo de uma casa é descartado, e o anel em volta da fundação onde vale. */
 export const DRAPE_STEP = 0.05, DRAPE_RING = 0.12;
 const UP: V3 = [0, 1, 0];
@@ -2912,41 +2910,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const dir = cell ? lavDir : rng() * Math.PI;
       const ux = Math.cos(dir), uz = Math.sin(dir);
       const base = tc(pick(rng, crop.colors));
-      // Canais de irrigação (Theme.irrigation): um canal reto no sentido das fileiras e, às vezes, outro cruzado,
-      // cortando a parcela de lado a lado (a corda do polígono). Gerador à parte: o rng da peça não gasta nada.
-      const canals: [V2, V2][] = [];
-      if (theme.irrigation) {
-        const cr = mulberry32((seed ^ 0xca4a1) + i * 131 + k * 17);
-        const chord = (ox: number, oz: number, dx: number, dz: number) => {
-          let a: V2 | null = null, b: V2 | null = null;
-          for (let t = -rad * 1.5; t <= rad * 1.5; t += 0.008) {
-            const x = ox + dx * t, z = oz + dz * t;
-            if (!insidePoly(x, z, pts)) continue;
-            if (!a) a = [x, z];
-            b = [x, z];
-          }
-          if (a && b && Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.12) canals.push([a, b]);
-        };
-        const off = (cr() - 0.5) * 0.5 * rad;
-        chord(cx - uz * off, cz + ux * off, ux, uz);
-        if (cr() < theme.irrigation.cross) chord(cx + ux * (cr() - 0.5) * 0.6 * rad, cz + uz * (cr() - 0.5) * 0.6 * rad, -uz, ux);
-        const water = tc(theme.irrigation.color), rim = shade(sc, 0.7);
-        for (const [a, b] of canals) {
-          // Com as Encostas o canal é desenhado em trechos curtos antes do `drape`: uma fita longa de 2 triângulos sobre chão curvo ou em
-          // bancadas virava lasca (uns trechos acima das plantas, outros enterrados). Cada trecho sobe pelo chão do próprio lugar.
-          // A água fica 3 mm acima do rebordo para o `up` de cada triângulo (calculado por triângulo) não a enterrar nele.
-          const n = hill ? Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / CANAL_STEP)) : 1;
-          const line: V2[] = [];
-          for (let t = 0; t <= n; t++) line.push([a[0] + ((b[0] - a[0]) * t) / n, a[1] + ((b[1] - a[1]) * t) / n]);
-          strip(g, line, 0.0165, h + 0.0004, rim, spIn);
-          strip(g, line, 0.0105, h + (hill ? 0.0032 : 0.0009), water);
-        }
-      }
-      const nearCanal = (x: number, z: number) => canals.some(([a, b]) => {
-        const dx = b[0] - a[0], dz = b[1] - a[1];
-        const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
-        return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < 0.024;
-      });
       let row = 0;
       for (let o = -rad; o <= rad; o += gap, row++) {
         const rowCol = L.rowColor ? tc(crop.colors[(row + k) % crop.colors.length]) : null;
@@ -2955,7 +2918,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const z = cz + uz * t + ux * o + (rng() - 0.5) * step * 0.25;
           if (!insidePoly(x, z, inner) || !free(x, z, 0)) continue; // não planta dentro de construções
           if (cell && clear(x, z) < 0.02) continue; // a célula do campo encosta no rio e na estrada: a planta não entra neles
-          if (canals.length && nearCanal(x, z)) continue; // as plantas abrem espaço para o canal
           // Dentro do polígono antigo (86%) os sorteios saem do rng da peça, na mesma ordem de
           // antes: cultura e cor das parcelas não mudam. Só a faixa nova de borda usa o derivado.
           const hedge = crop.style === 'tea' || crop.style === 'vineyard' || crop.style === 'lavender';

@@ -776,11 +776,10 @@ export interface Theme {
    */
   floodplain?: { reach: number; color: string };
   /**
-   * Canais de irrigação (Egito): cada parcela de plantação ganha um canal de água em fileira (às vezes com um canal
-   * cruzado), e as plantas abrem espaço para ele. `color` é a água do canal; `cross` é a chance do canal cruzado.
-   * Só geometria do chão da parcela (o gerador da peça não gasta nada; os canais saem de um gerador à parte).
+   * Irrigação (Egito): o shaduf na margem de todo campo que toca o rio. Os canais de água que cortavam as parcelas saíram em
+   * 05/12/2026 (pedido do Roger: liam como faixas chapadas cor de piscina sobre a lavoura).
    */
-  irrigation?: { color: string; cross: number };
+  irrigation?: boolean;
   /** Efeito de céu: 'aurora' = cortina boreal verde e violeta animada por `U.time`, só à noite: refletida no mar (`surround: 'mar'`), como brilho no fundo da névoa e na cúpula do céu quando o horizonte entra na tela (câmera baixa). O nível Baixo não a desenha. */
   skyFx?: 'aurora';
   /** Sons de ambiente do tema (aves, sapos, grilos, cigarras, vento, gelo, sinos, água), sintetizados. */

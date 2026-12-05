@@ -180,8 +180,8 @@ export const egito: Theme = {
     { kind: 'ibis', weight: 0.65, colors: ['#f4f0e6', '#ece6d8'], time: 'dia', where: 'margem', chance: 0.4 },
     { kind: 'crocodile', weight: 0.35, colors: ['#5f7a4a', '#6b8452', '#586a40'], time: 'dia', where: 'margem', chance: 0.4 },
   ],
-  // Canais de irrigação nos canteiros e shaduf na margem: a água do Nilo levada ao campo.
-  irrigation: { color: '#3fb8b4', cross: 0.55 },
+  // Shaduf na margem: a água do Nilo levada ao campo.
+  irrigation: true,
   // Várzea: o chão perto do Nilo vira terra negra; longe do rio vale a duna de `ground`.
   floodplain: { reach: 1.7, color: '#4f4326' },
   // Falésias de arenito (estilo 'falesia') longe do rio, sem neve.
