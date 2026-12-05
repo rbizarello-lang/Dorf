@@ -178,6 +178,10 @@ export const holanda: Theme = {
     fence: ['#b6a688', '#938467'],
   },
   animals: { kind: 'cow', colors: ['#f2efe8', '#2f2a28', '#f2efe8'] },
+  // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
+  migration: { kit: 'ganso-bravo', colors: ['#8a8378', '#958f85', '#e8893a'], n: [9, 13] },
+  skyBirds: { kit: 'kievit', colors: ['#24332c', '#1a241f', '#f2f0e8'] },
+  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     // Ovelhas nos diques e nos pastos, cavalos de tração nas parcelas e patos nos canais.
     { kind: 'sheep', weight: 1, colors: ['#f2efe8', '#e8e2d4', '#f7f4ee'], time: 'dia', where: 'prado', chance: 0.3 },

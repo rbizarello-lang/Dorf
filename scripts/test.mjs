@@ -39,6 +39,7 @@ const ALL = [
   ['wonder-span', '40'],
   ['details'],
   ['luzes'],
+  ['aves'],
   ['eggs'],
   ['video'],
   ['legibility'],
