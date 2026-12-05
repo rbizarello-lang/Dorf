@@ -1,0 +1,1175 @@
+{
+  "base": "5fc14ab35a7ccda1fbb3acf953a2836f968c19c9",
+  "started": "2026-12-05T04:01:03.592Z",
+  "browser": "158.0.8127.89",
+  "headless": true,
+  "buildSha256": "20a2dfb1aeb1a45ade84f00f3596fa27e0d19b01049b35dedfbe7d1c1a46cf99",
+  "viewport": [
+    1920,
+    1080
+  ],
+  "records": [
+    {
+      "name": "holanda-day",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=day&timescale=0.01&gpu=&debug=&theme=holanda",
+      "captured": "2026-12-05T04:01:16.081Z",
+      "gpuBefore": {
+        "usedMiB": 8238,
+        "totalMiB": 12288,
+        "utilization": 0
+      },
+      "stats": {
+        "fps": 59.99999999999997,
+        "ms": 16.666666666666675,
+        "cpu": 3.9000000019868213,
+        "calls": 94,
+        "triangles": 188633,
+        "chunks": 4,
+        "pools": 49,
+        "instances": 4201,
+        "groundTris": 51635,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 47,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 56,
+          "passages": 1,
+          "fauna": 25,
+          "faunaKinds": {
+            "sheep": 12,
+            "horse": 7,
+            "duck": 6
+          },
+          "spinners": 10,
+          "birds": 19,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": false,
+          "shown": 0,
+          "tris": 0,
+          "top": 0,
+          "draws": 0
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 229,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.639193419417414
+      },
+      "images": [
+        "r3-holanda-day.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "holanda-night",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=night&timescale=0.01&gpu=&debug=&theme=holanda",
+      "captured": "2026-12-05T04:01:29.030Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 60.00774293457236,
+        "ms": 16.66451612903221,
+        "cpu": 4.161290324503375,
+        "calls": 91,
+        "triangles": 186035,
+        "chunks": 4,
+        "pools": 49,
+        "instances": 4201,
+        "groundTris": 51635,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 47,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 56,
+          "passages": 1,
+          "fauna": 0,
+          "faunaKinds": {
+            "sheep": 0,
+            "horse": 0,
+            "duck": 0
+          },
+          "spinners": 10,
+          "birds": 19,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": false,
+          "shown": 0,
+          "tris": 0,
+          "top": 0,
+          "draws": 0
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 213,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.556126934390051
+      },
+      "images": [
+        "r3-holanda-night.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "egito-day",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=day&timescale=0.01&gpu=&debug=&theme=egito",
+      "captured": "2026-12-05T04:01:42.776Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 59.99999999999997,
+        "ms": 16.666666666666675,
+        "cpu": 3.7066666672627133,
+        "calls": 98,
+        "triangles": 229156,
+        "chunks": 4,
+        "pools": 54,
+        "instances": 6625,
+        "groundTris": 56158,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 40,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 48,
+          "passages": 0,
+          "fauna": 12,
+          "faunaKinds": {
+            "ox": 11,
+            "ibis": 1
+          },
+          "spinners": 3,
+          "birds": 17,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 63,
+          "tris": 24610,
+          "top": 3.35,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 235,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.622215201515393
+      },
+      "images": [
+        "r3-egito-day.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "egito-night",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=night&timescale=0.01&gpu=&debug=&theme=egito",
+      "captured": "2026-12-05T04:01:56.045Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 60,
+        "ms": 16.666666666666668,
+        "cpu": 3.8433333307504656,
+        "calls": 97,
+        "triangles": 229080,
+        "chunks": 4,
+        "pools": 54,
+        "instances": 6625,
+        "groundTris": 56158,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 40,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 48,
+          "passages": 0,
+          "fauna": 11,
+          "faunaKinds": {
+            "ox": 11,
+            "ibis": 0
+          },
+          "spinners": 3,
+          "birds": 21,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 63,
+          "tris": 24610,
+          "top": 3.35,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 213,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.66235147458073
+      },
+      "images": [
+        "r3-egito-night.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "oriental-day",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=day&timescale=0.01&gpu=&debug=&theme=oriental",
+      "captured": "2026-12-05T04:02:10.574Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 60,
+        "ms": 16.666666666666668,
+        "cpu": 3.8200000017881393,
+        "calls": 109,
+        "triangles": 314186,
+        "chunks": 4,
+        "pools": 51,
+        "instances": 4755,
+        "groundTris": 71275,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 45,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 41,
+          "passages": 0,
+          "fauna": 8,
+          "faunaKinds": {
+            "deer": 0,
+            "buffalo": 8
+          },
+          "spinners": 3,
+          "birds": 16,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 67,
+          "tris": 26326,
+          "top": 7.21,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 235,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.976530473348269
+      },
+      "images": [
+        "r3-oriental-day.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "oriental-night",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=night&timescale=0.01&gpu=&debug=&theme=oriental",
+      "captured": "2026-12-05T04:02:24.412Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 60.00774293457213,
+        "ms": 16.66451612903228,
+        "cpu": 4.012903225037359,
+        "calls": 108,
+        "triangles": 313490,
+        "chunks": 4,
+        "pools": 51,
+        "instances": 4755,
+        "groundTris": 71275,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 45,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 41,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "deer": 0,
+            "buffalo": 0
+          },
+          "spinners": 3,
+          "birds": 18,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 67,
+          "tris": 26326,
+          "top": 7.21,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 213,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 5.000857897227606
+      },
+      "images": [
+        "r3-oriental-night.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "brasil-day",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=day&timescale=0.01&gpu=&debug=&theme=brasil",
+      "captured": "2026-12-05T04:02:38.362Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 60.00774293457235,
+        "ms": 16.664516129032215,
+        "cpu": 4.035483867891373,
+        "calls": 101,
+        "triangles": 231815,
+        "chunks": 4,
+        "pools": 58,
+        "instances": 4929,
+        "groundTris": 58088,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 47,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 46,
+          "passages": 0,
+          "fauna": 10,
+          "faunaKinds": {
+            "maned": 0,
+            "rhea": 7,
+            "heron": 1,
+            "anteater": 2
+          },
+          "spinners": 3,
+          "birds": 11,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 77,
+          "tris": 29840,
+          "top": 4.85,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 236,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.59147523097123
+      },
+      "images": [
+        "r3-brasil-day.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "brasil-night",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=night&timescale=0.01&gpu=&debug=&theme=brasil",
+      "captured": "2026-12-05T04:02:51.829Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 60.00774293457213,
+        "ms": 16.66451612903228,
+        "cpu": 3.9935483855585896,
+        "calls": 98,
+        "triangles": 230617,
+        "chunks": 4,
+        "pools": 58,
+        "instances": 4929,
+        "groundTris": 58088,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 47,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 46,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "maned": 0,
+            "rhea": 0,
+            "heron": 0,
+            "anteater": 0
+          },
+          "spinners": 3,
+          "birds": 10,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 77,
+          "tris": 29840,
+          "top": 4.85,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 214,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.657985228176239
+      },
+      "images": [
+        "r3-brasil-night.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "inverno-day",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=day&timescale=0.01&gpu=&debug=&theme=inverno",
+      "captured": "2026-12-05T04:03:05.178Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 59.999999999999986,
+        "ms": 16.66666666666667,
+        "cpu": 3.8499999980131787,
+        "calls": 92,
+        "triangles": 216416,
+        "chunks": 4,
+        "pools": 47,
+        "instances": 4730,
+        "groundTris": 60964,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 40,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 42,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "fox": 0,
+            "moose": 0
+          },
+          "spinners": 3,
+          "birds": 17,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 67,
+          "tris": 26498,
+          "top": 5.44,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 237,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.633680330042172
+      },
+      "images": [
+        "r3-inverno-day.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "inverno-night",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=night&timescale=0.01&gpu=&debug=&theme=inverno",
+      "captured": "2026-12-05T04:03:19.174Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 59.999999999999986,
+        "ms": 16.66666666666667,
+        "cpu": 3.6099999994039536,
+        "calls": 93,
+        "triangles": 217384,
+        "chunks": 4,
+        "pools": 47,
+        "instances": 4730,
+        "groundTris": 60964,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 40,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 42,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "fox": 0,
+            "moose": 0
+          },
+          "spinners": 3,
+          "birds": 19,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 67,
+          "tris": 26498,
+          "top": 5.44,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 237,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 5.019275953585846
+      },
+      "images": [
+        "r3-inverno-night.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "chamonix-day",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=day&timescale=0.01&gpu=&debug=&theme=chamonix",
+      "captured": "2026-12-05T04:03:33.058Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 59.999999999999986,
+        "ms": 16.66666666666667,
+        "cpu": 3.700000000993411,
+        "calls": 89,
+        "triangles": 213172,
+        "chunks": 4,
+        "pools": 41,
+        "instances": 7047,
+        "groundTris": 59113,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 45,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 58,
+          "passages": 0,
+          "fauna": 8,
+          "faunaKinds": {
+            "ibex": 4,
+            "deer": 0,
+            "fox": 0,
+            "duck": 2,
+            "marmot": 2
+          },
+          "spinners": 3,
+          "birds": 18,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 75,
+          "tris": 29666,
+          "top": 6.69,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 242,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.771375606839644
+      },
+      "images": [
+        "r3-chamonix-day.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "chamonix-night",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=night&timescale=0.01&gpu=&debug=&theme=chamonix",
+      "captured": "2026-12-05T04:03:46.574Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 60,
+        "ms": 16.666666666666668,
+        "cpu": 4.016666665673256,
+        "calls": 86,
+        "triangles": 211490,
+        "chunks": 4,
+        "pools": 41,
+        "instances": 7047,
+        "groundTris": 59113,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 45,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 58,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "ibex": 0,
+            "deer": 0,
+            "fox": 0,
+            "duck": 0,
+            "marmot": 0
+          },
+          "spinners": 3,
+          "birds": 18,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 75,
+          "tris": 29666,
+          "top": 6.69,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 213,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.701582057656638
+      },
+      "images": [
+        "r3-chamonix-night.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "provenca-day",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=day&timescale=0.01&gpu=&debug=&theme=provenca",
+      "captured": "2026-12-05T04:04:00.174Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 59.999999999999986,
+        "ms": 16.66666666666667,
+        "cpu": 3.8066666662693023,
+        "calls": 92,
+        "triangles": 244727,
+        "chunks": 4,
+        "pools": 48,
+        "instances": 5024,
+        "groundTris": 56100,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 48,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 52,
+          "passages": 0,
+          "fauna": 8,
+          "faunaKinds": {
+            "goat": 8
+          },
+          "spinners": 4,
+          "birds": 19,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 58,
+          "tris": 22944,
+          "top": 2.93,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 213,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.666875806550275
+      },
+      "images": [
+        "r3-provenca-day.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "provenca-night",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=night&timescale=0.01&gpu=&debug=&theme=provenca",
+      "captured": "2026-12-05T04:04:14.140Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 60.00774293457214,
+        "ms": 16.664516129032275,
+        "cpu": 3.4967741947020254,
+        "calls": 91,
+        "triangles": 244087,
+        "chunks": 4,
+        "pools": 48,
+        "instances": 5024,
+        "groundTris": 56100,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 48,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 52,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "goat": 0
+          },
+          "spinners": 4,
+          "birds": 19,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 58,
+          "tris": 22944,
+          "top": 2.93,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 238,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.700400396997023
+      },
+      "images": [
+        "r3-provenca-night.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "novainglaterra-day",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=day&timescale=0.01&gpu=&debug=&theme=novainglaterra",
+      "captured": "2026-12-05T04:04:27.805Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 59.99999999999997,
+        "ms": 16.666666666666675,
+        "cpu": 3.69666666885217,
+        "calls": 87,
+        "triangles": 278182,
+        "chunks": 4,
+        "pools": 44,
+        "instances": 4901,
+        "groundTris": 58827,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 48,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 55,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "deer": 0,
+            "moose": 0
+          },
+          "spinners": 3,
+          "birds": 19,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 82,
+          "tris": 31092,
+          "top": 3.14,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 240,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.75795446060838
+      },
+      "images": [
+        "r3-novainglaterra-day.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "novainglaterra-night",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=night&timescale=0.01&gpu=&debug=&theme=novainglaterra",
+      "captured": "2026-12-05T04:04:41.371Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 1
+      },
+      "stats": {
+        "fps": 59.99999999999997,
+        "ms": 16.666666666666675,
+        "cpu": 3.4733333329359692,
+        "calls": 87,
+        "triangles": 278166,
+        "chunks": 4,
+        "pools": 44,
+        "instances": 4901,
+        "groundTris": 58827,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 48,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 55,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "deer": 0,
+            "moose": 0
+          },
+          "spinners": 3,
+          "birds": 15,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 82,
+          "tris": 31092,
+          "top": 3.14,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 239,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.619029974051973
+      },
+      "images": [
+        "r3-novainglaterra-night.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "capadocia-day",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=day&timescale=0.01&gpu=&debug=&theme=capadocia",
+      "captured": "2026-12-05T04:04:55.304Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 59.999999999999986,
+        "ms": 16.66666666666667,
+        "cpu": 3.8733333349227905,
+        "calls": 88,
+        "triangles": 211198,
+        "chunks": 4,
+        "pools": 42,
+        "instances": 4527,
+        "groundTris": 57333,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 43,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 47,
+          "passages": 0,
+          "fauna": 4,
+          "faunaKinds": {
+            "donkey": 4,
+            "camel": 0
+          },
+          "spinners": 3,
+          "birds": 18,
+          "balloons": 5,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 63,
+          "tris": 24610,
+          "top": 2.51,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 236,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.536190081740424
+      },
+      "images": [
+        "r3-capadocia-day.jpg"
+      ],
+      "errors": []
+    },
+    {
+      "name": "capadocia-night",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=night&timescale=0.01&gpu=&debug=&theme=capadocia",
+      "captured": "2026-12-05T04:05:08.737Z",
+      "gpuBefore": {
+        "usedMiB": 8230,
+        "totalMiB": 12288,
+        "utilization": 2
+      },
+      "stats": {
+        "fps": 60,
+        "ms": 16.666666666666668,
+        "cpu": 3.923333332935969,
+        "calls": 86,
+        "triangles": 208318,
+        "chunks": 4,
+        "pools": 42,
+        "instances": 4527,
+        "groundTris": 57333,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 43,
+          "villagers": 32,
+          "watchmen": 0,
+          "chats": 0,
+          "scout": 1,
+          "animals": 47,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "donkey": 0,
+            "camel": 0
+          },
+          "spinners": 3,
+          "birds": 18,
+          "balloons": 5,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 63,
+          "tris": 24610,
+          "top": 2.51,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 212,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.513762307436136
+      },
+      "images": [
+        "r3-capadocia-night.jpg"
+      ],
+      "errors": []
+    }
+  ]
+}

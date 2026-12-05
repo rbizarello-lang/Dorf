@@ -1,0 +1,674 @@
+{
+  "troca": [
+    {
+      "name": "maquete-webgpu-high",
+      "sameScene": true,
+      "toggles": [
+        {
+          "state": "ligada",
+          "handler": 367.1000000089407,
+          "worst": 1800,
+          "pref": "1",
+          "radius": 12.998986440211556,
+          "tiles": 46
+        },
+        {
+          "state": "desligada-novamente",
+          "handler": 295.30000001192093,
+          "worst": 1650,
+          "pref": "0",
+          "tiles": 46
+        },
+        {
+          "state": "religada",
+          "handler": 331.19999998807907,
+          "worst": 1783.0999999999985,
+          "pref": "1",
+          "radius": 12.998986440211556,
+          "tiles": 46
+        },
+        {
+          "state": "final-desligada",
+          "handler": 293.20000000298023,
+          "worst": 1633.199999999997,
+          "pref": "0",
+          "tiles": 46
+        }
+      ]
+    },
+    {
+      "name": "maquete-webgpu-ultra",
+      "sameScene": true,
+      "toggles": [
+        {
+          "state": "ligada",
+          "handler": 369.30000001192093,
+          "worst": 2216.5999999999985,
+          "pref": "1",
+          "radius": 12.998986440211556,
+          "tiles": 46
+        },
+        {
+          "state": "desligada-novamente",
+          "handler": 306,
+          "worst": 2066.699999999997,
+          "pref": "0",
+          "tiles": 46
+        },
+        {
+          "state": "religada",
+          "handler": 342,
+          "worst": 2283.4000000000015,
+          "pref": "1",
+          "radius": 12.998986440211556,
+          "tiles": 46
+        },
+        {
+          "state": "final-desligada",
+          "handler": 288.5,
+          "worst": 2016.6000000000058,
+          "pref": "0",
+          "tiles": 46
+        }
+      ]
+    },
+    {
+      "name": "maquete-webgl-high",
+      "sameScene": true,
+      "toggles": [
+        {
+          "state": "ligada",
+          "handler": 336,
+          "worst": 4266.9000000000015,
+          "pref": "1",
+          "radius": 12.998986440211556,
+          "tiles": 46
+        },
+        {
+          "state": "desligada-novamente",
+          "handler": 275.3999999910593,
+          "worst": 1933.199999999997,
+          "pref": "0",
+          "tiles": 46
+        },
+        {
+          "state": "religada",
+          "handler": 263.80000001192093,
+          "worst": 1966.5999999999985,
+          "pref": "1",
+          "radius": 12.998986440211556,
+          "tiles": 46
+        },
+        {
+          "state": "final-desligada",
+          "handler": 278,
+          "worst": 1916.5,
+          "pref": "0",
+          "tiles": 46
+        }
+      ]
+    },
+    {
+      "name": "maquete-webgl-ultra",
+      "failure": "Error: A animação não respondeu no prazo",
+      "sameScene": null,
+      "toggles": [
+        {
+          "state": "ligada",
+          "handler": 332.8999999910593,
+          "worst": 54431.90000000001,
+          "pref": "1",
+          "radius": 12.998986440211556,
+          "tiles": 46
+        },
+        {
+          "state": "desligada-novamente",
+          "handler": 273.90000000596046,
+          "worst": 52281.899999999994,
+          "pref": "0",
+          "tiles": 46
+        }
+      ]
+    }
+  ],
+  "custo": [
+    {
+      "quality": "high",
+      "part": "0",
+      "gpu": {
+        "median": 4.9788595427303,
+        "min": 4.943108226415099,
+        "max": 4.993236457269701
+      },
+      "cpu": {
+        "median": 3.5570477244261234,
+        "min": 3.464927858107627,
+        "max": 3.695893451951849
+      },
+      "fps": {
+        "median": 60,
+        "min": 60,
+        "max": 60
+      },
+      "low": {
+        "median": 59.5,
+        "min": 59.5,
+        "max": 59.5
+      },
+      "calls": {
+        "median": 97,
+        "min": 97,
+        "max": 97
+      },
+      "triangles": {
+        "median": 189405,
+        "min": 189401,
+        "max": 189413
+      },
+      "instances": {
+        "median": 4201,
+        "min": 4201,
+        "max": 4201
+      }
+    },
+    {
+      "quality": "high",
+      "part": "base",
+      "gpu": {
+        "median": 4.914311245283019,
+        "min": 4.88837938290788,
+        "max": 4.934396874583796
+      },
+      "cpu": {
+        "median": 3.614983351560068,
+        "min": 3.5753607096338644,
+        "max": 3.6449500553880494
+      },
+      "fps": {
+        "median": 60,
+        "min": 60,
+        "max": 60
+      },
+      "low": {
+        "median": 59.5,
+        "min": 59.3,
+        "max": 59.5
+      },
+      "calls": {
+        "median": 102,
+        "min": 102,
+        "max": 102
+      },
+      "triangles": {
+        "median": 194407,
+        "min": 194403,
+        "max": 194411
+      },
+      "instances": {
+        "median": 4201,
+        "min": 4201,
+        "max": 4201
+      }
+    },
+    {
+      "quality": "high",
+      "part": "foco",
+      "gpu": {
+        "median": 4.869056355160931,
+        "min": 4.866473056603773,
+        "max": 4.905651001109878
+      },
+      "cpu": {
+        "median": 3.5673695893650184,
+        "min": 3.5609322978508193,
+        "max": 3.572918978436012
+      },
+      "fps": {
+        "median": 60,
+        "min": 60,
+        "max": 60
+      },
+      "low": {
+        "median": 59.5,
+        "min": 59.5,
+        "max": 59.5
+      },
+      "calls": {
+        "median": 97,
+        "min": 97,
+        "max": 99
+      },
+      "triangles": {
+        "median": 189393,
+        "min": 189389,
+        "max": 189429
+      },
+      "instances": {
+        "median": 4201,
+        "min": 4201,
+        "max": 4201
+      }
+    },
+    {
+      "quality": "high",
+      "part": "base.foco.tinta",
+      "gpu": {
+        "median": 4.928206277469476,
+        "min": 4.914869274139843,
+        "max": 4.931389655937848
+      },
+      "cpu": {
+        "median": 3.632630410191751,
+        "min": 3.6136514988048756,
+        "max": 3.7348501664419946
+      },
+      "fps": {
+        "median": 60,
+        "min": 60,
+        "max": 60
+      },
+      "low": {
+        "median": 59.5,
+        "min": 59.5,
+        "max": 59.5
+      },
+      "calls": {
+        "median": 104,
+        "min": 102,
+        "max": 160
+      },
+      "triangles": {
+        "median": 194443,
+        "min": 194403,
+        "max": 280853
+      },
+      "instances": {
+        "median": 4201,
+        "min": 4201,
+        "max": 4201
+      }
+    },
+    {
+      "quality": "ultra",
+      "part": "0",
+      "gpu": {
+        "median": 5.2044826992230835,
+        "min": 5.048307320754714,
+        "max": 5.207668457269703
+      },
+      "cpu": {
+        "median": 4.431853495711889,
+        "min": 4.382241953193281,
+        "max": 4.433185349724004
+      },
+      "fps": {
+        "median": 60,
+        "min": 60,
+        "max": 60
+      },
+      "low": {
+        "median": 59.5,
+        "min": 59.5,
+        "max": 59.5
+      },
+      "calls": {
+        "median": 107,
+        "min": 107,
+        "max": 107
+      },
+      "triangles": {
+        "median": 270622,
+        "min": 270610,
+        "max": 270630
+      },
+      "instances": {
+        "median": 4652,
+        "min": 4652,
+        "max": 4652
+      }
+    },
+    {
+      "quality": "ultra",
+      "part": "base",
+      "gpu": {
+        "median": 5.088437558268595,
+        "min": 5.073509611542736,
+        "max": 5.122383023307439
+      },
+      "cpu": {
+        "median": 4.722974473112299,
+        "min": 4.436182019812418,
+        "max": 4.725305216360039
+      },
+      "fps": {
+        "median": 60,
+        "min": 60,
+        "max": 60
+      },
+      "low": {
+        "median": 59.5,
+        "min": 59.5,
+        "max": 59.5
+      },
+      "calls": {
+        "median": 112,
+        "min": 112,
+        "max": 112
+      },
+      "triangles": {
+        "median": 275644,
+        "min": 275640,
+        "max": 275644
+      },
+      "instances": {
+        "median": 4652,
+        "min": 4652,
+        "max": 4652
+      }
+    },
+    {
+      "quality": "ultra",
+      "part": "foco",
+      "gpu": {
+        "median": 5.125660270810209,
+        "min": 5.10463879245283,
+        "max": 5.1938947480577085
+      },
+      "cpu": {
+        "median": 4.463152053155063,
+        "min": 4.375360710738634,
+        "max": 4.482907880225801
+      },
+      "fps": {
+        "median": 60,
+        "min": 60,
+        "max": 60
+      },
+      "low": {
+        "median": 59.5,
+        "min": 59.5,
+        "max": 59.5
+      },
+      "calls": {
+        "median": 107,
+        "min": 107,
+        "max": 109
+      },
+      "triangles": {
+        "median": 270626,
+        "min": 270622,
+        "max": 270662
+      },
+      "instances": {
+        "median": 4652,
+        "min": 4652,
+        "max": 4652
+      }
+    },
+    {
+      "quality": "ultra",
+      "part": "base.foco.tinta",
+      "gpu": {
+        "median": 5.101849642619316,
+        "min": 5.091980217536079,
+        "max": 5.13298979800223
+      },
+      "cpu": {
+        "median": 4.531964483787693,
+        "min": 4.402774694194805,
+        "max": 4.723529412069014
+      },
+      "fps": {
+        "median": 60,
+        "min": 60,
+        "max": 60
+      },
+      "low": {
+        "median": 59.5,
+        "min": 59.5,
+        "max": 59.5
+      },
+      "calls": {
+        "median": 112,
+        "min": 112,
+        "max": 114
+      },
+      "triangles": {
+        "median": 275636,
+        "min": 275624,
+        "max": 275672
+      },
+      "instances": {
+        "median": 4652,
+        "min": 4652,
+        "max": 4652
+      }
+    }
+  ],
+  "encaixe": [
+    {
+      "name": "encaixe-webgpu-day-aceso",
+      "errors": [],
+      "images": 4,
+      "placed": true
+    },
+    {
+      "name": "encaixe-webgpu-day-controle",
+      "errors": [],
+      "images": 4,
+      "placed": true
+    },
+    {
+      "name": "encaixe-webgpu-night-aceso",
+      "errors": [],
+      "images": 4,
+      "placed": true
+    },
+    {
+      "name": "encaixe-webgpu-night-controle",
+      "errors": [],
+      "images": 4,
+      "placed": true
+    },
+    {
+      "name": "encaixe-webgl-day-aceso",
+      "errors": [],
+      "images": 4,
+      "placed": true
+    },
+    {
+      "name": "encaixe-webgl-day-controle",
+      "errors": [],
+      "images": 4,
+      "placed": true
+    },
+    {
+      "name": "encaixe-webgl-night-aceso",
+      "errors": [],
+      "images": 4,
+      "placed": true
+    },
+    {
+      "name": "encaixe-webgl-night-controle",
+      "errors": [],
+      "images": 4,
+      "placed": true
+    }
+  ],
+  "chuva": [
+    {
+      "name": "chuva-webgpu-high",
+      "errors": [],
+      "images": 10,
+      "fps": 60,
+      "low": 59.5,
+      "gpu": 5.422422419958419
+    },
+    {
+      "name": "chuva-webgpu-ultra",
+      "errors": [],
+      "images": 10,
+      "fps": 60,
+      "low": 59.5,
+      "gpu": 5.406291958419956
+    },
+    {
+      "name": "chuva-webgl-high",
+      "errors": [],
+      "images": 10,
+      "fps": 60,
+      "low": 59.5,
+      "gpu": 11.622141714285712
+    },
+    {
+      "name": "chuva-webgl-ultra",
+      "errors": [],
+      "images": 10,
+      "fps": 60,
+      "low": 59.2,
+      "gpu": 12.085286791836735
+    }
+  ],
+  "prancha": [
+    {
+      "name": "holanda-day",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "holanda-night",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "egito-day",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "egito-night",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "oriental-day",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "oriental-night",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "brasil-day",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "brasil-night",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "inverno-day",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "inverno-night",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "chamonix-day",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "chamonix-night",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "provenca-day",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "provenca-night",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "novainglaterra-day",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "novainglaterra-night",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "capadocia-day",
+      "errors": [],
+      "images": 1
+    },
+    {
+      "name": "capadocia-night",
+      "errors": [],
+      "images": 1
+    }
+  ],
+  "encaixeRio": [
+    {
+      "name": "encaixe-webgpu-day-aceso",
+      "errors": [],
+      "placed": true,
+      "images": 4
+    },
+    {
+      "name": "encaixe-webgpu-day-controle",
+      "errors": [],
+      "placed": true,
+      "images": 4
+    },
+    {
+      "name": "encaixe-webgpu-night-aceso",
+      "errors": [],
+      "placed": true,
+      "images": 4
+    },
+    {
+      "name": "encaixe-webgpu-night-controle",
+      "errors": [],
+      "placed": true,
+      "images": 4
+    },
+    {
+      "name": "encaixe-webgl-day-aceso",
+      "errors": [],
+      "placed": true,
+      "images": 4
+    },
+    {
+      "name": "encaixe-webgl-day-controle",
+      "errors": [],
+      "placed": true,
+      "images": 4
+    },
+    {
+      "name": "encaixe-webgl-night-aceso",
+      "errors": [],
+      "placed": true,
+      "images": 4
+    },
+    {
+      "name": "encaixe-webgl-night-controle",
+      "errors": [],
+      "placed": true,
+      "images": 4
+    }
+  ]
+}

@@ -15,6 +15,7 @@ O Roger pediu que os dois agentes trabalhem em sincronia no mesmo repositório. 
 ## Quem faz o quê
 | Tarefa | Dono | Branch | Estado |
 |---|---|---|---|
+| Rodada 4 em GPU real: benchmark, Alpes/Chamonix à noite e conferência de Maquete, encaixe, chuva e prancha | Codex | `codex/r4-bench-atual` | Concluída sobre `5fc14ab` (05/12): 72 condições em `otimizacao/BENCH.md`, 18 capturas dos temas e relatório em `r4-conferencia/RELATORIO.md`. Alpes já legíveis após #175/#206; Maquete preserva a cena, mas a troca é lenta, sobretudo WebGL2/Ultra. Check (34 grupos) e smoke em GPU real (27 casos) passaram. Main posterior `4d97f5a` fora da medição. Nenhum ajuste próprio nos arquivos reservados ao Claude. PR em rascunho; merge pelo Roger |
 | Rodada 3 visual: água (4), noite (5), chão (3) e Holanda (7), dividida com o Claude pelo Roger | Codex | `codex/r3-agua`, `codex/r3-noite`, `codex/r3-chao`, `codex/r3-holanda` | PR separado por item, com antes/depois na RTX 3060. Relatórios em `docs/propostas/r3-<item>/` na branch correspondente. Reservados: materiais, pós e dados da Holanda; nenhum ajuste em tileBuilder, lib, life, frameBoard ou progress. Merge pelo Roger |
 | E5 Encostas no jogo todo (modelo do Astra) | Claude | `dorf/e5-encostas` | na `main` (#117) |
 | E6 Paisagem viva no jogo (ideia do Roger, referência do Astra) | Claude | `dorf/e5-encostas` | na `main` (#117); continuidade nas linhas de celeiros e canais |

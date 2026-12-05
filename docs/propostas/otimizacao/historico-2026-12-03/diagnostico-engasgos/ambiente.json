@@ -1,0 +1,23 @@
+{
+  "base": "ddf3a613a05d09b226b626beefda12780f3148ba",
+  "buildSha256": "68fa70c3ed4f78317592f47315feabef47bc43ba1fa6a4dccd156e096a9cdfd7",
+  "driver": "621.01",
+  "started": "2026-12-04T21:39:34.464Z",
+  "browser": "158.0.8127.89",
+  "executablePath": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "args": [
+    "--use-angle=d3d11",
+    "--enable-unsafe-webgpu",
+    "--ignore-gpu-blocklist"
+  ],
+  "cpu": "AMD Ryzen 7 5700X 8-Core Processor             ",
+  "cores": 16,
+  "memoryGB": 95.89148712158203,
+  "os": "Windows_NT 10.0.26300 x64",
+  "viewport": [
+    1920,
+    1080
+  ],
+  "deviceScaleFactor": 1,
+  "protocol": "Semente 7, 60 jogadas, 15 s por nível; etapas do #bench em páginas isoladas. Telemetria ampliada sem alterar o desenho."
+}
