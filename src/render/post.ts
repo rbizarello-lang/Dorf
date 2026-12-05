@@ -224,8 +224,8 @@ export const postOptions = { macro: false, slant: false, mediumTilt: false };
 /**
  * Desfoque de miniatura (tilt-shift): a imagem nítida numa faixa horizontal no meio da tela e
  * borrada para o alto e para o pé, o ar de maquete das referências. Custa uma cópia em meia
- * resolução (média de 4 amostras) e uma passada de 16 amostras em espiral, só onde a máscara
- * passa de zero: sem profundidade, então não há halo em volta das peças, e o centro sai idêntico.
+ * resolução (média de 4 amostras) e uma passada de 16 amostras em espiral, onde o raio do borrão
+ * passa de `P.blurPx` pixels: sem profundidade, então não há halo em volta das peças, e o centro sai idêntico.
  * A câmera orbital mantém o foco no centro da tela, então a faixa nítida segue o foco sozinha.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -276,7 +276,7 @@ const tiltShift = (full: any, viewZ: any, taps = 16) => {
     // antes (`smoothstep(0, 0.1, m)`, `?nitidez=base`) a imagem já trocava pela meia resolução onde o raio mal passava de um
     // pixel. No zoom de jogo isso amolecia o alto e o pé da tela inteiros (58% da altura), sem desfoque que se visse; no foco
     // macro da Maquete a zona nítida escapava disso, e era por isso que ela parecia mais definida. Agora a imagem fica a cheia
-    // até o raio passar de um texel da meia resolução (`BLUR_PX`).
+    // até o raio do borrão passar de `BLUR_PX` pixels da imagem cheia (perto de um texel da meia resolução).
     const px = radius.div(texel.y);
     const blend = select(P.blurPx.greaterThan(0), smoothstep(P.blurPx, P.blurPx.mul(3), px), smoothstep(0, 0.1, m));
     return vec4(mix(sharp.rgb, acc.div(taps), blend), sharp.a);
