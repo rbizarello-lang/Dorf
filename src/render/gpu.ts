@@ -42,12 +42,37 @@ function instancesAsAttributes(renderer: THREE.WebGPURenderer) {
 }
 
 /**
+ * Perda da placa de vídeo (driver reiniciado, aba que ficou muito tempo em segundo plano, o sistema que tomou a GPU de volta).
+ * O three só escreve no console e para de desenhar para sempre: a tela congelava sem aviso nenhum. Quem se inscreve aqui é
+ * avisado uma vez por sessão, com a API que caiu ('WebGPU' ou 'WebGL'), venha a perda do mapa ou da peça da pilha.
+ */
+type LostFn = (api: string) => void;
+const lostFns: LostFn[] = [];
+let lostApi: string | null = null;
+
+export function onGraphicsLost(fn: LostFn) {
+  lostFns.push(fn);
+  if (lostApi !== null) fn(lostApi);
+}
+
+function watchLoss(renderer: THREE.WebGPURenderer) {
+  const base = renderer.onDeviceLost.bind(renderer);
+  renderer.onDeviceLost = (info) => {
+    base(info);
+    if (lostApi !== null) return;
+    lostApi = info.api;
+    for (const fn of lostFns) fn(lostApi);
+  };
+}
+
+/**
  * `trackTimestamp` liga as consultas de tempo da GPU (timestamp query no WebGPU, EXT_disjoint_timer_query
  * no WebGL2): só para `?bench` e `?gpu`, porque cada passe ganha duas escritas e a leitura volta por mapAsync.
  */
 export async function createRenderer(canvas: HTMLCanvasElement, forceWebGL: boolean, trackTimestamp = false) {
   patchSwizzle();
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL, powerPreference: 'high-performance', trackTimestamp });
+  watchLoss(renderer);
   await renderer.init();
   instancesAsAttributes(renderer);
   const backend: Backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';

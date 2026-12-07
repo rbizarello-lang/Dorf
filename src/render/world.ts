@@ -20,6 +20,7 @@ import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE, START_YAW } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
+import { retire, sweepRetired } from './retire';
 import { BODY, Lib, WONDER_PODIUM, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { BEAM_SPEED, makeBeam } from './beam';
 import { VIA, deckAt, viaductDeck, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
@@ -369,7 +370,7 @@ class Pool {
       (this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
       this.parent.remove(old);
       old.geometry.dispose();
-      old.dispose();
+      retire(old);
       this.full = true;
     }
     this.mesh.setMatrixAt(this.count, m);
@@ -435,7 +436,7 @@ class Pool {
     this.mesh.boundingSphere = old.boundingSphere;
     this.parent.remove(old);
     old.geometry.dispose();
-    old.dispose();
+    retire(old);
     this.full = true;
   }
 
@@ -472,7 +473,7 @@ class Pool {
   dispose() {
     this.parent.remove(this.mesh);
     this.mesh.geometry.dispose();
-    this.mesh.dispose();
+    retire(this.mesh);
   }
 }
 interface WaterRange {
@@ -790,10 +791,18 @@ class Chunk {
     return { used: this.gN * 28 + this.iN * 4, reserved: this.gPos.byteLength + this.gCol.byteLength + this.gSpl.byteLength + this.gIdx.byteLength, vertices: this.gN, indices: this.iN };
   }
 
+  /**
+   * Solta o bloco. Descartar só a geometria não basta: no three r186 o objeto de desenho de cada malha fica preso por um ouvinte no
+   * material, e o material do chão e o da água duram a sessão. Sem o `dispose` da malha, cada reconstrução do mapa (partida nova,
+   * desfazer, troca de tema) deixava para trás os blocos antigos com os vetores deles (uns 5 MB por vez com 60 peças). O `dispose`
+   * é adiado (`retire`) para os blocos novos não terem de compilar os mesmos shaders de novo.
+   */
   dispose(parent: THREE.Object3D) {
     parent.remove(this.ground, this.water);
     this.ground.geometry.dispose();
     this.water.geometry.dispose();
+    retire(this.ground);
+    retire(this.water);
   }
 }
 
@@ -1108,7 +1117,10 @@ export class World {
     const d = LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase ? b.decos.find((o) => o.key === 'special:lighthouse') : undefined;
     let beam = this.beams.get(key);
     if (!d) {
-      if (beam) this.cloudScene.remove(beam);
+      if (beam) {
+        this.cloudScene.remove(beam);
+        beam.dispose();
+      }
       this.beams.delete(key);
       return;
     }
@@ -2812,7 +2824,10 @@ export class World {
     for (const d of this.drops) d.live.dispose();
     this.drops = [];
     this.chimMap.clear();
-    for (const beam of this.beams.values()) this.cloudScene.remove(beam);
+    for (const beam of this.beams.values()) {
+      this.cloudScene.remove(beam);
+      beam.dispose();
+    }
     this.beams.clear();
     this.chimDirty = true;
     this.sprites.clear();
@@ -6043,6 +6058,8 @@ export class World {
     seaMap.flush();
     if (this.post) this.post.pipeline.render();
     else this.renderer.render(this.scene, this.camera);
+    // As malhas aposentadas saem depois do desenho: as que as substituíram já seguram os programas de shader.
+    sweepRetired();
     if (this.gpuOn) this.pollGpu();
 
     this.preview.render(realDt);

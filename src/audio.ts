@@ -76,7 +76,9 @@ export class Sfx {
 
   unlock() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      // Qualquer estado parado, não só 'suspended': o Safari do iOS deixa o contexto em 'interrupted' depois de uma ligação
+      // ou da Siri, e o som não voltava no toque seguinte.
+      if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') void this.ctx.resume();
       return;
     }
     try {

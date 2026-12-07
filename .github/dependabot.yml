@@ -1,0 +1,32 @@
+# Atualizações de dependências propostas pelo Dependabot, uma vez por semana.
+# Cada proposta é um pull request comum: passa pela CI e espera o merge como os outros.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      # Correções e versões menores das ferramentas de build e de teste vêm juntas, num PR só.
+      ferramentas:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # O three muda a API e o texto dos shaders entre versões menores (r186 hoje): a troca
+      # é uma etapa de trabalho, com capturas e smoke, não uma atualização automática.
+      # Aviso de segurança continua chegando: o `ignore` não vale para ele.
+      - dependency-name: three
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: '@types/three'
+        update-types: [version-update:semver-major, version-update:semver-minor]
+
+  # As ações dos fluxos (.github/workflows) estão presas ao commit; o Dependabot troca o
+  # commit e o comentário da versão juntos.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2

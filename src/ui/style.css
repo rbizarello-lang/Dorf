@@ -1157,6 +1157,11 @@ body.capture .over-chip {
   z-index: 10;
 }
 
+/* Aviso de parada (placa de vídeo perdida, quadro que falha sem parar): por cima de tudo, inclusive do modo foto e dos avisos. */
+.modal.halt {
+  z-index: 60;
+}
+
 /* Menu de modos: a lista é longa e cobre quase a altura toda, então a barra de cima aparecia pelas
    bordas do diálogo. Fundo mais escuro (e um leve desfoque) para só o menu chamar o olhar. */
 .modal:has(.modes) {
