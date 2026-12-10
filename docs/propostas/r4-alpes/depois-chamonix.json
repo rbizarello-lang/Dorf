@@ -1,0 +1,376 @@
+{
+  "browser": "158.0.8127.89",
+  "buildSha256": "62a54b7795c4eb81e3d38983ab112d837d806f18c0afd6deb1ac42fc98d100fc",
+  "viewport": [
+    1920,
+    1080
+  ],
+  "records": [
+    {
+      "name": "noite-panorama",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=night&timescale=0.01&gpu=&debug=&theme=chamonix&focus=3&zoom=18",
+      "stats": {
+        "fps": 60.0193610842207,
+        "ms": 16.66129032258065,
+        "cpu": 4.332258064419992,
+        "calls": 93,
+        "triangles": 293445,
+        "chunks": 4,
+        "pools": 41,
+        "instances": 7047,
+        "groundTris": 59118,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 45,
+          "villagers": 32,
+          "chats": 0,
+          "scout": 1,
+          "animals": 58,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "ibex": 0,
+            "deer": 0,
+            "fox": 0,
+            "duck": 0,
+            "marmot": 0
+          },
+          "spinners": 3,
+          "birds": 16,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 75,
+          "tris": 29666,
+          "top": 6.69,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 241,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 4.9541216700905455
+      },
+      "images": [
+        "depois-noite-panorama.jpg"
+      ],
+      "errors": [],
+      "cost": null
+    },
+    {
+      "name": "noite-vila",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=night&timescale=0.01&gpu=&debug=&theme=chamonix&focus=3&zoom=7",
+      "stats": {
+        "fps": 59.999999999999986,
+        "ms": 16.66666666666667,
+        "cpu": 4.810000000397364,
+        "calls": 107,
+        "triangles": 412393,
+        "chunks": 4,
+        "pools": 41,
+        "instances": 7047,
+        "groundTris": 59118,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 45,
+          "villagers": 32,
+          "chats": 0,
+          "scout": 1,
+          "animals": 58,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "ibex": 0,
+            "deer": 0,
+            "fox": 0,
+            "duck": 0,
+            "marmot": 0
+          },
+          "spinners": 3,
+          "birds": 20,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 75,
+          "tris": 29666,
+          "top": 6.69,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 237,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 5.172749736698015
+      },
+      "images": [
+        "depois-noite-vila.jpg"
+      ],
+      "errors": [],
+      "cost": null
+    },
+    {
+      "name": "noite-rasante",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=night&timescale=0.01&gpu=&debug=&theme=chamonix&focus=3&zoom=11&pitch=0.45&yaw=1.2",
+      "stats": {
+        "fps": 60.00774293457214,
+        "ms": 16.664516129032275,
+        "cpu": 5.535483870775469,
+        "calls": 107,
+        "triangles": 383071,
+        "chunks": 4,
+        "pools": 41,
+        "instances": 7047,
+        "groundTris": 59118,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 45,
+          "villagers": 32,
+          "chats": 0,
+          "scout": 1,
+          "animals": 58,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "ibex": 0,
+            "deer": 0,
+            "fox": 0,
+            "duck": 0,
+            "marmot": 0
+          },
+          "spinners": 3,
+          "birds": 19,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 75,
+          "tris": 29666,
+          "top": 6.69,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 214,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 5.271531791937076
+      },
+      "images": [
+        "depois-noite-rasante.jpg"
+      ],
+      "errors": [],
+      "cost": null
+    },
+    {
+      "name": "dia-vila",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=day&timescale=0.01&gpu=&debug=&theme=chamonix&focus=3&zoom=7",
+      "stats": {
+        "fps": 60.00774293457213,
+        "ms": 16.66451612903228,
+        "cpu": 5.412903225710315,
+        "calls": 110,
+        "triangles": 413527,
+        "chunks": 4,
+        "pools": 41,
+        "instances": 7047,
+        "groundTris": 59118,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 45,
+          "villagers": 32,
+          "chats": 0,
+          "scout": 1,
+          "animals": 58,
+          "passages": 0,
+          "fauna": 8,
+          "faunaKinds": {
+            "ibex": 4,
+            "deer": 0,
+            "fox": 0,
+            "duck": 2,
+            "marmot": 2
+          },
+          "spinners": 3,
+          "birds": 19,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 75,
+          "tris": 29666,
+          "top": 6.69,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 215,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 5.136325662932155
+      },
+      "images": [
+        "depois-dia-vila.jpg"
+      ],
+      "errors": [],
+      "cost": null
+    },
+    {
+      "name": "noite-ultra",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=ultra&time=night&timescale=0.01&gpu=&debug=&theme=chamonix&focus=3&zoom=7",
+      "stats": {
+        "fps": 59.999999999999986,
+        "ms": 16.66666666666667,
+        "cpu": 5.660000000397364,
+        "calls": 107,
+        "triangles": 427137,
+        "chunks": 4,
+        "pools": 41,
+        "instances": 8506,
+        "groundTris": 58969,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 48,
+          "villagers": 32,
+          "chats": 0,
+          "scout": 1,
+          "animals": 60,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "ibex": 0,
+            "deer": 0,
+            "fox": 0,
+            "duck": 0,
+            "marmot": 0
+          },
+          "spinners": 3,
+          "birds": 17,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgpu",
+        "shadowDraws": 0,
+        "shadowPasses": 6,
+        "range": {
+          "on": true,
+          "shown": 75,
+          "tris": 29666,
+          "top": 6.69,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "ultra",
+        "res": 1,
+        "pace": 0,
+        "steps": 215,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 5.211159780891491
+      },
+      "images": [
+        "depois-noite-ultra.jpg"
+      ],
+      "errors": [],
+      "cost": null
+    },
+    {
+      "name": "noite-webgl",
+      "query": "mode=zen&seed=11&auto=45&viva=1&quality=high&time=night&timescale=0.01&gpu=&debug=&theme=chamonix&focus=3&zoom=7&webgl=",
+      "stats": {
+        "fps": 60,
+        "ms": 16.666666666666668,
+        "cpu": 6.016666665673256,
+        "calls": 107,
+        "triangles": 412145,
+        "chunks": 4,
+        "pools": 41,
+        "instances": 7047,
+        "groundTris": 59118,
+        "life": {
+          "boats": 3,
+          "vehicles": 1,
+          "folk": 45,
+          "villagers": 32,
+          "chats": 0,
+          "scout": 1,
+          "animals": 58,
+          "passages": 0,
+          "fauna": 0,
+          "faunaKinds": {
+            "ibex": 0,
+            "deer": 0,
+            "fox": 0,
+            "duck": 0,
+            "marmot": 0
+          },
+          "spinners": 3,
+          "birds": 19,
+          "balloons": 0,
+          "migrants": 0
+        },
+        "eggSky": 0,
+        "backend": "webgl2",
+        "shadowDraws": 0,
+        "shadowPasses": 2,
+        "range": {
+          "on": true,
+          "shown": 75,
+          "tris": 29666,
+          "top": 6.69,
+          "draws": 3
+        },
+        "tiles": 46,
+        "quality": "high",
+        "res": 1,
+        "pace": 0,
+        "steps": 235,
+        "settling": "vazio",
+        "gpu": "GeForce RTX 3060",
+        "gpuMs": 10.845116603173828
+      },
+      "images": [
+        "depois-noite-webgl.jpg"
+      ],
+      "errors": [],
+      "cost": null
+    }
+  ]
+}

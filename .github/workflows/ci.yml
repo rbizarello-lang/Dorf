@@ -14,7 +14,9 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Preso no 24.04: o ubuntu-latest passou ao 26.04 em dezembro de 2026 e lá o `playwright-core install --with-deps`
+    # não acha as fontes que pede (fonts-unifont, xfonts-cyrillic...) e o job cai antes do smoke.
+    runs-on: ubuntu-24.04
     # Com as Encostas e a Paisagem viva o smoke leva de 9 a 12 min no runner (software); 15 min de limite cortava o job no fim.
     timeout-minutes: 25
     steps:
