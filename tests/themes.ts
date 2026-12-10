@@ -4,6 +4,8 @@ import { THEMES, themeById } from '../src/themes/themes';
 import { migrateBests } from '../src/themes/legacy';
 import { MODES } from '../src/core/modes';
 import { cleanProgress, Progress } from '../src/ui/progress';
+import { Game } from '../src/core/game';
+import { DEFAULT_RULES } from '../src/core/board';
 
 let fails = 0;
 const ok = (c: boolean, msg: string) => {
@@ -112,6 +114,37 @@ ok(themeById('inexistente').id === 'holanda', 'id desconhecido vale o padrão');
   ok(p.data.themes.sakura?.games === 3 && p.data.totals.games === 9, 'o Progress lê o registro dos removidos sem quebrar');
   s.set('progress', '{"themes": "quebrado", "totals": 7}');
   ok(new Progress(s, ids).data.totals.games === 0, 'progresso quebrado começa do zero');
+}
+
+// --- progresso com o jogo aberto em duas abas: cada aba soma ao que a outra já gravou, nenhuma grava por cima
+{
+  const ids = THEMES.map((t) => t.id);
+  const s = new Mem();
+  const a = new Progress(s, ids);
+  const b = new Progress(s, ids);
+  const board = new Game(3, DEFAULT_RULES).board;
+  a.commit(board, 'holanda', false);
+  b.commit(board, 'egito', true);
+  const lido = new Progress(s, ids).data;
+  ok(lido.totals.games === 2 && lido.totals.wonders === 1, 'duas abas: as duas partidas ficam nos totais');
+  ok(lido.themes.holanda?.games === 1 && lido.themes.egito?.games === 1 && lido.themes.egito.wonder, 'duas abas: o registro de cada tema fica');
+  a.commit(board, 'holanda', false);
+  ok(a.data.totals.games === 3 && a.data.themes.egito?.games === 1, 'duas abas: a primeira aba enxerga o que a segunda gravou');
+  // Gravação recusada (armazenamento cheio ou privado): o guardado velho não toma o lugar do progresso da sessão.
+  const cheio = new Mem();
+  const p = new Progress(cheio, ids);
+  p.commit(board, 'holanda', false);
+  cheio.set = () => {};
+  p.commit(board, 'holanda', false);
+  p.commit(board, 'holanda', false);
+  ok(p.data.totals.games === 3, 'gravação recusada: os totais da sessão seguem na memória');
+  // Guardado ilegível escrito por fora: fica a cópia da memória.
+  const sujo = new Mem();
+  const q = new Progress(sujo, ids);
+  q.commit(board, 'holanda', false);
+  sujo.set('progress', '{quebrado');
+  q.commit(board, 'holanda', false);
+  ok(q.data.totals.games === 2, 'guardado ilegível: fica a cópia da memória');
 }
 
 if (fails) {

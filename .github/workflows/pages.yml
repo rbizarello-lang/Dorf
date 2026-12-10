@@ -1,4 +1,23 @@
-# Publica o jogo no GitHub Pages a cada push na main.
+# Publica o jogo no GitHub Pages DEPOIS que a CI da main passa.
+#
+# Antes este fluxo rodava a cada push na main, sem esperar a CI: em 04/12/2026 a
+# página foi ao ar com a CI vermelha. Agora quem o dispara é o fim da CI
+# (`workflow_run`), e o "porteiro" abaixo só deixa publicar quando:
+#   1. a CI terminou com sucesso;
+#   2. ela rodou sobre a main deste repositório (push ou disparo manual), nunca
+#      sobre um pull request;
+#   3. o commit testado ainda é a ponta da main (com vários merges seguidos só o
+#      último é publicado, e uma publicação antiga nunca passa por cima da nova).
+# Na prática a página muda uns 15 minutos depois do merge, quando a CI fica
+# verde. CI vermelha ou cancelada não publica nada: a página fica como estava.
+#
+# O disparo manual ("Run workflow", na main) republica a ponta da main, e só se
+# houver uma CI verde para esse mesmo commit. Serve para repetir uma publicação
+# que falhou por motivo do GitHub. Não há atalho para publicar sem a CI.
+#
+# Este arquivo só vale na versão que está na main (regra do `workflow_run`):
+# mudança nele feita num pull request só é exercitada depois do merge.
+#
 # O Vite já usa base './' (vite.config.ts): o index.html é um arquivo único e os
 # caminhos relativos funcionam em https://rbizarello-lang.github.io/Dorf/ sem
 # prefixo absoluto. Não troque o base por '/' — num repositório de projeto isso
@@ -6,41 +25,104 @@
 name: Páginas
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+# Nada por padrão: cada job pede só o que usa. Só o `deploy` pode escrever no Pages.
+permissions: {}
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
+  porteiro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.decide.outputs.sha }}
+    steps:
+      - id: decide
+        # Os valores do evento entram por variável de ambiente, nunca colados no
+        # texto do script: o nome de uma branch é texto de quem a criou.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+        run: |
+          set -euo pipefail
+          skip() { echo "::notice::Nada publicado: $1"; exit 0; }
+
+          if [ "$EVENT" = workflow_run ]; then
+            [ "$RUN_CONCLUSION" = success ] || skip "a CI terminou como '$RUN_CONCLUSION'."
+            case "$RUN_EVENT" in
+              push|workflow_dispatch) ;;
+              *) skip "a CI rodou por '$RUN_EVENT', não sobre a main." ;;
+            esac
+            [ "$RUN_BRANCH" = main ] || skip "a CI rodou em outra branch."
+            [ "$RUN_REPO" = "$GITHUB_REPOSITORY" ] || skip "a CI rodou em outro repositório."
+            sha=$RUN_SHA
+          else
+            [ "$REF" = refs/heads/main ] || skip "o disparo manual só vale na main."
+            sha=$GITHUB_SHA
+            green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&status=success&per_page=1" --jq .total_count)
+            [ "$green" -ge 1 ] || skip "não há CI verde para $sha. Rode a CI na main e tente de novo."
+          fi
+
+          case "$sha" in
+            *[!0-9a-f]*|'') echo "::error::Commit inesperado: '$sha'"; exit 1 ;;
+          esac
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          [ "$sha" = "$tip" ] || skip "$sha não é mais a ponta da main ($tip); a CI do commit mais novo publica."
+
+          echo "Publicando $sha."
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: porteiro
+    if: needs.porteiro.outputs.sha != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      # Ações presas ao commit: a etiqueta (v5) pode ser movida por quem controla
+      # a ação, o commit não. O Dependabot propõe as atualizações (dependabot.yml).
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.porteiro.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
           path: dist
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

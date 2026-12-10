@@ -148,14 +148,17 @@ function countBoard(b: Board, wonderDone: boolean) {
 
 export class Progress {
   data: ProgressData;
+  /** O texto guardado como este objeto o viu pela última vez (lido ou gravado): mudou, foi outra aba. */
+  private seen: string | null;
 
   constructor(
     private store: Store,
-    themeIds: readonly string[],
+    private themeIds: readonly string[],
   ) {
+    this.seen = store.get('progress');
     let raw: unknown = null;
     try {
-      raw = JSON.parse(store.get('progress') ?? 'null');
+      raw = JSON.parse(this.seen ?? 'null');
     } catch {
       /* ilegível: começa do zero */
     }
@@ -164,6 +167,25 @@ export class Progress {
 
   private save() {
     this.store.set('progress', JSON.stringify(this.data));
+    // Relido, e não o texto que acabou de sair: se o navegador recusou a gravação, o guardado ficou velho, e lembrar dele
+    // impede o `refresh` de trocar o progresso da sessão por ele.
+    this.seen = this.store.get('progress');
+  }
+
+  /**
+   * Antes de somar qualquer coisa, pega o que outra aba gravou. Cada aba guardava a cópia que leu ao abrir e gravava por cima:
+   * com o jogo aberto em duas abas, a partida acabada numa apagava dos totais a partida acabada na outra (e as peças
+   * liberadas lá). Sem nada guardado ou com o guardado ilegível, fica a cópia da memória.
+   */
+  private refresh() {
+    const raw = this.store.get('progress');
+    if (raw === null || raw === this.seen) return;
+    this.seen = raw;
+    try {
+      this.data = sanitize(JSON.parse(raw), this.themeIds);
+    } catch {
+      /* ilegível: fica a cópia da memória */
+    }
   }
 
   /** Peças liberadas, na ordem fixa. */
@@ -181,6 +203,7 @@ export class Progress {
    * A maravilha pronta nesta partida conta, mesmo antes de a partida entrar nos totais.
    */
   unlockMonuments(b: Board, wonderDone: boolean): MonumentKind[] {
+    this.refresh();
     const due = monumentsDue(
       { lumber: b.synergyCount.lumber, relics: b.sites.filter((s) => s.found && s.kind === 'relic').length, wonder: wonderDone },
       { relics: this.data.siteKinds.relic, wonders: this.data.totals.wonders },
@@ -198,6 +221,7 @@ export class Progress {
    * Devolve as recém-liberadas, para avisar na hora.
    */
   unlockLive(b: Board): SpecialKind[] {
+    this.refresh();
     const cur = countBoard(b, false).totals;
     const fresh: SpecialKind[] = [];
     for (const k of SPECIAL_KINDS) {

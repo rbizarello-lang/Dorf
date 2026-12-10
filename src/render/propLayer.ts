@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { retire } from './retire';
 
 // Detalhes vivos, rodada 2: os enfeites parados (`prop:<kit>`, espantalho) de uma região inteira numa malha só. Com um lote
 // instanciado por kit, cada tipo de enfeite custava um draw call (e outro na sombra) por região; o tema passou de 4 para mais de
@@ -264,5 +265,7 @@ export class PropLayer {
   dispose() {
     this.parent.remove(this.mesh);
     this.mesh.geometry.dispose();
+    // A malha também: o material dos enfeites dura a sessão e seguraria esta malha, com os vértices dela (ver `Chunk.dispose`).
+    retire(this.mesh);
   }
 }

@@ -23,7 +23,7 @@ import { PITCH_MAX, PITCH_MIN, START_YAW } from './render/cameraRig';
 import { DynRes } from './render/dynres';
 import { groundMap } from './render/groundMap';
 import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from './render/framePacing';
-import { readGpuInfo } from './render/gpu';
+import { onGraphicsLost, readGpuInfo } from './render/gpu';
 import { autoStartTier, gpuName, tierForGpu } from './render/gpuTier';
 import { A as FOG } from './render/atmosphere';
 import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
@@ -174,6 +174,26 @@ async function createWorld(): Promise<World> {
   }
 }
 const world = await createWorld();
+/**
+ * Parada sem volta: a placa de vídeo caiu, ou o quadro falha sem parar. O jogo congelava em silêncio (o three só escreve no
+ * console e deixa de desenhar); agora um cartão só, por cima de tudo, diz o que houve e oferece recarregar. A partida é gravada
+ * a cada jogada, então quem recarrega continua de onde parou.
+ */
+let halted = false;
+function halt(title: string, text: string) {
+  if (halted) return;
+  halted = true;
+  bootDone(true);
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    `<div class="modal halt"><div class="sheet" role="alertdialog" aria-labelledby="halt-t"><h2 id="halt-t">${title}</h2><p>${text}</p><div class="row"><button class="primary" type="button" id="halt-reload">Recarregar</button></div></div></div>`,
+  );
+  const btn = document.getElementById('halt-reload');
+  btn?.addEventListener('click', () => location.reload());
+  btn?.focus();
+}
+const HALT_SAVED = 'A partida é guardada a cada jogada: recarregue a página para continuar de onde parou.';
+onGraphicsLost(() => halt('A placa de vídeo parou de responder', `O navegador ou o sistema reiniciou a placa de vídeo e o mapa não pode mais ser desenhado. ${HALT_SAVED}`));
 // Encaixe fluido: ligado por padrão no modo Relevo (`World.setPieceRelief`); `?fluido=0` desliga e `?fluido` liga em qualquer modo.
 // Vem antes de qualquer peça, para o desenho de todas já nascer deslocado.
 {
@@ -412,6 +432,7 @@ function showA11y() {
     </form>`);
   const form = hud.modalBody.querySelector('form')!;
   form.addEventListener('change', () => {
+    const safeWas = a11y.safe;
     const text = (form.querySelector('input[name="text"]:checked') as HTMLInputElement | null)?.value;
     a11y.text = text === 's' || text === 'l' ? text : 'm';
     a11y.safe = (form.querySelector('input[name="safe"]') as HTMLInputElement).checked;
@@ -426,7 +447,6 @@ function showA11y() {
     followOn = (form.querySelector('input[name="follow"]') as HTMLInputElement).checked;
     store.set('follow', followOn ? '1' : '0');
     store.set('viva', (form.querySelector('input[name="viva"]') as HTMLInputElement).checked ? '1' : '0');
-    world.vivaOn = vivaWanted(mode);
     const maquete = (form.querySelector('input[name="maquete"]') as HTMLInputElement).checked;
     if (maquete !== maqueteOn) {
       maqueteOn = maquete;
@@ -434,11 +454,16 @@ function showA11y() {
       world.setMiniatura(miniParts());
     }
     applyA11y();
-    const s = shownTheme();
-    world.setTheme(s, game.board);
-    hud.applyTheme(s);
-    hud.renderQuests(game.board.quests, s);
-    minimap.rebuild(game.board.list, s.terrainColors, game.board.ports);
+    // Só duas opções mudam o que o mapa desenha: as cores seguras (o tema) e a Paisagem viva (os estágios). As outras são da
+    // interface e da câmera; refazer o tema e o tabuleiro a cada caixa marcada parava o jogo meio segundo com 60 peças.
+    if (a11y.safe !== safeWas) {
+      world.vivaOn = vivaWanted(mode);
+      const s = shownTheme();
+      world.setTheme(s, game.board);
+      hud.applyTheme(s);
+      hud.renderQuests(game.board.quests, s);
+      minimap.rebuild(game.board.list, s.terrainColors, game.board.ports);
+    } else world.setViva(vivaWanted(mode), game.board);
   });
   form.querySelector('button')!.addEventListener('click', () => hud.hideModal());
 }
@@ -648,6 +673,13 @@ const benchPlan = (what: string | null): { mode: string; level: Quality }[] =>
 // O seletor em tempo real vai até o Ultra. O Cinema só existe na foto e no vídeo; para medir o Cinema ao
 // vivo, `?quality=cinema` vale junto de um gancho de depuração (debug, perf, stress, auto ou demo).
 const QUALITIES: QualityMode[] = ['auto', 'ultra', 'high', 'medium', 'low'];
+/** Parâmetro numérico da URL: o número dentro da faixa (cortado nas pontas), ou nada se não for um número. */
+function numQ(name: string, min: number, max: number): number | undefined {
+  const raw = params.get(name);
+  if (raw === null || raw.trim() === '') return undefined;
+  const v = Number(raw);
+  return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : undefined;
+}
 const pickQ = (v: string | null) => (v && (QUALITIES as string[]).includes(v) ? (v as QualityMode) : v === 'cinema' ? 'ultra' : null);
 const urlQuality = params.get('quality');
 const debugCinema = urlQuality === 'cinema' && ['debug', 'perf', 'stress', 'auto', 'demo'].some((k) => params.has(k));
@@ -874,8 +906,22 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   return true;
 }
 
+/**
+ * Partida guardada que um link de outra partida deixou de lado ao abrir (`start`). Enquanto ela está aqui o `persist` não grava
+ * por cima: ela só sai do armazenamento quando quem joga escolhe a partida do link, no cartão (`askLinked`) ou pondo a primeira
+ * peça nela. Antes, abrir um link compartilhado apagava a partida em andamento sem perguntar.
+ */
+let heldSave: Save | null = null;
+let heldHinted: string | null = null;
+/** Com menos peças que isto a partida em andamento não merece pergunta nem aviso ao ser trocada. */
+const KEEP_MOVES = 3;
+
 function persist() {
   if (special) return;
+  if (heldSave) {
+    if (!moves.length) return;
+    heldSave = null;
+  }
   if (isOver()) store.set('save', null);
   else store.set('save', JSON.stringify(snapshot()));
 }
@@ -918,7 +964,7 @@ function readSave(): Save | null {
 
 /** Nova partida pedida pelo jogador: confirma se há uma partida em andamento. */
 function newGameWarning() {
-  return !isOver() && moves.length >= 3 ? `<p class="muted">A partida atual (${moves.length} peças, ${game.board.score.toLocaleString('pt-BR')} pontos) será descartada.</p>` : '';
+  return !isOver() && moves.length >= KEEP_MOVES ? `<p class="muted">A partida atual (${moves.length} peças, ${game.board.score.toLocaleString('pt-BR')} pontos) será descartada.</p>` : '';
 }
 
 function requestNewGame() {
@@ -2187,6 +2233,10 @@ hud.modal.addEventListener('click', (e) => {
     requestNewGame();
     return;
   }
+  if (act === 'link-keep' || act === 'link-go') {
+    answerLinked(act === 'link-keep');
+    return;
+  }
   if (act === 'film') {
     // O diálogo de exportação toma o lugar do placar final.
     capture.showExportDialog('film');
@@ -2303,6 +2353,12 @@ function pickTheme(t: Theme) {
   if (capture.take) capture.stopTake('A gravação terminou aqui: o vídeo fica no tema em que começou.');
   theme = dressed(t);
   store.set('theme', t.id);
+  // Partida acabada: a partida nova já veste o tema no mapa, no HUD e no som. Fazer as duas coisas montava o mundo duas vezes.
+  if (isOver()) {
+    rulesTheme = t;
+    newGame();
+    return;
+  }
   hud.applyTheme(shownTheme());
   showCrest();
   world.setTheme(shownTheme(), game.board);
@@ -2312,10 +2368,7 @@ function pickTheme(t: Theme) {
   hud.renderQuests(game.board.quests, shownTheme());
   minimap.rebuild(game.board.list, shownTheme().terrainColors, game.board.ports);
   refreshHud(true);
-  if (isOver()) {
-    rulesTheme = t;
-    newGame();
-  } else if (!mode.daily && JSON.stringify(rulesFor(t, game.seed)) !== JSON.stringify(game.rules)) {
+  if (!mode.daily && JSON.stringify(rulesFor(t, game.seed)) !== JSON.stringify(game.rules)) {
     hud.toast(`${t.ruleNote ?? 'Regras padrão.'} Vale a partir da próxima partida.`);
   }
 }
@@ -2918,7 +2971,12 @@ function mapFrame() {
   });
 }
 
+/** Quadros seguidos com erro até o jogo parar e avisar (`halt`): meio segundo a 60 qps. Um quadro que passa zera a conta. */
+const FRAME_FAILS = 30;
+let frameFails = 0;
+
 function frame(now: number) {
+  if (halted) return;
   try {
     if (prevRaf) refresh.push(now - prevRaf);
     prevRaf = now;
@@ -2936,9 +2994,15 @@ function frame(now: number) {
     if (shouldRender(now, lastStep, paceFps)) {
       lastStep = now;
       step(now);
+      frameFails = 0;
     }
+  } catch (err) {
+    // Um quadro que falha não derruba o jogo, o seguinte pode passar. O mesmo erro em todo quadro é outra coisa: a tela ficava
+    // parada, o console enchia e ninguém avisava quem joga. O erro segue adiante como sempre (console, smoke).
+    if (++frameFails >= FRAME_FAILS) halt('O jogo parou de desenhar', `Um erro se repete a cada quadro e o mapa não pode mais ser atualizado. ${HALT_SAVED}`);
+    throw err;
   } finally {
-    requestAnimationFrame(frame);
+    if (!halted) requestAnimationFrame(frame);
   }
 }
 
@@ -3126,11 +3190,56 @@ function step(now: number) {
 
 // ------------------------------------------------------------------ início
 
+/** Retoma a partida guardada pelo replay; devolve false se ela não bate com as regras de agora (e avisa). */
+function resume(s: Save): boolean {
+  rulesTheme = themeById(s.rulesId);
+  mode = modeById(s.mode);
+  voyageSettings = s.voyage ?? DEFAULT_VOYAGE;
+  const ok = newGame(s.seed, s.moves, s.score, s.undone, s.specials);
+  if (ok && s.moves.length) hud.toast(`Partida retomada · ${s.moves.length} peças`);
+  else if (!ok) hud.toast('A partida salva é de uma versão anterior e não pôde ser retomada. Começando outra.');
+  return ok;
+}
+
+/** O cartão que pergunta, quando um link abre outra partida por cima de uma em andamento (`heldSave`). */
+function askLinked(s: Save) {
+  hud.showModal(`<h2>Abrir a partida do link?</h2>
+    <p>Este link abre outra partida (${mode.name} · ${theme.name}). Você tem uma partida em andamento: ${s.moves.length} peças, ${s.score.toLocaleString('pt-BR')} pontos (${modeById(s.mode).name} · ${themeById(s.rulesId).name}).</p>
+    <p class="muted">Só uma partida fica guardada por vez. A sua continua guardada até você escolher aqui ou pôr a primeira peça na partida do link.</p>
+    <div class="row"><button class="primary" type="button" data-act="link-keep">Continuar a minha partida</button><button class="secondary" type="button" data-act="link-go">Abrir a partida do link</button></div>`);
+}
+
+/** A resposta do cartão do link: `keep` volta à partida guardada, senão a do link passa a ser a guardada. */
+function answerLinked(keep: boolean) {
+  const s = heldSave;
+  heldSave = null;
+  hud.hideModal();
+  if (!s) return;
+  if (!keep) {
+    persist();
+    if (mode.id === 'entrepostos' && !linkedFreight) showFreight(true);
+    return;
+  }
+  // A paisagem volta a ser a de quem joga (o link pode ter trazido outra), e o endereço perde o link: recarregar não pergunta de novo.
+  theme = dressed(themeById(store.get('theme')));
+  store.set('hinted', heldHinted);
+  if (!resume(s)) {
+    rulesTheme = theme;
+    newGame();
+  }
+  try {
+    history.replaceState(null, '', location.pathname);
+  } catch {
+    /* página sem endereço próprio (prévia embutida): fica como está */
+  }
+}
+
 function start(data: unknown) {
   const hotData = data as (Partial<Save> & { theme?: string }) | undefined;
   if (hotData?.theme) theme = dressed(themeById(hotData.theme));
   applyQuality(qualityMode);
   let saved = special ? null : (validSave(hotData) ?? readSave());
+  const mine = saved;
   // Um link com ?seed= (desafio) vence a partida salva de outra semente.
   const wantSeed = params.has('bench') ? BENCH_SEED : Math.floor(Number(params.get('seed'))) || 0;
   if (saved && wantSeed > 0 && saved.seed !== wantSeed) saved = null;
@@ -3140,15 +3249,12 @@ function start(data: unknown) {
   const modeOverride = linkedMode === 'entrepostos' ? linkedMode : hashMode?.id;
   if (saved && modeOverride && saved.mode !== modeOverride) saved = null;
   if (saved?.mode === 'entrepostos' && ((linkedChart && saved.voyage?.layout !== linkedChart) || (linkedFreight && saved.voyage?.freight !== linkedFreight))) saved = null;
-  let resumed = false;
-  if (saved) {
-    rulesTheme = themeById(saved.rulesId);
-    mode = modeById(saved.mode);
-    voyageSettings = saved.voyage ?? DEFAULT_VOYAGE;
-    resumed = newGame(saved.seed, saved.moves, saved.score, saved.undone, saved.specials);
-    if (resumed && saved.moves.length) hud.toast(`Partida retomada · ${saved.moves.length} peças`);
-    else if (!resumed) hud.toast('A partida salva é de uma versão anterior e não pôde ser retomada. Começando outra.');
+  // O link venceu uma partida em andamento: ela fica guardada (`heldSave`) até quem joga dizer qual das duas quer.
+  if (!saved && mine && mine.moves.length >= KEEP_MOVES) {
+    heldSave = mine;
+    heldHinted = store.get('hinted');
   }
+  const resumed = saved ? resume(saved) : false;
   if (!resumed) {
     rulesTheme = theme;
     if (mode.id === 'entrepostos') voyageSettings = { layout: linkedChart ?? DEFAULT_VOYAGE.layout, freight: linkedFreight ?? DEFAULT_VOYAGE.freight };
@@ -3238,8 +3344,12 @@ function start(data: unknown) {
   if (params.has('bench')) void runBench();
   if (params.has('perf')) void (window as unknown as { __perf: (s?: number) => Promise<unknown> }).__perf(5);
   if (params.has('gallery')) (window as unknown as { __gallery: string[] }).__gallery = world.showGallery(params.get('gallery') ?? undefined, ['0', '1', '2', '3'].includes(params.get('era') ?? '') ? Number(params.get('era')) : undefined, (['0', '1', '2'].includes(params.get('lod') ?? '') ? Number(params.get('lod')) : 0) as 0 | 1 | 2);
-  if (params.has('yaw')) world.rig.yaw = world.rig.goalYaw = Number(params.get('yaw'));
-  if (params.has('zoom')) world.rig.dist = world.rig.goalDist = Number(params.get('zoom'));
+  // `?yaw=` (radianos) e `?zoom=` (distância da câmera) só valem como número de verdade (invariante 12): com `Number()` direto,
+  // um valor torto deixava a câmera em NaN e a tela vazia, sem erro nenhum. O zoom fica nos limites da própria câmera.
+  const yawQ = numQ('yaw', -1e6, 1e6);
+  const zoomQ = numQ('zoom', world.rig.minDist, world.rig.maxDist);
+  if (yawQ !== undefined) world.rig.yaw = world.rig.goalYaw = yawQ % (Math.PI * 2);
+  if (zoomQ !== undefined) world.rig.dist = world.rig.goalDist = zoomQ;
   // Inclinação guardada (ajuste em radianos) ou pedida pela URL (graus acima do chão, para capturas).
   const savedTilt = Number(store.get('tilt'));
   if (store.get('tilt') !== null && Number.isFinite(savedTilt) && Math.abs(savedTilt) <= 1) world.rig.tilt = world.rig.goalTilt = world.rig.clampTilt(savedTilt);
@@ -3252,7 +3362,7 @@ function start(data: unknown) {
   // ?spring=i centraliza na i-ésima nascente (modo Relevo); ?spring=mar.i, no i-ésimo lago que a água alcançou.
   if (params.has('spring')) {
     const [a, b] = (params.get('spring') ?? '').split('.');
-    (window as unknown as { __water: (i: number, zoom: number | undefined, mar: boolean) => unknown }).__water(Number(a === 'mar' ? b : a) || 0, params.has('zoom') ? Number(params.get('zoom')) : undefined, a === 'mar');
+    (window as unknown as { __water: (i: number, zoom: number | undefined, mar: boolean) => unknown }).__water(Number(a === 'mar' ? b : a) || 0, zoomQ, a === 'mar');
   }
   // ?step=rail ou ?step=water.1 (a i-ésima borda entre níveis): centraliza na rampa ou na cachoeira.
   if (params.has('step')) {
@@ -3271,7 +3381,8 @@ function start(data: unknown) {
   }
   // ?fall=1: centraliza na i-ésima cachoeira assentada (de frente, vista da casa mais baixa).
   if (params.has('fall')) (window as unknown as { __fall: (i: number) => unknown }).__fall(Number(params.get('fall')) || 0);
-  if (!special && !resumed && mode.id === 'entrepostos' && !linkedFreight) showFreight(true);
+  if (heldSave) askLinked(heldSave);
+  else if (!special && !resumed && mode.id === 'entrepostos' && !linkedFreight) showFreight(true);
   // A primeira visita começa jogando: a dica "Monte a paisagem" e a faixa de controles ensinam o primeiro lance,
   // e as outras dicas chegam quando o assunto acontece. A ajuda inteira fica no "?" (antes abria sozinha, com cinco abas).
   requestAnimationFrame((t) => {

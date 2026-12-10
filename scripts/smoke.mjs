@@ -96,6 +96,13 @@ const BUDGET = {
   cortes: [0, 0],
 };
 
+// Mapa refeito (`REBUILD.n` vezes, como no desfazer, na partida nova e na troca de tema), no mesmo caso do orçamento: [medida, teto] do
+// que pode sobrar. Antes de dezembro de 2026 cada reconstrução deixava ~5 MB de blocos antigos presos nos materiais e ligava 9
+// programas de shader de novo (medido na `main` de então: +19 MB e +36 programas em 4 reconstruções). Hoje as malhas velhas são
+// soltas (`retire.ts`), depois de as novas segurarem os programas: se um destes números voltar a crescer, um `dispose` de malha
+// deixou de ser feito ou voltou a ser feito na hora. Os ~3 MB que sobram não crescem com mais reconstruções (30 seguidas param em +3).
+const REBUILD = { n: 3, 'memória JS a mais (MB)': [3, 8], 'programas de shader a mais': [0, 2] };
+
 // Conta os programas de shader do WebGL2 (cada um é compilado na thread principal antes do primeiro quadro que o usa).
 const countPrograms = () => {
   const P = WebGL2RenderingContext.prototype, createProgram = P.createProgram;
@@ -152,6 +159,16 @@ const cycleTime = (page) => page.evaluate(() => document.getElementById('btn-tim
 const browser = await launch(['--ignore-gpu-blocklist']);
 let failed = 0;
 const filter = process.argv[2] ?? '';
+// O three.js vai embutido e minificado na página: o aviso de licença dele tem de ir junto
+// (scripts/licencas-plugin.mjs). Sem navegador: só lê o arquivo que será publicado.
+if (!filter) {
+  const html = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
+  if (/three\.js authors/.test(html) && /Permission is hereby granted/.test(html)) console.log('ok: aviso de licença do three.js na página');
+  else {
+    failed++;
+    console.log('FALHOU aviso-de-licenca:\n  o dist/index.html não leva a licença do three.js (ver scripts/licencas-plugin.mjs e vite.config.ts)');
+  }
+}
 for (const c of cases.filter((x) => x.name.includes(filter))) {
   const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
   const errors = [];
@@ -267,6 +284,18 @@ for (const c of cases.filter((x) => x.name.includes(filter))) {
       const m = await measure(page);
       console.log('  orçamento: ' + Object.entries(BUDGET).map(([k, [, max]]) => `${k} ${m[k]} (teto ${max})`).join(', '));
       for (const [k, [was, max]] of Object.entries(BUDGET)) if (!(m[k] <= max)) problems.push(`orçamento estourado: ${k} = ${m[k]}, teto ${max} (era ${was} quando o teto foi posto; ver BUDGET em scripts/smoke.mjs)`);
+      const seen = errors.length;
+      for (let i = 0; i < REBUILD.n && errors.length === seen && !problems.length; i++) {
+        const steps = await page.evaluate(() => (window.__rebuildScene(), window.__stats.steps));
+        // As malhas velhas só saem alguns quadros depois (`retire.ts`): espera o mapa refeito ser desenhado.
+        await page.waitForFunction((n) => window.__stats.steps >= n + 8, steps, { timeout: TIMEOUT }).catch(() => problems.push('o mapa refeito não voltou a desenhar'));
+        await page.waitForTimeout(700);
+      }
+      problems.push(...errors.slice(seen));
+      const after = await measure(page);
+      const grew = { 'memória JS a mais (MB)': after['memória JS (MB)'] - m['memória JS (MB)'], 'programas de shader a mais': after['programas de shader'] - m['programas de shader'] };
+      console.log(`  mapa refeito ${REBUILD.n} vezes: ` + Object.entries(grew).map(([k, v]) => `${k} ${v} (teto ${REBUILD[k][1]})`).join(', '));
+      for (const [k, v] of Object.entries(grew)) if (!(v <= REBUILD[k][1])) problems.push(`mapa refeito ${REBUILD.n} vezes: ${k} = ${v}, teto ${REBUILD[k][1]} (era ${REBUILD[k][0]}; ver REBUILD em scripts/smoke.mjs)`);
     }
     if (stats.backend !== c.backend) problems.push(`backend ${stats.backend}, esperado ${c.backend}`);
   }

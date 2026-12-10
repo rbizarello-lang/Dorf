@@ -3,6 +3,7 @@ import type { TileDef } from '../core/tiles';
 import { foamGeometry, sheetGeometry } from './falls';
 import { groundGeometry } from './groundMesh';
 import { instGeometry, setInstColor, type Lib } from './lib';
+import { retire } from './retire';
 import { decoMatrix, type Deco, type TileBuild } from './tileBuilder';
 
 const tmpM = new THREE.Matrix4();
@@ -112,10 +113,10 @@ export class LiveTile {
     this.groundGeo.dispose();
     this.waterGeo.dispose();
     for (const g of this.fallGeos) g.dispose();
-    for (const { mesh } of this.meshes) {
-      mesh.geometry.dispose();
-      mesh.dispose();
-    }
+    for (const { mesh } of this.meshes) mesh.geometry.dispose();
+    // Todas as malhas da peça, não só os lotes: o chão, a água, a lâmina e a espuma usam materiais que duram a sessão, e o
+    // objeto de desenho de cada uma ficaria preso neles (ver `Chunk.dispose` em world.ts).
+    for (const child of this.inner.children) retire(child);
   }
 }
 
