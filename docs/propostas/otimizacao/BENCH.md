@@ -1,0 +1,144 @@
+# Benchmark em GPU real — 5 de dezembro de 2026
+
+> **Dados brutos fora do repositório.** Os JSON de cada medição (~52 MB) e as capturas avulsas ficaram no commit [`68da790`](https://github.com/rbizarello-lang/Dorf/tree/68da7905480369a5bfe981e1d5a2834c78d5d455/docs/propostas) do PR #217, que o GitHub guarda; aqui entram os relatórios, os resumos pequenos e as pranchas que eles citam (recomprimidas). Para refazer as contas, baixe a pasta daquele commit e rode `node scripts/resumir-bench.mjs`.
+
+Base: `5fc14ab35a7ccda1fbb3acf953a2836f968c19c9`, com telemetria ampliada do `#bench` (sem mudança no desenho). São **72 medições**: nove temas × dia/noite × Alta/Ultra × Clássico/Relevo. Inclui a arquitetura dos Alpes, a vegetação nova, as duas ondas da iluminação e as tulipas do #211.
+
+## Protocolo e aparelho
+
+- AMD Ryzen 7 5700X 8-Core Processor, 16 processadores lógicos, 95,9 GiB de RAM; GeForce RTX 3060 de 12 GB.
+- Windows_NT 10.0.26300 x64; Chrome 158.0.8127.89, driver 621.01, headless, WebGPU em hardware. Janela e resolução interna de 1920×1080, DPR 1, sem Auto nem resolução dinâmica.
+- Semente 7, 60 jogadas (61 peças na medição), câmera girando 0,2 rad/s; 1,5 s de aquecimento e 15 s de amostras, seguidos do teste de fantasma/jogada/pouso do benchmark.
+- Preferências novas por página: Maquete desligada e Paisagem viva no padrão do Clássico/Relevo (desligada). As conferências de Maquete, Chamonix e a prancha usam Paisagem viva ligada, com protocolo próprio.
+- FPS médio = 1000 dividido pela média dos intervalos. **1% low** = 1000 dividido pela média do 1% de intervalos mais lentos, arredondando a quantidade para cima. Não é o inverso do p99.
+- CPU = média do JS do passo do jogo, incluindo o envio dos comandos. GPU = média da soma das consultas de tempo dos passes por quadro. CPU e GPU trabalham sobrepostas: seus tempos não devem ser somados.
+- O navegador cadencia a apresentação em aproximadamente 60 Hz. FPS perto de 60 não mede a folga; para isso servem os tempos de CPU/GPU. Uma janela de 15 s por condição caracteriza esta configuração, não celulares ou mapas de mil peças.
+- Um processo de navegador por caso. O coletor exige pelo menos 2 GiB de VRAM disponíveis e utilização anterior de até 30%, com espera para o contador do driver deixar de incluir a página anterior. A menor folga registrada foi 3,8 GiB; outros aplicativos permaneceram abertos.
+
+**Esta é uma janela curta após abrir e montar o mapa**, com o aquecimento de 1,5 s do #bench. Os intervalos tardios de inicialização entram no FPS médio e no 1% low; a tabela não é uma taxa sustentada de uma partida longa já aquecida. A espera observada pode envolver o protocolo de abertura, o navegador e o driver, além do produto. Os tempos de CPU/GPU e as pausas são apresentados separadamente justamente para não confundir esses fenômenos.
+
+O `#bench` sequencial de `106fbca` apresentou `Buffer used in submit while destroyed` na transição da primeira Alta para a Baixa ([registro](https://github.com/rbizarello-lang/Dorf/blob/68da7905480369a5bfe981e1d5a2834c78d5d455/docs/propostas/otimizacao/diagnostico-bench-106fbca/holanda-day-tudo-todos.json)). A matriz usa o mesmo `runBench`, limitado por `benchlevel`, em páginas novas. Esse defeito de transição fica registrado separadamente; nenhuma linha com erro entra na tabela. As [56 medições anteriores](historico-2026-12-03/BENCH.md), de `ddf3a61`, foram preservadas como histórico e não se misturam com esta matriz.
+
+## Clássico
+
+| Tema | Hora | Qualidade | FPS médio | 1% low | CPU média (ms) | GPU média (ms) |
+|---|---|---|---:|---:|---:|---:|
+| Holanda | Dia | Alta | 60,0 | 59,5 | 4,5 | 4,2 |
+| Holanda | Dia | Ultra | 52,6 | 4,2 | 6,0 | 5,0 |
+| Holanda | Noite | Alta | 53,3 | 4,5 | 4,3 | 4,5 |
+| Holanda | Noite | Ultra | 52,1 | 3,9 | 5,9 | 4,9 |
+| Egito | Dia | Alta | 53,8 | 4,8 | 4,5 | 4,7 |
+| Egito | Dia | Ultra | 53,2 | 4,5 | 5,9 | 4,9 |
+| Egito | Noite | Alta | 52,9 | 4,3 | 4,4 | 4,7 |
+| Egito | Noite | Ultra | 53,0 | 4,4 | 6,6 | 4,9 |
+| Oriente | Dia | Alta | 52,6 | 4,2 | 4,5 | 4,8 |
+| Oriente | Dia | Ultra | 51,2 | 3,7 | 6,2 | 5,5 |
+| Oriente | Noite | Alta | 52,2 | 4,0 | 4,4 | 4,8 |
+| Oriente | Noite | Ultra | 52,4 | 4,4 | 6,1 | 5,5 |
+| Brasil | Dia | Alta | 51,9 | 3,9 | 5,0 | 4,8 |
+| Brasil | Dia | Ultra | 52,3 | 4,2 | 6,2 | 5,3 |
+| Brasil | Noite | Alta | 52,0 | 3,9 | 4,8 | 4,9 |
+| Brasil | Noite | Ultra | 54,2 | 5,3 | 6,7 | 5,0 |
+| Inverno | Dia | Alta | 53,2 | 4,6 | 4,3 | 4,6 |
+| Inverno | Dia | Ultra | 52,3 | 4,2 | 5,5 | 5,1 |
+| Inverno | Noite | Alta | 52,8 | 4,4 | 4,1 | 4,7 |
+| Inverno | Noite | Ultra | 52,3 | 4,2 | 5,2 | 5,1 |
+| Alpes | Dia | Alta | 52,6 | 4,2 | 4,5 | 4,9 |
+| Alpes | Dia | Ultra | 52,8 | 4,4 | 5,5 | 5,0 |
+| Alpes | Noite | Alta | 52,3 | 4,0 | 4,2 | 5,0 |
+| Alpes | Noite | Ultra | 53,1 | 4,6 | 5,4 | 4,9 |
+| Provença | Dia | Alta | 52,9 | 4,4 | 4,2 | 4,7 |
+| Provença | Dia | Ultra | 53,5 | 4,8 | 5,5 | 4,8 |
+| Provença | Noite | Alta | 52,1 | 4,0 | 4,1 | 4,8 |
+| Provença | Noite | Ultra | 51,9 | 4,0 | 5,1 | 5,1 |
+| Nova Inglaterra | Dia | Alta | 52,7 | 4,2 | 4,1 | 4,8 |
+| Nova Inglaterra | Dia | Ultra | 53,1 | 4,5 | 5,5 | 5,0 |
+| Nova Inglaterra | Noite | Alta | 52,6 | 4,1 | 4,1 | 4,9 |
+| Nova Inglaterra | Noite | Ultra | 52,7 | 4,4 | 5,3 | 5,3 |
+| Capadócia | Dia | Alta | 52,3 | 4,1 | 3,7 | 5,1 |
+| Capadócia | Dia | Ultra | 51,7 | 3,9 | 5,7 | 5,3 |
+| Capadócia | Noite | Alta | 53,2 | 4,5 | 3,7 | 5,1 |
+| Capadócia | Noite | Ultra | 52,2 | 4,1 | 4,8 | 5,3 |
+
+## Relevo
+
+| Tema | Hora | Qualidade | FPS médio | 1% low | CPU média (ms) | GPU média (ms) |
+|---|---|---|---:|---:|---:|---:|
+| Holanda | Dia | Alta | 52,2 | 3,9 | 5,0 | 4,9 |
+| Holanda | Dia | Ultra | 53,5 | 4,7 | 6,2 | 5,3 |
+| Holanda | Noite | Alta | 52,3 | 3,9 | 4,5 | 4,8 |
+| Holanda | Noite | Ultra | 52,9 | 4,4 | 6,1 | 5,0 |
+| Egito | Dia | Alta | 53,6 | 4,7 | 4,5 | 4,9 |
+| Egito | Dia | Ultra | 53,4 | 4,7 | 6,1 | 5,2 |
+| Egito | Noite | Alta | 53,4 | 4,6 | 4,6 | 4,9 |
+| Egito | Noite | Ultra | 53,4 | 4,7 | 6,8 | 5,2 |
+| Oriente | Dia | Alta | 53,2 | 4,5 | 4,5 | 5,1 |
+| Oriente | Dia | Ultra | 51,2 | 3,6 | 6,3 | 6,1 |
+| Oriente | Noite | Alta | 52,7 | 4,2 | 4,4 | 5,0 |
+| Oriente | Noite | Ultra | 51,9 | 3,9 | 6,5 | 5,9 |
+| Brasil | Dia | Alta | 52,8 | 4,3 | 4,9 | 5,0 |
+| Brasil | Dia | Ultra | 51,9 | 3,8 | 6,5 | 5,5 |
+| Brasil | Noite | Alta | 52,8 | 4,3 | 4,7 | 5,2 |
+| Brasil | Noite | Ultra | 52,1 | 4,0 | 6,4 | 5,5 |
+| Inverno | Dia | Alta | 52,6 | 4,2 | 4,4 | 5,1 |
+| Inverno | Dia | Ultra | 52,0 | 4,1 | 5,7 | 5,4 |
+| Inverno | Noite | Alta | 52,3 | 4,0 | 4,4 | 5,1 |
+| Inverno | Noite | Ultra | 53,4 | 4,8 | 5,5 | 5,2 |
+| Alpes | Dia | Alta | 52,4 | 4,1 | 4,5 | 5,0 |
+| Alpes | Dia | Ultra | 52,2 | 4,1 | 5,6 | 5,3 |
+| Alpes | Noite | Alta | 52,5 | 4,2 | 4,3 | 4,9 |
+| Alpes | Noite | Ultra | 53,3 | 4,7 | 5,7 | 5,4 |
+| Provença | Dia | Alta | 52,4 | 4,1 | 4,6 | 5,0 |
+| Provença | Dia | Ultra | 52,6 | 4,3 | 5,7 | 5,5 |
+| Provença | Noite | Alta | 53,0 | 4,4 | 4,2 | 4,9 |
+| Provença | Noite | Ultra | 52,5 | 4,3 | 5,6 | 5,4 |
+| Nova Inglaterra | Dia | Alta | 52,9 | 4,3 | 4,3 | 5,0 |
+| Nova Inglaterra | Dia | Ultra | 52,2 | 4,0 | 5,3 | 5,6 |
+| Nova Inglaterra | Noite | Alta | 52,7 | 4,2 | 3,8 | 5,4 |
+| Nova Inglaterra | Noite | Ultra | 53,0 | 4,4 | 5,4 | 5,5 |
+| Capadócia | Dia | Alta | 51,8 | 3,8 | 4,0 | 5,5 |
+| Capadócia | Dia | Ultra | 51,7 | 4,0 | 5,1 | 5,6 |
+| Capadócia | Noite | Alta | 52,0 | 3,9 | 3,9 | 5,4 |
+| Capadócia | Noite | Ultra | 53,0 | 4,6 | 5,0 | 5,5 |
+
+## Onde está o custo
+
+| Grupo de passes | Média de GPU por quadro, entre as 72 condições |
+|---|---:|
+| Cena principal | 2,70 ms |
+| Pós-processamento | 2,01 ms |
+| Nuvens | 0,34 ms |
+| Sombras | 0,04 ms |
+
+A soma de cada passe foi dividida pelo total de quadros amostrados, incluindo aqueles em que o passe não executou. Isso evita superestimar as sombras em cache.
+
+- Maior GPU média: **6,1 ms**, Oriente, dia, Relevo, Ultra.
+- Maior CPU média: **6,8 ms**, Egito, noite, Relevo, Ultra.
+- Maior intervalo no giro: **1866,6 ms**, Oriente, dia, Relevo, Ultra. Houve intervalo acima de 100 ms em **71 das 72 condições**. As médias e o 1% low da tabela incluem esses engasgos; eles não foram descartados como aquecimento.
+- Maior intervalo durante o pouso/montagem: **433,3 ms**, Provença, dia, Clássico, Ultra; fantasma 10,9 ms e chamada de jogada 19,2 ms nesse caso. Esse pico está fora dos 15 s do giro estável.
+
+## Três pontos prioritários e O6 a O10
+
+1. **Pausas na apresentação e nas transições.** O giro chega a 1866,6 ms entre quadros, e o pouso a 433,3 ms. A [conferência da Maquete](../r4-conferencia/RELATORIO.md) encontrou pausas ainda maiores ao trocar a opção. Esses intervalos incluem espera do navegador/driver, além do trabalho do jogo; CPU/GPU médias curtas não explicam sozinhas a interrupção. Antes de ampliar O9, perfilar essas janelas; a conta do “Onde encaixa” já é fatiada na base e não foi acionada pelo benchmark.
+2. **Cena principal na GPU.** Média de 2,7 ms, a parcela que contém chão, plantações, casas e seres vivos. O6 e O7 atuam aqui. Priorizar um protótipo de plantações distantes (as árvores atuais já têm três níveis de detalhe) e medir o corte por região em câmera próxima, preservando pessoas, barcos e bichos. A tabela de 61 peças não determina quanto será ganho num mapa de 300 ou 1.000 peças, nem separa custo de vértice e de pixel.
+3. **Conjunto do pós-processamento.** Média de 2,0 ms: buffers de tela, GTAO, TRAA, foco, bloom, nitidez e saída. Há custo por pixel mesmo quando a geometria é pequena. A Alta/Ultra atuais não usam SSGI/SSR; reduzir esses efeitos não beneficiaria estes perfis. O relatório de Maquete separa a base do foco para orientar esse trecho.
+
+| Etapa | Decisão sustentada por esta rodada |
+|---|---|
+| O6 | Candidato para reduzir a cena principal; validar visualmente o campo distante antes de adotar. |
+| O7 | Medir em mapa grande e zoom próximo, depois do O6; esta câmera do #bench não testa o pior caso de descarte por região. |
+| O8 | Baixa/Média e placa integrada exigem outra matriz; não inferir ganho nesses níveis a partir da RTX 3060 na Alta/Ultra. |
+| O9 | Priorizar o diagnóstico dos picos de interação; medir save/replay separadamente antes de atribuir a eles o pico de pouso. |
+| O10 | Sombras custaram 0,04 ms/quadro em média, já com cache. A resolução das cascatas pode interessar à VRAM, mas não aparece como o primeiro alvo de tempo de GPU nesta carga. |
+
+## Rastreamento complementar da pausa
+
+Duas repetições da Holanda diurna, Clássico, na mesma revisão e no mesmo build, foram guardadas fora da matriz em [diagnostico-5fc14ab](diagnostico-5fc14ab/ambiente.json). A Alta marcou 60 FPS médios e 59,5 de 1% low; a Ultra repetiu o problema: 53,6 FPS, 1% low de 4,6 e intervalo de 1.566,6 ms. Os resultados originais da tabela não foram substituídos.
+
+No quadro correspondente da Ultra, o observador de animação longa registrou cerca de 1.556 ms antes do callback de desenho e apenas 10 ms de execução do script, com `blockingDuration=0`. As chamadas monitoradas de criação de shader/pipeline não mostraram uma chamada síncrona dessa duração. Isso localiza uma espera fora do trecho de JS medido, mas **não identifica sozinho a causa no navegador, no driver ou na compilação assíncrona**. Os trabalhos longos de abertura e de colocação de peça também constam do traço e não foram confundidos com esse intervalo do giro.
+
+## Reprodução e dados
+
+`npm run build`, seguido de `node scripts/bench-real.mjs docs/propostas/otimizacao/gpu-2026-12-05`. Coletor desta rodada: Windows/NVIDIA, Chrome instalado (ou `CHROMIUM_PATH`) e `nvidia-smi` do driver. `RESUME=1` reaproveita apenas casos concluídos; `THEMES`, `TIMES`, `MODES` e `LEVELS` selecionam partes da matriz.
+
+Os [dados brutos](gpu-2026-12-05/ambiente.json) ficam em `gpu-2026-12-05/<tema>-<hora>-<modo>-<nível>.json`: intervalos individuais, tempos de GPU individuais e por passe, contador de recursos, erros e estado da GPU antes de cada caso. `node scripts/resumir-bench.mjs` recalcula FPS, 1% low e GPU média e exige as 72 condições completas antes de gerar este documento.

@@ -187,4 +187,17 @@ O achado do O3 muda o que falta do O2: o soluço na primeira aparição de um ki
 
 Do O9 falta a reconstrução do save em fatias: hoje ela acontece atrás da tela de abertura, que já tira a impressão de tela parada, e mexe em quase todo o fluxo de `main.ts`; fica para depois da quebra do arquivo (Q2).
 
-Falta do "Agora": nada obrigatório. O O6 ao O10 seguem esperando o `#bench` numa GPU real (seção 7).
+Falta do "Agora": nada obrigatório. A espera pela primeira referência de PC foi atendida em 05/12/2026, conforme a atualização abaixo; ainda faltam as outras classes de aparelho e os mapas grandes.
+
+## 9. Referência em GPU real (5 de dezembro de 2026)
+
+O [BENCH.md](BENCH.md) registra 72 condições da `main` `5fc14ab`: nove temas, dia/noite, Alta/Ultra, Clássico/Relevo, RTX 3060, 1920×1080 e 61 peças. Os dados individuais permitem recalcular FPS médio, 1% low e tempos de GPU. Não são números de SwiftShader nem uma comparação direta com as revisões antigas.
+
+As primeiras prioridades são as pausas isoladas de apresentação/transição (até 1,87 s no giro), a cena principal (2,70 ms de GPU por quadro em média) e o pós-processamento (2,01 ms). O maior pouso foi 433,3 ms. O rastreamento de uma pausa repetida mostrou espera antes do callback, sem um trabalho longo equivalente de JS: a causa ainda precisa ser isolada antes de escolher a correção.
+
+- **O6/O7:** há uma referência para protótipos de plantações distantes e corte por região, preservando gente, barcos e bichos. Medir também 300/1.000 peças e zoom próximo antes de prometer ganho nesses mapas; as árvores já têm três níveis de detalhe.
+- **O8:** continua dependendo de Baixa/Média e aparelhos mais fracos; esta matriz não mede esse público.
+- **O9:** a conta de sugestões já é fatiada. Separar os picos de apresentação, o pouso e o replay do save; não atribuir o engasgo à lógica por exclusão.
+- **O10:** as sombras em cache custaram 0,04 ms/quadro em média nesta carga. A resolução pode ser alvo de memória, mas não é o maior custo contínuo de GPU medido.
+
+A [conferência visual](../r4-conferencia/RELATORIO.md) inclui a Maquete: custo contínuo pequeno na cena testada, mas troca muito lenta, sobretudo em WebGL2/Ultra. O perfil de transição deve vir antes de retirar detalhes visuais.
