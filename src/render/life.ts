@@ -52,10 +52,43 @@ const smooth = (a: number, b: number, x: number) => {
 };
 const WHITE = new THREE.Color(1, 1, 1);
 
-class AnimPool {
+/**
+ * Bytes que os lotes visíveis da vida marcaram para envio desde o começo (matrizes e cores; a matriz anterior do TRAA, que o
+ * three copia inteira quando a matriz muda, fica de fora). `Life.counts().sent` o mostra (`__stats.life.sent`); o smoke mede a
+ * média por quadro. É uma estimativa: o lote escondido que volta à vista manda o que juntou sem contar aqui.
+ */
+let lifeSent = 0;
+
+/**
+ * Junta a faixa [início, início + n) à que o atributo ainda não mandou e devolve o tamanho da faixa que fica. O three manda as
+ * faixas quando desenha a malha e só então as limpa; malha escondida não é desenhada e as guarda. Por isso a faixa nova se soma
+ * à pendente em vez de tomar o lugar dela (senão o lote que volta à vista mandaria só a última e a GPU ficaria com instâncias
+ * velhas), e fica uma só, para a lista não crescer enquanto o lote está escondido.
+ */
+function widen(attr: { updateRanges: { start: number; count: number }[]; clearUpdateRanges(): void; addUpdateRange(start: number, count: number): void }, start: number, n: number) {
+  let lo = start;
+  let hi = start + n;
+  for (const r of attr.updateRanges) {
+    lo = Math.min(lo, r.start);
+    hi = Math.max(hi, r.start + r.count);
+  }
+  attr.clearUpdateRanges();
+  attr.addUpdateRange(lo, hi - lo);
+  return hi - lo;
+}
+
+export class AnimPool {
   mesh: THREE.InstancedMesh;
   count = 0;
   private cap: number;
+  /**
+   * Faixa das instâncias que mudaram desde o último `commit`, nas matrizes e nas cores: só ela vai à GPU. Antes o lote
+   * inteiro ia a cada quadro, cores e lotes vazios inclusive, e a matriz anterior do TRAA ia junto (ponto 5 da auditoria).
+   */
+  private lo = Infinity;
+  private hi = -1;
+  private cLo = Infinity;
+  private cHi = -1;
   constructor(
     private geo: THREE.BufferGeometry,
     private mat: THREE.Material,
@@ -92,16 +125,48 @@ class AnimPool {
 
   set(i: number, m: THREE.Matrix4, c?: THREE.Color) {
     this.ensure(i);
-    this.mesh.setMatrixAt(i, m);
-    if (c) setInstColor(this.mesh, i, c);
+    // Bicho parado, moinho sem vento, gente na fila: a mesma matriz do quadro anterior não marca nada.
+    const a = this.mesh.instanceMatrix.array as Float32Array;
+    const e = m.elements;
+    const o = i * 16;
+    for (let k = 0; k < 16; k++) {
+      if (a[o + k] === Math.fround(e[k])) continue;
+      this.mesh.setMatrixAt(i, m);
+      if (i < this.lo) this.lo = i;
+      if (i > this.hi) this.hi = i;
+      break;
+    }
+    if (c) {
+      const col = this.mesh.geometry.getAttribute('iColor').array as Float32Array;
+      if (col[i * 3] !== Math.fround(c.r) || col[i * 3 + 1] !== Math.fround(c.g) || col[i * 3 + 2] !== Math.fround(c.b)) {
+        setInstColor(this.mesh, i, c);
+        if (i < this.cLo) this.cLo = i;
+        if (i > this.cHi) this.cHi = i;
+      }
+    }
     if (i >= this.count) this.count = i + 1;
   }
 
   commit(count = this.count) {
     this.count = count;
     this.mesh.count = count;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.geometry.getAttribute('iColor').needsUpdate = true;
+    const shown = this.mesh.visible;
+    if (this.hi >= this.lo) {
+      const attr = this.mesh.instanceMatrix;
+      const n = widen(attr, this.lo * 16, (this.hi - this.lo + 1) * 16);
+      attr.needsUpdate = true;
+      if (shown) lifeSent += n * 4;
+      this.lo = Infinity;
+      this.hi = -1;
+    }
+    if (this.cHi >= this.cLo) {
+      const attr = this.mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
+      const n = widen(attr, this.cLo * 3, (this.cHi - this.cLo + 1) * 3);
+      attr.needsUpdate = true;
+      if (shown) lifeSent += n * 4;
+      this.cLo = Infinity;
+      this.cHi = -1;
+    }
   }
 
   dispose() {
@@ -2021,6 +2086,7 @@ export class Life {
       birds: this.flocks.reduce((a, f) => a + f.n, 0),
       balloons: this.balloons.length,
       migrants: this.migration?.n ?? 0,
+      sent: lifeSent,
     };
   }
 
