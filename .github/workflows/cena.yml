@@ -1,0 +1,48 @@
+# Teste de cena (`npm run scene`, scripts/scene-sync.mjs): a cena montada jogada a jogada (peça que cai, vizinhas refeitas
+# no lugar, fila da Paisagem viva) tem de sair igual à reconstrução integral, peça por peça, e de novo depois da recarga e do
+# desfazer. Leva ~20 min por software, então fica fora do `check` do ci.yml, que segura o merge: roda em três fatias paralelas
+# (`SCENE_SHARD`) nos pull requests que mexem no jogo e em todo push na main. Vermelho aqui é defeito de verdade: o revisor
+# (D2 no AGENTS.md) olha este resultado junto com o `check`. Ponto 6 da auditoria (dezembro de 2026).
+name: Cena
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/scene-sync.mjs'
+      - 'scripts/browser.mjs'
+      - '.github/workflows/cena.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cena-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cena:
+    # Preso no 24.04 pelo mesmo motivo do ci.yml (as fontes do `playwright-core install --with-deps` no 26.04).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run scene
+        env:
+          SCENE_SHARD: ${{ matrix.shard }}/3

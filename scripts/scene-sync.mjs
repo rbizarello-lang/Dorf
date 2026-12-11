@@ -2,7 +2,8 @@
 // à reconstrução integral, peça por peça: decorações (kit, posição, escala, cor), chão, emissores de fumaça (chaminés), corredeira
 // (lâmina, espuma e origens da névoa), malha de água (posição e profundidade) e instâncias órfãs. Depois confere a recarga (replay) e o desfazer.
 // Roda no navegador, em WebGL2 por software (o WebGPU por software perde o dispositivo nesta máquina; a CI roda os dois nos outros casos).
-// Uso: npm run build && node scripts/scene-sync.mjs [filtro]      (SCENE_TIMEOUT em ms; o filtro roda só os casos com esse trecho no nome)
+// Uso: npm run build && node scripts/scene-sync.mjs [filtro]      (SCENE_TIMEOUT em ms; o filtro roda só os casos com esse trecho no nome;
+// SCENE_SHARD=i/n, só uma fatia dos casos)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +13,12 @@ const DIST = path.resolve('dist');
 const TIMEOUT = Number(process.env.SCENE_TIMEOUT ?? 240000);
 const IGNORE = /fonts\.g|ERR_|net::|GL Driver|vertex count of 0/;
 const filter = process.argv[2] ?? '';
+// SCENE_SHARD=i/n roda só os casos de índice i, i + n, i + 2n... (a CI reparte os ~20 min de casos em fatias paralelas).
+const SHARD = (process.env.SCENE_SHARD ?? '0/1').split('/').map(Number);
+if (!(SHARD[1] >= 1 && SHARD[0] >= 0 && SHARD[0] < SHARD[1])) {
+  console.error(`SCENE_SHARD=${process.env.SCENE_SHARD} inválido (use i/n, com 0 <= i < n)`);
+  process.exit(1);
+}
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
@@ -62,7 +69,11 @@ const cases = [
   // recarga têm de dar a mesma muralha, do mesmo tamanho, e tirar a mesma decoração debaixo dela.
   { name: 'maravilha-muralha', q: 'theme=oriental&seed=5&mode=classico&viva=1', best: 160, after: 14, wonderRequired: true },
   { name: 'desfazer-rapido', q: 'theme=holanda&seed=31&mode=classico&viva=1', fuzz: 10, rng: 31, fast: true, undo: true },
-].filter((c) => c.name.includes(filter));
+].filter((c) => c.name.includes(filter)).filter((c, k) => k % SHARD[1] === SHARD[0]);
+if (!cases.length) {
+  console.error(`nenhum caso com o filtro "${filter}"${SHARD[1] > 1 ? ` na fatia ${SHARD.join('/')}` : ''}`);
+  process.exit(1);
+}
 
 const browser = await launch(['--ignore-gpu-blocklist']);
 let failed = 0;

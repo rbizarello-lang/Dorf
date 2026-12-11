@@ -3,16 +3,21 @@
 // comando falha se qualquer um falhar. Em série a suíte levava 3 min 37 s. O `logic` sozinho levava 2 min: ele reparte as
 // próprias partidas em processos filhos (`LOGIC_JOBS`, ver o fim de tests/logic.ts) e os outros testes rodam ao lado.
 // `foundations`, `village-terraces`, `inner-bays` e `village-access` existiam em tests/ sem entrar no check; ao lado do `logic` não custam tempo.
+// `soft-hills` (o oráculo do relevo suave, o padrão de todos os modos) também ficou de fora até a auditoria de 07/12/2026 (ponto 6),
+// e com isso um aviso dele deixou de valer sem ninguém ver. Para não acontecer de novo, a suíte falha quando um arquivo de tests/ não
+// está em `ALL` nem em `OUTSIDE`.
 // Uso: npm test                  (todos)
 //      npm test -- hills living  (só esses)
 //      TEST_JOBS=1 npm test      (um de cada vez, na ordem)
 import { spawn } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import os from 'node:os';
 
 // [arquivo em tests/, argumentos]. O mais demorado vem primeiro para começar já.
 const ALL = [
   ['logic', '600'],
   ['hills', '12'],
+  ['soft-hills', '10'],
   ['foundations'],
   ['terrain'],
   ['living', '12'],
@@ -50,6 +55,27 @@ const ALL = [
   ['record'],
   ['hud-text'],
 ];
+
+// Os arquivos de tests/ que ficam fora do check, cada um com o porquê. Arquivo novo em tests/ entra em `ALL` ou aqui.
+const OUTSIDE = {
+  balance: 'painel de equilíbrio (npm run balance): leva minutos',
+  'regras-lab': 'laboratório de regras (npm run regras): mede, não confere',
+  cpu: 'mede o tempo de CPU de buildTile (npm run cpu)',
+  'hills-cost': 'mede o custo das Encostas (npm run hills:custo)',
+  'terra-perf': 'mede a Terra contínua com 300 peças (npm run terra:perf)',
+  'terra-risco': 'riscos da Terra na bancada (npm run terra:risco)',
+  'river-seams': 'roda no navegador (node scripts/river-seams.mjs)',
+  'tulip-seams': 'roda no navegador (node scripts/river-seams.mjs --tulipas)',
+  'freight-geometry': 'módulo do `entrepostos`, que o importa e o roda',
+};
+const files = readdirSync(new URL('../tests/', import.meta.url)).filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3));
+const orphans = files.filter((f) => !ALL.some(([n]) => n === f) && !Object.hasOwn(OUTSIDE, f));
+const stale = [...ALL.map(([n]) => n), ...Object.keys(OUTSIDE)].filter((n) => !files.includes(n));
+if (orphans.length || stale.length) {
+  if (orphans.length) console.error(`Arquivo de tests/ fora da lista: ${orphans.join(', ')}. Ponha em ALL (scripts/test.mjs) ou em OUTSIDE, com o porquê.`);
+  if (stale.length) console.error(`Na lista de scripts/test.mjs sem arquivo em tests/: ${stale.join(', ')}.`);
+  process.exit(2);
+}
 
 const only = process.argv.slice(2);
 const unknown = only.filter((n) => !ALL.some(([name]) => name === n));
