@@ -861,7 +861,7 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
     marksBefore = null;
     tutorial.fresh();
     clearTimeout(guideTimer);
-    guide = !game.rules.riverTrade && guideWanted(store.get('guide'), tutorial.has('inicio'), tutorial.enabled) ? new Guide(game.rules.matchPoints) : null;
+    guide = !game.rules.riverTrade && guideWanted(store.get('guide'), tutorial.has('inicio'), tutorial.enabled) ? new Guide(game.rules.matchPoints, coarsePointer) : null;
     renderGuide();
     if (!guide && !game.rules.riverTrade) offerTip('inicio', undefined, true);
     // O cartão do modo, na primeira vez que ele abre (J3.4).
@@ -1066,6 +1066,13 @@ function frameCamera(instant: boolean) {
         seen.add(k);
         pts.push(new THREE.Vector3(x, y, z));
       }
+    }
+    // Na primeira jogada guiada a casa do anel também entra (fica na fronteira, fora das peças, e o
+    // cartão da guia, que está na lista do HUD, podia cobri-la na tela baixa).
+    const ring = guide?.mark === 'anel' ? guideTarget() : null;
+    if (ring) {
+      const c = hexToWorld(ring.q, ring.r), y = world.heightOf(ring.q, ring.r) + 0.4;
+      for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(c.x + HEX_R * 0.7 * Math.cos(i * Math.PI / 3), y, c.z + HEX_R * 0.7 * Math.sin(i * Math.PI / 3)));
     }
     if (narrow > 1) {
       frameBoard(world.rig, world.camera, pts, undefined, 1.6 * narrow, NARROW_MAX_DIST, true);
@@ -1861,8 +1868,7 @@ function showHelp(tab = 'basico') {
   const pick = tabs.some(([id]) => id === tab) ? tab : 'basico';
   hud.showModal(`
     <h2 id="modal-title">Retalhos</h2>
-    <div class="tabs" role="tablist">${tabs.map(([id, name]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === pick}">${name}</button>`).join('')}</div>
-    ${tabs.map(([id, , html]) => `<section class="tab" data-tab="${id}"${id === pick ? '' : ' hidden'}>${html}</section>`).join('')}
+    ${tabsHtml(tabs, pick)}
     <div class="row"><button class="primary" type="button" data-act="close">Jogar</button><button class="secondary" type="button" data-act="tips">Rever as dicas</button><button class="secondary" type="button" data-act="almanac">Almanaque</button></div>`);
 }
 
@@ -1931,9 +1937,18 @@ function showAlmanac(tab: string = 'paisagens') {
   const pick = ALMANAC_TABS.some(([id]) => id === tab) ? tab : 'paisagens';
   hud.showModal(`
     <h2 id="modal-title">Almanaque</h2>
-    <div class="tabs" role="tablist">${ALMANAC_TABS.map(([id, name]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === pick}">${name}</button>`).join('')}</div>
-    ${ALMANAC_TABS.map(([id]) => `<section class="tab" data-tab="${id}"${id === pick ? '' : ' hidden'}>${html[id]}</section>`).join('')}
+    ${tabsHtml(ALMANAC_TABS.map(([id, name]) => [id, name, html[id]]), pick)}
     <div class="row"><button class="primary" type="button" data-act="close">Jogar</button><button class="secondary" type="button" data-act="help">Como jogar</button></div>`);
+}
+
+/**
+ * Abas da ajuda e do Almanaque no padrão de abas do ARIA: a aba escolhida é a única no Tab (as outras
+ * com `tabindex` -1, as setas andam entre elas; `hud.modal`, abaixo) e cada seção é o painel da sua aba.
+ */
+function tabsHtml(list: readonly (readonly [string, string, string])[], pick: string) {
+  const tabs = list.map(([id, name]) => `<button type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" data-tab="${id}" aria-selected="${id === pick}" tabindex="${id === pick ? 0 : -1}">${name}</button>`).join('');
+  const panels = list.map(([id, , html]) => `<section class="tab" role="tabpanel" id="panel-${id}" aria-labelledby="tab-${id}" data-tab="${id}"${id === pick ? '' : ' hidden'}>${html}</section>`).join('');
+  return `<div class="tabs" role="tablist">${tabs}</div>\n    ${panels}`;
 }
 
 const fmt = (v: number) => v.toLocaleString('pt-BR');
@@ -2141,6 +2156,20 @@ overBtn.addEventListener('click', () => {
   if (isOver()) showGameOver(true);
 });
 
+// Setas, Home e End numa aba andam até a vizinha e a abrem (padrão de abas do ARIA).
+hud.modal.addEventListener('keydown', (e) => {
+  const tab = (e.target as HTMLElement).closest<HTMLElement>('[role="tab"]');
+  const list = tab?.parentElement;
+  if (!tab || !list || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  const all = [...list.querySelectorAll<HTMLElement>('[role="tab"]')];
+  const i = all.indexOf(tab);
+  const next = e.key === 'Home' ? all[0] : e.key === 'End' ? all[all.length - 1] : all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
+  e.preventDefault();
+  e.stopPropagation();
+  next.focus();
+  next.click();
+});
+
 hud.modal.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest('button');
   const act = btn?.dataset.act;
@@ -2149,7 +2178,10 @@ hud.modal.addEventListener('click', (e) => {
     for (const el of hud.modalBody.querySelectorAll<HTMLElement>('[data-tab]')) {
       const on = el.dataset.tab === btn.dataset.tab;
       if (el.tagName === 'SECTION') el.hidden = !on;
-      else el.setAttribute('aria-selected', String(on));
+      else {
+        el.setAttribute('aria-selected', String(on));
+        el.tabIndex = on ? 0 : -1;
+      }
     }
     return;
   }
@@ -2575,10 +2607,11 @@ weatherBtn.addEventListener('click', cycleWeather);
 
 // Som em três estados: música e efeitos ('1'), só efeitos ('sfx'), mudo ('0').
 type SoundMode = '1' | 'sfx' | '0';
-const SOUND: Record<SoundMode, { long: string; short: string; title: string }> = {
-  '1': { long: 'Som', short: '♫', title: 'Som: música e efeitos (clique alterna)' },
-  sfx: { long: 'Efeitos', short: '♪', title: 'Som: só efeitos (clique alterna)' },
-  '0': { long: 'Mudo', short: '✕', title: 'Som desligado (clique alterna)' },
+/** `note`: a linha de apoio do item "Som" no menu ⋯ (o `long` do primeiro estado é "Som", e o menu dizia "Som · Som"). */
+const SOUND: Record<SoundMode, { long: string; short: string; title: string; note: string }> = {
+  '1': { long: 'Som', short: '♫', title: 'Som: música e efeitos (clique alterna)', note: 'Música e efeitos' },
+  sfx: { long: 'Efeitos', short: '♪', title: 'Som: só efeitos (clique alterna)', note: 'Só efeitos' },
+  '0': { long: 'Mudo', short: '✕', title: 'Som desligado (clique alterna)', note: 'Mudo' },
 };
 const soundBtn = document.getElementById('btn-sound')!;
 let soundMode: SoundMode = 'sfx';
@@ -2608,7 +2641,7 @@ document.getElementById('btn-more')!.addEventListener('click', () => {
       { id: 'quality', label: 'Qualidade', note: qualityLabel[qualityMode] },
       { id: 'camera', label: 'Foto e vídeo' },
       { id: 'weather', label: 'Clima', note: WEATHER_LABEL[world.passingWeather ?? 'none'] },
-      { id: 'sound', label: 'Som', note: soundBtn.querySelector('.long')!.textContent ?? '' },
+      { id: 'sound', label: 'Som', note: SOUND[soundMode].note },
       { id: 'hints', label: 'Onde encaixa' },
       { id: 'help', label: 'Como jogar' },
       { id: 'almanac', label: 'Almanaque' },

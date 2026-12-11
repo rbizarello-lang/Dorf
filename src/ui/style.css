@@ -53,9 +53,14 @@ body {
   touch-action: none;
 }
 
-/* O tabuleiro entra no Tab (jogar pelo teclado), sem moldura: quem mostra onde se está é o fantasma. */
+/* O tabuleiro entra no Tab (jogar pelo teclado): com o foco posto pelo teclado, uma moldura fina da cor do tema por dentro da
+   tela (WCAG 2.4.7); pelo clique, nenhuma. */
 #scene:focus {
   outline: none;
+}
+#scene:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: -3px;
 }
 
 .layer {
@@ -80,7 +85,8 @@ button:focus-visible {
 kbd {
   font-family: var(--font-body);
   font-weight: 800;
-  font-size: 0.8em;
+  /* Piso de 12 px (ponto 8 da auditoria): na faixa de dicas, de 12,5 px, o 0,8em dava 10 px. */
+  font-size: max(0.8em, 12px);
   padding: 0 0.35em;
   border-radius: 4px;
   background: color-mix(in srgb, var(--ink) 10%, transparent);
@@ -250,12 +256,38 @@ kbd {
   box-shadow: var(--shadow);
   display: grid;
   gap: 4px;
-  z-index: 5;
+  /* Acima da dica e da guia (6): no celular a guia cobria "Hora do dia" e "Clima" no menu ⋯. */
+  z-index: 7;
+}
+
+/* "Sua casa", recolhida no fim do menu de temas. */
+.house-box summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 12px;
+}
+.house-box summary::-webkit-details-marker {
+  display: none;
+}
+.house-box summary::after {
+  content: '▸';
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--soft);
+}
+.house-box[open] summary::after {
+  content: '▾';
+}
+.house-box summary:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .popover h3 {
   margin: 10px 12px 2px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -598,9 +630,10 @@ kbd {
 }
 
 .stack-count small {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  /* Com 12 px o espaçamento de antes encostava "PEÇAS" nas quinas do hexágono. */
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--soft);
   margin-top: -6px;
@@ -666,7 +699,7 @@ kbd {
 }
 
 .next small {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -680,6 +713,10 @@ kbd {
 }
 
 /* ---------- dicas, avisos */
+.hint .touch {
+  display: none;
+}
+
 .hint {
   position: fixed;
   left: 50%;
@@ -738,6 +775,7 @@ body.capture .over-chip {
 
 /* Dica das primeiras partidas: um cartão por vez, acima da linha de controles. */
 .tip {
+  box-sizing: border-box;
   position: fixed;
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 58px);
@@ -836,7 +874,7 @@ body.capture .over-chip {
 /* As três jogadas guiadas (J3.1): o cartão é o da dica, com o passo ("1 de 3") em cima. */
 .tip.guide small {
   grid-column: 1 / -1;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1132,7 +1170,7 @@ body.capture .over-chip {
 /* Missão de texto comprido ("12/15"): o pano fica mais largo, para o lado de fora do mastro. */
 .marker.long span {
   width: 46px;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: -0.02em;
 }
 
@@ -1286,7 +1324,7 @@ body.capture .over-chip {
   position: absolute;
   top: 8px;
   left: 10px;
-  font-size: 11px;
+  font-size: 12px;
   opacity: 0.6;
 }
 
@@ -1359,7 +1397,7 @@ body.capture .over-chip {
 }
 
 .final span {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1395,7 +1433,7 @@ body.capture .over-chip {
   min-width: 0;
   border-radius: 6px;
   border: 1.5px solid color-mix(in srgb, var(--accent) 22%, transparent);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -1530,7 +1568,7 @@ body.capture .over-chip {
 
 .almanac th {
   text-align: left;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--soft);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1708,7 +1746,7 @@ body.capture #floaters {
 .segs legend {
   padding: 0;
   margin-bottom: 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1764,7 +1802,7 @@ body.capture #floaters {
     font-size: 30px;
   }
   .best {
-    font-size: 10px;
+    font-size: 12px;
   }
   .chip,
   .icon-btn {
@@ -1791,7 +1829,7 @@ body.capture #floaters {
     font-size: 12.5px;
   }
   .quest b small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .quest .bar {
     grid-column: 2;
@@ -1887,7 +1925,7 @@ body.capture #floaters {
   }
   .era {
     margin-top: 3px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .era-name {
     white-space: nowrap;
@@ -1911,7 +1949,7 @@ body.capture #floaters {
     height: 18px;
   }
   .quest b {
-    font-size: 11.5px;
+    font-size: 12px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1925,7 +1963,7 @@ body.capture #floaters {
   .quests.open .quest .reward {
     display: block;
     grid-column: 2;
-    font-size: 10.5px;
+    font-size: 12px;
   }
   .stack {
     width: 108px;
@@ -2095,7 +2133,7 @@ html.min-ui .crest {
   margin-top: 6px;
   display: grid;
   gap: 3px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.03em;
   color: var(--soft);
@@ -2224,7 +2262,7 @@ html.min-ui .crest {
   line-height: 1.2;
 }
 .marker.site.two small {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   opacity: 0.85;
 }
@@ -2269,7 +2307,7 @@ html.min-ui .crest {
   -webkit-text-stroke: 4px var(--ink);
 }
 #btn-undo small {
-  font-size: 10px;
+  font-size: 12px;
   opacity: 0.7;
 }
 
@@ -2586,4 +2624,73 @@ html.poster .sheet {
 /* Cor da casa liberada pelo caderno: o mesmo ponto, com um aro claro por dentro para se distinguir das oito. */
 .house button.dot.earned {
   box-shadow: inset 0 0 0 3px rgb(255 255 255 / 55%);
+}
+
+/* Toque (ponto 8 da auditoria): alvos de 44 px nos botões do topo, nos itens dos menus, no "Pular" da guia e no "Mapa", e o
+   rodapé com os gestos no lugar das teclas. Vem no fim para vencer os tamanhos das telas estreitas. */
+@media (pointer: coarse) {
+  .chip,
+  .icon-btn {
+    height: 44px;
+    min-width: 44px;
+  }
+  .popover {
+    top: calc(env(safe-area-inset-top, 0px) + 66px);
+  }
+  .menu-opt,
+  .theme-opt,
+  .house-box summary {
+    min-height: 44px;
+  }
+  .tip button {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+  /* O botão fechado ("Mapa") tem regra mais específica, com 38 px: entra aqui também. */
+  .minimap-btn,
+  .minimap.collapsed .minimap-btn {
+    min-width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+  .house button {
+    min-width: 32px;
+    height: 32px;
+  }
+  .house button.dot {
+    width: 32px;
+  }
+  .hint .mouse {
+    display: none;
+  }
+  .hint .touch {
+    display: inline;
+  }
+}
+
+/* Tela baixa (celular deitado, zoom de 200% no computador): a dica e a guia descem para o pé da tela, mais compactas, entre o
+   "Mapa" e a pilha, e deixam o meio para a ilha (antes cobriam metade dela e encostavam na pilha). */
+@media (max-height: 480px) {
+  .tip:not(.anchored) {
+    top: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+    left: calc(var(--gutter-l) + 80px);
+    right: calc(var(--gutter-r) + 190px);
+    width: auto;
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 10px 12px 10px 14px;
+    transform: none;
+    animation-name: tip-pop;
+  }
+  .tip:not(.anchored) b {
+    font-size: 16px;
+  }
+  .tip:not(.anchored) p {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .hint:has(~ .tip:not([hidden])) {
+    opacity: 0 !important;
+  }
 }

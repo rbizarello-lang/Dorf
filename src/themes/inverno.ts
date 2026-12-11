@@ -223,6 +223,8 @@ export const inverno: Theme = {
       id: 'aurora-solsticio',
       name: 'Aurora do solstício',
       note: 'Solstício de inverno: a aurora boreal acorda mesmo de dia.',
+      // A pista que sai do gatilho ("em dezembro") seria a mesma do trenó de Natal.
+      hint: 'Só acontece nos dias mais curtos do ano.',
       when: [{ kind: 'data' }],
       holidays: [{ month: 12, day: 20, until: { month: 12, day: 22 } }],
       effect: [{ kind: 'ceu', tint: '#7fe6c0', strength: 0.3, seconds: 0, aurora: 0.55 }, { kind: 'som', sound: 'coro' }],
