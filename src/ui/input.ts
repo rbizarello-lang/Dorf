@@ -203,7 +203,8 @@ export function bindInput(h: InputHost): Input {
   const held = new Set<string>();
   // Foco posto pelo teclado (Tab): Espaço, Enter e as setas ficam com o botão ou o menu em foco, como o navegador faria.
   // Depois de um clique o botão também fica com o foco, mas aí as teclas seguem sendo do jogo (o R depois de clicar em
-  // "Desfazer" gira a peça, e o Espaço não aperta o botão de novo).
+  // "Desfazer" gira a peça, e o Espaço e o Enter não apertam o botão de novo). As setas só ficam com o controle dentro de
+  // um menu aberto (num botão solto elas não fazem nada); o Esc, sem nada aberto, devolve o teclado ao tabuleiro.
   let keyFocus = false;
   window.addEventListener('pointerdown', () => (keyFocus = false), true);
   /** A última seta que andou com o fantasma: com a tecla segurada, uma casa a cada `STEP_REPEAT_MS`. */
@@ -216,7 +217,8 @@ export function bindInput(h: InputHost): Input {
       keyFocus = true;
       return;
     }
-    if (keyFocus && (k === ' ' || k === 'enter' || k.startsWith('arrow')) && onControl()) return;
+    if (keyFocus && (k === ' ' || k === 'enter') && onControl()) return;
+    if (keyFocus && k.startsWith('arrow') && onControl() && document.activeElement!.closest('.popover, [role="tablist"]')) return;
     if (capture.stage === 'export') {
       if (k === 'escape') capture.cancelExport();
       return;
@@ -236,8 +238,11 @@ export function bindInput(h: InputHost): Input {
       return;
     }
     if (k === 'escape') {
+      const open = hud.modalOpen || !hud.menu.hidden || !hud.themeMenu.hidden;
       hud.hideModal();
       hud.closeThemeMenu();
+      // Nada aberto e o foco num botão: o Esc devolve o teclado ao tabuleiro (Espaço gira, Enter coloca).
+      if (!open && onControl()) (document.activeElement as HTMLElement).blur();
       return;
     }
     if (hud.modalOpen) {
@@ -266,11 +271,15 @@ export function bindInput(h: InputHost): Input {
     else if (k === '-') world.rig.zoom(1.18);
     else if (k === 'home') tiltBy(-world.rig.goalTilt);
     else if (k === 'enter') {
+      // Sem o preventDefault o navegador ainda "clicaria" o botão que o mouse deixou com o foco (Desfazer, Nova partida).
+      e.preventDefault();
       const at = h.hover();
       if (at && h.open(at.q, at.r)) h.place(at.q, at.r);
     } else if (k in ARROWS && !e.shiftKey && h.hasPiece()) {
       // Com peça na mão as setas levam o fantasma de casa em casa; a câmera fica no WASD e no Shift+setas.
       e.preventDefault();
+      // A seta que começou com o Shift (câmera) e segue segurada sem ele não move as duas coisas.
+      held.delete(k);
       const now = performance.now();
       if (e.repeat && now - stepAt < STEP_REPEAT_MS) return;
       stepAt = now;

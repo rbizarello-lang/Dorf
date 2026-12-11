@@ -225,7 +225,9 @@ export class Hud {
 
   /** Anuncia ao leitor de tela; o placar em si não é região viva porque rola número a número. */
   say(text: string) {
-    $('sr').textContent = text;
+    const el = $('sr');
+    // A região viva só fala quando o texto muda: o mesmo aviso em casas seguidas ganha um espaço a mais, e é dito de novo.
+    el.textContent = el.textContent === text ? `${text}\u00a0` : text;
   }
 
   /** Número que sobe de 0 até o valor (placar final); sem animação se o sistema pede menos movimento. */
@@ -599,6 +601,8 @@ export class Hud {
       this.themeMenu.querySelectorAll<HTMLButtonElement>('.house button').forEach((b) =>
         b.addEventListener('click', () => {
           const { k, v } = b.dataset as { k: string; v: string };
+          // O menu é refeito: o foco do teclado volta ao mesmo botão no menu novo.
+          const refocus = document.activeElement === b;
           const banner = { ...house.banner };
           let color = house.color;
           if (k === 'color') color = v === 'tema' ? null : v;
@@ -607,6 +611,7 @@ export class Hud {
           const top = this.themeMenu.scrollTop;
           this.openThemeMenu(current, onPick, { ...house, color, banner }, note);
           this.themeMenu.scrollTop = top;
+          if (refocus) this.themeMenu.querySelector<HTMLElement>(`.house button[data-k="${CSS.escape(k)}"][data-v="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
         }),
       );
     }

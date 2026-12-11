@@ -53,6 +53,11 @@ body {
   touch-action: none;
 }
 
+/* O tabuleiro entra no Tab (jogar pelo teclado), sem moldura: quem mostra onde se está é o fantasma. */
+#scene:focus {
+  outline: none;
+}
+
 .layer {
   position: fixed;
   inset: 0;
