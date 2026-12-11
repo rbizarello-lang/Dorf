@@ -15,7 +15,11 @@ import { VIDEO_QUALITIES, type Capture } from './ui/capture';
 import type { Hud } from './ui/hud';
 import { MONUMENT_KINDS } from './ui/progress';
 
-/** O que os ganchos usam do main.ts. `game`, `moves` e `undone` mudam a cada partida: são lidos na hora, por getter. */
+/**
+ * O que os ganchos usam do main.ts. `game`, `moves` e `undone` mudam a cada partida: são lidos na hora, por getter. O resto
+ * (`world`, `hud`, `capture` e as funções) é lido uma vez, em `installDebugHooks`: no main.ts são `const` ou funções e não podem
+ * passar a ser reatribuídos sem virar getter aqui também.
+ */
 export interface DebugCtx {
   readonly world: World;
   readonly hud: Hud;
