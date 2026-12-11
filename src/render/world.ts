@@ -113,6 +113,8 @@ const PROP_FAR = 1;
 const PROP_FAR_HYST = 0.6;
 /** Detalhes vivos: até que distância da câmera os enfeites parados fazem sombra (vezes o alcance do nível). */
 const PROP_SHADE_DIST = 8.5;
+/** Quadros em que o que só aparece de perto é desenhado mesmo de longe, para compilar (`World.warmNear`). */
+const WARM_FRAMES = 2;
 /** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
 const TREE_CLOSE = 9.5;
 // Árvores de miniatura: o lote de cada espécie fica SEMPRE na forma de longe (nível 2), e só as árvores que a câmera vê de
@@ -1204,7 +1206,7 @@ export class World {
    * disco numa moldura de madeira sobre a bancada, com pincel, potes, lápis e joaninha), `foco` (desfoque de lente macro pela
    * profundidade, no lugar da faixa da tela), `tinta` (cor de maquete pintada: mais saturação e vinheta, menos bruma), `lente` (30°)
    * e `inclinado` (plano de foco na diagonal). Pode ser chamada com a partida aberta (a opção "Maquete" de Aa): só refaz o pós
-   * quando o foco muda, e a base desligada fica guardada, escondida.
+   * quando o foco muda com a Média na tela, e a base desligada fica guardada, escondida.
    */
   setMiniatura(parts: readonly MiniPart[]) {
     for (const p of Object.keys(this.mini) as MiniPart[]) this.mini[p] = parts.includes(p);
@@ -1218,11 +1220,12 @@ export class World {
       this.camera.updateProjectionMatrix();
       this.rig.setFov(fov);
     }
-    if (postOptions.macro !== this.mini.foco || postOptions.slant !== this.mini.inclinado) {
-      // O foco macro, o foco inclinado e a faixa leve da Média entram na montagem do pós: desligados, ele compila como sempre.
-      postOptions.macro = postOptions.mediumTilt = this.mini.foco;
-      postOptions.slant = this.mini.inclinado;
-      if (this.post) {
+    // O foco macro e o inclinado são uniformes (`P.macro`, `P.slant`): na Alta, no Ultra e no Cinema a troca não mexe no pós. Só a
+    // faixa leve da Média entra na montagem, então o pós só é refeito quando ela muda com a Média na tela (o `buildPost` lê a opção).
+    P.macro.value = this.mini.foco ? 1 : 0;
+    if (postOptions.mediumTilt !== this.mini.foco) {
+      postOptions.mediumTilt = this.mini.foco;
+      if (this.post && this.quality === 'medium' && !this.fx) {
         this.post.dispose();
         this.post = null;
         this.setQuality(this.quality);
@@ -1947,6 +1950,8 @@ export class World {
         this.voidMat.mrtNode = voidMrt;
         this.voidMat.needsUpdate = true;
       }
+      // O passe da cena é outro (MSAA, saídas): os programas do que só aparece de perto compilam já, não no primeiro zoom.
+      this.warmNear();
     }
     if (detailChanged && this.board && this.theme) {
       this.dropGhost();
@@ -2810,6 +2815,7 @@ export class World {
     this.falls.clear();
     for (const p of this.pools.values()) p.dispose();
     this.pools.clear();
+    this.warmFine.clear();
     for (const p of this.closePools.values()) p.dispose();
     for (const p of this.midPools.values()) p.dispose();
     this.closePools.clear();
@@ -2859,6 +2865,7 @@ export class World {
     this.placeMonuments();
     this.disposeWonder();
     this.syncWonder(board, false);
+    this.warmNear();
   }
 
   // ---------------------------------------------------------------- Centro da vila
@@ -3572,6 +3579,8 @@ export class World {
       layer.mesh.visible = this.propsNear;
       layer.mesh.castShadow = this.propsShade;
       this.propLayers.set(id, layer);
+      // A malha de enfeites só aparece de perto e só faz sombra bem perto: a primeira de uma partida compila aqui (`warmNear`).
+      if (this.propLayers.size === 1) this.warmProps = WARM_FRAMES;
     }
     layer.set(p.key, items);
   }
@@ -3607,6 +3616,20 @@ export class World {
     this.propsShade = on;
     for (const layer of this.propLayers.values()) layer.mesh.castShadow = on;
   }
+  /**
+   * Aquecimento (ponto 4 da auditoria de dezembro de 2026): o que só aparece com a câmera perto (a metade fina das plantas, a malha
+   * de enfeites e a sombra dela) compilava o programa de shader na primeira vez que quem joga aproximava a câmera, com a tela
+   * parada por um instante (4 programas de ~46 KB na Holanda com 60 peças). Agora é desenhado em `WARM_FRAMES` quadros logo que
+   * existe: depois de montar o mapa (atrás da tela de abertura), depois de trocar de nível e quando nasce o primeiro lote. A metade
+   * fina fica afundada no chão quando a câmera está longe (`U.fine`); os enfeites de longe são miúdos e somem no quadro seguinte.
+   */
+  private warmProps = 0;
+  private propsForced = false;
+  private warmFine = new Map<Pool, number>();
+  private warmNear() {
+    this.warmProps = WARM_FRAMES;
+    for (const [k, p] of this.pools) if (poolKey(k).endsWith('~')) this.warmFine.set(p, WARM_FRAMES);
+  }
   /** Enfeites parados e triângulos deles, somados (`window.__tiers`). */
   propStats() {
     let items = 0, tris = 0, used = 0, holed = 0, cap = 0, bytes = 0, compactions = 0, clipped = 0;
@@ -3641,6 +3664,9 @@ export class World {
       if (!geo) return null;
       p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base));
       p.tag = base;
+      // A metade fina das plantas só aparece de perto: o lote novo é desenhado já nos dois primeiros quadros (afundado no chão,
+      // se a câmera está longe), para o programa dele compilar agora, e não no primeiro zoom (`warmNear`).
+      if (fine) this.warmFine.set(p, WARM_FRAMES);
       if (mini) {
         p.guard = this.unlend;
         p.grew = this.treesGrew;
@@ -6033,6 +6059,11 @@ export class World {
     const fine = 1 - THREE.MathUtils.smoothstep(this.rig.dist, 11.5 * reach * spring, 14.5 * reach * spring);
     U.fine.value = fine;
     for (const [k, p] of this.pools) if (poolKey(k).endsWith('~')) p.mesh.visible = fine > 0;
+    for (const [p, n] of this.warmFine) {
+      p.mesh.visible = true;
+      if (n > 1) this.warmFine.set(p, n - 1);
+      else this.warmFine.delete(p);
+    }
     // Árvores leves: bem depois de a metade fina sumir, quando a copa já é uma mancha de poucos pixels
     // (com folga de ±0,4, para não piscar no limite).
     const treeEdge = 18 * reach * spring;
@@ -6042,9 +6073,27 @@ export class World {
     this.syncTrees(!this.farTrees, this.closeTrees && this.rig.dist < TREE_CLOSE * reach + (this.closeOn ? 0.4 : -0.4), treeEdge * (this.rig.eye / this.rig.dist), Math.round(MID_MAX * reach));
 
     // Enfeites parados: somem junto com a troca das árvores pela versão leve.
+    if (this.propsForced) {
+      // Fim do aquecimento: cada camada volta ao que a câmera pede.
+      this.propsForced = false;
+      for (const layer of this.propLayers.values()) {
+        layer.mesh.visible = this.propsNear;
+        layer.mesh.castShadow = this.propsShade;
+      }
+    }
     this.setPropsNear(this.rig.dist < treeEdge + (this.propsNear ? 0.4 : -0.4));
     this.cullProps(treeEdge * (this.rig.eye / this.rig.dist) * PROP_FAR);
     this.setPropsShade(this.rig.dist < PROP_SHADE_DIST * reach + (this.propsShade ? 0.4 : -0.4));
+    if (this.warmProps > 0 && this.propLayers.size) {
+      this.warmProps--;
+      this.propsForced = true;
+      for (const layer of this.propLayers.values()) {
+        layer.mesh.visible = true;
+        layer.mesh.castShadow = true;
+      }
+      // O mapa de sombra é redesenhado neste quadro, para o programa da sombra dos enfeites também compilar.
+      this.shadowClock = Math.max(this.shadowClock, 0.25);
+    }
     // Aldeões só de perto, com o mesmo limiar da metade fina das plantas.
     this.life.folkNear = this.rig.dist < 13 * reach;
     this.life.watch = !!LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase;

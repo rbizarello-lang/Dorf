@@ -87,7 +87,9 @@ const cases = [
 // se não, é a regressão que este teste existe para pegar. `cortes` é exato: cor ou peso do chão fora da faixa dos 16 bits (`groundMesh.ts`)
 // ou cor de enfeite fora dela (`propLayer.ts`).
 const BUDGET = {
-  'programas de shader': [53, 61],
+  // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
+  // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
+  'programas de shader': [59, 68],
   'draw calls': [140, 160],
   'triângulos desenhados': [328934, 378000],
   'instâncias': [15920, 18300],
@@ -179,7 +181,7 @@ for (const c of cases.filter((x) => x.name.includes(filter))) {
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('response', (r) => r.status() >= 400 && r.url().startsWith(base) && errors.push(`${r.status()} ${r.url()}`));
-  if (c.budget) await page.addInitScript(countPrograms);
+  if (c.budget || c.maquete) await page.addInitScript(countPrograms);
   const t0 = Date.now();
   // A carga pode passar de 30 s (o padrão do Playwright) quando o `?auto=` monta muitas peças com as Encostas no WebGL por software:
   // o mesmo prazo do tabuleiro vale para a abertura, e um erro aqui conta como falha do caso, sem derrubar os seguintes.
@@ -225,13 +227,23 @@ for (const c of cases.filter((x) => x.name.includes(filter))) {
     await page.waitForTimeout(2500);
     const on = await state();
     if (!(on.r > 3) || on.pref !== '1') errors.push(`a opção Maquete não ligou a base (${JSON.stringify(on)})`);
+    // Na Alta o foco da Maquete é um uniforme (ponto 4 da auditoria): desligar e ligar de novo não compila programa nenhum.
+    // Antes cada troca refazia o pós e compilava de 20 a 40 programas, sem reaproveitar os de antes.
+    const progs = () => page.evaluate(() => window.__programs());
+    const p1 = await progs();
+    await toggle();
+    await page.waitForTimeout(2500);
+    await toggle();
+    await page.waitForTimeout(2500);
+    const p3 = await progs();
+    if (p3 > p1) errors.push(`desligar e ligar a Maquete na Alta compilou ${p3 - p1} programas (o foco deveria ser só um uniforme)`);
     await pick(page, 'medium');
     await page.waitForTimeout(2000);
     await toggle();
     await page.waitForTimeout(2500);
     const off = await state();
     if (off.r !== 0 || off.pref !== '0') errors.push(`a opção Maquete não desligou a base (${JSON.stringify(off)})`);
-    console.log(`  maquete: ligada com raio ${on.r.toFixed(1)}, desligada na Média`);
+    console.log(`  maquete: ligada com raio ${on.r.toFixed(1)}, desligada e religada na Alta com ${p3 - p1} programas novos, desligada na Média`);
   }
   if (c.vida && stats?.tiles >= want(c) && !errors.length) {
     const wait = (ms) => page.waitForTimeout(ms);
@@ -297,6 +309,18 @@ for (const c of cases.filter((x) => x.name.includes(filter))) {
       const grew = { 'memória JS a mais (MB)': after['memória JS (MB)'] - m['memória JS (MB)'], 'programas de shader a mais': after['programas de shader'] - m['programas de shader'] };
       console.log(`  mapa refeito ${REBUILD.n} vezes: ` + Object.entries(grew).map(([k, v]) => `${k} ${v} (teto ${REBUILD[k][1]})`).join(', '));
       for (const [k, v] of Object.entries(grew)) if (!(v <= REBUILD[k][1])) problems.push(`mapa refeito ${REBUILD.n} vezes: ${k} = ${v}, teto ${REBUILD[k][1]} (era ${REBUILD[k][0]}; ver REBUILD em scripts/smoke.mjs)`);
+      // Aproximar a câmera não compila nada (ponto 4 da auditoria): o que só aparece de perto já foi desenhado no aquecimento
+      // (`World.warmNear`). Antes, o primeiro zoom compilava a metade fina das plantas e os enfeites com a sombra deles.
+      if (!problems.length) {
+        const p0 = await page.evaluate(() => window.__programs());
+        for (const z of [8, 4]) {
+          await page.evaluate((zz) => window.__goto(0, 0, zz), z);
+          await page.waitForTimeout(2500);
+        }
+        const near = (await page.evaluate(() => window.__programs())) - p0;
+        console.log(`  câmera de perto: ${near} programas novos (teto 0)`);
+        if (near > 0) problems.push(`aproximar a câmera compilou ${near} programas de shader (o aquecimento de World.warmNear deveria tê-los compilado)`);
+      }
     }
     if (stats.backend !== c.backend) problems.push(`backend ${stats.backend}, esperado ${c.backend}`);
   }
