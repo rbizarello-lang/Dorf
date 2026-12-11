@@ -51,7 +51,7 @@ import { bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, exportKeys, importKeys, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
 import { MONUMENT_KINDS, MONUMENT_NAME, Progress, cleanProgress, SPECIAL_NAME, UNLOCKS, type MonumentKind } from './ui/progress';
-import { bestAfterUndo, ownBest, parseBest } from './ui/record';
+import { bestAfterUndo, ownBest, parseBest, perPiece, rivalLine } from './ui/record';
 import { tipText, type TipEvent } from './ui/tipText';
 import { modeTip, tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tutorial';
 import { Guide, GUIDE_BYE_MS, GUIDE_STEPS, guideWanted } from './ui/guide';
@@ -554,7 +554,7 @@ function startRival() {
   rivalDone = false;
   rival = special || !rivalFits(game.rules) ? null : rivalJob(game.seed, game.rules, game.specials);
 }
-const rivalText = () => rival && rivalDone ? `Com as mesmas peças, a IA do jogo fez ${rival.score.toLocaleString('pt-BR')} ${pluralWord(rival.score, 'ponto', 'pontos')} (${rival.tiles} ${pluralWord(rival.tiles, 'peça', 'peças')}).` : '';
+const rivalText = () => rival && rivalDone ? rivalLine(rival, { score: game.board.score, tiles: game.placedCount }) : '';
 function stepRival() {
   if (!rival || rivalDone) return;
   const t0 = performance.now();
@@ -2135,6 +2135,8 @@ function showGameOver(again = false) {
     ...(nSites ? [`${b.sites.filter((x) => x.found).length} de ${nSites} ${pluralWord(nSites, 'sítio', 'sítios')}`] : []),
     plural(b.perfects, 'encaixe perfeito', 'encaixes perfeitos'),
     plural(nSyn, 'interação', 'interações'),
+    // Com a linha da IA, os pontos por peça vão nela, ao lado dos da IA.
+    ...(rival ? [] : [`${perPiece(b.score, game.placedCount)} pontos por peça`]),
   ].join(', ');
   // Recorde: o anterior quando esta partida o bateu, o vigente quando não; nada sem recorde nem em partida de teste.
   const bestLine = special ? '' :

@@ -1,5 +1,6 @@
 // Recorde por modo e tema (`best.<modo>.<tema>`): o que a linha do placar diz, quando o recorde
-// guardado é da própria partida e o que o desfazer faz a ele. Puro, testado em tests/record.ts.
+// guardado é da própria partida e o que o desfazer faz a ele; e a linha da partida da IA no placar
+// final, com os pontos por peça dos dois lados. Puro, testado em tests/record.ts.
 
 /** O valor guardado. `prev` e `prevSeed` são o recorde que valia antes da partida que bateu este. */
 interface BestRec {
@@ -58,4 +59,21 @@ export function bestAfterUndo(rec: BestRec | null, seed: number, score: number, 
   if (!rec || rec.seed !== seed || rec.score <= Math.max(before, score)) return undefined;
   if (score > before) return { score, seed, prev: before, prevSeed: beforeSeed };
   return before > 0 ? { score: before, seed: beforeSeed } : null;
+}
+
+/** Pontos por peça com uma casa decimal ("43,9"); "0,0" sem peça. */
+export function perPiece(score: number, tiles: number): string {
+  const v = tiles > 0 ? score / tiles : 0;
+  return v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+/**
+ * A linha da IA no placar final (R12 e ponto 9 da auditoria): o placar cresce com a duração da partida, então os
+ * pontos por peça vêm ao lado dos totais, o da IA e o de quem jogou, para a comparação valer também quando as
+ * duas partidas não têm o mesmo número de peças. Não julga: só os números.
+ */
+export function rivalLine(ai: { score: number; tiles: number }, mine: { score: number; tiles: number }): string {
+  const pts = `${ai.score.toLocaleString('pt-BR')} ${ai.score === 1 ? 'ponto' : 'pontos'}`;
+  const tiles = `${ai.tiles.toLocaleString('pt-BR')} ${ai.tiles === 1 ? 'peça' : 'peças'}`;
+  return `Com as mesmas peças, a IA do jogo fez ${pts} em ${tiles} (${perPiece(ai.score, ai.tiles)} por peça); você fez ${perPiece(mine.score, mine.tiles)} por peça.`;
 }
