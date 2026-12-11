@@ -47,6 +47,7 @@ import { plural, pluralWord } from './ui/plural';
 import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker } from './ui/questText';
 import { bindInput } from './ui/input';
+import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, exportKeys, importKeys, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
 import { MONUMENT_KINDS, MONUMENT_NAME, Progress, cleanProgress, SPECIAL_NAME, UNLOCKS, type MonumentKind } from './ui/progress';
 import { bestAfterUndo, ownBest, parseBest } from './ui/record';
@@ -1840,6 +1841,7 @@ function showHelp(tab = 'basico') {
       'Controles',
       `<ul>
         <li>Mouse: clique coloca, botão direito ou <kbd>R</kbd> gira a peça, arrastar move, roda dá zoom, <kbd>Q</kbd>/<kbd>E</kbd> giram a câmera, <kbd>C</kbd> enquadra a ilha inteira.</li>
+        <li>Só o teclado: as setas levam a peça de casa em casa, <kbd>Enter</kbd> a coloca e <kbd>R</kbd> ou <kbd>Espaço</kbd> giram; <kbd>WASD</kbd> (ou <kbd>Shift</kbd> com as setas) move a câmera. Com <kbd>Tab</kbd> o foco passa pelos botões, e aí <kbd>Espaço</kbd> e <kbd>Enter</kbd> os apertam.</li>
         <li>Inclinar a câmera: arrastar com o botão direito para cima ou para baixo, ou <kbd>PgUp</kbd>/<kbd>PgDn</kbd>; <kbd>Home</kbd> volta ao ângulo padrão. No toque, dois dedos para cima ou para baixo. Torcer os dois dedos gira a câmera.</li>
         <li>Toque: toque num espaço para ver a peça, toque de novo (ou ✓) para colocar. No celular o topo fica com o tema, o desfazer e o menu ⋯, e as missões cabem num botão.</li>
         <li>O botão Aa (no ⋯, no celular) abre o tamanho do texto, as cores para daltônicos e o menos movimento.</li>
@@ -2413,6 +2415,29 @@ function setHover(h: { q: number; r: number } | null) {
   if (!same) updateGhost();
 }
 
+/**
+ * Jogar pelo teclado (ponto 8 da auditoria): a seta põe o fantasma na casa, a câmera desliza o mínimo para ela ficar na
+ * parte livre da tela (sem afastar) e o leitor de tela ouve o que a jogada rende.
+ */
+function focusCell(c: { q: number; r: number }) {
+  if (ended) return;
+  setHover(c);
+  revealCells([c], 1);
+  if (!hover || hover.q !== c.q || hover.r !== c.r) return;
+  hud.say(scorePeek !== null ? `Encaixa: mais ${scorePeek} pontos${gainPeek}. Enter põe a peça.` : 'Não encaixa nesta casa. Gire a peça com R ou procure outra casa com as setas.');
+}
+
+/** As casas vazias da fronteira na tela, para as setas (as que ficam atrás da câmera não contam). */
+function frontierCells(): ScreenCell[] {
+  const out: ScreenCell[] = [];
+  for (const k of game.board.frontier) {
+    const [q, r] = unkey(k);
+    const s = screenOf(q, r, 0.02);
+    if (!s.behind) out.push({ q, r, x: s.x, y: s.y });
+  }
+  return out;
+}
+
 const input = bindInput({
   canvas,
   world,
@@ -2425,6 +2450,8 @@ const input = bindInput({
   open: (q, r) => game.board.frontier.has(hkey(q, r)),
   hasPiece: () => !!game.current,
   place,
+  frontierCells,
+  focusCell,
   rotate,
   cycleTime,
   skyTap: () => cycleWeather(),

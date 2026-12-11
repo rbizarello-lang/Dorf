@@ -108,9 +108,11 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 
 | Ação | Mouse / teclado | Toque |
 |---|---|---|
-| Colocar | clique | toque no espaço, depois toque de novo ou ✓ |
-| Girar peça | `R` / botão direito (`Shift+R` ou `T` para o outro lado) | botões ⟲ ⟳ |
-| Mover câmera | arrastar, `WASD` ou setas | arrastar |
+| Colocar | clique, ou `Enter` com a peça na casa | toque no espaço, depois toque de novo ou ✓ |
+| Escolher a casa pelo teclado | setas: a peça vai para a casa vazia na direção da seta, na tela, e a câmera desliza se ela estiver fora da vista; o leitor de tela ouve se encaixa e quanto rende | (não tem) |
+| Girar peça | `R` ou Espaço / botão direito (`Shift+R` ou `T` para o outro lado) | botões ⟲ ⟳ |
+| Mover câmera | arrastar, `WASD`, ou setas com `Shift` (sem peça na mão, as setas sozinhas) | arrastar |
+| Botões e menus pelo teclado | `Tab` passa pelos botões; com o foco num botão, Espaço e `Enter` o apertam (não giram nem colocam a peça); nos menus as setas andam entre as opções e `Esc` fecha e devolve o foco ao botão | (não tem) |
 | Zoom | roda do mouse, `+` / `-` | pinça |
 | Girar câmera | `Q` / `E`, ou arrastar com o botão direito | torcer dois dedos |
 | Enquadrar a ilha inteira | `C` | (não tem) |

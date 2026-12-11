@@ -136,6 +136,19 @@ interface MenuItem {
   current?: boolean;
 }
 
+/** Setas, Home e End andam entre os botões de um menu aberto, com o foco dentro dele (o teclado não chega ao tabuleiro). */
+function menuKeys(e: KeyboardEvent, box: HTMLElement) {
+  const items = [...box.querySelectorAll<HTMLButtonElement>('button')].filter((b) => !b.disabled);
+  const i = items.indexOf(document.activeElement as HTMLButtonElement);
+  if (i < 0) return;
+  const n = items.length;
+  const j = e.key === 'ArrowDown' ? (i + 1) % n : e.key === 'ArrowUp' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+  if (j < 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  items[j].focus();
+}
+
 export class Hud {
   readonly score = $('score');
   readonly best = $('best');
@@ -159,6 +172,10 @@ export class Hud {
   private markerEls = new Map<number, HTMLElement>();
   private shownScore = 0;
   private targetScore = 0;
+
+  constructor() {
+    for (const box of [this.menu, this.themeMenu]) box.addEventListener('keydown', (e) => menuKeys(e, box));
+  }
 
   applyTheme(theme: Theme) {
     const root = document.documentElement.style;
@@ -530,14 +547,28 @@ export class Hud {
     setTimeout(() => el.remove(), 1400);
   }
 
+  /** Quem tinha o foco quando o diálogo abriu: o foco volta para ele ao fechar (um diálogo que troca por outro guarda o primeiro). */
+  private opener: HTMLElement | null = null;
+
   showModal(html: string) {
+    if (this.modal.hidden) {
+      const el = document.activeElement;
+      this.opener = el instanceof HTMLElement && el !== document.body ? el : null;
+    }
     this.modalBody.innerHTML = html;
     this.modal.hidden = false;
     (this.modalBody.querySelector('button') as HTMLButtonElement | null)?.focus();
   }
 
   hideModal() {
+    if (this.modal.hidden) return;
     this.modal.hidden = true;
+    const back = this.opener;
+    this.opener = null;
+    // Só se o foco ficou no diálogo (ou caiu no corpo da página): quem já mandou o foco para outro lugar ganha.
+    const el = document.activeElement;
+    if (back?.isConnected && !back.closest('[hidden]') && (!el || el === document.body || this.modal.contains(el))) back.focus({ preventScroll: true });
+    else if (this.modal.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
   }
 
   get modalOpen() {
@@ -581,7 +612,10 @@ export class Hud {
     }
     this.themeMenu.hidden = false;
     this.themeBtn.setAttribute('aria-expanded', 'true');
-    this.themeMenu.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+    const cur = this.themeMenu.querySelector<HTMLElement>('[aria-current="true"]');
+    cur?.scrollIntoView({ block: 'nearest' });
+    // Aberto pelo teclado, o foco vai para o tema atual (pelo mouse fica onde está).
+    if (this.themeBtn.matches(':focus-visible')) cur?.focus({ preventScroll: true });
     this.themeMenu.querySelectorAll<HTMLButtonElement>('.theme-opt').forEach((b) =>
       b.addEventListener('click', () => {
         this.closeThemeMenu();
@@ -591,8 +625,10 @@ export class Hud {
   }
 
   closeThemeMenu() {
+    const had = !this.themeMenu.hidden && this.themeMenu.contains(document.activeElement);
     this.themeMenu.hidden = true;
     this.themeBtn.setAttribute('aria-expanded', 'false');
+    if (had) this.themeBtn.focus({ preventScroll: true });
     this.closeMenu();
   }
 
@@ -603,7 +639,7 @@ export class Hud {
     if (same) return;
     this.menu.innerHTML = items
       .map(
-        (it) => `<button class="menu-opt" type="button" data-id="${esc(it.id)}" aria-current="${!!it.current}">
+        (it) => `<button class="menu-opt" type="button" role="menuitem" data-id="${esc(it.id)}" aria-current="${!!it.current}">
         <strong>${esc(it.label)}</strong>${it.key ? `<kbd>${esc(it.key)}</kbd>` : ''}
         ${it.note ? `<span>${esc(it.note)}</span>` : ''}
       </button>`,
@@ -612,6 +648,8 @@ export class Hud {
     this.menu.hidden = false;
     this.menuBtn = btn;
     btn.setAttribute('aria-expanded', 'true');
+    // Aberto pelo teclado, o foco vai para o primeiro item; as setas andam entre eles (`menuKeys`).
+    if (btn.matches(':focus-visible')) this.menu.querySelector<HTMLElement>('.menu-opt')?.focus({ preventScroll: true });
     this.menu.querySelectorAll<HTMLButtonElement>('.menu-opt').forEach((b) =>
       b.addEventListener('click', () => {
         this.closeMenu();
@@ -621,8 +659,10 @@ export class Hud {
   }
 
   closeMenu() {
+    const had = !this.menu.hidden && this.menu.contains(document.activeElement);
     this.menu.hidden = true;
     this.menuBtn?.setAttribute('aria-expanded', 'false');
+    if (had) this.menuBtn?.focus({ preventScroll: true });
     this.menuBtn = null;
   }
 }
