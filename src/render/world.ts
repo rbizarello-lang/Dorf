@@ -3609,13 +3609,21 @@ export class World {
   }
   /** Enfeites parados e triângulos deles, somados (`window.__tiers`). */
   propStats() {
-    let items = 0, tris = 0;
+    let items = 0, tris = 0, used = 0, holed = 0, cap = 0, bytes = 0, compactions = 0, clipped = 0;
     for (const layer of this.propLayers.values()) {
       const st = layer.stats;
       items += st.items;
       tris += st.tris;
+      used += st.used;
+      holed += st.holed;
+      cap += st.cap;
+      bytes += st.bytes;
+      compactions += st.compactions;
+      clipped += st.clipped;
     }
-    return { items, tris, layers: this.propLayers.size, near: this.propsNear, shade: this.propsShade };
+    // `used`, `holed` e `cap` em vértices: a parte de `used` que não é triângulo em uso são as sobras (`holed`) e o resto das faixas
+    // que vieram com uma sobra pequena; `bytes` é o que os buffers ocupam no JS; `clipped` deve ficar em 0 (o smoke confere).
+    return { items, tris, used, holed, cap, bytes, compactions, clipped, layers: this.propLayers.size, near: this.propsNear, shade: this.propsShade };
   }
 
   private pool(key: string, q: number, r: number) {

@@ -23,6 +23,7 @@ const ALL = [
   ['relief'],
   ['ranges'],
   ['range-layer'],
+  ['prop-layer'],
   ['village-terraces'],
   ['inner-bays'],
   ['village-access'],

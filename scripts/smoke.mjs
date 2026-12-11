@@ -84,7 +84,8 @@ const cases = [
 // Medidas de 2026-11-30, iguais em duas rodadas seguidas. Os programas de shader eram 156 antes de as matrizes de instância irem
 // por atributo (`instancesAsAttributes` em gpu.ts): se voltarem a crescer com o número de lotes, é isso que deixou de valer.
 // Estourou? Se a mudança justifica o custo (regra dos ~10% do AGENTS.md), suba o teto e a medida aqui e explique no commit;
-// se não, é a regressão que este teste existe para pegar. `cortes` é exato: cor ou peso do chão fora da faixa dos 16 bits (`groundMesh.ts`).
+// se não, é a regressão que este teste existe para pegar. `cortes` é exato: cor ou peso do chão fora da faixa dos 16 bits (`groundMesh.ts`)
+// ou cor de enfeite fora dela (`propLayer.ts`).
 const BUDGET = {
   'programas de shader': [53, 61],
   'draw calls': [140, 160],
@@ -134,7 +135,7 @@ async function measure(page) {
   await cdp.send('HeapProfiler.enable');
   await cdp.send('HeapProfiler.collectGarbage');
   await cdp.send('HeapProfiler.collectGarbage');
-  const m = await page.evaluate(() => ({ g: window.__ground(), programs: window.__programs(), heap: performance.memory.usedJSHeapSize }));
+  const m = await page.evaluate(() => ({ g: window.__ground(), p: window.__tiers().props, programs: window.__programs(), heap: performance.memory.usedJSHeapSize }));
   await cdp.send('HeapProfiler.disable');
   await cdp.detach();
   return {
@@ -145,7 +146,7 @@ async function measure(page) {
     'triângulos de chão por peça': Math.round(m.g.triangles / m.g.tiles),
     'bytes de chão por peça': Math.round(m.g.reserved / m.g.tiles),
     'memória JS (MB)': Math.round(m.heap / 1e6),
-    cortes: m.g.clipped,
+    cortes: m.g.clipped + m.p.clipped,
   };
 }
 

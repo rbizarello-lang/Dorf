@@ -68,6 +68,7 @@ import {
 } from 'three/tsl';
 import { GROUND_EXTENT, GROUND_SIZE, HEIGHT_RANGE, groundMap } from './groundMap';
 import { GROUND_COLOR_RANGE, PADDY_A, TULIP_OFF, TULIP_TOP } from './groundMesh';
+import { PROP_COLOR_RANGE } from './propLayer';
 import { auroraSky } from './aurora';
 import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap } from './seaMap';
@@ -525,6 +526,11 @@ const cropBend = (p: N3, hgt: N, t: N) => {
 
 interface DecoOpts {
   sway?: 'tree' | 'crop';
+  /**
+   * Enfeites da malha de região (`propLayer.ts`): a cor do kit e o `tint` vêm num vec4 de 16 bits normalizados (`color`), a cor da
+   * instância e o `glow` em outro (`iColor`), e a cor dos dois está dividida por este valor (`PROP_COLOR_RANGE`).
+   */
+  packed?: number;
   /** Metade fina das plantas (chaves com "~"): cada instância afunda no chão quando `U.fine` cai. */
   fade?: boolean;
   /** Flores do campo em faixas: afundam no chão enquanto o campo repousa (`U.bandRest`, a palha do inverno). */
@@ -620,10 +626,12 @@ function fireMaterial() {
 /** Material dos kits instanciados: cor por vértice × cor da instância (onde tint = 1), janelas acesas à noite. */
 function decoMaterial(o: DecoOpts) {
   const m = new LitMaterial({ roughness: o.roughness ?? 0.85, metalness: o.metalness ?? 0, flatShading: !o.smooth, side: o.side ?? THREE.FrontSide });
-  const tint = attribute('tint', 'float');
-  const glow = attribute('glow', 'float');
-  const iColor = attribute('iColor', 'vec3');
-  let base: N3 = vertexColor().rgb.mul(mix(vec3(1), iColor, tint));
+  const c4 = o.packed ? vertexColor() : null;
+  const i4 = o.packed ? attribute('iColor', 'vec4') : null;
+  const tint: N = c4 ? c4.w : attribute('tint', 'float');
+  const glow: N = i4 ? i4.w : attribute('glow', 'float');
+  const iColor: N3 = i4 ? i4.xyz.mul(o.packed!) : attribute('iColor', 'vec3');
+  let base: N3 = (c4 ? c4.xyz.mul(o.packed!) : vertexColor().rgb).mul(mix(vec3(1), iColor, tint));
   // positionLocal já vem transformado pela instância (r186: instância antes do positionNode).
   let sheenV = null as N;
   const vol = o.volume ? attribute('vol', 'vec2') : null;
@@ -798,7 +806,7 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     deco: decoMaterial({ shingles: true, grounded: true, paint: 'wall', rimSun: 0.3 }),
     // Enfeites parados numa malha só por região (`propLayer.ts`): os vértices já vêm no lugar, então nada aqui pode ler a altura
     // do vértice no kit (`grounded`); a oclusão do pé é escrita na cor do vértice.
-    prop: decoMaterial({ shingles: true, paint: 'wall', rimSun: 0.3 }),
+    prop: decoMaterial({ shingles: true, paint: 'wall', rimSun: 0.3, packed: PROP_COLOR_RANGE }),
     // Serra (faces planas) e morro (normais suaves): sem as fileiras de telha do `deco`, que listrariam a rocha.
     relief: decoMaterial({ paint: 'wall', rimSun: 0.3, rock: true }),
     // Morro, dique e kits esculpidos: no inverno, a mesma neve do chão (0,85; com a metade, o dique da Holanda ficava verde-pálido
