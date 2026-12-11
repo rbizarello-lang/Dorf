@@ -1,6 +1,7 @@
 // Recorde por modo e tema (`best.<modo>.<tema>`): o que a linha do placar diz, quando o recorde
 // guardado é da própria partida e o que o desfazer faz a ele; e a linha da partida da IA no placar
 // final, com os pontos por peça dos dois lados. Puro, testado em tests/record.ts.
+import { plural } from './plural';
 
 /** O valor guardado. `prev` e `prevSeed` são o recorde que valia antes da partida que bateu este. */
 interface BestRec {
@@ -73,7 +74,5 @@ export function perPiece(score: number, tiles: number): string {
  * duas partidas não têm o mesmo número de peças. Não julga: só os números.
  */
 export function rivalLine(ai: { score: number; tiles: number }, mine: { score: number; tiles: number }): string {
-  const pts = `${ai.score.toLocaleString('pt-BR')} ${ai.score === 1 ? 'ponto' : 'pontos'}`;
-  const tiles = `${ai.tiles.toLocaleString('pt-BR')} ${ai.tiles === 1 ? 'peça' : 'peças'}`;
-  return `Com as mesmas peças, a IA do jogo fez ${pts} em ${tiles} (${perPiece(ai.score, ai.tiles)} por peça); você fez ${perPiece(mine.score, mine.tiles)} por peça.`;
+  return `Com as mesmas peças, a IA do jogo fez ${plural(ai.score, 'ponto', 'pontos')} em ${plural(ai.tiles, 'peça', 'peças')} (${perPiece(ai.score, ai.tiles)} por peça); você fez ${perPiece(mine.score, mine.tiles)} por peça.`;
 }

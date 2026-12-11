@@ -1745,8 +1745,10 @@ function announce(res: PlaceResult, fairConnected: boolean) {
     }, 250 + k * 160));
   });
   if (res.synergies.length || res.placed.eraMark !== undefined) sfx.hammer(0.3);
-  // Peça ganha (produção e cercos): o som de peças empilhando, uma batida por peça.
-  const gained = (every > 0 ? res.produced : 0) + res.closedBack.reduce((a, n) => a + n, 0);
+  // Peça ganha (produção e cercos): o som de peças empilhando, uma batida por peça. Na pilha fixa (Partida rápida) e na
+  // sem fim (Zen) a pilha não muda: o `Board` ainda conta o que o cerco devolveria, mas o `Game` não o põe na pilha.
+  const grows = !game.rules.fixedStack && !game.rules.infinite;
+  const gained = grows ? (every > 0 ? res.produced : 0) + res.closedBack.reduce((a, n) => a + n, 0) : 0;
   if (gained > 0) sfx.tileGain(gained);
   if (res.produced > 0 && every > 0) {
     notes.push({ text: `As construções produziram · +${res.produced} peça${res.produced > 1 ? 's' : ''}`, kind: 'good' });
@@ -1755,7 +1757,7 @@ function announce(res: PlaceResult, fairConnected: boolean) {
   if (res.placed.eraMark !== undefined) notes.push({ text: `Marco da era: ${eraName(res.placed.eraMark)}`, kind: 'good' });
   res.closed.forEach((t, k) => {
     const p = screenOf(t.q, t.r);
-    const n = res.closedBack[k] ?? 0;
+    const n = grows ? res.closedBack[k] ?? 0 : 0;
     hud.floater(p.x, p.y - 20, n > 0 ? `+${n} peça${n > 1 ? 's' : ''}` : `Cercada +${game.rules.closedBonus}`, n > 0 ? 'tiles' : '');
   });
   // O teto de peças dos cercos acabou de ser alcançado: avisa uma vez, para a falta da peça não parecer erro.

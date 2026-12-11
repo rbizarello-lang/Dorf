@@ -56,6 +56,7 @@ const ALL = [
   ['themes'],
   ['record'],
   ['hud-text'],
+  ['audio-graph'],
 ];
 
 // Os arquivos de tests/ que ficam fora do check, cada um com o porquê. Arquivo novo em tests/ entra em `ALL` ou aqui.

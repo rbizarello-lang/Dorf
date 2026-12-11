@@ -138,7 +138,8 @@ export class Sfx {
   setOutput(enabled: boolean, music: boolean) {
     this.enabled = enabled;
     this.music = music;
-    this.applyVolumes(0.6);
+    // A música e o ambiente entram e saem em rampa; os efeitos, na hora (o clique que liga o som já se ouve inteiro).
+    this.applyVolumes(0.6, 0, 0.6);
   }
 
   /** Volumes de Aa (0 a 100 cada). Antes do primeiro gesto só guarda: o contexto nasce com eles. */
@@ -147,12 +148,12 @@ export class Sfx {
     this.applyVolumes(VOLUME_RAMP);
   }
 
-  /** Leva o ganho de cada grupo ao do controle (ao quadrado, `volumeGain`), em rampa; mudo zera os três. */
-  private applyVolumes(ramp: number) {
+  /** Leva o ganho de cada grupo ao do controle (ao quadrado, `volumeGain`), em rampa (uma por grupo); mudo zera os três. */
+  private applyVolumes(musicRamp: number, sfxRamp = musicRamp, ambRamp = musicRamp) {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
-    const to = (node: GainNode | null | undefined, v: number) => {
+    const to = (node: GainNode | null | undefined, v: number, ramp: number) => {
       if (!node) return;
       const g = node.gain;
       g.cancelScheduledValues(t);
@@ -162,9 +163,9 @@ export class Sfx {
         g.linearRampToValueAtTime(v, t + ramp);
       }
     };
-    to(this.musicBus, this.enabled && this.music ? volumeGain(this.vol.music) : 0);
-    to(this.sfxBus, this.enabled ? volumeGain(this.vol.sfx) : 0);
-    to(this.amb?.bus, this.enabled ? volumeGain(this.vol.amb) : 0);
+    to(this.musicBus, this.enabled && this.music ? volumeGain(this.vol.music) : 0, musicRamp);
+    to(this.sfxBus, this.enabled ? volumeGain(this.vol.sfx) : 0, sfxRamp);
+    to(this.amb?.bus, this.enabled ? volumeGain(this.vol.amb) : 0, ambRamp);
   }
 
   /** Eco curto, que dá "ambiente" aos sinos: um por grupo, com a volta no próprio grupo. */
@@ -181,9 +182,12 @@ export class Sfx {
     this.echoes.set(bus, d);
   }
 
-  /** O eco do grupo a que `dest` leva (o grupo, ou um nó registrado em `via`); sem registro, o dos efeitos. */
+  /**
+   * O eco do grupo a que `dest` leva (o grupo, ou um nó registrado em `via`). Sem registro, nenhum: melhor o som sair
+   * sem eco que tocar o eco num grupo com outro volume. `tests/audio-graph.ts` confere que o eco de cada som é o do grupo dele.
+   */
   private echoOf(dest: AudioNode) {
-    return this.echoes.get(this.via.get(dest) ?? dest) ?? (this.sfxBus ? this.echoes.get(this.sfxBus) : undefined) ?? null;
+    return this.echoes.get(this.via.get(dest) ?? dest) ?? null;
   }
 
   /** Paisagem perto do foco da câmera (o jogo chama algumas vezes por segundo). */
@@ -977,7 +981,9 @@ export class Sfx {
     }
     if (!ctx || !this.amb || !kind) return;
     if (kind === 'sun') {
-      if (!this.enabled) return;
+      // O sol é um acorde de sinos que toca uma vez, quando quem joga o chama: é efeito (e obedece ao volume deles). A
+      // chuva e a neve, que ficam tocando em laço, são ambiente.
+      if (!this.ready()) return;
       // Maior com sétima maior, em sinos suaves e espaçados.
       [0, 4, 7, 11].forEach((st, i) => this.bell(523.25 * Math.pow(2, st / 12), ctx.currentTime + 0.15 + i * 0.16, 1.8, 0.03, this.sfxBus!));
       return;
