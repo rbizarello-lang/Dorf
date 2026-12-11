@@ -53,12 +53,31 @@ const smooth = (a: number, b: number, x: number) => {
 const WHITE = new THREE.Color(1, 1, 1);
 
 /**
- * Bytes que os lotes da vida mandaram à GPU desde o começo (matrizes e cores; a matriz anterior do TRAA, que o three copia
- * inteira quando a matriz muda, fica de fora). `Life.counts().sent` o mostra (`__stats.life.sent`); o smoke mede a média por quadro.
+ * Bytes que os lotes visíveis da vida marcaram para envio desde o começo (matrizes e cores; a matriz anterior do TRAA, que o
+ * three copia inteira quando a matriz muda, fica de fora). `Life.counts().sent` o mostra (`__stats.life.sent`); o smoke mede a
+ * média por quadro. É uma estimativa: o lote escondido que volta à vista manda o que juntou sem contar aqui.
  */
 let lifeSent = 0;
 
-class AnimPool {
+/**
+ * Junta a faixa [início, início + n) à que o atributo ainda não mandou e devolve o tamanho da faixa que fica. O three manda as
+ * faixas quando desenha a malha e só então as limpa; malha escondida não é desenhada e as guarda. Por isso a faixa nova se soma
+ * à pendente em vez de tomar o lugar dela (senão o lote que volta à vista mandaria só a última e a GPU ficaria com instâncias
+ * velhas), e fica uma só, para a lista não crescer enquanto o lote está escondido.
+ */
+function widen(attr: { updateRanges: { start: number; count: number }[]; clearUpdateRanges(): void; addUpdateRange(start: number, count: number): void }, start: number, n: number) {
+  let lo = start;
+  let hi = start + n;
+  for (const r of attr.updateRanges) {
+    lo = Math.min(lo, r.start);
+    hi = Math.max(hi, r.start + r.count);
+  }
+  attr.clearUpdateRanges();
+  attr.addUpdateRange(lo, hi - lo);
+  return hi - lo;
+}
+
+export class AnimPool {
   mesh: THREE.InstancedMesh;
   count = 0;
   private cap: number;
@@ -131,21 +150,20 @@ class AnimPool {
   commit(count = this.count) {
     this.count = count;
     this.mesh.count = count;
+    const shown = this.mesh.visible;
     if (this.hi >= this.lo) {
       const attr = this.mesh.instanceMatrix;
-      attr.clearUpdateRanges();
-      attr.addUpdateRange(this.lo * 16, (this.hi - this.lo + 1) * 16);
+      const n = widen(attr, this.lo * 16, (this.hi - this.lo + 1) * 16);
       attr.needsUpdate = true;
-      lifeSent += (this.hi - this.lo + 1) * 64;
+      if (shown) lifeSent += n * 4;
       this.lo = Infinity;
       this.hi = -1;
     }
     if (this.cHi >= this.cLo) {
       const attr = this.mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
-      attr.clearUpdateRanges();
-      attr.addUpdateRange(this.cLo * 3, (this.cHi - this.cLo + 1) * 3);
+      const n = widen(attr, this.cLo * 3, (this.cHi - this.cLo + 1) * 3);
       attr.needsUpdate = true;
-      lifeSent += (this.cHi - this.cLo + 1) * 12;
+      if (shown) lifeSent += n * 4;
       this.cLo = Infinity;
       this.cHi = -1;
     }

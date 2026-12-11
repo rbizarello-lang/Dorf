@@ -100,9 +100,10 @@ const BUDGET = {
   'bytes de chão por peça': [61513, 70700],
   'memória JS (MB)': [62, 78],
   cortes: [0, 0],
-  // O que os lotes da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, com a cena parada (ponto 5 da auditoria,
-  // 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os lotes inteiros, ~43 KB por quadro.
-  'vida (KB por quadro)': [7, 14],
+  // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
+  // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os
+  // lotes inteiros, ~43 KB por quadro. Que a faixa não perde nada (lote escondido, contagem que cai) é o tests/life-upload.ts.
+  'vida (KB por quadro)': [5.4, 14],
 };
 
 // Mapa refeito (`REBUILD.n` vezes, como no desfazer, na partida nova e na troca de tema), no mesmo caso do orçamento: [medida, teto] do
