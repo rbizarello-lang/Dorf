@@ -323,6 +323,8 @@ export const brasil: Theme = {
       id: 'revoada-das-araras',
       name: 'Revoada das araras',
       note: 'A grota é tão grande que as araras levantam voo, gritando.',
+      // A pista que sai do gatilho seria a mesma do jequitibá-rosa (grupo de mata): esta fala do céu.
+      hint: 'Uma grota sem fim faz o céu se encher de asas e de gritos.',
       when: [{ kind: 'grupo', terrain: T.Forest, min: 14 }],
       effect: [{ kind: 'evento', event: 'revoada' }, { kind: 'som', sound: 'brilho' }],
     },

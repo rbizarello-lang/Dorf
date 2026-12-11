@@ -103,7 +103,7 @@ interface HouseMenu {
   onChange: (color: string | null, banner: Banner) => void;
 }
 
-function houseSection(h: HouseMenu) {
+function houseSection(h: HouseMenu, open: boolean) {
   const field = houseHex(h.color, h.colors) ?? h.themeAccent;
   const pressed = (on: boolean) => `aria-pressed="${on}"`;
   const dot = (id: string, hex: string, name: string, on: boolean, extra = '') => `<button class="dot${extra}" type="button" data-k="color" data-v="${esc(id)}" style="--c:${esc(hex)}" title="${esc(name)}" ${pressed(on)}></button>`;
@@ -116,14 +116,15 @@ function houseSection(h: HouseMenu) {
       .map(([id, label]) => `<button type="button" data-k="${k}" data-v="${esc(id)}" ${pressed(h.banner[k] === id)}>${k === 'metal' ? id[0].toUpperCase() + id.slice(1) : esc(label)}</button>`)
       .join('');
   const earned = Object.fromEntries((h.charges ?? []).map((c) => [c.id, c.name]));
-  return `<h3>Sua casa</h3><div class="house">
+  // Recolhida e depois dos temas (auditoria de 07/12/2026: aberta no topo, empurrava o primeiro tema uns 400 px para baixo no celular).
+  return `<details class="house-box"${open ? ' open' : ''}><summary><h3>Sua casa</h3></summary><div class="house">
     <span class="crest-big">${bannerSvg(field, h.banner, 56)}</span>
     <div class="row">${dots}</div>
     <div class="row">${row('metal', METALS)}</div>
     <div class="row">${row('ordinary', ORDINARIES)}</div>
     <div class="row">${row('charge', { ...CHARGES, ...earned })}</div>
     ${h.more ? `<p class="house-more">${esc(h.more)}</p>` : ''}
-  </div>`;
+  </div></details>`;
 }
 
 /** Opção de um menu do topo (qualidade, câmera). */
@@ -583,8 +584,13 @@ export class Hud {
   }
 
   /** `note(t)`: um trecho curto ao lado da época de cada tema (os segredos achados); vazio = nada. */
+  /** "Sua casa" fica aberta quando o menu é refeito por uma escolha dentro dela (cor, metal, peça, móvel). */
+  private houseOpen = false;
+
   openThemeMenu(current: Theme, onPick: (t: Theme) => void, house?: HouseMenu, note?: (t: Theme) => string) {
     this.closeMenu();
+    const houseOpen = this.houseOpen;
+    this.houseOpen = false;
     const opt = (t: Theme) => `<button class="theme-opt" type="button" data-id="${t.id}" aria-current="${t.id === current.id}" title="${esc(t.tagline)}">
         <span class="swatch">${t.terrainColors.slice(0, 5).map((c) => `<i style="background:${c}"></i>`).join('')}</span>
         <strong>${esc(t.name)}</strong>
@@ -592,11 +598,10 @@ export class Hud {
         ${t.ruleNote ? `<em>${esc(t.ruleNote)}</em>` : ''}
       </button>`;
     this.themeMenu.innerHTML =
-      (house ? houseSection(house) : '') +
       PERIOD_ORDER.map((p) => {
         const list = THEMES.filter((t) => t.period === p);
         return list.length ? `<h3>${PERIOD_LABEL[p]}</h3>${list.map(opt).join('')}` : '';
-      }).join('');
+      }).join('') + (house ? houseSection(house, houseOpen) : '');
     if (house) {
       this.themeMenu.querySelectorAll<HTMLButtonElement>('.house button').forEach((b) =>
         b.addEventListener('click', () => {
@@ -609,6 +614,7 @@ export class Hud {
           else (banner as Record<string, string>)[k] = v;
           house.onChange(color, banner);
           const top = this.themeMenu.scrollTop;
+          this.houseOpen = true;
           this.openThemeMenu(current, onPick, { ...house, color, banner }, note);
           this.themeMenu.scrollTop = top;
           if (refocus) this.themeMenu.querySelector<HTMLElement>(`.house button[data-k="${CSS.escape(k)}"][data-v="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });

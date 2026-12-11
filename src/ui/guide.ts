@@ -25,7 +25,8 @@ export class Guide {
   /** Pulada: some sem a despedida. */
   skipped = false;
 
-  constructor(private matchPoints: number) {}
+  /** `touch`: tela de toque (os cartões falam em tocar, não em clicar e teclas). */
+  constructor(private matchPoints: number, private touch = false) {}
 
   /** A guia ainda conduz uma jogada. */
   get active() {
@@ -68,11 +69,11 @@ export class Guide {
   get card(): GuideCard | null {
     if (this.skipped) return null;
     if (this.step === 0)
-      return { title: 'Coloque a peça', html: `Leve a peça até a casa com o anel e clique. Cada borda igual à vizinha vale ${this.matchPoints} pontos.` };
+      return { title: 'Coloque a peça', html: `${this.touch ? 'Toque na casa com o anel e toque de novo para colocar' : 'Leve a peça até a casa com o anel e clique'}. Cada borda igual à vizinha vale ${this.matchPoints} pontos.` };
     if (this.step === 1)
       return this.turned
         ? { title: 'Gire a peça', html: 'Isso. Agora coloque onde as bordas combinam com as vizinhas.' }
-        : { title: 'Gire a peça', html: 'Gire com <kbd>R</kbd> ou o botão direito (no toque, os botões de girar) e veja as bordas mudarem de lugar.' };
+        : { title: 'Gire a peça', html: this.touch ? 'Gire com os botões ⟲ ⟳, embaixo, e veja as bordas mudarem de lugar.' : 'Gire com <kbd>R</kbd> ou o botão direito (no toque, os botões de girar) e veja as bordas mudarem de lugar.' };
     if (this.step === 2)
       return { title: 'Leia a etiqueta', html: 'A etiqueta sobre a peça diz quanto a jogada rende antes de colocar. Compare duas casas e fique com a maior.' };
     return { title: 'Pronto', html: 'A partida acaba quando a pilha esvazia. As regras ficam no <b>?</b>, e as dicas aparecem conforme você joga.' };

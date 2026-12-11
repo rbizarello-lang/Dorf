@@ -225,6 +225,11 @@ ok(guideWanted(null, false, true) && !guideWanted('1', false, true) && !guideWan
   ok(!s.active && !s.finished && s.card === null && s.mark === null, 'pulada: some na hora, sem despedida');
   s.placed();
   ok(s.step === 1, 'e não volta');
+  // Na tela de toque o cartão fala em tocar e nos botões, sem tecla nem clique.
+  const t = new Guide(10, true);
+  ok(t.card!.html.includes('Toque') && t.card!.html.includes('10 pontos') && !t.card!.html.includes('clique'), 'toque: a primeira jogada pede o toque');
+  t.placed();
+  ok(!t.card!.html.includes('<kbd>') && t.card!.html.includes('botões'), 'toque: o giro pelos botões, sem tecla');
 }
 
 // Marcas pessoais (J4.2): o que a partida bateu do histórico do modo.
@@ -296,9 +301,13 @@ ok(guideWanted(null, false, true) && !guideWanted('1', false, true) && !guideWan
   // Todo segredo de todo tema: uma frase só, sem número, sem entregar o nome nem o aviso.
   let n = 0;
   for (const th of THEMES) {
+    // Duas pistas iguais no mesmo tema não ajudam a achar nenhum dos dois (auditoria de 07/12/2026: duas no Brasil, duas no Inverno).
+    const hints = new Map<string, string>();
     for (const e of th.eggs ?? []) {
       n++;
       const h = secretHint(e, th.terrainNames);
+      ok(!hints.has(h), `${th.id}/${e.id}: a pista repete a de ${hints.get(h)} ("${h}")`);
+      hints.set(h, e.id);
       ok(h.length >= 12 && h.length <= 110 && !/\d/.test(h) && h.endsWith('.') && (h.match(/[.!?]/g) ?? []).length === 1, `${th.id}/${e.id}: a pista é uma frase curta sem números ("${h}")`);
       ok(!h.toLowerCase().includes(e.name.toLowerCase()), `${th.id}/${e.id}: a pista não diz o nome`);
     }
