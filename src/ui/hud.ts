@@ -137,10 +137,13 @@ interface MenuItem {
   current?: boolean;
 }
 
-/** Setas, Home e End andam entre os botões de um menu aberto, com o foco dentro dele (o teclado não chega ao tabuleiro). */
+/**
+ * Setas, Home e End andam entre os botões de um menu aberto, com o foco dentro dele (o teclado não chega ao tabuleiro).
+ * O resumo de um `<details>` entra na volta; os botões de dentro dele, só com ele aberto ("Sua casa", no menu de temas).
+ */
 function menuKeys(e: KeyboardEvent, box: HTMLElement) {
-  const items = [...box.querySelectorAll<HTMLButtonElement>('button')].filter((b) => !b.disabled);
-  const i = items.indexOf(document.activeElement as HTMLButtonElement);
+  const items = [...box.querySelectorAll<HTMLElement>('button, summary')].filter((b) => !(b instanceof HTMLButtonElement && b.disabled) && !b.closest('details:not([open]) > :not(summary)'));
+  const i = items.indexOf(document.activeElement as HTMLElement);
   if (i < 0) return;
   const n = items.length;
   const j = e.key === 'ArrowDown' ? (i + 1) % n : e.key === 'ArrowUp' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
@@ -583,10 +586,10 @@ export class Hud {
     $('crest').innerHTML = svg;
   }
 
-  /** `note(t)`: um trecho curto ao lado da época de cada tema (os segredos achados); vazio = nada. */
   /** "Sua casa" fica aberta quando o menu é refeito por uma escolha dentro dela (cor, metal, peça, móvel). */
   private houseOpen = false;
 
+  /** `note(t)`: um trecho curto ao lado da época de cada tema (os segredos achados); vazio = nada. */
   openThemeMenu(current: Theme, onPick: (t: Theme) => void, house?: HouseMenu, note?: (t: Theme) => string) {
     this.closeMenu();
     const houseOpen = this.houseOpen;
