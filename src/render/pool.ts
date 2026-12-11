@@ -1,0 +1,183 @@
+// Lote instanciado estático do mapa (`Pool`): um por chave de kit, só cresce (invariante 10). Saiu do world.ts no ponto 7 da
+// auditoria (dezembro de 2026).
+import * as THREE from 'three/webgpu';
+import { retire } from './retire';
+import { instGeometry, setInstColor } from './lib';
+
+/** Instância escondida (escala zero). */
+const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
+
+/** InstancedMesh estático que cresce sob demanda (dobra a capacidade). */
+export class Pool {
+  mesh: THREE.InstancedMesh;
+  count = 0;
+  /** Chave do kit sem o "~" (para as conferências de cena). */
+  tag = '';
+  /** Instâncias em uso (as soltas por `remove` não contam). */
+  get live() {
+    return this.count - this.free.length;
+  }
+  /** Matriz e cor da instância `i`, arredondadas (conferência de cena). */
+  fingerprint(i: number): string {
+    const e = this.mesh.instanceMatrix.array as Float32Array;
+    const c = this.mesh.geometry.getAttribute('iColor').array as Float32Array;
+    const r = (v: number) => (Math.round(v * 1000) / 1000 || 0).toFixed(3);
+    const o = i * 16;
+    return [e[o], e[o + 2], e[o + 5], e[o + 10], e[o + 12], e[o + 13], e[o + 14]].map(r).join(',') + '#' + [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]].map(r).join(',');
+  }
+  constructor(
+    private geo: THREE.BufferGeometry,
+    private mat: THREE.Material,
+    private parent: THREE.Object3D,
+    private shadows: boolean,
+    private cap = 128,
+  ) {
+    this.mesh = this.make(cap);
+  }
+
+  private make(cap: number, colors?: Float32Array) {
+    const m = new THREE.InstancedMesh(instGeometry(this.geo, cap, colors), this.mat, cap);
+    m.count = this.count;
+    m.castShadow = this.shadows;
+    m.receiveShadow = true;
+    // A esfera é a da região, não a do kit na origem: sem ela o recorte esconderia o lote inteiro.
+    m.frustumCulled = true;
+    this.parent.add(m);
+    return m;
+  }
+
+  /** Instâncias soltas (a peça foi refeita): `add` as reusa antes de abrir vaga nova. */
+  private free: number[] = [];
+  /** Faixa de instâncias alteradas desde o último `flush` (só ela vai à GPU); `full` = o lote inteiro (lote novo, troca de forma). */
+  private lo = Infinity;
+  private hi = 0;
+  private full = true;
+  private touch(i: number) {
+    if (i < this.lo) this.lo = i;
+    if (i + 1 > this.hi) this.hi = i + 1;
+  }
+
+  /** Chamado quando o lote ganha ou reescreve uma instância (árvore nova ao alcance dos anéis de perto). */
+  grew: (() => void) | null = null;
+
+  /** Devolve o índice da instância. */
+  add(m: THREE.Matrix4, c: THREE.Color): number {
+    this.grew?.();
+    const reuse = this.free.pop();
+    if (reuse !== undefined) {
+      this.set(reuse, m, c);
+      return reuse;
+    }
+    if (this.count >= this.cap) {
+      const old = this.mesh;
+      this.cap *= 2;
+      this.mesh = this.make(this.cap, old.geometry.getAttribute('iColor').array as Float32Array);
+      (this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
+      this.parent.remove(old);
+      old.geometry.dispose();
+      retire(old);
+      this.full = true;
+    }
+    this.mesh.setMatrixAt(this.count, m);
+    setInstColor(this.mesh, this.count, c);
+    this.touch(this.count);
+    this.count++;
+    this.mesh.count = this.count;
+    this.boundsDirty = true;
+    return this.count - 1;
+  }
+
+  /**
+   * Chamado antes de `set` e `remove` mexerem na instância `i`: o `World` devolve a árvore que estava emprestada a um lote
+   * de perto (a matriz daqui está zerada enquanto dura o empréstimo).
+   */
+  guard: ((p: Pool, i: number) => void) | null = null;
+
+  /** Copia a matriz da instância `i` para `out` (16 números) e devolve `out`. */
+  matrixAt(i: number, out: Float32Array) {
+    const e = this.mesh.instanceMatrix.array as Float32Array;
+    for (let k = 0; k < 16; k++) out[k] = e[i * 16 + k];
+    return out;
+  }
+  colorAt(i: number, out: THREE.Color) {
+    const c = this.mesh.geometry.getAttribute('iColor').array as Float32Array;
+    return out.setRGB(c[i * 3], c[i * 3 + 1], c[i * 3 + 2]);
+  }
+  /** Esconde a instância sem soltá-la (o empréstimo ao lote de perto) e a traz de volta com a matriz guardada. */
+  hide(i: number) {
+    this.mesh.setMatrixAt(i, ZERO_M);
+    this.touch(i);
+  }
+  show(i: number, m: Float32Array) {
+    (this.mesh.instanceMatrix.array as Float32Array).set(m, i * 16);
+    this.touch(i);
+  }
+
+  /** Reescreve uma instância (a peça vizinha mudou de encosta: mesma árvore, outra altura). */
+  set(i: number, m: THREE.Matrix4, c: THREE.Color) {
+    this.guard?.(this, i);
+    this.grew?.();
+    this.mesh.setMatrixAt(i, m);
+    setInstColor(this.mesh, i, c);
+    this.touch(i);
+    this.boundsDirty = true;
+  }
+
+  /** Esconde a instância (escala zero) e a deixa livre para a próxima. */
+  remove(i: number) {
+    this.guard?.(this, i);
+    this.mesh.setMatrixAt(i, ZERO_M);
+    this.touch(i);
+    this.free.push(i);
+  }
+
+  /** Troca a forma de todas as instâncias (casas na virada de era): mesma posição e mesma cor. */
+  retarget(geo: THREE.BufferGeometry) {
+    const old = this.mesh;
+    this.geo = geo;
+    this.mesh = this.make(this.cap, old.geometry.getAttribute('iColor').array as Float32Array);
+    (this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.boundingSphere = old.boundingSphere;
+    this.parent.remove(old);
+    old.geometry.dispose();
+    retire(old);
+    this.full = true;
+  }
+
+  private boundsDirty = false;
+
+  /** Manda à GPU só a faixa alterada (`addUpdateRange`): refazer uma peça vizinha não reenvia o lote inteiro. */
+  flush() {
+    if (this.full) {
+      const ic = this.mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
+      this.mesh.instanceMatrix.clearUpdateRanges();
+      ic.clearUpdateRanges();
+      this.mesh.instanceMatrix.needsUpdate = true;
+      ic.needsUpdate = true;
+    } else if (this.lo < this.hi) {
+      const lo = this.lo, n = this.hi - this.lo;
+      const im = this.mesh.instanceMatrix, ic = this.mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
+      im.clearUpdateRanges();
+      im.addUpdateRange(lo * 16, n * 16);
+      im.needsUpdate = true;
+      ic.clearUpdateRanges();
+      ic.addUpdateRange(lo * 3, n * 3);
+      ic.needsUpdate = true;
+    }
+    this.full = false;
+    this.lo = Infinity;
+    this.hi = 0;
+    if (!this.boundsDirty || this.count === 0) return;
+    this.mesh.computeBoundingSphere();
+    // Folga para a árvore na divisa e para o balanço do vento, que o shader empurra para fora da esfera.
+    if (this.mesh.boundingSphere) this.mesh.boundingSphere.radius += 1.6;
+    this.boundsDirty = false;
+  }
+
+  dispose() {
+    this.parent.remove(this.mesh);
+    this.mesh.geometry.dispose();
+    retire(this.mesh);
+  }
+}

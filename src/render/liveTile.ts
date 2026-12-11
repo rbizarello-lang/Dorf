@@ -115,7 +115,7 @@ export class LiveTile {
     for (const g of this.fallGeos) g.dispose();
     for (const { mesh } of this.meshes) mesh.geometry.dispose();
     // Todas as malhas da peça, não só os lotes: o chão, a água, a lâmina e a espuma usam materiais que duram a sessão, e o
-    // objeto de desenho de cada uma ficaria preso neles (ver `Chunk.dispose` em world.ts).
+    // objeto de desenho de cada uma ficaria preso neles (ver `Chunk.dispose` em chunk.ts).
     for (const child of this.inner.children) retire(child);
   }
 }
