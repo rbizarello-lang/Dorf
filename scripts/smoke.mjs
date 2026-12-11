@@ -96,6 +96,7 @@ const BUDGET = {
   // Caso `buffers-de-vertice`: 61 peças, Holanda, semente 7, Alta, Zen com a Paisagem viva, WebGL2, janela de 960×600, zoom de jogo.
   // Medidas de 2026-11-30, iguais em duas rodadas seguidas. Os programas de shader eram 156 antes de as matrizes de instância irem
   // por atributo (`instancesAsAttributes` em gpu.ts): se voltarem a crescer com o número de lotes, é isso que deixou de valer.
+  // Em 2026-12-11 a mesma cena dava 156 draw calls (98% do teto), ~6 mil instâncias e 72 MB: os tetos ficaram os de antes.
   base: {
     // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
     // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
@@ -176,9 +177,12 @@ const countPrograms = () => {
 async function settle(page) {
   for (let i = 0; i < 60; i++) {
     const idle = await page.evaluate(() => ['', 'vazio'].includes(window.__stats?.settling) && (window.__pending?.().queue ?? 0) === 0);
-    if (idle) break;
+    if (idle) return;
     await page.waitForTimeout(500);
   }
+  // Não falha (o teto é que diz se a conta passou), mas avisa: uma medida com a cena andando pode oscilar entre rodadas.
+  const why = await page.evaluate(() => `settling "${window.__stats?.settling}", fila ${window.__pending?.().queue ?? 0}`);
+  console.log(`  aviso: a cena não assentou em 30 s (${why}); medida tirada assim mesmo`);
 }
 
 // Draw calls e triângulos mudam com o quadro (a sombra guardada só é refeita de vez em quando): vale o maior de alguns quadros.
