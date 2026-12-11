@@ -67,7 +67,8 @@ const cases = [
   { name: 'miniatura-webgl', q: 'theme=egito&seed=5&auto=12&quality=high&miniatura=base.foco.tinta.lente.inclinado&webgl', backend: 'webgl2' },
   { name: 'miniatura-media-webgl', q: 'theme=holanda&seed=5&auto=12&quality=medium&miniatura&webgl', backend: 'webgl2' },
   { name: 'miniatura', q: 'theme=oriental&seed=5&auto=12&quality=high', hash: '#miniatura', backend: 'webgpu' },
-  // A opção "Maquete" de Aa com a partida aberta: liga na Alta (base, foco macro e tinta; o pós é refeito), desce para a Média e desliga.
+  // A opção "Maquete" de Aa com a partida aberta: liga na Alta (base, foco macro e tinta; o foco é um uniforme, desligar e religar não
+  // compila nada), desce para a Média (o pós é refeito para a faixa leve) e desliga.
   { name: 'maquete-ao-vivo-webgl', q: 'theme=brasil&seed=5&auto=8&quality=high&webgl', backend: 'webgl2', tiles: 9, maquete: true },
   // Alta e Ultra ligam sombras, GTAO, TRAA, bloom e tilt-shift: poucas peças bastam para compilar tudo.
   { name: 'webgpu-alta', q: 'theme=inverno&seed=5&auto=8&quality=high', backend: 'webgpu', tiles: 9 },
