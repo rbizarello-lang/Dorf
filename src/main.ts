@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { Sfx } from './audio';
 import { SEASON_KIND, SEASON_NAME, seasonAt } from './core/seasons';
-import { DEFAULT_RULES, type PlaceResult, type Rules } from './core/board';
+import { type PlaceResult, type Rules } from './core/board';
 import { clockEggs } from './core/eggs';
 import { Game } from './core/game';
 import { rivalFits, rivalJob } from './core/rival';
-import { MODES, dailyRule, dailySeed, modeById, modeRules, type Mode, type ModeId } from './core/modes';
+import { MODES, dailyRule, dailySeed, modeById, type Mode, type ModeId } from './core/modes';
+import { replayGame, type MoveRec as SavedMove } from './core/replay';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
 import { gameUrl, shareText, shareUrl, terrainPoints } from './core/share';
 import { MARK_IDS, MARK_MIN, beaten, cleanMarks, headline, markText, marksOf, mergeMarks, type MarkId, type Marks } from './ui/marks';
@@ -55,6 +56,7 @@ import { modeTip, tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tut
 import { Guide, GUIDE_BYE_MS, GUIDE_STEPS, guideWanted } from './ui/guide';
 import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
 import { Minimap, timelineSvg, type TurnNote } from './ui/minimap';
+import { SAVE_VERSION, gameRules, parseSave, validSave, type Save } from './ui/save';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, voyageHelp, type Voyage } from './ui/voyage';
 import { frameVoyage } from './ui/voyageCamera';
 import { followNow, followWanted } from './ui/follow';
@@ -67,29 +69,8 @@ import { LAVOURAS, setLavoura, type Lavoura } from './render/tileBuilder';
 // ------------------------------------------------------------------ estado
 
 type QualityMode = 'auto' | Quality;
-/** q, r, giro e as escolhas de era (0 ou 1) feitas logo depois da jogada. */
+/** A jogada como o jogo a guarda (`SavedMove`, src/core/replay.ts), mutável: as cartas da era entram depois dela (`choose`). */
 type MoveRec = number[];
-/**
- * v14: guarda carta e contrato do Entrepostos.
- * v15: regras novas (docs/propostas/regras/PLANO.md): missões, produção das construções, bônus dos temas e cartas da era.
- * O replay de todos os modos mudou, então os saves anteriores são descartados com o aviso de versão anterior.
- * v16: teto de peças que os cercos devolvem por partida (`Rules.closedCap`).
- */
-interface Save {
-  v: 16;
-  seed: number;
-  rulesId: string;
-  mode: ModeId;
-  moves: MoveRec[];
-  /** Quantas vezes já desfez nesta partida (o limite vem do modo). */
-  undone: number;
-  score: number;
-  /** Peças especiais que entraram nesta partida (mudam a sequência da pilha). */
-  specials: SpecialKind[];
-  /** Só Entrepostos: carta e contrato são fixados antes da primeira jogada. */
-  voyage?: Voyage;
-}
-const SAVE_VERSION = 16;
 interface Hot {
   snapshot?: (fn: () => unknown) => void;
   ready?: (fn: (data: unknown) => void) => void;
@@ -784,14 +765,8 @@ let committed = false;
 // ?specials=station.watermill.lighthouse (ou all) põe peças especiais na partida sem liberá-las (capturas).
 const forcedSpecials: SpecialKind[] | null = params.has('specials') ? (params.get('specials') === 'all' ? [...SPECIAL_KINDS] : SPECIAL_KINDS.filter((k) => params.get('specials')!.split('.').includes(k))) : null;
 
-// Regras: padrão ← tema ← modo. O desafio do dia ignora as regras do tema (é igual para todos) e soma a regra do dia,
-// que sai da semente (AAAAMMDD local): o save já a guarda, então o replay refaz a mesma regra.
-const rulesFor = (t: Theme, seed: number, m: Mode = mode, voyage: Voyage = voyageSettings): Rules => ({
-  ...DEFAULT_RULES,
-  ...(m.daily ? {} : t.rules),
-  ...modeRules(m, seed),
-  ...(m.id === 'entrepostos' ? voyage : {}),
-});
+// Regras: padrão ← tema ← modo (`gameRules`, src/ui/save.ts: o mesmo que o teste dos saves usa).
+const rulesFor = (t: Theme, seed: number, m: Mode = mode, voyage: Voyage = voyageSettings): Rules => gameRules(t, seed, m, voyage);
 /** Nome do modo no HUD; no desafio do dia, com a regra do dia. */
 const modeLabel = () => (mode.daily ? `${mode.name} · ${dailyRule(game.seed).name}` : mode.name);
 // A prévia publicada (`VITE_PREVIEW=relevo npm run build`) não recebe parâmetros de URL: abre no Clássico (as Encostas valem em todos os modos).
@@ -827,13 +802,19 @@ const siteReward = (kind: SiteKind) => {
  */
 const synTimers: number[] = [];
 
-function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() * 1e9), replay: MoveRec[] = [], expectScore?: number, undos = 0, specials?: readonly SpecialKind[]): boolean {
+function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() * 1e9), replay: readonly SavedMove[] = [], expectScore?: number, undos = 0, specials?: readonly SpecialKind[]): boolean {
+  // Peças especiais: as liberadas entram em toda partida nova, menos no Desafio do dia (igual para todos).
+  const g = new Game(seed, rulesFor(rulesTheme, seed), specials ?? forcedSpecials ?? (mode.daily ? [] : progress.unlocked));
+  // O replay corre numa partida à parte e só vira a partida do jogo se bater inteiro: um save que não entra (ou um desfazer
+  // que não fecha) deixa a partida de antes como estava, sem trocar `game` pela metade de outra.
+  const notes: TurnNote[] = [];
+  if (replayGame(g, replay, (res, at) => notes.push(turnNote(res, at.board.score, at.board.largestGroups()))) !== replay.length) return false;
+  if (expectScore !== undefined && g.board.score !== expectScore) return false;
   // A gravação vale para uma partida só (desfazer refaz a partida pelo replay).
   if (capture.take) capture.stopTake('A gravação terminou aqui: o vídeo não acompanha o desfazer nem uma partida nova.');
   clearTimeout(overTimer);
   for (const t of synTimers.splice(0)) clearTimeout(t);
-  // Peças especiais: as liberadas entram em toda partida nova, menos no Desafio do dia (igual para todos).
-  game = new Game(seed, rulesFor(rulesTheme, seed), specials ?? forcedSpecials ?? (mode.daily ? [] : progress.unlocked));
+  game = g;
   // Os níveis de altura (relevo) saem só da semente: o mundo os lê daqui até a próxima partida.
   world.reliefSeed = seed;
   // Modo Relevo: a altura é da peça (perfil sorteado com ela), não da casa.
@@ -842,20 +823,9 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   // Partida nova (não um replay do desfazer ou do save): ainda não entrou no progresso.
   if (!replay.length) committed = false;
   undone = undos;
-  moves = [];
+  moves = replay.map((m) => [...m]);
   clearHints();
-  turns = [];
-  for (const [q, r, rot, ...picks] of replay) {
-    game.rot = rot;
-    const res = game.place(q, r);
-    if (!res) break;
-    for (const p of picks) game.choose(p);
-    moves.push([q, r, rot, ...picks]);
-    noteTurn(res);
-    while (game.discardIfStuck());
-  }
-  game.rot = 0;
-  if (moves.length !== replay.length || (expectScore !== undefined && game.board.score !== expectScore)) return false;
+  turns = notes;
   rotSteps = 0;
   hover = null;
   gameOverShown = false;
@@ -930,33 +900,8 @@ function snapshot(): Save {
   return { v: SAVE_VERSION, seed: game.seed, rulesId: rulesTheme.id, mode: mode.id, moves, undone, score: game.board.score, specials: [...game.specials], ...(game.rules.riverTrade ? { voyage: voyageSettings } : {}) };
 }
 
-/**
- * Aceita só saves completos da versão atual.
- * Sem `anyTheme`, um save de tema que saiu ou foi fundido (sakura, viking, vale...) é recusado: a regra dele
- * mudou ou sumiu, e o replay não bateria. Com `anyTheme`, só o formato do id conta (a importação do backup).
- */
-function validSave(raw: unknown, anyTheme = false): Save | null {
-  const s = raw as (Omit<Partial<Save>, 'v'> & { v?: number }) | null;
-  const okMove = (m: unknown) => Array.isArray(m) && m.length >= 3 && m.length <= 6 && m.every(Number.isInteger) && m[2] >= 0 && m[2] < 6 && m.slice(3).every((p) => p === 0 || p === 1);
-  if (!s) return null;
-  const voyage = s.mode === 'entrepostos';
-  if (s.v !== SAVE_VERSION || (voyage ? !chartId(s.voyage?.layout) || !freightId(s.voyage?.freight) : s.voyage !== undefined)) return null;
-  if (!Number.isInteger(s.seed) || s.seed! <= 0 || typeof s.rulesId !== 'string' || !(anyTheme ? /^[a-z][a-z0-9_-]{0,31}$/.test(s.rulesId) : THEMES.some((t) => t.id === s.rulesId))
-    || !MODES.some((m) => m.id === s.mode) || !Number.isInteger(s.undone) || s.undone! < 0 || !Array.isArray(s.moves)
-    || !s.moves.every(okMove) || !Number.isFinite(s.score) || !Array.isArray(s.specials) || !s.specials.every((k) => SPECIAL_KINDS.includes(k))) return null;
-  return s as Save;
-}
-
 function readSave(): Save | null {
-  let save: Save | null = null;
-  let old = false;
-  try {
-    const raw = JSON.parse(store.get('save') ?? 'null') as { v?: unknown } | null;
-    save = validSave(raw);
-    old = !save && ((typeof raw?.v === 'number' && raw.v < SAVE_VERSION) || validSave(raw, true) !== null);
-  } catch {
-    /* save ilegível */
-  }
+  const { save, old } = parseSave(store.get('save'));
   if (!save) store.set('save', null);
   if (old) hud.toast('A partida salva vem de uma versão anterior do jogo e foi descartada.');
   return save;
@@ -1466,30 +1411,27 @@ function specialsLine() {
   return `<p class="muted">Peças especiais a liberar: ${left.map((n) => `<b>${SPECIAL_NAME[n.kind]}</b> ${n.have} de ${n.need} ${n.label}`).join(' · ')}.</p>`;
 }
 
-/** Anota a jogada para o gráfico do fim: pontos, maior grupo e o que aconteceu. */
-function noteTurn(res: PlaceResult, score = game.board.score, groups = game.board.largestGroups()) {
+/** A jogada para o gráfico do fim: pontos, maior grupo e o que aconteceu. */
+function turnNote(res: PlaceResult, score: number, groups: TurnNote['groups']): TurnNote {
   const w = res.wonder;
-  turns.push({
+  return {
     score,
     groups,
     era: res.eraUp,
     quests: res.questsDone.length,
     wonder: w?.done ? 'done' : w?.started ? 'start' : null,
-  });
+  };
+}
+
+/** Anota a jogada que acabou de entrar na partida do jogo. */
+function noteTurn(res: PlaceResult) {
+  turns.push(turnNote(res, game.board.score, game.board.largestGroups()));
 }
 
 /** Se alguma jogada não foi anotada, refaz o gráfico pelo replay antes de abrir o placar. */
 function ensureTurns() {
   if (turns.length || !moves.length) return;
-  const g = new Game(game.seed, game.rules, game.specials);
-  for (const [q, r, rot, ...picks] of moves) {
-    g.rot = rot;
-    const res = g.place(q, r);
-    if (!res) break;
-    for (const p of picks) g.choose(p);
-    noteTurn(res, g.board.score, g.board.largestGroups());
-    while (g.discardIfStuck());
-  }
+  replayGame(new Game(game.seed, game.rules, game.specials), moves, (res, g) => turns.push(turnNote(res, g.board.score, g.board.largestGroups())));
 }
 
 /**
