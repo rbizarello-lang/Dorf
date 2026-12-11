@@ -52,6 +52,7 @@ const ALL = [
   ['video'],
   ['legibility'],
   ['storage'],
+  ['save'],
   ['themes'],
   ['record'],
   ['hud-text'],

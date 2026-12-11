@@ -28,6 +28,7 @@
     "terra:risco": "rolldown tests/terra-risco.ts --file .cache/terra-risco.mjs --format esm --platform node --logLevel silent && node .cache/terra-risco.mjs",
     "terra:perf": "rolldown tests/terra-perf.ts --file .cache/terra-perf.mjs --format esm --platform node --logLevel silent && node .cache/terra-perf.mjs",
     "terra:bancada": "rolldown tests/terra-bancada.ts --file .cache/terra-bancada.mjs --format esm --platform node --logLevel silent && node .cache/terra-bancada.mjs",
+    "saves": "rolldown tests/save.ts --file .cache/save.mjs --format esm --platform node --logLevel silent && node .cache/save.mjs",
     "check": "npm run typecheck && npm run knip && npm test && npm run build"
   },
   "repository": {

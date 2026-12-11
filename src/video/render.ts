@@ -3,15 +3,13 @@
 // Nada depende do relógio real, então o vídeo sai liso mesmo que cada quadro leve um segundo.
 import type { Rules } from '../core/board';
 import { Game } from '../core/game';
+import { replayGame, type MoveRec } from '../core/replay';
 import type { SpecialKind } from '../core/specials';
 import type { Quality, TimeOfDay, World } from '../render/world';
 import type { Theme } from '../themes/types';
 import { Mp4Writer, type CodecPick, type VideoSize } from './encoder';
 import type { Pose } from './path';
 import type { TakeEvent } from './take';
-
-/** q, r, giro e as escolhas de era feitas logo depois da jogada. */
-export type MoveRec = readonly number[];
 
 export interface Script {
   theme: Theme;
@@ -70,12 +68,7 @@ function breathe(): Promise<void> {
  */
 export async function renderVideo(world: World, s: Script, o: RenderOptions, pick: CodecPick, progress: (frame: number, total: number) => void, cancelled: () => boolean): Promise<Blob | null> {
   const game = new Game(s.seed, s.rules, s.specials);
-  for (const [q, r, rot, ...picks] of s.prefix) {
-    game.rot = rot;
-    if (!game.place(q, r)) break;
-    for (const p of picks) game.choose(p);
-    while (game.discardIfStuck());
-  }
+  replayGame(game, s.prefix);
   world.setQuality(o.quality);
   world.setFixedSize({ w: o.size.width, h: o.size.height, ratio: o.supersample });
   world.setTheme(s.theme, game.board);
