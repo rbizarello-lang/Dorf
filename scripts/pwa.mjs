@@ -1,12 +1,18 @@
 // Confere o jogo instalável e offline, e o backup do Almanaque, no Chromium headless.
 // Uso: depois do build, sirva o dist (ex.: `cd dist && python3 -m http.server 4203`) e rode
 // `node scripts/pwa.mjs http://127.0.0.1:4203/`. O botão "Instalar" do Chrome não aparece em headless.
+// EXTRA='&webgl' acrescenta parâmetros a toda URL aberta (no contêiner sem GPU o WebGPU do SwiftShader perde o dispositivo).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { launch } from './browser.mjs';
 
 const base = process.argv[2] ?? 'http://127.0.0.1:4173/';
+const extra = (process.env.EXTRA ?? '').replace(/^&/, '');
+const at = (query = '') => {
+  const q = [query, extra].filter(Boolean).join('&');
+  return q ? `${base}?${q}` : base;
+};
 let fails = 0;
 const ok = (c, msg) => {
   console.log(c ? '  ok:' : '  FALHOU:', msg);
@@ -31,7 +37,7 @@ for (const i of man.icons) {
 }
 
 // Service worker
-await page.goto(base);
+await page.goto(at());
 await page.waitForFunction(() => navigator.serviceWorker?.controller || navigator.serviceWorker?.ready.then(() => true), null, { timeout: 20000 });
 await page.evaluate(() => navigator.serviceWorker.ready);
 await page.reload(); // a recarga já nasce controlada pelo SW
@@ -42,7 +48,7 @@ ok(await page.evaluate(() => document.querySelector('link[rel=manifest]')?.getAt
 // Offline: a página abre do cache (inclusive com parâmetros na URL)
 await context.setOffline(true);
 const off = await context.newPage();
-await off.goto(`${base}?seed=3`, { waitUntil: 'load' });
+await off.goto(at('seed=3'), { waitUntil: 'load' });
 await off.waitForTimeout(4000);
 ok((await off.title()) === 'Retalhos' && (await off.locator('#scene').count()) === 1, 'offline: o jogo abre');
 await off.close();
@@ -51,7 +57,7 @@ await context.setOffline(false);
 // Modos de medida não registram o SW (contexto novo, sem SW prévio)
 const ctx2 = await browser.newContext();
 const p2 = await ctx2.newPage();
-await p2.goto(`${base}?auto=5`);
+await p2.goto(at('auto=5'));
 await p2.waitForTimeout(3000);
 ok((await p2.evaluate(() => navigator.serviceWorker.getRegistrations().then((r) => r.length))) === 0, '?auto não registra o service worker');
 await ctx2.close();
@@ -69,7 +75,7 @@ await page.evaluate(() => {
   localStorage.setItem('retalhos.theme', 'egito');
   localStorage.setItem('retalhos.progress', JSON.stringify({ totals: { games: 7, tiles: 100, quests: 1, synergies: 2, sites: 0, perfects: 0, wonders: 0 } }));
 });
-await page.goto(base);
+await page.goto(at());
 await page.waitForTimeout(2500);
 await openAlmanac();
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="export"]')]);

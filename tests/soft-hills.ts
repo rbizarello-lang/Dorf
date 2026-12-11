@@ -173,9 +173,10 @@ for (let seed = 1; seed <= N && failed < 30; seed++) {
   plains++;
 }
 check(maxH < 1.2, `relevo alto demais (${maxH})`);
+// Só os temas sem platô têm ondulado (a Holanda, a Nova Inglaterra e a Capadócia): com menos de 9 sementes algum deles fica de fora.
+check(swollen > 100, `ondulado quase sem peças (${swollen})`);
 if (failed) {
   console.error(`relevo suave: ${failed} falhas`);
   process.exit(1);
 }
-check(swollen > 100, `ondulado quase sem peças (${swollen})`);
 console.log(`relevo suave ok: ${games} partidas, ${seamPts} amostras de emenda, ${cornerPts} cantos, ${mids} meios de borda, ${nodes} nós da malha, ${plains} planícies, ${swollen} peças no ondulado, ${orders} ordens; altura máx ${maxH.toFixed(3)}`);

@@ -1,10 +1,11 @@
 // Clima tocável nos temas: dispara chuva, neve e sol por window.__weather e falha com erro no console.
 // Uso: npm run build && (cd dist && python3 -m http.server 4173 &) && node scripts/weather.mjs [baseUrl]
-// Variáveis: SHOTS=holanda:rain,inverno:snow,egito:sun grava capturas em SHOT_DIR (padrão ./weather-shots);
+// Variáveis: EXTRA='&webgl' acrescenta parâmetros à URL (no contêiner sem GPU, o WebGPU do SwiftShader cai); SHOTS=holanda:rain,inverno:snow,egito:sun grava capturas em SHOT_DIR (padrão ./weather-shots);
 // WAIT (ms por clima, padrão 2500); THEMES=holanda,egito limita os temas.
 import { mkdirSync } from 'node:fs';
 import { launch } from './browser.mjs';
 
+const extra = (process.env.EXTRA ?? '').replace(/^&?(?=.)/, '&');
 const base = process.argv[2] ?? 'http://127.0.0.1:4173/';
 const themes = ['holanda', 'egito', 'oriental', 'brasil', 'inverno', 'chamonix', 'provenca', 'novainglaterra', 'capadocia'];
 const kinds = ['rain', 'snow', 'sun'];
@@ -21,7 +22,7 @@ for (const theme of themes.filter((t) => !only.length || only.includes(t))) {
   const errors = [];
   page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && errors.push(`${m.type()}: ${m.text()}`));
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`${base}?theme=${theme}&seed=3&auto=8&quality=low&time=day&debug`);
+  await page.goto(`${base}?theme=${theme}&seed=3&auto=8&quality=low&time=day&debug${extra}`);
   await page.waitForFunction(() => typeof window.__weather === 'function', null, { timeout: 60000 });
   await page.waitForTimeout(2000);
   for (const k of kinds) {

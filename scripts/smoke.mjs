@@ -6,6 +6,8 @@
 // à parte, troca a qualidade (Baixa, Alta, Ultra, Média) e a hora (dia, entardecer, noite) em tempo
 // real com a partida aberta: é onde um nó TSL de pós ou de noite que só compila nesse nível falha.
 // Uso: npm run build && node scripts/smoke.mjs [filtro]   (a CI roda os dois em todo pull request; o filtro roda só os casos com esse trecho no nome)
+// `SMOKE_GROUP=webgpu|webgl2|orcamento` roda só uma parte: a CI divide o smoke nessas três, em paralelo (ci.yml). `orcamento` é o caso
+// dos orçamentos de desempenho (`budget`), o mais demorado, mais o aviso de licença; os outros vão pelo backend.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -163,9 +165,16 @@ const cycleTime = (page) => page.evaluate(() => document.getElementById('btn-tim
 const browser = await launch(['--ignore-gpu-blocklist']);
 let failed = 0;
 const filter = process.argv[2] ?? '';
+const GROUPS = ['webgpu', 'webgl2', 'orcamento'];
+const group = process.env.SMOKE_GROUP ?? '';
+if (group && !GROUPS.includes(group)) {
+  console.log(`FALHOU: SMOKE_GROUP=${group} não existe (${GROUPS.join(', ')})`);
+  process.exit(1);
+}
+const groupOf = (c) => (c.budget ? 'orcamento' : c.backend);
 // O three.js vai embutido e minificado na página: o aviso de licença dele tem de ir junto
 // (scripts/licencas-plugin.mjs). Sem navegador: só lê o arquivo que será publicado.
-if (!filter) {
+if (!filter && (!group || group === 'orcamento')) {
   const html = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
   if (/three\.js authors/.test(html) && /Permission is hereby granted/.test(html)) console.log('ok: aviso de licença do three.js na página');
   else {
@@ -173,7 +182,12 @@ if (!filter) {
     console.log('FALHOU aviso-de-licenca:\n  o dist/index.html não leva a licença do three.js (ver scripts/licencas-plugin.mjs e vite.config.ts)');
   }
 }
-for (const c of cases.filter((x) => x.name.includes(filter))) {
+const chosen = cases.filter((x) => x.name.includes(filter) && (!group || groupOf(x) === group));
+if (!chosen.length) {
+  console.log(`FALHOU: nenhum caso com o filtro "${filter}"${group ? ` no grupo ${group}` : ''}`);
+  process.exit(1);
+}
+for (const c of chosen) {
   const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
   const errors = [];
   page.on('console', (m) => {

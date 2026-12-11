@@ -1,5 +1,7 @@
 # Confere tipos, regras (600 partidas simuladas) e build a cada push na main e em cada pull request,
 # e abre o build no Chromium (WebGPU e WebGL2 por software) para pegar erro de shader ou de inicialização.
+# Desde o ponto 6 da auditoria (dezembro de 2026) o trabalho vai em jobs paralelos: os testes num, o smoke dividido em três
+# (`SMOKE_GROUP` em scripts/smoke.mjs). Num job só a CI levava de 15 a 25 min e chegou a ser cortada pelo limite.
 name: CI
 
 on:
@@ -12,13 +14,19 @@ on:
 permissions:
   contents: read
 
+# Um commit novo no mesmo pull request cancela a rodada antiga, que já não serve para o merge. Na main a rodada em curso
+# nunca é cancelada; com vários merges seguidos o GitHub guarda só o último na espera e descarta os do meio, o que não faz
+# falta porque o pages.yml só publica a ponta.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  check:
+  testes:
     # Preso no 24.04: o ubuntu-latest passou ao 26.04 em dezembro de 2026 e lá o `playwright-core install --with-deps`
     # não acha as fontes que pede (fonts-unifont, xfonts-cyrillic...) e o job cai antes do smoke.
     runs-on: ubuntu-24.04
-    # Com as Encostas e a Paisagem viva o smoke leva de 9 a 12 min no runner (software); 15 min de limite cortava o job no fim.
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       # Ações presas ao commit (a etiqueta pode ser movida, o commit não); o Dependabot propõe as atualizações.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,6 +40,60 @@ jobs:
       - run: npm run typecheck
       - run: npm run knip
       - run: npm test
+      # A trava local da main (.claude/hooks/guard-main.mjs): o gancho só roda no computador, o teste dele roda aqui.
+      - run: node scripts/guard-main.test.mjs
+      - run: npm run build
+
+  smoke:
+    runs-on: ubuntu-24.04
+    # O grupo mais longo (webgl2) leva ~5 min de casos no runner, por software.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [webgpu, webgl2, orcamento]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Cada grupo monta o próprio build (menos de 1 s de Vite) em vez de esperar o job dos testes.
       - run: npm run build
       - run: npx playwright-core install --with-deps chromium
       - run: npm run smoke
+        env:
+          SMOKE_GROUP: ${{ matrix.group }}
+      # O jogo instalável e offline e o backup do Almanaque (~2,5 min) e o clima tocável dos nove temas (~4 min) vão nos
+      # dois grupos mais curtos, para os três terminarem juntos.
+      - name: PWA, offline e backup
+        if: matrix.group == 'orcamento'
+        run: |
+          (cd dist && python3 -m http.server 4173 >/dev/null 2>&1 &)
+          sleep 1
+          node scripts/pwa.mjs http://127.0.0.1:4173/
+      - name: Clima dos temas
+        if: matrix.group == 'webgpu'
+        run: |
+          (cd dist && python3 -m http.server 4173 >/dev/null 2>&1 &)
+          sleep 1
+          node scripts/weather.mjs http://127.0.0.1:4173/
+
+  # O nome que o ruleset da main exige (D1) e que o revisor confere (D2): só fica verde com os testes e os três grupos do smoke.
+  # `always()` porque um job pulado conta como sucesso para a regra; aqui ele vira falha.
+  check:
+    if: always()
+    needs: [testes, smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Testes e smoke verdes
+        env:
+          TESTES: ${{ needs.testes.result }}
+          SMOKE: ${{ needs.smoke.result }}
+        run: |
+          echo "testes: $TESTES, smoke: $SMOKE"
+          test "$TESTES" = success && test "$SMOKE" = success

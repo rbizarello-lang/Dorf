@@ -67,6 +67,11 @@ function assert(cond: boolean, msg: string) {
 
 // ------------------------------------------------------------------ oráculos
 
+// Borda estrita e giro escritos aqui, sem importar de src/core/tiles.ts (invariantes 4 e 5): um erro ali passaria dos
+// dois lados. As duas contas são conferidas contra o núcleo por tabelas fixas (seção "tabelas fixas", no fim).
+const oStrict = (t: T) => t === T.Water || t === T.Rail;
+const oRotate = (edges: readonly T[], rot: number): T[] => edges.map((_, j) => edges[(j - rot + 6) % 6]);
+
 /**
  * Alturas (mundo) de uma peça de mão no modo Relevo. O perfil vem do gerador (src/core/relief.ts, conferido à parte em
  * `checkProfiles`); a regra de encaixe e a pontuação abaixo são reescritas aqui, sem chamar o Board.
@@ -151,7 +156,7 @@ function oracleFrontier(b: Board): Set<number> {
 function oracleAnyMove(b: Board, def: TileDef) {
   for (const k of oracleFrontier(b)) {
     const [q, r] = unkey(k);
-    for (let rot = 0; rot < 6; rot++) if (oracleValid(b, q, r, rotateEdges(def.edges, rot), oHeights(b, def, rot))) return true;
+    for (let rot = 0; rot < 6; rot++) if (oracleValid(b, q, r, oRotate(def.edges, rot), oHeights(b, def, rot))) return true;
   }
   return false;
 }
@@ -198,7 +203,7 @@ function oracleGroupMembers(b: Board, anchor: Placed, sector: number): Array<[Pl
     // dentro da peça
     for (let s2 = 0; s2 < 6; s2++) {
       if (s2 === s || p.edges[s2] !== terr) continue;
-      if (isStrict(terr)) push(p, s2);
+      if (oStrict(terr)) push(p, s2);
       else if (s2 === (s + 1) % 6 || s2 === (s + 5) % 6) push(p, s2);
     }
     // através da borda
@@ -231,9 +236,9 @@ function oSmear(edges: readonly T[], seed: number): number[][] {
   return edges.map((t, i) => {
     const lam = 0.08 + rng() * 0.22;
     const c = oDelta(t);
-    if (isStrict(t)) return c;
+    if (oStrict(t)) return c;
     for (const v of [edges[(i + 5) % 6], edges[(i + 1) % 6]]) {
-      if (isStrict(v)) continue;
+      if (oStrict(v)) continue;
       const dv = oDelta(v), dt = oDelta(t);
       for (let k = 0; k < 4; k++) c[k] += lam * (dv[k] - dt[k]);
     }
@@ -257,7 +262,7 @@ function oComp(t: Placed): number[][] {
 /** O campo ao longo da borda `i`, de u = 0 (canto i) a u = 1 (canto i+1): no meio vale a borda; nos cantos, a média com a borda vizinha da peça; linear entre eles. */
 function oField(edges: readonly T[], comp: number[][], i: number, u: number): number[] {
   const c = comp[i];
-  const corner = (j: number) => c.map((x, k) => (x + (isStrict(edges[j]) ? x : comp[j][k])) / 2);
+  const corner = (j: number) => c.map((x, k) => (x + (oStrict(edges[j]) ? x : comp[j][k])) / 2);
   if (u <= 0.5) {
     const e = corner((i + 5) % 6), w = u / 0.5;
     return c.map((x, k) => e[k] * (1 - w) + x * w);
@@ -268,7 +273,7 @@ function oField(edges: readonly T[], comp: number[][], i: number, u: number): nu
 
 /** Continuidade da emenda entre a borda `i` de A e a `j` de B: 1 − ½·média de ‖F_A(u) − F_B(1−u)‖₁ em u = ¼, ½, ¾. Rio e trilho: 1 se iguais, 0 se não. */
 function oSeam(ea: readonly T[], ca: number[][], i: number, eb: readonly T[], cb: number[][], j: number): number {
-  if (isStrict(ea[i]) || isStrict(eb[j])) return ea[i] === eb[j] ? 1 : 0;
+  if (oStrict(ea[i]) || oStrict(eb[j])) return ea[i] === eb[j] ? 1 : 0;
   let tot = 0;
   for (const u of [0.25, 0.5, 0.75]) {
     const fa = oField(ea, ca, i, u), fb = oField(eb, cb, j, 1 - u);
@@ -286,7 +291,7 @@ function oPatches(b: Board, backMin: number, closeCap: number) {
   let V = 0, F = 0, closedN = 0, backN = 0;
   for (const t of b.list) {
     for (let s = 0; s < 6; s++) {
-      if (isStrict(t.edges[s]) || seen.has(`${t.index}:${s}`)) continue;
+      if (oStrict(t.edges[s]) || seen.has(`${t.index}:${s}`)) continue;
       const members = oracleGroupMembers(b, t, s);
       let perimeter = 0, open = 0;
       for (const [p, ss] of members) {
@@ -326,7 +331,7 @@ function oMoisture(b: Board, q: number, r: number): number {
 /** Pontos de umidade da peça `t`: a mistura (média das bordas de terra) pesa a faixa de cada terreno; 8 na faixa, 11 no meio dela. */
 function oFit(b: Board, t: Placed): number {
   const comp = oComp(t);
-  const land = [0, 1, 2, 3, 4, 5].filter((i) => !isStrict(t.edges[i]));
+  const land = [0, 1, 2, 3, 4, 5].filter((i) => !oStrict(t.edges[i]));
   const m = oMoisture(b, t.q, t.r);
   const RANGE = [[0.2, 0.6], [0.4, 1.0], [0.5, 0.8], [0.1, 0.4]];
   let sum = 0;
@@ -426,7 +431,7 @@ function questMove(game: Game, def: TileDef, rnd: () => number) {
   for (const k of b.frontier) {
     const [q, r] = unkey(k);
     for (let rot = 0; rot < 6; rot++) {
-      const edges = rotateEdges(def.edges, rot);
+      const edges = oRotate(def.edges, rot);
       const c = b.checkDef(q, r, def, rot);
       if (!c.valid) continue;
       let score = c.matches * 3 - (c.neighbors - c.matches) * 2 + (c.matches === c.neighbors ? c.neighbors : 0) + rnd() * 0.5;
@@ -591,7 +596,7 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
       fail(`seed ${seed}: peça sem jogada permanece como atual (soft-lock)`);
       break;
     }
-    const edges = rotateEdges(cur.edges, m.rot);
+    const edges = oRotate(cur.edges, m.rot);
     // Marco da era: a primeira peça com vila depois de um avanço.
     // A peça especial tem a construção dela no meio: o marco espera a próxima peça com vila.
     const expectedMark = pendingMark !== null && !cur.special && edges.some((e) => e === T.Village) ? pendingMark : null;
@@ -1355,6 +1360,31 @@ seedMathRandom(0x5eed1e);
   }
   console.log(`Hex: ${n} ida-e-volta, erros ${bad}; vizinho mais próximo violado ${nearestBad}/20000; DIRS/oposto erros ${dirBad}`);
   if (bad || nearestBad || dirBad) fail(`hex: bad=${bad} nearest=${nearestBad} dir=${dirBad}`);
+}
+
+// ------------------------------------------------------------------ tabelas fixas: borda estrita e giro (invariantes 4 e 5)
+{
+  // Escritas à mão: só o rio e a estrada são estritos, e o giro leva a borda i para (i + giro) % 6.
+  const STRICT: Record<T, boolean> = { [T.Grass]: false, [T.Forest]: false, [T.Field]: false, [T.Village]: false, [T.Water]: true, [T.Rail]: true };
+  const ROT = [
+    [0, 1, 2, 3, 4, 5],
+    [5, 0, 1, 2, 3, 4],
+    [4, 5, 0, 1, 2, 3],
+    [3, 4, 5, 0, 1, 2],
+    [2, 3, 4, 5, 0, 1],
+    [1, 2, 3, 4, 5, 0],
+  ];
+  const all = [T.Grass, T.Forest, T.Field, T.Village, T.Water, T.Rail];
+  for (const t of all) {
+    assert(isStrict(t) === STRICT[t], `isStrict(${T[t]}) difere da tabela`);
+    assert(oStrict(t) === STRICT[t], `o oráculo da borda estrita (${T[t]}) difere da tabela`);
+  }
+  for (let rot = 0; rot < 6; rot++) {
+    const want = ROT[rot].map((i) => all[i]).join(',');
+    assert(rotateEdges(all, rot).join(',') === want, `rotateEdges(giro ${rot}) difere da tabela`);
+    assert(oRotate(all, rot).join(',') === want, `o oráculo do giro (${rot}) difere da tabela`);
+  }
+  inc('tabelas_fixas');
 }
 
 // ------------------------------------------------------------------ sítios: determinismo e distribuição
