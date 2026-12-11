@@ -4,6 +4,8 @@ Levantamento da etapa D20 (versão reduzida), sobre a `main` de 2026-10-14 (`927
 
 ## 1. Quebrar o `main.ts` (1742 linhas)
 
+**Andamento (ponto 7 da auditoria, dezembro de 2026):** feitos os ganchos (`src/debugHooks.ts`, com o estado que muda lido por getter em `DebugCtx`), o save e o replay (`src/ui/save.ts` e `src/core/replay.ts`, que tiram do `flow.ts` proposto o `validSave`, o `readSave` e o laço do replay) e, no `world.ts`, as classes `Pool` e `Chunk` (`src/render/pool.ts`, `src/render/chunk.ts`). Em 11/12/2026 o `main.ts` tem 3.414 linhas e o `world.ts` 5.625; o resto da tabela abaixo segue por fazer, com as linhas a recontar.
+
 **Quando:** só depois que D1 a D19 entrarem na `main`. Os números abaixo são das linhas atuais e vão mudar; refaça a contagem com `grep -n "^// ----" src/main.ts` antes de começar.
 
 O arquivo já é dividido por comentários de seção. Proposta de destino de cada bloco:
@@ -25,7 +27,7 @@ O `main.ts` ficaria com ~300 linhas: importa os módulos, monta o estado e liga 
 
 **Ordem segura (um módulo por commit):**
 1. `state.ts` sozinho, sem mover funções (só as variáveis).
-2. `debugHooks.ts` (menor risco: ninguém no jogo chama os ganchos; só os scripts de captura).
+2. `debugHooks.ts` (menor risco: ninguém no jogo chama os ganchos; só os scripts de captura). Feito em dezembro de 2026, antes do `state.ts`: o que o bloco lia do estado chega por `DebugCtx`.
 3. `autoplay.ts`, depois `quality.ts`.
 4. `ui/menus.ts`.
 5. `controls.ts`.
@@ -40,7 +42,7 @@ Linhas em 2026-10-14. Passam de ~800 e juntam responsabilidades:
 | Arquivo | Linhas | Observação |
 |---|---|---|
 | `src/render/lib.ts` | 2179 | geometria de todos os kits; poderia virar `lib/` com um arquivo por família (casas, árvores, plantações, animais, barcos e veículos, marcos). Cada `switch` já é independente |
-| `src/render/world.ts` | 1894 | cena, luz, céu, blocos, pools, fantasma; candidatos a sair: céu e hora (`skyFor`), pools, animações de queda |
+| `src/render/world.ts` | 1894 | cena, luz, céu, blocos, pools, fantasma; candidatos a sair: céu e hora (`skyFor`), pools, animações de queda (`Pool` e `Chunk` saíram em dezembro de 2026) |
 | `src/main.ts` | 1742 | ver a seção 1 |
 | `src/render/tileBuilder.ts` | 1426 | chão, água, estradas e decoração numa função só de peça; separar água e estradas |
 | `tests/logic.ts` | 1002 | oráculos e simulação juntos; separar oráculos por regra |

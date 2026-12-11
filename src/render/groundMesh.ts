@@ -5,7 +5,7 @@
 // A cor vai dividida por `GROUND_COLOR_RANGE` (há cor de vértice acima de 1) e o material do chão a multiplica de volta.
 // A imagem não muda: só se solda o que é idêntico nos três atributos, o chão tem sombreamento plano (a normal sai da derivada da
 // posição, não de um atributo) e 1/16384 de passo na cor fica muito abaixo do que a tela mostra.
-// Os blocos do mapa (`Chunk` em world.ts) e a peça viva (`LiveTile`) usam o MESMO formato: com tipos diferentes de atributo o material
+// Os blocos do mapa (`Chunk`, chunk.ts) e a peça viva (`LiveTile`) usam o MESMO formato: com tipos diferentes de atributo o material
 // do chão compilaria um programa a mais.
 import * as THREE from 'three/webgpu';
 
