@@ -335,13 +335,26 @@ for (const c of chosen) {
       document.querySelector('form.a11y button').click();
     });
     const state = () => page.evaluate(() => ({ r: window.__mini?.().r ?? 0, pref: localStorage.getItem('retalhos.maquete') }));
+    const progs = () => page.evaluate(() => window.__programs());
+    // A primeira vez que a base liga, a moldura, a bancada e os enfeites compilam os programas deles; por software, num runner
+    // lento, isso passou de 2,5 s (a base ainda não estava à vista e os programas dela caíram na conta da troca abaixo). Espera a
+    // base aparecer e a contagem de programas parar antes de medir.
+    const settle = async () => {
+      let last = -1;
+      for (let i = 0; i < 20; i++) {
+        await page.waitForTimeout(1000);
+        const n = await progs();
+        if (n === last) return;
+        last = n;
+      }
+    };
     await toggle();
-    await page.waitForTimeout(2500);
+    await page.waitForFunction(() => (window.__mini?.().r ?? 0) > 3, null, { timeout: 20000 }).catch(() => {});
+    await settle();
     const on = await state();
     if (!(on.r > 3) || on.pref !== '1') errors.push(`a opção Maquete não ligou a base (${JSON.stringify(on)})`);
     // Na Alta o foco da Maquete é um uniforme (ponto 4 da auditoria): desligar e ligar de novo não compila programa nenhum.
     // Antes cada troca refazia o pós e compilava de 20 a 40 programas, sem reaproveitar os de antes.
-    const progs = () => page.evaluate(() => window.__programs());
     const p1 = await progs();
     await toggle();
     await page.waitForTimeout(2500);

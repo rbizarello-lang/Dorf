@@ -5,6 +5,7 @@
 // E os segredos do Almanaque (src/ui/secrets.ts): a pista do que falta, a lista e a conta por tema.
 // E o caderno de campo (src/ui/fieldbook.ts): os marcos, os enfeites que liberam, o brasão e a cor da casa de
 // paisagem (src/ui/banner.ts) e as medidas da moldura da foto (src/ui/photoFrame.ts).
+// E as setas que levam o fantasma de casa em casa (src/ui/keyCells.ts).
 import { DEFAULT_RULES } from '../src/core/board';
 import { THEMES } from '../src/themes/themes';
 import { tipText } from '../src/ui/tipText';
@@ -21,6 +22,9 @@ import { EMBLEM_NAME, EMBLEM_SVG } from '../src/ui/frames';
 import { frameLayout } from '../src/ui/photoFrame';
 import type { EggSpec } from '../src/core/eggs';
 import { RUSH, ToastQueue, toastMs } from '../src/ui/toasts';
+import { STEP_CONE_DEG, stepCell, type ScreenCell } from '../src/ui/keyCells';
+import { DIRS, hexToWorld, hkey, unkey } from '../src/core/hex';
+import { mulberry32 } from '../src/core/rng';
 import { edgeArrow, foldParts, lastPieceNote, nearestQuest, peekLines, questLeft, questMarker, questShort } from '../src/ui/questText';
 
 let fails = 0;
@@ -389,6 +393,80 @@ ok(guideWanted(null, false, true) && !guideWanted('1', false, true) && !guideWan
     const band = h - win.y - win.h;
     ok(L.baseline > win.y + win.h + L.titleSize && L.baseline < h - 2 && L.emblem.y > win.y + win.h && L.emblem.y + L.emblem.size < h && Math.abs(L.emblem.x + L.emblem.size / 2 - w / 2) <= 1 && band > win.y, `${w}×${h}: a legenda e o emblema cabem na faixa de baixo, mais larga que as outras`);
   }
+}
+
+// Setas no tabuleiro (src/ui/keyCells.ts): ilhas sorteadas, vistas de cima com a câmera girada e inclinada (o eixo de
+// profundidade encolhe). A casa escolhida fica no cone da seta, nenhuma casa mais perto e mais no eixo perde para ela,
+// a seta sem casa naquela direção não faz nada, e de qualquer casa as quatro setas chegam a todas as outras.
+{
+  const ARROWS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const minCos = Math.cos((STEP_CONE_DEG * Math.PI) / 180);
+  let checked = 0;
+  for (let seed = 1; seed <= 24; seed++) {
+    const rng = mulberry32(seed * 7919);
+    // Ilha que cresce por vizinhas, como o tabuleiro; a fronteira são as casas vazias encostadas nela.
+    const land = new Set([hkey(0, 0)]);
+    const size = 3 + Math.floor(rng() * 40);
+    while (land.size < size) {
+      const [q, r] = unkey([...land][Math.floor(rng() * land.size)]);
+      const [dq, dr] = DIRS[Math.floor(rng() * 6)];
+      land.add(hkey(q + dq, r + dr));
+    }
+    const front = new Set<number>();
+    for (const k of land) {
+      const [q, r] = unkey(k);
+      for (const [dq, dr] of DIRS) if (!land.has(hkey(q + dq, r + dr))) front.add(hkey(q + dq, r + dr));
+    }
+    const yaw = rng() * Math.PI * 2, squash = 0.45 + rng() * 0.55, px = 40 + rng() * 30;
+    const cells: ScreenCell[] = [...front].map((k) => {
+      const [q, r] = unkey(k);
+      const { x, z } = hexToWorld(q, r);
+      const sx = x * Math.cos(yaw) - z * Math.sin(yaw), sz = x * Math.sin(yaw) + z * Math.cos(yaw);
+      return { q, r, x: 640 + sx * px, y: 400 + sz * px * squash };
+    });
+    const center = { x: 640, y: 400 };
+    const first = stepCell(cells, null, 1, 0, center);
+    const dc = (c: ScreenCell) => Math.hypot(c.x - center.x, c.y - center.y);
+    ok(!!first && cells.every((c) => dc(c) >= dc(first) - 1e-9), `semente ${seed}: sem fantasma, a primeira seta vai à casa mais perto do meio da tela`);
+    for (const from of cells) {
+      for (const [dx, dy] of ARROWS) {
+        const to = stepCell(cells, from, dx, dy, center);
+        const inCone = (c: ScreenCell) => {
+          const d = Math.hypot(c.x - from.x, c.y - from.y);
+          return d > 1e-6 && (c.x - from.x) * dx + (c.y - from.y) * dy >= d * minCos - 1e-9;
+        };
+        const any = cells.some((c) => c !== from && inCone(c));
+        if (!to) {
+          ok(!any, `semente ${seed}: a seta (${dx}, ${dy}) de (${from.q}, ${from.r}) não acha casa, mas havia uma no cone`);
+          continue;
+        }
+        checked++;
+        ok(inCone(to) && !(to.q === from.q && to.r === from.r), `semente ${seed}: a seta (${dx}, ${dy}) de (${from.q}, ${from.r}) vai a uma casa no cone`);
+        const dTo = Math.hypot(to.x - from.x, to.y - from.y), cTo = ((to.x - from.x) * dx + (to.y - from.y) * dy) / dTo;
+        const better = cells.find((c) => {
+          if (c === to || c === from || !inCone(c)) return false;
+          const d = Math.hypot(c.x - from.x, c.y - from.y);
+          return d < dTo - 1e-9 && ((c.x - from.x) * dx + (c.y - from.y) * dy) / d >= cTo - 1e-9;
+        });
+        ok(!better, `semente ${seed}: de (${from.q}, ${from.r}) a seta (${dx}, ${dy}) pulou (${better?.q}, ${better?.r}), mais perto e mais no eixo`);
+      }
+    }
+    // Todas as casas da fronteira se alcançam pelas setas, de qualquer ponto de partida.
+    const reach = new Set<string>([`${first!.q},${first!.r}`]);
+    const queue = [first!];
+    while (queue.length) {
+      const from = queue.pop()!;
+      for (const [dx, dy] of ARROWS) {
+        const to = stepCell(cells, from, dx, dy, center);
+        if (to && !reach.has(`${to.q},${to.r}`)) reach.add(`${to.q},${to.r}`), queue.push(to);
+      }
+    }
+    ok(reach.size === cells.length, `semente ${seed}: as setas chegam a ${reach.size} de ${cells.length} casas da fronteira`);
+  }
+  ok(checked > 1000, `setas: ${checked} passos conferidos`);
+  ok(stepCell([], null, 1, 0, { x: 0, y: 0 }) === null, 'sem casas, a seta não faz nada');
+  const one: ScreenCell = { q: 0, r: 0, x: 10, y: 10 };
+  ok(stepCell([one], one, 1, 0, { x: 0, y: 0 }) === null && stepCell([one], one, 0, 0, { x: 0, y: 0 }) === null, 'a casa em que o fantasma já está não conta, e direção nula não anda');
 }
 
 if (fails) {

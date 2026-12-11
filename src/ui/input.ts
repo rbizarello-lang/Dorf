@@ -3,6 +3,7 @@ import type { Sfx } from '../audio';
 import type { World } from '../render/world';
 import type { Capture } from './capture';
 import type { Hud } from './hud';
+import { stepCell, type ScreenCell } from './keyCells';
 
 // Entrada no tabuleiro: mouse, toque (um dedo, pinça, torção, dois dedos na vertical) e teclado.
 // Os botões da interface ficam no main.ts; aqui só o canvas e as teclas.
@@ -22,6 +23,10 @@ interface InputHost {
   open(q: number, r: number): boolean;
   hasPiece(): boolean;
   place(q: number, r: number): void;
+  /** As casas vazias da fronteira e onde estão na tela (jogar pelo teclado). */
+  frontierCells(): ScreenCell[];
+  /** Põe o fantasma na casa escolhida pelas setas e a traz para a parte livre da tela. */
+  focusCell(c: Hex): void;
   rotate(dir: 1 | -1): void;
   cycleTime(): void;
   /** Toque no céu (fora do chão): faz passar o próximo clima. */
@@ -40,10 +45,17 @@ interface InputHost {
 }
 
 interface Input {
-  /** Câmera pelas teclas seguradas (WASD, setas, Q/E, PgUp/PgDn), a cada quadro. */
+  /** Câmera pelas teclas seguradas (WASD, Shift+setas ou as setas sem peça na mão, Q/E, PgUp/PgDn), a cada quadro. */
   keyboardCamera(dt: number): void;
   tiltBy(d: number): void;
 }
+
+/** Direção de cada seta na tela (y para baixo). */
+const ARROWS: Record<string, readonly [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+/** Com a seta segurada, o fantasma anda uma casa a cada tanto (a repetição do teclado chega a 30 por segundo). */
+const STEP_REPEAT_MS = 140;
+/** O que conta como controle da interface para Espaço, Enter e setas. */
+const CONTROL = 'button, a[href], summary, select, [role="button"], [role="menuitem"], [role="tab"], [tabindex]:not([tabindex="-1"])';
 
 export function bindInput(h: InputHost): Input {
   const { canvas, world, hud, sfx, capture } = h;
@@ -189,10 +201,24 @@ export function bindInput(h: InputHost): Input {
   );
 
   const held = new Set<string>();
+  // Foco posto pelo teclado (Tab): Espaço, Enter e as setas ficam com o botão ou o menu em foco, como o navegador faria.
+  // Depois de um clique o botão também fica com o foco, mas aí as teclas seguem sendo do jogo (o R depois de clicar em
+  // "Desfazer" gira a peça, e o Espaço e o Enter não apertam o botão de novo). As setas só ficam com o controle dentro de
+  // um menu aberto (num botão solto elas não fazem nada); o Esc, sem nada aberto, devolve o teclado ao tabuleiro.
+  let keyFocus = false;
+  window.addEventListener('pointerdown', () => (keyFocus = false), true);
+  /** A última seta que andou com o fantasma: com a tecla segurada, uma casa a cada `STEP_REPEAT_MS`. */
+  let stepAt = -Infinity;
   window.addEventListener('keydown', (e) => {
     // Atalhos do navegador (Ctrl/Cmd+R, Cmd+D...) ficam com o navegador.
-    if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if (k === 'tab') {
+      keyFocus = true;
+      return;
+    }
+    if (keyFocus && (k === ' ' || k === 'enter') && onControl()) return;
+    if (keyFocus && k.startsWith('arrow') && onControl() && document.activeElement!.closest('.popover, [role="tablist"]')) return;
     if (capture.stage === 'export') {
       if (k === 'escape') capture.cancelExport();
       return;
@@ -212,8 +238,11 @@ export function bindInput(h: InputHost): Input {
       return;
     }
     if (k === 'escape') {
+      const open = hud.modalOpen || !hud.menu.hidden || !hud.themeMenu.hidden;
       hud.hideModal();
       hud.closeThemeMenu();
+      // Nada aberto e o foco num botão: o Esc devolve o teclado ao tabuleiro (Espaço gira, Enter coloca).
+      if (!open && onControl()) (document.activeElement as HTMLElement).blur();
       return;
     }
     if (hud.modalOpen) {
@@ -241,7 +270,21 @@ export function bindInput(h: InputHost): Input {
     } else if (k === '+' || k === '=') world.rig.zoom(0.85);
     else if (k === '-') world.rig.zoom(1.18);
     else if (k === 'home') tiltBy(-world.rig.goalTilt);
-    else {
+    else if (k === 'enter') {
+      // Sem o preventDefault o navegador ainda "clicaria" o botão que o mouse deixou com o foco (Desfazer, Nova partida).
+      e.preventDefault();
+      const at = h.hover();
+      if (at && h.open(at.q, at.r)) h.place(at.q, at.r);
+    } else if (k in ARROWS && !e.shiftKey && h.hasPiece()) {
+      // Com peça na mão as setas levam o fantasma de casa em casa; a câmera fica no WASD e no Shift+setas.
+      e.preventDefault();
+      // A seta que começou com o Shift (câmera) e segue segurada sem ele não move as duas coisas.
+      held.delete(k);
+      const now = performance.now();
+      if (e.repeat && now - stepAt < STEP_REPEAT_MS) return;
+      stepAt = now;
+      stepGhost(ARROWS[k]);
+    } else {
       if (k === 'pageup' || k === 'pagedown') e.preventDefault();
       held.add(k);
     }
@@ -252,6 +295,21 @@ export function bindInput(h: InputHost): Input {
     else held.delete(e.key.toLowerCase());
   });
   window.addEventListener('blur', () => held.clear());
+
+  /** O foco está num controle da interface (botão, aba, item de menu), não no tabuleiro. */
+  function onControl() {
+    const el = document.activeElement;
+    return el instanceof HTMLElement && el !== document.body && el !== canvas && el.matches(CONTROL);
+  }
+
+  /** Leva o fantasma para a casa vazia na direção da seta, na tela; sem fantasma, para a casa mais perto do meio. */
+  function stepGhost([dx, dy]: readonly [number, number]) {
+    const cells = h.frontierCells();
+    const at = h.hover();
+    const from = (at && cells.find((c) => c.q === at.q && c.r === at.r)) || null;
+    const next = stepCell(cells, from, dx, dy, { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 });
+    if (next) h.focusCell({ q: next.q, r: next.r });
+  }
 
   function keyboardCamera(dt: number) {
     let dx = 0, dy = 0;
