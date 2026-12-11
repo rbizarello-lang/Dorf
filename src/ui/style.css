@@ -2646,9 +2646,12 @@ html.poster .sheet {
     min-height: 44px;
     padding: 0 16px;
   }
-  .minimap-btn {
+  /* O botão fechado ("Mapa") tem regra mais específica, com 38 px: entra aqui também. */
+  .minimap-btn,
+  .minimap.collapsed .minimap-btn {
     min-width: 44px;
     height: 44px;
+    line-height: 44px;
   }
   .house button {
     min-width: 32px;
