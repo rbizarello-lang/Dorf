@@ -6,11 +6,12 @@
 // à parte, troca a qualidade (Baixa, Alta, Ultra, Média) e a hora (dia, entardecer, noite) em tempo
 // real com a partida aberta: é onde um nó TSL de pós ou de noite que só compila nesse nível falha.
 // Uso: npm run build && node scripts/smoke.mjs [filtro]   (a CI roda os dois em todo pull request; o filtro roda só os casos com esse trecho no nome)
-// `SMOKE_GROUP=webgpu|webgl2|orcamento` roda só uma parte: a CI divide o smoke nessas três, em paralelo (ci.yml). `orcamento` é o caso
-// dos orçamentos de desempenho (`budget`), o mais demorado, mais o aviso de licença; os outros vão pelo backend.
+// `SMOKE_GROUP=webgpu|webgl2|orcamento` roda só uma parte: a CI divide o smoke nessas três, em paralelo (ci.yml). `orcamento` são os
+// casos dos orçamentos de desempenho (`budget`), os mais demorados, mais o aviso de licença e o tamanho do pacote; os outros vão pelo backend.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { launch } from './browser.mjs';
 
 const DIST = path.resolve('dist');
@@ -54,8 +55,12 @@ const cases = [
   { name: 'entrepostos-dialogo-webgl', q: 'mode=entrepostos&seed=3&auto=6&webgl&quality=low', backend: 'webgl2', mode: 'Entrepostos', tiles: 7, freightDialog: true },
   // Limite de buffers de vértice do WebGPU (maxVertexBuffers = 8): a Alta com a Paisagem viva e o TRAA tem o pior caso (matriz anterior da instância).
   // O `?vbuf` conta, em qualquer backend, os buffers que cada malha usa; roda em WebGL2 para valer também sem GPU.
-  // O mesmo caso confere os orçamentos de desempenho (`BUDGET`, abaixo): é a maior cena do smoke e é sempre a mesma.
-  { name: 'buffers-de-vertice', q: 'theme=holanda&seed=7&auto=60&quality=high&mode=zen&viva=1&vbuf&webgl', backend: 'webgl2', vbuf: true, budget: true, tiles: 61 },
+  // O mesmo caso confere os orçamentos de desempenho da cena de 61 peças (`BUDGET.base`, abaixo).
+  { name: 'buffers-de-vertice', q: 'theme=holanda&seed=7&auto=60&quality=high&mode=zen&viva=1&vbuf&webgl', backend: 'webgl2', vbuf: true, budget: 'base', tiles: 61 },
+  // Orçamentos do mapa grande (ponto 5 da auditoria): 300 peças na Alta, também com a câmera de perto, e na Baixa. O `?stress` põe as
+  // peças sem animação; o Zen liga a Paisagem viva, como no caso de 61.
+  { name: 'orcamento-300-alta', q: 'theme=holanda&seed=42&stress=300&quality=high&mode=zen&viva=1&webgl', backend: 'webgl2', budget: 'alta300', tiles: 301 },
+  { name: 'orcamento-300-baixa', q: 'theme=holanda&seed=42&stress=300&quality=low&mode=zen&viva=1&webgl', backend: 'webgl2', budget: 'baixa300', tiles: 301 },
   // Vida útil dos buffers (issue #115): o three destrói o buffer da GPU de uma geometria descartada, e um buffer intercalado dividido entre lotes
   // quebrava os outros (`Buffer used in submit while destroyed`). Queda animada, troca de era, zoom além das árvores leves (rig.dist 18) e desfazer.
   { name: 'vida-dos-buffers', q: 'mode=terra&theme=holanda&seed=16&auto=15&quality=high', backend: 'webgpu', mode: 'Terra contínua', vida: true, tiles: 16 },
@@ -81,29 +86,72 @@ const cases = [
   { name: 'ao-vivo-webgl', q: 'theme=holanda&seed=3&auto=6&quality=low&time=day&webgl', backend: 'webgl2', tiles: 7, live: true },
 ];
 
-// Orçamentos de desempenho (O4, docs/propostas/otimizacao/PLANO.md): o que se conta sem GPU e não depende da máquina, no caso
-// `buffers-de-vertice` (61 peças, Holanda, semente 7, Alta, Zen com a Paisagem viva, WebGL2, janela de 960×600). Cada linha é
-// [medida de quando o teto foi posto, teto]; o teto é a medida com 15% de folga (25% na memória, que o navegador arredonda).
-// Medidas de 2026-11-30, iguais em duas rodadas seguidas. Os programas de shader eram 156 antes de as matrizes de instância irem
-// por atributo (`instancesAsAttributes` em gpu.ts): se voltarem a crescer com o número de lotes, é isso que deixou de valer.
+// Orçamentos de desempenho (O4, docs/propostas/otimizacao/PLANO.md, e ponto 5 da auditoria): o que se conta sem GPU e não depende da
+// máquina. Cada linha é [medida de quando o teto foi posto, teto]; o teto é a medida com 15% de folga (25% na memória, que o navegador
+// arredonda). Cada rodada imprime a medida e a porcentagem do teto, para a folga que sobra ficar à vista antes de estourar.
 // Estourou? Se a mudança justifica o custo (regra dos ~10% do AGENTS.md), suba o teto e a medida aqui e explique no commit;
 // se não, é a regressão que este teste existe para pegar. `cortes` é exato: cor ou peso do chão fora da faixa dos 16 bits (`groundMesh.ts`)
 // ou cor de enfeite fora dela (`propLayer.ts`).
 const BUDGET = {
-  // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
-  // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
-  'programas de shader': [59, 68],
-  'draw calls': [140, 160],
-  'triângulos desenhados': [328934, 378000],
-  'instâncias': [15920, 18300],
-  'triângulos de chão por peça': [1106, 1270],
-  'bytes de chão por peça': [61513, 70700],
-  'memória JS (MB)': [62, 78],
-  cortes: [0, 0],
-  // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
-  // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os
-  // lotes inteiros, ~43 KB por quadro. Que a faixa não perde nada (lote escondido, contagem que cai) é o tests/life-upload.ts.
-  'vida (KB por quadro)': [5.4, 14],
+  // Caso `buffers-de-vertice`: 61 peças, Holanda, semente 7, Alta, Zen com a Paisagem viva, WebGL2, janela de 960×600, zoom de jogo.
+  // Medidas de 2026-11-30, iguais em duas rodadas seguidas. Os programas de shader eram 156 antes de as matrizes de instância irem
+  // por atributo (`instancesAsAttributes` em gpu.ts): se voltarem a crescer com o número de lotes, é isso que deixou de valer.
+  // Em 2026-12-11 a mesma cena dava 156 draw calls (98% do teto), ~6 mil instâncias e 72 MB: os tetos ficaram os de antes.
+  base: {
+    // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
+    // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
+    'programas de shader': [59, 68],
+    'draw calls': [140, 160],
+    'triângulos desenhados': [328934, 378000],
+    'instâncias': [15920, 18300],
+    'triângulos de chão por peça': [1106, 1270],
+    'bytes de chão por peça': [61513, 70700],
+    'memória JS (MB)': [62, 78],
+    cortes: [0, 0],
+    // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
+    // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os
+    // lotes inteiros, ~43 KB por quadro. Que a faixa não perde nada (lote escondido, contagem que cai) é o tests/life-upload.ts.
+    'vida (KB por quadro)': [5.4, 14],
+  },
+  // Casos `orcamento-300-*` (ponto 5 da auditoria, 11/12/2026): 300 peças, Holanda, semente 42, Zen com a Paisagem viva, WebGL2, 960×600.
+  // Na Alta, além do enquadramento do mapa inteiro, a câmera de perto (`__goto(0, 0, NEAR_ZOOM)`, no miolo, onde há mais vila e mais
+  // árvores no anel de perto). Medidas de 2026-12-11, depois da lavoura leve de longe (O6) e da `PropLayer` compacta. De perto os
+  // triângulos dobram: a troca para a forma leve (árvores, lavoura, metade fina) vale pelo zoom, para o tabuleiro inteiro, e o mapa de
+  // sombra cobre o tabuleiro todo; é a próxima folga a buscar, não um defeito deste teste.
+  alta300: {
+    'programas de shader': [58, 67],
+    'draw calls': [185, 213],
+    'triângulos desenhados': [1557574, 1791000],
+    'instâncias': [31973, 36800],
+    'memória JS (MB)': [117, 146],
+    cortes: [0, 0],
+    'draw calls de perto': [241, 277],
+    'triângulos de perto': [3156422, 3630000],
+  },
+  baixa300: {
+    'programas de shader': [29, 34],
+    'draw calls': [102, 118],
+    'triângulos desenhados': [993927, 1143000],
+    'instâncias': [24817, 28500],
+    'memória JS (MB)': [97, 121],
+    cortes: [0, 0],
+  },
+  // O `dist/index.html` que vai ao ar (arquivo único), em KB de 1000 bytes; o comprimido é o gzip padrão do Node (nível 6), perto do que o
+  // GitHub Pages manda. Os modelos do piloto (~165 KB) vão junto mesmo sem a chave `?modelos`: o arquivo é um só, mas só são
+  // decodificados com ela (`modeloGeometry`).
+  pacote: {
+    'pacote (KB)': [2504.9, 2880],
+    'pacote comprimido (KB)': [807.1, 930],
+  },
+};
+// Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
+const NEAR_ZOOM = 7;
+// Uma linha do orçamento: a medida, o teto e quanto do teto ela usa.
+const budgetLine = (k, v, max) => `${k} ${v} (teto ${max}${max > 0 ? `, ${Math.round((100 * v) / max)}%` : ''})`;
+// Confere um grupo do orçamento: imprime as linhas e devolve os estouros.
+const checkBudget = (label, table, m) => {
+  console.log(`  ${label}: ` + Object.entries(table).map(([k, [, max]]) => budgetLine(k, m[k], max)).join(', '));
+  return Object.entries(table).filter(([k, [, max]]) => !(m[k] <= max)).map(([k, [was, max]]) => `orçamento estourado: ${k} = ${m[k]}, teto ${max} (era ${was} quando o teto foi posto; ver BUDGET em scripts/smoke.mjs)`);
 };
 
 // Mapa refeito (`REBUILD.n` vezes, como no desfazer, na partida nova e na troca de tema), no mesmo caso do orçamento: [medida, teto] do
@@ -124,14 +172,21 @@ const countPrograms = () => {
   window.__programs = () => n;
 };
 
-async function measure(page) {
-  // Espera a cena assentar: a câmera parada e as filas das Encostas e da Paisagem viva vazias (as peças refeitas mudam instâncias e triângulos).
+// Espera a cena assentar: a câmera parada e as filas das Encostas e da Paisagem viva vazias (as peças refeitas mudam instâncias e
+// triângulos). O raio do entorno que ainda anda (`vazio`) não muda o que se conta: com 300 peças ele leva mais de um minuto.
+async function settle(page) {
   for (let i = 0; i < 60; i++) {
-    const idle = await page.evaluate(() => window.__stats?.settling === '' && (window.__pending?.().queue ?? 0) === 0);
-    if (idle) break;
+    const idle = await page.evaluate(() => ['', 'vazio'].includes(window.__stats?.settling) && (window.__pending?.().queue ?? 0) === 0);
+    if (idle) return;
     await page.waitForTimeout(500);
   }
-  // Draw calls e triângulos mudam com o quadro (a sombra guardada só é refeita de vez em quando): vale o maior de alguns quadros.
+  // Não falha (o teto é que diz se a conta passou), mas avisa: uma medida com a cena andando pode oscilar entre rodadas.
+  const why = await page.evaluate(() => `settling "${window.__stats?.settling}", fila ${window.__pending?.().queue ?? 0}`);
+  console.log(`  aviso: a cena não assentou em 30 s (${why}); medida tirada assim mesmo`);
+}
+
+// Draw calls e triângulos mudam com o quadro (a sombra guardada só é refeita de vez em quando): vale o maior de alguns quadros.
+async function peak(page) {
   let calls = 0, triangles = 0, instances = 0;
   for (let i = 0; i < 10; i++) {
     const s = await page.evaluate(() => window.__stats);
@@ -140,6 +195,12 @@ async function measure(page) {
     instances = Math.max(instances, s.instances);
     await page.waitForTimeout(200);
   }
+  return { calls, triangles, instances };
+}
+
+async function measure(page) {
+  await settle(page);
+  const { calls, triangles, instances } = await peak(page);
   // Média de alguns quadros: o `?auto` desliga a economia de quadros, então cada quadro da página é um `tick` do mundo.
   const vida = await page.evaluate(async () => {
     const b0 = window.__stats.life.sent;
@@ -170,6 +231,17 @@ async function measure(page) {
   };
 }
 
+// A câmera de perto, no miolo do mapa: as árvores do anel de perto, a metade fina das plantas e os enfeites entram na conta.
+async function measureNear(page) {
+  await page.evaluate((z) => window.__goto(0, 0, z), NEAR_ZOOM);
+  await page.waitForTimeout(1500);
+  await settle(page);
+  // As listas dos anéis das árvores são refeitas a cada poucos quadros depois de a câmera parar.
+  await page.waitForTimeout(1500);
+  const { calls, triangles } = await peak(page);
+  return { 'draw calls de perto': calls, 'triângulos de perto': triangles };
+}
+
 // Clica no botão (programaticamente: na janela estreita ele pode estar escondido) e escolhe no menu.
 const pick = async (page, id) => {
   await page.evaluate(() => document.getElementById('btn-quality').click());
@@ -196,6 +268,16 @@ if (!filter && (!group || group === 'orcamento')) {
     failed++;
     console.log('FALHOU aviso-de-licenca:\n  o dist/index.html não leva a licença do three.js (ver scripts/licencas-plugin.mjs e vite.config.ts)');
   }
+}
+// Tamanho do pacote (ponto 5 da auditoria): o arquivo que vai ao ar, cru e comprimido. Também sem navegador.
+if (!filter && (!group || group === 'orcamento')) {
+  const html = fs.readFileSync(path.join(DIST, 'index.html'));
+  const kb = (n) => Math.round(n / 100) / 10;
+  const over = checkBudget('pacote', BUDGET.pacote, { 'pacote (KB)': kb(html.length), 'pacote comprimido (KB)': kb(zlib.gzipSync(html).length) });
+  if (over.length) {
+    failed++;
+    console.log(`FALHOU pacote:\n  ${over.join('\n  ')}`);
+  } else console.log('ok: tamanho do pacote');
 }
 const chosen = cases.filter((x) => x.name.includes(filter) && (!group || groupOf(x) === group));
 if (!chosen.length) {
@@ -323,10 +405,14 @@ for (const c of chosen) {
       if (over === null) problems.push('o gancho __vbuf não existe');
       else for (const r of over) problems.push(`malha ${r.key} (${r.material}) usa ${r.n} buffers de vértice (pior caso ${r.pior}), o WebGPU aceita 8: ${r.attrs.join(',')}`);
     }
-    if (c.budget && !problems.length) {
+    if (c.budget && c.budget !== 'base' && !problems.length) {
       const m = await measure(page);
-      console.log('  orçamento: ' + Object.entries(BUDGET).map(([k, [, max]]) => `${k} ${m[k]} (teto ${max})`).join(', '));
-      for (const [k, [was, max]] of Object.entries(BUDGET)) if (!(m[k] <= max)) problems.push(`orçamento estourado: ${k} = ${m[k]}, teto ${max} (era ${was} quando o teto foi posto; ver BUDGET em scripts/smoke.mjs)`);
+      if ('draw calls de perto' in BUDGET[c.budget]) Object.assign(m, await measureNear(page));
+      problems.push(...checkBudget(`orçamento (${c.budget})`, BUDGET[c.budget], m));
+    }
+    if (c.budget === 'base' && !problems.length) {
+      const m = await measure(page);
+      problems.push(...checkBudget('orçamento', BUDGET.base, m));
       const seen = errors.length;
       for (let i = 0; i < REBUILD.n && errors.length === seen && !problems.length; i++) {
         const steps = await page.evaluate(() => (window.__rebuildScene(), window.__stats.steps));
