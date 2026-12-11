@@ -14,8 +14,9 @@ on:
 permissions:
   contents: read
 
-# Um commit novo no mesmo pull request cancela a rodada antiga, que já não serve para o merge. Na main nada é cancelado:
-# cada merge termina a própria rodada (o pages.yml só publica a ponta).
+# Um commit novo no mesmo pull request cancela a rodada antiga, que já não serve para o merge. Na main a rodada em curso
+# nunca é cancelada; com vários merges seguidos o GitHub guarda só o último na espera e descarta os do meio, o que não faz
+# falta porque o pages.yml só publica a ponta.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

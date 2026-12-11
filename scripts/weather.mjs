@@ -5,6 +5,7 @@
 import { mkdirSync } from 'node:fs';
 import { launch } from './browser.mjs';
 
+const extra = (process.env.EXTRA ?? '').replace(/^&?(?=.)/, '&');
 const base = process.argv[2] ?? 'http://127.0.0.1:4173/';
 const themes = ['holanda', 'egito', 'oriental', 'brasil', 'inverno', 'chamonix', 'provenca', 'novainglaterra', 'capadocia'];
 const kinds = ['rain', 'snow', 'sun'];
@@ -21,7 +22,7 @@ for (const theme of themes.filter((t) => !only.length || only.includes(t))) {
   const errors = [];
   page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && errors.push(`${m.type()}: ${m.text()}`));
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`${base}?theme=${theme}&seed=3&auto=8&quality=low&time=day&debug${process.env.EXTRA ?? ''}`);
+  await page.goto(`${base}?theme=${theme}&seed=3&auto=8&quality=low&time=day&debug${extra}`);
   await page.waitForFunction(() => typeof window.__weather === 'function', null, { timeout: 60000 });
   await page.waitForTimeout(2000);
   for (const k of kinds) {
