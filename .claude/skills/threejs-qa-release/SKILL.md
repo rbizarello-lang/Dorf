@@ -8,7 +8,7 @@ description: "Verify and release Three.js browser games: playtest QA, automated 
 > - O passe de QA do projeto já existe: `npm run check` (typecheck, 600 partidas simuladas e build) antes de todo commit; `npm run smoke` depois do build quando mexer em `src/render/` ou no `main.ts`; `npm run compare` para antes e depois; `npm run scene` ao mexer na cena incremental; `node scripts/pwa.mjs` para o modo sem internet.
 > - `inspect-threejs-canvas.mjs`, o bot de playtest do scaffold e `artifacts/evidence.json` não vieram. A "partida jogada" é `?auto=N&seed=S` (a IA gulosa monta sempre o mesmo tabuleiro) e os testes de `tests/`.
 > - Depois de qualquer mudança em `src/render/`, gere as capturas e olhe as imagens. Só faça commit das PNGs de `docs/screens/` quando a mudança visual for intencional.
-> - O build é um arquivo único (`dist/index.html`) com `base: './'`. Quem publica é o GitHub Pages a partir da `main`, ou seja, o merge do Roger: não publique nem faça deploy por conta própria.
+> - O build é um arquivo único (`dist/index.html`) com `base: './'`. Quem publica é o GitHub Pages a partir da `main`, depois que a CI dela passa (o merge revisado do `AGENTS.md`, "Merge e PR"): não publique nem faça deploy por conta própria.
 > - Relatório em `docs/propostas/<etapa>/RELATORIO.md`, em português.
 
 # Three.js QA Release

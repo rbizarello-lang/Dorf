@@ -969,11 +969,12 @@ function newGameWarning() {
 
 function requestNewGame() {
   const card = (m: Mode) =>
-    `<button class="mode-card" type="button" data-act="mode" data-mode="${m.id}" aria-current="${m.id === mode.id}"><strong>${m.name}${m.more ? ' <em>em teste</em>' : ''}</strong><span>${m.tagline}</span>${m.daily && !special ? dailyNote() : ''}</button>`;
-  const more = MODES.filter((m) => m.more);
+    `<button class="mode-card" type="button" data-act="mode" data-mode="${m.id}" aria-current="${m.id === mode.id}"><strong>${m.name}</strong><span>${m.tagline}</span>${m.daily && !special ? dailyNote() : ''}</button>`;
+  // D4: na frente, só o Clássico, o Zen e o Desafio do dia; os outros abrem em "Variações" (aberta quando a partida é de uma delas).
+  const variations = MODES.filter((m) => m.variation);
   const cards =
-    MODES.filter((m) => !m.more).map(card).join('') +
-    (more.length ? `<details class="more-modes"${mode.more ? ' open' : ''}><summary>Mais modos</summary>${more.map(card).join('')}</details>` : '');
+    MODES.filter((m) => !m.variation).map(card).join('') +
+    (variations.length ? `<details class="mode-variations"${mode.variation ? ' open' : ''}><summary>Variações <span>${variations.length} modos com outras regras</span></summary>${variations.map(card).join('')}</details>` : '');
   hud.showModal(`
     <h2 id="modal-title">Nova partida</h2>
     <p>Escolha o modo. O tema continua: ${theme.name}.</p>

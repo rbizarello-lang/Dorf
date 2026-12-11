@@ -15,8 +15,9 @@ export interface Mode {
   undos: number;
   /** Semente do dia: a mesma sequência de peças para todo mundo, e as regras padrão (sem as do tema). */
   daily?: boolean;
-  /** Modo ainda em teste: o menu o põe em "Mais modos", fora da lista principal, até ser equilibrado. */
-  more?: boolean;
+  /** O menu o põe em "Variações", a segunda linha do diálogo "Nova partida" (D4 da auditoria, decisão do Roger em
+   *  11/12/2026): na frente ficam só o Clássico, o Zen e o Desafio do dia, para a primeira escolha ser simples. Só muda o menu. */
+  variation?: boolean;
 }
 
 export const MODES: readonly Mode[] = [
@@ -52,6 +53,7 @@ export const MODES: readonly Mode[] = [
     // (docs/propostas/regras/PLANO.md, D4).
     rules: { sites: 10, siteScale: 0.5, startTiles: 60, endOnSites: true, leftoverPoints: 150 },
     undos: 1,
+    variation: true,
   },
   {
     id: 'entrepostos',
@@ -62,6 +64,7 @@ export const MODES: readonly Mode[] = [
     // que fechar a viagem logo; com 30 fechar rende uns 5% a mais (docs/propostas/regras/PLANO.md, R9).
     rules: { leftoverPoints: 30, riverTrade: true, startTiles: 24, sites: 0, maxQuests: 0, blessings: false, influence: false, wonderStages: 0, eraTiles: 0, synergyTilesEvery: 0 },
     undos: 5,
+    variation: true,
   },
   {
     id: 'rotas',
@@ -69,6 +72,7 @@ export const MODES: readonly Mode[] = [
     tagline: 'Mais trilhos. Mercados e portos da mesma rede rendem pela distância, e a rota de 6 ou mais casas devolve uma peça.',
     rules: { railChance: 0.2, routes: true },
     undos: 3,
+    variation: true,
   },
   {
     id: 'rapida',
@@ -78,6 +82,7 @@ export const MODES: readonly Mode[] = [
     // (a média do Clássico chega a ~100). Sem missões, sítios, maravilha e cartas, que só dão peças.
     rules: { startTiles: 30, fixedStack: true, questChance: 0, sites: 0, wonderStages: 0, blessings: false },
     undos: 1,
+    variation: true,
   },
   {
     id: 'relevo',
@@ -86,6 +91,7 @@ export const MODES: readonly Mode[] = [
     // Sem maravilha: o canteiro pede o meio da peça plano, e aqui a peça pode ter degraus.
     rules: { relief: true, stepPoints: 3, fallPoints: 5, wonderStages: 0, springs: true, flowPoints: 8, seaPoints: 60, seaTiles: 2, waterChance: 0.24, hiddenSprings: 4, hiddenSpringPoints: 30 },
     undos: 3,
+    variation: true,
   },
   {
     id: 'terra',
@@ -98,6 +104,7 @@ export const MODES: readonly Mode[] = [
     // construções devolveria peças demais; a peça de volta do modo é a da mancha fechada.
     rules: { relief: true, stepPoints: 2, fallPoints: 3, wonderStages: 0, springs: true, flowPoints: 8, seaPoints: 60, seaTiles: 2, waterChance: 0.24, hiddenSprings: 4, hiddenSpringPoints: 30, terra: true, matchPoints: 12, perfectBonus: 28, closedBonus: 30, terraCloseCap: 200, synergyTilesEvery: 0 },
     undos: 3,
+    variation: true,
   },
 ];
 
