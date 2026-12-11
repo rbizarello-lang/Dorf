@@ -88,8 +88,11 @@ export function poplarParts(trunk: THREE.ColorRepresentation, far: boolean): Par
 
 // ---------------------------------------------------------------- plantação
 
-/** Três tulipas em alturas diferentes, cercadas por folhas lanceoladas. A cor da fileira tinge só as corolas. */
-export function tulipParts(shoot = false): Part[] {
+/**
+ * Três tulipas em alturas diferentes, cercadas por folhas lanceoladas. A cor da fileira tinge só as corolas. `far` é a versão leve
+ * do zoom aberto (18 triângulos em vez de 82): três folhas largas de 2 triângulos e cada corola num copo de 4 lados, sem haste nem miolo.
+ */
+export function tulipParts(shoot = false, far = false): Part[] {
   const geo = (positions: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   const leaves: [x: number, z: number, angle: number, size: number, color: string][] = [
     [0.012, 0.001, 0.22, 1.05, '#62874a'],
@@ -99,10 +102,11 @@ export function tulipParts(shoot = false): Part[] {
     [-0.007, -0.003, 2.24, 0.55, '#587b3f'],
     [0.004, 0.007, -0.73, 0.62, '#527344'],
   ];
-  const parts: Part[] = (shoot ? leaves.slice(0, 3) : leaves).map(([x, z, angle, size, color]) => {
+  const parts: Part[] = (shoot || far ? leaves.slice(0, 3) : leaves).map(([x, z, angle, size, color]) => {
     const foot: V3 = [0, 0.006, 0], tip: V3 = [0.025, 0.036, 0];
     const mid: V3 = [0.011, 0.025, 0], left: V3 = [0.009, 0.018, -0.010], right: V3 = [0.009, 0.018, 0.010];
-    const blade = geo([...foot, ...right, ...mid, ...mid, ...right, ...tip, ...foot, ...mid, ...left, ...mid, ...tip, ...left]);
+    // De longe, metade das folhas, cada uma num losango duas vezes mais largo: cobrem o mesmo chão.
+    const blade = far ? geo([...foot, ...[0.009, 0.018, 0.02], ...tip, ...foot, ...tip, ...[0.009, 0.018, -0.02]]) : geo([...foot, ...right, ...mid, ...mid, ...right, ...tip, ...foot, ...mid, ...left, ...mid, ...tip, ...left]);
     return { geo: blade.scale(size, size * (shoot ? 0.78 : 1), size).rotateY(angle).translate(x, 0, z), color, grad: [0.65, 1.08, 0.004, 0.036] };
   });
   if (shoot) return parts;
@@ -112,13 +116,15 @@ export function tulipParts(shoot = false): Part[] {
     [0.016, 0.006, 0.032, -0.14, -0.5, 1.1],
   ];
   for (const [index, [x, z, stem, tilt, yaw, scale]] of blooms.entries()) {
-    const ring = (r: number, h: number, edge = false): V3[] => Array.from({ length: 5 }, (_, i) => {
-      const a = i * Math.PI * 2 / 5;
-      const tip = edge ? (i === 1 || i === 3 ? 0.0035 : 0) : 0;
+    const sides = far ? 4 : 5;
+    const ring = (r: number, h: number, edge = false): V3[] => Array.from({ length: sides }, (_, i) => {
+      const a = i * Math.PI * 2 / sides;
+      const tip = edge && !far ? (i === 1 || i === 3 ? 0.0035 : 0) : 0;
       return [r * scale * Math.cos(a), stem + (h + tip) * scale, r * scale * Math.sin(a)];
     });
-    const rim = ring(0.013, 0.020, true);
-    const shoulder = index === 0 ? ring(0.015, 0.010) : rim;
+    // De longe o copo de 4 lados é um pouco mais largo: cobre o que o de 5 e o miolo cobriam vistos de cima.
+    const rim = ring(far ? 0.016 : 0.013, 0.020, true);
+    const shoulder = index === 0 && !far ? ring(0.015, 0.010) : rim;
     const base: V3 = [0, stem, 0], inside: V3 = [0, stem + 0.008 * scale, 0];
     const outsideFaces: number[] = [], insideFaces: number[] = [];
     for (let i = 0; i < rim.length; i++) {
@@ -129,9 +135,9 @@ export function tulipParts(shoot = false): Part[] {
     }
     const pose = (g: THREE.BufferGeometry) => g.rotateZ(tilt).rotateY(yaw).translate(x, 0, z);
     const stalk = new THREE.CylinderGeometry(0.0015, 0.0025, stem + 0.001, 3, 1, true).translate(0, stem / 2, 0);
-    parts.push({ geo: pose(stalk), color: '#547444' });
+    if (!far) parts.push({ geo: pose(stalk), color: '#547444' });
     parts.push({ geo: pose(geo(outsideFaces)), color: '#fff', tint: 1, grad: [0.76, 1.16, stem, stem + 0.023 * scale] });
-    parts.push({ geo: pose(geo(insideFaces)), color: '#ebebeb', tint: 1, grad: [0.68, 1.12, stem + 0.005 * scale, stem + 0.023 * scale] });
+    if (!far) parts.push({ geo: pose(geo(insideFaces)), color: '#ebebeb', tint: 1, grad: [0.68, 1.12, stem + 0.005 * scale, stem + 0.023 * scale] });
   }
   return parts;
 }

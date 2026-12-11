@@ -137,7 +137,7 @@ Ordem por ganho dividido por esforço e risco. "Conferir" diz como saber que nã
 
 | # | O quê | Ganho esperado | Esforço | Risco |
 |---|---|---|---|---|
-| O6 | **Plantações leves de longe**, como as árvores da D19 (`Lib.farGeo`, `Pool.retarget`): cruz de 2 a 4 triângulos por planta com a mesma cor | 430 mil → cerca de 120 mil triângulos no zoom aberto (menos 25% do quadro) | médio | baixo, visual a conferir em `?silhueta` |
+| O6 | **Plantações leves de longe**, como as árvores da D19 (`Lib.farGeo`, `Pool.retarget`): cruz de 2 a 4 triângulos por planta com a mesma cor. **Feito em dezembro de 2026** (ponto 5 da auditoria): a mesma planta com as primitivas de longe, não uma cruz (`cropFarGeometry`, `tests/crop-far.ts`); -24% de triângulos na Holanda com 300 peças no zoom aberto, -38% na Nova Inglaterra, -15% no Brasil, valendo também na Baixa | 430 mil → cerca de 120 mil triângulos no zoom aberto (menos 25% do quadro) | médio | baixo, visual a conferir em `?silhueta` |
 | O7 | **Corte por região fino só para os kits pesados** (plantações, capim): lotes de 8×8 ou 16×16, o resto continua em 32×32 | de perto o quadro cai de 1,83 milhão para uma fração; custa draw calls com o zoom aberto, onde o O6 compensa | médio | médio: mais chamadas, medir |
 | O8 | **Chão mais leve na Baixa e na Média**: 3 ou 4 divisões por setor nas peças sem água | chão de 455 mil → cerca de 200 mil triângulos nesses níveis | alto | alto: muda a geometria, emendas e patamares |
 | O9 | **"Onde encaixa" e reconstrução do save em fatias** (alguns ms por quadro) ou num Worker; o `src/core` é puro e já roda fora do navegador | sem engasgo de 150 ms a 0,5 s; save de 1.000 peças abre com barra em vez de tela parada | médio | baixo |

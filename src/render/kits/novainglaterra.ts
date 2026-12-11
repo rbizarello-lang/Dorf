@@ -69,9 +69,12 @@ export function coveredBridgeGeometry(P: Prims, main: Col, det: Col): THREE.Buff
  * base, estreito no laço e aberto no topo. A cor da instância é a palha. ~120 triângulos.
  */
 export function cornShockGeometry(P: Prims): THREE.BufferGeometry {
-  const prof: [number, number][] = [[0.034, 0], [0.03, 0.03], [0.02, 0.07], [0.011, 0.088], [0.016, 0.1], [0.021, 0.112], [0.008, 0.122], [0, 0.124]];
+  // De longe (`P.far`): o mesmo cone com 6 lados e o perfil nos pontos que dão a silhueta (de 352 para ~60 triângulos).
+  const prof: [number, number][] = P.far
+    ? [[0.034, 0], [0.02, 0.07], [0.011, 0.088], [0.021, 0.112], [0, 0.124]]
+    : [[0.034, 0], [0.03, 0.03], [0.02, 0.07], [0.011, 0.088], [0.016, 0.1], [0.021, 0.112], [0.008, 0.122], [0, 0.124]];
   // Os pés de milho em relevo: o raio ondula com o ângulo (sulcos verticais), mais forte na saia aberta de baixo e no topo.
-  const body = lathe(prof, 16);
+  const body = lathe(prof, P.far ? 6 : 16);
   const pos = body.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), y = pos.getY(i);
@@ -96,15 +99,18 @@ export function pumpkinGeometry(P: Prims): THREE.BufferGeometry {
   // Gomos: um anel de raio que ondula com o ângulo, girado num perfil achatado.
   const g = P.ico(1, 2);
   const pos = g.attributes.position as THREE.BufferAttribute;
+  // De longe a abóbora é um octaedro (`P.far`): sem gomos e um oitavo mais larga, para cobrir o chão da esfera.
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const k = 1 - 0.09 * Math.cos(Math.atan2(z, x) * 8) * Math.sqrt(Math.max(0, 1 - y * y));
+    const k = P.far ? 1.12 : 1 - 0.09 * Math.cos(Math.atan2(z, x) * 8) * Math.sqrt(Math.max(0, 1 - y * y));
     pos.setXYZ(i, x * k, y * (y < 0 ? 0.62 : 0.72), z * k);
   }
   g.computeVertexNormals();
+  // De longe (`P.far`) a rama baixa vira octaedros, que de pontas largas taparia a abóbora: encolhe um quinto.
+  const f = P.far ? 0.8 : 1;
   return P.kit([
-    { geo: P.jitter(P.ico(0.026, 0), 0.006, 21).scale(1.4, 0.3, 1.2).translate(0, 0.004, 0), color: '#6a6a34' },
-    { geo: P.jitter(P.ico(0.013, 0), 0.003, 22).scale(1.2, 0.5, 1).translate(-0.02, 0.008, 0.012), color: '#8a8040' },
+    { geo: P.jitter(P.ico(0.026, 0), 0.006, 21).scale(1.4 * f, 0.3, 1.2 * f).translate(0, 0.004, 0), color: '#6a6a34' },
+    { geo: P.jitter(P.ico(0.013, 0), 0.003, 22).scale(1.2 * f, 0.5, 1 * f).translate(-0.02, 0.008, 0.012), color: '#8a8040' },
     { geo: g.scale(0.02, 0.02, 0.02).translate(0.004, 0.015, -0.002), color: '#fff', tint: 1, grad: [0.72, 1.1, 0.002, 0.03] },
     { geo: P.cyl(0.0018, 0.0024, 0.009, 4, 0.004, 0.027, -0.002), color: '#4a3a24' },
   ]);

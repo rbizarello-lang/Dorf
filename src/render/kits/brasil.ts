@@ -284,12 +284,14 @@ export function engenhoGeometry(T: KitTools, wall: Col, roof: Col, win: Col): TH
 // ---------------------------------------------------------------- cafezal em florada
 
 /** Cafezal florido: o mesmo arbusto escuro do café, com a copa salpicada de flores brancas (e sem os frutos). */
-export function coffeeBloomGeometry(T: KitTools): THREE.BufferGeometry {
-  const flower = (x: number, y: number, z: number): KitPart => ({ geo: new THREE.TetrahedronGeometry(0.0078, 0).translate(x, y, z), color: '#f8f6ef' });
+export function coffeeBloomGeometry(T: KitTools, far = false): THREE.BufferGeometry {
+  const flower = (x: number, y: number, z: number): KitPart => ({ geo: new THREE.TetrahedronGeometry(far ? 0.0095 : 0.0078, 0).translate(x, y, z), color: '#f8f6ef' });
+  // De longe (a plantação leve do zoom aberto): a copa num octaedro e quatro flores um pouco maiores em vez de sete.
+  const crown = far ? new THREE.OctahedronGeometry(0.028, 0).scale(1.18, 1.05, 1.18) : new THREE.IcosahedronGeometry(0.028, 0);
+  const flowers = [flower(0.02, 0.04, 0.01), flower(-0.019, 0.045, -0.011), flower(0.005, 0.058, 0.02), flower(-0.008, 0.052, -0.022), flower(0.022, 0.05, -0.012), flower(-0.02, 0.036, 0.014), flower(0.002, 0.068, 0)];
   return T.kit([
-    { geo: T.jitter(new THREE.IcosahedronGeometry(0.028, 0), 0.006, 15).scale(1, 1.3, 1).translate(0, 0.035, 0), color: '#fff', tint: 1, grad: [0.7, 1.05, 0, 0.07] },
-    flower(0.02, 0.04, 0.01), flower(-0.019, 0.045, -0.011), flower(0.005, 0.058, 0.02), flower(-0.008, 0.052, -0.022),
-    flower(0.022, 0.05, -0.012), flower(-0.02, 0.036, 0.014), flower(0.002, 0.068, 0),
+    { geo: T.jitter(crown, 0.006, 15).scale(1, 1.3, 1).translate(0, 0.035, 0), color: '#fff', tint: 1, grad: [0.7, 1.05, 0, 0.07] },
+    ...(far ? [flowers[0], flowers[1], flowers[2], flowers[3]] : flowers),
   ]);
 }
 

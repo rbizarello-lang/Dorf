@@ -191,10 +191,16 @@ const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => new THREE.
 let farTree = false;
 // Dentro de treeGeometry: troncos e cones sem tampa (o fundo da saia e o topo do tronco ficam sob a copa e a vista nunca os alcança).
 let treeBuild = false;
-const cyl = (rt: number, rb: number, h: number, seg: number, x = 0, y = 0, z = 0) => (farTree ? new THREE.PlaneGeometry(rb * 2, h) : new THREE.CylinderGeometry(rt, rb, h, seg, 1, treeBuild)).translate(x, y + h / 2, z);
-const cone = (r: number, h: number, seg: number, x = 0, y = 0, z = 0) => (farTree ? new THREE.ConeGeometry(r, h, 3, 1, true) : new THREE.ConeGeometry(r, h, seg, 1, treeBuild)).translate(x, y + h / 2, z);
-const ico = (r: number, detail = 0) => (farTree ? (r < 0.08 ? new THREE.TetrahedronGeometry(r * 1.25, 0) : new THREE.OctahedronGeometry(r, 0)) : new THREE.IcosahedronGeometry(r, detail));
-const oct = (r: number) => new THREE.OctahedronGeometry(r, 0);
+// Plantação leve de longe (`cropFarGeometry`, O6 do plano de otimização): junto com `farTree`, o tufo fica com no máximo três folhas,
+// mais largas, e as bolinhas (`oct`: frutos, capulhos, flores) viram tetraedros. As cores e os degradês das partes não mudam.
+let farCrop = false;
+// Na plantação de longe (`farCrop`) o cartão da haste é mais largo (2,6 raios: a largura média que a haste de 3 lados mostra de lado),
+// o cone tem 4 lados e tampa (a umbela do papiro, de cabeça para baixo, é vista de cima pela tampa) e a copa vira octaedro, um pouco
+// mais largo que a esfera de 20 faces, para cobrir o mesmo chão (o tetraedro baixaria a moita em um terço; `tests/crop-far.ts` mede).
+const cyl = (rt: number, rb: number, h: number, seg: number, x = 0, y = 0, z = 0) => (farTree ? new THREE.PlaneGeometry(rb * (farCrop ? 2.6 : 2), h) : new THREE.CylinderGeometry(rt, rb, h, seg, 1, treeBuild)).translate(x, y + h / 2, z);
+const cone = (r: number, h: number, seg: number, x = 0, y = 0, z = 0) => (farCrop ? new THREE.ConeGeometry(r, h, 4, 1, false) : farTree ? new THREE.ConeGeometry(r, h, 3, 1, true) : new THREE.ConeGeometry(r, h, seg, 1, treeBuild)).translate(x, y + h / 2, z);
+const ico = (r: number, detail = 0) => (farCrop ? new THREE.OctahedronGeometry(r, 0).scale(1.18, 1.05, 1.18) : farTree ? (r < 0.08 ? new THREE.TetrahedronGeometry(r * 1.25, 0) : new THREE.OctahedronGeometry(r, 0)) : new THREE.IcosahedronGeometry(r, detail));
+const oct = (r: number) => (farCrop ? new THREE.TetrahedronGeometry(r * 1.2, 0) : new THREE.OctahedronGeometry(r, 0));
 
 function jitter(geo: THREE.BufferGeometry, amount: number, seed: number) {
   const g = geo.index ? geo.toNonIndexed() : geo;
@@ -290,7 +296,12 @@ function trapezoid(wb: number, wt: number, h: number) {
 }
 
 /** As primitivas que os kits de tema (src/render/kits/) recebem por injeção, sem import em ciclo. */
-const PRIMS: inv.Prims = { kit, box, cyl, cone, oct, ico, jitter, strut, taper, pyramid };
+const PRIMS: inv.Prims = {
+  kit, box, cyl, cone, oct, ico, jitter, strut, taper, pyramid,
+  get far() {
+    return farCrop;
+  },
+};
 
 // ---------------------------------------------------------------- casas
 
@@ -1378,6 +1389,12 @@ export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
 
 function tuft(n: number, h: number, w: number, spread: number, earAt: number, droop = 0, seed = 1): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
+  // De longe (`farCrop`): no máximo três folhas, mais largas na mesma conta, para o tufo cobrir quase o mesmo chão (com duas, as
+  // folhas ficariam opostas, numa linha só).
+  if (farCrop && n > 3) {
+    w *= Math.sqrt(n / 3);
+    n = 3;
+  }
   let s = seed;
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < n; i++) {
@@ -1388,6 +1405,21 @@ function tuft(n: number, h: number, w: number, spread: number, earAt: number, dr
     for (const b of bs) out.push(b.translate(ox, 0, oz));
   }
   return out;
+}
+
+/**
+ * Plantação leve de longe (O6 do plano de otimização): a mesma planta de `cropGeometry`, com as mesmas cores, degradês e medidas,
+ * montada com as primitivas de longe (`farTree` e `farCrop`: haste em cartão, cone de 4 lados, copa em octaedro, no máximo três
+ * folhas por tufo, frutos em tetraedro, menos folhas nos kits que as contam). O `World` troca o lote inteiro por ela no zoom aberto, junto
+ * com as árvores (`setFarTrees`); a metade fina das plantas (`~`) já está escondida a essa distância.
+ */
+function cropFarGeometry(style: CropStyle, build: () => THREE.BufferGeometry | null = () => cropGeometry(style)): THREE.BufferGeometry | null {
+  farTree = farCrop = true;
+  try {
+    return build();
+  } finally {
+    farTree = farCrop = false;
+  }
 }
 
 function cropGeometry(style: CropStyle): THREE.BufferGeometry {
@@ -1420,7 +1452,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
       return kit(parts);
     }
     case 'tulip':
-      return kit(tulipParts());
+      return kit(tulipParts(false, farCrop));
     case 'lavender':
       return kit([
         ...green(tuft(2, 0.025, 0.006, 0.012, 0.5, 0, 17)),
@@ -1455,7 +1487,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
     case 'tea':
       return kit([{ geo: jitter(ico(0.032, 0), 0.005, 14).scale(1.2, 0.7, 1).translate(0, 0.02, 0), color: '#fff', tint: 1, grad: [0.75, 1.1, 0, 0.04] }]);
     case 'coffeebloom':
-      return coffeeBloomGeometry(TOOLS);
+      return coffeeBloomGeometry(TOOLS, farCrop);
     case 'coffee':
       return kit([
         { geo: jitter(ico(0.028, 0), 0.006, 15).scale(1, 1.3, 1).translate(0, 0.035, 0), color: '#fff', tint: 1, grad: [0.7, 1.05, 0, 0.07] },
@@ -1507,11 +1539,12 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
       // cada braço carrega um tufo de folhas; os quatro tufos fazem uma taça baixa e larga, com os cachos à sombra dela. As cepas ficam
       // soltas, com a terra à vista entre elas (`CROP_LAYOUT`): coladas, a vinha lia como um tapete de alface. Três braços e três tufos,
       // de madeira sem tampa (94 triângulos): com quatro de cada e as tampas a cepa custava 160, e a vinha cobre meia Provença.
-      const stem = (rt: number, rb: number, h: number, seg: number) => new THREE.CylinderGeometry(rt, rb, h, seg, 1, true).translate(0, h / 2, 0);
+      // De longe o toco vira um cartão e os braços, que a taça esconde, saem.
+      const stem = (rt: number, rb: number, h: number, seg: number) => (farCrop ? new THREE.PlaneGeometry(rb * 2, h) : new THREE.CylinderGeometry(rt, rb, h, seg, 1, true)).translate(0, h / 2, 0);
       const parts: Part[] = [{ geo: stem(0.0045, 0.0065, 0.022, 4).rotateZ(0.12), color: '#5a4030' }];
       for (let k = 0; k < 3; k++) {
         const a = (k / 3) * Math.PI * 2 + 0.4, ax = Math.cos(a), az = Math.sin(a);
-        parts.push({ geo: stem(0.0022, 0.0034, 0.018, 3).rotateZ(-0.75).rotateY(-a).translate(ax * 0.002, 0.018, az * 0.002), color: '#5a4030' });
+        if (!farCrop) parts.push({ geo: stem(0.0022, 0.0034, 0.018, 3).rotateZ(-0.75).rotateY(-a).translate(ax * 0.002, 0.018, az * 0.002), color: '#5a4030' });
         parts.push({ geo: jitter(ico(0.014, 0), 0.003, 40 + k).scale(1.15, 0.8, 1.15).translate(ax * 0.013, 0.033 + (k % 2) * 0.004, az * 0.013), color: '#fff', tint: 1, grad: [0.72, 1.1, 0.024, 0.045] });
       }
       parts.push({ geo: oct(0.006).scale(0.8, 1.3, 0.8).translate(0.008, 0.021, 0.004), color: '#4a2246' });
@@ -1526,9 +1559,11 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
         [-0.009, 0.009, 0.068, 2],
       ]) {
         parts.push({ geo: cyl(0.0018, 0.0026, h, 3, x, 0, z), color: '#a08468' });
-        for (let j = 0; j < 5; j++) {
-          const a = (j / 5) * Math.PI * 2 + k * 0.7;
-          parts.push({ geo: new THREE.PlaneGeometry(0.006, 0.026).translate(0, 0.013, 0).rotateX(-1.05).rotateY(-a + Math.PI / 2).translate(x, h - 0.004, z), color: '#fff', tint: 1, grad: [0.78, 1.08, h - 0.03, h] });
+        // De longe, três folhas mais largas em vez de cinco.
+        const leaves = farCrop ? 3 : 5;
+        for (let j = 0; j < leaves; j++) {
+          const a = (j / leaves) * Math.PI * 2 + k * 0.7;
+          parts.push({ geo: new THREE.PlaneGeometry(farCrop ? 0.01 : 0.006, 0.026).translate(0, 0.013, 0).rotateX(-1.05).rotateY(-a + Math.PI / 2).translate(x, h - 0.004, z), color: '#fff', tint: 1, grad: [0.78, 1.08, h - 0.03, h] });
         }
       }
       return kit(parts);
@@ -3540,6 +3575,16 @@ export class Lib {
       set('crop:lavender-shoot', prov.lavenderRowGeometry(PRIMS, true));
     }
     for (const c of theme.crops) if (!this.geos.has(`crop:${c.style}`)) set(`crop:${c.style}`, cropGeometry(c.style));
+    // Versão leve de longe das plantações (O6): só quando corta ao menos um quarto dos triângulos (o trigo de 15 fica com 9; a tulipa
+    // de 82, com 18). A lavanda das faixas é o mesmo kit da fileira, com as copas em octaedro. O gelo (`icefield`) fica de fora: é
+    // chato, de discos, e a haste em cartão das primitivas de longe os poria de pé.
+    for (const c of theme.crops) {
+      const key = `crop:${c.style}`, full = this.geos.get(key);
+      if (!full || this.farGeos.has(key) || c.style === 'icefield') continue;
+      const far = cropFarGeometry(c.style, band?.style === 'lavender' && c.style === 'lavender' ? () => prov.lavenderRowGeometry(PRIMS) : undefined);
+      if (far && far.attributes.position.count <= full.attributes.position.count * 0.75) this.farGeos.set(key, far);
+      else far?.dispose();
+    }
     // Cultura em sebe contínua (`CropLayout.row`, o chá): o trecho esculpido que o `tileBuilder` estica até o passo da fileira.
     // Normais suaves e sem vento (`row:` vai para o `reliefSoft`), e a versão leve de longe troca no lote inteiro, como as moitas.
     for (const c of theme.crops) {

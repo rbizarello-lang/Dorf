@@ -30,6 +30,8 @@ export interface Prims {
   strut(a: [number, number, number], b: [number, number, number], t: number): THREE.BufferGeometry;
   taper(geo: THREE.BufferGeometry, k: number): THREE.BufferGeometry;
   pyramid(w: number, h: number, d: number, y: number): THREE.BufferGeometry;
+  /** A plantação leve de longe está sendo montada (`cropFarGeometry` em lib.ts): o kit pode usar menos lados. */
+  readonly far?: boolean;
 }
 
 /** Gira a forma em torno da própria base (x, depois y, depois z) e só então a põe no lugar: com a forma já transladada, o giro a deslocaria em torno da origem. */

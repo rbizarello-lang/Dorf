@@ -30,6 +30,7 @@ const ALL = [
   ['fluidroute'],
   ['vbuf'],
   ['flora'],
+  ['crop-far'],
   ['modelos'],
   ['ground-mesh'],
   ['falls'],
