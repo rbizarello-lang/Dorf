@@ -37,6 +37,14 @@ export class PreviewView {
   private time = 0;
   private w = 0;
   private h = 0;
+  /**
+   * Tamanho da caixa da pilha, lido só quando ela muda (`ResizeObserver`): o `getBoundingClientRect` a cada quadro forçava o
+   * navegador a refazer o layout antes do desenho (ponto 4 da auditoria). `box` = o elemento observado.
+   */
+  private box: Element | null = null;
+  private seen: ResizeObserver | null = null;
+  private rw = 0;
+  private rh = 0;
 
   static async create(forceWebGL: boolean, lib: Lib) {
     const canvas = document.createElement('canvas');
@@ -123,17 +131,40 @@ export class PreviewView {
     this.setFieldPose(this.def);
   }
 
+  /** Mede a caixa da pilha agora e passa a medir de novo só quando ela muda de tamanho (ou o canvas muda de caixa). */
+  private watch() {
+    const box = this.canvas.parentElement;
+    if (box === this.box) return;
+    this.seen?.disconnect();
+    this.box = box;
+    const read = () => {
+      const r = box?.getBoundingClientRect();
+      this.rw = r?.width ?? 0;
+      this.rh = r?.height ?? 0;
+    };
+    read();
+    this.seen = box && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null;
+    this.seen?.observe(box!);
+  }
+
   render(dt: number) {
-    const rect = this.canvas.parentElement?.getBoundingClientRect();
-    if (!rect || rect.width < 4 || !this.tile) return;
+    this.watch();
+    // Sem `ResizeObserver` (navegador antigo), a medida de sempre, a cada quadro.
+    if (!this.seen && this.box) {
+      const r = this.box.getBoundingClientRect();
+      this.rw = r.width;
+      this.rh = r.height;
+    }
+    const rw = this.rw, rh = this.rh;
+    if (rw < 4 || !this.tile) return;
     this.time += dt;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    if (rect.width !== this.w || rect.height !== this.h) {
-      this.w = rect.width;
-      this.h = rect.height;
+    if (rw !== this.w || rh !== this.h) {
+      this.w = rw;
+      this.h = rh;
       this.renderer.setPixelRatio(dpr);
-      this.renderer.setSize(rect.width, rect.height, false);
-      this.cam.aspect = rect.width / rect.height;
+      this.renderer.setSize(rw, rh, false);
+      this.cam.aspect = rw / rh;
       this.cam.updateProjectionMatrix();
     }
     const tile = this.tile;

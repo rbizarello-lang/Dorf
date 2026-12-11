@@ -95,11 +95,15 @@ export const P = {
   /** Miniatura contida (1, o padrão): as duas metades da tela com a faixa nítida larga e o desfoque a 60%. 0 = como antes (`?nitidez=base`). */
   crisp: uniform(1),
   /**
-   * Estudo de miniatura (`?miniatura`, parte "foco", ligada na montagem por `postOptions.macro`): o desfoque de miniatura troca a
-   * faixa da tela pelo foco de lente macro, medido na profundidade (nítido no plano do alvo da câmera, borrado para a frente e para o fundo).
+   * Estudo de miniatura (`?miniatura`, parte "foco"; `macro` = 1 liga): o desfoque de miniatura troca a faixa da tela pelo foco de
+   * lente macro, medido na profundidade (nítido no plano do alvo da câmera, borrado para a frente e para o fundo). Desde o ponto 4 da
+   * auditoria (dezembro de 2026) é um uniforme, não uma opção de montagem: ligar e desligar a Maquete na Alta, no Ultra e no Cinema
+   * não refaz o pós (refazer compilava de 31 a 40 programas a cada troca, sem nunca reaproveitar os de antes, e segurava a tela
+   * por segundos). Com 0 a imagem é a da faixa, a mesma de antes; o custo é uma leitura da profundidade por pixel no passe do desfoque.
    * `macroDead` e `macroSpan` = quanto da distância ao foco fica nítido e em quanto mais o desfoque chega ao máximo
    * (fração da profundidade do ponto); `macroNear` alarga a zona nítida do lado de cá do foco; `macroRadius` = raio máximo, em fração da altura da tela.
    */
+  macro: uniform(0),
   macroDead: uniform(0.15),
   macroNear: uniform(1.5),
   macroSpan: uniform(0.4),
@@ -215,11 +219,11 @@ const aberration = (tex: any) =>
 const slanted = () => P.focus.mul(float(1).add(dot(screenUV.sub(0.5), P.slant)));
 
 /**
- * Opções do estudo de miniatura que valem na montagem (trocar pede refazer o pós); com todas em `false` o pós compila como sempre.
- * `macro`: o desfoque de miniatura lê a profundidade (foco de lente macro). `slant`: a distância do foco passa por `slanted()`
- * (no foco macro e na profundidade de campo do Cinema). `mediumTilt`: a Média ganha a faixa de desfoque leve (8 amostras).
+ * Opção do estudo de miniatura que vale na montagem (trocar pede refazer o pós, e o `World` só o refaz na Média): `mediumTilt` dá à
+ * Média a faixa de desfoque leve (8 amostras). Desligada, a Média compila como sempre e não paga o passe. O foco macro e o foco
+ * inclinado são uniformes (`P.macro`, `P.slant`): com (0, 0) o `slanted()` dá o próprio `P.focus`.
  */
-export const postOptions = { macro: false, slant: false, mediumTilt: false };
+export const postOptions = { mediumTilt: false };
 
 /**
  * Desfoque de miniatura (tilt-shift): a imagem nítida numa faixa horizontal no meio da tela e
@@ -253,18 +257,22 @@ const tiltShift = (full: any, viewZ: any, taps = 16) => {
     const span = select(foot, float(0.3), mix(float(0.39), float(0.3), P.crisp));
     const gain = select(foot, float(0.6), mix(float(1), float(0.6), P.crisp));
     let m: any = dy.sub(half0).div(span).clamp(0, 1).pow(1.5).mul(gain).mul(P.tilt); // eslint-disable-line @typescript-eslint/no-explicit-any
-    // Foco de lente macro (estudo de miniatura): o desfoque cresce com a distância ao plano do foco, dividida pela profundidade do
-    // ponto (o círculo de confusão de uma lente fina vai com |1/foco - 1/z|). Sem a profundidade (Média, com MSAA) só existe a faixa.
+    let radius: any = m.mul(0.016); // eslint-disable-line @typescript-eslint/no-explicit-any
+    // Foco de lente macro (estudo de miniatura, `P.macro`): o desfoque cresce com a distância ao plano do foco, dividida pela
+    // profundidade do ponto (o círculo de confusão de uma lente fina vai com |1/foco - 1/z|). Sem a profundidade (Média, com MSAA)
+    // só existe a faixa.
     if (viewZ) {
       const z = viewZ.negate().max(1e-3);
       // Para a frente do foco a zona nítida é mais larga (`macroNear` × a de trás): é ali, perto de quem joga, que as peças entram.
-      const off = z.sub(postOptions.slant ? slanted() : P.focus).div(z);
-      m = off.abs().sub(P.macroDead.mul(select(off.lessThan(0), P.macroNear, float(1)))).div(P.macroSpan).clamp(0, 1).pow(1.3);
+      const off = z.sub(slanted()).div(z);
+      const mm = off.abs().sub(P.macroDead.mul(select(off.lessThan(0), P.macroNear, float(1)))).div(P.macroSpan).clamp(0, 1).pow(1.3);
+      const on = P.macro.greaterThan(0.5);
+      m = select(on, mm, m);
+      radius = select(on, mm.mul(P.macroRadius), radius);
     }
     const sharp = full.sample(screenUV);
     // Raio em fração da altura da tela, com o x corrigido pela proporção.
     const aspect = vec2(texel.x.div(texel.y), 1);
-    const radius = viewZ ? m.mul(P.macroRadius) : m.mul(0.016);
     let acc: any = vec3(0); // eslint-disable-line @typescript-eslint/no-explicit-any
     for (let i = 0; i < taps; i++) {
       // Espiral de girassol: amostras bem espalhadas sem padrão de grade.
@@ -568,13 +576,14 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   }
 
   if (cfg.dof) {
-    const d = dof(node, scenePass.getViewZNode(), postOptions.slant ? slanted() : P.focus, P.focalLength, P.bokeh);
+    const d = dof(node, scenePass.getViewZNode(), slanted(), P.focalLength, P.bokeh);
     disposables.push(d);
     node = d;
   }
 
   if (cfg.tilt) {
-    const t = lightTilt ? tiltShift(convertToTexture(node), null, 8) : tiltShift(convertToTexture(node), postOptions.macro ? scenePass.getViewZNode() : null);
+    // O foco macro lê a profundidade; o passe com MSAA (a Média, `?fx=msaa`) não a dá ao desfoque e fica só com a faixa.
+    const t = lightTilt ? tiltShift(convertToTexture(node), null, 8) : tiltShift(convertToTexture(node), cfg.aa === 'msaa' ? null : scenePass.getViewZNode());
     disposables.push(t.full, t.half);
     node = t.out;
   }
