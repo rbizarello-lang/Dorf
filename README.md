@@ -68,7 +68,7 @@ O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Re
 
 **Desfazer:** `U` ou o botão desfaz a última jogada (3 vezes no Clássico). A câmera fica onde estava, e o recorde batido pela jogada desfeita volta ao valor de antes.
 
-**Modos:**
+**Modos:** o diálogo "Nova partida" mostra na frente o Clássico, o Zen e o Desafio do dia; os outros seis ficam em **Variações**, logo abaixo.
 
 | Modo | Como é |
 |---|---|
@@ -247,3 +247,9 @@ npm run smoke                  # abre o build em WebGPU e WebGL2 e falha com err
 ```
 
 Os scripts usam o Chromium com renderização por software. Para medir FPS de verdade, abra `?stress=1000&debug` num navegador com GPU. Para escolher o navegador, defina `CHROMIUM_PATH`; sem ele, os scripts usam o Chromium do Playwright (`npx playwright-core install chromium`).
+
+## Licença
+
+© 2026 rbizarello-lang. Todos os direitos reservados.
+
+O código, os textos e a arte gerada em código deste repositório não têm licença aberta: o repositório é público para o jogo ser publicado no GitHub Pages, não para reuso. Ler o código no GitHub e jogar a versão publicada pode; copiar, modificar ou redistribuir pede autorização. As bibliotecas de terceiros embutidas no build mantêm as licenças delas (o three.js é MIT, e o aviso vai no fim do `dist/index.html`).

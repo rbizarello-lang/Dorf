@@ -2289,27 +2289,22 @@ html.min-ui .crest {
 .mode-card strong {
   font-size: 16px;
 }
-.mode-card strong em {
-  margin-left: 6px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  font: 600 11px/1.5 inherit;
-  font-style: normal;
-  color: var(--soft);
-}
-.more-modes {
+.mode-variations {
   display: grid;
   gap: 8px;
 }
-.more-modes summary {
+.mode-variations summary {
   cursor: pointer;
-  padding: 4px 2px;
+  padding: 12px 2px;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 20px;
+}
+.mode-variations summary span {
+  margin-left: 6px;
+  font-weight: 400;
   font-size: 13px;
   color: var(--soft);
-}
-.more-modes[open] summary {
-  margin-bottom: 8px;
 }
 .mode-card span {
   font-size: 13px;

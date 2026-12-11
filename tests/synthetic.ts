@@ -457,7 +457,10 @@ const water6: TileDef = { edges: [T.Water, T.Water, T.Water, T.Water, T.Water, T
 {
   console.log('Cenário 14: Terra contínua');
   const terra = MODES.find((m) => m.id === 'terra')!;
-  ok(!terra.more && !MODES.some((m) => m.more) && terra.rules.terra === true && !MODES.some((m) => m.id !== 'terra' && m.rules.terra), 'o modo Terra contínua existe, está na lista principal (R13: nenhum modo em "Mais modos") e só ele liga a regra');
+  // D4 (11/12/2026): na frente do menu ficam só o Clássico, o Zen e o Desafio do dia, e os outros seis vão para "Variações".
+  const front = MODES.filter((m) => !m.variation).map((m) => m.id).join(',');
+  ok(front === 'classico,zen,diario' && MODES.filter((m) => m.variation).length === 6, `menu de modos: Clássico, Zen e Desafio do dia na frente, seis em Variações (frente: ${front})`);
+  ok(terra.variation === true && terra.rules.terra === true && !MODES.some((m) => m.id !== 'terra' && m.rules.terra), 'o modo Terra contínua existe, está em Variações e só ele liga a regra');
   const R: Rules = { ...DEFAULT_RULES, ...terra.rules, eraScores: [0], blessings: false, influence: false, seasonBonus: false, sites: 0 };
   const G = T.Grass, F = T.Forest, Fi = T.Field, W = T.Water;
   const start = (extra: Partial<Rules> = {}) => {
