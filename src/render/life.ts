@@ -52,10 +52,24 @@ const smooth = (a: number, b: number, x: number) => {
 };
 const WHITE = new THREE.Color(1, 1, 1);
 
+/**
+ * Bytes que os lotes da vida mandaram à GPU desde o começo (matrizes e cores; a matriz anterior do TRAA, que o three copia
+ * inteira quando a matriz muda, fica de fora). `Life.counts().sent` o mostra (`__stats.life.sent`); o smoke mede a média por quadro.
+ */
+let lifeSent = 0;
+
 class AnimPool {
   mesh: THREE.InstancedMesh;
   count = 0;
   private cap: number;
+  /**
+   * Faixa das instâncias que mudaram desde o último `commit`, nas matrizes e nas cores: só ela vai à GPU. Antes o lote
+   * inteiro ia a cada quadro, cores e lotes vazios inclusive, e a matriz anterior do TRAA ia junto (ponto 5 da auditoria).
+   */
+  private lo = Infinity;
+  private hi = -1;
+  private cLo = Infinity;
+  private cHi = -1;
   constructor(
     private geo: THREE.BufferGeometry,
     private mat: THREE.Material,
@@ -92,16 +106,49 @@ class AnimPool {
 
   set(i: number, m: THREE.Matrix4, c?: THREE.Color) {
     this.ensure(i);
-    this.mesh.setMatrixAt(i, m);
-    if (c) setInstColor(this.mesh, i, c);
+    // Bicho parado, moinho sem vento, gente na fila: a mesma matriz do quadro anterior não marca nada.
+    const a = this.mesh.instanceMatrix.array as Float32Array;
+    const e = m.elements;
+    const o = i * 16;
+    for (let k = 0; k < 16; k++) {
+      if (a[o + k] === Math.fround(e[k])) continue;
+      this.mesh.setMatrixAt(i, m);
+      if (i < this.lo) this.lo = i;
+      if (i > this.hi) this.hi = i;
+      break;
+    }
+    if (c) {
+      const col = this.mesh.geometry.getAttribute('iColor').array as Float32Array;
+      if (col[i * 3] !== Math.fround(c.r) || col[i * 3 + 1] !== Math.fround(c.g) || col[i * 3 + 2] !== Math.fround(c.b)) {
+        setInstColor(this.mesh, i, c);
+        if (i < this.cLo) this.cLo = i;
+        if (i > this.cHi) this.cHi = i;
+      }
+    }
     if (i >= this.count) this.count = i + 1;
   }
 
   commit(count = this.count) {
     this.count = count;
     this.mesh.count = count;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.geometry.getAttribute('iColor').needsUpdate = true;
+    if (this.hi >= this.lo) {
+      const attr = this.mesh.instanceMatrix;
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(this.lo * 16, (this.hi - this.lo + 1) * 16);
+      attr.needsUpdate = true;
+      lifeSent += (this.hi - this.lo + 1) * 64;
+      this.lo = Infinity;
+      this.hi = -1;
+    }
+    if (this.cHi >= this.cLo) {
+      const attr = this.mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(this.cLo * 3, (this.cHi - this.cLo + 1) * 3);
+      attr.needsUpdate = true;
+      lifeSent += (this.cHi - this.cLo + 1) * 12;
+      this.cLo = Infinity;
+      this.cHi = -1;
+    }
   }
 
   dispose() {
@@ -2021,6 +2068,7 @@ export class Life {
       birds: this.flocks.reduce((a, f) => a + f.n, 0),
       balloons: this.balloons.length,
       migrants: this.migration?.n ?? 0,
+      sent: lifeSent,
     };
   }
 

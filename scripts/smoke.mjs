@@ -100,6 +100,9 @@ const BUDGET = {
   'bytes de chão por peça': [61513, 70700],
   'memória JS (MB)': [62, 78],
   cortes: [0, 0],
+  // O que os lotes da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, com a cena parada (ponto 5 da auditoria,
+  // 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os lotes inteiros, ~43 KB por quadro.
+  'vida (KB por quadro)': [7, 14],
 };
 
 // Mapa refeito (`REBUILD.n` vezes, como no desfazer, na partida nova e na troca de tema), no mesmo caso do orçamento: [medida, teto] do
@@ -136,6 +139,16 @@ async function measure(page) {
     instances = Math.max(instances, s.instances);
     await page.waitForTimeout(200);
   }
+  // Média de alguns quadros: o `?auto` desliga a economia de quadros, então cada quadro da página é um `tick` do mundo.
+  const vida = await page.evaluate(async () => {
+    const b0 = window.__stats.life.sent;
+    let n = 0;
+    await new Promise((ok) => {
+      const f = () => (++n < 40 ? requestAnimationFrame(f) : ok());
+      requestAnimationFrame(f);
+    });
+    return (window.__stats.life.sent - b0) / 1024 / n;
+  });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('HeapProfiler.enable');
   await cdp.send('HeapProfiler.collectGarbage');
@@ -152,6 +165,7 @@ async function measure(page) {
     'bytes de chão por peça': Math.round(m.g.reserved / m.g.tiles),
     'memória JS (MB)': Math.round(m.heap / 1e6),
     cortes: m.g.clipped + m.p.clipped,
+    'vida (KB por quadro)': Math.round(vida * 10) / 10,
   };
 }
 
