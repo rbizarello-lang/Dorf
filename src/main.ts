@@ -11,6 +11,7 @@ import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
 import { gameUrl, shareText, shareUrl, terrainPoints } from './core/share';
 import { MARK_IDS, MARK_MIN, beaten, cleanMarks, headline, markText, marksOf, mergeMarks, type MarkId, type Marks } from './ui/marks';
 import { cleanDaily, dailyCalendar, dayStreak, noteDaily } from './ui/daily';
+import { VOLUME_STEP, parseVolumes, volumeText, type Volumes } from './ui/volume';
 import { LOOKOUT_MOVES, SITE_REWARD, type SiteKind } from './core/sites';
 import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { mulberry32 } from './core/rng';
@@ -130,6 +131,9 @@ const store = {
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const hud = new Hud();
 const sfx = new Sfx();
+/** Volumes de Aa (música, efeitos, ambiente; 0 a 100), por cima do botão de som (que liga e desliga). */
+let volumes: Volumes = parseVolumes(store.get('volume'));
+sfx.setVolumes(volumes);
 // Tela de abertura (O2): sai quando o mapa já desenhou (`step`), ou na hora se o renderizador não subir (o aviso de erro fica à vista).
 let bootEl = document.getElementById('boot');
 function bootDone(now = false) {
@@ -387,6 +391,8 @@ function buzz(ms: number) {
 /** A faixa de dicas do rodapé some depois de tantas jogadas (na interface mínima, logo na primeira). */
 const hintMoves = () => (a11y.minimal ? 1 : 6);
 
+const VOLUME_ROWS: [keyof Volumes, string][] = [['music', 'Música'], ['sfx', 'Efeitos'], ['amb', 'Ambiente']];
+
 function showA11y() {
   hud.showModal(`<h2 id="modal-title">Acessibilidade</h2>
     <form class="a11y">
@@ -410,10 +416,32 @@ function showA11y() {
       <p>A ilha fica numa moldura de madeira sobre a bancada, com pincel, potes de tinta e uma joaninha; o foco vira o de uma lente de perto e as cores ficam mais cheias. É só a aparência. Vem desligada.</p>
       <label><input type="checkbox" name="questtrace"${a11y.questTrace ? ' checked' : ''}> Mostrar a missão no chão</label>
       <p>Ao escolher uma missão de grupo na lista, o chão desenha o contorno do grupo e pulsa as bordas que ainda dão para o vazio (o que falta para fechar).</p>
+      <fieldset class="volumes">
+        <legend>Volume</legend>
+        ${VOLUME_ROWS.map(([k, name]) => `<label>${name}<input type="range" name="vol-${k}" min="0" max="100" step="${VOLUME_STEP}" value="${volumes[k]}" aria-valuetext="${volumes[k]}%"><output>${volumes[k]}%</output></label>`).join('')}
+      </fieldset>
+      <p>O botão de som segue ligando e desligando a música e os efeitos; estes controles dosam cada parte.</p>
       <button type="button" class="secondary">Fechar</button>
     </form>`);
   const form = hud.modalBody.querySelector('form')!;
-  form.addEventListener('change', () => {
+  // Volume: o som acompanha o arrasto (`input`) e só grava quando o controle é solto (`change`).
+  form.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    const k = VOLUME_ROWS.find(([id]) => el.name === `vol-${id}`)?.[0];
+    if (!k) return;
+    volumes = { ...volumes, [k]: Number(el.value) };
+    el.setAttribute('aria-valuetext', `${volumes[k]}%`);
+    el.parentElement!.querySelector('output')!.textContent = `${volumes[k]}%`;
+    sfx.unlock();
+    sfx.setVolumes(volumes);
+  });
+  form.addEventListener('change', (e) => {
+    if ((e.target as HTMLInputElement).type === 'range') {
+      store.set('volume', volumeText(volumes));
+      // Um toque curto no volume novo dos efeitos, para ouvir onde ficou.
+      if ((e.target as HTMLInputElement).name === 'vol-sfx') sfx.rotate();
+      return;
+    }
     const safeWas = a11y.safe;
     const text = (form.querySelector('input[name="text"]:checked') as HTMLInputElement | null)?.value;
     a11y.text = text === 's' || text === 'l' ? text : 'm';
@@ -1387,6 +1415,7 @@ function importProgress(file: File) {
       : k === 'marks' ? JSON.stringify(cleanMarks(v, modeIds))
       : k === 'daily' ? JSON.stringify(cleanDaily(v))
       : k === 'caderno' ? JSON.stringify(cleanFieldbook(v, themeIds))
+      : k === 'volume' ? volumeText(parseVolumes(v))
       : v;
     const dry = importKeys(json, 'retalhos.', check, fake);
     if (!dry.ok) return hud.toast(dry.error);
@@ -1716,6 +1745,9 @@ function announce(res: PlaceResult, fairConnected: boolean) {
     }, 250 + k * 160));
   });
   if (res.synergies.length || res.placed.eraMark !== undefined) sfx.hammer(0.3);
+  // Peça ganha (produção e cercos): o som de peças empilhando, uma batida por peça.
+  const gained = (every > 0 ? res.produced : 0) + res.closedBack.reduce((a, n) => a + n, 0);
+  if (gained > 0) sfx.tileGain(gained);
   if (res.produced > 0 && every > 0) {
     notes.push({ text: `As construções produziram · +${res.produced} peça${res.produced > 1 ? 's' : ''}`, kind: 'good' });
     hud.floater(s.x, s.y - (res.perfect ? 78 : 46), `Produção +${res.produced} peça${res.produced > 1 ? 's' : ''}`, 'tiles');

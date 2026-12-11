@@ -3,6 +3,7 @@
 
 import type { EggSound } from './core/eggs';
 import type { AmbienceSpec, MigrantKit } from './themes/types';
+import { VOLUME_FULL, volumeGain, type Volumes } from './ui/volume';
 
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
 
@@ -16,6 +17,18 @@ const MOODS: Record<Mood, { scale: number[]; beat: number; density: number; root
   night: { scale: [0, 3, 5, 7, 10], beat: 0.9, density: 0.26, root: -5 },
 };
 const PAD_BEATS = 16;
+
+/**
+ * Fim da cadeia (ponto 9 da auditoria): o limitador é a rede de segurança dos picos. A soma mais alta do jogo de hoje (era
+ * nova, perfeito, missão, sítio, recorde e farol juntos) fica em ~0,29 na saída, mas 24 notas juntas passavam de 1 e
+ * cortavam; com ele saem em ~0,86 (-1,4 dBFS). O compressor do WebAudio aplica sozinho um ganho de compensação (medido no
+ * Chromium: ~1,066 com estes números, em todo nível), então o `LIMIT_TRIM` depois dele e o `MASTER_GAIN` antes foram
+ * acertados para o som baixo sair no mesmo nível de antes (0,55: a nota da missão mede 0,053 antes e depois).
+ */
+const MASTER_GAIN = 0.6;
+const LIMIT_TRIM = 0.86;
+/** Rampa dos controles de volume (s): curta, para o arrasto do controle soar na hora, sem estalo. */
+const VOLUME_RAMP = 0.08;
 
 /** Estilo musical do tema (Theme.music). Sem ele, a escala da hora do dia e a flauta. */
 interface MusicStyle {
@@ -52,8 +65,14 @@ type SpecialSound = 'station' | 'watermill' | 'lighthouse';
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private echo: DelayNode | null = null;
+  /** Os três grupos que os controles de volume de Aa mexem: música, efeitos (`sfxBus`) e o ambiente (`amb.bus`). */
   private musicBus: GainNode | null = null;
+  private sfxBus: GainNode | null = null;
+  /** O eco de cada grupo: o rastro do sino segue o volume do grupo dele (com um eco só, a música em 0 deixava o eco tocando). */
+  private echoes = new Map<AudioNode, DelayNode>();
+  /** Nó do meio do caminho (filtro, panorama) → o grupo a que ele leva, para o som que passa por ele achar o eco certo. */
+  private via = new WeakMap<AudioNode, AudioNode>();
+  private vol: Volumes = { ...VOLUME_FULL };
   private nextBeat = 0;
   private beat = 0;
   private lastDeg = 2;
@@ -84,23 +103,27 @@ export class Sfx {
     try {
       const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new Ctx();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = 0.55;
-      this.master.connect(this.ctx.destination);
-      // Eco curto dá "ambiente" aos sinos.
-      this.echo = this.ctx.createDelay(1);
-      this.echo.delayTime.value = 0.23;
-      const fb = this.ctx.createGain();
-      fb.gain.value = 0.28;
-      const wet = this.ctx.createGain();
-      wet.gain.value = 0.3;
-      this.echo.connect(fb).connect(this.echo);
-      this.echo.connect(wet).connect(this.master);
-      this.musicBus = this.ctx.createGain();
-      this.musicBus.gain.value = this.enabled && this.music ? 1 : 0;
+      const ctx = this.ctx;
+      this.master = ctx.createGain();
+      this.master.gain.value = MASTER_GAIN;
+      const limit = ctx.createDynamicsCompressor();
+      limit.threshold.value = -1;
+      limit.knee.value = 0;
+      limit.ratio.value = 20;
+      limit.attack.value = 0.002;
+      limit.release.value = 0.25;
+      const trim = ctx.createGain();
+      trim.gain.value = LIMIT_TRIM;
+      this.master.connect(limit).connect(trim).connect(ctx.destination);
+      this.musicBus = ctx.createGain();
       this.musicBus.connect(this.master);
-      this.nextBeat = this.ctx.currentTime + 0.4;
+      this.sfxBus = ctx.createGain();
+      this.sfxBus.connect(this.master);
+      this.addEcho(this.musicBus);
+      this.addEcho(this.sfxBus);
+      this.nextBeat = ctx.currentTime + 0.4;
       this.buildAmbience();
+      this.applyVolumes(0);
       // Agenda com folga de meio segundo: um quadro lento não atrasa a música.
       window.setInterval(() => {
         this.scheduleMusic();
@@ -111,17 +134,56 @@ export class Sfx {
     }
   }
 
-  /** Liga ou desliga efeitos e música; a música some e volta em rampa, sem estalo. */
+  /** Liga ou desliga efeitos e música; a música some e volta em rampa, sem estalo. O ambiente segue os efeitos: tem som mesmo com a música desligada. */
   setOutput(enabled: boolean, music: boolean) {
     this.enabled = enabled;
     this.music = music;
-    if (!this.ctx || !this.musicBus) return;
-    const g = this.musicBus.gain, t = this.ctx.currentTime;
-    g.cancelScheduledValues(t);
-    g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(enabled && music ? 1 : 0, t + 0.6);
-    // O ambiente segue os efeitos: tem som mesmo com a música desligada.
-    if (this.amb) this.amb.bus.gain.setTargetAtTime(enabled ? 1 : 0, t, 0.2);
+    this.applyVolumes(0.6);
+  }
+
+  /** Volumes de Aa (0 a 100 cada). Antes do primeiro gesto só guarda: o contexto nasce com eles. */
+  setVolumes(v: Volumes) {
+    this.vol = { ...v };
+    this.applyVolumes(VOLUME_RAMP);
+  }
+
+  /** Leva o ganho de cada grupo ao do controle (ao quadrado, `volumeGain`), em rampa; mudo zera os três. */
+  private applyVolumes(ramp: number) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const to = (node: GainNode | null | undefined, v: number) => {
+      if (!node) return;
+      const g = node.gain;
+      g.cancelScheduledValues(t);
+      if (ramp <= 0) g.setValueAtTime(v, t);
+      else {
+        g.setValueAtTime(g.value, t);
+        g.linearRampToValueAtTime(v, t + ramp);
+      }
+    };
+    to(this.musicBus, this.enabled && this.music ? volumeGain(this.vol.music) : 0);
+    to(this.sfxBus, this.enabled ? volumeGain(this.vol.sfx) : 0);
+    to(this.amb?.bus, this.enabled ? volumeGain(this.vol.amb) : 0);
+  }
+
+  /** Eco curto, que dá "ambiente" aos sinos: um por grupo, com a volta no próprio grupo. */
+  private addEcho(bus: GainNode) {
+    const ctx = this.ctx!;
+    const d = ctx.createDelay(1);
+    d.delayTime.value = 0.23;
+    const fb = ctx.createGain();
+    fb.gain.value = 0.28;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.3;
+    d.connect(fb).connect(d);
+    d.connect(wet).connect(bus);
+    this.echoes.set(bus, d);
+  }
+
+  /** O eco do grupo a que `dest` leva (o grupo, ou um nó registrado em `via`); sem registro, o dos efeitos. */
+  private echoOf(dest: AudioNode) {
+    return this.echoes.get(this.via.get(dest) ?? dest) ?? (this.sfxBus ? this.echoes.get(this.sfxBus) : undefined) ?? null;
   }
 
   /** Paisagem perto do foco da câmera (o jogo chama algumas vezes por segundo). */
@@ -152,7 +214,6 @@ export class Sfx {
   private buildAmbience() {
     const ctx = this.ctx!;
     const bus = ctx.createGain();
-    bus.gain.value = this.enabled ? 1 : 0;
     bus.connect(this.master!);
     // Vento: ruído num passa-banda largo cuja frequência passeia (rajadas).
     const windSrc = ctx.createBufferSource();
@@ -217,12 +278,13 @@ export class Sfx {
     fallSrc.connect(fbp).connect(flp).connect(roar).connect(fall).connect(bus);
     fallSrc.start(0, 0.3);
     this.amb = { bus, wind, windF, water, fall };
+    this.addEcho(bus);
   }
 
   /** Ajusta os laços à paisagem e sorteia os sons soltos da próxima fração de segundo. */
   private scheduleAmbience() {
     const ctx = this.ctx, a = this.amb;
-    if (!ctx || !a || ctx.state !== 'running' || !this.enabled) return;
+    if (!ctx || !a || ctx.state !== 'running' || !this.enabled || this.vol.amb === 0) return;
     const m = this.mix, t = ctx.currentTime;
     const night = this.mood === 'night';
     a.wind.gain.setTargetAtTime(0.05 + 0.07 * m.open + 0.1 * (1 - m.near), t, 1.2);
@@ -505,15 +567,15 @@ export class Sfx {
     if (!ctx) return;
     const t = ctx.currentTime + 0.05;
     if (kind === 'sinos') {
-      [0, 7, 12, 16].forEach((s, i) => this.bell(523.25 * Math.pow(2, s / 12), t + i * 0.32, 3, 0.05, this.master!));
+      [0, 7, 12, 16].forEach((s, i) => this.bell(523.25 * Math.pow(2, s / 12), t + i * 0.32, 3, 0.05, this.sfxBus!));
     } else if (kind === 'brilho') {
-      [12, 16, 19, 24, 28, 31].forEach((s, i) => this.voice(523.25 * Math.pow(2, s / 12), t + i * 0.07, 0.9, 'sine', 0.05, this.master!, 0.006, true));
+      [12, 16, 19, 24, 28, 31].forEach((s, i) => this.voice(523.25 * Math.pow(2, s / 12), t + i * 0.07, 0.9, 'sine', 0.05, this.sfxBus!, 0.006, true));
     } else {
       // Coro: acorde aberto de vidro (senos com parcial aguda), de entrada lenta.
       [0, 7, 12, 16, 19].forEach((s, i) => {
         const f = 261.63 * Math.pow(2, s / 12);
-        this.voice(f, t + i * 0.05, 3.6, 'sine', 0.04, this.master!, 0.6, true);
-        this.voice(f * 4.02, t + i * 0.05, 2.2, 'sine', 0.008, this.master!, 0.5, true);
+        this.voice(f, t + i * 0.05, 3.6, 'sine', 0.04, this.sfxBus!, 0.6, true);
+        this.voice(f * 4.02, t + i * 0.05, 2.2, 'sine', 0.008, this.sfxBus!, 0.5, true);
       });
     }
   }
@@ -526,6 +588,7 @@ export class Sfx {
     const pan = ctx.createStereoPanner();
     pan.pan.value = Math.random() * 1.6 - 0.8;
     g.connect(pan).connect(this.amb!.bus);
+    this.via.set(g, this.amb!.bus);
     return g;
   }
 
@@ -574,6 +637,7 @@ export class Sfx {
     f.type = 'lowpass';
     f.frequency.value = 1800;
     f.connect(this.ambOut(1));
+    this.via.set(f, this.amb!.bus);
     this.bell(660 * Math.pow(2, PENTA[Math.floor(Math.random() * 5)] / 12), ctx.currentTime, 1.6, 0.012, f);
   }
 
@@ -656,7 +720,7 @@ export class Sfx {
   private scheduleMusic() {
     const ctx = this.ctx;
     if (!ctx || !this.musicBus || ctx.state !== 'running') return;
-    if (!this.enabled || !this.music) {
+    if (!this.enabled || !this.music || this.vol.music === 0) {
       this.nextBeat = ctx.currentTime + 0.3;
       return;
     }
@@ -731,7 +795,8 @@ export class Sfx {
     f.frequency.value = freq * 3;
     f.Q.value = 2;
     f.connect(dest);
-    if (this.echo) f.connect(this.echo);
+    const echo = this.echoOf(dest);
+    if (echo) f.connect(echo);
     this.voice(freq, t, dur, 'sawtooth', vol * 0.6, f, 0.06, false);
   }
 
@@ -781,7 +846,8 @@ export class Sfx {
     const g = ctx.createGain();
     g.gain.value = vol * 3;
     src.connect(g).connect(dest);
-    if (this.echo) g.connect(this.echo);
+    const echo = this.echoOf(dest);
+    if (echo) g.connect(echo);
     src.start(t);
   }
 
@@ -795,19 +861,20 @@ export class Sfx {
     g.gain.exponentialRampToValueAtTime(vol, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(dest);
-    if (echo && this.echo) g.connect(this.echo);
+    const e = echo ? this.echoOf(dest) : null;
+    if (e) g.connect(e);
     o.start(t);
     o.stop(t + dur + 0.05);
   }
 
   private ready() {
-    return this.enabled && this.ctx && this.master ? this.ctx : null;
+    return this.enabled && this.ctx && this.sfxBus && this.vol.sfx > 0 ? this.ctx : null;
   }
 
   private tone(freq: number, at: number, dur: number, type: OscillatorType, vol: number, echo = false) {
     const ctx = this.ready();
     if (!ctx) return;
-    this.voice(freq, ctx.currentTime + at, dur, type, vol, this.master!, 0.012, echo);
+    this.voice(freq, ctx.currentTime + at, dur, type, vol, this.sfxBus!, 0.012, echo);
   }
 
   /** "Toc" de madeira ao assentar a peça. */
@@ -826,7 +893,7 @@ export class Sfx {
     f.frequency.value = 900 + Math.random() * 300;
     const g = ctx.createGain();
     g.gain.value = 0.7;
-    src.connect(f).connect(g).connect(this.master!);
+    src.connect(f).connect(g).connect(this.sfxBus!);
     src.start(t);
     this.tone(150 + Math.random() * 20, 0, 0.14, 'sine', 0.35);
     for (let i = 0; i < Math.min(matches, 6); i++) this.note(PENTA[i], 0.05 + i * 0.055, 0.35, 0.07);
@@ -835,7 +902,7 @@ export class Sfx {
   /** O terreno da peça no pouso: respingo no rio, folhas na floresta, estalo no trilho. */
   land(l: Landing) {
     if (!this.ready()) return;
-    const out = this.master!;
+    const out = this.sfxBus!;
     if (l.water) {
       this.burst(0, 0.35, 'bandpass', 2400, 500, 0.28, out);
       this.burst(0.07, 0.2, 'bandpass', 3200, 1200, 0.12, out);
@@ -848,14 +915,29 @@ export class Sfx {
   discover() {
     const ctx = this.ready();
     if (!ctx) return;
-    [0, 4, 7, 11, 14].forEach((s, i) => this.bell(784 * Math.pow(2, s / 12), ctx.currentTime + 0.1 + i * 0.07, 1.4, 0.035, this.master!));
+    [0, 4, 7, 11, 14].forEach((s, i) => this.bell(784 * Math.pow(2, s / 12), ctx.currentTime + 0.1 + i * 0.07, 1.4, 0.035, this.sfxBus!));
+  }
+
+  /**
+   * Peça ganha (produção das construções, cerco que devolve peça): batidas secas de madeira, uma por peça (até 4), como
+   * peças empilhando na mão, e um dedilhado que sobe em terça e quinta e fecha na oitava. Entra depois do "toc" do pouso.
+   */
+  tileGain(n: number, at = 0.35) {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const k = Math.max(1, Math.min(4, Math.round(n)));
+    const out = this.sfxBus!;
+    for (let i = 0; i < k; i++) this.burst(at + i * 0.09, 0.05, 'bandpass', 1900 + i * 250, 1500 + i * 250, 0.22, out);
+    const t = ctx.currentTime + at + k * 0.09;
+    [0, 4, 7].forEach((s, i) => this.pluck(392 * Math.pow(2, s / 12), t + i * 0.06, 0.05, out));
+    this.pluck(784, t + 0.2, 0.04, out);
   }
 
   /** Peça especial assentada: o apito da estação, a roda do moinho, a buzina do farol. */
   special(kind: SpecialSound) {
     const ctx = this.ready();
     if (!ctx) return;
-    const out = this.master!;
+    const out = this.sfxBus!;
     if (kind === 'station') this.whistle(0.6, out, 0.05);
     else if (kind === 'watermill') {
       // Pás batendo na água em ritmo, e o rangido grave do eixo.
@@ -867,7 +949,8 @@ export class Sfx {
       f.type = 'lowpass';
       f.frequency.value = 380;
       f.connect(out);
-      if (this.echo) f.connect(this.echo);
+      const echo = this.echoOf(out);
+      if (echo) f.connect(echo);
       this.voice(110, ctx.currentTime + 0.1, 1.8, 'sawtooth', 0.12, f, 0.25, false);
       this.voice(110.8, ctx.currentTime + 0.1, 1.8, 'sawtooth', 0.08, f, 0.25, false);
     }
@@ -896,7 +979,7 @@ export class Sfx {
     if (kind === 'sun') {
       if (!this.enabled) return;
       // Maior com sétima maior, em sinos suaves e espaçados.
-      [0, 4, 7, 11].forEach((st, i) => this.bell(523.25 * Math.pow(2, st / 12), ctx.currentTime + 0.15 + i * 0.16, 1.8, 0.03, this.master!));
+      [0, 4, 7, 11].forEach((st, i) => this.bell(523.25 * Math.pow(2, st / 12), ctx.currentTime + 0.15 + i * 0.16, 1.8, 0.03, this.sfxBus!));
       return;
     }
     const t = ctx.currentTime;
@@ -942,7 +1025,7 @@ export class Sfx {
   /** Desfazer: um sopro curto que sobe, como a peça voltando para a mão. */
   undo() {
     if (!this.ready()) return;
-    this.burst(0, 0.22, 'bandpass', 500, 2400, 0.15, this.master!);
+    this.burst(0, 0.22, 'bandpass', 500, 2400, 0.15, this.sfxBus!);
     this.tone(523.25, 0.08, 0.12, 'sine', 0.05);
   }
 
@@ -964,7 +1047,7 @@ export class Sfx {
       f.Q.value = 2.5;
       const g = ctx.createGain();
       g.gain.value = 0.5 - k * 0.08;
-      src.connect(f).connect(g).connect(this.master!);
+      src.connect(f).connect(g).connect(this.sfxBus!);
       src.start(t);
     }
   }
@@ -993,18 +1076,19 @@ export class Sfx {
    * oitava. A instrumentação cresce com a era: voz; + bordão; + cordas; + acorde de sinos.
    */
   eraFanfare(era: number) {
+    // A era muda as camadas da música mesmo com os efeitos mudos.
+    this.era = era;
     const ctx = this.ready();
     if (!ctx) return;
-    this.era = era;
     const m = MOODS[this.mood];
     const sc = this.scale(m);
     const t0 = ctx.currentTime + 0.12;
     const semi = (d: number) => this.degree(sc, d);
     const steps: [number, number, number][] = [[0, 0, 0.18], [2, 0.16, 0.18], [4, 0.32, 0.18], [sc.length, 0.52, 1.8]];
-    for (const [d, at, dur] of steps) this.melody(523.25 * Math.pow(2, semi(d) / 12), t0 + at, dur, 0.09, this.master!);
-    if (era >= 1) this.voice(130.81, t0, 2.4, 'triangle', 0.06, this.master!, 0.08, false);
-    if (era >= 2) [0, 2, 4, sc.length].forEach((d, i) => this.pluck(261.63 * Math.pow(2, semi(d) / 12), t0 + 0.52 + i * 0.05, 0.08, this.master!));
-    if (era >= 3) [0, 2, 4].forEach((d) => this.bell(1046.5 * Math.pow(2, semi(d) / 12), t0 + 0.54, 3, 0.035, this.master!));
+    for (const [d, at, dur] of steps) this.melody(523.25 * Math.pow(2, semi(d) / 12), t0 + at, dur, 0.09, this.sfxBus!);
+    if (era >= 1) this.voice(130.81, t0, 2.4, 'triangle', 0.06, this.sfxBus!, 0.08, false);
+    if (era >= 2) [0, 2, 4, sc.length].forEach((d, i) => this.pluck(261.63 * Math.pow(2, semi(d) / 12), t0 + 0.52 + i * 0.05, 0.08, this.sfxBus!));
+    if (era >= 3) [0, 2, 4].forEach((d) => this.bell(1046.5 * Math.pow(2, semi(d) / 12), t0 + 0.54, 3, 0.035, this.sfxBus!));
   }
 
   /** Encaixe perfeito (R11): o arpejo cresce com as vizinhas, de duas notas (2 vizinhas) até subir uma oitava e meia (6). */

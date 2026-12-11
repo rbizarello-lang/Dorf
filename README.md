@@ -120,6 +120,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Amanhecer, dia, hora dourada, entardecer e noite | `L` ou botão ☀ | botão ☀ |
 | Clima passageiro: chuva, neve e sol por 30 s, um depois do outro | botão Clima, ou clique no céu (fora do chão) | botão Clima (no ⋯), ou toque no céu |
 | Som: música e efeitos, só efeitos, mudo | botão Som (cada clique alterna) | botão ♫ |
+| Volume da música, dos efeitos e do ambiente | Aa, "Volume": três controles de 0 a 100% | o mesmo |
 | Onde encaixa: as 3 melhores casas da peça, com os pontos, as peças que a jogada devolve e o giro; a câmera desliza o mínimo para as três ficarem à vista, e a que sair da janela depois vira uma seta na borda (clicar leva até ela) | `O` ou botão "Onde encaixa" (a ajuda já usa `H` e `?`); some ao girar ou colocar | botão no menu ⋯ |
 | Minimapa | `M` abre ou fecha; clique leva a câmera | o mesmo; começa fechado (também no computador, com a interface mínima) |
 | Almanaque | `I`, ou o botão "Almanaque" da ajuda | menu ⋯ |
@@ -135,7 +136,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 
 **Clima tocável:** o botão Clima (☂, ❄, ☀) ou um clique no céu, acima do horizonte do tabuleiro, faz passar chuva, neve ou sol por 30 segundos, sempre o próximo da fila. A chuva e a neve fecham o céu e esfriam a luz; o sol limpa as nuvens e esquenta tudo. Entra e sai devagar, com som sintetizado (chiado de chuva, vento suave, acorde curto). É só enfeite: não entra no save e funciona em todos os temas.
 
-**Som de ambiente:** vem da paisagem em volta do foco da câmera: vento nos campos abertos (mais forte de longe), água correndo perto dos rios, pássaros nas florestas de dia, grilos e coruja à noite, sinos da vila e apito de trem. Colocar a peça também soa pelo terreno (respingo, folhas, trilho), e sítios, peças especiais e o desfazer têm som próprio. Fica ligado em "só efeitos".
+**Som de ambiente:** vem da paisagem em volta do foco da câmera: vento nos campos abertos (mais forte de longe), água correndo perto dos rios, pássaros nas florestas de dia, grilos e coruja à noite, sinos da vila e apito de trem. Colocar a peça também soa pelo terreno (respingo, folhas, trilho), e sítios, peças especiais e o desfazer têm som próprio; a peça ganha (produção das construções e cercos) soa como peças de madeira empilhando, uma batida por peça. Fica ligado em "só efeitos". O volume de cada parte (música, efeitos, ambiente) fica em Aa, e um limitador no fim segura os picos quando muitos sons tocam juntos.
 
 ## Instalar e guardar o progresso
 
