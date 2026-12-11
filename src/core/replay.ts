@@ -9,9 +9,11 @@ export type MoveRec = readonly number[];
 /**
  * Faz uma jogada guardada: o giro, a peça, as cartas da era guardadas com ela e o descarte das peças que não cabem em lugar
  * nenhum. Ao vivo o descarte vem antes da carta (quem joga escolhe depois da animação, ou numa jogada seguinte, e a carta fica
- * guardada junto da última jogada); a ordem não muda nada porque a carta só pesa nos pontos das jogadas seguintes, e
- * tests/save.ts confere isso com partidas gravadas na ordem do jogo. `each` vê o resultado com as cartas já aplicadas e antes
- * do descarte. Devolve null, sem mexer em nada além do giro, quando a casa não aceita a peça.
+ * guardada junto da última jogada). A ordem não muda o replay: a carta (`Board.bless`) só pesa nos pontos das jogadas
+ * seguintes, e o descarte lê só se a peça da vez cabe (`hasAnyMove`, bordas e alturas), sem carta nenhuma. O jogo guloso
+ * quase nunca descarta: os saves de exemplo de tests/save.ts não têm descarte, e quem o cobre é o cenário 1 de
+ * tests/synthetic.ts. `each` vê a jogada inteira, com as cartas e o descarte. Devolve null, sem mexer em nada além do giro,
+ * quando a casa não aceita a peça.
  */
 function playMove(game: Game, move: MoveRec, each?: (res: PlaceResult, game: Game) => void): PlaceResult | null {
   const [q, r, rot, ...picks] = move;
@@ -19,8 +21,8 @@ function playMove(game: Game, move: MoveRec, each?: (res: PlaceResult, game: Gam
   const res = game.place(q, r);
   if (!res) return null;
   for (const p of picks) game.choose(p);
-  each?.(res, game);
   while (game.discardIfStuck());
+  each?.(res, game);
   return res;
 }
 

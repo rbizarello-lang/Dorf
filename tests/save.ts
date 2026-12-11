@@ -80,7 +80,8 @@ function record(p: Plan): Example {
   const moves: MoveRec[] = [];
   const steps: Step[] = [];
   // A ordem do jogo ao vivo (main.ts, `place` e `chooseBlessing`): a peça, o descarte das que não cabem e só depois a carta
-  // da era. O replay escolhe a carta antes do descarte; o teste abaixo confere que dá no mesmo.
+  // da era. O replay escolhe a carta antes do descarte; o teste abaixo confere que dá no mesmo nas cartas (os exemplos não
+  // têm descarte: ver a nota da cobertura).
   while (!g.over && moves.length < p.max) {
     const best = g.rankMoves(1)[0];
     if (!best) break;

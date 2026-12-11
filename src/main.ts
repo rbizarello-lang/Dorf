@@ -6,7 +6,7 @@ import { clockEggs } from './core/eggs';
 import { Game } from './core/game';
 import { rivalFits, rivalJob } from './core/rival';
 import { MODES, dailyRule, dailySeed, modeById, type Mode, type ModeId } from './core/modes';
-import { replayGame, type MoveRec as SavedMove } from './core/replay';
+import { replayGame, type MoveRec } from './core/replay';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
 import { gameUrl, shareText, shareUrl, terrainPoints } from './core/share';
 import { MARK_IDS, MARK_MIN, beaten, cleanMarks, headline, markText, marksOf, mergeMarks, type MarkId, type Marks } from './ui/marks';
@@ -69,8 +69,8 @@ import { LAVOURAS, setLavoura, type Lavoura } from './render/tileBuilder';
 // ------------------------------------------------------------------ estado
 
 type QualityMode = 'auto' | Quality;
-/** A jogada como o jogo a guarda (`SavedMove`, src/core/replay.ts), mutável: as cartas da era entram depois dela (`choose`). */
-type MoveRec = number[];
+/** A jogada da partida aberta: a mesma de `MoveRec` (src/core/replay.ts), mutável, porque as cartas da era entram depois dela (`choose`). */
+type LiveMove = number[];
 interface Hot {
   snapshot?: (fn: () => unknown) => void;
   ready?: (fn: (data: unknown) => void) => void;
@@ -450,7 +450,7 @@ function showA11y() {
 }
 let rulesTheme: Theme = theme;
 let game: Game;
-let moves: MoveRec[] = [];
+let moves: LiveMove[] = [];
 /** Pontuação, grupos e marcas de cada jogada, para o gráfico do fim da partida. */
 let turns: TurnNote[] = [];
 /** Mercados e portos já colocados (Estrada Real). Recalcula na jogada, não a cada quadro. */
@@ -802,7 +802,7 @@ const siteReward = (kind: SiteKind) => {
  */
 const synTimers: number[] = [];
 
-function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() * 1e9), replay: readonly SavedMove[] = [], expectScore?: number, undos = 0, specials?: readonly SpecialKind[]): boolean {
+function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() * 1e9), replay: readonly MoveRec[] = [], expectScore?: number, undos = 0, specials?: readonly SpecialKind[]): boolean {
   // Peças especiais: as liberadas entram em toda partida nova, menos no Desafio do dia (igual para todos).
   const g = new Game(seed, rulesFor(rulesTheme, seed), specials ?? forcedSpecials ?? (mode.daily ? [] : progress.unlocked));
   // O replay corre numa partida à parte e só vira a partida do jogo se bater inteiro: um save que não entra (ou um desfazer
@@ -3971,7 +3971,7 @@ sceneHooks.__tileGeo = (q: number, r: number) => {
   const tb = (world as unknown as { buildPlaced: (p: unknown) => { pos: Float32Array; col: Float32Array; groundEnd: number; water: Float32Array; decos: { key: string; x: number; y: number; z: number }[] } }).buildPlaced(p);
   return { rot: p.rot, edges: [...p.def.edges], seed: p.def.seed, pos: [...tb.pos], col: [...tb.col], groundEnd: tb.groundEnd, water: [...tb.water], decos: tb.decos.map((d) => [d.key, d.x, d.y, d.z]) };
 };
-sceneHooks.__replayScene = () => newGame(game.seed, moves.map((m) => [...m] as MoveRec), game.board.score, undone, game.specials);
+sceneHooks.__replayScene = () => newGame(game.seed, moves.map((m) => [...m]), game.board.score, undone, game.specials);
 sceneHooks.__undoMove = () => undo();
 // A jogada gulosa com desempate fixo (o teste de cena chega à maravilha sempre pelo mesmo caminho); escolhe antes a 1ª carta da era.
 sceneHooks.__bestMove = () => {
