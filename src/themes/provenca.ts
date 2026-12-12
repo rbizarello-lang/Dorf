@@ -92,6 +92,8 @@ export const provenca: Theme = {
     { style: 'gobelet', weight: 0.28, colors: ['#6f8a3e', '#7c9446', '#667f38'], soil: '#b39c78' },
     { style: 'wheat', weight: 0.22, colors: ['#d8b868', '#cfa956'], soil: '#bba47e' },
   ],
+  // Restanques: a lavanda e a vinha em taça sobem em faixas curtas, contidas por pedra calcária seca.
+  terraces: { levels: 3, styles: ['lavender', 'gobelet'], contour: true, rise: 1.9 },
   grass: ['#b2aa70', '#c0b47c', '#a09a62'],
   bush: ['#6e7f55', '#7f8a5e'],
   flowers: ['#c8362a', '#e8c84a', '#8a6fc0'],
@@ -181,7 +183,7 @@ export const provenca: Theme = {
   atmos: { haze: 0.9, hazeColor: '#d8e2e8', wind: 1.2, filter: [1.0, 0.995, 1.02] },
   season: 1,
   // Os Alpilles: serras baixas de calcário claro, com pinheiros-de-alepo e ciprestes subindo a encosta.
-  relief: { amp: 0.55, style: 'serra', levels: 1, rock: '#ddd3bd', slopeTrees: ['cypress', 'aleppo'], range: { height: 2.8, density: 0.5, spread: 1.5, treeline: 1.25, pasture: 0, snowline: 99, forest: '#56683f', stone: '#e6d7b3' } },
+  relief: { amp: 0.55, style: 'serra', levels: 1, villageStep: 0.11, rock: '#ddd3bd', slopeTrees: ['cypress', 'aleppo'], range: { height: 2.8, density: 0.5, spread: 1.5, treeline: 1.25, pasture: 0, snowline: 99, forest: '#56683f', stone: '#e6d7b3' } },
   // Flamingos da Camargue indo e vindo do delta do Ródano, rosa com as rêmiges pretas.
   migration: { kit: 'flamingo', colors: ['#f4b8bc', '#1c1a18', '#e0606e'], n: [7, 11] },
   // Luz de rua (estudo da luz, onda 2): a lanterna de ferro batido em pilar de calcário.

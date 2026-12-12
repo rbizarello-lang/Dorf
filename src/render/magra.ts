@@ -3,6 +3,8 @@
 // Só aparência: nada disto toca regra, pontuação, replay nem save.
 
 interface Magra {
+  /** Experimento de escarpas, vilas em cotas e terraços de cultivo sobre a peça rasa. */
+  regional: boolean;
   /** Alterna costas baixas, barrancos e patamares em terra seca. */
   varied: boolean;
   /** Altura de um nível (a base é 0,3, o `LEVEL_STEP` de tileBuilder) e espessura do fundo comum (`TILE_T`, 0,28). */
@@ -32,15 +34,19 @@ interface Magra {
 }
 
 const BASE: Magra = {
+  regional: false,
   varied: false,
   levelStep: 0.3, tileT: 0.28, centerW: 1.5, morro: 0.3, swell: 1,
   skirtMax: 1.0, skirtSlope: 0.7, skirtTalus: 1.4, beiral: 1, sand: 1, soil: 0.7, noShadow: false, ghost: false, pile: 1,
 };
 
+// Os dois perfis compartilham a espessura, o contorno fluido e as alturas dos níveis.
+const RASA = { varied: true, tileT: 0.16, levelStep: 0.25, centerW: 0.85, morro: 0.12, swell: 0.85, beiral: 0.35, soil: 0.5, ghost: true, pile: 0.35 };
+
 /** Predefinições: as letras são as variantes do estudo, `x-*` mexem numa causa só (diagnóstico). */
 const PRESETS: Record<string, Partial<Magra>> = {
-  // Afina o corte abaixo da grama e amacia a cúpula. O contorno fluido e os níveis lógicos são os mesmos.
-  rasa: { varied: true, tileT: 0.16, levelStep: 0.25, centerW: 0.85, morro: 0.12, swell: 0.85, beiral: 0.35, soil: 0.5, ghost: true, pile: 0.35 },
+  rasa: RASA,
+  regional: { ...RASA, regional: true },
   // Variantes
   a: { levelStep: 0.2, centerW: 0.3, morro: 0, skirtMax: 0.7, skirtSlope: 0.9, skirtTalus: 1.2 }, // fatia fina: níveis baixos, cúpula quase zero, saia mais curta
   b: { skirtMax: 0.8, skirtSlope: 0.9, skirtTalus: 1.2, beiral: 0.4, sand: 0.5, soil: 0.35 }, // costa rente: a saia desce à areia, quase sem beiral, a faixa clara só cor

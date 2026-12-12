@@ -71,6 +71,10 @@ const cases = [
   // recarga têm de dar a mesma muralha, do mesmo tamanho, e tirar a mesma decoração debaixo dela.
   { name: 'maravilha-muralha', q: 'theme=oriental&seed=5&mode=classico&viva=1', best: 160, after: 14, wonderRequired: true },
   { name: 'desfazer-rapido', q: 'theme=holanda&seed=31&mode=classico&viva=1', fuzz: 10, rng: 31, fast: true, undo: true },
+  // O corte de rocha sai quando chega a vizinha. Cotas e terraços têm que reaparecer no mesmo lugar após o replay.
+  { name: 'regional-alpes', q: 'theme=chamonix&seed=11&mode=terra&viva=1&magra=regional', fuzz: 24, rng: 11, village: true },
+  { name: 'regional-provenca', q: 'theme=provenca&seed=17&mode=terra&viva=1&magra=regional', fuzz: 26, rng: 17, fast: true, undo: true },
+  { name: 'regional-falesia', q: 'theme=egito&seed=3&mode=relevo&viva=1&magra=regional', fuzz: 16, rng: 3 },
 ].filter((c) => c.name.includes(filter)).filter((c, k) => k % SHARD[1] === SHARD[0]);
 if (!cases.length) {
   console.error(`nenhum caso com o filtro "${filter}"${SHARD[1] > 1 ? ` na fatia ${SHARD.join('/')}` : ''}`);
@@ -144,7 +148,13 @@ for (const c of cases) {
       t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    const play = (m) => page.evaluate(([q, r, rot]) => window.__playMove(q, r, rot), m);
+    const play = (m) => page.evaluate(([q, r, rot, undo]) => {
+      const ok = window.__playMove(q, r, rot);
+      // A carta fica registrada na jogada. O diálogo só aparece depois da animação, por isso usamos o gancho
+      // que aceita a primeira carta pendente, sem jogar a peça que ele sugere. A recarga fica livre para desfazer.
+      if (ok && undo) window.__bestMove();
+      return ok;
+    }, [...m, !!c.undo]);
     const played = [];
     let wetTouches = 0;
     if (c.best) {
@@ -179,6 +189,7 @@ for (const c of cases) {
       }
     }
     await settle();
+    if (c.undo && c.fuzz && played.length !== c.fuzz) problems.push(`roteiro incompleto: ${played.length} de ${c.fuzz} jogadas`);
     if (c.ascentRequired) {
       const a = await page.evaluate(() => window.__ascents());
       if (!a.paths || !a.played) problems.push(`o caso dirigido não exercitou a cordada (${a.paths} trilhas, ${a.played} subidas ao vivo)`);
@@ -221,6 +232,7 @@ for (const c of cases) {
       // Desfazer e jogar de novo a última: o resultado é o mesmo (a peça da vez volta a ser a mesma).
       await page.evaluate(() => window.__undoMove());
       await settle();
+      if (await page.evaluate(() => window.__tiles().length) !== rep.settled - 1) problems.push('desfazer não retirou exatamente uma peça');
       if (!(await play(played[played.length - 1]))) problems.push('a última jogada não pôde ser refeita depois do desfazer');
       await settle();
       const redo = await page.evaluate(() => window.__sceneSig());
