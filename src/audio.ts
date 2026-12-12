@@ -138,8 +138,9 @@ export class Sfx {
   setOutput(enabled: boolean, music: boolean) {
     this.enabled = enabled;
     this.music = music;
-    // A música e o ambiente entram e saem em rampa; os efeitos, na hora (o clique que liga o som já se ouve inteiro).
-    this.applyVolumes(0.6, 0, 0.6);
+    // A música e o ambiente entram e saem em rampa; os efeitos, na rampa curta dos controles: o clique que liga o som já
+    // se ouve inteiro, e desligar com um sino tocando não estala.
+    this.applyVolumes(0.6, VOLUME_RAMP, 0.6);
   }
 
   /** Volumes de Aa (0 a 100 cada). Antes do primeiro gesto só guarda: o contexto nasce com eles. */
