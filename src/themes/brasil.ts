@@ -126,9 +126,10 @@ export const brasil: Theme = {
   },
   // A igreja de irmandade, de torres cilíndricas e frontão sinuoso, domina o arraial; em parte das vilas, a capela das primeiras lavras.
   landmark: 'matriz',
-  landmarks: [{ kind: 'ermida', weight: 0.35, colors: ['#fbf7ee', '#b5542f', '#2f6fa8'] }],
+  // Nos povoados, mais ermidas térreas. A silhueta da matriz passa a pontuar a vila em vez de se repetir no horizonte.
+  landmarks: [{ kind: 'ermida', weight: 0.64, colors: ['#fbf7ee', '#b5542f', '#2f6fa8'] }],
   landmarkScale: 1.5,
-  landmarkChance: 0.13,
+  landmarkChance: 0.10,
   // [cal, telha, cantaria]
   landmarkColors: ['#fbf7ee', '#b5542f', '#c9bfa6'],
   // Do rancho de tropeiros à Casa de Câmara e Cadeia.

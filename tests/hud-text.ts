@@ -8,6 +8,7 @@
 // E as setas que levam o fantasma de casa em casa (src/ui/keyCells.ts).
 import { DEFAULT_RULES } from '../src/core/board';
 import { THEMES } from '../src/themes/themes';
+import { vivaPreference } from '../src/ui/a11y';
 import { tipText } from '../src/ui/tipText';
 import { Guide, GUIDE_STEPS, guideWanted } from '../src/ui/guide';
 import { beaten, cleanMarks, headline, markText, marksOf, mergeMarks } from '../src/ui/marks';
@@ -25,7 +26,7 @@ import { RUSH, ToastQueue, toastMs } from '../src/ui/toasts';
 import { STEP_CONE_DEG, stepCell, type ScreenCell } from '../src/ui/keyCells';
 import { DIRS, hexToWorld, hkey, unkey } from '../src/core/hex';
 import { mulberry32 } from '../src/core/rng';
-import { edgeArrow, foldParts, lastPieceNote, nearestQuest, peekLines, questLeft, questMarker, questShort } from '../src/ui/questText';
+import { edgeArrow, foldParts, lastPieceNote, nearestQuest, peekLines, questLeft, questMarker, questShort, sceneryLabels } from '../src/ui/questText';
 import { VOLUME_FULL, VOLUME_STEP, parseVolumes, volumeGain, volumeText, volumeValue } from '../src/ui/volume';
 
 let fails = 0;
@@ -86,6 +87,9 @@ ok(same(peekLines({ ...peek, points: 0, matches: 0, perfect: false, extras: [], 
 ok(peekLines({ ...peek, synergies: 1 }).text.includes(' · 1 interação · ') && peekLines({ ...peek, synergies: 2 }).text.includes(' · 2 interações · '), 'interações, singular e plural');
 ok(same(peekLines({ points: 42, matches: 0, perfect: false, synergies: 0, extras: ['fecha', ''], scenery: ['1 sobe', '', '2 crescem'] }), { text: '+42 · fecha', sub: '1 sobe · 2 crescem' }), 'onde a regra não conta bordas (Terra) a linha de cima fica só com o total e os extras; trechos vazios somem');
 ok(!peekLines(peek).text.includes('sobem') && !peekLines(peek).sub.includes('+'), 'paisagem nunca sobe para a linha dos pontos, e ponto nunca desce');
+ok(same(sceneryLabels({ rise: 2, grow: 3, both: 1 }), ['1 sobe', '2 crescem', '1 sobe e cresce']), 'uma peça que sobe e cresce aparece uma vez com os dois efeitos');
+ok(same(sceneryLabels({ rise: 2, grow: 2, both: 2 }), ['2 sobem e crescem']), 'se todas fazem os dois, há uma só contagem no plural');
+ok(sceneryLabels({ rise: 0, grow: 0, both: 0 }).length === 0, 'sem prévia de paisagem, a etiqueta não tem segunda linha');
 
 // --- câmera que acompanha a ilha: a opção e a trégua
 ok(followWanted(null) && followWanted('1') && followWanted('x') && !followWanted('0'), 'ligada por padrão: só o valor 0 guardado desliga');
@@ -200,6 +204,18 @@ ok(MODE_TIPS.every((id) => TIP_META[id].prio === 3), 'cartão de modo não esper
 ok(guideWanted(null, false, true) && !guideWanted('1', false, true) && !guideWanted(null, true, true) && !guideWanted(null, false, false), 'a guia vale só para quem nunca a viu nem viu a dica do primeiro lance, fora dos modos de teste');
 {
   const g = new Guide(10);
+  const zen = new Guide(10, false, 'zen');
+  for (let i = 0; i < GUIDE_STEPS; i++) zen.placed();
+  ok(zen.card!.html.includes('Encerrar e ver o resumo') && !zen.card!.html.includes('esvazia'), 'o Zen ensina como encerrar uma partida infinita');
+  const terra = new Guide(12, false, 'terra');
+  ok(terra.card!.html.includes('continuidade') && !terra.card!.html.includes('12 pontos'), 'Terra não promete o valor máximo por encaixe');
+  const tour = new Guide(12, false, 'terra', true);
+  ok(tour.length === 8 && tour.mark === 'anel', 'a prática começa no anel');
+  for (let i = 0; i < 8; i++) {
+    ok(tour.active && !!tour.card, 'uma lição por jogada');
+    tour.placed();
+  }
+  ok(tour.finished && tour.mark === null && tour.card!.html.includes('sem salvar'), 'a prática termina explicando a volta');
   ok(g.active && g.step === 0 && g.mark === 'anel' && g.card!.html.includes('anel') && g.card!.html.includes('10 pontos'), 'primeira jogada: o anel mostra onde encaixar');
   g.rotated();
   ok(g.mark === 'anel', 'girar na primeira jogada não tira o anel');
@@ -501,6 +517,11 @@ ok(guideWanted(null, false, true) && !guideWanted('1', false, true) && !guideWan
   }
   ok(mono, 'volume: cada passo do controle sobe o ganho');
 }
+
+// A opção implícita do Clássico não pode se tornar uma escolha ao trocar apenas o tamanho do texto.
+ok(vivaPreference({ name: 'text', checked: true }) === null, 'Aa: mudar o tamanho do texto preserva o padrão da Paisagem viva');
+ok(vivaPreference({ name: 'viva', checked: false }) === '0', 'Aa: desligar a Paisagem viva explicitamente grava a escolha');
+ok(vivaPreference({ name: 'viva', checked: true }) === '1', 'Aa: ligar a Paisagem viva explicitamente grava a escolha');
 
 if (fails) {
   console.error(`${fails} falha(s) em hud-text`);

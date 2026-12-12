@@ -10,7 +10,7 @@ import type { DayPhase, EggAnimal, EggKit, EggWhere } from '../core/eggs';
 import { mulberry32, pick, randInt, randRange, type Rng, weighted } from '../core/rng';
 import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH, peakTop } from './relief';
 import { MAGRA, onMagra } from './magra';
-import { isFlat, makeTerrain, skirtDrop, skirtEnd, skirtWidth, type TerrainSpec } from './terrain';
+import { bankDrop, dryRelief, isFlat, makeTerrain, skirtDrop, skirtEnd, skirtWidth, type TerrainSpec } from './terrain';
 import type { SynKind } from '../core/synergy';
 import type { SiteKind } from '../core/sites';
 import type { SpecialKind } from '../core/specials';
@@ -336,7 +336,7 @@ export interface BuildOpts {
   /**
    * Clássico com as Encostas: borda (origem) sem peça assentada do outro lado. Onde o rio cai para uma casa vazia mais baixa, a peça
    * termina a água no lábio de pedra e não desce a lâmina (uma fita branca vertical até o mar); a lâmina e a espuma entram quando a
-   * vizinha chega, porque `lone` está na assinatura e a peça alta é refeita. Sem isto a queda sai como sempre.
+   * vizinha chega, porque `lone` está na assinatura e a peça alta é refeita. Na terra, o talude curto sai ao receber a vizinha.
    */
   lone?: readonly boolean[];
   /**
@@ -2013,9 +2013,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const d = Math.max(0, clearance);
     return d === Infinity ? Infinity : (grade * d * d) / (d + 0.045); // ∞/∞ daria NaN
   };
+  // Só o modelo com costa removível aceita um ressalto acima da curva que a malha antiga herdaria.
+  const coast = MAGRA.varied && opts.skirt && opts.hill?.corners && !hasWater ? dryRelief(edges, seed, !!opts.center) : undefined;
   // A cota da encosta num ponto, sem o miolo plano (`flatCore`), que entra depois.
   const rawHill = (x: number, z: number, side: number, boundary: boolean): number => {
-    const h = hillHeight(opts.hill!, x, z);
+    const h = hillHeight(opts.hill!, x, z) + (coast && !boundary && !flatCore ? coast.rise(x, z) : 0);
     // Relevo suave: a cota é local e pode ser negativa (a peça de platô fica acima do campo; ver `softHill`).
     const soft = !!opts.hill!.corners;
     if (h <= 0 && !soft) return 0;
@@ -2164,7 +2166,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const SKIRT_CHUTE = 1.15, SKIRT_CHUTE_W = 0.14;
     type P = { p: V3; c: THREE.Color; s: Splat };
     /** Uma coluna da saia: do ponto da borda para fora, na direção (dx, dz), com a altura `hb` (níveis do mundo) na borda. */
-    const column = (base: P, dx: number, dz: number, hb: number, keepWater = false): P[] => {
+    const column = (base: P, dx: number, dz: number, hb: number, keepWater = false, strength = 0): P[] => {
       const w = Math.max(skirtWidth(hb), 0.02);
       const grass = base.c;
       const out: P[] = [];
@@ -2182,20 +2184,29 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       };
       for (let m = 0; m <= M; m++) {
         // A cor passa do chão da borda para a terra só no flanco e no pé (pela altura que já desceu), nunca para um cinza liso.
-        const rho = w * FR[m], f = smooth(0.35, 1, dropAt(rho) / Math.max(1e-6, total));
+        const rho = w * FR[m];
+        let drop = dropAt(rho);
+        if (strength && coast) drop += strength * (total * bankDrop(FR[m], coast.shelf) - drop);
+        const f = smooth(0.35, 1, drop / Math.max(1e-6, total));
+        const tint = (MAGRA.soil + strength * 0.22) * f;
         const turn = blend * Math.max(0, (FR[m] - from) / (1 - from));
         const x = base.p[0] + dx * rho + (bx * (radius - 1) - dx * w) * turn;
         const z = base.p[2] + dz * rho + (bz * (radius - 1) - dz * w) * turn;
         out.push({
           // A saia fica um fio abaixo do chão que a vizinha vai ter ali (que segue a mesma curva): sem isso as duas superfícies coincidem e cintilam.
-          p: [x, base.p[1] - (dropAt(rho) + SKIRT_UNDER * smooth(0, 0.25, rho)) * LEVEL_STEP, z],
-          c: grass.clone().lerp(soil, MAGRA.soil * f),
-          s: base.s.map((v, j) => v + (SPLAT_WALL[j] - v) * f * (MAGRA.soil / 0.7)) as unknown as Splat,
+          p: [x, base.p[1] - (drop + SKIRT_UNDER * smooth(0, 0.25, rho)) * LEVEL_STEP, z],
+          c: grass.clone().lerp(soil, tint),
+          s: base.s.map((v, j) => v + (SPLAT_WALL[j] - v) * Math.min(1, tint / 0.7)) as unknown as Splat,
         });
       }
       return out;
     };
     const cols: P[][] = [];
+    // Os dois lados de um canto livre compartilham o mesmo corte. Perto de uma baía ou vizinha voltam à curva comum.
+    const free = (j: number) => !!opts.skirt?.[j] && opts.bay?.[j] === undefined;
+    const left = free((i + 5) % 6), right = free((i + 1) % 6);
+    const strengthAt = (t: number) => coast && mouth === undefined
+      ? 0.88 * smooth(0, 0.45, Math.min(left ? 1 : t, right ? 1 : 1 - t)) : 0;
     // Leque do canto i: do raio do canto (limite com a outra casa) até a normal da borda.
     const wedge = (c: number, base: P, hb: number, rev: boolean) => {
       // No canto cercado as duas saias dividem a mesma coluna radial. Na boca, conservam o leque da costa.
@@ -2205,7 +2216,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const steps = [0, 0.5];
       const list = steps.map((f) => {
         const dx = ux + (nrm[0] - ux) * f, dz = uz + (nrm[2] - uz) * f, dl = Math.hypot(dx, dz);
-        return column(base, dx / dl, dz / dl, hb);
+        return column(base, dx / dl, dz / dl, hb, false, strengthAt(rev ? 1 : 0));
       });
       return rev ? list.reverse() : list;
     };
@@ -2216,7 +2227,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (let k = 0; k <= N; k++) {
       const v = V(N - k, k);
       const keepWater = mouth !== undefined && edges[i] === T.Water && (d0(k) > 0 || d0(Math.max(0, k - 1)) > 0 || d0(Math.min(N, k + 1)) > 0);
-      cols.push(column(v, nrm[0], nrm[2], hbOf(v), keepWater));
+      cols.push(column(v, nrm[0], nrm[2], hbOf(v), keepWater, strengthAt(k / N)));
     }
     cols.push(...wedge((i + 1) % 6, bN, hbOf(bN), true));
     // Boca de água: sem película. A água acaba no lábio raso (`OPEN_LIP`) e a encosta cai logo (`SKIRT_CHUTE`); uma película d'água sobre a
@@ -2311,7 +2322,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const rockTop = rockBase.clone().multiplyScalar(jit(0.2));
     const rockBot = rockTop.clone().multiplyScalar(0.7);
     const rockY: number[] = [];
-    for (let k = 0; k <= N; k++) rockY.push(-0.16 - rs() * 0.05);
+    // A faixa de rocha acompanha a espessura da base, sem projetar lascas abaixo da peça rasa.
+    const rockScale = Math.min(1, TILE_T / 0.28);
+    for (let k = 0; k <= N; k++) rockY.push((-0.16 - rs() * 0.05) * rockScale);
     // Relevo (R2): a parede desce até o fundo comum (`floor`, o mesmo de uma peça no nível 0), qualquer que seja a
     // vizinha, então não há fresta em nenhuma ordem de colocação. Onde a vizinha é mais baixa é um penhasco (`cliff`):
     // o solo raso por cima e a rocha em camadas (cor do tema) até o chão.
@@ -2325,7 +2338,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     if (skirted) skirtFor(i, V);
     // Encostas: a borda baixa e reta (divisa sem par) tem a parede inteira num trecho só, em vez de um por divisão da malha.
     let wallStep = 1;
-    if (hill && !lv && !hasWater && !skirted) {
+    const shore = opts.lone?.[i] && !!opts.hill?.corners && !skirted && edges[i] !== T.Water;
+    if (hill && !lv && !hasWater && !skirted && !shore) {
       const yRef = V(N, 0).p[1];
       let same = true;
       for (let k = 1; k <= N && same; k++) same = Math.abs(V(N - k, k).p[1] - yRef) < 1e-4;
@@ -2336,6 +2350,25 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const v0 = V(N - k, k), v1 = V(N - k - wallStep, k + wallStep);
       const [x0, y0, z0] = v0.p, [x1, y1, z1] = v1.p;
       const l0 = shade(v0.c, 0.72), l1 = shade(v1.c, 0.72);
+      if (shore) {
+        // A faixa afina até zero nos cantos. Cada lado fica no seu setor da casa vazia, mesmo no encontro de três peças.
+        // A crista conserva os vértices do terreno. O pé acompanha a pedra do tema e clareia ao encontrar a margem.
+        const flank = (x: number, y: number, z: number, j: number): V3[] => {
+          const s = j / N;
+          const spread = Math.sin(Math.PI * s);
+          const w = (0.20 + 0.022 * Math.sin(9 * s + i + seed % 13)) * spread;
+          const row = (d: number, h: number): V3 => [x + mx * w * d, y + (Math.min(floor, y) - y) * h, z + mz * w * d];
+          return [row(0, 0), row(0.43, 0.18), row(0.82, 0.54), row(1, 1)];
+        };
+        const a = flank(x0, y0, z0, k), b = flank(x1, y1, z1, k + 1);
+        const stone = rockC.clone().lerp(side, 0.35).multiplyScalar(0.96 + 0.06 * Math.sin(i + seed % 17 + k * 0.7));
+        const beach = stone.clone().lerp(bank, 0.68);
+        const c = v0.c.clone().lerp(stone, 0.30), d = v1.c.clone().lerp(stone, 0.30);
+        g.quad(a[0], b[0], b[1], a[1], v0.c, v1.c, d, c, nrm);
+        g.quad(a[1], b[1], b[2], a[2], c, d, stone, stone, nrm);
+        g.quad(a[2], b[2], b[3], a[3], stone, stone, beach, beach, nrm);
+        continue;
+      }
       if (lv) {
         // Camadas de cima para baixo, cada borda presa à anterior (a rampa baixa o topo da parede: nada sobe acima dele).
         const cut = (y: number, r: number) => {

@@ -885,6 +885,36 @@ body.capture .over-chip {
   display: none;
 }
 
+.tip.guide .bloom-link {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 5px 0;
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tip.guide .bloom-link[hidden] {
+  display: none;
+}
+
+@media (min-width: 1080px) and (pointer: fine) {
+  .tip.guide.bloom {
+    left: var(--gutter);
+    bottom: 150px;
+    width: min(340px, 28vw);
+    transform: none;
+    animation-name: tip-pop;
+  }
+  .tip.guide.bloom p {
+    grid-column: 1 / -1;
+  }
+  .tip.guide.bloom button {
+    justify-self: start;
+  }
+}
+
 /* O anel da primeira jogada guiada, na casa sugerida (elipse do tamanho da casa na tela). O desenho e o
    pulso ficam no ::after: animar a escala do próprio marcador o tiraria do lugar (ele é posto por transform). */
 .marker.ring {

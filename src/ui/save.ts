@@ -17,8 +17,14 @@ import { DEFAULT_VOYAGE, chartId, freightId, type Voyage } from './voyage';
  */
 export const SAVE_VERSION = 16;
 
+/** Identifica uma partida mesmo quando ela tem a mesma semente de outra. */
+export const newSessionId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+export const isSessionId = (id: unknown): id is string => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id);
+
 export interface Save {
   v: typeof SAVE_VERSION;
+  /** Presente nos saves novos. Os anteriores ainda podem ser retomados pelo mesmo replay. */
+  sessionId?: string;
   seed: number;
   rulesId: string;
   mode: ModeId;
@@ -54,7 +60,8 @@ export function validSave(raw: unknown, anyTheme = false): Save | null {
   const s = raw as (Omit<Partial<Save>, 'v'> & { v?: number }) | null;
   if (!s || typeof s !== 'object') return null;
   const voyage = s.mode === 'entrepostos';
-  if (s.v !== SAVE_VERSION || (voyage ? !chartId(s.voyage?.layout) || !freightId(s.voyage?.freight) : s.voyage !== undefined)) return null;
+  if (s.v !== SAVE_VERSION || (s.sessionId !== undefined && !isSessionId(s.sessionId))
+    || (voyage ? !chartId(s.voyage?.layout) || !freightId(s.voyage?.freight) : s.voyage !== undefined)) return null;
   if (!Number.isInteger(s.seed) || s.seed! <= 0 || typeof s.rulesId !== 'string' || !(anyTheme ? /^[a-z][a-z0-9_-]{0,31}$/.test(s.rulesId) : THEMES.some((t) => t.id === s.rulesId))
     || !MODES.some((m) => m.id === s.mode) || !Number.isInteger(s.undone) || s.undone! < 0 || !Array.isArray(s.moves)
     || !s.moves.every(okMove) || !Number.isFinite(s.score) || !Array.isArray(s.specials) || !s.specials.every((k) => SPECIAL_KINDS.includes(k))) return null;

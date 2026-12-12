@@ -43,7 +43,8 @@ export const egito: Theme = {
   hemiIntensity: 1.3,
   // Areia do prado um pouco mais escura (L* 77 -> 71) e vila em pó de calcário claro e frio (67 -> 79): a vila
   // vira a mancha clara da ilha sem apagar as paredes caiadas, que são a assinatura do tema (item 2.1).
-  ground: ['#c4aa74', '#7d8f52', '#b08a48', '#ccc4b2', '#d2c48c', '#deb066'],
+  // O lodo entre os sulcos separa o trigo dourado da várzea, inclusive sob a luz quente.
+  ground: ['#c4aa74', '#7d8f52', '#856333', '#ccc4b2', '#d2c48c', '#deb066'],
   groundBefore: ['#d4bc86', '#7d8f52', '#b08a48', '#b8a274', '#d2c48c', '#deb066'],
   side: '#a67c4a',
   sideDark: '#5e4128',

@@ -6,7 +6,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 // O teste roda empacotado em .cache/ ou direto de tests/: nos dois casos a raiz é a pasta de cima.
 const ROOT = new URL('../', import.meta.url);
-const read = (path: string) => readFileSync(new URL(path, ROOT), 'utf8');
+// O checkout no Windows pode materializar CRLF. O cabeçalho Markdown é o mesmo nos dois casos.
+const read = (path: string) => readFileSync(new URL(path, ROOT), 'utf8').replace(/\r\n/g, '\n');
 const has = (path: string) => existsSync(new URL(path, ROOT));
 
 let fails = 0;

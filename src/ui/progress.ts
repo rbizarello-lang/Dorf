@@ -1,6 +1,7 @@
 import type { Board } from '../core/board';
 import type { SiteKind } from '../core/sites';
 import { SPECIAL_KINDS, type SpecialKind } from '../core/specials';
+import { isSessionId } from './save';
 
 // Progresso entre partidas, guardado no navegador: totais que liberam as peças especiais e o
 // registro de cada tema (o almanaque lê daqui). Uma partida entra nos totais uma vez só, ao
@@ -56,13 +57,22 @@ interface ThemeRecord {
   wonder: boolean;
 }
 
-interface ProgressData {
+interface Counts {
   totals: Totals;
   siteKinds: Record<SiteKind, number>;
   specialsPlaced: Record<SpecialKind, number>;
+}
+
+interface Contribution extends Counts {
+  themeId: string;
+}
+
+interface ProgressData extends Counts {
   themes: Record<string, ThemeRecord>;
   unlocked: SpecialKind[];
   monuments: MonumentKind[];
+  /** Última contribuição de cada sessão, para trocar pelos números de um novo encerramento. */
+  sessions: Record<string, Contribution>;
 }
 
 interface Store {
@@ -73,24 +83,24 @@ interface Store {
 const zero = <K extends string>(keys: readonly K[]) => Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
 const nat = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 ? (v as number) : 0);
 
-function empty(): ProgressData {
-  return {
-    totals: { games: 0, tiles: 0, quests: 0, synergies: 0, sites: 0, perfects: 0, wonders: 0 },
+const TOTAL_KEYS = ['games', 'tiles', 'quests', 'synergies', 'sites', 'perfects', 'wonders'] as const;
+
+function readCounts(raw: Partial<Counts>): Counts {
+  const d: Counts = {
+    totals: zero(TOTAL_KEYS),
     siteKinds: zero(SITE_KINDS),
     specialsPlaced: zero(SPECIAL_KINDS),
-    themes: {},
-    unlocked: [],
-    monuments: [],
   };
+  for (const k of TOTAL_KEYS) d.totals[k] = nat(raw.totals?.[k]);
+  for (const k of SITE_KINDS) d.siteKinds[k] = nat(raw.siteKinds?.[k]);
+  for (const k of SPECIAL_KINDS) d.specialsPlaced[k] = nat(raw.specialsPlaced?.[k]);
+  return d;
 }
 
 /** Lê o que veio do armazenamento campo a campo, contra listas fixas; o que não confere vira zero. */
 function sanitize(raw: unknown, themeIds: readonly string[]): ProgressData {
-  const d = empty();
-  const r = (raw ?? {}) as { totals?: Record<string, unknown>; siteKinds?: Record<string, unknown>; specialsPlaced?: Record<string, unknown>; themes?: Record<string, unknown>; unlocked?: unknown; monuments?: unknown };
-  for (const k of Object.keys(d.totals) as (keyof Totals)[]) d.totals[k] = nat(r.totals?.[k]);
-  for (const k of SITE_KINDS) d.siteKinds[k] = nat(r.siteKinds?.[k]);
-  for (const k of SPECIAL_KINDS) d.specialsPlaced[k] = nat(r.specialsPlaced?.[k]);
+  const r = (raw ?? {}) as Partial<ProgressData>;
+  const d: ProgressData = { ...readCounts(r), themes: {}, unlocked: [], monuments: [], sessions: {} };
   const rec = (t: Partial<ThemeRecord>): ThemeRecord => ({ games: nat(t.games), era: Math.min(3, nat(t.era)), wonder: t.wonder === true });
   for (const id of themeIds) {
     const t = r.themes?.[id] as Partial<ThemeRecord> | undefined;
@@ -111,6 +121,23 @@ function sanitize(raw: unknown, themeIds: readonly string[]): ProgressData {
   if (Array.isArray(un)) d.unlocked = SPECIAL_KINDS.filter((k) => un.includes(k));
   const mon = r.monuments;
   if (Array.isArray(mon)) d.monuments = MONUMENT_KINDS.filter((k) => mon.includes(k));
+  if (r.sessions && typeof r.sessions === 'object' && !Array.isArray(r.sessions)) {
+    const remaining = readCounts(d);
+    const themeGames = Object.fromEntries(Object.entries(d.themes).map(([id, t]) => [id, t.games]));
+    for (const [id, s] of Object.entries(r.sessions)) {
+      if (!isSessionId(id) || !s || typeof s !== 'object' || typeof s.themeId !== 'string'
+        || !Object.hasOwn(themeGames, s.themeId) || themeGames[s.themeId] < 1) continue;
+      const c = readCounts(s);
+      if (c.totals.games !== 1 || TOTAL_KEYS.some((k) => c.totals[k] > remaining.totals[k])
+        || SITE_KINDS.some((k) => c.siteKinds[k] > remaining.siteKinds[k])
+        || SPECIAL_KINDS.some((k) => c.specialsPlaced[k] > remaining.specialsPlaced[k])) continue;
+      themeGames[s.themeId]--;
+      for (const k of TOTAL_KEYS) remaining.totals[k] -= c.totals[k];
+      for (const k of SITE_KINDS) remaining.siteKinds[k] -= c.siteKinds[k];
+      for (const k of SPECIAL_KINDS) remaining.specialsPlaced[k] -= c.specialsPlaced[k];
+      d.sessions[id] = { ...c, themeId: s.themeId };
+    }
+  }
   return d;
 }
 
@@ -126,7 +153,7 @@ export function cleanProgress(text: string, themeIds: readonly string[]): string
 }
 
 /** Contagens de uma partida, tiradas do tabuleiro (a peça inicial não conta). */
-function countBoard(b: Board, wonderDone: boolean) {
+function countBoard(b: Board, wonderDone: boolean): Counts {
   const siteKinds = zero(SITE_KINDS);
   for (const s of b.sites) if (s.found) siteKinds[s.kind]++;
   const specialsPlaced = zero(SPECIAL_KINDS);
@@ -202,11 +229,12 @@ export class Progress {
    * Libera os monumentos que a partida em andamento já conquistou. Devolve os recém-liberados.
    * A maravilha pronta nesta partida conta, mesmo antes de a partida entrar nos totais.
    */
-  unlockMonuments(b: Board, wonderDone: boolean): MonumentKind[] {
+  unlockMonuments(b: Board, wonderDone: boolean, sessionId?: string): MonumentKind[] {
     this.refresh();
+    const prev = sessionId ? this.data.sessions[sessionId] : undefined;
     const due = monumentsDue(
       { lumber: b.synergyCount.lumber, relics: b.sites.filter((s) => s.found && s.kind === 'relic').length, wonder: wonderDone },
-      { relics: this.data.siteKinds.relic, wonders: this.data.totals.wonders },
+      { relics: this.data.siteKinds.relic - (prev?.siteKinds.relic ?? 0), wonders: this.data.totals.wonders - (prev?.totals.wonders ?? 0) },
     );
     const fresh = due.filter((k) => !this.data.monuments.includes(k));
     if (fresh.length) {
@@ -220,13 +248,14 @@ export class Progress {
    * Libera as peças cujo total (o guardado mais a partida em andamento) chegou à meta.
    * Devolve as recém-liberadas, para avisar na hora.
    */
-  unlockLive(b: Board): SpecialKind[] {
+  unlockLive(b: Board, sessionId?: string): SpecialKind[] {
     this.refresh();
     const cur = countBoard(b, false).totals;
+    const prev = sessionId ? this.data.sessions[sessionId]?.totals : undefined;
     const fresh: SpecialKind[] = [];
     for (const k of SPECIAL_KINDS) {
       const u = UNLOCKS[k];
-      if (!this.data.unlocked.includes(k) && this.data.totals[u.what] + cur[u.what] >= u.need) {
+      if (!this.data.unlocked.includes(k) && this.data.totals[u.what] + cur[u.what] - (prev?.[u.what] ?? 0) >= u.need) {
         this.data.unlocked.push(k);
         fresh.push(k);
       }
@@ -235,29 +264,39 @@ export class Progress {
     return fresh;
   }
 
-  /** Soma a partida aos totais e ao registro do tema (uma vez por partida). */
-  commit(b: Board, themeId: string, wonderDone: boolean): SpecialKind[] {
-    const fresh = this.unlockLive(b);
-    // A jogada já avisou; aqui só garante, antes de somar os totais (senão a relíquia contaria duas vezes).
-    this.unlockMonuments(b, wonderDone);
+  hasContribution(sessionId: string): boolean {
+    this.refresh();
+    return Object.hasOwn(this.data.sessions, sessionId);
+  }
+
+  /** Atualiza os totais e o registro do tema com o tabuleiro do último encerramento da sessão. */
+  commit(b: Board, themeId: string, wonderDone: boolean, sessionId?: string): SpecialKind[] {
+    const fresh = this.unlockLive(b, sessionId);
+    this.unlockMonuments(b, wonderDone, sessionId);
+    const prev = sessionId ? this.data.sessions[sessionId] : undefined;
     const c = countBoard(b, wonderDone);
-    for (const k of Object.keys(c.totals) as (keyof Totals)[]) this.data.totals[k] += c.totals[k];
-    for (const k of SITE_KINDS) this.data.siteKinds[k] += c.siteKinds[k];
-    for (const k of SPECIAL_KINDS) this.data.specialsPlaced[k] += c.specialsPlaced[k];
+    for (const k of TOTAL_KEYS) this.data.totals[k] += c.totals[k] - (prev?.totals[k] ?? 0);
+    for (const k of SITE_KINDS) this.data.siteKinds[k] += c.siteKinds[k] - (prev?.siteKinds[k] ?? 0);
+    for (const k of SPECIAL_KINDS) this.data.specialsPlaced[k] += c.specialsPlaced[k] - (prev?.specialsPlaced[k] ?? 0);
     const t = (this.data.themes[themeId] ??= { games: 0, era: 0, wonder: false });
-    t.games++;
+    if (prev?.themeId !== themeId) {
+      t.games++;
+      if (prev) this.data.themes[prev.themeId].games--;
+    }
     t.era = Math.max(t.era, b.era);
     t.wonder ||= wonderDone;
+    if (sessionId) this.data.sessions[sessionId] = { ...c, themeId };
     this.save();
     return fresh;
   }
 
   /** As peças ainda presas e quanto falta para cada uma (com a partida em andamento, se houver). */
-  pending(b: Board | null): { kind: SpecialKind; have: number; need: number; label: string }[] {
+  pending(b: Board | null, sessionId?: string): { kind: SpecialKind; have: number; need: number; label: string }[] {
     const cur = b ? countBoard(b, false).totals : null;
+    const prev = b && sessionId ? this.data.sessions[sessionId]?.totals : undefined;
     return SPECIAL_KINDS.filter((k) => !this.data.unlocked.includes(k)).map((k) => {
       const u = UNLOCKS[k];
-      return { kind: k, have: Math.min(u.need, this.data.totals[u.what] + (cur?.[u.what] ?? 0)), need: u.need, label: u.label };
+      return { kind: k, have: Math.min(u.need, this.data.totals[u.what] + (cur?.[u.what] ?? 0) - (prev?.[u.what] ?? 0)), need: u.need, label: u.label };
     });
   }
 }

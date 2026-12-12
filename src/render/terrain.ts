@@ -14,6 +14,8 @@
 // Sem three.js: a altura é em NÍVEIS (1 nível = LEVEL_STEP), relativa ao `own` da peça. Só o render usa isto.
 import { corner, edgeMid, INR } from '../core/hex';
 import { MAGRA, onMagra } from './magra';
+import { T } from '../core/tiles';
+import { mulberry32 } from '../core/rng';
 
 export interface TerrainSpec {
   /** Altura-alvo de cada borda/setor (origem) e do meio da peça, em níveis relativos ao `own`. */
@@ -74,6 +76,32 @@ export function skirtDrop(hb: number, rho: number): number {
   if (rho >= w) return total;
   const t = rho / w;
   return total * ((1 - SKIRT_S) * (1 - (1 - t) ** SKIRT_TALUS) + SKIRT_S * t * t * (3 - 2 * t));
+}
+
+/** Um perfil por peça seca, na orientação de origem. A crista acompanha a mata e deixa o miolo livre. */
+export function dryRelief(edges: readonly T[], seed: number, center: boolean) {
+  if (edges.includes(T.Water) || edges.includes(T.Rail)) return;
+  const rng = mulberry32(seed ^ 0x47b39);
+  const draw = rng();
+  const forest = edges.indexOf(T.Forest);
+  const village = center || edges.includes(T.Village);
+  if (!center && draw < (village ? 0.18 : 0.36)) return;
+  const shelf = !village && (edges.includes(T.Field) || draw > 0.75);
+  const [dx, dz] = edgeMid(forest >= 0 ? forest : Math.floor(rng() * 6));
+  const amplitude = forest >= 0 ? 0.115 : 0.056;
+  return {
+    shelf,
+    // Ombro excêntrico de raio limitado. Zera antes de toda divisa, inclusive nos seis cantos.
+    rise(x: number, z: number) {
+      const radius = Math.max(0, 1 - ((x - dx * 0.54) ** 2 + (z - dz * 0.54) ** 2) / 0.15);
+      return amplitude * radius * radius;
+    },
+  };
+}
+
+/** Fração da queda na costa. Preserva o topo, o pé e a direção da descida mesmo entre os dois patamares. */
+export function bankDrop(t: number, shelf: boolean) {
+  return shelf ? 0.46 * smooth(0.08, 0.36, t) + 0.54 * smooth(0.65, 0.96, t) : smooth(0.25, 0.78, t);
 }
 
 const SIGMA = 0.72;

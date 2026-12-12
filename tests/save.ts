@@ -9,11 +9,15 @@
 //  3. Replay que não fecha: jogada recusada, placar diferente, giro que volta a 0.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Game } from '../src/core/game';
+import { BLOOM } from '../src/ui/guide';
+import { livingStages } from '../src/core/living';
+import { T } from '../src/core/tiles';
 import { MODES, modeById, type ModeId } from '../src/core/modes';
 import { replayGame, type MoveRec } from '../src/core/replay';
 import { SPECIAL_KINDS, type SpecialKind } from '../src/core/specials';
 import { themeById } from '../src/themes/themes';
-import { SAVE_VERSION, gameRules, parseSave, restoreGame, validSave, type Save } from '../src/ui/save';
+import { cleanProgress, Progress } from '../src/ui/progress';
+import { SAVE_VERSION, gameRules, newSessionId, parseSave, restoreGame, validSave, type Save } from '../src/ui/save';
 import { DEFAULT_VOYAGE, type Voyage } from '../src/ui/voyage';
 
 const FILE = 'tests/saves.json';
@@ -25,6 +29,15 @@ const ok = (c: boolean, msg: string) => {
     console.error('FALHOU:', msg);
   }
 };
+
+// A prática só usa peças reais da semente. O primeiro encaixe sugerido precisa desenvolver as duas lavouras já postas.
+{
+  const game = new Game(BLOOM.seed, gameRules(themeById('holanda'), BLOOM.seed, modeById('terra'), DEFAULT_VOYAGE), []);
+  ok(replayGame(game, BLOOM.start) === BLOOM.start.length, 'abertura da Floração');
+  const stages = () => [...livingStages(game.board).values()].map((s) => s[T.Field]).join();
+  ok(stages() === '0,1,1', 'duas lavouras no primeiro estágio');
+  ok(!!game.place(BLOOM.q, BLOOM.r) && stages() === '0,2,2,2', 'a peça do anel desenvolve as duas lavouras');
+}
 
 /** O estado depois de cada jogada, para dizer ONDE o replay mudou. */
 interface Step {
@@ -160,6 +173,7 @@ const bad: [string, unknown][] = [
   ['versão anterior', { ...base, v: SAVE_VERSION - 1 }],
   ['versão futura', { ...base, v: SAVE_VERSION + 1 }],
   ['sem versão', { ...base, v: undefined }],
+  ['identificador de sessão fora do formato', { ...base, sessionId: 'holanda-7' }],
   ['semente zero', { ...base, seed: 0 }],
   ['semente negativa', { ...base, seed: -3 }],
   ['semente quebrada', { ...base, seed: 1.5 }],
@@ -229,6 +243,48 @@ ok(parsed(base).save?.moves.length === base.moves.length, 'parseSave devolve as 
   const k = Math.min(20, base.moves.length - 1);
   const g = restoreGame({ ...base, moves: base.moves.slice(0, k), score: e.steps[k - 1].score });
   ok(g !== null && JSON.stringify(stepOf(g)) === JSON.stringify(e.steps[k - 1]), `o prefixo de ${k} jogadas (o desfazer) dá o estado da jogada ${k}`);
+}
+
+// ------------------------------------------------------------------ 4. a mesma sessão no progresso depois do desfazer e do recarregamento
+
+{
+  const { save, steps } = record({ name: 'zen-holanda', mode: 'zen', theme: 'holanda', seed: 7, max: 6 });
+  const sessionId = newSessionId();
+  const prefix = (turns: number, undone: number): Save => ({
+    ...save, sessionId, moves: save.moves.slice(0, turns), score: steps[turns - 1].score, undone,
+  });
+  const mem = new Map<string, string>();
+  const store = {
+    get: (k: string) => mem.get(k) ?? null,
+    set: (k: string, v: string | null) => { if (v === null) mem.delete(k); else mem.set(k, v); },
+  };
+  let progress = new Progress(store, ['holanda']);
+  const finish = (s: Save) => {
+    const game = restoreGame(s);
+    if (!game) throw new Error('O replay da sessão Zen não fechou');
+    progress.commit(game.board, s.rulesId, false, s.sessionId);
+  };
+
+  finish(prefix(3, 0));
+  ok(progress.data.totals.games === 1 && progress.data.totals.tiles === 3, 'Zen: primeiro encerramento com 3 peças');
+  // Desfez 1 e colocou 3. O encerramento substitui as 3 peças pelas 5 do tabuleiro.
+  finish(prefix(5, 1));
+  ok(progress.data.totals.games === 1 && progress.data.totals.tiles === 5, 'Zen: segundo encerramento com 5 peças da mesma sessão');
+  // Desfez outra, colocou 2 e recarregou. Save e progresso passam também pela limpeza do backup.
+  const reloaded = parseSave(JSON.stringify(prefix(6, 2))).save;
+  if (!reloaded) throw new Error('O save da sessão Zen não abriu');
+  ok(reloaded.sessionId === sessionId, 'Zen: a sessão permanece no save após o reload');
+  store.set('progress', cleanProgress(store.get('progress')!, ['holanda']));
+  progress = new Progress(store, ['holanda']);
+  finish(reloaded);
+  finish(reloaded);
+  ok(progress.data.totals.games === 1 && progress.data.totals.tiles === 6 && progress.data.themes.holanda.games === 1,
+    'Zen: 6 peças em uma partida mesmo registrando o fim de novo');
+
+  const other = { ...prefix(3, 0), sessionId: newSessionId() };
+  finish(other);
+  ok(other.sessionId !== sessionId && progress.data.totals.games === 2 && progress.data.totals.tiles === 9,
+    'Zen: uma partida intencional da mesma semente conta separada');
 }
 console.log(fails ? `${fails} falha(s)` : `saves: ${file.examples.length} exemplos (${file.examples.reduce((n, e) => n + e.save.moves.length, 0)} jogadas) refeitos jogada a jogada, ${bad.length} saves estragados recusados, ${cases.length} leituras e o replay que não fecha`);
 process.exit(fails ? 1 : 0);

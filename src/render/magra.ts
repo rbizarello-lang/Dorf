@@ -1,9 +1,10 @@
-// Estudo R7a, "Peça magra" (modo Relevo): chaves de liga e desliga para a impressão de que a peça é "gorda".
-// Nada aqui muda o jogo sem o parâmetro `?magra=` (ou `#magra=` no hash, o único que a prévia publicada recebe): o objeto `MAGRA`
-// nasce com os valores da base e as predefinições só o sobrescrevem. O id é validado contra a lista fixa `MAGRA_IDS` (invariante 12).
+// Perfil da peça em Relevo e Terra contínua. No computador, a peça rasa é o padrão desses dois modos.
+// O estudo R7a continua acessível por `?magra=` ou `#magra=`, com id validado pela lista fixa `MAGRA_IDS`.
 // Só aparência: nada disto toca regra, pontuação, replay nem save.
 
 interface Magra {
+  /** Alterna costas baixas, barrancos e patamares em terra seca. */
+  varied: boolean;
   /** Altura de um nível (a base é 0,3, o `LEVEL_STEP` de tileBuilder) e espessura do fundo comum (`TILE_T`, 0,28). */
   levelStep: number;
   tileT: number;
@@ -31,12 +32,15 @@ interface Magra {
 }
 
 const BASE: Magra = {
+  varied: false,
   levelStep: 0.3, tileT: 0.28, centerW: 1.5, morro: 0.3, swell: 1,
   skirtMax: 1.0, skirtSlope: 0.7, skirtTalus: 1.4, beiral: 1, sand: 1, soil: 0.7, noShadow: false, ghost: false, pile: 1,
 };
 
 /** Predefinições: as letras são as variantes do estudo, `x-*` mexem numa causa só (diagnóstico). */
 const PRESETS: Record<string, Partial<Magra>> = {
+  // Afina o corte abaixo da grama e amacia a cúpula. O contorno fluido e os níveis lógicos são os mesmos.
+  rasa: { varied: true, tileT: 0.16, levelStep: 0.25, centerW: 0.85, morro: 0.12, swell: 0.85, beiral: 0.35, soil: 0.5, ghost: true, pile: 0.35 },
   // Variantes
   a: { levelStep: 0.2, centerW: 0.3, morro: 0, skirtMax: 0.7, skirtSlope: 0.9, skirtTalus: 1.2 }, // fatia fina: níveis baixos, cúpula quase zero, saia mais curta
   b: { skirtMax: 0.8, skirtSlope: 0.9, skirtTalus: 1.2, beiral: 0.4, sand: 0.5, soil: 0.35 }, // costa rente: a saia desce à areia, quase sem beiral, a faixa clara só cor
@@ -74,6 +78,7 @@ function pick(): string {
     if (v && (MAGRA_IDS as readonly string[]).includes(v)) id = v;
     // A prévia publicada (`VITE_PREVIEW=relevo`) abre com a variante recomendada; `#magra=base` volta ao desenho anterior.
     else if (v === null && import.meta.env?.VITE_PREVIEW === 'relevo') id = PREVIEW_ID;
+    else if (v === null && globalThis.matchMedia?.('(pointer: fine)').matches) id = 'rasa';
   } catch {
     /* sem location (testes em Node) */
   }
@@ -93,7 +98,7 @@ export function onMagra(fn: (m: Magra) => void) {
   fn(MAGRA);
 }
 /** Aplica a variante (modo Relevo) ou volta à base (Clássico). Chamar antes de montar qualquer peça. */
-export function setMagra(relevo: boolean) {
-  Object.assign(MAGRA, BASE, relevo ? PRESETS[MAGRA_ID] ?? {} : {});
+export function setMagra(relevo: boolean, id = MAGRA_ID) {
+  Object.assign(MAGRA, BASE, relevo && Object.hasOwn(PRESETS, id) ? PRESETS[id] : {});
   for (const fn of subs) fn(MAGRA);
 }

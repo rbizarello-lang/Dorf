@@ -23,6 +23,9 @@ import type { TileBuild } from './tileBuilder';
 export const GROUND_SIZE = 1024;
 export const GROUND_EXTENT = 51.2;
 const TEXEL = (GROUND_EXTENT * 2) / GROUND_SIZE;
+const GROUND_PIXELS = GROUND_SIZE * GROUND_SIZE;
+const PAINT_HEIGHT = GROUND_PIXELS;
+const PAINT_LAND = GROUND_PIXELS * 2;
 /** Altura do chão que o byte 255 da textura de alturas representa (o platô mais alto, nível 2, tem 0,6). */
 export const HEIGHT_RANGE = 1;
 /** Raio da poça de luz de um lampião (desvio da gaussiana, em unidades do mundo). */
@@ -53,6 +56,10 @@ export class GroundMap {
   readonly relief = new Uint16Array(GROUND_SIZE * GROUND_SIZE).fill(RELIEF_VOID);
   readonly reliefTexture: THREE.DataTexture;
   private dirty = false;
+  // O carimbo guarda os texels escritos pela peça, sem o fundo nem a luz que já havia no mapa.
+  private painted: number[] = [];
+  private paintFlags: Uint8Array | null = null;
+  readonly lanternSigma = LANTERN_SIGMA;
   /** Pré-visualizações empilhadas (fantasma e peças caindo): o que havia sob cada uma, para `unpreview` devolver. */
   private previews: Preview[] = [];
 
@@ -191,11 +198,46 @@ export class GroundMap {
   }
 
   /** Pinta o chão e a água de uma peça já posta no mundo pela matriz `m`. */
-  add(b: TileBuild, m: THREE.Matrix4, water: THREE.Color) {
-    this.raster(b.pos, m, (i, out) => out.setRGB(b.col[i * 3], b.col[i * 3 + 1], b.col[i * 3 + 2]), b.splat, b.groundEnd, b.terraceStart);
+  add(b: TileBuild, m: THREE.Matrix4, water: THREE.Color, capture = false): Uint32Array | undefined {
+    const flags = capture ? (this.paintFlags ??= new Uint8Array(GROUND_PIXELS)) : null;
+    this.raster(b.pos, m, (i, out) => out.setRGB(b.col[i * 3], b.col[i * 3 + 1], b.col[i * 3 + 2]), b.splat, b.groundEnd, b.terraceStart, flags);
     // A água vista de cima: a cor do tema, mais escura que o leito (ela absorve).
     const w = water.clone().multiplyScalar(0.55);
-    this.raster(b.water, m, (_, out) => out.copy(w));
+    this.raster(b.water, m, (_, out) => out.copy(w), undefined, 0, 0, flags);
+    this.dirty = true;
+    if (!flags) return;
+    const stamp = new Uint32Array(this.painted.length * 4);
+    let k = 0;
+    for (const p of this.painted) {
+      const i = p * 4;
+      stamp[k++] = p + (flags[p] & 2 ? PAINT_HEIGHT : 0) + (flags[p] & 4 ? PAINT_LAND : 0);
+      stamp[k++] = this.data[i] | (this.data[i + 1] << 8) | (this.data[i + 2] << 16) | (this.height[p] << 24);
+      stamp[k++] = this.land[i] | (this.land[i + 1] << 8) | (this.land[i + 2] << 16) | (this.land[i + 3] << 24);
+      stamp[k++] = this.relief[p];
+      flags[p] = 0;
+    }
+    this.painted.length = 0;
+    return stamp;
+  }
+
+  /** Recompõe o chão na ordem do replay sem rasterizar de novo as peças que conservaram a forma. */
+  stamp(paint: Uint32Array) {
+    for (let k = 0; k < paint.length; k += 4) {
+      const at = paint[k], p = at & (GROUND_PIXELS - 1), i = p * 4, rgb = paint[k + 1];
+      this.data[i] = rgb & 255;
+      this.data[i + 1] = (rgb >>> 8) & 255;
+      this.data[i + 2] = (rgb >>> 16) & 255;
+      this.height[p] = rgb >>> 24;
+      this.cover[p] = 255;
+      if (at & PAINT_HEIGHT) this.relief[p] = paint[k + 3];
+      if (at & PAINT_LAND) {
+        const land = paint[k + 2];
+        this.land[i] = land & 255;
+        this.land[i + 1] = (land >>> 8) & 255;
+        this.land[i + 2] = (land >>> 16) & 255;
+        this.land[i + 3] = land >>> 24;
+      }
+    }
     this.dirty = true;
   }
 
@@ -264,7 +306,7 @@ export class GroundMap {
    * Rasteriza os triângulos virados para cima, inclusive as faces de arrimo que ligam dois pisos:
    * cada texel cujo centro cai num triângulo recebe a cor interpolada dos vértices.
    */
-  private raster(pos: Float32Array, m: THREE.Matrix4, colorAt: (vertex: number, out: THREE.Color) => void, splat?: Float32Array, groundEnd = 0, terraceStart = groundEnd) {
+  private raster(pos: Float32Array, m: THREE.Matrix4, colorAt: (vertex: number, out: THREE.Color) => void, splat?: Float32Array, groundEnd = 0, terraceStart = groundEnd, paint: Uint8Array | null = null) {
     const e = m.elements;
     const level = to8(e[13] / HEIGHT_RANGE);
     const c0 = new THREE.Color(), c1 = new THREE.Color(), c2 = new THREE.Color();
@@ -301,7 +343,12 @@ export class GroundMap {
           const w2 = ((u[1] - u[0]) * (py - v[0]) - (px - u[0]) * (v[1] - v[0])) / area;
           const w0 = 1 - w1 - w2;
           if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) continue;
-          const i = (py * GROUND_SIZE + px) * 4;
+          const p = py * GROUND_SIZE + px;
+          const i = p * 4;
+          if (paint) {
+            if (!paint[p]) this.painted.push(p);
+            paint[p] |= 1 | (hasRelief ? 2 : 0) | (hasLand ? 4 : 0);
+          }
           this.data[i] = to8(c0.r * w0 + c1.r * w1 + c2.r * w2);
           this.data[i + 1] = to8(c0.g * w0 + c1.g * w1 + c2.g * w2);
           this.data[i + 2] = to8(c0.b * w0 + c1.b * w1 + c2.b * w2);

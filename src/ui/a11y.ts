@@ -11,3 +11,8 @@ export const SAFE_TERRAIN: [string, string, string, string, string, string] = ['
 export function withSafeColors(theme: Theme): Theme {
   return { ...theme, terrainColors: SAFE_TERRAIN, ground: SAFE_TERRAIN, water: SAFE_TERRAIN[4] };
 }
+
+/** Só a própria caixa grava uma escolha, para preservar o padrão de cada modo ao alterar outras opções. */
+export function vivaPreference(control: { name: string; checked: boolean }): '0' | '1' | null {
+  return control.name === 'viva' ? control.checked ? '1' : '0' : null;
+}

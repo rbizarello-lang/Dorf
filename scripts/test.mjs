@@ -10,6 +10,8 @@
 //      npm test -- hills living  (só esses)
 //      TEST_JOBS=1 npm test      (um de cada vez, na ordem)
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import pkg from 'rolldown/package.json' with { type: 'json' };
 import { readdirSync } from 'node:fs';
 import os from 'node:os';
 
@@ -104,7 +106,9 @@ function run(cmd, args) {
 async function one([name, ...args]) {
   const t0 = Date.now();
   const file = `.cache/${name}.mjs`;
-  const bundle = await run('npx', ['rolldown', `tests/${name}.ts`, '--file', file, '--format', 'esm', '--platform', 'node', '--logLevel', 'silent']);
+  // No Windows o npx é um arquivo .cmd. Chamar o executável local pelo Node dispensa o shell nos dois sistemas.
+  const cli = fileURLToPath(new URL(pkg.bin.rolldown, import.meta.resolve('rolldown/package.json')));
+  const bundle = await run(process.execPath, [cli, `tests/${name}.ts`, '--file', file, '--format', 'esm', '--platform', 'node', '--logLevel', 'silent']);
   const res = bundle.code ? bundle : await run(process.execPath, [file, ...args]);
   return { name, code: res.code, out: res.out, s: (Date.now() - t0) / 1000 };
 }

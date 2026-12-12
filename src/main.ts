@@ -17,7 +17,6 @@ import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { mulberry32 } from './core/rng';
 import { T, rotateEdges } from './core/tiles';
 import { SYN_KINDS } from './core/synergy';
-import { previewGrowth } from './core/living';
 import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, unkey, worldToHex } from './core/hex';
 import { routeMarks, type RouteHit, type RouteMark } from './core/routes';
 import type { PassingWeather, Quality, TimeOfDay } from './render/world';
@@ -38,7 +37,7 @@ import { setLanternBase, setTreeBase } from './render/lib';
 import { migrateBests } from './themes/legacy';
 import { THEMES, themeById, type Theme } from './themes/themes';
 import { applyModelos } from './themes/modelos';
-import { withSafeColors } from './ui/a11y';
+import { vivaPreference, withSafeColors } from './ui/a11y';
 import { bannerSvg, dress, validBanner, validHouse, type Banner, type Unlocked } from './ui/banner';
 import { REWARD_IDS, REWARD_NAME, cleanFieldbook, marcoText, marcosGot, marcosOf, noteMarcos, rewardNeed, rewardsFor, type FieldFacts, type Fieldbook, type RewardId } from './ui/fieldbook';
 import { EMBLEM_NAME, EMBLEM_SVG, FRAME_PALETTE, frameColors } from './ui/frames';
@@ -46,7 +45,7 @@ import type { PhotoFrameSpec } from './ui/photoFrame';
 import { Capture } from './ui/capture';
 import { plural, pluralWord } from './ui/plural';
 import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel } from './ui/hud';
-import { edgeArrow, lastPieceNote, peekLines, questMarker } from './ui/questText';
+import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
 import { bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, exportKeys, importKeys, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
@@ -54,10 +53,10 @@ import { MONUMENT_KINDS, MONUMENT_NAME, Progress, cleanProgress, SPECIAL_NAME, U
 import { bestAfterUndo, ownBest, parseBest, perPiece, rivalLine } from './ui/record';
 import { tipText, type TipEvent } from './ui/tipText';
 import { modeTip, tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tutorial';
-import { Guide, GUIDE_BYE_MS, GUIDE_STEPS, guideWanted } from './ui/guide';
+import { BLOOM, Guide, GUIDE_BYE_MS, guideWanted } from './ui/guide';
 import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
 import { Minimap, timelineSvg, type TurnNote } from './ui/minimap';
-import { SAVE_VERSION, gameRules, parseSave, validSave, type Save } from './ui/save';
+import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save } from './ui/save';
 import { installDebugHooks } from './debugHooks';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, voyageHelp, type Voyage } from './ui/voyage';
 import { frameVoyage } from './ui/voyageCamera';
@@ -89,6 +88,23 @@ interface Hot {
 }
 
 const params = new URLSearchParams(location.search);
+const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+const bloomTour = !coarsePointer && params.get('floracao') === '1' && !['stress', 'auto', 'bench', 'demo'].some((k) => params.has(k));
+if (bloomTour) {
+  for (const [key, value] of Object.entries({ mode: 'terra', theme: 'holanda', viva: '1', seed: String(BLOOM.seed), estacao: '0', time: 'day' })) params.set(key, value);
+}
+function visitBloom(enter: boolean) {
+  const url = new URL(location.href);
+  if (enter) {
+    // Uma partida iniciada pelo menu pode já não ter a semente do link de entrada.
+    // A volta deve retomar o save atual, inclusive quando ele tem menos de três jogadas.
+    for (const key of ['seed', 'mode', 'theme', 'layout', 'freight']) url.searchParams.delete(key);
+    url.searchParams.set('theme', theme.id);
+    url.hash = '';
+    url.searchParams.set('floracao', '1');
+  } else url.searchParams.delete('floracao');
+  location.replace(url.href);
+}
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
@@ -123,6 +139,7 @@ const store = {
     }
   },
   set(k: string, v: string | null) {
+    if (bloomTour) return;
     // Armazenamento indisponível: o jogo segue sem salvar e avisa uma vez por sessão.
     safeWrite(() => localStorage, `retalhos.${k}`, v, warnSaveFailed);
   },
@@ -411,6 +428,7 @@ function showA11y() {
       <label><input type="checkbox" name="follow"${followOn ? ' checked' : ''}> Câmera acompanha a ilha</label>
       <p>Depois de cada jogada, a câmera desliza o mínimo para a peça e as casas vazias em volta dela ficarem à vista, sem mudar o zoom. Ela espera alguns segundos depois de você mexer na câmera.</p>
       <label><input type="checkbox" name="viva"${vivaWanted(mode) ? ' checked' : ''}> Paisagem viva</label>
+      ${coarsePointer || vivaForce !== null ? '' : '<button type="button" class="secondary" data-viva-default>Usar o padrão de cada modo</button>'}
       <p>As casas sobem, a mata adensa e o cultivo ganha celeiro conforme as bordas iguais se encaixam (na Terra contínua, também com as manchas grandes e fechadas). É só a aparência: os pontos não mudam. Vem ligada no Zen e na Terra contínua.</p>
       <label><input type="checkbox" name="maquete"${maqueteOn ? ' checked' : ''}> Maquete</label>
       <p>A ilha fica numa moldura de madeira sobre a bancada, com pincel, potes de tinta e uma joaninha; o foco vira o de uma lente de perto e as cores ficam mais cheias. É só a aparência. Vem desligada.</p>
@@ -436,10 +454,11 @@ function showA11y() {
     sfx.setVolumes(volumes);
   });
   form.addEventListener('change', (e) => {
-    if ((e.target as HTMLInputElement).type === 'range') {
+    const control = e.target as HTMLInputElement;
+    if (control.type === 'range') {
       store.set('volume', volumeText(volumes));
       // Um toque curto no volume novo dos efeitos, para ouvir onde ficou.
-      if ((e.target as HTMLInputElement).name === 'vol-sfx') sfx.rotate();
+      if (control.name === 'vol-sfx') sfx.rotate();
       return;
     }
     const safeWas = a11y.safe;
@@ -456,7 +475,8 @@ function showA11y() {
     store.set('quest-trace', a11y.questTrace ? '1' : '0');
     followOn = (form.querySelector('input[name="follow"]') as HTMLInputElement).checked;
     store.set('follow', followOn ? '1' : '0');
-    store.set('viva', (form.querySelector('input[name="viva"]') as HTMLInputElement).checked ? '1' : '0');
+    const viva = vivaPreference(control);
+    if (viva !== null) store.set('viva', viva);
     const maquete = (form.querySelector('input[name="maquete"]') as HTMLInputElement).checked;
     if (maquete !== maqueteOn) {
       maqueteOn = maquete;
@@ -475,7 +495,14 @@ function showA11y() {
       minimap.rebuild(game.board.list, s.terrainColors, game.board.ports);
     } else world.setViva(vivaWanted(mode), game.board);
   });
-  form.querySelector('button')!.addEventListener('click', () => hud.hideModal());
+  form.querySelector('[data-viva-default]')?.addEventListener('click', () => {
+    store.set('viva', null);
+    const active = vivaWanted(mode);
+    form.querySelector<HTMLInputElement>('input[name="viva"]')!.checked = active;
+    world.setViva(active, game.board);
+    hud.say('Paisagem viva segue o padrão de cada modo.');
+  });
+  form.querySelector('button:not([data-viva-default])')!.addEventListener('click', () => hud.hideModal());
 }
 let rulesTheme: Theme = theme;
 let game: Game;
@@ -496,13 +523,6 @@ let gainPeek = '';
 let waterPeek = '';
 /** Terra contínua: a etiqueta do fantasma leva só o total da jogada e, se ela fecha uma mancha, " · fecha" (o resto o fantasma mostra na paisagem); vazio nos outros modos. */
 let terraPeek = '';
-/** Paisagem viva: no fantasma, quantas vizinhas ganham um estágio (" · N crescem"); vazio sem a opção ou sem ganho. */
-let vivaPeek = '';
-/** Prévia das vizinhas que mudam (calculada no mundo depois que o fantasma para): " · 1 sobe · 2 crescem"; vazio enquanto não há. */
-const nbLabel = () => {
-  const { rise, grow } = world.nbInfo;
-  return `${rise ? ` · ${rise} ${rise > 1 ? 'sobem' : 'sobe'}` : ''}${grow ? ` · ${grow} cresc${grow > 1 ? 'em' : 'e'}` : ''}`;
-};
 /** "Onde encaixa": as melhores casas da peça atual. Valem só para a jogada e o giro em que foram pedidas. */
 let hints: { q: number; r: number; rot: number; points: number; tiles: number }[] | null = null;
 /** A conta do "Onde encaixa" em andamento (O9): anda alguns ms por quadro em `stepHints`, para não travar o quadro com o mapa grande. */
@@ -704,7 +724,7 @@ let overTimer = 0;
 let bestAtStart = 0;
 let bestSeedAtStart = 0;
 let recordCheered = false;
-const special = params.has('stress') || params.has('auto') || params.has('demo') || params.has('bench');
+const special = bloomTour || params.has('stress') || params.has('auto') || params.has('demo') || params.has('bench');
 const tutorial = new Tutorial(store);
 tutorial.enabled = !special;
 /** Pede a dica com o texto do tema e das regras da partida (`tipText`); `ev` é o que a jogada trouxe. */
@@ -742,16 +762,23 @@ tutorial.onShow = placeTip;
 let guide: Guide | null = null;
 let guideTimer = 0;
 const guideEl = document.getElementById('guide')!;
+const visitBtn = document.createElement('button');
+visitBtn.className = 'bloom-link';
+visitBtn.textContent = 'Experimentar a floração';
+visitBtn.addEventListener('click', () => visitBloom(true));
+guideEl.append(visitBtn);
 function renderGuide() {
   const card = guide?.card ?? null;
   guideEl.hidden = !card;
   const mark = guide?.mark ?? null;
   for (const id of ['rot-left', 'rot-right']) document.getElementById(id)!.classList.toggle('nudge', mark === 'giro');
   if (!guide || !card) return;
-  guideEl.querySelector('small')!.textContent = guide.active ? `${guide.step + 1} de ${GUIDE_STEPS}` : '';
+  visitBtn.hidden = special || coarsePointer || guide.step !== 0;
+  guideEl.classList.toggle('bloom', guide.bloom);
+  guideEl.querySelector('small')!.textContent = (guide.bloom ? 'Floração · prática sem salvar · ' : '') + (guide.active ? `${guide.step + 1} de ${guide.length}` : guide.bloom ? 'Concluída' : '');
   guideEl.querySelector('b')!.textContent = card.title;
   guideEl.querySelector('p')!.innerHTML = card.html;
-  guideEl.querySelector('button')!.textContent = guide.active ? 'Pular' : 'Entendi';
+  guideEl.querySelector('button')!.textContent = guide.bloom ? 'Voltar ao jogo' : guide.active ? 'Pular' : 'Entendi';
 }
 function endGuide() {
   clearTimeout(guideTimer);
@@ -764,6 +791,7 @@ function guideSeen() {
   tutorial.markSeen('inicio');
 }
 guideEl.querySelector('button')!.addEventListener('click', () => {
+  if (bloomTour) return visitBloom(false);
   if (guide?.active) {
     guide.skip();
     guideSeen();
@@ -774,6 +802,7 @@ guideEl.querySelector('button')!.addEventListener('click', () => {
 let guideCell: { q: number; r: number } | null = null;
 let guideCellKey = '';
 function guideTarget() {
+  if (guide?.bloom && guide.step === 0) return BLOOM;
   const key = `${game.seed}:${game.board.list.length}:${game.rot}`;
   if (key === guideCellKey) return guideCell;
   guideCellKey = key;
@@ -789,8 +818,8 @@ function guideTarget() {
 addEventListener('resize', () => placeTip(tutorial.anchor));
 (window as unknown as { __tips: () => unknown }).__tips = () => ({ ...tutorial.state, seen: tutorial.seenIds, log: tutorial.log });
 const progress = new Progress(store, THEMES.map((t) => t.id));
-/** A partida atual já entrou no progresso (ao acabar ou ao ser trocada por outra). */
-let committed = false;
+/** Continua a mesma no desfazer e no replay do save. */
+let sessionId: string;
 // ?specials=station.watermill.lighthouse (ou all) põe peças especiais na partida sem liberá-las (capturas).
 const forcedSpecials: SpecialKind[] | null = params.has('specials') ? (params.get('specials') === 'all' ? [...SPECIAL_KINDS] : SPECIAL_KINDS.filter((k) => params.get('specials')!.split('.').includes(k))) : null;
 
@@ -831,7 +860,7 @@ const siteReward = (kind: SiteKind) => {
  */
 const synTimers: number[] = [];
 
-function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() * 1e9), replay: readonly MoveRec[] = [], expectScore?: number, undos = 0, specials?: readonly SpecialKind[]): boolean {
+function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() * 1e9), replay: readonly MoveRec[] = [], expectScore?: number, undos = 0, specials?: readonly SpecialKind[], resumeId?: string, undoing = false): boolean {
   // Peças especiais: as liberadas entram em toda partida nova, menos no Desafio do dia (igual para todos).
   const g = new Game(seed, rulesFor(rulesTheme, seed), specials ?? forcedSpecials ?? (mode.daily ? [] : progress.unlocked));
   // O replay corre numa partida à parte e só vira a partida do jogo se bater inteiro: um save que não entra (ou um desfazer
@@ -844,13 +873,12 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   clearTimeout(overTimer);
   for (const t of synTimers.splice(0)) clearTimeout(t);
   game = g;
+  sessionId = resumeId ?? newSessionId();
   // Os níveis de altura (relevo) saem só da semente: o mundo os lê daqui até a próxima partida.
   world.reliefSeed = seed;
   // Modo Relevo: a altura é da peça (perfil sorteado com ela), não da casa.
   world.setPieceRelief(game.rules.relief);
   world.vivaOn = vivaWanted(mode);
-  // Partida nova (não um replay do desfazer ou do save): ainda não entrou no progresso.
-  if (!replay.length) committed = false;
   undone = undos;
   moves = replay.map((m) => [...m]);
   clearHints();
@@ -869,7 +897,8 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   recordCheered = bestAtStart > 0 && game.board.score > bestAtStart;
   hud.hint.style.opacity = moves.length >= hintMoves() ? '0' : '';
   world.dropGhost();
-  world.setTheme(shownTheme(), game.board);
+  if (undoing) world.undoTo(game.board);
+  else world.setTheme(shownTheme(), game.board);
   world.setMonuments(progress.monuments);
   sfx.setStyle(theme.music, game.board.era);
   sfx.setThemeAmbience(theme.ambience);
@@ -889,7 +918,7 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
     marksBefore = null;
     tutorial.fresh();
     clearTimeout(guideTimer);
-    guide = !game.rules.riverTrade && guideWanted(store.get('guide'), tutorial.has('inicio'), tutorial.enabled) ? new Guide(game.rules.matchPoints, coarsePointer) : null;
+    guide = !game.rules.riverTrade && guideWanted(store.get('guide'), tutorial.has('inicio'), tutorial.enabled) ? new Guide(game.rules.matchPoints, coarsePointer, mode.id) : null;
     renderGuide();
     if (!guide && !game.rules.riverTrade) offerTip('inicio', undefined, true);
     // O cartão do modo, na primeira vez que ele abre (J3.4).
@@ -926,7 +955,7 @@ function persist() {
 }
 
 function snapshot(): Save {
-  return { v: SAVE_VERSION, seed: game.seed, rulesId: rulesTheme.id, mode: mode.id, moves, undone, score: game.board.score, specials: [...game.specials], ...(game.rules.riverTrade ? { voyage: voyageSettings } : {}) };
+  return { v: SAVE_VERSION, sessionId, seed: game.seed, rulesId: rulesTheme.id, mode: mode.id, moves, undone, score: game.board.score, specials: [...game.specials], ...(game.rules.riverTrade ? { voyage: voyageSettings } : {}) };
 }
 
 function readSave(): Save | null {
@@ -942,6 +971,10 @@ function newGameWarning() {
 }
 
 function requestNewGame() {
+  if (bloomTour) {
+    hud.showModal(`<h2 id="modal-title">Floração</h2><p>Esta paisagem é para praticar. Sua partida continua guardada.</p><div class="row"><button data-act="bloom-back">Voltar ao jogo</button><button data-act="bloom-reset">Recomeçar a prática</button><button class="secondary" data-act="close">Continuar aqui</button></div>`);
+    return;
+  }
   const card = (m: Mode) =>
     `<button class="mode-card" type="button" data-act="mode" data-mode="${m.id}" aria-current="${m.id === mode.id}"><strong>${m.name}</strong><span>${m.tagline}</span>${m.daily && !special ? dailyNote() : ''}</button>`;
   // D4: na frente, só o Clássico, o Zen e o Desafio do dia; os outros abrem em "Variações" (aberta quando a partida é de uma delas).
@@ -953,6 +986,7 @@ function requestNewGame() {
     <h2 id="modal-title">Nova partida</h2>
     <p>Escolha o modo. O tema continua: ${theme.name}.</p>
     <div class="modes">${cards}</div>
+    ${special || coarsePointer ? '' : '<button class="secondary" data-act="bloom">Floração · 8 jogadas sem alterar sua partida</button>'}
     ${newGameWarning()}
     <div class="row">
       <button class="secondary" type="button" data-act="close">Continuar jogando</button>
@@ -985,6 +1019,7 @@ function announceDaily() {
 
 /** Desfaz a última jogada: refaz a partida pelo replay sem ela (o mesmo caminho do save). */
 function undo() {
+  if (bloomTour && moves.length <= BLOOM.start.length) return;
   const left = mode.undos - undone;
   if (left <= 0 || !moves.length || hud.modalOpen) return;
   const keep = moves.slice(0, -1);
@@ -993,8 +1028,12 @@ function undo() {
   const cam = { goal: rig.goal.clone(), dist: rig.goalDist };
   // O recorde de antes da partida também é o mesmo: a jogada desfeita pode ter sido a que o bateu.
   const before = bestAtStart, beforeSeed = bestSeedAtStart;
-  if (!newGame(game.seed, keep, undefined, undone + 1, game.specials)) return;
-  if (guide?.active) {
+  if (!newGame(game.seed, keep, undefined, undone + 1, game.specials, sessionId, true)) return;
+  if (bloomTour) {
+    guide = new Guide(game.rules.matchPoints, false, mode.id, true);
+    guide.step = moves.length - BLOOM.start.length;
+    renderGuide();
+  } else if (guide?.active) {
     guide.undone();
     renderGuide();
   } else if (guide) endGuide();
@@ -1147,7 +1186,7 @@ function refreshHud(instant = false) {
     `${modeLabel()} · ${season}.${eraLeft}`,
     modeLabel(),
   );
-  hud.setUndo(Math.min(mode.undos - undone, moves.length ? 99 : 0));
+  hud.setUndo(Math.min(mode.undos - undone, moves.length > (bloomTour ? BLOOM.start.length : 0) ? 99 : 0));
   // Com 1 peça na pilha, a "próxima" só entraria se a jogada render peças: não mostra.
   hud.renderNext(game.stack <= 1 && !game.rules.infinite ? null : game.next, theme, game.board.lookout > 0 ? game.upcoming(3) : []);
   world.setPreview(game.current, rotSteps * (Math.PI / 3), game.stack);
@@ -1244,7 +1283,7 @@ function place(q: number, r: number) {
     else {
       guide.placed();
       guideSeen();
-      if (guide.finished) guideTimer = window.setTimeout(endGuide, GUIDE_BYE_MS);
+      if (guide.finished && !guide.bloom) guideTimer = window.setTimeout(endGuide, GUIDE_BYE_MS);
       renderGuide();
     }
   }
@@ -1261,9 +1300,9 @@ function place(q: number, r: number) {
   hud.confirm.hidden = true;
   announce(res, fairConnected);
   if (!special) {
-    for (const k of progress.unlockLive(game.board)) unlockedToast(k);
+    for (const k of progress.unlockLive(game.board, sessionId)) unlockedToast(k);
     const wonder = game.board.wonder;
-    const fresh = progress.unlockMonuments(game.board, !!wonder && wonder.stage >= game.rules.wonderStages);
+    const fresh = progress.unlockMonuments(game.board, !!wonder && wonder.stage >= game.rules.wonderStages, sessionId);
     if (fresh.length) {
       world.setMonuments(progress.monuments);
       for (const k of fresh) monumentToast(k);
@@ -1361,12 +1400,11 @@ function monumentToast(k: MonumentKind) {
   sfx.quest();
 }
 
-/** Soma a partida ao progresso uma vez: ao acabar, ou ao ser trocada por outra depois de 5 jogadas. */
+/** Registra o tabuleiro ao acabar ou ao ser trocado, atualizando a mesma contribuição se já havia encerrado. */
 function commitProgress() {
-  if (special || committed || (!isOver() && moves.length < 5)) return;
-  committed = true;
+  if (special || (!isOver() && moves.length < 5 && !progress.hasContribution(sessionId))) return;
   const w = game.board.wonder;
-  for (const k of progress.commit(game.board, rulesTheme.id, !!w && w.stage >= game.rules.wonderStages)) unlockedToast(k);
+  for (const k of progress.commit(game.board, rulesTheme.id, !!w && w.stage >= game.rules.wonderStages, sessionId)) unlockedToast(k);
   // Depois da primeira partida acabada já há o que perder: pede ao navegador que não apague.
   if (isOver()) void requestPersistence();
 }
@@ -1652,7 +1690,6 @@ function refreshRoutePeek() {
     scorePeek = null;
     gainPeek = '';
     terraPeek = '';
-    vivaPeek = '';
     routePeekAt = '';
     world.setTerraView(null);
     return;
@@ -1681,9 +1718,6 @@ function refreshRoutePeek() {
     }
     freightPeek = results.length ? ` · ${results.join(' · ')}` : '';
   }
-  // Paisagem viva: custa só a conta dos encaixes das vizinhas (sem refazer nada na cena); o próprio fantasma já aparece desenvolvido.
-  const grow = peek && world.vivaOn && game.current ? previewGrowth(game.board, hover.q, hover.r, rotateEdges(game.current.edges, game.rot)) : 0;
-  vivaPeek = grow ? ` · ${grow} cresc${grow > 1 ? 'em' : 'e'}` : '';
   // Terra contínua: o fantasma mostra a paisagem (contorno da mancha, bordas abertas, laço que fecha, umidade que sobe); a etiqueta só leva o total e "fecha".
   if (game.rules.terra) {
     const view = peek ? game.terraView(hover.q, hover.r) : null;
@@ -2026,7 +2060,7 @@ function fieldbookHtml() {
 
 function almanacNotebook() {
   const d = progress.data;
-  const left = new Map(progress.pending(special ? null : game.board).map((p) => [p.kind, p]));
+  const left = new Map(progress.pending(special ? null : game.board, sessionId).map((p) => [p.kind, p]));
   const specials = SPECIAL_KINDS.map((k) => {
     const p = left.get(k);
     return p
@@ -2209,6 +2243,9 @@ hud.modal.addEventListener('keydown', (e) => {
 hud.modal.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest('button');
   const act = btn?.dataset.act;
+  if (act === 'bloom') return visitBloom(true);
+  if (act === 'bloom-back') return visitBloom(false);
+  if (act === 'bloom-reset') return location.reload();
   if (btn?.dataset.tab) {
     // Abas da ajuda: troca a seção visível sem refazer o modal.
     for (const el of hud.modalBody.querySelectorAll<HTMLElement>('[data-tab]')) {
@@ -2363,6 +2400,7 @@ function showCrest() {
 }
 
 function pickTheme(t: Theme) {
+  if (bloomTour) return hud.toast('Volte ao jogo para trocar de paisagem.');
   if (capture.take) capture.stopTake('A gravação terminou aqui: o vídeo fica no tema em que começou.');
   theme = dressed(t);
   store.set('theme', t.id);
@@ -2402,7 +2440,6 @@ const qualityBtn = document.getElementById('btn-quality')!;
 // Média nas telas de toque (celular, tablet) e em Alta no computador.
 const gpu = readGpuInfo(world.renderer);
 const gpuLabel = gpuName(gpu);
-const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
 const autoStart: Quality = autoStartTier(gpu, coarsePointer);
 const LOWER: Record<Quality, Quality> = { cinema: 'ultra', ultra: 'high', high: 'medium', medium: 'low', low: 'low' };
 let autoLevel: Quality = autoStart;
@@ -3172,9 +3209,9 @@ function step(now: number) {
   // Prévia: o total da jogada, e a rota quando ela entra na conta.
   if (scorePeek !== null && hover) {
     const s = screenOf(hover.q, hover.r, 0.55);
-    // Em cima, os pontos e de onde vêm; embaixo, em tom menor, o que só muda a paisagem (vizinhas que sobem ou crescem).
+    // Em cima, os pontos e de onde vêm; embaixo, as mudanças da paisagem depois que o fantasma para.
     const bits = (t: string) => t.split(' · ').filter(Boolean);
-    const { text, sub } = peekLines({ points: scorePeek, ...sourcePeek, extras: [...bits(gainPeek), ...bits(terraPeek), ...bits(waterPeek), ...routePeek.map(routeLabel), ...bits(freightPeek)], scenery: bits(nbLabel() || vivaPeek) });
+    const { text, sub } = peekLines({ points: scorePeek, ...sourcePeek, extras: [...bits(gainPeek), ...bits(terraPeek), ...bits(waterPeek), ...routePeek.map(routeLabel), ...bits(freightPeek)], scenery: sceneryLabels(world.nbInfo) });
     markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text, sub, color: theme.ui.accent, kind: 'score', pulse: guide?.mark === 'etiqueta' });
   }
   // Primeira jogada guiada: um anel na casa que mais rende com a peça como está.
@@ -3250,7 +3287,7 @@ function resume(s: Save): boolean {
   rulesTheme = themeById(s.rulesId);
   mode = modeById(s.mode);
   voyageSettings = s.voyage ?? DEFAULT_VOYAGE;
-  const ok = newGame(s.seed, s.moves, s.score, s.undone, s.specials);
+  const ok = newGame(s.seed, s.moves, s.score, s.undone, s.specials, s.sessionId);
   if (ok && s.moves.length) hud.toast(`Partida retomada · ${s.moves.length} peças`);
   else if (!ok) hud.toast('A partida salva é de uma versão anterior e não pôde ser retomada. Começando outra.');
   return ok;
@@ -3313,7 +3350,14 @@ function start(data: unknown) {
   if (!resumed) {
     rulesTheme = theme;
     if (mode.id === 'entrepostos') voyageSettings = { layout: linkedChart ?? DEFAULT_VOYAGE.layout, freight: linkedFreight ?? DEFAULT_VOYAGE.freight };
-    newGame(wantSeed > 0 ? wantSeed : undefined);
+    if (bloomTour) {
+      guide = new Guide(mode.rules.matchPoints ?? 12, false, mode.id, true);
+      renderGuide();
+      newGame(BLOOM.seed, BLOOM.start, undefined, 0, []);
+      const back = document.getElementById('btn-new')!;
+      back.textContent = 'Prática';
+      back.title = 'Voltar ao jogo ou recomeçar a prática';
+    } else newGame(wantSeed > 0 ? wantSeed : undefined);
     if (mode.daily && !special) announceDaily();
   }
   // `?vbuf`: liga a contagem de buffers de vértice por malha antes de qualquer quadro (ver render/vbuf.ts).
