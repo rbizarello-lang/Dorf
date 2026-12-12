@@ -1,10 +1,24 @@
 # Skills do projeto
 
-Skills de terceiros escolhidas para o Retalhos. O Claude Code as carrega sozinho quando a sessão abre na raiz do repositório; outros agentes podem ler o `SKILL.md` direto.
+As receitas do próprio projeto e as skills de terceiros escolhidas para o Retalhos. O Claude Code as carrega sozinho quando a sessão abre na raiz do repositório e também nas threads de projeto (só a descrição entra no contexto até a skill ser usada); outros agentes podem ler o `SKILL.md` direto.
 
-**O `AGENTS.md` vence qualquer skill.** Cada `SKILL.md` começa com uma nota "Neste projeto (Retalhos)" dizendo o que muda aqui. Abaixo da nota o texto é o original, sem mudanças.
+**O `AGENTS.md` vence qualquer skill.** `tests/agents.ts` confere o frontmatter de cada uma (o `name` igual ao da pasta, a descrição de 40 a 1024 caracteres) e que toda pasta daqui está nesta página.
 
-## O que tem aqui
+## As nossas
+
+Receitas do Retalhos que saíram do `AGENTS.md` (ponto 10 da auditoria, dezembro de 2026). São deste repositório: quando a receita muda (comando novo, teste novo, decisão nova do Roger), a skill muda no mesmo commit.
+
+| Skill | Quando usar |
+|---|---|
+| `novo-tema` | criar uma paisagem ou refazer a identidade de um tema; os testes que cobram todo tema |
+| `novo-kit` | desenhar em código casa, árvore, cultura, bicho, marco, enfeite, luz de rua ou segredo esculpido |
+| `mudar-regra` | regra, pontuação, peças, interações, modos: laboratório, oráculo, `SAVE_VERSION`, saves de exemplo |
+| `conferir-visual` | revisão visual sem GPU: capturas antes e depois, pranchas, `?valor`, `?silhueta`, `compare` |
+| `medir-desempenho` | orçamentos do smoke, contagens por software e `#bench` em GPU real (D5) |
+
+## De terceiros
+
+Cada `SKILL.md` de terceiros começa com uma nota "Neste projeto (Retalhos)" dizendo o que muda aqui. Abaixo da nota o texto é o original, sem mudanças.
 
 | Skill | Para que serve aqui | Origem |
 |---|---|---|
@@ -41,6 +55,6 @@ Skills de terceiros escolhidas para o Retalhos. O Claude Code as carrega sozinho
 2. Leia o `SKILL.md` inteiro antes. Não traga scripts que rodam sozinhos, pedem chave ou instalam dependência.
 3. Reponha a nota "Neste projeto (Retalhos)" logo abaixo do cabeçalho e ajuste-a se a skill mudou.
 4. Mantenha o arquivo de licença do pacote nesta pasta.
-5. PR em rascunho; o merge é do Roger.
+5. PR em rascunho, com revisão de agente e CI verde, como todo PR (`AGENTS.md`, "Merge e PR").
 
 As regras de uso de skills, do Superpowers e dos servidores MCP estão no `AGENTS.md`, seção "Skills e ferramentas de agente".

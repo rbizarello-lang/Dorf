@@ -389,7 +389,7 @@ export class LandTrace {
     this.fx.clear();
   }
 
-  /** Depuração (`window.__land`): põe o laço do pouso na idade `age` (s), montando a malha se preciso. */
+  /** Depuração (`window.__pouso`): põe o laço do pouso na idade `age` (s), montando a malha se preciso. */
   seek(age: number, tint: readonly THREE.Color[], tw: TraceWorld) {
     if (!this.fxViews) return false;
     this.fxAge = age;
