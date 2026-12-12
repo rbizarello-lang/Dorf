@@ -1,4 +1,4 @@
-// Ganchos de depuração e de captura (`window.__*`, tabela em AGENTS.md): nada do jogo os chama. Eles saíram do main.ts
+// Ganchos de depuração e de captura (`window.__*`, tabela em `docs/GANCHOS.md`): nada do jogo os chama. Eles saíram do main.ts
 // (ponto 7 da auditoria, dezembro de 2026) para o arquivo do jogo ficar com o jogo. O estado que o main.ts troca (a partida,
 // a casa sob o mouse, o giro) chega por `DebugCtx`, com leitura e escrita ao vivo.
 import * as THREE from 'three/webgpu';

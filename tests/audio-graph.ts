@@ -2,7 +2,7 @@
 // grafo. Confere o que o ouvido não pega numa captura: tudo sai pelos três grupos de Aa (música, efeitos, ambiente),
 // pelo `master` e pelo limitador, e nada vai direto à saída; o eco de cada som é o do grupo dele; os controles levam o
 // ganho de cada grupo ao valor da curva; e com o grupo em 0 nada novo é tocado nele. Pega o efeito novo ligado ao
-// `master` ou à saída em vez do `sfxBus` (ver o `AGENTS.md`, mapa do `audio.ts`).
+// `master` ou à saída em vez do `sfxBus` (ver o mapa do `audio.ts` em `docs/MAPA.md`).
 import { Sfx } from '../src/audio';
 import { VOLUME_FULL, volumeGain } from '../src/ui/volume';
 
