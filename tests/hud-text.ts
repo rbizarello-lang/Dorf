@@ -26,6 +26,7 @@ import { STEP_CONE_DEG, stepCell, type ScreenCell } from '../src/ui/keyCells';
 import { DIRS, hexToWorld, hkey, unkey } from '../src/core/hex';
 import { mulberry32 } from '../src/core/rng';
 import { edgeArrow, foldParts, lastPieceNote, nearestQuest, peekLines, questLeft, questMarker, questShort } from '../src/ui/questText';
+import { VOLUME_FULL, VOLUME_STEP, parseVolumes, volumeGain, volumeText, volumeValue } from '../src/ui/volume';
 
 let fails = 0;
 const ok = (c: boolean, msg: string) => {
@@ -476,6 +477,29 @@ ok(guideWanted(null, false, true) && !guideWanted('1', false, true) && !guideWan
   ok(stepCell([], null, 1, 0, { x: 0, y: 0 }) === null, 'sem casas, a seta não faz nada');
   const one: ScreenCell = { q: 0, r: 0, x: 10, y: 10 };
   ok(stepCell([one], one, 1, 0, { x: 0, y: 0 }) === null && stepCell([one], one, 0, 0, { x: 0, y: 0 }) === null, 'a casa em que o fantasma já está não conta, e direção nula não anda');
+}
+
+// Volumes de Aa (ponto 9 da auditoria): o guardado vai e volta, o estranho cai nos três no máximo, e o ganho é o controle ao quadrado.
+{
+  ok(same(parseVolumes(null), VOLUME_FULL) && same(parseVolumes(''), VOLUME_FULL), 'volume: sem nada guardado, os três no máximo (o som de antes)');
+  ok(same(parseVolumes('80,0,35'), { music: 80, sfx: 0, amb: 35 }), 'volume: lê música, efeitos e ambiente na ordem');
+  for (const bad of ['80,100', '80,100,60,10', 'a,b,c', '80,,60', '-5,100,60', '80,100,1e2', '{"music":80}', '80;100;60']) {
+    ok(same(parseVolumes(bad), VOLUME_FULL), `volume: "${bad}" cai nos três no máximo`);
+  }
+  ok(same(parseVolumes('999,7,12'), { music: 100, sfx: 5, amb: 10 }), 'volume: o guardado é cortado em 100 e levado ao passo');
+  for (let m = 0; m <= 100; m += VOLUME_STEP) {
+    const v = { music: m, sfx: 100 - m, amb: (m * 7) % 101 - ((m * 7) % 101) % VOLUME_STEP };
+    ok(same(parseVolumes(volumeText(v)), v), `volume: ${volumeText(v)} vai e volta igual`);
+  }
+  ok(volumeValue('abc') === 100 && volumeValue(NaN, 40) === 40 && volumeValue(-3) === 0 && volumeValue(103) === 100 && volumeValue(42) === 40 && volumeValue(43) === 45, 'volume: o valor do controle é inteiro de 0 a 100, no passo');
+  ok(volumeGain(0) === 0 && volumeGain(100) === 1 && near(volumeGain(50), 0.25), 'volume: 0 é silêncio, 100 é o ganho cheio e a metade do curso é um quarto (-12 dB)');
+  let last = -1, mono = true;
+  for (let m = 0; m <= 100; m += VOLUME_STEP) {
+    const g = volumeGain(m);
+    if (!(g > last)) mono = false;
+    last = g;
+  }
+  ok(mono, 'volume: cada passo do controle sobe o ganho');
 }
 
 if (fails) {

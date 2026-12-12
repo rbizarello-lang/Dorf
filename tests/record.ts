@@ -1,7 +1,7 @@
 // Recorde por modo e tema (src/ui/record.ts) e as dicas das primeiras partidas (src/ui/tutorial.ts, com um DOM falso):
 // a linha do placar, a partida retomada que não compete consigo mesma, o desfazer que devolve o recorde,
-// a dica que espera o primeiro lance e a que sai da frente de um diálogo.
-import { bestAfterUndo, ownBest, parseBest, recordLine } from '../src/ui/record';
+// a linha da IA com os pontos por peça, a dica que espera o primeiro lance e a que sai da frente de um diálogo.
+import { bestAfterUndo, ownBest, parseBest, perPiece, recordLine, rivalLine } from '../src/ui/record';
 import { Tutorial } from '../src/ui/tutorial';
 
 let fails = 0;
@@ -18,6 +18,14 @@ ok(recordLine(0, 0) === '' && recordLine(350, 0) === '', 'sem recorde anterior a
 ok(recordLine(350, 1200) === 'recorde 1.200', 'abaixo do recorde mostra o recorde');
 ok(recordLine(1200, 1200) === 'recorde 1.200', 'empatar não é recorde novo');
 ok(recordLine(1201, 1200) === 'novo recorde · antes 1.200', 'acima do recorde diz que é novo e qual era o anterior');
+
+// --- pontos por peça e a linha da IA (ponto 9 da auditoria)
+ok(perPiece(4210, 96) === '43,9' && perPiece(300, 10) === '30,0' && perPiece(7, 3) === '2,3', 'pontos por peça com uma casa, vírgula decimal');
+ok(perPiece(0, 0) === '0,0' && perPiece(50, 0) === '0,0', 'sem peça dá zero, não infinito nem NaN');
+ok(perPiece(12345, 2) === '6.172,5', 'milhar com ponto, como o resto do placar');
+const line = rivalLine({ score: 4210, tiles: 96 }, { score: 5100, tiles: 108 });
+ok(line === 'Com as mesmas peças, a IA do jogo fez 4.210 pontos em 96 peças (43,9 por peça); você fez 47,2 por peça.', `linha da IA: ${line}`);
+ok(rivalLine({ score: 1, tiles: 1 }, { score: 0, tiles: 1 }).includes('1 ponto em 1 peça (1,0 por peça); você fez 0,0 por peça'), 'singular de ponto e de peça');
 
 // --- leitura do valor guardado
 ok(parseBest(null) === null && parseBest('{') === null && parseBest('7') === null && parseBest('{"score":"9","seed":1}') === null, 'valor ausente ou torto não é recorde');
