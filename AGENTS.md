@@ -60,7 +60,8 @@ npm run saves -- grava  # regrava os saves de exemplo, só depois de aumentar SA
 Teste de lógica não pega erro visual: **depois de qualquer mudança em `src/render/`, gere capturas e olhe as imagens.** A receita completa é a skill `conferir-visual`; o essencial:
 
 ```bash
-npm run build && (cd dist && python3 -m http.server 4173) &
+npm run build
+(cd dist && python3 -m http.server 4173) &
 node scripts/shot.mjs <pasta> "rio=webgl&theme=egito&seed=4&auto=32&zoom=4&focus=4&quality=high"
 npm run compare -- grava .cache/compare/ref   # na main; depois `confere` com a mudança buildada
 ```
@@ -71,8 +72,9 @@ Sem GPU (SwiftShader) o FPS não vale nada: compare triângulos, draw calls e me
 
 ```
 src/core/      regras puras (sem three.js, DOM nem Math.random): hex, tiles, board (Rules, pontuação, grupos, missões),
-               synergy, game (pilha, bestMove, rankMoves), modes, replay, rival, share, seasons, specials, sites, eggs;
-               relief, hills, terra, water, ranges, settled, wonderSpan (regra pura ou só aparência, sem save)
+               synergy, game (pilha, bestMove, rankMoves), modes, replay, rival, share, seasons, specials, sites, eggs,
+               blessings (cartas da era), routes (Estrada Real), ports (Entrepostos); relief, hills, terra, water,
+               ranges, massif, settled, wonderSpan (regra pura ou só aparência, sem save)
 src/themes/    temas como dados: types.ts (o esquema comentado de tudo que um tema escolhe), themes.ts (THEMES,
                themeById), um arquivo por tema, progress.ts (casas de cada era), modelos.ts (piloto)
 src/render/    world.ts (cena, luz, hora, blocos, pools, fantasma, filas), tileBuilder.ts (buildTile: monta UMA peça),
@@ -136,7 +138,7 @@ A regra de cada uma; por extenso, com o porquê e as armadilhas, em `docs/INVARI
   - **Autor:** trabalha na própria branch, envia e abre o PR **em rascunho**, com o que mudou, como foi conferido e o que ficou de fora. Nunca envia para a `main`, nunca força o push e nunca faz commit ou merge com a `main` local como branch atual (atualizar a `main` local com `--ff-only` vale).
   - **Revisor:** um agente de contexto limpo (subagente ou outra thread), que lê o diff inteiro sem a conclusão do autor e usa as skills `code-review` e `security-review` (em mudança visual, olha também as capturas). Confere as invariantes deste arquivo (replay e `SAVE_VERSION`, `src/core` puro, tema como dado, orçamentos do smoke), teste novo ou atualizado para o que mudou, nenhum teste pulado ou desligado, documentação junto do código, nenhum segredo nem dado pessoal.
   - **A revisão vai no PR**, como comentário ou revisão do GitHub: o que foi lido, o que foi conferido, os achados e o veredito ("aprovado" ou "pede mudanças"), com o rodapé de agente. Achado que pede mudança volta ao autor e passa por revisão nova.
-  - **Merge** só com o veredito "aprovado" no PR, o `check` da CI verde no último commit (e o fluxo `Cena`, quando ele roda no PR) e sem conflito: o PR sai do rascunho e entra por squash. O ruleset da `main` (D1, que o Roger liga nas configurações do repositório) exige o `check` verde e recusa force-push e exclusão; enquanto ele não estiver ligado, quem confere a CI verde é o revisor. Depois do merge, confira que a publicação saiu (fluxo "Páginas": `porteiro`, `build` e `deploy`).
+  - **Merge** só com o veredito "aprovado" no PR, o `check` da CI verde no último commit (e o fluxo `Cena`, quando ele roda no PR: fica fora do ruleset por ser longo, mas vermelho nele é defeito) e sem conflito: o PR sai do rascunho e entra por squash. O ruleset da `main` (D1, que o Roger liga nas configurações do repositório) exige o `check` verde e recusa force-push e exclusão; enquanto ele não estiver ligado, quem confere a CI verde é o revisor. Depois do merge, confira que a publicação saiu (fluxo "Páginas": `porteiro`, `build` e `deploy`).
   - **Fica com o Roger, mesmo aprovado:** mudança que contrarie uma decisão registrada dele ou que decida o que ele reservou para si: regra de pontuação ou de peças que mude o placar de um modo, tema que entra ou sai, opção ligada por padrão sem pedido dele (`?modelos`, por exemplo), arquivo de arte, licença. O PR fica pronto, com a revisão, e o pedido vai a ele.
   - **A trava local** (`permissions.deny` do `.claude/settings.json` e o gancho `.claude/hooks/guard-main.mjs`, que só carregam na sessão aberta na raiz do repositório) continua recusando o merge de PR, o push para a `main`, o commit e o merge na `main` local e o PR fora de rascunho: numa sessão dessas o merge fica com o Roger ou com uma thread de projeto. Mudar a trava é decisão do Roger; ao mexer no gancho, rode `node scripts/guard-main.test.mjs`. É uma cerca contra o descuido, não uma barreira de segurança.
 - **Superpowers** (plugin da conta do Roger, não do repositório): de `finishing-a-development-branch` só valem "enviar a branch e abrir PR" (sempre em rascunho) e "manter a branch"; "merge local na base" nunca, e descartar trabalho só com o Roger pedindo. Especificação e plano de `brainstorming` e `writing-plans` vão em `docs/propostas/<etapa>/`, em português; numa sessão sem ninguém para responder, não pare em pergunta: decida, siga e anote a suposição no `RELATORIO.md`. Em `test-driven-development`, o teste de regra é o oráculo independente (invariante 7).

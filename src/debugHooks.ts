@@ -99,7 +99,8 @@ export function installDebugHooks(ctx: DebugCtx) {
   };
 
   // Congela o mundo e põe o pouso que fecha uma mancha (laço dourado, chão que respira, peça que sobe) na idade dada, em segundos (0 a 2,5); depois de `__placeGhost` numa jogada que fecha.
-  (window as unknown as { __land: (age: number) => boolean }).__land = (age) => {
+  // Chamava-se `__land`, nome que o gancho da conferência de cena (abaixo) também usa e que, posto depois, apagava este.
+  (window as unknown as { __pouso: (age: number) => boolean }).__pouso = (age) => {
     world.timeScale = 0;
     return world.seekLand(age);
   };

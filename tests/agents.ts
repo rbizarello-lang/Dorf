@@ -80,10 +80,21 @@ for (const name of OWN) {
 }
 
 // --- todo gancho window.__* de src/debugHooks.ts aparece em algum arquivo de docs/ (a tabela fica em docs/GANCHOS.md)
-const hooks = [...read('src/debugHooks.ts').matchAll(/\}\)\.(__[A-Za-z]+) =/g)].map((m) => m[1]);
+// Os ganchos são postos de dois jeitos: `(window as ...).__x =` e `sceneHooks.__x =` (os da conferência de cena).
+const hooks = [...read('src/debugHooks.ts').matchAll(/(?:\}\)|sceneHooks)\.(__\w+) =/g)].map((m) => m[1]);
 ok(hooks.length > 40, `só ${hooks.length} ganchos achados em src/debugHooks.ts: a leitura dos ganchos parou de funcionar`);
+// O mesmo nome posto duas vezes: o segundo apaga o primeiro sem aviso (o `__land` da Terra ficou assim de 02/12 a 12/12).
+const twice = hooks.filter((h, i) => hooks.indexOf(h) !== i);
+ok(!twice.length, `gancho posto duas vezes em src/debugHooks.ts: ${[...new Set(twice)].join(', ')}`);
 const docs = DOCS.filter((d) => has(`docs/${d}.md`)).map((d) => read(`docs/${d}.md`)).join('\n');
 for (const h of new Set(hooks)) ok(new RegExp(`\\b${h}\\b`).test(docs), `o gancho ${h} de src/debugHooks.ts não está em docs/GANCHOS.md`);
+
+// --- o número do `SAVE_VERSION` citado no AGENTS.md é o do código
+const saveCode = /export const SAVE_VERSION = (\d+)/.exec(read('src/ui/save.ts'));
+ok(!!saveCode, 'não achei `export const SAVE_VERSION = n` em src/ui/save.ts');
+for (const m of agents.matchAll(/`SAVE_VERSION` (\d+)/g)) {
+  ok(m[1] === saveCode?.[1], `o AGENTS.md diz \`SAVE_VERSION\` ${m[1]}, e src/ui/save.ts tem ${saveCode?.[1]}`);
+}
 
 if (fails) {
   console.error(`${fails} falha(s) em tests/agents.ts`);
