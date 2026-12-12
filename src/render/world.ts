@@ -4392,7 +4392,7 @@ export class World {
     this.stepLandFx(dt, age);
   }
 
-  /** Depuração (`window.__land(idade)`): o pouso que fecha uma mancha na idade dada (s): laço, ondulação do chão e peça que sobe, sem esperar o relógio. */
+  /** Depuração (`window.__pouso(idade)`): o pouso que fecha uma mancha na idade dada (s): laço, ondulação do chão e peça que sobe, sem esperar o relógio. */
   seekLand(age: number) {
     if (!this.trace.seek(age, this.traceTint(), this.traceWorld())) return false;
     const L = this.landFx;

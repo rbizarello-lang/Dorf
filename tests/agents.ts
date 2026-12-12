@@ -92,7 +92,9 @@ for (const h of new Set(hooks)) ok(new RegExp(`\\b${h}\\b`).test(docs), `o ganch
 // --- o número do `SAVE_VERSION` citado no AGENTS.md é o do código
 const saveCode = /export const SAVE_VERSION = (\d+)/.exec(read('src/ui/save.ts'));
 ok(!!saveCode, 'não achei `export const SAVE_VERSION = n` em src/ui/save.ts');
-for (const m of agents.matchAll(/`SAVE_VERSION` (\d+)/g)) {
+const saveCited = [...agents.matchAll(/`SAVE_VERSION` (\d+)/g)];
+ok(saveCited.length > 0, 'o AGENTS.md não cita mais o número do `SAVE_VERSION` (`` `SAVE_VERSION` N ``): a conferência não confere nada');
+for (const m of saveCited) {
   ok(m[1] === saveCode?.[1], `o AGENTS.md diz \`SAVE_VERSION\` ${m[1]}, e src/ui/save.ts tem ${saveCode?.[1]}`);
 }
 
