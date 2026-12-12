@@ -8,7 +8,7 @@ import type { PatchView, TerraView } from '../core/terra';
 import { EggTracker, phaseOfTod, type EggSpec } from '../core/eggs';
 import { DIRS, edgeMid, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
-import { NO_STAGES, livingStages, previewStages, stageSig, type StageMap, type Stages } from '../core/living';
+import { NO_STAGES, livingPreview, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { settledTier, tierReach } from '../core/settled';
 import { PropLayer, type PropItem } from './propLayer';
 import { developBuild } from './livingBuild';
@@ -305,7 +305,8 @@ const synSig = (s: { sector: number; kind: SynKind }[]) =>
 
 
 /** O que o `World` guarda de cada peça assentada para refazê-la no lugar (Encostas, Paisagem viva). */
-type BakedRec = GroundSlot & { sig: string; vsig: string; keys: string[]; chunk: Chunk; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string; lamps?: Map<string, readonly [number, number, number, number]> };
+type GroundLight = readonly [number, number, number, number];
+type BakedRec = GroundSlot & { sig: string; vsig: string; keys: string[]; chunk: Chunk; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string; lamps?: Map<string, GroundLight>; paint?: Uint32Array; houseLights?: { lamp: GroundLight; shade: GroundLight }[] };
 
 
 interface Drop {
@@ -788,12 +789,12 @@ export class World {
   private nbMesh!: THREE.Mesh;
   private nbPulse = uniform(1);
   private nbMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  /** A jogada do fantasma de que se quer a prévia das vizinhas, e a chave da que está desenhada (só depois de `GHOST_SETTLE_MS` parado). */
-  private nbWant: { def: TileDef; q: number; r: number; rot: number } | null = null;
-  private nbShown = '';
+  /** Jogada válida do fantasma. Os estágios finais e o realce chegam depois de `GHOST_SETTLE_MS` parado. */
+  private nbWant: { board: Board; n: number; def: TileDef; q: number; r: number; rot: number; angle: number; check: Check; stages?: Stages } | null = null;
+  private nbShown = false;
   private nbT = 0;
-  /** Quantas vizinhas sobem e quantas crescem na prévia desenhada (depuração e testes: `window.__nbPreview`). */
-  nbInfo = { rise: 0, grow: 0 };
+  /** Quantas peças sobem, crescem e fazem ambos na prévia desenhada (depuração: `window.__nbPreview`). */
+  nbInfo = { rise: 0, grow: 0, both: 0 };
   /** Terra contínua (Fase 3): o fantasma que mostra a paisagem (contorno da mancha, bordas abertas, laço que fecha, umidade) e o laço do pouso. */
   private readonly trace = new LandTrace();
   /** A vista da jogada do fantasma, à espera do atraso de ~120 ms, e a casa (e giro) a que pertence; `traceShown` = já montada. */
@@ -1582,7 +1583,7 @@ export class World {
 
   setPieceRelief(on: boolean) {
     this.pieceRelief = on;
-    // A peça magra (R7a) é só do Relevo; o Clássico segue a base. Vale antes de montar qualquer peça (a partida nova reconstrói tudo).
+    // Relevo e Terra contínua usam o perfil escolhido. Restaure o perfil clássico antes de montar os outros modos.
     setMagra(on);
     this.voidMesh.position.y = -TILE_T - 0.1;
     this.slots.position.y = this.voidMesh.position.y + SLOT_LIFT;
@@ -1814,8 +1815,8 @@ export class World {
       const lone = [false, false, false, false, false, false];
       for (let i = 0; i < 6; i++) {
         const w = (i + at.rot) % 6;
-        // Só as bordas de água entram: o resto não muda a peça, e a assinatura não pode refazer toda vizinha a cada jogada.
-        lone[i] = def.edges[i] === T.Water && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
+        // O talude de terra também sai ao ocupar a casa. A assinatura da borda retira a faixa no mesmo refazer da emenda.
+        lone[i] = (def.edges[i] === T.Water || !!hill.corners) && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
       }
       return { hill, hand, lone, sluice, ascent, nbWater, nbSig };
     }
@@ -2048,13 +2049,15 @@ export class World {
     if (!this.stageCache || this.stageCache.board !== b || this.stageCache.n !== b.list.length) this.stageCache = { board: b, n: b.list.length, map: livingStages(b) };
     return this.stageCache.map;
   }
-  /** Estágios da peça `def` na casa e giro `at`: os da partida se ela já está assentada, os de encaixe se é o fantasma. */
+  /** Estágios assentados ou previstos para a peça; enquanto o fantasma se move, só os encaixes. */
   private stagesAt(def: TileDef, at?: { q: number; r: number; rot: number }): Stages {
     if (!this.vivaOn || !this.board || !at) return NO_STAGES;
     const here = this.board.get(at.q, at.r);
     if (here && here.def === def) return this.stageMap().get(here.key) ?? NO_STAGES;
     if (here) return NO_STAGES;
-    return previewStages(this.board, at.q, at.r, rotateEdges(def.edges, at.rot));
+    const w = this.nbWant;
+    if (w?.stages && w.board === this.board && w.n === this.board.list.length && w.def === def && w.q === at.q && w.r === at.r && w.rot === at.rot) return w.stages;
+    return matchingStages(this.board, at.q, at.r, rotateEdges(def.edges, at.rot));
   }
   /** Quantas peças têm cada estágio máximo (0 a 3), para depuração e testes. */
   livingHistogram(): number[] {
@@ -2148,8 +2151,8 @@ export class World {
   }
 
   /** Peça do mapa já colocada: a inicial reserva o Centro, e a do marco o ergue. */
-  private buildPlaced(p: Placed) {
-    return this.build(p.def, synBase(p.synergies, p.rot), this.settleFlow(p), { center: p.index === 0, eraMark: p.eraMark, site: p.site, wonder: p.wonder, widths: this.settleWidths(p), eggs: this.eggKits.get(p.key), spring: p.spring, levels: this.levelsFor(p.q, p.r, p.rot, p.def), at: p });
+  private buildPlaced(p: Placed, flow = this.settleFlow(p), widths = this.settleWidths(p)) {
+    return this.build(p.def, synBase(p.synergies, p.rot), flow, { center: p.index === 0, eraMark: p.eraMark, site: p.site, wonder: p.wonder, widths, eggs: this.eggKits.get(p.key), spring: p.spring, levels: this.levelsFor(p.q, p.r, p.rot, p.def), at: p });
   }
 
   /**
@@ -2298,8 +2301,120 @@ export class World {
     return flowBase(w, p.rot);
   }
 
+  private get retainsGround() {
+    // A várzea e as saias fluidas têm contribuições que se espalham pelas vizinhas. O viaduto pode ocultar decorações distantes.
+    return !this.pieceRelief && !this.warp && !this.theme.floodplain && !this.theme.wonder?.span;
+  }
+
+  /** O tabuleiro lógico já foi validado pelo replay. Só a cena que descrevia a última jogada precisa voltar. */
+  undoTo(board: Board) {
+    this.eggClear();
+    this.clearGhost();
+    this.growFxUntil = -1;
+    U.eraWave.value.w = U.ripple.value.w = 0;
+    for (const h of this.halos) h.mesh.visible = false;
+    for (const s of this.seamGlows) s.mesh.visible = false;
+    const old = this.board;
+    if (!this.retainsGround || !old || old.seed !== board.seed || old.list.length !== board.list.length + 1 ||
+      board.list.some((p, i) => p.key !== old.list[i].key || p.rot !== old.list[i].rot || p.def.seed !== old.list[i].def.seed || (this.baked.has(p.key) && !this.baked.get(p.key)?.paint))) {
+      // Com o mesmo tema não é preciso montar novamente o catálogo de kits, o céu nem a prévia.
+      this.rebuild(board);
+      return;
+    }
+    const removed = old.list[old.list.length - 1];
+    this.board = board;
+    this.harbors?.reset();
+    this.life.resetRoutes();
+    this.sprites.clear();
+    this.ascentWait = [];
+    this.hillQueue = [];
+    this.livingQueue = [];
+    this.stageCache = this.waterMemo = null;
+    for (const d of this.drops) d.live.dispose();
+    this.drops = [];
+    this.paintSig = '';
+    this.removeBaked(removed);
+    this.eggReset();
+    this.feedEggs(board.list);
+
+    // As larguras e o sentido da água são herdados na ordem das jogadas, como na montagem integral.
+    const oldFlows = this.flows, oldWidths = this.widths;
+    this.flows = new Map();
+    this.widths = new Map();
+    for (const p of board.list) {
+      this.settleFlow(p);
+      this.settleWidths(p);
+    }
+    this.setHouseEra(board.era, false);
+    for (const p of board.list) {
+      const rec = this.baked.get(p.key);
+      const flow = this.flows.get(p.key)!, widths = this.widths.get(p.key)!;
+      if (!rec) {
+        this.bake(p, this.buildPlaced(p, flowBase(flow, p.rot), flowBase(widths, p.rot)), false);
+        continue;
+      }
+      const sig = this.hillSig(p.def, p), vsig = this.vivaSig(p.def, p);
+      const changedWater = flow.some((v, i) => v !== oldFlows.get(p.key)?.[i]) || widths.some((v, i) => v !== oldWidths.get(p.key)?.[i]);
+      this.rebakeHill(p, { sig, vsig, changedWater, flow, widths });
+    }
+    // Reaplica carimbos do chão e fontes de luz na ordem das peças, sem deixar texels da jogada desfeita.
+    groundMap.clear();
+    seaMap.clear();
+    for (const p of board.list) {
+      const rec = this.baked.get(p.key)!;
+      groundMap.stamp(rec.paint!);
+      seaMap.add(p.q, p.r, this.skirtOf(p.heights), this.unwarp);
+      for (const lamp of rec.lamps?.values() ?? []) groundMap.lantern(...lamp);
+      for (const { lamp, shade } of rec.houseLights ?? []) {
+        groundMap.lantern(...lamp);
+        groundMap.contact(...shade);
+      }
+    }
+    this.applySeason();
+    this.syncedEra = board.era;
+    this.centerAnim = -1;
+    if (this.centerEra !== board.era || !this.center) this.setCenter(board.era);
+    else this.syncCenterLift();
+    this.syncHarbors(board);
+    this.updateFrontier(board, true);
+    this.life.phase = phaseOfTod(this.timeOfDay);
+    this.life.sync(board);
+    this.fireflies.sync(board);
+    this.syncWonder(board, false);
+    this.flushPools();
+    this.flushClose();
+    this.shadowClock = 0.25;
+  }
+
+  private removeBaked(p: Placed) {
+    const rec = this.baked.get(p.key);
+    if (!rec) return;
+    const { x, z } = hexToWorld(p.q, p.r);
+    if (!rec.chunk.remove(rec, this.waterSlots.get(p.key), x, z)) {
+      rec.chunk.dispose(this.staticRoot);
+      this.chunks.delete(this.chunkKey(p.q, p.r));
+    }
+    for (const slot of rec.decos) if (slot) slot.pool.remove(slot.i);
+    this.propLayers.get(propRegion(p.q, p.r))?.set(p.key, []);
+    this.baked.delete(p.key);
+    this.waterSlots.delete(p.key);
+    this.surfaces.delete(p.key);
+    this.falls.remove(p.key);
+    this.life.dropOwner(p.key);
+    this.chimDirty = this.chimMap.delete(p.key) || this.chimDirty;
+    const beam = this.beams.get(p.key);
+    if (beam) {
+      this.cloudScene.remove(beam);
+      beam.dispose();
+      this.beams.delete(p.key);
+    }
+    this.ascentPaths.delete(p.key);
+  }
+
   rebuild(board: Board) {
     this.board = board;
+    this.nbWant = null;
+    this.hideNeighbors();
     this.harbors?.reset();
     U.hillN.value = this.hillsOn && !this.warp ? 1 : 0;
     this.applySeason();
@@ -2411,6 +2526,7 @@ export class World {
 
   /** Mostra na praça os monumentos conquistados. Chamar de novo troca a lista sem reconstruir o mapa. */
   setMonuments(kinds: readonly string[]) {
+    if (kinds.length === this.monumentKinds.length && kinds.every((k, i) => k === this.monumentKinds[i])) return;
     this.monumentKinds = [...kinds];
     this.placeMonuments();
   }
@@ -3034,8 +3150,12 @@ export class World {
     });
   }
 
+  private chunkKey(q: number, r: number) {
+    return ((Math.floor(q / CHUNK) + 512) << 10) | (Math.floor(r / CHUNK) + 512);
+  }
+
   private chunkFor(q: number, r: number) {
-    const k = ((Math.floor(q / CHUNK) + 512) << 10) | (Math.floor(r / CHUNK) + 512);
+    const k = this.chunkKey(q, r);
     let c = this.chunks.get(k);
     if (!c) {
       c = new Chunk(this.lib, this.staticRoot);
@@ -3410,7 +3530,7 @@ export class World {
     const rec: BakedRec = { sig: built?.sig ?? this.hillSig(p.def, p), vsig: built?.vsig ?? this.vivaSig(p.def, p), keys: b.decos.map((d) => d.key), chunk: ch, gStart: slot.gStart, gCount: slot.gCount, vStart: slot.vStart, vCount: slot.vCount, decos: [], moversSig: '' };
     this.baked.set(p.key, rec);
     this.surfaces.set(p.key, b.hill);
-    groundMap.add(b, m, this.waterColor);
+    rec.paint = groundMap.add(b, m, this.waterColor, this.retainsGround);
     this.falls.append(p.key, b, m);
     // Modo Relevo: a saia das bordas altas avança sobre a casa vazia, e a areia e a espuma do mar começam no pé dela.
     seaMap.add(p.q, p.r, this.skirtOf(p.heights), this.unwarp);
@@ -3427,16 +3547,10 @@ export class World {
       if (this.lampPool(rec, d, tmpM)) {
         // Luz de rua, lanterna de pedra, fogueira: a poça nasce no pé dela (`lampPool`).
       } else if (this.lib.lit(d.key)) {
-        // Uma poça por casa com janela, umas mais fortes que outras (sorteio pela posição).
-        const x = tmpM.elements[12], z = tmpM.elements[14];
-        const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
-        // Estudo da luz: a poça fica à frente da casa (a porta e as janelas da fachada, +z do kit), não centrada nela, e é mais
-        // estreita e mais forte: entre uma casa e outra sobra chão ao luar, e a vila deixa de ser uma mancha clara por igual.
-        // O eixo +z do kit vezes a escala já dá o avanço em tamanhos do kit.
-        if (LUZ[this.luzPreset]?.night?.lamps) groundMap.lantern(x + tmpM.elements[8] * LAMP_FRONT, z + tmpM.elements[10] * LAMP_FRONT, 0.4 + 0.3 * h, LAMP_SIGMA);
-        else groundMap.lantern(x, z, 0.28 + 0.2 * h);
-        // Sombra de contato: o chão escurece em volta da casa (0 draw call; o material do chão lê o mapa).
-        groundMap.contact(x, z, 0.65, 0.13 * tmpM.getMaxScaleOnAxis());
+        const light = this.houseLight(tmpM);
+        groundMap.lantern(...light.lamp);
+        groundMap.contact(...light.shade);
+        if (rec.paint) (rec.houseLights ??= []).push(light);
       }
       const mover = this.addMover(d, m);
       if (!mover && !this.isProp(d.key)) {
@@ -3621,16 +3735,25 @@ export class World {
     this.paintSig = null;
   }
 
+  /** A poça sai pela frente da casa no estudo da luz, e a sombra de contato fica centrada nela. */
+  private houseLight(m: THREE.Matrix4): { lamp: GroundLight; shade: GroundLight } {
+    const e = m.elements, x = e[12], z = e[14];
+    const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+    const lamp: GroundLight = LUZ[this.luzPreset]?.night?.lamps ?
+      [x + e[8] * LAMP_FRONT, z + e[10] * LAMP_FRONT, 0.4 + 0.3 * h, LAMP_SIGMA] : [x, z, 0.28 + 0.2 * h, groundMap.lanternSigma];
+    return { lamp, shade: [x, z, 0.65, 0.13 * m.getMaxScaleOnAxis()] };
+  }
+
   /** Refaz uma peça assentada se o perfil (o chão) ou o estágio da paisagem viva dela mudou. Devolve se refez. */
-  private rebakeHill(p: Placed): boolean {
+  private rebakeHill(p: Placed, restore?: { sig: string; vsig: string; changedWater: boolean; flow: number[]; widths: number[] }): boolean {
     const rec = this.baked.get(p.key);
     if (!rec || !this.board) return false;
-    const sig = this.hillsOn || this.theme.wonder?.span ? this.hillSig(p.def, p) : rec.sig;
-    const vsig = this.vivaSig(p.def, p);
+    const sig = restore?.sig ?? (this.hillsOn || this.theme.wonder?.span ? this.hillSig(p.def, p) : rec.sig);
+    const vsig = restore?.vsig ?? this.vivaSig(p.def, p);
     const oldWidths = this.widths.get(p.key) ?? [0, 0, 0, 0, 0, 0];
     const channelOn = this.vivaOn && p.edges.includes(T.Water);
-    const nextWidths = channelOn ? this.widthsAt(p.q, p.r, p.def, p.rot) : oldWidths;
-    const channel = channelOn && this.channelChanged(p, nextWidths);
+    const nextWidths = restore?.widths ?? (channelOn ? this.widthsAt(p.q, p.r, p.def, p.rot) : oldWidths);
+    const channel = restore?.changedWater ?? (channelOn && this.channelChanged(p, nextWidths));
     const ground = channel || sig !== rec.sig;
     if (!ground && vsig === rec.vsig) return false;
     // A vizinha que subiu de estágio logo depois de uma jogada solta folhas e brilho: é onde a etiqueta dizia "N crescem".
@@ -3640,8 +3763,8 @@ export class World {
       if (!this.reducedMotion) this.burst(x, z, 'dust', 3);
     }
     const oldFlow = this.flows.get(p.key) ?? [0, 0, 0, 0, 0, 0];
-    const nextFlow = channelOn && this.pieceRelief && this.board.rules.springs ?
-      this.waterOf().flow.get(p.key) ?? [0, 0, 0, 0, 0, 0] : oldFlow;
+    const nextFlow = restore?.flow ?? (channelOn && this.pieceRelief && this.board.rules.springs ?
+      this.waterOf().flow.get(p.key) ?? [0, 0, 0, 0, 0, 0] : oldFlow);
     const flow = flowBase(nextFlow, p.rot);
     const widths = flowBase(nextWidths, p.rot);
     const b = this.shaped(this.build(p.def, synBase(p.synergies, p.rot), flow, { center: p.index === 0, eraMark: p.eraMark, site: p.site, wonder: p.wonder, widths, eggs: this.eggKits.get(p.key), spring: p.spring, levels: this.levelsFor(p.q, p.r, p.rot, p.def), at: p }), p.q, p.r, p.rot);
@@ -3658,7 +3781,7 @@ export class World {
         if (slot) slot.chunk.replaceWater(slot, b, m);
         else if (b.water.length) this.waterSlots.set(p.key, { chunk: rec.chunk, ...rec.chunk.appendWater(b, m) });
       }
-      if (channelOn) {
+      if (channelOn && !restore) {
         this.widths.set(p.key, nextWidths);
         this.flows.set(p.key, nextFlow);
         if (channel && this.theme.floodplain) riverMap.add(b.water, m, this.theme.floodplain.reach);
@@ -3672,7 +3795,8 @@ export class World {
       }
       // A corredeira (espuma, soleira, névoa) é função das vizinhas: a peça refeita troca a dela na camada das quedas.
       this.falls.append(p.key, b, m);
-      groundMap.add(b, m, this.waterColor);
+      if (!restore) this.lampPaint();
+      rec.paint = groundMap.add(b, m, this.waterColor, this.retainsGround);
       this.surfaces.set(p.key, b.hill);
       // O viaduto de paisagem assenta no chão das peças do vão: refeito no próximo passo.
       if (this.wonder?.span && this.spanState?.keys.has(p.key)) this.wonder.span.dirty = true;
@@ -3711,15 +3835,17 @@ export class World {
     // A luz que chegou com a camada nova (a lanterna de pedra, a fogueira do pastor) ganha a poça dela; as que já tinham não repetem,
     // e a que mudou de lugar ou saiu leva a poça consigo (`lampSweep`).
     const lampsNow = new Set<string>();
+    rec.houseLights = undefined;
     for (const d of b.decos) {
-      if (d.transient || !this.lib.lamp(d.key)) continue;
+      if (d.transient || (!this.lib.lamp(d.key) && !(rec.paint && this.lib.lit(d.key)))) continue;
       decoMatrix(d, tmpM);
-      this.lampPool(rec, d, tmpM.premultiply(m), lampsNow);
+      tmpM.premultiply(m);
+      if (!this.lampPool(rec, d, tmpM, lampsNow) && rec.paint) (rec.houseLights ??= []).push(this.houseLight(tmpM));
     }
     this.lampSweep(rec, lampsNow);
     // Bichos, aldeões, pás e peixes: se o conjunto (ou o lugar) mudou, os da peça são trocados (a `Life` não conhece a encosta).
     const mv = this.moversSig(b, m);
-    if (mv !== rec.moversSig) {
+    if (restore || mv !== rec.moversSig) {
       this.life.dropOwner(p.key);
       this.life.owner = p.key;
       for (const d of b.decos) {
@@ -4236,6 +4362,19 @@ export class World {
   }
 
   setGhost(def: TileDef, rot: number, angle: number, q: number, r: number, check: Check) {
+    const samePose = this.ghost?.group.visible && this.ghost.def === def && this.ghostCell?.q === q && this.ghostCell.r === r && this.ghostCell.rot === rot;
+    const w = this.nbWant;
+    const board = this.board;
+    if (!check.valid || !board || (!this.hillsOn && !this.vivaOn)) {
+      this.nbWant = null;
+      this.hideNeighbors();
+    } else if (!w || w.board !== board || w.n !== board.list.length || w.def !== def || w.q !== q || w.r !== r || w.rot !== rot) {
+      this.hideNeighbors();
+      this.nbWant = { board, n: board.list.length, def, q, r, rot, angle, check };
+    } else {
+      w.angle = angle;
+      w.check = check;
+    }
     const syn = check.valid ? synBase(check.synergies, rot) : [];
     const lvs = this.levelsFor(q, r, rot, def);
     const ew = rotateEdges(def.edges, rot);
@@ -4265,8 +4404,6 @@ export class World {
       if (cached) this.ghostCache.delete(key);
       this.ghost = cached ?? new LiveTile(def, this.shaped(this.build(def, syn, flow, { eraMark: mark, site, wonder, widths, spring: check.water?.spring, levels: lvs, at: { q, r, rot } }), q, r, rot), sig, this.lib, this.quality !== 'low');
       this.ghostKey = key;
-      this.ghostCell = { q, r, rot, skirt: this.skirtOf(this.pieceRelief ? worldHeights(tileProfile(def.edges, def.seed), rot) : undefined) };
-      this.ghostSince = performance.now();
       if (!cached) this.scene.add(this.ghost.group);
       if (old && old.def === def) {
         // Mesma peça, outras construções: preserva posição e giro para não "pular".
@@ -4282,11 +4419,12 @@ export class World {
       if (old) this.stashGhost(old, oldKey, def);
       this.ghostMs = performance.now() - t0;
     }
+    if (!samePose) {
+      this.ghostCell = { q, r, rot, skirt: this.skirtOf(this.pieceRelief ? worldHeights(tileProfile(def.edges, def.seed), rot) : undefined) };
+      this.ghostSince = performance.now();
+    }
     this.ghost.group.visible = true;
     this.ghostAngle = angle;
-    // Prévia das vizinhas: só da jogada válida; mudar de casa ou de giro apaga a anterior na hora (a nova espera o fantasma parar).
-    if (!this.nbWant || this.nbWant.q !== q || this.nbWant.r !== r || this.nbWant.rot !== rot || this.nbWant.def !== def) this.hideNeighbors();
-    this.nbWant = check.valid ? { def, q, r, rot } : null;
     const { x, z } = hexToWorld(q, r);
     const ly = lvs ? lvs.own * LEVEL_STEP : 0;
     this.ghostTarget.set(x, (MAGRA.ghost ? 0.14 : 0.32) + ly, z);
@@ -4482,47 +4620,42 @@ export class World {
     this.trace.play(views, 0.5);
   }
 
-  /**
-   * Vizinhas assentadas que mudam se a peça `def` pousar em (q, r) com o giro `rot`: as que SOBEM (o perfil da encosta ou a corredeira muda) e
-   * as que CRESCEM (estágio da Paisagem viva). Compara a assinatura que cada uma tem desenhada (`baked`) com a que teria num tabuleiro
-   * copiado com a peça posta, então é exatamente o que o pouso refaria (`refreshHills`). Só roda quando o fantasma para na casa.
-   */
-  private neighborsChanging(def: TileDef, q: number, r: number, rot: number): { rise: Placed[]; grow: Placed[] } {
-    const out = { rise: [] as Placed[], grow: [] as Placed[] };
-    if (!this.board || (!this.hillsOn && !this.vivaOn)) return out;
-    const c = this.board.clone();
-    try {
-      c.placeRaw(q, r, def, rot);
-    } catch {
-      return out;
+  /** A candidata e as peças afetadas pela mesma jogada hipotética, já com as manchas da Terra e as emendas dos rios. */
+  private landscapePreview(board: Board, def: TileDef, q: number, r: number, rot: number) {
+    const after = board.clone();
+    const placed = after.placeRaw(q, r, def, rot);
+    const living = this.vivaOn ? livingPreview(after, placed, this.stageMap()) : null;
+    const grow = living?.grown ?? new Set<number>();
+    for (const p of this.channelNeighbors(placed, after)) {
+      const before = this.widthsAt(p.q, p.r, p.def, p.rot, board);
+      const next = this.widthsAt(p.q, p.r, p.def, p.rot, after);
+      if (next.some((width, side) => width !== before[side])) grow.add(p.key);
     }
-    const stages = this.vivaOn ? livingStages(c) : null;
-    for (const [key, rec] of this.baked) {
-      const p = c.tiles.get(key);
-      const real = this.board.tiles.get(key);
-      if (!p || !real) continue;
-      const near = Math.abs(p.q - q) <= 1 && Math.abs(p.r - r) <= 1 && Math.abs(p.q - q + p.r - r) <= 1;
-      if (this.hillsOn && near && this.hillSig(p.def, p, c) !== rec.sig) out.rise.push(real);
-      else if (stages && (stageSig(stages.get(key) ?? NO_STAGES) !== rec.vsig.slice(0, rec.vsig.lastIndexOf('|')) ||
-        (p.edges.includes(T.Water) && this.channelChanged(real, this.widthsAt(p.q, p.r, p.def, p.rot, c))))) out.grow.push(real);
+    const rise = new Set<number>();
+    if (this.hillsOn) for (const [dq, dr] of DIRS) {
+      const p = board.get(q + dq, r + dr);
+      // Retirar a faixa lateral ou mudar a largura de um canal, por si só, não é elevar a vizinha.
+      if (p && hillSignature(this.hillFor(p.def, p, after).hill) !== hillSignature(this.hillFor(p.def, p, board).hill)) rise.add(p.key);
     }
-    return out;
+    const cells = [...new Set([...rise, ...grow])].map((key) => ({ p: board.tiles.get(key)!, rise: rise.has(key), grow: grow.has(key) }));
+    return { cells, stages: living?.stages, info: { rise: rise.size, grow: grow.size, both: rise.size + grow.size - cells.length } };
   }
 
   /**
-   * Uma mancha de luz por casa (dourada = sobe, verde = cresce): discos de bordas irregulares e macias, cujos vértices seguem a altura do
-   * chão naquele ponto (`riseAt`), um fio acima dele. Com o teste de profundidade ligado, casas e árvores ficam na frente da mancha.
+   * Uma mancha de luz por casa: dourada quando sobe, verde quando cresce e verde com borda dourada quando faz os dois.
+   * A mancha acompanha o chão; casas e árvores ficam na frente dela.
    */
-  private neighborGlow(cells: { p: Placed; rise: boolean }[]): THREE.BufferGeometry {
+  private neighborGlow(cells: { p: Placed; rise: boolean; grow: boolean }[]): THREE.BufferGeometry {
     const RINGS = 6, SEG = 28;
     const pos: number[] = [], col: number[] = [], alpha: number[] = [], idx: number[] = [];
-    const up = new THREE.Color('#ffd36b'), gr = new THREE.Color('#9be37a');
-    for (const { p, rise } of cells) {
-      const c = rise ? up : gr;
+    const up = new THREE.Color('#ffd36b'), gr = new THREE.Color('#9be37a'), blend = new THREE.Color();
+    for (const { p, rise, grow } of cells) {
       const o = hexToWorld(p.q, p.r);
       const base = pos.length / 3;
       const phase = ((p.q * 7 + p.r * 13) % 11) * 0.6;
       for (let k = 0; k <= RINGS; k++) {
+        const t = k / RINGS;
+        const c = rise && grow ? blend.copy(gr).lerp(up, THREE.MathUtils.smoothstep(t, 0.32, 0.68)) : rise ? up : gr;
         for (let sg = 0; sg < (k === 0 ? 1 : SEG); sg++) {
           const a = (sg / SEG) * Math.PI * 2;
           // Borda de "mancha": o raio oscila de leve com o ângulo, sem virar o hexágono da casa.
@@ -4532,7 +4665,6 @@ export class World {
           const f = this.fl(ux, uz);
           pos.push(f.x, this.heightOf(p.q, p.r) + this.riseAt(f.x, f.z) + 0.07, f.z);
           col.push(c.r, c.g, c.b);
-          const t = k / RINGS;
           alpha.push(0.8 * (1 - THREE.MathUtils.smoothstep(t, 0.4, 1)));
         }
       }
@@ -4552,29 +4684,36 @@ export class World {
   }
 
   private hideNeighbors() {
-    this.nbShown = '';
+    this.nbShown = false;
     this.nbMesh.visible = false;
-    this.nbInfo = { rise: 0, grow: 0 };
+    this.nbInfo = { rise: 0, grow: 0, both: 0 };
   }
 
-  /** Cada quadro: monta (uma vez por jogada do fantasma) o realce das vizinhas que mudam, e o faz respirar devagar. */
+  /** Uma vez por jogada estabilizada, completa o fantasma e monta o realce das peças que mudam. */
   private stepNeighbors(dt: number) {
     const w = this.nbWant;
-    const ok = !!w && !!this.ghost?.group.visible && !!this.ghostCell && this.ghostCell.q === w.q && this.ghostCell.r === w.r && performance.now() - this.ghostSince >= World.GHOST_SETTLE_MS;
-    if (!ok || !w) {
+    if (!w || w.board !== this.board || w.n !== w.board.list.length || !this.ghost?.group.visible) {
       if (this.nbShown) this.hideNeighbors();
       return;
     }
-    const key = `${w.def.seed}:${w.q},${w.r},${w.rot}:${this.board?.list.length ?? 0}`;
-    if (key !== this.nbShown) {
-      this.nbShown = key;
-      const { rise, grow } = this.neighborsChanging(w.def, w.q, w.r, w.rot);
-      const cells = [...rise.map((p) => ({ p, rise: true })), ...grow.map((p) => ({ p, rise: false }))].slice(0, 24);
-      this.nbMesh.geometry.dispose();
-      this.nbMesh.geometry = this.neighborGlow(cells);
-      this.nbInfo = { rise: rise.length, grow: grow.length };
+    if (!this.nbShown) {
+      if (performance.now() - this.ghostSince < World.GHOST_SETTLE_MS) return;
+      const { q, r, rot } = w;
+      // Testes de render também conseguem posicionar um fantasma sobre uma peça já posta.
+      if (w.board.get(q, r)) return;
+      const { cells, stages, info } = this.landscapePreview(w.board, w.def, q, r, rot);
+      this.nbShown = true;
+      if (stages && stageSig(stages) !== stageSig(this.stagesAt(w.def, w))) {
+        w.stages = stages;
+        this.setGhost(w.def, rot, w.angle, q, r, w.check);
+      }
+      if (cells.length) {
+        this.nbMesh.geometry.dispose();
+        this.nbMesh.geometry = this.neighborGlow(cells.slice(0, 24));
+      }
+      this.nbInfo = info;
     }
-    this.nbMesh.visible = this.nbInfo.rise + this.nbInfo.grow > 0 && this.showSlots;
+    this.nbMesh.visible = (this.nbInfo.rise > 0 || this.nbInfo.grow > 0) && this.showSlots;
     this.nbT += dt;
     this.nbPulse.value = 0.85 + 0.15 * Math.sin(this.nbT * 2.2);
   }
@@ -4582,6 +4721,7 @@ export class World {
   clearGhost() {
     this.preview.clearFieldPose();
     this.nbWant = null;
+    this.hideNeighbors();
     this.setTerraView(null);
     if (this.ghost) this.ghost.group.visible = false;
     this.hoverRing.visible = false;
@@ -4592,6 +4732,7 @@ export class World {
   dropGhost() {
     this.preview.clearFieldPose();
     this.nbWant = null;
+    this.hideNeighbors();
     this.setTerraView(null);
     this.ghost?.dispose();
     this.ghost = null;
@@ -5291,9 +5432,9 @@ export class World {
     const near = THREE.MathUtils.lerp(near0, Math.max(near0, eye + this.voidU.radius.value * 2.2), open);
     A.near.value = near;
     A.far.value = near + eye * 2.7;
+    this.stepNeighbors(dt);
     this.restamp();
     this.stepTrace(dt);
-    this.stepNeighbors(dt);
     groundMap.flush();
     riverMap.flush();
     // Fachos dos faróis: giram pelo tempo do mundo (param na foto) e só existem à noite.
@@ -5559,9 +5700,9 @@ export class World {
     const spring = U.season.value === 0 ? 1.35 : 1;
     const fine = 1 - THREE.MathUtils.smoothstep(this.rig.dist, 11.5 * reach * spring, 14.5 * reach * spring);
     U.fine.value = fine;
-    for (const [k, p] of this.pools) if (poolKey(k).endsWith('~')) p.mesh.visible = fine > 0;
+    for (const [k, p] of this.pools) p.mesh.visible = p.live > 0 && (!poolKey(k).endsWith('~') || fine > 0);
     for (const [p, n] of this.warmFine) {
-      p.mesh.visible = true;
+      p.mesh.visible = p.live > 0;
       if (n > 1) this.warmFine.set(p, n - 1);
       else this.warmFine.delete(p);
     }

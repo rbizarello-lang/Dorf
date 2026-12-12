@@ -23,6 +23,10 @@ npm run check      # typecheck + testes + build (o mesmo que a CI roda em cada p
 
 ## Como jogar
 
+**Floração, no computador.** No cartão da primeira jogada ou no menu **Nova**, escolha **Floração** para praticar oito jogadas na Holanda Dourada. Passe a peça pelo anel e experimente girar com R. No giro inicial a peça une as duas lavouras vizinhas. Veja quantas peças mudam e compare com os pontos antes de clicar. A prática usa a Terra contínua e não grava partidas, recordes ou preferências. **Voltar ao jogo** devolve a partida guardada. Também é possível abrir a prática com `?floracao=1`.
+
+Na **Paisagem viva**, espere um instante sobre uma casa para ver a prévia completa. O verde mostra crescimento, o dourado indica mudança na encosta e a borda dourada sobre o verde sinaliza os dois efeitos na mesma peça. Em **Aa**, use **Usar o padrão de cada modo** para voltar ao crescimento automático no Zen e na Terra contínua.
+
 Coloque peças encostadas no mapa. A pilha começa com 50 peças. Cada borda que combina com a vizinha vale 10 pontos. **Rio e estrada** precisam continuar: só encostam neles mesmos. Os rios mudam de largura de peça em peça; peças com várias bordas de água vizinhas trazem um lago, e lagos encostados pela boca viram um lago só. Quando a peça encosta em 2 ou mais vizinhas e todas as bordas combinam, o encaixe é **perfeito**. Cercar uma peça com 6 vizinhas encaixadas devolve uma peça à pilha, até 60 peças por partida (depois o cerco rende só os pontos). Com o fantasma sobre uma casa válida, a etiqueta mostra os pontos daquela jogada antes de soltar a peça e de onde eles vêm ("+110 · perfeito · cumpre missão · +6 peças"); uma segunda linha, menor, diz o que muda só na paisagem ("2 sobem"). A partida acaba quando a pilha esvazia.
 
 **Missões** chegam em algumas peças (marcadas com "!") e dão peças extras:
@@ -209,6 +213,7 @@ Em dezembro de 2026 a Guanabara (parecida demais com o Brasil Dourado) saiu para
 | `?gallery` | mostra todos os kits do tema lado a lado (depuração visual); `?gallery=casas` mostra só as casas |
 | `?specials=all` | põe as peças especiais na partida sem liberá-las (`station`, `watermill`, `lighthouse`, separadas por ponto) |
 | `?zoom=12` `?yaw=0.5` | distância e giro iniciais da câmera |
+| `?magra=rasa` ou `?magra=base` | Em Relevo e Terra contínua, compara a peça rasa (padrão com mouse) com a anterior. Em terra seca, o litoral pode ter um corte curto, dois patamares ou uma descida suave. A mata pode subir de um lado da peça. O encaixe e a pontuação são iguais. |
 | `?pitch=25` | inclinação inicial em graus acima do chão, de 18 a 75 (fora disso, ignorado) |
 
 ## Estrutura

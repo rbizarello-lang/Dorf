@@ -42,6 +42,8 @@ export class Chunk {
   private wN = 0;
   private centerSum = new THREE.Vector3();
   private tiles = 0;
+  private freeGround: GroundSlot[] = [];
+  private freeWater: WaterRange[] = [];
 
   constructor(lib: Lib, parent: THREE.Object3D) {
     this.ground = new THREE.Mesh(new THREE.BufferGeometry(), lib.ground);
@@ -64,6 +66,19 @@ export class Chunk {
     const radius = CHUNK * 1.9 + 1.5;
     for (const g of [this.ground.geometry, this.water.geometry]) g.boundingSphere = new THREE.Sphere(c, radius);
     return { ...water, ...ground };
+  }
+
+  /** Esvazia as faixas da peça desfeita e deixa o espaço para as próximas peças do bloco. */
+  remove(ground: GroundSlot, water: WaterRange | undefined, x: number, z: number) {
+    this.releaseGround(ground);
+    if (water) {
+      this.collapseWater(water.start, water.count);
+      this.freeWater.push(water);
+      this.water.visible = this.freeWater.reduce((free, slot) => free + slot.capacity, 0) < this.wN;
+    }
+    this.centerSum.x -= x;
+    this.centerSum.z -= z;
+    return --this.tiles;
   }
 
   /**
@@ -110,8 +125,13 @@ export class Chunk {
   }
 
   /** Solda o chão da peça e o põe no fim do bloco. */
-  private appendGround(b: TileBuild, m: THREE.Matrix4): GroundSlot {
-    const w = weldGround(b);
+  private appendGround(b: TileBuild, m: THREE.Matrix4, w = weldGround(b)): GroundSlot {
+    const reuse = this.freeGround.findIndex((slot) => w.n <= slot.gCount && w.unique <= slot.vCount);
+    if (reuse >= 0) {
+      const [slot] = this.freeGround.splice(reuse, 1);
+      this.writeGround(slot, b, m, w);
+      return slot;
+    }
     const full = this.reserveGround(w.unique, w.n);
     const slot = { gStart: this.iN, gCount: w.n, vStart: this.gN, vCount: w.unique };
     this.gN += w.unique;
@@ -124,6 +144,13 @@ export class Chunk {
   appendWater(b: TileBuild, m: THREE.Matrix4): WaterRange {
     const start = this.wN, count = b.water.length / 3;
     if (!count) return { start, count, capacity: count };
+    const reuse = this.freeWater.findIndex((slot) => count <= slot.capacity);
+    if (reuse >= 0) {
+      const [slot] = this.freeWater.splice(reuse, 1);
+      this.writeWater(slot.start, b, m);
+      this.water.visible = true;
+      return { ...slot, count };
+    }
     const end = start + count;
     const growW = end > this.wPos.length / 3;
     if (growW) {
@@ -155,9 +182,10 @@ export class Chunk {
     const count = b.water.length / 3;
     if (count > slot.capacity) {
       this.collapseWater(slot.start, slot.count);
+      this.freeWater.push({ ...slot });
       Object.assign(slot, this.appendWater(b, m));
     } else {
-      this.writeWater(slot.start, b, m);
+      if (count) this.writeWater(slot.start, b, m);
       if (count < slot.count) this.collapseWater(slot.start + count, slot.count - count);
       slot.count = count;
     }
@@ -185,11 +213,18 @@ export class Chunk {
   }
 
   private collapseWater(start: number, count: number) {
+    if (!count) return;
     const position = this.water.geometry.getAttribute('position') as THREE.BufferAttribute;
     // Todos os vértices da faixa antiga coincidem, sem deixar um segundo canal visível.
     this.wPos.fill(0, start * 3, (start + count) * 3);
     position.addUpdateRange(start * 3, count * 3);
     position.needsUpdate = true;
+  }
+
+  private releaseGround(slot: GroundSlot) {
+    this.gIdx.fill(slot.vStart, slot.gStart, slot.gStart + slot.gCount);
+    this.touchIndex(slot.gStart, slot.gCount);
+    this.freeGround.push({ gStart: slot.gStart, gCount: slot.gCount, vStart: slot.vStart, vCount: slot.vCount });
   }
 
   waterDigest(start: number, count: number) {
@@ -251,13 +286,18 @@ export class Chunk {
       P[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
     }
     packGround(b, w, this.gCol, this.gSpl, slot.vStart);
+    // A retirada de um talude encurta a malha. Preserve o estágio em toda a faixa reservada, como em setTulipStage.
+    if (b.tulipStage !== undefined && w.unique < slot.vCount) {
+      const alpha = tulipAlpha(b.tulipStage);
+      for (let k = w.unique; k < slot.vCount; k++) this.gCol[(slot.vStart + k) * 4 + 3] = alpha;
+    }
     for (let i = 0; i < w.n; i++) I[slot.gStart + i] = slot.vStart + w.remap[i];
     I.fill(slot.vStart, slot.gStart + w.n, slot.gStart + slot.gCount);
     const geo = this.ground.geometry;
     for (const [name, size] of [['position', 3], ['color', 4], ['splat', 4]] as const) {
       const a = geo.getAttribute(name) as THREE.BufferAttribute;
       if (full) a.clearUpdateRanges();
-      else a.addUpdateRange(slot.vStart * size, w.unique * size);
+      else a.addUpdateRange(slot.vStart * size, (name === 'color' && b.tulipStage !== undefined ? slot.vCount : w.unique) * size);
       a.needsUpdate = true;
     }
     this.touchIndex(slot.gStart, slot.gCount, full);
@@ -282,19 +322,8 @@ export class Chunk {
       this.writeGround(slot, b, m, w);
       return;
     }
-    // Esvazia a faixa antiga: todos os índices no mesmo vértice.
-    this.gIdx.fill(slot.vStart, slot.gStart, slot.gStart + slot.gCount);
-    const old = { at: slot.gStart, n: slot.gCount };
-    const full = this.reserveGround(w.unique, w.n);
-    if (!full) this.touchIndex(old.at, old.n);
-    slot.gStart = this.iN;
-    slot.gCount = w.n;
-    slot.vStart = this.gN;
-    slot.vCount = w.unique;
-    this.gN += w.unique;
-    this.iN += w.n;
-    this.writeGround(slot, b, m, w, full);
-    this.ground.geometry.setDrawRange(0, this.iN);
+    this.releaseGround(slot);
+    Object.assign(slot, this.appendGround(b, m, w));
   }
 
   /** Reescreve a correnteza de uma peça já assentada (mesma malha de água, outro sentido): a água parada passa a correr, ou o contrário. */

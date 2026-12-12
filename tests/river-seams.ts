@@ -81,8 +81,8 @@ export async function run(control = false) {
   const internal = world as unknown as {
     waterSlots: Map<number, WaterSlot>;
     ghost: { build: { water: Float32Array; wbed: Float32Array } } | null;
-    neighborsChanging(def: TileDef, q: number, r: number, rot: number): {
-      grow: { q: number; r: number }[]; rise: { q: number; r: number }[];
+    landscapePreview(board: Board, def: TileDef, q: number, r: number, rot: number): {
+      cells: { p: { q: number; r: number }; grow: boolean }[];
     };
   };
   const checkRanges = (label: string) => {
@@ -171,8 +171,8 @@ export async function run(control = false) {
       if (!control) check(width(joined) > width(before) + MIN_GROWTH, `${label}: a peça já assentada não alargou ${show(before)} → ${show(joined)}`);
       const open = stage(a, board, (side + 3) % 6);
       check(equal(stage(a, plain, (side + 3) % 6), open), `${label}: a boca aberta mudou sem um encaixe`);
-      const forecast = internal.neighborsChanging(third.def, third.q, third.r, third.rot);
-      if (!control) check(forecast.grow.some(({ q, r }) => q === b.q && r === b.r), `${label}: antevisão omitiu a vizinha da vizinha`);
+      const forecast = internal.landscapePreview(board, third.def, third.q, third.r, third.rot);
+      if (!control) check(forecast.cells.some(({ p, grow }) => grow && p.q === b.q && p.r === b.r), `${label}: antevisão omitiu a vizinha da vizinha`);
       play(board, third);
       const extended = paired(a, b, board, side, `${label} após a outra conexão`);
       const other = paired(a, c, board, (side + 3) % 6, `${label} na segunda emenda`);
@@ -193,6 +193,14 @@ export async function run(control = false) {
       for (const p of [second, third]) replay.place(p.q, p.r, p.def, p.rot);
       world.rebuild(replay);
       compareScene(replay, 'replay');
+      const prefix = new Board({ ...DEFAULT_RULES });
+      prefix.placeRaw(first.q, first.r, first.def, first.rot);
+      prefix.place(second.q, second.r, second.def, second.rot);
+      world.undoTo(prefix);
+      check(equal(paired(a, b, prefix, side, `${label} após desfazer`), joined), `${label}: desfazer não restaurou a largura original`);
+      const undone = JSON.stringify(world.sceneSig());
+      world.rebuild(prefix);
+      check(undone === JSON.stringify(world.sceneSig()), `${label}: desfazer divergiu da reconstrução integral`);
       observations.push(`${label}: sem Viva ${show(base)}, ligada ${show(joined)}, estendida ${show(extended)}/${show(other)}`);
     }
     if (!control) check(widthsByOrder[0].every((value, i) => equal(value, widthsByOrder[1][i])), `borda ${side}: inverter a ordem mudou a largura`);

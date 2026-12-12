@@ -8,12 +8,14 @@
 //   4. replay e desfazer: refazer a partida jogada a jogada dá, a cada jogada, o mesmo mapa; desfazer (replay até a jogada anterior)
 //      devolve o mapa de antes;
 //   5. o estágio não mexe na pontuação: a mesma partida pontua igual com e sem o cálculo no meio;
-//   6. a prévia do fantasma (`previewStages`, `previewGrowth`) bate com o que a peça vira ao pousar (só encaixes);
+//   6. a prévia do fantasma bate com o pouso, incluindo a peça candidata e todas as peças que ganham estágios na Terra;
 //   7. a Terra de fato usa as manchas: alguma peça passa do estágio dos encaixes por mancha fechada e por mancha grande.
 import { DEFAULT_RULES, type Board, type Placed, type Rules } from '../src/core/board';
 import { Game } from '../src/core/game';
-import { LIVING, livingStages, previewGrowth, previewStages, stageSig } from '../src/core/living';
+import { hkey } from '../src/core/hex';
+import { LIVING, livingPreview, livingStages, stageSig } from '../src/core/living';
 import { modeById, modeRules, type ModeId } from '../src/core/modes';
+import { replayGame } from '../src/core/replay';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
 import { THEMES } from '../src/themes/themes';
@@ -99,13 +101,13 @@ function oracle(cells: Cell[], terra: boolean): Map<string, number[]> {
 }
 
 const cellsOf = (b: Board): Cell[] => b.list.map((p) => ({ q: p.q, r: p.r, edges: p.edges }));
-const stagesOf = (b: Board) => {
-  const m = livingStages(b);
+const stagesOf = (b: Board, m = livingStages(b)) => {
   const out = new Map<string, string>();
   for (const p of b.list) out.set(`${p.q},${p.r}`, stageSig(m.get(p.key)!));
   return out;
 };
 const mapSig = (m: Map<string, string>) => [...m.entries()].map(([k, v]) => `${k}=${v}`).sort().join('|');
+const keySig = (keys: Iterable<number>) => [...keys].sort((a, b) => a - b).join(',');
 const MODES: ModeId[] = ['classico', 'zen', 'relevo', 'terra'];
 
 let games = 0, tiles = 0, orders = 0, replays = 0, undos = 0, previews = 0, hist = [0, 0, 0, 0], terraLift = { closed: 0, large: 0 };
@@ -123,31 +125,51 @@ function playGame(seed: number, mode: ModeId) {
     const m = g.bestMove(rnd);
     if (!m) break;
     g.rot = m.rot;
-    // 6. a prévia do fantasma, antes de pousar, contra o que a peça vira depois (fora da Terra, onde só os encaixes valem).
-    const pre = previewStages(g.board, m.q, m.r, g.current.edges.length ? rotated(g.current.edges, m.rot) : []);
-    const grow = previewGrowth(g.board, m.q, m.r, rotated(g.current.edges, m.rot));
-    const before = stagesOf(g.board);
+    // 6. a prévia do fantasma, antes de pousar, contra as mudanças depois do pouso.
+    const before = livingStages(g.board);
+    const hypothetical = g.board.clone();
+    const pre = livingPreview(hypothetical, hypothetical.placeRaw(m.q, m.r, g.current, m.rot), before);
     if (!g.place(m.q, m.r)) break;
     moves.push([m.q, m.r, m.rot]);
     scores.push(g.board.score);
-    snaps.push(mapSig(stagesOf(g.board)));
-    const placed = g.board.get(m.q, m.r)!;
-    if (!rules.terra) {
-      check(stageSig(pre) === stageSig(livingStages(g.board).get(placed.key)!), `prévia seed ${seed} ${mode} ${m.q},${m.r}`);
-      const after = stagesOf(g.board);
-      let changed = 0;
-      for (const [k, v] of after) if (k !== `${m.q},${m.r}` && before.has(k) && before.get(k) !== v) changed++;
-      check(changed === grow, `crescimento das vizinhas seed ${seed} ${mode}: prévia ${grow}, real ${changed}`);
-      previews++;
-    }
+    const after = livingStages(g.board);
+    snaps.push(mapSig(stagesOf(g.board, after)));
+    check(stageSig(pre.stages) === stageSig(after.get(hkey(m.q, m.r))!), `prévia seed ${seed} ${mode} ${m.q},${m.r}`);
+    const changed = [...before.keys()].filter((key) => stageSig(before.get(key)!) !== stageSig(after.get(key)!));
+    check(keySig(changed) === keySig(pre.grown), `crescimento seed ${seed} ${mode}: prévia ${pre.grown.size}, real ${changed.length}`);
+    previews++;
   }
   return { g, rules, moves, snaps, scores };
 }
-/** Giro das bordas escrito aqui (out[(i + rot) % 6] = base[i]). */
-function rotated(base: readonly number[], rot: number): T[] {
-  const out = new Array<T>(6);
-  for (let i = 0; i < 6; i++) out[(i + rot) % 6] = base[i] as T;
-  return out;
+
+// Holanda, semente 10, jogada 54: a mancha eleva a peça nova e sete antigas, inclusive casas distantes da candidata.
+{
+  const seed = 10;
+  const theme = THEMES.find((t) => t.id === 'holanda')!;
+  const g = new Game(seed, { ...DEFAULT_RULES, ...theme.rules, ...modeRules(modeById('terra'), seed) });
+  const moves = [
+    [1, 0, 3], [-1, 1, 2], [0, 1, 2], [-1, 0, 5], [1, -1, 0], [-2, 0, 3], [1, -2, 0], [2, -2, 4],
+    [3, -2, 2], [-1, -1, 1], [-2, -1, 1], [0, -2, 1], [3, -3, 3], [2, -1, 5], [-3, 1, 5], [-1, 2, 1],
+    [4, -2, 3], [-4, 2, 2], [0, -3, 2], [-3, 2, 2], [3, -1, 3, 0], [-1, -3, 2], [0, -4, 1], [-2, -2, 0],
+    [-1, -4, 3], [4, -1, 0], [-2, 2, 1], [0, -5, 3], [3, 0, 0], [5, -2, 4], [5, -1, 0], [1, -5, 4],
+    [-2, 3, 2], [2, -6, 5], [-2, -4, 0], [5, 0, 3], [4, -4, 3], [1, -6, 2], [3, 1, 4], [5, 1, 3],
+    [0, -6, 4], [5, -3, 4, 0], [6, 0, 4], [-3, 3, 5], [4, 1, 3], [2, -5, 2], [-4, 1, 1], [1, -7, 2],
+    [-5, 2, 3], [6, 1, 5], [0, -7, 5], [6, -3, 2], [7, -4, 2],
+  ];
+  check(replayGame(g, moves) === moves.length && g.board.score === 2272, 'Holanda, Terra: tabuleiro de regressão mudou');
+  g.rot = 5;
+  const hypothetical = g.board.clone();
+  const p = hypothetical.placeRaw(2, -3, g.current!, g.rot);
+  const pre = livingPreview(hypothetical, p, livingStages(g.board));
+  const changed = [[0, 0], [1, 0], [2, -2], [-1, -1], [0, -2], [3, -3], [2, -1]].map(([q, r]) => hkey(q, r));
+  check(keySig(pre.grown) === keySig(changed), `Holanda, Terra: prévia de ${pre.grown.size} antigas em vez das sete da mancha`);
+  const matching = oracle(cellsOf(hypothetical), false).get('2,-3')!;
+  const final = oracle(cellsOf(hypothetical), true).get('2,-3')!;
+  check(stageSig(matching) !== stageSig(final), 'Holanda, Terra: regressão precisa distinguir o estágio dos encaixes');
+  check(stageSig(pre.stages) === stageSig(final), 'Holanda, Terra: estágio errado na candidata');
+  check(g.board.score === 2272 && !g.board.get(p.q, p.r), 'Holanda, Terra: a prévia alterou a partida');
+  check(!!g.place(p.q, p.r) && g.board.score === 2297, 'Holanda, Terra: pontuação da jogada mudou');
+  check(stageSig(livingStages(g.board).get(p.key)!) === stageSig(pre.stages), 'Holanda, Terra: o pouso mudou a candidata');
 }
 
 for (let seed = 1; seed <= N && failed < 30; seed++) {

@@ -628,6 +628,21 @@ export class Life {
     this.spinners = [];
     this.animals = [];
     this.animalCount.clear();
+    this.workers = [];
+    this.idlers = [];
+    this.fish = [];
+    this.bobbers = [];
+    this.bridges = [];
+    this.resetRoutes();
+    this.theme = theme;
+    this.beast.set(theme.animals.colors[0]);
+    this.house.set(theme.ui.accent);
+  }
+
+  /** Rotas guardam referências às peças antigas. Os bichos, pás e aldeões ancorados por peça continuam nos seus lotes. */
+  resetRoutes() {
+    for (const p of this.pools.values()) p.commit(0);
+    this.festEnd = 0;
     this.passages = [];
     this.passageKeys.clear();
     this.ropes = [];
@@ -639,17 +654,9 @@ export class Life {
     this.migration = null;
     this.migrantWait = 0;
     this.migrantArea.r = 0;
-    this.workers = [];
-    this.idlers = [];
     this.villagers = [];
-    this.fish = [];
-    this.bobbers = [];
-    this.bridges = [];
     this.scoutRide = null;
     if (this.halo) this.halo.visible = false;
-    this.theme = theme;
-    this.beast.set(theme.animals.colors[0]);
-    this.house.set(theme.ui.accent);
   }
 
   private pool(key: string, shadows = true) {

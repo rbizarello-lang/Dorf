@@ -12,6 +12,11 @@ const CONTAINER = '/opt/pw-browsers/chromium';
 
 export function launch(extraArgs = []) {
   const executablePath = process.env.CHROMIUM_PATH ?? (fs.existsSync(CONTAINER) ? CONTAINER : undefined);
+  // O SwiftShader do Chrome no Windows pode oferecer apenas WebGL2. O opt-in mantém os testes de backend intactos.
+  if (process.env.DORF_GPU_REAL === '1') return chromium.launch({
+    executablePath,
+    args: [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-unsafe-webgpu', ...extraArgs],
+  });
   return chromium.launch({
     executablePath,
     args: [

@@ -80,6 +80,16 @@ interface PeekParts {
   scenery: readonly string[];
 }
 
+/** Peças que mudam a paisagem. Cada casa entra uma vez, mesmo quando sobe e cresce. */
+export function sceneryLabels({ rise, grow, both }: { rise: number; grow: number; both: number }): string[] {
+  const up = rise - both, growth = grow - both;
+  const parts: string[] = [];
+  if (up) parts.push(up === 1 ? '1 sobe' : `${up} sobem`);
+  if (growth) parts.push(growth === 1 ? '1 cresce' : `${growth} crescem`);
+  if (both) parts.push(both === 1 ? '1 sobe e cresce' : `${both} sobem e crescem`);
+  return parts;
+}
+
 /**
  * A etiqueta do fantasma, em duas linhas no máximo: em cima, os pontos e de onde vêm (bordas, perfeito,
  * interação, missão, peças); embaixo, em tom menor, o que só muda a paisagem. Sem paisagem, uma linha só.

@@ -3,9 +3,10 @@
 import { corner, DIRS, edgeMid, hexToWorld, INR, opposite } from '../src/core/hex';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
-import { buildTile, LEVEL_STEP, WATER_Y } from '../src/render/tileBuilder';
+import { buildTile, LEVEL_STEP, TILE_T, WATER_Y } from '../src/render/tileBuilder';
+import { setMagra } from '../src/render/magra';
 import { THEMES } from '../src/themes/themes';
-import { edgeProfile, isFlat, makeTerrain, nearestOnEdge, SKIRT_MAX, skirtDrop, skirtEnd, skirtWidth, swellAt, type TerrainSpec } from '../src/render/terrain';
+import { bankDrop, dryRelief, edgeProfile, isFlat, makeTerrain, nearestOnEdge, SKIRT_MAX, skirtDrop, skirtEnd, skirtWidth, swellAt, type TerrainSpec } from '../src/render/terrain';
 
 let failed = 0;
 const check = (ok: boolean, msg: string) => {
@@ -53,7 +54,10 @@ check(steepest < 6, `inclinação demais: ${steepest} níveis por unidade`);
 
 // Saia e ondulado do mundo: a peça B vizinha (que veio depois) adota o perfil da borda de A, e o chão dela nunca passa abaixo da
 // saia de A; o ondulado é o mesmo valor dos dois lados da divisa (a emenda continua casando com ele ligado).
-{
+for (const profile of ['base', 'rasa']) {
+  setMagra(true, profile);
+  const [thickness, step] = profile === 'rasa' ? [0.16, 0.25] : [0.28, 0.3];
+  check(TILE_T === thickness && LEVEL_STEP === step, `dimensões do perfil ${profile}`);
   const rg = mulberry32(77);
   let worstSeam = 0, worstEnv = Infinity, hits = 0;
   for (let t = 0; t < 300; t++) {
@@ -111,14 +115,44 @@ check(steepest < 6, `inclinação demais: ${steepest} níveis por unidade`);
     }
     check(ok, `saia ${hb}: não monótona`);
     check(w <= SKIRT_MAX, `saia ${hb}: larga demais (${w})`);
-    // O pé não passa do fundo da peça (0,28) e a encosta nunca é íngreme demais (inclinação no mundo, até ~50°).
-    check(hb - skirtDrop(hb, w) >= -0.28 / 0.3 - 1e-9, `saia ${hb}: o pé passa do fundo da peça`);
+    // O pé não passa do fundo da peça e a encosta nunca é íngreme demais (inclinação no mundo, até ~50°).
+    check(hb - skirtDrop(hb, w) >= -thickness / step - 1e-9, `saia ${hb}: o pé passa do fundo da peça`);
     let steep = 0;
-    for (let i = 0; i < 200; i++) steep = Math.max(steep, ((skirtDrop(hb, ((i + 1) / 200) * w) - skirtDrop(hb, (i / 200) * w)) * 0.3) / (w / 200));
+    for (let i = 0; i < 200; i++) steep = Math.max(steep, ((skirtDrop(hb, ((i + 1) / 200) * w) - skirtDrop(hb, (i / 200) * w)) * step) / (w / 200));
     check(steep < 1.2, `saia ${hb}: íngreme demais (${steep.toFixed(2)})`);
   }
-  console.log(`saia: ${hits} pontos conferidos, pior emenda com o ondulado ${worstSeam.toExponential(1)}, folga mínima da saia ${worstEnv.toExponential(1)} níveis`);
+  console.log(`saia ${profile}: ${hits} pontos conferidos, pior emenda com o ondulado ${worstSeam.toExponential(1)}, folga mínima da saia ${worstEnv.toExponential(1)} níveis`);
 }
+setMagra(false);
+check(TILE_T === 0.28 && LEVEL_STEP === 0.3, 'a espessura do Relevo vazou para o Clássico');
+
+// A variação fica dentro da peça e na costa removível, sem empurrar a emenda nem a infraestrutura.
+{
+  const forms = new Set<string>();
+  for (let seed = 1; seed <= 80; seed++) {
+    const edges = [T.Forest, T.Grass, T.Grass, T.Field, T.Forest, seed % 2 ? T.Village : T.Field];
+    for (const strict of [T.Water, T.Rail]) check(!dryRelief([strict, ...edges.slice(1)], seed, false), 'relevo novo sobre via ou leito');
+    const form = dryRelief(edges, seed, false);
+    forms.add(!form ? 'suave' : form.shelf ? 'patamar' : 'corte');
+    if (!form) continue;
+    const [fx, fz] = edgeMid(0);
+    check(form.rise(fx * 0.54, fz * 0.54) > 0.1 && form.rise(0, 0) === 0, 'a mata deve subir sem abaular o centro');
+    for (let i = 0; i < 6; i++) {
+      const [ax, az] = corner(i), [bx, bz] = corner((i + 1) % 6);
+      for (let j = 0; j <= 12; j++) {
+        const s = j / 12;
+        check(form.rise(ax + s * (bx - ax), az + s * (bz - az)) === 0, 'ressalto chegou à emenda');
+      }
+    }
+  }
+  check(forms.size === 3, 'faltou uma forma de costa');
+  for (const shelf of [true, false]) {
+    check(bankDrop(0, shelf) === 0 && bankDrop(1, shelf) === 1, 'o corte mudou o topo ou o pé');
+    for (let j = 1; j <= 100; j++) check(bankDrop(j / 100, shelf) >= bankDrop((j - 1) / 100, shelf), 'a costa volta a subir');
+  }
+  check(bankDrop(0.4, true) === bankDrop(0.6, true), 'patamar sem trecho plano');
+}
+
 // Água e chão: o ondulado do mundo não afunda a margem nem o campo abaixo da linha d'água (uma poça solta, ou a água por cima das
 // casas), e a decoração fica fora da água. Peças com rio e lago em todos os níveis, com o ondulado ligado.
 {
