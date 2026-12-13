@@ -1,0 +1,75 @@
+<!-- A demonstração usa o tabuleiro e o desfazer do jogo. Ao sair, a partida continua. -->
+<style id="tutorial-estilo">
+body:has(#ensaio[open]) > :not(#scene,#ensaio,#boot) { visibility:hidden!important }
+#ensaio {color:#303f35;background:none;inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;overflow:hidden;font:15px/1.4 "Segoe UI",sans-serif}
+#ensaio::backdrop {background:transparent}
+#ensaio header,#ensaio section {position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:15px;background:#faf8f1f7;box-shadow:0 3px 24px #28221a29;border-radius:14px;width:max-content;max-width:95vw;padding:12px 17px}
+#ensaio header {top:20px}
+#ensaio section {bottom:25px}
+#ensaio span {font:23px Georgia,serif}
+#ensaio button,#ensaio a {font:600 15px "Segoe UI",sans-serif;color:#4d425f;border:0;background:none;text-decoration:none;cursor:pointer;padding:9px 12px;border-radius:9px}
+#ensaio button:hover,#ensaio a:hover {text-decoration:underline}
+#ensaio #aplicar {background:#405844;color:white}
+#ensaio button:disabled {opacity:.6;cursor:wait}
+#ensaio :focus-visible {outline:3px solid #af7435;outline-offset:2px}
+</style>
+<dialog id="ensaio" aria-label="Jogada guiada">
+<header><span>Terraços de lavanda</span><div id="etapa" aria-live="polite">Preparando a jogada…</div></header>
+<section><a href="Atelie.html">Voltar ao ateliê</a><button id="aplicar" disabled>Encaixar a peça</button><button id="seguir" disabled>Continuar jogando</button></section>
+</dialog>
+<script>
+(()=>{
+  const dialog=document.querySelector('#ensaio'), action=dialog.querySelector('#aplicar'), go=dialog.querySelector('#seguir'), caption=dialog.querySelector('#etapa');
+  if(new URLSearchParams(location.search).get('auto')!=='17'){location.replace('Atelie.html');return}
+  const plain=new URLSearchParams(location.search).get('talude')==='base';
+  let placed=false, busy=true;
+  const leave=()=>{if(!busy){dialog.close();dialog.remove();document.querySelector('#tutorial-estilo').remove()}};
+  dialog.oncancel=e=>{e.preventDefault();leave()};
+  dialog.onkeydown=e=>e.stopPropagation();
+  dialog.onpointerdown=e=>e.stopPropagation();
+  dialog.onwheel=e=>e.stopPropagation();
+  async function wait(test){
+    const start=Date.now();
+    while (!test()){
+      if(Date.now()-start>90000) throw Error('Tempo excedido');
+      await new Promise(resolve=>setTimeout(resolve,60));
+    }
+  }
+  async function settled(){
+    await wait(()=>!window.__pending().drops && !window.__pending().queue && window.__sceneSig().settled===(placed?19:18));
+    window.__goto(-1,-3,5.4,0,-.23,.54);
+    const left=Number(document.getElementById('undo-n').textContent);
+    action.textContent=!placed?'Encaixar a peça':left?'Desfazer · '+left:'Recomeçar exemplo';
+    caption.textContent=!placed?'A próxima peça de lavanda completa a abertura no centro.':
+      !left?'Você usou os três desfazeres desta partida.':plain?'As fileiras se unem na encosta original.':'Observe os patamares na peça nova e nas duas vizinhas.';
+    action.disabled=go.disabled=busy=false;
+    action.focus({preventScroll:true});
+  }
+  function fail(error){
+    console.error(error);
+    caption.textContent='Não foi possível preparar o encaixe. Volte ao ateliê para tentar de novo.';
+    busy=go.disabled=false;
+  }
+  action.onclick=async()=>{
+    if(busy)return;
+    action.disabled=go.disabled=busy=true;
+    try{
+      if(placed && document.getElementById('btn-undo').hidden){location.reload();return}
+      if(placed) window.__undoMove();
+      else {
+        if(!window.__playMove(-1,-3,0))throw Error('A jogada prevista mudou');
+        window.__bestMove();
+      }
+      placed=!placed;
+      await settled();
+    }catch(e){fail(e)}
+  };
+  go.onclick=leave;
+  (async()=>{
+    await wait(()=>!document.getElementById('boot') && window.__stats?.tiles===18 && window.__sceneSig);
+    dialog.showModal();
+    window.__bestMove();
+    await settled();
+  })().catch(fail);
+})();
+</script>
