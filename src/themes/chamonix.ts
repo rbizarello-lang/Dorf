@@ -202,7 +202,7 @@ export const chamonix: Theme = {
   atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
   season: 1,
   // Na encosta só sobem o cembro e o lariço (o andar subalpino); o abeto fica na mata de baixo.
-  relief: { amp: 0.83, style: 'serra', tall: 1.3, snow: true, rock: '#727c83', levels: 2, villageStep: 0.13, crest: 0.4, slopeTrees: ['arolla', 'larch'], range: { height: 6.4, density: 0.72, treeline: 1.0, pasture: 1.55, snowline: 2.15, forest: '#3d5a40', stone: '#8d949a' } },
+  relief: { amp: 0.83, style: 'serra', tall: 1.3, snow: true, rock: '#727c83', levels: 2, villageStep: 0.19, crest: 0.4, slopeTrees: ['arolla', 'larch'], range: { height: 6.4, density: 0.72, treeline: 1.0, pasture: 1.55, snowline: 2.15, forest: '#3d5a40', stone: '#8d949a' } },
   // Onde a vila encosta no pé de uma serra, o ombro dela ganha um marco de pedras e uma cordada sobe do chalé até ele.
   ascent: { colors: ['#e8341c', '#f5c518', '#f08a24'], cairn: '#7d817f' },
   eggs: [

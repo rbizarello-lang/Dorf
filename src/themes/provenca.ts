@@ -92,8 +92,6 @@ export const provenca: Theme = {
     { style: 'gobelet', weight: 0.28, colors: ['#6f8a3e', '#7c9446', '#667f38'], soil: '#b39c78' },
     { style: 'wheat', weight: 0.22, colors: ['#d8b868', '#cfa956'], soil: '#bba47e' },
   ],
-  // Restanques: a lavanda e a vinha em taça sobem em faixas curtas, contidas por pedra calcária seca.
-  terraces: { levels: 3, styles: ['lavender', 'gobelet'], contour: true, rise: 1.9 },
   grass: ['#b2aa70', '#c0b47c', '#a09a62'],
   bush: ['#6e7f55', '#7f8a5e'],
   flowers: ['#c8362a', '#e8c84a', '#8a6fc0'],

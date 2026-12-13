@@ -1,5 +1,6 @@
 // Campo de altura contínuo da peça (src/render/terrain.ts): a emenda entre duas peças vizinhas que concordam no perfil da
 // borda casa ponto a ponto (sem fresta), a peça plana continua plana e a inclinação é limitada (sem agulhas nem degraus).
+import { isDeepStrictEqual } from 'node:util';
 import { corner, DIRS, edgeMid, hexToWorld, INR, opposite } from '../src/core/hex';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
@@ -132,10 +133,10 @@ check(!MAGRA.regional && TILE_T === 0.28 && LEVEL_STEP === 0.3, 'o perfil do Rel
   const G = T.Grass, P = T.Field, V = T.Village, W = T.Water, R = T.Rail;
   const high = [0.36, 0.32, 0.28, 0.24, 0.28, 0.32];
   const hill = { stage: 2, landform: 'Colina' as const, shoulders: high, rims: high, corners: high, center: 0.31, bump: 0.07 };
-  const sample = (profile: string, id: string, edges: T[], seed: number, open = true, stage = 3) => {
+  const sample = (profile: string, id: string, edges: T[], seed: number, open = true, stage = 3, pose = { x: 0, z: 0, turn: 0 }) => {
     setMagra(true, profile);
     const tile = buildTile(edges, seed, THEMES.find(t => t.id === id)!, {
-      detail: 1, hill, houses: [], skirt: edges.map(() => open), continuous: true, fieldPose: { x: 0, z: 0, turn: 0, stage },
+      detail: 1, hill, houses: [], skirt: edges.map(() => open), continuous: true, fieldPose: { ...pose, stage },
     });
     check(tile.pos.every(Number.isFinite) && tile.col.every(Number.isFinite), 'coordenada ou cor inválida');
     return tile;
@@ -153,6 +154,15 @@ check(!MAGRA.regional && TILE_T === 0.28 && LEVEL_STEP === 0.3, 'o perfil do Rel
   for (const id of ['chamonix', 'provenca']) {
     const a = sample('rasa', id, village, 34719), b = sample('regional', id, village, 34719);
     check(!same(a.pos, b.pos) && same(b.pos, sample('regional', id, village, 34719).pos), 'vila regional sem variação determinística');
+    const block = [V, V, V, V, V, V];
+    const district = sample('regional', id, block, 34719, false);
+    const walls = district.decos.filter(d => d.key.startsWith('wall:'));
+    const sizes = walls.map(d => d.sy);
+    check(walls.length >= 3 && Math.min(...sizes) >= 0.73 * Math.max(...sizes), `casa em miniatura na rua de ${id}`);
+    // Mede no chão e desconta a inclinação que já existia, sem depender da câmera ou dos telhados.
+    const plain = sample('rasa', id, block, 34719, false);
+    const rise = walls.map(({ x, z }) => district.hill!.at(x, z) - plain.hill!.at(x, z));
+    check(Math.max(...rise) - Math.min(...rise) >= (id === 'chamonix' ? 0.10 : 0.055), `lotes sem desnível perceptível em ${id}`);
     for (let i = 0; i < 6; i++) {
       const [ax, az] = corner(i), [bx, bz] = corner((i + 1) % 6);
       for (let j = 0; j <= 12; j++) {
@@ -166,19 +176,38 @@ check(!MAGRA.regional && TILE_T === 0.28 && LEVEL_STEP === 0.3, 'o perfil do Rel
       check(same(base.pos, next.pos) && same(base.water, next.water), 'mudou a geometria da via ou da água');
     }
   }
-  // Sem bordas de prado, para isolar as lavouras da variação independente das escarpas.
-  const plots = [P, P, P, P, P, P];
-  let planted = 0, plain = 0;
-  for (let seed = 1; seed <= 20; seed++) {
-    const a = sample('rasa', 'provenca', plots, seed), b = sample('regional', 'provenca', plots, seed);
-    if (same(a.pos, b.pos)) plain++;
-    if (a.tulipStage !== 3 || b.tulipStage !== -1) continue;
-    const sprout = sample('regional', 'provenca', plots, seed, true, 0);
-    check(sprout.decos.some(d => d.key === 'crop:lavender-shoot') && b.decos.some(d => d.key === 'crop:lavender'), 'a lavanda perdeu a floração');
-    check(same(sprout.pos, b.pos), 'o crescimento mudou o chão do terraço');
-    planted++;
+  // A lavoura contínua conserva o chão, as faixas e as fileiras da rasa. Nos campos mistos,
+  // as bordas 0 e 3 ligam as peças de uma mesma linha do tabuleiro, sem a escarpa das bordas abertas.
+  const fields = [P, P, P, P, P, P], mixed = [P, P, G, P, G, G];
+  const farms = [
+    { seed: 7, crop: 'lavender', id: 'provenca', edges: fields, open: true, q: 0 },
+    { seed: 14, crop: 'lavender', id: 'provenca', edges: mixed, open: false, q: 0 },
+    { seed: 8, crop: 'lavender', id: 'provenca', edges: mixed, open: false, q: 1 },
+    { seed: 5, crop: 'wheat', id: 'provenca', edges: mixed, open: false, q: 2 },
+    { seed: 11, crop: 'gobelet', id: 'provenca', edges: mixed, open: false, q: 3 },
+    { seed: 11, crop: 'gobelet', id: 'provenca', edges: [P, P, V, P, V, G], open: false, q: 4 },
+    { seed: 20, crop: 'gobelet', id: 'capadocia', edges: fields, open: true, q: 0 },
+  ];
+  for (const { seed, crop, id, edges, open, q } of farms) {
+    const pose = { ...hexToWorld(q, 0), turn: 0 };
+    const band = crop === 'lavender';
+    const mature = sample('rasa', id, edges, seed, open, 3, pose);
+    const lavender = (b: typeof mature) => b.decos.filter(d => d.key.startsWith('crop:lavender'));
+    const rowPositions = (b: typeof mature) => lavender(b).map(d => [d.x, d.y, d.z, d.ry]);
+    for (const stage of band ? [0, 1, 2, 3] : [0, 3]) {
+      const a = stage === 3 ? mature : sample('rasa', id, edges, seed, open, stage, pose);
+      const b = sample('regional', id, edges, seed, open, stage, pose);
+      const context = `${id}, ${crop}, semente ${seed}, estágio ${stage}`;
+      check(b.tulipStage === a.tulipStage && (!band || b.tulipStage === stage), `faixas da lavoura mudaram em ${context}`);
+      check(a.groundEnd === b.groundEnd && same(a.pos, b.pos) && same(a.col, b.col) && same(a.splat, b.splat), `malha ou pintura da lavoura mudou em ${context}`);
+      check(isDeepStrictEqual(a.decos, b.decos), `plantio mudou em ${context}`);
+      const key = band && stage === 0 ? 'crop:lavender-shoot' : `crop:${crop}`;
+      check(b.decos.some(d => d.key === key || d.key === `${key}~`), `faltou ${key} em ${context}`);
+      if (band) {
+        check(same(mature.pos, b.pos) && isDeepStrictEqual(rowPositions(mature), rowPositions(b)), `a floração deslocou o chão ou as fileiras em ${context}`);
+      }
+    }
   }
-  check(planted > 0 && plain > 0, `campos sem terraço: ${plain}, lavandas em terraço: ${planted}`);
   setMagra(false);
 }
 

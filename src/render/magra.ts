@@ -3,7 +3,7 @@
 // Só aparência: nada disto toca regra, pontuação, replay nem save.
 
 interface Magra {
-  /** Experimento de escarpas, vilas em cotas e terraços de cultivo sobre a peça rasa. */
+  /** Experimento de escarpas e vilas em cotas sobre a peça rasa. */
   regional: boolean;
   /** Alterna costas baixas, barrancos e patamares em terra seca. */
   varied: boolean;

@@ -1573,8 +1573,6 @@ interface ContourIn {
   earth: THREE.Color;
   bed: THREE.Color;
   spIn: Splat;
-  /** Pedra seca nas divisas das lavouras sem lâmina d'água. */
-  stone?: THREE.Color;
   /**
    * Arrozal polido (fora do `?arrozal=base`): a taipa tem topo de capim (`top`) e flanco de terra (`wall`); com `pad`, a lâmina
    * cobre o patamar inteiro e sobe com ele (`PaddyBuf.layTri`), e a faixa ganha taipa também nas bordas que não são curva de nível.
@@ -1620,9 +1618,7 @@ function contourTerraces(o: ContourIn) {
   b.push(hi + 1);
   const cuts = b.slice(1, -1);
   const BW = 0.014, SL = 0.006; // largura do topo da mureta e do talude de dentro
-  const earthTop = o.stone ?? o.bund?.top ?? shade(o.earth, 1.28);
-  const earthWall = o.stone ? shade(o.stone, 0.84) : o.bund?.wall ?? shade(o.earth, 0.95);
-  const earthFoot = o.stone ? shade(o.stone.clone().lerp(o.earth, 0.35), 0.68) : o.bund ? shade(o.bund.wall, 0.8) : shade(o.earth, 0.8);
+  const earthTop = o.bund ? o.bund.top : shade(o.earth, 1.28), earthWall = o.bund ? o.bund.wall : shade(o.earth, 0.95), earthFoot = o.bund ? shade(o.bund.wall, 0.8) : shade(o.earth, 0.8);
   const lay = !!(o.bund && pad);
   /** Faixa colhida (o talhão de restolho do arroz maduro): a primeira que existir. */
   let harvested = -1;
@@ -1641,7 +1637,7 @@ function contourTerraces(o: ContourIn) {
     const c = from(ctr(q));
     const R = q.map(from);
     if (o.bund?.stubble && harvested < 0) harvested = j;
-    const tread = harvested === j ? o.bund!.stubble! : o.stone ? shade(o.tread, 0.96 + j * 0.035) : o.tread;
+    const tread = harvested === j ? o.bund!.stubble! : o.tread;
     floors.push({ y, R });
     // Lâmina sobre o patamar inteiro: os mesmos triângulos do piso, meia taipa acima (a taipa fica acima da água).
     const wy = y + tLip * 0.5;
@@ -1703,17 +1699,14 @@ function contourTerraces(o: ContourIn) {
       }
       continue;
     }
-    const stones = o.stone ? mulberry32((Math.round((ua + 1) * 100000) ^ (j * 0x3fe5)) >>> 0) : null;
     for (let k = 0; k < m; k++) {
       const u0 = ua + ((ub - ua) * k) / m, u1 = ua + ((ub - ua) * (k + 1)) / m;
       const f0 = from([u0, b[j]]), f1 = from([u1, b[j]]);
-      const face = stones ? shade(earthWall, 0.84 + 0.27 * stones()) : earthWall;
-      const cap = stones ? shade(earthTop, 0.90 + 0.20 * stones()) : earthTop;
-      g.quad([f0[0], yLo, f0[1]], [f1[0], yLo, f1[1]], [f1[0], yHi + tLip, f1[1]], [f0[0], yHi + tLip, f0[1]], earthFoot, earthFoot, face, face, [-nx, 0, -nz], SPLAT_WALL);
+      g.quad([f0[0], yLo, f0[1]], [f1[0], yLo, f1[1]], [f1[0], yHi + tLip, f1[1]], [f0[0], yHi + tLip, f0[1]], earthFoot, earthFoot, earthWall, earthWall, [-nx, 0, -nz], SPLAT_WALL);
       const v0 = inset(k), v1 = inset(k + 1);
       if (v1 - v0 < 1e-5) continue;
       const t0 = from([v0, b[j]]), t1 = from([v1, b[j]]), i0 = from([v0, b[j] + BW]), i1 = from([v1, b[j] + BW]), s0 = from([v0, b[j] + BW + SL]), s1 = from([v1, b[j] + BW + SL]);
-      g.quad([t0[0], yHi + tLip, t0[1]], [t1[0], yHi + tLip, t1[1]], [i1[0], yHi + tLip, i1[1]], [i0[0], yHi + tLip, i0[1]], cap, cap, cap, cap, UP, o.spIn);
+      g.quad([t0[0], yHi + tLip, t0[1]], [t1[0], yHi + tLip, t1[1]], [i1[0], yHi + tLip, i1[1]], [i0[0], yHi + tLip, i0[1]], earthTop, earthTop, earthTop, earthTop, UP, o.spIn);
       g.quad([i0[0], yHi + tLip, i0[1]], [i1[0], yHi + tLip, i1[1]], [s1[0], yHi, s1[1]], [s0[0], yHi, s0[1]], earthWall, earthWall, o.bed, o.bed, [nx * 0.7, 0.7, nz * 0.7], o.spIn);
     }
   }
@@ -1830,16 +1823,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Campo grande: o chão da lavoura deixa de ser terra nua e toma a cor da cultura da peça (a mesma que `lavouraCells` sorteia
   // primeiro); na tulipa e no bulbo, pouco, para as faixas de cor não sumirem.
   // Lavoura mista (`pieceBand`): a peça que não sorteia a cultura das faixas planta as outras culturas, e o chão não desenha o canteiro.
-  const band = pieceBand(theme, seed);
-  const dryContour = !!theme.terraces?.contour && !theme.terraces.flooded;
-  // Conserva campos corridos junto da via e do rio. A parte sorteada para subir troca a faixa contínua
-  // pelas parcelas da mesma cultura, sem usar o gerador de decoração da peça.
-  const dryTerraces = MAGRA.regional && dryContour && !edges.includes(T.Water) && !edges.includes(T.Rail)
-    && mulberry32(seed ^ 0x67f4a9)() < 0.40;
-  const terraceBand = dryTerraces && band && (!theme.terraces?.styles || theme.terraces.styles.includes(band.style)) ? band : undefined;
-  const tulips = terraceBand ? undefined : band;
+  const tulips = pieceBand(theme, seed);
   const offBand = !tulips && !!bandCrop(theme);
-  const fieldCrops = terraceBand ? [terraceBand] : offBand ? theme.crops.filter((c) => c !== bandCrop(theme)) : theme.crops;
+  const fieldCrops = offBand ? theme.crops.filter((c) => c !== bandCrop(theme)) : theme.crops;
   const lavGround = (() => {
     if (LAVOURA !== 'campo') return null;
     const c = tulips ?? weighted(mulberry32((seed ^ LAV_SEED) >>> 0), fieldCrops.map((k) => [k, k.weight] as const));
@@ -2029,7 +2015,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   };
   // Só o modelo com costa removível aceita um ressalto acima da curva que a malha antiga herdaria.
   const coast = MAGRA.varied && opts.skirt && opts.hill?.corners && !hasWater ? dryRelief(edges, seed, !!opts.center) : undefined;
-  const villageStep = MAGRA.regional && hillOn && opts.hill?.corners && !flatCore && !hasWater && !road.paths.length
+  // Deixa a peça inteira a cargo do cultivo nas divisas entre rua e lavoura.
+  const villageStep = MAGRA.regional && hillOn && opts.hill?.corners && !flatCore && !hasWater && !road.paths.length && edges.includes(T.Village) && !edges.includes(T.Field)
     ? theme.relief?.villageStep ?? 0 : 0;
   // A cota da encosta num ponto, sem o miolo plano (`flatCore`), que entra depois.
   const rawHill = (x: number, z: number, side: number, boundary: boolean): number => {
@@ -2093,17 +2080,27 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       coreH += rawHill(x, z, Math.floor((a * 3) / Math.PI) % 6, false) / K;
     }
   }
+  let gradeX = 0, gradeZ = 0;
+  if (villageStep) {
+    // A parte alta fica do lado que já sobe. No plano, dá preferência ao lado povoado.
+    const heights = opts.hill!.corners!;
+    for (let i = 0; i < 6; i++) {
+      const [cx, cz] = corner(i);
+      const weight = heights[i] + (edges[i] === T.Village ? 0.02 : 0) + (edges[(i + 5) % 6] === T.Village ? 0.02 : 0);
+      gradeX += cx * weight;
+      gradeZ += cz * weight;
+    }
+    const dir = Math.hypot(gradeX, gradeZ) < 0.001 ? (seed % 6) * Math.PI / 3 : Math.atan2(gradeZ, gradeX);
+    gradeX = Math.cos(dir);
+    gradeZ = Math.sin(dir);
+  }
   const villageGrade = (x: number, z: number, side: number, h: number) => {
-    if (!villageStep || edges[side] !== T.Village) return h;
-    const along = INR - edgeDist(side, x, z);
-    // Duas faixas de lote ligadas pela rua radial. A diferença de cota se dissolve antes da divisa,
-    // do largo e das margens do setor, e fica sobre o chão triangulado lido pelas fundações.
-    const [mx, mz] = edgeMid(side);
-    const across = (x * mz - z * mx) / INR;
-    const span = smooth(0.015, 0.12, along / Math.sqrt(3) - Math.abs(across));
-    const fade = span * smooth(0.19, 0.34, along) * (1 - smooth(0.61, 0.76, along));
-    // Puxa a parte de dentro para cima e a de fora para baixo, sem criar uma crista no centro da peça.
-    return h + villageStep * fade * (0.64 - smooth(0.38, 0.52, along));
+    if (!villageStep) return h;
+    // Uma lomba atravessa a vila inteira, sem os sulcos entre setores. A rua sobe até o
+    // largo e continua no patamar alto. A última faixa sempre volta à curva da vizinha.
+    const inset = smooth(0, 0.30, edgeDist(side, x, z));
+    const bench = smooth(-0.21, 0.21, x * gradeX + z * gradeZ);
+    return h + villageStep * inset * (0.14 + 0.86 * bench);
   };
   const hill = hillOn ? new HillSurface(opts.hill!, N, (x, z, side, boundary) => {
     const h = rawHill(x, z, side, boundary);
@@ -3097,6 +3094,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const crop = cell ? cell.crop : crop0;
       const L = CROP_LAYOUT[crop.style];
       const soil = tc(crop.soil);
+      const terrCfg = theme.terraces && (!theme.terraces.styles || theme.terraces.styles.includes(crop.style)) ? theme.terraces : null;
+      // Curvas de nível (Theme.terraces.contour): faixas contínuas no lugar dos anéis; alagadas só no arroz de lâmina d'água.
+      const contour = !!terrCfg?.contour && terrCfg.levels > 1;
+      const flooded = contour && floodedCrop(theme, crop);
       let p: V2 | null, rad: number;
       if (cell) {
         p = [cell.pts.reduce((a, q) => a + q[0], 0) / cell.pts.length, cell.pts.reduce((a, q) => a + q[1], 0) / cell.pts.length];
@@ -3131,12 +3132,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
       const cx = pts.reduce((s, q) => s + q[0], 0) / sides;
       const cz = pts.reduce((s, q) => s + q[1], 0) / sides;
-      const terrCfg = theme.terraces && (!theme.terraces.styles || theme.terraces.styles.includes(crop.style))
-        && (!dryContour || (dryTerraces && rad > 0.18)) ? theme.terraces : null;
-      // Curvas de nível (Theme.terraces.contour): faixas contínuas no lugar dos anéis; alagadas só no arroz de lâmina d'água.
-      const contour = !!terrCfg?.contour && terrCfg.levels > 1;
-      const stoneContour = contour && dryContour;
-      const flooded = contour && floodedCrop(theme, crop);
       // Lago com lâmina (CropKind.glaze): as parcelas se emendam na mesma altura (degraus de 0,6 mm só contra o z-fighting),
       // e a lâmina, as rachaduras e o pesqueiro assentam sobre ela.
       // Gelo no chão (Theme.iceFields): sem a lâmina, sem a margem dura e rente ao chão, como o arrozal do campo grande.
@@ -3217,8 +3212,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // `rise` (Theme.terraces.rise) multiplica a altura do patamar e do beiral (1 = 12 mm por degrau).
       // No arrozal polido as faixas da curva de nível ficam no mesmo plano (`tH` = 0): o arrozal plano de verdade é rente ao chão e
       // só as taipas sobem um dedo; o degrau de 1,5 cm por faixa empilhava a parcela em pódio.
-      const tH = contour && !stoneContour && !ARROZAL_BASE ? 0 : TERRACE_H * (terrCfg?.rise ?? 1);
-      const tLip = TERRACE_LIP * (terrCfg?.rise ?? 1) * (stoneContour ? 0.54 : 1);
+      const tH = contour && !ARROZAL_BASE ? 0 : TERRACE_H * (theme.terraces?.rise ?? 1), tLip = TERRACE_LIP * (theme.terraces?.rise ?? 1);
       const rings: V2[][] = [pts];
       fieldSpots.push([cx, cz, rad, contour || glaze || TALL_CROPS.has(crop.style) ? -1 : h + (terr - 1) * tH]);
       if (terr > 1) {
@@ -3245,7 +3239,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // faixas, a água e as plantas novas saem de geradores derivados.
       // Arrozal polido: taipa de terra com capim por cima; o leito sob a lâmina é lama escura (a água lê pelo céu que reflete, não
       // pela cor do fundo); o arroz maduro com varal (`paddy.racks`) tem a faixa da frente colhida, em restolho.
-      const polish = !stoneContour && !ARROZAL_BASE;
+      const polish = !ARROZAL_BASE;
       const paddyLife = polish ? theme.terraces?.paddy : undefined;
       const mudBed = shade(tc(theme.side).clone().lerp(tc(crop.soil), 0.35), 0.62);
       const bund = polish
@@ -3255,20 +3249,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             stubble: crop.dry && paddyLife?.racks ? shade(tc(paddyLife.racks[1]).clone().lerp(tc(theme.side), 0.45), 0.92) : undefined,
           }
         : undefined;
-      // As fileiras acompanham a encosta, com a última faixa do lado mais alto. No plano vale a direção da peça.
-      const terraceY = (x: number, z: number) => liftAt(x, z) + (hillSurf?.at(x, z) ?? 0);
-      const sx = stoneContour ? terraceY(cx + 0.1, cz) - terraceY(cx - 0.1, cz) : 0;
-      const sz = stoneContour ? terraceY(cx, cz + 0.1) - terraceY(cx, cz - 0.1) : 0;
       const rows = contour && terrCfg
         ? contourTerraces({
             // Polido: o contorno de cantos vivos, para os talhões vizinhos se encostarem (o resto da parcela, e o laço das plantas, que
             // gasta o `rng` da peça, seguem com o contorno arredondado de sempre).
             g, pad: flooded ? pad : null, pts: cell && polish ? cell.sharp : pts, cx, cz, h, tH, tLip, levels: terrCfg.levels,
-            theta: Math.hypot(sx, sz) > 0.005 ? Math.atan2(-sx, sz) : mulberry32((seed ^ 0x7e44ace) >>> 0)() * Math.PI,
+            theta: mulberry32((seed ^ 0x7e44ace) >>> 0)() * Math.PI,
             rng: mulberry32((seed ^ 0x7e44ace) + i * 131 + k * 17),
             tread: polish && crop.dry ? shade(tc(theme.side).clone().lerp(tc(crop.soil), 0.5), 0.86) : sc, earth: shade(tc(theme.side).clone().lerp(tc(theme.ground[T.Grass]), 0.4), 1.25),
             bed: flooded ? (polish ? mudBed : shade(tc(crop.soil), 0.85)) : shade(sc, 0.6), spIn, bund,
-            stone: stoneContour ? tc(theme.rock).clone().lerp(soil, 0.24) : undefined,
           })
         : null;
       const levelAt = (x: number, z: number) => {
@@ -3361,7 +3350,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
       if (rows) {
         const pr2 = mulberry32((seed ^ 0x9a7b1e) + i * 131 + k * 17);
-        const hedge = crop.style === 'tea' || crop.style === 'vineyard' || crop.style === 'lavender' || (stoneContour && crop.style === 'gobelet');
+        const hedge = crop.style === 'tea' || crop.style === 'vineyard' || crop.style === 'lavender';
         const polished = !ARROZAL_BASE;
         const row = polished && !!L.row;
         // Arroz na água: mudas em fileiras abertas (a lâmina é o que a parcela mostra). Polido: fileiras mais juntas e touceiras
@@ -3369,12 +3358,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // (O passo do polido paga o talhão inteiro, colado no vizinho: um pouco mais aberto que no miolo de 95%, com touceiras maiores.)
         const rg = row ? L.rowGap * dens * spread : polished && flooded ? 0.054 * dens * spread : polished && crop.dry ? 0.04 * dens * spread : (flooded ? 0.058 : L.rowGap) * dens * spread;
         const rs = row ? TEA_ROW_STEP : polished && flooded ? 0.049 * dens * spread : polished && crop.dry ? 0.035 * dens * spread : (flooded ? 0.054 : L.step) * dens * spread;
-        const grow = stoneContour ? 1.17 : polished && flooded ? 0.9 : polished && crop.dry ? 1.2 : flooded ? 0.72 : 1;
-        // Mesmo fora das faixas do material, a lavanda em terraço começa como muda e acompanha a prévia da mancha.
-        const stage = terraceBand && crop.style === 'lavender' ? opts.fieldPose?.stage ?? 3 : undefined;
-        // A touceira de lavanda já ocupa quase 0,11 na direção da fileira. Evita empilhar três no mesmo trecho.
-        const spacing = stage !== undefined ? Math.max(rs, 0.071) : rs;
-        rows.rows(rg, spacing, flooded ? 0.012 : 0.01, pr2, (x, y, z, dx, dz, d) => {
+        const grow = polished && flooded ? 0.9 : polished && crop.dry ? 1.2 : flooded ? 0.72 : 1;
+        rows.rows(rg, rs, flooded ? 0.012 : 0.01, pr2, (x, y, z, dx, dz, d) => {
           if (!free(x, z, 0) || (cell && clear(x, z) < 0.02)) return;
           const edgeT = smooth(0, 0.035, d);
           let c = vary(pr2, pr2() < 0.7 ? base : tc(pick(pr2, crop.colors)), 0.06);
@@ -3384,7 +3369,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           // diferente do vizinho lia como gomos soltos); só a altura e a largura afinam na ponta da fileira.
           const hs = (isLush ? 1.12 : 1) * (0.55 + 0.45 * edgeT);
           if (row) D(`row:${crop.style}`, x, y, z, yawTo(dx, dz), [(rs * TEA_ROW_OVER) / rice.TEA_ROW_LEN, hs, hs], isLush ? base.clone().lerp(LUSH, 0.22) : base);
-          else if (stage !== undefined) D(stage === 0 ? 'crop:lavender-shoot' : 'crop:lavender', x, y, z, yawTo(dx, dz), s * (0.76 + stage * 0.08), c);
           else D(`crop:${crop.style}`, x, y, z, hedge ? yawTo(dx, dz) : pr2() * Math.PI * 2, s, c);
         }, row ? 0 : 1);
         // Vida no arrozal (Theme.terraces.paddy), por um gerador à parte: o talhão colhido do arroz maduro com o varal de secagem e
@@ -3613,8 +3597,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const meta = opts.houses[i];
     // Uma casa dominante grande de cumeeira paralela à rua (de longe ela se lê sozinha) e, ao redor,
     // casas médias e pequenas nos lotes extras. Escala anisotrópica (kx, kz) do D27 por cima da escala do lote.
-    const s = small ? randRange(R, small[0], small[1]) * (kind.body === 'long' ? 0.85 : 1) : randRange(R, 1.65, 1.95) * (kind.body === 'long' ? 0.9 : 1);
-    const sy = randRange(R, 0.92, 1.12);
+    const s = villageStep ? (small ? randRange(R, small[0], small[1]) : randRange(R, 1.61, 1.77)) * (kind.body === 'long' ? 0.94 : 1)
+      : small ? randRange(R, small[0], small[1]) * (kind.body === 'long' ? 0.85 : 1) : randRange(R, 1.65, 1.95) * (kind.body === 'long' ? 0.9 : 1);
+    const sy = villageStep ? randRange(R, 0.99, 1.04) : randRange(R, 0.92, 1.12);
     let ry = sector >= 0 ? baseAng + (R() - 0.5) * 0.08 : baseAng + (R() < 0.5 ? 0 : Math.PI / 2) + (R() - 0.5) * 0.12;
     // 25% das casas de vila giram (um quarto delas 90°, o resto ±20°) para quebrar a grade de cumeeiras.
     if (sector >= 0) {
@@ -3623,12 +3608,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (rowBase) {
         if (q < 0.1) ry += Math.PI / 2;
         else if (q < 0.25) ry += sg * 0.35;
-      } else if (!small && q < 0.25) ry += sg * 0.12;
+      } else if (!villageStep && !small && q < 0.25) ry += sg * 0.12;
     }
     const kx0 = randRange(prng, 0.8, kind.body === 'long' ? 1.1 : 1.3), kz0 = randRange(prng, 0.8, 1.3);
     // Na fileira o lote é estreito e fundo (a casa de canal): a frente fica em 0,8 a 1,05 e o fundo em 1 a 1,3.
     const kx = ask ? 0.8 + (kx0 - 0.8) * 0.5 : kx0, kz = ask ? 1 + (kz0 - 0.8) * 0.6 : kz0;
-    const sc: [number, number, number] = [s * kx, s * sy, s * kz];
+    const sc: [number, number, number] = villageStep ? [s * (0.78 + 0.2 * kx), s * sy, s * (0.78 + 0.2 * kz)] : [s * kx, s * sy, s * kz];
     let row: RowSpot | undefined;
     if (ask && sector >= 0) {
       // Fileira: a fachada na linha da rua (`ROW_FRONT`), a porta (+z do kit) virada para ela e o lado encostado na vizinha.
@@ -3788,11 +3773,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const [mx, mz] = edgeMid(i);
       const ux = mx / INR, uz = mz / INR;
       const side = rng() < 0.5 ? 1 : -1;
-      const lots: [number, number][] = villageStep ? [[0.68, side], [0.45, -side]] : [[0.52, side], [0.4, -side]];
+      // Recolhe a fileira alta para que as fundações não avancem sobre a descida da borda.
+      const upper = villageStep && ux * gradeX + uz * gradeZ > 0;
+      const lots: [number, number][] = villageStep ? [[upper ? 0.49 : 0.67, side], [upper ? 0.49 : 0.54, -side]] : [[0.52, side], [0.4, -side]];
       const n = rng() < (villageStep ? 0.47 : 0.3) ? 2 : 1;
       for (let k = 0, tries = 0; k < n && tries < 4; tries++) {
         const [along, sd] = lots[villageStep ? (tries + i) % 2 : (k + (tries > 0 ? 1 : 0)) % 2];
-        const off = (villageStep && along < 0.5 ? 0.14 : 0.2) * (tries > 1 ? -sd : sd);
+        const off = (villageStep ? 0.18 : 0.2) * (tries > 1 ? -sd : sd);
         const hx = ux * INR * along - uz * off, hz = uz * INR * along + ux * off;
         if (!free(hx, hz, villageStep ? 0.34 : 0.3) || clear(hx, hz) < 0.15 || Math.hypot(hx, hz) > INR - 0.12) continue;
         addHouse(hx, hz, sectorAng, i, [ux * INR * along - uz * 0.03 * Math.sign(off), uz * INR * along + ux * 0.03 * Math.sign(off)], undefined, rows && { along: INR * along, dir: 0, sd: Math.sign(off), dom: houses.length });
@@ -3863,6 +3850,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const sc = (range[0] + range[1]) / 2;
         const off = slot ? sd * (ROW_FRONT + houseR(sc) * 0.75) : sd * (0.17 + r4() * 0.08 + houseR(sc) * 0.6);
         const hx = ux * INR * along - uz * off, hz = uz * INR * along + ux * off;
+        if (villageStep && (Math.hypot(hx, hz) > 0.63 || (hx * gradeX + hz * gradeZ > 0 && along > 0.57))) continue;
         if (!free(hx, hz, 0.06) || clear(hx, hz) < 0.1 || Math.hypot(hx, hz) > INR - 0.1) continue;
         if (houses.some((h) => Math.hypot(h.x - hx, h.z - hz) < houseR(h.s) + houseR(sc) + 0.03)) continue;
         if (trees.some(([tx, tz, ts]) => Math.hypot(tx - hx, tz - hz) < 0.05 * ts + houseR(sc))) continue;
@@ -3885,6 +3873,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         else lo = h.al - h.hw;
         k++;
       }
+    } else if (villageStep) {
+      // Enfrenta a casa do outro lado da rua com uma fachada de escala semelhante.
+      lotsAt(1, [1.49, 1.62]);
     } else {
       lotsAt(1, [1.35, 1.55]);
       lotsAt(r4() < 0.7 ? 1 : 0, [1.05, 1.25]);
@@ -3897,6 +3888,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (roll > 0.6 || !free(bx, bz, 0.07) || clear(bx, bz) < 0.06 || Math.hypot(bx, bz) > INR - 0.1) continue;
       if (houses.some((h) => Math.hypot(h.x - bx, h.z - bz) < houseR(h.s) + 0.06)) continue;
       if (pick1 < 0.45) {
+        if (villageStep) continue;
         // Galpão: casa pequena de paredes e telhado escuros, sem fumaça.
         const gi = houseKinds.find(([k]) => !isTower(theme.houses[k].body) && theme.houses[k].body !== 'long')?.[0] ?? 0;
         const ry = sectorAng + (r4() < 0.5 ? 0 : Math.PI / 2);
