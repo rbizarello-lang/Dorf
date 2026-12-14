@@ -1,10 +1,13 @@
 // Chão compacto (O1, `src/render/groundMesh.ts`): soldar os vértices e passar cor e pesos a 16 bits não pode mudar o chão.
 // O oráculo é próprio: desfaz o índice e compara com os triângulos soltos do `buildTile`, vértice a vértice, e confere com um conjunto
 // de chaves de texto (outra conta, sem a tabela de dispersão) que a soldagem não deixou repetido nem juntou vértices diferentes.
+import { Frustum, Matrix4, Object3D, OrthographicCamera, Vector3 } from 'three/webgpu';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
 import { GROUND_COLOR_RANGE, groundClip, groundGeometry, packGround, PADDY_A, PADDY_STAGE, TULIP_OFF, TULIP_TOP, weldGround } from '../src/render/groundMesh';
 import { buildTile } from '../src/render/tileBuilder';
+import { Chunk } from '../src/render/chunk';
+import { makeGroundMaterial, makeWaterMaterial } from '../src/render/materials';
 import { THEMES } from '../src/themes/themes';
 
 let fails = 0;
@@ -100,6 +103,49 @@ ok(unique / loose < 0.6, `a soldagem deixou ${((unique / loose) * 100).toFixed(0
 }
 
 console.log(`chão compacto: ${tiles} peças de ${THEMES.length} temas, ${loose} vértices soltos viram ${unique} únicos (${((unique / loose) * 100).toFixed(1)}%, pior peça ${(worst * 100).toFixed(0)}%)`);
+// O recorte usa as posições desenhadas e inclui as faixas reescritas ou reaproveitadas.
+{
+  const lib = { ground: makeGroundMaterial(), water: makeWaterMaterial() };
+  const parent = new Object3D();
+  const base = new Chunk(lib, parent, false);
+  const tight = new Chunk(lib, parent, true);
+  const template = buildTile(Array<T>(6).fill(T.Grass), 42, THEMES[0], { detail: 0.4, houses: [] });
+  const tri = new Float32Array([-0.01, 0, 0, 0.01, 0, 0, 0, 0, 0.01]);
+  const piece = {
+    ...template, pos: tri, col: new Float32Array(9), splat: new Float32Array(12),
+    water: tri, wflow: new Float32Array(6), wbed: new Float32Array(12),
+  };
+  const m = new Matrix4().makeTranslation(3, 0, 2);
+  const slot = tight.append(piece, m);
+  const range = { start: slot.start, count: slot.count, capacity: slot.capacity };
+  base.append(piece, m);
+  const view = (x: number, y: number, z: number) => {
+    const cam = new OrthographicCamera(-0.01, 0.01, 0.01, -0.01, 0.01, 0.03);
+    cam.position.set(x, y, z + 0.02);
+    cam.lookAt(new Vector3(x, y, z));
+    cam.updateMatrixWorld();
+    return new Frustum().setFromProjectionMatrix(cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse));
+  };
+
+  for (const mesh of [tight.ground, tight.water]) {
+    ok(mesh.intersectsFrustum(view(3, 0.0924, 2)), 'recorte: a folga inclui a crista da onda');
+    ok(!mesh.intersectsFrustum(view(8, 0, 2)), 'recorte: a malha fica fora de uma vista vazia');
+    ok(mesh.geometry.boundingSphere!.center.equals(new Vector3(3, 0, 2)), 'recorte: o centro de ordenação usa o centro da peça');
+  }
+  ok(base.ground.intersectsFrustum(view(8, 0, 2)), 'recorte: a esfera antiga continua no controle');
+
+  const updated = new Matrix4().makeRotationY(Math.PI / 3).setPosition(3, 5, 2);
+  tight.replaceGround(slot, piece, updated);
+  tight.replaceWater(range, piece, updated);
+  ok(tight.ground.intersectsFrustum(view(3, 5, 2)) && tight.water.intersectsFrustum(view(3, 5, 2)), 'recorte: inclui o novo relevo após reescrita');
+  tight.remove(slot, range, 3, 2);
+  tight.append(piece, updated.setPosition(3, 6, 2));
+  ok(tight.ground.intersectsFrustum(view(3, 6, 2)) && tight.water.intersectsFrustum(view(3, 6, 2)), 'recorte: inclui as faixas reaproveitadas');
+  tight.dispose(parent);
+  base.dispose(parent);
+  lib.ground.dispose();
+  lib.water.dispose();
+}
 if (fails) {
   console.error(`${fails} falha(s)`);
   process.exit(1);

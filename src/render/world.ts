@@ -30,6 +30,7 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
+import { boardClarity } from './boardClarity';
 import { A, fogNode } from './atmosphere';
 import { CL, makeCloudMesh } from './clouds';
 import { seaMap } from './seaMap';
@@ -758,6 +759,12 @@ export class World {
       this.applySky();
     }
   }
+  /** Contorno interno da moldura no destino, antes de a animação da base chegar lá. */
+  maqueteBounds() {
+    if (!this.mini.base) return null;
+    const { x, y: z, z: radius } = this.miniGoal;
+    return { x, y: this.voidMesh.position.y, z, radius };
+  }
   /** Centro e raio da base de maquete e onde anda a joaninha (gancho de captura do estudo de miniatura). */
   miniInfo() {
     return this.maquete && this.mini.base ? { x: this.miniNow.x, z: this.miniNow.y, r: this.miniNow.z, bug: this.maquete.bugAt() } : null;
@@ -1360,6 +1367,8 @@ export class World {
     const sea = this.voidU.sea.value > 0;
     if (sea) this.slotMat.color.copy(s.line);
     else this.slotMat.color.copy(s.fill).multiply(sand ? SLOT_DAY_SAND : SLOT_DAY);
+    // Sobre as dunas menos saturadas, a cor antiga da mira se confundia com a areia.
+    if (boardClarity && sand && !this.voidU.cap.value) this.slotMat.color.multiplyScalar(0.63 + 0.37 * s.night);
     // O anel de foco branco pesava sobre fundo claro (D57): mais leve onde o entorno é claro (mede o `fill` da hora, então à noite volta ao normal).
     this.hoverLight = sea ? 0 : THREE.MathUtils.smoothstep(0.2126 * s.fill.r + 0.7152 * s.fill.g + 0.0722 * s.fill.b, 0.45, 0.75);
     this.slotMat.color.lerp(SLOT_MOON, s.night * (sand ? 0.3 : sea ? 0.5 : 0.55));

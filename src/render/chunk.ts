@@ -1,6 +1,7 @@
 // Bloco do chão e da água de 8×8 peças (`Chunk`): só cresce, salvo a troca de trecho das Encostas (invariante 10). Saiu do
 // world.ts no ponto 7 da auditoria (dezembro de 2026).
 import * as THREE from 'three/webgpu';
+import { tightBounds } from './boardClarity';
 import { retire } from './retire';
 import type { Lib } from './lib';
 import { GROUND_COLOR_RANGE, groundAttr16, packGround, tulipAlpha, weldGround, type Weld } from './groundMesh';
@@ -23,10 +24,38 @@ export interface GroundSlot {
   vCount: number;
 }
 
+// A onda desloca o chão e a água em y: 0,042 × a força máxima de 2,2 (materiais e World.ripple).
+const RIPPLE_PAD = 0.1;
+const vertex = new THREE.Vector3();
+const worldBounds = new THREE.Sphere();
+
+class ChunkMesh extends THREE.Mesh {
+  readonly bounds: THREE.Box3 | undefined;
+  private cullSphere = new THREE.Sphere();
+
+  constructor(material: THREE.Material, tight: boolean) {
+    super(new THREE.BufferGeometry(), material);
+    this.receiveShadow = true;
+    if (tight) this.bounds = new THREE.Box3();
+  }
+
+  updateCullSphere() {
+    if (!this.bounds || this.bounds.isEmpty()) return;
+    this.bounds.getBoundingSphere(this.cullSphere);
+    this.cullSphere.radius += RIPPLE_PAD;
+  }
+
+  override intersectsFrustum(frustum: THREE.Frustum | THREE.FrustumArray) {
+    if (!this.bounds || this.bounds.isEmpty()) return super.intersectsFrustum(frustum);
+    // geometry.boundingSphere continua fornecendo o centro de ordenação de antes ao renderizador.
+    return frustum.intersectsSphere(worldBounds.copy(this.cullSphere).applyMatrix4(this.matrixWorld));
+  }
+}
+
 /** Buffer de vértices "somente acrescenta" para o chão e a água de um bloco de 8×8 peças. */
 export class Chunk {
-  readonly ground: THREE.Mesh;
-  readonly water: THREE.Mesh;
+  readonly ground: ChunkMesh;
+  readonly water: ChunkMesh;
   // Chão (O1): vértices soldados com índice, cor e pesos em 16 bits normalizados (`groundMesh.ts`). Com triângulos soltos em float32
   // o chão de 300 peças ocupava 77 MB, mais a cópia da GPU.
   private gPos = new Float32Array(0);
@@ -45,11 +74,9 @@ export class Chunk {
   private freeGround: GroundSlot[] = [];
   private freeWater: WaterRange[] = [];
 
-  constructor(lib: Lib, parent: THREE.Object3D) {
-    this.ground = new THREE.Mesh(new THREE.BufferGeometry(), lib.ground);
-    this.ground.receiveShadow = true;
-    this.water = new THREE.Mesh(new THREE.BufferGeometry(), lib.water);
-    this.water.receiveShadow = true;
+  constructor(lib: Pick<Lib, 'ground' | 'water'>, parent: THREE.Object3D, tight = tightBounds) {
+    this.ground = new ChunkMesh(lib.ground, tight);
+    this.water = new ChunkMesh(lib.water, tight);
     this.water.visible = false;
     parent.add(this.ground, this.water);
   }
@@ -58,7 +85,7 @@ export class Chunk {
     const e = m.elements;
     const ground = this.appendGround(b, m);
     const water = this.appendWater(b, m);
-    // Esfera envolvente aproximada a partir dos centros das peças (frustum culling por bloco).
+    // Esfera de ordenação, também usada para recorte quando o ensaio está desligado.
     this.centerSum.x += e[12];
     this.centerSum.z += e[14];
     this.tiles++;
@@ -194,6 +221,7 @@ export class Chunk {
   private writeWater(start: number, b: TileBuild, m: THREE.Matrix4) {
     const e = m.elements;
     const count = b.water.length / 3;
+    const bounds = this.water.bounds;
     for (let i = 0; i < count; i++) {
       const x = b.water[i * 3], y = b.water[i * 3 + 1], z = b.water[i * 3 + 2];
       const fx = b.wflow[i * 2], fz = b.wflow[i * 2 + 1];
@@ -201,9 +229,11 @@ export class Chunk {
       this.wPos[v * 3] = e[0] * x + e[4] * y + e[8] * z + e[12];
       this.wPos[v * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
       this.wPos[v * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      if (bounds) bounds.expandByPoint(vertex.fromArray(this.wPos, v * 3));
       this.wFlow[v * 2] = e[0] * fx + e[8] * fz;
       this.wFlow[v * 2 + 1] = e[2] * fx + e[10] * fz;
     }
+    this.water.updateCullSphere();
     this.wBed.set(b.wbed, start * 4);
     for (const [name, size] of [['position', 3], ['wflow', 2], ['wbed', 4]] as const) {
       const a = this.water.geometry.getAttribute(name) as THREE.BufferAttribute;
@@ -277,14 +307,16 @@ export class Chunk {
    * Avisa a GPU só dessas faixas, ou do vetor inteiro com `full` (a geometria acabou de crescer).
    */
   private writeGround(slot: GroundSlot, b: TileBuild, m: THREE.Matrix4, w: Weld, full = false) {
-    const e = m.elements, src = b.pos, P = this.gPos, I = this.gIdx;
+    const e = m.elements, src = b.pos, P = this.gPos, I = this.gIdx, bounds = this.ground.bounds;
     for (let k = 0; k < w.unique; k++) {
       const i = w.first[k] * 3, o = (slot.vStart + k) * 3;
       const x = src[i], y = src[i + 1], z = src[i + 2];
       P[o] = e[0] * x + e[4] * y + e[8] * z + e[12];
       P[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
       P[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      if (bounds) bounds.expandByPoint(vertex.fromArray(P, o));
     }
+    this.ground.updateCullSphere();
     packGround(b, w, this.gCol, this.gSpl, slot.vStart);
     // A retirada de um talude encurta a malha. Preserve o estágio em toda a faixa reservada, como em setTulipStage.
     if (b.tulipStage !== undefined && w.unique < slot.vCount) {

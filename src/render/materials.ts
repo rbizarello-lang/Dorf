@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { boardClarity } from './boardClarity';
 import {
   BRDF_GGX,
   BRDF_Lambert,
@@ -233,8 +234,10 @@ export const slotHex = () => {
   const p = abs(positionGeometry.xz);
   // 0 no meio, 1 na borda do hexágono.
   const d = max(p.y, p.x.mul(0.8660254).add(p.y.mul(0.5))).div(0.9 * 0.8660254);
-  const line = smoothstep(1 - SLOT_LINE_W - 0.03, 1 - SLOT_LINE_W, d);
-  const fill = slotNear().mul(1 - SLOT_REST_FILL).add(SLOT_REST_FILL);
+  const width = boardClarity ? 0.038 : SLOT_LINE_W;
+  const line = smoothstep(1 - width - 0.03, 1 - width, d);
+  const restFill = boardClarity ? 0.36 : SLOT_REST_FILL;
+  const fill = slotNear().mul(1 - restFill).add(restFill);
   const rest = max(slotAlpha.mul(fill), line.mul(slotAlpha.mul(SLOT_LINE_GAIN).max(SLOT_LINE_MIN))).min(1);
   return mix(slotAlpha, rest, slotRest);
 };
@@ -1595,7 +1598,9 @@ export function makeFallMaterial() {
 const footShade = (d: N): N => {
   const wide = float(1).sub(smoothstep(0.0, 1.3, d)).pow(1.5);
   const tight = float(1).sub(smoothstep(0.0, 0.35, d)).pow(2);
-  return float(1).sub(wide.mul(0.66)).mul(float(1).sub(tight.mul(0.4)));
+  // A penumbra larga se acumula dos dois lados de uma casa cercada.
+  // Mantém o filete escuro encostado na parede, alivia o fundo do encaixe.
+  return float(1).sub(wide.mul(boardClarity ? 0.44 : 0.66)).mul(float(1).sub(tight.mul(0.4)));
 };
 /** Cor da laje das casas vazias: a do material com a sombra de contato no ponto, lida do mapa do mar (sem malha nem passe novo). */
 export const slotFoot = (): N => materialColor.mul(footShade(texture(seaMap.texture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(SEA_DMAX)));
@@ -1659,6 +1664,8 @@ export function makeVoidMaterial() {
   // do tema se mantém igual ao fundo e à névoa, que não são iluminados).
   const m = new SeaMaterial({ roughness: 1, metalness: 0 });
   m.envMapIntensity = 0;
+  // O mapa acompanha também as reentrâncias e os vazios no interior da ilha.
+  const coast = texture(seaMap.texture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(SEA_DMAX).toVar();
   const grid = Fn(() => {
     const p = positionWorld.xz;
     const qf = p.x.mul(2 / 3);
@@ -1681,7 +1688,7 @@ export function makeVoidMaterial() {
     const inner = float(1).sub(smoothstep(float(0.8).sub(aa), float(0.8), hd));
     const dist = length(p.sub(u.center));
     const band = smoothstep(u.radius, u.radius.add(4), dist);
-    const fade = float(1).sub(band);
+    const fade = boardClarity ? float(1).sub(smoothstep(1.1, 2.45, coast)) : float(1).sub(band);
     // Papel: grão miúdo e fibras compridas, ±3%.
     const grain = texture(noiseTex, p.div(4)).b.sub(0.5).mul(0.06);
     const fiber = texture(noiseTex, vec2(p.x.div(3), p.y.div(30))).g.sub(0.5).mul(0.04);
@@ -1704,7 +1711,7 @@ export function makeVoidMaterial() {
   // que lambe a areia, água rasa e turquesa que vai ficando funda; mais longe que o raio
   // explorado, tudo desbota para a cor do fundo, para o mar não parecer infinito.
   const p = positionWorld.xz;
-  const d = texture(seaMap.texture, p.div(GROUND_EXTENT * 2).add(0.5)).r.mul(SEA_DMAX).toVar();
+  const d = coast;
   const t = U.time;
   const far = smoothstep(u.radius.add(3), u.radius.add(11), length(p.sub(u.center)));
   const big = texture(waterTex, p.mul(0.23).add(vec2(t.mul(-0.004), t.mul(0.006))));
@@ -1795,7 +1802,15 @@ export function makeVoidMaterial() {
     return mix(col.mul(float(1).sub(dust)), u.bg.mul(0.95), farS.mul(0.8));
   })();
 
-  const surround = mix(mix(grid.mul(u.landDim), seaLook.mul(u.seaDim), u.sea), mix(sandLook, capimLook, u.cap).mul(u.landDim), u.sand);
+  let dry = mix(sandLook, capimLook, u.cap).mul(u.landDim);
+  if (boardClarity) {
+    // Deixa areia e chapada mais discretas junto da ilha. O horizonte retoma a
+    // cor da névoa e a noite conserva o luar. A paleta do terreno não muda.
+    const k = float(1).sub(smoothstep(2, 6, d)).mul(float(1).sub(U.night)).mul(mix(1, 0.68, u.cap));
+    const gray = dot(dry, vec3(0.2126, 0.7152, 0.0722));
+    dry = mix(dry, mix(dry, vec3(gray), 0.29).mul(vec3(0.76, 0.8, 0.86)), k);
+  }
+  const surround = mix(mix(grid.mul(u.landDim), seaLook.mul(u.seaDim), u.sea), dry, u.sand);
   // Mar e areia usam a luz da cena (sol, sombra do tabuleiro). A areia guarda mais emissão que o mar:
   // sob o céu colorido de um tema (Marte) a parte iluminada sozinha tingiria demais a cor dela.
   const dim = float(1).sub(U.night.mul(0.7));

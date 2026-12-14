@@ -27,6 +27,7 @@ import { onGraphicsLost, readGpuInfo } from './render/gpu';
 import { autoStartTier, gpuName, tierForGpu } from './render/gpuTier';
 import { A as FOG } from './render/atmosphere';
 import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
+import { boardClarity } from './render/boardClarity';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, setSeamOff, WEATHER_SECONDS, World, type Luz } from './render/world';
@@ -479,9 +480,11 @@ function showA11y() {
     if (viva !== null) store.set('viva', viva);
     const maquete = (form.querySelector('input[name="maquete"]') as HTMLInputElement).checked;
     if (maquete !== maqueteOn) {
+      const hadBase = miniParts().includes('base');
       maqueteOn = maquete;
       store.set('maquete', maquete ? '1' : '0');
       world.setMiniatura(miniParts());
+      if (!hadBase && miniParts().includes('base')) frameMaquete(false);
     }
     applyA11y();
     // Só duas opções mudam o que o mapa desenha: as cores seguras (o tema) e a Paisagem viva (os estágios). As outras são da
@@ -1158,6 +1161,27 @@ function frameCamera(instant: boolean) {
     world.rig.target.copy(world.rig.goal);
     world.rig.dist = world.rig.goalDist;
     world.rig.yaw = world.rig.goalYaw;
+  }
+}
+
+/** Abre espaço para a moldura ao entrar na Maquete, com um teto para preservar a escala das peças. */
+function frameMaquete(instant: boolean) {
+  if (!boardClarity || params.get('enquadra') === '0') return;
+  const rig = world.rig;
+  // Os ganchos de captura têm prioridade sobre o enquadramento inicial.
+  if (numQ('zoom', rig.minDist, rig.maxDist) !== undefined ||
+      ['focus', 'coast', 'spring', 'step', 'cordada', 'at', 'fall', 'gallery'].some((key) => params.has(key))) return;
+  const base = world.maqueteBounds();
+  if (!base) return;
+  const rim: THREE.Vector3[] = [];
+  for (let i = 0; i < 24; i++) {
+    const a = i * Math.PI / 12;
+    rim.push(new THREE.Vector3(base.x + base.radius * Math.cos(a), base.y, base.z + base.radius * Math.sin(a)));
+  }
+  frameBoard(rig, world.camera, rim, undefined, 1.45, rig.maxDist, true);
+  if (instant) {
+    rig.target.copy(rig.goal);
+    rig.dist = rig.goalDist;
   }
 }
 
@@ -3461,6 +3485,7 @@ function start(data: unknown) {
   // Inclinação guardada (ajuste em radianos) ou pedida pela URL (graus acima do chão, para capturas).
   const savedTilt = Number(store.get('tilt'));
   if (store.get('tilt') !== null && Number.isFinite(savedTilt) && Math.abs(savedTilt) <= 1) world.rig.tilt = world.rig.goalTilt = world.rig.clampTilt(savedTilt);
+  frameMaquete(true);
   const pitchDeg = Number(params.get('pitch'));
   if (params.has('pitch') && Number.isFinite(pitchDeg) && pitchDeg >= PITCH_MIN * THREE.MathUtils.RAD2DEG - 1e-6 && pitchDeg <= PITCH_MAX * THREE.MathUtils.RAD2DEG + 1e-6) {
     world.rig.tilt = world.rig.goalTilt = pitchDeg * THREE.MathUtils.DEG2RAD - world.rig.basePitch(world.rig.goalDist);
