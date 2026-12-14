@@ -1132,6 +1132,7 @@ export class World {
       U.iceSnow.value.set(theme.iceFields.snow);
     }
     const tulip = bandCrop(theme);
+    U.tulipGarden.value = tulip?.style === 'tulip' ? 1 : 0;
     if (tulip) {
       U.tulipSoil.value.set(tulip.soil);
       for (let i = 0; i < U.tulipColors.length; i++) U.tulipColors[i].value.set(tulip.colors[i % tulip.colors.length]);

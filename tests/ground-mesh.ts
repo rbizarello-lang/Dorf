@@ -6,7 +6,7 @@ import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
 import { GROUND_COLOR_RANGE, groundClip, groundGeometry, packGround, PADDY_A, PADDY_STAGE, TULIP_OFF, TULIP_TOP, weldGround } from '../src/render/groundMesh';
 import { buildTile } from '../src/render/tileBuilder';
-import { Chunk } from '../src/render/chunk';
+import { Chunk, type WaterRange } from '../src/render/chunk';
 import { makeGroundMaterial, makeWaterMaterial } from '../src/render/materials';
 import { THEMES } from '../src/themes/themes';
 
@@ -108,7 +108,7 @@ console.log(`chão compacto: ${tiles} peças de ${THEMES.length} temas, ${loose}
   const lib = { ground: makeGroundMaterial(), water: makeWaterMaterial() };
   const parent = new Object3D();
   const base = new Chunk(lib, parent, false);
-  const tight = new Chunk(lib, parent, true);
+  const tight = new Chunk(lib, parent, true, true);
   const template = buildTile(Array<T>(6).fill(T.Grass), 42, THEMES[0], { detail: 0.4, houses: [] });
   const tri = new Float32Array([-0.01, 0, 0, 0.01, 0, 0, 0, 0, 0.01]);
   const piece = {
@@ -143,6 +143,76 @@ console.log(`chão compacto: ${tiles} peças de ${THEMES.length} temas, ${loose}
   ok(tight.ground.intersectsFrustum(view(3, 6, 2)) && tight.water.intersectsFrustum(view(3, 6, 2)), 'recorte: inclui as faixas reaproveitadas');
   tight.dispose(parent);
   base.dispose(parent);
+  lib.ground.dispose();
+  lib.water.dispose();
+}
+// Desfaz o índice como a GPU e compara todos os atributos, na ordem de desenho.
+{
+  const lib = { ground: makeGroundMaterial(), water: makeWaterMaterial() };
+  const parent = new Object3D();
+  const base = new Chunk(lib, parent, false, false);
+  const packed = new Chunk(lib, parent, false, true);
+  const attrs = ['position', 'normal', 'wflow', 'wbed'] as const;
+  const sameArray = (a: Float32Array, b: Float32Array) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
+  const compare = (from: WaterRange, to: WaterRange, name: string) => {
+    const oldGeo = base.water.geometry, newGeo = packed.water.geometry;
+    const ix = newGeo.getIndex()!;
+    ok(from.count === to.count, `${name}: mesma contagem de cantos`);
+    for (const attr of attrs) {
+      const a = oldGeo.getAttribute(attr), b = newGeo.getAttribute(attr);
+      let mismatches = 0;
+      for (let i = 0; i < from.count; i++) {
+        for (let j = 0; j < a.itemSize; j++) {
+          if (!Object.is(a.getComponent(from.start + i, j), b.getComponent(ix.getX(to.start + i), j))) mismatches++;
+        }
+      }
+      ok(mismatches === 0, `${name}: ${mismatches} componentes diferentes de ${attr}`);
+    }
+    ok(base.waterDigest(from.start, from.count) === packed.waterDigest(to.start, to.count), `${name}: digest igual`);
+    const a = base.freightWater(from.start, from.count, true), b = packed.freightWater(to.start, to.count, true);
+    ok(a.start === b.start && a.count === b.count && sameArray(a.pos, b.pos) && sameArray(a.bed, b.bed), `${name}: triângulos e leito da rota idênticos`);
+  };
+  const cases = [];
+  for (let i = 0; i < 27; i++) {
+    const edges = [T.Water, T.Grass, T.Field, i % 2 ? T.Water : T.Grass, T.Forest, T.Village];
+    const b = buildTile(edges, 500 + i * 7919, THEMES[i % THEMES.length], { detail: 0.4, houses: [], levels: { own: 1, nb: [0, 1, 1, 2, 1, 1] } });
+    const m = new Matrix4().makeRotationY(i * Math.PI / 3).setPosition(i % 8, 0.125 * (i % 3), Math.floor(i / 8));
+    cases.push({ from: base.append(b, m), to: packed.append(b, m), b, m });
+  }
+  for (const { from, to } of cases) {
+    compare(from, to, `rio assentado ${from.start}`);
+    ok(base.groundDigest(from.gStart, from.gCount) === packed.groundDigest(to.gStart, to.gCount), 'água indexada preserva o chão');
+  }
+  const oldGeo = base.water.geometry, newGeo = packed.water.geometry;
+  const bytes = (geo: typeof oldGeo) => attrs.reduce((total, name) => total + geo.getAttribute(name).array.byteLength, geo.getIndex()?.array.byteLength ?? 0);
+  ok(base.triangles() === packed.triangles(), 'a indexação preserva o número de triângulos');
+  ok(bytes(newGeo) < bytes(oldGeo) * 0.8, 'a reserva de vértices e índices da água diminui');
+  console.log(`água indexada: 27 peças, ${bytes(oldGeo)} → ${bytes(newGeo)} bytes reservados nos buffers da água`);
+
+  const { from, to, b, m } = cases[0];
+  const own = to.start;
+  const flow = b.wflow.map((_, i) => i * 0.03125);
+  const snapshot = packed.freightWater(to.start, to.count, true);
+  ok(base.setFlow(from, { ...b, wflow: flow }, m) && packed.setFlow(to, { ...b, wflow: flow }, m), 'correnteza reescrita');
+  ok(to.start === own, 'mudar a corrente não muda a ordem de desenho mesmo ao desdobrar vértices');
+  compare(from, to, 'correnteza diferente para cada canto');
+  compare(cases[1].from, cases[1].to, 'peça vizinha após desdobrar vértices');
+  const short = { water: b.water.slice(0, 9), wflow: b.wflow.slice(0, 6), wbed: b.wbed.slice(0, 12) };
+  base.replaceWater(from, short, m);
+  packed.replaceWater(to, short, m);
+  compare(from, to, 'faixa encurtada');
+  const ix = packed.water.geometry.getIndex()!;
+  const anchor = ix.getX(to.start + to.count);
+  ok(Array.from({ length: to.capacity - to.count }, (_, i) => ix.getX(to.start + to.count + i)).every((v) => v === anchor), 'sobra da faixa só contém triângulos degenerados');
+  base.remove(from, from, m.elements[12], m.elements[14]);
+  packed.remove(to, to, m.elements[12], m.elements[14]);
+  const reusedFrom = base.append(b, m), reusedTo = packed.append(b, m);
+  ok(reusedTo.start === own, 'faixa de índices da água reaproveitada');
+  compare(reusedFrom, reusedTo, 'faixa reaproveitada');
+  const restored = packed.freightWater(reusedTo.start, reusedTo.count, true);
+  ok(sameArray(snapshot.pos, restored.pos) && sameArray(snapshot.bed, restored.bed), 'reuso preserva cópia entregue às barcas');
+  base.dispose(parent);
+  packed.dispose(parent);
   lib.ground.dispose();
   lib.water.dispose();
 }

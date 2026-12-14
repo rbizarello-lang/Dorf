@@ -123,7 +123,8 @@ for (const c of cases) {
   const problems = [];
   let note = '';
   try {
-    await page.goto(`${base}?${c.q}&quality=medium&webgl`);
+    const garden = process.env.JARDINS === '1' ? '&jardins=vivos&agua=indexada&mesa=clara&blocos=justos' : '';
+    await page.goto(`${base}?${c.q}&quality=medium&webgl${garden}`);
     await page.waitForFunction(() => typeof window.__sceneSig === 'function' && window.__stats, null, { timeout: TIMEOUT });
     const settle = async () => {
       // Faz as quedas assentarem e espera esvaziar as filas de Encostas e Paisagem viva. Só desiste quando a fila PARA de
