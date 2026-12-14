@@ -6,7 +6,8 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { launch } from '../browser.mjs';
 
-const file = pathToFileURL('.cache/terracos-regionais/dist/index.html');
+const hay = process.env.FENO === '1';
+const file = pathToFileURL(hay ? '.cache/feno/Retalhos-Feno/luz-jogo.html' : '.cache/terracos-regionais/dist/index.html');
 const webgl = process.env.GL !== '0';
 const timeout = 90_000;
 // Com a semente 26 após 17 jogadas gulosas, neighbors dá máscara 3 no giro zero desta peça.
@@ -53,7 +54,8 @@ async function run(style) {
   });
   try {
     const url = new URL(file);
-    url.search = `mode=terra&viva=1&theme=provenca&magra=regional&seed=26&talude=${style}&auto=17&quality=medium&segue=0${webgl ? '&webgl' : ''}`;
+    const region = hay ? 'chamonix&feno=prado&leitura=claro' : 'provenca';
+    url.search = `mode=terra&viva=1&theme=${region}&magra=regional&seed=26&talude=${style}&auto=17&quality=medium&segue=0${webgl ? '&webgl' : ''}`;
     await page.goto(url.href, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !document.getElementById('boot') && window.__stats?.tiles === 18 &&
       typeof window.__sceneSig === 'function', null, { timeout });
@@ -89,7 +91,7 @@ async function run(style) {
     await play();
     const placed = await snapshot(19);
     const actualSeed = await page.evaluate(([q, r]) => window.__tileGeo(q, r)?.seed, move);
-    assert.equal(actualSeed, fieldSeed, 'A jogada precisa usar a peça de lavanda selecionada por neighbors');
+    assert.equal(actualSeed, fieldSeed, 'A jogada precisa usar a peça de lavoura selecionada por neighbors');
 
     if (style === 'pedra') {
       await page.evaluate(() => window.__rebuildScene());

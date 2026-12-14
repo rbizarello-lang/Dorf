@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retalhos · Ateliê de luz</title>
+<style>
+:root {
+  color-scheme: dark;
+  --pinheiro: #1a2924;
+  --painel: #22352d;
+  --linha: #40544a;
+  --texto: #f3efe3;
+  --suave: #c2cfc5;
+  --palha: #e8cc8d;
+  font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+  background: var(--pinheiro);
+  color: var(--texto);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(100% - 56px, 1660px); margin: auto; }
+header { display: flex; justify-content: space-between; align-items: end; gap: 16px; padding: 24px 0 18px; border-bottom: 1px solid var(--linha); }
+.brand { color: var(--palha); font-size: 14px; }
+h1 { margin: 2px 0 0; font: 400 clamp(36px, 5vw, 62px)/1.02 Georgia, serif; letter-spacing: -.045em; }
+a { color: var(--palha); text-underline-offset: .2em; }
+button { color: inherit; font: inherit; cursor: pointer; }
+button:hover:not([aria-pressed="true"]) { background: var(--painel); }
+:focus-visible { outline: 2px solid var(--palha); outline-offset: 3px; }
+.layout { display: grid; grid-template-columns: minmax(236px, 280px) minmax(0, 1fr); gap: 28px; padding: 22px 0; }
+h2 { margin: 0 0 9px; font-size: 14px; font-weight: 650; }
+.controls + .controls { margin-top: 22px; }
+@media (min-width: 900px) and (max-height: 925px) {
+  .layout .choices button { padding-block: 6px; }
+  .layout .choices { gap: 4px; }
+  .layout .controls + .controls { margin-top: 12px; }
+}
+.choices { display: grid; gap: 6px; }
+.choices button { border: 1px solid var(--linha); background: transparent; border-radius: 8px; padding: 9px 11px; text-align: left; }
+.choices button[aria-pressed="true"] { border-color: var(--palha); background: var(--painel); }
+.choices strong { display: block; font: 400 21px/1.15 Georgia, serif; }
+.choices small { display: block; margin-top: 3px; color: var(--suave); font-size: 13px; }
+.play { display: block; margin-top: 18px; padding: 10px 12px; border-radius: 7px; color: var(--pinheiro); background: var(--palha); font-weight: 650; text-decoration: none; text-align: center; }
+.play:hover { background: #f3dba7; }
+.hint { color: var(--suave); font-size: 13px; margin: 8px 0 0; }
+.viewer { min-width: 0; }
+.toolbar { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+.segment { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--linha); border-radius: 8px; }
+.segment button { background: none; border: 0; border-radius: 5px; padding: 5px 10px; }
+.segment button[aria-pressed="true"] { color: var(--pinheiro); background: var(--palha); }
+figcaption { color: var(--suave); font-size: 13px; margin-top: 8px; }
+figure { margin: 0; }
+.frame { --split: 50%; position: relative; isolation: isolate; aspect-ratio: 8 / 5; background: var(--painel); overflow: hidden; border-radius: 9px; }
+.frame img, .frame input { position: absolute; inset: 0; width: 100%; height: 100%; }
+.frame img { object-fit: contain; user-select: none; pointer-events: none; }
+#before { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+.divider { position: absolute; inset-block: 0; left: var(--split); width: 2px; transform: translateX(-50%); background: #fff7db; box-shadow: 0 0 6px #161d17bb; pointer-events: none; }
+.divider::after {
+  content: '‹ ›'; position: absolute; top: 50%; left: 50%; display: grid; place-items: center;
+  width: 42px; height: 42px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: #fff7db; color: var(--pinheiro); font: 650 23px/1 Georgia, serif; box-shadow: 0 1px 8px #161d1780;
+}
+.frame input { margin: 0; opacity: 0; cursor: ew-resize; }
+.frame:focus-within { outline: 2px solid var(--palha); outline-offset: 4px; }
+.frame[data-edge="true"] .divider { visibility: hidden; }
+.frame:focus-within .divider { visibility: visible; }
+.status { position: absolute; inset: auto 12px 12px; margin: 0; padding: 8px 11px; width: fit-content; border-radius: 6px; color: var(--texto); background: var(--pinheiro); pointer-events: none; }
+[hidden] { display: none !important; }
+@media (max-width: 870px) {
+  main { width: min(100% - 28px, 1660px); }
+  .layout { grid-template-columns: 1fr; gap: 20px; }
+  .viewer { grid-row: 1; }
+  .choices { grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
+  header { align-items: center; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><div class="brand">Retalhos</div><h1>Ateliê de luz</h1></div>
+    <a href="index.html">Voltar ao ateliê do feno</a>
+  </header>
+  <div class="layout">
+    <aside aria-label="Configuração da comparação">
+      <section class="controls">
+        <h2 id="scene-label">Cena</h2>
+        <div class="choices" role="group" aria-labelledby="scene-label">
+          <button type="button" data-scene="provenca" aria-pressed="true">Provença · Entardecer</button>
+          <button type="button" data-scene="chuva" aria-pressed="false">Provença · Chuva de dia</button>
+          <button type="button" data-scene="alpes" aria-pressed="false">Chamonix · Amanhecer</button>
+          <button type="button" data-scene="feno" aria-pressed="false">Chamonix · Feno ao sol</button>
+          <button type="button" data-scene="brasil" aria-pressed="false">Brasil · Hora dourada</button>
+          <button type="button" data-scene="inglesa" aria-pressed="false">Nova Inglaterra · Amanhecer</button>
+          <button type="button" data-scene="baixa" aria-pressed="false">Nova Inglaterra · Câmera baixa</button>
+          <button type="button" data-scene="outono" aria-pressed="false">Nova Inglaterra · Dia</button>
+        </div>
+      </section>
+      <section class="controls">
+        <h2 id="style-label">Tratamento à direita</h2>
+        <div class="choices" role="group" aria-labelledby="style-label">
+          <button type="button" data-style="claro" aria-pressed="true"><strong>Conjunto</strong><small>Ar, lente e vegetação.</small></button>
+          <button type="button" data-style="ar" aria-pressed="false"><strong>Atmosfera</strong></button>
+          <button type="button" data-style="lente" aria-pressed="false"><strong>Lente</strong></button>
+          <button type="button" data-style="plantas" aria-pressed="false"><strong>Vegetação</strong></button>
+        </div>
+      </section>
+      <a id="play" class="play" href="luz-jogo.html?mode=zen&amp;theme=provenca&amp;time=dusk&amp;seed=7&amp;auto=32&amp;segue=0&amp;quality=high&amp;zoom=13&amp;leitura=claro">Jogar com este tratamento</a>
+      <p class="hint" id="rain" hidden>Este cenário começa com chuva.</p>
+    </aside>
+    <section class="viewer" aria-label="Comparador de luz">
+      <div class="toolbar">
+        <div class="segment" role="group" aria-label="Posição da divisória">
+          <button type="button" data-split="100" aria-pressed="false">Original</button>
+          <button type="button" data-split="50" aria-pressed="true">Meio</button>
+          <button type="button" data-split="0" aria-pressed="false">Proposta</button>
+        </div>
+        <span class="hint">Arraste a divisória ou use as setas.</span>
+      </div>
+      <figure>
+        <div class="frame" id="frame">
+          <img id="after" src="fotos/provenca-claro.jpg" width="1440" height="900" alt="">
+          <img id="before" src="fotos/provenca-base.jpg" width="1440" height="900" alt="">
+          <div class="divider" aria-hidden="true"></div>
+          <input id="split" type="range" min="0" max="100" value="50" aria-label="Porcentagem da imagem original visível à esquerda" aria-valuetext="50% original, 50% proposta">
+          <p class="status" id="missing" role="status" hidden>Uma das fotos desta comparação não está disponível.</p>
+        </div>
+        <figcaption id="caption" aria-live="polite">Provença · Entardecer — Original à esquerda, conjunto à direita.</figcaption>
+      </figure>
+    </section>
+  </div>
+</main>
+<script>
+  const scenes = {
+    provenca: { theme: 'provenca', time: 'dusk' },
+    chuva: { theme: 'provenca', time: 'day', extra: '&chuva=1' },
+    alpes: { theme: 'chamonix', time: 'dawn' },
+    feno: { theme: 'chamonix', time: 'day' },
+    brasil: { theme: 'brasil', time: 'golden' },
+    inglesa: { theme: 'novainglaterra', time: 'dawn', extra: '&estacao=2' },
+    baixa: { theme: 'novainglaterra', time: 'dawn', extra: '&estacao=2&pitch=24' },
+    outono: { theme: 'novainglaterra', time: 'day', extra: '&estacao=2' },
+  };
+  const sceneButtons = [...document.querySelectorAll('[data-scene]')];
+  const styleButtons = [...document.querySelectorAll('[data-style]')];
+  const splitButtons = [...document.querySelectorAll('[data-split]')];
+  const before = document.getElementById('before');
+  const after = document.getElementById('after');
+  const frame = document.getElementById('frame');
+  const range = document.getElementById('split');
+  const caption = document.getElementById('caption');
+  const rain = document.getElementById('rain');
+  const play = document.getElementById('play');
+  const missing = document.getElementById('missing');
+  let scene = 'provenca';
+  let style = 'claro';
+  const photo = (scene, style) => `fotos/${scene}-${style}.jpg`;
+
+  function split(value) {
+    range.value = value;
+    range.setAttribute('aria-valuetext', `${value}% original, ${100 - value}% proposta`);
+    frame.style.setProperty('--split', `${value}%`);
+    frame.dataset.edge = value === 0 || value === 100;
+    for (const button of splitButtons) button.setAttribute('aria-pressed', Number(button.dataset.split) === value);
+  }
+  range.addEventListener('input', () => split(Number(range.value)));
+  for (const button of splitButtons) button.addEventListener('click', () => split(Number(button.dataset.split)));
+
+  function update() {
+    for (const button of sceneButtons) button.setAttribute('aria-pressed', button.dataset.scene === scene);
+    for (const button of styleButtons) button.setAttribute('aria-pressed', button.dataset.style === style);
+    const sceneLabel = sceneButtons.find(button => button.dataset.scene === scene).textContent;
+    const styleLabel = styleButtons.find(button => button.dataset.style === style).querySelector('strong').textContent.toLowerCase();
+    const { theme, time, extra = '' } = scenes[scene];
+    const basePhoto = photo(scene, 'base');
+    const proposalPhoto = photo(scene, style);
+    if (before.getAttribute('src') !== basePhoto) before.src = basePhoto;
+    if (after.getAttribute('src') !== proposalPhoto) after.src = proposalPhoto;
+    caption.textContent = `${sceneLabel} — Original à esquerda, ${styleLabel} à direita.`;
+    play.href = `luz-jogo.html?mode=zen&theme=${theme}&time=${time}&seed=7&auto=32&segue=0&quality=high&zoom=13&leitura=${style}${extra}`;
+    if (scene==='feno') play.href = `luz-jogo.html?mode=terra&theme=chamonix&time=day&seed=26&auto=39&segue=0&quality=high&viva=1&magra=regional&talude=capim&feno=prado&vista=jogo&leitura=${style}`;
+    rain.hidden = scene !== 'chuva';
+  }
+  for (const button of sceneButtons) button.addEventListener('click', () => { scene = button.dataset.scene; update(); });
+  for (const button of styleButtons) button.addEventListener('click', () => { style = button.dataset.style; update(); });
+  function checkImages() {
+    missing.hidden = ![before, after].some(image => image.complete && image.naturalWidth === 0);
+  }
+  for (const image of [before, after]) {
+    image.addEventListener('load', checkImages);
+    image.addEventListener('error', checkImages);
+  }
+  checkImages();
+
+  const previews = [];
+  function warm() {
+    if (previews.length) return;
+    for (const name of Object.keys(scenes)) for (const treatment of ['base', 'claro', 'ar', 'lente', 'plantas']) {
+      const src = photo(name, treatment);
+      if (src === before.getAttribute('src') || src === after.getAttribute('src')) continue;
+      const image = new Image();
+      image.src = src;
+      previews.push(image);
+    }
+  }
+  if (after.complete) warm();
+  else {
+    after.addEventListener('load', warm, { once: true });
+    after.addEventListener('error', warm, { once: true });
+  }
+</script>
+</body>
+</html>

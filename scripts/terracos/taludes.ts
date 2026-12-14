@@ -96,7 +96,7 @@ function split(poly: Point[], cut: number, axis = 0) {
   return [low, high];
 }
 
-export function shape(original: TileBuild, b: TileBuild, m: ArrayLike<number>, finish: Finish) {
+export function shape(original: TileBuild, b: TileBuild, m: ArrayLike<number>, finish: Finish, combed = false) {
   const field = fieldOf.get(original);
   if (finish === 'base' || !field || !b.hill || original === b) return b;
   const { mask, sides, style } = field;
@@ -248,6 +248,11 @@ export function shape(original: TileBuild, b: TileBuild, m: ArrayLike<number>, f
       // aparado, para não atravessar as pedras nem encobrir a face do degrau.
       const k=Math.round(u), dist=Math.abs(u-k)*step;
       const bank=level(k)===level(k-1) ? 0 : 1-smooth((dist-half)/.065);
+      if (combed) {
+        d.sy*=1-w*.86*bank;
+        d.color=d.color.clone().multiplyScalar(1-w*.22*bank);
+        return;
+      }
       const swath=.5+.5*Math.cos(8*Math.PI*u);
       d.sy*=1-w*(.86*bank+.26*(1-bank)*swath);
       d.color=d.color.clone().multiplyScalar(1+w*(.14-.29*swath-.22*bank));
