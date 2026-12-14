@@ -37,6 +37,39 @@ const ok = (c: boolean, msg: string) => {
 };
 const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 
+// Duas caixas podem se sobrepor apesar do vão entre um galho e a copa.
+// Para estas folhosas, cada massa principal precisa tocar madeira ou outra
+// massa apoiada. Testa as arestas contra as faces dos dois lados.
+function checkSupport(name: string, parts: ReturnType<typeof floraParts>) {
+  const meshes = parts.map(({ geo, tint }) => {
+    const vertex = (i: number) => new THREE.Vector3().fromBufferAttribute(geo.attributes.position, geo.index?.getX(i) ?? i);
+    const faces = Array.from({ length: tris(geo) }, (_, i) => new THREE.Triangle(vertex(i*3), vertex(i*3+1), vertex(i*3+2)));
+    return { leaf: (tint ?? 0) > 0.5, box: new THREE.Box3().setFromBufferAttribute(geo.attributes.position as THREE.BufferAttribute), faces };
+  });
+  const ray = new THREE.Ray(), hit = new THREE.Vector3();
+  function crosses(a: THREE.Triangle[], b: THREE.Triangle[]) {
+    return a.some(({a, b: v, c}) => [[a,v], [v,c], [c,a]].some(([p,q]) => {
+      ray.origin.copy(p);
+      ray.direction.subVectors(q,p).normalize();
+      return b.some(t => ray.intersectTriangle(t.a,t.b,t.c,false,hit) && p.distanceToSquared(hit) <= p.distanceToSquared(q) + 1e-12);
+    }));
+  }
+  const supported = new Set(meshes.filter(m => !m.leaf));
+  for (const base of supported) {
+    for (const m of meshes) {
+      if (supported.has(m) || !m.box.intersectsBox(base.box)) continue;
+      if (crosses(m.faces,base.faces) || crosses(base.faces,m.faces)) supported.add(m);
+    }
+  }
+  for (const [i,m] of meshes.entries()) {
+    ok(supported.has(m), `${name}: massa ${i} da copa sem contato com o restante da árvore`);
+  }
+}
+
+for (const geo of ['elm', 'plane'] as const) for (const far of [false, true]) {
+  checkSupport(`${geo} clássico, longe=${far}`, floraParts(geo, '#5a4232', far));
+}
+
 const lib = new Lib();
 let kits = 0, worst = 0, worstKey = '';
 const mix = new Map<string, Map<string, number>>();
@@ -151,6 +184,9 @@ for (const geo of new Set<TreeGeo>([...CLASSIC, ...FLORA_GEOS])) {
   const leaf0 = miniBox(lods[0]!, true), c0 = leaf0.getCenter(new THREE.Vector3()), s0 = leaf0.getSize(new THREE.Vector3());
   ([0, 1, 2] as const).forEach((l) => {
     const parts = lods[l]!;
+    if (geo === 'elm' || geo === 'plane' || (l === 2 && ['oak','round','puff'].includes(geo))) {
+      checkSupport(`${geo}, nível ${l}`, parts);
+    }
     ok(count[l] <= MAX_MINI[l], `tree:${geo} (nível ${l}) tem ${count[l]} triângulos (teto ${MAX_MINI[l]})`);
     ok(parts.some((p) => (p.tint ?? 0) > 0.5), `tree:${geo} (nível ${l}) não tem folhagem tingida pela cor da instância`);
     const box = miniBox(parts, false);
