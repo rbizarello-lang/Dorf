@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { launch } from '../browser.mjs';
 
-const file = pathToFileURL('.cache/taludes/dist/index.html');
+const file = pathToFileURL('.cache/terracos-regionais/dist/index.html');
 const webgl = process.env.GL !== '0';
 const timeout = 90_000;
 // Com a semente 26 após 17 jogadas gulosas, neighbors dá máscara 3 no giro zero desta peça.

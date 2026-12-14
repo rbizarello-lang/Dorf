@@ -14,14 +14,21 @@ body:has(#ensaio[open]) > :not(#scene,#ensaio,#boot) { visibility:hidden!importa
 #ensaio :focus-visible {outline:3px solid #af7435;outline-offset:2px}
 </style>
 <dialog id="ensaio" aria-label="Jogada guiada">
-<header><span>Terraços de lavanda</span><div id="etapa" aria-live="polite">Preparando a jogada…</div></header>
+<header><span></span><div id="etapa" aria-live="polite">Preparando a jogada…</div></header>
 <section><a href="Atelie.html">Voltar ao ateliê</a><button id="aplicar" disabled>Encaixar a peça</button><button id="seguir" disabled>Continuar jogando</button></section>
 </dialog>
 <script>
 (()=>{
   const dialog=document.querySelector('#ensaio'), action=dialog.querySelector('#aplicar'), go=dialog.querySelector('#seguir'), caption=dialog.querySelector('#etapa');
-  if(new URLSearchParams(location.search).get('auto')!=='17'){location.replace('Atelie.html');return}
-  const plain=new URLSearchParams(location.search).get('talude')==='base';
+  const landscapes=/* PAISAGENS */ {};
+  const params=new URLSearchParams(location.search), id=params.get('theme');
+  const scene=Object.hasOwn(landscapes,id) && landscapes[id];
+  if(!scene || params.get('seed')!==String(scene.seed) || params.get('auto')!==String(scene.lesson.auto)){
+    location.replace('Atelie.html');return;
+  }
+  const {auto,move,cam,crop}=scene.lesson;
+  const initial=auto+1, plain=params.get('talude')==='base';
+  dialog.querySelector('header span').textContent=scene.name;
   let placed=false, busy=true;
   const leave=()=>{if(!busy){dialog.close();dialog.remove();document.querySelector('#tutorial-estilo').remove()}};
   dialog.oncancel=e=>{e.preventDefault();leave()};
@@ -36,11 +43,11 @@ body:has(#ensaio[open]) > :not(#scene,#ensaio,#boot) { visibility:hidden!importa
     }
   }
   async function settled(){
-    await wait(()=>!window.__pending().drops && !window.__pending().queue && window.__sceneSig().settled===(placed?19:18));
-    window.__goto(-1,-3,5.4,0,-.23,.54);
+    await wait(()=>!window.__pending().drops && !window.__pending().queue && window.__sceneSig().settled===initial+Number(placed));
+    window.__goto(move[0],move[1],...cam);
     const left=Number(document.getElementById('undo-n').textContent);
     action.textContent=!placed?'Encaixar a peça':left?'Desfazer · '+left:'Recomeçar exemplo';
-    caption.textContent=!placed?'A próxima peça de lavanda completa a abertura no centro.':
+    caption.textContent=!placed?'A próxima peça de '+crop+' completa a abertura no centro.':
       !left?'Você usou os três desfazeres desta partida.':plain?'As fileiras se unem na encosta original.':'Observe os patamares na peça nova e nas duas vizinhas.';
     action.disabled=go.disabled=busy=false;
     action.focus({preventScroll:true});
@@ -57,7 +64,7 @@ body:has(#ensaio[open]) > :not(#scene,#ensaio,#boot) { visibility:hidden!importa
       if(placed && document.getElementById('btn-undo').hidden){location.reload();return}
       if(placed) window.__undoMove();
       else {
-        if(!window.__playMove(-1,-3,0))throw Error('A jogada prevista mudou');
+        if(!window.__playMove(...move))throw Error('A jogada prevista mudou');
         window.__bestMove();
       }
       placed=!placed;
@@ -66,7 +73,7 @@ body:has(#ensaio[open]) > :not(#scene,#ensaio,#boot) { visibility:hidden!importa
   };
   go.onclick=leave;
   (async()=>{
-    await wait(()=>!document.getElementById('boot') && window.__stats?.tiles===18 && window.__sceneSig);
+    await wait(()=>!document.getElementById('boot') && window.__stats?.tiles===initial && window.__sceneSig);
     dialog.showModal();
     window.__bestMove();
     await settled();

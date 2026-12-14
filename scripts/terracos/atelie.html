@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Retalhos · Terraços da Provença</title>
+<title>Retalhos · Terraços regionais</title>
 <style>
 :root{--paper:#f7f4ed;--text:#283930;--ink:#5b675e;--sage:#eaeae0;--line:#d7d9ce;--purple:#62567e;--light:#ece7f1;font:16px/1.5 "Segoe UI",sans-serif;background:var(--paper);color:var(--text)}
 *{box-sizing:border-box}body{margin:0}main{max-width:1680px;padding:0 3vw 20px;margin:auto}header,.brand,.toolbar,.options,.views,footer,.task{display:flex;align-items:center;gap:10px}header,.toolbar,footer{justify-content:space-between}header{border-bottom:1px solid var(--line);padding:16px 0}header .brand{font:bold 24px Georgia,serif;color:#394e41}.brand svg{width:35px;height:35px;color:var(--purple)}small{font-size:11.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--purple)}
@@ -32,21 +32,32 @@ nav button[aria-pressed=true]{background:#eae5ee;color:#403553;border-color:#8c7
 nav img{width:28%;aspect-ratio:1.82}
 .links{display:grid;gap:7px;text-align:center}
 .links a{padding:9px 6px;color:#384c3d;text-decoration:none;font-weight:600;font-size:15px;border-radius:9px}
-.links a:first-child{background:#374f40;color:white}
-.links a:nth-child(2){border:1px solid #a2ad9c}
 .links a:hover{text-decoration:underline}
 @media(max-height:810px){.links{gap:3px}.links a{padding:7px 4px}}
+.regions{display:flex;flex-wrap:wrap;gap:4px;margin:0}
+.regions button{padding:7px 11px;border-radius:8px;gap:8px;font-size:14px}
+.regions button::before{content:'';width:9px;height:9px;border-radius:50%;flex:none;background:var(--crop)}
+.regions button[aria-pressed=true]{background:var(--sage);color:var(--text);border-color:var(--crop)}
+.regions [data-key=provenca]{--crop:#82709e}.regions [data-key=chamonix]{--crop:#98733e}.regions [data-key=holanda]{--crop:#a55750}
+main[data-region=chamonix]{--purple:#65502b;--light:#eee8da}
+main[data-region=holanda]{--purple:#78463e;--light:#f0e4e1}
+.styles button[aria-pressed=true]{background:var(--light);border-color:var(--purple);color:var(--purple)}
+.links a{border:1px solid var(--line)}
+.links #play{background:#374f40;color:white}
+.links #step{background:var(--light);color:var(--purple)}
+.links a:focus-visible{outline:3px solid #a07038;outline-offset:2px}
+@media(max-width:650px){header{flex-wrap:wrap}.regions{width:100%}.regions button{font-size:13px;padding:6px 8px}}
 </style></head>
 <body><main>
-<header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 2 37 11v18L20 38 3 29V11Z"/><path d="M3 16Q12 9 21 15T37 14M3 23Q11 16 20 22T37 21M4 30Q12 23 21 29T36 28"/></svg>Retalhos</div><small>Ateliê jogável &nbsp; / &nbsp; Provença &nbsp; · &nbsp; 02</small></header>
+<header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 2 37 11v18L20 38 3 29V11Z"/><path d="M3 16Q12 9 21 15T37 14M3 23Q11 16 20 22T37 21M4 30Q12 23 21 29T36 28"/></svg>Retalhos</div><nav class="regions" aria-label="Paisagens"></nav></header>
 <section><aside>
-<h1>Terraços de lavanda</h1>
-<p>Escolha o acabamento da encosta. Na jogada guiada, observe o que acontece quando uma peça de lavanda se junta a duas vizinhas.</p>
-<nav aria-label="Acabamento"></nav>
+<h1></h1>
+<p id="intro"></p>
+<nav class="styles" aria-label="Acabamento da encosta"></nav>
 <div class="links">
-<a id="step">Testar o encaixe</a>
 <a id="play">Jogar neste vale</a>
 <a id="new">Começar do zero</a>
+<a id="step">Testar o encaixe</a>
 </div>
 </aside><article>
 <div class="toolbar"><div class="views" role="group" aria-label="Ponto de vista"></div><div class="options"><button id="split" aria-pressed="false">Comparar</button></div></div>
@@ -55,55 +66,73 @@ nav img{width:28%;aspect-ratio:1.82}
 <div class="old" hidden><img id="origem" alt=""><span></span></div>
 <div class="divider" hidden></div><input type="range" min="0" max="100" value="44" aria-label="Porcentagem da vista à esquerda" hidden>
 </figure>
-<footer><div aria-live="polite"><h2></h2><p id="desc"></p></div><div class="info">Terra contínua<br>Semente 26 · 39 jogadas</div></footer>
+<footer><div aria-live="polite"><h2></h2><p id="desc"></p></div><div class="info">Terra contínua<br><span id="seed"></span></div></footer>
 </article></section></main>
 <script>
-const options = {
-  capim:['Taludes de capim','O capim reveste o desnível entre as fileiras. Acompanhe a lavanda de um lado ao outro dos ciprestes.'],
-  pedra:['Muros de pedra','Duas fiadas de pedra clara aparecem em trechos da encosta. Compare a posição das flores com a versão de capim.'],
-  base:['Campo original','As fileiras acompanham a ondulação natural do vale. Compare a encosta em primeiro plano com o mesmo trecho em degraus.']
+const landscapes = /* PAISAGENS */ {};
+const crops = {
+  provenca:['Terraços de lavanda','Acompanhe as fileiras de lavanda pela encosta. No encaixe guiado, uma peça se junta a duas vizinhas.'],
+  chamonix:['Prados de feno','A cevada dourada representa o feno dos Alpes. Siga as faixas de palha por cima dos degraus na vista de perfil.'],
+  holanda:['Campos de tulipas','Os desníveis baixos acompanham os canteiros do pôlder. Siga uma faixa de cor até a peça vizinha.']
 };
-const views = {jogo:['Vista de jogo',6.4,.54],perto:['De perto',3.65,.62],perfil:['Perfil',5.25,1.24],alto:['Panorama',8,.23]};
+const options = {
+  capim:['Taludes de capim','O capim reveste o desnível entre as fileiras.'],
+  pedra:['Pedra pontual','Trechos de pedra marcam alguns desníveis entre as fileiras.'],
+  base:['Campo original','As fileiras acompanham a ondulação natural da encosta.']
+};
+const views = {jogo:['Vista de jogo'],perto:['De perto'],perfil:['Perfil'],alto:['Panorama']};
 const $ = q => document.querySelector(q);
-const file = (view,style) => 'cenas/'+view+'-'+style+'.jpg';
-const bar = $('input');
-let mode='capim', view='jogo', dual=false;
+const file = (region,view,style) => 'cenas/'+region+'-'+view+'-'+style+'.jpg';
+const bar = $('input[type=range]');
+let region='provenca', mode='capim', view='jogo', dual=false;
 function buttons(parent, choices, click) {
   for (const [key,[name]] of Object.entries(choices)) {
     const button=document.createElement('button');
     button.dataset.key=key;
-    if (parent==='nav') button.innerHTML='<img alt="" src="'+file('perto',key)+'"><strong>'+name+'</strong>';
+    if (parent==='.styles') button.innerHTML='<img alt=""><strong>'+name+'</strong>';
     else button.textContent=name;
     button.onclick=()=>{click(key);draw()};
     $(parent).append(button);
   }
 }
-buttons('nav',options,k=>{mode=k});
+buttons('.regions',Object.fromEntries(Object.entries(landscapes).map(([id,entry])=>[id,[entry.name]])),k=>{region=k});
+buttons('.styles',options,k=>{mode=k});
 buttons('.views',views,k=>{view=k});
 function draw(){
   const other=mode==='capim'?'base':'capim';
-  for (const b of document.querySelectorAll('[data-key]')) b.setAttribute('aria-pressed',String([mode,view].includes(b.dataset.key)));
-  const [name,desc]=options[mode], [camera,zoom,yaw]=views[view];
-  $('#foto').src=file(view,mode);
-  $('#foto').alt=name+' · '+camera;
-  $('#origem').src=file(view,other);
-  $('#origem').alt=options[other][0]+' · '+camera;
+  const {name:landscape, seed, auto, q, r, cams, theme=region}=landscapes[region];
+  $('main').dataset.region=region;
+  [$('h1').textContent,$('#intro').textContent]=crops[region];
+  $('#seed').textContent='Semente '+seed+' · '+auto+' jogadas';
+  for (const b of document.querySelectorAll('[data-key]')) b.setAttribute('aria-pressed',String([region,mode,view].includes(b.dataset.key)));
+  for (const img of document.querySelectorAll('.styles img')) img.src=file(region,'perto',img.parentElement.dataset.key);
+  const [name,desc]=options[mode], [camera]=views[view], [zoom,,,yaw]=cams[view];
+  $('#foto').src=file(region,view,mode);
+  $('#foto').alt=landscape+' · '+name+' · '+camera;
+  $('#origem').src=file(region,view,other);
+  $('#origem').alt=landscape+' · '+options[other][0]+' · '+camera;
   $('#tag').textContent=$('h2').textContent=name;
   $('.old span').textContent=options[other][0];
   $('#desc').textContent=dual?'Arraste a divisória ou use as setas para comparar os dois campos.':desc;
   $('#split').textContent=dual?'Fechar comparação':'Comparar com '+(other==='base'?'o original':'capim');
   $('#split').setAttribute('aria-pressed',String(dual));
   for (const b of [bar,$('.divider'),$('.old'),$('#tag')]) b.hidden=!dual;
-  const common='?mode=terra&viva=1&theme=provenca&magra=regional&talude='+mode;
-  const scene=common+'&segue=0&seed=26&quality=high&time=day';
-  $('#step').href='Encaixe.html'+scene+'&auto=17&at=-1,-3&zoom=5.4&yaw=0.54';
-  $('#play').href='Retalhos.html'+scene+'&auto=39&at=-1,-2&zoom='+zoom+'&yaw='+yaw;
+  const common='?mode=terra&viva=1&theme='+theme+'&magra=regional&talude='+mode;
+  const scene=common+'&segue=0&seed='+seed+'&quality=high&time=day';
+  const guided=landscapes[region].lesson;
+  $('#step').href='Encaixe.html'+scene+'&auto='+guided.auto+'&at='+guided.move.slice(0,2).join(',')+'&zoom='+guided.cam[0]+'&yaw='+guided.cam[3];
+  $('#play').href='Retalhos.html'+scene+'&auto='+auto+'&at='+q+','+r+'&zoom='+zoom+'&yaw='+yaw+'&vista='+view;
   $('#new').href='Retalhos.html'+common+'&seed='+(1+Math.floor(Math.random()*2147483646));
-  history.replaceState({mode,view,dual},'');
+  history.replaceState({region,mode,view,dual,split:bar.value},'');
 }
 $('#split').onclick=()=>{dual=!dual;draw();if(dual)bar.focus()};
 bar.oninput=()=>$('figure').style.setProperty('--split',bar.value+'%');
-if (Object.hasOwn(options,history.state?.mode) && Object.hasOwn(views,history.state?.view)) ({mode,view,dual}=history.state);
+bar.onchange=()=>history.replaceState({...history.state,split:bar.value},'');
+const saved=history.state;
+if (Object.hasOwn(landscapes,saved?.region) && Object.hasOwn(options,saved.mode) && Object.hasOwn(views,saved.view)) {
+  ({region,mode,view,dual}=saved);
+  bar.value=saved.split ?? 44;
+}
 bar.oninput();
 draw();
 </script></body></html>

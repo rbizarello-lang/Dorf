@@ -8,16 +8,30 @@ import { pieceBand, TULIP_AXIS_X as ax, TULIP_AXIS_Z as az, TULIP_PITCH } from '
 
 type Place = { q: number; r: number; rot: number };
 export type Finish = 'base' | 'capim' | 'pedra';
-type Field = { mask: number; sides: readonly T[] };
+type Profile = {
+  step: number; half: number; height: number; stone: number;
+  grass: readonly number[]; rock: readonly number[];
+};
+// Um perfil por lavoura. A cevada só representa feno quando é a única cultura.
+const lavender: Profile = { step: 3*TULIP_PITCH, half: .052, height: .089, stone: .53, grass: [.243,.287,.09], rock: [.62,.516,.373] };
+const tulip: Profile = { step: 4*TULIP_PITCH, half: .046, height: .045, stone: .75, grass: [.245,.339,.098], rock: [.56,.414,.286] };
+const hay: Profile = { step: .88, half: .073, height: .10, stone: .58, grass: [.205,.302,.095], rock: [.51,.518,.482] };
+function profile(theme: Theme, seed: number) {
+  if (theme.crops.length === 1 && theme.crops[0].style === 'barley') return hay;
+  switch (pieceBand(theme,seed)?.style) {
+    case 'lavender': return lavender;
+    case 'tulip': return tulip;
+    default: return undefined;
+  }
+}
+type Field = { mask: number; sides: readonly T[]; style: Profile };
 const fieldOf = new WeakMap<TileBuild, Field>();
 const dirs = DIRS.map((_, i) => edgeMid(i).map(a => a / INR));
-const step = 3 * TULIP_PITCH;
-const half = 0.052;
 const smooth = (x: number) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 
 function eligible(def: TileDef, theme: Theme) {
   return !def.special && def.edges.every(t => t === T.Field || t === T.Forest || t === T.Grass)
-    && def.edges.filter(t => t === T.Field).length >= 4 && pieceBand(theme, def.seed)?.style === 'lavender';
+    && def.edges.filter(t => t === T.Field).length >= 4 && !!profile(theme,def.seed);
 }
 
 // Os bits são locais à peça. A borda só recebe a cota nova com o acordo das duas lavouras.
@@ -36,8 +50,10 @@ export function neighbors(def: TileDef, at: Place, board: Board | null, theme: T
   return mask;
 }
 
-export function prepare(build: TileBuild, def: TileDef, mask: number) {
-  if (mask && build.hill && !build.water.length && !build.terracePatches?.length) fieldOf.set(build, { mask, sides: def.edges });
+export function prepare(build: TileBuild, def: TileDef, mask: number, theme: Theme) {
+  if (!mask || !build.hill || build.water.length || build.terracePatches?.length) return;
+  const style = profile(theme,def.seed);
+  if (style) fieldOf.set(build, { mask, sides: def.edges, style });
 }
 
 // A altura no limite compartilhado só depende da distância aos dois cantos.
@@ -54,12 +70,11 @@ export function support(mask: number, x: number, z: number) {
 
 // Faixas largas alternam a subida e a descida. Os degraus ficam no intervalo entre dois canteiros.
 // O traçado em x/z continua sob controle exclusivo da lavoura do jogo.
-function level(i: number) {
-  return [0.178, 0.178, 0.088, 0, 0, 0.088][(i % 6 + 6) % 6];
-}
-export function terrace(u: number) {
+const levels = [2, 2, 1, 0, 0, 1];
+function level(i: number) { return levels[(i % 6 + 6) % 6]; }
+export function terrace(u: number, {step,half,height}: Profile) {
   const k = Math.round(u / step);
-  return level(k - 1) + (level(k) - level(k - 1)) * Math.min(1, Math.max(0, (u - k * step + half) / (2 * half)));
+  return height * (level(k - 1) + (level(k) - level(k - 1)) * Math.min(1, Math.max(0, (u - k * step + half) / (2 * half))));
 }
 
 type Point = number[];
@@ -84,13 +99,15 @@ function split(poly: Point[], cut: number, axis = 0) {
 export function shape(original: TileBuild, b: TileBuild, m: ArrayLike<number>, finish: Finish) {
   const field = fieldOf.get(original);
   if (finish === 'base' || !field || !b.hill || original === b) return b;
-  const { mask, sides } = field;
+  const { mask, sides, style } = field;
+  const { step, half } = style;
   const u0 = m[12] * ax + m[14] * az, v0 = -m[12] * az + m[14] * ax;
   const xx = m[0] * ax + m[2] * az, zz = m[8] * ax + m[10] * az;
   const cuts: number[] = [];
   for (let i = Math.floor((u0 - 1.6) / step); i * step < u0 + 1.6; i++) {
     if (level(i) === level(i - 1)) continue;
-    for (const t of [-1, -.67, -.12, .05, .76, 1]) cuts.push(i * step + half * t);
+    // O terreno só precisa do pé e da crista. As juntas pertencem à face da pedra.
+    cuts.push(i * step - half, i * step + half);
   }
   const pos: number[] = [], col: number[] = [], splat: number[] = [];
   // Guardamos os deslocamentos nos triângulos gerados. A lavanda, a mata e os pés de quem
@@ -106,58 +123,65 @@ export function shape(original: TileBuild, b: TileBuild, m: ArrayLike<number>, f
       const off = Math.abs(p[5] * c - p[6] * a);
       w *= 1 - smooth((toward / Math.sqrt(3) - off) / .19);
     }
-    return w * terrace(p[0]);
+    return w * terrace(p[0],style);
   };
-  function draw(poly: Point[], isGround: boolean, block?: number, forced = false) {
-    if (poly.length < 3) return;
-    const u = poly.reduce((s, p) => s + p[0], 0) / poly.length;
-    const v = poly.reduce((s, p) => s + p[1], 0) / poly.length;
-    const k = Math.round(u / step), f = (u - k * step) / half;
-    const slope = isGround && Math.abs(f) < 1 && level(k) !== level(k - 1);
-    // A pedra só muda a tinta do flanco. Mesmos cortes, mesma altura e mesmos lotes nas duas vistas.
-    const x = level(k) > level(k - 1) ? -f : f;
-    const joint = Math.abs(f) < .14;
-    const face = slope && x > -.77 && x < .77 && poly.some(p => p[12] > .27);
-    const masonry = face && Math.sin(2.4*v + k*2.1) + .28*Math.cos(5*v) > .34;
-    if (block === undefined && (masonry || forced) && !joint) {
-      // Uma junta pode terminar no meio da aresta vizinha. Interpolar a cota da face
-      // original evita que esse novo vértice crie uma fenda no encontro das fiadas.
-      if (!forced) {
-        const original = poly.map(p => [...p, lift(p)]);
-        for (let j = 1; j < original.length - 1; j++) draw([original[0], original[j], original[j+1]], isGround, undefined, true);
-        return;
+  // Os triângulos de apoio são os mesmos com ou sem pedra. Interpolamos a elevação
+  // antes de desenhar as juntas. Assim uma junta pode terminar no meio de uma aresta.
+  function emit(poly: Point[], slope: boolean, block?: number) {
+    for (let j=1; j<poly.length-1; j++) {
+      for (const p of [poly[0],poly[j],poly[j+1]]) {
+        pos.push(p[2], p[3]+p[14], p[4]);
+        if (!slope) {
+          col.push(p[7],p[8],p[9]);
+          splat.push(p[10],p[11],p[12],p[13]);
+          continue;
+        }
+        const ink = smooth((p[12]-.21)/.55)*support(mask,p[5],p[6]);
+        const paint = block === undefined ? style.grass : style.rock;
+        const shade = block ?? (.78 + .4*p[14]/(2*style.height) + .1*Math.sin(12*p[1]));
+        for (let c=0; c<3; c++) col.push(p[c+7]*(1-ink)+ink*paint[c]*shade);
+        for (let c=0; c<4; c++) splat.push(p[c+10]*(1-ink));
       }
-      // Fiadas desencontradas, com pequenas juntas. As duas versões usam a mesma malha.
-      const gap = x < 0 ? .109 : .126, offset = x < 0 ? 0 : .055;
-      const first = Math.min(...poly.map(p => p[1])), last = Math.max(...poly.map(p => p[1]));
-      for (let j = Math.floor((first - offset) / gap); poly.length >= 3; j++) {
-        const end = offset + (j+1)*gap;
-        const [brick, tail] = split(poly, end-.006, 1);
-        draw(brick, isGround, .86 + .22 * Math.sin(27*j + k + offset*60));
-        if (end-.006 >= last || !tail.length) break;
-        const [seam, rest] = split(tail, end, 1);
-        draw(seam, isGround, .42);
-        poly = rest;
-        if (end >= last) break;
-      }
-      return;
     }
-    const stone = finish === 'pedra' && (block !== undefined || (masonry && joint));
-    const paint = stone ? (joint ? [.285,.22,.143] : [.62,.516,.373])
-      : x < -.68 ? [.421,.445,.153] : x < .77 ? [.243,.287,.09] : [.169,.141,.064];
-    const shade = stone ? block ?? 1 : .97 + .10 * Math.sin(12*v + k) + .055 * Math.cos(43*v);
-    for (let j = 1; j < poly.length - 1; j++) {
-      const tri = [poly[0], poly[j], poly[j + 1]];
-      const elevated = tri.map(p => p[14] ?? lift(p));
-      if (isGround && elevated.some(h => h > 1e-8) && tri.some(p => p[12] > 0 || p[11] > 0 || p[10] > 0)) {
-        for (let i = 0; i < 3; i++) faces.push(tri[i][5], tri[i][6], elevated[i]);
+  }
+  function course(poly: Point[], upper: boolean, k: number) {
+    if (poly.length<3) return;
+    const gap=upper ? .148 : .134, offset=upper ? .07 : 0;
+    const first=Math.min(...poly.map(p=>p[1])), last=Math.max(...poly.map(p=>p[1]));
+    for (let i=Math.floor((first-offset)/gap);poly.length>=3;i++) {
+      const end=offset+(i+1)*gap;
+      const [brick,tail]=split(poly,end-.006,1);
+      emit(brick,true,.86+.19*Math.sin(27*i+k+offset*60));
+      if (end-.006>=last || !tail.length) break;
+      const [joint,rest]=split(tail,end,1);
+      emit(joint,true,.4);
+      if (end>=last) break;
+      poly=rest;
+    }
+  }
+  function draw(poly: Point[], isGround: boolean) {
+    if (poly.length<3) return;
+    const u=poly.reduce((s,p)=>s+p[0],0)/poly.length;
+    const k=Math.round(u/step);
+    const slope=isGround && Math.abs(u-k*step)<half && level(k)!==level(k-1);
+    const v=slope ? poly.reduce((s,p)=>s+p[1],0)/poly.length : 0;
+    const wall=slope && finish==='pedra' && Math.sin(2.4*v+k*2.1)+.28*Math.cos(5*v)>style.stone
+      && poly.some(p=>p[12]>.4 && support(mask,p[5],p[6])>.7);
+    // O próximo corte reutiliza dois pontos. Não grave neles a altura desta face.
+    poly=poly.map(p=>[...p,lift(p)]);
+    for (let j=1;j<poly.length-1;j++) {
+      const tri=[poly[0],poly[j],poly[j+1]];
+      if (isGround && tri.some(p=>p[14]>1e-8) && tri.some(p=>p[12]>0 || p[11]>0 || p[10]>0)) {
+        for (const p of tri) faces.push(p[5],p[6],p[14]);
       }
-      for (let i = 0; i < 3; i++) {
-        const p = tri[i];
-        pos.push(p[2], p[3] + elevated[i], p[4]);
-        const ink = slope ? smooth((p[12] - .21) / .55) * support(mask, p[5], p[6]) : 0;
-        for (let c = 0; c < 3; c++) col.push(p[c+7] * (1 - ink) + ink * paint[c] * shade);
-        for (let c = 0; c < 4; c++) splat.push(p[c+10] * (1 - ink));
+      if (!wall) emit(tri,slope);
+      else if (style.height<.05) course(tri,false,k);
+      else {
+        const [first,rest]=split(tri,k*step-.004);
+        const [seam,last]=split(rest,k*step+.004);
+        course(first,false,k);
+        emit(seam,true,.44);
+        course(last,true,k);
       }
     }
   }
@@ -215,6 +239,19 @@ export function shape(original: TileBuild, b: TileBuild, m: ArrayLike<number>, f
   b.decos.forEach((d,i)=>{
     const a=original.decos[i];
     d.y+=delta(a.support?.[0] ?? a.x,a.support?.[1] ?? a.z);
+    // Nas faixas de feno a luz da palha acompanha o mesmo eixo depois da deformação.
+    // Preserva cada haste do jogo e dissipa o contraste onde termina a plantação.
+    if (style===hay && d.key.startsWith('crop:barley')) {
+      const u=(u0+xx*d.x+zz*d.z)/step;
+      const w=support(mask,a.x,a.z);
+      // Faixas de roçada atravessam o conjunto. Junto à contenção o feno é
+      // aparado, para não atravessar as pedras nem encobrir a face do degrau.
+      const k=Math.round(u), dist=Math.abs(u-k)*step;
+      const bank=level(k)===level(k-1) ? 0 : 1-smooth((dist-half)/.065);
+      const swath=.5+.5*Math.cos(8*Math.PI*u);
+      d.sy*=1-w*(.86*bank+.26*(1-bank)*swath);
+      d.color=d.color.clone().multiplyScalar(1+w*(.14-.29*swath-.22*bank));
+    }
   });
   for(let i=0;i<b.chimneys.length;i+=4)b.chimneys[i+1]+=delta(original.chimneys[i],original.chimneys[i+2]);
   return b;

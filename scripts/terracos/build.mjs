@@ -12,8 +12,8 @@ const plugin = {
   transform(source, id) {
     if (id.endsWith('/src/main.ts')) {
       // Mantém preferências, progresso e backups do ensaio em um espaço próprio.
-      const isolated = source.replaceAll('retalhos.${k}', 'taludes.${k}').replaceAll("'retalhos.'", "'taludes.'");
-      if (isolated.split('taludes.').length !== 6) throw Error('Rever as chaves locais do ensaio.');
+      const isolated = source.replaceAll('retalhos.${k}', 'socalcos.${k}').replaceAll("'retalhos.'", "'socalcos.'");
+      if (isolated.split('socalcos.').length !== 6) throw Error('Rever as chaves locais do ensaio.');
       // Um HTML solto não distribui service worker nem depende de fontes externas.
       const offline = once(isolated, 'document.head.appendChild(fonts);', '');
       return once(offline, "if ('serviceWorker' in navigator", "if (false && 'serviceWorker' in navigator");
@@ -30,10 +30,10 @@ const plugin = {
       return shape(b, warpBuild(b, matrix, this.warp), matrix, finish);
     `);
     code = once(code, '    return tb;', `
-      if (finish !== 'base' && at && this.warp) prepare(tb, def, neighbors(def, at, this.board, this.theme));
+      if (finish !== 'base' && at && this.warp) prepare(tb, def, neighbors(def, at, this.board, this.theme), this.theme);
       return tb;`);
     code = once(code, '${this.spanSig(at)}', '${this.spanSig(at)}|talude:${finish === "base" ? 0 : neighbors(def, at, board, this.theme)}');
     return header + code;
   },
 };
-await build({ plugins: [plugin], build: { outDir: '.cache/taludes/dist', emptyOutDir: false } });
+await build({ plugins: [plugin], build: { outDir: '.cache/terracos-regionais/dist', emptyOutDir: false } });
