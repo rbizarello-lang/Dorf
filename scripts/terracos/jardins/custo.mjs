@@ -1,16 +1,21 @@
 // Teste A/B da malha de água. Mesmo HTML, mesma luz, mesmo recorte e mesmo mapa. Os tempos
 // são diagnósticos de cada execução, não medem FPS nem substituem a bancada.
 import { launch } from '../../browser.mjs';
-import { pathToFileURL } from 'node:url';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const gl = process.env.GL === '1';
 const backend = gl ? 'webgl2' : 'webgpu';
 // --conjunto compara também a direção de arte. Nesse caso, espera-se que a imagem mude.
 const combined = process.argv.includes('--conjunto');
+const flow = process.argv.includes('--fluxo');
+const opening = flow || process.argv.includes('--inicio');
+const zoom = opening || process.argv.includes('--zoom');
+const backdrop = process.argv.includes('--fundo') || zoom;
+assert(!(combined && backdrop));
 const theme = process.env.TEMA || 'holanda';
 if (!['holanda','capadocia','novainglaterra'].includes(theme)) throw Error('Tema fora da bancada');
-const out = '.cache/jardins/' + (combined ? 'conjunto-' + theme : 'custo-' + theme) + '-' + backend;
+const out = opening ? (flow?'.cache/fluxo/':'.cache/inicio/')+theme+'-'+backend : zoom ? '.cache/zoom/'+theme+'-'+backend : backdrop ? '.cache/fps3060/fundo-'+theme+'-'+backend : '.cache/jardins/' + (combined ? 'conjunto-' + theme : 'custo-' + theme) + '-' + backend;
 await mkdir(out, { recursive: true });
 const file = pathToFileURL('.cache/jardins/Retalhos-Jardins/jogo.html').href;
 const browser = await launch(['--ignore-gpu-blocklist', '--enable-precise-memory-info']);
@@ -39,27 +44,48 @@ try {
     // timescale=0 volta a 1 no jogo. Congela pelo gancho da foto. O ruído do
     // GTAO e o deslocamento do TRAA dependem do número do quadro. Apresenta
     // a mesma sequência nos dois lados e segura o quadro para a captura.
-    await page.addInitScript(() => {
+    await page.addInitScript(([syncNoise,opening]) => {
       const raf = requestAnimationFrame.bind(window);
       // Apenas nesta página isolada. Iguala ruído dos efeitos e partículas
       // transitórias que não pertencem à semente da partida.
       let seed = 7811;
+      let uuidSeed = 1327;
+      if (opening) window.__uuid = () => (uuidSeed = (Math.imul(uuidSeed,1664525)+1013904223) >>> 0) / 4294967296;
       Math.random = () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296;
-      let clock=0, last=-1;
+      let clock=0, last=-1, frame=0;
       window.limit=224;
       window.requestAnimationFrame = cb => raf(function next(t) {
         if (!window.__load) return cb(t);
+        // Enquanto a compilação está em curso o navegador continua a chamar
+        // outros callbacks. Só o laço do jogo avança o relógio da captura.
+        if (opening && clock && !String(cb).includes('.isSettling()')) return cb(t);
         if (window.__stats?.steps >= window.limit) return raf(next);
         if (!clock) { window.__drop(0); clock = t; }
-        if (last!==t) { clock+=64; last=t; }
+        if (last!==t) {
+          clock+=64; last=t;
+          // O three também usa Math.random para UUIDs. Antecipar uma malha
+          // muda o grão dos quadros seguintes sem mudar nenhuma superfície.
+          if (syncNoise) seed = (7811 + Math.imul(++frame, 2654435761)) >>> 0;
+        }
         cb(clock);
       });
-    });
+    }, [zoom,opening]);
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
     const start=performance.now();
     const garden = combined && kind === 'base' ? 'base' : 'vivos';
-    await page.goto(file+'?stress=300&mode=zen&theme='+theme+'&seed=42&quality=high&segue=0&time=day&blocos=justos&mesa=clara&leitura=claro&jardins='+garden+'&agua='+kind+(gl?'&webgl':''));
+    let source = opening ? pathToFileURL(kind==='base'?'../../Retalhos-Zoom/jogo.html':'.cache/inicio/Retalhos-Inicio/jogo.html').href : zoom ? pathToFileURL(kind==='base'?'../../Retalhos-FPS-3060/jogo.html':'.cache/zoom/Retalhos-Zoom/jogo.html').href : backdrop ? pathToFileURL(kind==='base'?'../../Retalhos-Jardins/jogo.html':'.cache/fps3060/ensaio.html').href : file;
+    if (flow) source=pathToFileURL(kind==='base'?'../../Retalhos-Inicio/jogo.html':'.cache/fluxo/Retalhos-Fluxo/jogo.html').href;
+    if (opening) {
+      // Só nas duas cópias de captura. O número de buffers criados não pode
+      // alterar a sequência aleatória dos pássaros e dos aldeões.
+      const original=await readFile(fileURLToPath(source),'utf8');
+      const token='Math.random()*0xffffffff';
+      assert.equal(original.split(token).length,5);
+      await writeFile(out+'/'+kind+'.html',original.replaceAll(token,'window.__uuid()*0xffffffff'));
+      source=pathToFileURL(out+'/'+kind+'.html').href;
+    }
+    await page.goto(source+'?stress=300&mode=zen&theme='+theme+'&seed=42&quality=high&segue=0&time=day&blocos=justos&mesa=clara&leitura=claro&jardins='+garden+'&agua='+(backdrop?'indexada':kind)+(gl?'&webgl':'')+(opening||zoom&&kind!=='base'?'&preparo=zoom':''));
     await page.waitForFunction(()=>window.__load && window.__stats?.tiles===301 && !document.getElementById('boot'),null,{timeout:150000});
     await page.addStyleTag({content:'body > :not(#scene){visibility:hidden!important} #scene{visibility:visible!important}'});
     const result = results[kind] = {abertura:performance.now()-start,...await page.evaluate(()=>window.__load)};

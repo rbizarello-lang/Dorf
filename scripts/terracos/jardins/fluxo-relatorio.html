@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Retalhos · Câmera e memória</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f5ed;color:#1f3934;font:16px/1.48 system-ui;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:auto;padding:28px 38px 46px}header,nav,.line,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid #bdc9bf;padding-bottom:15px}header b{font:700 24px Georgia}small,footer{font-size:13px;color:#51685f}a{color:#155b50;text-underline-offset:4px}a.play{background:#194f44;color:white;text-decoration:none;padding:10px 20px;border-radius:7px}
+h1,h2{font:normal 42px/1.1 Georgia;margin:24px 0 8px}h2{font-size:26px;margin:0}p{margin:8px 0 14px}button{border:1px solid #a1b4aa;background:transparent;padding:9px 15px;color:inherit;font:600 14px system-ui;border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:#d5e7dc;border-color:#236656}button:hover{border-color:#1a574c}section{background:white;border:1px solid #dce1d7;border-radius:14px;padding:22px 26px;margin:18px 0}
+strong{color:#1d6b59}.row{display:grid;grid-template-columns:102px 1fr 80px;margin-top:12px;font-weight:600}.row b{text-align:right}
+i{display:block;height:19px;border-radius:0 5px 5px 0;background:#a27148}.new i{background:#23775e}
+.track{background:#f2f3ee;border-radius:5px}table{width:100%;border-collapse:collapse;margin:15px 0 6px;font-size:14px}td,th{padding:7px 5px;text-align:right;border-top:1px solid #e0e5dd}td:first-child,th:first-child{text-align:left}th{font-weight:600}summary{cursor:pointer;color:#206856;margin-top:10px;font-weight:600;font-size:14px}
+img{display:block;width:100%;height:auto;border-radius:8px;margin:14px 0 10px}footer{margin-top:18px}details{overflow:auto}
+</style>
+<main>
+<header><b>Retalhos · Fluxo</b><nav><a href="Mapa-300.html">300 jogadas</a><a href="Mapa-600.html">600</a><a href="Mapa-1000.html">1.000</a><a class="play" href="Jogar.html">Jogar agora</a></nav></header>
+<h1>A primeira aproximação da câmera</h1>
+<small>Holanda Dourada · GeForce RTX 3060 · Alta · 1920 × 1080 · WebGPU</small>
+<section>
+<div class="line"><h2>Maior intervalo entre quadros</h2><strong>301 peças</strong></div>
+<div class="row">A · Início<div class="track"><i id="ba"></i></div><b id="va"></b></div>
+<div class="row new">B · Fluxo<div class="track"><i id="bb"></i></div><b id="vb"></b></div>
+<table><thead><tr><th>Média de duas partidas</th><th>Início</th><th>Fluxo</th></tr></thead><tbody id="stats"></tbody></table>
+<small>O teste salta da distância 30 à 7 e mede os 2,2 s seguintes. Quanto menor a pausa, melhor.</small>
+<p id="wheel"></p>
+<details><summary>Ver as quatro medições</summary><table><thead><tr><th>Rodada</th><th>Fluidez inicial</th><th>Zoom 1</th><th>Pico 1</th><th>Zoom 2</th><th>Pico 2</th></tr></thead><tbody id="raw"></tbody></table></details>
+</section>
+<section>
+<div class="line"><h2>Memória gráfica dedicada</h2><div id="tabs"><button>601 peças</button> <button>1.001 peças</button></div></div>
+<svg style="width:100%;display:block" id="graph" viewBox="0 0 920 175" role="img" aria-label="Memória dedicada em MiB por segundo desde a abertura, com traço contínuo para Fluxo e tracejado para Início"></svg>
+<table><thead><tr><th>Processo de GPU</th><th>Pico observado</th><th>Longe</th><th>Perto</th><th>Longe</th><th>Perto</th></tr></thead><tbody id="mem"></tbody></table>
+<small>Uma sessão por versão e mapa. Os contadores do Windows incluem o navegador isolado e o jogo. Os tempos de abertura e de mudança de vista variam entre as sessões. As linhas não representam todas as alocações entre leituras.</small>
+</section>
+<div class="line"><h2>A mesma vila, vista de perto</h2><div id="photos"><button>Antes</button> <button>Depois</button> <button>Lado a lado</button></div></div>
+<div style="display:flex;gap:10px">
+<div style="flex:1"><img width="1280" height="800" id="photo" alt="Centro da vila na Holanda Dourada com telhados de cerâmica, árvores e canais"><small id="caption"></small></div>
+<div id="other" style="flex:1" hidden><img src="depois.png" width="1280" height="800" alt="A vila na versão Fluxo"><small>B · Fluxo</small></div>
+</div>
+<p id="diff"></p>
+<footer><b>Como ler os resultados</b>
+
+<p id="method"></p>
+<p>Fluidez inicial mede o tempo até o início do primeiro segundo sem intervalos de 50 ms ou mais após a abertura. FPS e intervalos usam os quadros do navegador, com limite próximo de 60 Hz. As capturas e a medição de memória foram feitas fora das sessões de tempo.</p>
+<nav><a href="LEIA-ME.md">Notas técnicas</a><a href="resultados.csv">Planilha de tempos</a><a href="medias.json">Dados consolidados</a><a href="Fluxo.patch">Alterações de código</a></nav></footer></main>
+<script>
+const data=/*DADOS*/;
+const el=id=>document.getElementById(id);
+const num=(n,d=2)=>n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const s=n=>num(n/1000)+' s',ms=n=>num(n,1)+' ms',fps=n=>num(n)+' FPS';
+function select(id,fn,initial){
+ const btns=[...el(id).children];
+ btns.forEach((b,i)=>b.onclick=()=>{btns.forEach(t=>t.setAttribute('aria-pressed',String(b===t)));fn(i)});
+ btns[initial].click();
+}
+
+const {A,B}=data.means[301];
+el('wheel').textContent='Com a roda do mouse simulada, a câmera percorreu o caminho entre as duas distâncias. Em uma passagem por edição, o maior intervalo foi de '+ms(data.wheel[0].peak)+' em Início e '+ms(data.wheel[1].peak)+' em Fluxo.';
+const line=values=>'<tr>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+const metrics=[['Até a fluidez inicial','ready',s],['Primeira aproximação','zoomFps',fps],['Maior intervalo','zoomPeak',ms],['Segunda aproximação','repeatFps',fps],['Maior intervalo','repeatPeak',ms]];
+for(const [k,m] of [['a',A],['b',B]]){
+ el('b'+k).style.width=m.zoomPeak/Math.max(A.zoomPeak,B.zoomPeak)*100+'%';
+ el('v'+k).textContent=ms(m.zoomPeak);
+}
+el('stats').innerHTML=metrics.map(([name,key,fmt])=>line([name,fmt(A[key]),fmt(B[key])])).join('');
+el('raw').innerHTML=data.rows.map(r=>line([r.run+' · '+r.k,...metrics.map(([,key,fmt])=>fmt(r[key]))])).join('');
+select('tabs',i=>{
+ const pair=data.memory.filter(m=>m.n===(i?1000:600));
+ const span=Math.ceil(Math.max(...pair.flatMap(m=>m.graph.map(p=>p[0])))/5000)*5;
+ const top=Math.ceil(Math.max(...pair.map(m=>m.peak))/200)*200;
+ const Y=y=>145-y/top*120;
+ const X=x=>55+x/span*825;
+ let svg='';
+ for(let y=0;y<=top;y+=200)svg+='<path d="M55 '+Y(y)+'h825" stroke="#e2e8e2"/><text x="12" y="'+(Y(y)+4)+'" font-size="12">'+y+'</text>';
+ for(let t=0;t<=span;t+=5)svg+='<text x="'+X(t)+'" y="164" text-anchor="middle" font-size="12">'+t+' s</text>';
+ for(const m of pair)svg+='<polyline fill="none" stroke="'+(m.k==='A'?'#a27148':'#23775e')+'" stroke-width="2.5" stroke-dasharray="'+(m.k==='A'?'5 5':'none')+'" points="'+m.graph.map(([x,y])=>X(x/1000)+','+Y(y)).join(' ')+'"/>';
+ el('graph').innerHTML=svg;
+ el('mem').innerHTML=pair.map(m=>line([m.k==='A'?'<b style="color:#965a2d">A · Início</b>':'<strong>B · Fluxo</strong>',...[m.peak,...m.stages].map(x=>num(x,0)+' MiB')])).join('');
+},1);
+select('photos',i=>{
+  el('other').hidden=i!==2;
+  el('photo').src=i===1?'depois.png':'antes.png';
+  el('caption').textContent=i===1?'B · Fluxo':'A · Início';
+},2);
+el('diff').textContent='Em dez comparações de 1280 × 800, as contagens de triângulos, instâncias e chamadas de desenho coincidiram. No pior caso, '+num(Math.max(...data.visual.map(x=>x.pct)),3)+'% dos pixels variaram mais de 12 níveis em algum canal RGB. Foram cinco vistas por backend, WebGPU e WebGL2.';
+el('method').textContent='Chrome '+data.chrome+', driver NVIDIA '+data.driver+'. Cada rodada abriu um processo isolado, na ordem A, B, B, A. O tempo começa na navegação para o jogo local. O tabuleiro foi conferido pela assinatura das peças.';
+</script></html>

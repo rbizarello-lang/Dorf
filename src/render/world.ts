@@ -30,7 +30,7 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
-import { boardClarity } from './boardClarity';
+import { boardClarity, warmZoom } from './boardClarity';
 import { A, fogNode } from './atmosphere';
 import { CL, makeCloudMesh } from './clouds';
 import { seaMap } from './seaMap';
@@ -2441,6 +2441,8 @@ export class World {
     for (const p of this.pools.values()) p.dispose();
     this.pools.clear();
     this.warmFine.clear();
+    this.zoomQueue = null;
+    this.zoomShadows.length = 0;
     for (const p of this.closePools.values()) p.dispose();
     for (const p of this.midPools.values()) p.dispose();
     this.closePools.clear();
@@ -3257,6 +3259,9 @@ export class World {
   private propsForced = false;
   private warmFine = new Map<Pool, number>();
   private warmNear() {
+    this.zoomQueue = null;
+    this.zoomDelay = 2;
+    this.zoomShadows.length = 0;
     this.warmProps = WARM_FRAMES;
     for (const [k, p] of this.pools) if (poolKey(k).endsWith('~')) this.warmFine.set(p, WARM_FRAMES);
   }
@@ -3303,6 +3308,9 @@ export class World {
         this.miniPools.add(p);
       }
       this.pools.set(id, p);
+      if (warmZoom && this.zoomQueue?.length === 0 && !fine && (mini || this.lib.lodGeo(base, 2) !== this.lib.lodGeo(base, 1))) {
+        this.zoomQueue = null;
+      }
     }
     return p;
   }
@@ -3320,7 +3328,7 @@ export class World {
       const k = poolKey(id);
       if (k.endsWith('~') || this.miniPools.has(pool)) continue;
       const a = this.lib.lodGeo(k, far ? 1 : 2), b = this.lib.lodGeo(k, far ? 2 : 1);
-      if (a !== b && b) pool.retarget(b);
+      if (a !== b && b) pool.retarget(b, warmZoom);
     }
   }
 
@@ -3360,15 +3368,22 @@ export class World {
     this.lentCount[rec.tier]--;
     this.closeDirty = true;
   };
-  private lend(p: Pool, i: number, tier: 0 | 1, seen: number) {
+  private detailPool(p: Pool, tier: 0 | 1) {
     const pools = tier === 0 ? this.closePools : this.midPools;
     let to = pools.get(p);
     if (!to) {
       const geo = tier === 0 ? this.lib.closeGeo(p.tag)! : this.lib.lodGeo(p.tag, 1)!;
-      to = new Pool(geo, this.lib.material(p.tag), this.staticRoot, this.lib.castsShadow(p.tag), tier === 0 ? 32 : 128);
+      const initial = tier === 0 ? 32 : 128;
+      const cap = warmZoom ? Math.max(initial, Math.min(p.count, tier === 0 ? CLOSE_MAX : MID_MAX)) : initial;
+      to = new Pool(geo, this.lib.material(p.tag), this.staticRoot, this.lib.castsShadow(p.tag), cap);
+      to.mesh.visible = false;
       to.tag = p.tag;
       pools.set(p, to);
     }
+    return to;
+  }
+  private lend(p: Pool, i: number, tier: 0 | 1, seen: number) {
+    const to = this.detailPool(p, tier);
     const m = p.matrixAt(i, new Float32Array(16));
     const ci = to.add(tmpM.fromArray(m), p.colorAt(i, tmpColor));
     p.hide(i);
@@ -3377,6 +3392,57 @@ export class World {
     if (!of) this.lent.set(p, (of = new Map()));
     of.set(i, { to, ci, m, tier, seen });
     this.lentCount[tier]++;
+  }
+  // Um lote por vez na própria cena, com zero instâncias. O three prepara a
+  // variante correta de material e sombra, sem incluir uma árvore no desenho.
+  private zoomQueue: THREE.InstancedMesh[] | null = null;
+  private zoomDelay = 0;
+  private zoomShadows: THREE.InstancedMesh[] = [];
+  private prepareZoom(shadows: boolean) {
+    if (this.zoomQueue?.length === 0 && !this.zoomShadows.length) return;
+    // Não disputar o quadro com a queda de uma peça ou com a câmera em movimento.
+    const r = this.rig;
+    if (this.drops.length || Math.abs(r.goalDist - r.dist) > 0.01 || Math.abs(r.goalYaw - r.yaw) > 0.01
+      || Math.abs(r.goalTilt - r.tilt) > 0.01 || r.target.distanceToSquared(r.goal) > 1e-4) return;
+    if (!this.zoomQueue) {
+      const list: THREE.InstancedMesh[] = [];
+      for (const [id, p] of this.pools) {
+        const key = poolKey(id);
+        if (key.endsWith('~') || this.miniPools.has(p)) continue;
+        const geo = this.lib.lodGeo(key, this.farTrees ? 1 : 2);
+        if (geo && geo !== this.lib.lodGeo(key, this.farTrees ? 2 : 1)) list.push(p.standby(geo));
+      }
+      for (const tier of [1, 0] as const) {
+        if (tier === 0 && !this.closeTrees) continue;
+        for (const p of this.miniPools) {
+          if (p.live && !(tier ? this.midPools : this.closePools).has(p)) list.push(this.detailPool(p, tier).mesh);
+        }
+      }
+      if (!this.life.folkNear) list.push(...this.life.nearMeshes());
+      this.zoomQueue = list;
+    }
+    const m = this.zoomQueue.length && this.zoomDelay-- <= 0 ? this.zoomQueue.shift() : undefined;
+    if (!m && !(shadows && this.zoomShadows.length)) return;
+    const undo: (() => void)[] = [];
+    const stage = (mesh: THREE.InstancedMesh) => {
+      if (mesh.visible || !mesh.parent) return;
+      const { count, frustumCulled } = mesh;
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.visible = true;
+      undo.push(() => {
+        mesh.count = count;
+        mesh.frustumCulled = frustumCulled;
+        mesh.visible = false;
+      });
+    };
+    if (shadows) for (const mesh of this.zoomShadows.splice(0)) stage(mesh);
+    if (m) {
+      this.zoomDelay = 2;
+      stage(m);
+      if (!shadows && m.castShadow) this.zoomShadows.push(m);
+    }
+    return () => { for (const f of undo) f(); };
   }
   /** Árvores de miniatura agora (`window.__arvores`): quantas no nível de perto (`lent`) e no da vista de jogo (`mid`), e em quantos lotes. */
   closeStats() {
@@ -5765,8 +5831,13 @@ export class World {
 
     // Uma peça pode ter mudado o contorno da baía ao assentar neste quadro.
     seaMap.flush();
-    if (this.post) this.post.pipeline.render();
-    else this.renderer.render(this.scene, this.camera);
+    const restore = warmZoom && this.prepareZoom(shadowDue);
+    try {
+      if (this.post) this.post.pipeline.render();
+      else this.renderer.render(this.scene, this.camera);
+    } finally {
+      if (restore) restore();
+    }
     // As malhas aposentadas saem depois do desenho: as que as substituíram já seguram os programas de shader.
     sweepRetired();
     if (this.gpuOn) this.pollGpu();

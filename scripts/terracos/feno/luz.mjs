@@ -4,8 +4,15 @@ import { build } from 'vite';
 import { terrainPlugin } from '../build.mjs';
 import { landscapes } from '../paisagens.mjs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-const outDir='.cache/feno/luz';
-const desk='.cache/feno/Retalhos-Feno';
+const late = process.env.DORF_FUNDO === '1';
+const fastBoot = late && process.env.DORF_INICIO === '1';
+if (fastBoot) {
+  // O ensaio depende do contrato de isReady, do cache e das matrizes do r186.
+  const {version} = JSON.parse(await readFile('node_modules/three/package.json','utf8'));
+  if (version !== '0.186.1') throw Error('Revalidar a abertura com o three '+version);
+}
+const outDir=fastBoot ? (process.env.DORF_FLUXO==='1'?'.cache/fluxo/build':'.cache/inicio/build') : late ? (process.env.DORF_ZOOM === '1' ? '.cache/zoom/build' : '.cache/fps3060/build') : '.cache/feno/luz';
+const desk=late ? outDir : '.cache/feno/Retalhos-Feno';
 function once(code,key,replacement) {
   if(code.split(key).length!==2) throw Error('Rever o ensaio de luz em '+key);
   return code.replace(key,()=>replacement);
@@ -13,6 +20,56 @@ function once(code,key,replacement) {
 const plugin = {
   name:'retalhos-luz', enforce:'pre',
   transform(source,id) {
+    // Apenas no pacote experimental. O grafo com matrizes por atributo depende
+    // do formato da geometria, sem capturar um buffer de uma instância específica.
+    if (fastBoot && id.endsWith('/three/build/three.webgpu.js')) {
+      source=once(source,'instancedMesh( object );','if ( object.setupNamedMatrices ) object.setupNamedMatrices( builder ); else instancedMesh( object );');
+      return once(source,'if ( object.isInstancedMesh || object.count > 1 ) {','if ( !object.setupNamedMatrices && ( object.isInstancedMesh || object.count > 1 ) ) {');
+    }
+    if (fastBoot && /\/src\/render\/(life|pool)\.ts$/.test(id)) {
+      return "import { namedMatrices } from '../../scripts/terracos/jardins/inicio-lotes'; import { warmZoom } from './boardClarity';\n"+
+        once(source,'this.mat, cap);','this.mat, cap); if (warmZoom) namedMatrices(m);');
+    }
+    // O fundo opaco continua antes das transparências. O teste de profundidade pode
+    // poupar a iluminação da água ou da areia onde as peças já cobrem o quadro.
+    if (late && id.endsWith('/src/render/world.ts')) {
+      source = once(source,'voidMesh.renderOrder = -1;', 'voidMesh.renderOrder = 1;');
+    }
+    if (fastBoot && id.endsWith('/src/render/world.ts')) {
+      // Praça e maravilha se renovam no desfazer. Se usarem a matriz do three em separado,
+      // os dois programas de kit (cor e sombra) perdem o último usuário a cada reconstrução.
+      source = "import { namedMatrices } from '../../scripts/terracos/jardins/inicio-lotes';\n"+source;
+      for (const [line,mesh] of [
+        ["this.lib.material('center'), 1);",'m'],
+        ['this.lib.material(`monument:${k}`), 1);','mesh'],
+        ['this.lib.material(key), n);','m'],
+      ]) source = once(source,line,line+' if (warmZoom) namedMatrices('+mesh+');');
+      source = "import { beginPipelines } from '../../scripts/terracos/jardins/inicio-gpu';\n"+once(source,'export class World {',`export class World {
+  private prepared = false;
+  opening: Promise<unknown> | null = null;
+  preflight = false;`);
+      source = once(source,'const restore = warmZoom && this.prepareZoom(shadowDue);',`
+    const restore = warmZoom && this.prepareZoom(shadowDue);
+    const endPrep = !this.prepared && warmZoom && this.backend === 'webgpu' && beginPipelines(this.renderer, this.scene);
+    this.prepared = true;`);
+      source = once(source,'      if (restore) restore();',`
+      if (restore) restore();
+      if (endPrep) {
+        this.opening = endPrep();
+        this.preflight = true;
+        this.shadowClock = .25;
+      }`);
+    }
+    if (fastBoot && id.endsWith('/src/main.ts')) {
+      // Dois quadros completos antes de descobrir o mapa, inclusive com um passe de preparo.
+      source = once(source,'if (stepCount === 2) bootDone();','if (stepCount === (world.preflight ? 3 : 2)) bootDone();');
+      source = once(source,'if (!halted) requestAnimationFrame(frame);',`
+      if (world.opening) {
+        const loading = world.opening;
+        world.opening = null;
+        loading.finally(() => { if (!halted) requestAnimationFrame(frame) });
+      } else if (!halted) requestAnimationFrame(frame);`);
+    }
     if (id.endsWith('/src/main.ts')) return source.replaceAll('fenoval.','luzvale.');
     if (id.endsWith('/src/render/materials.ts')) {
       // Atenua apenas os termos extras da vegetação. A luz direta, a água,

@@ -36,8 +36,8 @@ export class Pool {
     this.mesh = this.make(cap);
   }
 
-  private make(cap: number, colors?: Float32Array) {
-    const m = new THREE.InstancedMesh(instGeometry(this.geo, cap, colors), this.mat, cap);
+  private make(cap: number, colors?: Float32Array, geo = this.geo) {
+    const m = new THREE.InstancedMesh(instGeometry(geo, cap, colors), this.mat, cap);
     m.count = this.count;
     m.castShadow = this.shadows;
     m.receiveShadow = true;
@@ -54,6 +54,7 @@ export class Pool {
   private hi = 0;
   private full = true;
   private touch(i: number) {
+    this.alternateReady = false;
     if (i < this.lo) this.lo = i;
     if (i + 1 > this.hi) this.hi = i + 1;
   }
@@ -70,6 +71,7 @@ export class Pool {
       return reuse;
     }
     if (this.count >= this.cap) {
+      this.dropAlternate();
       const old = this.mesh;
       this.cap *= 2;
       this.mesh = this.make(this.cap, old.geometry.getAttribute('iColor').array as Float32Array);
@@ -132,9 +134,59 @@ export class Pool {
     this.free.push(i);
   }
 
+  // O r186 guarda os materiais por malha instanciada. Cada nível conserva
+  // seus próprios buffers, inclusive a matriz anterior usada pelo TRAA.
+  private alternate?: { geo: THREE.BufferGeometry; mesh: THREE.InstancedMesh };
+  // Os dois níveis de um kit carregam as mesmas instâncias. Só uma alteração
+  // na peça invalida a cópia que ficou de reserva, mudar a câmera não invalida.
+  private alternateReady = false;
+  private syncAlternate(mesh: THREE.InstancedMesh) {
+    if (this.alternateReady) return;
+    mesh.instanceMatrix.array.set(this.mesh.instanceMatrix.array);
+    const color = mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
+    color.array.set(this.mesh.geometry.getAttribute('iColor').array);
+    mesh.instanceMatrix.clearUpdateRanges();
+    color.clearUpdateRanges();
+    mesh.instanceMatrix.needsUpdate = color.needsUpdate = true;
+    this.alternateReady = true;
+  }
+  private dropAlternate() {
+    if (!this.alternate) return;
+    const { mesh } = this.alternate;
+    this.parent.remove(mesh);
+    mesh.geometry.dispose();
+    retire(mesh);
+    this.alternate = undefined;
+  }
+  standby(geo: THREE.BufferGeometry) {
+    if (this.alternate?.geo !== geo) {
+      this.dropAlternate();
+      const mesh = this.make(this.cap, undefined, geo);
+      mesh.visible = false;
+      this.alternate = { geo, mesh };
+      this.alternateReady = false;
+    }
+    this.syncAlternate(this.alternate.mesh);
+    return this.alternate.mesh;
+  }
+
   /** Troca a forma de todas as instâncias (casas na virada de era): mesma posição e mesma cor. */
-  retarget(geo: THREE.BufferGeometry) {
+  retarget(geo: THREE.BufferGeometry, sameKit = false) {
     const old = this.mesh;
+    if (sameKit) {
+      // Consome escritas pendentes na própria malha antes de trocá-la.
+      this.flush();
+      const next = this.standby(geo);
+      this.alternate = { geo: this.geo, mesh: old };
+      this.geo = geo;
+      this.mesh = next;
+      next.count = this.count;
+      next.boundingSphere = old.boundingSphere;
+      next.visible = old.visible;
+      old.visible = false;
+      return;
+    }
+    this.dropAlternate();
     this.geo = geo;
     this.mesh = this.make(this.cap, old.geometry.getAttribute('iColor').array as Float32Array);
     (this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
@@ -177,6 +229,7 @@ export class Pool {
   }
 
   dispose() {
+    this.dropAlternate();
     this.parent.remove(this.mesh);
     this.mesh.geometry.dispose();
     retire(this.mesh);
