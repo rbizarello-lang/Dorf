@@ -8,7 +8,9 @@ const gl = process.env.GL === '1';
 const backend = gl ? 'webgl2' : 'webgpu';
 // --conjunto compara também a direção de arte. Nesse caso, espera-se que a imagem mude.
 const combined = process.argv.includes('--conjunto');
-const large = process.argv.includes('--extenso');
+import { observeFields, fieldSample } from './campos-amostra.mjs';
+const fields = process.argv.includes('--campos');
+const large = fields || process.argv.includes('--extenso');
 const stress = large && process.argv.includes('--mil') ? 1000 : 300;
 const flow = large || process.argv.includes('--fluxo');
 const opening = flow || process.argv.includes('--inicio');
@@ -17,12 +19,13 @@ const backdrop = process.argv.includes('--fundo') || zoom;
 assert(!(combined && backdrop));
 const theme = process.env.TEMA || 'holanda';
 if (!['holanda','capadocia','novainglaterra'].includes(theme)) throw Error('Tema fora da bancada');
-const out = large ? '.cache/extenso/'+stress+'-'+theme+'-'+backend : opening ? (flow?'.cache/fluxo/':'.cache/inicio/')+theme+'-'+backend : zoom ? '.cache/zoom/'+theme+'-'+backend : backdrop ? '.cache/fps3060/fundo-'+theme+'-'+backend : '.cache/jardins/' + (combined ? 'conjunto-' + theme : 'custo-' + theme) + '-' + backend;
+const out = large ? (fields?'.cache/campos/':'.cache/extenso/')+stress+'-'+theme+'-'+backend : opening ? (flow?'.cache/fluxo/':'.cache/inicio/')+theme+'-'+backend : zoom ? '.cache/zoom/'+theme+'-'+backend : backdrop ? '.cache/fps3060/fundo-'+theme+'-'+backend : '.cache/jardins/' + (combined ? 'conjunto-' + theme : 'custo-' + theme) + '-' + backend;
 await mkdir(out, { recursive: true });
 const file = pathToFileURL('.cache/jardins/Retalhos-Jardins/jogo.html').href;
 const browser = await launch(['--ignore-gpu-blocklist', '--enable-precise-memory-info']);
 const views = { mapa: null, centro:[0,0,7], rio:[2,-1,9,0,0,1.6], borda:[-4,3,7,0,0,3.75], volta:[0,0,7] };
 const results = {};
+if (fields) views.transicao=[0,0,13,0,0,0.55];
 const compare = async (page, a, b) => page.evaluate(async images => {
   const [u,v] = await Promise.all(images.map(async data => {
     const img = new Image(); img.src = 'data:image/png;base64,' + data;
@@ -78,17 +81,24 @@ try {
     const garden = combined && kind === 'base' ? 'base' : 'vivos';
     let source = opening ? pathToFileURL(kind==='base'?'../../Retalhos-Zoom/jogo.html':'.cache/inicio/Retalhos-Inicio/jogo.html').href : zoom ? pathToFileURL(kind==='base'?'../../Retalhos-FPS-3060/jogo.html':'.cache/zoom/Retalhos-Zoom/jogo.html').href : backdrop ? pathToFileURL(kind==='base'?'../../Retalhos-Jardins/jogo.html':'.cache/fps3060/ensaio.html').href : file;
     if (flow) source=pathToFileURL(kind==='base'?'../../Retalhos-Inicio/jogo.html':'.cache/fluxo/Retalhos-Fluxo/jogo.html').href;
-    if (large) source=pathToFileURL('.cache/extenso/Retalhos-Extenso/jogo.html').href;
+    if (fields) source=pathToFileURL('.cache/campos/Retalhos-Campos/jogo.html').href;
+    else if (large) source=pathToFileURL('.cache/extenso/Retalhos-Extenso/jogo.html').href;
     if (opening) {
       // Só nas duas cópias de captura. O número de buffers criados não pode
       // alterar a sequência aleatória dos pássaros e dos aldeões.
-      const original=await readFile(fileURLToPath(source),'utf8');
+      let original=await readFile(fileURLToPath(source),'utf8');
+      if (fields) {
+        const before='this.post?this.post.pipeline.render()';
+        assert.equal(original.split(before).length,2);
+        original=original.replace(before,'window.observeFields(this),'+before);
+        await page.addInitScript({content:'window.observeFields='+observeFields.toString()});
+      }
       const token='Math.random()*0xffffffff';
       assert.equal(original.split(token).length,5);
       await writeFile(out+'/'+kind+'.html',original.replaceAll(token,'window.__uuid()*0xffffffff'));
       source=pathToFileURL(out+'/'+kind+'.html').href;
     }
-    await page.goto(source+'?stress='+stress+'&mode=zen&theme='+theme+'&seed=42&quality=high&segue=0&time=day&blocos='+(large && kind!=='base'?'faixas':'justos')+'&mesa=clara&leitura=claro&jardins='+garden+'&agua='+(backdrop?'indexada':kind)+(gl?'&webgl':'')+(opening||zoom&&kind!=='base'?'&preparo=zoom':''));
+    await page.goto(source+'?stress='+stress+'&mode=zen&theme='+theme+'&seed=42&quality=high&segue=0&time=day&blocos='+(fields?'faixas'+(kind==='base'?'':'&lotes=talhoes'):large && kind!=='base'?'faixas':'justos')+'&mesa=clara&leitura=claro&jardins='+garden+'&agua='+(backdrop?'indexada':kind)+(gl?'&webgl':'')+(opening||zoom&&kind!=='base'?'&preparo=zoom':''));
     await page.waitForFunction(n=>window.__load && window.__stats?.tiles===n+1 && !document.getElementById('boot'),stress,{timeout:150000});
     await page.addStyleTag({content:'body > :not(#scene){visibility:hidden!important} #scene{visibility:visible!important}'});
     if (stress===1000) {
@@ -107,6 +117,7 @@ try {
       const match={trees,camera,quality,light,api,tiles,buffer,steps,render:state.render};
       assert.equal(await page.evaluate(()=>window.__stats.shadowDraws),0);
       const stats=await page.evaluate(()=>{const {calls,triangles,instances,gpu}=window.__stats;return {calls,triangles,instances,gpu}});
+      if (fields) stats.fields=await page.evaluate(fieldSample);
       const img=await page.screenshot({path:out+'/'+kind+'-'+key+'.png'});
       const ref=refs.get(key);
       if(ref)assert.deepEqual(combined ? camera : match, combined ? ref.match.camera : ref.match);
@@ -128,6 +139,14 @@ try {
     }
     const {pct,media}=results.indexada[key].diff;
     assert(pct<=0.5 && media<=0.5, key+' fora da tolerância de imagem');
+    if(fields){
+      const a=results.base[key],b=results.indexada[key];
+      assert.equal(a.fields.total,b.fields.total,key+' perdeu plantas');
+      assert.equal(a.fields.hash,b.fields.hash,key+' mudou a lavoura');
+      assert(a.fields.calls>0 && b.fields.calls>0,key+' sem registro de desenho');
+      assert(b.calls<=1.10*a.calls && b.triangles<=1.01*a.triangles,key+' acima do orçamento');
+      continue;
+    }
     for (const stat of ['calls', 'triangles', 'instances']) {
       if (large) assert(results.indexada[key][stat] <= results.base[key][stat], key+' aumentou '+stat);
       else assert.equal(results.indexada[key][stat], results.base[key][stat], key+' mudou a contagem de '+stat);

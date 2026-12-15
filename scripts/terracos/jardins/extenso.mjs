@@ -1,4 +1,5 @@
-// Mesma página e cena. A única diferença entre A e B é o recorte dos blocos de chão e água.
+// Mesma página e cena. Primeiro ensaio por bloco de chão e água. Com --campos, ambos
+// usam o recorte do Extenso e só a divisão em lotes das tulipas muda.
 import { launch } from '../../browser.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -9,8 +10,9 @@ import { execFileSync } from 'node:child_process';
 const [count='1000', order='ABBA'] = process.argv.slice(2);
 assert(['300','600','1000'].includes(count) && /^[AB]+$/.test(order));
 assert.equal(process.env.DORF_GPU_REAL,'1');
-const dir = '.cache/extenso/';
-const html = await readFile(dir+'Retalhos-Extenso/jogo.html','utf8');
+const fields=process.argv.includes('--campos');
+const dir = fields?'.cache/campos/':'.cache/extenso/';
+const html = await readFile(dir+(fields?'Retalhos-Campos':'Retalhos-Extenso')+'/jogo.html','utf8');
 const sha = data => createHash('sha256').update(data).digest('hex');
 const file = dir+'bancada.html';
 // A referência fica apenas na cópia de medição. O perfil de animação começa após a última vista.
@@ -39,7 +41,7 @@ for (const k of replay?'':order) {
     const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error'&&!/net::ERR_|favicon/.test(m.text()))errors.push(m.text())});
-    const query='?stress='+count+'&mode=zen&theme=holanda&seed=42&quality=high&segue=0&time=day&mesa=clara&leitura=claro&jardins=vivos&agua=indexada&preparo=zoom&gpu&blocos='+(k==='A'?'justos':'faixas');
+    const query='?stress='+count+'&mode=zen&theme=holanda&seed=42&quality=high&segue=0&time=day&mesa=clara&leitura=claro&jardins=vivos&agua=indexada&preparo=zoom&gpu&blocos='+(fields?(k==='A'?'faixas':'faixas&lotes=talhoes'):(k==='A'?'justos':'faixas'));
     await page.goto(pathToFileURL(file).href+query,{timeout:120000});
     await page.waitForFunction(n=>window.__stats?.tiles===n+1 && !document.getElementById('boot') && !window.__visualState().settling,+count,{timeout:150000});
     const board=sha(JSON.stringify(await page.evaluate(()=>window.__tiles())));

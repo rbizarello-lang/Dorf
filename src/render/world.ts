@@ -30,7 +30,8 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
-import { boardClarity, warmZoom } from './boardClarity';
+import { boardClarity, fieldLots, warmZoom } from './boardClarity';
+import { tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, makeCloudMesh } from './clouds';
 import { seaMap } from './seaMap';
@@ -3285,8 +3286,11 @@ export class World {
   }
 
   private pool(key: string, q: number, r: number) {
-    const cq = regionOf(q);
-    const cr = regionOf(r);
+    // A metade fina (~) mantém até os índices originais: hash(instanceIndex) controla a transição do zoom.
+    const split = fieldLots && key === 'crop:tulip';
+    const region = split ? tulipRegion : regionOf;
+    const cq = region(q);
+    const cr = region(r);
     const id = `${key}@${cq},${cr}`;
     let p = this.pools.get(id);
     if (!p) {
@@ -3297,7 +3301,7 @@ export class World {
       const mini = !fine && base.startsWith('tree:') && !!this.lib.closeGeo(base);
       const geo = this.lib.lodGeo(base, fine ? 1 : mini || this.farTrees ? 2 : 1)!;
       if (!geo) return null;
-      p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base));
+      p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base), 128, split);
       p.tag = base;
       // A metade fina das plantas só aparece de perto: o lote novo é desenhado já nos dois primeiros quadros (afundado no chão,
       // se a câmera está longe), para o programa dele compilar agora, e não no primeiro zoom (`warmNear`).

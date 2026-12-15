@@ -2,8 +2,9 @@
 import { readFile,writeFile,mkdir } from 'node:fs/promises';
 import { query,vistas } from './vistas.mjs';
 import { hook } from './camera-inicial.mjs';
-const large=process.argv.includes('--extenso');
-const out=large?'.cache/extenso/Retalhos-Extenso':'.cache/fluxo/Retalhos-Fluxo';
+const fields=process.argv.includes('--campos');
+const large=fields||process.argv.includes('--extenso');
+const out=fields?'.cache/campos/Retalhos-Campos':large?'.cache/extenso/Retalhos-Extenso':'.cache/fluxo/Retalhos-Fluxo';
 await mkdir(out,{recursive:true});
 // O primeiro recorte poligonal do estandarte aparecia durante o zoom. Na abertura
 // do computador a bandeira decora o hexágono com o mesmo recorte e escala do HUD.
@@ -24,9 +25,10 @@ if(original.split(anchor).length!==2) throw Error('Rever tela inicial');
 const html=original.replace(anchor,badge+anchor);
 const end=html.lastIndexOf('</body>');
 if (!html.includes('luzvale.') || end<0 || !vistas.polder) throw Error('Conferir os atalhos de câmera e o prefixo.');
-await writeFile(out+'/jogo.html',html.slice(0,end).replaceAll('luzvale.',large?'extensoVale.':'fluxoVale.')+hook+html.slice(end));
+const prefix=fields?'camposVale.':large?'extensoVale.':'fluxoVale.';
+await writeFile(out+'/jogo.html',html.slice(0,end).replaceAll('luzvale.',prefix)+hook+html.slice(end));
 const menu=(title,query)=>{
-  const url=large?query.replace('blocos=justos','blocos=faixas'):query;
+  const url=(large?query.replace('blocos=justos','blocos=faixas'):query)+(fields?'&amp;lotes=talhoes':'');
   return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Retalhos · '+title+'</title><meta http-equiv="refresh" content="0;url='+url+'"><a href="'+url+'">'+title+'</a></html>';
 };
 await writeFile(out+'/Jogar.html',menu('Holanda Dourada','jogo.html?'+query('polder','nova').replaceAll('&','&amp;')+'&amp;preparo=zoom'));

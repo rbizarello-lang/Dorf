@@ -7,9 +7,12 @@ import { instGeometry, setInstColor } from './lib';
 
 /** Instância escondida (escala zero). */
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
+const cropWorld = new THREE.Box3();
+const cropPoint = new THREE.Vector3();
 
 /** InstancedMesh estático que cresce sob demanda (dobra a capacidade). */
 export class Pool {
+  private readonly cropBox?: THREE.Box3;
   mesh: THREE.InstancedMesh;
   count = 0;
   /** Chave do kit sem o "~" (para as conferências de cena). */
@@ -32,7 +35,9 @@ export class Pool {
     private parent: THREE.Object3D,
     private shadows: boolean,
     private cap = 128,
+    cropLot = false,
   ) {
+    if (cropLot) this.cropBox = new THREE.Box3();
     this.mesh = this.make(cap);
   }
 
@@ -43,6 +48,10 @@ export class Pool {
     m.receiveShadow = true;
     // A esfera é a da região, não a do kit na origem: sem ela o recorte esconderia o lote inteiro.
     m.frustumCulled = true;
+    // A esfera de um lote com vagas livres pode incluir a origem do mapa. A caixa só
+    // considera plantas de verdade, inclusive ao voltar do nível de detalhe de longe.
+    const box = this.cropBox;
+    if (box) m.intersectsFrustum = frustum => !box.isEmpty() && frustum.intersectsBox(cropWorld.copy(box).applyMatrix4(m.matrixWorld));
     this.parent.add(m);
     return m;
   }
@@ -222,6 +231,14 @@ export class Pool {
     this.lo = Infinity;
     this.hi = 0;
     if (!this.boundsDirty || this.count === 0) return;
+    if (this.cropBox) {
+      const box = this.cropBox.makeEmpty(), data = this.mesh.instanceMatrix.array;
+      for (let i = 0; i < this.count * 16; i += 16) {
+        if (data[i + 5] !== 0) box.expandByPoint(cropPoint.fromArray(data, i + 12));
+      }
+      // Nos dois níveis o kit de tulipas cabe com folga em 1,6 ao redor do pé, incluindo vento e onda.
+      if (!box.isEmpty()) box.expandByScalar(1.6);
+    }
     this.mesh.computeBoundingSphere();
     // Folga para a árvore na divisa e para o balanço do vento, que o shader empurra para fora da esfera.
     if (this.mesh.boundingSphere) this.mesh.boundingSphere.radius += 1.6;
