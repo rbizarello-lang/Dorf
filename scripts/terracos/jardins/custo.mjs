@@ -8,14 +8,16 @@ const gl = process.env.GL === '1';
 const backend = gl ? 'webgl2' : 'webgpu';
 // --conjunto compara também a direção de arte. Nesse caso, espera-se que a imagem mude.
 const combined = process.argv.includes('--conjunto');
-const flow = process.argv.includes('--fluxo');
+const large = process.argv.includes('--extenso');
+const stress = large && process.argv.includes('--mil') ? 1000 : 300;
+const flow = large || process.argv.includes('--fluxo');
 const opening = flow || process.argv.includes('--inicio');
 const zoom = opening || process.argv.includes('--zoom');
 const backdrop = process.argv.includes('--fundo') || zoom;
 assert(!(combined && backdrop));
 const theme = process.env.TEMA || 'holanda';
 if (!['holanda','capadocia','novainglaterra'].includes(theme)) throw Error('Tema fora da bancada');
-const out = opening ? (flow?'.cache/fluxo/':'.cache/inicio/')+theme+'-'+backend : zoom ? '.cache/zoom/'+theme+'-'+backend : backdrop ? '.cache/fps3060/fundo-'+theme+'-'+backend : '.cache/jardins/' + (combined ? 'conjunto-' + theme : 'custo-' + theme) + '-' + backend;
+const out = large ? '.cache/extenso/'+stress+'-'+theme+'-'+backend : opening ? (flow?'.cache/fluxo/':'.cache/inicio/')+theme+'-'+backend : zoom ? '.cache/zoom/'+theme+'-'+backend : backdrop ? '.cache/fps3060/fundo-'+theme+'-'+backend : '.cache/jardins/' + (combined ? 'conjunto-' + theme : 'custo-' + theme) + '-' + backend;
 await mkdir(out, { recursive: true });
 const file = pathToFileURL('.cache/jardins/Retalhos-Jardins/jogo.html').href;
 const browser = await launch(['--ignore-gpu-blocklist', '--enable-precise-memory-info']);
@@ -76,6 +78,7 @@ try {
     const garden = combined && kind === 'base' ? 'base' : 'vivos';
     let source = opening ? pathToFileURL(kind==='base'?'../../Retalhos-Zoom/jogo.html':'.cache/inicio/Retalhos-Inicio/jogo.html').href : zoom ? pathToFileURL(kind==='base'?'../../Retalhos-FPS-3060/jogo.html':'.cache/zoom/Retalhos-Zoom/jogo.html').href : backdrop ? pathToFileURL(kind==='base'?'../../Retalhos-Jardins/jogo.html':'.cache/fps3060/ensaio.html').href : file;
     if (flow) source=pathToFileURL(kind==='base'?'../../Retalhos-Inicio/jogo.html':'.cache/fluxo/Retalhos-Fluxo/jogo.html').href;
+    if (large) source=pathToFileURL('.cache/extenso/Retalhos-Extenso/jogo.html').href;
     if (opening) {
       // Só nas duas cópias de captura. O número de buffers criados não pode
       // alterar a sequência aleatória dos pássaros e dos aldeões.
@@ -85,9 +88,13 @@ try {
       await writeFile(out+'/'+kind+'.html',original.replaceAll(token,'window.__uuid()*0xffffffff'));
       source=pathToFileURL(out+'/'+kind+'.html').href;
     }
-    await page.goto(source+'?stress=300&mode=zen&theme='+theme+'&seed=42&quality=high&segue=0&time=day&blocos=justos&mesa=clara&leitura=claro&jardins='+garden+'&agua='+(backdrop?'indexada':kind)+(gl?'&webgl':'')+(opening||zoom&&kind!=='base'?'&preparo=zoom':''));
-    await page.waitForFunction(()=>window.__load && window.__stats?.tiles===301 && !document.getElementById('boot'),null,{timeout:150000});
+    await page.goto(source+'?stress='+stress+'&mode=zen&theme='+theme+'&seed=42&quality=high&segue=0&time=day&blocos='+(large && kind!=='base'?'faixas':'justos')+'&mesa=clara&leitura=claro&jardins='+garden+'&agua='+(backdrop?'indexada':kind)+(gl?'&webgl':'')+(opening||zoom&&kind!=='base'?'&preparo=zoom':''));
+    await page.waitForFunction(n=>window.__load && window.__stats?.tiles===n+1 && !document.getElementById('boot'),stress,{timeout:150000});
     await page.addStyleTag({content:'body > :not(#scene){visibility:hidden!important} #scene{visibility:visible!important}'});
+    if (stress===1000) {
+      const {q,r}=await page.evaluate(()=>window.__tiles().sort((a,b)=>b.q-a.q)[4]);
+      views.borda=[q,r,7,0,0,3.75];
+    }
     const result = results[kind] = {abertura:performance.now()-start,...await page.evaluate(()=>window.__load)};
     for (const [key,pose] of Object.entries(views)) {
       if (pose) await page.evaluate(args=>{window.__goto(...args);window.limit+=48},pose);
@@ -122,7 +129,8 @@ try {
     const {pct,media}=results.indexada[key].diff;
     assert(pct<=0.5 && media<=0.5, key+' fora da tolerância de imagem');
     for (const stat of ['calls', 'triangles', 'instances']) {
-      assert.equal(results.indexada[key][stat], results.base[key][stat], key+' mudou a contagem de '+stat);
+      if (large) assert(results.indexada[key][stat] <= results.base[key][stat], key+' aumentou '+stat);
+      else assert.equal(results.indexada[key][stat], results.base[key][stat], key+' mudou a contagem de '+stat);
     }
   }
 } finally { if (errors.length) console.log(errors); await browser.close(); }

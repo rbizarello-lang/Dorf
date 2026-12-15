@@ -1,5 +1,7 @@
 # Retalhos no computador · da paisagem ao primeiro zoom
 
+A continuação em [Retalhos Extenso](EXTENSO.md) mede o recorte de chão e água em mapas grandes.
+
 A frente continua a partir do PR #237. Inclui o ateliê de terraços, o feno de Chamonix, copas, leitura do tabuleiro, escala das vilas, tulipas e água indexada. Os ensaios de desempenho incluem FPS, Zoom, Início e Fluxo. Os testes de imagem e de tempo usam páginas locais isoladas. A edição para celular segue em pausa.
 
 ## Como experimentar

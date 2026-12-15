@@ -1,7 +1,7 @@
 // Bloco do chão e da água de 8×8 peças (`Chunk`): só cresce, salvo a troca de trecho das Encostas (invariante 10). Saiu do
 // world.ts no ponto 7 da auditoria (dezembro de 2026).
 import * as THREE from 'three/webgpu';
-import { efficientWater, tightBounds } from './boardClarity';
+import { efficientWater, tightBounds, tileBounds } from './boardClarity';
 import { retire } from './retire';
 import type { Lib } from './lib';
 import { GROUND_COLOR_RANGE, groundAttr16, packGround, tulipAlpha, weldGround, weldTriangles, type Weld } from './groundMesh';
@@ -30,18 +30,38 @@ export interface GroundSlot {
 const RIPPLE_PAD = 0.1;
 const vertex = new THREE.Vector3();
 const worldBounds = new THREE.Sphere();
+const worldBox = new THREE.Box3();
 
 class ChunkMesh extends THREE.Mesh {
   readonly bounds: THREE.Box3 | undefined;
   private cullSphere = new THREE.Sphere();
+  private readonly ranges?: Map<number, THREE.Box3>;
 
-  constructor(material: THREE.Material, tight: boolean) {
+  constructor(material: THREE.Material, tight: boolean, byTile: boolean) {
     super(new THREE.BufferGeometry(), material);
     this.receiveShadow = true;
     if (tight) this.bounds = new THREE.Box3();
+    if (tight && byTile) this.ranges = new Map();
   }
 
-  updateCullSphere() {
+  // A chave acompanha a faixa de desenho, inclusive quando o rio ou a encosta muda de lugar no buffer.
+  beginRange(start: number) {
+    if (!this.ranges) return this.bounds;
+    let box = this.ranges.get(start);
+    if (!box) this.ranges.set(start, box = new THREE.Box3());
+    return box.makeEmpty();
+  }
+
+  releaseRange(start: number) {
+    this.ranges?.delete(start);
+  }
+
+  endRange(box?: THREE.Box3) {
+    if (this.ranges && box && !box.isEmpty()) {
+      this.bounds!.union(box);
+      box.min.y -= RIPPLE_PAD;
+      box.max.y += RIPPLE_PAD;
+    }
     if (!this.bounds || this.bounds.isEmpty()) return;
     this.bounds.getBoundingSphere(this.cullSphere);
     this.cullSphere.radius += RIPPLE_PAD;
@@ -50,7 +70,13 @@ class ChunkMesh extends THREE.Mesh {
   override intersectsFrustum(frustum: THREE.Frustum | THREE.FrustumArray) {
     if (!this.bounds || this.bounds.isEmpty()) return super.intersectsFrustum(frustum);
     // geometry.boundingSphere continua fornecendo o centro de ordenação de antes ao renderizador.
-    return frustum.intersectsSphere(worldBounds.copy(this.cullSphere).applyMatrix4(this.matrixWorld));
+    if (!frustum.intersectsSphere(worldBounds.copy(this.cullSphere).applyMatrix4(this.matrixWorld))) return false;
+    if (!this.ranges) return true;
+    // Cada câmera faz seu recorte. Uma única faixa visível conserva o bloco inteiro e a ordem de desenho.
+    for (const box of this.ranges.values()) {
+      if (!box.isEmpty() && frustum.intersectsBox(worldBox.copy(box).applyMatrix4(this.matrixWorld))) return true;
+    }
+    return false;
   }
 }
 
@@ -81,9 +107,9 @@ export class Chunk {
   private freeGround: GroundSlot[] = [];
   private freeWater: WaterRange[] = [];
 
-  constructor(lib: Pick<Lib, 'ground' | 'water'>, parent: THREE.Object3D, tight = tightBounds, private readonly indexedWater = efficientWater) {
-    this.ground = new ChunkMesh(lib.ground, tight);
-    this.water = new ChunkMesh(lib.water, tight);
+  constructor(lib: Pick<Lib, 'ground' | 'water'>, parent: THREE.Object3D, tight = tightBounds, private readonly indexedWater = efficientWater, byTile = tileBounds) {
+    this.ground = new ChunkMesh(lib.ground, tight, byTile);
+    this.water = new ChunkMesh(lib.water, tight, byTile);
     this.water.visible = false;
     parent.add(this.ground, this.water);
   }
@@ -270,7 +296,7 @@ export class Chunk {
   private writeWater(start: number, capacity: number, b: WaterSoup, m: THREE.Matrix4 | undefined, w: Weld | undefined) {
     const e = m?.elements;
     const count = b.water.length / 3;
-    const bounds = this.water.bounds;
+    const bounds = this.water.beginRange(start);
     const n = w?.unique ?? count;
     const vStart = w ? this.waterVertexStart(start, n) : start;
     for (let k = 0; k < n; k++) {
@@ -286,7 +312,7 @@ export class Chunk {
       this.wFlow[v * 2 + 1] = e ? e[2] * fx + e[10] * fz : fz;
       if (w) for (let j = 0; j < 4; j++) this.wBed[v * 4 + j] = b.wbed[i * 4 + j];
     }
-    this.water.updateCullSphere();
+    this.water.endRange(bounds);
     if (!w) this.wBed.set(b.wbed, start * 4);
     for (const [name, size] of [['position', 3], ['wflow', 2], ['wbed', 4]] as const) {
       const a = this.water.geometry.getAttribute(name) as THREE.BufferAttribute;
@@ -308,6 +334,7 @@ export class Chunk {
 
   private collapseWater(start: number, count: number) {
     if (!count) return;
+    this.water.releaseRange(start);
     if (this.indexedWater) {
       this.wIdx.fill(this.wIdx[start], start, start + count);
       this.touchWaterIndex(start, count);
@@ -321,6 +348,7 @@ export class Chunk {
   }
 
   private releaseGround(slot: GroundSlot) {
+    this.ground.releaseRange(slot.gStart);
     this.gIdx.fill(slot.vStart, slot.gStart, slot.gStart + slot.gCount);
     this.touchIndex(slot.gStart, slot.gCount);
     this.freeGround.push({ gStart: slot.gStart, gCount: slot.gCount, vStart: slot.vStart, vCount: slot.vCount });
@@ -389,7 +417,7 @@ export class Chunk {
    * Avisa a GPU só dessas faixas, ou do vetor inteiro com `full` (a geometria acabou de crescer).
    */
   private writeGround(slot: GroundSlot, b: TileBuild, m: THREE.Matrix4, w: Weld, full = false) {
-    const e = m.elements, src = b.pos, P = this.gPos, I = this.gIdx, bounds = this.ground.bounds;
+    const e = m.elements, src = b.pos, P = this.gPos, I = this.gIdx, bounds = this.ground.beginRange(slot.gStart);
     for (let k = 0; k < w.unique; k++) {
       const i = w.first[k] * 3, o = (slot.vStart + k) * 3;
       const x = src[i], y = src[i + 1], z = src[i + 2];
@@ -398,7 +426,7 @@ export class Chunk {
       P[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
       if (bounds) bounds.expandByPoint(vertex.fromArray(P, o));
     }
-    this.ground.updateCullSphere();
+    this.ground.endRange(bounds);
     packGround(b, w, this.gCol, this.gSpl, slot.vStart);
     // A retirada de um talude encurta a malha. Preserve o estágio em toda a faixa reservada, como em setTulipStage.
     if (b.tulipStage !== undefined && w.unique < slot.vCount) {

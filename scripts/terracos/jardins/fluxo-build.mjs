@@ -2,7 +2,8 @@
 import { readFile,writeFile,mkdir } from 'node:fs/promises';
 import { query,vistas } from './vistas.mjs';
 import { hook } from './camera-inicial.mjs';
-const out='.cache/fluxo/Retalhos-Fluxo';
+const large=process.argv.includes('--extenso');
+const out=large?'.cache/extenso/Retalhos-Extenso':'.cache/fluxo/Retalhos-Fluxo';
 await mkdir(out,{recursive:true});
 // O primeiro recorte poligonal do estandarte aparecia durante o zoom. Na abertura
 // do computador a bandeira decora o hexágono com o mesmo recorte e escala do HUD.
@@ -23,7 +24,10 @@ if(original.split(anchor).length!==2) throw Error('Rever tela inicial');
 const html=original.replace(anchor,badge+anchor);
 const end=html.lastIndexOf('</body>');
 if (!html.includes('luzvale.') || end<0 || !vistas.polder) throw Error('Conferir os atalhos de câmera e o prefixo.');
-await writeFile(out+'/jogo.html',html.slice(0,end).replaceAll('luzvale.','fluxoVale.')+hook+html.slice(end));
-const menu=(title,url)=>'<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Retalhos · '+title+'</title><meta http-equiv="refresh" content="0;url='+url+'"><a href="'+url+'">'+title+'</a></html>';
+await writeFile(out+'/jogo.html',html.slice(0,end).replaceAll('luzvale.',large?'extensoVale.':'fluxoVale.')+hook+html.slice(end));
+const menu=(title,query)=>{
+  const url=large?query.replace('blocos=justos','blocos=faixas'):query;
+  return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Retalhos · '+title+'</title><meta http-equiv="refresh" content="0;url='+url+'"><a href="'+url+'">'+title+'</a></html>';
+};
 await writeFile(out+'/Jogar.html',menu('Holanda Dourada','jogo.html?'+query('polder','nova').replaceAll('&','&amp;')+'&amp;preparo=zoom'));
 for (const count of [300,600,1000]) await writeFile(out+'/Mapa-'+count+'.html',menu('Mapa de '+count+' jogadas','jogo.html?stress='+count+'&amp;mode=zen&amp;theme=holanda&amp;seed=42&amp;quality=high&amp;segue=0&amp;time=day&amp;blocos=justos&amp;mesa=clara&amp;leitura=claro&amp;jardins=vivos&amp;agua=indexada&amp;preparo=zoom'));

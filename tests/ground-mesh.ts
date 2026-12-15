@@ -142,6 +142,31 @@ console.log(`chão compacto: ${tiles} peças de ${THEMES.length} temas, ${loose}
   tight.append(piece, updated.setPosition(3, 6, 2));
   ok(tight.ground.intersectsFrustum(view(3, 6, 2)) && tight.water.intersectsFrustum(view(3, 6, 2)), 'recorte: inclui as faixas reaproveitadas');
   tight.dispose(parent);
+  for (const indexed of [false, true]) {
+    const split = new Chunk(lib, parent, true, indexed, true);
+    const first = split.append(piece, m);
+    const channel = { start: first.start, count: first.count, capacity: first.capacity };
+    split.append(piece, new Matrix4().makeTranslation(9, 0, 2));
+    for (const mesh of [split.ground, split.water]) {
+      ok(!mesh.intersectsFrustum(view(6, 0, 2)), 'recorte por faixa: ignora o espaço entre duas peças');
+      ok(mesh.intersectsFrustum(view(3, 0.0924, 2)) && mesh.intersectsFrustum(view(9, -0.0924, 2)), 'recorte por faixa: crista e vale');
+    }
+    split.replaceGround(first, piece, updated);
+    split.replaceWater(channel, piece, updated);
+    split.setFlow(channel, piece, m);
+    for (const mesh of [split.ground, split.water]) {
+      ok(!mesh.intersectsFrustum(view(3, 0, 2)) && mesh.intersectsFrustum(view(3, 6, 2)), 'recorte por faixa: encosta e correnteza');
+      mesh.matrixWorld.makeTranslation(5, 0, 0);
+      ok(mesh.intersectsFrustum(view(8, 6, 2)), 'recorte por faixa: transformação do bloco');
+      mesh.matrixWorld.identity();
+    }
+    split.remove(first, channel, 3, 2);
+    split.append(piece, m);
+    for (const mesh of [split.ground, split.water]) {
+      ok(!mesh.intersectsFrustum(view(3, 6, 2)) && mesh.intersectsFrustum(view(3, 0, 2)), 'recorte por faixa: devolução e reuso');
+    }
+    split.dispose(parent);
+  }
   base.dispose(parent);
   lib.ground.dispose();
   lib.water.dispose();
