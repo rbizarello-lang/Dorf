@@ -36,6 +36,8 @@ const MIN_EDGES = 3;
 type Cell = { q: number; r: number; edges: readonly number[] };
 
 const okey = (q: number, r: number) => ((q + 4096) << 13) | (r + 4096);
+// O desempate pela posição é parte da especificação (a fórmula está no enunciado da regra): copiá-lo aqui não faz o oráculo chamar
+// o código testado.
 const otie = (q: number, r: number) => {
   let h = (Math.imul(q, 0x27d4eb2d) ^ Math.imul(r, 0x165667b1)) | 0;
   h ^= h >>> 15;
@@ -229,7 +231,7 @@ for (let seed = 1; seed <= N && failed < 30; seed++) {
         order.push(pick);
       }
       const grown = [...order];
-      check(!pending.length ? sig(villageCores(grown)) === finalSig : true, `ordem de crescimento ${o} seed ${seed} ${mode}`);
+      if (!pending.length) check(sig(villageCores(grown)) === finalSig, `ordem de crescimento ${o} seed ${seed} ${mode}`);
       for (let i = order.length - 1; i > 0; i--) {
         const j = Math.floor(rng() * (i + 1));
         [order[i], order[j]] = [order[j], order[i]];
@@ -265,7 +267,6 @@ for (let seed = 1; seed <= N && failed < 30; seed++) {
 const E = (v: number[]): T[] => Array.from({ length: 6 }, (_, i) => (v.includes(i) ? T.Village : T.Grass));
 const full = (q: number, r: number): CoreCell => ({ q, r, edges: E([0, 1, 2, 3, 4, 5]) });
 const flower = (cq: number, cr: number): CoreCell[] => [full(cq, cr), ...NB.map(([dq, dr]) => full(cq + dq, cr + dr))];
-const keyOf = (c: { q: number; r: number }) => okey(c.q, c.r);
 const same = (cells: CoreCell[], ctx: string, canHost?: (c: CoreCell) => boolean) => {
   const got = villageCores(cells, canHost);
   check(sig(got) === sig(oracle(cells, canHost)), `à mão ${ctx}: ${sig(got)} contra ${sig(oracle(cells, canHost))}`);
@@ -290,10 +291,8 @@ const same = (cells: CoreCell[], ctx: string, canHost?: (c: CoreCell) => boolean
   check(same(flower(0, 0), 'flor recusada', () => false).size === 0, 'canHost recusa tudo: sem marco');
   check(previewVillageCore([...flower(0, 0)].filter((c) => !(c.q === 0 && c.r === 0)), full(0, 0)) === 7, 'prévia do centro da flor: 7');
   check(previewVillageCore(flower(0, 0).slice(1), full(0, 0), () => false) === 0, 'prévia com canHost recusando: 0');
-  check(previewVillageCore(line(3), full(3, 0)) === 0 || previewVillageCore(line(3), full(3, 0)) === 4, 'prévia da linha');
   check(previewVillageCore(line(3), full(3, 0)) === (oracle([...line(3), full(3, 0)]).get(okey(3, 0)) ?? 0), 'prévia da linha contra o oráculo');
   check(VILLAGE_CORE.minTiles === 4 && VILLAGE_CORE.minVillageEdges === 3, 'constantes do marco');
-  void keyOf;
 }
 
 check(marks > 0 && withMarks > 0, 'nenhum marco em partidas reais');

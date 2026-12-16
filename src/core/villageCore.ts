@@ -112,7 +112,8 @@ export function villageCores<C extends CoreCell>(cells: readonly C[], canHost?: 
 }
 
 /**
- * Fantasma: o tamanho da vila se a peça `ghost`, posta na casa vazia (ghost.q, ghost.r), levaria o marco; 0 se não. É o mesmo que
+ * Fantasma: o tamanho da vila se a peça `ghost`, posta na casa vazia (ghost.q, ghost.r), levaria o marco; 0 se não. A casa tem de estar
+ * vazia em `cells` (se não estiver, o fantasma toma o lugar da peça que está lá). É o mesmo que
  * `villageCores([...cells, ghost]).get(hkey(ghost.q, ghost.r)) ?? 0`, mas só percorre a vila do fantasma.
  */
 export function previewVillageCore<C extends CoreCell>(cells: readonly C[], ghost: C, canHost?: (cell: C) => boolean): number {
