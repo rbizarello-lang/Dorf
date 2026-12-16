@@ -3495,6 +3495,10 @@ installDebugHooks({
   },
 });
 
+// Mesa de ajuste (src/ferramentas/): só no build de ferramentas. No build do jogo o modo é outro, a condição vira falsa e o
+// import sai do pacote inteiro (`node scripts/ferramentas.mjs` confere que o jogo não leva a mesa).
+if (import.meta.env.MODE === 'ferramentas') void import('./ferramentas/mesa').then((m) => m.instalaMesa(world));
+
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 hot?.snapshot?.(() => ({ ...snapshot(), theme: theme.id }));
 if (hot?.ready) hot.ready(start);

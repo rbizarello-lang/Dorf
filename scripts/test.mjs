@@ -52,6 +52,8 @@ const ALL = [
   ['video'],
   ['legibility'],
   ['storage'],
+  ['mesa'],
+  ['perceptual'],
   ['save'],
   ['themes'],
   ['record'],
