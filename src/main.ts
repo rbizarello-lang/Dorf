@@ -35,7 +35,7 @@ import { setMarkLightsBase } from './render/kits/luzes';
 import { setBushBase } from './render/kits/flora';
 import { setLanternBase, setTreeBase } from './render/lib';
 import { migrateBests } from './themes/legacy';
-import { THEMES, themeById, type Theme } from './themes/themes';
+import { PERIOD_LABEL, THEMES, themeById, type Theme } from './themes/themes';
 import { applyModelos } from './themes/modelos';
 import { vivaPreference, withSafeColors } from './ui/a11y';
 import { bannerSvg, dress, validBanner, validHouse, type Banner, type Unlocked } from './ui/banner';
@@ -65,6 +65,7 @@ import { cleanSecrets, secretCount, secretKey, secretRows, validSecret } from '.
 import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
 import './ui/voyage.css';
+import { UI_MODES, posterBits, posterMoreBtn, retalhoOn, setRetalho } from './ui/retalho';
 import { LAVOURAS, setLavoura, type Lavoura } from './render/tileBuilder';
 
 // ------------------------------------------------------------------ estado
@@ -99,12 +100,14 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], ui: [...UI_MODES] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
   }
 }
+// Interface costurada (`?ui=retalho` ou `#ui=retalho`, src/ui/retalho.ts): só valores da lista; sem a chave, a de sempre.
+if ((UI_MODES as readonly string[]).includes(params.get('ui') ?? '')) setRetalho(true);
 // Piloto de modelos prontos: com `?modelos` (ou `#modelos`) os temas ganham os modelos convertidos de acervos CC0, antes de
 // qualquer leitura deles. Sem a chave nada muda.
 if (params.has('modelos')) THEMES.forEach(applyModelos);
@@ -2173,15 +2176,14 @@ function showGameOver(again = false) {
   const voyageWon = b.ports.length > 0 && harborCount === b.ports.length;
   const title = game.rules.riverTrade ? voyageWon ? 'Viagem concluída!' : 'A pilha acabou' :
     record ? 'Novo recorde!' : ended ? 'Partida encerrada' : b.sites.length && !b.sitesLeft() && game.rules.endOnSites ? 'Todos os sítios achados!' : 'Pilha vazia';
-  hud.showModal(`
-    <h2 id="modal-title">${title}</h2>
+  const head = `<h2 id="modal-title">${title}</h2>
     <p class="muted">${modeLabel()} · ${theme.name} · semente ${game.seed}</p>
     <div class="final">
       <div><b data-count="${b.score}">${b.score.toLocaleString('pt-BR')}</b><span>${pluralWord(b.score, 'ponto', 'pontos')}</span></div>
       <div><b>${game.placedCount}</b><span>${pluralWord(game.placedCount, 'peça', 'peças')}</span></div>
       ${game.rules.riverTrade ? `<div><b>${harborCount}/${b.ports.length}</b><span>${pluralWord(harborCount, 'entrega', 'entregas')}</span></div>` : hasQuests ? `<div><b>${b.questsCompleted}</b><span>${pluralWord(b.questsCompleted, 'missão', 'missões')}</span></div>` : ''}
-    </div>
-    ${game.rules.riverTrade ? `<p><b>${CHARTS[voyageSettings.layout]} · ${FREIGHT_CONTRACTS[voyageSettings.freight]}</b></p>
+    </div>`;
+  const body = `${game.rules.riverTrade ? `<p><b>${CHARTS[voyageSettings.layout]} · ${FREIGHT_CONTRACTS[voyageSettings.freight]}</b></p>
       <ul>${b.ports.map((p) => `<li>${HARBORS[p.id].name} · ${p.delivered ? `entrega concluída, +${p.reward} peças` : p.connectedAt !== undefined ? 'em espera' : 'sem ligação à vila'}</li>`).join('')}</ul>
       ${voyageWon ? `<p>Bônus da pilha: +${game.finalSupplyBonus.toLocaleString('pt-BR')} pontos.</p>` : ''}` : ''}
     ${timelineSvg(turns, shownTheme().terrainColors, theme.ui.accent, theme.terrainNames, theme.ui.panel)}
@@ -2192,18 +2194,36 @@ function showGameOver(again = false) {
     ${marksLine()}
     ${dailyBlock()}
     ${ended ? `<p class="muted">Você encerrou esta partida. ${mode.undos - undone > 0 ? 'O desfazer (<kbd>U</kbd>) a retoma.' : ''}</p>` : ''}
-    ${special ? '' : specialsLine()}
-    <div class="row">
-      <button class="primary" type="button" data-act="new">Jogar de novo</button>
-      <button class="secondary" type="button" data-act="close">Ver a paisagem</button>
-      ${mode.daily ? `<button class="secondary" type="button" data-act="share">Compartilhar</button>` : `<button class="secondary" type="button" data-act="replay-seed">Repetir a semente</button>`}
+    ${special ? '' : specialsLine()}`;
+  const main = `<button class="primary" type="button" data-act="new">Jogar de novo</button>
+      <button class="secondary" type="button" data-act="close">Ver a paisagem</button>`;
+  const rest = `${mode.daily ? `<button class="secondary" type="button" data-act="share">Compartilhar</button>` : `<button class="secondary" type="button" data-act="replay-seed">Repetir a semente</button>`}
       <button class="secondary" type="button" data-act="theme">Trocar tema</button>
-      ${special ? '' : `<button class="secondary" type="button" data-act="almanac">Almanaque</button>`}
+      ${special ? '' : `<button class="secondary" type="button" data-act="almanac">Almanaque</button>`}`;
+  const extra = `${moves.length ? '<button class="secondary" type="button" data-act="film">Gravar o filme da partida</button>' : ''}
+      ${special ? '' : '<button class="secondary" type="button" data-act="link">Copiar o link</button>'}`;
+  if (retalhoOn()) {
+    // Cartaz (interface costurada): o mapa à vista, o cartão à direita com o essencial e duas ações; o gráfico, as linhas de
+    // detalhe e as outras ações abrem no ⋯ ali mesmo. Nada sai do placar de sempre, só muda de lugar.
+    const bits = posterBits({ emblem: EMBLEM_SVG[shownTheme().ui.emblem], seal: record ? 'Novo recorde' : `Era ${['I', 'II', 'III', 'IV', 'V', 'VI'][b.era] ?? b.era + 1}`, over: `${PERIOD_LABEL[theme.period]} · ${eraName(b.era)}`, name: theme.name });
+    hud.showModal(`${bits.seal}${head}
+    <div class="row">${main}${posterMoreBtn()}</div>
+    <div id="rt-more" class="rt-more" hidden>
+      <div class="row">${rest}${extra}</div>
+      ${body}
+    </div>`, { outside: bits.caption });
+  } else {
+    hud.showModal(`
+    ${head}
+    ${body}
+    <div class="row">
+      ${main}
+      ${rest}
     </div>
     <div class="row">
-      ${moves.length ? '<button class="secondary" type="button" data-act="film">Gravar o filme da partida</button>' : ''}
-      ${special ? '' : '<button class="secondary" type="button" data-act="link">Copiar o link</button>'}
+      ${extra}
     </div>`);
+  }
   if (record) hud.modalBody.querySelector('h2')!.classList.add('record');
   // Reaberto pelo botão "Placar final": sem a fanfarra nem a contagem de novo.
   if (again) return;
@@ -2234,6 +2254,12 @@ hud.modal.addEventListener('keydown', (e) => {
 hud.modal.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest('button');
   const act = btn?.dataset.act;
+  if (act === 'poster-more') {
+    const more = document.getElementById('rt-more');
+    if (more) more.hidden = !more.hidden;
+    btn!.setAttribute('aria-expanded', String(!more?.hidden));
+    return;
+  }
   if (act === 'bloom') return visitBloom(true);
   if (act === 'bloom-back') return visitBloom(false);
   if (act === 'bloom-reset') return location.reload();

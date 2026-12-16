@@ -60,6 +60,7 @@ const ALL = [
   ['hud-text'],
   ['audio-graph'],
   ['fontes'],
+  ['inks'],
   ['agents'],
 ];
 

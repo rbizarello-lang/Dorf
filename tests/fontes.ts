@@ -1,6 +1,6 @@
 // As fontes embutidas (scripts/fontes-plugin.mjs): o HTML leva `@font-face` com woff2 em data URL para Caprasimo e Nunito,
 // o subconjunto tem os glifos do português e da tipografia do jogo, e nada no código volta a pedir fonte ao Google.
-// O plugin é chamado direto, sem build; o aviso da OFL no dist/index.html é conferido pelo smoke junto do do three.js.
+// Os plugins são chamados direto, sem build: o de fontes e o de licenças, que põe o aviso da OFL no fim da página.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -99,6 +99,17 @@ for (const pkg of ['@fontsource/caprasimo', '@fontsource-variable/nunito']) {
   ok(existsSync(lic) && /SIL OPEN FONT LICENSE/.test(readFileSync(lic, 'utf8')), `${pkg}: LICENSE com a OFL`);
   const dep = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).dependencies ?? {};
   ok(Object.hasOwn(dep, pkg), `${pkg} está em dependencies (o aviso entra no dist)`);
+}
+
+// O aviso que o licencas-plugin põe no fim da página leva o copyright das duas fontes e o texto da OFL.
+{
+  const { licencas } = await import(new URL('scripts/licencas-plugin.mjs', ROOT).href);
+  const lp = licencas();
+  lp.configResolved({ root });
+  const html: string = lp.transformIndexHtml('<html><body></body></html>');
+  ok(/Copyright 2023 The Caprasimo Project Authors/.test(html), 'aviso de licença com o copyright da Caprasimo');
+  ok(/Copyright 2014 The Nunito Project Authors/.test(html), 'aviso de licença com o copyright da Nunito');
+  ok(/SIL OPEN FONT LICENSE/.test(html), 'aviso de licença com o texto da OFL');
 }
 
 if (fails) {

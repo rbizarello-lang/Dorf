@@ -14,6 +14,7 @@ import type { Theme } from './themes/themes';
 import { VIDEO_QUALITIES, type Capture } from './ui/capture';
 import type { Hud } from './ui/hud';
 import { MONUMENT_KINDS } from './ui/progress';
+import { setRetalho } from './ui/retalho';
 
 /**
  * O que os ganchos usam do main.ts. `game`, `moves` e `undone` mudam a cada partida: são lidos na hora, por getter. O resto
@@ -49,6 +50,8 @@ export function installDebugHooks(ctx: DebugCtx) {
   const { world, hud, capture, weatherOrder, autoPlace, chooseBlessing, newGame, place, rotate, screenOf, setWeather, showGameOver, shownTheme, undo, updateGhost } = ctx;
   // Ajuda para capturas de tela automatizadas: mostra a peça atual na melhor posição.
   (window as unknown as { __over: () => void }).__over = () => showGameOver();
+  // Interface ao vivo, para o antes e depois na mesma carga: `__ui('retalho')` liga, `__ui('')` volta à de sempre.
+  (window as unknown as { __ui: (v: string) => void }).__ui = (v) => setRetalho(v === 'retalho', shownTheme().ui);
 
   (window as unknown as { __ghostBest: (zoom?: number) => void }).__ghostBest = (zoom) => {
     // Com `zoom` (capturas do estudo R7a) a jogada é a 1ª do ranking, que é determinística; sem ele, a da IA gulosa (desempate sorteado).

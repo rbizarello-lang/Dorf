@@ -5,6 +5,7 @@ import type { TileDef } from '../core/tiles';
 import { PERIOD_LABEL, PERIOD_ORDER, THEMES, type Theme } from '../themes/themes';
 import { CHARGES, HOUSE_COLORS, METALS, ORDINARIES, bannerSvg, houseHex, type Banner, type Unlocked } from './banner';
 import { applyFrame } from './frames';
+import { retalhoTheme } from './retalho';
 import { foldParts } from './questText';
 import { recordLine } from './record';
 import { ToastQueue, toastMs, type ToastKind, type ToastLine } from './toasts';
@@ -190,6 +191,7 @@ export class Hud {
     root.setProperty('--accent', theme.ui.accent);
     root.setProperty('color-scheme', theme.ui.frame === 'madeira' || theme.ui.frame === 'metal' ? 'dark' : 'light');
     applyFrame(theme.ui);
+    retalhoTheme(theme.ui);
     $('theme-name').textContent = theme.name;
     $('theme-swatch').innerHTML = theme.terrainColors.slice(0, 5).map((c) => `<i style="background:${c}"></i>`).join('');
     for (const el of this.questEls.values()) el.remove();
@@ -556,11 +558,25 @@ export class Hud {
   /** Quem tinha o foco quando o diálogo abriu: o foco volta para ele ao fechar (um diálogo que troca por outro guarda o primeiro). */
   private opener: HTMLElement | null = null;
 
-  showModal(html: string) {
+  /**
+   * `poster`: o cartaz do fim de partida da interface `?ui=retalho`. Não é modal: o véu não pega o ponteiro (a câmera
+   * segue no mapa), o cartão vira uma região comum (sem `aria-modal`) e o teclado mantém a câmera, a hora, o mapa e a
+   * foto (`posterOpen`, src/ui/input.ts). `html` vai no cartão; `outside`, fora dele (a legenda no canto do mapa).
+   */
+  showModal(html: string, poster?: { outside: string }) {
     if (this.modal.hidden) {
       const el = document.activeElement;
       this.opener = el instanceof HTMLElement && el !== document.body ? el : null;
     }
+    this.modal.querySelector(':scope > .rt-caption')?.remove();
+    this.modal.classList.toggle('rt-poster', !!poster);
+    const sheet = this.modalBody.parentElement!;
+    sheet.setAttribute('role', poster ? 'region' : 'dialog');
+    // O título do cartão (`#modal-title`) segue dando nome à região.
+    if (poster) {
+      sheet.removeAttribute('aria-modal');
+      this.modal.insertAdjacentHTML('beforeend', poster.outside);
+    } else sheet.setAttribute('aria-modal', 'true');
     this.modalBody.innerHTML = html;
     this.modal.hidden = false;
     (this.modalBody.querySelector('button') as HTMLButtonElement | null)?.focus();
@@ -579,6 +595,11 @@ export class Hud {
 
   get modalOpen() {
     return !this.modal.hidden;
+  }
+
+  /** O que está aberto é o cartaz do fim (não modal): `modalOpen` segue verdadeiro, mas a câmera e as vistas continuam. */
+  get posterOpen() {
+    return !this.modal.hidden && this.modal.classList.contains('rt-poster');
   }
 
   /** Brasão no placar. */

@@ -1,0 +1,479 @@
+/* Interface "retalho costurado" (`?ui=retalho`, src/ui/retalho.ts). Tudo escopado por html.ui-retalho: sem a classe, nada
+   daqui vale e a interface é a de sempre. Arquivo à parte do style.css para não cruzar com outras mudanças nele.
+   Material: tecido (trama de dois gradientes de 1 px sobre o grão do material do tema) com um pesponto tracejado na cor de
+   linha do tema (--thread, dado do tema) a 6 px da borda. O tema muda o tecido (--panel), a linha e o emblema; a forma é a
+   mesma nos 9. Movimento: só esmaecer, devagar. */
+
+html.ui-retalho {
+  --rt-wc: 40 25 10;
+  --rt-weave: repeating-linear-gradient(0deg, rgb(var(--rt-wc) / 0.045) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(var(--rt-wc) / 0.035) 0 1px, transparent 1px 3px);
+  --rt-stitch: 2px dashed color-mix(in srgb, var(--thread, var(--accent)) 72%, transparent);
+  --rt-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 8px 18px rgb(40 20 10 / 0.2), 0 2px 3px rgb(40 20 10 / 0.16);
+  --rt-bar: 52px;
+}
+/* Feltro escuro (madeira, metal): a trama clara. */
+html.ui-retalho:is(.frame-madeira, .frame-metal) {
+  --rt-wc: 255 240 220;
+  --rt-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 8px 18px rgb(20 10 5 / 0.3), 0 2px 3px rgb(20 10 5 / 0.25);
+}
+
+/* ---------- o retalho: fundo, pesponto, sombra */
+html.ui-retalho.framed :where(.score-block, .tools, .quest, .quest-fold, .toast, .next, .stack-count, .round-btn, .minimap.collapsed .minimap-btn, .popover, .sheet, .hint, .over-chip, .tip, .rt-caption) {
+  background-color: var(--panel);
+  background-image: var(--rt-weave), var(--noise, none);
+  box-shadow: var(--rt-shadow);
+  outline: var(--rt-stitch);
+  outline-offset: -6px;
+  backdrop-filter: none;
+}
+html.ui-retalho.framed :where(.toast, .next, .stack-count, .round-btn, .minimap.collapsed .minimap-btn, .hint, .over-chip) {
+  outline-offset: -4px;
+}
+/* O foco do teclado vence o pesponto (WCAG 2.4.7). */
+html.ui-retalho :is(.round-btn, .minimap-btn, .over-chip, .tools > button, .sheet button, .menu-opt):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- placar */
+html.ui-retalho .score-block {
+  padding: 12px 20px 12px 18px;
+  border-radius: 12px;
+  rotate: -1deg;
+}
+html.ui-retalho .brand {
+  letter-spacing: 0.02em;
+}
+
+/* ---------- barra do topo: 7 alvos de 44 px em 4 grupos [tema] | [desfazer, onde encaixa] | [hora, clima, câmera] | [⋯].
+   Qualidade, som, ajuda, acessibilidade e nova partida saem para o ⋯ (já estavam lá) e seguem nas teclas. */
+html.ui-retalho .tools {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 14px;
+}
+html.ui-retalho .tools > button {
+  position: relative;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0;
+  justify-content: center;
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
+html.ui-retalho .tools > button:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+html.ui-retalho .tools :is(#btn-quality, #btn-sound, #btn-help, #btn-a11y, #btn-new) {
+  display: none;
+}
+html.ui-retalho .tools #btn-more {
+  display: inline-flex;
+}
+/* No toque e em tela estreita fica a barra de três de sempre (tema, desfazer, ⋯): o style.css esconde os `.extra`. */
+@media not ((pointer: coarse) or (max-width: 520px)) {
+  html.ui-retalho .tools :is(#btn-hints, #btn-time, #btn-weather, #btn-camera) {
+    display: inline-flex;
+  }
+}
+html.ui-retalho .tools .icon-btn :is(.long, .short) {
+  display: none;
+}
+html.ui-retalho .rt-ico {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+html.ui-retalho #btn-theme {
+  order: 0;
+  gap: 8px;
+  padding: 0 12px 0 8px;
+  font-size: 14px;
+}
+html.ui-retalho #btn-undo { order: 1; }
+html.ui-retalho #btn-hints { order: 2; }
+html.ui-retalho #btn-time { order: 3; }
+html.ui-retalho #btn-weather { order: 4; }
+html.ui-retalho #btn-camera { order: 5; }
+html.ui-retalho #btn-more { order: 6; }
+/* Pastilha do tema: hexágono com as faixas das cores dos terrenos. */
+html.ui-retalho .swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 0;
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%);
+}
+/* Separador de grupo: um pesponto vertical. */
+html.ui-retalho .tools :is(#btn-undo, #btn-undo[hidden] + #btn-hints, #btn-time, #btn-more) {
+  margin-left: 14px;
+}
+html.ui-retalho .tools :is(#btn-undo, #btn-undo[hidden] + #btn-hints, #btn-time, #btn-more)::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  background: repeating-linear-gradient(180deg, var(--thread, var(--accent)) 0 4px, transparent 4px 7px);
+  opacity: 0.6;
+}
+/* Contador do desfazer: pastilha no canto do ícone. */
+html.ui-retalho #undo-n:not(:empty) {
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  min-width: 16px;
+  height: 17px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--panel);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 17px;
+}
+/* Ligado (onde encaixa, clima passando): fundo na cor do acento. */
+html.ui-retalho .tools .icon-btn[aria-pressed='true']:not(#btn-sound) {
+  box-shadow: none;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+/* Gravando: o relógio volta ao lado do ponto. */
+html.ui-retalho #btn-camera.rec {
+  padding: 0 10px 0 8px;
+  gap: 4px;
+  color: var(--bad);
+}
+html.ui-retalho #btn-camera.rec .long {
+  display: inline;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* Rótulo ao passar o mouse e no foco do teclado (o nome acessível é o aria-label). Entra devagar e sem pulo. */
+html.ui-retalho [data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  translate: -50% 3px;
+  z-index: 8;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--panel);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease 0.35s, translate 0.4s ease 0.35s;
+}
+html.ui-retalho [data-tip]:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  translate: -50% 0;
+}
+html.ui-retalho #btn-more[data-tip]::after {
+  left: auto;
+  right: 0;
+  translate: 0 3px;
+}
+html.ui-retalho #btn-more[data-tip]:is(:hover, :focus-visible)::after {
+  translate: 0 0;
+}
+html.ui-retalho .stack-actions [data-tip]::after {
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+
+/* ---------- menus */
+html.ui-retalho .popover {
+  top: calc(env(safe-area-inset-top, 0px) + 14px + var(--rt-bar) + 10px);
+  border-radius: 16px;
+  padding: 12px;
+}
+html.ui-retalho :is(.sheet, .menu)::before,
+html.ui-retalho .menu::after,
+html.ui-retalho:not(.frame-pergaminho):not(.frame-seda) .sheet::after {
+  display: none;
+}
+html.ui-retalho .sheet {
+  border-radius: 18px;
+  outline-offset: -8px;
+}
+
+/* ---------- missões: etiquetas */
+html.ui-retalho :is(.quest, .quest-fold) {
+  border-radius: 6px 12px 12px 6px;
+  rotate: 0.5deg;
+}
+
+/* ---------- avisos */
+html.ui-retalho .toast {
+  border-radius: 12px;
+  padding: 9px 18px;
+}
+
+/* ---------- pilha: a próxima peça ganha retalho próprio, à esquerda da prévia 3D (antes ficava sob ela, com o rótulo
+   direto sobre o mar a 2,1:1). O contador vira etiqueta; os botões de girar sobem para 48 px. */
+html.ui-retalho .next {
+  left: -92px;
+  top: 38px;
+  padding: 8px 10px 6px;
+  border-radius: 10px;
+  rotate: -2deg;
+}
+html.ui-retalho .next small {
+  order: 2;
+  letter-spacing: 0.06em;
+}
+html.ui-retalho .stack-count {
+  clip-path: none;
+  width: auto;
+  min-width: 58px;
+  height: auto;
+  padding: 8px 10px 7px;
+  border-radius: 10px;
+  right: -8px;
+  rotate: 3deg;
+}
+html.ui-retalho .stack-count small {
+  margin-top: 1px;
+}
+html.ui-retalho .stack-actions {
+  gap: 14px;
+}
+html.ui-retalho .round-btn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  font-size: 0;
+}
+html.ui-retalho .round-btn.confirm {
+  background-color: var(--accent);
+  background-image: none;
+  color: var(--panel);
+  outline-color: color-mix(in srgb, var(--panel) 70%, transparent);
+}
+html.ui-retalho .minimap.collapsed .minimap-btn {
+  height: 44px;
+  line-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+}
+html.ui-retalho .hint {
+  padding: 9px 18px;
+  border-radius: 12px;
+}
+html.ui-retalho .over-chip {
+  height: 44px;
+  border-radius: 12px;
+}
+
+/* ---------- fim de partida: cartaz, não modal. O véu sai da ilha e não pega o ponteiro (arrastar, girar e dar zoom no mapa
+   seguem); o cartão vai para a direita, entre a barra do topo e a pilha, que ficam à vista; a legenda fica no canto do mapa.
+   --rt-stack: a altura da pilha (prévia, contador e botões de girar) com folga. */
+html.ui-retalho .modal.rt-poster {
+  --rt-top: calc(env(safe-area-inset-top, 0px) + 14px + var(--rt-bar) + 12px);
+  --rt-stack: 250px;
+  place-items: start end;
+  padding: var(--rt-top) max(var(--gutter-r), 5vw) 0 0;
+  background: linear-gradient(90deg, transparent 45%, rgb(20 12 6 / 0.22));
+  pointer-events: none;
+}
+html.ui-retalho .rt-poster .sheet {
+  position: relative;
+  /* Com a borda e o recuo dentro da largura: na de sempre (content-box) o cartão passa da tela em pé. */
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  max-height: calc(100% - var(--rt-top) - var(--rt-stack));
+  padding: 28px 30px 22px;
+  rotate: 0.8deg;
+  pointer-events: auto;
+}
+html.ui-retalho .rt-poster .sheet::after {
+  display: none;
+}
+html.ui-retalho .rt-poster h2 {
+  font-size: 38px;
+  margin-right: 86px;
+}
+html.ui-retalho .rt-poster #modal-body > p.muted:first-of-type {
+  margin-right: 86px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+html.ui-retalho .rt-poster .final {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 14px 0 6px;
+}
+html.ui-retalho .rt-poster .final div {
+  background: none;
+  padding: 6px 0 0;
+  text-align: left;
+  border-top: 2px dashed color-mix(in srgb, var(--thread, var(--accent)) 45%, transparent);
+  border-radius: 0;
+}
+html.ui-retalho .rt-poster .final div:first-child {
+  flex-basis: 100%;
+  border-top: 0;
+}
+/* Com o cartaz aberto, as missões, o minimapa e a dica de controles saem (a legenda fica no canto deles); o placar, a barra e
+   a pilha ficam. */
+html.ui-retalho:has(.modal.rt-poster:not([hidden])) :is(.quests, .minimap, .hint) {
+  visibility: hidden;
+}
+html.ui-retalho .rt-poster .final div:first-child b {
+  font-size: 72px;
+  line-height: 0.95;
+  color: var(--accent);
+}
+html.ui-retalho .rt-poster .row {
+  flex-wrap: wrap;
+}
+html.ui-retalho .rt-more-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 48px;
+}
+html.ui-retalho .rt-more {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 2px dashed color-mix(in srgb, var(--thread, var(--accent)) 45%, transparent);
+}
+html.ui-retalho .rt-seal {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1px;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--panel);
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent), 0 5px 12px rgb(0 0 0 / 0.25);
+  outline: 1.5px dashed color-mix(in srgb, var(--panel) 75%, transparent);
+  outline-offset: -6px;
+  rotate: -10deg;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+  line-height: 1.05;
+}
+html.ui-retalho .rt-seal svg {
+  width: 22px;
+  height: 22px;
+}
+html.ui-retalho .rt-caption {
+  position: absolute;
+  left: var(--gutter-l);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  margin: 0;
+  padding: 12px 20px 11px;
+  border-radius: 10px;
+  rotate: -0.6deg;
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.1;
+  color: var(--ink);
+}
+html.ui-retalho .rt-caption small {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.modal:not(.rt-poster) > .rt-caption,
+html:not(.ui-retalho) .rt-caption,
+html:not(.ui-retalho) .rt-seal {
+  display: none;
+}
+
+/* ---------- telas pequenas. Os alvos ficam em 44 px (o style.css desce a 34 px abaixo de 720 px de largura). */
+@media (max-width: 900px) {
+  html.ui-retalho #btn-theme {
+    padding: 0 9px;
+  }
+}
+@media (max-width: 520px) {
+  html.ui-retalho #theme-name {
+    display: none;
+  }
+  html.ui-retalho .score-block {
+    padding: 8px 12px 9px;
+  }
+  /* Em pé, à esquerda da prévia a etiqueta encostava nas missões: sobe para cima da prévia. */
+  html.ui-retalho .next {
+    left: -4px;
+    top: -60px;
+    padding: 6px 8px 5px;
+  }
+  html.ui-retalho .next svg {
+    width: 30px;
+    height: 30px;
+  }
+  html.ui-retalho .stack-count {
+    top: 50px;
+  }
+  html.ui-retalho .round-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 620px) {
+  /* Estreito: o cartão no alto, na largura toda, acima da pilha; a legenda sai (dividiria o canto de baixo com a pilha). */
+  html.ui-retalho .modal.rt-poster {
+    /* O placar fica mais alto que a barra em pé (duas linhas): o cartão começa abaixo dele. */
+    --rt-top: calc(env(safe-area-inset-top, 0px) + 100px);
+    place-items: start center;
+    padding: var(--rt-top) var(--gutter) 0;
+    background: linear-gradient(180deg, rgb(20 12 6 / 0.2), transparent 60%);
+  }
+  html.ui-retalho .rt-poster .sheet {
+    rotate: none;
+    padding: 22px 22px 18px;
+  }
+  html.ui-retalho .rt-caption {
+    display: none;
+  }
+  html.ui-retalho .rt-poster .final div:first-child b {
+    font-size: 56px;
+  }
+}
+@media (max-height: 560px) {
+  html.ui-retalho .rt-poster .sheet {
+    padding: 18px 22px 16px;
+  }
+  html.ui-retalho .rt-poster h2 {
+    font-size: 28px;
+  }
+  html.ui-retalho .rt-poster .final div:first-child b {
+    font-size: 52px;
+  }
+  html.ui-retalho .rt-seal {
+    width: 62px;
+    height: 62px;
+  }
+}

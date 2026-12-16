@@ -50,6 +50,8 @@ interface Input {
   tiltBy(d: number): void;
 }
 
+/** As teclas que valem com o cartaz do fim aberto: câmera (WASD, setas, Q/E, PageUp/PageDown, zoom, Home), hora, mapa, enquadrar, foto e o FPS. */
+const POSTER_KEYS = new Set(['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'q', 'e', 'pageup', 'pagedown', '+', '=', '-', 'home', 'l', 'm', 'c', 'p', 'f']);
 /** Direção de cada seta na tela (y para baixo). */
 const ARROWS: Record<string, readonly [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
 /** Com a seta segurada, o fantasma anda uma casa a cada tanto (a repetição do teclado chega a 30 por segundo). */
@@ -245,10 +247,12 @@ export function bindInput(h: InputHost): Input {
       if (!open && onControl()) (document.activeElement as HTMLElement).blur();
       return;
     }
-    if (hud.modalOpen) {
+    if (hud.modalOpen && !hud.posterOpen) {
       if (k === '1' || k === '2') h.choose(Number(k) - 1);
       return;
     }
+    // Cartaz do fim (interface costurada, não modal): a câmera, a hora, o mapa e a foto seguem; o que joga, não.
+    if (hud.posterOpen && !POSTER_KEYS.has(k)) return;
     sfx.unlock();
     if (k === 'r' || k === ' ') {
       e.preventDefault();
