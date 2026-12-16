@@ -1,7 +1,8 @@
 // O segundo nível do lote acompanha as peças sem reenviar dados a cada passeio da câmera.
 import * as THREE from 'three/webgpu';
 import { Pool } from '../src/render/pool';
-import { tulipRegion } from '../src/render/tulipRegion';
+import { CameraRig } from '../src/render/cameraRig';
+import { meadowRegion, plantLot, tulipRegion } from '../src/render/tulipRegion';
 
 const parent = new THREE.Group();
 const a = new THREE.BoxGeometry(), b = new THREE.BoxGeometry();
@@ -10,6 +11,14 @@ const matrix = (x: number) => new THREE.Matrix4().makeTranslation(x, 0, 0);
 function check(ok: boolean, message: string) {
   if (!ok) throw Error(message);
 }
+const rig = new CameraRig();
+rig.target.y = 0.42;
+check(!rig.moving(0.42) && rig.moving(0.41) && rig.moving(), 'Repouso e mudança de cota');
+rig.goal.x = 1;
+check(rig.moving(0.42), 'O repouso na encosta ocultou a navegação horizontal');
+rig.goal.x = 0;
+rig.goalDist += 0.1;
+check(rig.moving(0.42), 'O repouso na encosta ocultou o zoom');
 function swap(geo: THREE.BufferGeometry) {
   const data = Array.from({length:pool.count}, (_,i)=>pool.fingerprint(i));
   pool.retarget(geo, true);
@@ -51,6 +60,16 @@ for (let q = -42; q < 42; q++) {
   check(Math.abs(tulipRegion(q+1)-tulipRegion(q)) <= 1, 'Talhão pulado');
 }
 check(tulipRegion(-7) === 0 && tulipRegion(6) === 0 && tulipRegion(7) === 1, 'Limites do talhão central');
+for (let q = 0; q < 200; q++) {
+  check(meadowRegion(-q-1) === -meadowRegion(q), 'Faixas assimétricas');
+  check(meadowRegion(q) === Math.floor((q + 13) / 22), 'Limites da faixa');
+}
+for (const key of ['grass','reed','flower','crop:tulip','crop:wheat']) {
+  check(plantLot(key, 1) === (key.startsWith('crop:') ? 'field' : 'strip'), 'Divisão incorreta da vegetação');
+  check(plantLot(key+'~', 1) === 'bounds', 'Metade fina perdeu o índice');
+}
+check(plantLot('crop:wheat', 5) === 'strip' && plantLot('crop:tulip', 5) === 'field', 'Custo dos cultivos mistos');
+check(plantLot('bush', 1) === 'bounds' && !plantLot('crop:icefield', 1) && !plantLot('tree:oak', 1) && !plantLot('wall:0', 1), 'Kit indevido nos talhões');
 const lots = new Map<number, Pool>();
 for (let q = 0; q < 17; q++) {
   const id = tulipRegion(q);

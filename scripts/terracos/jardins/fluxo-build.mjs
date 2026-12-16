@@ -2,9 +2,10 @@
 import { readFile,writeFile,mkdir } from 'node:fs/promises';
 import { query,vistas } from './vistas.mjs';
 import { hook } from './camera-inicial.mjs';
-const fields=process.argv.includes('--campos');
+const green=process.argv.includes('--verdes');
+const fields=green||process.argv.includes('--campos');
 const large=fields||process.argv.includes('--extenso');
-const out=fields?'.cache/campos/Retalhos-Campos':large?'.cache/extenso/Retalhos-Extenso':'.cache/fluxo/Retalhos-Fluxo';
+const out=green?'.cache/verdes/Retalhos-Verdes':fields?'.cache/campos/Retalhos-Campos':large?'.cache/extenso/Retalhos-Extenso':'.cache/fluxo/Retalhos-Fluxo';
 await mkdir(out,{recursive:true});
 // O primeiro recorte poligonal do estandarte aparecia durante o zoom. Na abertura
 // do computador a bandeira decora o hexágono com o mesmo recorte e escala do HUD.
@@ -25,11 +26,16 @@ if(original.split(anchor).length!==2) throw Error('Rever tela inicial');
 const html=original.replace(anchor,badge+anchor);
 const end=html.lastIndexOf('</body>');
 if (!html.includes('luzvale.') || end<0 || !vistas.polder) throw Error('Conferir os atalhos de câmera e o prefixo.');
-const prefix=fields?'camposVale.':large?'extensoVale.':'fluxoVale.';
+const prefix=green?'verdesVale.':fields?'camposVale.':large?'extensoVale.':'fluxoVale.';
 await writeFile(out+'/jogo.html',html.slice(0,end).replaceAll('luzvale.',prefix)+hook+html.slice(end));
 const menu=(title,query)=>{
-  const url=(large?query.replace('blocos=justos','blocos=faixas'):query)+(fields?'&amp;lotes=talhoes':'');
+  const url=(large?query.replace('blocos=justos','blocos=faixas'):query)+(green?'&amp;lotes=verdes':fields?'&amp;lotes=talhoes':'');
   return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Retalhos · '+title+'</title><meta http-equiv="refresh" content="0;url='+url+'"><a href="'+url+'">'+title+'</a></html>';
 };
 await writeFile(out+'/Jogar.html',menu('Holanda Dourada','jogo.html?'+query('polder','nova').replaceAll('&','&amp;')+'&amp;preparo=zoom'));
-for (const count of [300,600,1000]) await writeFile(out+'/Mapa-'+count+'.html',menu('Mapa de '+count+' jogadas','jogo.html?stress='+count+'&amp;mode=zen&amp;theme=holanda&amp;seed=42&amp;quality=high&amp;segue=0&amp;time=day&amp;blocos=justos&amp;mesa=clara&amp;leitura=claro&amp;jardins=vivos&amp;agua=indexada&amp;preparo=zoom'));
+const map = (count,theme='holanda') => 'jogo.html?stress='+count+'&amp;mode=zen&amp;theme='+theme+'&amp;seed=42&amp;quality=high&amp;segue=0&amp;time=day&amp;blocos=justos&amp;mesa=clara&amp;leitura=claro&amp;jardins=vivos&amp;agua=indexada&amp;preparo=zoom';
+for (const count of [300,600,1000]) await writeFile(out+'/Mapa-'+count+'.html',menu('Mapa de '+count+' jogadas',map(count)));
+if (green) for (const name of ['Brasil','Chamonix']) {
+  const url=map(1000,name.toLowerCase())+'&amp;at=27,-11&amp;zoom=7&amp;yaw=3.75';
+  await writeFile(out+'/'+name+'.html',menu(name+' · Cultivos na encosta',url));
+}

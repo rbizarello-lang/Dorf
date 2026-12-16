@@ -6,9 +6,9 @@ Escopo da revisão no PR #241. Base consultada no [plano de otimização](../oti
 
 | Frente | Estado e critério para encerrar |
 |---|---|
-| 1. FPS e fluidez com a placa livre | Repetir Extenso × Campos em 301, 601 e 1.001 peças, Alta e Ultra. Anotar carga externa antes de cada execução, resolução, média, 1% low, pior quadro, GPU por passe, RAM e VRAM. Repetir em ordem inversa e em outra semente. Separar aproximação, giro, deslocamento e câmera parada. |
+| 1. FPS e fluidez | A [medição em Alta](VERDES.md) cobre 1.001 peças na RTX 3060, com câmera parada. Faltam 301 e 601 peças, Ultra, ordem inversa, mais sementes e movimento contínuo. Medir aproximação, giro e deslocamento, 1% low, pior quadro, GPU por passe, RAM e VRAM. Verificar consumo com a câmera em repouso na encosta em partida normal. |
 | 2. Primeira aproximação e abertura (O2) | Fluxo antecipa materiais e níveis de detalhe na edição de estudo. Medir o custo até o primeiro quadro jogável e o primeiro segundo fluido com mais temas, desfazer e nova partida. Verificar se a criação de mais lotes atrasa a preparação do zoom. Revalidar o plugin ao mudar o three. |
-| 3. Lotes de vegetação (O7) | Avaliar a metade fina com índice estável durante a transição. Testar flores, arbustos, capim e cultivos densos em outros temas, um por vez. Conservar as posições, as cores e a continuidade das linhas, sem ultrapassar o orçamento da vista aberta. |
+| 3. Lotes de vegetação (O7) | Verdes recorta cultivos, capim, flores e juncos. Nos arbustos e na metade fina só os limites de visibilidade mudaram. Para dividir esses lotes e as árvores, preservar os índices no material, a cor das copas, o empréstimo de árvores e a transição do zoom. Reduzir chamadas na vista aberta e repetir em outros temas e sementes antes de mudar o padrão. |
 | 4. Travadas na interação | Separar quedas de peça, reconstrução das vizinhas, viradas de era e giro no Ultra. Traçar a espera entre quadros, o tempo de script, a criação de programas e a fila da GPU. O episódio do Ultra em outra revisão não determina a causa atual. |
 | 5. Saves grandes (O9) | Medir leitura, validação, replay e montagem do mapa em separado. Se bloquearem a tela, dividir o trabalho em fatias com progresso e preservar descarte, cartas, desfazer, pontuação e recuperação no erro. |
 

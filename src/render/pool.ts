@@ -236,7 +236,7 @@ export class Pool {
       for (let i = 0; i < this.count * 16; i += 16) {
         if (data[i + 5] !== 0) box.expandByPoint(cropPoint.fromArray(data, i + 12));
       }
-      // Nos dois níveis o kit de tulipas cabe com folga em 1,6 ao redor do pé, incluindo vento e onda.
+      // Margem para a vegetação baixa nos dois níveis, incluindo vento, onda e transição do zoom.
       if (!box.isEmpty()) box.expandByScalar(1.6);
     }
     this.mesh.computeBoundingSphere();

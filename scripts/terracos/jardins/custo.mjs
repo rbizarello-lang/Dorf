@@ -9,7 +9,8 @@ const backend = gl ? 'webgl2' : 'webgpu';
 // --conjunto compara também a direção de arte. Nesse caso, espera-se que a imagem mude.
 const combined = process.argv.includes('--conjunto');
 import { observeFields, fieldSample } from './campos-amostra.mjs';
-const fields = process.argv.includes('--campos');
+const green = process.argv.includes('--verdes');
+const fields = green || process.argv.includes('--campos');
 const large = fields || process.argv.includes('--extenso');
 const stress = large && process.argv.includes('--mil') ? 1000 : 300;
 const flow = large || process.argv.includes('--fluxo');
@@ -18,8 +19,8 @@ const zoom = opening || process.argv.includes('--zoom');
 const backdrop = process.argv.includes('--fundo') || zoom;
 assert(!(combined && backdrop));
 const theme = process.env.TEMA || 'holanda';
-if (!['holanda','capadocia','novainglaterra'].includes(theme)) throw Error('Tema fora da bancada');
-const out = large ? (fields?'.cache/campos/':'.cache/extenso/')+stress+'-'+theme+'-'+backend : opening ? (flow?'.cache/fluxo/':'.cache/inicio/')+theme+'-'+backend : zoom ? '.cache/zoom/'+theme+'-'+backend : backdrop ? '.cache/fps3060/fundo-'+theme+'-'+backend : '.cache/jardins/' + (combined ? 'conjunto-' + theme : 'custo-' + theme) + '-' + backend;
+if (!['holanda','capadocia','novainglaterra','brasil','chamonix'].includes(theme)) throw Error('Tema fora da bancada');
+const out = large ? (green?'.cache/verdes/':fields?'.cache/campos/':'.cache/extenso/')+stress+'-'+theme+'-'+backend : opening ? (flow?'.cache/fluxo/':'.cache/inicio/')+theme+'-'+backend : zoom ? '.cache/zoom/'+theme+'-'+backend : backdrop ? '.cache/fps3060/fundo-'+theme+'-'+backend : '.cache/jardins/' + (combined ? 'conjunto-' + theme : 'custo-' + theme) + '-' + backend;
 await mkdir(out, { recursive: true });
 const file = pathToFileURL('.cache/jardins/Retalhos-Jardins/jogo.html').href;
 const browser = await launch(['--ignore-gpu-blocklist', '--enable-precise-memory-info']);
@@ -81,7 +82,8 @@ try {
     const garden = combined && kind === 'base' ? 'base' : 'vivos';
     let source = opening ? pathToFileURL(kind==='base'?'../../Retalhos-Zoom/jogo.html':'.cache/inicio/Retalhos-Inicio/jogo.html').href : zoom ? pathToFileURL(kind==='base'?'../../Retalhos-FPS-3060/jogo.html':'.cache/zoom/Retalhos-Zoom/jogo.html').href : backdrop ? pathToFileURL(kind==='base'?'../../Retalhos-Jardins/jogo.html':'.cache/fps3060/ensaio.html').href : file;
     if (flow) source=pathToFileURL(kind==='base'?'../../Retalhos-Inicio/jogo.html':'.cache/fluxo/Retalhos-Fluxo/jogo.html').href;
-    if (fields) source=pathToFileURL('.cache/campos/Retalhos-Campos/jogo.html').href;
+    if (green) source=pathToFileURL('.cache/verdes/Retalhos-Verdes/jogo.html').href;
+    else if (fields) source=pathToFileURL('.cache/campos/Retalhos-Campos/jogo.html').href;
     else if (large) source=pathToFileURL('.cache/extenso/Retalhos-Extenso/jogo.html').href;
     if (opening) {
       // Só nas duas cópias de captura. O número de buffers criados não pode
@@ -91,14 +93,14 @@ try {
         const before='this.post?this.post.pipeline.render()';
         assert.equal(original.split(before).length,2);
         original=original.replace(before,'window.observeFields(this),'+before);
-        await page.addInitScript({content:'window.observeFields='+observeFields.toString()});
+        await page.addInitScript({content:'window.green='+green+';window.observeFields='+observeFields.toString()});
       }
       const token='Math.random()*0xffffffff';
       assert.equal(original.split(token).length,5);
       await writeFile(out+'/'+kind+'.html',original.replaceAll(token,'window.__uuid()*0xffffffff'));
       source=pathToFileURL(out+'/'+kind+'.html').href;
     }
-    await page.goto(source+'?stress='+stress+'&mode=zen&theme='+theme+'&seed=42&quality=high&segue=0&time=day&blocos='+(fields?'faixas'+(kind==='base'?'':'&lotes=talhoes'):large && kind!=='base'?'faixas':'justos')+'&mesa=clara&leitura=claro&jardins='+garden+'&agua='+(backdrop?'indexada':kind)+(gl?'&webgl':'')+(opening||zoom&&kind!=='base'?'&preparo=zoom':''));
+    await page.goto(source+'?stress='+stress+'&mode=zen&theme='+theme+'&seed=42&quality=high&segue=0&time=day&blocos='+(green?'faixas&lotes='+(kind==='base'?'talhoes':'verdes'):fields?'faixas'+(kind==='base'?'':'&lotes=talhoes'):large && kind!=='base'?'faixas':'justos')+'&mesa=clara&leitura=claro&jardins='+garden+'&agua='+(backdrop?'indexada':kind)+(gl?'&webgl':'')+(opening||zoom&&kind!=='base'?'&preparo=zoom':''));
     await page.waitForFunction(n=>window.__load && window.__stats?.tiles===n+1 && !document.getElementById('boot'),stress,{timeout:150000});
     await page.addStyleTag({content:'body > :not(#scene){visibility:hidden!important} #scene{visibility:visible!important}'});
     if (stress===1000) {

@@ -29,7 +29,7 @@ Passaram os 44 testes do check, os três grupos do smoke e o ensaio de abertura,
 
 A página de teste registra os lotes realmente submetidos pela câmera principal, com as vagas livres incluídas na contagem de triângulos. Em separado, calcula o SHA-256 das matrizes e cores das plantas ativas, preservando duplicatas e os índices da metade fina. As 32.199 tulipas adultas no tabuleiro maior e as 10.659 no menor coincidiram entre as versões. O teste fixa câmera, iluminação, número de quadros e detalhe das árvores. Compara também as imagens para detectar recortes indevidos mesmo quando os dados das plantas coincidem.
 
-A carga externa na RTX 3060 inviabilizou uma conclusão de FPS. O ganho de geometria depende de quanto do campo fica fora da vista. A divisão custa chamadas extras sobretudo no mapa aberto. Manter como opção até medir o tempo com a placa livre e conferir o zoom em movimento. Ver [pendências](PENDENCIAS.md).
+A primeira tentativa de medir FPS encontrou a RTX 3060 sob carga externa. A repetição em 1.001 peças está em [Verdes](VERDES.md). O ganho de geometria depende de quanto do campo fica fora da vista. A divisão custa chamadas extras sobretudo no mapa aberto. Manter como opção até conferir o zoom em movimento. Ver [pendências](PENDENCIAS.md).
 
 ## Reprodução
 

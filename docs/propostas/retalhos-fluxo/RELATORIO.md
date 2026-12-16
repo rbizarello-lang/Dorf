@@ -4,7 +4,11 @@ A continuação em [Retalhos Extenso](EXTENSO.md) mede o recorte de chão e águ
 
 [Retalhos Campos](CAMPOS.md) divide as tulipas permanentes por região e preserva a ordem da metade fina durante o zoom.
 Em 1.001 peças, seis vistas tiveram de 0,6% a 21,2% menos triângulos e até dez chamadas extras. A versão é opcional.
-A medição de FPS com a placa livre e as demais etapas aparecem em [otimizações pendentes](PENDENCIAS.md).
+
+[Retalhos Verdes](VERDES.md) estende o recorte aos demais cultivos, ao capim, às flores e aos juncos.
+Em 1.001 peças na extremidade, a redução adicional de triângulos foi de 20,4% no Brasil, 23,6% em Chamonix e 6,7% na Holanda.
+Na vista aberta há chamadas extras. A edição é opcional. O jogo também reconhece o repouso da câmera em encostas.
+As demais etapas aparecem em [otimizações pendentes](PENDENCIAS.md).
 
 A frente continua a partir do PR #237. Inclui o ateliê de terraços, o feno de Chamonix, copas, leitura do tabuleiro, escala das vilas, tulipas e água indexada. Os ensaios de desempenho incluem FPS, Zoom, Início e Fluxo. Os testes de imagem e de tempo usam páginas locais isoladas. A edição para celular segue em pausa.
 

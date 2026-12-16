@@ -5,7 +5,7 @@ export function observeFields(world) {
   window.fieldWorld = world;
   window.submitted = [];
   for (const [key,pool] of world.pools) {
-    if (!/^crop:tulip~?@/.test(key)) continue;
+    if (!(window.green ? /^(crop:[^@]+|(?:flower|reed|grass)~?|bush)@/ : /^crop:tulip~?@/).test(key)) continue;
     const mesh = pool.mesh;
     if (window.watched.has(mesh)) continue;
     window.watched.add(mesh);
@@ -25,7 +25,7 @@ export async function fieldSample() {
   const live=[];
   let total=0;
   for(const [key,pool] of window.fieldWorld.pools) {
-    if(!/^crop:tulip~?@/.test(key)) continue;
+    if(!(window.green ? /^(crop:[^@]+|(?:flower|reed|grass)~?|bush)@/ : /^crop:tulip~?@/).test(key)) continue;
     total+=pool.live;
     const m=pool.mesh;
     const cols=m.geometry.attributes.iColor.array;
@@ -34,11 +34,11 @@ export async function fieldSample() {
     const colors=new Uint32Array(cols.buffer,cols.byteOffset,cols.length);
     for(let i=0;i<m.count;i++) {
       if(!mat[i*16+5]) continue;
-      const id=key.includes('~')?key+':'+i:key.split('@')[0];
+      const id=key.includes('~')||key.startsWith('bush@')?key+':'+i:key.split('@')[0];
       live.push([id,...bits.subarray(i*16,i*16+16),...colors.subarray(i*3,i*3+3)].join(','));
     }
   }
-  if(total!==live.length || !total) throw Error('Contagem de tulipas inconsistente');
+  if(total!==live.length || !total) throw Error('Contagem de plantas inconsistente');
   const bytes=new TextEncoder().encode(live.sort().join('\n'));
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
   const calls=window.submitted;

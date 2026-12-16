@@ -15,11 +15,12 @@ import zlib from 'node:zlib';
 import { launch } from './browser.mjs';
 
 // Testa a edição local de abertura com os mesmos limites e as mesmas cenas da CI.
-const fields = process.env.DORF_SMOKE_CAMPOS === '1';
+const green = process.env.DORF_SMOKE_VERDES === '1';
+const fields = green || process.env.DORF_SMOKE_CAMPOS === '1';
 const large = fields || process.env.DORF_SMOKE_EXTENSO === '1';
 const flow = large || process.env.DORF_SMOKE_FLUXO === '1';
 const opening = flow || process.env.DORF_SMOKE_INICIO === '1';
-const DIST = path.resolve(fields ? '.cache/campos/Retalhos-Campos' : large ? '.cache/extenso/Retalhos-Extenso' : flow ? '.cache/fluxo/Retalhos-Fluxo' : opening ? '.cache/inicio/Retalhos-Inicio' : 'dist');
+const DIST = path.resolve(green ? '.cache/verdes/Retalhos-Verdes' : fields ? '.cache/campos/Retalhos-Campos' : large ? '.cache/extenso/Retalhos-Extenso' : flow ? '.cache/fluxo/Retalhos-Fluxo' : opening ? '.cache/inicio/Retalhos-Inicio' : 'dist');
 const entry = opening ? 'jogo.html' : 'index.html';
 const TILES = 13; // a peça inicial + ?auto=12
 const TIMEOUT = Number(process.env.SMOKE_TIMEOUT ?? 180000);
@@ -303,7 +304,7 @@ for (const c of chosen) {
   const t0 = Date.now();
   // A carga pode passar de 30 s (o padrão do Playwright) quando o `?auto=` monta muitas peças com as Encostas no WebGL por software:
   // o mesmo prazo do tabuleiro vale para a abertura, e um erro aqui conta como falha do caso, sem derrubar os seguintes.
-  const extra = opening ? (fields?'lotes=talhoes&':'')+'preparo=zoom&mesa=clara&blocos='+(large?'faixas':'justos')+'&leitura=claro&jardins=vivos&agua=indexada&' : '';
+  const extra = opening ? (green?'lotes=verdes&':fields?'lotes=talhoes&':'')+'preparo=zoom&mesa=clara&blocos='+(large?'faixas':'justos')+'&leitura=claro&jardins=vivos&agua=indexada&' : '';
   await page.goto(base + '?' + extra + c.q + (c.hash ?? ''), { timeout: TIMEOUT }).catch((e) => errors.push(`abertura: ${String(e).split('\n')[0]}`));
   let stats = null;
   while (Date.now() - t0 < TIMEOUT && !errors.length) {
@@ -341,7 +342,7 @@ for (const c of chosen) {
       document.querySelector('input[name="maquete"]').click();
       document.querySelector('form.a11y button').click();
     });
-    const state = () => page.evaluate((key) => ({ r: window.__mini?.().r ?? 0, pref: localStorage.getItem(key) }), fields ? 'camposVale.maquete' : large ? 'extensoVale.maquete' : flow ? 'fluxoVale.maquete' : opening ? 'inicioVale.maquete' : 'retalhos.maquete');
+    const state = () => page.evaluate((key) => ({ r: window.__mini?.().r ?? 0, pref: localStorage.getItem(key) }), green ? 'verdesVale.maquete' : fields ? 'camposVale.maquete' : large ? 'extensoVale.maquete' : flow ? 'fluxoVale.maquete' : opening ? 'inicioVale.maquete' : 'retalhos.maquete');
     const progs = () => page.evaluate(() => window.__programs());
     // A primeira vez que a base liga, a moldura, a bancada e os enfeites compilam os programas deles; por software, num runner
     // lento, isso passou de 2,5 s (a base ainda não estava à vista e os programas dela caíram na conta da troca abaixo). Espera a

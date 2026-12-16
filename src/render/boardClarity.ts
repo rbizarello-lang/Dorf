@@ -7,4 +7,5 @@ export const tightBounds = tileBounds || params?.get('blocos') === 'justos';
 export const gardenStudy = params?.get('jardins') === 'vivos';
 export const efficientWater = params?.get('agua') === 'indexada';
 export const warmZoom = params?.get('preparo') === 'zoom';
-export const fieldLots = params?.get('lotes') === 'talhoes';
+export const greenLots = params?.get('lotes') === 'verdes';
+export const fieldLots = greenLots || params?.get('lotes') === 'talhoes';

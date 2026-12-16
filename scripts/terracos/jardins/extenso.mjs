@@ -10,9 +10,12 @@ import { execFileSync } from 'node:child_process';
 const [count='1000', order='ABBA'] = process.argv.slice(2);
 assert(['300','600','1000'].includes(count) && /^[AB]+$/.test(order));
 assert.equal(process.env.DORF_GPU_REAL,'1');
-const fields=process.argv.includes('--campos');
-const dir = fields?'.cache/campos/':'.cache/extenso/';
-const html = await readFile(dir+(fields?'Retalhos-Campos':'Retalhos-Extenso')+'/jogo.html','utf8');
+const green=process.argv.includes('--verdes');
+const fields=green||process.argv.includes('--campos');
+const theme=green ? process.env.TEMA || 'holanda' : 'holanda';
+assert(['holanda','brasil','chamonix','capadocia','novainglaterra'].includes(theme));
+const dir = green?'.cache/verdes/':fields?'.cache/campos/':'.cache/extenso/';
+const html = await readFile(dir+(green?'Retalhos-Verdes':fields?'Retalhos-Campos':'Retalhos-Extenso')+'/jogo.html','utf8');
 const sha = data => createHash('sha256').update(data).digest('hex');
 const file = dir+'bancada.html';
 // A referência fica apenas na cópia de medição. O perfil de animação começa após a última vista.
@@ -28,7 +31,8 @@ function fpsOf(frames) {
   const ms=frames.slice(first+1,last+1).reduce((s,f)=>s+f.dt,0);
   return (frames[last].steps-frames[first].steps)*1000/ms;
 }
-const raw=dir+'medidas-'+count+'-'+order+'.json';
+const tag=green?theme+'-':'';
+const raw=dir+tag+'medidas-'+count+'-'+order+'.json';
 const replay=process.argv.includes('--resumir');
 const rows=replay?JSON.parse(await readFile(raw,'utf8')):[];
 const load=()=>execFileSync('nvidia-smi',['--query-gpu=name,utilization.gpu,memory.used,temperature.gpu','--format=csv,noheader'],{encoding:'utf8'}).trim();
@@ -41,7 +45,7 @@ for (const k of replay?'':order) {
     const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error'&&!/net::ERR_|favicon/.test(m.text()))errors.push(m.text())});
-    const query='?stress='+count+'&mode=zen&theme=holanda&seed=42&quality=high&segue=0&time=day&mesa=clara&leitura=claro&jardins=vivos&agua=indexada&preparo=zoom&gpu&blocos='+(fields?(k==='A'?'faixas':'faixas&lotes=talhoes'):(k==='A'?'justos':'faixas'));
+    const query='?stress='+count+'&mode=zen&theme='+theme+'&seed=42&quality=high&segue=0&time=day&mesa=clara&leitura=claro&jardins=vivos&agua=indexada&preparo=zoom&gpu&blocos='+(green?'faixas&lotes='+(k==='A'?'talhoes':'verdes'):fields?(k==='A'?'faixas':'faixas&lotes=talhoes'):(k==='A'?'justos':'faixas'));
     await page.goto(pathToFileURL(file).href+query,{timeout:120000});
     await page.waitForFunction(n=>window.__stats?.tiles===n+1 && !document.getElementById('boot') && !window.__visualState().settling,+count,{timeout:150000});
     const board=sha(JSON.stringify(await page.evaluate(()=>window.__tiles())));
@@ -120,12 +124,15 @@ for(const k of new Set(order)){
     const shots=group.map(r=>r.shots[i]);
     const metric=fn=>+median(shots.map(fn)).toFixed(3);
     const pass=(s,name)=>median(s.gpu.passes.filter(p=>p.label.startsWith(name+' ')).flatMap(p=>p.ms));
+    // Os contadores do jogo podem incluir um redesenho da sombra. Só a carga
+    // geométrica separa esses quadros. Os tempos sempre incluem todos os passes.
+    const settled=s=>s.frames.filter(f=>!f.shadowDraws);
     summary.push({k,vista:['aberta','centro','borda'][i],
       fps:metric(s=>fpsOf(s.frames)),
-      chamadas:metric(s=>median(s.frames.map(f=>f.calls))),
-      tri:metric(s=>median(s.frames.map(f=>f.triangles))),
+      chamadas:metric(s=>median(settled(s).map(f=>f.calls))),
+      tri:metric(s=>median(settled(s).map(f=>f.triangles))),
       gpu:metric(s=>median(s.gpu.frames)),cena:metric(s=>pass(s,'cena')),sombra:metric(s=>pass(s,'sombra'))});
   }
 }
 console.table(summary);
-await writeFile(dir+'resumo-'+count+'-'+order+'.json',JSON.stringify(summary,null,2));
+await writeFile(dir+tag+'resumo-'+count+'-'+order+'.json',JSON.stringify(summary,null,2));
