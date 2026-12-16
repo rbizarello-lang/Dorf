@@ -74,7 +74,7 @@ Sem GPU (SwiftShader) o FPS não vale nada: compare triângulos, draw calls e me
 src/core/      regras puras (sem three.js, DOM nem Math.random): hex, tiles, board (Rules, pontuação, grupos, missões),
                synergy, game (pilha, bestMove, rankMoves), modes, replay, rival, share, seasons, specials, sites, eggs,
                blessings (cartas da era), routes (Estrada Real), ports (Entrepostos); relief, hills, terra, water,
-               ranges, massif, settled, wonderSpan (regra pura ou só aparência, sem save)
+               ranges, massif, settled, wonderSpan, villageCore (regra pura ou só aparência, sem save)
 src/themes/    temas como dados: types.ts (o esquema comentado de tudo que um tema escolhe), themes.ts (THEMES,
                themeById), um arquivo por tema, progress.ts (casas de cada era), modelos.ts (piloto)
 src/render/    world.ts (cena, luz, hora, blocos, pools, fantasma, filas), tileBuilder.ts (buildTile: monta UMA peça),
