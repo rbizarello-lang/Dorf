@@ -21,13 +21,8 @@ const ehNum = (u: Uni | undefined): u is { value: number } => !!u && typeof u.va
 const ehTrio = (u: Uni | undefined): u is { value: THREE.Color | THREE.Vector3 } =>
   !!u && typeof u.value === 'object' && u.value !== null && typeof (u.value as { fromArray?: unknown }).fromArray === 'function';
 
-/** Lê o `mesa=` do endereço: a query vence o hash, como no jogo. */
-function lidoDaUrl(): Valores | null {
-  const q = new URLSearchParams(location.search).get('mesa') ?? new URLSearchParams(location.hash.slice(1)).get('mesa');
-  return q ? decodifica(q) : null;
-}
-
-export function instalaMesa(world: World) {
+/** `mesa` é o texto do parâmetro `mesa=` (query ou hash), lido em main.ts como os outros parâmetros (invariante 12). */
+export function instalaMesa(world: World, mesa: string | null) {
   const estudo = LUZ.estudo!;
   const gold = estudo.gold!;
   const estudoAntes = { az: estudo.az, drop: estudo.drop, minElev: estudo.minElev, key: estudo.key, fill: estudo.fill, gold: { ...gold } };
@@ -178,7 +173,7 @@ export function instalaMesa(world: World) {
   fp.open();
 
   // Reabre com os números de um endereço gerado pelo botão (já limpos pela lista fixa).
-  const lido = lidoDaUrl();
+  const lido: Valores | null = mesa ? decodifica(mesa) : null;
   if (lido) {
     Object.assign(vals, lido);
     if (lido.estudo || lido.dourada || lido.sol) luzAgora();
