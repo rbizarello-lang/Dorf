@@ -1,6 +1,6 @@
 // Comparação por percepção (scripts/perceptual.mjs): o tremor de 1 px passa, a mudança global de cor reprova,
 // e o ΔE2000 bate com os pares publicados por Sharma, Wu e Dalal (2005).
-import { deltaE2000, metricas, veredito, rgbParaLab, type Img } from '../scripts/perceptual.mjs';
+import { CRITERIOS, aprova, deltaE2000, metricas, veredito, rgbParaLab, type Img } from '../scripts/perceptual.mjs';
 
 let fails = 0;
 const ok = (c: boolean, msg: string) => {
@@ -146,8 +146,14 @@ for (const s of [1.06, 1.03, 0.94]) {
   ok(erro, 'tamanhos diferentes devem lançar erro');
 }
 
+// Quem reprova no `npm run compare`: o padrão é a percepção, e o tremor de 1 px (pixel reprova, percepção passa) passa.
+ok(CRITERIOS[0] === 'percepcao', 'o critério padrão é a percepção');
+ok(aprova('percepcao', false, true) && !aprova('percepcao', true, false), 'percepcao: só a percepção decide');
+ok(aprova('pixel', true, false) && !aprova('pixel', false, true), 'pixel: só a conta de pixels decide');
+ok(aprova('ambos', true, true) && !aprova('ambos', false, true) && !aprova('ambos', true, false), 'ambos: os dois precisam passar');
+
 if (fails) {
   console.error(`perceptual: ${fails} falha(s)`);
   process.exit(1);
 }
-console.log(`perceptual: ok (${PARES.length} pares ΔE2000, idêntica, deslocamento 1 px, saturação, claro)`);
+console.log(`perceptual: ok (${PARES.length} pares ΔE2000, idêntica, deslocamento 1 px, saturação, claro, critérios)`);

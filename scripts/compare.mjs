@@ -7,7 +7,8 @@
 //   TOL_PCT (máx. % de pixels diferentes por captura, padrão 0.5), TOL_MEAN (máx. diferença média 0 a 255, padrão 0.5),
 //   CH (limiar por canal, 0 a 255, padrão 12), QUALITY (acrescenta ?quality=…: high, medium, ultra; sem ele vale o Auto, que no SwiftShader é a Baixa),
 //   SHOT_TIMEOUT (ms da captura, padrão 30000; a Alta no SwiftShader com a máquina ocupada pode passar disso: use 240000),
-//   CRITERIO (quem reprova: ambos, o padrão, reprova se qualquer um reprovar; pixel, só a diferença por pixel; percepcao, só a percepção).
+//   CRITERIO (quem reprova: percepcao, o padrão, só a percepção, e a diferença por pixel sai só como informação; pixel, só a
+//   diferença por pixel, como era antes; ambos, reprova se qualquer um reprovar).
 // A percepção compara estrutura (SSIM em versão reduzida 4×), cor (ΔE2000 médio e p99) e a croma e o claro globais; o tremor de 1 px do TRAA
 // passa e uma mudança global de saturação ou de claro reprova. Tolerâncias e calibração em scripts/perceptual.mjs.
 // Grava na pasta B uma imagem de diferença ampliada (diff-<nome>.png, ×4) por captura.
@@ -15,7 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { launch } from './browser.mjs';
-import { metricas, veredito } from './perceptual.mjs';
+import { CRITERIOS, aprova, metricas, veredito } from './perceptual.mjs';
 
 // Vistas fixas: semente fixa e mundo quase parado (timescale baixo) para reduzir a variação entre rodadas.
 const SHOTS = {
@@ -31,8 +32,8 @@ const base = (process.env.BASE ?? 'http://127.0.0.1:4173/').replace(/\/?$/, '/')
 const CH = Number(process.env.CH ?? 12);
 const TOL_PCT = Number(process.env.TOL_PCT ?? 0.5);
 const TOL_MEAN = Number(process.env.TOL_MEAN ?? 0.5);
-const CRITERIOS = ['ambos', 'pixel', 'percepcao'];
-const CRITERIO = process.env.CRITERIO ?? 'ambos';
+// O padrão é a percepção: com `ambos` o tremor de 1 px do TRAA continuava reprovando pela conta de pixels, o defeito que ela veio tirar.
+const CRITERIO = process.env.CRITERIO ?? CRITERIOS[0];
 if (!CRITERIOS.includes(CRITERIO)) { console.error(`CRITERIO inválido: ${CRITERIO} (use ${CRITERIOS.join(', ')})`); process.exit(2); }
 
 async function grava(dir) {
@@ -87,7 +88,7 @@ async function compara(a, b) {
     const okPixel = r.pct <= TOL_PCT && r.mean <= TOL_MEAN;
     const dec = (s) => ({ width: r.w, height: r.h, data: new Uint8ClampedArray(Buffer.from(s, 'base64')) });
     const m = metricas(dec(r.rgbaA), dec(r.rgbaB)), v = veredito(m);
-    const ok = (CRITERIO === 'pixel' || okPixel) && (CRITERIO === 'percepcao' || v.ok);
+    const ok = aprova(CRITERIO, okPixel, v.ok);
     if (!ok) falhou = true;
     console.log(name.padEnd(18), `${r.pct.toFixed(3)}% diferentes`.padEnd(22), `média ${r.mean.toFixed(3)}`.padEnd(15), okPixel ? 'pixel ok' : 'pixel ACIMA', ok ? 'ok' : 'FALHA');
     console.log(' '.repeat(18), `SSIM/4 ${m.ssimReduzido.toFixed(4)}  ΔE médio ${m.deltaEMedio.toFixed(2)}  p99 ${m.deltaEP99.toFixed(2)}  croma ${m.cromaA.toFixed(2)}→${m.cromaB.toFixed(2)} (${(m.variacaoCroma * 100).toFixed(1)}%)  claro ${m.claroA.toFixed(2)}→${m.claroB.toFixed(2)}`, v.ok ? 'percepção ok' : `percepção REPROVA: ${v.motivos.join('; ')}`);

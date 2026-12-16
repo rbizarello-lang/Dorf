@@ -36,7 +36,7 @@ Com vários agentes ou o antes e o depois ao mesmo tempo, use outra porta e `BAS
 
 ## 4. Medir
 
-- `npm run compare -- grava .cache/compare/ref` com o build da `main` e `npm run compare -- confere .cache/compare/ref` com a mudança: 6 vistas fixas, falha acima de 0,5% de pixels ou média 0,5, e também pela percepção (SSIM na imagem reduzida 4×, ΔE2000, croma e claro médios, `scripts/perceptual.mjs`), que deixa passar o tremor de 1 px do TRAA e reprova uma mudança global de saturação ou de claro. `CRITERIO=percepcao` julga só pela percepção, útil quando o ruído do TRAA estoura a conta por pixel. Mudança visual intencional passa da tolerância: olhe os `diff-*.png` e as capturas, e diga isso no PR.
+- `npm run compare -- grava .cache/compare/ref` com o build da `main` e `npm run compare -- confere .cache/compare/ref` com a mudança: 6 vistas fixas, julgadas pela percepção (SSIM na imagem reduzida 4×, ΔE2000, croma e claro médios, `scripts/perceptual.mjs`), que deixa passar o tremor de 1 px do TRAA e reprova uma mudança global de saturação ou de claro; a diferença por pixel (0,5% dos pixels, média 0,5) sai ao lado como informação, e `CRITERIO=pixel` ou `CRITERIO=ambos` a fazem reprovar também. Mudança visual intencional passa da tolerância: olhe os `diff-*.png` e as capturas, e diga isso no PR.
 - Custo (triângulos, draw calls, memória): skill `medir-desempenho`. Regra dos ~10%.
 - `npm run check` antes de todo commit e `npm run smoke` depois do build.
 

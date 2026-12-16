@@ -1,7 +1,9 @@
 // Entrada do build de ferramentas (vite.ferramentas.config.ts troca o `src/main.ts` do index.html por este arquivo).
 // Roda antes do jogo e o isola do jogo de verdade, que mora na mesma origem (o GitHub Pages serve os dois do mesmo domínio):
 //   1. as chaves `retalhos.*` do localStorage viram `retalhos-mesa.*`: uma partida jogada na mesa não apaga o save, o
-//      progresso nem os recordes de quem joga;
+//      progresso nem os recordes de quem joga. Vale só para esse prefixo, que é o único que o jogo usa (main.ts, `store`, e o
+//      backup); chave nova do jogo com outro prefixo precisa entrar em isola.ts. O jogo não escuta o evento `storage`, então
+//      uma aba do jogo aberta ao lado não reage ao que a mesa grava;
 //   2. nada de service worker: o da mesa não existe e o do jogo não deve guardar a mesa.
 // Depois carrega o jogo inteiro (`../main`), que liga a mesa no fim (o ramo `import.meta.env.MODE === 'ferramentas'`).
 import { isolaChave } from './isola';

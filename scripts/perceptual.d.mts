@@ -10,4 +10,6 @@ export function ssim(a: Img, b: Img): number;
 export function rgbParaLab(r: number, g: number, b: number): [number, number, number];
 export function deltaE2000(l1: number[], l2: number[]): number;
 export function metricas(a: Img, b: Img, fator?: number): Metricas;
+export const CRITERIOS: string[];
+export function aprova(criterio: string, okPixel: boolean, okPercepcao: boolean): boolean;
 export function veredito(m: Metricas, tol?: Tolerancias): { ok: boolean; motivos: string[] };

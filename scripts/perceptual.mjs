@@ -182,3 +182,11 @@ export function veredito(m, tol = TOLERANCIAS) {
   return { ok: motivos.length === 0, motivos };
 }
 
+
+/** Critérios do `npm run compare` (variável `CRITERIO`); o primeiro é o padrão. */
+export const CRITERIOS = ['percepcao', 'pixel', 'ambos'];
+
+/** Se a captura passa: cada medida só reprova quando o critério a inclui (`percepcao` deixa a conta de pixels só como informação). */
+export function aprova(criterio, okPixel, okPercepcao) {
+  return (criterio === 'percepcao' || okPixel) && (criterio === 'pixel' || okPercepcao);
+}
