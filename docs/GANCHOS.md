@@ -73,6 +73,7 @@
 | `window.__mark(zoom?)` | centraliza a câmera no último marco de era erguido |
 | `window.__river(zoom?, lago?)` | põe fora do mapa um rio reto de 7 peças e cinco peças de lago e centraliza no rio (ou na peça de lago `lago`, 0 a 4): confere meandros, emendas, enseadas e ilhotas |
 | `window.__over()` | abre a tela de fim de partida |
+| `?quadro` / `#quadro` | Quadro de fim de partida (C5, `Theme.quadro` em `docs/MECANISMOS.md`): põe o botão "Guardar o quadro" no placar final dos temas que têm quadro (Oriente e Alpes, por ora); sem a chave nada muda. Para conferir: `?quadro&webgl&theme=oriental&seed=4&auto=32`, depois `window.__over()` e o botão. Baixa um PNG `retalhos-quadro-<tema>-<semente>.png` |
 | `window.__spur()` | monta uma linha reta de ferrovia fora do mapa (captura da carga e da moeda) |
 | `window.__trade(moeda?, zoom?)` / `window.__holdTrade(zoom?)` | centraliza no veículo da rota (com `moeda`, só com a moeda no ar); `__holdTrade` segura o trem na parada |
 | `window.__boat(zoom?, i?)` / `window.__bando(i?, zoom?)` | centraliza a câmera num barco andando (esteiras na água; com `i`, o i-ésimo barco em qualquer estado) / no i-ésimo bando de pássaros do céu |

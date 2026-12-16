@@ -3,7 +3,7 @@
 // desfoque, papel) e a pintura inteira, que tem de dar o mesmo resultado a cada vez e ficar dentro da paleta.
 import { QUADRO_KEY, thousands, composeQuadro, paintQuadro, quadroForTheme, quadroLayout, quadroOn, quadroPng, type QuadroInfo } from '../src/ui/quadroFim';
 import { flatten, fromOklab, blur, scaleFor, kuwahara, cleanInk, majority, newImg, oklab, palette, paper, xdog } from '../src/ui/quadroPintura';
-import { THEMES } from '../src/themes/themes';
+import { THEMES, themeById } from '../src/themes/themes';
 
 let fails = 0;
 const ok = (cond: boolean, msg: string) => {
@@ -20,13 +20,18 @@ const near = (a: number, b: number, eps = 1e-3) => Math.abs(a - b) <= eps;
   ok(quadroOn(new URLSearchParams('?quadro')) && quadroOn(new URLSearchParams('?x=1&quadro=1')), 'chave: ?quadro liga o quadro, com ou sem valor');
   ok(!quadroOn(new URLSearchParams('')) && !quadroOn(new URLSearchParams('?quadros')), 'chave: sem ?quadro, nada muda');
   const ids = THEMES.map((t) => t.id);
-  for (const id of ['oriental', 'chamonix']) ok(ids.includes(id) && quadroForTheme(id) !== null, `temas: ${id} existe e tem quadro`);
-  ok(quadroForTheme('oriental')!.style === 'woodblock' && quadroForTheme('chamonix')!.style === 'poster', 'temas: Oriente é xilogravura e Alpes é cartaz');
-  ok(quadroForTheme('naoexiste') === null && quadroForTheme('toString') === null, 'temas: tema sem quadro (ou nome de propriedade) não mostra o botão');
-  for (const id of ['oriental', 'chamonix']) {
-    const l = quadroForTheme(id)!;
-    ok(l.palette.rgb.length >= 8 && l.palette.rgb.length <= 32, `temas: a paleta de ${id} tem de 8 a 32 cores`);
-    ok([l.sheet, l.ink, l.accent, l.second].every((c) => /^#[0-9a-f]{6}$/.test(c)), `temas: as cores da folha de ${id} são #rrggbb`);
+  for (const id of ['oriental', 'chamonix']) ok(ids.includes(id) && quadroForTheme(themeById(id)) !== null, `temas: ${id} existe e tem quadro`);
+  ok(quadroForTheme(themeById('oriental'))!.style === 'woodblock' && quadroForTheme(themeById('chamonix'))!.style === 'poster', 'temas: Oriente é xilogravura e Alpes é cartaz');
+  ok(quadroForTheme(themeById('holanda')) === null && quadroForTheme({}) === null, 'temas: tema sem quadro não mostra o botão');
+  ok(quadroForTheme(themeById('oriental')) === quadroForTheme(themeById('oriental')), 'temas: a paleta do tema sai uma vez só');
+  // Todo tema que tiver quadro passa pelas mesmas contas, não só os dois primeiros.
+  for (const t of THEMES) {
+    const l = quadroForTheme(t);
+    if (!l) continue;
+    ok(l.palette.rgb.length >= 8 && l.palette.rgb.length <= 32, `temas: a paleta de ${t.id} tem de 8 a 32 cores`);
+    ok([...l.colors, l.sheet, l.ink, l.accent, l.second].every((c) => /^#[0-9a-f]{6}$/.test(c)), `temas: as cores do quadro de ${t.id} são #rrggbb`);
+    ok(l.title.trim().length > 0 && [...l.title].length <= 20, `temas: o título do quadro de ${t.id} tem de 1 a 20 letras`);
+    ok(l.water === undefined || (l.style === 'woodblock' && Number.isInteger(l.water) && l.water >= 0 && l.water < l.colors.length), `temas: as cores de água de ${t.id} são do começo da paleta`);
   }
 }
 
@@ -158,7 +163,7 @@ const near = (a: number, b: number, eps = 1e-3) => Math.abs(a - b) <= eps;
       rgba[i + 3] = 255;
     }
   for (const id of ['oriental', 'chamonix']) {
-    const look = quadroForTheme(id)!;
+    const look = quadroForTheme(themeById(id))!;
     const a = paintQuadro(rgba, w, h, look), b = paintQuadro(rgba, w, h, look);
     ok(a.length === w * h * 4, `pintura ${id}: o tamanho não muda`);
     ok(a.every((v, i) => v === b[i]), `pintura ${id}: mesma foto, mesmo quadro`);
@@ -221,7 +226,7 @@ const near = (a: number, b: number, eps = 1e-3) => Math.abs(a - b) <= eps;
   const info: QuadroInfo = { score: 1886, line: 'Clássico · Era III · 46 peças' };
   for (const id of ['oriental', 'chamonix']) {
     surfaces.length = 0;
-    const look = quadroForTheme(id)!;
+    const look = quadroForTheme(themeById(id))!;
     const out = composeQuadro(photo, info, look, (w, h) => new Surface(w, h));
     const L = quadroLayout(144, 86, look.style, [...look.title].length);
     ok(out.width === L.w && out.height === L.h, `folha ${id}: o canvas tem o tamanho da folha`);
@@ -233,7 +238,7 @@ const near = (a: number, b: number, eps = 1e-3) => Math.abs(a - b) <= eps;
   }
   const g = globalThis as { document?: unknown };
   g.document = { createElement: () => new Surface(0, 0) };
-  const png = await quadroPng(photo, info, quadroForTheme('chamonix')!);
+  const png = await quadroPng(photo, info, quadroForTheme(themeById('chamonix'))!);
   delete g.document;
   ok(png.type === 'image/png' && png.size > 0, 'png: o jogo recebe o quadro em PNG');
 }

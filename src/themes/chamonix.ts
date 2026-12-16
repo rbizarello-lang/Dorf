@@ -198,6 +198,8 @@ export const chamonix: Theme = {
   weather: { kind: 'pollen', colors: ['#fff2ca', '#ebefd2'], density: 0.32 },
   sparkle: '#f4f5de',
   ui: { accent: '#315d55', panel: '#f2efe2', ink: '#293531', soft: '#596761', frame: 'pedra', emblem: 'lirio' },
+  // Cartaz de turismo em litografia: cobalto, verde-pinho, ocre, vermelho de telhado e o marinho do traço.
+  quadro: { style: 'poster', colors: ['#1d3f8f', '#4f86c6', '#a9cbe6', '#f4f1e6', '#23452f', '#3f7a3a', '#9cbf3b', '#e0c35a', '#b4472f', '#6e3b26', '#d9cfc0', '#8f8a86', '#1b2233'], title: 'Alpes', motto: 'Vale, alpe e viaduto', sheet: '#f4f1e6', ink: '#f6f1e4', accent: '#1d3f8f', second: '#b4472f' },
   grade: { shadow: '#6a82a0', light: '#f0dfb9', saturation: 0.95 },
   atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
   season: 1,

@@ -22,13 +22,15 @@ import {
   type Img,
   type Palette,
 } from './quadroPintura';
+import type { QuadroSpec, Theme } from '../themes/types';
 
 // Quadro de fim de partida (C5 da direção de arte). No fim da partida, a foto da ilha inteira vira uma peça para
 // guardar: pintada no jeito do lugar e posta numa folha ou num cartaz do tema. O jogo em si não muda; a pintura
 // forte só existe nesta imagem parada (na vista de jogo a casa tem de 10 a 15 px, e filtro forte apaga a vila).
 // Fica atrás da chave `?quadro` enquanto o estilo de cada tema espera o aval do Roger. Começa por dois temas:
 // Oriente (xilogravura, folha de washi com a cartela do título e o selo) e Alpes (cartaz de turismo em litografia).
-// A pintura é conta pura (src/ui/quadroPintura.ts); aqui ficam o estilo de cada tema, as medidas da folha e o desenho.
+// O estilo de cada tema é dado do tema (`Theme.quadro`, invariante 8); a pintura é conta pura (src/ui/quadroPintura.ts);
+// aqui ficam os dois estilos, as medidas da folha e o desenho.
 
 /** A chave da URL que liga o botão do quadro no fim da partida. */
 export const QUADRO_KEY = 'quadro';
@@ -36,39 +38,24 @@ export const QUADRO_KEY = 'quadro';
 /** O quadro só aparece com `?quadro` na URL. */
 export const quadroOn = (params: URLSearchParams) => params.has(QUADRO_KEY);
 
-type Style = 'woodblock' | 'poster';
+type Style = QuadroSpec['style'];
 
-interface QuadroLook {
-  style: Style;
+/** O estilo do tema pronto para pintar: os dados de `Theme.quadro` com a paleta já em conta. */
+interface QuadroLook extends QuadroSpec {
   palette: Palette;
-  /** Título curto da cartela ou da faixa de cima. */
-  title: string;
-  /** Linha da faixa de baixo do cartaz, depois de "RETALHOS · ". */
-  motto?: string;
-  /** Cores da folha. */
-  sheet: string;
-  ink: string;
-  /** Selo (xilogravura) ou faixa de cima (cartaz). */
-  accent: string;
-  /** Faixa de baixo do cartaz e fundo da cartela da xilogravura. */
-  second: string;
 }
 
-// Oriente: as 16 cores de gravura do estudo (o azul da Prússia do mar de Hiroshige, o sumi, o vermelho do selo).
-const UKIYO = palette(['#1f3557', '#3d6488', '#86a7b5', '#d5dbd2', '#efe5cf', '#2a2522', '#b8432f', '#e2b39b', '#d8b46a', '#9aa25a', '#5d7a45', '#33492f', '#7a4a2e', '#b09878', '#6d747a', '#454c55']);
-/** As três primeiras cores da gravura são a água: é nelas que entra o degradê (bokashi). */
-const UKIYO_WATER = 3;
-// Alpes: a paleta de cartaz de litografia (cobalto, verde-pinho, ocre, vermelho de telhado, marinho do traço).
-const POSTER = palette(['#1d3f8f', '#4f86c6', '#a9cbe6', '#f4f1e6', '#23452f', '#3f7a3a', '#9cbf3b', '#e0c35a', '#b4472f', '#6e3b26', '#d9cfc0', '#8f8a86', '#1b2233']);
+// A paleta sai uma vez por tema (o tema é um objeto fixo de THEMES).
+const looks = new WeakMap<QuadroSpec, QuadroLook>();
 
-/** O estilo de cada tema que já tem quadro. Os outros temas não mostram o botão. */
-const LOOKS: Readonly<Record<string, QuadroLook>> = {
-  oriental: { style: 'woodblock', palette: UKIYO, title: 'Terraços', sheet: '#efe7d4', ink: '#2a2522', accent: '#b23a2e', second: '#e2c478' },
-  chamonix: { style: 'poster', palette: POSTER, title: 'Alpes', motto: 'Vale, alpe e viaduto', sheet: '#f4f1e6', ink: '#f6f1e4', accent: '#1d3f8f', second: '#b4472f' },
-};
-
-/** O estilo do quadro do tema, ou null se o tema ainda não tem quadro. */
-export const quadroForTheme = (themeId: string): QuadroLook | null => (Object.hasOwn(LOOKS, themeId) ? LOOKS[themeId]! : null);
+/** O estilo do quadro do tema (`Theme.quadro`), ou null se o tema ainda não tem quadro (aí não há botão). */
+export function quadroForTheme(theme: Pick<Theme, 'quadro'>): QuadroLook | null {
+  const q = theme.quadro;
+  if (!q) return null;
+  let look = looks.get(q);
+  if (!look) looks.set(q, (look = { ...q, palette: palette(q.colors) }));
+  return look;
+}
 
 // ------------------------------------------------------------------ pintura
 
@@ -90,7 +77,7 @@ function woodblock(src: Img, look: QuadroLook, grain: Float32Array): Img {
   paintIndex(col, idx, pal);
   mix(col, flat, 0.15);
   // Bokashi: a água escurece num degradê para o alto do quadro, como o mar das gravuras de paisagem.
-  const water = blur(maskBelow(idx, UKIYO_WATER), w, h, 4 * s);
+  const water = blur(maskBelow(idx, look.water ?? 0), w, h, 4 * s);
   for (let y = 0; y < h; y++) {
     const g = Math.max(0, 1 - y / (0.6 * h)) ** 1.4;
     for (let x = 0; x < w; x++) water[y * w + x]! *= g * 0.8;
