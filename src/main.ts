@@ -43,7 +43,7 @@ import { bannerSvg, dress, validBanner, validHouse, type Banner, type Unlocked }
 import { REWARD_IDS, REWARD_NAME, cleanFieldbook, marcoText, marcosGot, marcosOf, noteMarcos, rewardNeed, rewardsFor, type FieldFacts, type Fieldbook, type RewardId } from './ui/fieldbook';
 import { EMBLEM_NAME, EMBLEM_SVG, FRAME_PALETTE, frameColors } from './ui/frames';
 import type { PhotoFrameSpec } from './ui/photoFrame';
-import { Capture } from './ui/capture';
+import { Capture, download } from './ui/capture';
 import { quadroForTheme, quadroOn, quadroPng } from './ui/quadroFim';
 import { plural, pluralWord } from './ui/plural';
 import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel } from './ui/hud';
@@ -2474,23 +2474,23 @@ async function saveQuadro() {
   const look = quadroForTheme(theme);
   if (!look || paintingQuadro) return;
   paintingQuadro = true;
+  // O placar fica clicável durante a foto: o que vai escrito sai já, antes de qualquer espera, para uma partida nova
+  // ou outro tema aberto nesse meio-tempo não pôr a pontuação de uma na foto da outra.
+  const b = game.board;
+  const info = { score: b.score, line: `${mode.name} · Era ${eraName(b.era)} · ${plural(game.placedCount, 'peça', 'peças')}` };
+  const name = `retalhos-quadro-${theme.id}-${game.seed}.png`;
   hud.toast('Pintando o quadro…');
+  let photo: ImageBitmap | null = null;
   try {
     const shot = await capture.renderPhoto('4k', false);
-    const photo = await createImageBitmap(shot.blob);
-    const b = game.board;
-    const png = await quadroPng(photo, { score: b.score, line: `${mode.name} · Era ${eraName(b.era)} · ${plural(game.placedCount, 'peça', 'peças')}` }, look);
-    photo.close();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(png);
-    a.download = `retalhos-quadro-${theme.id}-${game.seed}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 120_000);
+    photo = await createImageBitmap(shot.blob);
+    download(await quadroPng(photo, info, look), name);
     hud.toast('Quadro salvo', 'good');
   } catch (err) {
     console.error(err);
     hud.toast('O quadro não pôde ser feito. Tente de novo.', 'bad');
   } finally {
+    photo?.close();
     world.timeScale = 1;
     paintingQuadro = false;
   }

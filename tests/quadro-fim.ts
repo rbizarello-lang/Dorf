@@ -35,6 +35,17 @@ const near = (a: number, b: number, eps = 1e-3) => Math.abs(a - b) <= eps;
   }
 }
 
+// Imagens nas bordas: 1 px, uma linha, uma coluna e toda branca não quebram a pintura nem dão NaN.
+{
+  for (const [w, h, v] of [[1, 1, 120], [3, 2, 60], [7, 1, 200], [1, 5, 30], [12, 8, 255]] as const) {
+    const rgba = new Uint8ClampedArray(w * h * 4).fill(v);
+    for (const id of ['oriental', 'chamonix']) {
+      const out = paintQuadro(rgba, w, h, quadroForTheme(themeById(id))!);
+      ok(out.length === w * h * 4 && out.every((c, i) => Number.isFinite(c) && (i % 4 !== 3 || c === 255)), `bordas: ${id} em ${w}×${h} (valor ${v}) sai inteiro e opaco`);
+    }
+  }
+}
+
 // Milhar e medidas da folha.
 {
   ok(thousands(0) === '0' && thousands(999) === '999' && thousands(1886) === '1.886' && thousands(1234567) === '1.234.567' && thousands(1885.6) === '1.886', 'milhar: ponto a cada três casas, arredondado');
