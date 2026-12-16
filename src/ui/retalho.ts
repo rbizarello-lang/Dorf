@@ -119,7 +119,9 @@ export function setRetalho(on: boolean, ui?: Theme['ui']) {
       delete b.dataset.rtTitle;
     }
     saved.clear();
+    // O cartaz aberto perde o feitio (a legenda sai); o cartão de sempre só volta ao reabrir (`__over()`).
     document.getElementById('modal')?.classList.remove('rt-poster');
+    document.querySelector('#modal > .rt-caption')?.remove();
   }
   retalhoTheme(ui ?? lastUi);
 }
@@ -134,7 +136,7 @@ export function retalhoTheme(ui?: Theme['ui']) {
   const s = root.style;
   if (!retalhoOn()) {
     // Desligada ao vivo (`__ui('')`): as cores voltam a ser as do tema e do material, como o `applyTheme` as deixa.
-    s.removeProperty('--thread');
+    for (const k of ['--thread', '--good', '--bad']) s.removeProperty(k);
     s.setProperty('--accent', ui.accent);
     applyFrame(ui);
     return;

@@ -13,7 +13,8 @@ interface FramePalette {
   soft: string;
   /** Acento claro: o do tema some na madeira. */
   accent?: string;
-  /** Verde e vermelho dos avisos e das missões no painel escuro (os padrões ficavam em 2,0 e 1,5:1). */
+  /** Verde e vermelho dos avisos e das missões no painel escuro (os padrões ficam em 2,0 e 1,5:1); por ora só a interface
+   *  costurada (`?ui=retalho`, src/ui/inks.ts) os usa. */
   good?: string;
   bad?: string;
 }
@@ -94,10 +95,6 @@ export function applyFrame(ui: Theme['ui']) {
     root.style.setProperty('--ink', pal.ink);
     root.style.setProperty('--soft', pal.soft);
     if (pal.accent) root.style.setProperty('--accent', pal.accent);
-  }
-  for (const k of ['good', 'bad'] as const) {
-    if (pal?.[k]) root.style.setProperty(`--${k}`, pal[k]);
-    else root.style.removeProperty(`--${k}`);
   }
   const emblem = document.getElementById('emblem');
   if (emblem) emblem.innerHTML = EMBLEM_SVG[ui.emblem];

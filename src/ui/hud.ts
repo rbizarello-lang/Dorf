@@ -585,6 +585,8 @@ export class Hud {
   hideModal() {
     if (this.modal.hidden) return;
     this.modal.hidden = true;
+    this.modal.classList.remove('rt-poster');
+    this.modal.querySelector(':scope > .rt-caption')?.remove();
     const back = this.opener;
     this.opener = null;
     // Só se o foco ficou no diálogo (ou caiu no corpo da página): quem já mandou o foco para outro lugar ganha.

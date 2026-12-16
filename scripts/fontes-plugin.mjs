@@ -13,6 +13,8 @@
 // família ou usar o arquivo sem reduzir. O aviso (copyright + texto da OFL) vai no fim do dist/index.html pelo
 // scripts/licencas-plugin.mjs, porque os dois pacotes estão em `dependencies`.
 // Funciona no `vite build` e no `vite serve` (o `transformIndexHtml` vale nos dois).
+// Os dois pacotes estão em `ignoreDependencies` do knip.json: são lidos daqui por caminho, não por import, e o knip os
+// daria como sem uso.
 import fs from 'node:fs';
 import path from 'node:path';
 import subsetFont from 'subset-font';

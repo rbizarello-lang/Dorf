@@ -6,9 +6,8 @@
   --ink: #3b2a24;
   --soft: #8a6e62;
   --accent: #c8553a;
-  /* Verde e vermelho que passam 4,5:1 nos painéis claros (antes 3,1 a 3,8:1 e 4,0 a 5,0:1); a madeira e o metal têm os seus. */
-  --good: #31703a;
-  --bad: #b73428;
+  --good: #3f8f4a;
+  --bad: #c7382b;
   --shadow: 0 6px 22px rgb(60 30 20 / 0.14), 0 1px 3px rgb(60 30 20 / 0.12);
   --font-display: 'Caprasimo', 'Georgia', 'Times New Roman', serif;
   --font-body: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -692,20 +691,11 @@ kbd {
 
 .next {
   position: absolute;
-  /* Fora da prévia 3D: a pilha desenhada cobria metade do rótulo. */
-  left: -58px;
-  top: 30px;
+  left: -6px;
+  top: 8px;
   display: grid;
   justify-items: center;
   gap: 2px;
-}
-
-/* Em pé, à esquerda da prévia a etiqueta encostava nas missões: fica acima da prévia. */
-@media (max-width: 520px) {
-  .next {
-    left: -4px;
-    top: -52px;
-  }
 }
 
 .next small {
@@ -714,10 +704,6 @@ kbd {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--soft);
-  /* Sobre o mundo o rótulo media 2,1:1; no papel do painel passa de 4,5:1 nos 9 temas. */
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: var(--panel);
 }
 
 .next svg {

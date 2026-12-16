@@ -29,8 +29,9 @@ export function inkSafe(color: string, panel: string, min = 4.5) {
   return toHex(to);
 }
 
-/** Os mesmos do style.css (`--good`, `--bad`): o ponto de partida quando o material não traz os seus. */
-export const GOOD = '#31703a', BAD = '#b73428';
+/** O ponto de partida do verde e do vermelho quando o material não traz os seus: já passam 4,5:1 nos painéis claros (os do
+ *  style.css, `#3f8f4a` e `#c7382b`, ficam em 3,1 a 3,8:1 e 4,0 a 5,0:1; trocá-los na interface de sempre é decisão à parte). */
+const GOOD = '#31703a', BAD = '#b73428';
 
 /**
  * As cores que a interface costurada pinta por cima das do tema: a linha do pesponto (por ora o acento; uma cor de linha

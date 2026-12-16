@@ -1,10 +1,10 @@
 // Interface costurada (`?ui=retalho`, src/ui/retalho.ts e src/ui/inks.ts): nos 9 temas, o acento, o verde e o vermelho
-// passam 4,5:1 no painel do material, e a etiqueta "próxima" (`--soft` sobre `--panel`) também, nas duas interfaces. E o
+// passam 4,5:1 no painel do material, e a etiqueta "próxima" (`--soft` sobre `--panel`, o retalho dela) também. E o
 // retalho.css só vale com a chave: toda regra dele é escopada por `html.ui-retalho` (ou só esconde o selo e a legenda sem ela).
 import { readFileSync } from 'node:fs';
 import { THEMES } from '../src/themes/themes';
 import { FRAME_PALETTE, frameColors } from '../src/ui/frames';
-import { BAD, GOOD, contrast, inkSafe, retalhoInks } from '../src/ui/inks';
+import { contrast, inkSafe, retalhoInks } from '../src/ui/inks';
 
 let fails = 0;
 const ok = (c: boolean, msg: string) => {
@@ -27,11 +27,9 @@ for (const t of THEMES) {
   const pal = FRAME_PALETTE[t.ui.frame];
   const inks = retalhoInks(t.ui);
   for (const k of ['accent', 'good', 'bad'] as const) ok(contrast(inks[k], panel) >= AA, `${t.id}: ${k} ${inks[k]} no painel ${panel} (${contrast(inks[k], panel).toFixed(2)}:1)`);
-  // A etiqueta "próxima" ganhou o fundo do painel (correção da rodada 2): o texto dela é o `--soft`.
+  // Na interface costurada a etiqueta "próxima" fica no retalho dela, sobre o `--panel`: o texto é o `--soft`.
   const soft = pal?.soft ?? t.ui.soft;
   ok(contrast(soft, panel) >= AA, `${t.id}: etiqueta "próxima" ${soft} no painel ${panel} (${contrast(soft, panel).toFixed(2)}:1)`);
-  // Na interface de sempre, o verde e o vermelho do style.css (ou os do material escuro) também passam.
-  for (const [k, c] of [['good', pal?.good ?? GOOD], ['bad', pal?.bad ?? BAD]] as const) ok(contrast(c, panel) >= AA, `${t.id}: --${k} ${c} no painel ${panel} (${contrast(c, panel).toFixed(2)}:1)`);
 }
 
 // O retalho.css: cada seletor de regra fica atrás da chave (`html.ui-retalho`), ou é a exceção que esconde o selo e a
