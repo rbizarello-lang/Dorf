@@ -490,7 +490,7 @@ Um segundo agente (Sonnet) revisou o código sem editá-lo, escreveu testes pró
 | Média | O link `?seed=` era ignorado quando havia partida salva | O link de desafio tem prioridade |
 | Média | A mesma semente só dava as mesmas peças enquanto as jogadas fossem idênticas | Cada peça tem gerador próprio (semente + índice): **a mesma semente dá a mesma sequência de peças para qualquer jogador** |
 | Média | No celular, pinça sobre o placar dava zoom na página | `touch-action` ajustado na página e nos botões |
-| Média | O jogo não iniciava enquanto a folha de fontes do Google estivesse pendurada | Fontes carregadas por script (início em ~0,6 s com a rede presa) |
+| Média | O jogo não iniciava enquanto a folha de fontes do Google estivesse pendurada | Fontes carregadas por script (início em ~0,6 s com a rede presa); em 16/12/2026 passaram a vir embutidas no HTML (`scripts/fontes-plugin.mjs`), sem rede |
 | Média | Em celular na horizontal, os cartões de missão cobriam o mapa | Largura limitada e no máximo 3 cartões em telas baixas |
 | Baixa | Limite de missões simultâneas excedido em 1 | As missões ainda na mão contam no limite |
 | Baixa | Árvores e pedras dentro do lago em peças com uma borda de água; retalhos de plantação invadindo rios | Áreas reservadas no gerador (0 ocorrências em 30.000 peças) |

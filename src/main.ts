@@ -78,15 +78,6 @@ interface Hot {
   data?: unknown;
 }
 
-// Fontes entram por JS: uma folha de estilo inserida depois não bloqueia o início do
-// jogo se a rede estiver lenta ou presa (o CSS já tem fontes de reserva).
-{
-  const fonts = document.createElement('link');
-  fonts.rel = 'stylesheet';
-  fonts.href = 'https://fonts.googleapis.com/css2?family=Caprasimo&family=Nunito:wght@500;700;800&display=swap';
-  document.head.appendChild(fonts);
-}
-
 const params = new URLSearchParams(location.search);
 const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
 const bloomTour = !coarsePointer && params.get('floracao') === '1' && !['stress', 'auto', 'bench', 'demo'].some((k) => params.has(k));
