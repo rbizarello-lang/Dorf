@@ -38,6 +38,7 @@ export const UNLOCKS: Record<SpecialKind, { what: Counted; need: number; label: 
   lighthouse: { what: 'sites', need: 6, label: 'sítios descobertos' },
 };
 
+const MAX_SESSIONS = 50;
 const SITE_KINDS: readonly SiteKind[] = ['ruin', 'treasure', 'relic', 'lookout'];
 
 interface Totals {
@@ -71,7 +72,7 @@ interface ProgressData extends Counts {
   themes: Record<string, ThemeRecord>;
   unlocked: SpecialKind[];
   monuments: MonumentKind[];
-  /** Última contribuição de cada sessão, para trocar pelos números de um novo encerramento. */
+  /** Última contribuição de cada uma das sessões recentes, para substituir os números ao encerrar de novo. */
   sessions: Record<string, Contribution>;
 }
 
@@ -124,7 +125,9 @@ function sanitize(raw: unknown, themeIds: readonly string[]): ProgressData {
   if (r.sessions && typeof r.sessions === 'object' && !Array.isArray(r.sessions)) {
     const remaining = readCounts(d);
     const themeGames = Object.fromEntries(Object.entries(d.themes).map(([id, t]) => [id, t.games]));
-    for (const [id, s] of Object.entries(r.sessions)) {
+    const recent: [string, Contribution][] = [];
+    for (const [id, s] of Object.entries(r.sessions).reverse()) {
+      if (recent.length >= MAX_SESSIONS) break;
       if (!isSessionId(id) || !s || typeof s !== 'object' || typeof s.themeId !== 'string'
         || !Object.hasOwn(themeGames, s.themeId) || themeGames[s.themeId] < 1) continue;
       const c = readCounts(s);
@@ -135,8 +138,9 @@ function sanitize(raw: unknown, themeIds: readonly string[]): ProgressData {
       for (const k of TOTAL_KEYS) remaining.totals[k] -= c.totals[k];
       for (const k of SITE_KINDS) remaining.siteKinds[k] -= c.siteKinds[k];
       for (const k of SPECIAL_KINDS) remaining.specialsPlaced[k] -= c.specialsPlaced[k];
-      d.sessions[id] = { ...c, themeId: s.themeId };
+      recent.push([id, { ...c, themeId: s.themeId }]);
     }
+    d.sessions = Object.fromEntries(recent.reverse());
   }
   return d;
 }
@@ -285,7 +289,12 @@ export class Progress {
     }
     t.era = Math.max(t.era, b.era);
     t.wonder ||= wonderDone;
-    if (sessionId) this.data.sessions[sessionId] = { ...c, themeId };
+    if (sessionId) {
+      // Reencerrar substitui a contribuição, preservando a ordem de entrada da sessão.
+      this.data.sessions[sessionId] = { ...c, themeId };
+      const ids = Object.keys(this.data.sessions);
+      if (ids.length > MAX_SESSIONS) delete this.data.sessions[ids[0]];
+    }
     this.save();
     return fresh;
   }
