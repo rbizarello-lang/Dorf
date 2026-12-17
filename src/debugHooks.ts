@@ -8,6 +8,7 @@ import type { SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
 import { DIRS, edgeMid, hexToWorld, hkey, unkey } from './core/hex';
 import { groundMap } from './render/groundMap';
+import { U } from './render/materials';
 import { P } from './render/post';
 import { LUZ, type Luz, type LuzSpec, type PassingWeather, type Quality, type World } from './render/world';
 import type { Theme } from './themes/themes';
@@ -49,6 +50,36 @@ export function installDebugHooks(ctx: DebugCtx) {
   const { world, hud, capture, weatherOrder, autoPlace, chooseBlessing, newGame, place, rotate, screenOf, setWeather, showGameOver, shownTheme, undo, updateGhost } = ctx;
   // Ajuda para capturas de tela automatizadas: mostra a peça atual na melhor posição.
   (window as unknown as { __over: () => void }).__over = () => showGameOver();
+
+  // A captura lê este retrato entre quadros. O contador do renderizador do mapa avança com o desenho,
+  // mesmo entre as publicações de __stats, e não inclui o canvas da pilha.
+  (window as unknown as Record<string, unknown>).__visualState = () => {
+    const { camera, rig, renderer } = world;
+    const { calls, drawCalls } = renderer.info.render;
+    return {
+      render: calls,
+      draws: drawCalls,
+      backend: world.backend,
+      quality: world.quality,
+      tiles: ctx.game.board.list.length,
+      buffer: world.drawInfo(),
+      pose: {
+        // A altura no relevo entra na pose efetiva da câmera, separada do destino horizontal do rig.
+        at: [rig.target.x, rig.target.z, rig.dist, rig.yaw, rig.tilt],
+        goal: [rig.goal.x, rig.goal.z, rig.goalDist, rig.goalYaw, rig.goalTilt],
+        camera: [...camera.position.toArray(), ...camera.quaternion.toArray(), camera.fov, camera.aspect],
+      },
+      pending: world.pending(),
+      trees: world.closeStats(),
+      settling: world.settlingWhy(),
+      light: {
+        hour: world.timeOfDay,
+        preset: world.luzPreset,
+        weather: world.passingWeather,
+        values: [...U.sunDir.value.toArray(), ...U.sun.value.toArray(), U.night.value, U.lamps.value],
+      },
+    };
+  };
 
   (window as unknown as { __ghostBest: (zoom?: number) => void }).__ghostBest = (zoom) => {
     // Com `zoom` (capturas do estudo R7a) a jogada é a 1ª do ranking, que é determinística; sem ele, a da IA gulosa (desempate sorteado).

@@ -66,7 +66,7 @@ node scripts/shot.mjs <pasta> "rio=webgl&theme=egito&seed=4&auto=32&zoom=4&focus
 npm run compare -- grava .cache/compare/ref   # na main; depois `confere` com a mudança buildada
 ```
 
-Sem GPU (SwiftShader) o FPS não vale nada: compare triângulos, draw calls e memória. Use `webgl` na URL (o WebGPU por software perde o dispositivo no contêiner), semente fixa e `quality=high` para julgar o visual de quem joga. Commit de `docs/screens/*.png` só com mudança visual intencional (senão `git checkout docs/screens/`). Detalhes em `docs/TESTES.md`; ganchos de câmera e de captura em `docs/GANCHOS.md`.
+Sem GPU (SwiftShader) o FPS não vale nada: compare triângulos, draw calls e memória. Use `webgl` na URL (o WebGPU por software perde o dispositivo no contêiner), semente fixa e `quality=high` para julgar o visual de quem joga. Confira o JSON de diagnóstico de `shot.mjs` ou de `screenshots.mjs` antes de usar a imagem como referência. Commit de `docs/screens/*.png` só com mudança visual intencional (senão `git checkout docs/screens/`). Detalhes em `docs/TESTES.md`; ganchos de câmera e de captura em `docs/GANCHOS.md`.
 
 ## Mapa curto
 
