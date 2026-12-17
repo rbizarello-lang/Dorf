@@ -3405,9 +3405,7 @@ export class World {
   private prepareZoom(shadows: boolean) {
     if (this.zoomQueue?.length === 0 && !this.zoomShadows.length) return;
     // Não disputar o quadro com a queda de uma peça ou com a câmera em movimento.
-    const r = this.rig;
-    if (this.drops.length || Math.abs(r.goalDist - r.dist) > 0.01 || Math.abs(r.goalYaw - r.yaw) > 0.01
-      || Math.abs(r.goalTilt - r.tilt) > 0.01 || r.target.distanceToSquared(r.goal) > 1e-4) return;
+    if (this.drops.length || this.rig.moving(this.focusGoalY)) return;
     if (!this.zoomQueue) {
       const list: THREE.InstancedMesh[] = [];
       for (const [id, p] of this.pools) {
