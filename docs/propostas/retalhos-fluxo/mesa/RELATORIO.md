@@ -1,5 +1,7 @@
 # Retalhos · A mesa de jogo
 
+> Registro histórico. Comandos de ateliê, capturas avulsas e builds locais ficaram arquivados fora do Git. Veja [como testar no jogo](../RELATORIO.md#como-experimentar).
+
 13 de dezembro de 2026 · Ensaio local para computador sobre a edição Copas, commit 22592e8.
 
 Abra **Comparar.html** para escolher uma das 17 vistas dos nove temas e arrastar a divisória. **Jogar.html** abre a Holanda em Maquete. A roda do mouse continua livre. As partidas de exemplo usam uma semente fixa. Para iniciar uma partida comum, use **Nova partida** no comparador.
@@ -46,7 +48,7 @@ A contagem diminui principalmente de perto. Não há ganho demonstrado de FPS, t
 - 43 testes em `npm run check` e 31 verificações de `npm run smoke` passaram. O smoke usa os padrões do projeto. Os scripts desta pasta exercitam as opções da edição separada.
 - Chrome isolado. Jogo aberto a partir do arquivo local, troca de zoom, colocação, desfazer, reconstrução e imagens do comparador. O celular continua em pausa.
 - Skills usadas nesta rodada de análise e medição incluem conferir-visual, medir-desempenho e threejs-performance. O Playwright e o comparador por pixel em canvas bastaram. Sem dependências novas nem geradores de arte.
-- Os parâmetros de ensaio são `mesa=clara` e `blocos=justos`. O comparador acrescenta `leitura=claro` à edição de Luz. A chave separada de armazenamento é `mesavale.`.
+- Os parâmetros de ensaio são `mesa=clara` e `blocos=justos`. O comparador acrescenta `` à edição de Luz. A chave separada de armazenamento é `mesavale.`.
 
 Na raiz do clone, em PowerShell com o navegador de teste configurado, execute:
 

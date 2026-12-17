@@ -1,3 +1,4 @@
+import { baseCrowns, setCrowns } from '../src/render/crowns';
 // Vegetação dos temas (estudo em docs/propostas/vegetacao/): a mata de cada tema precisa ser reconhecível pela SILHUETA, não só
 // pela cor. Confere, sem GPU: (1) cada árvore de cada tema monta, tem folhagem que a cor da instância tinge, fica de pé na origem e
 // cabe no orçamento de triângulos, de perto e na versão leve de longe; (2) nenhum par de temas tem a maior parte da mata feita das
@@ -247,3 +248,9 @@ if (fails) {
   console.error(`${fails} falha(s)`);
   process.exit(1);
 }
+
+// A volta ao desenho anterior só aceita a chave explícita.
+setCrowns('base');
+if (!baseCrowns) throw Error('Perfil anterior de copas indisponível');
+setCrowns('desconhecido');
+if (baseCrowns) throw Error('Perfil inválido trocou as copas');

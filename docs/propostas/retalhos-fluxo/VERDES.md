@@ -1,5 +1,7 @@
 # Retalhos Verdes · 15 de dezembro de 2026
 
+> Registro histórico. Comandos de ateliê, capturas avulsas e builds locais ficaram arquivados fora do Git. Veja [como testar no jogo](RELATORIO.md#como-experimentar).
+
 A edição opcional de computador `lotes=verdes` estende o recorte de [Campos](CAMPOS.md). O plantio continua no gerador original. As divisões só determinam quais grupos a câmera precisa desenhar.
 
 - Tulipas adultas e monoculturas usam os talhões de Campos, com faixa central de 14 casas e faixas externas de dez nos dois eixos.

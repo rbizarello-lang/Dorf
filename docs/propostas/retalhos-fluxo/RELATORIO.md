@@ -14,22 +14,11 @@ A frente continua a partir do PR #237. Inclui o ateliê de terraços, o feno de 
 
 ## Como experimentar
 
-Com as dependências instaladas, na raiz do projeto, use PowerShell.
+Execute `npm run dev` e abra a URL local com `?theme=holanda&seed=11&auto=45&jardins=vivos&mesa=clara&agua=indexada`.
 
-```powershell
-$env:DORF_FUNDO='1'
-$env:DORF_INICIO='1'
-$env:DORF_FLUXO='1'
-node scripts/terracos/feno/luz.mjs
-node scripts/terracos/jardins/fluxo-build.mjs
-node scripts/terracos/jardins/validar-fps.mjs --fluxo
-$env:DORF_SMOKE_FLUXO='1'
-npm.cmd run smoke
-```
+Experimentos de computador. Use `?mesa=clara` para ajustar a leitura e o enquadramento inicial da Maquete (`&enquadra=0` mantém a câmera). `?jardins=vivos` ativa as variantes de vilas, plantas e tulipas. `?blocos=justos` ajusta o volume de cada bloco e `?blocos=faixas` também recorta por faixa. `?agua=indexada` compartilha vértices da água. `?preparo=zoom` reserva o outro nível de detalhe. `?lotes=talhoes` regionaliza tulipas permanentes e `?lotes=verdes` estende a divisão aos cultivos e à vegetação baixa. Combine as opções com `&`. No toque e sem chaves os ensaios ficam desligados.
 
-Abra `.cache/fluxo/Retalhos-Fluxo/Jogar.html` ou um dos atalhos `Mapa-300.html`, `Mapa-600.html` e `Mapa-1000.html`. O build comum conserva os padrões do projeto. A página de estudo usa preferências próprias. Os comandos de comparação com edições históricas leem a página de referência fora do checkout, por exemplo `../../Retalhos-Inicio/jogo.html`. Essa página é dispensável para gerar e jogar Fluxo.
-
-Os detalhes estão nos documentos do [ateliê](../../../scripts/terracos/README.md), do [feno](../../../scripts/terracos/feno/PARECER.md) e de [Jardins e vilas](../../../scripts/terracos/jardins/RELATORIO.md).
+Consulte os estudos de [feno](feno/PARECER.md), [jardins e vilas](jardins/RELATORIO.md) e [mesa](mesa/RELATORIO.md). Os scripts exploratórios e as edições locais ficaram arquivados fora do repositório.
 
 ## Medições de 14 de dezembro de 2026
 

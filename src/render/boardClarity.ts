@@ -1,11 +1,23 @@
-// Ensaio de mesa. A edição publicada, o toque e os testes em Node mantêm os padrões.
+// O perfil é comum à cena, à pilha e às geometrias em cache. Só é escolhido na abertura.
+export function readBoardClarity(params: URLSearchParams | null) {
+  function pickQ<T extends string>(key: string, allowed: readonly T[]): T | undefined {
+    const value = params?.get(key);
+    return allowed.find(item => item === value);
+  }
+  const blocks = pickQ('blocos', ['faixas', 'justos']);
+  const lots = pickQ('lotes', ['verdes', 'talhoes']);
+  return {
+    boardClarity: !!pickQ('mesa', ['clara']),
+    tileBounds: blocks === 'faixas',
+    tightBounds: !!blocks,
+    gardenStudy: !!pickQ('jardins', ['vivos']),
+    efficientWater: !!pickQ('agua', ['indexada']),
+    warmZoom: !!pickQ('preparo', ['zoom']),
+    greenLots: lots === 'verdes',
+    fieldLots: !!lots,
+  };
+}
+
 const desktop = typeof window !== 'undefined' && typeof matchMedia === 'function' && !matchMedia('(pointer:coarse)').matches;
-const params = desktop ? new URLSearchParams(window.location.search) : null;
-export const boardClarity = params?.get('mesa') === 'clara';
-export const tileBounds = params?.get('blocos') === 'faixas';
-export const tightBounds = tileBounds || params?.get('blocos') === 'justos';
-export const gardenStudy = params?.get('jardins') === 'vivos';
-export const efficientWater = params?.get('agua') === 'indexada';
-export const warmZoom = params?.get('preparo') === 'zoom';
-export const greenLots = params?.get('lotes') === 'verdes';
-export const fieldLots = greenLots || params?.get('lotes') === 'talhoes';
+export const { boardClarity, tileBounds, tightBounds, gardenStudy, efficientWater, warmZoom, greenLots, fieldLots } =
+  readBoardClarity(desktop ? new URLSearchParams(window.location.search) : null);

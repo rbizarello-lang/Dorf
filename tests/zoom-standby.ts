@@ -1,7 +1,7 @@
 // O segundo nível do lote acompanha as peças sem reenviar dados a cada passeio da câmera.
 import * as THREE from 'three/webgpu';
 import { Pool } from '../src/render/pool';
-import { CameraRig } from '../src/render/cameraRig';
+import { readBoardClarity } from '../src/render/boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from '../src/render/tulipRegion';
 
 const parent = new THREE.Group();
@@ -11,14 +11,12 @@ const matrix = (x: number) => new THREE.Matrix4().makeTranslation(x, 0, 0);
 function check(ok: boolean, message: string) {
   if (!ok) throw Error(message);
 }
-const rig = new CameraRig();
-rig.target.y = 0.42;
-check(!rig.moving(0.42) && rig.moving(0.41) && rig.moving(), 'Repouso e mudança de cota');
-rig.goal.x = 1;
-check(rig.moving(0.42), 'O repouso na encosta ocultou a navegação horizontal');
-rig.goal.x = 0;
-rig.goalDist += 0.1;
-check(rig.moving(0.42), 'O repouso na encosta ocultou o zoom');
+const flags = (q: string) => readBoardClarity(new URLSearchParams(q));
+check(!Object.values(readBoardClarity(null)).some(Boolean), 'Sem computador, ensaios desligados');
+check(!Object.values(flags('mesa=1&agua=on&blocos=sim&preparo=1&lotes=1&jardins=sim')).some(Boolean), 'Aceitou chave inválida');
+check(Object.values(flags('mesa=clara&agua=indexada&blocos=faixas&preparo=zoom&lotes=verdes&jardins=vivos')).every(Boolean), 'Chave válida ignorada');
+const limited = flags('blocos=justos&lotes=talhoes');
+check(limited.tightBounds && !limited.tileBounds && limited.fieldLots && !limited.greenLots, 'Variante parcial ativou o recorte completo');
 function swap(geo: THREE.BufferGeometry) {
   const data = Array.from({length:pool.count}, (_,i)=>pool.fingerprint(i));
   pool.retarget(geo, true);

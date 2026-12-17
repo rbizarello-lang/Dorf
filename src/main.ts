@@ -1,3 +1,4 @@
+import { setCrowns } from './render/crowns';
 import * as THREE from 'three/webgpu';
 import { Sfx } from './audio';
 import { SEASON_KIND, SEASON_NAME, seasonAt } from './core/seasons';
@@ -89,6 +90,7 @@ interface Hot {
 }
 
 const params = new URLSearchParams(location.search);
+setCrowns(params.get('copas'));
 const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
 const bloomTour = !coarsePointer && params.get('floracao') === '1' && !['stress', 'auto', 'bench', 'demo'].some((k) => params.has(k));
 if (bloomTour) {

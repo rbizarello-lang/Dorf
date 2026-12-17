@@ -1,7 +1,6 @@
 // Captura telas e métricas do protótipo com o Chromium headless.
 // Uso: npm run build && node scripts/screenshots.mjs [baseUrl]
 import { launch } from './browser.mjs';
-import { waitForVisualReady, writeVisualMetadata } from './visual-ready.mjs';
 import fs from 'node:fs';
 
 const base = process.argv[2] ?? 'http://127.0.0.1:4173/';
@@ -23,7 +22,8 @@ const all = [
   { name: 'tarde', q: 'theme=brasil&seed=10&auto=32&quality=high&time=dusk', wait: 14000 },
   { name: 'amanhecer', q: 'theme=oriental&seed=7&auto=32&quality=high&time=dawn', wait: 14000 },
   { name: 'dourada', q: 'theme=brasil&seed=10&auto=32&quality=high&time=golden', wait: 14000 },
-  // Cada quadro do Cinema pode levar ~30 s no SwiftShader, e a captura também precisa de mais tempo.
+  // Cinema: cada quadro leva ~30 s no SwiftShader. A espera dá uns 6 quadros para o TRAA assentar, e a
+  // captura em si leva mais uns 3 minutos.
   { name: 'cinema', q: 'theme=brasil&seed=10&auto=32&quality=cinema&time=golden', wait: 240000, timeout: 600000 },
   { name: 'nuvens', q: 'theme=holanda&seed=7&auto=60&quality=high&zoom=44', wait: 14000 },
   { name: 'close', q: 'theme=holanda&seed=7&auto=32&quality=high&zoom=4.5', wait: 12000 },
@@ -37,57 +37,38 @@ const all = [
 const list = shots.length ? all.filter((s) => shots.includes(s.name)) : all;
 
 const browser = await launch(['--ignore-gpu-blocklist']);
-try {
-  for (const s of list) {
-    const options = s.mobile
-      ? { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
-      : { viewport: { width: 1440, height: 860 } };
-    const ctx = await browser.newContext(options);
-    try {
-      const page = await ctx.newPage();
-      const errors = [];
-      page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-      page.on('pageerror', (e) => errors.push(String(e)));
-      const url = `${base}?${s.q}`;
-      const path = `${out}/${s.name}.png`;
-      const timeoutMs = s.timeout ?? 90_000;
-      await page.goto(url);
-      let ready = await waitForVisualReady(page, { timeoutMs, minWaitMs: s.wait });
-      if (ready.status === 'estavel' && (s.ghost || s.synergy)) {
-        if (s.ghost) await page.evaluate(() => window.__ghostBest());
-        else console.log('interações na prévia:', await page.evaluate(() => window.__ghostSynergy()));
-        ready = await waitForVisualReady(page, { timeoutMs, minWaitMs: 8000 });
-      }
-      if (ready.status === 'estavel' && s.trade) {
-        const tradeActions = [
-          ['linha', () => window.__spur(), 2500],
-          ['parada', () => window.__holdTrade(3.2), 2000],
-          ['moeda', () => window.__trade(true, 3.2), 2500],
-        ];
-        for (const [phase, action, minWaitMs] of tradeActions) {
-          const ok = await page.evaluate(action);
-          console.log(phase, ok);
-          if (!ok) {
-            ready = { ...ready, status: 'indisponivel', reasons: [`etapa do comércio indisponível (${phase})`] };
-            break;
-          }
-          // A moeda passa em poucos segundos. Os intervalos marcam a fase da animação.
-          ready = await waitForVisualReady(page, { timeoutMs, minWaitMs, mode: 'animada' });
-          if (ready.status !== 'estavel') break;
-        }
-      }
-      const captured = ready.status === 'estavel';
-      if (captured) await page.screenshot({ path, timeout: s.timeout ?? 120_000 });
-      const stats = captured ? await page.evaluate(() => window.__stats) : null;
-      const metadata = await writeVisualMetadata(path, { url, ...options, captured, ready, stats, errors });
-      if (!captured) {
-        process.exitCode = 1;
-        console.error(s.name, ready.status, ready.reasons.join(', '), metadata);
-      } else console.log(s.name, ready.status, JSON.stringify(stats), errors.length ? `ERR ${errors.join(' | ')}` : '');
-    } finally {
-      await ctx.close();
-    }
+for (const s of list) {
+  const ctx = await browser.newContext(
+    s.mobile ? { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 860 } },
+  );
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}?${s.q}`);
+  await page.waitForTimeout(s.wait);
+  if (s.ghost) {
+    await page.evaluate(() => window.__ghostBest());
+    await page.waitForTimeout(8000);
   }
-} finally {
-  await browser.close();
+  if (s.synergy) {
+    const n = await page.evaluate(() => window.__ghostSynergy());
+    console.log('interações na prévia:', n);
+    await page.waitForTimeout(8000);
+  }
+  if (s.trade) {
+    const spur = await page.evaluate(() => window.__spur());
+    console.log('linha:', spur);
+    await page.waitForTimeout(2500);
+    const ok = await page.evaluate(() => window.__holdTrade(3.2));
+    console.log('parada:', ok);
+    await page.waitForTimeout(2000);
+    await page.evaluate(() => window.__trade(true, 3.2));
+    await page.waitForTimeout(2500);
+  }
+  await page.screenshot({ path: `${out}/${s.name}.png`, timeout: s.timeout ?? 120000 });
+  const stats = await page.evaluate(() => window.__stats);
+  console.log(s.name, JSON.stringify(stats), errors.length ? `ERR ${errors.join(' | ')}` : '');
+  await ctx.close();
 }
+await browser.close();

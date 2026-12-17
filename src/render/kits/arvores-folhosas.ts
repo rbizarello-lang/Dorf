@@ -1,3 +1,4 @@
+import { baseCrowns } from '../crowns';
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
 import type { TreeGeo } from '../../themes/types';
@@ -12,7 +13,7 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       // Carvalho: tronco curto e grosso que abre cedo em três braços; a copa é mais larga que alta, em três massas
       // desiguais com o vão entre elas, e uma menor no alto.
       // Sem os braços no último nível, o fuste precisa entrar na massa da copa.
-      const fork: V3 = [0.004, lod === 2 ? 0.215 : 0.11, 0];
+      const fork: V3 = [0.004, !baseCrowns && lod === 2 ? 0.215 : 0.11, 0];
       const arms: [V3, number, number][] = [[[-0.095, 0.2, 0.03], 0.082, 1], [[0.09, 0.215, -0.035], 0.088, 2], [[0.005, 0.2, 0.1], 0.07, 3]];
       return parts(
         bole([[0, 0, 0], [0.008, 0.05, 0.002], fork], 0.03, 0.023, trunk, lod),
@@ -24,7 +25,7 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
     case 'round': {
       // Copa redonda genérica: tronco que abre cedo em três braços e cinco tufos (um maior no meio, quatro em volta, um
       // no alto), com vãos entre eles. Cabe na mesma caixa da bola de antes (raio 0,1 em y 0,21).
-      const fork: V3 = [0.004, lod === 2 ? 0.205 : 0.105, 0];
+      const fork: V3 = [0.004, !baseCrowns && lod === 2 ? 0.205 : 0.105, 0];
       const tufts: [V3, number, V3][] = [[[-0.058, 0.185, 0.03], 0.056, [1.1, 0.85, 1.05]], [[0.062, 0.2, -0.032], 0.058, [1.05, 0.88, 1.1]], [[0.01, 0.175, 0.07], 0.046, [1.1, 0.8, 1]], [[-0.012, 0.28, -0.008], 0.05, [1.1, 0.85, 1.1]]];
       return parts(
         bole([[0, 0, 0], [0.006, 0.05, 0.002], fork], 0.026, 0.02, trunk, lod, { flare: 0.5 }),
@@ -54,7 +55,7 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
     case 'puff': {
       // Moita-árvore gorda e baixa: tronco curto que se abre logo, e uma copa mais larga que alta feita de sete tufos
       // achatados, os de baixo quase pousados no chão, com fendas escuras entre eles.
-      const fork: V3 = [0.003, lod === 2 ? 0.16 : 0.072, 0];
+      const fork: V3 = [0.003, !baseCrowns && lod === 2 ? 0.16 : 0.072, 0];
       const lobes: [V3, number, V3][] = [[[-0.085, 0.15, 0.04], 0.062, [1.2, 0.85, 1.1]], [[0.088, 0.155, -0.03], 0.064, [1.2, 0.85, 1.1]], [[0.02, 0.14, 0.092], 0.052, [1.15, 0.8, 1.1]], [[-0.025, 0.145, -0.088], 0.054, [1.15, 0.8, 1.1]]];
       return parts(
         bole([[0, 0, 0], [0.004, 0.04, 0.002], fork], 0.026, 0.022, trunk, lod, { flare: 0.5 }),
@@ -165,6 +166,23 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       );
     }
     case 'elm': {
+      if (baseCrowns) {
+        // Olmo em vaso: fuste limpo até um terço, cinco galhos que sobem abrindo em taça, copa larga e chata no alto e,
+        // na beira dela, tufos mais baixos com as pontas pendendo.
+        const fork: V3 = [0.003, 0.19, 0];
+        const n = 4;
+        const tips = Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2 + 0.3; return [Math.cos(a) * 0.12, 0.4, Math.sin(a) * 0.12]; });
+        return parts(
+          bole([[0, 0, 0], [-0.004, 0.09, 0.002], fork], 0.024, 0.019, trunk, lod, { flare: 0.6 }),
+          roots(3, 0.022, 0.05, trunk, lod, 16),
+          tips.map((tp) => bough([fork[0], fork[1] - 0.005, fork[2]], [tp[0] * 0.95, tp[1] - 0.01, tp[2] * 0.95], 0.012, 0.006, trunk, lod, 0.012)),
+          crown(0.11, [0, 0.455, 0], 500, lod, { s: [1.3, 0.5, 1.3], light: [0.82, 1.14], sprigs: 2, sprig: 0.45, up: 0.6 }),
+          tips.map((_, i) => {
+            const a = (i / n) * Math.PI * 2 + 0.3;
+            return crown(0.058, [Math.cos(a) * 0.15, 0.385, Math.sin(a) * 0.15], 501 + i, lod, { s: [1.1, 0.78, 1.1], light: [0.7, 1.04], sprigs: 0 });
+          }),
+        );
+      }
       // A forquilha é parte da silhueta, em especial no olmo grande da praça.
       // De longe os braços viram três hastes e dois volumes substituem os tufos.
       const fork: V3 = [0.003, 0.19, 0];
@@ -200,8 +218,8 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
         tuft(0.036, [0, 0.155, 0], 510, lod, { color: bark, s: [1.2, 0.7, 1.2], lobes: 0.25, small: true }),
         Array.from({ length: n }, (_, i) => {
           const { el, tip } = arm(i);
-          const end: V3 = [tip[0], 0.3, tip[2]];
-          if (lod === 2) return bough(head, end, 0.018, 0.011, bark, 1);
+          const end: V3 = baseCrowns ? tip : [tip[0], 0.3, tip[2]];
+          if (!baseCrowns && lod === 2) return bough(head, end, 0.018, 0.011, bark, 1);
           return [bough(head, el, 0.018, 0.014, bark, lod, 0.004), bough(el, end, 0.014, 0.01, bark, lod, 0.004)];
         }),
         Array.from({ length: n }, (_, i) => { const { tip } = arm(i); return crown(0.08, [tip[0], 0.3, tip[2]], 511 + i, lod, { s: [1.2, 0.52, 1.2], flat: 0.5, light: [0.74, 1.1], sprigs: 0 }); }),

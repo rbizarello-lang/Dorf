@@ -32,3 +32,7 @@ Manter a fila de encostas testável e separar o restante do fluxo da partida em 
 ## Já tratados
 
 O1 compactou a malha, O3 compartilhou programas, O4 introduziu tetos, O5 paralelizou os testes, O6 simplificou o cultivo distante e O11 dividiu o smoke. A parte de sugestões de O9 já roda em fatias. A fila de zoom, o recorte de chão e água e os talhões permanecem experimentais. A versão para celular continua em pausa.
+
+## Cobertura antes de alterar padrões
+
+A CI executa os testes unitários dos ensaios. Ainda falta executar Cena com `JARDINS=1`, o teste de rios com `--jardins --agua-indexada` e cenas de recorte por faixas, preparo do zoom e ambos os lotes no fluxo automático. Incluir aproximação, reconstrução e desfazer em cada configuração antes de promovê-la. Com `preparo=zoom`, a malha alternativa do Pool pode duplicar a memória dos atributos de instância. O cenário REBUILD do smoke comum não mede essa reserva. Medir também a vista ampla e o pico na troca de detalhe na RTX 3060.

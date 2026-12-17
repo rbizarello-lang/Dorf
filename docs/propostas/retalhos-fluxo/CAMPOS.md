@@ -1,5 +1,7 @@
 # Retalhos Campos · 15 de dezembro de 2026
 
+> Registro histórico. Comandos de ateliê, capturas avulsas e builds locais ficaram arquivados fora do Git. Veja [como testar no jogo](RELATORIO.md#como-experimentar).
+
 O estudo parte de [Extenso](EXTENSO.md). A opção de computador `lotes=talhoes` agrupa as tulipas permanentes em lotes de 10 × 10 coordenadas axiais, com faixa central de 14 para limitar o custo inicial. As plantas continuam nas mesmas fileiras. Os limites dos lotes só servem para decidir o que desenhar. Cada câmera, inclusive a de sombra, faz seu próprio recorte com uma caixa que inclui o balanço das plantas. O build comum continua com a configuração anterior.
 
 ## Por que só uma parte das flores

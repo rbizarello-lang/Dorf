@@ -1,5 +1,7 @@
 # Retalhos Extenso · 15 de dezembro de 2026
 
+> Registro histórico. Comandos de ateliê, capturas avulsas e builds locais ficaram arquivados fora do Git. Veja [como testar no jogo](RELATORIO.md#como-experimentar).
+
 O ensaio para computador compara a edição [Fluxo](RELATORIO.md) com um segundo teste de visibilidade para chão e água. O build comum mantém os padrões. Os atalhos de Extenso usam armazenamento separado.
 
 ## O que muda

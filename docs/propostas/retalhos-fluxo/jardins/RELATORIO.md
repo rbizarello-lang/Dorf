@@ -1,5 +1,7 @@
 # Retalhos · Jardins e vilas
 
+> Registro histórico. Comandos de ateliê, capturas avulsas e builds locais ficaram arquivados fora do Git. Veja [como testar no jogo](../RELATORIO.md#como-experimentar).
+
 Edição de avaliação para computador de 14 de dezembro de 2026. Parte da Mesa, revisão `d523550`. A versão principal e os dados das partidas anteriores ficam separados.
 
 Abra **Jogar.html** para entrar no campo da captura, em Zen, Holanda Dourada, semente 7, depois de 12 jogadas. Afaste a câmera com a roda do mouse para ver os encaixes. **Comparar.html** reúne nove vistas. Arraste a divisória ou use os botões para comparar a cena inteira. O botão de jogar abre a vista correspondente. Abrir diretamente o arquivo interno `jogo.html` sem os parâmetros do lançador usa os padrões da base.

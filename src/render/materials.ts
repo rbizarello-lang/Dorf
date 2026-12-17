@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { boardClarity } from './boardClarity';
-import { gardenStudy } from './boardClarity';
+import { boardClarity, gardenStudy } from './boardClarity';
 import {
   BRDF_GGX,
   BRDF_Lambert,

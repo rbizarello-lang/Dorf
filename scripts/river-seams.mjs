@@ -1,5 +1,5 @@
 // Caso dirigido de emendas da Paisagem viva. Usa o navegador para criar o World e medir a malha já assentada.
-// Uso: node scripts/river-seams.mjs [--controle | --tulipas] [--agua-indexada]
+// Uso: node scripts/river-seams.mjs [--controle | --tulipas] [--agua-indexada] [--jardins]
 // --controle mantém as verificações de geometria e reconstrução, sem exigir o novo alargamento.
 // --tulipas mede a continuidade das fileiras de tulipas e confere o replay.
 import { createServer } from 'vite';

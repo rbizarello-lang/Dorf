@@ -1,3 +1,4 @@
+import { baseCrowns } from '../crowns';
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
 import { tuft } from './arvore';
@@ -293,8 +294,10 @@ export function floraParts(geo: FloraGeo, trunk: Col, far: boolean): Part[] {
       const n = far ? 3 : 4;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + 0.6, elbow: V3 = [Math.cos(a) * 0.075, 0.19, Math.sin(a) * 0.075], tip: V3 = [Math.cos(a) * 0.1, 0.27, Math.sin(a) * 0.1];
-        const end: V3 = [tip[0], 0.3, tip[2]];
-        if (far) parts.push(wood(head, end, 0.018, 0.01, bark));
+        const end: V3 = baseCrowns ? tip : [tip[0], 0.3, tip[2]];
+        if (far) {
+          if (!baseCrowns) parts.push(wood(head, end, 0.018, 0.01, bark));
+        }
         else parts.push(wood(head, elbow, 0.018, 0.014, bark), wood(elbow, end, 0.014, 0.01, bark));
         parts.push(blob(0.082, [1.15, 0.52, 1.15], [tip[0], 0.3, tip[2]], 110 + i, [0.74, 1.08, 0.26, 0.34]));
       }
@@ -329,15 +332,16 @@ export function floraParts(geo: FloraGeo, trunk: Col, far: boolean): Part[] {
       // O vaso: fuste limpo até um terço, galhos que sobem abrindo, e a copa larga lá em cima, com as pontas pendendo.
       const fork: V3 = [0, 0.19, 0];
       const parts: Part[] = [wood([0, 0, 0], fork, 0.024, 0.02, trunk, [0.8, 1.05, 0, 0.19])];
-      if (far) parts.push(wood(fork, [0, 0.435, 0], 0.013, 0.008));
+      if (far && !baseCrowns) parts.push(wood(fork, [0, 0.435, 0], 0.013, 0.008));
       const n = far ? 3 : 5;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + 0.3, tip: V3 = [Math.cos(a) * 0.12, 0.4, Math.sin(a) * 0.12];
-        parts.push(wood(fork, tip, 0.012, 0.006));
+        if (!far || !baseCrowns) parts.push(wood(fork, tip, 0.012, 0.006));
         // As pontas caídas: um lóbulo mais baixo na beira do guarda-chuva.
         parts.push(blob(far ? 0.075 : 0.062, [1.1, 0.8, 1.1], [Math.cos(a) * 0.15, 0.385, Math.sin(a) * 0.15], 140 + i, [0.7, 1.02, 0.33, 0.43]));
       }
-      parts.push(blob(0.125, [1.3, 0.62, 1.3], [0, 0.435, 0], 146, [0.82, 1.12, 0.4, 0.5]));
+      if (baseCrowns) parts.push(blob(0.125, [1.3, 0.46, 1.3], [0, 0.45, 0], 146, [0.82, 1.12, 0.4, 0.5]));
+      else parts.push(blob(0.125, [1.3, 0.62, 1.3], [0, 0.435, 0], 146, [0.82, 1.12, 0.4, 0.5]));
       return parts;
     }
     case 'whitepine': {

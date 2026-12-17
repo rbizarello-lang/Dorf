@@ -14,14 +14,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { launch } from './browser.mjs';
 
-// Testa a edição local de abertura com os mesmos limites e as mesmas cenas da CI.
-const green = process.env.DORF_SMOKE_VERDES === '1';
-const fields = green || process.env.DORF_SMOKE_CAMPOS === '1';
-const large = fields || process.env.DORF_SMOKE_EXTENSO === '1';
-const flow = large || process.env.DORF_SMOKE_FLUXO === '1';
-const opening = flow || process.env.DORF_SMOKE_INICIO === '1';
-const DIST = path.resolve(green ? '.cache/verdes/Retalhos-Verdes' : fields ? '.cache/campos/Retalhos-Campos' : large ? '.cache/extenso/Retalhos-Extenso' : flow ? '.cache/fluxo/Retalhos-Fluxo' : opening ? '.cache/inicio/Retalhos-Inicio' : 'dist');
-const entry = opening ? 'jogo.html' : 'index.html';
+const DIST = path.resolve('dist');
 const TILES = 13; // a peça inicial + ?auto=12
 const TIMEOUT = Number(process.env.SMOKE_TIMEOUT ?? 180000);
 // Ruído de rede do ambiente (fontes do Google, proxy) e avisos de driver do SwiftShader.
@@ -30,7 +23,7 @@ const IGNORE = /fonts\.g|ERR_|net::|GL Driver|vertex count of 0/;
 // Servidor estático mínimo: o build é um arquivo só, mas o navegador ainda pede o favicon e afins.
 const server = http.createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
-  const file = path.join(DIST, url.pathname === '/' ? entry : decodeURIComponent(url.pathname));
+  const file = path.join(DIST, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname));
   if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404).end();
     return;
@@ -269,7 +262,7 @@ const groupOf = (c) => (c.budget ? 'orcamento' : c.backend);
 // O three.js vai embutido e minificado na página: o aviso de licença dele tem de ir junto
 // (scripts/licencas-plugin.mjs). Sem navegador: só lê o arquivo que será publicado.
 if (!filter && (!group || group === 'orcamento')) {
-  const html = fs.readFileSync(path.join(DIST, entry), 'utf8');
+  const html = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
   if (/three\.js authors/.test(html) && /Permission is hereby granted/.test(html)) console.log('ok: aviso de licença do three.js na página');
   else {
     failed++;
@@ -278,7 +271,7 @@ if (!filter && (!group || group === 'orcamento')) {
 }
 // Tamanho do pacote (ponto 5 da auditoria): o arquivo que vai ao ar, cru e comprimido. Também sem navegador.
 if (!filter && (!group || group === 'orcamento')) {
-  const html = fs.readFileSync(path.join(DIST, entry));
+  const html = fs.readFileSync(path.join(DIST, 'index.html'));
   const kb = (n) => Math.round(n / 100) / 10;
   const over = checkBudget('pacote', BUDGET.pacote, { 'pacote (KB)': kb(html.length), 'pacote comprimido (KB)': kb(zlib.gzipSync(html).length) });
   if (over.length) {
@@ -304,8 +297,7 @@ for (const c of chosen) {
   const t0 = Date.now();
   // A carga pode passar de 30 s (o padrão do Playwright) quando o `?auto=` monta muitas peças com as Encostas no WebGL por software:
   // o mesmo prazo do tabuleiro vale para a abertura, e um erro aqui conta como falha do caso, sem derrubar os seguintes.
-  const extra = opening ? (green?'lotes=verdes&':fields?'lotes=talhoes&':'')+'preparo=zoom&mesa=clara&blocos='+(large?'faixas':'justos')+'&leitura=claro&jardins=vivos&agua=indexada&' : '';
-  await page.goto(base + '?' + extra + c.q + (c.hash ?? ''), { timeout: TIMEOUT }).catch((e) => errors.push(`abertura: ${String(e).split('\n')[0]}`));
+  await page.goto(base + '?' + c.q + (c.hash ?? ''), { timeout: TIMEOUT }).catch((e) => errors.push(`abertura: ${String(e).split('\n')[0]}`));
   let stats = null;
   while (Date.now() - t0 < TIMEOUT && !errors.length) {
     stats = await page.evaluate(() => window.__stats ?? null);
@@ -342,7 +334,7 @@ for (const c of chosen) {
       document.querySelector('input[name="maquete"]').click();
       document.querySelector('form.a11y button').click();
     });
-    const state = () => page.evaluate((key) => ({ r: window.__mini?.().r ?? 0, pref: localStorage.getItem(key) }), green ? 'verdesVale.maquete' : fields ? 'camposVale.maquete' : large ? 'extensoVale.maquete' : flow ? 'fluxoVale.maquete' : opening ? 'inicioVale.maquete' : 'retalhos.maquete');
+    const state = () => page.evaluate(() => ({ r: window.__mini?.().r ?? 0, pref: localStorage.getItem('retalhos.maquete') }));
     const progs = () => page.evaluate(() => window.__programs());
     // A primeira vez que a base liga, a moldura, a bancada e os enfeites compilam os programas deles; por software, num runner
     // lento, isso passou de 2,5 s (a base ainda não estava à vista e os programas dela caíram na conta da troca abaixo). Espera a
@@ -356,18 +348,6 @@ for (const c of chosen) {
         last = n;
       }
     };
-    if (opening) {
-      // Na mesa clara a Maquete também afasta a câmera. Visita a vista aberta
-      // sem a base para medir a primeira aparição das nuvens separada do foco.
-      const pose = await page.evaluate(() => window.__visualState().pose.at);
-      const before = await progs();
-      await page.evaluate(() => window.__goto(0, 0, 30));
-      await settle();
-      const wide = (await progs()) - before;
-      console.log(`  primeira vista aberta sem a Maquete: ${wide} programa(s) novo(s)`);
-      await page.evaluate(([x, , z, dist, yaw]) => window.__goto(0, 0, dist, x, z, yaw), pose);
-      await settle();
-    }
     await toggle();
     await page.waitForFunction(() => (window.__mini?.().r ?? 0) > 3, null, { timeout: 20000 }).catch(() => {});
     await settle();
