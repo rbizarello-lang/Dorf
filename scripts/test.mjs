@@ -41,6 +41,7 @@ const ALL = [
   ['life-upload'],
   ['modelos'],
   ['ground-mesh'],
+  ['undo-ground'],
   ['falls'],
   ['water-seams'],
   ['cordada'],
