@@ -154,7 +154,7 @@ for (const c of cases) {
       // que aceita a primeira carta pendente, sem jogar a peça que ele sugere. A recarga fica livre para desfazer.
       if (ok && undo) window.__bestMove();
       return ok;
-    }, [...m, !!c.undo]);
+    }, [...m, !!c.undo && new URLSearchParams(c.q).get('magra') === 'regional']);
     const played = [];
     let wetTouches = 0;
     if (c.best) {

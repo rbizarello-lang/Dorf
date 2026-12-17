@@ -83,6 +83,10 @@ Ao ligar um mecanismo num tema:
 
 Cada tema tem 3 a 6 tipos de casa (`houses`); as variantes de silhueta (`steep`, `cross` e o corpo `annex`) entram com peso baixo (0,06 a 0,14) e `minor: true`, que as deixa de fora do sobrado da terceira era (`risingKind`). Parede e telhado de cada tipo são os pools `wall:i` e `roof:i`, então um tipo novo custa 2 draw calls só onde aparece. A proporção de cada casa (largura e profundidade, 0,8 a 1,3) sai de um gerador à parte em `addHouse`, com a mesma tripla de escala na parede e no telhado.
 
+## Desnível das vilas
+
+Em Relevo e Terra contínua, `?magra=regional` permite dividir os lotes da vila em duas cotas no interior da peça. `relief.villageStep` controla o desnível máximo em unidades do mundo (0,19 em Chamonix e 0,11 na Provença). O efeito exige uma encosta seca com vila, sem rio, estrada, plantação ou núcleo plano. O desnível se dissipa antes da divisa. Sem o campo ou sem o perfil regional, o acréscimo é zero.
+
 ## Portal e ponte
 
 São opcionais no tema (`gate` ou a lista `gates`, `bridge`) e não pontuam. O `buildTile` decide onde entram sem sorteio: o portal na primeira borda de estrada vizinha de vila, a ponte no meio de um rio de 2 bordas com vila numa margem. Para um tema novo, basta escolher o estilo e as duas cores.

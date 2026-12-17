@@ -214,7 +214,7 @@ Em dezembro de 2026 a Guanabara (parecida demais com o Brasil Dourado) saiu para
 | `?specials=all` | põe as peças especiais na partida sem liberá-las (`station`, `watermill`, `lighthouse`, separadas por ponto) |
 | `?zoom=12` `?yaw=0.5` | distância e giro iniciais da câmera |
 | `?magra=rasa` ou `?magra=base` | Em Relevo e Terra contínua, compara a peça rasa (padrão com mouse) com a anterior. Em terra seca, o litoral pode ter um corte curto, dois patamares ou uma descida suave. A mata pode subir de um lado da peça. O encaixe e a pontuação são iguais. |
-| `?mode=terra&magra=regional` | Experimento no computador. Algumas encostas mostram a rocha do lugar. Chamonix e Provença ganham vilas em dois níveis nas peças secas sem plantação. Os campos seguem contínuos. [Comparações e cenas para jogar](docs/propostas/relevo-regional/RELATORIO.md). |
+| `?magra=regional` | Experimento nos modos Relevo e Terra contínua (`?mode=relevo&magra=regional` ou `?mode=terra&magra=regional`). Algumas encostas mostram a rocha do lugar. Chamonix e Provença ganham vilas em dois níveis nas peças secas sem plantação. Os campos seguem contínuos. [Comparações e cenas para jogar](docs/propostas/relevo-regional/RELATORIO.md). |
 | `?pitch=25` | inclinação inicial em graus acima do chão, de 18 a 75 (fora disso, ignorado) |
 
 ## Estrutura
