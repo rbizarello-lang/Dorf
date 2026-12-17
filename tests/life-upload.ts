@@ -6,6 +6,7 @@
 // se não houver faixa; limpa as faixas) e, depois de cada quadro desenhado, a cópia dela tem de ser igual à da CPU.
 import * as THREE from 'three/webgpu';
 import { AnimPool } from '../src/render/life';
+import { Pool } from '../src/render/pool';
 
 let failed = 0;
 const check = (ok: boolean, msg: string) => {
@@ -17,10 +18,11 @@ const check = (ok: boolean, msg: string) => {
 
 type Attr = THREE.BufferAttribute;
 const gpu = new Map<Attr, { version: number; data: Float32Array }>();
-const attrsOf = (p: AnimPool): Attr[] => [p.mesh.instanceMatrix, p.mesh.geometry.getAttribute('iColor') as Attr];
+type Batch = AnimPool | Pool;
+const attrsOf = (p: Batch): Attr[] => [p.mesh.instanceMatrix, p.mesh.geometry.getAttribute('iColor') as Attr];
 
 /** Um quadro desenhado: o que o renderizador faz com os buffers de instância de uma malha à vista. */
-function draw(p: AnimPool) {
+function draw(p: Batch) {
   if (!p.mesh.visible) return;
   for (const a of attrsOf(p)) {
     const arr = a.array as Float32Array;
@@ -36,7 +38,7 @@ function draw(p: AnimPool) {
 }
 
 /** A GPU tem o que a CPU tem, nas instâncias desenhadas. */
-function same(p: AnimPool, what: string) {
+function same(p: Batch, what: string) {
   const [m, c] = attrsOf(p);
   for (const [a, size] of [[m, 16], [c, 3]] as const) {
     const g = gpu.get(a);
@@ -136,6 +138,35 @@ for (let i = 0; i < 40; i++) {
   for (let k = 0; k < 16; k++) ok &&= e[i * 16 + k] === Math.fround(want[k]);
   check(ok, `a CPU perdeu a matriz da instância ${i} no crescimento`);
 }
+
+// A queda põe a lavoura no fim do lote. A encosta refaz as vizinhas antes
+// de o renderizador desenhar a primeira faixa de matrizes e cores.
+const field = new Pool(new THREE.BoxGeometry(), new THREE.MeshBasicNodeMaterial(), parent, true, 16);
+for (let i = 0; i < 8; i++) field.add(pose(), tint());
+field.flush();
+draw(field);
+field.add(pose(), tint());
+field.flush();
+field.set(2, pose(), tint());
+field.flush();
+draw(field);
+same(field, 'lavoura e vizinha no mesmo quadro');
+field.mesh.visible = false;
+for (const i of [4, 7, 1]) {
+  field.set(i, pose(), tint());
+  field.flush();
+  draw(field);
+}
+for (const a of attrsOf(field)) check(a.updateRanges.length === 1, 'lavoura escondida acumulou várias faixas');
+field.mesh.visible = true;
+draw(field);
+same(field, 'lavoura que voltou à vista');
+field.set(3, pose(), tint());
+field.flush();
+check(field.mesh.instanceMatrix.updateRanges[0].count === 16, 'lavoura reenviou a faixa anterior já desenhada');
+draw(field);
+same(field, 'lavoura com uma planta alterada');
+field.dispose();
 
 if (failed) {
   console.error(`life-upload: ${failed} falhas`);
