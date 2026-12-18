@@ -54,6 +54,7 @@ const ALL = [
   ['details'],
   ['luzes'],
   ['aves'],
+  ['ritmo'],
   ['eggs'],
   ['video'],
   ['legibility'],
