@@ -1,6 +1,7 @@
 // Lote instanciado estático do mapa (`Pool`): um por chave de kit, só cresce (invariante 10). Saiu do world.ts no ponto 7 da
 // auditoria (dezembro de 2026).
 import * as THREE from 'three/webgpu';
+import { widen } from './updateRange';
 import { retire } from './retire';
 import { instGeometry, setInstColor } from './lib';
 
@@ -158,11 +159,11 @@ export class Pool {
     } else if (this.lo < this.hi) {
       const lo = this.lo, n = this.hi - this.lo;
       const im = this.mesh.instanceMatrix, ic = this.mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
-      im.clearUpdateRanges();
-      im.addUpdateRange(lo * 16, n * 16);
+      // A queda e as vizinhas podem passar por vários flush antes do mesmo desenho.
+      // Só o renderizador sabe quando a faixa anterior já chegou à GPU.
+      widen(im, lo * 16, n * 16);
       im.needsUpdate = true;
-      ic.clearUpdateRanges();
-      ic.addUpdateRange(lo * 3, n * 3);
+      widen(ic, lo * 3, n * 3);
       ic.needsUpdate = true;
     }
     this.full = false;

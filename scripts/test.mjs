@@ -39,6 +39,7 @@ const ALL = [
   ['vbuf'],
   ['flora'],
   ['crop-far'],
+  ['camera-rest'],
   ['life-upload'],
   ['modelos'],
   ['ground-mesh'],

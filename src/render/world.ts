@@ -5016,6 +5016,7 @@ export class World {
   private pickPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   /** Altura de foco da câmera, suavizada (a da casa sob o alvo). */
   private focusY = 0;
+  private focusGoalY?: number;
   private ndc = new THREE.Vector2();
   private groundHit = new THREE.Vector3();
 
@@ -5187,8 +5188,7 @@ export class World {
     if (this.drops.length) return 'peça caindo';
     if (this.centerAnim >= 0) return 'era';
     if (U.eraWave.value.w > 0 && this.time - U.eraWave.value.z < 8) return 'onda de era';
-    const r = this.rig;
-    if (r.target.distanceToSquared(r.goal) > 1e-6 || Math.abs(r.goalYaw - r.yaw) > 1e-3 || Math.abs(r.goalDist - r.dist) > 1e-3 || Math.abs(r.goalTilt - r.tilt) > 1e-3) return 'câmera';
+    if (this.rig.moving(this.focusGoalY)) return 'câmera';
     const g = this.ghost?.group;
     if (g?.visible && (Math.hypot(this.ghostTarget.x - g.position.x, this.ghostTarget.z - g.position.z) > 2e-3 || Math.abs(this.ghostVel.x) + Math.abs(this.ghostVel.y) > 0.02)) return 'fantasma';
     const a = this.sky, b = this.skyTarget;
@@ -5415,8 +5415,10 @@ export class World {
     this.rig.snap = this.reducedMotion;
     this.rig.update(realDt);
     // Relevo: a câmera olha à altura da casa sob o alvo, sem pular entre níveis.
+    this.focusGoalY = undefined;
     if (this.reliefMax || this.focusY !== 0) {
       const gy = this.heightAt(this.rig.target.x, this.rig.target.z);
+      this.focusGoalY = gy;
       this.focusY += (gy - this.focusY) * (this.rig.snap ? 1 : 1 - Math.exp(-realDt * 5));
       if (Math.abs(this.focusY - gy) < 1e-4) this.focusY = gy;
       this.rig.target.y = this.focusY;
