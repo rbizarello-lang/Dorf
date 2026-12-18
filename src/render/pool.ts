@@ -1,14 +1,18 @@
 // Lote instanciado estático do mapa (`Pool`): um por chave de kit, só cresce (invariante 10). Saiu do world.ts no ponto 7 da
 // auditoria (dezembro de 2026).
 import * as THREE from 'three/webgpu';
+import { widen } from './updateRange';
 import { retire } from './retire';
 import { instGeometry, setInstColor } from './lib';
 
 /** Instância escondida (escala zero). */
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
+const cropWorld = new THREE.Box3();
+const cropPoint = new THREE.Vector3();
 
 /** InstancedMesh estático que cresce sob demanda (dobra a capacidade). */
 export class Pool {
+  private readonly cropBox?: THREE.Box3;
   mesh: THREE.InstancedMesh;
   count = 0;
   /** Chave do kit sem o "~" (para as conferências de cena). */
@@ -31,17 +35,23 @@ export class Pool {
     private parent: THREE.Object3D,
     private shadows: boolean,
     private cap = 128,
+    cropLot = false,
   ) {
+    if (cropLot) this.cropBox = new THREE.Box3();
     this.mesh = this.make(cap);
   }
 
-  private make(cap: number, colors?: Float32Array) {
-    const m = new THREE.InstancedMesh(instGeometry(this.geo, cap, colors), this.mat, cap);
+  private make(cap: number, colors?: Float32Array, geo = this.geo) {
+    const m = new THREE.InstancedMesh(instGeometry(geo, cap, colors), this.mat, cap);
     m.count = this.count;
     m.castShadow = this.shadows;
     m.receiveShadow = true;
     // A esfera é a da região, não a do kit na origem: sem ela o recorte esconderia o lote inteiro.
     m.frustumCulled = true;
+    // A esfera de um lote com vagas livres pode incluir a origem do mapa. A caixa só
+    // considera plantas de verdade, inclusive ao voltar do nível de detalhe de longe.
+    const box = this.cropBox;
+    if (box) m.intersectsFrustum = frustum => !box.isEmpty() && frustum.intersectsBox(cropWorld.copy(box).applyMatrix4(m.matrixWorld));
     this.parent.add(m);
     return m;
   }
@@ -53,6 +63,7 @@ export class Pool {
   private hi = 0;
   private full = true;
   private touch(i: number) {
+    this.alternateReady = false;
     if (i < this.lo) this.lo = i;
     if (i + 1 > this.hi) this.hi = i + 1;
   }
@@ -69,6 +80,7 @@ export class Pool {
       return reuse;
     }
     if (this.count >= this.cap) {
+      this.dropAlternate();
       const old = this.mesh;
       this.cap *= 2;
       this.mesh = this.make(this.cap, old.geometry.getAttribute('iColor').array as Float32Array);
@@ -131,9 +143,59 @@ export class Pool {
     this.free.push(i);
   }
 
+  // O r186 guarda os materiais por malha instanciada. Cada nível conserva
+  // seus próprios buffers, inclusive a matriz anterior usada pelo TRAA.
+  private alternate?: { geo: THREE.BufferGeometry; mesh: THREE.InstancedMesh };
+  // Os dois níveis de um kit carregam as mesmas instâncias. Só uma alteração
+  // na peça invalida a cópia que ficou de reserva, mudar a câmera não invalida.
+  private alternateReady = false;
+  private syncAlternate(mesh: THREE.InstancedMesh) {
+    if (this.alternateReady) return;
+    mesh.instanceMatrix.array.set(this.mesh.instanceMatrix.array);
+    const color = mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
+    color.array.set(this.mesh.geometry.getAttribute('iColor').array);
+    mesh.instanceMatrix.clearUpdateRanges();
+    color.clearUpdateRanges();
+    mesh.instanceMatrix.needsUpdate = color.needsUpdate = true;
+    this.alternateReady = true;
+  }
+  private dropAlternate() {
+    if (!this.alternate) return;
+    const { mesh } = this.alternate;
+    this.parent.remove(mesh);
+    mesh.geometry.dispose();
+    retire(mesh);
+    this.alternate = undefined;
+  }
+  standby(geo: THREE.BufferGeometry) {
+    if (this.alternate?.geo !== geo) {
+      this.dropAlternate();
+      const mesh = this.make(this.cap, undefined, geo);
+      mesh.visible = false;
+      this.alternate = { geo, mesh };
+      this.alternateReady = false;
+    }
+    this.syncAlternate(this.alternate.mesh);
+    return this.alternate.mesh;
+  }
+
   /** Troca a forma de todas as instâncias (casas na virada de era): mesma posição e mesma cor. */
-  retarget(geo: THREE.BufferGeometry) {
+  retarget(geo: THREE.BufferGeometry, sameKit = false) {
     const old = this.mesh;
+    if (sameKit) {
+      // Consome escritas pendentes na própria malha antes de trocá-la.
+      this.flush();
+      const next = this.standby(geo);
+      this.alternate = { geo: this.geo, mesh: old };
+      this.geo = geo;
+      this.mesh = next;
+      next.count = this.count;
+      next.boundingSphere = old.boundingSphere;
+      next.visible = old.visible;
+      old.visible = false;
+      return;
+    }
+    this.dropAlternate();
     this.geo = geo;
     this.mesh = this.make(this.cap, old.geometry.getAttribute('iColor').array as Float32Array);
     (this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
@@ -158,17 +220,25 @@ export class Pool {
     } else if (this.lo < this.hi) {
       const lo = this.lo, n = this.hi - this.lo;
       const im = this.mesh.instanceMatrix, ic = this.mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
-      im.clearUpdateRanges();
-      im.addUpdateRange(lo * 16, n * 16);
+      // A queda e as vizinhas podem passar por vários flush antes do mesmo desenho.
+      // Só o renderizador sabe quando a faixa anterior já chegou à GPU.
+      widen(im, lo * 16, n * 16);
       im.needsUpdate = true;
-      ic.clearUpdateRanges();
-      ic.addUpdateRange(lo * 3, n * 3);
+      widen(ic, lo * 3, n * 3);
       ic.needsUpdate = true;
     }
     this.full = false;
     this.lo = Infinity;
     this.hi = 0;
     if (!this.boundsDirty || this.count === 0) return;
+    if (this.cropBox) {
+      const box = this.cropBox.makeEmpty(), data = this.mesh.instanceMatrix.array;
+      for (let i = 0; i < this.count * 16; i += 16) {
+        if (data[i + 5] !== 0) box.expandByPoint(cropPoint.fromArray(data, i + 12));
+      }
+      // Margem para a vegetação baixa nos dois níveis, incluindo vento, onda e transição do zoom.
+      if (!box.isEmpty()) box.expandByScalar(1.6);
+    }
     this.mesh.computeBoundingSphere();
     // Folga para a árvore na divisa e para o balanço do vento, que o shader empurra para fora da esfera.
     if (this.mesh.boundingSphere) this.mesh.boundingSphere.radius += 1.6;
@@ -176,6 +246,7 @@ export class Pool {
   }
 
   dispose() {
+    this.dropAlternate();
     this.parent.remove(this.mesh);
     this.mesh.geometry.dispose();
     retire(this.mesh);

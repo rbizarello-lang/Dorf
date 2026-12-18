@@ -38,7 +38,12 @@ const bits = (a: Float32Array) => new Uint32Array(a.buffer, a.byteOffset, a.leng
 
 /** Solda os vértices idênticos do chão de uma peça (posição, cor e pesos iguais bit a bit). Tabela de dispersão aberta, sem alocar por chamada. */
 export function weldGround(b: GroundSoup): Weld {
-  const n = b.pos.length / 3;
+  return weldTriangles(b.pos, b.col, b.splat, 3);
+}
+
+/** Mesma soldagem para malhas com três atributos float32 (posição, cor ou fluxo, pesos ou leito). */
+export function weldTriangles(pos: Float32Array, middle: Float32Array, last: Float32Array, middleSize: 2 | 3): Weld {
+  const n = pos.length / 3;
   if (remap.length < n) {
     remap = new Uint32Array(n);
     first = new Uint32Array(n);
@@ -48,12 +53,13 @@ export function weldGround(b: GroundSoup): Weld {
   if (table.length < size) table = new Int32Array(size);
   else table.fill(0, 0, size);
   const mask = size - 1;
-  const P = bits(b.pos), C = bits(b.col), S = bits(b.splat);
+  const P = bits(pos), C = bits(middle), S = bits(last);
   let u = 0;
   for (let i = 0; i < n; i++) {
-    const p = i * 3, s = i * 4;
+    const p = i * 3, c = i * middleSize, s = i * 4;
     let h = Math.imul(P[p], 0x9e3779b1) ^ Math.imul(P[p + 1], 0x85ebca6b) ^ Math.imul(P[p + 2], 0xc2b2ae35);
-    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) ^ Math.imul(C[p], 0x297a2d39) ^ Math.imul(C[p + 1], 0x9e3779b1) ^ Math.imul(C[p + 2], 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) ^ Math.imul(C[c], 0x297a2d39) ^ Math.imul(C[c + 1], 0x9e3779b1);
+    if (middleSize === 3) h ^= Math.imul(C[c + 2], 0x85ebca6b);
     h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) ^ Math.imul(S[s], 0x27d4eb2f) ^ Math.imul(S[s + 1], 0x165667b1) ^ Math.imul(S[s + 2], 0x9e3779b1) ^ Math.imul(S[s + 3], 0x85ebca6b);
     h ^= h >>> 16;
     for (let at = h & mask; ; at = (at + 1) & mask) {
@@ -64,10 +70,10 @@ export function weldGround(b: GroundSoup): Weld {
         remap[i] = u++;
         break;
       }
-      const j = first[e - 1], q = j * 3, t = j * 4;
+      const j = first[e - 1], q = j * 3, d = j * middleSize, t = j * 4;
       if (
         P[p] === P[q] && P[p + 1] === P[q + 1] && P[p + 2] === P[q + 2] &&
-        C[p] === C[q] && C[p + 1] === C[q + 1] && C[p + 2] === C[q + 2] &&
+        C[c] === C[d] && C[c + 1] === C[d + 1] && (middleSize === 2 || C[c + 2] === C[d + 2]) &&
         S[s] === S[t] && S[s + 1] === S[t + 1] && S[s + 2] === S[t + 2] && S[s + 3] === S[t + 3]
       ) {
         remap[i] = e - 1;

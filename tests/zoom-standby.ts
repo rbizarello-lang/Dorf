@@ -1,0 +1,94 @@
+// O segundo nível do lote acompanha as peças sem reenviar dados a cada passeio da câmera.
+import * as THREE from 'three/webgpu';
+import { Pool } from '../src/render/pool';
+import { readBoardClarity } from '../src/render/boardClarity';
+import { meadowRegion, plantLot, tulipRegion } from '../src/render/tulipRegion';
+
+const parent = new THREE.Group();
+const a = new THREE.BoxGeometry(), b = new THREE.BoxGeometry();
+const pool = new Pool(a, new THREE.MeshBasicMaterial(), parent, false, 2);
+const matrix = (x: number) => new THREE.Matrix4().makeTranslation(x, 0, 0);
+function check(ok: boolean, message: string) {
+  if (!ok) throw Error(message);
+}
+const flags = (q: string) => readBoardClarity(new URLSearchParams(q));
+check(!Object.values(readBoardClarity(null)).some(Boolean), 'Sem computador, ensaios desligados');
+check(!Object.values(flags('mesa=1&agua=on&blocos=sim&preparo=1&lotes=1&jardins=sim')).some(Boolean), 'Aceitou chave inválida');
+check(Object.values(flags('mesa=clara&agua=indexada&blocos=faixas&preparo=zoom&lotes=verdes&jardins=vivos')).every(Boolean), 'Chave válida ignorada');
+const limited = flags('blocos=justos&lotes=talhoes');
+check(limited.tightBounds && !limited.tileBounds && limited.fieldLots && !limited.greenLots, 'Variante parcial ativou o recorte completo');
+function swap(geo: THREE.BufferGeometry) {
+  const data = Array.from({length:pool.count}, (_,i)=>pool.fingerprint(i));
+  pool.retarget(geo, true);
+  check(data.every((d,i)=>d===pool.fingerprint(i)), 'A troca perdeu posições ou cores');
+  check(parent.children.filter(o=>o.visible).length===1, 'Malhas sobrepostas');
+}
+const red = new THREE.Color('red'), blue = new THREE.Color('blue');
+pool.add(matrix(1),red);
+pool.flush();
+const reserve=pool.standby(b);
+check(!reserve.visible,'Reserva visível');
+const version=reserve.instanceMatrix.version, color=reserve.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
+const tint=color.version;
+swap(b);swap(a);swap(b);
+check(version===reserve.instanceMatrix.version && tint===color.version, 'Câmera reenviou dados inalterados');
+pool.set(0,matrix(2),blue);
+swap(a);
+pool.remove(0);
+swap(b);
+check(pool.add(matrix(3),red)===0,'Não reutilizou a vaga');
+pool.add(matrix(4),blue);
+swap(a);
+pool.add(matrix(5),red); // força troca de capacidade
+swap(b);
+pool.hide(2);
+swap(a);
+pool.show(2,new Float32Array(matrix(5).elements));
+pool.flush();
+swap(b);
+check(pool.mesh.instanceMatrix.array[44]===5,'Matriz restaurada incorretamente');
+pool.dispose();
+check(!parent.children.length,'Reserva não liberada');
+console.log('Reserva de zoom, edições, empréstimo e crescimento do lote OK');
+
+// Dois talhões na mesma fileira. Na troca de detalhe, o vizinho fora da vista
+// deve continuar recortado e voltar inteiro quando a câmera cruza a divisa.
+for (let q = -42; q < 42; q++) {
+  check(tulipRegion(-q-1) === -tulipRegion(q), 'Assimetria nos limites negativos dos talhões');
+  check(Math.abs(tulipRegion(q+1)-tulipRegion(q)) <= 1, 'Talhão pulado');
+}
+check(tulipRegion(-7) === 0 && tulipRegion(6) === 0 && tulipRegion(7) === 1, 'Limites do talhão central');
+for (let q = 0; q < 200; q++) {
+  check(meadowRegion(-q-1) === -meadowRegion(q), 'Faixas assimétricas');
+  check(meadowRegion(q) === Math.floor((q + 13) / 22), 'Limites da faixa');
+}
+for (const key of ['grass','reed','flower','crop:tulip','crop:wheat']) {
+  check(plantLot(key, 1) === (key.startsWith('crop:') ? 'field' : 'strip'), 'Divisão incorreta da vegetação');
+  check(plantLot(key+'~', 1) === 'bounds', 'Metade fina perdeu o índice');
+}
+check(plantLot('crop:wheat', 5) === 'strip' && plantLot('crop:tulip', 5) === 'field', 'Custo dos cultivos mistos');
+check(plantLot('bush', 1) === 'bounds' && !plantLot('crop:icefield', 1) && !plantLot('tree:oak', 1) && !plantLot('wall:0', 1), 'Kit indevido nos talhões');
+const lots = new Map<number, Pool>();
+for (let q = 0; q < 17; q++) {
+  const id = tulipRegion(q);
+  if (!lots.has(id)) lots.set(id, new Pool(a, new THREE.MeshBasicMaterial(), parent, false, 2, true));
+  lots.get(id)!.add(matrix(2*q), red);
+}
+const view = (x: number) => {
+  const cam = new THREE.OrthographicCamera(-2,2,2,-2,0.1,10);
+  cam.position.set(x,0,5);
+  cam.updateMatrixWorld();
+  return new THREE.Frustum().setFromProjectionMatrix(cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse));
+};
+lots.get(1)!.remove(3);
+for (const lot of lots.values()) lot.flush();
+for (const geo of [b, a]) {
+  for (const [id,lot] of lots) {
+    lot.retarget(geo,true);
+    check(lot.mesh.intersectsFrustum(view(13)), 'A divisa perdeu parte da fileira');
+    check(lot.mesh.intersectsFrustum(view(0)) === (id===0), 'Recorte incorreto ao aproximar a câmera');
+  }
+}
+for (const lot of lots.values()) lot.dispose();
+check(lots.size===2 && !parent.children.length, 'Talhões remanescentes');
+console.log('Talhões, recorte nas divisas e troca da reserva OK');

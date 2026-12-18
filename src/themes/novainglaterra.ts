@@ -62,9 +62,9 @@ export const novainglaterra: Theme = {
   // verticais vermelhas (tinta caseira de óxido de ferro, leite e cal) e o sobrado Federal de quatro águas. Telhado de
   // telha de madeira acinzentada.
   houses: [
-    { weight: 0.45, body: 'cottage', roof: 'gable', walls: ['#f2eee4', '#f6f2ea', '#ebe5d6'], roofs: ['#6e655c', '#7a6e62', '#5e5852'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
-    { weight: 0.35, body: 'long', roof: 'gable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#5e5852', '#6e655c'], trim: '#ede8dc', trimStyle: 'tabuado' },
-    { weight: 0.2, body: 'tall', roof: 'hip', walls: ['#ede8dc', '#e8e0cc'], roofs: ['#4e4c50', '#5a5654'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
+    { weight: 0.45, body: 'cottage', roof: 'gable', architecture: 'saltbox', walls: ['#f2eee4', '#f6f2ea', '#ebe5d6'], roofs: ['#6e655c', '#7a6e62', '#5e5852'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
+    { weight: 0.35, body: 'long', roof: 'gable', architecture: 'frontgable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#5e5852', '#6e655c'], trim: '#ede8dc', trimStyle: 'tabuado' },
+    { weight: 0.2, body: 'tall', roof: 'hip', architecture: 'federal', walls: ['#ede8dc', '#e8e0cc'], roofs: ['#4e4c50', '#5a5654'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
   ],
 
   // Marco: a casa de reunião congregacional de tábuas brancas, com a torre de campanário, lanterna e agulha, em escala e esculpida.
@@ -91,6 +91,8 @@ export const novainglaterra: Theme = {
   flowers: ['#7b5aa6', '#d8b21f', '#d9721f'],
   // Beira de mata de outono: o sumagre de espigas vermelhas e a samambaia.
   undergrowth: { bush: 'sumac', bushAccent: '#a02a22', grass: 'fern' },
+  // Clareiras na folhagem de outono em terra seca. A faixa de mata junto da água permanece fechada.
+  forestOpen: { dry: 0.86, wet: 1 },
   // Arrumação (onda 4 do estudo da vegetação): os bordos na beira da estrada e o olmo do largo da vila.
   hedgerows: [{ geo: 'sugarmaple', colors: ['#e08a2a', '#d9741e', '#c8521f'], along: 'via', chance: 0.45, gap: 0.22 }],
   squareTree: { geo: 'elm', colors: ['#e0b02b', '#d9a02b'], scale: 2.1 },

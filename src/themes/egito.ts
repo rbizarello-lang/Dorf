@@ -21,6 +21,11 @@ const HOUSES_BEFORE: HouseKind[] = [
   { weight: 0.07, body: 'annex', roof: 'flat', walls: ['#e6d3a8', '#dcc59a', '#efe0bc', '#fff6e0', '#f2e8cc'], roofs: ['#8a6a44', '#7e6040', '#7a5a38', '#a8704a', '#6f8f7a'], minor: true },
 ];
 
+export const EGITO_GROUND_BASE: Theme['ground'] = ['#c4aa74', '#7d8f52', '#b08a48', '#ccc4b2', '#d2c48c', '#deb066'];
+const EGITO_GROUND: Theme['ground'] = [...EGITO_GROUND_BASE];
+// O lodo entre os sulcos separa o trigo dourado da várzea, inclusive sob a luz quente.
+EGITO_GROUND[T.Field] = '#856333';
+
 export const egito: Theme = {
   id: 'egito',
   name: 'Egito do Nilo',
@@ -43,7 +48,7 @@ export const egito: Theme = {
   hemiIntensity: 1.3,
   // Areia do prado um pouco mais escura (L* 77 -> 71) e vila em pó de calcário claro e frio (67 -> 79): a vila
   // vira a mancha clara da ilha sem apagar as paredes caiadas, que são a assinatura do tema (item 2.1).
-  ground: ['#c4aa74', '#7d8f52', '#b08a48', '#ccc4b2', '#d2c48c', '#deb066'],
+  ground: EGITO_GROUND,
   groundBefore: ['#d4bc86', '#7d8f52', '#b08a48', '#b8a274', '#d2c48c', '#deb066'],
   side: '#a67c4a',
   sideDark: '#5e4128',

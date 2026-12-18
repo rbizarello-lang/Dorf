@@ -80,7 +80,7 @@ export class FallLayer {
     const e = m.elements;
     const hasSheet = b.fall.pos.length > 0, hasFoam = b.foam.pos.length > 0;
     if (!hasSheet && !hasFoam && !b.falls.length) {
-      if (this.parts.delete(key)) this.dirty = true;
+      this.remove(key);
       return;
     }
     const part: FallPart = { sPos: [], sNrm: [], sDat: [], fPos: [], fDat: [], spots: [] };
@@ -114,6 +114,10 @@ export class FallLayer {
     }
     this.parts.set(key, part);
     this.dirty = true;
+  }
+
+  remove(key: number) {
+    if (this.parts.delete(key)) this.dirty = true;
   }
 
   /** Remonta as malhas e a lista de quedas se alguma peça mudou desde a última vez. */
