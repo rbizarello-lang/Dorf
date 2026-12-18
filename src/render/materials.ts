@@ -1818,11 +1818,11 @@ export function makeVoidMaterial() {
     water = water.add(auroraSky(vec3(view.x.negate(), view.y, view.z.negate())).mul(float(1).sub(far)).mul(fres.mul(1.2).add(0.35)));
     if (arte) {
       // `?arte=nuvem`: reflexo das nuvens. O raio refletido sobe até a camada das nuvens e lê a mesma cobertura que faz a sombra
-      // (`cloudPuff`): manchas claras que andam no mar com as nuvens. Mais fraco onde o tema pede (`Theme.art.cloudGlint`).
+      // (`cloudPuff`): manchas claras que andam no mar com as nuvens. Mais fraco onde o tema pede (`Theme.art.cloudGlint`); à noite quase somem.
       const R = reflect(view.negate(), nW);
       const at = p.add(R.xz.mul(float(CLOUD_BASE + 0.6).sub(positionWorld.y).div(R.y.max(0.08))));
       const cloudR = cloudPuff(at).add(smoothstep(0.5, 0.72, cloudField(at)).mul(0.35)).min(1);
-      const veil = cloudR.mul(fres.mul(0.9).add(0.1)).mul(ARTE.nuvem).mul(ARTE.cloudGlint).mul(float(1).sub(far));
+      const veil = cloudR.mul(fres.mul(0.9).add(0.1)).mul(ARTE.nuvem).mul(ARTE.cloudGlint).mul(float(1).sub(far)).mul(float(1).sub(U.night.mul(0.8)));
       water = mix(water, mix(u.sky, vec3(1), 0.3).mul(float(1).sub(U.night.mul(0.7))), veil);
     }
     // Espuma: a faixa que avança e recua sobre a areia, mais a renda de dois ruídos.
@@ -1851,11 +1851,11 @@ export function makeVoidMaterial() {
     col = mix(col, foamCol, foam);
     if (arte) {
       // Poço: lagoa rasa e clara (o júri leu a água funda no poço como um buraco escuro). Fundo claro do tema, um anel mais claro colado
-      // na parede, o céu refletido por cima e uma linha molhada fina no pé da parede.
+      // na parede, o céu refletido por cima e uma linha molhada fina no pé da parede. À noite a lagoa volta a ser água (clara ela brilhava).
       const rim = smoothstep(0.45, 0.05, dd);
       const floorC = mix(ARTE.lagoon, u.shallow, 0.25).mul(float(0.94).add(wA.b.mul(0.08)));
       const lagoon = mix(mix(floorC, floorC.mul(1.1).add(0.03), rim.mul(0.6)), u.sky, fres.mul(0.4).add(0.06)).add(foamCol.mul(smoothstep(0.09, 0.0, dd)).mul(0.3));
-      col = mix(col, lagoon, enc);
+      col = mix(col, lagoon, enc.mul(float(1).sub(U.night.mul(0.6))));
     }
     // Longe: a cor do fundo (a mesma da névoa).
     return mix(col, u.bg.mul(0.9), far.mul(0.85));

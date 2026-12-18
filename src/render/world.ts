@@ -1368,8 +1368,9 @@ export class World {
     // secos é a receita da proposta 6 (`Theme.art.land` perto de 0,75, sem tabela de cor).
     if (ARTE_ON.has('entorno')) {
       const a = this.art;
-      // Com o sol baixo o mar desce mais um pouco.
-      this.voidU.seaDim.value *= (1 + (a.sea - 1) * day) * (1 - 0.28 * low * day);
+      // Com o sol baixo o mar desce mais um pouco. À noite a rampa longa do fundo (`?arte=fundo`) deixava a água perto da ilha um tico
+      // mais clara que a de hoje: 6% a menos compensa.
+      this.voidU.seaDim.value *= (1 + (a.sea - 1) * day) * (1 - 0.28 * low * day) * (1 - 0.06 * nightK);
       this.voidU.landDim.value.multiply(tmpColor.setRGB(1 + (a.land * a.landTint[0] - 1) * day, 1 + (a.land * a.landTint[1] - 1) * day, 1 + (a.land * a.landTint[2] - 1) * day));
     }
     // O reflexo das nuvens no mar: com o sol baixo o céu é cor de pêssego e a mancha dele sobre o mar escuro lia como lama.
