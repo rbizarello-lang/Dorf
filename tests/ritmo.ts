@@ -2,6 +2,9 @@
 // a curva das trocas; as velocidades das camadas do vento. Só aparência: nada disso vai ao save nem ao replay.
 import * as THREE from 'three/webgpu';
 import { gustAt } from '../src/render/gust';
+import { FLAP_H0, flapTint } from '../src/render/flap';
+import { Lib } from '../src/render/lib';
+import { themeById } from '../src/themes/themes';
 import { GROW, HOUR_FADE, SEASON_FADE, growDelay, growEase, growMix, onlyMoved, seedShape, WIND_FREQ, WIND_SPEED, fadeEase, newSeasonFade, seasonAnimates, seasonFading, seasonIndex, stepSeason, windAngle, windSlide } from '../src/core/worldRhythm';
 
 let fails = 0;
@@ -160,6 +163,39 @@ for (const t of [0, 60, 300, 600, 1200, 36000]) {
   ok(onlyMoved(end, moved) && !onlyMoved(end, all), 'onda: só posição fica fora da onda');
   const mid = growMix(all, end, 0.5, new Float32Array(16));
   ok(Math.abs(mid[0] - (all[0] + 2) / 2) < 1e-6 && mid[12] === 5, 'onda: mistura');
+}
+
+// Pano das bandeiras (A12, `render/flap.ts`): o peso de tremular mora no `tint` (1 + peso), sem atributo novo. 1 no mastro (peso 0, cor de
+// sempre), cresce até a ponta, nunca chega a 2 e, no kit pronto, só o pano tem tint acima de 1 e leva a normal +/-z (a do deslocamento).
+{
+  ok(flapTint(0, 0.05) === 1 && flapTint(-1, 0.05) === 1, 'bandeira: o mastro tem peso 0');
+  let prev = 1;
+  for (let u = 0; u <= 1.0001; u += 0.1) {
+    const t = flapTint(u, 0.055);
+    ok(t >= prev - 1e-12 && t < 2, `bandeira: peso ${t - 1} em ${u} não cresce ou passa de 1`);
+    prev = t;
+  }
+  ok(near(flapTint(1, 0.03) - 1, 0.5, 1e-9) && near(flapTint(1, FLAP_H0 * 2) - 1, 0.999, 1e-9), 'bandeira: o peso da ponta é a altura do pano em FLAP_H0');
+  const lib = new Lib();
+  lib.applyTheme(themeById('holanda'));
+  for (const key of ['pennant', 'wonder:crown', 'center:1', 'center:2']) {
+    const g = lib.geos.get(key);
+    ok(!!g, `bandeira: sem o kit ${key}`);
+    if (!g) continue;
+    const t = g.attributes.tint, n = g.attributes.normal;
+    let cloth = 0, tip = 1, bad = 0;
+    for (let i = 0; i < t.count; i++) {
+      const v = t.getX(i);
+      ok(v >= 0 && v < 2, `bandeira: ${key} com tint ${v}`);
+      if (v > 1) {
+        cloth++;
+        tip = Math.max(tip, v);
+        if (Math.abs(n.getZ(i)) < 0.99) bad++;
+      }
+    }
+    ok(bad === 0, `bandeira: ${key} tem ${bad} vértices de pano sem a normal +/-z`);
+    ok(cloth > 0 && tip > 1.3, `bandeira: ${key} sem pano com peso (${cloth} vértices, ponta ${tip})`);
+  }
 }
 
 if (fails) {
