@@ -34,6 +34,7 @@ import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, setSeamOff, WEATHER_SECONDS, World, type Luz } from './render/world';
 import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase } from './render/tileBuilder';
+import { setCoreBase } from './render/villageMark';
 import { setMarkLightsBase } from './render/kits/luzes';
 import { setBushBase } from './render/kits/flora';
 import { setLanternBase, setTreeBase } from './render/lib';
@@ -116,7 +117,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], arte: ['', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -246,6 +247,11 @@ if (params.get('vegetacao') === 'base') {
   const e = params.get('estacao');
   if (e === '0' || e === '1' || e === '2' || e === '3') world.seasonForce = Number(e) as 0 | 1 | 2 | 3;
 }
+// Ritmo do mundo (A4 da direção de arte, `core/worldRhythm.ts`), ensaios até o Roger ver na placa dele: `?fusao=1` (ou `#fusao=1`)
+// faz a estação caminhar em ~5 s do mundo e a hora em ~8 s, com entrada e saída suaves; `?vento=1` (ou `#vento=1`), um vento só:
+// copas e plantações dobram com a rajada que corre no chão, e nuvens e névoa andam no rumo dela. Sem as chaves, como sempre.
+world.fade = params.get('fusao') === '1';
+U.oneWind.value = params.get('vento') === '1' ? 1 : 0;
 // `?mata=base`: a mata de antes do item 2.3 da rodada 2 (chão claro, copas menores), para capturas antes e depois.
 setForestBase(params.get('mata') === 'base');
 // `?vila=base`: a vila sem os quintais e as muretas do item 3.1 da rodada 2, para capturas antes e depois.
@@ -265,6 +271,8 @@ setBushBase(params.get('arbustos') === 'base');
 // `?arvores=base` (ou `#arvores=base`): as árvores de antes das de miniatura, para capturas antes e depois com o mesmo build.
 setTreeBase(params.get('arvores') === 'base');
 setRowBase(params.get('quadra') === 'base');
+// Vila com centro (A6): `?miolo=base` volta à vila sem o marco do miolo, sem o ritmo de alturas e com a terra escura sob as casas.
+setCoreBase(params.get('miolo') === 'base');
 setSeamOff(params.get('realce') === '0');
 // `?chao=base`: o chão dos temas de antes da onda 2 (vila como foco de valor, `Theme.groundBefore`); os telhados ficam os novos.
 if (params.get('chao') === 'base') {
@@ -3590,6 +3598,12 @@ installDebugHooks({
     rotSteps = v;
   },
 });
+
+// Mesa de ajuste (src/ferramentas/): só no build de ferramentas. No build do jogo o modo é outro, a condição vira falsa e o
+// import sai do pacote inteiro (`node scripts/ferramentas.mjs` confere que o jogo não leva a mesa).
+// O `ajuste=` (valores que o botão "copiar" escreve) é lido aqui, como todo parâmetro, e limpo pela lista fixa de src/ferramentas/valores.ts.
+// Não é `mesa=`: esse é o ensaio `?mesa=clara` (boardClarity.ts), que a mesa de ajuste também pode abrir.
+if (import.meta.env.MODE === 'ferramentas') void import('./ferramentas/mesa').then((m) => m.instalaMesa(world, params.get('ajuste') ?? hashParams.get('ajuste')));
 
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 hot?.snapshot?.(() => ({ ...snapshot(), theme: theme.id }));
