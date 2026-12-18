@@ -30,6 +30,12 @@ const HOUSES_BEFORE: HouseKind[] = [
     { weight: 0.06, body: 'cottage', trimStyle: 'caiado', roof: 'cross', walls: ['#fbf7ee', '#f1e3c0', '#f2a888', '#f2c88a', '#bfd8e0'], roofs: ['#b5542f', '#c4623a', '#a44a2c', '#8a4a32'], trim: '#2f7a52', minor: true },
 ];
 
+/** `?marco=brasil-base`: as ermidas e a chance de marco de antes das ermidas térreas (ver `main.ts`). */
+export const BRASIL_LANDMARK_BASE = {
+  landmarks: [{ kind: 'ermida', weight: 0.35, colors: ['#fbf7ee', '#b5542f', '#2f6fa8'] }],
+  landmarkChance: 0.13,
+} satisfies Partial<Theme>;
+
 export const brasil: Theme = {
   id: 'brasil',
   name: 'Brasil Dourado',
