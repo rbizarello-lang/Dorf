@@ -1632,6 +1632,7 @@ export class World {
    * (platôs da semente e, no Relevo, o campo de altura por peça), para comparar capturas.
    */
   hillsOn = true;
+  shoreBanks = true;
   /**
    * No Relevo e na Terra com as Encostas, a altura por peça (`tileProfile`) continua sendo REGRA (encaixe, degraus, águas que descem:
    * `levelOf` segue lógico), mas o chão é desenhado no nível 0 com as Encostas por cima: sem platô por peça, sem saia, sem cachoeira
@@ -1827,7 +1828,7 @@ export class World {
       for (let i = 0; i < 6; i++) {
         const w = (i + at.rot) % 6;
         // O talude de terra também sai ao ocupar a casa. A assinatura da borda retira a faixa no mesmo refazer da emenda.
-        lone[i] = (def.edges[i] === T.Water || !!hill.corners) && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
+        lone[i] = (def.edges[i] === T.Water || (this.shoreBanks && !!hill.corners)) && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
       }
       return { hill, hand, lone, sluice, ascent, nbWater, nbSig };
     }
@@ -2317,6 +2318,9 @@ export class World {
     return !this.pieceRelief && !this.warp && !this.theme.floodplain && !this.theme.wonder?.span;
   }
 
+  /** Depuração: quantas vezes a cena reaproveitou os blocos ao desfazer. */
+  incrementalUndos = 0;
+
   /** O tabuleiro lógico já foi validado pelo replay. Só a cena que descrevia a última jogada precisa voltar. */
   undoTo(board: Board) {
     this.eggClear();
@@ -2383,8 +2387,10 @@ export class World {
     }
     this.applySeason();
     this.syncedEra = board.era;
+    // Antes da troca de era a matriz já pode estar encolhida, mesmo na cota original.
+    const interrupted = this.centerAnim >= 0;
     this.centerAnim = -1;
-    if (this.centerEra !== board.era || !this.center) this.setCenter(board.era);
+    if (interrupted || this.centerEra !== board.era || !this.center) this.setCenter(board.era);
     else this.syncCenterLift();
     this.syncHarbors(board);
     this.updateFrontier(board, true);
@@ -2395,6 +2401,7 @@ export class World {
     this.flushPools();
     this.flushClose();
     this.shadowClock = 0.25;
+    this.incrementalUndos++;
   }
 
   private removeBaked(p: Placed) {

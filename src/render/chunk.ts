@@ -1,4 +1,4 @@
-// Bloco do chão e da água de 8×8 peças (`Chunk`): só cresce, salvo a troca de trecho das Encostas (invariante 10). Saiu do
+// Bloco do chão e da água de 8×8 peças (`Chunk`): recebe novas faixas e reaproveita as que as Encostas e o desfazer liberam. Saiu do
 // world.ts no ponto 7 da auditoria (dezembro de 2026).
 import * as THREE from 'three/webgpu';
 import { efficientWater, tightBounds, tileBounds } from './boardClarity';
@@ -80,7 +80,7 @@ class ChunkMesh extends THREE.Mesh {
   }
 }
 
-/** Buffer de vértices "somente acrescenta" para o chão e a água de um bloco de 8×8 peças. */
+/** Buffers com faixas reaproveitáveis para o chão e a água de um bloco de 8×8 peças. */
 export class Chunk {
   readonly ground: ChunkMesh;
   readonly water: ChunkMesh;
