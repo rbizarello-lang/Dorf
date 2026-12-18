@@ -174,6 +174,8 @@ export const novainglaterra: Theme = {
   weather: { kind: 'leaves', colors: ['#c8421f', '#e0a02b'], density: 0.35 },
   sparkle: '#f4f5de',
   ui: { accent: '#8e2f22', panel: '#f4eee2', ink: '#2e2420', soft: '#6a5a50', frame: 'madeira', emblem: 'bordo' },
+  // Pacote de arte (A1, `?arte`): o pergaminho em volta, claro demais contra a ilha, desce como o dos temas secos; a tabela fica.
+  art: { land: 0.75 },
   grade: { shadow: '#5a6a8a', light: '#f8d8a0', saturation: 1.05 },
   atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
   season: 2,

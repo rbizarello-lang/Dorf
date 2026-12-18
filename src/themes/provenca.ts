@@ -177,6 +177,8 @@ export const provenca: Theme = {
   sparkle: '#fff6dc',
   ui: { accent: '#5e4f96', panel: '#f6f1e6', ink: '#2e2a38', soft: '#6a6478', frame: 'pedra', emblem: 'lavanda' },
   // Luz do Midi pintada por Cézanne: sombras violeta, realces de ocre claro.
+  // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6): a chapada em volta mais escura, sem tabela de cor.
+  art: { land: 0.75, lutK: 0 },
   grade: { shadow: '#6a6aa0', light: '#f6e2b2', saturation: 1.04 },
   atmos: { haze: 0.9, hazeColor: '#d8e2e8', wind: 1.2, filter: [1.0, 0.995, 1.02] },
   season: 1,

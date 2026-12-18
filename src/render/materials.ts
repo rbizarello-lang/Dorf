@@ -66,6 +66,7 @@ import {
   vec3,
   vec4,
   vertexColor,
+  reflect,
 } from 'three/tsl';
 import { GROUND_EXTENT, GROUND_SIZE, HEIGHT_RANGE, groundMap } from './groundMap';
 import { WIND_FREQ, WIND_SPEED } from '../core/worldRhythm';
@@ -73,7 +74,8 @@ import { GROUND_COLOR_RANGE, PADDY_A, TULIP_OFF, TULIP_TOP } from './groundMesh'
 import { PROP_COLOR_RANGE } from './propLayer';
 import { auroraSky } from './aurora';
 import { RIVER_DMAX, riverMap } from './riverMap';
-import { SEA_DMAX, seaMap } from './seaMap';
+import { SEA_DMAX, seaMap, wellMap } from './seaMap';
+import { ARTE, arteBuild } from './arte';
 import { CAUSTIC_FRAMES, CAUSTIC_SIZE, makeBrushTexture, makeCausticTexture, makeNoiseTexture, makeWaterTexture } from './noise';
 import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PALETTE_SIZE, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS } from './tulipFields';
 
@@ -414,7 +416,17 @@ export const indirectShare = (m: THREE.Material | null | undefined): N =>
   m && splitLit.has(m) ? luminance(indirectLight).div(luminance(output.rgb).max(1e-4)).min(1) : float(1);
 
 /** Recebe a sombra do sol e multiplica pelas nuvens (o tipo do three declara a função sem parâmetro). */
-const shadowWithClouds = Fn(([shadow]: [N]) => shadow.mul(cloudLight(positionWorld.xz))) as unknown as () => THREE.Node;
+const plainShadow = Fn(([shadow]: [N]) => shadow.mul(cloudLight(positionWorld.xz))) as unknown as () => THREE.Node;
+/**
+ * Pacote `?arte=sombra` (A1): o que a sombra tira do sol volta na cor fria do tema (`ARTE.shadowTint`; preto = a sombra de sempre).
+ * A sombra passa de escalar a cor, e o three a multiplica pela cor da luz direta do mesmo jeito. Só entra no shader com `?arte`.
+ */
+const tintedShadow = Fn(([shadow]: [N]) => {
+  const s = shadow.mul(cloudLight(positionWorld.xz));
+  return vec3(s).add(vec3(float(1).sub(s)).mul(ARTE.shadowTint));
+}) as unknown as () => THREE.Node;
+/** A sombra que os materiais recebem; a escolha acontece quando o shader é montado, depois de o `main.ts` decidir o `?arte`. */
+const shadowWithClouds = ((shadow: N) => ((arteBuild.compiled ? tintedShadow : plainShadow) as unknown as (s: N) => N)(shadow)) as unknown as () => THREE.Node;
 
 /** Cordilheira do entorno (`Theme.relief.range`, `rangeLayer.ts`): cores e cotas dos andares da montanha; o World as põe ao trocar de tema. */
 export const RANGE = {
@@ -1755,7 +1767,13 @@ export function makeVoidMaterial() {
   const p = positionWorld.xz;
   const d = coast;
   const t = U.time;
-  const far = smoothstep(u.radius.add(3), u.radius.add(11), length(p.sub(u.center)));
+  // Pacote de arte (A1, `?arte`): os nós abaixo marcados com `arte` só entram no shader com a chave (`arteBuild.compiled`).
+  const arte = arteBuild.compiled;
+  let far: N = smoothstep(u.radius.add(3), u.radius.add(11), length(p.sub(u.center)));
+  // `?arte=fundo`: o mar desbota para o fundo mais longe, para o largo escuro aparecer antes da névoa.
+  if (arte) far = mix(far, smoothstep(u.radius.add(6), u.radius.add(20), length(p.sub(u.center))), ARTE.fundo);
+  // `?arte=poco`: 1 dentro de uma casa vazia fechada (`wellMap`, escrito pelo World na CPU), 0 fora.
+  const enc: N = arte ? texture(wellMap.texture, p.div(GROUND_EXTENT * 2).add(0.5)).r.mul(ARTE.poco).toVar() : float(0);
   const big = texture(waterTex, p.mul(0.23).add(vec2(t.mul(-0.004), t.mul(0.006))));
   const wA = texture(waterTex, p.div(1.35).add(vec2(t.mul(0.011), t.mul(-0.007))));
   const wB = texture(waterTex, p.div(1.1).add(vec2(t.mul(-0.009).add(0.37), t.mul(0.008).add(0.61))));
@@ -1769,7 +1787,9 @@ export function makeVoidMaterial() {
   const fineWave = mix(float(0.22), float(0.72), activity).mul(float(1).sub(pixelFade.mul(0.75)));
   const oldSlope = wave.mul(0.5).add(big.rg.sub(0.5).mul(0.35));
   const calmSlope = wave.mul(0.5).mul(fineWave).add(big.rg.sub(0.5).mul(0.18));
-  const slope = mix(oldSlope, calmSlope, u.glint).mul(u.sea).mul(float(1).sub(far.mul(0.6)));
+  let slope: N = mix(oldSlope, calmSlope, u.glint).mul(u.sea).mul(float(1).sub(far.mul(0.6)));
+  // A lagoa do poço fica quase parada.
+  if (arte) slope = slope.mul(float(1).sub(enc.mul(0.7)));
   const nW = vec3(normalWorld.x.sub(slope.x), normalWorld.y, normalWorld.z.sub(slope.y)).normalize();
   m.normalNode = cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize();
   // Brilho do sol com teto (visual, rodada 2, item 1.4): com a câmera longe as ondas ficam menores que o pixel, a normal muda de um
@@ -1791,26 +1811,75 @@ export function makeVoidMaterial() {
     // Água: do raso turquesa ao fundo, acompanhando a distância; ondas escuras e claras.
     const depth = smoothstep(0.1, 2.6, dd);
     let water: N = mix(u.shallow, u.deep, depth.pow(0.7));
+    if (arte) {
+      // `?arte=fundo`: rampa longa (até 5,6 da costa, perto do limite do `seaMap`, em vez de 2,6) e, além dela, o largo que escurece
+      // pela distância à ilha. A ilha passa a ser a parte clara da tela.
+      const depthLong = smoothstep(0.05, 5.6, dd).pow(0.55);
+      const open = smoothstep(u.radius.sub(1), u.radius.add(10), length(p.sub(u.center)));
+      water = mix(water, mix(u.shallow, u.deep, depthLong), ARTE.fundo);
+      water = mix(water, (u.deep as N).mul(vec3(0.55, 0.62, 0.72)), open.mul(ARTE.fundo).mul(0.75));
+    }
     water = water.mul(float(0.9).add(wA.b.mul(0.2)).add(wB.b.mul(0.1)).sub(0.1));
+    if (arte) {
+      // Fundo à vista no raso: areia com marcas de onda e pedras escuras, através de uma água que absorve com a profundidade, e uma
+      // cáustica fina, lenta e só de dia, até 0,75 da costa. Fora dos poços.
+      const bedN = texture(noiseTex, p.mul(1.3)).b;
+      const ripple = sin(p.x.mul(6).add(p.y.mul(2.5)).add(bedN.mul(7))).mul(0.5).add(0.5);
+      const stones = smoothstep(0.7, 0.78, texture(noiseTex, p.mul(0.85).add(0.3)).g);
+      const bed = u.sandCol.mul(float(0.72).add(ripple.mul(0.14)).add(bedN.mul(0.12))).mul(float(1).sub(stones.mul(0.5)));
+      const open = ARTE.fundo.mul(float(1).sub(enc));
+      water = mix(water, bed.mul(u.shallow.mul(0.7).add(0.42)), exp(dd.mul(-2.6)).mul(open).mul(0.5));
+      const c1 = texture(waterTex, p.mul(3.1).add(vec2(t.mul(0.012), t.mul(0.007)))).b;
+      const c2 = texture(waterTex, p.mul(3.7).add(vec2(t.mul(-0.009), t.mul(0.011))).add(0.41)).b;
+      const cShallow = float(1).sub(smoothstep(0.25, 0.75, dd)).mul(float(1).sub(pixelFade));
+      water = water.add(smoothstep(0.05, 0, abs(c1.sub(c2))).mul(cShallow).mul(open).mul(float(1).sub(U.night)).mul(0.14));
+    }
     // Brilho do céu pela inclinação da onda (Fresnel simples): mais forte rente ao horizonte.
     const fres = float(1).sub(dot(view, nW).max(0)).pow(4).mul(0.85).add(0.04);
     water = mix(water, u.sky, fres.mul(float(1).sub(far)).mul(0.45));
     // Aurora boreal (Theme.skyFx): a cortina refletida no mar; some com `U.aurora` em 0.
     water = water.add(auroraSky(vec3(view.x.negate(), view.y, view.z.negate())).mul(float(1).sub(far)).mul(fres.mul(1.2).add(0.35)));
+    if (arte) {
+      // `?arte=nuvem`: reflexo das nuvens. O raio refletido sobe até a camada das nuvens e lê a mesma cobertura que faz a sombra
+      // (`cloudPuff`): manchas claras que andam no mar com as nuvens. Mais fraco onde o tema pede (`Theme.art.cloudGlint`); à noite quase somem.
+      const R = reflect(view.negate(), nW);
+      const at = p.add(R.xz.mul(float(CLOUD_BASE + 0.6).sub(positionWorld.y).div(R.y.max(0.08))));
+      const cloudR = cloudPuff(at).add(smoothstep(0.5, 0.72, cloudField(at)).mul(0.35)).min(1);
+      const veil = cloudR.mul(fres.mul(0.9).add(0.1)).mul(ARTE.nuvem).mul(ARTE.cloudGlint).mul(float(1).sub(far)).mul(float(1).sub(U.night.mul(0.8)));
+      water = mix(water, mix(u.sky, vec3(1), 0.3).mul(float(1).sub(U.night.mul(0.7))), veil);
+    }
     // Espuma: a faixa que avança e recua sobre a areia, mais a renda de dois ruídos.
     const lap = sin(t.mul(1.05).add(big.b.mul(10))).mul(0.06).add(0.3);
     const foamEdge = smoothstep(lap.sub(0.15), lap.sub(0.03), dd).mul(float(1).sub(smoothstep(lap, lap.add(0.17), dd)));
     const n1 = texture(waterTex, p.mul(2.1).add(vec2(t.mul(0.021), t.mul(-0.013)))).b;
     const n2 = texture(waterTex, p.mul(2.9).add(vec2(t.mul(-0.017), t.mul(0.019))).add(0.5)).b;
     const lace = smoothstep(0.09, 0, abs(n1.sub(n2))).mul(float(1).sub(smoothstep(0.35, 0.95, dd))).mul(smoothstep(0.1, 0.25, dd));
-    const foam = max(foamEdge, lace.mul(0.8)).clamp(0, 1).mul(float(1).sub(far));
+    let foam: N = max(foamEdge, lace.mul(0.8)).clamp(0, 1).mul(float(1).sub(far));
+    if (arte) {
+      // `?arte=costa`: uma ou duas faixas finas de espuma que nascem na arrebentação e se afastam devagar (0,05 de fase por segundo do
+      // mundo: cada faixa leva uns 20 s para sumir), quebradas pelo ruído e só até 1,1 da costa. Abaixo de um pixel elas apagam.
+      const ph = dd.mul(1.6).sub(t.mul(0.05)).add(big.b.mul(0.9));
+      const sph = fract(ph);
+      const line = smoothstep(0.07, 0.02, min(sph, float(1).sub(sph))).mul(smoothstep(0.46, 0.62, n1.add(n2).mul(0.5).add(big.b.mul(0.35))));
+      const bands = line.mul(float(1).sub(smoothstep(0.6, 1.1, dd))).mul(smoothstep(0.34, 0.46, dd)).mul(float(1).sub(pixelFade.mul(0.7))).mul(0.4);
+      foam = mix(foam, max(max(foamEdge, lace.mul(0.6)), bands).clamp(0, 1).mul(float(1).sub(far)), ARTE.costa);
+      foam = foam.mul(float(1).sub(enc.mul(0.85)));
+    }
     const foamCol = vec3(0.97, 0.98, 1).mul(float(1).sub(U.night.mul(0.45)));
     // Areia molhada logo abaixo da espuma, seca mais perto da peça.
     const wet = smoothstep(0.0, 0.3, dd);
     const sandNear = mix(u.sandCol, u.sandCol.mul(0.78), wet);
     const shore = smoothstep(u.sandK.mul(0.34), u.sandK.mul(0.2), dd);
-    let col: N = mix(water, sandNear, shore);
+    let col: N = mix(water, sandNear, arte ? shore.mul(float(1).sub(enc.mul(0.9))) : shore);
     col = mix(col, foamCol, foam);
+    if (arte) {
+      // Poço: lagoa rasa e clara (o júri leu a água funda no poço como um buraco escuro). Fundo claro do tema, um anel mais claro colado
+      // na parede, o céu refletido por cima e uma linha molhada fina no pé da parede. À noite a lagoa volta a ser água (clara ela brilhava).
+      const rim = smoothstep(0.45, 0.05, dd);
+      const floorC = mix(ARTE.lagoon, u.shallow, 0.25).mul(float(0.94).add(wA.b.mul(0.08)));
+      const lagoon = mix(mix(floorC, floorC.mul(1.1).add(0.03), rim.mul(0.6)), u.sky, fres.mul(0.4).add(0.06)).add(foamCol.mul(smoothstep(0.09, 0.0, dd)).mul(0.3));
+      col = mix(col, lagoon, enc.mul(float(1).sub(U.night.mul(0.6))));
+    }
     // Longe: a cor do fundo (a mesma da névoa).
     return mix(col, u.bg.mul(0.9), far.mul(0.85));
   })();
@@ -1860,10 +1929,14 @@ export function makeVoidMaterial() {
   const emitK = mix(mix(float(1 - 0.4 * 0.95), float(0.2).mul(dim), u.sea), float(0.45).mul(dim), u.sand);
   // Sombra de contato: o entorno escurece suave ao pé das laterais (distância do `seaMap`, que cada
   // peça pinta ao assentar), no lugar da faixa clara sem sombra sob as bordas.
-  const lit = surround.mul(footShade(d));
+  // No poço do pacote `?arte=poco`, a sombra de contato pesa menos e a lagoa guarda um pouco de luz própria: cercada de paredes, ela
+  // ficava na sombra das peças e lia como buraco.
+  const lit = surround.mul(arte ? mix(footShade(d), float(1), enc.mul(0.6)) : footShade(d));
   m.colorNode = lit.mul(LIT);
-  m.emissiveNode = lit.mul(emitK);
+  m.emissiveNode = arte ? lit.mul(emitK.add(enc.mul(u.sea).mul(0.18).mul(dim))) : lit.mul(emitK);
   m.fog = true;
+  // `?arte=nuvem`: a sombra das nuvens também cai no entorno (sem a chave ela para na beira da ilha).
+  if (arte) m.receivedShadowNode = Fn(([shadow]: [N]) => shadow.mul(mix(float(1), cloudLight(positionWorld.xz), ARTE.nuvem))) as unknown as () => THREE.Node;
   return { material: m, u };
 }
 
