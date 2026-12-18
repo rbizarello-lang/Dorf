@@ -84,6 +84,9 @@ const cases = [
   // que também cobre a mudança de nível com a partida aberta. Troca: qualidade pelo menu do botão e
   // hora pelo botão de hora (ciclo dawn, aurora, day, golden, dusk, night).
   { name: 'ao-vivo-webgl', q: 'theme=holanda&seed=3&auto=6&quality=low&time=day&webgl', backend: 'webgl2', tiles: 7, live: true },
+  // Pouso da peça (A3, landing.ts): os efeitos e o som saem no quadro do contato com o chão (aos 0,27 s), uma vez só, e a jogada
+  // desfeita antes do contato não dá nenhum. Com o mundo parado pelo `__drop`, quadro a quadro.
+  { name: 'pouso-webgl', q: 'theme=holanda&seed=3&auto=6&quality=low&mode=zen&webgl', backend: 'webgl2', tiles: 7, pouso: true },
 ];
 
 // Orçamentos de desempenho (O4, docs/propostas/otimizacao/PLANO.md, e ponto 5 da auditoria): o que se conta sem GPU e não depende da
@@ -402,6 +405,53 @@ for (const c of chosen) {
     await wait(1500);
     await run(() => window.__goto(0, 0, 8));
     await wait(1500);
+  }
+  if (c.pouso && stats?.tiles >= want(c) && !errors.length) {
+    const wait = (ms) => page.waitForTimeout(ms);
+    const run = (f, ...a) => page.evaluate(f, ...a);
+    const count = () => run(() => window.__contacts().length);
+    const seek = async (t) => {
+      await run((x) => window.__drop(x), t);
+      await wait(400);
+    };
+    const n0 = await count();
+    await seek(0);
+    await run(() => window.__placeBest());
+    await seek(0.26);
+    const early = (await count()) - n0;
+    await seek(0.28);
+    const at = (await count()) - n0;
+    const last = await run(() => window.__contacts().at(-1));
+    await seek(0.6);
+    const after = (await count()) - n0;
+    if (early !== 0) errors.push(`pouso: ${early} contato(s) antes de a peça tocar o chão (0,26 s)`);
+    if (at !== 1 || after !== 1) errors.push(`pouso: esperado um contato aos 0,28 s e nenhum depois, saíram ${at} e ${after}`);
+    if (last && !(last.t >= 0.27 && last.t <= 0.29)) errors.push(`pouso: o contato saiu aos ${last.t} s da queda, não aos 0,27`);
+    // Desfazer com a peça no ar: o contato da jogada desfeita não sai.
+    await seek(1.5);
+    await run(() => window.__drop());
+    await wait(500);
+    const n1 = await count();
+    await seek(0);
+    await run(() => window.__placeBest());
+    await seek(0.1);
+    await run(() => window.__undoMove?.());
+    await wait(300);
+    await run(() => window.__drop());
+    await wait(1500);
+    const ghost = (await count()) - n1;
+    if (ghost !== 0) errors.push(`pouso: a jogada desfeita antes do contato ainda deu ${ghost} contato(s)`);
+    // Mapa refeito com a peça no ar (a partida continua): o contato sai uma vez, na reconstrução, e não de novo depois.
+    await seek(0);
+    await run(() => window.__placeBest());
+    await seek(0.1);
+    await run(() => window.__rebuildScene());
+    await seek(0.6);
+    await run(() => window.__drop());
+    await wait(1500);
+    const kept = (await count()) - n1;
+    if (kept !== 1) errors.push(`pouso: o mapa refeito com a peça no ar deu ${kept} contato(s), esperado 1`);
+    console.log(`  pouso: contato aos ${last?.t?.toFixed(3)} s da queda (0 antes, ${after} depois), desfeita no ar: ${ghost}, refeita no ar: ${kept}`);
   }
   const problems = [...errors];
   if (!stats) problems.push('o jogo não desenhou nenhum quadro (window.__stats vazio)');

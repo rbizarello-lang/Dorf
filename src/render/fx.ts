@@ -224,6 +224,21 @@ export class Sprites {
     }
   }
 
+  /**
+   * Poeira do pouso novo (`landing.ts`): rente ao chão, saindo do contorno do hexágono (não de um círculo), devagar e mais demorada
+   * que a de `dust`. Lê como o ar empurrado pela peça, não como uma explosão.
+   */
+  dustRing(x: number, z: number, color: THREE.Color, n: number, y0 = 0) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.15;
+      // Raio do hexágono (vértices em 0°, 60°...) na direção a.
+      const sector = (((a % (Math.PI / 3)) + Math.PI / 3) % (Math.PI / 3)) - Math.PI / 6;
+      const r = (0.92 * Math.cos(Math.PI / 6)) / Math.cos(sector);
+      const sp = 0.22 + Math.random() * 0.2;
+      this.soft.add({ x: x + Math.cos(a) * r, y: y0 + 0.012, z: z + Math.sin(a) * r, vx: Math.cos(a) * sp, vy: 0.03 + Math.random() * 0.04, vz: Math.sin(a) * sp, age: 0, life: 1.3 + Math.random() * 0.5, size: 0.09 + Math.random() * 0.06, grow: 2.2, color, alpha: 0.42, drag: 2.2, gravity: 0.01, seed: Math.random() });
+    }
+  }
+
   /** Faíscas douradas que sobem e caem (encaixe perfeito, missão, peça cercada). */
   sparkle(x: number, z: number, color: THREE.Color, n: number, y = 0) {
     for (let i = 0; i < n; i++) {
