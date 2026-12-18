@@ -22,10 +22,11 @@ export function islandCircle(centers: readonly { x: number; z: number }[]): { x:
  * Largura da faixa nítida da profundidade de campo do Cinema (`P.focalLength`, em unidades do mundo). O ponto de foco fica onde
  * está (a distância ao alvo, `eye`); a faixa passa a cobrir a ilha inteira: a profundidade da beira mais perto e da mais longe do
  * círculo, na direção em que a câmera olha, vezes `ISLE_DOF`. No `DepthOfFieldNode` o borrão é `smoothstep(0, focalLength, |z - foco|)`:
- * com 3× a beira da ilha fica com 26% do borrão máximo, e o mar além dela borra como antes. Nunca estreita a de sempre (`base`).
+ * com 6× a beira da ilha fica com 7% do borrão máximo (com 3×, 26%: no Cinema a ilha seguia com 60% do detalhe da Alta), o mar a
+ * uma ilha de distância da beira com 26% e o largo como antes. Nunca estreita a de sempre (`base`).
  * `along` é a distância (no chão) do alvo da câmera ao centro do círculo, na direção do olhar; `cosPitch`, o cosseno da inclinação.
  */
-export const ISLE_DOF = 3;
+export const ISLE_DOF = 6;
 export function isleFocalLength(base: number, eye: number, along: number, r: number, cosPitch: number): number {
   const back = Math.max(0, along + r) * cosPitch;
   const front = Math.min(eye * 0.65, Math.max(0, r - along) * cosPitch);
