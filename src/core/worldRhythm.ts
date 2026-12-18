@@ -105,3 +105,53 @@ function snapSeason(f: SeasonFade, season: 0 | 1 | 2 | 3) {
 
 /** Estação inteira mais perto da desenhada (para quem decide por estação no CPU: fumaça do inverno, flores da primavera). */
 export const seasonIndex = (shown: number) => (Math.round(shown) % 4) as 0 | 1 | 2 | 3;
+
+// Tabuleiro que cresce (A11, `?cresce=1`): a jogada que muda as vizinhas (Paisagem viva, Encostas, camada dos detalhes vivos) faz as
+// árvores, casas e enfeites que mudaram crescerem em onda a partir do contato da peça, em vez de trocarem num quadro. O estado final
+// continua saindo só do tabuleiro (`buildTile`, invariante 3): a onda decide só quando cada instância chega a ele.
+
+/** Ritmo da onda: velocidade (unidades do mundo por segundo, a partir da borda da peça que pousou) e duração de cada instância (s do mundo). */
+export const GROW = {
+  speed: 2.4,
+  dur: 0.65,
+  /** Tamanho de partida do que nasce (e de chegada do que sai), em fração do final. */
+  seed: 0.02,
+  /** A onda parte da borda da peça (fração do raio): o que está dentro dela começa no contato. */
+  edge: 0.85,
+} as const;
+
+/** Segundos depois do contato em que começa a instância a `d` unidades do centro da peça que pousou (`hexR`: raio da peça). */
+export const growDelay = (d: number, hexR: number) => Math.max(0, d - hexR * GROW.edge) / GROW.speed;
+
+/** Curva de quem cresce: sai rápido, passa ~5% do tamanho final e assenta. */
+export function growEase(u: number): number {
+  if (u <= 0) return 0;
+  if (u >= 1) return 1;
+  const v = u - 1;
+  return 1 + 2.2 * v * v * v + 1.2 * v * v;
+}
+
+/**
+ * Forma de partida de uma instância que nasce (ou de chegada da que sai): a matriz `end` (16 números, coluna a coluna) encolhida a
+ * `GROW.seed`. Construções (`rises`) encolhem só na altura do próprio eixo: sobem do chão em vez de brotar de um ponto.
+ */
+export function seedShape(end: ArrayLike<number>, rises: boolean): Float32Array {
+  const out = Float32Array.from(end);
+  for (let c = 0; c < 3; c++) {
+    if (rises && c !== 1) continue;
+    for (let e = 0; e < 3; e++) out[c * 4 + e] *= GROW.seed;
+  }
+  return out;
+}
+
+/** Só a posição mudou (a encosta subiu ou baixou a instância): ela acompanha o chão, que troca num quadro, e fica fora da onda. */
+export function onlyMoved(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
+  for (let e = 0; e < 12; e++) if (Math.abs(a[e] - b[e]) > 1e-5) return false;
+  return true;
+}
+
+/** Mistura `from` → `to` em `k` (pode passar de 1) em `out`. */
+export function growMix(from: ArrayLike<number>, to: ArrayLike<number>, k: number, out: Float32Array): Float32Array {
+  for (let e = 0; e < 16; e++) out[e] = from[e] + (to[e] - from[e]) * k;
+  return out;
+}
