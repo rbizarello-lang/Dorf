@@ -47,6 +47,7 @@ const ALL = [
   ['life-upload'],
   ['zoom-standby'],
   ['modelos'],
+  ['marcos'],
   ['ground-mesh'],
   ['undo-ground'],
   ['falls'],

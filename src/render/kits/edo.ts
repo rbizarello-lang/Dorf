@@ -2,13 +2,11 @@ import * as THREE from 'three/webgpu';
 import type { KitPart, KitTools } from './brasil';
 import type { Prims } from './inverno';
 import { onFace, prism } from './cidade';
-import { lathe, loft, sculpt, type SPart, type V3 } from './escultura';
-import { MARK_LIGHTS } from './luzes';
+import { lathe, loft, type SPart, type V3 } from './escultura';
 
 // O Japão de Edo do estudo da arquitetura (docs/propostas/arquitetura/ESTUDO.md, seção Oriente, decisão D3): os telhados da
 // casa de comerciante (duas águas de telha com o beiral para a rua, o de quatro águas com empena e o de colmo da primeira
-// era), o pagode de cinco andares e o santuário xintoísta com o torii, marcos em escala e esculpidos, com versão leve de
-// longe, e as quatro eras do Centro da vila (`center: 'joka'`), da aldeia de colmo à torre do castelo.
+// era) e as quatro eras do Centro da vila (`center: 'joka'`), da aldeia de colmo à torre do castelo.
 
 type Col = THREE.ColorRepresentation;
 type C3 = [string, string, string];
@@ -94,7 +92,7 @@ export function kayabukiRoof(T: KitTools, w: number, h: number, d: number): { pa
   return { parts, top: yr + 0.008 };
 }
 
-// ---------------------------------------------------------------- ferramentas dos marcos e do Centro
+// ---------------------------------------------------------------- ferramentas do Centro
 
 export interface EdoColors {
   /** Madeira escura, reboco claro, telha cinza de forno, pedra, colmo, vermelhão, ouro, casca de cipreste, parede de terra, janela. */
@@ -239,91 +237,6 @@ function tools(P: Prims, c: EdoColors, parts: SPart[], far = false) {
     for (const i of [-1, 0, 1]) add(P.box(0.006 * k, 0.012 * k, 0.0012, x + i * 0.022 * k, ry - 0.012 * k, rz), '#f6f2e6');
   };
   return { add, wall, tiled, ridge, gable, irimoya, thatch, win, door, panel, post, torii, toro, nobori, honden };
-}
-
-// ---------------------------------------------------------------- marcos
-
-/** Tamanho dos dois marcos sobre o desenho (vezes o `landmarkScale` do tema). */
-const GOJU_K = 1.3, JINJA_K = 1.3;
-
-/**
- * O marco `gojunoto`: o pagode budista de cinco andares (Hōryū-ji, Tō-ji, Kōfuku-ji). Planta quadrada sobre a base de pedra,
- * cinco beirais fundos de cantos arrebitados que diminuem pouco de um andar para o outro, o corpo de vermelhão com os panos
- * de reboco e, no alto, a agulha de bronze com os nove anéis (`sōrin`). Cores: vermelhão, telha, bronze dourado.
- */
-export function gojunotoGeometry(P: Prims, [red, tile, gold]: C3, win: Col, far = false): THREE.BufferGeometry {
-  const c: EdoColors = { wood: '#4a3528', plaster: '#efe6d2', tile, stone: '#a9a69b', thatch: '#b7a26c', red, gold, bark: '#5b4a3c', earth: '#cbb894', win };
-  const parts: SPart[] = [];
-  const t = tools(P, c, parts, far);
-  t.add(P.box(0.136, 0.012, 0.136), c.stone, { grad: [0.82, 1.04, 0, 0.012] });
-  if (!far) for (let k = 0; k < 4; k++) t.add(onFace(P.box(0.04, 0.007, 0.012, 0, 0, 0.006), (k * Math.PI) / 2, 0.068, 0), shade(c.stone, 0.92));
-  // Par de lanternas de pedra na frente da plataforma: de noite o pé do pagode fica aceso (estudo da luz, onda 2).
-  if (MARK_LIGHTS) for (const s of [1, -1]) t.toro(s * 0.05, 0.012, 0.055, 1.15);
-  let y = 0.012;
-  for (let i = 0; i < 5; i++) {
-    const bw = 0.034 - i * 0.0038, bh = i === 0 ? 0.046 : 0.034, ew = 0.08 - i * 0.0088, last = i === 4;
-    t.add(P.box(2 * bw, bh, 2 * bw, 0, y, 0), red, { grad: [0.8, 1.04, y, y + bh] });
-    if (!far) {
-      for (let k = 0; k < 4; k++) {
-        const a = (k * Math.PI) / 2;
-        if (i === 0) {
-          // Térreo: a porta de duas folhas no meio e as janelas de grade verde dos lados.
-          t.panel(a, bw, y + 0.005, 0, 0, 0, 2 * bw - 0.01, bh - 0.012);
-          t.add(onFace(pane(0.018, 0.026), a, bw + 0.0014, y + 0.005, 0, 0), shade(c.wood, 0.8));
-          for (const s of [1, -1]) t.add(onFace(pane(0.011, 0.016, s * 0.02), a, bw + 0.0014, y + 0.011, 0, 0), '#4f7a5c');
-        } else {
-          t.panel(a, bw, y + 0.008, 0, 0, 0, 2 * bw - 0.012, bh - 0.013);
-          t.add(onFace(pane(0.01, bh - 0.02), a, bw + 0.0014, y + 0.0115, 0, 0), '#4f7a5c');
-        }
-      }
-      // A varanda de balaústres de cada andar de cima, pousada no telhado de baixo.
-      if (i > 0) t.add(P.box(2 * bw + 0.016, 0.0035, 2 * bw + 0.016, 0, y + 0.004, 0), shade(red, 0.82));
-      t.add(P.box(2 * bw + 0.008, 0.004, 2 * bw + 0.008, 0, y + bh - 0.004, 0), shade(c.wood, 0.9));
-    }
-    y += bh;
-    const rise = last ? 0.04 : 0.024, nb = last ? 0 : bw - 0.0038 + 0.004;
-    t.tiled(ew, ew, y, rise, nb, nb, 0, 0, 0.0095 - i * 0.001);
-    y += last ? rise : rise - 0.006;
-  }
-  // Agulha (`sōrin`): a caixa do orvalho, a tigela virada, os nove anéis e a joia.
-  if (far) t.add(P.cone(0.007, 0.105, 4, 0, y - 0.004, 0), gold);
-  else {
-    const prof: [number, number][] = [[0.011, y - 0.004], [0.011, y + 0.004], [0.0075, y + 0.006], [0.0085, y + 0.012], [0.003, y + 0.016]];
-    for (let k = 0; k < 7; k++) prof.push([0.0092 - k * 0.0008, y + 0.021 + k * 0.0095], [0.003, y + 0.0256 + k * 0.0095]);
-    prof.push([0.0048, y + 0.091], [0.0022, y + 0.098], [0.004, y + 0.104], [0, y + 0.113]);
-    t.add(lathe(prof, 6, 0, 0), gold, { soft: 30, glow: 0.2, grad: [0.86, 1.12, y, y + 0.113] });
-  }
-  return sculpt(P, parts).scale(GOJU_K, GOJU_K, GOJU_K);
-}
-
-/**
- * O marco `jinja`: o santuário xintoísta da aldeia. O salão de vermelhão e reboco sobre a plataforma de pedra, de telhado de
- * casca de cipreste com as tesouras e os troncos na cumeeira; à frente, o grande torii, o par de lanternas de pedra e as
- * flâmulas. Cores: vermelhão, casca do telhado, ouro.
- */
-export function jinjaGeometry(P: Prims, [red, bark, gold]: C3, win: Col, far = false): THREE.BufferGeometry {
-  const c: EdoColors = { wood: '#5a4030', plaster: '#f1e9d6', tile: '#4b5462', stone: '#a9a69b', thatch: '#b7a26c', red, gold, bark, earth: '#cbb894', win };
-  const parts: SPart[] = [];
-  const t = tools(P, c, parts, far);
-  // O santuário fica no alto: o terraço de arrimo de pedra, a escadaria larga e o torii ao pé dela.
-  const Y = 0.05, N = far ? 3 : 6;
-  t.add(loft([rect(0, 0.108, 0.086, 0, -0.04), rect(Y, 0.1, 0.08, 0, -0.04)], [false, true]), c.stone, { grad: [0.74, 1.04, 0, Y] });
-  for (let i = 0; i < N; i++) t.add(P.box(0.066, Y * (1 - (i + 0.5) / N), 0.052 / N + 0.001, 0, 0, 0.04 + (i + 0.5) * (0.052 / N)), shade(c.stone, 0.9 + (i % 2) * 0.07));
-  if (!far) for (const s of [1, -1]) t.add(loft([rect(0, 0.005, 0.03, s * 0.038, 0.066), rect(0.012, 0.005, 0.03, s * 0.038, 0.066), rect(Y + 0.008, 0.005, 0.004, s * 0.038, 0.042)], [true, true]), shade(c.stone, 0.84));
-  t.honden(0, Y, -0.066, 1.12);
-  t.torii(0, 0, 0.122, 0.13, 0.19);
-  for (const s of [1, -1]) {
-    t.toro(s * 0.064, Y, 0.016, 1.3);
-    t.toro(s * 0.058, 0, 0.1, 1.25);
-    t.nobori(s * 0.096 - 0.01, 0, 0.112, 0.18);
-  }
-  // Cerca baixa de vermelhão (`tamagaki`) em volta do terraço, aberta na escada.
-  if (!far) {
-    for (const s of [1, -1]) t.add(P.box(0.004, 0.014, 0.156, s * 0.096, Y, -0.04), red);
-    t.add(P.box(0.194, 0.014, 0.004, 0, Y, -0.118), red);
-    for (const s of [1, -1]) t.add(P.box(0.058, 0.014, 0.004, s * 0.068, Y, 0.038), red);
-  }
-  return sculpt(P, parts).scale(JINJA_K, JINJA_K, JINJA_K);
 }
 
 // ---------------------------------------------------------------- Centro da vila

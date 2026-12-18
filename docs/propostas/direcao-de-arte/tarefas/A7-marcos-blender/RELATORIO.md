@@ -1,5 +1,19 @@
 # A7 · Marcos das nove paisagens
 
+## Integração no jogo (Claude, 18/12)
+
+Os 17 marcos das duas coleções estão no jogo, com as mesmas chaves de kit da A6 (`stave`, `kerk`, `stellingmolen`, `romanica`, `meetinghouse`, `kilise`, `bizantina`, `pilone`, `capela`, `matriz`, `ermida`, `bulbo`, `campanile`, `gojunoto`, `jinja`, `pigeonnier`, `schoolhouse`), ligados por padrão: as formas são as que o Roger aprovou nas pranchas.
+
+- **Compactação:** em vez de embutir os vértices (~250 a 400 KB comprimidos para as 34 malhas), os geradores do Blender (`scripts/blender/marcos.py` e `paisagens.py`) foram portados linha a linha para TypeScript (`src/render/kits/marcos*.ts`). O jogo monta cada malha ao aplicar o tema, ~10 ms por malha. O pacote cresceu ~7 KB comprimidos (884,4 → 891,7 KB, teto 930) e o código dos 16 marcos antigos saiu (~75 KB sem comprimir).
+- **Fidelidade:** `scripts/marcos.mjs` roda os geradores no Blender 5.2.2 (o pacote `bpy` do PyPI serve) e compara as 34 malhas do jogo com as do Blender: os vértices (até 2 × 10⁻⁶), as faces, as cores, o número de triângulos e a diagonal de cada polígono torto saem iguais. Onde o Blender triangula de um jeito que a orelha não reproduz (quadriláteros tortos dos beirais do pagode e das chaminés da Capadócia, polígonos com faces duplicadas que o `validate` corta) os triângulos dele vão em `marcos.data.ts` (11 KB, gerado).
+- **Escala:** a altura sai da casa mais alta de cada tema (1,61 a 1,91 vezes, a razão do ateliê), então o `villageMark` acha escala 1 e `lift` 1 em todos os temas: os quatro marcos esticados da A6 deixaram de esticar. A pegada (`MARK_SPAN`) é a do corpo medido, dentro do raio 0,42. O moinho usa as pás do jogo na escala do ateliê (`marcoSails`, o cubo a 1,03 de altura no mundo).
+- **Miolo e adro:** o centro de cada tema é o do ateliê. Na Capadócia a igreja escavada (`kilise`) e a de cúpula (`bizantina`) saíram da mesma altura e a regra da A6 (o mais alto) pegava a de cúpula; o campo novo `Theme.coreMark` fixa a escavada. Como os marcos novos ocupam a reserva inteira, uma casa vizinha chegou a tapar a porta da matriz do Brasil: o marco do miolo reserva agora um disco à frente da fachada (o adro, onde fica a fogueira).
+- **Custo** (smoke, grupo `orcamento`, WebGL2 por software): 61 peças na Alta, 306,3 → 300,4 mil triângulos (−1,9%), 156 draw calls e 59 programas iguais; 300 peças na Alta 1,47 milhão de triângulos, 185 draw calls; de perto 3,23 milhões; Baixa 0,94 milhão. Memória JS do caso de 61 peças: 76 → 78 MB nas duas rodadas (76,8 → 77,8 MB depois de forçar a coleta: o código dos geradores; as malhas ficam fora do heap); o teto subiu de 78 para 80.
+- **Pranchas no jogo** (Alta, semente 11, 60 peças, câmera no miolo, antes à esquerda): [jogo-1](jogo-1.jpg) Holanda, Egito, Oriente; [jogo-2](jogo-2.jpg) Brasil, Inverno, Alpes; [jogo-3](jogo-3.jpg) Provença, Nova Inglaterra, Capadócia.
+- **Falta:** a medida na RTX 3060 e a olhada em 4K no jogo publicado depois do merge (D5), a troca perto/longe e a noite na placa.
+- **Testes:** `tests/marcos.ts` confere triângulos de perto e de longe, pé no chão, raio, razão de altura, cor de janela acesa, a mesma unidade de perto e de longe e o cubo das pás.
+
+
 ## Coleção II · Dez marcos
 
 O [guia de integração para o Claude](INTEGRACAO-CLAUDE.md) reúne a fonte do Blender, as medidas e as pranchas de dia, noite, verso e comparação de escala.

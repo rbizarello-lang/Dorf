@@ -1,14 +1,12 @@
 import * as THREE from 'three/webgpu';
 import type { Prims } from './inverno';
-import { lathe, loft, sculpt, type SPart, type V3 } from './escultura';
+import { lathe, loft, type SPart, type V3 } from './escultura';
 import { MARK_LIGHTS } from './luzes';
 
-// O Nilo do estudo da arquitetura (docs/propostas/arquitetura/ESTUDO.md, seção Egito): o templo de pilone e a capela de túmulo
-// de Deir el-Medina, marcos em escala e esculpidos, com versão leve de longe, e as quatro eras do Centro da vila (`center:
+// O Nilo do estudo da arquitetura (docs/propostas/arquitetura/ESTUDO.md, seção Egito): as quatro eras do Centro da vila (`center:
 // 'templo'`). A cor forte (azul egípcio, vermelho, verde dos capitéis) fica aqui, no templo: nas casas ela está só na porta.
 
 type Col = THREE.ColorRepresentation;
-type C3 = [string, string, string];
 
 const DARK = '#2a211c';
 const shade = (c: Col, k: number) => new THREE.Color(c).multiplyScalar(k);
@@ -137,52 +135,6 @@ function piloneParts(P: Prims, c: NiloColors, big: boolean, far: boolean): { par
   t.cavetto(SW - 0.004, SD / 2 - 0.003, SH, 0, z - SD / 2, c.stone, big ? c.red : c.blue, 0.8);
   if (!big) t.gap(0.026, SH * 0.6, 0, 0.006, z + 0.0012);
   return { parts, flags };
-}
-
-/** O marco `pilone`: o templo de pilone em escala (`Theme.landmarkScale`), com a versão leve de longe. Cores: arenito, ouro, azul. */
-export function piloneGeometry(P: Prims, [stone, gold, blue]: C3, win: Col, wood: Col, far = false): THREE.BufferGeometry {
-  return sculpt(P, piloneParts(P, { cal: '#f3ecdc', mud: '#c9ad7c', stone, gold, blue, red: '#b5533a', reed: '#b89a5c', green: '#5f8f5a', wood, win }, false, far).parts);
-}
-
-/**
- * O marco `capela`: capela de túmulo de Deir el-Medina. Pátio murado de tijolo caiado com um portal de pilone pequeno, a capela
- * de cornija de gola no fundo e, por cima dela, a pirâmide íngreme de tijolo rebocado com o piramídio de pedra escura e o nicho
- * da estela. Cores: cal, tijolo de barro, pedra do piramídio.
- */
-export function capelaGeometry(P: Prims, [cal, mud, cap]: C3, door: Col, far = false): THREE.BufferGeometry {
-  const parts: SPart[] = [];
-  const c: NiloColors = { cal, mud, stone: cal, gold: '#c9a24a', blue: '#2a4b8d', red: '#b5533a', reed: '#b89a5c', green: '#5f8f5a', wood: '#6a4a2a', win: '#ffcf7a' };
-  const t = tools(P, c, parts);
-  const CZ = -0.05, CW = 0.062, CD = 0.05, CH = 0.07;
-  t.add(P.box(0.2, 0.005, 0.24, 0, 0, 0.005), shade(mud, 0.92));
-  // Capela: bloco em talude, cornija e a porta.
-  t.batter(CW, CD, CW - 0.005, CD - 0.004, 0.005, CH, 0, CZ, cal);
-  const top = t.cavetto(CW - 0.005, CD - 0.004, CH, 0, CZ, cal, c.red, 0.8);
-  // Pirâmide íngreme (a de tijolo dos artesãos, perto de 70°) e o piramídio.
-  const PW = 0.047, PH = 0.125, k = 0.84;
-  t.add(loft([rect(top, PW, PW, 0, CZ), rect(top + PH * k, PW * (1 - k), PW * (1 - k), 0, CZ)], [false, false]), cal, { grad: [0.86, 1.08, top, top + PH] });
-  t.add(loft([rect(top + PH * k, PW * (1 - k), PW * (1 - k), 0, CZ), rect(top + PH, 0, 0, 0, CZ)], [false, false]), cap);
-  t.add(P.box(0.03, 0.05, 0.004, 0, 0.005, CZ + CD + 0.0006), door);
-  // Pátio: muro baixo em volta e o portal de duas ombreiras em talude.
-  const YW = 0.086, Y0 = CZ + CD, YD = 0.115, WH = 0.04;
-  for (const s of [1, -1]) t.add(P.box(0.01, WH, YD, s * YW, 0.005, Y0 + YD / 2), cal, { grad: [0.86, 1.04, 0, WH] });
-  for (const s of [1, -1]) {
-    t.add(P.box(YW - 0.03, WH, 0.01, s * (YW + 0.03) / 2, 0.005, Y0 + YD), cal, { grad: [0.86, 1.04, 0, WH] });
-    t.batter(0.014, 0.011, 0.011, 0.008, 0.005, 0.072, s * 0.03, Y0 + YD, cal);
-  }
-  t.add(P.box(0.084, 0.008, 0.02, 0, 0.066, Y0 + YD), cal);
-  t.cavetto(0.04, 0.009, 0.074, 0, Y0 + YD, cal, c.blue, 0.7);
-  if (far) return sculpt(P, parts);
-  // Nicho da estela na face da pirâmide, a estela do pátio, a mesa de oferendas e os jarros.
-  const ny = top + PH * 0.3, nz = CZ + PW * (1 - 0.3 * 0.84 / k) + 0.0008;
-  t.add(new THREE.PlaneGeometry(0.016, 0.022).translate(0, ny, nz).rotateX(0), DARK);
-  t.add(new THREE.PlaneGeometry(0.009, 0.014).translate(0, ny - 0.002, nz + 0.0008), '#d9c79a');
-  t.add(P.box(0.02, 0.034, 0.006, -0.05, 0.005, Y0 + 0.03), '#d9c79a');
-  t.add(P.box(0.03, 0.012, 0.022, 0.03, 0.005, Y0 + 0.05), shade(cal, 0.85));
-  for (const [x, z] of [[0.058, Y0 + 0.02], [0.066, Y0 + 0.038]]) t.add(lathe([[0.004, 0.005], [0.008, 0.014], [0.006, 0.026], [0.0035, 0.03]], 6, x, z), '#b8683c', { soft: 60 });
-  t.sun(0, 0.07, Y0 + YD + 0.0102, 0.005);
-  t.brazier(-0.028, Y0 + 0.078, 0.005, 1.1);
-  return sculpt(P, parts);
 }
 
 /**

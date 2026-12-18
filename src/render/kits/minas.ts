@@ -1,11 +1,9 @@
 import * as THREE from 'three/webgpu';
 import type { Prims } from './inverno';
 import { onFace, prism } from './cidade';
-import { lathe, loft, sculpt, type SPart, type V3 } from './escultura';
+import { lathe, loft, type SPart, type V3 } from './escultura';
 
-// As Minas do estudo da arquitetura (docs/propostas/arquitetura/ESTUDO.md, seção Brasil): a igreja de torres cilíndricas
-// recuadas e frontão sinuoso (São Francisco de Assis de Ouro Preto) e a capela de arraial de uma torre só, marcos em escala e
-// esculpidos, com versão leve de longe; as quatro eras do Centro da vila (`center: 'camara'`), do rancho de tropeiros à Casa de
+// As Minas do estudo da arquitetura (docs/propostas/arquitetura/ESTUDO.md, seção Brasil): as quatro eras do Centro da vila (`center: 'camara'`), do rancho de tropeiros à Casa de
 // Câmara e Cadeia; e o santuário do Bom Jesus de Matosinhos com o adro dos profetas e as capelas dos Passos, a maravilha.
 
 type Col = THREE.ColorRepresentation;
@@ -158,66 +156,6 @@ function igreja(P: Prims, c: MinasColors, parts: SPart[], Y: number, NW: number,
   // Janelas altas da nave.
   for (const s of [1, -1]) for (const k of [0.3, 0.62]) t.win((s * Math.PI) / 2, NW, Y + NH * 0.62, s * (mid - Z0) * (k - 0.5) * -2, 0, mid, 0.01, 0.022, c.pedra);
   return t;
-}
-
-/** Tamanho dos dois marcos sobre o desenho: a igreja tem de passar dos sobrados (o telhado de quatro águas deles é alto). */
-const MATRIZ_K = 1.5, ERMIDA_K = 1.6;
-
-/**
- * O marco `matriz`: a igreja de irmandade do rococó mineiro (São Francisco de Assis de Ouro Preto, 1766 a 1794), com as duas
- * torres cilíndricas recuadas de coruchéu em bulbo, o frontão sinuoso e o adro murado com o cruzeiro. Cores: cal, telha, cantaria.
- */
-export function matrizGeometry(P: Prims, [cal, telha, pedra]: C3, win: Col, madeira: Col, far = false): THREE.BufferGeometry {
-  const parts: SPart[] = [];
-  const c: MinasColors = { cal, telha, pedra, madeira, ouro: '#d9b44a', sape: '#c2a868', barro: '#c9a47c', pau: '#5a3b2a', win };
-  // O adro é alto, de arrimo de pedra: a igreja mineira fica no topo da ladeira e passa dos telhados em volta.
-  const Y = 0.03, NW = 0.056, Z0 = -0.1, Z1 = 0.05, NH = 0.125;
-  parts.push({ geo: P.box(0.232, Y, 0.336, 0, 0, 0.006), color: shade(pedra, 0.86), grad: [0.8, 1.06, 0, Y] });
-  const t = igreja(P, c, parts, Y, NW, Z0, Z1, NH, far);
-  for (const s of [1, -1]) t.torreRedonda(s * (NW + 0.021), Z1 - 0.033, 0.026, Y, 0.2, far);
-  if (far) return sculpt(P, parts).scale(MATRIZ_K, MATRIZ_K, MATRIZ_K);
-  // Adro: mureta caiada com o portão aberto, os degraus e o cruzeiro.
-  for (const s of [1, -1]) {
-    t.add(P.box(0.008, 0.016, 0.1, s * 0.112, Y, 0.116), c.cal);
-    t.add(P.box(0.074, 0.016, 0.008, s * 0.079, Y, 0.166), c.cal);
-    t.add(P.box(0.012, 0.024, 0.012, s * 0.04, Y, 0.166), c.pedra);
-    t.add(P.oct(0.006).translate(s * 0.04, Y + 0.028, 0.166), c.pedra);
-  }
-  for (let k = 0; k < 3; k++) t.add(P.box(0.074, Y * (1 - (k + 1) / 4), 0.012, 0, 0, 0.18 + k * 0.012), shade(c.pedra, 0.94 + k * 0.03));
-  t.cruzeiro(-0.074, Y, 0.118, 0.055, c.pedra);
-  return sculpt(P, parts).scale(MATRIZ_K, MATRIZ_K, MATRIZ_K);
-}
-
-/**
- * O marco `ermida`: a capela de arraial das primeiras lavras (Padre Faria, Nossa Senhora do Ó): nave pequena caiada, esquadria e
- * cunhais de madeira pintada, uma torre só, quadrada, com o coruchéu de telha de beiral arrebitado, e o cruzeiro de madeira.
- * Cores: cal, telha, madeira pintada.
- */
-export function ermidaGeometry(P: Prims, [cal, telha, madeira]: C3, win: Col, far = false): THREE.BufferGeometry {
-  const parts: SPart[] = [];
-  const c: MinasColors = { cal, telha, pedra: '#b9b1a0', madeira, ouro: '#d9b44a', sape: '#c2a868', barro: '#c9a47c', pau: '#5a3b2a', win };
-  const t = tools(P, c, parts);
-  const Y = 0.018, NW = 0.045, Z0 = -0.08, Z1 = 0.04, NH = 0.082, mid = (Z0 + Z1) / 2;
-  t.add(P.box(0.2, Y, 0.27, 0.01, 0, 0.012), shade(c.pedra, 0.86), { grad: [0.8, 1.06, 0, Y] });
-  for (let k = 0; k < 2; k++) t.add(P.box(0.05, Y * (1 - (k + 1) / 3), 0.012, 0, 0, 0.153 + k * 0.012), shade(c.pedra, 0.96));
-  t.wall(2 * NW, NH, Z1 - Z0, 0, Y, mid);
-  t.gable(2 * NW, Z1 - Z0, Y + NH, 0.036, 0, mid);
-  t.add(prism(2 * NW + 0.002, 0.034, 0.008, Y + NH, 0, Z1 - 0.002), c.cal);
-  t.wall(0.062, NH * 0.78, 0.04, 0, Y, Z0 - 0.02);
-  t.gable(0.062, 0.04, Y + NH * 0.78, 0.026, 0, Z0 - 0.02);
-  t.torreQuadrada(NW + 0.019, Z1 - 0.022, 0.021, Y, 0.15, far, true, madeira);
-  if (far) return sculpt(P, parts).scale(ERMIDA_K, ERMIDA_K, ERMIDA_K);
-  for (const s of [1, -1]) t.add(P.box(0.007, NH, 0.007, s * NW, Y, Z1), madeira);
-  t.add(P.box(2 * NW + 0.008, 0.005, 0.01, 0, Y + NH - 0.002, Z1 + 0.001), madeira);
-  t.door(0, Z1, Y, 0, 0, 0, 0.024, 0.046, madeira, shade(madeira, 0.8));
-  for (const s of [1, -1]) t.win(0, Z1, Y + 0.05, s * 0.027, 0, 0, 0.011, 0.02);
-  t.cross(0, Y + NH + 0.036, Z1 - 0.002, 0.022, c.pau);
-  for (const s of [1, -1]) t.win((s * Math.PI) / 2, NW, Y + 0.046, 0, 0, mid, 0.011, 0.02);
-  // Cruzeiro de madeira e a mureta de pedra seca do adro.
-  t.cruzeiro(-0.06, Y, 0.1, 0.06, c.pau);
-  t.add(P.box(0.006, 0.012, 0.09, -0.086, Y, 0.09), c.pedra);
-  t.add(P.box(0.006, 0.012, 0.09, 0.106, Y, 0.09), c.pedra);
-  return sculpt(P, parts).scale(ERMIDA_K, ERMIDA_K, ERMIDA_K);
 }
 
 /**

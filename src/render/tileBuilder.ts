@@ -2909,7 +2909,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       D('landmark', x, 0.006, z, ry, ms, WHITE);
       D('fire', x + Math.sin(ry) * 0.22 * sc, 0.006, z + Math.cos(ry) * 0.22 * sc, ry, 0.4, WHITE);
       scaffold(x, z, ry, (wide ? 0.42 : 0.3) * sc, (wide ? 0.3 : 0.42) * ms);
-      if (hub) D('sails', x + Math.sin(ry) * hub[1] * ms, 0.006 + hub[0] * ms, z + Math.cos(ry) * hub[1] * ms, ry, ms, WHITE, 'spin-z');
+      if (hub) D('sails', x + Math.sin(ry) * hub[1] * ms, 0.006 + hub[0] * ms, z + Math.cos(ry) * hub[1] * ms, ry, ms * hub[2], WHITE, 'spin-z');
       // Flâmulas na cor de destaque do tema, espalhadas em volta do tablado.
       const flag = tc(theme.ui.accent);
       for (let k = 0; k < opts.eraMark; k++) {
@@ -3078,11 +3078,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     D('fire', Math.sin(ry) * front, 0, Math.cos(ry) * front, ry, 0.38, WHITE);
     const hub = SAIL_HUB[kind];
     if (hub) {
-      D('sails', Math.sin(ry) * hub[1] * sc, hub[0] * sc * lift, Math.cos(ry) * hub[1] * sc, ry, sc, WHITE, 'spin-z');
+      D('sails', Math.sin(ry) * hub[1] * sc, hub[0] * sc * lift, Math.cos(ry) * hub[1] * sc, ry, sc * hub[2], WHITE, 'spin-z');
       // As pás do marco do miolo sobem com ele na Paisagem viva (`developBuild`).
       if (core) decos[decos.length - 1].coreHub = true;
     }
     reserved.push([0, 0, Math.max((WIDE_LANDMARKS.has(kind) ? 0.3 : 0.2) * LANDMARK_SCALE * markRoom, span + 0.02)]);
+    // Adro do marco do miolo (A7): os marcos do ateliê ocupam a reserva inteira, então a casa ao lado tapava a porta; um disco à frente
+    // da fachada deixa o largo onde fica a fogueira.
+    if (core) reserved.push([Math.sin(ry) * (span + 0.1), Math.cos(ry) * (span + 0.1), 0.14]);
     markR = span;
   }
 

@@ -75,6 +75,8 @@ export const capadocia: Theme = {
   landmark: 'bizantina',
   // Em parte das vilas, a igreja que se cavava em vez de se construir, na chaminé de fada.
   landmarks: [{ kind: 'kilise', weight: 0.4, colors: ['#e2c4a2', '#8a5a44', '#2f4c8c'] }],
+  // O centro da vila é a igreja escavada na chaminé (A7); a de cúpula, da mesma altura, segue como o marco da era.
+  coreMark: 'kilise',
   landmarkScale: 1.5,
   landmarkChance: 0.1,
   landmarkColors: ['#e2c4a2', '#8a5a44', '#2f4c8c'],

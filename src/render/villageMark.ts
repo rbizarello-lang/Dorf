@@ -5,13 +5,19 @@ import type * as THREE from 'three/webgpu';
 import type { CoreCell } from '../core/villageCore';
 import { T } from '../core/tiles';
 import type { Landmark, Theme } from '../themes/types';
-import { STELLING_HUB } from './kits/cidade';
+import { marcoSails } from './kits/marcos';
 
-/** Cubo das pás dos marcos que as têm, no espaço do kit: [altura, avanço à frente]. O de galeria vem de `STELLING_HUB` (kits/cidade.ts). */
-export const SAIL_HUB: Partial<Record<Landmark, [number, number]>> = { windmill: [0.255, 0.078], stellingmolen: [STELLING_HUB.y, STELLING_HUB.z] };
+/**
+ * Cubo das pás dos marcos que as têm, no espaço do kit: [altura, avanço à frente, escala das pás sobre a do marco]. O de galeria vem do
+ * ateliê (A7, `marcoSails`): eixo mais à frente, para a galeria caber, e pás maiores, que levam o moinho a 1,72 vez a casa com a pá em pé.
+ */
+export const SAIL_HUB: Partial<Record<Landmark, [number, number, number]>> = { windmill: [0.255, 0.078, 1], stellingmolen: marcoSails('stellingmolen')! };
 
-/** Raio de chão que o marco pede em volta do centro, na escala 1 (o giro das pás do moinho de galeria, a nave da igreja). */
-export const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.165, kerk: 0.15, bulbo: 0.15, campanile: 0.15, pilone: 0.19, capela: 0.14, romanica: 0.155, meetinghouse: 0.185, bizantina: 0.145, pigeonnier: 0.115, schoolhouse: 0.14, kilise: 0.175, matriz: 0.27, ermida: 0.235, gojunoto: 0.11, jinja: 0.22 };
+/**
+ * Raio de chão que o marco pede em volta do centro, na escala 1: o canto mais afastado do kit (os marcos do ateliê chegam a 0,412 no
+ * mundo, o teto do Astra) ou o giro das pás do moinho de galeria. `tests/marcos.ts` confere contra a geometria.
+ */
+export const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.23, stave: 0.331, kerk: 0.22, bulbo: 0.22, campanile: 0.193, pilone: 0.195, capela: 0.194, romanica: 0.22, meetinghouse: 0.195, bizantina: 0.142, pigeonnier: 0.22, schoolhouse: 0.22, kilise: 0.134, matriz: 0.22, ermida: 0.22, gojunoto: 0.188, jinja: 0.22 };
 
 /** O marco do miolo mede pelo menos isto sobre a casa mais alta possível, em qualquer era (pedido do Roger: 1,6 é o piso, não a meta). */
 export const MARK_MIN = 1.6;
@@ -43,7 +49,7 @@ export interface CoreMark {
 }
 
 /**
- * Escolhe o marco do miolo (o kit mais alto do tema; o moinho conta com as pás em pé) e a escala que o põe acima de `MARK_MIN` vezes a
+ * Escolhe o marco do miolo (o `coreMark` do tema ou, sem ele, o kit mais alto; o moinho conta com as pás em pé) e a escala que o põe acima de `MARK_MIN` vezes a
  * casa mais alta de TODAS as eras: a escala fica constante no tema, então a virada de era (que só troca a geometria das casas) não pede
  * refazer peça nenhuma. `eraTops[e][i]` é o topo da casa `i` na era `e`.
  */
@@ -58,14 +64,15 @@ export function measureCoreMark(theme: Theme, geos: ReadonlyMap<string, THREE.Bu
   const house = Math.max(...eraTops.flatMap((era) => era.map((t, i) => t * (theme.houses[i].body === 'long' ? 0.9 : 1)))) * HOUSE_TOP;
   const sails = box('sails');
   const sailR = sails ? Math.max(sails.max.y, -sails.min.y, sails.max.x, -sails.min.x) : 0;
-  const marks: [string, Landmark][] = [['landmark', theme.landmark], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind] as [string, Landmark])];
+  const all: [string, Landmark][] = [['landmark', theme.landmark], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind] as [string, Landmark])];
+  const marks = theme.coreMark && all.some(([, k]) => k === theme.coreMark) ? all.filter(([, k]) => k === theme.coreMark) : all;
   let best: CoreMark | null = null;
   const base = MARK_BASE * (theme.landmarkScale ?? 1);
   for (const [key, kind] of marks) {
     const b = box(key);
     if (!b) continue;
     const hub = SAIL_HUB[kind];
-    const top = Math.max(b.max.y, hub ? hub[0] + sailR : 0);
+    const top = Math.max(b.max.y, hub ? hub[0] + sailR * hub[2] : 0);
     if (best && top * base <= best.height) continue;
     const foot = Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z);
     const need = Math.max(1, (MARK_MIN * house) / (top * base));
