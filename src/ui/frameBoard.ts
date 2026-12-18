@@ -3,8 +3,9 @@ import { CameraRig } from '../render/cameraRig';
 
 /** Elementos do HUD que cobrem o tabuleiro (medidos na hora: valem em qualquer janela e tamanho de texto).
  *  A guia das três primeiras jogadas entra (fica na tela por várias jogadas); as dicas soltas, não: vêm e
- *  vão a toda hora, e a câmera andaria com elas. */
-const HUD_BOXES = ['.score-block', '.tools', '.stack', '.quests', '#minimap', '#voyage', '#guide'];
+ *  vão a toda hora, e a câmera andaria com elas. Na interface costurada (`?ui=retalho`) a etiqueta da próxima peça
+ *  entra à parte: lá ela sai da caixa da pilha (à esquerda da prévia, ou acima dela em pé). */
+const HUD_BOXES = ['.score-block', '.tools', '.stack', 'html.ui-retalho .next', '.quests', '#minimap', '#voyage', '#guide'];
 /** Folga entre a ilha e um cartão, e entre a ilha e a borda da janela (px). */
 const GAP = 10;
 /** Até quanto o enquadramento pode se afastar do que a fórmula de `frameCamera` pediu. */

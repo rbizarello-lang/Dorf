@@ -12,6 +12,7 @@ import { heronGeometry, niwakiGeometry } from './kits/oriental';
 import * as rice from './kits/arrozal';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
 import { makeFoamMaterial } from './fx';
+import { flapTint } from './flap';
 import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
@@ -220,12 +221,17 @@ function kit(parts: Part[], far = false): THREE.BufferGeometry {
     let g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
     // `shade` (opcional, um fator por vértice) entra na cor: as ferramentas das árvores escurecem o vão entre os tufos com ele.
     const shade = p.bands ? null : ((g.attributes.shade as THREE.BufferAttribute | undefined)?.array ?? null);
+    // `flap` (só o pano de `flagGeo`): peso de tremular, somado ao `tint` do pano (que vale 1) para o material separar a cor do peso.
+    const flap = (g.attributes.flap as THREE.BufferAttribute | undefined)?.array ?? null;
     for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k);
     let band: number[] | null = null;
     if (p.bands) ({ geo: g, band } = sliceBands(g, p.bands.ys));
     const n = g.attributes.position.count;
     const col = new Float32Array(n * 3);
     const tint = new Float32Array(n).fill(p.tint ?? 0);
+    // Só o pano que já leva a cor da instância (`tint` 1) tremula: no de cor fixa (a flâmula da cerca) o peso tingiria o pano.
+    const flapOn = flap && (p.tint ?? 0) >= 1;
+    if (flapOn) for (let i = 0; i < n; i++) tint[i] += flap[i];
     const glow = new Float32Array(n).fill(p.glow ?? 0);
     tmpC.set(p.color);
     const pos = g.attributes.position;
@@ -247,6 +253,12 @@ function kit(parts: Part[], far = false): THREE.BufferGeometry {
     // A normal é da parte (os triângulos são soltos, então a conta por parte dá o mesmo que a da malha junta).
     if (p.round && !p.bands) roundNormals(g);
     else g.computeVertexNormals();
+    // Pano: o material desloca cada vértice pela normal da própria face maior (`decoMaterial`, `flap`), então o filete de 2 mm da borda
+    // (que divide os vértices com as faces) leva a normal de uma face maior, senão a borda abriria do pano quando ele dobra.
+    if (flapOn) {
+      const nor = g.attributes.normal as THREE.BufferAttribute;
+      for (let i = 0; i < n; i++) if (Math.abs(nor.getZ(i)) < 0.5) nor.setXYZ(i, 0, 0, 1);
+    }
     return g;
   });
   return mergeGeometries(geos)!;
@@ -3054,8 +3066,14 @@ const GOLD = '#d9b44a';
 const FIRE = '#ff9a3c';
 
 /** Flâmula triangular apontando para +x, com a base em x = 0 e o meio em y. */
-const flagGeo = (len: number, h: number, y: number) =>
-  new THREE.CylinderGeometry(h / 2, h / 2, 0.002, 3).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).scale(len / (0.75 * h), 1, 1).translate(len / 3, y, 0);
+const flagGeo = (len: number, h: number, y: number) => {
+  const g = new THREE.CylinderGeometry(h / 2, h / 2, 0.002, 3).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).scale(len / (0.75 * h), 1, 1).translate(len / 3, y, 0);
+  // Peso de tremular de cada vértice (0 no mastro, 1 na ponta), lido por `kit` e posto no `tint` (`flap.ts`); sai antes de a bandeira
+  // ser girada e posta no kit, então vale em qualquer uso (popa do barco, coroa, cerca, Centro).
+  const x = g.attributes.position as THREE.BufferAttribute;
+  g.setAttribute('flap', new THREE.BufferAttribute(Float32Array.from({ length: x.count }, (_, i) => flapTint(x.getX(i) / len, h) - 1), 1));
+  return g;
+};
 
 /** Mastro com flâmula (o pano recebe a cor da instância). */
 function pennantGeometry(pole: Col) {

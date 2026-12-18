@@ -42,6 +42,8 @@
   },
   "homepage": "https://github.com/rbizarello-lang/Dorf#readme",
   "dependencies": {
+    "@fontsource-variable/nunito": "5.3.1",
+    "@fontsource/caprasimo": "5.3.1",
     "three": "^0.186.1"
   },
   "devDependencies": {
@@ -49,6 +51,7 @@
     "knip": "6.53.0",
     "playwright-core": "^1.65.2",
     "rolldown": "^1.4.0",
+    "subset-font": "2.10.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.1",
     "vite-plugin-singlefile": "^2.3.4"

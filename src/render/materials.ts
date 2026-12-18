@@ -34,6 +34,7 @@ import {
   mod,
   modelWorldMatrix,
   normalGeometry,
+  normalLocal,
   normalFlat,
   normalView,
   normalWorld,
@@ -72,6 +73,7 @@ import { GROUND_EXTENT, GROUND_SIZE, HEIGHT_RANGE, groundMap } from './groundMap
 import { WIND_FREQ, WIND_SPEED } from '../core/worldRhythm';
 import { GROUND_COLOR_RANGE, PADDY_A, TULIP_OFF, TULIP_TOP } from './groundMesh';
 import { PROP_COLOR_RANGE } from './propLayer';
+import { FLAP_H0 } from './flap';
 import { auroraSky } from './aurora';
 import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap, wellMap } from './seaMap';
@@ -185,6 +187,8 @@ export const U = {
    * e nuvens, calombos dos cúmulos e névoa andam no rumo do vento (`core/worldRhythm.ts`). 0 = o vento de antes.
    */
   oneWind: uniform(0),
+  /** Brisa (`?brisa=1`, A12): 1 faz o pano das bandeiras tremular (`flagFlap`); 0 = o pano parado de sempre. */
+  brisa: uniform(0),
   /** Várzea (Theme.floodplain): 1 liga a cor fértil perto do rio (0 na pilha e nos temas sem ela), alcance em unidades do mundo e a cor. */
   flood: uniform(0),
   floodReach: uniform(2),
@@ -569,6 +573,23 @@ const crownSway = (p: N3, vol: N, t: N, inst: N, now: boolean) => {
   return slow.add(tips).mul(gust.mul(0.6).add(0.55)).mul(U.gust);
 };
 
+/**
+ * Tremular do pano das bandeiras (A12, `?brisa=1`): cada vértice do pano anda pelo eixo da espessura (`dir`, o `z` do kit já girado
+ * pela instância) numa onda que corre do mastro à ponta (`w` = peso de `flap.ts`: 0 no mastro, 1 na ponta de um pano de `FLAP_H0`).
+ * Lenta (1,4 onda por segundo, uma onda e pouco no pano), com fase por instância, mais ampla na rajada do chão (`gustAt`) e de 10
+ * a 18% da altura do pano na ponta. Sem a brisa (`U.brisa` = 0) ou no vértice sem peso, nem lê a rajada: zero.
+ */
+const flagFlap = (p: N3, t: N, w: N, dir: N3, inst: N, now: boolean): N3 => {
+  const out = vec3(0, 0, 0).toVar();
+  If(U.brisa.greaterThan(0.5).and(w.greaterThan(0)), () => {
+    const k = smoothstep(0.3, 0.7, gustAt(p, now));
+    const ph = t.mul(8.8).sub(w.mul(9)).add(inst.mul(6.2832));
+    const wave = sin(ph).add(sin(ph.mul(1.9).add(1.3)).mul(0.22));
+    out.assign(dir.mul(w.mul(0.15 * FLAP_H0).mul(k.mul(0.5).add(0.7)).mul(wave)));
+  });
+  return out;
+};
+
 /** Onda de vento que atravessa as plantações: dobra as plantas a favor do vento. */
 const cropBend = (p: N3, hgt: N, t: N, now: boolean) => {
   const wave = mix(sin(dot(p.xz, U.wind).mul(2.4).sub(t.mul(2.2))).mul(0.5).add(0.5), smoothstep(0.32, 0.72, gustAt(p, now)), U.oneWind);
@@ -581,6 +602,8 @@ const cropBend = (p: N3, hgt: N, t: N, now: boolean) => {
 
 interface DecoOpts {
   sway?: 'tree' | 'crop';
+  /** Pano das bandeiras: o `tint` acima de 1 é o peso de tremular (`flap.ts`) e, com `U.brisa`, o pano ondula (`flagFlap`). */
+  flap?: boolean;
   /**
    * Enfeites da malha de região (`propLayer.ts`): a cor do kit e o `tint` vêm num vec4 de 16 bits normalizados (`color`), a cor da
    * instância e o `glow` em outro (`iColor`), e a cor dos dois está dividida por este valor (`PROP_COLOR_RANGE`).
@@ -685,7 +708,9 @@ function decoMaterial(o: DecoOpts) {
   const m = new LitMaterial({ roughness: o.roughness ?? 0.85, metalness: o.metalness ?? 0, flatShading: !o.smooth, side: o.side ?? THREE.FrontSide });
   const c4 = o.packed ? vertexColor() : null;
   const i4 = o.packed ? attribute('iColor', 'vec4') : null;
-  const tint: N = c4 ? c4.w : attribute('tint', 'float');
+  const tint0: N = c4 ? c4.w : attribute('tint', 'float');
+  // Com `flap`, `tint` = 1 + peso nos vértices do pano: a cor lê `min(tint, 1)` e o tremular lê o resto.
+  const tint: N = o.flap ? min(tint0, 1) : tint0;
   const glow: N = i4 ? i4.w : attribute('glow', 'float');
   const iColor: N3 = i4 ? i4.xyz.mul(o.packed!) : attribute('iColor', 'vec3');
   let base: N3 = (c4 ? c4.xyz.mul(o.packed!) : vertexColor().rgb).mul(mix(vec3(1), iColor, tint));
@@ -714,6 +739,12 @@ function decoMaterial(o: DecoOpts) {
       return down ? d.sub(vec3(0, down, 0)) : d;
     });
     base = base.mul(sheen.mul(0.22).add(1));
+  } else if (o.flap) {
+    const inst = hash(instanceIndex.add(43));
+    const w = max(tint0.sub(1), 0);
+    // Normal do kit na direção do `z` do pano (`kit` põe +z nas bordas finas): a das duas faces maiores vira para o mesmo lado.
+    const dir = normalLocal.mul(select(normalGeometry.z.lessThan(0), float(-1), float(1)));
+    m.positionNode = displaced((p, t, now) => flagFlap(p, t, w, dir, inst, now), true);
   } else m.positionNode = displaced(undefined, true);
   if (vol) {
     const hk = vol.x, rr = vol.y;
@@ -863,7 +894,7 @@ export type MatKey = 'deco' | 'prop' | 'relief' | 'reliefSoft' | 'foliage' | 'ev
 
 export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
   return {
-    deco: decoMaterial({ shingles: true, grounded: true, paint: 'wall', rimSun: 0.3 }),
+    deco: decoMaterial({ shingles: true, grounded: true, paint: 'wall', rimSun: 0.3, flap: true }),
     // Enfeites parados numa malha só por região (`propLayer.ts`): os vértices já vêm no lugar, então nada aqui pode ler a altura
     // do vértice no kit (`grounded`); a oclusão do pé é escrita na cor do vértice.
     prop: decoMaterial({ shingles: true, paint: 'wall', rimSun: 0.3, packed: PROP_COLOR_RANGE }),
@@ -871,7 +902,7 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     relief: decoMaterial({ paint: 'wall', rimSun: 0.3, rock: true }),
     // Morro, dique e kits esculpidos: no inverno, a mesma neve do chão (0,85; com a metade, o dique da Holanda ficava verde-pálido
     // sobre o prado nevado e lia como uma película translúcida).
-    reliefSoft: decoMaterial({ smooth: true, paint: 'wall', rimSun: 0.3, snow: 1 / 0.55, snowSlope: 0.45 }),
+    reliefSoft: decoMaterial({ smooth: true, paint: 'wall', rimSun: 0.3, snow: 1 / 0.55, snowSlope: 0.45, flap: true }),
     foliage: decoMaterial({ sway: 'tree', roughness: 0.9, rim: true, smooth: true, paint: 'canopy', translucent: 3.4, volume: true }),
     evergreen: decoMaterial({ sway: 'tree', roughness: 0.9, rim: true, smooth: true, paint: 'canopy', evergreen: true, translucent: 2, volume: true }),
     crop: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, silk: 4.5 }),

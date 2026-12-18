@@ -71,6 +71,8 @@ const ALL = [
   ['record'],
   ['hud-text'],
   ['audio-graph'],
+  ['fontes'],
+  ['inks'],
   ['agents'],
 ];
 

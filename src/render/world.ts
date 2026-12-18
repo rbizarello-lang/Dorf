@@ -1253,7 +1253,7 @@ export class World {
   fade = false;
   /**
    * Brisa (`?brisa=1`, A12 da direção de arte): as pás dos moinhos giram com a rajada que passa por elas, a fumaça das chaminés
-   * segue o vento e deita na rajada, e nos temas de mar aberto veleiros cruzam ao largo. Só vida de ambiente, fora do save.
+   * segue o vento e deita na rajada, o pano das bandeiras tremula (`U.brisa`, `flagFlap` em materials.ts) e nos temas de mar aberto veleiros cruzam ao largo. Só vida de ambiente, fora do save.
    */
   get brisa() {
     return this.life.gust !== null;
@@ -1261,6 +1261,7 @@ export class World {
   set brisa(on: boolean) {
     this.life.gust = on ? gustAt : null;
     this.sprites.air = on ? airAt : null;
+    U.brisa.value = on ? 1 : 0;
   }
 
   /** Estação desenhada (contínua) e a regra de quando a troca anima. */

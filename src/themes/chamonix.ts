@@ -197,7 +197,7 @@ export const chamonix: Theme = {
   smoke: '#d6dad7',
   weather: { kind: 'pollen', colors: ['#fff2ca', '#ebefd2'], density: 0.32 },
   sparkle: '#f4f5de',
-  ui: { accent: '#315d55', panel: '#f2efe2', ink: '#293531', soft: '#596761', frame: 'pedra', emblem: 'lirio' },
+  ui: { accent: '#315d55', panel: '#f2efe2', ink: '#293531', soft: '#596761', frame: 'pedra', emblem: 'lirio', thread: '#a5423a' },
   // Pacote de arte (A1, `?arte`): o pergaminho em volta, claro demais contra a ilha, desce como o dos temas secos; a tabela fica.
   art: { land: 0.75 },
   grade: { shadow: '#6a82a0', light: '#f0dfb9', saturation: 0.95 },
