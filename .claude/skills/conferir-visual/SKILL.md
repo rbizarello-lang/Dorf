@@ -1,6 +1,6 @@
 ---
 name: conferir-visual
-description: Rotina de revisão visual do Retalhos sem GPU: build servido, capturas antes e depois com semente fixa no Chromium do contêiner, pranchas lado a lado, conferência em cinza (?valor) e em silhueta, npm run compare com tolerância, e as armadilhas da renderização por software. Use depois de qualquer mudança em src/render/, src/themes/ ou na luz, ao revisar um PR de visual e sempre que for julgar como o jogo está ficando, mesmo que ninguém peça capturas.
+description: Use depois de qualquer mudança em `src/render/`, num tema ou na luz, ao revisar PR de visual e ao julgar como o jogo está ficando, mesmo sem pedido de capturas. Capturas comparáveis sem GPU, pranchas, `?valor`/`?silhueta`, compare e armadilhas.
 ---
 
 # Revisão visual
@@ -44,4 +44,4 @@ Com vários agentes ou o antes e o depois ao mesmo tempo, use outra porta e `BAS
 
 - Pranchas em JPG (até 1600 px, ~100 a 150 KB) em `docs/propostas/<frente>/`, com um `RELATORIO.md` curto (o que mudou, o que foi conferido, o que ficou de fora).
 - `docs/screens/*.png` só entram no commit quando a mudança visual é intencional; senão `git checkout docs/screens/`.
-- Depois do merge, a mesma vista no jogo publicado, em GPU real, pelo navegador isolado do aplicativo do Claude no computador do Roger (D5 do `AGENTS.md`).
+- Depois do merge, a mesma vista no jogo publicado, em GPU real (D5 do `AGENTS.md`).
