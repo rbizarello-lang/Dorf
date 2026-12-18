@@ -24,7 +24,7 @@ assert.deepEqual(islandCircle([{ x: 2, z: 3 }]), { x: 2, z: 3, r: 1 });
   // Alvo na beira da frente (a ilha toda para trás): conta a beira de trás inteira.
   assert.ok(Math.abs(isleFocalLength(1, 20, 6, 6, cos) - 12 * cos * ISLE_DOF) < 1e-9);
   // A frente nunca passa de 65% do olho (a ilha atrás da câmera não alarga a faixa sem fim).
-  assert.ok(Math.abs(isleFocalLength(1, 10, -40, 50, 1) - Math.max(10 * 1 , 6.5) * ISLE_DOF) < 1e-9);
+  assert.ok(Math.abs(isleFocalLength(1, 10, -40, 50, 1) - Math.max(10, 6.5) * ISLE_DOF) < 1e-9);
   // No DepthOfFieldNode o borrão é smoothstep(0, faixa, distância): na beira, abaixo de 30% do máximo.
   const x = 1 / ISLE_DOF, coc = x * x * (3 - 2 * x);
   assert.ok(coc < 0.3, `borrão na beira ${coc}`);

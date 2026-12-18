@@ -1375,6 +1375,8 @@ export class World {
       dof = isleFocalLength(P.focalLength.value, eye, along, isle.r, Math.cos(this.rig.pitch())) / P.focalLength.value;
       // A ilha na tela: o círculo em 16 pontos, no chão, projetados.
       let y0 = Infinity, y1 = -Infinity;
+      // A matriz da câmera do quadro: no salto (`rig.snap`, carga em lote) o `lookAt` acabou de mudar e a inversa ainda é a do anterior.
+      this.camera.updateMatrixWorld();
       for (let k = 0; k < 16; k++) {
         const a = (k / 16) * Math.PI * 2;
         tmpIsle.set(isle.x + Math.cos(a) * isle.r, 0, isle.z + Math.sin(a) * isle.r).project(this.camera);
@@ -1388,7 +1390,8 @@ export class World {
       foot = TILT_HALF + (foot - TILT_HALF) * on;
       dof = 1 + (dof - 1) * on;
     }
-    // Salta direto no mapa montado em lote (recarga, `?auto`, replay) e quando a câmera salta; numa jogada, desliza.
+    // Salta direto no mapa montado em lote (recarga, `?auto`, replay) e quando a câmera salta (com movimento reduzido ela sempre
+    // salta, e a faixa junto); numa jogada, desliza.
     const b = this.isleBand, k = b.snap || this.rig.snap ? 1 : 1 - Math.exp(-realDt / 0.5);
     b.snap = false;
     b.top += (top - b.top) * k;

@@ -324,8 +324,10 @@ const tiltShift = (full: any, viewZ: any, taps = 16) => {
     // pixel. No zoom de jogo isso amolecia o alto e o pé da tela inteiros (58% da altura), sem desfoque que se visse; no foco
     // macro da Maquete a zona nítida escapava disso, e era por isso que ela parecia mais definida. Agora a imagem fica a cheia
     // até o raio do borrão passar de `BLUR_PX` pixels da imagem cheia (perto de um texel da meia resolução).
-    // Contado como numa tela de no máximo `P.blurRows` linhas (A5): em 4K o pé da tela não amolece antes do que em 1080p.
-    const px = radius.mul(select(P.blurRows.greaterThan(0), min(float(1).div(texel.y), P.blurRows), float(1).div(texel.y)));
+    // Contado como numa tela de no máximo `P.blurRows` linhas (A5): em 4K o pé da tela não amolece antes do que em 1080p. O foco
+    // macro da Maquete fica como era.
+    const rows = float(1).div(texel.y);
+    const px = radius.mul(select(P.blurRows.greaterThan(0).and(P.macro.lessThan(0.5)), min(rows, P.blurRows), rows));
     const blend = select(P.blurPx.greaterThan(0), smoothstep(P.blurPx, P.blurPx.mul(3), px), smoothstep(0, 0.1, m));
     return vec4(mix(sharp.rgb, acc.div(taps), blend), sharp.a);
   })();
