@@ -10,6 +10,7 @@ import { DIRS, edgeMid, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } f
 import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
 import { NO_STAGES, livingPreview, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { settledTier, tierReach } from '../core/settled';
+import { previewVillageCore, villageCores } from '../core/villageCore';
 import { PropLayer, type PropItem } from './propLayer';
 import { developBuild } from './livingBuild';
 import { levelAt, swellAt, tileProfile, worldHeights } from '../core/relief';
@@ -57,6 +58,7 @@ import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { FOOT_HALF, LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type NbWater, type TileBuild } from './tileBuilder';
 import { NIGHT_DEEP, NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
+import { canHostCore, coreBase, type CoreHost } from './villageMark';
 
 /** Realce do encaixe ligado (padrão); `?realce=0` o desliga, para capturas antes e depois com o mesmo build. */
 let seamOff = false;
@@ -328,6 +330,10 @@ const synSig = (s: { sector: number; kind: SynKind }[]) =>
 
 /** O que o `World` guarda de cada peça assentada para refazê-la no lugar (Encostas, Paisagem viva). */
 type GroundLight = readonly [number, number, number, number];
+/** Casa e giro da peça, e o que a jogada ergue nela (o marco do miolo não vai onde já há marco de era, sítio ou maravilha). */
+type CoreAt = { q: number; r: number; rot: number; eraMark?: number; site?: SiteKind; wonder?: boolean };
+/** A parte do marco do miolo na assinatura de decoração (`vsigOf`). */
+const coreOfSig = (vsig: string) => vsig.slice(vsig.indexOf('|') + 1, vsig.lastIndexOf('|'));
 type BakedRec = GroundSlot & { sig: string; vsig: string; keys: string[]; chunk: Chunk; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string; lamps?: Map<string, GroundLight>; paint?: Uint32Array; houseLights?: { lamp: GroundLight; shade: GroundLight }[] };
 
 
@@ -2188,18 +2194,41 @@ export class World {
   setViva(on: boolean, board?: Board) {
     if (on === this.vivaOn) return;
     this.vivaOn = on;
-    this.stageCache = null;
+    this.stageCache = this.coreCache = null;
     if (board ?? this.board) this.rebuild((board ?? this.board)!);
   }
   /**
    * Assinatura do que muda só a decoração da peça: o estágio da Paisagem viva (vazio com ela desligada) e a camada dos detalhes
    * vivos (`tierOf`). Quando muda, a peça é refeita sem mexer no chão (`rebakeHill`).
    */
-  private vsigOf(stages: Stages | null, tier: number) {
-    return `${stages ? stageSig(stages) : ''}|${tier}`;
+  private vsigOf(stages: Stages | null, core: number, tier: number) {
+    return `${stages ? stageSig(stages) : ''}|${core}|${tier}`;
   }
-  private vivaSig(def: TileDef, at?: { q: number; r: number; rot: number }) {
-    return this.vsigOf(this.vivaOn ? this.stagesAt(def, at) : null, at ? this.tierOf(at.q, at.r) : 0);
+  private vivaSig(def: TileDef, at?: CoreAt) {
+    return this.vsigOf(this.vivaOn ? this.stagesAt(def, at) : null, this.coreAt(def, at), at ? this.tierOf(at.q, at.r) : 0);
+  }
+  /**
+   * Vila com centro (A6): peça de cada vila grande que leva o marco do miolo → tamanho da vila (`core/villageCore.ts`). Função do tabuleiro
+   * final, refeita quando ele muda; zerada junto do `stageCache` (desfazer e pôr outra peça deixa a lista do mesmo tamanho).
+   */
+  private coreCache: { board: Board; n: number; map: Map<number, number> } | null = null;
+  private coreMap(): Map<number, number> {
+    const b = this.board!;
+    if (!this.coreCache || this.coreCache.board !== b || this.coreCache.n !== b.list.length) this.coreCache = { board: b, n: b.list.length, map: villageCores<CoreHost>(b.list, canHostCore) };
+    return this.coreCache.map;
+  }
+  /** O tamanho da vila se a peça leva o marco do miolo nesta casa (assentada, ou a prévia do fantasma), ou 0. */
+  private coreAt(def: TileDef, at?: CoreAt): number {
+    if (coreBase || !this.board || !at || !this.lib.coreMark || !def.edges.includes(T.Village)) return 0;
+    const here = this.board.get(at.q, at.r);
+    if (here && here.def === def) return this.coreMap().get(here.key) ?? 0;
+    if (here) return 0;
+    return previewVillageCore<CoreHost>(this.board.list, { q: at.q, r: at.r, edges: rotateEdges(def.edges, at.rot), def, eraMark: at.eraMark, site: at.site, wonder: at.wonder }, canHostCore);
+  }
+  /** As peças com marco do miolo agora, [q, r, tamanho da vila], para os ganchos (`__miolo`). */
+  coreCells(): [number, number, number][] {
+    if (!this.board || coreBase || !this.lib.coreMark) return [];
+    return [...this.coreMap()].map(([k, n]) => [...unkey(k), n] as [number, number, number]);
   }
   /**
    * Detalhes vivos (`Theme.details`): a camada da casa, de 0 (fronteira) a 3 (miolo), por quantas das casas a até 2 passos estão ocupadas
@@ -2240,7 +2269,8 @@ export class World {
       const inverse = warp ? (x: number, z: number) => warp.inverse(x, z, 8) : undefined;
       fieldPose = { ...hexToWorld(at.q, at.r), turn: at.rot, inverse, stage: stages?.[T.Field] };
     }
-    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, flow, special: def.special, continuous: !!this.warp, fieldPose, ...this.hillFor(def, at), ...rest });
+    const villageCore = this.coreAt(def, at && { ...at, eraMark: rest.eraMark, site: rest.site, wonder: rest.wonder });
+    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, ...this.hillFor(def, at), ...rest });
     if (stages) developBuild(tb, def.edges, stages);
     if (at && this.theme.wonder?.span) this.clearSpan(tb, at);
     return tb;
@@ -2451,7 +2481,7 @@ export class World {
     this.ascentWait = [];
     this.hillQueue = [];
     this.livingQueue = [];
-    this.stageCache = this.waterMemo = null;
+    this.stageCache = this.coreCache = this.waterMemo = null;
     for (const d of this.drops) d.live.dispose();
     this.drops = [];
     this.paintSig = '';
@@ -2550,7 +2580,7 @@ export class World {
     this.ascentWait = [];
     this.livingQueue = [];
     this.hillQueue = [];
-    this.stageCache = null;
+    this.stageCache = this.coreCache = null;
     this.surfaces.clear();
     this.falls.clear();
     for (const p of this.pools.values()) p.dispose();
@@ -3846,24 +3876,27 @@ export class World {
    * `around` (lote, reconstrução) confere todas.
    */
   private queueLiving(around?: Placed) {
-    if (!this.board || (!this.vivaOn && !this.theme.details)) return;
+    const cores = !coreBase && !!this.lib.coreMark;
+    if (!this.board || (!this.vivaOn && !this.theme.details && !cores)) return;
     const near = around && new Set(tierReach(around.q, around.r).map(([q, r]) => hkey(q, r)));
-    if (!this.vivaOn) {
+    if (!this.vivaOn && !cores) {
       // Só a camada conta: basta olhar as casas ao alcance da peça nova (o que ainda espera na fila de uma jogada anterior fica).
       if (!near) this.livingQueue = [];
       for (const key of near ?? this.baked.keys()) {
         const rec = this.baked.get(key), p = rec && this.board.tiles.get(key);
-        if (rec && p && this.vsigOf(null, this.tierOf(p.q, p.r)) !== rec.vsig && !this.livingQueue.includes(key)) this.livingQueue.push(key);
+        if (rec && p && this.vsigOf(null, 0, this.tierOf(p.q, p.r)) !== rec.vsig && !this.livingQueue.includes(key)) this.livingQueue.push(key);
       }
       return;
     }
+    // Com a Paisagem viva ou o marco do miolo, confere todas: o estágio e o marco mudam longe da peça nova (o marco pode trocar de peça
+    // do outro lado da vila).
     this.livingQueue = [];
-    const map = this.stageMap();
+    const map = this.vivaOn ? this.stageMap() : null, coreMap = cores ? this.coreMap() : null;
     for (const [key, rec] of this.baked) {
-      const s = map.get(key), p = this.board.tiles.get(key);
-      if (!s || !p) continue;
+      const s = map?.get(key) ?? null, p = this.board.tiles.get(key);
+      if ((map && !s) || !p) continue;
       const tier = !near || near.has(key) ? this.tierOf(p.q, p.r) : Number(rec.vsig.slice(rec.vsig.lastIndexOf('|') + 1));
-      if (this.vsigOf(s, tier) !== rec.vsig) this.livingQueue.push(key);
+      if (this.vsigOf(s, coreMap?.get(key) ?? 0, tier) !== rec.vsig) this.livingQueue.push(key);
     }
   }
   /** Refaz até `max` peças da fila (ou tudo, com `all`). Devolve se ainda resta. */
@@ -3946,7 +3979,8 @@ export class World {
     const channelOn = this.vivaOn && p.edges.includes(T.Water);
     const nextWidths = restore?.widths ?? (channelOn ? this.widthsAt(p.q, p.r, p.def, p.rot) : oldWidths);
     const channel = restore?.changedWater ?? (channelOn && this.channelChanged(p, nextWidths));
-    const ground = channel || sig !== rec.sig;
+    // O marco do miolo que chega ou sai muda também o chão (a reserva dele empurra as casas, e a terra e as ruas sob elas vão junto).
+    const ground = channel || sig !== rec.sig || coreOfSig(vsig) !== coreOfSig(rec.vsig);
     if (!ground && vsig === rec.vsig) return false;
     // A vizinha que subiu de estágio logo depois de uma jogada solta folhas e brilho: é onde a etiqueta dizia "N crescem".
     if (this.vivaOn && this.time < this.growFxUntil && p !== this.board.list[this.board.list.length - 1] && vsig.slice(0, vsig.indexOf('|')) !== rec.vsig.slice(0, rec.vsig.indexOf('|'))) {
@@ -4579,7 +4613,7 @@ export class World {
     const mark = check.valid && !def.special ? (check.eraMark ?? undefined) : undefined;
     const site = check.valid ? check.site?.kind : undefined;
     const wonder = check.valid && check.wonder && !def.special ? true : undefined;
-    const sig = `${check.water?.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${mark ?? ''}|${site ?? ''}|${wonder ? 'w' : ''}|${hillSig}|${this.vivaSig(def, { q, r, rot })}`;
+    const sig = `${check.water?.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${mark ?? ''}|${site ?? ''}|${wonder ? 'w' : ''}|${hillSig}|${this.vivaSig(def, { q, r, rot, eraMark: mark, site, wonder })}`;
     const usesPose = this.ghostUsesPose(def);
     this.preview.setFieldPose(def, check.valid && this.theme.tulipFields && def.edges.includes(T.Field) ? { ...hexToWorld(q, r), turn: rot, stage: this.vivaOn ? this.stagesAt(def, { q, r, rot })[T.Field] : undefined } : undefined);
     const key = `${def.seed}:${this.theme.id}:${sig}:${levelSig(lvs)}${usesPose ? `:${q},${r},${rot}` : ''}`;

@@ -63,6 +63,7 @@ src/render/
                  a partir de bordas + semente + tema. Vilas em quarteirões: uma rua clara do meio de cada borda de vila ao centro,
                  casas (1 por setor, 2 em ~30%) de cumeeira paralela à rua, e pracinha com poço com vila em 3+ bordas
                  Relevo (`Theme.relief`, `amp` 0 ou omitido = sem relevo): uma serra ou um morro por peça de prado ou mata (gerador à parte, `seed ^ RELIEF_SEED`), perto do centro, só em setores sem vila nem lavoura, com a mata subindo a encosta do morro e pedras no pé da serra; reserva o lugar (`reserved`) antes das árvores e das casas
+  villageMark.ts vila com centro (A6): o marco do miolo da vila (`measureCoreMark`, medido em `Lib.applyTheme`; a peça vem de `core/villageCore.ts` com `canHostCore`), o ritmo de alturas das casas (`rhythm`) e a chave `?miolo=base` (`setCoreBase`); `SAIL_HUB` e `MARK_SPAN` dos marcos moram aqui
   world.ts       World: cena, luz, céu e hora do dia, blocos estáticos, pools instanciados, fantasma, animações
                  de queda, sentido da correnteza por peça
   pool.ts        Pool: o lote instanciado estático de um kit (cresce dobrando, `set`/`remove`/`retarget`, empréstimo das árvores de perto)
