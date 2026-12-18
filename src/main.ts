@@ -32,7 +32,7 @@ import { boardClarity } from './render/boardClarity';
 import { enableArte, parseArte } from './render/arte';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
-import { LUZ, setSeamOff, WEATHER_SECONDS, World, type Luz } from './render/world';
+import { LUZ, setLanding, setSeamOff, WEATHER_SECONDS, World, type Luz } from './render/world';
 import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase } from './render/tileBuilder';
 import { setCoreBase } from './render/villageMark';
 import { setMarkLightsBase } from './render/kits/luzes';
@@ -109,7 +109,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -272,6 +272,12 @@ setRowBase(params.get('quadra') === 'base');
 // Vila com centro (A6): `?miolo=base` volta à vila sem o marco do miolo, sem o ritmo de alturas e com a terra escura sob as casas.
 setCoreBase(params.get('miolo') === 'base');
 setSeamOff(params.get('realce') === '0');
+// `?pouso=curto` (sem a antecipação) e `?pouso=base` (o pouso de antes, efeitos no clique): o ritmo do pouso lado a lado (landing.ts).
+{
+  const p = params.get('pouso');
+  if (p === 'curto' || p === 'base') setLanding(p);
+}
+world.onContact = placeSounds;
 // `?chao=base`: o chão dos temas de antes da onda 2 (vila como foco de valor, `Theme.groundBefore`); os telhados ficam os novos.
 if (params.get('chao') === 'base') {
   for (const th of THEMES) if (th.groundBefore) th.ground = th.groundBefore;
@@ -1337,7 +1343,6 @@ function place(q: number, r: number) {
       renderGuide();
     }
   }
-  buzz(res.perfect ? 12 + 4 * Math.min(6, res.neighbors) : 12);
   moves.push([q, r, rot]);
   noteTurn(res);
   refreshTradeMarks();
@@ -1780,20 +1785,50 @@ function refreshRoutePeek() {
   }
 }
 
+/**
+ * Os sons e a vibração de uma jogada, no instante em que a peça toca o chão (`World.onContact`, A3 da direção de arte): o "toc", o
+ * terreno, o perfeito, a obra, a era e as descobertas batem com a poeira e as faíscas, e não 0,27 s antes, no clique. A jogada
+ * desfeita antes do contato não soa. O texto e os números do HUD seguem no clique (`announce`).
+ */
+function placeSounds(res: PlaceResult) {
+  buzz(res.perfect ? 12 + 4 * Math.min(6, res.neighbors) : 12);
+  sfx.place(res.matches);
+  const e = res.placed.edges;
+  sfx.land({ water: e.includes(T.Water), forest: e.includes(T.Forest), rail: e.includes(T.Rail) });
+  if (res.perfect) sfx.perfect(res.neighbors);
+  if (res.deliveries.length) sfx.quest();
+  if (res.synergies.length || res.placed.eraMark !== undefined) sfx.hammer(0.3);
+  // Peça ganha (produção e cercos): o som de peças empilhando, uma batida por peça. Na pilha fixa (Partida rápida) e na
+  // sem fim (Zen) a pilha não muda: o `Board` ainda conta o que o cerco devolveria, mas o `Game` não o põe na pilha.
+  const every = game.rules.fixedStack || game.rules.infinite ? 0 : game.rules.synergyTilesEvery;
+  const grows = !game.rules.fixedStack && !game.rules.infinite;
+  const gained = grows ? (every > 0 ? res.produced : 0) + res.closedBack.reduce((a, n) => a + n, 0) : 0;
+  if (gained > 0) sfx.tileGain(gained);
+  for (let i = 0; i < res.questsDone.length; i++) sfx.quest();
+  for (let i = 0; i < res.questsFailed.length; i++) sfx.fail();
+  if (res.terra?.closedPatches) sfx.discover();
+  if (res.water && res.water.seas > 0) sfx.discover();
+  if (res.site) sfx.discover();
+  if (res.eraUp !== null) {
+    sfx.eraFanfare(res.eraUp);
+    sfx.hammer(0.45);
+  }
+  if (res.wonder?.started) sfx.hammer(0.2);
+  else if (res.wonder?.done) sfx.eraFanfare(game.board.era);
+  else if (res.wonder) sfx.hammer(0.4);
+  if (res.special) sfx.special(res.special.kind);
+}
+
 function announce(res: PlaceResult, fairConnected: boolean) {
   const s = screenOf(res.placed.q, res.placed.r);
   world.placeFx(res);
   offerTips(res);
-  sfx.place(res.matches);
-  const e = res.placed.edges;
-  sfx.land({ water: e.includes(T.Water), forest: e.includes(T.Forest), rail: e.includes(T.Rail) });
   if (res.points > 0) {
     hud.floater(s.x, s.y - 10, `+${res.points}`, res.perfect ? 'big' : '');
     hud.bumpScore(res.perfect || res.synergies.length ? 'big' : '');
   }
   if (res.perfect) {
     // R11: a comemoração cresce com as vizinhas (som, brilho e o texto a partir de 4).
-    sfx.perfect(res.neighbors);
     hud.floater(s.x, s.y - 46, res.neighbors >= 4 ? `Perfeito · ${res.neighbors} vizinhas!` : 'Perfeito!', 'big');
   }
   const notes: { text: string; kind?: '' | 'good' | 'bad' }[] = [];
@@ -1803,7 +1838,6 @@ function announce(res: PlaceResult, fairConnected: boolean) {
     const at = screenOf(p.q, p.r, 0.55);
     if (at.visible) hud.floater(at.x, at.y - 46, `+${p.reward} peças`, 'tiles');
   }
-  if (res.deliveries.length) sfx.quest();
   const fair = game.board.ports[0];
   if (fair && !fairConnected && fair.connectedAt !== undefined && !fair.delivered) {
     notes.push({ text: 'A Feira está ligada e espera a madeira da Serraria.' });
@@ -1828,12 +1862,7 @@ function announce(res: PlaceResult, fairConnected: boolean) {
       sfx.note(7 + k * 2, 0, 0.5, 0.08);
     }, 250 + k * 160));
   });
-  if (res.synergies.length || res.placed.eraMark !== undefined) sfx.hammer(0.3);
-  // Peça ganha (produção e cercos): o som de peças empilhando, uma batida por peça. Na pilha fixa (Partida rápida) e na
-  // sem fim (Zen) a pilha não muda: o `Board` ainda conta o que o cerco devolveria, mas o `Game` não o põe na pilha.
   const grows = !game.rules.fixedStack && !game.rules.infinite;
-  const gained = grows ? (every > 0 ? res.produced : 0) + res.closedBack.reduce((a, n) => a + n, 0) : 0;
-  if (gained > 0) sfx.tileGain(gained);
   if (res.produced > 0 && every > 0) {
     notes.push({ text: `As construções produziram · +${res.produced} peça${res.produced > 1 ? 's' : ''}`, kind: 'good' });
     hud.floater(s.x, s.y - (res.perfect ? 78 : 46), `Produção +${res.produced} peça${res.produced > 1 ? 's' : ''}`, 'tiles');
@@ -1850,11 +1879,9 @@ function announce(res: PlaceResult, fairConnected: boolean) {
     notes.push({ text: `Os cercos já devolveram ${cap} peças nesta partida: daqui em diante rendem só os pontos` });
   }
   for (const q of res.questsDone) {
-    sfx.quest();
     notes.push({ text: `Missão cumprida: ${questLabel(q, theme)} · +${q.reward} peças`, kind: 'good' });
   }
   for (const q of res.questsFailed) {
-    sfx.fail();
     notes.push({ text: `Missão perdida: ${questLabel(q, theme)} (passou de ${q.target})`, kind: 'bad' });
   }
   if (res.newQuest) notes.push({ text: `Nova missão: ${questLabel(res.newQuest, theme)}` });
@@ -1864,38 +1891,25 @@ function announce(res: PlaceResult, fairConnected: boolean) {
     const back = t.backTiles ? ` · +${t.backTiles} peça${t.backTiles > 1 ? 's' : ''}` : '';
     notes.push({ text: `Mancha fechada${t.closedPatches > 1 ? `s (${t.closedPatches})` : ''} +${t.closePoints}${back}`, kind: 'good' });
     hud.floater(s.x, s.y - (res.perfect ? 78 : 46), `Mancha fechada +${t.closePoints}${back}`, 'tiles');
-    sfx.discover();
   }
   if (res.water?.hidden) notes.push({ text: `Nascente escondida achada · +${game.rules.hiddenSpringPoints}`, kind: 'good' });
   else if (res.water?.spring) notes.push({ text: 'Nascente: a água começa a correr', kind: 'good' });
   if (res.water && res.water.seas > 0) {
     notes.push({ text: `A água chegou ao mar · +${game.rules.seaPoints} · +${game.rules.seaTiles * res.water.seas} peças`, kind: 'good' });
-    sfx.discover();
   }
-  if (res.site) {
-    notes.push({ text: `${SITE_LABEL[res.site.kind].name}: ${siteReward(res.site.kind)}`, kind: 'good' });
-    sfx.discover();
-  }
+  if (res.site) notes.push({ text: `${SITE_LABEL[res.site.kind].name}: ${siteReward(res.site.kind)}`, kind: 'good' });
   if (res.eraUp !== null) {
     notes.push({ text: `Nova era: ${eraName(res.eraUp)} · +${game.rules.eraTiles} peças`, kind: 'good' });
-    sfx.eraFanfare(res.eraUp);
-    sfx.hammer(0.45);
     const el = document.getElementById('era')!;
     el.classList.remove('up');
     void el.offsetWidth;
     el.classList.add('up');
   }
-  if (res.wonder?.started) {
-    notes.push({ text: `Canteiro: ${theme.wonder?.name ?? 'Maravilha'} (${game.rules.wonderStages} etapas)`, kind: 'good' });
-    sfx.hammer(0.2);
-  } else if (res.wonder?.done) {
-    notes.push({ text: `${theme.wonder?.name ?? 'Maravilha'} pronta: +${game.rules.wonderPoints} · +${game.rules.wonderTiles} peças`, kind: 'good' });
-    sfx.eraFanfare(game.board.era);
-  } else if (res.wonder) sfx.hammer(0.4);
+  if (res.wonder?.started) notes.push({ text: `Canteiro: ${theme.wonder?.name ?? 'Maravilha'} (${game.rules.wonderStages} etapas)`, kind: 'good' });
+  else if (res.wonder?.done) notes.push({ text: `${theme.wonder?.name ?? 'Maravilha'} pronta: +${game.rules.wonderPoints} · +${game.rules.wonderTiles} peças`, kind: 'good' });
   if (res.special) {
     const sp = res.special;
     notes.push({ text: `${SPECIAL_NAME[sp.kind]}: +${sp.points}${sp.tiles ? ` · +${sp.tiles} peça${sp.tiles > 1 ? 's' : ''}` : ''}`, kind: 'good' });
-    sfx.special(sp.kind);
   }
   if (res.leftoverBonus && !game.rules.riverTrade) notes.push({ text: `Sítios completos: +${res.leftoverBonus} pelas peças que sobraram`, kind: 'good' });
   if (game.rules.seasonBonus && theme.season === undefined && game.rules.seasonLock === undefined && res.placed.index > 1 && (res.placed.index - 1) % 20 === 0) {

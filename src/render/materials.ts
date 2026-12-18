@@ -108,6 +108,8 @@ export const U = {
   water: uniform(new THREE.Color('#63b1dc')),
   /** Onda no chão quando uma peça assenta: (x, z, instante inicial, força). */
   ripple: uniform(new THREE.Vector4(0, 0, -100, 0)),
+  /** Força do empurrão da onda do pouso nas copas e na lavoura vizinhas (1 = ligado; 0 com `?pouso=base` e com menos movimento). */
+  landSway: uniform(1),
   /**
    * Água que chega pela comporta (Theme.sluice): (x, z) da comporta, instante em que a água chega e força (0 = nada); `sluiceDir`
    * aponta para o arrozal de baixo. O espelho raso desse lado acende num anel que corre da comporta para fora.
@@ -326,7 +328,7 @@ const ERA_GOLD = vec3(1, 0.74, 0.3);
  * Desloca `positionLocal` (e `positionPrevious`, para o TRAA) pela onda e por um extra opcional.
  * Com `lift`, a faixa da era estica as construções em y (+15% a partir do chão).
  */
-function displaced(extra?: (p: N, t: N, now: boolean) => N, lift = false) {
+function displaced(extra?: (p: N, t: N, now: boolean, pw: N) => N, lift = false) {
   return Fn(() => {
     const now = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz;
     const prev = modelWorldMatrix.mul(vec4(positionPrevious, 1)).xyz;
@@ -339,8 +341,8 @@ function displaced(extra?: (p: N, t: N, now: boolean) => N, lift = false) {
       dPrev = dPrev.add(vec3(0, h.mul(eraBand(prev, tPrev)), 0));
     }
     if (extra) {
-      dNow = dNow.add(extra(positionLocal, U.time, true));
-      dPrev = dPrev.add(extra(positionPrevious, tPrev, false));
+      dNow = dNow.add(extra(positionLocal, U.time, true, now));
+      dPrev = dPrev.add(extra(positionPrevious, tPrev, false, prev));
     }
     positionPrevious.addAssign(dPrev);
     return positionLocal.add(dNow);
@@ -524,6 +526,23 @@ export function makeHarborMaterial() {
 }
 
 /**
+ * Empurrão da onda do pouso nas plantas vizinhas (A3, `landing.ts`): a frente da onda (a mesma de `rippleY`, 3,2 unidades/s) chega
+ * à planta e a inclina para fora da peça numa mola amortecida, um balanço só (período de ~0,84 s, some em ~1,4 s). Só as vizinhas:
+ * as plantas da própria peça já seguem a mola do pouso. `pw` é a posição no mundo; zero com `U.landSway` em 0.
+ */
+const landPush = (pw: N3, t: N): N3 => {
+  const rel = pw.xz.sub(U.ripple.xy);
+  const d = length(rel).max(1e-3);
+  const age = t.sub(U.ripple.z).sub(d.sub(0.75).max(0).div(3.2));
+  const a = age.max(0);
+  const spring = sin(a.mul(7.5)).mul(exp(a.mul(-2.6))).mul(step(0, age));
+  const reach = smoothstep(2.6, 1.2, d).mul(smoothstep(0.6, 0.95, d));
+  const k = spring.mul(reach).mul(U.ripple.w.min(1.5)).mul(U.landSway).mul(0.04);
+  const dir = rel.div(d);
+  return vec3(dir.x, float(0), dir.y).mul(k);
+};
+
+/**
  * Rajada larga do chão (`makeGroundMaterial`, `GUST_WIDE`) lida no vértice, de 0 a 1. Com `U.oneWind` é ela que dobra copas e
  * plantações: a mancha clara que cruza o campo é a rajada que deita o trigo, no mesmo rumo e na mesma velocidade em qualquer
  * ponto do mapa. A onda de seno de antes (`dot(p, vento) − t`) mudava de velocidade com a distância ao centro quando o vento
@@ -700,10 +719,10 @@ function decoMaterial(o: DecoOpts) {
   const vol = o.volume ? attribute('vol', 'vec2') : null;
   if (o.sway === 'tree' && vol) {
     const inst = hash(instanceIndex.add(31));
-    m.positionNode = displaced((p, t, now) => crownSway(p, vol, t, inst, now));
+    m.positionNode = displaced((p, t, now, pw) => crownSway(p, vol, t, inst, now).add(landPush(pw, t).mul(vol.x.pow(1.4))));
   } else if (o.sway === 'tree') {
     const h = max(positionGeometry.y.sub(0.08), 0);
-    m.positionNode = displaced((p, t, now) => treeSway(p, h, t, now));
+    m.positionNode = displaced((p, t, now, pw) => treeSway(p, h, t, now).add(landPush(pw, t).mul(h.mul(4))));
   } else if (o.sway === 'crop') {
     const hgt = max(positionGeometry.y, 0);
     const sheen = varying(float(0), 'vSheen');
@@ -712,11 +731,12 @@ function decoMaterial(o: DecoOpts) {
     const sink = o.fade ? float(1).sub(smoothstep(0, 0.25, U.fine.mul(1.25).sub(hash(instanceIndex)))).mul(0.2) : null;
     // O canteiro coberto de palha não tem flor: as plantas descem para dentro da peça (0,2 cabe na espessura dela).
     const rest = o.rest ? U.bandRest.w.mul(0.2) : null;
-    m.positionNode = displaced((p, t, now) => {
+    m.positionNode = displaced((p, t, now, pw) => {
       const b = cropBend(p, hgt, t, now);
       if (now) sheen.assign(b.gust.mul(clamp(hgt.mul(14), 0, 1)));
       const down = sink && rest ? sink.add(rest).min(0.2) : sink ?? rest;
-      return down ? b.d.sub(vec3(0, down, 0)) : b.d;
+      const d = b.d.add(landPush(pw, t).mul(hgt.mul(6)));
+      return down ? d.sub(vec3(0, down, 0)) : d;
     });
     base = base.mul(sheen.mul(0.22).add(1));
   } else if (o.flap) {

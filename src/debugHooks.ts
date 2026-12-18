@@ -151,7 +151,8 @@ export function installDebugHooks(ctx: DebugCtx) {
     return true;
   };
 
-  // Congela o mundo e leva a peça caindo ao instante `t` (0,05 = no meio da queda, 0,7 = o último quadro antes de virar chão); `t` > 0,72 assenta.
+  // Congela o mundo e leva a peça caindo ao instante `t` (s desde o clique). No pouso novo (`landing.ts`) a peça sobe até 0,07, toca o
+  // chão aos 0,27 (0,2 com `?pouso=curto`, 0,16 com `?pouso=base`) e vira chão 0,55 s depois do contato (1,2 s com obra).
   // Com `t` nulo, solta o mundo. Capturas antes e depois do pouso sem depender do relógio.
   (window as unknown as { __drop: (t?: number) => number }).__drop = (t) => {
     if (t === undefined) {
@@ -161,6 +162,10 @@ export function installDebugHooks(ctx: DebugCtx) {
     world.timeScale = 0;
     return world.seekDrops(t);
   };
+  // Os contatos com o chão que já saíram (chave da peça e instante da queda; -1 = saiu na reconstrução do mapa): cada jogada dá um só.
+  (window as unknown as { __contacts: () => { key: number; t: number }[] }).__contacts = () => world.contacts.slice();
+  // Quantos quadros o mundo já andou: quem leva a queda a um instante com `__drop` espera um quadro de verdade antes de olhar.
+  (window as unknown as { __ticks: () => number }).__ticks = () => world.ticks;
 
   // Custo de mover o fantasma: passa por até `n` casas da fronteira (uma por quadro) e devolve, por troca de casa, os ms da montagem
   // da peça (`setGhost`) e da pré-visualização no mapa do chão (o GPU não entra: ele só enfileira o envio das texturas).

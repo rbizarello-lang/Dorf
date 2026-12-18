@@ -62,12 +62,18 @@ import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { FOOT_HALF, LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type NbWater, type TileBuild } from './tileBuilder';
 import { NIGHT_DEEP, NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
+import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
 import { canHostCore, coreBase, type CoreHost } from './villageMark';
 
 /** Realce do encaixe ligado (padrão); `?realce=0` o desliga, para capturas antes e depois com o mesmo build. */
 let seamOff = false;
 export const setSeamOff = (on: boolean) => {
   seamOff = on;
+};
+/** Pouso da peça (`landing.ts`): `novo` por padrão; `?pouso=curto` sem a antecipação e `?pouso=base` o de antes, para comparar. */
+let landing: LandingMode = 'novo';
+export const setLanding = (mode: LandingMode) => {
+  landing = mode;
 };
 const WHITE_C = new THREE.Color('#ffffff');
 const lerpN = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -371,6 +377,10 @@ interface Drop {
   sig: string;
   vsig: string;
   widths: number[];
+  /** Efeitos da jogada guardados para o instante do contato (`placeFx`); saem uma vez só, no quadro em que a peça toca o chão. */
+  fx?: PlaceResult;
+  /** Até onde a poeira já envelheceu com o mundo parado (`__drop`): a captura mostra a poeira na idade da queda. */
+  seen: number;
 }
 
 /** Construções de interação: sobem do chão depois que a peça assenta. */
@@ -961,6 +971,15 @@ export class World {
   readonly preview: PreviewView;
 
   onBaked?: (p: Placed) => void;
+  /**
+   * A peça tocou o chão: o jogo toca aqui o som da jogada (o "toc", o terreno, o perfeito), no mesmo quadro da poeira e dos
+   * efeitos. Sem animação (lote, peça sem queda) vem junto do `placeFx`. O vídeo não o liga.
+   */
+  onContact?: (res: PlaceResult) => void;
+  /** Depuração: os contatos que já saíram (chave da peça e instante da queda), para conferir que cada jogada dá um e só um. */
+  readonly contacts: { key: number; t: number }[] = [];
+  /** Depuração: quantos quadros o `tick` já andou (o smoke espera quadros de verdade, não um tempo fixo, depois do `__drop`). */
+  ticks = 0;
   /** Depuração: efeitos ligados um a um (?fx=ao.traa.bloom.dof). */
   fx?: string[];
 
@@ -2643,6 +2662,7 @@ export class World {
       return;
     }
     const removed = old.list[old.list.length - 1];
+    const pending = this.takePending(board);
     this.board = board;
     this.harbors?.reset();
     this.life.resetRoutes();
@@ -2708,6 +2728,7 @@ export class World {
     this.flushClose();
     this.shadowClock = 0.25;
     this.incrementalUndos++;
+    for (const res of pending) this.contact(res, -1);
   }
 
   private removeBaked(p: Placed) {
@@ -2736,6 +2757,7 @@ export class World {
   }
 
   rebuild(board: Board) {
+    const pending = this.takePending(board);
     this.board = board;
     this.nbWant = null;
     this.hideNeighbors();
@@ -2811,6 +2833,7 @@ export class World {
     this.disposeWonder();
     this.syncWonder(board, false);
     this.warmNear();
+    for (const res of pending) this.contact(res, -1);
   }
 
   // ---------------------------------------------------------------- Centro da vila
@@ -4639,7 +4662,7 @@ export class World {
     this.hoverRing.visible = false;
     this.slotNearGoal = 0;
     for (const m of this.markers) m.visible = false;
-    this.drops.push({ live, placed: p, t: 0, y0, ly, landed: false, hold: live.has(BUILDS) ? SCAFFOLD_DOWN + 0.3 : 0.55, cleared: false, sig: hillSig, vsig: this.vivaSig(p.def, p), widths });
+    this.drops.push({ live, placed: p, t: 0, y0, ly, landed: false, hold: live.has(BUILDS) ? SCAFFOLD_DOWN + 0.3 : 0.55, cleared: false, sig: hillSig, vsig: this.vivaSig(p.def, p), widths, seen: 0 });
   }
 
   /** Depuração: leva as peças caindo ao instante `t` (segundos de queda; o `tick` com `timeScale` 0 só reavalia a pose). */
@@ -5400,9 +5423,38 @@ export class World {
   /**
    * Efeitos de uma jogada no mapa: brilhos do encaixe perfeito, do marco da era, das peças
    * cercadas, das missões e dos sítios, e a festa da nova era (o Centro muda de forma e a onda
-   * dourada corre). O jogo e o vídeo usam os mesmos.
+   * dourada corre). O jogo e o vídeo usam os mesmos. Com a peça ainda no ar, saem no contato dela com o chão (`landing.ts`).
    */
   placeFx(res: PlaceResult) {
+    // A peça ainda cai: os efeitos esperam o contato (`tick`), para som e imagem saírem no mesmo quadro.
+    const d = fxAtContact(landing) ? this.drops.find((o) => o.placed === res.placed && !o.landed) : undefined;
+    if (d) d.fx = res;
+    else this.contact(res, 0);
+  }
+
+  /** O instante do contato com o chão: os efeitos da jogada e o aviso ao jogo (som). `t` é o instante da queda, para a depuração. */
+  private contact(res: PlaceResult, t: number) {
+    this.moveFx(res);
+    this.contacts.push({ key: res.placed.key, t });
+    if (this.contacts.length > 64) this.contacts.shift();
+    this.onContact?.(res);
+  }
+
+  /**
+   * Efeitos que esperavam o contato de peças que um desfazer ou uma reconstrução tiraram do ar antes de tocar o chão. Saem as das
+   * peças que continuam no tabuleiro (a reconstrução sem troca de partida); as da jogada desfeita não saem: ela não existe mais.
+   */
+  private takePending(board: Board) {
+    const out: PlaceResult[] = [];
+    if (this.board?.seed !== board.seed) return out;
+    for (const d of this.drops) {
+      const p = d.fx?.placed, same = p && board.list[p.index];
+      if (same && !d.landed && same.key === p.key && same.rot === p.rot && same.def.seed === p.def.seed) out.push(d.fx!);
+    }
+    return out;
+  }
+
+  private moveFx(res: PlaceResult) {
     const { x, z } = hexToWorld(res.placed.q, res.placed.r);
     this.seamFx(res.placed);
     if (this.board && this.harbors && !this.reducedMotion) {
@@ -5511,6 +5563,21 @@ export class World {
   flushBirds(x: number, z: number) {
     if (this.reducedMotion) return;
     this.life.flush(x, z);
+  }
+
+  /**
+   * Pouso perto da mata (4 bordas de mata ou mais, na peça e nas vizinhas): metade das vezes um bando pequeno levanta com o baque.
+   * A vez sai da semente da peça (a mesma jogada, o mesmo bando). Não soma com a festa que já solta o bando grande.
+   */
+  private landBirds(p: Placed, res?: PlaceResult) {
+    if (!this.board || this.reducedMotion) return;
+    if (res && ((res.perfect && res.neighbors >= 6) || res.eraUp !== null || (res.water?.seas ?? 0) > 0)) return;
+    if (Math.imul(p.def.seed ^ 0x2c1b3c6d, 0x9e3779b1) >>> 31) return;
+    let forest = p.edges.filter((e) => e === T.Forest).length;
+    for (const [dq, dr] of DIRS) forest += this.board.get(p.q + dq, p.r + dr)?.edges.filter((e) => e === T.Forest).length ?? 0;
+    if (forest < 4) return;
+    const { x, z } = hexToWorld(p.q, p.r);
+    this.life.flush(x, z, false, 5);
   }
 
   /** Nascentes: um brilho que sobe da poça de tempos em tempos (pelo `dt` do mundo, então a foto congela e o vídeo repete). */
@@ -5980,6 +6047,7 @@ export class World {
   }
 
   tick(realDt: number) {
+    this.ticks++;
     shadowCount.draws = 0;
     this.renderer.info.reset();
     // A câmera, o fantasma e a troca de hora seguem o tempo real; o resto, o tempo do mundo.
@@ -5992,6 +6060,7 @@ export class World {
     U.wind.value.set(Math.cos(wa), Math.sin(wa));
     U.windDrift.value.addScaledVector(U.wind.value, dt);
     U.gust.value = this.theme?.atmos?.wind ?? 1;
+    U.landSway.value = landing !== 'base' && !this.reducedMotion ? 1 : 0;
     this.applySeason(false, dt);
     // Veleiros ao largo (brisa): só no mar aberto, sem a cordilheira em volta (as cordas cruzariam a serra).
     const sea = this.life.sea;
@@ -6238,35 +6307,41 @@ export class World {
     this.stepCenter(dt);
     this.stepWonder(dt);
 
-    // Peças caindo.
+    // Peças caindo (a curva está em `landing.ts`).
     const still: Drop[] = [];
+    const contactT = contactAt(landing, this.reducedMotion);
     for (const d of this.drops) {
       d.t += dt;
       const g = d.live.group;
       // A inclinação do fantasma se desfaz na queda.
       g.rotation.x *= Math.exp(-dt * 14);
       g.rotation.z *= Math.exp(-dt * 14);
-      const fall = 0.16;
-      if (d.t < fall) {
-        const u = d.t / fall;
-        g.position.y = d.ly + (d.y0 - d.ly) * (1 - u * u);
-      } else {
-        // Assenta com um quique pequeno.
-        const ub = Math.min(1, (d.t - fall) / 0.34);
-        g.position.y = d.ly + 0.022 * Math.abs(Math.sin(ub * Math.PI)) * (1 - ub);
+      const pose = landingPose(d.t, d.y0 - d.ly, landing, this.reducedMotion);
+      g.position.y = d.ly + pose.dy;
+      g.scale.set(pose.sxz, pose.sy, pose.sxz);
+      if (d.t >= contactT) {
+        const tt = d.t - contactT;
         if (!d.landed) {
           d.landed = true;
-          this.startWave(d.placed, this.time - (d.t - fall));
-          this.burst(g.position.x, g.position.z, 'dust', 22);
-          this.ripple(g.position.x, g.position.z);
+          // A onda das vizinhas (A11) e a do chão nascem com a idade que o contato já tem neste quadro: som, poeira e ondas batem juntos.
+          this.startWave(d.placed, this.time - tt);
+          this.ripple(g.position.x, g.position.z, 1, tt);
+          if (landing === 'base') this.burst(g.position.x, g.position.z, 'dust', 22);
+          else this.sprites.dustRing(g.position.x, g.position.z, tc(this.theme.smoke), 30, this.heightAt(g.position.x, g.position.z));
           this.fireEggs(d.placed);
           if (this.theme.sluice) this.playSluice(d.placed);
           if (this.theme.ascent) this.noteAscents(d.placed);
+          if (landing !== 'base') this.landBirds(d.placed, d.fx);
+          if (d.fx) this.contact(d.fx, d.t);
+          d.fx = undefined;
+          d.seen = tt;
+        } else if (this.timeScale === 0) {
+          // Mundo parado (`__drop`): a onda e a poeira ficam na idade da queda, então a foto congelada mostra o mesmo que o jogo.
+          const w = U.ripple.value;
+          if (w.x === g.position.x && w.y === g.position.z) w.z = this.time - tt;
+          if (tt > d.seen) this.sprites.update(tt - d.seen);
+          d.seen = tt;
         }
-        const u = (d.t - fall) / 0.32;
-        const squash = this.reducedMotion ? 0 : Math.sin(Math.min(1, u) * Math.PI);
-        g.scale.set(1 + squash * 0.03, 1 - squash * 0.08, 1 + squash * 0.03);
-        const tt = d.t - fall;
         if (!d.cleared && tt >= SCAFFOLD_DOWN) {
           // A obra acabou: o andaime some numa nuvem de poeira.
           d.cleared = true;
@@ -6285,11 +6360,11 @@ export class World {
             const xz = 0.7 + 0.3 * Math.min(1, b * 1.6);
             return [xz, y, xz];
           }
-          const local = Math.max(0, Math.min(1, (tt - (i / n) * 0.18) / 0.3));
-          return 1 + Math.sin(local * Math.PI) * 0.18;
+          return landingPlant(tt, i, n, landing, this.reducedMotion);
         });
       }
-      if (d.t > fall + d.hold) {
+      if (d.t > contactT + d.hold) {
+        g.scale.set(1, 1, 1);
         this.bake(d.placed, d.live.build, true, { sig: d.sig, vsig: d.vsig, widths: d.widths });
         this.refreshHills(d.placed);
         this.syncWater();
