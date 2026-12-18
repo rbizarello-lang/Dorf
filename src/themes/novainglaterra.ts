@@ -173,7 +173,7 @@ export const novainglaterra: Theme = {
   smoke: '#d6dad7',
   weather: { kind: 'leaves', colors: ['#c8421f', '#e0a02b'], density: 0.35 },
   sparkle: '#f4f5de',
-  ui: { accent: '#8e2f22', panel: '#f4eee2', ink: '#2e2420', soft: '#6a5a50', frame: 'madeira', emblem: 'bordo' },
+  ui: { accent: '#8e2f22', panel: '#f4eee2', ink: '#2e2420', soft: '#6a5a50', frame: 'madeira', emblem: 'bordo', thread: '#f2b866' },
   grade: { shadow: '#5a6a8a', light: '#f8d8a0', saturation: 1.05 },
   atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
   season: 2,

@@ -1,5 +1,5 @@
-// Interface costurada (`?ui=retalho`, src/ui/retalho.ts e src/ui/inks.ts): nos 9 temas, o acento, o verde e o vermelho
-// passam 4,5:1 no painel do material, e a etiqueta "próxima" (`--soft` sobre `--panel`, o retalho dela) também. E o
+// Interface costurada (`?ui=retalho`, src/ui/retalho.ts e src/ui/inks.ts): nos 9 temas, a linha do pesponto passa 3:1 e
+// o acento, o verde e o vermelho passam 4,5:1 no painel do material, e a etiqueta "próxima" (`--soft` sobre `--panel`, o retalho dela) também. E o
 // retalho.css só vale com a chave: toda regra dele é escopada por `html.ui-retalho` (ou só esconde o selo e a legenda sem ela).
 import { readFileSync } from 'node:fs';
 import { THEMES } from '../src/themes/themes';
@@ -26,6 +26,9 @@ for (const t of THEMES) {
   const { panel } = frameColors(t.ui);
   const pal = FRAME_PALETTE[t.ui.frame];
   const inks = retalhoInks(t.ui);
+  // A linha do pesponto é traço, não texto: 3:1 (WCAG 1.4.11) sobre o painel do material.
+  ok(contrast(inks.thread, panel) >= 3, `${t.id}: linha ${inks.thread} no painel ${panel} (${contrast(inks.thread, panel).toFixed(2)}:1)`);
+  if (t.ui.thread) ok(inks.thread === t.ui.thread, `${t.id}: a linha vem de ui.thread`);
   for (const k of ['accent', 'good', 'bad'] as const) ok(contrast(inks[k], panel) >= AA, `${t.id}: ${k} ${inks[k]} no painel ${panel} (${contrast(inks[k], panel).toFixed(2)}:1)`);
   // Na interface costurada a etiqueta "próxima" fica no retalho dela, sobre o `--panel`: o texto é o `--soft`.
   const soft = pal?.soft ?? t.ui.soft;

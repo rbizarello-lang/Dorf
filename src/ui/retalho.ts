@@ -4,7 +4,7 @@ import { retalhoInks } from './inks';
 import './retalho.css';
 
 // Interface "retalho costurado" (`?ui=retalho`, rodada 2 da direção de arte): painéis de tecido com pesponto na cor de
-// linha do tema (por ora o acento), barra do topo com 7 alvos de 44 px em grupos e ícones de traço, palco da próxima
+// linha do tema (`ui.thread`, ou o acento), barra do topo com 7 alvos de 44 px em grupos e ícones de traço, palco da próxima
 // peça fora da prévia 3D e o fim de partida como cartaz. Tudo o que muda a aparência está em retalho.css, escopado por
 // `html.ui-retalho`; sem o parâmetro nada daqui roda além de guardar o tema. Nada some: o que sai da barra está no menu ⋯
 // (e nas teclas de sempre).
@@ -129,18 +129,23 @@ export function setRetalho(on: boolean, ui?: Theme['ui']) {
 // ---------------------------------------------------------------- cores
 
 let lastUi: Theme['ui'] | undefined;
+/** Se as tintas da chave estão pintadas no `:root` (só então desligar tem o que desfazer). */
+let painted = false;
 /** Chamado pelo `hud.applyTheme` a cada troca de tema: a linha do pesponto e as tintas que passam no painel do material. */
 export function retalhoTheme(ui?: Theme['ui']) {
   if (!ui) return;
   lastUi = ui;
   const s = root.style;
   if (!retalhoOn()) {
+    if (!painted) return;
     // Desligada ao vivo (`__ui('')`): as cores voltam a ser as do tema e do material, como o `applyTheme` as deixa.
+    painted = false;
     for (const k of ['--thread', '--good', '--bad']) s.removeProperty(k);
     s.setProperty('--accent', ui.accent);
     applyFrame(ui);
     return;
   }
+  painted = true;
   const inks = retalhoInks(ui);
   s.setProperty('--thread', inks.thread);
   s.setProperty('--accent', inks.accent);

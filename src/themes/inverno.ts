@@ -195,7 +195,7 @@ export const inverno: Theme = {
   smoke: '#ffffff',
   weather: { kind: 'snow', colors: ['#ffffff', '#e8f0fb'], density: 1.0 },
   sparkle: '#ffffff',
-  ui: { accent: '#9a3b2e', panel: '#f7fafd', ink: '#1f2a36', soft: '#5f6f80', frame: 'madeira', emblem: 'corvo' },
+  ui: { accent: '#9a3b2e', panel: '#f7fafd', ink: '#1f2a36', soft: '#5f6f80', frame: 'madeira', emblem: 'corvo', thread: '#dfe8f0' },
   grade: { shadow: '#4a78b8', light: '#cfe3ff', saturation: 0.92 },
   atmos: { haze: 1.4, hazeColor: '#d5e4f2', wind: 0.9, filter: [0.94, 0.98, 1.06] },
   season: 3,

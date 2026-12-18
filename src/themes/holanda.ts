@@ -194,7 +194,7 @@ export const holanda: Theme = {
   smoke: '#f4f4f4',
   weather: { kind: 'none', colors: ['#ffffff', '#f3efe0'], density: 0 },
   sparkle: '#fff6d0',
-  ui: { accent: '#c2410c', panel: '#fbfaf6', ink: '#27231f', soft: '#6f6558', frame: 'papel', emblem: 'tulipa' },
+  ui: { accent: '#c2410c', panel: '#fbfaf6', ink: '#27231f', soft: '#6f6558', frame: 'papel', emblem: 'tulipa', thread: '#2f5d9a' },
   // Luz de Vermeer: sombras frias e azuladas, realces âmbar.
   grade: { shadow: '#5a6a7a', light: '#ffd889', saturation: 1.0 },
   atmos: { haze: 1.35, hazeColor: '#cfe0e8', wind: 1.3, filter: [0.99, 1, 1.03] },

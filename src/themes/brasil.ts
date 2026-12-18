@@ -264,7 +264,7 @@ export const brasil: Theme = {
   smoke: '#f6f2ea',
   weather: { kind: 'pollen', colors: ['#fff3cf', '#f2c94c'], density: 0.6 },
   sparkle: '#fff1b0',
-  ui: { accent: '#b5502f', panel: '#fff8ec', ink: '#3a2418', soft: '#8a6248', frame: 'papel', emblem: 'ipe' },
+  ui: { accent: '#b5502f', panel: '#fff8ec', ink: '#3a2418', soft: '#8a6248', frame: 'papel', emblem: 'ipe', thread: '#2d7a46' },
   grade: { shadow: '#5a5a8c', light: '#ffc070', saturation: 1.06 },
   atmos: { haze: 0.9, hazeColor: '#f0e2c0', wind: 0.85, filter: [1.04, 1, 0.94] },
   roadLamps: true,

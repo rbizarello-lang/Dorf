@@ -34,12 +34,13 @@ export function inkSafe(color: string, panel: string, min = 4.5) {
 const GOOD = '#31703a', BAD = '#b73428';
 
 /**
- * As cores que a interface costurada pinta por cima das do tema: a linha do pesponto (por ora o acento; uma cor de linha
- * própria por tema seria um campo de `Theme.ui`) e o acento, o verde e o vermelho já com 4,5:1 no painel do material.
+ * As cores que a interface costurada pinta por cima das do tema: a linha do pesponto (`ui.thread`, ou o acento quando o
+ * tema não traz linha própria) e o acento, o verde e o vermelho já com 4,5:1 no painel do material. A linha é traço, não
+ * texto: basta 3:1 (WCAG 1.4.11), cobrado em tests/inks.ts.
  */
 export function retalhoInks(ui: Theme['ui']) {
   const pal = FRAME_PALETTE[ui.frame];
   const accent = pal?.accent ?? ui.accent;
   const { panel } = frameColors(ui);
-  return { thread: accent, accent: inkSafe(accent, panel), good: inkSafe(pal?.good ?? GOOD, panel), bad: inkSafe(pal?.bad ?? BAD, panel) };
+  return { thread: ui.thread ?? accent, accent: inkSafe(accent, panel), good: inkSafe(pal?.good ?? GOOD, panel), bad: inkSafe(pal?.bad ?? BAD, panel) };
 }
