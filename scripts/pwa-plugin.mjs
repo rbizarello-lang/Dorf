@@ -134,6 +134,11 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Só a pasta do jogo: a mesa de ajuste (ferramentas/, build à parte) mora debaixo dela, e sem isto a navegação para lá
+  // abria o jogo guardado no lugar da mesa.
+  const root = new URL('./', self.location).pathname;
+  const sub = url.pathname.slice(root.length);
+  if (!url.pathname.startsWith(root) || sub.includes('/')) return;
   // Os parâmetros de URL (?theme=, ?seed=...) não mudam o arquivo: o cache guarda a página sem eles.
   const nav = req.mode === 'navigate';
   const key = nav ? new Request(new URL('./index.html', self.location).href) : req;

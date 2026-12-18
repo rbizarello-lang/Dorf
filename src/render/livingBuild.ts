@@ -66,9 +66,17 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
   if (!town && !forest && !field && !grass) return;
   const add: Deco[] = [];
   let tree = 0, crop = 0, flower = 0;
+  // O marco do miolo (A6) sobe com a casa mais alta, para seguir acima de 1,6 vez as casas crescidas. Só na altura: a pegada dele
+  // já é a maior que deixa chão para as casas da peça. As pás dele (`coreHub`) sobem junto, medidas do pé do marco.
+  const coreGrow = 1 + (GROW.house + GROW.houseTall) * town;
+  const coreBase = town ? tile.decos.find((d) => d.core) : undefined;
   for (const d of tile.decos) {
     const k = d.key;
-    if (town && (k.startsWith('wall:') || k.startsWith('roof:'))) {
+    if (coreBase && d.core) {
+      d.sy *= coreGrow;
+    } else if (coreBase && d.coreHub) {
+      d.y = coreBase.y + (d.y - coreBase.y) * coreGrow;
+    } else if (town && (k.startsWith('wall:') || k.startsWith('roof:'))) {
       const [gy, gx, gz] = houseGrowth(d.x, d.z, town);
       d.sy *= gy;
       d.sx *= gx;

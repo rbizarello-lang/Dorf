@@ -196,6 +196,9 @@ export const inverno: Theme = {
   weather: { kind: 'snow', colors: ['#ffffff', '#e8f0fb'], density: 1.0 },
   sparkle: '#ffffff',
   ui: { accent: '#9a3b2e', panel: '#f7fafd', ink: '#1f2a36', soft: '#5f6f80', frame: 'madeira', emblem: 'corvo', thread: '#dfe8f0' },
+  // Pacote de arte (A1, `?arte`): sobre a neve a tabela pesa menos e o reflexo das nuvens no mar quase some (o júri cego viu neve
+  // estourada e brilho demais na água); o mar fica tão escuro quanto o dos outros temas de mar.
+  art: { lut: { light: '#ffd6a8', shadowK: 0.12, mid: 0.96 }, lutK: 0.6, shadow: [0.08, 0.13, 0.3], cloudGlint: 0.35 },
   grade: { shadow: '#4a78b8', light: '#cfe3ff', saturation: 0.92 },
   atmos: { haze: 1.4, hazeColor: '#d5e4f2', wind: 0.9, filter: [0.94, 0.98, 1.06] },
   season: 3,

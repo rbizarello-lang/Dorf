@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:ferramentas": "vite build --config vite.ferramentas.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "knip": "knip --no-progress",
@@ -29,7 +30,7 @@
     "terra:perf": "rolldown tests/terra-perf.ts --file .cache/terra-perf.mjs --format esm --platform node --logLevel silent && node .cache/terra-perf.mjs",
     "terra:bancada": "rolldown tests/terra-bancada.ts --file .cache/terra-bancada.mjs --format esm --platform node --logLevel silent && node .cache/terra-bancada.mjs",
     "saves": "rolldown tests/save.ts --file .cache/save.mjs --format esm --platform node --logLevel silent && node .cache/save.mjs",
-    "check": "npm run typecheck && npm run knip && npm test && npm run build"
+    "check": "npm run typecheck && npm run knip && npm test && npm run build && npm run build:ferramentas && node scripts/ferramentas.mjs estatico"
   },
   "repository": {
     "type": "git",

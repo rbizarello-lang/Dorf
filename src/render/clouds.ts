@@ -3,6 +3,7 @@ import { Break, Discard, Fn, If, Loop, cameraPosition, exp, float, frameId, inte
 import { boardClarity } from './boardClarity';
 import { GROUND_EXTENT, groundMap } from './groundMap';
 import { CLOUD_BASE, CLOUD_TOP, U, cloudPuff, noiseTex } from './materials';
+import { WIND_SPEED } from '../core/worldRhythm';
 
 // Nuvens volumétricas: cúmulos de base plana numa laje acima do tabuleiro, que aparecem quando a
 // câmera se afasta além do enquadramento de jogo. A cobertura vem do mesmo ruído da
@@ -53,7 +54,9 @@ type N = any;
 const density = (p: N) => {
   const clear = smoothstep(CL.focus.z.mul(0.06), CL.focus.z.mul(0.22), p.xz.sub(CL.focus.xy).length());
   const c = cloudPuff(p.xz).mul(clear);
-  const bump = texture(noiseTex, p.xz.mul(0.16).add(vec2(U.time.mul(0.021), U.time.mul(0.011)))).a;
+  // Os calombos andam com as nuvens: com `U.oneWind`, no rumo do vento (antes, só pelo tempo e num rumo fixo).
+  const slide = mix(vec2(U.time.mul(0.021), U.time.mul(0.011)), U.windDrift.mul(-WIND_SPEED.cloud * 0.16), U.oneWind);
+  const bump = texture(noiseTex, p.xz.mul(0.16).add(slide)).a;
   // No máximo até o topo da laje (acima dele o raio nem começa).
   const top = float(CLOUD_BASE).add(c.sqrt().mul(bump.mul(0.42).add(0.56)).mul(CLOUD_TOP - CLOUD_BASE));
   return smoothstep(-0.08, 0.3, top.sub(p.y)).mul(smoothstep(CLOUD_BASE, CLOUD_BASE + 0.25, p.y)).mul(smoothstep(0, 0.08, c));
