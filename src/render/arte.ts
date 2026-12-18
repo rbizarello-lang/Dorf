@@ -77,4 +77,4 @@ export interface ThemeArtResolved {
 /** Gradação de partida (rodada 3 do protótipo, júri cego de 16/12): contraste em S, verdes contidos, mar e céu fora da gradação. */
 export const LUT_BASE: LutSpec = { contrast: 0.22, pivot: 0.42, lift: 0.01, gain: 0, shadow: '#3a5aa0', shadowK: 0.2, light: '#ffc070', lightK: 0.1, sat: 1.02, greenSat: 0.85, greenHue: -6, mid: 0.86, keepBlue: 0.9 };
 
-export const ART_DEFAULT: ThemeArtResolved = { sea: 0.62, land: 0.92, landTint: [1, 1, 1], horizon: 0.5, lut: LUT_BASE, lutK: 1, shadow: [0.1, 0.16, 0.34], cloudGlint: 1, lagoon: null };
+export const ART_DEFAULT: ThemeArtResolved = { sea: 0.55, land: 0.92, landTint: [1, 1, 1], horizon: 0.5, lut: LUT_BASE, lutK: 1, shadow: [0.1, 0.16, 0.34], cloudGlint: 0.7, lagoon: null };

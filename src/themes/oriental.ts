@@ -307,8 +307,9 @@ export const oriental: Theme = {
   weather: { kind: 'petals', colors: ['#f8c3d6', '#fbe0ea'], density: 0.7 },
   sparkle: '#fff0f6',
   ui: { accent: '#b23a2e', panel: '#f6f8f2', ink: '#1e2624', soft: '#66756d', frame: 'seda', emblem: 'sakura' },
-  // Pacote de arte (A1, `?arte`): a tabela padrão com os verdes dos arrozais menos contidos e o realce mais rosado.
-  art: { lut: { greenSat: 0.92, light: '#ffd2a0' } },
+  // Pacote de arte (A1, `?arte`): o mar um pouco mais fundo (as serras e a espuma em volta clareiam o entorno), a tabela padrão com
+  // os verdes dos arrozais menos contidos e o realce mais rosado.
+  art: { sea: 0.45, lut: { greenSat: 0.92, light: '#ffd2a0' } },
   grade: { shadow: '#4f7f8a', light: '#f6dcc4', saturation: 0.92 },
   atmos: { haze: 1.1, hazeColor: '#e2ece6', wind: 0.6, filter: [1, 1, 1] },
   season: 0,

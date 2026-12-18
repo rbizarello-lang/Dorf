@@ -1823,7 +1823,7 @@ export function makeVoidMaterial() {
       const at = p.add(R.xz.mul(float(CLOUD_BASE + 0.6).sub(positionWorld.y).div(R.y.max(0.08))));
       const cloudR = cloudPuff(at).add(smoothstep(0.5, 0.72, cloudField(at)).mul(0.35)).min(1);
       const veil = cloudR.mul(fres.mul(0.9).add(0.1)).mul(ARTE.nuvem).mul(ARTE.cloudGlint).mul(float(1).sub(far));
-      water = mix(water, mix(u.sky, vec3(1), 0.55).mul(float(1).sub(U.night.mul(0.7))), veil);
+      water = mix(water, mix(u.sky, vec3(1), 0.3).mul(float(1).sub(U.night.mul(0.7))), veil);
     }
     // Espuma: a faixa que avança e recua sobre a areia, mais a renda de dois ruídos.
     const lap = sin(t.mul(1.05).add(big.b.mul(10))).mul(0.06).add(0.3);

@@ -1337,13 +1337,12 @@ export class World {
     this.refreshSky();
   }
 
-  /** O que muda com o tema no pacote de arte: os números dele, a tabela de cor, o fundo da lagoa e o reflexo das nuvens. */
+  /** O que muda com o tema no pacote de arte: os números dele, a tabela de cor e o fundo da lagoa. */
   private applyArt(theme: Theme) {
     const a = theme.art ?? {};
     this.art = { ...ART_DEFAULT, ...a, lut: { ...ART_DEFAULT.lut, ...a.lut } };
     if (!arteBuild.compiled) return;
     fillLut(lutTable(this.art.lut));
-    ARTE.cloudGlint.value = this.art.cloudGlint;
     // Sem cor própria, o fundo da lagoa é a água rasa do tema, clareada (o júri leu a água funda como buraco escuro).
     if (this.art.lagoon) ARTE.lagoon.value.set(this.art.lagoon);
     else ARTE.lagoon.value.copy(this.voidU.shallow.value).lerp(WHITE, 0.3);
@@ -1354,7 +1353,6 @@ export class World {
     Object.assign(this.art, o);
     if (arteBuild.compiled) {
       fillLut(lutTable(this.art.lut));
-      ARTE.cloudGlint.value = this.art.cloudGlint;
       if (o.lagoon) ARTE.lagoon.value.set(o.lagoon);
     }
     this.refreshSky();
@@ -1364,13 +1362,18 @@ export class World {
   /** A parte do pacote de arte que segue a hora (chamada pela luz da hora só com alguma parte ligada). */
   private applyArtSky(s: Sky, nightK: number) {
     const day = 1 - nightK;
+    // Sol baixo (hora dourada): a ilha escurece pela sombra comprida e o mar não.
+    const low = THREE.MathUtils.clamp((0.62 - s.sunDir.y) / 0.2, 0, 1);
     // `?arte=entorno`: o entorno mais escuro também de dia (a noite funda já tem o seu), para a ilha ser a massa clara da tela. Nos temas
     // secos é a receita da proposta 6 (`Theme.art.land` perto de 0,75, sem tabela de cor).
     if (ARTE_ON.has('entorno')) {
       const a = this.art;
-      this.voidU.seaDim.value *= 1 + (a.sea - 1) * day;
+      // Com o sol baixo o mar desce mais um pouco.
+      this.voidU.seaDim.value *= (1 + (a.sea - 1) * day) * (1 - 0.28 * low * day);
       this.voidU.landDim.value.multiply(tmpColor.setRGB(1 + (a.land * a.landTint[0] - 1) * day, 1 + (a.land * a.landTint[1] - 1) * day, 1 + (a.land * a.landTint[2] - 1) * day));
     }
+    // O reflexo das nuvens no mar: com o sol baixo o céu é cor de pêssego e a mancha dele sobre o mar escuro lia como lama.
+    ARTE.cloudGlint.value = this.art.cloudGlint * (1 - 0.7 * low);
     // `?arte=fundo`, só no mar: a névoa de alcance e a bruma vão para o azul do largo em vez do fundo claro, para o mar fundo chegar ao
     // horizonte (o céu, `scene.background`, fica como está).
     if (ARTE_ON.has('fundo') && this.voidU.sea.value) {
@@ -1459,6 +1462,8 @@ export class World {
     // a laje sumia) e a areia desce a 0,35 (D51: a grade marcava demais no Egito; abaixo de ~0,25 a casa vazia some de novo). De dia a laje sobre areia ganhou corpo (D57).
     const over = this.voidU.sea.value ? 0.4 : 1;
     this.slotMat.opacity = (0.55 - s.night * 0.2) * (over + ((sand ? 0.35 : Math.max(over, 0.7)) - over) * s.night);
+    // `?arte=entorno`: o contorno claro das casas vazias sobre o mar escuro marcava demais; de dia, um quarto mais leve.
+    if (sea && ARTE_ON.has('entorno')) this.slotMat.opacity *= 1 - 0.25 * (1 - nightK);
     // Em mancha (Terra contínua) o centro do disco ficava quase opaco (0,55 × 1,8) e lia como algodão: agora mais fraco e tingido pelo entorno.
     // No hexágono `slotAlpha` é a própria opacidade do material (`slotHex` desenha o contorno e o preenchimento a partir dela).
     slotAlpha.value = this.slotMat.opacity * (this.fluid ? 1.15 : 1);
