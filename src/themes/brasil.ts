@@ -264,7 +264,7 @@ export const brasil: Theme = {
   smoke: '#f6f2ea',
   weather: { kind: 'pollen', colors: ['#fff3cf', '#f2c94c'], density: 0.6 },
   sparkle: '#fff1b0',
-  ui: { accent: '#b5502f', panel: '#fff8ec', ink: '#3a2418', soft: '#8a6248', frame: 'papel', emblem: 'ipe' },
+  ui: { accent: '#b5502f', panel: '#fff8ec', ink: '#3a2418', soft: '#8a6248', frame: 'papel', emblem: 'ipe', thread: '#2d7a46' },
   // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6): a chapada em volta mais escura e um pouco mais quente (só
   // escurecida ela puxava para o oliva), sem tabela de cor.
   art: { land: 0.75, landTint: [1.04, 0.97, 0.9], lutK: 0 },

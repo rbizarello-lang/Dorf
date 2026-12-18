@@ -13,6 +13,10 @@ interface FramePalette {
   soft: string;
   /** Acento claro: o do tema some na madeira. */
   accent?: string;
+  /** Verde e vermelho dos avisos e das missões no painel escuro (os padrões ficam em 2,0 e 1,5:1); por ora só a interface
+   *  costurada (`?ui=retalho`, src/ui/inks.ts) os usa. */
+  good?: string;
+  bad?: string;
 }
 
 export const FRAME_PALETTE: Record<FrameKind, FramePalette | null> = {
@@ -20,11 +24,11 @@ export const FRAME_PALETTE: Record<FrameKind, FramePalette | null> = {
   // Papiro: base #efe0b4, fibras finas (o CSS).
   papiro: { panel: '#efe0b4', ink: '#3a2a14', soft: '#6b5430' },
   // Tábuas #6b4a32. O #f3e7d3 do plano fica em 6,5:1; #fff6ea chega a 7,4:1 no mesmo fundo.
-  madeira: { panel: '#6b4a32', ink: '#fff6ea', soft: '#f0ddc6', accent: '#ffd98a' },
+  madeira: { panel: '#6b4a32', ink: '#fff6ea', soft: '#f0ddc6', accent: '#ffd98a', good: '#abceaf', bad: '#ebb7b3' },
   pergaminho: { panel: '#f4e6c8', ink: '#3a2a18', soft: '#7a6248' },
   seda: { panel: '#f6efe4', ink: '#1e2624', soft: '#6a5a58' },
   washi: { panel: '#f7f3ea', ink: '#2a2824', soft: '#6e685c' },
-  metal: { panel: '#2a3038', ink: '#f3efe8', soft: '#c4beb4' },
+  metal: { panel: '#2a3038', ink: '#f3efe8', soft: '#c4beb4', good: '#65a56e', bad: '#da7c73' },
   pedra: { panel: '#e6e1d6', ink: '#2a2824', soft: '#5c584e' },
 };
 
