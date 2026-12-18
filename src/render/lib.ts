@@ -39,6 +39,7 @@ import { bandCrop } from './tulipFields';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
 import { streetLightGeometry } from './kits/luzes';
+import { measureCoreMark, type CoreMark } from './villageMark';
 import { MODELO_IDS, PRIMARIAS, modeloGeometry, type ModeloId } from './kits/modelos';
 import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type ModeloKit, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
@@ -61,6 +62,8 @@ export interface Part {
   bands?: { ys: number[]; f: number[] };
   /** Normais suaves: a parte é soldada por posição e a luz corre por ela sem quina (tufo de copa, tronco). Sem `bands`. */
   round?: boolean;
+  /** Fica na casa leve de longe mesmo sendo um fio (`farParts`): a cruzeta clara sobre o vidro aceso ainda se lê. */
+  farKeep?: boolean;
 }
 
 /**
@@ -147,7 +150,72 @@ function roundNormals(g: THREE.BufferGeometry) {
   g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
 }
 
-function kit(parts: Part[]): THREE.BufferGeometry {
+/**
+ * Casa leve de longe (A8): os fios de menos de um pixel saem (as tábuas, os balaústres, o corrimão: parte cuja segunda
+ * maior medida não passa de `FAR_LINE`, fora a cruzeta, `farKeep`) e as faixas de valor de três tons (o telhado) viram o degradê dos mesmos tons, sem fatiar.
+ * A base de pedra (duas faixas) segue fatiada: é a mancha que mais se lê de longe.
+ */
+const FAR_LINE = 0.004;
+function farParts(parts: Part[]): Part[] {
+  const out: Part[] = [];
+  const bb = new THREE.Box3(), size = new THREE.Vector3();
+  for (const p of parts) {
+    p.geo.computeBoundingBox();
+    bb.copy(p.geo.boundingBox!).getSize(size);
+    const dims = [size.x, size.y, size.z].sort((a, b) => b - a);
+    if (dims[1] < FAR_LINE && !p.farKeep) continue;
+    if (p.bands && p.bands.f.length >= 3 && !p.grad) {
+      const ys = p.bands.ys, step = ys[1] - ys[0];
+      out.push({ ...p, bands: undefined, grad: [p.bands.f[0], p.bands.f[p.bands.f.length - 1], ys[0] - step, ys[ys.length - 1] + step] });
+    } else out.push(p);
+  }
+  return out;
+}
+
+/**
+ * Tira da casa montada os triângulos que a vista nunca alcança: o fundo das peças apoiadas no chão e as faces inteiras dentro do
+ * corpo (o lado de dentro dos cunhais, a emenda da base de pedra). A sombra não muda: o passe de sombra do three desenha as costas
+ * das faces (`shadowSide` de `FrontSide`), e o que sai fica no pé da casa ou atrás das paredes dela, que seguem lançando a mesma
+ * silhueta. `boxes` são os corpos fechados [cx, w, h, d]; exportada para o teste conferir a regra numa casa montada à mão.
+ */
+export function cullHidden(g: THREE.BufferGeometry, boxes: [number, number, number, number][]): THREE.BufferGeometry {
+  const pos = g.attributes.position.array as ArrayLike<number>, n = g.attributes.position.count;
+  const nor = g.attributes.normal.array as ArrayLike<number>;
+  const e = 1e-4, keep: number[] = [];
+  const hid = (t: number) => {
+    const y0 = pos[t * 3 + 1], y1 = pos[t * 3 + 4], y2 = pos[t * 3 + 7];
+    if (nor[t * 3 + 1] < -0.9 && Math.max(y0, y1, y2) < 1e-3) return true;
+    const cx = (pos[t * 3] + pos[t * 3 + 3] + pos[t * 3 + 6]) / 3, cy = (y0 + y1 + y2) / 3, cz = (pos[t * 3 + 2] + pos[t * 3 + 5] + pos[t * 3 + 8]) / 3;
+    // Dentro de verdade: os três vértices na caixa fechada (a face da cinta que passa da parede fica) e o centro fora das faces dela
+    // (a própria parede fica).
+    return boxes.some(([bx, w, h, d]) => {
+      for (let k = 0; k < 3; k++) {
+        const x = pos[t * 3 + k * 3] - bx, y = pos[t * 3 + k * 3 + 1], z = pos[t * 3 + k * 3 + 2];
+        if (Math.abs(x) > w / 2 + 1e-5 || y < -1e-5 || y > h + 1e-5 || Math.abs(z) > d / 2 + 1e-5) return false;
+      }
+      return Math.abs(cx - bx) < w / 2 - e && cy > e && cy < h - e && Math.abs(cz) < d / 2 - e;
+    });
+  };
+  // Sai de dois em dois triângulos, alinhados de 6 em 6 vértices: a luz de cada vidro é um par assim (`tests/vbuf.ts`), e um
+  // triângulo solto a menos desalinharia todos os vidros seguintes.
+  for (let t = 0; t < n; t += 6) {
+    if (t + 3 < n && hid(t) && hid(t + 3)) continue;
+    keep.push(t);
+    if (t + 3 < n) keep.push(t + 3);
+  }
+  if (keep.length * 3 === n) return g;
+  const out = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(g.attributes)) {
+    const s = a.itemSize, src = a.array as Float32Array, arr = new Float32Array(keep.length * 3 * s);
+    keep.forEach((t, i) => arr.set(src.subarray(t * s, (t + 3) * s), i * 3 * s));
+    out.setAttribute(k, new THREE.BufferAttribute(arr, s));
+  }
+  g.dispose();
+  return out;
+}
+
+function kit(parts: Part[], far = false): THREE.BufferGeometry {
+  if (far) parts = farParts(parts);
   const geos = parts.map((p) => {
     let g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
     // `shade` (opcional, um fator por vértice) entra na cor: as ferramentas das árvores escurecem o vão entre os tufos com ele.
@@ -334,6 +402,16 @@ function shift(parts: Part[], dx: number) {
 }
 
 const DOOR = '#4a3326';
+/** Sombra da verga no alto da porta recuada (A8). */
+const LINTEL_SHADE = '#221a15';
+/** Degradê do vidro de altura `gh` a partir de `y`: a verga sombreia o alto do vão (A8). */
+const VAO_GLASS = (y: number, gh: number): [number, number, number, number] => [1.02, 0.84, y, y + gh];
+/** Peitoril saliente sob a janela (A8): só a tampa, montada voltada para +z, girada para a face e posta no pé da janela. */
+function sill(sw: number, x: number, y: number, z: number, rot: number, trim?: Col): Part {
+  const dp = 0.0065;
+  const geo = new THREE.PlaneGeometry(sw, dp).rotateX(-Math.PI / 2).translate(0, 0, dp / 2).rotateY(rot).translate(x, y, z);
+  return trim ? { geo, color: trim } : { geo, color: '#ffffff', tint: 1, grad: [1.12, 1.12, 0, 1] };
+}
 
 /** Cor da porta: a do tema (`door`) ou, onde há madeira aparente, a madeira escurecida; senão o marrom padrão. */
 const doorColor = (k: HouseKind): Col => k.door ?? (k.trim ? new THREE.Color(k.trim).multiplyScalar(0.6) : DOOR);
@@ -342,7 +420,7 @@ const doorColor = (k: HouseKind): Col => k.door ?? (k.trim ? new THREE.Color(k.t
 // para não brigar na profundidade: enxaimel 0,002, moldura 0,0025, vidro e porta 0,0035.
 const Z_BEAM = 0.002, Z_FRAME = 0.0025, Z_GLASS = 0.0035;
 
-function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number, bright = 1, trim?: Col, door: Col = DOOR, cross = false, slit = false): Part[] {
+function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number, bright = 1, trim?: Col, door: Col = DOOR, cross = false, slit = false, far = false): Part[] {
   const parts: Part[] = [];
   const M = 0.005; // largura da moldura além do vidro
   // Moldura só onde o tema tem `trim` (poupa 2 triângulos por janela nos outros).
@@ -358,11 +436,15 @@ function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number,
     // Janela em fenda (`slit`): sem moldura, só o vão.
     if (trim && !slit) parts.push(frame(pane(gw + 2 * M, gh + 2 * M, fx, y - M, fz2, rot)));
     const [gx, gz] = at(Z_GLASS);
-    parts.push({ geo: pane(gw, gh, gx, y, gz, rot), color: win, glow: bright });
+    // O vidro escurece para o alto: a verga faz sombra no vão (só cor, nenhum triângulo a mais; igual de perto e de longe).
+    parts.push({ geo: pane(gw, gh, gx, y, gz, rot), color: win, glow: bright, grad: VAO_GLASS(y, gh) });
+    // De perto, o peitoril: a tampa saliente sob a janela pega o sol (2 triângulos), na cor da moldura ou um tom acima da parede.
+    // Só na frente e nos fundos, as fachadas da rua: nas empenas laterais ele não pagava o custo.
+    if (!far && !slit && face === 'z') parts.push(sill(gw + 2 * M + 0.004, x, y - (trim ? M : 0), z, rot, trim));
     // Janela de cruzeta (fachada de tijolo): montante e travessa na cor da moldura, só na frente e nos fundos.
     if (cross && trim && face === 'z') {
       const cz = z + sgn * (Z_GLASS + 0.0008), bar = 0.0036;
-      parts.push(frame(pane(bar, gh, x, y, cz, rot)), frame(pane(gw, bar, x, y + gh * 0.6, cz, rot)));
+      parts.push({ ...frame(pane(bar, gh, x, y, cz, rot)), farKeep: true }, { ...frame(pane(gw, bar, x, y + gh * 0.6, cz, rot)), farKeep: true });
     }
   };
   const fz = d / 2, bz = -d / 2;
@@ -370,7 +452,9 @@ function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number,
   // Porta (e a moldura dela) na fachada +z.
   const doorPart = (dw: number, dh: number, z: number, x = 0, rot = 0) => {
     if (trim) parts.push(frame(pane(dw + 2 * M, dh + M, x, 0, z + Z_FRAME, rot)));
-    parts.push({ geo: pane(dw, dh, x, 0, z + Z_GLASS, rot), color: door });
+    // A porta recuada escurece para o alto e, de perto, ganha a faixa de sombra sob a verga (2 triângulos).
+    parts.push({ geo: pane(dw, dh, x, 0, z + Z_GLASS, rot), color: door, grad: [1.08, 0.7, 0, dh] });
+    if (!far) parts.push({ geo: pane(dw, dh * 0.14, x, dh * 0.86, z + Z_GLASS + 0.0005, rot), color: LINTEL_SHADE });
   };
   if (style === 'round') {
     for (const a of [0.9, -0.9, Math.PI - 0.6, Math.PI + 0.6]) {
@@ -751,7 +835,7 @@ function trimFor(style: BodyStyle, trim: Col, w: number, h: number, d: number, b
 }
 
 // A base escura (faixa de baixo, 35% mais escura) faz o papel do antigo soco: separa a casa do chão claro.
-function wallGeometry(k: HouseKind, win: Col) {
+function wallGeometry(k: HouseKind, win: Col, far = false) {
   const { w, h, d } = BODY[k.body];
   const body = k.body === 'round' ? cyl(w / 2, w / 2, h, 12) : box(w, h, d);
   // Duas faixas de valor: base de pedra 35% mais escura (30% da altura) e reboco em cima.
@@ -776,7 +860,7 @@ function wallGeometry(k: HouseKind, win: Col) {
   }
   // Terraço egípcio: o parapeito é a própria parede que passa do piso do terraço, então sobe com ela e leva a cor dela.
   if (k.roof === 'terraco' && k.body !== 'round' && k.body !== 'terrace') walls.push(...parapet(w, d, h, TERRACO_RIM).map((geo) => ({ geo, color: k.tone ?? '#ffffff', tint: 1 })));
-  const parts: Part[] = [...walls, ...windowsFor(k.body, win, w, h, d, k.bright, k.trim, doorColor(k), k.trimStyle === 'tijolo', k.trimStyle === 'batente')];
+  const parts: Part[] = [...walls, ...windowsFor(k.body, win, w, h, d, k.bright, k.trim, doorColor(k), k.trimStyle === 'tijolo', k.trimStyle === 'batente', far)];
   if (k.trim) parts.push(...trimParts(k, win, w, h, d));
   const regional = gardenStudy && k.architecture;
   if (regional) parts.push(...regionalWallParts(k, win, w, h, d));
@@ -786,11 +870,13 @@ function wallGeometry(k: HouseKind, win: Col) {
     const a = ANNEX;
     parts.push(
       { geo: box(a.w, a.h, a.d, a.cx, 0, 0), color: k.tone ?? '#ffffff', tint: 1, bands: base(a.h) },
-      { geo: new THREE.PlaneGeometry(0.026, 0.03).translate(a.cx, a.h * 0.65, a.d / 2 + Z_GLASS), color: win, glow: k.bright ?? 1 },
-      { geo: new THREE.PlaneGeometry(0.026, 0.03).rotateY(Math.PI / 2).translate(a.cx + a.w / 2 + Z_GLASS, a.h * 0.65, 0), color: win, glow: k.bright ?? 1 },
+      { geo: new THREE.PlaneGeometry(0.026, 0.03).translate(a.cx, a.h * 0.65, a.d / 2 + Z_GLASS), color: win, glow: k.bright ?? 1, grad: VAO_GLASS(a.h * 0.65 - 0.015, 0.03) },
+      { geo: new THREE.PlaneGeometry(0.026, 0.03).rotateY(Math.PI / 2).translate(a.cx + a.w / 2 + Z_GLASS, a.h * 0.65, 0), color: win, glow: k.bright ?? 1, grad: VAO_GLASS(a.h * 0.65 - 0.015, 0.03) },
     );
   }
-  const g = kit(parts);
+  // Corpos fechados, para tirar as faces escondidas dentro deles (o cilindro da casa redonda só perde o fundo).
+  const boxes: [number, number, number, number][] = k.body === 'round' ? [] : k.body === 'annex' ? [[ANNEX.ox, w, h, d], [ANNEX.cx, ANNEX.w, ANNEX.h, ANNEX.d]] : [[0, w, h, d]];
+  const g = cullHidden(kit(parts, far), boxes);
   return k.scale ? g.scale(k.scale, k.scale, k.scale) : g;
 }
 
@@ -886,8 +972,8 @@ function regionalRoof(style: NonNullable<HouseKind['architecture']>, w: number, 
 }
 
 /** Telhado de um tipo de casa, com a flâmula da última era e a escala da era. */
-function houseRoof(k: HouseKind) {
-  const r = roofGeometry(k.roof, k.body, !!k.chimney, k.pennant, k.architecture);
+function houseRoof(k: HouseKind, far = false) {
+  const r = roofGeometry(k.roof, k.body, !!k.chimney, k.pennant, k.architecture, far);
   const s = k.scale ?? 1;
   if (s !== 1) {
     r.geo.scale(s, s, s);
@@ -897,7 +983,7 @@ function houseRoof(k: HouseKind) {
   return r;
 }
 
-function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, pennant?: Col, architecture?: HouseKind['architecture']): { geo: THREE.BufferGeometry; top: number; chim: [number, number, number] | null } {
+function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, pennant?: Col, architecture?: HouseKind['architecture'], far = false): { geo: THREE.BufferGeometry; top: number; chim: [number, number, number] | null } {
   const { w, h, d } = BODY[body];
   const o = 0.016; // beiral
   const parts: Part[] = [];
@@ -1174,7 +1260,7 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
     const flag = new THREE.BufferGeometry().setFromPoints([...pts, ...pts.slice().reverse()]).translate(px, top - 0.012 + mh, 0);
     parts.push({ geo: flag, color: pennant });
   }
-  return { geo: kit(parts), top, chim };
+  return { geo: kit(parts, far), top, chim };
 }
 
 // ---------------------------------------------------------------- árvores
@@ -3564,21 +3650,27 @@ export class Lib {
   readonly geos = new Map<string, THREE.BufferGeometry>();
   houseMeta: HouseMeta[] = [];
   landmarkMeta: { sails: [number, number, number] | null } = { sails: null };
+  /** Marco do miolo da vila (`render/villageMark.ts`): o kit e a escala; null nos temas sem marco. */
+  coreMark: CoreMark | null = null;
   /** Altura e largura do corpo da maravilha do tema (para o andaime). */
   wonderSize = { h: 0.4, w: 0.4 };
   /** Era das casas nos pools e, por tipo de casa, a altura da chaminé dela sobre a do tema (fumaça). */
   era = 0;
   chimScale: number[] = [];
-  private eraGeos: { wall: THREE.BufferGeometry; roof: THREE.BufferGeometry; chimY: number }[][] = [];
+  /** Por era e tipo de casa: a parede e o telhado de sempre (com o acabamento de perto) e a casa leve de longe (A8). */
+  private eraGeos: { wall: THREE.BufferGeometry; roof: THREE.BufferGeometry; farWall: THREE.BufferGeometry; farRoof: THREE.BufferGeometry; chimY: number }[][] = [];
+  /** A casa leve da era atual, por chave (`wall:i`, `roof:i`): `lodGeo(k, 2)` a entrega junto com as árvores leves (`World.setFarTrees`). */
+  private houseFar = new Map<string, THREE.BufferGeometry>();
 
   /** Casas na era `era`: troca as geometrias `wall:i` e `roof:i` e devolve as chaves trocadas. */
   setEra(era: number) {
     this.era = era = Math.max(0, Math.min(3, era));
     const keys: string[] = [];
     this.eraGeos[era]?.forEach((g, i) => {
-      for (const [k, geo] of [[`wall:${i}`, g.wall], [`roof:${i}`, g.roof]] as const) {
+      for (const [k, geo, far] of [[`wall:${i}`, g.wall, g.farWall], [`roof:${i}`, g.roof, g.farRoof]] as const) {
         if (this.geos.get(k) === geo) continue;
         this.geos.set(k, geo);
+        this.houseFar.set(k, far);
         keys.push(k);
       }
       const base = this.houseMeta[i]?.chimney?.[1];
@@ -3637,11 +3729,12 @@ export class Lib {
       r.geo.dispose();
       return { h: BODY[k.body].h, top: r.top, chimney: r.chim };
     });
-    for (const g of this.eraGeos.flat()) g.wall.dispose(), g.roof.dispose();
+    for (const g of this.eraGeos.flat()) g.wall.dispose(), g.roof.dispose(), g.farWall.dispose(), g.farRoof.dispose();
+    this.houseFar.clear();
     this.eraGeos = [0, 1, 2, 3].map((e) =>
       housesAtEra(theme, e).map((k) => {
         const r = houseRoof(k);
-        return { wall: wallGeometry(k, theme.window), roof: r.geo, chimY: r.chim?.[1] ?? 0 };
+        return { wall: wallGeometry(k, theme.window), roof: r.geo, farWall: wallGeometry(k, theme.window, true), farRoof: houseRoof(k, true).geo, chimY: r.chim?.[1] ?? 0 };
       }),
     );
     this.setEra(this.era);
@@ -3881,6 +3974,10 @@ export class Lib {
       const far = slot === 'boat' || slot === 'moored' ? null : modeloGeometry(m.id, m.primary, true);
       if (far) this.farGeos.set(slot, far);
     }
+    // Marco do miolo da vila (A6): o mais alto do tema, acima de 1,6 vez a casa mais alta de todas as eras. Medido por último, depois
+    // de o piloto `?modelos` trocar algum kit pela mesma chave.
+    const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
+    this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
   }
 
   geo(key: string) {
@@ -3898,9 +3995,9 @@ export class Lib {
     return this.span ? muralhaGeometry(PRIMS, plan, ground, ox, oz, this.span.wall, this.span.rock, this.span.win) : null;
   }
 
-  /** Versão leve (árvore, arbusto, pedra) para o zoom aberto: mesma silhueta e cores, bem menos faces. */
+  /** Versão leve (árvore, arbusto, pedra, a casa da era) para o zoom aberto: mesma silhueta e cores, bem menos faces. */
   farGeo(key: string) {
-    return this.farGeos.get(key) ?? null;
+    return this.houseFar.get(key) ?? this.farGeos.get(key) ?? null;
   }
   private farGeos = new Map<string, THREE.BufferGeometry>();
   /** Versão de perto das árvores de miniatura (nível 0): só existe para a espécie que tem uma. */
@@ -3910,7 +4007,7 @@ export class Lib {
   private closeGeos = new Map<string, THREE.BufferGeometry>();
   /** A geometria do lote no nível pedido (0 = de perto, 1 = vista de jogo, 2 = de longe), caindo na de sempre quando o nível não existe. */
   lodGeo(key: string, lod: Lod) {
-    return (lod === 2 ? this.farGeos.get(key) : lod === 0 ? this.closeGeos.get(key) : undefined) ?? this.geos.get(key) ?? null;
+    return (lod === 2 ? this.farGeo(key) : lod === 0 ? this.closeGeos.get(key) : undefined) ?? this.geos.get(key) ?? null;
   }
 
   material(key: string): THREE.Material {

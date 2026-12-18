@@ -4,6 +4,7 @@ import type { DayPhase, EggSpec } from '../core/eggs';
 import type { MassifForm } from '../core/massif';
 import type { BushGeo, FloraGeo, FlowerGeo, GrassGeo, LilyGeo, ReedGeo } from '../render/kits/flora';
 import type { ModeloId } from '../render/kits/modelos.data';
+import type { LutSpec } from '../render/lut';
 
 // Esquema de tema. Um tema é só dado: paleta, nomes e a escolha de "kits"
 // (formas de árvore, casa, plantação, animal, barco, estrada e veículo).
@@ -541,6 +542,30 @@ interface Atmos {
   filter: [number, number, number];
 }
 
+/**
+ * Pacote de arte da vista de jogo (`Theme.art`, `?arte=`; A1 da direção de arte). Tudo opcional: o que falta vem de `ART_DEFAULT`
+ * (`render/arte.ts`). Os multiplicadores valem de dia e se desfazem com a noite funda, que já escurece o entorno à parte.
+ */
+interface ThemeArt {
+  /** Mar do entorno de dia (1 = como sempre; o padrão 0,62 faz a ilha ser a massa clara da tela). Só nos temas de mar. */
+  sea?: number;
+  /** Entorno seco (areia, chapada, pergaminho) de dia: 1 = como sempre. A receita dos temas secos (proposta 6) fica perto de 0,75. */
+  land?: number;
+  /** Tom que multiplica o entorno seco junto com `land` (RGB 0 a ~1,1): tira o oliva da chapada sem mudar a paleta do chão. */
+  landTint?: [number, number, number];
+  /** Quanto a névoa do horizonte vai para o azul do largo (0 = o fundo claro de sempre). Só nos temas de mar. */
+  horizon?: number;
+  /** Tabela de cor da tela (gerada em código, `render/lut.ts`): só os números que mudam sobre a padrão (`LUT_BASE`). E a força dela de dia (0 = sem tabela; à noite cai pela metade). */
+  lut?: LutSpec;
+  lutK?: number;
+  /** Cor que a sombra devolve, linear (0 a 1 por canal): sombra fria de quadro. [0, 0, 0] = a sombra de sempre. */
+  shadow?: [number, number, number];
+  /** Força do reflexo das nuvens no mar (1 = padrão). Sobre mar claro e neve, menos: o júri viu brilho demais no Inverno. */
+  cloudGlint?: number;
+  /** Fundo da lagoa do poço (a casa vazia fechada no mar); sem ele, a água rasa do tema clareada. */
+  lagoon?: string;
+}
+
 /** O que flutua no ar, desenhado pelo shader (sem custo de CPU). */
 export type WeatherKind =
   | 'none'
@@ -860,6 +885,12 @@ export interface Theme {
   ui: { accent: string; panel: string; ink: string; soft: string; frame: FrameKind; emblem: EmblemId };
   /** Gradação de cor do tema na imagem final: matiz puxado nas sombras e nos realces (só o tom conta, não o brilho) e saturação (1 = neutra). */
   grade: { shadow: string; light: string; saturation: number };
+  /**
+   * Pacote de arte da vista de jogo (A1 da direção de arte, `?arte=`; sem a chave nada disto vale). Campo ausente = o padrão
+   * (`ART_DEFAULT` em `render/arte.ts`), que serve aos temas de mar e aos de pergaminho úmido. A tabela de cor SOMA à gradação de
+   * sempre: o `grade` e o `atmos.filter` continuam valendo antes dela, no espaço linear, e a tabela vem depois, já em sRGB.
+   */
+  art?: ThemeArt;
   /** Atmosfera por cima da hora: bruma, vento e um filtro leve na imagem. */
   atmos?: Atmos;
   /**
