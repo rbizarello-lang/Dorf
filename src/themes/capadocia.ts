@@ -67,9 +67,9 @@ export const capadocia: Theme = {
   // Casas de blocos de tufo, cúbicas e de terraço, com a porta em arco e a moldura de pedra mais escura; a casa de
   // cúpula baixa é a capela da família.
   houses: [
-    { weight: 0.5, body: 'cube', roof: 'flat', walls: ['#e8c4a4', '#e2b896', '#e6bc98', '#dcb08e'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
-    { weight: 0.32, body: 'terrace', roof: 'flat', walls: ['#e2b896', '#e8c4a4', '#d8aa88'], roofs: ['#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
-    { weight: 0.18, body: 'cube', roof: 'dome', walls: ['#e6bc98', '#e2b896'], roofs: ['#d2ae8c', '#c8a080'], trim: '#5e4c42', trimStyle: 'faixa', minor: true },
+    { weight: 0.5, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#e8c4a4', '#e2b896', '#e6bc98', '#dcb08e'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
+    { weight: 0.32, body: 'terrace', roof: 'flat', architecture: 'stepped', walls: ['#e2b896', '#e8c4a4', '#d8aa88'], roofs: ['#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
+    { weight: 0.18, body: 'cube', roof: 'dome', architecture: 'drum', walls: ['#e6bc98', '#e2b896'], roofs: ['#d2ae8c', '#c8a080'], trim: '#5e4c42', trimStyle: 'faixa', minor: true },
   ],
   // Marco: a igreja bizantina de cruz inscrita, de cantaria de tufo com tambor e cúpula (Karagedik, Çanlı Kilise), em escala e esculpida.
   landmark: 'bizantina',

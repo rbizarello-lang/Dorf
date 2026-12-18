@@ -42,7 +42,7 @@ export function weldGround(b: GroundSoup): Weld {
 }
 
 /** Mesma soldagem para malhas com três atributos float32 (posição, cor ou fluxo, pesos ou leito). */
-function weldTriangles(pos: Float32Array, middle: Float32Array, last: Float32Array, middleSize: 2 | 3): Weld {
+export function weldTriangles(pos: Float32Array, middle: Float32Array, last: Float32Array, middleSize: 2 | 3): Weld {
   const n = pos.length / 3;
   if (remap.length < n) {
     remap = new Uint32Array(n);

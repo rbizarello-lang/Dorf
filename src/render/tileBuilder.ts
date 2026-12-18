@@ -1,10 +1,11 @@
+import { gardenStudy } from './boardClarity';
 import * as THREE from 'three/webgpu';
 import { corner as corner0, edgeMid as edgeMid0, INR } from '../core/hex';
 import { hillFlat, hillHeight, hillRiser, type HillProfile } from '../core/hills';
 import { TIER_MAX } from '../core/settled';
 import { HillSurface } from './hillSurface';
 import * as rice from './kits/arrozal';
-import { villageAccess, type VillageLane } from './villageAccess';
+import { villageAccess, type VillageEntrance, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
 import type { DayPhase, EggAnimal, EggKit, EggWhere } from '../core/eggs';
 import { mulberry32, pick, randInt, randRange, type Rng, weighted } from '../core/rng';
@@ -2836,7 +2837,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         }
         case 'house':
           reserved.push([x, z, 0.16]);
-          D('farm:house', x, 0, z, face, 1.8, WHITE);
+          D('farm:house', x, 0, z, face, gardenStudy ? [1.95, 2.4, 1.95] : 1.8, WHITE);
           folk('folk:hoe', 0.14, 0.06);
           break;
       }
@@ -2967,8 +2968,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const bx = s.x + s.nx * 0.11 - s.nz * 0.07, bz = s.z + s.nz * 0.11 + s.nx * 0.07;
         if (field.e(bx, bz) < -0.03) D('moored', bx, WATER_Y, bz, ry, 0.85, WHITE, 'bob');
         const hx = s.x - s.nx * 0.17, hz = s.z - s.nz * 0.17;
-        D('wall:0', hx, 0, hz, ry, 1.1, WHITE.clone().multiply(tc(theme.houses[0].walls[0])));
-        D('roof:0', hx, 0, hz, ry, 1.1, tc(theme.houses[0].roofs[0]).clone());
+        D('wall:0', hx, 0, hz, ry, gardenStudy ? [1.2, 1.42, 1.2] : 1.1, WHITE.clone().multiply(tc(theme.houses[0].walls[0])));
+        D('roof:0', hx, 0, hz, ry, gardenStudy ? [1.2, 1.42, 1.2] : 1.1, tc(theme.houses[0].roofs[0]).clone());
         reserved.push([s.x, s.z, 0.12], [hx, hz, 0.13], [bx, bz, 0.08]);
       } else if (edges[i] === T.Village && edges[j] === T.Water && !watermill && water.paths.length && !lakeTile) {
         const n = nearestOnPaths(tx0, tz0, water.paths);
@@ -2982,8 +2983,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         D('wheel', wx, WATER_Y + 0.05, wz, yawTo(px, pz), 1, WHITE, 'spin-x');
         const hx = n.p[0] + px * (n.hw + 0.11), hz = n.p[1] + pz * (n.hw + 0.11);
         const ry = yawTo(n.t[0], n.t[1]);
-        D('wall:0', hx, 0, hz, ry, 1.15, WHITE.clone().multiply(tc(theme.houses[0].walls[0])));
-        D('roof:0', hx, 0, hz, ry, 1.15, tc(theme.houses[0].roofs[0]).clone());
+        D('wall:0', hx, 0, hz, ry, gardenStudy ? [1.2, 1.42, 1.2] : 1.15, WHITE.clone().multiply(tc(theme.houses[0].walls[0])));
+        D('roof:0', hx, 0, hz, ry, gardenStudy ? [1.2, 1.42, 1.2] : 1.15, tc(theme.houses[0].roofs[0]).clone());
         reserved.push([wx, wz, 0.08], [hx, hz, 0.13]);
       }
       if (edges[i] === T.Village && edges[j] === T.Rail && !station && road.paths.length) {
@@ -3597,9 +3598,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const meta = opts.houses[i];
     // Uma casa dominante grande de cumeeira paralela à rua (de longe ela se lê sozinha) e, ao redor,
     // casas médias e pequenas nos lotes extras. Escala anisotrópica (kx, kz) do D27 por cima da escala do lote.
-    const s = villageStep ? (small ? randRange(R, small[0], small[1]) : randRange(R, 1.61, 1.77)) * (kind.body === 'long' ? 0.94 : 1)
+    const drawn = villageStep ? (small ? randRange(R, small[0], small[1]) : randRange(R, 1.61, 1.77)) * (kind.body === 'long' ? 0.94 : 1)
       : small ? randRange(R, small[0], small[1]) * (kind.body === 'long' ? 0.85 : 1) : randRange(R, 1.65, 1.95) * (kind.body === 'long' ? 0.9 : 1);
-    const sy = villageStep ? randRange(R, 0.99, 1.04) : randRange(R, 0.92, 1.12);
+    // O lote comprido pode ser estreito. A altura mínima da porta independe da frente.
+    const s = gardenStudy ? Math.max(kind.body === 'long' ? 1.27 : 1.4, drawn) : drawn;
+    const height = villageStep ? randRange(R, 0.99, 1.04) : randRange(R, 0.92, 1.12);
+    const sy = gardenStudy ? Math.max(height, 1.42 / s) : height;
     let ry = sector >= 0 ? baseAng + (R() - 0.5) * 0.08 : baseAng + (R() < 0.5 ? 0 : Math.PI / 2) + (R() - 0.5) * 0.12;
     // 25% das casas de vila giram (um quarto delas 90°, o resto ±20°) para quebrar a grade de cumeeiras.
     if (sector >= 0) {
@@ -3877,8 +3881,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Enfrenta a casa do outro lado da rua com uma fachada de escala semelhante.
       lotsAt(1, [1.49, 1.62]);
     } else {
-      lotsAt(1, [1.35, 1.55]);
-      lotsAt(r4() < 0.7 ? 1 : 0, [1.05, 1.25]);
+      lotsAt(1, gardenStudy ? [1.48, 1.61] : [1.35, 1.55]);
+      lotsAt(r4() < 0.7 ? 1 : 0, gardenStudy ? [1.4, 1.49] : [1.05, 1.25]);
     }
     // Anexos atrás da casa dominante (do lado de dentro da vila, longe da rua).
     const back = (d: number, w: number): V2 => [dom.x - ux * d - uz * w, dom.z - uz * d + ux * w];
@@ -3893,8 +3897,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const gi = houseKinds.find(([k]) => !isTower(theme.houses[k].body) && theme.houses[k].body !== 'long')?.[0] ?? 0;
         const ry = sectorAng + (r4() < 0.5 ? 0 : Math.PI / 2);
         const gs = 0.75 + r4() * 0.15;
-        D(`wall:${gi}`, bx, 0, bz, ry, [gs, gs, gs], shade(vary(r4, tc(pick(r4, theme.houses[gi].walls)), 0.04), 0.78));
-        D(`roof:${gi}`, bx, 0, bz, ry, [gs, gs, gs], shade(tc(pick(r4, theme.houses[gi].roofs)), 0.72));
+        // Conserva os sorteios do galpão. O recuo estreito só comporta uma pilha de lenha.
+        const wall = shade(vary(r4, tc(pick(r4, theme.houses[gi].walls)), 0.04), 0.78);
+        const roof = shade(tc(pick(r4, theme.houses[gi].roofs)), 0.72);
+        if (gardenStudy) D('woodpile', bx, 0, bz, ry, 1.45, WHITE);
+        else {
+          D(`wall:${gi}`, bx, 0, bz, ry, [gs, gs, gs], wall);
+          D(`roof:${gi}`, bx, 0, bz, ry, [gs, gs, gs], roof);
+        }
         taken.push([bx, bz]);
       } else if (pick1 < 0.7) {
         // Poço.
@@ -5704,7 +5714,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const walls = decos.filter(d => d.key.startsWith('wall:')).map(d => ({
       d, body: BODY[theme.houses[Number(d.key.slice(5))].body], c: Math.cos(d.ry), s: Math.sin(d.ry),
     }));
-    const access = villageAccess(accessLanes, (x, z) => hill.at(x, z), (x, z) =>
+    const streetHeight = (x: number, z: number) => hill.at(x, z) + (gardenStudy ? groundY(x, z) : 0);
+    const entrances: VillageEntrance[] | undefined = gardenStudy ? walls.map(({ d, body, c, s }) => {
+      const front = body.d * d.sz * FOOT_HALF;
+      return { threshold: [d.x + s * front, d.z + c * front], outward: [s, c], floor: d.y };
+    }) : undefined;
+    const access = villageAccess(accessLanes, streetHeight, (x, z) =>
       Math.hypot(x, z) <= INR - 0.10 && edges[sectorAt(x, z)] === T.Village &&
       (!field || field.e(x, z) >= 0.19) && (!road.paths.length || distToPaths(x, z, road.paths) >= 0.24) &&
       reserved.every(([rx, rz, rr]) => Math.hypot(x - rx, z - rz) >= rr + 0.02) &&
@@ -5714,6 +5729,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         return Math.abs(dx * c - dz * s) > body.w * d.sx * 0.60 + 0.009 ||
           Math.abs(dx * s + dz * c) > body.d * d.sz * 0.60 + 0.024;
       }),
+      entrances,
     );
     if (access) {
       const { from, along, across, halfWidth, treads } = access;
@@ -5721,12 +5737,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const riser = shade(stone, 0.60);
       const at = (t: number, side: number, y: number): V3 =>
         [from[0] + t * along[0] + side * across[0], y, from[1] + t * along[1] + side * across[1]];
-      const foot = ([x, y, z]: V3): V3 => [x, Math.min(y, hill.at(x, z) - 0.006), z];
+      const foot = ([x, y, z]: V3): V3 => [x, Math.min(y, streetHeight(x, z) - 0.006), z];
       const street = stone.clone().lerp(tc(theme.ground[T.Village]), 0.55);
       const apron = (start: number, end: number, first: THREE.Color, last: THREE.Color) => {
         const corner = (t: number, side: number): V3 => {
           const [x, , z] = at(t, side, 0);
-          return [x, hill.at(x, z) + 0.009, z];
+          return [x, streetHeight(x, z) + 0.009, z];
         };
         g.quad(corner(start, -halfWidth), corner(start, halfWidth), corner(end, halfWidth), corner(end, -halfWidth), first, first, last, last, UP);
       };

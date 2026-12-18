@@ -20,6 +20,31 @@ interface VillageAccess {
   treads: AccessTread[];
 }
 
+export interface VillageEntrance {
+  threshold: Point;
+  outward: Point;
+  floor: number;
+}
+
+/** O patamar termina de frente para a soleira, com chão contínuo até a fundação. */
+function reachesVillageEntrance(
+  point: Point,
+  y: number,
+  entrances: readonly VillageEntrance[],
+  height: (x: number, z: number) => number,
+): boolean {
+  return entrances.some(({ threshold, outward, floor }) => {
+    if (Math.abs(floor - y) > 0.023) return false;
+    const dx = point[0] - threshold[0], dz = point[1] - threshold[1];
+    const depth = dx * outward[0] + dz * outward[1];
+    if (depth < 0 || depth > 0.10 || Math.abs(dx * outward[1] - dz * outward[0]) > 0.055) return false;
+    // A fundação cobre a última fração junto à soleira. Antes dela, o piso tem de alcançar a casa sem outro salto.
+    return [0.25, 0.5, 0.75].every((t) =>
+      Math.abs(height(point[0] - t * dx, point[1] - t * dz) - (y + t * (floor - y))) <= 0.022,
+    );
+  });
+}
+
 const LANDING = 0.034;
 const SURFACE_OFFSET = 0.006;
 const LENGTHS = [0.23, 0.19, 0.28] as const;
@@ -31,6 +56,7 @@ export function villageAccess(
   lanes: readonly VillageLane[],
   height: (x: number, z: number) => number,
   free: (x: number, z: number) => boolean,
+  entrances?: readonly VillageEntrance[],
 ): VillageAccess | null {
   for (const { from, to, halfWidth } of lanes) {
     const dx = to[0] - from[0], dz = to[1] - from[1], length = Math.hypot(dx, dz);
@@ -53,6 +79,11 @@ export function villageAccess(
           fit(t + toward * LANDING * s, side) && Math.abs(elevation(t + toward * LANDING * s, side) - y) <= 0.013,
         ));
         if (!landing(at, -1, yA) || !landing(end, 1, yB)) continue;
+        if (entrances) {
+          const upper = direction === 1 ? end + LANDING : at - LANDING;
+          const point: Point = [from[0] + upper * ux, from[1] + upper * uz];
+          if (!reachesVillageEntrance(point, elevation(upper, 0), entrances, height)) continue;
+        }
 
         // O degrau é horizontal: o piso fica acima da rua de baixo, toca o piso de cima e mantém a passagem livre.
         const low = Math.min(yA, yB), step = run / count;
@@ -62,7 +93,7 @@ export function villageAccess(
           const valid = sides.every(side => TREAD_SAMPLES.every(s => {
             const t = entry + direction * (start + s * step);
             const ground = elevation(t, side);
-            return ground <= y + 0.004 && ground >= y - 0.072 && fit(t, side);
+            return ground <= y + 0.004 && ground >= y - (entrances ? 0.042 : 0.072) && fit(t, side);
           }));
           if (!valid) break;
           treads.push({ start, end, y: y + SURFACE_OFFSET });

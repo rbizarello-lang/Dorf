@@ -114,5 +114,10 @@
 | `window.__ghostSynergy(colocar?)` | põe o fantasma numa jogada com interação e devolve quantas; com `true`, coloca a peça (obra com andaime) |
 | `window.__video({ kind, height, quality })` | exporta sem o diálogo o filme da partida (`film`) ou a gravação em andamento (`take`, tecla `V`) e devolve `{ bytes, ms, b64 }`: o MP4 em base64, para conferir com o `ffprobe` |
 
-
 Os scripts de navegador aceitam `DORF_GPU_REAL=1` e `CHROMIUM_PATH` para testar na placa do computador, com perfil isolado e as mesmas verificações de backend. Veja `docs/TESTES.md`.
+
+## Ensaios do tabuleiro
+
+Experimentos de computador. Use `?mesa=clara` para ajustar a leitura e o enquadramento inicial da Maquete (`&enquadra=0` mantém a câmera). `?jardins=vivos` ativa as variantes de vilas, plantas e tulipas. `?blocos=justos` ajusta o volume de cada bloco e `?blocos=faixas` também recorta por faixa. `?agua=indexada` compartilha vértices da água. `?preparo=zoom` reserva o outro nível de detalhe. `?lotes=talhoes` regionaliza tulipas permanentes e `?lotes=verdes` estende a divisão aos cultivos e à vegetação baixa. Combine as opções com `&`. No toque e sem chaves os ensaios ficam desligados.
+
+A seleção em `src/render/boardClarity.ts` usa listas fixas e é lida na abertura. Recarregue a página ao comparar o mesmo mapa.
