@@ -39,6 +39,8 @@ Avaliação do plano em execução, feita a pedido do Roger em 18/12 e adotada p
 
 ## Quem é dono de cada arquivo nesta rodada
 
+> Substituída em 18/12 por `03-NOVA-DIVISAO.md`; mantida como registro.
+
 - **Astra:** `src/render/materials.ts`, `world.ts`, `seaMap.ts`, `post.ts`, `dynres.ts`, `lib.ts`, `tileBuilder.ts`, `groundMap.ts`, `chunk.ts`, `clouds.ts`, `fx.ts`, todos os `src/render/kits/*` (inclusive os marcos novos do Blender e `modelos.data.ts`), `src/audio.ts`, `src/themes/types.ts` e todos os `src/themes/*.ts`, `scripts/smoke.mjs`, `scripts/modelos.mjs`, scripts novos do Blender.
 - **Claude:** `index.html`, `src/ui/*` (`style.css`, `hud.ts`, `frameBoard.ts`, `photoFrame.ts`, `capture.ts`, `frames.ts` e arquivos novos), `src/main.ts`, `src/debugHooks.ts`, `scripts/compare.mjs`, a config nova do build de ferramentas, `knip.json`, módulo puro novo da regra da vila (`src/core/`), `scripts/licencas-plugin.mjs`.
 - **Ponto de contato:** quando o Astra precisar de linhas em `main.ts` ou `debugHooks.ts` (som no contato, parâmetro de URL, `adaptQuality`, ganchos), ele expõe a função em `world.ts` e pede ao Claude, que liga as linhas num PR pequeno. Testes novos: quem escreve a tarefa escreve o teste e o acrescenta à lista `ALL` de `scripts/test.mjs` (arquivo compartilhado; conflito é só de uma linha).
@@ -87,5 +89,7 @@ O tempo todo: C4 revisão de cada PR do Astra, capturas por software e medidas d
 | C5 | Quadro de fim de partida (pintura forte e moldura por tema, só na imagem parada), Oriente e Alpes primeiro. Base: o nó de pintura de `rodada-1/estilo-pictorico/`. | O Roger aprova o estilo de cada tema. |
 
 ## Tarefas do Astra
+
+> Substituída em 18/12 por `03-NOVA-DIVISAO.md`; mantida como registro.
 
 Uma por arquivo em `tarefas/`: A0 fila dos PRs, A1 mar e entorno, A2 teste de luz e traço, A3 pouso, A4 estação, hora e vento, A5 foco na ilha, A6 vila, A7 marcos no Blender, A8 casas, A9 ampliação nítida, A10 imagem-alvo por IA local, A11 tabuleiro que cresce, A12 detalhes vivos (aprovada pelo Roger em 16/12, fase 4).

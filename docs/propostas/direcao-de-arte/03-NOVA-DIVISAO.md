@@ -18,7 +18,7 @@ Dono de arquivo: o Claude passa a poder mexer em `src/render/*` e `src/themes/*`
 
 ## Como falar com o Astra gastando pouco
 
-- **Uma caixa só:** `CAIXA.md` nesta pasta. Cada pedido tem no máximo 8 linhas: o que olhar, o link do PR ou da prancha e a pergunta. Não é preciso ler mais nada.
+- **Uma caixa só:** `CAIXA.md` na pasta do Astra no projeto (`dorf-direcao-de-arte/ASTRA/`, fora do repositório). Cada pedido tem no máximo 8 linhas: o que olhar, o link do PR ou da prancha e a pergunta. Não é preciso ler mais nada.
 - **Resposta do Astra:** uma linha embaixo do pedido (`ok`, `ajustar: ...` ou `não sei`), ou um commit pequeno na branch do PR. Ele não precisa escrever revisão longa.
 - **O Claude escreve o contexto, não o Astra.** Brief, capturas, medidas e a revisão por agente ficam com o Claude. O Astra só refina.
 - **Sem pressa:** nenhum PR espera resposta do Astra para entrar. Se a caixa ficar sem resposta, o trabalho segue com o Roger.
