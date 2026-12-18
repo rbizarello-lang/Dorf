@@ -30,4 +30,9 @@ Branch `claude/project-thread-uy43ez`, sobre a `main` em `f84f8e9`. Brief em `BR
 
 ## Como foi conferido
 
-Ver o corpo do PR (testes, smoke `pouso-webgl`, capturas antes e depois, 4K).
+- `tests/landing.ts`: contato por modo, queda que parte do fantasma e chega ao chão no contato, nunca abaixo dele, escala sem quina em passos de 1 ms, compressão entre 4,5% e 5,5%, repique ~1%, quase parado depois de 0,45 s, menos movimento sem mola, e o `base` igual aos números do código de antes.
+- Smoke `pouso-webgl`, quadro a quadro com o mundo parado: nenhum contato aos 0,26 s, um aos 0,28 s e nenhum depois; desfeita no ar, zero; mapa refeito no ar, um.
+- `tira-antes-depois.jpg`: Holanda, semente 11, 30 jogadas, Alta, WebGL2 por software, a mesma jogada em instantes relativos ao contato; em cima `?pouso=base`, embaixo o novo. A peça sobe antes de cair, as faíscas e a poeira só nascem no contato.
+- `4k-contato-mais-025.jpg`: o mesmo pouso 0,25 s depois do contato em 3840×2160 (janela 2560×1440, escala 1,5, `nativa=1`): as faíscas e a poeira mantêm o tamanho relativo; nada medido em pixel fixo.
+- Armadilha de captura (já existia na `main`, conferida lá com o mesmo roteiro): com o mundo parado pelo `__drop`, as casas da peça que acabou de virar chão saem claras até o mundo andar de novo. Não aparece no jogo.
+- Desempenho: mesmos draw calls e triângulos (a curva é CPU; 30 sprites de poeira no lugar de 22); nenhum programa de shader novo. O empurrão das vizinhas custa ~15 operações por vértice nas copas e na lavoura, a medir na RTX 3060 depois do merge (`#bench`).
