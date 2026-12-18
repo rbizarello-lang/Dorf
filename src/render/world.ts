@@ -1440,7 +1440,8 @@ export class World {
     this.voidU.seaDim.value = 1 + ((N?.sea ?? 1) - 1) * nightK;
     const land = N?.land ?? 1;
     this.voidU.landDim.value.setRGB(1 + (land * LAND_MOON[0] - 1) * nightK, 1 + (land * LAND_MOON[1] - 1) * nightK, 1 + (land * LAND_MOON[2] - 1) * nightK);
-    if (ARTE_ON.size) this.applyArtSky(s, nightK);
+    // Com a chave compilada roda sempre: desligar tudo ao vivo (`__arte('')`) zera a tabela e a sombra fria.
+    if (arteBuild.compiled) this.applyArtSky(s, nightK);
     this.voidU.line.value.copy(s.line);
     // À noite a laje clareia para um tom de luar e perde menos opacidade: escura sobre o mar escuro ela sumia. Sobre a areia o luar é
     // mais fraco (D51): a laje azulada contra a duna morna desenhava uma grade forte no Egito.
