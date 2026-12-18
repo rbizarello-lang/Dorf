@@ -93,7 +93,8 @@ function woodblock(src: Img, look: QuadroLook, grain: Float32Array): Img {
   // Raio pequeno: a casa tem de 10 a 15 px em 1440; com 3 px as casas vizinhas viravam uma mancha só.
   const flat = kuwahara(src, 1.5 * s);
   saturate(flat, 1.1);
-  const wet = blur(waterOf(src), w, h, 1.5 * s);
+  // Sem cores de água no tema (`water` ausente ou 0), não há água: nem paleta separada nem degradê do mar.
+  const wet = nWater > 0 ? blur(waterOf(src), w, h, 1.5 * s) : new Float32Array(w * h);
   const idx = majority(flattenSplit(flat, pal, nWater, wet, 1.6), w, h, pal.rgb.length, Math.max(1, Math.round(0.8 * s)));
   const col = newImg(w, h);
   paintIndex(col, idx, pal);
