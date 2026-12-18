@@ -288,7 +288,7 @@ export function installDebugHooks(ctx: DebugCtx) {
   // Experimentos do pós (nitidez, lente, grão, traço): mexe nos uniformes de `P` sem recompilar, para comparar na mesma cena.
   (window as unknown as { __pos: (o: Partial<Record<'sharpness' | 'aberration' | 'grain' | 'ink' | 'crisp' | 'blurPx', number>>) => unknown }).__pos = (o) => {
     for (const k of ['sharpness', 'aberration', 'grain', 'ink', 'crisp', 'blurPx'] as const) if (typeof o?.[k] === 'number' && Number.isFinite(o[k])) P[k].value = o[k]!;
-    return { sharpness: P.sharpness.value, aberration: P.aberration.value, grain: P.grain.value, ink: P.ink.value, crisp: P.crisp.value, blurPx: P.blurPx.value };
+    return { sharpness: P.sharpness.value, aberration: P.aberration.value, grain: P.grain.value, ink: P.ink.value, crisp: P.crisp.value, blurPx: P.blurPx.value, tilt: P.tilt.value, tiltTop: P.tiltTop.value, tiltFoot: P.tiltFoot.value, focalLength: P.focalLength.value, dist: world.rig.dist };
   };
   // Experimentos de luz: `__luz` mexe por cima da hora (giro, elevação, luz direta, céu); `__luzPreset` troca o preset e,
   // com `ajuste`, os números dele (só nesta aba).

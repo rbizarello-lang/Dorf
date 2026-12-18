@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, texture3D, cameraProjectionMatrixInverse, cameraWorldMatrix, convertToTexture, diffuseColor, dot, float, getViewPosition, hash, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, renderOutput, rtt, roughness, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, texture3D, cameraProjectionMatrixInverse, cameraWorldMatrix, convertToTexture, diffuseColor, dot, float, getViewPosition, hash, length, max, min, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, renderOutput, rtt, roughness, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
@@ -118,6 +118,18 @@ export const P = {
    * e amolecia o alto e o pé da tela (`?nitidez=meia` e `?nitidez=base`).
    */
   blurPx: uniform(BLUR_PX),
+  /**
+   * Foco que acompanha a ilha (A5): a meia faixa nítida do desfoque de miniatura acima e abaixo do meio da tela (fração da altura).
+   * 0,2 = a de sempre; o World a alarga até cobrir a ilha na tela (`isleTiltBand`), e `?foco=base` a deixa em 0,2.
+   */
+  tiltTop: uniform(0.2),
+  tiltFoot: uniform(0.2),
+  /**
+   * Teto de linhas na conta da troca pela meia resolução (A5, tela 4K): o raio do borrão é fração da altura, mas `blurPx` é em pixels;
+   * em 2160 linhas o mesmo borrão mede o dobro de pixels e a troca subia até 87% da altura, amolecendo o pé da tela. Com o teto em
+   * 1080 a faixa nítida fica a mesma de 1080 a 2160 linhas; 0 = sem teto (`?foco=base`).
+   */
+  blurRows: uniform(1080),
   /**
    * Foco inclinado (`?miniatura=inclinado`): quanto a distância do foco muda de um lado ao outro da tela (x) e de cima a baixo (y),
    * em fração dela. (0, 0) = plano de foco de frente para a câmera, como sempre. Com x e y positivos a faixa nítida fica mais
@@ -279,7 +291,8 @@ const tiltShift = (full: any, viewZ: any, taps = 16) => {
     // Antes (`P.crisp` = 0) só o pé tinha essa faixa larga; a metade de cima (o tabuleiro distante) ficava com a faixa de 22% e
     // o desfoque cheio, o contrário do que se queria, e o alto da ilha perdia metade da nitidez no zoom de jogo.
     const foot = dyS.greaterThan(0);
-    const half0 = select(foot, float(0.2), mix(float(0.11), float(0.2), P.crisp));
+    // A5: a meia faixa nítida segue a ilha na tela (`P.tiltTop`, `P.tiltFoot`; 0,2 = a de sempre).
+    const half0 = select(foot, P.tiltFoot, mix(float(0.11), P.tiltTop, P.crisp));
     const span = select(foot, float(0.3), mix(float(0.39), float(0.3), P.crisp));
     const gain = select(foot, float(0.6), mix(float(1), float(0.6), P.crisp));
     let m: any = dy.sub(half0).div(span).clamp(0, 1).pow(1.5).mul(gain).mul(P.tilt); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -311,7 +324,10 @@ const tiltShift = (full: any, viewZ: any, taps = 16) => {
     // pixel. No zoom de jogo isso amolecia o alto e o pé da tela inteiros (58% da altura), sem desfoque que se visse; no foco
     // macro da Maquete a zona nítida escapava disso, e era por isso que ela parecia mais definida. Agora a imagem fica a cheia
     // até o raio do borrão passar de `BLUR_PX` pixels da imagem cheia (perto de um texel da meia resolução).
-    const px = radius.div(texel.y);
+    // Contado como numa tela de no máximo `P.blurRows` linhas (A5): em 4K o pé da tela não amolece antes do que em 1080p. O foco
+    // macro da Maquete fica como era.
+    const rows = float(1).div(texel.y);
+    const px = radius.mul(select(P.blurRows.greaterThan(0).and(P.macro.lessThan(0.5)), min(rows, P.blurRows), rows));
     const blend = select(P.blurPx.greaterThan(0), smoothstep(P.blurPx, P.blurPx.mul(3), px), smoothstep(0, 0.1, m));
     return vec4(mix(sharp.rgb, acc.div(taps), blend), sharp.a);
   })();

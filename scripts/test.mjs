@@ -37,6 +37,7 @@ const ALL = [
   ['village-terraces'],
   ['inner-bays'],
   ['arte'],
+  ['island-focus'],
   ['village-access'],
   ['fluidroute'],
   ['vbuf'],
