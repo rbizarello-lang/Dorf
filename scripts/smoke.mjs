@@ -410,9 +410,10 @@ for (const c of chosen) {
     const wait = (ms) => page.waitForTimeout(ms);
     const run = (f, ...a) => page.evaluate(f, ...a);
     const count = () => run(() => window.__contacts().length);
+    // Leva a queda ao instante e espera dois quadros do mundo (no runner por software um quadro passa de 400 ms).
     const seek = async (t) => {
-      await run((x) => window.__drop(x), t);
-      await wait(400);
+      const n = await run((x) => (window.__drop(x), window.__ticks()), t);
+      await page.waitForFunction((m) => window.__ticks() >= m + 2, n, { timeout: 30000 }).catch(() => errors.push(`pouso: o mundo não andou dois quadros depois do __drop(${t})`));
     };
     const n0 = await count();
     await seek(0);

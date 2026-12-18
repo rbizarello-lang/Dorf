@@ -964,6 +964,8 @@ export class World {
   onContact?: (res: PlaceResult) => void;
   /** Depuração: os contatos que já saíram (chave da peça e instante da queda), para conferir que cada jogada dá um e só um. */
   readonly contacts: { key: number; t: number }[] = [];
+  /** Depuração: quantos quadros o `tick` já andou (o smoke espera quadros de verdade, não um tempo fixo, depois do `__drop`). */
+  ticks = 0;
   /** Depuração: efeitos ligados um a um (?fx=ao.traa.bloom.dof). */
   fx?: string[];
 
@@ -5829,6 +5831,7 @@ export class World {
   }
 
   tick(realDt: number) {
+    this.ticks++;
     shadowCount.draws = 0;
     this.renderer.info.reset();
     // A câmera, o fantasma e a troca de hora seguem o tempo real; o resto, o tempo do mundo.

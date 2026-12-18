@@ -161,6 +161,8 @@ export function installDebugHooks(ctx: DebugCtx) {
   };
   // Os contatos com o chão que já saíram (chave da peça e instante da queda; -1 = saiu na reconstrução do mapa): cada jogada dá um só.
   (window as unknown as { __contacts: () => { key: number; t: number }[] }).__contacts = () => world.contacts.slice();
+  // Quantos quadros o mundo já andou: quem leva a queda a um instante com `__drop` espera um quadro de verdade antes de olhar.
+  (window as unknown as { __ticks: () => number }).__ticks = () => world.ticks;
 
   // Custo de mover o fantasma: passa por até `n` casas da fronteira (uma por quadro) e devolve, por troca de casa, os ms da montagem
   // da peça (`setGhost`) e da pré-visualização no mapa do chão (o GPU não entra: ele só enfileira o envio das texturas).
