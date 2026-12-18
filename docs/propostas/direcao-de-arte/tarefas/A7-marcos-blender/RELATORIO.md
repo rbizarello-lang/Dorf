@@ -1,4 +1,11 @@
-# A7 · Sete marcos em cinco paisagens
+# A7 · Marcos das nove paisagens
+
+## Coleção II · Dez marcos
+
+O [guia de integração para o Claude](INTEGRACAO-CLAUDE.md) reúne a fonte do Blender, as medidas e as pranchas de dia, noite, verso e comparação de escala.
+São oito marcos do Egito, Brasil, Alpes e Terraços do Oriente, mais o pombal da Provença e a escola da Nova Inglaterra.
+
+## Coleção I · Sete marcos em cinco paisagens
 
 O estudo aprovado reúne cinco centros de vila e dois marcos temáticos, com versões de perto e de longe.
 A [fonte do Blender](../../../../../scripts/blender/marcos.py) preserva as formas do ateliê e recria as 14 malhas sem depender do comparador.
