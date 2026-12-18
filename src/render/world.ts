@@ -37,6 +37,7 @@ import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, makeCloudMesh } from './clouds';
 import { seaMap, wellMap } from './seaMap';
+import { TILT_HALF, isleFocalLength, isleTiltBand, islandCircle } from './islandFocus';
 import { bayMouth, enclosedCells } from './bay';
 import { ARTE, ARTE_ON, ART_DEFAULT, arteBuild, setArteOn, type ArteOpt, type ThemeArtResolved } from './arte';
 import { lutTable } from './lut';
@@ -209,6 +210,7 @@ const tmpVP = new THREE.Matrix4();
 const tmpV2 = new THREE.Vector2();
 const tmpM2 = new THREE.Matrix4();
 const tmpTop = new THREE.Vector3();
+const tmpIsle = new THREE.Vector3();
 const tmpGoal = new THREE.Vector3();
 const tmpQ = new THREE.Matrix4();
 /** Seções de andaime em volta da maravilha (3 por lado). */
@@ -1344,6 +1346,57 @@ export class World {
   luzPreset: Luz = 'estudo';
   private skyOf(theme: Theme, tod: TimeOfDay): Sky {
     return luzSky(skyFor(theme, tod), tod, this.luzPreset, theme);
+  }
+
+  /**
+   * Foco que acompanha a ilha (A5, decisão 2 do Roger: no Cinema e na Alta). `false` (`?foco=base`) volta ao de antes. Com a Maquete
+   * de foco ligada quem manda é o foco macro dela, e nada aqui mexe.
+   */
+  isleFocus = true;
+  /** Círculo da ilha (`islandCircle`), refeito quando a fronteira muda. */
+  private isle: { x: number; z: number; r: number } | null = null;
+  /** O quanto o foco da ilha vale agora (0 de perto, 1 do zoom médio em diante) e as meias faixas suavizadas da miniatura. */
+  private isleBand = { top: TILT_HALF, foot: TILT_HALF, dof: 1, snap: true };
+
+  /**
+   * A5: alarga a faixa nítida até cobrir a ilha. Cinema: a largura da profundidade de campo (`P.focalLength`; o ponto de foco fica).
+   * Alta e Ultra: a faixa da miniatura pela ilha na tela (`P.tiltTop`, `P.tiltFoot`). Pesa de 0 em `rig.dist` 8 a 1 em 12: de perto
+   * fica como era. Suaviza pelo tempo real, como a câmera (invariante 13): a faixa não pula quando uma peça pousa e a ilha cresce.
+   */
+  private followIsle(eye: number, realDt: number) {
+    const isle = this.isle;
+    const on = this.isleFocus && !this.mini.foco && isle ? THREE.MathUtils.smoothstep(this.rig.dist, 8, 12) : 0;
+    let top = TILT_HALF, foot = TILT_HALF, dof = 1;
+    if (on > 0 && isle) {
+      // Profundidade da ilha na direção do olhar (no chão), para o Cinema.
+      tmpIsle.subVectors(this.rig.target, this.camera.position).setY(0);
+      const len = tmpIsle.length() || 1;
+      const along = ((isle.x - this.rig.target.x) * tmpIsle.x + (isle.z - this.rig.target.z) * tmpIsle.z) / len;
+      dof = isleFocalLength(P.focalLength.value, eye, along, isle.r, Math.cos(this.rig.pitch())) / P.focalLength.value;
+      // A ilha na tela: o círculo em 16 pontos, no chão, projetados.
+      let y0 = Infinity, y1 = -Infinity;
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        tmpIsle.set(isle.x + Math.cos(a) * isle.r, 0, isle.z + Math.sin(a) * isle.r).project(this.camera);
+        if (tmpIsle.z > 1) continue;
+        const y = 0.5 - tmpIsle.y * 0.5;
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+      if (y0 <= y1) ({ top, foot } = isleTiltBand(y0, y1));
+      top = TILT_HALF + (top - TILT_HALF) * on;
+      foot = TILT_HALF + (foot - TILT_HALF) * on;
+      dof = 1 + (dof - 1) * on;
+    }
+    // Salta direto no mapa montado em lote (recarga, `?auto`, replay) e quando a câmera salta; numa jogada, desliza.
+    const b = this.isleBand, k = b.snap || this.rig.snap ? 1 : 1 - Math.exp(-realDt / 0.5);
+    b.snap = false;
+    b.top += (top - b.top) * k;
+    b.foot += (foot - b.foot) * k;
+    b.dof += (dof - b.dof) * k;
+    P.tiltTop.value = b.top;
+    P.tiltFoot.value = b.foot;
+    P.focalLength.value *= b.dof;
   }
 
   /**
@@ -4253,6 +4306,12 @@ export class World {
     this.slots.instanceMatrix.needsUpdate = true;
     this.voidGoal = maxR + 1;
     if (arteBuild.compiled) this.updateWells(board);
+    // A5: o círculo da ilha, para o foco que a acompanha (no fluido, os centros deslocados).
+    if (snap) this.isleBand.snap = true;
+    this.isle = islandCircle(board.list.map((p) => {
+      const w = hexToWorld(p.q, p.r);
+      return this.fl(w.x, w.z);
+    }));
     if (this.maquete && this.mini.base) {
       // Base de maquete: o círculo que envolve as casas da fronteira (centro da caixa delas; a ilha raramente cresce em volta da origem).
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -5790,6 +5849,7 @@ export class World {
     P.focus.value = eye;
     // De longe a faixa nítida estreita: o mapa inteiro vira maquete (tilt-shift).
     P.focalLength.value = eye * THREE.MathUtils.lerp(0.42, 0.16, THREE.MathUtils.smoothstep(this.rig.dist, 10, 30));
+    this.followIsle(eye, realDt);
     // Desfoque de miniatura (Alta e Ultra): quase some de perto, é pleno no zoom médio e recua no aberto.
     // Sobe do perto ao zoom médio (pico em rig.dist ~14) e cai de novo no zoom aberto (0,25 a partir de 26):
     // de longe o tabuleiro inteiro tem de continuar legível.
