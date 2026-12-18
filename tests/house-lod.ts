@@ -4,7 +4,7 @@
 //   2. a casa de perto, com o peitoril e a sombra da verga, não passa do orçamento: a média de hoje (18/12/2026) mais 3%;
 //   3. nenhuma das duas guarda triângulo escondido: fundo apoiado no chão ou face dentro do corpo fechado (conta refeita aqui).
 import * as THREE from 'three/webgpu';
-import { BODY, Lib } from '../src/render/lib';
+import { cullHidden, Lib } from '../src/render/lib';
 import { housesAtEra } from '../src/themes/progress';
 import { THEMES } from '../src/themes/themes';
 
@@ -12,7 +12,7 @@ import { THEMES } from '../src/themes/themes';
 const NEAR_BEFORE = 275.9, NEAR_SLACK = 1.03;
 /** A casa leve tem de sair ao menos 20% mais barata, na média. */
 const FAR_MAX = 0.8;
-/** Folga da silhueta: o peitoril de perto sai 6,5 milésimos da parede (vezes a escala da era). */
+/** Folga da silhueta na planta: o peitoril de perto sai 6,5 milésimos da parede (vezes a escala da era). Na altura, nenhuma. */
 const SILHOUETTE = 0.009;
 
 let fails = 0;
@@ -36,23 +36,36 @@ function litArea(g: THREE.BufferGeometry) {
   }
   return s;
 }
-/**
- * Pares de triângulos (alinhados de 6 em 6 vértices, como o lib os tira) que a vista não alcança, contados à parte da conta do lib:
- * fundo apoiado no chão ou centro dentro do corpo de caixa.
- */
-function hidden(g: THREE.BufferGeometry, w: number, h: number, d: number) {
+/** Pares de triângulos (alinhados de 6 em 6 vértices, como o lib os tira) deitados no chão e voltados para baixo: o fundo que sai. */
+function groundPairs(g: THREE.BufferGeometry) {
   const p = g.attributes.position;
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3();
-  const hid = (i: number) => {
+  const down = (i: number) => {
     a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
-    const ny = u.subVectors(b, a).cross(v.subVectors(c, a)).normalize().y;
-    if (ny < -0.9 && Math.max(a.y, b.y, c.y) < 1e-3) return true;
-    const mx = (a.x + b.x + c.x) / 3, my = (a.y + b.y + c.y) / 3, mz = (a.z + b.z + c.z) / 3;
-    return Math.abs(mx) < w / 2 - 1e-3 && my > 1e-3 && my < h - 1e-3 && Math.abs(mz) < d / 2 - 1e-3;
+    return u.subVectors(b, a).cross(v.subVectors(c, a)).normalize().y < -0.9 && Math.max(a.y, b.y, c.y) < 1e-3;
   };
   let n = 0;
-  for (let i = 0; i + 5 < p.count; i += 6) if (hid(i) && hid(i + 3)) n++;
+  for (let i = 0; i + 5 < p.count; i += 6) if (down(i) && down(i + 3)) n++;
   return n;
+}
+
+// 3. A regra do corte numa casa montada à mão, com a resposta contada aqui: corpo 0,1 × 0,1 × 0,1 em duas partes (a base de pedra
+//    até 0,04 e a parede em cima, como `HouseKind.base`); um cunhal de 0,01 no canto (+x, +z), metade dentro do corpo; uma cinta de
+//    0,004 de altura que passa 0,002 da parede em volta; uma caixa solta fora.
+{
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z).toNonIndexed();
+  const parts = [box(0.1, 0.04, 0.1, 0, 0, 0), box(0.1, 0.06, 0.1, 0, 0.04, 0), box(0.01, 0.1, 0.01, 0.05, 0, 0.05), box(0.104, 0.004, 0.104, 0, 0.05, 0), box(0.02, 0.02, 0.02, 0.2, 0, 0)];
+  const merged = new THREE.BufferGeometry();
+  const all = parts.flatMap((g) => [...(g.attributes.position.array as Float32Array)]);
+  merged.setAttribute('position', new THREE.BufferAttribute(new Float32Array(all), 3));
+  merged.computeVertexNormals();
+  const n0 = merged.attributes.position.count / 3;
+  const out = cullHidden(merged, [[0, 0.1, 0.1, 0.1]]);
+  const removed = n0 - out.attributes.position.count / 3;
+  // Saem 5 faces: o fundo da base, do cunhal e da caixa solta (no chão) e a emenda entre a base e a parede (o topo de uma e o fundo
+  // da outra, inteiras dentro do corpo). Ficam as faces de fora, as do cunhal voltadas para dentro (a ponta delas passa da fachada
+  // vizinha e aparece) e as seis da cinta (a borda de fora passa da parede).
+  ok(removed === 10, `casa montada à mão: o corte tirou ${removed} triângulos, a conta dá 10 (5 faces)`);
 }
 
 const lib = new Lib();
@@ -68,15 +81,13 @@ for (const theme of THEMES) {
         ok(!!n && !!f && n !== f, `${theme.id} era ${era} ${key}: sem casa leve de longe`);
         if (!n || !f) continue;
         const bn = box(n), bf = box(f);
-        ok(bn.min.distanceTo(bf.min) < SILHOUETTE && bn.max.distanceTo(bf.max) < SILHOUETTE, `${theme.id} era ${era} ${key}: a silhueta de longe mudou (${bn.min.toArray().map((v) => v.toFixed(3))} ${bn.max.toArray().map((v) => v.toFixed(3))} → ${bf.min.toArray().map((v) => v.toFixed(3))} ${bf.max.toArray().map((v) => v.toFixed(3))})`);
+        ok(bn.min.distanceTo(bf.min) < SILHOUETTE && bn.max.distanceTo(bf.max) < SILHOUETTE && Math.abs(bn.min.y - bf.min.y) < 1e-4 && Math.abs(bn.max.y - bf.max.y) < 1e-4, `${theme.id} era ${era} ${key}: a silhueta de longe mudou (${bn.min.toArray().map((v) => v.toFixed(3))} ${bn.max.toArray().map((v) => v.toFixed(3))} → ${bf.min.toArray().map((v) => v.toFixed(3))} ${bf.max.toArray().map((v) => v.toFixed(3))})`);
         const ln = litArea(n), lf = litArea(f);
         ok(Math.abs(ln - lf) <= 1e-6 + ln * 1e-3, `${theme.id} era ${era} ${key}: janelas acesas de perto ${ln.toExponential(3)} e de longe ${lf.toExponential(3)}`);
-        if (part === 'wall' && k.body !== 'round') {
-          const s = k.scale ?? 1, { w, h, d } = BODY[k.body];
+        if (part === 'wall') {
           for (const [g, lod] of [[n, 'perto'], [f, 'longe']] as const) {
-            const g1 = g.clone().scale(1 / s, 1 / s, 1 / s);
-            const hid = k.body === 'annex' ? 0 : hidden(g1, w, h, d);
-            ok(hid === 0, `${theme.id} era ${era} ${key} (${lod}): ${hid} triângulos escondidos`);
+            const hid = groundPairs(g);
+            ok(hid === 0, `${theme.id} era ${era} ${key} (${lod}): ${hid} pares de triângulos no chão voltados para baixo`);
           }
         }
         if (era > 0) (tn += tris(n)), (tf += tris(f));

@@ -173,11 +173,12 @@ function farParts(parts: Part[]): Part[] {
 }
 
 /**
- * Tira da casa montada os triângulos que a vista nunca alcança: o fundo das peças apoiadas no chão e as faces que ficam dentro do
- * corpo (o lado de dentro dos cunhais, o topo das cimalhas e cintas, a emenda da base de pedra). A sombra não muda: o passe de
- * sombra desenha só as faces da frente, e as de fora seguem todas. `boxes` são os corpos fechados [cx, w, h, d].
+ * Tira da casa montada os triângulos que a vista nunca alcança: o fundo das peças apoiadas no chão e as faces inteiras dentro do
+ * corpo (o lado de dentro dos cunhais, a emenda da base de pedra). A sombra não muda: o passe de sombra do three desenha as costas
+ * das faces (`shadowSide` de `FrontSide`), e o que sai fica no pé da casa ou atrás das paredes dela, que seguem lançando a mesma
+ * silhueta. `boxes` são os corpos fechados [cx, w, h, d]; exportada para o teste conferir a regra numa casa montada à mão.
  */
-function cullHidden(g: THREE.BufferGeometry, boxes: [number, number, number, number][]): THREE.BufferGeometry {
+export function cullHidden(g: THREE.BufferGeometry, boxes: [number, number, number, number][]): THREE.BufferGeometry {
   const pos = g.attributes.position.array as ArrayLike<number>, n = g.attributes.position.count;
   const nor = g.attributes.normal.array as ArrayLike<number>;
   const e = 1e-4, keep: number[] = [];
@@ -185,7 +186,15 @@ function cullHidden(g: THREE.BufferGeometry, boxes: [number, number, number, num
     const y0 = pos[t * 3 + 1], y1 = pos[t * 3 + 4], y2 = pos[t * 3 + 7];
     if (nor[t * 3 + 1] < -0.9 && Math.max(y0, y1, y2) < 1e-3) return true;
     const cx = (pos[t * 3] + pos[t * 3 + 3] + pos[t * 3 + 6]) / 3, cy = (y0 + y1 + y2) / 3, cz = (pos[t * 3 + 2] + pos[t * 3 + 5] + pos[t * 3 + 8]) / 3;
-    return boxes.some(([bx, w, h, d]) => Math.abs(cx - bx) < w / 2 - e && cy > e && cy < h - e && Math.abs(cz) < d / 2 - e);
+    // Dentro de verdade: os três vértices na caixa fechada (a face da cinta que passa da parede fica) e o centro fora das faces dela
+    // (a própria parede fica).
+    return boxes.some(([bx, w, h, d]) => {
+      for (let k = 0; k < 3; k++) {
+        const x = pos[t * 3 + k * 3] - bx, y = pos[t * 3 + k * 3 + 1], z = pos[t * 3 + k * 3 + 2];
+        if (Math.abs(x) > w / 2 + 1e-5 || y < -1e-5 || y > h + 1e-5 || Math.abs(z) > d / 2 + 1e-5) return false;
+      }
+      return Math.abs(cx - bx) < w / 2 - e && cy > e && cy < h - e && Math.abs(cz) < d / 2 - e;
+    });
   };
   // Sai de dois em dois triângulos, alinhados de 6 em 6 vértices: a luz de cada vidro é um par assim (`tests/vbuf.ts`), e um
   // triângulo solto a menos desalinharia todos os vidros seguintes.
@@ -430,7 +439,8 @@ function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number,
     // O vidro escurece para o alto: a verga faz sombra no vão (só cor, nenhum triângulo a mais; igual de perto e de longe).
     parts.push({ geo: pane(gw, gh, gx, y, gz, rot), color: win, glow: bright, grad: VAO_GLASS(y, gh) });
     // De perto, o peitoril: a tampa saliente sob a janela pega o sol (2 triângulos), na cor da moldura ou um tom acima da parede.
-    if (!far && !slit) parts.push(sill(gw + 2 * M + 0.004, x, y - (trim ? M : 0), z, rot, trim));
+    // Só na frente e nos fundos, as fachadas da rua: nas empenas laterais ele não pagava o custo.
+    if (!far && !slit && face === 'z') parts.push(sill(gw + 2 * M + 0.004, x, y - (trim ? M : 0), z, rot, trim));
     // Janela de cruzeta (fachada de tijolo): montante e travessa na cor da moldura, só na frente e nos fundos.
     if (cross && trim && face === 'z') {
       const cz = z + sgn * (Z_GLASS + 0.0008), bar = 0.0036;
