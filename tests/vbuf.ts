@@ -67,8 +67,8 @@ for (const theme of THEMES) {
   lib.applyTheme(theme);
   for (let era = 0; era < 4; era++) {
     lib.setEra(era);
-    for (const [key, g] of lib.geos) {
-      if (!key.startsWith('wall:')) continue;
+    // A casa leve de longe (A8) também: as janelas dela acendem do mesmo jeito.
+    for (const [key, g] of [...lib.geos].flatMap(([k, g]) => (k.startsWith('wall:') ? [[k, g], [`${k} de longe`, lib.lodGeo(k, 2)!]] as const : []))) {
       const pos = g.getAttribute('position'), glow = g.getAttribute('glow');
       ok(!g.index, `${theme.id}/${key}, era ${era}: vidros precisam dos vértices próprios de cada plano`);
       for (let i = 0; i + 5 < pos.count; i += 3) {

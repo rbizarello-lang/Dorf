@@ -2747,7 +2747,8 @@ export class World {
    */
   private setHouseEra(era: number, dust: boolean) {
     for (const k of this.lib.setEra(era)) {
-      const geo = this.lib.geo(k);
+      // A casa leve de longe (A8) troca de era junto: o lote segue na forma que a distância pede.
+      const geo = this.lib.lodGeo(k, this.farTrees ? 2 : 1);
       if (!geo) continue;
       const tx = this.rig.target.x, tz = this.rig.target.z, view = this.rig.dist * 0.8;
       let dustLeft = 8;
@@ -5554,9 +5555,10 @@ export class World {
     const root = new THREE.Group();
     keys.forEach((k, i) => {
       // As árvores saem no nível de detalhe pedido (`&lod=0|1|2`: de perto, vista de jogo, de longe; padrão de perto).
-      const geo = (trees ? this.lib.lodGeo(k, lod) : this.lib.geo(k))!;
+      // As casas também (`?gallery=casas&lod=2` mostra a casa leve de longe).
+      const geo = (trees || only === 'casas' ? this.lib.lodGeo(k, lod) : this.lib.geo(k))!;
       // Parede e telhado da mesma casa (`wall:i` e `roof:i`) vão juntos, na posição da parede.
-      const roof = k.startsWith('wall:') ? this.lib.geo(`roof:${k.slice(5)}`) : null;
+      const roof = k.startsWith('wall:') ? this.lib.lodGeo(`roof:${k.slice(5)}`, only === 'casas' ? lod : 1) : null;
       const x = (i % cols) * gap, z = Math.floor(i / cols) * (trees ? 1.1 : gap);
       const s = k.startsWith('crop:') || k === 'grass' || k === 'flower' || only ? 2.2 : 1.4;
       for (const [kk, gg] of roof ? ([[k, geo], [`roof:${k.slice(5)}`, roof]] as const) : ([[k, geo]] as const)) {
