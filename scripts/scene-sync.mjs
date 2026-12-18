@@ -73,8 +73,11 @@ const cases = [
   { name: 'desfazer-rapido', q: 'theme=holanda&seed=31&mode=classico&viva=1', fuzz: 10, rng: 31, fast: true, undo: true },
   // O corte de rocha sai quando chega a vizinha. Cotas e terraços têm que reaparecer no mesmo lugar após o replay.
   { name: 'regional-alpes', q: 'theme=chamonix&seed=11&mode=terra&viva=1&magra=regional', fuzz: 24, rng: 11, village: true },
-  { name: 'regional-provenca', q: 'theme=provenca&seed=17&mode=terra&viva=1&magra=regional', fuzz: 26, rng: 17, fast: true, undo: true },
+  { name: 'regional-provenca', q: 'theme=provenca&seed=17&mode=terra&viva=1&magra=regional', fuzz: 26, rng: 17, fast: true, undo: true, rebuildOnUndo: true },
   { name: 'regional-falesia', q: 'theme=egito&seed=3&mode=relevo&viva=1&magra=regional', fuzz: 16, rng: 3 },
+  { name: 'desfazer-zen-era-alta', q: 'theme=holanda&seed=11&mode=zen&viva=1', best: 55, undo: true, eraRequired: 2 },
+  { name: 'desfazer-exploradores-sitios', q: 'theme=brasil&seed=3&mode=exploradores&viva=0', best: 20, undo: true, siteRequired: true },
+  { name: 'desfazer-entrepostos', q: 'theme=inverno&seed=4&mode=entrepostos&layout=forquilha&freight=madeira', best: 12, undo: true, portsRequired: true },
 ].filter((c) => c.name.includes(filter)).filter((c, k) => k % SHARD[1] === SHARD[0]);
 if (!cases.length) {
   console.error(`nenhum caso com o filtro "${filter}"${SHARD[1] > 1 ? ` na fatia ${SHARD.join('/')}` : ''}`);
@@ -107,7 +110,7 @@ const diffPieces = (a, b, checkWater) => {
 };
 const diffTotals = (a, b) => {
   const out = [];
-  for (const f of ['orphans', 'smokeTotal', 'mistTotal']) if (a[f] !== b[f]) out.push(`${f}: ${a[f]} contra ${b[f]}`);
+  for (const f of ['orphans', 'smokeTotal', 'mistTotal', 'era', 'sitesFound', 'ports']) if (a[f] !== b[f]) out.push(`${f}: ${a[f]} contra ${b[f]}`);
   if (JSON.stringify(a.life) !== JSON.stringify(b.life)) out.push(`vida: ${JSON.stringify(a.life)} contra ${JSON.stringify(b.life)}`);
   return out;
 };
@@ -154,18 +157,18 @@ for (const c of cases) {
       // que aceita a primeira carta pendente, sem jogar a peça que ele sugere. A recarga fica livre para desfazer.
       if (ok && undo) window.__bestMove();
       return ok;
-    }, [...m, !!c.undo]);
+    }, [...m, !!c.undo && new URLSearchParams(c.q).get('magra') === 'regional']);
     const played = [];
     let wetTouches = 0;
     if (c.best) {
       let extra = -1;
-      for (let i = 0; i < c.best && extra < c.after; i++) {
+      for (let i = 0; i < c.best && (!c.wonderRequired || extra < c.after); i++) {
         const m = await page.evaluate(() => window.__bestMove());
         if (!m || !(await play(m))) break;
         played.push(m);
         await settle();
         if (extra >= 0) extra++;
-        else if (await page.evaluate(() => !!window.__span())) extra = 0;
+        else if (c.wonderRequired && await page.evaluate(() => !!window.__span())) extra = 0;
       }
     } else if (c.moves) {
       for (const m of c.moves) {
@@ -176,7 +179,10 @@ for (const c of cases) {
     } else {
       for (let i = 0; i < c.fuzz; i++) {
         // Com `water`, prefere uma jogada que encoste água em água (onde a corredeira pode nascer).
-        const all = await page.evaluate((v) => window.__legalMoves().map((x) => [...x, v ? window.__villageTouch(...x) : window.__waterTouch(...x)]), !!c.village);
+        const all = await page.evaluate(({ village, undo }) => {
+          if (undo) window.__bestMove(); // Fecha as escolhas de era antes de sortear a jogada.
+          return window.__legalMoves().map((x) => [...x, village ? window.__villageTouch(...x) : window.__waterTouch(...x)]);
+        }, { village: !!c.village, undo: !!c.undo });
         // Com `village`, prefere uma jogada que encoste vila no pé de outra peça (onde a cordada pode nascer).
         const wet = c.water || c.village ? all.filter((x) => x[3] > 0) : [];
         const list = wet.length && rnd() < 0.85 ? wet : all;
@@ -188,6 +194,7 @@ for (const c of cases) {
         if (!c.fast) await settle();
       }
     }
+    if (c.undo) await page.evaluate(() => { window.__bestMove(); }); // Fecha a última carta antes do replay.
     await settle();
     if (c.undo && c.fuzz && played.length !== c.fuzz) problems.push(`roteiro incompleto: ${played.length} de ${c.fuzz} jogadas`);
     if (c.ascentRequired) {
@@ -228,12 +235,33 @@ for (const c of cases) {
     const rep = await page.evaluate(() => window.__sceneSig());
     if (Object.keys(rep.pieces).length !== rep.settled) problems.push('recarga: a assinatura não tem uma chave por peça assentada');
     for (const d of [...diffPieces(rep, full, checkWater), ...diffTotals(rep, full)]) problems.push(`recarga x integral: ${d}`);
-    if (c.undo && played.length) {
-      // Desfazer e jogar de novo a última: o resultado é o mesmo (a peça da vez volta a ser a mesma).
-      await page.evaluate(() => window.__undoMove());
+    if (c.undo) {
+      if (!played.length) throw new Error('o cenário não fez nenhuma jogada para desfazer');
+      if (c.eraRequired) {
+        const living = await page.evaluate(() => window.__living());
+        if (rep.era < c.eraRequired || !living.on || !living.stages[3]) {
+          problems.push(`o Zen não chegou à era ${c.eraRequired} com Paisagem viva madura (era ${rep.era}, estágios ${living.stages})`);
+        } else note += `; Zen na era ${rep.era} com ${living.stages[3]} peças no estágio 3`;
+      }
+      if (c.siteRequired) {
+        if (!rep.sitesFound) problems.push('o caso não descobriu nenhum sítio');
+        else note += `; ${rep.sitesFound} sítio(s) descoberto(s)`;
+      }
+      if (c.portsRequired && rep.ports !== 3) problems.push(`Entrepostos sem os três cais: ${rep.ports}`);
+      const result = await page.evaluate(() => window.__undoMove());
+      if (!result.undone || result.incremental !== !c.rebuildOnUndo) throw new Error(`caminho inesperado no desfazer: ${JSON.stringify(result)}`);
+      note += c.rebuildOnUndo ? '; desfazer com reconstrução' : '; desfazer incremental';
+      await settle();
+      const undone = await page.evaluate(() => window.__sceneSig());
+      if (undone.settled !== full.settled - 1) problems.push('o desfazer não retirou exatamente uma peça');
+      await page.evaluate(() => window.__rebuildScene());
       await settle();
       if (await page.evaluate(() => window.__tiles().length) !== rep.settled - 1) problems.push('desfazer não retirou exatamente uma peça');
+      const prefix = await page.evaluate(() => window.__sceneSig());
+      for (const d of [...diffPieces(undone, prefix, checkWater), ...diffTotals(undone, prefix)]) problems.push(`desfazer x reconstrução do prefixo: ${d}`);
+      // A peça da vez volta a ser a mesma. A última jogada, refeita, deve reproduzir a cena inicial.
       if (!(await play(played[played.length - 1]))) problems.push('a última jogada não pôde ser refeita depois do desfazer');
+      await page.evaluate(() => { window.__bestMove(); });
       await settle();
       const redo = await page.evaluate(() => window.__sceneSig());
       if (Object.keys(redo.pieces).length !== redo.settled) problems.push('desfazer e refazer: a assinatura não tem uma chave por peça assentada');

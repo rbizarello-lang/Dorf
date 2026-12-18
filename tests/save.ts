@@ -286,5 +286,29 @@ ok(parsed(base).save?.moves.length === base.moves.length, 'parseSave devolve as 
   ok(other.sessionId !== sessionId && progress.data.totals.games === 2 && progress.data.totals.tiles === 9,
     'Zen: uma partida intencional da mesma semente conta separada');
 }
+// Inserção e leitura do backup mantêm só o histórico recente. Os ids em ordem decrescente distinguem inserção de ordenação.
+{
+  const board = new Game(17, gameRules(themeById('holanda'), 17, modeById('classico'), DEFAULT_VOYAGE)).board;
+  let raw: string | null = null;
+  const store = { get: () => raw, set: (_: string, v: string | null) => { raw = v; } };
+  const progress = new Progress(store, ['holanda']);
+  const ids = Array.from({ length: 53 }, (_, i) => (100 - i).toString(16).padStart(32, '0'));
+  let legacySessions = {};
+  for (const id of ids) {
+    progress.commit(board, 'holanda', false, id);
+    legacySessions = { ...legacySessions, [id]: progress.data.sessions[id] };
+  }
+  const recent = ids.slice(3).join();
+  ok(Object.keys(progress.data.sessions).join() === recent, 'progresso gravado guarda as 50 últimas sessões em ordem de inserção');
+  const legacy = JSON.stringify({ ...progress.data, sessions: legacySessions });
+  const cleaned = cleanProgress(legacy, ['holanda']);
+  if (!cleaned) throw new Error('O backup de progresso com sessões antigas não abriu');
+  store.set('progress', cleaned);
+  const restored = new Progress(store, ['holanda']);
+  ok(Object.keys(restored.data.sessions).join() === recent, 'limpeza de backup conserva as 50 sessões mais recentes');
+  restored.commit(board, 'holanda', false, ids[3]);
+  ok(restored.data.totals.games === 53 && restored.data.themes.holanda.games === 53
+    && Object.keys(restored.data.sessions).join() === recent, 'reencerrar uma sessão recente mantém os totais e a ordem');
+}
 console.log(fails ? `${fails} falha(s)` : `saves: ${file.examples.length} exemplos (${file.examples.reduce((n, e) => n + e.save.moves.length, 0)} jogadas) refeitos jogada a jogada, ${bad.length} saves estragados recusados, ${cases.length} leituras e o replay que não fecha`);
 process.exit(fails ? 1 : 0);
