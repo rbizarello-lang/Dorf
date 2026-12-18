@@ -23,8 +23,6 @@ npm run check      # typecheck + testes + build (o mesmo que a CI roda em cada p
 
 ## Como jogar
 
-**Floração, no computador.** No cartão da primeira jogada ou no menu **Nova**, escolha **Floração** para praticar oito jogadas na Holanda Dourada. Passe a peça pelo anel e experimente girar com R. No giro inicial a peça une as duas lavouras vizinhas. Veja quantas peças mudam e compare com os pontos antes de clicar. A prática usa a Terra contínua e não grava partidas, recordes ou preferências. **Voltar ao jogo** devolve a partida guardada. Também é possível abrir a prática com `?floracao=1`.
-
 Na **Paisagem viva**, espere um instante sobre uma casa para ver a prévia completa. O verde mostra crescimento, o dourado indica mudança na encosta e a borda dourada sobre o verde sinaliza os dois efeitos na mesma peça. Em **Aa**, use **Usar o padrão de cada modo** para voltar ao crescimento automático no Zen e na Terra contínua.
 
 Coloque peças encostadas no mapa. A pilha começa com 50 peças. Cada borda que combina com a vizinha vale 10 pontos. **Rio e estrada** precisam continuar: só encostam neles mesmos. Os rios mudam de largura de peça em peça; peças com várias bordas de água vizinhas trazem um lago, e lagos encostados pela boca viram um lago só. Quando a peça encosta em 2 ou mais vizinhas e todas as bordas combinam, o encaixe é **perfeito**. Cercar uma peça com 6 vizinhas encaixadas devolve uma peça à pilha, até 60 peças por partida (depois o cerco rende só os pontos). Com o fantasma sobre uma casa válida, a etiqueta mostra os pontos daquela jogada antes de soltar a peça e de onde eles vêm ("+110 · perfeito · cumpre missão · +6 peças"); uma segunda linha, menor, diz o que muda só na paisagem ("2 sobem"). A partida acaba quando a pilha esvazia.
@@ -142,6 +140,8 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 
 **Som de ambiente:** vem da paisagem em volta do foco da câmera: vento nos campos abertos (mais forte de longe), água correndo perto dos rios, pássaros nas florestas de dia, grilos e coruja à noite, sinos da vila e apito de trem. Colocar a peça também soa pelo terreno (respingo, folhas, trilho), e sítios, peças especiais e o desfazer têm som próprio; a peça ganha (produção das construções e cercos) soa como peças de madeira empilhando, uma batida por peça. Fica ligado em "só efeitos". O volume de cada parte (música, efeitos, ambiente) fica em Aa, e um limitador no fim segura os picos quando muitos sons tocam juntos.
 
+**Floração, no computador.** No cartão da primeira jogada ou no menu **Nova**, escolha **Floração** para praticar oito jogadas na Holanda Dourada. Passe a peça pelo anel e experimente girar com R. No giro inicial a peça une as duas lavouras vizinhas. Veja quantas peças mudam e compare com os pontos antes de clicar. A prática usa a Terra contínua e não grava partidas, recordes ou preferências. **Voltar ao jogo** devolve a partida guardada. Também é possível abrir a prática com `?floracao=1`. Use `?floracao=0` para ocultar os dois atalhos.
+
 ## Instalar e guardar o progresso
 
 - **Instalar:** na versão publicada (https), o Chrome e o Edge mostram "Instalar" na barra de endereço, e no celular o menu oferece "Adicionar à tela inicial". Depois da primeira visita o jogo abre também sem internet (um service worker guarda a página; com rede, ele sempre busca a versão mais nova primeiro). O build gera `manifest.webmanifest`, os ícones e `sw.js` ao lado do `index.html`, então publique a pasta `dist/` inteira. Aberto de um arquivo avulso ou em outra página, o jogo funciona igual, só sem a instalação.
@@ -214,7 +214,9 @@ Em dezembro de 2026 a Guanabara (parecida demais com o Brasil Dourado) saiu para
 | `?gallery` | mostra todos os kits do tema lado a lado (depuração visual); `?gallery=casas` mostra só as casas |
 | `?specials=all` | põe as peças especiais na partida sem liberá-las (`station`, `watermill`, `lighthouse`, separadas por ponto) |
 | `?zoom=12` `?yaw=0.5` | distância e giro iniciais da câmera |
+| [Ensaios de paisagem](docs/propostas/retalhos-fluxo/RELATORIO.md) | Experimentos de computador. Use `?mesa=clara` para ajustar a leitura e o enquadramento inicial da Maquete (`&enquadra=0` mantém a câmera). `?jardins=vivos` ativa as variantes de vilas, plantas e tulipas. `?blocos=justos` ajusta o volume de cada bloco e `?blocos=faixas` também recorta por faixa. `?agua=indexada` compartilha vértices da água. `?preparo=zoom` reserva o outro nível de detalhe. `?lotes=talhoes` regionaliza tulipas permanentes e `?lotes=verdes` estende a divisão aos cultivos e à vegetação baixa. Combine as opções com `&`. No toque e sem chaves os ensaios ficam desligados. |
 | `?magra=rasa` ou `?magra=base` | Em Relevo e Terra contínua, compara a peça rasa (padrão com mouse) com a anterior. Em terra seca, o litoral pode ter um corte curto, dois patamares ou uma descida suave. A mata pode subir de um lado da peça. O encaixe e a pontuação são iguais. |
+| `?magra=regional` | Experimento nos modos Relevo e Terra contínua (`?mode=relevo&magra=regional` ou `?mode=terra&magra=regional`). Algumas encostas mostram a rocha do lugar. Chamonix e Provença ganham vilas em dois níveis nas peças secas sem plantação. Os campos seguem contínuos. [Comparações e cenas para jogar](docs/propostas/relevo-regional/RELATORIO.md). |
 | `?pitch=25` | inclinação inicial em graus acima do chão, de 18 a 75 (fora disso, ignorado) |
 
 ## Estrutura

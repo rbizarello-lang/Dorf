@@ -1,3 +1,4 @@
+import { setCrowns } from './render/crowns';
 import * as THREE from 'three/webgpu';
 import { Sfx } from './audio';
 import { SEASON_KIND, SEASON_NAME, seasonAt } from './core/seasons';
@@ -27,6 +28,7 @@ import { onGraphicsLost, readGpuInfo } from './render/gpu';
 import { autoStartTier, gpuName, tierForGpu } from './render/gpuTier';
 import { A as FOG } from './render/atmosphere';
 import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
+import { boardClarity } from './render/boardClarity';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, setSeamOff, WEATHER_SECONDS, World, type Luz } from './render/world';
@@ -34,6 +36,9 @@ import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase }
 import { setMarkLightsBase } from './render/kits/luzes';
 import { setBushBase } from './render/kits/flora';
 import { setLanternBase, setTreeBase } from './render/lib';
+import { brasil, BRASIL_LANDMARK_BASE } from './themes/brasil';
+import { egito, EGITO_GROUND_BASE } from './themes/egito';
+import { novainglaterra } from './themes/novainglaterra';
 import { migrateBests } from './themes/legacy';
 import { PERIOD_LABEL, THEMES, themeById, type Theme } from './themes/themes';
 import { applyModelos } from './themes/modelos';
@@ -80,7 +85,9 @@ interface Hot {
 }
 
 const params = new URLSearchParams(location.search);
+setCrowns(params.get('copas'));
 const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+const bloomLink = !coarsePointer && params.get('floracao') !== '0';
 const bloomTour = !coarsePointer && params.get('floracao') === '1' && !['stress', 'auto', 'bench', 'demo'].some((k) => params.has(k));
 if (bloomTour) {
   for (const [key, value] of Object.entries({ mode: 'terra', theme: 'holanda', viva: '1', seed: String(BLOOM.seed), estacao: '0', time: 'day' })) params.set(key, value);
@@ -100,7 +107,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], ui: [...UI_MODES] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], ui: [...UI_MODES] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -203,6 +210,8 @@ onGraphicsLost(() => halt('A placa de vídeo parou de responder', `O navegador o
 world.hillsOn = params.get('encostas') !== '0';
 // `?relevo=base` (ou `#relevo=base`) volta às Encostas de antes da D59 (almofada por peça, platôs com paredão): capturas antes e depois.
 world.reliefSoft = params.get('relevo') !== 'base';
+// Mantém a borda seca anterior sem desligar as Encostas nem mexer nas quedas de água.
+world.shoreBanks = params.get('talude') !== 'base';
 // `?camadas=0|1|2|3` (ou `#camadas=`): detalhes vivos com todas as peças na mesma camada, em vez de a camada crescer com o mapa
 // (0 = só o que a peça da fronteira tem; 3 = o miolo). Para capturas da mesma ilha em cada camada, com o mesmo build.
 {
@@ -248,7 +257,15 @@ setTreeBase(params.get('arvores') === 'base');
 setRowBase(params.get('quadra') === 'base');
 setSeamOff(params.get('realce') === '0');
 // `?chao=base`: o chão dos temas de antes da onda 2 (vila como foco de valor, `Theme.groundBefore`); os telhados ficam os novos.
-if (params.get('chao') === 'base') for (const th of THEMES) if (th.groundBefore) th.ground = th.groundBefore;
+if (params.get('chao') === 'base') {
+  for (const th of THEMES) if (th.groundBefore) th.ground = th.groundBefore;
+} else if (params.get('chao') === 'egito-base') {
+  egito.ground = EGITO_GROUND_BASE;
+}
+// `?marco=brasil-base`: o Brasil com as ermidas e a chance de marco de antes (ermida 0,35, chance 0,13), para capturas antes e depois.
+if (params.get('marco') === 'brasil-base') Object.assign(brasil, BRASIL_LANDMARK_BASE);
+// `?clareira=base`: a mata de outono da Nova Inglaterra sem as clareiras em terra seca (`forestOpen`), como era antes.
+if (params.get('clareira') === 'base') novainglaterra.forestOpen = undefined;
 // `?arquitetura=base` (ou `#arquitetura=base`): as casas e as construções de antes do estudo da arquitetura (`Theme.archBefore`,
 // docs/propostas/arquitetura/), para capturas antes e depois com o mesmo build.
 if (params.get('arquitetura') === 'base') for (const th of THEMES) if (th.archBefore) Object.assign(th, th.archBefore);
@@ -473,9 +490,11 @@ function showA11y() {
     if (viva !== null) store.set('viva', viva);
     const maquete = (form.querySelector('input[name="maquete"]') as HTMLInputElement).checked;
     if (maquete !== maqueteOn) {
+      const hadBase = miniParts().includes('base');
       maqueteOn = maquete;
       store.set('maquete', maquete ? '1' : '0');
       world.setMiniatura(miniParts());
+      if (!hadBase && miniParts().includes('base')) frameMaquete(false);
     }
     applyA11y();
     // Só duas opções mudam o que o mapa desenha: as cores seguras (o tema) e a Paisagem viva (os estágios). As outras são da
@@ -767,7 +786,7 @@ function renderGuide() {
   const mark = guide?.mark ?? null;
   for (const id of ['rot-left', 'rot-right']) document.getElementById(id)!.classList.toggle('nudge', mark === 'giro');
   if (!guide || !card) return;
-  visitBtn.hidden = special || coarsePointer || guide.step !== 0;
+  visitBtn.hidden = special || !bloomLink || guide.step !== 0;
   guideEl.classList.toggle('bloom', guide.bloom);
   guideEl.querySelector('small')!.textContent = (guide.bloom ? 'Floração · prática sem salvar · ' : '') + (guide.active ? `${guide.step + 1} de ${guide.length}` : guide.bloom ? 'Concluída' : '');
   guideEl.querySelector('b')!.textContent = card.title;
@@ -980,7 +999,7 @@ function requestNewGame() {
     <h2 id="modal-title">Nova partida</h2>
     <p>Escolha o modo. O tema continua: ${theme.name}.</p>
     <div class="modes">${cards}</div>
-    ${special || coarsePointer ? '' : '<button class="secondary" data-act="bloom">Floração · 8 jogadas sem alterar sua partida</button>'}
+    ${special || !bloomLink ? '' : '<button class="secondary" data-act="bloom">Floração · 8 jogadas sem alterar sua partida</button>'}
     ${newGameWarning()}
     <div class="row">
       <button class="secondary" type="button" data-act="close">Continuar jogando</button>
@@ -1152,6 +1171,27 @@ function frameCamera(instant: boolean) {
     world.rig.target.copy(world.rig.goal);
     world.rig.dist = world.rig.goalDist;
     world.rig.yaw = world.rig.goalYaw;
+  }
+}
+
+/** Abre espaço para a moldura ao entrar na Maquete, com um teto para preservar a escala das peças. */
+function frameMaquete(instant: boolean) {
+  if (!boardClarity || params.get('enquadra') === '0') return;
+  const rig = world.rig;
+  // Os ganchos de captura têm prioridade sobre o enquadramento inicial.
+  if (numQ('zoom', rig.minDist, rig.maxDist) !== undefined ||
+      ['focus', 'coast', 'spring', 'step', 'cordada', 'at', 'fall', 'gallery'].some((key) => params.has(key))) return;
+  const base = world.maqueteBounds();
+  if (!base) return;
+  const rim: THREE.Vector3[] = [];
+  for (let i = 0; i < 24; i++) {
+    const a = i * Math.PI / 12;
+    rim.push(new THREE.Vector3(base.x + base.radius * Math.cos(a), base.y, base.z + base.radius * Math.sin(a)));
+  }
+  frameBoard(rig, world.camera, rim, undefined, 1.45, rig.maxDist, true);
+  if (instant) {
+    rig.target.copy(rig.goal);
+    rig.dist = rig.goalDist;
   }
 }
 
@@ -3478,6 +3518,7 @@ function start(data: unknown) {
   // Inclinação guardada (ajuste em radianos) ou pedida pela URL (graus acima do chão, para capturas).
   const savedTilt = Number(store.get('tilt'));
   if (store.get('tilt') !== null && Number.isFinite(savedTilt) && Math.abs(savedTilt) <= 1) world.rig.tilt = world.rig.goalTilt = world.rig.clampTilt(savedTilt);
+  frameMaquete(true);
   const pitchDeg = Number(params.get('pitch'));
   if (params.has('pitch') && Number.isFinite(pitchDeg) && pitchDeg >= PITCH_MIN * THREE.MathUtils.RAD2DEG - 1e-6 && pitchDeg <= PITCH_MAX * THREE.MathUtils.RAD2DEG + 1e-6) {
     world.rig.tilt = world.rig.goalTilt = pitchDeg * THREE.MathUtils.DEG2RAD - world.rig.basePitch(world.rig.goalDist);

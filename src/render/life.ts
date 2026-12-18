@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { widen } from './updateRange';
 import { CLIMBER_SCALE } from './kits/chamonix';
 import type { Board, Placed } from '../core/board';
 import { DIRS, edgeMid, hexToWorld, hkey, INR, opposite, worldToHex } from '../core/hex';
@@ -58,24 +59,6 @@ const WHITE = new THREE.Color(1, 1, 1);
  * média por quadro. É uma estimativa: o lote escondido que volta à vista manda o que juntou sem contar aqui.
  */
 let lifeSent = 0;
-
-/**
- * Junta a faixa [início, início + n) à que o atributo ainda não mandou e devolve o tamanho da faixa que fica. O three manda as
- * faixas quando desenha a malha e só então as limpa; malha escondida não é desenhada e as guarda. Por isso a faixa nova se soma
- * à pendente em vez de tomar o lugar dela (senão o lote que volta à vista mandaria só a última e a GPU ficaria com instâncias
- * velhas), e fica uma só, para a lista não crescer enquanto o lote está escondido.
- */
-function widen(attr: { updateRanges: { start: number; count: number }[]; clearUpdateRanges(): void; addUpdateRange(start: number, count: number): void }, start: number, n: number) {
-  let lo = start;
-  let hi = start + n;
-  for (const r of attr.updateRanges) {
-    lo = Math.min(lo, r.start);
-    hi = Math.max(hi, r.start + r.count);
-  }
-  attr.clearUpdateRanges();
-  attr.addUpdateRange(lo, hi - lo);
-  return hi - lo;
-}
 
 export class AnimPool {
   mesh: THREE.InstancedMesh;
@@ -1184,6 +1167,28 @@ export class Life {
     m4.compose(v3.set(r.x0 + (r.x1 - r.x0) * e, 0.004 + bob, r.z0 + (r.z1 - r.z0) * e), q4, s3.setScalar(1.3 * s));
     p.set(0, m4, this.beast);
     p.commit(1);
+  }
+
+  /** Dimensiona os lotes ocultos antes de preparar o material. Se crescerem no
+   * primeiro zoom, o three perde o programa da malha que foi substituída. */
+  nearMeshes() {
+    const sizes = new Map<string, number>();
+    const add = (key: string) => sizes.set(key, (sizes.get(key) ?? 0) + 1);
+    for (const w of this.workers) add(w.key);
+    for (const w of this.idlers) add(w.key);
+    for (const v of this.villagers) add(v.kit);
+    for (const v of this.movers) if (v.folk) add('folk:sack');
+    if (this.villagers.length) {
+      for (const key of ['folk:walk', 'folk:basket']) if (this.pool(key)) sizes.set(key, sizes.get(key) ?? 0);
+    }
+    const result: THREE.InstancedMesh[] = [];
+    for (const [key, p] of this.pools) {
+      if (!sizes.has(key) && key !== 'fish' && key !== 'yard:hen') continue;
+      p.ensure((sizes.get(key) ?? 0) - 1);
+      p.mesh.visible = false;
+      result.push(p.mesh);
+    }
+    return result;
   }
 
   private updateFolk(dt: number) {

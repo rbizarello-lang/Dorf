@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { Break, Discard, Fn, If, Loop, cameraPosition, exp, float, frameId, interleavedGradientNoise, max, mix, normalize, positionWorld, screenCoordinate, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { boardClarity } from './boardClarity';
 import { GROUND_EXTENT, groundMap } from './groundMap';
 import { CLOUD_BASE, CLOUD_TOP, U, cloudPuff, noiseTex } from './materials';
 
@@ -70,9 +71,18 @@ export function makeCloudMesh() {
     // Onde este olhar chega ao chão há peça? Então a nuvem se abre (o vazio fica em 0 no mapa).
     const pGround = ro.add(rd.mul(ro.y.negate().div(rd.y))).xz;
     const g = texture(groundMap.texture, pGround.div(GROUND_EXTENT * 2).add(0.5)).level(float(BOARD_LOD)).rgb;
-    const open = float(1).sub(smoothstep(0.004, 0.03, max(g.r, max(g.g, g.b))));
+    const boardOpen = float(1).sub(smoothstep(0.004, 0.03, max(g.r, max(g.g, g.b))));
+    const mid = pIn.add(pOut).mul(0.5);
+    let open = boardOpen;
+    if (boardClarity) {
+      // Mede a posição da nuvem ao longo da vista no plano do chão. A transição acompanha o
+      // giro e o zoom, reduz o véu do lado da câmera e devolve a opacidade depois do foco.
+      const view = normalize(CL.focus.xy.sub(ro.xz));
+      const depth = mid.sub(CL.focus.xy).dot(view).div(CL.focus.z);
+      open = boardOpen.mul(smoothstep(-0.24, 0.035, depth));
+    }
     // Sem nuvem no caminho (a maior parte da tela): sai antes de marchar.
-    If(cloudPuff(pIn).add(cloudPuff(pOut)).add(cloudPuff(pIn.add(pOut).mul(0.5))).mul(open).lessThan(1e-3), () => {
+    If(cloudPuff(pIn).add(cloudPuff(pOut)).add(cloudPuff(mid)).mul(open).lessThan(1e-3), () => {
       Discard();
     });
     const dt = t1.sub(t0).div(STEPS);

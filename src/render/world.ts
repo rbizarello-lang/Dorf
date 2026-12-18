@@ -30,6 +30,8 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
+import { boardClarity, fieldLots, greenLots, warmZoom } from './boardClarity';
+import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, makeCloudMesh } from './clouds';
 import { seaMap } from './seaMap';
@@ -758,6 +760,12 @@ export class World {
       this.applySky();
     }
   }
+  /** Contorno interno da moldura no destino, antes de a animação da base chegar lá. */
+  maqueteBounds() {
+    if (!this.mini.base) return null;
+    const { x, y: z, z: radius } = this.miniGoal;
+    return { x, y: this.voidMesh.position.y, z, radius };
+  }
   /** Centro e raio da base de maquete e onde anda a joaninha (gancho de captura do estudo de miniatura). */
   miniInfo() {
     return this.maquete && this.mini.base ? { x: this.miniNow.x, z: this.miniNow.y, r: this.miniNow.z, bug: this.maquete.bugAt() } : null;
@@ -1125,6 +1133,7 @@ export class World {
       U.iceSnow.value.set(theme.iceFields.snow);
     }
     const tulip = bandCrop(theme);
+    U.tulipGarden.value = tulip?.style === 'tulip' ? 1 : 0;
     if (tulip) {
       U.tulipSoil.value.set(tulip.soil);
       for (let i = 0; i < U.tulipColors.length; i++) U.tulipColors[i].value.set(tulip.colors[i % tulip.colors.length]);
@@ -1360,6 +1369,8 @@ export class World {
     const sea = this.voidU.sea.value > 0;
     if (sea) this.slotMat.color.copy(s.line);
     else this.slotMat.color.copy(s.fill).multiply(sand ? SLOT_DAY_SAND : SLOT_DAY);
+    // Sobre as dunas menos saturadas, a cor antiga da mira se confundia com a areia.
+    if (boardClarity && sand && !this.voidU.cap.value) this.slotMat.color.multiplyScalar(0.63 + 0.37 * s.night);
     // O anel de foco branco pesava sobre fundo claro (D57): mais leve onde o entorno é claro (mede o `fill` da hora, então à noite volta ao normal).
     this.hoverLight = sea ? 0 : THREE.MathUtils.smoothstep(0.2126 * s.fill.r + 0.7152 * s.fill.g + 0.0722 * s.fill.b, 0.45, 0.75);
     this.slotMat.color.lerp(SLOT_MOON, s.night * (sand ? 0.3 : sea ? 0.5 : 0.55));
@@ -1621,6 +1632,7 @@ export class World {
    * (platôs da semente e, no Relevo, o campo de altura por peça), para comparar capturas.
    */
   hillsOn = true;
+  shoreBanks = true;
   /**
    * No Relevo e na Terra com as Encostas, a altura por peça (`tileProfile`) continua sendo REGRA (encaixe, degraus, águas que descem:
    * `levelOf` segue lógico), mas o chão é desenhado no nível 0 com as Encostas por cima: sem platô por peça, sem saia, sem cachoeira
@@ -1816,7 +1828,7 @@ export class World {
       for (let i = 0; i < 6; i++) {
         const w = (i + at.rot) % 6;
         // O talude de terra também sai ao ocupar a casa. A assinatura da borda retira a faixa no mesmo refazer da emenda.
-        lone[i] = (def.edges[i] === T.Water || !!hill.corners) && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
+        lone[i] = (def.edges[i] === T.Water || (this.shoreBanks && !!hill.corners)) && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
       }
       return { hill, hand, lone, sluice, ascent, nbWater, nbSig };
     }
@@ -2306,6 +2318,9 @@ export class World {
     return !this.pieceRelief && !this.warp && !this.theme.floodplain && !this.theme.wonder?.span;
   }
 
+  /** Depuração: quantas vezes a cena reaproveitou os blocos ao desfazer. */
+  incrementalUndos = 0;
+
   /** O tabuleiro lógico já foi validado pelo replay. Só a cena que descrevia a última jogada precisa voltar. */
   undoTo(board: Board) {
     this.eggClear();
@@ -2372,8 +2387,10 @@ export class World {
     }
     this.applySeason();
     this.syncedEra = board.era;
+    // Antes da troca de era a matriz já pode estar encolhida, mesmo na cota original.
+    const interrupted = this.centerAnim >= 0;
     this.centerAnim = -1;
-    if (this.centerEra !== board.era || !this.center) this.setCenter(board.era);
+    if (interrupted || this.centerEra !== board.era || !this.center) this.setCenter(board.era);
     else this.syncCenterLift();
     this.syncHarbors(board);
     this.updateFrontier(board, true);
@@ -2384,6 +2401,7 @@ export class World {
     this.flushPools();
     this.flushClose();
     this.shadowClock = 0.25;
+    this.incrementalUndos++;
   }
 
   private removeBaked(p: Placed) {
@@ -2431,6 +2449,8 @@ export class World {
     for (const p of this.pools.values()) p.dispose();
     this.pools.clear();
     this.warmFine.clear();
+    this.zoomQueue = null;
+    this.zoomShadows.length = 0;
     for (const p of this.closePools.values()) p.dispose();
     for (const p of this.midPools.values()) p.dispose();
     this.closePools.clear();
@@ -3247,6 +3267,9 @@ export class World {
   private propsForced = false;
   private warmFine = new Map<Pool, number>();
   private warmNear() {
+    this.zoomQueue = null;
+    this.zoomDelay = 2;
+    this.zoomShadows.length = 0;
     this.warmProps = WARM_FRAMES;
     for (const [k, p] of this.pools) if (poolKey(k).endsWith('~')) this.warmFine.set(p, WARM_FRAMES);
   }
@@ -3270,8 +3293,11 @@ export class World {
   }
 
   private pool(key: string, q: number, r: number) {
-    const cq = regionOf(q);
-    const cr = regionOf(r);
+    const lot = greenLots ? plantLot(key, this.theme.crops.length) : fieldLots && key === 'crop:tulip' ? 'field' : null;
+    const region = lot === 'field' ? tulipRegion : regionOf;
+    const cr = region(r);
+    // Fora da faixa central de r o super-bloco já separa as pontas esparsas.
+    const cq = lot === 'strip' && cr === 0 ? meadowRegion(q) : region(q);
     const id = `${key}@${cq},${cr}`;
     let p = this.pools.get(id);
     if (!p) {
@@ -3282,7 +3308,7 @@ export class World {
       const mini = !fine && base.startsWith('tree:') && !!this.lib.closeGeo(base);
       const geo = this.lib.lodGeo(base, fine ? 1 : mini || this.farTrees ? 2 : 1)!;
       if (!geo) return null;
-      p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base));
+      p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base), 128, lot !== null);
       p.tag = base;
       // A metade fina das plantas só aparece de perto: o lote novo é desenhado já nos dois primeiros quadros (afundado no chão,
       // se a câmera está longe), para o programa dele compilar agora, e não no primeiro zoom (`warmNear`).
@@ -3293,6 +3319,9 @@ export class World {
         this.miniPools.add(p);
       }
       this.pools.set(id, p);
+      if (warmZoom && this.zoomQueue?.length === 0 && !fine && (mini || this.lib.lodGeo(base, 2) !== this.lib.lodGeo(base, 1))) {
+        this.zoomQueue = null;
+      }
     }
     return p;
   }
@@ -3310,7 +3339,7 @@ export class World {
       const k = poolKey(id);
       if (k.endsWith('~') || this.miniPools.has(pool)) continue;
       const a = this.lib.lodGeo(k, far ? 1 : 2), b = this.lib.lodGeo(k, far ? 2 : 1);
-      if (a !== b && b) pool.retarget(b);
+      if (a !== b && b) pool.retarget(b, warmZoom);
     }
   }
 
@@ -3350,15 +3379,22 @@ export class World {
     this.lentCount[rec.tier]--;
     this.closeDirty = true;
   };
-  private lend(p: Pool, i: number, tier: 0 | 1, seen: number) {
+  private detailPool(p: Pool, tier: 0 | 1) {
     const pools = tier === 0 ? this.closePools : this.midPools;
     let to = pools.get(p);
     if (!to) {
       const geo = tier === 0 ? this.lib.closeGeo(p.tag)! : this.lib.lodGeo(p.tag, 1)!;
-      to = new Pool(geo, this.lib.material(p.tag), this.staticRoot, this.lib.castsShadow(p.tag), tier === 0 ? 32 : 128);
+      const initial = tier === 0 ? 32 : 128;
+      const cap = warmZoom ? Math.max(initial, Math.min(p.count, tier === 0 ? CLOSE_MAX : MID_MAX)) : initial;
+      to = new Pool(geo, this.lib.material(p.tag), this.staticRoot, this.lib.castsShadow(p.tag), cap);
+      to.mesh.visible = false;
       to.tag = p.tag;
       pools.set(p, to);
     }
+    return to;
+  }
+  private lend(p: Pool, i: number, tier: 0 | 1, seen: number) {
+    const to = this.detailPool(p, tier);
     const m = p.matrixAt(i, new Float32Array(16));
     const ci = to.add(tmpM.fromArray(m), p.colorAt(i, tmpColor));
     p.hide(i);
@@ -3367,6 +3403,55 @@ export class World {
     if (!of) this.lent.set(p, (of = new Map()));
     of.set(i, { to, ci, m, tier, seen });
     this.lentCount[tier]++;
+  }
+  // Um lote por vez na própria cena, com zero instâncias. O three prepara a
+  // variante correta de material e sombra, sem incluir uma árvore no desenho.
+  private zoomQueue: THREE.InstancedMesh[] | null = null;
+  private zoomDelay = 0;
+  private zoomShadows: THREE.InstancedMesh[] = [];
+  private prepareZoom(shadows: boolean) {
+    if (this.zoomQueue?.length === 0 && !this.zoomShadows.length) return;
+    // Não disputar o quadro com a queda de uma peça ou com a câmera em movimento.
+    if (this.drops.length || this.rig.moving(this.focusGoalY)) return;
+    if (!this.zoomQueue) {
+      const list: THREE.InstancedMesh[] = [];
+      for (const [id, p] of this.pools) {
+        const key = poolKey(id);
+        if (key.endsWith('~') || this.miniPools.has(p)) continue;
+        const geo = this.lib.lodGeo(key, this.farTrees ? 1 : 2);
+        if (geo && geo !== this.lib.lodGeo(key, this.farTrees ? 2 : 1)) list.push(p.standby(geo));
+      }
+      for (const tier of [1, 0] as const) {
+        if (tier === 0 && !this.closeTrees) continue;
+        for (const p of this.miniPools) {
+          if (p.live && !(tier ? this.midPools : this.closePools).has(p)) list.push(this.detailPool(p, tier).mesh);
+        }
+      }
+      if (!this.life.folkNear) list.push(...this.life.nearMeshes());
+      this.zoomQueue = list;
+    }
+    const m = this.zoomQueue.length && this.zoomDelay-- <= 0 ? this.zoomQueue.shift() : undefined;
+    if (!m && !(shadows && this.zoomShadows.length)) return;
+    const undo: (() => void)[] = [];
+    const stage = (mesh: THREE.InstancedMesh) => {
+      if (mesh.visible || !mesh.parent) return;
+      const { count, frustumCulled } = mesh;
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.visible = true;
+      undo.push(() => {
+        mesh.count = count;
+        mesh.frustumCulled = frustumCulled;
+        mesh.visible = false;
+      });
+    };
+    if (shadows) for (const mesh of this.zoomShadows.splice(0)) stage(mesh);
+    if (m) {
+      this.zoomDelay = 2;
+      stage(m);
+      if (!shadows && m.castShadow) this.zoomShadows.push(m);
+    }
+    return () => { for (const f of undo) f(); };
   }
   /** Árvores de miniatura agora (`window.__arvores`): quantas no nível de perto (`lent`) e no da vista de jogo (`mid`), e em quantos lotes. */
   closeStats() {
@@ -5009,6 +5094,7 @@ export class World {
   private pickPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   /** Altura de foco da câmera, suavizada (a da casa sob o alvo). */
   private focusY = 0;
+  private focusGoalY?: number;
   private ndc = new THREE.Vector2();
   private groundHit = new THREE.Vector3();
 
@@ -5180,8 +5266,7 @@ export class World {
     if (this.drops.length) return 'peça caindo';
     if (this.centerAnim >= 0) return 'era';
     if (U.eraWave.value.w > 0 && this.time - U.eraWave.value.z < 8) return 'onda de era';
-    const r = this.rig;
-    if (r.target.distanceToSquared(r.goal) > 1e-6 || Math.abs(r.goalYaw - r.yaw) > 1e-3 || Math.abs(r.goalDist - r.dist) > 1e-3 || Math.abs(r.goalTilt - r.tilt) > 1e-3) return 'câmera';
+    if (this.rig.moving(this.focusGoalY)) return 'câmera';
     const g = this.ghost?.group;
     if (g?.visible && (Math.hypot(this.ghostTarget.x - g.position.x, this.ghostTarget.z - g.position.z) > 2e-3 || Math.abs(this.ghostVel.x) + Math.abs(this.ghostVel.y) > 0.02)) return 'fantasma';
     const a = this.sky, b = this.skyTarget;
@@ -5408,8 +5493,10 @@ export class World {
     this.rig.snap = this.reducedMotion;
     this.rig.update(realDt);
     // Relevo: a câmera olha à altura da casa sob o alvo, sem pular entre níveis.
+    this.focusGoalY = undefined;
     if (this.reliefMax || this.focusY !== 0) {
       const gy = this.heightAt(this.rig.target.x, this.rig.target.z);
+      this.focusGoalY = gy;
       this.focusY += (gy - this.focusY) * (this.rig.snap ? 1 : 1 - Math.exp(-realDt * 5));
       if (Math.abs(this.focusY - gy) < 1e-4) this.focusY = gy;
       this.rig.target.y = this.focusY;
@@ -5755,8 +5842,13 @@ export class World {
 
     // Uma peça pode ter mudado o contorno da baía ao assentar neste quadro.
     seaMap.flush();
-    if (this.post) this.post.pipeline.render();
-    else this.renderer.render(this.scene, this.camera);
+    const restore = warmZoom && this.prepareZoom(shadowDue);
+    try {
+      if (this.post) this.post.pipeline.render();
+      else this.renderer.render(this.scene, this.camera);
+    } finally {
+      if (restore) restore();
+    }
     // As malhas aposentadas saem depois do desenho: as que as substituíram já seguram os programas de shader.
     sweepRetired();
     if (this.gpuOn) this.pollGpu();

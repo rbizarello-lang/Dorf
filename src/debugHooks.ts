@@ -8,6 +8,7 @@ import type { SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
 import { DIRS, edgeMid, hexToWorld, hkey, unkey } from './core/hex';
 import { groundMap } from './render/groundMap';
+import { U } from './render/materials';
 import { P } from './render/post';
 import { LUZ, type Luz, type LuzSpec, type PassingWeather, type Quality, type World } from './render/world';
 import type { Theme } from './themes/themes';
@@ -52,6 +53,36 @@ export function installDebugHooks(ctx: DebugCtx) {
   (window as unknown as { __over: () => void }).__over = () => showGameOver();
   // Interface ao vivo, para o antes e depois na mesma carga: `__ui('retalho')` liga, `__ui('')` volta à de sempre.
   (window as unknown as { __ui: (v: string) => void }).__ui = (v) => setRetalho(v === 'retalho', shownTheme().ui);
+
+  // A captura lê este retrato entre quadros. O contador do renderizador do mapa avança com o desenho,
+  // mesmo entre as publicações de __stats, e não inclui o canvas da pilha.
+  (window as unknown as Record<string, unknown>).__visualState = () => {
+    const { camera, rig, renderer } = world;
+    const { calls, drawCalls } = renderer.info.render;
+    return {
+      render: calls,
+      draws: drawCalls,
+      backend: world.backend,
+      quality: world.quality,
+      tiles: ctx.game.board.list.length,
+      buffer: world.drawInfo(),
+      pose: {
+        // A altura no relevo entra na pose efetiva da câmera, separada do destino horizontal do rig.
+        at: [rig.target.x, rig.target.z, rig.dist, rig.yaw, rig.tilt],
+        goal: [rig.goal.x, rig.goal.z, rig.goalDist, rig.goalYaw, rig.goalTilt],
+        camera: [...camera.position.toArray(), ...camera.quaternion.toArray(), camera.fov, camera.aspect],
+      },
+      pending: world.pending(),
+      trees: world.closeStats(),
+      settling: world.settlingWhy(),
+      light: {
+        hour: world.timeOfDay,
+        preset: world.luzPreset,
+        weather: world.passingWeather,
+        values: [...U.sunDir.value.toArray(), ...U.sun.value.toArray(), U.night.value, U.lamps.value],
+      },
+    };
+  };
 
   (window as unknown as { __ghostBest: (zoom?: number) => void }).__ghostBest = (zoom) => {
     // Com `zoom` (capturas do estudo R7a) a jogada é a 1ª do ranking, que é determinística; sem ele, a da IA gulosa (desempate sorteado).
@@ -602,7 +633,12 @@ export function installDebugHooks(ctx: DebugCtx) {
   // `__legalMoves` lista as jogadas válidas da peça atual; `__playMove` joga uma (com animação); `__land` faz as peças em queda assentarem no próximo quadro;
   // `__rebuildScene` refaz o mapa do zero com o tabuleiro de agora; `__replayScene` refaz a partida pelo replay (como a recarga do save); `__undoMove` é o desfazer.
   const sceneHooks = window as unknown as Record<string, unknown>;
-  sceneHooks.__sceneSig = () => world.sceneSig();
+  sceneHooks.__sceneSig = () => ({
+    ...world.sceneSig(),
+    era: ctx.game.board.era,
+    sitesFound: ctx.game.board.sites.filter((s) => s.found).length,
+    ports: ctx.game.board.ports.length,
+  });
   // Árvores de perto (nível 0 das árvores de miniatura): quantas estão emprestadas ao lote de perto agora.
   (window as unknown as { __arvores: () => unknown }).__arvores = () => world.closeStats();
   sceneHooks.__legalMoves = () => {
@@ -664,7 +700,11 @@ export function installDebugHooks(ctx: DebugCtx) {
     return { rot: p.rot, edges: [...p.def.edges], seed: p.def.seed, pos: [...tb.pos], col: [...tb.col], groundEnd: tb.groundEnd, water: [...tb.water], decos: tb.decos.map((d) => [d.key, d.x, d.y, d.z]) };
   };
   sceneHooks.__replayScene = () => newGame(ctx.game.seed, ctx.moves.map((m) => [...m]), ctx.game.board.score, ctx.undone, ctx.game.specials);
-  sceneHooks.__undoMove = () => undo();
+  sceneHooks.__undoMove = () => {
+    const n = world.incrementalUndos, length = ctx.moves.length;
+    undo();
+    return { undone: ctx.moves.length < length, incremental: world.incrementalUndos > n };
+  };
   // A jogada gulosa com desempate fixo (o teste de cena chega à maravilha sempre pelo mesmo caminho); escolhe antes a 1ª carta da era.
   sceneHooks.__bestMove = () => {
     while (ctx.game.offers.length && chooseBlessing(0));

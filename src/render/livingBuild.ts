@@ -3,6 +3,7 @@
 // A posição-base de tudo continua saindo da semente da peça (invariante 3); aqui não há sorteio novo (as cópias saem da ordem das
 // decorações, que é determinística). A era das casas segue valendo: a geometria troca em `Lib.setEra` e a escala por instância
 // daqui se compõe com ela (a casa da terceira era também sobe com o estágio).
+import { gardenStudy } from './boardClarity';
 import { edgeMid } from '../core/hex';
 import { T } from '../core/tiles';
 import type { Stages } from '../core/living';
@@ -20,7 +21,7 @@ export const GROW = { house: 0.075, houseTall: 0.06, houseWide: 0.05, treeH: 0.1
 /** Onde o celeiro fica: no eixo de um setor de plantação, a esta fração do meio da borda (longe das vias e da água dos outros setores). */
 const BARN_AT = 0.58;
 /** Raio do chão que o celeiro ocupa, no tamanho do estágio 3: o que estiver aqui dentro sai (plantas, capim) ou o impede (o resto). */
-const BARN_R = 0.13;
+const BARN_R = gardenStudy ? 0.16 : 0.13;
 /** O que o celeiro pode cobrir: plantas, capim, flores, pedras e arbustos somem debaixo dele. */
 const BARN_OVER = /^(crop:|row:|grass|flower|rock|bush|stump)/;
 /** O que anda e não impede o celeiro (o bicho passeia em volta). */
@@ -121,7 +122,9 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
       tile.decos = tile.decos.filter((d) => !(under(d) && BARN_OVER.test(d.key)));
       for (let j = add.length - 1; j >= 0; j--) if (under(add[j]) && BARN_OVER.test(add[j].key)) add.splice(j, 1);
       const s = GROW.barn + GROW.barnUp * (field - 2);
-      add.push({ ...b, key: 'barn', x: bx, z: bz, color: b.color.clone().set('#ffffff'), ry: Math.atan2(bx, bz) + Math.PI, sx: s, sy: s, sz: s });
+      // A planta fornece a cota de referência. Desconta o desnível até o centro real do celeiro.
+      const y = gardenStudy && tile.hill ? b.y + tile.hill.at(bx, bz) - tile.hill.at(b.x, b.z) : b.y;
+      add.push({ ...b, key: 'barn', x: bx, y, z: bz, color: b.color.clone().set('#ffffff'), ry: Math.atan2(bx, bz) + Math.PI, sx: s, sy: s, sz: s });
       break;
     }
   }

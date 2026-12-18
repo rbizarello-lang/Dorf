@@ -1,9 +1,10 @@
-// Bloco do chão e da água de 8×8 peças (`Chunk`): só cresce, salvo a troca de trecho das Encostas (invariante 10). Saiu do
+// Bloco do chão e da água de 8×8 peças (`Chunk`): recebe novas faixas e reaproveita as que as Encostas e o desfazer liberam. Saiu do
 // world.ts no ponto 7 da auditoria (dezembro de 2026).
 import * as THREE from 'three/webgpu';
+import { efficientWater, tightBounds, tileBounds } from './boardClarity';
 import { retire } from './retire';
 import type { Lib } from './lib';
-import { GROUND_COLOR_RANGE, groundAttr16, packGround, tulipAlpha, weldGround, type Weld } from './groundMesh';
+import { GROUND_COLOR_RANGE, groundAttr16, packGround, tulipAlpha, weldGround, weldTriangles, type Weld } from './groundMesh';
 import type { TileBuild } from './tileBuilder';
 
 /** Lado do bloco, em casas: o chão e a água de 8×8 peças dividem uma malha. */
@@ -15,6 +16,8 @@ export interface WaterRange {
   capacity: number;
 }
 
+type WaterSoup = Pick<TileBuild, 'water' | 'wflow' | 'wbed'>;
+
 /** Lugar do chão de uma peça no bloco: faixa de índices (`gStart`, `gCount`) e de vértices únicos (`vStart`, `vCount`); as contagens são a capacidade. */
 export interface GroundSlot {
   gStart: number;
@@ -23,10 +26,64 @@ export interface GroundSlot {
   vCount: number;
 }
 
-/** Buffer de vértices "somente acrescenta" para o chão e a água de um bloco de 8×8 peças. */
+// A onda desloca o chão e a água em y: 0,042 × a força máxima de 2,2 (materiais e World.ripple).
+const RIPPLE_PAD = 0.1;
+const vertex = new THREE.Vector3();
+const worldBounds = new THREE.Sphere();
+const worldBox = new THREE.Box3();
+
+class ChunkMesh extends THREE.Mesh {
+  readonly bounds: THREE.Box3 | undefined;
+  private cullSphere = new THREE.Sphere();
+  private readonly ranges?: Map<number, THREE.Box3>;
+
+  constructor(material: THREE.Material, tight: boolean, byTile: boolean) {
+    super(new THREE.BufferGeometry(), material);
+    this.receiveShadow = true;
+    if (tight) this.bounds = new THREE.Box3();
+    if (tight && byTile) this.ranges = new Map();
+  }
+
+  // A chave acompanha a faixa de desenho, inclusive quando o rio ou a encosta muda de lugar no buffer.
+  beginRange(start: number) {
+    if (!this.ranges) return this.bounds;
+    let box = this.ranges.get(start);
+    if (!box) this.ranges.set(start, box = new THREE.Box3());
+    return box.makeEmpty();
+  }
+
+  releaseRange(start: number) {
+    this.ranges?.delete(start);
+  }
+
+  endRange(box?: THREE.Box3) {
+    if (this.ranges && box && !box.isEmpty()) {
+      this.bounds!.union(box);
+      box.min.y -= RIPPLE_PAD;
+      box.max.y += RIPPLE_PAD;
+    }
+    if (!this.bounds || this.bounds.isEmpty()) return;
+    this.bounds.getBoundingSphere(this.cullSphere);
+    this.cullSphere.radius += RIPPLE_PAD;
+  }
+
+  override intersectsFrustum(frustum: THREE.Frustum | THREE.FrustumArray) {
+    if (!this.bounds || this.bounds.isEmpty()) return super.intersectsFrustum(frustum);
+    // geometry.boundingSphere continua fornecendo o centro de ordenação de antes ao renderizador.
+    if (!frustum.intersectsSphere(worldBounds.copy(this.cullSphere).applyMatrix4(this.matrixWorld))) return false;
+    if (!this.ranges) return true;
+    // Cada câmera faz seu recorte. Uma única faixa visível conserva o bloco inteiro e a ordem de desenho.
+    for (const box of this.ranges.values()) {
+      if (!box.isEmpty() && frustum.intersectsBox(worldBox.copy(box).applyMatrix4(this.matrixWorld))) return true;
+    }
+    return false;
+  }
+}
+
+/** Buffers com faixas reaproveitáveis para o chão e a água de um bloco de 8×8 peças. */
 export class Chunk {
-  readonly ground: THREE.Mesh;
-  readonly water: THREE.Mesh;
+  readonly ground: ChunkMesh;
+  readonly water: ChunkMesh;
   // Chão (O1): vértices soldados com índice, cor e pesos em 16 bits normalizados (`groundMesh.ts`). Com triângulos soltos em float32
   // o chão de 300 peças ocupava 77 MB, mais a cópia da GPU.
   private gPos = new Float32Array(0);
@@ -40,16 +97,19 @@ export class Chunk {
   private gN = 0;
   private iN = 0;
   private wN = 0;
+  private wV = 0;
+  private wIdx = new Uint32Array(0);
+  // A faixa pública conta cantos de triângulos. Os vértices soldados ficam numa faixa exclusiva da peça.
+  private waterVertices = new Map<number, { start: number; capacity: number }>();
+  private freeWaterVertices: { start: number; capacity: number }[] = [];
   private centerSum = new THREE.Vector3();
   private tiles = 0;
   private freeGround: GroundSlot[] = [];
   private freeWater: WaterRange[] = [];
 
-  constructor(lib: Lib, parent: THREE.Object3D) {
-    this.ground = new THREE.Mesh(new THREE.BufferGeometry(), lib.ground);
-    this.ground.receiveShadow = true;
-    this.water = new THREE.Mesh(new THREE.BufferGeometry(), lib.water);
-    this.water.receiveShadow = true;
+  constructor(lib: Pick<Lib, 'ground' | 'water'>, parent: THREE.Object3D, tight = tightBounds, private readonly indexedWater = efficientWater, byTile = tileBounds) {
+    this.ground = new ChunkMesh(lib.ground, tight, byTile);
+    this.water = new ChunkMesh(lib.water, tight, byTile);
     this.water.visible = false;
     parent.add(this.ground, this.water);
   }
@@ -58,7 +118,7 @@ export class Chunk {
     const e = m.elements;
     const ground = this.appendGround(b, m);
     const water = this.appendWater(b, m);
-    // Esfera envolvente aproximada a partir dos centros das peças (frustum culling por bloco).
+    // Esfera de ordenação, também usada para recorte quando o ensaio está desligado.
     this.centerSum.x += e[12];
     this.centerSum.z += e[14];
     this.tiles++;
@@ -141,79 +201,145 @@ export class Chunk {
     return slot;
   }
 
-  appendWater(b: TileBuild, m: THREE.Matrix4): WaterRange {
+  appendWater(b: WaterSoup, m: THREE.Matrix4): WaterRange {
+    return this.appendWaterRange(b, m, this.weldWater(b));
+  }
+
+  private weldWater(b: WaterSoup) {
+    return this.indexedWater ? weldTriangles(b.water, b.wflow, b.wbed, 2) : undefined;
+  }
+
+  private waterVertexStart(start: number, count: number) {
+    const old = this.waterVertices.get(start);
+    if (old && old.capacity >= count) return old.start;
+    if (old) this.freeWaterVertices.push(old);
+    const reuse = this.freeWaterVertices.findIndex((slot) => count <= slot.capacity);
+    let range;
+    if (reuse >= 0) {
+      [range] = this.freeWaterVertices.splice(reuse, 1);
+    } else {
+      this.reserveWater(count, 0);
+      range = { start: this.wV, capacity: count };
+      this.wV += count;
+    }
+    this.waterVertices.set(start, range);
+    return range.start;
+  }
+
+  private appendWaterRange(b: WaterSoup, m: THREE.Matrix4 | undefined, w: Weld | undefined): WaterRange {
     const start = this.wN, count = b.water.length / 3;
     if (!count) return { start, count, capacity: count };
     const reuse = this.freeWater.findIndex((slot) => count <= slot.capacity);
     if (reuse >= 0) {
       const [slot] = this.freeWater.splice(reuse, 1);
-      this.writeWater(slot.start, b, m);
+      this.writeWater(slot.start, slot.capacity, b, m, w);
       this.water.visible = true;
       return { ...slot, count };
     }
-    const end = start + count;
-    const growW = end > this.wPos.length / 3;
-    if (growW) {
-      const cap = Math.max(1024, (end) * 2);
-      const p = new Float32Array(cap * 3);
-      p.set(this.wPos.subarray(0, this.wN * 3));
-      const f = new Float32Array(cap * 2);
-      f.set(this.wFlow.subarray(0, this.wN * 2));
-      const bd = new Float32Array(cap * 4);
-      bd.set(this.wBed.subarray(0, this.wN * 4));
-      this.wPos = p;
-      this.wFlow = f;
-      this.wBed = bd;
-      this.water.geometry.dispose();
-      this.water.geometry.setAttribute('position', new THREE.BufferAttribute(p, 3));
-      this.water.geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(cap * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-      this.water.geometry.setAttribute('wflow', new THREE.BufferAttribute(f, 2));
-      this.water.geometry.setAttribute('wbed', new THREE.BufferAttribute(bd, 4));
-    }
-    this.writeWater(start, b, m);
-    this.wN = end;
+    const vertices = w?.unique ?? count;
+    this.reserveWater(vertices, count);
+    this.writeWater(start, count, b, m, w);
+    this.wN += count;
+    if (!w) this.wV += vertices;
     this.water.geometry.setDrawRange(0, this.wN);
     this.water.visible = true;
     return { start, count, capacity: count };
   }
 
+  private reserveWater(vertices: number, count: number) {
+    const growW = this.wV + vertices > this.wPos.length / 3;
+    const growI = this.indexedWater && this.wN + count > this.wIdx.length;
+    if (growW || growI) this.water.geometry.dispose();
+    if (growW) {
+      const cap = Math.max(1024, (this.wV + vertices) * 2);
+      const p = new Float32Array(cap * 3);
+      p.set(this.wPos.subarray(0, this.wV * 3));
+      const f = new Float32Array(cap * 2);
+      f.set(this.wFlow.subarray(0, this.wV * 2));
+      const bd = new Float32Array(cap * 4);
+      bd.set(this.wBed.subarray(0, this.wV * 4));
+      this.wPos = p;
+      this.wFlow = f;
+      this.wBed = bd;
+      this.water.geometry.setAttribute('position', new THREE.BufferAttribute(p, 3));
+      this.water.geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(cap * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+      this.water.geometry.setAttribute('wflow', new THREE.BufferAttribute(f, 2));
+      this.water.geometry.setAttribute('wbed', new THREE.BufferAttribute(bd, 4));
+    }
+    if (growI) {
+      const ix = new Uint32Array(Math.max(1024, (this.wN + count) * 2));
+      ix.set(this.wIdx.subarray(0, this.wN));
+      this.wIdx = ix;
+      this.water.geometry.setIndex(new THREE.BufferAttribute(ix, 1));
+    }
+  }
+
   /** A água alargada pode cortar outros triângulos do leito: troca posição, profundidade e fluxo juntos. */
-  replaceWater(slot: WaterRange, b: TileBuild, m: THREE.Matrix4) {
+  replaceWater(slot: WaterRange, b: WaterSoup, m: THREE.Matrix4) {
+    this.replaceWaterRange(slot, b, m);
+  }
+
+  private replaceWaterRange(slot: WaterRange, b: WaterSoup, m?: THREE.Matrix4) {
+    const w = this.weldWater(b);
     const count = b.water.length / 3;
     if (count > slot.capacity) {
       this.collapseWater(slot.start, slot.count);
-      this.freeWater.push({ ...slot });
-      Object.assign(slot, this.appendWater(b, m));
+      if (slot.capacity) this.freeWater.push({ ...slot });
+      Object.assign(slot, this.appendWaterRange(b, m, w));
     } else {
-      if (count) this.writeWater(slot.start, b, m);
-      if (count < slot.count) this.collapseWater(slot.start + count, slot.count - count);
+      if (count) this.writeWater(slot.start, slot.capacity, b, m, w);
+      if ((!w || !count) && count < slot.count) this.collapseWater(slot.start + count, slot.count - count);
       slot.count = count;
     }
   }
 
-  private writeWater(start: number, b: TileBuild, m: THREE.Matrix4) {
-    const e = m.elements;
+  private writeWater(start: number, capacity: number, b: WaterSoup, m: THREE.Matrix4 | undefined, w: Weld | undefined) {
+    const e = m?.elements;
     const count = b.water.length / 3;
-    for (let i = 0; i < count; i++) {
+    const bounds = this.water.beginRange(start);
+    const n = w?.unique ?? count;
+    const vStart = w ? this.waterVertexStart(start, n) : start;
+    for (let k = 0; k < n; k++) {
+      const i = w ? w.first[k] : k;
       const x = b.water[i * 3], y = b.water[i * 3 + 1], z = b.water[i * 3 + 2];
       const fx = b.wflow[i * 2], fz = b.wflow[i * 2 + 1];
-      const v = start + i;
-      this.wPos[v * 3] = e[0] * x + e[4] * y + e[8] * z + e[12];
-      this.wPos[v * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
-      this.wPos[v * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-      this.wFlow[v * 2] = e[0] * fx + e[8] * fz;
-      this.wFlow[v * 2 + 1] = e[2] * fx + e[10] * fz;
+      const v = vStart + k;
+      this.wPos[v * 3] = e ? e[0] * x + e[4] * y + e[8] * z + e[12] : x;
+      this.wPos[v * 3 + 1] = e ? e[1] * x + e[5] * y + e[9] * z + e[13] : y;
+      this.wPos[v * 3 + 2] = e ? e[2] * x + e[6] * y + e[10] * z + e[14] : z;
+      if (bounds) bounds.expandByPoint(vertex.fromArray(this.wPos, v * 3));
+      this.wFlow[v * 2] = e ? e[0] * fx + e[8] * fz : fx;
+      this.wFlow[v * 2 + 1] = e ? e[2] * fx + e[10] * fz : fz;
+      if (w) for (let j = 0; j < 4; j++) this.wBed[v * 4 + j] = b.wbed[i * 4 + j];
     }
-    this.wBed.set(b.wbed, start * 4);
+    this.water.endRange(bounds);
+    if (!w) this.wBed.set(b.wbed, start * 4);
     for (const [name, size] of [['position', 3], ['wflow', 2], ['wbed', 4]] as const) {
       const a = this.water.geometry.getAttribute(name) as THREE.BufferAttribute;
-      a.addUpdateRange(start * size, count * size);
+      a.addUpdateRange(vStart * size, n * size);
       a.needsUpdate = true;
     }
+    if (w) {
+      for (let i = 0; i < count; i++) this.wIdx[start + i] = vStart + w.remap[i];
+      this.wIdx.fill(vStart, start + count, start + capacity);
+      this.touchWaterIndex(start, capacity);
+    }
+  }
+
+  private touchWaterIndex(start: number, count: number) {
+    const index = this.water.geometry.index!;
+    index.addUpdateRange(start, count);
+    index.needsUpdate = true;
   }
 
   private collapseWater(start: number, count: number) {
     if (!count) return;
+    this.water.releaseRange(start);
+    if (this.indexedWater) {
+      this.wIdx.fill(this.wIdx[start], start, start + count);
+      this.touchWaterIndex(start, count);
+      return;
+    }
     const position = this.water.geometry.getAttribute('position') as THREE.BufferAttribute;
     // Todos os vértices da faixa antiga coincidem, sem deixar um segundo canal visível.
     this.wPos.fill(0, start * 3, (start + count) * 3);
@@ -222,6 +348,7 @@ export class Chunk {
   }
 
   private releaseGround(slot: GroundSlot) {
+    this.ground.releaseRange(slot.gStart);
     this.gIdx.fill(slot.vStart, slot.gStart, slot.gStart + slot.gCount);
     this.touchIndex(slot.gStart, slot.gCount);
     this.freeGround.push({ gStart: slot.gStart, gCount: slot.gCount, vStart: slot.vStart, vCount: slot.vCount });
@@ -233,7 +360,10 @@ export class Chunk {
     const quant = (v: number) => String(Math.round(v * 10000));
     const triangles: string[] = [];
     for (let i = start; i < start + count; i += 3) {
-      const corners = [i, i + 1, i + 2].map((v) => [pos.getX(v), pos.getY(v), pos.getZ(v), bed.getW(v)].map(quant).join(','));
+      const corners = [i, i + 1, i + 2].map((corner) => {
+        const v = this.indexedWater ? this.wIdx[corner] : corner;
+        return [pos.getX(v), pos.getY(v), pos.getZ(v), bed.getW(v)].map(quant).join(',');
+      });
       corners.sort();
       if (corners[0] !== corners[2]) triangles.push(corners.join('/'));
     }
@@ -246,6 +376,16 @@ export class Chunk {
   }
 
   freightWater(start: number, count: number, snapshot = false) {
+    // A barca percorre os triângulos na ordem original da peça.
+    if (this.indexedWater) {
+      const pos = new Float32Array(count * 3), bed = new Float32Array(count * 4);
+      for (let i = 0; i < count; i++) {
+        const v = this.wIdx[start + i];
+        for (let j = 0; j < 3; j++) pos[i * 3 + j] = this.wPos[v * 3 + j];
+        for (let j = 0; j < 4; j++) bed[i * 4 + j] = this.wBed[v * 4 + j];
+      }
+      return { pos, bed, start: 0, count };
+    }
     // A fila das Encostas (e, com a Viva ligada, o canal vivo) pode reescrever ou realocar a faixa enquanto a barca calcula o caminho, em vários quadros.
     if (snapshot) return { pos: this.wPos.slice(start * 3, (start + count) * 3), bed: this.wBed.slice(start * 4, (start + count) * 4), start: 0, count };
     return { pos: this.wPos, bed: this.wBed, start, count };
@@ -277,14 +417,16 @@ export class Chunk {
    * Avisa a GPU só dessas faixas, ou do vetor inteiro com `full` (a geometria acabou de crescer).
    */
   private writeGround(slot: GroundSlot, b: TileBuild, m: THREE.Matrix4, w: Weld, full = false) {
-    const e = m.elements, src = b.pos, P = this.gPos, I = this.gIdx;
+    const e = m.elements, src = b.pos, P = this.gPos, I = this.gIdx, bounds = this.ground.beginRange(slot.gStart);
     for (let k = 0; k < w.unique; k++) {
       const i = w.first[k] * 3, o = (slot.vStart + k) * 3;
       const x = src[i], y = src[i + 1], z = src[i + 2];
       P[o] = e[0] * x + e[4] * y + e[8] * z + e[12];
       P[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
       P[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      if (bounds) bounds.expandByPoint(vertex.fromArray(P, o));
     }
+    this.ground.endRange(bounds);
     packGround(b, w, this.gCol, this.gSpl, slot.vStart);
     // A retirada de um talude encurta a malha. Preserve o estágio em toda a faixa reservada, como em setTulipStage.
     if (b.tulipStage !== undefined && w.unique < slot.vCount) {
@@ -327,17 +469,26 @@ export class Chunk {
   }
 
   /** Reescreve a correnteza de uma peça já assentada (mesma malha de água, outro sentido): a água parada passa a correr, ou o contrário. */
-  setFlow(slot: { start: number; count: number }, b: TileBuild, m: THREE.Matrix4) {
+  setFlow(slot: WaterRange, b: WaterSoup, m: THREE.Matrix4) {
     if (b.wflow.length / 2 !== slot.count) return false;
+    if (!slot.count) return true;
     const e = m.elements;
+    const flow = this.indexedWater ? new Float32Array(slot.count * 2) : this.wFlow;
+    const start = this.indexedWater ? 0 : slot.start;
     for (let i = 0; i < slot.count; i++) {
       const fx = b.wflow[i * 2], fz = b.wflow[i * 2 + 1];
-      this.wFlow[(slot.start + i) * 2] = e[0] * fx + e[8] * fz;
-      this.wFlow[(slot.start + i) * 2 + 1] = e[2] * fx + e[10] * fz;
+      flow[(start + i) * 2] = e[0] * fx + e[8] * fz;
+      flow[(start + i) * 2 + 1] = e[2] * fx + e[10] * fz;
     }
-    const a = this.water.geometry.getAttribute('wflow') as THREE.BufferAttribute;
-    a.addUpdateRange(slot.start * 2, slot.count * 2);
-    a.needsUpdate = true;
+    if (this.indexedWater) {
+      // O novo fluxo pode separar cantos antes idênticos. Preserve posição e leito ao refazer a soldagem.
+      const { pos, bed } = this.freightWater(slot.start, slot.count);
+      this.replaceWaterRange(slot, { water: pos, wflow: flow, wbed: bed });
+    } else {
+      const a = this.water.geometry.getAttribute('wflow') as THREE.BufferAttribute;
+      a.addUpdateRange(slot.start * 2, slot.count * 2);
+      a.needsUpdate = true;
+    }
     return true;
   }
 
