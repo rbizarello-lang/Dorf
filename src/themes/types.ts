@@ -699,6 +699,11 @@ export interface Theme {
   landmarks?: { kind: Landmark; weight: number; colors: [string, string, string] }[];
   /** Tamanho do marco sobre o padrão (1). O moinho de cidade e a torre de igreja passam das casas. */
   landmarkScale?: number;
+  /**
+   * Marco do miolo da vila (A6), quando não é o mais alto do tema: o centro que o ateliê da A7 desenhou para a paisagem. Tem de ser o
+   * `landmark` ou um dos `landmarks`. Sem ele, o miolo leva o marco mais alto.
+   */
+  coreMark?: Landmark;
   /** Chance de uma peça com 3+ setores de vila ganhar o marco no centro. */
   landmarkChance: number;
   /** Paleta do marco: [parede, telhado, detalhe]. */

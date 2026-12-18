@@ -100,6 +100,8 @@ const BUDGET = {
   // Medidas de 2026-11-30, iguais em duas rodadas seguidas. Os programas de shader eram 156 antes de as matrizes de instância irem
   // por atributo (`instancesAsAttributes` em gpu.ts): se voltarem a crescer com o número de lotes, é isso que deixou de valer.
   // Em 2026-12-11 a mesma cena dava 156 draw calls (98% do teto), ~6 mil instâncias e 72 MB: os tetos ficaram os de antes.
+  // Em 2026-12-18 (A7, marcos gerados pelos scripts do Blender portados) a main dava 76 MB e a mudança 78, em duas rodadas; depois de
+  // forçar a coleta, 76,8 → 77,8 MB (o código dos geradores; as malhas ficam fora do heap). O teto da memória subiu de 78 para 80.
   base: {
     // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
     // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
@@ -109,7 +111,7 @@ const BUDGET = {
     'instâncias': [15920, 18300],
     'triângulos de chão por peça': [1106, 1270],
     'bytes de chão por peça': [61513, 70700],
-    'memória JS (MB)': [62, 78],
+    'memória JS (MB)': [62, 80],
     cortes: [0, 0],
     // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
     // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os

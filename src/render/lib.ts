@@ -24,9 +24,9 @@ import * as cid from './kits/cidade';
 import { viaductGeometry, viaductTrain, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
 import type { ViaductPlan, WallPlan } from '../core/wonderSpan';
 import { guardGeometry, wallGeometry as muralhaGeometry, type WallGeo } from './kits/muralha';
-import { alpeCenterParts, bulboGeometry, campanileGeometry, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
-import { capelaGeometry, piloneGeometry, temploCenterParts } from './kits/nilo';
-import { camaraCenterParts, ermidaGeometry, matosinhosParts, matrizGeometry } from './kits/minas';
+import { alpeCenterParts, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
+import { temploCenterParts } from './kits/nilo';
+import { camaraCenterParts, matosinhosParts } from './kits/minas';
 import * as edo from './kits/edo';
 import { loft, sculpt, type V3 } from './kits/escultura';
 import { gardenStudy } from './boardClarity';
@@ -42,6 +42,7 @@ import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kit
 import { streetLightGeometry } from './kits/luzes';
 import { measureCoreMark, type CoreMark } from './villageMark';
 import { MODELO_IDS, PRIMARIAS, modeloGeometry, type ModeloId } from './kits/modelos';
+import { isMarco, marcoGeometry } from './kits/marcos';
 import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type ModeloKit, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
 // Biblioteca de "kits": geometrias low-poly com cor por vértice, montadas por tema.
@@ -1769,12 +1770,12 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
 
 // ---------------------------------------------------------------- marcos
 
-/** Marcos cujo kit é esculpido (normais suaves) e tem versão leve de longe: `Lib.applyTheme` os manda para `softKeys` e `farGeos`. */
-const SCULPTED_MARKS: ReadonlySet<Landmark> = new Set(['stellingmolen', 'kerk', 'bulbo', 'campanile', 'pilone', 'capela', 'romanica', 'meetinghouse', 'bizantina', 'pigeonnier', 'schoolhouse', 'kilise', 'matriz', 'ermida', 'gojunoto', 'jinja']);
 /** Marcos com pás (`sails`): o moinho baixo do pôlder e o de galeria da cidade. */
 const SAIL_MARKS: ReadonlySet<Landmark> = new Set(['windmill', 'stellingmolen']);
 
 function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, string], win: Col, far = false): THREE.BufferGeometry | null {
+  // Os 17 marcos do ateliê (A7): a geometria do Blender, gerada pelo porte (`kits/marcos.ts`), com as cores dele.
+  if (isMarco(kind)) return marcoGeometry(kind, far);
   const gable = (w: number, rh: number, d: number, y: number) => new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(w, rh / 1.5, d / 1.732).translate(0, y + rh / 3, 0);
   const pyr = (w: number, h: number, d: number, y: number) => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(0, y + h / 2, 0);
   switch (kind) {
@@ -1842,38 +1843,6 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
       ]);
     case 'windmill':
       return windmillBody(wall, roof, det, win);
-    case 'stellingmolen':
-      return cid.stellingmolenGeometry(PRIMS, [wall, roof, det], String(win), DOOR, far);
-    case 'kerk':
-      return cid.kerkGeometry(PRIMS, [wall, roof, det], String(win), '#3a2a22', far);
-    case 'bulbo':
-      return bulboGeometry(PRIMS, [wall, roof, det], String(win), '#4a3324', far);
-    case 'campanile':
-      return campanileGeometry(PRIMS, [wall, roof, det], String(win), '#4a3324', far);
-    case 'pilone':
-      return piloneGeometry(PRIMS, [wall, roof, det], String(win), '#7a5a36', far);
-    case 'capela':
-      return capelaGeometry(PRIMS, [wall, roof, det], '#a8432e', far);
-    case 'romanica':
-      return prov.romanicaGeometry(PRIMS, [wall, roof, det], win, '#5a3e2a', far);
-    case 'meetinghouse':
-      return ni.meetinghouseGeometry(PRIMS, [wall, roof, det], win, '#7a2a22', far);
-    case 'pigeonnier':
-      return prov.pigeonnierGeometry(PRIMS, [wall, roof, det], win, '#5a3e2a', far);
-    case 'schoolhouse':
-      return ni.schoolhouseGeometry(PRIMS, [wall, roof, det], win, '#2f3a32', far);
-    case 'kilise':
-      return cap.kiliseGeometry(PRIMS, [wall, roof, det], win, '#3a2a24', far);
-    case 'bizantina':
-      return cap.bizantinaGeometry(PRIMS, [wall, roof, det], win, '#4a3326', far);
-    case 'matriz':
-      return matrizGeometry(PRIMS, [wall, roof, det], String(win), '#2f6f4a', far);
-    case 'ermida':
-      return ermidaGeometry(PRIMS, [wall, roof, det], String(win), far);
-    case 'gojunoto':
-      return edo.gojunotoGeometry(PRIMS, [wall, roof, det], String(win), far);
-    case 'jinja':
-      return edo.jinjaGeometry(PRIMS, [wall, roof, det], String(win), far);
     case 'temple':
       return kit([
         { geo: box(0.32, 0.03, 0.24), color: roof },
@@ -1885,20 +1854,6 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
         { geo: gable(0.21, 0.06, 0.18, 0.23), color: det },
         { geo: box(0.03, 0.06, 0.006, 0, 0.09, 0.061), color: DOOR },
       ]);
-    case 'stave': {
-      const parts: Part[] = [];
-      let y = 0;
-      for (let i = 0; i < 3; i++) {
-        const s = 1 - i * 0.28;
-        parts.push({ geo: box(0.16 * s, 0.09, 0.16 * s, 0, y), color: wall });
-        parts.push({ geo: pyr(0.22 * s, 0.08, 0.22 * s, y + 0.07), color: roof });
-        y += 0.12;
-      }
-      parts.push({ geo: cone(0.03, 0.12, 4, 0, y - 0.02).rotateY(Math.PI / 4), color: roof });
-      parts.push({ geo: box(0.006, 0.03, 0.02, 0.081, 0.03, 0), color: win, glow: 1 });
-      parts.push({ geo: cone(0.012, 0.04, 4, 0.1, 0.12, 0).rotateZ(-0.9), color: det });
-      return kit(parts);
-    }
     case 'watertower': {
       // Caixa d'água de ferrovia: tonel de madeira com aros de ferro sobre cavalete.
       const parts: Part[] = [];
@@ -3756,13 +3711,13 @@ export class Lib {
       }),
     );
     this.setEra(this.era);
-    // Marcos: o do tema (`landmark`) e os outros (`landmarks`, lote `landmark:<i>`). Os esculpidos levam normais suaves
+    // Marcos: o do tema (`landmark`) e os outros (`landmarks`, lote `landmark:<i>`). Os do ateliê (A7) levam o material dos esculpidos
     // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`World.setFarTrees`).
     this.softKeys.clear();
     const marks: [string, Landmark, [string, string, string]][] = [['landmark', theme.landmark, theme.landmarkColors], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind, m.colors] as [string, Landmark, [string, string, string]])];
     for (const [key, kind, colors] of marks) {
       set(key, landmarkGeometry(kind, colors, theme.window));
-      if (!SCULPTED_MARKS.has(kind)) continue;
+      if (!isMarco(kind)) continue;
       this.softKeys.add(key);
       this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
     }
