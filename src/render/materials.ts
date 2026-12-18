@@ -1042,7 +1042,7 @@ export function makeGroundMaterial(land = false) {
   // mata e plantação. A média fica em 1 e `U.gust` a escala; no pó do mapa (vila) e na lateral não entra.
   // Devagar, como sombra de nuvem alta: as manchas largas a ~0,5 unidade por segundo (um quarto de peça) e as miúdas a ~0,3.
   const drift = U.windDrift;
-  const gA = texture(noiseTex, p.mul(0.055).sub(drift.mul(GUST_WIDE))).g;
+  const gA = texture(noiseTex, p.mul(WIND_FREQ.gust).sub(drift.mul(GUST_WIDE))).g;
   const gB = texture(noiseTex, p.mul(0.19).add(vec2(0.37, 0.12)).sub(drift.mul(GUST_FINE))).r;
   const gustField = gA.mul(0.65).add(gB.mul(0.35)).sub(0.5);
   const gustAmt = sw.x.add(sw.y.mul(0.7)).add(sw.z).min(1).mul(top).mul(U.gust.min(2));
