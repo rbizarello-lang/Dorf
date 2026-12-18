@@ -59,41 +59,65 @@ export function quadroForTheme(theme: Pick<Theme, 'quadro'>): QuadroLook | null 
 
 // ------------------------------------------------------------------ pintura
 
-/** Plano 0/1 dos pixels cujo índice de paleta está abaixo de `n`. */
-function maskBelow(idx: Uint8Array, n: number) {
-  const m = new Float32Array(idx.length);
-  for (let i = 0; i < idx.length; i++) m[i] = idx[i]! < n ? 1 : 0;
+/**
+ * Plano 0/1 da água na foto: azul ou turquesa com cor de verdade. A conta é na foto e não na paleta, porque os
+ * telhados de ardósia do Oriente são azul-acinzentados e, pela cor mais perto, caíam na água: a vila virava mar.
+ */
+function waterOf(src: Img) {
+  const m = new Float32Array(src.w * src.h);
+  for (let i = 0; i < m.length; i++) {
+    const r = src.r[i]!, g = src.g[i]!, b = src.b[i]!, hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+    // Água funda e turquesa (cor forte) ou rasa e clara (azulada e acima do valor dos telhados, que são escuros).
+    const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    m[i] = b >= g - 0.06 && ((b > r + 0.12 && hi - lo > 0.2) || (l > 0.5 && b > r + 0.05 && g > r)) ? 1 : 0;
+  }
   return m;
+}
+
+/**
+ * A paleta por lugar: os pixels de água (`water` acima de 0,5) só podem cair nas `n` primeiras cores e os outros só
+ * nas demais. Devolve o índice na paleta inteira.
+ */
+function flattenSplit(img: Img, pal: Palette, n: number, water: Float32Array, weightL: number) {
+  if (n <= 0 || n >= pal.rgb.length) return flatten(img, pal, weightL).idx;
+  const sub = (a: number, b: number): Palette => ({ rgb: pal.rgb.slice(a, b), lab: pal.lab.slice(a, b) });
+  const wet = flatten(img, sub(0, n), weightL).idx, dry = flatten(img, sub(n, pal.rgb.length), weightL).idx;
+  const idx = new Uint8Array(dry.length);
+  for (let i = 0; i < idx.length; i++) idx[i] = water[i]! > 0.5 ? wet[i]! : dry[i]! + n;
+  return idx;
 }
 
 /** Xilogravura: manchas de tinta, as cores da gravura, o mar que escurece para o alto, contorno de sumi e papel. */
 function woodblock(src: Img, look: QuadroLook, grain: Float32Array): Img {
-  const { w, h } = src, s = scaleFor(w), pal = look.palette;
-  const flat = kuwahara(src, 3 * s);
+  const { w, h } = src, s = scaleFor(w), pal = look.palette, nWater = look.water ?? 0;
+  // Raio pequeno: a casa tem de 10 a 15 px em 1440; com 3 px as casas vizinhas viravam uma mancha só.
+  const flat = kuwahara(src, 1.5 * s);
   saturate(flat, 1.1);
-  const ch = flatten(flat, pal, 1.6);
-  const idx = majority(ch.idx, w, h, pal.rgb.length, Math.min(3, Math.max(1, Math.round(1.2 * s))));
+  // Sem cores de água no tema (`water` ausente ou 0), não há água: nem paleta separada nem degradê do mar.
+  const wet = nWater > 0 ? blur(waterOf(src), w, h, 1.5 * s) : new Float32Array(w * h);
+  const idx = majority(flattenSplit(flat, pal, nWater, wet, 1.6), w, h, pal.rgb.length, Math.max(1, Math.round(0.8 * s)));
   const col = newImg(w, h);
   paintIndex(col, idx, pal);
-  mix(col, flat, 0.15);
+  mix(col, flat, 0.2);
   // Bokashi: a água escurece num degradê para o alto do quadro, como o mar das gravuras de paisagem.
-  const water = blur(maskBelow(idx, look.water ?? 0), w, h, 4 * s);
+  const water = blur(wet, w, h, 4 * s);
   for (let y = 0; y < h; y++) {
     const g = Math.max(0, 1 - y / (0.6 * h)) ** 1.4;
     for (let x = 0; x < w; x++) water[y * w + x]! *= g * 0.8;
   }
   mix(col, pal.rgb[0]!, water);
-  // Contorno: XDoG sobre as manchas, sem os pontos soltos, com o registro da prancha 1 px fora.
-  // O traço sai das manchas já chapadas (pal + mistura), não da foto: a textura miúda do chão não vira linha.
-  const lum = blur(luminance(col), w, h, 1.1 * s);
-  let ink = cleanInk(xdog(lum, w, h, 1 * s), w, h, Math.round(24 * s * s));
+  // Contorno: XDoG sobre as manchas, sem os pontos soltos, com o registro da prancha 1 px fora. O traço sai das
+  // manchas já chapadas, não da foto (a textura miúda do chão não vira linha), e é fino: o grosso fechava cada
+  // telhado num anel preto e a vila virava borrão.
+  const lum = blur(luminance(col), w, h, 0.8 * s);
+  let ink = cleanInk(xdog(lum, w, h, 0.75 * s, 1.6, 20, 8), w, h, Math.round(40 * s * s));
   const off = Math.max(1, Math.round(s));
-  ink = shift(blur(ink, w, h, 0.6 * s), w, h, off, off);
+  ink = shift(blur(ink, w, h, 0.4 * s), w, h, off, off);
   const sumi = hex(look.ink);
   const wash = new Float32Array(w * h);
-  for (let i = 0; i < wash.length; i++) wash[i] = (1 - ink[i]!) * 0.8;
-  multiply(col, ink.map((v) => 0.2 + 0.8 * v));
-  // A parte que o traço escureceu recebe o sumi (a conta do estudo: col·(0,2+0,8·wash) + sumi·0,8·(1−wash)).
+  for (let i = 0; i < wash.length; i++) wash[i] = (1 - ink[i]!) * 0.7;
+  multiply(col, ink.map((v) => 0.3 + 0.7 * v));
+  // A parte que o traço escureceu recebe o sumi (a conta do estudo: col·(0,3+0,7·wash) + sumi·0,7·(1−wash)).
   for (let i = 0; i < wash.length; i++) {
     col.r[i] = Math.min(1, col.r[i]! + sumi[0] * wash[i]!);
     col.g[i] = Math.min(1, col.g[i]! + sumi[1] * wash[i]!);
@@ -117,25 +141,32 @@ function poster(src: Img, look: QuadroLook, grain: Float32Array): Img {
   const land = new Float32Array(w * h);
   for (let i = 0; i < land.length; i++) {
     const r = src.r[i]!, g = src.g[i]!, b = src.b[i]!;
-    land[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.78 && Math.abs(r - b) > 0.05 ? 1 : 0;
+    // Entorno = claro e quase sem cor. A mata escura também tem pouca cor (verde-negro), mas é escura: fica terra.
+    land[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6 && Math.max(r, g, b) - Math.min(r, g, b) < 0.14 ? 0 : 1;
   }
+  // Fecha os claros pequenos dentro da ilha (a praça calçada da vila também é clara e sem cor): o que tem terra
+  // em volta, numa janela larga, fica terra. Só o entorno grande vira céu.
+  const near = blur(land, w, h, 10 * s);
+  for (let i = 0; i < land.length; i++) if (near[i]! > 0.55) land[i] = 1;
   const t = blur(land, w, h, 3 * s);
   const top = pal.rgb[1]!, bottom = pal.rgb[2]!;
   for (let y = 0; y < h; y++) {
     const fy = y / h, ky = Math.max(0, Math.min(1, 1.2 - fy));
     const sr = top[0] + (bottom[0] - top[0]) * fy, sg = top[1] + (bottom[1] - top[1]) * fy, sb = top[2] + (bottom[2] - top[2]) * fy;
     for (let x = 0; x < w; x++) {
-      const i = y * w + x, k = Math.max(0, Math.min(1, 1 - t[i]! * 1.5)) * ky * 0.5;
+      // O céu cobre quase todo o entorno, também no pé do quadro: o fio claro da grade de casas vazias some nele.
+      const i = y * w + x, k = Math.max(0, Math.min(1, 1 - t[i]! * 1.5)) * (0.6 + 0.3 * ky);
       col.r[i] = col.r[i]! + (sr - col.r[i]!) * k;
       col.g[i] = col.g[i]! + (sg - col.g[i]!) * k;
       col.b[i] = col.b[i]! + (sb - col.b[i]!) * k;
     }
   }
   // Traço de chave da litografia, grosso e azul-marinho.
+  // Só na terra: no entorno claro o traço desenhava cada fio da grade de casas vazias, e a grade pesava mais que a ilha.
   const ink = xdog(blur(luminance(flat), w, h, 0.8 * s), w, h, 1.1 * s);
   const navy = pal.rgb[pal.rgb.length - 1]!;
   for (let i = 0; i < ink.length; i++) {
-    const k = ink[i]!, d = 0.85 * (1 - k);
+    const k = 1 - (1 - ink[i]!) * Math.min(1, t[i]! * 1.5), d = 0.85 * (1 - k);
     col.r[i] = col.r[i]! * (0.15 + 0.85 * k) + navy[0] * d;
     col.g[i] = col.g[i]! * (0.15 + 0.85 * k) + navy[1] * d;
     col.b[i] = col.b[i]! * (0.15 + 0.85 * k) + navy[2] * d;

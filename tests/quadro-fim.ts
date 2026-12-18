@@ -191,6 +191,46 @@ const near = (a: number, b: number, eps = 1e-3) => Math.abs(a - b) <= eps;
   }
 }
 
+// O lugar decide a paleta: telhado de ardósia (azul-acinzentado e escuro) fica telhado na xilogravura, e água
+// turquesa fica água. Antes, pela cor mais perto, o telhado caía no azul do mar e a vila virava mar. E no cartaz
+// a grade clara do entorno não ganha traço: o fio fino some no céu, a mata escura continua terra.
+{
+  const W = 48, H = 48;
+  const block = (c: readonly [number, number, number]) => {
+    const rgba = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) rgba.set([c[0], c[1], c[2], 255], i * 4);
+    return rgba;
+  };
+  const mean = (out: Uint8ClampedArray) => {
+    const m = [0, 0, 0];
+    // Só o miolo, longe da borda.
+    for (let y = 16; y < 32; y++) for (let x = 16; x < 32; x++) for (let k = 0; k < 3; k++) m[k]! += out[(y * W + x) * 4 + k]! / 256;
+    return m as [number, number, number];
+  };
+  const d = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+  const ori = quadroForTheme(themeById('oriental'))!, nW = ori.water ?? 0;
+  const nearestIdx = (c: readonly number[]) => ori.colors.map((h) => d(c, [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)])).reduce((bi, v, i, a) => (v < a[bi]! ? i : bi), 0);
+  const roof = mean(paintQuadro(block([83, 97, 105]), W, H, ori));
+  ok(nearestIdx(roof) >= nW, 'lugar: telhado de ardósia não vira água na xilogravura');
+  const sea = mean(paintQuadro(block([60, 170, 190]), W, H, ori));
+  ok(nearestIdx(sea) < nW, 'lugar: água turquesa fica água na xilogravura');
+  const alp = quadroForTheme(themeById('chamonix'))!;
+  // Entorno claro com um fio cinza no meio (a grade): o fio quase some no cartaz.
+  const grid = block([236, 234, 228]);
+  for (let y = 0; y < H; y++) for (let x = 23; x < 25; x++) grid.set([170, 170, 168, 255], (y * W + x) * 4);
+  const pg = paintQuadro(grid, W, H, alp);
+  const lumAt = (o: Uint8ClampedArray, x: number, y: number) => 0.2126 * o[(y * W + x) * 4]! + 0.7152 * o[(y * W + x) * 4 + 1]! + 0.0722 * o[(y * W + x) * 4 + 2]!;
+  let line = 0, side = 0;
+  for (let y = 16; y < 32; y++) {
+    line += lumAt(pg, 24, y) / 16;
+    side += lumAt(pg, 12, y) / 16;
+  }
+  ok(side - line < 40, `lugar: o fio da grade não vira traço no cartaz (diferença ${Math.round(side - line)})`);
+  // A mata escura (verde-negro, pouca cor) segue terra: não clareia para o céu.
+  const forest = mean(paintQuadro(block([30, 52, 38]), W, H, alp));
+  ok(0.2126 * forest[0] + 0.7152 * forest[1] + 0.0722 * forest[2] < 110, 'lugar: a mata escura não vira céu no cartaz');
+}
+
 // A folha montada, com um canvas de mentira que guarda o que foi escrito (o Node não tem canvas): o tamanho da
 // folha, a pintura posta na janela e a escrita do tema. E o PNG do jogo, com um `document` de mentira.
 {

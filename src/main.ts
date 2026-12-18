@@ -2482,7 +2482,11 @@ async function saveQuadro() {
   hud.toast('Pintando o quadro…');
   let photo: ImageBitmap | null = null;
   try {
-    const shot = await capture.renderPhoto('4k', false);
+    // A grade das casas vazias e o fantasma saem da foto, como no modo foto: na pintura viravam traço grosso.
+    const slots = world.showSlots;
+    world.showSlots = false;
+    world.clearGhost();
+    const shot = await capture.renderPhoto('4k', false).finally(() => (world.showSlots = slots));
     photo = await createImageBitmap(shot.blob);
     download(await quadroPng(photo, info, look), name);
     hud.toast('Quadro salvo', 'good');
