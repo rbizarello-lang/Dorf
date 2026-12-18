@@ -34,15 +34,17 @@ import { boardClarity, fieldLots, greenLots, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, makeCloudMesh } from './clouds';
-import { seaMap } from './seaMap';
-import { bayMouth } from './bay';
+import { seaMap, wellMap } from './seaMap';
+import { bayMouth, enclosedCells } from './bay';
+import { ARTE, ARTE_ON, ART_DEFAULT, arteBuild, setArteOn, type ArteOpt, type ThemeArtResolved } from './arte';
+import { lutTable } from './lut';
 import { riverMap } from './riverMap';
 import { makeAuroraDome } from './aurora';
 import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
 import { bandCrop } from './tulipFields';
 import { groundClip } from './groundMesh';
 import { LandTrace, type TraceWorld } from './landTrace';
-import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
+import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
 import { SkyEnv } from './sky';
 import { FX, Fireflies, Sprites, Weather } from './fx';
 import { LiveTile } from './liveTile';
@@ -1145,6 +1147,7 @@ export class World {
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
     this.eggClear();
     this.setSurround(theme);
+    this.applyArt(theme);
     this.setRange();
     this.maquete?.setTheme(theme);
     this.skyTarget = this.skyOf(theme, this.timeOfDay);
@@ -1294,20 +1297,93 @@ export class World {
     return luzSky(skyFor(theme, tod), tod, this.luzPreset, theme);
   }
 
-  /** Experimento de luz (gancho `__luz`): giro e elevação do sol, multiplicadores da luz direta e do céu. */
-  luz = { turn: 0, elev: 0, key: 1, fill: 1 };
+  /**
+   * Experimento de luz (gancho `__luz`): giro e elevação do sol, multiplicadores da luz direta e do céu e, para a luz de pintor da A2
+   * (`?arte=pintor`), a cor para onde o sol e o céu puxam (`sun`, `sky`, 0 a 1 em `sunK`, `skyK`).
+   */
+  luz: { turn: number; elev: number; key: number; fill: number; sun?: string; sunK?: number; sky?: string; skyK?: number } = { turn: 0, elev: 0, key: 1, fill: 1 };
   private luzBuf: Sky | null = null;
   private lit(s: Sky): Sky {
     const L = this.luz;
-    if (!L.turn && !L.elev && L.key === 1 && L.fill === 1) return s;
-    const o = (this.luzBuf ??= { ...s, sunDir: s.sunDir.clone() });
-    Object.assign(o, s, { sunDir: o.sunDir.copy(s.sunDir) });
+    if (!L.turn && !L.elev && L.key === 1 && L.fill === 1 && !L.sunK && !L.skyK) return s;
+    const o = (this.luzBuf ??= { ...s, sunDir: s.sunDir.clone(), sun: s.sun.clone(), hemiSky: s.hemiSky.clone() });
+    Object.assign(o, s, { sunDir: o.sunDir.copy(s.sunDir), sun: o.sun.copy(s.sun), hemiSky: o.hemiSky.copy(s.hemiSky) });
+    if (L.sunK && L.sun) o.sun.lerp(tmpColor.set(L.sun), L.sunK);
+    if (L.skyK && L.sky) o.hemiSky.lerp(tmpColor.set(L.sky), L.skyK);
     const h = Math.hypot(s.sunDir.x, s.sunDir.z), a = Math.atan2(s.sunDir.z, s.sunDir.x) + THREE.MathUtils.degToRad(L.turn);
     const e = Math.atan2(s.sunDir.y, h) + THREE.MathUtils.degToRad(L.elev);
     o.sunDir.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
     o.key = (s.key ?? 1) * L.key;
     o.hemiI = s.hemiI * L.fill;
     return o;
+  }
+
+  /** Pacote de arte (`Theme.art` sobre `ART_DEFAULT`) do tema atual; só vale com `?arte`. */
+  private art: ThemeArtResolved = ART_DEFAULT;
+
+  /**
+   * Pacote de arte da vista de jogo (`?arte=`, A1 e A2 da direção de arte; `window.__arte` liga e desliga com a página aberta): liga
+   * exatamente as partes dadas. Os shaders só mudam uniformes; aqui fica o que é da CPU: traço, luz de pintor, poços e a luz da hora.
+   * Sem `?arte` na URL nada liga (os nós não estão nos shaders).
+   */
+  setArte(on: Iterable<ArteOpt>) {
+    setArteOn(on);
+    P.inkW.value = ARTE_ON.has('traco') ? 0.5 : 1;
+    P.inkTint.value = ARTE_ON.has('traco') ? 0.6 : 0;
+    // Luz de pintor (A2, rodada 1 do protótipo de luz e cor): sol 14° mais baixo (sombra mais longa), luz direta mais forte e céu mais
+    // fraco, sol mais quente e céu mais frio. Palpite por software: o Roger decide vendo na placa dele.
+    Object.assign(this.luz, ARTE_ON.has('pintor') ? { elev: -14, key: 1.15, fill: 0.8, sun: '#ffc98a', sunK: 0.35, sky: '#8fb0e6', skyK: 0.35 } : { elev: 0, key: 1, fill: 1, sunK: 0, skyK: 0 });
+    if (this.board) this.updateWells(this.board);
+    this.refreshSky();
+  }
+
+  /** O que muda com o tema no pacote de arte: os números dele, a tabela de cor, o fundo da lagoa e o reflexo das nuvens. */
+  private applyArt(theme: Theme) {
+    const a = theme.art ?? {};
+    this.art = { ...ART_DEFAULT, ...a, lut: { ...ART_DEFAULT.lut, ...a.lut } };
+    if (!arteBuild.compiled) return;
+    fillLut(lutTable(this.art.lut));
+    ARTE.cloudGlint.value = this.art.cloudGlint;
+    // Sem cor própria, o fundo da lagoa é a água rasa do tema, clareada (o júri leu a água funda como buraco escuro).
+    if (this.art.lagoon) ARTE.lagoon.value.set(this.art.lagoon);
+    else ARTE.lagoon.value.copy(this.voidU.shallow.value).lerp(WHITE, 0.3);
+  }
+
+  /** Gancho `__arteAjuste`: muda os números do pacote só nesta aba (afinação), refaz a tabela e a luz. */
+  arteAjuste(o: Partial<ThemeArtResolved>) {
+    Object.assign(this.art, o);
+    if (arteBuild.compiled) {
+      fillLut(lutTable(this.art.lut));
+      ARTE.cloudGlint.value = this.art.cloudGlint;
+      if (o.lagoon) ARTE.lagoon.value.set(o.lagoon);
+    }
+    this.refreshSky();
+    return { ...this.art };
+  }
+
+  /** A parte do pacote de arte que segue a hora (chamada pela luz da hora só com alguma parte ligada). */
+  private applyArtSky(s: Sky, nightK: number) {
+    const day = 1 - nightK;
+    // `?arte=entorno`: o entorno mais escuro também de dia (a noite funda já tem o seu), para a ilha ser a massa clara da tela. Nos temas
+    // secos é a receita da proposta 6 (`Theme.art.land` perto de 0,75, sem tabela de cor).
+    if (ARTE_ON.has('entorno')) {
+      const a = this.art;
+      this.voidU.seaDim.value *= 1 + (a.sea - 1) * day;
+      this.voidU.landDim.value.multiply(tmpColor.setRGB(1 + (a.land * a.landTint[0] - 1) * day, 1 + (a.land * a.landTint[1] - 1) * day, 1 + (a.land * a.landTint[2] - 1) * day));
+    }
+    // `?arte=fundo`, só no mar: a névoa de alcance e a bruma vão para o azul do largo em vez do fundo claro, para o mar fundo chegar ao
+    // horizonte (o céu, `scene.background`, fica como está).
+    if (ARTE_ON.has('fundo') && this.voidU.sea.value) {
+      const k = this.art.horizon * day;
+      tmpColor.copy(this.voidU.deep.value).multiplyScalar(0.85).lerp(s.bg, 0.3);
+      A.bg.value.lerp(tmpColor, k);
+      this.voidU.bg.value.lerp(tmpColor, k);
+      A.haze.value.lerp(tmpColor, k * 0.6);
+    }
+    // `?arte=lut` e `?arte=sombra`: a tabela de cor e a sombra fria do tema, plenas de dia e pela metade (a sombra, a 40%) na noite funda.
+    P.lutMix.value = ARTE_ON.has('lut') ? this.art.lutK * (1 - 0.5 * nightK) : 0;
+    const tint = ARTE_ON.has('sombra') ? 1 - 0.6 * nightK : 0;
+    ARTE.shadowTint.value.setRGB(this.art.shadow[0] * tint, this.art.shadow[1] * tint, this.art.shadow[2] * tint);
   }
 
   /** Refaz a luz da hora na hora (ganchos de experimento). */
@@ -1360,6 +1436,7 @@ export class World {
     this.voidU.seaDim.value = 1 + ((N?.sea ?? 1) - 1) * nightK;
     const land = N?.land ?? 1;
     this.voidU.landDim.value.setRGB(1 + (land * LAND_MOON[0] - 1) * nightK, 1 + (land * LAND_MOON[1] - 1) * nightK, 1 + (land * LAND_MOON[2] - 1) * nightK);
+    if (ARTE_ON.size) this.applyArtSky(s, nightK);
     this.voidU.line.value.copy(s.line);
     // À noite a laje clareia para um tom de luar e perde menos opacidade: escura sobre o mar escuro ela sumia. Sobre a areia o luar é
     // mais fraco (D51): a laje azulada contra a duna morna desenhava uma grade forte no Egito.
@@ -3995,6 +4072,19 @@ export class World {
     return { pieces, settled: this.baked.size, pending: this.pending(), orphans: live - claimed, smokeTotal: this.chimneys.length / 4, mistTotal: this.falls.spots.length, life: this.life.staticCounts() };
   }
 
+  /**
+   * Pacote `?arte=poco` (A1): as casas vazias fechadas (`enclosedCells`, pelo tabuleiro de agora) vão para o `wellMap`, que o mar
+   * desenha como lagoa rasa e calma. No entorno seco nada muda: lá o poço já é chão do entorno.
+   */
+  private updateWells(board: Board) {
+    const holes: { x: number; z: number }[] = [];
+    if (ARTE_ON.has('poco') && this.voidU.sea.value) for (const [q, r] of enclosedCells(board.list)) {
+      const w = hexToWorld(q, r);
+      holes.push(this.fl(w.x, w.z));
+    }
+    wellMap.set(holes);
+  }
+
   updateFrontier(board: Board, snap = false) {
     this.board = board;
     // A cordilheira recua do tabuleiro que cresce: aos poucos numa jogada, de uma vez no mapa montado em lote.
@@ -4013,6 +4103,7 @@ export class World {
     this.slots.count = i;
     this.slots.instanceMatrix.needsUpdate = true;
     this.voidGoal = maxR + 1;
+    if (arteBuild.compiled) this.updateWells(board);
     if (this.maquete && this.mini.base) {
       // Base de maquete: o círculo que envolve as casas da fronteira (centro da caixa delas; a ilha raramente cresce em volta da origem).
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;

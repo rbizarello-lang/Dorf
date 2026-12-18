@@ -7,6 +7,7 @@ import type { MoveRec } from './core/replay';
 import type { SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
 import { DIRS, edgeMid, hexToWorld, hkey, unkey } from './core/hex';
+import { ARTE_ON, parseArte } from './render/arte';
 import { groundMap } from './render/groundMap';
 import { U } from './render/materials';
 import { P } from './render/post';
@@ -301,6 +302,13 @@ export function installDebugHooks(ctx: DebugCtx) {
     if (ajuste && LUZ[p]) Object.assign(LUZ[p]!, ajuste);
     world.refreshSky();
   };
+  // Pacote de arte (A1 e A2, `?arte`): `__arte('1,pintor')` liga exatamente essas partes (lista fixa, `parseArte`) e devolve as ligadas;
+  // sem `?arte` na URL os nós não estão nos shaders e nada liga. `__arteAjuste({ sea, land, lutK, ... })` afina os números do tema nesta aba.
+  (window as unknown as { __arte: (q: string) => string[] }).__arte = (q) => {
+    world.setArte(parseArte(String(q)));
+    return [...ARTE_ON];
+  };
+  (window as unknown as { __arteAjuste: (o: Parameters<World['arteAjuste']>[0]) => unknown }).__arteAjuste = (o) => world.arteAjuste(o);
   (window as unknown as { __weather: (kind: PassingWeather | null, age?: number) => void }).__weather = (kind, age = 0) => {
     if (kind !== null && !weatherOrder.includes(kind)) return;
     setWeather(kind, age);
@@ -447,6 +455,15 @@ export function installDebugHooks(ctx: DebugCtx) {
   // Relevo: as peças assentadas com o nível da casa e as bordas (conferir onde há vila em platô, rio entre níveis etc.).
   (window as unknown as { __tiles: () => { q: number; r: number; level: number; edges: number[] }[] }).__tiles = () =>
     ctx.game.board.list.map((p) => ({ q: p.q, r: p.r, level: world.levelOf(p.q, p.r), edges: [...p.edges] }));
+  // Separação ilha × entorno (`scripts/separacao.mjs`): os seis cantos de cada peça na tela (px CSS), no topo dela. A máscara da ilha.
+  (window as unknown as { __isle: () => [number, number][][] }).__isle = () =>
+    ctx.game.board.list.map((p) => {
+      const { x, z } = hexToWorld(p.q, p.r), y = world.heightOf(p.q, p.r);
+      return [0, 1, 2, 3, 4, 5].map((k) => {
+        const s = world.project(x + Math.cos((k * Math.PI) / 3), y, z + Math.sin((k * Math.PI) / 3));
+        return [Math.round(s.x * 10) / 10, Math.round(s.y * 10) / 10] as [number, number];
+      });
+    });
   // Relevo: as casas vazias da fronteira com o nível e o ponto da tela onde cada uma aparece (teste do clique por nível).
   (window as unknown as { __cells: () => { q: number; r: number; level: number; x: number; y: number }[] }).__cells = () =>
     [...ctx.game.board.frontier].map((k) => {

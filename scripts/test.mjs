@@ -34,6 +34,7 @@ const ALL = [
   ['prop-layer'],
   ['village-terraces'],
   ['inner-bays'],
+  ['arte'],
   ['village-access'],
   ['fluidroute'],
   ['vbuf'],

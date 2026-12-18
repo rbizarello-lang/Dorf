@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, cameraProjectionMatrixInverse, cameraWorldMatrix, convertToTexture, diffuseColor, dot, float, getViewPosition, hash, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, renderOutput, rtt, roughness, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, texture3D, cameraProjectionMatrixInverse, cameraWorldMatrix, convertToTexture, diffuseColor, dot, float, getViewPosition, hash, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, renderOutput, rtt, roughness, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
@@ -11,6 +11,9 @@ import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { lut3D } from 'three/addons/tsl/display/Lut3DNode.js';
+import { arteBuild } from './arte';
+import { LUT_N } from './lut';
 import { indirectShare, ssrMask, U } from './materials';
 
 // Pós-processamento por perfil de qualidade, montado como um grafo de nós (RenderPipeline).
@@ -143,7 +146,30 @@ export const P = {
   inkFar: uniform(40),
   /** Conferência de valores (`?valor`): 1 = imagem em cinza. Sem efeito na Baixa (sem pós). */
   valor: uniform(0),
+  /**
+   * Pacote `?arte` (direção de arte, A1 e A2; só entram no grafo com a chave): força da tabela de cor do tema depois da conversão para
+   * sRGB (0 = desligada), largura do traço sobre a de hoje (1; o traço fino da A2 usa 0,5), quanto a linha leva a cor do próprio objeto
+   * (0 = tinta quase preta) e o divisor da largura (a altura do desenho dividida por ele: 360 dá 3 px em 1080p e 6 em 4K; `?traco=N`).
+   */
+  lutMix: uniform(0),
+  inkW: uniform(1),
+  inkTint: uniform(0),
+  inkDiv: uniform(360),
 };
+
+/** Tabela de cor 3D do pacote `?arte=lut` (`LUT_N`³, RGBA8, 144 KB): o World a preenche com a gradação do tema (`fillLut`). */
+const lutData = new Uint8Array(LUT_N * LUT_N * LUT_N * 4);
+const lutTex = new THREE.Data3DTexture(lutData, LUT_N, LUT_N, LUT_N);
+lutTex.format = THREE.RGBAFormat;
+lutTex.type = THREE.UnsignedByteType;
+lutTex.minFilter = lutTex.magFilter = THREE.LinearFilter;
+lutTex.wrapS = lutTex.wrapT = lutTex.wrapR = THREE.ClampToEdgeWrapping;
+lutTex.unpackAlignment = 1;
+/** Copia a tabela (`lutTable` em `lut.ts`) para a textura do pós. */
+export function fillLut(table: Uint8Array) {
+  lutData.set(table);
+  lutTex.needsUpdate = true;
+}
 
 /**
  * Máscara do reflexo no alfa da normal: só a água grava valores entre ~0,04 e ~0,09 (a
@@ -341,7 +367,8 @@ const ink = (input: any, depth: any, normal: any, camera: THREE.PerspectiveCamer
     const near = uniform(camera.near);
     const far = uniform(camera.far);
     const size = vec2(depth.size(0));
-    const w = max(float(2), size.y.div(360).round());
+    // Com `?arte` a largura passa por `P.inkDiv` e `P.inkW` (abaixo de 1 o piso de 2 px desce a 1 px); sem a chave, a conta de sempre.
+    const w = arteBuild.compiled ? max(select(P.inkW.lessThan(1), float(1), float(2)), size.y.div(P.inkDiv).mul(P.inkW).round()) : max(float(2), size.y.div(360).round());
     const px = vec2(1).div(size);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const distAt = (uv: any) => perspectiveDepthToViewZ(depth.sample(uv).r, near, far).negate();
@@ -376,7 +403,9 @@ const ink = (input: any, depth: any, normal: any, camera: THREE.PerspectiveCamer
     }
     e = e.mul(smoothstep(P.inkFar, P.inkNear, dc)).mul(P.ink);
     // Quase só tinta, com um pouco da cor do objeto: escuro também sobre a mata escura.
-    const line = mix(input.rgb.mul(0.3), P.inkColor, 0.7);
+    let line = mix(input.rgb.mul(0.3), P.inkColor, 0.7);
+    // `?arte=traco` (A2): a linha puxa para a cor do próprio objeto, escurecida, em vez da tinta quase preta.
+    if (arteBuild.compiled) line = mix(line, input.rgb.mul(0.42), P.inkTint);
     return vec4(mix(input.rgb, line, e), input.a);
   })();
 
@@ -601,6 +630,9 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   // A conversão para sRGB fica aqui, e não no fim do pipeline, para o dither vir depois dela.
   pipeline.outputColorTransform = false;
   node = renderOutput(grade(node));
+  // `?arte=lut` (A1): a gradação do tema em sRGB, como a de um editor de foto, por cima da `grade` de sempre: uma leitura de textura
+  // 3D por pixel, sem passe novo. Sem a chave o nó nem entra.
+  if (arteBuild.compiled) node = lut3D(node, texture3D(lutTex), LUT_N, P.lutMix);
   if (cfg.aa === 'fxaa') node = fxaa(node);
   pipeline.outputNode = dither(polish ? grain(node) : node);
   return {
