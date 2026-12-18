@@ -143,6 +143,10 @@ function poster(src: Img, look: QuadroLook, grain: Float32Array): Img {
     // Entorno = claro e quase sem cor. A mata escura também tem pouca cor (verde-negro), mas é escura: fica terra.
     land[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6 && Math.max(r, g, b) - Math.min(r, g, b) < 0.14 ? 0 : 1;
   }
+  // Fecha os claros pequenos dentro da ilha (a praça calçada da vila também é clara e sem cor): o que tem terra
+  // em volta, numa janela larga, fica terra. Só o entorno grande vira céu.
+  const near = blur(land, w, h, 10 * s);
+  for (let i = 0; i < land.length; i++) if (near[i]! > 0.55) land[i] = 1;
   const t = blur(land, w, h, 3 * s);
   const top = pal.rgb[1]!, bottom = pal.rgb[2]!;
   for (let y = 0; y < h; y++) {
