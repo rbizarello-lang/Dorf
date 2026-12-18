@@ -71,6 +71,10 @@ const cases = [
   // recarga têm de dar a mesma muralha, do mesmo tamanho, e tirar a mesma decoração debaixo dela.
   { name: 'maravilha-muralha', q: 'theme=oriental&seed=5&mode=classico&viva=1', best: 160, after: 14, wonderRequired: true },
   { name: 'desfazer-rapido', q: 'theme=holanda&seed=31&mode=classico&viva=1', fuzz: 10, rng: 31, fast: true, undo: true },
+  // Tabuleiro que cresce (A11): a onda acaba na mesma cena da reconstrução, com as árvores emprestadas ao anel de perto no meio dela,
+  // e o desfazer no meio da onda a leva ao fim sem deixar instância a meio caminho.
+  { name: 'cresce-arvores-de-perto', q: 'theme=holanda&seed=11&mode=classico&viva=1&cresce=1&quality=high&zoom=5&segue=0', fuzz: 22, rng: 11, closeRequired: true },
+  { name: 'cresce-desfazer-rapido', q: 'theme=holanda&seed=31&mode=classico&viva=1&cresce=1', fuzz: 10, rng: 31, fast: true, undo: true },
   // O corte de rocha sai quando chega a vizinha. Cotas e terraços têm que reaparecer no mesmo lugar após o replay.
   { name: 'regional-alpes', q: 'theme=chamonix&seed=11&mode=terra&viva=1&magra=regional', fuzz: 24, rng: 11, village: true },
   { name: 'regional-provenca', q: 'theme=provenca&seed=17&mode=terra&viva=1&magra=regional', fuzz: 26, rng: 17, fast: true, undo: true, rebuildOnUndo: true },

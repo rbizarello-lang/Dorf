@@ -2,7 +2,7 @@
 // a curva das trocas; as velocidades das camadas do vento. Só aparência: nada disso vai ao save nem ao replay.
 import * as THREE from 'three/webgpu';
 import { gustAt } from '../src/render/gust';
-import { HOUR_FADE, SEASON_FADE, WIND_FREQ, WIND_SPEED, fadeEase, newSeasonFade, seasonAnimates, seasonFading, seasonIndex, stepSeason, windAngle, windSlide } from '../src/core/worldRhythm';
+import { GROW, HOUR_FADE, SEASON_FADE, growDelay, growEase, growMix, onlyMoved, seedShape, WIND_FREQ, WIND_SPEED, fadeEase, newSeasonFade, seasonAnimates, seasonFading, seasonIndex, stepSeason, windAngle, windSlide } from '../src/core/worldRhythm';
 
 let fails = 0;
 const ok = (c: boolean, msg: string) => {
@@ -131,6 +131,35 @@ for (const t of [0, 60, 300, 600, 1200, 36000]) {
   }
   ok(lo < 0.05 && hi > 0.95, `rajada sem calmaria nem rajada cheia no mapa (${lo} a ${hi})`);
   ok(worst < 1e-6, `a rajada não anda com o vento a ${WIND_SPEED.gust} u/s (erro ${worst})`);
+}
+
+// Tabuleiro que cresce (A11): a curva sai de 0 e chega a 1 sem salto, passa pouco do ponto e não fica abaixo de 0; a onda começa na
+// borda da peça e anda a `GROW.speed`; o que nasce parte de 2% (construção só na altura); só posição não entra na onda.
+{
+  ok(growEase(0) === 0 && growEase(1) === 1 && growEase(-1) === 0 && growEase(2) === 1, 'onda: pontas da curva');
+  let peak = 0, prev = 0, jump = 0;
+  for (let i = 1; i <= 1000; i++) {
+    const k = growEase(i / 1000);
+    ok(k >= 0, `onda: curva abaixo de zero em ${i / 1000}`);
+    peak = Math.max(peak, k);
+    jump = Math.max(jump, Math.abs(k - prev));
+    prev = k;
+  }
+  ok(peak > 1.02 && peak < 1.08, `onda: passada de ${peak}`);
+  ok(jump < 0.005, `onda: salto de ${jump} num milésimo`);
+  ok(growDelay(0, 1) === 0 && growDelay(0.85, 1) === 0, 'onda: dentro da peça começa no contato');
+  ok(Math.abs(growDelay(0.85 + GROW.speed, 1) - 1) < 1e-9, 'onda: um segundo por GROW.speed unidades');
+  ok(growDelay(1000, 1) === GROW.last, 'onda: o atraso tem teto');
+  const end = [2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 5, 6, 7, 1];
+  const all = seedShape(end, false), up = seedShape(end, true);
+  ok(Math.abs(all[0] - 2 * GROW.seed) < 1e-6 && Math.abs(all[5] - 3 * GROW.seed) < 1e-6 && Math.abs(all[10] - 4 * GROW.seed) < 1e-6, 'onda: o que brota encolhe por igual');
+  ok(up[0] === 2 && Math.abs(up[5] - 3 * GROW.seed) < 1e-6 && up[10] === 4, 'onda: construção encolhe só na altura');
+  ok(all[12] === 5 && all[13] === 6 && all[14] === 7, 'onda: o que brota fica no lugar');
+  const moved = end.slice();
+  moved[13] += 0.2;
+  ok(onlyMoved(end, moved) && !onlyMoved(end, all), 'onda: só posição fica fora da onda');
+  const mid = growMix(all, end, 0.5, new Float32Array(16));
+  ok(Math.abs(mid[0] - (all[0] + 2) / 2) < 1e-6 && mid[12] === 5, 'onda: mistura');
 }
 
 if (fails) {
