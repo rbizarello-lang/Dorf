@@ -1,6 +1,6 @@
 ---
 name: novo-kit
-description: Receita do Retalhos para desenhar em código um kit novo ou refazer um (casa, telhado, árvore, cultura, bicho, ave, barco, veículo, marco, maravilha, enfeite, luz de rua, segredo esculpido), sem arquivos de arte: onde ele entra no tipo, no lib.ts e em kits/, versão leve de longe, tetos de triângulos e de buffers, e como conferir na galeria e na partida. Use sempre que for criar ou mudar a geometria de qualquer coisa que aparece no tabuleiro.
+description: Use ao criar ou mudar a geometria de qualquer coisa que aparece no tabuleiro (casa, árvore, cultura, bicho, barco, marco, maravilha, enfeite, luz de rua, segredo). Onde o kit entra, tetos de triângulos, versão de longe e como conferir.
 ---
 
 # Kit novo
@@ -22,8 +22,8 @@ O jogo não tem arquivos de arte: todo kit é geometria gerada em código, com c
 - **Versão leve de longe** para árvore, arbusto, pedra, serra, morro, cultura e marco esculpido (`Lib.farGeo`, `cropFarGeometry`): mesmos atributos, a mesma altura, o mesmo pé e a mesma cobertura (`tests/crop-far.ts` confere as culturas com um rasterizador). Sem ela, 300 peças pagam a forma cheia no zoom aberto.
 - **Destaque esculpido, nunca de caixas:** marco, maravilha, segredo e monumento saem das ferramentas de `kits/escultura.ts` (`loft`, `ring`, `sweep`, `tube`, `lathe`, `block`, `sculpt`) e a chave entra na lista de esculpidos (`SCULPTED`, `SCULPTED_MARKS`) para ir ao material de normais suaves. Parte com `soft` não usa `bands`. Árvore de miniatura é copa em tufos, tronco que alarga no pé e galho à vista, nunca esfera ou cone liso.
 - **Enfeite parado** (`PropKit`, luz de rua) vai para a malha de enfeites da região (`PropLayer`): tipo novo não custa draw call. Bicho, gente e coisa que anda é lote do `Life`: cada espécie nova é um draw call onde aparece.
-- **Buffers de vértice:** atributo novo de kit entra sem custo (o `instGeometry` intercala); atributo de instância novo custa um buffer do limite 8 do WebGPU e pede conta (`tests/vbuf.ts`; invariante 9).
-- **Sorteio:** o lugar e a escolha do kit numa peça saem de um gerador à parte (`seed ^ constante`), depois dos sorteios que já existem (invariante 3): o resto da peça não pode mudar.
+- **Buffers de vértice:** atributo novo de kit é de graça; atributo de instância novo pede conta (invariante 9).
+- **Sorteio:** gerador à parte, depois dos que já existem (invariante 3).
 
 ## Tamanho e lugar na partida
 
@@ -37,4 +37,4 @@ A galeria engana: a peça tem 2 de ponta a ponta e a casa ~0,3 de largura. Um ki
 - Capturas antes e depois e pranchas: skill `conferir-visual`. Custo: skill `medir-desempenho` (triângulos e draw calls, regra dos ~10%).
 - `npm test` (`flora`, `crop-far`, `vbuf`, `luzes`, `details`, `eggs`, `modelos` conforme o kit) e `npm run check`.
 
-Variantes de casa, portal e ponte: `docs/MECANISMOS.md`. Modelos de acervo CC0 só pelo piloto `?modelos` (`docs/SISTEMAS.md`), nunca ligado por padrão sem o Roger pedir.
+Variantes de casa, portal e ponte: `docs/MECANISMOS.md`. Modelos de acervo CC0 só pelo piloto `?modelos` (`docs/SISTEMAS.md`).
