@@ -15,7 +15,7 @@ import { PropLayer, type PropItem } from './propLayer';
 import { developBuild } from './livingBuild';
 import { levelAt, swellAt, tileProfile, worldHeights } from '../core/relief';
 import { seasonAt } from '../core/seasons';
-import { HOUR_FADE, fadeEase, newSeasonFade, seasonFading, seasonIndex, stepSeason, windAngle, type SeasonFade } from '../core/worldRhythm';
+import { GROW, HOUR_FADE, fadeEase, growDelay, growEase, growMix, newSeasonFade, onlyMoved, seedShape, seasonFading, seasonIndex, stepSeason, windAngle, type SeasonFade } from '../core/worldRhythm';
 import type { SiteKind } from '../core/sites';
 import type { SynHit, SynKind } from '../core/synergy';
 import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
@@ -50,6 +50,7 @@ import { LandTrace, type TraceWorld } from './landTrace';
 import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
 import { SkyEnv } from './sky';
 import { FX, Fireflies, Sprites, Weather } from './fx';
+import { gustAt } from './gust';
 import { LiveTile } from './liveTile';
 import { PreviewView } from './preview';
 import { FallLayer } from './falls';
@@ -76,6 +77,14 @@ export const setLanding = (mode: LandingMode) => {
 };
 const WHITE_C = new THREE.Color('#ffffff');
 const lerpN = (a: number, b: number, k: number) => a + (b - a) * k;
+/** Vento no ponto para a fumaça com a brisa (um objeto só, reaproveitado: a fumaça pede a cada bola, a cada quadro). */
+const AIR = { x: 1, z: 0, gust: 0 };
+const airAt = (x: number, z: number) => {
+  AIR.x = U.wind.value.x;
+  AIR.z = U.wind.value.y;
+  AIR.gust = gustAt(x, z);
+  return AIR;
+};
 const lookA = new THREE.Color(), lookB = new THREE.Color();
 /**
  * Traço de estação (cor e quantidade) entre duas estações, em `out` (rgb e quantidade em w): a quantidade se mistura e a cor é a
@@ -212,6 +221,11 @@ const HOVER_FAR = 0.8;
 /** Quanto do anel some sobre fundo claro (D57): 0,5 deixa o fio branco legível sem pesar mais que as divisas das peças. */
 const HOVER_LIGHT_CUT = 0.35;
 const tmpM = new THREE.Matrix4();
+/** Tabuleiro que cresce (`?cresce=1`): construções sobem do chão (só a altura); copas, plantas e enfeites brotam inteiros do pé. */
+const GROW_RISES = /^(wall:|roof:|house|barn|farm:|mill|landmark|special:|syn:|tower)/;
+const growBuf = new Float32Array(16);
+/** Uma instância na onda do tabuleiro que cresce: vai de `from` a `to` a partir de `t0` (tempo do mundo); `out` = sai (encolhe e solta a vaga). */
+interface Grow { pool: Pool; i: number; from: Float32Array; to: Float32Array; color: THREE.Color; t0: number; out: boolean }
 const tmpVP = new THREE.Matrix4();
 const tmpV2 = new THREE.Vector2();
 const tmpM2 = new THREE.Matrix4();
@@ -1237,6 +1251,18 @@ export class World {
    * `HOUR_FADE` s reais, com entrada e saída suaves (`core/worldRhythm.ts`). Desligada, as duas trocam como sempre.
    */
   fade = false;
+  /**
+   * Brisa (`?brisa=1`, A12 da direção de arte): as pás dos moinhos giram com a rajada que passa por elas, a fumaça das chaminés
+   * segue o vento e deita na rajada, e nos temas de mar aberto veleiros cruzam ao largo. Só vida de ambiente, fora do save.
+   */
+  get brisa() {
+    return this.life.gust !== null;
+  }
+  set brisa(on: boolean) {
+    this.life.gust = on ? gustAt : null;
+    this.sprites.air = on ? airAt : null;
+  }
+
   /** Estação desenhada (contínua) e a regra de quando a troca anima. */
   private seasonFade: SeasonFade = newSeasonFade();
   /** Gancho `__estacaoMeio`: congela a estação desenhada num valor contínuo de [0, 4) (capturas de uma troca); null solta. */
@@ -2619,6 +2645,8 @@ export class World {
 
   /** O tabuleiro lógico já foi validado pelo replay. Só a cena que descrevia a última jogada precisa voltar. */
   undoTo(board: Board) {
+    // Desfazer não anima: a onda que corria chega ao fim agora (a peça desfeita pode ser dona de instâncias dela).
+    this.finishGrow();
     this.eggClear();
     this.clearGhost();
     this.growFxUntil = -1;
@@ -2742,6 +2770,10 @@ export class World {
     this.ascentWait = [];
     this.livingQueue = [];
     this.hillQueue = [];
+    // Carregar, recomeçar e trocar de tema não animam: os lotes são refeitos já na forma final.
+    this.grows = [];
+    this.growAt.clear();
+    this.wave = null;
     this.stageCache = this.coreCache = null;
     this.surfaces.clear();
     this.falls.clear();
@@ -3968,6 +4000,9 @@ export class World {
     if (!this.board) return;
     const t0 = performance.now();
     let n = 0;
+    // Tabuleiro que cresce: a onda desta jogada nasceu no contato da peça (`startWave`); a própria peça, se mudou, também cresce.
+    const wave = this.growOk() && this.wave?.key === p.key ? this.wave : null;
+    this.growing = !!wave;
     if (this.hillsOn) {
       const affected = new Set([p]);
       const cells = [p.key];
@@ -3989,6 +4024,7 @@ export class World {
         if (this.baked.has(nb.key) && !this.hillQueue.includes(nb.key)) this.hillQueue.push(nb.key);
       }
     }
+    this.growing = false;
     this.hillMs = 0;
     this.hillTotalMs = 0;
     if (n) {
@@ -4003,6 +4039,137 @@ export class World {
     // poucas por quadro (uma mancha grande que fecha muda dezenas de uma vez: o pior quadro não pode juntar todas). As peças que
     // subiram de camada (detalhes vivos: o mapa cresceu em volta delas) entram na mesma fila.
     this.queueLiving(p);
+    if (wave) {
+      // Cada peça da fila espera a onda chegar à borda dela; a fila anda em ordem de chegada (`drainLiving` para na primeira que não chegou).
+      for (const key of this.livingQueue) {
+        const t = this.board.tiles.get(key);
+        if (!t || this.growAt.has(key)) continue;
+        const c = hexToWorld(t.q, t.r);
+        this.growAt.set(key, wave.t + growDelay(Math.max(0, Math.hypot(c.x - wave.x, c.z - wave.z) - HEX_R), HEX_R));
+      }
+      for (const key of [...this.growAt.keys()]) if (!this.livingQueue.includes(key)) this.growAt.delete(key);
+      this.livingQueue.sort((a, b) => (this.growAt.get(a) ?? 0) - (this.growAt.get(b) ?? 0));
+    }
+  }
+
+  /**
+   * Tabuleiro que cresce (A11, `?cresce=1`): depois de uma jogada, o que muda nas peças (a própria, as vizinhas da encosta e as da
+   * fila da Paisagem viva) cresce em onda a partir do contato: cada instância vai da forma de antes à nova em `GROW.dur` s, começando
+   * quando a onda (`GROW.speed`) chega a ela; o que nasce brota de quase nada e o que sai encolhe antes de soltar a vaga. Só matriz
+   * de instância (nenhum triângulo ou draw call a mais) e pelo tempo do mundo (invariante 13: a foto congela, o vídeo repete). O estado
+   * final é o de sempre (invariante 3), e `pending()` conta a onda, então a conferência de cena espera o fim. Carregar, desfazer e o
+   * lote sem queda não animam; movimento reduzido também não.
+   */
+  cresce = false;
+  private wave: { key: number; t: number; x: number; z: number } | null = null;
+  private growAt = new Map<number, number>();
+  private grows: Grow[] = [];
+  private growing = false;
+  private growFrames = 0;
+  /** Depuração (`__cresce`): instâncias que entraram na onda, que ficaram iguais (ou só mudaram de altura) e que saíram encolhendo. */
+  private growStats = { reg: 0, same: 0, out: 0, bakes: [] as string[] };
+  private growOk() {
+    return this.cresce && !this.reducedMotion;
+  }
+  /** O contato da peça com o chão: a onda nasce aqui (o instante `t` do mundo em que tocou). */
+  private startWave(p: Placed, t: number) {
+    if (!this.growOk()) return;
+    const { x, z } = hexToWorld(p.q, p.r);
+    this.wave = { key: p.key, t, x, z };
+    this.growStats = { reg: 0, same: 0, out: 0, bakes: [] };
+  }
+  /** A matriz de agora da instância (a emprestada ao lote de perto guarda a dela à parte). */
+  private instMatrix(pool: Pool, i: number): Float32Array {
+    const rec = this.lent.get(pool)?.get(i);
+    return rec ? rec.m.slice() : pool.matrixAt(i, new Float32Array(16));
+  }
+  /** Escreve a forma da instância; a emprestada ao lote de perto (`syncTrees`) cresce lá, sem voltar ao lote de longe no meio da onda. */
+  private growSet(pool: Pool, i: number, m: THREE.Matrix4, color: THREE.Color) {
+    const rec = this.lent.get(pool)?.get(i);
+    if (!rec) return pool.set(i, m, color);
+    rec.m.set(m.elements);
+    rec.to.set(rec.ci, m, color);
+    this.closeTouched.add(rec.to);
+  }
+  /** Põe a instância na forma de partida e agenda a ida à forma `to`. `from` nulo = instância nova: nasce do pé. */
+  private growFrom(pool: Pool, i: number, key: string, from: Float32Array | null, to: THREE.Matrix4, color: THREE.Color) {
+    const end = Float32Array.from(to.elements);
+    if (from && onlyMoved(from, end)) {
+      this.growStats.same++;
+      this.growSet(pool, i, to, color);
+      return;
+    }
+    const w = this.wave!;
+    const start = from ?? seedShape(end, GROW_RISES.test(key));
+    this.growStats.reg++;
+    this.growSet(pool, i, tmpM2.fromArray(start), color);
+    const t0 = Math.max(this.time, w.t + growDelay(Math.hypot(end[12] - w.x, end[14] - w.z), HEX_R));
+    this.grows.push({ pool, i, from: start, to: end, color: color.clone(), t0, out: false });
+  }
+  /** A instância que a forma nova não tem: encolhe na vez dela e só então solta a vaga. */
+  private growOut(pool: Pool, i: number, from: Float32Array) {
+    const w = this.wave!;
+    this.growStats.out++;
+    const t0 = Math.max(this.time, w.t + growDelay(Math.hypot(from[12] - w.x, from[14] - w.z), HEX_R));
+    this.grows.push({ pool, i, from, to: seedShape(from, GROW_RISES.test(pool.tag)), color: pool.colorAt(i, new THREE.Color()), t0, out: true });
+  }
+  private tickGrow() {
+    const still: Grow[] = [];
+    // A onda só escala no lugar: o anel das árvores de perto não precisa se refazer a cada quadro dela (`Pool.set` o pediria).
+    const dirty = this.closeDirty;
+    let moved = false;
+    for (const g of this.grows) {
+      const u = (this.time - g.t0) / GROW.dur;
+      if (u <= 0) {
+        still.push(g);
+        continue;
+      }
+      moved = true;
+      if (u >= 1) {
+        if (g.out) g.pool.remove(g.i);
+        else this.growSet(g.pool, g.i, tmpM2.fromArray(g.to), g.color);
+        continue;
+      }
+      this.growSet(g.pool, g.i, tmpM2.fromArray(growMix(g.from, g.to, g.out ? fadeEase(u) : growEase(u), growBuf)), g.color);
+      still.push(g);
+    }
+    this.grows = still;
+    this.closeDirty = dirty;
+    if (!moved) return;
+    this.flushPools();
+    // A sombra acompanha a onda a cada 3 quadros (e no último): o custo do redesenho fica limitado no pior quadro da jogada.
+    if (++this.growFrames % 3 === 0 || !still.length) this.shadowClock = 0.25;
+    // A onda acabou: o anel das árvores de perto se refaz com as formas finais.
+    if (!still.length) this.closeDirty = true;
+  }
+  /** Leva a onda ao fim já (desfazer): cada instância na forma final, as que saíam soltam a vaga. */
+  private finishGrow() {
+    for (const g of this.grows) {
+      if (g.out) g.pool.remove(g.i);
+      else this.growSet(g.pool, g.i, tmpM2.fromArray(g.to), g.color);
+    }
+    if (this.grows.length) {
+      this.flushPools();
+      this.closeDirty = true;
+    }
+    this.grows = [];
+    this.growAt.clear();
+    this.wave = null;
+  }
+  /** Depuração (`window.__cresce`): leva o mundo a `age` s depois do último contato (só para a frente) e devolve os contadores. */
+  seekGrow(age: number) {
+    const w = this.wave;
+    if (w) this.time = Math.max(this.time, w.t + age);
+    return {
+      on: this.growOk(),
+      age: w ? +(this.time - w.t).toFixed(3) : null,
+      grows: this.grows.length,
+      queue: this.livingQueue.length + this.hillQueue.length,
+      reg: this.growStats.reg,
+      same: this.growStats.same,
+      out: this.growStats.out,
+      bakes: this.growStats.bakes.join(' '),
+    };
   }
 
   /** Encostas: vizinhas à espera de serem refeitas depois de uma jogada (`drainHills`, no `tick`). */
@@ -4014,10 +4181,13 @@ export class World {
     if (!this.hillQueue.length || !this.board) return false;
     const t0 = performance.now();
     let n = 0;
+    // Tabuleiro que cresce: as vizinhas da encosta, refeitas aqui logo depois da jogada, também entram na onda.
+    this.growing = !all && this.growOk() && !!this.wave && this.time - this.wave.t < 6;
     while (this.hillQueue.length && (all || n === 0 || performance.now() - t0 < budget)) {
       const p = this.board.tiles.get(this.hillQueue.shift()!);
       if (p && this.rebakeHill(p)) n++;
     }
+    this.growing = false;
     if (n) {
       this.flushPools();
       groundMap.flush();
@@ -4069,8 +4239,16 @@ export class World {
     const t0 = performance.now();
     let n = 0;
     while (this.livingQueue.length && (all || n < max)) {
-      const p = this.board.tiles.get(this.livingQueue.shift()!);
+      const key = this.livingQueue[0];
+      // Tabuleiro que cresce: a peça espera a onda chegar a ela (a fila está em ordem de chegada).
+      const at = this.growAt.get(key);
+      if (!all && at !== undefined && this.growOk() && at > this.time) break;
+      this.livingQueue.shift();
+      this.growAt.delete(key);
+      this.growing = !all && at !== undefined && this.growOk() && !!this.wave;
+      const p = this.board.tiles.get(key);
       if (p && this.rebakeHill(p)) n++;
+      this.growing = false;
     }
     if (n) {
       this.flushPools();
@@ -4197,6 +4375,11 @@ export class World {
       }
     }
     const keys = b.decos.map((d) => d.key);
+    // Tabuleiro que cresce: a onda desta jogada leva cada instância da forma de agora à nova. O que ainda crescia de uma jogada anterior
+    // sai da lista e parte da forma em que está (a encolher continua: não é mais desta peça).
+    const grow = this.growing && !restore && !!this.wave;
+    if (this.growing) this.growStats.bakes.push(`${grow ? 'g' : '-'}${p.key}@${(this.time - (this.wave?.t ?? this.time)).toFixed(2)}`);
+    if (this.grows.length) this.grows = this.grows.filter((g) => g.out || !rec.decos.some((sl) => sl && sl.pool === g.pool && sl.i === g.i));
     if (keys.length === rec.keys.length && keys.every((k, i) => k === rec.keys[i])) {
       // A decoração tem a mesma ordem e a mesma quantidade (o sorteio não depende da encosta): cada instância muda só de altura e escala.
       b.decos.forEach((d, k) => {
@@ -4204,19 +4387,51 @@ export class World {
         if (!slot) return;
         decoMatrix(d, tmpM);
         tmpM.premultiply(m);
-        slot.pool.set(slot.i, tmpM, d.color);
+        if (grow) this.growFrom(slot.pool, slot.i, d.key, this.instMatrix(slot.pool, slot.i), tmpM, d.color);
+        else slot.pool.set(slot.i, tmpM, d.color);
       });
     } else {
       // O estágio mudou o número de instâncias (copas a mais, celeiro): solta as vagas da peça e põe as novas (`Pool.add` reaproveita as soltas).
       // Quem anda (`Life`) não muda de estágio e não é refeito.
-      for (const slot of rec.decos) if (slot) slot.pool.remove(slot.i);
-      rec.decos = b.decos.map((d) => {
+      const fresh = b.decos.map((d) => {
         if (d.transient || this.isProp(d.key) || d.anim === 'spin-z' || d.anim === 'spin-x' || d.anim === 'wander' || d.anim === 'chop' || d.anim === 'tend' || d.anim === 'carry' || d.anim === 'swim' || d.anim === 'bob' || d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast' || d.anim === 'plant') return null;
         const pool = this.pool(this.isLod(d.key) && this.lodFlip++ % 2 ? `${d.key}~` : d.key, p.q, p.r);
         if (!pool) return null;
         decoMatrix(d, tmpM);
         tmpM.premultiply(m);
-        return { pool, i: pool.add(tmpM, d.color) };
+        return { d, pool, m: Float32Array.from(tmpM.elements), from: null as Float32Array | null };
+      });
+      // Tabuleiro que cresce: a instância nova que tem uma de antes no mesmo ponto e do mesmo kit (perto ou longe, com ou sem "~") parte
+      // da forma dela; a que não tem nasce do pé; a de antes que ficou sem par encolhe e sai.
+      const leaving = new Set<{ pool: Pool; i: number }>();
+      if (grow) {
+        const at = (pool: Pool, e: ArrayLike<number>) => `${pool.tag.replace(/~$/, '')}|${e[12].toFixed(3)}|${e[14].toFixed(3)}`;
+        const olds = new Map<string, { slot: { pool: Pool; i: number }; e: Float32Array }>();
+        for (const slot of rec.decos) {
+          if (!slot) continue;
+          const e = this.instMatrix(slot.pool, slot.i), k = at(slot.pool, e);
+          if (olds.has(k)) leaving.add(slot);
+          else olds.set(k, { slot, e });
+        }
+        for (const f of fresh) {
+          const old = f && olds.get(at(f.pool, f.m));
+          if (!f || !old) continue;
+          f.from = old.e;
+          olds.delete(at(f.pool, f.m));
+        }
+        for (const { slot } of olds.values()) leaving.add(slot);
+      }
+      for (const slot of rec.decos) {
+        if (!slot) continue;
+        if (leaving.has(slot)) this.growOut(slot.pool, slot.i, this.instMatrix(slot.pool, slot.i));
+        else slot.pool.remove(slot.i);
+      }
+      rec.decos = fresh.map((f) => {
+        if (!f) return null;
+        tmpM.fromArray(f.m);
+        const i = f.pool.add(tmpM, f.d.color);
+        if (grow) this.growFrom(f.pool, i, f.d.key, f.from, tmpM, f.d.color);
+        return { pool: f.pool, i };
       });
       rec.keys = keys;
     }
@@ -4263,7 +4478,7 @@ export class World {
    * soma dos lotes (instâncias vivas que nenhuma peça reclama são "órfãs"). `pending` diz se ainda há peça caindo ou na fila.
    */
   pending() {
-    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length };
+    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length + this.grows.length };
   }
 
   sceneSig() {
@@ -5846,6 +6061,15 @@ export class World {
     U.gust.value = this.theme?.atmos?.wind ?? 1;
     U.landSway.value = landing !== 'base' && !this.reducedMotion ? 1 : 0;
     this.applySeason(false, dt);
+    // Veleiros ao largo (brisa): só no mar aberto, sem a cordilheira em volta (as cordas cruzariam a serra).
+    const sea = this.life.sea;
+    sea.on = this.brisa && this.theme?.surround === 'mar' && !this.theme.relief?.range;
+    if (sea.on) {
+      sea.y = this.voidMesh.position.y;
+      sea.r = this.voidGoal;
+      sea.wx = U.wind.value.x;
+      sea.wz = U.wind.value.y;
+    }
     this.stepWeather(dt);
     if (this.sluiceFx.length) this.tickSluiceFx(dt);
     if (this.ascentWait.length) this.tickAscents(dt);
@@ -6098,7 +6322,8 @@ export class World {
         const tt = d.t - contactT;
         if (!d.landed) {
           d.landed = true;
-          // A onda nasce com a idade que o contato já tem neste quadro: som, poeira e onda batem no mesmo instante.
+          // A onda das vizinhas (A11) e a do chão nascem com a idade que o contato já tem neste quadro: som, poeira e ondas batem juntos.
+          this.startWave(d.placed, this.time - tt);
           this.ripple(g.position.x, g.position.z, 1, tt);
           if (landing === 'base') this.burst(g.position.x, g.position.z, 'dust', 22);
           else this.sprites.dustRing(g.position.x, g.position.z, tc(this.theme.smoke), 30, this.heightAt(g.position.x, g.position.z));
@@ -6158,6 +6383,7 @@ export class World {
     // Paisagem viva: refaz poucas peças por quadro (o pior quadro de uma jogada que desenvolve muitas fica limitado).
     if (this.hillQueue.length) this.drainHills(HILL_BUDGET_MS);
     if (this.livingQueue.length) this.drainLiving(2);
+    if (this.grows.length) this.tickGrow();
 
     // Nível de detalhe: de longe, metade das plantas basta (as parcelas já têm a cor da cultura).
     // Entre 11,5 e 14,5 de distância, cada planta dessa metade afunda no chão na sua vez.

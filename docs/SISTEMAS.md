@@ -24,6 +24,8 @@ O desfazer valida a partida pelo replay antes de mexer no mundo. Se `retainsGrou
 
 Cada terreno de uma peça (prado, mata, plantação, vila) tem um estágio de 0 a 3: as casas sobem, a mata ganha copas e densidade, o cultivo cresce e ganha um celeiro, o prado ganha flores. Só aparência: sem `SAVE_VERSION`, sem pontos, sem replay. Opção em Aa (padrão: Zen e Terra ligam).
 
+**Tabuleiro que cresce** (A11, `?cresce=1`): a troca de estágio (e de camada, e de encosta) não salta num quadro: cada instância vai da forma de antes à nova numa onda que parte do contato da peça (`World.growFrom`, `tickGrow`, ritmo `GROW` em `core/worldRhythm.ts`). A onda só decide quando cada instância chega ao estado final, que continua saindo do tabuleiro; `pending()` a conta, e a fila da Paisagem viva espera a onda chegar a cada peça (`growAt`). Quem mexer nela confere os dois caminhos (`drainHills` e `drainLiving`), a peça que pousa (`refreshHills`) e o desfazer (`finishGrow`); `npm run scene -- cresce`.
+
 O celeiro do cultivo aparece a partir do estágio 2. O desenho e a paleta vêm de `Theme.barn`, com a chave `barn` compartilhada por região.
 
 - **Núcleo puro** `src/core/living.ts`: `livingStages(board)` é função do TABULEIRO FINAL (nunca da ordem das jogadas): estágio = min(3, bordas do terreno com a vizinha do mesmo terreno do outro lado). Na Terra (`rules.terra`) soma as manchas (grupo de setores do mesmo terreno, como a mancha da regra): mancha fechada leva as peças dela ao estágio 3 daquele terreno; mancha ainda aberta com área ≥ `LIVING.largeArea` (4 peças) sobe um estágio. Esse mapa trata os terrenos de terra. `previewStages` e `previewGrowth` servem o fantasma (só encaixes).

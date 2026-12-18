@@ -326,6 +326,24 @@ export function installDebugHooks(ctx: DebugCtx) {
   (window as unknown as { __fusao: (on: number) => void }).__fusao = (on) => void (world.fade = !!on);
   (window as unknown as { __estacaoMeio: (s: number | null) => void }).__estacaoMeio = (s) => void (world.seasonPin = s === null ? null : THREE.MathUtils.clamp(Number(s) || 0, 0, 3.999));
   (window as unknown as { __horaMeio: (tod: TimeOfDay | null, k?: number) => void }).__horaMeio = (tod, k = 0.5) => world.holdSky(tod, k);
+  // Brisa (A12): liga e desliga ao vivo; `__veleiros(zoom?)` devolve os veleiros ao largo e, com `zoom`, centraliza no primeiro.
+  (window as unknown as { __brisa: (on: number) => void }).__brisa = (on) => void (world.brisa = !!on);
+  // Tabuleiro que cresce (A11): liga ou desliga a onda; `__cresce(idade)` congela o mundo e o leva a `idade` s depois do último contato
+  // (só para a frente), para captura em quadro fixo; devolve as instâncias crescendo e as peças refeitas (`g` = na onda).
+  (window as unknown as { __crescer: (on: number) => void }).__crescer = (on) => void (world.cresce = !!on);
+  (window as unknown as { __cresce: (age: number) => unknown }).__cresce = (age) => {
+    world.timeScale = 0;
+    return world.seekGrow(age);
+  };
+  (window as unknown as { __veleiros: (zoom?: number) => unknown }).__veleiros = (zoom) => {
+    const list = world.life.sailPos();
+    if (zoom && list[0]) {
+      world.rig.goal.set(list[0].x, 0, list[0].z);
+      world.rig.target.set(list[0].x, 0, list[0].z);
+      world.rig.dist = world.rig.goalDist = THREE.MathUtils.clamp(Number(zoom) || 8, 2, 60);
+    }
+    return list;
+  };
   (window as unknown as { __tempo: (s: number) => unknown }).__tempo = (s) => world.skip(THREE.MathUtils.clamp(Number(s) || 0, 0, 7200));
 
   // Centraliza a câmera no Centro e o mostra numa era (0 a 3); com `age`, a onda dourada já com essa idade em segundos.
