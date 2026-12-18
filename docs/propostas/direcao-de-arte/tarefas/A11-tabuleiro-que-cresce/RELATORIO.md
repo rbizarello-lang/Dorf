@@ -16,7 +16,9 @@ Executor: Claude (divisão de 18/12). Tudo atrás de `?cresce=1` (ou `#cresce=1`
 | Par por ponto e lote (`tag`, x, z) | **Fica**, sem o "~" da metade fina | O par passava a falhar quando a metade fina trocava de lado entre as montagens |
 | Árvore emprestada ao anel de perto | **Reescrito**: a onda escreve na cópia de perto (`growSet`) em vez de devolvê-la ao lote de longe a cada quadro | Sem isso a árvore de perto trocava de malha no meio da onda (lacuna 6). `npm run scene -- cresce` confere |
 | Só posição mudou (a encosta subiu a árvore) | **Novo**: fica fora da onda (`onlyMoved`) | O chão troca num quadro; a árvore que subisse devagar afundaria nele por meio segundo |
-| Sombra redesenhada a cada quadro da onda | **Reescrito**: a cada 3 quadros e no último | Lacuna 5; o custo real se mede na RTX 3060 |
+| Sombra redesenhada a cada quadro da onda | **Reescrito**: a cada 3 quadros e no último, e nada enquanto todas esperam a vez | Lacuna 5; o custo real se mede na RTX 3060 |
+| Atraso sem teto | **Novo**: no máximo 3 s depois do contato (`GROW.last`) | Na Terra, a mancha que fecha longe da jogada faria a peça a 30 unidades esperar 12 s |
+| A escrita da onda pedia a cada quadro que o anel das árvores de perto se refizesse (`Pool.set` → `closeDirty`) | **Corrigido** (achado da revisão): a onda só escala no lugar, então o anel se refaz no fim dela | Varrer todas as árvores a cada quadro por 1 a 2 s custava CPU que cresce com o mapa |
 | Lampiões, chaminés, gente, bichos, enfeites parados (`PropLayer`) | **Fora deste PR** | Não são instâncias dos lotes: cada um pede um caminho próprio. Próximo passo, com o mesmo `growDelay` |
 | Obras que se estendem pelas vizinhas | **Fora deste PR** | A onda é a transição pronta para cada etapa delas (`growFrom` com origem na peça que disparou) |
 

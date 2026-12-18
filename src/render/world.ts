@@ -4092,12 +4092,16 @@ export class World {
   }
   private tickGrow() {
     const still: Grow[] = [];
+    // A onda só escala no lugar: o anel das árvores de perto não precisa se refazer a cada quadro dela (`Pool.set` o pediria).
+    const dirty = this.closeDirty;
+    let moved = false;
     for (const g of this.grows) {
       const u = (this.time - g.t0) / GROW.dur;
       if (u <= 0) {
         still.push(g);
         continue;
       }
+      moved = true;
       if (u >= 1) {
         if (g.out) g.pool.remove(g.i);
         else this.growSet(g.pool, g.i, tmpM2.fromArray(g.to), g.color);
@@ -4107,6 +4111,8 @@ export class World {
       still.push(g);
     }
     this.grows = still;
+    this.closeDirty = dirty;
+    if (!moved) return;
     this.flushPools();
     // A sombra acompanha a onda a cada 3 quadros (e no último): o custo do redesenho fica limitado no pior quadro da jogada.
     if (++this.growFrames % 3 === 0 || !still.length) this.shadowClock = 0.25;

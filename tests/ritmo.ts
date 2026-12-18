@@ -149,6 +149,7 @@ for (const t of [0, 60, 300, 600, 1200, 36000]) {
   ok(jump < 0.005, `onda: salto de ${jump} num milésimo`);
   ok(growDelay(0, 1) === 0 && growDelay(0.85, 1) === 0, 'onda: dentro da peça começa no contato');
   ok(Math.abs(growDelay(0.85 + GROW.speed, 1) - 1) < 1e-9, 'onda: um segundo por GROW.speed unidades');
+  ok(growDelay(1000, 1) === GROW.last, 'onda: o atraso tem teto');
   const end = [2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 5, 6, 7, 1];
   const all = seedShape(end, false), up = seedShape(end, true);
   ok(Math.abs(all[0] - 2 * GROW.seed) < 1e-6 && Math.abs(all[5] - 3 * GROW.seed) < 1e-6 && Math.abs(all[10] - 4 * GROW.seed) < 1e-6, 'onda: o que brota encolhe por igual');

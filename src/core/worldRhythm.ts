@@ -118,10 +118,12 @@ export const GROW = {
   seed: 0.02,
   /** A onda parte da borda da peça (fração do raio): o que está dentro dela começa no contato. */
   edge: 0.85,
+  /** Teto do atraso (s): a Terra fecha manchas longe da jogada, e a peça a 30 unidades não espera 12 s para mudar. */
+  last: 3,
 } as const;
 
 /** Segundos depois do contato em que começa a instância a `d` unidades do centro da peça que pousou (`hexR`: raio da peça). */
-export const growDelay = (d: number, hexR: number) => Math.max(0, d - hexR * GROW.edge) / GROW.speed;
+export const growDelay = (d: number, hexR: number) => Math.min(GROW.last, Math.max(0, d - hexR * GROW.edge) / GROW.speed);
 
 /** Curva de quem cresce: sai rápido, passa ~5% do tamanho final e assenta. */
 export function growEase(u: number): number {
