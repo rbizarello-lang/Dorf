@@ -75,7 +75,12 @@ interface Particle {
   drag: number;
   gravity: number;
   seed: number;
+  /** Fumaça de chaminé com a brisa (`Sprites.air`): a bola segue o vento do lugar a cada passo, e a rajada a deita mais. */
+  carry?: boolean;
 }
+
+/** Vento no ponto para a fumaça com a brisa: rumo (x, z) e rajada de 0 a 1. */
+export type Air = (x: number, z: number) => { x: number; z: number; gust: number };
 
 class SpriteLayer {
   readonly mesh: THREE.Mesh;
@@ -128,7 +133,7 @@ class SpriteLayer {
     if (this.list.length < this.cap) this.list.push(p);
   }
 
-  update(dt: number) {
+  update(dt: number, air: Air | null = null) {
     const pos = this.geo.getAttribute('sPos') as THREE.InstancedBufferAttribute;
     const col = this.geo.getAttribute('sCol') as THREE.InstancedBufferAttribute;
     const sd = this.geo.getAttribute('sSeed') as THREE.InstancedBufferAttribute;
@@ -142,6 +147,12 @@ class SpriteLayer {
       if (p.age < 0) {
         out.push(p);
         continue;
+      }
+      if (p.carry && air) {
+        // A coluna acompanha o vento de agora, não só o da saída: puxa a velocidade de lado para a do ar, mais forte na rajada.
+        const a = air(p.x, p.z), push = 0.05 + 0.11 * a.gust, k = 1 - Math.exp(-dt * 1.2);
+        p.vx += (a.x * push - p.vx) * k;
+        p.vz += (a.z * push - p.vz) * k;
       }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -263,14 +274,17 @@ export class Sprites {
   smoke(x: number, y: number, z: number, color: THREE.Color, wind: THREE.Vector2) {
     const c = color.clone().lerp(WHITE, 0.6);
     for (let k = 0; k < 3; k++) {
-      this.balls.add({ x, y, z, vx: wind.x * 0.06, vy: 0.14 + Math.random() * 0.04, vz: wind.y * 0.06, age: -k * 0.5, life: 2.6 + Math.random() * 0.8, size: 0.05 + Math.random() * 0.015, grow: 1.5, color: c, alpha: 1, drag: 0.4, gravity: -0.01, seed: Math.random() });
+      this.balls.add({ x, y, z, vx: wind.x * 0.06, vy: 0.14 + Math.random() * 0.04, vz: wind.y * 0.06, age: -k * 0.5, life: 2.6 + Math.random() * 0.8, size: 0.05 + Math.random() * 0.015, grow: 1.5, color: c, alpha: 1, drag: 0.4, gravity: -0.01, seed: Math.random(), carry: !!this.air });
     }
   }
+
+  /** Brisa (`?brisa=1`, A12): o vento no ponto, para a fumaça das chaminés deitar com a rajada; null = a fumaça de sempre. */
+  air: Air | null = null;
 
   update(dt: number) {
     this.soft.update(dt);
     this.glow.update(dt);
-    this.balls.update(dt);
+    this.balls.update(dt, this.air);
   }
 
   clear() {

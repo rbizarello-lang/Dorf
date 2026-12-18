@@ -1,5 +1,7 @@
 // Ritmo do mundo (A4 da direção de arte, `src/core/worldRhythm.ts`): quando a estação anima, que caminho ela faz e quanto dura;
 // a curva das trocas; as velocidades das camadas do vento. Só aparência: nada disso vai ao save nem ao replay.
+import * as THREE from 'three/webgpu';
+import { gustAt } from '../src/render/gust';
 import { HOUR_FADE, SEASON_FADE, WIND_FREQ, WIND_SPEED, fadeEase, newSeasonFade, seasonAnimates, seasonFading, seasonIndex, stepSeason, windAngle, windSlide } from '../src/core/worldRhythm';
 
 let fails = 0;
@@ -110,6 +112,25 @@ for (const t of [0, 60, 300, 600, 1200, 36000]) {
   const a = windAngle(t), b = windAngle(t + 1);
   ok(a >= 0.15 - 1e-9 && a <= 1.15 + 1e-9, `vento: ângulo ${a} em ${t} s`);
   ok(Math.abs(b - a) <= 0.025 + 1e-9, `vento gira ${b - a} rad/s em ${t} s`);
+}
+
+// Rajada no CPU (`render/gust.ts`, brisa da A12): de 0 a 1, com calmaria e rajada cheia pelo mapa, e a mancha anda com o vento à
+// velocidade da rajada do chão (0,5 u/s): o caminho do vento andar Δ leva a rajada do ponto p ao ponto p + 0,5 Δ.
+{
+  let lo = 1, hi = 0, worst = 0;
+  const d0 = new THREE.Vector2(0, 0), d1 = new THREE.Vector2();
+  for (let i = 0; i < 400; i++) {
+    const x = ((i * 37) % 61) - 30, z = ((i * 53) % 59) - 29;
+    const g = gustAt(x, z, d0);
+    ok(g >= 0 && g <= 1, `rajada ${g} fora de [0, 1]`);
+    lo = Math.min(lo, g);
+    hi = Math.max(hi, g);
+    const dx = (i % 7) * 13.1, dz = (i % 5) * 9.7;
+    d1.set(dx, dz);
+    worst = Math.max(worst, Math.abs(gustAt(x + dx * WIND_SPEED.gust, z + dz * WIND_SPEED.gust, d1) - g));
+  }
+  ok(lo < 0.05 && hi > 0.95, `rajada sem calmaria nem rajada cheia no mapa (${lo} a ${hi})`);
+  ok(worst < 1e-6, `a rajada não anda com o vento a ${WIND_SPEED.gust} u/s (erro ${worst})`);
 }
 
 if (fails) {

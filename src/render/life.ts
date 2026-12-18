@@ -164,6 +164,26 @@ const JOY_ANGLE = -0.2;
 /** Frenagem e retomada das pás na festa dos moinhos (rad/s²). */
 const JOY_BRAKE = 0.32;
 
+/** Veleiro ao largo: atravessa o mar numa corda reta, longe da ilha, e some ao sair do quadro. */
+interface Sailer {
+  x0: number;
+  z0: number;
+  dx: number;
+  dz: number;
+  len: number;
+  /** Quanto já andou da corda e a distância da corda à origem (a ilha que cresce além dela o tira do mar). */
+  d: number;
+  off: number;
+  speed: number;
+  ph: number;
+}
+
+/**
+ * Veleiros ao largo: quantos ao mesmo tempo, a faixa de mar em que andam (além do raio da ilha), a velocidade (bem devagar, um
+ * terço do barco do rio) e a espera entre um e outro. Com 2 no mar e cordas de ~40 unidades, quase sempre há um à vista.
+ */
+const SAIL = { n: 2, near: 1, far: 4, reach: 15, speed: 0.11, wait: [25, 60] as const, fade: 2.5, scale: 2.2 };
+
 interface Spinner {
   /** Peça (chave) que pôs este item: refazer a peça troca os dela (`dropOwner`). */
   owner?: number;
@@ -561,6 +581,18 @@ export class Life {
   /** Meio e raio do tabuleiro, refeitos a cada jogada, para o bando o atravessar. */
   private migrantArea = { cx: 0, cz: 0, r: 0 };
   private passages: Passage[] = [];
+  /**
+   * Brisa (`?brisa=1`, A12 da direção de arte): a rajada no ponto (0 a 1, `gust.ts`). Com ela as pás de moinho giram mais com a
+   * rajada e menos na calmaria. null = as pás de sempre, com a velocidade sorteada fixa.
+   */
+  gust: ((x: number, z: number) => number) | null = null;
+  /**
+   * Veleiros ao largo (`?brisa=1`, temas de mar sem cordilheira): o mar (altura, raio da ilha a partir da origem e rumo do vento),
+   * posto pelo World a cada quadro; `on` falso tira os que houver.
+   */
+  sea = { on: false, y: 0, r: 6, wx: 1, wz: 0 };
+  private sailers: Sailer[] = [];
+  private sailWait = 0;
   private passageKeys = new Set<string>();
   private ropes: RopeTeam[] = [];
   /** Havia cordada no quadro anterior: os lotes precisam de um `commit(0)` para sumir. */
@@ -1032,8 +1064,11 @@ export class Life {
         s.angle += Math.min(rem, s.omega * dt);
       } else {
         if (s.joy !== undefined) s.joy = undefined;
-        // Depois da festa as pás voltam a girar aos poucos.
-        s.omega = Math.min(s.speed, s.omega + JOY_BRAKE * 0.6 * dt);
+        // Depois da festa as pás voltam a girar aos poucos. Com a brisa, a velocidade segue a rajada no moinho (de 0,55 a 1,45
+        // da sorteada), com a mesma retomada suave: a mancha que passa no campo acelera as pás sem tranco.
+        const goal = this.gust && s.pool === 'sails' ? s.speed * (0.55 + 0.9 * this.gust(s.sx, s.sz)) : s.speed;
+        const step = JOY_BRAKE * 0.6 * dt;
+        s.omega = s.omega < goal ? Math.min(goal, s.omega + step) : Math.max(goal, s.omega - step);
         s.angle += s.omega * dt;
       }
       q4.setFromAxisAngle(s.axis, s.angle);
@@ -1557,14 +1592,59 @@ export class Life {
     this.setRoute(m);
   }
 
+  /**
+   * Veleiros ao largo (A12): um a `SAIL.n` barcos do rio, com o velame, cruzam o mar longe da costa, a favor do vento (±30°), e
+   * somem ao sair do quadro; outro entra depois de uma espera. Vida de ambiente: sorteio de efeito passageiro (invariante 3), anda
+   * pelo `dt` do mundo (invariante 13). A ilha que cresce até a corda de um deles o tira do mar. Desenha depois dos barcos do rio,
+   * a partir de `bi`, e devolve o próximo índice.
+   */
+  private drawSailers(dt: number, boats: AnimPool | null, rigs: AnimPool | null, bi: number): number {
+    const sea = this.sea;
+    if (!sea.on || !boats) {
+      this.sailers.length = 0;
+      return bi;
+    }
+    this.sailWait -= dt;
+    if (this.sailers.length < SAIL.n && this.sailWait <= 0) {
+      this.sailWait = SAIL.wait[0] + Math.random() * (SAIL.wait[1] - SAIL.wait[0]);
+      const a = Math.atan2(sea.wz, sea.wx) + (Math.random() - 0.5) * 1.05;
+      const dx = Math.cos(a), dz = Math.sin(a);
+      const off = (Math.random() < 0.5 ? -1 : 1) * (sea.r + SAIL.near + Math.random() * (SAIL.far - SAIL.near));
+      const outer = sea.r + SAIL.reach, half = Math.sqrt(Math.max(1, outer * outer - off * off));
+      // O primeiro entra já no meio da corda: quem abre o jogo vê um veleiro sem esperar minutos.
+      const first = !this.sailers.length && this.time < 5;
+      this.sailers.push({ x0: -dz * off - dx * half, z0: dx * off - dz * half, dx, dz, len: half * 2, d: first ? half * (0.6 + Math.random() * 0.5) : 0, off: Math.abs(off), speed: SAIL.speed * (0.85 + Math.random() * 0.3), ph: Math.random() * 6.28 });
+    }
+    const heading = (s: Sailer) => Math.atan2(s.dz, s.dx);
+    this.sailers = this.sailers.filter((s) => s.d < s.len && s.off > sea.r + 1);
+    for (const s of this.sailers) {
+      s.d += s.speed * dt;
+      const vis = Math.min(1, s.d / SAIL.fade, (s.len - s.d) / SAIL.fade);
+      const t = this.time + s.ph;
+      q4.setFromAxisAngle(UP, -heading(s));
+      m4.compose(v3.set(s.x0 + s.dx * s.d, sea.y - 0.002 + Math.sin(t * 1.4) * 0.004, s.z0 + s.dz * s.d), q4, s3.setScalar(SAIL.scale * Math.max(0.001, vis)));
+      // Adernado a sotavento (o vento empurra o pano) e balançando devagar no mar aberto.
+      m4.multiply(m4b.makeRotationX(0.07 + Math.sin(t * 0.9) * 0.04));
+      rigs?.set(bi, m4, this.house);
+      boats.set(bi++, m4, this.house);
+    }
+    return bi;
+  }
+
+  /** Veleiros ao largo agora (posição e quanto da corda já andaram), para capturas e para o `__veleiros`. */
+  sailPos() {
+    return this.sailers.map((s) => ({ x: s.x0 + s.dx * s.d, z: s.z0 + s.dz * s.d, d: s.d, len: s.len, off: s.off }));
+  }
+
   private updateMovers(dt: number) {
     const boats = this.pool('boat');
     const rigs = this.pool('boat:rig');
     const head = this.pool('vehicle:head');
     const car = this.pool('vehicle:car');
     if (!this.movers.length) {
-      boats?.commit(0);
-      rigs?.commit(0);
+      const n = this.drawSailers(dt, boats, rigs, 0);
+      boats?.commit(n);
+      rigs?.commit(n);
       head?.commit(0);
       car?.commit(0);
       this.pools.get('cargo')?.commit(0);
@@ -1675,6 +1755,7 @@ export class Life {
         m.coin -= dt;
       }
     }
+    bi = this.drawSailers(dt, boats, rigs, bi);
     boats?.commit(bi);
     rigs?.commit(bi);
     head?.commit(hi);

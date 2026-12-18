@@ -46,6 +46,7 @@ import { LandTrace, type TraceWorld } from './landTrace';
 import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
 import { SkyEnv } from './sky';
 import { FX, Fireflies, Sprites, Weather } from './fx';
+import { gustAt } from './gust';
 import { LiveTile } from './liveTile';
 import { PreviewView } from './preview';
 import { FallLayer } from './falls';
@@ -65,6 +66,14 @@ export const setSeamOff = (on: boolean) => {
 };
 const WHITE_C = new THREE.Color('#ffffff');
 const lerpN = (a: number, b: number, k: number) => a + (b - a) * k;
+/** Vento no ponto para a fumaça com a brisa (um objeto só, reaproveitado: a fumaça pede a cada bola, a cada quadro). */
+const AIR = { x: 1, z: 0, gust: 0 };
+const airAt = (x: number, z: number) => {
+  AIR.x = U.wind.value.x;
+  AIR.z = U.wind.value.y;
+  AIR.gust = gustAt(x, z);
+  return AIR;
+};
 const lookA = new THREE.Color(), lookB = new THREE.Color();
 /**
  * Traço de estação (cor e quantidade) entre duas estações, em `out` (rgb e quantidade em w): a quantidade se mistura e a cor é a
@@ -1207,6 +1216,18 @@ export class World {
    * `HOUR_FADE` s reais, com entrada e saída suaves (`core/worldRhythm.ts`). Desligada, as duas trocam como sempre.
    */
   fade = false;
+  /**
+   * Brisa (`?brisa=1`, A12 da direção de arte): as pás dos moinhos giram com a rajada que passa por elas, a fumaça das chaminés
+   * segue o vento e deita na rajada, e nos temas de mar aberto veleiros cruzam ao largo. Só vida de ambiente, fora do save.
+   */
+  get brisa() {
+    return this.life.gust !== null;
+  }
+  set brisa(on: boolean) {
+    this.life.gust = on ? gustAt : null;
+    this.sprites.air = on ? airAt : null;
+  }
+
   /** Estação desenhada (contínua) e a regra de quando a troca anima. */
   private seasonFade: SeasonFade = newSeasonFade();
   /** Gancho `__estacaoMeio`: congela a estação desenhada num valor contínuo de [0, 4) (capturas de uma troca); null solta. */
@@ -5581,6 +5602,15 @@ export class World {
     U.windDrift.value.addScaledVector(U.wind.value, dt);
     U.gust.value = this.theme?.atmos?.wind ?? 1;
     this.applySeason(false, dt);
+    // Veleiros ao largo (brisa): só no mar aberto, sem a cordilheira em volta (as cordas cruzariam a serra).
+    const sea = this.life.sea;
+    sea.on = this.brisa && this.theme?.surround === 'mar' && !this.theme.relief?.range;
+    if (sea.on) {
+      sea.y = this.voidMesh.position.y;
+      sea.r = this.voidGoal;
+      sea.wx = U.wind.value.x;
+      sea.wz = U.wind.value.y;
+    }
     this.stepWeather(dt);
     if (this.sluiceFx.length) this.tickSluiceFx(dt);
     if (this.ascentWait.length) this.tickAscents(dt);
