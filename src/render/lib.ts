@@ -3663,9 +3663,6 @@ export class Lib {
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
     set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'tower' ? kit(prov.towerMillParts(lw, lr, ld, theme.window, DOOR)) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
-    // Marco do miolo da vila (A6): o mais alto do tema, acima de 1,6 vez a casa mais alta de todas as eras.
-    const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
-    this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
     if (theme.mill === 'windpump') set('rotor', rotorGeometry());
     gatesOf(theme).forEach((g, i) => set(`gate:${i}`, gateGeometry(g.style, g.colors)));
     if (theme.bridge) set('bridge', bridgeGeometry(theme.bridge.style, theme.bridge.colors));
@@ -3887,6 +3884,10 @@ export class Lib {
       const far = slot === 'boat' || slot === 'moored' ? null : modeloGeometry(m.id, m.primary, true);
       if (far) this.farGeos.set(slot, far);
     }
+    // Marco do miolo da vila (A6): o mais alto do tema, acima de 1,6 vez a casa mais alta de todas as eras. Medido por último, depois
+    // de o piloto `?modelos` trocar algum kit pela mesma chave.
+    const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
+    this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
   }
 
   geo(key: string) {

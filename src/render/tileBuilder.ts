@@ -19,7 +19,7 @@ import { isStrict, T, type TileDef } from '../core/tiles';
 import { housesAtEra } from '../themes/progress';
 import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type FarmsteadKind, type Landmark, type Theme } from '../themes/types';
 import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta } from './lib';
-import { coreBase, MARK_SPAN, rhythm, SAIL_HUB, type CoreMark } from './villageMark';
+import { coreBase, HOUSE_HEIGHT_MAX, HOUSE_LOT_MAX, MARK_SPAN, rhythm, SAIL_HUB, type CoreMark } from './villageMark';
 import { PADDY_STAGE } from './groundMesh';
 import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
 
@@ -246,6 +246,8 @@ export interface Deco {
   transient?: boolean;
   /** O marco do miolo da vila (A6): a Paisagem viva o faz subir com as casas. */
   core?: boolean;
+  /** As pás do marco do miolo: sobem junto com ele (o cubo fica no eixo do corpo crescido). */
+  coreHub?: boolean;
   /** Bicho da fauna do tema: só aparece nesta fase do dia (`Theme.fauna[].time`). */
   when?: DayPhase;
   /**
@@ -3075,7 +3077,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const front = core ? span + 0.05 : 0.2 * LANDMARK_SCALE * (1 + (markScale - 1) * 0.3);
     D('fire', Math.sin(ry) * front, 0, Math.cos(ry) * front, ry, 0.38, WHITE);
     const hub = SAIL_HUB[kind];
-    if (hub) D('sails', Math.sin(ry) * hub[1] * sc, hub[0] * sc * lift, Math.cos(ry) * hub[1] * sc, ry, sc, WHITE, 'spin-z');
+    if (hub) {
+      D('sails', Math.sin(ry) * hub[1] * sc, hub[0] * sc * lift, Math.cos(ry) * hub[1] * sc, ry, sc, WHITE, 'spin-z');
+      // As pás do marco do miolo sobem com ele na Paisagem viva (`developBuild`).
+      if (core) decos[decos.length - 1].coreHub = true;
+    }
     reserved.push([0, 0, Math.max((WIDE_LANDMARKS.has(kind) ? 0.3 : 0.2) * LANDMARK_SCALE * markRoom, span + 0.02)]);
     markR = span;
   }
@@ -3617,10 +3623,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // Uma casa dominante grande de cumeeira paralela à rua (de longe ela se lê sozinha) e, ao redor,
     // casas médias e pequenas nos lotes extras. Escala anisotrópica (kx, kz) do D27 por cima da escala do lote.
     const drawn = villageStep ? (small ? randRange(R, small[0], small[1]) : randRange(R, 1.61, 1.77)) * (kind.body === 'long' ? 0.94 : 1)
-      : small ? randRange(R, small[0], small[1]) * (kind.body === 'long' ? 0.85 : 1) : randRange(R, 1.65, 1.95) * (kind.body === 'long' ? 0.9 : 1);
+      : small ? randRange(R, small[0], small[1]) * (kind.body === 'long' ? 0.85 : 1) : randRange(R, 1.65, HOUSE_LOT_MAX) * (kind.body === 'long' ? 0.9 : 1);
     // O lote comprido pode ser estreito. A altura mínima da porta independe da frente.
     const s = gardenStudy ? Math.max(kind.body === 'long' ? 1.27 : 1.4, drawn) : drawn;
-    const height = villageStep ? randRange(R, 0.99, 1.04) : randRange(R, 0.92, 1.12);
+    const height = villageStep ? randRange(R, 0.99, 1.04) : randRange(R, 0.92, HOUSE_HEIGHT_MAX);
     let sy = gardenStudy ? Math.max(height, 1.42 / s) : height;
     let ry = sector >= 0 ? baseAng + (R() - 0.5) * 0.08 : baseAng + (R() < 0.5 ? 0 : Math.PI / 2) + (R() - 0.5) * 0.12;
     // 25% das casas de vila giram (um quarto delas 90°, o resto ±20°) para quebrar a grade de cumeeiras.

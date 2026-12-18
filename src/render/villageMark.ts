@@ -17,8 +17,9 @@ export const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.1
 export const MARK_MIN = 1.6;
 /** Escala de todo marco sobre o kit (a mesma `LANDMARK_SCALE` do `tileBuilder`). */
 const MARK_BASE = 1.25;
-/** Maior casa: o teto do sorteio de lote e de altura no `tileBuilder` (`randRange(1,65, 1,95)` × `randRange(0,92, 1,12)`); o corpo comprido sai × 0,9. */
-const HOUSE_TOP = 1.95 * 1.12;
+/** Teto do sorteio de lote e de altura da casa dominante no `tileBuilder` (que lê daqui); o corpo comprido sai × 0,9. */
+export const HOUSE_LOT_MAX = 1.95, HOUSE_HEIGHT_MAX = 1.12;
+const HOUSE_TOP = HOUSE_LOT_MAX * HOUSE_HEIGHT_MAX;
 /**
  * Raio de chão (`MARK_SPAN`, ou a meia-largura do kit) que o marco do miolo pode tomar crescendo por igual; o que faltar vai só na altura.
  * Medido: com a reserva de chão acima de ~0,45 a casa dominante não cabe em setor nenhum e a peça fica sem casas (o pilone de sempre

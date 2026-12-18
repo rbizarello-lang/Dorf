@@ -56,7 +56,14 @@ for (const theme of THEMES) {
         const edges = edgesFor(s);
         const villages = edges.filter((e) => e === T.Village).length;
         const b = buildTile(edges, s * 7919, theme, { detail: 1, houses: lib.houseMeta, villageCore: 5, coreMark: cm });
+        const hubAt = (t: typeof b) => {
+          const c = t.decos.find((d: Deco) => d.core), h = t.decos.find((d: Deco) => d.coreHub);
+          return c && h ? (h.y - c.y) / c.sy : null;
+        };
+        const hub0 = stage ? hubAt(b) : null;
         if (stage) developBuild(b, edges, [0, 0, 0, stage, 0, 0]);
+        // As pás do marco do miolo acompanham o corpo que cresceu: o cubo fica na mesma fração da altura dele.
+        if (hub0 !== null && Math.abs(hubAt(b)! - hub0) > 1e-6) fail(`${theme.id} semente ${s}: as pás do marco do miolo não subiram com ele`);
         const core = b.decos.filter((d: Deco) => d.core);
         if (core.length > 1) fail(`${theme.id}: ${core.length} marcos do miolo numa peça`);
         if (core.length) {
@@ -117,7 +124,33 @@ for (let seed = 1; seed <= 8; seed++) {
     }
   }
 }
+// 5. A peça que a regra escolheu comporta o marco: montada como no mundo, ela o mostra (o predicado puro não vê o chão livre do centro).
+let shown = 0;
+lib.setEra(3);
+for (let seed = 1; seed <= 8; seed++) {
+  for (const mode of MODES) {
+    const theme = THEMES[(seed * 3 + MODES.indexOf(mode)) % THEMES.length];
+    if (theme.landmark === 'none') continue;
+    lib.applyTheme(theme);
+    const rules: Rules = { ...DEFAULT_RULES, ...modeRules(modeById(mode), seed) };
+    const g = new Game(seed, rules, []);
+    const rnd = mulberry32(seed * 57 + 3);
+    for (let guard = 0; g.current && guard < 70; guard++) {
+      const m = g.bestMove(rnd);
+      if (!m) break;
+      g.rot = m.rot;
+      if (!g.place(m.q, m.r)) break;
+    }
+    for (const [key, size] of villageCores<CoreHost>(g.board.list as readonly CoreHost[], canHostCore)) {
+      const p = g.board.tiles.get(key)!;
+      const b = buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, villageCore: size, coreMark: lib.coreMark, special: p.def.special });
+      if (b.decos.some((d: Deco) => d.core)) shown++;
+      else fail(`${theme.id} ${mode} semente ${seed}: a peça ${key} da regra não comportou o marco do miolo`);
+    }
+  }
+}
 assert.ok(withCore > 0, 'nenhuma jogada pôs o marco do miolo');
+console.log(`Peças do miolo montadas com o marco: ${shown}`);
 console.log(`Marco do miolo: ${THEMES.length} temas × 4 eras × ${N} peças; fantasma = pousada em ${moves} jogadas (${withCore} levaram o marco)`);
 if (fails) {
   console.log(`${fails} falha(s)`);
