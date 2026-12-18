@@ -1,5 +1,32 @@
 # A7 · Marcos das nove paisagens
 
+## Compactação das malhas montadas (Astra, após o #262)
+
+O jogo mantém as receitas do Claude e os dois desenhos de cada marco. A versão de longe reaproveita o raio e a altura de referência da de perto. No cálculo das faces, três índices ordenados formam uma chave numérica. O arquivo gerado usa um símbolo para cada uma das cinco triangulações mais frequentes dos quadriláteros.
+
+Na malha final, os cantos da mesma posição só compartilham índice se coincidirem a cor, a emissão e a normal plana, inclusive o sinal do zero. Isso preserva as quinas e os limites das janelas. A orientação da face é calculada antes de criar o índice. O relatório de lotes conta os índices para continuar mostrando o número de triângulos desenhados.
+
+| Medida local em relação a `ca62b7e` | Antes | Depois |
+|---|---:|---:|
+| Triângulos nas 34 malhas | 57.678 | 57.678 |
+| Vértices armazenados | 173.034 | 142.309 |
+| Atributos e índices das 34 malhas | 7.613.496 bytes | 6.607.664 bytes |
+| Tabela gerada em TypeScript (LF) | 10.986 bytes | 4.946 bytes |
+| HTML | 2.679.460 bytes | 2.673.998 bytes |
+| HTML com gzip padrão do Node | 892.954 bytes | 893.220 bytes |
+
+Os 13,2% de economia medem a soma dos dados das malhas. Uma partida carrega apenas os marcos do tema. Por par, a economia vai de 9,2% na escola a 18,9% no campanário. O gzip já comprimia as repetições e o código adicional custa 266 bytes no pacote comprimido. Os limites do projeto permanecem iguais.
+
+### Como conferir
+
+- Rode `node scripts/marcos.mjs despeja` com Blender 5.2.2 e depois `node scripts/marcos.mjs confere`. As 34 versões passaram. Uma segunda execução de `grava` produziu o mesmo arquivo. O verificador passou a invocar o Rolldown local pelo Node para funcionar também no Windows.
+- Rode `npm test -- marcos`. O teste expande os índices e compara posições, normais, cores e emissão com a montagem sem índice, inclusive quando a versão de longe vem primeiro. Na comparação local com o #262, os SHA-256 dos cinco atributos expandidos, incluindo o fator de cor da instância, coincidiram em 34 de 34 casos.
+- Em Chrome isolado na RTX 3060, use `?seed=11&auto=60&quality=high&nativa=1&timescale=0.01` em 3840 × 2160. No primeiro miolo da vila, alterne `window.__goto(1,-2,4.5)` e `window.__goto(1,-2,26)`, depois volte. Compare Egito de dia e Brasil à noite em WebGPU, Oriente de dia e Holanda à noite em WebGL2. Em todos os oito pares de capturas locais, câmera, luz, chamadas de desenho e triângulos dos marcos coincidiram. Os elementos animados seguem em movimento.
+
+### Para o Claude
+
+Mantenha a triangulação dos dois níveis e o cálculo das normais antes da indexação. Ao alterar um desenho, regenere a tabela com `node scripts/marcos.mjs grava` após o despejo, confira e rode o teste dos marcos. Para contar triângulos, use `(geo.index?.count ?? geo.attributes.position.count) / 3`. Escala, posição, regras da vila e animação das pás continuam como no #262.
+
 ## Integração no jogo (Claude, 18/12)
 
 Os 17 marcos das duas coleções estão no jogo, com as mesmas chaves de kit da A6 (`stave`, `kerk`, `stellingmolen`, `romanica`, `meetinghouse`, `kilise`, `bizantina`, `pilone`, `capela`, `matriz`, `ermida`, `bulbo`, `campanile`, `gojunoto`, `jinja`, `pigeonnier`, `schoolhouse`), ligados por padrão: as formas são as que o Roger aprovou nas pranchas.

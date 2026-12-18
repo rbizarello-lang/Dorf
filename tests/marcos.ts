@@ -6,6 +6,7 @@
 //   4. `MARK_SPAN` cobre a pegada medida, o moinho tem as pás do ateliê e a escala de referência é a do tema que usa o marco;
 //   5. as listas compactas do gerado se desfazem como o script as fez.
 import assert from 'node:assert/strict';
+import * as THREE from 'three/webgpu';
 import { ALFABETO, COLECAO, MARCO_IDS, earcut, marcoGeometry, marcoScale, marcoTriangles, maquete, unpackExplicit, unpackIds, type MarcoId } from '../src/render/kits/marcos';
 import { MARK_SPAN, SAIL_HUB } from '../src/render/villageMark';
 import { THEMES } from '../src/themes/themes';
@@ -50,14 +51,41 @@ const box = (id: MarcoId, far: boolean) => {
   return { r, lo, hi };
 };
 
+let compact = 0, original = 0;
 for (const id of MARCO_IDS) {
   const spec = COLECAO[id];
-  for (const far of [false, true]) {
+  // Comece pela de longe para cobrir também o cálculo da largura sem a de perto em memória.
+  for (const far of [true, false]) {
     const tag = `${id}${far ? ' (longe)' : ''}`;
     const g = marcoGeometry(id, far);
-    const n = g.attributes.position.count / 3;
+    assert.ok(g.index && g.index.array instanceof Uint16Array);
+    const n = g.index.count / 3;
     ok(n === TRIS[id][far ? 1 : 0], `${tag}: ${n} triângulos, o ateliê exportou ${TRIS[id][far ? 1 : 0]}`);
-    // Nos dois sentidos só ficam os poucos explícitos; a contagem já confere.
+    // Reconstrua o desenho sem índice como antes da compactação. Não pode haver
+    // nenhuma suavização de quina, inversão de triângulo ou troca de cor na junção.
+    const flat = g.toNonIndexed(), model = maquete(id, !far);
+    const { tris, from } = marcoTriangles(id, !far, model);
+    const { unit, lift } = marcoScale(id, !far);
+    const pos = new Float32Array(tris.length * 3), rgb = new Float32Array(pos.length);
+    const light = new Float32Array(tris.length), c = new THREE.Color();
+    tris.forEach((v, i) => {
+      const [x, y, z] = model.verts[v];
+      pos.set([x * unit / spec.s, z * lift / spec.s, -y * unit / spec.s], i * 3);
+      const color = model.colors[from[Math.floor(i / 3)]];
+      c.set(`#${color}`).toArray(rgb, i * 3);
+      light[i] = color === 'ffcc70' ? 1 : 0;
+    });
+    const ref = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    ref.computeVertexNormals();
+    assert.deepEqual(flat.attributes.position.array, pos, tag);
+    assert.deepEqual(flat.attributes.normal.array, ref.attributes.normal.array, tag);
+    assert.deepEqual(flat.attributes.color.array, rgb, tag);
+    assert.deepEqual(flat.attributes.glow.array, light, tag);
+    compact += g.index.array.byteLength;
+    for (const key of Object.keys(g.attributes)) {
+      compact += g.attributes[key].array.byteLength;
+      original += flat.attributes[key].array.byteLength;
+    }
     const glow = g.attributes.glow.array as Float32Array;
     ok(glow.some((v) => v === 1), `${tag}: nenhuma janela acende à noite`);
     const tint = g.attributes.tint.array as Float32Array;
@@ -80,6 +108,8 @@ for (const id of MARCO_IDS) {
   const m = maquete(id, true), { tris, from } = marcoTriangles(id, true, m);
   ok(tris.every((v) => v >= 0 && v < m.verts.length) && from.every((f) => f >= 0 && f < m.faces.length), `${id}: triângulo fora da maquete`);
 }
+
+assert.ok(compact < original * 0.9, `marcos: ${compact} bytes com índices para ${original} sem índices`);
 
 // O moinho de galeria: o eixo e a escala das pás que o ateliê deu (a pá em pé leva o moinho a 1,72 vez a casa da Holanda).
 {
@@ -108,8 +138,8 @@ for (const t of THEMES) {
   };
   const list = [0, 1, 5, 40, 41, 1200, 40000];
   assert.deepEqual(unpackIds(pack(list)), list);
-  const ex = unpackExplicit('A' + 'B' + 'ABC' + 'D' + 'C' + 'ABCACD');
-  assert.deepEqual([...ex], [[0, [0, 1, 2]], [4, [0, 1, 2, 0, 2, 3]]]);
+  const ex = unpackExplicit('A' + 'G' + 'ABC' + 'D' + 'H' + 'ABCACD' + 'AA' + 'AB' + 'AF');
+  assert.deepEqual([...ex], [[0, [0, 1, 2]], [4, [0, 1, 2, 0, 2, 3]], [5, [1, 3, 0, 1, 2, 3]], [6, [0, 2, 3, 0, 1, 2]], [7, []]]);
   // As orelhas: um quadrado vira dois triângulos que cobrem a área; um "L" (côncavo) não sai pelo vão.
   const sq = earcut([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]]);
   assert.equal(sq.length, 6);

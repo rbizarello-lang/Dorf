@@ -5832,7 +5832,8 @@ export class World {
       .map(([k, p]) => {
         const kit = poolKey(k);
         const base = kit.endsWith('~') ? kit.slice(0, -1) : kit;
-        return { k, n: p.count, tris: (p.count * (this.lib.lodGeo(base, this.farTrees || this.miniPools.has(p) ? 2 : 1)?.attributes.position.count ?? 0)) / 3, shadow: p.mesh.castShadow };
+        const geo = this.lib.lodGeo(base, this.farTrees || this.miniPools.has(p) ? 2 : 1);
+        return { k, n: p.count, tris: (p.count * (geo?.index?.count ?? geo?.attributes.position.count ?? 0)) / 3, shadow: p.mesh.castShadow };
       })
       .sort((a, b) => b.tris - a.tris);
   }
