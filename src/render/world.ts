@@ -15,6 +15,7 @@ import { PropLayer, type PropItem } from './propLayer';
 import { developBuild } from './livingBuild';
 import { levelAt, swellAt, tileProfile, worldHeights } from '../core/relief';
 import { seasonAt } from '../core/seasons';
+import { HOUR_FADE, fadeEase, newSeasonFade, seasonFading, seasonIndex, stepSeason, windAngle, type SeasonFade } from '../core/worldRhythm';
 import type { SiteKind } from '../core/sites';
 import type { SynHit, SynKind } from '../core/synergy';
 import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
@@ -65,12 +66,31 @@ export const setSeamOff = (on: boolean) => {
   seamOff = on;
 };
 const WHITE_C = new THREE.Color('#ffffff');
+const lerpN = (a: number, b: number, k: number) => a + (b - a) * k;
+const lookA = new THREE.Color(), lookB = new THREE.Color();
+/**
+ * Traço de estação (cor e quantidade) entre duas estações, em `out` (rgb e quantidade em w): a quantidade se mistura e a cor é a
+ * média pesada por ela. Com `k` 0 dá exatamente o traço de `a` (a estação parada de sempre).
+ */
+function mixLook(out: THREE.Vector4, a: { color: string; amount?: number } | undefined, b: { color: string; amount?: number } | undefined, k: number) {
+  const wa = a ? (a.amount ?? 0) * (1 - k) : 0, wb = b && k > 0 ? (b.amount ?? 0) * k : 0;
+  if (a) lookA.set(a.color);
+  if (b) lookB.set(b.color);
+  if (wa + wb <= 0) {
+    const c = a ? lookA : b ? lookB : null;
+    out.set(c?.r ?? 0, c?.g ?? 0, c?.b ?? 0, 0);
+    return;
+  }
+  const ka = wa / (wa + wb);
+  out.set(lookA.r * ka + lookB.r * (1 - ka), lookA.g * ka + lookB.g * (1 - ka), lookA.b * ka + lookB.b * (1 - ka), wa + wb);
+}
 import { VertexBufferWatch } from './vbuf';
 import { Pool } from './pool';
 import { CHUNK, Chunk, type GroundSlot, type WaterRange } from './chunk';
 
 export type { Quality };
 export type TimeOfDay = 'dawn' | 'aurora' | 'day' | 'golden' | 'dusk' | 'night';
+const TIMES_OF_DAY: readonly string[] = ['dawn', 'aurora', 'day', 'golden', 'dusk', 'night'];
 
 /** Cordada: bordas da peça da serra de onde a subida pode partir quando a vila encosta nelas (a vila da própria peça também). */
 const ASCENT_FOOT: ReadonlySet<T> = new Set([T.Grass, T.Forest, T.Village]);
@@ -1155,6 +1175,7 @@ export class World {
     this.maquete?.setTheme(theme);
     this.skyTarget = this.skyOf(theme, this.timeOfDay);
     this.sky = this.skyOf(theme, this.timeOfDay);
+    this.skyAge = HOUR_FADE;
     this.applySky();
     this.preview.setTheme(theme);
     this.weather.setTheme(theme);
@@ -1178,35 +1199,57 @@ export class World {
     this.skyTarget = this.skyOf(this.theme, tod);
     if (instant) {
       this.sky = this.skyOf(this.theme, tod);
+      this.skyAge = HOUR_FADE;
       this.applySky();
-    }
+    } else this.startSkyFade();
     this.shadowClock = 0.25;
   }
 
   /** `?estacao=`: a estação desenhada, por cima do tema e das jogadas (capturas). */
   seasonForce: 0 | 1 | 2 | 3 | null = null;
 
-  /** Estação visual: o tema pode travar (Inverno, Sakura); senão segue as jogadas, com o mesmo trinco da pontuação. */
-  private applySeason() {
+  /**
+   * Estação e hora em fusão (`?fusao=1`, A4 da direção de arte): a estação caminha em `SEASON_FADE` s do mundo e a hora em
+   * `HOUR_FADE` s reais, com entrada e saída suaves (`core/worldRhythm.ts`). Desligada, as duas trocam como sempre.
+   */
+  fade = false;
+  /** Estação desenhada (contínua) e a regra de quando a troca anima. */
+  private seasonFade: SeasonFade = newSeasonFade();
+  /** Gancho `__estacaoMeio`: congela a estação desenhada num valor contínuo de [0, 4) (capturas de uma troca); null solta. */
+  seasonPin: number | null = null;
+
+  /**
+   * Estação visual: o tema pode travar (Inverno, Sakura); senão segue as jogadas, com o mesmo trinco da pontuação. Com `instant`
+   * (reconstrução, desfazer, outra partida) ela vai para o lugar sem animar; no `tick`, anima só na jogada que vira a estação.
+   */
+  private applySeason(instant = false, dt = 0) {
     const n = this.board?.list.length ?? 0;
     // A peça do centro não conta: a estação visível é a da última jogada.
-    const s = this.seasonForce ?? this.theme?.season ?? seasonAt(Math.max(0, n - 2), this.board?.rules.seasonLock);
-    U.season.value = s;
+    const forced = this.seasonForce ?? this.theme?.season;
+    const s = forced ?? seasonAt(Math.max(0, n - 2), this.board?.rules.seasonLock);
+    const shown = this.seasonPin ?? stepSeason(this.seasonFade, s, n, dt, this.fade && !instant && forced === undefined);
+    // Reconstruir (outro tema, outra partida) relê o tema mesmo com a estação igual.
+    if (shown === this.seasonDrawn && !instant) return;
+    this.seasonDrawn = shown;
+    U.season.value = shown;
+    // Entre duas estações, a quantidade de cada traço se mistura (a neve pousa aos poucos, a palha cobre o canteiro aos poucos);
+    // a cor de cada um é a média pesada pela quantidade, então o tom não salta quando uma das duas não tem o traço.
+    const a = Math.floor(shown) % 4, k = shown - Math.floor(shown);
+    const la = this.theme?.seasonLook?.[a as 0 | 1 | 2 | 3], lb = this.theme?.seasonLook?.[((a + 1) % 4) as 0 | 1 | 2 | 3];
     // Estação com cara própria no tema (`Theme.seasonLook`): sem neve no cerrado, capim de palha na seca.
-    const look = this.theme?.seasonLook?.[s];
-    U.snow.value = look?.snow ?? (s === 3 ? 1 : 0);
-    U.seasonStd.value = look && !look.std ? 0 : 1;
-    const leaf = look?.leaf, ground = look?.ground;
-    if (leaf) tmpColor.set(leaf.color);
-    U.seasonLeaf.value.set(leaf ? tmpColor.r : 0, leaf ? tmpColor.g : 0, leaf ? tmpColor.b : 0, leaf?.amount ?? 0);
-    U.seasonLeafShare.value = leaf?.share ?? 1;
-    if (ground) tmpColor.set(ground.color);
-    U.seasonGround.value.set(ground ? tmpColor.r : 0, ground ? tmpColor.g : 0, ground ? tmpColor.b : 0, ground?.amount ?? 0);
+    U.snow.value = lerpN(la?.snow ?? (a === 3 ? 1 : 0), lb?.snow ?? (a === 2 ? 1 : 0), k);
+    U.seasonStd.value = lerpN(la && !la.std ? 0 : 1, lb && !lb.std ? 0 : 1, k);
+    mixLook(U.seasonLeaf.value, la?.leaf, lb?.leaf, k);
+    // Parte das árvores que perde a folha: a de cada estação, pesada pela quantidade de folha que ela tinge.
+    const wa = (la?.leaf?.amount ?? 0) * (1 - k), wb = (lb?.leaf?.amount ?? 0) * k;
+    U.seasonLeafShare.value = wa + wb > 0 ? ((la?.leaf?.share ?? 1) * wa + (lb?.leaf?.share ?? 1) * wb) / (wa + wb) : 1;
+    mixLook(U.seasonGround.value, la?.ground, lb?.ground, k);
     // Campo em faixas em repouso (a palha do inverno da Holanda): o chão cobre os canteiros e as flores afundam.
-    const rest = this.theme?.tulipFields ? look?.fieldRest : undefined;
-    if (rest) tmpColor.set(rest);
-    U.bandRest.value.set(rest ? tmpColor.r : 0, rest ? tmpColor.g : 0, rest ? tmpColor.b : 0, rest ? 1 : 0);
+    const tulips = !!this.theme?.tulipFields;
+    mixLook(U.bandRest.value, tulips && la?.fieldRest ? { color: la.fieldRest, amount: 1 } : undefined, tulips && lb?.fieldRest ? { color: lb.fieldRest, amount: 1 } : undefined, k);
   }
+  /** Último valor posto em `U.season` por `applySeason` (NaN = nada ainda): quadro sem troca não mexe nos uniformes. */
+  private seasonDrawn = NaN;
 
   /** Tipo do clima tocável em curso (ou null). */
   get passingWeather(): PassingWeather | null {
@@ -1409,9 +1452,73 @@ export class World {
 
   private envColors = { zenith: new THREE.Color(), horizon: new THREE.Color(), ground: new THREE.Color(), sun: new THREE.Color(), sunDir: new THREE.Vector3(), intensity: 1 };
 
+  /** Céu no começo da troca de hora em fusão (`fade`) e quanto dela já passou (s reais; `HOUR_FADE` ou mais = parada). */
+  private skyFrom: Sky | null = null;
+  private skyAge = HOUR_FADE;
+
+  /** Começa a troca de hora em fusão a partir do céu de agora (no meio de outra troca, parte de onde ela estava). */
+  private startSkyFade() {
+    if (!this.fade || !this.sky) return;
+    const a = this.sky, f = (this.skyFrom ??= { ...a, bg: a.bg.clone(), fill: a.fill.clone(), line: a.line.clone(), sun: a.sun.clone(), sunDir: a.sunDir.clone(), hemiSky: a.hemiSky.clone(), hemiGround: a.hemiGround.clone() });
+    for (const c of ['bg', 'fill', 'line', 'sun', 'hemiSky', 'hemiGround'] as const) f[c].copy(a[c]);
+    f.sunDir.copy(a.sunDir);
+    f.sunI = a.sunI;
+    f.key = a.key ?? 1;
+    f.hemiI = a.hemiI;
+    f.night = a.night;
+    f.haze = a.haze;
+    f.mist = a.mist;
+    this.skyAge = 0;
+  }
+
+  /** Gancho `__horaMeio`: fração da troca de hora em que o céu fica parado (capturas); null solta. */
+  private skyHold: number | null = null;
+
+  /** Depuração: começa a troca para `tod` em fusão e a congela na fração `k` (de 0 a 1); `tod` nulo solta. */
+  holdSky(tod: TimeOfDay | null, k: number) {
+    if (tod === null) {
+      this.skyHold = null;
+      return;
+    }
+    if (!TIMES_OF_DAY.includes(tod)) return;
+    const was = this.fade;
+    this.fade = true;
+    this.setTimeOfDay(tod);
+    this.fade = was;
+    this.skyHold = THREE.MathUtils.clamp(Number(k) || 0, 0, 1);
+    this.stepSky(0);
+  }
+
+  /** Depuração (`__tempo`): adianta o mundo `s` segundos em passos de 0,1 s (relógio, direção e caminho do vento), sem desenhar. */
+  skip(s: number) {
+    for (let t = 0; t < s; t += 0.1) {
+      this.time += 0.1;
+      const wa = windAngle(this.time);
+      U.windDrift.value.x += Math.cos(wa) * 0.1;
+      U.windDrift.value.y += Math.sin(wa) * 0.1;
+    }
+    U.time.value = this.time;
+    return { time: this.time, drift: U.windDrift.value.toArray() };
+  }
+
   private stepSky(dt: number) {
     const a = this.sky, b = this.skyTarget;
     if (!a || !b) return;
+    if (this.skyFrom && (this.skyHold !== null || (this.fade && this.skyAge < HOUR_FADE))) {
+      // Hora em fusão: do céu de partida ao novo numa curva que entra e sai devagar; no fim, exatamente o novo.
+      if (this.skyHold === null) this.skyAge += dt;
+      const e = fadeEase(this.skyHold ?? this.skyAge / HOUR_FADE), f = this.skyFrom;
+      for (const c of ['bg', 'fill', 'line', 'sun', 'hemiSky', 'hemiGround'] as const) a[c].lerpColors(f[c], b[c], e);
+      a.sunDir.lerpVectors(f.sunDir, b.sunDir, e);
+      a.sunI = lerpN(f.sunI, b.sunI, e);
+      a.key = lerpN(f.key ?? 1, b.key ?? 1, e);
+      a.hemiI = lerpN(f.hemiI, b.hemiI, e);
+      a.night = lerpN(f.night, b.night, e);
+      a.haze = lerpN(f.haze, b.haze, e);
+      a.mist = lerpN(f.mist, b.mist, e);
+      this.applySky();
+      return;
+    }
     const k = 1 - Math.exp(-dt * 1.6);
     a.bg.lerp(b.bg, k);
     a.fill.lerp(b.fill, k);
@@ -2415,7 +2522,7 @@ export class World {
         groundMap.contact(...shade);
       }
     }
-    this.applySeason();
+    this.applySeason(true);
     this.syncedEra = board.era;
     // Antes da troca de era a matriz já pode estar encolhida, mesmo na cota original.
     const interrupted = this.centerAnim >= 0;
@@ -2465,7 +2572,7 @@ export class World {
     this.hideNeighbors();
     this.harbors?.reset();
     U.hillN.value = this.hillsOn && !this.warp ? 1 : 0;
-    this.applySeason();
+    this.applySeason(true);
     for (const c of this.chunks.values()) c.dispose(this.staticRoot);
     this.chunks.clear();
     this.baked.clear();
@@ -5100,7 +5207,7 @@ export class World {
   private spawnSmoke(dt: number) {
     const n = this.chimneys.length / 4;
     if (!n || this.sprites.count > 380) return;
-    const winter = U.season.value === 3;
+    const winter = seasonIndex(U.season.value) === 3;
     this.smokeClock += dt * Math.min(n * (winter ? 0.8 : 0.25), winter ? 14 : 7);
     const tx = this.rig.target.x, tz = this.rig.target.z;
     const view = this.rig.dist * 1.1;
@@ -5298,6 +5405,7 @@ export class World {
   /** O que está se movendo (vazio = parado); serve ao `?debug` e a quem investiga por que a economia não entra. */
   settlingWhy(): string {
     if (this.drops.length) return 'peça caindo';
+    if (this.seasonPin === null && seasonFading(this.seasonFade)) return 'estação';
     if (this.centerAnim >= 0) return 'era';
     if (U.eraWave.value.w > 0 && this.time - U.eraWave.value.z < 8) return 'onda de era';
     if (this.rig.moving(this.focusGoalY)) return 'câmera';
@@ -5502,11 +5610,11 @@ export class World {
     U.time.value = this.time;
     U.dt.value = Math.max(dt, 1e-4);
     // O vento muda de direção devagar.
-    const wa = 0.65 + Math.sin(this.time * 0.05) * 0.5;
+    const wa = windAngle(this.time);
     U.wind.value.set(Math.cos(wa), Math.sin(wa));
     U.windDrift.value.addScaledVector(U.wind.value, dt);
     U.gust.value = this.theme?.atmos?.wind ?? 1;
-    this.applySeason();
+    this.applySeason(false, dt);
     this.stepWeather(dt);
     if (this.sluiceFx.length) this.tickSluiceFx(dt);
     if (this.ascentWait.length) this.tickAscents(dt);
@@ -5818,7 +5926,7 @@ export class World {
     // Ultra e Cinema guardam o detalhe fino até mais longe (a mesma conta da densidade de decoração).
     const reach = this.quality === 'cinema' ? 1.6 : this.quality === 'ultra' ? 1.35 : 1;
     // Primavera: a metade fina das plantas (flores) fica de pé até mais longe.
-    const spring = U.season.value === 0 ? 1.35 : 1;
+    const spring = seasonIndex(U.season.value) === 0 ? 1.35 : 1;
     const fine = 1 - THREE.MathUtils.smoothstep(this.rig.dist, 11.5 * reach * spring, 14.5 * reach * spring);
     U.fine.value = fine;
     for (const [k, p] of this.pools) p.mesh.visible = p.live > 0 && (!poolKey(k).endsWith('~') || fine > 0);

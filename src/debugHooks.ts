@@ -10,7 +10,7 @@ import { DIRS, edgeMid, hexToWorld, hkey, unkey } from './core/hex';
 import { groundMap } from './render/groundMap';
 import { U } from './render/materials';
 import { P } from './render/post';
-import { LUZ, type Luz, type LuzSpec, type PassingWeather, type Quality, type World } from './render/world';
+import { LUZ, type Luz, type LuzSpec, type PassingWeather, type Quality, type TimeOfDay, type World } from './render/world';
 import type { Theme } from './themes/themes';
 import { VIDEO_QUALITIES, type Capture } from './ui/capture';
 import type { Hud } from './ui/hud';
@@ -306,6 +306,14 @@ export function installDebugHooks(ctx: DebugCtx) {
     setWeather(kind, age);
   };
   (window as unknown as { __ripple: (age: number) => void }).__ripple = (age) => world.ripple(world.rig.target.x, world.rig.target.z, 1, age);
+  // Ritmo do mundo (A4): liga e desliga um vento só e a fusão da estação e da hora ao vivo (mesma ilha, antes e depois); congela
+  // a estação num ponto da troca (`s` contínua de 0 a 4: 2,5 = meio outono e meio inverno; null solta); congela a troca de hora para
+  // `tod` na fração `k` (null solta); e adianta o mundo `s` segundos (o vento depois de minutos de mundo, sem esperar).
+  (window as unknown as { __vento: (on: number) => void }).__vento = (on) => void (U.oneWind.value = on ? 1 : 0);
+  (window as unknown as { __fusao: (on: number) => void }).__fusao = (on) => void (world.fade = !!on);
+  (window as unknown as { __estacaoMeio: (s: number | null) => void }).__estacaoMeio = (s) => void (world.seasonPin = s === null ? null : THREE.MathUtils.clamp(Number(s) || 0, 0, 3.999));
+  (window as unknown as { __horaMeio: (tod: TimeOfDay | null, k?: number) => void }).__horaMeio = (tod, k = 0.5) => world.holdSky(tod, k);
+  (window as unknown as { __tempo: (s: number) => unknown }).__tempo = (s) => world.skip(THREE.MathUtils.clamp(Number(s) || 0, 0, 7200));
 
   // Centraliza a câmera no Centro e o mostra numa era (0 a 3); com `age`, a onda dourada já com essa idade em segundos.
   // Mostra os três monumentos na praça do Centro (só a imagem; não grava o progresso).
