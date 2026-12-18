@@ -19,7 +19,7 @@ import { isStrict, T, type TileDef } from '../core/tiles';
 import { housesAtEra } from '../themes/progress';
 import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type FarmsteadKind, type Landmark, type Theme } from '../themes/types';
 import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta } from './lib';
-import { STELLING_HUB } from './kits/cidade';
+import { coreBase, MARK_SPAN, rhythm, SAIL_HUB, type CoreMark } from './villageMark';
 import { PADDY_STAGE } from './groundMesh';
 import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
 
@@ -244,6 +244,8 @@ export interface Deco {
   orbit?: number;
   /** Só existe na peça viva (andaime de obra): o World não o grava nos blocos. */
   transient?: boolean;
+  /** O marco do miolo da vila (A6): a Paisagem viva o faz subir com as casas. */
+  core?: boolean;
   /** Bicho da fauna do tema: só aparece nesta fase do dia (`Theme.fauna[].time`). */
   when?: DayPhase;
   /**
@@ -368,6 +370,13 @@ export interface BuildOpts {
   /** Interações nas bordas (setor na orientação de origem). */
   synergies?: { sector: number; kind: SynKind }[];
   houses: HouseMeta[];
+  /**
+   * Vila com centro (A6, `render/villageMark.ts`): o tamanho da vila, em peças, quando esta peça leva o marco do miolo (a regra pura de
+   * `core/villageCore.ts`, função do tabuleiro final; o fantasma recebe a prévia). 0 ou ausente: sem marco do miolo.
+   */
+  villageCore?: number;
+  /** O marco do miolo do tema (`Lib.coreMark`): kit e escala. */
+  coreMark?: CoreMark | null;
   /**
    * Sentido da correnteza em cada borda de rio, na orientação de origem: +1 a água sai
    * da peça, -1 entra. Sem isso (pilha), vale a regra padrão de `resolveFlow`.
@@ -1783,10 +1792,6 @@ const paddyEarth = (theme: Theme, crop: CropKind) => shade(tc(theme.side).clone(
 
 /** Marcos de planta larga: as casas guardam mais distância deles. */
 const WIDE_LANDMARKS: ReadonlySet<string> = new Set(['pyramid', 'pylon', 'kancha', 'hall']);
-/** Cubo das pás dos marcos que as têm, no espaço do kit: [altura, avanço à frente]. O de galeria vem de `STELLING_HUB` (kits/cidade.ts). */
-const SAIL_HUB: Partial<Record<Landmark, [number, number]>> = { windmill: [0.255, 0.078], stellingmolen: [STELLING_HUB.y, STELLING_HUB.z] };
-/** Raio de chão que o marco pede em volta do centro, na escala 1 (o giro das pás do moinho de galeria, a nave da igreja). */
-const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.165, kerk: 0.15, bulbo: 0.15, campanile: 0.15, pilone: 0.19, capela: 0.14, romanica: 0.155, meetinghouse: 0.185, bizantina: 0.145, pigeonnier: 0.115, schoolhouse: 0.14, kilise: 0.175, matriz: 0.27, ermida: 0.235, gojunoto: 0.11, jinja: 0.22 };
 
 /** Ângulo de rotação em y que leva o eixo x local para a direção (dx, dz). */
 const yawTo = (dx: number, dz: number) => Math.atan2(-dz, dx);
@@ -3039,12 +3044,22 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // `markR` é o raio de chão dele (o giro das pás, a nave): as casas em fileira ficam inteiras fora.
   let markR = opts.center && centerK > 1 ? 0.2 * centerK : 0;
   const markScale = theme.landmarkScale ?? 1, markRoom = 1 + (markScale - 1) * 0.5;
-  if (theme.landmark !== 'none' && villageCount >= 2 && clear(0, 0) > 0.2 * markRoom && free(0, 0, 0.2) && landmarkRoll < theme.landmarkChance * (villageCount - 1) * 0.8) {
-    const ry = rng() * Math.PI * 2;
-    const sc = LANDMARK_SCALE * markScale;
+  // Vila com centro (A6): a peça que a regra do tabuleiro escolheu (`opts.villageCore`) leva o marco do miolo, o kit mais alto do tema na
+  // escala que o põe acima de 1,6 vez a casa mais alta (`Lib.coreMark`), mesmo que o sorteio desta peça não desse marco.
+  const core = !coreBase && !!opts.villageCore && !!opts.coreMark && !opts.center ? opts.coreMark : null;
+  const rolled = landmarkRoll < theme.landmarkChance * (villageCount - 1) * 0.8;
+  if (theme.landmark !== 'none' && villageCount >= 2 && clear(0, 0) > 0.2 * markRoom && free(0, 0, 0.2) && (rolled || core)) {
+    // O giro do marco que só o miolo pôs sai de um gerador à parte: o resto da peça segue o sorteio de sempre.
+    const ry = (rolled ? rng() : mulberry32((seed ^ 0xc0e3a6) >>> 0)()) * Math.PI * 2;
+    let sc = LANDMARK_SCALE * markScale, lift = 1;
     // Qual marco: o do tema ou um dos outros (`Theme.landmarks`), por um gerador à parte (o resto da peça não muda).
     let key = 'landmark', kind: Landmark = theme.landmark;
-    if (theme.landmarks?.length) {
+    if (core) {
+      key = core.key;
+      kind = core.kind;
+      sc *= core.scale;
+      lift = core.lift;
+    } else if (theme.landmarks?.length) {
       let roll = mulberry32(seed ^ 0x3a4c0)();
       for (const [i, m] of theme.landmarks.entries()) {
         if ((roll -= m.weight) >= 0) continue;
@@ -3053,13 +3068,16 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         break;
       }
     }
-    D(key, 0, 0, 0, ry, sc, WHITE);
-    const front = 0.2 * LANDMARK_SCALE * (1 + (markScale - 1) * 0.3);
+    D(key, 0, 0, 0, ry, lift === 1 ? sc : [sc, sc * lift, sc], WHITE);
+    if (core) decos[decos.length - 1].core = true;
+    // Raio de chão: o do kit (a nave, o giro das pás).
+    const span = (MARK_SPAN[kind] ?? (core ? core.foot : 0)) * sc;
+    const front = core ? span + 0.05 : 0.2 * LANDMARK_SCALE * (1 + (markScale - 1) * 0.3);
     D('fire', Math.sin(ry) * front, 0, Math.cos(ry) * front, ry, 0.38, WHITE);
     const hub = SAIL_HUB[kind];
-    if (hub) D('sails', Math.sin(ry) * hub[1] * sc, hub[0] * sc, Math.cos(ry) * hub[1] * sc, ry, sc, WHITE, 'spin-z');
-    reserved.push([0, 0, Math.max((WIDE_LANDMARKS.has(kind) ? 0.3 : 0.2) * LANDMARK_SCALE * markRoom, (MARK_SPAN[kind] ?? 0) * sc + 0.02)]);
-    markR = (MARK_SPAN[kind] ?? 0) * sc;
+    if (hub) D('sails', Math.sin(ry) * hub[1] * sc, hub[0] * sc * lift, Math.cos(ry) * hub[1] * sc, ry, sc, WHITE, 'spin-z');
+    reserved.push([0, 0, Math.max((WIDE_LANDMARKS.has(kind) ? 0.3 : 0.2) * LANDMARK_SCALE * markRoom, span + 0.02)]);
+    markR = span;
   }
 
   // --- Plantações: parcelas de terra com fileiras de plantas.
@@ -3603,7 +3621,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // O lote comprido pode ser estreito. A altura mínima da porta independe da frente.
     const s = gardenStudy ? Math.max(kind.body === 'long' ? 1.27 : 1.4, drawn) : drawn;
     const height = villageStep ? randRange(R, 0.99, 1.04) : randRange(R, 0.92, 1.12);
-    const sy = gardenStudy ? Math.max(height, 1.42 / s) : height;
+    let sy = gardenStudy ? Math.max(height, 1.42 / s) : height;
     let ry = sector >= 0 ? baseAng + (R() - 0.5) * 0.08 : baseAng + (R() < 0.5 ? 0 : Math.PI / 2) + (R() - 0.5) * 0.12;
     // 25% das casas de vila giram (um quarto delas 90°, o resto ±20°) para quebrar a grade de cumeeiras.
     if (sector >= 0) {
@@ -3677,6 +3695,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             }
           }
         }
+      }
+    }
+    // Ritmo de alturas (A6): a casa da borda da vila fica mais baixa, a do miolo como sempre; o piso de altura da porta vale depois dele.
+    if (sector >= 0) {
+      const rk = rhythm(villageCount, Math.hypot(x, z) / INR);
+      if (rk < 1) {
+        sy = gardenStudy ? Math.max(height * rk, 1.42 / s) : height * rk;
+        sc[1] = s * sy;
       }
     }
     D(`wall:${i}`, x, 0, z, ry, sc, vary(R, tc(pick(R, kind.walls)), 0.08));
@@ -4279,7 +4305,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const vSectors = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Village);
   if (vSectors.length) {
     const vg = tc(theme.ground[T.Village]);
-    const dirt = vg.clone().lerp(tc(theme.roadBed), 0.45).multiplyScalar(0.8);
+    // A terra sob as casas (A6): mais perto do chão claro da vila, para a vila não ler mais escura que o campo de dia.
+    const dirt = coreBase ? vg.clone().lerp(tc(theme.roadBed), 0.45).multiplyScalar(0.8) : vg.clone().lerp(tc(theme.roadBed), 0.3).multiplyScalar(0.9);
     // Rua e pracinha bem mais claras que o chão da vila: é a malha que faz as casas lerem em quarteirões.
     // Em quadra a rua puxa para a terra batida das estradas do tema (mais escura e mais quente que o chão claro da vila): a
     // malha de ruas se lê também onde o chão da vila já é claro (Brasil, Egito), e não só no tom branco de antes.

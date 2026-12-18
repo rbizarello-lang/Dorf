@@ -39,6 +39,7 @@ import { bandCrop } from './tulipFields';
 import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
 import { streetLightGeometry } from './kits/luzes';
+import { measureCoreMark, type CoreMark } from './villageMark';
 import { MODELO_IDS, PRIMARIAS, modeloGeometry, type ModeloId } from './kits/modelos';
 import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type ModeloKit, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
@@ -3564,6 +3565,8 @@ export class Lib {
   readonly geos = new Map<string, THREE.BufferGeometry>();
   houseMeta: HouseMeta[] = [];
   landmarkMeta: { sails: [number, number, number] | null } = { sails: null };
+  /** Marco do miolo da vila (`render/villageMark.ts`): o kit e a escala; null nos temas sem marco. */
+  coreMark: CoreMark | null = null;
   /** Altura e largura do corpo da maravilha do tema (para o andaime). */
   wonderSize = { h: 0.4, w: 0.4 };
   /** Era das casas nos pools e, por tipo de casa, a altura da chaminé dela sobre a do tema (fumaça). */
@@ -3660,6 +3663,9 @@ export class Lib {
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
     set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'tower' ? kit(prov.towerMillParts(lw, lr, ld, theme.window, DOOR)) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
+    // Marco do miolo da vila (A6): o mais alto do tema, acima de 1,6 vez a casa mais alta de todas as eras.
+    const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
+    this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
     if (theme.mill === 'windpump') set('rotor', rotorGeometry());
     gatesOf(theme).forEach((g, i) => set(`gate:${i}`, gateGeometry(g.style, g.colors)));
     if (theme.bridge) set('bridge', bridgeGeometry(theme.bridge.style, theme.bridge.colors));

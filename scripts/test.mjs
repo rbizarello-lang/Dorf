@@ -24,6 +24,7 @@ const ALL = [
   ['terrain'],
   ['living', '12'],
   ['village-core', '12'],
+  ['village-mark', '40'],
   ['synthetic'],
   ['terra-bancada', '16'],
   ['terra-view', '8'],

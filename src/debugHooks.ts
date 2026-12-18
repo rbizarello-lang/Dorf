@@ -625,6 +625,7 @@ export function installDebugHooks(ctx: DebugCtx) {
   // Paisagem viva: ligada, peças refeitas por estágio e o pior tempo de uma rodada (ms); `stages` = quantas peças têm algum estágio, por estágio 0 a 3.
   // Detalhes vivos: quantas peças há em cada camada (0 a 3) e quantas a fila refez desde o começo.
   (window as unknown as { __tiers: () => unknown }).__tiers = () => ({ tiers: world.tierHistogram(), rebakes: world.livingRebakes, force: world.tierForce, props: world.propStats() });
+  (window as unknown as { __miolo: () => unknown }).__miolo = () => ({ mark: world.lib.coreMark, villages: world.coreCells() });
   (window as unknown as { __living: () => unknown }).__living = () => ({ on: world.vivaOn, rebakes: world.livingRebakes, maxMs: world.livingMaxMs, stages: world.livingHistogram() });
   // Conferência de cena (E8, `scripts/scene-sync.mjs`): a assinatura do que cada peça tem agora, para comparar com a de uma reconstrução integral.
   // `__legalMoves` lista as jogadas válidas da peça atual; `__playMove` joga uma (com animação); `__land` faz as peças em queda assentarem no próximo quadro;
