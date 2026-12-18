@@ -915,6 +915,8 @@ export interface Theme {
      * `SWELL_DEFAULT` (`world.ts`) nos outros. Só aparência.
      */
     swell?: number;
+    /** Desnível entre as faixas de lotes da vila nas encostas rasas regionais, em unidades do mundo. */
+    villageStep?: number;
     /**
      * Relevo pela altitude (0 a 1; só com `levels`): a serra e o morro da peça crescem com o platô da casa, de 1 - 0,35·crest no
      * fundo do vale (nível 0) a 1 + 0,35·crest no nível 2 (largura e altura). Omitido = o mesmo tamanho em todo nível. Não muda

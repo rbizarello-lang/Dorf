@@ -71,6 +71,10 @@ const cases = [
   // recarga têm de dar a mesma muralha, do mesmo tamanho, e tirar a mesma decoração debaixo dela.
   { name: 'maravilha-muralha', q: 'theme=oriental&seed=5&mode=classico&viva=1', best: 160, after: 14, wonderRequired: true },
   { name: 'desfazer-rapido', q: 'theme=holanda&seed=31&mode=classico&viva=1', fuzz: 10, rng: 31, fast: true, undo: true },
+  // O corte de rocha sai quando chega a vizinha. Cotas e terraços têm que reaparecer no mesmo lugar após o replay.
+  { name: 'regional-alpes', q: 'theme=chamonix&seed=11&mode=terra&viva=1&magra=regional', fuzz: 24, rng: 11, village: true },
+  { name: 'regional-provenca', q: 'theme=provenca&seed=17&mode=terra&viva=1&magra=regional', fuzz: 26, rng: 17, fast: true, undo: true, rebuildOnUndo: true },
+  { name: 'regional-falesia', q: 'theme=egito&seed=3&mode=relevo&viva=1&magra=regional', fuzz: 16, rng: 3 },
   { name: 'desfazer-zen-era-alta', q: 'theme=holanda&seed=11&mode=zen&viva=1', best: 55, undo: true, eraRequired: 2 },
   { name: 'desfazer-exploradores-sitios', q: 'theme=brasil&seed=3&mode=exploradores&viva=0', best: 20, undo: true, siteRequired: true },
   { name: 'desfazer-entrepostos', q: 'theme=inverno&seed=4&mode=entrepostos&layout=forquilha&freight=madeira', best: 12, undo: true, portsRequired: true },
@@ -147,7 +151,13 @@ for (const c of cases) {
       t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    const play = (m) => page.evaluate(([q, r, rot]) => window.__playMove(q, r, rot), m);
+    const play = (m) => page.evaluate(([q, r, rot, undo]) => {
+      const ok = window.__playMove(q, r, rot);
+      // A carta fica registrada na jogada. O diálogo só aparece depois da animação, por isso usamos o gancho
+      // que aceita a primeira carta pendente, sem jogar a peça que ele sugere. A recarga fica livre para desfazer.
+      if (ok && undo) window.__bestMove();
+      return ok;
+    }, [...m, !!c.undo && new URLSearchParams(c.q).get('magra') === 'regional']);
     const played = [];
     let wetTouches = 0;
     if (c.best) {
@@ -186,6 +196,7 @@ for (const c of cases) {
     }
     if (c.undo) await page.evaluate(() => { window.__bestMove(); }); // Fecha a última carta antes do replay.
     await settle();
+    if (c.undo && c.fuzz && played.length !== c.fuzz) problems.push(`roteiro incompleto: ${played.length} de ${c.fuzz} jogadas`);
     if (c.ascentRequired) {
       const a = await page.evaluate(() => window.__ascents());
       if (!a.paths || !a.played) problems.push(`o caso dirigido não exercitou a cordada (${a.paths} trilhas, ${a.played} subidas ao vivo)`);
@@ -238,13 +249,14 @@ for (const c of cases) {
       }
       if (c.portsRequired && rep.ports !== 3) problems.push(`Entrepostos sem os três cais: ${rep.ports}`);
       const result = await page.evaluate(() => window.__undoMove());
-      if (!result.undone || !result.incremental) throw new Error(`o desfazer não foi incremental: ${JSON.stringify(result)}`);
-      note += '; desfazer incremental';
+      if (!result.undone || result.incremental !== !c.rebuildOnUndo) throw new Error(`caminho inesperado no desfazer: ${JSON.stringify(result)}`);
+      note += c.rebuildOnUndo ? '; desfazer com reconstrução' : '; desfazer incremental';
       await settle();
       const undone = await page.evaluate(() => window.__sceneSig());
       if (undone.settled !== full.settled - 1) problems.push('o desfazer não retirou exatamente uma peça');
       await page.evaluate(() => window.__rebuildScene());
       await settle();
+      if (await page.evaluate(() => window.__tiles().length) !== rep.settled - 1) problems.push('desfazer não retirou exatamente uma peça');
       const prefix = await page.evaluate(() => window.__sceneSig());
       for (const d of [...diffPieces(undone, prefix, checkWater), ...diffTotals(undone, prefix)]) problems.push(`desfazer x reconstrução do prefixo: ${d}`);
       // A peça da vez volta a ser a mesma. A última jogada, refeita, deve reproduzir a cena inicial.
