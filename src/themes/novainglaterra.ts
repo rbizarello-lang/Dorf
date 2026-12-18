@@ -91,6 +91,8 @@ export const novainglaterra: Theme = {
   flowers: ['#7b5aa6', '#d8b21f', '#d9721f'],
   // Beira de mata de outono: o sumagre de espigas vermelhas e a samambaia.
   undergrowth: { bush: 'sumac', bushAccent: '#a02a22', grass: 'fern' },
+  // Clareiras na folhagem de outono em terra seca. A faixa de mata junto da água permanece fechada.
+  forestOpen: { dry: 0.86, wet: 1 },
   // Arrumação (onda 4 do estudo da vegetação): os bordos na beira da estrada e o olmo do largo da vila.
   hedgerows: [{ geo: 'sugarmaple', colors: ['#e08a2a', '#d9741e', '#c8521f'], along: 'via', chance: 0.45, gap: 0.22 }],
   squareTree: { geo: 'elm', colors: ['#e0b02b', '#d9a02b'], scale: 2.1 },
