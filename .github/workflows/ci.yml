@@ -43,6 +43,9 @@ jobs:
       # A trava local da main (.claude/hooks/guard-main.mjs): o gancho só roda no computador, o teste dele roda aqui.
       - run: node scripts/guard-main.test.mjs
       - run: npm run build
+      # O build de ferramentas (mesa de ajuste, publicado em /ferramentas/) e a prova de que o jogo não leva nada dele.
+      - run: npm run build:ferramentas
+      - run: node scripts/ferramentas.mjs estatico
 
   smoke:
     runs-on: ubuntu-24.04
@@ -75,6 +78,12 @@ jobs:
           (cd dist && python3 -m http.server 4173 >/dev/null 2>&1 &)
           sleep 1
           node scripts/pwa.mjs http://127.0.0.1:4173/
+      # A mesa de ajuste no navegador (~1 min): abre, trava valores, reabre pelo endereço, isola o save do jogo.
+      - name: Mesa de ajuste
+        if: matrix.group == 'orcamento'
+        run: |
+          npm run build:ferramentas
+          node scripts/ferramentas.mjs
       - name: Clima dos temas
         if: matrix.group == 'webgpu'
         run: |

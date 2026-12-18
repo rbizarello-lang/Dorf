@@ -211,6 +211,8 @@ export const egito: Theme = {
   weather: { kind: 'dust', colors: ['#e8cf9a', '#d9b874'], density: 0.55 },
   sparkle: '#fff2b8',
   ui: { accent: '#94600f', panel: '#fbf5e6', ink: '#3a2a14', soft: '#7d6640', frame: 'papiro', emblem: 'sol' },
+  // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6): o deserto em volta mais escuro, sem tabela de cor.
+  art: { land: 0.75, lutK: 0, shadow: [0.09, 0.14, 0.32] },
   grade: { shadow: '#4a6a9a', light: '#ffc86a', saturation: 1.04 },
   atmos: { haze: 1.45, hazeColor: '#e6d2a4', wind: 0.65, filter: [1.05, 1, 0.9] },
   // Luz de rua (estudo da luz, onda 2): o braseiro de barro sobre tripé de madeira.

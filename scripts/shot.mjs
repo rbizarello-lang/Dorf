@@ -26,7 +26,8 @@ try {
       const path = `${dir}/${name}.png`;
       const cinema = new URLSearchParams(q).get('quality') === 'cinema';
       const timeoutMs = Number(process.env.VISUAL_TIMEOUT ?? Math.max(cinema ? 600_000 : 90_000, minWaitMs + 30_000));
-      await page.goto(url);
+      // Em 4K por software a página pode passar dos 30 s padrão antes do `load`: o prazo é o mesmo da checagem visual.
+      await page.goto(url, { timeout: timeoutMs });
       const ready = await waitForVisualReady(page, { mode, minWaitMs, timeoutMs });
       const captured = canCapture(ready);
       if (captured) await page.screenshot({ path, timeout: cinema ? 600_000 : 120_000 });

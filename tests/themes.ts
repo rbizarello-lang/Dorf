@@ -39,6 +39,17 @@ for (const t of THEMES) {
   ok(t.houses.every((h) => h.walls.length > 0 && h.roofs.length > 0 && h.weight > 0), `${t.id}: casas com cores e peso`);
   ok(Math.abs(t.forest.reduce((s, f) => s + f.weight, 0) - 1) < 0.05, `${t.id}: pesos das árvores somam ~1`);
   ok(!!t.eras && t.eras.length === 4 && !!t.wonder && !!t.music && !!t.folk, `${t.id}: eras, maravilha, música e aldeões`);
+  // Pacote de arte (`Theme.art`, A1 da direção de arte): multiplicadores e forças em faixas que não apagam nem estouram o entorno.
+  const art = t.art;
+  if (art) {
+    const inRange = (v: number | undefined, lo: number, hi: number) => v === undefined || (Number.isFinite(v) && v >= lo && v <= hi);
+    ok(inRange(art.sea, 0.3, 1.2) && inRange(art.land, 0.5, 1.2) && inRange(art.horizon, 0, 1) && inRange(art.lutK, 0, 1) && inRange(art.cloudGlint, 0, 1.5), `${t.id}: números do pacote de arte nas faixas`);
+    ok(!art.landTint || art.landTint.every((c) => inRange(c, 0.7, 1.2)), `${t.id}: tom do entorno seco perto do neutro`);
+    ok(!art.shadow || art.shadow.every((c) => inRange(c, 0, 0.5)), `${t.id}: sombra fria sem estourar`);
+    ok(!art.lagoon || /^#[0-9a-f]{6}$/i.test(art.lagoon), `${t.id}: fundo da lagoa em hex`);
+    // Receita dos temas secos (proposta 6): entorno mais escuro e sem tabela de cor. Os de mar escurecem o mar, não a terra.
+    if (t.surround === 'areia' || t.surround === 'chapada') ok((art.land ?? 1) < 0.9 && art.lutK === 0, `${t.id}: tema seco com a receita seca`);
+  }
 }
 
 // --- ?theme= e tema salvo antigos

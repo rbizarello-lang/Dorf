@@ -29,10 +29,12 @@ import { autoStartTier, gpuName, tierForGpu } from './render/gpuTier';
 import { A as FOG } from './render/atmosphere';
 import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
 import { boardClarity } from './render/boardClarity';
+import { enableArte, parseArte } from './render/arte';
 import { FX_FLAGS, P, SHARP_BASE } from './render/post';
 import { U } from './render/materials';
 import { LUZ, setLanding, setSeamOff, WEATHER_SECONDS, World, type Luz } from './render/world';
 import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase } from './render/tileBuilder';
+import { setCoreBase } from './render/villageMark';
 import { setMarkLightsBase } from './render/kits/luzes';
 import { setBushBase } from './render/kits/flora';
 import { setLanternBase, setTreeBase } from './render/lib';
@@ -115,7 +117,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -170,6 +172,9 @@ function bootDone(now = false) {
 }
 // Um erro antes do primeiro quadro não pode deixar a tela de abertura parada para sempre por cima do jogo.
 for (const ev of ['error', 'unhandledrejection']) window.addEventListener(ev, () => bootDone(true), { once: true });
+// Pacote de arte da direção de arte (A1 e A2, `src/render/arte.ts`): com `?arte` (ou `?traco=N`) os nós entram nos shaders e no pós
+// antes de o mundo nascer; sem a chave o jogo compila como sempre. As partes ligadas vêm da lista fixa (`parseArte`, invariante 12).
+if (params.has('arte') || params.has('traco')) enableArte();
 async function createWorld(): Promise<World> {
   try {
     // ?webgl força o backend WebGL2 (para comparar com o WebGPU).
@@ -242,6 +247,11 @@ if (params.get('vegetacao') === 'base') {
   const e = params.get('estacao');
   if (e === '0' || e === '1' || e === '2' || e === '3') world.seasonForce = Number(e) as 0 | 1 | 2 | 3;
 }
+// Ritmo do mundo (A4 da direção de arte, `core/worldRhythm.ts`), ensaios até o Roger ver na placa dele: `?fusao=1` (ou `#fusao=1`)
+// faz a estação caminhar em ~5 s do mundo e a hora em ~8 s, com entrada e saída suaves; `?vento=1` (ou `#vento=1`), um vento só:
+// copas e plantações dobram com a rajada que corre no chão, e nuvens e névoa andam no rumo dela. Sem as chaves, como sempre.
+world.fade = params.get('fusao') === '1';
+U.oneWind.value = params.get('vento') === '1' ? 1 : 0;
 // `?mata=base`: a mata de antes do item 2.3 da rodada 2 (chão claro, copas menores), para capturas antes e depois.
 setForestBase(params.get('mata') === 'base');
 // `?vila=base`: a vila sem os quintais e as muretas do item 3.1 da rodada 2, para capturas antes e depois.
@@ -261,6 +271,8 @@ setBushBase(params.get('arbustos') === 'base');
 // `?arvores=base` (ou `#arvores=base`): as árvores de antes das de miniatura, para capturas antes e depois com o mesmo build.
 setTreeBase(params.get('arvores') === 'base');
 setRowBase(params.get('quadra') === 'base');
+// Vila com centro (A6): `?miolo=base` volta à vila sem o marco do miolo, sem o ritmo de alturas e com a terra escura sob as casas.
+setCoreBase(params.get('miolo') === 'base');
 setSeamOff(params.get('realce') === '0');
 // `?pouso=curto` (sem a antecipação) e `?pouso=base` (o pouso de antes, efeitos no clique): o ritmo do pouso lado a lado (landing.ts).
 {
@@ -3441,6 +3453,11 @@ function start(data: unknown) {
   if (params.get('nitidez') === 'base' || params.get('nitidez') === 'meia') P.blurPx.value = 0;
   // `?lente=base` (ou `#lente=base`): a franja colorida da lente de antes (em fração da largura, sem teto), para capturas antes e depois.
   if (params.get('lente') === 'base') P.lensBase.value = 1;
+  // `?foco=base` (ou `#foco=base`): o foco de antes da A5 (a faixa nítida que não olha a ilha e o pé da tela que amolece em 4K).
+  if (params.get('foco') === 'base') {
+    world.isleFocus = false;
+    P.blurRows.value = 0;
+  }
   // `?lajes=base` (ou `#lajes=base`): as casas vazias com a laje cheia de antes, em vez do contorno em repouso (antes e depois com o mesmo build).
   if (params.get('lajes') === 'base') world.slotsRest = false;
   // `?nevoa=base` (ou `#nevoa=base`): a névoa rasteira de antes, que cobria o mar e a ilha no amanhecer e no entardecer.
@@ -3448,6 +3465,13 @@ function start(data: unknown) {
   // `?brilho=base` (ou `#brilho=base`): o brilho do sol no mar sem o teto pela variação da normal no pixel.
   if (params.get('brilho') === 'base') world.seaGlintCap = false;
   if (params.has('calcada')) U.pave.value = 1;
+  // Pacote de arte (A1 e A2): `?arte=1` liga o mar, o entorno, a tabela e a sombra; `?arte=1,pintor,traco` também a luz de pintor e o
+  // traço fino; `?arte` sem valor só compila, para `__arte` ligar e desligar na mesma carga. `?traco=240..1080`: divisor da largura do traço.
+  if (params.has('arte')) world.setArte(parseArte(params.get('arte')));
+  {
+    const td = numQ('traco', 240, 1080);
+    if (td !== undefined) P.inkDiv.value = td;
+  }
   // Mundo em miniatura (docs/propostas/miniatura/): a opção "Maquete" de Aa ou `?miniatura` (`miniParts`, acima). `__mini()` devolve o centro
   // e o raio da base e onde anda a joaninha (só os números do foco com a base desligada), e deixa mexer no foco sem recompilar.
   if (miniParts().length) world.setMiniatura(miniParts());
@@ -3593,6 +3617,12 @@ installDebugHooks({
     rotSteps = v;
   },
 });
+
+// Mesa de ajuste (src/ferramentas/): só no build de ferramentas. No build do jogo o modo é outro, a condição vira falsa e o
+// import sai do pacote inteiro (`node scripts/ferramentas.mjs` confere que o jogo não leva a mesa).
+// O `ajuste=` (valores que o botão "copiar" escreve) é lido aqui, como todo parâmetro, e limpo pela lista fixa de src/ferramentas/valores.ts.
+// Não é `mesa=`: esse é o ensaio `?mesa=clara` (boardClarity.ts), que a mesa de ajuste também pode abrir.
+if (import.meta.env.MODE === 'ferramentas') void import('./ferramentas/mesa').then((m) => m.instalaMesa(world, params.get('ajuste') ?? hashParams.get('ajuste')));
 
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 hot?.snapshot?.(() => ({ ...snapshot(), theme: theme.id }));
