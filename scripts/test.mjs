@@ -41,6 +41,7 @@ const ALL = [
   ['crop-far'],
   ['camera-rest'],
   ['life-upload'],
+  ['zoom-standby'],
   ['modelos'],
   ['ground-mesh'],
   ['undo-ground'],

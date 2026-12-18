@@ -1169,6 +1169,28 @@ export class Life {
     p.commit(1);
   }
 
+  /** Dimensiona os lotes ocultos antes de preparar o material. Se crescerem no
+   * primeiro zoom, o three perde o programa da malha que foi substituída. */
+  nearMeshes() {
+    const sizes = new Map<string, number>();
+    const add = (key: string) => sizes.set(key, (sizes.get(key) ?? 0) + 1);
+    for (const w of this.workers) add(w.key);
+    for (const w of this.idlers) add(w.key);
+    for (const v of this.villagers) add(v.kit);
+    for (const v of this.movers) if (v.folk) add('folk:sack');
+    if (this.villagers.length) {
+      for (const key of ['folk:walk', 'folk:basket']) if (this.pool(key)) sizes.set(key, sizes.get(key) ?? 0);
+    }
+    const result: THREE.InstancedMesh[] = [];
+    for (const [key, p] of this.pools) {
+      if (!sizes.has(key) && key !== 'fish' && key !== 'yard:hen') continue;
+      p.ensure((sizes.get(key) ?? 0) - 1);
+      p.mesh.visible = false;
+      result.push(p.mesh);
+    }
+    return result;
+  }
+
   private updateFolk(dt: number) {
     this.home = THREE.MathUtils.clamp(this.home + (this.night > 0.6 ? -dt : dt), 0, 1);
     const show = this.folkNear && this.home > 0;

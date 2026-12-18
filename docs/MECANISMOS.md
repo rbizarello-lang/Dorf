@@ -91,3 +91,7 @@ Em Relevo e Terra contínua, `?magra=regional` permite dividir os lotes da vila 
 
 São opcionais no tema (`gate` ou a lista `gates`, `bridge`) e não pontuam. O `buildTile` decide onde entram sem sorteio: o portal na primeira borda de estrada vizinha de vila, a ponte no meio de um rio de 2 bordas com vila numa margem. Para um tema novo, basta escolher o estilo e as duas cores.
 
+
+## Fachadas regionais
+
+O campo opcional `HouseKind.architecture` seleciona a silhueta em `?jardins=vivos`. A Nova Inglaterra usa `saltbox`, `frontgable` e `federal`. A Capadócia usa `ashlar`, `stepped` e `drum`. Sem a chave ou sem o campo valem os kits comuns.

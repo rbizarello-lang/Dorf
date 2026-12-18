@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
+import { gardenStudy } from '../boardClarity';
 
 // Kits da Holanda Dourada (etapa T1). Arquivo à parte para o merge dos temas ser fácil: lib.ts só chama estas
 // funções num `case`. Cada uma devolve `Part[]` (o lib.ts junta com o `kit()` dele). Só importa o TIPO de lib.ts,
@@ -119,13 +120,15 @@ export function tulipParts(shoot = false, far = false): Part[] {
     const sides = far ? 4 : 5;
     const ring = (r: number, h: number, edge = false): V3[] => Array.from({ length: sides }, (_, i) => {
       const a = i * Math.PI * 2 / sides;
-      const tip = edge && !far ? (i === 1 || i === 3 ? 0.0035 : 0) : 0;
-      return [r * scale * Math.cos(a), stem + (h + tip) * scale, r * scale * Math.sin(a)];
+      const tip = edge && !far ? (i === 1 || i === 3 ? (gardenStudy ? 0.0055 : 0.0035) : 0) : 0;
+      const asymmetry = gardenStudy && edge && i % 2 ? 0.91 : 1;
+      return [r * scale * Math.cos(a) * asymmetry, stem + (h + tip) * scale, r * scale * Math.sin(a) * asymmetry];
     });
     // De longe o copo de 4 lados é um pouco mais largo: cobre o que o de 5 e o miolo cobriam vistos de cima.
-    const rim = ring(far ? 0.016 : 0.013, 0.020, true);
-    const shoulder = index === 0 && !far ? ring(0.015, 0.010) : rim;
-    const base: V3 = [0, stem, 0], inside: V3 = [0, stem + 0.008 * scale, 0];
+    // No estudo, o copo alto e fechado deixa a pétala ler de perfil e guarda uma cavidade rasa na boca.
+    const rim = gardenStudy ? ring(far ? 0.0125 : 0.012, 0.027, true) : ring(far ? 0.016 : 0.013, 0.020, true);
+    const shoulder = index === 0 && !far ? ring(gardenStudy ? 0.0132 : 0.015, gardenStudy ? 0.015 : 0.010) : rim;
+    const base: V3 = [0, stem, 0], inside: V3 = [0, stem + (gardenStudy ? 0.021 : 0.008) * scale, 0];
     const outsideFaces: number[] = [], insideFaces: number[] = [];
     for (let i = 0; i < rim.length; i++) {
       const j = (i + 1) % rim.length;
@@ -136,8 +139,8 @@ export function tulipParts(shoot = false, far = false): Part[] {
     const pose = (g: THREE.BufferGeometry) => g.rotateZ(tilt).rotateY(yaw).translate(x, 0, z);
     const stalk = new THREE.CylinderGeometry(0.0015, 0.0025, stem + 0.001, 3, 1, true).translate(0, stem / 2, 0);
     if (!far) parts.push({ geo: pose(stalk), color: '#547444' });
-    parts.push({ geo: pose(geo(outsideFaces)), color: '#fff', tint: 1, grad: [0.76, 1.16, stem, stem + 0.023 * scale] });
-    if (!far) parts.push({ geo: pose(geo(insideFaces)), color: '#ebebeb', tint: 1, grad: [0.68, 1.12, stem + 0.005 * scale, stem + 0.023 * scale] });
+    parts.push({ geo: pose(geo(outsideFaces)), color: '#fff', tint: 1, round: gardenStudy, grad: gardenStudy ? [0.78, 1.08, stem, stem + 0.03 * scale] : [0.76, 1.16, stem, stem + 0.023 * scale] });
+    if (!far) parts.push({ geo: pose(geo(insideFaces)), color: gardenStudy ? '#f4f4f4' : '#ebebeb', tint: 1, round: gardenStudy, grad: gardenStudy ? [0.82, 1.06, stem + 0.02 * scale, stem + 0.03 * scale] : [0.68, 1.12, stem + 0.005 * scale, stem + 0.023 * scale] });
   }
   return parts;
 }

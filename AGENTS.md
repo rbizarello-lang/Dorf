@@ -152,3 +152,9 @@ A regra de cada uma; por extenso, com o porquê e as armadilhas, em `docs/INVARI
 - **Pendente:** medir em GPU real mapas grandes, Baixa e Média, placa integrada e celular (a referência RTX 3060 de 61 peças está em `BENCH.md`); os kits de fidelidade histórica que faltam (`docs/TEMAS.md`, fim); bandeiras (`docs/VIABILIDADE.md` §12); as folgas de otimização conhecidas (`docs/VIABILIDADE.md` §5 e `docs/propostas/otimizacao/PLANO.md`).
 - **Histórico:** as versões e o que cada uma trouxe estão em `docs/VIABILIDADE.md` (Apêndice A) e `docs/IDEIAS_AOE.md`; cada frente de dezembro de 2026, em `docs/propostas/`.
 - **Publicação:** o GitHub Pages (`.github/workflows/pages.yml`) publica o `dist/` da `main` só depois que a CI dela passa: o job `porteiro` exige CI verde, sobre a `main` deste repositório, com o commit ainda na ponta. A página muda uns 15 minutos depois do merge. O `base` do Vite fica em `'./'` de propósito. Detalhes em `docs/TESTES.md`.
+
+## Ensaios do tabuleiro
+
+Experimentos de computador. Use `?mesa=clara` para ajustar a leitura e o enquadramento inicial da Maquete (`&enquadra=0` mantém a câmera). `?jardins=vivos` ativa as variantes de vilas, plantas e tulipas. `?blocos=justos` ajusta o volume de cada bloco e `?blocos=faixas` também recorta por faixa. `?agua=indexada` compartilha vértices da água. `?preparo=zoom` reserva o outro nível de detalhe. `?lotes=talhoes` regionaliza tulipas permanentes e `?lotes=verdes` estende a divisão aos cultivos e à vegetação baixa. Combine as opções com `&`. No toque e sem chaves os ensaios ficam desligados.
+
+A seleção em `src/render/boardClarity.ts` usa listas fixas e é lida na abertura. Recarregue a página ao comparar o mesmo mapa.

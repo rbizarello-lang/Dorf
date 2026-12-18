@@ -62,9 +62,9 @@ export const novainglaterra: Theme = {
   // verticais vermelhas (tinta caseira de óxido de ferro, leite e cal) e o sobrado Federal de quatro águas. Telhado de
   // telha de madeira acinzentada.
   houses: [
-    { weight: 0.45, body: 'cottage', roof: 'gable', walls: ['#f2eee4', '#f6f2ea', '#ebe5d6'], roofs: ['#6e655c', '#7a6e62', '#5e5852'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
-    { weight: 0.35, body: 'long', roof: 'gable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#5e5852', '#6e655c'], trim: '#ede8dc', trimStyle: 'tabuado' },
-    { weight: 0.2, body: 'tall', roof: 'hip', walls: ['#ede8dc', '#e8e0cc'], roofs: ['#4e4c50', '#5a5654'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
+    { weight: 0.45, body: 'cottage', roof: 'gable', architecture: 'saltbox', walls: ['#f2eee4', '#f6f2ea', '#ebe5d6'], roofs: ['#6e655c', '#7a6e62', '#5e5852'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
+    { weight: 0.35, body: 'long', roof: 'gable', architecture: 'frontgable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#5e5852', '#6e655c'], trim: '#ede8dc', trimStyle: 'tabuado' },
+    { weight: 0.2, body: 'tall', roof: 'hip', architecture: 'federal', walls: ['#ede8dc', '#e8e0cc'], roofs: ['#4e4c50', '#5a5654'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
   ],
 
   // Marco: a casa de reunião congregacional de tábuas brancas, com a torre de campanário, lanterna e agulha, em escala e esculpida.

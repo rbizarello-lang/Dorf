@@ -80,3 +80,7 @@ RUNS=300:high node scripts/stress.mjs                      # tabela de desempenh
 ## Publicação (GitHub Pages)
 
 O GitHub Pages (`.github/workflows/pages.yml`) publica o `dist/` da `main` em `https://rbizarello-lang.github.io/Dorf/`, e só depois que a CI da `main` passa: o fluxo é disparado pelo fim da CI (`workflow_run`) e o job `porteiro` só deixa publicar se ela terminou verde, rodou sobre a `main` deste repositório e o commit testado ainda é a ponta da `main` (com vários merges seguidos, só o último é publicado). A página muda uns 15 minutos depois do merge; CI vermelha ou cancelada não publica nada. O disparo manual republica a ponta da `main`, e só com CI verde para o mesmo commit. O arquivo só vale na versão que está na `main`: mudança nele não é exercitada no pull request. O ambiente `github-pages` precisa incluir a branch `main` nas regras de deploy. O `base` do Vite fica em `'./'` de propósito, para o arquivo único funcionar nesse caminho. `scripts/artifact.mjs` continua gerando a página sem as tags de documento, para outro formato.
+
+## Ensaios do tabuleiro no computador
+
+Após o build, execute `JARDINS=1 npm run scene` para combinar jardins, água indexada, mesa clara e blocos justos. No PowerShell defina a variável de ambiente antes do comando. Confira as divisas com `node scripts/river-seams.mjs --jardins --agua-indexada`. O teste `zoom-standby` verifica as listas permitidas, a reserva de instâncias e os lotes. Veja também [lacunas de cobertura](propostas/retalhos-fluxo/PENDENCIAS.md).

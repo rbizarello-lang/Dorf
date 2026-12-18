@@ -99,6 +99,8 @@ export interface HouseKind {
   weight: number;
   body: BodyStyle;
   roof: RoofStyle;
+  /** Silhueta e acabamento do estudo de aldeias. Conserva o corpo e as dimensões usadas na implantação. */
+  architecture?: 'saltbox' | 'frontgable' | 'federal' | 'ashlar' | 'stepped' | 'drum';
   /** Cores de parede (sorteadas por casa). */
   walls: string[];
   /** Cores de telhado (sorteadas por casa). */

@@ -12,6 +12,7 @@ type WaterSlot = {
   count: number;
   chunk: { water: { geometry: {
     drawRange: { start: number; count: number };
+    getIndex(): { getX(i: number): number } | null;
     getAttribute(name: 'position' | 'wbed'): { array: ArrayLike<number> };
   } } };
 };
@@ -31,16 +32,18 @@ function frame(q: number, r: number, side: number) {
 
 // Projeta a malha real na tangente da borda. Os vértices molhados da emenda pertencem a
 // triângulos do rio. A profundidade assinada delimita as margens dentro desses triângulos.
-function mouth(vertices: ArrayLike<number>, depths: ArrayLike<number>, start: number, count: number, q: number, r: number, side: number): Mouth {
+function mouth(vertices: ArrayLike<number>, depths: ArrayLike<number>, start: number, count: number, q: number, r: number, side: number, index?: { getX(i: number): number } | null): Mouth {
   const { x, z, mx, mz } = frame(q, r, side);
   const samples = new Map<number, number>();
-  for (let i = start * 3; i < (start + count) * 3; i += 3) {
+  for (let corner = start; corner < start + count; corner++) {
+    const v = index?.getX(corner) ?? corner;
+    const i = v * 3;
     const dx = vertices[i] - mx, dz = vertices[i + 2] - mz;
     if (Math.abs(dx * x + dz * z) > 1e-5) continue;
     const t = dx * -z + dz * x;
     if (Math.abs(t) > 0.5 + 1e-5) continue;
     const k = Math.round(t * 1e5) / 1e5;
-    samples.set(k, Math.max(samples.get(k) ?? -Infinity, depths[i / 3 * 4 + 3]));
+    samples.set(k, Math.max(samples.get(k) ?? -Infinity, depths[v * 4 + 3]));
   }
   const points = [...samples].sort(([a], [b]) => a - b);
   const first = points.findIndex(([, d]) => d > 0);
@@ -58,7 +61,7 @@ const width = (m: Mouth) => m[1] - m[0];
 const show = (m: Mouth) => width(m).toFixed(4);
 const oppositeMouth = (m: Mouth): Mouth => [-m[1], -m[0]];
 
-export async function run(control = false) {
+export async function run(control = false, indexed = false) {
   const errors: string[] = [];
   const observations: string[] = [];
   const check = (condition: boolean, label: string) => { if (!condition) errors.push(label); };
@@ -94,6 +97,8 @@ export async function run(control = false) {
     }
     for (const [chunk, ranges] of chunks) {
       const geometry = chunk.water.geometry;
+      const index = geometry.getIndex();
+      check(Boolean(index) === indexed, label + ': formato de malha diferente do solicitado');
       const p = geometry.getAttribute('position').array;
       const drawn = geometry.drawRange.start + geometry.drawRange.count;
       const owned = new Uint8Array(drawn);
@@ -102,8 +107,10 @@ export async function run(control = false) {
         for (let v = start; v < start + count; v++) owned[v]++;
       }
       for (let v = 0; v < drawn; v += 3) {
-        const i = 3 * v;
-        const dead = [0, 1, 2].every(k => p[i + k] === p[i + k + 3] && p[i + k] === p[i + k + 6]);
+        const a = 3 * (index?.getX(v) ?? v);
+        const b = 3 * (index?.getX(v + 1) ?? v + 1);
+        const c = 3 * (index?.getX(v + 2) ?? v + 2);
+        const dead = [0, 1, 2].every(k => p[a + k] === p[b + k] && p[a + k] === p[c + k]);
         if (owned[v] > 1 || (!owned[v] && !dead)) {
           errors.push(label + ': faixa de água sobreposta ou triângulo antigo visível');
           break;
@@ -115,7 +122,7 @@ export async function run(control = false) {
     const slot = internal.waterSlots.get(board.get(p.q, p.r)!.key);
     if (!slot) throw new Error(`água não assentada em ${p.q},${p.r}`);
     const g = slot.chunk.water.geometry;
-    return mouth(g.getAttribute('position').array, g.getAttribute('wbed').array, slot.start, slot.count, p.q, p.r, side);
+    return mouth(g.getAttribute('position').array, g.getAttribute('wbed').array, slot.start, slot.count, p.q, p.r, side, g.getIndex());
   };
   const paired = (a: Placement, b: Placement, board: Board, side: number, label: string) => {
     const left = stage(a, board, side);
