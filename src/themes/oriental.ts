@@ -308,7 +308,7 @@ export const oriental: Theme = {
   sparkle: '#fff0f6',
   ui: { accent: '#b23a2e', panel: '#f6f8f2', ink: '#1e2624', soft: '#66756d', frame: 'seda', emblem: 'sakura' },
   // Xilogravura: as 16 cores de gravura do estudo (o azul da Prússia do mar de Hiroshige, o sumi, o vermelho do selo); as três primeiras são a água.
-  quadro: { style: 'woodblock', colors: ['#1f3557', '#3d6488', '#86a7b5', '#d5dbd2', '#efe5cf', '#2a2522', '#b8432f', '#e2b39b', '#d8b46a', '#9aa25a', '#5d7a45', '#33492f', '#7a4a2e', '#b09878', '#6d747a', '#454c55'], water: 3, title: 'Terraços', sheet: '#efe7d4', ink: '#2a2522', accent: '#b23a2e', second: '#e2c478' },
+  quadro: { style: 'woodblock', colors: ['#1f3557', '#3d6488', '#86a7b5', '#d5dbd2', '#efe5cf', '#d9caa6', '#c2ad86', '#2a2522', '#b8432f', '#e2b39b', '#d8b46a', '#9aa25a', '#5d7a45', '#33492f', '#7a4a2e', '#b09878', '#6d747a', '#454c55'], water: 3, title: 'Terraços', sheet: '#efe7d4', ink: '#2a2522', accent: '#b23a2e', second: '#e2c478' },
   grade: { shadow: '#4f7f8a', light: '#f6dcc4', saturation: 0.92 },
   atmos: { haze: 1.1, hazeColor: '#e2ece6', wind: 0.6, filter: [1, 1, 1] },
   season: 0,
