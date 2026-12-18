@@ -68,7 +68,8 @@ async function navegador() {
     // 2. A mesa, na mesma origem, com o service worker do jogo ativo.
     const page = await context.newPage();
     watch(page);
-    await page.goto(`${base}ferramentas/?webgl&theme=holanda&seed=7`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    // Com um ensaio do Astra ligado (`?mesa=clara`): o endereço do botão precisa mantê-lo, e o `ajuste=` da mesa não pode pisar nele.
+    await page.goto(`${base}ferramentas/?webgl&theme=holanda&seed=7&mesa=clara`, { waitUntil: 'domcontentloaded', timeout: 90000 });
     ok((await page.title()).startsWith('Mesa de ajuste'), `o endereço da mesa abre a mesa, não o jogo guardado (título "${await page.title()}")`);
     await page.waitForFunction(() => typeof window.__mesa === 'function', null, { timeout: 90000 });
     const m = await page.evaluate(() => window.__mesa());
@@ -91,7 +92,7 @@ async function navegador() {
     ok(t.m.valores.P?.saturation === 1.23 && t.m.valores.A?.mist === 0.5, 'os valores tocados ficam guardados');
     ok(Math.abs(t.sat - 1.23) < 1e-6 && Math.abs(t.mist - 0.5) < 1e-6, `a trava segura os valores depois de vários quadros (saturação ${t.sat}, névoa ${t.mist})`);
     ok(t.m.texto.includes('P.saturation.value = 1.23;') && t.m.texto.includes('A.mist.value = 0.5;'), 'o texto copiado tem as linhas de código');
-    ok(/\/ferramentas\/(index\.html)?\?[^#]*theme=holanda[^#]*#mesa=[A-Za-z0-9_-]+$/.test(t.m.endereco), `o endereço volta para a mesa, com o tema e a semente (${t.m.endereco.slice(base.length, base.length + 40)}…)`);
+    ok(/\/ferramentas\/(index\.html)?\?[^#]*theme=holanda[^#]*#ajuste=[A-Za-z0-9_-]+$/.test(t.m.endereco) && t.m.endereco.includes('mesa=clara'), `o endereço volta para a mesa, com o tema, a semente e o ensaio (${t.m.endereco.slice(base.length, base.length + 40)}…)`);
 
     // 4. O endereço reabre a mesa com os mesmos números; um nome estranho no meio é ignorado.
     // O SwiftShader com três jogos abertos não carrega no tempo: fecha a mesa anterior e o jogo já só guarda a chave.

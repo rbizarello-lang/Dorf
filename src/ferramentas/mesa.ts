@@ -21,8 +21,8 @@ const ehNum = (u: Uni | undefined): u is { value: number } => !!u && typeof u.va
 const ehTrio = (u: Uni | undefined): u is { value: THREE.Color | THREE.Vector3 } =>
   !!u && typeof u.value === 'object' && u.value !== null && typeof (u.value as { fromArray?: unknown }).fromArray === 'function';
 
-/** `mesa` é o texto do parâmetro `mesa=` (query ou hash), lido em main.ts como os outros parâmetros (invariante 12). */
-export function instalaMesa(world: World, mesa: string | null) {
+/** `ajuste` é o texto do parâmetro `ajuste=` (query ou hash), lido em main.ts como os outros parâmetros (invariante 12). */
+export function instalaMesa(world: World, ajuste: string | null) {
   const estudo = LUZ.estudo!;
   const gold = estudo.gold!;
   const estudoAntes = { az: estudo.az, drop: estudo.drop, minElev: estudo.minElev, key: estudo.key, fill: estudo.fill, gold: { ...gold } };
@@ -121,8 +121,9 @@ export function instalaMesa(world: World, mesa: string | null) {
   const endereco = () => {
     // Tema, semente e hora da query continuam: o mesmo tabuleiro volta com os mesmos números.
     const url = new URL(location.href);
-    url.searchParams.delete('mesa');
-    url.hash = `mesa=${codifica(vals)}`;
+    // Os ensaios da query (`?mesa=clara`, `?jardins=vivos`...) ficam: o ajuste vale sobre eles.
+    url.searchParams.delete('ajuste');
+    url.hash = `ajuste=${codifica(vals)}`;
     return url.toString();
   };
   const texto = () => `// Mesa de ajuste: ${conta(vals)} valores (${world.timeOfDay}, tema ${world.theme?.id ?? '?'})\n${trecho(vals, estudoAntes).join('\n')}\n// Reabrir a mesa com estes números:\n// ${endereco()}`;
@@ -173,7 +174,7 @@ export function instalaMesa(world: World, mesa: string | null) {
   fp.open();
 
   // Reabre com os números de um endereço gerado pelo botão (já limpos pela lista fixa).
-  const lido: Valores | null = mesa ? decodifica(mesa) : null;
+  const lido: Valores | null = ajuste ? decodifica(ajuste) : null;
   if (lido) {
     Object.assign(vals, lido);
     if (lido.estudo || lido.dourada || lido.sol) luzAgora();

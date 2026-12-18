@@ -95,12 +95,12 @@ const toB64 = (s: string) => {
 };
 const fromB64 = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
 
-/** Texto do parâmetro `mesa=` da URL. */
+/** Texto do parâmetro `ajuste=` da URL (não `mesa=`, que é o ensaio `?mesa=clara` de boardClarity.ts). */
 export function codifica(v: Valores): string {
   return toB64(JSON.stringify(v));
 }
 
-/** Lê o parâmetro `mesa=`; texto ilegível (ou longo demais para ser da mesa) devolve `null`. */
+/** Lê o parâmetro `ajuste=`; texto ilegível (ou longo demais para ser da mesa) devolve `null`. */
 export function decodifica(s: string): Valores | null {
   if (!s || s.length > 8000 || !/^[A-Za-z0-9_-]+$/.test(s)) return null;
   try {
