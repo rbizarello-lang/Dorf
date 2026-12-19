@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pkg from 'rolldown/package.json' with { type: 'json' };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DUMP = path.join(ROOT, '.cache/marcos-a7/despejo');
@@ -43,9 +44,12 @@ for (const id of MARCO_IDS) for (const near of [true, false]) {
 process.stdout.write(JSON.stringify(out));
 `,
 );
-const rd = spawnSync('npx', ['rolldown', entry, '--file', bundle, '--format', 'esm', '--platform', 'node', '--logLevel', 'silent'], { cwd: ROOT, stdio: 'inherit' });
-if (rd.status) process.exit(rd.status);
-const run = spawnSync('node', [bundle], { cwd: ROOT, maxBuffer: 1 << 30 });
+// Como em test.mjs, use o executável local também no Windows, sem depender do npx.cmd.
+const cli = fileURLToPath(new URL(pkg.bin.rolldown, import.meta.resolve('rolldown/package.json')));
+const rd = spawnSync(process.execPath, [cli, entry, '--file', bundle, '--format', 'esm', '--platform', 'node', '--logLevel', 'silent'], { cwd: ROOT, stdio: 'inherit' });
+if (rd.error) throw rd.error;
+if (rd.status !== 0) process.exit(rd.status ?? 1);
+const run = spawnSync(process.execPath, [bundle], { cwd: ROOT, maxBuffer: 1 << 30 });
 if (run.status) {
   process.stderr.write(run.stderr);
   process.exit(run.status);
@@ -166,8 +170,14 @@ if (cmd === 'grava') {
     return s + ALFABETO[d];
   };
   const pack = (list) => list.map((v, i) => num(v - (i ? list[i - 1] : -1) - 1)).join('');
-  // Explícitos: a distância ao polígono anterior, quantos triângulos e os índices locais (no polígono) de cada um, em ordem.
-  const packEx = (list) => list.map(([k, loc], i) => num(k - (i ? list[i - 1][0] : -1) - 1) + num(loc.length / 3) + loc.map(num).join('')).join('');
+  // Nos beirais e nas chaminés mais de mil quadriláteros repetem as mesmas cinco
+  // triangulações. Cada uma cabe em um símbolo, preservando a ordem dos seis índices.
+  const quads = [[1,3,0,1,2,3], [0,2,3,0,1,2], [1,0,3,1,3,2], [1,3,0,1,3,2], [1,0,3,1,2,3]];
+  const packEx = (list) => list.map(([k, loc], i) => {
+    const code = quads.findIndex((q) => loc.length === 6 && q.every((v, j) => loc[j] === v));
+    const data = code >= 0 ? num(code) : num(quads.length + loc.length / 3) + loc.map(num).join('');
+    return num(k - (i ? list[i - 1][0] : -1) - 1) + data;
+  }).join('');
   const pair = (f) => (f ? `['${pack(f.turned)}', '${packEx(f.explicit)}']` : "['', '']");
   const sha = (f) => createHash('sha256').update(fs.readFileSync(path.join(ROOT, f))).digest('hex');
   const names = [...new Set(Object.keys(flips).map((n) => n.replace(/-far$/, '')))];
@@ -178,6 +188,7 @@ if (cmd === 'grava') {
     '// o sentido dele, dos polígonos fora do plano e dos poucos que ele deixou com um triângulo para cada lado.',
     `// Conferido contra o Blender 5.2.2 com scripts/blender/marcos.py (sha256 ${sha('scripts/blender/marcos.py')})`,
     `// e scripts/blender/paisagens.py (sha256 ${sha('scripts/blender/paisagens.py')}).`,
+    `export const DIAGONAIS = ${JSON.stringify(quads)};`,
     'export const AJUSTES: Record<string, [[string, string], [string, string]]> = {',
     ...names.map((n) => `  ${n}: [${pair(flips[n])}, ${pair(flips[n + '-far'])}],`),
     '};',

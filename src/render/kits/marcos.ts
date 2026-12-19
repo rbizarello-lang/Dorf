@@ -10,7 +10,7 @@ import { COLECAO_A, HUB, SPAN, FRONT } from './marcos-a';
 import { COLECAO_A2 } from './marcos-a2';
 import { COLECAO_B } from './marcos-b';
 import { COLECAO_B2 } from './marcos-b2';
-import { AJUSTES } from './marcos.data';
+import { AJUSTES, DIAGONAIS } from './marcos.data';
 
 export interface Spec {
   fn: (o: ReturnType<typeof oficina>) => void;
@@ -45,19 +45,28 @@ export function maquete(id: MarcoId, near: boolean): Maquete {
 /** O raio no chão e a altura de uma maquete, como o fim dos scripts do ateliê as mede. */
 const reach = (m: Maquete) => m.verts.reduce(([r, h], [x, y, z]) => [Math.max(r, Math.hypot(x, y)), Math.max(h, z)], [0, 0]);
 
+// A malha de longe precisa só das duas medidas da de perto. Guardá-las por receita evita
+// reconstruir a maquete detalhada e não prende vértices nem objetos do Three ao trocar de tema.
+const nearSize = new Map<MarcoId, number[]>();
+
 /**
  * A escala da maquete para o mundo, a do fim dos scripts: a largura cabe em 0,412 e a altura dá `ratio` vezes a casa; a de longe usa
  * a largura da de perto (a troca de distância não desloca nada) e a própria altura. O moinho mede pela pá vertical.
  */
-export function marcoScale(id: MarcoId, near: boolean, mNear?: Maquete, mFar?: Maquete): { unit: number; lift: number; rotor: [number, number, number] | null } {
+export function marcoScale(id: MarcoId, near: boolean, m?: Maquete): { unit: number; lift: number; rotor: [number, number, number] | null } {
   const spec = COLECAO[id], H = spec.ratio * spec.house;
   if (spec.rotor) {
     const blades = H / (HUB + SPAN), lift = (blades * HUB) / 10;
     return { unit: lift * 0.94, lift, rotor: [blades * HUB, blades * FRONT, blades] };
   }
-  const [r, h] = reach(mNear ?? maquete(id, true));
+  let size = nearSize.get(id);
+  if (!size) {
+    size = reach(near && m ? m : maquete(id, true));
+    nearSize.set(id, size);
+  }
+  const [r, h] = size;
   const unit = Math.min(0.412 / r, H / h);
-  return { unit, lift: H / (near ? h : reach(mFar ?? maquete(id, false))[1]), rotor: null };
+  return { unit, lift: H / (near ? h : reach(m ?? maquete(id, false))[1]), rotor: null };
 }
 
 /**
@@ -75,23 +84,25 @@ const toKit = ([x, y, z]: V3, unit: number, lift: number, s: number): V3 => [(x 
 /** Alfabeto das listas de `marcos.data.ts`: os 32 primeiros fecham um número, os 32 últimos levam 5 bits e pedem mais. */
 export const ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
-/** Lista crescente de inteiros de `marcos.data.ts`: cada número é a distância ao anterior, menos 1, em pedaços de 5 bits. */
-export function unpackIds(s: string): number[] {
+function unpack(s: string): number[] {
   const out: number[] = [];
-  let v = 0,
-    k = 0,
-    prev = -1;
+  let v = 0, k = 0;
   for (const ch of s) {
     const d = ALFABETO.indexOf(ch);
     v += (d & 31) * 2 ** k;
     k += 5;
     if (d >= 32) continue;
-    prev += v + 1;
-    out.push(prev);
+    out.push(v);
     v = 0;
     k = 0;
   }
   return out;
+}
+
+/** Cada número é a distância ao anterior, menos 1, em pedaços de 5 bits. */
+export function unpackIds(s: string): number[] {
+  let prev = -1;
+  return unpack(s).map((v) => (prev += v + 1));
 }
 
 /** Triangula um polígono simples por orelhas, no plano em que ele mais se espalha. Devolve índices locais. */
@@ -135,22 +146,18 @@ export function earcut(pts: readonly V3[]): number[] {
 
 /** Os explícitos de `marcos.data.ts`: por polígono, os triângulos do Blender em índices locais (no polígono), com o sentido dele. */
 export function unpackExplicit(s: string): Map<number, number[]> {
-  const nums: number[] = [];
-  let v = 0,
-    k = 0;
-  for (const ch of s) {
-    const d = ALFABETO.indexOf(ch);
-    v += (d & 31) * 2 ** k;
-    k += 5;
-    if (d >= 32) continue;
-    nums.push(v);
-    v = 0;
-    k = 0;
-  }
+  const nums = unpack(s);
   const out = new Map<number, number[]>();
   for (let i = 0, poly = -1; i < nums.length; ) {
     poly += nums[i++] + 1;
-    const n = nums[i++] * 3;
+    // Os primeiros códigos representam diagonais recorrentes. Os demais dão
+    // a quantidade de triângulos por extenso (inclusive zero, uma face retirada).
+    const code = nums[i++];
+    if (code < DIAGONAIS.length) {
+      out.set(poly, DIAGONAIS[code]);
+      continue;
+    }
+    const n = (code - DIAGONAIS.length) * 3;
     out.set(poly, nums.slice(i, i + n));
     i += n;
   }
@@ -161,7 +168,8 @@ export function unpackExplicit(s: string): Map<number, number[]> {
 export function marcoTriangles(id: MarcoId, near: boolean, m = maquete(id, near)): { tris: number[]; from: number[] } {
   const [turned, ex] = AJUSTES[id]?.[near ? 0 : 1] ?? ['', ''];
   const flipped = new Set(unpackIds(turned)), explicit = unpackExplicit(ex);
-  const tris: number[] = [], from: number[] = [], seen = new Set<string>();
+  const tris: number[] = [], from: number[] = [], seen = new Set<number>();
+  const base = m.verts.length;
   m.faces.forEach((fc, fi) => {
     // Fora do plano (e nos poucos de sentido misto) valem os triângulos do Blender; no plano, as orelhas dão a mesma superfície.
     const fixed = explicit.get(fi), local = fixed ?? earcut(fc.map((i) => m.verts[i]));
@@ -170,7 +178,9 @@ export function marcoTriangles(id: MarcoId, near: boolean, m = maquete(id, near)
       if (!fixed && flipped.has(fi)) [b, c] = [c, b];
       // A validação do Blender tira o triângulo repetido (a tampa de uma peça encostada na de outra): fica o primeiro.
       // Os explícitos já vêm validados.
-      const key = [a, b, c].sort((p, q) => p - q).join(',');
+      // Três índices em ordem crescente na base da maquete, sem alocar uma string por triângulo.
+      const lo = Math.min(a, b, c), hi = Math.max(a, b, c);
+      const key = (lo * base + (a + b + c - lo - hi)) * base + hi;
       if (seen.has(key) && !fixed) continue;
       seen.add(key);
       tris.push(a, b, c);
@@ -185,25 +195,46 @@ export function marcoTriangles(id: MarcoId, near: boolean, m = maquete(id, near)
  * as cores do ateliê, fixas, e a janela (`#ffcc70`) acesa à noite.
  */
 export function marcoGeometry(id: MarcoId, far = false): THREE.BufferGeometry {
-  // A de longe mede a largura pela de perto: as duas maquetes saem uma vez só.
-  const near = maquete(id, true), m = far ? maquete(id, false) : near, s = COLECAO[id].s;
-  const { unit, lift } = marcoScale(id, !far, near, m);
+  const m = maquete(id, !far), s = COLECAO[id].s;
+  const { unit, lift } = marcoScale(id, !far, m);
   const { tris, from } = marcoTriangles(id, !far, m);
-  const pos = new Float32Array(tris.length * 3), col = new Float32Array(tris.length * 3), glow = new Float32Array(tris.length);
-  const c = new THREE.Color();
-  tris.forEach((v, i) => {
-    const p = toKit(m.verts[v], unit, lift, s);
-    pos.set(p, i * 3);
-    const hex = m.colors[from[Math.floor(i / 3)]];
-    c.set(`#${hex}`);
-    col.set([c.r, c.g, c.b], i * 3);
-    if (hex === C.glow) glow[i] = 1;
-  });
+  const pos = new Float32Array(tris.length * 3);
+  tris.forEach((v, i) => pos.set(toKit(m.verts[v], unit, lift, s), i * 3));
+  // Calcule a normal plana antes de indexar. Suavizar uma quina aqui mudaria a luz no telhado.
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(tris.length), 1));
-  g.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
   g.computeVertexNormals();
+  const normal = g.attributes.normal.array as Float32Array;
+  const last = new Int32Array(m.verts.length).fill(-1);
+  const colors: string[] = [];
+  const index = new Uint16Array(tris.length); // Até 6 mil triângulos por marco (18 mil cantos).
+  tris.forEach((v, i) => {
+    // O mesmo índice da maquete garante posição idêntica. Só reutilize o último canto
+    // se também coincidirem o material (inclui a emissão) e todos os bits da normal.
+    const hex = m.colors[from[Math.floor(i / 3)]];
+    const j = last[v], a = i * 3, b = j * 3;
+    if (j >= 0 && colors[j] === hex && Object.is(normal[a], normal[b]) && Object.is(normal[a + 1], normal[b + 1]) && Object.is(normal[a + 2], normal[b + 2])) {
+      index[i] = j;
+      return;
+    }
+    const dst = colors.length * 3;
+    index[i] = last[v] = colors.length;
+    colors.push(hex);
+    pos.copyWithin(dst, a, a + 3);
+    normal.copyWithin(dst, a, a + 3);
+  });
+  const n = colors.length, col = new Float32Array(n * 3), glow = new Float32Array(n);
+  const palette = new Map<string, THREE.Color>();
+  colors.forEach((hex, i) => {
+    if (!palette.has(hex)) palette.set(hex, new THREE.Color(`#${hex}`));
+    palette.get(hex)!.toArray(col, i * 3);
+    if (hex === C.glow) glow[i] = 1;
+  });
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  g.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, n * 3), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(normal.slice(0, n * 3), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(n), 1));
+  g.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
   return g;
 }
