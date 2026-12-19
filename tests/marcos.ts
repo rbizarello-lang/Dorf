@@ -73,7 +73,7 @@ for (const id of MARCO_IDS) {
       pos.set([x * unit / spec.s, z * lift / spec.s, -y * unit / spec.s], i * 3);
       const color = model.colors[from[Math.floor(i / 3)]];
       c.set(`#${color}`).toArray(rgb, i * 3);
-      light[i] = color === 'ffcc70' ? 1 : 0;
+      light[i] = color === 'ffcc70' ? 0.55 : 0;
     });
     const ref = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3));
     ref.computeVertexNormals();
@@ -87,7 +87,7 @@ for (const id of MARCO_IDS) {
       original += flat.attributes[key].array.byteLength;
     }
     const glow = g.attributes.glow.array as Float32Array;
-    ok(glow.some((v) => v === 1), `${tag}: nenhuma janela acende à noite`);
+    ok(glow.some((v) => v > 0) && glow.every((v) => v < 0.9), `${tag}: vidro apagado ou com intensidade de foco pontual`);
     const tint = g.attributes.tint.array as Float32Array;
     ok(tint.every((v) => v === 0), `${tag}: cor de instância num marco de cor fixa`);
     const { r, lo, hi } = box(id, far);

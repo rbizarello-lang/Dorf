@@ -228,7 +228,9 @@ export function marcoGeometry(id: MarcoId, far = false): THREE.BufferGeometry {
   colors.forEach((hex, i) => {
     if (!palette.has(hex)) palette.set(hex, new THREE.Color(`#${hex}`));
     palette.get(hex)!.toArray(col, i * 3);
-    if (hex === C.glow) glow[i] = 1;
+    // Os vãos largos precisam conservar os caixilhos à noite. Abaixo de 0,9 o material
+    // usa a curva de superfícies luminosas, sem o reforço dos pontos de luz.
+    if (hex === C.glow) glow[i] = 0.55;
   });
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, n * 3), 3));

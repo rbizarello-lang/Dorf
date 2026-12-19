@@ -1,4 +1,7 @@
 import { mulberry32, weighted } from '../core/rng';
+import type { Board } from '../core/board';
+import { DIRS, opposite } from '../core/hex';
+import { T, type TileDef } from '../core/tiles';
 import type { CropKind, Theme } from '../themes/types';
 
 // As faixas são paralelas no tabuleiro inteiro. A fase é a coordenada transversal, em unidades de canteiro.
@@ -23,6 +26,20 @@ export const bandCrop = (theme: Pick<Theme, 'tulipFields' | 'crops'>): CropKind 
 
 /** `TileBuild.tulipStage` da peça de lavoura fora das faixas, na lavoura mista: o chão dela não desenha o canteiro. */
 export const NO_BAND = -1;
+
+/** Bordas locais em que a fileira encontra outra cultura. A fase da fileira não depende da vizinhança. */
+export function bandMargins(theme: Pick<Theme, 'tulipFields' | 'crops'>, def: TileDef, at: { q: number; r: number; rot: number }, board: Pick<Board, 'get'> | null): number {
+  if (!board || !theme.tulipFields || theme.crops.length < 2 || !def.edges.includes(T.Field) || !pieceBand(theme, def.seed)) return 0;
+  let mask = 0;
+  for (let i = 0; i < 6; i++) {
+    if (def.edges[i] !== T.Field) continue;
+    const side = (i + at.rot) % 6;
+    const [dq, dr] = DIRS[side];
+    const nb = board.get(at.q + dq, at.r + dr);
+    if (nb && nb.edges[opposite(side)] === T.Field && !pieceBand(theme, nb.def.seed)) mask |= 1 << i;
+  }
+  return mask;
+}
 
 /**
  * A cultura das faixas NESTA peça. Com a lavoura só da cultura das faixas (a Holanda), toda peça; na lavoura mista (a lavanda da

@@ -320,6 +320,7 @@ export interface TileBuild {
 export interface BuildOpts {
   /** Centro no tabuleiro e giro lógico, para semear nas faixas mundiais. Na pilha vale a orientação da peça. */
   fieldPose?: { x: number; z: number; turn: number; stage?: number; inverse?: (x: number, z: number) => readonly [number, number] };
+  bandMargins?: number;
   /** Encostas (`core/hills.ts`): o perfil da peça nesta casa e giro, com as vizinhas assentadas. Sem isto o chão é plano, como sempre. */
   hill?: HillProfile;
   /** O perfil da peça "na mão" (sem vizinhas): decide onde cada casa assenta, então ela não pula quando um encaixe sobe a encosta. */
@@ -2513,6 +2514,25 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     g.spl.append(terraces.spl);
   }
   const groundEnd = g.pos.length;
+  // Dissolve apenas o tapete pintado na passagem para a vinha ou o trigo.
+  // A largura oscila ao longo da borda. As touceiras e as demais fileiras ficam no lugar.
+  if (tulips && opts.bandMargins) {
+    for (let side = 0; side < 6; side++) {
+      if (!(opts.bandMargins & (1 << side))) continue;
+      const [mx, mz] = edgeMid(side);
+      for (let i = 0, j = 2; i < groundEnd; i += 3, j += 4) {
+        if (!g.spl.a[j]) continue;
+        const x = g.pos.a[i], z = g.pos.a[i + 2];
+        const d = INR - (x * mx + z * mz) / INR;
+        if (d >= 0.25) continue;
+        const along = (x * mz - z * mx) / INR;
+        const width = 0.18 + 0.05 * Math.sin(13 * along) + 0.02 * Math.sin(31 * along);
+        // O peso da lavoura controla a cobertura do material entre 0,36 e 0,78.
+        const k = Math.min(1, Math.max(0, d / width));
+        g.spl.a[j] *= 0.25 + 0.75 * k * k * (3 - 2 * k);
+      }
+    }
+  }
   const chimneyHomes: V2[] = [];
   // --- Lugares reservados para construções especiais (a decoração desvia deles).
   const reserved: [number, number, number][] = [];

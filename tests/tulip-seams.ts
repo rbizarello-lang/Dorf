@@ -215,6 +215,52 @@ function runTerraCase(world: World) {
   return { observations: ['Terra: mancha de quatro peças, estágio 2 na pilha, no fantasma e na queda'], errors };
 }
 
+function lavenderCase(world: World, fluid: boolean) {
+  const theme = THEMES.find(t => t.id === 'provenca')!;
+  const field = (seed: number): TileDef => ({ seed, edges: Array<T>(6).fill(T.Field), quest: null });
+  const errors: string[] = [];
+  const label = 'Lavanda ' + (fluid ? 'fluida' : 'clássica');
+  const internal = world as unknown as {
+    baked: Map<number, { sig: string; gStart: number; gCount: number; chunk: { ground: { geometry: {
+      index: { array: Uint32Array }; getAttribute(name: string): { array: Uint16Array };
+    } } } }>;
+  };
+  // A assinatura geral da cena não inclui os pesos da pintura. Leia os triângulos que vão para a placa.
+  const paint = () => {
+    const rec = internal.baked.get(hkey(0, 0))!;
+    const g = rec.chunk.ground.geometry, weights = g.getAttribute('splat').array;
+    const indices = g.index.array, visible: number[] = [];
+    for (let j = rec.gStart; j < rec.gStart + rec.gCount; j += 3) {
+      // O bloco conserva espaço ao retirar um talude. A sobra não desenha nenhum triângulo.
+      if (indices[j] === indices[j + 1] && indices[j] === indices[j + 2]) continue;
+      for (let i = j; i < j + 3; i++) visible.push(weights[indices[i] * 4 + 2]);
+    }
+    return visible.join(',');
+  };
+  world.setFluid(fluid);
+  world.setViva(false);
+  for (const other of [5, 8]) for (const reverse of [false, true]) {
+    const board = new Board({ ...DEFAULT_RULES });
+    const a = field(7), b = field(other);
+    if (reverse) board.placeRaw(1, 0, b, 4);
+    else board.placeRaw(0, 0, a, 1);
+    const start = board.clone();
+    world.setTheme(theme, board);
+    const before = reverse ? '' : paint();
+    world.placeAnimated((reverse ? board.place(0, 0, a, 1) : board.place(1, 0, b, 4)).placed);
+    world.seekDrops(5);
+    for (let i = 0; i < 12 && (world.pending().drops || world.pending().queue); i++) world.tick(0);
+    const actual = paint(), sig = internal.baked.get(hkey(0, 0))!.sig;
+    // Com giro 1 o lado 5 encosta na vizinha a leste. A semente 5 dá trigo, a 8 dá lavanda.
+    if (sig.includes('|f:') !== (other === 5) || (other === 5 && !sig.endsWith('|f:32'))) errors.push(label + ' escolheu a borda errada');
+    world.rebuild(board);
+    if (!actual || paint() !== actual) errors.push(label + ' mudou ao reconstruir ' + [other, reverse, actual.length, paint().length]);
+    world.undoTo(start);
+    if (!reverse && paint() !== before) errors.push(label + ' não recuperou o chão ao desfazer ' + [other, before.length, paint().length]);
+  }
+  return { errors, observations: [label + ' com trigo e com lavanda, nas duas ordens, reconstrução e desfazer'] };
+}
+
 export async function run() {
   const world = await World.create(document.createElement('canvas'), true);
   world.timeScale = 0;
@@ -222,7 +268,7 @@ export async function run() {
   hand.style.cssText = 'width: 180px; height: 130px';
   hand.append(world.preview.canvas);
   document.body.append(hand);
-  const results = [runCase(world, false, false), runCase(world, true, false), runCase(world, false, true), runCase(world, true, true), runTerraCase(world)];
+  const results = [runCase(world, false, false), runCase(world, true, false), runCase(world, false, true), runCase(world, true, true), runTerraCase(world), lavenderCase(world, false), lavenderCase(world, true)];
   hand.remove();
   return {
     observations: results.flatMap((result) => result.observations),
