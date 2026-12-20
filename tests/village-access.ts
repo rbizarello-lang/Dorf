@@ -1,5 +1,20 @@
 import assert from 'node:assert/strict';
-import { villageAccess, villagePath, type VillageEntrance, type VillageLane } from '../src/render/villageAccess';
+import { courtApproach, roofLot, separateLots, villageAccess, villagePath, villageTurn, type VillageEntrance, type VillageLane } from '../src/render/villageAccess';
+
+for (const turn of [-0.45, 0.45]) {
+  const path = courtApproach([0, 0.866], 0.48, turn);
+  assert.deepEqual(path[0], [0, 0.866]);
+  assert.equal(Math.abs(path[1][0]), 0);
+  assert.ok(path.every(p => Math.hypot(...p) >= 0.48 - 1e-10));
+  assert.ok(Math.abs(path[10][0] + 0.48 * Math.sin(turn)) < 1e-10);
+}
+
+const bend = villageTurn([Math.sqrt(3) * 0.15, 0.15], [Math.sqrt(3) * 0.15, -0.15]);
+for (const [x, z] of bend) assert.ok(Math.abs(Math.hypot(x - 0.6 / Math.sqrt(3), z) - 0.3 / Math.sqrt(3)) < 1e-10);
+assert.deepEqual(villageTurn([1, 0], [-1, 0])[3], [0, 0]);
+const lot = roofLot(0, 0, 0, 0.2, 0.1);
+assert.ok(!separateLots(lot, roofLot(0.41, 0, Math.PI / 4, 0.2, 0.1)));
+assert.ok(separateLots(lot, roofLot(0.43, 0, Math.PI / 4, 0.2, 0.1)));
 
 const axis = Array.from({ length: 11 }, (_, i): [number, number] => [i / 10, 0]);
 const curve = villagePath(axis, 0.09, (x, z) => x > 0.25 && x < 0.6 && z < 0.06 ? 1 : 0);

@@ -1,5 +1,24 @@
 # Vilas e pastagens
 
+## Esquinas de Chamonix e chegada ao adro
+
+![Chamonix, Provença e Capadócia antes e depois](ruas.jpg)
+
+O chalé novo aparece à direita da torre. A vila em `-1,4` passou de seis para sete construções. As outras duas vilas da mesma partida mantiveram dez e quatro. A prancha compara a versão `dc263e4` com esta revisão em 4K, Alta, WebGPU, RTX 3060, dia, semente 11 e 60 jogadas automáticas. A curva na Provença fica em `0,-1`, com aproximação de inspeção de 2,85. O largo da Capadócia fica em `1,-2`.
+
+Chamonix admite até dois chalés baixos nas esquinas de uma peça com marco central, sem água nem trilhos. Só depois de implantar as casas originais o jogo procura uma frente para a rua. Testa os beirais girados, incluindo as quatro eras e a expansão de 15%, a divisa, as árvores e a passagem até o marco. O adro mantém a reserva anterior. Se não há folga, o lote fica vazio.
+
+Nos caminhos das vilas, os trechos entre duas saídas adjacentes ganham uma curva tangente às duas ruas. A marca de passagem varia de largura, se abre na entrada do marco e perde intensidade no largo. A rua lateral procura espaço para contornar o adro, primeiro em direção à entrada, depois pelo outro lado. Em espaço apertado, mantém o acesso curto. As ruas podem continuar retas em terreno livre ou terminar na divisa com um terreno diferente.
+
+### Medições desta revisão
+
+- 80 peças com marco por paisagem, de duas a seis bordas de vila e demais bordas de mata ou prado. Mesmas sementes de `tests/village-mark.ts`, detalhe 1, era 3 e crescimento máximo. Contagem de construções pelo número de paredes `wall:`, incluindo anexos.
+- Chamonix passou de 376 para 419, com quatro anexos pequenos nas duas versões. Os 43 chalés novos recuperam 32% da queda de 510 para 376 registrada na revisão anterior. As oito outras paisagens mantiveram suas contagens. Nas 720 peças, nenhum beiral medido entrou na reserva do marco e nenhum centro de casa ocupou a faixa frontal de 0,18 de cada lado.
+- Em Chamonix, 126 pares de caixas máximas de telhado se sobrepunham antes e depois. Essas caixas combinam extremos de eras diferentes e não demonstram uma colisão real. Os lotes adicionais não criaram sobreposições nesse teste.
+- Carga de 300 jogadas em Chamonix, Alta, semente 42, RTX 3060. De 118 para 121 chamadas de desenho, de 1,109 para 1,112 milhão de triângulos e de 50.736 para 50.770 instâncias. Uma execução por versão com outros testes em andamento. A comparação mede volume de desenho e não permite concluir variação de FPS.
+
+## Histórico da primeira proposta
+
 As ruas internas procuram passagem entre os lotes, com margens suaves, e chegam à divisa das peças.
 As casas preservam a escala e deixam espaço para os marcos e os cercados, mesmo depois de crescer.
 Em Chamonix, o telhado da igreja libera a janela da torre. A fumaça das chaminés perde densidade ao subir.

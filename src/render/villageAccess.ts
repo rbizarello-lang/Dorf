@@ -1,5 +1,44 @@
 type Point = readonly [number, number];
 
+/** A rua lateral sai perpendicular à divisa e chega tangente ao adro.
+ * O raio diminui sem nunca passar por dentro da reserva do marco. */
+export function courtApproach(from: Point, radius: number, turn: number): [number, number][] {
+  const length = Math.hypot(...from), x = from[0] / length, z = from[1] / length;
+  return Array.from({ length: 11 }, (_, k) => {
+    if (!k) return [from[0], from[1]];
+    const t = k / 10, r = radius + (length - radius) * (1 - t) ** 2;
+    const a = turn * ((k - 1) / 9) ** 2;
+    const c = Math.cos(a), s = Math.sin(a);
+    return [r * (x * c - z * s), r * (z * c + x * s)];
+  });
+}
+
+/** Arco tangente às duas ruas radiais de mesmo comprimento. O peso da
+ * quadrática racional evita dobrar a margem interna nas saídas vizinhas. */
+export function villageTurn(p: Point, q: Point): [number, number][] {
+  const dot = (p[0] * q[0] + p[1] * q[1]) / (Math.hypot(...p) * Math.hypot(...q));
+  const weight = Math.sqrt(Math.max(0, (1 - dot) / 2));
+  return Array.from({ length: 7 }, (_, i) => {
+    const j = 6 - i, d = j * j + 2 * weight * j * i + i * i;
+    return [(j * j * p[0] + i * i * q[0]) / d, (j * j * p[1] + i * i * q[1]) / d];
+  });
+}
+
+/** Projeção dos beirais no chão. A folga vale também entre casas com cumeeiras oblíquas. */
+export function roofLot(x: number, z: number, ry: number, hw: number, hd: number) {
+  const c = Math.cos(ry), s = Math.sin(ry);
+  return {
+    x, z, c, s,
+    span: (u: number, v: number) => hw * Math.abs(u * c - v * s) + hd * Math.abs(u * s + v * c),
+  };
+}
+
+export function separateLots(a: ReturnType<typeof roofLot>, b: ReturnType<typeof roofLot>) {
+  const apart = (u: number, v: number) =>
+    Math.abs((a.x - b.x) * u + (a.z - b.z) * v) >= a.span(u, v) + b.span(u, v) + 0.012;
+  return apart(a.c, -a.s) || apart(a.s, a.c) || apart(b.c, -b.s) || apart(b.s, b.c);
+}
+
 /** Procura passagem em torno do eixo da rua. Cada seção escolhe o piso mais
  * próximo da rampa entre as pontas e evita fachadas. Suavizar os desvios juntos
  * deixa a curva começar antes do obstáculo, sem mexer nas tangentes da divisa. */

@@ -691,6 +691,8 @@ export interface Theme {
 
   // --- vila
   houses: HouseKind[];
+  /** Máximo de casas adicionais nas esquinas livres ao redor do marco central. */
+  cornerHomes?: number;
   landmark: Landmark;
   /**
    * Outros marcos do tema, além do `landmark`: cada peça com marco sorteia um pela própria semente (gerador à parte, o resto da

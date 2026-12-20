@@ -30,6 +30,40 @@ function edgesFor(seed: number): T[] {
   return Array.from({ length: 6 }, (_, i) => (i < n ? T.Village : r() < 0.5 ? T.Grass : T.Forest));
 }
 
+// Mesmo conjunto de vilas com e sem os lotes de esquina. O chalé extra deve
+// caber com o beiral da maior era e a expansão máxima da Paisagem viva.
+for (const theme of THEMES.filter(t => t.cornerHomes)) {
+  lib.applyTheme(theme);
+  lib.setEra(3);
+  const opts = { detail: 1, houses: lib.houseMeta, villageCore: 5, coreMark: lib.coreMark };
+  let gain = 0;
+  for (let s = 1; s <= 80; s++) {
+    const random = mulberry32(s * 977 + 13), n = 2 + Math.floor(random() * 5);
+    const edges = Array.from({ length: 6 }, (_, i) => i < n ? T.Village : random() < 0.5 ? T.Forest : T.Grass);
+    const before = buildTile(edges, s * 7919, { ...theme, cornerHomes: undefined }, opts);
+    const after = buildTile(edges, s * 7919, theme, opts);
+    const mark = after.decos.find(d => d.core)!;
+    assert.deepEqual(mark, before.decos.find(d => d.core));
+    const wall = (d: Deco) => d.key.startsWith('wall:');
+    const original = before.decos.filter(wall), homes = after.decos.filter(wall);
+    assert.deepEqual(homes.slice(0, original.length), original);
+    const added = homes.slice(original.length);
+    assert.ok(added.length <= theme.cornerHomes!);
+    gain += added.length;
+    for (const h of added) {
+      assert.ok(h.sx >= 1.4 && h.sy >= 1.4 && h.sz >= 1.4);
+      const [w, d] = lib.houseMeta[Number(h.key.slice(5))].eaves!;
+      const c = Math.cos(h.ry), t = Math.sin(h.ry);
+      const x = Math.max(0, Math.abs(h.x * c - h.z * t) - w * h.sx * 1.15);
+      const z = Math.max(0, Math.abs(h.x * t + h.z * c) - d * h.sz * 1.15);
+      assert.ok(Math.hypot(x, z) >= mark.sx * MARK_SPAN[lib.coreMark!.kind]! + 0.011);
+      const f = Math.sin(mark.ry), g = Math.cos(mark.ry);
+      if (h.x * f + h.z * g > 0) assert.ok(Math.abs(h.x * g - h.z * f) >= 0.18);
+    }
+  }
+  assert.ok(gain > 0, theme.id + ' não recuperou casas nas esquinas');
+}
+
 let fails = 0;
 const fail = (msg: string) => {
   fails++;
