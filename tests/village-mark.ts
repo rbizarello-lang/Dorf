@@ -16,7 +16,7 @@ import { previewVillageCore, villageCores } from '../src/core/villageCore';
 import { Lib } from '../src/render/lib';
 import { developBuild } from '../src/render/livingBuild';
 import { buildTile, type Deco } from '../src/render/tileBuilder';
-import { canHostCore, MARK_MIN, setCoreBase, type CoreHost } from '../src/render/villageMark';
+import { canHostCore, MARK_MIN, MARK_SPAN, setCoreBase, type CoreHost } from '../src/render/villageMark';
 import { THEMES } from '../src/themes/themes';
 
 const N = Number(process.argv[2] ?? 40);
@@ -48,6 +48,20 @@ for (const theme of THEMES) {
     continue;
   }
   const row: string[] = [];
+  // Um pasto na rua ocupa o disco inteiro da cerca, inclusive na fileira de casas de canal.
+  for (let sector = 0; sector < 6; sector++) {
+    const pen = buildTile(Array(6).fill(T.Village), 17 + sector, theme, {
+      detail: 1, houses: lib.houseMeta, synergies: [{ sector, kind: 'pasture' }],
+    });
+    const fence = pen.decos.find(d => d.key === 'fence')!;
+    for (const d of pen.decos) if (d.key.startsWith('wall:')) {
+      const e = lib.houseMeta[Number(d.key.slice(5))].eaves!;
+      const dx = fence.x - d.x, dz = fence.z - d.z, c = Math.cos(d.ry), s = Math.sin(d.ry);
+      const u = Math.max(0, Math.abs(dx * c - dz * s) - e[0] * d.sx * 1.15);
+      const v = Math.max(0, Math.abs(dx * s + dz * c) - e[1] * d.sz * 1.15);
+      assert.ok(Math.hypot(u, v) >= 0.18, theme.id + ' — casa dentro do cercado');
+    }
+  }
   for (let era = 0; era < 4; era++) {
     lib.setEra(era);
     for (const stage of [0, 3]) {
@@ -69,6 +83,18 @@ for (const theme of THEMES) {
         if (core.length) {
           cores++;
           const d = core[0];
+          // Confere a geometria de verdade depois da virada de era e do crescimento,
+          // sem consultar a reserva calculada pelo montador.
+          const radius = (MARK_SPAN[cm.kind] ?? cm.foot) * d.sx;
+          for (const h of b.decos) if (/^(wall|roof):/.test(h.key)) {
+            const mesh = lib.geo(h.key)!;
+            if (!mesh.boundingBox) mesh.computeBoundingBox();
+            const { min, max } = mesh.boundingBox!;
+            const c = Math.cos(h.ry), sn = Math.sin(h.ry);
+            const u = (h.z * sn - h.x * c) / h.sx, v = (-h.x * sn - h.z * c) / h.sz;
+            const gap = Math.hypot(Math.max(0, min.x - u, u - max.x) * h.sx, Math.max(0, min.z - v, v - max.z) * h.sz);
+            assert.ok(gap >= radius + 0.011, theme.id + ' ' + s + ' — beiral ou parede invade o marco');
+          }
           assert.ok(edges.some((e, i) => e === T.Village && Math.cos(d.ry - (1 - i) * Math.PI / 3) > 0.999999),
             theme.id + ' ' + s + ' — a fachada precisa dar para uma rua da vila');
           const dx = Math.sin(d.ry), dz = Math.cos(d.ry);

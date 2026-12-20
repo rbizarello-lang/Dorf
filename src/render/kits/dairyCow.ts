@@ -6,6 +6,16 @@ type Range = { start: number; count: number };
 
 type Spot = { x: number; y: number; z: number; ry: number };
 
+/** Três reses em torno da flâmula. O cercado de raio 0,18 acolhe também o focinho abaixado. */
+export function penHerd(group: Spot[], pen: Spot, ground: (x: number, z: number) => number) {
+  group.forEach((a, i) => {
+    const angle = i * (2 * Math.PI / 3) - pen.ry;
+    a.x = pen.x + Math.cos(angle) * 0.093;
+    a.z = pen.z + Math.sin(angle) * 0.093;
+    a.y = ground(a.x, a.z);
+  });
+}
+
 /** Uma busca curta só ao montar a peça. Se não houver vaga segura, conserva o ponto original. */
 export function spaceHerd(herd: Spot[], open: (x: number, z: number) => boolean, ground: (x: number, z: number) => number) {
   for (let i = 1; i < herd.length; i++) {
@@ -41,7 +51,8 @@ export function selectHerdDetail(g: THREE.BufferGeometry, distance: number) {
 
 /** Vaca frísia. Medidas em milésimos da unidade de jogo, focinho em +X, pés no chão. */
 export function dairyCow() {
-  const pos: number[] = [], colors: number[] = [], tint: number[] = [];
+  const pos: number[] = [], colors: number[] = [], tint: number[] = [], neck: number[] = [];
+  let headPart = false;
   const cream = new THREE.Color(0xfff6df), black = new THREE.Color(0x332e32), hoof = new THREE.Color(0x493932);
   const rose = new THREE.Color(0xdf998a), eye = new THREE.Color(0x181418);
   function tri(a: Point, b: Point, c: Point, color: THREE.Color) {
@@ -49,6 +60,7 @@ export function dairyCow() {
       pos.push(p[0] / 1000, p[1] / 1000, p[2] / 1000);
       colors.push(color.r, color.g, color.b);
       tint.push(color === cream ? 0.16 : 0);
+      neck.push(headPart && p[0] > 21 ? 1 : 0);
     }
   }
   // As manchas acompanham os triângulos dos flancos, sem decalques sobrepostos.
@@ -86,13 +98,16 @@ export function dairyCow() {
     });
     const head: Ring[] = [[21, 47, 12, 11], [35, 53, 12, 9], [43, 53, 13, 12], [54, 46, 8, 8], [62, 44, 6, 8]];
     const face = head.filter((_, i) => near || (i !== 1 && (i !== 3 || !far)));
+    headPart = true;
     loft(face, far ? 4 : 6, (j, i) => j === face.length - 1 ? rose : i >= 5 && j > 1 ? cream : black);
     for (const side of [-1, 1]) {
+      headPart = false;
       for (const x of [-23, 21]) {
         const leg: Ring[] = [[0, 1, 5, 4], [6, 0, 4, 3.5], [17, x < 0 ? -2 : 0, 4, 4], [38, 0, 8, 7]];
         loft(leg.filter((_, i) => i === 0 || i === 3 || near || (i === 1 && !far)), near ? 4 : 3,
           j => j === 1 && !far ? hoof : cream, [x + side * 2, side * 8]);
       }
+      headPart = true;
       const a: Point = [37, 56, side * 6], b: Point = [45, 61, side * 7], tip: Point = [35, 59, side * 20];
       tri(a, b, tip, black);
       tri(b, a, tip, black);
@@ -108,6 +123,7 @@ export function dairyCow() {
         tri([62.1, 44, side * 5 + 1.5], [62.1, 44, side * 5 - 1.5], [62.1, 46, side * 5], hoof);
       }
     }
+    headPart = false;
     if (!far) {
       loft([[13, -36, 3, 3], [21, -37, 2, 2], [55, -33, 2, 2]], 3, j => j === 1 ? black : cream, [0, 0]);
     }
@@ -117,6 +133,7 @@ export function dairyCow() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   g.setAttribute('tint', new THREE.Float32BufferAttribute(tint, 1));
+  g.setAttribute('neck', new THREE.Float32BufferAttribute(neck, 1));
   g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(tint.length), 1));
   g.computeVertexNormals();
   g.computeBoundingSphere();

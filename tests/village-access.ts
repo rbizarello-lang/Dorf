@@ -1,5 +1,15 @@
 import assert from 'node:assert/strict';
-import { villageAccess, type VillageEntrance, type VillageLane } from '../src/render/villageAccess';
+import { villageAccess, villagePath, type VillageEntrance, type VillageLane } from '../src/render/villageAccess';
+
+const axis = Array.from({ length: 11 }, (_, i): [number, number] => [i / 10, 0]);
+const curve = villagePath(axis, 0.09, (x, z) => x > 0.25 && x < 0.6 && z < 0.06 ? 1 : 0);
+assert.equal(curve.length, 11);
+assert.deepEqual(curve[0], [0, 0]);
+assert.deepEqual(curve[10], [1, 0]);
+assert.equal(curve[1][1], 0);
+assert.equal(curve[9][1], 0);
+assert.ok(curve[4][1] > 0.055 && curve[4][1] > curve[6][1]);
+assert.deepEqual(villagePath(axis, 0.09, () => 0), axis);
 
 const lane: VillageLane = { from: [0, 0], to: [0.6, 0], halfWidth: 0.042 };
 // Pisos planos com dois trechos levantados numa passagem curta.

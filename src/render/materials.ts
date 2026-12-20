@@ -601,6 +601,7 @@ const cropBend = (p: N3, hgt: N, t: N, now: boolean) => {
 };
 
 interface DecoOpts {
+  graze?: boolean;
   sway?: 'tree' | 'crop';
   /** Pano das bandeiras: o `tint` acima de 1 é o peso de tremular (`flap.ts`) e, com `U.brisa`, o pano ondula (`flagFlap`). */
   flap?: boolean;
@@ -739,6 +740,19 @@ function decoMaterial(o: DecoOpts) {
       return down ? d.sub(vec3(0, down, 0)) : d;
     });
     base = base.mul(sheen.mul(0.22).add(1));
+  } else if (o.graze) {
+    // Gira só a cabeça ao redor do pescoço, no eixo em que a vaca está virada.
+    // A base do pescoço fica dentro do tronco e o quadro anterior acompanha o giro.
+    const pose = attribute('iGraze', 'vec4');
+    const neck = attribute('neck', 'float');
+    m.positionNode = displaced((_p, _t, now) => {
+      const angle = now ? pose.z : pose.w;
+      const dx = positionGeometry.x.sub(0.021), dy = positionGeometry.y.sub(0.047);
+      const c = cos(angle).sub(1), s = sin(angle);
+      const forward = dx.mul(c).add(dy.mul(s));
+      const up = dy.mul(c).sub(dx.mul(s));
+      return vec3(pose.x.mul(forward), length(pose.xy).mul(up), pose.y.mul(forward)).mul(neck);
+    }, true);
   } else if (o.flap) {
     const inst = hash(instanceIndex.add(43));
     const w = max(tint0.sub(1), 0);
@@ -890,11 +904,12 @@ function decoMaterial(o: DecoOpts) {
   return m;
 }
 
-export type MatKey = 'deco' | 'prop' | 'relief' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire';
+export type MatKey = 'deco' | 'dairy' | 'prop' | 'relief' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire';
 
 export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
   return {
     deco: decoMaterial({ shingles: true, grounded: true, paint: 'wall', rimSun: 0.3, flap: true }),
+    dairy: decoMaterial({ graze: true, grounded: true, paint: 'wall', rimSun: 0.3 }),
     // Enfeites parados numa malha só por região (`propLayer.ts`): os vértices já vêm no lugar, então nada aqui pode ler a altura
     // do vértice no kit (`grounded`); a oclusão do pé é escrita na cor do vértice.
     prop: decoMaterial({ shingles: true, paint: 'wall', rimSun: 0.3, packed: PROP_COLOR_RANGE }),
@@ -1118,7 +1133,11 @@ export function makeGroundMaterial(land = false) {
   // Costura de cor com a peça vizinha, só no topo (a lateral fica com a cor do vértice).
   const seam = seamAt();
   // Na terra contínua a divisa entre peças é do campo (acima), e a costura do hexágono (que supõe a grade sem deslocamento) fica de fora.
-  const base0 = land ? mix(max(vcol.add(landShift), 0), seam.rgb, seam.a.mul(top).mul(float(1).sub(U.land))) : mix(vcol, seam.rgb, seam.a.mul(top));
+  // Na via que atravessa a divisa, a média do terreno apagava a trilha dos dois lados.
+  // O peso 0,99 só de vila vem da faixa de rua. A tolerância inclui a quantização de 16 bits.
+  const lane = abs(sp0.w.sub(0.99)).add(sp0.x).add(sp0.y).add(sp0.z).lessThan(0.00002);
+  const blend = seam.a.mul(top).mul(select(lane, 0.18, 1));
+  const base0 = land ? mix(max(vcol.add(landShift), 0), seam.rgb, blend.mul(float(1).sub(U.land))) : mix(vcol, seam.rgb, blend);
   // Várzea: o prado e a plantação perto da água puxam para a cor fértil do tema (mapa de distância ao rio).
   // A plantação conta por inteiro já com 1/4 do peso: a célula da lavoura leva 0,6 e o bisel dela 0,25 (`tileBuilder`), e com o
   // peso cru o bisel ficava menos fértil que o chão em volta e desenhava um contorno claro em cada célula (lóbulos com borda).

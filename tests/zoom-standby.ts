@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { Pool } from '../src/render/pool';
 import { instGeometry } from '../src/render/lib';
-import { dairyCow, selectHerdDetail, spaceHerd } from '../src/render/kits/dairyCow';
+import { dairyCow, selectHerdDetail, spaceHerd, penHerd } from '../src/render/kits/dairyCow';
 import { readBoardClarity } from '../src/render/boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from '../src/render/tulipRegion';
 
@@ -16,7 +16,7 @@ function check(ok: boolean, message: string) {
 const flags = (q: string) => readBoardClarity(new URLSearchParams(q));
 check(!Object.values(readBoardClarity(null)).some(Boolean), 'Sem computador, ensaios desligados');
 check(!Object.values(flags('mesa=1&agua=on&blocos=sim&preparo=1&lotes=1&jardins=sim&rebanho=sim')).some(Boolean), 'Aceitou chave inválida');
-check(Object.values(flags('mesa=clara&agua=indexada&blocos=faixas&preparo=zoom&lotes=verdes&jardins=vivos&rebanho=estudo')).every(Boolean), 'Chave válida ignorada');
+check(Object.values(flags('mesa=clara&agua=indexada&blocos=faixas&preparo=zoom&lotes=verdes&jardins=vivos&rebanho=base')).every(Boolean), 'Chave válida ignorada');
 const limited = flags('blocos=justos&lotes=talhoes');
 const cow = dairyCow(), herd = instGeometry(cow, 8);
 const spots = Array.from({ length: 3 }, () => ({ x: 0, z: 0, y: 0, ry: 0 }));
@@ -26,6 +26,12 @@ for (const [i, a] of spots.entries()) {
   for (const b of spots.slice(0, i)) check(Math.hypot(a.x - b.x, a.z - b.z) >= 0.17, 'Animais encavalados');
 }
 const vertices = herd.getAttribute('position'), normals = herd.getAttribute('normal');
+penHerd(spots, { x: 0, y: 0, z: 0, ry: 0.4 }, (x, z) => x + z);
+for (const [i, a] of spots.entries()) {
+  check(Math.hypot(a.x, a.z) < 0.095 && a.y === a.x + a.z, 'Fora do cercado');
+  for (const b of spots.slice(0, i)) check(Math.hypot(a.x - b.x, a.z - b.z) >= 0.16, 'Sem espaço no cercado');
+}
+check(herd.getAttribute('iGraze').count === 8, 'Falta a pose de uma instância');
 const levels = [[8, 120, 180], [16, 1, 84], [14, 1, 84], [10, 120, 180], [2, 260, 320], [4.8, 260, 320], [6, 120, 180]];
 for (const [distance, min, max] of levels) {
   selectHerdDetail(herd, distance);
@@ -35,6 +41,7 @@ for (const [distance, min, max] of levels) {
   const box = new THREE.Box3();
   for (let i = start; i < start + count; i++) {
     box.expandByPoint(new THREE.Vector3().fromBufferAttribute(vertices, i));
+    if (vertices.getY(i) === 0) check(!herd.getAttribute('neck').getX(i), 'O pescoço move os cascos');
     check(new THREE.Vector3().fromBufferAttribute(normals, i).length() > 0.99, 'Face degenerada no rebanho');
   }
   check(box.min.y === 0 && box.max.y > 0.05 && box.max.y < 0.07 && box.max.x > 0.06, 'Apoio ou escala do bovino');

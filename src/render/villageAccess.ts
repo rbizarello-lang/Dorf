@@ -1,4 +1,35 @@
 type Point = readonly [number, number];
+
+/** Procura passagem em torno do eixo da rua. Cada seção escolhe o piso mais
+ * próximo da rampa entre as pontas e evita fachadas. Suavizar os desvios juntos
+ * deixa a curva começar antes do obstáculo, sem mexer nas tangentes da divisa. */
+export function villagePath(axis: [number, number][], room: number, cost: (x: number, z: number, t: number) => number) {
+  const n = axis.length - 1;
+  const offsets = new Float64Array(n + 1);
+  const normals = axis.map((_, i) => {
+    const a = axis[Math.max(0, i - 1)], b = axis[Math.min(n, i + 1)];
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+    return [-dz / len, dx / len];
+  });
+  for (let i = 2; i <= n - 2; i++) {
+    const [x, z] = axis[i], [nx, nz] = normals[i];
+    let best = Infinity;
+    for (let j = -2; j <= 2; j++) {
+      const d = room * j / 2;
+      const score = cost(x + nx * d, z + nz * d, i / n) + d * d * 0.65;
+      if (score < best) { best = score; offsets[i] = d; }
+    }
+  }
+  for (let k = 0; k < 3; k++) {
+    let prev = 0;
+    for (let i = 2; i <= n - 2; i++) {
+      const v = offsets[i];
+      offsets[i] = (prev + 2 * v + offsets[i + 1]) * 0.25;
+      prev = v;
+    }
+  }
+  return axis.map(([x, z], i): [number, number] => [x + normals[i][0] * offsets[i], z + normals[i][1] * offsets[i]]);
+}
 export interface VillageLane {
   from: Point;
   to: Point;

@@ -29,7 +29,7 @@ import { temploCenterParts } from './kits/nilo';
 import { camaraCenterParts, matosinhosParts } from './kits/minas';
 import * as edo from './kits/edo';
 import { loft, sculpt, type V3 } from './kits/escultura';
-import { gardenStudy, herdStudy } from './boardClarity';
+import { gardenStudy, dairyHerd } from './boardClarity';
 import { dairyCow } from './kits/dairyCow';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
@@ -389,6 +389,8 @@ const PRIMS: inv.Prims = {
 // ---------------------------------------------------------------- casas
 
 export interface HouseMeta {
+  /** Meias dimensões máximas com beiral, nas quatro eras e nos dois níveis de detalhe. */
+  eaves?: [number, number];
   /** Altura da parede e topo do telhado (escala 1). */
   h: number;
   top: number;
@@ -3567,6 +3569,7 @@ export function instGeometry(base: THREE.BufferGeometry, cap: number, colors?: F
   if (base.userData.herd) {
     g.userData.herd = base.userData.herd;
     g.setDrawRange(base.drawRange.start, base.drawRange.count);
+    g.setAttribute('iGraze', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
   }
   const arr = new Float32Array(cap * 3).fill(1);
   if (colors) arr.set(colors.subarray(0, Math.min(colors.length, arr.length)));
@@ -3715,6 +3718,20 @@ export class Lib {
         return { wall: wallGeometry(k, theme.window), roof: r.geo, farWall: wallGeometry(k, theme.window, true), farRoof: houseRoof(k, true).geo, chimY: r.chim?.[1] ?? 0 };
       }),
     );
+    // O lote precisa servir mesmo depois da virada de era e da troca de distância.
+    this.houseMeta.forEach((meta, i) => {
+      let w = 0, d = 0;
+      for (const era of this.eraGeos) {
+        const g = era[i];
+        for (const geo of [g.wall, g.roof, g.farWall, g.farRoof]) {
+          if (!geo.boundingBox) geo.computeBoundingBox();
+          const { min, max } = geo.boundingBox!;
+          w = Math.max(w, -min.x, max.x);
+          d = Math.max(d, -min.z, max.z);
+        }
+      }
+      meta.eaves = [w, d];
+    });
     this.setEra(this.era);
     // Marcos: o do tema (`landmark`) e os outros (`landmarks`, lote `landmark:<i>`). Os do ateliê (A7) levam o material dos esculpidos
     // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`World.setFarTrees`).
@@ -3821,7 +3838,7 @@ export class Lib {
     }
     set('flower', kit(flowerParts(ug?.flower) ?? [{ geo: oct(0.014).translate(0, 0.024, 0), color: '#fff', tint: 1 }, { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.02, 0]), color: '#4f7a3a' }]));
     set('lily', kit(lilyParts(ug?.lily, ug?.lilyFlower) ?? [{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
-    set('animal', herdStudy && theme.animals.coat === 'friesian' ? dairyCow() : beastGeometry(theme.animals.kind));
+    set('animal', dairyHerd && theme.animals.coat === 'friesian' ? dairyCow() : beastGeometry(theme.animals.kind));
     // Fauna extra do tema: um kit por espécie (`fauna:<kind>`), o mesmo desenho do bicho de pasto.
     for (const f of theme.fauna ?? []) if (!this.geos.has(`fauna:${f.kind}`)) set(`fauna:${f.kind}`, isModelo(f.kind) ? modeloGeometry(modeloId(f.kind)) : beastGeometry(f.kind));
     // O tjalk anda em dois lotes, casco e velame (`boat:rig`), para o `Life` baixar o mastro sob a ponte levadiça.
@@ -3989,6 +4006,7 @@ export class Lib {
   }
 
   material(key: string): THREE.Material {
+    if (key === 'animal' && this.geos.get(key)?.userData.herd) return this.mats.dairy;
     if (key === 'fire') return this.mats.fire;
     if (key === 'tree:crystal') return this.mats.crystal;
     if (key.startsWith('tree:')) return EVERGREEN.has(key.slice(5)) ? this.mats.evergreen : this.mats.foliage;

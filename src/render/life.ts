@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { selectHerdDetail } from './kits/dairyCow';
+import { retire } from './retire';
 import { widen } from './updateRange';
 import { CLIMBER_SCALE } from './kits/chamonix';
 import type { Board, Placed } from '../core/board';
@@ -101,10 +102,12 @@ export class AnimPool {
     const old = this.mesh;
     while (this.cap <= i) this.cap *= 2;
     this.mesh = this.make(this.cap, old.geometry.getAttribute('iColor').array as Float32Array);
+    if (old.geometry.userData.herd) this.mesh.geometry.getAttribute('iGraze').array.set(old.geometry.getAttribute('iGraze').array);
     (this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
     this.parent.remove(old);
     old.geometry.dispose();
-    old.dispose();
+    if (old.geometry.userData.herd) retire(old);
+    else old.dispose();
   }
 
   set(i: number, m: THREE.Matrix4, c?: THREE.Color) {
@@ -153,10 +156,12 @@ export class AnimPool {
     }
   }
 
-  dispose() {
+  dispose(rebuilding = false) {
     this.parent.remove(this.mesh);
     this.mesh.geometry.dispose();
-    this.mesh.dispose();
+    // Só o rebanho usa o material de pastejo. A nova malha assume os programas de cor e sombra antes do descarte.
+    if (rebuilding && this.mesh.geometry.userData.herd) retire(this.mesh);
+    else this.mesh.dispose();
   }
 }
 
@@ -203,6 +208,7 @@ interface Spinner {
 }
 
 interface Animal {
+  graze?: number;
   /** Peça (chave) que pôs este item: refazer a peça troca os dela (`dropOwner`). */
   owner?: number;
   /** Pool do bicho: 'animal' (o do pasto do tema) ou `fauna:<kind>` (Theme.fauna). */
@@ -639,7 +645,7 @@ export class Life {
   }
 
   reset(theme: Theme) {
-    for (const p of this.pools.values()) p.dispose();
+    for (const p of this.pools.values()) p.dispose(true);
     this.pools.clear();
     this.spinners = [];
     this.animals = [];
@@ -713,7 +719,7 @@ export class Life {
   addAnimal(key: string, world: THREE.Matrix4, color: THREE.Color, when?: DayPhase, reach = 1) {
     const pool = this.pool(key);
     if (!pool) return;
-    if (pool.mesh.geometry.userData.herd) reach *= 0.36;
+    if (pool.mesh.geometry.userData.herd) reach *= 0.23;
     const p = new THREE.Vector3().setFromMatrixPosition(world);
     const s = new THREE.Vector3().setFromMatrixScale(world).x;
     this.animals.push({ key, when, vis: !when || when === this.phase ? 1 : 0, x: p.x, z: p.z, y: p.y, hx: p.x, hz: p.z, heading: Math.random() * Math.PI * 2, speed: 0, pause: Math.random() * 3, s, reach, color: color.clone(), phase: Math.random() * 6, owner: this.owner });
@@ -1104,19 +1110,39 @@ export class Life {
         }
         a.x += Math.cos(a.heading) * a.speed * dt;
         a.z += Math.sin(a.heading) * a.speed * dt;
+        const dairy = !!ap.mesh.geometry.userData.herd;
+        if (dairy) {
+          const dx = a.x - a.hx, dz = a.z - a.hz, d = Math.hypot(dx, dz);
+          if (d > 0.009) {
+            a.x = a.hx + dx * 0.009 / d;
+            a.z = a.hz + dz * 0.009 / d;
+          }
+        }
         const bob = a.speed > 0.005 ? Math.abs(Math.sin(this.time * 9 + a.phase)) * 0.004 : 0;
         const graze = a.pause > 0 ? Math.sin(this.time * 1.3 + a.phase) * 0.12 - 0.08 : 0;
         // Fora da hora o bicho já saiu de cena: não ocupa instância.
         if (a.vis < 0.02) continue;
         q4.setFromAxisAngle(UP, -a.heading);
         m4.compose(v3.set(a.x, a.y + bob + this.groundRise(a.x, a.z), a.z), q4, s3.setScalar(a.s * a.vis));
-        if (graze) m4.multiply(m4b.makeRotationZ(graze));
+        if (graze && !dairy) m4.multiply(m4b.makeRotationZ(graze));
         ap.set(i, m4, a.color);
+        if (dairy) {
+          const prev = a.graze ?? 0;
+          const goal = a.pause > 0 ? 1.12 + 0.07 * Math.sin(this.time * 4 + a.phase) : 0;
+          a.graze = prev + (goal - prev) * (1 - Math.exp(-dt * 4));
+          ap.mesh.geometry.getAttribute('iGraze').setXYZW(i, m4.elements[0], m4.elements[2], a.graze, prev);
+        }
         used.set(a.key, i + 1);
       }
       for (const [k, n] of used) this.pools.get(k)?.commit(n);
       const herd = this.pools.get('animal');
-      if (herd?.mesh.geometry.userData.herd) selectHerdDetail(herd.mesh.geometry, distance);
+      if (herd?.mesh.geometry.userData.herd && herd.mesh.count) {
+        const pose = herd.mesh.geometry.getAttribute('iGraze') as THREE.InstancedBufferAttribute;
+        const n = widen(pose, 0, herd.mesh.count * 4);
+        pose.needsUpdate = true;
+        lifeSent += n * 4;
+        selectHerdDetail(herd.mesh.geometry, distance);
+      }
     }
 
     this.updateMovers(dt);
