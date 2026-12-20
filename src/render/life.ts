@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { selectHerdDetail } from './kits/dairyCow';
 import { widen } from './updateRange';
 import { CLIMBER_SCALE } from './kits/chamonix';
 import type { Board, Placed } from '../core/board';
@@ -710,7 +711,9 @@ export class Life {
 
   /** `reach`: quanto do passeio de um bicho de pasto este faz (as galinhas ficam no quintal). */
   addAnimal(key: string, world: THREE.Matrix4, color: THREE.Color, when?: DayPhase, reach = 1) {
-    if (!this.pool(key)) return;
+    const pool = this.pool(key);
+    if (!pool) return;
+    if (pool.mesh.geometry.userData.herd) reach *= 0.36;
     const p = new THREE.Vector3().setFromMatrixPosition(world);
     const s = new THREE.Vector3().setFromMatrixScale(world).x;
     this.animals.push({ key, when, vis: !when || when === this.phase ? 1 : 0, x: p.x, z: p.z, y: p.y, hx: p.x, hz: p.z, heading: Math.random() * Math.PI * 2, speed: 0, pause: Math.random() * 3, s, reach, color: color.clone(), phase: Math.random() * 6, owner: this.owner });
@@ -1049,7 +1052,7 @@ export class Life {
     return { x: s.sx, z: s.sz, fx: e[8] / l, fz: e[10] / l, deg: (a * 180) / Math.PI, omega: s.omega, festa: s.joy !== undefined };
   }
 
-  update(dt: number) {
+  update(dt: number, distance = 10) {
     this.time += dt;
     // Pás e rodas.
     const counts: Record<string, number> = {};
@@ -1112,6 +1115,8 @@ export class Life {
         used.set(a.key, i + 1);
       }
       for (const [k, n] of used) this.pools.get(k)?.commit(n);
+      const herd = this.pools.get('animal');
+      if (herd?.mesh.geometry.userData.herd) selectHerdDetail(herd.mesh.geometry, distance);
     }
 
     this.updateMovers(dt);

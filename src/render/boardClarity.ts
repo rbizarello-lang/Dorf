@@ -11,6 +11,7 @@ export function readBoardClarity(params: URLSearchParams | null) {
     tileBounds: blocks === 'faixas',
     tightBounds: !!blocks,
     gardenStudy: !!pickQ('jardins', ['vivos']),
+    herdStudy: !!pickQ('rebanho', ['estudo']),
     efficientWater: !!pickQ('agua', ['indexada']),
     warmZoom: !!pickQ('preparo', ['zoom']),
     greenLots: lots === 'verdes',
@@ -19,5 +20,5 @@ export function readBoardClarity(params: URLSearchParams | null) {
 }
 
 const desktop = typeof window !== 'undefined' && typeof matchMedia === 'function' && !matchMedia('(pointer:coarse)').matches;
-export const { boardClarity, tileBounds, tightBounds, gardenStudy, efficientWater, warmZoom, greenLots, fieldLots } =
+export const { boardClarity, tileBounds, tightBounds, gardenStudy, herdStudy, efficientWater, warmZoom, greenLots, fieldLots } =
   readBoardClarity(desktop ? new URLSearchParams(window.location.search) : null);

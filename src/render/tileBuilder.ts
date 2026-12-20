@@ -1,4 +1,5 @@
-import { gardenStudy } from './boardClarity';
+import { gardenStudy, herdStudy } from './boardClarity';
+import { spaceHerd } from './kits/dairyCow';
 import * as THREE from 'three/webgpu';
 import { corner as corner0, edgeMid as edgeMid0, INR } from '../core/hex';
 import { hillFlat, hillHeight, hillRiser, type HillProfile } from '../core/hills';
@@ -3045,6 +3046,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // O marco em escala (`Theme.landmarkScale`) pede mais chão livre: a folga até a água e a via e a reserva crescem com ele.
   // `markR` é o raio de chão dele (o giro das pás, a nave): as casas em fileira ficam inteiras fora.
   let markR = opts.center && centerK > 1 ? 0.2 * centerK : 0;
+  let entrySide = -1, court: [number, number, number] | undefined;
   const markScale = theme.landmarkScale ?? 1, markRoom = 1 + (markScale - 1) * 0.5;
   // Vila com centro (A6): a peça que a regra do tabuleiro escolheu (`opts.villageCore`) leva o marco do miolo, o kit mais alto do tema na
   // escala que o põe acima de 1,6 vez a casa mais alta (`Lib.coreMark`), mesmo que o sorteio desta peça não desse marco.
@@ -3052,11 +3054,24 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const rolled = landmarkRoll < theme.landmarkChance * (villageCount - 1) * 0.8;
   if (theme.landmark !== 'none' && villageCount >= 2 && clear(0, 0) > 0.2 * markRoom && free(0, 0, 0.2) && (rolled || core)) {
     // O giro do marco que só o miolo pôs sai de um gerador à parte: o resto da peça segue o sorteio de sempre.
-    const ry = (rolled ? rng() : mulberry32((seed ^ 0xc0e3a6) >>> 0)()) * Math.PI * 2;
+    let ry = (rolled ? rng() : mulberry32((seed ^ 0xc0e3a6) >>> 0)()) * Math.PI * 2;
     let sc = LANDMARK_SCALE * markScale, lift = 1;
     // Qual marco: o do tema ou um dos outros (`Theme.landmarks`), por um gerador à parte (o resto da peça não muda).
     let key = 'landmark', kind: Landmark = theme.landmark;
     if (core) {
+      // A fachada (+Z) procura a rua de vila mais próxima do giro sorteado. Uma via
+      // desimpedida tem preferência, sempre nas coordenadas da própria peça.
+      const dx = Math.sin(ry), dz = Math.cos(ry);
+      let best = -Infinity;
+      for (let i = 0; i < 6; i++) if (edges[i] === T.Village) {
+        const [x, z] = edgeMid(i);
+        const score = x * dx + z * dz + (clear(x * 0.6, z * 0.6) > 0.1 && free(x * 0.6, z * 0.6, 0.1) ? 2 : 0);
+        if (score > best) {
+          entrySide = i;
+          best = score;
+          ry = Math.atan2(x, z);
+        }
+      }
       key = core.key;
       kind = core.kind;
       sc *= core.scale;
@@ -3085,7 +3100,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     reserved.push([0, 0, Math.max((WIDE_LANDMARKS.has(kind) ? 0.3 : 0.2) * LANDMARK_SCALE * markRoom, span + 0.02)]);
     // Adro do marco do miolo (A7): os marcos do ateliê ocupam a reserva inteira, então a casa ao lado tapava a porta; um disco à frente
     // da fachada deixa o largo onde fica a fogueira.
-    if (core) reserved.push([Math.sin(ry) * (span + 0.1), Math.cos(ry) * (span + 0.1), 0.14]);
+    if (core) {
+      court = [Math.sin(ry) * (span + 0.1), Math.cos(ry) * (span + 0.1), 0.18];
+      reserved.push(court);
+    }
     markR = span;
   }
 
@@ -3614,6 +3632,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const r4 = mulberry32((seed ^ 0x0d29a77) >>> 0);
   // Raio aproximado da casa no chão, para os lotes não se tocarem.
   const houseR = (s: number) => 0.085 * s;
+  // O disco do adro sozinho não protege o trecho até a borda. Mede a distância
+  // transversal também nos lotes das ruas vizinhas e nos anexos dos quintais.
+  const blocksEntry = (x: number, z: number) => court && x * court[0] + z * court[1] > 0 &&
+    Math.abs(x * court[1] - z * court[0]) < 0.185 * (markR + 0.1);
   // Sobrados (a torre estreita e o sobrado largo) ficam só nos lotes grandes, não nos pequenos nem nos galpões.
   const isTower = (b: string) => b === 'tall' || b === 'sobrado';
   const addHouse = (x0: number, z0: number, baseAng: number, sector = -1, door?: V2, small?: [number, number], ask?: RowAsk) => {
@@ -3695,7 +3717,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           for (let j = 0; j < 8; j++) {
             const angle = (j * Math.PI) / 4, px = ox + radius * Math.cos(angle), pz = oz + radius * Math.sin(angle);
             if (Math.hypot(px, pz) > 0.75 || (Math.floor((Math.atan2(pz, px) * 3) / Math.PI) + 6) % 6 !== sector) continue;
-            if (!free(px, pz, 0.27) || clear(px, pz) < 0.16) continue;
+            if (!free(px, pz, 0.27) || clear(px, pz) < 0.16 || blocksEntry(px, pz)) continue;
+            if (sector === entrySide && court) {
+              const lateral = Math.abs(px * court[1] - pz * court[0]) / (markR + 0.1);
+              const along = (px * court[0] + pz * court[1]) / (markR + 0.1);
+              if (lateral < 0.21 || along < markR + 0.14) continue;
+            }
             const next = fit(px, pz);
             if (next < score) {
               x = px;
@@ -3814,13 +3841,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const side = rng() < 0.5 ? 1 : -1;
       // Recolhe a fileira alta para que as fundações não avancem sobre a descida da borda.
       const upper = villageStep && ux * gradeX + uz * gradeZ > 0;
-      const lots: [number, number][] = villageStep ? [[upper ? 0.49 : 0.67, side], [upper ? 0.49 : 0.54, -side]] : [[0.52, side], [0.4, -side]];
+      const lots: [number, number][] = villageStep ? [[upper ? 0.49 : 0.67, side], [upper ? 0.49 : 0.54, -side]]
+        : i === entrySide ? [[0.67, side], [0.61, -side]] : [[0.52, side], [0.4, -side]];
       const n = rng() < (villageStep ? 0.47 : 0.3) ? 2 : 1;
       for (let k = 0, tries = 0; k < n && tries < 4; tries++) {
         const [along, sd] = lots[villageStep ? (tries + i) % 2 : (k + (tries > 0 ? 1 : 0)) % 2];
-        const off = (villageStep ? 0.18 : 0.2) * (tries > 1 ? -sd : sd);
+        const off = (i === entrySide && !rows ? (villageStep ? 0.21 : 0.235) : villageStep ? 0.18 : 0.2) * (tries > 1 ? -sd : sd);
         const hx = ux * INR * along - uz * off, hz = uz * INR * along + ux * off;
-        if (!free(hx, hz, villageStep ? 0.34 : 0.3) || clear(hx, hz) < 0.15 || Math.hypot(hx, hz) > INR - 0.12) continue;
+        if (!free(hx, hz, villageStep ? 0.34 : 0.3) || clear(hx, hz) < 0.15 || Math.hypot(hx, hz) > INR - 0.12 || blocksEntry(hx, hz)) continue;
         addHouse(hx, hz, sectorAng, i, [ux * INR * along - uz * 0.03 * Math.sign(off), uz * INR * along + ux * 0.03 * Math.sign(off)], undefined, rows && { along: INR * along, dir: 0, sd: Math.sign(off), dom: houses.length });
         k++;
       }
@@ -3887,10 +3915,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const along = slot ? slot[0] : 0.3 + r4() * 0.46;
         const sd = slot ? slot[1] : r4() < 0.5 ? -1 : 1;
         const sc = (range[0] + range[1]) / 2;
-        const off = slot ? sd * (ROW_FRONT + houseR(sc) * 0.75) : sd * (0.17 + r4() * 0.08 + houseR(sc) * 0.6);
+        const off = slot ? sd * (i === entrySide ? 0.225 : ROW_FRONT + houseR(sc) * 0.75) : sd * (0.17 + r4() * 0.08 + houseR(sc) * 0.6);
         const hx = ux * INR * along - uz * off, hz = uz * INR * along + ux * off;
         if (villageStep && (Math.hypot(hx, hz) > 0.63 || (hx * gradeX + hz * gradeZ > 0 && along > 0.57))) continue;
-        if (!free(hx, hz, 0.06) || clear(hx, hz) < 0.1 || Math.hypot(hx, hz) > INR - 0.1) continue;
+        if (!free(hx, hz, 0.06) || clear(hx, hz) < 0.1 || Math.hypot(hx, hz) > INR - 0.1 || blocksEntry(hx, hz)) continue;
         if (houses.some((h) => Math.hypot(h.x - hx, h.z - hz) < houseR(h.s) + houseR(sc) + 0.03)) continue;
         if (trees.some(([tx, tz, ts]) => Math.hypot(tx - hx, tz - hz) < 0.05 * ts + houseR(sc))) continue;
         addHouse(hx, hz, sectorAng, i, [ux * INR * along - uz * 0.03 * Math.sign(off), uz * INR * along + ux * 0.03 * Math.sign(off)], range);
@@ -3924,7 +3952,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (let a = 0; a < 2; a++) {
       const [bx, bz] = back(0.16 * dom.s * 0.75 + 0.08, (a === 0 ? 1 : -1) * (0.08 + r4() * 0.08));
       const roll = r4(), pick1 = r4();
-      if (roll > 0.6 || !free(bx, bz, 0.07) || clear(bx, bz) < 0.06 || Math.hypot(bx, bz) > INR - 0.1) continue;
+      if (roll > 0.6 || !free(bx, bz, 0.07) || clear(bx, bz) < 0.06 || Math.hypot(bx, bz) > INR - 0.1 || blocksEntry(bx, bz)) continue;
       if (houses.some((h) => Math.hypot(h.x - bx, h.z - bz) < houseR(h.s) + 0.06)) continue;
       if (pick1 < 0.45) {
         if (villageStep) continue;
@@ -4323,7 +4351,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const VILLAGE: Splat = [0, 0, 0, 1];
     const plaza = !opts.center && vSectors.length >= 3 && clear(0, 0) > 0.14 && free(0, 0, 0.12);
     // Trechos da rua que não pisam em rio, estrada nem construção reservada.
-    const open = (x: number, z: number) => clear(x, z) > 0.035 && reserved.every(([rx, rz, rr]) => (rx - x) ** 2 + (rz - z) ** 2 > rr * rr * 0.8);
+    // A reserva do adro barra construções, mas deixa passar o piso da rua.
+    const open = (x: number, z: number) => clear(x, z) > 0.035 && reserved.every(r => r === court || (r[0] - x) ** 2 + (r[1] - z) ** 2 > r[2] * r[2] * 0.8);
     const lane = (a: V2, b: V2, hw: number) => {
       if (hill && !hasSec) accessLanes.push({ from: a, to: b, halfWidth: hw });
       let run: V2[] = [];
@@ -4340,7 +4369,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const [mx, mz] = edgeMid(i);
       const l = Math.hypot(mx, mz) || 1;
       const end = plaza ? 0.14 : opts.center ? plazaR * (0.3 / 0.29) : vSectors.length >= 2 || houses.some((h) => h.sector === i) ? 0 : 0.25;
-      lane([mx * 0.94, mz * 0.94], [(mx / l) * end, (mz / l) * end], rowBase ? 0.036 : ROW_LANE);
+      const stop = i === entrySide ? markR + 0.01 : end;
+      lane([mx * 0.94, mz * 0.94], [(mx / l) * stop, (mz / l) * stop], i === entrySide ? 0.072 : rowBase ? 0.036 : ROW_LANE);
     }
     // Largo: duas ou mais ruas de vila se encontram no meio da peça sem pracinha (a pracinha pede 3 bordas).
     if (!rowBase && !plaza && !opts.center && vSectors.length >= 2 && open(0, 0) && free(0, 0, 0.06)) disc(g, 0, 0, 0.1, 0.0046, trail, 12, VILLAGE);
@@ -5620,6 +5650,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         }
       }
     }
+  }
+
+  // Antes de assentar na encosta, separa as reses no próprio pasto, sem mexer no sorteio da peça.
+  if (herdStudy && theme.animals.coat === 'friesian') {
+    spaceHerd(decos.filter(d => d.key === 'animal'), (x, z) =>
+      inHex(x, z, 0.08) && clear(x, z) > 0.09 && offHomes(x, z, 0.08) && free(x, z, 0.065) &&
+      edges[(Math.floor(Math.atan2(z, x) * 3 / Math.PI) + 6) % 6] === T.Grass, groundY);
   }
 
   // Encostas: decalques, ruas e parcelas seguem a malha do chão; as casas ganham fundação; o resto da decoração assenta no ponto onde está.

@@ -29,7 +29,8 @@ import { temploCenterParts } from './kits/nilo';
 import { camaraCenterParts, matosinhosParts } from './kits/minas';
 import * as edo from './kits/edo';
 import { loft, sculpt, type V3 } from './kits/escultura';
-import { gardenStudy } from './boardClarity';
+import { gardenStudy, herdStudy } from './boardClarity';
+import { dairyCow } from './kits/dairyCow';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as cap from './kits/capadocia';
@@ -3563,6 +3564,10 @@ export function instGeometry(base: THREE.BufferGeometry, cap: number, colors?: F
   const g = new THREE.BufferGeometry();
   for (const [k, a] of Object.entries(interleaved(base))) g.setAttribute(k, a);
   if (base.index) g.setIndex(base.index);
+  if (base.userData.herd) {
+    g.userData.herd = base.userData.herd;
+    g.setDrawRange(base.drawRange.start, base.drawRange.count);
+  }
   const arr = new Float32Array(cap * 3).fill(1);
   if (colors) arr.set(colors.subarray(0, Math.min(colors.length, arr.length)));
   g.setAttribute('iColor', new THREE.InstancedBufferAttribute(arr, 3));
@@ -3816,7 +3821,7 @@ export class Lib {
     }
     set('flower', kit(flowerParts(ug?.flower) ?? [{ geo: oct(0.014).translate(0, 0.024, 0), color: '#fff', tint: 1 }, { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.02, 0]), color: '#4f7a3a' }]));
     set('lily', kit(lilyParts(ug?.lily, ug?.lilyFlower) ?? [{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
-    set('animal', beastGeometry(theme.animals.kind));
+    set('animal', herdStudy && theme.animals.coat === 'friesian' ? dairyCow() : beastGeometry(theme.animals.kind));
     // Fauna extra do tema: um kit por espécie (`fauna:<kind>`), o mesmo desenho do bicho de pasto.
     for (const f of theme.fauna ?? []) if (!this.geos.has(`fauna:${f.kind}`)) set(`fauna:${f.kind}`, isModelo(f.kind) ? modeloGeometry(modeloId(f.kind)) : beastGeometry(f.kind));
     // O tjalk anda em dois lotes, casco e velame (`boat:rig`), para o `Life` baixar o mastro sob a ponte levadiça.

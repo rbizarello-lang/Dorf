@@ -69,6 +69,12 @@ for (const theme of THEMES) {
         if (core.length) {
           cores++;
           const d = core[0];
+          assert.ok(edges.some((e, i) => e === T.Village && Math.cos(d.ry - (1 - i) * Math.PI / 3) > 0.999999),
+            theme.id + ' ' + s + ' — a fachada precisa dar para uma rua da vila');
+          const dx = Math.sin(d.ry), dz = Math.cos(d.ry);
+          for (const h of b.decos) if (h.key.startsWith('wall:') && h.x * dx + h.z * dz > 0) {
+            assert.ok(Math.abs(h.x * dz - h.z * dx) >= 0.18, theme.id + ' ' + s + ' — lote no acesso à fachada');
+          }
           mark = Math.max(mark, top(lib.geo(d.key)) * d.sy);
           // A pegada só cresce até deixar chão para as casas (`MARK_FOOT`); o marco que já era grande assim (a matriz do Brasil) fica como era.
           const r = foot(lib.geo(d.key)!) * Math.max(d.sx, d.sz);
