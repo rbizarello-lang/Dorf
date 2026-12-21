@@ -87,13 +87,17 @@ export type RoofStyle =
   | 'terraco' // terraço egípcio: piso de barro batido rebaixado, com o parapeito da própria parede nos quatro lados (desenhado com a parede, na cor dela) e um abrigo de esteira num canto; no corpo `terrace`, o toldo liso de esteira no lugar do listrado
   | 'berco' // abóbadas de berço de tijolo de barro, duas lado a lado ao comprido (os armazéns do Ramesseum); use com `long`
   | 'canal' // telha-canal provençal: duas águas baixas (~22°), fiadas de telha em sulcos e a génoise clara sob o beiral
+  | 'canal4' // quatro águas de telha-canal da bastide: cumeeira curta, espigões de telha de capa e a génoise de três fiadas nos quatro lados
   | 'sape' // sapé: duas águas grossas de capim, com a cumeeira ao comprido (a casa de pau a pique das primeiras lavras)
   | 'kirizuma' // machiya do Japão de Edo: duas águas de telha cinza levemente côncavas, cumeeira paralela à rua e beiral fundo para ela; a empena é da parede, na cor dela
   | 'irimoya' // quatro águas com empena (Japão): a saia de quatro águas e, por cima, as duas águas com a empena de reboco claro
   | 'kayabuki' // colmo japonês: quatro águas grossas e íngremes de capim, com a capa de casca na cumeeira (a casa de lavrador e a primeira era)
+  | 'rocha' // casa escavada da Capadócia: o morrote de tufo com a fachada talhada a prumo, porta em arco e cruz de ocre (kits/escavadas.ts); o corpo inteiro sai do kit
+  | 'patio' // conjunto de pátio escavado da Capadócia: a fachada alta de arcos cegos em ferradura entre as alas de rocha (use com `long`)
+  | 'chamine' // cela escavada numa chaminé de fada, com o chapéu de basalto no lugar do telhado (use com `round`)
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
-export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya';
+export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya' | 'persiana';
 
 export interface HouseKind {
   weight: number;
@@ -116,7 +120,7 @@ export interface HouseKind {
    * floreira de gerânios (o chalé alpino; use com `base`); 'esgrafito' = parede de cal riscada na cor do `trim`: cunhais de blocos
    * alternados, friso de losangos, portão em arco e, no sobrado, o balcão fechado (a casa engadina); 'pedra' = pedra aparente,
    * com verga clara e o balcão de madeira aberto com o milho a secar (a casa do Vale de Aosta e do Ticino). 'batente' = a casa caiada de
-   * Deir el-Medina: só o batente e a verga da porta na cor do `trim`, um friso ocre fino sob o parapeito e as janelas pequenas e altas, em fenda. 'rotula' = o casario mineiro: cunhais e cimalha de madeira pintada e, no sobrado, o balcão de madeira de peitoril em treliça. 'machiya' = a casa de comerciante do Japão de Edo: treliça de ripas e cortina de pano no térreo, alpendre de telha entre os andares e o andar de cima baixo, de reboco claro com janelas de fenda; no corpo `cube`, o armazém caiado de rodapé escuro. O estilo também decide o sobrado que
+   * Deir el-Medina: só o batente e a verga da porta na cor do `trim`, um friso ocre fino sob o parapeito e as janelas pequenas e altas, em fenda. 'rotula' = o casario mineiro: cunhais e cimalha de madeira pintada e, no sobrado, o balcão de madeira de peitoril em treliça. 'machiya' = a casa de comerciante do Japão de Edo: treliça de ripas e cortina de pano no térreo, alpendre de telha entre os andares e o andar de cima baixo, de reboco claro com janelas de fenda; no corpo `cube`, o armazém caiado de rodapé escuro. 'persiana' = a casa provençal: reboco sem cunhais pintados, moldura de pedra clara nas janelas e na porta, e a cor do `trim` nas persianas de madeira abertas dos dois lados de cada janela; na casa de aldeia alta, a trave de polia do sótão; no mas comprido, a parreira armada na frente; no sobrado (a bastide), os cunhais de pedra e o patamar de dois degraus. O estilo também decide o sobrado que
    * sobe na terceira era (`src/themes/progress.ts`).
    */
   trimStyle?: TrimStyle;
@@ -201,6 +205,7 @@ export type CenterCrown =
   | 'templo' // a sequência do Nilo: santuário de junco com os mastros, capela de tijolo no pátio murado, templo de pórtico de colunas e o templo de pilone com obeliscos
   | 'alpe' // a sequência dos Alpes: cabanas de tronco em volta do bebedouro, capela de tabuinhas, casa comunal de arcada e esgrafito e o grande hotel de mansarda
   | 'tufo' // a sequência da Capadócia: as chaminés de fada com as celas de eremitas, a casa de cantaria encostada na rocha com o forno e a parreira, o pombal pintado com o sobrado de arcos e a fonte, e a igreja escavada com o casarão de balcão fechado
+  | 'patio' // a mesma sequência pelo rigor da época (séculos X e XI, docs/propostas/arquitetura/): o pombal sem a pintura de cal, o lagar escavado e a cisterna, e o mosteiro de pátio talhado na rocha, de fachada em arcadas de ferradura, no lugar do casarão otomano
   | 'green' // a sequência da Nova Inglaterra: a cabana de troncos com o poço de vara, o armazém de tábua vermelha, a casa da câmara de colunas no gramado cercado e a cidade do moinho, com o coreto e a fiação de tijolo
   | 'praca' // a sequência da Provença: a fonte entre cabanons sob os plátanos, o mercado coberto, a prefeitura de aldeia com o campanário de ferro e a prefeitura grande com a torre do relógio, a fonte de quatro bicas e o café
   | 'waag'; // a sequência das cidades de canal: casas de tábua em volta do poço, casa da balança, prefeitura de empena e a Waag de torreões
@@ -321,7 +326,11 @@ export type PropKit =
   | 'tapetes' // kilims pendurados numa vara e um enrolado no chão (Capadócia)
   | 'damascos' // cavalete com bandejas de frutas secando ao sol (Capadócia)
   | 'lavanda' // secador com ramos de lavanda de cabeça para baixo e o cesto (Provença)
-  | 'sidra'; // barris de sidra e o engradado de maçãs (Nova Inglaterra)
+  | 'sidra' // barris de sidra e o engradado de maçãs (Nova Inglaterra)
+  | 'oratorio' // oratório de beira de estrada: pilar de pedra, nicho em arco com a santa e teto em pirâmide (Provença)
+  | 'fonte' // fonte de praça de fuste: bacia redonda, coluna com quatro bicas e urna (Provença)
+  | 'calvario' // calvário de missão: degraus, plinto e cruz de ferro com pontas em trevo (Provença)
+  | 'borne'; // marco de légua caiado com a faixa vermelha das rotas nacionais (Provença)
 
 /**
  * Luz de rua (`Theme.streetLight`, `kits/luzes.ts`), todas de pé no chão e com a frente (+z) virada para a rua:

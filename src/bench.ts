@@ -11,14 +11,18 @@ import type { Hud } from './ui/hud';
 /** `?bench`: tabuleiro fixo (semente e peças) e tempo por nível, para as medições serem comparáveis. */
 export const BENCH_SEED = 7;
 export const BENCH_TILES = 60;
+/** `?bench=grande`: o mapa grande (1.000 peças) na Alta e no Ultra, o caso que a matriz de 61 peças não mede. */
+const BENCH_BIG_TILES = 1000;
 const BENCH_SECONDS = 15;
 /**
  * O que o `?bench` mede, passo a passo: `?bench` (ou `tudo`) = o Clássico na Alta de referência e depois o Relevo em Baixa, Média, Alta e
  * Ultra; `?bench=classico` e `?bench=relevo` = os quatro níveis de um modo só. A prévia publicada usa `#bench`.
  */
 const BENCH_LEVELS: Quality[] = ['low', 'medium', 'high', 'ultra'];
-const benchPlan = (what: string | null): { mode: string; level: Quality }[] =>
-  what === 'classico' || what === 'relevo' ? BENCH_LEVELS.map((level) => ({ mode: what, level })) : [{ mode: 'classico', level: 'high' }, ...BENCH_LEVELS.map((level) => ({ mode: 'relevo', level }))];
+const benchPlan = (what: string | null): { mode: string; level: Quality; tiles: number }[] =>
+  what === 'grande'
+    ? (['high', 'ultra'] as const).map((level) => ({ mode: 'classico', level, tiles: BENCH_BIG_TILES }))
+    : (what === 'classico' || what === 'relevo' ? BENCH_LEVELS.map((level) => ({ mode: what, level })) : [{ mode: 'classico', level: 'high' as Quality }, ...BENCH_LEVELS.map((level) => ({ mode: 'relevo', level }))]).map((p) => ({ ...p, tiles: BENCH_TILES }));
 
 /** Soma do JS por passo desde o início (o `?bench` tira a média por nível). */
 export const benchCpu = { ms: 0, n: 0 };
@@ -36,8 +40,8 @@ export interface BenchHost {
   readonly game: Game;
   qualityLabel(q: Quality): string;
   applyQuality(q: Quality): void;
-  /** Abre a partida do passo: o modo pedido, no tema à vista, com a semente e as peças fixas da bancada. */
-  benchGame(modeId: string): void;
+  /** Abre a partida do passo: o modo pedido, no tema à vista, com a semente fixa da bancada e `tiles` peças postas. */
+  benchGame(modeId: string, tiles: number): void;
   setHover(h: { q: number; r: number }): void;
   rotate(dir: 1 | -1): void;
   updateGhost(): void;
@@ -74,6 +78,8 @@ interface BenchRow {
   ghostMs: number;
   placeMs: number;
   landMs: number;
+  /** Pior quadro ao aproximar e afastar a câmera (programas de shader compilados no meio da partida apareciam aqui), em ms. */
+  zoomWorstMs: number;
 }
 
 const pct = (sorted: number[], p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
@@ -108,8 +114,8 @@ export async function runBench(h: BenchHost) {
       `Auto começaria em: ${h.qualityLabel(h.autoStart)}`,
     ];
   };
-  const head = ['Modo', 'Nível', 'Resolução interna', 'FPS (mediana)', 'FPS (média)', '1% low', 'p95 (ms)', 'Pior quadro (ms)', 'CPU (ms)', 'GPU (ms)', 'GPU média (ms)', 'GPU p95 (ms)', 'Draw calls', 'Triângulos (mil)', 'Fantasma (ms)', 'Jogada (ms)', 'Pico da queda (ms)', 'Folga'];
-  const cells = (r: BenchRow) => [r.mode, r.quality, `${r.res} (x${round1(r.ratio)})`, String(r.fps), String(r.meanFps), String(r.low1Fps), String(r.p95Ms), String(r.worstMs), String(r.cpuMs), r.gpuMs === null ? 'n/d' : String(r.gpuMs), r.gpuMeanMs === null ? 'n/d' : String(r.gpuMeanMs), r.gpuP95Ms === null ? 'n/d' : String(r.gpuP95Ms), String(r.calls), String(Math.round(r.triangles / 1000)), String(r.ghostMs), String(r.placeMs), String(r.landMs), r.slack];
+  const head = ['Modo', 'Nível', 'Resolução interna', 'FPS (mediana)', 'FPS (média)', '1% low', 'p95 (ms)', 'Pior quadro (ms)', 'CPU (ms)', 'GPU (ms)', 'GPU média (ms)', 'GPU p95 (ms)', 'Draw calls', 'Triângulos (mil)', 'Fantasma (ms)', 'Jogada (ms)', 'Pico da queda (ms)', 'Pior no zoom (ms)', 'Folga'];
+  const cells = (r: BenchRow) => [r.mode, r.quality, `${r.res} (x${round1(r.ratio)})`, String(r.fps), String(r.meanFps), String(r.low1Fps), String(r.p95Ms), String(r.worstMs), String(r.cpuMs), r.gpuMs === null ? 'n/d' : String(r.gpuMs), r.gpuMeanMs === null ? 'n/d' : String(r.gpuMeanMs), r.gpuP95Ms === null ? 'n/d' : String(r.gpuP95Ms), String(r.calls), String(Math.round(r.triangles / 1000)), String(r.ghostMs), String(r.placeMs), String(r.landMs), String(r.zoomWorstMs), r.slack];
   const render = (status: string) => {
     out.info = info();
     const body = rows.map(cells);
@@ -133,12 +139,12 @@ export async function runBench(h: BenchHost) {
   // Uma etapa por página facilita medir em lote sem misturar custo de troca de nível com o de desenho.
   const onlyLevel = h.params.get('benchlevel');
   const plan = benchPlan(h.params.get('bench')).filter(({ level }) => !BENCH_LEVELS.includes(onlyLevel as Quality) || level === onlyLevel);
-  for (const { mode: modeId, level } of plan) {
+  for (const { mode: modeId, level, tiles } of plan) {
     h.applyQuality(level);
     const label = `${modeById(modeId).name} · ${h.qualityLabel(level)}`;
     render(`Medindo ${label}… (${BENCH_SECONDS} s)`);
     // Mesmo tabuleiro (semente e peças) em todos os passos: o modo troca a partida, e os testes de jogada do passo anterior não sobram.
-    h.benchGame(modeId);
+    h.benchGame(modeId, tiles);
     // A virada de era abre a escolha de carta (modal) e trava a jogada: o bench escolhe a primeira e segue.
     const game = h.game;
     while (game.offers.length) game.choose(0);
@@ -181,6 +187,23 @@ export async function runBench(h: BenchHost) {
     const fps = mid > 0 ? round1(1000 / mid) : 0;
     const worstMs = round1(samples[samples.length - 1] ?? 0);
     bestFps = Math.max(bestFps, fps);
+    // Aproxima e afasta a câmera: o que só aparece de perto (metade fina das plantas, enfeites, casas de perto) e a troca das formas
+    // de longe não podem compilar nada no meio da partida (no Ultra as cascatas de sombra compilavam 40 programas no primeiro zoom).
+    const dist0 = rig.goalDist;
+    let zoomWorst = 0;
+    await new Promise<void>((resolve) => {
+      const t1 = performance.now();
+      let p = t1;
+      const f = (now: number) => {
+        zoomWorst = Math.max(zoomWorst, now - p);
+        p = now;
+        rig.goalDist = now - t1 < 2000 ? 5 : now - t1 < 4000 ? 30 : dist0;
+        // Espera a câmera voltar à distância de antes: o fantasma, a jogada e a queda são medidos com ela parada.
+        if (now - t1 < 5500 || (Math.abs(rig.dist - dist0) > 0.05 && now - t1 < 9000)) requestAnimationFrame(f);
+        else resolve();
+      };
+      requestAnimationFrame(f);
+    });
     // Soluços de jogada: trocar o fantasma de casa (no Relevo cada casa é uma peça nova), pôr a peça e o pior quadro da queda e da montagem.
     const front = [...game.board.frontier];
     const picks = [front[0], front[Math.floor(front.length / 2)], front[front.length - 1]].filter((k) => k !== undefined);
@@ -219,7 +242,7 @@ export async function runBench(h: BenchHost) {
     // Folga: sem o medidor de GPU, só dá para dizer que o quadro cabe quando o FPS encosta no refresh.
     const busy = Math.max(cpuMs, gpuP95Ms ?? 0);
     const slack = gpuP95Ms === null ? (fps < 55 ? 'pesado' : 'cabe (sem medidor de GPU)') : busy <= 10 ? 'folga' : busy <= 1000 / 60 ? 'no limite' : 'pesado';
-    rows.push({ mode: modeById(modeId).name, quality: h.qualityLabel(level), res: `${d.w}x${d.h}`, ratio: d.ratio, fps, meanFps, low1Fps, frameSamples: samples, p95Ms: round1(p95), cpuMs: round1(cpuMs), gpuMs, gpuMeanMs, gpuP95Ms, gpuSamples: gpuT, gpuPasses: gpuSample.passes, calls: s.calls, triangles: s.triangles, slack, worstMs, ghostMs: round1(picks.length ? ghostTotal / picks.length : 0), placeMs: round1(placeMs), landMs: round1(landMs) });
+    rows.push({ mode: modeById(modeId).name, quality: h.qualityLabel(level), res: `${d.w}x${d.h}`, ratio: d.ratio, fps, meanFps, low1Fps, frameSamples: samples, p95Ms: round1(p95), cpuMs: round1(cpuMs), gpuMs, gpuMeanMs, gpuP95Ms, gpuSamples: gpuT, gpuPasses: gpuSample.passes, calls: s.calls, triangles: s.triangles, slack, worstMs, ghostMs: round1(picks.length ? ghostTotal / picks.length : 0), placeMs: round1(placeMs), landMs: round1(landMs), zoomWorstMs: round1(zoomWorst) });
   }
   rig.goalYaw = yaw0;
   // Sem pelo menos ~24 qps em algum nível não há como adivinhar a taxa do monitor (placa lenta demais, ou software).

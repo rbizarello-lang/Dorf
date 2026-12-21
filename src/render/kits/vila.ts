@@ -15,6 +15,12 @@ const tube = (rt: number, rb: number, h: number, seg: number, x = 0, y = 0, z = 
 /** Bloco de pé na origem que afina para cima (`k` = fração da base que sobra no topo). */
 const taperBox = (w: number, h: number, d: number, k: number) => new THREE.CylinderGeometry((Math.SQRT1_2 * k), Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(0, h / 2, 0);
 
+/** Sólido de revolução de pé na origem: o perfil vem em pares [raio, altura], de baixo para cima. */
+const lathe = (pts: [number, number][], seg: number) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+
+/** Pirâmide de base quadrada (`half` = meia largura da base), de pé em `y`. */
+const pyramid = (half: number, h: number, y: number) => new THREE.ConeGeometry(half * Math.SQRT2, h, 4).rotateY(Math.PI / 4).translate(0, y + h / 2, 0);
+
 /**
  * Enfeite de vila. A cor da instância tinge o que é pano, toldo, planta, barro ou pedra (o tema escolhe as cores em `details.props`);
  * a madeira usa a cor do tronco do tema.
@@ -293,6 +299,70 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
       // Um cesto de ramos cortados no pé do secador.
       parts.push({ geo: cyl(0.0075, 0.0058, 0.008, 6, 0.006, 0, 0.012), color: '#c9a45c' });
       parts.push({ geo: new THREE.OctahedronGeometry(0.0068, 0).scale(1, 0.55, 1).translate(0.006, 0.0085, 0.012), color: '#ffffff', tint: 1 });
+      break;
+    }
+    case 'oratorio': {
+      // Oratório de beira de estrada (oratoire provençal): dois degraus, pilar de pedra, nicho em arco pleno com a estatueta, cornija,
+      // teto em pirâmide e cruz de ferro. Tudo é pedra (cor da instância) menos o vão, a santa e o ferro.
+      const iron = '#2d2926';
+      parts.push({ geo: box(0.027, 0.003, 0.022), color: '#ffffff', tint: 1, grad: [0.74, 0.96, 0, 0.003] });
+      parts.push({ geo: box(0.021, 0.003, 0.017, 0, 0.003, 0), color: '#ffffff', tint: 1 });
+      parts.push({ geo: taperBox(0.0145, 0.045, 0.0125, 0.9).translate(0, 0.006, 0), color: '#ffffff', tint: 1, grad: [0.8, 1.06, 0.006, 0.051] });
+      parts.push({ geo: box(0.0165, 0.024, 0.0135, 0, 0.051, 0), color: '#ffffff', tint: 1, grad: [0.98, 1.1, 0.051, 0.075] });
+      // O nicho: vão retangular com o arco pleno em cima (meio disco), as faces um fio à frente da parede (z = 0,00675).
+      parts.push({ geo: box(0.0078, 0.0105, 0.0009, 0, 0.0545, 0.00675), color: '#1c1815' });
+      parts.push({ geo: new THREE.CircleGeometry(0.0039, 6, 0, Math.PI).translate(0, 0.065, 0.0072), color: '#1c1815' });
+      parts.push({ geo: lathe([[0.0016, 0.0545], [0.0013, 0.059], [0.0009, 0.0605]], 5).translate(0, 0, 0.0066), color: '#efe9db' });
+      parts.push({ geo: new THREE.OctahedronGeometry(0.0013, 0).translate(0, 0.0625, 0.0066), color: '#efe9db' });
+      parts.push({ geo: box(0.0195, 0.002, 0.016, 0, 0.075, 0), color: '#ffffff', tint: 1 });
+      parts.push({ geo: pyramid(0.0092, 0.0125, 0.077), color: '#ffffff', tint: 1, grad: [0.84, 1.12, 0.077, 0.0895] });
+      parts.push({ geo: box(0.0012, 0.0085, 0.0012, 0, 0.0895, 0), color: iron });
+      parts.push({ geo: box(0.0052, 0.0012, 0.0012, 0, 0.0935, 0), color: iron });
+      break;
+    }
+    case 'fonte': {
+      // Fonte de praça de fuste (fontaine à fût): bacia redonda de pedra com a borda grossa, a lâmina d'água, a coluna com quatro
+      // bicas de bronze e um fio d'água de cada uma, rematada por uma urna. Pedra na cor da instância.
+      parts.push({ geo: lathe([[0.012, 0], [0.028, 0.0112], [0.028, 0.0165], [0.0248, 0.0165], [0.0248, 0.0125]], 8), color: '#ffffff', tint: 1, grad: [0.78, 1.08, 0, 0.0165] });
+      parts.push({ geo: new THREE.CircleGeometry(0.0252, 8).rotateX(-Math.PI / 2).translate(0, 0.0148, 0), color: '#5f9fb0' });
+      parts.push({ geo: lathe([[0.0075, 0.0125], [0.0046, 0.046], [0.0078, 0.0555], [0.0066, 0.0655], [0.0014, 0.0752]], 6), color: '#ffffff', tint: 1, grad: [0.84, 1.1, 0.0125, 0.0752] });
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2, c = Math.cos(a), sn = Math.sin(a);
+        // A bica sai da coluna a meia altura e o fio cai dela até a lâmina.
+        parts.push({ geo: new THREE.CylinderGeometry(0.0013, 0.0016, 0.0075, 3, 1, true).rotateZ(Math.PI / 2).rotateY(-a).translate(c * 0.0075, 0.0335, sn * 0.0075), color: '#8a6a3a' });
+        parts.push({ geo: new THREE.CylinderGeometry(0.0006, 0.0006, 0.0185, 3, 1, true).translate(c * 0.0108, 0.0148 + 0.00925, sn * 0.0108), color: '#cfe6ee' });
+      }
+      break;
+    }
+    case 'calvario': {
+      // Calvário de missão: três degraus que diminuem, plinto e a cruz. A cruz é de ferro forjado (as missões da Provença
+      // quase sempre as eram, sobre pedra do lugar), com as pontas em trevo: uma folha em cada ponta livre.
+      const iron = '#2f2b2a';
+      parts.push({ geo: box(0.036, 0.003, 0.036), color: '#ffffff', tint: 1, grad: [0.74, 0.96, 0, 0.003] });
+      parts.push({ geo: box(0.027, 0.003, 0.027, 0, 0.003, 0), color: '#ffffff', tint: 1 });
+      parts.push({ geo: box(0.019, 0.003, 0.019, 0, 0.006, 0), color: '#ffffff', tint: 1 });
+      parts.push({ geo: taperBox(0.0125, 0.016, 0.0125, 0.82).translate(0, 0.009, 0), color: '#ffffff', tint: 1, grad: [0.8, 1.08, 0.009, 0.025] });
+      parts.push({ geo: box(0.0145, 0.002, 0.0145, 0, 0.025, 0), color: '#ffffff', tint: 1 });
+      parts.push({ geo: box(0.0032, 0.0845, 0.0032, 0, 0.027, 0), color: iron });
+      parts.push({ geo: box(0.027, 0.0032, 0.0032, 0, 0.0825, 0), color: iron });
+      // Trevo: três folhas (octaedros achatados) por ponta, nas pontas dos braços e no alto.
+      const leaf = (x: number, y: number) => ({ geo: new THREE.OctahedronGeometry(0.0026, 0).scale(1, 1, 0.55).translate(x, y, 0), color: iron });
+      for (const [cx, cy, dx, dy] of [[-0.0135, 0.0841, -1, 0], [0.0135, 0.0841, 1, 0], [0, 0.1115, 0, 1]] as const) {
+        parts.push(leaf(cx + dx * 0.0028, cy + dy * 0.0028));
+        parts.push(leaf(cx + dy * 0.0028, cy + dx * 0.0028));
+        parts.push(leaf(cx - dy * 0.0028, cy - dx * 0.0028));
+      }
+      break;
+    }
+    case 'borne': {
+      // Marco de légua francês (borne): pedra de seção retangular com o topo em meio-cilindro (o arco no sentido da largura),
+      // caiada, com a faixa vermelha das rotas nacionais no alto e a plaquinha escura de distância na frente.
+      const lime = '#ece6d6';
+      parts.push({ geo: taperBox(0.0128, 0.004, 0.0088, 0.9), color: '#ffffff', tint: 1, grad: [0.72, 0.95, 0, 0.004] });
+      parts.push({ geo: box(0.0112, 0.0205, 0.0072, 0, 0.004, 0), color: lime, grad: [0.88, 1.04, 0.004, 0.0245] });
+      parts.push({ geo: new THREE.CylinderGeometry(0.0056, 0.0056, 0.0072, 4, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, 0.0245, 0), color: lime });
+      parts.push({ geo: box(0.0118, 0.0038, 0.0078, 0, 0.0185, 0), color: '#b0402e' });
+      parts.push({ geo: box(0.0066, 0.0036, 0.0007, 0, 0.0095, 0.00375), color: '#2a2622' });
       break;
     }
     case 'sidra': {
