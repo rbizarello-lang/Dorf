@@ -285,7 +285,7 @@ export class Sprites {
     }
   }
 
-  /** Brisa (`?brisa=1`, A12): o vento no ponto, para a fumaça das chaminés deitar com a rajada; null = a fumaça de sempre. */
+  /** Brisa (A12, padrão; `?brisa=0` desliga): o vento no ponto, para a fumaça das chaminés deitar com a rajada; null = a fumaça de sempre. */
   air: Air | null = null;
 
   update(dt: number) {

@@ -559,7 +559,7 @@ export class Hud {
   private opener: HTMLElement | null = null;
 
   /**
-   * `poster`: o cartaz do fim de partida da interface `?ui=retalho`. Não é modal: o véu não pega o ponteiro (a câmera
+   * `poster`: o cartaz do fim de partida da interface costurada (padrão; `?ui=base` volta à de antes). Não é modal: o véu não pega o ponteiro (a câmera
    * segue no mapa), o cartão vira uma região comum (sem `aria-modal`) e o teclado mantém a câmera, a hora, o mapa e a
    * foto (`posterOpen`, src/ui/input.ts). `html` vai no cartão; `outside`, fora dele (a legenda no canto do mapa).
    */

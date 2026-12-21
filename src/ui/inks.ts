@@ -1,7 +1,7 @@
 import type { Theme } from '../themes/types';
 import { FRAME_PALETTE, frameColors } from './frames';
 
-// Tintas da interface costurada (`?ui=retalho`, src/ui/retalho.ts), sem DOM: testadas em tests/inks.ts.
+// Tintas da interface costurada (o padrão, src/ui/retalho.ts), sem DOM: testadas em tests/inks.ts.
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const toHex = (c: number[]) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;

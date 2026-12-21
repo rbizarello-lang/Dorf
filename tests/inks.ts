@@ -1,6 +1,6 @@
-// Interface costurada (`?ui=retalho`, src/ui/retalho.ts e src/ui/inks.ts): nos 9 temas, a linha do pesponto passa 3:1 e
+// Interface costurada (o padrão; `?ui=base` desliga; src/ui/retalho.ts e src/ui/inks.ts): nos 9 temas, a linha do pesponto passa 3:1 e
 // o acento, o verde e o vermelho passam 4,5:1 no painel do material, e a etiqueta "próxima" (`--soft` sobre `--panel`, o retalho dela) também. E o
-// retalho.css só vale com a chave: toda regra dele é escopada por `html.ui-retalho` (ou só esconde o selo e a legenda sem ela).
+// retalho.css só vale com a interface ligada: toda regra dele é escopada por `html.ui-retalho` (ou só esconde o selo e a legenda sem ela).
 import { readFileSync } from 'node:fs';
 import { THEMES } from '../src/themes/themes';
 import { FRAME_PALETTE, frameColors } from '../src/ui/frames';

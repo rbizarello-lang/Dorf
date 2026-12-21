@@ -593,12 +593,12 @@ export class Life {
   private migrantArea = { cx: 0, cz: 0, r: 0 };
   private passages: Passage[] = [];
   /**
-   * Brisa (`?brisa=1`, A12 da direção de arte): a rajada no ponto (0 a 1, `gust.ts`). Com ela as pás de moinho giram mais com a
+   * Brisa (A12 da direção de arte, padrão; `?brisa=0` desliga): a rajada no ponto (0 a 1, `gust.ts`). Com ela as pás de moinho giram mais com a
    * rajada e menos na calmaria. null = as pás de sempre, com a velocidade sorteada fixa.
    */
   gust: ((x: number, z: number) => number) | null = null;
   /**
-   * Veleiros ao largo (`?brisa=1`, temas de mar sem cordilheira): o mar (altura, raio da ilha a partir da origem e rumo do vento),
+   * Veleiros ao largo (com a brisa, temas de mar sem cordilheira): o mar (altura, raio da ilha a partir da origem e rumo do vento),
    * posto pelo World a cada quadro; `on` falso tira os que houver.
    */
   sea = { on: false, y: 0, r: 6, wx: 1, wz: 0 };

@@ -3,14 +3,14 @@ import { applyFrame } from './frames';
 import { retalhoInks } from './inks';
 import './retalho.css';
 
-// Interface "retalho costurado" (`?ui=retalho`, rodada 2 da direção de arte): painéis de tecido com pesponto na cor de
+// Interface "retalho costurado" (rodada 2 da direção de arte, padrão desde 21/12/2026; `?ui=base` volta à de antes): painéis de tecido com pesponto na cor de
 // linha do tema (`ui.thread`, ou o acento), barra do topo com 7 alvos de 44 px em grupos e ícones de traço, palco da próxima
 // peça fora da prévia 3D e o fim de partida como cartaz. Tudo o que muda a aparência está em retalho.css, escopado por
-// `html.ui-retalho`; sem o parâmetro nada daqui roda além de guardar o tema. Nada some: o que sai da barra está no menu ⋯
+// `html.ui-retalho`; com `?ui=base` nada daqui roda além de guardar o tema. Nada some: o que sai da barra está no menu ⋯
 // (e nas teclas de sempre).
 
-/** Valores aceitos de `?ui=`. */
-export const UI_MODES = ['retalho'] as const;
+/** Valores aceitos de `?ui=`: a costurada é o padrão desde 21/12/2026 (escolha do Roger); `base` volta à interface de antes. */
+export const UI_MODES = ['retalho', 'base'] as const;
 
 const root = document.documentElement;
 export const retalhoOn = () => root.classList.contains('ui-retalho');
@@ -88,7 +88,7 @@ function syncBtn(b: HTMLElement) {
 
 const targets = () => [...document.querySelectorAll<HTMLElement>('.tools > button, .stack-actions > button')];
 
-/** Liga ou desliga a interface nova ao vivo (o `?ui=retalho` na carga, e o `window.__ui` das capturas antes e depois). */
+/** Liga ou desliga a interface nova ao vivo (o padrão na carga, desligado por `?ui=base`, e o `window.__ui` das capturas antes e depois). */
 export function setRetalho(on: boolean, ui?: Theme['ui']) {
   if (on === retalhoOn()) return;
   root.classList.toggle('ui-retalho', on);

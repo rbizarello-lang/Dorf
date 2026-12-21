@@ -1,10 +1,10 @@
 // Ritmo do mundo (A4 da direção de arte, dezembro de 2026). Só aparência, sem save nem replay: o `World` lê daqui quando a troca
 // de estação anima, a curva das trocas e a velocidade de cada camada que o vento desenha; `tests/ritmo.ts` confere sem desenhar.
 //
-// - Estação e hora em fusão (`?fusao=1`): a estação caminha em ~5 s do mundo e a hora em ~8 s reais, com entrada e saída suaves,
+// - Estação e hora em fusão (padrão desde 21/12/2026; `?fusao=0` desliga): a estação caminha em ~5 s do mundo e a hora em ~8 s reais, com entrada e saída suaves,
 //   para os estados do meio (o outono entrando pelas copas, a neve pousando aos poucos) aparecerem. Antes: a estação trocava num
 //   quadro e a hora chegava a 95% em 1,9 s.
-// - Um vento só (`?vento=1`): rajada no chão, copas, plantações, nuvens e névoa andam no rumo de `U.wind`, a uma velocidade que não
+// - Um vento só (padrão; `?vento=0` desliga): rajada no chão, copas, plantações, nuvens e névoa andam no rumo de `U.wind`, a uma velocidade que não
 //   depende do lugar no mapa nem do tempo de sessão. Antes as nuvens e a névoa iam contra as rajadas, e a frente das copas e das
 //   plantações mudava de velocidade com a distância ao centro (chegava a inverter além de 37 unidades).
 
@@ -17,7 +17,7 @@ export const windAngle = (t: number) => 0.65 + Math.sin(t * 0.05) * 0.5;
  * Todas abaixo da rajada larga do chão (0,5), a que o Roger aprovou em 05/12 depois de reclamar das sombras rápidas.
  */
 export const WIND_SPEED = {
-  /** Rajada larga no tom do chão (`makeGroundMaterial`): a mesma mancha dobra copas e plantações com `?vento=1`. */
+  /** Rajada larga no tom do chão (`makeGroundMaterial`): a mesma mancha dobra copas e plantações com o vento só (padrão). */
   gust: 0.5,
   /** Rajada fina no chão. */
   gustFine: 0.3,
@@ -106,7 +106,7 @@ function snapSeason(f: SeasonFade, season: 0 | 1 | 2 | 3) {
 /** Estação inteira mais perto da desenhada (para quem decide por estação no CPU: fumaça do inverno, flores da primavera). */
 export const seasonIndex = (shown: number) => (Math.round(shown) % 4) as 0 | 1 | 2 | 3;
 
-// Tabuleiro que cresce (A11, `?cresce=1`): a jogada que muda as vizinhas (Paisagem viva, Encostas, camada dos detalhes vivos) faz as
+// Tabuleiro que cresce (A11, padrão; `?cresce=0` desliga): a jogada que muda as vizinhas (Paisagem viva, Encostas, camada dos detalhes vivos) faz as
 // árvores, casas e enfeites que mudaram crescerem em onda a partir do contato da peça, em vez de trocarem num quadro. O estado final
 // continua saindo só do tabuleiro (`buildTile`, invariante 3): a onda decide só quando cada instância chega a ele.
 

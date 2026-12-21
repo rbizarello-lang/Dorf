@@ -75,6 +75,8 @@ const cases = [
   // e o desfazer no meio da onda a leva ao fim sem deixar instância a meio caminho.
   { name: 'cresce-arvores-de-perto', q: 'theme=holanda&seed=11&mode=classico&viva=1&cresce=1&quality=high&zoom=5&segue=0', fuzz: 22, rng: 11, closeRequired: true },
   { name: 'cresce-desfazer-rapido', q: 'theme=holanda&seed=31&mode=classico&viva=1&cresce=1', fuzz: 10, rng: 31, fast: true, undo: true },
+  // A onda com Encostas e degraus de relevo (as vizinhas refeitas pela encosta também crescem), com a Viva ligada.
+  { name: 'cresce-relevo-rapido', q: 'theme=chamonix&seed=123&mode=relevo&viva=1&cresce=1', fuzz: 12, rng: 126, fast: true },
   // O corte de rocha sai quando chega a vizinha. Cotas e terraços têm que reaparecer no mesmo lugar após o replay.
   { name: 'regional-alpes', q: 'theme=chamonix&seed=11&mode=terra&viva=1&magra=regional', fuzz: 24, rng: 11, village: true },
   { name: 'regional-provenca', q: 'theme=provenca&seed=17&mode=terra&viva=1&magra=regional', fuzz: 26, rng: 17, fast: true, undo: true, rebuildOnUndo: true },
@@ -131,7 +133,11 @@ for (const c of cases) {
   let note = '';
   try {
     const garden = process.env.JARDINS === '1' ? '&jardins=vivos&agua=indexada&mesa=clara&blocos=justos' : '';
-    await page.goto(`${base}?${c.q}&quality=medium&webgl${garden}`);
+    // O tabuleiro que cresce é o padrão desde 21/12/2026, e a fila só esvazia quando a onda acaba: por software cada jogada passou a
+    // esperar a onda inteira e as fatias da CI estouraram os 30 min. Os casos que não dizem `cresce=` conferem o resto da cena sem
+    // a onda; os casos `cresce-*` (com `cresce=1`) conferem a onda, em três montagens diferentes.
+    const grow = /(^|&)cresce=/.test(c.q) ? '' : '&cresce=0';
+    await page.goto(`${base}?${c.q}&quality=medium&webgl${garden}${grow}`);
     await page.waitForFunction(() => typeof window.__sceneSig === 'function' && window.__stats, null, { timeout: TIMEOUT });
     const settle = async () => {
       // Faz as quedas assentarem e espera esvaziar as filas de Encostas e Paisagem viva. Só desiste quando a fila PARA de

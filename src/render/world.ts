@@ -222,7 +222,7 @@ const HOVER_FAR = 0.8;
 /** Quanto do anel some sobre fundo claro (D57): 0,5 deixa o fio branco legível sem pesar mais que as divisas das peças. */
 const HOVER_LIGHT_CUT = 0.35;
 const tmpM = new THREE.Matrix4();
-/** Tabuleiro que cresce (`?cresce=1`): construções sobem do chão (só a altura); copas, plantas e enfeites brotam inteiros do pé. */
+/** Tabuleiro que cresce (padrão; `?cresce=0` desliga): construções sobem do chão (só a altura); copas, plantas e enfeites brotam inteiros do pé. */
 const GROW_RISES = /^(wall:|roof:|house|barn|farm:|mill|landmark|special:|syn:|tower)/;
 const growBuf = new Float32Array(16);
 /** Uma instância na onda do tabuleiro que cresce: vai de `from` a `to` a partir de `t0` (tempo do mundo); `out` = sai (encolhe e solta a vaga). */
@@ -1249,13 +1249,15 @@ export class World {
   seasonForce: 0 | 1 | 2 | 3 | null = null;
 
   /**
-   * Estação e hora em fusão (`?fusao=1`, A4 da direção de arte): a estação caminha em `SEASON_FADE` s do mundo e a hora em
-   * `HOUR_FADE` s reais, com entrada e saída suaves (`core/worldRhythm.ts`). Desligada, as duas trocam como sempre.
+   * Estação e hora em fusão (A4 da direção de arte; o `main.ts` liga por padrão, `?fusao=0` desliga): a estação caminha em
+   * `SEASON_FADE` s do mundo e a hora em `HOUR_FADE` s reais, com entrada e saída suaves (`core/worldRhythm.ts`). Desligada, as duas
+   * trocam como antes.
    */
   fade = false;
   /**
-   * Brisa (`?brisa=1`, A12 da direção de arte): as pás dos moinhos giram com a rajada que passa por elas, a fumaça das chaminés
-   * segue o vento e deita na rajada, o pano das bandeiras tremula (`U.brisa`, `flagFlap` em materials.ts) e nos temas de mar aberto veleiros cruzam ao largo. Só vida de ambiente, fora do save.
+   * Brisa (A12 da direção de arte; o `main.ts` liga por padrão, `?brisa=0` desliga): as pás dos moinhos giram com a rajada que passa
+   * por elas, a fumaça das chaminés segue o vento e deita na rajada, o pano das bandeiras tremula (`U.brisa`, `flagFlap` em
+   * materials.ts) e nos temas de mar aberto veleiros cruzam ao largo. Só vida de ambiente, fora do save.
    */
   get brisa() {
     return this.life.gust !== null;
@@ -4077,7 +4079,7 @@ export class World {
   }
 
   /**
-   * Tabuleiro que cresce (A11, `?cresce=1`): depois de uma jogada, o que muda nas peças (a própria, as vizinhas da encosta e as da
+   * Tabuleiro que cresce (A11; o `main.ts` liga por padrão, `?cresce=0` desliga): depois de uma jogada, o que muda nas peças (a própria, as vizinhas da encosta e as da
    * fila da Paisagem viva) cresce em onda a partir do contato: cada instância vai da forma de antes à nova em `GROW.dur` s, começando
    * quando a onda (`GROW.speed`) chega a ela; o que nasce brota de quase nada e o que sai encolhe antes de soltar a vaga. Só matriz
    * de instância (nenhum triângulo ou draw call a mais) e pelo tempo do mundo (invariante 13: a foto congela, o vídeo repete). O estado

@@ -29,7 +29,7 @@ import { autoStartTier, gpuName, tierForGpu } from './render/gpuTier';
 import { A as FOG } from './render/atmosphere';
 import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
 import { boardClarity } from './render/boardClarity';
-import { enableArte, parseArte } from './render/arte';
+import { ARTE_PADRAO, enableArte, parseArte } from './render/arte';
 import { FX_FLAGS, P, SHARP_BASE, postOptions } from './render/post';
 import { U } from './render/materials';
 import { LUZ, setLanding, setSeamOff, WEATHER_SECONDS, World, type Luz } from './render/world';
@@ -110,7 +110,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: [''], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: [''], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -119,8 +119,9 @@ function visitBloom(enter: boolean) {
 // Ampliação nítida (A9, `?amplia=fsr` ou `#amplia=fsr`): a Média desenha a cena no tamanho de sempre e o FSR 1 a leva à densidade
 // da tela, em vez de o navegador esticar o quadro. Vale na montagem do pós, então é lida antes de o mundo nascer.
 postOptions.upscale = params.get('amplia') === 'fsr';
-// Interface costurada (`?ui=retalho` ou `#ui=retalho`, src/ui/retalho.ts): só valores da lista; sem a chave, a de sempre.
-if ((UI_MODES as readonly string[]).includes(params.get('ui') ?? '')) setRetalho(true);
+// Interface costurada (src/ui/retalho.ts), padrão desde 21/12/2026 (escolha do Roger): `?ui=base` (ou `#ui=base`) volta à de antes;
+// qualquer outro valor de `?ui=` fica no padrão.
+if (params.get('ui') !== 'base') setRetalho(true);
 // Piloto de modelos prontos: com `?modelos` (ou `#modelos`) os temas ganham os modelos convertidos de acervos CC0, antes de
 // qualquer leitura deles. Sem a chave nada muda.
 if (params.has('modelos')) THEMES.forEach(applyModelos);
@@ -170,9 +171,11 @@ function bootDone(now = false) {
 }
 // Um erro antes do primeiro quadro não pode deixar a tela de abertura parada para sempre por cima do jogo.
 for (const ev of ['error', 'unhandledrejection']) window.addEventListener(ev, () => bootDone(true), { once: true });
-// Pacote de arte da direção de arte (A1 e A2, `src/render/arte.ts`): com `?arte` (ou `?traco=N`) os nós entram nos shaders e no pós
-// antes de o mundo nascer; sem a chave o jogo compila como sempre. As partes ligadas vêm da lista fixa (`parseArte`, invariante 12).
-if (params.has('arte') || params.has('traco')) enableArte();
+// Pacote de arte da direção de arte (A1 e A2, `src/render/arte.ts`): os nós entram nos shaders e no pós antes de o mundo nascer. As
+// partes ligadas vêm da lista fixa (`parseArte`, invariante 12); sem `?arte`, as do padrão (`ARTE_PADRAO`). `?arte=base` (ou
+// `#arte=base`) não compila o pacote: o jogo de antes dele, para comparar.
+const arteBase = params.get('arte') === 'base';
+if (!arteBase) enableArte();
 async function createWorld(): Promise<World> {
   try {
     // ?webgl força o backend WebGL2 (para comparar com o WebGPU).
@@ -245,15 +248,17 @@ if (params.get('vegetacao') === 'base') {
   const e = params.get('estacao');
   if (e === '0' || e === '1' || e === '2' || e === '3') world.seasonForce = Number(e) as 0 | 1 | 2 | 3;
 }
-// Ritmo do mundo (A4 da direção de arte, `core/worldRhythm.ts`), ensaios até o Roger ver na placa dele: `?fusao=1` (ou `#fusao=1`)
-// faz a estação caminhar em ~5 s do mundo e a hora em ~8 s, com entrada e saída suaves; `?vento=1` (ou `#vento=1`), um vento só:
-// copas e plantações dobram com a rajada que corre no chão, e nuvens e névoa andam no rumo dela. Sem as chaves, como sempre.
-world.fade = params.get('fusao') === '1';
-U.oneWind.value = params.get('vento') === '1' ? 1 : 0;
-// Brisa (A12): `?brisa=1` (ou `#brisa=1`) põe as pás dos moinhos e a fumaça das chaminés na rajada e veleiros ao largo no mar aberto.
-world.brisa = params.get('brisa') === '1';
-// Tabuleiro que cresce (A11): `?cresce=1` (ou `#cresce=1`) faz o que a jogada muda nas peças crescer em onda a partir do contato.
-world.cresce = params.get('cresce') === '1';
+// Ritmo do mundo (A4 da direção de arte, `core/worldRhythm.ts`), padrão desde 21/12/2026 (escolha do Roger): a estação caminha em
+// ~5 s do mundo e a hora em ~8 s, com entrada e saída suaves; e um vento só: copas e plantações dobram com a rajada que corre no chão,
+// e nuvens e névoa andam no rumo dela. `?fusao=0` e `?vento=0` (ou no hash) voltam à troca e ao vento de antes, para comparar.
+world.fade = params.get('fusao') !== '0';
+U.oneWind.value = params.get('vento') === '0' ? 0 : 1;
+// Brisa (A12), padrão desde 21/12/2026 (escolha do Roger): as pás dos moinhos e a fumaça das chaminés na rajada, o pano das bandeiras
+// tremulando e veleiros ao largo no mar aberto. `?brisa=0` (ou `#brisa=0`) volta ao de antes, para comparar.
+world.brisa = params.get('brisa') !== '0';
+// Tabuleiro que cresce (A11), padrão desde 21/12/2026 (escolha do Roger): o que a jogada muda nas peças cresce em onda a partir do
+// contato. `?cresce=0` (ou `#cresce=0`) volta à troca no mesmo quadro, para comparar.
+world.cresce = params.get('cresce') !== '0';
 // `?mata=base`: a mata de antes do item 2.3 da rodada 2 (chão claro, copas menores), para capturas antes e depois.
 setForestBase(params.get('mata') === 'base');
 // `?vila=base`: a vila sem os quintais e as muretas do item 3.1 da rodada 2, para capturas antes e depois.
@@ -3530,9 +3535,10 @@ function start(data: unknown) {
   // `?brilho=base` (ou `#brilho=base`): o brilho do sol no mar sem o teto pela variação da normal no pixel.
   if (params.get('brilho') === 'base') world.seaGlintCap = false;
   if (params.has('calcada')) U.pave.value = 1;
-  // Pacote de arte (A1 e A2): `?arte=1` liga o mar, o entorno, a tabela e a sombra; `?arte=1,pintor,traco` também a luz de pintor e o
-  // traço fino; `?arte` sem valor só compila, para `__arte` ligar e desligar na mesma carga. `?traco=240..1080`: divisor da largura do traço.
-  if (params.has('arte')) world.setArte(parseArte(params.get('arte')));
+  // Pacote de arte (A1 e A2): sem a chave, o padrão (a A1 e a luz de pintor); `?arte=1` só o mar, o entorno, a tabela e a sombra;
+  // `?arte=1,pintor,traco` também o traço fino; `?arte` sem valor compila com tudo desligado, para `__arte` ligar e desligar na mesma
+  // carga. `?traco=240..1080`: divisor da largura do traço.
+  if (!arteBase) world.setArte(parseArte(params.get('arte') ?? ARTE_PADRAO));
   {
     const td = numQ('traco', 240, 1080);
     if (td !== undefined) P.inkDiv.value = td;

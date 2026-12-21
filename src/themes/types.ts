@@ -914,7 +914,7 @@ export interface Theme {
   weather: { kind: WeatherKind; colors: [string, string]; density: number };
   sparkle: string;
   /**
-   * Cores da interface. `thread` (opcional) é a linha do pesponto da interface costurada (`?ui=retalho`, src/ui/inks.ts):
+   * Cores da interface. `thread` (opcional) é a linha do pesponto da interface costurada (padrão; `?ui=base` desliga; src/ui/inks.ts):
    * sem ela a linha sai do acento. Deve passar 3:1 sobre o painel do material (tests/inks.ts).
    */
   ui: { accent: string; panel: string; ink: string; soft: string; frame: FrameKind; emblem: EmblemId; thread?: string };
@@ -923,7 +923,7 @@ export interface Theme {
   /** Gradação de cor do tema na imagem final: matiz puxado nas sombras e nos realces (só o tom conta, não o brilho) e saturação (1 = neutra). */
   grade: { shadow: string; light: string; saturation: number };
   /**
-   * Pacote de arte da vista de jogo (A1 da direção de arte, `?arte=`; sem a chave nada disto vale). Campo ausente = o padrão
+   * Pacote de arte da vista de jogo (A1 da direção de arte, ligado por padrão; `?arte=base` desliga e nada disto vale). Campo ausente = o padrão
    * (`ART_DEFAULT` em `render/arte.ts`), que serve aos temas de mar e aos de pergaminho úmido. A tabela de cor SOMA à gradação de
    * sempre: o `grade` e o `atmos.filter` continuam valendo antes dela, no espaço linear, e a tabela vem depois, já em sRGB.
    */

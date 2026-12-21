@@ -1,8 +1,8 @@
 import { WIND_FREQ, WIND_SPEED } from '../core/worldRhythm';
 import { U, noiseTex } from './materials';
 
-// A rajada do chão lida no CPU (A12 da direção de arte, `?brisa=1`): o mesmo ruído e o mesmo deslize que o material do chão usa
-// (`makeGroundMaterial`, canal g em `p × 0,055 − windDrift × 0,0275`) e que as copas e plantações leem com `?vento=1` (`gustAt` em
+// A rajada do chão lida no CPU (A12 da direção de arte, a brisa: padrão, `?brisa=0` desliga): o mesmo ruído e o mesmo deslize que o material do chão usa
+// (`makeGroundMaterial`, canal g em `p × 0,055 − windDrift × 0,0275`) e que as copas e plantações leem com o vento só (o padrão) (`gustAt` em
 // materials.ts). As pás dos moinhos e a fumaça das chaminés pegam a rajada no ponto delas, então a mancha clara que passa pelo
 // campo é a que acelera o moinho e deita a coluna de fumaça.
 
