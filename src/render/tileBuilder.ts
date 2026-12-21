@@ -220,6 +220,14 @@ const ASCENT_CLEAR = 0.025;
 const ASCENT_OFFSETS = [0, 0.12, -0.12, 0.24, -0.24];
 /** O que cresce do chão (capim, flores, plantas, árvores, tufos do tema): não nasce sobre a fundação. */
 const FOOT_PLANTS = /^(grass|flower|bush|reed|berry|crop:|row:|tree:|ground:)|~$/;
+/** Casa `long` em encosta: desnível terraçado sob a pegada acima do qual ela é rearranjada (o bloco de pedra), o ganho mínimo que vale o rearranjo e os recuos de lote que tenta. */
+const LONG_BLOCK = 0.12, LONG_GAIN = 0.03, LONG_MOVE = [0.04, 0.08, 0.12];
+/** Cota de uma altura `y` depois do recorte em patamares de `villageTerraces` (força 1): o degrau de cada faixa de 0,11 como lá. */
+function terraceLevel(y: number) {
+  const step = 0.11, band = Math.floor(y / step), ph = y / step - band;
+  const f = ph < 0.4 ? 0.04 * (ph / 0.4) : ph < 0.49 ? 0.04 + 0.9 * ((ph - 0.4) / 0.09) : ph < 0.66 ? 0.94 + 0.03 * ((ph - 0.49) / 0.17) : 0.97 + 0.03 * ((ph - 0.66) / 0.34);
+  return (band + f) * step;
+}
 const FOOT_GRID = 16, FOOT_EDGE = 20, FOOT_MIN = 0.012, FOOT_MARGIN = 0.004, FOOT_SINK = 0.02;
 /** Altura em que veículos andam (maglev flutua sobre a via). */
 export const ROAD_Y = { rail: 0.03, dirt: 0.006, stone: 0.008, sand: 0.006, maglev: 0.075, dike: 0.054, stepstone: 0.007 } as const;
@@ -3702,7 +3710,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
     const kx0 = randRange(prng, 0.8, kind.body === 'long' ? 1.1 : 1.3), kz0 = randRange(prng, 0.8, 1.3);
     // Na fileira o lote é estreito e fundo (a casa de canal): a frente fica em 0,8 a 1,05 e o fundo em 1 a 1,3.
-    const kx = ask ? 0.8 + (kx0 - 0.8) * 0.5 : kx0, kz = ask ? 1 + (kz0 - 0.8) * 0.6 : kz0;
+    let kx = ask ? 0.8 + (kx0 - 0.8) * 0.5 : kx0;
+    const kz = ask ? 1 + (kz0 - 0.8) * 0.6 : kz0;
     const sc: [number, number, number] = villageStep ? [s * (0.78 + 0.2 * kx), s * sy, s * (0.78 + 0.2 * kz)] : [s * kx, s * sy, s * kz];
     let row: RowSpot | undefined;
     if (ask && sector >= 0) {
@@ -3780,6 +3789,67 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
               z = pz;
               score = next;
             }
+          }
+        }
+      }
+      // Casa comprida em encosta forte: atravessada na curva de nível ela cruza os arrimos dos patamares de vila e pede um bloco de
+      // pedra alto. Se o desnível terraçado sob a pegada (`range`) passa de LONG_BLOCK, procura o arranjo mais próximo do sorteado que
+      // baixe o bloco: o giro de 90° (o comprido segue a curva), o comprido mais curto e, por fim, um recuo do lote até LONG_MOVE;
+      // só vale arranjo em vila, longe da água, da via, do marco e das outras casas. Lê a encosta (`hill.at`), não a `hand` (quase
+      // plana: não vê platôs nem vizinhas): o lugar do sorteio segue o da `hand`, só este ajuste lê a encosta. Nada gasta sorteio, e a
+      // casa que já cabe fica como estava.
+      if (kind.body === 'long') {
+        const range = (px0: number, pz0: number, r: number, f: number) => {
+          const cr = Math.cos(r), sr = Math.sin(r), hw = body.w * sc[0] * FOOT_HALF * f, hd = body.d * sc[2] * FOOT_HALF;
+          let hi = -Infinity, lo = Infinity;
+          for (let a = -1; a <= 1; a += 0.5) for (let b = -1; b <= 1; b += 0.5) {
+            const px = px0 + a * hw * cr + b * hd * sr, pz = pz0 - a * hw * sr + b * hd * cr, y = hill.at(px, pz, true);
+            const h = y + (terraceLevel(y) - y) * terraceStrength(sectorAt(px, pz), px, pz, y);
+            hi = Math.max(hi, h);
+            lo = Math.min(lo, h);
+          }
+          return hi - lo;
+        };
+        const now = range(x, z, ry, 1);
+        if (now > LONG_BLOCK) {
+          // A pegada (com a margem do beiral) cabe: em vila, dentro da peça, livre de água, via, marco e das outras casas.
+          const fits = (px0: number, pz0: number, r: number, f: number) => {
+            if (px0 === x && pz0 === z && r === ry) return true; // encurtar no lugar só diminui a pegada
+            const ct = Math.cos(r), st = Math.sin(r), hw = body.w * sc[0] * FOOT_HALF * f, hd = body.d * sc[2] * FOOT_HALF;
+            if (px0 !== x || pz0 !== z) {
+              if (Math.hypot(px0, pz0) > 0.75 || sectorAt(px0, pz0) !== sector || !free(px0, pz0, 0.27) || clear(px0, pz0) < 0.16 || blocksEntry(px0, pz0)) return false;
+              if (sector === entrySide && court) {
+                const lateral = Math.abs(px0 * court[1] - pz0 * court[0]) / (markR + 0.1);
+                const along = (px0 * court[0] + pz0 * court[1]) / (markR + 0.1);
+                if (lateral < 0.21 || along < markR + 0.14) return false;
+              }
+            }
+            return [[-1, -1], [-1, 1], [1, 1], [1, -1], [0, 0], [0, -1], [0, 1], [-1, 0], [1, 0]].every(([a, b]) => {
+              const px = px0 + a * hw * ct + b * hd * st, pz = pz0 - a * hw * st + b * hd * ct;
+              return Math.hypot(px, pz) <= INR - 0.06 && edges[sectorAt(px, pz)] === T.Village && free(px, pz, 0.04) && clear(px, pz) >= 0.1;
+            }) && !clipsMark(px0, pz0, r, i, sc[0] * f, sc[2]) && houses.every((h) => {
+              const dx = h.x - px0, dz = h.z - pz0;
+              return Math.max(0, Math.abs(dx * ct - dz * st) - hw * 1.15) ** 2 + Math.max(0, Math.abs(dx * st + dz * ct) - hd * 1.15) ** 2 >= (houseR(h.s) * 0.9) ** 2;
+            });
+          };
+          const spots: [number, number][] = [[x, z]];
+          for (const radius of LONG_MOVE) for (let j = 0; j < 8; j++) spots.push([x + radius * Math.cos((j * Math.PI) / 4), z + radius * Math.sin((j * Math.PI) / 4)]);
+          let best: [number, number, number, number] | undefined, bestRange = now - LONG_GAIN;
+          search: for (const [px, pz] of spots) {
+            for (const f of [1, 0.9, 0.8, 0.7]) for (const r of [ry, ry + Math.PI / 2]) {
+              if (px === x && pz === z && f === 1 && r === ry) continue;
+              const h = range(px, pz, r, f);
+              if (h >= bestRange || !fits(px, pz, r, f)) continue;
+              best = [px, pz, r, f];
+              bestRange = h;
+              if (h <= LONG_BLOCK) break search;
+            }
+          }
+          if (best) {
+            if (door) door = [door[0] + best[0] - x, door[1] + best[1] - z];
+            [x, z, ry] = best;
+            sc[0] *= best[3];
+            kx *= best[3];
           }
         }
       }
