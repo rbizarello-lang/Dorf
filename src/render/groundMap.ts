@@ -336,7 +336,8 @@ export class GroundMap {
       const area = (u[1] - u[0]) * (v[2] - v[0]) - (u[2] - u[0]) * (v[1] - v[0]);
       if (Math.abs(area) < 1e-9) continue;
       const vi = t / 3;
-      const hasLand = !!splat && splat[vi * 4] + splat[vi * 4 + 1] + splat[vi * 4 + 2] + splat[vi * 4 + 3] + splat[vi * 4 + 4] + splat[vi * 4 + 5] + splat[vi * 4 + 6] + splat[vi * 4 + 7] + splat[vi * 4 + 8] + splat[vi * 4 + 9] + splat[vi * 4 + 10] + splat[vi * 4 + 11] > 0.05;
+      // A parede de falésia (prado e vila cheios, `tileBuilder`) não é terreno: os pesos dela marcam a parede.
+      const hasLand = !!splat && splat[vi * 4] + splat[vi * 4 + 3] < 1.5 && splat[vi * 4] + splat[vi * 4 + 1] + splat[vi * 4 + 2] + splat[vi * 4 + 3] + splat[vi * 4 + 4] + splat[vi * 4 + 5] + splat[vi * 4 + 6] + splat[vi * 4 + 7] + splat[vi * 4 + 8] + splat[vi * 4 + 9] + splat[vi * 4 + 10] + splat[vi * 4 + 11] > 0.05;
       colorAt(vi, c0);
       colorAt(vi + 1, c1);
       colorAt(vi + 2, c2);

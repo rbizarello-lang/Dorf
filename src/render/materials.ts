@@ -71,7 +71,7 @@ import {
 } from 'three/tsl';
 import { GROUND_EXTENT, GROUND_SIZE, HEIGHT_RANGE, groundMap } from './groundMap';
 import { WIND_FREQ, WIND_SPEED } from '../core/worldRhythm';
-import { GROUND_COLOR_RANGE, PADDY_A, TULIP_OFF, TULIP_TOP } from './groundMesh';
+import { CLIFF_DEPTH_MAX, GROUND_COLOR_RANGE, PADDY_A, TULIP_OFF, TULIP_TOP } from './groundMesh';
 import { PROP_COLOR_RANGE } from './propLayer';
 import { FLAP_H0 } from './flap';
 import { auroraSky } from './aurora';
@@ -207,6 +207,10 @@ export const U = {
   /** Modo Relevo: 1 mostra a rocha das encostas íngremes no chão (0 nos outros modos e na pilha) e a cor dela (a rocha do tema). */
   rock: uniform(0),
   rockColor: uniform(new THREE.Color('#8a857c')),
+  /** Falésia (a parede da beira, `makeGroundMaterial`): terra e terra funda do tema, e a cota do fundo comum (o pé molhado). */
+  cliffSoil: uniform(new THREE.Color('#8a6a4a')),
+  cliffDark: uniform(new THREE.Color('#4a3a2a')),
+  cliffFloor: uniform(-0.28),
   /** Aurora boreal (Theme.skyFx): 0 a 1, sobe à noite (aurora.ts). */
   aurora: uniform(0),
 };
@@ -1338,7 +1342,72 @@ export function makeGroundMaterial(land = false) {
   const rockK = smoothstep(0.28, 0.45, lean.add(grain.sub(0.5).mul(0.08))).mul(smoothstep(0.35, 0.55, nG.y)).mul(U.rock);
   // A rocha leva um tanto da cor do vértice (o pé da encosta é terra escura): nada de cinza chapado ao lado do verde.
   const rockCol = mix(U.rockColor, vcol.mul(1.15), 0.4).mul(rockTone);
-  m.colorNode = mix(mix(ground, rockCol, rockK), vec3(1), U.silhouette);
+  // --- Falésia (a parede da beira em corte de maquete, marcada pelos pesos: `CLIFF` no `tileBuilder`). Tudo pelo mundo, então a
+  // emenda entre peças não aparece. Só a parede paga o ramo; as leituras do ruído vão com o nível explícito (fluxo não uniforme).
+  const isWall = sp0.x.add(sp0.w).greaterThan(1.5);
+  const wallNoise = (q: N2) => texture(noiseTex, q).level(float(0));
+  // Devolve (cor, peso da relva); a relva também guia a normal.
+  const cliff = Fn(() => {
+    const r = vec4(0).toVar();
+    If(isWall, () => {
+      const y = positionWorld.y;
+      const d = sp0.y.mul(CLIFF_DEPTH_MAX);
+      // Coordenada da parede: o plano do mundo torcido pela altura (vale para os três rumos das bordas).
+      const q = p.add(vec2(y.mul(0.63), y.mul(-0.47)));
+      const lip = wallNoise(p.mul(1.15));
+      const tuft = wallNoise(p.mul(0.43).add(vec2(0.37, 0.11)));
+      // Barra da relva: ondas largas e línguas que pendem, sem quina.
+      const capH = lip.g.sub(0.5).mul(0.065).add(0.06).add(smoothstep(0.45, 0.85, tuft.b).mul(0.045)).max(0.028);
+      const cap = float(1).sub(smoothstep(capH.sub(0.006), capH.add(0.006), d));
+      // Estratos: duas ondas deitadas, deslocadas por ruído largo; somem de longe (cintilariam).
+      const near = smoothstep(17, 8, length(cameraPosition.sub(positionWorld)));
+      const warp = wallNoise(p.mul(0.55)).a.sub(0.5);
+      const h = y.add(warp.mul(0.16)).add(lip.a.sub(0.5).mul(0.035));
+      const s1 = sin(h.mul(62)), s2 = sin(h.mul(27).add(1.7));
+      const layer = smoothstep(-0.35, 0.35, s1).mul(0.6).add(smoothstep(-0.25, 0.25, s2).mul(0.4));
+      // Três tons deitados (terra, rocha do tema e rocha clara), puxados para a terra: rocha cinza pura lia como asfalto na sombra.
+      const low = mix(U.cliffSoil, U.rockColor, 0.2).mul(1.05), high = mix(mix(U.rockColor, U.cliffSoil, 0.5), vec3(0.8, 0.68, 0.5), 0.38);
+      const rock = mix(low, high, mix(float(0.5), layer, near.mul(0.55).add(0.45)));
+      // Fenda escura no encontro de estratos.
+      const seam = smoothstep(0.8, 0.98, s2.negate()).mul(near);
+      const soilEdge = float(0.18).add(warp.mul(0.12)).add(lip.b.sub(0.5).mul(0.05));
+      const soil = mix(U.cliffSoil, U.cliffDark, 0.18).mul(wallNoise(q.mul(1.6)).b.sub(0.5).mul(0.5).add(1));
+      const body = mix(soil, rock.mul(float(1).sub(seam.mul(0.3))), smoothstep(soilEdge.sub(0.02), soilEdge.add(0.02), d)).toVar();
+      // Pedras salientes: a mancha do ruído, clara em cima e com a sombra dela logo abaixo.
+      const stoneAt = (dy: number) => smoothstep(0.66, 0.73, wallNoise(vec2(q.x.add(q.y.mul(0.2)), y.add(dy).mul(1.9).add(q.y.mul(0.35))).mul(0.62)).b);
+      const stone = stoneAt(0);
+      const above = stoneAt(0.022);
+      body.assign(mix(body, mix(U.rockColor, vec3(0.8, 0.72, 0.6), 0.4).mul(mix(1.2, 0.9, above)), stone.mul(0.8)));
+      body.mulAssign(float(1).sub(above.sub(stone).max(0).mul(0.45)));
+      // Sombra sob a relva e a parede que escurece para baixo.
+      body.mulAssign(float(1).sub(float(1).sub(smoothstep(capH, capH.add(0.055), d)).mul(0.45)));
+      body.mulAssign(mix(float(1.3), float(1.05), smoothstep(0.08, 0.34, d)));
+      // Pé molhado, de contorno irregular.
+      const wet = float(1).sub(smoothstep(0.025, 0.1, y.sub(U.cliffFloor).add(lip.g.sub(0.5).mul(0.07))));
+      body.assign(mix(body, U.cliffDark.mul(0.42), wet.mul(0.8)));
+      // A relva: a cor da beira, com tufos, a borda de baixo mais funda e a quina de cima mais clara; neve no inverno.
+      // A várzea do tema (perto da água) vale também para a relva que pende, senão ela sai mais clara que o chão de cima.
+      const fertileLip = float(1).sub(smoothstep(U.floodReach.mul(0.3), U.floodReach, riverD)).mul(U.flood).mul(0.92);
+      const turf = mix(mix(vcol, U.floodColor, fertileLip), U.seasonGround.xyz, U.seasonGround.w)
+        .mul(mix(vec3(1), grass, 0.6))
+        .mul(wallNoise(q.mul(1.3)).g.sub(0.5).mul(0.45).add(1))
+        .mul(wallNoise(q.mul(3.1)).b.sub(0.5).mul(0.3).add(1))
+        .mul(mix(float(1.02), float(0.72), smoothstep(0, capH, d)))
+        // Quina de cima: um filete claro onde a relva dobra.
+        .mul(float(1).sub(smoothstep(0.004, 0.018, d)).mul(0.16).add(1));
+      const lipSnow = U.snow.mul(float(1).sub(smoothstep(capH.mul(0.5), capH, d))).mul(0.85);
+      r.assign(vec4(mix(body, mix(turf, SNOW, lipSnow), cap), cap));
+    });
+    return r;
+  })();
+  const wallColor = Fn(() => {
+    const rgb = mix(ground, rockCol, rockK).toVar();
+    If(isWall, () => {
+      rgb.assign(cliff.xyz);
+    });
+    return rgb;
+  })();
+  m.colorNode = mix(wallColor, vec3(1), U.silhouette);
   // Micro-relevo: três escalas do mapa de declive (a mesma textura da água) inclinam a normal, então a luz rasante lê tufos de
   // capim, folhiço, torrões e pedregulhos; as escalas finas somem com a distância (cintilariam). Nos campos, sulcos na direção do pincel.
   const wField = sp.z, wVill = sp.w;
@@ -1357,7 +1426,33 @@ export function makeGroundMaterial(land = false) {
   const tilt = s1.add(s2).add(s3).add(furrow).add(dome).add(bedTilt).mul(float(1).sub(padWet.mul(0.85))).mul(float(1).sub(iceK.mul(0.8)));
   // O gelo é liso: a normal puxa para cima (a faceta plana de cada triângulo brilhava em losangos no reflexo do céu).
   const nW = mix(vec3(nG.x.sub(tilt.x), nG.y, nG.z.sub(tilt.y)).normalize(), vec3(0, 1, 0), iceK.mul(0.75)).normalize();
-  m.normalNode = mix(normalView, cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize(), top);
+  const topN = mix(normalView, cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize(), top);
+  // Na parede o rumo vem da face e a inclinação é a mesma em todas (a relva arredondada em cima): sem isso cada triângulo da
+  // malha torcida pegava a luz de um jeito e a beira lia serrilhada.
+  m.normalNode = Fn(() => {
+    const n = topN.toVar();
+    If(isWall, () => {
+      // O rumo é o da BORDA do hexágono, não o da face (os dois triângulos de um trecho torcido diferem): um ponto um passo para
+      // dentro dá o centro da peça, e a normal da borda é a das três que mais se alinha com o ponto visto dele.
+      const inner = positionWorld.xz.sub(normalWorld.xz.add(vec2(0, 0.0001)).normalize().mul(0.3));
+      const fx = inner.x.mul(2 / 3), fz = inner.y.mul(Math.sqrt(3) / 3).sub(inner.x.div(3));
+      const fy = fx.add(fz).negate();
+      const rx = floor(fx.add(0.5)), ry = floor(fy.add(0.5)), rz = floor(fz.add(0.5));
+      const dx = abs(rx.sub(fx)), dy = abs(ry.sub(fy)), dz = abs(rz.sub(fz));
+      const fixX = dx.greaterThan(dy).and(dx.greaterThan(dz));
+      const q = select(fixX, ry.add(rz).negate(), rx);
+      const s = select(fixX.not().and(dy.lessThanEqual(dz)), rx.add(ry).negate(), rz);
+      const l = positionWorld.xz.sub(vec2(q.mul(1.5), s.add(q.mul(0.5)).mul(Math.sqrt(3))));
+      const s1 = l.x.mul(0.8660254).add(l.y.mul(0.5)), s3 = l.x.mul(-0.8660254).add(l.y.mul(0.5));
+      const w1 = abs(s1).greaterThanEqual(abs(l.y)).and(abs(s1).greaterThanEqual(abs(s3)));
+      const w2 = w1.not().and(abs(l.y).greaterThanEqual(abs(s3)));
+      const out = select(w1, vec2(0.8660254, 0.5).mul(sign(s1)), select(w2, vec2(0, 1).mul(sign(l.y)), vec2(-0.8660254, 0.5).mul(sign(s3))));
+      // Pedras e estratos inclinam um pouco a luz (a relva fica lisa).
+      const bump = wallNoise(p.mul(2.6).add(positionWorld.y.mul(1.7))).g.sub(0.5).mul(0.5).mul(float(1).sub(cliff.w));
+      n.assign(cameraViewMatrix.mul(vec4(vec3(out.x, mix(float(0.55), float(1.2), cliff.w).add(bump), out.y).normalize(), 0)).xyz.normalize());
+    });
+    return n;
+  })();
   m.roughnessNode = mix(mix(float(0.95), float(0.32), padWet), mix(float(0.6), float(0.3), iceClear), iceGloss);
   m.emissiveNode = ERA_GOLD.mul(eraBand(positionWorld, U.time));
   m.receivedShadowNode = shadowWithClouds;
