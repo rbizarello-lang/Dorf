@@ -156,7 +156,7 @@ export function retalhoTheme(ui?: Theme['ui']) {
 // ---------------------------------------------------------------- fim de partida
 
 /**
- * Selo e legenda do cartaz do fim de partida (o `showGameOver` do main.ts monta o cartão já na forma de cartaz; aqui só as
+ * Selo e legenda do cartaz do fim de partida (o `showGameOver` de `gameOver.ts` monta o cartão já na forma de cartaz; aqui só as
  * duas peças que não existem no placar de sempre). O selo vai dentro do cartão; a legenda, no canto do mapa, fora dele.
  * Os dois são enfeite (aria-hidden): o título, o modo e o tema já estão no texto do cartão.
  */

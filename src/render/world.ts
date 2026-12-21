@@ -4,7 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Board, Check, PlaceResult, Placed } from '../core/board';
 import type { WaterState } from '../core/water';
 import type { PatchView, TerraView } from '../core/terra';
-import { EggTracker, phaseOfTod, type EggSpec } from '../core/eggs';
+import { phaseOfTod, type EggSpec } from '../core/eggs';
+import { EggLayer, type EggHost } from './eggLayer';
+import { GpuTimer, type GpuHost } from './gpuTimer';
 import { DIRS, edgeMid, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
 import { NO_STAGES, livingPreview, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
@@ -40,10 +42,10 @@ import { ARTE, ARTE_ON, ART_DEFAULT, arteBuild, setArteOn, type ArteOpt, type Th
 import { lutTable } from './lut';
 import { riverMap } from './riverMap';
 import { makeAuroraDome } from './aurora';
-import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
+import { groundMap } from './groundMap';
 import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
-import { LandTrace, type TraceWorld } from './landTrace';
+import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
 import { upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
@@ -227,9 +229,7 @@ interface Grow { pool: Pool; i: number; from: Float32Array; to: Float32Array; co
 const tmpVP = new THREE.Matrix4();
 const tmpV2 = new THREE.Vector2();
 const tmpM2 = new THREE.Matrix4();
-const tmpTop = new THREE.Vector3();
 const tmpIsle = new THREE.Vector3();
-const tmpGoal = new THREE.Vector3();
 const tmpColor = new THREE.Color();
 /** Estudo de miniatura, parte "tinta" (`?miniatura`): multiplicadores da saturação e da bruma, e a vinheta. */
 const MINI_TINTA = { saturation: 1.1, vignette: 0.32, haze: 0.35, handmade: 1.9 };
@@ -615,12 +615,27 @@ export class World {
   private nbT = 0;
   /** Quantas peças sobem, crescem e fazem ambos na prévia desenhada (depuração: `window.__nbPreview`). */
   nbInfo = { rise: 0, grow: 0, both: 0 };
-  /** Terra contínua (Fase 3): o fantasma que mostra a paisagem (contorno da mancha, bordas abertas, laço que fecha, umidade) e o laço do pouso. */
-  private readonly trace = new LandTrace();
-  /** A vista da jogada do fantasma, à espera do atraso de ~120 ms, e a casa (e giro) a que pertence; `traceShown` = já montada. */
-  private traceWant: { view: TerraView; q: number; r: number; rot: number } | null = null;
-  private traceShown = false;
-  private traceErr = '';
+  /** Terra contínua (Fase 3): o contorno das manchas no fantasma e o pouso que fecha uma (`terraTrace.ts`); o que ele lê do mundo chega por este host. */
+  private readonly terraTrace = new TerraTrace(this.terraTraceHost());
+  private terraTraceHost(): TerraTraceHost {
+    const w = this;
+    return {
+      get theme() { return w.theme; },
+      get scene() { return w.scene; },
+      get camera() { return w.camera; },
+      get rig() { return w.rig; },
+      get warp() { return w.warp; },
+      get reducedMotion() { return w.reducedMotion; },
+      get ghost() { return w.ghost; },
+      get ghostCell() { return w.ghostCell; },
+      get ghostSince() { return w.ghostSince; },
+      get ghostTarget() { return w.ghostTarget; },
+      get settleMs() { return World.GHOST_SETTLE_MS; },
+      heightOf: (q, r) => w.heightOf(q, r),
+      burst: (x, z, kind, n, y, lift) => w.burst(x, z, kind, n, y, lift),
+      ripple: (x, z, strength, age) => w.ripple(x, z, strength, age),
+    };
+  }
   /** Encaixe fluido (`?fluido`): o deslocamento do desenho das peças (`fluid.ts`); nulo = hexágonos de sempre. */
   private warp: Warp | null = null;
   private unwarp?: (x: number, z: number) => readonly [number, number];
@@ -786,7 +801,7 @@ export class World {
 
     this.sun.castShadow = true;
     countShadowPasses(this.renderer);
-    this.initGpuTimer();
+    this.gpuTimer.init();
     this.sun.shadow.autoUpdate = false;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006;
@@ -845,7 +860,7 @@ export class World {
     this.nbMesh.renderOrder = 3;
     this.nbMesh.visible = false;
     this.scene.add(this.nbMesh);
-    this.scene.add(this.trace.group);
+    this.scene.add(this.terraTrace.group);
 
     // Marcas de borda do fantasma: finas (raio 0,02) e um pouco translúcidas, para não pesarem mais que as divisas (D51).
     const pill = new THREE.CapsuleGeometry(0.02, 0.5, 3, 8).rotateZ(Math.PI / 2);
@@ -1128,8 +1143,8 @@ export class World {
   private weatherSky(): Sky {
     const s = this.sky, k = this.wxKind ? WX[this.wxKind] : null;
     const e = this.wxAmt * this.wxAmt * (3 - 2 * this.wxAmt);
-    if ((!k || e < 1e-3) && this.eggSky.k < 1e-3) return s;
-    if (!k || e < 1e-3) return this.eggSkyOver(s);
+    if ((!k || e < 1e-3) && this.eggLayer.sky.k < 1e-3) return s;
+    if (!k || e < 1e-3) return this.eggLayer.skyOver(s);
     const o = (this.wxSkyBuf ??= { ...s, bg: s.bg.clone(), fill: s.fill.clone(), line: s.line.clone(), sun: s.sun.clone(), sunDir: s.sunDir.clone(), hemiSky: s.hemiSky.clone(), hemiGround: s.hemiGround.clone() });
     const t = tmpColor2.set(k.tint);
     const f = e * k.tintK;
@@ -1335,7 +1350,7 @@ export class World {
     P.nightCurve.value = (N?.curve ?? 0) * nightK;
     U.lampGlint.value = (N?.glint ?? 0) * nightK;
     // Ovo 'ceu' com `aurora`: a cortina aparece pálida mesmo de dia (solstício do Inverno Nórdico).
-    U.aurora.value = Math.max(this.theme?.skyFx === 'aurora' ? nightK : 0, this.eggSky.k * this.eggSky.aurora);
+    U.aurora.value = Math.max(this.theme?.skyFx === 'aurora' ? nightK : 0, this.eggLayer.sky.k * this.eggLayer.sky.aurora);
     U.halo.value = nightK * (this.quality === 'ultra' ? HALO_ULTRA : N?.halo ?? 0);
     U.moonRim.value = nightK * (N?.moonRim ?? 0);
     if (this.theme) U.glow.value.set(this.theme.window).multiplyScalar(1 + ((N?.glow ?? 1) - 1) * nightK);
@@ -2450,8 +2465,8 @@ export class World {
     this.drops = [];
     this.paintSig = '';
     this.removeBaked(removed);
-    this.eggReset();
-    this.feedEggs(board.list);
+    this.eggLayer.reset();
+    this.eggLayer.feed(board.list);
 
     // As larguras e o sentido da água são herdados na ordem das jogadas, como na montagem integral.
     const oldFlows = this.flows, oldWidths = this.widths;
@@ -2594,8 +2609,8 @@ export class World {
     this.lib.setEra(board.era);
     this.syncedEra = board.era;
     // Easter eggs de peça: reavaliados na ordem das peças (em silêncio), então o replay mostra os mesmos kits.
-    this.eggReset();
-    this.feedEggs(board.list);
+    this.eggLayer.reset();
+    this.eggLayer.feed(board.list);
     for (const p of board.list) this.bake(p, this.buildPlaced(p), false);
     this.syncHarbors(board);
     this.flushPools();
@@ -3965,7 +3980,7 @@ export class World {
     const flow = this.settleFlow(p);
     const widths = this.vivaOn ? flowBase(this.widthsAt(p.q, p.r, p.def, p.rot), p.rot) : this.settleWidths(p);
     // Ovos de peça desta jogada: o kit entra na peça; o resto (evento, céu, som) dispara quando ela assenta.
-    if (this.board) this.feedEggs(this.board.list, p.index + 1, true);
+    if (this.board) this.eggLayer.feed(this.board.list, p.index + 1, true);
     const eggs = this.eggKits.get(p.key);
     const lvs = this.levelsFor(p.q, p.r, p.rot, p.def);
     const hillSig = this.hillSig(p.def, p);
@@ -4044,7 +4059,7 @@ export class World {
     this.board = board;
     const affected = new Set<Placed>();
     this.updateBays(new Set([...this.bays.keys(), ...board.frontier]), (q, r) => board.tiles.has(hkey(q, r)), affected);
-    this.feedEggs(board.list);
+    this.eggLayer.feed(board.list);
     for (const p of list) this.bake(p, this.buildPlaced(p), false);
     // As peças que já estavam no mapa e encostam nas novas mudam de encosta.
     const fresh = new Set(list);
@@ -4076,143 +4091,59 @@ export class World {
 
   // ---------------------------------------------------------------- easter eggs
 
-  private eggs: EggTracker | null = null;
-  /** Kits de ovo por peça (chave da peça): decididos pela partida, então o replay os reconstrói. */
-  private eggKits = new Map<number, NonNullable<BuildOpts['eggs']>>();
-  /** Ovos de uma jogada ao vivo, esperando a peça assentar para dispararem. */
-  private eggPending = new Map<number, EggSpec[]>();
-  /** Onde cada ovo de peça apareceu nesta partida (a última peça que o disparou): o "ver no mapa" do Almanaque. */
-  private eggAt = new Map<string, number>();
   /** Um ovo disparou numa jogada ao vivo (ou pelo relógio): o jogo mostra o aviso e toca os sons. */
   onEgg?: (egg: EggSpec, sounds: ('sinos' | 'brilho' | 'coro')[], announce: boolean) => void;
-  /** Tom de céu de um ovo: `k` vai ao `target` aos poucos; `left` > 0 conta os segundos até soltar. */
-  private eggSky = { tint: new THREE.Color(), strength: 0.5, k: 0, target: 0, left: 0, aurora: 0 };
-  private eggSkyBuf: Sky | null = null;
+  /** Os segredos moram em `eggLayer.ts`; o que eles leem do mundo chega por este `EggHost`. */
+  private readonly eggLayer = new EggLayer(this.eggHost());
+  private eggHost(): EggHost {
+    const w = this;
+    return {
+      get theme() { return w.theme; },
+      get life() { return w.life; },
+      get reducedMotion() { return w.reducedMotion; },
+      get flatDraw() { return w.flatDraw; },
+      get levelsEnabled() { return w.levelsEnabled; },
+      levelOf: (q, r) => w.levelOf(q, r),
+      burst: (x, z, kind, n, y, lift) => w.burst(x, z, kind, n, y, lift),
+      halo: (x, z, strength) => w.halo(x, z, strength),
+      applySky: () => w.applySky(),
+      queueSluice: (x, z, t) => { w.sluiceFx.push({ x, z, t }); },
+      onEgg: (egg, sounds, announce) => w.onEgg?.(egg, sounds, announce),
+    };
+  }
 
-  private eggReset() {
-    this.eggs = null;
-    this.eggKits.clear();
-    this.eggPending.clear();
-    this.eggAt.clear();
+  /** Kits de ovo por peça (chave da peça): decididos pela partida, então o replay os reconstrói. */
+  private get eggKits() {
+    return this.eggLayer.kits;
   }
 
   /** A casa em que o ovo apareceu nesta partida, ou null (ovo de relógio, ou ainda não aconteceu). */
   eggSpot(id: string): { q: number; r: number } | null {
-    const key = this.eggAt.get(id);
-    if (key === undefined) return null;
-    const [q, r] = unkey(key);
-    return { q, r };
+    return this.eggLayer.spot(id);
   }
 
   private eggClear() {
-    this.eggReset();
+    this.eggLayer.clear();
     this.ascentsPlayed = 0;
     this.sluiceFx.length = 0;
     U.sluice.value.w = 0;
-    this.eggSky.k = this.eggSky.target = 0;
-  }
-
-  /**
-   * Alimenta o rastreador com as peças que faltam, na ordem (até `upto`), e guarda os kits. Com `live`, os ovos
-   * da jogada ficam pendentes para disparar quando a peça pousar; sem ele (replay, desfazer) só os kits entram.
-   */
-  private feedEggs(list: readonly Placed[], upto = list.length, live = false) {
-    const specs = this.theme?.eggs;
-    if (!specs?.length) return;
-    // O degrau é o desenhado: no Relevo e na Terra (chão no nível 0) nenhuma borda está em degrau.
-    const tr = (this.eggs ??= new EggTracker(specs, (q, r) => (this.flatDraw || !this.levelsEnabled ? 0 : this.levelOf(q, r))));
-    if (tr.count > list.length) {
-      tr.reset();
-      this.eggKits.clear();
-      this.eggPending.clear();
-      this.eggAt.clear();
-    }
-    while (tr.count < Math.min(upto, list.length)) {
-      const p = list[tr.count];
-      for (const h of tr.add({ q: p.q, r: p.r, index: p.index, edges: p.edges, seed: p.def.seed })) {
-        this.eggAt.set(h.egg.id, p.key);
-        for (const x of h.egg.effect) {
-          if (x.kind !== 'kit' && x.kind !== 'bichos' && x.kind !== 'rastro' && x.kind !== 'barco') continue;
-          const kits = this.eggKits.get(p.key) ?? [];
-          kits.push(
-            x.kind === 'kit' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, where: x.where, size: x.size }
-              : x.kind === 'rastro' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, trail: x.n }
-                : x.kind === 'barco' ? { id: h.egg.id, boat: true }
-                  : { id: h.egg.id, life: { animal: x.animal, n: x.n ?? 2, colors: x.colors, time: x.time } },
-          );
-          this.eggKits.set(p.key, kits);
-        }
-        if (live) this.eggPending.set(p.key, [...(this.eggPending.get(p.key) ?? []), h.egg]);
-      }
-    }
-  }
-
-  /** A peça acabou de pousar: dispara os ovos dela. */
-  private fireEggs(p: Placed) {
-    const eggs = this.eggPending.get(p.key);
-    if (!eggs) return;
-    this.eggPending.delete(p.key);
-    const { x, z } = hexToWorld(p.q, p.r);
-    for (const e of eggs) {
-      if (e.effect.some((f) => f.kind === 'kit' || f.kind === 'bichos')) {
-        this.burst(x, z, 'sparkle', 30, 0.1);
-        this.halo(x, z, 1.4);
-      }
-      this.playEgg(e, x, z, true, p);
-    }
   }
 
   /** Executa os efeitos visuais de um ovo (evento e céu) em (x, z) e entrega os sons ao jogo. Só cosmético. */
   playEgg(egg: EggSpec, x: number, z: number, announce = true, tile?: Placed) {
-    const sounds: ('sinos' | 'brilho' | 'coro')[] = [];
-    for (const f of egg.effect) {
-      if (f.kind === 'som') sounds.push(f.sound);
-      else if (f.kind === 'ceu') this.setEggSky(f.tint, f.strength ?? 0.5, f.seconds ?? 20, f.aurora ?? 0);
-      else if (f.kind === 'evento' && !this.reducedMotion) {
-        if (f.event === 'bando-dourado') this.life.flush(x, z, true);
-        else if (f.event === 'moinhos-festa') {
-          // Os moinhos em volta param na posição de alegria e pétalas sobem do campo.
-          this.life.celebrate(x, z);
-          this.burst(x, z, 'sparkle', 46, 0.08);
-        }
-        else if (f.event === 'revoada') this.life.flush(x, z, false, 16);
-        else if (f.event === 'cheia') {
-          // A cheia: a onda do pouso passa e, 1,2 s depois, outra corre pelo chão a partir da peça, com brilhos na água
-          // (a mesma fila de ondas atrasadas da comporta) e um bando que levanta voo da margem.
-          this.sluiceFx.push({ x, z, t: 1.2 });
-          this.burst(x, z, 'sparkle', 24, 0.04);
-          this.life.flush(x, z, false, 6);
-        }
-        else if (f.event === 'maria-fumaca') {
-          // Atravessa a peça pelos trilhos: de uma borda de trilho à outra (ou ao longo de uma qualquer, sem a peça).
-          const rail = tile ? [0, 1, 2, 3, 4, 5].filter((i) => tile.edges[i] === T.Rail) : [];
-          const dir = (i: number) => {
-            const w = hexToWorld(DIRS[i][0], DIRS[i][1]);
-            const l = Math.hypot(w.x, w.z) || 1;
-            return [w.x / l, w.z / l];
-          };
-          const [a, b] = rail.length >= 2 ? [dir(rail[0]), dir(rail[1])] : [[1, 0], [-1, 0]];
-          this.life.passage('egg:trem', 1, [x + a[0] * 0.9, z + a[1] * 0.9], [x + b[0] * 0.9, z + b[1] * 0.9], 0.34, 0.1, 0.012, WHITE, 0.002, 0, 0.06);
-        } else if (f.event === 'festa-junina') {
-          // Balões de papel em quatro cores sobem à deriva do vento, em fila, e a fogueira da festa faísca.
-          const a = Math.random() * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
-          ['#ff5a4a', '#ffc83a', '#3fa0e8', '#ee6fb0'].forEach((c, i) => this.life.passage('egg:balao', 2, [x + ux * 0.6 + uz * (i - 1.5) * 0.12, z + uz * 0.6 - ux * (i - 1.5) * 0.12], [x + ux * 4.5, z + uz * 4.5], 0.05, 0.5 + i * 0.07, 0.05 + i * 0.1, tc(c), 0.003, 0.11));
-          this.burst(x, z, 'sparkle', 40, 0.05);
-        } else if (f.event === 'corvos') this.life.flush(x, z, false, 2);
-        else if (f.event === 'treno') {
-          // Um trenó de rena cruza o céu bem alto, de um lado ao outro do foco, com a luz vermelha à frente.
-          const a = Math.random() * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
-          this.life.passage('egg:sled', 1, [x - ux * 5, z - uz * 5], [x + ux * 5, z + uz * 5], 0.5, 0.1, 1.5, WHITE, 0.03);
-        }
-        else if (f.event === 'procissao') {
-          // Cinco aldeões com lanterna cruzam a peça numa direção qualquer (cosmético: o sorteio não é da semente).
-          const a = Math.random() * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
-          this.life.passage('egg:folk', 5, [x - ux * 1.2, z - uz * 1.2], [x + ux * 1.2, z + uz * 1.2], 0.07, 0.075, 0, tc(f.color ?? this.theme.ui.accent), 0.004);
-        }
-      }
-    }
-    this.onEgg?.(egg, sounds, announce);
+    this.eggLayer.play(egg, x, z, announce, tile);
   }
+
+  /** Tom de céu por cima da hora do dia; `seconds` 0 segura até `clearEggSky`. */
+  setEggSky(tint: string, strength: number, seconds: number, aurora = 0) {
+    this.eggLayer.setSky(tint, strength, seconds, aurora);
+  }
+
+  clearEggSky() {
+    this.eggLayer.clearSky();
+  }
+
+  // ---------------------------------------------------------------- comportas
 
   /**
    * A peça pousou com comportas (`Theme.sluice`) abertas para vizinhas em outro platô: brilho na comporta logo e, quando a água já desceu,
@@ -4260,52 +4191,6 @@ export class World {
       this.ripple(f.x, f.z, 0.8);
       this.burst(f.x, f.z, 'sparkle', 14, 0.03);
     }
-  }
-
-  /** Tom de céu por cima da hora do dia; `seconds` 0 segura até `clearEggSky`. */
-  setEggSky(tint: string, strength: number, seconds: number, aurora = 0) {
-    this.eggSky.aurora = aurora;
-    this.eggSky.tint.set(tint);
-    this.eggSky.strength = strength;
-    this.eggSky.target = 1;
-    this.eggSky.left = seconds;
-  }
-
-  clearEggSky() {
-    this.eggSky.target = 0;
-    this.eggSky.left = 0;
-  }
-
-  private stepEggSky(dt: number) {
-    const e = this.eggSky;
-    if (e.left > 0) {
-      e.left -= dt;
-      if (e.left <= 0) e.target = 0;
-    }
-    if (e.k === e.target) return;
-    e.k += Math.max(-dt * 0.5, Math.min(dt * 0.5, e.target - e.k));
-    this.applySky();
-  }
-
-  /** O céu do tema com o tom do ovo por cima (mais fraco que o clima tocável, que tem a vez quando está ativo). */
-  private eggSkyOver(s: Sky): Sky {
-    const o = (this.eggSkyBuf ??= { ...s, bg: s.bg.clone(), fill: s.fill.clone(), line: s.line.clone(), sun: s.sun.clone(), sunDir: s.sunDir.clone(), hemiSky: s.hemiSky.clone(), hemiGround: s.hemiGround.clone() });
-    const k = this.eggSky.k * this.eggSky.k * (3 - 2 * this.eggSky.k);
-    const f = k * this.eggSky.strength;
-    o.bg.copy(s.bg).lerp(this.eggSky.tint, f * 0.6);
-    o.fill.copy(s.fill).lerp(this.eggSky.tint, f * 0.45);
-    o.line.copy(s.line).lerp(this.eggSky.tint, f * 0.4);
-    o.sun.copy(s.sun).lerp(this.eggSky.tint, f * 0.8);
-    o.hemiSky.copy(s.hemiSky).lerp(this.eggSky.tint, f);
-    o.hemiGround.copy(s.hemiGround).lerp(this.eggSky.tint, f * 0.3);
-    o.sunDir.copy(s.sunDir);
-    o.sunI = s.sunI;
-    o.key = s.key;
-    o.hemiI = s.hemiI;
-    o.night = s.night;
-    o.haze = s.haze;
-    o.mist = s.mist;
-    return o;
   }
 
   // ---------------------------------------------------------------- fantasma
@@ -4402,175 +4287,24 @@ export class World {
     }
   }
 
-  /**
-   * Terra contínua: a vista da jogada do fantasma (de `Game.terraView`), ou null. Só é desenhada depois que o fantasma para na casa
-   * (`GHOST_SETTLE_MS`, o mesmo atraso do campo do chão): uma varredura rápida do mouse não monta nada.
-   */
+  /** Terra contínua: a vista da jogada do fantasma (de `Game.terraView`), ou null. O contorno e o pouso moram em `terraTrace.ts`. */
   setTerraView(view: TerraView | null, q = 0, r = 0, rot = 0) {
-    const same = this.traceWant && view && this.traceWant.q === q && this.traceWant.r === r && this.traceWant.rot === rot;
-    if (same) return;
-    if (this.traceShown) this.trace.hide();
-    this.traceShown = false;
-    this.traceWant = view ? { view, q, r, rot } : null;
+    this.terraTrace.setTerraView(view, q, r, rot);
   }
 
   /** Depuração (`window.__trace`): o fantasma da paisagem (quer, mostra, tempo parado) e o que a malha tem. */
   traceInfo() {
-    return { want: !!this.traceWant, shown: this.traceShown, ghostOn: !!this.ghost?.group.visible, cell: this.ghostCell ? [this.ghostCell.q, this.ghostCell.r] : null, wantCell: this.traceWant ? [this.traceWant.q, this.traceWant.r] : null, settledMs: Math.round(performance.now() - this.ghostSince), err: this.traceErr, ticks: this.traceTicks, ...this.trace.stats };
+    return this.terraTrace.traceInfo();
   }
 
   /** Opção: o contorno do grupo de uma missão (de `Board.groupView`) no chão, por 8 s. */
   showQuestTrace(view: PatchView) {
-    this.trace.showQuest(view, this.traceTint(), this.traceWorld());
+    this.terraTrace.showQuestTrace(view);
   }
 
-  /** O mundo visto pelas fitas: o deslocamento do desenho fluido, a altura do chão lida do mapa do chão (já com o fantasma) e a da casa. */
-  private traceWorld(): TraceWorld {
-    const out: [number, number] = [0, 0];
-    const texel = (GROUND_EXTENT * 2) / GROUND_SIZE;
-    return {
-      warp: (x, z) => (this.warp ? this.warp.at(x, z, out) : [0, 0]),
-      ground: (x, z) => {
-        const u = Math.round((x + GROUND_EXTENT) / texel - 0.5), v = Math.round((z + GROUND_EXTENT) / texel - 0.5);
-        if (u < 1 || v < 1 || u >= GROUND_SIZE - 1 || v >= GROUND_SIZE - 1) return NaN;
-        // O maior dos vizinhos em cruz: a encosta sobe até um texel (0,1) de distância, e a fita não pode afundar nela.
-        const i = v * GROUND_SIZE + u;
-        let y = -Infinity;
-        for (const k of [i, i - 1, i + 1, i - GROUND_SIZE, i + GROUND_SIZE]) {
-          const h = THREE.DataUtils.fromHalfFloat(groundMap.relief[k]);
-          if (h > y && h > -0.1) y = h;
-        }
-        return y === -Infinity ? THREE.DataUtils.fromHalfFloat(groundMap.relief[i]) : y;
-      },
-      levelAt: (x, z) => {
-        const [q, r] = worldToHex(x, z);
-        return this.heightOf(q, r);
-      },
-    };
-  }
-
-  private traceTint(): THREE.Color[] {
-    return this.theme.terrainColors.slice(0, 4).map((c) => tc(c));
-  }
-
-  /** Cada quadro: monta a vista do fantasma quando ele parou, e anda o laço dourado e a peça que volta à pilha do pouso. */
-  private traceTicks = 0;
-  private stepTrace(dt: number) {
-    this.traceTicks++;
-    const w = this.traceWant;
-    if (w && !this.traceShown && this.ghost?.group.visible && this.ghostCell && this.ghostCell.q === w.q && this.ghostCell.r === w.r && performance.now() - this.ghostSince >= World.GHOST_SETTLE_MS) {
-      const c = hexToWorld(w.q, w.r);
-      this.traceShown = true;
-      try {
-        const [fx, fz] = this.warp ? this.warp.at(c.x, c.z, [0, 0]) : [0, 0];
-        const cx = c.x + fx, cz = c.z + fz;
-        // O chão do mapa foi estampado na altura da casa; o fantasma está em `ghostTarget.y` (flutua e, com relevo por peça, tem o nível próprio).
-        const float = Math.max(0, this.ghostTarget.y - this.heightOf(w.q, w.r));
-        const INR = Math.sqrt(3) / 2;
-        const tw = this.traceWorld();
-        // O fantasma flutua sobre a casa: o contorno que passa por ela sobe junto (a borda do hexágono desce em suave).
-        tw.lift = (x, z) => {
-          let h = 0;
-          for (let k = 0; k < 6; k++) h = Math.max(h, (x - cx) * Math.cos(Math.PI / 6 + (Math.PI / 3) * k) + (z - cz) * Math.sin(Math.PI / 6 + (Math.PI / 3) * k));
-          return float * (1 - THREE.MathUtils.smoothstep(h, INR + 0.04, INR + 0.22));
-        };
-        this.trace.show(w.view, this.traceTint(), tw, c.x, c.z);
-      } catch (e) {
-        this.traceErr = String(e);
-      }
-    }
-    const age = this.trace.busy ? this.trace.step(dt, this.traceTint(), this.traceWorld()) : null;
-    this.stepLandFx(dt, age);
-  }
-
-  /** Depuração (`window.__pouso(idade)`): o pouso que fecha uma mancha na idade dada (s): laço, ondulação do chão e peça que sobe, sem esperar o relógio. */
+  /** Depuração (`window.__pouso(idade)`): o pouso que fecha uma mancha na idade dada (s), sem esperar o relógio. */
   seekLand(age: number) {
-    if (!this.trace.seek(age, this.traceTint(), this.traceWorld())) return false;
-    const L = this.landFx;
-    L.rippled = false;
-    L.burst = false;
-    L.t = -1;
-    this.stepLandFx(0, age);
-    if (L.burst) {
-      L.t = Math.max(0, age - 0.9);
-      this.stepLandFx(0, age);
-    }
-    const c = this.trace.fxCenter();
-    if (c && age >= 0.45) {
-      const [dx, dz] = this.traceWorld().warp(c.x, c.z);
-      this.ripple(c.x + dx, c.z + dz, 1.3, age - 0.45);
-    }
-    return true;
-  }
-
-  /** O pouso que fecha uma mancha: o chão respira (a onda de sempre) quando o laço está na metade, e a peça sobe da mancha para a pilha. */
-  private landFx = { rippled: false, burst: false, tile: null as THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicNodeMaterial> | null, t: -1, from: new THREE.Vector3() };
-  private stepLandFx(dt: number, age: number | null) {
-    const L = this.landFx;
-    const c = age !== null ? this.trace.fxCenter() : null;
-    if (age !== null && c) {
-      const tw = this.traceWorld();
-      const [dx, dz] = tw.warp(c.x, c.z);
-      if (!L.rippled && age >= 0.45) {
-        L.rippled = true;
-        this.ripple(c.x + dx, c.z + dz, 1.3);
-      }
-      if (!L.burst && age >= 0.9) {
-        L.burst = true;
-        this.burst(c.x + dx, c.z + dz, 'sparkle', 28, 0.2);
-        let y = tw.ground(c.x + dx, c.z + dz);
-        if (!(y > -0.1)) y = tw.levelAt(c.x, c.z);
-        L.from.set(c.x + dx, y + 0.2, c.z + dz);
-        L.t = 0;
-        if (!L.tile) {
-          const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
-          L.tile = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.09, 6).rotateY(Math.PI / 6), m);
-          L.tile.renderOrder = 4;
-          L.tile.frustumCulled = false;
-          this.scene.add(L.tile);
-        }
-        L.tile.material.color.set('#ffcf5a').lerp(tc(this.theme.sparkle), 0.25).multiplyScalar(0.8);
-      }
-    } else if (age === null && (L.rippled || L.burst)) {
-      L.rippled = false;
-      L.burst = false;
-    }
-    const tile = L.tile;
-    if (!tile) return;
-    if (L.t < 0) {
-      tile.visible = false;
-      return;
-    }
-    L.t += dt;
-    const D = 1.6;
-    const u = L.t / D;
-    if (u >= 1) {
-      L.t = -1;
-      tile.visible = false;
-      return;
-    }
-    // Sobe da mancha e vai para o canto da tela onde fica a pilha (o ponto sai da câmera, então vale no jogo e no vídeo).
-    const up = 1 - Math.pow(1 - Math.min(1, u / 0.3), 3);
-    const fly = THREE.MathUtils.smoothstep(u, 0.3, 1);
-    const top = tmpTop.copy(L.from);
-    top.y += 1.4 * up;
-    const goal = tmpGoal.set(0.74, -0.62, 0.5).unproject(this.camera).sub(this.camera.position).normalize().multiplyScalar(this.rig.eye * 0.85).add(this.camera.position);
-    tile.position.lerpVectors(top, goal, fly);
-    tile.position.y += Math.sin(fly * Math.PI) * 0.6;
-    tile.scale.setScalar(1 - 0.7 * fly);
-    tile.rotation.y = fly * 2.2;
-    tile.visible = true;
-    tile.material.opacity = 0.9 * (1 - THREE.MathUtils.smoothstep(u, 0.82, 1));
-  }
-
-  /** Terra contínua: o laço dourado corre pelo contorno das manchas que a jogada fechou, o chão respira e uma peça sobe para a pilha. */
-  private landClosed(views: readonly PatchView[]) {
-    if (!views.length || this.reducedMotion) return;
-    this.landFx.rippled = false;
-    this.landFx.burst = false;
-    this.landFx.t = -1;
-    // Espera a peça cair (o campo dela ainda não está no mapa do chão) para o laço acompanhar o chão de verdade.
-    this.trace.play(views, 0.5);
+    return this.terraTrace.seekLand(age);
   }
 
   /** A candidata e as peças afetadas pela mesma jogada hipotética, já com as manchas da Terra e as emendas dos rios. */
@@ -4822,7 +4556,7 @@ export class World {
       }
     }
     // Terra contínua: a mancha que a jogada fechou (o laço dourado, o chão que respira, a peça que volta).
-    if (res.terra?.closedPatches) this.landClosed(res.terra.closedViews());
+    if (res.terra?.closedPatches) this.terraTrace.landClosed(res.terra.closedViews());
     if (res.eraUp !== null) {
       this.eraUp(res.eraUp);
       if (!this.reducedMotion) {
@@ -5190,80 +4924,28 @@ export class World {
 
   // ---------------------------------------------------------------- tempo de GPU
 
-  /** Ligado só com `?bench`/`?gpu` (o renderizador nasce com trackTimestamp); sem suporte da placa, fica desligado. */
-  gpuOn = false;
-  private gpuBusy = false;
-  private gpuLastFrame = -1;
-  /** Média móvel do tempo de GPU por quadro (ms), para o `?debug`; 0 sem medidor. */
-  gpuAvg = 0;
-  /** Soma dos passes de cada quadro resolvido, em ms. */
-  private gpuFrames: number[] = [];
-  /** Por tipo de passe (contexto de desenho): rótulo e a duração em cada quadro resolvido. */
-  private gpuPasses = new Map<number, { label: string; ms: number[] }>();
-  private gpuLabels = new Map<number, string>();
-
-  private initGpuTimer() {
-    const b = this.renderer.backend as unknown as { trackTimestamp?: boolean };
-    if (!b.trackTimestamp) return;
-    this.gpuOn = true;
-    // Rótulo de cada passe (contexto de desenho): o que se desenha e em que alvo. O uid do passe é `r:<chamada>:<contexto>:f<quadro>`.
-    const insp = this.renderer.inspector as unknown as { beginRender: (uid: string, scene: THREE.Object3D, camera: THREE.Camera, rt: unknown) => void };
-    const orig = insp.beginRender.bind(insp);
-    insp.beginRender = (uid, scene, camera, rt) => {
-      orig(uid, scene, camera, rt);
-      const id = Number(uid.split(':')[2]);
-      if (this.gpuLabels.has(id)) return;
-      const t = rt as { width: number; height: number; textures?: unknown[]; samples?: number } | null;
-      const mesh = scene as THREE.Mesh;
-      const what = scene === this.scene ? ((camera as THREE.OrthographicCamera).isOrthographicCamera ? 'sombra' : 'cena') : scene === this.cloudScene ? 'nuvens' : mesh.isMesh ? ((mesh.material as THREE.Material).name || (mesh.material as THREE.Material).type) : scene.type;
-      this.gpuLabels.set(id, `${what} ${t ? `${t.width}x${t.height}` : 'tela'}${t && t.textures && t.textures.length > 1 ? ` mrt${t.textures.length}` : ''}${t?.samples ? ` x${t.samples}` : ''}`);
+  /** O medidor de passes da GPU mora em `gpuTimer.ts` (`?bench`/`?gpu`). */
+  private readonly gpuTimer = new GpuTimer(this.gpuHost());
+  private gpuHost(): GpuHost {
+    const w = this;
+    return {
+      get renderer() { return w.renderer; },
+      get scene() { return w.scene; },
+      get cloudScene() { return w.cloudScene; },
     };
   }
-
-  /** Pede ao renderizador o tempo dos passes dos quadros enviados (um pedido por vez); cada pedido cobre vários quadros. */
-  private pollGpu() {
-    if (this.gpuBusy) return;
-    this.gpuBusy = true;
-    const pool = (this.renderer.backend as unknown as { timestampQueryPool?: Record<string, { timestamps: Map<string, number> } | undefined> }).timestampQueryPool?.render;
-    this.renderer.resolveTimestampsAsync('render').then(
-      () => {
-        // Os uids são `r:<chamada>:<contexto>:f<quadro>`: agrupa por quadro e, dentro dele, soma por contexto.
-        const frames = new Map<number, Map<number, number>>();
-        for (const [uid, d] of pool?.timestamps ?? []) {
-          const [, , id, f] = uid.split(':');
-          const fr = Number(f.slice(1));
-          let per = frames.get(fr);
-          if (!per) frames.set(fr, (per = new Map()));
-          per.set(Number(id), (per.get(Number(id)) ?? 0) + d);
-        }
-        for (const [fr, per] of frames) {
-          if (fr <= this.gpuLastFrame) continue;
-          this.gpuLastFrame = fr;
-          let total = 0;
-          for (const [id, d] of per) {
-            total += d;
-            let p = this.gpuPasses.get(id);
-            if (!p) this.gpuPasses.set(id, (p = { label: this.gpuLabels.get(id) ?? String(id), ms: [] }));
-            p.ms.push(d);
-          }
-          this.gpuFrames.push(total);
-          this.gpuAvg = this.gpuAvg ? this.gpuAvg + (total - this.gpuAvg) * 0.1 : total;
-        }
-        if (this.gpuFrames.length > 4000) {
-          this.gpuFrames.splice(0, 2000);
-          for (const p of this.gpuPasses.values()) p.ms.splice(0, 2000);
-        }
-      },
-      () => {},
-    ).finally(() => (this.gpuBusy = false));
+  /** Ligado só com `?bench`/`?gpu`; sem suporte da placa, fica desligado. */
+  get gpuOn() {
+    return this.gpuTimer.on;
+  }
+  /** Média móvel do tempo de GPU por quadro (ms), para o `?debug`; 0 sem medidor. */
+  get gpuAvg() {
+    return this.gpuTimer.avg;
   }
 
   /** Tempo de GPU dos quadros resolvidos desde `gpuTake()` (ms por quadro, soma dos passes) e por passe; zera o acúmulo. */
   gpuTake(): { frames: number[]; passes: { label: string; ms: number[] }[] } {
-    const out = { frames: this.gpuFrames, passes: [...this.gpuPasses.values()] };
-    this.gpuFrames = [];
-    this.gpuPasses = new Map();
-    return out;
+    return this.gpuTimer.take();
   }
 
   /** Tamanho do quadro desenhado (pixels), a densidade de pixels usada e o tamanho do canvas na tela. */
@@ -5294,7 +4976,7 @@ export class World {
     for (const c of this.chunks.values()) tris += c.triangles();
     let inst = 0;
     for (const p of this.pools.values()) inst += p.count;
-    return { calls: info.render.drawCalls, triangles: info.render.triangles, chunks: this.chunks.size, pools: this.pools.size, instances: inst, groundTris: tris, life: this.life.counts(), eggSky: this.eggSky.k, backend: this.backend, shadowDraws: shadowCount.draws, shadowPasses: shadowCount.passes, range: this.range.stats() };
+    return { calls: info.render.drawCalls, triangles: info.render.triangles, chunks: this.chunks.size, pools: this.pools.size, instances: inst, groundTris: tris, life: this.life.counts(), eggSky: this.eggLayer.sky.k, backend: this.backend, shadowDraws: shadowCount.draws, shadowPasses: shadowCount.passes, range: this.range.stats() };
   }
 
   setPreview(def: TileDef | null, angle: number, stack: number) {
@@ -5447,7 +5129,7 @@ export class World {
     A.far.value = near + eye * 2.7;
     this.stepNeighbors(dt);
     this.restamp();
-    this.stepTrace(dt);
+    this.terraTrace.stepTrace(dt);
     groundMap.flush();
     riverMap.flush();
     // Fachos dos faróis: giram pelo tempo do mundo (param na foto) e só existem à noite.
@@ -5461,7 +5143,7 @@ export class World {
     // Aurora boreal: a cúpula acompanha a câmera e só existe à noite, quando o tema a pede.
     this.auroraDome.visible = this.quality !== 'low' && U.aurora.value > 0.01;
     this.auroraDome.position.copy(this.camera.position);
-    this.stepEggSky(dt);
+    this.eggLayer.stepSky(dt);
     // As nuvens aparecem quando a câmera sobe bem acima delas (não no nível Baixo).
     // A laje é marchada de cima: com a câmera inclinada até perto dela, as nuvens somem.
     const cloudHigh = THREE.MathUtils.smoothstep(this.camera.position.y, CLOUD_TOP + 1.5, CLOUD_TOP + 4);
@@ -5656,7 +5338,7 @@ export class World {
           this.ripple(g.position.x, g.position.z, 1, tt);
           if (landing === 'base') this.burst(g.position.x, g.position.z, 'dust', 22);
           else this.sprites.dustRing(g.position.x, g.position.z, tc(this.theme.smoke), 30, this.heightAt(g.position.x, g.position.z));
-          this.fireEggs(d.placed);
+          this.eggLayer.fire(d.placed);
           if (this.theme.sluice) this.playSluice(d.placed);
           if (this.theme.ascent) this.noteAscents(d.placed);
           if (landing !== 'base') this.landBirds(d.placed, d.fx);
@@ -5786,7 +5468,7 @@ export class World {
     }
     // As malhas aposentadas saem depois do desenho: as que as substituíram já seguram os programas de shader.
     sweepRetired();
-    if (this.gpuOn) this.pollGpu();
+    if (this.gpuTimer.on) this.gpuTimer.poll();
 
     this.preview.render(realDt);
   }
