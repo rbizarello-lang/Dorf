@@ -48,6 +48,7 @@ export const chamonix: Theme = {
   roadDetail: '#555d62',
   sleeper: '#5f4939',
   vehicle: 'steam',
+  terminus: 'chalet',
   vehicleColors: ['#9e3d32', '#34373c'],
   forest: [
     // Andares dos Alpes (estudo da vegetação): o lariço claro e ralo, a única conífera que perde as agulhas; o abeto-vermelho
@@ -107,6 +108,7 @@ export const chamonix: Theme = {
   landmarkColors: ['#f1ece0', '#7a5a44', '#b9b2a4'],
   window: '#ffd59b',
   mill: 'raccard',
+  millByWater: true,
   bridge: { style: 'stone', colors: ['#9b9e98', '#c0bfb3'] },
   // As hastes baixas e os tons do capim maduro representam as parcelas de feno.
   crops: [
