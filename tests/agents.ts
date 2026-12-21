@@ -81,8 +81,8 @@ for (const name of OWN) {
 }
 
 // --- todo gancho window.__* de src/debugHooks.ts aparece em algum arquivo de docs/ (a tabela fica em docs/GANCHOS.md)
-// Os ganchos são postos de dois jeitos: `(window as ...).__x =` e `sceneHooks.__x =` (os da conferência de cena).
-const hooks = [...read('src/debugHooks.ts').matchAll(/(?:\}\)|sceneHooks)\.(__\w+) =/g)].map((m) => m[1]);
+// Os ganchos são postos de dois jeitos: `dbg.__x =` e `sceneHooks.__x =` (os da conferência de cena).
+const hooks = [...read('src/debugHooks.ts').matchAll(/(?:dbg|sceneHooks)\.(__\w+) =/g)].map((m) => m[1]);
 ok(hooks.length > 40, `só ${hooks.length} ganchos achados em src/debugHooks.ts: a leitura dos ganchos parou de funcionar`);
 // O mesmo nome posto duas vezes: o segundo apaga o primeiro sem aviso (o `__land` da Terra ficou assim de 02/12 a 12/12).
 const twice = hooks.filter((h, i) => hooks.indexOf(h) !== i);
