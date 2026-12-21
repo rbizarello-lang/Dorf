@@ -69,6 +69,8 @@ src/render/
                  de queda, sentido da correnteza por peça
   skyPalette.ts  céu, luz e clima como dados: `Sky`, `skyFor` (o céu de cada tema e hora), `luzSky` e os presets `LUZ`, o clima passageiro (`WX`); o world.ts reexporta os nomes que os outros arquivos importam
   wonderLayer.ts WonderLayer: a maravilha do canteiro (pódio, corpo, remate, andaime) e as de paisagem (viaduto com o trem, muralha com a ronda e os faróis); o World a cria e chama, e o que ela lê dele chega por `WonderHost`
+  eggLayer.ts    EggLayer: os segredos de peça e de relógio (o `EggTracker`, os kits por peça, os ovos pendentes até a peça pousar, os efeitos de evento e o tom de céu); o World a cria e chama, e o que ela lê dele chega por `EggHost`
+  gpuTimer.ts    GpuTimer: o tempo de GPU por passe de `?bench`/`?gpu` (`init`, `poll`, `take`); o World expõe `gpuOn`, `gpuAvg` e `gpuTake` por delegação
   pool.ts        Pool: o lote instanciado estático de um kit (cresce dobrando, `set`/`remove`/`retarget`, empréstimo das árvores de perto)
   stableCsm.ts   StableCSMShadowNode: as cascatas de sombra do Ultra e do Cinema com uma montagem só para todos os materiais (sem ela cada material compilava um programa novo)
   chunk.ts       Chunk: o chão e a água de um bloco de `CHUNK` × `CHUNK` peças (só cresce; `replaceGround` das Encostas)

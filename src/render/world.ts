@@ -6,6 +6,7 @@ import type { WaterState } from '../core/water';
 import type { PatchView, TerraView } from '../core/terra';
 import { phaseOfTod, type EggSpec } from '../core/eggs';
 import { EggLayer, type EggHost } from './eggLayer';
+import { GpuTimer, type GpuHost } from './gpuTimer';
 import { DIRS, edgeMid, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
 import { NO_STAGES, livingPreview, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
@@ -787,7 +788,7 @@ export class World {
 
     this.sun.castShadow = true;
     countShadowPasses(this.renderer);
-    this.initGpuTimer();
+    this.gpuTimer.init();
     this.sun.shadow.autoUpdate = false;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006;
@@ -5062,80 +5063,28 @@ export class World {
 
   // ---------------------------------------------------------------- tempo de GPU
 
-  /** Ligado só com `?bench`/`?gpu` (o renderizador nasce com trackTimestamp); sem suporte da placa, fica desligado. */
-  gpuOn = false;
-  private gpuBusy = false;
-  private gpuLastFrame = -1;
-  /** Média móvel do tempo de GPU por quadro (ms), para o `?debug`; 0 sem medidor. */
-  gpuAvg = 0;
-  /** Soma dos passes de cada quadro resolvido, em ms. */
-  private gpuFrames: number[] = [];
-  /** Por tipo de passe (contexto de desenho): rótulo e a duração em cada quadro resolvido. */
-  private gpuPasses = new Map<number, { label: string; ms: number[] }>();
-  private gpuLabels = new Map<number, string>();
-
-  private initGpuTimer() {
-    const b = this.renderer.backend as unknown as { trackTimestamp?: boolean };
-    if (!b.trackTimestamp) return;
-    this.gpuOn = true;
-    // Rótulo de cada passe (contexto de desenho): o que se desenha e em que alvo. O uid do passe é `r:<chamada>:<contexto>:f<quadro>`.
-    const insp = this.renderer.inspector as unknown as { beginRender: (uid: string, scene: THREE.Object3D, camera: THREE.Camera, rt: unknown) => void };
-    const orig = insp.beginRender.bind(insp);
-    insp.beginRender = (uid, scene, camera, rt) => {
-      orig(uid, scene, camera, rt);
-      const id = Number(uid.split(':')[2]);
-      if (this.gpuLabels.has(id)) return;
-      const t = rt as { width: number; height: number; textures?: unknown[]; samples?: number } | null;
-      const mesh = scene as THREE.Mesh;
-      const what = scene === this.scene ? ((camera as THREE.OrthographicCamera).isOrthographicCamera ? 'sombra' : 'cena') : scene === this.cloudScene ? 'nuvens' : mesh.isMesh ? ((mesh.material as THREE.Material).name || (mesh.material as THREE.Material).type) : scene.type;
-      this.gpuLabels.set(id, `${what} ${t ? `${t.width}x${t.height}` : 'tela'}${t && t.textures && t.textures.length > 1 ? ` mrt${t.textures.length}` : ''}${t?.samples ? ` x${t.samples}` : ''}`);
+  /** O medidor de passes da GPU mora em `gpuTimer.ts` (`?bench`/`?gpu`). */
+  private readonly gpuTimer = new GpuTimer(this.gpuHost());
+  private gpuHost(): GpuHost {
+    const w = this;
+    return {
+      get renderer() { return w.renderer; },
+      get scene() { return w.scene; },
+      get cloudScene() { return w.cloudScene; },
     };
   }
-
-  /** Pede ao renderizador o tempo dos passes dos quadros enviados (um pedido por vez); cada pedido cobre vários quadros. */
-  private pollGpu() {
-    if (this.gpuBusy) return;
-    this.gpuBusy = true;
-    const pool = (this.renderer.backend as unknown as { timestampQueryPool?: Record<string, { timestamps: Map<string, number> } | undefined> }).timestampQueryPool?.render;
-    this.renderer.resolveTimestampsAsync('render').then(
-      () => {
-        // Os uids são `r:<chamada>:<contexto>:f<quadro>`: agrupa por quadro e, dentro dele, soma por contexto.
-        const frames = new Map<number, Map<number, number>>();
-        for (const [uid, d] of pool?.timestamps ?? []) {
-          const [, , id, f] = uid.split(':');
-          const fr = Number(f.slice(1));
-          let per = frames.get(fr);
-          if (!per) frames.set(fr, (per = new Map()));
-          per.set(Number(id), (per.get(Number(id)) ?? 0) + d);
-        }
-        for (const [fr, per] of frames) {
-          if (fr <= this.gpuLastFrame) continue;
-          this.gpuLastFrame = fr;
-          let total = 0;
-          for (const [id, d] of per) {
-            total += d;
-            let p = this.gpuPasses.get(id);
-            if (!p) this.gpuPasses.set(id, (p = { label: this.gpuLabels.get(id) ?? String(id), ms: [] }));
-            p.ms.push(d);
-          }
-          this.gpuFrames.push(total);
-          this.gpuAvg = this.gpuAvg ? this.gpuAvg + (total - this.gpuAvg) * 0.1 : total;
-        }
-        if (this.gpuFrames.length > 4000) {
-          this.gpuFrames.splice(0, 2000);
-          for (const p of this.gpuPasses.values()) p.ms.splice(0, 2000);
-        }
-      },
-      () => {},
-    ).finally(() => (this.gpuBusy = false));
+  /** Ligado só com `?bench`/`?gpu`; sem suporte da placa, fica desligado. */
+  get gpuOn() {
+    return this.gpuTimer.on;
+  }
+  /** Média móvel do tempo de GPU por quadro (ms), para o `?debug`; 0 sem medidor. */
+  get gpuAvg() {
+    return this.gpuTimer.avg;
   }
 
   /** Tempo de GPU dos quadros resolvidos desde `gpuTake()` (ms por quadro, soma dos passes) e por passe; zera o acúmulo. */
   gpuTake(): { frames: number[]; passes: { label: string; ms: number[] }[] } {
-    const out = { frames: this.gpuFrames, passes: [...this.gpuPasses.values()] };
-    this.gpuFrames = [];
-    this.gpuPasses = new Map();
-    return out;
+    return this.gpuTimer.take();
   }
 
   /** Tamanho do quadro desenhado (pixels), a densidade de pixels usada e o tamanho do canvas na tela. */
@@ -5658,7 +5607,7 @@ export class World {
     }
     // As malhas aposentadas saem depois do desenho: as que as substituíram já seguram os programas de shader.
     sweepRetired();
-    if (this.gpuOn) this.pollGpu();
+    if (this.gpuTimer.on) this.gpuTimer.poll();
 
     this.preview.render(realDt);
   }
