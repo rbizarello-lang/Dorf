@@ -1,7 +1,9 @@
 // O segundo nível do lote acompanha as peças sem reenviar dados a cada passeio da câmera.
 import * as THREE from 'three/webgpu';
 import { Pool } from '../src/render/pool';
-import { instGeometry } from '../src/render/lib';
+import { instGeometry, type Lib } from '../src/render/lib';
+import { Life } from '../src/render/life';
+import { THEMES } from '../src/themes/themes';
 import { dairyCow, selectHerdDetail, spaceHerd, penHerd } from '../src/render/kits/dairyCow';
 import { readBoardClarity } from '../src/render/boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from '../src/render/tulipRegion';
@@ -19,6 +21,36 @@ check(!Object.values(flags('mesa=1&agua=on&blocos=sim&preparo=1&lotes=1&jardins=
 check(Object.values(flags('mesa=clara&agua=indexada&blocos=faixas&preparo=zoom&lotes=verdes&jardins=vivos&rebanho=base')).every(Boolean), 'Chave válida ignorada');
 const limited = flags('blocos=justos&lotes=talhoes');
 const cow = dairyCow(), herd = instGeometry(cow, 8);
+// Sem pausas aleatórias, a vaca precisa voltar sozinha antes de esbarrar
+// no limite do lote. Mede a posição desenhada, inclusive o balanço vertical.
+{
+  const root = new THREE.Group();
+  const life = new Life({ geo: () => cow, material: () => new THREE.MeshBasicMaterial() } as unknown as Lib, root);
+  life.reset(THEMES.find(t => t.id === 'holanda')!);
+  const random = Math.random;
+  try {
+    Math.random = () => 0.5;
+    life.addAnimal('animal', matrix(0), new THREE.Color());
+    const mesh = root.children[0].children.find(m => m instanceof THREE.InstancedMesh) as THREE.InstancedMesh;
+    const pose = new THREE.Matrix4();
+    let far = false, back = false, x = 0, z = 0;
+    for (let i = 0; i < 600; i++) {
+      life.update(1 / 60, 3);
+      mesh.getMatrixAt(0, pose);
+      const [px, y, pz] = pose.elements.slice(12);
+      const radius = Math.hypot(px, pz);
+      check(radius <= 0.009001, 'A vaca saiu do lote');
+      if (radius > 0.004) far = true;
+      if (far && radius < 0.003) back = true;
+      if (Math.hypot(px - x, pz - z) < 1e-7) check(Math.abs(y) < 1e-7, 'A vaca anda sem sair do lugar');
+      x = px;
+      z = pz;
+    }
+    check(back, 'A vaca não voltou para o interior do lote');
+  } finally {
+    Math.random = random;
+  }
+}
 const spots = Array.from({ length: 3 }, () => ({ x: 0, z: 0, y: 0, ry: 0 }));
 spaceHerd(spots, x => x >= 0, (x, z) => x + z);
 for (const [i, a] of spots.entries()) {

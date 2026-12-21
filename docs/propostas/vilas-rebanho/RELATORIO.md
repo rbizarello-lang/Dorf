@@ -1,5 +1,11 @@
 # Vilas e pastagens
 
+## Correções após a revisão
+
+O teste de 61 peças da Holanda registrou 81 MB na CI em `7177877`, acima do limite de 80 MB. O mapa de pesos do terreno contínuo agora reserva seus 4 MiB na primeira ativação do encaixe fluido, antes de pintar a primeira peça. Ao trocar de modo, o jogo reaproveita a textura. O teste `fluidroute` compara a pintura, a prévia, o carimbo e a ativação posterior com o mapa completo. Os limites da CI foram mantidos.
+
+No rebanho, a distância de retorno era maior que o raio permitido. A vaca agora começa a volta a 55% do raio e continua até entrar no miolo do lote. O balanço acompanha o deslocamento realizado. O teste `zoom-standby` acompanha a posição desenhada durante dez segundos. Em um ensaio independente de 45 segundos com 32 animais a 60 Hz, nenhuma das 32.104 amostras de caminhada ficou no limite nem avançou menos de 10% do previsto.
+
 ## Esquinas de Chamonix e chegada ao adro
 
 ![Chamonix, Provença e Capadócia antes e depois](ruas.jpg)

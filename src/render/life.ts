@@ -207,8 +207,12 @@ interface Spinner {
   sz: number;
 }
 
+// Dentro do cercado, a vaca precisa de espaço para fazer a volta sem tocar a cerca.
+const HERD_RADIUS = 0.009;
+
 interface Animal {
   graze?: number;
+  returning?: boolean;
   /** Peça (chave) que pôs este item: refazer a peça troca os dela (`dropOwner`). */
   owner?: number;
   /** Pool do bicho: 'animal' (o do pasto do tema) ou `fauna:<kind>` (Theme.fauna). */
@@ -1098,27 +1102,33 @@ export class Life {
         if (!used.has(a.key)) used.set(a.key, 0);
         a.vis += ((!a.when || a.when === this.phase ? 1 : 0) - a.vis) * Math.min(1, dt * 1.2);
         const i = used.get(a.key) ?? 0;
+        const dairy = !!ap.mesh.geometry.userData.herd;
+        const oldX = a.x, oldZ = a.z;
         if (a.pause > 0) {
           a.pause -= dt;
           a.speed = Math.max(0, a.speed - dt * 0.1);
         } else {
           a.speed = Math.min(0.025 * a.reach, a.speed + dt * 0.05);
           const dx = a.hx - a.x, dz = a.hz - a.z;
-          if (dx * dx + dz * dz > (0.07 * a.reach) ** 2) a.heading += angleDiff(a.heading, Math.atan2(dz, dx)) * Math.min(1, dt * 2);
+          const turnAt = dairy ? Math.min(HERD_RADIUS * 0.55, 0.07 * a.reach) : 0.07 * a.reach;
+          // Continua a volta até o miolo, para não ficar girando na linha de retorno.
+          const dist2 = dx * dx + dz * dz;
+          if (dairy) a.returning = dist2 > (a.returning ? turnAt * 0.4 : turnAt) ** 2;
+          if (dairy ? a.returning : dist2 > turnAt ** 2) a.heading += angleDiff(a.heading, Math.atan2(dz, dx)) * Math.min(1, dt * (dairy ? 3 : 2));
           else a.heading += (Math.random() - 0.5) * dt * 2;
           if (Math.random() < dt * 0.35) a.pause = 1 + Math.random() * 3.5;
         }
         a.x += Math.cos(a.heading) * a.speed * dt;
         a.z += Math.sin(a.heading) * a.speed * dt;
-        const dairy = !!ap.mesh.geometry.userData.herd;
         if (dairy) {
           const dx = a.x - a.hx, dz = a.z - a.hz, d = Math.hypot(dx, dz);
-          if (d > 0.009) {
-            a.x = a.hx + dx * 0.009 / d;
-            a.z = a.hz + dz * 0.009 / d;
+          if (d > HERD_RADIUS) {
+            a.x = a.hx + dx * HERD_RADIUS / d;
+            a.z = a.hz + dz * HERD_RADIUS / d;
           }
         }
-        const bob = a.speed > 0.005 ? Math.abs(Math.sin(this.time * 9 + a.phase)) * 0.004 : 0;
+        const walking = dairy && dt > 0 ? (a.x - oldX) ** 2 + (a.z - oldZ) ** 2 > (0.005 * dt) ** 2 : a.speed > 0.005;
+        const bob = walking ? Math.abs(Math.sin(this.time * 9 + a.phase)) * 0.004 : 0;
         const graze = a.pause > 0 ? Math.sin(this.time * 1.3 + a.phase) * 0.12 - 0.08 : 0;
         // Fora da hora o bicho já saiu de cena: não ocupa instância.
         if (a.vis < 0.02) continue;

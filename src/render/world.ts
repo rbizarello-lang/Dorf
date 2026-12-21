@@ -875,6 +875,7 @@ export class World {
     this.unwarp = w ? (x, z) => w.inverse(x, z) : undefined;
     this.life.warp = this.warp && this.ghostTrue ? this.warp : null;
     // Terra contínua: o chão lê o campo de terreno do mundo, que só existe com o desenho deslocado.
+    if (on) groundMap.enableLand();
     U.land.value = on ? 1 : 0;
     this.lib.land = on;
     this.slots.geometry.dispose();

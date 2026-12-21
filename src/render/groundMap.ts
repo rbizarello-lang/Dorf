@@ -50,7 +50,8 @@ export class GroundMap {
   readonly shade = new Uint8Array(GROUND_SIZE * GROUND_SIZE);
   readonly shadeTexture: THREE.DataTexture;
   /** Campo de terreno: pesos por vértice (`TileBuild.splat`) rasterizados no mundo; 0 onde nenhuma peça tem terreno (rio, estrada, vazio). */
-  readonly land = new Uint8Array(GROUND_SIZE * GROUND_SIZE * 4);
+  private landBytes = new Uint8Array(0);
+  get land() { return this.landBytes; }
   readonly landTexture: THREE.DataTexture;
   /** Altura do chão no mundo (half float; `RELIEF_VOID` onde não há peça: o fundo da ilha, para a borda da costa não ganhar um degrau). */
   readonly relief = new Uint16Array(GROUND_SIZE * GROUND_SIZE).fill(RELIEF_VOID);
@@ -63,7 +64,7 @@ export class GroundMap {
   /** Pré-visualizações empilhadas (fantasma e peças caindo): o que havia sob cada uma, para `unpreview` devolver. */
   private previews: Preview[] = [];
 
-  constructor() {
+  constructor(withLand = true) {
     const t = new THREE.DataTexture(this.data, GROUND_SIZE, GROUND_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType);
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     t.magFilter = THREE.LinearFilter;
@@ -96,14 +97,14 @@ export class GroundMap {
     sh.needsUpdate = true;
     this.shadeTexture = sh;
     // Mipmaps: o material lê um nível borrado (a mancha de terreno não tem a quina do hexágono).
-    const ld = new THREE.DataTexture(this.land, GROUND_SIZE, GROUND_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType);
+    const ld = new THREE.DataTexture(null, GROUND_SIZE, GROUND_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType);
     ld.wrapS = ld.wrapT = THREE.ClampToEdgeWrapping;
     ld.magFilter = THREE.LinearFilter;
     ld.minFilter = THREE.LinearMipmapLinearFilter;
     ld.generateMipmaps = true;
     ld.colorSpace = THREE.NoColorSpace;
-    ld.needsUpdate = true;
     this.landTexture = ld;
+    if (withLand) this.enableLand();
     const rl = new THREE.DataTexture(this.relief, GROUND_SIZE, GROUND_SIZE, THREE.RedFormat, THREE.HalfFloatType);
     rl.wrapS = rl.wrapT = THREE.ClampToEdgeWrapping;
     rl.magFilter = rl.minFilter = THREE.LinearFilter;
@@ -111,6 +112,15 @@ export class GroundMap {
     rl.colorSpace = THREE.NoColorSpace;
     rl.needsUpdate = true;
     this.reliefTexture = rl;
+  }
+
+  /** Os 4 MiB de pesos só são lidos pelo material do encaixe fluido. A textura
+   * mantém a identidade nas trocas de modo e recebe os dados antes da primeira peça. */
+  enableLand() {
+    if (this.land.length) return;
+    this.landBytes = new Uint8Array(GROUND_PIXELS * 4);
+    this.landTexture.image.data = this.landBytes;
+    this.landTexture.needsUpdate = true;
   }
 
   clear() {
@@ -167,11 +177,11 @@ export class GroundMap {
     const y0 = Math.max(0, Math.floor(v0) - 1), y1 = Math.min(GROUND_SIZE - 1, Math.ceil(v1) + 1);
     if (x1 < x0 || y1 < y0) return;
     const w = x1 - x0 + 1, h = y1 - y0 + 1;
-    const keep: Preview = { x0, y0, w, h, data: new Uint8Array(w * h * 4), cover: new Uint8Array(w * h), height: new Uint8Array(w * h), land: new Uint8Array(w * h * 4), relief: new Uint16Array(w * h) };
+    const keep: Preview = { x0, y0, w, h, data: new Uint8Array(w * h * 4), cover: new Uint8Array(w * h), height: new Uint8Array(w * h), land: this.land.length ? new Uint8Array(w * h * 4) : null, relief: new Uint16Array(w * h) };
     for (let y = 0; y < h; y++) {
       const i = (y0 + y) * GROUND_SIZE + x0;
       keep.data.set(this.data.subarray(i * 4, (i + w) * 4), y * w * 4);
-      keep.land.set(this.land.subarray(i * 4, (i + w) * 4), y * w * 4);
+      keep.land?.set(this.land.subarray(i * 4, (i + w) * 4), y * w * 4);
       keep.cover.set(this.cover.subarray(i, i + w), y * w);
       keep.height.set(this.height.subarray(i, i + w), y * w);
       keep.relief.set(this.relief.subarray(i, i + w), y * w);
@@ -187,7 +197,7 @@ export class GroundMap {
       for (let y = 0; y < p.h; y++) {
         const i = (p.y0 + y) * GROUND_SIZE + p.x0;
         this.data.set(p.data.subarray(y * p.w * 4, (y + 1) * p.w * 4), i * 4);
-        this.land.set(p.land.subarray(y * p.w * 4, (y + 1) * p.w * 4), i * 4);
+        if (p.land) this.land.set(p.land.subarray(y * p.w * 4, (y + 1) * p.w * 4), i * 4);
         this.cover.set(p.cover.subarray(y * p.w, (y + 1) * p.w), i);
         this.height.set(p.height.subarray(y * p.w, (y + 1) * p.w), i);
         this.relief.set(p.relief.subarray(y * p.w, (y + 1) * p.w), i);
@@ -200,7 +210,7 @@ export class GroundMap {
   /** Pinta o chão e a água de uma peça já posta no mundo pela matriz `m`. */
   add(b: TileBuild, m: THREE.Matrix4, water: THREE.Color, capture = false): Uint32Array | undefined {
     const flags = capture ? (this.paintFlags ??= new Uint8Array(GROUND_PIXELS)) : null;
-    this.raster(b.pos, m, (i, out) => out.setRGB(b.col[i * 3], b.col[i * 3 + 1], b.col[i * 3 + 2]), b.splat, b.groundEnd, b.terraceStart, flags);
+    this.raster(b.pos, m, (i, out) => out.setRGB(b.col[i * 3], b.col[i * 3 + 1], b.col[i * 3 + 2]), this.land.length ? b.splat : undefined, b.groundEnd, b.terraceStart, flags);
     // A água vista de cima: a cor do tema, mais escura que o leito (ela absorve).
     const w = water.clone().multiplyScalar(0.55);
     this.raster(b.water, m, (_, out) => out.copy(w), undefined, 0, 0, flags);
@@ -212,7 +222,7 @@ export class GroundMap {
       const i = p * 4;
       stamp[k++] = p + (flags[p] & 2 ? PAINT_HEIGHT : 0) + (flags[p] & 4 ? PAINT_LAND : 0);
       stamp[k++] = this.data[i] | (this.data[i + 1] << 8) | (this.data[i + 2] << 16) | (this.height[p] << 24);
-      stamp[k++] = this.land[i] | (this.land[i + 1] << 8) | (this.land[i + 2] << 16) | (this.land[i + 3] << 24);
+      stamp[k++] = this.land.length ? this.land[i] | (this.land[i + 1] << 8) | (this.land[i + 2] << 16) | (this.land[i + 3] << 24) : 0;
       stamp[k++] = this.relief[p];
       flags[p] = 0;
     }
@@ -298,7 +308,7 @@ export class GroundMap {
     this.coverTexture.needsUpdate = true;
     this.heightTexture.needsUpdate = true;
     this.shadeTexture.needsUpdate = true;
-    this.landTexture.needsUpdate = true;
+    if (this.land.length) this.landTexture.needsUpdate = true;
     this.reliefTexture.needsUpdate = true;
   }
 
@@ -375,9 +385,9 @@ interface Preview {
   data: Uint8Array;
   cover: Uint8Array;
   height: Uint8Array;
-  land: Uint8Array;
+  land: Uint8Array | null;
   relief: Uint16Array;
 }
 
 /** O mapa do tabuleiro (um só por página): o World pinta, os materiais leem. */
-export const groundMap = new GroundMap();
+export const groundMap = new GroundMap(false);
