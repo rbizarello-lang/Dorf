@@ -65,6 +65,8 @@ src/render/
                  Relevo (`Theme.relief`, `amp` 0 ou omitido = sem relevo): uma serra ou um morro por peça de prado ou mata (gerador à parte, `seed ^ RELIEF_SEED`), perto do centro, só em setores sem vila nem lavoura, com a mata subindo a encosta do morro e pedras no pé da serra; reserva o lugar (`reserved`) antes das árvores e das casas
   villageMark.ts vila com centro (A6): o marco do miolo da vila (`measureCoreMark`, medido em `Lib.applyTheme`; a peça vem de `core/villageCore.ts` com `canHostCore`), o ritmo de alturas das casas (`rhythm`) e a chave `?miolo=base` (`setCoreBase`); `SAIL_HUB` e `MARK_SPAN` dos marcos moram aqui
   world.ts       World: cena, luz, céu e hora do dia, blocos estáticos, pools instanciados, fantasma, animações
+  skyPalette.ts  céu, luz e clima como dados: `Sky`, `skyFor` (o céu de cada tema e hora), `luzSky` e os presets `LUZ`, o clima passageiro (`WX`); o world.ts reexporta os nomes que os outros arquivos importam
+  wonderLayer.ts WonderLayer: a maravilha do canteiro (pódio, corpo, remate, andaime) e as de paisagem (viaduto com o trem, muralha com a ronda e os faróis); o World a cria e chama, e o que ela lê dele chega por `WonderHost`
                  de queda, sentido da correnteza por peça
   pool.ts        Pool: o lote instanciado estático de um kit (cresce dobrando, `set`/`remove`/`retarget`, empréstimo das árvores de perto)
   chunk.ts       Chunk: o chão e a água de um bloco de `CHUNK` × `CHUNK` peças (só cresce; `replaceGround` das Encostas)

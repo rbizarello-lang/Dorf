@@ -4,7 +4,7 @@ Levantamento da etapa D20 (versão reduzida), sobre a `main` de 2026-10-14 (`927
 
 ## 1. Quebrar o `main.ts` (1742 linhas)
 
-**Andamento (ponto 7 da auditoria, dezembro de 2026):** feitos os ganchos (`src/debugHooks.ts`, com o estado que muda lido por getter em `DebugCtx`), o save e o replay (`src/ui/save.ts` e `src/core/replay.ts`, que tiram do `flow.ts` proposto o `validSave`, o `readSave` e o laço do replay) e, no `world.ts`, as classes `Pool` e `Chunk` (`src/render/pool.ts`, `src/render/chunk.ts`). Em 11/12/2026 o `main.ts` tem 3.414 linhas e o `world.ts` 5.625; o resto da tabela abaixo segue por fazer, com as linhas a recontar. Em 21/12/2026 saíram do `main.ts` a qualidade (`src/quality.ts`, `QualityControl`), a bancada de medição (`src/bench.ts`, `?bench` e `?perf`) e o Almanaque com as abas da ajuda (`src/ui/almanac.ts`): de 3.710 para 3.277 linhas.
+**Andamento (ponto 7 da auditoria, dezembro de 2026):** feitos os ganchos (`src/debugHooks.ts`, com o estado que muda lido por getter em `DebugCtx`), o save e o replay (`src/ui/save.ts` e `src/core/replay.ts`, que tiram do `flow.ts` proposto o `validSave`, o `readSave` e o laço do replay) e, no `world.ts`, as classes `Pool` e `Chunk` (`src/render/pool.ts`, `src/render/chunk.ts`). Em 21/12/2026 saíram do `world.ts` o céu e o clima como dados (`src/render/skyPalette.ts`) e a maravilha (`src/render/wonderLayer.ts`, classe `WonderLayer` com `WonderHost`): de 6.491 para 5.793 linhas. Em 11/12/2026 o `main.ts` tem 3.414 linhas e o `world.ts` 5.625; o resto da tabela abaixo segue por fazer, com as linhas a recontar. Em 21/12/2026 saíram do `main.ts` a qualidade (`src/quality.ts`, `QualityControl`), a bancada de medição (`src/bench.ts`, `?bench` e `?perf`) e o Almanaque com as abas da ajuda (`src/ui/almanac.ts`): de 3.710 para 3.277 linhas.
 
 **Quando:** só depois que D1 a D19 entrarem na `main`. Os números abaixo são das linhas atuais e vão mudar; refaça a contagem com `grep -n "^// ----" src/main.ts` antes de começar.
 
@@ -42,7 +42,7 @@ Linhas em 2026-10-14. Passam de ~800 e juntam responsabilidades:
 | Arquivo | Linhas | Observação |
 |---|---|---|
 | `src/render/lib.ts` | 2179 | geometria de todos os kits; poderia virar `lib/` com um arquivo por família (casas, árvores, plantações, animais, barcos e veículos, marcos). Cada `switch` já é independente |
-| `src/render/world.ts` | 1894 | cena, luz, céu, blocos, pools, fantasma; candidatos a sair: céu e hora (`skyFor`), pools, animações de queda (`Pool` e `Chunk` saíram em dezembro de 2026) |
+| `src/render/world.ts` | 1894 | cena, luz, céu, blocos, pools, fantasma; candidatos a sair: hora e clima (os métodos), animações de queda, fantasma, segredos (`Pool` e `Chunk` saíram em dezembro de 2026; `skyFor` e a maravilha, em 21/12/2026) |
 | `src/main.ts` | 1742 | ver a seção 1 |
 | `src/render/tileBuilder.ts` | 1426 | chão, água, estradas e decoração numa função só de peça; separar água e estradas |
 | `tests/logic.ts` | 1002 | oráculos e simulação juntos; separar oráculos por regra |
