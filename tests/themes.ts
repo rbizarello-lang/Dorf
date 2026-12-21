@@ -7,6 +7,8 @@ import { cleanProgress, Progress } from '../src/ui/progress';
 import { newSessionId } from '../src/ui/save';
 import { Game } from '../src/core/game';
 import { DEFAULT_RULES } from '../src/core/board';
+import { housesAtEra } from '../src/themes/progress';
+import type { HouseKind, Theme } from '../src/themes/types';
 
 let fails = 0;
 const ok = (c: boolean, msg: string) => {
@@ -177,6 +179,26 @@ ok(themeById('inexistente').id === 'holanda', 'id desconhecido vale o padrão');
   ok(merged.totals.games === 4 && merged.totals.tiles === 50 && merged.totals.quests === 4 && merged.themes.holanda.games === 4,
     'o fim da sessão substitui as missões contabilizadas e preserva o total prévio');
   ok(merged.themes.holanda.era === 2 && merged.unlocked.includes('lighthouse'), 'o progresso anterior mantém a era alcançada e as liberações');
+}
+
+// Acabamento pela época (`trimAt`) e a empena íngreme na primeira era: as expectativas vêm escritas à mão, não do código.
+{
+  const base = themeById('inverno');
+  const kinds: HouseKind[] = [
+    { weight: 1, body: 'cottage', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e'], roofs: ['#4a3c32'], trim: '#f4f7fb', trimStyle: 'tabuado' },
+    { weight: 1, body: 'tall', roof: 'steep', walls: ['#9a3b2e'], roofs: ['#4a3c32'], trimStyle: 'tabuado' },
+  ];
+  const withEarly: Theme = { ...base, houses: kinds, eraHouses: undefined, early: { roof: 'turf', trimStyle: 'laft' } };
+  const noEarly: Theme = { ...base, houses: kinds, eraHouses: undefined, early: undefined };
+  const at = (t: Theme, era: number, i: number) => housesAtEra(t, era)[i];
+  ok(at(withEarly, 1, 0).trimStyle === 'laft' && at(withEarly, 1, 0).roof === 'turf', 'no Vilarejo a casa com trimAt[1] é de troncos sob turfa');
+  ok(at(withEarly, 1, 1).trimStyle === 'tabuado' && at(withEarly, 1, 1).roof === 'steep', 'sem trimAt a casa segue o acabamento e o telhado dela no Vilarejo');
+  ok(at(withEarly, 2, 0).trimStyle === 'tabuado' && at(withEarly, 2, 0).roof === 'gable', 'no Entreposto a casa volta à tábua e à empena');
+  ok(at(withEarly, 3, 0).trimStyle === 'tabuado', 'no Burgo a casa segue de tábua');
+  ok(at(withEarly, 0, 1).roof === 'turf' && at(withEarly, 0, 1).body === 'cottage', 'com a primeira era do tema, a casa alta íngreme vira cabana de turfa');
+  ok(at(noEarly, 0, 1).roof === 'steep', 'sem a primeira era do tema, a empena íngreme continua íngreme');
+  const cottage = (era: number) => housesAtEra(base, era).find((k) => k.body === 'cottage' && k.roofAt);
+  ok(cottage(1)?.trimStyle === 'laft' && cottage(2)?.trimStyle === 'tabuado', 'a cabana do Inverno é de troncos no Vilarejo e de tábua no Entreposto');
 }
 
 if (fails) {

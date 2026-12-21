@@ -37,7 +37,7 @@ import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase }
 import { setCoreBase } from './render/villageMark';
 import { setMarkLightsBase } from './render/kits/luzes';
 import { setBushBase } from './render/kits/flora';
-import { setLanternBase, setTreeBase } from './render/lib';
+import { setLanternBase, setTreeBase, setTurfStudy } from './render/lib';
 import { brasil, BRASIL_LANDMARK_BASE } from './themes/brasil';
 import { egito, EGITO_GROUND_BASE } from './themes/egito';
 import { novainglaterra } from './themes/novainglaterra';
@@ -49,7 +49,7 @@ import { REWARD_IDS, REWARD_NAME, cleanFieldbook, marcoText, marcosGot, marcosOf
 import { EMBLEM_NAME, EMBLEM_SVG, FRAME_PALETTE, frameColors } from './ui/frames';
 import type { PhotoFrameSpec } from './ui/photoFrame';
 import { Capture, download } from './ui/capture';
-import { quadroForTheme, quadroOn, quadroPng } from './ui/quadroFim';
+import { quadroFinish, quadroForTheme, quadroOn, quadroPng } from './ui/quadroFim';
 import { plural, pluralWord } from './ui/plural';
 import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
@@ -109,7 +109,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#bench=grande`, `#benchlevel=ultra`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: [''], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -295,7 +295,11 @@ if (params.get('marco') === 'brasil-base') Object.assign(brasil, BRASIL_LANDMARK
 if (params.get('clareira') === 'base') novainglaterra.forestOpen = undefined;
 // `?arquitetura=base` (ou `#arquitetura=base`): as casas e as construções de antes do estudo da arquitetura (`Theme.archBefore`,
 // docs/propostas/arquitetura/), para capturas antes e depois com o mesmo build.
-if (params.get('arquitetura') === 'base') for (const th of THEMES) if (th.archBefore) Object.assign(th, th.archBefore);
+if (params.get('arquitetura') === 'base') {
+  for (const th of THEMES) if (th.archBefore) Object.assign(th, th.archBefore);
+  // O telhado de turfa de antes (faixa verde na cumeeira, chaminé): o de agora é do estudo do Inverno.
+  setTurfStudy(false);
+}
 // `?aves=base` (ou `#aves=base`): as aves do céu de antes do estudo das aves (os pássaros escuros de sempre e o bando em V só nos
 // três temas que o tinham), para capturas antes e depois com o mesmo build.
 if (params.get('aves') === 'base') for (const th of THEMES) for (const k of th.birdsAdded ?? []) th[k] = undefined;
@@ -2620,7 +2624,7 @@ async function saveQuadro() {
     world.clearGhost();
     const shot = await capture.renderPhoto('4k', false).finally(() => (world.showSlots = slots));
     photo = await createImageBitmap(shot.blob);
-    download(await quadroPng(photo, info, look), name);
+    download(await quadroPng(photo, info, look, quadroFinish(params)), name);
     hud.toast('Quadro salvo', 'good');
   } catch (err) {
     console.error(err);

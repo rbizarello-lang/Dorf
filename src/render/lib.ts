@@ -18,6 +18,8 @@ import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeW
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
+import { tunCenterParts } from './kits/nordico';
+import { heddalParts } from './kits/heddal';
 import { terminusGeometry } from './kits/terminus';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
@@ -419,6 +421,13 @@ function shift(parts: Part[], dx: number) {
 }
 
 const DOOR = '#4a3326';
+/** Relva seca do telhado de turfa nórdico. */
+const TURF = '#6f6a46';
+/** O telhado de turfa do estudo da arquitetura (relva inteira, casca e tronco no beiral, abertura de fumaça); `?arquitetura=base` volta à faixa verde e à chaminé. */
+let turfStudy = true;
+export function setTurfStudy(on: boolean) {
+  turfStudy = on;
+}
 /** Sombra da verga no alto da porta recuada (A8). */
 const LINTEL_SHADE = '#221a15';
 /** Degradê do vidro de altura `gh` a partir de `y`: a verga sombreia o alto do vão (A8). */
@@ -580,6 +589,7 @@ function trimParts(k: HouseKind, win: Col, w: number, h: number, d: number): Par
     case 'faixa': return faixaTrim(k.body, trim, w, h, d);
     case 'batente': return batenteTrim(k.body, trim, w, h, d);
     case 'tabuado': return tabuadoTrim(k.body, trim, w, h, d);
+    case 'laft': return laftTrim(k.body, w, h, d);
     case 'koshi': return trimFor(k.body, trim, w, h, d, false).concat(koshiSlats(k.body, trim, w, d));
     case 'machiya': return machiyaTrim(k.body, trim, w, h, d);
     case 'tijolo': return tijoloTrim(k.body, trim, w, h, d);
@@ -629,6 +639,32 @@ function faixaTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number)
   // Verga de pedra pintada sobre a porta (a porta tem 0,056 a 0,062 de altura).
   const dh = style === 'tall' ? 0.062 : 0.056;
   parts.push({ geo: box(0.058, 0.007, 0.006, 0, dh + 0.004, d / 2 + 0.002), color: trim });
+  return parts;
+}
+
+/** Madeira dos troncos da casa nórdica (`laft`): a parede, as juntas e as cabeças cruzadas nos cantos. */
+const LAFT_LOG = '#a07a52', LAFT_GAP = '#4a3626', LAFT_END = '#6e5236';
+
+/**
+ * Casa de troncos deitados (`laft`, nórdica, de antes da tábua pintada): a parede é de madeira natural (`wallGeometry`), com as
+ * juntas escuras entre os troncos e, nos cantos, as cabeças dos troncos que se cruzam e passam da parede. Sem moldura pintada.
+ */
+function laftTrim(style: BodyStyle, w: number, h: number, d: number): Part[] {
+  if (style === 'round') return [];
+  const parts: Part[] = [];
+  const faces: [number, number, number, number][] = [
+    [w, 0, 0, d / 2 + Z_BEAM],
+    [w, Math.PI, 0, -d / 2 - Z_BEAM],
+    [d, Math.PI / 2, w / 2 + Z_BEAM, 0],
+    [d, -Math.PI / 2, -w / 2 - Z_BEAM, 0],
+  ];
+  const n = Math.max(3, Math.round(h / 0.022));
+  for (const [len, rot, ox, oz] of faces) {
+    for (let i = 1; i < n; i++) parts.push({ geo: new THREE.PlaneGeometry(len, 0.0028).rotateY(rot).translate(ox, (i * h) / n, oz), color: LAFT_GAP });
+  }
+  // As cabeças cruzadas: um toco que passa do canto nas duas direções, da altura da parede.
+  const t = 0.016;
+  for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) parts.push({ geo: box(t, h, t, x, 0, z), color: LAFT_END, grad: [0.85, 1.05, 0, h] });
   return parts;
 }
 
@@ -919,7 +955,10 @@ function wallGeometry(k: HouseKind, win: Col, far = false) {
   const hb = k.base && k.body !== 'round' ? baseTop(k.body, h) : 0;
   const walls: Part[] = hb
     ? [{ geo: box(w, hb, d), color: k.base!, bands: { ys: [hb * 0.3], f: [0.82, 1] } }, { geo: box(w, h - hb, d, 0, hb), color: k.tone ?? '#ffffff', tint: 1, grad: [0.9, 1.04, hb, h] }]
-    : [{ geo: body, color: k.tone ?? '#ffffff', tint: 1, bands: base(h) }];
+    : k.trimStyle === 'laft'
+      // Tronco natural: a cor sorteada (a tinta de Falun que vem depois) não tinge; o tom da era o escurece.
+      ? [{ geo: body, color: new THREE.Color(LAFT_LOG).multiply(new THREE.Color(k.tone ?? '#ffffff')), bands: base(h) }]
+      : [{ geo: body, color: k.tone ?? '#ffffff', tint: 1, bands: base(h) }];
   // Telhado de lajes: a empena é de alvenaria, então sobe com a parede e leva a cor dela (o telhado só põe as águas).
   if (k.roof === 'lajes' && k.body !== 'round') {
     const gh = (w / 2) * Math.tan(LAJES_PITCH);
@@ -935,7 +974,10 @@ function wallGeometry(k: HouseKind, win: Col, far = false) {
   if (isIanqueRoof(k.roof) && k.body !== 'round') walls.push(...ianqueGables(k.roof, w, h, d).map((geo) => ({ geo, color: k.tone ?? '#ffffff', tint: 1 })));
   // Terraço egípcio: o parapeito é a própria parede que passa do piso do terraço, então sobe com ela e leva a cor dela.
   if (k.roof === 'terraco' && k.body !== 'round' && k.body !== 'terrace') walls.push(...parapet(w, d, h, TERRACO_RIM).map((geo) => ({ geo, color: k.tone ?? '#ffffff', tint: 1 })));
-  const parts: Part[] = [...walls, ...windowsFor(k.body, win, w, h, d, k.bright, k.trim, doorColor(k), k.trimStyle === 'tijolo', k.trimStyle === 'batente', far, k.trimStyle === 'persiana')];
+  // A casa de troncos não tem moldura pintada: a esquadria é da madeira dos troncos e a porta, de tábua escura (a cor do `trim` é a
+  // da tábua pintada que vem nas eras seguintes).
+  const laft = k.trimStyle === 'laft';
+  const parts: Part[] = [...walls, ...windowsFor(k.body, win, w, h, d, k.bright, laft ? LAFT_END : k.trim, laft ? LAFT_GAP : doorColor(k), k.trimStyle === 'tijolo', k.trimStyle === 'batente', far, k.trimStyle === 'persiana')];
   if (k.trim) parts.push(...trimParts(k, win, w, h, d));
   const regional = gardenStudy && k.architecture;
   if (regional) parts.push(...regionalWallParts(k, win, w, h, d));
@@ -944,7 +986,9 @@ function wallGeometry(k: HouseKind, win: Col, far = false) {
     shift(parts, ANNEX.ox);
     const a = ANNEX;
     parts.push(
-      { geo: box(a.w, a.h, a.d, a.cx, 0, 0), color: k.tone ?? '#ffffff', tint: 1, bands: base(a.h) },
+      k.trimStyle === 'laft'
+        ? { geo: box(a.w, a.h, a.d, a.cx, 0, 0), color: new THREE.Color(LAFT_LOG).multiply(new THREE.Color(k.tone ?? '#ffffff')), bands: base(a.h) }
+        : { geo: box(a.w, a.h, a.d, a.cx, 0, 0), color: k.tone ?? '#ffffff', tint: 1, bands: base(a.h) },
       { geo: new THREE.PlaneGeometry(0.026, 0.03).translate(a.cx, a.h * 0.65, a.d / 2 + Z_GLASS), color: win, glow: k.bright ?? 1, grad: VAO_GLASS(a.h * 0.65 - 0.015, 0.03) },
       { geo: new THREE.PlaneGeometry(0.026, 0.03).rotateY(Math.PI / 2).translate(a.cx + a.w / 2 + Z_GLASS, a.h * 0.65, 0), color: win, glow: k.bright ?? 1, grad: VAO_GLASS(a.h * 0.65 - 0.015, 0.03) },
     );
@@ -1048,7 +1092,7 @@ function regionalRoof(style: NonNullable<HouseKind['architecture']>, w: number, 
 
 /** Telhado de um tipo de casa, com a flâmula da última era e a escala da era. */
 function houseRoof(k: HouseKind, far = false) {
-  const r = roofGeometry(k.roof, k.body, !!k.chimney, k.pennant, k.architecture, far);
+  const r = roofGeometry(k.roof, k.body, k.chimney ?? false, k.pennant, k.architecture, far);
   const s = k.scale ?? 1;
   if (s !== 1) {
     r.geo.scale(s, s, s);
@@ -1058,7 +1102,7 @@ function houseRoof(k: HouseKind, far = false) {
   return r;
 }
 
-function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, pennant?: Col, architecture?: HouseKind['architecture'], far = false): { geo: THREE.BufferGeometry; top: number; chim: [number, number, number] | null } {
+function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'pedra', pennant?: Col, architecture?: HouseKind['architecture'], far = false): { geo: THREE.BufferGeometry; top: number; chim: [number, number, number] | null } {
   // Casa escavada da Capadócia (kits/escavadas.ts): o telhado é o alto da rocha ou o chapéu de basalto da chaminé.
   if (CARVED_ROOFS.has(style)) {
     const geo = sculpt(PRIMS, carvedParts(style as CarvedRoof, 'roof', { win: '#fff', door: DOOR, bright: 1, painted: false, far }));
@@ -1300,12 +1344,24 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
       const oe = style === 'steep' ? 0.008 : o;
       const g = new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
       g.scale(w + oe * 2, rh / 1.5, (d + oe * 2) / 1.732).translate(0, h + rh / 3, 0);
-      parts.push({ geo: g, color: '#fff', tint: 1, bands: roofBands(h, h + rh) });
-      if (style === 'turf') parts.push({ geo: box(w + o * 2 + 0.004, 0.01, 0.01, 0, h + rh - 0.004), color: '#6a8a3a' });
-      // Fio de cumeeira: a cor do próprio telhado bem mais escura.
-      else parts.push({ geo: ridge(w + oe * 2 + 0.004, h + rh), color: '#8c8c8c', tint: 1 });
-      // Beiral escuro: o telhado se destaca do chão mesmo quando tem a cor dele (neve).
-      for (const z of [d / 2 + oe, -d / 2 - oe]) parts.push({ geo: box(w + oe * 2 + 0.003, 0.007, 0.008, 0, h - 0.005, z), color: '#3e3530' });
+      if (style === 'turf' && turfStudy) {
+        // Turfa: relva no telhado inteiro, na cor dela (a cor sorteada não a tinge: a casa que só ganha turfa numa era tem telha
+        // vermelha sorteada), a cumeeira um tom abaixo, e no beiral a borda clara da casca de bétula sobre o tronco que segura a terra.
+        parts.push({ geo: g, color: TURF, bands: roofBands(h, h + rh) });
+        parts.push({ geo: ridge(w + oe * 2 + 0.004, h + rh), color: '#5c583a' });
+        for (const sg of [1, -1]) {
+          const z = sg * (d / 2 + oe);
+          parts.push({ geo: box(w + oe * 2 + 0.003, 0.004, 0.009, 0, h - 0.001, z), color: '#d9cdb2' });
+          parts.push({ geo: cyl(0.0045, 0.0045, w + oe * 2 + 0.006, 5, 0, -(w + oe * 2 + 0.006) / 2).rotateZ(Math.PI / 2).translate(0, h - 0.004, z + sg * 0.003), color: '#4e3b2c' });
+        }
+      } else {
+        parts.push({ geo: g, color: '#fff', tint: 1, bands: roofBands(h, h + rh) });
+        if (style === 'turf') parts.push({ geo: box(w + o * 2 + 0.004, 0.01, 0.01, 0, h + rh - 0.004), color: '#6a8a3a' });
+        // Fio de cumeeira: a cor do próprio telhado bem mais escura.
+        else parts.push({ geo: ridge(w + oe * 2 + 0.004, h + rh), color: '#8c8c8c', tint: 1 });
+        // Beiral escuro: o telhado se destaca do chão mesmo quando tem a cor dele (neve).
+        for (const z of [d / 2 + oe, -d / 2 - oe]) parts.push({ geo: box(w + oe * 2 + 0.003, 0.007, 0.008, 0, h - 0.005, z), color: '#3e3530' });
+      }
       top = h + rh;
       if (style === 'cross') {
         const rc = rh * 1.35;
@@ -1335,6 +1391,15 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
     const c = ianqueChimney(TOOLS, chimSpot, h);
     parts.push(...c.parts);
     chim = c.mouth;
+  } else if (chimney && style === 'turf' && turfStudy && !round) {
+    // Casa de turfa: sem chaminé, a fumaça sai da abertura de fumaça na água do telhado (o *ljore*), uma caixinha de tábua com a
+    // tampa de turfa. Fica no mesmo x e z da chaminé das outras casas: a fumaça do mundo sai desse ponto em todas as eras (só a
+    // altura acompanha a era, `Lib.setEra`), e a casa que só tem turfa no começo trocaria de lugar de fumaça.
+    const vx = w * 0.26 + ox, vz = -d * 0.12;
+    const vy = h + (top - h) * (1 - Math.abs(vz) / (d / 2 + o)) - 0.006;
+    parts.push({ geo: box(0.022, 0.024, 0.018, vx, vy, vz), color: '#3a2c22' });
+    parts.push({ geo: box(0.03, 0.004, 0.026, vx, vy + 0.024, vz), color: TURF });
+    chim = [vx, vy + 0.03, vz];
   } else if (chimney && style !== 'dome' && !round) {
     // Na empena holandesa a cumeeira corre para o fundo e a água é íngreme: a chaminé sai junto da cumeeira, senão vira um poste.
     const cx = w * (chimTop === undefined ? 0.26 : 0.13) + ox;
@@ -1344,8 +1409,12 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
     const px = regional === 'saltbox' ? 0 : cx;
     const pz = regional === 'saltbox' ? d * 0.21 : -d * 0.12;
     const mouth = ct + chimW;
-    parts.push({ geo: box(chimW, ct - cy + chimW, chimW, px, cy, pz), color: brick ? '#883e2c' : '#7a6a60' });
+    // Chaminé de pedra (`chimney: 'pedra'`, a casa de tábua nórdica): mais larga, cinza, com a laje por cima.
+    const stone = chimney === 'pedra';
+    const cw = stone ? chimW * 1.25 : chimW;
+    parts.push({ geo: box(cw, ct - cy + chimW, cw, px, cy, pz), color: brick ? '#883e2c' : stone ? '#8a8781' : '#7a6a60', grad: stone ? [0.8, 1.05, cy, mouth] : undefined });
     if (brick) parts.push({ geo: box(chimW + 0.006, 0.004, chimW + 0.006, px, mouth - 0.004, pz), color: '#5a3c31' });
+    if (stone) parts.push({ geo: box(cw + 0.008, 0.004, cw + 0.008, px, mouth + 0.003, pz), color: '#5f5c57' });
     chim = [px, mouth + 0.012, pz];
   }
   if (pennant) {
@@ -3042,6 +3111,9 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
     case 'stave':
       P.push(...inv.staveWonderParts(PRIMS, w.colors, win));
       break;
+    case 'heddal':
+      P.push(...heddalParts(PRIMS, w.colors, win));
+      break;
     case 'stadhuis':
       P.push(...cid.stadhuisParts(PRIMS, w.colors, win));
       break;
@@ -3235,6 +3307,12 @@ function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
     // Japão de Edo: da aldeia de colmo à torre do castelo (kits/edo.ts), com as bandeiras da casa.
     const [red, tile, gold] = theme.landmarkColors;
     const c = edo.jokaCenterParts(PRIMS, era, { wood: theme.houses[0].walls[0], plaster: '#efe6d2', tile, stone, thatch: '#b7a26c', red, gold, bark: '#5b4a3c', earth: '#cbb894', win });
+    return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
+  }
+  if (theme.center === 'tun') {
+    // Norte: do sítio de casas longas de turfa à fileira de Bryggen (kits/nordico.ts), com as bandeiras da casa.
+    const k = theme.houses[0];
+    const c = tunCenterParts(PRIMS, era, { red: k.walls[0], ochre: '#b8863a', white: '#f1ede4', trim: k.trim ?? '#f4f7fb', tar: '#3c3029', log: '#6e5238', turf: '#6e6a48', stone, win, door: k.door ?? DOOR });
     return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
   }
   if (theme.center === 'alpe') {
@@ -3829,8 +3907,8 @@ export class Lib {
     theme.houses.forEach((k, i) => {
       if (CARVED_ROOFS.has(k.roof)) this.softKeys.add(`wall:${i}`).add(`roof:${i}`);
     });
-    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'praca' || theme.center === 'green' || theme.center === 'tufo' || theme.center === 'patio' || theme.center === 'camara' || theme.center === 'joka') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
-    if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser' || theme.wonder?.core === 'porcelana') this.softKeys.add('wonder:body');
+    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'praca' || theme.center === 'green' || theme.center === 'tufo' || theme.center === 'patio' || theme.center === 'camara' || theme.center === 'joka' || theme.center === 'tun') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
+    if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser' || theme.wonder?.core === 'porcelana' || theme.wonder?.core === 'heddal') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
     set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'tower' ? kit(prov.towerMillParts(lw, lr, ld, theme.window, DOOR)) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
