@@ -193,7 +193,7 @@ const SAIL = { n: 2, near: 1, far: 4, reach: 15, speed: 0.11, wait: [25, 60] as 
 interface Spinner {
   /** Peça (chave) que pôs este item: refazer a peça troca os dela (`dropOwner`). */
   owner?: number;
-  pool: 'sails' | 'wheel' | 'rotor';
+  pool: string;
   base: THREE.Matrix4;
   axis: THREE.Vector3;
   speed: number;
@@ -711,7 +711,7 @@ export class Life {
   }
 
   addSpinner(key: string, world: THREE.Matrix4, axis: 'x' | 'z', sx = world.elements[12], sz = world.elements[14]) {
-    if (key !== 'sails' && key !== 'wheel' && key !== 'rotor') return;
+    if (key !== 'sails' && key !== 'rotor' && key !== 'wheel' && !key.startsWith('wheel:')) return;
     if (!this.pool(key)) return;
     this.spinners.push({ pool: key, base: world.clone(), axis: axis === 'x' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), speed: key === 'sails' ? 0.9 + Math.random() * 0.4 : key === 'rotor' ? 2.2 + Math.random() * 0.6 : 1.4, sx, sz, owner: this.owner, angle: 0, omega: 0 });
     const sp = this.spinners[this.spinners.length - 1];

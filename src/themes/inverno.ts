@@ -56,6 +56,7 @@ export const inverno: Theme = {
   sleeper: '#5b4a3e',
   // Trilha de trenó: sulcos de patins na neve e um trenó de rena (o trem a vapor saiu).
   vehicle: 'sled',
+  terminus: 'sleighshed',
   vehicleColors: ['#6a4a34', '#a83a2e'],
   forest: [
     // Taiga no inverno (estudo da vegetação): o abeto-da-noruega estreito e escuro, o pinheiro-silvestre de tronco

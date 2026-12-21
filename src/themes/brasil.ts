@@ -68,6 +68,7 @@ export const brasil: Theme = {
   sleeper: '#5a4a3a',
   // Carro de boi com a mula de tropa atrás: [corda e jugo, palha da coberta e bruacas da mula].
   vehicle: 'oxcart',
+  terminus: 'venda',
   vehicleColors: ['#7a5238', '#d9c08a'],
   forest: [
     // Cerrado (estudo da vegetação): a árvore torta de casca grossa e copa rala (pequi, pau-terra, lixeira) e os ipês de
