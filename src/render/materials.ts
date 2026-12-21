@@ -102,6 +102,11 @@ export const U = {
    */
   windDrift: uniform(new THREE.Vector2()),
   night: uniform(0),
+  /** Preenchimento das fachadas em contraluz, de dia (`?fachada=base` = 0), e a cor do céu que ele leva (`World` a põe). */
+  facadeFill: uniform(0.62),
+  fillSky: uniform(new THREE.Color('#bcd4ff')),
+  /** Vidro escuro nas janelas de dia (`?vidro=base` = 0: o amarelo chapado de antes). */
+  dayGlass: uniform(1),
   clouds: uniform(0.16),
   sparkle: uniform(new THREE.Color('#ffffff')),
   glow: uniform(new THREE.Color('#ffd98a')),
@@ -602,6 +607,8 @@ const cropBend = (p: N3, hgt: N, t: N, now: boolean) => {
 };
 
 interface DecoOpts {
+  /** Casas, marcos e enfeites: preenchimento da face em sombra virada para a câmera e vidro escuro de dia. */
+  facade?: boolean;
   graze?: boolean;
   sway?: 'tree' | 'crop';
   /** Pano das bandeiras: o `tint` acima de 1 é o peso de tremular (`flap.ts`) e, com `U.brisa`, o pano ondula (`flagFlap`). */
@@ -844,6 +851,25 @@ function decoMaterial(o: DecoOpts) {
   if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.45));
   const seasoned = o.paint === 'canopy' ? seasonFoliage(base, o.evergreen) : snowOn(base, 0.55 * (o.snow ?? 1), o.snowSlope);
   m.colorNode = mix(seasoned, vec3(0.02), U.silhouette);
+  if (o.facade) {
+    // A janela é a peça de brilho forte na cor da janela do tema (a cromaticidade: o degradê do kit só muda o valor). Ouro,
+    // chama e enfeite colorido ficam de fora. Some antes da noite, que sai como sempre.
+    const raw: N3 = c4 ? c4.xyz.mul(o.packed!) : vertexColor().rgb;
+    const chroma = (c: N3) => c.div(max(c.r, max(c.g, c.b)).max(1e-3));
+    // A segunda é a janela fixa dos marcos do ateliê (`C.glow` em kits/marcos-oficina.ts).
+    const near = (c: N3, d: number) => step(length(chroma(raw).sub(chroma(c))), d);
+    const pane = step(0.5, glow).mul(max(near(U.glow as unknown as N3, 0.14), near(vec3(1, 0.603, 0.162), 0.08)));
+    // Sol a 27° (hora dourada) devolve parte do amarelo, janela sim, janela não; a 32° ou mais (dia) é vidro.
+    const noon = smoothstep(0.46, 0.52, U.sunDir.y);
+    const pg = positionGeometry;
+    const own = hash(floor(pg.x.add(pg.z.mul(3.7)).mul(23).add(pg.y.mul(17))).add(instanceIndex.mul(19)).add(512));
+    const k = pane.mul(U.dayGlass).mul(float(1).sub(smoothstep(0, 0.3, U.night))).mul(max(noon, step(own, 0.55)))
+      .mul(float(1).sub(U.silhouette));
+    // Faixa diagonal do céu refletido no vidro escuro, com o tom de cada vidraça.
+    const sheen: N = smoothstep(-0.2, 0.9, sin(dot(pg, vec3(95, 150, 95)).add(hash(instanceIndex.add(3)).mul(6.2832))));
+    const glass = mix(vec3(0.028, 0.05, 0.085), (U.fillSky as N).mul(vec3(0.3, 0.38, 0.48)), sheen.mul(0.75)).mul(own.mul(0.5).add(0.75));
+    m.colorNode = mix(m.colorNode, glass, k);
+  }
   // Cada janela acende num momento diferente do anoitecer.
   const lit = smoothstep(0, 0.25, U.night.mul(1.25).sub(hash(instanceIndex).mul(0.5)));
   // Superfícies grandes com brilho parcial (cúpulas e ornamentos) conservam cor; os focos pequenos continuam fortes.
@@ -899,6 +925,18 @@ function decoMaterial(o: DecoOpts) {
     const moonFace = smoothstep(0.3, 1, dot(normalWorld, U.sunDir)).mul(0.3);
     emissive = emissive.add(U.sun.mul(base.mul(0.5).add(0.12)).mul(rim.mul(o.rimSun).add(moonFace)).mul(U.moonRim));
   }
+  if (o.facade) {
+    // Contraluz: a face virada para quem joga e de costas para o sol lê a própria cor, com o azul do céu por cima e o
+    // rebatimento quente do chão no pé. É luz somada (a oclusão não a apaga), só de dia e na hora dourada.
+    const flat = toCam.xz.div(length(toCam.xz).max(1e-4));
+    const facing = max(dot(normalWorld.xz, flat).mul(0.75).add(0.25), 0);
+    const shaded = float(1).sub(smoothstep(-0.15, 0.5, dot(normalWorld, U.sunDir)));
+    const wall = float(1).sub(smoothstep(0.55, 0.92, normalWorld.y));
+    const low: N = o.grounded ? float(1).sub(smoothstep(0, 0.13, positionGeometry.y)) : float(0.35);
+    const fill = mix(mix(U.fillSky as N, vec3(1), 0.45), vec3(1.05, 0.74, 0.48), low.mul(0.65));
+    const dayK = float(1).sub(smoothstep(0, 0.5, U.night));
+    emissive = emissive.add((m.colorNode as N3).mul(fill).mul(facing.mul(shaded).mul(wall).mul(U.facadeFill).mul(dayK).mul(float(1).sub(U.silhouette))));
+  }
   emissive = emissive.add(ERA_GOLD.mul(eraBand(positionWorld, U.time)).mul(2));
   m.emissiveNode = emissive.mul(float(1).sub(U.silhouette));
   m.receivedShadowNode = shadowWithClouds;
@@ -909,16 +947,16 @@ export type MatKey = 'deco' | 'dairy' | 'prop' | 'relief' | 'reliefSoft' | 'foli
 
 export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
   return {
-    deco: decoMaterial({ shingles: true, grounded: true, paint: 'wall', rimSun: 0.3, flap: true }),
-    dairy: decoMaterial({ graze: true, grounded: true, paint: 'wall', rimSun: 0.3 }),
+    deco: decoMaterial({ facade: true, shingles: true, grounded: true, paint: 'wall', rimSun: 0.3, flap: true }),
+    dairy: decoMaterial({ facade: true, graze: true, grounded: true, paint: 'wall', rimSun: 0.3 }),
     // Enfeites parados numa malha só por região (`propLayer.ts`): os vértices já vêm no lugar, então nada aqui pode ler a altura
     // do vértice no kit (`grounded`); a oclusão do pé é escrita na cor do vértice.
-    prop: decoMaterial({ shingles: true, paint: 'wall', rimSun: 0.3, packed: PROP_COLOR_RANGE }),
+    prop: decoMaterial({ facade: true, shingles: true, paint: 'wall', rimSun: 0.3, packed: PROP_COLOR_RANGE }),
     // Serra (faces planas) e morro (normais suaves): sem as fileiras de telha do `deco`, que listrariam a rocha.
     relief: decoMaterial({ paint: 'wall', rimSun: 0.3, rock: true }),
     // Morro, dique e kits esculpidos: no inverno, a mesma neve do chão (0,85; com a metade, o dique da Holanda ficava verde-pálido
     // sobre o prado nevado e lia como uma película translúcida).
-    reliefSoft: decoMaterial({ smooth: true, paint: 'wall', rimSun: 0.3, snow: 1 / 0.55, snowSlope: 0.45, flap: true }),
+    reliefSoft: decoMaterial({ facade: true, smooth: true, paint: 'wall', rimSun: 0.3, snow: 1 / 0.55, snowSlope: 0.45, flap: true }),
     foliage: decoMaterial({ sway: 'tree', roughness: 0.9, rim: true, smooth: true, paint: 'canopy', translucent: 3.4, volume: true }),
     evergreen: decoMaterial({ sway: 'tree', roughness: 0.9, rim: true, smooth: true, paint: 'canopy', evergreen: true, translucent: 2, volume: true }),
     crop: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, silk: 4.5 }),

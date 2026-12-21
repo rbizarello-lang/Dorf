@@ -1628,6 +1628,7 @@ export class World {
     this.sun.color.copy(s.sun);
     this.sun.intensity = s.sunI * (s.key ?? 1);
     U.sun.value.copy(s.sun);
+    U.fillSky.value.copy(s.hemiSky);
     U.sunDir.value.copy(s.sunDir).normalize();
     this.envColors.zenith.copy(s.hemiSky).multiply(ZENITH_TINT);
     this.envColors.horizon.copy(s.hemiSky).lerp(s.bg, 0.45);
