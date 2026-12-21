@@ -11,6 +11,7 @@ export function readBoardClarity(params: URLSearchParams | null) {
     tileBounds: blocks === 'faixas',
     tightBounds: !!blocks,
     gardenStudy: !!pickQ('jardins', ['vivos']),
+    herdBase: !!pickQ('rebanho', ['base']),
     efficientWater: !!pickQ('agua', ['indexada']),
     warmZoom: !!pickQ('preparo', ['zoom']),
     greenLots: lots === 'verdes',
@@ -19,5 +20,8 @@ export function readBoardClarity(params: URLSearchParams | null) {
 }
 
 const desktop = typeof window !== 'undefined' && typeof matchMedia === 'function' && !matchMedia('(pointer:coarse)').matches;
-export const { boardClarity, tileBounds, tightBounds, gardenStudy, efficientWater, warmZoom, greenLots, fieldLots } =
-  readBoardClarity(desktop ? new URLSearchParams(window.location.search) : null);
+const params = desktop ? new URLSearchParams(window.location.search) : null;
+const profile = readBoardClarity(params);
+export const { boardClarity, tileBounds, tightBounds, gardenStudy, efficientWater, warmZoom, greenLots, fieldLots } = profile;
+// A versão anterior continua disponível para comparação. No toque nada muda.
+export const dairyHerd = desktop && !profile.herdBase;

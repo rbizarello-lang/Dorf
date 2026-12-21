@@ -177,7 +177,7 @@ export const holanda: Theme = {
     meadow: 0.25,
     fence: ['#b6a688', '#938467'],
   },
-  animals: { kind: 'cow', colors: ['#f2efe8', '#2f2a28', '#f2efe8'] },
+  animals: { kind: 'cow', coat: 'friesian', colors: ['#f2efe8', '#2f2a28', '#f2efe8'] },
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'ganso-bravo', colors: ['#8a8378', '#958f85', '#e8893a'], n: [9, 13] },
   skyBirds: { kit: 'kievit', colors: ['#24332c', '#1a241f', '#f2f0e8'] },

@@ -1,11 +1,12 @@
-import { gardenStudy } from './boardClarity';
+import { gardenStudy, dairyHerd } from './boardClarity';
+import { spaceHerd, penHerd } from './kits/dairyCow';
 import * as THREE from 'three/webgpu';
 import { corner as corner0, edgeMid as edgeMid0, INR } from '../core/hex';
 import { hillFlat, hillHeight, hillRiser, type HillProfile } from '../core/hills';
 import { TIER_MAX } from '../core/settled';
 import { HillSurface } from './hillSurface';
 import * as rice from './kits/arrozal';
-import { villageAccess, type VillageEntrance, type VillageLane } from './villageAccess';
+import { courtApproach, roofLot, separateLots, villageAccess, villagePath, villageTurn, type VillageEntrance, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
 import type { DayPhase, EggAnimal, EggKit, EggWhere } from '../core/eggs';
 import { mulberry32, pick, randInt, randRange, type Rng, weighted } from '../core/rng';
@@ -3045,6 +3046,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // O marco em escala (`Theme.landmarkScale`) pede mais chão livre: a folga até a água e a via e a reserva crescem com ele.
   // `markR` é o raio de chão dele (o giro das pás, a nave): as casas em fileira ficam inteiras fora.
   let markR = opts.center && centerK > 1 ? 0.2 * centerK : 0;
+  let entrySide = -1, court: [number, number, number] | undefined;
+  let landmarkRadius = 0;
   const markScale = theme.landmarkScale ?? 1, markRoom = 1 + (markScale - 1) * 0.5;
   // Vila com centro (A6): a peça que a regra do tabuleiro escolheu (`opts.villageCore`) leva o marco do miolo, o kit mais alto do tema na
   // escala que o põe acima de 1,6 vez a casa mais alta (`Lib.coreMark`), mesmo que o sorteio desta peça não desse marco.
@@ -3052,11 +3055,24 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const rolled = landmarkRoll < theme.landmarkChance * (villageCount - 1) * 0.8;
   if (theme.landmark !== 'none' && villageCount >= 2 && clear(0, 0) > 0.2 * markRoom && free(0, 0, 0.2) && (rolled || core)) {
     // O giro do marco que só o miolo pôs sai de um gerador à parte: o resto da peça segue o sorteio de sempre.
-    const ry = (rolled ? rng() : mulberry32((seed ^ 0xc0e3a6) >>> 0)()) * Math.PI * 2;
+    let ry = (rolled ? rng() : mulberry32((seed ^ 0xc0e3a6) >>> 0)()) * Math.PI * 2;
     let sc = LANDMARK_SCALE * markScale, lift = 1;
     // Qual marco: o do tema ou um dos outros (`Theme.landmarks`), por um gerador à parte (o resto da peça não muda).
     let key = 'landmark', kind: Landmark = theme.landmark;
     if (core) {
+      // A fachada (+Z) procura a rua de vila mais próxima do giro sorteado. Uma via
+      // desimpedida tem preferência, sempre nas coordenadas da própria peça.
+      const dx = Math.sin(ry), dz = Math.cos(ry);
+      let best = -Infinity;
+      for (let i = 0; i < 6; i++) if (edges[i] === T.Village) {
+        const [x, z] = edgeMid(i);
+        const score = x * dx + z * dz + (clear(x * 0.6, z * 0.6) > 0.1 && free(x * 0.6, z * 0.6, 0.1) ? 2 : 0);
+        if (score > best) {
+          entrySide = i;
+          best = score;
+          ry = Math.atan2(x, z);
+        }
+      }
       key = core.key;
       kind = core.kind;
       sc *= core.scale;
@@ -3085,8 +3101,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     reserved.push([0, 0, Math.max((WIDE_LANDMARKS.has(kind) ? 0.3 : 0.2) * LANDMARK_SCALE * markRoom, span + 0.02)]);
     // Adro do marco do miolo (A7): os marcos do ateliê ocupam a reserva inteira, então a casa ao lado tapava a porta; um disco à frente
     // da fachada deixa o largo onde fica a fogueira.
-    if (core) reserved.push([Math.sin(ry) * (span + 0.1), Math.cos(ry) * (span + 0.1), 0.14]);
+    if (core) {
+      court = [Math.sin(ry) * (span + 0.1), Math.cos(ry) * (span + 0.1), 0.18];
+      reserved.push(court);
+    }
     markR = span;
+    landmarkRadius = span;
   }
 
   // --- Plantações: parcelas de terra com fileiras de plantas.
@@ -3614,6 +3634,25 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const r4 = mulberry32((seed ^ 0x0d29a77) >>> 0);
   // Raio aproximado da casa no chão, para os lotes não se tocarem.
   const houseR = (s: number) => 0.085 * s;
+  // O disco do adro sozinho não protege o trecho até a borda. Mede a distância
+  // transversal também nos lotes das ruas vizinhas e nos anexos dos quintais.
+  const blocksEntry = (x: number, z: number) => court && x * court[0] + z * court[1] > 0 &&
+    Math.abs(x * court[1] - z * court[0]) < 0.185 * (markR + 0.1);
+  const pens = decos.filter(d => d.key === 'fence');
+  // Distância do marco ou do cercado ao ponto mais próximo do beiral no referencial da casa.
+  // A reserva inclui os 15% de crescimento possíveis da Paisagem viva.
+  const clipsMark = (x: number, z: number, ry: number, i: number, sx: number, sz: number) => {
+    if (!landmarkRadius && !pens.length) return false;
+    const e = opts.houses[i]?.eaves;
+    if (!e) return false;
+    const c = Math.cos(ry), sn = Math.sin(ry);
+    const clips = (dx: number, dz: number, radius: number) => {
+      const a = Math.max(0, Math.abs(dx * c - dz * sn) - e[0] * sx * 1.15);
+      const b = Math.max(0, Math.abs(dx * sn + dz * c) - e[1] * sz * 1.15);
+      return a * a + b * b < (radius + 0.012) ** 2;
+    };
+    return (!!landmarkRadius && clips(x, z, landmarkRadius)) || pens.some(d => clips(x - d.x, z - d.z, 0.18 * d.sx));
+  };
   // Sobrados (a torre estreita e o sobrado largo) ficam só nos lotes grandes, não nos pequenos nem nos galpões.
   const isTower = (b: string) => b === 'tall' || b === 'sobrado';
   const addHouse = (x0: number, z0: number, baseAng: number, sector = -1, door?: V2, small?: [number, number], ask?: RowAsk) => {
@@ -3660,10 +3699,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const least = edges[nb] === T.Village ? (Math.abs(off) + hd * 0.7) / ROW_WEDGE : 0;
       // O marco em escala ocupa o meio da peça (`markR`): a casa inteira fica fora do chão dele.
       const span = Math.max(hw, hd), past = markR ? Math.sqrt(Math.max(0, (markR + span) ** 2 - off * off)) : 0;
-      const al = ask.dir ? ask.along + ask.dir * hw : Math.min(Math.max(ask.along, least, past), INR - 0.14 - hw * 0.5);
+      let al = ask.dir ? ask.along + ask.dir * hw : Math.min(Math.max(ask.along, least, past), INR - 0.14 - hw * 0.5);
+      if (landmarkRadius && !ask.dir && meta?.eaves) al = Math.max(al, landmarkRadius + 0.013 + meta.eaves[0] * sc[0] * 1.15);
       x = ux * al - uz * off;
       z = uz * al + ux * off;
       ry = baseAng + (ask.sd > 0 ? Math.PI : 0);
+      if ((landmarkRadius && al + hw > INR) || clipsMark(x, z, ry, i, sc[0], sc[2])) return -1;
       if (ask.dir) {
         if (al < least || al < past) return -1;
         // A vizinha só entra onde cabe: dentro da peça, fora da água, da via, das reservas e das casas das outras ruas.
@@ -3675,6 +3716,18 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
       door = [ux * al - uz * 0.03 * ask.sd, uz * al + ux * 0.03 * ask.sd];
       row = { al, hw, sd: ask.sd, s0: s, dom: ask.dom, span };
+    }
+    // O lote solto pode recuar pela rua. Se nem na borda couber, tente outro lote
+    // com o mesmo critério de escala, em vez de encolher a casa.
+    if (!row && clipsMark(x, z, ry, i, sc[0], sc[2])) {
+      const [mx, mz] = edgeMid(sector);
+      do {
+        x += mx * 0.04;
+        z += mz * 0.04;
+        if (Math.hypot(x, z) > INR - 0.14) return -1;
+      } while (clipsMark(x, z, ry, i, sc[0], sc[2]));
+      if (!free(x, z, 0.28) || clear(x, z) < 0.15 || blocksEntry(x, z)) return -1;
+      if (door) door = [door[0] + x - x0, door[1] + z - z0];
     }
     // Encostas: a casa assenta no trecho mais plano ao redor do lote (a forma da peça "na mão", então ela não muda de lugar quando a encosta sobe).
     if (hill && hand && sector >= 0 && !row) {
@@ -3695,7 +3748,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           for (let j = 0; j < 8; j++) {
             const angle = (j * Math.PI) / 4, px = ox + radius * Math.cos(angle), pz = oz + radius * Math.sin(angle);
             if (Math.hypot(px, pz) > 0.75 || (Math.floor((Math.atan2(pz, px) * 3) / Math.PI) + 6) % 6 !== sector) continue;
-            if (!free(px, pz, 0.27) || clear(px, pz) < 0.16) continue;
+            if (!free(px, pz, 0.27) || clear(px, pz) < 0.16 || blocksEntry(px, pz) || clipsMark(px, pz, ry, i, sc[0], sc[2])) continue;
+            if (sector === entrySide && court) {
+              const lateral = Math.abs(px * court[1] - pz * court[0]) / (markR + 0.1);
+              const along = (px * court[0] + pz * court[1]) / (markR + 0.1);
+              if (lateral < 0.21 || along < markR + 0.14) continue;
+            }
             const next = fit(px, pz);
             if (next < score) {
               x = px;
@@ -3814,14 +3872,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const side = rng() < 0.5 ? 1 : -1;
       // Recolhe a fileira alta para que as fundações não avancem sobre a descida da borda.
       const upper = villageStep && ux * gradeX + uz * gradeZ > 0;
-      const lots: [number, number][] = villageStep ? [[upper ? 0.49 : 0.67, side], [upper ? 0.49 : 0.54, -side]] : [[0.52, side], [0.4, -side]];
+      const lots: [number, number][] = villageStep ? [[upper ? 0.49 : 0.67, side], [upper ? 0.49 : 0.54, -side]]
+        : i === entrySide ? [[0.67, side], [0.61, -side]] : [[0.52, side], [0.4, -side]];
       const n = rng() < (villageStep ? 0.47 : 0.3) ? 2 : 1;
       for (let k = 0, tries = 0; k < n && tries < 4; tries++) {
         const [along, sd] = lots[villageStep ? (tries + i) % 2 : (k + (tries > 0 ? 1 : 0)) % 2];
-        const off = (villageStep ? 0.18 : 0.2) * (tries > 1 ? -sd : sd);
+        const off = (i === entrySide && !rows ? (villageStep ? 0.21 : 0.235) : villageStep ? 0.18 : 0.2) * (tries > 1 ? -sd : sd);
         const hx = ux * INR * along - uz * off, hz = uz * INR * along + ux * off;
-        if (!free(hx, hz, villageStep ? 0.34 : 0.3) || clear(hx, hz) < 0.15 || Math.hypot(hx, hz) > INR - 0.12) continue;
-        addHouse(hx, hz, sectorAng, i, [ux * INR * along - uz * 0.03 * Math.sign(off), uz * INR * along + ux * 0.03 * Math.sign(off)], undefined, rows && { along: INR * along, dir: 0, sd: Math.sign(off), dom: houses.length });
+        if (!free(hx, hz, villageStep ? 0.34 : 0.3) || clear(hx, hz) < 0.15 || Math.hypot(hx, hz) > INR - 0.12 || blocksEntry(hx, hz)) continue;
+        if (addHouse(hx, hz, sectorAng, i, [ux * INR * along - uz * 0.03 * Math.sign(off), uz * INR * along + ux * 0.03 * Math.sign(off)], undefined, rows && { along: INR * along, dir: 0, sd: Math.sign(off), dom: houses.length }) < 0) continue;
         k++;
       }
       for (let k = Math.round(3 * detail); k > 0; k--) {
@@ -3887,13 +3946,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const along = slot ? slot[0] : 0.3 + r4() * 0.46;
         const sd = slot ? slot[1] : r4() < 0.5 ? -1 : 1;
         const sc = (range[0] + range[1]) / 2;
-        const off = slot ? sd * (ROW_FRONT + houseR(sc) * 0.75) : sd * (0.17 + r4() * 0.08 + houseR(sc) * 0.6);
+        const off = slot ? sd * (i === entrySide ? 0.225 : ROW_FRONT + houseR(sc) * 0.75) : sd * (0.17 + r4() * 0.08 + houseR(sc) * 0.6);
         const hx = ux * INR * along - uz * off, hz = uz * INR * along + ux * off;
         if (villageStep && (Math.hypot(hx, hz) > 0.63 || (hx * gradeX + hz * gradeZ > 0 && along > 0.57))) continue;
-        if (!free(hx, hz, 0.06) || clear(hx, hz) < 0.1 || Math.hypot(hx, hz) > INR - 0.1) continue;
+        if (!free(hx, hz, 0.06) || clear(hx, hz) < 0.1 || Math.hypot(hx, hz) > INR - 0.1 || blocksEntry(hx, hz)) continue;
         if (houses.some((h) => Math.hypot(h.x - hx, h.z - hz) < houseR(h.s) + houseR(sc) + 0.03)) continue;
         if (trees.some(([tx, tz, ts]) => Math.hypot(tx - hx, tz - hz) < 0.05 * ts + houseR(sc))) continue;
-        addHouse(hx, hz, sectorAng, i, [ux * INR * along - uz * 0.03 * Math.sign(off), uz * INR * along + ux * 0.03 * Math.sign(off)], range);
+        if (addHouse(hx, hz, sectorAng, i, [ux * INR * along - uz * 0.03 * Math.sign(off), uz * INR * along + ux * 0.03 * Math.sign(off)], range) < 0) continue;
         k++;
       }
     };
@@ -3924,7 +3983,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (let a = 0; a < 2; a++) {
       const [bx, bz] = back(0.16 * dom.s * 0.75 + 0.08, (a === 0 ? 1 : -1) * (0.08 + r4() * 0.08));
       const roll = r4(), pick1 = r4();
-      if (roll > 0.6 || !free(bx, bz, 0.07) || clear(bx, bz) < 0.06 || Math.hypot(bx, bz) > INR - 0.1) continue;
+      if (roll > 0.6 || !free(bx, bz, 0.07) || clear(bx, bz) < 0.06 || Math.hypot(bx, bz) > INR - 0.1 || blocksEntry(bx, bz)) continue;
       if (houses.some((h) => Math.hypot(h.x - bx, h.z - bz) < houseR(h.s) + 0.06)) continue;
       if (pick1 < 0.45) {
         if (villageStep) continue;
@@ -3935,7 +3994,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Conserva os sorteios do galpão. O recuo estreito só comporta uma pilha de lenha.
         const wall = shade(vary(r4, tc(pick(r4, theme.houses[gi].walls)), 0.04), 0.78);
         const roof = shade(tc(pick(r4, theme.houses[gi].roofs)), 0.72);
-        if (gardenStudy) D('woodpile', bx, 0, bz, ry, 1.45, WHITE);
+        if (gardenStudy || clipsMark(bx, bz, ry, gi, gs, gs)) D('woodpile', bx, 0, bz, ry, 1.45, WHITE);
         else {
           D(`wall:${gi}`, bx, 0, bz, ry, [gs, gs, gs], wall);
           D(`roof:${gi}`, bx, 0, bz, ry, [gs, gs, gs], roof);
@@ -3951,6 +4010,56 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const c = tc(pick(r4, theme.flowers));
         for (let f = 0; f < 3; f++) D('flower', bx + (r4() - 0.5) * 0.12, 0, bz + (r4() - 0.5) * 0.12, 0, 1, c);
         taken.push([bx, bz]);
+      }
+    }
+  }
+
+  // Só depois dos lotes originais. Procura uma frente livre junto à esquina,
+  // sem reduzir os chalés ou usar a área do adro para recuperar densidade.
+  if (core && court && theme.cornerHomes && !rows && !rowBase && !hasWater && !road.paths.length) {
+    const corners = mulberry32(seed ^ 0x43415341);
+    const lots = decos.filter(d => d.key.startsWith('wall:')).map(d => {
+      const e = opts.houses[Number(d.key.slice(5))]?.eaves;
+      return roofLot(d.x, d.z, d.ry, (e?.[0] ?? 0.14) * d.sx * 1.15, (e?.[1] ?? 0.14) * d.sz * 1.15);
+    });
+    const low = houseKinds.filter(([i]) => !isTower(theme.houses[i].body) && opts.houses[i]?.eaves);
+    const first = Math.floor(corners() * 6);
+    let left = theme.cornerHomes;
+    for (let k = 0; k < 6 && left > 0 && low.length; k++) {
+      const sector = (first + k) % 6;
+      if (edges[sector] !== T.Village) continue;
+      const [mx, mz] = edgeMid(sector), ux = mx / INR, uz = mz / INR;
+      const i = weighted(corners, low), kind = theme.houses[i], meta = opts.houses[i];
+      const s = 1.42 + corners() * 0.09, [w, d] = meta.eaves!;
+      const side = corners() < 0.5 ? -1 : 1;
+      search: for (const sd of [side, -side]) {
+        const ry = Math.atan2(uz * sd, -ux * sd);
+        for (const along of [0.645, 0.675, 0.61]) candidate: for (const lateral of [0.245, 0.305, 0.225, 0.275]) {
+          const x = ux * along - uz * sd * lateral, z = uz * along + ux * sd * lateral;
+          if (!free(x, z, 0.235) || blocksEntry(x, z) || clear(x, z) < 0.16 || clipsMark(x, z, ry, i, s, s)) continue;
+          const lot = roofLot(x, z, ry, w * s * 1.15, d * s * 1.15);
+          if (lots.some(other => !separateLots(lot, other))) continue;
+          // Nem o beiral cruza a divisa ou invade a faixa de passagem em frente ao marco.
+          for (let j = 0; j < 6; j++) {
+            const [ex, ez] = edgeMid(j), u = ex / INR, v = ez / INR;
+            const forward = x * u + z * v;
+            if (forward + lot.span(u, v) > INR - 0.008) continue candidate;
+            if (forward > 0 && edges[j] === T.Village && Math.abs(x * v - z * u) < lot.span(v, -u) + (j === entrySide ? 0.075 : 0.04)) continue candidate;
+          }
+          if (trees.some(([tx, tz, ts]) => Math.hypot(x - tx, z - tz) < 0.19 + 0.05 * ts)) continue;
+          D('wall:' + i, x, 0, z, ry, s, tc(pick(corners, kind.walls)));
+          D('roof:' + i, x, 0, z, ry, s, tc(pick(corners, kind.roofs)));
+          if (meta.chimney) {
+            const [cx, cy, cz] = meta.chimney;
+            chimneys.push(x + (cx * lot.c + cz * lot.s) * s, cy * s, z + (-cx * lot.s + cz * lot.c) * s, i);
+            if (hill) chimneyHomes.push([x, z]);
+          }
+          houses.push({ x, z, s, sector, door: [ux * along, uz * along] });
+          taken.push([x, z]);
+          lots.push(lot);
+          left--;
+          break search;
+        }
       }
     }
   }
@@ -4311,6 +4420,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // vila até o centro (ela emenda com a da peça vizinha) e, com vila em 3 ou mais bordas, uma
   // pracinha com poço onde as ruas se encontram. Sem sorteio: sai das posições das casas.
   const accessLanes: VillageLane[] = [];
+  const streets: V2[][] = [];
   const vSectors = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Village);
   if (vSectors.length) {
     const vg = tc(theme.ground[T.Village]);
@@ -4323,35 +4433,114 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const VILLAGE: Splat = [0, 0, 0, 1];
     const plaza = !opts.center && vSectors.length >= 3 && clear(0, 0) > 0.14 && free(0, 0, 0.12);
     // Trechos da rua que não pisam em rio, estrada nem construção reservada.
-    const open = (x: number, z: number) => clear(x, z) > 0.035 && reserved.every(([rx, rz, rr]) => (rx - x) ** 2 + (rz - z) ** 2 > rr * rr * 0.8);
-    const lane = (a: V2, b: V2, hw: number) => {
-      if (hill && !hasSec) accessLanes.push({ from: a, to: b, halfWidth: hw });
-      let run: V2[] = [];
-      for (const p of line(a, b, 10)) {
-        if (open(p[0], p[1])) run.push(p);
-        else {
-          if (run.length > 1) strip(g, run, hw, 0.0045, trail, VILLAGE);
-          run = [];
+    // A reserva do adro barra construções, mas deixa passar o piso da rua.
+    const open = (x: number, z: number) => clear(x, z) > 0.035 && reserved.every(r => r === court || (r[0] - x) ** 2 + (r[1] - z) ** 2 > r[2] * r[2] * 0.8);
+    // Centro pisado, margens que se perdem na terra. Nas soleiras a passagem
+    // afunila e os alargamentos acompanham os encontros, sem um círculo por rua.
+    // Vila pura com peso 0,99 distingue o chão pisado na costura de cor (materials.ts).
+    const LANE: Splat = [0, 0, 0, 0.99];
+    const worn = trail.clone().lerp(tc(theme.roadBed), 0.4).multiplyScalar(0.62);
+    const verge = vg.clone().lerp(worn, 0.025);
+    const phase = mulberry32(seed ^ 0x52554153)() * Math.PI * 2;
+    const lane = (pts: V2[], hw: number, mouth = false, doorstep = false, courtEnd?: 'front' | 'side') => {
+      const n = pts.length - 1;
+      let prev: V3[] | undefined;
+      let lastTone = worn;
+      // Onde a rua encontra uma barreira, a faixa de terra se desfaz aos poucos.
+      const pass = pts.map(([x, z]) => open(x, z) && (!field || field.e(x, z) >= hw * 1.7 + (shape.lake ? BANK_EXTRA : 0)));
+      for (let k = 0; k <= n; k++) {
+        const [x, z] = pts[k];
+        if (!pass[k]) { prev = undefined; continue; }
+        const a = pts[Math.max(0, k - 1)], b = pts[Math.min(n, k + 1)];
+        const u = b[0] - a[0], v = b[1] - a[1], len = Math.hypot(u, v);
+        if (len < 1e-6) continue;
+        const t = k / n;
+        // Os dois acostamentos se desgastam em ritmos distintos. Nas divisas
+        // o desvio zera, qualquer que seja a semente e o giro da peça vizinha.
+        const interior = 4 * t * (1 - t);
+        const broken = (k > 0 && !pass[k - 1]) || (k < n && !pass[k + 1]);
+        const shoulder = Math.sin(13 * x - 9 * z + phase) * interior;
+        const wear = Math.cos(17 * z + 6 * x - phase) * interior;
+        // A rua se alarga diante da porta e perde a marca de passagem no
+        // largo. Nas laterais o fim da trilha se estreita junto à fachada.
+        const fan = courtEnd === 'front' ? Math.sin(t ** 2 * Math.PI * 0.78) : 0;
+        const fade = courtEnd === 'side' ? t ** 3 : courtEnd === 'front' ? t ** 5 : 0;
+        const width = hw * (1.28 + (mouth ? 0.62 * t ** 3 : 0) + fan + 0.15 * wear) * (broken ? 0.6 : courtEnd === 'side' ? 1 - fade * 0.6 : 1);
+        const tone = broken ? verge : worn.clone().lerp(verge, Math.max(fade, (doorstep ? 0.28 + 0.5 * t ** 3 : 0.09) + 0.08 * wear));
+        const side = (d: number): V3 => {
+          const px = x - v * d / len, pz = z + u * d / len;
+          return [px, rampY(px, pz) + 0.0045, pz];
+        };
+        const next = [side(width * (1 + 0.18 * shoulder)), side(0), side(-width * (1 - 0.18 * shoulder))];
+        if (prev) {
+          g.quad(prev[0], prev[1], next[1], next[0], verge, lastTone, tone, verge, UP, LANE);
+          g.quad(prev[1], prev[2], next[2], next[1], lastTone, verge, verge, tone, UP, LANE);
         }
+        prev = next;
+        lastTone = tone;
       }
-      if (run.length > 1) strip(g, run, hw, 0.0045, trail, VILLAGE);
+      if (hill && !hasSec) {
+        for (let k = 0; k < n; k += 5) accessLanes.push({ from: pts[k], to: pts[Math.min(n, k + 5)], halfWidth: hw * 0.8 });
+      }
     };
+    // Usa o terreno da peça na mão, estável quando uma vizinha altera a encosta.
+    const level = (x: number, z: number) => hand ? hillHeight(hand, x, z) : 0;
+    const route = (axis: V2[], room = 0.105) => {
+      const h0 = level(...axis[0]), dh = level(...axis[axis.length - 1]) - h0;
+      return villagePath(axis, rows ? 0.032 : room, (x, z, t) => {
+        let score = (level(x, z) - h0 - t * dh) ** 2 * 2;
+        for (const h of houses) {
+          const d2 = (x - h.x) ** 2 + (z - h.z) ** 2;
+          score += Math.max(0, (0.1 + houseR(h.s)) ** 2 - d2);
+        }
+        for (const r of reserved) if (r !== court) score += Math.max(0, (r[2] + 0.046) ** 2 - (x - r[0]) ** 2 - (z - r[1]) ** 2);
+        return score;
+      });
+    };
+    const through = !opts.center && !markR && vSectors.length === 2 && !rows && !field && !road.paths.length;
+    const junction = !through && !rowBase && !plaza && !opts.center && vSectors.length >= 2 && open(0, 0) && free(0, 0, 0.06);
+    if (through) {
+      // Duas saídas fazem uma rua só. Arredonda o encontro dentro do espaço livre entre as fachadas.
+      const [i, j] = vSectors, a = edgeMid(i), b = edgeMid(j);
+      const p: V2 = [a[0] * 0.34, a[1] * 0.34], q: V2 = [b[0] * 0.34, b[1] * 0.34];
+      const tight = Math.abs(i - j) === 1 || Math.abs(i - j) === 5;
+      const path = route([...line(a, p, 7).slice(0, -1), ...villageTurn(p, q), ...line(q, b, 7).slice(1)], tight ? 0.055 : 0.105);
+      lane(path, ROW_LANE);
+      streets[i] = path.slice(0, 11);
+      streets[j] = path.slice(10).reverse();
+    }
     for (const i of vSectors) {
+      if (streets[i]) continue;
       const [mx, mz] = edgeMid(i);
       const l = Math.hypot(mx, mz) || 1;
-      const end = plaza ? 0.14 : opts.center ? plazaR * (0.3 / 0.29) : vSectors.length >= 2 || houses.some((h) => h.sector === i) ? 0 : 0.25;
-      lane([mx * 0.94, mz * 0.94], [(mx / l) * end, (mz / l) * end], rowBase ? 0.036 : ROW_LANE);
+      const end = plaza ? 0.14 : junction ? 0.075 : opts.center ? plazaR * (0.3 / 0.29) : vSectors.length >= 2 || houses.some((h) => h.sector === i) ? 0 : 0.25;
+      const lateral = court && i !== entrySide && markR + 0.14 < l;
+      const stop = lateral ? markR + 0.065 : i === entrySide ? markR + 0.01 : end;
+      let axis = line([mx, mz], [(mx / l) * stop, (mz / l) * stop], 10);
+      if (lateral && court) {
+        // Prefere o lado da entrada. Se houver casa ou obstáculo, experimenta
+        // o outro lado antes de manter o acesso curto.
+        const sign = mx * court[1] - mz * court[0] > 0 ? 1 : -1;
+        const turn = sign * Math.min(0.55, 0.22 / stop, (l - stop) / stop);
+        for (const a of [turn, -turn]) {
+          const path = courtApproach([mx, mz], stop, a);
+          if (path.some(([x, z]) => !open(x, z) || houses.some(h => (h.x - x) ** 2 + (h.z - z) ** 2 < (houseR(h.s) + 0.04) ** 2))) continue;
+          axis = path;
+          break;
+        }
+      }
+      streets[i] = route(axis, lateral ? 0.038 : 0.105);
+      lane(streets[i], rowBase ? 0.036 : ROW_LANE, plaza || i === entrySide, false, i === entrySide ? 'front' : lateral ? 'side' : undefined);
     }
     // Largo: duas ou mais ruas de vila se encontram no meio da peça sem pracinha (a pracinha pede 3 bordas).
-    if (!rowBase && !plaza && !opts.center && vSectors.length >= 2 && open(0, 0) && free(0, 0, 0.06)) disc(g, 0, 0, 0.1, 0.0046, trail, 12, VILLAGE);
+    if (junction) disc(g, 0, 0, 0.1, 0.0046, trail, 12, VILLAGE);
     for (const h of houses) {
       disc(g, h.x, h.z, 0.075 * h.s, 0.004, dirt, 8, VILLAGE);
       if (h.door) {
         // Caminho curto da porta até a rua.
-        const [mx, mz] = edgeMid(h.sector);
-        const l = Math.hypot(mx, mz) || 1;
-        const t = (h.x * mx + h.z * mz) / (l * l);
-        lane([h.x, h.z], [mx * t, mz * t], 0.018);
+        const axis = streets[h.sector];
+        const end = nearestOnPaths(...h.door, [{ pts: axis, hw: 0 }]).p;
+        lane(bezier([h.x, h.z], h.door, end, 5), 0.024, true, true);
       }
     }
     if (!yardBase) {
@@ -5147,9 +5336,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
     return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
   };
-  const offLane = (x: number, z: number, m: number) => vSectors.every((i) => {
-    const [mx, mz] = edgeMid(i);
-    return segDist(x, z, [mx * 0.94, mz * 0.94], [0, 0]) > 0.036 + m;
+  const offLane = (x: number, z: number, m: number) => vSectors.every(i => {
+    const pts = streets[i];
+    for (let j = 1; j < pts.length; j++) if (segDist(x, z, pts[j - 1], pts[j]) <= ROW_LANE + m) return false;
+    return true;
   });
   // Retângulo de cada casa no chão (com a folga da fundação, que já conta o que a Paisagem viva alarga).
   const homes = decos.filter((o) => o.key.startsWith('wall:')).map((o) => {
@@ -5207,10 +5397,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (roll >= (street.lane ?? STREET_LANE)) continue;
       const [mx, mz] = edgeMid(i), l = Math.hypot(mx, mz) || 1, ux = mx / l, uz = mz / l;
       place: for (const d of [along, along + 0.14, along - 0.12]) {
+        const { p, t } = nearestOnPaths(ux * d, uz * d, [{ pts: streets[i], hw: 0 }]);
         for (const sd of [side0, -side0]) {
-          const x = ux * d - uz * sd * 0.075, z = uz * d + ux * sd * 0.075;
+          const x = p[0] + t[1] * sd * 0.075, z = p[1] - t[0] * sd * 0.075;
           // Sem `clear`: ele lê a encosta, que muda com as vizinhas, e a luz tem de ficar onde está.
-          if (offRoad(x, z, 0.05) && dry(x, z, 0.05) && villageLamp(x, z, uz * sd, -ux * sd)) break place;
+          if (offRoad(x, z, 0.05) && dry(x, z, 0.05) && villageLamp(x, z, -t[1] * sd, t[0] * sd)) break place;
         }
       }
     }
@@ -5620,6 +5811,21 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         }
       }
     }
+  }
+
+  // Antes de assentar na encosta, separa as reses no próprio pasto, sem mexer no sorteio da peça.
+  if (dairyHerd && theme.animals.coat === 'friesian') {
+    const herd = decos.filter(d => d.key === 'animal');
+    for (const d of decos) if (d.key === 'fence') {
+      const group = herd.filter(a => Math.hypot(a.x - d.x, a.z - d.z) < 0.095);
+      if (group.length !== 3) continue;
+      d.sx = d.sz = 1.5;
+      penHerd(group, d, groundY);
+      for (const a of group) herd.splice(herd.indexOf(a), 1);
+    }
+    spaceHerd(herd, (x, z) =>
+      inHex(x, z, 0.08) && clear(x, z) > 0.09 && offHomes(x, z, 0.08) && free(x, z, 0.065) &&
+      edges[(Math.floor(Math.atan2(z, x) * 3 / Math.PI) + 6) % 6] === T.Grass, groundY);
   }
 
   // Encostas: decalques, ruas e parcelas seguem a malha do chão; as casas ganham fundação; o resto da decoração assenta no ponto onde está.

@@ -358,8 +358,9 @@ function bulbo(o: Oficina) {
   const ivory = 'f7e5bd';
   const ocher = 'd09851';
   rect(0, 0.86, 0, 4.76, 6.37, 3.82, ivory, 0.18);
-  endwall(0, 0.86, 3.77, 4.76, 6.35, 2.29, ivory);
-  gable(0, 0.86, 3.66, 5.23, 6.78, 2.63, slate, wood);
+  // A água da nave chega à lateral da torre abaixo da cornija do sino (4,81).
+  endwall(0, 0.86, 3.77, 4.76, 6.35, 1.7, ivory);
+  gable(0, 0.86, 3.66, 5.23, 6.78, 1.85, slate, wood);
   if (near) {
     for (const s of [-1, 1]) {
       for (let i = 0; i < 3; i++) {

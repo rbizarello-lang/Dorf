@@ -691,6 +691,8 @@ export interface Theme {
 
   // --- vila
   houses: HouseKind[];
+  /** Máximo de casas adicionais nas esquinas livres ao redor do marco central. */
+  cornerHomes?: number;
   landmark: Landmark;
   /**
    * Outros marcos do tema, além do `landmark`: cada peça com marco sorteia um pela própria semente (gerador à parte, o resto da
@@ -774,7 +776,7 @@ export interface Theme {
   ore?: { color: string; chance: number };
   /** Cor das frutas dos arbustos do prado (6% por setor). Omitir = sem frutas. */
   berry?: string;
-  animals: { kind: AnimalKind; colors: string[] };
+  animals: { kind: AnimalKind; colors: string[]; coat?: 'friesian' };
   /**
    * Fauna extra: 2 a 3 espécies que aparecem por peça (gerador à parte da semente, então as peças dos temas sem `fauna`
    * ficam como sempre foram), andam pelo mesmo passeio dos `animals` e respeitam a hora do dia e o lugar (`FaunaSpec`).

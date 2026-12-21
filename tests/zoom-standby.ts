@@ -1,6 +1,10 @@
 // O segundo nível do lote acompanha as peças sem reenviar dados a cada passeio da câmera.
 import * as THREE from 'three/webgpu';
 import { Pool } from '../src/render/pool';
+import { instGeometry, type Lib } from '../src/render/lib';
+import { Life } from '../src/render/life';
+import { THEMES } from '../src/themes/themes';
+import { dairyCow, selectHerdDetail, spaceHerd, penHerd } from '../src/render/kits/dairyCow';
 import { readBoardClarity } from '../src/render/boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from '../src/render/tulipRegion';
 
@@ -13,9 +17,70 @@ function check(ok: boolean, message: string) {
 }
 const flags = (q: string) => readBoardClarity(new URLSearchParams(q));
 check(!Object.values(readBoardClarity(null)).some(Boolean), 'Sem computador, ensaios desligados');
-check(!Object.values(flags('mesa=1&agua=on&blocos=sim&preparo=1&lotes=1&jardins=sim')).some(Boolean), 'Aceitou chave inválida');
-check(Object.values(flags('mesa=clara&agua=indexada&blocos=faixas&preparo=zoom&lotes=verdes&jardins=vivos')).every(Boolean), 'Chave válida ignorada');
+check(!Object.values(flags('mesa=1&agua=on&blocos=sim&preparo=1&lotes=1&jardins=sim&rebanho=sim')).some(Boolean), 'Aceitou chave inválida');
+check(Object.values(flags('mesa=clara&agua=indexada&blocos=faixas&preparo=zoom&lotes=verdes&jardins=vivos&rebanho=base')).every(Boolean), 'Chave válida ignorada');
 const limited = flags('blocos=justos&lotes=talhoes');
+const cow = dairyCow(), herd = instGeometry(cow, 8);
+// Sem pausas aleatórias, a vaca precisa voltar sozinha antes de esbarrar
+// no limite do lote. Mede a posição desenhada, inclusive o balanço vertical.
+{
+  const root = new THREE.Group();
+  const life = new Life({ geo: () => cow, material: () => new THREE.MeshBasicMaterial() } as unknown as Lib, root);
+  life.reset(THEMES.find(t => t.id === 'holanda')!);
+  const random = Math.random;
+  try {
+    Math.random = () => 0.5;
+    life.addAnimal('animal', matrix(0), new THREE.Color());
+    const mesh = root.children[0].children.find(m => m instanceof THREE.InstancedMesh) as THREE.InstancedMesh;
+    const pose = new THREE.Matrix4();
+    let far = false, back = false, x = 0, z = 0;
+    for (let i = 0; i < 600; i++) {
+      life.update(1 / 60, 3);
+      mesh.getMatrixAt(0, pose);
+      const [px, y, pz] = pose.elements.slice(12);
+      const radius = Math.hypot(px, pz);
+      check(radius <= 0.009001, 'A vaca saiu do lote');
+      if (radius > 0.004) far = true;
+      if (far && radius < 0.003) back = true;
+      if (Math.hypot(px - x, pz - z) < 1e-7) check(Math.abs(y) < 1e-7, 'A vaca anda sem sair do lugar');
+      x = px;
+      z = pz;
+    }
+    check(back, 'A vaca não voltou para o interior do lote');
+  } finally {
+    Math.random = random;
+  }
+}
+const spots = Array.from({ length: 3 }, () => ({ x: 0, z: 0, y: 0, ry: 0 }));
+spaceHerd(spots, x => x >= 0, (x, z) => x + z);
+for (const [i, a] of spots.entries()) {
+  check(a.x >= 0 && a.y === a.x + a.z, 'Afastou o rebanho para fora do pasto ou do chão');
+  for (const b of spots.slice(0, i)) check(Math.hypot(a.x - b.x, a.z - b.z) >= 0.17, 'Animais encavalados');
+}
+const vertices = herd.getAttribute('position'), normals = herd.getAttribute('normal');
+penHerd(spots, { x: 0, y: 0, z: 0, ry: 0.4 }, (x, z) => x + z);
+for (const [i, a] of spots.entries()) {
+  check(Math.hypot(a.x, a.z) < 0.095 && a.y === a.x + a.z, 'Fora do cercado');
+  for (const b of spots.slice(0, i)) check(Math.hypot(a.x - b.x, a.z - b.z) >= 0.16, 'Sem espaço no cercado');
+}
+check(herd.getAttribute('iGraze').count === 8, 'Falta a pose de uma instância');
+const levels = [[8, 120, 180], [16, 1, 84], [14, 1, 84], [10, 120, 180], [2, 260, 320], [4.8, 260, 320], [6, 120, 180]];
+for (const [distance, min, max] of levels) {
+  selectHerdDetail(herd, distance);
+  const { start, count } = herd.drawRange;
+  check(count >= min * 3 && count <= max * 3 && start + count <= vertices.count, 'Faixa errada do rebanho');
+  check(vertices === herd.getAttribute('position'), 'O zoom refez os vértices');
+  const box = new THREE.Box3();
+  for (let i = start; i < start + count; i++) {
+    box.expandByPoint(new THREE.Vector3().fromBufferAttribute(vertices, i));
+    if (vertices.getY(i) === 0) check(!herd.getAttribute('neck').getX(i), 'O pescoço move os cascos');
+    check(new THREE.Vector3().fromBufferAttribute(normals, i).length() > 0.99, 'Face degenerada no rebanho');
+  }
+  check(box.min.y === 0 && box.max.y > 0.05 && box.max.y < 0.07 && box.max.x > 0.06, 'Apoio ou escala do bovino');
+}
+check(cow.drawRange.count === herd.drawRange.count, 'A câmera mudou o kit compartilhado');
+herd.dispose();
+cow.dispose();
 check(limited.tightBounds && !limited.tileBounds && limited.fieldLots && !limited.greenLots, 'Variante parcial ativou o recorte completo');
 function swap(geo: THREE.BufferGeometry) {
   const data = Array.from({length:pool.count}, (_,i)=>pool.fingerprint(i));

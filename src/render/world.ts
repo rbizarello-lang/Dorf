@@ -875,6 +875,7 @@ export class World {
     this.unwarp = w ? (x, z) => w.inverse(x, z) : undefined;
     this.life.warp = this.warp && this.ghostTrue ? this.warp : null;
     // Terra contínua: o chão lê o campo de terreno do mundo, que só existe com o desenho deslocado.
+    if (on) groundMap.enableLand();
     U.land.value = on ? 1 : 0;
     this.lib.land = on;
     this.slots.geometry.dispose();
@@ -6436,7 +6437,7 @@ export class World {
     this.life.watch = !!LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase;
     this.life.night = U.night.value;
     this.life.phase = phaseOfTod(this.timeOfDay);
-    this.life.update(dt);
+    this.life.update(dt, this.rig.dist / reach);
     this.harbors?.tick(dt);
     this.life.wakes(this.rig.target.x, this.rig.target.z);
     this.spawnSmoke(dt);

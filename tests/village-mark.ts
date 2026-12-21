@@ -16,7 +16,7 @@ import { previewVillageCore, villageCores } from '../src/core/villageCore';
 import { Lib } from '../src/render/lib';
 import { developBuild } from '../src/render/livingBuild';
 import { buildTile, type Deco } from '../src/render/tileBuilder';
-import { canHostCore, MARK_MIN, setCoreBase, type CoreHost } from '../src/render/villageMark';
+import { canHostCore, MARK_MIN, MARK_SPAN, setCoreBase, type CoreHost } from '../src/render/villageMark';
 import { THEMES } from '../src/themes/themes';
 
 const N = Number(process.argv[2] ?? 40);
@@ -28,6 +28,40 @@ function edgesFor(seed: number): T[] {
   const r = mulberry32(seed * 977 + 13);
   const n = 1 + Math.floor(r() * 6);
   return Array.from({ length: 6 }, (_, i) => (i < n ? T.Village : r() < 0.5 ? T.Grass : T.Forest));
+}
+
+// Mesmo conjunto de vilas com e sem os lotes de esquina. O chalé extra deve
+// caber com o beiral da maior era e a expansão máxima da Paisagem viva.
+for (const theme of THEMES.filter(t => t.cornerHomes)) {
+  lib.applyTheme(theme);
+  lib.setEra(3);
+  const opts = { detail: 1, houses: lib.houseMeta, villageCore: 5, coreMark: lib.coreMark };
+  let gain = 0;
+  for (let s = 1; s <= 80; s++) {
+    const random = mulberry32(s * 977 + 13), n = 2 + Math.floor(random() * 5);
+    const edges = Array.from({ length: 6 }, (_, i) => i < n ? T.Village : random() < 0.5 ? T.Forest : T.Grass);
+    const before = buildTile(edges, s * 7919, { ...theme, cornerHomes: undefined }, opts);
+    const after = buildTile(edges, s * 7919, theme, opts);
+    const mark = after.decos.find(d => d.core)!;
+    assert.deepEqual(mark, before.decos.find(d => d.core));
+    const wall = (d: Deco) => d.key.startsWith('wall:');
+    const original = before.decos.filter(wall), homes = after.decos.filter(wall);
+    assert.deepEqual(homes.slice(0, original.length), original);
+    const added = homes.slice(original.length);
+    assert.ok(added.length <= theme.cornerHomes!);
+    gain += added.length;
+    for (const h of added) {
+      assert.ok(h.sx >= 1.4 && h.sy >= 1.4 && h.sz >= 1.4);
+      const [w, d] = lib.houseMeta[Number(h.key.slice(5))].eaves!;
+      const c = Math.cos(h.ry), t = Math.sin(h.ry);
+      const x = Math.max(0, Math.abs(h.x * c - h.z * t) - w * h.sx * 1.15);
+      const z = Math.max(0, Math.abs(h.x * t + h.z * c) - d * h.sz * 1.15);
+      assert.ok(Math.hypot(x, z) >= mark.sx * MARK_SPAN[lib.coreMark!.kind]! + 0.011);
+      const f = Math.sin(mark.ry), g = Math.cos(mark.ry);
+      if (h.x * f + h.z * g > 0) assert.ok(Math.abs(h.x * g - h.z * f) >= 0.18);
+    }
+  }
+  assert.ok(gain > 0, theme.id + ' não recuperou casas nas esquinas');
 }
 
 let fails = 0;
@@ -48,6 +82,20 @@ for (const theme of THEMES) {
     continue;
   }
   const row: string[] = [];
+  // Um pasto na rua ocupa o disco inteiro da cerca, inclusive na fileira de casas de canal.
+  for (let sector = 0; sector < 6; sector++) {
+    const pen = buildTile(Array(6).fill(T.Village), 17 + sector, theme, {
+      detail: 1, houses: lib.houseMeta, synergies: [{ sector, kind: 'pasture' }],
+    });
+    const fence = pen.decos.find(d => d.key === 'fence')!;
+    for (const d of pen.decos) if (d.key.startsWith('wall:')) {
+      const e = lib.houseMeta[Number(d.key.slice(5))].eaves!;
+      const dx = fence.x - d.x, dz = fence.z - d.z, c = Math.cos(d.ry), s = Math.sin(d.ry);
+      const u = Math.max(0, Math.abs(dx * c - dz * s) - e[0] * d.sx * 1.15);
+      const v = Math.max(0, Math.abs(dx * s + dz * c) - e[1] * d.sz * 1.15);
+      assert.ok(Math.hypot(u, v) >= 0.18, theme.id + ' — casa dentro do cercado');
+    }
+  }
   for (let era = 0; era < 4; era++) {
     lib.setEra(era);
     for (const stage of [0, 3]) {
@@ -69,6 +117,24 @@ for (const theme of THEMES) {
         if (core.length) {
           cores++;
           const d = core[0];
+          // Confere a geometria de verdade depois da virada de era e do crescimento,
+          // sem consultar a reserva calculada pelo montador.
+          const radius = (MARK_SPAN[cm.kind] ?? cm.foot) * d.sx;
+          for (const h of b.decos) if (/^(wall|roof):/.test(h.key)) {
+            const mesh = lib.geo(h.key)!;
+            if (!mesh.boundingBox) mesh.computeBoundingBox();
+            const { min, max } = mesh.boundingBox!;
+            const c = Math.cos(h.ry), sn = Math.sin(h.ry);
+            const u = (h.z * sn - h.x * c) / h.sx, v = (-h.x * sn - h.z * c) / h.sz;
+            const gap = Math.hypot(Math.max(0, min.x - u, u - max.x) * h.sx, Math.max(0, min.z - v, v - max.z) * h.sz);
+            assert.ok(gap >= radius + 0.011, theme.id + ' ' + s + ' — beiral ou parede invade o marco');
+          }
+          assert.ok(edges.some((e, i) => e === T.Village && Math.cos(d.ry - (1 - i) * Math.PI / 3) > 0.999999),
+            theme.id + ' ' + s + ' — a fachada precisa dar para uma rua da vila');
+          const dx = Math.sin(d.ry), dz = Math.cos(d.ry);
+          for (const h of b.decos) if (h.key.startsWith('wall:') && h.x * dx + h.z * dz > 0) {
+            assert.ok(Math.abs(h.x * dz - h.z * dx) >= 0.18, theme.id + ' ' + s + ' — lote no acesso à fachada');
+          }
           mark = Math.max(mark, top(lib.geo(d.key)) * d.sy);
           // A pegada só cresce até deixar chão para as casas (`MARK_FOOT`); o marco que já era grande assim (a matriz do Brasil) fica como era.
           const r = foot(lib.geo(d.key)!) * Math.max(d.sx, d.sz);
