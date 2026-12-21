@@ -311,7 +311,7 @@ export function installDebugHooks(ctx: DebugCtx) {
     world.refreshSky();
   };
   // Pacote de arte (A1 e A2, `?arte`): `__arte('1,pintor')` liga exatamente essas partes (lista fixa, `parseArte`) e devolve as ligadas;
-  // sem `?arte` na URL os nós não estão nos shaders e nada liga. `__arteAjuste({ sea, land, lutK, ... })` afina os números do tema nesta aba.
+  // com `?arte=base` na URL os nós não estão nos shaders e nada liga. `__arteAjuste({ sea, land, lutK, ... })` afina os números do tema nesta aba.
   (window as unknown as { __arte: (q: string) => string[] }).__arte = (q) => {
     world.setArte(parseArte(String(q)));
     return [...ARTE_ON];

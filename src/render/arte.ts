@@ -4,15 +4,18 @@ import type { LutSpec } from './lut';
 
 // Pacote de arte da vista de jogo (direção de arte, tarefas A1 e A2, `docs/propostas/direcao-de-arte/`): mar que escurece longe da
 // costa, sombra e reflexo de nuvem no mar, poço que vira lagoa, espuma que se afasta da costa, entorno mais escuro de dia, tabela de
-// cor por tema e sombra fria (A1); a luz de pintor e o traço fino (A2, só para o Roger comparar). Tudo atrás de `?arte=` até o Roger
-// ver na placa dele: o `main.ts` valida a lista e chama `enableArte` antes de criar o mundo. Sem a chave os materiais e o pós saem
-// iguais aos de antes (nem os nós entram no shader); com ela, cada parte liga e desliga por uniforme, sem recompilar.
+// cor por tema e sombra fria (A1); a luz de pintor e o traço fino (A2). Desde 21/12/2026 (escolha do Roger) o jogo sai com a A1 e a
+// luz de pintor (`ARTE_PADRAO`); o traço fica atrás de `?arte=` até o Roger jogar com ele. O `main.ts` valida a lista e chama
+// `enableArte` antes de criar o mundo; `?arte=base` não chama, e os materiais e o pós saem iguais aos de antes do pacote (nem os nós
+// entram no shader). Compilado, cada parte liga e desliga por uniforme, sem recompilar.
 
 /** As partes, na ordem da tabela de `docs/GANCHOS.md`. */
 const ARTE_OPTS = ['fundo', 'nuvem', 'poco', 'costa', 'entorno', 'lut', 'sombra', 'pintor', 'traco'] as const;
 export type ArteOpt = (typeof ARTE_OPTS)[number];
-/** O pacote da A1 (`?arte=1`): o mar, o entorno, a tabela e a sombra. A luz de pintor e o traço fino (A2) ficam de fora: estilo, decisão do Roger. */
+/** O pacote da A1 (`?arte=1`): o mar, o entorno, a tabela e a sombra. A luz de pintor e o traço fino (A2) ficam de fora. */
 const ARTE_A1: readonly ArteOpt[] = ['fundo', 'nuvem', 'poco', 'costa', 'entorno', 'lut', 'sombra'];
+/** O que o jogo liga sem `?arte` (escolha do Roger em 21/12/2026): a A1 e a luz de pintor; o traço fino fica de fora. */
+export const ARTE_PADRAO = '1,pintor';
 
 /** Lê `?arte=` (vírgulas): só nomes da lista; `1` = o pacote da A1, `tudo` = todas as partes. Vazio ou nada válido = desligado. */
 export function parseArte(q: string | null): ArteOpt[] {
@@ -27,8 +30,8 @@ export function parseArte(q: string | null): ArteOpt[] {
 }
 
 /**
- * `compiled`: os nós do pacote entram nos shaders e no pós (só com `?arte` na URL, posto pelo `main.ts` antes de criar o mundo).
- * Fica falso no jogo de sempre: o grafo é o de antes, sem leitura de textura a mais.
+ * `compiled`: os nós do pacote entram nos shaders e no pós (o `main.ts` liga antes de criar o mundo, a menos que venha `?arte=base`).
+ * Falso, o grafo é o de antes do pacote, sem leitura de textura a mais.
  */
 export const arteBuild = { compiled: false };
 export function enableArte() {
