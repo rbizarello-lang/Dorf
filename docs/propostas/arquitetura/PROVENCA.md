@@ -17,7 +17,7 @@ O que destoava, nas capturas da `main` (`722644e`, `seed=11`, 90 peças, Alta):
 
 ## O que mudou
 
-- **Persianas (`trimStyle: 'persiana'`).** Cada janela ganha as duas folhas abertas contra a parede, na cor do `trim` do tipo, com a moldura de pedra clara (`SHUTTER_FRAME`); a porta também tem moldura de pedra. As folhas ficam na versão de longe da casa (`farKeep`): são a cor da vila vista de cima. A janela fica mais alta que larga (0,024 × 0,033), e cada janela com as folhas ocupa o dobro da largura, então a casa de aldeia alta tem uma janela por andar, o mas uma de cada lado da porta e a bastide os três vãos. O soco escuro da parede some (fator 0,9): o reboco desce quase igual até o chão.
+- **Persianas (`trimStyle: 'persiana'`).** Cada janela ganha as duas folhas abertas contra a parede, na cor do `trim` do tipo, com a moldura de pedra clara (`SHUTTER_FRAME`); a porta também tem moldura de pedra. As folhas ficam na versão de longe da casa (`farKeep`): são a cor da vila vista de cima. A janela fica mais alta que larga (altura de 1,38 vez a largura: 0,024 na casa alta e no mas, 0,022 na bastide, 0,018 na casa térrea, para as folhas não cobrirem a porta nem os cunhais), e cada janela com as folhas ocupa o dobro da largura, então a casa de aldeia alta tem uma janela por andar, o mas uma de cada lado da porta e a bastide os três vãos. O soco escuro da parede some (fator 0,9): o reboco desce quase igual até o chão.
 - **Tons de persiana pela época:** verde-acinzentado, cinza-azulado e castanho-avermelhado [F1]; o azul-lavanda fica numa casa térrea só (é mais do turismo do século XX) e o cabanon tem a madeira sem tinta.
 - **Casa de aldeia em fileira (`Theme.rows`),** como a casa de canal da Holanda: as casas extras de cada rua encostam na dominante, parede com parede. Ganha a trave da polia do sótão, por onde subia a forragem [F3].
 - **Bastide (`roof: 'canal4'`, `canalHipRoof`):** quatro águas de telha-canal na mesma inclinação baixa do telhado de duas águas, cumeeira curta, telhas de capa nos espigões e a génoise de três fiadas nos quatro lados (a casa de aldeia tem duas) [F8]. No corpo `sobrado`: três vãos simétricos, cunhais de pedra em blocos alternados e o patamar de dois degraus na porta.
@@ -27,7 +27,7 @@ O que destoava, nas capturas da `main` (`722644e`, `seed=11`, 90 peças, Alta):
 
 `?arquitetura=base` devolve as casas e os enfeites de antes (`HOUSES_BEFORE`, `DETAILS_BEFORE`).
 
-Duas mudanças valem também com a chave, por não terem forma antiga a guardar: a génoise da telha-canal de duas águas passou de caixas a faixas (`genoiseRow`, a mesma figura com menos triângulos, para a bastide caber no teto de `tests/house-lod.ts`), e a fileira (`Theme.rows`) encosta todas as casas extras da rua, não só a casa de aldeia, como na Holanda.
+Uma mudança vale também com a chave, por não ter forma antiga a guardar: a génoise da telha-canal de duas águas passou de caixas a faixas (`genoiseRow`, a mesma figura com menos triângulos, para a bastide caber no teto de `tests/house-lod.ts`). A fileira (`Theme.rows`), que a chave desliga, encosta todas as casas extras da rua, não só a casa de aldeia, como na Holanda: o mas e o cabanon também entram nela.
 
 A primeira revisão independente pediu três correções, feitas: as persianas da casa térrea cobriam a porta (a janela ficava no eixo dela), as folhas de fora da bastide passavam por cima dos cunhais, e a bastide de quatro águas aparecia já na primeira era (o `canal4` entrou em `EARLY_THATCH`, então a era I usa o telhado de `early`).
 
