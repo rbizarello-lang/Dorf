@@ -64,6 +64,7 @@ export const oriental: Theme = {
   roadDetail: '#8b8f8a',
   sleeper: '#5a4a3a',
   vehicle: 'cart',
+  terminus: 'chaya',
   vehicleColors: ['#7a5238', '#b23a2e'],
   forest: [
     // Japão de Edo (estudo da vegetação): o sugi, chama escura e altíssima das alamedas de santuário, no lugar da conífera

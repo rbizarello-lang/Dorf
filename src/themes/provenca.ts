@@ -38,6 +38,7 @@ export const provenca: Theme = {
   roadDetail: '#a8946e',
   sleeper: '#5f4939',
   vehicle: 'cart',
+  terminus: 'relais',
   vehicleColors: ['#6f7faf', '#b5643c'],
   // Mata do estudo da vegetação: a oliveira velha de tronco torcido e copa prateada, o pinheiro-de-alepo deitado pelo mistral, o
   // cipreste de quebra-vento e o plátano podado da praça e da estrada; o pinheiro-manso fica de resto.

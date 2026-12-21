@@ -20,10 +20,16 @@ import { THEMES } from '../src/themes/themes';
 
 const N = Number(process.env.FUND_N ?? 3);
 const FOOT_SEE = 0.03, TOL = 0.002;
+// Casa `long` (D47, pendência): o bloco de pedra de verdade (o piso menos a menor cota sob o retângulo da fundação) acima de LONG_TALL é
+// bloco alto; a casa longa em encosta é girada, encurtada ou recuada até caber, e só sobra o que a encosta não deixa (as outras casas
+// têm a mesma taxa, ~2%). O teto cobre isso com folga; sem o ajuste a taxa é de ~4%.
+// (só o relevo suave, o padrão; a Encosta antiga de `?relevo=base` não tem o ajuste e entra só no relatório.)
+const LONG_TALL = 0.15, LONG_CEIL = 0.025;
 const MODES: ModeId[] = ['classico', 'zen', 'relevo'];
 type P = [number, number];
 
-let houses = 0, plinths = 0, walls = 0, maxOver = 0, tallest = 0, bad = 0;
+const legacy = [0, 0];
+let longs = 0, longTall = 0, houses = 0, plinths = 0, walls = 0, maxOver = 0, tallest = 0, bad = 0;
 const rows: string[] = [];
 const heights: number[] = [];
 const complain = (msg: string) => {
@@ -72,6 +78,17 @@ for (let seed = 1; seed <= N; seed++) {
           };
           const where = `${theme.id} semente ${seed} ${mode}${soft ? ' suave' : ''} ${p.q},${p.r} ${d.key}`;
           const floor = d.y;
+          if (theme.houses[Number(d.key.slice(5))].body === 'long') {
+            let base = Infinity;
+            for (let i = 0; i <= 16; i++) for (let j = 0; j <= 16; j++) {
+              const [x, z] = at(FOOT_HALF, (2 * i) / 16 - 1, (2 * j) / 16 - 1);
+              base = Math.min(base, surface.at(x, z));
+            }
+            if (soft) {
+              longs++;
+              if (floor - base > LONG_TALL) longTall++;
+            } else (legacy[0]++, floor - base > LONG_TALL && legacy[1]++);
+          }
           // 1. o chão sob a casa crescida
           let low = Infinity, over = -Infinity;
           const GRID = 24;
@@ -171,6 +188,10 @@ if (bad) {
   console.error(rows.join('\n'));
   assert.fail(`fundações: ${bad} falhas em ${houses} casas`);
 }
+console.log(`casas long na Encosta antiga (?relevo=base, sem ajuste): ${legacy[1]} de ${legacy[0]} acima de ${LONG_TALL}`);
+console.log(`casas long: ${longs}, com bloco acima de ${LONG_TALL}: ${longTall} (${((100 * longTall) / Math.max(1, longs)).toFixed(1)}%)`);
+assert.ok(longs > 500, `poucas casas long medidas (${longs})`);
+assert.ok(longTall <= LONG_CEIL * longs, `casas long com bloco alto: ${longTall} de ${longs} (teto ${LONG_CEIL * 100}%)`);
 heights.sort((a, b) => a - b);
 const pct = (q: number) => heights[Math.floor(q * (heights.length - 1))].toFixed(3);
 console.log(`blocos: p50 ${pct(0.5)}, p90 ${pct(0.9)}, p99 ${pct(0.99)}, > 0,15: ${heights.filter((h) => h > 0.15).length}`);
