@@ -80,6 +80,9 @@ const cases = [
   // No WebGL2 (a partida custa ~25 s por caso no SwiftShader) Alta e Ultra entram pela troca ao vivo,
   // que também cobre a mudança de nível com a partida aberta. Troca: qualidade pelo menu do botão e
   // hora pelo botão de hora (ciclo dawn, aurora, day, golden, dusk, night).
+  // Ultra (cascatas de sombra): ir e voltar no zoom não compila programa novo. O `CSMShadowNode` do three montava uniformes novos para
+  // cada material e o id deles entrava no texto do shader: 40 programas no primeiro zoom e 18 a cada ida e volta (`stableCsm.ts`).
+  { name: 'ultra-zoom-webgl', q: 'theme=holanda&seed=7&auto=24&quality=ultra&mode=zen&viva=1&webgl', backend: 'webgl2', tiles: 25, zoomUltra: true },
   { name: 'ao-vivo-webgl', q: 'theme=holanda&seed=3&auto=6&quality=low&time=day&webgl', backend: 'webgl2', tiles: 7, live: true },
   // Pouso da peça (A3, landing.ts): os efeitos e o som saem no quadro do contato com o chão (aos 0,27 s), uma vez só, e a jogada
   // desfeita antes do contato não dá nenhum. Com o mundo parado pelo `__drop`, quadro a quadro.
@@ -298,7 +301,7 @@ for (const c of chosen) {
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('response', (r) => r.status() >= 400 && r.url().startsWith(base) && errors.push(`${r.status()} ${r.url()}`));
-  if (c.budget || c.maquete) await page.addInitScript(countPrograms);
+  if (c.budget || c.maquete || c.zoomUltra) await page.addInitScript(countPrograms);
   const t0 = Date.now();
   // A carga pode passar de 30 s (o padrão do Playwright) quando o `?auto=` monta muitas peças com as Encostas no WebGL por software:
   // o mesmo prazo do tabuleiro vale para a abertura, e um erro aqui conta como falha do caso, sem derrubar os seguintes.
@@ -454,6 +457,24 @@ for (const c of chosen) {
     const kept = (await count()) - n1;
     if (kept !== 1) errors.push(`pouso: o mapa refeito com a peça no ar deu ${kept} contato(s), esperado 1`);
     console.log(`  pouso: nenhum contato aos 0,26 s, ${at} aos 0,28 s (chave ${last?.key}), ${after - at} depois, desfeita no ar: ${ghost}, refeita no ar: ${kept}`);
+  }
+  if (c.zoomUltra && stats?.tiles >= want(c) && !errors.length) {
+    // Espera a contagem parar (o aquecimento de perto e os lotes do mapa recém-montado) antes de medir.
+    let last = -1;
+    for (let i = 0; i < 30; i++) {
+      await page.waitForTimeout(2000);
+      const n = await page.evaluate(() => window.__programs());
+      if (n === last) break;
+      last = n;
+    }
+    const p0 = await page.evaluate(() => window.__programs());
+    for (const z of [8, 4, 30, 4, 30]) {
+      await page.evaluate((zz) => window.__goto(0, 0, zz), z);
+      await page.waitForTimeout(3000);
+    }
+    const grew = (await page.evaluate(() => window.__programs())) - p0;
+    console.log(`  Ultra, zoom de 8 a 30 e de volta: ${grew} programas novos (teto 0; ${p0} no total)`);
+    if (grew > 0) errors.push(`no Ultra o zoom compilou ${grew} programas de shader (as cascatas voltaram a montar uniformes por material? ver stableCsm.ts)`);
   }
   const problems = [...errors];
   if (!stats) problems.push('o jogo não desenhou nenhum quadro (window.__stats vazio)');
