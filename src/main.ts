@@ -34,6 +34,7 @@ import { FX_FLAGS, P, SHARP_BASE, postOptions } from './render/post';
 import { U } from './render/materials';
 import { LUZ, setLanding, setSeamOff, WEATHER_SECONDS, World, type Luz } from './render/world';
 import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase } from './render/tileBuilder';
+import { setCloudsBase } from './render/clouds';
 import { setCoreBase } from './render/villageMark';
 import { setMarkLightsBase } from './render/kits/luzes';
 import { setBushBase } from './render/kits/flora';
@@ -257,6 +258,8 @@ world.brisa = params.get('brisa') !== '0';
 world.cresce = params.get('cresce') !== '0';
 // `?mata=base`: a mata de antes do item 2.3 da rodada 2 (chão claro, copas menores), para capturas antes e depois.
 setForestBase(params.get('mata') === 'base');
+// `?nuvens=base`: as nuvens volumétricas de antes das esculpidas (clouds.ts), para capturas antes e depois.
+setCloudsBase(params.get('nuvens') === 'base');
 // `?vila=base`: a vila sem os quintais e as muretas do item 3.1 da rodada 2, para capturas antes e depois.
 setYardBase(params.get('vila') === 'base');
 // `?arrozal=base` (ou `#arrozal=base`): o arrozal em patamares de antes do polimento de 04/12/2026; `?arrozal=patamar`, os patamares

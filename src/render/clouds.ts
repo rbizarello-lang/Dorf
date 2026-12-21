@@ -1,18 +1,20 @@
 import * as THREE from 'three/webgpu';
-import { Break, Discard, Fn, If, Loop, cameraPosition, exp, float, frameId, interleavedGradientNoise, max, mix, normalize, positionWorld, screenCoordinate, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Break, Discard, Fn, If, Loop, attribute, cameraPosition, dot, exp, float, frameId, interleavedGradientNoise, max, mix, normalWorld, normalize, positionWorld, screenCoordinate, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boardClarity } from './boardClarity';
+import { CLOUD_SLOTS, boardClear, cloudLayout, edgeFade, screenClear, wrapUnit } from './cloudLayout';
 import { GROUND_EXTENT, groundMap } from './groundMap';
+import { instGeometry, setInstColor } from './lib';
 import { CLOUD_BASE, CLOUD_TOP, U, cloudPuff, noiseTex } from './materials';
 import { WIND_SPEED } from '../core/worldRhythm';
 
-// Nuvens volumétricas: cúmulos de base plana numa laje acima do tabuleiro, que aparecem quando a
-// câmera se afasta além do enquadramento de jogo. A cobertura vem do mesmo ruído da
-// sombra das nuvens no chão (materials.ts), então cada nuvem paira sobre a própria sombra.
-// Vistas sempre de cima, as nuvens são um campo de altura: o topo sobe com a cobertura e ganha
-// calombos de um ruído fino. O raio de cada pixel atravessa a laje em passos, soma a luz que a
-// nuvem espalha e para quando ela fica opaca. As nuvens nunca cobrem o tabuleiro na tela: onde o
-// olhar do pixel chega a uma peça (o mapa do chão, groundMap.ts), elas se abrem. Uma malha só (um
-// plano no topo da laje), numa cena própria que o pós-processamento compõe por cima (post.ts).
+// Nuvens: cúmulos de miniatura que aparecem quando a câmera se afasta além do enquadramento de jogo, numa cena própria que o
+// pós-processamento compõe por cima (post.ts). Cada forma é uma superfície só (esferas fundidas, base chata), em InstancedMesh.
+// Andam com o vento numa caixa em volta da ilha e se recolhem, inteiras, antes de cobrir o tabuleiro na tela (cloudLayout.ts).
+// O material não mistura (`NoBlending`): com o teste de profundidade, só a superfície mais perto fica em cada pixel, e os calombos
+// não somam opacidade uns sobre os outros. O que ele escreve é cor já multiplicada pelo alfa, como a composição espera.
+//
+// `?nuvens=base` volta às volumétricas de antes: um raio marchado por uma laje, com a cobertura do ruído da sombra no chão.
 
 /** Passos do raio dentro da laje. */
 const STEPS = 22;
@@ -62,7 +64,8 @@ const density = (p: N) => {
   return smoothstep(-0.08, 0.3, top.sub(p.y)).mul(smoothstep(CLOUD_BASE, CLOUD_BASE + 0.25, p.y)).mul(smoothstep(0, 0.08, c));
 };
 
-export function makeCloudMesh() {
+/** As volumétricas de antes (`?nuvens=base`). */
+function makeVolumeMesh() {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   m.colorNode = Fn(() => {
     const ro = cameraPosition;
@@ -122,3 +125,174 @@ export function makeCloudMesh() {
   mesh.visible = false;
   return mesh;
 }
+
+let volume = false;
+/** `?nuvens=base`. Vale antes do primeiro quadro. */
+export const setCloudsBase = (base: boolean) => {
+  volume = base;
+};
+
+/**
+ * Esferas de cada forma (x, y, z, raio), em volta da origem. A primeira é o miolo; cada uma das outras precisa cortar o raio
+ * tangente por dentro dele (d² - r² < R²), senão a superfície fundida ganha um degrau.
+ */
+const SHAPES: [number, number, number, number][][] = [
+  [[0, 0.02, 0, 0.6], [-0.62, -0.02, 0.06, 0.4], [0.6, -0.02, -0.08, 0.45], [0.12, 0.34, -0.05, 0.44], [-0.28, 0.2, -0.18, 0.4], [0.2, 0, 0.4, 0.36]],
+  [[0, 0, 0, 0.55], [-0.52, -0.02, -0.14, 0.42], [-0.2, 0.3, 0.02, 0.43], [0.5, -0.02, 0.1, 0.42], [0.8, -0.06, 0.02, 0.3], [-0.75, -0.06, 0.12, 0.28], [0.18, 0.02, -0.4, 0.34]],
+  [[0, 0.04, 0, 0.66], [0.55, -0.04, 0.22, 0.38], [-0.5, -0.02, 0.3, 0.42], [-0.3, 0.02, -0.48, 0.38], [0.32, 0.26, -0.22, 0.42], [-0.1, 0.42, 0.08, 0.38]],
+  [[0, -0.02, 0, 0.5], [-0.58, -0.04, 0.02, 0.36], [0.55, -0.02, -0.02, 0.4], [0.28, 0.24, 0.02, 0.38], [-0.24, 0.14, 0.1, 0.36], [0.84, -0.08, 0.08, 0.26]],
+];
+/** Base chata (y local): o que desce além dela é achatado. */
+const FLAT = -0.16;
+/** Altura de uma forma, em raios. */
+const TALL = 0.95;
+
+/** Superfície única das esferas: para cada direção, a saída mais distante (união macia). `shade` escurece os vincos e o pé. */
+function puffGeometry(balls: [number, number, number, number][]) {
+  const ico = new THREE.IcosahedronGeometry(1, 5);
+  ico.deleteAttribute('normal');
+  ico.deleteAttribute('uv');
+  const g = mergeVertices(ico);
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  const shade = new Float32Array(pos.count);
+  const d = new THREE.Vector3();
+  const K = 16;
+  for (let i = 0; i < pos.count; i++) {
+    d.fromBufferAttribute(pos, i).normalize();
+    let sum = 0, first = 0, second = 0;
+    for (const [x, y, z, r] of balls) {
+      const b = d.x * x + d.y * y + d.z * z;
+      const disc = b * b - (x * x + y * y + z * z) + r * r;
+      if (disc <= 0) continue;
+      const t = b + Math.sqrt(disc);
+      if (t <= 0) continue;
+      sum += t ** K;
+      if (t > first) [first, second] = [t, first];
+      else second = Math.max(second, t);
+    }
+    d.multiplyScalar(sum ** (1 / K));
+    if (d.y < FLAT) d.y = FLAT + (d.y - FLAT) * 0.12;
+    pos.setXYZ(i, d.x, d.y, d.z);
+    const crease = THREE.MathUtils.smoothstep(second / first, 0.8, 1);
+    shade[i] = (1 - crease * 0.12) * (0.84 + 0.16 * THREE.MathUtils.smoothstep(d.y, FLAT, 0.55));
+  }
+  g.setAttribute('shade', new THREE.BufferAttribute(shade, 1));
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
+function puffMaterial() {
+  const m = new THREE.MeshBasicNodeMaterial({ blending: THREE.NoBlending, premultipliedAlpha: true });
+  m.colorNode = Fn(() => {
+    const n = normalize(normalWorld);
+    const view = normalize(cameraPosition.sub(positionWorld));
+    const inst = attribute('iColor', 'vec3');
+    // Pinceladas largas: o ruído quebra a passagem do sol para a sombra, como tinta.
+    const dab = texture(noiseTex, positionWorld.xz.add(positionWorld.y).mul(0.23)).a.sub(0.5);
+    const lit = smoothstep(-0.25, 0.8, dot(n, U.sunDir.normalize()).add(dab.mul(0.35)));
+    const sky = vec3(0.84, 0.95, 1.14).mul(CL.sky as N).mul(n.y.mul(0.3).add(1));
+    const bounce = CL.ground.mul(smoothstep(0.2, -0.7, n.y));
+    // De noite, um azul escuro discreto.
+    const col = sky.add(vec3(1.1, 1, 0.9).mul(CL.sun as N).mul(lit.mul(1.1).add(0.05))).add(bounce).mul(attribute('shade', 'float')).mul(inst.y).mul(dab.mul(0.07).add(1)).mul(mix(vec3(1), vec3(0.45, 0.58, 0.85), U.night));
+    // Borda macia pelo ângulo com a vista e um véu leve no corpo todo.
+    const soft = smoothstep(0.02, 0.68, max(dot(n, view), 0));
+    return vec4(col, soft.mul(inst.x).mul(float(1).sub(U.night.mul(0.3))));
+  })();
+  return m;
+}
+
+/** O céu de nuvens do mundo: a malha (ou as malhas) vai na cena das nuvens e `update` a move. */
+export class CloudSky {
+  readonly group = new THREE.Group();
+  private volumeMesh: THREE.Mesh | null = null;
+  private puffs: THREE.InstancedMesh[] = [];
+  private spots = cloudLayout();
+  private center = new THREE.Vector2();
+  private half = 0;
+  private last = new THREE.Vector2();
+
+  private build() {
+    if (volume) {
+      this.volumeMesh = makeVolumeMesh();
+      this.group.add(this.volumeMesh);
+      return;
+    }
+    const mat = puffMaterial();
+    for (const balls of SHAPES) {
+      const cap = Math.ceil(CLOUD_SLOTS / SHAPES.length);
+      const mesh = new THREE.InstancedMesh(instGeometry(puffGeometry(balls), cap), mat, cap);
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      this.puffs.push(mesh);
+      this.group.add(mesh);
+    }
+  }
+
+  /**
+   * Um quadro, depois de `CL.fade`. `dry` = entorno de areia ou chapada (poucas e ralas); `isle` = o círculo das peças.
+   * O movimento sai do vento do mundo, então a foto e o vídeo congelam e repetem as nuvens junto com o resto.
+   */
+  update(dt: number, camera: THREE.Camera, target: THREE.Vector3, dist: number, isle: { x: number; z: number; r: number } | null, cells: readonly { x: number; z: number }[], dry: boolean) {
+    if (!this.volumeMesh && !this.puffs.length) this.build();
+    const fade = CL.fade.value;
+    if (this.volumeMesh) {
+      this.volumeMesh.visible = fade > 1e-3;
+      return;
+    }
+    // A caixa cresce com a ilha, devagar; as nuvens guardam o lugar relativo nela e não pulam.
+    const c = isle ?? { x: 0, z: 0, r: 2 };
+    const half = Math.max(17, c.r + 7);
+    const k = !this.half || Math.abs(half - this.half) > 5 ? 1 : 1 - Math.exp(-dt / 4);
+    this.half += (half - this.half) * k;
+    this.center.x += (c.x - this.center.x) * k;
+    this.center.y += (c.z - this.center.y) * k;
+    // O mesmo caminho da sombra no chão (`cloudDrift`, materials.ts).
+    const wind = U.oneWind.value > 0.5;
+    const ox = wind ? U.windDrift.value.x * WIND_SPEED.cloud : -(U.time.value as number) * 0.13;
+    const oz = wind ? U.windDrift.value.y * WIND_SPEED.cloud : -(U.time.value as number) * 0.071;
+    const du = (ox - this.last.x) / this.half, dv = (oz - this.last.y) / this.half;
+    this.last.set(ox, oz);
+    // Chuva e neve fecham um pouco o céu; o sol aberto limpa (`U.clouds`, o clima do World).
+    const cover = U.clouds.value;
+    const count = (dry ? 8 : 15) + THREE.MathUtils.clamp((cover - 0.16) / 0.14, 0, 1);
+    const strength = Math.sqrt(fade) * Math.min(1, cover / 0.16) * (dry ? 0.6 : 0.95);
+    const shown = this.puffs.map(() => false);
+    // A vaga mais longe fica a uma casa (1,73) da peça mais longe; `c.r` já tem uma unidade de folga.
+    const bound = { x: c.x, z: c.z, r: c.r + 1.9 };
+    const look = { x: target.x, z: target.z, r: dist * 0.08 };
+    for (let i = 0; i < CLOUD_SLOTS; i++) {
+      const s = this.spots[i];
+      s.u = wrapUnit(s.u + du);
+      s.v = wrapUnit(s.v + dv);
+      // Em anel: o meio da caixa (que a ilha tapa) é empurrado para fora, e a nuvem contorna o tabuleiro em vez de sumir sob ele.
+      const x = s.u * this.half, z = s.v * this.half, d = Math.hypot(x, z) || 1;
+      const out = Math.hypot(d, c.r * 0.5) / d;
+      tmpPos.set(this.center.x + x * out, s.y, this.center.y + z * out);
+      const r = s.r * (dry ? 0.85 : 1);
+      let k2 = strength > 1e-3 ? edgeFade(s.u, s.v) * THREE.MathUtils.clamp(count - i, 0, 1) : 0;
+      if (k2 > 0) k2 *= Math.min(boardClear(camera.position, tmpPos, r, r * TALL * 0.7, bound, cells, 2.2), screenClear(camera.position, tmpPos, r, r * TALL * 0.7, look, 2.5));
+      const mesh = this.puffs[i % this.puffs.length];
+      const j = Math.floor(i / this.puffs.length);
+      // Encolhe e some junto, inteira.
+      const size = k2 > 0.004 ? r * (0.6 + 0.4 * k2) : 0;
+      tmpMat.compose(tmpPos, tmpQuat.setFromAxisAngle(UP, s.yaw), tmpScale.set(size, size * TALL, size));
+      mesh.setMatrixAt(j, tmpMat);
+      setInstColor(mesh, j, tmpColor.setRGB(strength * k2, s.tone, 0));
+      if (size) shown[i % this.puffs.length] = true;
+    }
+    this.puffs.forEach((mesh, i) => {
+      mesh.visible = shown[i];
+      if (!shown[i]) return;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.geometry.getAttribute('iColor').needsUpdate = true;
+    });
+  }
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+const tmpPos = new THREE.Vector3();
+const tmpScale = new THREE.Vector3();
+const tmpQuat = new THREE.Quaternion();
+const tmpMat = new THREE.Matrix4();
+const tmpColor = new THREE.Color();

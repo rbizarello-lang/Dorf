@@ -606,12 +606,13 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   if (clouds) {
     // Nuvens (clouds.ts) num passe à parte, por cima da luz indireta, da oclusão e dos reflexos:
     // no passe da cena, elas herdariam a oclusão e o rebatimento do chão que fica embaixo delas.
-    // Sem MSAA (`samples: 0`): o padrão do passe é o do renderizador (4×), e a nuvem é um plano macio sem bordas de geometria;
+    // Sem MSAA (`samples: 0`): o padrão do passe é o do renderizador (4×), e a nuvem tem a borda macia, sem serrilhado de geometria;
     // o alvo com 4 amostras custava limpar e resolver 4× os pixels da tela a cada quadro, mesmo sem nuvem à vista.
-    const over = pass(clouds, camera, { depthBuffer: false, samples: 0 });
+    // Com profundidade: as nuvens só mostram a superfície mais perto (a aurora e os feixes não a testam).
+    const over = pass(clouds, camera, { depthBuffer: true, samples: 0 });
     // Limpa com alfa 0 (o renderizador limparia com 1): onde não há nuvem, a cena passa inteira.
     over.setMRT(mrt({ output }).setClearColor('output', 0x000000, 0));
-    // Meia resolução: a nuvem é macia, e o passe custa um quarto (com o zoom aberto ele marcha 22 passos por pixel). O Ultra e o
+    // Meia resolução: a nuvem é macia, e o passe custa um quarto. O Ultra e o
     // Cinema, com TRAA, ficam em resolução cheia: o TRAA acumula os quadros e a borda da nuvem sai mais firme.
     overBase = cfg.aa !== 'traa' || q === 'high' ? 0.5 : 1;
     over.setResolutionScale(overBase);

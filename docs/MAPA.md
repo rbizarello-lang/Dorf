@@ -55,7 +55,8 @@ src/render/
   riverMap.ts    distância de cada ponto até a água dos rios (1 canal, só cresce; só é preenchido com `Theme.floodplain`): a várzea do chão
   beam.ts        luzes que não cabem no mapa do chão (estudo da luz, onda 2): o facho do farol (`makeBeam`, dois cones somados na cena das nuvens) e o halo que anda com o vigia da noite (`makeHalo`, um lote instanciado de discos somados sobre o chão)
   aurora.ts      aurora boreal em TSL (`Theme.skyFx`): a cortina por direção do olhar, a cúpula do céu, o reflexo no mar e o brilho na névoa de alcance
-  clouds.ts      nuvens volumétricas do zoom aberto, marchadas numa laje acima do tabuleiro
+  clouds.ts      nuvens do zoom aberto: cúmulos de miniatura em geometria instanciada (`CloudSky`); as volumétricas de antes em `?nuvens=base`
+  cloudLayout.ts contas puras das nuvens: arranjo, volta em torno da ilha e a regra de não cobrir o tabuleiro na tela
   post.ts        pós-processamento por perfil: SSGI ou GTAO, reflexos (SSR), raios de luz, TRAA, bloom,
                  profundidade de campo (Cinema) ou desfoque de miniatura (Alta e Ultra), vinheta, ombro de tons
   lib.ts         geometria dos kits (casas, árvores, plantações, animais, barcos, veículos, marcos), classe Lib,

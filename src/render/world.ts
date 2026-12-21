@@ -34,7 +34,7 @@ import { CLOUD_TOP, PADDY_PITCH, U, makeVoidMaterial, slotAlpha, slotBlob, slotF
 import { boardClarity, fieldLots, greenLots, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
-import { CL, makeCloudMesh } from './clouds';
+import { CL, CloudSky } from './clouds';
 import { seaMap, wellMap } from './seaMap';
 import { TILT_HALF, isleFocalLength, isleTiltBand, islandCircle } from './islandFocus';
 import { bayMouth, enclosedCells } from './bay';
@@ -948,8 +948,8 @@ export class World {
   private time = 0;
   /** Cor da água do tema, para o mapa do chão. */
   private waterColor = new THREE.Color();
-  /** Nuvens volumétricas (clouds.ts): só com a câmera longe, numa cena que o pós compõe por cima. */
-  private clouds = makeCloudMesh();
+  /** Nuvens (clouds.ts): só com a câmera longe, numa cena que o pós compõe por cima. */
+  private clouds = new CloudSky();
   private cloudScene = new THREE.Scene();
   /** Cúpula da aurora boreal (Theme.skyFx), na mesma cena das nuvens: só aparece à noite e quando o tema a pede. */
   private auroraDome = makeAuroraDome();
@@ -1102,7 +1102,7 @@ export class World {
 
     this.precip.mesh.visible = false;
     this.scene.add(this.sprites.group, this.weather.mesh, this.precip.mesh, this.fireflies.mesh);
-    this.cloudScene.add(this.clouds, this.auroraDome);
+    this.cloudScene.add(this.clouds.group, this.auroraDome);
     (this.cloudScene as THREE.Scene & { fogNode?: THREE.Node }).fogNode = fogNode;
   }
 
@@ -1405,6 +1405,8 @@ export class World {
   isleFocus = true;
   /** Círculo da ilha (`islandCircle`), refeito quando a fronteira muda. */
   private isle: { x: number; z: number; r: number } | null = null;
+  /** Centros das peças e das vagas: as nuvens não passam sobre eles na tela. */
+  private boardCells: { x: number; z: number }[] = [];
   /** O quanto o foco da ilha vale agora (0 de perto, 1 do zoom médio em diante) e as meias faixas suavizadas da miniatura. */
   private isleBand = { top: TILT_HALF, foot: TILT_HALF, dof: 1, snap: true };
 
@@ -4575,10 +4577,13 @@ export class World {
     if (arteBuild.compiled) this.updateWells(board);
     // A5: o círculo da ilha, para o foco que a acompanha (no fluido, os centros deslocados).
     if (snap) this.isleBand.snap = true;
-    this.isle = islandCircle(board.list.map((p) => {
-      const w = hexToWorld(p.q, p.r);
+    const cell = (q: number, r: number) => {
+      const w = hexToWorld(q, r);
       return this.fl(w.x, w.z);
-    }));
+    };
+    this.boardCells = board.list.map((p) => cell(p.q, p.r));
+    this.isle = islandCircle(this.boardCells);
+    for (const k of board.frontier) this.boardCells.push(cell(...unkey(k)));
     if (this.maquete && this.mini.base) {
       // Base de maquete: o círculo que envolve as casas da fronteira (centro da caixa delas; a ilha raramente cresce em volta da origem).
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -6161,12 +6166,13 @@ export class World {
     this.auroraDome.position.copy(this.camera.position);
     this.stepEggSky(dt);
     // As nuvens aparecem quando a câmera sobe bem acima delas (não no nível Baixo).
-    // A laje é marchada de cima: com a câmera inclinada até perto dela, as nuvens somem.
+    // Vistas de cima: com a câmera inclinada até perto delas, as nuvens somem.
     const cloudHigh = THREE.MathUtils.smoothstep(this.camera.position.y, CLOUD_TOP + 1.5, CLOUD_TOP + 4);
     // Com a base de maquete não há nuvens: a ilha está sobre uma mesa.
     CL.fade.value = this.quality === 'low' || this.mini.base ? 0 : THREE.MathUtils.smoothstep(this.rig.dist, 20, 28) * cloudHigh;
     CL.focus.value.set(this.rig.target.x, this.rig.target.z, this.rig.dist);
-    this.clouds.visible = CL.fade.value > 1e-3;
+    const surround = this.theme.surround;
+    this.clouds.update(dt, this.camera, this.rig.target, this.rig.dist, this.isle, this.boardCells, surround === 'areia' || surround === 'chapada');
 
     // Foco da profundidade de campo: o ponto que a câmera olha.
     P.focus.value = eye;
