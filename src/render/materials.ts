@@ -959,7 +959,7 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     // Serra (faces planas) e morro (normais suaves): sem as fileiras de telha do `deco`, que listrariam a rocha.
     relief: decoMaterial({ paint: 'wall', rimSun: 0.3, rock: true }),
     // O maciço esculpido da serra: o mesmo, com as normais do vértice (cristas vivas, vertentes alisadas).
-    crag: decoMaterial({ smooth: true, paint: 'wall', rimSun: 0.3, rock: true }),
+    crag: decoMaterial({ facade: true, smooth: true, paint: 'wall', rimSun: 0.3, rock: true }),
     // Morro, dique e kits esculpidos: no inverno, a mesma neve do chão (0,85; com a metade, o dique da Holanda ficava verde-pálido
     // sobre o prado nevado e lia como uma película translúcida).
     reliefSoft: decoMaterial({ facade: true, smooth: true, paint: 'wall', rimSun: 0.3, snow: 1 / 0.55, snowSlope: 0.45, flap: true }),
@@ -1397,8 +1397,8 @@ export function makeGroundMaterial(land = false) {
       const lip = wallNoise(p.mul(1.15));
       const tuft = wallNoise(p.mul(0.43).add(vec2(0.37, 0.11)));
       // Barra da relva: ondas largas e línguas que pendem, sem quina.
-      const capH = lip.g.sub(0.5).mul(0.065).add(0.06).add(smoothstep(0.45, 0.85, tuft.b).mul(0.045)).max(0.028);
-      const cap = float(1).sub(smoothstep(capH.sub(0.006), capH.add(0.006), d));
+      const capH = lip.g.sub(0.5).mul(0.035).add(0.055).add(smoothstep(0.45, 0.85, tuft.b).mul(0.035)).max(0.03);
+      const cap = float(1).sub(smoothstep(capH.sub(0.009), capH.add(0.009), d));
       // Estratos: duas ondas deitadas, deslocadas por ruído largo; somem de longe (cintilariam).
       const near = smoothstep(17, 8, length(cameraPosition.sub(positionWorld)));
       const warp = wallNoise(p.mul(0.55)).a.sub(0.5);
@@ -1407,18 +1407,18 @@ export function makeGroundMaterial(land = false) {
       const layer = smoothstep(-0.35, 0.35, s1).mul(0.6).add(smoothstep(-0.25, 0.25, s2).mul(0.4));
       // Três tons deitados (terra, rocha do tema e rocha clara), puxados para a terra: rocha cinza pura lia como asfalto na sombra.
       const low = mix(U.cliffSoil, U.rockColor, 0.2).mul(1.05), high = mix(mix(U.rockColor, U.cliffSoil, 0.5), vec3(0.8, 0.68, 0.5), 0.38);
-      const rock = mix(low, high, mix(float(0.5), layer, near.mul(0.55).add(0.45)));
+      const rock = mix(low, high, mix(float(0.5), layer, near.mul(0.35).add(0.3)));
       // Fenda escura no encontro de estratos.
       const seam = smoothstep(0.8, 0.98, s2.negate()).mul(near);
       const soilEdge = float(0.18).add(warp.mul(0.12)).add(lip.b.sub(0.5).mul(0.05));
       const soil = mix(U.cliffSoil, U.cliffDark, 0.18).mul(wallNoise(q.mul(1.6)).b.sub(0.5).mul(0.5).add(1));
-      const body = mix(soil, rock.mul(float(1).sub(seam.mul(0.3))), smoothstep(soilEdge.sub(0.02), soilEdge.add(0.02), d)).toVar();
+      const body = mix(soil, rock.mul(float(1).sub(seam.mul(0.14))), smoothstep(soilEdge.sub(0.02), soilEdge.add(0.02), d)).toVar();
       // Pedras salientes: a mancha do ruído, clara em cima e com a sombra dela logo abaixo.
       const stoneAt = (dy: number) => smoothstep(0.66, 0.73, wallNoise(vec2(q.x.add(q.y.mul(0.2)), y.add(dy).mul(1.9).add(q.y.mul(0.35))).mul(0.62)).b);
       const stone = stoneAt(0);
       const above = stoneAt(0.022);
-      body.assign(mix(body, mix(U.rockColor, vec3(0.8, 0.72, 0.6), 0.4).mul(mix(1.2, 0.9, above)), stone.mul(0.8)));
-      body.mulAssign(float(1).sub(above.sub(stone).max(0).mul(0.45)));
+      body.assign(mix(body, body.mul(mix(1.22, 1.04, above)), stone));
+      body.mulAssign(float(1).sub(above.sub(stone).max(0).mul(0.16)));
       // Sombra sob a relva e a parede que escurece para baixo.
       body.mulAssign(float(1).sub(float(1).sub(smoothstep(capH, capH.add(0.055), d)).mul(0.45)));
       body.mulAssign(mix(float(1.3), float(1.05), smoothstep(0.08, 0.34, d)));
@@ -1494,7 +1494,18 @@ export function makeGroundMaterial(land = false) {
     return n;
   })();
   m.roughnessNode = mix(mix(float(0.95), float(0.32), padWet), mix(float(0.6), float(0.3), iceClear), iceGloss);
-  m.emissiveNode = ERA_GOLD.mul(eraBand(positionWorld, U.time));
+  // Contraluz na parede da beira: o mesmo preenchimento das fachadas (`facade`), com o céu por cima e o rebatido do mar no pé. Sem
+  // ele a face de costas para o sol saía quase preta, ao lado de outra clara.
+  const wallFill = Fn(() => {
+    const e = vec3(0).toVar();
+    If(isWall, () => {
+      const shaded = float(1).sub(smoothstep(-0.15, 0.5, dot(normalWorld, U.sunDir)));
+      e.assign(cliff.xyz.mul(mix(U.fillSky as N, vec3(1.02, 0.9, 0.76), 0.55)).mul(shaded).mul(U.facadeFill)
+        .mul(float(1).sub(smoothstep(0, 0.5, U.night))).mul(float(1).sub(U.silhouette)));
+    });
+    return e;
+  })();
+  m.emissiveNode = ERA_GOLD.mul(eraBand(positionWorld, U.time)).add(wallFill);
   m.receivedShadowNode = shadowWithClouds;
   return m;
 }

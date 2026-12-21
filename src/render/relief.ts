@@ -105,13 +105,16 @@ interface Crag { x: number; z: number; r: number; h: number; spurs: number; ax: 
 /** Ponta da pegada de um cume: ângulo, ponto no pé e expoente do perfil (1 = crista reta; maior = vale cavado). */
 interface Arm { a: number; x: number; z: number; e: number }
 
+/** Altura do maciço sobre a dos cones: com a de antes, de perto do dobro da largura, a serra lia como uma tenda espetada. */
+const SQUAT = 0.76;
+
 /** Os cumes: os de `PEAK_CONES` (a cordada e a mata contam com eles) e uma agulha numa crista do principal. */
 function crags(): Crag[] {
   const list = PEAK_CONES.map(([ang, dist, rs, hs], k) => {
     const x = Math.cos(ang) * dist * PEAK.r, z = Math.sin(ang) * dist * PEAK.r;
-    return { x, z, r: PEAK.r * rs * (k === 0 ? 1.04 : 1.22), h: PEAK.h * hs, spurs: k === 0 ? 5 : 4, ax: k === 0 ? -0.055 : x, az: k === 0 ? 0.03 : z };
+    return { x, z, r: PEAK.r * rs * (k === 0 ? 1.14 : 1.3), h: PEAK.h * hs * SQUAT, spurs: k === 0 ? 5 : 4, ax: k === 0 ? -0.055 : x, az: k === 0 ? 0.03 : z };
   });
-  list.push({ x: -0.13, z: -0.07, r: 0.21, h: PEAK.h * 0.73, spurs: 3, ax: -0.15, az: -0.085 });
+  list.push({ x: -0.13, z: -0.07, r: 0.21, h: PEAK.h * 0.66 * SQUAT, spurs: 3, ax: -0.15, az: -0.085 });
   return list;
 }
 
@@ -210,7 +213,7 @@ function massifPeak(o: PeakOpts): THREE.BufferGeometry {
   };
   list.forEach((c, k) => add(c.ax, c.az, c.h, k, 0.01));
   // O cume não é uma ponta só: uma crista curta liga o pico a um segundo ressalto.
-  add(0.05, -0.02, PEAK.h * 0.91, 0, 0.01);
+  add(0.05, -0.02, PEAK.h * 0.91 * SQUAT, 0, 0.01);
   const jit = mulberry32(0x21c9);
   // Cristas e vales: a linha serpenteia e a crista tem degraus (ombros e colos).
   list.forEach((c, k) => {
