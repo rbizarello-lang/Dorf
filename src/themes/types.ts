@@ -92,9 +92,13 @@ export type RoofStyle =
   | 'kirizuma' // machiya do Japão de Edo: duas águas de telha cinza levemente côncavas, cumeeira paralela à rua e beiral fundo para ela; a empena é da parede, na cor dela
   | 'irimoya' // quatro águas com empena (Japão): a saia de quatro águas e, por cima, as duas águas com a empena de reboco claro
   | 'kayabuki' // colmo japonês: quatro águas grossas e íngremes de capim, com a capa de casca na cumeeira (a casa de lavrador e a primeira era)
+  | 'cape' // casa Cape da Nova Inglaterra: um andar e meio, duas águas íngremes paralelas à rua, beiral curto e chaminé de tijolo no meio da cumeeira; a empena é da parede
+  | 'grega' // Revival Grego (Nova Inglaterra, 1830 a 1860): a empena virada para a rua como frontão, águas baixas, cornija horizontal e tábuas de beirada brancas; a empena é da parede
+  | 'saltbox' // saltbox: cumeeira adiantada, água da frente curta e íngreme e a de trás comprida; chaminé central; a empena é da parede
+  | 'federal' // sobrado Federal: quatro águas baixas com cumeeira, cimalha branca larga e as chaminés de tijolo nas duas pontas
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
-export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya';
+export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya' | 'ianque' | 'troncos';
 
 export interface HouseKind {
   weight: number;
@@ -117,7 +121,7 @@ export interface HouseKind {
    * floreira de gerânios (o chalé alpino; use com `base`); 'esgrafito' = parede de cal riscada na cor do `trim`: cunhais de blocos
    * alternados, friso de losangos, portão em arco e, no sobrado, o balcão fechado (a casa engadina); 'pedra' = pedra aparente,
    * com verga clara e o balcão de madeira aberto com o milho a secar (a casa do Vale de Aosta e do Ticino). 'batente' = a casa caiada de
-   * Deir el-Medina: só o batente e a verga da porta na cor do `trim`, um friso ocre fino sob o parapeito e as janelas pequenas e altas, em fenda. 'rotula' = o casario mineiro: cunhais e cimalha de madeira pintada e, no sobrado, o balcão de madeira de peitoril em treliça. 'machiya' = a casa de comerciante do Japão de Edo: treliça de ripas e cortina de pano no térreo, alpendre de telha entre os andares e o andar de cima baixo, de reboco claro com janelas de fenda; no corpo `cube`, o armazém caiado de rodapé escuro. O estilo também decide o sobrado que
+   * Deir el-Medina: só o batente e a verga da porta na cor do `trim`, um friso ocre fino sob o parapeito e as janelas pequenas e altas, em fenda. 'rotula' = o casario mineiro: cunhais e cimalha de madeira pintada e, no sobrado, o balcão de madeira de peitoril em treliça. 'machiya' = a casa de comerciante do Japão de Edo: treliça de ripas e cortina de pano no térreo, alpendre de telha entre os andares e o andar de cima baixo, de reboco claro com janelas de fenda; no corpo `cube`, o armazém caiado de rodapé escuro. 'ianque' = a casa de tábuas da Nova Inglaterra: tábuas sobrepostas marcadas, cunhais e cimalha na cor do `trim` (branco; pilastras no Revival Grego), persianas na cor da `door` e a bandeira de vidro sobre a porta, num alicerce baixo de pedra. 'troncos' = a cabana de troncos da fronteira: juntas escuras entre os troncos e as cabeças das toras nos cantos, na cor do `trim`. O estilo também decide o sobrado que
    * sobe na terceira era (`src/themes/progress.ts`).
    */
   trimStyle?: TrimStyle;
@@ -1063,6 +1067,8 @@ export interface Theme {
    * era muda (a cabana do começo) e da segunda em diante as casas são as do tema.
    */
   eraHouses?: false;
+  /** `false` = sem a flâmula no telhado dos sobrados da última era (bandeira em casa não é de todo lugar). */
+  pennants?: false;
   /**
    * A arquitetura do tema de antes do estudo de dezembro de 2026 (docs/propostas/arquitetura/): o que `?arquitetura=base`
    * põe de volta, para capturas antes e depois com o mesmo build. Só os campos que o estudo mudou (no tema redesenhado por

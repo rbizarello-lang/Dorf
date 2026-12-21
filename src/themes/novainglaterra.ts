@@ -1,5 +1,17 @@
 import { T } from '../core/tiles';
-import type { Theme } from './types';
+import type { HouseKind, Theme } from './types';
+
+const WHITE = '#f4f1e8';
+/** Telha de madeira (shingle) de cedro ou pinho, cinza do tempo ou parda. */
+const SHINGLE = ['#6e655c', '#7a6e62', '#5e5852', '#6a5a4a'];
+
+// As casas e a primeira era de antes da rodada de arquitetura (`?arquitetura=base`).
+const HOUSES_BEFORE: HouseKind[] = [
+  { weight: 0.45, body: 'cottage', roof: 'gable', architecture: 'saltbox', walls: ['#f2eee4', '#f6f2ea', '#ebe5d6'], roofs: ['#6e655c', '#7a6e62', '#5e5852'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
+  { weight: 0.35, body: 'long', roof: 'gable', architecture: 'frontgable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#5e5852', '#6e655c'], trim: '#ede8dc', trimStyle: 'tabuado' },
+  { weight: 0.2, body: 'tall', roof: 'hip', architecture: 'federal', walls: ['#ede8dc', '#e8e0cc'], roofs: ['#4e4c50', '#5a5654'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
+];
+const EARLY_BEFORE: Theme['early'] = { tone: '#8f7c66', roof: 'reed', trim: '#5a4a3a', trimStyle: 'tabuado', scale: 0.85 };
 
 // Nova Inglaterra no outono (estudo "Novos temas para o Retalhos", 03/12/2026): Vermont e New Hampshire entre 1820 e
 // 1860, a era de ouro dos muros de pedra e das pontes cobertas, antes da guerra e das fábricas. O ano fica travado no
@@ -58,14 +70,25 @@ export const novainglaterra: Theme = {
   },
   trunk: '#584936',
   treesPerSector: [6, 9],
-  // Casa de tábuas branca com as molduras e as persianas verdes (Cape e Federal), o celeiro comprido de tábuas
-  // verticais vermelhas (tinta caseira de óxido de ferro, leite e cal) e o sobrado Federal de quatro águas. Telhado de
-  // telha de madeira acinzentada.
+  // Rodada própria de arquitetura (21/12/2026, docs/propostas/arquitetura/NOVAINGLATERRA.md): a casa de tábuas com as
+  // persianas (`trimStyle: 'ianque'`) em quatro plantas da época, e o celeiro de tábuas vermelhas. Antes de 1830 muita casa
+  // ficava sem pintura ou em cor de terra; o branco veio com o Revival Grego, então a Cape e a saltbox têm a paleta mais
+  // velha e o frontão, a nova. Molduras e cunhais brancos; persianas e porta verde-escuras ou pretas.
   houses: [
-    { weight: 0.45, body: 'cottage', roof: 'gable', architecture: 'saltbox', walls: ['#f2eee4', '#f6f2ea', '#ebe5d6'], roofs: ['#6e655c', '#7a6e62', '#5e5852'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
-    { weight: 0.35, body: 'long', roof: 'gable', architecture: 'frontgable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#5e5852', '#6e655c'], trim: '#ede8dc', trimStyle: 'tabuado' },
-    { weight: 0.2, body: 'tall', roof: 'hip', architecture: 'federal', walls: ['#ede8dc', '#e8e0cc'], roofs: ['#4e4c50', '#5a5654'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
+    // Cape: um andar e meio, chaminé no meio da cumeeira.
+    { weight: 0.3, body: 'cottage', roof: 'cape', walls: ['#f2eee4', '#ebe5d6', '#e8d8a8', '#a8a294'], roofs: SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#2f4a3a', chimney: true },
+    // Revival Grego: o frontão para a rua; no Povoado ainda é Cape, e é o tipo que sobe para o sobrado de frontão.
+    { weight: 0.25, body: 'cottage', roof: 'grega', roofAt: { 1: 'cape' }, walls: ['#f6f2ea', '#f2eee4', '#efe9dc'], roofs: SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#26282a', chimney: true },
+    // Saltbox: a casa colonial que a vila herdou do século XVIII, de tábua sem pintura, vermelho-terra ou branca.
+    { weight: 0.12, body: 'sobrado', roof: 'saltbox', walls: ['#9a8c78', '#8e4a34', '#f2eee4'], roofs: SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#2f4a3a', chimney: true },
+    // Sobrado Federal: cinco vãos, quatro águas baixas e as chaminés nas pontas; branco, amarelo-Federal ou tijolo.
+    { weight: 0.13, body: 'sobrado', roof: 'federal', walls: ['#f2eee4', '#e6d39c', '#9a4a36'], roofs: ['#4e4c50', '#5a5654'], trim: WHITE, trimStyle: 'ianque', door: '#2f4a3a', chimney: true },
+    // Celeiro comprido de tábuas verticais vermelhas (óxido de ferro, leite e cal), com os cunhais brancos; não vira sobrado.
+    { weight: 0.2, body: 'long', roof: 'gable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#5e5852', '#6e655c'], trim: '#ede8dc', trimStyle: 'tabuado', minor: true },
   ],
+  // Sem a flâmula da última era nos sobrados: bandeira no telhado de casa não é da vila ianque.
+  pennants: false,
+  archBefore: { houses: HOUSES_BEFORE, early: EARLY_BEFORE, eraHouses: false, pennants: undefined },
 
   // Marco: a casa de reunião congregacional de tábuas brancas, com a torre de campanário, lanterna e agulha, em escala e esculpida.
   landmark: 'meetinghouse',
@@ -194,11 +217,9 @@ export const novainglaterra: Theme = {
   // Centro da vila: da clareira de troncos ao "green" da cidade do moinho, o dobro das casas.
   center: 'green',
   centerScale: 2,
-  // As casas de tábuas não começam como taipa e palha: a vila cresce em número, não muda de material.
-  eraHouses: false,
-  // A Clareira: as casas de tábua sem pintura e telhado de colmo dos primeiros anos (Plymouth, 1620), menores; a tinta branca
-  // e vermelha e as telhas de madeira chegam no Povoado.
-  early: { tone: '#8f7c66', roof: 'reed', trim: '#5a4a3a', trimStyle: 'tabuado', scale: 0.85 },
+  // A Clareira: a cabana de troncos da fronteira de Vermont (1760 a 1790), com as toras cruzadas nos cantos; as casas de
+  // tábua chegam no Povoado. A vila muda com a era: na Vila da praça a Cape de frontão vira Revival Grego.
+  early: { tone: '#8a6a4c', roof: 'cape', trim: '#5a4030', trimStyle: 'troncos', scale: 0.85 },
   eggs: [
     {
       // Segredo causado: uma mata grande de bordos que encosta na vila ganha a cabana de açúcar no meio das árvores, com o

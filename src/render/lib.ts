@@ -28,6 +28,7 @@ import { alpeCenterParts, fenilGeometry, ibexGeometry, landwasserParts, marmotGe
 import { temploCenterParts } from './kits/nilo';
 import { camaraCenterParts, matosinhosParts } from './kits/minas';
 import * as edo from './kits/edo';
+import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, troncosTrim, type Chimney } from './kits/ianque';
 import { loft, sculpt, type V3 } from './kits/escultura';
 import { gardenStudy, dairyHerd } from './boardClarity';
 import { dairyCow } from './kits/dairyCow';
@@ -567,6 +568,9 @@ function trimParts(k: HouseKind, win: Col, w: number, h: number, d: number): Par
     case 'chale': return chaleTrim(k.body, trim, w, h, d);
     case 'esgrafito': return esgrafitoTrim(k, win, w, h, d);
     case 'pedra': return pedraTrim(k.body, trim, w, h, d);
+    // Nova Inglaterra: a casa de tábuas com as persianas na cor da porta, e a cabana de troncos da primeira era.
+    case 'ianque': return ianqueTrim(k.body, k.roof, trim, k.door ?? '#2f4a3a', win, w, h, d);
+    case 'troncos': return troncosTrim(TOOLS, trim, w, h, d);
     default: return trimFor(k.body, trim, w, h, d);
   }
 }
@@ -857,7 +861,9 @@ function wallGeometry(k: HouseKind, win: Col, far = false) {
   // Duas faixas de valor: base de pedra 35% mais escura (30% da altura) e reboco em cima.
   // A cal riscada e a pedra aparente descem até o chão quase na mesma cor: o soco delas é só um tom abaixo.
   const sock = k.trimStyle === 'esgrafito' ? 0.87 : k.trimStyle === 'pedra' ? 0.8 : k.trimStyle === 'batente' ? 0.74 : k.trimStyle === 'rotula' ? 0.88 : k.trimStyle === 'machiya' ? 0.8 : 0.65;
-  const base = (hh: number) => ({ ys: [hh * 0.3], f: [sock, 1] });
+  // A casa de tábuas e a cabana de troncos da Nova Inglaterra assentam num alicerce baixo de pedra, não num soco alto.
+  const low = k.trimStyle === 'ianque' || k.trimStyle === 'troncos';
+  const base = (hh: number) => (low ? { ys: [0.012], f: [0.6, 1] } : { ys: [hh * 0.3], f: [sock, 1] });
   // Casa de dois materiais (`HouseKind.base`): a alvenaria de baixo tem cor própria e só a madeira de cima leva a cor sorteada.
   const hb = k.base && k.body !== 'round' ? baseTop(k.body, h) : 0;
   const walls: Part[] = hb
@@ -874,6 +880,8 @@ function wallGeometry(k: HouseKind, win: Col, far = false) {
     const gh = edo.kirizumaRise(d) - 0.012;
     for (const sg of [1, -1]) walls.push({ geo: tri([(sg * w) / 2, h, (sg * d) / 2], [(sg * w) / 2, h, (-sg * d) / 2], [(sg * w) / 2, h + gh, 0]), color: k.tone ?? '#ffffff', tint: 1 });
   }
+  // Nova Inglaterra: as empenas de tábua da Cape, da saltbox e do frontão do Revival Grego são parede, na cor dela.
+  if (isIanqueRoof(k.roof) && k.body !== 'round') walls.push(...ianqueGables(k.roof, w, h, d).map((geo) => ({ geo, color: k.tone ?? '#ffffff', tint: 1 })));
   // Terraço egípcio: o parapeito é a própria parede que passa do piso do terraço, então sobe com ela e leva a cor dela.
   if (k.roof === 'terraco' && k.body !== 'round' && k.body !== 'terrace') walls.push(...parapet(w, d, h, TERRACO_RIM).map((geo) => ({ geo, color: k.tone ?? '#ffffff', tint: 1 })));
   const parts: Part[] = [...walls, ...windowsFor(k.body, win, w, h, d, k.bright, k.trim, doorColor(k), k.trimStyle === 'tijolo', k.trimStyle === 'batente', far)];
@@ -1006,6 +1014,8 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
   let top = h;
   let chimTop: number | undefined;
   let chimW = 0.018;
+  // Telhado que já sabe onde fica a lareira (as casas da Nova Inglaterra): a chaminé de tijolo vai ali.
+  let chimSpot: Chimney | undefined;
   const round = body === 'round';
   const regional = gardenStudy ? architecture : undefined;
   if (regional && style !== 'reed' && style !== 'thatch') {
@@ -1083,6 +1093,16 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
       const c = (style === 'kirizuma' ? edo.kirizumaRoof : style === 'irimoya' ? edo.irimoyaRoof : edo.kayabukiRoof)(TOOLS, w, h, d);
       parts.push(...c.parts);
       top = c.top;
+      break;
+    }
+    case 'cape':
+    case 'grega':
+    case 'saltbox':
+    case 'federal': {
+      const c = ianqueRoof(TOOLS, style, w, h, d);
+      parts.push(...c.parts);
+      top = c.top;
+      chimSpot = c.chim;
       break;
     }
     case 'colonial': {
@@ -1254,7 +1274,11 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, penna
     }
   }
   let chim: [number, number, number] | null = null;
-  if (chimney && style !== 'dome' && !round) {
+  if (chimney && chimSpot && !round && !ox) {
+    const c = ianqueChimney(TOOLS, chimSpot, h);
+    parts.push(...c.parts);
+    chim = c.mouth;
+  } else if (chimney && style !== 'dome' && !round) {
     // Na empena holandesa a cumeeira corre para o fundo e a água é íngreme: a chaminé sai junto da cumeeira, senão vira um poste.
     const cx = w * (chimTop === undefined ? 0.26 : 0.13) + ox;
     const ct = chimTop ?? top;
