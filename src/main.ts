@@ -15,7 +15,6 @@ import { cleanDaily, dailyCalendar, dayStreak, noteDaily } from './ui/daily';
 import { VOLUME_STEP, parseVolumes, volumeText, type Volumes } from './ui/volume';
 import { LOOKOUT_MOVES, SITE_REWARD, type SiteKind } from './core/sites';
 import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
-import { mulberry32 } from './core/rng';
 import { T, rotateEdges } from './core/tiles';
 import { SYN_KINDS } from './core/synergy';
 import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, unkey, worldToHex } from './core/hex';
@@ -66,6 +65,7 @@ import { dbg, installDebugHooks } from './debugHooks';
 import { almanac } from './ui/almanac';
 import { help } from './ui/help';
 import { backup } from './ui/backup';
+import { autoplay } from './autoplay';
 import { gameOver } from './ui/gameOver';
 import { QUALITIES, QUALITY_NOTE, QualityControl, pickQ, qualityLabel, type QualityMode } from './quality';
 import { BENCH_SEED, BENCH_TILES, benchCpu, measurePerf, perf, runBench } from './bench';
@@ -2420,51 +2420,13 @@ window.addEventListener('resize', () => {
 
 // ------------------------------------------------------------------ modos especiais
 
-/** Joga N peças instantaneamente com a IA gulosa (captura de tela e teste de carga). */
-function autoPlace(n: number, infinite: boolean) {
-  if (infinite) game.stack = n + 10;
-  const t0 = performance.now();
-  const placed = [];
-  // Gerador próprio: com ?seed, o tabuleiro de exemplo sai igual a cada carga (capturas comparáveis).
-  const rand = mulberry32(game.seed ^ 0x5eed);
-  for (let i = 0; i < n && game.current; i++) {
-    const m = game.bestMove(rand);
-    if (!m) break;
-    game.rot = m.rot;
-    const res = game.place(m.q, m.r);
-    if (!res) break;
-    placed.push(res.placed);
-    // As jogadas entram na lista: o filme e a gravação refazem o mapa por elas.
-    moves.push([m.q, m.r, m.rot]);
-    noteTurn(res);
-    while (game.discardIfStuck());
-  }
-  if (moves.length >= hintMoves()) hud.hint.style.opacity = '0';
-  const logic = performance.now() - t0;
-  const t1 = performance.now();
-  world.placeInstant(placed, game.board);
-  const bake = performance.now() - t1;
-  hud.renderQuests(game.board.quests, shownTheme());
-  refreshTradeMarks();
-  minimap.rebuild(game.board.list, shownTheme().terrainColors, game.board.ports);
-  frameCamera(true);
-  refreshHud(true);
-  scheduleGameOver();
-  return { logic, bake, tiles: game.board.list.length };
-}
-
-let demoClock = 0;
-function demoStep(dt: number) {
-  demoClock += dt;
-  if (demoClock < 0.9 || !game.current) return;
-  demoClock = 0;
-  const m = game.bestMove();
-  if (!m) return;
-  hover = { q: m.q, r: m.r };
-  while (game.rot !== m.rot) rotate(1);
-  updateGhost();
-  setTimeout(() => place(m.q, m.r), 380);
-}
+// A jogada automática de `?auto`, `?stress`, `?demo`, da bancada e dos ganchos (src/autoplay.ts).
+const { autoPlace, demoStep } = autoplay({
+  hud, world, minimap, hintMoves, noteTurn, shownTheme, refreshTradeMarks, frameCamera, refreshHud, scheduleGameOver, rotate, updateGhost, place,
+  get game() { return game; },
+  get moves() { return moves; },
+  setHover: (h) => (hover = h),
+});
 
 // ------------------------------------------------------------------ laço
 
