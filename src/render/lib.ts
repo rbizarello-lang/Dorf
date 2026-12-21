@@ -3753,7 +3753,9 @@ export class Lib {
       this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
     }
     // As casas escavadas da Capadócia levam as normais suaves da rocha.
-    theme.houses.forEach((k, i) => CARVED_ROOFS.has(k.roof) && (this.softKeys.add(`wall:${i}`), this.softKeys.add(`roof:${i}`)));
+    theme.houses.forEach((k, i) => {
+      if (CARVED_ROOFS.has(k.roof)) this.softKeys.add(`wall:${i}`).add(`roof:${i}`);
+    });
     if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'praca' || theme.center === 'green' || theme.center === 'tufo' || theme.center === 'patio' || theme.center === 'camara' || theme.center === 'joka') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
     if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser' || theme.wonder?.core === 'porcelana') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;

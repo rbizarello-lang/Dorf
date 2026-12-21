@@ -13,11 +13,11 @@ Dezembro de 2026 (21/12). A rodada que a Holanda, os Alpes, o Egito, o Brasil e 
 Fato marcado com **[F]** foi lido numa fonte, listada no fim; **[C]** é conhecimento geral não conferido, como no `ESTUDO.md`.
 
 - **A vila morava na rocha.** Por volta do ano 1000 os capadócios escavavam as moradias no tufo, com vestíbulos, salões, cozinhas, depósitos, estábulos e capelas em volta de pátios, muitas vezes com a fachada esculpida **[F1][F2]**. Em Çanlı Kilise, Ousterhout contou uns 25 conjuntos de pátio, cada um com a sua capela **[F2][F3]**.
-- **O conjunto de pátio** tem o pátio aberto num lado e cercado pelos outros três; a fachada do fundo é alta e simétrica, com arcos sobrepostos e arcos em ferradura, visível de longe **[F5][F6]**. Em Açıksaray, as fachadas parecem prédios de vários andares, com dois ou três registros de nichos em ferradura, e há estábulos abobadados ao pé da rocha **[F7]**. Selime tem mais de 100 m de frente ao longo do paredão, com dois pátios e a cozinha de teto piramidal com chaminé no meio **[F8]**.
+- **O conjunto de pátio** tem o pátio aberto num lado e cercado pelos outros três; a fachada do fundo é alta e simétrica, com arcos sobrepostos e arcos em ferradura, visível de longe **[F4][F5]**. Em Açıksaray, as fachadas parecem prédios de vários andares, com dois ou três registros de nichos em ferradura, e há estábulos abobadados ao pé da rocha **[F6]**. Selime tem mais de 100 m de frente ao longo do paredão, com dois pátios e a cozinha de teto piramidal com chaminé no meio **[F7]**.
 - **Casa construída:** não achei fonte para a casa comum de alvenaria nem para a forma dela **[C]**. O casario de pedra lavrada de arcos e balcões de Ürgüp, Mustafapaşa e Avanos é dos séculos XVIII e XIX **[C]**. A casa de cúpula não tem fonte: na Capadócia a cúpula é da igreja.
-- **Pombais:** existiam, com data de origem incerta; a pintura colorida em volta dos buracos (branco com vermelho, preto, azul ou verde, cravos, ciprestes) é do século XVIII em diante **[F11]**. Em Çanlı, os conjuntos maiores têm pombais no alto **[F3]**.
-- **Cor:** o vermelho em padrões geométricos e cruzes pintadas na rocha é antigo (as igrejas do período iconoclasta) **[F1][F6]**; o azul fica nos afrescos de dentro **[C]**. O tufo é rosado, branco e ocre nos vales de Göreme **[C]**.
-- **Lagares e cisternas:** o lagar escavado tem o piso de pisa mais alto, o furo de escoamento e a cuba embaixo; muitos estão nas absides de igrejas abandonadas **[F10]**.
+- **Pombais:** existiam, com data de origem incerta; a pintura colorida em volta dos buracos (branco com vermelho, preto, azul ou verde, cravos, ciprestes) é do século XVIII em diante **[F9]**. Em Çanlı, os conjuntos maiores têm pombais no alto **[F3]**.
+- **Cor:** o vermelho em padrões geométricos e cruzes pintadas na rocha é antigo (as igrejas do período iconoclasta) **[F1][F5]**; o azul fica nos afrescos de dentro **[C]**. O tufo é rosado, branco e ocre nos vales de Göreme **[C]**.
+- **Lagares e cisternas:** o lagar escavado tem o piso de pisa mais alto, o furo de escoamento e a cuba embaixo; muitos estão nas absides de igrejas abandonadas **[F8]**.
 
 ## Onde divergia
 
@@ -47,14 +47,14 @@ Fato marcado com **[F]** foi lido numa fonte, listada no fim; **[C]** é conheci
 
 ## Fontes
 
-As fontes 7 a 10 são de um site de divulgação (cappadociahistory.com), não revisado por pares.
+As fontes 6 a 8 são de um site de divulgação (cappadociahistory.com), não revisado por pares.
 
 1. Rock-cut architecture of Cappadocia (Wikipédia): https://en.wikipedia.org/wiki/Rock-cut_architecture_of_Cappadocia
 2. R. Ousterhout, sobre os mosteiros e as moradias de pátio (Biblical Archaeology Society): https://library.biblicalarchaeology.org/article/monasteries/
 3. Çanlı Kilise (Wikipédia): https://en.wikipedia.org/wiki/%C3%87anl%C4%B1_Kilise
-5. Artigo sobre os conjuntos de pátio escavados (METU): https://open.metu.edu.tr/bitstream/handle/11511/50836/153-169.pdf
-6. "Rock-cut façades: conveyors of false monumentality in Byzantine Cappadocia" (Byzantine and Modern Greek Studies): https://core-prod.cambridgecore.org/core/journals/byzantine-and-modern-greek-studies/article/rockcut-facades-conveyors-of-false-monumentality-in-byzantine-cappadocia/A8ACBC810806BFBC21270CB65DF7EF0B
-7. Açıksaray: https://cappadociahistory.com/post/açık-saray-gulşehir
-8. Selime: https://www.cappadociahistory.com/post/selime-castle
-10. Espaços agrícolas escavados: https://cappadociahistory.com/post/agricultural-cave-spaces
-11. Pombais da Capadócia (DergiPark): https://dergipark.org.tr/en/download/article-file/802605
+4. Artigo sobre os conjuntos de pátio escavados (METU): https://open.metu.edu.tr/bitstream/handle/11511/50836/153-169.pdf
+5. "Rock-cut façades: conveyors of false monumentality in Byzantine Cappadocia" (Byzantine and Modern Greek Studies): https://core-prod.cambridgecore.org/core/journals/byzantine-and-modern-greek-studies/article/rockcut-facades-conveyors-of-false-monumentality-in-byzantine-cappadocia/A8ACBC810806BFBC21270CB65DF7EF0B
+6. Açıksaray: https://cappadociahistory.com/post/açık-saray-gulşehir
+7. Selime: https://www.cappadociahistory.com/post/selime-castle
+8. Espaços agrícolas escavados: https://cappadociahistory.com/post/agricultural-cave-spaces
+9. Pombais da Capadócia (DergiPark): https://dergipark.org.tr/en/download/article-file/802605

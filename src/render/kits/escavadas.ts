@@ -70,7 +70,10 @@ function arch(x: number, y: number, z: number, w: number, h: number, seg = 6): T
   return [new THREE.PlaneGeometry(w, h).translate(x, y + h / 2, z), new THREE.CircleGeometry(w / 2, seg, 0, Math.PI).translate(x, y + h, z)];
 }
 
-/** Arco em ferradura: o meio disco passa da meia volta e fecha um pouco abaixo da nascença, como nas fachadas bizantinas. */
+/**
+ * Arco em ferradura: o meio disco passa da meia volta e fecha um pouco abaixo da nascença, como nas fachadas bizantinas. Os
+ * pés direitos ficam mais estreitos que a corda de propósito: é o recuo da ferradura sobre o vão.
+ */
 function horseshoe(x: number, y: number, z: number, w: number, h: number, seg = 7): THREE.BufferGeometry[] {
   const over = 0.35;
   return [new THREE.PlaneGeometry(w * 0.86, h).translate(x, y + h / 2, z), new THREE.CircleGeometry(w / 2, seg, -over, Math.PI + 2 * over).translate(x, y + h, z)];

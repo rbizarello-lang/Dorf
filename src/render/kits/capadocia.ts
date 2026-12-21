@@ -503,7 +503,7 @@ export function tufoCenterParts(P: Prims, era: number, c: TufoColors, o: { patio
   const horse = (w: number, h: number): THREE.BufferGeometry[] => {
     const r = w / 2, cy = h - r, t0 = 0.5;
     return [
-      P.box(2 * r * Math.cos(t0), Math.max(cy, 0.0005), 0.002).translate(0, 0, 0),
+      P.box(2 * r * Math.cos(t0), Math.max(cy, 0.0005), 0.002),
       new THREE.CircleGeometry(r, 8, -t0, Math.PI + 2 * t0).translate(0, cy, 0.0005),
     ];
   };
