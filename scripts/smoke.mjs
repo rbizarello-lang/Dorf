@@ -102,6 +102,10 @@ const BUDGET = {
   // Em 2026-12-11 a mesma cena dava 156 draw calls (98% do teto), ~6 mil instâncias e 72 MB: os tetos ficaram os de antes.
   // Em 2026-12-18 (A7, marcos gerados pelos scripts do Blender portados) a main dava 76 MB e a mudança 78, em duas rodadas; depois de
   // forçar a coleta, 76,8 → 77,8 MB (o código dos geradores; as malhas ficam fora do heap). O teto da memória subiu de 78 para 80.
+  // Em 2026-12-21 a troca do Chrome do Playwright (159 → 161, playwright-core 1.66) deu 81 MB na mesma main que media 77 no Chrome 159,
+  // com o pacote do mesmo tamanho. O heap separado por partes (snapshot com coleta forçada, mesma cena, mesmo navegador do contêiner)
+  // não mudou nesse tempo: 71,8 MB em 49e1ccd (11/12) e 73,3 MB em b394769 (21/12), cerca de 35 MB de arrays (10,5 do mapa do chão)
+  // e 12 MB de código compilado. Os 4 MB a mais são do navegador, não do jogo: a medida passou a 81 e o teto a 86.
   base: {
     // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
     // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
@@ -111,7 +115,7 @@ const BUDGET = {
     'instâncias': [15920, 18300],
     'triângulos de chão por peça': [1106, 1270],
     'bytes de chão por peça': [61513, 70700],
-    'memória JS (MB)': [62, 80],
+    'memória JS (MB)': [81, 86],
     cortes: [0, 0],
     // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
     // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os
