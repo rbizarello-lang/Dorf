@@ -1,6 +1,6 @@
 # Ensaios do tabuleiro: teste de cada um antes de virar padrão · 21 de dezembro de 2026
 
-Os ensaios de `src/render/boardClarity.ts` (PR #241, do Astra) estão na `main` desligados. Esta rodada pôs cada um sozinho no smoke inteiro, na cena inteira e nos orçamentos, mediu o custo com mais cuidado e tirou capturas antes e depois na mesma pose, para o Roger escolher o que promover. **Nada foi ligado por padrão.**
+Os ensaios de `src/render/boardClarity.ts` (PR #241, do Astra) estão na `main` desligados. Esta rodada pôs cada um sozinho no smoke inteiro, na cena inteira e nos orçamentos, mediu o custo com mais cuidado e tirou capturas antes e depois na mesma pose, para o Roger escolher o que promover. Nada foi ligado por padrão naquela rodada; a escolha dele veio no mesmo dia (abaixo).
 
 ## Como foi conferido
 
@@ -45,8 +45,16 @@ Conselho à parte (Fable 5.2): concorda com a ordem; lembra que a RTX 3060 em 4K
 
 `mesa-egito.jpg`, `mesa-holanda.jpg`, `mesa-maquete.jpg`, `jardins-holanda-perto.jpg`, `jardins-holanda-100.jpg`, `jardins-novainglaterra.jpg`, `jardins-capadocia.jpg`. `invisiveis-diferenca.jpg` marca em vermelho os pixels que mudam com `lotes=verdes` na Holanda: só o que anda (gente, barcos, aves, pás, fumaça). Os outros ensaios invisíveis dão a mesma mancha (0,5% a 0,7% dos pixels acima de 12 níveis, a mesma faixa da vida em movimento).
 
+## Promovidos a padrão (21/12/2026)
+
+O Roger escolheu ligar **`agua=indexada` e `blocos=justos`** por padrão. Os outros ficam desligados, à espera da medida na RTX 3060 ou do olho dele.
+
+- **Só no computador.** No toque os dois continuam desligados: o celular está em pausa e os ensaios nunca foram conferidos nele. `?agua=base` e `?blocos=base` voltam ao de antes, sozinhos ou juntos; as chaves antigas (`agua=indexada`, `blocos=justos`) dão o padrão.
+- **Medida do smoke na mesma `main` (89a4f03), novo × antigo:** 300 peças na Alta, de perto 234 × 244 draw calls e 3,09 × 3,22 milhões de triângulos; mapa inteiro 186 × 184 draw calls (oscilação da rodada) e 1,45 × 1,46 milhão; memória JS 106 × 109 MB; na Baixa 102 × 103 e 91 × 94 MB. Os tetos de perto baixaram junto (`BUDGET`).
+- **O recorte não apaga nada:** a caixa cresce com cada vértice escrito no bloco e nunca encolhe, e a única onda que desloca o chão e a água (`rippleY`, até 0,092) cabe na folga dela (0,1). Na prática, com o mundo congelado, hora dourada e Média, a mesma vista desenhada com o recorte e sem recorte nenhum saiu idêntica pixel a pixel na Holanda e nos Alpes (Relevo), com 10 e 4 chamadas a menos. Numa segunda vista a câmera ainda não tinha assentado (as duas capturas de controle já diferiam entre si), então ela não prova nada.
+- **Caminho antigo coberto:** o caso de cena `agua-e-blocos-base` roda na CI com as duas chaves, e o fluxo `Ensaios` roda o smoke e a cena inteiros com elas.
+
 ## O que ficou de fora
 
 - Medida em GPU real (RTX 3060), que fica para a sessão no PC do Roger: uma chave por vez, depois o conjunto, em 4K, de perto e aberto.
-- Os ensaios continuam desligados no toque; promover a padrão precisa decidir se o caminho novo vale também no celular (em pausa) ou se o antigo fica só para ele.
-- Ao promover: tirar a chave, regravar as referências do `compare` e dos `docs/screens`, e baixar os tetos do `BUDGET` onde houver ganho.
+- Levar os dois padrões ao toque quando o celular sair da pausa: aí o caminho antigo e as chaves `=base` podem sair do código.
