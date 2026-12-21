@@ -35,6 +35,25 @@ type Put = (geo: THREE.BufferGeometry, color: Col, extra?: Partial<SPart>) => vo
  * salão do chefe de cumeeira arqueada e cabeças de dragão, o entreposto de cais, armazéns e guindaste, e o burgo de Bryggen com a
  * igreja de madeira em cruz. `flags` = [x, y, z, altura] dos mastros, que levam a cor da casa.
  */
+/** Raio da praça que a peça inicial reserva ao Centro, em unidades do kit (0,3 × `centerScale` no mundo), com folga para a borda. */
+const PLAZA_R = 0.29;
+
+/** Encolhe por igual a era cujo desenho passa da praça reservada (o cais e a fileira de Bryggen chegavam a 0,34 e encostavam na mata). */
+function fitPlaza(parts: SPart[], flags: [number, number, number, number][]): { parts: SPart[]; flags: [number, number, number, number][] } {
+  // Uma geometria pode servir a mais de uma parte: mede e encolhe cada uma uma vez só.
+  const geos = new Set(parts.map((p) => p.geo));
+  let r = 0;
+  for (const g of geos) {
+    const pos = g.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) r = Math.max(r, Math.hypot(pos.getX(i), pos.getZ(i)));
+  }
+  for (const [x, , z] of flags) r = Math.max(r, Math.hypot(x, z) + 0.01);
+  if (r <= PLAZA_R) return { parts, flags };
+  const k = PLAZA_R / r;
+  for (const g of geos) g.scale(k, k, k);
+  return { parts, flags: flags.map(([x, y, z, h]) => [x * k, y * k, z * k, h * k]) };
+}
+
 export function tunCenterParts(P: Prims, era: number, c: TunColors): { parts: SPart[]; flags: [number, number, number, number][] } {
   const parts: SPart[] = [];
   const add: Put = (geo, color, extra = {}) => { parts.push({ geo, color, ...extra }); };
@@ -169,7 +188,7 @@ export function tunCenterParts(P: Prims, era: number, c: TunColors): { parts: SP
     }
     // Pilha de lenha, de toras empilhadas, atrás.
     for (const [dy, n] of [[0, 4], [0.0085, 3], [0.017, 2]] as const) for (let i = 0; i < n; i++) add(P.cyl(0.0045, 0.0045, 0.05, 6).rotateZ(Math.PI / 2).translate(0.01, dy + 0.0045, -0.145 + (i - (n - 1) / 2) * 0.0095), c.log);
-    return { parts, flags: [] };
+    return fitPlaza(parts, []);
   }
 
   // ------------------------------------------------------------------------------------------ Era 1: o salão do chefe
@@ -202,9 +221,9 @@ export function tunCenterParts(P: Prims, era: number, c: TunColors): { parts: SP
     // A pedra rúnica em pé na frente, com as runas pintadas de vermelho.
     const rx = -0.1, rz = Z + W + 0.07;
     add(loft([rect(0, 0.012, 0.0055, rx, rz), rect(0.03, 0.0112, 0.005, rx, rz), rect(0.062, 0.0095, 0.0045, rx, rz), rect(0.074, 0.0045, 0.0035, rx, rz)], [true, true]), '#8d8a83', { soft: 60 });
-    for (let i = 0; i < 6; i++) add(P.box(0.0016, 0.007, 0.001, rx - 0.004 + (i % 2) * 0.008, 0.012 + i * 0.0085, rz + 0.0054).rotateZ(0), RUNE);
+    for (let i = 0; i < 6; i++) add(P.box(0.0016, 0.007, 0.001, rx - 0.004 + (i % 2) * 0.008, 0.012 + i * 0.0085, rz + 0.0054), RUNE);
     add(P.box(0.014, 0.0015, 0.001, rx, 0.058, rz + 0.0049), RUNE);
-    return { parts, flags: [[-0.2, 0, 0.12, 0.25], [0.2, 0, 0.12, 0.25]] };
+    return fitPlaza(parts, [[-0.2, 0, 0.12, 0.25], [0.2, 0, 0.12, 0.25]]);
   }
 
   // ------------------------------------------------------------------------------------------ Era 2: o entreposto
@@ -249,7 +268,7 @@ export function tunCenterParts(P: Prims, era: number, c: TunColors): { parts: SP
     barrel(0.0, DY, 0.14); barrel(0.017, DY, 0.152);
     bale(-0.09, DY, 0.115, c.white); bale(-0.09, DY + 0.012, 0.117, c.ochre, 0.2); bale(-0.07, DY, 0.14, c.white, 0.3);
     bale(0.07, DY, 0.15, c.ochre); bale(0.09, DY, 0.12, c.white, -0.2);
-    return { parts, flags: [[-0.235, DY, 0.2, 0.22]] };
+    return fitPlaza(parts, [[-0.235, DY, 0.2, 0.22]]);
   }
 
   // ------------------------------------------------------------------------------------------ Era 3: o burgo
@@ -292,5 +311,5 @@ export function tunCenterParts(P: Prims, era: number, c: TunColors): { parts: SP
     arched(cx + L / 2 + 0.0005, cz, Math.PI / 2, 0.016, 0.026);
     add(P.box(0.003, 0.032, 0.018, cx - L / 2 - 0.0005, 0, cz), c.door);
   }
-  return { parts, flags: [[-0.245, 0, 0.19, 0.22]] };
+  return fitPlaza(parts, [[-0.245, 0, 0.19, 0.22]]);
 }

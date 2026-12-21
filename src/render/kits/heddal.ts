@@ -200,7 +200,8 @@ export function heddalParts(P: Prims, [c0, c1, c2]: [Col, Col, Col], win: Col): 
     add(loft([sq(yb, w0), sq(yt, w1)], [false, false]), c0, { grad: [0.8, 1.1, yb, yt] });
     add(loft([sq(yt - 0.006 * s, w1 + 0.002), sq(yt, w1 + 0.01 * s), sq(yt + 0.007 * s, w1 + 0.01 * s)], [false, true]), shade(c0, 1.3));
     for (let k = 0; k < 4; k++) {
-      const a = (k * Math.PI) / 2, r = w1 + 0.001, wy = yt - 0.048 * s;
+      // O belfrei afina para cima: a folha encosta na parede onde ela é mais larga, na base da folha (senão some dentro dela).
+      const wy = yt - 0.048 * s, a = (k * Math.PI) / 2, r = w0 + ((w1 - w0) * (wy - 0.004 * s - yb)) / (yt - yb) + 0.001;
       add(onFace(pane(0.026 * s, 0.04 * s), a, r - 0.0003, wy - 0.002 * s, cx, 0), shade(c2, 0.8));
       add(onFace(pane(0.018 * s, 0.032 * s), a, r + 0.0005, wy + 0.001 * s, cx, 0), win, { glow: 1 });
     }
