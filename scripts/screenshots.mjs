@@ -1,7 +1,8 @@
 // Captura telas e métricas do protótipo com o Chromium headless.
 // Uso: npm run build && node scripts/screenshots.mjs [baseUrl]
 import { launch } from './browser.mjs';
-import { canCapture, waitForVisualReady, writeVisualMetadata } from './visual-ready.mjs';
+import { capturePage } from './capture-page.mjs';
+import { canCapture, waitForVisualReady } from './visual-ready.mjs';
 import fs from 'node:fs';
 
 const base = (process.argv[2] ?? process.env.BASE ?? 'http://127.0.0.1:4173/').replace(/\/?$/, '/');
@@ -42,17 +43,9 @@ try {
     const options = s.mobile
       ? { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
       : { viewport: { width: 1440, height: 860 } };
-    const ctx = await browser.newContext(options);
-    try {
-      const page = await ctx.newPage();
-      const errors = [];
-      page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-      page.on('pageerror', (e) => errors.push(String(e)));
-      const url = `${base}?${s.q}`;
-      const path = `${out}/${s.name}.png`;
-      const timeoutMs = s.timeout ?? 90_000;
-      await page.goto(url);
-      let ready = await waitForVisualReady(page, { timeoutMs, minWaitMs: s.wait });
+    const timeoutMs = s.timeout ?? 90_000;
+    // O que cada vista faz depois da primeira espera (prévia do fantasma, das interações, etapas do comércio).
+    const etapas = async (page, ready) => {
       if (canCapture(ready) && (s.ghost || s.synergy)) {
         if (s.ghost) await page.evaluate(() => window.__ghostBest());
         else console.log('interações na prévia:', await page.evaluate(() => window.__ghostSynergy()));
@@ -76,18 +69,13 @@ try {
           if (!canCapture(ready)) break;
         }
       }
-      const captured = canCapture(ready);
-      if (captured) await page.screenshot({ path, timeout: s.timeout ?? 120_000 });
-      const stats = captured ? await page.evaluate(() => window.__stats) : null;
-      const metadata = await writeVisualMetadata(path, { url, ...options, captured, ready, stats, errors });
-      if (ready.status === 'limitado') console.warn(s.name, 'aviso:', ready.reasons.join(', '), metadata);
-      if (!captured) {
-        process.exitCode = 1;
-        console.error(s.name, ready.status, ready.reasons.join(', '), metadata);
-      } else console.log(s.name, ready.status, JSON.stringify(stats), errors.length ? `ERR ${errors.join(' | ')}` : '');
-    } finally {
-      await ctx.close();
-    }
+      return ready;
+    };
+    const { ready, captured, stats, errors } = await capturePage(browser, {
+      name: s.name, url: `${base}?${s.q}`, path: `${out}/${s.name}.png`,
+      options, contexto: true, minWaitMs: s.wait, timeoutMs, screenshotTimeout: s.timeout ?? 120_000, etapas,
+    });
+    if (captured) console.log(s.name, ready.status, JSON.stringify(stats), errors.length ? `ERR ${errors.join(' | ')}` : '');
   }
 } finally {
   await browser.close();

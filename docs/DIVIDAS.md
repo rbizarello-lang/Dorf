@@ -52,10 +52,10 @@ Linhas em 2026-10-14. Passam de ~800 e juntam responsabilidades:
 
 ## 3. Outras dívidas
 
-- **Scripts de captura duplicados:** `scripts/shot.mjs` (23 linhas) e `scripts/screenshots.mjs` (79) repetem o laço de abrir a página, esperar e coletar erros do console. A porta `4173` está fixa em `shot.mjs`, `screenshots.mjs` e `stress.mjs` (só os dois últimos aceitam argumento); faça `shot.mjs` ler a base de `BASE` ou de argumento, como o `stress.mjs`, e dispensar as cópias por porta.
+- **Scripts de captura duplicados (feito em 21/12/2026):** o laço de abrir a página, coletar erros do console, esperar, fotografar e gravar os metadados saiu para `scripts/capture-page.mjs` (`capturePage`), usado por `shot.mjs` (33 linhas, eram 48) e `screenshots.mjs` (82, eram 94); o que difere (contexto por vista, prazo do `goto`, tipos de erro coletados, etapas de fantasma, interações e comércio) vai por parâmetro. A interface, as variáveis de ambiente e o JSON de metadados não mudaram. A base já vinha de `BASE` em `shot.mjs` e `screenshots.mjs`; só o `stress.mjs` ainda tem a porta `4173` fixa.
 - **Exports sem uso fora do próprio arquivo:** resolvido em 02/12/2026 (Q4 do plano de otimização). O `knip` (`knip.json`, `npm run knip`) entrou no `check` e na CI; a primeira rodada tirou o `export` de 27 valores e 48 tipos que só o próprio arquivo usa e apagou quatro funções e uma constante que ninguém usava (`stageChanges`, `waterScore`, `pathsFor`, `TERRAIN_COUNT`; `lean` e `pyramid` saíram da reexportação de `lib.ts`).
 - **Código morto:** o `tsc` estrito pega variável e parâmetro local sem uso, e o `knip` pega export sem uso.
-- **Tipagem dos ganchos:** cada gancho repete `(window as unknown as {...})`. Em `debugHooks.ts`, declare uma interface `DebugWindow` uma vez.
+- **Tipagem dos ganchos (feito em 21/12/2026):** a interface `DebugWindow` e o `dbg` (um cast só) ficam em `debugHooks.ts`; `debugHooks.ts` e `main.ts` usam `dbg.__x`. Restam só `sceneHooks`, `buildPlaced` e o `claude?.hot` do main.ts.
 - **Sem lint nem formatador** (decisão registrada no AGENTS.md). Ao quebrar o `main.ts`, o estilo precisa ser seguido na mão.
 - **Documentação:** o AGENTS.md foi auditado nesta etapa (mapa do código, tabela de ganchos, modos, `?demo`, `msaa`). O README (`src/main.ts` na árvore de arquivos, linha 164) ainda não lista os módulos novos; confira junto com a quebra do `main.ts`.
 - **FPS em GPU real** continua sem medida (o D1 `?bench` ajuda).
