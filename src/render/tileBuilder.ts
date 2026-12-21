@@ -23,6 +23,7 @@ import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta } from './l
 import { coreBase, HOUSE_HEIGHT_MAX, HOUSE_LOT_MAX, MARK_SPAN, rhythm, SAIL_HUB, type CoreMark } from './villageMark';
 import { PADDY_STAGE } from './groundMesh';
 import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
+import { TERMINUS_RESERVE, TERMINUS_SCALE, TERMINUS_SIDE } from './kits/terminus';
 
 // `corner` e `edgeMid` fazem seno e cosseno a cada chamada e entram nos laços de cada vértice (distância à borda, arrimos): guarda por índice.
 /** Comporta no relevo suave: o espelho do arrozal de baixo cresce este tanto e mede a altura da água a esta distância do centro. */
@@ -155,7 +156,7 @@ const EGG_HULL = 0.068;
 const EGG_STEP = 0.045;
 const EGG_PLANT = /^(crop:|grass|flower|bush|reed)/;
 /** Monumento (`size` no efeito 'kit'): o que é construção e ele não pode cobrir; o que é solto e sai do chão dele; e o quanto ele encolhe, no máximo, para caber. */
-const EGG_SOLID = /^(wall:|well|landmark|station|special:|mill|silo|gate:|bridge|pier|site:|peak|hill|shaduf|apiary|egg:|icecamp|icehole|moored|mine|ore)/;
+const EGG_SOLID = /^(wall:|well|landmark|station|terminus|special:|mill|silo|gate:|bridge|pier|site:|peak|hill|shaduf|apiary|egg:|icecamp|icehole|moored|mine|ore)/;
 // A mureta do quintal da casa (rodada 2 do visual) é solta: sem isso ela atravessava o lavadouro no quintal da casa da
 // margem. Ela é comprida (esticada em x), então sai pela ponta mais perto, não pelo centro; o disco de grama do quintal fica.
 const EGG_LOOSE = /^(rock|stump|berry|logs|ground:|animal|fauna:|lily|fence|mureta)/;
@@ -2700,9 +2701,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Estação (ou pousada) no fim da linha.
       const [mx, mz] = edgeMid(road.idx[0]);
       const ux = mx / INR, uz = mz / INR;
-      const sx = ux * 0.3 - uz * 0.16, sz = uz * 0.3 + ux * 0.16;
-      D('station', sx, BED_Y, sz, yawTo(ux, uz), 1, WHITE);
-      reserved.push([sx, sz, 0.15]);
+      // Com `theme.terminus` a construção é a do tema, um pouco mais recuada; sem ele, a `station` de sempre.
+      const side = theme.terminus ? TERMINUS_SIDE : 0.16;
+      const sx = ux * 0.3 - uz * side, sz = uz * 0.3 + ux * side;
+      D(theme.terminus ? 'terminus' : 'station', sx, BED_Y, sz, yawTo(ux, uz), theme.terminus ? TERMINUS_SCALE : 1, WHITE);
+      reserved.push([sx, sz, theme.terminus ? TERMINUS_RESERVE : 0.15]);
     }
     // Portal sobre a via, na primeira borda de linha que encosta num setor de vila.
     const gates = gatesOf(theme);

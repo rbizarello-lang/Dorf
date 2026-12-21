@@ -17,6 +17,7 @@ import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeW
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
+import { terminusGeometry } from './kits/terminus';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as anc from './kits/ancias';
@@ -3750,6 +3751,10 @@ export class Lib {
     set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'tower' ? kit(prov.towerMillParts(lw, lr, ld, theme.window, DOOR)) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
     if (theme.mill === 'windpump') set('rotor', rotorGeometry());
     gatesOf(theme).forEach((g, i) => set(`gate:${i}`, gateGeometry(g.style, g.colors)));
+    if (theme.terminus) {
+      const h0 = theme.houses[0], h1 = theme.houses[1] ?? h0;
+      set('terminus', terminusGeometry(PRIMS, theme.terminus, { wall: h0.walls[0], roof: h0.roofs[0], wall2: h1.walls[0], roof2: h1.roofs[0], trim: h0.trim ?? '#f1e6d2', wood: theme.trunk, rock: theme.rock, window: theme.window, door: DOOR }));
+    }
     if (theme.bridge) set('bridge', bridgeGeometry(theme.bridge.style, theme.bridge.colors));
     // Campo em faixas: a tulipa (Holanda) usa o kit de sempre; a lavanda (Provença) vira a touceira comprida da fileira.
     const band = bandCrop(theme);

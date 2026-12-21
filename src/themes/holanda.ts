@@ -48,6 +48,7 @@ export const holanda: Theme = {
   roadDetail: '#7a4636',
   sleeper: '#5a4a3e',
   vehicle: 'cart',
+  terminus: 'dikeinn',
   vehicleColors: ['#6a4a34', '#c9a24a'],
   forest: [
     // Pôlder do século XVII (estudo da vegetação): a alameda é de amieiros desramados, como a de Middelharnis (Hobbema,

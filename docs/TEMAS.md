@@ -263,7 +263,7 @@ O tema fundido ganhou identidade própria em tudo o que se vê de longe. Os nome
 
 Critério: quantos dos 8 temas (e dos temas base) melhoram, quanto o kit muda a leitura da miniatura e o custo provável (variar um kit existente é mais barato que um kit novo).
 
-**Situação em 01/10/2026:** feitos os itens 1, 3, 4, 5, 6, 7, 8, 9, 10 e 11. Ficam pendentes o 2 (a roda-d'água já existe como construção interna da vila na beira do rio, mas não como `MillStyle`), o cipreste em alameda do 10 e o 12.
+**Situação em 01/10/2026:** feitos os itens 1, 3, 4, 5, 6, 7, 8, 9, 10 e 11. Ficam pendentes o 2 (a roda-d'água já existe como construção interna da vila na beira do rio, mas não como `MillStyle`) e o cipreste em alameda do 10; o 12 saiu em 21/12/2026.
 
 Como os novos kits entram num tema:
 
@@ -282,4 +282,4 @@ Como os novos kits entram num tema:
 9. ✓ **Culturas: batata, linho, amoreira (`CropStyle`: `potato`, `flax`, `mulberry`).** Substituem aproximações com `lavender` (Egito, Viking, Andes) e completam a Song (seda).
 10. ✓ **Árvores: salgueiro, pinheiro-manso, palmeira-de-cera (`TreeGeo`: `willow`, `umbrella`, `waxpalm`).** Melhoram a silhueta da Song, da Toscana e dos Andes; cipreste em alameda (fileira ao longo da estrada) é um extra de layout.
 11. ✓ **Barcos: vela quadrada do Nilo e vapor de pás (`BoatKind`: `nile`, `paddle`).** Deixam Egito e Velho Oeste fiéis à época; o primeiro tira a dependência da falua, de vela latina.
-12. **Estação de fim de linha por tema.** Se ainda não houver, uma plataforma de madeira com caixa d'água no Oeste e um pouso de tropa na Estrada Real reforçariam a identidade da linha (terreno 5) em cada época.
+12. ✓ **Estação de fim de linha por tema (`Theme.terminus`, 21/12/2026).** Cada tema do catálogo tem a sua: estalagem de dique com postes de amarração (Holanda), caravançarai de adobe com bebedouro (Egito), casa de chá do Tokaido com noren e lanterna (Oriente), venda de beira de estrada com alpendre (Brasil), abrigo de trenó de toras com telhado de turfa (Inverno), estação de chalé com caixa-d'água de locomotiva e para-choque (Alpes), relais de pedra com bebedouro (Provença), armazém geral de tábuas com varanda (Nova Inglaterra) e han seljúcida com portal ogival (Capadócia). Mecanismo em `docs/MECANISMOS.md`.

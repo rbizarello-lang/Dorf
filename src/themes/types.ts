@@ -490,6 +490,9 @@ type MillStyle =
   | 'engenho'; // engenho de açúcar: casa caiada com roda d'água, chaminé de tijolo e cana empilhada
 
 /** Portal sobre a estrada na entrada da vila. */
+/** Construção do fim de linha (peça com uma só borda de estrada ou trilho): `dikeinn` estalagem de dique, `khan` caravançarai de adobe, `chaya` casa de chá do Tokaido, `venda` venda de beira de estrada, `sleighshed` abrigo de trenó, `chalet` estação de chalé, `relais` posto de muda de pedra, `store` armazém geral, `seljukhan` han seljúcida. */
+export type TerminusStyle = 'dikeinn' | 'khan' | 'chaya' | 'venda' | 'sleighshed' | 'chalet' | 'relais' | 'store' | 'seljukhan';
+
 export type GateStyle =
   | 'torii' // dois pilares e duas travessas, a de cima recurvada
   | 'paifang' // três vãos com telhadinhos
@@ -744,6 +747,8 @@ export interface Theme {
    * (sem gastar o gerador da peça). Omitir = vale `gate`.
    */
   gates?: { style: GateStyle; colors: [string, string] }[];
+  /** Construção do fim de linha no lugar do kit genérico `station`. Omitir = a `station` de sempre. Sem sorteio; cores do tema (`houses[0]`, `houses[1]`, `rock`, `trunk`, `window`). */
+  terminus?: TerminusStyle;
   /** Ponte sobre rio de 2 bordas com vila numa margem: [estrutura, detalhe]. Omitir = sem ponte. */
   bridge?: { style: BridgeStyle; colors: [string, string] };
 

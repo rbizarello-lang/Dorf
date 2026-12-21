@@ -60,6 +60,7 @@ const ALL = [
   ['wonder-span', '40'],
   ['details'],
   ['luzes'],
+  ['terminus'],
   ['aves'],
   ['ritmo'],
   ['eggs'],

@@ -59,6 +59,7 @@ export const egito: Theme = {
   roadDetail: '#b8925a',
   sleeper: '#8a6a3e',
   vehicle: 'caravan',
+  terminus: 'khan',
   vehicleColors: ['#b5533a', '#2a4b8d'],
   forest: [
     // Tamareira e palmeira-dum (a do tronco em forquilha, sagrada, de frutos achados nas tumbas) junto da água; o sicômoro

@@ -40,6 +40,7 @@ export const capadocia: Theme = {
   roadDetail: '#a88a6a',
   sleeper: '#5f4939',
   vehicle: 'oxcart',
+  terminus: 'seljukhan',
   vehicleColors: ['#8a5a44', '#5e4c42'],
   // O fundo dos vales: álamos em fila na beira do riacho, nogueiras e damasqueiros de copa redonda e salgueiros.
   // Mata do estudo da vegetação: o álamo de copa aberta dos vales (o colunar é do século XVIII), o damasqueiro em flor dos
