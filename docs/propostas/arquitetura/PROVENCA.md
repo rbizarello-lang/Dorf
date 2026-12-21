@@ -27,7 +27,7 @@ O que destoava, nas capturas da `main` (`722644e`, `seed=11`, 90 peças, Alta):
 
 `?arquitetura=base` devolve as casas e os enfeites de antes (`HOUSES_BEFORE`, `DETAILS_BEFORE`).
 
-Uma mudança vale também com a chave, por não ter forma antiga a guardar: a génoise da telha-canal de duas águas passou de caixas a faixas (`genoiseRow`, a mesma figura com menos triângulos, para a bastide caber no teto de `tests/house-lod.ts`). A fileira (`Theme.rows`), que a chave desliga, encosta todas as casas extras da rua, não só a casa de aldeia, como na Holanda: o mas e o cabanon também entram nela.
+Uma mudança vale também com a chave, por não ter forma antiga a guardar: a génoise da telha-canal de duas águas passou de caixas a faixas (`genoiseRow`, a mesma figura com menos triângulos, para a bastide caber no teto de `tests/house-lod.ts`). A fileira (`Theme.rows`), que a chave desliga, encosta todas as casas extras da rua, não só a casa de aldeia, como na Holanda: o mas e o cabanon também entram nela. Na fileira a casa não gira nem recua, então o mas atravessado numa encosta forte (o desnível sob a pegada acima de `LONG_BLOCK`) fica fora dela e o lote tenta outra casa: sem isso a Provença tinha 15 de 195 mas sobre bloco de pedra alto, e o teste `foundations` (do PR #282) passava do teto de 2,5% somando todos os temas.
 
 A primeira revisão independente pediu três correções, feitas: as persianas da casa térrea cobriam a porta (a janela ficava no eixo dela), as folhas de fora da bastide passavam por cima dos cunhais, e a bastide de quatro águas aparecia já na primeira era (o `canal4` entrou em `EARLY_THATCH`, então a era I usa o telhado de `early`).
 
