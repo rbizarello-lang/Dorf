@@ -31,10 +31,10 @@ A galeria engana: a peça tem 2 de ponta a ponta e a casa ~0,3 de largura. Um ki
 
 ## Conferir
 
-- `?gallery&theme=<id>` (todos os kits), `?gallery=tree:&lod=0|1|2` (os níveis das árvores), `?modelos&gallery=modelo:` (o piloto).
+- `?gallery&theme=<id>` (todos os kits), `?gallery=tree:&lod=0|1|2` (os níveis das árvores).
 - Na partida: `window.__deco('<prefixo>', i, zoom)` leva a câmera à i-ésima instância; `__fauna`, `__egg(id)`, `__relief`, `__mark` e os outros ganchos estão em `docs/GANCHOS.md`.
 - `?silhueta` (decoração preta sobre chão branco) mostra se vila, marco e kit leem de longe.
 - Capturas antes e depois e pranchas: skill `conferir-visual`. Custo: skill `medir-desempenho` (triângulos e draw calls, regra dos ~10%).
-- `npm test` (`flora`, `crop-far`, `vbuf`, `luzes`, `details`, `eggs`, `modelos` conforme o kit) e `npm run check`.
+- `npm test` (`flora`, `crop-far`, `vbuf`, `luzes`, `details`, `eggs`, conforme o kit) e `npm run check`.
 
-Variantes de casa, portal e ponte: `docs/MECANISMOS.md`. Modelos de acervo CC0 só pelo piloto `?modelos` (`docs/SISTEMAS.md`).
+Variantes de casa, portal e ponte: `docs/MECANISMOS.md`. Sem modelos de acervo: o piloto `?modelos` saiu em 21/12/2026 (`docs/propostas/modelos/RELATORIO.md`); tudo é desenhado em código.
