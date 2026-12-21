@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Board, Check, PlaceResult, Placed } from '../core/board';
 import type { WaterState } from '../core/water';
 import type { PatchView, TerraView } from '../core/terra';
-import { EggTracker, phaseOfTod, type EggSpec } from '../core/eggs';
+import { phaseOfTod, type EggSpec } from '../core/eggs';
+import { EggLayer, type EggHost } from './eggLayer';
 import { DIRS, edgeMid, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
 import { NO_STAGES, livingPreview, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
@@ -1128,8 +1129,8 @@ export class World {
   private weatherSky(): Sky {
     const s = this.sky, k = this.wxKind ? WX[this.wxKind] : null;
     const e = this.wxAmt * this.wxAmt * (3 - 2 * this.wxAmt);
-    if ((!k || e < 1e-3) && this.eggSky.k < 1e-3) return s;
-    if (!k || e < 1e-3) return this.eggSkyOver(s);
+    if ((!k || e < 1e-3) && this.eggLayer.sky.k < 1e-3) return s;
+    if (!k || e < 1e-3) return this.eggLayer.skyOver(s);
     const o = (this.wxSkyBuf ??= { ...s, bg: s.bg.clone(), fill: s.fill.clone(), line: s.line.clone(), sun: s.sun.clone(), sunDir: s.sunDir.clone(), hemiSky: s.hemiSky.clone(), hemiGround: s.hemiGround.clone() });
     const t = tmpColor2.set(k.tint);
     const f = e * k.tintK;
@@ -1335,7 +1336,7 @@ export class World {
     P.nightCurve.value = (N?.curve ?? 0) * nightK;
     U.lampGlint.value = (N?.glint ?? 0) * nightK;
     // Ovo 'ceu' com `aurora`: a cortina aparece pálida mesmo de dia (solstício do Inverno Nórdico).
-    U.aurora.value = Math.max(this.theme?.skyFx === 'aurora' ? nightK : 0, this.eggSky.k * this.eggSky.aurora);
+    U.aurora.value = Math.max(this.theme?.skyFx === 'aurora' ? nightK : 0, this.eggLayer.sky.k * this.eggLayer.sky.aurora);
     U.halo.value = nightK * (this.quality === 'ultra' ? HALO_ULTRA : N?.halo ?? 0);
     U.moonRim.value = nightK * (N?.moonRim ?? 0);
     if (this.theme) U.glow.value.set(this.theme.window).multiplyScalar(1 + ((N?.glow ?? 1) - 1) * nightK);
@@ -2450,8 +2451,8 @@ export class World {
     this.drops = [];
     this.paintSig = '';
     this.removeBaked(removed);
-    this.eggReset();
-    this.feedEggs(board.list);
+    this.eggLayer.reset();
+    this.eggLayer.feed(board.list);
 
     // As larguras e o sentido da água são herdados na ordem das jogadas, como na montagem integral.
     const oldFlows = this.flows, oldWidths = this.widths;
@@ -2594,8 +2595,8 @@ export class World {
     this.lib.setEra(board.era);
     this.syncedEra = board.era;
     // Easter eggs de peça: reavaliados na ordem das peças (em silêncio), então o replay mostra os mesmos kits.
-    this.eggReset();
-    this.feedEggs(board.list);
+    this.eggLayer.reset();
+    this.eggLayer.feed(board.list);
     for (const p of board.list) this.bake(p, this.buildPlaced(p), false);
     this.syncHarbors(board);
     this.flushPools();
@@ -3965,7 +3966,7 @@ export class World {
     const flow = this.settleFlow(p);
     const widths = this.vivaOn ? flowBase(this.widthsAt(p.q, p.r, p.def, p.rot), p.rot) : this.settleWidths(p);
     // Ovos de peça desta jogada: o kit entra na peça; o resto (evento, céu, som) dispara quando ela assenta.
-    if (this.board) this.feedEggs(this.board.list, p.index + 1, true);
+    if (this.board) this.eggLayer.feed(this.board.list, p.index + 1, true);
     const eggs = this.eggKits.get(p.key);
     const lvs = this.levelsFor(p.q, p.r, p.rot, p.def);
     const hillSig = this.hillSig(p.def, p);
@@ -4044,7 +4045,7 @@ export class World {
     this.board = board;
     const affected = new Set<Placed>();
     this.updateBays(new Set([...this.bays.keys(), ...board.frontier]), (q, r) => board.tiles.has(hkey(q, r)), affected);
-    this.feedEggs(board.list);
+    this.eggLayer.feed(board.list);
     for (const p of list) this.bake(p, this.buildPlaced(p), false);
     // As peças que já estavam no mapa e encostam nas novas mudam de encosta.
     const fresh = new Set(list);
@@ -4076,143 +4077,59 @@ export class World {
 
   // ---------------------------------------------------------------- easter eggs
 
-  private eggs: EggTracker | null = null;
-  /** Kits de ovo por peça (chave da peça): decididos pela partida, então o replay os reconstrói. */
-  private eggKits = new Map<number, NonNullable<BuildOpts['eggs']>>();
-  /** Ovos de uma jogada ao vivo, esperando a peça assentar para dispararem. */
-  private eggPending = new Map<number, EggSpec[]>();
-  /** Onde cada ovo de peça apareceu nesta partida (a última peça que o disparou): o "ver no mapa" do Almanaque. */
-  private eggAt = new Map<string, number>();
   /** Um ovo disparou numa jogada ao vivo (ou pelo relógio): o jogo mostra o aviso e toca os sons. */
   onEgg?: (egg: EggSpec, sounds: ('sinos' | 'brilho' | 'coro')[], announce: boolean) => void;
-  /** Tom de céu de um ovo: `k` vai ao `target` aos poucos; `left` > 0 conta os segundos até soltar. */
-  private eggSky = { tint: new THREE.Color(), strength: 0.5, k: 0, target: 0, left: 0, aurora: 0 };
-  private eggSkyBuf: Sky | null = null;
+  /** Os segredos moram em `eggLayer.ts`; o que eles leem do mundo chega por este `EggHost`. */
+  private readonly eggLayer = new EggLayer(this.eggHost());
+  private eggHost(): EggHost {
+    const w = this;
+    return {
+      get theme() { return w.theme; },
+      get life() { return w.life; },
+      get reducedMotion() { return w.reducedMotion; },
+      get flatDraw() { return w.flatDraw; },
+      get levelsEnabled() { return w.levelsEnabled; },
+      levelOf: (q, r) => w.levelOf(q, r),
+      burst: (x, z, kind, n, y, lift) => w.burst(x, z, kind, n, y, lift),
+      halo: (x, z, strength) => w.halo(x, z, strength),
+      applySky: () => w.applySky(),
+      queueSluice: (x, z, t) => { w.sluiceFx.push({ x, z, t }); },
+      onEgg: (egg, sounds, announce) => w.onEgg?.(egg, sounds, announce),
+    };
+  }
 
-  private eggReset() {
-    this.eggs = null;
-    this.eggKits.clear();
-    this.eggPending.clear();
-    this.eggAt.clear();
+  /** Kits de ovo por peça (chave da peça): decididos pela partida, então o replay os reconstrói. */
+  private get eggKits() {
+    return this.eggLayer.kits;
   }
 
   /** A casa em que o ovo apareceu nesta partida, ou null (ovo de relógio, ou ainda não aconteceu). */
   eggSpot(id: string): { q: number; r: number } | null {
-    const key = this.eggAt.get(id);
-    if (key === undefined) return null;
-    const [q, r] = unkey(key);
-    return { q, r };
+    return this.eggLayer.spot(id);
   }
 
   private eggClear() {
-    this.eggReset();
+    this.eggLayer.clear();
     this.ascentsPlayed = 0;
     this.sluiceFx.length = 0;
     U.sluice.value.w = 0;
-    this.eggSky.k = this.eggSky.target = 0;
-  }
-
-  /**
-   * Alimenta o rastreador com as peças que faltam, na ordem (até `upto`), e guarda os kits. Com `live`, os ovos
-   * da jogada ficam pendentes para disparar quando a peça pousar; sem ele (replay, desfazer) só os kits entram.
-   */
-  private feedEggs(list: readonly Placed[], upto = list.length, live = false) {
-    const specs = this.theme?.eggs;
-    if (!specs?.length) return;
-    // O degrau é o desenhado: no Relevo e na Terra (chão no nível 0) nenhuma borda está em degrau.
-    const tr = (this.eggs ??= new EggTracker(specs, (q, r) => (this.flatDraw || !this.levelsEnabled ? 0 : this.levelOf(q, r))));
-    if (tr.count > list.length) {
-      tr.reset();
-      this.eggKits.clear();
-      this.eggPending.clear();
-      this.eggAt.clear();
-    }
-    while (tr.count < Math.min(upto, list.length)) {
-      const p = list[tr.count];
-      for (const h of tr.add({ q: p.q, r: p.r, index: p.index, edges: p.edges, seed: p.def.seed })) {
-        this.eggAt.set(h.egg.id, p.key);
-        for (const x of h.egg.effect) {
-          if (x.kind !== 'kit' && x.kind !== 'bichos' && x.kind !== 'rastro' && x.kind !== 'barco') continue;
-          const kits = this.eggKits.get(p.key) ?? [];
-          kits.push(
-            x.kind === 'kit' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, where: x.where, size: x.size }
-              : x.kind === 'rastro' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, trail: x.n }
-                : x.kind === 'barco' ? { id: h.egg.id, boat: true }
-                  : { id: h.egg.id, life: { animal: x.animal, n: x.n ?? 2, colors: x.colors, time: x.time } },
-          );
-          this.eggKits.set(p.key, kits);
-        }
-        if (live) this.eggPending.set(p.key, [...(this.eggPending.get(p.key) ?? []), h.egg]);
-      }
-    }
-  }
-
-  /** A peça acabou de pousar: dispara os ovos dela. */
-  private fireEggs(p: Placed) {
-    const eggs = this.eggPending.get(p.key);
-    if (!eggs) return;
-    this.eggPending.delete(p.key);
-    const { x, z } = hexToWorld(p.q, p.r);
-    for (const e of eggs) {
-      if (e.effect.some((f) => f.kind === 'kit' || f.kind === 'bichos')) {
-        this.burst(x, z, 'sparkle', 30, 0.1);
-        this.halo(x, z, 1.4);
-      }
-      this.playEgg(e, x, z, true, p);
-    }
   }
 
   /** Executa os efeitos visuais de um ovo (evento e céu) em (x, z) e entrega os sons ao jogo. Só cosmético. */
   playEgg(egg: EggSpec, x: number, z: number, announce = true, tile?: Placed) {
-    const sounds: ('sinos' | 'brilho' | 'coro')[] = [];
-    for (const f of egg.effect) {
-      if (f.kind === 'som') sounds.push(f.sound);
-      else if (f.kind === 'ceu') this.setEggSky(f.tint, f.strength ?? 0.5, f.seconds ?? 20, f.aurora ?? 0);
-      else if (f.kind === 'evento' && !this.reducedMotion) {
-        if (f.event === 'bando-dourado') this.life.flush(x, z, true);
-        else if (f.event === 'moinhos-festa') {
-          // Os moinhos em volta param na posição de alegria e pétalas sobem do campo.
-          this.life.celebrate(x, z);
-          this.burst(x, z, 'sparkle', 46, 0.08);
-        }
-        else if (f.event === 'revoada') this.life.flush(x, z, false, 16);
-        else if (f.event === 'cheia') {
-          // A cheia: a onda do pouso passa e, 1,2 s depois, outra corre pelo chão a partir da peça, com brilhos na água
-          // (a mesma fila de ondas atrasadas da comporta) e um bando que levanta voo da margem.
-          this.sluiceFx.push({ x, z, t: 1.2 });
-          this.burst(x, z, 'sparkle', 24, 0.04);
-          this.life.flush(x, z, false, 6);
-        }
-        else if (f.event === 'maria-fumaca') {
-          // Atravessa a peça pelos trilhos: de uma borda de trilho à outra (ou ao longo de uma qualquer, sem a peça).
-          const rail = tile ? [0, 1, 2, 3, 4, 5].filter((i) => tile.edges[i] === T.Rail) : [];
-          const dir = (i: number) => {
-            const w = hexToWorld(DIRS[i][0], DIRS[i][1]);
-            const l = Math.hypot(w.x, w.z) || 1;
-            return [w.x / l, w.z / l];
-          };
-          const [a, b] = rail.length >= 2 ? [dir(rail[0]), dir(rail[1])] : [[1, 0], [-1, 0]];
-          this.life.passage('egg:trem', 1, [x + a[0] * 0.9, z + a[1] * 0.9], [x + b[0] * 0.9, z + b[1] * 0.9], 0.34, 0.1, 0.012, WHITE, 0.002, 0, 0.06);
-        } else if (f.event === 'festa-junina') {
-          // Balões de papel em quatro cores sobem à deriva do vento, em fila, e a fogueira da festa faísca.
-          const a = Math.random() * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
-          ['#ff5a4a', '#ffc83a', '#3fa0e8', '#ee6fb0'].forEach((c, i) => this.life.passage('egg:balao', 2, [x + ux * 0.6 + uz * (i - 1.5) * 0.12, z + uz * 0.6 - ux * (i - 1.5) * 0.12], [x + ux * 4.5, z + uz * 4.5], 0.05, 0.5 + i * 0.07, 0.05 + i * 0.1, tc(c), 0.003, 0.11));
-          this.burst(x, z, 'sparkle', 40, 0.05);
-        } else if (f.event === 'corvos') this.life.flush(x, z, false, 2);
-        else if (f.event === 'treno') {
-          // Um trenó de rena cruza o céu bem alto, de um lado ao outro do foco, com a luz vermelha à frente.
-          const a = Math.random() * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
-          this.life.passage('egg:sled', 1, [x - ux * 5, z - uz * 5], [x + ux * 5, z + uz * 5], 0.5, 0.1, 1.5, WHITE, 0.03);
-        }
-        else if (f.event === 'procissao') {
-          // Cinco aldeões com lanterna cruzam a peça numa direção qualquer (cosmético: o sorteio não é da semente).
-          const a = Math.random() * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
-          this.life.passage('egg:folk', 5, [x - ux * 1.2, z - uz * 1.2], [x + ux * 1.2, z + uz * 1.2], 0.07, 0.075, 0, tc(f.color ?? this.theme.ui.accent), 0.004);
-        }
-      }
-    }
-    this.onEgg?.(egg, sounds, announce);
+    this.eggLayer.play(egg, x, z, announce, tile);
   }
+
+  /** Tom de céu por cima da hora do dia; `seconds` 0 segura até `clearEggSky`. */
+  setEggSky(tint: string, strength: number, seconds: number, aurora = 0) {
+    this.eggLayer.setSky(tint, strength, seconds, aurora);
+  }
+
+  clearEggSky() {
+    this.eggLayer.clearSky();
+  }
+
+  // ---------------------------------------------------------------- comportas
 
   /**
    * A peça pousou com comportas (`Theme.sluice`) abertas para vizinhas em outro platô: brilho na comporta logo e, quando a água já desceu,
@@ -4262,51 +4179,6 @@ export class World {
     }
   }
 
-  /** Tom de céu por cima da hora do dia; `seconds` 0 segura até `clearEggSky`. */
-  setEggSky(tint: string, strength: number, seconds: number, aurora = 0) {
-    this.eggSky.aurora = aurora;
-    this.eggSky.tint.set(tint);
-    this.eggSky.strength = strength;
-    this.eggSky.target = 1;
-    this.eggSky.left = seconds;
-  }
-
-  clearEggSky() {
-    this.eggSky.target = 0;
-    this.eggSky.left = 0;
-  }
-
-  private stepEggSky(dt: number) {
-    const e = this.eggSky;
-    if (e.left > 0) {
-      e.left -= dt;
-      if (e.left <= 0) e.target = 0;
-    }
-    if (e.k === e.target) return;
-    e.k += Math.max(-dt * 0.5, Math.min(dt * 0.5, e.target - e.k));
-    this.applySky();
-  }
-
-  /** O céu do tema com o tom do ovo por cima (mais fraco que o clima tocável, que tem a vez quando está ativo). */
-  private eggSkyOver(s: Sky): Sky {
-    const o = (this.eggSkyBuf ??= { ...s, bg: s.bg.clone(), fill: s.fill.clone(), line: s.line.clone(), sun: s.sun.clone(), sunDir: s.sunDir.clone(), hemiSky: s.hemiSky.clone(), hemiGround: s.hemiGround.clone() });
-    const k = this.eggSky.k * this.eggSky.k * (3 - 2 * this.eggSky.k);
-    const f = k * this.eggSky.strength;
-    o.bg.copy(s.bg).lerp(this.eggSky.tint, f * 0.6);
-    o.fill.copy(s.fill).lerp(this.eggSky.tint, f * 0.45);
-    o.line.copy(s.line).lerp(this.eggSky.tint, f * 0.4);
-    o.sun.copy(s.sun).lerp(this.eggSky.tint, f * 0.8);
-    o.hemiSky.copy(s.hemiSky).lerp(this.eggSky.tint, f);
-    o.hemiGround.copy(s.hemiGround).lerp(this.eggSky.tint, f * 0.3);
-    o.sunDir.copy(s.sunDir);
-    o.sunI = s.sunI;
-    o.key = s.key;
-    o.hemiI = s.hemiI;
-    o.night = s.night;
-    o.haze = s.haze;
-    o.mist = s.mist;
-    return o;
-  }
 
   // ---------------------------------------------------------------- fantasma
 
@@ -5294,7 +5166,7 @@ export class World {
     for (const c of this.chunks.values()) tris += c.triangles();
     let inst = 0;
     for (const p of this.pools.values()) inst += p.count;
-    return { calls: info.render.drawCalls, triangles: info.render.triangles, chunks: this.chunks.size, pools: this.pools.size, instances: inst, groundTris: tris, life: this.life.counts(), eggSky: this.eggSky.k, backend: this.backend, shadowDraws: shadowCount.draws, shadowPasses: shadowCount.passes, range: this.range.stats() };
+    return { calls: info.render.drawCalls, triangles: info.render.triangles, chunks: this.chunks.size, pools: this.pools.size, instances: inst, groundTris: tris, life: this.life.counts(), eggSky: this.eggLayer.sky.k, backend: this.backend, shadowDraws: shadowCount.draws, shadowPasses: shadowCount.passes, range: this.range.stats() };
   }
 
   setPreview(def: TileDef | null, angle: number, stack: number) {
@@ -5461,7 +5333,7 @@ export class World {
     // Aurora boreal: a cúpula acompanha a câmera e só existe à noite, quando o tema a pede.
     this.auroraDome.visible = this.quality !== 'low' && U.aurora.value > 0.01;
     this.auroraDome.position.copy(this.camera.position);
-    this.stepEggSky(dt);
+    this.eggLayer.stepSky(dt);
     // As nuvens aparecem quando a câmera sobe bem acima delas (não no nível Baixo).
     // A laje é marchada de cima: com a câmera inclinada até perto dela, as nuvens somem.
     const cloudHigh = THREE.MathUtils.smoothstep(this.camera.position.y, CLOUD_TOP + 1.5, CLOUD_TOP + 4);
@@ -5656,7 +5528,7 @@ export class World {
           this.ripple(g.position.x, g.position.z, 1, tt);
           if (landing === 'base') this.burst(g.position.x, g.position.z, 'dust', 22);
           else this.sprites.dustRing(g.position.x, g.position.z, tc(this.theme.smoke), 30, this.heightAt(g.position.x, g.position.z));
-          this.fireEggs(d.placed);
+          this.eggLayer.fire(d.placed);
           if (this.theme.sluice) this.playSluice(d.placed);
           if (this.theme.ascent) this.noteAscents(d.placed);
           if (landing !== 'base') this.landBirds(d.placed, d.fx);
