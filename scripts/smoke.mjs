@@ -86,6 +86,9 @@ const cases = [
   // Alta e Ultra ligam sombras, GTAO, TRAA, bloom e tilt-shift: poucas peças bastam para compilar tudo.
   { name: 'webgpu-alta', q: 'theme=inverno&seed=5&auto=8&quality=high', backend: 'webgpu', tiles: 9 },
   { name: 'webgpu-ultra', q: 'theme=oriental&seed=5&auto=8&quality=ultra', backend: 'webgpu', tiles: 9 },
+  // Alta na resolução da tela (placa forte): o TAAU próprio (`src/render/taau.ts`), na escala cheia e com a cena a 2/3, sem programa novo na troca.
+  { name: 'taau', q: 'theme=holanda&seed=5&auto=8&quality=high&nativa=1', backend: 'webgpu', tiles: 9, taau: true },
+  { name: 'taau-webgl', q: 'theme=holanda&seed=5&auto=8&quality=high&nativa=1&webgl', backend: 'webgl2', tiles: 9, taau: true },
   // No WebGL2 (a partida custa ~25 s por caso no SwiftShader) Alta e Ultra entram pela troca ao vivo,
   // que também cobre a mudança de nível com a partida aberta. Troca: qualidade pelo menu do botão e
   // hora pelo botão de hora (ciclo dawn, aurora, day, golden, dusk, night).
@@ -310,7 +313,7 @@ for (const c of chosen) {
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('response', (r) => r.status() >= 400 && r.url().startsWith(base) && errors.push(`${r.status()} ${r.url()}`));
-  if (c.budget || c.maquete || c.zoomUltra) await page.addInitScript(countPrograms);
+  if (c.budget || c.maquete || c.zoomUltra || c.taau) await page.addInitScript(countPrograms);
   const t0 = Date.now();
   // A carga pode passar de 30 s (o padrão do Playwright) quando o `?auto=` monta muitas peças com as Encostas no WebGL por software:
   // o mesmo prazo do tabuleiro vale para a abertura, e um erro aqui conta como falha do caso, sem derrubar os seguintes.
@@ -344,6 +347,18 @@ for (const c of chosen) {
     stats = await page.evaluate(() => window.__stats ?? null);
     const lbl = (id) => page.evaluate((i) => document.getElementById(i)?.textContent?.trim(), id);
     console.log(`  ao vivo: hora final "${await lbl('btn-time')}", qualidade "${await lbl('btn-quality')}"`);
+  }
+  if (c.taau && stats?.tiles >= want(c) && !errors.length) {
+    const draw = (n) => page.evaluate((k) => new Promise((r) => { let i = 0; const f = () => (++i >= k ? r() : requestAnimationFrame(f)); f(); }), n);
+    const full = await page.evaluate(() => window.__resScale(1));
+    await draw(4);
+    const before = await page.evaluate(() => window.__programs());
+    const low = await page.evaluate(() => window.__resScale(2 / 3));
+    await draw(6);
+    const made = (await page.evaluate(() => window.__programs())) - before;
+    if (full.upscale !== 1 || Math.abs(low.upscale - 2 / 3) > 1e-6 || low.w !== full.w) errors.push(`taau: a cena devia ceder sem o quadro encolher (${JSON.stringify(low)})`);
+    if (made > 0) errors.push(`taau: trocar a escala compilou ${made} programas`);
+    console.log(`  taau: quadro ${low.w}×${low.h}, cena a ${Math.round(low.upscale * 100)}%, ${made} programas novos`);
   }
   if (c.maquete && stats?.tiles >= want(c) && !errors.length) {
     const toggle = () => page.evaluate(() => {

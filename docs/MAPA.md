@@ -58,6 +58,7 @@ src/render/
   aurora.ts      aurora boreal em TSL (`Theme.skyFx`): a cortina por direção do olhar, a cúpula do céu, o reflexo no mar e o brilho na névoa de alcance
   clouds.ts      nuvens do zoom aberto: cúmulos de miniatura em geometria instanciada (`CloudSky`); as volumétricas de antes em `?nuvens=base`
   cloudLayout.ts contas puras das nuvens: arranjo, volta em torno da ilha e a regra de não cobrir o tabuleiro na tela
+  taau.ts        reconstrução temporal da Alta em tela grande: cena em até 1440p, imagem nos pixels da tela (`SharpTAAU`)
   post.ts        pós-processamento por perfil: SSGI ou GTAO, reflexos (SSR), raios de luz, TRAA, bloom,
                  profundidade de campo (Cinema) ou desfoque de miniatura (Alta e Ultra), vinheta, ombro de tons
   lib.ts         geometria dos kits (casas, árvores, plantações, animais, barcos, veículos, marcos), classe Lib,
