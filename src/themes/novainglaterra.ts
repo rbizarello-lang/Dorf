@@ -81,7 +81,7 @@ export const novainglaterra: Theme = {
     { weight: 0.25, body: 'cottage', roof: 'grega', roofAt: { 1: 'cape' }, walls: ['#f6f2ea', '#f2eee4', '#efe9dc'], roofs: SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#26282a', chimney: true },
     // Saltbox: a casa colonial que a vila herdou do século XVIII, de tábua sem pintura, vermelho-terra ou branca.
     { weight: 0.12, body: 'sobrado', roof: 'saltbox', walls: ['#8f8778', '#7d3327', '#ece4d2'], roofs: SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#1f3a2c', chimney: true },
-    // Sobrado Federal: cinco vãos, quatro águas baixas e as chaminés nas pontas; branco, amarelo-Federal ou tijolo.
+    // Sobrado Federal: fachada simétrica, quatro águas baixas e o par de chaminés internas; branco, amarelo-Federal ou tijolo.
     { weight: 0.13, body: 'sobrado', roof: 'federal', walls: ['#ece4d2', '#d9b96a', '#9a4a36'], roofs: ['#4e4c50', '#5a5654'], trim: WHITE, trimStyle: 'ianque', door: '#1f3a2c', chimney: true },
     // Celeiro comprido de tábuas verticais vermelhas (óxido de ferro, leite e cal), com os cunhais brancos; não vira sobrado.
     { weight: 0.2, body: 'long', roof: 'gable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#5e5852', '#6e655c'], trim: '#ede8dc', trimStyle: 'tabuado', minor: true },

@@ -98,4 +98,4 @@ São opcionais no tema (`gate` ou a lista `gates`, `bridge`) e não pontuam. O `
 
 ## Fachadas regionais
 
-O campo opcional `HouseKind.architecture` seleciona a silhueta em `?jardins=vivos`. A Nova Inglaterra usa `saltbox`, `frontgable` e `federal`. A Capadócia usa `ashlar`, `stepped` e `drum`. Sem a chave ou sem o campo valem os kits comuns.
+O campo opcional `HouseKind.architecture` seleciona a silhueta em `?jardins=vivos`. A Nova Inglaterra usava `saltbox`, `frontgable` e `federal` até a rodada de arquitetura de 21/12 (hoje só nas casas de `?arquitetura=base`; as novas têm telhados próprios, `cape`, `grega`, `saltbox` e `federal`, e não usam o campo). A Capadócia usa `ashlar`, `stepped` e `drum`. Sem a chave ou sem o campo valem os kits comuns.

@@ -18,7 +18,7 @@ tema e não mudam aqui.
 
 - **N1, a casa de tábuas (`trimStyle: 'ianque'`):** tábuas sobrepostas (*clapboard*) marcadas na parede, cunhais e cimalha brancos,
   persianas verde-escuras dos dois lados de cada janela da frente e dos fundos, porta verde-escura com bandeira de vidro (a casa
-  térrea) ou a bandeira em leque (o sobrado Federal), e o alicerce baixo de granito no lugar do soco alto de pedra.
+  térrea; mais larga no sobrado, onde a real era em leque: o leque acendia aos gomos à noite), e o alicerce baixo de granito no lugar do soco alto de pedra.
 - **N2, a casa Cape Cod (`roof: 'cape'`):** um andar e meio, duas águas íngremes com a cumeeira paralela à rua, beiral curto e a
   chaminé grande de tijolo no meio da cumeeira (a lareira central). Algumas de telha de madeira sem pintura, cinza do tempo.
 - **N3, o Revival Grego (`roof: 'grega'`):** a casa de 1830 a 1860, a mais comum nas vilas de Vermont: a empena virada para a

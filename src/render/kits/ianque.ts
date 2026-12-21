@@ -167,7 +167,7 @@ function windowSpots(body: string, h: number): [number, number][] {
 /**
  * A casa de tábuas (`trimStyle: 'ianque'`): as tábuas sobrepostas (clapboard) marcadas nas quatro faces, cunhais e cimalha
  * brancos (no Revival Grego, pilastras largas e o friso sob o beiral das laterais), as persianas almofadadas dos dois lados
- * de cada janela da frente e dos fundos na cor da porta, e a bandeira de vidro sobre a porta (em leque, no sobrado).
+ * de cada janela da frente e dos fundos na cor da porta, e a bandeira de vidro sobre a porta (mais larga, com a verga branca, no sobrado).
  * `trim` é o branco das molduras; as persianas levam `shutter`.
  */
 export function ianqueTrim(body: string, roof: string, trim: Col, shutter: Col, win: Col, w: number, h: number, d: number): KitPart[] {
@@ -202,7 +202,7 @@ export function ianqueTrim(body: string, roof: string, trim: Col, shutter: Col, 
     const z = s * (d / 2 + 0.003), rot = s > 0 ? 0 : Math.PI;
     for (const dx of [-1, 1]) parts.push({ geo: plane(sw, gh, x + dx * (0.015 + 0.005 + sw / 2 + 0.0005), y - 0.005, z, rot), color: shutter });
   }
-  // Bandeira sobre a porta: o leque de vidro do sobrado (Federal e Revival Grego) ou a faixa de vidro da casa térrea.
+  // Bandeira sobre a porta: a faixa de vidro, mais larga no sobrado (Federal e Revival Grego), com a verga branca por cima.
   const dh = 0.056, zf = d / 2 + 0.0036;
   if (body === 'sobrado') {
     // Um só quadrilátero de vidro: o material acende as janelas de 6 em 6 vértices, e o leque de 7 triângulos acendia aos gomos.
