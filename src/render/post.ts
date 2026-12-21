@@ -444,6 +444,7 @@ const multiBounce = (occ: any, albedo: any) => {
 };
 
 export interface Post {
+  prepareMesh(mesh: THREE.Mesh): Promise<void>;
   pipeline: THREE.RenderPipeline;
   /** A cena grava a cor difusa (saída `diffuse`) para a luz indireta. */
   gi: boolean;
@@ -651,11 +652,46 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   if (arteBuild.compiled) node = lut3D(node, texture3D(lutTex), LUT_N, P.lutMix);
   if (cfg.aa === 'fxaa') node = fxaa(node);
   pipeline.outputNode = dither(polish ? grain(node) : node);
+  // O r186 inclui a profundidade dos passes na chave do contexto. Ela depende dos
+  // efeitos do perfil. Observe uma vez o passe real, sem contar os efeitos à mão.
+  let sceneDepth: number | undefined;
+  const before = scene.onBeforeRender;
+  const observe: typeof before = function (...args) {
+    if (renderer.getRenderTarget() === scenePass.renderTarget) {
+      sceneDepth = (renderer as unknown as { _callDepth: number })._callDepth;
+      scene.onBeforeRender = before;
+    }
+    before.apply(scene, args);
+  };
+  scene.onBeforeRender = observe;
   return {
     pipeline,
+    prepareMesh(mesh) {
+      // A chave do programa depende das saídas do passe. O r186 captura o contexto e monta
+      // o primeiro material antes de ceder a vez. Devolvemos o alvo antes do próximo quadro.
+      // No r186 compileAsync usa a profundidade 0, mas o passe da cena roda dentro do pós.
+      // O id do contexto entra na chave do material. Sem esse ajuste, o primeiro desenho
+      // recompila tudo. Limita a adaptação à consulta síncrona do alvo da cena.
+      type Contexts = { get(target: THREE.RenderTarget, outputs: unknown, depth?: number): unknown };
+      const contexts = (renderer as unknown as { _renderContexts: Contexts })._renderContexts;
+      const get = contexts.get;
+      const target = renderer.getRenderTarget();
+      const mrt = renderer.getMRT();
+      try {
+        renderer.setRenderTarget(scenePass.renderTarget);
+        renderer.setMRT(scenePass.getMRT());
+        contexts.get = (rt, outputs, depth) => get.call(contexts, rt, outputs, rt === scenePass.renderTarget ? sceneDepth : depth);
+        return renderer.compileAsync(mesh, camera, scene);
+      } finally {
+        contexts.get = get;
+        renderer.setMRT(mrt);
+        renderer.setRenderTarget(target);
+      }
+    },
     gi: cfg.gi,
     temporal: cfg.aa === 'traa',
     dispose() {
+      if (scene.onBeforeRender === observe) scene.onBeforeRender = before;
       for (const d of disposables) d.dispose();
       pipeline.dispose();
     },

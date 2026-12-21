@@ -751,6 +751,40 @@ export class World {
   rangeEnabled = true;
   /** Mundo em miniatura (opção "Maquete" de Aa ou `?miniatura`): a base de maquete (criada na primeira vez que liga) e as partes ligadas. */
   private maquete: Maquete | null = null;
+  private preparingMini: Promise<void> | null = null;
+
+  /** Só ao pedir a base. Mantém a partida visível enquanto o driver prepara os materiais. */
+  prepareMiniatura(): Promise<void> | null {
+    if (this.preparingMini) return this.preparingMini;
+    const post = this.post;
+    if (this.maquete || !post || this.quality === 'medium' || !this.theme) return null;
+    const base = new Maquete();
+    this.maquete = base;
+    base.setTheme(this.theme);
+    base.update(0, 0, 0, 10, this.voidMesh.position.y);
+    base.group.visible = false;
+    this.scene.add(base.group);
+    const meshes: THREE.Mesh[] = [];
+    base.group.traverse(o => { if (o instanceof THREE.Mesh) meshes.push(o); });
+    const prepare = async () => {
+      for (const mesh of meshes) {
+        if (this.post !== post || this.mini.base) break;
+        // Inclui até as peças fora da câmera. A plaqueta, filha do taco, tem material próprio.
+        const cull = mesh.frustumCulled;
+        const children = mesh.children.filter(o => o.visible);
+        try {
+          mesh.frustumCulled = false;
+          for (const o of children) o.visible = false;
+          await post.prepareMesh(mesh);
+        } finally {
+          mesh.frustumCulled = cull;
+          for (const o of children) o.visible = true;
+        }
+      }
+    };
+    this.preparingMini = prepare().finally(() => { this.preparingMini = null; });
+    return this.preparingMini;
+  }
   private mini: Record<MiniPart, boolean> = { base: false, foco: false, tinta: false, lente: false, inclinado: false };
   /** Centro (x, z) e raio da face de dentro da moldura: para onde vai e onde está. */
   private miniGoal = new THREE.Vector3(0, 0, 9);

@@ -341,9 +341,8 @@ for (const c of chosen) {
     });
     const state = () => page.evaluate(() => ({ r: window.__mini?.().r ?? 0, pref: localStorage.getItem('retalhos.maquete') }));
     const progs = () => page.evaluate(() => window.__programs());
-    // A primeira vez que a base liga, a moldura, a bancada e os enfeites compilam os programas deles; por software, num runner
-    // lento, isso passou de 2,5 s (a base ainda não estava à vista e os programas dela caíram na conta da troca abaixo). Espera a
-    // base aparecer e a contagem de programas parar antes de medir.
+    // A preparação precisa ceder quadros ao jogo antes de exibir a base. Medimos a ordem
+    // dos eventos porque o tempo absoluto do SwiftShader não representa uma placa física.
     const settle = async () => {
       let last = -1;
       for (let i = 0; i < 20; i++) {
@@ -353,14 +352,29 @@ for (const c of chosen) {
         last = n;
       }
     };
+    await page.evaluate(() => {
+      const before = window.__miniBefore = window.__programs();
+      window.__miniPrepared = 0;
+      const observe = () => {
+        if (window.__mini().r > 3) return;
+        window.__miniPrepared = window.__programs() - before;
+        requestAnimationFrame(observe);
+      };
+      observe();
+    });
     await toggle();
-    await page.waitForFunction(() => (window.__mini?.().r ?? 0) > 3, null, { timeout: 20000 }).catch(() => {});
+    await page.waitForFunction(() => (window.__mini?.().r ?? 0) > 3, null, { timeout: TIMEOUT }).catch(() => {});
+    const prepared = await page.evaluate(() => window.__miniPrepared);
+    if (!prepared) errors.push('a Maquete apareceu sem preparar os programas em segundo plano');
     await settle();
     const on = await state();
     if (!(on.r > 3) || on.pref !== '1') errors.push(`a opção Maquete não ligou a base (${JSON.stringify(on)})`);
     // Na Alta o foco da Maquete é um uniforme (ponto 4 da auditoria): desligar e ligar de novo não compila programa nenhum.
     // Antes cada troca refazia o pós e compilava de 20 a 40 programas, sem reaproveitar os de antes.
     const p1 = await progs();
+    const extra = p1 - prepared - await page.evaluate(() => window.__miniBefore);
+    // No primeiro desenho ainda entram as sombras. A bancada e os enfeites já devem estar prontos.
+    if (extra > 3) errors.push(`a Maquete compilou mais ${extra} programas ao aparecer`);
     await toggle();
     await page.waitForTimeout(2500);
     await toggle();
@@ -373,7 +387,7 @@ for (const c of chosen) {
     await page.waitForTimeout(2500);
     const off = await state();
     if (off.r !== 0 || off.pref !== '0') errors.push(`a opção Maquete não desligou a base (${JSON.stringify(off)})`);
-    console.log(`  maquete: ligada com raio ${on.r.toFixed(1)}, desligada e religada na Alta com ${p3 - p1} programas novos, desligada na Média`);
+    console.log(`  maquete: ${prepared} programas durante a preparação, ligada com raio ${on.r.toFixed(1)}, desligada e religada na Alta com ${p3 - p1} programas novos, desligada na Média`);
   }
   if (c.vida && stats?.tiles >= want(c) && !errors.length) {
     const wait = (ms) => page.waitForTimeout(ms);

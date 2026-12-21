@@ -324,6 +324,7 @@ const miniForce: readonly MiniPart[] | null = (() => {
   if (m === null || !(m === '0' || MINI_SETS.includes(m))) return null;
   return m === '0' ? [] : m ? (m.split('.') as MiniPart[]) : MINI_DEFAULT;
 })();
+let maqueteRequest = 0;
 let maqueteOn = store.get('maquete') === '1';
 const miniParts = (): readonly MiniPart[] => miniForce ?? (maqueteOn ? MINI_DEFAULT : []);
 // `?levels=0` desliga o relevo (platôs): o tabuleiro sai plano, como antes (comparar capturas).
@@ -515,8 +516,18 @@ function showA11y() {
       const hadBase = miniParts().includes('base');
       maqueteOn = maquete;
       store.set('maquete', maquete ? '1' : '0');
-      world.setMiniatura(miniParts());
-      if (!hadBase && miniParts().includes('base')) frameMaquete(false);
+      const request = ++maqueteRequest;
+      const entering = !hadBase && miniParts().includes('base');
+      const apply = () => {
+        if (request !== maqueteRequest) return;
+        world.setMiniatura(miniParts());
+        if (entering) frameMaquete(false);
+      };
+      const pending = entering && world.prepareMiniatura();
+      if (pending) {
+        hud.toast('Preparando a maquete…');
+        void pending.catch(error => console.warn('Maquete sem pré-compilação', error)).then(apply);
+      } else apply();
     }
     applyA11y();
     // Só duas opções mudam o que o mapa desenha: as cores seguras (o tema) e a Paisagem viva (os estágios). As outras são da
