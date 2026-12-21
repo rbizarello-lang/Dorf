@@ -66,11 +66,13 @@ src/render/
                  casas (1 por setor, 2 em ~30%) de cumeeira paralela à rua, e pracinha com poço com vila em 3+ bordas
                  Relevo (`Theme.relief`, `amp` 0 ou omitido = sem relevo): uma serra ou um morro por peça de prado ou mata (gerador à parte, `seed ^ RELIEF_SEED`), perto do centro, só em setores sem vila nem lavoura, com a mata subindo a encosta do morro e pedras no pé da serra; reserva o lugar (`reserved`) antes das árvores e das casas
   villageMark.ts vila com centro (A6): o marco do miolo da vila (`measureCoreMark`, medido em `Lib.applyTheme`; a peça vem de `core/villageCore.ts` com `canHostCore`), o ritmo de alturas das casas (`rhythm`) e a chave `?miolo=base` (`setCoreBase`); `SAIL_HUB` e `MARK_SPAN` dos marcos moram aqui
-  world.ts       World: cena, luz, céu e hora do dia, blocos estáticos, pools instanciados, fantasma, animações
+  world.ts       World: cena, luz, céu e hora do dia, blocos estáticos, pools instanciados, animações
                  de queda, sentido da correnteza por peça
   skyPalette.ts  céu, luz e clima como dados: `Sky`, `skyFor` (o céu de cada tema e hora), `luzSky` e os presets `LUZ`, o clima passageiro (`WX`); o world.ts reexporta os nomes que os outros arquivos importam
   wonderLayer.ts WonderLayer: a maravilha do canteiro (pódio, corpo, remate, andaime) e as de paisagem (viaduto com o trem, muralha com a ronda e os faróis); o World a cria e chama, e o que ela lê dele chega por `WonderHost`
   eggLayer.ts    EggLayer: os segredos de peça e de relógio (o `EggTracker`, os kits por peça, os ovos pendentes até a peça pousar, os efeitos de evento e o tom de céu); o World a cria e chama, e o que ela lê dele chega por `EggHost`
+  ghostLayer.ts  GhostLayer: o fantasma da peça da vez (montagem e guarda por casa e giro), o realce das vizinhas que sobem ou crescem, o anel de foco e as marcas de borda; o World a cria e chama, e o que ela lê dele chega pelo `GhostHost` (a estampa nos mapas do chão e o reaproveitamento na queda ficam no World)
+  pieceSig.ts    as partes da assinatura de uma peça (níveis, interações, correnteza) que o World e o GhostLayer montam igual
   placeEffects.ts PlaceEffects: os efeitos de uma jogada no mapa (anéis, fios do encaixe, festa da era, bandos, faíscas e poeira) e o que o mundo solta sozinho (nascentes, névoa das quedas, fumaça das chaminés); o World a cria e chama, e o que ela lê dele chega pelo `PlaceEffectsHost` (o instante dos efeitos, `placeFx` e o contato da queda, fica no World)
   gpuTimer.ts    GpuTimer: o tempo de GPU por passe de `?bench`/`?gpu` (`init`, `poll`, `take`); o World expõe `gpuOn`, `gpuAvg` e `gpuTake` por delegação
   pool.ts        Pool: o lote instanciado estático de um kit (cresce dobrando, `set`/`remove`/`retarget`, empréstimo das árvores de perto)

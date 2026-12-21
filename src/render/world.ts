@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, mrt, uniform, vec3, vec4 } from 'three/tsl';
+import { mrt, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Board, Check, PlaceResult, Placed } from '../core/board';
 import type { WaterState } from '../core/water';
@@ -7,9 +7,9 @@ import type { PatchView, TerraView } from '../core/terra';
 import { phaseOfTod, type EggSpec } from '../core/eggs';
 import { EggLayer, type EggHost } from './eggLayer';
 import { GpuTimer, type GpuHost } from './gpuTimer';
-import { DIRS, edgeMid, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
+import { DIRS, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
-import { NO_STAGES, livingPreview, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
+import { NO_STAGES, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { settledTier, tierReach } from '../core/settled';
 import { previewVillageCore, villageCores } from '../core/villageCore';
 import { PropLayer, type PropItem } from './propLayer';
@@ -18,7 +18,7 @@ import { levelAt, swellAt, tileProfile, worldHeights } from '../core/relief';
 import { seasonAt } from '../core/seasons';
 import { GROW, HOUR_FADE, fadeEase, growDelay, growEase, growMix, newSeasonFade, onlyMoved, seedShape, seasonFading, seasonIndex, stepSeason, windAngle, type SeasonFade } from '../core/worldRhythm';
 import type { SiteKind } from '../core/sites';
-import type { SynHit, SynKind } from '../core/synergy';
+import type { SynKind } from '../core/synergy';
 import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
@@ -47,6 +47,8 @@ import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
 import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { PlaceEffects, type PlaceEffectsHost } from './placeEffects';
+import { GhostLayer, type GhostHost } from './ghostLayer';
+import { flowBase, levelSig, synBase, synSig } from './pieceSig';
 import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
 import { upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
@@ -208,12 +210,6 @@ const SLOT_DEEP = 0.7;
 const SLOT_DAY = new THREE.Color(0.74, 0.68, 0.6);
 /** O mesmo sobre areia e chapada: o fundo ali tem textura e é escuro em partes, então a laje precisa de mais corpo. */
 const SLOT_DAY_SAND = new THREE.Color(0.62, 0.54, 0.44);
-/** Anel de foco do fantasma (D51), de perto: fio de 0,055 (era 0,13) e menos opaco; ao lado das divisas das peças ele não pode pesar mais que elas. */
-const HOVER_OPACITY = 0.4;
-/** Opacidade do anel com o zoom aberto (`rig.dist` 24 ou mais): ali o fio já é fino na tela. */
-const HOVER_FAR = 0.8;
-/** Quanto do anel some sobre fundo claro (D57): 0,5 deixa o fio branco legível sem pesar mais que as divisas das peças. */
-const HOVER_LIGHT_CUT = 0.35;
 const tmpM = new THREE.Matrix4();
 /** Tabuleiro que cresce (padrão; `?cresce=0` desliga): construções sobem do chão (só a altura); copas, plantas e enfeites brotam inteiros do pé. */
 const GROW_RISES = /^(wall:|roof:|house|barn|farm:|mill|landmark|special:|syn:|tower)/;
@@ -273,14 +269,6 @@ const LAND_MOON = [0.84, 0.98, 1.3] as const;
 /** Força das poças dos lampiões com a noite fechada. */
 const LAMPS = 5;
 
-/** Assinatura dos níveis de uma peça: o que muda a malha dela (alturas, emendas, onde ela está no mundo). */
-function levelSig(lvs: BuildOpts['levels']): string {
-  if (!lvs) return '';
-  const t = lvs.terrain;
-  const w = t?.world;
-  return `${lvs.own}${lvs.nb.join('')}${lvs.sec?.join('') ?? ''}${lvs.placed?.map(Number).join('') ?? ''}${t ? `|${t.h.join(',')};${t.c};${t.he.join(',')};${t.co.join(',')}` : ''}${w ? `@${w.x.toFixed(2)},${w.z.toFixed(2)},${w.rot}` : ''}`;
-}
-
 /** O morro no meio da peça sobe mais que o nível lógico dele (só a aparência; baixo, para o morro não virar uma cúpula por peça). */
 /**
  * O relevo é do mundo: onde a vizinha já assentada tem a borda mais baixa (ou mais alta), o alvo do setor puxa esta fração do caminho
@@ -292,19 +280,6 @@ function tileMatrix(q: number, r: number, rot: number, y = 0, out = new THREE.Ma
   const { x, z } = hexToWorld(q, r);
   return out.makeRotationY((-rot * Math.PI) / 3).setPosition(x, y, z);
 }
-
-/** Interações de uma peça colocada, convertidas para a orientação de origem da peça. */
-function synBase(hits: SynHit[], rot: number): { sector: number; kind: SynKind }[] {
-  return hits.map((h) => ({ sector: (h.edge - rot + 6) % 6, kind: h.kind }));
-}
-/** Correnteza por borda (mundo) convertida para a orientação de origem da peça. */
-const flowBase = (f: readonly number[], rot: number) => f.map((_, s) => f[(s + rot) % 6]);
-const synSig = (s: { sector: number; kind: SynKind }[]) =>
-  s
-    .map((x) => `${x.sector}${x.kind[0]}`)
-    .sort()
-    .join('');
-
 
 /** O que o `World` guarda de cada peça assentada para refazê-la no lugar (Encostas, Paisagem viva). */
 type GroundLight = readonly [number, number, number, number];
@@ -583,8 +558,6 @@ export class World {
   private slots: THREE.InstancedMesh;
   private slotMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.55, depthWrite: false, fog: false });
   private slotCount = 0;
-  /** Para onde vai a força da laje cheia em volta do fantasma (`slotFocus.z`): 1 com o fantasma à vista, 0 em repouso. */
-  private slotNearGoal = 0;
   /** Brilho do sol no mar com teto (padrão); `false` volta ao de antes (`?brilho=base`). */
   set seaGlintCap(on: boolean) {
     this.voidU.glint.value = on ? 1 : 0;
@@ -596,19 +569,8 @@ export class World {
   /** Contorno tracejado dourado nas casas onde a peça da vez aproveita a influência de construções. */
   private infl: THREE.InstancedMesh;
   private inflMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.95, depthWrite: false, fog: false });
-  private hoverRing: THREE.Mesh;
   /** 0 a 1: o quanto o entorno é claro (leveza do anel de foco). */
   private hoverLight = 0;
-  /** Manchas de luz no chão das vizinhas que mudam: malha que segue o terreno, com teste de profundidade (não cobre casa nem árvore). */
-  private nbMesh!: THREE.Mesh;
-  private nbPulse = uniform(1);
-  private nbMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  /** Jogada válida do fantasma. Os estágios finais e o realce chegam depois de `GHOST_SETTLE_MS` parado. */
-  private nbWant: { board: Board; n: number; def: TileDef; q: number; r: number; rot: number; angle: number; check: Check; stages?: Stages } | null = null;
-  private nbShown = false;
-  private nbT = 0;
-  /** Quantas peças sobem, crescem e fazem ambos na prévia desenhada (depuração: `window.__nbPreview`). */
-  nbInfo = { rise: 0, grow: 0, both: 0 };
   /** Terra contínua (Fase 3): o contorno das manchas no fantasma e o pouso que fecha uma (`terraTrace.ts`); o que ele lê do mundo chega por este host. */
   private readonly terraTrace = new TerraTrace(this.terraTraceHost());
   private terraTraceHost(): TerraTraceHost {
@@ -620,11 +582,11 @@ export class World {
       get rig() { return w.rig; },
       get warp() { return w.warp; },
       get reducedMotion() { return w.reducedMotion; },
-      get ghost() { return w.ghost; },
-      get ghostCell() { return w.ghostCell; },
-      get ghostSince() { return w.ghostSince; },
-      get ghostTarget() { return w.ghostTarget; },
-      get settleMs() { return World.GHOST_SETTLE_MS; },
+      get ghost() { return w.ghostLayer.ghost; },
+      get ghostCell() { return w.ghostLayer.ghostCell; },
+      get ghostSince() { return w.ghostLayer.ghostSince; },
+      get ghostTarget() { return w.ghostLayer.ghostTarget; },
+      get settleMs() { return GhostLayer.SETTLE_MS; },
       heightOf: (q, r) => w.heightOf(q, r),
       burst: (x, z, kind, n, y, lift) => w.burst(x, z, kind, n, y, lift),
       ripple: (x, z, strength, age) => w.ripple(x, z, strength, age),
@@ -653,8 +615,7 @@ export class World {
     this.slotMat.needsUpdate = true;
     this.infl.geometry.dispose();
     this.infl.geometry = dashGeometry(on);
-    this.hoverRing.geometry.dispose();
-    this.hoverRing.geometry = on ? new THREE.RingGeometry(0.79, 0.845, 28).rotateX(-Math.PI / 2) : new THREE.RingGeometry(0.9, 0.945, 6).rotateX(-Math.PI / 2);
+    this.ghostLayer.setFluid(on);
   }
   get fluid() {
     return !!this.warp;
@@ -673,23 +634,10 @@ export class World {
   private shaped(b: TileBuild, q: number, r: number, rot: number): TileBuild {
     return this.warp && !isWarped(b) ? warpBuild(b, tileMatrix(q, r, rot, 0).elements, this.warp) : b;
   }
-  private hoverMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: HOVER_OPACITY, depthWrite: false, fog: false });
-  private markers: THREE.Mesh[] = [];
   /** Até quando (no relógio do mundo) a vizinha que cresce com a Paisagem viva solta folhas e brilho: só depois de uma jogada, não na reconstrução. */
   private growFxUntil = -1;
-  /** Posição das marcas de borda relativa ao fantasma (elas acompanham a peça flutuando). */
-  private markerLocal: THREE.Vector3[] = [];
-  private ghost: LiveTile | null = null;
-  private ghostKey = '';
-  /** Casa, giro e margem da saia do fantasma (para a pré-visualização no mapa do chão). */
-  private ghostCell: { q: number; r: number; rot: number; skirt: number } | null = null;
   /** Assinatura das peças vivas hoje estampadas no mapa do chão; `null` = refazer (um `bake` ou `buildAll` desfez a estampa). */
   private paintSig: string | null = '';
-  /** Quando o fantasma chegou à casa atual (relógio real) e quanto ele precisa parado para entrar nos mapas. */
-  private ghostSince = 0;
-  private static readonly GHOST_SETTLE_MS = 120;
-  private ghostTarget = new THREE.Vector3();
-  private ghostAngle = 0;
   private drops: Drop[] = [];
   private sprites = new Sprites();
   private weather = new Weather();
@@ -702,9 +650,6 @@ export class World {
   private cloudsBase = 0.16;
   private wxSkyBuf: Sky | null = null;
   private fireflies = new Fireflies();
-  /** Velocidade suavizada do fantasma (inclina na direção do movimento). */
-  private ghostVel = new THREE.Vector2();
-  private ghostPrev = new THREE.Vector3();
   private post: Post | null = null;
   private time = 0;
   /** Cor da água do tema, para o mapa do chão. */
@@ -839,27 +784,7 @@ export class World {
     this.infl.renderOrder = 2;
     this.scene.add(this.infl);
 
-    this.hoverRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 0.945, 6).rotateX(-Math.PI / 2), this.hoverMat);
-    this.hoverRing.visible = false;
-    this.scene.add(this.hoverRing);
-    // Prévia das vizinhas que sobem (Encostas) ou crescem (Paisagem viva) com a peça do fantasma: um realce suave sobre a casa delas.
-    this.nbMat.colorNode = vec4(attribute('color', 'vec3'), attribute('alpha', 'float').mul(this.nbPulse));
-    this.nbMesh = new THREE.Mesh(new THREE.BufferGeometry(), this.nbMat);
-    this.nbMesh.frustumCulled = false;
-    this.nbMesh.renderOrder = 3;
-    this.nbMesh.visible = false;
-    this.scene.add(this.nbMesh);
-    this.scene.add(this.terraTrace.group);
-
-    // Marcas de borda do fantasma: finas (raio 0,02) e um pouco translúcidas, para não pesarem mais que as divisas (D51).
-    const pill = new THREE.CapsuleGeometry(0.02, 0.5, 3, 8).rotateZ(Math.PI / 2);
-    for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(pill, new THREE.MeshBasicNodeMaterial({ fog: false, transparent: true, opacity: 0.85 }));
-      m.visible = false;
-      this.markers.push(m);
-      this.markerLocal.push(new THREE.Vector3());
-      this.scene.add(m);
-    }
+    this.ghostLayer.attach(this.terraTrace.group);
 
     this.precip.mesh.visible = false;
     this.scene.add(this.sprites.group, this.weather.mesh, this.precip.mesh, this.fireflies.mesh);
@@ -2143,7 +2068,7 @@ export class World {
     const here = this.board.get(at.q, at.r);
     if (here && here.def === def) return this.stageMap().get(here.key) ?? NO_STAGES;
     if (here) return NO_STAGES;
-    const w = this.nbWant;
+    const w = this.ghostLayer.nbWant;
     if (w?.stages && w.board === this.board && w.n === this.board.list.length && w.def === def && w.q === at.q && w.r === at.r && w.rot === at.rot) return w.stages;
     return matchingStages(this.board, at.q, at.r, rotateEdges(def.edges, at.rot));
   }
@@ -2537,8 +2462,7 @@ export class World {
   rebuild(board: Board) {
     const pending = this.takePending(board);
     this.board = board;
-    this.nbWant = null;
-    this.hideNeighbors();
+    this.ghostLayer.cancelNeighbors();
     this.harbors?.reset();
     U.hillN.value = this.hillsOn && !this.warp ? 1 : 0;
     this.applySeason(true);
@@ -3961,9 +3885,7 @@ export class World {
   /** Coloca com animação: a peça assenta, levanta poeira e depois é "cozida" no bloco. */
   placeAnimated(p: Placed) {
     // A peça pousa e as vizinhas mudam: os fantasmas guardados da peça anterior não valem mais.
-    this.clearGhostCache();
-    this.nbWant = null;
-    this.hideNeighbors();
+    this.ghostLayer.forget();
     const syn = synBase(p.synergies, p.rot);
     const flow = this.settleFlow(p);
     const widths = this.vivaOn ? flowBase(this.widthsAt(p.q, p.r, p.def, p.rot), p.rot) : this.settleWidths(p);
@@ -3976,11 +3898,10 @@ export class World {
     let live: LiveTile;
     const ly = this.heightOf(p.q, p.r);
     let y0 = ly + 1.2;
-    if (this.ghost && this.ghost.def === p.def && this.ghost.sig === sig && (!this.ghostUsesPose(p.def) || this.ghostKey.endsWith(`:${p.q},${p.r},${p.rot}`))) {
-      live = this.ghost;
+    const reused = this.ghostLayer.take(p, sig);
+    if (reused) {
+      live = reused;
       y0 = live.group.position.y;
-      this.ghost = null;
-      this.ghostKey = '';
     } else {
       live = new LiveTile(p.def, this.shaped(this.build(p.def, syn, flow, { eraMark: p.eraMark, site: p.site, wonder: p.wonder, widths, eggs, spring: p.spring, levels: lvs, at: p }), p.q, p.r, p.rot), sig, this.lib, this.quality !== 'low');
       this.scene.add(live.group);
@@ -3989,9 +3910,7 @@ export class World {
     live.inner.rotation.y = (-p.rot * Math.PI) / 3;
     const { x, z } = hexToWorld(p.q, p.r);
     live.group.position.set(x, y0, z);
-    this.hoverRing.visible = false;
-    this.slotNearGoal = 0;
-    for (const m of this.markers) m.visible = false;
+    this.ghostLayer.hideMarks();
     this.drops.push({ live, placed: p, t: 0, y0, ly, landed: false, hold: live.has(BUILDS) ? SCAFFOLD_DOWN + 0.3 : 0.55, cleared: false, sig: hillSig, vsig: this.vivaSig(p.def, p), widths, seen: 0 });
   }
 
@@ -4011,7 +3930,8 @@ export class World {
     if (this.warp && this.ghostTrue) {
       for (const d of this.drops) live.push({ l: d.live, q: d.placed.q, r: d.placed.r, rot: d.placed.rot, skirt: this.skirtOf(d.placed.heights) });
       // O fantasma só ganha o campo quando para numa casa (~120 ms): pintar os mapas reenvia ~13 MB à GPU, e uma varredura rápida do mouse não pode disparar isso a cada casa.
-      if (this.ghost?.group.visible && this.ghostCell && performance.now() - this.ghostSince >= World.GHOST_SETTLE_MS) live.push({ l: this.ghost, ...this.ghostCell });
+      const g = this.ghostLayer;
+      if (g.ghost?.group.visible && g.ghostCell && performance.now() - g.ghostSince >= GhostLayer.SETTLE_MS) live.push({ l: g.ghost, ...g.ghostCell });
     }
     const sig = live.map((v) => `${v.l.id}@${v.q},${v.r}`).join('|');
     if (sig === this.paintSig) return;
@@ -4034,7 +3954,6 @@ export class World {
   restampNow() {
     this.restamp();
   }
-  ghostMs = 0;
 
   /** Margem que a saia de uma peça alta dá à areia e à espuma do mar (a mesma do `bake`). */
   private skirtOf(heights: readonly number[] | undefined) {
@@ -4183,96 +4102,65 @@ export class World {
 
   // ---------------------------------------------------------------- fantasma
 
-  private ghostUsesPose(def: TileDef) {
-    return !!this.warp || (!!this.theme.tulipFields && def.edges.includes(T.Field));
+  /** O fantasma, as vizinhas que ele muda, o anel e as marcas de borda moram em `ghostLayer.ts`; o que eles leem daqui chega por este host. */
+  private readonly ghostLayer = new GhostLayer(this.ghostHost());
+  private ghostHost(): GhostHost {
+    const w = this;
+    return {
+      get theme() { return w.theme; },
+      get scene() { return w.scene; },
+      get board() { return w.board; },
+      get lib() { return w.lib; },
+      get quality() { return w.quality; },
+      get rig() { return w.rig; },
+      get preview() { return w.preview; },
+      get time() { return w.time; },
+      get reducedMotion() { return w.reducedMotion; },
+      get showSlots() { return w.showSlots; },
+      get hoverLight() { return w.hoverLight; },
+      get warp() { return w.warp; },
+      get hillsOn() { return w.hillsOn; },
+      get vivaOn() { return w.vivaOn; },
+      get pieceRelief() { return w.pieceRelief; },
+      levelsFor: (q, r, rot, def) => w.levelsFor(q, r, rot, def),
+      flowAt: (q, r, edges, own, idx, spring) => w.flowAt(q, r, edges, own, idx, spring),
+      hillSig: (def, at) => w.hillSig(def, at),
+      hillFor: (def, at, board) => w.hillFor(def, at, board),
+      widthsAt: (q, r, def, rot, board, viva) => w.widthsAt(q, r, def, rot, board, viva),
+      channelNeighbors: (p, board) => w.channelNeighbors(p, board),
+      stageMap: () => w.stageMap(),
+      stagesAt: (def, at) => w.stagesAt(def, at),
+      vivaSig: (def, at) => w.vivaSig(def, at),
+      build: (def, synergies, flow, extra) => w.build(def, synergies, flow, extra),
+      shaped: (b, q, r, rot) => w.shaped(b, q, r, rot),
+      skirtOf: (heights) => w.skirtOf(heights),
+      fl: (x, z) => w.fl(x, z),
+      heightOf: (q, r) => w.heightOf(q, r),
+      riseAt: (x, z) => w.riseAt(x, z),
+      clearTerraView: () => w.setTerraView(null),
+    };
   }
 
   setGhost(def: TileDef, rot: number, angle: number, q: number, r: number, check: Check) {
-    const samePose = this.ghost?.group.visible && this.ghost.def === def && this.ghostCell?.q === q && this.ghostCell.r === r && this.ghostCell.rot === rot;
-    const w = this.nbWant;
-    const board = this.board;
-    if (!check.valid || !board || (!this.hillsOn && !this.vivaOn)) {
-      this.nbWant = null;
-      this.hideNeighbors();
-    } else if (!w || w.board !== board || w.n !== board.list.length || w.def !== def || w.q !== q || w.r !== r || w.rot !== rot) {
-      this.hideNeighbors();
-      this.nbWant = { board, n: board.list.length, def, q, r, rot, angle, check };
-    } else {
-      w.angle = angle;
-      w.check = check;
-    }
-    const syn = check.valid ? synBase(check.synergies, rot) : [];
-    const lvs = this.levelsFor(q, r, rot, def);
-    const ew = rotateEdges(def.edges, rot);
-    const own = this.pieceRelief ? lvs?.own ?? Math.min(...worldHeights(tileProfile(def.edges, def.seed), rot)) : undefined;
-    const flow = flowBase(this.flowAt(q, r, ew, own, Infinity, !!check.water?.spring), rot);
-    const hillSig = this.hillSig(def, { q, r, rot });
-    const widths = flowBase(this.widthsAt(q, r, def, rot, this.board, this.vivaOn && check.valid), rot);
-    // O fantasma já mostra o marco da era que a peça ergueria.
-    // A peça especial não ergue marco nem começa a maravilha (Board.place): o fantasma também não.
-    const mark = check.valid && !def.special ? (check.eraMark ?? undefined) : undefined;
-    const site = check.valid ? check.site?.kind : undefined;
-    const wonder = check.valid && check.wonder && !def.special ? true : undefined;
-    const sig = `${check.water?.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${mark ?? ''}|${site ?? ''}|${wonder ? 'w' : ''}|${hillSig}|${this.vivaSig(def, { q, r, rot, eraMark: mark, site, wonder })}`;
-    const usesPose = this.ghostUsesPose(def);
-    this.preview.setFieldPose(def, check.valid && this.theme.tulipFields && def.edges.includes(T.Field) ? { ...hexToWorld(q, r), turn: rot, stage: this.vivaOn ? this.stagesAt(def, { q, r, rot })[T.Field] : undefined } : undefined);
-    const key = `${def.seed}:${this.theme.id}:${sig}:${levelSig(lvs)}${usesPose ? `:${q},${r},${rot}` : ''}`;
-    if (!this.ghost || this.ghostKey !== key) {
-      const t0 = performance.now();
-      const old = this.ghost;
-      const oldKey = this.ghostKey;
-      // A deformação do fluido e as faixas de tulipas dependem da casa e do giro.
-      if (this.ghostCacheDef !== def) {
-        this.clearGhostCache();
-        this.ghostCacheDef = def;
-      }
-      const cached = usesPose ? this.ghostCache.get(key) : undefined;
-      if (cached) this.ghostCache.delete(key);
-      this.ghost = cached ?? new LiveTile(def, this.shaped(this.build(def, syn, flow, { eraMark: mark, site, wonder, widths, spring: check.water?.spring, levels: lvs, at: { q, r, rot } }), q, r, rot), sig, this.lib, this.quality !== 'low');
-      this.ghostKey = key;
-      if (!cached) this.scene.add(this.ghost.group);
-      if (old && old.def === def) {
-        // Mesma peça, outras construções: preserva posição e giro para não "pular".
-        this.ghost.group.position.copy(old.group.position);
-        this.ghost.inner.rotation.y = old.inner.rotation.y;
-      } else {
-        const { x, z } = hexToWorld(q, r);
-        this.ghost.group.position.set(x, 0.5 + (lvs ? lvs.own * LEVEL_STEP : 0), z);
-        this.ghost.inner.rotation.y = -angle;
-        this.ghostPrev.copy(this.ghost.group.position);
-        this.ghostVel.set(0, 0);
-      }
-      if (old) this.stashGhost(old, oldKey, def);
-      this.ghostMs = performance.now() - t0;
-    }
-    if (!samePose) {
-      this.ghostCell = { q, r, rot, skirt: this.skirtOf(this.pieceRelief ? worldHeights(tileProfile(def.edges, def.seed), rot) : undefined) };
-      this.ghostSince = performance.now();
-    }
-    this.ghost.group.visible = true;
-    this.ghostAngle = angle;
-    const { x, z } = hexToWorld(q, r);
-    const ly = lvs ? lvs.own * LEVEL_STEP : 0;
-    this.ghostTarget.set(x, (MAGRA.ghost ? 0.14 : 0.32) + ly, z);
-    this.hoverRing.visible = true;
-    const hf = this.fl(x, z);
-    this.hoverRing.position.set(hf.x, -0.1 + ly, hf.z);
-    // A laje cheia das casas vazias acompanha o fantasma (`slotHex`); a força sobe e desce na `tick`.
-    slotFocus.value.x = hf.x;
-    slotFocus.value.y = hf.z;
-    this.slotNearGoal = 1;
-    this.hoverMat.color.set(check.valid ? '#ffffff' : '#ff5a4f');
-    for (let i = 0; i < 6; i++) {
-      const m = this.markers[i];
-      const s = check.edgeState[i];
-      const hs = check.heightState[i];
-      m.visible = s === 1 || s === 3 || s === 4 || hs >= 2;
-      if (!m.visible) continue;
-      const [mx, mz] = edgeMid(i);
-      this.markerLocal[i].set(mx * 0.93, 0.03, mz * 0.93);
-      m.rotation.y = -(Math.PI / 6 + (Math.PI / 3) * i) + Math.PI / 2;
-      (m.material as THREE.MeshBasicNodeMaterial).color.set(hs === 3 ? '#ff4a3d' : hs === 2 ? '#6fd0ff' : s === 1 ? '#ffffff' : s === 4 ? '#ffc83d' : '#ff4a3d');
-    }
+    this.ghostLayer.setGhost(def, rot, angle, q, r, check);
+  }
+
+  clearGhost() {
+    this.ghostLayer.clearGhost();
+  }
+
+  dropGhost() {
+    this.ghostLayer.dropGhost();
+  }
+
+  /** Quantas peças sobem, crescem e fazem ambos na prévia desenhada (depuração: `window.__nbPreview`). */
+  get nbInfo() {
+    return this.ghostLayer.nbInfo;
+  }
+
+  /** Depuração (`window.__ghostCost`): ms da última montagem do fantasma. */
+  get ghostMs() {
+    return this.ghostLayer.ghostMs;
   }
 
   /** Terra contínua: a vista da jogada do fantasma (de `Game.terraView`), ou null. O contorno e o pouso moram em `terraTrace.ts`. */
@@ -4293,154 +4181,6 @@ export class World {
   /** Depuração (`window.__pouso(idade)`): o pouso que fecha uma mancha na idade dada (s), sem esperar o relógio. */
   seekLand(age: number) {
     return this.terraTrace.seekLand(age);
-  }
-
-  /** A candidata e as peças afetadas pela mesma jogada hipotética, já com as manchas da Terra e as emendas dos rios. */
-  private landscapePreview(board: Board, def: TileDef, q: number, r: number, rot: number) {
-    const after = board.clone();
-    const placed = after.placeRaw(q, r, def, rot);
-    const living = this.vivaOn ? livingPreview(after, placed, this.stageMap()) : null;
-    const grow = living?.grown ?? new Set<number>();
-    for (const p of this.channelNeighbors(placed, after)) {
-      const before = this.widthsAt(p.q, p.r, p.def, p.rot, board);
-      const next = this.widthsAt(p.q, p.r, p.def, p.rot, after);
-      if (next.some((width, side) => width !== before[side])) grow.add(p.key);
-    }
-    const rise = new Set<number>();
-    if (this.hillsOn) for (const [dq, dr] of DIRS) {
-      const p = board.get(q + dq, r + dr);
-      // Retirar a faixa lateral ou mudar a largura de um canal, por si só, não é elevar a vizinha.
-      if (p && hillSignature(this.hillFor(p.def, p, after).hill) !== hillSignature(this.hillFor(p.def, p, board).hill)) rise.add(p.key);
-    }
-    const cells = [...new Set([...rise, ...grow])].map((key) => ({ p: board.tiles.get(key)!, rise: rise.has(key), grow: grow.has(key) }));
-    return { cells, stages: living?.stages, info: { rise: rise.size, grow: grow.size, both: rise.size + grow.size - cells.length } };
-  }
-
-  /**
-   * Uma mancha de luz por casa: dourada quando sobe, verde quando cresce e verde com borda dourada quando faz os dois.
-   * A mancha acompanha o chão; casas e árvores ficam na frente dela.
-   */
-  private neighborGlow(cells: { p: Placed; rise: boolean; grow: boolean }[]): THREE.BufferGeometry {
-    const RINGS = 6, SEG = 28;
-    const pos: number[] = [], col: number[] = [], alpha: number[] = [], idx: number[] = [];
-    const up = new THREE.Color('#ffd36b'), gr = new THREE.Color('#9be37a'), blend = new THREE.Color();
-    for (const { p, rise, grow } of cells) {
-      const o = hexToWorld(p.q, p.r);
-      const base = pos.length / 3;
-      const phase = ((p.q * 7 + p.r * 13) % 11) * 0.6;
-      for (let k = 0; k <= RINGS; k++) {
-        const t = k / RINGS;
-        const c = rise && grow ? blend.copy(gr).lerp(up, THREE.MathUtils.smoothstep(t, 0.32, 0.68)) : rise ? up : gr;
-        for (let sg = 0; sg < (k === 0 ? 1 : SEG); sg++) {
-          const a = (sg / SEG) * Math.PI * 2;
-          // Borda de "mancha": o raio oscila de leve com o ângulo, sem virar o hexágono da casa.
-          const R = 0.76 * (1 + 0.07 * Math.sin(3 * a + phase) + 0.04 * Math.sin(5 * a + phase * 1.7));
-          const rr = (k / RINGS) * R;
-          const ux = o.x + Math.cos(a) * rr, uz = o.z + Math.sin(a) * rr;
-          const f = this.fl(ux, uz);
-          pos.push(f.x, this.heightOf(p.q, p.r) + this.riseAt(f.x, f.z) + 0.07, f.z);
-          col.push(c.r, c.g, c.b);
-          alpha.push(0.8 * (1 - THREE.MathUtils.smoothstep(t, 0.4, 1)));
-        }
-      }
-      const ring = (k: number) => (k === 0 ? base : base + 1 + (k - 1) * SEG);
-      for (let sg = 0; sg < SEG; sg++) {
-        const n = (sg + 1) % SEG;
-        idx.push(ring(0), ring(1) + sg, ring(1) + n);
-        for (let k = 1; k < RINGS; k++) idx.push(ring(k) + sg, ring(k + 1) + sg, ring(k + 1) + n, ring(k) + sg, ring(k + 1) + n, ring(k) + n);
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setAttribute('alpha', new THREE.Float32BufferAttribute(alpha, 1));
-    g.setIndex(idx);
-    return g;
-  }
-
-  private hideNeighbors() {
-    this.nbShown = false;
-    this.nbMesh.visible = false;
-    this.nbInfo = { rise: 0, grow: 0, both: 0 };
-  }
-
-  /** Uma vez por jogada estabilizada, completa o fantasma e monta o realce das peças que mudam. */
-  private stepNeighbors(dt: number) {
-    const w = this.nbWant;
-    if (!w || w.board !== this.board || w.n !== w.board.list.length || !this.ghost?.group.visible) {
-      if (this.nbShown) this.hideNeighbors();
-      return;
-    }
-    if (!this.nbShown) {
-      if (performance.now() - this.ghostSince < World.GHOST_SETTLE_MS) return;
-      const { q, r, rot } = w;
-      // Testes de render também conseguem posicionar um fantasma sobre uma peça já posta.
-      if (w.board.get(q, r)) return;
-      const { cells, stages, info } = this.landscapePreview(w.board, w.def, q, r, rot);
-      this.nbShown = true;
-      if (stages && stageSig(stages) !== stageSig(this.stagesAt(w.def, w))) {
-        w.stages = stages;
-        this.setGhost(w.def, rot, w.angle, q, r, w.check);
-      }
-      if (cells.length) {
-        this.nbMesh.geometry.dispose();
-        this.nbMesh.geometry = this.neighborGlow(cells.slice(0, 24));
-      }
-      this.nbInfo = info;
-    }
-    this.nbMesh.visible = (this.nbInfo.rise > 0 || this.nbInfo.grow > 0) && this.showSlots;
-    this.nbT += dt;
-    this.nbPulse.value = 0.85 + 0.15 * Math.sin(this.nbT * 2.2);
-  }
-
-  clearGhost() {
-    this.preview.clearFieldPose();
-    this.nbWant = null;
-    this.hideNeighbors();
-    this.setTerraView(null);
-    if (this.ghost) this.ghost.group.visible = false;
-    this.hoverRing.visible = false;
-    this.slotNearGoal = 0;
-    for (const m of this.markers) m.visible = false;
-  }
-
-  dropGhost() {
-    this.preview.clearFieldPose();
-    this.nbWant = null;
-    this.hideNeighbors();
-    this.setTerraView(null);
-    this.ghost?.dispose();
-    this.ghost = null;
-    this.ghostKey = '';
-    this.clearGhostCache();
-    this.ghostCell = null;
-  }
-
-  /** Fantasmas já montados por casa e giro, os mais recentes por último. */
-  private ghostCache = new Map<string, LiveTile>();
-  private ghostCacheDef: TileDef | null = null;
-  private static readonly GHOST_CACHE = 8;
-  private clearGhostCache() {
-    for (const g of this.ghostCache.values()) g.dispose();
-    this.ghostCache.clear();
-    this.ghostCacheDef = null;
-  }
-  /** O fantasma que saiu de cena vai para o guardado (escondido) se é da mesma peça; de outra peça, ele e os guardados são descartados. */
-  private stashGhost(old: LiveTile, key: string, def: TileDef) {
-    if (!this.ghostUsesPose(def) || old.def !== def) {
-      old.dispose();
-      if (this.ghostCacheDef !== def) this.clearGhostCache();
-      this.ghostCacheDef = def;
-      return;
-    }
-    this.ghostCacheDef = def;
-    old.group.visible = false;
-    this.ghostCache.set(key, old);
-    if (this.ghostCache.size > World.GHOST_CACHE) {
-      const first = this.ghostCache.keys().next().value!;
-      this.ghostCache.get(first)!.dispose();
-      this.ghostCache.delete(first);
-    }
   }
 
   // ---------------------------------------------------------------- efeitos
@@ -4708,8 +4448,7 @@ export class World {
     if (this.centerAnim >= 0) return 'era';
     if (U.eraWave.value.w > 0 && this.time - U.eraWave.value.z < 8) return 'onda de era';
     if (this.rig.moving(this.focusGoalY)) return 'câmera';
-    const g = this.ghost?.group;
-    if (g?.visible && (Math.hypot(this.ghostTarget.x - g.position.x, this.ghostTarget.z - g.position.z) > 2e-3 || Math.abs(this.ghostVel.x) + Math.abs(this.ghostVel.y) > 0.02)) return 'fantasma';
+    if (this.ghostLayer.moving()) return 'fantasma';
     const a = this.sky, b = this.skyTarget;
     if (a && b && (Math.abs(a.night - b.night) > 1e-3 || Math.abs(a.sunI - b.sunI) > 1e-3 || a.sunDir.distanceToSquared(b.sunDir) > 1e-6 || Math.abs(a.haze - b.haze) > 1e-3)) return 'hora';
     return Math.abs(this.voidU.radius.value - this.voidGoal) > 1e-2 ? 'vazio' : '';
@@ -4890,7 +4629,7 @@ export class World {
       this.voidMesh.position.z = n.y;
       this.maquete.update(dt, n.x, n.y, n.z, this.voidMesh.position.y);
     }
-    slotFocus.value.z += (this.slotNearGoal - slotFocus.value.z) * (1 - Math.exp(-realDt * 9));
+    slotFocus.value.z += (this.ghostLayer.slotNearGoal - slotFocus.value.z) * (1 - Math.exp(-realDt * 9));
     this.rig.snap = this.reducedMotion;
     this.rig.update(realDt);
     // Relevo: a câmera olha à altura da casa sob o alvo, sem pular entre níveis.
@@ -4920,7 +4659,7 @@ export class World {
     const near = THREE.MathUtils.lerp(near0, Math.max(near0, eye + this.voidU.radius.value * 2.2), open);
     A.near.value = near;
     A.far.value = near + eye * 2.7;
-    this.stepNeighbors(dt);
+    this.ghostLayer.stepNeighbors(dt);
     this.restamp();
     this.terraTrace.stepTrace(dt);
     groundMap.flush();
@@ -5082,28 +4821,7 @@ export class World {
       P.rayColor.value.copy(this.sky.sun);
     }
 
-    // Fantasma: flutua e gira suavemente até a orientação escolhida.
-    if (this.ghost && this.ghost.group.visible) {
-      const g = this.ghost.group;
-      const k = 1 - Math.exp(-realDt * 16);
-      g.position.x += (this.ghostTarget.x - g.position.x) * k;
-      g.position.z += (this.ghostTarget.z - g.position.z) * k;
-      const bob = this.reducedMotion ? 0 : Math.sin(this.time * 2.4) * 0.025;
-      g.position.y += (this.ghostTarget.y + bob - g.position.y) * k;
-      const inner = this.ghost.inner;
-      inner.rotation.y += (-this.ghostAngle - inner.rotation.y) * (1 - Math.exp(-realDt * 18));
-      // Inclina na direção em que desliza, como uma bandeja carregada.
-      const kv = 1 - Math.exp(-realDt * 10);
-      this.ghostVel.x += ((g.position.x - this.ghostPrev.x) / Math.max(realDt, 1e-3) - this.ghostVel.x) * kv;
-      this.ghostVel.y += ((g.position.z - this.ghostPrev.z) / Math.max(realDt, 1e-3) - this.ghostVel.y) * kv;
-      this.ghostPrev.copy(g.position);
-      const lean = this.reducedMotion ? 0 : 0.035;
-      g.rotation.x = THREE.MathUtils.clamp(this.ghostVel.y * lean, -0.22, 0.22);
-      g.rotation.z = THREE.MathUtils.clamp(-this.ghostVel.x * lean, -0.22, 0.22);
-      for (let i = 0; i < 6; i++) if (this.markers[i].visible) this.markers[i].position.copy(g.position).add(this.markerLocal[i]);
-      // De perto o anel é um fio discreto; de longe ele fica fino na tela e volta a ser a marca de onde a peça cai.
-      this.hoverMat.opacity = (HOVER_OPACITY + (HOVER_FAR - HOVER_OPACITY) * THREE.MathUtils.smoothstep(this.rig.dist, 10, 24)) * (1 - HOVER_LIGHT_CUT * this.hoverLight);
-    }
+    this.ghostLayer.stepGhost(realDt);
 
     this.effects.stepHalos(dt);
     this.effects.stepSprings(dt);

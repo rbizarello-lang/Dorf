@@ -42,7 +42,7 @@ function runCase(world: World, fluid: boolean, living: boolean) {
   };
 
   const internal = world as unknown as {
-    ghost: LiveTile;
+    ghostLayer: { ghost: LiveTile };
     drops: { live: LiveTile }[];
     preview: { tile: LiveTile };
     baked: Map<number, { vStart: number; vCount: number; chunk: { ground: { geometry: { getAttribute(name: string): { array: Uint16Array } } } } }>;
@@ -79,9 +79,9 @@ function runCase(world: World, fluid: boolean, living: boolean) {
     const result = board.checkDef(q, r, b, rot);
     check(result.valid, `jogada inválida em (${q},${r}), giro ${rot}`);
     world.setGhost(b, rot, rot * Math.PI / 3, q, r, result);
-    const points = flowers(internal.ghost, q, r, rot);
-    check(internal.ghost.build.tulipStage === (living ? 1 : 3), 'estágio do fantasma no primeiro encaixe');
-    check(internal.preview.tile.build.tulipStage === internal.ghost.build.tulipStage, 'pilha e fantasma divergem no estágio do encaixe');
+    const points = flowers(internal.ghostLayer.ghost, q, r, rot);
+    check(internal.ghostLayer.ghost.build.tulipStage === (living ? 1 : 3), 'estágio do fantasma no primeiro encaixe');
+    check(internal.preview.tile.build.tulipStage === internal.ghostLayer.ghost.build.tulipStage, 'pilha e fantasma divergem no estágio do encaixe');
     onRows(points, `fantasma em (${q},${r}), giro ${rot}`, fluid);
     onRows(flowers(internal.preview.tile, q, r, rot), `pilha em (${q},${r}), giro ${rot}`);
     return points;
@@ -180,25 +180,25 @@ function runTerraCase(world: World) {
   const board = new Board({ ...DEFAULT_RULES, terra: true });
   for (let q = 0; q < 3; q++) board.placeRaw(q, 0, def(q + 11), 0);
   const tile = def(123), rot = 2;
-  const internal = world as unknown as { ghost: LiveTile; ghostSince: number; preview: { tile: LiveTile }; drops: { live: LiveTile }[] };
+  const internal = world as unknown as { ghostLayer: { ghost: LiveTile; ghostSince: number }; preview: { tile: LiveTile }; drops: { live: LiveTile }[] };
   world.setViva(true);
   world.setFluid(true);
   world.setTheme(theme, board);
   world.setPreview(tile, 0, 8);
   const ghostAt = (q: number, r: number) => world.setGhost(tile, rot, rot * Math.PI / 3, q, r, board.checkDef(q, r, tile, rot));
   const settle = () => {
-    internal.ghostSince -= 200;
+    internal.ghostLayer.ghostSince -= 200;
     world.tick(0);
   };
 
   ghostAt(3, 0);
   settle();
-  check(internal.ghost.build.tulipStage === 2, 'a mancha grande deve fazer a candidata passar de 1 (encaixe) para 2');
+  check(internal.ghostLayer.ghost.build.tulipStage === 2, 'a mancha grande deve fazer a candidata passar de 1 (encaixe) para 2');
   check(internal.preview.tile.build.tulipStage === 2, 'a pilha deve mostrar o mesmo estágio da candidata');
   check(world.nbInfo.rise === 1 && world.nbInfo.grow === 3 && world.nbInfo.both === 1, 'três peças crescem, das quais uma também sobe');
-  const settled = internal.ghost;
+  const settled = internal.ghostLayer.ghost;
   world.tick(0);
-  check(internal.ghost === settled, 'mais um quadro não deve refazer o fantasma');
+  check(internal.ghostLayer.ghost === settled, 'mais um quadro não deve refazer o fantasma');
   ghostAt(0, 1);
   check(world.nbInfo.rise === 0 && world.nbInfo.grow === 0 && world.nbInfo.both === 0, 'trocar de alvo deve apagar os efeitos antigos');
   ghostAt(3, 0);
@@ -207,7 +207,7 @@ function runTerraCase(world: World) {
   check(world.nbInfo.grow === 0 && world.nbInfo.rise === 0, 'um alvo inválido deve apagar os efeitos antigos');
   ghostAt(3, 0);
   settle();
-  const flowersBefore = format(flowers(internal.ghost, 3, 0, rot));
+  const flowersBefore = format(flowers(internal.ghostLayer.ghost, 3, 0, rot));
   world.placeAnimated(board.place(3, 0, tile, rot).placed);
   const falling = internal.drops[0].live;
   check(falling.build.tulipStage === 2, 'a animação de queda deve preservar o estágio');
