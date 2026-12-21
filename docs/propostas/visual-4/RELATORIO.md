@@ -15,7 +15,7 @@ Pranchas (antes e depois, vista de jogo, semente 11, 45 peças): `temas-1.jpg`, 
 
 ## Medidas (por software, WebGL2)
 
-- **Nitidez da reconstrução** (variância do laplaciano na ilha, Holanda, 800×480): cena cheia 1.058; a 2/3 do lado, ou 44% dos pixels, com o TAAU 836 (79%); a mesma cena esticada pelo navegador 303 (29%). O `TAAUNode` do three dava 21% do TRAA na escala 1, por isso a conta é própria. Com a câmera andando não vi rastro.
+- **Nitidez da reconstrução** (variância do laplaciano na ilha, Holanda, 800×480; duas rodadas, porque o mundo se mexe entre as fotos): cena cheia 1.058 e 892; a 2/3 do lado, ou 44% dos pixels, com o TAAU 836 e 738 (79% e 83%); a mesma cena esticada pelo navegador 303 e 287 (29% e 32%). O `TAAUNode` do three dava 21% do TRAA na escala 1, por isso a conta é própria. Com a câmera andando não vi rastro.
 - **Triângulos com o detalhe cheio** (45 peças, vista de jogo): Holanda 205 → 446 mil, Nova Inglaterra 268 → 616 mil, Egito 197 → 287 mil; +8 a +17 draw calls. Só na placa forte.
 - **Programas:** trocar a escala não compila nenhum (caso `taau-webgl` do smoke).
 
@@ -26,4 +26,5 @@ Nenhum tempo de quadro em GPU real. O ganho em 4K é esperado pela conta de pixe
 ## Limites conhecidos
 
 - Só uma ou duas nuvens entram na vista de jogo, a sombra no chão não coincide com elas e elas quase somem à noite.
-- As paredes da falésia no lado sem sol continuam escuras na Nova Inglaterra e nos Alpes, cuja rocha é azulada.
+- As paredes da falésia no lado sem sol continuam mais escuras, com corte seco na quina da peça. Pesa mais na Nova Inglaterra e nos Alpes, cuja rocha é azulada.
+- Numa janela pequena, com a cena a metade do lado, detalhes de um pixel viram grade de pontos; em 1600×960 é bem mais fraco. Olhar em 4K com a resolução dinâmica no piso.

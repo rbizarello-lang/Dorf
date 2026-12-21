@@ -1658,7 +1658,7 @@ export class World {
       const q = this.quality;
       const native = this.nativeRes && q === 'high';
       dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], native ? NATIVE_DPR : this.resBase && q === 'high' ? DPR_BASE_HIGH : DPR_MAX[q], Math.sqrt((native ? NATIVE_PIXELS : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h));
-      if (native && postOptions.taau) {
+      if (native && postOptions.taau && !this.fx) {
         // A cena no orçamento de sempre da Alta (1440p) e o quadro nos pixels da tela; a resolução dinâmica tira da cena primeiro.
         const split = taauSplit(w * h * dpr * dpr, PIXELS.high, this.resScale);
         scale = split.scale;

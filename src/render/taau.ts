@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import { Fn, exp, float, ivec2, luminance, max, min, mix, select, smoothstep, texture, uv, vec2, vec4 } from 'three/tsl';
+import { Fn, clamp, exp, float, ivec2, luminance, max, min, mix, select, smoothstep, texture, uv, vec2, vec4 } from 'three/tsl';
 import TAAUNode from 'three/addons/tsl/display/TAAUNode.js';
 // @ts-expect-error o three não publica os tipos deste módulo
 import { clipAABB, sampleCurrentDepth, samplePreviousDepth } from 'three/addons/tsl/utils/TAAUtils.js';
@@ -58,7 +58,6 @@ class SharpTAAU extends TAAUNode {
       const pIn: N = at.mul(inSize).toConst();
       // A amostra do texel (m, n) foi desenhada em m + 0,5 + desvio.
       const nearF: N = pIn.sub(vec2(0.5).add(self._jitterOffset)).round().toConst();
-      const nearTap: N = ivec2(nearF);
 
       const depth: N = sampleCurrentDepth(self.depthNode, nearF, self._cameraNearFar);
       const closest = depth.get('closestDepth');
@@ -73,9 +72,10 @@ class SharpTAAU extends TAAUNode {
       const m1: N = vec4(0).toVar(), m2: N = vec4(0).toVar(), lo: N = vec4(1e4).toVar(), hi: N = vec4(0).toVar();
       for (let y = -1; y <= 1; y++) {
         for (let x = -1; x <= 1; x++) {
-          const tap = nearTap.add(ivec2(x, y));
+          // Na beira da tela o vizinho de fora é a própria beira: lido como preto, ele deixava um fio escuro de um pixel.
+          const tap: N = clamp(nearF.add(vec2(x, y)), vec2(0), inSize.sub(1)).toConst();
           const d = pIn.sub(vec2(tap).add(vec2(0.5).add(self._jitterOffset))).toConst();
-          const c = beauty.load(tap).max(0).toConst();
+          const c = beauty.load(ivec2(tap)).max(0).toConst();
           const dOut = d.mul(ratio).toConst();
           const ws = exp(dOut.dot(dOut).mul(-2.2)).toConst(), ww = exp(d.dot(d).mul(-2.29)).toConst();
           sharpSum.addAssign(c.mul(ws));
