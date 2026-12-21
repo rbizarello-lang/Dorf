@@ -55,6 +55,13 @@ export function installDebugHooks(ctx: DebugCtx) {
   // Interface ao vivo, para o antes e depois na mesma carga: `__ui('retalho')` liga, `__ui('')` volta à de sempre.
   (window as unknown as { __ui: (v: string) => void }).__ui = (v) => setRetalho(v === 'retalho', shownTheme().ui);
 
+  // Resolução dinâmica à mão (A9): `__resScale(0.6)` põe o degrau como o Auto poria e devolve o tamanho desenhado e a escala da
+  // ampliação nítida. O Auto, se estiver ligado, pode mudar o degrau de novo no quadro seguinte.
+  (window as unknown as { __resScale: (s: number) => unknown }).__resScale = (s) => {
+    world.setResolutionScale(Math.min(1, Math.max(0.5, Number(s) || 1)));
+    return world.drawInfo();
+  };
+
   // A captura lê este retrato entre quadros. O contador do renderizador do mapa avança com o desenho,
   // mesmo entre as publicações de __stats, e não inclui o canvas da pilha.
   (window as unknown as Record<string, unknown>).__visualState = () => {
