@@ -48,6 +48,7 @@ import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
 import { LandTrace, type TraceWorld } from './landTrace';
 import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
+import { upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
 import { FX, Fireflies, Sprites, Weather } from './fx';
 import { gustAt } from './gust';
@@ -1847,8 +1848,12 @@ export class World {
     this.resize();
   }
 
+  /** Fração do lado em que a cena é desenhada sob a ampliação nítida (1 = sem ampliar). */
+  upscale = 1;
+
   resize() {
     let w: number, h: number, dpr: number, cell: number;
+    let scale = 1;
     if (this.fixed) {
       ({ w, h } = this.fixed);
       dpr = Math.min(this.fixed.ratio, MAX_SIDE / Math.max(w, h));
@@ -1860,7 +1865,15 @@ export class World {
       const native = this.nativeRes && q === 'high';
       dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], native ? NATIVE_DPR : this.resBase && q === 'high' ? DPR_BASE_HIGH : DPR_MAX[q], Math.sqrt((native ? NATIVE_PIXELS : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h)) * this.resScale;
       cell = dpr / (window.devicePixelRatio || 1);
+      // Ampliação nítida (A9): o quadro na densidade da tela e a cena na do nível; foto e vídeo (tamanho fixo) desenham cheio.
+      if (postOptions.upscale && q === 'medium') {
+        const split = upscaleSplit(Math.max(0.5, dpr), Math.min(window.devicePixelRatio || 1, MAX_SIDE / Math.max(w, h)));
+        dpr = split.ratio;
+        scale = split.scale;
+      }
     }
+    this.upscale = scale;
+    this.post?.setScale(scale);
     this.size.set(w, h);
     this.renderer.setPixelRatio(Math.max(0.5, dpr));
     // O grão (Ultra, Alta e Cinema) tem o tamanho de um pixel da tela ou do vídeo (post.ts).
@@ -5954,7 +5967,7 @@ export class World {
   /** Tamanho do quadro desenhado (pixels), a densidade de pixels usada e o tamanho do canvas na tela. */
   drawInfo() {
     const d = this.renderer.getDrawingBufferSize(tmpV2);
-    return { w: d.x, h: d.y, ratio: this.renderer.getPixelRatio(), cssW: this.size.x, cssH: this.size.y, dpr: window.devicePixelRatio || 1, res: this.resScale };
+    return { w: d.x, h: d.y, ratio: this.renderer.getPixelRatio(), cssW: this.size.x, cssH: this.size.y, dpr: window.devicePixelRatio || 1, res: this.resScale, upscale: this.upscale };
   }
 
   /**
