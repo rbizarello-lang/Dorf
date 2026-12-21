@@ -75,8 +75,9 @@ export const capadocia: Theme = {
     { weight: 0.14, body: 'round', roof: 'chamine', walls: ['#e6c4a4', '#ecd0b4', '#e0bc9a'], roofs: ['#5e4c42', '#6a564a', '#54443a'], trim: '#a8442f', door: '#5e4636', minor: true },
     { weight: 0.22, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#e8c4a4', '#e2b896', '#e6bc98'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
   ],
-  // As casas de antes do estudo da arquitetura: `?arquitetura=base` as devolve.
+  // As casas e o Centro de antes do estudo da arquitetura: `?arquitetura=base` os devolve.
   archBefore: {
+    center: 'tufo',
     houses: [
       { weight: 0.5, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#e8c4a4', '#e2b896', '#e6bc98', '#dcb08e'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
       { weight: 0.32, body: 'terrace', roof: 'flat', architecture: 'stepped', walls: ['#e2b896', '#e8c4a4', '#d8aa88'], roofs: ['#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
@@ -209,8 +210,6 @@ export const capadocia: Theme = {
   eras: ['Celas de eremitas', 'Aldeia de tufo', 'Vila dos pombais', 'Cidade das igrejas'],
   // Centro da vila: das celas escavadas nas chaminés de fada à cidade das igrejas, o dobro das casas.
   center: 'patio',
-  // O `?arquitetura=base` devolve o Centro de antes (o pombal pintado de cal, o sobrado de arcos e o casarão otomano).
-  archBefore: { center: 'tufo' },
   centerScale: 2,
   // A pedra é a mesma desde as celas de eremita: a vila cresce, não troca de material.
   eraHouses: false,
