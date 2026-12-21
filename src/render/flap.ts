@@ -1,4 +1,4 @@
-// Peso de tremular do pano das bandeiras (A12 da direção de arte, `?brisa=1`), codificado no `tint` que os kits já têm: 1 + peso nos
+// Peso de tremular do pano das bandeiras (A12 da direção de arte, padrão; `?brisa=0` desliga), codificado no `tint` que os kits já têm: 1 + peso nos
 // vértices do pano, 1 no mastro e na base do pano, 0 ou 1 no resto. O material tira a cor de `min(tint, 1)` e o peso de
 // `max(tint - 1, 0)` (`decoMaterial({ flap })`), então nenhum atributo de vértice novo entra (limite de 8 buffers do WebGPU, `tests/vbuf.ts`).
 

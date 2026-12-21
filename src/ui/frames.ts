@@ -14,7 +14,7 @@ interface FramePalette {
   /** Acento claro: o do tema some na madeira. */
   accent?: string;
   /** Verde e vermelho dos avisos e das missões no painel escuro (os padrões ficam em 2,0 e 1,5:1); por ora só a interface
-   *  costurada (`?ui=retalho`, src/ui/inks.ts) os usa. */
+   *  costurada (o padrão, src/ui/inks.ts) os usa. */
   good?: string;
   bad?: string;
 }

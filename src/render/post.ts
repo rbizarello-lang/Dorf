@@ -159,7 +159,7 @@ export const P = {
   /** Conferência de valores (`?valor`): 1 = imagem em cinza. Sem efeito na Baixa (sem pós). */
   valor: uniform(0),
   /**
-   * Pacote `?arte` (direção de arte, A1 e A2; só entram no grafo com a chave): força da tabela de cor do tema depois da conversão para
+   * Pacote de arte (direção de arte, A1 e A2; só entram no grafo com o pacote compilado, o padrão): força da tabela de cor do tema depois da conversão para
    * sRGB (0 = desligada), largura do traço sobre a de hoje (1; o traço fino da A2 usa 0,5), quanto a linha leva a cor do próprio objeto
    * (0 = tinta quase preta) e o divisor da largura (a altura do desenho dividida por ele: 360 dá 3 px em 1080p e 6 em 4K; `?traco=N`).
    */
@@ -383,7 +383,8 @@ const ink = (input: any, depth: any, normal: any, camera: THREE.PerspectiveCamer
     const near = uniform(camera.near);
     const far = uniform(camera.far);
     const size = vec2(depth.size(0));
-    // Com `?arte` a largura passa por `P.inkDiv` e `P.inkW` (abaixo de 1 o piso de 2 px desce a 1 px); sem a chave, a conta de sempre.
+    // Com o pacote de arte compilado (o padrão) a largura passa por `P.inkDiv` e `P.inkW` (abaixo de 1 o piso de 2 px desce a 1 px);
+    // com `?arte=base`, a conta de antes.
     const w = arteBuild.compiled ? max(select(P.inkW.lessThan(1), float(1), float(2)), size.y.div(P.inkDiv).mul(P.inkW).round()) : max(float(2), size.y.div(360).round());
     const px = vec2(1).div(size);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

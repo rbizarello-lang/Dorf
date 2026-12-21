@@ -1,4 +1,4 @@
-/* Interface "retalho costurado" (`?ui=retalho`, src/ui/retalho.ts). Tudo escopado por html.ui-retalho: sem a classe, nada
+/* Interface "retalho costurado" (padrão; `?ui=base` desliga; src/ui/retalho.ts). Tudo escopado por html.ui-retalho: sem a classe, nada
    daqui vale e a interface é a de sempre. Arquivo à parte do style.css para não cruzar com outras mudanças nele.
    Material: tecido (trama de dois gradientes de 1 px sobre o grão do material do tema) com um pesponto tracejado na cor de
    linha do tema (--thread, dado do tema) a 6 px da borda. O tema muda o tecido (--panel), a linha e o emblema; a forma é a

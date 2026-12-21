@@ -914,7 +914,7 @@ export interface Theme {
   weather: { kind: WeatherKind; colors: [string, string]; density: number };
   sparkle: string;
   /**
-   * Cores da interface. `thread` (opcional) é a linha do pesponto da interface costurada (`?ui=retalho`, src/ui/inks.ts):
+   * Cores da interface. `thread` (opcional) é a linha do pesponto da interface costurada (padrão; `?ui=base` desliga; src/ui/inks.ts):
    * sem ela a linha sai do acento. Deve passar 3:1 sobre o painel do material (tests/inks.ts).
    */
   ui: { accent: string; panel: string; ink: string; soft: string; frame: FrameKind; emblem: EmblemId; thread?: string };

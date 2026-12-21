@@ -221,7 +221,7 @@ const HOVER_FAR = 0.8;
 /** Quanto do anel some sobre fundo claro (D57): 0,5 deixa o fio branco legível sem pesar mais que as divisas das peças. */
 const HOVER_LIGHT_CUT = 0.35;
 const tmpM = new THREE.Matrix4();
-/** Tabuleiro que cresce (`?cresce=1`): construções sobem do chão (só a altura); copas, plantas e enfeites brotam inteiros do pé. */
+/** Tabuleiro que cresce (padrão; `?cresce=0` desliga): construções sobem do chão (só a altura); copas, plantas e enfeites brotam inteiros do pé. */
 const GROW_RISES = /^(wall:|roof:|house|barn|farm:|mill|landmark|special:|syn:|tower)/;
 const growBuf = new Float32Array(16);
 /** Uma instância na onda do tabuleiro que cresce: vai de `from` a `to` a partir de `t0` (tempo do mundo); `out` = sai (encolhe e solta a vaga). */
@@ -1254,8 +1254,9 @@ export class World {
    */
   fade = false;
   /**
-   * Brisa (A12 da direção de arte; o `main.ts` liga por padrão, `?brisa=0` desliga): as pás dos moinhos giram com a rajada que passa por elas, a fumaça das chaminés
-   * segue o vento e deita na rajada, o pano das bandeiras tremula (`U.brisa`, `flagFlap` em materials.ts) e nos temas de mar aberto veleiros cruzam ao largo. Só vida de ambiente, fora do save.
+   * Brisa (A12 da direção de arte; o `main.ts` liga por padrão, `?brisa=0` desliga): as pás dos moinhos giram com a rajada que passa
+   * por elas, a fumaça das chaminés segue o vento e deita na rajada, o pano das bandeiras tremula (`U.brisa`, `flagFlap` em
+   * materials.ts) e nos temas de mar aberto veleiros cruzam ao largo. Só vida de ambiente, fora do save.
    */
   get brisa() {
     return this.life.gust !== null;

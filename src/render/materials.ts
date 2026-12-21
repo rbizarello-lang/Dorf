@@ -187,7 +187,7 @@ export const U = {
    * no chão, e nuvens, calombos dos cúmulos e névoa andam no rumo do vento (`core/worldRhythm.ts`). 0 = o vento de antes (`?vento=0`).
    */
   oneWind: uniform(1),
-  /** Brisa (`?brisa=1`, A12): 1 faz o pano das bandeiras tremular (`flagFlap`); 0 = o pano parado de sempre. */
+  /** Brisa (A12, padrão; `?brisa=0` = 0): 1 faz o pano das bandeiras tremular (`flagFlap`); 0 = o pano parado de sempre. */
   brisa: uniform(0),
   /** Várzea (Theme.floodplain): 1 liga a cor fértil perto do rio (0 na pilha e nos temas sem ela), alcance em unidades do mundo e a cor. */
   flood: uniform(0),
@@ -425,7 +425,8 @@ export const indirectShare = (m: THREE.Material | null | undefined): N =>
 const plainShadow = Fn(([shadow]: [N]) => shadow.mul(cloudLight(positionWorld.xz))) as unknown as () => THREE.Node;
 /**
  * Pacote `?arte=sombra` (A1): o que a sombra tira do sol volta na cor fria do tema (`ARTE.shadowTint`; preto = a sombra de sempre).
- * A sombra passa de escalar a cor, e o three a multiplica pela cor da luz direta do mesmo jeito. Só entra no shader com `?arte`.
+ * A sombra passa de escalar a cor, e o three a multiplica pela cor da luz direta do mesmo jeito. Só entra no shader com o pacote
+ * compilado (o padrão; `?arte=base` não compila).
  */
 const tintedShadow = Fn(([shadow]: [N]) => {
   const s = shadow.mul(cloudLight(positionWorld.xz));
@@ -574,7 +575,7 @@ const crownSway = (p: N3, vol: N, t: N, inst: N, now: boolean) => {
 };
 
 /**
- * Tremular do pano das bandeiras (A12, `?brisa=1`): cada vértice do pano anda pelo eixo da espessura (`dir`, o `z` do kit já girado
+ * Tremular do pano das bandeiras (A12, padrão; `?brisa=0` desliga): cada vértice do pano anda pelo eixo da espessura (`dir`, o `z` do kit já girado
  * pela instância) numa onda que corre do mastro à ponta (`w` = peso de `flap.ts`: 0 no mastro, 1 na ponta de um pano de `FLAP_H0`).
  * Lenta (1,4 onda por segundo, uma onda e pouco no pano), com fase por instância, mais ampla na rajada do chão (`gustAt`) e de 10
  * a 18% da altura do pano na ponta. Sem a brisa (`U.brisa` = 0) ou no vértice sem peso, nem lê a rajada: zero.
@@ -677,7 +678,7 @@ const seasonFoliage = (base: N3, evergreen = false): N3 => {
   // Perene (pinheiros, abetos, ciprestes): a primavera não clareia e o outono não amarela; só a neve vale. Sem isso, a copa
   // verde-escura puxava 35% para o rosa-pálido da primavera e saía cinza-lavanda (temas de primavera travada).
   if (evergreen) return snowOn(base, 0.62);
-  // `U.season` é contínua em [0, 4) com a estação em fusão (`?fusao=1`): a primavera mede a distância dando a volta (3,5 é meio
+  // `U.season` é contínua em [0, 4) com a estação em fusão (o padrão): a primavera mede a distância dando a volta (3,5 é meio
   // inverno e meio primavera, nunca outono). Nas estações inteiras dá o mesmo de sempre (1 na própria, 0 a uma ou mais de distância).
   const spring = float(1).sub(smoothstep(0, 1, min(U.season, float(4).sub(U.season)))).mul(U.seasonStd);
   const autumn = float(1).sub(smoothstep(0, 1, abs(U.season.sub(2)))).mul(U.seasonStd);
@@ -1837,7 +1838,8 @@ export function makeVoidMaterial() {
   const p = positionWorld.xz;
   const d = coast;
   const t = U.time;
-  // Pacote de arte (A1, `?arte`): os nós abaixo marcados com `arte` só entram no shader com a chave (`arteBuild.compiled`).
+  // Pacote de arte (A1): os nós abaixo marcados com `arte` só entram no shader com o pacote compilado (`arteBuild.compiled`, o padrão;
+  // `?arte=base` não compila).
   const arte = arteBuild.compiled;
   let far: N = smoothstep(u.radius.add(3), u.radius.add(11), length(p.sub(u.center)));
   // `?arte=fundo`: o mar desbota para o fundo mais longe, para o largo escuro aparecer antes da névoa.
