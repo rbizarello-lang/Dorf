@@ -758,16 +758,23 @@ function nearestOnPaths(x: number, z: number, paths: Path[]) {
  * da roda (+x local) para a água, e a roda (eixo ao longo da normal da margem, plano paralelo à correnteza) fica entre a parede e a
  * água, meio dentro dela. `null` quando a casa não cabe na peça. Tudo das coordenadas, sem sorteio.
  */
-function waterMillSpot(x: number, z: number, paths: Path[], s: number) {
+function waterMillSpot(x: number, z: number, paths: Path[], s: number, field: { e: (x: number, z: number) => number } | null) {
   const n = nearestOnPaths(x, z, paths);
   let nx = x - n.p[0], nz = z - n.p[1];
   const l = Math.hypot(nx, nz);
   if (l < 1e-3) { nx = -n.t[1]; nz = n.t[0]; } else { nx /= l; nz /= l; }
-  const wc = n.hw - 0.01; // centro da roda, a partir do eixo do rio
-  const hc = wc + 0.068 * s; // centro da casa
-  const hx = n.p[0] + nx * hc, hz = n.p[1] + nz * hc;
+  // A margem desenhada (o campo da água) não coincide com a meia largura do leito: a roda procura a linha d'água de verdade
+  // (`shoreFrom`, cuja normal aponta para a água) e fica com o centro um pouco dentro dela; sem campo, vale a meia largura.
+  let wx = n.p[0] + nx * (n.hw - 0.01), wz = n.p[1] + nz * (n.hw - 0.01);
+  const sh = field ? shoreFrom(field, wx, wz) : null;
+  if (sh && Math.hypot(sh.x - wx, sh.z - wz) < 0.2) {
+    nx = -sh.nx;
+    nz = -sh.nz;
+    wx = sh.x - nx * 0.022;
+    wz = sh.z - nz * 0.022;
+  }
+  const hx = wx + nx * 0.068 * s, hz = wz + nz * 0.068 * s; // centro da casa, terra adentro
   if (Math.hypot(hx, hz) > INR - 0.13) return null;
-  const wx = n.p[0] + nx * wc, wz = n.p[1] + nz * wc;
   // +z local (a porta) corre ao longo da margem.
   const ry = yawTo(-nx, -nz);
   return { hx, hz, wx, wz, ry, tx: -nz, tz: nx };
@@ -2781,7 +2788,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const face = Math.atan2(-mx, -mz); // +z local (porta e pás) voltado para o centro da peça
       // Moinho d'água (`Theme.millByWater`): com rio de caminho na peça (não lago), a casa fica na margem mais perto do setor e a
       // roda gira na corrente, com o eixo para a água. Sem sorteio: só as bordas e o rio decidem. Uma roda só por peça.
-      const wm = theme.millByWater && !millWheel && water.paths.length && !(shape.lake && water.idx.length >= 2) ? waterMillSpot(x, z, water.paths, sc) : null;
+      const wm = theme.millByWater && !millWheel && water.paths.length && !(shape.lake && water.idx.length >= 2) ? waterMillSpot(x, z, water.paths, sc, field) : null;
       if (wm) {
         millWheel = true;
         D('mill:water', wm.hx, 0, wm.hz, wm.ry, sc, WHITE);
