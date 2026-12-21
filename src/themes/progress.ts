@@ -6,8 +6,8 @@
 
 import type { BodyStyle, HouseKind, RoofStyle, Theme, TrimStyle } from './types';
 
-/** Telhados trabalhados que, na primeira era, ainda são de palha. Os outros já são do lugar. */
-const EARLY_THATCH = new Set<RoofStyle>(['gable', 'hip', 'stepgable', 'bell', 'neck', 'spout', 'colonial', 'kirizuma', 'irimoya']);
+/** Telhados trabalhados que, na primeira era, ainda são de palha (ou o `early.roof` do tema). Os outros já são do lugar. */
+const EARLY_THATCH = new Set<RoofStyle>(['gable', 'hip', 'stepgable', 'bell', 'neck', 'spout', 'colonial', 'kirizuma', 'irimoya', 'canal4']);
 /** Telhados que cabem num sobrado (palha, grama, cone e cúpula não). */
 const TALL_ROOFS = new Set<RoofStyle>(['gable', 'hip', 'flat', 'stepgable', 'bell', 'neck', 'spout', 'pagoda', 'steep', 'cross', 'colonial', 'chalet', 'lajes', 'canal', 'canal4', 'terraco', 'kirizuma', 'irimoya']);
 /** Parede de taipa: o tom multiplica a cor sorteada da parede. */

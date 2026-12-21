@@ -63,7 +63,7 @@ function genoiseRow(len: number, t: number, y: number, out: number, turn: number
  * Telhado de quatro águas de telha-canal da bastide (estudo da arquitetura, Provença): a mesma inclinação baixa do `canalRoof`
  * (~25°), cumeeira curta ao longo de x (as quatro águas têm a mesma inclinação, então a cumeeira mede w − d), as fiadas de telha
  * descendo cada água até encontrar o espigão, as telhas de capa na cumeeira e nos quatro espigões, e a génoise clara dos quatro
- * lados, em três fiadas (a casa rica a tem mais funda que a casa de aldeia). ~290 triângulos.
+ * lados, em três fiadas (a casa rica a tem mais funda que a casa de aldeia). ~230 triângulos.
  */
 export function canalHipRoof(T: KitTools, w: number, h: number, d: number): { parts: KitPart[]; top: number } {
   const o = 0.012, rh = 0.034;
@@ -115,12 +115,12 @@ export function canalHipRoof(T: KitTools, w: number, h: number, d: number): { pa
 /**
  * A treille do mas: a parreira armada na frente da casa, que dá sombra à porta no verão (fachada sul). Dois esteios de ferro, as
  * varas que saem da parede, a copa de folhas por cima e o tronco torto da videira subindo no esteio. Pé no chão, frente em +z,
- * encostada na fachada `z0`. ~50 triângulos.
+ * encostada na fachada `z0`. ~75 triângulos.
  */
 export function treilleParts(T: KitTools, z0: number, span: number, hh: number): KitPart[] {
   const iron = '#3a3430', depth = 0.034, leaf = '#6f8a3e';
   const parts: KitPart[] = [];
-  // Esteios e varas são prismas de três lados sem tampas: de perto só se vê a linha do ferro.
+  // Esteios e varas são prismas de quatro lados sem tampas: de perto só se vê a linha do ferro.
   const bar = (a: V3, b: V3) => ({ geo: capGeo(a, b, 0.0014), color: iron });
   for (const x of [-span / 2, span / 2]) parts.push(bar([x, 0, z0 + depth], [x, hh, z0 + depth]), bar([x, hh, z0], [x, hh, z0 + depth]));
   parts.push(bar([-span / 2 - 0.002, hh, z0 + depth], [span / 2 + 0.002, hh, z0 + depth]));

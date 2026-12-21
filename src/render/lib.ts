@@ -497,12 +497,14 @@ function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number,
   const sobrado = style === 'sobrado';
   const floors = style === 'tall' ? 3 : sobrado ? 2 : 1;
   // Com persianas cada janela ocupa o dobro da largura: a casa de aldeia alta fica com uma janela por andar, o mas com uma de
-  // cada lado da porta e a bastide com os três vãos um pouco mais abertos.
-  const cols = shutters && style === 'tall' ? [0] : shutters && style === 'long' ? [-0.075, 0.075] : shutters && sobrado ? [-0.058, 0, 0.058] : style === 'long' ? [-0.09, -0.05, 0.05, 0.09] : style === 'tall' ? [-0.024, 0.024] : sobrado ? [-0.054, 0, 0.054] : [-0.042, 0.042];
+  // cada lado da porta, a casa térrea com as duas mais afastadas da porta e a bastide com os três vãos mais juntos (as folhas de
+  // fora param antes dos cunhais de pedra).
+  const cols = shutters && style === 'tall' ? [0] : shutters && style === 'long' ? [-0.075, 0.075] : shutters && sobrado ? [-0.05, 0, 0.05] : shutters && style === 'cottage' ? [-0.048, 0.048] : style === 'long' ? [-0.09, -0.05, 0.05, 0.09] : style === 'tall' ? [-0.024, 0.024] : sobrado ? [-0.054, 0, 0.054] : [-0.042, 0.042];
   // Em fenda: a janela pequena e alta da casa de tijolo de barro, perto do teto (a luz entra, o calor não). A janela provençal é
   // mais estreita e mais alta que larga.
-  const ws = slit ? 0.012 : shutters ? 0.024 : style === 'cube' ? 0.026 : 0.03;
-  const wh = slit ? 0.02 : shutters ? 0.033 : ws * 1.2;
+  // Na casa térrea a janela é menor: com as folhas, a de dentro não pode tocar a moldura da porta nem a de fora passar da quina.
+  const ws = slit ? 0.012 : shutters ? (style === 'cottage' ? 0.018 : sobrado ? 0.022 : 0.024) : style === 'cube' ? 0.026 : 0.03;
+  const wh = slit ? 0.02 : shutters ? ws * 1.38 : ws * 1.2;
   const up = slit ? 0.018 : 0;
   for (let f = 0; f < floors; f++) {
     const y = up + (sobrado ? 0.03 + f * 0.066 : floors > 1 ? 0.035 + f * 0.058 : h * 0.42);
@@ -768,7 +770,7 @@ function persianaTrim(style: BodyStyle, w: number, h: number, d: number): Part[]
     // Cunhais: blocos de pedra de comprimento alternado, planos sobre a fachada da porta.
     const n = 5, bh = h / n;
     for (const sx of [1, -1]) for (let i = 0; i < n; i++) {
-      const bw = i % 2 ? 0.012 : 0.02;
+      const bw = i % 2 ? 0.006 : 0.01;
       parts.push({ geo: new THREE.PlaneGeometry(bw, bh - 0.0018).translate(sx * (w / 2 - bw / 2), i * bh + bh / 2, d / 2 + Z_BEAM), color: SHUTTER_FRAME, farKeep: i === 2 });
     }
     parts.push({ geo: box(0.07, 0.005, 0.02, 0, 0, d / 2 + 0.01), color: '#d8ceb8' }, { geo: box(0.054, 0.005, 0.011, 0, 0.005, d / 2 + 0.0055), color: '#e2d8c4' });

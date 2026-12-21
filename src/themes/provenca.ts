@@ -136,8 +136,9 @@ export const provenca: Theme = {
   ],
   // As aldeias empoleiradas: as casas de cada rua encostam parede com parede, como em Gordes e Roussillon.
   rows: { scale: [0.82, 0.98] },
-  // O Mas: pedra crua sem o reboco ocre e persianas de madeira sem tinta; a telha-canal já é a do lugar (não vira palha).
-  early: { tone: '#ece2cc', trim: '#7a6450', scale: 0.85 },
+  // O Mas: pedra crua sem o reboco ocre e persianas de madeira sem tinta; a telha-canal já é a do lugar (não vira palha), e a
+  // bastide ainda não existe: a casa dela é de duas águas.
+  early: { tone: '#ece2cc', trim: '#7a6450', roof: 'canal', scale: 0.85 },
   // As casas de antes do estudo da arquitetura: `?arquitetura=base` as devolve, com os enfeites de rua de antes.
   archBefore: { houses: HOUSES_BEFORE, rows: undefined, details: DETAILS_BEFORE },
   // Marco: a igreja românica de pedra com o campanário de parede de dois sinos (Saint-Gabriel, Gordes), em escala e esculpida.
