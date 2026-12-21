@@ -67,9 +67,6 @@ const cases = [
   { name: 'vida-dos-buffers-webgl', q: 'mode=terra&theme=holanda&seed=16&auto=15&quality=high&webgl', backend: 'webgl2', mode: 'Terra contínua', vida: true, tiles: 16 },
   // Um #mode= inventado é ignorado (abre no modo de sempre).
   { name: 'hash-invalido', q: 'theme=holanda&seed=3&auto=12&quality=low', hash: '#mode=inventado', backend: 'webgpu', mode: 'Clássico' },
-  // Piloto de modelos prontos: a chave pelo hash (a prévia publicada só recebe o hash), nos dois backends.
-  { name: 'modelos', q: 'theme=holanda&seed=3&auto=12&quality=low', hash: '#modelos', backend: 'webgpu' },
-  { name: 'modelos-webgl', q: 'theme=brasil&seed=5&auto=12&quality=high&viva=1&modelos&webgl', backend: 'webgl2' },
   // Estudo do mundo em miniatura (`?miniatura`): a base de maquete, o foco macro, a lente e o foco inclinado na Alta; a faixa leve na Média; pelo hash, como na prévia publicada.
   { name: 'miniatura-webgl', q: 'theme=egito&seed=5&auto=12&quality=high&miniatura=base.foco.tinta.lente.inclinado&webgl', backend: 'webgl2' },
   { name: 'miniatura-media-webgl', q: 'theme=holanda&seed=5&auto=12&quality=medium&miniatura&webgl', backend: 'webgl2' },
@@ -146,8 +143,7 @@ const BUDGET = {
     cortes: [0, 0],
   },
   // O `dist/index.html` que vai ao ar (arquivo único), em KB de 1000 bytes; o comprimido é o gzip padrão do Node (nível 6), perto do que o
-  // GitHub Pages manda. Os modelos do piloto (~165 KB) vão junto mesmo sem a chave `?modelos`: o arquivo é um só, mas só são
-  // decodificados com ela (`modeloGeometry`).
+  // GitHub Pages manda.
   pacote: {
     'pacote (KB)': [2504.9, 2880],
     'pacote comprimido (KB)': [807.1, 930],
