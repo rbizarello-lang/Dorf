@@ -48,7 +48,7 @@ const stamp = () => {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 };
 
-function download(blob: Blob, name: string) {
+export function download(blob: Blob, name: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -232,8 +232,9 @@ export class Capture {
    * Desenha a cena parada no tamanho da foto, deixa o TRAA assentar e devolve o PNG. O Cinema só
    * existe aqui e no vídeo: liga-se o nível para tirar e volta-se ao anterior, e a imagem é
    * desenhada 1,5× acima do tamanho final e reduzida. Devolve também o que foi usado, para conferir.
+   * `framed` põe a moldura do tema (o padrão é a escolha da barra de foto; o quadro de fim de partida pede sem).
    */
-  async renderPhoto(size?: string) {
+  async renderPhoto(size?: string, framed = this.photoFramed) {
     const { world, canvas } = this.h;
     const p = photoPixels(size && Object.hasOwn(PHOTO_SIZES, size) ? (size as PhotoSize) : this.photoSize);
     const prev = this.h.liveQuality();
@@ -259,7 +260,7 @@ export class Capture {
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(canvas, 0, 0, p.pw, p.ph);
       const drawn = { w: canvas.width, h: canvas.height };
-      const frame = this.photoFramed ? this.h.photoFrame() : null;
+      const frame = framed ? this.h.photoFrame() : null;
       if (frame) await drawPhotoFrame(ctx, p.pw, p.ph, frame);
       const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/png'));
       if (!blob) throw new Error('imagem vazia');

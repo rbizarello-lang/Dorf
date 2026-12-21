@@ -49,7 +49,8 @@ import { bannerSvg, dress, validBanner, validHouse, type Banner, type Unlocked }
 import { REWARD_IDS, REWARD_NAME, cleanFieldbook, marcoText, marcosGot, marcosOf, noteMarcos, rewardNeed, rewardsFor, type FieldFacts, type Fieldbook, type RewardId } from './ui/fieldbook';
 import { EMBLEM_NAME, EMBLEM_SVG, FRAME_PALETTE, frameColors } from './ui/frames';
 import type { PhotoFrameSpec } from './ui/photoFrame';
-import { Capture } from './ui/capture';
+import { Capture, download } from './ui/capture';
+import { quadroForTheme, quadroOn, quadroPng } from './ui/quadroFim';
 import { plural, pluralWord } from './ui/plural';
 import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
@@ -109,7 +110,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: [''] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -2271,7 +2272,8 @@ function showGameOver(again = false) {
       <button class="secondary" type="button" data-act="theme">Trocar tema</button>
       ${special ? '' : `<button class="secondary" type="button" data-act="almanac">Almanaque</button>`}`;
   const extra = `${moves.length ? '<button class="secondary" type="button" data-act="film">Gravar o filme da partida</button>' : ''}
-      ${special ? '' : '<button class="secondary" type="button" data-act="link">Copiar o link</button>'}`;
+      ${special ? '' : '<button class="secondary" type="button" data-act="link">Copiar o link</button>'}
+      ${quadroOn(params) && quadroForTheme(theme) ? '<button class="secondary" type="button" data-act="quadro">Guardar o quadro</button>' : ''}`;
   if (retalhoOn()) {
     // Cartaz (interface costurada): o mapa à vista, o cartão à direita com o essencial e duas ações; o gráfico, as linhas de
     // detalhe e as outras ações abrem no ⋯ ali mesmo. Nada sai do placar de sempre, só muda de lugar.
@@ -2372,6 +2374,10 @@ hud.modal.addEventListener('click', (e) => {
   }
   if (act === 'link-keep' || act === 'link-go') {
     answerLinked(act === 'link-keep');
+    return;
+  }
+  if (act === 'quadro') {
+    void saveQuadro();
     return;
   }
   if (act === 'film') {
@@ -2581,6 +2587,41 @@ function photoFrame(): PhotoFrameSpec | null {
   const ui = shownTheme().ui, c = frameColors(ui);
   const score = game.board.score.toLocaleString('pt-BR');
   return { panel: c.panel, ink: c.ink, accent: FRAME_PALETTE[ui.frame]?.accent ?? ui.accent, title: theme.name, sub: `${mode.name} · ${score} ${pluralWord(game.board.score, 'ponto', 'pontos')}`, emblem: EMBLEM_SVG[ui.emblem], font: getComputedStyle(document.body).fontFamily || 'sans-serif' };
+}
+
+let paintingQuadro = false;
+/**
+ * O quadro de fim de partida (C5, atrás de `?quadro`): a foto da ilha em 4K, sem moldura, pintada no estilo do tema
+ * e posta na folha dele. A pintura leva alguns segundos na CPU; o aviso sai antes, enquanto a foto assenta.
+ */
+async function saveQuadro() {
+  const look = quadroForTheme(theme);
+  if (!look || paintingQuadro) return;
+  paintingQuadro = true;
+  // O placar fica clicável durante a foto: o que vai escrito sai já, antes de qualquer espera, para uma partida nova
+  // ou outro tema aberto nesse meio-tempo não pôr a pontuação de uma na foto da outra.
+  const b = game.board;
+  const info = { score: b.score, line: `${mode.name} · Era ${eraName(b.era)} · ${plural(game.placedCount, 'peça', 'peças')}` };
+  const name = `retalhos-quadro-${theme.id}-${game.seed}.png`;
+  hud.toast('Pintando o quadro…');
+  let photo: ImageBitmap | null = null;
+  try {
+    // A grade das casas vazias e o fantasma saem da foto, como no modo foto: na pintura viravam traço grosso.
+    const slots = world.showSlots;
+    world.showSlots = false;
+    world.clearGhost();
+    const shot = await capture.renderPhoto('4k', false).finally(() => (world.showSlots = slots));
+    photo = await createImageBitmap(shot.blob);
+    download(await quadroPng(photo, info, look), name);
+    hud.toast('Quadro salvo', 'good');
+  } catch (err) {
+    console.error(err);
+    hud.toast('O quadro não pôde ser feito. Tente de novo.', 'bad');
+  } finally {
+    photo?.close();
+    world.timeScale = 1;
+    paintingQuadro = false;
+  }
 }
 
 const capture = new Capture({

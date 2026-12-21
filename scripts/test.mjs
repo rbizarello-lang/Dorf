@@ -71,6 +71,7 @@ const ALL = [
   ['themes'],
   ['record'],
   ['hud-text'],
+  ['quadro-fim'],
   ['audio-graph'],
   ['fontes'],
   ['inks'],
