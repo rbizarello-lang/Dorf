@@ -10,13 +10,10 @@ import { MODES, dailyRule, dailySeed, modeById, type Mode, type ModeId } from '.
 import { replayGame, type MoveRec } from './core/replay';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
 import { gameUrl } from './core/share';
-import { beaten, cleanMarks, headline, markText, marksOf, mergeMarks, type MarkId, type Marks } from './ui/marks';
-import { cleanDaily, dailyCalendar, dayStreak, noteDaily } from './ui/daily';
 import { VOLUME_STEP, parseVolumes, volumeText, type Volumes } from './ui/volume';
 import { LOOKOUT_MOVES, SITE_REWARD, type SiteKind } from './core/sites';
 import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
-import { SYN_KINDS } from './core/synergy';
 import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, unkey, worldToHex } from './core/hex';
 import { routeMarks, type RouteHit, type RouteMark } from './core/routes';
 import type { PassingWeather, TimeOfDay } from './render/world';
@@ -42,7 +39,7 @@ import { migrateBests } from './themes/legacy';
 import { THEMES, themeById, type Theme } from './themes/themes';
 import { vivaPreference, withSafeColors } from './ui/a11y';
 import { bannerSvg, dress, validBanner, validHouse, type Banner, type Unlocked } from './ui/banner';
-import { cleanFieldbook, marcoText, marcosGot, marcosOf, noteMarcos, rewardsFor, type FieldFacts, type Fieldbook, type RewardId } from './ui/fieldbook';
+import { cleanFieldbook, marcosGot, marcosOf, rewardsFor, type Fieldbook } from './ui/fieldbook';
 import { EMBLEM_NAME, EMBLEM_SVG, FRAME_PALETTE, frameColors } from './ui/frames';
 import type { PhotoFrameSpec } from './ui/photoFrame';
 import { Capture, download } from './ui/capture';
@@ -67,6 +64,7 @@ import { announcements } from './ui/announce';
 import { help } from './ui/help';
 import { backup } from './ui/backup';
 import { autoplay } from './autoplay';
+import { endNotes } from './ui/endNotes';
 import { gameOver } from './ui/gameOver';
 import { QUALITIES, QUALITY_NOTE, QualityControl, pickQ, qualityLabel, type QualityMode } from './quality';
 import { BENCH_SEED, BENCH_TILES, benchCpu, measurePerf, perf, runBench } from './bench';
@@ -579,8 +577,6 @@ const HINT_BUDGET_MS = 8;
 let hintsKey = '';
 /** O "Onde encaixa" foi usado nesta partida do Desafio do dia: o texto de compartilhar avisa (J4.3). A chave `hinted` guarda a semente, para valer depois de recarregar. */
 let hinted = false;
-/** O histórico de marcas do modo antes desta partida (J4.2, ver `settleEnd`); null enquanto ela não acabou. */
-let marksBefore: { prev: Marks | undefined } | null = null;
 const hintsKeyNow = () => `${moves.length}:${game.board.list.length}:${game.rot}:${game.stack}:${game.seed}`;
 /** As peças que a sugestão devolve (R6: a ordem as conta, então a etiqueta as mostra). */
 const hintTiles = (n: number) => n > 0 ? ` · +${n} peça${n > 1 ? 's' : ''}` : '';
@@ -948,7 +944,7 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   if (!replay.length && !undos) {
     hinted = false;
     store.set('hinted', null);
-    marksBefore = null;
+    resetMarks();
     tutorial.fresh();
     clearTimeout(guideTimer);
     guide = !game.rules.riverTrade && guideWanted(store.get('guide'), tutorial.has('inicio'), tutorial.enabled) ? new Guide(game.rules.matchPoints, coarsePointer, mode.id) : null;
@@ -1492,106 +1488,16 @@ function ensureTurns() {
   replayGame(new Game(game.seed, game.rules, game.specials), moves, (res, g) => turns.push(turnNote(res, g.board.score, g.board.largestGroups())));
 }
 
-/**
- * Marcas pessoais (J4.2) e o dia do desafio (J4.3), anotados quando a partida acaba. `marksBefore` é o
- * histórico do modo antes desta partida: fica o mesmo se ela for retomada pelo desfazer e acabar de novo,
- * para o placar final comparar com as outras partidas e não com ela mesma.
- */
-/** O que a partida mostra ao caderno de campo: tudo do tabuleiro, menos o segredo (que é da paisagem, de qualquer partida). */
-function fieldFacts(): FieldFacts {
-  const b = game.board, R = game.rules;
-  return {
-    groups: b.largestGroups(),
-    lastEra: R.eraScores.length > 1 && b.era >= R.eraScores.length - 1,
-    wonder: !!b.wonder && b.wonder.stage >= R.wonderStages,
-    synergies: Object.values(b.synergyCount).filter((c) => c > 0).length,
-    synergyKinds: SYN_KINDS.length,
-    sitesFound: b.sites.filter((x) => x.found).length,
-    sitesTotal: b.sites.length,
-    secret: secretCount(rulesTheme.id, rulesTheme.eggs, foundSecrets()).got > 0,
-  };
-}
-const fieldNames = (t: Theme) => ({ terrainNames: t.terrainNames, lastEra: (t.eras ?? ERA_NAMES)[ERA_NAMES.length - 1], wonder: t.wonder?.name });
-
-/**
- * Anota no caderno os marcos que a partida alcançou (na paisagem das regras dela) e avisa: o marco num aviso comum,
- * o enfeite liberado num cartão que espera o clique. A partida de teste não conta; o desfazer não tira o marco.
- */
-function noteFieldbook() {
-  if (special) return;
-  const t = rulesTheme, has = hasSecrets(t);
-  const r = noteMarcos(readBook(), t.id, fieldFacts(), has);
-  if (!r.fresh.length) return;
-  store.set('caderno', JSON.stringify(r.book));
-  const total = marcosOf(has).length, got = marcosGot(r.book, t.id, has).length;
-  r.fresh.forEach((id, i) => hud.toast(`Marco do caderno (${got - r.fresh.length + i + 1} de ${total}): ${marcoText(id, fieldNames(t))}`, 'good'));
-  for (const rw of r.rewards) hud.notice(rewardNotice(rw, t));
-}
-function rewardNotice(r: RewardId, t: Theme) {
-  // O nome do tema vai entre parênteses: "de Egito" e "de Holanda" não concordam com todo nome.
-  return r === 'movel' ? `Caderno de campo (${t.name}): o brasão ganhou o móvel ${EMBLEM_NAME[t.ui.emblem]}. Escolha no menu de temas.`
-    : r === 'moldura' ? `Caderno de campo (${t.name}): as fotos desta paisagem ganharam moldura. Ligue no modo foto (tecla P).`
-    : `Caderno de campo (${t.name}) completo: a cor da casa desta paisagem está no menu de temas.`;
-}
-
-const marksNow = () => marksOf(game.board.largestGroups(), game.board.perfects, Object.values(game.board.synergyCount).reduce((a, c) => a + c, 0), game.board.questsCompleted, game.placedCount);
-/** O Entrepostos tem placar próprio (entregas), e a partida de teste não entra no histórico. */
-const marksOn = () => !special && !game.rules.riverTrade;
-function settleEnd() {
-  if (special) return;
-  noteFieldbook();
-  if (marksOn()) {
-    const all = cleanMarks(store.get('marks'), MODES.map((m) => m.id));
-    marksBefore ??= { prev: all[mode.id] };
-    all[mode.id] = mergeMarks(all[mode.id], marksNow());
-    store.set('marks', JSON.stringify(all));
-  }
-  if (mode.daily) store.set('daily', JSON.stringify(noteDaily(cleanDaily(store.get('daily')), game.seed, game.board.score, dailySeed())));
-}
-
-/** A linha das marcas no placar final: as batidas (com o valor de antes), ou as do modo quando nenhuma caiu. */
-function marksLine() {
-  if (!marksOn() || !marksBefore) return '';
-  const names = theme.terrainNames, prev = marksBefore.prev, now = marksNow();
-  // Pilha fixa (Partida rápida): toda partida tem as mesmas peças, então o número delas não é marca.
-  const skip: MarkId[] = game.rules.fixedStack ? ['tiles'] : [];
-  const hit = beaten(prev, now, skip).slice(0, 3);
-  if (hit.length) return `<p class="marks"><b>${hit.length > 1 ? 'Marcas pessoais batidas' : 'Marca pessoal batida'}:</b> ${hit.map((l) => `${markText(l.id, l.value, names)} <small>(antes ${l.prev.toLocaleString('pt-BR')})</small>`).join(' · ')}.</p>`;
-  const show = prev ?? now;
-  const ids = headline(show, skip);
-  if (!ids.length) return '';
-  return `<p class="muted">${prev ? `Suas marcas em ${mode.name}` : `Primeiras marcas em ${mode.name}`}: ${ids.map((id) => markText(id, show[id], names)).join(' · ')}.</p>`;
-}
-
-/** Os dias seguidos e os últimos 14 dias do Desafio do dia (placar final e Almanaque). Quebrar a sequência não tira nada, e o texto só conta. */
-function dailyLogHtml(extra = '') {
-  const today = dailySeed(), log = cleanDaily(store.get('daily'));
-  const streak = dayStreak(log, today);
-  const days = dailyCalendar(log, today);
-  const cal = days.map((c) => {
-    const day = `${String(c.d).padStart(2, '0')}/${String(c.m).padStart(2, '0')}`;
-    return `<span class="${c.score !== null ? 'on' : ''}${c.today ? ' today' : ''}" title="${day}${c.score !== null ? ` · ${c.score.toLocaleString('pt-BR')} ${pluralWord(c.score, 'ponto', 'pontos')}` : ' · sem partida'}">${c.d}</span>`;
-  }).join('');
-  const played = Object.keys(log).length;
-  return `<div class="daily-log">
-      <p class="muted">${streak > 1 ? `<b>${streak} dias seguidos</b> de desafio. ` : ''}${plural(played, 'dia jogado', 'dias jogados')} ao todo.${extra}</p>
-      <div class="cal" role="img" aria-label="Últimos 14 dias: ${days.filter((c) => c.score !== null).length} com partida">${cal}</div>
-    </div>`;
-}
-
-/** Desafio do dia no placar final. */
-function dailyBlock() {
-  if (!mode.daily || special) return '';
-  return dailyLogHtml(hinted ? ' Esta partida usou o "Onde encaixa": o texto de compartilhar avisa.' : '');
-}
-
-/** O que o cartão do Desafio do dia diz em "Nova partida": o placar de hoje e os dias seguidos. */
-function dailyNote() {
-  const today = dailySeed(), log = cleanDaily(store.get('daily'));
-  const streak = dayStreak(log, today), done = log[today];
-  const parts = [...(done !== undefined ? [`Hoje: ${done.toLocaleString('pt-BR')} ${pluralWord(done, 'ponto', 'pontos')}`] : []), ...(streak > 1 ? [`${streak} dias seguidos`] : [])];
-  return parts.length ? `<small>${parts.join(' · ')}</small>` : '';
-}
+// O caderno de campo, as marcas e o Desafio do dia do fim de partida (src/ui/endNotes.ts).
+const { fieldNames, noteFieldbook, resetMarks, settleEnd, marksLine, dailyLogHtml, dailyBlock, dailyNote } = endNotes({
+  store, hud, special, readBook, hasSecrets, foundSecrets,
+  eraNames: ERA_NAMES,
+  get game() { return game; },
+  get mode() { return mode; },
+  get theme() { return theme; },
+  get rulesTheme() { return rulesTheme; },
+  get hinted() { return hinted; },
+});
 
 /** Placar final em qualquer fim: peça à mão, descarte da última ou preenchimento automático. */
 function scheduleGameOver() {
