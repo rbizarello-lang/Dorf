@@ -53,8 +53,8 @@ import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, questLabel } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
 import { bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
-import { persist as requestPersistence, exportKeys, importKeys, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
-import { MONUMENT_NAME, Progress, cleanProgress, SPECIAL_NAME, type MonumentKind } from './ui/progress';
+import { persist as requestPersistence, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
+import { MONUMENT_NAME, Progress, SPECIAL_NAME, type MonumentKind } from './ui/progress';
 import { bestAfterUndo, ownBest, parseBest, rivalLine } from './ui/record';
 import { tipText, type TipEvent } from './ui/tipText';
 import { modeTip, tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tutorial';
@@ -65,6 +65,7 @@ import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save 
 import { dbg, installDebugHooks } from './debugHooks';
 import { almanac } from './ui/almanac';
 import { help } from './ui/help';
+import { backup } from './ui/backup';
 import { gameOver } from './ui/gameOver';
 import { QUALITIES, QUALITY_NOTE, QualityControl, pickQ, qualityLabel, type QualityMode } from './quality';
 import { BENCH_SEED, BENCH_TILES, benchCpu, measurePerf, perf, runBench } from './bench';
@@ -1473,75 +1474,8 @@ function commitProgress() {
   if (isOver()) void requestPersistence();
 }
 
-/** Baixa um .json com tudo o que o jogo guarda no navegador (partida, progresso, preferências). */
-function exportProgress() {
-  const blob = new Blob([JSON.stringify(exportKeys('retalhos.'), null, 1)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `retalhos-${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  hud.toast('Progresso exportado.');
-}
-
-let pendingImport: (() => void) | null = null;
-function safeParse(v: string): unknown {
-  try {
-    return JSON.parse(v);
-  } catch {
-    return null;
-  }
-}
-
-/** Lê o arquivo escolhido, confere campo a campo e, se tudo estiver certo, pergunta, grava e recarrega. */
-function importProgress(file: File) {
-  if (file.size > 3_000_000) return hud.toast('O arquivo é grande demais para ser um backup.');
-  void file.text().then((text) => {
-    let json: unknown;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      return hud.toast('O arquivo não é um JSON válido.');
-    }
-    const themeIds = THEMES.map((t) => t.id);
-    // Confere sem gravar (armazenamento falso) para só então perguntar; a gravação real repete a mesma conferência.
-    const mem = new Map<string, string>();
-    const fake = { get length() { return mem.size; }, key: (i: number) => [...mem.keys()][i] ?? null, getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
-    const modeIds = MODES.map((m) => m.id);
-    // Marcas e dias do desafio: o que não tiver o formato sai, e o resto é gravado limpo.
-    const check = (k: string, v: string) =>
-      k === 'save' ? (validSave(safeParse(v), true) ? v : null)
-      : k === 'progress' ? cleanProgress(v, themeIds)
-      : k === 'marks' ? JSON.stringify(cleanMarks(v, modeIds))
-      : k === 'daily' ? JSON.stringify(cleanDaily(v))
-      : k === 'caderno' ? JSON.stringify(cleanFieldbook(v, themeIds))
-      : k === 'volume' ? volumeText(parseVolumes(v))
-      : v;
-    const dry = importKeys(json, 'retalhos.', check, fake);
-    if (!dry.ok) return hud.toast(dry.error);
-    hud.showModal(`
-      <h2 id="modal-title">Importar progresso</h2>
-      <p>O arquivo tem ${dry.count} itens. Importar <b>substitui</b> a partida salva e o progresso deste navegador por eles. Não dá para desfazer.</p>
-      <div class="row"><button class="primary" type="button" data-act="import-go">Importar e recarregar</button><button class="secondary" type="button" data-act="close">Cancelar</button></div>`);
-    pendingImport = () => {
-      const r = importKeys(json, 'retalhos.', check);
-      if (!r.ok) return hud.toast(r.error);
-      location.reload();
-    };
-  });
-}
-const importInput = document.createElement('input');
-importInput.type = 'file';
-importInput.accept = 'application/json,.json';
-importInput.hidden = true;
-importInput.addEventListener('change', () => {
-  const f = importInput.files?.[0];
-  importInput.value = '';
-  if (f) importProgress(f);
-});
-document.body.appendChild(importInput);
+// O backup do progresso: exportar e importar o .json (src/ui/backup.ts).
+const { exportProgress, pickImport, confirmImport } = backup({ hud });
 
 /** Fim de partida: as peças especiais que faltam liberar e quanto falta para cada uma. */
 function specialsLine() {
@@ -2085,11 +2019,11 @@ hud.modal.addEventListener('click', (e) => {
     return;
   }
   if (act === 'import') {
-    importInput.click();
+    pickImport();
     return;
   }
   if (act === 'import-go') {
-    pendingImport?.();
+    confirmImport();
     return;
   }
   if (act === 'link') {
