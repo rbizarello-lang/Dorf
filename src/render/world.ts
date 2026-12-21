@@ -44,7 +44,7 @@ import { lutTable } from './lut';
 import { riverMap } from './riverMap';
 import { makeAuroraDome } from './aurora';
 import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
-import { bandCrop } from './tulipFields';
+import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
 import { LandTrace, type TraceWorld } from './landTrace';
 import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
@@ -2440,7 +2440,8 @@ export class World {
   private hillSig(def: TileDef, at: { q: number; r: number; rot: number }, board: Board | null = this.board) {
     const o = this.hillFor(def, at, board);
     // `v:` é o viaduto de paisagem que passa pela casa (lido sempre do tabuleiro de agora: a prévia num tabuleiro hipotético não o muda).
-    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.spanSig(at)}`;
+    const margins = bandMargins(this.theme, def, at, board);
+    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.spanSig(at)}${margins ? '|f:' + margins : ''}`;
   }
 
   private build(def: TileDef, synergies: { sector: number; kind: SynKind }[], flow?: number[], extra?: { center?: boolean; eraMark?: number; site?: SiteKind; wonder?: boolean; widths?: number[]; spring?: boolean; eggs?: BuildOpts['eggs']; levels?: BuildOpts['levels']; fieldPose?: BuildOpts['fieldPose']; at?: { q: number; r: number; rot: number } }) {
@@ -2457,7 +2458,8 @@ export class World {
       fieldPose = { ...hexToWorld(at.q, at.r), turn: at.rot, inverse, stage: stages?.[T.Field] };
     }
     const villageCore = this.coreAt(def, at && { ...at, eraMark: rest.eraMark, site: rest.site, wonder: rest.wonder });
-    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, ...this.hillFor(def, at), ...rest });
+    const margins = at ? bandMargins(this.theme, def, at, this.board) : 0;
+    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, ...this.hillFor(def, at), ...rest });
     if (stages) developBuild(tb, def.edges, stages);
     if (at && this.theme.wonder?.span) this.clearSpan(tb, at);
     return tb;
@@ -4019,6 +4021,13 @@ export class World {
       // fila e a `tick` as refaz em poucos ms por quadro: até 6 `buildTile` seguidos viravam um soluço de 30 ms na hora de pôr a peça.
       if (this.rebakeHill(p)) n++;
       for (const tile of affected) if (tile !== p && !this.hillQueue.includes(tile.key)) this.hillQueue.push(tile.key);
+    } else if (this.theme.tulipFields && this.theme.crops.length > 1 && p.edges.includes(T.Field)) {
+      // No tabuleiro plano também pode mudar a margem da lavanda vizinha.
+      for (const [i, [dq, dr]] of DIRS.entries()) {
+        if (p.edges[i] !== T.Field) continue;
+        const nb = this.board.get(p.q + dq, p.r + dr);
+        if (nb?.edges[opposite(i)] === T.Field && !this.hillQueue.includes(nb.key)) this.hillQueue.push(nb.key);
+      }
     }
     if (this.vivaOn && p.edges.includes(T.Water)) {
       if (!this.hillsOn && this.rebakeHill(p)) n++;
@@ -4317,7 +4326,7 @@ export class World {
   private rebakeHill(p: Placed, restore?: { sig: string; vsig: string; changedWater: boolean; flow: number[]; widths: number[] }): boolean {
     const rec = this.baked.get(p.key);
     if (!rec || !this.board) return false;
-    const sig = restore?.sig ?? (this.hillsOn || this.theme.wonder?.span ? this.hillSig(p.def, p) : rec.sig);
+    const sig = restore?.sig ?? (this.hillsOn || this.theme.wonder?.span || (this.theme.tulipFields && this.theme.crops.length > 1) ? this.hillSig(p.def, p) : rec.sig);
     const vsig = restore?.vsig ?? this.vivaSig(p.def, p);
     const oldWidths = this.widths.get(p.key) ?? [0, 0, 0, 0, 0, 0];
     const channelOn = this.vivaOn && p.edges.includes(T.Water);

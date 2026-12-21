@@ -179,6 +179,24 @@ check(!MAGRA.regional && TILE_T === 0.28 && LEVEL_STEP === 0.3, 'o perfil do Rel
   // A lavoura contínua conserva o chão, as faixas e as fileiras da rasa. Nos campos mistos,
   // as bordas 0 e 3 ligam as peças de uma mesma linha do tabuleiro, sem a escarpa das bordas abertas.
   const fields = [P, P, P, P, P, P], mixed = [P, P, G, P, G, G];
+  // Só a pintura junto à cultura diferente muda. A fileira tem de continuar no mesmo lugar.
+  const prov = THEMES.find(t => t.id === 'provenca')!;
+  const base = buildTile(fields, 7, prov, { detail: 1 });
+  for (let side = 0; side < 6; side++) {
+    const edge = buildTile(fields, 7, prov, { detail: 1, bandMargins: 1 << side });
+    check(same(base.pos, edge.pos) && isDeepStrictEqual(base.decos, edge.decos), 'transição deslocou a lavanda');
+    const [mx, mz] = edgeMid(side);
+    let faded = 0;
+    for (let i = 0; i < base.groundEnd / 3; i++) {
+      const d = INR - (base.pos[i * 3] * mx + base.pos[i * 3 + 2] * mz) / INR;
+      const j = i * 4 + 2;
+      if (base.splat[j] !== edge.splat[j]) {
+        check(d < 0.26 && edge.splat[j] < base.splat[j], 'transição atingiu o interior da lavoura');
+        if (d < 0.001 && base.splat[j] > 0.78 && edge.splat[j] < 0.36) faded++;
+      }
+    }
+    check(faded > 0, 'faixa roxa cortada na borda ' + side);
+  }
   const farms = [
     { seed: 7, crop: 'lavender', id: 'provenca', edges: fields, open: true, q: 0 },
     { seed: 14, crop: 'lavender', id: 'provenca', edges: mixed, open: false, q: 0 },
