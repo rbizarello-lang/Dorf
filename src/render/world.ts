@@ -47,7 +47,7 @@ import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
 import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
-import { upscaleSplit } from './upscale';
+import { taauSplit, upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
 import { FX, Fireflies, Sprites, Weather } from './fx';
 import { gustAt } from './gust';
@@ -1614,7 +1614,13 @@ export class World {
   setNativeRes(on: boolean) {
     if (on === this.nativeRes) return;
     this.nativeRes = on;
-    this.resize();
+    // O TAAU entra na montagem do pós: com a Alta já na tela, ele é refeito.
+    postOptions.taau = on && this.taauOn;
+    if (this.post && this.quality === 'high') {
+      this.post.dispose();
+      this.post = null;
+      this.setQuality('high');
+    } else this.resize();
   }
 
   /**
@@ -1626,7 +1632,10 @@ export class World {
     this.resize();
   }
 
-  /** Fração do lado em que a cena é desenhada sob a ampliação nítida (1 = sem ampliar). */
+  /** `?taau=0`: a Alta na resolução da tela desenha a cena inteira em cada quadro, como antes da reconstrução temporal. */
+  taauOn = true;
+
+  /** Fração do lado em que a cena é desenhada sob a ampliação nítida ou o TAAU (1 = sem ampliar). */
   upscale = 1;
 
   resize() {
@@ -1641,7 +1650,13 @@ export class World {
       h = this.canvas.clientHeight || window.innerHeight;
       const q = this.quality;
       const native = this.nativeRes && q === 'high';
-      dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], native ? NATIVE_DPR : this.resBase && q === 'high' ? DPR_BASE_HIGH : DPR_MAX[q], Math.sqrt((native ? NATIVE_PIXELS : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h)) * this.resScale;
+      dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], native ? NATIVE_DPR : this.resBase && q === 'high' ? DPR_BASE_HIGH : DPR_MAX[q], Math.sqrt((native ? NATIVE_PIXELS : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h));
+      if (native && postOptions.taau) {
+        // A cena no orçamento de sempre da Alta (1440p) e o quadro nos pixels da tela; a resolução dinâmica tira da cena primeiro.
+        const split = taauSplit(w * h * dpr * dpr, PIXELS.high, this.resScale);
+        scale = split.scale;
+        dpr *= split.frame;
+      } else dpr *= this.resScale;
       cell = dpr / (window.devicePixelRatio || 1);
       // Ampliação nítida (A9): o quadro na densidade da tela e a cena na do nível; foto e vídeo (tamanho fixo) desenham cheio.
       if (postOptions.upscale && q === 'medium') {

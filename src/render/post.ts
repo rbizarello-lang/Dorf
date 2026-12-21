@@ -16,6 +16,7 @@ import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js';
 import { arteBuild } from './arte';
 import { LUT_N } from './lut';
 import { indirectShare, ssrMask, U } from './materials';
+import { sharpTaau } from './taau';
 
 // Pós-processamento por perfil de qualidade, montado como um grafo de nós (RenderPipeline).
 //   cinema: luz indireta SSGI (mais amostras), reflexos SSR na água em resolução cheia, raios de luz,
@@ -271,6 +272,11 @@ export const postOptions = {
    * densidade da tela, em vez de o navegador esticar o quadro. A escala muda ao vivo (`Post.setScale`), sem recompilar.
    */
   upscale: false,
+  /**
+   * Reconstrução temporal (TAAU) na Alta: a cena, a oclusão e o traço são desenhados numa fração do quadro (`taauSplit`, por
+   * `Post.setScale`) e o antisserrilhado temporal os leva ao tamanho da tela. O World a liga numa placa que desenha os pixels da tela.
+   */
+  taau: false,
 };
 
 /**
@@ -460,7 +466,7 @@ export interface Post {
   gi: boolean;
   /** Há média temporal (TRAA): o ruído que muda a cada quadro some. */
   temporal: boolean;
-  /** Fração do lado em que a cena é desenhada (1 = a do quadro). Só age no pós montado com a ampliação nítida; muda sem recompilar. */
+  /** Fração do lado em que a cena é desenhada (1 = a do quadro). Só age no pós montado com a ampliação nítida ou com o TAAU; muda sem recompilar. */
   setScale(s: number): void;
   dispose(): void;
 }
@@ -486,6 +492,9 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   const scenePass = pass(scene, camera, { samples: cfg.aa === 'msaa' ? 4 : 0 });
   let overPass: ReturnType<typeof pass> | null = null;
   let overBase = 1;
+  const temporalUp = postOptions.taau && q === 'high' && cfg.aa === 'traa';
+  /** O que mais muda de tamanho com a cena sob o TAAU (`setScale`). */
+  const follow: ((s: number) => void)[] = [];
   disposables.push(scenePass);
   const outputs: Record<string, unknown> = { output };
   if (cfg.ao || cfg.gi || cfg.ssr) outputs.normal = sceneNormal(cfg.ssr);
@@ -560,6 +569,10 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
     // resolução cheia é bilinear.
     const clean = rtt(den, null, null, { resolutionScale: 0.5 });
     disposables.push(clean);
+    follow.push((s) => {
+      aoNode.resolutionScale = cfg.ao * s;
+      clean.setResolutionScale(0.5 * s);
+    });
     const occ = mix(float(1), (clean as unknown as { r: ReturnType<typeof float> }).r, P.aoStrength);
     // Sem a cor difusa no passe, o rebatimento usa a matiz do pixel com a claridade de um chão.
     const albedo = diffuse ? diffuse.rgb : color.rgb.div(max(color.r, max(color.g, color.b)).max(1e-4)).mul(0.42);
@@ -624,7 +637,15 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   }
 
   if (cfg.aa === 'traa') {
-    const t = traa(node, depth, scenePass.getTextureNode('velocity'), camera);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let t: any;
+    if (temporalUp) {
+      // Tudo até aqui (cena, oclusão, traço, nuvens) sai no tamanho da cena; daqui em diante, no da tela.
+      const small = rtt(node);
+      follow.push((s) => small.setResolutionScale(s));
+      disposables.push(small);
+      t = sharpTaau(small, depth, scenePass.getTextureNode('velocity'), camera);
+    } else t = traa(node, depth, scenePass.getTextureNode('velocity'), camera);
     disposables.push(t);
     // O TRAA amolece a imagem; o RCAS devolve o detalhe sem realçar o ruído do SSGI.
     const sh = sharpen(t, P.sharpness, true);
@@ -648,7 +669,8 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   if (cfg.bloom) {
     const b = bloom(node, P.bloomStrength, 0.45, P.bloomThreshold as unknown as number);
     disposables.push(b);
-    node = node.add(b);
+    // O alfa do TAAU é a confiança da média, não opacidade.
+    node = temporalUp ? vec4(node.rgb.add(b.rgb), 1) : node.add(b);
   }
 
   if (cfg.dof) {
@@ -687,6 +709,12 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
     gi: cfg.gi,
     temporal: cfg.aa === 'traa',
     setScale(s: number) {
+      if (temporalUp) {
+        // As nuvens continuam em metade do quadro: são poucas e baratas.
+        scenePass.setResolutionScale(s);
+        for (const f of follow) f(s);
+        return;
+      }
       if (!low) return;
       scenePass.setResolutionScale(s);
       low.setResolutionScale(s);

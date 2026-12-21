@@ -31,10 +31,10 @@ export class QualityControl {
   private autoLevel: Quality;
 
   /**
-   * `mode` é o nível escolhido (o da URL, o salvo ou o Auto); `nativa` é o `?nativa=` da URL; `playing` diz se a tela é a do jogo
+   * `mode` é o nível escolhido (o da URL, o salvo ou o Auto); `nativa` e `taau` são o `?nativa=` e o `?taau=` da URL; `playing` diz se a tela é a do jogo
    * (o Auto não mexe durante foto, vídeo e gravação).
    */
-  constructor(private readonly world: World, private readonly btn: HTMLElement, private readonly hud: Hud, public mode: QualityMode, coarsePointer: boolean, nativa: string | null, private readonly playing: () => boolean) {
+  constructor(private readonly world: World, private readonly btn: HTMLElement, private readonly hud: Hud, public mode: QualityMode, coarsePointer: boolean, nativa: string | null, taau: string | null, private readonly playing: () => boolean) {
     // O modo Auto começa pelo nome da placa de vídeo (gpuTier.ts). Sem um nome conhecido, começa em
     // Média nas telas de toque (celular, tablet) e em Alta no computador.
     this.gpu = readGpuInfo(world.renderer);
@@ -46,6 +46,7 @@ export class QualityControl {
     // `?nativa=1` força em qualquer placa e `?nativa=0` volta aos tetos de antes (densidade 1,25 e 1440p), para capturas antes e depois.
     const nativeRes = nativa === '1' || (nativa !== '0' && tierForGpu(this.gpu) === 'ultra');
     world.resBase = nativa === '0';
+    world.taauOn = taau !== '0';
     world.setNativeRes(nativeRes);
     this.dynres = new DynRes();
   }
