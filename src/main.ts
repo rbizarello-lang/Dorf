@@ -9,7 +9,7 @@ import { rivalFits, rivalJob } from './core/rival';
 import { MODES, dailyRule, dailySeed, modeById, type Mode, type ModeId } from './core/modes';
 import { replayGame, type MoveRec } from './core/replay';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
-import { gameUrl, shareText, shareUrl, terrainPoints } from './core/share';
+import { gameUrl } from './core/share';
 import { beaten, cleanMarks, headline, markText, marksOf, mergeMarks, type MarkId, type Marks } from './ui/marks';
 import { cleanDaily, dailyCalendar, dayStreak, noteDaily } from './ui/daily';
 import { VOLUME_STEP, parseVolumes, volumeText, type Volumes } from './ui/volume';
@@ -40,14 +40,14 @@ import { brasil, BRASIL_LANDMARK_BASE } from './themes/brasil';
 import { egito, EGITO_GROUND_BASE } from './themes/egito';
 import { novainglaterra } from './themes/novainglaterra';
 import { migrateBests } from './themes/legacy';
-import { PERIOD_LABEL, THEMES, themeById, type Theme } from './themes/themes';
+import { THEMES, themeById, type Theme } from './themes/themes';
 import { vivaPreference, withSafeColors } from './ui/a11y';
 import { bannerSvg, dress, validBanner, validHouse, type Banner, type Unlocked } from './ui/banner';
 import { cleanFieldbook, marcoText, marcosGot, marcosOf, noteMarcos, rewardsFor, type FieldFacts, type Fieldbook, type RewardId } from './ui/fieldbook';
 import { EMBLEM_NAME, EMBLEM_SVG, FRAME_PALETTE, frameColors } from './ui/frames';
 import type { PhotoFrameSpec } from './ui/photoFrame';
 import { Capture, download } from './ui/capture';
-import { quadroFinish, quadroForTheme, quadroOn, quadroPng } from './ui/quadroFim';
+import { quadroFinish, quadroForTheme, quadroPng } from './ui/quadroFim';
 import { plural, pluralWord } from './ui/plural';
 import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, questLabel } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
@@ -55,16 +55,17 @@ import { bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, exportKeys, importKeys, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
 import { MONUMENT_NAME, Progress, cleanProgress, SPECIAL_NAME, type MonumentKind } from './ui/progress';
-import { bestAfterUndo, ownBest, parseBest, perPiece, rivalLine } from './ui/record';
+import { bestAfterUndo, ownBest, parseBest, rivalLine } from './ui/record';
 import { tipText, type TipEvent } from './ui/tipText';
 import { modeTip, tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tutorial';
 import { BLOOM, Guide, GUIDE_BYE_MS, guideWanted } from './ui/guide';
 import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
-import { Minimap, timelineSvg, type TurnNote } from './ui/minimap';
+import { Minimap, type TurnNote } from './ui/minimap';
 import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save } from './ui/save';
 import { dbg, installDebugHooks } from './debugHooks';
 import { almanac } from './ui/almanac';
 import { help } from './ui/help';
+import { gameOver } from './ui/gameOver';
 import { QUALITIES, QUALITY_NOTE, QualityControl, pickQ, qualityLabel, type QualityMode } from './quality';
 import { BENCH_SEED, BENCH_TILES, benchCpu, measurePerf, perf, runBench } from './bench';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, type Voyage } from './ui/voyage';
@@ -74,7 +75,7 @@ import { cleanSecrets, secretCount, secretKey, validSecret } from './ui/secrets'
 import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
 import './ui/voyage.css';
-import { UI_MODES, posterBits, posterMoreBtn, retalhoOn, setRetalho } from './ui/retalho';
+import { UI_MODES, setRetalho } from './ui/retalho';
 import { LAVOURAS, setLavoura, type Lavoura } from './render/tileBuilder';
 
 // ------------------------------------------------------------------ estado
@@ -1953,110 +1954,26 @@ const { showHelp } = help({
   get voyageSettings() { return voyageSettings; },
 });
 
-/** Compartilhar o resultado do desafio: `navigator.share` quando há, área de transferência como reserva. */
-async function shareResult() {
-  const top = terrainPoints(game.board, game.rules).slice(0, 3).map(([t]) => t);
-  const base = location.href.split(/[?#]/)[0];
-  const text = shareText(game.seed, game.board.score, top, dailyRule(game.seed).name, hinted);
-  const url = shareUrl(base, game.seed);
-  try {
-    if (typeof navigator.share === 'function') {
-      await navigator.share({ text, url });
-      return;
-    }
-  } catch (err) {
-    if ((err as Error)?.name === 'AbortError') return; // a pessoa fechou a folha de compartilhar
-  }
-  try {
-    await navigator.clipboard.writeText(`${text}\n${url}`);
-    hud.toast('Resultado copiado. É só colar.', 'good');
-  } catch {
-    hud.toast('Não deu para copiar: o navegador bloqueou a área de transferência.', 'bad');
-  }
-}
-
-function showGameOver(again = false) {
-  overSeen = true;
-  ensureTurns();
-  const b = game.board;
-  noteBest();
-  // Partida de teste (?auto, ?stress, ?demo) não grava recorde, então não o comemora.
-  const record = !special && b.score > bestAtStart && b.score > 0;
-  const hasQuests = (game.rules.maxQuests > 0 && game.rules.questChance > 0) || b.questsCompleted > 0;
-  const nSites = b.sites.length;
-  startRival();
-  const nSyn = Object.values(b.synergyCount).reduce((a, c) => a + c, 0);
-  const details = [
-    `Era ${eraName(b.era)}`,
-    ...(nSites ? [`${b.sites.filter((x) => x.found).length} de ${nSites} ${pluralWord(nSites, 'sítio', 'sítios')}`] : []),
-    plural(b.perfects, 'encaixe perfeito', 'encaixes perfeitos'),
-    plural(nSyn, 'interação', 'interações'),
-    // Com a linha da IA, os pontos por peça vão nela, ao lado dos da IA.
-    ...(rival ? [] : [`${perPiece(b.score, game.placedCount)} pontos por peça`]),
-  ].join(', ');
-  // Recorde: o anterior quando esta partida o bateu, o vigente quando não; nada sem recorde nem em partida de teste.
-  const bestLine = special ? '' :
-    record ? bestAtStart > 0 ? `Recorde anterior em ${mode.name} · ${rulesTheme.name}: ${bestAtStart.toLocaleString('pt-BR')} ${pluralWord(bestAtStart, 'ponto', 'pontos')}.` : `Primeiro recorde em ${mode.name} · ${rulesTheme.name}.` :
-    best > 0 ? `Recorde em ${mode.name} · ${rulesTheme.name}: ${best.toLocaleString('pt-BR')} ${pluralWord(best, 'ponto', 'pontos')} (semente ${bestSeed}).` : '';
-  const harborCount = b.ports.filter((p) => p.delivered).length;
-  const voyageWon = b.ports.length > 0 && harborCount === b.ports.length;
-  const title = game.rules.riverTrade ? voyageWon ? 'Viagem concluída!' : 'A pilha acabou' :
-    record ? 'Novo recorde!' : ended ? 'Partida encerrada' : b.sites.length && !b.sitesLeft() && game.rules.endOnSites ? 'Todos os sítios achados!' : 'Pilha vazia';
-  const head = `<h2 id="modal-title">${title}</h2>
-    <p class="muted">${modeLabel()} · ${theme.name} · semente ${game.seed}</p>
-    <div class="final">
-      <div><b data-count="${b.score}">${b.score.toLocaleString('pt-BR')}</b><span>${pluralWord(b.score, 'ponto', 'pontos')}</span></div>
-      <div><b>${game.placedCount}</b><span>${pluralWord(game.placedCount, 'peça', 'peças')}</span></div>
-      ${game.rules.riverTrade ? `<div><b>${harborCount}/${b.ports.length}</b><span>${pluralWord(harborCount, 'entrega', 'entregas')}</span></div>` : hasQuests ? `<div><b>${b.questsCompleted}</b><span>${pluralWord(b.questsCompleted, 'missão', 'missões')}</span></div>` : ''}
-    </div>`;
-  const body = `${game.rules.riverTrade ? `<p><b>${CHARTS[voyageSettings.layout]} · ${FREIGHT_CONTRACTS[voyageSettings.freight]}</b></p>
-      <ul>${b.ports.map((p) => `<li>${HARBORS[p.id].name} · ${p.delivered ? `entrega concluída, +${p.reward} peças` : p.connectedAt !== undefined ? 'em espera' : 'sem ligação à vila'}</li>`).join('')}</ul>
-      ${voyageWon ? `<p>Bônus da pilha: +${game.finalSupplyBonus.toLocaleString('pt-BR')} pontos.</p>` : ''}` : ''}
-    ${timelineSvg(turns, shownTheme().terrainColors, theme.ui.accent, theme.terrainNames, theme.ui.panel)}
-    ${game.rules.riverTrade ? '' : `<p class="muted">${details}.</p>`}
-    ${b.blessings.length ? `<p class="muted">Cartas da vila: ${b.blessings.map((id) => blessingName(id, theme)).join(', ')}.</p>` : ''}
-    ${bestLine ? `<p class="muted">${bestLine}</p>` : ''}
-    ${rival ? `<p class="muted" data-rival${rivalDone ? '' : ' hidden'}>${rivalText()}</p>` : ''}
-    ${marksLine()}
-    ${dailyBlock()}
-    ${ended ? `<p class="muted">Você encerrou esta partida. ${mode.undos - undone > 0 ? 'O desfazer (<kbd>U</kbd>) a retoma.' : ''}</p>` : ''}
-    ${special ? '' : specialsLine()}`;
-  const main = `<button class="primary" type="button" data-act="new">Jogar de novo</button>
-      <button class="secondary" type="button" data-act="close">Ver a paisagem</button>`;
-  const rest = `${mode.daily ? `<button class="secondary" type="button" data-act="share">Compartilhar</button>` : `<button class="secondary" type="button" data-act="replay-seed">Repetir a semente</button>`}
-      <button class="secondary" type="button" data-act="theme">Trocar tema</button>
-      ${special ? '' : `<button class="secondary" type="button" data-act="almanac">Almanaque</button>`}`;
-  const extra = `${moves.length ? '<button class="secondary" type="button" data-act="film">Gravar o filme da partida</button>' : ''}
-      ${special ? '' : '<button class="secondary" type="button" data-act="link">Copiar o link</button>'}
-      ${quadroOn(params) && quadroForTheme(theme) ? '<button class="secondary" type="button" data-act="quadro">Guardar o quadro</button>' : ''}`;
-  if (retalhoOn()) {
-    // Cartaz (interface costurada): o mapa à vista, o cartão à direita com o essencial e duas ações; o gráfico, as linhas de
-    // detalhe e as outras ações abrem no ⋯ ali mesmo. Nada sai do placar de sempre, só muda de lugar.
-    const bits = posterBits({ emblem: EMBLEM_SVG[shownTheme().ui.emblem], seal: record ? 'Novo recorde' : `Era ${['I', 'II', 'III', 'IV', 'V', 'VI'][b.era] ?? b.era + 1}`, over: `${PERIOD_LABEL[theme.period]} · ${eraName(b.era)}`, name: theme.name });
-    hud.showModal(`${bits.seal}${head}
-    <div class="row">${main}${posterMoreBtn()}</div>
-    <div id="rt-more" class="rt-more" hidden>
-      <div class="row">${rest}${extra}</div>
-      ${body}
-    </div>`, { outside: bits.caption });
-  } else {
-    hud.showModal(`
-    ${head}
-    ${body}
-    <div class="row">
-      ${main}
-      ${rest}
-    </div>
-    <div class="row">
-      ${extra}
-    </div>`);
-  }
-  if (record) hud.modalBody.querySelector('h2')!.classList.add('record');
-  // Reaberto pelo botão "Placar final": sem a fanfarra nem a contagem de novo.
-  if (again) return;
-  sfx.gameOver(record);
-  hud.countUp(hud.modalBody.querySelector<HTMLElement>('[data-count]')!, b.score);
-}
+// O placar final e o compartilhar do desafio (src/ui/gameOver.ts).
+const { showGameOver, shareResult } = gameOver({
+  hud, sfx, params, special, ensureTurns, noteBest, startRival, rivalText, eraName, modeLabel, shownTheme, marksLine, dailyBlock, specialsLine,
+  get game() { return game; },
+  get mode() { return mode; },
+  get theme() { return theme; },
+  get rulesTheme() { return rulesTheme; },
+  get voyageSettings() { return voyageSettings; },
+  get moves() { return moves; },
+  get turns() { return turns; },
+  get rival() { return rival; },
+  get rivalDone() { return rivalDone; },
+  get best() { return best; },
+  get bestSeed() { return bestSeed; },
+  get bestAtStart() { return bestAtStart; },
+  get ended() { return ended; },
+  get undone() { return undone; },
+  get hinted() { return hinted; },
+  markOverSeen() { overSeen = true; },
+});
 
 /** Depois do placar final fechado (para ver a paisagem), um botão o traz de volta: antes ele não reabria. */
 const overBtn = document.getElementById('btn-over')!;
