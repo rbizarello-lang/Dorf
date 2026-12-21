@@ -3,7 +3,7 @@ import { retire } from './retire';
 
 // Detalhes vivos, rodada 2: os enfeites parados (`prop:<kit>`, espantalho) de uma região inteira numa malha só. Com um lote
 // instanciado por kit, cada tipo de enfeite custava um draw call (e outro na sombra) por região; o tema passou de 4 para mais de
-// 20 tipos, e o catálogo de modelos prontos acrescenta outros. Aqui o número de tipos não custa nada: os triângulos de cada
+// 20 tipos. Aqui o número de tipos não custa nada: os triângulos de cada
 // enfeite são escritos já no lugar (matriz e cor da instância aplicadas na CPU) num buffer por região, como o chão dos blocos.
 // Cada peça tem a sua faixa; refazer a peça (a encosta mudou, a camada subiu) reescreve a faixa ou, se ela cresceu, esvazia a
 // antiga em triângulos sem área e usa outra. A malha some de longe (os enfeites não leem do zoom aberto).
