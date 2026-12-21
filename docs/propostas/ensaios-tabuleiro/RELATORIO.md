@@ -8,6 +8,10 @@ Os ensaios de `src/render/boardClarity.ts` (PR #241, do Astra) estão na `main` 
 - **Medida própria** (WebGL2 por software, Holanda, semente 42, Zen com a Paisagem viva, 300 peças, 960 × 600): 24 quadros seguidos por vista, separando o quadro que refaz a sombra (sombra guardada, ~1 em 6) do que não refaz. O smoke pega o maior de 10 amostras espaçadas e às vezes cai num quadro sem sombra: é a medida "bimodal" já vista (61 peças com ~100 ou ~150 draw calls). Os números abaixo são as medianas de cada tipo de quadro.
 - **Capturas** em 4K (1920 × 1080 com densidade 2), Alta, dia, `segue=0`, mesma semente e pose; as de identidade dos ensaios invisíveis em 1920 × 1080. Originais em 4K na pasta do projeto `ensaios-tabuleiro/4k/`.
 
+## Defeito achado e corrigido
+
+Com `?mesa=clara`, desligar a Maquete deixava a câmera no recuo do enquadramento: o entorno aparecia sem a moldura, de um ponto que o jogo nunca tinha desenhado, e religar a Maquete compilava um programa novo (o smoke `maquete-ao-vivo` acusou na segunda rodada do fluxo, e repetiu 4 de 4 vezes aqui; com `&enquadra=0` não acontecia). Agora a Maquete guarda a vista de antes do enquadramento e volta a ela ao desligar (`unframeMaquete` em `main.ts`): 0 programas novos, com e sem o ensaio.
+
 ## Custo medido (Alta, 300 peças; sem sombra / com sombra)
 
 | Ensaio | Mapa inteiro: draw calls | Triângulos (mapa) | De perto: draw calls | Triângulos de perto | Baixa: draw calls | Memória JS |

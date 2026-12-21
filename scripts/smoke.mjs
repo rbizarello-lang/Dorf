@@ -37,7 +37,7 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 // `.github/workflows/ensaios.yml` usa para conferir cada ensaio antes de ele virar padrão. Os orçamentos continuam os mesmos, então um
 // ensaio que custa mais aparece como orçamento estourado, com a medida.
 const ENSAIO = process.env.ENSAIO ?? '';
-if (ENSAIO && !/^[a-z]+=[a-z]+(&[a-z]+=[a-z]+)*$/.test(ENSAIO)) {
+if (ENSAIO && !/^[a-z]+=[a-z0-9]+(&[a-z]+=[a-z0-9]+)*$/.test(ENSAIO)) {
   console.log(`FALHOU: ENSAIO=${ENSAIO} inválido (use chave=valor, unidos por &)`);
   process.exit(1);
 }

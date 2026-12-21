@@ -522,6 +522,7 @@ function showA11y() {
       store.set('maquete', maquete ? '1' : '0');
       world.setMiniatura(miniParts());
       if (!hadBase && miniParts().includes('base')) frameMaquete(false);
+      else if (hadBase && !miniParts().includes('base')) unframeMaquete();
     }
     applyA11y();
     // Só duas opções mudam o que o mapa desenha: as cores seguras (o tema) e a Paisagem viva (os estágios). As outras são da
@@ -1201,6 +1202,10 @@ function frameCamera(instant: boolean) {
   }
 }
 
+// A vista de antes do enquadramento da Maquete (`?mesa=clara`), para voltar a ela quando a Maquete desliga. Sem isso a câmera
+// ficava longe, mostrando o entorno sem a moldura de um ponto que o jogo nunca tinha desenhado (e compilando programa na troca).
+let beforeMaquete: { target: THREE.Vector3; dist: number } | null = null;
+
 /** Abre espaço para a moldura ao entrar na Maquete, com um teto para preservar a escala das peças. */
 function frameMaquete(instant: boolean) {
   if (!boardClarity || params.get('enquadra') === '0') return;
@@ -1215,11 +1220,21 @@ function frameMaquete(instant: boolean) {
     const a = i * Math.PI / 12;
     rim.push(new THREE.Vector3(base.x + base.radius * Math.cos(a), base.y, base.z + base.radius * Math.sin(a)));
   }
+  beforeMaquete = { target: rig.goal.clone(), dist: rig.goalDist };
   frameBoard(rig, world.camera, rim, undefined, 1.45, rig.maxDist, true);
   if (instant) {
     rig.target.copy(rig.goal);
     rig.dist = rig.goalDist;
   }
+}
+
+/** Ao desligar a Maquete, volta à vista de antes do enquadramento (o alvo e a distância; o giro fica). */
+function unframeMaquete() {
+  const back = beforeMaquete;
+  beforeMaquete = null;
+  if (!back) return;
+  world.rig.goal.copy(back.target);
+  world.rig.goalDist = back.dist;
 }
 
 function focusHarbor(id: number) {

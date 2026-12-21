@@ -33,7 +33,7 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 const ENSAIO = [process.env.JARDINS === '1' ? 'jardins=vivos&agua=indexada&mesa=clara&blocos=justos' : '', process.env.ENSAIO ?? ''].filter(Boolean).join('&');
-if (ENSAIO && !/^[a-z]+=[a-z]+(&[a-z]+=[a-z]+)*$/.test(ENSAIO)) {
+if (ENSAIO && !/^[a-z]+=[a-z0-9]+(&[a-z]+=[a-z0-9]+)*$/.test(ENSAIO)) {
   console.error(`ensaio ${ENSAIO} inválido (use chave=valor, unidos por &)`);
   process.exit(1);
 }
