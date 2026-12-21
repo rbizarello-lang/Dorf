@@ -1248,8 +1248,9 @@ export class World {
   seasonForce: 0 | 1 | 2 | 3 | null = null;
 
   /**
-   * Estação e hora em fusão (`?fusao=1`, A4 da direção de arte): a estação caminha em `SEASON_FADE` s do mundo e a hora em
-   * `HOUR_FADE` s reais, com entrada e saída suaves (`core/worldRhythm.ts`). Desligada, as duas trocam como sempre.
+   * Estação e hora em fusão (A4 da direção de arte; o `main.ts` liga por padrão, `?fusao=0` desliga): a estação caminha em
+   * `SEASON_FADE` s do mundo e a hora em `HOUR_FADE` s reais, com entrada e saída suaves (`core/worldRhythm.ts`). Desligada, as duas
+   * trocam como antes.
    */
   fade = false;
   /**

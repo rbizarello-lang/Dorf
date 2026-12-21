@@ -242,10 +242,10 @@ if (params.get('vegetacao') === 'base') {
   const e = params.get('estacao');
   if (e === '0' || e === '1' || e === '2' || e === '3') world.seasonForce = Number(e) as 0 | 1 | 2 | 3;
 }
-// Ritmo do mundo (A4 da direção de arte, `core/worldRhythm.ts`): `?fusao=1` (ou `#fusao=1`) faz a estação caminhar em ~5 s do mundo
-// e a hora em ~8 s, com entrada e saída suaves. Um vento só, padrão desde 21/12/2026 (escolha do Roger): copas e plantações dobram com
-// a rajada que corre no chão, e nuvens e névoa andam no rumo dela; `?vento=0` (ou `#vento=0`) volta ao vento de antes, para comparar.
-world.fade = params.get('fusao') === '1';
+// Ritmo do mundo (A4 da direção de arte, `core/worldRhythm.ts`), padrão desde 21/12/2026 (escolha do Roger): a estação caminha em
+// ~5 s do mundo e a hora em ~8 s, com entrada e saída suaves; e um vento só: copas e plantações dobram com a rajada que corre no chão,
+// e nuvens e névoa andam no rumo dela. `?fusao=0` e `?vento=0` (ou no hash) voltam à troca e ao vento de antes, para comparar.
+world.fade = params.get('fusao') !== '0';
 U.oneWind.value = params.get('vento') === '0' ? 0 : 1;
 // Brisa (A12): `?brisa=1` (ou `#brisa=1`) põe as pás dos moinhos e a fumaça das chaminés na rajada e veleiros ao largo no mar aberto.
 world.brisa = params.get('brisa') === '1';
