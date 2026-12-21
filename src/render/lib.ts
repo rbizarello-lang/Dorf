@@ -17,6 +17,8 @@ import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeW
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
+import { tunCenterParts } from './kits/nordico';
+import { heddalParts } from './kits/heddal';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as anc from './kits/ancias';
@@ -2961,6 +2963,9 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
     case 'stave':
       P.push(...inv.staveWonderParts(PRIMS, w.colors, win));
       break;
+    case 'heddal':
+      P.push(...heddalParts(PRIMS, w.colors, win));
+      break;
     case 'stadhuis':
       P.push(...cid.stadhuisParts(PRIMS, w.colors, win));
       break;
@@ -3153,6 +3158,12 @@ function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
     // Japão de Edo: da aldeia de colmo à torre do castelo (kits/edo.ts), com as bandeiras da casa.
     const [red, tile, gold] = theme.landmarkColors;
     const c = edo.jokaCenterParts(PRIMS, era, { wood: theme.houses[0].walls[0], plaster: '#efe6d2', tile, stone, thatch: '#b7a26c', red, gold, bark: '#5b4a3c', earth: '#cbb894', win });
+    return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
+  }
+  if (theme.center === 'tun') {
+    // Norte: do sítio de casas longas de turfa à fileira de Bryggen (kits/nordico.ts), com as bandeiras da casa.
+    const k = theme.houses[0];
+    const c = tunCenterParts(PRIMS, era, { red: k.walls[0], ochre: '#b8863a', white: '#f1ede4', trim: k.trim ?? '#f4f7fb', tar: '#3c3029', log: '#6e5238', turf: '#6e6a48', stone, win, door: k.door ?? DOOR });
     return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
   }
   if (theme.center === 'alpe') {

@@ -176,6 +176,7 @@ type WonderCore =
   | 'landwasser' // viaduto ferroviário de seis arcos de pedra, em curva, com a boca do túnel no paredão
   | 'rings' // terraços circulares em degraus
   | 'stave' // grande stavkirke: nave, três torres escalonadas, galeria e cabeças de dragão
+  | 'heddal' // stavkirke de Heddal, esculpida: nave e coro em cascata de telhados de ripas, três torres de agulha, galeria de arcadas em volta e as cabeças de dragão nas empenas
   | 'roundbarn' // celeiro redondo de pedra dos Shakers: tambor, telhado cônico, lanternim e rampa
   | 'papas' // Palácio dos Papas de Avignon: fachada de arcos ogivais, portal entre torrinhas, torres de ameias e a catedral com a Virgem dourada
   | 'matosinhos' // santuário do Bom Jesus de Matosinhos (Congonhas): igreja de duas torres no alto do adro murado, a escadaria com os doze profetas e as capelas dos Passos na ladeira
@@ -204,6 +205,7 @@ export type CenterCrown =
   | 'tufo' // a sequência da Capadócia: as chaminés de fada com as celas de eremitas, a casa de cantaria encostada na rocha com o forno e a parreira, o pombal pintado com o sobrado de arcos e a fonte, e a igreja escavada com o casarão de balcão fechado
   | 'green' // a sequência da Nova Inglaterra: a cabana de troncos com o poço de vara, o armazém de tábua vermelha, a casa da câmara de colunas no gramado cercado e a cidade do moinho, com o coreto e a fiação de tijolo
   | 'praca' // a sequência da Provença: a fonte entre cabanons sob os plátanos, o mercado coberto, a prefeitura de aldeia com o campanário de ferro e a prefeitura grande com a torre do relógio, a fonte de quatro bicas e o café
+  | 'tun' // a sequência do Norte: o sítio de casas longas de turfa em volta do fogo, o salão do chefe em forma de barco com as cabeças de dragão, o entreposto de armazéns de tábua sobre o cais com o guindaste e a fileira de casas de empena de Bryggen com a igreja branca
   | 'waag'; // a sequência das cidades de canal: casas de tábua em volta do poço, casa da balança, prefeitura de empena e a Waag de torreões
 
 export type Landmark =
