@@ -208,7 +208,9 @@ export const capadocia: Theme = {
   wonder: { name: 'Mosteiro de Uçhisar', core: 'uchisar', colors: ['#e2c4a2', '#8a5a44', '#2f4c8c'] },
   eras: ['Celas de eremitas', 'Aldeia de tufo', 'Vila dos pombais', 'Cidade das igrejas'],
   // Centro da vila: das celas escavadas nas chaminés de fada à cidade das igrejas, o dobro das casas.
-  center: 'tufo',
+  center: 'patio',
+  // O `?arquitetura=base` devolve o Centro de antes (o pombal pintado de cal, o sobrado de arcos e o casarão otomano).
+  archBefore: { center: 'tufo' },
   centerScale: 2,
   // A pedra é a mesma desde as celas de eremita: a vila cresce, não troca de material.
   eraHouses: false,
