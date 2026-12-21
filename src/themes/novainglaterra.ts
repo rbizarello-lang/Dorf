@@ -76,6 +76,7 @@ export const novainglaterra: Theme = {
   landmarkColors: ['#ede8dc', '#6a5f55', '#2f4a3a'],
   window: '#ffd59b',
   mill: 'granary',
+  millByWater: true,
   // Ponte coberta de tábuas vermelhas (a treliça de Ithiel Town é de 1820).
   gate: { style: 'arbor', colors: ['#f2eee4', '#b5332a'] },
   bridge: { style: 'covered', colors: ['#8e2f22', '#5a5048'] },

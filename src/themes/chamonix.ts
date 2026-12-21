@@ -107,6 +107,7 @@ export const chamonix: Theme = {
   landmarkColors: ['#f1ece0', '#7a5a44', '#b9b2a4'],
   window: '#ffd59b',
   mill: 'raccard',
+  millByWater: true,
   bridge: { style: 'stone', colors: ['#9b9e98', '#c0bfb3'] },
   // As hastes baixas e os tons do capim maduro representam as parcelas de feno.
   crops: [

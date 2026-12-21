@@ -225,6 +225,26 @@ export function installDebugHooks(ctx: DebugCtx) {
     return -1;
   };
 
+  // Captura do moinho d'água: joga até a peça da vez ter rio e uma jogada com interação de moinho; coloca-a e devolve quantas jogou (-1 se não achou, -2 se há cartas da era a escolher).
+  (window as unknown as { __moinho: (max?: number) => number }).__moinho = (max = 200) => {
+    for (let i = 0; i < max && ctx.game.current; i++) {
+      if (ctx.game.current.edges.includes(T.Water)) {
+        for (const k of ctx.game.board.frontier) {
+          const [q, r] = [(k >> 13) - 4096, (k & 8191) - 4096];
+          for (let rot = 0; rot < 6; rot++) {
+            ctx.game.rot = rot;
+            const c = ctx.game.check(q, r)!;
+            if (c.valid && c.synergies.some((s) => s.kind === 'mill')) { ctx.hover = { q, r }; while (ctx.game.rot !== rot) rotate(1); place(q, r); return i; }
+          }
+        }
+        ctx.game.rot = 0;
+      }
+      if (ctx.game.offers.length) return -2;
+      autoPlace(1, false);
+    }
+    return -1;
+  };
+
   // Águas que descem: põe o fantasma na jogada em que a água da peça rende mais (devolve o ganho, 0 se a peça da vez não tem rio).
   (window as unknown as { __ghostWater: () => number }).__ghostWater = () => {
     const def = ctx.game.current;

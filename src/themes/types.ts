@@ -737,6 +737,12 @@ export interface Theme {
   /** Cor das janelas (de dia) e do brilho à noite. */
   window: string;
   mill: MillStyle;
+  /**
+   * Moinho de grão movido a água: onde a peça da interação vila + plantação tem rio (com caminho, não lago), o moinho vira uma casa
+   * (cores do marco) encostada na margem, com a roda grande girando na corrente (`mill:water` e `wheel:mill`). Sem rio na peça vale `mill`.
+   * Omitir = só o `mill` de sempre. Não gasta o gerador da peça.
+   */
+  millByWater?: true;
   /** Portal sobre a estrada onde ela encosta na vila: [estrutura, topo]. Omitir = sem portal. Atalho de `gates` com um estilo só. */
   gate?: { style: GateStyle; colors: [string, string] };
   /**
