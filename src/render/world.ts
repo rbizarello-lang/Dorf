@@ -42,10 +42,10 @@ import { ARTE, ARTE_ON, ART_DEFAULT, arteBuild, setArteOn, type ArteOpt, type Th
 import { lutTable } from './lut';
 import { riverMap } from './riverMap';
 import { makeAuroraDome } from './aurora';
-import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
+import { groundMap } from './groundMap';
 import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
-import { LandTrace, type TraceWorld } from './landTrace';
+import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
 import { upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
@@ -229,9 +229,7 @@ interface Grow { pool: Pool; i: number; from: Float32Array; to: Float32Array; co
 const tmpVP = new THREE.Matrix4();
 const tmpV2 = new THREE.Vector2();
 const tmpM2 = new THREE.Matrix4();
-const tmpTop = new THREE.Vector3();
 const tmpIsle = new THREE.Vector3();
-const tmpGoal = new THREE.Vector3();
 const tmpColor = new THREE.Color();
 /** Estudo de miniatura, parte "tinta" (`?miniatura`): multiplicadores da saturação e da bruma, e a vinheta. */
 const MINI_TINTA = { saturation: 1.1, vignette: 0.32, haze: 0.35, handmade: 1.9 };
@@ -617,12 +615,27 @@ export class World {
   private nbT = 0;
   /** Quantas peças sobem, crescem e fazem ambos na prévia desenhada (depuração: `window.__nbPreview`). */
   nbInfo = { rise: 0, grow: 0, both: 0 };
-  /** Terra contínua (Fase 3): o fantasma que mostra a paisagem (contorno da mancha, bordas abertas, laço que fecha, umidade) e o laço do pouso. */
-  private readonly trace = new LandTrace();
-  /** A vista da jogada do fantasma, à espera do atraso de ~120 ms, e a casa (e giro) a que pertence; `traceShown` = já montada. */
-  private traceWant: { view: TerraView; q: number; r: number; rot: number } | null = null;
-  private traceShown = false;
-  private traceErr = '';
+  /** Terra contínua (Fase 3): o contorno das manchas no fantasma e o pouso que fecha uma (`terraTrace.ts`); o que ele lê do mundo chega por este host. */
+  private readonly terraTrace = new TerraTrace(this.terraTraceHost());
+  private terraTraceHost(): TerraTraceHost {
+    const w = this;
+    return {
+      get theme() { return w.theme; },
+      get scene() { return w.scene; },
+      get camera() { return w.camera; },
+      get rig() { return w.rig; },
+      get warp() { return w.warp; },
+      get reducedMotion() { return w.reducedMotion; },
+      get ghost() { return w.ghost; },
+      get ghostCell() { return w.ghostCell; },
+      get ghostSince() { return w.ghostSince; },
+      get ghostTarget() { return w.ghostTarget; },
+      get settleMs() { return World.GHOST_SETTLE_MS; },
+      heightOf: (q, r) => w.heightOf(q, r),
+      burst: (x, z, kind, n, y, lift) => w.burst(x, z, kind, n, y, lift),
+      ripple: (x, z, strength, age) => w.ripple(x, z, strength, age),
+    };
+  }
   /** Encaixe fluido (`?fluido`): o deslocamento do desenho das peças (`fluid.ts`); nulo = hexágonos de sempre. */
   private warp: Warp | null = null;
   private unwarp?: (x: number, z: number) => readonly [number, number];
@@ -847,7 +860,7 @@ export class World {
     this.nbMesh.renderOrder = 3;
     this.nbMesh.visible = false;
     this.scene.add(this.nbMesh);
-    this.scene.add(this.trace.group);
+    this.scene.add(this.terraTrace.group);
 
     // Marcas de borda do fantasma: finas (raio 0,02) e um pouco translúcidas, para não pesarem mais que as divisas (D51).
     const pill = new THREE.CapsuleGeometry(0.02, 0.5, 3, 8).rotateZ(Math.PI / 2);
@@ -4275,175 +4288,24 @@ export class World {
     }
   }
 
-  /**
-   * Terra contínua: a vista da jogada do fantasma (de `Game.terraView`), ou null. Só é desenhada depois que o fantasma para na casa
-   * (`GHOST_SETTLE_MS`, o mesmo atraso do campo do chão): uma varredura rápida do mouse não monta nada.
-   */
+  /** Terra contínua: a vista da jogada do fantasma (de `Game.terraView`), ou null. O contorno e o pouso moram em `terraTrace.ts`. */
   setTerraView(view: TerraView | null, q = 0, r = 0, rot = 0) {
-    const same = this.traceWant && view && this.traceWant.q === q && this.traceWant.r === r && this.traceWant.rot === rot;
-    if (same) return;
-    if (this.traceShown) this.trace.hide();
-    this.traceShown = false;
-    this.traceWant = view ? { view, q, r, rot } : null;
+    this.terraTrace.setTerraView(view, q, r, rot);
   }
 
   /** Depuração (`window.__trace`): o fantasma da paisagem (quer, mostra, tempo parado) e o que a malha tem. */
   traceInfo() {
-    return { want: !!this.traceWant, shown: this.traceShown, ghostOn: !!this.ghost?.group.visible, cell: this.ghostCell ? [this.ghostCell.q, this.ghostCell.r] : null, wantCell: this.traceWant ? [this.traceWant.q, this.traceWant.r] : null, settledMs: Math.round(performance.now() - this.ghostSince), err: this.traceErr, ticks: this.traceTicks, ...this.trace.stats };
+    return this.terraTrace.traceInfo();
   }
 
   /** Opção: o contorno do grupo de uma missão (de `Board.groupView`) no chão, por 8 s. */
   showQuestTrace(view: PatchView) {
-    this.trace.showQuest(view, this.traceTint(), this.traceWorld());
+    this.terraTrace.showQuestTrace(view);
   }
 
-  /** O mundo visto pelas fitas: o deslocamento do desenho fluido, a altura do chão lida do mapa do chão (já com o fantasma) e a da casa. */
-  private traceWorld(): TraceWorld {
-    const out: [number, number] = [0, 0];
-    const texel = (GROUND_EXTENT * 2) / GROUND_SIZE;
-    return {
-      warp: (x, z) => (this.warp ? this.warp.at(x, z, out) : [0, 0]),
-      ground: (x, z) => {
-        const u = Math.round((x + GROUND_EXTENT) / texel - 0.5), v = Math.round((z + GROUND_EXTENT) / texel - 0.5);
-        if (u < 1 || v < 1 || u >= GROUND_SIZE - 1 || v >= GROUND_SIZE - 1) return NaN;
-        // O maior dos vizinhos em cruz: a encosta sobe até um texel (0,1) de distância, e a fita não pode afundar nela.
-        const i = v * GROUND_SIZE + u;
-        let y = -Infinity;
-        for (const k of [i, i - 1, i + 1, i - GROUND_SIZE, i + GROUND_SIZE]) {
-          const h = THREE.DataUtils.fromHalfFloat(groundMap.relief[k]);
-          if (h > y && h > -0.1) y = h;
-        }
-        return y === -Infinity ? THREE.DataUtils.fromHalfFloat(groundMap.relief[i]) : y;
-      },
-      levelAt: (x, z) => {
-        const [q, r] = worldToHex(x, z);
-        return this.heightOf(q, r);
-      },
-    };
-  }
-
-  private traceTint(): THREE.Color[] {
-    return this.theme.terrainColors.slice(0, 4).map((c) => tc(c));
-  }
-
-  /** Cada quadro: monta a vista do fantasma quando ele parou, e anda o laço dourado e a peça que volta à pilha do pouso. */
-  private traceTicks = 0;
-  private stepTrace(dt: number) {
-    this.traceTicks++;
-    const w = this.traceWant;
-    if (w && !this.traceShown && this.ghost?.group.visible && this.ghostCell && this.ghostCell.q === w.q && this.ghostCell.r === w.r && performance.now() - this.ghostSince >= World.GHOST_SETTLE_MS) {
-      const c = hexToWorld(w.q, w.r);
-      this.traceShown = true;
-      try {
-        const [fx, fz] = this.warp ? this.warp.at(c.x, c.z, [0, 0]) : [0, 0];
-        const cx = c.x + fx, cz = c.z + fz;
-        // O chão do mapa foi estampado na altura da casa; o fantasma está em `ghostTarget.y` (flutua e, com relevo por peça, tem o nível próprio).
-        const float = Math.max(0, this.ghostTarget.y - this.heightOf(w.q, w.r));
-        const INR = Math.sqrt(3) / 2;
-        const tw = this.traceWorld();
-        // O fantasma flutua sobre a casa: o contorno que passa por ela sobe junto (a borda do hexágono desce em suave).
-        tw.lift = (x, z) => {
-          let h = 0;
-          for (let k = 0; k < 6; k++) h = Math.max(h, (x - cx) * Math.cos(Math.PI / 6 + (Math.PI / 3) * k) + (z - cz) * Math.sin(Math.PI / 6 + (Math.PI / 3) * k));
-          return float * (1 - THREE.MathUtils.smoothstep(h, INR + 0.04, INR + 0.22));
-        };
-        this.trace.show(w.view, this.traceTint(), tw, c.x, c.z);
-      } catch (e) {
-        this.traceErr = String(e);
-      }
-    }
-    const age = this.trace.busy ? this.trace.step(dt, this.traceTint(), this.traceWorld()) : null;
-    this.stepLandFx(dt, age);
-  }
-
-  /** Depuração (`window.__pouso(idade)`): o pouso que fecha uma mancha na idade dada (s): laço, ondulação do chão e peça que sobe, sem esperar o relógio. */
+  /** Depuração (`window.__pouso(idade)`): o pouso que fecha uma mancha na idade dada (s), sem esperar o relógio. */
   seekLand(age: number) {
-    if (!this.trace.seek(age, this.traceTint(), this.traceWorld())) return false;
-    const L = this.landFx;
-    L.rippled = false;
-    L.burst = false;
-    L.t = -1;
-    this.stepLandFx(0, age);
-    if (L.burst) {
-      L.t = Math.max(0, age - 0.9);
-      this.stepLandFx(0, age);
-    }
-    const c = this.trace.fxCenter();
-    if (c && age >= 0.45) {
-      const [dx, dz] = this.traceWorld().warp(c.x, c.z);
-      this.ripple(c.x + dx, c.z + dz, 1.3, age - 0.45);
-    }
-    return true;
-  }
-
-  /** O pouso que fecha uma mancha: o chão respira (a onda de sempre) quando o laço está na metade, e a peça sobe da mancha para a pilha. */
-  private landFx = { rippled: false, burst: false, tile: null as THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicNodeMaterial> | null, t: -1, from: new THREE.Vector3() };
-  private stepLandFx(dt: number, age: number | null) {
-    const L = this.landFx;
-    const c = age !== null ? this.trace.fxCenter() : null;
-    if (age !== null && c) {
-      const tw = this.traceWorld();
-      const [dx, dz] = tw.warp(c.x, c.z);
-      if (!L.rippled && age >= 0.45) {
-        L.rippled = true;
-        this.ripple(c.x + dx, c.z + dz, 1.3);
-      }
-      if (!L.burst && age >= 0.9) {
-        L.burst = true;
-        this.burst(c.x + dx, c.z + dz, 'sparkle', 28, 0.2);
-        let y = tw.ground(c.x + dx, c.z + dz);
-        if (!(y > -0.1)) y = tw.levelAt(c.x, c.z);
-        L.from.set(c.x + dx, y + 0.2, c.z + dz);
-        L.t = 0;
-        if (!L.tile) {
-          const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
-          L.tile = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.09, 6).rotateY(Math.PI / 6), m);
-          L.tile.renderOrder = 4;
-          L.tile.frustumCulled = false;
-          this.scene.add(L.tile);
-        }
-        L.tile.material.color.set('#ffcf5a').lerp(tc(this.theme.sparkle), 0.25).multiplyScalar(0.8);
-      }
-    } else if (age === null && (L.rippled || L.burst)) {
-      L.rippled = false;
-      L.burst = false;
-    }
-    const tile = L.tile;
-    if (!tile) return;
-    if (L.t < 0) {
-      tile.visible = false;
-      return;
-    }
-    L.t += dt;
-    const D = 1.6;
-    const u = L.t / D;
-    if (u >= 1) {
-      L.t = -1;
-      tile.visible = false;
-      return;
-    }
-    // Sobe da mancha e vai para o canto da tela onde fica a pilha (o ponto sai da câmera, então vale no jogo e no vídeo).
-    const up = 1 - Math.pow(1 - Math.min(1, u / 0.3), 3);
-    const fly = THREE.MathUtils.smoothstep(u, 0.3, 1);
-    const top = tmpTop.copy(L.from);
-    top.y += 1.4 * up;
-    const goal = tmpGoal.set(0.74, -0.62, 0.5).unproject(this.camera).sub(this.camera.position).normalize().multiplyScalar(this.rig.eye * 0.85).add(this.camera.position);
-    tile.position.lerpVectors(top, goal, fly);
-    tile.position.y += Math.sin(fly * Math.PI) * 0.6;
-    tile.scale.setScalar(1 - 0.7 * fly);
-    tile.rotation.y = fly * 2.2;
-    tile.visible = true;
-    tile.material.opacity = 0.9 * (1 - THREE.MathUtils.smoothstep(u, 0.82, 1));
-  }
-
-  /** Terra contínua: o laço dourado corre pelo contorno das manchas que a jogada fechou, o chão respira e uma peça sobe para a pilha. */
-  private landClosed(views: readonly PatchView[]) {
-    if (!views.length || this.reducedMotion) return;
-    this.landFx.rippled = false;
-    this.landFx.burst = false;
-    this.landFx.t = -1;
-    // Espera a peça cair (o campo dela ainda não está no mapa do chão) para o laço acompanhar o chão de verdade.
-    this.trace.play(views, 0.5);
+    return this.terraTrace.seekLand(age);
   }
 
   /** A candidata e as peças afetadas pela mesma jogada hipotética, já com as manchas da Terra e as emendas dos rios. */
@@ -4695,7 +4557,7 @@ export class World {
       }
     }
     // Terra contínua: a mancha que a jogada fechou (o laço dourado, o chão que respira, a peça que volta).
-    if (res.terra?.closedPatches) this.landClosed(res.terra.closedViews());
+    if (res.terra?.closedPatches) this.terraTrace.landClosed(res.terra.closedViews());
     if (res.eraUp !== null) {
       this.eraUp(res.eraUp);
       if (!this.reducedMotion) {
@@ -5268,7 +5130,7 @@ export class World {
     A.far.value = near + eye * 2.7;
     this.stepNeighbors(dt);
     this.restamp();
-    this.stepTrace(dt);
+    this.terraTrace.stepTrace(dt);
     groundMap.flush();
     riverMap.flush();
     // Fachos dos faróis: giram pelo tempo do mundo (param na foto) e só existem à noite.
