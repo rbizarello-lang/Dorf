@@ -84,7 +84,8 @@ src/ui/        HUD e telas; módulos puros testados: save, record, tipText, guid
                fieldbook, toasts, volume, keyCells, storage, frameBoard
 src/video/     foto e vídeo (gravação, filme da partida, codificador, MP4 escrito à mão)
 src/audio.ts   sons sintetizados (WebAudio): música, efeitos e ambiente em grupos com eco próprio e um limitador
-src/main.ts    fluxo da partida, telas e botões, qualidade, salvamento, parâmetros de URL
+src/main.ts    fluxo da partida, telas e botões, salvamento, parâmetros de URL
+src/quality.ts, src/bench.ts  qualidade gráfica e Auto; medições ?bench e ?perf (o resto do main.ts sai aos poucos: docs/DIVIDAS.md)
 src/debugHooks.ts  ganchos window.__* (gancho novo entra aqui, não no main.ts)
 tests/         oráculos e cenários em Node; tests/bench/ é a bancada das regras de encaixe
 scripts/       test.mjs, smoke, capturas, carga, compare, scene-sync, pwa, plugins do Vite (PWA, licenças)

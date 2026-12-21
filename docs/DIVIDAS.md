@@ -4,7 +4,7 @@ Levantamento da etapa D20 (versão reduzida), sobre a `main` de 2026-10-14 (`927
 
 ## 1. Quebrar o `main.ts` (1742 linhas)
 
-**Andamento (ponto 7 da auditoria, dezembro de 2026):** feitos os ganchos (`src/debugHooks.ts`, com o estado que muda lido por getter em `DebugCtx`), o save e o replay (`src/ui/save.ts` e `src/core/replay.ts`, que tiram do `flow.ts` proposto o `validSave`, o `readSave` e o laço do replay) e, no `world.ts`, as classes `Pool` e `Chunk` (`src/render/pool.ts`, `src/render/chunk.ts`). Em 11/12/2026 o `main.ts` tem 3.414 linhas e o `world.ts` 5.625; o resto da tabela abaixo segue por fazer, com as linhas a recontar.
+**Andamento (ponto 7 da auditoria, dezembro de 2026):** feitos os ganchos (`src/debugHooks.ts`, com o estado que muda lido por getter em `DebugCtx`), o save e o replay (`src/ui/save.ts` e `src/core/replay.ts`, que tiram do `flow.ts` proposto o `validSave`, o `readSave` e o laço do replay) e, no `world.ts`, as classes `Pool` e `Chunk` (`src/render/pool.ts`, `src/render/chunk.ts`). Em 11/12/2026 o `main.ts` tem 3.414 linhas e o `world.ts` 5.625; o resto da tabela abaixo segue por fazer, com as linhas a recontar. Em 21/12/2026 saíram do `main.ts` a qualidade (`src/quality.ts`, `QualityControl`), a bancada de medição (`src/bench.ts`, `?bench` e `?perf`) e o Almanaque com as abas da ajuda (`src/ui/almanac.ts`): de 3.710 para 3.277 linhas. No mesmo dia saíram do `world.ts` o céu e o clima como dados (`src/render/skyPalette.ts`) e a maravilha (`src/render/wonderLayer.ts`, classe `WonderLayer` com `WonderHost`): de 6.491 para 5.793 linhas.
 
 **Quando:** só depois que D1 a D19 entrarem na `main`. Os números abaixo são das linhas atuais e vão mudar; refaça a contagem com `grep -n "^// ----" src/main.ts` antes de começar.
 
@@ -13,8 +13,8 @@ O arquivo já é dividido por comentários de seção. Proposta de destino de ca
 | Linhas atuais | Bloco | Destino | Funções principais |
 |---|---|---|---|
 | 1530-1738 (~210) | ganchos `window.__*` | `src/debugHooks.ts` | `__over`, `__ghostBest`, `__focus`, `__celebrate`, `__ripple`, `__plaza`, `__era`, `__mark`, `__site`, `__special`, `__wonder`, `__folk`, `__fishing`, `__spur`, `__holdTrade`, `__trade`, `__boat`, `__placeBest`, `__ghostSynergy`, `__video` |
-| 763-1021 (~260) | telas e menus | `src/ui/menus.ts` | `showHelp`, `themeBest`, `almanac`, `synergyLegend`, `showGameOver`, `setHouse`, `showCrest`, `pickTheme` |
-| 1022-1077 (~55) | qualidade | `src/quality.ts` | `autoNote`, `updateQualityTitle`, `applyQuality`, `adaptQuality`, `pickQ` (linha 219) |
+| 763-1021 (~260) | telas e menus | `src/ui/menus.ts` (o Almanaque, `themeBest` e `tabsHtml` já em `src/ui/almanac.ts`, 21/12/2026) | `showHelp`, `synergyLegend`, `showGameOver`, `setHouse`, `showCrest`, `pickTheme` |
+| 1022-1077 (~55) | qualidade | `src/quality.ts` (feito em 21/12/2026, com a bancada em `src/bench.ts`) | `autoNote`, `updateQualityTitle`, `applyQuality`, `adaptQuality`, `pickQ` (linha 219) |
 | 1237-1283 (~45) | modos especiais | `src/autoplay.ts` | `autoPlace`, `demoStep` |
 | 252-762 (~510) | fluxo da partida | `src/flow.ts` | `newGame`, `persist`, `snapshot`, `validSave`, `readSave`, `requestNewGame`, `startFresh`, `undo`, `place`, `showChoice`, `chooseBlessing`, `noteTurn`, `ensureTurns`, `scheduleGameOver`, `announce`, rotas (`routeLabel`, `refreshTradeMarks`, `refreshRoutePeek`) |
 | 33-251 (~220) | estado, mundo, acessibilidade, melhor placar | `src/state.ts` (estado compartilhado) e `src/ui/a11yPanel.ts` | `createWorld`, `shownTheme`, `applyA11y`, `buzz`, `showA11y`, `loadBest`, `rulesFor`, `eraName`, `siteReward` |
@@ -42,7 +42,7 @@ Linhas em 2026-10-14. Passam de ~800 e juntam responsabilidades:
 | Arquivo | Linhas | Observação |
 |---|---|---|
 | `src/render/lib.ts` | 2179 | geometria de todos os kits; poderia virar `lib/` com um arquivo por família (casas, árvores, plantações, animais, barcos e veículos, marcos). Cada `switch` já é independente |
-| `src/render/world.ts` | 1894 | cena, luz, céu, blocos, pools, fantasma; candidatos a sair: céu e hora (`skyFor`), pools, animações de queda (`Pool` e `Chunk` saíram em dezembro de 2026) |
+| `src/render/world.ts` | 1894 | cena, luz, céu, blocos, pools, fantasma; candidatos a sair: hora e clima (os métodos), animações de queda, fantasma, segredos (`Pool` e `Chunk` saíram em dezembro de 2026; `skyFor` e a maravilha, em 21/12/2026) |
 | `src/main.ts` | 1742 | ver a seção 1 |
 | `src/render/tileBuilder.ts` | 1426 | chão, água, estradas e decoração numa função só de peça; separar água e estradas |
 | `tests/logic.ts` | 1002 | oráculos e simulação juntos; separar oráculos por regra |
