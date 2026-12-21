@@ -4193,7 +4193,6 @@ export class World {
     }
   }
 
-
   // ---------------------------------------------------------------- fantasma
 
   private ghostUsesPose(def: TileDef) {
