@@ -1,10 +1,13 @@
-// Malha de enfeites da região (src/render/propLayer.ts) em Node, sem GPU. Desde o ponto 5 da auditoria (dezembro de 2026) os
+// Malha de enfeites da região (src/render/propLayer.ts) em Node, sem GPU. A malha é indexada (índice Uint32, vértices iguais de cada
+// enfeite soldados) e cada peça tem uma faixa de vértices e uma de índices. Desde o ponto 5 da auditoria (dezembro de 2026) os
 // vértices vão em 28 bytes (posição em float32, cor e `tint`, cor da instância e `glow` em 16 bits normalizados), as faixas nascem do
 // tamanho exato, a sobra é repartida e as faixas são juntadas no começo do buffer quando as sobras crescem. Aqui uma sequência
 // longa de peças que ganham, perdem e trocam enfeites (como a Paisagem viva e as Encostas fazem) é conferida, depois de cada
 // passo, contra uma conta escrita no teste: o que cada peça tem no buffer, nada fora das faixas vivas, faixas sem sobreposição,
-// sobras dentro do limite, nenhuma cor cortada e o buffer final perto do que está em uso. No fim, uma camada nova com o mesmo
-// conteúdo tem de dar, peça por peça, exatamente os mesmos vértices.
+// sobras dentro do limite (nos dois espaços), nenhuma cor cortada, todo índice de uma faixa viva dentro da faixa de vértices da
+// mesma peça, índices zerados fora das faixas vivas, e os buffers finais perto do que está em uso. O conteúdo da peça é conferido
+// expandindo índices em vértices contra a conta do teste, que não é indexada. No fim, uma camada nova com o mesmo conteúdo tem de
+// dar, peça por peça, exatamente os mesmos vértices expandidos.
 import * as THREE from 'three/webgpu';
 import { PROP_COLOR_RANGE, PropLayer, type PropItem } from '../src/render/propLayer';
 
@@ -52,7 +55,32 @@ function kit(tris: number): THREE.BufferGeometry {
   g.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
   return g;
 }
-const KITS = [kit(4), kit(12), kit(30), kit(70), kit(150), kit(9)];
+// Um kit de grade `n × n` de quadrados: cada canto é dividido por até 6 triângulos, com cor, `tint` e `glow` que dependem só do canto
+// (é o que a solda de vértices iguais enxerga); os cantos (0,0) e (n,n) ganham `glow` de outro valor em um dos triângulos só.
+function grid(n: number): THREE.BufferGeometry {
+  const pos: number[] = [], nor: number[] = [], col: number[] = [], tint: number[] = [], glow: number[] = [];
+  const corner = (a: number, b: number, extra = 0) => {
+    pos.push(a * 0.02 - 0.04, 0.01 * ((a * 7 + b * 3) % 5), b * 0.02 - 0.04);
+    nor.push(0, 1, 0);
+    col.push(((a * 37 + b * 11) % 100) / 100, ((a * 13 + b * 71) % 100) / 100, ((a * 5 + b * 29) % 100) / 90);
+    tint.push((a + b) % 3 === 0 ? 1 : 0.5);
+    glow.push(extra);
+  };
+  for (let a = 0; a < n; a++)
+    for (let b = 0; b < n; b++) {
+      corner(a, b); corner(a + 1, b); corner(a, b + 1);
+      corner(a + 1, b, a === 0 && b === 0 ? 1 : 0); corner(a + 1, b + 1); corner(a, b + 1);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('tint', new THREE.Float32BufferAttribute(tint, 1));
+  g.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 1));
+  return g;
+}
+const GRID = grid(4);
+const KITS = [kit(4), kit(12), kit(30), kit(70), kit(150), kit(9), GRID];
 
 function item(): PropItem {
   const k = Math.floor(rnd() * KITS.length);
@@ -92,25 +120,36 @@ function expected(items: PropItem[]): number[][] {
   return out;
 }
 
-interface Inside {
+interface Space {
   used: number;
   cap: number;
+  holes: { start: number; cap: number }[];
+  holed: number;
+}
+interface Range {
+  start: number;
+  cap: number;
+  count: number;
+}
+interface Inside {
+  vs: Space;
+  is: Space;
   pos: Float32Array;
   col: Uint16Array;
   ic: Uint16Array;
-  segs: Map<number, { start: number; cap: number; count: number }>;
-  holes: { start: number; cap: number }[];
-  holed: number;
+  idx: Uint32Array;
+  segs: Map<number, { v: Range; i: Range }>;
   clipped: number;
 }
 const inside = (l: PropLayer) => l as unknown as Inside;
 const R = PROP_COLOR_RANGE;
-/** O que a camada guarda para a peça, decodificado como o material lê. */
+/** O que a camada guarda para a peça (índices expandidos em vértices, na ordem dos índices), decodificado como o material lê. */
 function stored(l: PropLayer, owner: number): number[][] {
   const s = inside(l), sg = s.segs.get(owner);
   if (!sg) return [];
   const out: number[][] = [];
-  for (let v = sg.start; v < sg.start + sg.count; v++) {
+  for (let k = sg.i.start; k < sg.i.start + sg.i.count; k++) {
+    const v = s.idx[k];
     const c = (k: number) => (s.col[v * 4 + k] / 65535) * (k < 3 ? R : 1), i = (k: number) => (s.ic[v * 4 + k] / 65535) * (k < 3 ? R : 1);
     out.push([s.pos[v * 3], s.pos[v * 3 + 1], s.pos[v * 3 + 2], c(0), c(1), c(2), c(3), i(0), i(1), i(2), i(3)]);
   }
@@ -128,35 +167,60 @@ const STEP_COL = R / 65535 + 1e-9;
 function audit(tag: string) {
   const s = inside(layer);
   const g = layer.mesh.geometry;
-  check(g.drawRange.start === 0 && g.drawRange.count === s.used, `${tag}: a faixa desenhada (${g.drawRange.count}) não é o que está em uso (${s.used})`);
-  check(s.used <= s.cap && s.pos.length === s.cap * 3 && s.col.length === s.cap * 4 && s.ic.length === s.cap * 4, `${tag}: buffers de tamanho errado`);
+  check(g.drawRange.start === 0 && g.drawRange.count === s.is.used, `${tag}: a faixa desenhada (${g.drawRange.count}) não é o que está em uso nos índices (${s.is.used})`);
+  check(s.vs.used <= s.vs.cap && s.pos.length === s.vs.cap * 3 && s.col.length === s.vs.cap * 4 && s.ic.length === s.vs.cap * 4, `${tag}: buffers de vértices de tamanho errado`);
+  check(s.is.used <= s.is.cap && s.idx.length === s.is.cap && g.index!.array === s.idx, `${tag}: buffer de índices de tamanho errado`);
   check(parent.children.length === 1 && parent.children[0] === layer.mesh, `${tag}: a camada deixou ${parent.children.length} malhas na cena`);
-  // Faixas vivas e sobras: dentro do que está em uso e sem sobreposição.
-  const spans: [number, number, string][] = [];
-  for (const [o, sg] of s.segs) {
-    check(sg.count <= sg.cap, `${tag}: peça ${o} com ${sg.count} vértices numa faixa de ${sg.cap}`);
-    spans.push([sg.start, sg.start + sg.cap, `peça ${o}`]);
+  // Faixas vivas e sobras de cada espaço: dentro do que está em uso e sem sobreposição.
+  const spaces: [string, Space, (sg: { v: Range; i: Range }) => Range, number][] = [
+    ['vértices', s.vs, (sg) => sg.v, 2048],
+    ['índices', s.is, (sg) => sg.i, 8192],
+  ];
+  for (const [name, sp, pick, minCompact] of spaces) {
+    const spans: [number, number, string][] = [];
+    for (const [o, sg] of s.segs) {
+      const r = pick(sg);
+      check(r.count <= r.cap, `${tag}: peça ${o} com ${r.count} ${name} numa faixa de ${r.cap}`);
+      spans.push([r.start, r.start + r.cap, `peça ${o}`]);
+    }
+    let holed = 0;
+    for (const h of sp.holes) {
+      holed += h.cap;
+      spans.push([h.start, h.start + h.cap, 'sobra']);
+    }
+    check(holed === sp.holed, `${tag}: soma das sobras de ${name} ${holed}, a camada diz ${sp.holed}`);
+    spans.sort((a, b) => a[0] - b[0]);
+    for (let k = 0; k < spans.length; k++) {
+      check(spans[k][0] >= 0 && spans[k][1] <= sp.used, `${tag}: ${name}, ${spans[k][2]} fora do que está em uso`);
+      if (k) check(spans[k][0] >= spans[k - 1][1], `${tag}: ${name}, ${spans[k - 1][2]} e ${spans[k][2]} se sobrepõem`);
+    }
+    // Sobras dentro do limite (as faixas são juntadas acima de 20% do que está em uso ou do mínimo de cada espaço).
+    check(sp.holed <= Math.max(minCompact, sp.used * 0.2), `${tag}: sobras de ${sp.holed} ${name} com ${sp.used} em uso`);
+    if (name === 'vértices') worstHoled = Math.max(worstHoled, sp.holed);
   }
-  let holed = 0;
-  for (const h of s.holes) {
-    holed += h.cap;
-    spans.push([h.start, h.start + h.cap, 'sobra']);
+  // Fora das faixas vivas, nenhum triângulo com área: posição zero e índice zero até o fim dos buffers.
+  const liveV = new Uint8Array(s.vs.cap), liveI = new Uint8Array(s.is.cap);
+  for (const sg of s.segs.values()) {
+    liveV.fill(1, sg.v.start, sg.v.start + sg.v.count);
+    liveI.fill(1, sg.i.start, sg.i.start + sg.i.count);
   }
-  check(holed === s.holed, `${tag}: soma das sobras ${holed}, a camada diz ${s.holed}`);
-  spans.sort((a, b) => a[0] - b[0]);
-  for (let k = 0; k < spans.length; k++) {
-    check(spans[k][0] >= 0 && spans[k][1] <= s.used, `${tag}: ${spans[k][2]} fora do que está em uso`);
-    if (k) check(spans[k][0] >= spans[k - 1][1], `${tag}: ${spans[k - 1][2]} e ${spans[k][2]} se sobrepõem`);
-  }
-  // Sobras dentro do limite (as faixas são juntadas acima de 20% do que está em uso ou de 2048 vértices).
-  check(s.holed <= Math.max(2048, s.used * 0.2), `${tag}: sobras de ${s.holed} vértices com ${s.used} em uso`);
-  worstHoled = Math.max(worstHoled, s.holed);
-  // Fora das faixas vivas, nenhum triângulo com área: a posição é zero até o fim do buffer.
-  const live = new Uint8Array(s.cap);
-  for (const sg of s.segs.values()) live.fill(1, sg.start, sg.start + sg.count);
-  let stray = 0;
-  for (let v = 0; v < s.cap; v++) if (!live[v] && (s.pos[v * 3] || s.pos[v * 3 + 1] || s.pos[v * 3 + 2])) stray++;
+  let stray = 0, strayI = 0;
+  for (let v = 0; v < s.vs.cap; v++) if (!liveV[v] && (s.pos[v * 3] || s.pos[v * 3 + 1] || s.pos[v * 3 + 2])) stray++;
+  for (let k = 0; k < s.is.cap; k++) if (!liveI[k] && s.idx[k]) strayI++;
   check(stray === 0, `${tag}: ${stray} vértices com posição fora das faixas vivas`);
+  check(strayI === 0, `${tag}: ${strayI} índices não zerados fora das faixas vivas`);
+  // Todo índice de uma faixa viva aponta para dentro da faixa de vértices da mesma peça, e todo vértice da faixa é usado.
+  for (const [o, sg] of s.segs) {
+    let out = 0;
+    const used = new Uint8Array(sg.v.count);
+    for (let k = sg.i.start; k < sg.i.start + sg.i.count; k++) {
+      const v = s.idx[k] - sg.v.start;
+      if (v < 0 || v >= sg.v.count) out++;
+      else used[v] = 1;
+    }
+    check(out === 0, `${tag}: peça ${o} com ${out} índices fora da faixa de vértices dela`);
+    check(sg.i.count % 3 === 0 && used.every((x) => x === 1), `${tag}: peça ${o} com índices em número errado ou vértice sem uso`);
+  }
   // O conteúdo de cada peça, contra a conta do teste.
   for (let o = 0; o < OWNERS; o++) {
     const want = expected(content.get(o) ?? []), got = stored(layer, o);
@@ -164,7 +228,7 @@ function audit(tag: string) {
       check(!s.segs.has(o), `${tag}: peça ${o} sem enfeite ainda tem faixa`);
       continue;
     }
-    check(got.length === want.length, `${tag}: peça ${o} com ${got.length} vértices, esperados ${want.length}`);
+    check(got.length === want.length, `${tag}: peça ${o} com ${got.length} vértices expandidos, esperados ${want.length}`);
     let bad = 0;
     for (let v = 0; v < Math.min(got.length, want.length); v++)
       for (let k = 0; k < 11; k++) {
@@ -176,17 +240,30 @@ function audit(tag: string) {
   check(s.clipped === 0, `${tag}: ${s.clipped} cores cortadas pelos 16 bits`);
 }
 
-// Formato: só posição (float32 × 3), cor e cor da instância (16 bits normalizados × 4); sem normal, `tint` e `glow` soltos.
+// Formato: só posição (float32 × 3), cor e cor da instância (16 bits normalizados × 4) e o índice Uint32; sem normal, `tint` e `glow` soltos.
 {
   layer.set(999, [item()]);
   const g = layer.mesh.geometry, P = g.getAttribute('position') as THREE.BufferAttribute, C = g.getAttribute('color') as THREE.BufferAttribute, I = g.getAttribute('iColor') as THREE.BufferAttribute;
   check(P.array instanceof Float32Array && P.itemSize === 3, 'a posição não é float32 × 3');
   check(C.array instanceof Uint16Array && C.itemSize === 4 && C.normalized, 'a cor não é 16 bits normalizados × 4');
   check(I.array instanceof Uint16Array && I.itemSize === 4 && I.normalized, 'a cor da instância não é 16 bits normalizados × 4');
+  check(!!g.index && g.index.array instanceof Uint32Array && g.index.itemSize === 1, 'o índice não é Uint32');
   check(Object.keys(g.attributes).sort().join() === 'color,iColor,position', `atributos a mais: ${Object.keys(g.attributes).join()}`);
-  check(layer.stats.bytes === layer.stats.cap * 28, `${layer.stats.bytes / layer.stats.cap} bytes por vértice, esperados 28`);
+  const st0 = layer.stats;
+  check(st0.bytes === st0.cap * 28 + st0.iCap * 4, `${st0.bytes} bytes para ${st0.cap} vértices e ${st0.iCap} índices, esperados 28 e 4 por unidade`);
   layer.set(999, []);
-  check(!inside(layer).segs.has(999) && inside(layer).used === 0, 'a peça que ficou sem enfeite não devolveu a faixa');
+  check(!inside(layer).segs.has(999) && inside(layer).vs.used === 0 && inside(layer).is.used === 0, 'a peça que ficou sem enfeite não devolveu as faixas');
+}
+
+// A solda acontece: a grade de 4 × 4 quadrados tem 32 triângulos (96 índices) e 25 cantos; um enfeite dela gera 25 vértices, não 96.
+{
+  const m = new THREE.Matrix4().makeTranslation(1, 0, 1);
+  layer.set(998, [{ key: 'prop:grade', geo: GRID, m, color: new THREE.Color(0.5, 0.5, 0.5) }]);
+  const sg = inside(layer).segs.get(998)!;
+  check(sg.i.count === 96, `grade com ${sg.i.count} índices, esperados 96`);
+  check(sg.v.count < sg.i.count && sg.v.count <= 25 + 1, `a solda não aconteceu: ${sg.v.count} vértices para ${sg.i.count} índices`);
+  check(sg.v.count === 26, `grade com ${sg.v.count} vértices; esperados 26 (25 cantos mais o canto de glow diferente)`);
+  layer.set(998, []);
 }
 
 // A partida: a maioria das peças ganha enfeites aos poucos (a camada sobe), algumas são refeitas com outro conjunto e umas ficam
@@ -219,11 +296,46 @@ for (let o = 0; o < OWNERS; o++) {
 }
 check(same, 'a camada que passou por muitas trocas guarda vértices diferentes de uma camada nova com o mesmo conteúdo');
 
-// Memória: mesmo depois de muitas trocas, o buffer não passa de 1,5 vez o que está vivo, mais a capacidade inicial.
-const st = layer.stats, live = st.tris * 3;
+// Memória: mesmo depois de muitas trocas, os buffers não passam de 1,5 vez o que está vivo, mais a capacidade inicial.
+const st = layer.stats, liveI = st.tris * 3;
+let live = 0;
+for (const sg of inside(layer).segs.values()) live += sg.v.count;
 check(st.cap <= live * 1.5 + 4096, `buffer de ${st.cap} vértices para ${live} vivos`);
+check(st.iCap <= liveI * 1.5 + 16384, `buffer de ${st.iCap} índices para ${liveI} vivos`);
+check(live < liveI, `${live} vértices vivos para ${liveI} índices: a solda não poupou nada`);
+// Camada escondida (longe da câmera ou fora de vista): o three só manda as faixas pendentes quando desenha a malha e só então as
+// limpa. Duas trocas seguidas sem desenho no meio têm de chegar as duas à GPU: a faixa pendente cobre ambas, nos vértices e no índice.
+{
+  const hidden = new PropLayer(mat, new THREE.Object3D());
+  const put: PropItem[][] = [];
+  for (let o = 0; o < 6; o++) hidden.set(o, (put[o] = [item(), item()]));
+  // Mesmos kits em outro lugar: a faixa da peça fica onde está (só a troca de conteúdo vai à GPU).
+  const moved = (o: number) => put[o].map((it) => ({ ...it, m: it.m.clone().setPosition(rnd() * 12, 0, rnd() * 12) }));
+  hidden.flush();
+  const g = hidden.mesh.geometry, attrs = [g.getAttribute('position'), g.getAttribute('color'), g.getAttribute('iColor'), g.index!] as THREE.BufferAttribute[];
+  // O desenho: o three manda o que está pendente e limpa a lista.
+  for (const a of attrs) a.clearUpdateRanges();
+  const span = (o: number) => inside(hidden).segs.get(o) as unknown as { v: { start: number; count: number }; i: { start: number; count: number } };
+  const before = { ...span(1).v };
+  hidden.set(1, moved(1));
+  hidden.flush();
+  const first = span(1);
+  check(first.v.start === before.start, 'camada escondida: a peça com os mesmos kits mudou de faixa');
+  hidden.set(4, moved(4));
+  hidden.flush();
+  const second = span(4);
+  const covers = (a: THREE.BufferAttribute, r: { start: number; count: number }) => {
+    const lo = r.start * a.itemSize, hi = (r.start + r.count) * a.itemSize;
+    return a.updateRanges.some((u) => u.start <= lo && u.start + u.count >= hi);
+  };
+  for (const a of attrs) {
+    const key = a === g.index ? 'i' : 'v';
+    check(covers(a, first[key]) && covers(a, second[key]), `camada escondida: a faixa pendente ${a === g.index ? 'do índice' : 'dos vértices'} não cobre as duas trocas sem desenho no meio`);
+  }
+}
+
 console.log(
-  `malha de enfeites: ${ops} trocas em ${OWNERS} peças; ${live} vértices vivos, ${st.used} em uso, ${st.cap} de capacidade ` +
+  `malha de enfeites: ${ops} trocas em ${OWNERS} peças; ${live} vértices vivos (${liveI} índices), ${st.used} em uso, ${st.cap} de capacidade ` +
     `(${(st.cap / Math.max(1, live)).toFixed(2)}×, ${(st.bytes / 1e6).toFixed(2)} MB), pior sobra ${worstHoled}, ${st.compactions} junções`,
 );
 if (failed) {

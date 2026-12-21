@@ -10,6 +10,7 @@ import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeome
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
 import * as rice from './kits/arrozal';
+import { millWheelGeometry, waterMillGeometry } from './kits/moinho';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
 import { makeFoamMaterial } from './fx';
 import { flapTint } from './flap';
@@ -17,6 +18,7 @@ import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeW
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
+import { terminusGeometry } from './kits/terminus';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as anc from './kits/ancias';
@@ -36,6 +38,7 @@ import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as cap from './kits/capadocia';
 import { tufoCenterParts } from './kits/capadocia';
+import { CARVED_ROOFS, carvedParts, carvedTop, type CarvedRoof } from './kits/escavadas';
 import * as portais from './kits/portais';
 import * as aves from './kits/aves';
 import { bandCrop } from './tulipFields';
@@ -43,9 +46,8 @@ import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './k
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
 import { streetLightGeometry } from './kits/luzes';
 import { measureCoreMark, type CoreMark } from './villageMark';
-import { MODELO_IDS, PRIMARIAS, modeloGeometry, type ModeloId } from './kits/modelos';
 import { isMarco, marcoGeometry } from './kits/marcos';
-import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type ModeloKit, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
+import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
 // Biblioteca de "kits": geometrias low-poly com cor por vértice, montadas por tema.
 // Cada chave vira um InstancedMesh (1 draw call para milhares de cópias).
@@ -127,8 +129,6 @@ const ridge = (len: number, y: number, cx = 0, alongZ = false) => {
 const roofBands = (y0: number, y1: number): Part['bands'] => ({ ys: [y0 + (y1 - y0) / 3, y0 + ((y1 - y0) * 2) / 3], f: [0.92, 1, 1.06] });
 
 const tmpC = new THREE.Color();
-const isModelo = (k: string): k is `modelo:${ModeloId}` => k.startsWith('modelo:');
-const modeloId = (k: `modelo:${ModeloId}`) => k.slice(7) as ModeloId;
 
 /** Normais suaves de uma malha de triângulos soltos: a média, por posição, das faces que se tocam ali (peso da área). */
 function roundNormals(g: THREE.BufferGeometry) {
@@ -856,6 +856,11 @@ function trimFor(style: BodyStyle, trim: Col, w: number, h: number, d: number, b
 
 // A base escura (faixa de baixo, 35% mais escura) faz o papel do antigo soco: separa a casa do chão claro.
 function wallGeometry(k: HouseKind, win: Col, far = false) {
+  // Casa escavada da Capadócia: a rocha com a fachada talhada sai inteira do kit (a primeira era, sem `trim`, é a cela crua).
+  if (CARVED_ROOFS.has(k.roof)) {
+    const g = sculpt(PRIMS, carvedParts(k.roof as CarvedRoof, 'wall', { tone: k.tone, win, door: doorColor(k), bright: k.bright ?? 1, painted: !!k.trim, far }));
+    return k.scale ? g.scale(k.scale, k.scale, k.scale) : g;
+  }
   const { w, h, d } = BODY[k.body];
   const body = k.body === 'round' ? cyl(w / 2, w / 2, h, 12) : box(w, h, d);
   // Duas faixas de valor: base de pedra 35% mais escura (30% da altura) e reboco em cima.
@@ -1008,6 +1013,11 @@ function houseRoof(k: HouseKind, far = false) {
 }
 
 function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, pennant?: Col, architecture?: HouseKind['architecture'], far = false): { geo: THREE.BufferGeometry; top: number; chim: [number, number, number] | null } {
+  // Casa escavada da Capadócia (kits/escavadas.ts): o telhado é o alto da rocha ou o chapéu de basalto da chaminé.
+  if (CARVED_ROOFS.has(style)) {
+    const geo = sculpt(PRIMS, carvedParts(style as CarvedRoof, 'roof', { win: '#fff', door: DOOR, bright: 1, painted: false, far }));
+    return { geo, top: carvedTop(style as CarvedRoof), chim: null };
+  }
   const { w, h, d } = BODY[body];
   const o = 0.016; // beiral
   const parts: Part[] = [];
@@ -3155,10 +3165,11 @@ function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
     const c = prov.pracaCenterParts(PRIMS, era, { wall: k.walls[0], roof: k.roofs[0], stone: lw, shutter: k.trim ?? '#5f7f6a', iron: '#2e2a28', win, door: k.door ?? DOOR });
     return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
   }
-  if (theme.center === 'tufo') {
+  if (theme.center === 'tufo' || theme.center === 'patio') {
     // Capadócia: das celas de eremitas à cidade das igrejas, sempre na rocha (kits/capadocia.ts), com as bandeiras da casa.
+    // `patio` é a mesma sequência pelo estudo da arquitetura (o mosteiro de pátio no lugar do casarão otomano).
     const k = theme.houses[0];
-    const c = tufoCenterParts(PRIMS, era, { tuff: lw, wall: k.walls[0], roof: k.roofs[0], trim: k.trim ?? '#8a5a44', fresco: theme.landmarkColors[2], win, door: k.door ?? DOOR });
+    const c = tufoCenterParts(PRIMS, era, { tuff: lw, wall: k.walls[0], roof: k.roofs[0], trim: k.trim ?? '#8a5a44', fresco: theme.landmarkColors[2], win, door: k.door ?? DOOR }, { patio: theme.center === 'patio' });
     return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
   }
   if (theme.center === 'green') {
@@ -3767,13 +3778,27 @@ export class Lib {
       this.softKeys.add(key);
       this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
     }
-    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'praca' || theme.center === 'green' || theme.center === 'tufo' || theme.center === 'camara' || theme.center === 'joka') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
+    // As casas escavadas da Capadócia levam as normais suaves da rocha.
+    theme.houses.forEach((k, i) => {
+      if (CARVED_ROOFS.has(k.roof)) this.softKeys.add(`wall:${i}`).add(`roof:${i}`);
+    });
+    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'praca' || theme.center === 'green' || theme.center === 'tufo' || theme.center === 'patio' || theme.center === 'camara' || theme.center === 'joka') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
     if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser' || theme.wonder?.core === 'porcelana') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
     set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'tower' ? kit(prov.towerMillParts(lw, lr, ld, theme.window, DOOR)) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
     if (theme.mill === 'windpump') set('rotor', rotorGeometry());
+    // Moinho d'água (`Theme.millByWater`): casa e roda grande; o engenho do Brasil leva só a roda, que gira.
+    if (theme.millByWater) {
+      set('mill:water', waterMillGeometry(TOOLS, lw, lr, theme.window, theme.trunk, theme.rock));
+      set('wheel:mill', millWheelGeometry(TOOLS, 0.065, 0.04, theme.trunk, '#4a3a30'));
+    }
+    if (theme.mill === 'engenho') set('wheel:engenho', millWheelGeometry(TOOLS, 0.036, 0.016, '#7a5238', '#6a4a32', 6));
     gatesOf(theme).forEach((g, i) => set(`gate:${i}`, gateGeometry(g.style, g.colors)));
+    if (theme.terminus) {
+      const h0 = theme.houses[0], h1 = theme.houses[1] ?? h0;
+      set('terminus', terminusGeometry(PRIMS, theme.terminus, { wall: h0.walls[0], roof: h0.roofs[0], wall2: h1.walls[0], roof2: h1.roofs[0], trim: h0.trim ?? '#f1e6d2', wood: theme.trunk, rock: theme.rock, window: theme.window, door: DOOR }));
+    }
     if (theme.bridge) set('bridge', bridgeGeometry(theme.bridge.style, theme.bridge.colors));
     // Campo em faixas: a tulipa (Holanda) usa o kit de sempre; a lavanda (Provença) vira a touceira comprida da fileira.
     const band = bandCrop(theme);
@@ -3864,9 +3889,9 @@ export class Lib {
     set('lily', kit(lilyParts(ug?.lily, ug?.lilyFlower) ?? [{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
     set('animal', dairyHerd && theme.animals.coat === 'friesian' ? dairyCow() : beastGeometry(theme.animals.kind));
     // Fauna extra do tema: um kit por espécie (`fauna:<kind>`), o mesmo desenho do bicho de pasto.
-    for (const f of theme.fauna ?? []) if (!this.geos.has(`fauna:${f.kind}`)) set(`fauna:${f.kind}`, isModelo(f.kind) ? modeloGeometry(modeloId(f.kind)) : beastGeometry(f.kind));
+    for (const f of theme.fauna ?? []) if (!this.geos.has(`fauna:${f.kind}`)) set(`fauna:${f.kind}`, beastGeometry(f.kind));
     // O tjalk anda em dois lotes, casco e velame (`boat:rig`), para o `Life` baixar o mastro sob a ponte levadiça.
-    const lowerRig = theme.boat === 'tjalk' && theme.bridge?.style === 'draw' && !theme.models?.boat;
+    const lowerRig = theme.boat === 'tjalk' && theme.bridge?.style === 'draw';
     set('boat', boatGeometry(theme.boat, theme.boatColors, lowerRig ? 'hull' : 'all'));
     if (lowerRig) set('boat:rig', boatBody(theme.boat, theme.boatColors, 'rig'));
     const v = vehicleGeometry(theme.vehicle, theme.vehicleColors, theme.animals.kind);
@@ -3876,9 +3901,7 @@ export class Lib {
     // Peças de chão do prado (Theme.groundKits): `ground:<kit>`.
     for (const g of theme.groundKits ?? []) {
       if (this.geos.has(`ground:${g.kit}`)) continue;
-      set(`ground:${g.kit}`, isModelo(g.kit) ? modeloGeometry(modeloId(g.kit)) : g.kit === 'borie' ? prov.borieGeometry(PRIMS).scale(1.5, 1.5, 1.5) : g.kit === 'chamine' ? cap.pinnacleGeometry(PRIMS).scale(1.9, 1.9, 1.9) : termiteMoundGeometry(TOOLS));
-      const far = isModelo(g.kit) ? modeloGeometry(modeloId(g.kit), undefined, true) : null;
-      if (far) this.farGeos.set(`ground:${g.kit}`, far);
+      set(`ground:${g.kit}`, g.kit === 'borie' ? prov.borieGeometry(PRIMS).scale(1.5, 1.5, 1.5) : g.kit === 'chamine' ? cap.pinnacleGeometry(PRIMS).scale(1.9, 1.9, 1.9) : termiteMoundGeometry(TOOLS));
     }
     // Easter eggs com figurantes: a maria-fumaça (locomotiva e dois vagões num kit só) e o balão de São João.
     for (const e of theme.eggs ?? []) for (const x of e.effect) {
@@ -3940,10 +3963,8 @@ export class Lib {
     for (const t of ['axe', 'hoe', 'sack', 'walk', 'basket', 'watch'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;
-    // O kit de um detalhe parado é desenhado em código (`PropKit`) ou vem do catálogo de modelos prontos (`modelo:<id>`).
-    const props = new Set<PropKit | ModeloKit>([...(det?.scatter ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : []), ...(det?.bunting?.length ? (['bandeirolas'] as const) : []), ...(det?.fence?.length ? [det.fenceKit ?? 'divisa'] : [])]);
-    const light = new Set((det?.scatter ?? []).filter((p) => p.light).map((p) => p.kit));
-    for (const k of props) set(`prop:${k}`, isModelo(k) ? (light.has(k) && modeloGeometry(modeloId(k), undefined, true)) || modeloGeometry(modeloId(k)) : propGeometry(k, theme.trunk));
+    const props = new Set<PropKit>([...(det?.scatter ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : []), ...(det?.bunting?.length ? (['bandeirolas'] as const) : []), ...(det?.fence?.length ? [det.fenceKit ?? 'divisa'] : [])]);
+    for (const k of props) set(`prop:${k}`, propGeometry(k, theme.trunk));
     // Luz de rua do tema (estudo da luz, onda 2): um enfeite parado como os outros, com a poça de luz ao pé (`LAMPS`).
     if (theme.streetLight) set(STREET_LIGHT, streetLightGeometry(theme.streetLight.kit));
     if (det?.scarecrow) set('scarecrow', scarecrowGeometry(theme.trunk));
@@ -3976,25 +3997,7 @@ export class Lib {
     // Barco de pesca ancorado no cais: o casco do tema, sem a bandeira dos que viajam.
     // Leva a lanterna de popa acesa à noite (estudo da luz): o cais vira um ponto de luz na água.
     set('moored', LANTERNS ? mergeGeometries([boatBody(theme.boat, theme.boatColors), kit(hangLantern(-0.04, 0.012, 0, 0.024))])! : boatBody(theme.boat, theme.boatColors));
-    // Piloto de modelos prontos (`Theme.models`, só com `?modelos`): o modelo toma o lugar do kit, com a mesma chave.
-    // O barco que viaja leva a bandeira de sempre (a cor da instância é a dela) e não baixa o mastro sob a ponte.
-    // Os pesados têm versão leve de longe (`farGeos`, a mesma troca das árvores no zoom aberto).
-    // Cada modelo fica também em `modelo:<id>` (e a leve em `longe:<id>`), com as cores de origem, para a galeria
-    // (`?modelos&gallery=modelo:` e `?modelos&gallery=longe:`).
-    if (theme.models)
-      for (const id of MODELO_IDS) {
-        set(`modelo:${id}`, modeloGeometry(id, PRIMARIAS[id]));
-        set(`longe:${id}`, modeloGeometry(id, PRIMARIAS[id], true));
-      }
-    for (const [slot, m] of Object.entries(theme.models ?? {})) {
-      const g = modeloGeometry(m.id, m.primary);
-      this.geos.get(slot)?.dispose();
-      this.geos.set(slot, slot === 'boat' ? mergeGeometries([g, boatFlag()])! : g);
-      const far = slot === 'boat' || slot === 'moored' ? null : modeloGeometry(m.id, m.primary, true);
-      if (far) this.farGeos.set(slot, far);
-    }
-    // Marco do miolo da vila (A6): o mais alto do tema, acima de 1,6 vez a casa mais alta de todas as eras. Medido por último, depois
-    // de o piloto `?modelos` trocar algum kit pela mesma chave.
+    // Marco do miolo da vila (A6): o mais alto do tema, acima de 1,6 vez a casa mais alta de todas as eras. Medido por último.
     const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
     this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
   }

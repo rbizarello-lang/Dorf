@@ -43,7 +43,8 @@ async function grava(dir) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 860 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
-    await page.goto(`${base}?${q}${process.env.QUALITY ? `&quality=${process.env.QUALITY}` : ''}`);
+    // A abertura no Ultra por software passa dos 30 s do Playwright: o prazo da captura vale também para ela.
+    await page.goto(`${base}?${q}${process.env.QUALITY ? `&quality=${process.env.QUALITY}` : ''}`, { timeout: Number(process.env.SHOT_TIMEOUT ?? 30000) });
     await page.waitForTimeout(Number(process.env.WAIT ?? 9000));
     await page.screenshot({ path: path.join(dir, `${name}.png`), timeout: Number(process.env.SHOT_TIMEOUT ?? 30000) });
     console.log('gravou', name, errors.length ? `(${errors.length} erro(s) de página)` : '');

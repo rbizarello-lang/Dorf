@@ -1,6 +1,6 @@
 ---
 name: medir-desempenho
-description: Receita do Retalhos para medir o custo de uma mudança: orçamentos do smoke, contagem de draw calls, triângulos, instâncias, memória e programas de shader por software (stress.mjs, memoria.mjs, shaders.mjs), CPU de montar a peça, e a medida em GPU real com o #bench na RTX 3060 pelo navegador isolado do app do Claude. Use ao mexer em render, kits, vegetação, vida, pós ou qualidade, quando o smoke acusar orçamento estourado, ao subir um teto e ao investigar soluço, pausa ou memória que cresce.
+description: Use ao mexer em render, kits, vegetação, vida, pós ou qualidade, quando o smoke acusar orçamento estourado, ao subir um teto ou ao investigar soluço e memória que cresce. Contagens por software, orçamentos do smoke e `#bench` em GPU real.
 ---
 
 # Medir desempenho
@@ -41,7 +41,7 @@ Armadilhas:
 
 ## GPU real
 
-A referência é a RTX 3060 do Roger (`docs/propostas/otimizacao/BENCH.md`: 72 condições, nove temas, dia e noite, Alta e Ultra). Pela decisão D5 do `AGENTS.md`, uma thread pode abrir **o jogo publicado** (`https://rbizarello-lang.github.io/Dorf/#bench`, ou `#bench=relevo`, `#gpu`, `#debug`) no **navegador isolado do aplicativo do Claude** no computador dele, e nada além disso: nunca o Chrome dele nem site com conta logada. O `#bench` mede o Clássico e o Relevo nos níveis, com FPS mediano, p95, 1% low, JS e GPU por quadro, e tem o botão "Copiar". A medida entra em `BENCH.md` ou no relatório da frente, com a placa, o navegador e a data. Todo PR de visual ou de desempenho ganha essa medida logo depois do merge.
+Referência: a RTX 3060 do Roger (`docs/propostas/otimizacao/BENCH.md`, 72 condições). Quem pode abrir o quê está na D5 do `AGENTS.md`. No jogo publicado, `#bench` (ou `#bench=relevo`; `#bench=grande` para 1.000 peças na Alta e no Ultra) mede o Clássico e o Relevo nos níveis, com FPS mediano, p95, 1% low, JS e GPU por quadro; o botão "Copiar" leva os números para `BENCH.md` ou para o relatório da frente, com placa, navegador e data. `#gpu` e `#debug` ajudam a investigar.
 
 A bancada serial que gerou a matriz (`scripts/bench-real.mjs`, `scripts/resumir-bench.mjs`, `scripts/conferencia-real.mjs`, `scripts/pranchas-real.py`) roda no computador com GPU, não no contêiner.
 

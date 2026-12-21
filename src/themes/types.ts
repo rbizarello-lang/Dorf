@@ -3,7 +3,6 @@ import type { Rules } from '../core/board';
 import type { DayPhase, EggSpec } from '../core/eggs';
 import type { MassifForm } from '../core/massif';
 import type { BushGeo, FloraGeo, FlowerGeo, GrassGeo, LilyGeo, ReedGeo } from '../render/kits/flora';
-import type { ModeloId } from '../render/kits/modelos.data';
 import type { LutSpec } from '../render/lut';
 
 // Esquema de tema. Um tema é só dado: paleta, nomes e a escolha de "kits"
@@ -96,6 +95,9 @@ export type RoofStyle =
   | 'grega' // Revival Grego (Nova Inglaterra, 1830 a 1860): a empena virada para a rua como frontão, águas baixas, cornija horizontal e tábuas de beirada brancas; a empena é da parede
   | 'saltbox' // saltbox: cumeeira adiantada, água da frente curta e íngreme e a de trás comprida; chaminé central; a empena é da parede
   | 'federal' // sobrado Federal: quatro águas baixas com cumeeira, cimalha branca larga e as chaminés de tijolo nas duas pontas
+  | 'rocha' // casa escavada da Capadócia: o morrote de tufo com a fachada talhada a prumo, porta em arco e cruz de ocre (kits/escavadas.ts); o corpo inteiro sai do kit
+  | 'patio' // conjunto de pátio escavado da Capadócia: a fachada alta de arcos cegos em ferradura entre as alas de rocha (use com `long`)
+  | 'chamine' // cela escavada numa chaminé de fada, com o chapéu de basalto no lugar do telhado (use com `round`)
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
 export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya' | 'ianque' | 'troncos';
@@ -206,6 +208,7 @@ export type CenterCrown =
   | 'templo' // a sequência do Nilo: santuário de junco com os mastros, capela de tijolo no pátio murado, templo de pórtico de colunas e o templo de pilone com obeliscos
   | 'alpe' // a sequência dos Alpes: cabanas de tronco em volta do bebedouro, capela de tabuinhas, casa comunal de arcada e esgrafito e o grande hotel de mansarda
   | 'tufo' // a sequência da Capadócia: as chaminés de fada com as celas de eremitas, a casa de cantaria encostada na rocha com o forno e a parreira, o pombal pintado com o sobrado de arcos e a fonte, e a igreja escavada com o casarão de balcão fechado
+  | 'patio' // a mesma sequência pelo rigor da época (séculos X e XI, docs/propostas/arquitetura/): o pombal sem a pintura de cal, o lagar escavado e a cisterna, e o mosteiro de pátio talhado na rocha, de fachada em arcadas de ferradura, no lugar do casarão otomano
   | 'green' // a sequência da Nova Inglaterra: a cabana de troncos com o poço de vara, o armazém de tábua vermelha, a casa da câmara de colunas no gramado cercado e a cidade do moinho, com o coreto e a fiação de tijolo
   | 'praca' // a sequência da Provença: a fonte entre cabanons sob os plátanos, o mercado coberto, a prefeitura de aldeia com o campanário de ferro e a prefeitura grande com a torre do relógio, a fonte de quatro bicas e o café
   | 'waag'; // a sequência das cidades de canal: casas de tábua em volta do poço, casa da balança, prefeitura de empena e a Waag de torreões
@@ -295,12 +298,8 @@ export interface CropKind {
 export type FarmsteadKind = 'barn' | 'tank' | 'pen' | 'silo' | 'cart' | 'house';
 export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffalo' | 'llama' | 'camel' | 'deer' | 'rover' | 'duck' | 'ibis' | 'crocodile' | 'ox' | 'heron' | 'zebu' | 'rhea' | 'maned' | 'anteater' | 'reindeer' | 'moose' | 'fox' | 'crab' | 'mule' | 'scribe' | 'ibex' | 'marmot';
 
-/** Modelo pronto do piloto (`?modelos`, `render/kits/modelos.ts`) no lugar de um kit desenhado em código. */
-export type ModeloKit = `modelo:${ModeloId}`;
 /** Peças de chão do prado (`Theme.groundKits`). */
-type GroundKit = 'cupinzeiro' | 'borie' | 'chamine' | ModeloKit; // borie: cabana de pedra seca da garrigue (Provença), esculpida; chamine: agulhas de tufo soltas (Capadócia)
-/** Kits de um só desenho por tema que um modelo pronto pode substituir (`Theme.models`). */
-type ModelSlot = 'boat' | 'moored' | 'barn' | 'well' | 'silo';
+type GroundKit = 'cupinzeiro' | 'borie' | 'chamine'; // borie: cabana de pedra seca da garrigue (Provença), esculpida; chamine: agulhas de tufo soltas (Capadócia)
 /**
  * Enfeites desenhados em código (`Theme.details.scatter`). Um kit novo entra com o valor aqui e o `case` em `propGeometry`
  * (render/kits/vila.ts): o compilador cobra a entrada.
@@ -354,11 +353,11 @@ export type DetailWhere =
   | 'margem'; // na margem da água, de frente para ela
 
 /**
- * Um detalhe parado: o kit (desenhado em código, `PropKit`, ou um modelo pronto do catálogo, `ModeloKit`), onde fica, a partir de que
+ * Um detalhe parado: o kit (desenhado em código, `PropKit`), onde fica, a partir de que
  * camada aparece e as cores (a da instância tinge o pano, a planta, o barro ou a pedra do kit). No `Lib` a chave é `prop:<kit>`.
  */
 export interface DetailSpec {
-  kit: PropKit | ModeloKit;
+  kit: PropKit;
   where: DetailWhere;
   /** Camada a partir da qual entra no sorteio do lugar (0 a 3, padrão 0): ver `ThemeDetails`. */
   tier?: number;
@@ -367,8 +366,6 @@ export interface DetailSpec {
   colors: string[];
   /** Escala (padrão 1). */
   scale?: number;
-  /** Modelo pronto: usa a versão leve do catálogo (`MODELOS_LONGE`), se houver (os enfeites são pequenos e somem de longe). */
-  light?: boolean;
 }
 
 /**
@@ -445,7 +442,7 @@ type FaunaWhere = 'prado' | 'floresta' | 'campo' | 'margem' | 'agua';
 
 /** Uma espécie extra do tema (além de `animals`, que fica como o bicho de pasto da vila e das cercas). */
 interface FaunaSpec {
-  kind: AnimalKind | ModeloKit;
+  kind: AnimalKind;
   /** Peso no sorteio entre as espécies do tema (a espécie sorteada vira o bicho da peça). */
   weight: number;
   /** Cores do corpo (sorteadas por bicho). */
@@ -492,6 +489,9 @@ type MillStyle =
   | 'raccard' // celeiro de troncos dos Alpes sobre pilares com disco de pedra contra os ratos (raccard, mazot, Stadel)
   | 'tower' // moinho de torre de pedra (Provença): torre redonda caiada, boné cônico e rabo de orientação; as mesmas pás do `windmill`
   | 'engenho'; // engenho de açúcar: casa caiada com roda d'água, chaminé de tijolo e cana empilhada
+
+/** Construção do fim de linha (peça com uma só borda de estrada ou trilho): `dikeinn` estalagem de dique, `khan` caravançarai de adobe, `chaya` casa de chá do Tokaido, `venda` venda de beira de estrada, `sleighshed` abrigo de trenó, `chalet` estação de chalé, `relais` posto de muda de pedra, `store` armazém geral, `seljukhan` han seljúcida. */
+export type TerminusStyle = 'dikeinn' | 'khan' | 'chaya' | 'venda' | 'sleighshed' | 'chalet' | 'relais' | 'store' | 'seljukhan';
 
 /** Portal sobre a estrada na entrada da vila. */
 export type GateStyle =
@@ -741,6 +741,12 @@ export interface Theme {
   /** Cor das janelas (de dia) e do brilho à noite. */
   window: string;
   mill: MillStyle;
+  /**
+   * Moinho de grão movido a água: onde a peça da interação vila + plantação tem rio (com caminho, não lago), o moinho vira uma casa
+   * (cores do marco) encostada na margem, com a roda grande girando na corrente (`mill:water` e `wheel:mill`). Sem rio na peça vale `mill`.
+   * Omitir = só o `mill` de sempre. Não gasta o gerador da peça.
+   */
+  millByWater?: true;
   /** Portal sobre a estrada onde ela encosta na vila: [estrutura, topo]. Omitir = sem portal. Atalho de `gates` com um estilo só. */
   gate?: { style: GateStyle; colors: [string, string] };
   /**
@@ -748,6 +754,8 @@ export interface Theme {
    * (sem gastar o gerador da peça). Omitir = vale `gate`.
    */
   gates?: { style: GateStyle; colors: [string, string] }[];
+  /** Construção do fim de linha no lugar do kit genérico `station`. Omitir = a `station` de sempre. Sem sorteio; cores do tema (`houses[0]`, `houses[1]`, `rock`, `trunk`, `window`). */
+  terminus?: TerminusStyle;
   /** Ponte sobre rio de 2 bordas com vila numa margem: [estrutura, detalhe]. Omitir = sem ponte. */
   bridge?: { style: BridgeStyle; colors: [string, string] };
 
@@ -838,12 +846,6 @@ export interface Theme {
    * (padrão 7 a 11). Só aparência: anda pelo `dt` do mundo, com sorteio passageiro, fora do save e do replay.
    */
   migration?: { kit: MigrantKit; colors: [string, string, string]; n?: [number, number]; every?: number };
-  /**
-   * Piloto de modelos prontos (`?modelos`): troca o kit de cada lugar por um modelo convertido de um acervo CC0
-   * (`render/kits/modelos.ts`). `primary` pinta as partes de cor primária do modelo; sem ela, pinta-as a cor da instância.
-   * Nenhum tema o preenche por conta própria: quem o faz é `applyModelos` (`themes/modelos.ts`), só com a chave ligada.
-   */
-  models?: Partial<Record<ModelSlot, { id: ModeloId; primary?: string }>>;
   /**
    * Degraus nas parcelas de plantação: cada parcela vira 2 ou 3 patamares concêntricos baixos, com mureta, e as plantas
    * sobem com eles. A borda da peça fica na altura 0 (a emenda com a vizinha não muda). `styles` limita às culturas

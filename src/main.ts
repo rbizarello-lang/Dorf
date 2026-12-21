@@ -43,7 +43,6 @@ import { egito, EGITO_GROUND_BASE } from './themes/egito';
 import { novainglaterra } from './themes/novainglaterra';
 import { migrateBests } from './themes/legacy';
 import { PERIOD_LABEL, THEMES, themeById, type Theme } from './themes/themes';
-import { applyModelos } from './themes/modelos';
 import { vivaPreference, withSafeColors } from './ui/a11y';
 import { bannerSvg, dress, validBanner, validHouse, type Banner, type Unlocked } from './ui/banner';
 import { REWARD_IDS, REWARD_NAME, cleanFieldbook, marcoText, marcosGot, marcosOf, noteMarcos, rewardNeed, rewardsFor, type FieldFacts, type Fieldbook, type RewardId } from './ui/fieldbook';
@@ -65,7 +64,7 @@ import { BLOOM, Guide, GUIDE_BYE_MS, guideWanted } from './ui/guide';
 import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
 import { Minimap, timelineSvg, type TurnNote } from './ui/minimap';
 import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save } from './ui/save';
-import { installDebugHooks } from './debugHooks';
+import { dbg, installDebugHooks } from './debugHooks';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, voyageHelp, type Voyage } from './ui/voyage';
 import { frameVoyage } from './ui/voyageCamera';
 import { followNow, followWanted } from './ui/follow';
@@ -107,10 +106,10 @@ function visitBloom(enter: boolean) {
   } else url.searchParams.delete('floracao');
   location.replace(url.href);
 }
-// A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
+// A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#bench=grande`, `#benchlevel=ultra`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: [''], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: [''], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -122,9 +121,6 @@ postOptions.upscale = params.get('amplia') === 'fsr';
 // Interface costurada (src/ui/retalho.ts), padrão desde 21/12/2026 (escolha do Roger): `?ui=base` (ou `#ui=base`) volta à de antes;
 // qualquer outro valor de `?ui=` fica no padrão.
 if (params.get('ui') !== 'base') setRetalho(true);
-// Piloto de modelos prontos: com `?modelos` (ou `#modelos`) os temas ganham os modelos convertidos de acervos CC0, antes de
-// qualquer leitura deles. Sem a chave nada muda.
-if (params.has('modelos')) THEMES.forEach(applyModelos);
 // `?tulipas=base` (ou `#tulipas=base`): o campo em faixas de antes (terra com tufos na vista de jogo, a cor cheia só bem de longe,
 // e as flores sob a neve no inverno), para capturas antes e depois com o mesmo build.
 if (params.get('tulipas') === 'base') {
@@ -692,14 +688,14 @@ function followPlaced(p: { q: number; r: number }) {
   followLast = before.distanceToSquared(world.rig.goal) > 1e-8 ? 'moveu' : 'parada';
 }
 // Depuração (J2.4): avisos pedidos, mostrados, à vista e na fila, as linhas do cartão que espera o clique e os textos na ordem.
-(window as unknown as { __toasts: (text?: string, kind?: string) => unknown }).__toasts = (text, kind) => {
+dbg.__toasts = (text, kind) => {
   // Com um texto, pede um aviso de teste (`kind` 'notice' = o cartão que espera o clique).
   if (text) kind === 'notice' ? hud.notice(text) : hud.toast(text, kind === 'good' || kind === 'bad' ? kind : '');
   return hud.toastStats();
 };
 // Depuração: a opção, os gestos contados e há quanto tempo foi o último (ms; Infinity = nenhum), e se a última jogada moveu a câmera.
 let followLast: 'moveu' | 'parada' | 'tregua' | null = null;
-(window as unknown as { __follow: () => unknown }).__follow = () => ({ on: followOn, manual: world.rig.manual, since: performance.now() - manualAt, last: followLast });
+dbg.__follow = () => ({ on: followOn, manual: world.rig.manual, since: performance.now() - manualAt, last: followLast });
 /** Área em que a etiqueta de uma sugestão aparece inteira (px a tirar de cada lado da janela) e a área, mais para dentro, em que a seta dela fica. */
 const HINT_FREE = { l: 8, t: 64, r: 96, b: 8 };
 const HINT_PAD = { l: 64, t: 92, r: 64, b: 30 };
@@ -736,14 +732,18 @@ function noteBest() {
 /** `?bench`: tabuleiro fixo (semente e peças) e tempo por nível, para as medições serem comparáveis. */
 const BENCH_SEED = 7;
 const BENCH_TILES = 60;
+/** `?bench=grande`: o mapa grande (1.000 peças) na Alta e no Ultra, o caso que a matriz de 61 peças não mede. */
+const BENCH_BIG_TILES = 1000;
 const BENCH_SECONDS = 15;
 /**
  * O que o `?bench` mede, passo a passo: `?bench` (ou `tudo`) = o Clássico na Alta de referência e depois o Relevo em Baixa, Média, Alta e
  * Ultra; `?bench=classico` e `?bench=relevo` = os quatro níveis de um modo só. A prévia publicada usa `#bench`.
  */
 const BENCH_LEVELS: Quality[] = ['low', 'medium', 'high', 'ultra'];
-const benchPlan = (what: string | null): { mode: string; level: Quality }[] =>
-  what === 'classico' || what === 'relevo' ? BENCH_LEVELS.map((level) => ({ mode: what, level })) : [{ mode: 'classico', level: 'high' }, ...BENCH_LEVELS.map((level) => ({ mode: 'relevo', level }))];
+const benchPlan = (what: string | null): { mode: string; level: Quality; tiles: number }[] =>
+  what === 'grande'
+    ? (['high', 'ultra'] as const).map((level) => ({ mode: 'classico', level, tiles: BENCH_BIG_TILES }))
+    : (what === 'classico' || what === 'relevo' ? BENCH_LEVELS.map((level) => ({ mode: what, level })) : [{ mode: 'classico', level: 'high' as Quality }, ...BENCH_LEVELS.map((level) => ({ mode: 'relevo', level }))]).map((p) => ({ ...p, tiles: BENCH_TILES }));
 // O seletor em tempo real vai até o Ultra. O Cinema só existe na foto e no vídeo; para medir o Cinema ao
 // vivo, `?quality=cinema` vale junto de um gancho de depuração (debug, perf, stress, auto ou demo).
 const QUALITIES: QualityMode[] = ['auto', 'ultra', 'high', 'medium', 'low'];
@@ -860,7 +860,7 @@ function guideTarget() {
   return (guideCell = best ?? game.rankMoves(1)[0] ?? null);
 }
 addEventListener('resize', () => placeTip(tutorial.anchor));
-(window as unknown as { __tips: () => unknown }).__tips = () => ({ ...tutorial.state, seen: tutorial.seenIds, log: tutorial.log });
+dbg.__tips = () => ({ ...tutorial.state, seen: tutorial.seenIds, log: tutorial.log });
 const progress = new Progress(store, THEMES.map((t) => t.id));
 /** Continua a mesma no desfazer e no replay do save. */
 let sessionId: string;
@@ -2966,6 +2966,8 @@ interface BenchRow {
   ghostMs: number;
   placeMs: number;
   landMs: number;
+  /** Pior quadro ao aproximar e afastar a câmera (programas de shader compilados no meio da partida apareciam aqui), em ms. */
+  zoomWorstMs: number;
 }
 
 const pct = (sorted: number[], p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
@@ -2985,7 +2987,7 @@ const REFRESH_RATES = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240]
 async function runBench() {
   const rows: BenchRow[] = [];
   const out: { done: boolean; seconds: number; rows: BenchRow[]; info: string[]; summary: string } = { done: false, seconds: BENCH_SECONDS, rows, info: [], summary: '' };
-  (window as unknown as { __bench: unknown }).__bench = out;
+  dbg.__bench = out;
   const panel = document.createElement('div');
   panel.className = 'bench';
   document.body.appendChild(panel);
@@ -2999,8 +3001,8 @@ async function runBench() {
       `Auto começaria em: ${qualityLabel[autoStart]}`,
     ];
   };
-  const head = ['Modo', 'Nível', 'Resolução interna', 'FPS (mediana)', 'FPS (média)', '1% low', 'p95 (ms)', 'Pior quadro (ms)', 'CPU (ms)', 'GPU (ms)', 'GPU média (ms)', 'GPU p95 (ms)', 'Draw calls', 'Triângulos (mil)', 'Fantasma (ms)', 'Jogada (ms)', 'Pico da queda (ms)', 'Folga'];
-  const cells = (r: BenchRow) => [r.mode, r.quality, `${r.res} (x${round1(r.ratio)})`, String(r.fps), String(r.meanFps), String(r.low1Fps), String(r.p95Ms), String(r.worstMs), String(r.cpuMs), r.gpuMs === null ? 'n/d' : String(r.gpuMs), r.gpuMeanMs === null ? 'n/d' : String(r.gpuMeanMs), r.gpuP95Ms === null ? 'n/d' : String(r.gpuP95Ms), String(r.calls), String(Math.round(r.triangles / 1000)), String(r.ghostMs), String(r.placeMs), String(r.landMs), r.slack];
+  const head = ['Modo', 'Nível', 'Resolução interna', 'FPS (mediana)', 'FPS (média)', '1% low', 'p95 (ms)', 'Pior quadro (ms)', 'CPU (ms)', 'GPU (ms)', 'GPU média (ms)', 'GPU p95 (ms)', 'Draw calls', 'Triângulos (mil)', 'Fantasma (ms)', 'Jogada (ms)', 'Pico da queda (ms)', 'Pior no zoom (ms)', 'Folga'];
+  const cells = (r: BenchRow) => [r.mode, r.quality, `${r.res} (x${round1(r.ratio)})`, String(r.fps), String(r.meanFps), String(r.low1Fps), String(r.p95Ms), String(r.worstMs), String(r.cpuMs), r.gpuMs === null ? 'n/d' : String(r.gpuMs), r.gpuMeanMs === null ? 'n/d' : String(r.gpuMeanMs), r.gpuP95Ms === null ? 'n/d' : String(r.gpuP95Ms), String(r.calls), String(Math.round(r.triangles / 1000)), String(r.ghostMs), String(r.placeMs), String(r.landMs), String(r.zoomWorstMs), r.slack];
   const render = (status: string) => {
     out.info = info();
     const body = rows.map(cells);
@@ -3024,7 +3026,7 @@ async function runBench() {
   // Uma etapa por página facilita medir em lote sem misturar custo de troca de nível com o de desenho.
   const onlyLevel = params.get('benchlevel');
   const plan = benchPlan(params.get('bench')).filter(({ level }) => !BENCH_LEVELS.includes(onlyLevel as Quality) || level === onlyLevel);
-  for (const { mode: modeId, level } of plan) {
+  for (const { mode: modeId, level, tiles } of plan) {
     applyQuality(level);
     const label = `${modeById(modeId).name} · ${qualityLabel[level]}`;
     render(`Medindo ${label}… (${BENCH_SECONDS} s)`);
@@ -3032,7 +3034,7 @@ async function runBench() {
     mode = modeById(modeId);
     rulesTheme = theme;
     newGame(BENCH_SEED);
-    autoPlace(BENCH_TILES, true);
+    autoPlace(tiles, true);
     // A virada de era abre a escolha de carta (modal) e trava a jogada: o bench escolhe a primeira e segue.
     while (game.offers.length) game.choose(0);
     hud.hideModal();
@@ -3074,6 +3076,23 @@ async function runBench() {
     const fps = mid > 0 ? round1(1000 / mid) : 0;
     const worstMs = round1(samples[samples.length - 1] ?? 0);
     bestFps = Math.max(bestFps, fps);
+    // Aproxima e afasta a câmera: o que só aparece de perto (metade fina das plantas, enfeites, casas de perto) e a troca das formas
+    // de longe não podem compilar nada no meio da partida (no Ultra as cascatas de sombra compilavam 40 programas no primeiro zoom).
+    const dist0 = rig.goalDist;
+    let zoomWorst = 0;
+    await new Promise<void>((resolve) => {
+      const t1 = performance.now();
+      let p = t1;
+      const f = (now: number) => {
+        zoomWorst = Math.max(zoomWorst, now - p);
+        p = now;
+        rig.goalDist = now - t1 < 2000 ? 5 : now - t1 < 4000 ? 30 : dist0;
+        // Espera a câmera voltar à distância de antes: o fantasma, a jogada e a queda são medidos com ela parada.
+        if (now - t1 < 5500 || (Math.abs(rig.dist - dist0) > 0.05 && now - t1 < 9000)) requestAnimationFrame(f);
+        else resolve();
+      };
+      requestAnimationFrame(f);
+    });
     // Soluços de jogada: trocar o fantasma de casa (no Relevo cada casa é uma peça nova), pôr a peça e o pior quadro da queda e da montagem.
     const front = [...game.board.frontier];
     const picks = [front[0], front[Math.floor(front.length / 2)], front[front.length - 1]].filter((k) => k !== undefined);
@@ -3112,7 +3131,7 @@ async function runBench() {
     // Folga: sem o medidor de GPU, só dá para dizer que o quadro cabe quando o FPS encosta no refresh.
     const busy = Math.max(cpuMs, gpuP95Ms ?? 0);
     const slack = gpuP95Ms === null ? (fps < 55 ? 'pesado' : 'cabe (sem medidor de GPU)') : busy <= 10 ? 'folga' : busy <= 1000 / 60 ? 'no limite' : 'pesado';
-    rows.push({ mode: modeById(modeId).name, quality: qualityLabel[level], res: `${d.w}x${d.h}`, ratio: d.ratio, fps, meanFps, low1Fps, frameSamples: samples, p95Ms: round1(p95), cpuMs: round1(cpuMs), gpuMs, gpuMeanMs, gpuP95Ms, gpuSamples: gpuT, gpuPasses: gpuSample.passes, calls: s.calls, triangles: s.triangles, slack, worstMs, ghostMs: round1(picks.length ? ghostTotal / picks.length : 0), placeMs: round1(placeMs), landMs: round1(landMs) });
+    rows.push({ mode: modeById(modeId).name, quality: qualityLabel[level], res: `${d.w}x${d.h}`, ratio: d.ratio, fps, meanFps, low1Fps, frameSamples: samples, p95Ms: round1(p95), cpuMs: round1(cpuMs), gpuMs, gpuMeanMs, gpuP95Ms, gpuSamples: gpuT, gpuPasses: gpuSample.passes, calls: s.calls, triangles: s.triangles, slack, worstMs, ghostMs: round1(picks.length ? ghostTotal / picks.length : 0), placeMs: round1(placeMs), landMs: round1(landMs), zoomWorstMs: round1(zoomWorst) });
   }
   rig.goalYaw = yaw0;
   // Sem pelo menos ~24 qps em algum nível não há como adivinhar a taxa do monitor (placa lenta demais, ou software).
@@ -3405,7 +3424,7 @@ function step(now: number) {
         ...(perfNote ? [perfNote] : []),
       ].join('\n');
     }
-    (window as unknown as { __stats: unknown }).__stats = { ...statsText, ...world.stats(), tiles: game.board.list.length, quality: world.quality, res: dynres.scale, pace: paceFps, steps: stepCount, settling: world.settlingWhy(), gpu: gpuLabel, gpuMs: world.gpuAvg };
+    dbg.__stats = { ...statsText, ...world.stats(), tiles: game.board.list.length, quality: world.quality, res: dynres.scale, pace: paceFps, steps: stepCount, settling: world.settlingWhy(), gpu: gpuLabel, gpuMs: world.gpuAvg };
     if (capture.take) capture.updateCameraBtn();
   }
   stepCount++;
@@ -3499,13 +3518,13 @@ function start(data: unknown) {
   // `?vbuf`: liga a contagem de buffers de vértice por malha antes de qualquer quadro (ver render/vbuf.ts).
   if (params.has('vbuf')) {
     world.watchVbuf();
-    (window as unknown as { __vbuf: (n?: number) => unknown }).__vbuf = (n?: number) => world.vbufReport(n);
+    dbg.__vbuf = (n?: number) => world.vbufReport(n);
   }
   if (params.has('stress')) {
     const r = autoPlace(Number(params.get('stress')) || 1000, true);
     hud.stats.hidden = false;
     hud.toast(`Teste de carga: ${r.tiles} peças · lógica ${r.logic.toFixed(0)} ms · montagem ${r.bake.toFixed(0)} ms`);
-    (window as unknown as { __load: unknown }).__load = r;
+    dbg.__load = r;
   } else if (params.has('bench')) autoPlace(BENCH_TILES, true);
   else if (params.has('auto')) autoPlace(Number(params.get('auto')) || 40, false);
   if (params.has('debug')) hud.stats.hidden = false;
@@ -3546,19 +3565,19 @@ function start(data: unknown) {
   // Mundo em miniatura (docs/propostas/miniatura/): a opção "Maquete" de Aa ou `?miniatura` (`miniParts`, acima). `__mini()` devolve o centro
   // e o raio da base e onde anda a joaninha (só os números do foco com a base desligada), e deixa mexer no foco sem recompilar.
   if (miniParts().length) world.setMiniatura(miniParts());
-  (window as unknown as { __mini: (o?: { dead?: number; near?: number; span?: number; radius?: number }) => unknown }).__mini = (o) => {
+  dbg.__mini = (o) => {
     if (o?.dead !== undefined) P.macroDead.value = o.dead;
     if (o?.near !== undefined) P.macroNear.value = o.near;
     if (o?.span !== undefined) P.macroSpan.value = o.span;
     if (o?.radius !== undefined) P.macroRadius.value = o.radius;
     return { ...world.miniInfo(), dead: P.macroDead.value, span: P.macroSpan.value, radius: P.macroRadius.value };
   };
-  (window as unknown as { __pools: () => unknown }).__pools = () => world.poolReport();
-  (window as unknown as { __ground: () => unknown }).__ground = () => world.groundMemory();
+  dbg.__pools = () => world.poolReport();
+  dbg.__ground = () => world.groundMemory();
   // Tempo de GPU por quadro e por passe (`?gpu` ou `?bench`): `__gpu()` devolve o acumulado desde a última chamada.
-  (window as unknown as { __gpu: () => unknown }).__gpu = () => ({ on: world.gpuOn, ...world.gpuTake(), draw: world.drawInfo() });
+  dbg.__gpu = () => ({ on: world.gpuOn, ...world.gpuTake(), draw: world.drawInfo() });
   // Medição para o PC de quem joga: `window.__perf(5)` ou `?perf`. A mediana ignora um quadro lento.
-  (window as unknown as { __perf: (seconds?: number) => Promise<Record<string, unknown>> }).__perf = (seconds = 5) =>
+  dbg.__perf = (seconds = 5) =>
     new Promise((resolve) => {
       const n = Math.min(30, Math.max(1, Number(seconds) || 5));
       measuring++;
@@ -3583,7 +3602,7 @@ function start(data: unknown) {
             frameMs: Math.round(mid * 10) / 10,
             p95Ms: Math.round(p95 * 10) / 10,
             frames: samples.length,
-            ...(window as unknown as { __stats?: object }).__stats,
+            ...dbg.__stats,
             meanFps: meanMs > 0 ? round1(1000 / meanMs) : 0,
             low1Fps: low1Ms > 0 ? round1(1000 / low1Ms) : 0,
             cpuMeanMs: benchCpu.n > cpu0.n ? (benchCpu.ms - cpu0.ms) / (benchCpu.n - cpu0.n) : 0,
@@ -3591,7 +3610,7 @@ function start(data: unknown) {
           };
           measuring--;
           perfNote = `medição ${result.fps} FPS (mediana) · p95 ${result.p95Ms} ms`;
-          (window as unknown as { __perfResult: unknown }).__perfResult = result;
+          dbg.__perfResult = result;
           hud.stats.hidden = false;
           resolve(result);
         }
@@ -3599,8 +3618,8 @@ function start(data: unknown) {
       requestAnimationFrame(sample);
     });
   if (params.has('bench')) void runBench();
-  if (params.has('perf')) void (window as unknown as { __perf: (s?: number) => Promise<unknown> }).__perf(5);
-  if (params.has('gallery')) (window as unknown as { __gallery: string[] }).__gallery = world.showGallery(params.get('gallery') ?? undefined, ['0', '1', '2', '3'].includes(params.get('era') ?? '') ? Number(params.get('era')) : undefined, (['0', '1', '2'].includes(params.get('lod') ?? '') ? Number(params.get('lod')) : 0) as 0 | 1 | 2);
+  if (params.has('perf')) void dbg.__perf!(5);
+  if (params.has('gallery')) dbg.__gallery = world.showGallery(params.get('gallery') ?? undefined, ['0', '1', '2', '3'].includes(params.get('era') ?? '') ? Number(params.get('era')) : undefined, (['0', '1', '2'].includes(params.get('lod') ?? '') ? Number(params.get('lod')) : 0) as 0 | 1 | 2);
   // `?yaw=` (radianos) e `?zoom=` (distância da câmera) só valem como número de verdade (invariante 12): com `Number()` direto,
   // um valor torto deixava a câmera em NaN e a tela vazia, sem erro nenhum. O zoom fica nos limites da própria câmera.
   const yawQ = numQ('yaw', -1e6, 1e6);
@@ -3615,30 +3634,30 @@ function start(data: unknown) {
   if (params.has('pitch') && Number.isFinite(pitchDeg) && pitchDeg >= PITCH_MIN * THREE.MathUtils.RAD2DEG - 1e-6 && pitchDeg <= PITCH_MAX * THREE.MathUtils.RAD2DEG + 1e-6) {
     world.rig.tilt = world.rig.goalTilt = pitchDeg * THREE.MathUtils.DEG2RAD - world.rig.basePitch(world.rig.goalDist);
   }
-  if (params.has('focus')) (window as unknown as { __focus: (t: number) => boolean }).__focus(Number(params.get('focus')));
-  if (params.has('coast')) (window as unknown as { __coast: (i: number) => boolean }).__coast(Number(params.get('coast')) || 0);
+  if (params.has('focus')) dbg.__focus!(Number(params.get('focus')));
+  if (params.has('coast')) dbg.__coast!(Number(params.get('coast')) || 0);
   // ?spring=i centraliza na i-ésima nascente (modo Relevo); ?spring=mar.i, no i-ésimo lago que a água alcançou.
   if (params.has('spring')) {
     const [a, b] = (params.get('spring') ?? '').split('.');
-    (window as unknown as { __water: (i: number, zoom: number | undefined, mar: boolean) => unknown }).__water(Number(a === 'mar' ? b : a) || 0, zoomQ, a === 'mar');
+    dbg.__water!(Number(a === 'mar' ? b : a) || 0, zoomQ, a === 'mar');
   }
   // ?step=rail ou ?step=water.1 (a i-ésima borda entre níveis): centraliza na rampa ou na cachoeira.
   if (params.has('step')) {
     const [k, i] = (params.get('step') ?? '').split('.');
-    (window as unknown as { __step: (kind: string, i: number) => unknown }).__step(k === 'water' || k === 'field' ? k : 'rail', Number(i) || 0);
+    dbg.__step!(k === 'water' || k === 'field' ? k : 'rail', Number(i) || 0);
   }
   // ?cordada=i: centraliza na i-ésima trilha de cordada e solta a subida (capturas; inteiro de 0 a 99, o resto é ignorado).
   if (params.has('cordada')) {
     const i = Number(params.get('cordada'));
-    if (Number.isInteger(i) && i >= 0 && i < 100) (window as unknown as { __cordada: (i: number) => unknown }).__cordada(i);
+    if (Number.isInteger(i) && i >= 0 && i < 100) dbg.__cordada!(i);
   }
   // ?at=3,-3: centraliza na casa (q, r) (capturas de uma peça específica; combine com ?zoom=).
   if (params.has('at')) {
     const [q, r] = (params.get('at') ?? '').split(',').map(Number);
-    if (Number.isInteger(q) && Number.isInteger(r)) (window as unknown as { __goto: (q: number, r: number) => void }).__goto(q, r);
+    if (Number.isInteger(q) && Number.isInteger(r)) dbg.__goto!(q, r);
   }
   // ?fall=1: centraliza na i-ésima cachoeira assentada (de frente, vista da casa mais baixa).
-  if (params.has('fall')) (window as unknown as { __fall: (i: number) => unknown }).__fall(Number(params.get('fall')) || 0);
+  if (params.has('fall')) dbg.__fall!(Number(params.get('fall')) || 0);
   if (heldSave) askLinked(heldSave);
   else if (!special && !resumed && mode.id === 'entrepostos' && !linkedFreight) showFreight(true);
   // A primeira visita começa jogando: a dica "Monte a paisagem" e a faixa de controles ensinam o primeiro lance,

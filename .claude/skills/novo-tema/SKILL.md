@@ -1,15 +1,15 @@
 ---
 name: novo-tema
-description: Receita do Retalhos para criar uma paisagem nova ou refazer a identidade de um tema que já existe (casas, mata, bichos, aves, luz de rua, relevo, céu, detalhes vivos), com os testes que cobram todo tema e as capturas. Use sempre que a tarefa acrescentar um tema, trocar o visual de um tema inteiro ou ligar um mecanismo de `Theme` num tema, mesmo que o pedido não diga "tema".
+description: Use ao acrescentar um tema, refazer a identidade de um tema inteiro ou ligar um mecanismo de `Theme` num tema, mesmo sem a palavra "tema" no pedido. Passos, campos que todo tema precisa ter, testes que cobram todo tema e capturas.
 ---
 
 # Tema novo ou tema refeito
 
-Um tema é **só dado** (invariante 8 do `AGENTS.md`): o renderizador sabe desenhar cada kit e o tema escolhe e colore. Nunca ponha `if (theme.id === '...')` no render; se o tema precisa de algo que nenhum kit faz, crie o kit (skill `novo-kit`) ou um campo opcional de `Theme` que outro tema também possa usar.
+O renderizador desenha os kits e o tema escolhe e colore (invariante 8). O que nenhum kit faz vira kit novo (skill `novo-kit`) ou campo opcional de `Theme` que outro tema também possa usar.
 
 ## Antes de começar
 
-- **Tema que entra ou sai é decisão do Roger.** Faça o PR pronto, com capturas e revisão, e leve o pedido a ele; não faça merge de tema novo por conta própria.
+- Tema que entra ou sai fica com o Roger (`AGENTS.md`, "Merge e PR"): PR pronto, com capturas e revisão, sem merge.
 - Leia `src/themes/types.ts` (o esquema comentado de tudo que um tema escolhe) e, para os mecanismos opcionais, `docs/MECANISMOS.md`. Campo ausente = o tema sai exatamente como saía: é assim que se liga uma coisa num tema sem mexer nos outros.
 - Para pesquisa histórica e a lista de kits que faltam, `docs/TEMAS.md`; para o estudo de cada frente (arquitetura, vegetação, luz, aves), `docs/propostas/<frente>/`.
 
