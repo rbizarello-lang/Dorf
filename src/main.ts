@@ -3091,7 +3091,8 @@ async function runBench() {
         zoomWorst = Math.max(zoomWorst, now - p);
         p = now;
         rig.goalDist = now - t1 < 2000 ? 5 : now - t1 < 4000 ? 30 : dist0;
-        if (now - t1 < 5500) requestAnimationFrame(f);
+        // Espera a câmera voltar à distância de antes: o fantasma, a jogada e a queda são medidos com ela parada.
+        if (now - t1 < 5500 || (Math.abs(rig.dist - dist0) > 0.05 && now - t1 < 9000)) requestAnimationFrame(f);
         else resolve();
       };
       requestAnimationFrame(f);

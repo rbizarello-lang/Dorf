@@ -303,6 +303,37 @@ for (const sg of inside(layer).segs.values()) live += sg.v.count;
 check(st.cap <= live * 1.5 + 4096, `buffer de ${st.cap} vértices para ${live} vivos`);
 check(st.iCap <= liveI * 1.5 + 16384, `buffer de ${st.iCap} índices para ${liveI} vivos`);
 check(live < liveI, `${live} vértices vivos para ${liveI} índices: a solda não poupou nada`);
+// Camada escondida (longe da câmera ou fora de vista): o three só manda as faixas pendentes quando desenha a malha e só então as
+// limpa. Duas trocas seguidas sem desenho no meio têm de chegar as duas à GPU: a faixa pendente cobre ambas, nos vértices e no índice.
+{
+  const hidden = new PropLayer(mat, new THREE.Object3D());
+  const put: PropItem[][] = [];
+  for (let o = 0; o < 6; o++) hidden.set(o, (put[o] = [item(), item()]));
+  // Mesmos kits em outro lugar: a faixa da peça fica onde está (só a troca de conteúdo vai à GPU).
+  const moved = (o: number) => put[o].map((it) => ({ ...it, m: it.m.clone().setPosition(rnd() * 12, 0, rnd() * 12) }));
+  hidden.flush();
+  const g = hidden.mesh.geometry, attrs = [g.getAttribute('position'), g.getAttribute('color'), g.getAttribute('iColor'), g.index!] as THREE.BufferAttribute[];
+  // O desenho: o three manda o que está pendente e limpa a lista.
+  for (const a of attrs) a.clearUpdateRanges();
+  const span = (o: number) => inside(hidden).segs.get(o) as unknown as { v: { start: number; count: number }; i: { start: number; count: number } };
+  const before = { ...span(1).v };
+  hidden.set(1, moved(1));
+  hidden.flush();
+  const first = span(1);
+  check(first.v.start === before.start, 'camada escondida: a peça com os mesmos kits mudou de faixa');
+  hidden.set(4, moved(4));
+  hidden.flush();
+  const second = span(4);
+  const covers = (a: THREE.BufferAttribute, r: { start: number; count: number }) => {
+    const lo = r.start * a.itemSize, hi = (r.start + r.count) * a.itemSize;
+    return a.updateRanges.some((u) => u.start <= lo && u.start + u.count >= hi);
+  };
+  for (const a of attrs) {
+    const key = a === g.index ? 'i' : 'v';
+    check(covers(a, first[key]) && covers(a, second[key]), `camada escondida: a faixa pendente ${a === g.index ? 'do índice' : 'dos vértices'} não cobre as duas trocas sem desenho no meio`);
+  }
+}
+
 console.log(
   `malha de enfeites: ${ops} trocas em ${OWNERS} peças; ${live} vértices vivos (${liveI} índices), ${st.used} em uso, ${st.cap} de capacidade ` +
     `(${(st.cap / Math.max(1, live)).toFixed(2)}×, ${(st.bytes / 1e6).toFixed(2)} MB), pior sobra ${worstHoled}, ${st.compactions} junções`,

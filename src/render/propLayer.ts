@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { retire } from './retire';
+import { widen } from './updateRange';
 
 // Detalhes vivos, rodada 2: os enfeites parados (`prop:<kit>`, espantalho) de uma região inteira numa malha só. Com um lote
 // instanciado por kit, cada tipo de enfeite custava um draw call (e outro na sombra) por região; o tema passou de 4 para mais de
@@ -441,10 +442,13 @@ export class PropLayer {
     const vAttrs = ['position', 'color', 'iColor'].map((k) => g.getAttribute(k) as THREE.BufferAttribute), iAttr = g.index!;
     const send = (attrs: THREE.BufferAttribute[], s: Space) => {
       for (const a of attrs) {
-        a.clearUpdateRanges();
-        if (this.full) a.needsUpdate = true;
-        else if (s.lo < s.hi) {
-          a.addUpdateRange(s.lo * a.itemSize, (s.hi - s.lo) * a.itemSize);
+        if (this.full) {
+          a.clearUpdateRanges();
+          a.needsUpdate = true;
+        } else if (s.lo < s.hi) {
+          // A camada escondida (de longe, ou o bloco fora de vista) não é desenhada e guarda a faixa pendente: a nova se soma a ela
+          // (`widen`), senão a primeira troca se perderia e o índice apontaria para vértices velhos.
+          widen(a, s.lo * a.itemSize, (s.hi - s.lo) * a.itemSize);
           a.needsUpdate = true;
         }
       }
