@@ -1632,6 +1632,13 @@ export class World {
     this.resize();
   }
 
+  /**
+   * Placa forte (a mesma condição de `setNativeRes`): árvores, enfeites, flores e gente ficam na forma cheia até 1,6× mais longe, o
+   * bastante para a vista em que se joga. Os limites de 1× foram medidos em 1080p; em 4K a copa que ali tinha 10 pixels tem 20, e a
+   * forma de longe aparecia como um guarda-chuva de oito faces. `?longe=base` volta.
+   */
+  farDetail = true;
+
   /** `?taau=0`: a Alta na resolução da tela desenha a cena inteira em cada quadro, como antes da reconstrução temporal. */
   taauOn = true;
 
@@ -5424,7 +5431,8 @@ export class World {
     // Nível de detalhe: de longe, metade das plantas basta (as parcelas já têm a cor da cultura).
     // Entre 11,5 e 14,5 de distância, cada planta dessa metade afunda no chão na sua vez.
     // Ultra e Cinema guardam o detalhe fino até mais longe (a mesma conta da densidade de decoração).
-    const reach = this.quality === 'cinema' ? 1.6 : this.quality === 'ultra' ? 1.35 : 1;
+    const strong = this.nativeRes && this.farDetail && (this.quality === 'high' || this.quality === 'ultra');
+    const reach = this.quality === 'cinema' || strong ? 1.6 : this.quality === 'ultra' ? 1.35 : 1;
     // Primavera: a metade fina das plantas (flores) fica de pé até mais longe.
     const spring = seasonIndex(U.season.value) === 0 ? 1.35 : 1;
     const fine = 1 - THREE.MathUtils.smoothstep(this.rig.dist, 11.5 * reach * spring, 14.5 * reach * spring);

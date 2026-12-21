@@ -1500,7 +1500,7 @@ export function makeGroundMaterial(land = false) {
     const e = vec3(0).toVar();
     If(isWall, () => {
       const shaded = float(1).sub(smoothstep(-0.15, 0.5, dot(normalWorld, U.sunDir)));
-      e.assign(cliff.xyz.mul(mix(U.fillSky as N, vec3(1.02, 0.9, 0.76), 0.55)).mul(shaded).mul(U.facadeFill)
+      e.assign(cliff.xyz.mul(mix(U.fillSky as N, vec3(1.02, 0.9, 0.76), 0.55)).mul(shaded).mul(U.facadeFill.mul(1.4))
         .mul(float(1).sub(smoothstep(0, 0.5, U.night))).mul(float(1).sub(U.silhouette)));
     });
     return e;
