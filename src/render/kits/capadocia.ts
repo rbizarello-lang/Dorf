@@ -443,7 +443,7 @@ function rockTools(P: Prims, add: AddFn, tuff: Col, seg = 12) {
  * casarão de pedra com o balcão fechado (cumba) sobre a rua, como os de Mustafapaşa. A frente fica em +z. Medidas na escala
  * das casas, antes do `centerScale`. `flags` = [x, y, z, altura] dos mastros, que levam a cor da casa.
  */
-export function tufoCenterParts(P: Prims, era: number, c: TufoColors): { parts: SPart[]; flags: [number, number, number, number][] } {
+export function tufoCenterParts(P: Prims, era: number, c: TufoColors, _o: { patio?: boolean } = {}): { parts: SPart[]; flags: [number, number, number, number][] } {
   const parts: SPart[] = [];
   const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => parts.push({ geo, color, ...extra });
   const lit = { glow: 1 };
