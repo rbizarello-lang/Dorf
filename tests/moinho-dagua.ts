@@ -26,7 +26,7 @@ const build = (id: string, edges: T[], seed: number) => {
   return { theme, b: buildTile(edges, seed, theme, { detail: 1, houses: lib.houseMeta, ...syn }) };
 };
 
-let wet = 0;
+let wet = 0, piers = 0;
 for (const id of ['novainglaterra', 'chamonix']) {
   assert.ok(themeById(id).millByWater, `${id} liga o moinho d'água`);
   for (let seed = 1; seed <= 24; seed++) {
@@ -51,11 +51,17 @@ for (const id of ['novainglaterra', 'chamonix']) {
     assert.ok(gap > 0.05 && gap < 0.2, `a roda fica colada à parede da casa (${gap})`);
     // O eixo da roda tem a mesma direção da parede da casa (mesmo giro).
     assert.equal(w.ry, house[0].ry);
+    // O cais do pescador continua possível na peça do moinho d'água, mas nunca em cima da casa ou da roda dele.
+    for (const pier of b.decos.filter((d) => d.key === 'pier')) {
+      piers++;
+      assert.ok(Math.hypot(pier.x - w.x, pier.z - w.z) >= 0.3, `${id} ${seed}: cais longe da roda`);
+    }
   }
   // Sem rio: o moinho de sempre, sem roda.
   const dry = build(id, DRY, 7919).b;
   assert.ok(dry.decos.some((d) => d.key === 'mill') && !dry.decos.some((d) => d.key === 'mill:water' || d.key === 'wheel:mill'), `${id} sem rio`);
 }
+assert.ok(piers >= 1, `o cais do pescador ainda aparece ao lado de algum moinho d'água (${piers})`);
 assert.ok(wet >= 20, `o moinho d'água aparece na maioria das peças com rio (${wet}/48)`);
 
 // Peça especial (o moinho d'água grande) com a interação do moinho: ela já tem a sua roda, então nem casa nem roda do moinho d'água

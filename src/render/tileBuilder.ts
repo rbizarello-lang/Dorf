@@ -2776,6 +2776,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // --- Interações nas bordas: reservam um lugar perto da borda do setor.
   /** O moinho d'água da interação já pôs a roda desta peça: a construção interna não ergue outra. */
   let millWheel = false;
+  let millAt: readonly [number, number, number, number] = [0, 0, 0, 0]; // casa (x, z) e roda (x, z) do moinho d'água
   for (const s of opts.synergies ?? []) {
     const [mx, mz] = edgeMid(s.sector);
     const x = mx * 0.64, z = mz * 0.64;
@@ -2807,6 +2808,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const wm = theme.millByWater && !opts.special && !millWheel && water.paths.length && !(shape.lake && water.idx.length >= 2) ? waterMillSpot(x, z, water.paths, sc, field) : null;
       if (wm) {
         millWheel = true;
+        millAt = [wm.hx, wm.hz, wm.wx, wm.wz];
         D('mill:water', wm.hx, 0, wm.hz, wm.ry, sc, WHITE);
         D('wheel:mill', wm.wx, WATER_Y + (0.065 - 0.014) * sc, wm.wz, wm.ry, sc, WHITE, 'spin-x');
         scaffold(wm.hx, wm.hz, wm.ry, 0.17 * sc, 0.2 * sc);
@@ -3022,8 +3024,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   // --- Construções internas (sem pontos): moinho d'água, estação, silo, irrigação.
   const lush = new Set<number>();
-  // A peça especial já tem a sua construção: nada de roda ou estação pequenas ao lado.
-  let watermill = !!opts.special || millWheel;
+  // A peça especial já tem a sua construção: nada de roda ou estação pequenas ao lado. O moinho d'água da interação
+  // (`millWheel`) só tira a roda pequena: o cais do pescador continua, se achar margem livre longe dele.
+  let watermill = !!opts.special;
   let station = road.idx.length === 1 || !!opts.special;
   let shaduf = !!opts.special;
   for (let i = 0; i < 6; i++) {
@@ -3050,6 +3053,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (edges[i] === T.Village && edges[j] === T.Water && !watermill && field && (lakeTile || ((seed >>> 7) & 1) === 1)) {
         const s = shoreFrom(field, tx0, tz0);
         if (!s || field.e(s.x + s.nx * 0.16, s.z + s.nz * 0.16) > -0.02 || Math.hypot(s.x, s.z) > INR - 0.1) continue;
+        // Ao lado do moinho d'água o cais (cabana a 0,17 terra adentro, barco à frente) fica longe da casa e da roda dele.
+        if (millWheel && (Math.hypot(s.x - s.nx * 0.17 - millAt[0], s.z - s.nz * 0.17 - millAt[1]) < 0.34 || Math.hypot(s.x - millAt[2], s.z - millAt[3]) < 0.3)) continue;
         watermill = true;
         const ry = yawTo(s.nx, s.nz);
         D('pier', s.x, 0, s.z, ry, 1.25, WHITE);
@@ -3060,7 +3065,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         D('wall:0', hx, 0, hz, ry, gardenStudy ? [1.2, 1.42, 1.2] : 1.1, WHITE.clone().multiply(tc(theme.houses[0].walls[0])));
         D('roof:0', hx, 0, hz, ry, gardenStudy ? [1.2, 1.42, 1.2] : 1.1, tc(theme.houses[0].roofs[0]).clone());
         reserved.push([s.x, s.z, 0.12], [hx, hz, 0.13], [bx, bz, 0.08]);
-      } else if (edges[i] === T.Village && edges[j] === T.Water && !watermill && water.paths.length && !lakeTile) {
+      } else if (edges[i] === T.Village && edges[j] === T.Water && !watermill && !millWheel && water.paths.length && !lakeTile) {
         const n = nearestOnPaths(tx0, tz0, water.paths);
         let px = tx0 - n.p[0], pz = tz0 - n.p[1];
         const l = Math.hypot(px, pz) || 1;
