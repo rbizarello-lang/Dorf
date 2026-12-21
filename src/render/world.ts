@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu';
 import { attribute, mrt, uniform, vec3, vec4 } from 'three/tsl';
-import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Board, Check, PlaceResult, Placed } from '../core/board';
 import type { WaterState } from '../core/water';
@@ -105,6 +104,7 @@ function mixLook(out: THREE.Vector4, a: { color: string; amount?: number } | und
 }
 import { VertexBufferWatch } from './vbuf';
 import { Pool } from './pool';
+import { StableCSMShadowNode } from './stableCsm';
 import { CHUNK, Chunk, type GroundSlot, type WaterRange } from './chunk';
 
 export type { Quality };
@@ -732,7 +732,7 @@ export class World {
   private csmCamQuat = new THREE.Quaternion();
   private csmGated = false;
   /** Sombras em cascata do sol (Ultra e Cinema): nítidas perto da câmera, cobrindo até a névoa. */
-  private csm: CSMShadowNode | null = null;
+  private csm: StableCSMShadowNode | null = null;
   /**
    * Luz sem intensidade que só existe para os raios de luz (Ultra e Cinema): o pós-processamento
    * percorre o mapa de sombra dela, já que as cascatas não têm um mapa único.
@@ -1795,7 +1795,7 @@ export class World {
       this.sun.shadow.camera.far = 200;
       // A câmera orbita olhando para baixo: perto dela só há ar. As divisões se concentram
       // em volta do alvo (frações de maxFar, que world.tick mantém em ~4,7× a distância).
-      this.csm = new CSMShadowNode(this.sun, {
+      this.csm = new StableCSMShadowNode(this.sun, {
         cascades: splits.length,
         maxFar: 60,
         mode: 'custom',

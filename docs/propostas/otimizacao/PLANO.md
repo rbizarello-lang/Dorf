@@ -201,3 +201,9 @@ As primeiras prioridades são as pausas isoladas de apresentação/transição (
 - **O10:** as sombras em cache custaram 0,04 ms/quadro em média nesta carga. A resolução pode ser alvo de memória, mas não é o maior custo contínuo de GPU medido.
 
 A [conferência visual](../r4-conferencia/RELATORIO.md) inclui a Maquete: custo contínuo pequeno na cena testada, mas troca muito lenta, sobretudo em WebGL2/Ultra. O perfil de transição deve vir antes de retirar detalhes visuais.
+
+## 10. Pausas do Ultra e mapas grandes (21 de dezembro de 2026)
+
+- **Pausa no giro e no zoom do Ultra:** a sonda de programas por software mostrou que girar a câmera não compila nada, mas aproximar compilava 40 programas no Ultra (0 na Alta) e cada ida e volta do zoom mais 18, todos com texto novo. A diferença entre eles era só o id do bloco de uniformes das cascatas (`NodeBuffer_<id>`): o `CSMShadowNode` monta uniformes novos a cada material. `src/render/stableCsm.ts` monta uma vez e reusa: o Ultra abre com 61 programas em vez de 116 e o zoom não compila mais. Caso novo do smoke: `ultra-zoom-webgl`.
+- **Base dos mapas grandes** (`stress.mjs`, Alta, WebGL2 por software, Holanda, semente 42, enquadramento padrão): 300 peças, 117 draw calls e 929 mil triângulos; 1.000 peças, 185 draw calls, 3,03 milhões de triângulos, 94 mil instâncias. Memória JS depois da coleta com 1.000 peças: 264 MB (0,26 MB por peça), dos quais 62,8 MB na malha de enfeites (`PropLayer`), 55,1 MB no chão dos blocos e 10,2 MB na água dos blocos.
+
