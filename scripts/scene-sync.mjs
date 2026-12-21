@@ -3,7 +3,8 @@
 // (lâmina, espuma e origens da névoa), malha de água (posição e profundidade) e instâncias órfãs. Depois confere a recarga (replay) e o desfazer.
 // Roda no navegador, em WebGL2 por software (o WebGPU por software perde o dispositivo nesta máquina; a CI roda os dois nos outros casos).
 // Uso: npm run build && node scripts/scene-sync.mjs [filtro]      (SCENE_TIMEOUT em ms; o filtro roda só os casos com esse trecho no nome;
-// SCENE_SHARD=i/n, só uma fatia dos casos)
+// SCENE_SHARD=i/n, só uma fatia dos casos; ENSAIO=chave=valor[&...], ensaios de boardClarity.ts em todos os casos;
+// JARDINS=1 é o atalho de jardins, água indexada, mesa clara e blocos justos juntos)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,6 +32,12 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
+const ENSAIO = [process.env.JARDINS === '1' ? 'jardins=vivos&agua=indexada&mesa=clara&blocos=justos' : '', process.env.ENSAIO ?? ''].filter(Boolean).join('&');
+if (ENSAIO && !/^[a-z]+=[a-z0-9]+(&[a-z]+=[a-z0-9]+)*$/.test(ENSAIO)) {
+  console.error(`ensaio ${ENSAIO} inválido (use chave=valor, unidos por &)`);
+  process.exit(1);
+}
+if (ENSAIO) console.log(`ensaio ligado em todos os casos: ${ENSAIO}`);
 
 // Casos. `moves`: jogadas fixas [q, r, giro]; `fuzz`: n jogadas sorteadas (PRNG com `rng`); `fast`: as jogadas saem uma atrás da outra,
 // sem deixar a anterior assentar (todas caem juntas); senão cada uma assenta antes da próxima. `undo`: desfaz a última e a joga de novo.
@@ -132,7 +139,7 @@ for (const c of cases) {
   const problems = [];
   let note = '';
   try {
-    const garden = process.env.JARDINS === '1' ? '&jardins=vivos&agua=indexada&mesa=clara&blocos=justos' : '';
+    const garden = ENSAIO ? '&' + ENSAIO : '';
     // O tabuleiro que cresce é o padrão desde 21/12/2026, e a fila só esvazia quando a onda acaba: por software cada jogada passou a
     // esperar a onda inteira e as fatias da CI estouraram os 30 min. Os casos que não dizem `cresce=` conferem o resto da cena sem
     // a onda; os casos `cresce-*` (com `cresce=1`) conferem a onda, em três montagens diferentes.

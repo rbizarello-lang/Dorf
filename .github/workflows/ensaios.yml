@@ -1,0 +1,79 @@
+# Ensaios do tabuleiro (`src/render/boardClarity.ts`: `?mesa=clara`, `?jardins=vivos`, `?blocos=`, `?agua=indexada`, `?preparo=zoom`,
+# `?lotes=`): cada ensaio ligado sozinho passa pelo smoke inteiro (os três grupos, com os orçamentos) e pelo teste de cena inteiro (as três
+# fatias), ao lado da base sem ensaio no mesmo tipo de máquina. É a cobertura que `docs/propostas/retalhos-fluxo/PENDENCIAS.md` pede antes
+# de promover um ensaio a padrão. São 61 jobs (~1 h de relógio), então só roda sozinho quando um PR mexe na lista dos ensaios
+# (`boardClarity.ts`) ou neste arquivo; mudança no código de um ensaio, no smoke ou na cena pede a rodada à mão (Actions → Ensaios).
+# Orçamento estourado aqui não é defeito do ensaio: é o custo dele, com a medida no registro do job. O `rebanho=base` fica fora:
+# não é ensaio, é a chave que volta ao rebanho de antes do padrão atual. Os orçamentos pegam o maior de alguns quadros, e o quadro
+# com a sombra refeita tem ~50% a mais de draw calls: a mesma rodada pode dar números de um modo ou do outro (compare com a base).
+name: Ensaios
+
+on:
+  pull_request:
+    paths:
+      - 'src/render/boardClarity.ts'
+      - '.github/workflows/ensaios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ensaios-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ensaio:
+    # Preso no 24.04 pelo mesmo motivo do ci.yml (as fontes do `playwright-core install --with-deps` no 26.04).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        # O último é o conjunto candidato a padrão (21/12/2026): os que se promovem juntos precisam passar juntos.
+        ensaio: [base, mesa=clara, jardins=vivos, blocos=justos, blocos=faixas, agua=indexada, preparo=zoom, lotes=talhoes, lotes=verdes, 'agua=indexada&blocos=justos']
+        parte: [webgpu, webgl2, orcamento, cena-0, cena-1, cena-2]
+    name: ${{ matrix.ensaio }} · ${{ matrix.parte }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - name: Smoke
+        if: ${{ !startsWith(matrix.parte, 'cena') }}
+        run: npm run smoke
+        env:
+          SMOKE_GROUP: ${{ matrix.parte }}
+          ENSAIO: ${{ matrix.ensaio != 'base' && matrix.ensaio || '' }}
+      - name: Cena
+        if: ${{ startsWith(matrix.parte, 'cena') }}
+        run: SCENE_SHARD="${PARTE#cena-}/3" npm run scene
+        env:
+          PARTE: ${{ matrix.parte }}
+          ENSAIO: ${{ matrix.ensaio != 'base' && matrix.ensaio || '' }}
+
+  # Emendas de rio e de tulipas com a água indexada e os jardins (o caso dirigido de `scripts/river-seams.mjs`).
+  emendas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: node scripts/river-seams.mjs
+      - run: node scripts/river-seams.mjs --agua-indexada
+      - run: node scripts/river-seams.mjs --jardins
+      - run: node scripts/river-seams.mjs --jardins --agua-indexada
+      - run: node scripts/river-seams.mjs --tulipas

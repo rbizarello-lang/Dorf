@@ -33,6 +33,15 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
+// `ENSAIO=jardins=vivos` (vários com `&`) liga ensaios de `src/render/boardClarity.ts` em todos os casos: é o que o fluxo
+// `.github/workflows/ensaios.yml` usa para conferir cada ensaio antes de ele virar padrão. Os orçamentos continuam os mesmos, então um
+// ensaio que custa mais aparece como orçamento estourado, com a medida.
+const ENSAIO = process.env.ENSAIO ?? '';
+if (ENSAIO && !/^[a-z]+=[a-z0-9]+(&[a-z]+=[a-z0-9]+)*$/.test(ENSAIO)) {
+  console.log(`FALHOU: ENSAIO=${ENSAIO} inválido (use chave=valor, unidos por &)`);
+  process.exit(1);
+}
+if (ENSAIO) console.log(`ensaio ligado em todos os casos: ${ENSAIO}`);
 
 const want = (c) => (c.bench ? 61 : c.tiles ?? TILES);
 const cases = [
@@ -305,7 +314,7 @@ for (const c of chosen) {
   const t0 = Date.now();
   // A carga pode passar de 30 s (o padrão do Playwright) quando o `?auto=` monta muitas peças com as Encostas no WebGL por software:
   // o mesmo prazo do tabuleiro vale para a abertura, e um erro aqui conta como falha do caso, sem derrubar os seguintes.
-  await page.goto(base + '?' + c.q + (c.hash ?? ''), { timeout: TIMEOUT }).catch((e) => errors.push(`abertura: ${String(e).split('\n')[0]}`));
+  await page.goto(base + '?' + c.q + (ENSAIO ? '&' + ENSAIO : '') + (c.hash ?? ''), { timeout: TIMEOUT }).catch((e) => errors.push(`abertura: ${String(e).split('\n')[0]}`));
   let stats = null;
   while (Date.now() - t0 < TIMEOUT && !errors.length) {
     stats = await page.evaluate(() => window.__stats ?? null);
