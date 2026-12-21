@@ -201,6 +201,8 @@ export const chamonix: Theme = {
   ui: { accent: '#315d55', panel: '#f2efe2', ink: '#293531', soft: '#596761', frame: 'pedra', emblem: 'lirio', thread: '#a5423a' },
   // Pacote de arte (A1, `?arte`): o pergaminho em volta, claro demais contra a ilha, desce como o dos temas secos; a tabela fica.
   art: { land: 0.75 },
+  // Cartaz de turismo em litografia: cobalto, verde-pinho, ocre, vermelho de telhado e o marinho do traço.
+  quadro: { style: 'poster', colors: ['#1d3f8f', '#4f86c6', '#a9cbe6', '#f4f1e6', '#23452f', '#3f7a3a', '#9cbf3b', '#e0c35a', '#b4472f', '#6e3b26', '#d9cfc0', '#8f8a86', '#1b2233'], title: 'Alpes', motto: 'Vale, alpe e viaduto', sheet: '#f4f1e6', ink: '#f6f1e4', accent: '#1d3f8f', second: '#b4472f' },
   grade: { shadow: '#6a82a0', light: '#f0dfb9', saturation: 0.95 },
   atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
   season: 1,
