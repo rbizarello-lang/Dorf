@@ -1,5 +1,7 @@
 # A7. Marcos modelados no Blender e exportados para código (decisão 6)
 
+> **Nota de 21/12/2026:** a A7 entrou na main pelos geradores do Blender portados para TypeScript (`src/render/kits/marcos*.ts`, conferidos com `node scripts/marcos.mjs confere`), não pelo `scripts/modelos.mjs`, que saiu com o piloto `?modelos` (#276). Para mudar um marco: Blender, porta para o `.ts`, `scripts/marcos.mjs confere` e `grava`.
+
 > **Executor (divisão de 18/12):** Astra, no Blender do computador do Roger. O Claude prepara as medidas e a exportação para `.ts`. Antes de codificar, abra o PR com um plano curto: o que fica do protótipo, o que se reescreve e por quê (os protótipos são ensaios; aproveitá-los é decisão nova).
 
 **Objetivo.** O Roger escolheu modelar os marcos de cada tema (a torre, o moinho, o campanário, a igreja de madeira) no Blender, com o Astra, e embutir a geometria no código. Formas mais ricas que as esculpidas em código, sem arquivo de arte no repositório. Começar pelos cinco temas cujo marco está abaixo de 1,6 × a casa mais alta: Inverno, Holanda, Provença, Nova Inglaterra e Capadócia.
