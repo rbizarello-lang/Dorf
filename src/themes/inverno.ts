@@ -86,7 +86,7 @@ export const inverno: Theme = {
   // Estudo da arquitetura (docs/propostas/arquitetura/): as eras contam a história. No Sítio, só casas longas de troncos e turfa
   // (`early`); no Vilarejo, as casas de troncos com turfa e a abertura de fumaça na cumeeira (`trimAt`, `roofAt`); no Entreposto
   // chega a tábua pintada de vermelho de Falun, ocre, branco e amarelo, com o telhado de tabuinha alcatroada ou de telha e a
-  // chaminé de pedra (o tijolo é de outro lugar); no Burgo, a casa que sobe vira sobrado. A casa longa de turfa fica em todas.
+  // chaminé de pedra (o tijolo é de outro lugar), e a casa comprida de tábua sobe para sobrado. A casa longa de turfa fica em todas.
   houses: [
     // Stuga: troncos e turfa no Vilarejo, depois a tábua vermelha (falu) de moldura branca. Telhado de uma família só, quente
     // contra a neve fria: tabuinha alcatroada (marrom quase preto), um vermelho de telha e o branco raro.
@@ -94,8 +94,9 @@ export const inverno: Theme = {
     // Casa longa de troncos e turfa (dos vikings ao século XIX): relva no telhado inteiro e a fumaça pela cumeeira.
     { weight: 0.3, body: 'long', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630', '#b89870'], roofs: ['#6e6a48', '#7a7450', '#625e40', '#74704c'], trim: '#4a3626', trimStyle: 'laft', chimney: true },
     { weight: 0.16, body: 'long', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#7a2e24', '#d8c8a8', '#b8863a', '#d6ad55'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#5a4a3c', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra' },
-    // Estabur de troncos e turfa, sem fogo; a casa de mercador de Bergen, estreita e alta, que no Vilarejo é o loft de troncos.
-    { weight: 0.1, body: 'annex', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630'], roofs: ['#6e6a48', '#7a7450', '#625e40', '#74704c'], trim: '#4a3626', trimStyle: 'laft', minor: true },
+    // Casa de troncos e turfa com o estabur encostado; a casa de mercador de Bergen, estreita e alta, que no Vilarejo é o loft de
+    // troncos. (A chaminé fica: tirá-la mudaria os sorteios da peça e o antes e depois de `?arquitetura=base` sairia em outra vila.)
+    { weight: 0.1, body: 'annex', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630'], roofs: ['#6e6a48', '#7a7450', '#625e40', '#74704c'], trim: '#4a3626', trimStyle: 'laft', chimney: true, minor: true },
     { weight: 0.08, body: 'tall', roof: 'steep', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#b8863a', '#d6ad55', '#d8c8a8', '#6b3a2e'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra', minor: true },
   ],
   // O Sítio: casas longas de troncos sob a turfa, um pouco menores, a madeira ainda crua.

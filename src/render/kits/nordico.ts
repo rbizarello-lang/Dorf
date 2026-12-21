@@ -3,7 +3,6 @@ import type { Prims } from './inverno';
 import type { SPart, V3 } from './escultura';
 import { curve, loft, tube } from './escultura';
 import { prism } from './cidade';
-import { MARK_LIGHTS } from './luzes';
 
 // O Norte (Inverno Nórdico, docs/propostas/arquitetura/): o Centro da vila em quatro eras. Kits esculpidos: as casas longas e o
 // salão têm parede e telhado de seção que muda ao longo do comprimento (loft), em forma de barco, e as cabeças de dragão são tubos
@@ -39,9 +38,9 @@ type Put = (geo: THREE.BufferGeometry, color: Col, extra?: Partial<SPart>) => vo
 export function tunCenterParts(P: Prims, era: number, c: TunColors): { parts: SPart[]; flags: [number, number, number, number][] } {
   const parts: SPart[] = [];
   const add: Put = (geo, color, extra = {}) => { parts.push({ geo, color, ...extra }); };
-  /** Turfa viva: o verde-oliva do tema puxado para o musgo, para ler como relva e não como casco cinza. */
-  const turf = new THREE.Color(c.turf).lerp(new THREE.Color('#6fae3c'), 0.8);
-  const lit = MARK_LIGHTS ? { glow: 1 } : {};
+  /** Turfa: o verde-oliva do tema puxado de leve para o musgo, no mesmo tom das casas de turfa da vila (relva de inverno, não gramado). */
+  const turf = new THREE.Color(c.turf).lerp(new THREE.Color('#7f8f4a'), 0.35);
+  const lit = { glow: 1 };
 
   /**
    * Casa longa de planta em barco, ao longo de x, com o lado da porta em +z: parede de seção retangular (quase vertical) que
@@ -169,7 +168,7 @@ export function tunCenterParts(P: Prims, era: number, c: TunColors): { parts: SP
       add(P.cone(0.005, 0.028, 4, -0.205, 0.036, 0.115 + f), '#d6cdb6');
     }
     // Pilha de lenha, de toras empilhadas, atrás.
-    for (const [dy, n] of [[0, 4], [0.0085, 3], [0.017, 2]] as const) for (let i = 0; i < n; i++) add(P.cyl(0.0045, 0.0045, 0.05, 6).rotateZ(Math.PI / 2).translate(0.01 + (i - (n - 1) / 2) * 0.0, dy + 0.0045, -0.145 + (i - (n - 1) / 2) * 0.0095), c.log);
+    for (const [dy, n] of [[0, 4], [0.0085, 3], [0.017, 2]] as const) for (let i = 0; i < n; i++) add(P.cyl(0.0045, 0.0045, 0.05, 6).rotateZ(Math.PI / 2).translate(0.01, dy + 0.0045, -0.145 + (i - (n - 1) / 2) * 0.0095), c.log);
     return { parts, flags: [] };
   }
 

@@ -120,8 +120,6 @@ export function heddalParts(P: Prims, [c0, c1, c2]: [Col, Col, Col], win: Col): 
   const AC = 0.185, AR = 0.08, AE = 0.14, AT = 0.25;
   const GY = 0.118;
   const apse: P2[] = [-90, -45, 0, 45, 90].map((a) => [AC + AR * Math.cos((a * Math.PI) / 180), AR * Math.sin((a * Math.PI) / 180)] as P2);
-  const outline: P2[] = [[NX0, -NW], [NX1, -NW], [NX1, -CW], [CX1, -CW], ...apse, [CX1, CW], [NX1, CW], [NX1, NW], [NX0, NW]];
-  void outline;
   // O contorno das paredes, de oeste a leste, sem recortes nos degraus (gira no sentido horário visto de cima, como a galeria).
   const outer: P2[] = [[NX0, -NW], [NX1, -NW], [NX1, -CW], [CX1, -CW], [CX1, -AR], [apse[1][0], apse[1][1]], [apse[2][0], 0], [apse[3][0], apse[3][1]], [CX1, AR], [CX1, CW], [NX1, CW], [NX1, NW], [NX0, NW]];
 

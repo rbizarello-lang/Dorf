@@ -915,7 +915,10 @@ function wallGeometry(k: HouseKind, win: Col, far = false) {
   }
   // Terraço egípcio: o parapeito é a própria parede que passa do piso do terraço, então sobe com ela e leva a cor dela.
   if (k.roof === 'terraco' && k.body !== 'round' && k.body !== 'terrace') walls.push(...parapet(w, d, h, TERRACO_RIM).map((geo) => ({ geo, color: k.tone ?? '#ffffff', tint: 1 })));
-  const parts: Part[] = [...walls, ...windowsFor(k.body, win, w, h, d, k.bright, k.trim, doorColor(k), k.trimStyle === 'tijolo', k.trimStyle === 'batente', far)];
+  // A casa de troncos não tem moldura pintada: a esquadria é da madeira dos troncos e a porta, de tábua escura (a cor do `trim` é a
+  // da tábua pintada que vem nas eras seguintes).
+  const laft = k.trimStyle === 'laft';
+  const parts: Part[] = [...walls, ...windowsFor(k.body, win, w, h, d, k.bright, laft ? LAFT_END : k.trim, laft ? LAFT_GAP : doorColor(k), k.trimStyle === 'tijolo', k.trimStyle === 'batente', far)];
   if (k.trim) parts.push(...trimParts(k, win, w, h, d));
   const regional = gardenStudy && k.architecture;
   if (regional) parts.push(...regionalWallParts(k, win, w, h, d));
@@ -1308,11 +1311,14 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
   }
   let chim: [number, number, number] | null = null;
   if (chimney && style === 'turf' && turfStudy && !round) {
-    // Casa de turfa: sem chaminé, a fumaça sai da abertura na cumeeira (o *ljore*), uma caixinha de tábua com a tampa de turfa.
-    const vx = w * 0.18 + ox, vy = top - 0.012;
-    parts.push({ geo: box(0.022, 0.02, 0.018, vx, vy, 0), color: '#3a2c22' });
-    parts.push({ geo: box(0.03, 0.004, 0.026, vx, vy + 0.024, 0), color: TURF });
-    chim = [vx, vy + 0.03, 0];
+    // Casa de turfa: sem chaminé, a fumaça sai da abertura de fumaça na água do telhado (o *ljore*), uma caixinha de tábua com a
+    // tampa de turfa. Fica no mesmo x e z da chaminé das outras casas: a fumaça do mundo sai desse ponto em todas as eras (só a
+    // altura acompanha a era, `Lib.setEra`), e a casa que só tem turfa no começo trocaria de lugar de fumaça.
+    const vx = w * 0.26 + ox, vz = -d * 0.12;
+    const vy = h + (top - h) * (1 - Math.abs(vz) / (d / 2 + o)) - 0.006;
+    parts.push({ geo: box(0.022, 0.024, 0.018, vx, vy, vz), color: '#3a2c22' });
+    parts.push({ geo: box(0.03, 0.004, 0.026, vx, vy + 0.024, vz), color: TURF });
+    chim = [vx, vy + 0.03, vz];
   } else if (chimney && style !== 'dome' && !round) {
     // Na empena holandesa a cumeeira corre para o fundo e a água é íngreme: a chaminé sai junto da cumeeira, senão vira um poste.
     const cx = w * (chimTop === undefined ? 0.26 : 0.13) + ox;

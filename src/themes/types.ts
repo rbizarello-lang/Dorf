@@ -118,7 +118,8 @@ export interface HouseKind {
    * alternados, friso de losangos, portão em arco e, no sobrado, o balcão fechado (a casa engadina); 'pedra' = pedra aparente,
    * com verga clara e o balcão de madeira aberto com o milho a secar (a casa do Vale de Aosta e do Ticino). 'batente' = a casa caiada de
    * Deir el-Medina: só o batente e a verga da porta na cor do `trim`, um friso ocre fino sob o parapeito e as janelas pequenas e altas, em fenda. 'rotula' = o casario mineiro: cunhais e cimalha de madeira pintada e, no sobrado, o balcão de madeira de peitoril em treliça. 'machiya' = a casa de comerciante do Japão de Edo: treliça de ripas e cortina de pano no térreo, alpendre de telha entre os andares e o andar de cima baixo, de reboco claro com janelas de fenda; no corpo `cube`, o armazém caiado de rodapé escuro. 'laft' = a casa de troncos deitados nórdica: a parede é de
-   * madeira natural (a cor sorteada não a tinge), com as juntas entre os troncos e as cabeças cruzadas nos cantos na cor do `trim`. O estilo também decide o sobrado que
+   * madeira natural (a cor sorteada não a tinge), com as juntas escuras entre os troncos, as cabeças cruzadas nos cantos e a esquadria
+   * de madeira, sem moldura pintada (a cor do `trim` fica para a tábua pintada das eras seguintes). O estilo também decide o sobrado que
    * sobe na terceira era (`src/themes/progress.ts`).
    */
   trimStyle?: TrimStyle;
