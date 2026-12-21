@@ -326,7 +326,11 @@ export type PropKit =
   | 'tapetes' // kilims pendurados numa vara e um enrolado no chão (Capadócia)
   | 'damascos' // cavalete com bandejas de frutas secando ao sol (Capadócia)
   | 'lavanda' // secador com ramos de lavanda de cabeça para baixo e o cesto (Provença)
-  | 'sidra'; // barris de sidra e o engradado de maçãs (Nova Inglaterra)
+  | 'sidra' // barris de sidra e o engradado de maçãs (Nova Inglaterra)
+  | 'oratorio' // oratório de beira de estrada: pilar de pedra, nicho em arco com a santa e teto em pirâmide (Provença)
+  | 'fonte' // fonte de praça de fuste: bacia redonda, coluna com quatro bicas e urna (Provença)
+  | 'calvario' // calvário de missão: degraus, plinto e cruz de ferro com pontas em trevo (Provença)
+  | 'borne'; // marco de légua caiado com a faixa vermelha das rotas nacionais (Provença)
 
 /**
  * Luz de rua (`Theme.streetLight`, `kits/luzes.ts`), todas de pé no chão e com a frente (+z) virada para a rua:
