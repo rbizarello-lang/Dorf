@@ -3816,6 +3816,21 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (!free(x, z, 0.28) || clear(x, z) < 0.15 || blocksEntry(x, z)) return -1;
       if (door) door = [door[0] + x - x0, door[1] + z - z0];
     }
+    /** Desnível terraçado sob a pegada de uma casa `long` em (px0, pz0), girada `r` e com o comprido vezes `f` (lê a encosta, `hill.at`). */
+    const longRange = (px0: number, pz0: number, r: number, f: number) => {
+      const body = BODY[kind.body], cr = Math.cos(r), sr = Math.sin(r), hw = body.w * sc[0] * FOOT_HALF * f, hd = body.d * sc[2] * FOOT_HALF;
+      let hi = -Infinity, lo = Infinity;
+      for (let a = -1; a <= 1; a += 0.5) for (let b = -1; b <= 1; b += 0.5) {
+        const px = px0 + a * hw * cr + b * hd * sr, pz = pz0 - a * hw * sr + b * hd * cr, y = hill!.at(px, pz, true);
+        const h = y + (terraceLevel(y) - y) * terraceStrength(sectorAt(px, pz), px, pz, y);
+        hi = Math.max(hi, h);
+        lo = Math.min(lo, h);
+      }
+      return hi - lo;
+    };
+    // Na fileira (`Theme.rows`) a casa não gira nem recua, então a casa comprida atravessada numa encosta forte não tem o arranjo
+    // abaixo: fica fora da fileira e o lote tenta outra casa (o mas da Provença é casa de campo, solta, não de rua de aldeia).
+    if (row && hill && kind.body === 'long' && longRange(x, z, ry, 1) > LONG_BLOCK) return -1;
     // Encostas: a casa assenta no trecho mais plano ao redor do lote (a forma da peça "na mão", então ela não muda de lugar quando a encosta sobe).
     if (hill && hand && sector >= 0 && !row) {
       const ox = x, oz = z, body = BODY[kind.body], c = Math.cos(ry), sn = Math.sin(ry);
@@ -3857,17 +3872,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // plana: não vê platôs nem vizinhas): o lugar do sorteio segue o da `hand`, só este ajuste lê a encosta. Nada gasta sorteio, e a
       // casa que já cabe fica como estava.
       if (kind.body === 'long') {
-        const range = (px0: number, pz0: number, r: number, f: number) => {
-          const cr = Math.cos(r), sr = Math.sin(r), hw = body.w * sc[0] * FOOT_HALF * f, hd = body.d * sc[2] * FOOT_HALF;
-          let hi = -Infinity, lo = Infinity;
-          for (let a = -1; a <= 1; a += 0.5) for (let b = -1; b <= 1; b += 0.5) {
-            const px = px0 + a * hw * cr + b * hd * sr, pz = pz0 - a * hw * sr + b * hd * cr, y = hill.at(px, pz, true);
-            const h = y + (terraceLevel(y) - y) * terraceStrength(sectorAt(px, pz), px, pz, y);
-            hi = Math.max(hi, h);
-            lo = Math.min(lo, h);
-          }
-          return hi - lo;
-        };
+        const range = longRange;
         const now = range(x, z, ry, 1);
         if (now > LONG_BLOCK) {
           // A pegada (com a margem do beiral) cabe: em vila, dentro da peça, livre de água, via, marco e das outras casas.
