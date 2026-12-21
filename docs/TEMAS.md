@@ -263,7 +263,7 @@ O tema fundido ganhou identidade própria em tudo o que se vê de longe. Os nome
 
 Critério: quantos dos 8 temas (e dos temas base) melhoram, quanto o kit muda a leitura da miniatura e o custo provável (variar um kit existente é mais barato que um kit novo).
 
-**Situação em 21/12/2026:** feitos os itens 1, 3 a 9, 11 e 12 (estação de fim de linha por tema, `Theme.terminus`). O 2 está feito em parte: moinho d'água na interação vila + plantação quando a peça tem rio (`Theme.millByWater`, ligado na Nova Inglaterra e nos Alpes) e a roda do engenho do Brasil girando; Song, Toscana, Edo, Viking e Colonial são temas fora do catálogo. Do 10, o cipreste ao longo da estrada saiu na Provença em grupos soltos (`roadside` com `clumps`, #201 e #204), por escolha do Roger de não fechar a alameda.
+**Situação em 21/12/2026:** feitos os itens 1, 3 a 9, 11 e 12 (estação de fim de linha por tema, `Theme.terminus`). O 2 está feito em parte: moinho d'água na interação vila + plantação quando a peça tem rio (`Theme.millByWater`, ligado na Nova Inglaterra e nos Alpes) e a roda do engenho do Brasil girando; Song, Toscana, Edo, Viking e Colonial são temas fora do catálogo. Do 10, o cipreste ao longo da estrada saiu na Provença em grupos soltos (fila `along: 'via'` com `clumps`, #201 e #204), por escolha do Roger de não fechar a alameda.
 
 Como os novos kits entram num tema:
 
