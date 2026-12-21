@@ -12,6 +12,7 @@ import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { lut3D } from 'three/addons/tsl/display/Lut3DNode.js';
+import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js';
 import { arteBuild } from './arte';
 import { LUT_N } from './lut';
 import { indirectShare, ssrMask, U } from './materials';
@@ -59,6 +60,8 @@ const CONFIG: Record<Exclude<Quality, 'low'>, Config> = {
 export const SHARP_BASE = 0.4;
 /** Força da lente de antes (`P.lensBase` = 1), em UV. */
 const LENS_BASE = 0.0028;
+/** Nitidez do RCAS na ampliação nítida (FSR 1: 0 = a máxima, 2 = nenhuma); 0,25 foi a do protótipo da A9 (76% do detalhe a 60%). */
+const UPSCALE_SHARPNESS = 0.25;
 
 /** Força e limiar do brilho (bloom) de dia. */
 export const BLOOM = 0.35;
@@ -261,7 +264,14 @@ const slanted = () => P.focus.mul(float(1).add(dot(screenUV.sub(0.5), P.slant)))
  * Média a faixa de desfoque leve (8 amostras). Desligada, a Média compila como sempre e não paga o passe. O foco macro e o foco
  * inclinado são uniformes (`P.macro`, `P.slant`): com (0, 0) o `slanted()` dá o próprio `P.focus`.
  */
-export const postOptions = { mediumTilt: false };
+export const postOptions = {
+  mediumTilt: false,
+  /**
+   * Ampliação nítida (A9, `?amplia=fsr`): na Média, a cena é desenhada na resolução do nível e o FSR 1 (EASU + RCAS) a leva à
+   * densidade da tela, em vez de o navegador esticar o quadro. A escala muda ao vivo (`Post.setScale`), sem recompilar.
+   */
+  upscale: false,
+};
 
 /**
  * Desfoque de miniatura (tilt-shift): a imagem nítida numa faixa horizontal no meio da tela e
@@ -449,6 +459,8 @@ export interface Post {
   gi: boolean;
   /** Há média temporal (TRAA): o ruído que muda a cada quadro some. */
   temporal: boolean;
+  /** Fração do lado em que a cena é desenhada (1 = a do quadro). Só age no pós montado com a ampliação nítida; muda sem recompilar. */
+  setScale(s: number): void;
   dispose(): void;
 }
 
@@ -471,6 +483,8 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   const disposables: { dispose(): void }[] = [];
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera, { samples: cfg.aa === 'msaa' ? 4 : 0 });
+  let overPass: ReturnType<typeof pass> | null = null;
+  let overBase = 1;
   disposables.push(scenePass);
   const outputs: Record<string, unknown> = { output };
   if (cfg.ao || cfg.gi || cfg.ssr) outputs.normal = sceneNormal(cfg.ssr);
@@ -598,7 +612,9 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
     over.setMRT(mrt({ output }).setClearColor('output', 0x000000, 0));
     // Meia resolução: a nuvem é macia, e o passe custa um quarto (com o zoom aberto ele marcha 22 passos por pixel). O Ultra e o
     // Cinema, com TRAA, ficam em resolução cheia: o TRAA acumula os quadros e a borda da nuvem sai mais firme.
-    if (cfg.aa !== 'traa' || q === 'high') over.setResolutionScale(0.5);
+    overBase = cfg.aa !== 'traa' || q === 'high' ? 0.5 : 1;
+    over.setResolutionScale(overBase);
+    overPass = over;
     disposables.push(over);
     // A mistura do material já deixa a cor multiplicada pelo alfa.
     const c = over.getTextureNode('output');
@@ -612,6 +628,19 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
     const sh = sharpen(t, P.sharpness, true);
     disposables.push(sh);
     node = sh;
+  }
+
+  // Ampliação nítida (A9): só a Média, que não tem TRAA nem passes depois da cena que dependam do tamanho dela. A cena e as nuvens
+  // descem para a escala; o resultado vai para um alvo nesse tamanho e o FSR 1 o leva ao quadro inteiro. Com escala 1 o EASU
+  // amostra no centro dos texels (cópia) e o RCAS fica desligado (nitidez 2): a imagem sai como sem a chave.
+  let low: ReturnType<typeof rtt> | null = null;
+  const fsrSharp = uniform(2);
+  if (postOptions.upscale && q === 'medium' && !fx && cfg.aa === 'msaa') {
+    low = rtt(node);
+    disposables.push(low);
+    const f = fsr1(low, fsrSharp);
+    disposables.push(f);
+    node = f;
   }
 
   if (cfg.bloom) {
@@ -655,6 +684,13 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
     pipeline,
     gi: cfg.gi,
     temporal: cfg.aa === 'traa',
+    setScale(s: number) {
+      if (!low) return;
+      scenePass.setResolutionScale(s);
+      low.setResolutionScale(s);
+      overPass?.setResolutionScale(overBase * s);
+      fsrSharp.value = s < 0.99 ? UPSCALE_SHARPNESS : 2;
+    },
     dispose() {
       for (const d of disposables) d.dispose();
       pipeline.dispose();
