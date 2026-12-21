@@ -68,6 +68,7 @@ src/render/
   world.ts       World: cena, luz, céu e hora do dia, blocos estáticos, pools instanciados, fantasma, animações
                  de queda, sentido da correnteza por peça
   pool.ts        Pool: o lote instanciado estático de um kit (cresce dobrando, `set`/`remove`/`retarget`, empréstimo das árvores de perto)
+  stableCsm.ts   StableCSMShadowNode: as cascatas de sombra do Ultra e do Cinema com uma montagem só para todos os materiais (sem ela cada material compilava um programa novo)
   chunk.ts       Chunk: o chão e a água de um bloco de `CHUNK` × `CHUNK` peças (só cresce; `replaceGround` das Encostas)
   liveTile.ts    LiveTile: peça avulsa (fantasma, queda, pilha)
   fx.ts          partículas em sprites: poeira, fumaça e brilhos (CPU); clima do tema e vaga-lumes (no shader); o clima tocável (chuva, neve, sol por 30 s, `World.setWeather`) é uma 2ª camada `Weather` escondida quando ociosa, mais `U.clouds` e a luz do céu por cima, pelo `dt` do mundo, fora do save; `Sprites.mist` é a névoa do pé das cachoeiras e `makeFoamMaterial`, a espuma da bacia
