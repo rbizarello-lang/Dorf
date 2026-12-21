@@ -247,8 +247,9 @@ if (params.get('vegetacao') === 'base') {
 // e nuvens e névoa andam no rumo dela. `?fusao=0` e `?vento=0` (ou no hash) voltam à troca e ao vento de antes, para comparar.
 world.fade = params.get('fusao') !== '0';
 U.oneWind.value = params.get('vento') === '0' ? 0 : 1;
-// Brisa (A12): `?brisa=1` (ou `#brisa=1`) põe as pás dos moinhos e a fumaça das chaminés na rajada e veleiros ao largo no mar aberto.
-world.brisa = params.get('brisa') === '1';
+// Brisa (A12), padrão desde 21/12/2026 (escolha do Roger): as pás dos moinhos e a fumaça das chaminés na rajada, o pano das bandeiras
+// tremulando e veleiros ao largo no mar aberto. `?brisa=0` (ou `#brisa=0`) volta ao de antes, para comparar.
+world.brisa = params.get('brisa') !== '0';
 // Tabuleiro que cresce (A11): `?cresce=1` (ou `#cresce=1`) faz o que a jogada muda nas peças crescer em onda a partir do contato.
 world.cresce = params.get('cresce') === '1';
 // `?mata=base`: a mata de antes do item 2.3 da rodada 2 (chão claro, copas menores), para capturas antes e depois.
