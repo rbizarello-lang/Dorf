@@ -4,7 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Board, Check, PlaceResult, Placed } from '../core/board';
 import type { WaterState } from '../core/water';
 import type { PatchView, TerraView } from '../core/terra';
-import { EggTracker, phaseOfTod, type EggSpec } from '../core/eggs';
+import { phaseOfTod, type EggSpec } from '../core/eggs';
+import { EggLayer, type EggHost } from './eggLayer';
+import { GpuTimer, type GpuHost } from './gpuTimer';
 import { DIRS, edgeMid, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
 import { NO_STAGES, livingPreview, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
@@ -19,14 +21,12 @@ import type { SiteKind } from '../core/sites';
 import type { SynHit, SynKind } from '../core/synergy';
 import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
-import { CameraRig, FOV, FOV_MAQUETE, START_YAW } from './cameraRig';
+import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
 import { sweepRetired } from './retire';
-import { BODY, Lib, WONDER_PODIUM, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
+import { BODY, Lib, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { BEAM_SPEED, makeBeam } from './beam';
-import { VIA, deckAt, viaductDeck, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
-import { keepIn, viaductPlan, viaductSpan, wallPlan, wallSpan, type ViaductPlan, type WallPlan, type WallSpan, type WonderSpan } from '../core/wonderSpan';
-import { MUR, type WallGeo } from './kits/muralha';
+import { WonderLayer, type WonderHost } from './wonderLayer';
 import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
@@ -42,10 +42,10 @@ import { ARTE, ARTE_ON, ART_DEFAULT, arteBuild, setArteOn, type ArteOpt, type Th
 import { lutTable } from './lut';
 import { riverMap } from './riverMap';
 import { makeAuroraDome } from './aurora';
-import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
+import { groundMap } from './groundMap';
 import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
-import { LandTrace, type TraceWorld } from './landTrace';
+import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
 import { upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
@@ -61,7 +61,7 @@ import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { FOOT_HALF, LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type NbWater, type TileBuild } from './tileBuilder';
-import { NIGHT_DEEP, NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
+import { LUZ, WEATHER_FADE, WEATHER_SECONDS, WX, ZENITH_TINT, luzSky, skyFor, tintOf, type Luz, type LuzSpec, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
 import { canHostCore, coreBase, type CoreHost } from './villageMark';
 
@@ -108,7 +108,8 @@ import { StableCSMShadowNode } from './stableCsm';
 import { CHUNK, Chunk, type GroundSlot, type WaterRange } from './chunk';
 
 export type { Quality };
-export type TimeOfDay = 'dawn' | 'aurora' | 'day' | 'golden' | 'dusk' | 'night';
+export { LUZ, WEATHER_SECONDS };
+export type { Luz, LuzSpec, PassingWeather, TimeOfDay };
 const TIMES_OF_DAY: readonly string[] = ['dawn', 'aurora', 'day', 'golden', 'dusk', 'night'];
 
 /** Cordada: bordas da peça da serra de onde a subida pode partir quando a vila encosta nelas (a vila da própria peça também). */
@@ -130,8 +131,6 @@ function poolKey(id: string) {
   const at = id.lastIndexOf('@');
   return at < 0 ? id : id.slice(0, at);
 }
-/** O alto do céu um pouco mais azul que a cor "do céu" do tema (que é quase branca). */
-const ZENITH_TINT = new THREE.Color(0.86, 0.93, 1.08);
 // Ultra e Cinema passam de 1: mais árvores, capim e plantações de perto (alvo: GPUs acima da atual).
 /** Encostas: tempo (ms) que a `tick` gasta por quadro refazendo as vizinhas de uma jogada (sempre ao menos uma peça). */
 const HILL_BUDGET_MS = 5;
@@ -230,48 +229,8 @@ interface Grow { pool: Pool; i: number; from: Float32Array; to: Float32Array; co
 const tmpVP = new THREE.Matrix4();
 const tmpV2 = new THREE.Vector2();
 const tmpM2 = new THREE.Matrix4();
-const tmpTop = new THREE.Vector3();
 const tmpIsle = new THREE.Vector3();
-const tmpGoal = new THREE.Vector3();
-const tmpQ = new THREE.Matrix4();
-/** Seções de andaime em volta da maravilha (3 por lado). */
-const WONDER_SCAFFOLDS = 12;
 const tmpColor = new THREE.Color();
-const tmpQuat = new THREE.Quaternion();
-const tmpV = new THREE.Vector3();
-const tmpS = new THREE.Vector3();
-const UP = new THREE.Vector3(0, 1, 0);
-/** O viaduto de paisagem montado (`Theme.wonder.span`): a malha, o trem e o relógio dele. `dirty` = uma peça do vão foi refeita. */
-interface WonderSpanDraw {
-  geo: ViaductGeo;
-  loco: THREE.InstancedMesh;
-  car: THREE.InstancedMesh;
-  dirty: boolean;
-  clock: number;
-  puff: number;
-}
-/**
- * A muralha de paisagem (`Theme.wonder.span: 'muralha'`), ao lado da maravilha do canteiro e noutro lugar do mapa: a malha (alicerces,
- * corpo, remate), o andaime, os guardas da ronda e os relógios deles e dos faróis. `sig` = a muralha desenhada (as peças dela); `dirty` =
- * uma peça dela foi refeita; `grow` = segundos da obra que ainda aparece onde a muralha acabou de crescer, em `heads`.
- */
-interface WallDraw {
-  sig: string;
-  geo: WallGeo;
-  base: THREE.InstancedMesh;
-  body: THREE.InstancedMesh;
-  crown: THREE.InstancedMesh;
-  scaffold: THREE.InstancedMesh;
-  guard: THREE.InstancedMesh;
-  dirty: boolean;
-  clock: number;
-  puff: number;
-  grow: number;
-  heads: WallGeo['works'][number];
-}
-/** Guardas da ronda: passo (unidades por segundo), pausa em cada ponta (s), quantos no máximo. Faróis: o ciclo do revezamento, o intervalo entre uma torre e a seguinte e quanto cada uma fumega (s). */
-const PATROL = { speed: 0.045, pause: 3.2, max: 8 };
-const BEACON = { cycle: 46, relay: 2.4, burn: 8, puff: 0.34 };
 /** Estudo de miniatura, parte "tinta" (`?miniatura`): multiplicadores da saturação e da bruma, e a vinheta. */
 const MINI_TINTA = { saturation: 1.1, vignette: 0.32, haze: 0.35, handmade: 1.9 };
 /** Estudo de miniatura, parte "inclinado": inclinação do plano de foco (`P.slant`). */
@@ -390,36 +349,6 @@ const BUILDS: ReadonlySet<string> = new Set(['logs', 'mill', 'mill:water', 'whee
 const SCAFFOLD_DOWN = 0.9;
 const easeOutBack = (x: number) => 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);
 
-/** Estado da iluminação: interpolado suavemente entre as horas do dia. */
-interface Sky {
-  bg: THREE.Color;
-  fill: THREE.Color;
-  line: THREE.Color;
-  sun: THREE.Color;
-  sunI: number;
-  sunDir: THREE.Vector3;
-  hemiSky: THREE.Color;
-  hemiGround: THREE.Color;
-  hemiI: number;
-  night: number;
-  /** Densidade da bruma no chão e da névoa rasteira (atmosphere.ts). */
-  haze: number;
-  mist: number;
-  /** Multiplica só a luz direta do sol (e o que ela rebate no chão), não a bruma, as nuvens nem o céu (`?luz=`). */
-  key?: number;
-}
-
-/** Clima passageiro (o jogador toca no céu ou no botão): chuva, neve ou sol limpo. */
-export type PassingWeather = 'rain' | 'snow' | 'sun';
-/** Quanto dura o clima tocável (segundos do mundo) e quanto leva para entrar e sair. */
-export const WEATHER_SECONDS = 30;
-const WEATHER_FADE = 2.5;
-const WX: Record<PassingWeather, { kind: 'rain' | 'snow' | 'pollen'; colors: [string, string]; density: number; size: number; opacity: number; clouds: number; tint: string; tintK: number; sunI: number; hemiI: number; mist: number }> = {
-  rain: { kind: 'rain', colors: ['#d8e4f2', '#b4c8de'], density: 1, size: 1, opacity: 0.8, clouds: 0.36, tint: '#9fb0c6', tintK: 0.55, sunI: 0.4, hemiI: 0.9, mist: 0.35 },
-  snow: { kind: 'snow', colors: ['#ffffff', '#e6eefa'], density: 1.6, size: 1.5, opacity: 1, clouds: 0.3, tint: '#c4d2e4', tintK: 0.4, sunI: 0.6, hemiI: 0.95, mist: 0.3 },
-  sun: { kind: 'pollen', colors: ['#fff3b8', '#ffd47a'], density: 1.5, size: 2.4, opacity: 1, clouds: 0, tint: '#ffe0a0', tintK: 0.28, sunI: 1.2, hemiI: 1.04, mist: -1 },
-};
-
 const tmpSnap = new THREE.Vector3();
 const tmpFit = new THREE.Vector3();
 /** Raio do filtro da sombra do sol, em texels: o de sempre e o piso do borrão de largura fixa (abaixo dele o degrau do texel aparece). */
@@ -444,178 +373,6 @@ function snapToTexel(p: THREE.Vector3, dir: THREE.Vector3, texel: number, out: T
   const x = p.dot(axX);
   const y = p.dot(axY);
   return out.copy(p).addScaledVector(axX, Math.round(x / texel) * texel - x).addScaledVector(axY, Math.round(y / texel) * texel - y);
-}
-
-/** Matiz de uma cor (com a luminância normalizada em 1) aplicada com força `k`; `k` negativo dá o tom oposto. */
-function tintOf(c: THREE.Color, k: number, out: THREE.Color) {
-  const l = Math.max(1e-4, c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722);
-  return out.setRGB(1 + (c.r / l - 1) * k, 1 + (c.g / l - 1) * k, 1 + (c.b / l - 1) * k);
-}
-
-/**
- * Luz de diorama (padrão desde a D58; `?luz=base` volta à de antes): o sol vai para trás e para o lado de quem olha na câmera inicial (contraluz
- * lateral, do mesmo lado em que o tema já o punha), um pouco mais baixo, e a luz direta pesa mais que a do céu. As encostas
- * ganham volume, as sombras caem para a câmera e as copas e telhados acendem na borda. Só o dia e a hora dourada: a noite e
- * os crepúsculos têm a luz própria (e o teste de legibilidade da noite). `az` é o ângulo entre o sol e a câmera, no chão.
- */
-export interface LuzSpec {
-  az: number;
-  drop: number;
-  minElev: number;
-  key: number;
-  fill: number;
-  /** Hora dourada: elevação do sol (graus), cor que o sol puxa e quanto, cor fria que o céu puxa e quanto, a bruma (fração) e a luz direta (no lugar de `key`). */
-  gold?: { elev: number; sun: string; sunK: number; sky: string; skyK: number; haze: number; key: number };
-  /** Noite com foco (V10): ver `NIGHT_FOCUS` em nightLight.ts. O Ultra mantém o halo próprio (`HALO_ULTRA`). os campos opcionais são do estudo da luz (`NIGHT_DEEP`). */
-  night?: { glow: number; halo: number; hemi: number; moonRim: number; moon?: number; lamps?: number; bloom?: number; curve?: number; glint?: number; land?: number; sea?: number };
-  /**
-   * Sombra do sol (estudo da luz): `fit` ajusta o mapa de sombra ao tabuleiro quando ele é menor que a vista (o mapa cobria o mar em
-   * volta, onde nada faz sombra, e a sombra das casas saía borrada); `blur` é a largura do borrão da sombra em unidades do mundo
-   * (antes era fixa em texels: com o zoom aberto a sombra de uma casa virava mancha).
-   */
-  shadow?: { fit: boolean; blur: number };
-}
-export const LUZ: Record<'base' | 'diorama' | 'estudo', LuzSpec | null> = {
-  base: null,
-  diorama: { az: 105, drop: 6, minElev: 32, key: 1.7, fill: 0.8, gold: { elev: 32, sun: '#ffb05a', sunK: 0.5, sky: '#8ea9d8', skyK: 0.5, haze: 0.35, key: 2 }, night: { ...NIGHT_FOCUS } },
-  estudo: {
-    az: 105, drop: 6, minElev: 32, key: 1.7, fill: 0.8,
-    gold: { elev: 27, sun: '#ffb05a', sunK: 0.5, sky: '#8ea9d8', skyK: 0.55, haze: 0.35, key: 2.3 },
-    night: { ...NIGHT_DEEP },
-    shadow: { fit: true, blur: 0.016 },
-  },
-};
-export type Luz = keyof typeof LUZ;
-
-function luzSky(s: Sky, tod: TimeOfDay, luz: Luz, theme: Theme): Sky {
-  const L = LUZ[luz];
-  if (L?.night && tod === 'night') {
-    s.hemiI *= L.night.hemi;
-    s.sunI *= L.night.moon ?? 1;
-  }
-  if (!L || (tod !== 'day' && tod !== 'golden')) return s;
-  const d = s.sunDir, h = Math.hypot(d.x, d.z);
-  const cam = Math.atan2(Math.cos(START_YAW), Math.sin(START_YAW));
-  const rel = Math.atan2(Math.sin(Math.atan2(d.z, d.x) - cam), Math.cos(Math.atan2(d.z, d.x) - cam));
-  // O tema que já põe o sol mais para trás (Inverno, Chamonix: contraluz no mar) fica com o dele.
-  const az = Math.max(Math.abs(rel), THREE.MathUtils.degToRad(L.az));
-  const a = cam + Math.sign(rel || 1) * az;
-  // Na hora dourada o sol desce mais (sombra comprida, borda acesa), esquenta, e o céu esfria: luz quente, sombra fria.
-  const G = tod === 'golden' ? L.gold : undefined;
-  const e = G ? THREE.MathUtils.degToRad(G.elev) : Math.max(THREE.MathUtils.degToRad(L.minElev), Math.atan2(d.y, h) - THREE.MathUtils.degToRad(L.drop));
-  if (G) {
-    s.sun.lerp(new THREE.Color(G.sun), G.sunK);
-    s.hemiSky.lerp(new THREE.Color(G.sky), G.skyK);
-    s.haze *= G.haze;
-  }
-  s.sunDir.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
-  // A força própria do tema (Inverno) vale na mesma proporção na hora dourada.
-  s.key = ((theme.diorama?.key ?? L.key) / L.key) * (G ? G.key : L.key);
-  s.hemiI *= theme.diorama?.fill ?? L.fill;
-  return s;
-}
-
-function skyFor(theme: Theme, tod: TimeOfDay): Sky {
-  const C = (h: string) => new THREE.Color(h);
-  const mix = (a: string, b: string, t: number) => C(a).lerp(C(b), t);
-  const [dx, dy, dz] = theme.sunDir;
-  /** Sol com elevação `elev` e o azimute do tema girado de `turn` (graus). */
-  const sunAt = (elev: number, turn: number) => {
-    const a = Math.atan2(dz, dx) + THREE.MathUtils.degToRad(turn), e = THREE.MathUtils.degToRad(elev);
-    return new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
-  };
-  if (tod === 'dawn')
-    // Sol rasante do outro lado do céu, luz rosada, céu lilás e névoa no chão; algumas janelas ainda acesas.
-    return {
-      bg: mix(theme.bg, '#e3c6d6', 0.45),
-      fill: mix(theme.voidFill, '#ead2de', 0.4),
-      line: mix(theme.voidLine, '#f6e2ea', 0.35),
-      sun: C('#ffc6a4'),
-      sunI: theme.sunIntensity * 0.72,
-      sunDir: sunAt(13, -95),
-      hemiSky: mix(theme.hemiSky, '#aeb8ec', 0.5),
-      hemiGround: mix(theme.hemiGround, '#56506a', 0.35),
-      hemiI: theme.hemiIntensity * 0.85,
-      night: 0.15,
-      haze: 0.03,
-      mist: 0.8,
-    };
-  if (tod === 'aurora')
-    // Sol ainda mais baixo que o amanhecer, rosado, com sombra comprida.
-    return {
-      bg: mix(theme.bg, '#f3c2b4', 0.38),
-      fill: mix(theme.voidFill, '#f6d2c6', 0.34),
-      line: mix(theme.voidLine, '#fbe4da', 0.28),
-      sun: C('#ffc9a8'),
-      sunI: theme.sunIntensity * 0.78,
-      sunDir: sunAt(8, -55),
-      hemiSky: mix(theme.hemiSky, '#f0b8b0', 0.4),
-      hemiGround: mix(theme.hemiGround, '#6a5048', 0.3),
-      hemiI: theme.hemiIntensity * 0.82,
-      night: 0.08,
-      haze: 0.028,
-      mist: 0.35,
-    };
-  if (tod === 'golden')
-    // Fim de tarde: sol baixo e dourado, sombras compridas, ar morno.
-    return {
-      bg: mix(theme.bg, '#f2cf96', 0.3),
-      fill: mix(theme.voidFill, '#f5d9a8', 0.26),
-      line: mix(theme.voidLine, '#fbe8c4', 0.22),
-      sun: C('#ffcf88'),
-      sunI: theme.sunIntensity * 1.02,
-      sunDir: sunAt(26, 18),
-      hemiSky: mix(theme.hemiSky, '#ffdcb0', 0.35),
-      hemiGround: mix(theme.hemiGround, '#6a5040', 0.25),
-      hemiI: theme.hemiIntensity * 0.9,
-      night: 0,
-      haze: 0.022,
-      mist: 0,
-    };
-  if (tod === 'dusk')
-    return {
-      bg: mix(theme.bg, '#f09a74', 0.42),
-      fill: mix(theme.voidFill, '#f4ae88', 0.4),
-      line: mix(theme.voidLine, '#fbd0b4', 0.35),
-      sun: C('#ffb074'),
-      sunI: theme.sunIntensity * 0.95,
-      sunDir: new THREE.Vector3(dx * 1.8, 0.42, dz * 1.8),
-      hemiSky: mix(theme.hemiSky, '#ffc2a0', 0.55),
-      hemiGround: mix(theme.hemiGround, '#5a3a4a', 0.4),
-      hemiI: theme.hemiIntensity * 0.8,
-      night: 0.35,
-      haze: 0.03,
-      mist: 0.5,
-    };
-  if (tod === 'night')
-    return {
-      bg: mix(theme.bg, '#18203e', 0.9),
-      fill: mix(theme.voidFill, '#1f2848', 0.88),
-      line: mix(theme.voidLine, '#34426e', 0.82),
-      sun: C(NIGHT_LIGHT.sun),
-      sunI: NIGHT_LIGHT.sunI,
-      sunDir: new THREE.Vector3(-dx, 0.9, -dz),
-      hemiSky: C(NIGHT_LIGHT.hemiSky),
-      hemiGround: C(NIGHT_LIGHT.hemiGround),
-      hemiI: NIGHT_LIGHT.hemiI,
-      night: 1,
-      haze: 0.02,
-      mist: 0.3,
-    };
-  return {
-    bg: C(theme.bg),
-    fill: C(theme.voidFill),
-    line: C(theme.voidLine),
-    sun: C(theme.sun),
-    sunI: theme.sunIntensity,
-    sunDir: new THREE.Vector3(dx, dy, dz),
-    hemiSky: C(theme.hemiSky),
-    hemiGround: C(theme.hemiGround),
-    hemiI: theme.hemiIntensity,
-    night: 0,
-    haze: 0.008,
-    mist: 0,
-  };
 }
 
 /** Tracejado da casa vazia com influência: 6 lados com 3 traços cada, um pouco para dentro da borda; no fluido, um anel de 14 traços. */
@@ -858,12 +615,27 @@ export class World {
   private nbT = 0;
   /** Quantas peças sobem, crescem e fazem ambos na prévia desenhada (depuração: `window.__nbPreview`). */
   nbInfo = { rise: 0, grow: 0, both: 0 };
-  /** Terra contínua (Fase 3): o fantasma que mostra a paisagem (contorno da mancha, bordas abertas, laço que fecha, umidade) e o laço do pouso. */
-  private readonly trace = new LandTrace();
-  /** A vista da jogada do fantasma, à espera do atraso de ~120 ms, e a casa (e giro) a que pertence; `traceShown` = já montada. */
-  private traceWant: { view: TerraView; q: number; r: number; rot: number } | null = null;
-  private traceShown = false;
-  private traceErr = '';
+  /** Terra contínua (Fase 3): o contorno das manchas no fantasma e o pouso que fecha uma (`terraTrace.ts`); o que ele lê do mundo chega por este host. */
+  private readonly terraTrace = new TerraTrace(this.terraTraceHost());
+  private terraTraceHost(): TerraTraceHost {
+    const w = this;
+    return {
+      get theme() { return w.theme; },
+      get scene() { return w.scene; },
+      get camera() { return w.camera; },
+      get rig() { return w.rig; },
+      get warp() { return w.warp; },
+      get reducedMotion() { return w.reducedMotion; },
+      get ghost() { return w.ghost; },
+      get ghostCell() { return w.ghostCell; },
+      get ghostSince() { return w.ghostSince; },
+      get ghostTarget() { return w.ghostTarget; },
+      get settleMs() { return World.GHOST_SETTLE_MS; },
+      heightOf: (q, r) => w.heightOf(q, r),
+      burst: (x, z, kind, n, y, lift) => w.burst(x, z, kind, n, y, lift),
+      ripple: (x, z, strength, age) => w.ripple(x, z, strength, age),
+    };
+  }
   /** Encaixe fluido (`?fluido`): o deslocamento do desenho das peças (`fluid.ts`); nulo = hexágonos de sempre. */
   private warp: Warp | null = null;
   private unwarp?: (x: number, z: number) => readonly [number, number];
@@ -1029,7 +801,7 @@ export class World {
 
     this.sun.castShadow = true;
     countShadowPasses(this.renderer);
-    this.initGpuTimer();
+    this.gpuTimer.init();
     this.sun.shadow.autoUpdate = false;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006;
@@ -1088,7 +860,7 @@ export class World {
     this.nbMesh.renderOrder = 3;
     this.nbMesh.visible = false;
     this.scene.add(this.nbMesh);
-    this.scene.add(this.trace.group);
+    this.scene.add(this.terraTrace.group);
 
     // Marcas de borda do fantasma: finas (raio 0,02) e um pouco translúcidas, para não pesarem mais que as divisas (D51).
     const pill = new THREE.CapsuleGeometry(0.02, 0.5, 3, 8).rotateZ(Math.PI / 2);
@@ -1374,8 +1146,8 @@ export class World {
   private weatherSky(): Sky {
     const s = this.sky, k = this.wxKind ? WX[this.wxKind] : null;
     const e = this.wxAmt * this.wxAmt * (3 - 2 * this.wxAmt);
-    if ((!k || e < 1e-3) && this.eggSky.k < 1e-3) return s;
-    if (!k || e < 1e-3) return this.eggSkyOver(s);
+    if ((!k || e < 1e-3) && this.eggLayer.sky.k < 1e-3) return s;
+    if (!k || e < 1e-3) return this.eggLayer.skyOver(s);
     const o = (this.wxSkyBuf ??= { ...s, bg: s.bg.clone(), fill: s.fill.clone(), line: s.line.clone(), sun: s.sun.clone(), sunDir: s.sunDir.clone(), hemiSky: s.hemiSky.clone(), hemiGround: s.hemiGround.clone() });
     const t = tmpColor2.set(k.tint);
     const f = e * k.tintK;
@@ -1583,7 +1355,7 @@ export class World {
     P.nightCurve.value = (N?.curve ?? 0) * nightK;
     U.lampGlint.value = (N?.glint ?? 0) * nightK;
     // Ovo 'ceu' com `aurora`: a cortina aparece pálida mesmo de dia (solstício do Inverno Nórdico).
-    U.aurora.value = Math.max(this.theme?.skyFx === 'aurora' ? nightK : 0, this.eggSky.k * this.eggSky.aurora);
+    U.aurora.value = Math.max(this.theme?.skyFx === 'aurora' ? nightK : 0, this.eggLayer.sky.k * this.eggLayer.sky.aurora);
     U.halo.value = nightK * (this.quality === 'ultra' ? HALO_ULTRA : N?.halo ?? 0);
     U.moonRim.value = nightK * (N?.moonRim ?? 0);
     if (this.theme) U.glow.value.set(this.theme.window).multiplyScalar(1 + ((N?.glow ?? 1) - 1) * nightK);
@@ -2462,7 +2234,7 @@ export class World {
     const o = this.hillFor(def, at, board);
     // `v:` é o viaduto de paisagem que passa pela casa (lido sempre do tabuleiro de agora: a prévia num tabuleiro hipotético não o muda).
     const margins = bandMargins(this.theme, def, at, board);
-    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.spanSig(at)}${margins ? '|f:' + margins : ''}`;
+    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.wonderLayer.spanSig(at)}${margins ? '|f:' + margins : ''}`;
   }
 
   private build(def: TileDef, synergies: { sector: number; kind: SynKind }[], flow?: number[], extra?: { center?: boolean; eraMark?: number; site?: SiteKind; wonder?: boolean; widths?: number[]; spring?: boolean; eggs?: BuildOpts['eggs']; levels?: BuildOpts['levels']; fieldPose?: BuildOpts['fieldPose']; at?: { q: number; r: number; rot: number } }) {
@@ -2482,7 +2254,7 @@ export class World {
     const margins = at ? bandMargins(this.theme, def, at, this.board) : 0;
     const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, ...this.hillFor(def, at), ...rest });
     if (stages) developBuild(tb, def.edges, stages);
-    if (at && this.theme.wonder?.span) this.clearSpan(tb, at);
+    if (at && this.theme.wonder?.span) this.wonderLayer.clearSpan(tb, at);
     return tb;
   }
 
@@ -2699,8 +2471,8 @@ export class World {
     this.drops = [];
     this.paintSig = '';
     this.removeBaked(removed);
-    this.eggReset();
-    this.feedEggs(board.list);
+    this.eggLayer.reset();
+    this.eggLayer.feed(board.list);
 
     // As larguras e o sentido da água são herdados na ordem das jogadas, como na montagem integral.
     const oldFlows = this.flows, oldWidths = this.widths;
@@ -2843,8 +2615,8 @@ export class World {
     this.lib.setEra(board.era);
     this.syncedEra = board.era;
     // Easter eggs de peça: reavaliados na ordem das peças (em silêncio), então o replay mostra os mesmos kits.
-    this.eggReset();
-    this.feedEggs(board.list);
+    this.eggLayer.reset();
+    this.eggLayer.feed(board.list);
     for (const p of board.list) this.bake(p, this.buildPlaced(p), false);
     this.syncHarbors(board);
     this.flushPools();
@@ -2854,7 +2626,7 @@ export class World {
     this.centerAnim = -1;
     this.setCenter(board.era);
     this.placeMonuments();
-    this.disposeWonder();
+    this.wonderLayer.disposeWonder();
     this.syncWonder(board, false);
     this.warmNear();
     for (const res of pending) this.contact(res, -1);
@@ -3026,506 +2798,52 @@ export class World {
 
   // ---------------------------------------------------------------- maravilha
 
-  /** Pódio, corpo, remate e andaime da maravilha: objetos avulsos, como o Centro. */
-  private wonder: { key: number; x: number; y: number; z: number; base: THREE.InstancedMesh; body: THREE.InstancedMesh; crown: THREE.InstancedMesh; scaffold: THREE.InstancedMesh | null; span?: WonderSpanDraw; wall?: WallDraw } | null = null;
-  /** Etapa mostrada (anda devagar até a etapa da regra) e a etapa alvo. */
-  private wonderShown = 0;
-  private wonderTarget = 0;
-
-  private disposeWonder() {
-    if (!this.wonder) return;
-    const wl = this.wonder.wall;
-    for (const m of [this.wonder.base, this.wonder.body, this.wonder.crown, this.wonder.scaffold, this.wonder.span?.loco, this.wonder.span?.car, wl?.base, wl?.body, wl?.crown, wl?.scaffold, wl?.guard]) {
-      if (!m) continue;
-      this.staticRoot.remove(m);
-      m.geometry.dispose();
-      m.dispose();
-    }
-    this.wonder = null;
-  }
-
-  /**
-   * Maravilha de paisagem (`Theme.wonder.span`): o vão escolhido no tabuleiro de agora (`core/wonderSpan.ts`), a planta do viaduto e as
-   * casas por onde ele passa. Função das peças mais velhas que o canteiro, então é a mesma na jogada, no replay e na reconstrução; a
-   * altura do tabuleiro (`deck`) é lida do chão quando a obra é montada pela primeira vez e fica.
-   */
-  private spanState: { board: Board; key: number; span: WonderSpan; plan: ViaductPlan; keys: Set<number>; sig: string; deck?: ViaductDeck } | null = null;
-  private spanOf(): typeof this.spanState {
-    const board = this.board, w = board?.wonder;
-    if (!board || !w || this.theme.wonder?.span !== 'viaduto') return null;
-    const st = this.spanState;
-    if (st && st.board === board && st.key === w.tile.key) return st;
-    // A peça com o kit de um segredo não recebe a montanha de além da ponta (o ovo é decidido quando a peça pousa).
-    const span = viaductSpan(board, (q, r) => this.levelOf(q, r, board), (p) => this.eggKits.has(p.key));
-    if (!span) return (this.spanState = null);
-    // A semente e o tema entram na assinatura: outra partida com o canteiro na mesma casa lê a altura do próprio chão.
-    const sig = `${this.theme.id}.${this.reliefSeed}.${w.tile.key}.${span.dir}.${span.bend}.${span.cells.length}.${span.mount.map((c) => c.key).join('.')}`;
-    // A mesma obra num tabuleiro refeito na mesma sessão (desfazer) guarda a altura já lida: a ponte não pula.
-    const deck = st && st.sig === sig ? st.deck : undefined;
-    return (this.spanState = { board, key: w.tile.key, span, plan: viaductPlan(span, deck?.portal), keys: new Set([...span.cells, ...span.mount].map((c) => c.key)), sig, deck });
-  }
-  /**
-   * A muralha de paisagem (`span: 'muralha'`): a origem e os braços escolhidos no tabuleiro de agora (`wallSpan`), refeitos quando chega
-   * peça nova (a muralha cresce sobre as peças que chegam encostadas nas pontas). Função das peças e dos índices, então é a mesma na
-   * jogada, no replay e na reconstrução.
-   */
-  private wallState: { board: Board; key: number; n: number; eggs: number; span: WallSpan; plan: WallPlan; keys: Set<number>; sig: string } | null = null;
-  private wallOf(): typeof this.wallState {
-    const board = this.board, w = board?.wonder;
-    if (!board || !w || this.theme.wonder?.span !== 'muralha') return null;
-    const st = this.wallState, eggs = this.eggKits.size;
-    if (st && st.board === board && st.key === w.tile.key && st.n === board.list.length && st.eggs === eggs) return st;
-    // A peça com o kit de um segredo fica fora (o ovo é decidido quando a peça pousa, antes desta conta).
-    const span = wallSpan(board, (q, r) => this.levelOf(q, r, board), (p) => this.eggKits.has(p.key));
-    if (!span) return (this.wallState = null);
-    const sig = `${this.theme.id}.${this.reliefSeed}.m${span.cells.map((c) => c.key).join('.')}`;
-    return (this.wallState = { board, key: w.tile.key, n: board.list.length, eggs, span, plan: wallPlan(span), keys: new Set(span.cells.map((c) => c.key)), sig });
-  }
-  /** A parte da assinatura da peça que muda quando a obra de paisagem passa por ela (a decoração debaixo da obra sai). */
-  private spanSig(at: { q: number; r: number }): string {
-    const k = hkey(at.q, at.r), st = this.spanOf(), wl = this.wallOf();
-    return (st?.keys.has(k) ? st.sig : '') + (wl?.keys.has(k) ? wl.sig : '');
-  }
-  /** Tira da peça o que ficaria dentro da obra: árvores, casas e enfeites ao pé dos pilares, debaixo do tabuleiro e na rocha do túnel, e junto da muralha. */
-  private clearSpan(tb: TileBuild, at: { q: number; r: number; rot: number }) {
-    const k = hkey(at.q, at.r), st = this.spanOf(), wl = this.wallOf();
-    const circles = [...(st?.keys.has(k) ? keepIn(st.plan, at.q, at.r) : []), ...(wl?.keys.has(k) ? keepIn(wl.plan, at.q, at.r) : [])];
-    if (!circles.length) return;
-    const o = hexToWorld(at.q, at.r), a = (at.rot * Math.PI) / 3, c = Math.cos(a), sn = Math.sin(a);
-    const keep = circles.map(([x, z, rad]) => {
-      const dx = x - o.x, dz = z - o.z;
-      return [dx * c + dz * sn, -dx * sn + dz * c, rad * rad] as const;
-    });
-    if (!keep.length) return;
-    const out = (x: number, z: number) => keep.some(([kx, kz, r2]) => (x - kx) ** 2 + (z - kz) ** 2 < r2);
-    tb.decos = tb.decos.filter((d) => !out(d.x, d.z));
-    const ch: number[] = [];
-    for (let i = 0; i < tb.chimneys.length; i += 4) if (!out(tb.chimneys[i], tb.chimneys[i + 2])) ch.push(tb.chimneys[i], tb.chimneys[i + 1], tb.chimneys[i + 2], tb.chimneys[i + 3]);
-    tb.chimneys = ch;
+  /** A maravilha (pódio, viaduto e muralha de paisagem) mora em `wonderLayer.ts`; o que ela lê do mundo chega por este `WonderHost`. */
+  private readonly wonderLayer = new WonderLayer(this.wonderHost());
+  private wonderHost(): WonderHost {
+    const w = this;
+    return {
+      get board() { return w.board; },
+      get theme() { return w.theme; },
+      get quality() { return w.quality; },
+      get lib() { return w.lib; },
+      get staticRoot() { return w.staticRoot; },
+      get eggKits() { return w.eggKits; },
+      get reliefSeed() { return w.reliefSeed; },
+      get camDist() { return w.rig.dist; },
+      levelOf: (q, r, board) => w.levelOf(q, r, board),
+      heightOf: (q, r) => w.heightOf(q, r),
+      heightAt: (x, z) => w.heightAt(x, z),
+      riseAt: (x, z) => w.riseAt(x, z),
+      isDropping: (tile) => w.drops.some((d) => d.placed === tile),
+      queueHill: (key) => {
+        if (w.baked.has(key) && !w.hillQueue.includes(key)) w.hillQueue.push(key);
+      },
+      burst: (x, z, kind, n, y, lift) => w.burst(x, z, kind, n, y, lift),
+      halo: (x, z, strength) => w.halo(x, z, strength),
+      flushBirds: (x, z) => w.flushBirds(x, z),
+      onSmoke: (x, y, z) => w.life.onSmoke(x, y, z),
+    };
   }
 
   /** Cria a maravilha quando o canteiro assenta e acompanha a etapa; com `animate`, a obra sobe aos poucos e a conclusão é festejada. */
   syncWonder(board: Board, animate: boolean) {
-    const w = board.wonder;
-    if (!w) {
-      this.disposeWonder();
-      return;
-    }
-    if (!this.wonder || this.wonder.key !== w.tile.key) {
-      // Só depois que a peça do canteiro pousou (ela ainda pode estar caindo).
-      if (this.drops.some((d) => d.placed === w.tile)) return;
-      this.disposeWonder();
-      const mk = (key: string, shadow = true, geo = this.lib.geo(key), n = key === 'scaffold' ? WONDER_SCAFFOLDS : 1) => this.wonderMesh(key, geo, n, shadow);
-      const { x, z } = hexToWorld(w.tile.q, w.tile.r);
-      const scaffold = this.lib.geo('scaffold') ? mk('scaffold') : null;
-      const st = this.spanOf();
-      const geo = st && this.viaductGeo(st);
-      if (st && geo) {
-        // O viaduto é desenhado no mundo, com a origem no meio do canteiro; o trem só anda na obra pronta.
-        const loco = mk('wonder:loco', true, this.lib.geo('wonder:loco'), 1), car = mk('wonder:car', true, this.lib.geo('wonder:car'), 2);
-        loco.count = car.count = 0;
-        this.wonder = { key: w.tile.key, x, y: 0, z, base: mk('wonder:base', true, geo.base), body: mk('wonder:body', true, geo.body), crown: mk('wonder:crown', true, geo.crown), scaffold, span: { geo, loco, car, dirty: false, clock: 0, puff: 0 } };
-        // As peças do vão e da montanha perdem o que ficaria dentro da obra: entram na fila das Encostas (`clearSpan` na montagem).
-        for (const c of [...st.span.cells, ...st.span.mount]) if (this.baked.has(c.key) && !this.hillQueue.includes(c.key)) this.hillQueue.push(c.key);
-      } else {
-        this.wonder = { key: w.tile.key, x, y: this.heightOf(w.tile.q, w.tile.r), z, base: mk('wonder:base'), body: mk('wonder:body'), crown: mk('wonder:crown'), scaffold };
-      }
-      this.wonderShown = animate ? 0 : w.stage;
-      if (animate) this.burst(x, z, 'dust', 30);
-    }
-    this.syncWall(animate);
-    const before = this.wonderTarget;
-    this.wonderTarget = w.stage;
-    if (!animate) this.wonderShown = w.stage;
-    const full = board.rules.wonderStages;
-    if (animate && w.stage === full && before < full) {
-      // Maravilha pronta: anel dourado, brilhos e um bando de pássaros (no meio do vão, na de paisagem).
-      const [fx, fz] = this.wonderFocus() ?? [this.wonder.x, this.wonder.z];
-      this.halo(fx, fz, 2);
-      this.flushBirds(fx, fz);
-      this.burst(fx, fz, 'sparkle', 70, 0.4);
-    }
-    this.stepWonder(0, full);
+    this.wonderLayer.syncWonder(board, animate);
   }
 
   /** O meio da maravilha no chão (o meio do vão, na de paisagem), para a câmera e a festa; null sem maravilha. */
   wonderFocus(): [number, number] | null {
-    if (!this.wonder) return null;
-    const st = this.wonder.span && this.spanOf();
-    return st ? st.plan.at(0.5) : [this.wonder.x, this.wonder.z];
+    return this.wonderLayer.wonderFocus();
   }
 
   /** Depuração (`window.__span`): o vão da maravilha de paisagem, a altura do tabuleiro, os arcos e o que está desenhado. */
   spanInfo() {
-    const wl = this.wallOf(), D = this.wonder?.wall;
-    if (wl) {
-      const box = D ? new THREE.Box3().setFromBufferAttribute(D.geo.body.attributes.position as THREE.BufferAttribute) : null;
-      return {
-        kind: 'muralha', origin: [wl.span.origin.q, wl.span.origin.r, wl.span.origin.index], cells: wl.span.cells.map((c) => [c.q, c.r, c.index]), arms: wl.span.arms.map((a) => a.length), first: wl.span.first,
-        len: wl.plan.len, gate: wl.plan.gate, towers: wl.plan.towers.length, side: wl.plan.side, bays: D?.geo.bays.length ?? 0, verts: D?.geo.bays[D.geo.bays.length - 1] ?? 0, drawn: D?.body.geometry.drawRange.count ?? 0,
-        tris: D ? (D.geo.base.attributes.position.count + D.geo.body.attributes.position.count + D.geo.crown.attributes.position.count) / 3 : 0,
-        box: box && [box.min.toArray(), box.max.toArray()], guards: D?.guard.count ?? 0, beacons: D?.geo.beacons.length ?? 0,
-      };
-    }
-    const st = this.spanOf(), S = this.wonder?.span;
-    if (!st) return null;
-    const box = S ? new THREE.Box3().setFromBufferAttribute(S.geo.body.attributes.position as THREE.BufferAttribute) : null;
-    return {
-      cells: st.span.cells.map((c) => [c.q, c.r, c.index]), mount: st.span.mount.map((c) => [c.q, c.r, c.index]), dir: st.span.dir, bend: st.span.bend, len: st.plan.len, piers: st.plan.piers.length, deck: st.deck ?? null,
-      bays: S?.geo.bays.length ?? 0, verts: S?.geo.bays[S.geo.bays.length - 1] ?? 0, drawn: this.wonder?.body.geometry.drawRange.count ?? 0,
-      tris: S ? (S.geo.base.attributes.position.count + S.geo.body.attributes.position.count + S.geo.crown.attributes.position.count) / 3 : 0,
-      box: box && [box.min.toArray(), box.max.toArray()], train: S ? S.loco.count + S.car.count : 0,
-    };
-  }
-
-  /** Altura do chão desenhado num ponto do mundo (o platô e a encosta da peça). */
-  private groundY = (x: number, z: number) => this.heightAt(x, z) + this.riseAt(x, z);
-
-  /** Monta o viaduto do vão; a altura do tabuleiro é lida do chão só da primeira vez. */
-  private viaductGeo(st: NonNullable<typeof this.spanState>): ViaductGeo | null {
-    if (!st.deck) {
-      // A boca do túnel pode vir para onde a via encontra o morro: a planta é refeita com ela (os círculos do que sai não mudam).
-      st.deck = viaductDeck(st.plan, this.groundY);
-      st.plan = viaductPlan(st.span, st.deck.portal);
-    }
-    const [ox, oz] = st.plan.at(0);
-    return this.lib.viaduct(st.plan, st.deck, this.groundY, ox, oz, st.span.bend > 0 ? -1 : 1);
-  }
-
-  /** Um objeto da maravilha (pódio, corpo, remate, andaime, trem): instâncias na cor da casa, ou brancas no andaime e no trem. */
-  private wonderMesh(key: string, geo: THREE.BufferGeometry | null, n = 1, shadow = true) {
-    const color = key === 'scaffold' || key === 'wonder:loco' || key === 'wonder:car' ? '#ffffff' : this.theme.ui.accent;
-    const m = new THREE.InstancedMesh(instGeometry(geo ?? new THREE.BufferGeometry(), n), this.lib.material(key), n);
-    for (let i = 0; i < n; i++) setInstColor(m, i, tmpColor.set(color));
-    m.castShadow = shadow && this.quality !== 'low';
-    m.receiveShadow = true;
-    m.frustumCulled = false;
-    this.staticRoot.add(m);
-    return m;
-  }
-
-  /**
-   * Troca um objeto da maravilha por outro com a geometria nova (o viaduto refeito com o chão novo das peças do vão). Um objeto novo, e
-   * não a geometria trocada no mesmo: no WebGL2 o objeto guardava os buffers da geometria jogada fora ("no buffer is bound").
-   */
-  private swapWonderMesh(m: THREE.InstancedMesh, key: string, geo: THREE.BufferGeometry) {
-    this.staticRoot.remove(m);
-    m.geometry.dispose();
-    m.dispose();
-    const n = this.wonderMesh(key, geo);
-    n.visible = m.visible;
-    return n;
-  }
-
-  private stepWonder(dt: number, full = this.board?.rules.wonderStages ?? 6) {
-    const W = this.wonder;
-    if (!W || full <= 0) return;
-    this.wonderShown = Math.min(this.wonderTarget, this.wonderShown + dt * 1.2);
-    const k = this.wonderShown / full;
-    if (W.span) {
-      this.stepSpan(W, W.span, k, k >= 1, dt);
-      return;
-    }
-    const { h, w } = this.lib.wonderSize;
-    const y0 = WONDER_PODIUM;
-    // O canteiro fica na cota do miolo plano da peça (`coreH` em `buildTile`), que muda quando uma vizinha refaz a encosta.
-    const Wy = W.y + this.riseAt(W.x, W.z);
-    W.base.setMatrixAt(0, tmpM.makeTranslation(W.x, Wy, W.z));
-    W.body.setMatrixAt(0, tmpM.makeTranslation(W.x, Wy + y0, W.z).multiply(tmpM2.makeScale(1, Math.max(0.001, k), 1)));
-    W.body.visible = k > 0.001;
-    const done = this.wonderShown >= full;
-    W.crown.visible = done;
-    W.crown.setMatrixAt(0, tmpM.makeTranslation(W.x, Wy, W.z));
-    if (W.scaffold) {
-      // Andaime em volta da obra: três seções por lado, viradas para fora, da altura da obra.
-      W.scaffold.visible = !done;
-      const half = Math.min(0.36, w / 2 + 0.03), sy = Math.max(0.1, h * k + 0.06);
-      let i = 0;
-      for (let side = 0; side < 4; side++) {
-        const ang = (side * Math.PI) / 2;
-        for (const t of [-0.62, 0, 0.62]) {
-          const lx = t * half, lz = half;
-          const c = Math.cos(ang), sn = Math.sin(ang);
-          tmpM.makeTranslation(W.x + lx * c + lz * sn, Wy + y0, W.z - lx * sn + lz * c).multiply(tmpM2.makeRotationY(ang)).multiply(tmpQ.makeScale(1.3, sy, 0.5));
-          W.scaffold.setMatrixAt(i++, tmpM);
-        }
-      }
-      W.scaffold.count = i;
-      W.scaffold.instanceMatrix.needsUpdate = true;
-    }
-    for (const m of [W.base, W.body, W.crown]) m.instanceMatrix.needsUpdate = true;
-    if (W.wall) this.stepWall(W.wall, k, done, dt);
-  }
-
-  /**
-   * O viaduto de paisagem: arco por arco do canteiro para a ponta (`bays`, pela faixa de desenho do corpo), o cimbre de madeira sob o
-   * arco em obra e, pronto, o trem que sai da estação, cruza o vale e entra no túnel, espera lá dentro e volta.
-   */
-  private stepSpan(W: NonNullable<typeof this.wonder>, S: WonderSpanDraw, k: number, done: boolean, dt: number) {
-    const st = this.spanOf();
-    if (!st) return;
-    if (S.dirty) {
-      // Uma peça do vão foi refeita (encosta nova): os pés dos pilares e da rocha seguem o chão; o tabuleiro fica onde estava.
-      S.dirty = false;
-      const geo = this.viaductGeo(st);
-      if (geo) {
-        S.geo = geo;
-        W.base = this.swapWonderMesh(W.base, 'wonder:base', geo.base);
-        W.body = this.swapWonderMesh(W.body, 'wonder:body', geo.body);
-        W.crown = this.swapWonderMesh(W.crown, 'wonder:crown', geo.crown);
-      }
-    }
-    const { geo } = S, [ox, oz] = st.plan.at(0);
-    tmpM.makeTranslation(ox, 0, oz);
-    for (const m of [W.base, W.body, W.crown]) {
-      m.setMatrixAt(0, tmpM);
-      m.instanceMatrix.needsUpdate = true;
-    }
-    const nB = geo.bays.length, total = geo.bays[nB - 1] ?? 0;
-    const f = k * nB, i = Math.floor(f);
-    let n = total;
-    if (i < nB) {
-      const a = i > 0 ? geo.bays[i - 1] : 0;
-      n = a + Math.floor(((geo.bays[i] - a) * (f - i)) / 3) * 3;
-    }
-    W.body.geometry.setDrawRange(0, n);
-    W.body.visible = n > 0;
-    W.crown.visible = done;
-    if (W.scaffold) {
-      // O cimbre: três seções de andaime sob o arco em obra, do chão ao fecho, ao longo da via.
-      W.scaffold.visible = !done;
-      const wk = geo.works[Math.min(nB - 1, i)];
-      let c = 0;
-      if (wk && !done) {
-        const cx = Math.cos(wk.ry), sz = Math.sin(wk.ry), sy = Math.max(0.05, wk.y1 - wk.y0);
-        for (const t of [-0.09, 0, 0.09]) {
-          tmpM.makeTranslation(wk.x + cx * t, wk.y0, wk.z + sz * t).multiply(tmpM2.makeRotationY(-wk.ry)).multiply(tmpQ.makeScale(0.62, sy, 0.62));
-          W.scaffold.setMatrixAt(c++, tmpM);
-        }
-      }
-      W.scaffold.count = c;
-      W.scaffold.instanceMatrix.needsUpdate = true;
-    }
-    this.stepTrain(st.plan, S, done, dt);
-  }
-
-  /** Volta do trem do viaduto, em segundos: parado na estação, a ida, dentro do túnel e a volta (empurrado, como os da Ferrovia Rética). */
-  private static readonly TRAIN = { wait: 7, tunnel: 9, speed: 0.17, gap: 0.078 };
-  private stepTrain(plan: ViaductPlan, S: WonderSpanDraw, done: boolean, dt: number) {
-    const st = this.spanState;
-    if (!done || !st?.deck) {
-      S.loco.count = S.car.count = 0;
-      return;
-    }
-    const R = World.TRAIN, L = plan.len;
-    const s0 = plan.start - 0.03, s1 = plan.portal + 0.26, dist = s1 - s0, run = dist / R.speed;
-    const cycle = 2 * (R.wait + run) + R.tunnel - R.wait;
-    S.clock = (S.clock + dt) % cycle;
-    const t = S.clock, ease = (u: number) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, u)))) / 2;
-    let s = s0, moving = false;
-    if (t < R.wait) s = s0;
-    else if (t < R.wait + run) { s = s0 + dist * ease((t - R.wait) / run); moving = true; }
-    else if (t < R.wait + run + R.tunnel) s = s1;
-    else { s = s1 - dist * ease((t - R.wait - run - R.tunnel) / run); moving = true; }
-    const hide = plan.portal + 0.03;
-    const put = (m: THREE.InstancedMesh, i: number, si: number) => {
-      if (si > hide) {
-        m.setMatrixAt(i, tmpM.makeScale(0, 0, 0));
-        return false;
-      }
-      const [x, z] = plan.at(si / L), h = plan.heading(si / L);
-      tmpQuat.setFromAxisAngle(UP, -h);
-      m.setMatrixAt(i, tmpM.compose(tmpV.set(x, deckAt(plan, st.deck!, si) + VIA.railTop, z), tmpQuat, tmpS.set(1, 1, 1)));
-      return true;
-    };
-    const seen = put(S.loco, 0, s);
-    put(S.car, 0, s - R.gap);
-    put(S.car, 1, s - 2 * R.gap);
-    S.loco.count = 1;
-    S.car.count = 2;
-    S.loco.instanceMatrix.needsUpdate = S.car.instanceMatrix.needsUpdate = true;
-    // Fumaça da chaminé enquanto anda e só de perto (de longe o rolo é menor que um pixel).
-    if (moving && seen && this.rig.dist < 16 && dt > 0) {
-      S.puff -= dt;
-      if (S.puff <= 0) {
-        S.puff = 0.32;
-        const [x, z] = plan.at(s / L), h = plan.heading(s / L);
-        this.life.onSmoke(x + Math.cos(h) * 0.026, deckAt(plan, st.deck, s) + VIA.railTop + 0.056, z + Math.sin(h) * 0.026);
-      }
-    }
-  }
-
-  /** Monta a muralha da planta de agora, no chão de agora. */
-  private wallGeo(st: NonNullable<typeof this.wallState>): WallGeo | null {
-    const o = hexToWorld(st.span.origin.q, st.span.origin.r);
-    return this.lib.wall(st.plan, this.groundY, o.x, o.z);
-  }
-
-  /**
-   * Cria, refaz ou desfaz a muralha conforme o tabuleiro: ela nasce com o canteiro da maravilha e cresce quando chega peça encostada numa
-   * ponta (`wallSpan`). Com `animate`, o trecho novo de uma muralha pronta aparece com poeira e andaime por uns segundos; as peças dela
-   * entram na fila das Encostas, para tirar a decoração de perto do muro (`clearSpan`).
-   */
-  private syncWall(animate: boolean) {
-    const W = this.wonder;
-    if (!W) return;
-    const st = this.wallOf();
-    if (!st) {
-      if (W.wall) {
-        for (const m of [W.wall.base, W.wall.body, W.wall.crown, W.wall.scaffold, W.wall.guard]) {
-          this.staticRoot.remove(m);
-          m.geometry.dispose();
-          m.dispose();
-        }
-        W.wall = undefined;
-      }
-      return;
-    }
-    if (W.wall?.sig === st.sig) return;
-    const geo = this.wallGeo(st);
-    if (!geo) return;
-    const old = W.wall;
-    const was = new Set(old ? (old.sig.split('.m')[1] ?? '').split('.').map(Number) : []);
-    if (old) {
-      old.base = this.swapWonderMesh(old.base, 'muralha:base', geo.base);
-      old.body = this.swapWonderMesh(old.body, 'muralha:body', geo.body);
-      old.crown = this.swapWonderMesh(old.crown, 'muralha:crown', geo.crown);
-      old.geo = geo;
-      old.sig = st.sig;
-    } else {
-      const mk = (key: string, g: THREE.BufferGeometry | null, n = 1) => this.wonderMesh(key, g, n);
-      const guard = mk('muralha:guard', this.lib.geo('muralha:guard'), PATROL.max);
-      const scaffold = mk('scaffold', this.lib.geo('scaffold'), 8);
-      guard.count = scaffold.count = 0;
-      W.wall = { sig: st.sig, geo, base: mk('muralha:base', geo.base), body: mk('muralha:body', geo.body), crown: mk('muralha:crown', geo.crown), scaffold, guard, dirty: false, clock: 0, puff: 0, grow: 0, heads: [] };
-    }
-    // As peças da muralha perdem o que ficaria junto do muro: a fila das Encostas as refaz (a assinatura delas mudou).
-    for (const c of st.span.cells) if (this.baked.has(c.key) && !this.hillQueue.includes(c.key)) this.hillQueue.push(c.key);
-    // A muralha pronta que cresce: poeira e andaime nas peças novas, por uns segundos.
-    if (old && animate) {
-      const fresh = st.span.cells.filter((c) => !was.has(c.key));
-      W.wall!.heads = fresh.map((c) => {
-        const o = hexToWorld(c.q, c.r);
-        let best = 0, bd = Infinity;
-        st.plan.pts.forEach(([x, z], i) => {
-          const d = (x - o.x) ** 2 + (z - o.z) ** 2;
-          if (d < bd) (bd = d), (best = i);
-        });
-        const [x, z] = st.plan.pts[best], g = this.groundY(x, z);
-        this.burst(x, z, 'dust', 26);
-        return { x, z, y0: g - 0.02, y1: geo.walk[best] + MUR.towerH * 0.6, ry: st.plan.heading(st.plan.s[best]) };
-      });
-      W.wall!.grow = W.wall!.heads.length ? 3.5 : 0;
-    }
+    return this.wonderLayer.spanInfo();
   }
 
   /** O meio da passagem da muralha, para a câmera (`window.__muralha`); null sem muralha. */
   wallFocus(): [number, number] | null {
-    const st = this.wonder?.wall && this.wallOf();
-    return st ? st.plan.at(st.plan.gate) : null;
-  }
-
-  /**
-   * A muralha a cada quadro: a obra trecho a trecho da passagem para as pontas (`bays`), o andaime nas frentes da obra e, pronta, os
-   * guardas da ronda entre as torres e os faróis que se revezam de uma ponta à outra (fumaça só de perto).
-   */
-  private stepWall(D: WallDraw, k: number, done: boolean, dt: number) {
-    const st = this.wallOf();
-    if (!st) return;
-    if (D.dirty) {
-      // Uma peça da muralha foi refeita (encosta nova): a muralha segue o chão.
-      D.dirty = false;
-      const geo = this.wallGeo(st);
-      if (geo) {
-        D.geo = geo;
-        D.base = this.swapWonderMesh(D.base, 'muralha:base', geo.base);
-        D.body = this.swapWonderMesh(D.body, 'muralha:body', geo.body);
-        D.crown = this.swapWonderMesh(D.crown, 'muralha:crown', geo.crown);
-      }
-    }
-    const { geo } = D, o = hexToWorld(st.span.origin.q, st.span.origin.r);
-    tmpM.makeTranslation(o.x, 0, o.z);
-    for (const m of [D.base, D.body, D.crown]) {
-      m.setMatrixAt(0, tmpM);
-      m.instanceMatrix.needsUpdate = true;
-    }
-    const nB = geo.bays.length, total = geo.bays[nB - 1] ?? 0;
-    const f = k * nB, i = Math.floor(f);
-    let n = total;
-    if (i < nB) {
-      const a = i > 0 ? geo.bays[i - 1] : 0;
-      n = a + Math.floor(((geo.bays[i] - a) * (f - i)) / 3) * 3;
-    }
-    D.body.geometry.setDrawRange(0, n);
-    D.body.visible = n > 0;
-    D.crown.visible = done;
-    // O andaime: nas frentes da obra em construção ou, na muralha pronta que cresceu, nas peças novas por uns segundos.
-    D.grow = Math.max(0, D.grow - dt);
-    const heads = !done ? geo.works[Math.min(nB - 1, i)] ?? [] : D.grow > 0 ? D.heads : [];
-    let c = 0;
-    for (const wk of heads) {
-      const cx = Math.cos(wk.ry), sz = Math.sin(wk.ry), sy = Math.max(0.05, wk.y1 - wk.y0);
-      for (const t of [-0.1, 0.1]) {
-        if (c >= 8) break;
-        tmpM.makeTranslation(wk.x + cx * t, wk.y0, wk.z + sz * t).multiply(tmpM2.makeRotationY(-wk.ry)).multiply(tmpQ.makeScale(0.7, sy, 0.62));
-        D.scaffold.setMatrixAt(c++, tmpM);
-      }
-    }
-    D.scaffold.count = c;
-    D.scaffold.visible = c > 0;
-    D.scaffold.instanceMatrix.needsUpdate = true;
-    this.stepPatrol(st.plan, D, done, dt);
-  }
-
-  /** Altura do passadiço da muralha em `s`. */
-  private wallWalk(plan: WallPlan, walk: number[], s: number) {
-    let lo = 0, hi = plan.s.length - 1;
-    while (hi - lo > 1) {
-      const m = (lo + hi) >> 1;
-      if (plan.s[m] <= s) lo = m;
-      else hi = m;
-    }
-    const f = Math.min(1, Math.max(0, (s - plan.s[lo]) / Math.max(1e-9, plan.s[hi] - plan.s[lo])));
-    return walk[lo] + (walk[hi] - walk[lo]) * f;
-  }
-
-  /** A ronda: um guarda por trecho entre a passagem e as torres, indo e vindo com uma pausa em cada ponta; e o revezamento dos faróis. */
-  private stepPatrol(plan: WallPlan, D: WallDraw, done: boolean, dt: number) {
-    if (!done) {
-      D.guard.count = 0;
-      return;
-    }
-    D.clock += dt;
-    const stops = [...plan.towers, plan.gate].sort((a, b) => a - b);
-    let g = 0;
-    for (let i = 0; i + 1 < stops.length && g < PATROL.max; i++) {
-      const a = stops[i] + 0.09, b = stops[i + 1] - 0.09, L = b - a;
-      if (L < 0.12) continue;
-      const run = L / PATROL.speed, cyc = 2 * (run + PATROL.pause);
-      const t = (D.clock + i * 7.3) % cyc;
-      let s = a, dir = 1;
-      if (t < PATROL.pause) s = a;
-      else if (t < PATROL.pause + run) s = a + L * ((t - PATROL.pause) / run);
-      else if (t < 2 * PATROL.pause + run) (s = b), (dir = -1);
-      else (s = b - L * ((t - 2 * PATROL.pause - run) / run)), (dir = -1);
-      const [x, z] = plan.at(s), h = plan.heading(s) + (dir < 0 ? Math.PI : 0), off = -plan.side * 0.014;
-      const nx = -Math.sin(plan.heading(s)), nz = Math.cos(plan.heading(s));
-      tmpQuat.setFromAxisAngle(UP, -h);
-      D.guard.setMatrixAt(g++, tmpM.compose(tmpV.set(x + nx * off, this.wallWalk(plan, D.geo.walk, s) + 0.002, z + nz * off), tmpQuat, tmpS.set(1, 1, 1)));
-    }
-    D.guard.count = g;
-    D.guard.instanceMatrix.needsUpdate = true;
-    // Os faróis: de tempos em tempos o sinal corre de uma ponta à outra, uma torre depois da outra (cada ciclo num sentido).
-    if (this.rig.dist >= 18 || dt <= 0 || !D.geo.beacons.length) return;
-    D.puff -= dt;
-    if (D.puff > 0) return;
-    D.puff = BEACON.puff;
-    const B = [...D.geo.beacons].sort((a, b) => a[3] - b[3]);
-    const lap = Math.floor(D.clock / BEACON.cycle), t = D.clock % BEACON.cycle;
-    B.forEach((p, j) => {
-      const at = (lap % 2 ? B.length - 1 - j : j) * BEACON.relay;
-      if (t >= at && t < at + BEACON.burn) this.life.onSmoke(p[0], p[1] + 0.01, p[2]);
-    });
+    return this.wonderLayer.wallFocus();
   }
 
   private chunkKey(q: number, r: number) {
@@ -4399,8 +3717,7 @@ export class World {
       rec.paint = groundMap.add(b, m, this.waterColor, this.retainsGround);
       this.surfaces.set(p.key, b.hill);
       // O viaduto de paisagem assenta no chão das peças do vão: refeito no próximo passo.
-      if (this.wonder?.span && this.spanState?.keys.has(p.key)) this.wonder.span.dirty = true;
-      if (this.wonder?.wall && this.wallState?.keys.has(p.key)) this.wonder.wall.dirty = true;
+      this.wonderLayer.markDirty(p.key);
       if (channel) {
         this.life.refreshRiver(p);
         this.syncHarbors(this.board);
@@ -4672,7 +3989,7 @@ export class World {
     const flow = this.settleFlow(p);
     const widths = this.vivaOn ? flowBase(this.widthsAt(p.q, p.r, p.def, p.rot), p.rot) : this.settleWidths(p);
     // Ovos de peça desta jogada: o kit entra na peça; o resto (evento, céu, som) dispara quando ela assenta.
-    if (this.board) this.feedEggs(this.board.list, p.index + 1, true);
+    if (this.board) this.eggLayer.feed(this.board.list, p.index + 1, true);
     const eggs = this.eggKits.get(p.key);
     const lvs = this.levelsFor(p.q, p.r, p.rot, p.def);
     const hillSig = this.hillSig(p.def, p);
@@ -4751,7 +4068,7 @@ export class World {
     this.board = board;
     const affected = new Set<Placed>();
     this.updateBays(new Set([...this.bays.keys(), ...board.frontier]), (q, r) => board.tiles.has(hkey(q, r)), affected);
-    this.feedEggs(board.list);
+    this.eggLayer.feed(board.list);
     for (const p of list) this.bake(p, this.buildPlaced(p), false);
     // As peças que já estavam no mapa e encostam nas novas mudam de encosta.
     const fresh = new Set(list);
@@ -4783,143 +4100,59 @@ export class World {
 
   // ---------------------------------------------------------------- easter eggs
 
-  private eggs: EggTracker | null = null;
-  /** Kits de ovo por peça (chave da peça): decididos pela partida, então o replay os reconstrói. */
-  private eggKits = new Map<number, NonNullable<BuildOpts['eggs']>>();
-  /** Ovos de uma jogada ao vivo, esperando a peça assentar para dispararem. */
-  private eggPending = new Map<number, EggSpec[]>();
-  /** Onde cada ovo de peça apareceu nesta partida (a última peça que o disparou): o "ver no mapa" do Almanaque. */
-  private eggAt = new Map<string, number>();
   /** Um ovo disparou numa jogada ao vivo (ou pelo relógio): o jogo mostra o aviso e toca os sons. */
   onEgg?: (egg: EggSpec, sounds: ('sinos' | 'brilho' | 'coro')[], announce: boolean) => void;
-  /** Tom de céu de um ovo: `k` vai ao `target` aos poucos; `left` > 0 conta os segundos até soltar. */
-  private eggSky = { tint: new THREE.Color(), strength: 0.5, k: 0, target: 0, left: 0, aurora: 0 };
-  private eggSkyBuf: Sky | null = null;
+  /** Os segredos moram em `eggLayer.ts`; o que eles leem do mundo chega por este `EggHost`. */
+  private readonly eggLayer = new EggLayer(this.eggHost());
+  private eggHost(): EggHost {
+    const w = this;
+    return {
+      get theme() { return w.theme; },
+      get life() { return w.life; },
+      get reducedMotion() { return w.reducedMotion; },
+      get flatDraw() { return w.flatDraw; },
+      get levelsEnabled() { return w.levelsEnabled; },
+      levelOf: (q, r) => w.levelOf(q, r),
+      burst: (x, z, kind, n, y, lift) => w.burst(x, z, kind, n, y, lift),
+      halo: (x, z, strength) => w.halo(x, z, strength),
+      applySky: () => w.applySky(),
+      queueSluice: (x, z, t) => { w.sluiceFx.push({ x, z, t }); },
+      onEgg: (egg, sounds, announce) => w.onEgg?.(egg, sounds, announce),
+    };
+  }
 
-  private eggReset() {
-    this.eggs = null;
-    this.eggKits.clear();
-    this.eggPending.clear();
-    this.eggAt.clear();
+  /** Kits de ovo por peça (chave da peça): decididos pela partida, então o replay os reconstrói. */
+  private get eggKits() {
+    return this.eggLayer.kits;
   }
 
   /** A casa em que o ovo apareceu nesta partida, ou null (ovo de relógio, ou ainda não aconteceu). */
   eggSpot(id: string): { q: number; r: number } | null {
-    const key = this.eggAt.get(id);
-    if (key === undefined) return null;
-    const [q, r] = unkey(key);
-    return { q, r };
+    return this.eggLayer.spot(id);
   }
 
   private eggClear() {
-    this.eggReset();
+    this.eggLayer.clear();
     this.ascentsPlayed = 0;
     this.sluiceFx.length = 0;
     U.sluice.value.w = 0;
-    this.eggSky.k = this.eggSky.target = 0;
-  }
-
-  /**
-   * Alimenta o rastreador com as peças que faltam, na ordem (até `upto`), e guarda os kits. Com `live`, os ovos
-   * da jogada ficam pendentes para disparar quando a peça pousar; sem ele (replay, desfazer) só os kits entram.
-   */
-  private feedEggs(list: readonly Placed[], upto = list.length, live = false) {
-    const specs = this.theme?.eggs;
-    if (!specs?.length) return;
-    // O degrau é o desenhado: no Relevo e na Terra (chão no nível 0) nenhuma borda está em degrau.
-    const tr = (this.eggs ??= new EggTracker(specs, (q, r) => (this.flatDraw || !this.levelsEnabled ? 0 : this.levelOf(q, r))));
-    if (tr.count > list.length) {
-      tr.reset();
-      this.eggKits.clear();
-      this.eggPending.clear();
-      this.eggAt.clear();
-    }
-    while (tr.count < Math.min(upto, list.length)) {
-      const p = list[tr.count];
-      for (const h of tr.add({ q: p.q, r: p.r, index: p.index, edges: p.edges, seed: p.def.seed })) {
-        this.eggAt.set(h.egg.id, p.key);
-        for (const x of h.egg.effect) {
-          if (x.kind !== 'kit' && x.kind !== 'bichos' && x.kind !== 'rastro' && x.kind !== 'barco') continue;
-          const kits = this.eggKits.get(p.key) ?? [];
-          kits.push(
-            x.kind === 'kit' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, where: x.where, size: x.size }
-              : x.kind === 'rastro' ? { id: h.egg.id, kit: x.kit, scale: x.scale, color: x.color, trail: x.n }
-                : x.kind === 'barco' ? { id: h.egg.id, boat: true }
-                  : { id: h.egg.id, life: { animal: x.animal, n: x.n ?? 2, colors: x.colors, time: x.time } },
-          );
-          this.eggKits.set(p.key, kits);
-        }
-        if (live) this.eggPending.set(p.key, [...(this.eggPending.get(p.key) ?? []), h.egg]);
-      }
-    }
-  }
-
-  /** A peça acabou de pousar: dispara os ovos dela. */
-  private fireEggs(p: Placed) {
-    const eggs = this.eggPending.get(p.key);
-    if (!eggs) return;
-    this.eggPending.delete(p.key);
-    const { x, z } = hexToWorld(p.q, p.r);
-    for (const e of eggs) {
-      if (e.effect.some((f) => f.kind === 'kit' || f.kind === 'bichos')) {
-        this.burst(x, z, 'sparkle', 30, 0.1);
-        this.halo(x, z, 1.4);
-      }
-      this.playEgg(e, x, z, true, p);
-    }
   }
 
   /** Executa os efeitos visuais de um ovo (evento e céu) em (x, z) e entrega os sons ao jogo. Só cosmético. */
   playEgg(egg: EggSpec, x: number, z: number, announce = true, tile?: Placed) {
-    const sounds: ('sinos' | 'brilho' | 'coro')[] = [];
-    for (const f of egg.effect) {
-      if (f.kind === 'som') sounds.push(f.sound);
-      else if (f.kind === 'ceu') this.setEggSky(f.tint, f.strength ?? 0.5, f.seconds ?? 20, f.aurora ?? 0);
-      else if (f.kind === 'evento' && !this.reducedMotion) {
-        if (f.event === 'bando-dourado') this.life.flush(x, z, true);
-        else if (f.event === 'moinhos-festa') {
-          // Os moinhos em volta param na posição de alegria e pétalas sobem do campo.
-          this.life.celebrate(x, z);
-          this.burst(x, z, 'sparkle', 46, 0.08);
-        }
-        else if (f.event === 'revoada') this.life.flush(x, z, false, 16);
-        else if (f.event === 'cheia') {
-          // A cheia: a onda do pouso passa e, 1,2 s depois, outra corre pelo chão a partir da peça, com brilhos na água
-          // (a mesma fila de ondas atrasadas da comporta) e um bando que levanta voo da margem.
-          this.sluiceFx.push({ x, z, t: 1.2 });
-          this.burst(x, z, 'sparkle', 24, 0.04);
-          this.life.flush(x, z, false, 6);
-        }
-        else if (f.event === 'maria-fumaca') {
-          // Atravessa a peça pelos trilhos: de uma borda de trilho à outra (ou ao longo de uma qualquer, sem a peça).
-          const rail = tile ? [0, 1, 2, 3, 4, 5].filter((i) => tile.edges[i] === T.Rail) : [];
-          const dir = (i: number) => {
-            const w = hexToWorld(DIRS[i][0], DIRS[i][1]);
-            const l = Math.hypot(w.x, w.z) || 1;
-            return [w.x / l, w.z / l];
-          };
-          const [a, b] = rail.length >= 2 ? [dir(rail[0]), dir(rail[1])] : [[1, 0], [-1, 0]];
-          this.life.passage('egg:trem', 1, [x + a[0] * 0.9, z + a[1] * 0.9], [x + b[0] * 0.9, z + b[1] * 0.9], 0.34, 0.1, 0.012, WHITE, 0.002, 0, 0.06);
-        } else if (f.event === 'festa-junina') {
-          // Balões de papel em quatro cores sobem à deriva do vento, em fila, e a fogueira da festa faísca.
-          const a = Math.random() * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
-          ['#ff5a4a', '#ffc83a', '#3fa0e8', '#ee6fb0'].forEach((c, i) => this.life.passage('egg:balao', 2, [x + ux * 0.6 + uz * (i - 1.5) * 0.12, z + uz * 0.6 - ux * (i - 1.5) * 0.12], [x + ux * 4.5, z + uz * 4.5], 0.05, 0.5 + i * 0.07, 0.05 + i * 0.1, tc(c), 0.003, 0.11));
-          this.burst(x, z, 'sparkle', 40, 0.05);
-        } else if (f.event === 'corvos') this.life.flush(x, z, false, 2);
-        else if (f.event === 'treno') {
-          // Um trenó de rena cruza o céu bem alto, de um lado ao outro do foco, com a luz vermelha à frente.
-          const a = Math.random() * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
-          this.life.passage('egg:sled', 1, [x - ux * 5, z - uz * 5], [x + ux * 5, z + uz * 5], 0.5, 0.1, 1.5, WHITE, 0.03);
-        }
-        else if (f.event === 'procissao') {
-          // Cinco aldeões com lanterna cruzam a peça numa direção qualquer (cosmético: o sorteio não é da semente).
-          const a = Math.random() * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
-          this.life.passage('egg:folk', 5, [x - ux * 1.2, z - uz * 1.2], [x + ux * 1.2, z + uz * 1.2], 0.07, 0.075, 0, tc(f.color ?? this.theme.ui.accent), 0.004);
-        }
-      }
-    }
-    this.onEgg?.(egg, sounds, announce);
+    this.eggLayer.play(egg, x, z, announce, tile);
   }
+
+  /** Tom de céu por cima da hora do dia; `seconds` 0 segura até `clearEggSky`. */
+  setEggSky(tint: string, strength: number, seconds: number, aurora = 0) {
+    this.eggLayer.setSky(tint, strength, seconds, aurora);
+  }
+
+  clearEggSky() {
+    this.eggLayer.clearSky();
+  }
+
+  // ---------------------------------------------------------------- comportas
 
   /**
    * A peça pousou com comportas (`Theme.sluice`) abertas para vizinhas em outro platô: brilho na comporta logo e, quando a água já desceu,
@@ -4967,52 +4200,6 @@ export class World {
       this.ripple(f.x, f.z, 0.8);
       this.burst(f.x, f.z, 'sparkle', 14, 0.03);
     }
-  }
-
-  /** Tom de céu por cima da hora do dia; `seconds` 0 segura até `clearEggSky`. */
-  setEggSky(tint: string, strength: number, seconds: number, aurora = 0) {
-    this.eggSky.aurora = aurora;
-    this.eggSky.tint.set(tint);
-    this.eggSky.strength = strength;
-    this.eggSky.target = 1;
-    this.eggSky.left = seconds;
-  }
-
-  clearEggSky() {
-    this.eggSky.target = 0;
-    this.eggSky.left = 0;
-  }
-
-  private stepEggSky(dt: number) {
-    const e = this.eggSky;
-    if (e.left > 0) {
-      e.left -= dt;
-      if (e.left <= 0) e.target = 0;
-    }
-    if (e.k === e.target) return;
-    e.k += Math.max(-dt * 0.5, Math.min(dt * 0.5, e.target - e.k));
-    this.applySky();
-  }
-
-  /** O céu do tema com o tom do ovo por cima (mais fraco que o clima tocável, que tem a vez quando está ativo). */
-  private eggSkyOver(s: Sky): Sky {
-    const o = (this.eggSkyBuf ??= { ...s, bg: s.bg.clone(), fill: s.fill.clone(), line: s.line.clone(), sun: s.sun.clone(), sunDir: s.sunDir.clone(), hemiSky: s.hemiSky.clone(), hemiGround: s.hemiGround.clone() });
-    const k = this.eggSky.k * this.eggSky.k * (3 - 2 * this.eggSky.k);
-    const f = k * this.eggSky.strength;
-    o.bg.copy(s.bg).lerp(this.eggSky.tint, f * 0.6);
-    o.fill.copy(s.fill).lerp(this.eggSky.tint, f * 0.45);
-    o.line.copy(s.line).lerp(this.eggSky.tint, f * 0.4);
-    o.sun.copy(s.sun).lerp(this.eggSky.tint, f * 0.8);
-    o.hemiSky.copy(s.hemiSky).lerp(this.eggSky.tint, f);
-    o.hemiGround.copy(s.hemiGround).lerp(this.eggSky.tint, f * 0.3);
-    o.sunDir.copy(s.sunDir);
-    o.sunI = s.sunI;
-    o.key = s.key;
-    o.hemiI = s.hemiI;
-    o.night = s.night;
-    o.haze = s.haze;
-    o.mist = s.mist;
-    return o;
   }
 
   // ---------------------------------------------------------------- fantasma
@@ -5109,175 +4296,24 @@ export class World {
     }
   }
 
-  /**
-   * Terra contínua: a vista da jogada do fantasma (de `Game.terraView`), ou null. Só é desenhada depois que o fantasma para na casa
-   * (`GHOST_SETTLE_MS`, o mesmo atraso do campo do chão): uma varredura rápida do mouse não monta nada.
-   */
+  /** Terra contínua: a vista da jogada do fantasma (de `Game.terraView`), ou null. O contorno e o pouso moram em `terraTrace.ts`. */
   setTerraView(view: TerraView | null, q = 0, r = 0, rot = 0) {
-    const same = this.traceWant && view && this.traceWant.q === q && this.traceWant.r === r && this.traceWant.rot === rot;
-    if (same) return;
-    if (this.traceShown) this.trace.hide();
-    this.traceShown = false;
-    this.traceWant = view ? { view, q, r, rot } : null;
+    this.terraTrace.setTerraView(view, q, r, rot);
   }
 
   /** Depuração (`window.__trace`): o fantasma da paisagem (quer, mostra, tempo parado) e o que a malha tem. */
   traceInfo() {
-    return { want: !!this.traceWant, shown: this.traceShown, ghostOn: !!this.ghost?.group.visible, cell: this.ghostCell ? [this.ghostCell.q, this.ghostCell.r] : null, wantCell: this.traceWant ? [this.traceWant.q, this.traceWant.r] : null, settledMs: Math.round(performance.now() - this.ghostSince), err: this.traceErr, ticks: this.traceTicks, ...this.trace.stats };
+    return this.terraTrace.traceInfo();
   }
 
   /** Opção: o contorno do grupo de uma missão (de `Board.groupView`) no chão, por 8 s. */
   showQuestTrace(view: PatchView) {
-    this.trace.showQuest(view, this.traceTint(), this.traceWorld());
+    this.terraTrace.showQuestTrace(view);
   }
 
-  /** O mundo visto pelas fitas: o deslocamento do desenho fluido, a altura do chão lida do mapa do chão (já com o fantasma) e a da casa. */
-  private traceWorld(): TraceWorld {
-    const out: [number, number] = [0, 0];
-    const texel = (GROUND_EXTENT * 2) / GROUND_SIZE;
-    return {
-      warp: (x, z) => (this.warp ? this.warp.at(x, z, out) : [0, 0]),
-      ground: (x, z) => {
-        const u = Math.round((x + GROUND_EXTENT) / texel - 0.5), v = Math.round((z + GROUND_EXTENT) / texel - 0.5);
-        if (u < 1 || v < 1 || u >= GROUND_SIZE - 1 || v >= GROUND_SIZE - 1) return NaN;
-        // O maior dos vizinhos em cruz: a encosta sobe até um texel (0,1) de distância, e a fita não pode afundar nela.
-        const i = v * GROUND_SIZE + u;
-        let y = -Infinity;
-        for (const k of [i, i - 1, i + 1, i - GROUND_SIZE, i + GROUND_SIZE]) {
-          const h = THREE.DataUtils.fromHalfFloat(groundMap.relief[k]);
-          if (h > y && h > -0.1) y = h;
-        }
-        return y === -Infinity ? THREE.DataUtils.fromHalfFloat(groundMap.relief[i]) : y;
-      },
-      levelAt: (x, z) => {
-        const [q, r] = worldToHex(x, z);
-        return this.heightOf(q, r);
-      },
-    };
-  }
-
-  private traceTint(): THREE.Color[] {
-    return this.theme.terrainColors.slice(0, 4).map((c) => tc(c));
-  }
-
-  /** Cada quadro: monta a vista do fantasma quando ele parou, e anda o laço dourado e a peça que volta à pilha do pouso. */
-  private traceTicks = 0;
-  private stepTrace(dt: number) {
-    this.traceTicks++;
-    const w = this.traceWant;
-    if (w && !this.traceShown && this.ghost?.group.visible && this.ghostCell && this.ghostCell.q === w.q && this.ghostCell.r === w.r && performance.now() - this.ghostSince >= World.GHOST_SETTLE_MS) {
-      const c = hexToWorld(w.q, w.r);
-      this.traceShown = true;
-      try {
-        const [fx, fz] = this.warp ? this.warp.at(c.x, c.z, [0, 0]) : [0, 0];
-        const cx = c.x + fx, cz = c.z + fz;
-        // O chão do mapa foi estampado na altura da casa; o fantasma está em `ghostTarget.y` (flutua e, com relevo por peça, tem o nível próprio).
-        const float = Math.max(0, this.ghostTarget.y - this.heightOf(w.q, w.r));
-        const INR = Math.sqrt(3) / 2;
-        const tw = this.traceWorld();
-        // O fantasma flutua sobre a casa: o contorno que passa por ela sobe junto (a borda do hexágono desce em suave).
-        tw.lift = (x, z) => {
-          let h = 0;
-          for (let k = 0; k < 6; k++) h = Math.max(h, (x - cx) * Math.cos(Math.PI / 6 + (Math.PI / 3) * k) + (z - cz) * Math.sin(Math.PI / 6 + (Math.PI / 3) * k));
-          return float * (1 - THREE.MathUtils.smoothstep(h, INR + 0.04, INR + 0.22));
-        };
-        this.trace.show(w.view, this.traceTint(), tw, c.x, c.z);
-      } catch (e) {
-        this.traceErr = String(e);
-      }
-    }
-    const age = this.trace.busy ? this.trace.step(dt, this.traceTint(), this.traceWorld()) : null;
-    this.stepLandFx(dt, age);
-  }
-
-  /** Depuração (`window.__pouso(idade)`): o pouso que fecha uma mancha na idade dada (s): laço, ondulação do chão e peça que sobe, sem esperar o relógio. */
+  /** Depuração (`window.__pouso(idade)`): o pouso que fecha uma mancha na idade dada (s), sem esperar o relógio. */
   seekLand(age: number) {
-    if (!this.trace.seek(age, this.traceTint(), this.traceWorld())) return false;
-    const L = this.landFx;
-    L.rippled = false;
-    L.burst = false;
-    L.t = -1;
-    this.stepLandFx(0, age);
-    if (L.burst) {
-      L.t = Math.max(0, age - 0.9);
-      this.stepLandFx(0, age);
-    }
-    const c = this.trace.fxCenter();
-    if (c && age >= 0.45) {
-      const [dx, dz] = this.traceWorld().warp(c.x, c.z);
-      this.ripple(c.x + dx, c.z + dz, 1.3, age - 0.45);
-    }
-    return true;
-  }
-
-  /** O pouso que fecha uma mancha: o chão respira (a onda de sempre) quando o laço está na metade, e a peça sobe da mancha para a pilha. */
-  private landFx = { rippled: false, burst: false, tile: null as THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicNodeMaterial> | null, t: -1, from: new THREE.Vector3() };
-  private stepLandFx(dt: number, age: number | null) {
-    const L = this.landFx;
-    const c = age !== null ? this.trace.fxCenter() : null;
-    if (age !== null && c) {
-      const tw = this.traceWorld();
-      const [dx, dz] = tw.warp(c.x, c.z);
-      if (!L.rippled && age >= 0.45) {
-        L.rippled = true;
-        this.ripple(c.x + dx, c.z + dz, 1.3);
-      }
-      if (!L.burst && age >= 0.9) {
-        L.burst = true;
-        this.burst(c.x + dx, c.z + dz, 'sparkle', 28, 0.2);
-        let y = tw.ground(c.x + dx, c.z + dz);
-        if (!(y > -0.1)) y = tw.levelAt(c.x, c.z);
-        L.from.set(c.x + dx, y + 0.2, c.z + dz);
-        L.t = 0;
-        if (!L.tile) {
-          const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
-          L.tile = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.09, 6).rotateY(Math.PI / 6), m);
-          L.tile.renderOrder = 4;
-          L.tile.frustumCulled = false;
-          this.scene.add(L.tile);
-        }
-        L.tile.material.color.set('#ffcf5a').lerp(tc(this.theme.sparkle), 0.25).multiplyScalar(0.8);
-      }
-    } else if (age === null && (L.rippled || L.burst)) {
-      L.rippled = false;
-      L.burst = false;
-    }
-    const tile = L.tile;
-    if (!tile) return;
-    if (L.t < 0) {
-      tile.visible = false;
-      return;
-    }
-    L.t += dt;
-    const D = 1.6;
-    const u = L.t / D;
-    if (u >= 1) {
-      L.t = -1;
-      tile.visible = false;
-      return;
-    }
-    // Sobe da mancha e vai para o canto da tela onde fica a pilha (o ponto sai da câmera, então vale no jogo e no vídeo).
-    const up = 1 - Math.pow(1 - Math.min(1, u / 0.3), 3);
-    const fly = THREE.MathUtils.smoothstep(u, 0.3, 1);
-    const top = tmpTop.copy(L.from);
-    top.y += 1.4 * up;
-    const goal = tmpGoal.set(0.74, -0.62, 0.5).unproject(this.camera).sub(this.camera.position).normalize().multiplyScalar(this.rig.eye * 0.85).add(this.camera.position);
-    tile.position.lerpVectors(top, goal, fly);
-    tile.position.y += Math.sin(fly * Math.PI) * 0.6;
-    tile.scale.setScalar(1 - 0.7 * fly);
-    tile.rotation.y = fly * 2.2;
-    tile.visible = true;
-    tile.material.opacity = 0.9 * (1 - THREE.MathUtils.smoothstep(u, 0.82, 1));
-  }
-
-  /** Terra contínua: o laço dourado corre pelo contorno das manchas que a jogada fechou, o chão respira e uma peça sobe para a pilha. */
-  private landClosed(views: readonly PatchView[]) {
-    if (!views.length || this.reducedMotion) return;
-    this.landFx.rippled = false;
-    this.landFx.burst = false;
-    this.landFx.t = -1;
-    // Espera a peça cair (o campo dela ainda não está no mapa do chão) para o laço acompanhar o chão de verdade.
-    this.trace.play(views, 0.5);
+    return this.terraTrace.seekLand(age);
   }
 
   /** A candidata e as peças afetadas pela mesma jogada hipotética, já com as manchas da Terra e as emendas dos rios. */
@@ -5529,7 +4565,7 @@ export class World {
       }
     }
     // Terra contínua: a mancha que a jogada fechou (o laço dourado, o chão que respira, a peça que volta).
-    if (res.terra?.closedPatches) this.landClosed(res.terra.closedViews());
+    if (res.terra?.closedPatches) this.terraTrace.landClosed(res.terra.closedViews());
     if (res.eraUp !== null) {
       this.eraUp(res.eraUp);
       if (!this.reducedMotion) {
@@ -5897,80 +4933,28 @@ export class World {
 
   // ---------------------------------------------------------------- tempo de GPU
 
-  /** Ligado só com `?bench`/`?gpu` (o renderizador nasce com trackTimestamp); sem suporte da placa, fica desligado. */
-  gpuOn = false;
-  private gpuBusy = false;
-  private gpuLastFrame = -1;
-  /** Média móvel do tempo de GPU por quadro (ms), para o `?debug`; 0 sem medidor. */
-  gpuAvg = 0;
-  /** Soma dos passes de cada quadro resolvido, em ms. */
-  private gpuFrames: number[] = [];
-  /** Por tipo de passe (contexto de desenho): rótulo e a duração em cada quadro resolvido. */
-  private gpuPasses = new Map<number, { label: string; ms: number[] }>();
-  private gpuLabels = new Map<number, string>();
-
-  private initGpuTimer() {
-    const b = this.renderer.backend as unknown as { trackTimestamp?: boolean };
-    if (!b.trackTimestamp) return;
-    this.gpuOn = true;
-    // Rótulo de cada passe (contexto de desenho): o que se desenha e em que alvo. O uid do passe é `r:<chamada>:<contexto>:f<quadro>`.
-    const insp = this.renderer.inspector as unknown as { beginRender: (uid: string, scene: THREE.Object3D, camera: THREE.Camera, rt: unknown) => void };
-    const orig = insp.beginRender.bind(insp);
-    insp.beginRender = (uid, scene, camera, rt) => {
-      orig(uid, scene, camera, rt);
-      const id = Number(uid.split(':')[2]);
-      if (this.gpuLabels.has(id)) return;
-      const t = rt as { width: number; height: number; textures?: unknown[]; samples?: number } | null;
-      const mesh = scene as THREE.Mesh;
-      const what = scene === this.scene ? ((camera as THREE.OrthographicCamera).isOrthographicCamera ? 'sombra' : 'cena') : scene === this.cloudScene ? 'nuvens' : mesh.isMesh ? ((mesh.material as THREE.Material).name || (mesh.material as THREE.Material).type) : scene.type;
-      this.gpuLabels.set(id, `${what} ${t ? `${t.width}x${t.height}` : 'tela'}${t && t.textures && t.textures.length > 1 ? ` mrt${t.textures.length}` : ''}${t?.samples ? ` x${t.samples}` : ''}`);
+  /** O medidor de passes da GPU mora em `gpuTimer.ts` (`?bench`/`?gpu`). */
+  private readonly gpuTimer = new GpuTimer(this.gpuHost());
+  private gpuHost(): GpuHost {
+    const w = this;
+    return {
+      get renderer() { return w.renderer; },
+      get scene() { return w.scene; },
+      get cloudScene() { return w.cloudScene; },
     };
   }
-
-  /** Pede ao renderizador o tempo dos passes dos quadros enviados (um pedido por vez); cada pedido cobre vários quadros. */
-  private pollGpu() {
-    if (this.gpuBusy) return;
-    this.gpuBusy = true;
-    const pool = (this.renderer.backend as unknown as { timestampQueryPool?: Record<string, { timestamps: Map<string, number> } | undefined> }).timestampQueryPool?.render;
-    this.renderer.resolveTimestampsAsync('render').then(
-      () => {
-        // Os uids são `r:<chamada>:<contexto>:f<quadro>`: agrupa por quadro e, dentro dele, soma por contexto.
-        const frames = new Map<number, Map<number, number>>();
-        for (const [uid, d] of pool?.timestamps ?? []) {
-          const [, , id, f] = uid.split(':');
-          const fr = Number(f.slice(1));
-          let per = frames.get(fr);
-          if (!per) frames.set(fr, (per = new Map()));
-          per.set(Number(id), (per.get(Number(id)) ?? 0) + d);
-        }
-        for (const [fr, per] of frames) {
-          if (fr <= this.gpuLastFrame) continue;
-          this.gpuLastFrame = fr;
-          let total = 0;
-          for (const [id, d] of per) {
-            total += d;
-            let p = this.gpuPasses.get(id);
-            if (!p) this.gpuPasses.set(id, (p = { label: this.gpuLabels.get(id) ?? String(id), ms: [] }));
-            p.ms.push(d);
-          }
-          this.gpuFrames.push(total);
-          this.gpuAvg = this.gpuAvg ? this.gpuAvg + (total - this.gpuAvg) * 0.1 : total;
-        }
-        if (this.gpuFrames.length > 4000) {
-          this.gpuFrames.splice(0, 2000);
-          for (const p of this.gpuPasses.values()) p.ms.splice(0, 2000);
-        }
-      },
-      () => {},
-    ).finally(() => (this.gpuBusy = false));
+  /** Ligado só com `?bench`/`?gpu`; sem suporte da placa, fica desligado. */
+  get gpuOn() {
+    return this.gpuTimer.on;
+  }
+  /** Média móvel do tempo de GPU por quadro (ms), para o `?debug`; 0 sem medidor. */
+  get gpuAvg() {
+    return this.gpuTimer.avg;
   }
 
   /** Tempo de GPU dos quadros resolvidos desde `gpuTake()` (ms por quadro, soma dos passes) e por passe; zera o acúmulo. */
   gpuTake(): { frames: number[]; passes: { label: string; ms: number[] }[] } {
-    const out = { frames: this.gpuFrames, passes: [...this.gpuPasses.values()] };
-    this.gpuFrames = [];
-    this.gpuPasses = new Map();
-    return out;
+    return this.gpuTimer.take();
   }
 
   /** Tamanho do quadro desenhado (pixels), a densidade de pixels usada e o tamanho do canvas na tela. */
@@ -6001,7 +4985,7 @@ export class World {
     for (const c of this.chunks.values()) tris += c.triangles();
     let inst = 0;
     for (const p of this.pools.values()) inst += p.count;
-    return { calls: info.render.drawCalls, triangles: info.render.triangles, chunks: this.chunks.size, pools: this.pools.size, instances: inst, groundTris: tris, life: this.life.counts(), eggSky: this.eggSky.k, backend: this.backend, shadowDraws: shadowCount.draws, shadowPasses: shadowCount.passes, range: this.range.stats() };
+    return { calls: info.render.drawCalls, triangles: info.render.triangles, chunks: this.chunks.size, pools: this.pools.size, instances: inst, groundTris: tris, life: this.life.counts(), eggSky: this.eggLayer.sky.k, backend: this.backend, shadowDraws: shadowCount.draws, shadowPasses: shadowCount.passes, range: this.range.stats() };
   }
 
   setPreview(def: TileDef | null, angle: number, stack: number) {
@@ -6154,7 +5138,7 @@ export class World {
     A.far.value = near + eye * 2.7;
     this.stepNeighbors(dt);
     this.restamp();
-    this.stepTrace(dt);
+    this.terraTrace.stepTrace(dt);
     groundMap.flush();
     riverMap.flush();
     // Fachos dos faróis: giram pelo tempo do mundo (param na foto) e só existem à noite.
@@ -6168,7 +5152,7 @@ export class World {
     // Aurora boreal: a cúpula acompanha a câmera e só existe à noite, quando o tema a pede.
     this.auroraDome.visible = this.quality !== 'low' && U.aurora.value > 0.01;
     this.auroraDome.position.copy(this.camera.position);
-    this.stepEggSky(dt);
+    this.eggLayer.stepSky(dt);
     // As nuvens aparecem quando a câmera sobe bem acima delas (não no nível Baixo).
     // Vistas de cima: com a câmera inclinada até perto delas, as nuvens somem.
     const cloudHigh = THREE.MathUtils.smoothstep(this.camera.position.y, CLOUD_TOP + 1.5, CLOUD_TOP + 4);
@@ -6341,7 +5325,7 @@ export class World {
     this.stepHalos(dt);
     this.stepSprings(dt);
     this.stepCenter(dt);
-    this.stepWonder(dt);
+    this.wonderLayer.stepWonder(dt);
 
     // Peças caindo (a curva está em `landing.ts`).
     const still: Drop[] = [];
@@ -6364,7 +5348,7 @@ export class World {
           this.ripple(g.position.x, g.position.z, 1, tt);
           if (landing === 'base') this.burst(g.position.x, g.position.z, 'dust', 22);
           else this.sprites.dustRing(g.position.x, g.position.z, tc(this.theme.smoke), 30, this.heightAt(g.position.x, g.position.z));
-          this.fireEggs(d.placed);
+          this.eggLayer.fire(d.placed);
           if (this.theme.sluice) this.playSluice(d.placed);
           if (this.theme.ascent) this.noteAscents(d.placed);
           if (landing !== 'base') this.landBirds(d.placed, d.fx);
@@ -6494,7 +5478,7 @@ export class World {
     }
     // As malhas aposentadas saem depois do desenho: as que as substituíram já seguram os programas de shader.
     sweepRetired();
-    if (this.gpuOn) this.pollGpu();
+    if (this.gpuTimer.on) this.gpuTimer.poll();
 
     this.preview.render(realDt);
   }

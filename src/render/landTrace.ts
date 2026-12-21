@@ -307,7 +307,7 @@ class Ribbon {
 /** Disco suave da umidade: esverdeia de leve a terra que a água vai molhar. */
 const MOIST_MAX = 48;
 
-/** O conjunto do fantasma da paisagem e do laço do pouso: o `World` cria um e chama `show`, `play` e `step`. */
+/** O conjunto do fantasma da paisagem e do laço do pouso: o `TerraTrace` (`terraTrace.ts`) cria um e chama `show`, `play` e `step`. */
 export class LandTrace {
   readonly group = new THREE.Group();
   private readonly ghost = new Ribbon();
