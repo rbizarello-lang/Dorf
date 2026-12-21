@@ -225,8 +225,8 @@ export function installDebugHooks(ctx: DebugCtx) {
     return -1;
   };
 
-  // Captura do moinho d'água: joga até a peça da vez ter rio e uma jogada com interação de moinho; coloca-a e devolve quantas jogou (-1 se não achou, -2 se há cartas da era a escolher).
-  (window as unknown as { __moinho: (max?: number) => number }).__moinho = (max = 200) => {
+  // Captura do moinho d'água: joga até a peça da vez ter rio e uma jogada com interação de moinho; coloca-a e devolve quantas jogou e centra a câmera nela (`zoom` opcional) (-1 se não achou, -2 se há cartas da era a escolher).
+  (window as unknown as { __moinho: (max?: number, zoom?: number) => number }).__moinho = (max = 200, zoom) => {
     for (let i = 0; i < max && ctx.game.current; i++) {
       if (ctx.game.current.edges.includes(T.Water)) {
         for (const k of ctx.game.board.frontier) {
@@ -234,7 +234,7 @@ export function installDebugHooks(ctx: DebugCtx) {
           for (let rot = 0; rot < 6; rot++) {
             ctx.game.rot = rot;
             const c = ctx.game.check(q, r)!;
-            if (c.valid && c.synergies.some((s) => s.kind === 'mill')) { ctx.hover = { q, r }; while (ctx.game.rot !== rot) rotate(1); place(q, r); return i; }
+            if (c.valid && c.synergies.some((s) => s.kind === 'mill')) { ctx.hover = { q, r }; while (ctx.game.rot !== rot) rotate(1); place(q, r); const { x, z } = hexToWorld(q, r); world.rig.goal.set(x, 0, z); world.rig.target.set(x, 0, z); if (zoom) world.rig.dist = world.rig.goalDist = zoom; return i; }
           }
         }
         ctx.game.rot = 0;
