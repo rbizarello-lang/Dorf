@@ -207,5 +207,5 @@ export function almanac(h: AlmanacHost) {
     <ul class="almanac-records">${rows.join('')}</ul>${daily}`;
   }
 
-  return { showAlmanac, tabsHtml, themeBest };
+  return { showAlmanac, tabsHtml };
 }

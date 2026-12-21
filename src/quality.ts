@@ -2,7 +2,7 @@
 // `QualityControl` depois do mundo e lê `mode` e `live`; quem troca o nível chama `apply`, e o laço chama `adapt` a cada passo.
 import { DynRes } from './render/dynres';
 import { readGpuInfo } from './render/gpu';
-import { autoStartTier, gpuName, tierForGpu } from './render/gpuTier';
+import { autoStartTier, gpuName, tierForGpu, type GpuInfo } from './render/gpuTier';
 import type { Quality, World } from './render/world';
 import type { Hud } from './ui/hud';
 
@@ -23,7 +23,7 @@ export const QUALITY_NOTE: Record<Quality, string> = {
 const LOWER: Record<Quality, Quality> = { cinema: 'ultra', ultra: 'high', high: 'medium', medium: 'low', low: 'low' };
 
 export class QualityControl {
-  readonly gpu;
+  readonly gpu: GpuInfo;
   readonly gpuLabel: string;
   readonly autoStart: Quality;
   /** Resolução dinâmica do Auto: cede antes de o nível descer. */

@@ -13,7 +13,7 @@ O arquivo já é dividido por comentários de seção. Proposta de destino de ca
 | Linhas atuais | Bloco | Destino | Funções principais |
 |---|---|---|---|
 | 1530-1738 (~210) | ganchos `window.__*` | `src/debugHooks.ts` | `__over`, `__ghostBest`, `__focus`, `__celebrate`, `__ripple`, `__plaza`, `__era`, `__mark`, `__site`, `__special`, `__wonder`, `__folk`, `__fishing`, `__spur`, `__holdTrade`, `__trade`, `__boat`, `__placeBest`, `__ghostSynergy`, `__video` |
-| 763-1021 (~260) | telas e menus | `src/ui/menus.ts` | `showHelp`, `themeBest`, `almanac`, `synergyLegend`, `showGameOver`, `setHouse`, `showCrest`, `pickTheme` |
+| 763-1021 (~260) | telas e menus | `src/ui/menus.ts` (o Almanaque, `themeBest` e `tabsHtml` já em `src/ui/almanac.ts`, 21/12/2026) | `showHelp`, `synergyLegend`, `showGameOver`, `setHouse`, `showCrest`, `pickTheme` |
 | 1022-1077 (~55) | qualidade | `src/quality.ts` (feito em 21/12/2026, com a bancada em `src/bench.ts`) | `autoNote`, `updateQualityTitle`, `applyQuality`, `adaptQuality`, `pickQ` (linha 219) |
 | 1237-1283 (~45) | modos especiais | `src/autoplay.ts` | `autoPlace`, `demoStep` |
 | 252-762 (~510) | fluxo da partida | `src/flow.ts` | `newGame`, `persist`, `snapshot`, `validSave`, `readSave`, `requestNewGame`, `startFresh`, `undo`, `place`, `showChoice`, `chooseBlessing`, `noteTurn`, `ensureTurns`, `scheduleGameOver`, `announce`, rotas (`routeLabel`, `refreshTradeMarks`, `refreshRoutePeek`) |
