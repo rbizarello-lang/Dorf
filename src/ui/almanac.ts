@@ -81,13 +81,13 @@ export function almanac(h: AlmanacHost) {
       segredos: almanacSecrets(),
       recordes: almanacRecords(),
       copia: `<p class="muted">O progresso fica só neste navegador. Exporte para um arquivo como cópia de segurança ou para levar a outro aparelho.</p>
-      <div class="row"><button class="secondary" type="button" data-act="export">Exportar progresso</button><button class="secondary" type="button" data-act="import">Importar progresso</button></div>`,
+    <div class="row"><button class="secondary" type="button" data-act="export">Exportar progresso</button><button class="secondary" type="button" data-act="import">Importar progresso</button></div>`,
     };
     const pick = ALMANAC_TABS.some(([id]) => id === tab) ? tab : 'paisagens';
     hud.showModal(`
-      <h2 id="modal-title">Almanaque</h2>
-      ${tabsHtml(ALMANAC_TABS.map(([id, name]) => [id, name, html[id]]), pick)}
-      <div class="row"><button class="primary" type="button" data-act="close">Jogar</button><button class="secondary" type="button" data-act="help">Como jogar</button></div>`);
+    <h2 id="modal-title">Almanaque</h2>
+    ${tabsHtml(ALMANAC_TABS.map(([id, name]) => [id, name, html[id]]), pick)}
+    <div class="row"><button class="primary" type="button" data-act="close">Jogar</button><button class="secondary" type="button" data-act="help">Como jogar</button></div>`);
   }
 
   /**
@@ -116,9 +116,9 @@ export function almanac(h: AlmanacHost) {
       return `<tr><td>${th.name}</td><td>${fmt(r?.games ?? 0)}</td><td>${era}${wonder}</td><td>${top ? fmt(top) : '–'}</td></tr>`;
     }).join('');
     return `<p class="muted">Tudo o que você já fez, somado entre as partidas (a atual entra quando acaba).</p>
-      <div class="final small">${cell(t.games, 'partidas')}${cell(t.tiles, 'peças')}${cell(t.quests, 'missões')}${cell(t.synergies, 'interações')}${cell(t.perfects, 'perfeitos')}${cell(t.wonders, 'maravilhas')}</div>
-      <h3>Temas</h3>
-      <table class="almanac"><thead><tr><th>Tema</th><th>Partidas</th><th>Maior era</th><th>Recorde</th></tr></thead><tbody>${rows}</tbody></table>`;
+    <div class="final small">${cell(t.games, 'partidas')}${cell(t.tiles, 'peças')}${cell(t.quests, 'missões')}${cell(t.synergies, 'interações')}${cell(t.perfects, 'perfeitos')}${cell(t.wonders, 'maravilhas')}</div>
+    <h3>Temas</h3>
+    <table class="almanac"><thead><tr><th>Tema</th><th>Partidas</th><th>Maior era</th><th>Recorde</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   /** Aba "Caderno": o que as partidas já liberaram (peças especiais, monumentos) e os sítios achados, por tipo. */
@@ -150,19 +150,19 @@ export function almanac(h: AlmanacHost) {
     }).join('');
     const sites = (Object.keys(SITE_LABEL) as SiteKind[]).map((k) => `<span><i>${SITE_LABEL[k].icon}</i>${SITE_LABEL[k].name} <b>${fmt(d.siteKinds[k])}</b></span>`).join('');
     return `<p class="muted">O que as suas partidas já liberaram. O que está preso diz quanto falta.</p>
-      <h3>Caderno de campo</h3>
-      <p class="muted">Marcos de cada paisagem, alcançados numa partida só. Eles liberam enfeites dela: um móvel para o brasão, a moldura da foto e uma cor da casa.</p>
-      ${fieldbookHtml()}
-      <h3>Peças especiais</h3>
-      <ul class="almanac-specials">${specials}</ul>
-      <h3>Monumentos da praça</h3>
-      <ul class="almanac-specials">${MONUMENT_KINDS.map((k) => {
+    <h3>Caderno de campo</h3>
+    <p class="muted">Marcos de cada paisagem, alcançados numa partida só. Eles liberam enfeites dela: um móvel para o brasão, a moldura da foto e uma cor da casa.</p>
+    ${fieldbookHtml()}
+    <h3>Peças especiais</h3>
+    <ul class="almanac-specials">${specials}</ul>
+    <h3>Monumentos da praça</h3>
+    <ul class="almanac-specials">${MONUMENT_KINDS.map((k) => {
         const on = d.monuments.includes(k);
         const how = k === 'log' ? '10 serrarias numa partida' : k === 'statue' ? 'a primeira maravilha' : '20 relíquias no total';
         return on ? `<li><b>${MONUMENT_NAME[k]}</b>: na praça do Centro.</li>` : `<li class="locked"><b>${MONUMENT_NAME[k]}</b>: preso, ${how}.</li>`;
       }).join('')}</ul>
-      <h3>Sítios descobertos</h3>
-      <div class="legend sites">${sites}</div>`;
+    <h3>Sítios descobertos</h3>
+    <div class="legend sites">${sites}</div>`;
   }
 
   /**
@@ -185,7 +185,7 @@ export function almanac(h: AlmanacHost) {
       return [`<details class="almanac-theme"${th.id === h.theme.id ? ' open' : ''}><summary><b>${th.name}</b> <span class="muted">${got} de ${total}</span></summary><ul class="almanac-specials">${list}</ul></details>`];
     });
     return `<p class="muted">Cada paisagem guarda alguns segredos, que aparecem enquanto você joga. O que ainda falta fica com uma pista.</p>
-      <div class="almanac-secrets">${items.join('')}</div>`;
+    <div class="almanac-secrets">${items.join('')}</div>`;
   }
 
   /** Aba "Recordes": por modo, o recorde em cada paisagem e as marcas pessoais (J4.2); embaixo, os dias do Desafio do dia (J4.3). */
@@ -204,7 +204,7 @@ export function almanac(h: AlmanacHost) {
     const daily = Object.keys(log).length ? `<h3>Desafio do dia</h3>${dailyLogHtml()}` : '';
     if (!rows.length && !daily) return '<p class="muted">Os recordes e as marcas de cada modo aparecem aqui depois da primeira partida acabada.</p>';
     return `<p class="muted">O melhor de cada modo. As marcas contam a maior de todas as partidas do modo, em qualquer paisagem.</p>
-      <ul class="almanac-records">${rows.join('')}</ul>${daily}`;
+    <ul class="almanac-records">${rows.join('')}</ul>${daily}`;
   }
 
   return { showAlmanac, tabsHtml, themeBest };
