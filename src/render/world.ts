@@ -4065,7 +4065,7 @@ export class World {
   }
 
   /**
-   * Tabuleiro que cresce (A11, `?cresce=1`): depois de uma jogada, o que muda nas peças (a própria, as vizinhas da encosta e as da
+   * Tabuleiro que cresce (A11; o `main.ts` liga por padrão, `?cresce=0` desliga): depois de uma jogada, o que muda nas peças (a própria, as vizinhas da encosta e as da
    * fila da Paisagem viva) cresce em onda a partir do contato: cada instância vai da forma de antes à nova em `GROW.dur` s, começando
    * quando a onda (`GROW.speed`) chega a ela; o que nasce brota de quase nada e o que sai encolhe antes de soltar a vaga. Só matriz
    * de instância (nenhum triângulo ou draw call a mais) e pelo tempo do mundo (invariante 13: a foto congela, o vídeo repete). O estado
