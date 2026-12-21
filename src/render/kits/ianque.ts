@@ -23,7 +23,7 @@ const plane = (w: number, h: number, x: number, y: number, z: number, rotY = 0) 
 
 const BRICK = '#8a3e2c';
 const WHITE = '#f4f1e8';
-const PITCH_CAPE = (40 * Math.PI) / 180;
+const PITCH_CAPE = (45 * Math.PI) / 180;
 const PITCH_GREGA = (28 * Math.PI) / 180;
 const SALT_RIDGE = 0.2; // a cumeeira da saltbox fica adiantada: 0,2 da profundidade à frente do meio
 const SALT_FRONT = (48 * Math.PI) / 180;
@@ -80,7 +80,7 @@ export function ianqueGables(style: IanqueRoof, w: number, h: number, d: number)
   if (!r) return [];
   if (style === 'grega') return [1, -1].map((s) => triangle([(-s * w) / 2, h, (s * d) / 2], [(s * w) / 2, h, (s * d) / 2], [0, h + r, (s * d) / 2]));
   const zr = style === 'saltbox' ? d * SALT_RIDGE : 0;
-  return [1, -1].map((s) => triangle([(s * w) / 2, h, (s * d) / 2], [(s * w) / 2, h, (-s * d) / 2], [(s * w) / 2, h + r, s * zr]));
+  return [1, -1].map((s) => triangle([(s * w) / 2, h, (s * d) / 2], [(s * w) / 2, h, (-s * d) / 2], [(s * w) / 2, h + r, zr]));
 }
 
 /**
@@ -96,7 +96,7 @@ export function ianqueRoof(T: KitTools, style: IanqueRoof, w: number, h: number,
       const yR = h + rise('cape', w, d), run = d / 2 + o;
       for (const s of [1, -1] as const) parts.push(shingles(slab('x', s, w + 2 * rake, run, PITCH_CAPE, t, 0, yR + 0.002), h - 0.01, yR));
       parts.push({ geo: T.box(w + 2 * rake + 0.002, 0.006, 0.01, 0, yR - 0.002), color: '#5e5852' });
-      return { parts, top: yR, chim: { x: 0, z: 0, top: yR + 0.018, w: 0.026 } };
+      return { parts, top: yR, chim: { x: 0, z: 0, top: yR + 0.016, w: 0.032 } };
     }
     case 'saltbox': {
       // A cumeeira adiantada: a água da frente curta e íngreme e a de trás comprida, mais baixa.
@@ -105,7 +105,7 @@ export function ianqueRoof(T: KitTools, style: IanqueRoof, w: number, h: number,
       parts.push(shingles(slab('x', 1, w + 2 * rake, fr + o, SALT_FRONT, t, zr, yR + 0.002), h - 0.01, yR));
       parts.push(shingles(slab('x', -1, w + 2 * rake, br + o, back, t, zr, yR + 0.002), h - 0.01, yR));
       parts.push({ geo: T.box(w + 2 * rake + 0.002, 0.006, 0.01, 0, yR - 0.002, zr), color: '#5e5852' });
-      return { parts, top: yR, chim: { x: 0, z: zr - 0.004, top: yR + 0.02, w: 0.026 } };
+      return { parts, top: yR, chim: { x: 0, z: zr - 0.004, top: yR + 0.018, w: 0.03 } };
     }
     case 'grega': {
       // O frontão para a rua: duas águas baixas com a cumeeira para o fundo, a cornija horizontal fechando o triângulo da
@@ -115,14 +115,18 @@ export function ianqueRoof(T: KitTools, style: IanqueRoof, w: number, h: number,
       // Planos sobre a empena (2 triângulos cada): em caixa, as seis tábuas custavam 72.
       for (const sz of [1, -1]) {
         const z = sz * (d / 2 + 0.004), rot = sz > 0 ? 0 : Math.PI;
-        parts.push({ geo: plane(w + 0.012, 0.008, 0, h - 0.008, z, rot), color: WHITE });
+        parts.push({ geo: plane(w + 0.012, 0.013, 0, h - 0.012, z, rot), color: WHITE });
+        // A janela do sótão no tímpano, escura: dá ao triângulo a leitura de frontão.
+        parts.push({ geo: plane(0.026, 0.011, 0, h + r * 0.3, z + sz * 0.0006, rot), color: '#2e3a40' });
         // As tábuas de beirada do frontão, ao longo das duas águas.
         for (const s of [1, -1]) {
           const L = Math.hypot(w / 2 + 0.004, r);
-          parts.push({ geo: new THREE.PlaneGeometry(L, 0.007).rotateZ(s * PITCH_GREGA).rotateY(rot).translate((-s * (w / 2 + 0.004)) / 2, h + r / 2 - 0.001, z), color: WHITE });
+          // O giro em y espelha o x: nos fundos a inclinação troca de sinal, senão as tábuas formam um V acima do telhado.
+          parts.push({ geo: new THREE.PlaneGeometry(L, 0.01).rotateZ(sz * s * PITCH_GREGA).rotateY(rot).translate((-s * (w / 2 + 0.004)) / 2, h + r / 2 - 0.002, z), color: WHITE });
         }
       }
-      return { parts, top: yR, chim: { x: w * 0.16, z: -d * 0.22, top: yR + 0.012, w: 0.02 } };
+      // Na cumeeira, no eixo da casa: a fumaça sai do mesmo x da Cape que este tipo é no Povoado.
+      return { parts, top: yR, chim: { x: 0, z: -d * 0.18, top: yR + 0.014, w: 0.024 } };
     }
     case 'federal': {
       // Quatro águas baixas com cumeeira (não a pirâmide de antes), a cimalha branca larga e as chaminés de tijolo nas pontas.
@@ -135,7 +139,8 @@ export function ianqueRoof(T: KitTools, style: IanqueRoof, w: number, h: number,
       ]);
       parts.push(shingles(geo, yE, yR));
       parts.push({ geo: T.box(w + 0.008, 0.01, d + 0.008, 0, h - 0.012), color: WHITE });
-      return { parts, top: yR, chim: { x: w / 2 - 0.016, z: 0, top: yR + 0.016, w: 0.022, pair: true } };
+      // O par de chaminés internas, perto das empenas laterais (a lareira de cada sala).
+      return { parts, top: yR, chim: { x: 0.05, z: 0, top: yR + 0.016, w: 0.022, pair: true } };
     }
   }
 }
@@ -179,7 +184,7 @@ export function ianqueTrim(body: string, roof: string, trim: Col, shutter: Col, 
     }
   }
   // Cunhais (pilastras no Revival Grego, com o capitel).
-  const cw = greek ? 0.013 : 0.008;
+  const cw = greek ? 0.016 : 0.008;
   // Cada cunhal são as duas tábuas das faces de fora, em plano; param um pouco abaixo do topo (no canto o cunhal passava da água
   // do telhado e aparecia como um risco branco).
   for (const sx of [1, -1]) for (const sz of [1, -1]) {
@@ -188,18 +193,20 @@ export function ianqueTrim(body: string, roof: string, trim: Col, shutter: Col, 
     parts.push({ geo: plane(cw, hh, x, 0, sz * (d / 2 - cw / 2 + 0.0012), (sx * Math.PI) / 2), color: trim });
   }
   // Cimalha sob o beiral (frente e fundos) ou o friso largo das laterais, sob as águas do frontão.
-  if (greek) for (const s of [1, -1]) parts.push({ geo: plane(d + 0.003, 0.016, s * (w / 2 + 0.0016), h - 0.018, 0, (s * Math.PI) / 2), color: trim });
+  if (greek) for (const s of [1, -1]) parts.push({ geo: plane(d + 0.003, 0.022, s * (w / 2 + 0.0016), h - 0.024, 0, (s * Math.PI) / 2), color: trim });
   else if (roof !== 'federal') for (const s of [1, -1]) parts.push({ geo: plane(w + 0.003, 0.008, 0, h - 0.01, s * (d / 2 + 0.0016), s > 0 ? 0 : Math.PI), color: trim });
-  // Persianas almofadadas, dos dois lados de cada janela (o vidro mede 0,03 × 0,036 e a moldura 0,005 em volta).
-  const sw = 0.012, gh = 0.036 + 0.01;
+  // Persianas almofadadas, dos dois lados de cada janela (o vidro mede 0,03 × 0,036 e a moldura 0,005 em volta). Estreitas: entre
+  // duas janelas do sobrado (a 0,054) cabem as duas sem se cobrir, e na casa térrea a de fora para antes do canto.
+  const sw = 0.0065, gh = 0.036 + 0.01;
   for (const [x, y] of windowSpots(body, h)) for (const s of [1, -1]) {
     const z = s * (d / 2 + 0.003), rot = s > 0 ? 0 : Math.PI;
-    for (const dx of [-1, 1]) parts.push({ geo: plane(sw, gh, x + dx * (0.015 + 0.005 + sw / 2 + 0.001), y - 0.005, z, rot), color: shutter });
+    for (const dx of [-1, 1]) parts.push({ geo: plane(sw, gh, x + dx * (0.015 + 0.005 + sw / 2 + 0.0005), y - 0.005, z, rot), color: shutter });
   }
   // Bandeira sobre a porta: o leque de vidro do sobrado (Federal e Revival Grego) ou a faixa de vidro da casa térrea.
   const dh = 0.056, zf = d / 2 + 0.0036;
   if (body === 'sobrado') {
-    parts.push({ geo: new THREE.CircleGeometry(0.023, 7, 0, Math.PI).translate(0, dh + 0.005, zf), color: win, glow: 1 });
+    // Um só quadrilátero de vidro: o material acende as janelas de 6 em 6 vértices, e o leque de 7 triângulos acendia aos gomos.
+    parts.push({ geo: plane(0.044, 0.014, 0, dh + 0.006, zf), color: win, glow: 1 });
     parts.push({ geo: plane(0.058, 0.006, 0, dh + 0.029, zf + 0.0006), color: trim });
   } else if (body === 'cottage') {
     parts.push({ geo: plane(0.04, 0.009, 0, dh + 0.006, zf), color: win, glow: 1 });

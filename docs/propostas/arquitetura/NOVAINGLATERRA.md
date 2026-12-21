@@ -26,8 +26,9 @@ tema e não mudam aqui.
   nos cantos. No Povoado ainda é Cape; da Vila da praça em diante é o sobrado de dois andares de frontão (o tipo que sobe).
 - **N4, a saltbox (`roof: 'saltbox'`):** dois andares na frente e a água de trás comprida, a casa colonial que a vila herdou do
   século XVIII; chaminé central.
-- **N5, o sobrado Federal (`roof: 'federal'`):** cinco vãos simétricos, quatro águas baixas com cumeeira (não a pirâmide de antes),
-  cimalha branca e as chaminés de tijolo nas duas pontas; branco, amarelo-Federal ou tijolo.
+- **N5, o sobrado Federal (`roof: 'federal'`):** fachada simétrica (o sobrado do jogo tem três vãos por andar; o real tinha cinco),
+  quatro águas baixas com cumeeira (não a pirâmide de antes), cimalha branca e o par de chaminés internas de tijolo perto das
+  empenas; branco, amarelo-Federal ou tijolo.
 - **N6, a cabana de troncos na primeira era (`Theme.early`, `trimStyle: 'troncos'`):** a casa da fronteira de Vermont nas décadas de
   1760 a 1790, de troncos deitados com os cantos de toras cruzadas, no lugar da casa de Plymouth.
 - **N7, eras ligadas:** a Clareira é de cabanas de troncos; o Povoado, de casas Cape, saltbox e Federal; na Vila da praça um dos
@@ -51,7 +52,7 @@ troncos da fronteira (a Hyde Log Cabin, c. 1783). Com ressalva, e o que mudou po
 
 ## Custo e testes
 
-Ver o `RELATORIO.md`, seção da Nova Inglaterra.
+Ver o `RELATORIO.md`, seção "Nova Inglaterra (21/12/2026)".
 
 ## Ficou de fora
 

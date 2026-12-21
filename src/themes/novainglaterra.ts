@@ -3,7 +3,7 @@ import type { HouseKind, Theme } from './types';
 
 const WHITE = '#f4f1e8';
 /** Telha de madeira (shingle) de cedro ou pinho, cinza do tempo ou parda. */
-const SHINGLE = ['#6e655c', '#7a6e62', '#5e5852', '#6a5a4a'];
+const SHINGLE = ['#6e655c', '#6e6558', '#5e5852', '#6a5a4a'];
 
 // As casas e a primeira era de antes da rodada de arquitetura (`?arquitetura=base`).
 const HOUSES_BEFORE: HouseKind[] = [
@@ -76,13 +76,13 @@ export const novainglaterra: Theme = {
   // velha e o frontão, a nova. Molduras e cunhais brancos; persianas e porta verde-escuras ou pretas.
   houses: [
     // Cape: um andar e meio, chaminé no meio da cumeeira.
-    { weight: 0.3, body: 'cottage', roof: 'cape', walls: ['#f2eee4', '#ebe5d6', '#e8d8a8', '#a8a294'], roofs: SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#2f4a3a', chimney: true },
+    { weight: 0.3, body: 'cottage', roof: 'cape', walls: ['#ece4d2', '#f2eee4', '#d9b96a', '#8f8778'], roofs: SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#1f3a2c', chimney: true },
     // Revival Grego: o frontão para a rua; no Povoado ainda é Cape, e é o tipo que sobe para o sobrado de frontão.
     { weight: 0.25, body: 'cottage', roof: 'grega', roofAt: { 1: 'cape' }, walls: ['#f6f2ea', '#f2eee4', '#efe9dc'], roofs: SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#26282a', chimney: true },
     // Saltbox: a casa colonial que a vila herdou do século XVIII, de tábua sem pintura, vermelho-terra ou branca.
-    { weight: 0.12, body: 'sobrado', roof: 'saltbox', walls: ['#9a8c78', '#8e4a34', '#f2eee4'], roofs: SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#2f4a3a', chimney: true },
+    { weight: 0.12, body: 'sobrado', roof: 'saltbox', walls: ['#8f8778', '#7d3327', '#ece4d2'], roofs: SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#1f3a2c', chimney: true },
     // Sobrado Federal: cinco vãos, quatro águas baixas e as chaminés nas pontas; branco, amarelo-Federal ou tijolo.
-    { weight: 0.13, body: 'sobrado', roof: 'federal', walls: ['#f2eee4', '#e6d39c', '#9a4a36'], roofs: ['#4e4c50', '#5a5654'], trim: WHITE, trimStyle: 'ianque', door: '#2f4a3a', chimney: true },
+    { weight: 0.13, body: 'sobrado', roof: 'federal', walls: ['#ece4d2', '#d9b96a', '#9a4a36'], roofs: ['#4e4c50', '#5a5654'], trim: WHITE, trimStyle: 'ianque', door: '#1f3a2c', chimney: true },
     // Celeiro comprido de tábuas verticais vermelhas (óxido de ferro, leite e cal), com os cunhais brancos; não vira sobrado.
     { weight: 0.2, body: 'long', roof: 'gable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#5e5852', '#6e655c'], trim: '#ede8dc', trimStyle: 'tabuado', minor: true },
   ],
