@@ -177,7 +177,7 @@ export const holanda: Theme = {
     meadow: 0.25,
     fence: ['#b6a688', '#938467'],
   },
-  animals: { kind: 'cow', colors: ['#f2efe8', '#2f2a28', '#f2efe8'] },
+  animals: { kind: 'cow', coat: 'friesian', colors: ['#f2efe8', '#2f2a28', '#f2efe8'] },
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'ganso-bravo', colors: ['#8a8378', '#958f85', '#e8893a'], n: [9, 13] },
   skyBirds: { kit: 'kievit', colors: ['#24332c', '#1a241f', '#f2f0e8'] },
@@ -194,7 +194,7 @@ export const holanda: Theme = {
   smoke: '#f4f4f4',
   weather: { kind: 'none', colors: ['#ffffff', '#f3efe0'], density: 0 },
   sparkle: '#fff6d0',
-  ui: { accent: '#c2410c', panel: '#fbfaf6', ink: '#27231f', soft: '#6f6558', frame: 'papel', emblem: 'tulipa' },
+  ui: { accent: '#c2410c', panel: '#fbfaf6', ink: '#27231f', soft: '#6f6558', frame: 'papel', emblem: 'tulipa', thread: '#2f5d9a' },
   // Luz de Vermeer: sombras frias e azuladas, realces âmbar.
   grade: { shadow: '#5a6a7a', light: '#ffd889', saturation: 1.0 },
   atmos: { haze: 1.35, hazeColor: '#cfe0e8', wind: 1.3, filter: [0.99, 1, 1.03] },

@@ -6,7 +6,6 @@ import { T } from '../core/tiles';
 import type { Theme, WeatherKind } from '../themes/types';
 import { FALL, U, noiseTex } from './materials';
 import { FALL_D } from './relief';
-import { P } from './post';
 
 // Efeitos de partículas, todos em "sprites" voltados para a câmera:
 //   Sprites: poeira, fumaça e brilhos, simulados na CPU (algumas centenas);
@@ -75,21 +74,22 @@ interface Particle {
   drag: number;
   gravity: number;
   seed: number;
+  /** Fumaça de chaminé com a brisa (`Sprites.air`): a bola segue o vento do lugar a cada passo, e a rajada a deita mais. */
+  carry?: boolean;
 }
+
+/** Vento no ponto para a fumaça com a brisa: rumo (x, z) e rajada de 0 a 1. */
+export type Air = (x: number, z: number) => { x: number; z: number; gust: number };
 
 class SpriteLayer {
   readonly mesh: THREE.Mesh;
   private list: Particle[] = [];
   private geo: THREE.InstancedBufferGeometry;
 
-  /**
-   * `ball`: bolas de fumaça como no Dorfromantik, opacas, com borda nítida, sombreadas como uma
-   * esfera (luz de cima à esquerda) e contornadas de tinta; crescem e encolhem em vez de sumir.
-   */
   constructor(
     private cap: number,
     additive: boolean,
-    private ball = false,
+    private plume = false,
   ) {
     this.geo = quad(cap, { sPos: 4, sCol: 4, sSeed: 1, sVel: 3 });
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, fog: true });
@@ -99,15 +99,14 @@ class SpriteLayer {
     // A posição do quadro anterior sai da velocidade da partícula (`sVel`, por segundo do mundo, como o `U.dt`).
     m.positionNode = billboard(sp.xyz, positionGeometry.xy.mul(sp.w), sp.xyz.sub(attribute('sVel', 'vec3').mul(U.dt)));
     const d = length(uv().sub(0.5));
-    if (ball) {
-      // Raio 1 na borda do disco; a normal da esfera sai da posição no disco.
-      const q = uv().sub(0.5).mul(2.05);
-      const r = length(q);
-      const n = vec3(q, float(1).sub(r.mul(r)).max(0).sqrt());
-      const lit = n.dot(vec3(-0.45, 0.6, 0.66)).max(0).mul(0.36).add(0.6);
-      const ring = smoothstep(0.82, 0.87, r);
-      m.colorNode = mix(sc.rgb.mul(lit).mul(FX.ambient), P.inkColor, ring.mul(0.9));
-      m.opacityNode = sc.a.mul(smoothstep(1, 0.95, r));
+    if (plume) {
+      // A borda se dissolve antes do limite do quadrado. O ruído acompanha a
+      // partícula, para não cintilar durante o movimento da câmera.
+      const q = uv().sub(0.5);
+      const noise = texture(noiseTex, uv().mul(0.28).add(vec2(seed, seed.mul(1.7)))).a;
+      const radius = length(q.mul(vec2(1.24, 1))).add(noise.sub(0.5).mul(0.18));
+      m.colorNode = sc.rgb.mul(FX.ambient);
+      m.opacityNode = sc.a.mul(float(1).sub(smoothstep(0.04, 0.41, radius)));
     } else {
       // Bordas irregulares (fumaça "fofa"): o ruído come o contorno do disco.
       const puff = texture(noiseTex, uv().mul(0.35).add(vec2(seed, seed.mul(1.7)))).a;
@@ -128,7 +127,7 @@ class SpriteLayer {
     if (this.list.length < this.cap) this.list.push(p);
   }
 
-  update(dt: number) {
+  update(dt: number, air: Air | null = null) {
     const pos = this.geo.getAttribute('sPos') as THREE.InstancedBufferAttribute;
     const col = this.geo.getAttribute('sCol') as THREE.InstancedBufferAttribute;
     const sd = this.geo.getAttribute('sSeed') as THREE.InstancedBufferAttribute;
@@ -138,10 +137,16 @@ class SpriteLayer {
     for (const p of this.list) {
       p.age += dt;
       if (p.age >= p.life) continue;
-      // Idade negativa: a bola ainda vai sair da chaminé (as de um mesmo rolo saem em fila).
+      // Idade negativa: a partícula ainda vai sair da chaminé.
       if (p.age < 0) {
         out.push(p);
         continue;
+      }
+      if (p.carry && air) {
+        // A coluna acompanha o vento de agora, não só o da saída: puxa a velocidade de lado para a do ar, mais forte na rajada.
+        const a = air(p.x, p.z), push = 0.05 + 0.11 * a.gust, k = 1 - Math.exp(-dt * 1.2);
+        p.vx += (a.x * push - p.vx) * k;
+        p.vz += (a.z * push - p.vz) * k;
       }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -151,10 +156,8 @@ class SpriteLayer {
       p.vz *= k;
       p.vy = p.vy * k - p.gravity * dt;
       const t = p.age / p.life;
-      // A bola não fica transparente: no fim encolhe até sumir.
-      const fade = this.ball ? Math.min(1, t * 12) : Math.min(1, t * 6) * (1 - t) * (1 - t);
-      const shrink = this.ball ? 1 - Math.max(0, (t - 0.55) / 0.45) ** 1.5 : 1;
-      pos.setXYZW(i, p.x, p.y, p.z, p.size * (1 + p.grow * t) * shrink);
+      const fade = this.plume ? Math.min(1, t * 14) * (1 - t) : Math.min(1, t * 6) * (1 - t) * (1 - t);
+      pos.setXYZW(i, p.x, p.y, p.z, p.size * (1 + p.grow * t));
       col.setXYZW(i, p.color.r, p.color.g, p.color.b, p.alpha * fade);
       sd.setX(i, p.seed);
       // O passo deste quadro (antes do arrasto, que é pequeno): o TRAA acompanha a partícula em vez de apagá-la na média.
@@ -199,19 +202,19 @@ export function makeFoamMaterial() {
 const WHITE = new THREE.Color(1, 1, 1);
 const SPLASH = new THREE.Color(0.95, 0.97, 1);
 
-/** Poeira (normal), brilhos (aditivos) e fumaça em bolas. */
+/** Poeira, brilhos aditivos e fumaça das chaminés. */
 export class Sprites {
   readonly group = new THREE.Group();
   private soft = new SpriteLayer(420, false);
   private glow = new SpriteLayer(420, true);
-  private balls = new SpriteLayer(240, false, true);
+  private plumes = new SpriteLayer(240, false, true);
 
   constructor() {
-    this.group.add(this.soft.mesh, this.glow.mesh, this.balls.mesh);
+    this.group.add(this.soft.mesh, this.glow.mesh, this.plumes.mesh);
   }
 
   get count() {
-    return this.soft.count + this.glow.count + this.balls.count;
+    return this.soft.count + this.glow.count + this.plumes.count;
   }
 
   /** Anel de poeira quando a peça assenta. */
@@ -221,6 +224,21 @@ export class Sprites {
       const r = 0.82 + Math.random() * 0.15;
       const sp = 0.35 + Math.random() * 0.45;
       this.soft.add({ x: x + Math.cos(a) * r, y: y0 + 0.02, z: z + Math.sin(a) * r, vx: Math.cos(a) * sp, vy: 0.12 + Math.random() * 0.18, vz: Math.sin(a) * sp, age: 0, life: 0.8 + Math.random() * 0.5, size: 0.16 + Math.random() * 0.12, grow: 1.6, color, alpha: 0.55, drag: 3, gravity: 0.05, seed: Math.random() });
+    }
+  }
+
+  /**
+   * Poeira do pouso novo (`landing.ts`): rente ao chão, saindo do contorno do hexágono (não de um círculo), devagar e mais demorada
+   * que a de `dust`. Lê como o ar empurrado pela peça, não como uma explosão.
+   */
+  dustRing(x: number, z: number, color: THREE.Color, n: number, y0 = 0) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.15;
+      // Raio do hexágono (vértices em 0°, 60°...) na direção a.
+      const sector = (((a % (Math.PI / 3)) + Math.PI / 3) % (Math.PI / 3)) - Math.PI / 6;
+      const r = (0.92 * Math.cos(Math.PI / 6)) / Math.cos(sector);
+      const sp = 0.22 + Math.random() * 0.2;
+      this.soft.add({ x: x + Math.cos(a) * r, y: y0 + 0.012, z: z + Math.sin(a) * r, vx: Math.cos(a) * sp, vy: 0.03 + Math.random() * 0.04, vz: Math.sin(a) * sp, age: 0, life: 1.3 + Math.random() * 0.5, size: 0.09 + Math.random() * 0.06, grow: 2.2, color, alpha: 0.42, drag: 2.2, gravity: 0.01, seed: Math.random() });
     }
   }
 
@@ -259,24 +277,27 @@ export class Sprites {
     this.soft.add({ x: x + (Math.random() - 0.5) * 0.12, y, z: z + (Math.random() - 0.5) * 0.12, vx: -nx * sp + (Math.random() - 0.5) * 0.02, vy: 0.05 + Math.random() * 0.05, vz: -nz * sp + (Math.random() - 0.5) * 0.02, age: 0, life: 1.6 + Math.random() * 0.8, size: 0.06 + Math.random() * 0.04, grow: 1.7, color, alpha: 0.32, drag: 0.8, gravity: -0.015, seed: Math.random() });
   }
 
-  /** Um rolo de fumaça de chaminé: três bolas claras (a cor do tema puxada para o branco) em fila, que sobem e derivam com o vento. */
+  /** Três sopros próximos formam uma coluna que alarga e perde densidade ao subir. */
   smoke(x: number, y: number, z: number, color: THREE.Color, wind: THREE.Vector2) {
-    const c = color.clone().lerp(WHITE, 0.6);
+    const c = color.clone().lerp(WHITE, 0.35);
     for (let k = 0; k < 3; k++) {
-      this.balls.add({ x, y, z, vx: wind.x * 0.06, vy: 0.14 + Math.random() * 0.04, vz: wind.y * 0.06, age: -k * 0.5, life: 2.6 + Math.random() * 0.8, size: 0.05 + Math.random() * 0.015, grow: 1.5, color: c, alpha: 1, drag: 0.4, gravity: -0.01, seed: Math.random() });
+      this.plumes.add({ x, y, z, vx: wind.x * 0.06, vy: 0.12 + Math.random() * 0.025, vz: wind.y * 0.06, age: -k * 0.24, life: 2.6 + Math.random() * 0.8, size: 0.069 + Math.random() * 0.012, grow: 1.6, color: c, alpha: 0.43, drag: 0.4, gravity: -0.01, seed: Math.random(), carry: !!this.air });
     }
   }
+
+  /** Brisa (A12, padrão; `?brisa=0` desliga): o vento no ponto, para a fumaça das chaminés deitar com a rajada; null = a fumaça de sempre. */
+  air: Air | null = null;
 
   update(dt: number) {
     this.soft.update(dt);
     this.glow.update(dt);
-    this.balls.update(dt);
+    this.plumes.update(dt, this.air);
   }
 
   clear() {
     this.soft.clear();
     this.glow.clear();
-    this.balls.clear();
+    this.plumes.clear();
   }
 }
 

@@ -1,11 +1,11 @@
+import { gardenStudy } from '../boardClarity';
 import * as THREE from 'three/webgpu';
 import type { Prims } from './inverno';
-import { block, lathe, loft, sculpt, type SPart, type V3 } from './escultura';
+import { block, lathe, loft, type SPart, type V3 } from './escultura';
 
 // A cidade holandesa do estudo da arquitetura (docs/propostas/arquitetura/, piloto da Holanda): a fazenda de telhado em
-// pirâmide do pôlder (stolp), o moinho de galeria da cidade (stellingmolen), a torre de igreja de tijolo com a coroa (De Keyser),
-// a prefeitura de arenito de Van Campen (a maravilha) e as quatro eras do Centro da vila (das casas de tábua à Waag).
-// Marcos em escala: passam das casas. As formas curvas (boné do moinho, cúpula, coroa) saem das ferramentas de escultura e
+// pirâmide do pôlder (stolp), a prefeitura de arenito de Van Campen (a maravilha) e as quatro eras do Centro da vila (das casas
+// de tábua à Waag). O moinho de galeria e a igreja de tijolo são marcos gerados (`marcos*.ts`). As formas curvas (cúpula) saem das ferramentas de escultura e
 // levam normais suaves (`soft`); as chaves entram em `Lib.softKeys`, que as manda para o material `reliefSoft`.
 
 type Col = THREE.ColorRepresentation;
@@ -13,14 +13,13 @@ type C3 = [string, string, string];
 
 const DARK = '#241d19';
 const GOLD = '#d9b44a';
-const TRIM = '#efe6d2';
 const shade = (c: Col, f: number) => new THREE.Color(c).multiplyScalar(f);
 
 /**
  * Anel regular de `n` lados com uma FACE virada para +z (e, no oitavado e no quadrado, também para ±x e -z): `r` é a distância
  * do centro à face, então uma janela posta em z = r encosta na parede.
  */
-export const poly = (y: number, r: number, n = 8, x = 0, z = 0): V3[] => {
+const poly = (y: number, r: number, n = 8, x = 0, z = 0): V3[] => {
   const R = r / Math.cos(Math.PI / n), out: V3[] = [];
   for (let k = 0; k < n; k++) {
     const a = ((k + 0.5) / n) * Math.PI * 2;
@@ -30,8 +29,6 @@ export const poly = (y: number, r: number, n = 8, x = 0, z = 0): V3[] => {
 };
 /** Retângulo horizontal de meias medidas `hw` (x) e `hd` (z). */
 const rect = (y: number, hw: number, hd: number, x = 0, z = 0): V3[] => [[x + hw, y, z - hd], [x + hw, y, z + hd], [x - hw, y, z + hd], [x - hw, y, z - hd]];
-/** Aro de seção retangular (corrimão, tabuado da galeria): raio médio `r` até a face, meia espessura `t`, altura `h`. */
-const hoop = (y: number, r: number, t: number, h: number, n = 8, x = 0, z = 0) => loft([poly(y, r + t, n, x, z), poly(y + h, r + t, n, x, z), poly(y + h, r - t, n, x, z), poly(y, r - t, n, x, z), poly(y, r + t, n, x, z)], [false, false]);
 /** Telhado de duas águas: prisma de largura `w`, altura `h` e comprimento `len`, com a cumeeira ao longo de z (`alongX` = de x). */
 export const prism = (w: number, h: number, len: number, y: number, x = 0, z = 0, alongX = false) => {
   const tri = (zz: number): V3[] => [[-w / 2, y, zz], [w / 2, y, zz], [0, y + h, zz]];
@@ -54,135 +51,32 @@ const facing = (g: THREE.BufferGeometry, x: number, z: number) => g.rotateY(Math
  * água-furtada e a porta e as janelas da moradia. Cabe na clareira do celeiro (`developBuild`), como os outros.
  */
 export function stolpGeometry(P: Prims, [wall, roof, det]: C3, door: Col, win: Col): THREE.BufferGeometry {
-  const W = 0.1, H = 0.03, f = W / 2 + 0.0012;
+  const W = 0.1, H = gardenStudy ? 0.068 : 0.03, f = W / 2 + 0.0012;
+  const rise = H - 0.03, k = H / 0.03;
   const parts: SPart[] = [
     { geo: P.box(W + 0.006, 0.005, W + 0.006), color: det },
     { geo: P.box(W, H, W), color: wall, grad: [0.86, 1.04, 0, H] },
     // Beiral de telha e, acima dele, o junco: barriga leve e cumeeira curta.
     { geo: loft([rect(H - 0.004, 0.06, 0.06), rect(H + 0.007, 0.053, 0.053)], [true, false]), color: '#a5553a' },
-    { geo: loft([rect(H + 0.006, 0.054, 0.054), rect(0.066, 0.031, 0.03), rect(0.094, 0.013, 0.003)], [false, true]), color: roof, grad: [0.84, 1.1, H, 0.094] },
-    { geo: P.box(0.03, 0.004, 0.008, 0, 0.092, 0), color: shade(roof, 0.78) },
+    { geo: loft([rect(H + 0.006, 0.054, 0.054), rect(0.066 + rise, 0.031, 0.03), rect(0.094 + rise, 0.013, 0.003)], [false, true]), color: roof, grad: [0.84, 1.1, H, 0.094 + rise] },
+    { geo: P.box(0.03, 0.004, 0.008, 0, 0.092 + rise, 0), color: shade(roof, 0.78) },
     // Água-furtada do feno sobre a porta do celeiro.
     { geo: P.box(0.026, 0.02, 0.022, 0.02, H - 0.002, 0.043), color: wall },
     { geo: prism(0.032, 0.012, 0.026, H + 0.018, 0.02, 0.043), color: roof },
     { geo: P.box(0.012, 0.012, 0.002, 0.02, H + 0.003, 0.0545), color: DARK },
-    { geo: P.box(0.03, 0.024, 0.003, 0.02, 0, f), color: door },
-    { geo: P.box(0.002, 0.024, 0.0035, 0.02, 0, f), color: det },
-    { geo: P.box(0.009, 0.019, 0.003, -0.016, 0, f), color: door },
-    { geo: P.box(0.011, 0.011, 0.003, -0.034, 0.011, f), color: win, glow: 1 },
-    ...[-0.022, 0.012].flatMap((z) => [-1, 1].map((s) => ({ geo: P.box(0.003, 0.011, 0.011, s * f, 0.011, z), color: win, glow: 1 }))),
-    { geo: P.box(0.009, 0.02, 0.009, -0.022, 0.072, -0.004), color: wall },
-    { geo: P.box(0.011, 0.003, 0.011, -0.022, 0.092, -0.004), color: det },
+    { geo: P.box(0.03, 0.024 * k, 0.003, 0.02, 0, f), color: door },
+    { geo: P.box(0.002, 0.024 * k, 0.0035, 0.02, 0, f), color: det },
+    { geo: P.box(0.009, 0.019 * k, 0.003, -0.016, 0, f), color: door },
+    { geo: P.box(0.011, 0.011 * k, 0.003, -0.034, 0.011 * k, f), color: win, glow: 1 },
+    ...[-0.022, 0.012].flatMap((z) => [-1, 1].map((s) => ({ geo: P.box(0.003, 0.011 * k, 0.011, s * f, 0.011 * k, z), color: win, glow: 1 }))),
+    { geo: P.box(0.009, 0.02, 0.009, -0.022, 0.072 + rise, -0.004), color: wall },
+    { geo: P.box(0.011, 0.003, 0.011, -0.022, 0.092 + rise, -0.004), color: det },
   ];
+  if (gardenStudy) {
+    parts.push({ geo: P.box(W, 0.036, W, 0, -0.035, 0), color: shade(det, 0.65) });
+    return P.kit(parts).scale(1.1, 1, 1.1);
+  }
   return P.kit(parts);
-}
-
-// ---------------------------------------------------------------- moinho de galeria
-
-/** Cubo das pás do moinho de galeria, no espaço do kit: altura e avanço à frente (+z). As pás são as de `sailsGeometry`. */
-export const STELLING_HUB = { y: 0.392, z: 0.084 };
-
-/**
- * Moinho de galeria (stellingmolen), o moinho da cidade: como as casas tiram o vento, o corpo sobe sobre uma base alta de
- * tijolo, e o moleiro alcança as pás e o rabo de uma galeria de madeira a meia altura. Soco de pedra, base oitavada de tijolo,
- * galeria com parapeito branco e escoras, corpo oitavado coberto de junco, boné em casco de barco e o rabo que desce à galeria.
- * Tem 0,44 de altura (0,55 com as pás): na escala do marco passa das cumeeiras. `far` = a versão leve do zoom aberto.
- */
-export function stellingmolenGeometry(P: Prims, [wall, roof, det]: C3, win: Col, door: Col, far = false): THREE.BufferGeometry {
-  const DECK = 0.2, BODY_TOP = 0.362, c8 = Math.cos(Math.PI / 8);
-  /** Distância do eixo à face da base de tijolo na altura `y`. */
-  const base = (y: number) => 0.074 - (0.016 * (y - 0.022)) / (DECK - 0.022);
-  const upper = (y: number) => 0.056 - (0.014 * (y - DECK)) / (BODY_TOP - DECK);
-  const parts: SPart[] = [
-    { geo: loft([poly(0, 0.086), poly(0.022, 0.08)], [false, true]), color: '#8f887c', grad: [0.8, 1.02, 0, 0.022] },
-    { geo: loft([poly(0.022, base(0.022)), poly(DECK, base(DECK))], [false, false]), color: wall, grad: [0.82, 1.05, 0.022, DECK] },
-    { geo: loft([poly(DECK, upper(DECK)), poly(BODY_TOP, upper(BODY_TOP))], [false, true]), color: roof, grad: [0.92, 1.12, DECK, BODY_TOP] },
-    // Tabuado da galeria.
-    { geo: hoop(DECK - 0.008, 0.084, 0.026, 0.008), color: '#7d6549' },
-    // Boné: casco de barco virado, mais comprido no sentido do eixo das pás.
-    { geo: lathe([[0.045, BODY_TOP - 0.002], [0.052, 0.374], [0.05, 0.397], [0.04, 0.42], [0.022, 0.435], [0, 0.44]], far ? 6 : 10).scale(1, 1, 1.18), color: shade(roof, 0.86), soft: 70, grad: [0.86, 1.14, BODY_TOP, 0.44] },
-  ];
-  if (far) return sculpt(P, parts);
-  // Parapeito branco: corrimão, travessa e um pilarete em cada canto; escoras da galeria até a parede de tijolo.
-  parts.push({ geo: hoop(DECK + 0.024, 0.107, 0.0024, 0.0045), color: TRIM }, { geo: hoop(DECK + 0.011, 0.107, 0.0014, 0.003), color: TRIM });
-  for (let k = 0; k < 8; k++) {
-    const a = ((k + 0.5) / 8) * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a), R = 0.107 / c8;
-    parts.push({ geo: P.box(0.0046, 0.027, 0.0046, cs * R, DECK, sn * R), color: TRIM });
-    const r0 = 0.1 / c8, r1 = (base(0.118) + 0.002) / c8;
-    parts.push({ geo: P.strut([cs * r0, DECK - 0.008, sn * r0], [cs * r1, 0.118, sn * r1], 0.0048), color: det });
-  }
-  // Cordão de arenito no pé da base, portas (uma de cada lado: uma delas fica sempre fora do giro das pás) e janelas.
-  parts.push({ geo: loft([poly(0.022, base(0.022) + 0.003), poly(0.03, base(0.03) + 0.003)], [true, true]), color: '#d9cfb8' });
-  for (const a of [0, Math.PI]) {
-    parts.push({ geo: onFace(P.box(0.026, 0.044, 0.004), a, base(0.05) - 0.001, 0.022), color: door });
-    parts.push({ geo: onFace(P.box(0.032, 0.005, 0.005), a, base(0.068) - 0.001, 0.066), color: TRIM });
-  }
-  for (const a of [Math.PI / 2, -Math.PI / 2]) {
-    parts.push({ geo: onFace(P.box(0.014, 0.022, 0.004), a, base(0.13) - 0.0012, 0.115), color: win, glow: 1 });
-    parts.push({ geo: onFace(P.box(0.018, 0.003, 0.005), a, base(0.115) - 0.0012, 0.112), color: TRIM });
-  }
-  parts.push({ geo: onFace(P.box(0.016, 0.03, 0.004), Math.PI, upper(DECK + 0.02) - 0.001, DECK), color: door });
-  for (const a of [Math.PI / 4, (-3 * Math.PI) / 4, (3 * Math.PI) / 4]) parts.push({ geo: onFace(P.box(0.012, 0.016, 0.004), a, upper(0.29) - 0.0012, 0.275), color: win, glow: 1 });
-  // Tábua da frente do boné (baard), eixo das pás e o rabo: a viga que desce do boné até a galeria, com as duas escoras.
-  parts.push({ geo: P.box(0.054, 0.012, 0.004, 0, BODY_TOP + 0.002, 0.06), color: TRIM });
-  parts.push({ geo: P.cyl(0.0068, 0.0068, 0.034, 6).rotateX(Math.PI / 2).translate(0, STELLING_HUB.y, STELLING_HUB.z - 0.034), color: '#3e3530' });
-  parts.push({ geo: P.strut([0, 0.412, -0.05], [0, DECK + 0.014, -0.099], 0.006), color: det });
-  for (const s of [1, -1]) parts.push({ geo: P.strut([s * 0.045, 0.386, -0.012], [0, DECK + 0.07, -0.085], 0.0042), color: det });
-  parts.push({ geo: P.box(0.03, 0.005, 0.005, 0, DECK + 0.016, -0.099), color: det });
-  return sculpt(P, parts);
-}
-
-// ---------------------------------------------------------------- torre de igreja
-
-/**
- * Igreja de tijolo da cidade de canal, à maneira de Hendrick de Keyser (Zuiderkerk, Westerkerk): nave de tijolo com telhado
- * íngreme de ardósia, janelas altas entre contrafortes de arenito e, na frente (+z), a torre: fuste quadrado de tijolo com
- * cordões de arenito, sineira, relógios, balaustrada com pináculos, um andar recuado de arenito e duas lanternas oitavadas
- * de madeira e chumbo, rematadas pela coroa azul com o globo dourado. Tem 0,63 de altura: a silhueta mais alta da vila.
- */
-export function kerkGeometry(P: Prims, [wall, roof, det]: C3, win: Col, door: Col, far = false): THREE.BufferGeometry {
-  const T = 0.078, TZ = 0.095, SH = 0.33; // lado e centro da torre, altura do fuste
-  const NW = 0.13, NL = 0.19, NH = 0.135, NZ = TZ - T / 2 - NL / 2 + 0.006; // nave
-  const LEAD = '#8d98a3', CROWN = '#3d68a8';
-  const parts: SPart[] = [
-    { geo: P.box(NW, NH, NL, 0, 0, NZ), color: wall, grad: [0.84, 1.05, 0, NH] },
-    { geo: prism(NW + 0.014, 0.1, NL + 0.006, NH - 0.002, 0, NZ), color: roof, grad: [0.9, 1.1, NH, NH + 0.1] },
-    { geo: P.box(T + 0.012, 0.014, T + 0.012, 0, 0, TZ), color: det },
-    { geo: block(T, SH - 0.012, T, 0.003, 0, 0.012, TZ), color: wall, grad: [0.82, 1.06, 0, SH] },
-    { geo: P.box(T + 0.016, 0.009, T + 0.016, 0, SH, TZ), color: det },
-    // Andar de arenito recuado, as duas lanternas e a coroa.
-    { geo: block(0.056, 0.07, 0.056, 0.003, 0, SH + 0.009, TZ), color: det, grad: [0.9, 1.06, SH, SH + 0.08] },
-    { geo: P.box(0.066, 0.006, 0.066, 0, SH + 0.079, TZ), color: det },
-    { geo: loft([poly(SH + 0.085, 0.0235, 8, 0, TZ), poly(SH + 0.14, 0.0215, 8, 0, TZ)], [false, true]), color: LEAD, grad: [0.9, 1.08, SH + 0.085, SH + 0.14] },
-    { geo: loft([poly(SH + 0.14, 0.028, 8, 0, TZ), poly(SH + 0.146, 0.028, 8, 0, TZ)], [true, true]), color: det },
-    { geo: loft([poly(SH + 0.146, 0.0155, 8, 0, TZ), poly(SH + 0.184, 0.0145, 8, 0, TZ)], [false, true]), color: LEAD },
-    { geo: loft([poly(SH + 0.184, 0.02, 8, 0, TZ), poly(SH + 0.189, 0.02, 8, 0, TZ)], [true, true]), color: det },
-    { geo: lathe([[0.012, SH + 0.189], [0.0215, SH + 0.201], [0.0205, SH + 0.216], [0.012, SH + 0.232], [0.0052, SH + 0.243], [0.004, SH + 0.262], [0, SH + 0.264]], far ? 6 : 9, 0, TZ), color: CROWN, soft: 65, grad: [0.86, 1.16, SH + 0.189, SH + 0.262] },
-    { geo: P.oct(0.0085).translate(0, SH + 0.27, TZ), color: GOLD, glow: 0.4 },
-  ];
-  if (far) return sculpt(P, parts);
-  parts.push({ geo: P.box(0.0022, 0.032, 0.0022, 0, SH + 0.276, TZ), color: GOLD }, { geo: P.box(0.014, 0.0022, 0.0022, 0, SH + 0.296, TZ), color: GOLD });
-  // Cordões de arenito, sineira, relógios e pináculos da balaustrada.
-  for (const y of [0.112, 0.214]) parts.push({ geo: P.box(T + 0.007, 0.006, T + 0.007, 0, y, TZ), color: det });
-  for (let k = 0; k < 4; k++) {
-    const a = (k * Math.PI) / 2;
-    parts.push({ geo: onFace(P.box(0.02, 0.058, 0.004), a, T / 2 - 0.001, 0.136, 0, TZ), color: DARK });
-    parts.push({ geo: onFace(new THREE.CircleGeometry(0.018, 12), a, T / 2 + 0.002, 0.272, 0, TZ), color: '#f4ecd8', glow: 0.3 });
-    parts.push({ geo: onFace(new THREE.CircleGeometry(0.0215, 12), a, T / 2 + 0.001, 0.272, 0, TZ), color: GOLD });
-    parts.push({ geo: onFace(P.box(0.018, 0.04, 0.004), a, 0.027, SH + 0.022, 0, TZ), color: DARK });
-    parts.push({ geo: onFace(P.box(0.009, 0.034, 0.003), a, 0.0222, SH + 0.094, 0, TZ), color: DARK });
-    const c = a + Math.PI / 4, R = (T / 2 + 0.003) * Math.SQRT2;
-    parts.push({ geo: P.cone(0.0065, 0.03, 4, Math.sin(c) * R, SH + 0.009, TZ + Math.cos(c) * R), color: det });
-  }
-  // Portal de arenito na torre; janelas altas e contrafortes na nave; lanternim na cumeeira.
-  parts.push({ geo: P.box(0.036, 0.056, 0.004, 0, 0.014, TZ + T / 2 + 0.0006), color: det }, { geo: P.box(0.026, 0.046, 0.005, 0, 0.014, TZ + T / 2 + 0.0008), color: door });
-  for (const s of [1, -1]) {
-    for (const z of [-0.06, 0, 0.06]) parts.push({ geo: P.box(0.004, 0.07, 0.02, s * (NW / 2 + 0.0004), 0.04, NZ + z), color: win, glow: 1 });
-    for (const z of [-0.09, -0.03, 0.03]) parts.push({ geo: P.box(0.01, 0.1, 0.012, s * (NW / 2 + 0.004), 0, NZ + z), color: det, grad: [0.86, 1.04, 0, 0.1] });
-  }
-  parts.push({ geo: P.box(0.05, 0.075, 0.004, 0, 0.045, NZ - NL / 2 - 0.0004), color: win, glow: 1 });
-  parts.push({ geo: P.box(0.014, 0.022, 0.014, 0, NH + 0.09, NZ - 0.05), color: LEAD }, { geo: P.cone(0.0125, 0.034, 4, 0, NH + 0.112, NZ - 0.05), color: roof });
-  return sculpt(P, parts);
 }
 
 // ---------------------------------------------------------------- maravilha: a prefeitura de Van Campen

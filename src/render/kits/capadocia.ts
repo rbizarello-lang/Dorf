@@ -377,81 +377,6 @@ export function cidadeSubterraneaGeometry(P: Prims): THREE.BufferGeometry {
   return sculpt(P, parts);
 }
 
-// ---------------------------------------------------------------- igreja de cruz inscrita (marco)
-
-/**
- * Igreja bizantina de cruz inscrita (`bizantina`, marco em escala, `Theme.landmarkScale`): a que se construía, e não se
- * escavava, nos vales do século X e XI, como a Karagedik de Ihlara e a Çanlı Kilise de Akhisar. Corpo quadrado de cantaria de
- * tufo em fiadas alternadas claras e escuras, os quatro braços da cruz mais altos que os cantos, com as empenas de telhado de
- * lajes, e no cruzamento o tambor de janelas em arco com a cúpula baixa de telha; atrás, as três absides, a do meio maior, e
- * na frente o nártex baixo com o portal. Cores: tufo, telha e o azul da faixa de afresco do nártex (as fiadas são o tufo mais escuro). A frente fica em +z. `far` = versão
- * leve do zoom aberto.
- */
-export function bizantinaGeometry(P: Prims, [wall, roof, det]: [string, string, string], win: Col, door: Col, far = false): THREE.BufferGeometry {
-  const S = 0.13, CH = 0.08; // lado do quadrado e altura dos cantos
-  const AW = 0.052, AH = 0.112, ARH = 0.024; // braços da cruz: largura, altura da parede, altura da empena
-  const DR = 0.032, DY = AH, DH = 0.076; // tambor: nasce no pé das empenas, para assentar nos quatro vales do telhado
-  const NZ = S / 2 + 0.03, NH = 0.078; // nártex: centro e altura
-  const seg = far ? 8 : 16;
-  // As fiadas escuras e o soco são o próprio tufo, mais escuro; a terceira cor (o azul do tema) fica só na faixa de afresco.
-  const band = new THREE.Color(wall).multiplyScalar(0.7);
-  const parts: SPart[] = [
-    { geo: P.box(S + 0.016, 0.01, S + 0.07, 0, 0, 0.022), color: band },
-    // Cantos baixos e os dois braços da cruz, que sobem acima deles com as empenas.
-    { geo: block(S, CH - 0.01, S, 0.002, 0, 0.01, 0), color: wall, grad: [0.84, 1.04, 0, CH] },
-    { geo: P.box(S + 0.002, 0.004, S + 0.002, 0, CH, 0), color: roof },
-    { geo: block(AW, AH - 0.01, S + 0.004, 0.0015, 0, 0.01, 0), color: wall, grad: [0.84, 1.05, 0, AH] },
-    { geo: block(S + 0.004, AH - 0.01, AW, 0.0015, 0, 0.01, 0), color: wall, grad: [0.84, 1.05, 0, AH] },
-    { geo: prism(AW + 0.008, ARH, S + 0.012, AH), color: roof, grad: [0.88, 1.06, AH, AH + ARH] },
-    { geo: prism(AW + 0.008, ARH, S + 0.012, AH, 0, 0, true), color: roof, grad: [0.88, 1.06, AH, AH + ARH] },
-    // Tambor e cúpula.
-    { geo: P.cyl(DR, DR, DH, seg, 0, DY, 0), color: wall, grad: [0.88, 1.05, DY, DY + DH] },
-    { geo: P.cyl(DR + 0.005, DR + 0.005, 0.004, seg, 0, DY + DH - 0.002, 0), color: band },
-    { geo: lathe([[DR + 0.004, DY + DH], [DR - 0.002, DY + DH + 0.014], [DR * 0.62, DY + DH + 0.026], [0, DY + DH + 0.032]], seg, 0, 0), color: roof, soft: 70, grad: [0.86, 1.1, DY + DH, DY + DH + 0.03] },
-    // Abside do meio (maior) e as duas laterais, atrás (-z), com as meias cúpulas.
-    { geo: wedge([[0, 0], [0.034, 0], [0.034, AH - 0.024], [0, AH - 0.024]], seg, Math.PI, Math.PI * 2).translate(0, 0, -S / 2 + 0.002), color: wall, grad: [0.84, 1.04, 0, AH] },
-    { geo: wedge([[0, AH - 0.024], [0.038, AH - 0.024], [0.03, AH - 0.012], [0, AH - 0.004]], seg, Math.PI, Math.PI * 2).translate(0, 0, -S / 2 + 0.002), color: roof },
-    // Nártex: o pórtico baixo na frente, com telhado de duas águas.
-    { geo: block(S - 0.02, NH - 0.01, 0.05, 0.0015, 0, 0.01, NZ), color: wall, grad: [0.84, 1.04, 0, NH] },
-    { geo: prism(0.058, 0.016, S - 0.008, NH, 0, NZ, true), color: roof },
-  ];
-  for (const s of [-1, 1]) {
-    parts.push({ geo: wedge([[0, 0], [0.018, 0], [0.018, CH - 0.02], [0, CH - 0.02]], seg / 2, Math.PI, Math.PI * 2).translate(s * 0.044, 0, -S / 2 + 0.002), color: wall });
-    parts.push({ geo: wedge([[0, CH - 0.02], [0.021, CH - 0.02], [0.014, CH - 0.012], [0, CH - 0.008]], seg / 2, Math.PI, Math.PI * 2).translate(s * 0.044, 0, -S / 2 + 0.002), color: roof });
-  }
-  if (far) return sculpt(P, parts);
-  // Cruz no alto da cúpula.
-  const top = DY + DH + 0.032;
-  parts.push({ geo: P.box(0.0026, 0.026, 0.0026, 0, top, 0), color: '#3a2e28' }, { geo: P.box(0.014, 0.0026, 0.0026, 0, top + 0.016, 0), color: '#3a2e28' });
-  // Fiadas escuras de pedra (a cantaria em faixas) em volta dos cantos, dos braços e do tambor.
-  // (As fiadas do quadrado contornam também o pé dos braços; acima dos cantos os braços ficam lisos, com as janelas.)
-  for (const y of [0.03, 0.055]) parts.push({ geo: P.box(S + 0.0016, 0.004, S + 0.0016, 0, y, 0), color: band });
-  parts.push({ geo: P.cyl(DR + 0.0014, DR + 0.0014, 0.004, seg, 0, DY + 0.026, 0), color: band });
-  // Janelas em arco do tambor (oito) e as de cada braço da cruz.
-  for (let k = 0; k < 8; k++) {
-    const a = ((k + 0.5) / 8) * Math.PI * 2;
-    parts.push({ geo: onFace(P.box(0.007, 0.018, 0.003), a, DR - 0.0004, DY + 0.034, 0, 0), color: win, glow: 1 });
-    parts.push({ geo: onFace(new THREE.CircleGeometry(0.0035, 6, 0, Math.PI).translate(0, DY + 0.052, 0), a, DR + 0.0012, 0, 0, 0), color: win, glow: 1 });
-  }
-  for (let k = 0; k < 4; k++) {
-    const a = (k * Math.PI) / 2;
-    if (k === 0 || k === 2) continue; // a frente (+z) tem o nártex; atrás (-z) fica a abside do meio
-    parts.push({ geo: onFace(P.box(0.009, 0.02, 0.003), a, S / 2 + 0.0025, 0.086, 0, 0), color: win, glow: 1 });
-    parts.push({ geo: onFace(new THREE.CircleGeometry(0.0045, 6, 0, Math.PI).translate(0, 0.106, 0), a, S / 2 + 0.0035, 0, 0, 0), color: win, glow: 1 });
-  }
-  // Portal do nártex em arco de ferradura, com a faixa de afresco por cima, e as duas janelinhas dos lados.
-  const fz = NZ + 0.025;
-  parts.push({ geo: P.box(0.024, 0.034, 0.003, 0, 0.01, fz + 0.0006), color: door });
-  parts.push({ geo: new THREE.CircleGeometry(0.0135, 10, -0.25, Math.PI + 0.5).translate(0, 0.044, fz + 0.0016), color: door });
-  parts.push({ geo: new THREE.RingGeometry(0.0135, 0.0175, 10, 1, -0.25, Math.PI + 0.5).translate(0, 0.044, fz + 0.0022), color: band });
-  parts.push({ geo: P.box(S - 0.03, 0.006, 0.002, 0, NH - 0.012, fz + 0.0008), color: det });
-  for (const s of [-1, 1]) {
-    parts.push({ geo: P.box(0.008, 0.016, 0.003, s * 0.04, 0.026, fz + 0.0006), color: win, glow: 1 });
-    parts.push({ geo: new THREE.CircleGeometry(0.004, 6, 0, Math.PI).translate(s * 0.04, 0.042, fz + 0.0016), color: win, glow: 1 });
-  }
-  return sculpt(P, parts);
-}
-
 // ---------------------------------------------------------------- Centro da vila (a cidade de tufo)
 
 export interface TufoColors {
@@ -463,7 +388,7 @@ type RAt = (y: number) => number;
 type AddFn = (geo: THREE.BufferGeometry, color: Col, extra?: Partial<SPart>) => void;
 
 /**
- * Ferramentas da rocha escavada, para o Centro `tufo` e o marco `kilise`: a chaminé de fada, o vão rente à face e o painel
+ * Ferramentas da rocha escavada, para o Centro `tufo`: a chaminé de fada, o vão rente à face e o painel
  * da fachada. `seg` = lados das chaminés (menos na versão de longe).
  */
 function rockTools(P: Prims, add: AddFn, tuff: Col, seg = 12) {
@@ -663,66 +588,6 @@ export function tufoCenterParts(P: Prims, era: number, c: TufoColors): { parts: 
   vine(0.05, 0.11, 0.06, 0.04);
   flags.push([-0.18, 0, 0.04, 0.22], [0.18, 0, 0.06, 0.22]);
   return { parts, flags };
-}
-
-// ---------------------------------------------------------------- igreja escavada (marco)
-
-/**
- * Igreja escavada numa chaminé de fada (`kilise`, marco em escala, `Theme.landmarkScale`): a outra igreja da Capadócia, a que
- * não se construía mas se cavava na rocha, como a Igreja Escura de Göreme e o mosteiro das Moças. A chaminé grande leva na
- * frente a fachada talhada: três arcos sobre colunas, a faixa de afresco azul, a arcada cega de cinco arcos e a cruz no alto;
- * mais acima, as celas dos monges, com a luz da lamparina. Ao lado, duas chaminés menores com a porta e a janela, e um
- * damasqueiro. Cores: tufo, cantaria, afresco. A frente fica em +z. `far` = versão leve do zoom aberto.
- */
-export function kiliseGeometry(P: Prims, [tuff, det, fresco]: [Col, Col, Col], _win: Col, door: Col, far = false): THREE.BufferGeometry {
-  const parts: SPart[] = [];
-  const add: AddFn = (geo, color, extra = {}) => parts.push({ geo, color, ...extra });
-  const { chimney, hole, panel } = rockTools(P, add, tuff, far ? 7 : 12);
-  const AX = 0, AZ = -0.02;
-  const A = chimney(AX, AZ, 0.1, 0.3, 0.03);
-  const B = chimney(0.1, -0.07, 0.045, 0.16, -0.07);
-  chimney(-0.1, -0.08, 0.035, 0.11, 0.08);
-  // A fachada talhada: o corte plano da rocha, um pouco mais claro que ela.
-  const lighter = new THREE.Color(tuff).multiplyScalar(1.06);
-  const pf = panel(A, AX, AZ, 0, 0.12, 0.09, lighter);
-  const wood = '#6a5038';
-  if (far) {
-    add(P.cone(0.026, 0.07, 5, -0.09, 0.03, 0.07), '#7f8f46');
-    add(P.box(0.004, 0.03, 0.004, -0.09, 0, 0.07), wood);
-    return sculpt(P, parts);
-  }
-  // Três arcos escuros sobre o chão, a porta no do meio, com quatro colunas entre eles.
-  for (const dx of [-0.026, 0, 0.026]) {
-    pf.put(P.box(0.016, 0.034, 0.003), dx, 0.004, dx ? HOLE : door);
-    pf.put(new THREE.CircleGeometry(0.008, 8, 0, Math.PI), dx, 0.038, dx ? HOLE : door);
-  }
-  for (const dx of [-0.039, -0.013, 0.013, 0.039]) pf.put(P.box(0.005, 0.046, 0.004), dx, 0, tuff);
-  pf.put(P.box(0.08, 0.004, 0.004), 0, 0.046, det);
-  // A faixa de afresco e a arcada cega de cima, com a cornija e a cruz talhada.
-  pf.put(P.box(0.074, 0.01, 0.003), 0, 0.054, fresco);
-  pf.put(P.box(0.08, 0.004, 0.004), 0, 0.066, det);
-  for (let i = 0; i < 5; i++) {
-    const dx = -0.028 + i * 0.014;
-    pf.put(P.box(0.008, 0.014, 0.003), dx, 0.072, '#b79a7c');
-    pf.put(new THREE.CircleGeometry(0.004, 6, 0, Math.PI), dx, 0.086, '#b79a7c');
-  }
-  pf.put(P.box(0.084, 0.004, 0.004), 0, 0.094, det);
-  pf.put(P.box(0.004, 0.014, 0.003), 0, 0.098, det);
-  pf.put(P.box(0.011, 0.004, 0.003), 0, 0.106, det);
-  // As celas dos monges, mais acima, umas com a lamparina acesa.
-  hole(A, 0.55, AX, AZ, 0.14, 0.012, 0.014, 0.8);
-  hole(A, -0.6, AX, AZ, 0.16, 0.012, 0.014);
-  hole(A, 0.05, AX, AZ, 0.19, 0.01, 0.012, 0.8);
-  hole(A, -0.15, AX, AZ, 0.215, 0.009, 0.01);
-  hole(A, 1.3, AX, AZ, 0.12, 0.012, 0.014);
-  // A porta e a janela da chaminé do lado.
-  hole(B, 0.2, 0.1, -0.07, 0.004, 0.016, 0.024);
-  hole(B, -0.4, 0.1, -0.07, 0.07, 0.01, 0.012, 0.8);
-  // Damasqueiro na frente, de lado, e dois pombos no chapéu.
-  add(P.cyl(0.003, 0.005, 0.04, 6, -0.09, 0, 0.07), wood);
-  add(lathe([[0, 0.03], [0.026, 0.036], [0.03, 0.05], [0.018, 0.066], [0, 0.07]], 8, -0.09, 0.07), '#7f8f46', { soft: 70, grad: [0.82, 1.1, 0.03, 0.07] });
-  for (const [x, z, ry] of [[0.012, 0.002, 0.6], [-0.016, -0.03, 2.4]] as const) add(P.oct(0.005).scale(1.5, 0.9, 0.9).rotateY(ry).translate(x, 0.304, z), '#f2efe8');
-  return sculpt(P, parts);
 }
 
 // ---------------------------------------------------------------- celeiro do cultivo

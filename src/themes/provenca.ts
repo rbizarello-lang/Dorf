@@ -177,11 +177,13 @@ export const provenca: Theme = {
   sparkle: '#fff6dc',
   ui: { accent: '#5e4f96', panel: '#f6f1e6', ink: '#2e2a38', soft: '#6a6478', frame: 'pedra', emblem: 'lavanda' },
   // Luz do Midi pintada por Cézanne: sombras violeta, realces de ocre claro.
+  // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6): a chapada em volta mais escura, sem tabela de cor.
+  art: { land: 0.75, lutK: 0 },
   grade: { shadow: '#6a6aa0', light: '#f6e2b2', saturation: 1.04 },
   atmos: { haze: 0.9, hazeColor: '#d8e2e8', wind: 1.2, filter: [1.0, 0.995, 1.02] },
   season: 1,
   // Os Alpilles: serras baixas de calcário claro, com pinheiros-de-alepo e ciprestes subindo a encosta.
-  relief: { amp: 0.55, style: 'serra', levels: 1, rock: '#ddd3bd', slopeTrees: ['cypress', 'aleppo'], range: { height: 2.8, density: 0.5, spread: 1.5, treeline: 1.25, pasture: 0, snowline: 99, forest: '#56683f', stone: '#e6d7b3' } },
+  relief: { amp: 0.55, style: 'serra', levels: 1, villageStep: 0.11, rock: '#ddd3bd', slopeTrees: ['cypress', 'aleppo'], range: { height: 2.8, density: 0.5, spread: 1.5, treeline: 1.25, pasture: 0, snowline: 99, forest: '#56683f', stone: '#e6d7b3' } },
   // Flamingos da Camargue indo e vindo do delta do Ródano, rosa com as rêmiges pretas.
   migration: { kit: 'flamingo', colors: ['#f4b8bc', '#1c1a18', '#e0606e'], n: [7, 11] },
   // Luz de rua (estudo da luz, onda 2): a lanterna de ferro batido em pilar de calcário.

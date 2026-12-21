@@ -66,8 +66,14 @@ await ctx2.close();
 const openAlmanac = async () => {
   const tab = page.locator('#modal [data-tab="copia"]');
   if (!(await tab.first().isVisible())) {
-    await page.click('#btn-help');
-    await page.click('#modal [data-act="almanac"]');
+    // Na interface costurada (o padrão) a ajuda mora no menu ⋯; na de antes (`?ui=base`), na barra.
+    if (await page.locator('#btn-help').isVisible()) {
+      await page.click('#btn-help');
+      await page.click('#modal [data-act="almanac"]');
+    } else {
+      await page.click('#btn-more');
+      await page.click('.menu-opt[data-id="almanac"]');
+    }
   }
   await tab.first().click();
 };

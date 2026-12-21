@@ -84,6 +84,9 @@ const cases = [
   // que também cobre a mudança de nível com a partida aberta. Troca: qualidade pelo menu do botão e
   // hora pelo botão de hora (ciclo dawn, aurora, day, golden, dusk, night).
   { name: 'ao-vivo-webgl', q: 'theme=holanda&seed=3&auto=6&quality=low&time=day&webgl', backend: 'webgl2', tiles: 7, live: true },
+  // Pouso da peça (A3, landing.ts): os efeitos e o som saem no quadro do contato com o chão (aos 0,27 s), uma vez só, e a jogada
+  // desfeita antes do contato não dá nenhum. Com o mundo parado pelo `__drop`, quadro a quadro.
+  { name: 'pouso-webgl', q: 'theme=holanda&seed=3&auto=6&quality=low&mode=zen&webgl', backend: 'webgl2', tiles: 7, pouso: true },
 ];
 
 // Orçamentos de desempenho (O4, docs/propostas/otimizacao/PLANO.md, e ponto 5 da auditoria): o que se conta sem GPU e não depende da
@@ -97,6 +100,12 @@ const BUDGET = {
   // Medidas de 2026-11-30, iguais em duas rodadas seguidas. Os programas de shader eram 156 antes de as matrizes de instância irem
   // por atributo (`instancesAsAttributes` em gpu.ts): se voltarem a crescer com o número de lotes, é isso que deixou de valer.
   // Em 2026-12-11 a mesma cena dava 156 draw calls (98% do teto), ~6 mil instâncias e 72 MB: os tetos ficaram os de antes.
+  // Em 2026-12-18 (A7, marcos gerados pelos scripts do Blender portados) a main dava 76 MB e a mudança 78, em duas rodadas; depois de
+  // forçar a coleta, 76,8 → 77,8 MB (o código dos geradores; as malhas ficam fora do heap). O teto da memória subiu de 78 para 80.
+  // Em 2026-12-21 a mesma main mediu 77 MB em três rodadas da CI (Chrome 159 e 161) e 81 numa quarta (#267, Chrome 161, mesmo pacote):
+  // a medida oscila uns 4 MB entre rodadas. O heap separado por partes (snapshot com coleta forçada, mesma cena e mesmo navegador do
+  // contêiner, três rodadas iguais) mostra que o jogo quase não cresceu: 71,8 MB em 49e1ccd (11/12) e 73,3 MB em b394769 (21/12), com
+  // ~35 MB de arrays (10,5 do mapa do chão) e ~12 MB de código compilado. A medida passou a 81, a pior rodada, e o teto a 86.
   base: {
     // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
     // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
@@ -106,7 +115,7 @@ const BUDGET = {
     'instâncias': [15920, 18300],
     'triângulos de chão por peça': [1106, 1270],
     'bytes de chão por peça': [61513, 70700],
-    'memória JS (MB)': [62, 78],
+    'memória JS (MB)': [81, 86],
     cortes: [0, 0],
     // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
     // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os
@@ -402,6 +411,53 @@ for (const c of chosen) {
     await wait(1500);
     await run(() => window.__goto(0, 0, 8));
     await wait(1500);
+  }
+  if (c.pouso && stats?.tiles >= want(c) && !errors.length) {
+    const wait = (ms) => page.waitForTimeout(ms);
+    const run = (f, ...a) => page.evaluate(f, ...a);
+    const count = () => run(() => window.__contacts().length);
+    // Leva a queda ao instante e espera dois quadros do mundo (no runner por software um quadro passa de 400 ms).
+    const seek = async (t) => {
+      const n = await run((x) => (window.__drop(x), window.__ticks()), t);
+      await page.waitForFunction((m) => window.__ticks() >= m + 2, n, { timeout: 30000 }).catch(() => errors.push(`pouso: o mundo não andou dois quadros depois do __drop(${t})`));
+    };
+    const n0 = await count();
+    await seek(0);
+    await run(() => window.__placeBest());
+    await seek(0.26);
+    const early = (await count()) - n0;
+    await seek(0.28);
+    const at = (await count()) - n0;
+    const last = await run(() => window.__contacts().at(-1));
+    await seek(0.6);
+    const after = (await count()) - n0;
+    if (early !== 0) errors.push(`pouso: ${early} contato(s) antes de a peça tocar o chão (0,26 s)`);
+    if (at !== 1 || after !== 1) errors.push(`pouso: esperado um contato aos 0,28 s e nenhum depois, saíram ${at} e ${after}`);
+    // Desfazer com a peça no ar: o contato da jogada desfeita não sai.
+    await seek(1.5);
+    await run(() => window.__drop());
+    await wait(500);
+    const n1 = await count();
+    await seek(0);
+    await run(() => window.__placeBest());
+    await seek(0.1);
+    await run(() => window.__undoMove?.());
+    await wait(300);
+    await run(() => window.__drop());
+    await wait(1500);
+    const ghost = (await count()) - n1;
+    if (ghost !== 0) errors.push(`pouso: a jogada desfeita antes do contato ainda deu ${ghost} contato(s)`);
+    // Mapa refeito com a peça no ar (a partida continua): o contato sai uma vez, na reconstrução, e não de novo depois.
+    await seek(0);
+    await run(() => window.__placeBest());
+    await seek(0.1);
+    await run(() => window.__rebuildScene());
+    await seek(0.6);
+    await run(() => window.__drop());
+    await wait(1500);
+    const kept = (await count()) - n1;
+    if (kept !== 1) errors.push(`pouso: o mapa refeito com a peça no ar deu ${kept} contato(s), esperado 1`);
+    console.log(`  pouso: nenhum contato aos 0,26 s, ${at} aos 0,28 s (chave ${last?.key}), ${after - at} depois, desfeita no ar: ${ghost}, refeita no ar: ${kept}`);
   }
   const problems = [...errors];
   if (!stats) problems.push('o jogo não desenhou nenhum quadro (window.__stats vazio)');

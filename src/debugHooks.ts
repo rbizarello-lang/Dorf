@@ -7,13 +7,16 @@ import type { MoveRec } from './core/replay';
 import type { SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
 import { DIRS, edgeMid, hexToWorld, hkey, unkey } from './core/hex';
+import { ARTE_ON, parseArte } from './render/arte';
 import { groundMap } from './render/groundMap';
+import { U } from './render/materials';
 import { P } from './render/post';
-import { LUZ, type Luz, type LuzSpec, type PassingWeather, type Quality, type World } from './render/world';
+import { LUZ, type Luz, type LuzSpec, type PassingWeather, type Quality, type TimeOfDay, type World } from './render/world';
 import type { Theme } from './themes/themes';
 import { VIDEO_QUALITIES, type Capture } from './ui/capture';
 import type { Hud } from './ui/hud';
 import { MONUMENT_KINDS } from './ui/progress';
+import { setRetalho } from './ui/retalho';
 
 /**
  * O que os ganchos usam do main.ts. `game`, `moves` e `undone` mudam a cada partida: são lidos na hora, por getter. O resto
@@ -49,6 +52,45 @@ export function installDebugHooks(ctx: DebugCtx) {
   const { world, hud, capture, weatherOrder, autoPlace, chooseBlessing, newGame, place, rotate, screenOf, setWeather, showGameOver, shownTheme, undo, updateGhost } = ctx;
   // Ajuda para capturas de tela automatizadas: mostra a peça atual na melhor posição.
   (window as unknown as { __over: () => void }).__over = () => showGameOver();
+  // Interface ao vivo, para o antes e depois na mesma carga: `__ui('retalho')` liga, `__ui('')` volta à de sempre.
+  (window as unknown as { __ui: (v: string) => void }).__ui = (v) => setRetalho(v === 'retalho', shownTheme().ui);
+
+  // Resolução dinâmica à mão (A9): `__resScale(0.6)` põe o degrau como o Auto poria e devolve o tamanho desenhado e a escala da
+  // ampliação nítida. O Auto, se estiver ligado, pode mudar o degrau de novo no quadro seguinte.
+  (window as unknown as { __resScale: (s: number) => unknown }).__resScale = (s) => {
+    world.setResolutionScale(Math.min(1, Math.max(0.5, Number(s) || 1)));
+    return world.drawInfo();
+  };
+
+  // A captura lê este retrato entre quadros. O contador do renderizador do mapa avança com o desenho,
+  // mesmo entre as publicações de __stats, e não inclui o canvas da pilha.
+  (window as unknown as Record<string, unknown>).__visualState = () => {
+    const { camera, rig, renderer } = world;
+    const { calls, drawCalls } = renderer.info.render;
+    return {
+      render: calls,
+      draws: drawCalls,
+      backend: world.backend,
+      quality: world.quality,
+      tiles: ctx.game.board.list.length,
+      buffer: world.drawInfo(),
+      pose: {
+        // A altura no relevo entra na pose efetiva da câmera, separada do destino horizontal do rig.
+        at: [rig.target.x, rig.target.z, rig.dist, rig.yaw, rig.tilt],
+        goal: [rig.goal.x, rig.goal.z, rig.goalDist, rig.goalYaw, rig.goalTilt],
+        camera: [...camera.position.toArray(), ...camera.quaternion.toArray(), camera.fov, camera.aspect],
+      },
+      pending: world.pending(),
+      trees: world.closeStats(),
+      settling: world.settlingWhy(),
+      light: {
+        hour: world.timeOfDay,
+        preset: world.luzPreset,
+        weather: world.passingWeather,
+        values: [...U.sunDir.value.toArray(), ...U.sun.value.toArray(), U.night.value, U.lamps.value],
+      },
+    };
+  };
 
   (window as unknown as { __ghostBest: (zoom?: number) => void }).__ghostBest = (zoom) => {
     // Com `zoom` (capturas do estudo R7a) a jogada é a 1ª do ranking, que é determinística; sem ele, a da IA gulosa (desempate sorteado).
@@ -116,7 +158,8 @@ export function installDebugHooks(ctx: DebugCtx) {
     return true;
   };
 
-  // Congela o mundo e leva a peça caindo ao instante `t` (0,05 = no meio da queda, 0,7 = o último quadro antes de virar chão); `t` > 0,72 assenta.
+  // Congela o mundo e leva a peça caindo ao instante `t` (s desde o clique). No pouso novo (`landing.ts`) a peça sobe até 0,07, toca o
+  // chão aos 0,27 (0,2 com `?pouso=curto`, 0,16 com `?pouso=base`) e vira chão 0,55 s depois do contato (1,2 s com obra).
   // Com `t` nulo, solta o mundo. Capturas antes e depois do pouso sem depender do relógio.
   (window as unknown as { __drop: (t?: number) => number }).__drop = (t) => {
     if (t === undefined) {
@@ -126,6 +169,10 @@ export function installDebugHooks(ctx: DebugCtx) {
     world.timeScale = 0;
     return world.seekDrops(t);
   };
+  // Os contatos com o chão que já saíram (chave da peça e instante da queda; -1 = saiu na reconstrução do mapa): cada jogada dá um só.
+  (window as unknown as { __contacts: () => { key: number; t: number }[] }).__contacts = () => world.contacts.slice();
+  // Quantos quadros o mundo já andou: quem leva a queda a um instante com `__drop` espera um quadro de verdade antes de olhar.
+  (window as unknown as { __ticks: () => number }).__ticks = () => world.ticks;
 
   // Custo de mover o fantasma: passa por até `n` casas da fronteira (uma por quadro) e devolve, por troca de casa, os ms da montagem
   // da peça (`setGhost`) e da pré-visualização no mapa do chão (o GPU não entra: ele só enfileira o envio das texturas).
@@ -256,7 +303,7 @@ export function installDebugHooks(ctx: DebugCtx) {
   // Experimentos do pós (nitidez, lente, grão, traço): mexe nos uniformes de `P` sem recompilar, para comparar na mesma cena.
   (window as unknown as { __pos: (o: Partial<Record<'sharpness' | 'aberration' | 'grain' | 'ink' | 'crisp' | 'blurPx', number>>) => unknown }).__pos = (o) => {
     for (const k of ['sharpness', 'aberration', 'grain', 'ink', 'crisp', 'blurPx'] as const) if (typeof o?.[k] === 'number' && Number.isFinite(o[k])) P[k].value = o[k]!;
-    return { sharpness: P.sharpness.value, aberration: P.aberration.value, grain: P.grain.value, ink: P.ink.value, crisp: P.crisp.value, blurPx: P.blurPx.value };
+    return { sharpness: P.sharpness.value, aberration: P.aberration.value, grain: P.grain.value, ink: P.ink.value, crisp: P.crisp.value, blurPx: P.blurPx.value, tilt: P.tilt.value, tiltTop: P.tiltTop.value, tiltFoot: P.tiltFoot.value, focalLength: P.focalLength.value, dist: world.rig.dist };
   };
   // Experimentos de luz: `__luz` mexe por cima da hora (giro, elevação, luz direta, céu); `__luzPreset` troca o preset e,
   // com `ajuste`, os números dele (só nesta aba).
@@ -270,11 +317,44 @@ export function installDebugHooks(ctx: DebugCtx) {
     if (ajuste && LUZ[p]) Object.assign(LUZ[p]!, ajuste);
     world.refreshSky();
   };
+  // Pacote de arte (A1 e A2, `?arte`): `__arte('1,pintor')` liga exatamente essas partes (lista fixa, `parseArte`) e devolve as ligadas;
+  // com `?arte=base` na URL os nós não estão nos shaders e nada liga. `__arteAjuste({ sea, land, lutK, ... })` afina os números do tema nesta aba.
+  (window as unknown as { __arte: (q: string) => string[] }).__arte = (q) => {
+    world.setArte(parseArte(String(q)));
+    return [...ARTE_ON];
+  };
+  (window as unknown as { __arteAjuste: (o: Parameters<World['arteAjuste']>[0]) => unknown }).__arteAjuste = (o) => world.arteAjuste(o);
   (window as unknown as { __weather: (kind: PassingWeather | null, age?: number) => void }).__weather = (kind, age = 0) => {
     if (kind !== null && !weatherOrder.includes(kind)) return;
     setWeather(kind, age);
   };
   (window as unknown as { __ripple: (age: number) => void }).__ripple = (age) => world.ripple(world.rig.target.x, world.rig.target.z, 1, age);
+  // Ritmo do mundo (A4): liga e desliga um vento só e a fusão da estação e da hora ao vivo (mesma ilha, antes e depois); congela
+  // a estação num ponto da troca (`s` contínua de 0 a 4: 2,5 = meio outono e meio inverno; null solta); congela a troca de hora para
+  // `tod` na fração `k` (null solta); e adianta o mundo `s` segundos (o vento depois de minutos de mundo, sem esperar).
+  (window as unknown as { __vento: (on: number) => void }).__vento = (on) => void (U.oneWind.value = on ? 1 : 0);
+  (window as unknown as { __fusao: (on: number) => void }).__fusao = (on) => void (world.fade = !!on);
+  (window as unknown as { __estacaoMeio: (s: number | null) => void }).__estacaoMeio = (s) => void (world.seasonPin = s === null ? null : THREE.MathUtils.clamp(Number(s) || 0, 0, 3.999));
+  (window as unknown as { __horaMeio: (tod: TimeOfDay | null, k?: number) => void }).__horaMeio = (tod, k = 0.5) => world.holdSky(tod, k);
+  // Brisa (A12): liga e desliga ao vivo; `__veleiros(zoom?)` devolve os veleiros ao largo e, com `zoom`, centraliza no primeiro.
+  (window as unknown as { __brisa: (on: number) => void }).__brisa = (on) => void (world.brisa = !!on);
+  // Tabuleiro que cresce (A11): liga ou desliga a onda; `__cresce(idade)` congela o mundo e o leva a `idade` s depois do último contato
+  // (só para a frente), para captura em quadro fixo; devolve as instâncias crescendo e as peças refeitas (`g` = na onda).
+  (window as unknown as { __crescer: (on: number) => void }).__crescer = (on) => void (world.cresce = !!on);
+  (window as unknown as { __cresce: (age: number) => unknown }).__cresce = (age) => {
+    world.timeScale = 0;
+    return world.seekGrow(age);
+  };
+  (window as unknown as { __veleiros: (zoom?: number) => unknown }).__veleiros = (zoom) => {
+    const list = world.life.sailPos();
+    if (zoom && list[0]) {
+      world.rig.goal.set(list[0].x, 0, list[0].z);
+      world.rig.target.set(list[0].x, 0, list[0].z);
+      world.rig.dist = world.rig.goalDist = THREE.MathUtils.clamp(Number(zoom) || 8, 2, 60);
+    }
+    return list;
+  };
+  (window as unknown as { __tempo: (s: number) => unknown }).__tempo = (s) => world.skip(THREE.MathUtils.clamp(Number(s) || 0, 0, 7200));
 
   // Centraliza a câmera no Centro e o mostra numa era (0 a 3); com `age`, a onda dourada já com essa idade em segundos.
   // Mostra os três monumentos na praça do Centro (só a imagem; não grava o progresso).
@@ -416,6 +496,15 @@ export function installDebugHooks(ctx: DebugCtx) {
   // Relevo: as peças assentadas com o nível da casa e as bordas (conferir onde há vila em platô, rio entre níveis etc.).
   (window as unknown as { __tiles: () => { q: number; r: number; level: number; edges: number[] }[] }).__tiles = () =>
     ctx.game.board.list.map((p) => ({ q: p.q, r: p.r, level: world.levelOf(p.q, p.r), edges: [...p.edges] }));
+  // Separação ilha × entorno (`scripts/separacao.mjs`): os seis cantos de cada peça na tela (px CSS), no topo dela. A máscara da ilha.
+  (window as unknown as { __isle: () => [number, number][][] }).__isle = () =>
+    ctx.game.board.list.map((p) => {
+      const { x, z } = hexToWorld(p.q, p.r), y = world.heightOf(p.q, p.r);
+      return [0, 1, 2, 3, 4, 5].map((k) => {
+        const s = world.project(x + Math.cos((k * Math.PI) / 3), y, z + Math.sin((k * Math.PI) / 3));
+        return [Math.round(s.x * 10) / 10, Math.round(s.y * 10) / 10] as [number, number];
+      });
+    });
   // Relevo: as casas vazias da fronteira com o nível e o ponto da tela onde cada uma aparece (teste do clique por nível).
   (window as unknown as { __cells: () => { q: number; r: number; level: number; x: number; y: number }[] }).__cells = () =>
     [...ctx.game.board.frontier].map((k) => {
@@ -594,12 +683,18 @@ export function installDebugHooks(ctx: DebugCtx) {
   // Paisagem viva: ligada, peças refeitas por estágio e o pior tempo de uma rodada (ms); `stages` = quantas peças têm algum estágio, por estágio 0 a 3.
   // Detalhes vivos: quantas peças há em cada camada (0 a 3) e quantas a fila refez desde o começo.
   (window as unknown as { __tiers: () => unknown }).__tiers = () => ({ tiers: world.tierHistogram(), rebakes: world.livingRebakes, force: world.tierForce, props: world.propStats() });
+  (window as unknown as { __miolo: () => unknown }).__miolo = () => ({ mark: world.lib.coreMark, villages: world.coreCells() });
   (window as unknown as { __living: () => unknown }).__living = () => ({ on: world.vivaOn, rebakes: world.livingRebakes, maxMs: world.livingMaxMs, stages: world.livingHistogram() });
   // Conferência de cena (E8, `scripts/scene-sync.mjs`): a assinatura do que cada peça tem agora, para comparar com a de uma reconstrução integral.
   // `__legalMoves` lista as jogadas válidas da peça atual; `__playMove` joga uma (com animação); `__land` faz as peças em queda assentarem no próximo quadro;
   // `__rebuildScene` refaz o mapa do zero com o tabuleiro de agora; `__replayScene` refaz a partida pelo replay (como a recarga do save); `__undoMove` é o desfazer.
   const sceneHooks = window as unknown as Record<string, unknown>;
-  sceneHooks.__sceneSig = () => world.sceneSig();
+  sceneHooks.__sceneSig = () => ({
+    ...world.sceneSig(),
+    era: ctx.game.board.era,
+    sitesFound: ctx.game.board.sites.filter((s) => s.found).length,
+    ports: ctx.game.board.ports.length,
+  });
   // Árvores de perto (nível 0 das árvores de miniatura): quantas estão emprestadas ao lote de perto agora.
   (window as unknown as { __arvores: () => unknown }).__arvores = () => world.closeStats();
   sceneHooks.__legalMoves = () => {
@@ -661,7 +756,11 @@ export function installDebugHooks(ctx: DebugCtx) {
     return { rot: p.rot, edges: [...p.def.edges], seed: p.def.seed, pos: [...tb.pos], col: [...tb.col], groundEnd: tb.groundEnd, water: [...tb.water], decos: tb.decos.map((d) => [d.key, d.x, d.y, d.z]) };
   };
   sceneHooks.__replayScene = () => newGame(ctx.game.seed, ctx.moves.map((m) => [...m]), ctx.game.board.score, ctx.undone, ctx.game.specials);
-  sceneHooks.__undoMove = () => undo();
+  sceneHooks.__undoMove = () => {
+    const n = world.incrementalUndos, length = ctx.moves.length;
+    undo();
+    return { undone: ctx.moves.length < length, incremental: world.incrementalUndos > n };
+  };
   // A jogada gulosa com desempate fixo (o teste de cena chega à maravilha sempre pelo mesmo caminho); escolhe antes a 1ª carta da era.
   sceneHooks.__bestMove = () => {
     while (ctx.game.offers.length && chooseBlessing(0));

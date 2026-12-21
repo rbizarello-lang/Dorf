@@ -30,6 +30,12 @@ const HOUSES_BEFORE: HouseKind[] = [
     { weight: 0.06, body: 'cottage', trimStyle: 'caiado', roof: 'cross', walls: ['#fbf7ee', '#f1e3c0', '#f2a888', '#f2c88a', '#bfd8e0'], roofs: ['#b5542f', '#c4623a', '#a44a2c', '#8a4a32'], trim: '#2f7a52', minor: true },
 ];
 
+/** `?marco=brasil-base`: as ermidas e a chance de marco de antes das ermidas térreas (ver `main.ts`). */
+export const BRASIL_LANDMARK_BASE = {
+  landmarks: [{ kind: 'ermida', weight: 0.35, colors: ['#fbf7ee', '#b5542f', '#2f6fa8'] }],
+  landmarkChance: 0.13,
+} satisfies Partial<Theme>;
+
 export const brasil: Theme = {
   id: 'brasil',
   name: 'Brasil Dourado',
@@ -126,9 +132,10 @@ export const brasil: Theme = {
   },
   // A igreja de irmandade, de torres cilíndricas e frontão sinuoso, domina o arraial; em parte das vilas, a capela das primeiras lavras.
   landmark: 'matriz',
-  landmarks: [{ kind: 'ermida', weight: 0.35, colors: ['#fbf7ee', '#b5542f', '#2f6fa8'] }],
+  // Nos povoados, mais ermidas térreas. A silhueta da matriz passa a pontuar a vila em vez de se repetir no horizonte.
+  landmarks: [{ kind: 'ermida', weight: 0.64, colors: ['#fbf7ee', '#b5542f', '#2f6fa8'] }],
   landmarkScale: 1.5,
-  landmarkChance: 0.13,
+  landmarkChance: 0.10,
   // [cal, telha, cantaria]
   landmarkColors: ['#fbf7ee', '#b5542f', '#c9bfa6'],
   // Do rancho de tropeiros à Casa de Câmara e Cadeia.
@@ -257,7 +264,10 @@ export const brasil: Theme = {
   smoke: '#f6f2ea',
   weather: { kind: 'pollen', colors: ['#fff3cf', '#f2c94c'], density: 0.6 },
   sparkle: '#fff1b0',
-  ui: { accent: '#b5502f', panel: '#fff8ec', ink: '#3a2418', soft: '#8a6248', frame: 'papel', emblem: 'ipe' },
+  ui: { accent: '#b5502f', panel: '#fff8ec', ink: '#3a2418', soft: '#8a6248', frame: 'papel', emblem: 'ipe', thread: '#2d7a46' },
+  // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6): a chapada em volta mais escura e um pouco mais quente (só
+  // escurecida ela puxava para o oliva), sem tabela de cor.
+  art: { land: 0.75, landTint: [1.04, 0.97, 0.9], lutK: 0 },
   grade: { shadow: '#5a5a8c', light: '#ffc070', saturation: 1.06 },
   atmos: { haze: 0.9, hazeColor: '#f0e2c0', wind: 0.85, filter: [1.04, 1, 0.94] },
   roadLamps: true,

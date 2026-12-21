@@ -1,10 +1,13 @@
 // Chão compacto (O1, `src/render/groundMesh.ts`): soldar os vértices e passar cor e pesos a 16 bits não pode mudar o chão.
 // O oráculo é próprio: desfaz o índice e compara com os triângulos soltos do `buildTile`, vértice a vértice, e confere com um conjunto
 // de chaves de texto (outra conta, sem a tabela de dispersão) que a soldagem não deixou repetido nem juntou vértices diferentes.
+import { Frustum, Matrix4, Object3D, OrthographicCamera, Vector3 } from 'three/webgpu';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
 import { GROUND_COLOR_RANGE, groundClip, groundGeometry, packGround, PADDY_A, PADDY_STAGE, TULIP_OFF, TULIP_TOP, weldGround } from '../src/render/groundMesh';
 import { buildTile } from '../src/render/tileBuilder';
+import { Chunk, type WaterRange } from '../src/render/chunk';
+import { makeGroundMaterial, makeWaterMaterial } from '../src/render/materials';
 import { THEMES } from '../src/themes/themes';
 
 let fails = 0;
@@ -100,6 +103,144 @@ ok(unique / loose < 0.6, `a soldagem deixou ${((unique / loose) * 100).toFixed(0
 }
 
 console.log(`chão compacto: ${tiles} peças de ${THEMES.length} temas, ${loose} vértices soltos viram ${unique} únicos (${((unique / loose) * 100).toFixed(1)}%, pior peça ${(worst * 100).toFixed(0)}%)`);
+// O recorte usa as posições desenhadas e inclui as faixas reescritas ou reaproveitadas.
+{
+  const lib = { ground: makeGroundMaterial(), water: makeWaterMaterial() };
+  const parent = new Object3D();
+  const base = new Chunk(lib, parent, false);
+  const tight = new Chunk(lib, parent, true, true);
+  const template = buildTile(Array<T>(6).fill(T.Grass), 42, THEMES[0], { detail: 0.4, houses: [] });
+  const tri = new Float32Array([-0.01, 0, 0, 0.01, 0, 0, 0, 0, 0.01]);
+  const piece = {
+    ...template, pos: tri, col: new Float32Array(9), splat: new Float32Array(12),
+    water: tri, wflow: new Float32Array(6), wbed: new Float32Array(12),
+  };
+  const m = new Matrix4().makeTranslation(3, 0, 2);
+  const slot = tight.append(piece, m);
+  const range = { start: slot.start, count: slot.count, capacity: slot.capacity };
+  base.append(piece, m);
+  const view = (x: number, y: number, z: number) => {
+    const cam = new OrthographicCamera(-0.01, 0.01, 0.01, -0.01, 0.01, 0.03);
+    cam.position.set(x, y, z + 0.02);
+    cam.lookAt(new Vector3(x, y, z));
+    cam.updateMatrixWorld();
+    return new Frustum().setFromProjectionMatrix(cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse));
+  };
+
+  for (const mesh of [tight.ground, tight.water]) {
+    ok(mesh.intersectsFrustum(view(3, 0.0924, 2)), 'recorte: a folga inclui a crista da onda');
+    ok(!mesh.intersectsFrustum(view(8, 0, 2)), 'recorte: a malha fica fora de uma vista vazia');
+    ok(mesh.geometry.boundingSphere!.center.equals(new Vector3(3, 0, 2)), 'recorte: o centro de ordenação usa o centro da peça');
+  }
+  ok(base.ground.intersectsFrustum(view(8, 0, 2)), 'recorte: a esfera antiga continua no controle');
+
+  const updated = new Matrix4().makeRotationY(Math.PI / 3).setPosition(3, 5, 2);
+  tight.replaceGround(slot, piece, updated);
+  tight.replaceWater(range, piece, updated);
+  ok(tight.ground.intersectsFrustum(view(3, 5, 2)) && tight.water.intersectsFrustum(view(3, 5, 2)), 'recorte: inclui o novo relevo após reescrita');
+  tight.remove(slot, range, 3, 2);
+  tight.append(piece, updated.setPosition(3, 6, 2));
+  ok(tight.ground.intersectsFrustum(view(3, 6, 2)) && tight.water.intersectsFrustum(view(3, 6, 2)), 'recorte: inclui as faixas reaproveitadas');
+  tight.dispose(parent);
+  for (const indexed of [false, true]) {
+    const split = new Chunk(lib, parent, true, indexed, true);
+    const first = split.append(piece, m);
+    const channel = { start: first.start, count: first.count, capacity: first.capacity };
+    split.append(piece, new Matrix4().makeTranslation(9, 0, 2));
+    for (const mesh of [split.ground, split.water]) {
+      ok(!mesh.intersectsFrustum(view(6, 0, 2)), 'recorte por faixa: ignora o espaço entre duas peças');
+      ok(mesh.intersectsFrustum(view(3, 0.0924, 2)) && mesh.intersectsFrustum(view(9, -0.0924, 2)), 'recorte por faixa: crista e vale');
+    }
+    split.replaceGround(first, piece, updated);
+    split.replaceWater(channel, piece, updated);
+    split.setFlow(channel, piece, m);
+    for (const mesh of [split.ground, split.water]) {
+      ok(!mesh.intersectsFrustum(view(3, 0, 2)) && mesh.intersectsFrustum(view(3, 6, 2)), 'recorte por faixa: encosta e correnteza');
+      mesh.matrixWorld.makeTranslation(5, 0, 0);
+      ok(mesh.intersectsFrustum(view(8, 6, 2)), 'recorte por faixa: transformação do bloco');
+      mesh.matrixWorld.identity();
+    }
+    split.remove(first, channel, 3, 2);
+    split.append(piece, m);
+    for (const mesh of [split.ground, split.water]) {
+      ok(!mesh.intersectsFrustum(view(3, 6, 2)) && mesh.intersectsFrustum(view(3, 0, 2)), 'recorte por faixa: devolução e reuso');
+    }
+    split.dispose(parent);
+  }
+  base.dispose(parent);
+  lib.ground.dispose();
+  lib.water.dispose();
+}
+// Desfaz o índice como a GPU e compara todos os atributos, na ordem de desenho.
+{
+  const lib = { ground: makeGroundMaterial(), water: makeWaterMaterial() };
+  const parent = new Object3D();
+  const base = new Chunk(lib, parent, false, false);
+  const packed = new Chunk(lib, parent, false, true);
+  const attrs = ['position', 'normal', 'wflow', 'wbed'] as const;
+  const sameArray = (a: Float32Array, b: Float32Array) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
+  const compare = (from: WaterRange, to: WaterRange, name: string) => {
+    const oldGeo = base.water.geometry, newGeo = packed.water.geometry;
+    const ix = newGeo.getIndex()!;
+    ok(from.count === to.count, `${name}: mesma contagem de cantos`);
+    for (const attr of attrs) {
+      const a = oldGeo.getAttribute(attr), b = newGeo.getAttribute(attr);
+      let mismatches = 0;
+      for (let i = 0; i < from.count; i++) {
+        for (let j = 0; j < a.itemSize; j++) {
+          if (!Object.is(a.getComponent(from.start + i, j), b.getComponent(ix.getX(to.start + i), j))) mismatches++;
+        }
+      }
+      ok(mismatches === 0, `${name}: ${mismatches} componentes diferentes de ${attr}`);
+    }
+    ok(base.waterDigest(from.start, from.count) === packed.waterDigest(to.start, to.count), `${name}: digest igual`);
+    const a = base.freightWater(from.start, from.count, true), b = packed.freightWater(to.start, to.count, true);
+    ok(a.start === b.start && a.count === b.count && sameArray(a.pos, b.pos) && sameArray(a.bed, b.bed), `${name}: triângulos e leito da rota idênticos`);
+  };
+  const cases = [];
+  for (let i = 0; i < 27; i++) {
+    const edges = [T.Water, T.Grass, T.Field, i % 2 ? T.Water : T.Grass, T.Forest, T.Village];
+    const b = buildTile(edges, 500 + i * 7919, THEMES[i % THEMES.length], { detail: 0.4, houses: [], levels: { own: 1, nb: [0, 1, 1, 2, 1, 1] } });
+    const m = new Matrix4().makeRotationY(i * Math.PI / 3).setPosition(i % 8, 0.125 * (i % 3), Math.floor(i / 8));
+    cases.push({ from: base.append(b, m), to: packed.append(b, m), b, m });
+  }
+  for (const { from, to } of cases) {
+    compare(from, to, `rio assentado ${from.start}`);
+    ok(base.groundDigest(from.gStart, from.gCount) === packed.groundDigest(to.gStart, to.gCount), 'água indexada preserva o chão');
+  }
+  const oldGeo = base.water.geometry, newGeo = packed.water.geometry;
+  const bytes = (geo: typeof oldGeo) => attrs.reduce((total, name) => total + geo.getAttribute(name).array.byteLength, geo.getIndex()?.array.byteLength ?? 0);
+  ok(base.triangles() === packed.triangles(), 'a indexação preserva o número de triângulos');
+  ok(bytes(newGeo) < bytes(oldGeo) * 0.8, 'a reserva de vértices e índices da água diminui');
+  console.log(`água indexada: 27 peças, ${bytes(oldGeo)} → ${bytes(newGeo)} bytes reservados nos buffers da água`);
+
+  const { from, to, b, m } = cases[0];
+  const own = to.start;
+  const flow = b.wflow.map((_, i) => i * 0.03125);
+  const snapshot = packed.freightWater(to.start, to.count, true);
+  ok(base.setFlow(from, { ...b, wflow: flow }, m) && packed.setFlow(to, { ...b, wflow: flow }, m), 'correnteza reescrita');
+  ok(to.start === own, 'mudar a corrente não muda a ordem de desenho mesmo ao desdobrar vértices');
+  compare(from, to, 'correnteza diferente para cada canto');
+  compare(cases[1].from, cases[1].to, 'peça vizinha após desdobrar vértices');
+  const short = { water: b.water.slice(0, 9), wflow: b.wflow.slice(0, 6), wbed: b.wbed.slice(0, 12) };
+  base.replaceWater(from, short, m);
+  packed.replaceWater(to, short, m);
+  compare(from, to, 'faixa encurtada');
+  const ix = packed.water.geometry.getIndex()!;
+  const anchor = ix.getX(to.start + to.count);
+  ok(Array.from({ length: to.capacity - to.count }, (_, i) => ix.getX(to.start + to.count + i)).every((v) => v === anchor), 'sobra da faixa só contém triângulos degenerados');
+  base.remove(from, from, m.elements[12], m.elements[14]);
+  packed.remove(to, to, m.elements[12], m.elements[14]);
+  const reusedFrom = base.append(b, m), reusedTo = packed.append(b, m);
+  ok(reusedTo.start === own, 'faixa de índices da água reaproveitada');
+  compare(reusedFrom, reusedTo, 'faixa reaproveitada');
+  const restored = packed.freightWater(reusedTo.start, reusedTo.count, true);
+  ok(sameArray(snapshot.pos, restored.pos) && sameArray(snapshot.bed, restored.bed), 'reuso preserva cópia entregue às barcas');
+  base.dispose(parent);
+  packed.dispose(parent);
+  lib.ground.dispose();
+  lib.water.dispose();
+}
 if (fails) {
   console.error(`${fails} falha(s)`);
   process.exit(1);

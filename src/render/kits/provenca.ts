@@ -253,84 +253,6 @@ export function lavoirGeometry(P: Prims): THREE.BufferGeometry {
   return sculpt(P, parts);
 }
 
-// ---------------------------------------------------------------- igreja românica (marco)
-
-/**
- * Igreja românica da Provença (`romanica`, marco em escala, `Theme.landmarkScale`): a nave baixa de calcário claro sob o
- * telhado de telha-canal de pouca inclinação, a abside redonda atrás com a meia cúpula de lajes, e na fachada o campanário de
- * parede (clocher-mur): a empena sobe numa parede de pedra furada por dois arcos, com os sinos à vista e uma cruz no alto,
- * como nas capelas de Saint-Gabriel, Gordes e dos Alpilles. Na frente, o portal em arco de arquivoltas e o óculo; dois
- * ciprestes ao lado da porta. Cores: pedra, telha, cantaria. A frente fica em +z. `far` = versão leve do zoom aberto.
- */
-export function romanicaGeometry(P: Prims, [wall, roof, det]: [string, string, string], win: Col, door: Col, far = false): THREE.BufferGeometry {
-  const NW = 0.13, NL = 0.2, NH = 0.1, RH = 0.03; // nave e altura do telhado
-  const FZ = NL / 2; // plano da fachada
-  const BW = 0.086, BT = 0.022, BY = NH, BH = 0.174; // parede dos sinos: largura, espessura, pé (nasce da fachada; o telhado a abraça), altura
-  const OY = BY + 0.096, OH = 0.042; // pé e altura dos vãos dos sinos
-  const seg = far ? 6 : 12;
-  const dark = '#3a2e26', bronze = '#8a6a32', cypress = '#2f4a2c';
-  const parts: SPart[] = [
-    // Soco e nave de pedra; o telhado de telha-canal quase plano.
-    { geo: P.box(NW + 0.012, 0.01, NL + 0.012, 0, 0, 0), color: det },
-    { geo: block(NW, NH - 0.01, NL, 0.002, 0, 0.01, 0), color: wall, grad: [0.84, 1.05, 0, NH] },
-    { geo: prism(NW + 0.018, RH, NL + 0.01, NH), color: roof, grad: [0.88, 1.08, NH, NH + RH] },
-    // Abside: meia torre redonda atrás, com a meia cúpula de lajes.
-    { geo: wedge([[0, 0], [0.05, 0], [0.05, NH - 0.022], [0, NH - 0.022]], seg, Math.PI, Math.PI * 2).translate(0, 0, -FZ + 0.002), color: wall, grad: [0.84, 1.05, 0, NH] },
-    { geo: wedge([[0, NH - 0.022], [0.056, NH - 0.022], [0.05, NH - 0.014], [0.034, NH + 0.004], [0, NH + 0.014]], seg, Math.PI, Math.PI * 2).translate(0, 0, -FZ + 0.002), color: roof },
-    // Parede dos sinos sobre a fachada, em pedaços para os dois vãos ficarem abertos: o pano de baixo, os três pilares entre
-    // os vãos e o pano de cima; o frontão em ponta e a cruz no alto.
-    { geo: P.box(BW, OY - BY, BT, 0, BY, FZ - BT / 2), color: wall, grad: [0.86, 1.06, BY, BY + BH] },
-    { geo: P.box(0.01, OH, BT, -BW / 2 + 0.005, OY, FZ - BT / 2), color: wall },
-    { geo: P.box(0.018, OH, BT, 0, OY, FZ - BT / 2), color: wall },
-    { geo: P.box(0.01, OH, BT, BW / 2 - 0.005, OY, FZ - BT / 2), color: wall },
-    { geo: P.box(BW, BY + BH - OY - OH, BT, 0, OY + OH, FZ - BT / 2), color: wall, grad: [0.92, 1.06, OY + OH, BY + BH] },
-    { geo: prism(BW + 0.008, 0.034, BT + 0.006, BY + BH, 0, FZ - BT / 2), color: roof },
-    { geo: P.box(0.004, 0.03, 0.004, 0, BY + BH + 0.03, FZ - BT / 2), color: dark },
-    { geo: P.box(0.018, 0.004, 0.004, 0, BY + BH + 0.048, FZ - BT / 2), color: dark },
-  ];
-  // Os dois vãos são abertos (dá para ver o céu por eles); o arco em cima é a sombra pintada no pano de cima, nas duas
-  // faces. O sino pende no meio do vão, preso à trave.
-  for (const s of [-1, 1]) {
-    const x = s * 0.021;
-    for (const face of [1, -1]) {
-      parts.push({ geo: new THREE.CircleGeometry(0.012, far ? 4 : 8, 0, Math.PI).rotateY(face > 0 ? 0 : Math.PI).translate(x, OY + OH, FZ - BT / 2 + face * (BT / 2 + 0.0008)), color: dark });
-    }
-    if (!far) {
-      parts.push({ geo: P.box(0.024, 0.003, 0.004, x, OY + OH - 0.004, FZ - BT / 2), color: dark });
-      parts.push({ geo: lathe([[0.002, 0.03], [0.006, 0.028], [0.008, 0.016], [0.011, 0.002], [0.0115, 0], [0, 0]], 8, x, FZ - BT / 2).translate(0, OY + OH - 0.034, 0), color: bronze, soft: 60 });
-    }
-  }
-  if (far) {
-    parts.push({ geo: P.cone(0.017, 0.134, 5, -0.092, 0, FZ - 0.012), color: cypress }, { geo: P.cone(0.015, 0.114, 5, 0.094, 0, FZ - 0.012), color: cypress });
-    return sculpt(P, parts);
-  }
-  // Portal em arco com duas arquivoltas de cantaria, o tímpano escuro e a porta; o óculo acima.
-  parts.push({ geo: P.box(0.032, 0.046, 0.004, 0, 0.01, FZ + 0.0006), color: door });
-  parts.push({ geo: new THREE.CircleGeometry(0.016, 10, 0, Math.PI).translate(0, 0.056, FZ + 0.0026), color: dark });
-  for (const [r, z] of [[0.022, 0.0034], [0.028, 0.0028]] as const) {
-    parts.push({ geo: new THREE.RingGeometry(r - 0.004, r, 10, 1, 0, Math.PI).translate(0, 0.056, FZ + z), color: det });
-    for (const s of [-1, 1]) parts.push({ geo: P.box(0.004, 0.046, 0.004, s * (r - 0.002), 0.01, FZ + z - 0.001), color: det });
-  }
-  parts.push({ geo: new THREE.RingGeometry(0.0055, 0.008, 10).translate(0, 0.0925, FZ + 0.0026), color: det });
-  parts.push({ geo: new THREE.CircleGeometry(0.0055, 10).translate(0, 0.0925, FZ + 0.0024), color: win, glow: 1 });
-  // Janelas estreitas em arco dos lados (seteiras românicas) e os contrafortes.
-  for (const s of [-1, 1]) {
-    for (const z of [-0.055, 0.0, 0.055]) {
-      parts.push({ geo: P.box(0.003, 0.026, 0.007, s * (NW / 2 + 0.0004), 0.05, z), color: win, glow: 1 });
-      parts.push({ geo: new THREE.CircleGeometry(0.0035, 6, 0, Math.PI).rotateY((s * Math.PI) / 2).translate(s * (NW / 2 + 0.0018), 0.076, z), color: win, glow: 1 });
-    }
-    for (const z of [-0.082, -0.028, 0.028, 0.082]) parts.push({ geo: P.box(0.01, NH - 0.03, 0.01, s * (NW / 2 + 0.005), 0.01, z), color: wall });
-    // Cornija sob o beiral.
-    parts.push({ geo: P.box(0.006, 0.005, NL + 0.004, s * (NW / 2 + 0.002), NH - 0.006, 0), color: det });
-  }
-  // Ciprestes dos dois lados da porta: cones esguios de copa fechada.
-  for (const [x, h, r] of [[-0.092, 0.13, 0.017], [0.094, 0.11, 0.015]] as const) {
-    parts.push({ geo: P.box(0.004, 0.012, 0.004, x, 0, FZ - 0.012), color: '#5a4030' });
-    parts.push({ geo: lathe([[0, 0.008], [r * 0.8, 0.014], [r, h * 0.35], [r * 0.7, h * 0.7], [0.002, h], [0, h + 0.004]], 7, x, FZ - 0.012), color: cypress, soft: 70, grad: [0.8, 1.1, 0.008, h] });
-  }
-  return sculpt(P, parts);
-}
-
 // ---------------------------------------------------------------- Centro da vila (a praça)
 
 export interface PracaColors {
@@ -522,8 +444,6 @@ export function pracaCenterParts(P: Prims, era: number, c: PracaColors): { parts
   return { parts, flags: [[-0.085, 0, 0.0, 0.22], [0.15, 0, -0.02, 0.22]] };
 }
 
-// ---------------------------------------------------------------- pombal (marco)
-
 /** Caixa de topo inclinado: altura `hb` atrás (-z) e `hf` na frente (+z), pé em `y`. */
 const slopedBox = (w: number, hb: number, hf: number, d: number, x: number, y: number, z: number) => {
   const g = new THREE.BoxGeometry(w, 1, d).translate(0, 0.5, 0);
@@ -531,69 +451,6 @@ const slopedBox = (w: number, hb: number, hf: number, d: number, x: number, y: n
   for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.5) p.setY(i, hb + ((hf - hb) * (p.getZ(i) + d / 2)) / d);
   return g.translate(x, y, z);
 };
-
-/**
- * Pombal de torre da Provença (`pigeonnier`, marco em escala, `Theme.landmarkScale`): a torre quadrada de pedra que os
- * fazendeiros erguiam no campo depois da Revolução, quando ter pombos deixou de ser privilégio do senhor (o pombo dava carne e
- * o adubo da horta). Telhado de uma água para o norte (atrás), a parede da frente subindo acima dele com a fileira de buracos e
- * o peitoril de pedra onde os pombos pousam, e a faixa de azulejo vidrado em volta da torre, lisa demais para o rato subir.
- * Cunhais de pedra, a porta baixa e um cipreste ao lado. Cores: pedra, telha, azulejo. A frente fica em +z. `far` = versão
- * leve do zoom aberto.
- */
-export function pigeonnierGeometry(P: Prims, [wall, roof, glaze]: [Col, Col, Col], win: Col, door: Col, far = false): THREE.BufferGeometry {
-  const T = 0.09, H = 0.19, RS = 0.035; // lado, altura atrás e quanto a frente sobe
-  const fz = T / 2;
-  const cypress = '#2f4a2c';
-  /** Leva a peça para cima da torre, com a mesma inclinação do topo dela (o beiral de trás desce um pouco além da parede). */
-  const onSlope = (g: THREE.BufferGeometry) => {
-    const p = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.012 + H + (RS * (p.getZ(i) + T / 2)) / T);
-    return g;
-  };
-  const parts: SPart[] = [
-    { geo: P.box(T + 0.012, 0.012, T + 0.012, 0, 0, 0), color: new THREE.Color(wall).multiplyScalar(0.82) },
-    { geo: slopedBox(T, H, H + RS, T, 0, 0.012, 0), color: wall, grad: [0.84, 1.05, 0, H + RS] },
-    // Faixa de azulejo vidrado contra os ratos, com a cornija de pedra por baixo.
-    { geo: P.box(T + 0.008, 0.012, T + 0.008, 0, 0.122, 0), color: glaze },
-    { geo: P.box(T + 0.006, 0.004, T + 0.006, 0, 0.118, 0), color: STONE },
-    // Telhado de telha-canal de uma água, com o beiral atrás e dos lados.
-    { geo: onSlope(P.box(T + 0.014, 0.006, 0.091, 0, 0, -0.0065)), color: roof },
-    // A parede da frente sobe acima do telhado, com o capeamento de telha; a mureta começa no topo da parede (sem face em comum com ela).
-    { geo: P.box(T + 0.002, 0.03, 0.012, 0, H + RS + 0.012, fz - 0.006), color: wall, grad: [0.9, 1.04, H + RS + 0.012, H + RS + 0.042] },
-    { geo: P.box(T + 0.008, 0.005, 0.018, 0, H + RS + 0.042, fz - 0.006), color: roof },
-  ];
-  if (far) {
-    parts.push({ geo: P.cone(0.016, 0.12, 5, -0.075, 0, 0.06), color: cypress });
-    return sculpt(P, parts);
-  }
-  // Cunhais de pedra clara nos quatro cantos.
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    for (let k = 0; k < 7; k++) {
-      const y = 0.016 + k * 0.026, long = k % 2 === 0;
-      if (y > H - 0.01) break;
-      parts.push({ geo: P.box(long ? 0.016 : 0.009, 0.012, long ? 0.009 : 0.016, sx * (T / 2 - (long ? 0.006 : 0.0025)), y, sz * (T / 2 - (long ? 0.0025 : 0.006))), color: STONE });
-    }
-  }
-  // Os buracos dos pombos na parede alta, o peitoril de pouso e dois pombos nele.
-  const py = H + RS + 0.014;
-  for (let i = 0; i < 5; i++) {
-    const x = -0.032 + i * 0.016;
-    parts.push({ geo: P.box(0.007, 0.01, 0.002, x, py, fz + 0.0006), color: DARK });
-    parts.push({ geo: new THREE.CircleGeometry(0.0035, 6, 0, Math.PI).translate(x, py + 0.01, fz + 0.0012), color: DARK });
-  }
-  parts.push({ geo: P.box(T + 0.006, 0.004, 0.012, 0, py - 0.005, fz + 0.005), color: STONE });
-  for (const [x, ry] of [[-0.02, 0.4], [0.026, 2.6]] as const) parts.push({ geo: P.oct(0.005).scale(1.5, 0.9, 0.9).rotateY(ry).translate(x, py + 0.0035, fz + 0.007), color: '#e8e4dc' });
-  // A porta baixa de madeira com a verga de pedra, a janelinha de cima e a seteira do lado.
-  parts.push({ geo: P.box(0.024, 0.036, 0.003, 0, 0.012, fz + 0.0006), color: door });
-  parts.push({ geo: P.box(0.032, 0.006, 0.006, 0, 0.048, fz + 0.002), color: STONE });
-  parts.push({ geo: P.box(0.012, 0.016, 0.002, 0, 0.08, fz + 0.0006), color: win, glow: 1 });
-  parts.push({ geo: P.box(0.002, 0.024, 0.006, T / 2 + 0.0006, 0.07, 0), color: DARK });
-  // Cipreste ao lado da torre.
-  const x = -0.075, z = 0.06, h = 0.13, r = 0.016;
-  parts.push({ geo: P.box(0.004, 0.012, 0.004, x, 0, z), color: '#5a4030' });
-  parts.push({ geo: lathe([[0, 0.008], [r * 0.8, 0.014], [r, h * 0.35], [r * 0.7, h * 0.7], [0.002, h], [0, h + 0.004]], 7, x, z), color: cypress, soft: 70, grad: [0.8, 1.1, 0.008, h] });
-  return sculpt(P, parts);
-}
 
 // ---------------------------------------------------------------- celeiro do cultivo
 

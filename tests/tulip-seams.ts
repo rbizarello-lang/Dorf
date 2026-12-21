@@ -4,6 +4,8 @@ import { edgeMid, hexToWorld, hkey } from '../src/core/hex';
 import type { LiveTile } from '../src/render/liveTile';
 import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS } from '../src/render/tulipFields';
 import { tulipAlpha } from '../src/render/groundMesh';
+import { groundMap } from '../src/render/groundMap';
+import { seaMap } from '../src/render/seaMap';
 import { World } from '../src/render/world';
 import { THEMES } from '../src/themes/themes';
 
@@ -139,18 +141,124 @@ function runCase(world: World, fluid: boolean, living: boolean) {
   check(signature() === original, 'o replay alterou a cena assentada');
   bakedStage(0, 0, living ? 1 : 3, 'o replay alterou o estágio do chão');
   if (living) {
+    const history = [setup(), replay.clone()];
     for (const [i, q, r] of [[2, 0, 1], [3, -1, 1]]) {
       world.placeAnimated(replay.place(q, r, def(123 + i), 0).placed);
       world.seekDrops(5);
       for (let k = 0; k < 12 && (world.pending().drops || world.pending().queue); k++) world.tick(0);
       bakedStage(0, 0, i, 'o canteiro original não amadureceu com o encaixe');
+      history.push(replay.clone());
     }
-    world.rebuild(setup());
+    for (let i = 2; i >= 0; i--) {
+      world.undoTo(history[i]);
+      const p = world.pending();
+      check(!p.drops && !p.queue && Object.keys(scene()).length === i + 1, `desfazer até estágio ${i} deixou peças ou atualizações a mais`);
+      bakedStage(0, 0, i, 'desfazer deve repor a floração anterior no chão');
+    }
     bakedStage(0, 0, 0, 'reconstruir após desfazer deve recuperar o chão do estágio de broto');
     check(scene()['0,0'].decos.some((s) => /^crop:tulip-shoot~?@/.test(s)), 'reconstruir após desfazer deve recuperar os brotos');
-    observations.push(label + ': estágios 0–3 no chão, estágio previsto na pilha e no fantasma, replay e retorno a brotos');
+    world.placeAnimated(history[0].place(1, 0, b, 4).placed);
+    check(world.pending().drops === 1, 'a peça precisa estar em queda imediatamente antes de desfazer');
+    const start = setup();
+    world.undoTo(start);
+    const undone = JSON.stringify(world.sceneSig());
+    const maps = [groundMap.data, groundMap.cover, groundMap.height, groundMap.relief, groundMap.land, groundMap.shade, seaMap.data];
+    const paint = maps.map((a) => a.slice());
+    world.rebuild(start);
+    check(undone === JSON.stringify(world.sceneSig()), 'desfazer a queda divergiu da reconstrução');
+    check(paint.every((a, i) => a.every((v, j) => v === maps[i][j])), 'desfazer deixou marcas nos mapas do chão ou do mar');
+    observations.push(label + ': estágios 0–3, replay, três desfazeres seguidos e desfazer antes do pouso');
   }
   return { observations, errors };
+}
+
+function runTerraCase(world: World) {
+  const errors: string[] = [];
+  const check = (condition: boolean, message: string) => { if (!condition) errors.push(`Terra: ${message}`); };
+  const theme = THEMES.find((t) => t.id === 'holanda')!;
+  const def = (seed: number): TileDef => ({ seed, edges: Array<T>(6).fill(T.Field), quest: null });
+  const board = new Board({ ...DEFAULT_RULES, terra: true });
+  for (let q = 0; q < 3; q++) board.placeRaw(q, 0, def(q + 11), 0);
+  const tile = def(123), rot = 2;
+  const internal = world as unknown as { ghost: LiveTile; ghostSince: number; preview: { tile: LiveTile }; drops: { live: LiveTile }[] };
+  world.setViva(true);
+  world.setFluid(true);
+  world.setTheme(theme, board);
+  world.setPreview(tile, 0, 8);
+  const ghostAt = (q: number, r: number) => world.setGhost(tile, rot, rot * Math.PI / 3, q, r, board.checkDef(q, r, tile, rot));
+  const settle = () => {
+    internal.ghostSince -= 200;
+    world.tick(0);
+  };
+
+  ghostAt(3, 0);
+  settle();
+  check(internal.ghost.build.tulipStage === 2, 'a mancha grande deve fazer a candidata passar de 1 (encaixe) para 2');
+  check(internal.preview.tile.build.tulipStage === 2, 'a pilha deve mostrar o mesmo estágio da candidata');
+  check(world.nbInfo.rise === 1 && world.nbInfo.grow === 3 && world.nbInfo.both === 1, 'três peças crescem, das quais uma também sobe');
+  const settled = internal.ghost;
+  world.tick(0);
+  check(internal.ghost === settled, 'mais um quadro não deve refazer o fantasma');
+  ghostAt(0, 1);
+  check(world.nbInfo.rise === 0 && world.nbInfo.grow === 0 && world.nbInfo.both === 0, 'trocar de alvo deve apagar os efeitos antigos');
+  ghostAt(3, 0);
+  settle();
+  ghostAt(0, 0);
+  check(world.nbInfo.grow === 0 && world.nbInfo.rise === 0, 'um alvo inválido deve apagar os efeitos antigos');
+  ghostAt(3, 0);
+  settle();
+  const flowersBefore = format(flowers(internal.ghost, 3, 0, rot));
+  world.placeAnimated(board.place(3, 0, tile, rot).placed);
+  const falling = internal.drops[0].live;
+  check(falling.build.tulipStage === 2, 'a animação de queda deve preservar o estágio');
+  check(format(flowers(falling, 3, 0, rot)) === flowersBefore, 'a animação de queda deve preservar as tulipas previstas');
+  return { observations: ['Terra: mancha de quatro peças, estágio 2 na pilha, no fantasma e na queda'], errors };
+}
+
+function lavenderCase(world: World, fluid: boolean) {
+  const theme = THEMES.find(t => t.id === 'provenca')!;
+  const field = (seed: number): TileDef => ({ seed, edges: Array<T>(6).fill(T.Field), quest: null });
+  const errors: string[] = [];
+  const label = 'Lavanda ' + (fluid ? 'fluida' : 'clássica');
+  const internal = world as unknown as {
+    baked: Map<number, { sig: string; gStart: number; gCount: number; chunk: { ground: { geometry: {
+      index: { array: Uint32Array }; getAttribute(name: string): { array: Uint16Array };
+    } } } }>;
+  };
+  // A assinatura geral da cena não inclui os pesos da pintura. Leia os triângulos que vão para a placa.
+  const paint = () => {
+    const rec = internal.baked.get(hkey(0, 0))!;
+    const g = rec.chunk.ground.geometry, weights = g.getAttribute('splat').array;
+    const indices = g.index.array, visible: number[] = [];
+    for (let j = rec.gStart; j < rec.gStart + rec.gCount; j += 3) {
+      // O bloco conserva espaço ao retirar um talude. A sobra não desenha nenhum triângulo.
+      if (indices[j] === indices[j + 1] && indices[j] === indices[j + 2]) continue;
+      for (let i = j; i < j + 3; i++) visible.push(weights[indices[i] * 4 + 2]);
+    }
+    return visible.join(',');
+  };
+  world.setFluid(fluid);
+  world.setViva(false);
+  for (const other of [5, 8]) for (const reverse of [false, true]) {
+    const board = new Board({ ...DEFAULT_RULES });
+    const a = field(7), b = field(other);
+    if (reverse) board.placeRaw(1, 0, b, 4);
+    else board.placeRaw(0, 0, a, 1);
+    const start = board.clone();
+    world.setTheme(theme, board);
+    const before = reverse ? '' : paint();
+    world.placeAnimated((reverse ? board.place(0, 0, a, 1) : board.place(1, 0, b, 4)).placed);
+    world.seekDrops(5);
+    for (let i = 0; i < 12 && (world.pending().drops || world.pending().queue); i++) world.tick(0);
+    const actual = paint(), sig = internal.baked.get(hkey(0, 0))!.sig;
+    // Com giro 1 o lado 5 encosta na vizinha a leste. A semente 5 dá trigo, a 8 dá lavanda.
+    if (sig.includes('|f:') !== (other === 5) || (other === 5 && !sig.endsWith('|f:32'))) errors.push(label + ' escolheu a borda errada');
+    world.rebuild(board);
+    if (!actual || paint() !== actual) errors.push(label + ' mudou ao reconstruir ' + [other, reverse, actual.length, paint().length]);
+    world.undoTo(start);
+    if (!reverse && paint() !== before) errors.push(label + ' não recuperou o chão ao desfazer ' + [other, before.length, paint().length]);
+  }
+  return { errors, observations: [label + ' com trigo e com lavanda, nas duas ordens, reconstrução e desfazer'] };
 }
 
 export async function run() {
@@ -160,7 +268,7 @@ export async function run() {
   hand.style.cssText = 'width: 180px; height: 130px';
   hand.append(world.preview.canvas);
   document.body.append(hand);
-  const results = [runCase(world, false, false), runCase(world, true, false), runCase(world, false, true), runCase(world, true, true)];
+  const results = [runCase(world, false, false), runCase(world, true, false), runCase(world, false, true), runCase(world, true, true), runTerraCase(world), lavenderCase(world, false), lavenderCase(world, true)];
   hand.remove();
   return {
     observations: results.flatMap((result) => result.observations),

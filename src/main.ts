@@ -1,3 +1,4 @@
+import { setCrowns } from './render/crowns';
 import * as THREE from 'three/webgpu';
 import { Sfx } from './audio';
 import { SEASON_KIND, SEASON_NAME, seasonAt } from './core/seasons';
@@ -17,7 +18,6 @@ import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { mulberry32 } from './core/rng';
 import { T, rotateEdges } from './core/tiles';
 import { SYN_KINDS } from './core/synergy';
-import { previewGrowth } from './core/living';
 import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, unkey, worldToHex } from './core/hex';
 import { routeMarks, type RouteHit, type RouteMark } from './core/routes';
 import type { PassingWeather, Quality, TimeOfDay } from './render/world';
@@ -28,25 +28,32 @@ import { onGraphicsLost, readGpuInfo } from './render/gpu';
 import { autoStartTier, gpuName, tierForGpu } from './render/gpuTier';
 import { A as FOG } from './render/atmosphere';
 import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
-import { FX_FLAGS, P, SHARP_BASE } from './render/post';
+import { boardClarity } from './render/boardClarity';
+import { ARTE_PADRAO, enableArte, parseArte } from './render/arte';
+import { FX_FLAGS, P, SHARP_BASE, postOptions } from './render/post';
 import { U } from './render/materials';
-import { LUZ, setSeamOff, WEATHER_SECONDS, World, type Luz } from './render/world';
+import { LUZ, setLanding, setSeamOff, WEATHER_SECONDS, World, type Luz } from './render/world';
 import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase } from './render/tileBuilder';
+import { setCoreBase } from './render/villageMark';
 import { setMarkLightsBase } from './render/kits/luzes';
 import { setBushBase } from './render/kits/flora';
 import { setLanternBase, setTreeBase } from './render/lib';
+import { brasil, BRASIL_LANDMARK_BASE } from './themes/brasil';
+import { egito, EGITO_GROUND_BASE } from './themes/egito';
+import { novainglaterra } from './themes/novainglaterra';
 import { migrateBests } from './themes/legacy';
-import { THEMES, themeById, type Theme } from './themes/themes';
+import { PERIOD_LABEL, THEMES, themeById, type Theme } from './themes/themes';
 import { applyModelos } from './themes/modelos';
-import { withSafeColors } from './ui/a11y';
+import { vivaPreference, withSafeColors } from './ui/a11y';
 import { bannerSvg, dress, validBanner, validHouse, type Banner, type Unlocked } from './ui/banner';
 import { REWARD_IDS, REWARD_NAME, cleanFieldbook, marcoText, marcosGot, marcosOf, noteMarcos, rewardNeed, rewardsFor, type FieldFacts, type Fieldbook, type RewardId } from './ui/fieldbook';
 import { EMBLEM_NAME, EMBLEM_SVG, FRAME_PALETTE, frameColors } from './ui/frames';
 import type { PhotoFrameSpec } from './ui/photoFrame';
-import { Capture } from './ui/capture';
+import { Capture, download } from './ui/capture';
+import { quadroForTheme, quadroOn, quadroPng } from './ui/quadroFim';
 import { plural, pluralWord } from './ui/plural';
 import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel } from './ui/hud';
-import { edgeArrow, lastPieceNote, peekLines, questMarker } from './ui/questText';
+import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
 import { bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, exportKeys, importKeys, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
@@ -54,10 +61,10 @@ import { MONUMENT_KINDS, MONUMENT_NAME, Progress, cleanProgress, SPECIAL_NAME, U
 import { bestAfterUndo, ownBest, parseBest, perPiece, rivalLine } from './ui/record';
 import { tipText, type TipEvent } from './ui/tipText';
 import { modeTip, tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tutorial';
-import { Guide, GUIDE_BYE_MS, GUIDE_STEPS, guideWanted } from './ui/guide';
+import { BLOOM, Guide, GUIDE_BYE_MS, guideWanted } from './ui/guide';
 import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
 import { Minimap, timelineSvg, type TurnNote } from './ui/minimap';
-import { SAVE_VERSION, gameRules, parseSave, validSave, type Save } from './ui/save';
+import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save } from './ui/save';
 import { installDebugHooks } from './debugHooks';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, voyageHelp, type Voyage } from './ui/voyage';
 import { frameVoyage } from './ui/voyageCamera';
@@ -66,6 +73,7 @@ import { cleanSecrets, secretCount, secretKey, secretRows, validSecret } from '.
 import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
 import './ui/voyage.css';
+import { UI_MODES, posterBits, posterMoreBtn, retalhoOn, setRetalho } from './ui/retalho';
 import { LAVOURAS, setLavoura, type Lavoura } from './render/tileBuilder';
 
 // ------------------------------------------------------------------ estado
@@ -79,25 +87,41 @@ interface Hot {
   data?: unknown;
 }
 
-// Fontes entram por JS: uma folha de estilo inserida depois não bloqueia o início do
-// jogo se a rede estiver lenta ou presa (o CSS já tem fontes de reserva).
-{
-  const fonts = document.createElement('link');
-  fonts.rel = 'stylesheet';
-  fonts.href = 'https://fonts.googleapis.com/css2?family=Caprasimo&family=Nunito:wght@500;700;800&display=swap';
-  document.head.appendChild(fonts);
-}
-
 const params = new URLSearchParams(location.search);
+setCrowns(params.get('copas'));
+const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+const bloomLink = !coarsePointer && params.get('floracao') !== '0';
+const bloomTour = !coarsePointer && params.get('floracao') === '1' && !['stress', 'auto', 'bench', 'demo'].some((k) => params.has(k));
+if (bloomTour) {
+  for (const [key, value] of Object.entries({ mode: 'terra', theme: 'holanda', viva: '1', seed: String(BLOOM.seed), estacao: '0', time: 'day' })) params.set(key, value);
+}
+function visitBloom(enter: boolean) {
+  const url = new URL(location.href);
+  if (enter) {
+    // Uma partida iniciada pelo menu pode já não ter a semente do link de entrada.
+    // A volta deve retomar o save atual, inclusive quando ele tem menos de três jogadas.
+    for (const key of ['seed', 'mode', 'theme', 'layout', 'freight']) url.searchParams.delete(key);
+    url.searchParams.set('theme', theme.id);
+    url.hash = '';
+    url.searchParams.set('floracao', '1');
+  } else url.searchParams.delete('floracao');
+  location.replace(url.href);
+}
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], realce: ['0'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: [''], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
   }
 }
+// Ampliação nítida (A9, `?amplia=fsr` ou `#amplia=fsr`): a Média desenha a cena no tamanho de sempre e o FSR 1 a leva à densidade
+// da tela, em vez de o navegador esticar o quadro. Vale na montagem do pós, então é lida antes de o mundo nascer.
+postOptions.upscale = params.get('amplia') === 'fsr';
+// Interface costurada (src/ui/retalho.ts), padrão desde 21/12/2026 (escolha do Roger): `?ui=base` (ou `#ui=base`) volta à de antes;
+// qualquer outro valor de `?ui=` fica no padrão.
+if (params.get('ui') !== 'base') setRetalho(true);
 // Piloto de modelos prontos: com `?modelos` (ou `#modelos`) os temas ganham os modelos convertidos de acervos CC0, antes de
 // qualquer leitura deles. Sem a chave nada muda.
 if (params.has('modelos')) THEMES.forEach(applyModelos);
@@ -123,6 +147,7 @@ const store = {
     }
   },
   set(k: string, v: string | null) {
+    if (bloomTour) return;
     // Armazenamento indisponível: o jogo segue sem salvar e avisa uma vez por sessão.
     safeWrite(() => localStorage, `retalhos.${k}`, v, warnSaveFailed);
   },
@@ -146,6 +171,11 @@ function bootDone(now = false) {
 }
 // Um erro antes do primeiro quadro não pode deixar a tela de abertura parada para sempre por cima do jogo.
 for (const ev of ['error', 'unhandledrejection']) window.addEventListener(ev, () => bootDone(true), { once: true });
+// Pacote de arte da direção de arte (A1 e A2, `src/render/arte.ts`): os nós entram nos shaders e no pós antes de o mundo nascer. As
+// partes ligadas vêm da lista fixa (`parseArte`, invariante 12); sem `?arte`, as do padrão (`ARTE_PADRAO`). `?arte=base` (ou
+// `#arte=base`) não compila o pacote: o jogo de antes dele, para comparar.
+const arteBase = params.get('arte') === 'base';
+if (!arteBase) enableArte();
 async function createWorld(): Promise<World> {
   try {
     // ?webgl força o backend WebGL2 (para comparar com o WebGPU).
@@ -192,6 +222,8 @@ onGraphicsLost(() => halt('A placa de vídeo parou de responder', `O navegador o
 world.hillsOn = params.get('encostas') !== '0';
 // `?relevo=base` (ou `#relevo=base`) volta às Encostas de antes da D59 (almofada por peça, platôs com paredão): capturas antes e depois.
 world.reliefSoft = params.get('relevo') !== 'base';
+// Mantém a borda seca anterior sem desligar as Encostas nem mexer nas quedas de água.
+world.shoreBanks = params.get('talude') !== 'base';
 // `?camadas=0|1|2|3` (ou `#camadas=`): detalhes vivos com todas as peças na mesma camada, em vez de a camada crescer com o mapa
 // (0 = só o que a peça da fronteira tem; 3 = o miolo). Para capturas da mesma ilha em cada camada, com o mesmo build.
 {
@@ -216,6 +248,17 @@ if (params.get('vegetacao') === 'base') {
   const e = params.get('estacao');
   if (e === '0' || e === '1' || e === '2' || e === '3') world.seasonForce = Number(e) as 0 | 1 | 2 | 3;
 }
+// Ritmo do mundo (A4 da direção de arte, `core/worldRhythm.ts`), padrão desde 21/12/2026 (escolha do Roger): a estação caminha em
+// ~5 s do mundo e a hora em ~8 s, com entrada e saída suaves; e um vento só: copas e plantações dobram com a rajada que corre no chão,
+// e nuvens e névoa andam no rumo dela. `?fusao=0` e `?vento=0` (ou no hash) voltam à troca e ao vento de antes, para comparar.
+world.fade = params.get('fusao') !== '0';
+U.oneWind.value = params.get('vento') === '0' ? 0 : 1;
+// Brisa (A12), padrão desde 21/12/2026 (escolha do Roger): as pás dos moinhos e a fumaça das chaminés na rajada, o pano das bandeiras
+// tremulando e veleiros ao largo no mar aberto. `?brisa=0` (ou `#brisa=0`) volta ao de antes, para comparar.
+world.brisa = params.get('brisa') !== '0';
+// Tabuleiro que cresce (A11), padrão desde 21/12/2026 (escolha do Roger): o que a jogada muda nas peças cresce em onda a partir do
+// contato. `?cresce=0` (ou `#cresce=0`) volta à troca no mesmo quadro, para comparar.
+world.cresce = params.get('cresce') !== '0';
 // `?mata=base`: a mata de antes do item 2.3 da rodada 2 (chão claro, copas menores), para capturas antes e depois.
 setForestBase(params.get('mata') === 'base');
 // `?vila=base`: a vila sem os quintais e as muretas do item 3.1 da rodada 2, para capturas antes e depois.
@@ -235,9 +278,25 @@ setBushBase(params.get('arbustos') === 'base');
 // `?arvores=base` (ou `#arvores=base`): as árvores de antes das de miniatura, para capturas antes e depois com o mesmo build.
 setTreeBase(params.get('arvores') === 'base');
 setRowBase(params.get('quadra') === 'base');
+// Vila com centro (A6): `?miolo=base` volta à vila sem o marco do miolo, sem o ritmo de alturas e com a terra escura sob as casas.
+setCoreBase(params.get('miolo') === 'base');
 setSeamOff(params.get('realce') === '0');
+// `?pouso=curto` (sem a antecipação) e `?pouso=base` (o pouso de antes, efeitos no clique): o ritmo do pouso lado a lado (landing.ts).
+{
+  const p = params.get('pouso');
+  if (p === 'curto' || p === 'base') setLanding(p);
+}
+world.onContact = placeSounds;
 // `?chao=base`: o chão dos temas de antes da onda 2 (vila como foco de valor, `Theme.groundBefore`); os telhados ficam os novos.
-if (params.get('chao') === 'base') for (const th of THEMES) if (th.groundBefore) th.ground = th.groundBefore;
+if (params.get('chao') === 'base') {
+  for (const th of THEMES) if (th.groundBefore) th.ground = th.groundBefore;
+} else if (params.get('chao') === 'egito-base') {
+  egito.ground = EGITO_GROUND_BASE;
+}
+// `?marco=brasil-base`: o Brasil com as ermidas e a chance de marco de antes (ermida 0,35, chance 0,13), para capturas antes e depois.
+if (params.get('marco') === 'brasil-base') Object.assign(brasil, BRASIL_LANDMARK_BASE);
+// `?clareira=base`: a mata de outono da Nova Inglaterra sem as clareiras em terra seca (`forestOpen`), como era antes.
+if (params.get('clareira') === 'base') novainglaterra.forestOpen = undefined;
 // `?arquitetura=base` (ou `#arquitetura=base`): as casas e as construções de antes do estudo da arquitetura (`Theme.archBefore`,
 // docs/propostas/arquitetura/), para capturas antes e depois com o mesmo build.
 if (params.get('arquitetura') === 'base') for (const th of THEMES) if (th.archBefore) Object.assign(th, th.archBefore);
@@ -411,6 +470,7 @@ function showA11y() {
       <label><input type="checkbox" name="follow"${followOn ? ' checked' : ''}> Câmera acompanha a ilha</label>
       <p>Depois de cada jogada, a câmera desliza o mínimo para a peça e as casas vazias em volta dela ficarem à vista, sem mudar o zoom. Ela espera alguns segundos depois de você mexer na câmera.</p>
       <label><input type="checkbox" name="viva"${vivaWanted(mode) ? ' checked' : ''}> Paisagem viva</label>
+      ${coarsePointer || vivaForce !== null ? '' : '<button type="button" class="secondary" data-viva-default>Usar o padrão de cada modo</button>'}
       <p>As casas sobem, a mata adensa e o cultivo ganha celeiro conforme as bordas iguais se encaixam (na Terra contínua, também com as manchas grandes e fechadas). É só a aparência: os pontos não mudam. Vem ligada no Zen e na Terra contínua.</p>
       <label><input type="checkbox" name="maquete"${maqueteOn ? ' checked' : ''}> Maquete</label>
       <p>A ilha fica numa moldura de madeira sobre a bancada, com pincel, potes de tinta e uma joaninha; o foco vira o de uma lente de perto e as cores ficam mais cheias. É só a aparência. Vem desligada.</p>
@@ -436,10 +496,11 @@ function showA11y() {
     sfx.setVolumes(volumes);
   });
   form.addEventListener('change', (e) => {
-    if ((e.target as HTMLInputElement).type === 'range') {
+    const control = e.target as HTMLInputElement;
+    if (control.type === 'range') {
       store.set('volume', volumeText(volumes));
       // Um toque curto no volume novo dos efeitos, para ouvir onde ficou.
-      if ((e.target as HTMLInputElement).name === 'vol-sfx') sfx.rotate();
+      if (control.name === 'vol-sfx') sfx.rotate();
       return;
     }
     const safeWas = a11y.safe;
@@ -456,12 +517,15 @@ function showA11y() {
     store.set('quest-trace', a11y.questTrace ? '1' : '0');
     followOn = (form.querySelector('input[name="follow"]') as HTMLInputElement).checked;
     store.set('follow', followOn ? '1' : '0');
-    store.set('viva', (form.querySelector('input[name="viva"]') as HTMLInputElement).checked ? '1' : '0');
+    const viva = vivaPreference(control);
+    if (viva !== null) store.set('viva', viva);
     const maquete = (form.querySelector('input[name="maquete"]') as HTMLInputElement).checked;
     if (maquete !== maqueteOn) {
+      const hadBase = miniParts().includes('base');
       maqueteOn = maquete;
       store.set('maquete', maquete ? '1' : '0');
       world.setMiniatura(miniParts());
+      if (!hadBase && miniParts().includes('base')) frameMaquete(false);
     }
     applyA11y();
     // Só duas opções mudam o que o mapa desenha: as cores seguras (o tema) e a Paisagem viva (os estágios). As outras são da
@@ -475,7 +539,14 @@ function showA11y() {
       minimap.rebuild(game.board.list, s.terrainColors, game.board.ports);
     } else world.setViva(vivaWanted(mode), game.board);
   });
-  form.querySelector('button')!.addEventListener('click', () => hud.hideModal());
+  form.querySelector('[data-viva-default]')?.addEventListener('click', () => {
+    store.set('viva', null);
+    const active = vivaWanted(mode);
+    form.querySelector<HTMLInputElement>('input[name="viva"]')!.checked = active;
+    world.setViva(active, game.board);
+    hud.say('Paisagem viva segue o padrão de cada modo.');
+  });
+  form.querySelector('button:not([data-viva-default])')!.addEventListener('click', () => hud.hideModal());
 }
 let rulesTheme: Theme = theme;
 let game: Game;
@@ -496,13 +567,6 @@ let gainPeek = '';
 let waterPeek = '';
 /** Terra contínua: a etiqueta do fantasma leva só o total da jogada e, se ela fecha uma mancha, " · fecha" (o resto o fantasma mostra na paisagem); vazio nos outros modos. */
 let terraPeek = '';
-/** Paisagem viva: no fantasma, quantas vizinhas ganham um estágio (" · N crescem"); vazio sem a opção ou sem ganho. */
-let vivaPeek = '';
-/** Prévia das vizinhas que mudam (calculada no mundo depois que o fantasma para): " · 1 sobe · 2 crescem"; vazio enquanto não há. */
-const nbLabel = () => {
-  const { rise, grow } = world.nbInfo;
-  return `${rise ? ` · ${rise} ${rise > 1 ? 'sobem' : 'sobe'}` : ''}${grow ? ` · ${grow} cresc${grow > 1 ? 'em' : 'e'}` : ''}`;
-};
 /** "Onde encaixa": as melhores casas da peça atual. Valem só para a jogada e o giro em que foram pedidas. */
 let hints: { q: number; r: number; rot: number; points: number; tiles: number }[] | null = null;
 /** A conta do "Onde encaixa" em andamento (O9): anda alguns ms por quadro em `stepHints`, para não travar o quadro com o mapa grande. */
@@ -704,7 +768,7 @@ let overTimer = 0;
 let bestAtStart = 0;
 let bestSeedAtStart = 0;
 let recordCheered = false;
-const special = params.has('stress') || params.has('auto') || params.has('demo') || params.has('bench');
+const special = bloomTour || params.has('stress') || params.has('auto') || params.has('demo') || params.has('bench');
 const tutorial = new Tutorial(store);
 tutorial.enabled = !special;
 /** Pede a dica com o texto do tema e das regras da partida (`tipText`); `ev` é o que a jogada trouxe. */
@@ -742,16 +806,23 @@ tutorial.onShow = placeTip;
 let guide: Guide | null = null;
 let guideTimer = 0;
 const guideEl = document.getElementById('guide')!;
+const visitBtn = document.createElement('button');
+visitBtn.className = 'bloom-link';
+visitBtn.textContent = 'Experimentar a floração';
+visitBtn.addEventListener('click', () => visitBloom(true));
+guideEl.append(visitBtn);
 function renderGuide() {
   const card = guide?.card ?? null;
   guideEl.hidden = !card;
   const mark = guide?.mark ?? null;
   for (const id of ['rot-left', 'rot-right']) document.getElementById(id)!.classList.toggle('nudge', mark === 'giro');
   if (!guide || !card) return;
-  guideEl.querySelector('small')!.textContent = guide.active ? `${guide.step + 1} de ${GUIDE_STEPS}` : '';
+  visitBtn.hidden = special || !bloomLink || guide.step !== 0;
+  guideEl.classList.toggle('bloom', guide.bloom);
+  guideEl.querySelector('small')!.textContent = (guide.bloom ? 'Floração · prática sem salvar · ' : '') + (guide.active ? `${guide.step + 1} de ${guide.length}` : guide.bloom ? 'Concluída' : '');
   guideEl.querySelector('b')!.textContent = card.title;
   guideEl.querySelector('p')!.innerHTML = card.html;
-  guideEl.querySelector('button')!.textContent = guide.active ? 'Pular' : 'Entendi';
+  guideEl.querySelector('button')!.textContent = guide.bloom ? 'Voltar ao jogo' : guide.active ? 'Pular' : 'Entendi';
 }
 function endGuide() {
   clearTimeout(guideTimer);
@@ -764,6 +835,7 @@ function guideSeen() {
   tutorial.markSeen('inicio');
 }
 guideEl.querySelector('button')!.addEventListener('click', () => {
+  if (bloomTour) return visitBloom(false);
   if (guide?.active) {
     guide.skip();
     guideSeen();
@@ -774,6 +846,7 @@ guideEl.querySelector('button')!.addEventListener('click', () => {
 let guideCell: { q: number; r: number } | null = null;
 let guideCellKey = '';
 function guideTarget() {
+  if (guide?.bloom && guide.step === 0) return BLOOM;
   const key = `${game.seed}:${game.board.list.length}:${game.rot}`;
   if (key === guideCellKey) return guideCell;
   guideCellKey = key;
@@ -789,8 +862,8 @@ function guideTarget() {
 addEventListener('resize', () => placeTip(tutorial.anchor));
 (window as unknown as { __tips: () => unknown }).__tips = () => ({ ...tutorial.state, seen: tutorial.seenIds, log: tutorial.log });
 const progress = new Progress(store, THEMES.map((t) => t.id));
-/** A partida atual já entrou no progresso (ao acabar ou ao ser trocada por outra). */
-let committed = false;
+/** Continua a mesma no desfazer e no replay do save. */
+let sessionId: string;
 // ?specials=station.watermill.lighthouse (ou all) põe peças especiais na partida sem liberá-las (capturas).
 const forcedSpecials: SpecialKind[] | null = params.has('specials') ? (params.get('specials') === 'all' ? [...SPECIAL_KINDS] : SPECIAL_KINDS.filter((k) => params.get('specials')!.split('.').includes(k))) : null;
 
@@ -831,7 +904,7 @@ const siteReward = (kind: SiteKind) => {
  */
 const synTimers: number[] = [];
 
-function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() * 1e9), replay: readonly MoveRec[] = [], expectScore?: number, undos = 0, specials?: readonly SpecialKind[]): boolean {
+function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() * 1e9), replay: readonly MoveRec[] = [], expectScore?: number, undos = 0, specials?: readonly SpecialKind[], resumeId?: string, undoing = false): boolean {
   // Peças especiais: as liberadas entram em toda partida nova, menos no Desafio do dia (igual para todos).
   const g = new Game(seed, rulesFor(rulesTheme, seed), specials ?? forcedSpecials ?? (mode.daily ? [] : progress.unlocked));
   // O replay corre numa partida à parte e só vira a partida do jogo se bater inteiro: um save que não entra (ou um desfazer
@@ -844,13 +917,12 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   clearTimeout(overTimer);
   for (const t of synTimers.splice(0)) clearTimeout(t);
   game = g;
+  sessionId = resumeId ?? newSessionId();
   // Os níveis de altura (relevo) saem só da semente: o mundo os lê daqui até a próxima partida.
   world.reliefSeed = seed;
   // Modo Relevo: a altura é da peça (perfil sorteado com ela), não da casa.
   world.setPieceRelief(game.rules.relief);
   world.vivaOn = vivaWanted(mode);
-  // Partida nova (não um replay do desfazer ou do save): ainda não entrou no progresso.
-  if (!replay.length) committed = false;
   undone = undos;
   moves = replay.map((m) => [...m]);
   clearHints();
@@ -869,7 +941,8 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   recordCheered = bestAtStart > 0 && game.board.score > bestAtStart;
   hud.hint.style.opacity = moves.length >= hintMoves() ? '0' : '';
   world.dropGhost();
-  world.setTheme(shownTheme(), game.board);
+  if (undoing) world.undoTo(game.board);
+  else world.setTheme(shownTheme(), game.board);
   world.setMonuments(progress.monuments);
   sfx.setStyle(theme.music, game.board.era);
   sfx.setThemeAmbience(theme.ambience);
@@ -889,7 +962,7 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
     marksBefore = null;
     tutorial.fresh();
     clearTimeout(guideTimer);
-    guide = !game.rules.riverTrade && guideWanted(store.get('guide'), tutorial.has('inicio'), tutorial.enabled) ? new Guide(game.rules.matchPoints, coarsePointer) : null;
+    guide = !game.rules.riverTrade && guideWanted(store.get('guide'), tutorial.has('inicio'), tutorial.enabled) ? new Guide(game.rules.matchPoints, coarsePointer, mode.id) : null;
     renderGuide();
     if (!guide && !game.rules.riverTrade) offerTip('inicio', undefined, true);
     // O cartão do modo, na primeira vez que ele abre (J3.4).
@@ -926,7 +999,7 @@ function persist() {
 }
 
 function snapshot(): Save {
-  return { v: SAVE_VERSION, seed: game.seed, rulesId: rulesTheme.id, mode: mode.id, moves, undone, score: game.board.score, specials: [...game.specials], ...(game.rules.riverTrade ? { voyage: voyageSettings } : {}) };
+  return { v: SAVE_VERSION, sessionId, seed: game.seed, rulesId: rulesTheme.id, mode: mode.id, moves, undone, score: game.board.score, specials: [...game.specials], ...(game.rules.riverTrade ? { voyage: voyageSettings } : {}) };
 }
 
 function readSave(): Save | null {
@@ -942,6 +1015,10 @@ function newGameWarning() {
 }
 
 function requestNewGame() {
+  if (bloomTour) {
+    hud.showModal(`<h2 id="modal-title">Floração</h2><p>Esta paisagem é para praticar. Sua partida continua guardada.</p><div class="row"><button data-act="bloom-back">Voltar ao jogo</button><button data-act="bloom-reset">Recomeçar a prática</button><button class="secondary" data-act="close">Continuar aqui</button></div>`);
+    return;
+  }
   const card = (m: Mode) =>
     `<button class="mode-card" type="button" data-act="mode" data-mode="${m.id}" aria-current="${m.id === mode.id}"><strong>${m.name}</strong><span>${m.tagline}</span>${m.daily && !special ? dailyNote() : ''}</button>`;
   // D4: na frente, só o Clássico, o Zen e o Desafio do dia; os outros abrem em "Variações" (aberta quando a partida é de uma delas).
@@ -953,6 +1030,7 @@ function requestNewGame() {
     <h2 id="modal-title">Nova partida</h2>
     <p>Escolha o modo. O tema continua: ${theme.name}.</p>
     <div class="modes">${cards}</div>
+    ${special || !bloomLink ? '' : '<button class="secondary" data-act="bloom">Floração · 8 jogadas sem alterar sua partida</button>'}
     ${newGameWarning()}
     <div class="row">
       <button class="secondary" type="button" data-act="close">Continuar jogando</button>
@@ -985,6 +1063,7 @@ function announceDaily() {
 
 /** Desfaz a última jogada: refaz a partida pelo replay sem ela (o mesmo caminho do save). */
 function undo() {
+  if (bloomTour && moves.length <= BLOOM.start.length) return;
   const left = mode.undos - undone;
   if (left <= 0 || !moves.length || hud.modalOpen) return;
   const keep = moves.slice(0, -1);
@@ -993,8 +1072,12 @@ function undo() {
   const cam = { goal: rig.goal.clone(), dist: rig.goalDist };
   // O recorde de antes da partida também é o mesmo: a jogada desfeita pode ter sido a que o bateu.
   const before = bestAtStart, beforeSeed = bestSeedAtStart;
-  if (!newGame(game.seed, keep, undefined, undone + 1, game.specials)) return;
-  if (guide?.active) {
+  if (!newGame(game.seed, keep, undefined, undone + 1, game.specials, sessionId, true)) return;
+  if (bloomTour) {
+    guide = new Guide(game.rules.matchPoints, false, mode.id, true);
+    guide.step = moves.length - BLOOM.start.length;
+    renderGuide();
+  } else if (guide?.active) {
     guide.undone();
     renderGuide();
   } else if (guide) endGuide();
@@ -1122,6 +1205,27 @@ function frameCamera(instant: boolean) {
   }
 }
 
+/** Abre espaço para a moldura ao entrar na Maquete, com um teto para preservar a escala das peças. */
+function frameMaquete(instant: boolean) {
+  if (!boardClarity || params.get('enquadra') === '0') return;
+  const rig = world.rig;
+  // Os ganchos de captura têm prioridade sobre o enquadramento inicial.
+  if (numQ('zoom', rig.minDist, rig.maxDist) !== undefined ||
+      ['focus', 'coast', 'spring', 'step', 'cordada', 'at', 'fall', 'gallery'].some((key) => params.has(key))) return;
+  const base = world.maqueteBounds();
+  if (!base) return;
+  const rim: THREE.Vector3[] = [];
+  for (let i = 0; i < 24; i++) {
+    const a = i * Math.PI / 12;
+    rim.push(new THREE.Vector3(base.x + base.radius * Math.cos(a), base.y, base.z + base.radius * Math.sin(a)));
+  }
+  frameBoard(rig, world.camera, rim, undefined, 1.45, rig.maxDist, true);
+  if (instant) {
+    rig.target.copy(rig.goal);
+    rig.dist = rig.goalDist;
+  }
+}
+
 function focusHarbor(id: number) {
   const port = game.board.ports[id];
   if (!port) return;
@@ -1147,7 +1251,7 @@ function refreshHud(instant = false) {
     `${modeLabel()} · ${season}.${eraLeft}`,
     modeLabel(),
   );
-  hud.setUndo(Math.min(mode.undos - undone, moves.length ? 99 : 0));
+  hud.setUndo(Math.min(mode.undos - undone, moves.length > (bloomTour ? BLOOM.start.length : 0) ? 99 : 0));
   // Com 1 peça na pilha, a "próxima" só entraria se a jogada render peças: não mostra.
   hud.renderNext(game.stack <= 1 && !game.rules.infinite ? null : game.next, theme, game.board.lookout > 0 ? game.upcoming(3) : []);
   world.setPreview(game.current, rotSteps * (Math.PI / 3), game.stack);
@@ -1244,11 +1348,10 @@ function place(q: number, r: number) {
     else {
       guide.placed();
       guideSeen();
-      if (guide.finished) guideTimer = window.setTimeout(endGuide, GUIDE_BYE_MS);
+      if (guide.finished && !guide.bloom) guideTimer = window.setTimeout(endGuide, GUIDE_BYE_MS);
       renderGuide();
     }
   }
-  buzz(res.perfect ? 12 + 4 * Math.min(6, res.neighbors) : 12);
   moves.push([q, r, rot]);
   noteTurn(res);
   refreshTradeMarks();
@@ -1261,9 +1364,9 @@ function place(q: number, r: number) {
   hud.confirm.hidden = true;
   announce(res, fairConnected);
   if (!special) {
-    for (const k of progress.unlockLive(game.board)) unlockedToast(k);
+    for (const k of progress.unlockLive(game.board, sessionId)) unlockedToast(k);
     const wonder = game.board.wonder;
-    const fresh = progress.unlockMonuments(game.board, !!wonder && wonder.stage >= game.rules.wonderStages);
+    const fresh = progress.unlockMonuments(game.board, !!wonder && wonder.stage >= game.rules.wonderStages, sessionId);
     if (fresh.length) {
       world.setMonuments(progress.monuments);
       for (const k of fresh) monumentToast(k);
@@ -1361,12 +1464,11 @@ function monumentToast(k: MonumentKind) {
   sfx.quest();
 }
 
-/** Soma a partida ao progresso uma vez: ao acabar, ou ao ser trocada por outra depois de 5 jogadas. */
+/** Registra o tabuleiro ao acabar ou ao ser trocado, atualizando a mesma contribuição se já havia encerrado. */
 function commitProgress() {
-  if (special || committed || (!isOver() && moves.length < 5)) return;
-  committed = true;
+  if (special || (!isOver() && moves.length < 5 && !progress.hasContribution(sessionId))) return;
   const w = game.board.wonder;
-  for (const k of progress.commit(game.board, rulesTheme.id, !!w && w.stage >= game.rules.wonderStages)) unlockedToast(k);
+  for (const k of progress.commit(game.board, rulesTheme.id, !!w && w.stage >= game.rules.wonderStages, sessionId)) unlockedToast(k);
   // Depois da primeira partida acabada já há o que perder: pede ao navegador que não apague.
   if (isOver()) void requestPersistence();
 }
@@ -1652,7 +1754,6 @@ function refreshRoutePeek() {
     scorePeek = null;
     gainPeek = '';
     terraPeek = '';
-    vivaPeek = '';
     routePeekAt = '';
     world.setTerraView(null);
     return;
@@ -1681,9 +1782,6 @@ function refreshRoutePeek() {
     }
     freightPeek = results.length ? ` · ${results.join(' · ')}` : '';
   }
-  // Paisagem viva: custa só a conta dos encaixes das vizinhas (sem refazer nada na cena); o próprio fantasma já aparece desenvolvido.
-  const grow = peek && world.vivaOn && game.current ? previewGrowth(game.board, hover.q, hover.r, rotateEdges(game.current.edges, game.rot)) : 0;
-  vivaPeek = grow ? ` · ${grow} cresc${grow > 1 ? 'em' : 'e'}` : '';
   // Terra contínua: o fantasma mostra a paisagem (contorno da mancha, bordas abertas, laço que fecha, umidade que sobe); a etiqueta só leva o total e "fecha".
   if (game.rules.terra) {
     const view = peek ? game.terraView(hover.q, hover.r) : null;
@@ -1696,20 +1794,50 @@ function refreshRoutePeek() {
   }
 }
 
+/**
+ * Os sons e a vibração de uma jogada, no instante em que a peça toca o chão (`World.onContact`, A3 da direção de arte): o "toc", o
+ * terreno, o perfeito, a obra, a era e as descobertas batem com a poeira e as faíscas, e não 0,27 s antes, no clique. A jogada
+ * desfeita antes do contato não soa. O texto e os números do HUD seguem no clique (`announce`).
+ */
+function placeSounds(res: PlaceResult) {
+  buzz(res.perfect ? 12 + 4 * Math.min(6, res.neighbors) : 12);
+  sfx.place(res.matches);
+  const e = res.placed.edges;
+  sfx.land({ water: e.includes(T.Water), forest: e.includes(T.Forest), rail: e.includes(T.Rail) });
+  if (res.perfect) sfx.perfect(res.neighbors);
+  if (res.deliveries.length) sfx.quest();
+  if (res.synergies.length || res.placed.eraMark !== undefined) sfx.hammer(0.3);
+  // Peça ganha (produção e cercos): o som de peças empilhando, uma batida por peça. Na pilha fixa (Partida rápida) e na
+  // sem fim (Zen) a pilha não muda: o `Board` ainda conta o que o cerco devolveria, mas o `Game` não o põe na pilha.
+  const every = game.rules.fixedStack || game.rules.infinite ? 0 : game.rules.synergyTilesEvery;
+  const grows = !game.rules.fixedStack && !game.rules.infinite;
+  const gained = grows ? (every > 0 ? res.produced : 0) + res.closedBack.reduce((a, n) => a + n, 0) : 0;
+  if (gained > 0) sfx.tileGain(gained);
+  for (let i = 0; i < res.questsDone.length; i++) sfx.quest();
+  for (let i = 0; i < res.questsFailed.length; i++) sfx.fail();
+  if (res.terra?.closedPatches) sfx.discover();
+  if (res.water && res.water.seas > 0) sfx.discover();
+  if (res.site) sfx.discover();
+  if (res.eraUp !== null) {
+    sfx.eraFanfare(res.eraUp);
+    sfx.hammer(0.45);
+  }
+  if (res.wonder?.started) sfx.hammer(0.2);
+  else if (res.wonder?.done) sfx.eraFanfare(game.board.era);
+  else if (res.wonder) sfx.hammer(0.4);
+  if (res.special) sfx.special(res.special.kind);
+}
+
 function announce(res: PlaceResult, fairConnected: boolean) {
   const s = screenOf(res.placed.q, res.placed.r);
   world.placeFx(res);
   offerTips(res);
-  sfx.place(res.matches);
-  const e = res.placed.edges;
-  sfx.land({ water: e.includes(T.Water), forest: e.includes(T.Forest), rail: e.includes(T.Rail) });
   if (res.points > 0) {
     hud.floater(s.x, s.y - 10, `+${res.points}`, res.perfect ? 'big' : '');
     hud.bumpScore(res.perfect || res.synergies.length ? 'big' : '');
   }
   if (res.perfect) {
     // R11: a comemoração cresce com as vizinhas (som, brilho e o texto a partir de 4).
-    sfx.perfect(res.neighbors);
     hud.floater(s.x, s.y - 46, res.neighbors >= 4 ? `Perfeito · ${res.neighbors} vizinhas!` : 'Perfeito!', 'big');
   }
   const notes: { text: string; kind?: '' | 'good' | 'bad' }[] = [];
@@ -1719,7 +1847,6 @@ function announce(res: PlaceResult, fairConnected: boolean) {
     const at = screenOf(p.q, p.r, 0.55);
     if (at.visible) hud.floater(at.x, at.y - 46, `+${p.reward} peças`, 'tiles');
   }
-  if (res.deliveries.length) sfx.quest();
   const fair = game.board.ports[0];
   if (fair && !fairConnected && fair.connectedAt !== undefined && !fair.delivered) {
     notes.push({ text: 'A Feira está ligada e espera a madeira da Serraria.' });
@@ -1744,12 +1871,7 @@ function announce(res: PlaceResult, fairConnected: boolean) {
       sfx.note(7 + k * 2, 0, 0.5, 0.08);
     }, 250 + k * 160));
   });
-  if (res.synergies.length || res.placed.eraMark !== undefined) sfx.hammer(0.3);
-  // Peça ganha (produção e cercos): o som de peças empilhando, uma batida por peça. Na pilha fixa (Partida rápida) e na
-  // sem fim (Zen) a pilha não muda: o `Board` ainda conta o que o cerco devolveria, mas o `Game` não o põe na pilha.
   const grows = !game.rules.fixedStack && !game.rules.infinite;
-  const gained = grows ? (every > 0 ? res.produced : 0) + res.closedBack.reduce((a, n) => a + n, 0) : 0;
-  if (gained > 0) sfx.tileGain(gained);
   if (res.produced > 0 && every > 0) {
     notes.push({ text: `As construções produziram · +${res.produced} peça${res.produced > 1 ? 's' : ''}`, kind: 'good' });
     hud.floater(s.x, s.y - (res.perfect ? 78 : 46), `Produção +${res.produced} peça${res.produced > 1 ? 's' : ''}`, 'tiles');
@@ -1766,11 +1888,9 @@ function announce(res: PlaceResult, fairConnected: boolean) {
     notes.push({ text: `Os cercos já devolveram ${cap} peças nesta partida: daqui em diante rendem só os pontos` });
   }
   for (const q of res.questsDone) {
-    sfx.quest();
     notes.push({ text: `Missão cumprida: ${questLabel(q, theme)} · +${q.reward} peças`, kind: 'good' });
   }
   for (const q of res.questsFailed) {
-    sfx.fail();
     notes.push({ text: `Missão perdida: ${questLabel(q, theme)} (passou de ${q.target})`, kind: 'bad' });
   }
   if (res.newQuest) notes.push({ text: `Nova missão: ${questLabel(res.newQuest, theme)}` });
@@ -1780,38 +1900,25 @@ function announce(res: PlaceResult, fairConnected: boolean) {
     const back = t.backTiles ? ` · +${t.backTiles} peça${t.backTiles > 1 ? 's' : ''}` : '';
     notes.push({ text: `Mancha fechada${t.closedPatches > 1 ? `s (${t.closedPatches})` : ''} +${t.closePoints}${back}`, kind: 'good' });
     hud.floater(s.x, s.y - (res.perfect ? 78 : 46), `Mancha fechada +${t.closePoints}${back}`, 'tiles');
-    sfx.discover();
   }
   if (res.water?.hidden) notes.push({ text: `Nascente escondida achada · +${game.rules.hiddenSpringPoints}`, kind: 'good' });
   else if (res.water?.spring) notes.push({ text: 'Nascente: a água começa a correr', kind: 'good' });
   if (res.water && res.water.seas > 0) {
     notes.push({ text: `A água chegou ao mar · +${game.rules.seaPoints} · +${game.rules.seaTiles * res.water.seas} peças`, kind: 'good' });
-    sfx.discover();
   }
-  if (res.site) {
-    notes.push({ text: `${SITE_LABEL[res.site.kind].name}: ${siteReward(res.site.kind)}`, kind: 'good' });
-    sfx.discover();
-  }
+  if (res.site) notes.push({ text: `${SITE_LABEL[res.site.kind].name}: ${siteReward(res.site.kind)}`, kind: 'good' });
   if (res.eraUp !== null) {
     notes.push({ text: `Nova era: ${eraName(res.eraUp)} · +${game.rules.eraTiles} peças`, kind: 'good' });
-    sfx.eraFanfare(res.eraUp);
-    sfx.hammer(0.45);
     const el = document.getElementById('era')!;
     el.classList.remove('up');
     void el.offsetWidth;
     el.classList.add('up');
   }
-  if (res.wonder?.started) {
-    notes.push({ text: `Canteiro: ${theme.wonder?.name ?? 'Maravilha'} (${game.rules.wonderStages} etapas)`, kind: 'good' });
-    sfx.hammer(0.2);
-  } else if (res.wonder?.done) {
-    notes.push({ text: `${theme.wonder?.name ?? 'Maravilha'} pronta: +${game.rules.wonderPoints} · +${game.rules.wonderTiles} peças`, kind: 'good' });
-    sfx.eraFanfare(game.board.era);
-  } else if (res.wonder) sfx.hammer(0.4);
+  if (res.wonder?.started) notes.push({ text: `Canteiro: ${theme.wonder?.name ?? 'Maravilha'} (${game.rules.wonderStages} etapas)`, kind: 'good' });
+  else if (res.wonder?.done) notes.push({ text: `${theme.wonder?.name ?? 'Maravilha'} pronta: +${game.rules.wonderPoints} · +${game.rules.wonderTiles} peças`, kind: 'good' });
   if (res.special) {
     const sp = res.special;
     notes.push({ text: `${SPECIAL_NAME[sp.kind]}: +${sp.points}${sp.tiles ? ` · +${sp.tiles} peça${sp.tiles > 1 ? 's' : ''}` : ''}`, kind: 'good' });
-    sfx.special(sp.kind);
   }
   if (res.leftoverBonus && !game.rules.riverTrade) notes.push({ text: `Sítios completos: +${res.leftoverBonus} pelas peças que sobraram`, kind: 'good' });
   if (game.rules.seasonBonus && theme.season === undefined && game.rules.seasonLock === undefined && res.placed.index > 1 && (res.placed.index - 1) % 20 === 0) {
@@ -2026,7 +2133,7 @@ function fieldbookHtml() {
 
 function almanacNotebook() {
   const d = progress.data;
-  const left = new Map(progress.pending(special ? null : game.board).map((p) => [p.kind, p]));
+  const left = new Map(progress.pending(special ? null : game.board, sessionId).map((p) => [p.kind, p]));
   const specials = SPECIAL_KINDS.map((k) => {
     const p = left.get(k);
     return p
@@ -2148,15 +2255,14 @@ function showGameOver(again = false) {
   const voyageWon = b.ports.length > 0 && harborCount === b.ports.length;
   const title = game.rules.riverTrade ? voyageWon ? 'Viagem concluída!' : 'A pilha acabou' :
     record ? 'Novo recorde!' : ended ? 'Partida encerrada' : b.sites.length && !b.sitesLeft() && game.rules.endOnSites ? 'Todos os sítios achados!' : 'Pilha vazia';
-  hud.showModal(`
-    <h2 id="modal-title">${title}</h2>
+  const head = `<h2 id="modal-title">${title}</h2>
     <p class="muted">${modeLabel()} · ${theme.name} · semente ${game.seed}</p>
     <div class="final">
       <div><b data-count="${b.score}">${b.score.toLocaleString('pt-BR')}</b><span>${pluralWord(b.score, 'ponto', 'pontos')}</span></div>
       <div><b>${game.placedCount}</b><span>${pluralWord(game.placedCount, 'peça', 'peças')}</span></div>
       ${game.rules.riverTrade ? `<div><b>${harborCount}/${b.ports.length}</b><span>${pluralWord(harborCount, 'entrega', 'entregas')}</span></div>` : hasQuests ? `<div><b>${b.questsCompleted}</b><span>${pluralWord(b.questsCompleted, 'missão', 'missões')}</span></div>` : ''}
-    </div>
-    ${game.rules.riverTrade ? `<p><b>${CHARTS[voyageSettings.layout]} · ${FREIGHT_CONTRACTS[voyageSettings.freight]}</b></p>
+    </div>`;
+  const body = `${game.rules.riverTrade ? `<p><b>${CHARTS[voyageSettings.layout]} · ${FREIGHT_CONTRACTS[voyageSettings.freight]}</b></p>
       <ul>${b.ports.map((p) => `<li>${HARBORS[p.id].name} · ${p.delivered ? `entrega concluída, +${p.reward} peças` : p.connectedAt !== undefined ? 'em espera' : 'sem ligação à vila'}</li>`).join('')}</ul>
       ${voyageWon ? `<p>Bônus da pilha: +${game.finalSupplyBonus.toLocaleString('pt-BR')} pontos.</p>` : ''}` : ''}
     ${timelineSvg(turns, shownTheme().terrainColors, theme.ui.accent, theme.terrainNames, theme.ui.panel)}
@@ -2167,18 +2273,37 @@ function showGameOver(again = false) {
     ${marksLine()}
     ${dailyBlock()}
     ${ended ? `<p class="muted">Você encerrou esta partida. ${mode.undos - undone > 0 ? 'O desfazer (<kbd>U</kbd>) a retoma.' : ''}</p>` : ''}
-    ${special ? '' : specialsLine()}
-    <div class="row">
-      <button class="primary" type="button" data-act="new">Jogar de novo</button>
-      <button class="secondary" type="button" data-act="close">Ver a paisagem</button>
-      ${mode.daily ? `<button class="secondary" type="button" data-act="share">Compartilhar</button>` : `<button class="secondary" type="button" data-act="replay-seed">Repetir a semente</button>`}
+    ${special ? '' : specialsLine()}`;
+  const main = `<button class="primary" type="button" data-act="new">Jogar de novo</button>
+      <button class="secondary" type="button" data-act="close">Ver a paisagem</button>`;
+  const rest = `${mode.daily ? `<button class="secondary" type="button" data-act="share">Compartilhar</button>` : `<button class="secondary" type="button" data-act="replay-seed">Repetir a semente</button>`}
       <button class="secondary" type="button" data-act="theme">Trocar tema</button>
-      ${special ? '' : `<button class="secondary" type="button" data-act="almanac">Almanaque</button>`}
+      ${special ? '' : `<button class="secondary" type="button" data-act="almanac">Almanaque</button>`}`;
+  const extra = `${moves.length ? '<button class="secondary" type="button" data-act="film">Gravar o filme da partida</button>' : ''}
+      ${special ? '' : '<button class="secondary" type="button" data-act="link">Copiar o link</button>'}
+      ${quadroOn(params) && quadroForTheme(theme) ? '<button class="secondary" type="button" data-act="quadro">Guardar o quadro</button>' : ''}`;
+  if (retalhoOn()) {
+    // Cartaz (interface costurada): o mapa à vista, o cartão à direita com o essencial e duas ações; o gráfico, as linhas de
+    // detalhe e as outras ações abrem no ⋯ ali mesmo. Nada sai do placar de sempre, só muda de lugar.
+    const bits = posterBits({ emblem: EMBLEM_SVG[shownTheme().ui.emblem], seal: record ? 'Novo recorde' : `Era ${['I', 'II', 'III', 'IV', 'V', 'VI'][b.era] ?? b.era + 1}`, over: `${PERIOD_LABEL[theme.period]} · ${eraName(b.era)}`, name: theme.name });
+    hud.showModal(`${bits.seal}${head}
+    <div class="row">${main}${posterMoreBtn()}</div>
+    <div id="rt-more" class="rt-more" hidden>
+      <div class="row">${rest}${extra}</div>
+      ${body}
+    </div>`, { outside: bits.caption });
+  } else {
+    hud.showModal(`
+    ${head}
+    ${body}
+    <div class="row">
+      ${main}
+      ${rest}
     </div>
     <div class="row">
-      ${moves.length ? '<button class="secondary" type="button" data-act="film">Gravar o filme da partida</button>' : ''}
-      ${special ? '' : '<button class="secondary" type="button" data-act="link">Copiar o link</button>'}
+      ${extra}
     </div>`);
+  }
   if (record) hud.modalBody.querySelector('h2')!.classList.add('record');
   // Reaberto pelo botão "Placar final": sem a fanfarra nem a contagem de novo.
   if (again) return;
@@ -2209,6 +2334,15 @@ hud.modal.addEventListener('keydown', (e) => {
 hud.modal.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest('button');
   const act = btn?.dataset.act;
+  if (act === 'poster-more') {
+    const more = document.getElementById('rt-more');
+    if (more) more.hidden = !more.hidden;
+    btn!.setAttribute('aria-expanded', String(!more?.hidden));
+    return;
+  }
+  if (act === 'bloom') return visitBloom(true);
+  if (act === 'bloom-back') return visitBloom(false);
+  if (act === 'bloom-reset') return location.reload();
   if (btn?.dataset.tab) {
     // Abas da ajuda: troca a seção visível sem refazer o modal.
     for (const el of hud.modalBody.querySelectorAll<HTMLElement>('[data-tab]')) {
@@ -2248,6 +2382,10 @@ hud.modal.addEventListener('click', (e) => {
   }
   if (act === 'link-keep' || act === 'link-go') {
     answerLinked(act === 'link-keep');
+    return;
+  }
+  if (act === 'quadro') {
+    void saveQuadro();
     return;
   }
   if (act === 'film') {
@@ -2363,6 +2501,7 @@ function showCrest() {
 }
 
 function pickTheme(t: Theme) {
+  if (bloomTour) return hud.toast('Volte ao jogo para trocar de paisagem.');
   if (capture.take) capture.stopTake('A gravação terminou aqui: o vídeo fica no tema em que começou.');
   theme = dressed(t);
   store.set('theme', t.id);
@@ -2402,7 +2541,6 @@ const qualityBtn = document.getElementById('btn-quality')!;
 // Média nas telas de toque (celular, tablet) e em Alta no computador.
 const gpu = readGpuInfo(world.renderer);
 const gpuLabel = gpuName(gpu);
-const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
 const autoStart: Quality = autoStartTier(gpu, coarsePointer);
 const LOWER: Record<Quality, Quality> = { cinema: 'ultra', ultra: 'high', high: 'medium', medium: 'low', low: 'low' };
 let autoLevel: Quality = autoStart;
@@ -2457,6 +2595,41 @@ function photoFrame(): PhotoFrameSpec | null {
   const ui = shownTheme().ui, c = frameColors(ui);
   const score = game.board.score.toLocaleString('pt-BR');
   return { panel: c.panel, ink: c.ink, accent: FRAME_PALETTE[ui.frame]?.accent ?? ui.accent, title: theme.name, sub: `${mode.name} · ${score} ${pluralWord(game.board.score, 'ponto', 'pontos')}`, emblem: EMBLEM_SVG[ui.emblem], font: getComputedStyle(document.body).fontFamily || 'sans-serif' };
+}
+
+let paintingQuadro = false;
+/**
+ * O quadro de fim de partida (C5, atrás de `?quadro`): a foto da ilha em 4K, sem moldura, pintada no estilo do tema
+ * e posta na folha dele. A pintura leva alguns segundos na CPU; o aviso sai antes, enquanto a foto assenta.
+ */
+async function saveQuadro() {
+  const look = quadroForTheme(theme);
+  if (!look || paintingQuadro) return;
+  paintingQuadro = true;
+  // O placar fica clicável durante a foto: o que vai escrito sai já, antes de qualquer espera, para uma partida nova
+  // ou outro tema aberto nesse meio-tempo não pôr a pontuação de uma na foto da outra.
+  const b = game.board;
+  const info = { score: b.score, line: `${mode.name} · Era ${eraName(b.era)} · ${plural(game.placedCount, 'peça', 'peças')}` };
+  const name = `retalhos-quadro-${theme.id}-${game.seed}.png`;
+  hud.toast('Pintando o quadro…');
+  let photo: ImageBitmap | null = null;
+  try {
+    // A grade das casas vazias e o fantasma saem da foto, como no modo foto: na pintura viravam traço grosso.
+    const slots = world.showSlots;
+    world.showSlots = false;
+    world.clearGhost();
+    const shot = await capture.renderPhoto('4k', false).finally(() => (world.showSlots = slots));
+    photo = await createImageBitmap(shot.blob);
+    download(await quadroPng(photo, info, look), name);
+    hud.toast('Quadro salvo', 'good');
+  } catch (err) {
+    console.error(err);
+    hud.toast('O quadro não pôde ser feito. Tente de novo.', 'bad');
+  } finally {
+    photo?.close();
+    world.timeScale = 1;
+    paintingQuadro = false;
+  }
 }
 
 const capture = new Capture({
@@ -3172,9 +3345,9 @@ function step(now: number) {
   // Prévia: o total da jogada, e a rota quando ela entra na conta.
   if (scorePeek !== null && hover) {
     const s = screenOf(hover.q, hover.r, 0.55);
-    // Em cima, os pontos e de onde vêm; embaixo, em tom menor, o que só muda a paisagem (vizinhas que sobem ou crescem).
+    // Em cima, os pontos e de onde vêm; embaixo, as mudanças da paisagem depois que o fantasma para.
     const bits = (t: string) => t.split(' · ').filter(Boolean);
-    const { text, sub } = peekLines({ points: scorePeek, ...sourcePeek, extras: [...bits(gainPeek), ...bits(terraPeek), ...bits(waterPeek), ...routePeek.map(routeLabel), ...bits(freightPeek)], scenery: bits(nbLabel() || vivaPeek) });
+    const { text, sub } = peekLines({ points: scorePeek, ...sourcePeek, extras: [...bits(gainPeek), ...bits(terraPeek), ...bits(waterPeek), ...routePeek.map(routeLabel), ...bits(freightPeek)], scenery: sceneryLabels(world.nbInfo) });
     markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text, sub, color: theme.ui.accent, kind: 'score', pulse: guide?.mark === 'etiqueta' });
   }
   // Primeira jogada guiada: um anel na casa que mais rende com a peça como está.
@@ -3250,7 +3423,7 @@ function resume(s: Save): boolean {
   rulesTheme = themeById(s.rulesId);
   mode = modeById(s.mode);
   voyageSettings = s.voyage ?? DEFAULT_VOYAGE;
-  const ok = newGame(s.seed, s.moves, s.score, s.undone, s.specials);
+  const ok = newGame(s.seed, s.moves, s.score, s.undone, s.specials, s.sessionId);
   if (ok && s.moves.length) hud.toast(`Partida retomada · ${s.moves.length} peças`);
   else if (!ok) hud.toast('A partida salva é de uma versão anterior e não pôde ser retomada. Começando outra.');
   return ok;
@@ -3313,7 +3486,14 @@ function start(data: unknown) {
   if (!resumed) {
     rulesTheme = theme;
     if (mode.id === 'entrepostos') voyageSettings = { layout: linkedChart ?? DEFAULT_VOYAGE.layout, freight: linkedFreight ?? DEFAULT_VOYAGE.freight };
-    newGame(wantSeed > 0 ? wantSeed : undefined);
+    if (bloomTour) {
+      guide = new Guide(mode.rules.matchPoints ?? 12, false, mode.id, true);
+      renderGuide();
+      newGame(BLOOM.seed, BLOOM.start, undefined, 0, []);
+      const back = document.getElementById('btn-new')!;
+      back.textContent = 'Prática';
+      back.title = 'Voltar ao jogo ou recomeçar a prática';
+    } else newGame(wantSeed > 0 ? wantSeed : undefined);
     if (mode.daily && !special) announceDaily();
   }
   // `?vbuf`: liga a contagem de buffers de vértice por malha antes de qualquer quadro (ver render/vbuf.ts).
@@ -3343,6 +3523,11 @@ function start(data: unknown) {
   if (params.get('nitidez') === 'base' || params.get('nitidez') === 'meia') P.blurPx.value = 0;
   // `?lente=base` (ou `#lente=base`): a franja colorida da lente de antes (em fração da largura, sem teto), para capturas antes e depois.
   if (params.get('lente') === 'base') P.lensBase.value = 1;
+  // `?foco=base` (ou `#foco=base`): o foco de antes da A5 (a faixa nítida que não olha a ilha e o pé da tela que amolece em 4K).
+  if (params.get('foco') === 'base') {
+    world.isleFocus = false;
+    P.blurRows.value = 0;
+  }
   // `?lajes=base` (ou `#lajes=base`): as casas vazias com a laje cheia de antes, em vez do contorno em repouso (antes e depois com o mesmo build).
   if (params.get('lajes') === 'base') world.slotsRest = false;
   // `?nevoa=base` (ou `#nevoa=base`): a névoa rasteira de antes, que cobria o mar e a ilha no amanhecer e no entardecer.
@@ -3350,6 +3535,14 @@ function start(data: unknown) {
   // `?brilho=base` (ou `#brilho=base`): o brilho do sol no mar sem o teto pela variação da normal no pixel.
   if (params.get('brilho') === 'base') world.seaGlintCap = false;
   if (params.has('calcada')) U.pave.value = 1;
+  // Pacote de arte (A1 e A2): sem a chave, o padrão (a A1 e a luz de pintor); `?arte=1` só o mar, o entorno, a tabela e a sombra;
+  // `?arte=1,pintor,traco` também o traço fino; `?arte` sem valor compila com tudo desligado, para `__arte` ligar e desligar na mesma
+  // carga. `?traco=240..1080`: divisor da largura do traço.
+  if (!arteBase) world.setArte(parseArte(params.get('arte') ?? ARTE_PADRAO));
+  {
+    const td = numQ('traco', 240, 1080);
+    if (td !== undefined) P.inkDiv.value = td;
+  }
   // Mundo em miniatura (docs/propostas/miniatura/): a opção "Maquete" de Aa ou `?miniatura` (`miniParts`, acima). `__mini()` devolve o centro
   // e o raio da base e onde anda a joaninha (só os números do foco com a base desligada), e deixa mexer no foco sem recompilar.
   if (miniParts().length) world.setMiniatura(miniParts());
@@ -3417,6 +3610,7 @@ function start(data: unknown) {
   // Inclinação guardada (ajuste em radianos) ou pedida pela URL (graus acima do chão, para capturas).
   const savedTilt = Number(store.get('tilt'));
   if (store.get('tilt') !== null && Number.isFinite(savedTilt) && Math.abs(savedTilt) <= 1) world.rig.tilt = world.rig.goalTilt = world.rig.clampTilt(savedTilt);
+  frameMaquete(true);
   const pitchDeg = Number(params.get('pitch'));
   if (params.has('pitch') && Number.isFinite(pitchDeg) && pitchDeg >= PITCH_MIN * THREE.MathUtils.RAD2DEG - 1e-6 && pitchDeg <= PITCH_MAX * THREE.MathUtils.RAD2DEG + 1e-6) {
     world.rig.tilt = world.rig.goalTilt = pitchDeg * THREE.MathUtils.DEG2RAD - world.rig.basePitch(world.rig.goalDist);
@@ -3494,6 +3688,12 @@ installDebugHooks({
     rotSteps = v;
   },
 });
+
+// Mesa de ajuste (src/ferramentas/): só no build de ferramentas. No build do jogo o modo é outro, a condição vira falsa e o
+// import sai do pacote inteiro (`node scripts/ferramentas.mjs` confere que o jogo não leva a mesa).
+// O `ajuste=` (valores que o botão "copiar" escreve) é lido aqui, como todo parâmetro, e limpo pela lista fixa de src/ferramentas/valores.ts.
+// Não é `mesa=`: esse é o ensaio `?mesa=clara` (boardClarity.ts), que a mesa de ajuste também pode abrir.
+if (import.meta.env.MODE === 'ferramentas') void import('./ferramentas/mesa').then((m) => m.instalaMesa(world, params.get('ajuste') ?? hashParams.get('ajuste')));
 
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 hot?.snapshot?.(() => ({ ...snapshot(), theme: theme.id }));

@@ -67,14 +67,16 @@ export const capadocia: Theme = {
   // Casas de blocos de tufo, cúbicas e de terraço, com a porta em arco e a moldura de pedra mais escura; a casa de
   // cúpula baixa é a capela da família.
   houses: [
-    { weight: 0.5, body: 'cube', roof: 'flat', walls: ['#e8c4a4', '#e2b896', '#e6bc98', '#dcb08e'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
-    { weight: 0.32, body: 'terrace', roof: 'flat', walls: ['#e2b896', '#e8c4a4', '#d8aa88'], roofs: ['#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
-    { weight: 0.18, body: 'cube', roof: 'dome', walls: ['#e6bc98', '#e2b896'], roofs: ['#d2ae8c', '#c8a080'], trim: '#5e4c42', trimStyle: 'faixa', minor: true },
+    { weight: 0.5, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#e8c4a4', '#e2b896', '#e6bc98', '#dcb08e'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
+    { weight: 0.32, body: 'terrace', roof: 'flat', architecture: 'stepped', walls: ['#e2b896', '#e8c4a4', '#d8aa88'], roofs: ['#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
+    { weight: 0.18, body: 'cube', roof: 'dome', architecture: 'drum', walls: ['#e6bc98', '#e2b896'], roofs: ['#d2ae8c', '#c8a080'], trim: '#5e4c42', trimStyle: 'faixa', minor: true },
   ],
   // Marco: a igreja bizantina de cruz inscrita, de cantaria de tufo com tambor e cúpula (Karagedik, Çanlı Kilise), em escala e esculpida.
   landmark: 'bizantina',
   // Em parte das vilas, a igreja que se cavava em vez de se construir, na chaminé de fada.
   landmarks: [{ kind: 'kilise', weight: 0.4, colors: ['#e2c4a2', '#8a5a44', '#2f4c8c'] }],
+  // O centro da vila é a igreja escavada na chaminé (A7); a de cúpula, da mesma altura, segue como o marco da era.
+  coreMark: 'kilise',
   landmarkScale: 1.5,
   landmarkChance: 0.1,
   landmarkColors: ['#e2c4a2', '#8a5a44', '#2f4c8c'],
@@ -173,7 +175,9 @@ export const capadocia: Theme = {
   smoke: '#d6dad7',
   weather: { kind: 'dust', colors: ['#ecdcc4', '#e0c8a8'], density: 0.22 },
   sparkle: '#f4ecd8',
-  ui: { accent: '#8a4a3a', panel: '#f6ece0', ink: '#3a2a24', soft: '#7a6258', frame: 'pedra', emblem: 'pomba' },
+  ui: { accent: '#8a4a3a', panel: '#f6ece0', ink: '#3a2a24', soft: '#7a6258', frame: 'pedra', emblem: 'pomba', thread: '#2f7187' },
+  // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6): o entorno mais escuro, sem tabela de cor.
+  art: { land: 0.75, lutK: 0 },
   grade: { shadow: '#7a6a9a', light: '#f8dcc0', saturation: 1.0 },
   atmos: { haze: 1.05, hazeColor: '#d8d8d8', wind: 0.6, filter: [1.01, 1, 1.02] },
   season: 1,

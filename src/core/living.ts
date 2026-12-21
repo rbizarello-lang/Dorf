@@ -10,8 +10,8 @@
 //      vazio) leva todas as peças dela ao estágio máximo daquele terreno; uma mancha GRANDE (área ≥ `largeArea`) ainda aberta sobe um
 //      estágio em todas as peças dela. Assim o mundo responde nos pontos (a mancha paga ao crescer e ao fechar) e na paisagem.
 //   3. Rio e trilho (terrenos estritos) não têm estágio neste mapa. O renderizador alarga as emendas dos rios de forma independente.
-import { DIRS, opposite } from './hex';
-import type { Board } from './board';
+import { DIRS, hkey, opposite } from './hex';
+import type { Board, Placed } from './board';
 import { LAND, T, isStrict } from './tiles';
 
 export const LIVING = {
@@ -115,26 +115,25 @@ export function livingStages(board: Board): StageMap {
   return out;
 }
 
-/**
- * Estágios que a peça de bordas `edges` (mundo) teria na casa vazia (q, r): só os encaixes, sem as manchas da Terra (o fantasma mostra o
- * que já se sabe sem refazer as manchas). Usada no fantasma; ao pousar, `livingStages` dá o valor final.
- */
-export function previewStages(board: Board, q: number, r: number, edges: readonly T[]): Stages {
+/** Estágios pelos encaixes. Na Terra, o fantasma usa esta base enquanto se move entre casas. */
+export function matchingStages(board: Board, q: number, r: number, edges: readonly T[]): Stages {
   return matches(board, q, r, edges).map((c, t) => (LAND.includes(t as T) ? Math.min(LIVING.maxStage, c) : 0));
 }
 
 /**
- * As peças vizinhas da casa (q, r) cujo estágio base (encaixes) muda se a peça de bordas `edges` pousar ali: alimenta o aviso do fantasma
- * ("N vizinhas crescem"). Conta só encaixes, como `previewStages`.
+ * Estágios da candidata e chaves das peças antigas que ganham estágios. Recebe a candidata já acrescentada ao tabuleiro
+ * hipotético e os estágios de antes da jogada. Fora da Terra só as vizinhas imediatas podem crescer.
  */
-export function previewGrowth(board: Board, q: number, r: number, edges: readonly T[]): number {
-  let n = 0;
-  for (let i = 0; i < 6; i++) {
-    const nb = board.get(q + DIRS[i][0], r + DIRS[i][1]);
-    if (!nb || isStrict(edges[i]) || nb.edges[opposite(i)] !== edges[i]) continue;
-    const t = edges[i];
-    const before = matches(board, nb.q, nb.r, nb.edges)[t];
-    if (Math.min(LIVING.maxStage, before + 1) > Math.min(LIVING.maxStage, before)) n++;
+export function livingPreview(board: Board, placed: Placed, before: ReadonlyMap<number, Stages>): { stages: Stages; grown: Set<number> } {
+  const after = board.rules.terra ? livingStages(board) : null;
+  const grown = new Set<number>();
+  const keys = after?.keys() ?? DIRS.map(([dq, dr]) => hkey(placed.q + dq, placed.r + dr));
+  for (const key of keys) {
+    const was = before.get(key);
+    const p = board.tiles.get(key);
+    if (!was || !p || key === placed.key) continue;
+    const now = after?.get(key) ?? matchingStages(board, p.q, p.r, p.edges);
+    if (now.some((stage, t) => stage > was[t])) grown.add(key);
   }
-  return n;
+  return { stages: after?.get(placed.key) ?? matchingStages(board, placed.q, placed.r, placed.edges), grown };
 }

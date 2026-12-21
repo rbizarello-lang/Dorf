@@ -4,6 +4,7 @@ import { THEMES, themeById } from '../src/themes/themes';
 import { migrateBests } from '../src/themes/legacy';
 import { MODES } from '../src/core/modes';
 import { cleanProgress, Progress } from '../src/ui/progress';
+import { newSessionId } from '../src/ui/save';
 import { Game } from '../src/core/game';
 import { DEFAULT_RULES } from '../src/core/board';
 
@@ -38,6 +39,17 @@ for (const t of THEMES) {
   ok(t.houses.every((h) => h.walls.length > 0 && h.roofs.length > 0 && h.weight > 0), `${t.id}: casas com cores e peso`);
   ok(Math.abs(t.forest.reduce((s, f) => s + f.weight, 0) - 1) < 0.05, `${t.id}: pesos das árvores somam ~1`);
   ok(!!t.eras && t.eras.length === 4 && !!t.wonder && !!t.music && !!t.folk, `${t.id}: eras, maravilha, música e aldeões`);
+  // Pacote de arte (`Theme.art`, A1 da direção de arte): multiplicadores e forças em faixas que não apagam nem estouram o entorno.
+  const art = t.art;
+  if (art) {
+    const inRange = (v: number | undefined, lo: number, hi: number) => v === undefined || (Number.isFinite(v) && v >= lo && v <= hi);
+    ok(inRange(art.sea, 0.3, 1.2) && inRange(art.land, 0.5, 1.2) && inRange(art.horizon, 0, 1) && inRange(art.lutK, 0, 1) && inRange(art.cloudGlint, 0, 1.5), `${t.id}: números do pacote de arte nas faixas`);
+    ok(!art.landTint || art.landTint.every((c) => inRange(c, 0.7, 1.2)), `${t.id}: tom do entorno seco perto do neutro`);
+    ok(!art.shadow || art.shadow.every((c) => inRange(c, 0, 0.5)), `${t.id}: sombra fria sem estourar`);
+    ok(!art.lagoon || /^#[0-9a-f]{6}$/i.test(art.lagoon), `${t.id}: fundo da lagoa em hex`);
+    // Receita dos temas secos (proposta 6): entorno mais escuro e sem tabela de cor. Os de mar escurecem o mar, não a terra.
+    if (t.surround === 'areia' || t.surround === 'chapada') ok((art.land ?? 1) < 0.9 && art.lutK === 0, `${t.id}: tema seco com a receita seca`);
+  }
 }
 
 // --- ?theme= e tema salvo antigos
@@ -145,6 +157,26 @@ ok(themeById('inexistente').id === 'holanda', 'id desconhecido vale o padrão');
   sujo.set('progress', '{quebrado');
   q.commit(board, 'holanda', false);
   ok(q.data.totals.games === 2, 'guardado ilegível: fica a cópia da memória');
+}
+
+// A contagem de uma sessão retomada é substituída mesmo quando diminui e não duplica o avanço de uma liberação.
+{
+  const ids = THEMES.map((t) => t.id);
+  const store = new Mem();
+  store.set('progress', '{"totals":{"games":3,"tiles":50,"quests":3},"themes":{"holanda":{"games":3,"era":2}},"unlocked":["lighthouse"]}');
+  const board = new Game(7, DEFAULT_RULES).board;
+  const sessionId = newSessionId();
+  board.questsCompleted = 4;
+  new Progress(store, ids).commit(board, 'holanda', false, sessionId);
+  const resumed = new Progress(store, ids);
+  ok(resumed.pending(board, sessionId).find((p) => p.kind === 'station')?.have === 7, 'uma sessão retomada conta uma vez na meta da Estação');
+  ok(!resumed.unlockLive(board, sessionId).includes('station'), 'reabrir uma sessão abaixo da meta não libera a Estação');
+  board.questsCompleted = 1;
+  resumed.commit(board, 'holanda', false, sessionId);
+  const merged = new Progress(store, ids).data;
+  ok(merged.totals.games === 4 && merged.totals.tiles === 50 && merged.totals.quests === 4 && merged.themes.holanda.games === 4,
+    'o fim da sessão substitui as missões contabilizadas e preserva o total prévio');
+  ok(merged.themes.holanda.era === 2 && merged.unlocked.includes('lighthouse'), 'o progresso anterior mantém a era alcançada e as liberações');
 }
 
 if (fails) {

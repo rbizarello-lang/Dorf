@@ -153,5 +153,52 @@ export class SeaMap {
   }
 }
 
+/**
+ * Poços do pacote `?arte=poco` (A1): as casas vazias fechadas (`enclosedCells`), num canal à parte do `seaMap` e na mesma grade: 1
+ * dentro do poço, 0 fora. O World escreve quando a fronteira muda; o material do mar lê uma vez por pixel, e só com a chave.
+ */
+export class WellMap {
+  private readonly pixels = new Uint8Array(SEA_SIZE * SEA_SIZE);
+  readonly texture: THREE.DataTexture;
+  private painted: [number, number, number, number][] = [];
+
+  constructor() {
+    const t = new THREE.DataTexture(this.pixels, SEA_SIZE, SEA_SIZE, THREE.RedFormat, THREE.UnsignedByteType);
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.magFilter = t.minFilter = THREE.LinearFilter;
+    t.generateMipmaps = false;
+    t.colorSpace = THREE.NoColorSpace;
+    t.needsUpdate = true;
+    this.texture = t;
+  }
+
+  /** Valor gravado no ponto (x, z) do mundo, 0 a 255 (testes). */
+  at(x: number, z: number): number {
+    const u = Math.floor((x + GROUND_EXTENT) / TEXEL), v = Math.floor((z + GROUND_EXTENT) / TEXEL);
+    return u < 0 || v < 0 || u >= SEA_SIZE || v >= SEA_SIZE ? 0 : this.pixels[v * SEA_SIZE + u];
+  }
+
+  /** Pinta os poços (centros no mundo): cheio até a borda do hexágono e um pouco além (o pé da parede), e some em 0,3. */
+  set(centers: readonly { x: number; z: number }[]) {
+    if (!centers.length && !this.painted.length) return;
+    for (const [u0, u1, v0, v1] of this.painted) for (let v = v0; v <= v1; v++) this.pixels.fill(0, v * SEA_SIZE + u0, v * SEA_SIZE + u1 + 1);
+    this.painted.length = 0;
+    const reach = 1.5;
+    for (const { x, z } of centers) {
+      const u0 = Math.max(0, Math.floor((x - reach + GROUND_EXTENT) / TEXEL)), u1 = Math.min(SEA_SIZE - 1, Math.ceil((x + reach + GROUND_EXTENT) / TEXEL));
+      const v0 = Math.max(0, Math.floor((z - reach + GROUND_EXTENT) / TEXEL)), v1 = Math.min(SEA_SIZE - 1, Math.ceil((z + reach + GROUND_EXTENT) / TEXEL));
+      for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) {
+        const hd = hexDist(Math.abs((u + 0.5) * TEXEL - GROUND_EXTENT - x), Math.abs((v + 0.5) * TEXEL - GROUND_EXTENT - z));
+        const k = Math.round(255 * Math.min(1, Math.max(0, (0.45 - hd) / 0.3)));
+        const i = v * SEA_SIZE + u;
+        if (k > this.pixels[i]) this.pixels[i] = k;
+      }
+      this.painted.push([u0, u1, v0, v1]);
+    }
+    this.texture.needsUpdate = true;
+  }
+}
+
 /** Um só por página, como o `groundMap`: o World preenche, o material do vazio lê. */
 export const seaMap = new SeaMap();
+export const wellMap = new WellMap();

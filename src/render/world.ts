@@ -8,12 +8,14 @@ import type { PatchView, TerraView } from '../core/terra';
 import { EggTracker, phaseOfTod, type EggSpec } from '../core/eggs';
 import { DIRS, edgeMid, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
-import { NO_STAGES, livingStages, previewStages, stageSig, type StageMap, type Stages } from '../core/living';
+import { NO_STAGES, livingPreview, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { settledTier, tierReach } from '../core/settled';
+import { previewVillageCore, villageCores } from '../core/villageCore';
 import { PropLayer, type PropItem } from './propLayer';
 import { developBuild } from './livingBuild';
 import { levelAt, swellAt, tileProfile, worldHeights } from '../core/relief';
 import { seasonAt } from '../core/seasons';
+import { GROW, HOUR_FADE, fadeEase, growDelay, growEase, growMix, newSeasonFade, onlyMoved, seedShape, seasonFading, seasonIndex, stepSeason, windAngle, type SeasonFade } from '../core/worldRhythm';
 import type { SiteKind } from '../core/sites';
 import type { SynHit, SynKind } from '../core/synergy';
 import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
@@ -30,19 +32,26 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
+import { boardClarity, fieldLots, greenLots, warmZoom } from './boardClarity';
+import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, makeCloudMesh } from './clouds';
-import { seaMap } from './seaMap';
-import { bayMouth } from './bay';
+import { seaMap, wellMap } from './seaMap';
+import { TILT_HALF, isleFocalLength, isleTiltBand, islandCircle } from './islandFocus';
+import { bayMouth, enclosedCells } from './bay';
+import { ARTE, ARTE_ON, ART_DEFAULT, arteBuild, setArteOn, type ArteOpt, type ThemeArtResolved } from './arte';
+import { lutTable } from './lut';
 import { riverMap } from './riverMap';
 import { makeAuroraDome } from './aurora';
 import { GROUND_EXTENT, GROUND_SIZE, groundMap } from './groundMap';
-import { bandCrop } from './tulipFields';
+import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
 import { LandTrace, type TraceWorld } from './landTrace';
-import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
+import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
+import { upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
 import { FX, Fireflies, Sprites, Weather } from './fx';
+import { gustAt } from './gust';
 import { LiveTile } from './liveTile';
 import { PreviewView } from './preview';
 import { FallLayer } from './falls';
@@ -54,19 +63,53 @@ import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { FOOT_HALF, LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type NbWater, type TileBuild } from './tileBuilder';
 import { NIGHT_DEEP, NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
+import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
+import { canHostCore, coreBase, type CoreHost } from './villageMark';
 
 /** Realce do encaixe ligado (padrão); `?realce=0` o desliga, para capturas antes e depois com o mesmo build. */
 let seamOff = false;
 export const setSeamOff = (on: boolean) => {
   seamOff = on;
 };
+/** Pouso da peça (`landing.ts`): `novo` por padrão; `?pouso=curto` sem a antecipação e `?pouso=base` o de antes, para comparar. */
+let landing: LandingMode = 'novo';
+export const setLanding = (mode: LandingMode) => {
+  landing = mode;
+};
 const WHITE_C = new THREE.Color('#ffffff');
+const lerpN = (a: number, b: number, k: number) => a + (b - a) * k;
+/** Vento no ponto para a fumaça com a brisa (um objeto só, reaproveitado: a fumaça pede a cada bola, a cada quadro). */
+const AIR = { x: 1, z: 0, gust: 0 };
+const airAt = (x: number, z: number) => {
+  AIR.x = U.wind.value.x;
+  AIR.z = U.wind.value.y;
+  AIR.gust = gustAt(x, z);
+  return AIR;
+};
+const lookA = new THREE.Color(), lookB = new THREE.Color();
+/**
+ * Traço de estação (cor e quantidade) entre duas estações, em `out` (rgb e quantidade em w): a quantidade se mistura e a cor é a
+ * média pesada por ela. Com `k` 0 dá exatamente o traço de `a` (a estação parada de sempre).
+ */
+function mixLook(out: THREE.Vector4, a: { color: string; amount?: number } | undefined, b: { color: string; amount?: number } | undefined, k: number) {
+  const wa = a ? (a.amount ?? 0) * (1 - k) : 0, wb = b && k > 0 ? (b.amount ?? 0) * k : 0;
+  if (a) lookA.set(a.color);
+  if (b) lookB.set(b.color);
+  if (wa + wb <= 0) {
+    const c = a ? lookA : b ? lookB : null;
+    out.set(c?.r ?? 0, c?.g ?? 0, c?.b ?? 0, 0);
+    return;
+  }
+  const ka = wa / (wa + wb);
+  out.set(lookA.r * ka + lookB.r * (1 - ka), lookA.g * ka + lookB.g * (1 - ka), lookA.b * ka + lookB.b * (1 - ka), wa + wb);
+}
 import { VertexBufferWatch } from './vbuf';
 import { Pool } from './pool';
 import { CHUNK, Chunk, type GroundSlot, type WaterRange } from './chunk';
 
 export type { Quality };
 export type TimeOfDay = 'dawn' | 'aurora' | 'day' | 'golden' | 'dusk' | 'night';
+const TIMES_OF_DAY: readonly string[] = ['dawn', 'aurora', 'day', 'golden', 'dusk', 'night'];
 
 /** Cordada: bordas da peça da serra de onde a subida pode partir quando a vila encosta nelas (a vila da própria peça também). */
 const ASCENT_FOOT: ReadonlySet<T> = new Set([T.Grass, T.Forest, T.Village]);
@@ -179,10 +222,16 @@ const HOVER_FAR = 0.8;
 /** Quanto do anel some sobre fundo claro (D57): 0,5 deixa o fio branco legível sem pesar mais que as divisas das peças. */
 const HOVER_LIGHT_CUT = 0.35;
 const tmpM = new THREE.Matrix4();
+/** Tabuleiro que cresce (padrão; `?cresce=0` desliga): construções sobem do chão (só a altura); copas, plantas e enfeites brotam inteiros do pé. */
+const GROW_RISES = /^(wall:|roof:|house|barn|farm:|mill|landmark|special:|syn:|tower)/;
+const growBuf = new Float32Array(16);
+/** Uma instância na onda do tabuleiro que cresce: vai de `from` a `to` a partir de `t0` (tempo do mundo); `out` = sai (encolhe e solta a vaga). */
+interface Grow { pool: Pool; i: number; from: Float32Array; to: Float32Array; color: THREE.Color; t0: number; out: boolean }
 const tmpVP = new THREE.Matrix4();
 const tmpV2 = new THREE.Vector2();
 const tmpM2 = new THREE.Matrix4();
 const tmpTop = new THREE.Vector3();
+const tmpIsle = new THREE.Vector3();
 const tmpGoal = new THREE.Vector3();
 const tmpQ = new THREE.Matrix4();
 /** Seções de andaime em volta da maravilha (3 por lado). */
@@ -305,7 +354,12 @@ const synSig = (s: { sector: number; kind: SynKind }[]) =>
 
 
 /** O que o `World` guarda de cada peça assentada para refazê-la no lugar (Encostas, Paisagem viva). */
-type BakedRec = GroundSlot & { sig: string; vsig: string; keys: string[]; chunk: Chunk; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string; lamps?: Map<string, readonly [number, number, number, number]> };
+type GroundLight = readonly [number, number, number, number];
+/** Casa e giro da peça, e o que a jogada ergue nela (o marco do miolo não vai onde já há marco de era, sítio ou maravilha). */
+type CoreAt = { q: number; r: number; rot: number; eraMark?: number; site?: SiteKind; wonder?: boolean };
+/** A parte do marco do miolo na assinatura de decoração (`vsigOf`). */
+const coreOfSig = (vsig: string) => vsig.slice(vsig.indexOf('|') + 1, vsig.lastIndexOf('|'));
+type BakedRec = GroundSlot & { sig: string; vsig: string; keys: string[]; chunk: Chunk; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string; lamps?: Map<string, GroundLight>; paint?: Uint32Array; houseLights?: { lamp: GroundLight; shade: GroundLight }[] };
 
 
 interface Drop {
@@ -324,6 +378,10 @@ interface Drop {
   sig: string;
   vsig: string;
   widths: number[];
+  /** Efeitos da jogada guardados para o instante do contato (`placeFx`); saem uma vez só, no quadro em que a peça toca o chão. */
+  fx?: PlaceResult;
+  /** Até onde a poeira já envelheceu com o mundo parado (`__drop`): a captura mostra a poeira na idade da queda. */
+  seen: number;
 }
 
 /** Construções de interação: sobem do chão depois que a peça assenta. */
@@ -757,6 +815,12 @@ export class World {
       this.applySky();
     }
   }
+  /** Contorno interno da moldura no destino, antes de a animação da base chegar lá. */
+  maqueteBounds() {
+    if (!this.mini.base) return null;
+    const { x, y: z, z: radius } = this.miniGoal;
+    return { x, y: this.voidMesh.position.y, z, radius };
+  }
   /** Centro e raio da base de maquete e onde anda a joaninha (gancho de captura do estudo de miniatura). */
   miniInfo() {
     return this.maquete && this.mini.base ? { x: this.miniNow.x, z: this.miniNow.y, r: this.miniNow.z, bug: this.maquete.bugAt() } : null;
@@ -788,12 +852,12 @@ export class World {
   private nbMesh!: THREE.Mesh;
   private nbPulse = uniform(1);
   private nbMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  /** A jogada do fantasma de que se quer a prévia das vizinhas, e a chave da que está desenhada (só depois de `GHOST_SETTLE_MS` parado). */
-  private nbWant: { def: TileDef; q: number; r: number; rot: number } | null = null;
-  private nbShown = '';
+  /** Jogada válida do fantasma. Os estágios finais e o realce chegam depois de `GHOST_SETTLE_MS` parado. */
+  private nbWant: { board: Board; n: number; def: TileDef; q: number; r: number; rot: number; angle: number; check: Check; stages?: Stages } | null = null;
+  private nbShown = false;
   private nbT = 0;
-  /** Quantas vizinhas sobem e quantas crescem na prévia desenhada (depuração e testes: `window.__nbPreview`). */
-  nbInfo = { rise: 0, grow: 0 };
+  /** Quantas peças sobem, crescem e fazem ambos na prévia desenhada (depuração: `window.__nbPreview`). */
+  nbInfo = { rise: 0, grow: 0, both: 0 };
   /** Terra contínua (Fase 3): o fantasma que mostra a paisagem (contorno da mancha, bordas abertas, laço que fecha, umidade) e o laço do pouso. */
   private readonly trace = new LandTrace();
   /** A vista da jogada do fantasma, à espera do atraso de ~120 ms, e a casa (e giro) a que pertence; `traceShown` = já montada. */
@@ -812,6 +876,7 @@ export class World {
     this.unwarp = w ? (x, z) => w.inverse(x, z) : undefined;
     this.life.warp = this.warp && this.ghostTrue ? this.warp : null;
     // Terra contínua: o chão lê o campo de terreno do mundo, que só existe com o desenho deslocado.
+    if (on) groundMap.enableLand();
     U.land.value = on ? 1 : 0;
     this.lib.land = on;
     this.slots.geometry.dispose();
@@ -908,6 +973,15 @@ export class World {
   readonly preview: PreviewView;
 
   onBaked?: (p: Placed) => void;
+  /**
+   * A peça tocou o chão: o jogo toca aqui o som da jogada (o "toc", o terreno, o perfeito), no mesmo quadro da poeira e dos
+   * efeitos. Sem animação (lote, peça sem queda) vem junto do `placeFx`. O vídeo não o liga.
+   */
+  onContact?: (res: PlaceResult) => void;
+  /** Depuração: os contatos que já saíram (chave da peça e instante da queda), para conferir que cada jogada dá um e só um. */
+  readonly contacts: { key: number; t: number }[] = [];
+  /** Depuração: quantos quadros o `tick` já andou (o smoke espera quadros de verdade, não um tempo fixo, depois do `__drop`). */
+  ticks = 0;
   /** Depuração: efeitos ligados um a um (?fx=ao.traa.bloom.dof). */
   fx?: string[];
 
@@ -1124,6 +1198,7 @@ export class World {
       U.iceSnow.value.set(theme.iceFields.snow);
     }
     const tulip = bandCrop(theme);
+    U.tulipGarden.value = tulip?.style === 'tulip' ? 1 : 0;
     if (tulip) {
       U.tulipSoil.value.set(tulip.soil);
       for (let i = 0; i < U.tulipColors.length; i++) U.tulipColors[i].value.set(tulip.colors[i % tulip.colors.length]);
@@ -1135,10 +1210,12 @@ export class World {
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
     this.eggClear();
     this.setSurround(theme);
+    this.applyArt(theme);
     this.setRange();
     this.maquete?.setTheme(theme);
     this.skyTarget = this.skyOf(theme, this.timeOfDay);
     this.sky = this.skyOf(theme, this.timeOfDay);
+    this.skyAge = HOUR_FADE;
     this.applySky();
     this.preview.setTheme(theme);
     this.weather.setTheme(theme);
@@ -1162,35 +1239,72 @@ export class World {
     this.skyTarget = this.skyOf(this.theme, tod);
     if (instant) {
       this.sky = this.skyOf(this.theme, tod);
+      this.skyAge = HOUR_FADE;
       this.applySky();
-    }
+    } else this.startSkyFade();
     this.shadowClock = 0.25;
   }
 
   /** `?estacao=`: a estação desenhada, por cima do tema e das jogadas (capturas). */
   seasonForce: 0 | 1 | 2 | 3 | null = null;
 
-  /** Estação visual: o tema pode travar (Inverno, Sakura); senão segue as jogadas, com o mesmo trinco da pontuação. */
-  private applySeason() {
+  /**
+   * Estação e hora em fusão (A4 da direção de arte; o `main.ts` liga por padrão, `?fusao=0` desliga): a estação caminha em
+   * `SEASON_FADE` s do mundo e a hora em `HOUR_FADE` s reais, com entrada e saída suaves (`core/worldRhythm.ts`). Desligada, as duas
+   * trocam como antes.
+   */
+  fade = false;
+  /**
+   * Brisa (A12 da direção de arte; o `main.ts` liga por padrão, `?brisa=0` desliga): as pás dos moinhos giram com a rajada que passa
+   * por elas, a fumaça das chaminés segue o vento e deita na rajada, o pano das bandeiras tremula (`U.brisa`, `flagFlap` em
+   * materials.ts) e nos temas de mar aberto veleiros cruzam ao largo. Só vida de ambiente, fora do save.
+   */
+  get brisa() {
+    return this.life.gust !== null;
+  }
+  set brisa(on: boolean) {
+    this.life.gust = on ? gustAt : null;
+    this.sprites.air = on ? airAt : null;
+    U.brisa.value = on ? 1 : 0;
+  }
+
+  /** Estação desenhada (contínua) e a regra de quando a troca anima. */
+  private seasonFade: SeasonFade = newSeasonFade();
+  /** Gancho `__estacaoMeio`: congela a estação desenhada num valor contínuo de [0, 4) (capturas de uma troca); null solta. */
+  seasonPin: number | null = null;
+
+  /**
+   * Estação visual: o tema pode travar (Inverno, Sakura); senão segue as jogadas, com o mesmo trinco da pontuação. Com `instant`
+   * (reconstrução, desfazer, outra partida) ela vai para o lugar sem animar; no `tick`, anima só na jogada que vira a estação.
+   */
+  private applySeason(instant = false, dt = 0) {
     const n = this.board?.list.length ?? 0;
     // A peça do centro não conta: a estação visível é a da última jogada.
-    const s = this.seasonForce ?? this.theme?.season ?? seasonAt(Math.max(0, n - 2), this.board?.rules.seasonLock);
-    U.season.value = s;
+    const forced = this.seasonForce ?? this.theme?.season;
+    const s = forced ?? seasonAt(Math.max(0, n - 2), this.board?.rules.seasonLock);
+    const shown = this.seasonPin ?? stepSeason(this.seasonFade, s, n, dt, this.fade && !instant && forced === undefined);
+    // Reconstruir (outro tema, outra partida) relê o tema mesmo com a estação igual.
+    if (shown === this.seasonDrawn && !instant) return;
+    this.seasonDrawn = shown;
+    U.season.value = shown;
+    // Entre duas estações, a quantidade de cada traço se mistura (a neve pousa aos poucos, a palha cobre o canteiro aos poucos);
+    // a cor de cada um é a média pesada pela quantidade, então o tom não salta quando uma das duas não tem o traço.
+    const a = Math.floor(shown) % 4, k = shown - Math.floor(shown);
+    const la = this.theme?.seasonLook?.[a as 0 | 1 | 2 | 3], lb = this.theme?.seasonLook?.[((a + 1) % 4) as 0 | 1 | 2 | 3];
     // Estação com cara própria no tema (`Theme.seasonLook`): sem neve no cerrado, capim de palha na seca.
-    const look = this.theme?.seasonLook?.[s];
-    U.snow.value = look?.snow ?? (s === 3 ? 1 : 0);
-    U.seasonStd.value = look && !look.std ? 0 : 1;
-    const leaf = look?.leaf, ground = look?.ground;
-    if (leaf) tmpColor.set(leaf.color);
-    U.seasonLeaf.value.set(leaf ? tmpColor.r : 0, leaf ? tmpColor.g : 0, leaf ? tmpColor.b : 0, leaf?.amount ?? 0);
-    U.seasonLeafShare.value = leaf?.share ?? 1;
-    if (ground) tmpColor.set(ground.color);
-    U.seasonGround.value.set(ground ? tmpColor.r : 0, ground ? tmpColor.g : 0, ground ? tmpColor.b : 0, ground?.amount ?? 0);
+    U.snow.value = lerpN(la?.snow ?? (a === 3 ? 1 : 0), lb?.snow ?? (a === 2 ? 1 : 0), k);
+    U.seasonStd.value = lerpN(la && !la.std ? 0 : 1, lb && !lb.std ? 0 : 1, k);
+    mixLook(U.seasonLeaf.value, la?.leaf, lb?.leaf, k);
+    // Parte das árvores que perde a folha: a de cada estação, pesada pela quantidade de folha que ela tinge.
+    const wa = (la?.leaf?.amount ?? 0) * (1 - k), wb = (lb?.leaf?.amount ?? 0) * k;
+    U.seasonLeafShare.value = wa + wb > 0 ? ((la?.leaf?.share ?? 1) * wa + (lb?.leaf?.share ?? 1) * wb) / (wa + wb) : 1;
+    mixLook(U.seasonGround.value, la?.ground, lb?.ground, k);
     // Campo em faixas em repouso (a palha do inverno da Holanda): o chão cobre os canteiros e as flores afundam.
-    const rest = this.theme?.tulipFields ? look?.fieldRest : undefined;
-    if (rest) tmpColor.set(rest);
-    U.bandRest.value.set(rest ? tmpColor.r : 0, rest ? tmpColor.g : 0, rest ? tmpColor.b : 0, rest ? 1 : 0);
+    const tulips = !!this.theme?.tulipFields;
+    mixLook(U.bandRest.value, tulips && la?.fieldRest ? { color: la.fieldRest, amount: 1 } : undefined, tulips && lb?.fieldRest ? { color: lb.fieldRest, amount: 1 } : undefined, k);
   }
+  /** Último valor posto em `U.season` por `applySeason` (NaN = nada ainda): quadro sem troca não mexe nos uniformes. */
+  private seasonDrawn = NaN;
 
   /** Tipo do clima tocável em curso (ou null). */
   get passingWeather(): PassingWeather | null {
@@ -1284,20 +1398,151 @@ export class World {
     return luzSky(skyFor(theme, tod), tod, this.luzPreset, theme);
   }
 
-  /** Experimento de luz (gancho `__luz`): giro e elevação do sol, multiplicadores da luz direta e do céu. */
-  luz = { turn: 0, elev: 0, key: 1, fill: 1 };
+  /**
+   * Foco que acompanha a ilha (A5, decisão 2 do Roger: no Cinema e na Alta). `false` (`?foco=base`) volta ao de antes. Com a Maquete
+   * de foco ligada quem manda é o foco macro dela, e nada aqui mexe.
+   */
+  isleFocus = true;
+  /** Círculo da ilha (`islandCircle`), refeito quando a fronteira muda. */
+  private isle: { x: number; z: number; r: number } | null = null;
+  /** O quanto o foco da ilha vale agora (0 de perto, 1 do zoom médio em diante) e as meias faixas suavizadas da miniatura. */
+  private isleBand = { top: TILT_HALF, foot: TILT_HALF, dof: 1, snap: true };
+
+  /**
+   * A5: alarga a faixa nítida até cobrir a ilha. Cinema: a largura da profundidade de campo (`P.focalLength`; o ponto de foco fica).
+   * Alta e Ultra: a faixa da miniatura pela ilha na tela (`P.tiltTop`, `P.tiltFoot`). Pesa de 0 em `rig.dist` 8 a 1 em 12: de perto
+   * fica como era. Suaviza pelo tempo real, como a câmera (invariante 13): a faixa não pula quando uma peça pousa e a ilha cresce.
+   */
+  private followIsle(eye: number, realDt: number) {
+    const isle = this.isle;
+    const on = this.isleFocus && !this.mini.foco && isle ? THREE.MathUtils.smoothstep(this.rig.dist, 8, 12) : 0;
+    let top = TILT_HALF, foot = TILT_HALF, dof = 1;
+    if (on > 0 && isle) {
+      // Profundidade da ilha na direção do olhar (no chão), para o Cinema.
+      tmpIsle.subVectors(this.rig.target, this.camera.position).setY(0);
+      const len = tmpIsle.length() || 1;
+      const along = ((isle.x - this.rig.target.x) * tmpIsle.x + (isle.z - this.rig.target.z) * tmpIsle.z) / len;
+      dof = isleFocalLength(P.focalLength.value, eye, along, isle.r, Math.cos(this.rig.pitch())) / P.focalLength.value;
+      // A ilha na tela: o círculo em 16 pontos, no chão, projetados.
+      let y0 = Infinity, y1 = -Infinity;
+      // A matriz da câmera do quadro: no salto (`rig.snap`, carga em lote) o `lookAt` acabou de mudar e a inversa ainda é a do anterior.
+      this.camera.updateMatrixWorld();
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        tmpIsle.set(isle.x + Math.cos(a) * isle.r, 0, isle.z + Math.sin(a) * isle.r).project(this.camera);
+        if (tmpIsle.z > 1) continue;
+        const y = 0.5 - tmpIsle.y * 0.5;
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+      if (y0 <= y1) ({ top, foot } = isleTiltBand(y0, y1));
+      top = TILT_HALF + (top - TILT_HALF) * on;
+      foot = TILT_HALF + (foot - TILT_HALF) * on;
+      dof = 1 + (dof - 1) * on;
+    }
+    // Salta direto no mapa montado em lote (recarga, `?auto`, replay) e quando a câmera salta (com movimento reduzido ela sempre
+    // salta, e a faixa junto); numa jogada, desliza.
+    const b = this.isleBand, k = b.snap || this.rig.snap ? 1 : 1 - Math.exp(-realDt / 0.5);
+    b.snap = false;
+    b.top += (top - b.top) * k;
+    b.foot += (foot - b.foot) * k;
+    b.dof += (dof - b.dof) * k;
+    P.tiltTop.value = b.top;
+    P.tiltFoot.value = b.foot;
+    P.focalLength.value *= b.dof;
+  }
+
+  /**
+   * Experimento de luz (gancho `__luz`): giro e elevação do sol, multiplicadores da luz direta e do céu e, para a luz de pintor da A2
+   * (`?arte=pintor`), a cor para onde o sol e o céu puxam (`sun`, `sky`, 0 a 1 em `sunK`, `skyK`).
+   */
+  luz: { turn: number; elev: number; key: number; fill: number; sun?: string; sunK?: number; sky?: string; skyK?: number } = { turn: 0, elev: 0, key: 1, fill: 1 };
   private luzBuf: Sky | null = null;
   private lit(s: Sky): Sky {
     const L = this.luz;
-    if (!L.turn && !L.elev && L.key === 1 && L.fill === 1) return s;
-    const o = (this.luzBuf ??= { ...s, sunDir: s.sunDir.clone() });
-    Object.assign(o, s, { sunDir: o.sunDir.copy(s.sunDir) });
+    if (!L.turn && !L.elev && L.key === 1 && L.fill === 1 && !L.sunK && !L.skyK) return s;
+    const o = (this.luzBuf ??= { ...s, sunDir: s.sunDir.clone(), sun: s.sun.clone(), hemiSky: s.hemiSky.clone() });
+    Object.assign(o, s, { sunDir: o.sunDir.copy(s.sunDir), sun: o.sun.copy(s.sun), hemiSky: o.hemiSky.copy(s.hemiSky) });
+    if (L.sunK && L.sun) o.sun.lerp(tmpColor.set(L.sun), L.sunK);
+    if (L.skyK && L.sky) o.hemiSky.lerp(tmpColor.set(L.sky), L.skyK);
     const h = Math.hypot(s.sunDir.x, s.sunDir.z), a = Math.atan2(s.sunDir.z, s.sunDir.x) + THREE.MathUtils.degToRad(L.turn);
     const e = Math.atan2(s.sunDir.y, h) + THREE.MathUtils.degToRad(L.elev);
     o.sunDir.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
     o.key = (s.key ?? 1) * L.key;
     o.hemiI = s.hemiI * L.fill;
     return o;
+  }
+
+  /** Pacote de arte (`Theme.art` sobre `ART_DEFAULT`) do tema atual; só vale com `?arte`. */
+  private art: ThemeArtResolved = ART_DEFAULT;
+
+  /**
+   * Pacote de arte da vista de jogo (`?arte=`, A1 e A2 da direção de arte; `window.__arte` liga e desliga com a página aberta): liga
+   * exatamente as partes dadas. Os shaders só mudam uniformes; aqui fica o que é da CPU: traço, luz de pintor, poços e a luz da hora.
+   * Sem `?arte` na URL nada liga (os nós não estão nos shaders).
+   */
+  setArte(on: Iterable<ArteOpt>) {
+    setArteOn(on);
+    P.inkW.value = ARTE_ON.has('traco') ? 0.5 : 1;
+    P.inkTint.value = ARTE_ON.has('traco') ? 0.6 : 0;
+    // Luz de pintor (A2, rodada 1 do protótipo de luz e cor): sol 14° mais baixo (sombra mais longa), luz direta mais forte e céu mais
+    // fraco, sol mais quente e céu mais frio. Palpite por software: o Roger decide vendo na placa dele.
+    Object.assign(this.luz, ARTE_ON.has('pintor') ? { elev: -14, key: 1.15, fill: 0.8, sun: '#ffc98a', sunK: 0.35, sky: '#8fb0e6', skyK: 0.35 } : { elev: 0, key: 1, fill: 1, sunK: 0, skyK: 0 });
+    if (this.board) this.updateWells(this.board);
+    this.refreshSky();
+  }
+
+  /** O que muda com o tema no pacote de arte: os números dele, a tabela de cor e o fundo da lagoa. */
+  private applyArt(theme: Theme) {
+    const a = theme.art ?? {};
+    this.art = { ...ART_DEFAULT, ...a, lut: { ...ART_DEFAULT.lut, ...a.lut } };
+    if (!arteBuild.compiled) return;
+    fillLut(lutTable(this.art.lut));
+    // Sem cor própria, o fundo da lagoa é a água rasa do tema, clareada (o júri leu a água funda como buraco escuro).
+    if (this.art.lagoon) ARTE.lagoon.value.set(this.art.lagoon);
+    else ARTE.lagoon.value.copy(this.voidU.shallow.value).lerp(WHITE, 0.3);
+  }
+
+  /** Gancho `__arteAjuste`: muda os números do pacote só nesta aba (afinação), refaz a tabela e a luz. */
+  arteAjuste(o: Partial<ThemeArtResolved>) {
+    Object.assign(this.art, o);
+    if (arteBuild.compiled) {
+      fillLut(lutTable(this.art.lut));
+      if (o.lagoon) ARTE.lagoon.value.set(o.lagoon);
+    }
+    this.refreshSky();
+    return { ...this.art };
+  }
+
+  /** A parte do pacote de arte que segue a hora (chamada pela luz da hora só com alguma parte ligada). */
+  private applyArtSky(s: Sky, nightK: number) {
+    const day = 1 - nightK;
+    // Sol baixo (hora dourada): a ilha escurece pela sombra comprida e o mar não.
+    const low = THREE.MathUtils.clamp((0.62 - s.sunDir.y) / 0.2, 0, 1);
+    // `?arte=entorno`: o entorno mais escuro também de dia (a noite funda já tem o seu), para a ilha ser a massa clara da tela. Nos temas
+    // secos é a receita da proposta 6 (`Theme.art.land` perto de 0,75, sem tabela de cor).
+    if (ARTE_ON.has('entorno')) {
+      const a = this.art;
+      // Com o sol baixo o mar desce mais um pouco. À noite a rampa longa do fundo (`?arte=fundo`) deixava a água perto da ilha um tico
+      // mais clara que a de hoje: 6% a menos compensa.
+      this.voidU.seaDim.value *= (1 + (a.sea - 1) * day) * (1 - 0.28 * low * day) * (1 - 0.06 * nightK);
+      this.voidU.landDim.value.multiply(tmpColor.setRGB(1 + (a.land * a.landTint[0] - 1) * day, 1 + (a.land * a.landTint[1] - 1) * day, 1 + (a.land * a.landTint[2] - 1) * day));
+    }
+    // O reflexo das nuvens no mar: com o sol baixo o céu é cor de pêssego e a mancha dele sobre o mar escuro lia como lama.
+    ARTE.cloudGlint.value = this.art.cloudGlint * (1 - 0.7 * low);
+    // `?arte=fundo`, só no mar: a névoa de alcance e a bruma vão para o azul do largo em vez do fundo claro, para o mar fundo chegar ao
+    // horizonte (o céu, `scene.background`, fica como está).
+    if (ARTE_ON.has('fundo') && this.voidU.sea.value) {
+      const k = this.art.horizon * day;
+      tmpColor.copy(this.voidU.deep.value).multiplyScalar(0.85).lerp(s.bg, 0.3);
+      A.bg.value.lerp(tmpColor, k);
+      this.voidU.bg.value.lerp(tmpColor, k);
+      A.haze.value.lerp(tmpColor, k * 0.6);
+    }
+    // `?arte=lut` e `?arte=sombra`: a tabela de cor e a sombra fria do tema, plenas de dia e pela metade (a sombra, a 40%) na noite funda.
+    P.lutMix.value = ARTE_ON.has('lut') ? this.art.lutK * (1 - 0.5 * nightK) : 0;
+    const tint = ARTE_ON.has('sombra') ? 1 - 0.6 * nightK : 0;
+    ARTE.shadowTint.value.setRGB(this.art.shadow[0] * tint, this.art.shadow[1] * tint, this.art.shadow[2] * tint);
   }
 
   /** Refaz a luz da hora na hora (ganchos de experimento). */
@@ -1350,6 +1595,8 @@ export class World {
     this.voidU.seaDim.value = 1 + ((N?.sea ?? 1) - 1) * nightK;
     const land = N?.land ?? 1;
     this.voidU.landDim.value.setRGB(1 + (land * LAND_MOON[0] - 1) * nightK, 1 + (land * LAND_MOON[1] - 1) * nightK, 1 + (land * LAND_MOON[2] - 1) * nightK);
+    // Com a chave compilada roda sempre: desligar tudo ao vivo (`__arte('')`) zera a tabela e a sombra fria.
+    if (arteBuild.compiled) this.applyArtSky(s, nightK);
     this.voidU.line.value.copy(s.line);
     // À noite a laje clareia para um tom de luar e perde menos opacidade: escura sobre o mar escuro ela sumia. Sobre a areia o luar é
     // mais fraco (D51): a laje azulada contra a duna morna desenhava uma grade forte no Egito.
@@ -1359,6 +1606,8 @@ export class World {
     const sea = this.voidU.sea.value > 0;
     if (sea) this.slotMat.color.copy(s.line);
     else this.slotMat.color.copy(s.fill).multiply(sand ? SLOT_DAY_SAND : SLOT_DAY);
+    // Sobre as dunas menos saturadas, a cor antiga da mira se confundia com a areia.
+    if (boardClarity && sand && !this.voidU.cap.value) this.slotMat.color.multiplyScalar(0.63 + 0.37 * s.night);
     // O anel de foco branco pesava sobre fundo claro (D57): mais leve onde o entorno é claro (mede o `fill` da hora, então à noite volta ao normal).
     this.hoverLight = sea ? 0 : THREE.MathUtils.smoothstep(0.2126 * s.fill.r + 0.7152 * s.fill.g + 0.0722 * s.fill.b, 0.45, 0.75);
     this.slotMat.color.lerp(SLOT_MOON, s.night * (sand ? 0.3 : sea ? 0.5 : 0.55));
@@ -1370,6 +1619,8 @@ export class World {
     // a laje sumia) e a areia desce a 0,35 (D51: a grade marcava demais no Egito; abaixo de ~0,25 a casa vazia some de novo). De dia a laje sobre areia ganhou corpo (D57).
     const over = this.voidU.sea.value ? 0.4 : 1;
     this.slotMat.opacity = (0.55 - s.night * 0.2) * (over + ((sand ? 0.35 : Math.max(over, 0.7)) - over) * s.night);
+    // `?arte=entorno`: o contorno claro das casas vazias sobre o mar escuro marcava demais; de dia, um quarto mais leve.
+    if (sea && ARTE_ON.has('entorno')) this.slotMat.opacity *= 1 - 0.25 * (1 - nightK);
     // Em mancha (Terra contínua) o centro do disco ficava quase opaco (0,55 × 1,8) e lia como algodão: agora mais fraco e tingido pelo entorno.
     // No hexágono `slotAlpha` é a própria opacidade do material (`slotHex` desenha o contorno e o preenchimento a partir dela).
     slotAlpha.value = this.slotMat.opacity * (this.fluid ? 1.15 : 1);
@@ -1391,9 +1642,73 @@ export class World {
 
   private envColors = { zenith: new THREE.Color(), horizon: new THREE.Color(), ground: new THREE.Color(), sun: new THREE.Color(), sunDir: new THREE.Vector3(), intensity: 1 };
 
+  /** Céu no começo da troca de hora em fusão (`fade`) e quanto dela já passou (s reais; `HOUR_FADE` ou mais = parada). */
+  private skyFrom: Sky | null = null;
+  private skyAge = HOUR_FADE;
+
+  /** Começa a troca de hora em fusão a partir do céu de agora (no meio de outra troca, parte de onde ela estava). */
+  private startSkyFade() {
+    if (!this.fade || !this.sky) return;
+    const a = this.sky, f = (this.skyFrom ??= { ...a, bg: a.bg.clone(), fill: a.fill.clone(), line: a.line.clone(), sun: a.sun.clone(), sunDir: a.sunDir.clone(), hemiSky: a.hemiSky.clone(), hemiGround: a.hemiGround.clone() });
+    for (const c of ['bg', 'fill', 'line', 'sun', 'hemiSky', 'hemiGround'] as const) f[c].copy(a[c]);
+    f.sunDir.copy(a.sunDir);
+    f.sunI = a.sunI;
+    f.key = a.key ?? 1;
+    f.hemiI = a.hemiI;
+    f.night = a.night;
+    f.haze = a.haze;
+    f.mist = a.mist;
+    this.skyAge = 0;
+  }
+
+  /** Gancho `__horaMeio`: fração da troca de hora em que o céu fica parado (capturas); null solta. */
+  private skyHold: number | null = null;
+
+  /** Depuração: começa a troca para `tod` em fusão e a congela na fração `k` (de 0 a 1); `tod` nulo solta. */
+  holdSky(tod: TimeOfDay | null, k: number) {
+    if (tod === null) {
+      this.skyHold = null;
+      return;
+    }
+    if (!TIMES_OF_DAY.includes(tod)) return;
+    const was = this.fade;
+    this.fade = true;
+    this.setTimeOfDay(tod);
+    this.fade = was;
+    this.skyHold = THREE.MathUtils.clamp(Number(k) || 0, 0, 1);
+    this.stepSky(0);
+  }
+
+  /** Depuração (`__tempo`): adianta o mundo `s` segundos em passos de 0,1 s (relógio, direção e caminho do vento), sem desenhar. */
+  skip(s: number) {
+    for (let t = 0; t < s; t += 0.1) {
+      this.time += 0.1;
+      const wa = windAngle(this.time);
+      U.windDrift.value.x += Math.cos(wa) * 0.1;
+      U.windDrift.value.y += Math.sin(wa) * 0.1;
+    }
+    U.time.value = this.time;
+    return { time: this.time, drift: U.windDrift.value.toArray() };
+  }
+
   private stepSky(dt: number) {
     const a = this.sky, b = this.skyTarget;
     if (!a || !b) return;
+    if (this.skyFrom && (this.skyHold !== null || (this.fade && this.skyAge < HOUR_FADE))) {
+      // Hora em fusão: do céu de partida ao novo numa curva que entra e sai devagar; no fim, exatamente o novo.
+      if (this.skyHold === null) this.skyAge += dt;
+      const e = fadeEase(this.skyHold ?? this.skyAge / HOUR_FADE), f = this.skyFrom;
+      for (const c of ['bg', 'fill', 'line', 'sun', 'hemiSky', 'hemiGround'] as const) a[c].lerpColors(f[c], b[c], e);
+      a.sunDir.lerpVectors(f.sunDir, b.sunDir, e);
+      a.sunI = lerpN(f.sunI, b.sunI, e);
+      a.key = lerpN(f.key ?? 1, b.key ?? 1, e);
+      a.hemiI = lerpN(f.hemiI, b.hemiI, e);
+      a.night = lerpN(f.night, b.night, e);
+      a.haze = lerpN(f.haze, b.haze, e);
+      a.mist = lerpN(f.mist, b.mist, e);
+      this.applySky();
+      return;
+    }
     const k = 1 - Math.exp(-dt * 1.6);
     a.bg.lerp(b.bg, k);
     a.fill.lerp(b.fill, k);
@@ -1533,8 +1848,12 @@ export class World {
     this.resize();
   }
 
+  /** Fração do lado em que a cena é desenhada sob a ampliação nítida (1 = sem ampliar). */
+  upscale = 1;
+
   resize() {
     let w: number, h: number, dpr: number, cell: number;
+    let scale = 1;
     if (this.fixed) {
       ({ w, h } = this.fixed);
       dpr = Math.min(this.fixed.ratio, MAX_SIDE / Math.max(w, h));
@@ -1546,7 +1865,15 @@ export class World {
       const native = this.nativeRes && q === 'high';
       dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], native ? NATIVE_DPR : this.resBase && q === 'high' ? DPR_BASE_HIGH : DPR_MAX[q], Math.sqrt((native ? NATIVE_PIXELS : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h)) * this.resScale;
       cell = dpr / (window.devicePixelRatio || 1);
+      // Ampliação nítida (A9): o quadro na densidade da tela e a cena na do nível; foto e vídeo (tamanho fixo) desenham cheio.
+      if (postOptions.upscale && q === 'medium') {
+        const split = upscaleSplit(Math.max(0.5, dpr), Math.min(window.devicePixelRatio || 1, MAX_SIDE / Math.max(w, h)));
+        dpr = split.ratio;
+        scale = split.scale;
+      }
     }
+    this.upscale = scale;
+    this.post?.setScale(scale);
     this.size.set(w, h);
     this.renderer.setPixelRatio(Math.max(0.5, dpr));
     // O grão (Ultra, Alta e Cinema) tem o tamanho de um pixel da tela ou do vídeo (post.ts).
@@ -1582,7 +1909,7 @@ export class World {
 
   setPieceRelief(on: boolean) {
     this.pieceRelief = on;
-    // A peça magra (R7a) é só do Relevo; o Clássico segue a base. Vale antes de montar qualquer peça (a partida nova reconstrói tudo).
+    // Relevo e Terra contínua usam o perfil escolhido. Restaure o perfil clássico antes de montar os outros modos.
     setMagra(on);
     this.voidMesh.position.y = -TILE_T - 0.1;
     this.slots.position.y = this.voidMesh.position.y + SLOT_LIFT;
@@ -1620,6 +1947,7 @@ export class World {
    * (platôs da semente e, no Relevo, o campo de altura por peça), para comparar capturas.
    */
   hillsOn = true;
+  shoreBanks = true;
   /**
    * No Relevo e na Terra com as Encostas, a altura por peça (`tileProfile`) continua sendo REGRA (encaixe, degraus, águas que descem:
    * `levelOf` segue lógico), mas o chão é desenhado no nível 0 com as Encostas por cima: sem platô por peça, sem saia, sem cachoeira
@@ -1814,8 +2142,8 @@ export class World {
       const lone = [false, false, false, false, false, false];
       for (let i = 0; i < 6; i++) {
         const w = (i + at.rot) % 6;
-        // Só as bordas de água entram: o resto não muda a peça, e a assinatura não pode refazer toda vizinha a cada jogada.
-        lone[i] = def.edges[i] === T.Water && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
+        // O talude de terra também sai ao ocupar a casa. A assinatura da borda retira a faixa no mesmo refazer da emenda.
+        lone[i] = (def.edges[i] === T.Water || (this.shoreBanks && !!hill.corners)) && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
       }
       return { hill, hand, lone, sluice, ascent, nbWater, nbSig };
     }
@@ -2048,13 +2376,15 @@ export class World {
     if (!this.stageCache || this.stageCache.board !== b || this.stageCache.n !== b.list.length) this.stageCache = { board: b, n: b.list.length, map: livingStages(b) };
     return this.stageCache.map;
   }
-  /** Estágios da peça `def` na casa e giro `at`: os da partida se ela já está assentada, os de encaixe se é o fantasma. */
+  /** Estágios assentados ou previstos para a peça; enquanto o fantasma se move, só os encaixes. */
   private stagesAt(def: TileDef, at?: { q: number; r: number; rot: number }): Stages {
     if (!this.vivaOn || !this.board || !at) return NO_STAGES;
     const here = this.board.get(at.q, at.r);
     if (here && here.def === def) return this.stageMap().get(here.key) ?? NO_STAGES;
     if (here) return NO_STAGES;
-    return previewStages(this.board, at.q, at.r, rotateEdges(def.edges, at.rot));
+    const w = this.nbWant;
+    if (w?.stages && w.board === this.board && w.n === this.board.list.length && w.def === def && w.q === at.q && w.r === at.r && w.rot === at.rot) return w.stages;
+    return matchingStages(this.board, at.q, at.r, rotateEdges(def.edges, at.rot));
   }
   /** Quantas peças têm cada estágio máximo (0 a 3), para depuração e testes. */
   livingHistogram(): number[] {
@@ -2066,18 +2396,41 @@ export class World {
   setViva(on: boolean, board?: Board) {
     if (on === this.vivaOn) return;
     this.vivaOn = on;
-    this.stageCache = null;
+    this.stageCache = this.coreCache = null;
     if (board ?? this.board) this.rebuild((board ?? this.board)!);
   }
   /**
    * Assinatura do que muda só a decoração da peça: o estágio da Paisagem viva (vazio com ela desligada) e a camada dos detalhes
    * vivos (`tierOf`). Quando muda, a peça é refeita sem mexer no chão (`rebakeHill`).
    */
-  private vsigOf(stages: Stages | null, tier: number) {
-    return `${stages ? stageSig(stages) : ''}|${tier}`;
+  private vsigOf(stages: Stages | null, core: number, tier: number) {
+    return `${stages ? stageSig(stages) : ''}|${core}|${tier}`;
   }
-  private vivaSig(def: TileDef, at?: { q: number; r: number; rot: number }) {
-    return this.vsigOf(this.vivaOn ? this.stagesAt(def, at) : null, at ? this.tierOf(at.q, at.r) : 0);
+  private vivaSig(def: TileDef, at?: CoreAt) {
+    return this.vsigOf(this.vivaOn ? this.stagesAt(def, at) : null, this.coreAt(def, at), at ? this.tierOf(at.q, at.r) : 0);
+  }
+  /**
+   * Vila com centro (A6): peça de cada vila grande que leva o marco do miolo → tamanho da vila (`core/villageCore.ts`). Função do tabuleiro
+   * final, refeita quando ele muda; zerada junto do `stageCache` (desfazer e pôr outra peça deixa a lista do mesmo tamanho).
+   */
+  private coreCache: { board: Board; n: number; map: Map<number, number> } | null = null;
+  private coreMap(): Map<number, number> {
+    const b = this.board!;
+    if (!this.coreCache || this.coreCache.board !== b || this.coreCache.n !== b.list.length) this.coreCache = { board: b, n: b.list.length, map: villageCores<CoreHost>(b.list, canHostCore) };
+    return this.coreCache.map;
+  }
+  /** O tamanho da vila se a peça leva o marco do miolo nesta casa (assentada, ou a prévia do fantasma), ou 0. */
+  private coreAt(def: TileDef, at?: CoreAt): number {
+    if (coreBase || !this.board || !at || !this.lib.coreMark || !def.edges.includes(T.Village)) return 0;
+    const here = this.board.get(at.q, at.r);
+    if (here && here.def === def) return this.coreMap().get(here.key) ?? 0;
+    if (here) return 0;
+    return previewVillageCore<CoreHost>(this.board.list, { q: at.q, r: at.r, edges: rotateEdges(def.edges, at.rot), def, eraMark: at.eraMark, site: at.site, wonder: at.wonder }, canHostCore);
+  }
+  /** As peças com marco do miolo agora, [q, r, tamanho da vila], para os ganchos (`__miolo`). */
+  coreCells(): [number, number, number][] {
+    if (!this.board || coreBase || !this.lib.coreMark) return [];
+    return [...this.coreMap()].map(([k, n]) => [...unkey(k), n] as [number, number, number]);
   }
   /**
    * Detalhes vivos (`Theme.details`): a camada da casa, de 0 (fronteira) a 3 (miolo), por quantas das casas a até 2 passos estão ocupadas
@@ -2102,7 +2455,8 @@ export class World {
   private hillSig(def: TileDef, at: { q: number; r: number; rot: number }, board: Board | null = this.board) {
     const o = this.hillFor(def, at, board);
     // `v:` é o viaduto de paisagem que passa pela casa (lido sempre do tabuleiro de agora: a prévia num tabuleiro hipotético não o muda).
-    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.spanSig(at)}`;
+    const margins = bandMargins(this.theme, def, at, board);
+    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.spanSig(at)}${margins ? '|f:' + margins : ''}`;
   }
 
   private build(def: TileDef, synergies: { sector: number; kind: SynKind }[], flow?: number[], extra?: { center?: boolean; eraMark?: number; site?: SiteKind; wonder?: boolean; widths?: number[]; spring?: boolean; eggs?: BuildOpts['eggs']; levels?: BuildOpts['levels']; fieldPose?: BuildOpts['fieldPose']; at?: { q: number; r: number; rot: number } }) {
@@ -2118,7 +2472,9 @@ export class World {
       const inverse = warp ? (x: number, z: number) => warp.inverse(x, z, 8) : undefined;
       fieldPose = { ...hexToWorld(at.q, at.r), turn: at.rot, inverse, stage: stages?.[T.Field] };
     }
-    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, flow, special: def.special, continuous: !!this.warp, fieldPose, ...this.hillFor(def, at), ...rest });
+    const villageCore = this.coreAt(def, at && { ...at, eraMark: rest.eraMark, site: rest.site, wonder: rest.wonder });
+    const margins = at ? bandMargins(this.theme, def, at, this.board) : 0;
+    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, ...this.hillFor(def, at), ...rest });
     if (stages) developBuild(tb, def.edges, stages);
     if (at && this.theme.wonder?.span) this.clearSpan(tb, at);
     return tb;
@@ -2148,8 +2504,8 @@ export class World {
   }
 
   /** Peça do mapa já colocada: a inicial reserva o Centro, e a do marco o ergue. */
-  private buildPlaced(p: Placed) {
-    return this.build(p.def, synBase(p.synergies, p.rot), this.settleFlow(p), { center: p.index === 0, eraMark: p.eraMark, site: p.site, wonder: p.wonder, widths: this.settleWidths(p), eggs: this.eggKits.get(p.key), spring: p.spring, levels: this.levelsFor(p.q, p.r, p.rot, p.def), at: p });
+  private buildPlaced(p: Placed, flow = this.settleFlow(p), widths = this.settleWidths(p)) {
+    return this.build(p.def, synBase(p.synergies, p.rot), flow, { center: p.index === 0, eraMark: p.eraMark, site: p.site, wonder: p.wonder, widths, eggs: this.eggKits.get(p.key), spring: p.spring, levels: this.levelsFor(p.q, p.r, p.rot, p.def), at: p });
   }
 
   /**
@@ -2298,11 +2654,134 @@ export class World {
     return flowBase(w, p.rot);
   }
 
-  rebuild(board: Board) {
+  private get retainsGround() {
+    // A várzea e as saias fluidas têm contribuições que se espalham pelas vizinhas. O viaduto pode ocultar decorações distantes.
+    return !this.pieceRelief && !this.warp && !this.theme.floodplain && !this.theme.wonder?.span;
+  }
+
+  /** Depuração: quantas vezes a cena reaproveitou os blocos ao desfazer. */
+  incrementalUndos = 0;
+
+  /** O tabuleiro lógico já foi validado pelo replay. Só a cena que descrevia a última jogada precisa voltar. */
+  undoTo(board: Board) {
+    // Desfazer não anima: a onda que corria chega ao fim agora (a peça desfeita pode ser dona de instâncias dela).
+    this.finishGrow();
+    this.eggClear();
+    this.clearGhost();
+    this.growFxUntil = -1;
+    U.eraWave.value.w = U.ripple.value.w = 0;
+    for (const h of this.halos) h.mesh.visible = false;
+    for (const s of this.seamGlows) s.mesh.visible = false;
+    const old = this.board;
+    if (!this.retainsGround || !old || old.seed !== board.seed || old.list.length !== board.list.length + 1 ||
+      board.list.some((p, i) => p.key !== old.list[i].key || p.rot !== old.list[i].rot || p.def.seed !== old.list[i].def.seed || (this.baked.has(p.key) && !this.baked.get(p.key)?.paint))) {
+      // Com o mesmo tema não é preciso montar novamente o catálogo de kits, o céu nem a prévia.
+      this.rebuild(board);
+      return;
+    }
+    const removed = old.list[old.list.length - 1];
+    const pending = this.takePending(board);
     this.board = board;
     this.harbors?.reset();
+    this.life.resetRoutes();
+    this.sprites.clear();
+    this.ascentWait = [];
+    this.hillQueue = [];
+    this.livingQueue = [];
+    this.stageCache = this.coreCache = this.waterMemo = null;
+    for (const d of this.drops) d.live.dispose();
+    this.drops = [];
+    this.paintSig = '';
+    this.removeBaked(removed);
+    this.eggReset();
+    this.feedEggs(board.list);
+
+    // As larguras e o sentido da água são herdados na ordem das jogadas, como na montagem integral.
+    const oldFlows = this.flows, oldWidths = this.widths;
+    this.flows = new Map();
+    this.widths = new Map();
+    for (const p of board.list) {
+      this.settleFlow(p);
+      this.settleWidths(p);
+    }
+    this.setHouseEra(board.era, false);
+    for (const p of board.list) {
+      const rec = this.baked.get(p.key);
+      const flow = this.flows.get(p.key)!, widths = this.widths.get(p.key)!;
+      if (!rec) {
+        this.bake(p, this.buildPlaced(p, flowBase(flow, p.rot), flowBase(widths, p.rot)), false);
+        continue;
+      }
+      const sig = this.hillSig(p.def, p), vsig = this.vivaSig(p.def, p);
+      const changedWater = flow.some((v, i) => v !== oldFlows.get(p.key)?.[i]) || widths.some((v, i) => v !== oldWidths.get(p.key)?.[i]);
+      this.rebakeHill(p, { sig, vsig, changedWater, flow, widths });
+    }
+    // Reaplica carimbos do chão e fontes de luz na ordem das peças, sem deixar texels da jogada desfeita.
+    groundMap.clear();
+    seaMap.clear();
+    for (const p of board.list) {
+      const rec = this.baked.get(p.key)!;
+      groundMap.stamp(rec.paint!);
+      seaMap.add(p.q, p.r, this.skirtOf(p.heights), this.unwarp);
+      for (const lamp of rec.lamps?.values() ?? []) groundMap.lantern(...lamp);
+      for (const { lamp, shade } of rec.houseLights ?? []) {
+        groundMap.lantern(...lamp);
+        groundMap.contact(...shade);
+      }
+    }
+    this.applySeason(true);
+    this.syncedEra = board.era;
+    // Antes da troca de era a matriz já pode estar encolhida, mesmo na cota original.
+    const interrupted = this.centerAnim >= 0;
+    this.centerAnim = -1;
+    if (interrupted || this.centerEra !== board.era || !this.center) this.setCenter(board.era);
+    else this.syncCenterLift();
+    this.syncHarbors(board);
+    this.updateFrontier(board, true);
+    this.life.phase = phaseOfTod(this.timeOfDay);
+    this.life.sync(board);
+    this.fireflies.sync(board);
+    this.syncWonder(board, false);
+    this.flushPools();
+    this.flushClose();
+    this.shadowClock = 0.25;
+    this.incrementalUndos++;
+    for (const res of pending) this.contact(res, -1);
+  }
+
+  private removeBaked(p: Placed) {
+    const rec = this.baked.get(p.key);
+    if (!rec) return;
+    const { x, z } = hexToWorld(p.q, p.r);
+    if (!rec.chunk.remove(rec, this.waterSlots.get(p.key), x, z)) {
+      rec.chunk.dispose(this.staticRoot);
+      this.chunks.delete(this.chunkKey(p.q, p.r));
+    }
+    for (const slot of rec.decos) if (slot) slot.pool.remove(slot.i);
+    this.propLayers.get(propRegion(p.q, p.r))?.set(p.key, []);
+    this.baked.delete(p.key);
+    this.waterSlots.delete(p.key);
+    this.surfaces.delete(p.key);
+    this.falls.remove(p.key);
+    this.life.dropOwner(p.key);
+    this.chimDirty = this.chimMap.delete(p.key) || this.chimDirty;
+    const beam = this.beams.get(p.key);
+    if (beam) {
+      this.cloudScene.remove(beam);
+      beam.dispose();
+      this.beams.delete(p.key);
+    }
+    this.ascentPaths.delete(p.key);
+  }
+
+  rebuild(board: Board) {
+    const pending = this.takePending(board);
+    this.board = board;
+    this.nbWant = null;
+    this.hideNeighbors();
+    this.harbors?.reset();
     U.hillN.value = this.hillsOn && !this.warp ? 1 : 0;
-    this.applySeason();
+    this.applySeason(true);
     for (const c of this.chunks.values()) c.dispose(this.staticRoot);
     this.chunks.clear();
     this.baked.clear();
@@ -2310,12 +2789,18 @@ export class World {
     this.ascentWait = [];
     this.livingQueue = [];
     this.hillQueue = [];
-    this.stageCache = null;
+    // Carregar, recomeçar e trocar de tema não animam: os lotes são refeitos já na forma final.
+    this.grows = [];
+    this.growAt.clear();
+    this.wave = null;
+    this.stageCache = this.coreCache = null;
     this.surfaces.clear();
     this.falls.clear();
     for (const p of this.pools.values()) p.dispose();
     this.pools.clear();
     this.warmFine.clear();
+    this.zoomQueue = null;
+    this.zoomShadows.length = 0;
     for (const p of this.closePools.values()) p.dispose();
     for (const p of this.midPools.values()) p.dispose();
     this.closePools.clear();
@@ -2366,6 +2851,7 @@ export class World {
     this.disposeWonder();
     this.syncWonder(board, false);
     this.warmNear();
+    for (const res of pending) this.contact(res, -1);
   }
 
   // ---------------------------------------------------------------- Centro da vila
@@ -2411,6 +2897,7 @@ export class World {
 
   /** Mostra na praça os monumentos conquistados. Chamar de novo troca a lista sem reconstruir o mapa. */
   setMonuments(kinds: readonly string[]) {
+    if (kinds.length === this.monumentKinds.length && kinds.every((k, i) => k === this.monumentKinds[i])) return;
     this.monumentKinds = [...kinds];
     this.placeMonuments();
   }
@@ -2474,7 +2961,8 @@ export class World {
    */
   private setHouseEra(era: number, dust: boolean) {
     for (const k of this.lib.setEra(era)) {
-      const geo = this.lib.geo(k);
+      // A casa leve de longe (A8) troca de era junto: o lote segue na forma que a distância pede.
+      const geo = this.lib.lodGeo(k, this.farTrees ? 2 : 1);
       if (!geo) continue;
       const tx = this.rig.target.x, tz = this.rig.target.z, view = this.rig.dist * 0.8;
       let dustLeft = 8;
@@ -3034,8 +3522,12 @@ export class World {
     });
   }
 
+  private chunkKey(q: number, r: number) {
+    return ((Math.floor(q / CHUNK) + 512) << 10) | (Math.floor(r / CHUNK) + 512);
+  }
+
   private chunkFor(q: number, r: number) {
-    const k = ((Math.floor(q / CHUNK) + 512) << 10) | (Math.floor(r / CHUNK) + 512);
+    const k = this.chunkKey(q, r);
     let c = this.chunks.get(k);
     if (!c) {
       c = new Chunk(this.lib, this.staticRoot);
@@ -3127,6 +3619,9 @@ export class World {
   private propsForced = false;
   private warmFine = new Map<Pool, number>();
   private warmNear() {
+    this.zoomQueue = null;
+    this.zoomDelay = 2;
+    this.zoomShadows.length = 0;
     this.warmProps = WARM_FRAMES;
     for (const [k, p] of this.pools) if (poolKey(k).endsWith('~')) this.warmFine.set(p, WARM_FRAMES);
   }
@@ -3150,8 +3645,11 @@ export class World {
   }
 
   private pool(key: string, q: number, r: number) {
-    const cq = regionOf(q);
-    const cr = regionOf(r);
+    const lot = greenLots ? plantLot(key, this.theme.crops.length) : fieldLots && key === 'crop:tulip' ? 'field' : null;
+    const region = lot === 'field' ? tulipRegion : regionOf;
+    const cr = region(r);
+    // Fora da faixa central de r o super-bloco já separa as pontas esparsas.
+    const cq = lot === 'strip' && cr === 0 ? meadowRegion(q) : region(q);
     const id = `${key}@${cq},${cr}`;
     let p = this.pools.get(id);
     if (!p) {
@@ -3162,7 +3660,7 @@ export class World {
       const mini = !fine && base.startsWith('tree:') && !!this.lib.closeGeo(base);
       const geo = this.lib.lodGeo(base, fine ? 1 : mini || this.farTrees ? 2 : 1)!;
       if (!geo) return null;
-      p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base));
+      p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base), 128, lot !== null);
       p.tag = base;
       // A metade fina das plantas só aparece de perto: o lote novo é desenhado já nos dois primeiros quadros (afundado no chão,
       // se a câmera está longe), para o programa dele compilar agora, e não no primeiro zoom (`warmNear`).
@@ -3173,6 +3671,9 @@ export class World {
         this.miniPools.add(p);
       }
       this.pools.set(id, p);
+      if (warmZoom && this.zoomQueue?.length === 0 && !fine && (mini || this.lib.lodGeo(base, 2) !== this.lib.lodGeo(base, 1))) {
+        this.zoomQueue = null;
+      }
     }
     return p;
   }
@@ -3190,7 +3691,7 @@ export class World {
       const k = poolKey(id);
       if (k.endsWith('~') || this.miniPools.has(pool)) continue;
       const a = this.lib.lodGeo(k, far ? 1 : 2), b = this.lib.lodGeo(k, far ? 2 : 1);
-      if (a !== b && b) pool.retarget(b);
+      if (a !== b && b) pool.retarget(b, warmZoom);
     }
   }
 
@@ -3230,15 +3731,22 @@ export class World {
     this.lentCount[rec.tier]--;
     this.closeDirty = true;
   };
-  private lend(p: Pool, i: number, tier: 0 | 1, seen: number) {
+  private detailPool(p: Pool, tier: 0 | 1) {
     const pools = tier === 0 ? this.closePools : this.midPools;
     let to = pools.get(p);
     if (!to) {
       const geo = tier === 0 ? this.lib.closeGeo(p.tag)! : this.lib.lodGeo(p.tag, 1)!;
-      to = new Pool(geo, this.lib.material(p.tag), this.staticRoot, this.lib.castsShadow(p.tag), tier === 0 ? 32 : 128);
+      const initial = tier === 0 ? 32 : 128;
+      const cap = warmZoom ? Math.max(initial, Math.min(p.count, tier === 0 ? CLOSE_MAX : MID_MAX)) : initial;
+      to = new Pool(geo, this.lib.material(p.tag), this.staticRoot, this.lib.castsShadow(p.tag), cap);
+      to.mesh.visible = false;
       to.tag = p.tag;
       pools.set(p, to);
     }
+    return to;
+  }
+  private lend(p: Pool, i: number, tier: 0 | 1, seen: number) {
+    const to = this.detailPool(p, tier);
     const m = p.matrixAt(i, new Float32Array(16));
     const ci = to.add(tmpM.fromArray(m), p.colorAt(i, tmpColor));
     p.hide(i);
@@ -3247,6 +3755,55 @@ export class World {
     if (!of) this.lent.set(p, (of = new Map()));
     of.set(i, { to, ci, m, tier, seen });
     this.lentCount[tier]++;
+  }
+  // Um lote por vez na própria cena, com zero instâncias. O three prepara a
+  // variante correta de material e sombra, sem incluir uma árvore no desenho.
+  private zoomQueue: THREE.InstancedMesh[] | null = null;
+  private zoomDelay = 0;
+  private zoomShadows: THREE.InstancedMesh[] = [];
+  private prepareZoom(shadows: boolean) {
+    if (this.zoomQueue?.length === 0 && !this.zoomShadows.length) return;
+    // Não disputar o quadro com a queda de uma peça ou com a câmera em movimento.
+    if (this.drops.length || this.rig.moving(this.focusGoalY)) return;
+    if (!this.zoomQueue) {
+      const list: THREE.InstancedMesh[] = [];
+      for (const [id, p] of this.pools) {
+        const key = poolKey(id);
+        if (key.endsWith('~') || this.miniPools.has(p)) continue;
+        const geo = this.lib.lodGeo(key, this.farTrees ? 1 : 2);
+        if (geo && geo !== this.lib.lodGeo(key, this.farTrees ? 2 : 1)) list.push(p.standby(geo));
+      }
+      for (const tier of [1, 0] as const) {
+        if (tier === 0 && !this.closeTrees) continue;
+        for (const p of this.miniPools) {
+          if (p.live && !(tier ? this.midPools : this.closePools).has(p)) list.push(this.detailPool(p, tier).mesh);
+        }
+      }
+      if (!this.life.folkNear) list.push(...this.life.nearMeshes());
+      this.zoomQueue = list;
+    }
+    const m = this.zoomQueue.length && this.zoomDelay-- <= 0 ? this.zoomQueue.shift() : undefined;
+    if (!m && !(shadows && this.zoomShadows.length)) return;
+    const undo: (() => void)[] = [];
+    const stage = (mesh: THREE.InstancedMesh) => {
+      if (mesh.visible || !mesh.parent) return;
+      const { count, frustumCulled } = mesh;
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.visible = true;
+      undo.push(() => {
+        mesh.count = count;
+        mesh.frustumCulled = frustumCulled;
+        mesh.visible = false;
+      });
+    };
+    if (shadows) for (const mesh of this.zoomShadows.splice(0)) stage(mesh);
+    if (m) {
+      this.zoomDelay = 2;
+      stage(m);
+      if (!shadows && m.castShadow) this.zoomShadows.push(m);
+    }
+    return () => { for (const f of undo) f(); };
   }
   /** Árvores de miniatura agora (`window.__arvores`): quantas no nível de perto (`lent`) e no da vista de jogo (`mid`), e em quantos lotes. */
   closeStats() {
@@ -3410,7 +3967,7 @@ export class World {
     const rec: BakedRec = { sig: built?.sig ?? this.hillSig(p.def, p), vsig: built?.vsig ?? this.vivaSig(p.def, p), keys: b.decos.map((d) => d.key), chunk: ch, gStart: slot.gStart, gCount: slot.gCount, vStart: slot.vStart, vCount: slot.vCount, decos: [], moversSig: '' };
     this.baked.set(p.key, rec);
     this.surfaces.set(p.key, b.hill);
-    groundMap.add(b, m, this.waterColor);
+    rec.paint = groundMap.add(b, m, this.waterColor, this.retainsGround);
     this.falls.append(p.key, b, m);
     // Modo Relevo: a saia das bordas altas avança sobre a casa vazia, e a areia e a espuma do mar começam no pé dela.
     seaMap.add(p.q, p.r, this.skirtOf(p.heights), this.unwarp);
@@ -3427,16 +3984,10 @@ export class World {
       if (this.lampPool(rec, d, tmpM)) {
         // Luz de rua, lanterna de pedra, fogueira: a poça nasce no pé dela (`lampPool`).
       } else if (this.lib.lit(d.key)) {
-        // Uma poça por casa com janela, umas mais fortes que outras (sorteio pela posição).
-        const x = tmpM.elements[12], z = tmpM.elements[14];
-        const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
-        // Estudo da luz: a poça fica à frente da casa (a porta e as janelas da fachada, +z do kit), não centrada nela, e é mais
-        // estreita e mais forte: entre uma casa e outra sobra chão ao luar, e a vila deixa de ser uma mancha clara por igual.
-        // O eixo +z do kit vezes a escala já dá o avanço em tamanhos do kit.
-        if (LUZ[this.luzPreset]?.night?.lamps) groundMap.lantern(x + tmpM.elements[8] * LAMP_FRONT, z + tmpM.elements[10] * LAMP_FRONT, 0.4 + 0.3 * h, LAMP_SIGMA);
-        else groundMap.lantern(x, z, 0.28 + 0.2 * h);
-        // Sombra de contato: o chão escurece em volta da casa (0 draw call; o material do chão lê o mapa).
-        groundMap.contact(x, z, 0.65, 0.13 * tmpM.getMaxScaleOnAxis());
+        const light = this.houseLight(tmpM);
+        groundMap.lantern(...light.lamp);
+        groundMap.contact(...light.shade);
+        if (rec.paint) (rec.houseLights ??= []).push(light);
       }
       const mover = this.addMover(d, m);
       if (!mover && !this.isProp(d.key)) {
@@ -3468,6 +4019,9 @@ export class World {
     if (!this.board) return;
     const t0 = performance.now();
     let n = 0;
+    // Tabuleiro que cresce: a onda desta jogada nasceu no contato da peça (`startWave`); a própria peça, se mudou, também cresce.
+    const wave = this.growOk() && this.wave?.key === p.key ? this.wave : null;
+    this.growing = !!wave;
     if (this.hillsOn) {
       const affected = new Set([p]);
       const cells = [p.key];
@@ -3482,6 +4036,13 @@ export class World {
       // fila e a `tick` as refaz em poucos ms por quadro: até 6 `buildTile` seguidos viravam um soluço de 30 ms na hora de pôr a peça.
       if (this.rebakeHill(p)) n++;
       for (const tile of affected) if (tile !== p && !this.hillQueue.includes(tile.key)) this.hillQueue.push(tile.key);
+    } else if (this.theme.tulipFields && this.theme.crops.length > 1 && p.edges.includes(T.Field)) {
+      // No tabuleiro plano também pode mudar a margem da lavanda vizinha.
+      for (const [i, [dq, dr]] of DIRS.entries()) {
+        if (p.edges[i] !== T.Field) continue;
+        const nb = this.board.get(p.q + dq, p.r + dr);
+        if (nb?.edges[opposite(i)] === T.Field && !this.hillQueue.includes(nb.key)) this.hillQueue.push(nb.key);
+      }
     }
     if (this.vivaOn && p.edges.includes(T.Water)) {
       if (!this.hillsOn && this.rebakeHill(p)) n++;
@@ -3489,6 +4050,7 @@ export class World {
         if (this.baked.has(nb.key) && !this.hillQueue.includes(nb.key)) this.hillQueue.push(nb.key);
       }
     }
+    this.growing = false;
     this.hillMs = 0;
     this.hillTotalMs = 0;
     if (n) {
@@ -3503,6 +4065,137 @@ export class World {
     // poucas por quadro (uma mancha grande que fecha muda dezenas de uma vez: o pior quadro não pode juntar todas). As peças que
     // subiram de camada (detalhes vivos: o mapa cresceu em volta delas) entram na mesma fila.
     this.queueLiving(p);
+    if (wave) {
+      // Cada peça da fila espera a onda chegar à borda dela; a fila anda em ordem de chegada (`drainLiving` para na primeira que não chegou).
+      for (const key of this.livingQueue) {
+        const t = this.board.tiles.get(key);
+        if (!t || this.growAt.has(key)) continue;
+        const c = hexToWorld(t.q, t.r);
+        this.growAt.set(key, wave.t + growDelay(Math.max(0, Math.hypot(c.x - wave.x, c.z - wave.z) - HEX_R), HEX_R));
+      }
+      for (const key of [...this.growAt.keys()]) if (!this.livingQueue.includes(key)) this.growAt.delete(key);
+      this.livingQueue.sort((a, b) => (this.growAt.get(a) ?? 0) - (this.growAt.get(b) ?? 0));
+    }
+  }
+
+  /**
+   * Tabuleiro que cresce (A11; o `main.ts` liga por padrão, `?cresce=0` desliga): depois de uma jogada, o que muda nas peças (a própria, as vizinhas da encosta e as da
+   * fila da Paisagem viva) cresce em onda a partir do contato: cada instância vai da forma de antes à nova em `GROW.dur` s, começando
+   * quando a onda (`GROW.speed`) chega a ela; o que nasce brota de quase nada e o que sai encolhe antes de soltar a vaga. Só matriz
+   * de instância (nenhum triângulo ou draw call a mais) e pelo tempo do mundo (invariante 13: a foto congela, o vídeo repete). O estado
+   * final é o de sempre (invariante 3), e `pending()` conta a onda, então a conferência de cena espera o fim. Carregar, desfazer e o
+   * lote sem queda não animam; movimento reduzido também não.
+   */
+  cresce = false;
+  private wave: { key: number; t: number; x: number; z: number } | null = null;
+  private growAt = new Map<number, number>();
+  private grows: Grow[] = [];
+  private growing = false;
+  private growFrames = 0;
+  /** Depuração (`__cresce`): instâncias que entraram na onda, que ficaram iguais (ou só mudaram de altura) e que saíram encolhendo. */
+  private growStats = { reg: 0, same: 0, out: 0, bakes: [] as string[] };
+  private growOk() {
+    return this.cresce && !this.reducedMotion;
+  }
+  /** O contato da peça com o chão: a onda nasce aqui (o instante `t` do mundo em que tocou). */
+  private startWave(p: Placed, t: number) {
+    if (!this.growOk()) return;
+    const { x, z } = hexToWorld(p.q, p.r);
+    this.wave = { key: p.key, t, x, z };
+    this.growStats = { reg: 0, same: 0, out: 0, bakes: [] };
+  }
+  /** A matriz de agora da instância (a emprestada ao lote de perto guarda a dela à parte). */
+  private instMatrix(pool: Pool, i: number): Float32Array {
+    const rec = this.lent.get(pool)?.get(i);
+    return rec ? rec.m.slice() : pool.matrixAt(i, new Float32Array(16));
+  }
+  /** Escreve a forma da instância; a emprestada ao lote de perto (`syncTrees`) cresce lá, sem voltar ao lote de longe no meio da onda. */
+  private growSet(pool: Pool, i: number, m: THREE.Matrix4, color: THREE.Color) {
+    const rec = this.lent.get(pool)?.get(i);
+    if (!rec) return pool.set(i, m, color);
+    rec.m.set(m.elements);
+    rec.to.set(rec.ci, m, color);
+    this.closeTouched.add(rec.to);
+  }
+  /** Põe a instância na forma de partida e agenda a ida à forma `to`. `from` nulo = instância nova: nasce do pé. */
+  private growFrom(pool: Pool, i: number, key: string, from: Float32Array | null, to: THREE.Matrix4, color: THREE.Color) {
+    const end = Float32Array.from(to.elements);
+    if (from && onlyMoved(from, end)) {
+      this.growStats.same++;
+      this.growSet(pool, i, to, color);
+      return;
+    }
+    const w = this.wave!;
+    const start = from ?? seedShape(end, GROW_RISES.test(key));
+    this.growStats.reg++;
+    this.growSet(pool, i, tmpM2.fromArray(start), color);
+    const t0 = Math.max(this.time, w.t + growDelay(Math.hypot(end[12] - w.x, end[14] - w.z), HEX_R));
+    this.grows.push({ pool, i, from: start, to: end, color: color.clone(), t0, out: false });
+  }
+  /** A instância que a forma nova não tem: encolhe na vez dela e só então solta a vaga. */
+  private growOut(pool: Pool, i: number, from: Float32Array) {
+    const w = this.wave!;
+    this.growStats.out++;
+    const t0 = Math.max(this.time, w.t + growDelay(Math.hypot(from[12] - w.x, from[14] - w.z), HEX_R));
+    this.grows.push({ pool, i, from, to: seedShape(from, GROW_RISES.test(pool.tag)), color: pool.colorAt(i, new THREE.Color()), t0, out: true });
+  }
+  private tickGrow() {
+    const still: Grow[] = [];
+    // A onda só escala no lugar: o anel das árvores de perto não precisa se refazer a cada quadro dela (`Pool.set` o pediria).
+    const dirty = this.closeDirty;
+    let moved = false;
+    for (const g of this.grows) {
+      const u = (this.time - g.t0) / GROW.dur;
+      if (u <= 0) {
+        still.push(g);
+        continue;
+      }
+      moved = true;
+      if (u >= 1) {
+        if (g.out) g.pool.remove(g.i);
+        else this.growSet(g.pool, g.i, tmpM2.fromArray(g.to), g.color);
+        continue;
+      }
+      this.growSet(g.pool, g.i, tmpM2.fromArray(growMix(g.from, g.to, g.out ? fadeEase(u) : growEase(u), growBuf)), g.color);
+      still.push(g);
+    }
+    this.grows = still;
+    this.closeDirty = dirty;
+    if (!moved) return;
+    this.flushPools();
+    // A sombra acompanha a onda a cada 3 quadros (e no último): o custo do redesenho fica limitado no pior quadro da jogada.
+    if (++this.growFrames % 3 === 0 || !still.length) this.shadowClock = 0.25;
+    // A onda acabou: o anel das árvores de perto se refaz com as formas finais.
+    if (!still.length) this.closeDirty = true;
+  }
+  /** Leva a onda ao fim já (desfazer): cada instância na forma final, as que saíam soltam a vaga. */
+  private finishGrow() {
+    for (const g of this.grows) {
+      if (g.out) g.pool.remove(g.i);
+      else this.growSet(g.pool, g.i, tmpM2.fromArray(g.to), g.color);
+    }
+    if (this.grows.length) {
+      this.flushPools();
+      this.closeDirty = true;
+    }
+    this.grows = [];
+    this.growAt.clear();
+    this.wave = null;
+  }
+  /** Depuração (`window.__cresce`): leva o mundo a `age` s depois do último contato (só para a frente) e devolve os contadores. */
+  seekGrow(age: number) {
+    const w = this.wave;
+    if (w) this.time = Math.max(this.time, w.t + age);
+    return {
+      on: this.growOk(),
+      age: w ? +(this.time - w.t).toFixed(3) : null,
+      grows: this.grows.length,
+      queue: this.livingQueue.length + this.hillQueue.length,
+      reg: this.growStats.reg,
+      same: this.growStats.same,
+      out: this.growStats.out,
+      bakes: this.growStats.bakes.join(' '),
+    };
   }
 
   /** Encostas: vizinhas à espera de serem refeitas depois de uma jogada (`drainHills`, no `tick`). */
@@ -3514,10 +4207,13 @@ export class World {
     if (!this.hillQueue.length || !this.board) return false;
     const t0 = performance.now();
     let n = 0;
+    // Tabuleiro que cresce: as vizinhas da encosta, refeitas aqui logo depois da jogada, também entram na onda.
+    this.growing = !all && this.growOk() && !!this.wave && this.time - this.wave.t < 6;
     while (this.hillQueue.length && (all || n === 0 || performance.now() - t0 < budget)) {
       const p = this.board.tiles.get(this.hillQueue.shift()!);
       if (p && this.rebakeHill(p)) n++;
     }
+    this.growing = false;
     if (n) {
       this.flushPools();
       groundMap.flush();
@@ -3540,24 +4236,27 @@ export class World {
    * `around` (lote, reconstrução) confere todas.
    */
   private queueLiving(around?: Placed) {
-    if (!this.board || (!this.vivaOn && !this.theme.details)) return;
+    const cores = !coreBase && !!this.lib.coreMark;
+    if (!this.board || (!this.vivaOn && !this.theme.details && !cores)) return;
     const near = around && new Set(tierReach(around.q, around.r).map(([q, r]) => hkey(q, r)));
-    if (!this.vivaOn) {
+    if (!this.vivaOn && !cores) {
       // Só a camada conta: basta olhar as casas ao alcance da peça nova (o que ainda espera na fila de uma jogada anterior fica).
       if (!near) this.livingQueue = [];
       for (const key of near ?? this.baked.keys()) {
         const rec = this.baked.get(key), p = rec && this.board.tiles.get(key);
-        if (rec && p && this.vsigOf(null, this.tierOf(p.q, p.r)) !== rec.vsig && !this.livingQueue.includes(key)) this.livingQueue.push(key);
+        if (rec && p && this.vsigOf(null, 0, this.tierOf(p.q, p.r)) !== rec.vsig && !this.livingQueue.includes(key)) this.livingQueue.push(key);
       }
       return;
     }
+    // Com a Paisagem viva ou o marco do miolo, confere todas: o estágio e o marco mudam longe da peça nova (o marco pode trocar de peça
+    // do outro lado da vila).
     this.livingQueue = [];
-    const map = this.stageMap();
+    const map = this.vivaOn ? this.stageMap() : null, coreMap = cores ? this.coreMap() : null;
     for (const [key, rec] of this.baked) {
-      const s = map.get(key), p = this.board.tiles.get(key);
-      if (!s || !p) continue;
+      const s = map?.get(key) ?? null, p = this.board.tiles.get(key);
+      if ((map && !s) || !p) continue;
       const tier = !near || near.has(key) ? this.tierOf(p.q, p.r) : Number(rec.vsig.slice(rec.vsig.lastIndexOf('|') + 1));
-      if (this.vsigOf(s, tier) !== rec.vsig) this.livingQueue.push(key);
+      if (this.vsigOf(s, coreMap?.get(key) ?? 0, tier) !== rec.vsig) this.livingQueue.push(key);
     }
   }
   /** Refaz até `max` peças da fila (ou tudo, com `all`). Devolve se ainda resta. */
@@ -3566,8 +4265,16 @@ export class World {
     const t0 = performance.now();
     let n = 0;
     while (this.livingQueue.length && (all || n < max)) {
-      const p = this.board.tiles.get(this.livingQueue.shift()!);
+      const key = this.livingQueue[0];
+      // Tabuleiro que cresce: a peça espera a onda chegar a ela (a fila está em ordem de chegada).
+      const at = this.growAt.get(key);
+      if (!all && at !== undefined && this.growOk() && at > this.time) break;
+      this.livingQueue.shift();
+      this.growAt.delete(key);
+      this.growing = !all && at !== undefined && this.growOk() && !!this.wave;
+      const p = this.board.tiles.get(key);
       if (p && this.rebakeHill(p)) n++;
+      this.growing = false;
     }
     if (n) {
       this.flushPools();
@@ -3621,17 +4328,27 @@ export class World {
     this.paintSig = null;
   }
 
+  /** A poça sai pela frente da casa no estudo da luz, e a sombra de contato fica centrada nela. */
+  private houseLight(m: THREE.Matrix4): { lamp: GroundLight; shade: GroundLight } {
+    const e = m.elements, x = e[12], z = e[14];
+    const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+    const lamp: GroundLight = LUZ[this.luzPreset]?.night?.lamps ?
+      [x + e[8] * LAMP_FRONT, z + e[10] * LAMP_FRONT, 0.4 + 0.3 * h, LAMP_SIGMA] : [x, z, 0.28 + 0.2 * h, groundMap.lanternSigma];
+    return { lamp, shade: [x, z, 0.65, 0.13 * m.getMaxScaleOnAxis()] };
+  }
+
   /** Refaz uma peça assentada se o perfil (o chão) ou o estágio da paisagem viva dela mudou. Devolve se refez. */
-  private rebakeHill(p: Placed): boolean {
+  private rebakeHill(p: Placed, restore?: { sig: string; vsig: string; changedWater: boolean; flow: number[]; widths: number[] }): boolean {
     const rec = this.baked.get(p.key);
     if (!rec || !this.board) return false;
-    const sig = this.hillsOn || this.theme.wonder?.span ? this.hillSig(p.def, p) : rec.sig;
-    const vsig = this.vivaSig(p.def, p);
+    const sig = restore?.sig ?? (this.hillsOn || this.theme.wonder?.span || (this.theme.tulipFields && this.theme.crops.length > 1) ? this.hillSig(p.def, p) : rec.sig);
+    const vsig = restore?.vsig ?? this.vivaSig(p.def, p);
     const oldWidths = this.widths.get(p.key) ?? [0, 0, 0, 0, 0, 0];
     const channelOn = this.vivaOn && p.edges.includes(T.Water);
-    const nextWidths = channelOn ? this.widthsAt(p.q, p.r, p.def, p.rot) : oldWidths;
-    const channel = channelOn && this.channelChanged(p, nextWidths);
-    const ground = channel || sig !== rec.sig;
+    const nextWidths = restore?.widths ?? (channelOn ? this.widthsAt(p.q, p.r, p.def, p.rot) : oldWidths);
+    const channel = restore?.changedWater ?? (channelOn && this.channelChanged(p, nextWidths));
+    // O marco do miolo que chega ou sai muda também o chão (a reserva dele empurra as casas, e a terra e as ruas sob elas vão junto).
+    const ground = channel || sig !== rec.sig || coreOfSig(vsig) !== coreOfSig(rec.vsig);
     if (!ground && vsig === rec.vsig) return false;
     // A vizinha que subiu de estágio logo depois de uma jogada solta folhas e brilho: é onde a etiqueta dizia "N crescem".
     if (this.vivaOn && this.time < this.growFxUntil && p !== this.board.list[this.board.list.length - 1] && vsig.slice(0, vsig.indexOf('|')) !== rec.vsig.slice(0, rec.vsig.indexOf('|'))) {
@@ -3640,8 +4357,8 @@ export class World {
       if (!this.reducedMotion) this.burst(x, z, 'dust', 3);
     }
     const oldFlow = this.flows.get(p.key) ?? [0, 0, 0, 0, 0, 0];
-    const nextFlow = channelOn && this.pieceRelief && this.board.rules.springs ?
-      this.waterOf().flow.get(p.key) ?? [0, 0, 0, 0, 0, 0] : oldFlow;
+    const nextFlow = restore?.flow ?? (channelOn && this.pieceRelief && this.board.rules.springs ?
+      this.waterOf().flow.get(p.key) ?? [0, 0, 0, 0, 0, 0] : oldFlow);
     const flow = flowBase(nextFlow, p.rot);
     const widths = flowBase(nextWidths, p.rot);
     const b = this.shaped(this.build(p.def, synBase(p.synergies, p.rot), flow, { center: p.index === 0, eraMark: p.eraMark, site: p.site, wonder: p.wonder, widths, eggs: this.eggKits.get(p.key), spring: p.spring, levels: this.levelsFor(p.q, p.r, p.rot, p.def), at: p }), p.q, p.r, p.rot);
@@ -3658,7 +4375,7 @@ export class World {
         if (slot) slot.chunk.replaceWater(slot, b, m);
         else if (b.water.length) this.waterSlots.set(p.key, { chunk: rec.chunk, ...rec.chunk.appendWater(b, m) });
       }
-      if (channelOn) {
+      if (channelOn && !restore) {
         this.widths.set(p.key, nextWidths);
         this.flows.set(p.key, nextFlow);
         if (channel && this.theme.floodplain) riverMap.add(b.water, m, this.theme.floodplain.reach);
@@ -3672,7 +4389,8 @@ export class World {
       }
       // A corredeira (espuma, soleira, névoa) é função das vizinhas: a peça refeita troca a dela na camada das quedas.
       this.falls.append(p.key, b, m);
-      groundMap.add(b, m, this.waterColor);
+      if (!restore) this.lampPaint();
+      rec.paint = groundMap.add(b, m, this.waterColor, this.retainsGround);
       this.surfaces.set(p.key, b.hill);
       // O viaduto de paisagem assenta no chão das peças do vão: refeito no próximo passo.
       if (this.wonder?.span && this.spanState?.keys.has(p.key)) this.wonder.span.dirty = true;
@@ -3683,6 +4401,11 @@ export class World {
       }
     }
     const keys = b.decos.map((d) => d.key);
+    // Tabuleiro que cresce: a onda desta jogada leva cada instância da forma de agora à nova. O que ainda crescia de uma jogada anterior
+    // sai da lista e parte da forma em que está (a encolher continua: não é mais desta peça).
+    const grow = this.growing && !restore && !!this.wave;
+    if (this.growing) this.growStats.bakes.push(`${grow ? 'g' : '-'}${p.key}@${(this.time - (this.wave?.t ?? this.time)).toFixed(2)}`);
+    if (this.grows.length) this.grows = this.grows.filter((g) => g.out || !rec.decos.some((sl) => sl && sl.pool === g.pool && sl.i === g.i));
     if (keys.length === rec.keys.length && keys.every((k, i) => k === rec.keys[i])) {
       // A decoração tem a mesma ordem e a mesma quantidade (o sorteio não depende da encosta): cada instância muda só de altura e escala.
       b.decos.forEach((d, k) => {
@@ -3690,19 +4413,51 @@ export class World {
         if (!slot) return;
         decoMatrix(d, tmpM);
         tmpM.premultiply(m);
-        slot.pool.set(slot.i, tmpM, d.color);
+        if (grow) this.growFrom(slot.pool, slot.i, d.key, this.instMatrix(slot.pool, slot.i), tmpM, d.color);
+        else slot.pool.set(slot.i, tmpM, d.color);
       });
     } else {
       // O estágio mudou o número de instâncias (copas a mais, celeiro): solta as vagas da peça e põe as novas (`Pool.add` reaproveita as soltas).
       // Quem anda (`Life`) não muda de estágio e não é refeito.
-      for (const slot of rec.decos) if (slot) slot.pool.remove(slot.i);
-      rec.decos = b.decos.map((d) => {
+      const fresh = b.decos.map((d) => {
         if (d.transient || this.isProp(d.key) || d.anim === 'spin-z' || d.anim === 'spin-x' || d.anim === 'wander' || d.anim === 'chop' || d.anim === 'tend' || d.anim === 'carry' || d.anim === 'swim' || d.anim === 'bob' || d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast' || d.anim === 'plant') return null;
         const pool = this.pool(this.isLod(d.key) && this.lodFlip++ % 2 ? `${d.key}~` : d.key, p.q, p.r);
         if (!pool) return null;
         decoMatrix(d, tmpM);
         tmpM.premultiply(m);
-        return { pool, i: pool.add(tmpM, d.color) };
+        return { d, pool, m: Float32Array.from(tmpM.elements), from: null as Float32Array | null };
+      });
+      // Tabuleiro que cresce: a instância nova que tem uma de antes no mesmo ponto e do mesmo kit (perto ou longe, com ou sem "~") parte
+      // da forma dela; a que não tem nasce do pé; a de antes que ficou sem par encolhe e sai.
+      const leaving = new Set<{ pool: Pool; i: number }>();
+      if (grow) {
+        const at = (pool: Pool, e: ArrayLike<number>) => `${pool.tag.replace(/~$/, '')}|${e[12].toFixed(3)}|${e[14].toFixed(3)}`;
+        const olds = new Map<string, { slot: { pool: Pool; i: number }; e: Float32Array }>();
+        for (const slot of rec.decos) {
+          if (!slot) continue;
+          const e = this.instMatrix(slot.pool, slot.i), k = at(slot.pool, e);
+          if (olds.has(k)) leaving.add(slot);
+          else olds.set(k, { slot, e });
+        }
+        for (const f of fresh) {
+          const old = f && olds.get(at(f.pool, f.m));
+          if (!f || !old) continue;
+          f.from = old.e;
+          olds.delete(at(f.pool, f.m));
+        }
+        for (const { slot } of olds.values()) leaving.add(slot);
+      }
+      for (const slot of rec.decos) {
+        if (!slot) continue;
+        if (leaving.has(slot)) this.growOut(slot.pool, slot.i, this.instMatrix(slot.pool, slot.i));
+        else slot.pool.remove(slot.i);
+      }
+      rec.decos = fresh.map((f) => {
+        if (!f) return null;
+        tmpM.fromArray(f.m);
+        const i = f.pool.add(tmpM, f.d.color);
+        if (grow) this.growFrom(f.pool, i, f.d.key, f.from, tmpM, f.d.color);
+        return { pool: f.pool, i };
       });
       rec.keys = keys;
     }
@@ -3711,15 +4466,17 @@ export class World {
     // A luz que chegou com a camada nova (a lanterna de pedra, a fogueira do pastor) ganha a poça dela; as que já tinham não repetem,
     // e a que mudou de lugar ou saiu leva a poça consigo (`lampSweep`).
     const lampsNow = new Set<string>();
+    rec.houseLights = undefined;
     for (const d of b.decos) {
-      if (d.transient || !this.lib.lamp(d.key)) continue;
+      if (d.transient || (!this.lib.lamp(d.key) && !(rec.paint && this.lib.lit(d.key)))) continue;
       decoMatrix(d, tmpM);
-      this.lampPool(rec, d, tmpM.premultiply(m), lampsNow);
+      tmpM.premultiply(m);
+      if (!this.lampPool(rec, d, tmpM, lampsNow) && rec.paint) (rec.houseLights ??= []).push(this.houseLight(tmpM));
     }
     this.lampSweep(rec, lampsNow);
     // Bichos, aldeões, pás e peixes: se o conjunto (ou o lugar) mudou, os da peça são trocados (a `Life` não conhece a encosta).
     const mv = this.moversSig(b, m);
-    if (mv !== rec.moversSig) {
+    if (restore || mv !== rec.moversSig) {
       this.life.dropOwner(p.key);
       this.life.owner = p.key;
       for (const d of b.decos) {
@@ -3747,7 +4504,7 @@ export class World {
    * soma dos lotes (instâncias vivas que nenhuma peça reclama são "órfãs"). `pending` diz se ainda há peça caindo ou na fila.
    */
   pending() {
-    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length };
+    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length + this.grows.length };
   }
 
   sceneSig() {
@@ -3784,6 +4541,19 @@ export class World {
     return { pieces, settled: this.baked.size, pending: this.pending(), orphans: live - claimed, smokeTotal: this.chimneys.length / 4, mistTotal: this.falls.spots.length, life: this.life.staticCounts() };
   }
 
+  /**
+   * Pacote `?arte=poco` (A1): as casas vazias fechadas (`enclosedCells`, pelo tabuleiro de agora) vão para o `wellMap`, que o mar
+   * desenha como lagoa rasa e calma. No entorno seco nada muda: lá o poço já é chão do entorno.
+   */
+  private updateWells(board: Board) {
+    const holes: { x: number; z: number }[] = [];
+    if (ARTE_ON.has('poco') && this.voidU.sea.value) for (const [q, r] of enclosedCells(board.list)) {
+      const w = hexToWorld(q, r);
+      holes.push(this.fl(w.x, w.z));
+    }
+    wellMap.set(holes);
+  }
+
   updateFrontier(board: Board, snap = false) {
     this.board = board;
     // A cordilheira recua do tabuleiro que cresce: aos poucos numa jogada, de uma vez no mapa montado em lote.
@@ -3802,6 +4572,13 @@ export class World {
     this.slots.count = i;
     this.slots.instanceMatrix.needsUpdate = true;
     this.voidGoal = maxR + 1;
+    if (arteBuild.compiled) this.updateWells(board);
+    // A5: o círculo da ilha, para o foco que a acompanha (no fluido, os centros deslocados).
+    if (snap) this.isleBand.snap = true;
+    this.isle = islandCircle(board.list.map((p) => {
+      const w = hexToWorld(p.q, p.r);
+      return this.fl(w.x, w.z);
+    }));
     if (this.maquete && this.mini.base) {
       // Base de maquete: o círculo que envolve as casas da fronteira (centro da caixa delas; a ilha raramente cresce em volta da origem).
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -3910,7 +4687,7 @@ export class World {
     this.hoverRing.visible = false;
     this.slotNearGoal = 0;
     for (const m of this.markers) m.visible = false;
-    this.drops.push({ live, placed: p, t: 0, y0, ly, landed: false, hold: live.has(BUILDS) ? SCAFFOLD_DOWN + 0.3 : 0.55, cleared: false, sig: hillSig, vsig: this.vivaSig(p.def, p), widths });
+    this.drops.push({ live, placed: p, t: 0, y0, ly, landed: false, hold: live.has(BUILDS) ? SCAFFOLD_DOWN + 0.3 : 0.55, cleared: false, sig: hillSig, vsig: this.vivaSig(p.def, p), widths, seen: 0 });
   }
 
   /** Depuração: leva as peças caindo ao instante `t` (segundos de queda; o `tick` com `timeScale` 0 só reavalia a pose). */
@@ -4236,6 +5013,19 @@ export class World {
   }
 
   setGhost(def: TileDef, rot: number, angle: number, q: number, r: number, check: Check) {
+    const samePose = this.ghost?.group.visible && this.ghost.def === def && this.ghostCell?.q === q && this.ghostCell.r === r && this.ghostCell.rot === rot;
+    const w = this.nbWant;
+    const board = this.board;
+    if (!check.valid || !board || (!this.hillsOn && !this.vivaOn)) {
+      this.nbWant = null;
+      this.hideNeighbors();
+    } else if (!w || w.board !== board || w.n !== board.list.length || w.def !== def || w.q !== q || w.r !== r || w.rot !== rot) {
+      this.hideNeighbors();
+      this.nbWant = { board, n: board.list.length, def, q, r, rot, angle, check };
+    } else {
+      w.angle = angle;
+      w.check = check;
+    }
     const syn = check.valid ? synBase(check.synergies, rot) : [];
     const lvs = this.levelsFor(q, r, rot, def);
     const ew = rotateEdges(def.edges, rot);
@@ -4248,7 +5038,7 @@ export class World {
     const mark = check.valid && !def.special ? (check.eraMark ?? undefined) : undefined;
     const site = check.valid ? check.site?.kind : undefined;
     const wonder = check.valid && check.wonder && !def.special ? true : undefined;
-    const sig = `${check.water?.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${mark ?? ''}|${site ?? ''}|${wonder ? 'w' : ''}|${hillSig}|${this.vivaSig(def, { q, r, rot })}`;
+    const sig = `${check.water?.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${mark ?? ''}|${site ?? ''}|${wonder ? 'w' : ''}|${hillSig}|${this.vivaSig(def, { q, r, rot, eraMark: mark, site, wonder })}`;
     const usesPose = this.ghostUsesPose(def);
     this.preview.setFieldPose(def, check.valid && this.theme.tulipFields && def.edges.includes(T.Field) ? { ...hexToWorld(q, r), turn: rot, stage: this.vivaOn ? this.stagesAt(def, { q, r, rot })[T.Field] : undefined } : undefined);
     const key = `${def.seed}:${this.theme.id}:${sig}:${levelSig(lvs)}${usesPose ? `:${q},${r},${rot}` : ''}`;
@@ -4265,8 +5055,6 @@ export class World {
       if (cached) this.ghostCache.delete(key);
       this.ghost = cached ?? new LiveTile(def, this.shaped(this.build(def, syn, flow, { eraMark: mark, site, wonder, widths, spring: check.water?.spring, levels: lvs, at: { q, r, rot } }), q, r, rot), sig, this.lib, this.quality !== 'low');
       this.ghostKey = key;
-      this.ghostCell = { q, r, rot, skirt: this.skirtOf(this.pieceRelief ? worldHeights(tileProfile(def.edges, def.seed), rot) : undefined) };
-      this.ghostSince = performance.now();
       if (!cached) this.scene.add(this.ghost.group);
       if (old && old.def === def) {
         // Mesma peça, outras construções: preserva posição e giro para não "pular".
@@ -4282,11 +5070,12 @@ export class World {
       if (old) this.stashGhost(old, oldKey, def);
       this.ghostMs = performance.now() - t0;
     }
+    if (!samePose) {
+      this.ghostCell = { q, r, rot, skirt: this.skirtOf(this.pieceRelief ? worldHeights(tileProfile(def.edges, def.seed), rot) : undefined) };
+      this.ghostSince = performance.now();
+    }
     this.ghost.group.visible = true;
     this.ghostAngle = angle;
-    // Prévia das vizinhas: só da jogada válida; mudar de casa ou de giro apaga a anterior na hora (a nova espera o fantasma parar).
-    if (!this.nbWant || this.nbWant.q !== q || this.nbWant.r !== r || this.nbWant.rot !== rot || this.nbWant.def !== def) this.hideNeighbors();
-    this.nbWant = check.valid ? { def, q, r, rot } : null;
     const { x, z } = hexToWorld(q, r);
     const ly = lvs ? lvs.own * LEVEL_STEP : 0;
     this.ghostTarget.set(x, (MAGRA.ghost ? 0.14 : 0.32) + ly, z);
@@ -4482,47 +5271,42 @@ export class World {
     this.trace.play(views, 0.5);
   }
 
-  /**
-   * Vizinhas assentadas que mudam se a peça `def` pousar em (q, r) com o giro `rot`: as que SOBEM (o perfil da encosta ou a corredeira muda) e
-   * as que CRESCEM (estágio da Paisagem viva). Compara a assinatura que cada uma tem desenhada (`baked`) com a que teria num tabuleiro
-   * copiado com a peça posta, então é exatamente o que o pouso refaria (`refreshHills`). Só roda quando o fantasma para na casa.
-   */
-  private neighborsChanging(def: TileDef, q: number, r: number, rot: number): { rise: Placed[]; grow: Placed[] } {
-    const out = { rise: [] as Placed[], grow: [] as Placed[] };
-    if (!this.board || (!this.hillsOn && !this.vivaOn)) return out;
-    const c = this.board.clone();
-    try {
-      c.placeRaw(q, r, def, rot);
-    } catch {
-      return out;
+  /** A candidata e as peças afetadas pela mesma jogada hipotética, já com as manchas da Terra e as emendas dos rios. */
+  private landscapePreview(board: Board, def: TileDef, q: number, r: number, rot: number) {
+    const after = board.clone();
+    const placed = after.placeRaw(q, r, def, rot);
+    const living = this.vivaOn ? livingPreview(after, placed, this.stageMap()) : null;
+    const grow = living?.grown ?? new Set<number>();
+    for (const p of this.channelNeighbors(placed, after)) {
+      const before = this.widthsAt(p.q, p.r, p.def, p.rot, board);
+      const next = this.widthsAt(p.q, p.r, p.def, p.rot, after);
+      if (next.some((width, side) => width !== before[side])) grow.add(p.key);
     }
-    const stages = this.vivaOn ? livingStages(c) : null;
-    for (const [key, rec] of this.baked) {
-      const p = c.tiles.get(key);
-      const real = this.board.tiles.get(key);
-      if (!p || !real) continue;
-      const near = Math.abs(p.q - q) <= 1 && Math.abs(p.r - r) <= 1 && Math.abs(p.q - q + p.r - r) <= 1;
-      if (this.hillsOn && near && this.hillSig(p.def, p, c) !== rec.sig) out.rise.push(real);
-      else if (stages && (stageSig(stages.get(key) ?? NO_STAGES) !== rec.vsig.slice(0, rec.vsig.lastIndexOf('|')) ||
-        (p.edges.includes(T.Water) && this.channelChanged(real, this.widthsAt(p.q, p.r, p.def, p.rot, c))))) out.grow.push(real);
+    const rise = new Set<number>();
+    if (this.hillsOn) for (const [dq, dr] of DIRS) {
+      const p = board.get(q + dq, r + dr);
+      // Retirar a faixa lateral ou mudar a largura de um canal, por si só, não é elevar a vizinha.
+      if (p && hillSignature(this.hillFor(p.def, p, after).hill) !== hillSignature(this.hillFor(p.def, p, board).hill)) rise.add(p.key);
     }
-    return out;
+    const cells = [...new Set([...rise, ...grow])].map((key) => ({ p: board.tiles.get(key)!, rise: rise.has(key), grow: grow.has(key) }));
+    return { cells, stages: living?.stages, info: { rise: rise.size, grow: grow.size, both: rise.size + grow.size - cells.length } };
   }
 
   /**
-   * Uma mancha de luz por casa (dourada = sobe, verde = cresce): discos de bordas irregulares e macias, cujos vértices seguem a altura do
-   * chão naquele ponto (`riseAt`), um fio acima dele. Com o teste de profundidade ligado, casas e árvores ficam na frente da mancha.
+   * Uma mancha de luz por casa: dourada quando sobe, verde quando cresce e verde com borda dourada quando faz os dois.
+   * A mancha acompanha o chão; casas e árvores ficam na frente dela.
    */
-  private neighborGlow(cells: { p: Placed; rise: boolean }[]): THREE.BufferGeometry {
+  private neighborGlow(cells: { p: Placed; rise: boolean; grow: boolean }[]): THREE.BufferGeometry {
     const RINGS = 6, SEG = 28;
     const pos: number[] = [], col: number[] = [], alpha: number[] = [], idx: number[] = [];
-    const up = new THREE.Color('#ffd36b'), gr = new THREE.Color('#9be37a');
-    for (const { p, rise } of cells) {
-      const c = rise ? up : gr;
+    const up = new THREE.Color('#ffd36b'), gr = new THREE.Color('#9be37a'), blend = new THREE.Color();
+    for (const { p, rise, grow } of cells) {
       const o = hexToWorld(p.q, p.r);
       const base = pos.length / 3;
       const phase = ((p.q * 7 + p.r * 13) % 11) * 0.6;
       for (let k = 0; k <= RINGS; k++) {
+        const t = k / RINGS;
+        const c = rise && grow ? blend.copy(gr).lerp(up, THREE.MathUtils.smoothstep(t, 0.32, 0.68)) : rise ? up : gr;
         for (let sg = 0; sg < (k === 0 ? 1 : SEG); sg++) {
           const a = (sg / SEG) * Math.PI * 2;
           // Borda de "mancha": o raio oscila de leve com o ângulo, sem virar o hexágono da casa.
@@ -4532,7 +5316,6 @@ export class World {
           const f = this.fl(ux, uz);
           pos.push(f.x, this.heightOf(p.q, p.r) + this.riseAt(f.x, f.z) + 0.07, f.z);
           col.push(c.r, c.g, c.b);
-          const t = k / RINGS;
           alpha.push(0.8 * (1 - THREE.MathUtils.smoothstep(t, 0.4, 1)));
         }
       }
@@ -4552,29 +5335,36 @@ export class World {
   }
 
   private hideNeighbors() {
-    this.nbShown = '';
+    this.nbShown = false;
     this.nbMesh.visible = false;
-    this.nbInfo = { rise: 0, grow: 0 };
+    this.nbInfo = { rise: 0, grow: 0, both: 0 };
   }
 
-  /** Cada quadro: monta (uma vez por jogada do fantasma) o realce das vizinhas que mudam, e o faz respirar devagar. */
+  /** Uma vez por jogada estabilizada, completa o fantasma e monta o realce das peças que mudam. */
   private stepNeighbors(dt: number) {
     const w = this.nbWant;
-    const ok = !!w && !!this.ghost?.group.visible && !!this.ghostCell && this.ghostCell.q === w.q && this.ghostCell.r === w.r && performance.now() - this.ghostSince >= World.GHOST_SETTLE_MS;
-    if (!ok || !w) {
+    if (!w || w.board !== this.board || w.n !== w.board.list.length || !this.ghost?.group.visible) {
       if (this.nbShown) this.hideNeighbors();
       return;
     }
-    const key = `${w.def.seed}:${w.q},${w.r},${w.rot}:${this.board?.list.length ?? 0}`;
-    if (key !== this.nbShown) {
-      this.nbShown = key;
-      const { rise, grow } = this.neighborsChanging(w.def, w.q, w.r, w.rot);
-      const cells = [...rise.map((p) => ({ p, rise: true })), ...grow.map((p) => ({ p, rise: false }))].slice(0, 24);
-      this.nbMesh.geometry.dispose();
-      this.nbMesh.geometry = this.neighborGlow(cells);
-      this.nbInfo = { rise: rise.length, grow: grow.length };
+    if (!this.nbShown) {
+      if (performance.now() - this.ghostSince < World.GHOST_SETTLE_MS) return;
+      const { q, r, rot } = w;
+      // Testes de render também conseguem posicionar um fantasma sobre uma peça já posta.
+      if (w.board.get(q, r)) return;
+      const { cells, stages, info } = this.landscapePreview(w.board, w.def, q, r, rot);
+      this.nbShown = true;
+      if (stages && stageSig(stages) !== stageSig(this.stagesAt(w.def, w))) {
+        w.stages = stages;
+        this.setGhost(w.def, rot, w.angle, q, r, w.check);
+      }
+      if (cells.length) {
+        this.nbMesh.geometry.dispose();
+        this.nbMesh.geometry = this.neighborGlow(cells.slice(0, 24));
+      }
+      this.nbInfo = info;
     }
-    this.nbMesh.visible = this.nbInfo.rise + this.nbInfo.grow > 0 && this.showSlots;
+    this.nbMesh.visible = (this.nbInfo.rise > 0 || this.nbInfo.grow > 0) && this.showSlots;
     this.nbT += dt;
     this.nbPulse.value = 0.85 + 0.15 * Math.sin(this.nbT * 2.2);
   }
@@ -4582,6 +5372,7 @@ export class World {
   clearGhost() {
     this.preview.clearFieldPose();
     this.nbWant = null;
+    this.hideNeighbors();
     this.setTerraView(null);
     if (this.ghost) this.ghost.group.visible = false;
     this.hoverRing.visible = false;
@@ -4592,6 +5383,7 @@ export class World {
   dropGhost() {
     this.preview.clearFieldPose();
     this.nbWant = null;
+    this.hideNeighbors();
     this.setTerraView(null);
     this.ghost?.dispose();
     this.ghost = null;
@@ -4656,9 +5448,38 @@ export class World {
   /**
    * Efeitos de uma jogada no mapa: brilhos do encaixe perfeito, do marco da era, das peças
    * cercadas, das missões e dos sítios, e a festa da nova era (o Centro muda de forma e a onda
-   * dourada corre). O jogo e o vídeo usam os mesmos.
+   * dourada corre). O jogo e o vídeo usam os mesmos. Com a peça ainda no ar, saem no contato dela com o chão (`landing.ts`).
    */
   placeFx(res: PlaceResult) {
+    // A peça ainda cai: os efeitos esperam o contato (`tick`), para som e imagem saírem no mesmo quadro.
+    const d = fxAtContact(landing) ? this.drops.find((o) => o.placed === res.placed && !o.landed) : undefined;
+    if (d) d.fx = res;
+    else this.contact(res, 0);
+  }
+
+  /** O instante do contato com o chão: os efeitos da jogada e o aviso ao jogo (som). `t` é o instante da queda, para a depuração. */
+  private contact(res: PlaceResult, t: number) {
+    this.moveFx(res);
+    this.contacts.push({ key: res.placed.key, t });
+    if (this.contacts.length > 64) this.contacts.shift();
+    this.onContact?.(res);
+  }
+
+  /**
+   * Efeitos que esperavam o contato de peças que um desfazer ou uma reconstrução tiraram do ar antes de tocar o chão. Saem as das
+   * peças que continuam no tabuleiro (a reconstrução sem troca de partida); as da jogada desfeita não saem: ela não existe mais.
+   */
+  private takePending(board: Board) {
+    const out: PlaceResult[] = [];
+    if (this.board?.seed !== board.seed) return out;
+    for (const d of this.drops) {
+      const p = d.fx?.placed, same = p && board.list[p.index];
+      if (same && !d.landed && same.key === p.key && same.rot === p.rot && same.def.seed === p.def.seed) out.push(d.fx!);
+    }
+    return out;
+  }
+
+  private moveFx(res: PlaceResult) {
     const { x, z } = hexToWorld(res.placed.q, res.placed.r);
     this.seamFx(res.placed);
     if (this.board && this.harbors && !this.reducedMotion) {
@@ -4769,6 +5590,21 @@ export class World {
     this.life.flush(x, z);
   }
 
+  /**
+   * Pouso perto da mata (4 bordas de mata ou mais, na peça e nas vizinhas): metade das vezes um bando pequeno levanta com o baque.
+   * A vez sai da semente da peça (a mesma jogada, o mesmo bando). Não soma com a festa que já solta o bando grande.
+   */
+  private landBirds(p: Placed, res?: PlaceResult) {
+    if (!this.board || this.reducedMotion) return;
+    if (res && ((res.perfect && res.neighbors >= 6) || res.eraUp !== null || (res.water?.seas ?? 0) > 0)) return;
+    if (Math.imul(p.def.seed ^ 0x2c1b3c6d, 0x9e3779b1) >>> 31) return;
+    let forest = p.edges.filter((e) => e === T.Forest).length;
+    for (const [dq, dr] of DIRS) forest += this.board.get(p.q + dq, p.r + dr)?.edges.filter((e) => e === T.Forest).length ?? 0;
+    if (forest < 4) return;
+    const { x, z } = hexToWorld(p.q, p.r);
+    this.life.flush(x, z, false, 5);
+  }
+
   /** Nascentes: um brilho que sobe da poça de tempos em tempos (pelo `dt` do mundo, então a foto congela e o vídeo repete). */
   private springClock = 0;
   private stepSprings(dt: number) {
@@ -4840,7 +5676,7 @@ export class World {
   private spawnSmoke(dt: number) {
     const n = this.chimneys.length / 4;
     if (!n || this.sprites.count > 380) return;
-    const winter = U.season.value === 3;
+    const winter = seasonIndex(U.season.value) === 3;
     this.smokeClock += dt * Math.min(n * (winter ? 0.8 : 0.25), winter ? 14 : 7);
     const tx = this.rig.target.x, tz = this.rig.target.z;
     const view = this.rig.dist * 1.1;
@@ -4868,6 +5704,7 @@ export class World {
   private pickPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   /** Altura de foco da câmera, suavizada (a da casa sob o alvo). */
   private focusY = 0;
+  private focusGoalY?: number;
   private ndc = new THREE.Vector2();
   private groundHit = new THREE.Vector3();
 
@@ -5020,7 +5857,8 @@ export class World {
       .map(([k, p]) => {
         const kit = poolKey(k);
         const base = kit.endsWith('~') ? kit.slice(0, -1) : kit;
-        return { k, n: p.count, tris: (p.count * (this.lib.lodGeo(base, this.farTrees || this.miniPools.has(p) ? 2 : 1)?.attributes.position.count ?? 0)) / 3, shadow: p.mesh.castShadow };
+        const geo = this.lib.lodGeo(base, this.farTrees || this.miniPools.has(p) ? 2 : 1);
+        return { k, n: p.count, tris: (p.count * (geo?.index?.count ?? geo?.attributes.position.count ?? 0)) / 3, shadow: p.mesh.castShadow };
       })
       .sort((a, b) => b.tris - a.tris);
   }
@@ -5037,10 +5875,10 @@ export class World {
   /** O que está se movendo (vazio = parado); serve ao `?debug` e a quem investiga por que a economia não entra. */
   settlingWhy(): string {
     if (this.drops.length) return 'peça caindo';
+    if (this.seasonPin === null && seasonFading(this.seasonFade)) return 'estação';
     if (this.centerAnim >= 0) return 'era';
     if (U.eraWave.value.w > 0 && this.time - U.eraWave.value.z < 8) return 'onda de era';
-    const r = this.rig;
-    if (r.target.distanceToSquared(r.goal) > 1e-6 || Math.abs(r.goalYaw - r.yaw) > 1e-3 || Math.abs(r.goalDist - r.dist) > 1e-3 || Math.abs(r.goalTilt - r.tilt) > 1e-3) return 'câmera';
+    if (this.rig.moving(this.focusGoalY)) return 'câmera';
     const g = this.ghost?.group;
     if (g?.visible && (Math.hypot(this.ghostTarget.x - g.position.x, this.ghostTarget.z - g.position.z) > 2e-3 || Math.abs(this.ghostVel.x) + Math.abs(this.ghostVel.y) > 0.02)) return 'fantasma';
     const a = this.sky, b = this.skyTarget;
@@ -5129,7 +5967,7 @@ export class World {
   /** Tamanho do quadro desenhado (pixels), a densidade de pixels usada e o tamanho do canvas na tela. */
   drawInfo() {
     const d = this.renderer.getDrawingBufferSize(tmpV2);
-    return { w: d.x, h: d.y, ratio: this.renderer.getPixelRatio(), cssW: this.size.x, cssH: this.size.y, dpr: window.devicePixelRatio || 1, res: this.resScale };
+    return { w: d.x, h: d.y, ratio: this.renderer.getPixelRatio(), cssW: this.size.x, cssH: this.size.y, dpr: window.devicePixelRatio || 1, res: this.resScale, upscale: this.upscale };
   }
 
   /**
@@ -5186,9 +6024,10 @@ export class World {
     const root = new THREE.Group();
     keys.forEach((k, i) => {
       // As árvores saem no nível de detalhe pedido (`&lod=0|1|2`: de perto, vista de jogo, de longe; padrão de perto).
-      const geo = (trees ? this.lib.lodGeo(k, lod) : this.lib.geo(k))!;
+      // As casas também (`?gallery=casas&lod=2` mostra a casa leve de longe).
+      const geo = (trees || only === 'casas' ? this.lib.lodGeo(k, lod) : this.lib.geo(k))!;
       // Parede e telhado da mesma casa (`wall:i` e `roof:i`) vão juntos, na posição da parede.
-      const roof = k.startsWith('wall:') ? this.lib.geo(`roof:${k.slice(5)}`) : null;
+      const roof = k.startsWith('wall:') ? this.lib.lodGeo(`roof:${k.slice(5)}`, only === 'casas' ? lod : 1) : null;
       const x = (i % cols) * gap, z = Math.floor(i / cols) * (trees ? 1.1 : gap);
       const s = k.startsWith('crop:') || k === 'grass' || k === 'flower' || only ? 2.2 : 1.4;
       for (const [kk, gg] of roof ? ([[k, geo], [`roof:${k.slice(5)}`, roof]] as const) : ([[k, geo]] as const)) {
@@ -5234,6 +6073,7 @@ export class World {
   }
 
   tick(realDt: number) {
+    this.ticks++;
     shadowCount.draws = 0;
     this.renderer.info.reset();
     // A câmera, o fantasma e a troca de hora seguem o tempo real; o resto, o tempo do mundo.
@@ -5242,11 +6082,21 @@ export class World {
     U.time.value = this.time;
     U.dt.value = Math.max(dt, 1e-4);
     // O vento muda de direção devagar.
-    const wa = 0.65 + Math.sin(this.time * 0.05) * 0.5;
+    const wa = windAngle(this.time);
     U.wind.value.set(Math.cos(wa), Math.sin(wa));
     U.windDrift.value.addScaledVector(U.wind.value, dt);
     U.gust.value = this.theme?.atmos?.wind ?? 1;
-    this.applySeason();
+    U.landSway.value = landing !== 'base' && !this.reducedMotion ? 1 : 0;
+    this.applySeason(false, dt);
+    // Veleiros ao largo (brisa): só no mar aberto, sem a cordilheira em volta (as cordas cruzariam a serra).
+    const sea = this.life.sea;
+    sea.on = this.brisa && this.theme?.surround === 'mar' && !this.theme.relief?.range;
+    if (sea.on) {
+      sea.y = this.voidMesh.position.y;
+      sea.r = this.voidGoal;
+      sea.wx = U.wind.value.x;
+      sea.wz = U.wind.value.y;
+    }
     this.stepWeather(dt);
     if (this.sluiceFx.length) this.tickSluiceFx(dt);
     if (this.ascentWait.length) this.tickAscents(dt);
@@ -5267,8 +6117,10 @@ export class World {
     this.rig.snap = this.reducedMotion;
     this.rig.update(realDt);
     // Relevo: a câmera olha à altura da casa sob o alvo, sem pular entre níveis.
+    this.focusGoalY = undefined;
     if (this.reliefMax || this.focusY !== 0) {
       const gy = this.heightAt(this.rig.target.x, this.rig.target.z);
+      this.focusGoalY = gy;
       this.focusY += (gy - this.focusY) * (this.rig.snap ? 1 : 1 - Math.exp(-realDt * 5));
       if (Math.abs(this.focusY - gy) < 1e-4) this.focusY = gy;
       this.rig.target.y = this.focusY;
@@ -5291,9 +6143,9 @@ export class World {
     const near = THREE.MathUtils.lerp(near0, Math.max(near0, eye + this.voidU.radius.value * 2.2), open);
     A.near.value = near;
     A.far.value = near + eye * 2.7;
+    this.stepNeighbors(dt);
     this.restamp();
     this.stepTrace(dt);
-    this.stepNeighbors(dt);
     groundMap.flush();
     riverMap.flush();
     // Fachos dos faróis: giram pelo tempo do mundo (param na foto) e só existem à noite.
@@ -5320,6 +6172,7 @@ export class World {
     P.focus.value = eye;
     // De longe a faixa nítida estreita: o mapa inteiro vira maquete (tilt-shift).
     P.focalLength.value = eye * THREE.MathUtils.lerp(0.42, 0.16, THREE.MathUtils.smoothstep(this.rig.dist, 10, 30));
+    this.followIsle(eye, realDt);
     // Desfoque de miniatura (Alta e Ultra): quase some de perto, é pleno no zoom médio e recua no aberto.
     // Sobe do perto ao zoom médio (pico em rig.dist ~14) e cai de novo no zoom aberto (0,25 a partir de 26):
     // de longe o tabuleiro inteiro tem de continuar legível.
@@ -5480,34 +6333,41 @@ export class World {
     this.stepCenter(dt);
     this.stepWonder(dt);
 
-    // Peças caindo.
+    // Peças caindo (a curva está em `landing.ts`).
     const still: Drop[] = [];
+    const contactT = contactAt(landing, this.reducedMotion);
     for (const d of this.drops) {
       d.t += dt;
       const g = d.live.group;
       // A inclinação do fantasma se desfaz na queda.
       g.rotation.x *= Math.exp(-dt * 14);
       g.rotation.z *= Math.exp(-dt * 14);
-      const fall = 0.16;
-      if (d.t < fall) {
-        const u = d.t / fall;
-        g.position.y = d.ly + (d.y0 - d.ly) * (1 - u * u);
-      } else {
-        // Assenta com um quique pequeno.
-        const ub = Math.min(1, (d.t - fall) / 0.34);
-        g.position.y = d.ly + 0.022 * Math.abs(Math.sin(ub * Math.PI)) * (1 - ub);
+      const pose = landingPose(d.t, d.y0 - d.ly, landing, this.reducedMotion);
+      g.position.y = d.ly + pose.dy;
+      g.scale.set(pose.sxz, pose.sy, pose.sxz);
+      if (d.t >= contactT) {
+        const tt = d.t - contactT;
         if (!d.landed) {
           d.landed = true;
-          this.burst(g.position.x, g.position.z, 'dust', 22);
-          this.ripple(g.position.x, g.position.z);
+          // A onda das vizinhas (A11) e a do chão nascem com a idade que o contato já tem neste quadro: som, poeira e ondas batem juntos.
+          this.startWave(d.placed, this.time - tt);
+          this.ripple(g.position.x, g.position.z, 1, tt);
+          if (landing === 'base') this.burst(g.position.x, g.position.z, 'dust', 22);
+          else this.sprites.dustRing(g.position.x, g.position.z, tc(this.theme.smoke), 30, this.heightAt(g.position.x, g.position.z));
           this.fireEggs(d.placed);
           if (this.theme.sluice) this.playSluice(d.placed);
           if (this.theme.ascent) this.noteAscents(d.placed);
+          if (landing !== 'base') this.landBirds(d.placed, d.fx);
+          if (d.fx) this.contact(d.fx, d.t);
+          d.fx = undefined;
+          d.seen = tt;
+        } else if (this.timeScale === 0) {
+          // Mundo parado (`__drop`): a onda e a poeira ficam na idade da queda, então a foto congelada mostra o mesmo que o jogo.
+          const w = U.ripple.value;
+          if (w.x === g.position.x && w.y === g.position.z) w.z = this.time - tt;
+          if (tt > d.seen) this.sprites.update(tt - d.seen);
+          d.seen = tt;
         }
-        const u = (d.t - fall) / 0.32;
-        const squash = this.reducedMotion ? 0 : Math.sin(Math.min(1, u) * Math.PI);
-        g.scale.set(1 + squash * 0.03, 1 - squash * 0.08, 1 + squash * 0.03);
-        const tt = d.t - fall;
         if (!d.cleared && tt >= SCAFFOLD_DOWN) {
           // A obra acabou: o andaime some numa nuvem de poeira.
           d.cleared = true;
@@ -5526,11 +6386,11 @@ export class World {
             const xz = 0.7 + 0.3 * Math.min(1, b * 1.6);
             return [xz, y, xz];
           }
-          const local = Math.max(0, Math.min(1, (tt - (i / n) * 0.18) / 0.3));
-          return 1 + Math.sin(local * Math.PI) * 0.18;
+          return landingPlant(tt, i, n, landing, this.reducedMotion);
         });
       }
-      if (d.t > fall + d.hold) {
+      if (d.t > contactT + d.hold) {
+        g.scale.set(1, 1, 1);
         this.bake(d.placed, d.live.build, true, { sig: d.sig, vsig: d.vsig, widths: d.widths });
         this.refreshHills(d.placed);
         this.syncWater();
@@ -5550,18 +6410,19 @@ export class World {
     // Paisagem viva: refaz poucas peças por quadro (o pior quadro de uma jogada que desenvolve muitas fica limitado).
     if (this.hillQueue.length) this.drainHills(HILL_BUDGET_MS);
     if (this.livingQueue.length) this.drainLiving(2);
+    if (this.grows.length) this.tickGrow();
 
     // Nível de detalhe: de longe, metade das plantas basta (as parcelas já têm a cor da cultura).
     // Entre 11,5 e 14,5 de distância, cada planta dessa metade afunda no chão na sua vez.
     // Ultra e Cinema guardam o detalhe fino até mais longe (a mesma conta da densidade de decoração).
     const reach = this.quality === 'cinema' ? 1.6 : this.quality === 'ultra' ? 1.35 : 1;
     // Primavera: a metade fina das plantas (flores) fica de pé até mais longe.
-    const spring = U.season.value === 0 ? 1.35 : 1;
+    const spring = seasonIndex(U.season.value) === 0 ? 1.35 : 1;
     const fine = 1 - THREE.MathUtils.smoothstep(this.rig.dist, 11.5 * reach * spring, 14.5 * reach * spring);
     U.fine.value = fine;
-    for (const [k, p] of this.pools) if (poolKey(k).endsWith('~')) p.mesh.visible = fine > 0;
+    for (const [k, p] of this.pools) p.mesh.visible = p.live > 0 && (!poolKey(k).endsWith('~') || fine > 0);
     for (const [p, n] of this.warmFine) {
-      p.mesh.visible = true;
+      p.mesh.visible = p.live > 0;
       if (n > 1) this.warmFine.set(p, n - 1);
       else this.warmFine.delete(p);
     }
@@ -5600,7 +6461,7 @@ export class World {
     this.life.watch = !!LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase;
     this.life.night = U.night.value;
     this.life.phase = phaseOfTod(this.timeOfDay);
-    this.life.update(dt);
+    this.life.update(dt, this.rig.dist / reach);
     this.harbors?.tick(dt);
     this.life.wakes(this.rig.target.x, this.rig.target.z);
     this.spawnSmoke(dt);
@@ -5614,8 +6475,13 @@ export class World {
 
     // Uma peça pode ter mudado o contorno da baía ao assentar neste quadro.
     seaMap.flush();
-    if (this.post) this.post.pipeline.render();
-    else this.renderer.render(this.scene, this.camera);
+    const restore = warmZoom && this.prepareZoom(shadowDue);
+    try {
+      if (this.post) this.post.pipeline.render();
+      else this.renderer.render(this.scene, this.camera);
+    } finally {
+      if (restore) restore();
+    }
     // As malhas aposentadas saem depois do desenho: as que as substituíram já seguram os programas de shader.
     sweepRetired();
     if (this.gpuOn) this.pollGpu();

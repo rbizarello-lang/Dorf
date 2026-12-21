@@ -99,6 +99,7 @@ export const chamonix: Theme = {
   },
   // A igreja de torre de bulbo, em escala: passa de duas vezes a cumeeira de um chalé.
   landmark: 'bulbo',
+  cornerHomes: 2,
   // O campanário românico de pedra do lado italiano (Aosta, Ticino) divide as vilas com a torre de bulbo.
   landmarks: [{ kind: 'campanile', weight: 0.4, colors: ['#a9a59a', '#8a8d8e', '#d6d0c0'] }],
   landmarkScale: 1.5,
@@ -197,12 +198,16 @@ export const chamonix: Theme = {
   smoke: '#d6dad7',
   weather: { kind: 'pollen', colors: ['#fff2ca', '#ebefd2'], density: 0.32 },
   sparkle: '#f4f5de',
-  ui: { accent: '#315d55', panel: '#f2efe2', ink: '#293531', soft: '#596761', frame: 'pedra', emblem: 'lirio' },
+  ui: { accent: '#315d55', panel: '#f2efe2', ink: '#293531', soft: '#596761', frame: 'pedra', emblem: 'lirio', thread: '#a5423a' },
+  // Pacote de arte (A1, `?arte`): o pergaminho em volta, claro demais contra a ilha, desce como o dos temas secos; a tabela fica.
+  art: { land: 0.75 },
+  // Cartaz de turismo em litografia: cobalto, verde-pinho, ocre, vermelho de telhado e o marinho do traço.
+  quadro: { style: 'poster', colors: ['#1d3f8f', '#4f86c6', '#a9cbe6', '#f4f1e6', '#23452f', '#3f7a3a', '#9cbf3b', '#e0c35a', '#b4472f', '#6e3b26', '#d9cfc0', '#8f8a86', '#1b2233'], title: 'Alpes', motto: 'Vale, alpe e viaduto', sheet: '#f4f1e6', ink: '#f6f1e4', accent: '#1d3f8f', second: '#b4472f' },
   grade: { shadow: '#6a82a0', light: '#f0dfb9', saturation: 0.95 },
   atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
   season: 1,
   // Na encosta só sobem o cembro e o lariço (o andar subalpino); o abeto fica na mata de baixo.
-  relief: { amp: 0.83, style: 'serra', tall: 1.3, snow: true, rock: '#727c83', levels: 2, crest: 0.4, slopeTrees: ['arolla', 'larch'], range: { height: 6.4, density: 0.72, treeline: 1.0, pasture: 1.55, snowline: 2.15, forest: '#3d5a40', stone: '#8d949a' } },
+  relief: { amp: 0.83, style: 'serra', tall: 1.3, snow: true, rock: '#727c83', levels: 2, villageStep: 0.19, crest: 0.4, slopeTrees: ['arolla', 'larch'], range: { height: 6.4, density: 0.72, treeline: 1.0, pasture: 1.55, snowline: 2.15, forest: '#3d5a40', stone: '#8d949a' } },
   // Onde a vila encosta no pé de uma serra, o ombro dela ganha um marco de pedras e uma cordada sobe do chalé até ele.
   ascent: { colors: ['#e8341c', '#f5c518', '#f08a24'], cairn: '#7d817f' },
   eggs: [

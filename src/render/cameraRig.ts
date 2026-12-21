@@ -58,6 +58,13 @@ export class CameraRig {
     this.lens = lensOf(fov);
   }
 
+  /** No relevo a altura segue o terreno sob o foco, independentemente da meta de navegação. */
+  moving(height = this.goal.y) {
+    const dx = this.target.x - this.goal.x, dy = this.target.y - height, dz = this.target.z - this.goal.z;
+    return dx*dx + dy*dy + dz*dz > 1e-6 || Math.abs(this.goalYaw - this.yaw) > 1e-3 ||
+      Math.abs(this.goalDist - this.dist) > 1e-3 || Math.abs(this.goalTilt - this.tilt) > 1e-3;
+  }
+
   update(dt: number) {
     const k = this.snap ? 1 : 1 - Math.exp(-dt * 9);
     this.target.lerp(this.goal, k);

@@ -4,6 +4,7 @@ import type { DayPhase, EggSpec } from '../core/eggs';
 import type { MassifForm } from '../core/massif';
 import type { BushGeo, FloraGeo, FlowerGeo, GrassGeo, LilyGeo, ReedGeo } from '../render/kits/flora';
 import type { ModeloId } from '../render/kits/modelos.data';
+import type { LutSpec } from '../render/lut';
 
 // Esquema de tema. Um tema é só dado: paleta, nomes e a escolha de "kits"
 // (formas de árvore, casa, plantação, animal, barco, estrada e veículo).
@@ -99,6 +100,8 @@ export interface HouseKind {
   weight: number;
   body: BodyStyle;
   roof: RoofStyle;
+  /** Silhueta e acabamento do estudo de aldeias. Conserva o corpo e as dimensões usadas na implantação. */
+  architecture?: 'saltbox' | 'frontgable' | 'federal' | 'ashlar' | 'stepped' | 'drum';
   /** Cores de parede (sorteadas por casa). */
   walls: string[];
   /** Cores de telhado (sorteadas por casa). */
@@ -539,6 +542,30 @@ interface Atmos {
   filter: [number, number, number];
 }
 
+/**
+ * Pacote de arte da vista de jogo (`Theme.art`, `?arte=`; A1 da direção de arte). Tudo opcional: o que falta vem de `ART_DEFAULT`
+ * (`render/arte.ts`). Os multiplicadores valem de dia e se desfazem com a noite funda, que já escurece o entorno à parte.
+ */
+interface ThemeArt {
+  /** Mar do entorno de dia (1 = como sempre; o padrão 0,62 faz a ilha ser a massa clara da tela). Só nos temas de mar. */
+  sea?: number;
+  /** Entorno seco (areia, chapada, pergaminho) de dia: 1 = como sempre. A receita dos temas secos (proposta 6) fica perto de 0,75. */
+  land?: number;
+  /** Tom que multiplica o entorno seco junto com `land` (RGB 0 a ~1,1): tira o oliva da chapada sem mudar a paleta do chão. */
+  landTint?: [number, number, number];
+  /** Quanto a névoa do horizonte vai para o azul do largo (0 = o fundo claro de sempre). Só nos temas de mar. */
+  horizon?: number;
+  /** Tabela de cor da tela (gerada em código, `render/lut.ts`): só os números que mudam sobre a padrão (`LUT_BASE`). E a força dela de dia (0 = sem tabela; à noite cai pela metade). */
+  lut?: LutSpec;
+  lutK?: number;
+  /** Cor que a sombra devolve, linear (0 a 1 por canal): sombra fria de quadro. [0, 0, 0] = a sombra de sempre. */
+  shadow?: [number, number, number];
+  /** Força do reflexo das nuvens no mar (1 = padrão). Sobre mar claro e neve, menos: o júri viu brilho demais no Inverno. */
+  cloudGlint?: number;
+  /** Fundo da lagoa do poço (a casa vazia fechada no mar); sem ele, a água rasa do tema clareada. */
+  lagoon?: string;
+}
+
 /** O que flutua no ar, desenhado pelo shader (sem custo de CPU). */
 export type WeatherKind =
   | 'none'
@@ -551,6 +578,30 @@ export type WeatherKind =
 
 /** Vida no arrozal: chance de quem planta curvado, a garça parada na água (chance e cores) e o varal de secagem do arroz maduro [madeira, palha]. */
 type PaddyLife = { planter?: number; heron?: { chance: number; colors: string[] }; racks?: [string, string] };
+
+/**
+ * Quadro de fim de partida (C5 da direção de arte, `src/ui/quadroFim.ts`): a foto da ilha inteira, pintada no
+ * jeito do lugar e posta na folha do tema. Só na imagem parada; o jogo não muda.
+ */
+export interface QuadroSpec {
+  /** 'woodblock' = xilogravura (cartela vertical do título e selo da pontuação); 'poster' = cartaz de litografia (faixas em cima e embaixo). */
+  style: 'woodblock' | 'poster';
+  /** As cores da pintura (#rrggbb, de 8 a 32). No cartaz, a 2ª e a 3ª fazem o degradê do céu e a última é o traço. */
+  colors: readonly string[];
+  /** Xilogravura: quantas cores do começo de `colors` são água (nelas entra o degradê que escurece para o alto). */
+  water?: number;
+  /** Título curto da cartela ou da faixa de cima. */
+  title: string;
+  /** Linha da faixa de baixo do cartaz, depois de "RETALHOS · ". */
+  motto?: string;
+  /** Cores da folha e da tinta da escrita. */
+  sheet: string;
+  ink: string;
+  /** Selo (xilogravura) ou faixa de cima (cartaz). */
+  accent: string;
+  /** Faixa de baixo do cartaz e fundo da cartela da xilogravura. */
+  second: string;
+}
 
 export interface Theme {
   id: string;
@@ -664,6 +715,8 @@ export interface Theme {
 
   // --- vila
   houses: HouseKind[];
+  /** Máximo de casas adicionais nas esquinas livres ao redor do marco central. */
+  cornerHomes?: number;
   landmark: Landmark;
   /**
    * Outros marcos do tema, além do `landmark`: cada peça com marco sorteia um pela própria semente (gerador à parte, o resto da
@@ -672,6 +725,11 @@ export interface Theme {
   landmarks?: { kind: Landmark; weight: number; colors: [string, string, string] }[];
   /** Tamanho do marco sobre o padrão (1). O moinho de cidade e a torre de igreja passam das casas. */
   landmarkScale?: number;
+  /**
+   * Marco do miolo da vila (A6), quando não é o mais alto do tema: o centro que o ateliê da A7 desenhou para a paisagem. Tem de ser o
+   * `landmark` ou um dos `landmarks`. Sem ele, o miolo leva o marco mais alto.
+   */
+  coreMark?: Landmark;
   /** Chance de uma peça com 3+ setores de vila ganhar o marco no centro. */
   landmarkChance: number;
   /** Paleta do marco: [parede, telhado, detalhe]. */
@@ -742,7 +800,7 @@ export interface Theme {
   ore?: { color: string; chance: number };
   /** Cor das frutas dos arbustos do prado (6% por setor). Omitir = sem frutas. */
   berry?: string;
-  animals: { kind: AnimalKind; colors: string[] };
+  animals: { kind: AnimalKind; colors: string[]; coat?: 'friesian' };
   /**
    * Fauna extra: 2 a 3 espécies que aparecem por peça (gerador à parte da semente, então as peças dos temas sem `fauna`
    * ficam como sempre foram), andam pelo mesmo passeio dos `animals` e respeitam a hora do dia e o lugar (`FaunaSpec`).
@@ -855,9 +913,21 @@ export interface Theme {
   /** Partículas no ar e sua densidade (1 = padrão). */
   weather: { kind: WeatherKind; colors: [string, string]; density: number };
   sparkle: string;
-  ui: { accent: string; panel: string; ink: string; soft: string; frame: FrameKind; emblem: EmblemId };
+  /**
+   * Cores da interface. `thread` (opcional) é a linha do pesponto da interface costurada (padrão; `?ui=base` desliga; src/ui/inks.ts):
+   * sem ela a linha sai do acento. Deve passar 3:1 sobre o painel do material (tests/inks.ts).
+   */
+  ui: { accent: string; panel: string; ink: string; soft: string; frame: FrameKind; emblem: EmblemId; thread?: string };
+  /** Quadro de fim de partida (atrás de `?quadro`). Ausente = o tema não mostra o botão "Guardar o quadro". */
+  quadro?: QuadroSpec;
   /** Gradação de cor do tema na imagem final: matiz puxado nas sombras e nos realces (só o tom conta, não o brilho) e saturação (1 = neutra). */
   grade: { shadow: string; light: string; saturation: number };
+  /**
+   * Pacote de arte da vista de jogo (A1 da direção de arte, ligado por padrão; `?arte=base` desliga e nada disto vale). Campo ausente = o padrão
+   * (`ART_DEFAULT` em `render/arte.ts`), que serve aos temas de mar e aos de pergaminho úmido. A tabela de cor SOMA à gradação de
+   * sempre: o `grade` e o `atmos.filter` continuam valendo antes dela, no espaço linear, e a tabela vem depois, já em sRGB.
+   */
+  art?: ThemeArt;
   /** Atmosfera por cima da hora: bruma, vento e um filtro leve na imagem. */
   atmos?: Atmos;
   /**
@@ -915,6 +985,8 @@ export interface Theme {
      * `SWELL_DEFAULT` (`world.ts`) nos outros. Só aparência.
      */
     swell?: number;
+    /** Desnível entre as faixas de lotes da vila nas encostas rasas regionais, em unidades do mundo. */
+    villageStep?: number;
     /**
      * Relevo pela altitude (0 a 1; só com `levels`): a serra e o morro da peça crescem com o platô da casa, de 1 - 0,35·crest no
      * fundo do vale (nível 0) a 1 + 0,35·crest no nível 2 (largura e altura). Omitido = o mesmo tamanho em todo nível. Não muda

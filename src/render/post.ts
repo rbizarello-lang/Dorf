@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, cameraProjectionMatrixInverse, cameraWorldMatrix, convertToTexture, diffuseColor, dot, float, getViewPosition, hash, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, renderOutput, rtt, roughness, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, texture3D, cameraProjectionMatrixInverse, cameraWorldMatrix, convertToTexture, diffuseColor, dot, float, getViewPosition, hash, length, max, min, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, renderOutput, rtt, roughness, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
@@ -11,6 +11,10 @@ import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { lut3D } from 'three/addons/tsl/display/Lut3DNode.js';
+import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js';
+import { arteBuild } from './arte';
+import { LUT_N } from './lut';
 import { indirectShare, ssrMask, U } from './materials';
 
 // Pós-processamento por perfil de qualidade, montado como um grafo de nós (RenderPipeline).
@@ -56,6 +60,8 @@ const CONFIG: Record<Exclude<Quality, 'low'>, Config> = {
 export const SHARP_BASE = 0.4;
 /** Força da lente de antes (`P.lensBase` = 1), em UV. */
 const LENS_BASE = 0.0028;
+/** Nitidez do RCAS na ampliação nítida (FSR 1: 0 = a máxima, 2 = nenhuma); 0,25 foi a do protótipo da A9 (76% do detalhe a 60%). */
+const UPSCALE_SHARPNESS = 0.25;
 
 /** Força e limiar do brilho (bloom) de dia. */
 export const BLOOM = 0.35;
@@ -116,6 +122,18 @@ export const P = {
    */
   blurPx: uniform(BLUR_PX),
   /**
+   * Foco que acompanha a ilha (A5): a meia faixa nítida do desfoque de miniatura acima e abaixo do meio da tela (fração da altura).
+   * 0,2 = a de sempre; o World a alarga até cobrir a ilha na tela (`isleTiltBand`), e `?foco=base` a deixa em 0,2.
+   */
+  tiltTop: uniform(0.2),
+  tiltFoot: uniform(0.2),
+  /**
+   * Teto de linhas na conta da troca pela meia resolução (A5, tela 4K): o raio do borrão é fração da altura, mas `blurPx` é em pixels;
+   * em 2160 linhas o mesmo borrão mede o dobro de pixels e a troca subia até 87% da altura, amolecendo o pé da tela. Com o teto em
+   * 1080 a faixa nítida fica a mesma de 1080 a 2160 linhas; 0 = sem teto (`?foco=base`).
+   */
+  blurRows: uniform(1080),
+  /**
    * Foco inclinado (`?miniatura=inclinado`): quanto a distância do foco muda de um lado ao outro da tela (x) e de cima a baixo (y),
    * em fração dela. (0, 0) = plano de foco de frente para a câmera, como sempre. Com x e y positivos a faixa nítida fica mais
    * estreita e corre na diagonal, como na foto de maquete com a lente basculada.
@@ -143,7 +161,30 @@ export const P = {
   inkFar: uniform(40),
   /** Conferência de valores (`?valor`): 1 = imagem em cinza. Sem efeito na Baixa (sem pós). */
   valor: uniform(0),
+  /**
+   * Pacote de arte (direção de arte, A1 e A2; só entram no grafo com o pacote compilado, o padrão): força da tabela de cor do tema depois da conversão para
+   * sRGB (0 = desligada), largura do traço sobre a de hoje (1; o traço fino da A2 usa 0,5), quanto a linha leva a cor do próprio objeto
+   * (0 = tinta quase preta) e o divisor da largura (a altura do desenho dividida por ele: 360 dá 3 px em 1080p e 6 em 4K; `?traco=N`).
+   */
+  lutMix: uniform(0),
+  inkW: uniform(1),
+  inkTint: uniform(0),
+  inkDiv: uniform(360),
 };
+
+/** Tabela de cor 3D do pacote `?arte=lut` (`LUT_N`³, RGBA8, 144 KB): o World a preenche com a gradação do tema (`fillLut`). */
+const lutData = new Uint8Array(LUT_N * LUT_N * LUT_N * 4);
+const lutTex = new THREE.Data3DTexture(lutData, LUT_N, LUT_N, LUT_N);
+lutTex.format = THREE.RGBAFormat;
+lutTex.type = THREE.UnsignedByteType;
+lutTex.minFilter = lutTex.magFilter = THREE.LinearFilter;
+lutTex.wrapS = lutTex.wrapT = lutTex.wrapR = THREE.ClampToEdgeWrapping;
+lutTex.unpackAlignment = 1;
+/** Copia a tabela (`lutTable` em `lut.ts`) para a textura do pós. */
+export function fillLut(table: Uint8Array) {
+  lutData.set(table);
+  lutTex.needsUpdate = true;
+}
 
 /**
  * Máscara do reflexo no alfa da normal: só a água grava valores entre ~0,04 e ~0,09 (a
@@ -223,7 +264,14 @@ const slanted = () => P.focus.mul(float(1).add(dot(screenUV.sub(0.5), P.slant)))
  * Média a faixa de desfoque leve (8 amostras). Desligada, a Média compila como sempre e não paga o passe. O foco macro e o foco
  * inclinado são uniformes (`P.macro`, `P.slant`): com (0, 0) o `slanted()` dá o próprio `P.focus`.
  */
-export const postOptions = { mediumTilt: false };
+export const postOptions = {
+  mediumTilt: false,
+  /**
+   * Ampliação nítida (A9, `?amplia=fsr`): na Média, a cena é desenhada na resolução do nível e o FSR 1 (EASU + RCAS) a leva à
+   * densidade da tela, em vez de o navegador esticar o quadro. A escala muda ao vivo (`Post.setScale`), sem recompilar.
+   */
+  upscale: false,
+};
 
 /**
  * Desfoque de miniatura (tilt-shift): a imagem nítida numa faixa horizontal no meio da tela e
@@ -253,7 +301,8 @@ const tiltShift = (full: any, viewZ: any, taps = 16) => {
     // Antes (`P.crisp` = 0) só o pé tinha essa faixa larga; a metade de cima (o tabuleiro distante) ficava com a faixa de 22% e
     // o desfoque cheio, o contrário do que se queria, e o alto da ilha perdia metade da nitidez no zoom de jogo.
     const foot = dyS.greaterThan(0);
-    const half0 = select(foot, float(0.2), mix(float(0.11), float(0.2), P.crisp));
+    // A5: a meia faixa nítida segue a ilha na tela (`P.tiltTop`, `P.tiltFoot`; 0,2 = a de sempre).
+    const half0 = select(foot, P.tiltFoot, mix(float(0.11), P.tiltTop, P.crisp));
     const span = select(foot, float(0.3), mix(float(0.39), float(0.3), P.crisp));
     const gain = select(foot, float(0.6), mix(float(1), float(0.6), P.crisp));
     let m: any = dy.sub(half0).div(span).clamp(0, 1).pow(1.5).mul(gain).mul(P.tilt); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -285,7 +334,10 @@ const tiltShift = (full: any, viewZ: any, taps = 16) => {
     // pixel. No zoom de jogo isso amolecia o alto e o pé da tela inteiros (58% da altura), sem desfoque que se visse; no foco
     // macro da Maquete a zona nítida escapava disso, e era por isso que ela parecia mais definida. Agora a imagem fica a cheia
     // até o raio do borrão passar de `BLUR_PX` pixels da imagem cheia (perto de um texel da meia resolução).
-    const px = radius.div(texel.y);
+    // Contado como numa tela de no máximo `P.blurRows` linhas (A5): em 4K o pé da tela não amolece antes do que em 1080p. O foco
+    // macro da Maquete fica como era.
+    const rows = float(1).div(texel.y);
+    const px = radius.mul(select(P.blurRows.greaterThan(0).and(P.macro.lessThan(0.5)), min(rows, P.blurRows), rows));
     const blend = select(P.blurPx.greaterThan(0), smoothstep(P.blurPx, P.blurPx.mul(3), px), smoothstep(0, 0.1, m));
     return vec4(mix(sharp.rgb, acc.div(taps), blend), sharp.a);
   })();
@@ -341,7 +393,9 @@ const ink = (input: any, depth: any, normal: any, camera: THREE.PerspectiveCamer
     const near = uniform(camera.near);
     const far = uniform(camera.far);
     const size = vec2(depth.size(0));
-    const w = max(float(2), size.y.div(360).round());
+    // Com o pacote de arte compilado (o padrão) a largura passa por `P.inkDiv` e `P.inkW` (abaixo de 1 o piso de 2 px desce a 1 px);
+    // com `?arte=base`, a conta de antes.
+    const w = arteBuild.compiled ? max(select(P.inkW.lessThan(1), float(1), float(2)), size.y.div(P.inkDiv).mul(P.inkW).round()) : max(float(2), size.y.div(360).round());
     const px = vec2(1).div(size);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const distAt = (uv: any) => perspectiveDepthToViewZ(depth.sample(uv).r, near, far).negate();
@@ -376,7 +430,9 @@ const ink = (input: any, depth: any, normal: any, camera: THREE.PerspectiveCamer
     }
     e = e.mul(smoothstep(P.inkFar, P.inkNear, dc)).mul(P.ink);
     // Quase só tinta, com um pouco da cor do objeto: escuro também sobre a mata escura.
-    const line = mix(input.rgb.mul(0.3), P.inkColor, 0.7);
+    let line = mix(input.rgb.mul(0.3), P.inkColor, 0.7);
+    // `?arte=traco` (A2): a linha puxa para a cor do próprio objeto, escurecida, em vez da tinta quase preta.
+    if (arteBuild.compiled) line = mix(line, input.rgb.mul(0.42), P.inkTint);
     return vec4(mix(input.rgb, line, e), input.a);
   })();
 
@@ -404,6 +460,8 @@ export interface Post {
   gi: boolean;
   /** Há média temporal (TRAA): o ruído que muda a cada quadro some. */
   temporal: boolean;
+  /** Fração do lado em que a cena é desenhada (1 = a do quadro). Só age no pós montado com a ampliação nítida; muda sem recompilar. */
+  setScale(s: number): void;
   dispose(): void;
 }
 
@@ -426,6 +484,8 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   const disposables: { dispose(): void }[] = [];
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera, { samples: cfg.aa === 'msaa' ? 4 : 0 });
+  let overPass: ReturnType<typeof pass> | null = null;
+  let overBase = 1;
   disposables.push(scenePass);
   const outputs: Record<string, unknown> = { output };
   if (cfg.ao || cfg.gi || cfg.ssr) outputs.normal = sceneNormal(cfg.ssr);
@@ -553,7 +613,9 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
     over.setMRT(mrt({ output }).setClearColor('output', 0x000000, 0));
     // Meia resolução: a nuvem é macia, e o passe custa um quarto (com o zoom aberto ele marcha 22 passos por pixel). O Ultra e o
     // Cinema, com TRAA, ficam em resolução cheia: o TRAA acumula os quadros e a borda da nuvem sai mais firme.
-    if (cfg.aa !== 'traa' || q === 'high') over.setResolutionScale(0.5);
+    overBase = cfg.aa !== 'traa' || q === 'high' ? 0.5 : 1;
+    over.setResolutionScale(overBase);
+    overPass = over;
     disposables.push(over);
     // A mistura do material já deixa a cor multiplicada pelo alfa.
     const c = over.getTextureNode('output');
@@ -567,6 +629,19 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
     const sh = sharpen(t, P.sharpness, true);
     disposables.push(sh);
     node = sh;
+  }
+
+  // Ampliação nítida (A9): só a Média, que não tem TRAA nem passes depois da cena que dependam do tamanho dela. A cena e as nuvens
+  // descem para a escala; o resultado vai para um alvo nesse tamanho e o FSR 1 o leva ao quadro inteiro. Com escala 1 o EASU
+  // amostra no centro dos texels (cópia) e o RCAS fica desligado (nitidez 2): a imagem sai como sem a chave.
+  let low: ReturnType<typeof rtt> | null = null;
+  const fsrSharp = uniform(2);
+  if (postOptions.upscale && q === 'medium' && !fx && cfg.aa === 'msaa') {
+    low = rtt(node);
+    disposables.push(low);
+    const f = fsr1(low, fsrSharp);
+    disposables.push(f);
+    node = f;
   }
 
   if (cfg.bloom) {
@@ -601,12 +676,22 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   // A conversão para sRGB fica aqui, e não no fim do pipeline, para o dither vir depois dela.
   pipeline.outputColorTransform = false;
   node = renderOutput(grade(node));
+  // `?arte=lut` (A1): a gradação do tema em sRGB, como a de um editor de foto, por cima da `grade` de sempre: uma leitura de textura
+  // 3D por pixel, sem passe novo. Sem a chave o nó nem entra.
+  if (arteBuild.compiled) node = lut3D(node, texture3D(lutTex), LUT_N, P.lutMix);
   if (cfg.aa === 'fxaa') node = fxaa(node);
   pipeline.outputNode = dither(polish ? grain(node) : node);
   return {
     pipeline,
     gi: cfg.gi,
     temporal: cfg.aa === 'traa',
+    setScale(s: number) {
+      if (!low) return;
+      scenePass.setResolutionScale(s);
+      low.setResolutionScale(s);
+      overPass?.setResolutionScale(overBase * s);
+      fsrSharp.value = s < 0.99 ? UPSCALE_SHARPNESS : 2;
+    },
     dispose() {
       for (const d of disposables) d.dispose();
       pipeline.dispose();

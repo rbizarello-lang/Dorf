@@ -1,4 +1,7 @@
 import * as THREE from 'three/webgpu';
+import { selectHerdDetail } from './kits/dairyCow';
+import { retire } from './retire';
+import { widen } from './updateRange';
 import { CLIMBER_SCALE } from './kits/chamonix';
 import type { Board, Placed } from '../core/board';
 import { DIRS, edgeMid, hexToWorld, hkey, INR, opposite, worldToHex } from '../core/hex';
@@ -59,24 +62,6 @@ const WHITE = new THREE.Color(1, 1, 1);
  */
 let lifeSent = 0;
 
-/**
- * Junta a faixa [início, início + n) à que o atributo ainda não mandou e devolve o tamanho da faixa que fica. O three manda as
- * faixas quando desenha a malha e só então as limpa; malha escondida não é desenhada e as guarda. Por isso a faixa nova se soma
- * à pendente em vez de tomar o lugar dela (senão o lote que volta à vista mandaria só a última e a GPU ficaria com instâncias
- * velhas), e fica uma só, para a lista não crescer enquanto o lote está escondido.
- */
-function widen(attr: { updateRanges: { start: number; count: number }[]; clearUpdateRanges(): void; addUpdateRange(start: number, count: number): void }, start: number, n: number) {
-  let lo = start;
-  let hi = start + n;
-  for (const r of attr.updateRanges) {
-    lo = Math.min(lo, r.start);
-    hi = Math.max(hi, r.start + r.count);
-  }
-  attr.clearUpdateRanges();
-  attr.addUpdateRange(lo, hi - lo);
-  return hi - lo;
-}
-
 export class AnimPool {
   mesh: THREE.InstancedMesh;
   count = 0;
@@ -117,10 +102,12 @@ export class AnimPool {
     const old = this.mesh;
     while (this.cap <= i) this.cap *= 2;
     this.mesh = this.make(this.cap, old.geometry.getAttribute('iColor').array as Float32Array);
+    if (old.geometry.userData.herd) this.mesh.geometry.getAttribute('iGraze').array.set(old.geometry.getAttribute('iGraze').array);
     (this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
     this.parent.remove(old);
     old.geometry.dispose();
-    old.dispose();
+    if (old.geometry.userData.herd) retire(old);
+    else old.dispose();
   }
 
   set(i: number, m: THREE.Matrix4, c?: THREE.Color) {
@@ -169,10 +156,12 @@ export class AnimPool {
     }
   }
 
-  dispose() {
+  dispose(rebuilding = false) {
     this.parent.remove(this.mesh);
     this.mesh.geometry.dispose();
-    this.mesh.dispose();
+    // Só o rebanho usa o material de pastejo. A nova malha assume os programas de cor e sombra antes do descarte.
+    if (rebuilding && this.mesh.geometry.userData.herd) retire(this.mesh);
+    else this.mesh.dispose();
   }
 }
 
@@ -180,6 +169,26 @@ export class AnimPool {
 const JOY_ANGLE = -0.2;
 /** Frenagem e retomada das pás na festa dos moinhos (rad/s²). */
 const JOY_BRAKE = 0.32;
+
+/** Veleiro ao largo: atravessa o mar numa corda reta, longe da ilha, e some ao sair do quadro. */
+interface Sailer {
+  x0: number;
+  z0: number;
+  dx: number;
+  dz: number;
+  len: number;
+  /** Quanto já andou da corda e a distância da corda à origem (a ilha que cresce além dela o tira do mar). */
+  d: number;
+  off: number;
+  speed: number;
+  ph: number;
+}
+
+/**
+ * Veleiros ao largo: quantos ao mesmo tempo, a faixa de mar em que andam (além do raio da ilha), a velocidade (bem devagar, um
+ * terço do barco do rio) e a espera entre um e outro. Com 2 no mar e cordas de ~40 unidades, quase sempre há um à vista.
+ */
+const SAIL = { n: 2, near: 1, far: 4, reach: 15, speed: 0.11, wait: [25, 60] as const, fade: 2.5, scale: 2.2 };
 
 interface Spinner {
   /** Peça (chave) que pôs este item: refazer a peça troca os dela (`dropOwner`). */
@@ -198,7 +207,12 @@ interface Spinner {
   sz: number;
 }
 
+// Dentro do cercado, a vaca precisa de espaço para fazer a volta sem tocar a cerca.
+const HERD_RADIUS = 0.009;
+
 interface Animal {
+  graze?: number;
+  returning?: boolean;
   /** Peça (chave) que pôs este item: refazer a peça troca os dela (`dropOwner`). */
   owner?: number;
   /** Pool do bicho: 'animal' (o do pasto do tema) ou `fauna:<kind>` (Theme.fauna). */
@@ -578,6 +592,18 @@ export class Life {
   /** Meio e raio do tabuleiro, refeitos a cada jogada, para o bando o atravessar. */
   private migrantArea = { cx: 0, cz: 0, r: 0 };
   private passages: Passage[] = [];
+  /**
+   * Brisa (A12 da direção de arte, padrão; `?brisa=0` desliga): a rajada no ponto (0 a 1, `gust.ts`). Com ela as pás de moinho giram mais com a
+   * rajada e menos na calmaria. null = as pás de sempre, com a velocidade sorteada fixa.
+   */
+  gust: ((x: number, z: number) => number) | null = null;
+  /**
+   * Veleiros ao largo (com a brisa, temas de mar sem cordilheira): o mar (altura, raio da ilha a partir da origem e rumo do vento),
+   * posto pelo World a cada quadro; `on` falso tira os que houver.
+   */
+  sea = { on: false, y: 0, r: 6, wx: 1, wz: 0 };
+  private sailers: Sailer[] = [];
+  private sailWait = 0;
   private passageKeys = new Set<string>();
   private ropes: RopeTeam[] = [];
   /** Havia cordada no quadro anterior: os lotes precisam de um `commit(0)` para sumir. */
@@ -623,11 +649,26 @@ export class Life {
   }
 
   reset(theme: Theme) {
-    for (const p of this.pools.values()) p.dispose();
+    for (const p of this.pools.values()) p.dispose(true);
     this.pools.clear();
     this.spinners = [];
     this.animals = [];
     this.animalCount.clear();
+    this.workers = [];
+    this.idlers = [];
+    this.fish = [];
+    this.bobbers = [];
+    this.bridges = [];
+    this.resetRoutes();
+    this.theme = theme;
+    this.beast.set(theme.animals.colors[0]);
+    this.house.set(theme.ui.accent);
+  }
+
+  /** Rotas guardam referências às peças antigas. Os bichos, pás e aldeões ancorados por peça continuam nos seus lotes. */
+  resetRoutes() {
+    for (const p of this.pools.values()) p.commit(0);
+    this.festEnd = 0;
     this.passages = [];
     this.passageKeys.clear();
     this.ropes = [];
@@ -639,17 +680,9 @@ export class Life {
     this.migration = null;
     this.migrantWait = 0;
     this.migrantArea.r = 0;
-    this.workers = [];
-    this.idlers = [];
     this.villagers = [];
-    this.fish = [];
-    this.bobbers = [];
-    this.bridges = [];
     this.scoutRide = null;
     if (this.halo) this.halo.visible = false;
-    this.theme = theme;
-    this.beast.set(theme.animals.colors[0]);
-    this.house.set(theme.ui.accent);
   }
 
   private pool(key: string, shadows = true) {
@@ -688,7 +721,9 @@ export class Life {
 
   /** `reach`: quanto do passeio de um bicho de pasto este faz (as galinhas ficam no quintal). */
   addAnimal(key: string, world: THREE.Matrix4, color: THREE.Color, when?: DayPhase, reach = 1) {
-    if (!this.pool(key)) return;
+    const pool = this.pool(key);
+    if (!pool) return;
+    if (pool.mesh.geometry.userData.herd) reach *= 0.23;
     const p = new THREE.Vector3().setFromMatrixPosition(world);
     const s = new THREE.Vector3().setFromMatrixScale(world).x;
     this.animals.push({ key, when, vis: !when || when === this.phase ? 1 : 0, x: p.x, z: p.z, y: p.y, hx: p.x, hz: p.z, heading: Math.random() * Math.PI * 2, speed: 0, pause: Math.random() * 3, s, reach, color: color.clone(), phase: Math.random() * 6, owner: this.owner });
@@ -1027,7 +1062,7 @@ export class Life {
     return { x: s.sx, z: s.sz, fx: e[8] / l, fz: e[10] / l, deg: (a * 180) / Math.PI, omega: s.omega, festa: s.joy !== undefined };
   }
 
-  update(dt: number) {
+  update(dt: number, distance = 10) {
     this.time += dt;
     // Pás e rodas.
     const counts: Record<string, number> = {};
@@ -1042,8 +1077,11 @@ export class Life {
         s.angle += Math.min(rem, s.omega * dt);
       } else {
         if (s.joy !== undefined) s.joy = undefined;
-        // Depois da festa as pás voltam a girar aos poucos.
-        s.omega = Math.min(s.speed, s.omega + JOY_BRAKE * 0.6 * dt);
+        // Depois da festa as pás voltam a girar aos poucos. Com a brisa, a velocidade segue a rajada no moinho (de 0,55 a 1,45
+        // da sorteada), com a mesma retomada suave: a mancha que passa no campo acelera as pás sem tranco.
+        const goal = this.gust && s.pool === 'sails' ? s.speed * (0.55 + 0.9 * this.gust(s.sx, s.sz)) : s.speed;
+        const step = JOY_BRAKE * 0.6 * dt;
+        s.omega = s.omega < goal ? Math.min(goal, s.omega + step) : Math.max(goal, s.omega - step);
         s.angle += s.omega * dt;
       }
       q4.setFromAxisAngle(s.axis, s.angle);
@@ -1064,29 +1102,57 @@ export class Life {
         if (!used.has(a.key)) used.set(a.key, 0);
         a.vis += ((!a.when || a.when === this.phase ? 1 : 0) - a.vis) * Math.min(1, dt * 1.2);
         const i = used.get(a.key) ?? 0;
+        const dairy = !!ap.mesh.geometry.userData.herd;
+        const oldX = a.x, oldZ = a.z;
         if (a.pause > 0) {
           a.pause -= dt;
           a.speed = Math.max(0, a.speed - dt * 0.1);
         } else {
           a.speed = Math.min(0.025 * a.reach, a.speed + dt * 0.05);
           const dx = a.hx - a.x, dz = a.hz - a.z;
-          if (dx * dx + dz * dz > (0.07 * a.reach) ** 2) a.heading += angleDiff(a.heading, Math.atan2(dz, dx)) * Math.min(1, dt * 2);
+          const turnAt = dairy ? Math.min(HERD_RADIUS * 0.55, 0.07 * a.reach) : 0.07 * a.reach;
+          // Continua a volta até o miolo, para não ficar girando na linha de retorno.
+          const dist2 = dx * dx + dz * dz;
+          if (dairy) a.returning = dist2 > (a.returning ? turnAt * 0.4 : turnAt) ** 2;
+          if (dairy ? a.returning : dist2 > turnAt ** 2) a.heading += angleDiff(a.heading, Math.atan2(dz, dx)) * Math.min(1, dt * (dairy ? 3 : 2));
           else a.heading += (Math.random() - 0.5) * dt * 2;
           if (Math.random() < dt * 0.35) a.pause = 1 + Math.random() * 3.5;
         }
         a.x += Math.cos(a.heading) * a.speed * dt;
         a.z += Math.sin(a.heading) * a.speed * dt;
-        const bob = a.speed > 0.005 ? Math.abs(Math.sin(this.time * 9 + a.phase)) * 0.004 : 0;
+        if (dairy) {
+          const dx = a.x - a.hx, dz = a.z - a.hz, d = Math.hypot(dx, dz);
+          if (d > HERD_RADIUS) {
+            a.x = a.hx + dx * HERD_RADIUS / d;
+            a.z = a.hz + dz * HERD_RADIUS / d;
+          }
+        }
+        const walking = dairy && dt > 0 ? (a.x - oldX) ** 2 + (a.z - oldZ) ** 2 > (0.005 * dt) ** 2 : a.speed > 0.005;
+        const bob = walking ? Math.abs(Math.sin(this.time * 9 + a.phase)) * 0.004 : 0;
         const graze = a.pause > 0 ? Math.sin(this.time * 1.3 + a.phase) * 0.12 - 0.08 : 0;
         // Fora da hora o bicho já saiu de cena: não ocupa instância.
         if (a.vis < 0.02) continue;
         q4.setFromAxisAngle(UP, -a.heading);
         m4.compose(v3.set(a.x, a.y + bob + this.groundRise(a.x, a.z), a.z), q4, s3.setScalar(a.s * a.vis));
-        if (graze) m4.multiply(m4b.makeRotationZ(graze));
+        if (graze && !dairy) m4.multiply(m4b.makeRotationZ(graze));
         ap.set(i, m4, a.color);
+        if (dairy) {
+          const prev = a.graze ?? 0;
+          const goal = a.pause > 0 ? 1.12 + 0.07 * Math.sin(this.time * 4 + a.phase) : 0;
+          a.graze = prev + (goal - prev) * (1 - Math.exp(-dt * 4));
+          ap.mesh.geometry.getAttribute('iGraze').setXYZW(i, m4.elements[0], m4.elements[2], a.graze, prev);
+        }
         used.set(a.key, i + 1);
       }
       for (const [k, n] of used) this.pools.get(k)?.commit(n);
+      const herd = this.pools.get('animal');
+      if (herd?.mesh.geometry.userData.herd && herd.mesh.count) {
+        const pose = herd.mesh.geometry.getAttribute('iGraze') as THREE.InstancedBufferAttribute;
+        const n = widen(pose, 0, herd.mesh.count * 4);
+        pose.needsUpdate = true;
+        lifeSent += n * 4;
+        selectHerdDetail(herd.mesh.geometry, distance);
+      }
     }
 
     this.updateMovers(dt);
@@ -1177,6 +1243,28 @@ export class Life {
     m4.compose(v3.set(r.x0 + (r.x1 - r.x0) * e, 0.004 + bob, r.z0 + (r.z1 - r.z0) * e), q4, s3.setScalar(1.3 * s));
     p.set(0, m4, this.beast);
     p.commit(1);
+  }
+
+  /** Dimensiona os lotes ocultos antes de preparar o material. Se crescerem no
+   * primeiro zoom, o three perde o programa da malha que foi substituída. */
+  nearMeshes() {
+    const sizes = new Map<string, number>();
+    const add = (key: string) => sizes.set(key, (sizes.get(key) ?? 0) + 1);
+    for (const w of this.workers) add(w.key);
+    for (const w of this.idlers) add(w.key);
+    for (const v of this.villagers) add(v.kit);
+    for (const v of this.movers) if (v.folk) add('folk:sack');
+    if (this.villagers.length) {
+      for (const key of ['folk:walk', 'folk:basket']) if (this.pool(key)) sizes.set(key, sizes.get(key) ?? 0);
+    }
+    const result: THREE.InstancedMesh[] = [];
+    for (const [key, p] of this.pools) {
+      if (!sizes.has(key) && key !== 'fish' && key !== 'yard:hen') continue;
+      p.ensure((sizes.get(key) ?? 0) - 1);
+      p.mesh.visible = false;
+      result.push(p.mesh);
+    }
+    return result;
   }
 
   private updateFolk(dt: number) {
@@ -1545,14 +1633,59 @@ export class Life {
     this.setRoute(m);
   }
 
+  /**
+   * Veleiros ao largo (A12): um a `SAIL.n` barcos do rio, com o velame, cruzam o mar longe da costa, a favor do vento (±30°), e
+   * somem ao sair do quadro; outro entra depois de uma espera. Vida de ambiente: sorteio de efeito passageiro (invariante 3), anda
+   * pelo `dt` do mundo (invariante 13). A ilha que cresce até a corda de um deles o tira do mar. Desenha depois dos barcos do rio,
+   * a partir de `bi`, e devolve o próximo índice.
+   */
+  private drawSailers(dt: number, boats: AnimPool | null, rigs: AnimPool | null, bi: number): number {
+    const sea = this.sea;
+    if (!sea.on || !boats) {
+      this.sailers.length = 0;
+      return bi;
+    }
+    this.sailWait -= dt;
+    if (this.sailers.length < SAIL.n && this.sailWait <= 0) {
+      this.sailWait = SAIL.wait[0] + Math.random() * (SAIL.wait[1] - SAIL.wait[0]);
+      const a = Math.atan2(sea.wz, sea.wx) + (Math.random() - 0.5) * 1.05;
+      const dx = Math.cos(a), dz = Math.sin(a);
+      const off = (Math.random() < 0.5 ? -1 : 1) * (sea.r + SAIL.near + Math.random() * (SAIL.far - SAIL.near));
+      const outer = sea.r + SAIL.reach, half = Math.sqrt(Math.max(1, outer * outer - off * off));
+      // O primeiro entra já no meio da corda: quem abre o jogo vê um veleiro sem esperar minutos.
+      const first = !this.sailers.length && this.time < 5;
+      this.sailers.push({ x0: -dz * off - dx * half, z0: dx * off - dz * half, dx, dz, len: half * 2, d: first ? half * (0.6 + Math.random() * 0.5) : 0, off: Math.abs(off), speed: SAIL.speed * (0.85 + Math.random() * 0.3), ph: Math.random() * 6.28 });
+    }
+    const heading = (s: Sailer) => Math.atan2(s.dz, s.dx);
+    this.sailers = this.sailers.filter((s) => s.d < s.len && s.off > sea.r + 1);
+    for (const s of this.sailers) {
+      s.d += s.speed * dt;
+      const vis = Math.min(1, s.d / SAIL.fade, (s.len - s.d) / SAIL.fade);
+      const t = this.time + s.ph;
+      q4.setFromAxisAngle(UP, -heading(s));
+      m4.compose(v3.set(s.x0 + s.dx * s.d, sea.y - 0.002 + Math.sin(t * 1.4) * 0.004, s.z0 + s.dz * s.d), q4, s3.setScalar(SAIL.scale * Math.max(0.001, vis)));
+      // Adernado a sotavento (o vento empurra o pano) e balançando devagar no mar aberto.
+      m4.multiply(m4b.makeRotationX(0.07 + Math.sin(t * 0.9) * 0.04));
+      rigs?.set(bi, m4, this.house);
+      boats.set(bi++, m4, this.house);
+    }
+    return bi;
+  }
+
+  /** Veleiros ao largo agora (posição e quanto da corda já andaram), para capturas e para o `__veleiros`. */
+  sailPos() {
+    return this.sailers.map((s) => ({ x: s.x0 + s.dx * s.d, z: s.z0 + s.dz * s.d, d: s.d, len: s.len, off: s.off }));
+  }
+
   private updateMovers(dt: number) {
     const boats = this.pool('boat');
     const rigs = this.pool('boat:rig');
     const head = this.pool('vehicle:head');
     const car = this.pool('vehicle:car');
     if (!this.movers.length) {
-      boats?.commit(0);
-      rigs?.commit(0);
+      const n = this.drawSailers(dt, boats, rigs, 0);
+      boats?.commit(n);
+      rigs?.commit(n);
       head?.commit(0);
       car?.commit(0);
       this.pools.get('cargo')?.commit(0);
@@ -1663,6 +1796,7 @@ export class Life {
         m.coin -= dt;
       }
     }
+    bi = this.drawSailers(dt, boats, rigs, bi);
     boats?.commit(bi);
     rigs?.commit(bi);
     head?.commit(hi);

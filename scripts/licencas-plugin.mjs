@@ -23,7 +23,11 @@ function notice(root, name) {
   return `${name} ${pkg.version}\n\n${text}`;
 }
 
-export function licencas() {
+/**
+ * `extras`: bibliotecas que vão embutidas sem ser pacote de `dependencies` (o lil-gui, que vem dentro do three, no build de
+ * ferramentas), cada uma com `{ name, text }`.
+ */
+export function licencas({ extras = [] } = {}) {
   let root = process.cwd();
   return {
     name: 'retalhos-licencas',
@@ -34,9 +38,10 @@ export function licencas() {
     transformIndexHtml(html) {
       const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
       const names = Object.keys(pkg.dependencies ?? {}).sort();
-      if (!names.length) return html;
+      if (!names.length && !extras.length) return html;
       const rule = '-'.repeat(72);
-      const body = names.map((n) => notice(root, n)).join(`\n\n${rule}\n\n`);
+      for (const e of extras) if (/<!--|-->|--!>/.test(e.text)) throw new Error(`licencas: a licença de ${e.name} tem marca de comentário de HTML`);
+      const body = [...names.map((n) => notice(root, n)), ...extras.map((e) => `${e.name}\n\n${e.text}`)].join(`\n\n${rule}\n\n`);
       // No fim do <body>, e não no começo do arquivo: o <meta charset> precisa ficar nos
       // primeiros 1024 bytes, e o scripts/artifact.mjs leva o que está dentro do <body>.
       const at = html.lastIndexOf('</body>');
