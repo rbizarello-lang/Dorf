@@ -59,6 +59,7 @@ Linhas em 2026-10-14. Passam de ~800 e juntam responsabilidades:
 - **Sem lint nem formatador** (decisão registrada no AGENTS.md). Ao quebrar o `main.ts`, o estilo precisa ser seguido na mão.
 - **Documentação:** o AGENTS.md foi auditado nesta etapa (mapa do código, tabela de ganchos, modos, `?demo`, `msaa`). O README (`src/main.ts` na árvore de arquivos, linha 164) ainda não lista os módulos novos; confira junto com a quebra do `main.ts`.
 - **FPS em GPU real** continua sem medida (o D1 `?bench` ajuda).
+- **Fumaça das casas pela era:** `Lib.houseMeta` guarda a chaminé dos tipos de casa do tema como ele é (a segunda era) e a fumaça sai dali em todas as eras. Quando a era troca o telhado (`early`, `roofAt`) ou o corpo (o sobrado que sobe), a chaminé muda de lugar e a fumaça sai até ~5 cm fora dela (visto na Nova Inglaterra, 21/12/2026). Resolver guardando a chaminé por era e refazendo a posição da fumaça na troca de era.
 
 ## 4. Branches antigas (para o Roger decidir)
 

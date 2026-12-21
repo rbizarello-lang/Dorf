@@ -7,9 +7,9 @@
 import type { BodyStyle, HouseKind, RoofStyle, Theme, TrimStyle } from './types';
 
 /** Telhados trabalhados que, na primeira era, ainda são de palha (ou o `early.roof` do tema). Os outros já são do lugar. */
-const EARLY_THATCH = new Set<RoofStyle>(['gable', 'hip', 'stepgable', 'bell', 'neck', 'spout', 'colonial', 'kirizuma', 'irimoya', 'canal4']);
+const EARLY_THATCH = new Set<RoofStyle>(['gable', 'hip', 'stepgable', 'bell', 'neck', 'spout', 'colonial', 'kirizuma', 'irimoya', 'canal4', 'cape', 'grega', 'saltbox', 'federal']);
 /** Telhados que cabem num sobrado (palha, grama, cone e cúpula não). */
-const TALL_ROOFS = new Set<RoofStyle>(['gable', 'hip', 'flat', 'stepgable', 'bell', 'neck', 'spout', 'pagoda', 'steep', 'cross', 'colonial', 'chalet', 'lajes', 'canal', 'canal4', 'terraco', 'kirizuma', 'irimoya']);
+const TALL_ROOFS = new Set<RoofStyle>(['gable', 'hip', 'flat', 'stepgable', 'bell', 'neck', 'spout', 'pagoda', 'steep', 'cross', 'colonial', 'chalet', 'lajes', 'canal', 'canal4', 'terraco', 'kirizuma', 'irimoya', 'cape', 'grega', 'saltbox', 'federal']);
 /** Parede de taipa: o tom multiplica a cor sorteada da parede. */
 const ADOBE = '#e6d6b6';
 
@@ -19,7 +19,7 @@ const ADOBE = '#e6d6b6';
  * Antes, todo tema sem `caiado` virava a mesma torre de enxaimel. A casa baixa de tijolo sobe para a casa larga de dois
  * andares com o beiral para a rua: a estreita e alta já é a casa de canal do tema, e na fileira a larga não abre fresta.
  */
-const RISE: Record<TrimStyle, BodyStyle> = { laft: 'sobrado', enxaimel: 'tall', koshi: 'tall', tijolo: 'sobrado', caiado: 'sobrado', faixa: 'sobrado', tabuado: 'sobrado', chale: 'sobrado', esgrafito: 'sobrado', pedra: 'sobrado', batente: 'sobrado', rotula: 'sobrado', machiya: 'sobrado', persiana: 'sobrado' };
+const RISE: Record<TrimStyle, BodyStyle> = { laft: 'sobrado', enxaimel: 'tall', koshi: 'tall', tijolo: 'sobrado', caiado: 'sobrado', faixa: 'sobrado', tabuado: 'sobrado', chale: 'sobrado', esgrafito: 'sobrado', pedra: 'sobrado', batente: 'sobrado', rotula: 'sobrado', machiya: 'sobrado', persiana: 'sobrado', ianque: 'sobrado', troncos: 'sobrado' };
 
 /** O acabamento do tema: o da primeira casa que tem `trim` (o tema sem nenhum fica no enxaimel). */
 const themeTrim = (theme: Theme): TrimStyle => theme.houses.find((k) => k.trim)?.trimStyle ?? 'enxaimel';
@@ -68,7 +68,7 @@ export function housesAtEra(theme: Theme, era: number): HouseKind[] {
     const out: HouseKind = { ...k, body, roof: roofOf(k), trim: k.trim ?? theme.landmarkColors[2], trimStyle };
     if (era >= 3) {
       out.bright = 1.5;
-      if (body === 'tall' || body === 'sobrado') out.pennant = theme.ui.accent;
+      if ((body === 'tall' || body === 'sobrado') && theme.pennants !== false) out.pennant = theme.ui.accent;
     }
     return out;
   });
