@@ -1202,9 +1202,9 @@ function frameCamera(instant: boolean) {
   }
 }
 
-// A vista de antes do enquadramento da Maquete (`?mesa=clara`), para voltar a ela quando a Maquete desliga. Sem isso a câmera
-// ficava longe, mostrando o entorno sem a moldura de um ponto que o jogo nunca tinha desenhado (e compilando programa na troca).
-let beforeMaquete: { target: THREE.Vector3; dist: number } | null = null;
+// A câmera recuou até a moldura da Maquete (`?mesa=clara`): ao desligar a Maquete ela volta ao enquadramento do tabuleiro. Sem
+// isso ficava longe, mostrando o entorno sem a moldura de um ponto que o jogo nunca tinha desenhado (e compilando programa na troca).
+let framedForMaquete = false;
 
 /** Abre espaço para a moldura ao entrar na Maquete, com um teto para preservar a escala das peças. */
 function frameMaquete(instant: boolean) {
@@ -1220,7 +1220,7 @@ function frameMaquete(instant: boolean) {
     const a = i * Math.PI / 12;
     rim.push(new THREE.Vector3(base.x + base.radius * Math.cos(a), base.y, base.z + base.radius * Math.sin(a)));
   }
-  beforeMaquete = { target: rig.goal.clone(), dist: rig.goalDist };
+  framedForMaquete = true;
   frameBoard(rig, world.camera, rim, undefined, 1.45, rig.maxDist, true);
   if (instant) {
     rig.target.copy(rig.goal);
@@ -1228,13 +1228,11 @@ function frameMaquete(instant: boolean) {
   }
 }
 
-/** Ao desligar a Maquete, volta à vista de antes do enquadramento (o alvo e a distância; o giro fica). */
+/** Ao desligar a Maquete, devolve a câmera ao enquadramento do tabuleiro como ele está agora (não a uma vista guardada, que ficaria velha). */
 function unframeMaquete() {
-  const back = beforeMaquete;
-  beforeMaquete = null;
-  if (!back) return;
-  world.rig.goal.copy(back.target);
-  world.rig.goalDist = back.dist;
+  if (!framedForMaquete) return;
+  framedForMaquete = false;
+  frameCamera(false);
 }
 
 function focusHarbor(id: number) {
