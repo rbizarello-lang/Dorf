@@ -258,8 +258,8 @@ export function porteiraGeometry(T: KitTools, [wood, top]: [string, string]): TH
 // ---------------------------------------------------------------- engenho de açúcar
 
 /**
- * Engenho: casa caiada de telhado de quatro águas, a chaminé de tijolo (a caldeira), a roda d'água de um lado e
- * a cana empilhada à frente. A frente (porta) olha para +z. `walls` e `roofs` vêm do tema.
+ * Engenho: casa caiada de telhado de quatro águas, a chaminé de tijolo (a caldeira), a calha da roda d'água de um lado
+ * (a roda é o kit `wheel:engenho`, de `kits/moinho.ts`) e a cana empilhada à frente. A frente (porta) olha para +z. `walls` e `roofs` vêm do tema.
  */
 export function engenhoGeometry(T: KitTools, wall: Col, roof: Col, win: Col): THREE.BufferGeometry {
   const parts: KitPart[] = [
@@ -270,9 +270,7 @@ export function engenhoGeometry(T: KitTools, wall: Col, roof: Col, win: Col): TH
     // Chaminé de tijolo da caldeira, com a boca mais larga.
     { geo: T.cyl(0.0085, 0.0125, 0.125, 6, -0.04, 0, -0.018), color: '#a8502e', grad: [0.82, 1.08, 0, 0.125] },
     { geo: T.cyl(0.0115, 0.0095, 0.008, 6, -0.04, 0.117, -0.018), color: '#7a3a24' },
-    // Roda d'água no flanco +x: aro, raios e a calha.
-    { geo: new THREE.TorusGeometry(0.036, 0.0045, 3, 10).rotateY(Math.PI / 2).translate(0.083, 0.04, 0), color: '#6a4a32' },
-    ...[0, 1, 2, 3].map((i) => ({ geo: T.box(0.005, 0.072, 0.004).translate(0, -0.036, 0).rotateX((i * Math.PI) / 4).translate(0.083, 0.04, 0), color: '#7a5238' })),
+    // A calha da roda no flanco +x; a roda é o kit `wheel:engenho` (gira com `'spin-x'`).
     { geo: T.box(0.012, 0.01, 0.012, 0.083, 0.0, 0), color: '#5a5a54' },
   ];
   // Cana empilhada à frente: 3 feixes embaixo, 2 no meio e 1 em cima.

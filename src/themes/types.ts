@@ -486,6 +486,9 @@ type MillStyle =
   | 'tower' // moinho de torre de pedra (Provença): torre redonda caiada, boné cônico e rabo de orientação; as mesmas pás do `windmill`
   | 'engenho'; // engenho de açúcar: casa caiada com roda d'água, chaminé de tijolo e cana empilhada
 
+/** Construção do fim de linha (peça com uma só borda de estrada ou trilho): `dikeinn` estalagem de dique, `khan` caravançarai de adobe, `chaya` casa de chá do Tokaido, `venda` venda de beira de estrada, `sleighshed` abrigo de trenó, `chalet` estação de chalé, `relais` posto de muda de pedra, `store` armazém geral, `seljukhan` han seljúcida. */
+export type TerminusStyle = 'dikeinn' | 'khan' | 'chaya' | 'venda' | 'sleighshed' | 'chalet' | 'relais' | 'store' | 'seljukhan';
+
 /** Portal sobre a estrada na entrada da vila. */
 export type GateStyle =
   | 'torii' // dois pilares e duas travessas, a de cima recurvada
@@ -734,6 +737,12 @@ export interface Theme {
   /** Cor das janelas (de dia) e do brilho à noite. */
   window: string;
   mill: MillStyle;
+  /**
+   * Moinho de grão movido a água: onde a peça da interação vila + plantação tem rio (com caminho, não lago), o moinho vira uma casa
+   * (cores do marco) encostada na margem, com a roda grande girando na corrente (`mill:water` e `wheel:mill`). Sem rio na peça vale `mill`.
+   * Omitir = só o `mill` de sempre. Não gasta o gerador da peça.
+   */
+  millByWater?: true;
   /** Portal sobre a estrada onde ela encosta na vila: [estrutura, topo]. Omitir = sem portal. Atalho de `gates` com um estilo só. */
   gate?: { style: GateStyle; colors: [string, string] };
   /**
@@ -741,6 +750,8 @@ export interface Theme {
    * (sem gastar o gerador da peça). Omitir = vale `gate`.
    */
   gates?: { style: GateStyle; colors: [string, string] }[];
+  /** Construção do fim de linha no lugar do kit genérico `station`. Omitir = a `station` de sempre. Sem sorteio; cores do tema (`houses[0]`, `houses[1]`, `rock`, `trunk`, `window`). */
+  terminus?: TerminusStyle;
   /** Ponte sobre rio de 2 bordas com vila numa margem: [estrutura, detalhe]. Omitir = sem ponte. */
   bridge?: { style: BridgeStyle; colors: [string, string] };
 
