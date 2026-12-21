@@ -116,8 +116,8 @@ function visitBloom(enter: boolean) {
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
   }
 }
-// Interface costurada (`?ui=retalho` ou `#ui=retalho`, src/ui/retalho.ts): só valores da lista; sem a chave, a de sempre.
-if ((UI_MODES as readonly string[]).includes(params.get('ui') ?? '')) setRetalho(true);
+// Interface costurada (src/ui/retalho.ts), padrão desde 21/12/2026 (escolha do Roger): `?ui=base` (ou `#ui=base`) volta à de antes.
+if (params.get('ui') !== 'base') setRetalho(true);
 // Piloto de modelos prontos: com `?modelos` (ou `#modelos`) os temas ganham os modelos convertidos de acervos CC0, antes de
 // qualquer leitura deles. Sem a chave nada muda.
 if (params.has('modelos')) THEMES.forEach(applyModelos);

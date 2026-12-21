@@ -9,8 +9,8 @@ import './retalho.css';
 // `html.ui-retalho`; sem o parâmetro nada daqui roda além de guardar o tema. Nada some: o que sai da barra está no menu ⋯
 // (e nas teclas de sempre).
 
-/** Valores aceitos de `?ui=`. */
-export const UI_MODES = ['retalho'] as const;
+/** Valores aceitos de `?ui=`: a costurada é o padrão desde 21/12/2026 (escolha do Roger); `base` volta à interface de antes. */
+export const UI_MODES = ['retalho', 'base'] as const;
 
 const root = document.documentElement;
 export const retalhoOn = () => root.classList.contains('ui-retalho');
