@@ -10,6 +10,7 @@ import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeome
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
 import * as rice from './kits/arrozal';
+import { millWheelGeometry, waterMillGeometry } from './kits/moinho';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
 import { makeFoamMaterial } from './fx';
 import { flapTint } from './flap';
@@ -3750,6 +3751,12 @@ export class Lib {
     if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
     set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'tower' ? kit(prov.towerMillParts(lw, lr, ld, theme.window, DOOR)) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
     if (theme.mill === 'windpump') set('rotor', rotorGeometry());
+    // Moinho d'água (`Theme.millByWater`): casa e roda grande; o engenho do Brasil leva só a roda, que gira.
+    if (theme.millByWater) {
+      set('mill:water', waterMillGeometry(TOOLS, lw, lr, theme.window, theme.trunk, theme.rock));
+      set('wheel:mill', millWheelGeometry(TOOLS, 0.065, 0.04, theme.trunk, '#4a3a30'));
+    }
+    if (theme.mill === 'engenho') set('wheel:engenho', millWheelGeometry(TOOLS, 0.036, 0.016, '#7a5238', '#6a4a32', 6));
     gatesOf(theme).forEach((g, i) => set(`gate:${i}`, gateGeometry(g.style, g.colors)));
     if (theme.terminus) {
       const h0 = theme.houses[0], h1 = theme.houses[1] ?? h0;

@@ -385,7 +385,7 @@ interface Drop {
 }
 
 /** Construções de interação: sobem do chão depois que a peça assenta. */
-const BUILDS: ReadonlySet<string> = new Set(['logs', 'mill', 'sails', 'rotor', 'fence', 'apiary', 'landmark', 'landmark:0', 'landmark:1', 'landmark:2', 'pennant']);
+const BUILDS: ReadonlySet<string> = new Set(['logs', 'mill', 'mill:water', 'wheel:mill', 'wheel:engenho', 'sails', 'rotor', 'fence', 'apiary', 'landmark', 'landmark:0', 'landmark:1', 'landmark:2', 'pennant']);
 /** Instante (depois de assentar) em que o andaime começa a desmontar. */
 const SCAFFOLD_DOWN = 0.9;
 const easeOutBack = (x: number) => 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);

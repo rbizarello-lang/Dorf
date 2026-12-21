@@ -25,6 +25,7 @@ const ALL = [
   ['living', '12'],
   ['village-core', '12'],
   ['village-mark', '40'],
+  ['moinho-dagua'],
   ['house-lod'],
   ['synthetic'],
   ['terra-bancada', '16'],

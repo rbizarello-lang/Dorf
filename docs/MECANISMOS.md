@@ -90,6 +90,10 @@ Cada tema tem 3 a 6 tipos de casa (`houses`); as variantes de silhueta (`steep`,
 
 Em Relevo e Terra contínua, `?magra=regional` permite dividir os lotes da vila em duas cotas no interior da peça. `relief.villageStep` controla o desnível máximo em unidades do mundo (0,19 em Chamonix e 0,11 na Provença). O efeito exige uma encosta seca com vila, sem rio, estrada, plantação ou núcleo plano. O desnível se dissipa antes da divisa. Sem o campo ou sem o perfil regional, o acréscimo é zero.
 
+## Moinho d'água
+
+`Theme.millByWater: true`: onde a peça da interação vila + plantação (`s.kind === 'mill'`, laço "Interações nas bordas" de `buildTile`) tem rio com caminho (`water.paths`; lago não vale), o moinho vira uma casa de duas águas nas cores do tema (`mill:water`, ~90 triângulos) na margem mais perto do setor, com a roda de pás grande (`wheel:mill`, ~290 triângulos, `'spin-x'`) metade dentro da corrente, de frente para ela (`waterMillSpot`). A construção interna `watermill` não põe segunda roda na peça. Sem rio, ou se a casa não cabe, vale o `mill` de sempre; campo ausente, tema idêntico. Não gasta o gerador da peça (só as bordas e o rio decidem). Ligado na Nova Inglaterra e nos Alpes. Geometria em `kits/moinho.ts`; o `Life.addSpinner` aceita qualquer chave `wheel:*`. No Brasil, a roda do engenho é a decoração `wheel:engenho` (`'spin-x'`, mesma escala e lugar de antes), fora da geometria da casa. Teste: `tests/moinho-dagua.ts`; ganchos de captura: `window.__moinho()` (`docs/GANCHOS.md`).
+
 ## Portal e ponte
 
 São opcionais no tema (`gate` ou a lista `gates`, `bridge`) e não pontuam. O `buildTile` decide onde entram sem sorteio: o portal na primeira borda de estrada vizinha de vila, a ponte no meio de um rio de 2 bordas com vila numa margem. Para um tema novo, basta escolher o estilo e as duas cores.

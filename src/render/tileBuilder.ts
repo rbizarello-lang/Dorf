@@ -636,7 +636,7 @@ const PEAK_SHARE = 0.55;
 const GROVE_BANK = 0.07;
 /** O arvoredo do morro fica a esta folga da planta das casas (`GROVE_WALL`) e a este meio lado do marco, do poço e das outras construções (`GROVE_MARK`). */
 const GROVE_WALL = 0.03, GROVE_MARK = 0.1;
-const GROVE_SOLID = /^(landmark|well$|mill$|farm:|barn$|gate|special:|syn:)/;
+const GROVE_SOLID = /^(landmark|well$|mill($|:)|farm:|barn$|gate|special:|syn:)/;
 /** Chance de um arbusto de frutas por setor de prado (nos temas com `berry`). */
 const BERRY_CHANCE = 0.06;
 const LANDMARK_SCALE = 1.25;
@@ -752,6 +752,33 @@ function nearestOnPaths(x: number, z: number, paths: Path[]) {
     }
   }
   return best;
+}
+
+/**
+ * Onde o moinho d'água da interação fica: a margem do rio mais perto do ponto (x, z) do setor. A casa encosta na margem, com a parede
+ * da roda (+x local) para a água, e a roda (eixo ao longo da normal da margem, plano paralelo à correnteza) fica entre a parede e a
+ * água, meio dentro dela. `null` quando a casa não cabe na peça. Tudo das coordenadas, sem sorteio.
+ */
+function waterMillSpot(x: number, z: number, paths: Path[], s: number, field: { e: (x: number, z: number) => number } | null) {
+  const n = nearestOnPaths(x, z, paths);
+  let nx = x - n.p[0], nz = z - n.p[1];
+  const l = Math.hypot(nx, nz);
+  if (l < 1e-3) { nx = -n.t[1]; nz = n.t[0]; } else { nx /= l; nz /= l; }
+  // A margem desenhada (o campo da água) não coincide com a meia largura do leito: a roda procura a linha d'água de verdade
+  // (`shoreFrom`, cuja normal aponta para a água) e fica com o centro um pouco dentro dela; sem campo, vale a meia largura.
+  let wx = n.p[0] + nx * (n.hw - 0.01), wz = n.p[1] + nz * (n.hw - 0.01);
+  const sh = field ? shoreFrom(field, wx, wz) : null;
+  if (sh && Math.hypot(sh.x - wx, sh.z - wz) < 0.2) {
+    nx = -sh.nx;
+    nz = -sh.nz;
+    wx = sh.x - nx * 0.022;
+    wz = sh.z - nz * 0.022;
+  }
+  const hx = wx + nx * 0.068 * s, hz = wz + nz * 0.068 * s; // centro da casa, terra adentro
+  if (Math.hypot(hx, hz) > INR - 0.13) return null;
+  // +z local (a porta) corre ao longo da margem.
+  const ry = yawTo(-nx, -nz);
+  return { hx, hz, wx, wz, ry, tx: -nz, tz: nx };
 }
 
 const distToPaths = (x: number, z: number, paths: Path[]) => nearestOnPaths(x, z, paths).d;
@@ -2735,6 +2762,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const shirt = (k: number) => tc(((seed >>> 0) + k) % 2 ? theme.ui.accent : shirts[((seed >>> 0) + k * 7) % shirts.length]);
 
   // --- Interações nas bordas: reservam um lugar perto da borda do setor.
+  /** O moinho d'água da interação já pôs a roda desta peça: a construção interna não ergue outra. */
+  let millWheel = false;
   for (const s of opts.synergies ?? []) {
     const [mx, mz] = edgeMid(s.sector);
     const x = mx * 0.64, z = mz * 0.64;
@@ -2760,8 +2789,24 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const sails = theme.mill === 'windmill' || theme.mill === 'tower';
       const sc = (sails ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
       const face = Math.atan2(-mx, -mz); // +z local (porta e pás) voltado para o centro da peça
+      // Moinho d'água (`Theme.millByWater`): com rio de caminho na peça (não lago), a casa fica na margem mais perto do setor e a
+      // roda gira na corrente, com o eixo para a água. Sem sorteio: só as bordas e o rio decidem. Uma roda só por peça.
+      const wm = theme.millByWater && !millWheel && water.paths.length && !(shape.lake && water.idx.length >= 2) ? waterMillSpot(x, z, water.paths, sc, field) : null;
+      if (wm) {
+        millWheel = true;
+        D('mill:water', wm.hx, 0, wm.hz, wm.ry, sc, WHITE);
+        D('wheel:mill', wm.wx, WATER_Y + (0.065 - 0.014) * sc, wm.wz, wm.ry, sc, WHITE, 'spin-x');
+        scaffold(wm.hx, wm.hz, wm.ry, 0.17 * sc, 0.2 * sc);
+        reserved.push([wm.hx, wm.hz, 0.15], [wm.wx, wm.wz, 0.1]);
+        D('fire', wm.hx + wm.tx * 0.17 * sc, 0, wm.hz + wm.tz * 0.17 * sc, wm.ry, 0.5, WHITE);
+        continue;
+      }
       D('mill', x, 0, z, face, sc, WHITE);
       scaffold(x, z, face, 0.17 * sc, sails || theme.mill === 'windpump' ? 0.34 * sc : 0.2 * sc);
+      if (theme.mill === 'engenho') {
+        // A roda do engenho (flanco +x da casa) é um kit à parte para girar, na mesma escala da casa.
+        D('wheel:engenho', x + Math.cos(face) * 0.083 * sc, groundY(x, z) + 0.04 * sc, z - Math.sin(face) * 0.083 * sc, face, sc, WHITE, 'spin-x');
+      }
       if (sails) {
         // Cubo das pás: à frente do capuz, na direção +z local do moinho.
         const fx = Math.sin(face) * 0.078 * sc, fz = Math.cos(face) * 0.078 * sc;
@@ -2965,7 +3010,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // --- Construções internas (sem pontos): moinho d'água, estação, silo, irrigação.
   const lush = new Set<number>();
   // A peça especial já tem a sua construção: nada de roda ou estação pequenas ao lado.
-  let watermill = !!opts.special;
+  let watermill = !!opts.special || millWheel;
   let station = road.idx.length === 1 || !!opts.special;
   let shaduf = !!opts.special;
   for (let i = 0; i < 6; i++) {
