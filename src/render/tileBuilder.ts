@@ -333,7 +333,11 @@ export interface BuildOpts {
   bandMargins?: number;
   /** Encostas (`core/hills.ts`): o perfil da peça nesta casa e giro, com as vizinhas assentadas. Sem isto o chão é plano, como sempre. */
   hill?: HillProfile;
-  /** O perfil da peça "na mão" (sem vizinhas): decide onde cada casa assenta, então ela não pula quando um encaixe sobe a encosta. */
+  /**
+   * O perfil da peça "na mão" (sem vizinhas): decide onde cada casa assenta, então ela não pula quando um encaixe sobe a encosta.
+   * Exceção: a casa `long` em encosta forte lê a encosta da hora para girar, encurtar ou recuar (`addHouse`); uma vizinha nova que
+   * mude o chão pode refazê-la no `rebakeHill`, sempre igual na jogada, no replay e na reconstrução (docs/propostas/d47).
+   */
   hand?: HillProfile;
   /**
    * Relevo e Terra com as Encostas: borda (origem) virada para o vazio. Em vez do paredão, a peça ganha a costa da base: a encosta
@@ -2798,8 +2802,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const sc = (sails ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
       const face = Math.atan2(-mx, -mz); // +z local (porta e pás) voltado para o centro da peça
       // Moinho d'água (`Theme.millByWater`): com rio de caminho na peça (não lago), a casa fica na margem mais perto do setor e a
-      // roda gira na corrente, com o eixo para a água. Sem sorteio: só as bordas e o rio decidem. Uma roda só por peça.
-      const wm = theme.millByWater && !millWheel && water.paths.length && !(shape.lake && water.idx.length >= 2) ? waterMillSpot(x, z, water.paths, sc, field) : null;
+      // roda gira na corrente, com o eixo para a água. Sem sorteio: só as bordas e o rio decidem. Uma roda só por peça: a peça
+      // especial (o moinho d'água grande) já tem a sua.
+      const wm = theme.millByWater && !opts.special && !millWheel && water.paths.length && !(shape.lake && water.idx.length >= 2) ? waterMillSpot(x, z, water.paths, sc, field) : null;
       if (wm) {
         millWheel = true;
         D('mill:water', wm.hx, 0, wm.hz, wm.ry, sc, WHITE);
@@ -6066,7 +6071,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
     // O eixo das pás acompanha a base do moinho; quem se move (pás, bichos, aldeões) lê a altura do chão na hora, na `Life`.
     for (const d of decos) {
-      if (d.anim === 'spin-z' && (d.key === 'sails' || d.key === 'rotor')) {
+      // A roda do engenho (spin-x) também: sem apoio ela subia pela cota do próprio ponto e se descolava da casa na encosta.
+      if ((d.anim === 'spin-z' && (d.key === 'sails' || d.key === 'rotor')) || (d.anim === 'spin-x' && d.key === 'wheel:engenho')) {
         const base = decos.find((o) => (o.key === 'mill' || o.key.startsWith('landmark')) && Math.hypot(o.x - d.x, o.z - d.z) < 0.35);
         if (base) d.support = [base.x, base.z];
       }

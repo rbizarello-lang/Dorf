@@ -10,6 +10,7 @@ import type * as THREE from 'three/webgpu';
 import { T } from '../src/core/tiles';
 import { Lib } from '../src/render/lib';
 import { buildTile } from '../src/render/tileBuilder';
+import { handHill } from '../src/core/hills';
 import { THEMES, themeById } from '../src/themes/themes';
 
 const lib = new Lib();
@@ -57,6 +58,18 @@ for (const id of ['novainglaterra', 'chamonix']) {
 }
 assert.ok(wet >= 20, `o moinho d'água aparece na maioria das peças com rio (${wet}/48)`);
 
+// Peça especial (o moinho d'água grande) com a interação do moinho: ela já tem a sua roda, então nem casa nem roda do moinho d'água
+// (a revisão do #282 achou duas casas cruzadas e duas rodas no mesmo rio).
+for (const id of ['novainglaterra', 'chamonix']) {
+  const theme = themeById(id);
+  lib.applyTheme(theme);
+  lib.setEra(1);
+  for (let seed = 1; seed <= 24; seed++) {
+    const b = buildTile(RIVER, seed * 104729, theme, { detail: 1, houses: lib.houseMeta, special: 'watermill', ...syn });
+    assert.ok(!b.decos.some((d) => d.key === 'mill:water' || d.key === 'wheel:mill'), `${id} ${seed}: a peça especial não ganha um segundo moinho d'água`);
+  }
+}
+
 // Temas sem o campo: nada de moinho d'água, com ou sem rio.
 for (const theme of THEMES.filter((t) => !t.millByWater)) {
   for (const edges of [RIVER, DRY]) {
@@ -78,6 +91,25 @@ for (const edges of [DRY, RIVER]) {
   assert.equal(wheel[0].ry, mill.ry);
   // No flanco +x da casa: 0,083 de escala 1,55 × 1,25 do centro.
   assert.ok(Math.abs(Math.hypot(wheel[0].x - mill.x, wheel[0].z - mill.z) - 0.083 * mill.sx) < 1e-6, 'roda no flanco da casa');
+}
+
+// Na encosta, a roda do engenho gira apoiada na base da casa (como as pás no moinho de vento): a `Life` soma a cota do chão ali.
+{
+  const theme = themeById('brasil');
+  lib.applyTheme(theme);
+  lib.setEra(1);
+  let n = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const def = { edges: DRY, seed: seed * 6007 };
+    const hill = handHill(def as never);
+    const b = buildTile(DRY, def.seed, theme, { detail: 1, houses: lib.houseMeta, hill, hand: hill, ...syn });
+    const mill = b.decos.find((d) => d.key === 'mill');
+    const wheel = b.decos.find((d) => d.key === 'wheel:engenho');
+    if (!mill || !wheel) continue;
+    n++;
+    assert.deepEqual(wheel.support, [mill.x, mill.z], `semente ${def.seed}: a roda do engenho se apoia na casa`);
+  }
+  assert.ok(n >= 6, `engenhos na encosta conferidos (${n})`);
 }
 
 // Os kits novos existem onde devem e pesam o que o orçamento diz.
