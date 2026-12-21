@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu';
-import type { Prims } from './inverno';
 import { lathe, loft, secY, type SPart, type V3 } from './escultura';
 
 // Casas escavadas da Capadócia bizantina (estudo da arquitetura, dezembro de 2026, docs/propostas/arquitetura/): nos
@@ -77,13 +76,27 @@ function horseshoe(x: number, y: number, z: number, w: number, h: number, seg = 
   return [new THREE.PlaneGeometry(w * 0.86, h).translate(x, y + h / 2, z), new THREE.CircleGeometry(w / 2, seg, -over, Math.PI + 2 * over).translate(x, y + h, z)];
 }
 
+/** Soleira de pedra diante da porta: só a face de cima e a da frente (o fundo no chão não se vê). */
+function sill(w: number, d: number, z: number): THREE.BufferGeometry[] {
+  const h = 0.004;
+  return [new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(0, h, z), new THREE.PlaneGeometry(w, h).translate(0, h / 2, z + d / 2)];
+}
+
+/**
+ * Os vidros primeiro: a luz de cada janela é lida em pares de triângulos alinhados de 6 em 6 vértices (`tests/vbuf.ts`), e a
+ * rocha tem contas ímpares de triângulos (os anéis que se fecham num ponto). Cada vidro tem número par de triângulos.
+ */
+function glassFirst(parts: SPart[]): SPart[] {
+  return [...parts.filter((p) => p.glow), ...parts.filter((p) => !p.glow)];
+}
+
 /** Cruz pintada de ocre na rocha, de braços iguais. */
 function cross(x: number, y: number, z: number, s: number): THREE.BufferGeometry[] {
   return [new THREE.PlaneGeometry(s * 0.28, s).translate(x, y, z), new THREE.PlaneGeometry(s, s * 0.28).translate(x, y, z)];
 }
 
 /** Parede (`part = 'wall'`) ou telhado (`'roof'`) de uma casa escavada. */
-export function carvedParts(P: Prims, style: CarvedRoof, part: 'wall' | 'roof', o: CarvedOpts): SPart[] {
+export function carvedParts(style: CarvedRoof, part: 'wall' | 'roof', o: CarvedOpts): SPart[] {
   const parts: SPart[] = [];
   const add = (geo: THREE.BufferGeometry | THREE.BufferGeometry[], color: Col, extra: Partial<SPart> = {}) => {
     for (const g of Array.isArray(geo) ? geo : [geo]) parts.push({ geo: g, color, ...extra });
@@ -97,10 +110,11 @@ export function carvedParts(P: Prims, style: CarvedRoof, part: 'wall' | 'roof', 
     const prof: [number, number][] = [[r * 1.14, 0], [r, H * 0.06], [r * 0.9, H * 0.2], [r * 0.7, H * 0.5], [r * 0.5, H * 0.72], [r * 0.42, H * neck], [0, H * neck]];
     if (part === 'roof') {
       // O chapéu de basalto, um pouco tombado, como nas chaminés de Paşabağ.
-      add(lathe([[r * 0.66, 0], [r * 0.62, r * 0.22], [r * 0.32, r * 0.5], [0, r * 0.6]], o.far ? 6 : 9).rotateZ(0.06).translate(0, H * neck - r * 0.05, 0), '#ffffff', { tint: 1, soft: 50 });
+      add(lathe([[r * 0.66, 0], [r * 0.62, r * 0.22], [r * 0.32, r * 0.5], [0, r * 0.6]], 8).rotateZ(0.06).translate(0, H * neck - r * 0.05, 0), '#ffffff', { tint: 1, soft: 50 });
       return parts;
     }
-    add(lathe(prof, seg), stone, { ...rock, grad: [1.06, 0.88, 0, H] });
+    // Sem o fundo: a rocha nasce do chão (o fundo voltado para baixo só pesaria).
+    add(loft(prof.map(([rr, y]) => secY(y, rr, rr, seg)), [false, false]), stone, { ...rock, grad: [1.06, 0.88, 0, H] });
     // Raio do fuste na altura y: os vãos encostam na face e se inclinam com ela.
     const rAt = (y: number) => {
       for (let i = 1; i < prof.length; i++) if (y <= prof[i][1]) return prof[i - 1][0] + ((prof[i][0] - prof[i - 1][0]) * (y - prof[i - 1][1])) / (prof[i][1] - prof[i - 1][1]);
@@ -112,15 +126,15 @@ export function carvedParts(P: Prims, style: CarvedRoof, part: 'wall' | 'roof', 
     };
     add(onCone(arch(0, 0, 0, 0.022, 0.026), 0, 0, 0.034), HOLE);
     add(onCone(arch(0, 0.085, 0, 0.012, 0.012), 0.35, 0.085, 0.018), o.win, lit);
-    if (!o.far) add(onCone(arch(0, 0.125, 0, 0.009, 0.01), -0.6, 0.125, 0.014), o.painted ? o.win : HOLE, o.painted ? lit : {});
+    add(onCone(arch(0, 0.125, 0, 0.009, 0.01), -0.6, 0.125, 0.014), o.painted ? o.win : HOLE, o.painted ? lit : {});
     if (o.painted && !o.far) {
       add(onCone(cross(0, 0.058, 0, 0.012), 0, 0.052, 0.012), OCHRE);
       // Os buracos de pombo no pescoço da chaminé.
       for (let i = 0; i < 4; i++) add(onCone([new THREE.PlaneGeometry(0.004, 0.005).translate(0, 0.148, 0)], 1.2 + i * 0.32, 0.146, 0.006), HOLE);
     }
     // A soleira de pedra diante da porta.
-    add(P.box(0.03, 0.004, 0.014, 0, 0, rAt(0) + 0.004), '#bfa88c');
-    return parts;
+    add(sill(0.03, 0.014, rAt(0) + 0.004), '#bfa88c');
+    return glassFirst(parts);
   }
   const m = style === 'rocha' ? ROCHA : PATIO;
   const pw = style === 'rocha' ? 2.6 : 3.4;
@@ -143,8 +157,8 @@ export function carvedParts(P: Prims, style: CarvedRoof, part: 'wall' | 'roof', 
         for (let i = 0; i < 5; i++) add(new THREE.PlaneGeometry(0.005, 0.006).translate(-0.024 + i * 0.012, 0.088, z), HOLE);
       }
     }
-    add(P.box(0.034, 0.005, 0.014, 0, 0, m.zf + 0.006), '#bfa88c');
-    return parts;
+    add(sill(0.034, 0.014, m.zf + 0.006), '#bfa88c');
+    return glassFirst(parts);
   }
   // Conjunto de pátio: as alas de rocha que fecham o pátio dos dois lados e a fachada alta do fundo, com o térreo de arcos
   // cegos e a porta no meio, a faixa entre os registros e o registro de cima com as janelas acesas entre os arcos.
@@ -162,7 +176,7 @@ export function carvedParts(P: Prims, style: CarvedRoof, part: 'wall' | 'roof', 
   add(new THREE.PlaneGeometry(0.17, 0.004).translate(0, 0.05, z), o.painted ? OCHRE : SHADE, o.painted ? {} : { tint: 1 });
   const upper = [-0.075, -0.045, -0.015, 0.015, 0.045, 0.075];
   upper.forEach((x, i) => {
-    if (i === 1 || i === 4) add(horseshoe(x, 0.058, zz, 0.014, 0.016, 5), o.win, lit);
+    if (i === 1 || i === 4) add(horseshoe(x, 0.058, zz, 0.014, 0.016, 6), o.win, lit);
     else if (!o.far) add(horseshoe(x, 0.058, z, 0.018, 0.02, 5), SHADE, { tint: 1 });
   });
   if (o.painted && !o.far) {
@@ -171,5 +185,5 @@ export function carvedParts(P: Prims, style: CarvedRoof, part: 'wall' | 'roof', 
   }
   // Chão batido do pátio, um tom acima do chão da vila.
   add(new THREE.PlaneGeometry(0.16, 0.05).rotateX(-Math.PI / 2).translate(0, 0.0015, m.zf + 0.026), '#e4d6c0');
-  return parts;
+  return glassFirst(parts);
 }

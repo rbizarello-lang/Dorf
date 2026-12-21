@@ -855,7 +855,7 @@ function trimFor(style: BodyStyle, trim: Col, w: number, h: number, d: number, b
 function wallGeometry(k: HouseKind, win: Col, far = false) {
   // Casa escavada da Capadócia: a rocha com a fachada talhada sai inteira do kit (a primeira era, sem `trim`, é a cela crua).
   if (CARVED_ROOFS.has(k.roof)) {
-    const g = sculpt(PRIMS, carvedParts(PRIMS, k.roof as CarvedRoof, 'wall', { tone: k.tone, win, door: doorColor(k), bright: k.bright ?? 1, painted: !!k.trim, far }));
+    const g = sculpt(PRIMS, carvedParts(k.roof as CarvedRoof, 'wall', { tone: k.tone, win, door: doorColor(k), bright: k.bright ?? 1, painted: !!k.trim, far }));
     return k.scale ? g.scale(k.scale, k.scale, k.scale) : g;
   }
   const { w, h, d } = BODY[k.body];
@@ -1008,7 +1008,7 @@ function houseRoof(k: HouseKind, far = false) {
 function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, pennant?: Col, architecture?: HouseKind['architecture'], far = false): { geo: THREE.BufferGeometry; top: number; chim: [number, number, number] | null } {
   // Casa escavada da Capadócia (kits/escavadas.ts): o telhado é o alto da rocha ou o chapéu de basalto da chaminé.
   if (CARVED_ROOFS.has(style)) {
-    const geo = sculpt(PRIMS, carvedParts(PRIMS, style as CarvedRoof, 'roof', { win: '#fff', door: DOOR, bright: 1, painted: false, far }));
+    const geo = sculpt(PRIMS, carvedParts(style as CarvedRoof, 'roof', { win: '#fff', door: DOOR, bright: 1, painted: false, far }));
     return { geo, top: carvedTop(style as CarvedRoof), chim: null };
   }
   const { w, h, d } = BODY[body];
