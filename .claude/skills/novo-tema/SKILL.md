@@ -17,7 +17,7 @@ O renderizador desenha os kits e o tema escolhe e colore (invariante 8). O que n
 
 1. Copie o tema mais parecido de `src/themes/` para `src/themes/<id>.ts` e acrescente-o a `THEMES` em `src/themes/themes.ts` (a Holanda fica primeiro: é o padrão). O menu agrupa pelo campo `period` sozinho.
 2. Troque `id`, nomes, cores, kits e a gradação (`grade`: tom das sombras, dos realces e saturação).
-3. Dê ao tema o que todo tema tem hoje, para ele não ler como cópia: casas por era (`houses`, `early`, `roofAt`), marco e Centro (`landmark`, `center`), mata própria (`forest`, com formas que só ele usa), as duas aves (`migration` e `skyBirds`), a luz de rua (`streetLight`), os detalhes vivos (`details`), a fauna e, se couber, relevo e cordilheira (`relief`, `relief.range`).
+3. Dê ao tema o que todo tema tem hoje, para ele não ler como cópia: casas por era (`houses`, `early`, `roofAt`, `trimAt`), marco e Centro (`landmark`, `center`), mata própria (`forest`, com formas que só ele usa), as duas aves (`migration` e `skyBirds`), a luz de rua (`streetLight`), os detalhes vivos (`details`), a fauna e, se couber, relevo e cordilheira (`relief`, `relief.range`).
 4. Kit novo que o tema pede: skill `novo-kit`. Destaque (marco, maravilha, segredo) é esculpido com `kits/escultura.ts` e tem tamanho de jogo; nada de elemento montado de caixas.
 5. `rules` próprias só se o tema mudar a regra: aí rode `npm test` (o `tests/logic.ts` joga todos os `THEMES`) e leia a skill `mudar-regra` (mudar as `rules` de um tema que já existe altera o replay e pede `SAVE_VERSION`).
 6. Acrescente o tema em `scripts/screenshots.mjs` e `scripts/weather.mjs`.

@@ -8,8 +8,9 @@ import type { HouseKind, Theme } from './types';
 //
 // Um fiorde no meio do inverno, sem data: o campo de cultivo virou LAGO CONGELADO (rachaduras, buracos de
 // pesca, tenda e varal de peixe seco), a trilha é de trenó puxado por rena, a noite tem aurora boreal e
-// a maravilha é uma stavkirke. Os kits novos estão em src/render/kits/inverno.ts. O que ainda falta
-// (casa de sauna, segundo marco, neve de telhado por shader) está em docs/TEMAS.md.
+// a maravilha é a stavkirke de Heddal. Os kits estão em src/render/kits/inverno.ts, nordico.ts (o Centro da vila) e
+// heddal.ts (a maravilha); a arquitetura, em docs/propostas/arquitetura/. O que ainda falta (casa de sauna, segundo
+// marco) está em docs/TEMAS.md.
 
 /** As casas de antes do estudo da arquitetura (`?arquitetura=base`, docs/propostas/arquitetura/). */
 const HOUSES_BEFORE: HouseKind[] = [
@@ -83,20 +84,25 @@ export const inverno: Theme = {
   },
   trunk: '#4b3a30',
   treesPerSector: [5, 8],
+  // Estudo da arquitetura (docs/propostas/arquitetura/): as eras contam a história. No Sítio, só casas longas de troncos e turfa
+  // (`early`); no Vilarejo, as casas de troncos com turfa e a abertura de fumaça na cumeeira (`trimAt`, `roofAt`); no Entreposto
+  // chega a tábua pintada de vermelho de Falun, ocre, branco e amarelo, com o telhado de tabuinha alcatroada ou de telha e a
+  // chaminé de pedra (o tijolo é de outro lugar), e a casa comprida de tábua sobe para sobrado. A casa longa de turfa fica em todas.
   houses: [
-    // Stuga vermelha (falu) de moldura branca. Pelo menos três cores de telhado escuras: telhado branco
-    // sobre chão branco é o risco de legibilidade do tema (a neve de telhado virá do shader). Telhado de
-    // uma família só, quente contra a neve fria: telha de madeira alcatroada (marrom quase preto), um
-    // vermelho de chapa e a turfa seca; o azul-ardósia e o verde se anulavam com o marrom (item 2.1).
-    { weight: 0.32, body: 'cottage', roof: 'gable', walls: ['#9a3b2e', '#8c4a2c', '#6b3a2e', '#b8863a', '#d6ad55', '#d8c8a8', '#c9a77c'], roofs: ['#4a3c32', '#3c3029', '#56463a', '#8a3a2a', '#4e3e34', '#f4f7fb'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: true },
-    // Casa longa de turfa (Vikings): telhado de grama seca, com um toque de neve.
-    { weight: 0.3, body: 'long', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630', '#b89870'], roofs: ['#6e6a48', '#7a7450', '#625e40', '#74704c', '#cfdbe3'], trim: '#4a3626', trimStyle: 'tabuado', chimney: true },
-    { weight: 0.16, body: 'long', roof: 'gable', walls: ['#9a3b2e', '#7a2e24', '#d8c8a8', '#b8863a', '#d6ad55'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#5a4a3c', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: true },
-    // Estabur e celeiro de turfa; casa de mercador de Bergen, estreita e alta.
-    { weight: 0.1, body: 'annex', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630'], roofs: ['#6e6a48', '#7a7450', '#625e40', '#74704c'], trim: '#4a3626', trimStyle: 'tabuado', chimney: true, minor: true },
-    { weight: 0.08, body: 'tall', roof: 'steep', walls: ['#9a3b2e', '#b8863a', '#d6ad55', '#d8c8a8', '#6b3a2e'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: true, minor: true },
+    // Stuga: troncos e turfa no Vilarejo, depois a tábua vermelha (falu) de moldura branca. Telhado de uma família só, quente
+    // contra a neve fria: tabuinha alcatroada (marrom quase preto), um vermelho de telha e o branco raro.
+    { weight: 0.32, body: 'cottage', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#8c4a2c', '#6b3a2e', '#b8863a', '#d6ad55', '#d8c8a8', '#c9a77c'], roofs: ['#4a3c32', '#3c3029', '#56463a', '#8a3a2a', '#4e3e34', '#f4f7fb'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra' },
+    // Casa longa de troncos e turfa (dos vikings ao século XIX): relva no telhado inteiro e a fumaça pela cumeeira.
+    { weight: 0.3, body: 'long', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630', '#b89870'], roofs: ['#6e6a48', '#7a7450', '#625e40', '#74704c'], trim: '#4a3626', trimStyle: 'laft', chimney: true },
+    { weight: 0.16, body: 'long', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#7a2e24', '#d8c8a8', '#b8863a', '#d6ad55'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#5a4a3c', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra' },
+    // Casa de troncos e turfa com o estabur encostado; a casa de mercador de Bergen, estreita e alta, que no Vilarejo é o loft de
+    // troncos. (A chaminé fica: tirá-la mudaria os sorteios da peça e o antes e depois de `?arquitetura=base` sairia em outra vila.)
+    { weight: 0.1, body: 'annex', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630'], roofs: ['#6e6a48', '#7a7450', '#625e40', '#74704c'], trim: '#4a3626', trimStyle: 'laft', chimney: true, minor: true },
+    { weight: 0.08, body: 'tall', roof: 'steep', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#b8863a', '#d6ad55', '#d8c8a8', '#6b3a2e'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra', minor: true },
   ],
-  archBefore: { houses: HOUSES_BEFORE },
+  // O Sítio: casas longas de troncos sob a turfa, um pouco menores, a madeira ainda crua.
+  early: { roof: 'turf', trimStyle: 'laft', trim: '#4a3626', tone: '#e6dccb', scale: 0.88 },
+  archBefore: { houses: HOUSES_BEFORE, early: undefined, center: 'hall', centerScale: undefined, wonder: { name: 'Grande Stavkirke', core: 'stave', colors: ['#4a3226', '#3d4652', '#c9a24a'] } },
   landmark: 'stave',
   landmarkChance: 0.1,
   landmarkColors: ['#4a2e22', '#2e2420', '#c9a24a'],
@@ -215,9 +221,10 @@ export const inverno: Theme = {
   blessingNames: { cartographers: 'Navegadores', builders: 'Construtores de salões', pilgrims: 'Escaldos' },
   folk: { skin: '#e8c4a8', hat: 'hood', hatColor: '#a83a2e' },
   music: { scale: [0, 2, 3, 5, 7, 8, 10], timbre: 'pluck' },
-  wonder: { name: 'Grande Stavkirke', core: 'stave', colors: ['#4a3226', '#3d4652', '#c9a24a'] },
+  wonder: { name: 'Stavkirke de Heddal', core: 'heddal', colors: ['#4a3226', '#3d4652', '#c9a24a'] },
   eras: ['Sítio', 'Vilarejo', 'Entreposto', 'Burgo'],
-  center: 'hall',
+  center: 'tun',
+  centerScale: 2,
   // Regras v15: saem as 55 peças, a chance menor de missão e o +3 por serraria (bônus de interação baixa o placar); com a
   // produção das construções, 52 peças e taiga +2 passavam da meta de ±8% (docs/propostas/regras/PLANO.md).
   rules: { matchBonus: { [T.Forest]: 3 }, seasonLock: 3 },

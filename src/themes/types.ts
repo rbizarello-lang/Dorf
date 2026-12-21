@@ -97,7 +97,7 @@ export type RoofStyle =
   | 'chamine' // cela escavada numa chaminé de fada, com o chapéu de basalto no lugar do telhado (use com `round`)
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
-export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya' | 'persiana';
+export type TrimStyle = 'laft' | 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya' | 'persiana';
 
 export interface HouseKind {
   weight: number;
@@ -120,7 +120,9 @@ export interface HouseKind {
    * floreira de gerânios (o chalé alpino; use com `base`); 'esgrafito' = parede de cal riscada na cor do `trim`: cunhais de blocos
    * alternados, friso de losangos, portão em arco e, no sobrado, o balcão fechado (a casa engadina); 'pedra' = pedra aparente,
    * com verga clara e o balcão de madeira aberto com o milho a secar (a casa do Vale de Aosta e do Ticino). 'batente' = a casa caiada de
-   * Deir el-Medina: só o batente e a verga da porta na cor do `trim`, um friso ocre fino sob o parapeito e as janelas pequenas e altas, em fenda. 'rotula' = o casario mineiro: cunhais e cimalha de madeira pintada e, no sobrado, o balcão de madeira de peitoril em treliça. 'machiya' = a casa de comerciante do Japão de Edo: treliça de ripas e cortina de pano no térreo, alpendre de telha entre os andares e o andar de cima baixo, de reboco claro com janelas de fenda; no corpo `cube`, o armazém caiado de rodapé escuro. 'persiana' = a casa provençal: reboco sem cunhais pintados, moldura de pedra clara nas janelas e na porta, e a cor do `trim` nas persianas de madeira abertas dos dois lados de cada janela; na casa de aldeia alta, a trave de polia do sótão; no mas comprido, a parreira armada na frente; no sobrado (a bastide), os cunhais de pedra e o patamar de dois degraus. O estilo também decide o sobrado que
+   * Deir el-Medina: só o batente e a verga da porta na cor do `trim`, um friso ocre fino sob o parapeito e as janelas pequenas e altas, em fenda. 'rotula' = o casario mineiro: cunhais e cimalha de madeira pintada e, no sobrado, o balcão de madeira de peitoril em treliça. 'machiya' = a casa de comerciante do Japão de Edo: treliça de ripas e cortina de pano no térreo, alpendre de telha entre os andares e o andar de cima baixo, de reboco claro com janelas de fenda; no corpo `cube`, o armazém caiado de rodapé escuro. 'persiana' = a casa provençal: reboco sem cunhais pintados, moldura de pedra clara nas janelas e na porta, e a cor do `trim` nas persianas de madeira abertas dos dois lados de cada janela; na casa de aldeia alta, a trave de polia do sótão; no mas comprido, a parreira armada na frente; no sobrado (a bastide), os cunhais de pedra e o patamar de dois degraus. 'laft' = a casa de troncos deitados nórdica: a parede é de
+   * madeira natural (a cor sorteada não a tinge), com as juntas escuras entre os troncos, as cabeças cruzadas nos cantos e a esquadria
+   * de madeira, sem moldura pintada (a cor do `trim` fica para a tábua pintada das eras seguintes). O estilo também decide o sobrado que
    * sobe na terceira era (`src/themes/progress.ts`).
    */
   trimStyle?: TrimStyle;
@@ -131,8 +133,11 @@ export interface HouseKind {
   base?: string;
   /** Cor da porta. Omitir = a madeira do `trim` escurecida (ou marrom, sem `trim`). */
   door?: string;
-  /** Chaminé com fumaça. */
-  chimney?: boolean;
+  /**
+   * Chaminé com fumaça. `'pedra'` = chaminé de pedra cinza com a laje por cima (a casa de tábua nórdica). Sob telhado de turfa
+   * (`roof: 'turf'`) não há chaminé: a fumaça sai da abertura na cumeeira (o *ljore* da casa longa).
+   */
+  chimney?: boolean | 'pedra';
   /** Variante rara de silhueta: fica de fora da escolha do sobrado da terceira era (`risingKind`). */
   minor?: boolean;
   /**
@@ -141,6 +146,11 @@ export interface HouseKind {
    * era fica com `Theme.early`. Só a geometria muda (`housesAtEra`): lugar, cor e número de casas ficam.
    */
   roofAt?: Partial<Record<1 | 2 | 3, RoofStyle>>;
+  /**
+   * O acabamento deste tipo nas eras em que o dele ainda não existia, como o `roofAt`: `{ 1: 'laft' }` = casa de troncos na segunda
+   * era e o `trimStyle` do tipo (a tábua pintada) da terceira em diante. Só a geometria muda.
+   */
+  trimAt?: Partial<Record<1 | 2 | 3, TrimStyle>>;
   // Os campos abaixo vêm da era da vila (src/themes/progress.ts); o tema não precisa escrevê-los.
   /** Escala da casa inteira (padrão 1). */
   scale?: number;
@@ -179,6 +189,7 @@ type WonderCore =
   | 'landwasser' // viaduto ferroviário de seis arcos de pedra, em curva, com a boca do túnel no paredão
   | 'rings' // terraços circulares em degraus
   | 'stave' // grande stavkirke: nave, três torres escalonadas, galeria e cabeças de dragão
+  | 'heddal' // stavkirke de Heddal, esculpida: nave e coro em cascata de telhados de ripas, três torres de agulha, galeria de arcadas em volta e as cabeças de dragão nas empenas
   | 'roundbarn' // celeiro redondo de pedra dos Shakers: tambor, telhado cônico, lanternim e rampa
   | 'papas' // Palácio dos Papas de Avignon: fachada de arcos ogivais, portal entre torrinhas, torres de ameias e a catedral com a Virgem dourada
   | 'matosinhos' // santuário do Bom Jesus de Matosinhos (Congonhas): igreja de duas torres no alto do adro murado, a escadaria com os doze profetas e as capelas dos Passos na ladeira
@@ -208,6 +219,7 @@ export type CenterCrown =
   | 'patio' // a mesma sequência pelo rigor da época (séculos X e XI, docs/propostas/arquitetura/): o pombal sem a pintura de cal, o lagar escavado e a cisterna, e o mosteiro de pátio talhado na rocha, de fachada em arcadas de ferradura, no lugar do casarão otomano
   | 'green' // a sequência da Nova Inglaterra: a cabana de troncos com o poço de vara, o armazém de tábua vermelha, a casa da câmara de colunas no gramado cercado e a cidade do moinho, com o coreto e a fiação de tijolo
   | 'praca' // a sequência da Provença: a fonte entre cabanons sob os plátanos, o mercado coberto, a prefeitura de aldeia com o campanário de ferro e a prefeitura grande com a torre do relógio, a fonte de quatro bicas e o café
+  | 'tun' // a sequência do Norte: o sítio de casas longas de turfa em volta do fogo, o salão do chefe em forma de barco com as cabeças de dragão, o entreposto de armazéns de tábua sobre o cais com o guindaste e a fileira de casas de empena de Bryggen com a igreja branca
   | 'waag'; // a sequência das cidades de canal: casas de tábua em volta do poço, casa da balança, prefeitura de empena e a Waag de torreões
 
 export type Landmark =
