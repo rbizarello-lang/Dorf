@@ -26,7 +26,6 @@ node scripts/pwa.mjs http://127.0.0.1:4173/   # depois do build e com o dist ser
 node scripts/artifact.mjs   # depois do build: dist/artifact/retalhos.html (formato de página publicável)
 node scripts/memoria.mjs    # depois do build e com o dist servido: memória JS de 300 peças depois da coleta de lixo e a origem dos vetores vivos (num build sem minificar a origem sai legível; ver o cabeçalho)
 node scripts/shaders.mjs    # idem: programas de shader compilados até poder jogar, por nível (o que segura a abertura e dá soluço na 1ª aparição de um kit)
-node scripts/modelos.mjs kenney=<pasta> quaternius=<pasta> fazenda=<pasta> kaykit=<pasta>   # piloto de modelos prontos: converte os modelos da lista `MODELOS` do script (acervos CC0, fora do repositório) e grava `src/render/kits/modelos.data.ts`; com `--cores` só lista triângulos, tamanho e cores de cada um
 node scripts/marcos.mjs despeja && node scripts/marcos.mjs confere   # marcos da A7: roda os geradores do Blender (`BLENDER=<blender>` ou `BPY=<python com o pacote bpy>`; `pip install bpy==5.2.2` num Python 3.13 serve) e despeja polígonos e triângulos finais em .cache/marcos-a7/despejo/; `confere` compara as 34 malhas do jogo vértice a vértice, face a face, cor e diagonal com as do Blender; `grava` refaz `src/render/kits/marcos.data.ts` depois de mudar `marcos.py` ou `paisagens.py` (o sha256 dos dois fica no cabeçalho)
 ```
 
