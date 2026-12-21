@@ -183,10 +183,10 @@ export const U = {
   /** Força do vento do tema (1 = o balanço de sempre). */
   gust: uniform(1),
   /**
-   * Um vento só (`?vento=1`, A4 da direção de arte): 1 = copas e plantações dobram com a mesma mancha de rajada que corre no chão,
-   * e nuvens, calombos dos cúmulos e névoa andam no rumo do vento (`core/worldRhythm.ts`). 0 = o vento de antes.
+   * Um vento só (A4 da direção de arte, padrão desde 21/12/2026): 1 = copas e plantações dobram com a mesma mancha de rajada que corre
+   * no chão, e nuvens, calombos dos cúmulos e névoa andam no rumo do vento (`core/worldRhythm.ts`). 0 = o vento de antes (`?vento=0`).
    */
-  oneWind: uniform(0),
+  oneWind: uniform(1),
   /** Brisa (`?brisa=1`, A12): 1 faz o pano das bandeiras tremular (`flagFlap`); 0 = o pano parado de sempre. */
   brisa: uniform(0),
   /** Várzea (Theme.floodplain): 1 liga a cor fértil perto do rio (0 na pilha e nos temas sem ela), alcance em unidades do mundo e a cor. */
