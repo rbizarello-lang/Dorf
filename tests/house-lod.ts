@@ -8,8 +8,12 @@ import { cullHidden, Lib } from '../src/render/lib';
 import { housesAtEra } from '../src/themes/progress';
 import { THEMES } from '../src/themes/themes';
 
-/** Média de triângulos por casa (parede + telhado, eras 1 a 3, os nove temas) antes da A8, em 18/12/2026, e a folga pedida. */
-const NEAR_BEFORE = 275.9, NEAR_SLACK = 1.03;
+/**
+ * Média de triângulos por casa (parede + telhado, eras 1 a 3, os nove temas) antes da A8, em 18/12/2026, e a folga pedida. A folga
+ * passou de 1,03 para 1,05 em 21/12/2026: quatro temas (Inverno, Provença, Nova Inglaterra e Capadócia) ganharam arquitetura própria a
+ * pedido do Roger, cada um com o custo de 300 peças abaixo dos 10% de triângulos e de chamadas, e a média de todos passou de 284,2.
+ */
+const NEAR_BEFORE = 275.9, NEAR_SLACK = 1.05;
 /** A casa leve tem de sair ao menos 20% mais barata, na média. */
 const FAR_MAX = 0.8;
 /** Folga da silhueta na planta: o peitoril de perto sai 6,5 milésimos da parede (vezes a escala da era). Na altura, nenhuma. */

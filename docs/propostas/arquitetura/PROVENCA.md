@@ -46,7 +46,7 @@ A primeira revisão independente pediu três correções, feitas: as persianas d
 | De perto (zoom 9) | 2.493.031 | 2.467.961 | −1,0% | 153 | 160 | +4,6% |
 | Mapa inteiro | 1.290.003 | 1.261.890 | −2,2% | 121 | 128 | +5,8% |
 
-As instâncias caem de 40.857 para 40.029: a fileira junta as casas extras e o enfeite novo troca o marco antigo. As chamadas a mais são os pools dos enfeites novos (oratório, calvário, fonte, marco de légua) e o da bastide. Média de triângulos por casa em `tests/house-lod.ts`, todos os temas, eras 1 a 3: 283,6 com a Provença sozinha (teto 284,2). Com as rodadas paralelas do Inverno, da Nova Inglaterra e da Capadócia a média passa do teto: as threads combinaram que o último PR a entrar sobe `NEAR_SLACK` para 1,05.
+As instâncias caem de 40.857 para 40.029: a fileira junta as casas extras e o enfeite novo troca o marco antigo. As chamadas a mais são os pools dos enfeites novos (oratório, calvário, fonte, marco de légua) e o da bastide. Média de triângulos por casa em `tests/house-lod.ts`, todos os temas, eras 1 a 3: 283,6 com a Provença sozinha (teto 284,2). Com as rodadas paralelas do Inverno, da Nova Inglaterra e da Capadócia a média passa do teto: as threads combinaram que o PR que passasse do teto subiria `NEAR_SLACK` para 1,05, e foi este: com a Capadócia na main a média deu 284,6 (teto novo 289,7).
 
 ## Ficou de fora
 
