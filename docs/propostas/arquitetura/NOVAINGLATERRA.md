@@ -23,17 +23,35 @@ tema e não mudam aqui.
   chaminé grande de tijolo no meio da cumeeira (a lareira central). Algumas de telha de madeira sem pintura, cinza do tempo.
 - **N3, o Revival Grego (`roof: 'grega'`):** a casa de 1830 a 1860, a mais comum nas vilas de Vermont: a empena virada para a
   rua como o frontão de um templo, com a cornija horizontal fechando o triângulo, o friso largo sob o beiral e as pilastras
-  nos cantos. É o tipo que vira sobrado na terceira era (a casa de dois andares de frontão).
+  nos cantos. No Povoado ainda é Cape; da Vila da praça em diante é o sobrado de dois andares de frontão (o tipo que sobe).
 - **N4, a saltbox (`roof: 'saltbox'`):** dois andares na frente e a água de trás comprida, a casa colonial que a vila herdou do
   século XVIII; chaminé central.
 - **N5, o sobrado Federal (`roof: 'federal'`):** cinco vãos simétricos, quatro águas baixas com cumeeira (não a pirâmide de antes),
   cimalha branca e as chaminés de tijolo nas duas pontas; branco, amarelo-Federal ou tijolo.
 - **N6, a cabana de troncos na primeira era (`Theme.early`, `trimStyle: 'troncos'`):** a casa da fronteira de Vermont nas décadas de
   1760 a 1790, de troncos deitados com os cantos de toras cruzadas, no lugar da casa de Plymouth.
-- **N7, eras ligadas:** a Clareira é de cabanas de troncos; o Povoado, de casas Cape, saltbox e Federal; na Vila da praça a casa
-  Cape de frontão vira Revival Grego e uma delas sobe para o sobrado de frontão; na Cidade do moinho as janelas acendem mais.
+- **N7, eras ligadas:** a Clareira é de cabanas de troncos; o Povoado, de casas Cape, saltbox e Federal; na Vila da praça um dos
+  tipos de Cape vira o sobrado de frontão do Revival Grego; na Cidade do moinho as janelas acendem mais.
   Sem a flâmula da última era nos sobrados (`Theme.pennants: false`): bandeira no telhado de casa não é do lugar.
 - **Celeiro:** o celeiro comprido de tábuas vermelhas fica, com os cunhais brancos; não sobe para sobrado (`minor`).
+
+## Conferência das fontes
+
+Um agente conferiu as afirmações acima com busca na web (21/12; só títulos e endereços, as páginas não foram abertas, então tudo
+aqui é [C] no sentido do `ESTUDO.md`). Confirmados: a Cape, a saltbox, o Federal, o Revival Grego dominante de 1830 a 1860
+([UVM, Greek Revival](https://landscape.uvm.edu/landscape_new/dating/residential_architecture/greek_revival.php)) e a cabana de
+troncos da fronteira (a Hyde Log Cabin, c. 1783). Com ressalva, e o que mudou por isso:
+
+- **A casa branca** só se firma com o Revival Grego; antes muita casa ficava sem pintura ou em cor de terra. Por isso a Cape e a
+  saltbox sorteiam também o cinza da tábua sem pintura, o vermelho-terra e o amarelo, e o frontão é só branco.
+- **As persianas verde-escuras e pretas** são mais da segunda metade do século XIX; as da época eram mais de almofada que de
+  venezianas. Ficaram (é o que faz a casa ler como da Nova Inglaterra de longe), desenhadas lisas, sem venezianas.
+- **A telha de madeira sem pintura nas paredes** é de Cape Cod, não de Vermont: a parede é sempre de tábua sobreposta.
+- **O alicerce** de granito ou de pedra do campo: o alicerce baixo, cinza, vale para os dois.
+
+## Custo e testes
+
+Ver o `RELATORIO.md`, seção da Nova Inglaterra.
 
 ## Ficou de fora
 
