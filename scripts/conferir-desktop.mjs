@@ -25,7 +25,15 @@ const open = async (url) => {
 
 async function play() {
   const p = await open('mode=zen&theme=holanda&seed=7&quality=medium&webgl');
-  const click = (selector) => p.locator(selector).first().click();
+  // Na interface costurada (o padrão) Nova partida, Acessibilidade e Como jogar moram no menu ⋯.
+  const click = async (selector) => {
+    const id = /^#btn-([a-z0-9]+)$/.exec(selector)?.[1];
+    if (id && !(await p.locator(selector).isVisible())) {
+      await p.locator('#btn-more').click();
+      return p.locator(`.menu-opt[data-id="${id}"]`).click();
+    }
+    return p.locator(selector).first().click();
+  };
   const place = async (n) => {
     for (let i = 0; i < n; i++) {
       assert.ok(await p.evaluate(() => window.__playMove(...window.__bestMove())));
