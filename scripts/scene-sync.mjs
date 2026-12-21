@@ -4,7 +4,7 @@
 // Roda no navegador, em WebGL2 por software (o WebGPU por software perde o dispositivo nesta máquina; a CI roda os dois nos outros casos).
 // Uso: npm run build && node scripts/scene-sync.mjs [filtro]      (SCENE_TIMEOUT em ms; o filtro roda só os casos com esse trecho no nome;
 // SCENE_SHARD=i/n, só uma fatia dos casos; ENSAIO=chave=valor[&...], ensaios de boardClarity.ts em todos os casos;
-// JARDINS=1 é o atalho de jardins, água indexada, mesa clara e blocos justos juntos)
+// JARDINS=1 é o atalho de jardins e mesa clara juntos)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,7 +32,7 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
-const ENSAIO = [process.env.JARDINS === '1' ? 'jardins=vivos&agua=indexada&mesa=clara&blocos=justos' : '', process.env.ENSAIO ?? ''].filter(Boolean).join('&');
+const ENSAIO = [process.env.JARDINS === '1' ? 'jardins=vivos&mesa=clara' : '', process.env.ENSAIO ?? ''].filter(Boolean).join('&');
 if (ENSAIO && !/^[a-z]+=[a-z0-9]+(&[a-z]+=[a-z0-9]+)*$/.test(ENSAIO)) {
   console.error(`ensaio ${ENSAIO} inválido (use chave=valor, unidos por &)`);
   process.exit(1);
@@ -91,6 +91,8 @@ const cases = [
   { name: 'desfazer-zen-era-alta', q: 'theme=holanda&seed=11&mode=zen&viva=1', best: 55, undo: true, eraRequired: 2 },
   { name: 'desfazer-exploradores-sitios', q: 'theme=brasil&seed=3&mode=exploradores&viva=0', best: 20, undo: true, siteRequired: true },
   { name: 'desfazer-entrepostos', q: 'theme=inverno&seed=4&mode=entrepostos&layout=forquilha&freight=madeira', best: 12, undo: true, portsRequired: true },
+  // A água sem índice e o recorte antigo dos blocos são o que o toque usa: sem este caso só o fluxo Ensaios passaria por eles.
+  { name: 'agua-e-blocos-base', q: 'theme=holanda&seed=31&mode=classico&viva=1&agua=base&blocos=base', fuzz: 14, rng: 31, water: true, fast: true, undo: true },
 ].filter((c) => c.name.includes(filter)).filter((c, k) => k % SHARD[1] === SHARD[0]);
 if (!cases.length) {
   console.error(`nenhum caso com o filtro "${filter}"${SHARD[1] > 1 ? ` na fatia ${SHARD.join('/')}` : ''}`);

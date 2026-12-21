@@ -31,8 +31,8 @@ Manter a fila de encostas testável e separar o restante do fluxo da partida em 
 
 ## Já tratados
 
-O1 compactou a malha, O3 compartilhou programas, O4 introduziu tetos, O5 paralelizou os testes, O6 simplificou o cultivo distante e O11 dividiu o smoke. A parte de sugestões de O9 já roda em fatias. A fila de zoom, o recorte de chão e água e os talhões permanecem experimentais. A versão para celular continua em pausa.
+O1 compactou a malha, O3 compartilhou programas, O4 introduziu tetos, O5 paralelizou os testes, O6 simplificou o cultivo distante e O11 dividiu o smoke. A parte de sugestões de O9 já roda em fatias. O recorte de chão e água por bloco virou padrão no computador em 21/12/2026. A fila de zoom, o recorte por faixa e os talhões permanecem experimentais. A versão para celular continua em pausa.
 
 ## Cobertura antes de alterar padrões
 
-A CI executa os testes unitários dos ensaios. Desde 21/12/2026 o fluxo `Ensaios` (`.github/workflows/ensaios.yml`) roda cada ensaio sozinho no smoke inteiro e nas três fatias da cena (aproximação, reconstrução, recarga e desfazer), mais as emendas de rio e de tulipas com `--jardins --agua-indexada`: todos passaram ([relatório](../ensaios-tabuleiro/RELATORIO.md)). Com `preparo=zoom`, a malha alternativa do Pool pode duplicar a memória dos atributos de instância. O cenário REBUILD do smoke comum não mede essa reserva. Medir também a vista ampla e o pico na troca de detalhe na RTX 3060.
+A CI executa os testes unitários dos ensaios. Desde 21/12/2026 o fluxo `Ensaios` (`.github/workflows/ensaios.yml`) roda cada ensaio sozinho no smoke inteiro e nas três fatias da cena (aproximação, reconstrução, recarga e desfazer), mais as emendas de rio e de tulipas com jardins e água indexada: todos passaram ([relatório](../ensaios-tabuleiro/RELATORIO.md)). No mesmo dia a água indexada e os blocos justos viraram padrão no computador. Com `preparo=zoom`, a malha alternativa do Pool pode duplicar a memória dos atributos de instância. O cenário REBUILD do smoke comum não mede essa reserva. Medir também a vista ampla e o pico na troca de detalhe na RTX 3060.

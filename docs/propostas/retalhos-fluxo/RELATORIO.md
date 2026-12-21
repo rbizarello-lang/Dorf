@@ -14,9 +14,9 @@ A frente continua a partir do PR #237. Inclui o ateliê de terraços, o feno de 
 
 ## Como experimentar
 
-Execute `npm run dev` e abra a URL local com `?theme=holanda&seed=11&auto=45&jardins=vivos&mesa=clara&agua=indexada`.
+Execute `npm run dev` e abra a URL local com `?theme=holanda&seed=11&auto=45&jardins=vivos&mesa=clara`.
 
-Experimentos de computador. Use `?mesa=clara` para ajustar a leitura e o enquadramento inicial da Maquete (`&enquadra=0` mantém a câmera). `?jardins=vivos` ativa as variantes de vilas, plantas e tulipas. `?blocos=justos` ajusta o volume de cada bloco e `?blocos=faixas` também recorta por faixa. `?agua=indexada` compartilha vértices da água. `?preparo=zoom` reserva o outro nível de detalhe. `?lotes=talhoes` regionaliza tulipas permanentes e `?lotes=verdes` estende a divisão aos cultivos e à vegetação baixa. Combine as opções com `&`. No toque e sem chaves os ensaios ficam desligados.
+Experimentos de computador. Use `?mesa=clara` para ajustar a leitura e o enquadramento inicial da Maquete (`&enquadra=0` mantém a câmera). `?jardins=vivos` ativa as variantes de vilas, plantas e tulipas. `?blocos=faixas` recorta também por faixa. `?preparo=zoom` reserva o outro nível de detalhe. `?lotes=talhoes` regionaliza tulipas permanentes e `?lotes=verdes` estende a divisão aos cultivos e à vegetação baixa. Combine as opções com `&`. No toque e sem chaves os ensaios ficam desligados. Já são padrão no computador, desde 21/12/2026, a água com vértices compartilhados (`?agua=base` volta) e o recorte justo de cada bloco (`?blocos=base` volta).
 
 Consulte os estudos de [feno](feno/PARECER.md), [jardins e vilas](jardins/RELATORIO.md) e [mesa](mesa/RELATORIO.md). Os scripts exploratórios e as edições locais ficaram arquivados fora do repositório.
 

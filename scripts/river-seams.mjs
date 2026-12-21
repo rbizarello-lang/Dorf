@@ -1,5 +1,6 @@
 // Caso dirigido de emendas da Paisagem viva. Usa o navegador para criar o World e medir a malha já assentada.
-// Uso: node scripts/river-seams.mjs [--controle | --tulipas] [--agua-indexada] [--jardins]
+// Uso: node scripts/river-seams.mjs [--controle | --tulipas] [--agua-base] [--jardins]
+// --agua-base mede a malha de água sem índice, que o toque ainda usa.
 // --controle mantém as verificações de geometria e reconstrução, sem exigir o novo alargamento.
 // --tulipas mede a continuidade das fileiras de tulipas e confere o replay.
 import { createServer } from 'vite';
@@ -13,20 +14,20 @@ try {
   browser = await launch(['--ignore-gpu-blocklist']);
   const page = await browser.newPage({ viewport: { width: 320, height: 200 } });
   const tulips = process.argv.includes('--tulipas');
-  const water = process.argv.includes('--agua-indexada');
+  const indexed = !process.argv.includes('--agua-base');
   const renderErrors = [];
   if (tulips) page.on('console', (message) => {
     if (message.type() === 'error' && !/favicon\.ico|net::ERR/.test(message.text())) renderErrors.push(message.text());
   });
   const params = new URLSearchParams();
-  if (water) params.set('agua', 'indexada');
+  if (!indexed) params.set('agua', 'base');
   if (process.argv.includes('--jardins')) params.set('jardins', 'vivos');
   const url = base + 'emendas.html' + (params.size ? '?' + params : '');
   await page.route(url, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Emendas de rio</title>' }));
   await page.goto(url);
   const result = tulips
     ? await page.evaluate(async () => (await import('/tests/tulip-seams.ts')).run())
-    : await page.evaluate(async ({ control, water }) => (await import('/tests/river-seams.ts')).run(control, water), { control: process.argv.includes('--controle'), water });
+    : await page.evaluate(async ({ control, indexed }) => (await import('/tests/river-seams.ts')).run(control, indexed), { control: process.argv.includes('--controle'), indexed });
   for (const line of result.observations) console.log(line);
   const errors = [...result.errors, ...renderErrors];
   for (const error of errors) console.error('FALHOU:', error);
