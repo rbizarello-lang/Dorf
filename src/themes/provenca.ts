@@ -1,5 +1,5 @@
 import { T } from '../core/tiles';
-import type { Theme } from './types';
+import type { HouseKind, Theme } from './types';
 
 // Provença (estudo "Novos temas para o Retalhos", 03/12/2026): o sul da França da Belle Époque, de Daudet a Pagnol, entre
 // 1880 e 1935, quando a lavanda deixa de ser colhida no mato e passa a ser plantada em fileiras para as destilarias de
@@ -7,6 +7,63 @@ import type { Theme } from './types';
 // olival com cipreste e pinheiro-manso, o casario é de pedra e reboco ocre com telha-canal baixa e persianas pintadas, e a
 // garrigue (o prado) tem as bories de pedra seca dos pastores. O entorno é a chapada de capim seco com manchas de ocre
 // (Roussillon), as serras são de calcário claro (os Alpilles), e o ar tem cigarras. Segredos causados: a abadia de Sénanque e o lavadouro da aldeia.
+
+/** Os detalhes vivos de antes do estudo da arquitetura; o tema os usa com os enfeites de rua novos (`?arquitetura=base` volta a estes). */
+const DETAILS_BEFORE: NonNullable<Theme['details']> = {
+  scatter: [
+    { kit: 'vasos', where: 'quintal', weight: 1, colors: ['#c47448', '#b5643c', '#d08a5a'] },
+    { kit: 'varal', where: 'quintal', weight: 0.7, colors: ['#f2ead8', '#6f7faf', '#c8362a'] },
+    { kit: 'lenha', where: 'quintal', weight: 0.6, colors: ['#6a5040', '#5a4638'] },
+    { kit: 'anforas', where: 'quintal', tier: 1, weight: 0.6, colors: ['#c47448', '#b06a44'] },
+    { kit: 'canteiro', where: 'quintal', tier: 1, weight: 0.5, colors: ['#6e7f55', '#8a9670'] },
+    { kit: 'barris', where: 'quintal', tier: 2, weight: 0.4, colors: ['#8a6a4a', '#6f5a40'] },
+    // A lavanda colhida secando de cabeça para baixo, à porta e na beira do campo.
+    { kit: 'lavanda', where: 'quintal', tier: 1, weight: 0.6, colors: ['#8a78c0', '#7b6bb5'] },
+    { kit: 'bebedouro', where: 'praca', tier: 1, weight: 1, colors: ['#d6ccb4', '#c8bc9e'] },
+    { kit: 'vasos', where: 'praca', tier: 2, weight: 0.8, colors: ['#c47448', '#8a7fae'] },
+    { kit: 'marco', where: 'rua', tier: 1, weight: 1, colors: ['#d6ccb4', '#c8bc9e'] },
+    { kit: 'sacos', where: 'rua', tier: 2, weight: 0.5, colors: ['#d8ccb0', '#c8bc9c'] },
+    // Colheita da lavanda: os feixes atados e os sacos para a destilaria.
+    { kit: 'feixes', where: 'lavoura', tier: 1, weight: 1, colors: ['#8574bd', '#7b6bb5'] },
+    { kit: 'cestos', where: 'lavoura', tier: 1, weight: 0.8, colors: ['#8a7cc2', '#c8a86a'] },
+    { kit: 'lavanda', where: 'lavoura', tier: 2, weight: 0.6, colors: ['#8a78c0', '#7b6bb5'] },
+    { kit: 'sacos', where: 'lavoura', tier: 2, weight: 0.6, colors: ['#d8ccb0', '#c8bc9c'] },
+    { kit: 'feno', where: 'prado', tier: 1, weight: 0.8, colors: ['#d0b870', '#c0a860'] },
+    { kit: 'bebedouro', where: 'prado', tier: 1, weight: 0.7, colors: ['#d6ccb4', '#c8bc9e'] },
+    { kit: 'cerca', where: 'prado', tier: 2, weight: 0.4, colors: ['#8a6a4a'] },
+    { kit: 'lenha', where: 'mata', tier: 1, weight: 1, colors: ['#6a5040', '#5a4638'] },
+    { kit: 'cestos', where: 'mata', tier: 2, weight: 0.6, colors: ['#3a4a2a', '#5a6a3a'] },
+    { kit: 'tina', where: 'margem', tier: 1, weight: 0.6, colors: ['#f0ead8', '#6f7faf'] },
+    { kit: 'rede', where: 'margem', tier: 2, weight: 0.4, colors: ['#7a8070', '#9a9a7a'] },
+  ],
+  stalls: ['#6f7faf', '#c8362a', '#e8c84a'],
+  farmer: 0.45,
+  scarecrow: { chance: 0.2, colors: ['#6f7faf', '#c8362a', '#8a6a4a'] },
+  herd: { chance: 0.45, size: [3, 5], shepherd: 0.6 },
+  washer: 0.45,
+  hens: { chance: 0.35, colors: ['#f4efe4', '#c8743a', '#3a3430'] },
+  dog: { chance: 0.35, colors: ['#e8dcc8', '#a8643a', '#3a3430'] },
+  fisher: 0.35,
+  woodcutter: 0.25,
+  campfire: 0.45,
+  bonfire: 0.35,
+  bunting: ['#c8362a', '#f2ead8', '#e8c84a'],
+  garden: 0.3,
+  meadow: 0.45,
+  // Muretes de pedra seca de calcário, como os das bories e dos terraços da garrigue.
+  fence: ['#d6ccb4', '#cbbfa2', '#ddd2ba'],
+  fenceKit: 'muro',
+};
+
+/** As casas de antes do estudo da arquitetura (`?arquitetura=base`): casario caiado de cunhais pintados, soltas. */
+const HOUSES_BEFORE: HouseKind[] = [
+  // Casa de aldeia: dois ou três andares de reboco ocre, persianas verdes ou azul-lavanda, telha-canal.
+  { weight: 0.42, body: 'tall', roof: 'canal', walls: ['#e8cfa6', '#dcb27e', '#e9c9a0', '#c98a5a', '#e0b07a'], roofs: ['#b5643c', '#c47448', '#a85a36', '#bd7a52'], trim: '#5f7f6a', trimStyle: 'caiado', chimney: true },
+  // Mas: a casa de fazenda comprida de pedra, de costas para o mistral.
+  { weight: 0.36, body: 'long', roof: 'canal', walls: ['#d8c7a6', '#cdb894', '#c9b08a', '#d6c4a0'], roofs: ['#b5643c', '#a85a36', '#c47448'], trim: '#6f7faf', trimStyle: 'caiado', chimney: true },
+  // Cabanon: a casinha de pedra da vinha e do olival.
+  { weight: 0.22, body: 'cottage', roof: 'canal', walls: ['#d6c4a0', '#cbb68e', '#bfa27a'], roofs: ['#b06a44', '#a85a36'], trim: '#8a7fae', trimStyle: 'caiado', minor: true },
+];
 
 export const provenca: Theme = {
   id: 'provenca',
@@ -60,16 +117,29 @@ export const provenca: Theme = {
   },
   trunk: '#5e4a36',
   treesPerSector: [6, 9],
+  // Estudo da arquitetura (docs/propostas/arquitetura/PROVENCA.md): a cor da casa provençal está nas persianas de madeira e na
+  // porta, não em cunhais pintados; a moldura das janelas é de pedra clara (`trimStyle: 'persiana'`). Tons de persiana pela época:
+  // verde-acinzentado, cinza-azulado e castanho-avermelhado (o azul-lavanda é raro, mais do turismo do século XX).
   houses: [
-    // Casa de aldeia: dois ou três andares de reboco ocre, persianas verdes ou azul-lavanda, telha-canal.
-    { weight: 0.42, body: 'tall', roof: 'canal', walls: ['#e8cfa6', '#dcb27e', '#e9c9a0', '#c98a5a', '#e0b07a'], roofs: ['#b5643c', '#c47448', '#a85a36', '#bd7a52'], trim: '#5f7f6a', trimStyle: 'caiado', chimney: true },
-    // Mas: a casa de fazenda comprida de pedra, de costas para o mistral.
-    { weight: 0.36, body: 'long', roof: 'canal', walls: ['#d8c7a6', '#cdb894', '#c9b08a', '#d6c4a0'], roofs: ['#b5643c', '#a85a36', '#c47448'], trim: '#6f7faf', trimStyle: 'caiado', chimney: true },
-    // Cabanon: a casinha de pedra da vinha e do olival.
-    { weight: 0.22, body: 'cottage', roof: 'canal', walls: ['#d6c4a0', '#cbb68e', '#bfa27a'], roofs: ['#b06a44', '#a85a36'], trim: '#8a7fae', trimStyle: 'caiado', minor: true },
+    // Casa de aldeia (village perché): três andares estreitos de reboco ocre, uma janela por andar, a trave da polia no sótão, em
+    // fileira parede com parede (`rows`).
+    { weight: 0.22, body: 'tall', roof: 'canal', walls: ['#e8cfa6', '#dcb27e', '#e9c9a0', '#e0b07a'], roofs: ['#b5643c', '#c47448', '#a85a36', '#bd7a52'], trim: '#6f8a78', door: '#4a5a40', trimStyle: 'persiana', chimney: true },
+    { weight: 0.16, body: 'tall', roof: 'canal', walls: ['#d8c3a0', '#e6d2b0', '#c98a5a', '#d9a86e'], roofs: ['#b06a44', '#c47448', '#a85a36'], trim: '#7e8e9a', door: '#4e4a44', trimStyle: 'persiana', chimney: true },
+    // Mas: a casa de fazenda comprida de pedra, de costas para o mistral, com a parreira armada na frente da porta.
+    { weight: 0.36, body: 'long', roof: 'canal', walls: ['#d8c7a6', '#cdb894', '#c9b08a', '#d6c4a0'], roofs: ['#b5643c', '#a85a36', '#c47448'], trim: '#8a5a44', door: '#5a3e30', trimStyle: 'persiana', chimney: true },
+    // Casa térrea de aldeia, a que ganha o segundo andar no Burgo do mercado (`risingKind`).
+    { weight: 0.12, body: 'cottage', roof: 'canal', walls: ['#e0c49a', '#e8d2ae', '#d4b48a'], roofs: ['#bd7a52', '#b5643c'], trim: '#8c9ab8', door: '#4a4a5a', trimStyle: 'persiana', chimney: true },
+    // Bastide: a casa senhorial quadrada de dois andares e três vãos, quatro águas de telha-canal e génoise de três fiadas.
+    { weight: 0.08, body: 'sobrado', roof: 'canal4', walls: ['#ece0c8', '#e6d4b4', '#efe2c6'], roofs: ['#b5643c', '#c47448'], trim: '#9aa6a4', door: '#5a6458', trimStyle: 'persiana', chimney: true },
+    // Cabanon: a casinha de pedra da vinha e do olival, de persianas sem tinta.
+    { weight: 0.06, body: 'cottage', roof: 'canal', walls: ['#d6c4a0', '#cbb68e', '#bfa27a'], roofs: ['#b06a44', '#a85a36'], trim: '#8a7660', trimStyle: 'persiana', minor: true },
   ],
+  // As aldeias empoleiradas: as casas de cada rua encostam parede com parede, como em Gordes e Roussillon.
+  rows: { scale: [0.82, 0.98] },
   // O Mas: pedra crua sem o reboco ocre e persianas de madeira sem tinta; a telha-canal já é a do lugar (não vira palha).
   early: { tone: '#ece2cc', trim: '#7a6450', scale: 0.85 },
+  // As casas de antes do estudo da arquitetura: `?arquitetura=base` as devolve, com os enfeites de rua de antes.
+  archBefore: { houses: HOUSES_BEFORE, rows: undefined, details: DETAILS_BEFORE },
   // Marco: a igreja românica de pedra com o campanário de parede de dois sinos (Saint-Gabriel, Gordes), em escala e esculpida.
   landmark: 'romanica',
   // Em parte das vilas, o pombal de torre do campo, com a faixa de azulejo verde contra os ratos.
@@ -112,50 +182,18 @@ export const provenca: Theme = {
   rock: '#d6ccb4',
   // Detalhes vivos: jarras de barro e varal nos quintais, a fonte de pedra na praça, medas na garrigue, cestos da colheita
   // da lavanda; o rebanho com o pastor, a lavadeira no rio e as bandeirolas da festa da aldeia.
+  // Os enfeites de rua do estudo da arquitetura: o marco de légua caiado no lugar do marco genérico, o oratório na beira do
+  // caminho e do campo, o calvário de missão na entrada da vila e, do Burgo do mercado em diante, a fonte de praça de fuste.
   details: {
+    ...DETAILS_BEFORE,
     scatter: [
-      { kit: 'vasos', where: 'quintal', weight: 1, colors: ['#c47448', '#b5643c', '#d08a5a'] },
-      { kit: 'varal', where: 'quintal', weight: 0.7, colors: ['#f2ead8', '#6f7faf', '#c8362a'] },
-      { kit: 'lenha', where: 'quintal', weight: 0.6, colors: ['#6a5040', '#5a4638'] },
-      { kit: 'anforas', where: 'quintal', tier: 1, weight: 0.6, colors: ['#c47448', '#b06a44'] },
-      { kit: 'canteiro', where: 'quintal', tier: 1, weight: 0.5, colors: ['#6e7f55', '#8a9670'] },
-      { kit: 'barris', where: 'quintal', tier: 2, weight: 0.4, colors: ['#8a6a4a', '#6f5a40'] },
-      // A lavanda colhida secando de cabeça para baixo, à porta e na beira do campo.
-      { kit: 'lavanda', where: 'quintal', tier: 1, weight: 0.6, colors: ['#8a78c0', '#7b6bb5'] },
-      { kit: 'bebedouro', where: 'praca', tier: 1, weight: 1, colors: ['#d6ccb4', '#c8bc9e'] },
-      { kit: 'vasos', where: 'praca', tier: 2, weight: 0.8, colors: ['#c47448', '#8a7fae'] },
-      { kit: 'marco', where: 'rua', tier: 1, weight: 1, colors: ['#d6ccb4', '#c8bc9e'] },
-      { kit: 'sacos', where: 'rua', tier: 2, weight: 0.5, colors: ['#d8ccb0', '#c8bc9c'] },
-      // Colheita da lavanda: os feixes atados e os sacos para a destilaria.
-      { kit: 'feixes', where: 'lavoura', tier: 1, weight: 1, colors: ['#8574bd', '#7b6bb5'] },
-      { kit: 'cestos', where: 'lavoura', tier: 1, weight: 0.8, colors: ['#8a7cc2', '#c8a86a'] },
-      { kit: 'lavanda', where: 'lavoura', tier: 2, weight: 0.6, colors: ['#8a78c0', '#7b6bb5'] },
-      { kit: 'sacos', where: 'lavoura', tier: 2, weight: 0.6, colors: ['#d8ccb0', '#c8bc9c'] },
-      { kit: 'feno', where: 'prado', tier: 1, weight: 0.8, colors: ['#d0b870', '#c0a860'] },
-      { kit: 'bebedouro', where: 'prado', tier: 1, weight: 0.7, colors: ['#d6ccb4', '#c8bc9e'] },
-      { kit: 'cerca', where: 'prado', tier: 2, weight: 0.4, colors: ['#8a6a4a'] },
-      { kit: 'lenha', where: 'mata', tier: 1, weight: 1, colors: ['#6a5040', '#5a4638'] },
-      { kit: 'cestos', where: 'mata', tier: 2, weight: 0.6, colors: ['#3a4a2a', '#5a6a3a'] },
-      { kit: 'tina', where: 'margem', tier: 1, weight: 0.6, colors: ['#f0ead8', '#6f7faf'] },
-      { kit: 'rede', where: 'margem', tier: 2, weight: 0.4, colors: ['#7a8070', '#9a9a7a'] },
+      ...(DETAILS_BEFORE.scatter ?? []).filter((s) => s.kit !== 'marco'),
+      { kit: 'borne', where: 'rua', tier: 1, weight: 1, colors: ['#d6ccb4', '#c8bc9e'] },
+      { kit: 'oratorio', where: 'rua', tier: 1, weight: 0.5, colors: ['#ddd2ba', '#d0c4a8'] },
+      { kit: 'calvario', where: 'rua', tier: 2, weight: 0.35, colors: ['#e0d6c0', '#d2c6ac'] },
+      { kit: 'fonte', where: 'praca', tier: 2, weight: 1.2, colors: ['#ddd2ba', '#d6ccb4'] },
+      { kit: 'oratorio', where: 'prado', tier: 1, weight: 0.3, colors: ['#ddd2ba', '#d0c4a8'] },
     ],
-    stalls: ['#6f7faf', '#c8362a', '#e8c84a'],
-    farmer: 0.45,
-    scarecrow: { chance: 0.2, colors: ['#6f7faf', '#c8362a', '#8a6a4a'] },
-    herd: { chance: 0.45, size: [3, 5], shepherd: 0.6 },
-    washer: 0.45,
-    hens: { chance: 0.35, colors: ['#f4efe4', '#c8743a', '#3a3430'] },
-    dog: { chance: 0.35, colors: ['#e8dcc8', '#a8643a', '#3a3430'] },
-    fisher: 0.35,
-    woodcutter: 0.25,
-    campfire: 0.45,
-    bonfire: 0.35,
-    bunting: ['#c8362a', '#f2ead8', '#e8c84a'],
-    garden: 0.3,
-    meadow: 0.45,
-    // Muretes de pedra seca de calcário, como os das bories e dos terraços da garrigue.
-    fence: ['#d6ccb4', '#cbbfa2', '#ddd2ba'],
-    fenceKit: 'muro',
   },
   animals: { kind: 'sheep', colors: ['#ece4d2', '#d8ccb4', '#e4dccb'] },
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.

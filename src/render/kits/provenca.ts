@@ -42,12 +42,96 @@ export function canalRoof(T: KitTools, w: number, h: number, d: number): { parts
   }
   // Cumeeira de telhas de capa e a génoise clara nas duas frentes (duas fiadas, a de baixo mais recuada).
   parts.push({ geo: new THREE.CylinderGeometry(0.0055, 0.0055, W + 0.004, 4, 1).rotateZ(Math.PI / 2).rotateX(Math.PI / 4).translate(0, h + rh + 0.0006, 0), color: '#9c9c9c', tint: 1 });
-  for (const z of [d / 2, -d / 2]) {
-    const s = Math.sign(z);
-    parts.push({ geo: T.box(w + 0.012, 0.0045, 0.008, 0, h - 0.002, z + s * 0.004), color: '#ece4d2' });
-    parts.push({ geo: T.box(w + 0.006, 0.004, 0.005, 0, h - 0.0065, z + s * 0.0025), color: '#dcd2bc' });
+  for (const turn of [0, Math.PI]) {
+    parts.push(...genoiseRow(w + 0.012, 0.008, h - 0.002, d / 2 + 0.008, turn, '#ece4d2'));
+    parts.push(...genoiseRow(w + 0.006, 0.005, h - 0.0065, d / 2 + 0.005, turn, '#dcd2bc'));
   }
   return { parts, top: h + rh };
+}
+
+/**
+ * Uma fiada da génoise, montada na frente (+z) e girada por `turn`: só a face de fora e a de baixo, que é o que se vê de uma telha
+ * em balanço (4 triângulos no lugar dos 12 de uma caixa). `out` é a distância da face de fora ao centro, `t` o balanço.
+ */
+function genoiseRow(len: number, t: number, y: number, out: number, turn: number, c: string): KitPart[] {
+  const face = new THREE.PlaneGeometry(len, 0.0042).translate(0, y + 0.0021, out);
+  const under = new THREE.PlaneGeometry(len, t).rotateX(Math.PI / 2).translate(0, y, out - t / 2);
+  return [face, under].map((g) => ({ geo: g.rotateY(turn), color: c }));
+}
+
+/**
+ * Telhado de quatro águas de telha-canal da bastide (estudo da arquitetura, Provença): a mesma inclinação baixa do `canalRoof`
+ * (~25°), cumeeira curta ao longo de x (as quatro águas têm a mesma inclinação, então a cumeeira mede w − d), as fiadas de telha
+ * descendo cada água até encontrar o espigão, as telhas de capa na cumeeira e nos quatro espigões, e a génoise clara dos quatro
+ * lados, em três fiadas (a casa rica a tem mais funda que a casa de aldeia). ~290 triângulos.
+ */
+export function canalHipRoof(T: KitTools, w: number, h: number, d: number): { parts: KitPart[]; top: number } {
+  const o = 0.012, rh = 0.034;
+  const W = w + o * 2, D = d + o * 2, yT = h + rh;
+  const r = Math.max(0, W - D);
+  const pos: number[] = [];
+  const quad = (a: V3, b: V3, c: V3, e: V3) => pos.push(...a, ...b, ...c, ...a, ...c, ...e);
+  const [X, Z, R] = [W / 2, D / 2, r / 2];
+  quad([-X, h, Z], [X, h, Z], [R, yT, 0], [-R, yT, 0]);
+  quad([X, h, -Z], [-X, h, -Z], [-R, yT, 0], [R, yT, 0]);
+  pos.push(X, h, Z, X, h, -Z, R, yT, 0, -X, h, -Z, -X, h, Z, -R, yT, 0);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  const parts: KitPart[] = [{ geo: g, color: '#fff', tint: 1, bands: T.roofBands(h, yT) }];
+  // Fiadas: montadas na água da frente (eixo descendo para +z) e giradas para as outras. `run` é a fração da água até o espigão.
+  const slope = Math.atan2(rh, Z), len = Math.hypot(rh, Z);
+  const rib = (x: number, run: number, turn: number, shift: number) => {
+    const f = run / 2;
+    const geo = new THREE.CylinderGeometry(0.0042, 0.0042, len * run, 3, 1, true).rotateY(Math.PI / 6).rotateX(Math.PI / 2 + slope);
+    geo.translate(x, h + rh * f + 0.0012, Z * (1 - f)).rotateY(turn).translate(shift, 0, 0);
+    parts.push({ geo, color: '#c8c8c8', tint: 1 });
+  };
+  // Fiadas um pouco mais espaçadas que as do `canalRoof`: na água curta perto do espigão as de 0,024 viravam um pente.
+  const nf = Math.max(5, Math.round(W / 0.03)), ns = Math.max(3, Math.round(D / 0.03));
+  for (let k = 0; k < nf; k++) {
+    const x = -X + (W * (k + 0.5)) / nf, run = Math.abs(x) <= R ? 1 : (X - Math.abs(x)) / Z;
+    if (run > 0.15) for (const turn of [0, Math.PI]) rib(x, run, turn, 0);
+  }
+  for (let k = 0; k < ns; k++) {
+    const a = -Z + (D * (k + 0.5)) / ns, run = (Z - Math.abs(a)) / Z;
+    if (run > 0.15) for (const s of [1, -1]) rib(a, run, (s * Math.PI) / 2, s * R);
+  }
+  // Telhas de capa na cumeeira e nos espigões.
+  const cap = '#9c9c9c';
+  if (r > 0.002) parts.push({ geo: new THREE.CylinderGeometry(0.0055, 0.0055, r + 0.004, 4, 1).rotateZ(Math.PI / 2).rotateX(Math.PI / 4).translate(0, yT + 0.0006, 0), color: cap, tint: 1 });
+  for (const sx of [1, -1]) for (const sz of [1, -1]) parts.push({ geo: capGeo([sx * X, h + 0.002, sz * Z], [sx * R, yT + 0.002, 0], 0.0048), color: cap, tint: 1 });
+  // Génoise de três fiadas, cada uma mais recuada que a de cima: as três nas duas frentes, as duas de cima nos lados.
+  const lime = ['#ece4d2', '#dcd2bc', '#e4dac6'];
+  const row = (len: number, t: number, y: number, out: number, turn: number, c: string) => parts.push(...genoiseRow(len, t, y, out, turn, c));
+  [0.008, 0.0055, 0.003].forEach((t, i) => {
+    const y = h - 0.002 - i * 0.0045, c = lime[i];
+    row(w + 2 * t, t, y, d / 2 + t, 0, c);
+    row(w + 2 * t, t, y, d / 2 + t, Math.PI, c);
+    if (i < 2) for (const turn of [Math.PI / 2, -Math.PI / 2]) row(d + 2 * t, t, y, w / 2 + t, turn, c);
+  });
+  return { parts, top: yT };
+}
+
+/**
+ * A treille do mas: a parreira armada na frente da casa, que dá sombra à porta no verão (fachada sul). Dois esteios de ferro, as
+ * varas que saem da parede, a copa de folhas por cima e o tronco torto da videira subindo no esteio. Pé no chão, frente em +z,
+ * encostada na fachada `z0`. ~50 triângulos.
+ */
+export function treilleParts(T: KitTools, z0: number, span: number, hh: number): KitPart[] {
+  const iron = '#3a3430', depth = 0.034, leaf = '#6f8a3e';
+  const parts: KitPart[] = [];
+  // Esteios e varas são prismas de três lados sem tampas: de perto só se vê a linha do ferro.
+  const bar = (a: V3, b: V3) => ({ geo: capGeo(a, b, 0.0014), color: iron });
+  for (const x of [-span / 2, span / 2]) parts.push(bar([x, 0, z0 + depth], [x, hh, z0 + depth]), bar([x, hh, z0], [x, hh, z0 + depth]));
+  parts.push(bar([-span / 2 - 0.002, hh, z0 + depth], [span / 2 + 0.002, hh, z0 + depth]));
+  // A copa: um tufo achatado e torcido, de verde de vinha, mais escuro embaixo.
+  const canopy = (x: number, sx: number, sd: number, seed: number, c: string) =>
+    ({ geo: T.jitter(new THREE.IcosahedronGeometry(1, 0), 0.18, seed).scale(sx, 0.008, sd).translate(x, hh + 0.004, z0 + depth / 2 + 0.002), color: c, grad: [0.78, 1.08, hh - 0.004, hh + 0.012] as [number, number, number, number] });
+  parts.push(canopy(0, span * 0.56, depth * 0.62, 71, leaf));
+  // A videira: o tronco que sobe torto junto do esteio da esquerda.
+  parts.push({ geo: capGeo([-span / 2 + 0.004, 0, z0 + depth - 0.003], [-span / 2 + 0.002, hh * 0.55, z0 + depth - 0.001], 0.0018), color: '#5a4636' });
+  parts.push({ geo: capGeo([-span / 2 + 0.002, hh * 0.55, z0 + depth - 0.001], [-span / 2 + 0.008, hh, z0 + depth - 0.006], 0.0015), color: '#5a4636' });
+  return parts;
 }
 
 // ---------------------------------------------------------------- lavanda em fileiras
@@ -120,6 +204,14 @@ export function towerMillParts(wall: Col, roof: Col, det: Col, win: Col, door: C
     { geo: new THREE.BoxGeometry(0.012, 0.016, 0.006).translate(0, 0.15, 0.06), color: win, glow: 1 },
     { geo: new THREE.BoxGeometry(0.006, 0.016, 0.012).translate(-0.06, 0.11, 0), color: win, glow: 1 },
   ];
+}
+
+/** Telha de capa de `a` a `b`: o prisma de quatro lados sem tampas, com a quina para cima (o espigão). */
+function capGeo(a: V3, b: V3, r: number) {
+  const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
+  const g = new THREE.CylinderGeometry(r, r, va.distanceTo(vb), 4, 1, true);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
+  return g.applyQuaternion(q).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
 }
 
 function strutGeo(a: V3, b: V3, t: number) {
