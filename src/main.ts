@@ -65,7 +65,7 @@ import { BLOOM, Guide, GUIDE_BYE_MS, guideWanted } from './ui/guide';
 import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
 import { Minimap, timelineSvg, type TurnNote } from './ui/minimap';
 import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save } from './ui/save';
-import { installDebugHooks } from './debugHooks';
+import { dbg, installDebugHooks } from './debugHooks';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, voyageHelp, type Voyage } from './ui/voyage';
 import { frameVoyage } from './ui/voyageCamera';
 import { followNow, followWanted } from './ui/follow';
@@ -692,14 +692,14 @@ function followPlaced(p: { q: number; r: number }) {
   followLast = before.distanceToSquared(world.rig.goal) > 1e-8 ? 'moveu' : 'parada';
 }
 // Depuração (J2.4): avisos pedidos, mostrados, à vista e na fila, as linhas do cartão que espera o clique e os textos na ordem.
-(window as unknown as { __toasts: (text?: string, kind?: string) => unknown }).__toasts = (text, kind) => {
+dbg.__toasts = (text, kind) => {
   // Com um texto, pede um aviso de teste (`kind` 'notice' = o cartão que espera o clique).
   if (text) kind === 'notice' ? hud.notice(text) : hud.toast(text, kind === 'good' || kind === 'bad' ? kind : '');
   return hud.toastStats();
 };
 // Depuração: a opção, os gestos contados e há quanto tempo foi o último (ms; Infinity = nenhum), e se a última jogada moveu a câmera.
 let followLast: 'moveu' | 'parada' | 'tregua' | null = null;
-(window as unknown as { __follow: () => unknown }).__follow = () => ({ on: followOn, manual: world.rig.manual, since: performance.now() - manualAt, last: followLast });
+dbg.__follow = () => ({ on: followOn, manual: world.rig.manual, since: performance.now() - manualAt, last: followLast });
 /** Área em que a etiqueta de uma sugestão aparece inteira (px a tirar de cada lado da janela) e a área, mais para dentro, em que a seta dela fica. */
 const HINT_FREE = { l: 8, t: 64, r: 96, b: 8 };
 const HINT_PAD = { l: 64, t: 92, r: 64, b: 30 };
@@ -860,7 +860,7 @@ function guideTarget() {
   return (guideCell = best ?? game.rankMoves(1)[0] ?? null);
 }
 addEventListener('resize', () => placeTip(tutorial.anchor));
-(window as unknown as { __tips: () => unknown }).__tips = () => ({ ...tutorial.state, seen: tutorial.seenIds, log: tutorial.log });
+dbg.__tips = () => ({ ...tutorial.state, seen: tutorial.seenIds, log: tutorial.log });
 const progress = new Progress(store, THEMES.map((t) => t.id));
 /** Continua a mesma no desfazer e no replay do save. */
 let sessionId: string;
@@ -2985,7 +2985,7 @@ const REFRESH_RATES = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240]
 async function runBench() {
   const rows: BenchRow[] = [];
   const out: { done: boolean; seconds: number; rows: BenchRow[]; info: string[]; summary: string } = { done: false, seconds: BENCH_SECONDS, rows, info: [], summary: '' };
-  (window as unknown as { __bench: unknown }).__bench = out;
+  dbg.__bench = out;
   const panel = document.createElement('div');
   panel.className = 'bench';
   document.body.appendChild(panel);
@@ -3405,7 +3405,7 @@ function step(now: number) {
         ...(perfNote ? [perfNote] : []),
       ].join('\n');
     }
-    (window as unknown as { __stats: unknown }).__stats = { ...statsText, ...world.stats(), tiles: game.board.list.length, quality: world.quality, res: dynres.scale, pace: paceFps, steps: stepCount, settling: world.settlingWhy(), gpu: gpuLabel, gpuMs: world.gpuAvg };
+    dbg.__stats = { ...statsText, ...world.stats(), tiles: game.board.list.length, quality: world.quality, res: dynres.scale, pace: paceFps, steps: stepCount, settling: world.settlingWhy(), gpu: gpuLabel, gpuMs: world.gpuAvg };
     if (capture.take) capture.updateCameraBtn();
   }
   stepCount++;
@@ -3499,13 +3499,13 @@ function start(data: unknown) {
   // `?vbuf`: liga a contagem de buffers de vértice por malha antes de qualquer quadro (ver render/vbuf.ts).
   if (params.has('vbuf')) {
     world.watchVbuf();
-    (window as unknown as { __vbuf: (n?: number) => unknown }).__vbuf = (n?: number) => world.vbufReport(n);
+    dbg.__vbuf = (n?: number) => world.vbufReport(n);
   }
   if (params.has('stress')) {
     const r = autoPlace(Number(params.get('stress')) || 1000, true);
     hud.stats.hidden = false;
     hud.toast(`Teste de carga: ${r.tiles} peças · lógica ${r.logic.toFixed(0)} ms · montagem ${r.bake.toFixed(0)} ms`);
-    (window as unknown as { __load: unknown }).__load = r;
+    dbg.__load = r;
   } else if (params.has('bench')) autoPlace(BENCH_TILES, true);
   else if (params.has('auto')) autoPlace(Number(params.get('auto')) || 40, false);
   if (params.has('debug')) hud.stats.hidden = false;
@@ -3546,19 +3546,19 @@ function start(data: unknown) {
   // Mundo em miniatura (docs/propostas/miniatura/): a opção "Maquete" de Aa ou `?miniatura` (`miniParts`, acima). `__mini()` devolve o centro
   // e o raio da base e onde anda a joaninha (só os números do foco com a base desligada), e deixa mexer no foco sem recompilar.
   if (miniParts().length) world.setMiniatura(miniParts());
-  (window as unknown as { __mini: (o?: { dead?: number; near?: number; span?: number; radius?: number }) => unknown }).__mini = (o) => {
+  dbg.__mini = (o) => {
     if (o?.dead !== undefined) P.macroDead.value = o.dead;
     if (o?.near !== undefined) P.macroNear.value = o.near;
     if (o?.span !== undefined) P.macroSpan.value = o.span;
     if (o?.radius !== undefined) P.macroRadius.value = o.radius;
     return { ...world.miniInfo(), dead: P.macroDead.value, span: P.macroSpan.value, radius: P.macroRadius.value };
   };
-  (window as unknown as { __pools: () => unknown }).__pools = () => world.poolReport();
-  (window as unknown as { __ground: () => unknown }).__ground = () => world.groundMemory();
+  dbg.__pools = () => world.poolReport();
+  dbg.__ground = () => world.groundMemory();
   // Tempo de GPU por quadro e por passe (`?gpu` ou `?bench`): `__gpu()` devolve o acumulado desde a última chamada.
-  (window as unknown as { __gpu: () => unknown }).__gpu = () => ({ on: world.gpuOn, ...world.gpuTake(), draw: world.drawInfo() });
+  dbg.__gpu = () => ({ on: world.gpuOn, ...world.gpuTake(), draw: world.drawInfo() });
   // Medição para o PC de quem joga: `window.__perf(5)` ou `?perf`. A mediana ignora um quadro lento.
-  (window as unknown as { __perf: (seconds?: number) => Promise<Record<string, unknown>> }).__perf = (seconds = 5) =>
+  dbg.__perf = (seconds = 5) =>
     new Promise((resolve) => {
       const n = Math.min(30, Math.max(1, Number(seconds) || 5));
       measuring++;
@@ -3583,7 +3583,7 @@ function start(data: unknown) {
             frameMs: Math.round(mid * 10) / 10,
             p95Ms: Math.round(p95 * 10) / 10,
             frames: samples.length,
-            ...(window as unknown as { __stats?: object }).__stats,
+            ...dbg.__stats,
             meanFps: meanMs > 0 ? round1(1000 / meanMs) : 0,
             low1Fps: low1Ms > 0 ? round1(1000 / low1Ms) : 0,
             cpuMeanMs: benchCpu.n > cpu0.n ? (benchCpu.ms - cpu0.ms) / (benchCpu.n - cpu0.n) : 0,
@@ -3591,7 +3591,7 @@ function start(data: unknown) {
           };
           measuring--;
           perfNote = `medição ${result.fps} FPS (mediana) · p95 ${result.p95Ms} ms`;
-          (window as unknown as { __perfResult: unknown }).__perfResult = result;
+          dbg.__perfResult = result;
           hud.stats.hidden = false;
           resolve(result);
         }
@@ -3599,8 +3599,8 @@ function start(data: unknown) {
       requestAnimationFrame(sample);
     });
   if (params.has('bench')) void runBench();
-  if (params.has('perf')) void (window as unknown as { __perf: (s?: number) => Promise<unknown> }).__perf(5);
-  if (params.has('gallery')) (window as unknown as { __gallery: string[] }).__gallery = world.showGallery(params.get('gallery') ?? undefined, ['0', '1', '2', '3'].includes(params.get('era') ?? '') ? Number(params.get('era')) : undefined, (['0', '1', '2'].includes(params.get('lod') ?? '') ? Number(params.get('lod')) : 0) as 0 | 1 | 2);
+  if (params.has('perf')) void dbg.__perf!(5);
+  if (params.has('gallery')) dbg.__gallery = world.showGallery(params.get('gallery') ?? undefined, ['0', '1', '2', '3'].includes(params.get('era') ?? '') ? Number(params.get('era')) : undefined, (['0', '1', '2'].includes(params.get('lod') ?? '') ? Number(params.get('lod')) : 0) as 0 | 1 | 2);
   // `?yaw=` (radianos) e `?zoom=` (distância da câmera) só valem como número de verdade (invariante 12): com `Number()` direto,
   // um valor torto deixava a câmera em NaN e a tela vazia, sem erro nenhum. O zoom fica nos limites da própria câmera.
   const yawQ = numQ('yaw', -1e6, 1e6);
@@ -3615,30 +3615,30 @@ function start(data: unknown) {
   if (params.has('pitch') && Number.isFinite(pitchDeg) && pitchDeg >= PITCH_MIN * THREE.MathUtils.RAD2DEG - 1e-6 && pitchDeg <= PITCH_MAX * THREE.MathUtils.RAD2DEG + 1e-6) {
     world.rig.tilt = world.rig.goalTilt = pitchDeg * THREE.MathUtils.DEG2RAD - world.rig.basePitch(world.rig.goalDist);
   }
-  if (params.has('focus')) (window as unknown as { __focus: (t: number) => boolean }).__focus(Number(params.get('focus')));
-  if (params.has('coast')) (window as unknown as { __coast: (i: number) => boolean }).__coast(Number(params.get('coast')) || 0);
+  if (params.has('focus')) dbg.__focus!(Number(params.get('focus')));
+  if (params.has('coast')) dbg.__coast!(Number(params.get('coast')) || 0);
   // ?spring=i centraliza na i-ésima nascente (modo Relevo); ?spring=mar.i, no i-ésimo lago que a água alcançou.
   if (params.has('spring')) {
     const [a, b] = (params.get('spring') ?? '').split('.');
-    (window as unknown as { __water: (i: number, zoom: number | undefined, mar: boolean) => unknown }).__water(Number(a === 'mar' ? b : a) || 0, zoomQ, a === 'mar');
+    dbg.__water!(Number(a === 'mar' ? b : a) || 0, zoomQ, a === 'mar');
   }
   // ?step=rail ou ?step=water.1 (a i-ésima borda entre níveis): centraliza na rampa ou na cachoeira.
   if (params.has('step')) {
     const [k, i] = (params.get('step') ?? '').split('.');
-    (window as unknown as { __step: (kind: string, i: number) => unknown }).__step(k === 'water' || k === 'field' ? k : 'rail', Number(i) || 0);
+    dbg.__step!(k === 'water' || k === 'field' ? k : 'rail', Number(i) || 0);
   }
   // ?cordada=i: centraliza na i-ésima trilha de cordada e solta a subida (capturas; inteiro de 0 a 99, o resto é ignorado).
   if (params.has('cordada')) {
     const i = Number(params.get('cordada'));
-    if (Number.isInteger(i) && i >= 0 && i < 100) (window as unknown as { __cordada: (i: number) => unknown }).__cordada(i);
+    if (Number.isInteger(i) && i >= 0 && i < 100) dbg.__cordada!(i);
   }
   // ?at=3,-3: centraliza na casa (q, r) (capturas de uma peça específica; combine com ?zoom=).
   if (params.has('at')) {
     const [q, r] = (params.get('at') ?? '').split(',').map(Number);
-    if (Number.isInteger(q) && Number.isInteger(r)) (window as unknown as { __goto: (q: number, r: number) => void }).__goto(q, r);
+    if (Number.isInteger(q) && Number.isInteger(r)) dbg.__goto!(q, r);
   }
   // ?fall=1: centraliza na i-ésima cachoeira assentada (de frente, vista da casa mais baixa).
-  if (params.has('fall')) (window as unknown as { __fall: (i: number) => unknown }).__fall(Number(params.get('fall')) || 0);
+  if (params.has('fall')) dbg.__fall!(Number(params.get('fall')) || 0);
   if (heldSave) askLinked(heldSave);
   else if (!special && !resumed && mode.id === 'entrepostos' && !linkedFreight) showFreight(true);
   // A primeira visita começa jogando: a dica "Monte a paisagem" e a faixa de controles ensinam o primeiro lance,
