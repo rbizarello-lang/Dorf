@@ -92,6 +92,9 @@ export type RoofStyle =
   | 'kirizuma' // machiya do Japão de Edo: duas águas de telha cinza levemente côncavas, cumeeira paralela à rua e beiral fundo para ela; a empena é da parede, na cor dela
   | 'irimoya' // quatro águas com empena (Japão): a saia de quatro águas e, por cima, as duas águas com a empena de reboco claro
   | 'kayabuki' // colmo japonês: quatro águas grossas e íngremes de capim, com a capa de casca na cumeeira (a casa de lavrador e a primeira era)
+  | 'rocha' // casa escavada da Capadócia: o morrote de tufo com a fachada talhada a prumo, porta em arco e cruz de ocre (kits/escavadas.ts); o corpo inteiro sai do kit
+  | 'patio' // conjunto de pátio escavado da Capadócia: a fachada alta de arcos cegos em ferradura entre as alas de rocha (use com `long`)
+  | 'chamine' // cela escavada numa chaminé de fada, com o chapéu de basalto no lugar do telhado (use com `round`)
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
 export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya' | 'persiana';
@@ -202,6 +205,7 @@ export type CenterCrown =
   | 'templo' // a sequência do Nilo: santuário de junco com os mastros, capela de tijolo no pátio murado, templo de pórtico de colunas e o templo de pilone com obeliscos
   | 'alpe' // a sequência dos Alpes: cabanas de tronco em volta do bebedouro, capela de tabuinhas, casa comunal de arcada e esgrafito e o grande hotel de mansarda
   | 'tufo' // a sequência da Capadócia: as chaminés de fada com as celas de eremitas, a casa de cantaria encostada na rocha com o forno e a parreira, o pombal pintado com o sobrado de arcos e a fonte, e a igreja escavada com o casarão de balcão fechado
+  | 'patio' // a mesma sequência pelo rigor da época (séculos X e XI, docs/propostas/arquitetura/): o pombal sem a pintura de cal, o lagar escavado e a cisterna, e o mosteiro de pátio talhado na rocha, de fachada em arcadas de ferradura, no lugar do casarão otomano
   | 'green' // a sequência da Nova Inglaterra: a cabana de troncos com o poço de vara, o armazém de tábua vermelha, a casa da câmara de colunas no gramado cercado e a cidade do moinho, com o coreto e a fiação de tijolo
   | 'praca' // a sequência da Provença: a fonte entre cabanons sob os plátanos, o mercado coberto, a prefeitura de aldeia com o campanário de ferro e a prefeitura grande com a torre do relógio, a fonte de quatro bicas e o café
   | 'waag'; // a sequência das cidades de canal: casas de tábua em volta do poço, casa da balança, prefeitura de empena e a Waag de torreões
