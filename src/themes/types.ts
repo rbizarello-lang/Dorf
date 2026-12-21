@@ -92,6 +92,9 @@ export type RoofStyle =
   | 'kirizuma' // machiya do Japão de Edo: duas águas de telha cinza levemente côncavas, cumeeira paralela à rua e beiral fundo para ela; a empena é da parede, na cor dela
   | 'irimoya' // quatro águas com empena (Japão): a saia de quatro águas e, por cima, as duas águas com a empena de reboco claro
   | 'kayabuki' // colmo japonês: quatro águas grossas e íngremes de capim, com a capa de casca na cumeeira (a casa de lavrador e a primeira era)
+  | 'rocha' // casa escavada da Capadócia: o morrote de tufo com a fachada talhada a prumo, porta em arco e cruz de ocre (kits/escavadas.ts); o corpo inteiro sai do kit
+  | 'patio' // conjunto de pátio escavado da Capadócia: a fachada alta de arcos cegos em ferradura entre as alas de rocha (use com `long`)
+  | 'chamine' // cela escavada numa chaminé de fada, com o chapéu de basalto no lugar do telhado (use com `round`)
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
 export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya';

@@ -64,13 +64,25 @@ export const capadocia: Theme = {
   },
   trunk: '#584936',
   treesPerSector: [5, 8],
-  // Casas de blocos de tufo, cúbicas e de terraço, com a porta em arco e a moldura de pedra mais escura; a casa de
-  // cúpula baixa é a capela da família.
+  // Casas escavadas (estudo da arquitetura, docs/propostas/arquitetura/): nos séculos X e XI a vila mora na rocha. O morrote de
+  // tufo com a fachada talhada, a porta em arco com a moldura e a cruz de ocre e a fileira de buracos de pombo; o conjunto de
+  // pátio de fachada em arcos cegos de ferradura (Çanlı Kilise, Selime, Açıksaray); a cela numa chaminé de fada; e a casa de
+  // cantaria de terraço, a única construída (de fonte não conferida, [C] no estudo). O casario de pedra lavrada de Ürgüp e
+  // Mustafapaşa é dos séculos XVIII e XIX e ficou de fora, como a casa de cúpula, que não tem fonte.
   houses: [
-    { weight: 0.5, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#e8c4a4', '#e2b896', '#e6bc98', '#dcb08e'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
-    { weight: 0.32, body: 'terrace', roof: 'flat', architecture: 'stepped', walls: ['#e2b896', '#e8c4a4', '#d8aa88'], roofs: ['#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
-    { weight: 0.18, body: 'cube', roof: 'dome', architecture: 'drum', walls: ['#e6bc98', '#e2b896'], roofs: ['#d2ae8c', '#c8a080'], trim: '#5e4c42', trimStyle: 'faixa', minor: true },
+    { weight: 0.42, body: 'cube', roof: 'rocha', walls: ['#dcae8c', '#d6a684', '#e2b896', '#d2a080'], roofs: ['#e4bc9c', '#dcb090', '#e8c4a6'], trim: '#a8442f', door: '#5e4636' },
+    { weight: 0.22, body: 'long', roof: 'patio', walls: ['#d6a684', '#dcae8c', '#e2b896'], roofs: ['#e4bc9c', '#dcb090'], trim: '#a8442f', door: '#5e4636' },
+    { weight: 0.14, body: 'round', roof: 'chamine', walls: ['#e6c4a4', '#ecd0b4', '#e0bc9a'], roofs: ['#5e4c42', '#6a564a', '#54443a'], trim: '#a8442f', door: '#5e4636', minor: true },
+    { weight: 0.22, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#e8c4a4', '#e2b896', '#e6bc98'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
   ],
+  // As casas de antes do estudo da arquitetura: `?arquitetura=base` as devolve.
+  archBefore: {
+    houses: [
+      { weight: 0.5, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#e8c4a4', '#e2b896', '#e6bc98', '#dcb08e'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
+      { weight: 0.32, body: 'terrace', roof: 'flat', architecture: 'stepped', walls: ['#e2b896', '#e8c4a4', '#d8aa88'], roofs: ['#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
+      { weight: 0.18, body: 'cube', roof: 'dome', architecture: 'drum', walls: ['#e6bc98', '#e2b896'], roofs: ['#d2ae8c', '#c8a080'], trim: '#5e4c42', trimStyle: 'faixa', minor: true },
+    ],
+  },
   // Marco: a igreja bizantina de cruz inscrita, de cantaria de tufo com tambor e cúpula (Karagedik, Çanlı Kilise), em escala e esculpida.
   landmark: 'bizantina',
   // Em parte das vilas, a igreja que se cavava em vez de se construir, na chaminé de fada.

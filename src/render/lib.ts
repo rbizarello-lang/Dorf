@@ -35,6 +35,7 @@ import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as cap from './kits/capadocia';
 import { tufoCenterParts } from './kits/capadocia';
+import { CARVED_ROOFS, carvedParts, carvedTop, type CarvedRoof } from './kits/escavadas';
 import * as portais from './kits/portais';
 import * as aves from './kits/aves';
 import { bandCrop } from './tulipFields';
@@ -852,6 +853,11 @@ function trimFor(style: BodyStyle, trim: Col, w: number, h: number, d: number, b
 
 // A base escura (faixa de baixo, 35% mais escura) faz o papel do antigo soco: separa a casa do chão claro.
 function wallGeometry(k: HouseKind, win: Col, far = false) {
+  // Casa escavada da Capadócia: a rocha com a fachada talhada sai inteira do kit (a primeira era, sem `trim`, é a cela crua).
+  if (CARVED_ROOFS.has(k.roof)) {
+    const g = sculpt(PRIMS, carvedParts(PRIMS, k.roof as CarvedRoof, 'wall', { tone: k.tone, win, door: doorColor(k), bright: k.bright ?? 1, painted: !!k.trim, far }));
+    return k.scale ? g.scale(k.scale, k.scale, k.scale) : g;
+  }
   const { w, h, d } = BODY[k.body];
   const body = k.body === 'round' ? cyl(w / 2, w / 2, h, 12) : box(w, h, d);
   // Duas faixas de valor: base de pedra 35% mais escura (30% da altura) e reboco em cima.
@@ -1000,6 +1006,11 @@ function houseRoof(k: HouseKind, far = false) {
 }
 
 function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean, pennant?: Col, architecture?: HouseKind['architecture'], far = false): { geo: THREE.BufferGeometry; top: number; chim: [number, number, number] | null } {
+  // Casa escavada da Capadócia (kits/escavadas.ts): o telhado é o alto da rocha ou o chapéu de basalto da chaminé.
+  if (CARVED_ROOFS.has(style)) {
+    const geo = sculpt(PRIMS, carvedParts(PRIMS, style as CarvedRoof, 'roof', { win: '#fff', door: DOOR, bright: 1, painted: false, far }));
+    return { geo, top: carvedTop(style as CarvedRoof), chim: null };
+  }
   const { w, h, d } = BODY[body];
   const o = 0.016; // beiral
   const parts: Part[] = [];
@@ -3744,6 +3755,8 @@ export class Lib {
       this.softKeys.add(key);
       this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
     }
+    // As casas escavadas da Capadócia levam as normais suaves da rocha.
+    theme.houses.forEach((k, i) => CARVED_ROOFS.has(k.roof) && (this.softKeys.add(`wall:${i}`), this.softKeys.add(`roof:${i}`)));
     if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'praca' || theme.center === 'green' || theme.center === 'tufo' || theme.center === 'patio' || theme.center === 'camara' || theme.center === 'joka') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
     if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser' || theme.wonder?.core === 'porcelana') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
