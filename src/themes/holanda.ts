@@ -48,6 +48,7 @@ export const holanda: Theme = {
   roadDetail: '#7a4636',
   sleeper: '#5a4a3e',
   vehicle: 'cart',
+  terminus: 'dikeinn',
   vehicleColors: ['#6a4a34', '#c9a24a'],
   forest: [
     // Pôlder do século XVII (estudo da vegetação): a alameda é de amieiros desramados, como a de Middelharnis (Hobbema,
@@ -235,7 +236,7 @@ export const holanda: Theme = {
       lore: "Entre 1634 e 1637 os bulbos de tulipa viraram mercadoria de especulação nas Províncias Unidas: um só bulbo da Semper Augustus, branca de chamas vermelhas, chegou a ser oferecido pelo preço de uma casa de canal em Amsterdã, até o mercado desabar em fevereiro de 1637. As chamas vinham de um vírus, o que só se soube no século XX. Os moinhos holandeses ainda falam pelas pás: paradas um pouco antes do alto, na 'vreugdestand', anunciam uma festa; um pouco depois, o luto.",
       when: [{ kind: 'grupo', terrain: T.Field, min: 7 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'tulipa-dourada', scale: 1.5 }, { kind: 'evento', event: 'moinhos-festa' }, { kind: 'som', sound: 'sinos' }],
+      effect: [{ kind: 'kit', kit: 'tulipa-dourada', scale: 2.1 }, { kind: 'evento', event: 'moinhos-festa' }, { kind: 'som', sound: 'sinos' }],
     },
     {
       id: 'menino-dique',

@@ -42,5 +42,6 @@ Também havia uma diferença de cota: o piso da casa somava o leito (`groundY`),
 - Custo: `npm run hills:custo` com Encostas deu 3,9 a 4,1 ms por peça (main com D46: cerca de 3,45; carga da máquina varia). Reduzir `FOOT_GRID` de 16 para 10 não mudou o tempo de forma mensurável, então ficou 16.
 
 ## Pendente
-- Não medido em GPU real. Casas muito grandes (`long`) em encosta forte ficam com bloco alto.
+- Não medido em GPU real.
+- Casas `long` em encosta forte (resolvido em 21/12/2026): no relevo suave 65 de 1.265 casas `long` (5,1%) tinham bloco acima de 0,15 (as outras, 2,2%); o `addHouse` agora gira a casa 90°, encurta o comprido (90% a 70%) ou recua o lote até 0,12 quando o desnível terraçado sob a pegada passa de 0,12. Ficaram 27 de 1.269 (2,1%, a taxa das outras); só as casas que passavam do limiar mudam (60 de 2.815 em 6 sementes × 9 temas × 3 modos). Na Encosta antiga (`?relevo=base`) foi de 267 de 870 para 99 de 868. O teto de 2,5% está em `tests/foundations.ts`. Limite: o giro e o recuo leem a encosta da hora (a `hand` é quase plana), então uma vizinha nova que mude o chão pode girar a casa na refeita (`rebakeHill`), como já move o chão.
 - A prévia do fantasma da Paisagem viva (item menor) não foi capturada: sobrou pouco tempo, e a máquina estava disputada.
