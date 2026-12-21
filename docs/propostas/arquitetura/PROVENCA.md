@@ -27,6 +27,27 @@ O que destoava, nas capturas da `main` (`722644e`, `seed=11`, 90 peças, Alta):
 
 `?arquitetura=base` devolve as casas e os enfeites de antes (`HOUSES_BEFORE`, `DETAILS_BEFORE`).
 
+Duas mudanças valem também com a chave, por não terem forma antiga a guardar: a génoise da telha-canal de duas águas passou de caixas a faixas (`genoiseRow`, a mesma figura com menos triângulos, para a bastide caber no teto de `tests/house-lod.ts`), e a fileira (`Theme.rows`) encosta todas as casas extras da rua, não só a casa de aldeia, como na Holanda.
+
+A primeira revisão independente pediu três correções, feitas: as persianas da casa térrea cobriam a porta (a janela ficava no eixo dela), as folhas de fora da bastide passavam por cima dos cunhais, e a bastide de quatro águas aparecia já na primeira era (o `canal4` entrou em `EARLY_THATCH`, então a era I usa o telhado de `early`).
+
+## Pranchas
+
+- [provenca-vila.jpg](pranchas/provenca-vila.jpg): a vila de perto, a bastide com a casa de aldeia e a vista de jogo, antes e depois (`seed=11`, 90 peças, Alta, WebGL2 por software).
+- [provenca-eras.jpg](pranchas/provenca-eras.jpg): a mesma peça de vila nas quatro eras, antes e depois.
+- [provenca-rua.jpg](pranchas/provenca-rua.jpg): os enfeites novos na galeria e a fonte de praça com o mas de parreira numa partida.
+
+## Custo
+
+300 peças, Alta, `seed=42`, WebGL2 por software (SwiftShader), mesmo build, com e sem `?arquitetura=base`:
+
+| Vista | Triângulos antes | depois | | Chamadas antes | depois | |
+|---|---|---|---|---|---|---|
+| De perto (zoom 9) | 2.493.031 | 2.467.961 | −1,0% | 153 | 160 | +4,6% |
+| Mapa inteiro | 1.290.003 | 1.261.890 | −2,2% | 121 | 128 | +5,8% |
+
+As instâncias caem de 40.857 para 40.029: a fileira junta as casas extras e o enfeite novo troca o marco antigo. As chamadas a mais são os pools dos enfeites novos (oratório, calvário, fonte, marco de légua) e o da bastide. Média de triângulos por casa em `tests/house-lod.ts`, todos os temas, eras 1 a 3: 283,6 com a Provença sozinha (teto 284,2). Com as rodadas paralelas do Inverno, da Nova Inglaterra e da Capadócia a média passa do teto: as threads combinaram que o último PR a entrar sobe `NEAR_SLACK` para 1,05.
+
 ## Ficou de fora
 
 - **O campanário de ferro forjado** como marco próprio (a gaiola em bulbo sobre a torre do relógio, a mais provençal das silhuetas [F9]): ele já está no Centro da vila, na prefeitura da terceira e da quarta era. Um marco novo passaria pelo pipeline dos marcos do Blender (A7), que é do Astra.
