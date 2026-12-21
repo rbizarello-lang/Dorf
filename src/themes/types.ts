@@ -94,7 +94,7 @@ export type RoofStyle =
   | 'kayabuki' // colmo japonês: quatro águas grossas e íngremes de capim, com a capa de casca na cumeeira (a casa de lavrador e a primeira era)
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
-export type TrimStyle = 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya';
+export type TrimStyle = 'laft' | 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya';
 
 export interface HouseKind {
   weight: number;
@@ -117,7 +117,8 @@ export interface HouseKind {
    * floreira de gerânios (o chalé alpino; use com `base`); 'esgrafito' = parede de cal riscada na cor do `trim`: cunhais de blocos
    * alternados, friso de losangos, portão em arco e, no sobrado, o balcão fechado (a casa engadina); 'pedra' = pedra aparente,
    * com verga clara e o balcão de madeira aberto com o milho a secar (a casa do Vale de Aosta e do Ticino). 'batente' = a casa caiada de
-   * Deir el-Medina: só o batente e a verga da porta na cor do `trim`, um friso ocre fino sob o parapeito e as janelas pequenas e altas, em fenda. 'rotula' = o casario mineiro: cunhais e cimalha de madeira pintada e, no sobrado, o balcão de madeira de peitoril em treliça. 'machiya' = a casa de comerciante do Japão de Edo: treliça de ripas e cortina de pano no térreo, alpendre de telha entre os andares e o andar de cima baixo, de reboco claro com janelas de fenda; no corpo `cube`, o armazém caiado de rodapé escuro. O estilo também decide o sobrado que
+   * Deir el-Medina: só o batente e a verga da porta na cor do `trim`, um friso ocre fino sob o parapeito e as janelas pequenas e altas, em fenda. 'rotula' = o casario mineiro: cunhais e cimalha de madeira pintada e, no sobrado, o balcão de madeira de peitoril em treliça. 'machiya' = a casa de comerciante do Japão de Edo: treliça de ripas e cortina de pano no térreo, alpendre de telha entre os andares e o andar de cima baixo, de reboco claro com janelas de fenda; no corpo `cube`, o armazém caiado de rodapé escuro. 'laft' = a casa de troncos deitados nórdica: a parede é de
+   * madeira natural (a cor sorteada não a tinge), com as juntas entre os troncos e as cabeças cruzadas nos cantos na cor do `trim`. O estilo também decide o sobrado que
    * sobe na terceira era (`src/themes/progress.ts`).
    */
   trimStyle?: TrimStyle;
@@ -128,8 +129,11 @@ export interface HouseKind {
   base?: string;
   /** Cor da porta. Omitir = a madeira do `trim` escurecida (ou marrom, sem `trim`). */
   door?: string;
-  /** Chaminé com fumaça. */
-  chimney?: boolean;
+  /**
+   * Chaminé com fumaça. `'pedra'` = chaminé de pedra cinza com a laje por cima (a casa de tábua nórdica). Sob telhado de turfa
+   * (`roof: 'turf'`) não há chaminé: a fumaça sai da abertura na cumeeira (o *ljore* da casa longa).
+   */
+  chimney?: boolean | 'pedra';
   /** Variante rara de silhueta: fica de fora da escolha do sobrado da terceira era (`risingKind`). */
   minor?: boolean;
   /**
@@ -138,6 +142,11 @@ export interface HouseKind {
    * era fica com `Theme.early`. Só a geometria muda (`housesAtEra`): lugar, cor e número de casas ficam.
    */
   roofAt?: Partial<Record<1 | 2 | 3, RoofStyle>>;
+  /**
+   * O acabamento deste tipo nas eras em que o dele ainda não existia, como o `roofAt`: `{ 1: 'laft' }` = casa de troncos na segunda
+   * era e o `trimStyle` do tipo (a tábua pintada) da terceira em diante. Só a geometria muda.
+   */
+  trimAt?: Partial<Record<1 | 2 | 3, TrimStyle>>;
   // Os campos abaixo vêm da era da vila (src/themes/progress.ts); o tema não precisa escrevê-los.
   /** Escala da casa inteira (padrão 1). */
   scale?: number;
