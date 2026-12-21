@@ -50,7 +50,7 @@ import { REWARD_IDS, REWARD_NAME, cleanFieldbook, marcoText, marcosGot, marcosOf
 import { EMBLEM_NAME, EMBLEM_SVG, FRAME_PALETTE, frameColors } from './ui/frames';
 import type { PhotoFrameSpec } from './ui/photoFrame';
 import { Capture, download } from './ui/capture';
-import { quadroForTheme, quadroOn, quadroPng } from './ui/quadroFim';
+import { quadroFinish, quadroForTheme, quadroOn, quadroPng } from './ui/quadroFim';
 import { plural, pluralWord } from './ui/plural';
 import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, glyph, questLabel } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
@@ -110,7 +110,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: [''], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], modelos: [''], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -2620,7 +2620,7 @@ async function saveQuadro() {
     world.clearGhost();
     const shot = await capture.renderPhoto('4k', false).finally(() => (world.showSlots = slots));
     photo = await createImageBitmap(shot.blob);
-    download(await quadroPng(photo, info, look), name);
+    download(await quadroPng(photo, info, look, quadroFinish(params)), name);
     hud.toast('Quadro salvo', 'good');
   } catch (err) {
     console.error(err);

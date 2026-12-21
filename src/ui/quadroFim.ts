@@ -12,6 +12,8 @@ import {
   mix,
   multiply,
   newImg,
+  oklab,
+  fromOklab,
   palette,
   paper,
   toRgba,
@@ -25,9 +27,10 @@ import {
 import type { QuadroSpec, Theme } from '../themes/types';
 
 // Quadro de fim de partida (C5 da direção de arte). No fim da partida, a foto da ilha inteira vira uma peça para
-// guardar: pintada no jeito do lugar e posta numa folha ou num cartaz do tema. O jogo em si não muda; a pintura
+// guardar: com o tom do lugar e posta numa folha ou num cartaz do tema. O jogo em si não muda; a pintura
 // forte só existe nesta imagem parada (na vista de jogo a casa tem de 10 a 15 px, e filtro forte apaga a vila).
-// Fica atrás da chave `?quadro` enquanto o estilo de cada tema espera o aval do Roger. Começa por dois temas:
+// Fica atrás da chave `?quadro` enquanto o estilo de cada tema espera o aval do Roger. Desde 21/12 o padrão é o
+// acabamento leve (a foto nítida; `?quadro=pintura` volta à pintura forte). Começa por dois temas:
 // Oriente (xilogravura, folha de washi com a cartela do título e o selo) e Alpes (cartaz de turismo em litografia).
 // O estilo de cada tema é dado do tema (`Theme.quadro`, invariante 8); a pintura é conta pura (src/ui/quadroPintura.ts);
 // aqui ficam os dois estilos, as medidas da folha e o desenho.
@@ -37,6 +40,12 @@ export const QUADRO_KEY = 'quadro';
 
 /** O quadro só aparece com `?quadro` na URL. */
 export const quadroOn = (params: URLSearchParams) => params.has(QUADRO_KEY);
+
+/** O acabamento: 'leve' (a foto nítida; o padrão) ou 'pintura' (a pintura forte das duas primeiras rodadas). */
+export type QuadroFinish = 'leve' | 'pintura';
+
+/** `?quadro=pintura` volta à pintura forte, para comparar; qualquer outro valor dá o acabamento leve. */
+export const quadroFinish = (params: URLSearchParams): QuadroFinish => (params.get(QUADRO_KEY) === 'pintura' ? 'pintura' : 'leve');
 
 type Style = QuadroSpec['style'];
 
@@ -87,6 +96,16 @@ function flattenSplit(img: Img, pal: Palette, n: number, water: Float32Array, we
   return idx;
 }
 
+/** Bokashi: a água (`wet`) escurece num degradê para o alto do quadro, como o mar das gravuras de paisagem. */
+function bokashi(col: Img, wet: Float32Array, pal: Palette, s: number, k: number) {
+  const { w, h } = col, water = blur(wet, w, h, 4 * s);
+  for (let y = 0; y < h; y++) {
+    const g = Math.max(0, 1 - y / (0.6 * h)) ** 1.4;
+    for (let x = 0; x < w; x++) water[y * w + x]! *= g * k;
+  }
+  mix(col, pal.rgb[0]!, water);
+}
+
 /** Xilogravura: manchas de tinta, as cores da gravura, o mar que escurece para o alto, contorno de sumi e papel. */
 function woodblock(src: Img, look: QuadroLook, grain: Float32Array): Img {
   const { w, h } = src, s = scaleFor(w), pal = look.palette, nWater = look.water ?? 0;
@@ -99,13 +118,7 @@ function woodblock(src: Img, look: QuadroLook, grain: Float32Array): Img {
   const col = newImg(w, h);
   paintIndex(col, idx, pal);
   mix(col, flat, 0.2);
-  // Bokashi: a água escurece num degradê para o alto do quadro, como o mar das gravuras de paisagem.
-  const water = blur(wet, w, h, 4 * s);
-  for (let y = 0; y < h; y++) {
-    const g = Math.max(0, 1 - y / (0.6 * h)) ** 1.4;
-    for (let x = 0; x < w; x++) water[y * w + x]! *= g * 0.8;
-  }
-  mix(col, pal.rgb[0]!, water);
+  bokashi(col, wet, pal, s, 0.8);
   // Contorno: XDoG sobre as manchas, sem os pontos soltos, com o registro da prancha 1 px fora. O traço sai das
   // manchas já chapadas, não da foto (a textura miúda do chão não vira linha), e é fino: o grosso fechava cada
   // telhado num anel preto e a vila virava borrão.
@@ -127,17 +140,12 @@ function woodblock(src: Img, look: QuadroLook, grain: Float32Array): Img {
   return col;
 }
 
-/** Cartaz: manchas chapadas na paleta da litografia, céu em degradê no entorno, traço marinho, retícula, papel. */
-function poster(src: Img, look: QuadroLook, grain: Float32Array): Img {
-  const { w, h } = src, s = scaleFor(w), pal = look.palette;
-  const flat = kuwahara(src, 4 * s);
-  saturate(flat, 1.35);
-  const ch = flatten(flat, pal, 1.3);
-  const idx = majority(ch.idx, w, h, pal.rgb.length, 2);
-  const col = newImg(w, h);
-  paintIndex(col, idx, pal);
-  mix(col, flat, 0.2);
-  // Céu de cartaz: o entorno claro e sem cor (neve, névoa, mar pálido) vira um degradê azul, mais forte no alto.
+/**
+ * Céu de cartaz: o entorno claro e sem cor (neve, névoa, mar pálido) vira um degradê azul, mais forte no alto.
+ * Devolve o plano da terra (1 = ilha), já suavizado. `k` é a força do céu (1 = a do cartaz pintado).
+ */
+function posterSky(col: Img, src: Img, pal: Palette, s: number, k: number) {
+  const { w, h } = src;
   const land = new Float32Array(w * h);
   for (let i = 0; i < land.length; i++) {
     const r = src.r[i]!, g = src.g[i]!, b = src.b[i]!;
@@ -155,12 +163,26 @@ function poster(src: Img, look: QuadroLook, grain: Float32Array): Img {
     const sr = top[0] + (bottom[0] - top[0]) * fy, sg = top[1] + (bottom[1] - top[1]) * fy, sb = top[2] + (bottom[2] - top[2]) * fy;
     for (let x = 0; x < w; x++) {
       // O céu cobre quase todo o entorno, também no pé do quadro: o fio claro da grade de casas vazias some nele.
-      const i = y * w + x, k = Math.max(0, Math.min(1, 1 - t[i]! * 1.5)) * (0.6 + 0.3 * ky);
-      col.r[i] = col.r[i]! + (sr - col.r[i]!) * k;
-      col.g[i] = col.g[i]! + (sg - col.g[i]!) * k;
-      col.b[i] = col.b[i]! + (sb - col.b[i]!) * k;
+      const i = y * w + x, a = k * Math.max(0, Math.min(1, 1 - t[i]! * 1.5)) * (0.6 + 0.3 * ky);
+      col.r[i] = col.r[i]! + (sr - col.r[i]!) * a;
+      col.g[i] = col.g[i]! + (sg - col.g[i]!) * a;
+      col.b[i] = col.b[i]! + (sb - col.b[i]!) * a;
     }
   }
+  return t;
+}
+
+/** Cartaz: manchas chapadas na paleta da litografia, céu em degradê no entorno, traço marinho, retícula, papel. */
+function poster(src: Img, look: QuadroLook, grain: Float32Array): Img {
+  const { w, h } = src, s = scaleFor(w), pal = look.palette;
+  const flat = kuwahara(src, 4 * s);
+  saturate(flat, 1.35);
+  const ch = flatten(flat, pal, 1.3);
+  const idx = majority(ch.idx, w, h, pal.rgb.length, 2);
+  const col = newImg(w, h);
+  paintIndex(col, idx, pal);
+  mix(col, flat, 0.2);
+  const t = posterSky(col, src, pal, s, 1);
   // Traço de chave da litografia, grosso e azul-marinho.
   // Só na terra: no entorno claro o traço desenhava cada fio da grade de casas vazias, e a grade pesava mais que a ilha.
   const ink = xdog(blur(luminance(flat), w, h, 0.8 * s), w, h, 1.1 * s);
@@ -176,6 +198,37 @@ function poster(src: Img, look: QuadroLook, grain: Float32Array): Img {
   return col;
 }
 
+/**
+ * Acabamento leve (o padrão desde 21/12, pedido do Roger): a foto fica nítida, sem manchas nem traço, e o lugar
+ * entra pela folha, pelo título e por um tom da paleta do tema. Na pintura forte a casa de 10 a 15 px virava
+ * mancha e a vila não se lia. Aqui cada pixel só puxa a cor (não a claridade) para a cor mais perto da paleta,
+ * sem filtro de vizinhança: nenhum contorno se perde. A xilogravura guarda o mar que escurece para o alto e o
+ * cartaz guarda o céu no entorno (que também cobre a grade de casas vazias); o papel entra com metade do grão.
+ */
+function light(src: Img, look: QuadroLook, grain: Float32Array): Img {
+  const { w, h } = src, s = scaleFor(w), pal = look.palette, n = w * h;
+  const col = newImg(w, h);
+  col.r.set(src.r);
+  col.g.set(src.g);
+  col.b.set(src.b);
+  const tone = flatten(src, pal, 1.6).idx;
+  for (let i = 0; i < n; i++) {
+    const [L, a, b] = oklab(col.r[i]!, col.g[i]!, col.b[i]!), [, pa, pb] = pal.lab[tone[i]!]!;
+    const [r, g, bl] = fromOklab(L, a + (pa - a) * LIGHT_TONE, b + (pb - b) * LIGHT_TONE);
+    col.r[i] = r;
+    col.g[i] = g;
+    col.b[i] = bl;
+  }
+  if (look.style === 'woodblock') {
+    if ((look.water ?? 0) > 0) bokashi(col, blur(waterOf(src), w, h, 1.5 * s), pal, s, 0.45);
+  } else posterSky(col, src, pal, s, 0.85);
+  multiply(col, grain.map((g) => 1 - (1 - g) * 0.5));
+  return col;
+}
+
+/** Quanto o acabamento leve puxa a cor de cada pixel para a paleta (0 = a foto, 1 = a cor da paleta). */
+const LIGHT_TONE = 0.35;
+
 /** O papel do tema numa folha de `w` × `h` px (`s`: a escala da pintura). */
 function themePaper(w: number, h: number, look: QuadroLook, s: number) {
   return look.style === 'woodblock' ? paper(w, h, 40, 0.035, 0.13, s) : paper(w, h, 8, 0.035, 0, s);
@@ -183,10 +236,12 @@ function themePaper(w: number, h: number, look: QuadroLook, s: number) {
 
 /**
  * Pinta a foto (RGBA de 8 bits) no estilo do tema e devolve RGBA do mesmo tamanho. `grain` é o papel sob a
- * pintura, um fator por pixel; sem ele, o papel do tema é feito aqui.
+ * pintura, um fator por pixel; sem ele, o papel do tema é feito aqui. `finish`: 'leve' (a foto nítida, o padrão)
+ * ou 'pintura' (manchas, traço e retícula, a 1ª e a 2ª rodadas).
  */
-export function paintQuadro(rgba: ArrayLike<number>, w: number, h: number, look: QuadroLook, grain = themePaper(w, h, look, scaleFor(w))): Uint8ClampedArray {
+export function paintQuadro(rgba: ArrayLike<number>, w: number, h: number, look: QuadroLook, grain = themePaper(w, h, look, scaleFor(w)), finish: QuadroFinish = 'leve'): Uint8ClampedArray {
   const src = fromRgba(rgba, w, h);
+  if (finish === 'leve') return toRgba(light(src, look, grain));
   return toRgba(look.style === 'woodblock' ? woodblock(src, look, grain) : poster(src, look, grain));
 }
 
@@ -272,7 +327,7 @@ interface Surface {
  * Monta o quadro: a pintura na janela, a folha em volta e a escrita. `create` dá um canvas novo (no jogo,
  * `document.createElement('canvas')`). `photo` é a imagem do fim da partida já desenhada, sem interface.
  */
-export function composeQuadro<T extends Surface>(photo: CanvasImageSource & { width: number; height: number }, info: QuadroInfo, look: QuadroLook, create: (w: number, h: number) => T): T {
+export function composeQuadro<T extends Surface>(photo: CanvasImageSource & { width: number; height: number }, info: QuadroInfo, look: QuadroLook, create: (w: number, h: number) => T, finish: QuadroFinish = 'leve'): T {
   const w = Math.round(photo.width), h = Math.round(photo.height);
   const tmp = create(w, h), tctx = tmp.getContext('2d')!;
   tctx.drawImage(photo, 0, 0, w, h);
@@ -286,7 +341,7 @@ export function composeQuadro<T extends Surface>(photo: CanvasImageSource & { wi
     under.set(grain.subarray(o, o + w), y * w);
   }
   const data = tctx.getImageData(0, 0, w, h);
-  data.data.set(paintQuadro(data.data, w, h, look, under));
+  data.data.set(paintQuadro(data.data, w, h, look, under, finish));
   tctx.putImageData(data, 0, 0);
 
   const out = create(L.w, L.h), ctx = out.getContext('2d')!;
@@ -347,8 +402,8 @@ export function composeQuadro<T extends Surface>(photo: CanvasImageSource & { wi
 }
 
 /** No jogo: monta o quadro com canvas do documento e devolve o PNG. */
-export async function quadroPng(photo: CanvasImageSource & { width: number; height: number }, info: QuadroInfo, look: QuadroLook): Promise<Blob> {
-  const out = composeQuadro(photo, info, look, (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }));
+export async function quadroPng(photo: CanvasImageSource & { width: number; height: number }, info: QuadroInfo, look: QuadroLook, finish: QuadroFinish = 'leve'): Promise<Blob> {
+  const out = composeQuadro(photo, info, look, (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), finish);
   const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/png'));
   if (!blob) throw new Error('quadro vazio');
   return blob;
