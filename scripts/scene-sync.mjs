@@ -34,7 +34,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 const ENSAIO = [process.env.JARDINS === '1' ? 'jardins=vivos&agua=indexada&mesa=clara&blocos=justos' : '', process.env.ENSAIO ?? ''].filter(Boolean).join('&');
 if (ENSAIO && !/^[a-z]+=[a-z]+(&[a-z]+=[a-z]+)*$/.test(ENSAIO)) {
-  console.error(`ENSAIO=${process.env.ENSAIO} inválido (use chave=valor, unidos por &)`);
+  console.error(`ensaio ${ENSAIO} inválido (use chave=valor, unidos por &)`);
   process.exit(1);
 }
 if (ENSAIO) console.log(`ensaio ligado em todos os casos: ${ENSAIO}`);

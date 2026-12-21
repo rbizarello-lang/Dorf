@@ -1,15 +1,17 @@
 # Ensaios do tabuleiro (`src/render/boardClarity.ts`: `?mesa=clara`, `?jardins=vivos`, `?blocos=`, `?agua=indexada`, `?preparo=zoom`,
 # `?lotes=`): cada ensaio ligado sozinho passa pelo smoke inteiro (os três grupos, com os orçamentos) e pelo teste de cena inteiro (as três
 # fatias), ao lado da base sem ensaio no mesmo tipo de máquina. É a cobertura que `docs/propostas/retalhos-fluxo/PENDENCIAS.md` pede antes
-# de promover um ensaio a padrão. Leva uns 50 jobs, então só roda quando um PR mexe nos ensaios ou neste arquivo, e à mão.
-# Orçamento estourado aqui não é defeito do ensaio: é o custo dele, com a medida no registro do job.
+# de promover um ensaio a padrão. São 55 jobs (~1 h de relógio), então só roda sozinho quando um PR mexe na lista dos ensaios
+# (`boardClarity.ts`) ou neste arquivo; mudança no código de um ensaio, no smoke ou na cena pede a rodada à mão (Actions → Ensaios).
+# Orçamento estourado aqui não é defeito do ensaio: é o custo dele, com a medida no registro do job. O `rebanho=base` fica fora:
+# não é ensaio, é a chave que volta ao rebanho de antes do padrão atual. Os orçamentos pegam o maior de alguns quadros, e o quadro
+# com a sombra refeita tem ~50% a mais de draw calls: a mesma rodada pode dar números de um modo ou do outro (compare com a base).
 name: Ensaios
 
 on:
   pull_request:
     paths:
       - 'src/render/boardClarity.ts'
-      - 'scripts/smoke.mjs'
       - '.github/workflows/ensaios.yml'
   workflow_dispatch:
 
