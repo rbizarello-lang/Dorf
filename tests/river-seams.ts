@@ -61,7 +61,7 @@ const width = (m: Mouth) => m[1] - m[0];
 const show = (m: Mouth) => width(m).toFixed(4);
 const oppositeMouth = (m: Mouth): Mouth => [-m[1], -m[0]];
 
-export async function run(control = false, indexed = false) {
+export async function run(control = false, indexed = true) {
   const errors: string[] = [];
   const observations: string[] = [];
   const check = (condition: boolean, label: string) => { if (!condition) errors.push(label); };

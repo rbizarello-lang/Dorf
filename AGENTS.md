@@ -157,6 +157,6 @@ A regra de cada uma; por extenso, com o porquê e as armadilhas, em `docs/INVARI
 
 ## Ensaios do tabuleiro
 
-Experimentos de computador. Use `?mesa=clara` para ajustar a leitura e o enquadramento inicial da Maquete (`&enquadra=0` mantém a câmera). `?jardins=vivos` ativa as variantes de vilas, plantas e tulipas. `?blocos=justos` ajusta o volume de cada bloco e `?blocos=faixas` também recorta por faixa. `?agua=indexada` compartilha vértices da água. `?preparo=zoom` reserva o outro nível de detalhe. `?lotes=talhoes` regionaliza tulipas permanentes e `?lotes=verdes` estende a divisão aos cultivos e à vegetação baixa. Combine as opções com `&`. No toque e sem chaves os ensaios ficam desligados.
+Experimentos de computador. Use `?mesa=clara` para ajustar a leitura e o enquadramento inicial da Maquete (`&enquadra=0` mantém a câmera). `?jardins=vivos` ativa as variantes de vilas, plantas e tulipas. `?blocos=faixas` recorta também por faixa. `?preparo=zoom` reserva o outro nível de detalhe. `?lotes=talhoes` regionaliza tulipas permanentes e `?lotes=verdes` estende a divisão aos cultivos e à vegetação baixa. Combine as opções com `&`. No toque e sem chaves os ensaios ficam desligados. Já são padrão no computador, desde 21/12/2026, a água com vértices compartilhados (`?agua=base` volta) e o recorte justo de cada bloco (`?blocos=base` volta).
 
 A seleção em `src/render/boardClarity.ts` usa listas fixas e é lida na abertura. Recarregue a página ao comparar o mesmo mapa.

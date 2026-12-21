@@ -143,8 +143,9 @@ const BUDGET = {
     'instâncias': [31973, 36800],
     'memória JS (MB)': [117, 146],
     cortes: [0, 0],
-    'draw calls de perto': [241, 277],
-    'triângulos de perto': [3156422, 3630000],
+    // Baixados em 21/12/2026, quando o recorte justo dos blocos virou padrão: na mesma `main`, 244 → 234 chamadas e 3,22 → 3,09 milhões.
+    'draw calls de perto': [234, 269],
+    'triângulos de perto': [3093943, 3558000],
   },
   baixa300: {
     'programas de shader': [29, 34],
