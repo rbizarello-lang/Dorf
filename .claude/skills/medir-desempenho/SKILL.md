@@ -41,7 +41,7 @@ Armadilhas:
 
 ## GPU real
 
-Referência: a RTX 3060 do Roger (`docs/propostas/otimizacao/BENCH.md`, 72 condições). Quem pode abrir o quê está na D5 do `AGENTS.md`. No jogo publicado, `#bench` (ou `#bench=relevo`) mede o Clássico e o Relevo nos níveis, com FPS mediano, p95, 1% low, JS e GPU por quadro; o botão "Copiar" leva os números para `BENCH.md` ou para o relatório da frente, com placa, navegador e data. `#gpu` e `#debug` ajudam a investigar.
+Referência: a RTX 3060 do Roger (`docs/propostas/otimizacao/BENCH.md`, 72 condições). Quem pode abrir o quê está na D5 do `AGENTS.md`. No jogo publicado, `#bench` (ou `#bench=relevo`; `#bench=grande` para 1.000 peças na Alta e no Ultra) mede o Clássico e o Relevo nos níveis, com FPS mediano, p95, 1% low, JS e GPU por quadro; o botão "Copiar" leva os números para `BENCH.md` ou para o relatório da frente, com placa, navegador e data. `#gpu` e `#debug` ajudam a investigar.
 
 A bancada serial que gerou a matriz (`scripts/bench-real.mjs`, `scripts/resumir-bench.mjs`, `scripts/conferencia-real.mjs`, `scripts/pranchas-real.py`) roda no computador com GPU, não no contêiner.
 
