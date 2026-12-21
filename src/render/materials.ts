@@ -943,7 +943,7 @@ function decoMaterial(o: DecoOpts) {
   return m;
 }
 
-export type MatKey = 'deco' | 'dairy' | 'prop' | 'relief' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire';
+export type MatKey = 'deco' | 'dairy' | 'prop' | 'relief' | 'crag' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire';
 
 export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
   return {
@@ -954,6 +954,8 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     prop: decoMaterial({ facade: true, shingles: true, paint: 'wall', rimSun: 0.3, packed: PROP_COLOR_RANGE }),
     // Serra (faces planas) e morro (normais suaves): sem as fileiras de telha do `deco`, que listrariam a rocha.
     relief: decoMaterial({ paint: 'wall', rimSun: 0.3, rock: true }),
+    // O maciço esculpido da serra: o mesmo, com as normais do vértice (cristas vivas, vertentes alisadas).
+    crag: decoMaterial({ smooth: true, paint: 'wall', rimSun: 0.3, rock: true }),
     // Morro, dique e kits esculpidos: no inverno, a mesma neve do chão (0,85; com a metade, o dique da Holanda ficava verde-pálido
     // sobre o prado nevado e lia como uma película translúcida).
     reliefSoft: decoMaterial({ facade: true, smooth: true, paint: 'wall', rimSun: 0.3, snow: 1 / 0.55, snowSlope: 0.45, flap: true }),
