@@ -1,5 +1,7 @@
 # Piloto de modelos prontos (`?modelos`)
 
+> **Piloto desligado em 21/12/2026, por decisão do Roger:** o estilo esculpido (kits desenhados em código) tomou o lugar dos modelos prontos, e o código, o catálogo CC0 (Kenney, Quaternius e KayKit), o script de conversão e o teste saíram do repositório. Este relatório fica como histórico. Para reaver: o squash do #152 (`37fb9ce`) e o #154 (`0160a32`) na história da `main`.
+
 Dezembro de 2026. O Roger pediu uma busca de acervos de objetos 3D que pudessem entrar no jogo e escolheu fazer um piloto pequeno. Depois indicou três pacotes do Quaternius (Ultimate Nature, Farm Buildings e Ships). Este piloto converte 16 modelos desses pacotes e do Kenney, liga-os ao jogo atrás de uma chave e mede o que custam.
 
 **O jogo padrão não muda.** Os modelos só aparecem com `?modelos` (ou `#modelos` na prévia publicada). A decisão de usar modelos prontos de verdade continua sendo do Roger.
