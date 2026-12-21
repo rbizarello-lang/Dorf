@@ -46,6 +46,7 @@ import { groundMap } from './groundMap';
 import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
 import { TerraTrace, type TerraTraceHost } from './terraTrace';
+import { PlaceEffects, type PlaceEffectsHost } from './placeEffects';
 import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
 import { upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
@@ -55,7 +56,6 @@ import { LiveTile } from './liveTile';
 import { PreviewView } from './preview';
 import { FallLayer } from './falls';
 import { RangeLayer } from './rangeLayer';
-import { FALL_D } from './relief';
 import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
@@ -65,17 +65,11 @@ import { LUZ, WEATHER_FADE, WEATHER_SECONDS, WX, ZENITH_TINT, luzSky, skyFor, ti
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
 import { canHostCore, coreBase, type CoreHost } from './villageMark';
 
-/** Realce do encaixe ligado (padrão); `?realce=0` o desliga, para capturas antes e depois com o mesmo build. */
-let seamOff = false;
-export const setSeamOff = (on: boolean) => {
-  seamOff = on;
-};
 /** Pouso da peça (`landing.ts`): `novo` por padrão; `?pouso=curto` sem a antecipação e `?pouso=base` o de antes, para comparar. */
 let landing: LandingMode = 'novo';
 export const setLanding = (mode: LandingMode) => {
   landing = mode;
 };
-const WHITE_C = new THREE.Color('#ffffff');
 const lerpN = (a: number, b: number, k: number) => a + (b - a) * k;
 /** Vento no ponto para a fumaça com a brisa (um objeto só, reaproveitado: a fumaça pede a cada bola, a cada quadro). */
 const AIR = { x: 1, z: 0, gust: 0 };
@@ -681,10 +675,6 @@ export class World {
   }
   private hoverMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: HOVER_OPACITY, depthWrite: false, fog: false });
   private markers: THREE.Mesh[] = [];
-  /** Anéis dourados que se abrem em volta da peça (encaixe perfeito, nova era); cada um com o próprio material para apagar sozinho. */
-  private halos: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicNodeMaterial>; t: number; dur: number; grow: number }[] = [];
-  /** Realce do encaixe (item 10 da rodada 3 do visual): a emenda de cada borda que casou acende e apaga em ~1,2 s. */
-  private seamGlows: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicNodeMaterial>; t: number }[] = [];
   /** Até quando (no relógio do mundo) a vizinha que cresce com a Paisagem viva solta folhas e brilho: só depois de uma jogada, não na reconstrução. */
   private growFxUntil = -1;
   /** Posição das marcas de borda relativa ao fantasma (elas acompanham a peça flutuando). */
@@ -712,7 +702,6 @@ export class World {
   private cloudsBase = 0.16;
   private wxSkyBuf: Sky | null = null;
   private fireflies = new Fireflies();
-  private smokeClock = 0;
   /** Velocidade suavizada do fantasma (inclina na direção do movimento). */
   private ghostVel = new THREE.Vector2();
   private ghostPrev = new THREE.Vector3();
@@ -2442,8 +2431,7 @@ export class World {
     this.clearGhost();
     this.growFxUntil = -1;
     U.eraWave.value.w = U.ripple.value.w = 0;
-    for (const h of this.halos) h.mesh.visible = false;
-    for (const s of this.seamGlows) s.mesh.visible = false;
+    this.effects.hide();
     const old = this.board;
     if (!this.retainsGround || !old || old.seed !== board.seed || old.list.length !== board.list.length + 1 ||
       board.list.some((p, i) => p.key !== old.list[i].key || p.rot !== old.list[i].rot || p.def.seed !== old.list[i].def.seed || (this.baked.has(p.key) && !this.baked.get(p.key)?.paint))) {
@@ -4457,28 +4445,51 @@ export class World {
 
   // ---------------------------------------------------------------- efeitos
 
-  /** Anel dourado que sai das bordas da peça e se apaga; acima de 1 a cor alimenta o bloom. */
+  /** Os efeitos da jogada e as partículas do mundo moram em `placeEffects.ts`; o que eles leem daqui chega por este host. */
+  private readonly effects = new PlaceEffects(this.effectsHost());
+  private effectsHost(): PlaceEffectsHost {
+    const w = this;
+    return {
+      get theme() { return w.theme; },
+      get scene() { return w.scene; },
+      get board() { return w.board; },
+      get reducedMotion() { return w.reducedMotion; },
+      get sprites() { return w.sprites; },
+      get life() { return w.life; },
+      get harbors() { return w.harbors; },
+      get falls() { return w.falls; },
+      get rig() { return w.rig; },
+      get lib() { return w.lib; },
+      get waterColor() { return w.waterColor; },
+      get chimneys() { return w.chimneys; },
+      get hillQueue() { return w.hillQueue; },
+      get waterSlots() { return w.waterSlots; },
+      heightAt: (x, z) => w.heightAt(x, z),
+      riseAt: (x, z) => w.riseAt(x, z),
+      fl: (x, z) => w.fl(x, z),
+      ripple: (x, z, strength) => w.ripple(x, z, strength),
+      eraUp: (era) => w.eraUp(era),
+      landClosed: (views) => w.terraTrace.landClosed(views),
+    };
+  }
+
+  /** Anel dourado que sai das bordas da peça e se apaga. */
   halo(x: number, z: number, strength = 1) {
-    if (this.reducedMotion) return;
-    let h = this.halos.find((o) => !o.mesh.visible);
-    if (!h) {
-      if (this.halos.length >= 6) h = this.halos[0];
-      else {
-        const geo = this.halos[0]?.mesh.geometry ?? new THREE.RingGeometry(0.93, 1.0, 6, 1).rotateX(-Math.PI / 2);
-        const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.renderOrder = 2;
-        this.scene.add(mesh);
-        h = { mesh, t: 0, dur: 1, grow: 1 };
-        this.halos.push(h);
-      }
-    }
-    h.mesh.material.color.copy(tc(this.theme.sparkle)).multiplyScalar(1.1 + strength * 0.4);
-    h.mesh.position.set(x, 0.06 + this.heightAt(x, z), z);
-    h.mesh.visible = true;
-    h.t = 0;
-    h.dur = 0.8 + strength * 0.35;
-    h.grow = 0.35 + strength * 0.4;
+    this.effects.halo(x, z, strength);
+  }
+
+  /** Bando de pássaros que levanta voo do lugar (marcos da partida). */
+  flushBirds(x: number, z: number) {
+    this.effects.flushBirds(x, z);
+  }
+
+  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0, lift = 0) {
+    this.effects.burst(x, z, kind, n, y, lift);
+  }
+
+  /** Distância (no plano) de (x, z) à cachoeira mais próxima; Infinity se o mapa não tem nenhuma. */
+  nearestFall(x: number, z: number): number {
+    return this.effects.nearestFall(x, z);
   }
 
   /**
@@ -4495,7 +4506,7 @@ export class World {
 
   /** O instante do contato com o chão: os efeitos da jogada e o aviso ao jogo (som). `t` é o instante da queda, para a depuração. */
   private contact(res: PlaceResult, t: number) {
-    this.moveFx(res);
+    this.effects.moveFx(res);
     this.contacts.push({ key: res.placed.key, t });
     if (this.contacts.length > 64) this.contacts.shift();
     this.onContact?.(res);
@@ -4513,224 +4524,6 @@ export class World {
       if (same && !d.landed && same.key === p.key && same.rot === p.rot && same.def.seed === p.def.seed) out.push(d.fx!);
     }
     return out;
-  }
-
-  private moveFx(res: PlaceResult) {
-    const { x, z } = hexToWorld(res.placed.q, res.placed.r);
-    this.seamFx(res.placed);
-    if (this.board && this.harbors && !this.reducedMotion) {
-      for (const port of res.deliveries) this.harbors.depart(this.board, port, (q, r) => {
-        const key = hkey(q, r);
-        if (this.hillQueue.includes(key)) return undefined;
-        const slot = this.waterSlots.get(key);
-        return slot?.chunk.freightWater(slot.start, slot.count, true);
-      }, (x, z) => this.fl(x, z));
-    }
-    // Encaixe perfeito (R11): o brilho e o anel crescem com as vizinhas (2 = o de sempre); com as 6, o bando de pássaros.
-    if (res.perfect) {
-      const n = Math.max(2, Math.min(6, res.neighbors));
-      this.burst(x, z, 'sparkle', 14 + 6 * n);
-      this.halo(x, z, 1 + 0.15 * (n - 2));
-      if (n === 6 && !this.reducedMotion) this.flushBirds(x, z);
-    }
-    if (res.placed.eraMark !== undefined) {
-      this.burst(x, z, 'sparkle', 30, 0.3);
-      this.halo(x, z, 1.5);
-    }
-    for (const t of res.closed) {
-      const w = hexToWorld(t.q, t.r);
-      this.burst(w.x, w.z, 'sparkle', 16);
-    }
-    for (const q of res.questsDone) {
-      const w = hexToWorld(q.anchor.q, q.anchor.r);
-      this.burst(w.x, w.z, 'sparkle', 40);
-    }
-    if (res.site) this.burst(x, z, 'sparkle', 46);
-    // Águas que descem: a nascente brilha ao nascer; ao chegar ao mar, o anel dourado e o bando de pássaros (a mesma festa das eras).
-    if (res.water?.spring) this.burst(x, z, 'sparkle', 20, 0.05);
-    if (res.water && res.water.seas > 0) {
-      this.burst(x, z, 'sparkle', 60);
-      if (!this.reducedMotion) {
-        this.halo(x, z, 2);
-        this.flushBirds(x, z);
-      }
-    }
-    // Terra contínua: a mancha que a jogada fechou (o laço dourado, o chão que respira, a peça que volta).
-    if (res.terra?.closedPatches) this.terraTrace.landClosed(res.terra.closedViews());
-    if (res.eraUp !== null) {
-      this.eraUp(res.eraUp);
-      if (!this.reducedMotion) {
-        this.ripple(x, z, 2.2);
-        this.burst(x, z, 'sparkle', 60);
-        this.halo(x, z, 2);
-        this.flushBirds(x, z);
-      }
-    }
-  }
-
-  /**
-   * O que o encaixe juntou: cada borda que casou com a vizinha acende como um fio de luz ao longo da emenda (a água na cor da
-   * água, o resto no brilho do tema), com faíscas por cima. Sem malha nova por jogada: até 6 fios reaproveitados. `?realce=0` desliga.
-   */
-  private seamFx(p: Placed) {
-    if (!this.board || seamOff) return;
-    const c = hexToWorld(p.q, p.r);
-    for (let i = 0; i < 6; i++) {
-      const [dq, dr] = DIRS[i];
-      const nb = this.board.get(p.q + dq, p.r + dr);
-      if (!nb || nb.edges[opposite(i)] !== p.edges[i]) continue;
-      const n = hexToWorld(nb.q, nb.r);
-      const mx = (c.x + n.x) / 2, mz = (c.z + n.z) / 2;
-      // A emenda é perpendicular à reta entre os centros.
-      const ax = -(n.z - c.z), az = n.x - c.x, al = Math.hypot(ax, az) || 1;
-      let s = this.seamGlows.find((o) => !o.mesh.visible);
-      if (!s) {
-        if (this.seamGlows.length >= 6) s = this.seamGlows[0];
-        else {
-          // Cada fio tem a sua malha (8 trechos): os vértices vão para o chão de verdade da emenda, que sobe e desce com as Encostas.
-          const geo = new THREE.PlaneGeometry(HEX_R * 0.9, 0.06, 8, 1).rotateX(-Math.PI / 2);
-          geo.userData.base = (geo.attributes.position.array as Float32Array).slice();
-          const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
-          const mesh = new THREE.Mesh(geo, mat);
-          mesh.renderOrder = 2;
-          this.scene.add(mesh);
-          s = { mesh, t: 0 };
-          this.seamGlows.push(s);
-        }
-      }
-      const water = p.edges[i] === T.Water;
-      s.mesh.material.color.copy(water ? this.waterColor.clone().lerp(WHITE_C, 0.55) : tc(this.theme.sparkle)).multiplyScalar(water ? 1.2 : 1.5);
-      s.mesh.material.opacity = 0;
-      const pos = s.mesh.geometry.attributes.position as THREE.BufferAttribute, base = s.mesh.geometry.userData.base as Float32Array;
-      const ux = ax / al, uz = az / al;
-      for (let v = 0; v < pos.count; v++) {
-        const along = base[v * 3], across = base[v * 3 + 2];
-        const wx = mx + ux * along - uz * across, wz = mz + uz * along + ux * across;
-        pos.setXYZ(v, wx, this.heightAt(wx, wz) + this.riseAt(wx, wz) + 0.035, wz);
-      }
-      pos.needsUpdate = true;
-      s.mesh.geometry.computeBoundingSphere();
-      s.mesh.visible = true;
-      s.t = 0;
-      for (let k = -1; k <= 1; k++) {
-        const t = k * HEX_R * 0.3;
-        const px = mx + (ax / al) * t, pz = mz + (az / al) * t;
-        if (!this.reducedMotion) this.sprites.sparkle(px, pz, tc(this.theme.sparkle), 2, this.heightAt(px, pz) + this.riseAt(px, pz) + 0.05);
-      }
-    }
-  }
-
-  /** Bando de pássaros que levanta voo do lugar (marcos da partida). */
-  flushBirds(x: number, z: number) {
-    if (this.reducedMotion) return;
-    this.life.flush(x, z);
-  }
-
-  /**
-   * Pouso perto da mata (4 bordas de mata ou mais, na peça e nas vizinhas): metade das vezes um bando pequeno levanta com o baque.
-   * A vez sai da semente da peça (a mesma jogada, o mesmo bando). Não soma com a festa que já solta o bando grande.
-   */
-  private landBirds(p: Placed, res?: PlaceResult) {
-    if (!this.board || this.reducedMotion) return;
-    if (res && ((res.perfect && res.neighbors >= 6) || res.eraUp !== null || (res.water?.seas ?? 0) > 0)) return;
-    if (Math.imul(p.def.seed ^ 0x2c1b3c6d, 0x9e3779b1) >>> 31) return;
-    let forest = p.edges.filter((e) => e === T.Forest).length;
-    for (const [dq, dr] of DIRS) forest += this.board.get(p.q + dq, p.r + dr)?.edges.filter((e) => e === T.Forest).length ?? 0;
-    if (forest < 4) return;
-    const { x, z } = hexToWorld(p.q, p.r);
-    this.life.flush(x, z, false, 5);
-  }
-
-  /** Nascentes: um brilho que sobe da poça de tempos em tempos (pelo `dt` do mundo, então a foto congela e o vídeo repete). */
-  private springClock = 0;
-  private stepSprings(dt: number) {
-    if (!this.board?.rules.springs) return;
-    this.springClock += dt;
-    if (this.springClock < 0.9) return;
-    this.springClock = 0;
-    for (const p of this.board.list) {
-      if (!p.spring) continue;
-      const { x, z } = hexToWorld(p.q, p.r);
-      this.burst(x, z, 'sparkle', 2, 0.04);
-    }
-  }
-
-  private stepHalos(dt: number) {
-    for (const s of this.seamGlows) {
-      if (!s.mesh.visible) continue;
-      s.t += dt;
-      // Acende rápido (0,15 s) e apaga devagar até 1,3 s.
-      const u = s.t;
-      s.mesh.material.opacity = u < 0.15 ? u / 0.15 : Math.max(0, 1 - (u - 0.15) / 1.15) ** 2;
-      if (u >= 1.3) s.mesh.visible = false;
-    }
-    for (const h of this.halos) {
-      if (!h.mesh.visible) continue;
-      h.t += dt;
-      const u = Math.min(1, h.t / h.dur);
-      const e = 1 - Math.pow(1 - u, 3);
-      h.mesh.scale.setScalar(1 + e * h.grow);
-      h.mesh.material.opacity = (1 - u) * (1 - u);
-      if (u >= 1) h.mesh.visible = false;
-    }
-  }
-
-  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0, lift = 0) {
-    const h = this.heightAt(x, z) + lift;
-    if (kind === 'dust') this.sprites.dust(x, z, tc(this.theme.smoke), n, h);
-    else this.sprites.sparkle(x, z, tc(this.theme.sparkle), n, y + h);
-  }
-
-  private smokeCursor = 0;
-
-  /** Névoa no pé das quedas à vista: 2 a 4 bolas vivas por queda, sorteadas pelo `dt` do mundo (parado no modo foto). */
-  private spawnMist(dt: number) {
-    const spots = this.falls.spots;
-    if (!spots.length || dt <= 0 || this.rig.dist > 24) return;
-    const tx = this.rig.target.x, tz = this.rig.target.z;
-    const reach = this.rig.dist * 1.2 + 3;
-    const f0 = this.theme.relief?.fall;
-    const col = tc(f0?.mist ?? f0?.foam ?? '#f4f9ff');
-    for (const f of spots) {
-      if (this.sprites.count > 380) return;
-      if (Math.abs(f.x - tx) > reach || Math.abs(f.z - tz) > reach) continue;
-      if (Math.random() >= dt * 1.8) continue;
-      // Casa vizinha vazia: a queda segue até o mar (ou o vazio); com a peça baixa assentada, a névoa sobe da água dela.
-      const [nq, nr] = worldToHex(f.x + f.nx * 0.5, f.z + f.nz * 0.5);
-      const y = this.board?.tiles.has(hkey(nq, nr)) ? f.y + WATER_Y - f.drop : -TILE_T - 0.1;
-      this.sprites.mist(f.x + f.nx * FALL_D, y + 0.012, f.z + f.nz * FALL_D, f.nx, f.nz, col);
-    }
-  }
-
-  /** Distância (no plano) de (x, z) à cachoeira mais próxima; Infinity se o mapa não tem nenhuma. */
-  nearestFall(x: number, z: number): number {
-    let best = Infinity;
-    for (const f of this.falls.spots) best = Math.min(best, Math.hypot(f.x + f.nx * FALL_D * 0.5 - x, f.z + f.nz * FALL_D * 0.5 - z));
-    return best;
-  }
-
-  private spawnSmoke(dt: number) {
-    const n = this.chimneys.length / 4;
-    if (!n || this.sprites.count > 380) return;
-    const winter = seasonIndex(U.season.value) === 3;
-    this.smokeClock += dt * Math.min(n * (winter ? 0.8 : 0.25), winter ? 14 : 7);
-    const tx = this.rig.target.x, tz = this.rig.target.z;
-    const view = this.rig.dist * 1.1;
-    const puff = (i: number) => {
-      const x = this.chimneys[i], y = this.chimneys[i + 1] * (this.lib.chimScale[this.chimneys[i + 3]] ?? 1), z = this.chimneys[i + 2];
-      if (Math.abs(x - tx) > view || Math.abs(z - tz) > view) return false;
-      this.sprites.smoke(x, y, z, tc(this.theme.smoke), U.wind.value);
-      return true;
-    };
-    while (this.smokeClock > 1 && this.sprites.count <= 380) {
-      this.smokeClock -= 1;
-      if (winter) {
-        // Cada chaminé à vista solta fumaça na sua vez.
-        for (let k = 0; k < n && this.sprites.count <= 380; k++) if (puff((this.smokeCursor++ % n) * 4)) break;
-      } else {
-        for (let tries = 0; tries < 6; tries++) if (puff(Math.floor(Math.random() * n) * 4)) break;
-      }
-    }
   }
 
   // ---------------------------------------------------------------- utilidades
@@ -5312,8 +5105,8 @@ export class World {
       this.hoverMat.opacity = (HOVER_OPACITY + (HOVER_FAR - HOVER_OPACITY) * THREE.MathUtils.smoothstep(this.rig.dist, 10, 24)) * (1 - HOVER_LIGHT_CUT * this.hoverLight);
     }
 
-    this.stepHalos(dt);
-    this.stepSprings(dt);
+    this.effects.stepHalos(dt);
+    this.effects.stepSprings(dt);
     this.stepCenter(dt);
     this.wonderLayer.stepWonder(dt);
 
@@ -5341,7 +5134,7 @@ export class World {
           this.eggLayer.fire(d.placed);
           if (this.theme.sluice) this.playSluice(d.placed);
           if (this.theme.ascent) this.noteAscents(d.placed);
-          if (landing !== 'base') this.landBirds(d.placed, d.fx);
+          if (landing !== 'base') this.effects.landBirds(d.placed, d.fx);
           if (d.fx) this.contact(d.fx, d.t);
           d.fx = undefined;
           d.seen = tt;
@@ -5448,8 +5241,8 @@ export class World {
     this.life.update(dt, this.rig.dist / reach);
     this.harbors?.tick(dt);
     this.life.wakes(this.rig.target.x, this.rig.target.z);
-    this.spawnSmoke(dt);
-    this.spawnMist(dt);
+    this.effects.spawnSmoke(dt);
+    this.effects.spawnMist(dt);
     this.sprites.update(dt);
     this.updateFxUniforms();
     this.slots.visible = this.slotCount > 0 && this.showSlots;
