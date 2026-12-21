@@ -579,6 +579,30 @@ export type WeatherKind =
 /** Vida no arrozal: chance de quem planta curvado, a garça parada na água (chance e cores) e o varal de secagem do arroz maduro [madeira, palha]. */
 type PaddyLife = { planter?: number; heron?: { chance: number; colors: string[] }; racks?: [string, string] };
 
+/**
+ * Quadro de fim de partida (C5 da direção de arte, `src/ui/quadroFim.ts`): a foto da ilha inteira, pintada no
+ * jeito do lugar e posta na folha do tema. Só na imagem parada; o jogo não muda.
+ */
+export interface QuadroSpec {
+  /** 'woodblock' = xilogravura (cartela vertical do título e selo da pontuação); 'poster' = cartaz de litografia (faixas em cima e embaixo). */
+  style: 'woodblock' | 'poster';
+  /** As cores da pintura (#rrggbb, de 8 a 32). No cartaz, a 2ª e a 3ª fazem o degradê do céu e a última é o traço. */
+  colors: readonly string[];
+  /** Xilogravura: quantas cores do começo de `colors` são água (nelas entra o degradê que escurece para o alto). */
+  water?: number;
+  /** Título curto da cartela ou da faixa de cima. */
+  title: string;
+  /** Linha da faixa de baixo do cartaz, depois de "RETALHOS · ". */
+  motto?: string;
+  /** Cores da folha e da tinta da escrita. */
+  sheet: string;
+  ink: string;
+  /** Selo (xilogravura) ou faixa de cima (cartaz). */
+  accent: string;
+  /** Faixa de baixo do cartaz e fundo da cartela da xilogravura. */
+  second: string;
+}
+
 export interface Theme {
   id: string;
   name: string;
@@ -894,6 +918,8 @@ export interface Theme {
    * sem ela a linha sai do acento. Deve passar 3:1 sobre o painel do material (tests/inks.ts).
    */
   ui: { accent: string; panel: string; ink: string; soft: string; frame: FrameKind; emblem: EmblemId; thread?: string };
+  /** Quadro de fim de partida (atrás de `?quadro`). Ausente = o tema não mostra o botão "Guardar o quadro". */
+  quadro?: QuadroSpec;
   /** Gradação de cor do tema na imagem final: matiz puxado nas sombras e nos realces (só o tom conta, não o brilho) e saturação (1 = neutra). */
   grade: { shadow: string; light: string; saturation: number };
   /**
