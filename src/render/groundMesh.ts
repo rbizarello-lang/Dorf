@@ -94,6 +94,8 @@ export const GROUND_COLOR_RANGE = 4;
 /** Valores que a compactação precisou cortar desde o início: cor fora de 0 a `GROUND_COLOR_RANGE` ou peso fora de 0 a 1. Deve ficar em 0 (o smoke confere). */
 export const groundClip = { n: 0 };
 
+/** Fundura máxima (unidades do mundo) que o vértice da parede de falésia guarda nos pesos (`cliffSplat`, `tileBuilder`). */
+export const CLIFF_DEPTH_MAX = 4;
 const Q = 65535;
 /** Alfa do canteiro maduro e da peça fora das faixas (lido no material do chão, `makeGroundMaterial`). */
 export const TULIP_TOP = 0.9;

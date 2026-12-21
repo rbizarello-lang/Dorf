@@ -1207,6 +1207,9 @@ export class World {
     if (tulip?.style === 'lavender') U.tulipLeaf.value.set(1.56, 1.18, 2.9);
     else U.tulipLeaf.value.set(1, 1, 1);
     U.rockColor.value.set(theme.relief?.rock ?? theme.rock);
+    U.cliffSoil.value.set(theme.side);
+    U.cliffDark.value.set(theme.sideDark);
+    U.cliffFloor.value = -TILE_T;
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
     this.eggClear();
     this.setSurround(theme);
