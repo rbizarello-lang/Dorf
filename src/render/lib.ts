@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { housesAtEra } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
-import { hillGeometry, peakGeometry } from './relief';
+import { hillGeometry, peakGeometry, peakSculpted } from './relief';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
 import { miniTree, type Lod } from './kits/arvore';
 import { bushIsMini, bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
@@ -3896,6 +3896,7 @@ export class Lib {
     // Marcos: o do tema (`landmark`) e os outros (`landmarks`, lote `landmark:<i>`). Os do ateliê (A7) levam o material dos esculpidos
     // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`World.setFarTrees`).
     this.softKeys.clear();
+    this.crag = false;
     const marks: [string, Landmark, [string, string, string]][] = [['landmark', theme.landmark, theme.landmarkColors], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind, m.colors] as [string, Landmark, [string, string, string]])];
     for (const [key, kind, colors] of marks) {
       set(key, landmarkGeometry(kind, colors, theme.window));
@@ -3981,6 +3982,7 @@ export class Lib {
         const mist = theme.relief.mist;
         const crown = theme.relief.crown;
         set('peak', peakGeometry({ snow, foot, mist, crown }));
+        this.crag = peakSculpted();
         this.farGeos.set('peak', peakGeometry({ snow, foot, mist, crown, far: true }));
       } else if (theme.relief.style === 'chamine') {
         // Chaminés de fada: o grupo de cones de tufo com chapéu, no mesmo `peak` (mesma pegada da serra).
@@ -4147,6 +4149,8 @@ export class Lib {
     return this.houseFar.get(key) ?? this.farGeos.get(key) ?? null;
   }
   private farGeos = new Map<string, THREE.BufferGeometry>();
+  /** O `peak` do tema é o maciço esculpido (material `crag`). */
+  private crag = false;
   /** Versão de perto das árvores de miniatura (nível 0): só existe para a espécie que tem uma. */
   closeGeo(key: string) {
     return this.closeGeos.get(key) ?? null;
@@ -4168,6 +4172,7 @@ export class Lib {
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;
     // O mosteiro escavado da Capadócia (`relief.monastery`) toma o lugar das chaminés: a mesma rocha.
+    if (key === 'peak' && this.crag) return this.mats.crag;
     if (key === 'peak' || key === 'mosteiro') return this.mats.relief;
     if (key === 'hill' || seg.SCULPTED.has(key) || prov.PROV_SCULPTED.has(key) || ni.NI_SCULPTED.has(key) || cap.CAP_SCULPTED.has(key) || this.softKeys.has(key)) return this.mats.reliefSoft;
     return this.mats.deco;

@@ -34,7 +34,7 @@ import { CLOUD_TOP, PADDY_PITCH, U, makeVoidMaterial, slotAlpha, slotBlob, slotF
 import { boardClarity, fieldLots, greenLots, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
-import { CL, makeCloudMesh } from './clouds';
+import { CL, CloudSky } from './clouds';
 import { seaMap, wellMap } from './seaMap';
 import { TILT_HALF, isleFocalLength, isleTiltBand, islandCircle } from './islandFocus';
 import { bayMouth, enclosedCells } from './bay';
@@ -47,7 +47,7 @@ import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
 import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
-import { upscaleSplit } from './upscale';
+import { taauSplit, upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
 import { FX, Fireflies, Sprites, Weather } from './fx';
 import { gustAt } from './gust';
@@ -720,8 +720,8 @@ export class World {
   private time = 0;
   /** Cor da água do tema, para o mapa do chão. */
   private waterColor = new THREE.Color();
-  /** Nuvens volumétricas (clouds.ts): só com a câmera longe, numa cena que o pós compõe por cima. */
-  private clouds = makeCloudMesh();
+  /** Nuvens (clouds.ts): só com a câmera longe, numa cena que o pós compõe por cima. */
+  private clouds = new CloudSky();
   private cloudScene = new THREE.Scene();
   /** Cúpula da aurora boreal (Theme.skyFx), na mesma cena das nuvens: só aparece à noite e quando o tema a pede. */
   private auroraDome = makeAuroraDome();
@@ -874,7 +874,7 @@ export class World {
 
     this.precip.mesh.visible = false;
     this.scene.add(this.sprites.group, this.weather.mesh, this.precip.mesh, this.fireflies.mesh);
-    this.cloudScene.add(this.clouds, this.auroraDome);
+    this.cloudScene.add(this.clouds.group, this.auroraDome);
     (this.cloudScene as THREE.Scene & { fogNode?: THREE.Node }).fogNode = fogNode;
   }
 
@@ -979,6 +979,9 @@ export class World {
     if (tulip?.style === 'lavender') U.tulipLeaf.value.set(1.56, 1.18, 2.9);
     else U.tulipLeaf.value.set(1, 1, 1);
     U.rockColor.value.set(theme.relief?.rock ?? theme.rock);
+    U.cliffSoil.value.set(theme.side);
+    U.cliffDark.value.set(theme.sideDark);
+    U.cliffFloor.value = -TILE_T;
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
     this.eggClear();
     this.setSurround(theme);
@@ -1177,6 +1180,8 @@ export class World {
   isleFocus = true;
   /** Círculo da ilha (`islandCircle`), refeito quando a fronteira muda. */
   private isle: { x: number; z: number; r: number } | null = null;
+  /** Centros das peças e das vagas: as nuvens não passam sobre eles na tela. */
+  private boardCells: { x: number; z: number }[] = [];
   /** O quanto o foco da ilha vale agora (0 de perto, 1 do zoom médio em diante) e as meias faixas suavizadas da miniatura. */
   private isleBand = { top: TILT_HALF, foot: TILT_HALF, dof: 1, snap: true };
 
@@ -1400,6 +1405,7 @@ export class World {
     this.sun.color.copy(s.sun);
     this.sun.intensity = s.sunI * (s.key ?? 1);
     U.sun.value.copy(s.sun);
+    U.fillSky.value.copy(s.hemiSky);
     U.sunDir.value.copy(s.sunDir).normalize();
     this.envColors.zenith.copy(s.hemiSky).multiply(ZENITH_TINT);
     this.envColors.horizon.copy(s.hemiSky).lerp(s.bg, 0.45);
@@ -1608,7 +1614,13 @@ export class World {
   setNativeRes(on: boolean) {
     if (on === this.nativeRes) return;
     this.nativeRes = on;
-    this.resize();
+    // O TAAU entra na montagem do pós: com a Alta já na tela, ele é refeito.
+    postOptions.taau = on && this.taauOn;
+    if (this.post && this.quality === 'high') {
+      this.post.dispose();
+      this.post = null;
+      this.setQuality('high');
+    } else this.resize();
   }
 
   /**
@@ -1620,7 +1632,17 @@ export class World {
     this.resize();
   }
 
-  /** Fração do lado em que a cena é desenhada sob a ampliação nítida (1 = sem ampliar). */
+  /**
+   * Placa forte (a mesma condição de `setNativeRes`): árvores, enfeites, flores e gente ficam na forma cheia até 1,6× mais longe, o
+   * bastante para a vista em que se joga. Os limites de 1× foram medidos em 1080p; em 4K a copa que ali tinha 10 pixels tem 20, e a
+   * forma de longe aparecia como um guarda-chuva de oito faces. `?longe=base` volta.
+   */
+  farDetail = true;
+
+  /** `?taau=0`: a Alta na resolução da tela desenha a cena inteira em cada quadro, como antes da reconstrução temporal. */
+  taauOn = true;
+
+  /** Fração do lado em que a cena é desenhada sob a ampliação nítida ou o TAAU (1 = sem ampliar). */
   upscale = 1;
 
   resize() {
@@ -1635,7 +1657,13 @@ export class World {
       h = this.canvas.clientHeight || window.innerHeight;
       const q = this.quality;
       const native = this.nativeRes && q === 'high';
-      dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], native ? NATIVE_DPR : this.resBase && q === 'high' ? DPR_BASE_HIGH : DPR_MAX[q], Math.sqrt((native ? NATIVE_PIXELS : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h)) * this.resScale;
+      dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], native ? NATIVE_DPR : this.resBase && q === 'high' ? DPR_BASE_HIGH : DPR_MAX[q], Math.sqrt((native ? NATIVE_PIXELS : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h));
+      if (native && postOptions.taau && !this.fx) {
+        // A cena no orçamento de sempre da Alta (1440p) e o quadro nos pixels da tela; a resolução dinâmica tira da cena primeiro.
+        const split = taauSplit(w * h * dpr * dpr, PIXELS.high, this.resScale);
+        scale = split.scale;
+        dpr *= split.frame;
+      } else dpr *= this.resScale;
       cell = dpr / (window.devicePixelRatio || 1);
       // Ampliação nítida (A9): o quadro na densidade da tela e a cena na do nível; foto e vídeo (tamanho fixo) desenham cheio.
       if (postOptions.upscale && q === 'medium') {
@@ -3892,10 +3920,13 @@ export class World {
     if (arteBuild.compiled) this.updateWells(board);
     // A5: o círculo da ilha, para o foco que a acompanha (no fluido, os centros deslocados).
     if (snap) this.isleBand.snap = true;
-    this.isle = islandCircle(board.list.map((p) => {
-      const w = hexToWorld(p.q, p.r);
+    const cell = (q: number, r: number) => {
+      const w = hexToWorld(q, r);
       return this.fl(w.x, w.z);
-    }));
+    };
+    this.boardCells = board.list.map((p) => cell(p.q, p.r));
+    this.isle = islandCircle(this.boardCells);
+    for (const k of board.frontier) this.boardCells.push(cell(...unkey(k)));
     if (this.maquete && this.mini.base) {
       // Base de maquete: o círculo que envolve as casas da fronteira (centro da caixa delas; a ilha raramente cresce em volta da origem).
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -5145,12 +5176,13 @@ export class World {
     this.auroraDome.position.copy(this.camera.position);
     this.eggLayer.stepSky(dt);
     // As nuvens aparecem quando a câmera sobe bem acima delas (não no nível Baixo).
-    // A laje é marchada de cima: com a câmera inclinada até perto dela, as nuvens somem.
+    // Vistas de cima: com a câmera inclinada até perto delas, as nuvens somem.
     const cloudHigh = THREE.MathUtils.smoothstep(this.camera.position.y, CLOUD_TOP + 1.5, CLOUD_TOP + 4);
     // Com a base de maquete não há nuvens: a ilha está sobre uma mesa.
     CL.fade.value = this.quality === 'low' || this.mini.base ? 0 : THREE.MathUtils.smoothstep(this.rig.dist, 20, 28) * cloudHigh;
     CL.focus.value.set(this.rig.target.x, this.rig.target.z, this.rig.dist);
-    this.clouds.visible = CL.fade.value > 1e-3;
+    const surround = this.theme.surround;
+    this.clouds.update(dt, this.camera, this.rig.target, this.rig.dist, this.isle, this.boardCells, surround === 'areia' || surround === 'chapada');
 
     // Foco da profundidade de campo: o ponto que a câmera olha.
     P.focus.value = eye;
@@ -5399,7 +5431,8 @@ export class World {
     // Nível de detalhe: de longe, metade das plantas basta (as parcelas já têm a cor da cultura).
     // Entre 11,5 e 14,5 de distância, cada planta dessa metade afunda no chão na sua vez.
     // Ultra e Cinema guardam o detalhe fino até mais longe (a mesma conta da densidade de decoração).
-    const reach = this.quality === 'cinema' ? 1.6 : this.quality === 'ultra' ? 1.35 : 1;
+    const strong = this.nativeRes && this.farDetail && (this.quality === 'high' || this.quality === 'ultra');
+    const reach = this.quality === 'cinema' || strong ? 1.6 : this.quality === 'ultra' ? 1.35 : 1;
     // Primavera: a metade fina das plantas (flores) fica de pé até mais longe.
     const spring = seasonIndex(U.season.value) === 0 ? 1.35 : 1;
     const fine = 1 - THREE.MathUtils.smoothstep(this.rig.dist, 11.5 * reach * spring, 14.5 * reach * spring);

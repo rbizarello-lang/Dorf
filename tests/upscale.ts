@@ -1,7 +1,7 @@
 // Ampliação nítida (A9, src/render/upscale.ts): como a densidade se divide entre o quadro e a cena. As expectativas vêm do brief
 // da tarefa (Média a 1080p numa tela 4K amplia 2×; o FSR 1 não passa de 2× por lado; a resolução dinâmica desce a cena e não o
 // quadro), recalculadas aqui à mão, não pela própria função.
-import { FSR_MAX, upscaleSplit } from '../src/render/upscale';
+import { FSR_MAX, TAAU_MIN, taauSplit, upscaleSplit } from '../src/render/upscale';
 
 let fails = 0;
 const check = (ok: boolean, msg: string) => {
@@ -48,6 +48,23 @@ for (const draw of [0.3, 0.45, 0.6, 0.75, 0.9, 1, 1.25]) {
     check(s.scale >= 1 / FSR_MAX - 1e-9 && s.scale <= 1, `escala entre 1/2 e 1 (${draw}, ${screen})`);
     check(s.ratio <= Math.max(draw, screen) + 1e-9, `o quadro não passa da tela (${draw}, ${screen})`);
   }
+}
+
+// TAAU: a tela 4K com o orçamento de 1440p desenha a cena a 2/3 do lado e o quadro inteiro.
+{
+  const K4 = 3840 * 2160, QHD = 2560 * 1440;
+  const a = taauSplit(K4, QHD);
+  check(near(a.scale, 2 / 3) && a.frame === 1, `4K: cena a 2/3 (veio ${a.scale}, ${a.frame})`);
+  // Degrau de 80%: a cena cede (0,533) e o quadro não.
+  const b = taauSplit(K4, QHD, 0.8);
+  check(near(b.scale, 1.6 / 3) && b.frame === 1, `4K a 80%: cena 0,533 (veio ${b.scale}, ${b.frame})`);
+  // Degrau de 60%: 0,4 fica abaixo do piso; a cena para em metade e o quadro cobre o resto (0,8).
+  const c = taauSplit(K4, QHD, 0.6);
+  check(c.scale === TAAU_MIN && near(c.frame, 0.8), `4K a 60%: cena 0,5 e quadro 0,8 (veio ${c.scale}, ${c.frame})`);
+  // Janela que cabe no orçamento: a cena inteira.
+  const d = taauSplit(1920 * 1080, QHD);
+  check(d.scale === 1 && d.frame === 1, '1080p: sem ampliar');
+  check(taauSplit(0, QHD).scale === 1 && taauSplit(NaN, QHD).frame === 1, 'tamanho inválido não quebra o quadro');
 }
 
 if (fails) {

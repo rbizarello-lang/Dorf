@@ -21,7 +21,7 @@ import { housesAtEra } from '../themes/progress';
 import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type FarmsteadKind, type Landmark, type Theme } from '../themes/types';
 import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta } from './lib';
 import { coreBase, HOUSE_HEIGHT_MAX, HOUSE_LOT_MAX, MARK_SPAN, rhythm, SAIL_HUB, type CoreMark } from './villageMark';
-import { PADDY_STAGE } from './groundMesh';
+import { CLIFF_DEPTH_MAX, PADDY_STAGE } from './groundMesh';
 import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
 import { TERMINUS_RESERVE, TERMINUS_SCALE, TERMINUS_SIDE } from './kits/terminus';
 
@@ -629,6 +629,13 @@ const TERRACE_H = 0.012;
 const TERRACE_LIP = 0.004;
 const TERRACE_SCALE: readonly (readonly number[])[] = [[0.62], [0.76, 0.5]];
 const SPLAT_WALL: Splat = [0, 0, 0.2, 0];
+/**
+ * Falésia (a parede da beira em corte de maquete, `makeGroundMaterial`): prado 1 e vila 1 ao mesmo tempo marcam a parede (no chão os
+ * pesos nunca somam mais de 1) e o peso da mata leva a fundura do vértice abaixo da beira, em `CLIFF_DEPTH_MAX`. A cor do vértice é a
+ * da beira: a relva que pende, a terra, os estratos e o pé saem por pixel. `?falesia=base` (main.ts) volta às faixas de vértice.
+ */
+export const CLIFF = { on: true };
+const cliffSplat = (depth: number): Splat => [1, Math.max(0, Math.min(1, depth / CLIFF_DEPTH_MAX)), 0, 1];
 /**
  * Árvores do tamanho de uma casa (no máximo ~1,3× a altura dela), como na referência: a mata lê como
  * massa fechada de muitas copas pequenas, não como árvores soltas sobre grama, e a vila não some
@@ -2173,6 +2180,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     if (strength > 0 && road.paths.length) strength *= smooth(0.21, 0.33, distToPaths(x, z, road.paths));
     return strength;
   };
+  /** Quadrilátero de falésia: `a`-`b` em cima, `c`-`d` embaixo (nas colunas de `b` e de `a`), com a fundura de cada vértice. */
+  const cliffQuad = (a: V3, b: V3, c: V3, d: V3, ca: THREE.Color, cb: THREE.Color, depth: readonly [number, number, number, number], n: V3) => {
+    const [sa, sb, sc, sd] = depth.map(cliffSplat);
+    g.tri(a, b, c, ca, cb, cb, n, sa, sb, sc);
+    g.tri(a, c, d, ca, cb, ca, n, sa, sc, sd);
+  };
   const wallC = tc(theme.houses[0]?.walls[0] ?? theme.rock).clone().lerp(tc(theme.rock), 0.35);
   const copingC = shade(wallC, 1.21);
   const center = new THREE.Color(0, 0, 0);
@@ -2353,7 +2366,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Beiral: do fim da saia ao fundo comum.
       const e0 = a[M], e1 = b[M];
       const dk = shade(soil, 0.7);
-      if (Math.min(e0.p[1], e1.p[1]) - floorY > 0.004) g.quad(e0.p, e1.p, [e1.p[0], floorY, e1.p[2]], [e0.p[0], floorY, e0.p[2]], e0.c, e1.c, dk, dk, nrm, SPLAT_WALL);
+      // O beiral da falésia começa já abaixo da relva (a encosta acima dele é o gramado da própria saia).
+      if (Math.min(e0.p[1], e1.p[1]) - floorY > 0.004) {
+        const f0: V3 = [e0.p[0], floorY, e0.p[2]], f1: V3 = [e1.p[0], floorY, e1.p[2]];
+        if (CLIFF.on) cliffQuad(e0.p, e1.p, f1, f0, e0.c, e1.c, [0.12, 0.12, 0.12 + e1.p[1] - floorY, 0.12 + e0.p[1] - floorY], nrm);
+        else g.quad(e0.p, e1.p, f1, f0, e0.c, e1.c, dk, dk, nrm, SPLAT_WALL);
+      }
     }
   };
 
@@ -2469,6 +2487,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const stone = rockC.clone().lerp(side, 0.35).multiplyScalar(0.96 + 0.06 * Math.sin(i + seed % 17 + k * 0.7));
         const beach = stone.clone().lerp(bank, 0.68);
         const c = v0.c.clone().lerp(stone, 0.30), d = v1.c.clone().lerp(stone, 0.30);
+        if (CLIFF.on) {
+          for (let j = 0; j < 3; j++) cliffQuad(a[j], b[j], b[j + 1], a[j + 1], v0.c, v1.c, [y0 - a[j][1], y1 - b[j][1], y1 - b[j + 1][1], y0 - a[j + 1][1]], nrm);
+          continue;
+        }
         g.quad(a[0], b[0], b[1], a[1], v0.c, v1.c, d, c, nrm);
         g.quad(a[1], b[1], b[2], a[2], c, d, stone, stone, nrm);
         g.quad(a[2], b[2], b[3], a[3], stone, stone, beach, beach, nrm);
@@ -2488,11 +2510,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const layer = (j: number, ca: THREE.Color, cb: THREE.Color, cc: THREE.Color, cd: THREE.Color) => {
           if (flat(j)) g.quad([x0, A[j - 1], z0], [x1, B[j - 1], z1], [x1, B[j], z1], [x0, A[j], z0], ca, cb, cc, cd, nrm);
         };
-        if (!skirted) layer(1, l0, l1, l1, l0);
-        if (!skirted) layer(2, side, side, midC, midC);
-        if (skirted) {
-          // A saia já cobre a lateral: aqui só o corte da água (abaixo).
+        if (CLIFF.on) {
+          // Uma parede só, do topo ao fundo comum: os estratos são do material.
+          const q0 = Math.min(floor, y0 - 0.11), q1 = Math.min(floor, y1 - 0.11);
+          cliffQuad([x0, y0, z0], [x1, y1, z1], [x1, q1, z1], [x0, q0, z0], v0.c, v1.c, [0, 0, y1 - q1, y0 - q0], nrm);
         } else if (cliff) {
+          layer(1, l0, l1, l1, l0);
+          layer(2, side, side, midC, midC);
           // Rocha em camadas: faixas de ~0,13 com o valor sorteado por faixa e por trecho, mais escura para baixo.
           const rr = rockC.clone().lerp(sideDark, 0.15);
           // Faixas horizontais (grade fixa de 0,13 sob o nível da peça) do topo da parede, que segue o perfil da borda, até o fundo.
@@ -2516,6 +2540,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             g.quad([x0, ta, z0], [x1, tb, z1], [x1, Math.min(bot, tb), z1], [x0, Math.min(bot, ta), z0], ct, ct, cb, cb, nrm);
           }
         } else {
+          layer(1, l0, l1, l1, l0);
+          layer(2, side, side, midC, midC);
           layer(3, midC, midC, soilC, soilC);
           layer(4, rockTop, rockTop, rockBot, rockBot);
           // Extensão do relevo: continua a rocha até o fundo comum (só aparece na beira aberta do mapa).
@@ -2536,10 +2562,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const m0 = Math.min(-0.11, b0), m1 = Math.min(-0.11, b1);
       const r0 = Math.min(rockY[k], m0), r1 = Math.min(rockY[k + wallStep], m1);
       const f0 = Math.min(-TILE_T, r0), f1 = Math.min(-TILE_T, r1);
-      g.quad([x0, y0, z0], [x1, y1, z1], [x1, b1, z1], [x0, b0, z0], l0, l1, l1, l0, nrm);
-      g.quad([x0, b0, z0], [x1, b1, z1], [x1, m1, z1], [x0, m0, z0], side, side, midC, midC, nrm);
-      g.quad([x0, m0, z0], [x1, m1, z1], [x1, r1, z1], [x0, r0, z0], midC, midC, soilC, soilC, nrm);
-      g.quad([x0, r0, z0], [x1, r1, z1], [x1, f1, z1], [x0, f0, z0], rockTop, rockTop, rockBot, rockBot, nrm);
+      if (CLIFF.on) cliffQuad([x0, y0, z0], [x1, y1, z1], [x1, f1, z1], [x0, f0, z0], v0.c, v1.c, [0, 0, y1 - f1, y0 - f0], nrm);
+      else {
+        g.quad([x0, y0, z0], [x1, y1, z1], [x1, b1, z1], [x0, b0, z0], l0, l1, l1, l0, nrm);
+        g.quad([x0, b0, z0], [x1, b1, z1], [x1, m1, z1], [x0, m0, z0], side, side, midC, midC, nrm);
+        g.quad([x0, m0, z0], [x1, m1, z1], [x1, r1, z1], [x0, r0, z0], midC, midC, soilC, soilC, nrm);
+        g.quad([x0, r0, z0], [x1, r1, z1], [x1, f1, z1], [x0, f0, z0], rockTop, rockTop, rockBot, rockBot, nrm);
+      }
       // Corte da água na lateral (só aparece na beira aberta do mapa, como num aquário).
       if ((y0 < WATER_Y - 0.001 || y1 < WATER_Y - 0.001) && (inWater(x0, z0) || inWater(x1, z1))) {
         const c0 = Math.min(y0, WATER_Y), c1 = Math.min(y1, WATER_Y);

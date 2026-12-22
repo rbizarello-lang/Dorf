@@ -21,6 +21,7 @@ const ALL = [
   ['hills', '12'],
   ['soft-hills', '10'],
   ['foundations'],
+  ['clouds'],
   ['terrain'],
   ['living', '12'],
   ['village-core', '12'],
