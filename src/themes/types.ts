@@ -1014,7 +1014,7 @@ export interface Theme {
     /**
      * Ondulado do relevo suave (D60): altura do alto das colinas largas que a semente espalha pelo tabuleiro (`swellAt` em
      * `core/relief.ts`), com planícies entre elas. Omitido: 0 nos temas com `levels` (os platôs já fazem as colinas) e
-     * `SWELL_DEFAULT` (`world.ts`) nos outros. Só aparência.
+     * `SWELL_DEFAULT` (`tileContext.ts`) nos outros. Só aparência.
      */
     swell?: number;
     /** Desnível entre as faixas de lotes da vila nas encostas rasas regionais, em unidades do mundo. */

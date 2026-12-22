@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { KitPart, KitTools } from './brasil';
+import type { V3 } from './escultura';
+import { arch, box, crest, cut, foot, gateway, houseZ, leaf, pane, post, rect, roofZ, XY, ZY } from './recorte';
 
 // Moinho d'água e roda de engenho (geometria procedural, sem arquivo de arte). Recebem as primitivas de lib.ts por
 // parâmetro (`KitTools`), como `kits/brasil.ts`. A casa tem a frente (porta) em +z, a cumeeira ao longo de z e a parede
@@ -7,48 +9,77 @@ import type { KitPart, KitTools } from './brasil';
 
 type Col = THREE.ColorRepresentation;
 
-/** Prisma de telhado de duas águas (cumeeira ao longo de z), de largura `w`, comprimento `d`, subindo `rh` do beiral (y). */
-function gablePrism(w: number, d: number, y: number, rh: number): THREE.BufferGeometry {
-  const [x, z] = [w / 2, d / 2];
-  const Lf = [-x, y, z], Rf = [x, y, z], Tf = [0, y + rh, z], Lb = [-x, y, -z], Rb = [x, y, -z], Tb = [0, y + rh, -z];
-  const pos = [
-    ...Lf, ...Rf, ...Tf, // empena da frente
-    ...Rb, ...Lb, ...Tb, // empena de trás
-    ...Rf, ...Rb, ...Tf, ...Rb, ...Tb, ...Tf, // água +x
-    ...Lf, ...Tf, ...Lb, ...Lb, ...Tf, ...Tb, // água -x
-  ];
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-  return g;
-}
+/** A cor puxada para o claro (`k` > 0) ou para o escuro. */
+const tone = (c: Col, k: number) => new THREE.Color(c).lerp(new THREE.Color(k > 0 ? '#e8cfa4' : '#1c1512'), Math.abs(k));
 
 /**
- * Roda d'água de pás: eixo em x e centro na origem. Dois aros, quatro diâmetros de raios no plano do meio, `blades` pás
- * e o eixo. ~290 triângulos com 8 pás; `r` é o raio até a ponta das pás e `w` a largura (em x).
+ * Roda d'água de pás: eixo em x e centro na origem. Dois aros de tábua com largura de verdade, os raios dos dois lados, pás dobradas
+ * que apanham a água e o cubo de ferro. 270 triângulos com 8 pás; `r` é o raio até a ponta das pás e `w` a largura (em x).
  */
 export function millWheelGeometry(T: KitTools, r: number, w: number, wood: Col, iron: Col, blades = 8): THREE.BufferGeometry {
-  const parts: KitPart[] = [{ geo: T.cyl(0.006, 0.006, w + 0.03, 6).rotateZ(Math.PI / 2).translate(-0.003, 0, 0), color: iron }];
-  for (const s of [-1, 1]) parts.push({ geo: new THREE.TorusGeometry(r, 0.0045, 3, 10).rotateY(Math.PI / 2).translate((s * w) / 2, 0, 0), color: iron });
-  for (let i = 0; i < 4; i++) parts.push({ geo: new THREE.BoxGeometry(0.0045, r * 2, 0.0045).rotateX((i * Math.PI) / 4), color: wood });
-  for (let i = 0; i < blades; i++) parts.push({ geo: new THREE.BoxGeometry(w, 0.006, r * 0.38).translate(0, r - r * 0.12, 0).rotateX((i / blades) * Math.PI * 2), color: wood });
+  const N = blades + 2, rim = tone(wood, 0.22), out = r * 0.93, inn = r * 0.76, th = w * 0.1;
+  const ringAt = (rad: number) => Array.from({ length: N }, (_, i): [number, number] => [Math.sin((i / N) * Math.PI * 2) * rad, Math.cos((i / N) * Math.PI * 2) * rad]);
+  const O = ringAt(out), I = ringAt(inn);
+  const parts: KitPart[] = [];
+  for (const s of [-1, 1]) {
+    const x = (s * w) / 2;
+    // Cada trecho do aro: as duas faces, o canto por onde a roda pisa e o de dentro.
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      parts.push({ geo: cut(ZY, [O[i], O[j], I[j], I[i]], x, x - s * th, { back: true, skip: (a) => a === O[j] || a === I[i] }), color: i % 2 ? rim : tone(wood, 0.12) });
+    }
+    // Raios: três travessas de ponta a ponta em cada lado, coladas por dentro do aro.
+    for (let i = 0; i < 3; i++) {
+      const g = cut(ZY, rect(0, -inn * 1.06, r * 0.07, inn * 2.12), x - s * th * 0.3, x - s * th * 0.31, { back: true, skip: () => true });
+      parts.push({ geo: g.rotateX((i * Math.PI) / 3 + 0.2), color: tone(wood, 0.3) });
+    }
+  }
+  // Pás: a tábua do meio do aro para fora, dobrada para a frente na ponta.
+  const hw = w / 2 - th * 0.5;
+  for (let i = 0; i < blades; i++) {
+    const blade: [number, number][] = [[-r * 0.03, r * 0.66], [0, r * 0.84], [r * 0.09, r], [r * 0.1, r * 0.99], [r * 0.012, r * 0.835], [-r * 0.018, r * 0.66]];
+    const g = cut(ZY, blade, -hw, hw, { front: false, skip: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < r * 0.05 });
+    parts.push({ geo: g.rotateX((i / blades) * Math.PI * 2), color: tone(wood, 0.42) });
+  }
+  parts.push({ geo: post(r * 0.055, w + 0.034, 0, -w / 2 - 0.02, 0, 5, r * 0.055).rotateZ(-Math.PI / 2), color: iron });
+  parts.push({ geo: post(r * 0.13, w * 0.5, 0, -w * 0.25, 0, 6, r * 0.13).rotateZ(Math.PI / 2), color: tone(wood, -0.2) });
   return T.kit(parts);
 }
 
 /**
- * Casa do moinho d'água: paredes e telhado do tema (`lw`, `lr`), embasamento de pedra, porta e janelas, e na parede +x o
- * mancal onde o eixo da roda entra (a roda é o kit `wheel:mill`). ~80 triângulos.
+ * Casa do moinho d'água: térreo de pedra com a porta em arco, andar de tábuas em balanço, telhado de beiral largo com o alçapão de
+ * içar os sacos, e na parede +x o mancal onde o eixo da roda entra (a roda é o kit `wheel:mill`). 164 triângulos.
  */
 export function waterMillGeometry(T: KitTools, wall: Col, roof: Col, win: Col, wood: Col, stone: Col): THREE.BufferGeometry {
+  const c = { window: win }, B = 0.034, board = tone(wood, 0.3), F = 0.064;
+  const strut = (a: V3, b: V3, t: number) => {
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new THREE.CylinderGeometry(t, t, d.length(), 3, 1, true);
+    return g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+  };
   const parts: KitPart[] = [
-    { geo: T.box(0.098, 0.012, 0.138, 0, -0.002), color: stone },
-    { geo: T.box(0.09, 0.056, 0.13, 0, 0.008), color: wall, grad: [0.9, 1.03, 0, 0.06] },
-    { geo: gablePrism(0.118, 0.152, 0.062, 0.05), color: roof },
-    { geo: T.box(0.018, 0.03, 0.004, 0.012, 0.01, 0.0645), color: '#4a3326' },
-    { geo: T.box(0.012, 0.014, 0.004, -0.02, 0.03, 0.0645), color: win, glow: 1 },
-    { geo: T.box(0.012, 0.014, 0.004, 0, 0.074, 0.0645), color: win, glow: 1 },
-    { geo: T.box(0.004, 0.014, 0.012, -0.0455, 0.03, 0.02), color: win, glow: 1 },
+    // Embasamento que alarga para o pé, metido na margem.
+    { geo: T.box(0.1, 0.014, 0.14, 0, -0.012), color: stone, grad: [0.72, 0.95, -0.012, 0.004] },
+    { geo: box(0.09, B, 0.128, 0, 0, 0), color: tone(stone, 0.2), grad: [0.82, 1.08, 0, B] },
+    { geo: houseZ(0.094, 0.134, 0.028, 0.044, 0, B, 0), color: wall, grad: [0.88, 1.05, B, 0.1] },
+    { geo: roofZ(0.156, 0.122, 0.054, 0.056, 0, 0, 0.006), color: roof, grad: [0.84, 1.12, 0.056, 0.116] },
+    { geo: crest(0.156, 0, 0.1155, 0, 'z'), color: tone(roof, -0.3) },
+    // Viga do andar em balanço e as tábuas da empena.
+    { geo: box(0.097, 0.004, 0.137, 0, B - 0.003, 0), color: board },
+    ...[-0.026, 0, 0.026].map((x) => ({ geo: leaf('b', rect(x, B + 0.002, 0.0024, x ? 0.044 : 0.066), 0.067, 0.0008), color: tone(wood, 0.1) })),
+    // Porta em arco no térreo, com a aduela clara e a mó encostada na parede.
+    { geo: leaf('b', gateway(0.0, 0.026, 0, [], 0.013, 0.012, 0.018, 4).slice(1, -1), F), color: tone(stone, 0.5) },
+    { geo: leaf('b', gateway(0.0, 0.026, 0, [], 0.013, 0.009, 0.018, 4).slice(1, -1), F, 0.0025), color: '#4a3326' },
+    { geo: cut(XY, arch(-0.027, 0.0125, 0.0125, 5).concat(arch(-0.027, 0.0125, 0.0125, 5).slice(1, -1).map(([x, y]) => [-0.054 - x, 0.025 - y])), F + 0.0065, F + 0.001, { skip: foot(0.004) }), color: '#c9c0ac' },
+    // Janelas do andar, alçapão com a viga de içar.
+    ...pane(c, 'b', -0.027, 0.045, 0.012, 0.013, 0.067, board),
+    ...pane(c, 'b', 0.027, 0.045, 0.012, 0.013, 0.067, board),
+    ...pane(c, 'l', 0, 0.041, 0.016, 0.013, -0.047, board),
+    { geo: leaf('b', rect(0, 0.068, 0.014, 0.016), 0.067, 0.0022), color: win, glow: 1 },
+    { geo: strut([0, 0.096, 0.06], [0, 0.096, 0.088], 0.0032), color: tone(wood, -0.1) },
+    { geo: strut([0, 0.096, 0.084], [0, 0.076, 0.084], 0.001), color: '#d8c9a0' },
+    { geo: new THREE.OctahedronGeometry(0.0065, 0).scale(1, 1.25, 1).translate(0, 0.069, 0.084), color: '#dccba2' },
     // Mancal de madeira na parede da roda, onde o eixo entra na casa.
-    { geo: T.box(0.012, 0.012, 0.012, 0.0505, 0.036, 0), color: wood },
+    { geo: T.box(0.012, 0.014, 0.018, 0.0505, 0.029, 0), color: board },
   ];
   return T.kit(parts);
 }

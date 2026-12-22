@@ -12,7 +12,7 @@ import { FOOT_HALF, tc, type TileBuild } from './tileBuilder';
 
 // As cordadas (`Theme.ascent`), tiradas do world.ts (ponto 7 da auditoria): as trilhas das peças assentadas, os encontros de vila e serra
 // à espera e a subida solta ao vivo. O `World` cria a classe e a chama; o que ela lê dele chega pelo `AscentHost`. Quem decide quais
-// bordas ganham trilha na montagem da peça (`World.ascentFor`, parte de `build`) continua no `World`.
+// bordas ganham trilha na montagem da peça (`TileContext.ascentFor`, chamada pelo `build` do `World`) fica no `TileContext` (`tileContext.ts`).
 
 /** Cordada: bordas da peça da serra de onde a subida pode partir quando a vila encosta nelas (a vila da própria peça também). */
 export const ASCENT_FOOT: ReadonlySet<T> = new Set([T.Grass, T.Forest, T.Village]);

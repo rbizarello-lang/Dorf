@@ -381,9 +381,8 @@ for (const c of chosen) {
     });
     const state = () => page.evaluate(() => ({ r: window.__mini?.().r ?? 0, pref: localStorage.getItem('retalhos.maquete') }));
     const progs = () => page.evaluate(() => window.__programs());
-    // A primeira vez que a base liga, a moldura, a bancada e os enfeites compilam os programas deles; por software, num runner
-    // lento, isso passou de 2,5 s (a base ainda não estava à vista e os programas dela caíram na conta da troca abaixo). Espera a
-    // base aparecer e a contagem de programas parar antes de medir.
+    // Na primeira vez, a moldura, a bancada e os enfeites são preparados com o jogo andando (`World.prepareMiniatura`, issue #264) e a
+    // base só aparece depois. Espera ela aparecer e a contagem de programas parar antes de medir.
     const settle = async () => {
       let last = -1;
       for (let i = 0; i < 20; i++) {
@@ -393,10 +392,26 @@ for (const c of chosen) {
         last = n;
       }
     };
+    // Programas e quadros até a base aparecer, lidos a cada quadro. O tempo do SwiftShader não diz nada de uma placa; a ordem diz.
+    await page.evaluate(() => {
+      const from = window.__programs(), m = (window.__miniPrep = { made: 0, frames: 0, total: 0 });
+      const look = () => {
+        m.total = window.__programs() - from;
+        if ((window.__mini?.()?.r ?? 0) <= 0) {
+          m.made = m.total;
+          m.frames++;
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+    });
     await toggle();
-    await page.waitForFunction(() => (window.__mini?.().r ?? 0) > 3, null, { timeout: 20000 }).catch(() => {});
+    await page.waitForFunction(() => (window.__mini?.()?.r ?? 0) > 3, null, { timeout: TIMEOUT }).catch(() => {});
     await settle();
     const on = await state();
+    const prep = await page.evaluate(() => window.__miniPrep);
+    if (!prep.made) errors.push('a Maquete apareceu sem preparar os programas antes');
+    if (prep.total > prep.made) errors.push(`a Maquete ainda compilou ${prep.total - prep.made} programas ao aparecer (o preparo devia cobrir todos)`);
     if (!(on.r > 3) || on.pref !== '1') errors.push(`a opção Maquete não ligou a base (${JSON.stringify(on)})`);
     // Na Alta o foco da Maquete é um uniforme (ponto 4 da auditoria): desligar e ligar de novo não compila programa nenhum.
     // Antes cada troca refazia o pós e compilava de 20 a 40 programas, sem reaproveitar os de antes.
@@ -413,7 +428,7 @@ for (const c of chosen) {
     await page.waitForTimeout(2500);
     const off = await state();
     if (off.r !== 0 || off.pref !== '0') errors.push(`a opção Maquete não desligou a base (${JSON.stringify(off)})`);
-    console.log(`  maquete: ligada com raio ${on.r.toFixed(1)}, desligada e religada na Alta com ${p3 - p1} programas novos, desligada na Média`);
+    console.log(`  maquete: ${prep.made} programas em ${prep.frames} quadros de preparo e ${prep.total - prep.made} ao aparecer, ligada com raio ${on.r.toFixed(1)}, desligada e religada na Alta com ${p3 - p1} programas novos, desligada na Média`);
   }
   if (c.vida && stats?.tiles >= want(c) && !errors.length) {
     const wait = (ms) => page.waitForTimeout(ms);
