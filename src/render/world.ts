@@ -154,6 +154,8 @@ const PROP_FAR_HYST = 0.6;
 const PROP_SHADE_DIST = 8.5;
 /** Quadros em que o que só aparece de perto é desenhado mesmo de longe, para compilar (`World.warmNear`). */
 const WARM_FRAMES = 2;
+/** Quadros de folga entre uma malha e outra no preparo da base de maquete (`World.prepareMiniatura`). */
+const MINI_REST = 4;
 /** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
 const TREE_CLOSE = 9.5;
 // Árvores de miniatura: o lote de cada espécie fica SEMPRE na forma de longe (nível 2), e só as árvores que a câmera vê de
@@ -482,6 +484,56 @@ export class World {
   /** Centro (x, z) e raio da face de dentro da moldura: para onde vai e onde está. */
   private miniGoal = new THREE.Vector3(0, 0, 9);
   private miniNow = new THREE.Vector3();
+  /** Aquecimento da base: a malha que os próximos quadros desenham encolhida, e quem espera por eles (`stepMiniWarm`). */
+  private miniWarm: { mesh: THREE.Mesh; frames: number; done: () => void } | null = null;
+  private miniReady: Promise<void> | null = null;
+  /**
+   * Prepara a base de maquete antes de ela aparecer, com o jogo andando. Cada malha tem o programa compilado em segundo plano e depois
+   * é desenhada em `WARM_FRAMES` quadros, encolhida a um ponto: no WebGL2 do Windows (ANGLE sobre D3D11) o driver só termina o shader
+   * no primeiro desenho com as saídas de verdade, e o programa da sombra só nasce ali. Uma malha por vez, com folga entre elas, para
+   * a espera não cair toda num quadro. Devolve `null` se não há o que preparar (base já criada; Média, que refaz o pós ao ligar).
+   */
+  prepareMiniatura(): Promise<void> | null {
+    if (this.miniReady) return this.miniReady;
+    if (this.maquete || !this.theme || this.quality === 'medium') return null;
+    const base = (this.maquete = new Maquete());
+    base.setTheme(this.theme);
+    base.update(0, 0, 0, 10, 0);
+    base.group.visible = false;
+    this.scene.add(base.group);
+    const run = async () => {
+      for (const mesh of base.warmList()) {
+        if (this.mini.base) return;
+        base.warm(mesh);
+        base.group.visible = true;
+        const compiled = this.post?.prepareMesh(mesh);
+        base.group.visible = false;
+        await compiled;
+        if (this.mini.base) return;
+        await new Promise<void>((done) => (this.miniWarm = { mesh, frames: WARM_FRAMES + MINI_REST, done }));
+      }
+    };
+    return (this.miniReady = run().finally(() => {
+      this.miniReady = null;
+      this.miniWarm = null;
+      base.warm(null);
+    }));
+  }
+  /** Uma vez por quadro, logo antes do desenho. */
+  private stepMiniWarm() {
+    const w = this.miniWarm, base = this.maquete;
+    if (!w || !base) return;
+    const on = !this.mini.base && w.frames > MINI_REST;
+    if (!this.mini.base) {
+      if (on) base.warm(w.mesh);
+      base.group.visible = on;
+    }
+    // A sombra é refeita no segundo desses quadros, para o programa dela também nascer aqui.
+    if (on && w.mesh.castShadow) this.shadowClock = Math.max(this.shadowClock, 0.25);
+    if (w.frames-- > 0 && !this.mini.base) return;
+    this.miniWarm = null;
+    w.done();
+  }
   /** O plano sem fim do entorno e o disco da base de maquete (criado na primeira vez que a base liga). */
   private voidPlane!: THREE.BufferGeometry;
   private voidDisc: THREE.BufferGeometry | null = null;
@@ -521,6 +573,7 @@ export class World {
         if (this.theme) this.maquete.setTheme(this.theme);
         this.scene.add(this.maquete.group);
       }
+      this.maquete.warm(null); // ligada no meio do aquecimento (`prepareMiniatura`)
       this.maquete.group.visible = true;
       // O entorno deixa de ser um plano sem fim: um disco de raio 1, esticado até a moldura a cada quadro.
       this.voidDisc ??= new THREE.CircleGeometry(1, 128).rotateX(-Math.PI / 2);
@@ -5003,6 +5056,7 @@ export class World {
 
     // Uma peça pode ter mudado o contorno da baía ao assentar neste quadro.
     seaMap.flush();
+    this.stepMiniWarm();
     const restore = warmZoom && this.prepareZoom(shadowDue);
     try {
       if (this.post) this.post.pipeline.render();
