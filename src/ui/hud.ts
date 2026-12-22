@@ -6,7 +6,7 @@ import { PERIOD_LABEL, PERIOD_ORDER, THEMES, type Theme } from '../themes/themes
 import { CHARGES, HOUSE_COLORS, METALS, ORDINARIES, bannerSvg, houseHex, type Banner, type Unlocked } from './banner';
 import { applyFrame } from './frames';
 import { retalhoTheme } from './retalho';
-import { foldParts } from './questText';
+import { countValue, foldParts } from './questText';
 import { recordLine } from './record';
 import { ToastQueue, toastMs, type ToastKind, type ToastLine } from './toasts';
 
@@ -241,9 +241,8 @@ export class Hud {
     if (to <= 0 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const t0 = performance.now();
     const frame = (now: number) => {
-      const k = Math.min(1, (now - t0) / ms);
-      el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))).toLocaleString('pt-BR');
-      if (k < 1 && el.isConnected) requestAnimationFrame(frame);
+      el.textContent = countValue(to, now - t0, ms).toLocaleString('pt-BR');
+      if (now - t0 < ms && el.isConnected) requestAnimationFrame(frame);
     };
     el.textContent = '0';
     requestAnimationFrame(frame);

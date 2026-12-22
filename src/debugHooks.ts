@@ -26,6 +26,7 @@ export interface DebugWindow {
   __over?: () => void;
   __ui?: (v: string) => void;
   __resScale?: (s: number) => unknown;
+  __sombra?: () => unknown;
   __ghostBest?: (zoom?: number) => void;
   __ghostTerra?: (kind?: string, i?: number, zoom?: number) => { q: number; r: number; rot: number; n: number } | null;
   __pouso?: (age: number) => boolean;
@@ -159,6 +160,8 @@ export function installDebugHooks(ctx: DebugCtx) {
   // Interface ao vivo, para o antes e depois na mesma carga: `__ui('retalho')` liga, `__ui('')` volta à de sempre.
   dbg.__ui = (v) => setRetalho(v === 'retalho', shownTheme().ui);
 
+  // Sombra do sol em uso (única ou cascatas), para conferir a troca de nível com a partida aberta (smoke `troca-de-qualidade`).
+  dbg.__sombra = () => world.shadowInfo();
   // Resolução dinâmica à mão (A9): `__resScale(0.6)` põe o degrau como o Auto poria e devolve o tamanho desenhado e a escala da
   // ampliação nítida. O Auto, se estiver ligado, pode mudar o degrau de novo no quadro seguinte.
   dbg.__resScale = (s) => {
