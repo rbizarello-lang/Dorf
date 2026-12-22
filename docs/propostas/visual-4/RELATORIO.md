@@ -47,3 +47,37 @@ Pranchas (leva 1 à esquerda, leva 2 à direita, vista de jogo, semente 11, 45 p
 - **Custo** (smoke por software): 61 peças na Alta, 158 draw calls e 297 mil triângulos (antes 160 e 297 mil); 300 peças, 183 draw calls e 1,40 milhão (igual). Nenhum programa de shader a mais. O chão da vila custa umas sete leituras de ruído por pixel, só dentro da vila; o tempo, só a placa mede.
 - **Descartado:** a chapada cinza do primeiro Brasil (ficava suja) e a de terra vermelha (sumia com as falésias e os telhados); a Provença em lavanda (tirava o destaque dos campos) e em calcário (colava na vila).
 - **Fraco ainda:** Inverno e Nova Inglaterra mudaram pouco; as hortas da vila quase não se leem com a ilha inteira na tela.
+
+# Leva 3
+
+22/12/2026. O Roger adiou as medidas na placa; a leva segue sem elas. Três agentes Sonnet fizeram o entorno, a noite e as vilas; o Opus escolheu os pontos, juntou, olhou e regulou os números do entorno. Só aparência.
+
+| Mudança | Onde | Volta com |
+|---|---|---|
+| **Entorno seco pintado** (`Theme.surroundLook`): dunas no Egito, colinas no Brasil e na Provença, estratos rosados na Capadócia, campo com folhas na Nova Inglaterra, bancos de névoa nos Alpes. O claro e escuro vem da direção do sol | `materials.ts` (`makeVoidMaterial`), `world.ts` | `#campo=base` |
+| **Entorno mais barato**: só o visual do tema em uso é calculado (`If` sobre uniforme) | `materials.ts` | sem chave (a imagem é a mesma) |
+| **Moldura da noite**: a cordilheira e as nuvens ficam mais escuras que a ilha, o pé das montanhas perde o halo claro, a pilha escurece uns 30% | `materials.ts`, `world.ts`, `clouds.ts`, `preview.ts` | `#noite=base` |
+| **Chão das vilas** do Inverno e da Nova Inglaterra, hortas em canteiros | `materials.ts` (`Theme.villageGround`) | `#vilachao=base` |
+
+Pranchas (antes à esquerda, depois à direita, semente 11, 45 peças): `temas-7.jpg` (hora dourada), `temas-8.jpg` (noite), `vila-de-perto-2.jpg`.
+
+**Leituras de textura por pixel no entorno**, que ocupa metade da tela (contadas no GLSL gerado, sem a sombra; o "antes" deduzido do mesmo código):
+
+| Entorno | Antes | Depois |
+|---|---|---|
+| mar | 28 | 18 |
+| areia e chapada | 28 | 5 |
+| pergaminho | 28 | 10 |
+
+**Claridade à noite** (L* médio, montanha antes → depois; ilha fora das luzes): Egito 40 → 27 (ilha 31), Oriente 40 → 31 (31), Brasil 34 → 25 (29), Inverno 47 → 38 (43), Alpes 39 → 30 (32), Provença 43 → 29 (32), Nova Inglaterra 40 → 30 (31), Capadócia 44 → 32 (34).
+
+**Chão das vilas**
+
+- `Theme.villageGround` (dado): no Inverno, chão pisado azulado, ruas e caminhos mais fundos, neve fofa nos quintais e terra e palha junto às casas (a neve do material sai dos lugares pisados); na Nova Inglaterra, gramado oliva queimado, caminhos de terra clara e folhas de outono junto às casas. "Junto às casas" é a sombra de contato do mapa do chão.
+- Hortas em canteiros retangulares, com a leira que alarga com a distância. O quintal segue a estação seca (`U.seasonGround`) e a relva da falésia respeita `floodplain.field`.
+- Tudo do chão da vila segue atrás de `#vilachao=base`. Custo: uma leitura de textura a mais por pixel, só no ramo da vila; nenhum triângulo.
+- **Fraco ainda:** no zoom da ilha inteira as hortas continuam discretas (entre as casas e a sombra delas sobra pouco chão); de noite as folhas perdem força de propósito. Sem medida em GPU real.
+
+**Descartado:** a primeira versão do entorno, com manchas de cor fortes, lia como água no Brasil e na Provença e alaranjava a Nova Inglaterra. O relevo pela luz ficou no lugar das manchas.
+
+**Armadilha:** nó TSL calculado pela primeira vez dentro de um `If` deixou o entorno preto, e um `toVar()` sem uso é descartado. O que os ramos dividem nasce por atribuição a uma `property`.

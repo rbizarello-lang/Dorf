@@ -7,6 +7,7 @@ import { instGeometry, setInstColor, type Lib } from './lib';
 import { LiveTile } from './liveTile';
 import { U } from './materials';
 import { MAGRA } from './magra';
+import { NIGHT_FRAME, goldenAmount } from './nightLight';
 import { TILE_T, tc, type BuildOpts, type TileBuild } from './tileBuilder';
 import { TULIP_AXIS_X, TULIP_AXIS_Z } from './tulipFields';
 
@@ -19,6 +20,10 @@ const tmpS = new THREE.Vector3();
 const tmpC = new THREE.Color();
 const tmpBounce = new THREE.Color();
 const UP = new THREE.Vector3(0, 1, 0);
+/** Luz da pilha na noite fechada (cor que multiplica sol e céu do tema, e a força) e o toque quente da hora dourada. */
+const PILE_MOON = new THREE.Color(0.6, 0.74, 1.05);
+const PILE_MOON_K = 0.62;
+const PILE_GOLD = new THREE.Color('#ffab55');
 
 /** A pilha em placas (cada uma com o filete de chão e a terra embaixo). `?pilha=base` (main.ts) volta ao prisma listrado. */
 export const PILE = { on: true };
@@ -97,6 +102,7 @@ export class PreviewView {
   private build: ((pose: FieldPose) => TileBuild) | null = null;
   private fieldPose: FieldPose;
   private fieldProjection = new THREE.Vector4(TULIP_AXIS_X, TULIP_AXIS_Z, 0, 0);
+  private theme: Theme | null = null;
   private angle = 0;
   private drop = 0;
   private time = 0;
@@ -142,12 +148,21 @@ export class PreviewView {
     this.cam.lookAt(0, -0.55, 0);
   }
 
-  setTheme(theme: Theme) {
-    this.sun.color.set(theme.sun);
-    this.sun.intensity = theme.sunIntensity;
-    this.hemi.color.set(theme.hemiSky);
+  /** A luz do tema, levada pela hora: de dia a dele; ao luar mais fria e fraca; na hora dourada com um toque quente. */
+  private light(night: number, golden: number) {
+    const theme = this.theme;
+    if (!theme) return;
+    const dim = 1 - (1 - PILE_MOON_K) * night;
+    this.sun.color.set(theme.sun).lerp(PILE_GOLD, 0.55 * golden).multiply(tmpC.setScalar(1).lerp(PILE_MOON, night));
+    this.sun.intensity = theme.sunIntensity * dim;
+    this.hemi.color.set(theme.hemiSky).lerp(PILE_GOLD, 0.12 * golden).multiply(tmpC.setScalar(1).lerp(PILE_MOON, night));
     this.hemi.groundColor.set(theme.hemiGround);
-    this.hemi.intensity = theme.hemiIntensity;
+    this.hemi.intensity = theme.hemiIntensity * dim;
+  }
+
+  setTheme(theme: Theme) {
+    this.theme = theme;
+    this.light(0, 0);
     this.soil.value.copy(tc(theme.side)).lerp(tc(theme.sideDark), 0.1);
     // O chão puxado um pouco para a terra: na cor cheia o filete vencia a placa e a pilha lia como listras de relva.
     this.turf.value.copy(tc(theme.ground[0])).lerp(this.soil.value, 0.18);
@@ -260,7 +275,10 @@ export class PreviewView {
     this.drop = Math.max(0, this.drop - dt * 2.4);
     tile.group.position.y = this.drop * this.drop * 2.5 + Math.sin(this.time * 1.6) * 0.02;
     tile.inner.rotation.y += (-this.angle - tile.inner.rotation.y) * (1 - Math.exp(-dt * 16));
-    // A pilha usa sempre luz de dia, para a peça da vez ficar legível.
+    // A pilha segue a hora só de leve (`light`): é informação de jogo e a peça da vez tem de se distinguir de noite como de dia.
+    // O que é da noite do tabuleiro (janelas, lampiões, reflexos) continua desligado nela.
+    const hour = NIGHT_FRAME.on ? THREE.MathUtils.smoothstep(U.night.value, 0.25, 0.9) : 0;
+    this.light(hour, NIGHT_FRAME.on ? goldenAmount(U.sunDir.value.y, U.night.value) : 0);
     // Sem o mapa do chão (luz rebatida, lampiões e costura de cor): ele é do tabuleiro, não da pilha.
     const night = U.night.value, seam = U.seam.value, land = U.land.value, clouds = U.clouds.value, lamps = U.lamps.value, halo = U.halo.value, flood = U.flood.value, glint = U.lampGlint.value;
     const bounce = tmpBounce.copy(U.bounce.value);

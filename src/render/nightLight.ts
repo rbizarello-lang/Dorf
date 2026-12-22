@@ -29,3 +29,16 @@ export const NIGHT_FOCUS = { glow: 1.5, halo: 2, hemi: 0.85, moonRim: 0.7 } as c
  * escurece o mar do entorno.
  */
 export const NIGHT_DEEP = { glow: 1.7, halo: 1.3, hemi: 0.62, moonRim: 0.7, moon: 1.05, lamps: 1.2, bloom: 0.85, curve: 0.45, glint: 1.9, land: 0.55, sea: 0.52 } as const;
+
+/**
+ * Moldura da noite (leva 3 do plano visual): a cordilheira do entorno vira silhueta azul ao luar, o pé dela recebe o mesmo
+ * escurecimento do entorno, as nuvens baixam e a pilha da peça da vez segue a hora. Só a moldura: a ilha e `NIGHT_DEEP` ficam
+ * como eram. `#noite=base` (main.ts) volta tudo ao de antes.
+ */
+export const NIGHT_FRAME = { on: true };
+
+/**
+ * Quanto a hora é a dourada (0 a 1), pela altura do sol (`sunY`, direção normalizada): a luz de diorama o põe a 27° nela e nunca
+ * abaixo de 32° de dia (`LUZ`, skyPalette.ts). Segue a fusão entre as horas e zera na noite.
+ */
+export const goldenAmount = (sunY: number, night: number) => Math.min(1, Math.max(0, (0.525 - sunY) / 0.06)) * (1 - Math.min(1, night));
