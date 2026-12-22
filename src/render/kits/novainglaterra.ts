@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { KPart, Prims } from './inverno';
 import { block, lathe, loft, sculpt, type SPart, type V3 } from './escultura';
 import { onFace, prism } from './cidade';
+import { tuft } from './arvore';
 
 // Kits da Nova Inglaterra no outono (Vermont e New Hampshire, 1820 a 1860): a ponte coberta de treliça, as medas de
 // milho e a abóbora do campo de colheita, o celeiro redondo de pedra dos Shakers (maravilha), o redil das merinos e a cabana de açúcar de
@@ -267,13 +268,16 @@ export function greenCenterParts(P: Prims, era: number, c: GreenColors): { parts
   /** Olmo em vaso: o tronco que se abre em galhos e a copa larga em guarda-chuva, que fazia a sombra das ruas da região. */
   const elm = (x: number, z: number, h = 0.17, r = 0.055, leaf: Col = '#d99a2e') => {
     add(P.cyl(0.005, 0.008, h * 0.5, 6, x, 0, z), bark);
-    for (const a of [0.4, 2.5, 4.6]) add(P.strut([x, h * 0.42, z], [x + Math.cos(a) * r * 0.45, h * 0.66, z + Math.sin(a) * r * 0.45], 0.0032), bark);
-    add(lathe([[0, h * 0.6], [r * 0.55, h * 0.64], [r, h * 0.8], [r * 0.95, h * 0.92], [r * 0.5, h * 0.99], [0, h]], 9, x, z), leaf, { soft: 70, grad: [0.78, 1.12, h * 0.6, h] });
+    [0.4, 2.5, 4.6].forEach((a, i) => {
+      const c = Math.cos(a), s = Math.sin(a);
+      add(P.strut([x, h * 0.42, z], [x + c * r * 0.45, h * 0.7, z + s * r * 0.45], 0.0032), bark);
+      parts.push(tuft(r * 0.68, [x + c * r * 0.42, h * (0.77 + 0.025 * i), z + s * r * 0.42], 60 + i, 0, { color: leaf, s: [1, 0.66, 1], light: [0.74, 1.12] }));
+    });
   };
   /** Bordo jovem: copa redonda vermelha, mais baixa que o olmo. */
   const maple = (x: number, z: number, h = 0.11) => {
     add(P.cyl(0.004, 0.006, h * 0.5, 6, x, 0, z), bark);
-    add(lathe([[0, h * 0.4], [0.03, h * 0.5], [0.036, h * 0.72], [0.022, h * 0.94], [0, h]], 8, x, z), '#c8452a', { soft: 70, grad: [0.8, 1.1, h * 0.4, h] });
+    parts.push(tuft(0.036, [x, h * 0.68, z], 70, 0, { color: '#c8452a', s: [1, 0.92, 1], light: [0.76, 1.1] }));
   };
   /** Janela de guilhotina com as duas persianas, na face +z de um prédio cuja fachada está em `fz`. */
   const sash = (x: number, y: number, fz: number, w = 0.012, h = 0.022) => {

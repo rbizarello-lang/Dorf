@@ -710,6 +710,8 @@ interface DecoOpts {
    * e muda com o ângulo câmera-sol-vento. O valor é a intensidade.
    */
   silk?: number;
+  /** Figura com juntas (atributos `joint` e `iPose`): pernas, pescoço, rodas e bielas; o pano da bandeira treme como no `flap`. */
+  joints?: boolean;
   /** Rocha (serras): estratos horizontais, pé mais escuro e encostas íngremes mais frias. */
   rock?: boolean;
   /** Normais da geometria (copas arredondadas em lib.ts), em vez da normal plana de cada face. */
@@ -740,7 +742,7 @@ const snowOn = (base: N3, cap: number | N, lo = 0.7): N3 => {
 };
 
 /** Copas: primavera mais clara, outono puxado para ocre ou ferrugem, inverno com neve contida. */
-const seasonFoliage = (base: N3, evergreen = false): N3 => {
+const seasonFoliage = (base: N3, evergreen: boolean | undefined, seed: N) => {
   // Perene (pinheiros, abetos, ciprestes): a primavera não clareia e o outono não amarela; só a neve vale. Sem isso, a copa
   // verde-escura puxava 35% para o rosa-pálido da primavera e saía cinza-lavanda (temas de primavera travada).
   if (evergreen) return snowOn(base, 0.62);
@@ -748,13 +750,13 @@ const seasonFoliage = (base: N3, evergreen = false): N3 => {
   // inverno e meio primavera, nunca outono). Nas estações inteiras dá o mesmo de sempre (1 na própria, 0 a uma ou mais de distância).
   const spring = float(1).sub(smoothstep(0, 1, min(U.season, float(4).sub(U.season)))).mul(U.seasonStd);
   const autumn = float(1).sub(smoothstep(0, 1, abs(U.season.sub(2)))).mul(U.seasonStd);
-  const fall = mix(vec3(0.851, 0.51, 0.169), vec3(0.722, 0.263, 0.165), step(0.5, hash(instanceIndex)));
+  const fall = mix(vec3(0.851, 0.51, 0.169), vec3(0.722, 0.263, 0.165), step(0.5, hash(seed)));
   // Só parte das árvores vira (hash por instância): o resto da mata segue verde e o contraste de valor fica.
-  const turns = step(hash(instanceIndex.add(13)), 0.3);
+  const turns = step(hash(seed.add(13)), 0.3);
   const blossomed = mix(base, mix(base, vec3(1, 0.93, 0.96), 0.35), spring);
   const std = mix(blossomed, mix(blossomed, fall, turns.mul(0.3)), autumn);
   // Estação própria do tema: a parte das copas que vira puxa para a cor dela (a seca do cerrado, a galharia do inverno).
-  const own = U.seasonLeaf.w.mul(step(hash(instanceIndex.add(29)), U.seasonLeafShare));
+  const own = U.seasonLeaf.w.mul(step(hash(seed.add(29)), U.seasonLeafShare));
   return snowOn(mix(std, U.seasonLeaf.xyz, own), 0.62);
 };
 
@@ -771,6 +773,16 @@ function fireMaterial() {
   return m;
 }
 
+/** Pose das figuras (`iPose`): passos por radiano do pasto e o menor ângulo que cabe. */
+const POSE_GRAZE = 500, POSE_LOW = 0.5;
+/** Amplitude (rad) da perna do bicho que puxa num lote que segue a roda (`Figure.onWheels`). */
+const HITCH_SWING = 0.42;
+/** Junta o ângulo do pasto (−0,5 a ~1,5 rad) e o do passo (qualquer, em volta) num número só. */
+export const packPose = (graze: number, step: number) => {
+  const turn = step / (Math.PI * 2) + 0.5;
+  return Math.max(0, Math.round((graze + POSE_LOW) * POSE_GRAZE)) + Math.min(0.9998, Math.max(0.0001, turn - Math.floor(turn)));
+};
+
 /** Material dos kits instanciados: cor por vértice × cor da instância (onde tint = 1), janelas acesas à noite. */
 function decoMaterial(o: DecoOpts) {
   const m = new LitMaterial({ roughness: o.roughness ?? 0.85, metalness: o.metalness ?? 0, flatShading: !o.smooth, side: o.side ?? THREE.FrontSide });
@@ -778,15 +790,20 @@ function decoMaterial(o: DecoOpts) {
   const i4 = o.packed ? attribute('iColor', 'vec4') : null;
   const tint0: N = c4 ? c4.w : attribute('tint', 'float');
   // Com `flap`, `tint` = 1 + peso nos vértices do pano: a cor lê `min(tint, 1)` e o tremular lê o resto.
-  const tint: N = o.flap ? min(tint0, 1) : tint0;
+  const tint: N = o.flap || o.joints ? min(tint0, 1) : tint0;
   const glow: N = i4 ? i4.w : attribute('glow', 'float');
   const iColor: N3 = i4 ? i4.xyz.mul(o.packed!) : attribute('iColor', 'vec3');
+  // O índice muda ao emprestar uma copa a outro lote. A cor sorteada acompanha
+  // a planta, mantendo a pincelada, a estação e a fase do vento na troca.
+  const stable = o.paint === 'canopy';
+  const seed = stable ? iColor.r.mul(65536).floor().toUint() : instanceIndex;
+  let seasonSeed: N = instanceIndex;
   let base: N3 = (c4 ? c4.xyz.mul(o.packed!) : vertexColor().rgb).mul(mix(vec3(1), iColor, tint));
   // positionLocal já vem transformado pela instância (r186: instância antes do positionNode).
   let sheenV = null as N;
   const vol = o.volume ? attribute('vol', 'vec2') : null;
   if (o.sway === 'tree' && vol) {
-    const inst = hash(instanceIndex.add(31));
+    const inst = hash(seed.add(31));
     m.positionNode = displaced((p, t, now, pw) => crownSway(p, vol, t, inst, now).add(landPush(pw, t).mul(vol.x.pow(1.4))));
   } else if (o.sway === 'tree') {
     const h = max(positionGeometry.y.sub(0.08), 0);
@@ -820,6 +837,26 @@ function decoMaterial(o: DecoOpts) {
       const up = dy.mul(c).sub(dx.mul(s));
       return vec3(pose.x.mul(forward), length(pose.xy).mul(up), pose.y.mul(forward)).mul(neck);
     }, true);
+  } else if (o.joints) {
+    // Figuras (`kits/figura.ts`): cada vértice gira em torno do pivô dele (`joint.xy`) no plano do corpo, tanto quanto segue o pescoço
+    // (`z`) e o passo (`w`). `iPose` = [direção x, z (com a escala), pose de agora, a do quadro anterior]; a pose junta num número só o
+    // ângulo do pasto (parte inteira) e o do passo (fração), porque não cabe outro atributo de instância (`packPose`, life.ts).
+    const pose = attribute('iPose', 'vec4');
+    const joint = attribute('joint', 'vec4');
+    const inst = hash(instanceIndex.add(43));
+    const w = max(tint0.sub(1), 0);
+    // Sem pose (a peça que cai, o fantasma e a pilha não a preenchem) a direção é zero: o pano fica parado em vez de virar NaN.
+    const side: N = vec3(pose.y.negate(), 0, pose.x).div(max(length(pose.xy), 1e-4));
+    m.positionNode = displaced((p, t, now) => {
+      const packed: N = now ? pose.z : pose.w;
+      const graze = floor(packed).div(POSE_GRAZE).sub(POSE_LOW), step = fract(packed).sub(0.5).mul(Math.PI * 2);
+      // Peso 3 (as rodas têm 1 ou 2): perna de bicho num lote que segue a roda (`Figure.onWheels`): vaivém no lugar da volta inteira.
+      const swing: N = select(abs(joint.w).greaterThan(2.5), sin(step.mul(2)).mul(joint.w).mul(HITCH_SWING / 3), step.mul(joint.w));
+      const angle = graze.mul(joint.z).add(swing);
+      const d = positionGeometry.xy.sub(joint.xy), c = cos(angle).sub(1), s = sin(angle);
+      const forward = d.x.mul(c).add(d.y.mul(s)), up = d.y.mul(c).sub(d.x.mul(s));
+      return vec3(pose.x.mul(forward), length(pose.xy).mul(up), pose.y.mul(forward)).add(flagFlap(p, t, w, side, inst, now));
+    }, true);
   } else if (o.flap) {
     const inst = hash(instanceIndex.add(43));
     const w = max(tint0.sub(1), 0);
@@ -849,7 +886,11 @@ function decoMaterial(o: DecoOpts) {
     // Coordenadas do próprio kit (a pincelada gira com a instância), deslocadas por instância
     // para duas árvores iguais não terem os mesmos toques.
     const pg = positionGeometry;
-    const off = varying(vec2(hash(instanceIndex), hash(instanceIndex.add(7))).mul(5), 'vBrush');
+    const brush = vec2(hash(seed), hash(seed.add(7))).mul(5);
+    // A Alta já ocupa todas as saídas de vértice em algumas placas.
+    const stroke = stable ? varying(vec3(brush, float(seed)), 'vBrush') : null;
+    const off = stroke ? stroke.xy : varying(brush, 'vBrush');
+    if (stroke) seasonSeed = stroke.z.add(0.5).toUint();
     if (o.paint === 'canopy') {
       const b = texture(brushTex, vec2(pg.x.add(pg.z.mul(0.6)), pg.y.add(pg.z.mul(0.3))).mul(3).add(off));
       // Toque claro ou escuro, e um tom mais quente ou mais frio de um toque para outro.
@@ -908,7 +949,7 @@ function decoMaterial(o: DecoOpts) {
   // Telhados e paredes: neve contida, para o branco do inverno não apagar a casa.
   // As plantas rasteiras (capim, lavoura, junco) acompanham o chão na estação própria do tema: douram com ele na seca.
   if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.45));
-  const seasoned = o.paint === 'canopy' ? seasonFoliage(base, o.evergreen) : snowOn(base, 0.55 * (o.snow ?? 1), o.snowSlope);
+  const seasoned = o.paint === 'canopy' ? seasonFoliage(base, o.evergreen, seasonSeed) : snowOn(base, 0.55 * (o.snow ?? 1), o.snowSlope);
   m.colorNode = mix(seasoned, vec3(0.02), U.silhouette);
   if (o.facade) {
     // A janela é a peça de brilho forte na cor da janela do tema (a cromaticidade: o degradê do kit só muda o valor). Ouro,
@@ -1002,11 +1043,13 @@ function decoMaterial(o: DecoOpts) {
   return m;
 }
 
-export type MatKey = 'deco' | 'dairy' | 'prop' | 'relief' | 'crag' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire';
+export type MatKey = 'deco' | 'figure' | 'dairy' | 'prop' | 'relief' | 'crag' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire';
 
 export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
   return {
     deco: decoMaterial({ facade: true, shingles: true, grounded: true, paint: 'wall', rimSun: 0.3, flap: true }),
+    // Gente, bichos, barcos e veículos esculpidos (`kits/figura.ts`): normais do vértice, juntas e pouca neve (só o que fica parado a junta).
+    figure: decoMaterial({ joints: true, smooth: true, rimSun: 0.3, snow: 0.3 }),
     dairy: decoMaterial({ facade: true, graze: true, grounded: true, paint: 'wall', rimSun: 0.3 }),
     // Enfeites parados numa malha só por região (`propLayer.ts`): os vértices já vêm no lugar, então nada aqui pode ler a altura
     // do vértice no kit (`grounded`); a oclusão do pé é escrita na cor do vértice.

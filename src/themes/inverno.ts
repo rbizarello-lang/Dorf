@@ -133,7 +133,7 @@ export const inverno: Theme = {
   bush: ['#3b6b58', '#45604c', '#5b5a46'],
   flowers: ['#ffffff', '#cfe3ff'],
   // Onda 3: o que aparece acima da neve. Urze e zimbro em almofada rasteira, hastes de palha seca e o caniço cor de palha.
-  undergrowth: { bush: 'tufts', grass: 'straw', reed: 'dry' },
+  undergrowth: { bush: 'tufts', grass: 'straw', flower: 'bell', reed: 'dry' },
   // Arrumação (onda 4 do estudo da vegetação): as bétulas na beira do caminho e a sorveira do terreiro (a árvore da casa).
   hedgerows: [{ geo: 'birchbare', colors: ['#dfe9ee', '#cfdde4'], along: 'via', chance: 0.4, gap: 0.2 }],
   squareTree: { geo: 'rowan', colors: ['#6a4c58', '#7a5a62'], scale: 1.9 },

@@ -23,7 +23,7 @@ export type FloraGeo =
   | 'tortuosa' // árvore torta do cerrado: tronco escuro em zigue-zague, copas pequenas e ralas com os galhos à vista
   | 'scots' // pinheiro-silvestre: tronco nu e alaranjado, copa em nuvens chatas só no alto
   | 'birchbare' // bétula sem folhas: tronco branco e vassoura de ramos finos (o inverno)
-  | 'larch' // lariço: andares rasos e separados, com o tronco à vista entre eles (copa clara e rala)
+  | 'larch' // lariço: andares rasos de ramos pendentes (copa clara e leve)
   | 'arolla' // pinheiro-cembro: coluna densa e escura de topo arredondado, com mais de uma ponta (limite das árvores)
   // Onda 2 do estudo: as florações e as árvores que faltavam, e as dos temas novos.
   | 'ipe' // ipê em flor, sem folhas: galhos escuros abertos em taça e cachos de cor na ponta de cada um (a seca do cerrado)
@@ -436,12 +436,13 @@ export type BushGeo =
   | 'sumac' // hastes eretas, cada uma com um tufo de folhas e uma espiga na cor de `bushAccent` (sumagre)
   | 'rosette'; // caule curto e escuro com uma roseta de folhas duras no alto (canela-de-ema)
 export type GrassGeo =
-  | 'tuft' // o tufo de sempre
+  | 'tuft' // tufo de folhas finas do prado
   | 'tussock' // touceira alta, de folhas que arqueiam (capim do cerrado, da estepe)
   | 'fern' // roseta baixa de frondes deitadas (o chão da mata de cedros)
   | 'straw'; // poucas hastes secas e finas, de pé (o que sobra acima da neve)
 export type FlowerGeo =
-  | 'dot' // uma flor por haste, como sempre
+  | 'bell' // galanto: sinos que pendem de hastes curvas, de barriga escura (a flor clara que ainda se lê sobre a neve)
+  | 'dot' // uma flor aberta e um botão ao lado
   | 'carpet' // várias cabeças miúdas rentes ao chão: lê como mancha de cor (pasto florido, prado de feno)
   | 'stalk'; // haste alta com uma coroa de pétalas finas (lírio-aranha, sempre-viva)
 export type ReedGeo =
@@ -470,163 +471,313 @@ function frond(h: number, w: number, lean: number, ang: number, droop = 0, from:
 
 const LEAF: Col = '#557f3e';
 
-/** Raio de partida do tufo de arbusto: com ele o `tuft` da vista de jogo tem 20 faces (abaixo disso, 8), e a massa é encolhida depois. */
+/** Massas da moita, da maior para a menor: [raio, centro, escala, giro]. */
+type BushLobe = [radius: number, center: V3, scale: V3, yaw: number];
+
+/** Raio de partida do tufo de moita: a massa é montada neste tamanho (o das copas pequenas) e encolhida depois. */
 const BUD_R = 0.062;
 
-/**
- * Um tufo de moita (05/12/2026, pedido do Roger: "melhorar definição e detalhes" dos arbustos, que liam como gemas facetadas): a
- * massa de espuma das árvores de miniatura (`tuft`, lóbulos de ruído, fundo dos vãos mais escuro, normais suaves) no tamanho de um
- * arbusto. De perto, 20 faces; de longe (`far`), 8, no mesmo lugar e do mesmo tamanho.
- */
-function bud(r: number, at: V3, seed: number, far: boolean, s: V3 = [1, 1, 1], flat = 0.45): Part {
-  const p = tuft(BUD_R, [0, 0, 0], seed, far ? 2 : 1, { s, lobes: 0.3, flat, light: [0.7, 1.12] });
-  p.geo.scale(r / BUD_R, r / BUD_R, r / BUD_R).translate(at[0], at[1], at[2]);
-  return p;
+/** A moita é um cacho de massas de folhas, como as copas (`tuft`): de perto, o miolo escuro com a casca de folhas; de longe, a mesma massa lisa. */
+function bushMass(lobes: BushLobe[], seed: number, far: boolean): Part[] {
+  return lobes.map(([r, at, s, yaw], i) => {
+    const p = tuft(BUD_R, [0, 0, 0], seed + i * 17, far ? 2 : 0, { s, flat: 0.14, lobes: 0.25, light: [0.6, 1.1], small: !far && i > 0, leaf: i > 0 ? 1.1 : 1.2 });
+    p.geo.scale(r / BUD_R, r / BUD_R, r / BUD_R).rotateY(yaw).translate(...at);
+    return far ? p : { ...p, dome: [at[0], at[1] - r * 0.3, at[2]] };
+  });
 }
 
-/** Raminho miúdo que fura a massa (só de perto): três lados, na cor da folhagem um pouco mais escura no pé. */
-const sprig = (x: number, z: number, y: number, len: number, lean: number, ang: number): Part => ({
-  geo: new THREE.ConeGeometry(0.005, len, 3, 1).translate(0, len / 2, 0).rotateZ(lean).rotateY(ang).translate(x, y, z),
-  color: '#fff',
-  tint: 1,
-  grad: [0.62, 0.95, y, y + len],
-});
-
-/** `?arbustos=base`: as moitas de antes dos tufos (a gema de 20 faces, a almofada e a moita florida de uma massa só), para capturas antes e depois. */
-let BUSH_BASE = false;
-export function setBushBase(on: boolean) {
-  BUSH_BASE = on;
+function bushShoot(from: V3, to: V3, radius: number, tint = 0): Part {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  const direction = new THREE.Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]).normalize();
+  const rotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+  return {
+    geo: new THREE.ConeGeometry(radius, length, 3, 1, true)
+      .translate(0, length / 2, 0).applyQuaternion(rotation).translate(...from),
+    color: tint ? '#fff' : '#62503a', tint,
+    grad: [0.58, 0.96, from[1], to[1]],
+  };
 }
 
-/** As moitas de antes (`?arbustos=base`); null = a bola de sempre, em lib.ts. */
-function bushBefore(geo: BushGeo | undefined, far: boolean, accent: Col): Part[] | null {
-  const mound = (r: number, s: V3, at: V3, seed: number, grad: Grad): Part => ({ geo: (far ? new THREE.OctahedronGeometry(r, 0) : jitter(new THREE.IcosahedronGeometry(r, 0), r * 0.2, seed)).scale(...s).translate(...at), color: '#fff', tint: 1, grad });
-  if (geo === 'cushion' || geo === 'tufts') {
-    const parts = [mound(0.05, [1.5, 0.46, 1.3], [0, 0.016, 0], 201, [0.74, 1.1, 0, 0.04])];
-    if (!far) parts.push({ geo: new THREE.OctahedronGeometry(0.034, 0).scale(1.35, 0.5, 1.2).translate(0.05, 0.013, 0.032), color: '#fff', tint: 1, grad: [0.74, 1.06, 0, 0.03] });
-    return parts;
-  }
-  if (geo === 'bloom') {
-    const parts = [mound(0.05, [1.15, 0.78, 1.15], [0, 0.03, 0], 211, [0.72, 1.04, 0, 0.07])];
-    if (far) parts.push({ geo: new THREE.OctahedronGeometry(0.032, 0).scale(1.2, 0.34, 1.2).translate(0, 0.066, 0), color: accent });
-    else
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2 + 0.5, d = i ? 0.034 : 0;
-        parts.push({ geo: new THREE.TetrahedronGeometry(0.015, 0).rotateY(i).translate(Math.cos(a) * d, i ? 0.058 : 0.072, Math.sin(a) * d), color: accent });
+/** Folha dobrada em torno da nervura, com a ponta curvada para baixo. */
+function bushLeaf(at: V3, a: number, length: number, width: number, rise: number, shade = 1): Part {
+  const c = Math.cos(a), s = Math.sin(a);
+  const point = (t: number, w: number, y: number): V3 =>
+    [at[0] + c * length * t - s * w, at[1] + rise * t + y, at[2] + s * length * t + c * w];
+  const center = point(0.47, 0, width * 0.56);
+  const left = point(0.40, -width, -width * 0.17);
+  const right = point(0.53, width * 0.85, -width * 0.27);
+  const tip = point(1, width * 0.20, -width * 0.66);
+  return {
+    geo: flat(at, right, center, at, center, left, center, right, tip, left, center, tip),
+    color: '#fff', tint: 1,
+    grad: [shade * 0.70, shade * 1.12, at[1] - width, at[1] + rise + width],
+  };
+}
+
+function bushRosette(at: V3, count: number, length: number, width: number, rise: number, yaw: number): Part[] {
+  return Array.from({ length: count }, (_, i) =>
+    bushLeaf(at, yaw + i * 2.39996, length * (0.73 + (i % 4) * 0.12), width, rise * (0.72 + (i % 3) * 0.23), 0.86 + (i % 4) * 0.09));
+}
+
+function studySumac(far: boolean, accent: Col): Part[] {
+  const tops: V3[] = [[-0.029, 0.042, 0.012], [0.018, 0.071, -0.014], [0.037, 0.054, 0.022]];
+  return tops.flatMap((top, i) => {
+    const root: V3 = [0.002, -0.008, 0];
+    const knee: V3 = [top[0] * 0.42, top[1] * 0.51, top[2] * 0.69];
+    const fruit: V3 = [top[0] * 1.06, top[1] + 0.007, top[2] * 1.04];
+    const head = (radius: number, height: number, at: V3, sides: number): Part => ({
+      geo: new THREE.ConeGeometry(radius, height, sides, 1, true).rotateZ(i === 1 ? -0.16 : 0.29).translate(...at),
+      color: accent, grad: [0.61, 1.04, top[1], top[1] + 0.04],
+    });
+    if (far) {
+      const a = 0.7 + i * 2.3;
+      return [
+        bushShoot(root, top, 0.005),
+        { geo: frond(0.007, 0.013, 0.035, a, 0.014, top), color: '#fff', tint: 1 },
+        head(0.01, 0.037, [fruit[0], fruit[1] + 0.015, fruit[2]], 3),
+      ];
+    }
+    const parts = [
+      { geo: limb(root, knee, 0.0047, 0.0035, 3), color: '#62503a' },
+      { geo: limb(knee, fruit, 0.0035, 0.0022, 3), color: '#72553d' },
+      head(0.008, 0.033, [fruit[0], fruit[1] + 0.014, fruit[2]], 5),
+    ];
+    // Bagas sobrepostas e cada vez menores, presas ao mesmo eixo do cacho.
+    for (let j = 0; j < 6; j++) {
+      const a = j * 2.39996 + i;
+      const spread = 0.007 * (1 - j * 0.088);
+      const at: V3 = [fruit[0] + Math.cos(a) * spread, fruit[1] + 0.004 + j * 0.0037, fruit[2] + Math.sin(a) * spread];
+      parts.push({ geo: new THREE.TetrahedronGeometry(0.0055 - j * 0.00040).rotateY(a).translate(...at), color: accent, grad: [0.72, 1.1, fruit[1], fruit[1] + 0.031] });
+    }
+    // Duas folhas compostas, com folíolos opostos e um terminal.
+    for (let j = 0; j < 2; j++) {
+      const a = 0.65 + i * 2.32 + j * 2.66;
+      const base: V3 = j === 0 ? top : [(top[0] + knee[0]) / 2, (top[1] + knee[1]) / 2, (top[2] + knee[2]) / 2];
+      const along = (t: number): V3 => [base[0] + Math.cos(a) * 0.033 * t, base[1] + 0.006 * t, base[2] + Math.sin(a) * 0.033 * t];
+      parts.push(bushShoot(base, along(1), 0.0016, 1));
+      for (const t of [0.29, 0.62]) {
+        parts.push(bushLeaf(along(t), a - 0.91, 0.017 - t * 0.004, 0.0031, 0.004));
+        parts.push(bushLeaf(along(t + 0.055), a + 1.03, 0.017 - t * 0.004, 0.0034, 0.0035, 0.91));
       }
+      parts.push(bushLeaf(along(0.85), a, 0.012, 0.0032, 0.002));
+    }
     return parts;
+  });
+}
+/** Arbusto do tema. `accent` é a cor fixa da flor ou do fruto. Sem `geo` (ou `round`), a moita redonda. */
+export function bushParts(geo: BushGeo | undefined, far: boolean, accent: Col = '#d8527a'): Part[] {
+  const parts = bushShape(geo, far, accent);
+  // A linha do morro varia entre as malhas de perto e de longe. Prolonga
+  // apenas a saia e as raízes, sem baixar as pontas nem deslocar as flores.
+  for (const { geo: shape } of parts) {
+    const p = shape.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      if (y < 0.014) p.setY(i, y - Math.min(0.018, (0.014 - y) * 0.9));
+    }
   }
-  return null;
+  return parts;
 }
 
-/** A moita é das de tufos (e não a de antes nem uma das formas abertas)? */
-export const bushIsMini = (geo: BushGeo | undefined) => !BUSH_BASE && (geo === undefined || geo === 'round' || geo === 'cushion' || geo === 'tufts' || geo === 'bloom');
-
-/** Arbusto do tema. `accent` é a cor fixa da flor ou do fruto. Sem `geo` (ou `round`), a moita redonda de três tufos. */
-export function bushParts(geo: BushGeo | undefined, far: boolean, accent: Col = '#d8527a'): Part[] | null {
-  if (BUSH_BASE && (geo === undefined || geo === 'round' || geo === 'cushion' || geo === 'tufts' || geo === 'bloom')) return bushBefore(geo, far, accent);
+function bushShape(geo: BushGeo | undefined, far: boolean, accent: Col): Part[] {
   switch (geo) {
-    case undefined:
-    case 'round': {
-      // Três tufos de tamanhos diferentes encostados (a silhueta deixa de ser uma bola) e, de perto, dois raminhos de fora.
-      const parts = [bud(0.036, [0, 0.03, 0], 301, far, [1.15, 0.9, 1.05]), bud(0.028, [0.033, 0.022, 0.016], 303, far), bud(0.024, [-0.027, 0.02, 0.022], 307, far, [1.05, 0.9, 1])];
-      if (!far) parts.push(bud(0.017, [0.006, 0.054, -0.012], 311, false), sprig(-0.02, -0.014, 0.03, 0.03, 0.5, 0.8), sprig(0.03, -0.006, 0.026, 0.026, -0.55, -0.4));
-      return parts;
-    }
-    case 'cushion': {
-      // Almofada rasteira (urze, zimbro anão, a garrigue): tufos baixos e largos encostados, que não leem mais como uma placa.
-      const parts = [bud(0.036, [0, 0.016, 0], 201, far, [1.35, 0.62, 1.2], 0.6), bud(0.027, [0.04, 0.012, 0.022], 203, far, [1.25, 0.6, 1.15], 0.6), bud(0.024, [-0.034, 0.011, 0.02], 207, far, [1.2, 0.62, 1.2], 0.6)];
-      if (!far) parts.push(bud(0.018, [0.01, 0.03, -0.018], 209, false, [1.1, 0.7, 1.1]));
-      return parts;
-    }
+    default:
+      return bushMass([
+        [0.041, [-0.011, 0.032, -0.009], [1.05, 1.04, 0.95], 0.48],
+        [0.031, [0.027, 0.021, 0.013], [1.25, 0.86, 0.83], -0.56],
+        [0.024, [-0.038, 0.015, 0.016], [1.2, 0.78, 0.87], 0.69],
+        [0.022, [0.002, 0.013, -0.037], [0.97, 0.8, 1.21], 0.32],
+      ], 301, far);
     case 'tufts': {
-      // Moita sob a neve (zimbro do Inverno): a almofada achatada, com neve no topo, lia como uma placa poligonal solta no prado
-      // nevado. Aqui ela é alta e encaroçada, o verde fica nos flancos (a neve só pega o que está virado para cima) e os raminhos
-      // furam a neve.
-      const parts = [bud(0.034, [0, 0.024, 0], 221, far, [1.1, 0.95, 1]), bud(0.027, [0.036, 0.018, 0.016], 223, far, [1, 0.9, 1.1]), bud(0.021, [-0.028, 0.015, 0.024], 227, far, [1.05, 0.85, 1])];
-      if (!far) parts.push(sprig(0.006, -0.012, 0.03, 0.034, 0.3, 0.5), sprig(0.03, 0.026, 0.026, 0.03, -0.4, 2.1), sprig(-0.02, 0.01, 0.024, 0.03, 0.5, -1.2));
+      // A massa mais alta termina num ombro só. Os tufos de baixo atravessam a linha da neve.
+      const parts = bushMass([
+        [0.037, [-0.01, 0.027, -0.011], [1.11, 1.03, 0.92], 0.68],
+        [0.027, [0.027, 0.019, 0.011], [1.23, 0.82, 0.84], -0.54],
+        [0.023, [-0.032, 0.014, 0.022], [1.18, 0.78, 0.84], 0.76],
+      ], 221, far);
+      const roots: [V3, V3][] = [
+        [[-0.01, -0.012, -0.006], [-0.023, 0.041, -0.021]],
+        [[0.016, -0.011, 0.011], [0.048, 0.041, 0.02]],
+        [[-0.022, -0.013, 0.018], [-0.047, 0.029, 0.035]],
+      ];
+      roots.forEach(([root, tip], i) => {
+        parts.push(bushShoot(root, tip, 0.0061));
+        if (!far) parts.push(...bushRosette(tip, 4, 0.019, 0.0025, 0.007, i * 1.4));
+      });
       return parts;
     }
+    case 'cushion':
+      return bushMass([
+        [0.039, [-0.01, 0.015, -0.006], [1.38, 0.55, 0.96], 0.53],
+        [0.026, [0.035, 0.011, 0.018], [1.27, 0.56, 0.92], -0.65],
+        [0.025, [-0.035, 0.01, 0.026], [1.22, 0.54, 0.89], 0.75],
+      ], 201, far);
     case 'bloom': {
-      const parts = [bud(0.04, [0, 0.03, 0], 211, far, [1.1, 0.85, 1.1]), bud(0.027, [0.035, 0.024, -0.02], 213, far)];
-      if (far) parts.push({ geo: new THREE.OctahedronGeometry(0.032, 0).scale(1.2, 0.34, 1.2).translate(0, 0.066, 0), color: accent });
-      else
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2 + 0.5, d = i ? 0.034 : 0;
-          parts.push({ geo: new THREE.TetrahedronGeometry(0.014, 0).rotateY(i).translate(Math.cos(a) * d, i ? 0.056 : 0.07, Math.sin(a) * d), color: accent });
+      const parts = bushMass([
+        [0.039, [-0.012, 0.025, 0.006], [1.19, 0.86, 1.02], 0.33],
+        [0.028, [0.027, 0.022, -0.014], [1.12, 0.83, 0.93], -0.51],
+      ], 211, far);
+      const heads: V3[] = [[-0.014, 0.058, 0.005], [0.026, 0.044, -0.014], [-0.033, 0.048, 0.027], [0.012, 0.051, 0.021], [-0.029, 0.054, -0.012]];
+      heads.slice(0, far ? 2 : heads.length).forEach((at, i) => {
+        if (far) {
+          parts.push({ geo: new THREE.OctahedronGeometry(0.014).scale(1, 0.39, 1).translate(...at), color: accent });
+          return;
         }
+        for (let j = 0; j < 5; j++) {
+          const petal = bushLeaf(at, j * Math.PI * 0.4 + i, 0.010 + (j % 2) * 0.003, 0.004, 0.003);
+          parts.push({ ...petal, color: accent, tint: 0 });
+        }
+        parts.push({ geo: new THREE.OctahedronGeometry(0.0031).scale(1, 0.73, 1).translate(at[0], at[1] + 0.002, at[2]), color: '#e8ad64' });
+      });
       return parts;
     }
     case 'thorn': {
-      const parts: Part[] = [{ geo: new THREE.OctahedronGeometry(0.026, 0).scale(1.2, 0.8, 1.2).translate(0, 0.02, 0), color: '#fff', tint: 1, grad: [0.7, 1, 0, 0.04] }];
-      const n = far ? 3 : 7;
+      // Mato seco: varas finas que abrem rentes ao chão, forquilhadas, com poucas folhas duras nas pontas.
+      const parts: Part[] = [], n = far ? 5 : 8;
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + 0.3, lean = 0.55 + (i % 3) * 0.3, h = 0.07 + (i % 2) * 0.018;
-        parts.push({ geo: new THREE.ConeGeometry(far ? 0.013 : 0.009, h, 3, 1).translate(0, h / 2, 0).rotateZ(-lean).rotateY(a).translate(0, 0.012, 0), color: '#fff', tint: 1, grad: [0.78, 1.14, 0.01, 0.08] });
+        const a = i * (far ? 1.257 : 2.4) + 0.3, d = 0.03 + (i % 4) * 0.009, h = 0.066 - (i % 4) * 0.011;
+        const tip: V3 = [Math.cos(a) * d, h, Math.sin(a) * d], knee: V3 = [tip[0] * 0.5, h * 0.62, tip[2] * 0.5];
+        parts.push(bushShoot([tip[0] * 0.1, -0.004, tip[2] * 0.1], tip, far ? 0.007 : 0.0036, far ? 0.9 : 0));
+        if (far) continue;
+        const b = a + (i % 2 ? 1.1 : -1.1), side: V3 = [knee[0] + Math.cos(b) * 0.02, knee[1] + 0.013, knee[2] + Math.sin(b) * 0.02];
+        parts.push(bushShoot(knee, side, 0.0022));
+        for (const [k, at] of [tip, side, knee].entries()) parts.push({ geo: frond(0.006, 0.0042, 0.016, a + k * 1.9, 0.002, [at[0] * 0.94, at[1] * 0.95, at[2] * 0.94]), color: '#fff', tint: 1 });
       }
+      if (far) parts.push({ geo: new THREE.OctahedronGeometry(0.03, 0).scale(1.2, 0.5, 1.2).translate(0, 0.026, 0), color: '#fff', tint: 1, grad: [0.7, 1, 0, 0.05] });
       return parts;
     }
-    case 'sumac': {
-      const parts: Part[] = [];
-      const n = far ? 1 : 3;
-      for (let i = 0; i < n; i++) {
-        const a = (i / 3) * Math.PI * 2 + 0.7, top: V3 = far ? [0, 0.07, 0] : [Math.cos(a) * 0.03, 0.062 + i * 0.012, Math.sin(a) * 0.03];
-        if (!far) parts.push({ geo: limb([0, 0, 0], top, 0.005, 0.003, 3), color: '#5a4238' });
-        parts.push({ geo: new THREE.OctahedronGeometry(far ? 0.045 : 0.03, 0).scale(1.3, 0.42, 1.3).translate(top[0], top[1], top[2]), color: '#fff', tint: 1, grad: [0.78, 1.1, 0.04, 0.1] });
-        parts.push({ geo: new THREE.ConeGeometry(far ? 0.016 : 0.011, 0.042, 4, 1).translate(top[0], top[1] + 0.028, top[2]), color: accent });
-      }
-      return parts;
-    }
+    case 'sumac':
+      return studySumac(far, accent);
     case 'rosette': {
-      const parts: Part[] = [{ geo: limb([0, 0, 0], [0.004, 0.045, 0], 0.012, 0.01, far ? 3 : 5), color: '#3d322b' }];
-      if (far) parts.push({ geo: new THREE.OctahedronGeometry(0.036, 0).scale(1.2, 0.7, 1.2).translate(0.004, 0.06, 0), color: '#fff', tint: 1 });
-      else
-        for (let i = 0; i < 7; i++) {
-          const a = (i / 7) * Math.PI * 2, lean = i === 6 ? 0 : 0.75 + (i % 2) * 0.3;
-          parts.push({ geo: new THREE.ConeGeometry(0.008, 0.06, 3, 1).translate(0, 0.03, 0).rotateZ(-lean).rotateY(a).translate(0.004, 0.042, 0), color: '#fff', tint: 1, grad: [0.76, 1.14, 0.04, 0.1] });
+      const at: V3 = [0.004, 0.043, 0];
+      const parts: Part[] = [bushShoot([0, -0.009, 0], [0.004, 0.063, 0], 0.012)];
+      parts.push(...bushRosette(at, far ? 4 : 9, 0.048, 0.0052, 0.023, 0.7));
+      if (!far) parts.push(...bushRosette(at, 6, 0.038, 0.0044, 0.048, 1.9));
+      return parts;
+    }
+  }
+}
+
+/** Folha de capim que arqueia: base larga, dobra no meio e ponta fina que pende (3 triângulos; de longe, 1). */
+function blade(h: number, w: number, lean: number, ang: number, far: boolean, from: V3 = [0, 0, 0], twist = 0): THREE.BufferGeometry {
+  const c = Math.cos(ang), s = Math.sin(ang), tx = Math.cos(ang + twist), tz = Math.sin(ang + twist);
+  const P = (e: number, t: number, y: number): V3 => [from[0] + c * lean * t - tz * e, from[1] + y * h, from[2] + s * lean * t + tx * e];
+  if (far) return flat(P(-w * 1.5, 0, 0), P(w * 1.5, 0, 0), P(0, 0.8, 0.96));
+  const a = P(-w, 0, 0), b = P(w, 0, 0), d = P(-w * 0.72, 0.36, 0.62), e = P(w * 0.72, 0.36, 0.62), tip = P(0, 1, 0.94);
+  return flat(a, b, e, a, e, d, d, e, tip);
+}
+
+/** Capim do tema: vai no material das plantas (duas faces, balança pelo pé). `far` é a touceira da vista aberta, com a mesma altura e o mesmo chão. */
+export function grassParts(geo: GrassGeo | undefined, far = false): Part[] {
+  const G = (n: number, make: (i: number) => THREE.BufferGeometry, grad: Grad, color: Col = '#fff', tint = 1): Part[] => Array.from({ length: n }, (_, i) => ({ geo: make(i), color, tint, grad }));
+  const at = (i: number, d: number, k = 2.4): V3 => [Math.cos(i * k) * d, 0, Math.sin(i * k) * d];
+  switch (geo) {
+    case 'tussock': {
+      // Touceira do cerrado e da estepe: folhas longas em chafariz e três hastes de semente acima delas.
+      const parts = G(far ? 5 : 11, (i) => blade(0.05 + (i % 4) * 0.009, 0.0028, 0.026 + (i % 3) * 0.013, i * (far ? 1.26 : 2.4), far, at(i, 0.005)), [0.66, 1.16, 0, 0.075]);
+      if (!far) for (let i = 0; i < 3; i++) {
+        const top: V3 = [Math.cos(i * 2.2) * 0.018, 0.088 + i * 0.006, Math.sin(i * 2.2) * 0.018];
+        parts.push({ geo: flat([-0.0009, 0, 0], [0.0009, 0, 0], top), color: '#d9c48a', tint: 0.4 }, { geo: frond(0.018, 0.0028, 0.008, i * 2.2, 0.006, [top[0] * 0.9, top[1] - 0.009, top[2] * 0.9]), color: '#d2b26e', tint: 0.35 });
+      }
+      return parts;
+    }
+    case 'fern': {
+      // Samambaia: frondes em arco, com os folíolos em pares dos dois lados da nervura.
+      const n = far ? 4 : 6, parts: Part[] = [];
+      for (let i = 0; i < n; i++) {
+        const ang = (i / n) * Math.PI * 2 + 0.4 + (i % 2) * 0.2, len = 0.05 + (i % 3) * 0.008, h = 0.026 + (i % 2) * 0.008, c = Math.cos(ang), s = Math.sin(ang);
+        const P = (t: number, e = 0, dy = 0): V3 => [c * len * t - s * e, h * Math.sin(Math.min(1, t * 1.06) * 2.3) + 0.002 + dy, s * len * t + c * e];
+        if (far) { parts.push({ geo: flat(P(0), P(0.5, 0.013), P(1), P(0), P(1), P(0.5, -0.013)), color: '#fff', tint: 1, grad: [0.74, 1.08, 0, 0.03] }); continue; }
+        const v: V3[] = [];
+        for (let k = 0; k < 4; k++) {
+          const t = 0.2 + k * 0.19, w = 0.0165 * [0.82, 1, 0.78, 0.5][k];
+          for (const g of [1, -1]) v.push(P(t - 0.1), P(t + 0.12, g * w, -0.003), P(t + 0.1));
         }
+        v.push(P(0.86, 0.0025), P(0.86, -0.0025), P(1.04));
+        parts.push({ geo: flat(...v), color: '#fff', tint: 1, grad: [0.7, 1.12, 0, 0.032] });
+      }
+      return parts;
+    }
+    case 'straw': {
+      // Palha seca acima da neve: hastes finas e curvas com a espiga no alto. A cor é quase fixa (a do capim do tema, no Inverno, é a da neve).
+      const parts = G(far ? 3 : 7, (i) => blade(0.044 + (i % 3) * 0.009, 0.0016, 0.014 + (i % 4) * 0.006, i * (far ? 2.1 : 2.4), far, at(i, 0.007)), [0.78, 1.12, 0, 0.06], '#c2ac74', 0.25);
+      if (!far) for (let i = 0; i < 3; i++) {
+        const a = i * 2.1 + 0.6, top: V3 = [Math.cos(a) * 0.013, 0.062 + i * 0.006, Math.sin(a) * 0.013];
+        parts.push({ geo: flat([-0.0008, 0, 0], [0.0008, 0, 0], top), color: '#b49c66', tint: 0.2 }, { geo: frond(0.015, 0.0024, 0.006, a, 0.003, top), color: '#cdb67c', tint: 0.2 });
+      }
       return parts;
     }
     default:
-      return null;
+      // Tufo do prado: folhas finas e curvas de alturas diferentes, da cor do pasto (o tufo de quatro lanças escuras lia como espeto).
+      return G(far ? 4 : 7, (i) => blade(0.026 + ((i * 5) % 4) * 0.0055, 0.0021, 0.01 + (i % 3) * 0.006, i * (far ? 1.6 : 2.4), far, at(i, 0.0035 + (i % 3) * 0.003), 0.5), [0.8, 1.26, 0, 0.042]);
   }
 }
 
-/** Capim do tema, ou null para o tufo de sempre. Vai no material das plantas (duas faces, balança pelo pé). */
-export function grassParts(geo: GrassGeo | undefined): Part[] | null {
-  switch (geo) {
-    case 'tussock':
-      return Array.from({ length: 7 }, (_, i) => ({ geo: frond(0.066 + (i % 3) * 0.012, 0.0052, 0.018 + (i % 4) * 0.01, (i / 7) * Math.PI * 2 + i * 0.3, 0.012), color: '#fff', tint: 1, grad: [0.58, 1.14, 0, 0.08] as Grad }));
-    case 'fern':
-      return Array.from({ length: 5 }, (_, i) => ({ geo: frond(0.02 + (i % 2) * 0.008, 0.013, 0.05 + (i % 3) * 0.008, (i / 5) * Math.PI * 2 + 0.4, 0.008), color: '#fff', tint: 1, grad: [0.62, 1.1, 0, 0.03] as Grad }));
-    case 'straw':
-      // Palha seca: a cor é quase fixa (a do capim do tema, no Inverno, é a da neve).
-      return Array.from({ length: 3 }, (_, i) => ({ geo: frond(0.058 + i * 0.012, 0.003, 0.006 + i * 0.006, i * 2.3 + 0.5, 0.004, [Math.cos(i * 2.3) * 0.008, 0, Math.sin(i * 2.3) * 0.008]), color: '#c2ac74', tint: 0.25, grad: [0.7, 1.1, 0, 0.07] as Grad }));
-    default:
-      return null;
+/** Uma flor aberta: haste, corola de `n` pétalas em taça e o olho. `small`: pétala de uma face só. De longe, a corola é uma pinta de duas faces. */
+function bloomAt(at: V3, r: number, n: number, cup: number, yaw: number, far: boolean, eye: Col, foot: V3 = [at[0] * 0.6, 0, at[2] * 0.6], small = false): Part[] {
+  const [x, y, z] = at;
+  if (far) return [{ geo: flat([x - r, y, z], [x, y + r * 0.4, z + r], [x + r, y, z], [x - r, y, z], [x + r, y, z], [x, y + r * 0.4, z - r]), color: '#fff', tint: 1 }];
+  const petals: V3[] = [], w = Math.sin(Math.PI / n) * 0.96;
+  for (let i = 0; i < n; i++) {
+    const a = yaw + (i / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), k = r * (0.92 + (i % 2) * 0.12);
+    if (small) {
+      petals.push([x, y, z], [x + c * k - s * k * w * 0.8, y + cup, z + s * k + c * k * w * 0.8], [x + c * k + s * k * w * 0.8, y + cup, z + s * k - c * k * w * 0.8]);
+      continue;
+    }
+    // Pétala em pipa: nasce no miolo, alarga a dois terços e fecha numa ponta um pouco caída.
+    const l: V3 = [x + c * k * 0.68 - s * k * w, y + cup * 0.72, z + s * k * 0.68 + c * k * w], q: V3 = [x + c * k * 0.68 + s * k * w, y + cup * 0.72, z + s * k * 0.68 - c * k * w];
+    petals.push([x, y, z], l, q, l, [x + c * k, y + cup * 0.86, z + s * k], q);
   }
+  const er = r * (small ? 0.34 : 0.27), ey = y + cup * (small ? 0.62 : 0.3);
+  return [
+    { geo: flat([foot[0] - 0.0009, 0, foot[2]], [foot[0] + 0.0009, 0, foot[2]], [x, y, z]), color: LEAF },
+    { geo: flat(...petals), color: '#fff', tint: 1, grad: [0.8, 1.08, y, y + Math.max(0.002, cup)] },
+    { geo: small ? flat([x - er, ey, z - er * 0.6], [x, ey, z + er], [x + er, ey, z - er * 0.6]) : flat([x - er, ey, z - er], [x, ey + er, z], [x + er, ey, z - er], [x + er, ey, z - er], [x, ey + er, z], [x, ey, z + er * 1.2], [x, ey, z + er * 1.2], [x, ey + er, z], [x - er, ey, z - er]), color: eye },
+  ];
 }
 
-/** Flor do tema, ou null para a de sempre. A cor da instância é a da flor. */
-export function flowerParts(geo: FlowerGeo | undefined): Part[] | null {
+/** Flor do tema. A cor da instância é a das pétalas; `far` é a da vista aberta, com as mesmas cabeças no mesmo lugar. */
+export function flowerParts(geo: FlowerGeo | undefined, far = false): Part[] {
+  const leafAt = (ang: number, len: number, w: number, h: number, from: V3 = [0, 0, 0]): Part => ({ geo: frond(h, w, len, ang, h * 0.4, from), color: LEAF, grad: [0.8, 1.15, 0, h] });
   switch (geo) {
     case 'carpet': {
+      // Cinco flores miúdas em alturas diferentes, cada uma na sua haste, sobre folhas de verdade: de longe, a mancha de cor do pasto florido.
       const parts: Part[] = [];
       for (let i = 0; i < 5; i++) {
-        const a = i * 2.4 + 0.3, d = i ? 0.018 + (i % 3) * 0.009 : 0;
-        parts.push({ geo: new THREE.TetrahedronGeometry(0.0095, 0).rotateY(i * 1.3).translate(Math.cos(a) * d, 0.012 + (i % 2) * 0.005, Math.sin(a) * d), color: '#fff', tint: 1 });
+        const a = i * 2.4 + 0.3, d = i ? 0.017 + (i % 3) * 0.009 : 0;
+        parts.push(...bloomAt([Math.cos(a) * d, 0.017 + ((i * 3) % 5) * 0.0032, Math.sin(a) * d], 0.0088 + (i % 2) * 0.0014, 5, 0.0036, i * 1.3, far, '#f0c64a', undefined, i % 2 === 0));
       }
-      parts.push({ geo: frond(0.012, 0.008, 0.02, 1.1), color: LEAF }, { geo: frond(0.012, 0.008, 0.02, 4.0), color: LEAF });
+      for (let i = 0; i < (far ? 2 : 3); i++) parts.push(leafAt(i * 1.9 + 1.1, 0.018, 0.0045, 0.009, [Math.cos(i * 2.4) * 0.006, 0, Math.sin(i * 2.4) * 0.006]));
+      return parts;
+    }
+    case 'bell': {
+      // Galanto: cada haste sobe e dobra, e o sino pende dela. De lado ele não junta neve e a sombra da boca o recorta do chão claro.
+      const parts: Part[] = [], n = far ? 2 : 4;
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4 + 0.5, d = 0.006 + (i % 3) * 0.006, h = 0.034 + ((i * 3) % 4) * 0.004, c = Math.cos(a), s = Math.sin(a);
+        const top: V3 = [c * d, h, s * d], tip: V3 = [c * (d + 0.01), h - 0.004, s * (d + 0.01)];
+        if (!far) parts.push({ geo: flat([c * d * 0.4 - s * 0.0011, 0, s * d * 0.4 + c * 0.0011], [c * d * 0.4 + s * 0.0011, 0, s * d * 0.4 - c * 0.0011], top, [top[0], h - 0.0024, top[2]], tip, top), color: LEAF });
+        parts.push({ geo: new THREE.ConeGeometry(far ? 0.008 : 0.0066, 0.0135, far ? 3 : 5, 1, true).translate(tip[0], tip[1] - 0.0062, tip[2]), color: '#fff', tint: 1, grad: [0.6, 1.05, tip[1] - 0.013, tip[1]] });
+      }
+      for (let i = 0; i < (far ? 1 : 3); i++) parts.push(leafAt(i * 2.1 + 1.4, 0.013, 0.0036, 0.021));
       return parts;
     }
     case 'stalk': {
-      const top: V3 = [0.002, 0.05, 0];
-      const parts: Part[] = [{ geo: flat([-0.002, 0, 0], [0.002, 0, 0], top), color: LEAF }];
-      for (let i = 0; i < 6; i++) parts.push({ geo: frond(0.012, 0.0045, 0.02, (i / 6) * Math.PI * 2, 0.004, top), color: '#fff', tint: 1 });
+      // Haste alta com a coroa de pétalas finas, os estames compridos e duas folhas em fita no pé.
+      const top: V3 = [0.002, 0.05, 0], parts: Part[] = [{ geo: flat([-0.0016, 0, 0], [0.0016, 0, 0], top), color: LEAF }];
+      const n = far ? 4 : 7;
+      for (let i = 0; i < n; i++) parts.push({ geo: frond(0.011 + (i % 2) * 0.004, far ? 0.006 : 0.004, 0.02, (i / n) * Math.PI * 2, 0.005, top), color: '#fff', tint: 1 });
+      if (far) return parts;
+      for (let i = 0; i < 4; i++) { const a = i * 1.6 + 0.3; parts.push({ geo: flat([top[0] - 0.0005, top[1], 0], [top[0] + 0.0005, top[1], 0], [top[0] + Math.cos(a) * 0.012, top[1] + 0.017, Math.sin(a) * 0.012]), color: '#fbeec0' }); }
+      parts.push(leafAt(0.6, 0.024, 0.003, 0.02), leafAt(3.5, 0.022, 0.003, 0.024));
       return parts;
     }
-    default:
-      return null;
+    default: {
+      // Uma flor maior e um botão irmão ao lado.
+      const parts = bloomAt([0, 0.026, 0], 0.0125, 6, 0.0055, 0.2, far, '#f0c64a');
+      if (far) return [...parts, leafAt(0.8, 0.013, 0.004, 0.008)];
+      return [...parts, ...bloomAt([0.013, 0.018, 0.007], 0.0075, 5, 0.0048, 1.1, false, '#f0c64a', [0.003, 0, 0.002]), leafAt(0.8, 0.015, 0.0036, 0.01), leafAt(2.9, 0.015, 0.0036, 0.009), leafAt(4.9, 0.013, 0.0036, 0.011)];
+    }
   }
 }
 

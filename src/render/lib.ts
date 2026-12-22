@@ -5,7 +5,7 @@ import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry, peakSculpted } from './relief';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
 import { miniTree, type Lod } from './kits/arvore';
-import { bushIsMini, bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
+import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
@@ -25,7 +25,7 @@ import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as anc from './kits/ancias';
 import * as cid from './kits/cidade';
-import { viaductGeometry, viaductTrain, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
+import { VIA, viaductGeometry, viaductTrain, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
 import type { ViaductPlan, WallPlan } from '../core/wonderSpan';
 import { guardGeometry, wallGeometry as muralhaGeometry, type WallGeo } from './kits/muralha';
 import { alpeCenterParts, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
@@ -34,10 +34,16 @@ import { camaraCenterParts, matosinhosParts } from './kits/minas';
 import * as edo from './kits/edo';
 import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, troncosTrim, type Chimney } from './kits/ianque';
 import { loft, sculpt, type V3 } from './kits/escultura';
-import { gardenStudy, dairyHerd } from './boardClarity';
+import { dairyHerd, figures, gardenStudy } from './boardClarity';
 import { dairyCow } from './kits/dairyCow';
+import { beastFigure, hasFigure } from './kits/bichos';
+import { boatFigure, hasBoat } from './kits/barcos';
+import { still, withLods } from './kits/figura';
+import { folkFigure, type Tool } from './kits/gente';
+import { trainFigure, vehicleFigure, vehicleScale, type VehicleLook, type VehiclePart } from './kits/veiculos';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
+import * as ofi from './kits/oficios';
 import * as cap from './kits/capadocia';
 import { tufoCenterParts } from './kits/capadocia';
 import { CARVED_ROOFS, carvedParts, carvedTop, type CarvedRoof } from './kits/escavadas';
@@ -68,6 +74,8 @@ export interface Part {
   grad?: [number, number, number, number];
   /** Faixas de valor: a peça é fatiada nos planos horizontais `ys` e cada faixa (de baixo para cima) leva o fator `f` (telhas, base de pedra). */
   bands?: { ys: number[]; f: number[] };
+  /** Centro da massa: a normal de cada vértice sai dele (a luz corre pela copa inteira, e não folha a folha), com um terço da normal da face. */
+  dome?: readonly [number, number, number];
   /** Normais suaves: a parte é soldada por posição e a luz corre por ela sem quina (tufo de copa, tronco). Sem `bands`. */
   round?: boolean;
   /** Fica na casa leve de longe mesmo sendo um fio (`farParts`): a cruzeta clara sobre o vidro aceso ainda se lê. */
@@ -258,6 +266,13 @@ function kit(parts: Part[], far = false): THREE.BufferGeometry {
     // A normal é da parte (os triângulos são soltos, então a conta por parte dá o mesmo que a da malha junta).
     if (p.round && !p.bands) roundNormals(g);
     else g.computeVertexNormals();
+    if (p.dome) {
+      const nor = g.attributes.normal as THREE.BufferAttribute, [cx, cy, cz] = p.dome, e = new THREE.Vector3(), f = new THREE.Vector3();
+      for (let i = 0; i < n; i++) {
+        e.set(pos.getX(i) - cx, pos.getY(i) - cy, pos.getZ(i) - cz).normalize().multiplyScalar(0.68).addScaledVector(f.fromBufferAttribute(nor, i), 0.32).normalize();
+        nor.setXYZ(i, e.x, e.y, e.z);
+      }
+    }
     // Pano: o material desloca cada vértice pela normal da própria face maior (`decoMaterial`, `flap`), então o filete de 2 mm da borda
     // (que divide os vértices com as faces) leva a normal de uma face maior, senão a borda abriria do pano quando ele dobra.
     if (flapOn) {
@@ -805,7 +820,7 @@ function persianaTrim(style: BodyStyle, w: number, h: number, d: number): Part[]
     parts.push({ geo: new THREE.CylinderGeometry(0.0035, 0.0035, 0.0025, 6, 1, true).rotateZ(Math.PI / 2).translate(0.0012, h - 0.013, d / 2 + 0.021), color: '#3a3430' });
     parts.push({ geo: box(0.0008, 0.032, 0.0008, 0, h - 0.045, d / 2 + 0.0245), color: '#cfc2a0' });
   } else if (style === 'long') {
-    parts.push(...prov.treilleParts(TOOLS, d / 2, 0.064, 0.064));
+    parts.push(...prov.treilleParts(d / 2, 0.064, 0.064));
   } else if (style === 'sobrado') {
     // Cunhais: blocos de pedra de comprimento alternado, planos sobre a fachada da porta.
     const n = 5, bh = h / n;
@@ -2399,7 +2414,16 @@ const BEAST_SCALE = 1.35;
  */
 const BEAST_CAP = 0.105;
 const BEAST_CAPS: Partial<Record<AnimalKind, number>> = { heron: 0.078, ibis: 0.072, deer: 0.095, rhea: 0.092, maned: 0.085, fox: 0.06, marmot: 0.05 };
-function beastGeometry(kind: AnimalKind): THREE.BufferGeometry {
+/**
+ * Escala das figuras esculpidas (`kits/figura.ts`), sobre os milésimos em que são desenhadas: a vaca fica com 0,1 de comprimento e o
+ * cavalo com 0,09 de altura, para o aldeão de 0,07. De longe o `Life` ainda as aumenta (`Life.grow`).
+ */
+const FIGURE = { beast: 1.15, small: 1.3, folk: 1.4, boat: 1.1 };
+const SMALL = new Set(['duck', 'hen', 'fox', 'marmot', 'dog', 'ibis', 'heron']);
+const beastFig = (kind: string, pied = false) => withLods((d) => beastFigure(kind, d, pied), SMALL.has(kind) ? FIGURE.small : FIGURE.beast);
+
+function beastGeometry(kind: AnimalKind, pied = false): THREE.BufferGeometry {
+  if (figures && hasFigure(kind)) return beastFig(kind, pied);
   const g = animalGeometry(kind);
   if (kind === 'scribe') return g;
   g.scale(BEAST_SCALE, BEAST_SCALE, BEAST_SCALE);
@@ -2749,7 +2773,7 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
 
 /** Aldeão com lanterna na mão, para a procissão dos easter eggs: a cor da instância tinge a camisa. */
 function lanternFolkGeometry(folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col): THREE.BufferGeometry {
-  const f = folkGeometry('hoe', folk, wood);
+  const f = folkKit('hoe', folk, wood);
   const lamp = kit([
     { geo: box(0.008, 0.01, 0.008, 0.018, 0.05, 0.012), color: '#ffd98a', glow: 1 },
     { geo: box(0.0015, 0.014, 0.0015, 0.018, 0.058, 0.012), color: '#2a2622' },
@@ -2763,7 +2787,7 @@ function lanternFolkGeometry(folk: { skin: string; hat: HatStyle; hatColor: stri
  * Aldeão de 0,05 de altura (0,07 depois da escala), olhando para +x, com o pé na origem: calça, camisa (cor da
  * instância), cabeça, chapéu do tema e a ferramenta do ofício.
  */
-function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod' | 'walk' | 'basket' | 'watch' | 'plant', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
+function folkKit(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod' | 'walk' | 'basket' | 'watch' | 'plant', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
   const { skin, hat, hatColor } = folk;
   if (tool === 'plant') {
     // Quem planta ou colhe o arroz: de pé na lâmina, o tronco dobrado para a frente (+x), o chapéu de palha largo e cônico virado
@@ -2871,7 +2895,7 @@ function siteGeometries(theme: Theme): Record<string, THREE.BufferGeometry> {
     { geo: box(0.04, 0.004, 0.028, 0, 0.033), color: GOLD, glow: 0.3 },
   ];
   for (let i = 0; i < 5; i++) chest.push({ geo: cyl(0.006, 0.006, 0.002, 6, 0.035 + Math.cos(i * 2.4) * 0.015, 0, 0.02 + Math.sin(i * 2.4) * 0.015), color: GOLD });
-  const guard = animalGeometry(theme.animals.kind).clone().scale(1, 0.6, 1).rotateY(0.8).translate(-0.06, 0, 0.04);
+  const guard = (figures && hasFigure(theme.animals.kind) ? still(beastFigure(theme.animals.kind, 1), FIGURE.beast) : animalGeometry(theme.animals.kind)).clone().scale(1, 0.6, 1).rotateY(0.8).translate(-0.06, 0, 0.04);
   const relic = kit([
     { geo: box(0.06, 0.012, 0.06), color: rock },
     { geo: cyl(0.016, 0.02, 0.05, 6, 0, 0.012), color: rock, grad: [0.85, 1.05, 0.012, 0.062] },
@@ -3525,72 +3549,11 @@ function fishingGeometries(theme: Theme) {
 /** Comprimento do trecho de mureta (`mureta`): o `tileBuilder` estica o trecho pela escala em x. */
 export const MURETA_LEN = 0.14;
 
+const oficioColors = (theme: Theme, wall: string, roof: string): ofi.OficioColors => ({ wall, roof, wood: theme.trunk, stone: theme.rock, win: theme.window, door: DOOR });
+
 function specialsFor(theme: Theme, walls: string, roofs: string) {
   const wood = theme.trunk;
-  const logs: Part[] = [];
-  for (let i = 0; i < 5; i++) {
-    const row = i < 3 ? 0 : 1;
-    const z = row === 0 ? (i - 1) * 0.019 : (i - 3.5) * 0.019;
-    logs.push({ geo: cyl(0.009, 0.009, 0.08, 6).rotateX(Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0.009 + row * 0.016, z), color: wood, grad: [0.8, 1.1, 0, 0.03] });
-  }
-  logs.push({ geo: cyl(0.014, 0.016, 0.02, 7, 0.07, 0, 0.04), color: wood });
-  // Galpão da serra, com telhado de uma água: o elemento alto que faz a serraria ler de longe.
-  // Na serraria, a parede acompanha a inclinação da cobertura até a face inferior.
-  const shed = box(0.07, 0.085, 0.06, -0.02, 0, -0.07);
-  if (gardenStudy) {
-    const pos = shed.getAttribute('position');
-    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0) pos.setY(i, 0.113 - Math.tan(0.38) * (pos.getZ(i) + 0.07));
-  }
-  logs.push({ geo: shed, color: walls });
-  logs.push({ geo: box(0.086, 0.006, 0.084).rotateX(0.38).translate(-0.02, 0.112, -0.07), color: roofs });
-  logs.push({ geo: box(0.004, 0.04, 0.03, 0.016, 0.02, -0.07), color: DOOR });
-
-  const fence: Part[] = [];
-  const N = 10;
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    const a2 = ((i + 1) / N) * Math.PI * 2;
-    const R = 0.12;
-    fence.push({ geo: box(0.006, 0.03, 0.006, Math.cos(a) * R, 0, Math.sin(a) * R), color: wood });
-    const mx = (Math.cos(a) + Math.cos(a2)) * R * 0.5, mz = (Math.sin(a) + Math.sin(a2)) * R * 0.5;
-    const len = 2 * R * Math.sin(Math.PI / N);
-    fence.push({ geo: box(len, 0.004, 0.003, 0, 0.02, 0).rotateY(-(a + a2) / 2 + Math.PI / 2).translate(mx, 0, mz), color: wood });
-  }
-  fence.push({ geo: box(0.03, 0.012, 0.012, 0.06, 0, 0.02), color: '#8a7a6a' });
-  // Mastro com flâmula no meio do pasto (de longe, o cercado baixo some).
-  fence.push({ geo: cyl(0.003, 0.004, 0.16, 5, -0.03, 0, -0.02), color: wood }, { geo: flagGeo(0.07, 0.038, 0.14).translate(-0.03, 0, -0.02), color: roofs });
-
-  // Mureta baixa de pedra dos quintais da vila (item 3.1): corpo e capa um pouco mais clara; a cor é da instância.
-  const mureta: Part[] = [
-    { geo: box(MURETA_LEN, 0.018, 0.012), color: '#ffffff', tint: 1 },
-    { geo: box(MURETA_LEN + 0.006, 0.005, 0.018, 0, 0.018, 0), color: '#f4f0e8', tint: 0.75 },
-  ];
-
-  const apiary: Part[] = [];
-  for (const [x, z] of [
-    [-0.04, 0],
-    [0, 0.03],
-    [0.04, -0.005],
-  ]) {
-    apiary.push({ geo: box(0.024, 0.006, 0.024, x, 0, z), color: '#6a4a32' });
-    apiary.push({ geo: box(0.022, 0.026, 0.022, x, 0.006, z), color: '#f3e3b0' });
-    apiary.push({ geo: box(0.026, 0.005, 0.026, x, 0.032, z), color: '#c9a24a' });
-  }
-  // Colmeias de palha altas sobre um banco: dão altura ao conjunto.
-  apiary.push({ geo: box(0.07, 0.04, 0.026, 0, 0, -0.04), color: '#6a4a32' });
-  for (const x of [-0.018, 0.018]) {
-    apiary.push({ geo: cyl(0.016, 0.019, 0.045, 8, x, 0.04, -0.04), color: '#d8b45a', grad: [0.85, 1.05, 0.04, 0.085] });
-    apiary.push({ geo: cone(0.017, 0.04, 8, x, 0.085, -0.04), color: '#c9a24a' });
-  }
-
-  const granary: Part[] = [
-    { geo: cyl(0.04, 0.042, 0.13, 10, -0.03, 0, 0), color: walls },
-    { geo: cone(0.046, 0.05, 10, -0.03, 0.13, 0), color: roofs },
-    { geo: cyl(0.032, 0.034, 0.1, 10, 0.045, 0, 0.02), color: walls },
-    { geo: cone(0.037, 0.04, 10, 0.045, 0.1, 0.02), color: roofs },
-    { geo: box(0.012, 0.03, 0.004, -0.03, 0, 0.041), color: DOOR },
-  ];
-
+  const c = oficioColors(theme, walls, roofs);
   const station: Part[] = [
     { geo: box(0.2, 0.012, 0.06), color: '#9a9082' },
     ...[-0.06, 0.06].flatMap((x) => [0.018, -0.018].map((z) => ({ geo: box(0.004, 0.05, 0.004, x, 0.012, z), color: wood }))),
@@ -3599,81 +3562,30 @@ function specialsFor(theme: Theme, walls: string, roofs: string) {
     { geo: box(0.02, 0.012, 0.004, 0.06, 0.03, 0.004), color: theme.window, glow: 1 },
   ];
 
-  const silo: Part[] = [
-    { geo: cyl(0.03, 0.032, 0.16, 10), color: '#c9ccd2' },
-    { geo: cone(0.034, 0.04, 10, 0, 0.16), color: '#8a9098' },
-    { geo: box(0.05, 0.05, 0.04, 0.05, 0, 0), color: walls },
-  ];
-
-  // Poço da praça: mureta de pedra, dois esteios, telhadinho e balde.
-  const well: Part[] = [
-    { geo: cyl(0.026, 0.028, 0.022, 9), color: theme.rock, grad: [0.8, 1.05, 0, 0.022] },
-    { geo: cyl(0.019, 0.019, 0.004, 9, 0, 0.019), color: '#2f3a44' },
-    { geo: box(0.004, 0.06, 0.004, 0.022, 0.0, 0), color: wood },
-    { geo: box(0.004, 0.06, 0.004, -0.022, 0.0, 0), color: wood },
-    { geo: cyl(0.003, 0.003, 0.05, 5).rotateZ(Math.PI / 2).translate(0, 0.05, 0), color: wood },
-    { geo: new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(0.058, 0.022, 0.05 / 1.732).translate(0, 0.068, 0), color: roofs },
-    { geo: cyl(0.006, 0.005, 0.009, 6, 0.008, 0.03, 0), color: '#6a4a32' },
-  ];
-
-  // --- Peças especiais: maiores que as construções das interações, para lerem de longe.
-  /** Telhado de duas águas: prisma de `w` (ao longo de x) por `d`, com cumeeira a `h` acima de `y`. */
-  const gable = (w: number, d: number, h: number, y: number, x = 0, z = 0) => new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(w, h * 1.5, d / 1.732).translate(x, y + h * 0.5, z);
-  // Estação grande: saguão comprido, torre do relógio e cobertura da plataforma (o trilho passa em +z).
-  const bigStation: Part[] = [
-    { geo: box(0.32, 0.012, 0.2, 0, 0, 0.02), color: '#9a9082' },
-    { geo: box(0.22, 0.085, 0.09, 0, 0.012, -0.03), color: walls, grad: [0.85, 1.05, 0.012, 0.1] },
-    { geo: gable(0.24, 0.11, 0.05, 0.097, 0, -0.03), color: roofs },
-    { geo: box(0.05, 0.17, 0.05, -0.06, 0.012, -0.03), color: walls },
-    { geo: cone(0.042, 0.06, 4, -0.06, 0.182, -0.03).rotateY(Math.PI / 4), color: roofs },
-    { geo: cyl(0.016, 0.016, 0.004, 10).rotateX(Math.PI / 2).translate(-0.06, 0.15, -0.003), color: '#f5ecd2', glow: 0.6 },
-    ...[-0.09, -0.03, 0.03, 0.09].map((x) => ({ geo: box(0.026, 0.034, 0.004, x, 0.04, 0.016), color: theme.window, glow: 1 })),
-    { geo: box(0.03, 0.05, 0.004, 0.0, 0.012, 0.017), color: DOOR },
-    ...[-0.12, -0.04, 0.04, 0.12].map((x) => ({ geo: box(0.005, 0.07, 0.005, x, 0.012, 0.085), color: wood })),
-    { geo: box(0.29, 0.008, 0.08, 0, 0.082, 0.07).rotateX(-0.12).translate(0, 0.008, 0), color: roofs },
-  ];
-  // Moinho d'água: casa de pedra com andar de madeira e telhado alto; a roda é um kit à parte (gira).
-  const bigMill: Part[] = [
-    { geo: box(0.13, 0.06, 0.12), color: theme.rock, grad: [0.8, 1.05, 0, 0.06] },
-    { geo: box(0.13, 0.07, 0.12, 0, 0.06), color: walls, grad: [0.9, 1.05, 0.06, 0.13] },
-    { geo: gable(0.15, 0.14, 0.08, 0.13), color: roofs },
-    { geo: box(0.004, 0.04, 0.03, 0.066, 0.0, 0.0), color: DOOR },
-    ...[-0.03, 0.03].map((z) => ({ geo: box(0.004, 0.022, 0.02, 0.066, 0.08, z), color: theme.window, glow: 1 })),
-    { geo: box(0.05, 0.06, 0.004, 0, 0.13, 0.06), color: walls },
-    { geo: box(0.08, 0.01, 0.03, 0.1, 0.1, 0), color: wood },
-  ];
-  // Farol numa ilhota de pedra no meio do lago: torre listrada, varanda e lanterna que acende à noite.
-  const lighthouse: Part[] = [
-    { geo: jitter(cyl(0.1, 0.13, 0.08, 9), 0.012, 11), color: theme.rock, grad: [0.7, 1.05, 0, 0.08] },
-    { geo: cyl(0.055, 0.06, 0.012, 10, 0, 0.08), color: theme.rock },
-  ];
-  for (let i = 0; i < 5; i++) {
-    const y = 0.092 + i * 0.056, r0 = 0.05 - i * 0.004;
-    lighthouse.push({ geo: cyl(r0 - 0.004, r0, 0.056, 12, 0, y), color: i % 2 ? roofs : '#f4efe6', grad: [0.9, 1.05, y, y + 0.056] });
-  }
-  const top = 0.092 + 5 * 0.056;
-  lighthouse.push(
-    { geo: cyl(0.05, 0.05, 0.008, 12, 0, top), color: '#3a3634' },
-    { geo: cyl(0.03, 0.03, 0.05, 8, 0, top + 0.008), color: '#fff2c0', glow: 1 },
-    { geo: cone(0.04, 0.04, 10, 0, top + 0.058), color: roofs },
-    { geo: oct(0.007).translate(0, top + 0.102, 0), color: '#3a3634' },
-  );
 
   return {
-    'special:station': kit(bigStation),
-    'special:watermill': kit(bigMill),
-    'special:lighthouse': kit(lighthouse),
-    well: kit(well),
-    logs: kit(logs),
-    ...(gardenStudy ? { woodpile: kit(logs.slice(0, 5)) } : {}),
-    fence: kit(fence),
-    mureta: kit(mureta),
-    apiary: kit(apiary),
-    granary: kit(granary),
+    'special:station': ofi.stationGeometry(PRIMS, c),
+    'special:watermill': ofi.watermillGeometry(PRIMS, c),
+    'special:lighthouse': ofi.lighthouseGeometry(PRIMS, c),
+    well: ofi.wellGeometry(PRIMS, c),
+    logs: ofi.lumberGeometry(PRIMS, c),
+    woodpile: woodpileGeometry(wood),
+    fence: ofi.pastureGeometry(PRIMS, c, flagGeo(0.07, 0.038, 0.14)),
+    mureta: ofi.muretaGeometry(PRIMS, MURETA_LEN),
+    apiary: ofi.apiaryGeometry(PRIMS, c),
+    granary: ofi.granaryGeometry(PRIMS, c),
     station: kit(station),
-    silo: kit(silo),
+    silo: ofi.siloGeometry(PRIMS, c),
     wheel: wheelGeometry(wood),
   };
+}
+
+/** Pilha de toras do quintal, onde o galpão não cabe (com `?jardins=vivos`, sempre). */
+function woodpileGeometry(wood: Col) {
+  return kit(Array.from({ length: 5 }, (_, i) => {
+    const row = i < 3 ? 0 : 1, z = row === 0 ? (i - 1) * 0.019 : (i - 3.5) * 0.019;
+    return { geo: cyl(0.009, 0.009, 0.08, 6).rotateX(Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0.009 + row * 0.016, z), color: wood, grad: [0.8, 1.1, 0, 0.03] as [number, number, number, number] };
+  }));
 }
 
 // ---------------------------------------------------------------- instâncias
@@ -3730,6 +3642,12 @@ export function instGeometry(base: THREE.BufferGeometry, cap: number, colors?: F
     g.userData.herd = base.userData.herd;
     g.setDrawRange(base.drawRange.start, base.drawRange.count);
     g.setAttribute('iGraze', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
+  }
+  // Figuras: o trecho do nível de detalhe é de cada lote, e a pose (pernas, pescoço, rodas) é de cada instância.
+  if (base.userData.lods) {
+    g.userData.lods = base.userData.lods;
+    g.setDrawRange(base.drawRange.start, base.drawRange.count);
+    g.setAttribute('iPose', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
   }
   const arr = new Float32Array(cap * 3).fill(1);
   if (colors) arr.set(colors.subarray(0, Math.min(colors.length, arr.length)));
@@ -3896,6 +3814,7 @@ export class Lib {
     // Marcos: o do tema (`landmark`) e os outros (`landmarks`, lote `landmark:<i>`). Os do ateliê (A7) levam o material dos esculpidos
     // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`CloseTrees.setFarTrees`).
     this.softKeys.clear();
+    for (const k of ['special:station', 'special:watermill', 'special:lighthouse', 'logs', 'apiary', 'silo', 'granary', ...(theme.mill === 'granary' ? ['mill'] : [])]) this.softKeys.add(k);
     this.crag = false;
     const marks: [string, Landmark, [string, string, string]][] = [['landmark', theme.landmark, theme.landmarkColors], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind, m.colors] as [string, Landmark, [string, string, string]])];
     for (const [key, kind, colors] of marks) {
@@ -3958,18 +3877,19 @@ export class Lib {
     if (theme.crops.some((c) => c.style === 'icefield')) set('icecamp', inv.iceCampGeometry(PRIMS));
     if (theme.iceFields && theme.crops.some((c) => c.style === 'icefield')) set('icehole', inv.iceHoleGeometry(PRIMS));
     const sp = specialsFor(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);
+    this.farGeos.set('mureta', ofi.muretaGeometry(PRIMS, MURETA_LEN, true));
+    this.farGeos.set('well', ofi.wellGeometry(PRIMS, oficioColors(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]), true));
     for (const [k, g] of Object.entries(sp)) set(k, g);
     if (theme.mill === 'granary') set('mill', sp.granary);
     // Sub-bosque com forma por tema (`Theme.undergrowth`, kits/flora.ts); sem o campo, as formas de sempre. As chaves não mudam.
     const ug = theme.undergrowth;
-    set('grass', kit(grassParts(ug?.grass) ?? tuft(4, 0.042, 0.0045, 0.012, 0.75, 0.004, 23).map((geo) => ({ geo, color: '#fff', tint: 1, grad: [0.6, 1.12, 0, 0.045] as [number, number, number, number] }))));
+    set('grass', kit(grassParts(ug?.grass)));
+    this.farGeos.set('grass', kit(grassParts(ug?.grass, true)));
     set('reed', kit(reedParts(ug?.reed, ug?.reedHead) ?? tuft(5, 0.07, 0.004, 0.012, 0.8, 0.01, 29).map((geo) => ({ geo, color: '#4f7a3a', grad: [0.6, 1.1, 0, 0.07] as [number, number, number, number] }))));
     // As moitas em tufos (`bushParts`) ficam com o alisamento das árvores de miniatura, para os lóbulos aparecerem.
-    const bushSoft = bushIsMini(ug?.bush) ? MINI_SOFT : 0.75;
-    set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, false, ug?.bushAccent) ?? [{ geo: jitter(ico(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]), bushSoft)));
+    set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, false, ug?.bushAccent)), MINI_SOFT)));
+    this.farGeos.set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, true, ug?.bushAccent)), MINI_SOFT)));
     set('rock', kit([{ geo: new THREE.DodecahedronGeometry(0.04, 0).scale(1, 0.6, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
-    // Versões leves para o zoom aberto (octaedros), no mesmo molde das árvores.
-    this.farGeos.set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, true, ug?.bushAccent) ?? [{ geo: jitter(new THREE.OctahedronGeometry(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]), bushSoft)));
     this.farGeos.set('rock', kit([{ geo: new THREE.OctahedronGeometry(0.042, 0).scale(1, 0.55, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     // Relevo decorativo (Theme.relief): serra e morro, com a versão leve no mesmo molde das árvores.
     if (theme.relief && theme.relief.amp > 0) {
@@ -4012,19 +3932,27 @@ export class Lib {
       set('farm:cart', cartGeometry(TOOLS, fc));
       set('farm:house', farmhouseGeometry(TOOLS, fc));
     }
-    set('flower', kit(flowerParts(ug?.flower) ?? [{ geo: oct(0.014).translate(0, 0.024, 0), color: '#fff', tint: 1 }, { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.02, 0]), color: '#4f7a3a' }]));
+    set('flower', kit(flowerParts(ug?.flower)));
+    this.farGeos.set('flower', kit(flowerParts(ug?.flower, true)));
     set('lily', kit(lilyParts(ug?.lily, ug?.lilyFlower) ?? [{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
-    set('animal', dairyHerd && theme.animals.coat === 'friesian' ? dairyCow() : beastGeometry(theme.animals.kind));
+    const pied = theme.animals.coat === 'friesian';
+    set('animal', !figures && dairyHerd && pied ? dairyCow() : beastGeometry(theme.animals.kind, pied));
     // Fauna extra do tema: um kit por espécie (`fauna:<kind>`), o mesmo desenho do bicho de pasto.
     for (const f of theme.fauna ?? []) if (!this.geos.has(`fauna:${f.kind}`)) set(`fauna:${f.kind}`, beastGeometry(f.kind));
     // O tjalk anda em dois lotes, casco e velame (`boat:rig`), para o `Life` baixar o mastro sob a ponte levadiça.
     const lowerRig = theme.boat === 'tjalk' && theme.bridge?.style === 'draw';
-    set('boat', boatGeometry(theme.boat, theme.boatColors, lowerRig ? 'hull' : 'all'));
-    if (lowerRig) set('boat:rig', boatBody(theme.boat, theme.boatColors, 'rig'));
-    const v = vehicleGeometry(theme.vehicle, theme.vehicleColors, theme.animals.kind);
-    set('vehicle:head', v.head);
-    set('vehicle:car', v.car);
-    set('cargo', cargoGeometry());
+    const folk = theme.folk ?? { skin: '#c99a72', hat: 'none', hatColor: '#000' };
+    const boatFig = (part: 'all' | 'hull' | 'rig', crew = true) => (figures && hasBoat(theme.boat) ? withLods((d) => boatFigure(theme.boat, theme.boatColors, crew ? folk : null, part, d), FIGURE.boat) : null);
+    set('boat', boatFig(lowerRig ? 'hull' : 'all') ?? boatGeometry(theme.boat, theme.boatColors, lowerRig ? 'hull' : 'all'));
+    if (lowerRig) set('boat:rig', boatFig('rig') ?? boatBody(theme.boat, theme.boatColors, 'rig'));
+    const look: VehicleLook = { colors: theme.vehicleColors, folk, animal: theme.animals.kind, lantern: LANTERNS };
+    const vehicle = (kind: VehicleKind, part: VehiclePart, l = look) => (figures && vehicleFigure(kind, part, l, 0) ? withLods((d) => vehicleFigure(kind, part, l, d)!, vehicleScale(kind)) : null);
+    const vHead = vehicle(theme.vehicle, 'head');
+    const v = vHead ? null : vehicleGeometry(theme.vehicle, theme.vehicleColors, theme.animals.kind);
+    set('vehicle:head', vHead ?? v!.head);
+    set('vehicle:car', vehicle(theme.vehicle, 'car') ?? v!.car);
+    // Carga por cima do vagão (caixotes); no trem esculpido o último vagão já é o de carga.
+    set('cargo', vehicle(theme.vehicle, 'load') ?? cargoGeometry());
     // Peças de chão do prado (Theme.groundKits): `ground:<kit>`.
     for (const g of theme.groundKits ?? []) {
       if (this.geos.has(`ground:${g.kit}`)) continue;
@@ -4035,7 +3963,7 @@ export class Lib {
       if (x.kind !== 'evento') continue;
       if (x.event === 'maria-fumaca' && !this.geos.has('egg:trem')) {
         const t = vehicleGeometry('steam', ['#2c2a28', '#b5502f'], theme.animals.kind);
-        set('egg:trem', mergeGeometries([t.head, t.car.clone().translate(-0.078, 0, 0), t.car.clone().translate(-0.156, 0, 0)])!);
+        set('egg:trem', figures ? withLods((d) => trainFigure(['#a8432c', '#2c2a28'], folk, d), vehicleScale('steam')) : mergeGeometries([t.head, t.car.clone().translate(-0.078, 0, 0), t.car.clone().translate(-0.156, 0, 0)])!);
       }
       if (x.event === 'festa-junina' && !this.geos.has('egg:balao')) set('egg:balao', balloonGeometry());
     }
@@ -4069,8 +3997,10 @@ export class Lib {
     this.span = span ? { colors: theme.wonder!.colors, rock: theme.rock, win: theme.window, wall: theme.wonder!.spanColors ?? ['#8e8a82', '#4b5056', '#9b3326'], peak: null } : null;
     if (span === 'viaduto') {
       const t = viaductTrain(PRIMS, theme.wonder!.colors[2], theme.window);
-      set('wonder:loco', t.loco);
-      set('wonder:car', t.car);
+      // O trem esculpido, parado (sem biela que gira) e na bitola do viaduto.
+      const mini = (part: VehiclePart) => still(vehicleFigure('steam', part, { ...look, colors: [String(theme.wonder!.colors[2]), '#30343a'] }, 1)!, VIA.gauge / 0.0165);
+      set('wonder:loco', figures ? mini('head') : t.loco);
+      set('wonder:car', figures ? mini('car') : t.car);
       // A montanha do túnel é a serra do próprio tema (a mesma das peças), com a cor da rocha já na malha: a instância da maravilha tem
       // outra cor.
       const pk = this.geos.get('peak');
@@ -4086,7 +4016,7 @@ export class Lib {
       }
     }
     if (span === 'muralha') set('muralha:guard', guardGeometry(PRIMS, this.span!.wall[2]));
-    const folk = theme.folk ?? { skin: '#c99a72', hat: 'none', hatColor: '#000' };
+    const folkGeometry = (t: Tool, f: typeof folk, wood: string) => (figures ? withLods((d) => folkFigure(t, f, wood, d), FIGURE.folk) : folkKit(t, f, wood));
     for (const t of ['axe', 'hoe', 'sack', 'walk', 'basket', 'watch'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;
@@ -4099,17 +4029,17 @@ export class Lib {
     if (det?.washer) set('folk:wash', folkGeometry('wash', folk, theme.trunk));
     if (det?.stalls?.length) set('folk:plain', folkGeometry('plain', folk, theme.trunk));
     if (det?.fisher || theme.iceFields) set('folk:rod', folkGeometry('rod', folk, theme.trunk));
-    if (det?.hens) set('yard:hen', henGeometry());
-    if (det?.dog) set('yard:dog', dogGeometry());
+    if (det?.hens) set('yard:hen', figures ? beastFig('hen') : henGeometry());
+    if (det?.dog) set('yard:dog', figures ? beastFig('dog') : dogGeometry());
     // Vida no arrozal (Theme.terraces.paddy ou Theme.paddyFields.life): quem planta na lâmina, a garça parada nela e o varal de secagem do talhão colhido.
     const paddy = theme.terraces?.paddy ?? theme.paddyFields?.life;
     if (paddy?.planter) set('folk:plant', folkGeometry('plant', folk, theme.trunk));
-    if (paddy?.heron) set('wade:heron', heronGeometry());
+    if (paddy?.heron) set('wade:heron', figures ? beastFig('heron') : heronGeometry());
     if (paddy?.racks) {
       set('hazakake', rice.hazakakeGeometry(PRIMS, paddy.racks[0], paddy.racks[1]));
       this.softKeys.add('hazakake');
     }
-    set('egg:folk', lanternFolkGeometry(folk, theme.trunk));
+    set('egg:folk', figures ? folkGeometry('watch', folk, theme.trunk) : lanternFolkGeometry(folk, theme.trunk));
     // Cordada (Theme.ascent): o marco de pedras no ombro da serra, os montanhistas e a corda entre eles.
     if (theme.ascent) {
       set('cairn', cairnGeometry());
@@ -4117,13 +4047,13 @@ export class Lib {
       set('rope', ropeGeometry());
     }
     // Batedor do começo da partida: um aldeão montado no animal do tema (a instância tinge os dois).
-    set('scout', mergeGeometries([animalGeometry(theme.animals.kind), folkGeometry('sack', folk, theme.trunk).translate(0, 0.022, 0)])!);
+    set('scout', vehicle('caravan', 'head') ?? mergeGeometries([animalGeometry(theme.animals.kind), folkKit('sack', folk, theme.trunk).translate(0, 0.022, 0)])!);
     for (const [k, g] of Object.entries(siteGeometries(theme))) set(k, g);
     for (const [k, g] of Object.entries(workedGeometries(theme))) set(k, g);
     for (const [k, g] of Object.entries(fishingGeometries(theme))) set(k, g);
     // Barco de pesca ancorado no cais: o casco do tema, sem a bandeira dos que viajam.
     // Leva a lanterna de popa acesa à noite (estudo da luz): o cais vira um ponto de luz na água.
-    set('moored', LANTERNS ? mergeGeometries([boatBody(theme.boat, theme.boatColors), kit(hangLantern(-0.04, 0.012, 0, 0.024))])! : boatBody(theme.boat, theme.boatColors));
+    set('moored', boatFig('all', false) ?? (LANTERNS ? mergeGeometries([boatBody(theme.boat, theme.boatColors), kit(hangLantern(-0.04, 0.012, 0, 0.024))])! : boatBody(theme.boat, theme.boatColors)));
     // Marco do miolo da vila (A6): o mais alto do tema, acima de 1,6 vez a casa mais alta de todas as eras. Medido por último.
     const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
     this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
@@ -4162,6 +4092,7 @@ export class Lib {
   }
 
   material(key: string): THREE.Material {
+    if (this.geos.get(key)?.userData.lods) return this.mats.figure;
     if (key === 'animal' && this.geos.get(key)?.userData.herd) return this.mats.dairy;
     if (key === 'fire') return this.mats.fire;
     if (key === 'tree:crystal') return this.mats.crystal;

@@ -26,7 +26,7 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
-import { fieldLots, greenLots, warmZoom } from './boardClarity';
+import { fieldLots, figures, greenLots, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -2117,7 +2117,7 @@ export class World {
       const fine = key.endsWith('~');
       const base = fine ? key.slice(0, -1) : key;
       // Árvore de miniatura: o lote fica na forma de longe e quem está perto da câmera é emprestado (`CloseTrees.syncTrees`).
-      const mini = !fine && base.startsWith('tree:') && !!this.lib.closeGeo(base);
+      const mini = !fine && ((base.startsWith('tree:') && !!this.lib.closeGeo(base)) || base === 'bush');
       const geo = this.lib.lodGeo(base, fine ? 1 : mini || this.trees.farTrees ? 2 : 1)!;
       if (!geo) return null;
       p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base), 128, lot !== null);
@@ -2172,6 +2172,7 @@ export class World {
       for (const tier of [1, 0] as const) {
         if (tier === 0 && !this.trees.closeTrees) continue;
         for (const p of this.trees.miniPools) {
+          if (tier === 0 && p.tag === 'bush') continue;
           if (p.live && !(tier ? this.trees.midPools : this.trees.closePools).has(p)) list.push(this.trees.detailPool(p, tier).mesh);
         }
       }
@@ -2217,7 +2218,7 @@ export class World {
       // As pás giram sobre a base do moinho: a `Life` soma a altura do chão ali, na hora (a encosta pode subir depois).
       const base = d.support && new THREE.Vector3(d.support[0], 0, d.support[1]).applyMatrix4(m);
       this.life.addSpinner(d.key, tmpM, d.anim === 'spin-x' ? 'x' : 'z', base?.x, base?.z);
-    } else if (d.anim === 'wander') this.life.addAnimal(d.key, tmpM, d.color, d.when, d.key.startsWith('yard:') ? 0.4 : 1);
+    } else if (d.anim === 'wander') this.life.addAnimal(d.key, tmpM, d.color, d.when, d.key.startsWith('yard:') ? 0.4 : 1, d.herdArc);
     else if (d.anim === 'chop' || d.anim === 'tend' || d.anim === 'carry') this.life.addWorker(d.key, tmpM, d.color, d.anim);
     else if (d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast' || d.anim === 'plant') this.life.addIdler(d.key, tmpM, d.color, d.anim);
     else if (d.anim === 'swim') this.life.addFish(tmpM, d.color, d.orbit ?? 0);
@@ -2231,6 +2232,7 @@ export class World {
     const out: string[] = [];
     for (const d of b.decos) {
       if (!d.anim && d.key !== 'bridge') continue;
+      if (d.herdArc !== undefined) out.push(`pasto:${d.ry},${d.herdArc}`);
       decoMatrix(d, tmpM);
       tmpM.premultiply(m);
       out.push(`${d.key}:${d.anim ?? ''}:${(Math.round(tmpM.elements[12] * 1000) / 1000).toFixed(3)},${(Math.round(tmpM.elements[14] * 1000) / 1000).toFixed(3)}`);
@@ -3919,8 +3921,9 @@ export class World {
       // O mapa de sombra é redesenhado neste quadro, para o programa da sombra dos enfeites também compilar.
       this.shadowClock = Math.max(this.shadowClock, 0.25);
     }
-    // Aldeões só de perto, com o mesmo limiar da metade fina das plantas.
-    this.life.folkNear = this.rig.dist < 13 * reach;
+    // Peixes e fumaça do trem só de perto, com o mesmo limiar da metade fina das plantas; gente e quintal vão até a vista de jogo.
+    this.life.fineNear = this.rig.dist < 13 * reach;
+    this.life.folkNear = this.rig.dist < (figures ? 18 : 13) * reach;
     this.life.watch = !!LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase;
     this.life.night = U.night.value;
     this.life.phase = phaseOfTod(this.timeOfDay);
