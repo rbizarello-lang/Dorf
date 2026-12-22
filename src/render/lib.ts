@@ -3905,10 +3905,13 @@ export class Lib {
         this.farGeos.set('peak', graniteGeometry(TOOLS, theme.relief.granite, foot, true));
       } else if (theme.relief.style === 'serra') {
         const mist = theme.relief.mist;
-        const crown = theme.relief.crown, rock = theme.relief.rock ?? theme.rock;
-        set('peak', peakGeometry({ snow, foot, mist, crown, rock }));
+        const { crown, form, canopy } = theme.relief, rock = theme.relief.rock ?? theme.rock;
+        U.cragCover.value.set(snow ? '#f4f7fb' : canopy?.[0] ?? '#ffffff');
+        U.cragCover2.value.set(snow ? '#dbe8f6' : canopy?.[1] ?? '#ffffff');
+        U.cragWood.value = snow ? 0 : 1;
+        set('peak', peakGeometry({ snow, foot, mist, crown, rock, form, canopy: !!canopy }));
         this.crag = true;
-        this.farGeos.set('peak', peakGeometry({ snow, foot, mist, crown, rock, far: true }));
+        this.farGeos.set('peak', peakGeometry({ snow, foot, mist, crown, rock, form, canopy: !!canopy, far: true }));
       } else if (theme.relief.style === 'chamine') {
         // Chaminés de fada: o grupo de cones de tufo com chapéu, no mesmo `peak` (mesma pegada da serra).
         set('peak', cap.fairyChimneyGeometry(PRIMS));
@@ -4014,10 +4017,14 @@ export class Lib {
       if (pk) {
         const g = pk.clone(), col = g.attributes.color as THREE.BufferAttribute, tint = g.attributes.tint as THREE.BufferAttribute;
         const rc = new THREE.Color(theme.relief?.rock ?? theme.rock);
+        // A neve por pixel é do material das serras; nesta malha, que vai em outro, ela fica na cor do vértice.
+        const hold = g.attributes.glow as THREE.BufferAttribute, cover = U.cragCover.value;
         for (let i = 0; i < col.count; i++) {
           const t = tint.getX(i);
           col.setXYZ(i, col.getX(i) * (1 - t + t * rc.r), col.getY(i) * (1 - t + t * rc.g), col.getZ(i) * (1 - t + t * rc.b));
           tint.setX(i, 0);
+          if (hold.getX(i) > 0.5) col.setXYZ(i, cover.r, cover.g, cover.b);
+          hold.setX(i, 0);
         }
         this.span!.peak = g;
       }

@@ -1,4 +1,4 @@
-import { dairyHerd, figures, gardenStudy } from './boardClarity';
+import { dairyHerd, figures, gardenStudy, lakeStudy } from './boardClarity';
 import { RAIL_GAUGE } from './kits/veiculos';
 import { spaceHerd, penHerd } from './kits/dairyCow';
 import * as THREE from 'three/webgpu';
@@ -13,6 +13,7 @@ import type { DayPhase, EggAnimal, EggKit, EggWhere } from '../core/eggs';
 import { mulberry32, pick, randInt, randRange, type Rng, weighted } from '../core/rng';
 import { MOUND_RINGS, MOUND_SEGS, moundOf, moundPoint, skirtLow, type ReliefSpot } from './mound';
 import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH, peakOutline, peakPerches, peakRim, peakTop, reliefBase } from './relief';
+import { serraReach } from './serra';
 import { MAGRA, onMagra } from './magra';
 import { bankDrop, dryRelief, isFlat, makeTerrain, skirtDrop, skirtEnd, skirtWidth, type TerrainSpec } from './terrain';
 import type { SynKind } from '../core/synergy';
@@ -23,7 +24,7 @@ import { housesAtEra } from '../themes/progress';
 import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type FarmsteadKind, type Landmark, type Theme } from '../themes/types';
 import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta } from './lib';
 import { coreBase, HOUSE_HEIGHT_MAX, HOUSE_LOT_MAX, MARK_SPAN, rhythm, SAIL_HUB, type CoreMark } from './villageMark';
-import { CLIFF_DEPTH_MAX, PADDY_STAGE } from './groundMesh';
+import { CLIFF_DEPTH_MAX, ICE_SPLAT, PADDY_STAGE } from './groundMesh';
 import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
 import { TERMINUS_RESERVE, TERMINUS_SCALE, TERMINUS_SIDE } from './kits/terminus';
 
@@ -872,6 +873,8 @@ function nearestParam(x: number, z: number, p: Path) {
   }
   return { d: bd, t: bt, tx: btx, tz: btz };
 }
+/** Faixa em volta da rocha em que a mata cresce baixa (no molde do kit). */
+const CLEARING = 0.3;
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -937,6 +940,8 @@ const PADDY_OPEN = 1.25, PADDY_SEEDLING = 0.85;
 const ICE_HOLE_NEAR = 0.15, ICE_ROD = 0.062;
 /** Divisões de cada triângulo do leque do talhão de gelo (ver o laço das parcelas). */
 const ICE_GRID = 3;
+/** Largura da margem do lago (o raso turquesa e o banco de neve), da beira para dentro. */
+const ICE_SHORE = 0.2;
 /** Altura do dique (relief.style 'dique') sobre a do morro: com 0,2 ele era quase um decalque, e na neve lia como uma película. */
 const DIKE_TALL = 0.28;
 /** Coluna d'água do arrozal: no miolo do patamar e na beira. A beira fica acima de 0,016, onde o material da água desenha a renda de espuma do raso: a lâmina do arrozal é calma, e a taipa já marca a borda. */
@@ -3340,13 +3345,31 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         for (let e = 0; e < 6; e++) {
           const [mx, mz] = edgeMid(e);
           const proj = (x * mx + z * mz) / INR;
-          const lim = INR - 0.02;
+          const lim = iceCell && lakeStudy ? INR : INR - 0.02;
           if (proj > lim) {
             x -= (mx / INR) * (proj - lim);
             z -= (mz / INR) * (proj - lim);
           }
         }
         return [x, z];
+      };
+      // Gelo até a borda da peça: a célula para um dedo antes dela, e a tira de chão de lavoura que sobrava virava uma linha azul na divisa
+      // dos lagos. Só a malha avança; o contorno `pts`, que os sorteios leem, fica o mesmo.
+      const toEdge = (q: V2): V2 => {
+        if (!iceCell || !lakeStudy) return q;
+        let [x, z] = q;
+        for (let e = 0; e < 6; e++) {
+          const [mx, mz] = edgeMid(e), gap = INR - (x * mx + z * mz) / INR;
+          if (edges[e] === T.Field && gap < 0.012) (x += (mx / INR) * gap), (z += (mz / INR) * gap);
+        }
+        return [x, z];
+      };
+      // O peso da lavoura guarda, dentro do gelo, a distância à margem (`ICE_SPLAT`): o material tira dela o raso turquesa e o banco de neve.
+      const iceSp = (x: number, z: number): Splat => {
+        if (!lakeStudy) return spIn;
+        let d = 1;
+        for (const c of cells!) if (c.crop.style === 'icefield') d = Math.min(d, polyEdgeDistOut(x, z, c.pts, c.out));
+        return [0, 0, ICE_SPLAT.shore + (ICE_SPLAT.deep - ICE_SPLAT.shore) * Math.min(1, d / ICE_SHORE), 0];
       };
       abaPlots[i].push(pts);
       // No arrozal polido o talhão cobre a célula inteira: o bisel de fora fica estreito, para não entrar no talhão vizinho.
@@ -3360,27 +3383,29 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // como fios escuros). O leque é o do contorno de cantos vivos (`LavCell.sharp`): o arredondado abria um triângulo de chão
       // onde três talhões se encontram.
       if (iceCell) {
-        const sh = cell!.sharp;
+        const sh = cell!.sharp.map(toEdge);
         for (let j = 0; j < sh.length; j++) {
           const a = sh[j], b = sh[(j + 1) % sh.length];
           const at = (u: number, v: number): V3 => [cx + (a[0] - cx) * u + (b[0] - cx) * v, h, cz + (a[1] - cz) * u + (b[1] - cz) * v];
+          const face = (p: V3, q: V3, r: V3) => g.tri(p, q, r, sc, sc, sc, UP, iceSp(p[0], p[2]), iceSp(q[0], q[2]), iceSp(r[0], r[2]));
           for (let u = 0; u < ICE_GRID; u++)
             for (let v = 0; v < ICE_GRID - u; v++) {
-              g.tri(at(u / ICE_GRID, v / ICE_GRID), at((u + 1) / ICE_GRID, v / ICE_GRID), at(u / ICE_GRID, (v + 1) / ICE_GRID), sc, sc, sc, UP, spIn);
-              if (u + v < ICE_GRID - 1) g.tri(at((u + 1) / ICE_GRID, v / ICE_GRID), at((u + 1) / ICE_GRID, (v + 1) / ICE_GRID), at(u / ICE_GRID, (v + 1) / ICE_GRID), sc, sc, sc, UP, spIn);
+              face(at(u / ICE_GRID, v / ICE_GRID), at((u + 1) / ICE_GRID, v / ICE_GRID), at(u / ICE_GRID, (v + 1) / ICE_GRID));
+              if (u + v < ICE_GRID - 1) face(at((u + 1) / ICE_GRID, v / ICE_GRID), at((u + 1) / ICE_GRID, (v + 1) / ICE_GRID), at(u / ICE_GRID, (v + 1) / ICE_GRID));
             }
         }
       }
       for (let j = 0; j < sides; j++) {
         const j2 = (j + 1) % sides;
-        const a = pts[j], b = pts[j2], ao = outer[j], bo = outer[j2];
+        const a = toEdge(pts[j]), b = toEdge(pts[j2]), ao = toEdge(outer[j]), bo = toEdge(outer[j2]);
         if (iceCell) {
           // A beira que dá para outro talhão fica gelo e na mesma altura (os dois gelos se encobrem sem divisa); só a que dá para
           // fora do lago desce ao chão.
           const outside = !cell || cell.out[j];
-          const yo = outside ? 0.001 : h, eo = outside ? edge : sc, so = outside ? spOut : spIn;
-          g.tri([a[0], h, a[1]], [ao[0], yo, ao[1]], [bo[0], yo, bo[1]], sc, eo, eo, UP, spIn, so, so);
-          g.tri([a[0], h, a[1]], [bo[0], yo, bo[1]], [b[0], h, b[1]], sc, eo, sc, UP, spIn, so, spIn);
+          const yo = outside ? 0.001 : h, eo = outside ? edge : sc;
+          const sa = iceSp(...a), sb = iceSp(...b), so = outside ? spOut : iceSp(...ao), sp = outside ? spOut : iceSp(...bo);
+          g.tri([a[0], h, a[1]], [ao[0], yo, ao[1]], [bo[0], yo, bo[1]], sc, eo, eo, UP, sa, so, sp);
+          g.tri([a[0], h, a[1]], [bo[0], yo, bo[1]], [b[0], h, b[1]], sc, eo, sc, UP, sa, sp, sb);
           continue;
         }
         g.tri([cx, h, cz], [a[0], h, a[1]], [b[0], h, b[1]], sc, sc, sc, UP, spIn);
@@ -3707,7 +3732,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (!fits) continue;
           // O maciço alargado não passa da borda da peça: na costa a barra dele ficaria no ar sobre o mar. O lado que sobra encolhe a
           // serra inteira (e um pouco a altura, para não virar agulha).
-          const shape = { snow: !!rel.snow, crown: rel.crown }, c = Math.cos(ry), n = Math.sin(ry);
+          const shape = { snow: !!rel.snow, crown: rel.crown, form: rel.form }, c = Math.cos(ry), n = Math.sin(ry);
           const turned = (px: number, pz: number): V2 => [x + px * sx * c + pz * sz * n, z + pz * sz * c - px * sx * n];
           let k = 1;
           if (squat) {
@@ -4363,8 +4388,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // planta fica na malha da serra (`peakTop`), só onde a encosta a segura.
       const pr = mulberry32((seed ^ RELIEF_SEED ^ 0x5e1b) >>> 0);
       const rise = decos.find((d) => d.key === 'peak')!.sy;
-      const spots = peakPerches({ snow: !!rel.snow, crown: rel.crown });
-      const want = rel.crown ? 11 : rel.snow ? 4 : 7;
+      const spots = peakPerches({ snow: !!rel.snow, crown: rel.crown, form: rel.form });
+      const want = rel.crown || rel.canopy ? 11 : rel.snow ? 4 : 7;
       for (let n = want, tries = 0; n > 0 && tries < want * 5; tries++) {
         const [kx, y, kz] = spots[Math.floor(pr() * spots.length)], size = pr(), kindOf = pr(), turn = pr() * 6.28;
         const x = cx + kx * sx * cr + kz * sz * sr, z = cz - kx * sx * sr + kz * sz * cr;
@@ -6358,7 +6383,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const i = sectorAt(x, z), [ax, az] = corner(i), [bx, bz] = corner((i + 1) % 6), k = N / (ax * bz - az * bx);
       return { x, z, y, low: skirtLow(y, ground, 0.03 - TILE_T), bare: y > ground - 0.02, ...topColor(i, (x * bz - z * bx) * k, (ax * z - az * x) * k, x, z) };
     };
-    for (const [p, q] of peakRim({ snow: !!rel!.snow, crown: rel!.crown })) {
+    for (const [p, q] of peakRim({ snow: !!rel!.snow, crown: rel!.crown, form: rel!.form })) {
       const a = spot(p), b = spot(q), bare = a.bare || b.bare;
       if (!bare && !opts.continuous) continue;
       // A aresta vem no sentido da face da rocha: o lado de fora é a perpendicular dela (o contorno tem reentrâncias).
@@ -6367,7 +6392,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       g.tri(A, lb, B, a.c, cb, b.c, out, a.s, b.s, b.s);
       g.tri(A, la, lb, a.c, ca, cb, out, a.s, a.s, b.s);
     }
-    const outline = peakOutline({ snow: !!rel!.snow, crown: rel!.crown }).flatMap(([kx, kz]) => {
+    const outline = peakOutline({ snow: !!rel!.snow, crown: rel!.crown, form: rel!.form }).flatMap(([kx, kz]) => {
       const px = kx * peak.sx, pz = kz * peak.sz;
       return [peak.x + px * c + pz * n, peak.z + pz * c - px * n];
     });
@@ -6433,7 +6458,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   if (peakDeco && theme.ascent) {
     const { x: px, z: pz, y: py, ry, sx, sy, sz } = peakDeco;
     const cr = Math.cos(ry), sr = Math.sin(ry);
-    const shape = { snow: !!rel?.snow, crown: rel?.crown };
+    const shape = { snow: !!rel?.snow, crown: rel?.crown, form: rel?.form };
     const toTile = (kx: number, kz: number): V2 => [px + kx * sx * cr + kz * sz * sr, pz - kx * sx * sr + kz * sz * cr];
     const rockAt = (x: number, z: number) => {
       const dx = x - px, dz = z - pz;
@@ -6506,6 +6531,32 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         decos.push({ key: 'cairn', x: s.top[0], y: topY - 0.006, z: s.top[1], ry: Math.atan2(mz - s.top[1], mx - s.top[0]), sx: sc, sy: sc, sz: sc, color: cairn, anchor: [px, pz] });
       }
       (ascents ??= []).push({ edge: i, path, anchor: [px, pz] });
+    }
+  }
+
+  // Lago congelado: moita e capim que os sorteios puseram sobre o gelo saem no fim, então o resto da peça não muda.
+  if (icy && lakeStudy) {
+    const ice = lavCells!.flat().filter((c) => c.crop.style === 'icefield');
+    for (let k = decos.length - 1; k >= 0; k--) {
+      const o = decos[k];
+      if (/^(bush|grass|flower)/.test(o.key) && ice.some((c) => insidePoly(o.x, o.z, c.pts))) decos.splice(k, 1);
+    }
+  }
+
+  // Clareira da serra (`relief.form`): colada na rocha a mata sai e, logo depois, cresce baixa, como na linha das árvores; as pedras do pé
+  // ficam menores e meio enterradas. No fim também, para o resto da peça não mudar.
+  if (relief?.kind === 'peak' && rel?.form && !reliefBase()) {
+    const { x: cx, z: cz, ry, sx, sz } = relief, c = Math.cos(ry), n = Math.sin(ry);
+    for (let k = decos.length - 1; k >= 0; k--) {
+      const o = decos[k], tree = o.key.startsWith('tree:');
+      if (o.perch || (!tree && o.key !== 'rock')) continue;
+      const dx = o.x - cx, dz = o.z - cz, t = serraReach(rel.form, (dx * c - dz * n) / sx, (dx * n + dz * c) / sz);
+      if (t > CLEARING) continue;
+      if (tree && t < 0.05) decos.splice(k, 1);
+      else {
+        const small = tree ? 0.5 + 0.5 * smooth(0.05, CLEARING, t) : 0.62;
+        o.sx *= small, o.sz *= small, o.sy *= tree ? small : 0.45;
+      }
     }
   }
 

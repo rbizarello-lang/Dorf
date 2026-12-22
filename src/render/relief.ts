@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mulberry32 } from '../core/rng';
+import { serraGeometry, type SerraForm } from './serra';
+import { delaunay, vnoise } from './triangulate';
 
 // Relevo decorativo (R1): os kits `peak` (serra de rocha com neve opcional) e `hill` (morro gramado).
 // Os dois seguem o contrato dos kits de lib.ts (position, normal, color, tint, glow) e saem de uma
@@ -40,7 +42,13 @@ interface PeakOpts {
   far?: boolean;
   /** Névoa de pintura em tinta: do pé até ~60% da altura a rocha desbota para esta cor (e a cor da instância tinge menos). */
   mist?: THREE.ColorRepresentation;
+  /** Família da serra (`Theme.relief.form`, `serra.ts`); sem ela, o maciço único de antes. */
+  form?: SerraForm;
+  /** Com `form`: mata nos topos, pintada pelo material (`Theme.relief.canopy`). */
+  canopy?: boolean;
 }
+/** O que decide a malha da serra: neve, mata no topo e família. */
+export interface PeakShape { snow: boolean; crown?: unknown; form?: SerraForm }
 
 let peakBase = false;
 /** `?serra=base`: a serra de vertentes convexas e o morro pousado no chão, de antes do relevo no próprio chão (`mound.ts`). */
@@ -76,17 +84,6 @@ function crags(): Crag[] {
   return list;
 }
 
-/** Ruído de valor determinístico em [-1, 1]. */
-export function vnoise(x: number, z: number) {
-  const h = (i: number, j: number) => {
-    let n = Math.imul(i, 374761393) + Math.imul(j, 668265263);
-    n = Math.imul(n ^ (n >>> 13), 1274126177);
-    return ((n ^ (n >>> 16)) >>> 0) / 2147483648 - 1;
-  };
-  const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
-  return (h(i, j) * (1 - su) + h(i + 1, j) * su) * (1 - sv) + (h(i, j + 1) * (1 - su) + h(i + 1, j + 1) * su) * sv;
-}
-
 /** Altura do cume `c` em (x, z): pirâmide de vértice no pico e base nas pontas, com o perfil de cada ponta. */
 function cragAt(c: Crag, arms: Arm[], x: number, z: number) {
   const dx = x - c.ax, dz = z - c.az;
@@ -106,44 +103,12 @@ function cragAt(c: Crag, arms: Arm[], x: number, z: number) {
   return 0;
 }
 
-/** Triangulação de Delaunay no plano (Bowyer-Watson): poucas centenas de pontos, uma vez por tema. */
-function delaunay(p: { x: number; z: number }[]): [number, number, number][] {
-  const n = p.length;
-  const pts = [...p, { x: -40, z: -30 }, { x: 40, z: -30 }, { x: 0, z: 50 }];
-  type Tri = { i: [number, number, number]; x: number; z: number; r: number };
-  const make = (a: number, b: number, c: number): Tri => {
-    const A = pts[a], B = pts[b], C = pts[c];
-    const d = 2 * (A.x * (B.z - C.z) + B.x * (C.z - A.z) + C.x * (A.z - B.z));
-    const a2 = A.x * A.x + A.z * A.z, b2 = B.x * B.x + B.z * B.z, c2 = C.x * C.x + C.z * C.z;
-    const x = (a2 * (B.z - C.z) + b2 * (C.z - A.z) + c2 * (A.z - B.z)) / d;
-    const z = (a2 * (C.x - B.x) + b2 * (A.x - C.x) + c2 * (B.x - A.x)) / d;
-    return { i: [a, b, c], x, z, r: (A.x - x) ** 2 + (A.z - z) ** 2 };
-  };
-  let tris = [make(n, n + 1, n + 2)];
-  for (let k = 0; k < n; k++) {
-    const q = pts[k], keep: Tri[] = [], edges = new Map<string, [number, number]>();
-    for (const t of tris) {
-      if ((q.x - t.x) ** 2 + (q.z - t.z) ** 2 >= t.r) {
-        keep.push(t);
-        continue;
-      }
-      for (let e = 0; e < 3; e++) {
-        const a = t.i[e], b = t.i[(e + 1) % 3], key = a < b ? `${a},${b}` : `${b},${a}`;
-        if (edges.has(key)) edges.delete(key);
-        else edges.set(key, [a, b]);
-      }
-    }
-    for (const [a, b] of edges.values()) keep.push(make(a, b, k));
-    tris = keep;
-  }
-  return tris.filter((t) => t.i.every((i) => i < n)).map((t) => t.i);
-}
-
 /**
  * Serra de rocha, um maciço esculpido: cume principal deslocado, ombros e agulha, cristas e vales, tálus no pé e blocos caídos. A versão
  * leve tem a mesma silhueta. Rocha com `tint = 1` (recebe a cor da instância), neve e pé gramado com cor fixa.
  */
 export function peakGeometry(o: PeakOpts): THREE.BufferGeometry {
+  if (o.form && !peakBase) return serraGeometry({ ...o, form: o.form });
   const rng = mulberry32(0x5e77a3);
   const far = !!o.far;
   const list = crags();
@@ -418,11 +383,11 @@ function creaseNormals(g: THREE.BufferGeometry, deg: number, k: number) {
 
 const peakTris = new Map<string, Float32Array>();
 /** Os triângulos da malha da serra (a cheia ou a de longe), no molde do kit. As posições dependem só da neve e da mata no topo: uma malha por combinação. */
-function peakMesh(o: { snow: boolean; crown?: unknown }, far = false): Float32Array {
-  const key = `${far ? 'f' : ''}${o.snow ? 1 : 0}${o.crown !== undefined ? 1 : 0}${peakBase ? 'b' : ''}`;
+function peakMesh(o: PeakShape, far = false): Float32Array {
+  const key = `${far ? 'f' : ''}${o.snow ? 1 : 0}${o.crown !== undefined ? 1 : 0}${peakBase ? 'b' : o.form ?? ''}`;
   let p = peakTris.get(key);
   if (!p) {
-    const g = peakGeometry({ snow: o.snow, foot: '#000', crown: o.crown !== undefined ? '#000' : undefined, far });
+    const g = peakGeometry({ snow: o.snow, foot: '#000', crown: o.crown !== undefined ? '#000' : undefined, form: o.form, far });
     p = g.getAttribute('position').array as Float32Array;
     g.dispose();
     peakTris.set(key, p);
@@ -432,7 +397,7 @@ function peakMesh(o: { snow: boolean; crown?: unknown }, far = false): Float32Ar
 
 const outlines = new Map<Float32Array, [number, number][]>();
 /** Contorno da serra vista de cima, de perto e de longe (envoltória convexa, no molde do kit), com o pé que costuma ficar enterrado: a encosta que cai o descobre. */
-export function peakOutline(o: { snow: boolean; crown?: unknown }): readonly [number, number][] {
+export function peakOutline(o: PeakShape): readonly [number, number][] {
   const mesh = peakMesh(o), found = outlines.get(mesh);
   if (found) return found;
   const pts: [number, number][] = [];
@@ -454,7 +419,7 @@ export function peakOutline(o: { snow: boolean; crown?: unknown }): readonly [nu
 type RimPoint = readonly [number, number, number];
 const rims = new Map<Float32Array, [RimPoint, RimPoint][]>();
 /** Beira da serra (as arestas de uma face só da malha cheia), no molde do kit: o `buildTile` desce uma saia dela até o chão onde ele cai. */
-export function peakRim(o: { snow: boolean; crown?: unknown }): readonly [RimPoint, RimPoint][] {
+export function peakRim(o: PeakShape): readonly [RimPoint, RimPoint][] {
   const mesh = peakMesh(o), found = rims.get(mesh);
   if (found) return found;
   const open = new Map<string, [RimPoint, RimPoint]>();
@@ -471,7 +436,7 @@ export function peakRim(o: { snow: boolean; crown?: unknown }): readonly [RimPoi
  * Altura do alto da serra (a face mais alta da malha cheia) no ponto (x, z) do molde do kit, ou -Infinity fora dela. Lê a mesma
  * geometria que o `Lib` desenha, então quem pisa na serra (a cordada, o marco de pedras) acompanha as facetas de verdade.
  */
-export function peakTop(o: { snow: boolean; crown?: unknown }, x: number, z: number): number {
+export function peakTop(o: PeakShape, x: number, z: number): number {
   const p = peakMesh(o);
   let best = -Infinity;
   for (let k = 0; k < p.length; k += 9) {
@@ -489,8 +454,8 @@ export function peakTop(o: { snow: boolean; crown?: unknown }, x: number, z: num
 
 const perches = new Map<string, [number, number, number][]>();
 /** Prateleiras da serra onde uma planta se segura, no molde do kit: [x, altura, z]. Com neve, só na metade de baixo; uma lista por combinação. */
-export function peakPerches(o: { snow: boolean; crown?: unknown }): readonly [number, number, number][] {
-  const key = `${o.snow ? 1 : 0}${o.crown !== undefined ? 1 : 0}`;
+export function peakPerches(o: PeakShape): readonly [number, number, number][] {
+  const key = `${o.snow ? 1 : 0}${o.crown !== undefined ? 1 : 0}${o.form ?? ''}`;
   let list = perches.get(key);
   if (!list) {
     list = [];

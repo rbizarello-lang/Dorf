@@ -103,6 +103,8 @@ export const TULIP_OFF = 0.95;
 /** Estágio e alfa da peça de arrozal alagado (`Theme.paddyFields`): o material do chão desenha a água e as taipas nela. */
 export const PADDY_STAGE = -2;
 export const PADDY_A = 0.8;
+/** Peso de lavoura do gelo do lago (Theme.iceFields): cresce da margem para o meio, abaixo do 1 do chão de lavoura sem gelo. */
+export const ICE_SPLAT = { shore: 0.56, deep: 0.74 };
 const q16 = (v: number) => {
   if (v >= 0 && v <= 1) return Math.round(v * Q);
   // Folga de arredondamento do float32 não conta como corte.

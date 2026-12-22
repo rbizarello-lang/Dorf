@@ -20,7 +20,7 @@ import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from 
 import { onGraphicsLost } from './render/gpu';
 import { A as FOG } from './render/atmosphere';
 import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
-import { boardClarity } from './render/boardClarity';
+import { boardClarity, lakeStudy, massifStudy } from './render/boardClarity';
 import { ARTE_PADRAO, enableArte, parseArte } from './render/arte';
 import { FX_FLAGS, INK_SOFT, P, SHARP_BASE, postOptions } from './render/post';
 import { U } from './render/materials';
@@ -287,6 +287,8 @@ setYardBase(params.get('vila') === 'base');
   if (a === 'base' || a === 'patamar') for (const th of THEMES) if (th.arrozalBefore) Object.assign(th, th.arrozalBefore);
   setArrozalBase(a === 'base');
 }
+// `?lago=base`: o gelo sob o véu de neve e de cores de antes da segunda rodada (`lakeStudy`), para capturas antes e depois.
+if (!lakeStudy) for (const th of THEMES) if (th.lakeBefore) Object.assign(th, th.lakeBefore);
 // `?gelo=base` (ou `#gelo=base`): o lago congelado de lâmina (com o buraco em cada planta) e a moita achatada do Inverno de antes de
 // 05/12/2026, para capturas antes e depois com o mesmo build. Sem a chave, o gelo no chão (`Theme.iceFields`).
 if (params.get('gelo') === 'base') for (const th of THEMES) if (th.iceBefore) Object.assign(th, th.iceBefore);
@@ -294,6 +296,8 @@ if (params.get('gelo') === 'base') for (const th of THEMES) if (th.iceBefore) Ob
 world.farDetail = params.get('longe') !== 'base';
 // `?serra=base` (ou `#serra=base`): a serra de vertentes convexas e o morro pousado no chão, de antes do relevo no próprio chão (`mound.ts`).
 setPeakBase(params.get('serra') === 'base');
+// `?macico=base`: o maciço único de antes das famílias (`Theme.relief.form`), com a mata cheia no pé, para capturas antes e depois.
+if (!massifStudy) for (const th of THEMES) if (th.relief) th.relief = { ...th.relief, ...th.relief.before, form: undefined, canopy: undefined };
 // `?arvores=base` (ou `#arvores=base`): as árvores de antes das de miniatura, para capturas antes e depois com o mesmo build.
 setTreeBase(params.get('arvores') === 'base');
 setRowBase(params.get('quadra') === 'base');
