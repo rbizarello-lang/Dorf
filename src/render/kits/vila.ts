@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { box, cone, cyl, jitter, kit, strut, type Part } from '../lib';
 import type { PropKit } from '../../themes/types';
+import { tuft } from './arvore';
 
 // Detalhes vivos (onda V do plano visual, `Theme.details`): os enfeites de quintal e de rua da vila e o espantalho da lavoura.
 // Seguem o contrato dos kits de lib.ts: cor por vértice, `tint` (1 = a cor da instância tinge a parte) e `glow`. Pé na origem e a
@@ -72,7 +73,7 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
       parts.push({ geo: box(0.052, 0.004, 0.036), color: '#5a4030', grad: [0.85, 1.05, 0, 0.004] });
       for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
         const pale = (r * 4 + c) % 5 === 2;
-        parts.push({ geo: new THREE.OctahedronGeometry(0.0046, 0).scale(1, pale ? 0.9 : 1.3, 1).translate(-0.018 + c * 0.012, 0.0075, -0.011 + r * 0.011), color: pale ? '#cfe0a8' : '#ffffff', tint: pale ? 0 : 1, grad: [0.75, 1.1, 0.003, 0.013] });
+        parts.push(tuft(0.0056, [-0.018 + c * 0.012, 0.0072, -0.011 + r * 0.011], r * 4 + c, 1, { s: [1, pale ? 0.7 : 1.05, 1], flat: 0, light: [0.72, 1.12], ...(pale ? { color: '#cfe0a8' } : {}) }));
       }
       parts.push({ geo: box(0.056, 0.0016, 0.0014, 0, 0.008, -0.02), color: wood });
       for (const x of [-0.026, -0.009, 0.009, 0.026]) parts.push({ geo: box(0.0018, 0.012, 0.0018, x, 0, -0.02), color: wood });
@@ -146,10 +147,11 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
       const clay = '#b5653a';
       const pots: [number, number, number, number][] = [[-0.013, 0.004, 0.0062, 0.009], [0.002, -0.006, 0.0052, 0.0075], [0.014, 0.006, 0.0046, 0.0065]];
       pots.forEach(([x, z, r, h], i) => {
-        parts.push({ geo: cyl(r, r * 0.72, h, 6, x, 0, z), color: clay, grad: [0.8, 1.08, 0, h] });
+        // Vaso de barriga com a borda virada.
+        parts.push({ geo: lathe([[r * 0.62, 0], [r * 0.95, h * 0.5], [r * 0.84, h * 0.84], [r * 1.06, h * 0.86], [r * 1.02, h], [0, h * 0.94]], 7).translate(x, 0, z), color: clay, grad: [0.78, 1.1, 0, h] });
         parts.push(i === 1
-          ? { geo: cone(r * 0.95, 0.016, 5, x, h * 0.9, z), color: '#ffffff', tint: 1, grad: [0.78, 1.1, h, h + 0.016] }
-          : { geo: jitter(new THREE.IcosahedronGeometry(r * 1.05, 0), 0.0008, 0x7a5 + i).scale(1, 0.85, 1).translate(x, h + r * 0.55, z), color: '#ffffff', tint: 1, grad: [0.78, 1.1, h, h + r * 1.4] });
+          ? tuft(r * 0.95, [x, h + 0.0075, z], 0x7c, 0, { small: true, s: [1, 1.7, 1], flat: 0.1 })
+          : tuft(r * 1.25, [x, h + r * 0.6, z], 0x7a + i, 0, { small: true, s: [1, 0.85, 1], flat: 0.1 }));
       });
       break;
     }
@@ -159,17 +161,28 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
       for (const [x, z, r] of [[-0.011, 0.002, 0.0085], [0.008, -0.005, 0.0072]] as const) {
         parts.push({ geo: cyl(r, r * 0.74, 0.0095, 7, x, 0, z), color: straw, grad: [0.78, 1.06, 0, 0.0095] });
         parts.push({ geo: tube(r * 1.06, r * 1.06, 0.0018, 7, x, 0.0085, z), color: rim });
-        parts.push({ geo: new THREE.IcosahedronGeometry(r * 0.86, 0).scale(1, 0.5, 1).translate(x, 0.0098, z), color: '#ffffff', tint: 1 });
+        // A colheita: um monte de frutos redondos que passa da borda.
+        for (let k = 0; k < 6; k++) {
+          const a = k * 1.2566 + r * 90, q = k === 5 ? 0 : r * 0.56, w = r * 0.42;
+          parts.push({ geo: new THREE.OctahedronGeometry(w, 0).rotateY(k).translate(x + Math.cos(a) * q, k === 5 ? 0.0132 : 0.0108, z + Math.sin(a) * q), color: '#ffffff', tint: 1, round: true, grad: [0.72, 1.1, 0.008, 0.0165] });
+        }
       }
       parts.push({ geo: tube(0.0068, 0.005, 0.009, 7).rotateZ(1.35).translate(0.02, 0.0062, 0.011), color: straw, grad: [0.8, 1.05, 0, 0.013] });
       break;
     }
     case 'sacos': {
       // Sacos de aniagem: dois de pé, encostados, e um deitado por cima (pano na cor da instância, a boca amarrada mais escura).
-      const sack = (x: number, z: number, r: number, k: number): Part => ({ geo: jitter(new THREE.IcosahedronGeometry(r, 0), 0.0009, 0x5ac0 + k).scale(0.92, 1.25, 0.82).translate(x, r * 1.1, z), color: '#ffffff', tint: 1, grad: [0.76, 1.06, 0, r * 2.3] });
-      parts.push(sack(-0.009, 0, 0.0082, 1), sack(0.008, 0.002, 0.0076, 2));
-      for (const [x, z, y] of [[-0.009, 0, 0.0195], [0.008, 0.002, 0.018]] as const) parts.push({ geo: cone(0.003, 0.0045, 5, x, y, z), color: '#8a6f48' });
-      parts.push({ geo: jitter(new THREE.IcosahedronGeometry(0.0072, 0), 0.0009, 0x5ac3).scale(1.35, 0.72, 0.85).translate(0.001, 0.0052, 0.0135), color: '#ffffff', tint: 1, grad: [0.78, 1.04, 0, 0.011] });
+      const sack = (x: number, z: number, r: number, lean: number): Part[] => {
+        // O saco assenta largo, afina na amarra e abre em babado; a amarra é uma cinta escura.
+        const h = r * 2.5, pose = (g: THREE.BufferGeometry) => g.scale(1, 1, 0.84).rotateZ(lean).translate(x, 0, z);
+        return [
+          { geo: pose(lathe([[r * 0.78, 0], [r * 1.02, h * 0.2], [r * 0.94, h * 0.52], [r * 0.34, h * 0.8]], 7)), color: '#ffffff', tint: 1, round: true, grad: [0.72, 1.08, 0, h * 0.8] },
+          { geo: pose(tube(r * 0.4, r * 0.4, h * 0.05, 5, 0, h * 0.78, 0)), color: '#7a5f3a' },
+          { geo: pose(lathe([[r * 0.34, h * 0.8], [r * 0.6, h], [0, h * 0.88]], 6)), color: '#ffffff', tint: 1, grad: [0.86, 1.12, h * 0.8, h] },
+        ];
+      };
+      parts.push(...sack(-0.0088, 0, 0.0082, 0.07), ...sack(0.0085, 0.002, 0.0074, -0.1));
+      parts.push({ geo: lathe([[0.0026, 0], [0.0068, 0.0035], [0.0072, 0.009], [0.0024, 0.0145], [0.0042, 0.0175], [0, 0.0155]], 7).rotateZ(-1.45).scale(1, 0.8, 1).translate(-0.007, 0.0056, 0.0145), color: '#ffffff', tint: 1, round: true, grad: [0.72, 1.06, 0, 0.012] });
       break;
     }
     case 'feixes': {
@@ -197,7 +210,9 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
       parts.push({ geo: taperBox(0.0125, 0.027, 0.0095, 0.78).translate(0, 0.0035, 0), color: '#ffffff', tint: 1, grad: [0.78, 1.08, 0.0035, 0.031] });
       parts.push({ geo: box(0.0135, 0.003, 0.0105, 0, 0.0295, 0), color: '#ffffff', tint: 1 });
       parts.push({ geo: box(0.0068, 0.0075, 0.0008, 0, 0.0165, 0.0046), color: '#efe6cf' });
-      for (const [x, c] of [[-0.006, '#d9a3c0'], [0.0055, '#f0d86a']] as const) parts.push({ geo: new THREE.OctahedronGeometry(0.0026, 0).translate(x, 0.005, 0.0085), color: c });
+      // Touceira ao pé, com as flores por cima dela.
+      parts.push(tuft(0.0052, [-0.0045, 0.0052, 0.009], 91, 1, { color: '#6f8f4a', s: [1.3, 0.8, 0.8] }), tuft(0.0044, [0.0055, 0.0048, 0.0088], 92, 1, { color: '#7d9a52', s: [1.2, 0.8, 0.8] }));
+      for (const [x, y, z, c] of [[-0.0068, 0.0098, 0.0102, '#d9a3c0'], [-0.002, 0.0106, 0.0108, '#d9a3c0'], [0.0052, 0.0094, 0.011, '#f0d86a'], [0.0086, 0.0084, 0.0092, '#f0d86a']] as const) parts.push({ geo: new THREE.ConeGeometry(0.0021, 0.0014, 5).rotateX(Math.PI).translate(x, y, z), color: c });
       break;
     }
     case 'cerca': {

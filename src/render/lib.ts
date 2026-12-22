@@ -43,6 +43,7 @@ import { folkFigure, type Tool } from './kits/gente';
 import { trainFigure, vehicleFigure, vehicleScale, type VehicleLook, type VehiclePart } from './kits/veiculos';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
+import * as ofi from './kits/oficios';
 import * as cap from './kits/capadocia';
 import { tufoCenterParts } from './kits/capadocia';
 import { CARVED_ROOFS, carvedParts, carvedTop, type CarvedRoof } from './kits/escavadas';
@@ -819,7 +820,7 @@ function persianaTrim(style: BodyStyle, w: number, h: number, d: number): Part[]
     parts.push({ geo: new THREE.CylinderGeometry(0.0035, 0.0035, 0.0025, 6, 1, true).rotateZ(Math.PI / 2).translate(0.0012, h - 0.013, d / 2 + 0.021), color: '#3a3430' });
     parts.push({ geo: box(0.0008, 0.032, 0.0008, 0, h - 0.045, d / 2 + 0.0245), color: '#cfc2a0' });
   } else if (style === 'long') {
-    parts.push(...prov.treilleParts(TOOLS, d / 2, 0.064, 0.064));
+    parts.push(...prov.treilleParts(d / 2, 0.064, 0.064));
   } else if (style === 'sobrado') {
     // Cunhais: blocos de pedra de comprimento alternado, planos sobre a fachada da porta.
     const n = 5, bh = h / n;
@@ -3550,70 +3551,7 @@ export const MURETA_LEN = 0.14;
 
 function specialsFor(theme: Theme, walls: string, roofs: string) {
   const wood = theme.trunk;
-  const logs: Part[] = [];
-  for (let i = 0; i < 5; i++) {
-    const row = i < 3 ? 0 : 1;
-    const z = row === 0 ? (i - 1) * 0.019 : (i - 3.5) * 0.019;
-    logs.push({ geo: cyl(0.009, 0.009, 0.08, 6).rotateX(Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0.009 + row * 0.016, z), color: wood, grad: [0.8, 1.1, 0, 0.03] });
-  }
-  logs.push({ geo: cyl(0.014, 0.016, 0.02, 7, 0.07, 0, 0.04), color: wood });
-  // Galpão da serra, com telhado de uma água: o elemento alto que faz a serraria ler de longe.
-  // Na serraria, a parede acompanha a inclinação da cobertura até a face inferior.
-  const shed = box(0.07, 0.085, 0.06, -0.02, 0, -0.07);
-  if (gardenStudy) {
-    const pos = shed.getAttribute('position');
-    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0) pos.setY(i, 0.113 - Math.tan(0.38) * (pos.getZ(i) + 0.07));
-  }
-  logs.push({ geo: shed, color: walls });
-  logs.push({ geo: box(0.086, 0.006, 0.084).rotateX(0.38).translate(-0.02, 0.112, -0.07), color: roofs });
-  logs.push({ geo: box(0.004, 0.04, 0.03, 0.016, 0.02, -0.07), color: DOOR });
-
-  const fence: Part[] = [];
-  const N = 10;
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    const a2 = ((i + 1) / N) * Math.PI * 2;
-    const R = 0.12;
-    fence.push({ geo: box(0.006, 0.03, 0.006, Math.cos(a) * R, 0, Math.sin(a) * R), color: wood });
-    const mx = (Math.cos(a) + Math.cos(a2)) * R * 0.5, mz = (Math.sin(a) + Math.sin(a2)) * R * 0.5;
-    const len = 2 * R * Math.sin(Math.PI / N);
-    fence.push({ geo: box(len, 0.004, 0.003, 0, 0.02, 0).rotateY(-(a + a2) / 2 + Math.PI / 2).translate(mx, 0, mz), color: wood });
-  }
-  fence.push({ geo: box(0.03, 0.012, 0.012, 0.06, 0, 0.02), color: '#8a7a6a' });
-  // Mastro com flâmula no meio do pasto (de longe, o cercado baixo some).
-  fence.push({ geo: cyl(0.003, 0.004, 0.16, 5, -0.03, 0, -0.02), color: wood }, { geo: flagGeo(0.07, 0.038, 0.14).translate(-0.03, 0, -0.02), color: roofs });
-
-  // Mureta baixa de pedra dos quintais da vila (item 3.1): corpo e capa um pouco mais clara; a cor é da instância.
-  const mureta: Part[] = [
-    { geo: box(MURETA_LEN, 0.018, 0.012), color: '#ffffff', tint: 1 },
-    { geo: box(MURETA_LEN + 0.006, 0.005, 0.018, 0, 0.018, 0), color: '#f4f0e8', tint: 0.75 },
-  ];
-
-  const apiary: Part[] = [];
-  for (const [x, z] of [
-    [-0.04, 0],
-    [0, 0.03],
-    [0.04, -0.005],
-  ]) {
-    apiary.push({ geo: box(0.024, 0.006, 0.024, x, 0, z), color: '#6a4a32' });
-    apiary.push({ geo: box(0.022, 0.026, 0.022, x, 0.006, z), color: '#f3e3b0' });
-    apiary.push({ geo: box(0.026, 0.005, 0.026, x, 0.032, z), color: '#c9a24a' });
-  }
-  // Colmeias de palha altas sobre um banco: dão altura ao conjunto.
-  apiary.push({ geo: box(0.07, 0.04, 0.026, 0, 0, -0.04), color: '#6a4a32' });
-  for (const x of [-0.018, 0.018]) {
-    apiary.push({ geo: cyl(0.016, 0.019, 0.045, 8, x, 0.04, -0.04), color: '#d8b45a', grad: [0.85, 1.05, 0.04, 0.085] });
-    apiary.push({ geo: cone(0.017, 0.04, 8, x, 0.085, -0.04), color: '#c9a24a' });
-  }
-
-  const granary: Part[] = [
-    { geo: cyl(0.04, 0.042, 0.13, 10, -0.03, 0, 0), color: walls },
-    { geo: cone(0.046, 0.05, 10, -0.03, 0.13, 0), color: roofs },
-    { geo: cyl(0.032, 0.034, 0.1, 10, 0.045, 0, 0.02), color: walls },
-    { geo: cone(0.037, 0.04, 10, 0.045, 0.1, 0.02), color: roofs },
-    { geo: box(0.012, 0.03, 0.004, -0.03, 0, 0.041), color: DOOR },
-  ];
-
+  const c: ofi.OficioColors = { wall: walls, roof: roofs, wood, stone: theme.rock, win: theme.window, door: DOOR };
   const station: Part[] = [
     { geo: box(0.2, 0.012, 0.06), color: '#9a9082' },
     ...[-0.06, 0.06].flatMap((x) => [0.018, -0.018].map((z) => ({ geo: box(0.004, 0.05, 0.004, x, 0.012, z), color: wood }))),
@@ -3622,81 +3560,30 @@ function specialsFor(theme: Theme, walls: string, roofs: string) {
     { geo: box(0.02, 0.012, 0.004, 0.06, 0.03, 0.004), color: theme.window, glow: 1 },
   ];
 
-  const silo: Part[] = [
-    { geo: cyl(0.03, 0.032, 0.16, 10), color: '#c9ccd2' },
-    { geo: cone(0.034, 0.04, 10, 0, 0.16), color: '#8a9098' },
-    { geo: box(0.05, 0.05, 0.04, 0.05, 0, 0), color: walls },
-  ];
-
-  // Poço da praça: mureta de pedra, dois esteios, telhadinho e balde.
-  const well: Part[] = [
-    { geo: cyl(0.026, 0.028, 0.022, 9), color: theme.rock, grad: [0.8, 1.05, 0, 0.022] },
-    { geo: cyl(0.019, 0.019, 0.004, 9, 0, 0.019), color: '#2f3a44' },
-    { geo: box(0.004, 0.06, 0.004, 0.022, 0.0, 0), color: wood },
-    { geo: box(0.004, 0.06, 0.004, -0.022, 0.0, 0), color: wood },
-    { geo: cyl(0.003, 0.003, 0.05, 5).rotateZ(Math.PI / 2).translate(0, 0.05, 0), color: wood },
-    { geo: new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(0.058, 0.022, 0.05 / 1.732).translate(0, 0.068, 0), color: roofs },
-    { geo: cyl(0.006, 0.005, 0.009, 6, 0.008, 0.03, 0), color: '#6a4a32' },
-  ];
-
-  // --- Peças especiais: maiores que as construções das interações, para lerem de longe.
-  /** Telhado de duas águas: prisma de `w` (ao longo de x) por `d`, com cumeeira a `h` acima de `y`. */
-  const gable = (w: number, d: number, h: number, y: number, x = 0, z = 0) => new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(w, h * 1.5, d / 1.732).translate(x, y + h * 0.5, z);
-  // Estação grande: saguão comprido, torre do relógio e cobertura da plataforma (o trilho passa em +z).
-  const bigStation: Part[] = [
-    { geo: box(0.32, 0.012, 0.2, 0, 0, 0.02), color: '#9a9082' },
-    { geo: box(0.22, 0.085, 0.09, 0, 0.012, -0.03), color: walls, grad: [0.85, 1.05, 0.012, 0.1] },
-    { geo: gable(0.24, 0.11, 0.05, 0.097, 0, -0.03), color: roofs },
-    { geo: box(0.05, 0.17, 0.05, -0.06, 0.012, -0.03), color: walls },
-    { geo: cone(0.042, 0.06, 4, -0.06, 0.182, -0.03).rotateY(Math.PI / 4), color: roofs },
-    { geo: cyl(0.016, 0.016, 0.004, 10).rotateX(Math.PI / 2).translate(-0.06, 0.15, -0.003), color: '#f5ecd2', glow: 0.6 },
-    ...[-0.09, -0.03, 0.03, 0.09].map((x) => ({ geo: box(0.026, 0.034, 0.004, x, 0.04, 0.016), color: theme.window, glow: 1 })),
-    { geo: box(0.03, 0.05, 0.004, 0.0, 0.012, 0.017), color: DOOR },
-    ...[-0.12, -0.04, 0.04, 0.12].map((x) => ({ geo: box(0.005, 0.07, 0.005, x, 0.012, 0.085), color: wood })),
-    { geo: box(0.29, 0.008, 0.08, 0, 0.082, 0.07).rotateX(-0.12).translate(0, 0.008, 0), color: roofs },
-  ];
-  // Moinho d'água: casa de pedra com andar de madeira e telhado alto; a roda é um kit à parte (gira).
-  const bigMill: Part[] = [
-    { geo: box(0.13, 0.06, 0.12), color: theme.rock, grad: [0.8, 1.05, 0, 0.06] },
-    { geo: box(0.13, 0.07, 0.12, 0, 0.06), color: walls, grad: [0.9, 1.05, 0.06, 0.13] },
-    { geo: gable(0.15, 0.14, 0.08, 0.13), color: roofs },
-    { geo: box(0.004, 0.04, 0.03, 0.066, 0.0, 0.0), color: DOOR },
-    ...[-0.03, 0.03].map((z) => ({ geo: box(0.004, 0.022, 0.02, 0.066, 0.08, z), color: theme.window, glow: 1 })),
-    { geo: box(0.05, 0.06, 0.004, 0, 0.13, 0.06), color: walls },
-    { geo: box(0.08, 0.01, 0.03, 0.1, 0.1, 0), color: wood },
-  ];
-  // Farol numa ilhota de pedra no meio do lago: torre listrada, varanda e lanterna que acende à noite.
-  const lighthouse: Part[] = [
-    { geo: jitter(cyl(0.1, 0.13, 0.08, 9), 0.012, 11), color: theme.rock, grad: [0.7, 1.05, 0, 0.08] },
-    { geo: cyl(0.055, 0.06, 0.012, 10, 0, 0.08), color: theme.rock },
-  ];
-  for (let i = 0; i < 5; i++) {
-    const y = 0.092 + i * 0.056, r0 = 0.05 - i * 0.004;
-    lighthouse.push({ geo: cyl(r0 - 0.004, r0, 0.056, 12, 0, y), color: i % 2 ? roofs : '#f4efe6', grad: [0.9, 1.05, y, y + 0.056] });
-  }
-  const top = 0.092 + 5 * 0.056;
-  lighthouse.push(
-    { geo: cyl(0.05, 0.05, 0.008, 12, 0, top), color: '#3a3634' },
-    { geo: cyl(0.03, 0.03, 0.05, 8, 0, top + 0.008), color: '#fff2c0', glow: 1 },
-    { geo: cone(0.04, 0.04, 10, 0, top + 0.058), color: roofs },
-    { geo: oct(0.007).translate(0, top + 0.102, 0), color: '#3a3634' },
-  );
 
   return {
-    'special:station': kit(bigStation),
-    'special:watermill': kit(bigMill),
-    'special:lighthouse': kit(lighthouse),
-    well: kit(well),
-    logs: kit(logs),
-    ...(gardenStudy ? { woodpile: kit(logs.slice(0, 5)) } : {}),
-    fence: kit(fence),
-    mureta: kit(mureta),
-    apiary: kit(apiary),
-    granary: kit(granary),
+    'special:station': ofi.stationGeometry(PRIMS, c),
+    'special:watermill': ofi.watermillGeometry(PRIMS, c),
+    'special:lighthouse': ofi.lighthouseGeometry(PRIMS, c),
+    well: ofi.wellGeometry(PRIMS, c),
+    logs: ofi.lumberGeometry(PRIMS, c),
+    ...(gardenStudy ? { woodpile: woodpileGeometry(wood) } : {}),
+    fence: ofi.pastureGeometry(PRIMS, c, flagGeo(0.07, 0.038, 0.14)),
+    mureta: ofi.muretaGeometry(PRIMS, MURETA_LEN),
+    apiary: ofi.apiaryGeometry(PRIMS, c),
+    granary: ofi.granaryGeometry(PRIMS, c),
     station: kit(station),
-    silo: kit(silo),
+    silo: ofi.siloGeometry(PRIMS, c),
     wheel: wheelGeometry(wood),
   };
+}
+
+/** Pilha de toras do quintal (`?jardins=vivos`). */
+function woodpileGeometry(wood: Col) {
+  return kit(Array.from({ length: 5 }, (_, i) => {
+    const row = i < 3 ? 0 : 1, z = row === 0 ? (i - 1) * 0.019 : (i - 3.5) * 0.019;
+    return { geo: cyl(0.009, 0.009, 0.08, 6).rotateX(Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0.009 + row * 0.016, z), color: wood, grad: [0.8, 1.1, 0, 0.03] as [number, number, number, number] };
+  }));
 }
 
 // ---------------------------------------------------------------- instâncias
@@ -3925,6 +3812,7 @@ export class Lib {
     // Marcos: o do tema (`landmark`) e os outros (`landmarks`, lote `landmark:<i>`). Os do ateliê (A7) levam o material dos esculpidos
     // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`World.setFarTrees`).
     this.softKeys.clear();
+    for (const k of ['special:station', 'special:watermill', 'special:lighthouse', 'logs', 'apiary', 'silo', 'granary', ...(theme.mill === 'granary' ? ['mill'] : [])]) this.softKeys.add(k);
     this.crag = false;
     const marks: [string, Landmark, [string, string, string]][] = [['landmark', theme.landmark, theme.landmarkColors], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind, m.colors] as [string, Landmark, [string, string, string]])];
     for (const [key, kind, colors] of marks) {
