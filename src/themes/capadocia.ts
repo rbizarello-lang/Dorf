@@ -179,7 +179,7 @@ export const capadocia: Theme = {
     animals: ['#3a302a', '#e8dcc8', '#8a6a4a'], fauna: { donkey: ['#8a7a6a', '#6a5a4a', '#a89a8a'] }, ground: { chamine: ['#e2bc98', '#dcaa82', '#e8c8a8'] }, markTints: null,
   },
   // Agulhas de tufo soltas no prado: a paisagem das chaminés de fada vai além das peças com relevo.
-  groundKits: [{ kit: 'chamine', chance: 0.45, colors: ['#b47c5a', '#a87050', '#bd8866'], count: [1, 1] }],
+  groundKits: [{ kit: 'chamine', chance: 0.45, colors: ['#c18c69', '#b67f5d', '#ca9774'], count: [1, 1] }],
   // Anacronismo pedido pelo Roger: os balões da Capadócia de hoje, à deriva no vento da manhã.
   balloons: { colors: ['#d23a2a', '#e8a62b', '#2f6fb8', '#3f9a5a', '#9a4ea8', '#e46a2a'], n: [4, 6] },
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.

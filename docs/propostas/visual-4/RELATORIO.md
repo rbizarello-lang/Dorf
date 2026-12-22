@@ -107,8 +107,8 @@ Pranchas (antes à esquerda, depois à direita, semente 11, 45 peças): `temas-7
 | Oriente | garça do arrozal | 10,7 | 17,3 |
 | Oriente | hazakake | 5,7 | 18,0 |
 | Oriente | lago das carpas | 12,1 | 27,8 |
-| Brasil | zebu | 8,4 | 16,1 |
-| Brasil | ema | 13,9 | 16,0 |
+| Brasil | zebu | 8,4 | 12,6 |
+| Brasil | ema | 13,9 | 14,4 |
 | Brasil | tamanduá | 12,7 | 18,7 |
 | Brasil | ermida | 15,7 | 15,5 |
 | Inverno | rena | 13,9 | 15,0 |
@@ -117,11 +117,11 @@ Pranchas (antes à esquerda, depois à direita, semente 11, 45 peças): `temas-7
 | Alpes | cabrito-montês | 12,6 | 13,8 |
 | Alpes | pato | 8,4 | 15,1 |
 | Alpes | marmota | 22,6 | 22,2 |
-| Provença | ovelha | 10,2 | 14,1 |
-| Provença | cabra | 10,8 | 16,8 |
-| Provença | borie | 5,5 | 15,7 |
+| Provença | ovelha | 10,2 | 14,0 |
+| Provença | cabra | 10,8 | 16,4 |
+| Provença | borie | 5,5 | 14,8 |
 | Provença | pombal | 15,4 | 15,5 |
-| Provença | abadia (segredo) | 9,5 | 15,7 |
+| Provença | abadia (segredo) | 9,5 | 13,1 |
 | Nova Inglaterra | vaca | 12,9 | 18,6 |
 | Capadócia | cabra | 12,6 | 16,0 |
 | Capadócia | burro | 12,6 | 15,2 |
@@ -131,3 +131,11 @@ Pranchas (antes à esquerda, depois à direita, semente 11, 45 peças): `temas-7
 **Abaixo do alvo:** íbis do Egito (cerca de 10: o kit é quase todo poça e papiro) e as árvores anciãs (sicômoro, oliveira e plátano, cerca de 12: copa sobre mata, não mexidas). Cabrito-montês, ermida, pombal, abadia, nilômetro e pilone ficam no limite. Esfinge, pirâmide, cairn e a garça da margem do Oriente não apareceram nesse tabuleiro e não foram medidos (cores deles sem mudança).
 
 **Atenção ao olhar:** ovelha e zebu agora leem como pontos brancos fortes na ilha inteira. Se for demais, baixar o `0.95` do clareado em `materials.ts` (com 0,75 o zebu fica em 12). Sem medida em GPU real nem rodada de WebGPU.
+
+Prancha: `bichos-e-marcos.jpg` (Brasil e Provença, recorte da vista de jogo, antes à esquerda). Brasil e Provença foram medidos na versão final. Os outros são da primeira versão, com o clareado mais forte (0,95, hoje 0,7) e a chaminé de fada mais escura: os bichos claros e a chaminé ficam um pouco abaixo do número da tabela. O clareado baixou porque ovelha e zebu liam como pontos brancos fortes.
+
+**No mesmo PR:**
+
+- **Pé das montanhas** (`paintedFoot`, `RANGE.footFar`, `RANGE.ring`): o pé dos maciços usa a cor média do entorno pintado e volta ao fundo na mesma distância que ele. Antes ficava um anel claro em volta de cada montanha. Volta com `#campo=base`. Prancha: `pe-das-montanhas.jpg`.
+- **Conserto:** a variação fina do gelo e do arrozal (`fine` e `grain` no material do chão) nascia dentro do ramo das tulipas e lia zero nos outros temas.
+- A relva da falésia da várzea do Egito (leva 3, `floodplain.field`) não tem chave própria.
