@@ -54,3 +54,29 @@ Também saíram das revisões: as plantas pisam na malha desenhada, nenhuma casa
 
 - A cordilheira em volta dos temas (`relief.range`) e os platôs não mudaram: o pedido era das montanhas de dentro do tabuleiro.
 - Medida em GPU real, adiada por decisão do Roger de 22/12.
+
+# Segunda rodada (22/12/2026, noite)
+
+Pedido do Roger: "Melhorou, mas ainda podemos avançar." Um agente Sonnet avaliou e propôs, outro agente criticou, e o Opus consolidou em `PLANO-2.md`.
+
+## O que mudou
+
+- **Serras por família** (`src/render/serra.ts`, campo `relief.form` do tema): `alpina` (Alpes, Inverno), `mesa` (Brasil), `cuesta` (Provença), `velha` (Nova Inglaterra) e `pilares` (Oriente). O relevo é um campo de altura, e a malha gasta os triângulos onde a forma muda (`triangulate.ts`), com a versão de longe tirada do mesmo campo.
+- **Neve e mata por pixel:** a borda nítida não segue mais as facetas; a calha escurece e a crista clareia (`cragCover*` em `materials.ts`).
+- **Clareira:** as árvores do pé da serra baixam ou saem, e as pedras ficam menores e enterradas. Os sorteios da peça são os mesmos.
+- **Lago congelado:** saiu o véu de neve que a estação punha sobre o gelo. Entraram margem turquesa, gelo mais fundo no meio, fraturas longas com uma segunda leitura abaixo da superfície e línguas de neve com relevo. O gelo vai até a borda da peça, e a margem junto a outro lago depende só da borda comum.
+- **Malha do gelo:** triângulos vizinhos agora se dividem igual e sobem o mesmo tanto (`Buf.drape`, `even`). As frestas entre eles apareciam como fios pontilhados.
+
+`?macico=base` volta às serras da primeira rodada, e `?lago=base` ao gelo dela. Nada mudou na regra, na pontuação, na sequência de peças nem no save.
+
+## O que foi tentado e não entrou
+
+- **Serra esculpida no Blender com erosão:** bonita sozinha, mas no jogo mostrava metade da rocha de hoje acima do sopé (0,219 contra 0,441) e lia como um punhado de agulhas.
+- **Gelo quase preto:** passava por água, que é borda estrita; quem joga precisa separar os dois num relance.
+- **Textura nova para as fraturas:** o material do chão já usa 15 das 16 garantidas; elas foram para o alfa livre da `brushTex`.
+
+## O que ficou de fora
+
+- Cordilheira em volta dos temas e platôs, como na primeira rodada.
+- Medida em placa de vídeo, adiada por decisão do Roger de 22/12.
+- Em ângulo raso ainda se vê um fio fino em algumas divisas de peça sobre o gelo.

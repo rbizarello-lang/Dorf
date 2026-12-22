@@ -24,7 +24,7 @@ Pedido do Roger (22/12/2026): "Melhorou, mas ainda podemos avançar", com um age
 
 8. Clareira: a mata do pé fica baixa e rareia, sem mudar os sorteios da peça.
 9. Pedras do pé menores e enterradas.
-10. Três famílias de forma, campo do tema: **alpina** (Alpes, Inverno), **mesa** (Brasil, Provença) e **velha** (Nova Inglaterra, Oriente). Mais larga que alta, com a rocha visível acima do sopé nunca menor que a de hoje.
+10. Três famílias de forma, campo do tema: **alpina** (Alpes, Inverno), **mesa** (Brasil, Provença) e **velha** (Nova Inglaterra, Oriente). Mais larga que alta, com a rocha visível acima do sopé nunca menor que a de hoje. *(Na execução viraram cinco: a Provença ficou com o penhasco inclinado, `cuesta`, e o Oriente com os pilares, `pilares`; a chapada não servia ao calcário e a serra velha não lia como as montanhas do Oriente.)*
 11. Neve e mata decididas por pixel, calha escura e crista clara; a montanha do túnel dos Alpes, que lê a cor da malha, continua certa.
 
 ## Fora desta rodada
