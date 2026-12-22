@@ -1,3 +1,4 @@
+import { foliageStudy } from '../boardClarity';
 import type { Part } from '../lib';
 import type { TreeGeo } from '../../themes/types';
 import { bole, bough, crown, parts, roots, rnd, skirt, tuft, type Col, type Lod, type V3 } from './arvore';
@@ -152,6 +153,8 @@ export function conifera(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
         bole(mast, 0.02, 0.006, '#5c4a40', lod, { flare: 0.8, light: [0.8, 1.05] }),
         roots(3, 0.018, 0.04, '#5c4a40', lod, 18),
         trays.map(([y, r, off, a], i) => {
+          // Mantém as cinco alturas mesmo de longe. Só os anéis menores perdem uma ponta.
+          if (foliageStudy && lod === 2) return tuft(r, [Math.cos(a) * Math.abs(off), y, Math.sin(a) * Math.abs(off)], 150 + i, lod, { s: [1.28, 0.34, 0.98], light: [0.72 + i * 0.03, 1.1], flat: 0.4, small: i > 0 });
           const at: V3 = [Math.cos(a) * Math.abs(off), y, Math.sin(a) * Math.abs(off)];
           return [bough([0.002, y - 0.012, 0], at, 0.005, 0.003, '#5c4a40', lod, 0.004), crown(r, at, 150 + i, lod, { s: [1.28, 0.3, 0.98], sprigs: i < 3 ? 1 : 0, sprig: 0.45, light: [0.72 + i * 0.03, 1.1], up: 0.1, flat: 0.5 })];
         }).flat(),

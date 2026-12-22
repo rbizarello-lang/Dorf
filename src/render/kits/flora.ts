@@ -2,6 +2,7 @@ import { baseCrowns } from '../crowns';
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
 import { tuft } from './arvore';
+import { foliageStudy } from '../boardClarity';
 
 // Árvores-assinatura dos temas (estudo da vegetação, docs/propostas/vegetacao/). Cada tema tinha a mata montada com as
 // mesmas formas genéricas (conífera de três saias, copa redonda, álamo em coluna) e só a cor mudava; aqui ficam as
@@ -479,7 +480,8 @@ const BUD_R = 0.062;
  * arbusto. De perto, 20 faces; de longe (`far`), 8, no mesmo lugar e do mesmo tamanho.
  */
 function bud(r: number, at: V3, seed: number, far: boolean, s: V3 = [1, 1, 1], flat = 0.45): Part {
-  const p = tuft(BUD_R, [0, 0, 0], seed, far ? 2 : 1, { s, lobes: 0.3, flat, light: [0.7, 1.12] });
+  // Base mais fechada, topo iluminado e transição curta até o chão.
+  const p = tuft(BUD_R, [0, 0, 0], seed, far ? 2 : 1, { s, lobes: 0.3, flat: foliageStudy ? flat * 0.46 : flat, light: foliageStudy ? [0.54, 1.14] : [0.7, 1.12] });
   p.geo.scale(r / BUD_R, r / BUD_R, r / BUD_R).translate(at[0], at[1], at[2]);
   return p;
 }
@@ -519,12 +521,224 @@ function bushBefore(geo: BushGeo | undefined, far: boolean, accent: Col): Part[]
   return null;
 }
 
+type BushLobe = [radius: number, center: V3, scale: V3, yaw: number];
+
+function bushMass(lobes: BushLobe[], seed: number, far: boolean): Part[] {
+  return lobes.flatMap(([r, at, s, yaw], i) => {
+    const grad: Grad = [0.52, 1.05, at[1] - r * s[1], at[1] + r * s[1]];
+    if (far) {
+      const p = tuft(BUD_R, [0, 0, 0], seed + i * 17, 2, {
+        s, flat: 0.14, lobes: 0.25, light: [0.52, 1.01],
+      });
+      p.geo.scale(r / BUD_R, r / BUD_R, r / BUD_R).rotateY(yaw).translate(...at);
+      return [p];
+    }
+    // Anéis deslocados quebram a linha regular sem abrir juntas entre as faces.
+    const geo = new THREE.SphereGeometry(r, 7, 4);
+    const pos = geo.attributes.position;
+    for (let v = 0; v < pos.count; v++) {
+      const x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v);
+      const a = Math.atan2(z, x);
+      const j = 1 + 0.16 * Math.sin(a * 3 + y / r * 2.7 + seed + i)
+        + 0.09 * Math.cos(a * 5 + y / r * 3.3 + yaw);
+      const upper = Math.max(0, y / r);
+      pos.setXYZ(v, x * j + upper * r * 0.16, y + Math.hypot(x, z) * (j - 1) * 0.38, z * j);
+    }
+    geo.scale(...s).rotateY(yaw).translate(...at);
+    const collar: V3 = [at[0], at[1] + r * s[1] * 0.51, at[2]];
+    return [
+      { geo, color: '#fff', tint: 1, grad },
+      ...bushRosette(collar, 4, r * Math.max(s[0], s[2]) * 1.07, r * 0.16, r * 0.25, yaw + i * 0.73),
+    ];
+  });
+}
+
+function bushShoot(from: V3, to: V3, radius: number, tint = 0): Part {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  const direction = new THREE.Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]).normalize();
+  const rotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+  return {
+    geo: new THREE.ConeGeometry(radius, length, 3, 1, true)
+      .translate(0, length / 2, 0).applyQuaternion(rotation).translate(...from),
+    color: tint ? '#fff' : '#62503a', tint,
+    grad: [0.58, 0.96, from[1], to[1]],
+  };
+}
+
+/** Folha dobrada em torno da nervura, com a ponta curvada para baixo. */
+function bushLeaf(at: V3, a: number, length: number, width: number, rise: number, shade = 1): Part {
+  const c = Math.cos(a), s = Math.sin(a);
+  const point = (t: number, w: number, y: number): V3 =>
+    [at[0] + c * length * t - s * w, at[1] + rise * t + y, at[2] + s * length * t + c * w];
+  const center = point(0.47, 0, width * 0.56);
+  const left = point(0.40, -width, -width * 0.17);
+  const right = point(0.53, width * 0.85, -width * 0.27);
+  const tip = point(1, width * 0.20, -width * 0.66);
+  return {
+    geo: flat(at, right, center, at, center, left, center, right, tip, left, center, tip),
+    color: '#fff', tint: 1,
+    grad: [shade * 0.70, shade * 1.12, at[1] - width, at[1] + rise + width],
+  };
+}
+
+function bushRosette(at: V3, count: number, length: number, width: number, rise: number, yaw: number): Part[] {
+  return Array.from({ length: count }, (_, i) =>
+    bushLeaf(at, yaw + i * 2.39996, length * (0.73 + (i % 4) * 0.12), width, rise * (0.72 + (i % 3) * 0.23), 0.86 + (i % 4) * 0.09));
+}
+
+function studySumac(far: boolean, accent: Col): Part[] {
+  const tops: V3[] = [[-0.029, 0.042, 0.012], [0.018, 0.071, -0.014], [0.037, 0.054, 0.022]];
+  return tops.flatMap((top, i) => {
+    const root: V3 = [0.002, -0.008, 0];
+    const knee: V3 = [top[0] * 0.42, top[1] * 0.51, top[2] * 0.69];
+    const fruit: V3 = [top[0] * 1.06, top[1] + 0.007, top[2] * 1.04];
+    const head = (radius: number, height: number, at: V3, sides: number): Part => ({
+      geo: new THREE.ConeGeometry(radius, height, sides, 1, true).rotateZ(i === 1 ? -0.16 : 0.29).translate(...at),
+      color: accent, grad: [0.61, 1.04, top[1], top[1] + 0.04],
+    });
+    if (far) {
+      const a = 0.7 + i * 2.3;
+      return [
+        bushShoot(root, top, 0.005),
+        { geo: frond(0.007, 0.013, 0.035, a, 0.014, top), color: '#fff', tint: 1 },
+        head(0.01, 0.037, [fruit[0], fruit[1] + 0.015, fruit[2]], 3),
+      ];
+    }
+    const parts = [
+      { geo: limb(root, knee, 0.0047, 0.0035, 3), color: '#62503a' },
+      { geo: limb(knee, fruit, 0.0035, 0.0022, 3), color: '#72553d' },
+      head(0.008, 0.033, [fruit[0], fruit[1] + 0.014, fruit[2]], 5),
+    ];
+    // Bagas sobrepostas e cada vez menores, presas ao mesmo eixo do cacho.
+    for (let j = 0; j < 6; j++) {
+      const a = j * 2.39996 + i;
+      const spread = 0.007 * (1 - j * 0.088);
+      const at: V3 = [fruit[0] + Math.cos(a) * spread, fruit[1] + 0.004 + j * 0.0037, fruit[2] + Math.sin(a) * spread];
+      parts.push({ geo: new THREE.TetrahedronGeometry(0.0055 - j * 0.00040).rotateY(a).translate(...at), color: accent, grad: [0.72, 1.1, fruit[1], fruit[1] + 0.031] });
+    }
+    // Duas folhas compostas, com folíolos opostos e um terminal.
+    for (let j = 0; j < 2; j++) {
+      const a = 0.65 + i * 2.32 + j * 2.66;
+      const base: V3 = j === 0 ? top : [(top[0] + knee[0]) / 2, (top[1] + knee[1]) / 2, (top[2] + knee[2]) / 2];
+      const along = (t: number): V3 => [base[0] + Math.cos(a) * 0.033 * t, base[1] + 0.006 * t, base[2] + Math.sin(a) * 0.033 * t];
+      parts.push(bushShoot(base, along(1), 0.0016, 1));
+      for (const t of [0.29, 0.62]) {
+        parts.push(bushLeaf(along(t), a - 0.91, 0.017 - t * 0.004, 0.0031, 0.004));
+        parts.push(bushLeaf(along(t + 0.055), a + 1.03, 0.017 - t * 0.004, 0.0034, 0.0035, 0.91));
+      }
+      parts.push(bushLeaf(along(0.85), a, 0.012, 0.0032, 0.002));
+    }
+    return parts;
+  });
+}
+export function bushStudy(geo: BushGeo | undefined, far: boolean, accent: Col): Part[] | null {
+  const parts = bushShape(geo, far, accent);
+  // A linha do morro varia entre as malhas de perto e de longe. Prolonga
+  // apenas a saia e as raízes, sem baixar as pontas nem deslocar as flores.
+  for (const { geo: shape } of parts ?? []) {
+    const p = shape.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      if (y < 0.014) p.setY(i, y - Math.min(0.018, (0.014 - y) * 0.9));
+    }
+  }
+  return parts;
+}
+
+function bushShape(geo: BushGeo | undefined, far: boolean, accent: Col): Part[] | null {
+  switch (geo) {
+    case undefined:
+    case 'round':
+      return bushMass([
+        [0.041, [-0.011, 0.032, -0.009], [1.05, 1.04, 0.95], 0.48],
+        [0.031, [0.027, 0.021, 0.013], [1.25, 0.86, 0.83], -0.56],
+        [0.024, [-0.038, 0.015, 0.016], [1.2, 0.78, 0.87], 0.69],
+        [0.022, [0.002, 0.013, -0.037], [0.97, 0.8, 1.21], 0.32],
+      ], 301, far);
+    case 'tufts': {
+      // A massa mais alta termina num ombro só. Os tufos de baixo atravessam a linha da neve.
+      const parts = bushMass([
+        [0.037, [-0.01, 0.027, -0.011], [1.11, 1.03, 0.92], 0.68],
+        [0.027, [0.027, 0.019, 0.011], [1.23, 0.82, 0.84], -0.54],
+        [0.023, [-0.032, 0.014, 0.022], [1.18, 0.78, 0.84], 0.76],
+      ], 221, far);
+      const roots: [V3, V3][] = [
+        [[-0.01, -0.012, -0.006], [-0.023, 0.041, -0.021]],
+        [[0.016, -0.011, 0.011], [0.048, 0.041, 0.02]],
+        [[-0.022, -0.013, 0.018], [-0.047, 0.029, 0.035]],
+      ];
+      roots.forEach(([root, tip], i) => {
+        parts.push(bushShoot(root, tip, 0.0061));
+        if (!far) parts.push(...bushRosette(tip, 4, 0.019, 0.0025, 0.007, i * 1.4));
+      });
+      return parts;
+    }
+    case 'cushion':
+      return bushMass([
+        [0.039, [-0.01, 0.015, -0.006], [1.38, 0.55, 0.96], 0.53],
+        [0.026, [0.035, 0.011, 0.018], [1.27, 0.56, 0.92], -0.65],
+        [0.025, [-0.035, 0.01, 0.026], [1.22, 0.54, 0.89], 0.75],
+      ], 201, far);
+    case 'bloom': {
+      const parts = bushMass([
+        [0.039, [-0.012, 0.025, 0.006], [1.19, 0.86, 1.02], 0.33],
+        [0.028, [0.027, 0.022, -0.014], [1.12, 0.83, 0.93], -0.51],
+      ], 211, far);
+      const heads: V3[] = [[-0.014, 0.058, 0.005], [0.026, 0.044, -0.014], [-0.033, 0.048, 0.027], [0.012, 0.051, 0.021], [-0.029, 0.054, -0.012]];
+      heads.slice(0, far ? 2 : heads.length).forEach((at, i) => {
+        if (far) {
+          parts.push({ geo: new THREE.OctahedronGeometry(0.014).scale(1, 0.39, 1).translate(...at), color: accent });
+          return;
+        }
+        for (let j = 0; j < 5; j++) {
+          const petal = bushLeaf(at, j * Math.PI * 0.4 + i, 0.010 + (j % 2) * 0.003, 0.004, 0.003);
+          parts.push({ ...petal, color: accent, tint: 0 });
+        }
+        parts.push({ geo: new THREE.OctahedronGeometry(0.0031).scale(1, 0.73, 1).translate(at[0], at[1] + 0.002, at[2]), color: '#e8ad64' });
+      });
+      return parts;
+    }
+    case 'thorn': {
+      const parts = bushMass([
+        [0.029, [-0.006, 0.012, -0.002], [1.18, 0.62, 0.84], 0.45],
+        [0.022, [0.02, 0.011, 0.013], [1.21, 0.6, 0.78], -0.64],
+      ], 251, far);
+      const tips: V3[] = [[-0.043, 0.062, -0.008], [0.014, 0.085, -0.022], [0.047, 0.05, 0.019], [-0.015, 0.063, 0.036]];
+      tips.forEach((tip, i) => {
+        const knee: V3 = [tip[0] * 0.57, tip[1] * 0.68, tip[2] * 0.39];
+        const root: V3 = [i * 0.006 - 0.011, 0.004, 0.002];
+        parts.push(bushShoot(root, far ? tip : knee, 0.008, far ? 0.75 : 0));
+        if (!far) {
+          parts.push(bushShoot([knee[0] * 0.69, knee[1] * 0.72, knee[2] * 0.69], tip, 0.004));
+          parts.push(...bushRosette(knee, 3, 0.019, 0.0028, 0.009, i * 1.4));
+        }
+      });
+      return parts;
+    }
+    case 'sumac':
+      return studySumac(far, accent);
+    case 'rosette': {
+      const at: V3 = [0.004, 0.043, 0];
+      const parts: Part[] = [bushShoot([0, -0.009, 0], [0.004, 0.063, 0], 0.012)];
+      parts.push(...bushRosette(at, far ? 4 : 9, 0.048, 0.0052, 0.023, 0.7));
+      if (!far) parts.push(...bushRosette(at, 6, 0.038, 0.0044, 0.048, 1.9));
+      return parts;
+    }
+    default:
+      return null;
+  }
+}
+
 /** A moita é das de tufos (e não a de antes nem uma das formas abertas)? */
 export const bushIsMini = (geo: BushGeo | undefined) => !BUSH_BASE && (geo === undefined || geo === 'round' || geo === 'cushion' || geo === 'tufts' || geo === 'bloom');
 
 /** Arbusto do tema. `accent` é a cor fixa da flor ou do fruto. Sem `geo` (ou `round`), a moita redonda de três tufos. */
 export function bushParts(geo: BushGeo | undefined, far: boolean, accent: Col = '#d8527a'): Part[] | null {
   if (BUSH_BASE && (geo === undefined || geo === 'round' || geo === 'cushion' || geo === 'tufts' || geo === 'bloom')) return bushBefore(geo, far, accent);
+  if (foliageStudy && !BUSH_BASE) {
+    const parts = bushStudy(geo, far, accent);
+    if (parts) return parts;
+  }
   switch (geo) {
     case undefined:
     case 'round': {

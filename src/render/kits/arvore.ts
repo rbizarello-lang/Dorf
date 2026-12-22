@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
 import type { TreeGeo } from '../../themes/types';
 import { loft, sweep, type V3 } from './escultura';
+import { foliageStudy } from '../boardClarity';
 import { folhosa } from './arvores-folhosas';
 import { florida } from './arvores-floridas';
 import { conifera } from './arvores-coniferas';
@@ -17,7 +18,7 @@ import { palmeira } from './arvores-palmeiras';
 // Três níveis de detalhe da MESMA árvore (`Lod`), para o detalhe não pesar na vista de jogo:
 //   0 = de perto (a câmera chegou; é aqui que a miniatura aparece inteira), teto de 900 triângulos;
 //   1 = vista de jogo (as mesmas massas com menos faces), teto de 260;
-//   2 = de longe (octaedros e cones de 3 lados, sem tronco onde a copa o esconde), teto de 110; os tufos da espécie
+//   2 = de longe (volumes com poucos vértices, sem tronco onde a copa o esconde), teto de 110; os tufos da espécie
 //       são juntados em duas ou três massas (`lean`), porque é nesta forma que o lote inteiro fica (ver `World.syncTrees`).
 // As massas grandes têm de estar no mesmo lugar e com o mesmo tamanho nos três níveis: a troca não pode dar pulo.
 //
@@ -52,6 +53,19 @@ export const rnd = (i: number, seed: number) => hash3(i * 1.37, seed * 0.71, i *
 
 // ---------------------------------------------------------------- copa
 
+/** Anel irregular: distribui as pontas da silhueta, inclusive nas copas mais baixas. */
+function farBlob(r: number, seed: number, broad: boolean, small: boolean): THREE.BufferGeometry {
+  const sides = broad ? 6 : small ? 4 : 5;
+  const ring = (height: number, span: number, shift: number): V3[] => Array.from({ length: sides }, (_, i) => {
+    const angle = i * 2 * Math.PI / sides + seed * 0.71 + shift;
+    const radius = r * span * (1.01 + rnd(i, seed) * 0.15);
+    return [Math.cos(angle) * radius, (height + (rnd(i + 8, seed) - 0.5) * 0.24) * r, Math.sin(angle) * radius];
+  });
+  const pole = (side: number): V3[] => Array.from({ length: sides }, () => [side * r * 0.09, side * r, -side * r * 0.06]);
+  const middle = broad ? [ring(-0.32, 0.86, 0), ring(0.38, 0.94, 0.25)] : [ring(0.04, 1, 0)];
+  return loft([pole(-1), ...middle, pole(1)], [false, false]);
+}
+
 export interface TuftOpts {
   /** Achatamento ou esticão da massa [x, y, z] (padrão 1, 1, 1). */
   s?: V3;
@@ -66,10 +80,14 @@ export interface TuftOpts {
   tint?: number;
   /** Tufo pequeno (um raminho colado noutro): menos faces em cada nível (32, 8, 8 em vez de 80, 20, 8). */
   small?: boolean;
+  /** Ombros largos para preservar o volume de uma copa em taça. */
+  broad?: boolean;
 }
 
 /** Centro e meias medidas de cada tufo (para o nível 2 juntar os tufos em poucas massas, `lean`). */
 const BLOB = new WeakMap<Part, number[]>();
+// Braços estruturais competem pelas faces que sobram depois de montar a copa distante.
+const FAR_BOUGH = new WeakMap<Part, number>();
 
 const MID_BLOB = 0.062;
 
@@ -83,11 +101,11 @@ function blob(r: number, lod: Lod, small: boolean): THREE.BufferGeometry {
 /**
  * Um tufo de copa: a massa de espuma da maquete. No nível 0 é uma esfera de 80 faces empurrada por ruído em lóbulos
  * (a superfície de couve-flor), com o fundo dos vãos mais escuro e a barriga achatada; no nível 1, a mesma massa em
- * 20 faces; no 2, 8. `seed` muda os lóbulos: dois tufos com a mesma semente são iguais.
+ * 20 faces; no 2, de 8 a 24. `seed` muda os lóbulos: dois tufos com a mesma semente são iguais.
  */
 export function tuft(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts = {}): Part {
   const [sx, sy, sz] = o.s ?? [1, 1, 1], amp = o.lobes ?? 0.26, flat = o.flat ?? 0.35, [l0, l1] = o.light ?? [0.78, 1.1];
-  const g = blob(r, lod, !!o.small);
+  const g = foliageStudy && lod === 2 ? farBlob(r, seed, !!o.broad, !!o.small) : blob(r, lod, !!o.small);
   const coarse = g.attributes.position.count <= 24;
   const pos = g.attributes.position as THREE.BufferAttribute;
   const shade = new Float32Array(pos.count);
@@ -95,15 +113,25 @@ export function tuft(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts = {}
     const x = pos.getX(i) / r, y = pos.getY(i) / r, z = pos.getZ(i) / r;
     // Dois tamanhos de lóbulo; com 8 faces a massa só ganha um empurrão por vértice (quebra a simetria do octaedro).
     const n = noise3(x * 1.9 + 3.1, y * 1.9 + 1.3, z * 1.9 + 5.7, seed) * (coarse ? 1 : 0.68) + (coarse ? 0 : noise3(x * 4.3, y * 4.3, z * 4.3, seed + 11) * 0.32);
-    const d = 1 + (n - 0.5) * 2 * amp * (coarse ? 0.7 : 1);
+    // Poucos grupos largos definem o relevo da copa de perto.
+    const groups = foliageStudy && lod === 0 ? noise3(x * 1.45 + 4, y * 1.65 + 7, z * 1.45, seed + 41) : n;
+    const d = 1 + (groups - 0.5) * 2 * amp * (foliageStudy ? (lod === 0 ? 1.55 : 0.75) : coarse ? 0.7 : 1);
     const yy = y < 0 ? y * (1 - flat) : y;
     pos.setXYZ(i, x * d * r * sx + at[0], yy * d * r * sy + at[1], z * d * r * sz + at[2]);
     // O vão (n baixo) escurece, a ponta do lóbulo clareia; e a massa clareia de baixo para cima.
-    shade[i] = (0.84 + (n - 0.5) * 0.62) * (l0 + (l1 - l0) * (y * 0.5 + 0.5));
+    // A distância, preserve a leitura do volume e reduza a granulação entre tufos.
+    const contrast = foliageStudy ? [0.34, 0.24, 0.13][lod] : 0.62;
+    shade[i] = (0.84 + (n - 0.5) * contrast) * (l0 + (l1 - l0) * (y * 0.5 + 0.5));
   }
   g.setAttribute('shade', new THREE.BufferAttribute(shade, 1));
   const part: Part = { geo: g, color: o.color ?? '#fff', tint: o.color ? (o.tint ?? 0) : 1, round: true };
-  BLOB.set(part, [at[0], at[1], at[2], r * sx, r * sy, r * sz]);
+  if (foliageStudy && lod === 2 && flat >= 0.45) {
+    // A base achatada entra na caixa real, inclusive nas bandejas quase horizontais.
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox!;
+    BLOB.set(part, [(min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2,
+      (max.x - min.x) / 2, (max.y - min.y) / 2, (max.z - min.z) / 2]);
+  } else BLOB.set(part, [at[0], at[1], at[2], r * sx, r * sy, r * sz]);
   return part;
 }
 
@@ -128,8 +156,8 @@ export function crown(r: number, at: V3, seed: number, lod: Lod, o: CrownOpts = 
     // Do topo para o equador (e um pouco abaixo dele): `t` desce de 1 até -0,35 quando `up` é 0. O lugar de cada raminho
     // sai do índice entre TODOS (`all`), não entre os do nível: os que ficam no nível 1 estão onde estavam no 0.
     const j = lod === 1 ? i * 3 : i;
-    const t = 1 - ((j + 0.5) / all) * (1.35 - up), a = j * 2.39996 + seed, h = Math.sqrt(Math.max(0, 1 - t * t));
-    const sr = r * k * (0.8 + rnd(j, seed) * 0.45), out = 0.86 + rnd(j + 31, seed) * 0.14;
+    const t = 1 - ((j + 0.5) / all) * (1.35 - up), a = j * 2.39996 + seed + (foliageStudy ? (rnd(j + 12, seed) - 0.5) * 1.25 : 0), h = Math.sqrt(Math.max(0, 1 - t * t));
+    const sr = r * k * (0.8 + rnd(j, seed) * 0.45), out = foliageStudy ? 0.73 + rnd(j + 31, seed) * 0.22 : 0.86 + rnd(j + 31, seed) * 0.14;
     parts.push(tuft(sr, [at[0] + Math.cos(a) * h * r * sx * out, at[1] + t * r * sy * out, at[2] + Math.sin(a) * h * r * sz * out], seed + 17 * (j + 1), lod, { ...o, s: [1, 0.85, 1], lobes: 0.2, small: true }));
   }
   return parts;
@@ -163,14 +191,28 @@ function straight(path: V3[], r: number): V3[] {
  * nível 1: 4 lados e um trecho a menos; nível 2: 3 lados e uma reta do pé à ponta.
  */
 export function bole(path: V3[], r0: number, r1: number, color: Col, lod: Lod, o: BoleOpts = {}): Part {
+  // O triângulo do tronco distante precisa sustentar a copa nas três orientações.
+  if (foliageStudy && lod > 0) {
+    r0 *= lod === 2 ? 1.14 : 1.05;
+    r1 = Math.max(r1, r0 * (lod === 2 ? 0.62 : 0.48));
+  }
   // No nível 2 o tronco é uma reta de dois anéis: com o alargamento inteiro do pé ele viraria uma pirâmide.
   const flare = (o.flare ?? 0.7) * (lod === 2 ? 0.3 : 1), [l0, l1] = o.light ?? [0.78, 1.06], bark = o.bark ?? 0.1;
   const pts = lod === 0 ? curve(path, Math.max(4, path.length * 2)) : lod === 1 ? curve(path, Math.max(2, path.length - 1)) : straight(path, r0 * (1 + flare));
+  if (foliageStudy && path[0][1] === 0) {
+    // Enterra o pé inclinado o suficiente para o anel não ficar suspenso.
+    const [x, , z] = pts[0];
+    const [x1, y1, z1] = pts[1];
+    const run = Math.hypot(x1 - x, z1 - z);
+    const drop = r0 * (1 + flare) * run / (Math.hypot(run, y1) || 1);
+    pts[0] = [x, -drop - 0.001, z];
+  }
   const g = sweep(pts, (t) => { const r = (r0 + (r1 - r0) * t) * (1 + flare * Math.exp(-t * 9)); return [r, r]; }, lod === 0 ? 7 : lod === 1 ? 4 : 3, 2, [false, false]);
   const pos = g.attributes.position as THREE.BufferAttribute;
   const y0 = path[0][1], y1 = path[path.length - 1][1];
   const shade = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
+    if (foliageStudy && y0 === 0 && pos.getY(i) < -0.009) pos.setY(i, -0.009);
     const t = THREE.MathUtils.clamp((pos.getY(i) - y0) / (y1 - y0 || 1), 0, 1);
     shade[i] = (l0 + (l1 - l0) * t) * (1 + (noise3(pos.getX(i) * 90, pos.getY(i) * 14, pos.getZ(i) * 90, 3) - 0.5) * 2 * bark);
   }
@@ -178,12 +220,15 @@ export function bole(path: V3[], r0: number, r1: number, color: Col, lod: Lod, o
   return { geo: g, color, round: lod < 2 };
 }
 
-/** Galho entre dois pontos (com um ponto de arco no meio, levantado `sag`), afinando. No nível 2 não existe. */
+/** Galho entre dois pontos (com um ponto de arco no meio, levantado `sag`), afinando. No nível 2 só ficam os braços estruturais, se houver espaço no orçamento. */
 export function bough(a: V3, b: V3, r0: number, r1: number, color: Col, lod: Lod, sag = 0.012): Part | null {
-  if (lod === 2) return null;
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  if (lod === 2 && (!foliageStudy || r0 < 0.007 || length < 0.065)) return null;
   const mid: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag, (a[2] + b[2]) / 2];
   const pts = lod === 0 ? curve([a, mid, b], 3) : [a, b];
-  return { geo: sweep(pts, (t) => { const r = r0 + (r1 - r0) * t; return [r, r]; }, lod === 0 ? 5 : 3, 2, [false, false]), color, round: lod === 0 };
+  const part: Part = { geo: sweep(pts, (t) => { const r = r0 + (r1 - r0) * t; return [r, r]; }, lod === 0 ? 5 : 3, 2, [false, false]), color, round: lod === 0 };
+  if (lod === 2) FAR_BOUGH.set(part, r0 * length);
+  return part;
 }
 
 /** Raízes à vista no pé (só no nível 0): `n` cordões curtos que descem do tronco e somem no chão. */
@@ -278,20 +323,46 @@ export function frond(from: V3, ang: number, len: number, w: number, lod: Lod, o
 // ---------------------------------------------------------------- porta de entrada
 
 type Bits = Part | null | false | undefined | Bits[];
-/** Junta partes (em listas dentro de listas), tirando os galhos que o nível não tem (`bough` devolve null no nível 2). */
+/** Junta partes (em listas dentro de listas), tirando os galhos dispensados no nível de detalhe. */
 export const parts = (...p: Bits[]): Part[] => (p.flat(4) as (Part | null | false | undefined)[]).filter((x): x is Part => !!x);
 
 /** A árvore de miniatura da espécie no nível pedido, ou null se a espécie ainda não tem uma (fica a de antes). */
 export function miniTree(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
+  if (foliageStudy && lod === 2 && geo === 'sugarmaple') {
+    return parts(
+      bole([[0, 0, 0], [0.005, 0.232, 0]], 0.024, 0.012, trunk, lod, { flare: 0.8 }),
+      tuft(0.105, [0, 0.239, 0], 161, lod, { s: [1, 1.14, 1], flat: 0.22 }),
+      tuft(0.082, [0.006, 0.318, 0.004], 162, lod, { s: [1.1, 0.95, 1.1], color: '#d8452c', tint: 0.3, light: [0.84, 1.14] }),
+      tuft(0.05, [-0.07, 0.29, 0.03], 163, lod, { s: [1.1, 0.8, 1.1], color: '#e2702c', tint: 0.3 }),
+    );
+  }
   const list = folhosa(geo, trunk, lod) ?? florida(geo, trunk, lod) ?? conifera(geo, trunk, lod) ?? palmeira(geo, trunk, lod);
-  return list && lod === 2 ? lean(list) : list;
+  if (!list || lod !== 2) return list;
+  if (!foliageStudy) return lean(list);
+  // O olmo e o pinheiro-branco já chegam simplificados. Cada vara do salgueiro guarda seu penacho.
+  const volumes = list.filter((p) => !FAR_BOUGH.has(p));
+  const out = geo === 'whitepine' || geo === 'pollard' || geo === 'elm' ? volumes : lean(volumes);
+  if (geo === 'conifer' || geo === 'spire' || geo === 'arolla') {
+    // A primeira saia nunca chega ao chão nestas espécies.
+    out.push(bole([[0, 0, 0], [0, 0.16, 0]], geo === 'arolla' ? 0.024 : 0.016, 0.008, trunk, lod));
+  }
+  const faces = (p: Part) => (p.geo.index?.count ?? p.geo.attributes.position.count) / 3;
+  let room = Math.min(18, 110 - out.reduce((n, p) => n + faces(p), 0));
+  const branches = list.filter((p) => FAR_BOUGH.has(p)).sort((a, b) => FAR_BOUGH.get(b)! - FAR_BOUGH.get(a)!);
+  for (const branch of branches) {
+    const cost = faces(branch);
+    if (cost > room) break;
+    out.push(branch);
+    room -= cost;
+  }
+  return out;
 }
 
 /** Quantas massas sobram no nível 2 para `n` tufos da mesma cor. */
 const leanCount = (n: number) => (n <= 2 ? n : n <= 5 ? 2 : 3);
 
 /**
- * Nível 2: junta os tufos de cada cor em duas ou três massas (um octaedro do tamanho da caixa de cada grupo). A caixa da
+ * Nível 2: junta os tufos de cada cor em duas ou três massas dimensionadas pela caixa de cada grupo. A extensão da
  * copa fica a mesma, então a troca de nível não pula; o que se perde é o recorte entre os tufos, que de longe não se vê.
  * Os grupos saem dos tufos maiores, cada um o mais longe possível dos já escolhidos (sem sorteio: a forma é sempre a mesma).
  */
@@ -330,7 +401,7 @@ function lean(list: Part[]): Part[] {
       if (lo[n][0] > hi[n][0]) return;
       const c: V3 = [(lo[n][0] + hi[n][0]) / 2, (lo[n][1] + hi[n][1]) / 2, (lo[n][2] + hi[n][2]) / 2];
       const s: V3 = [(hi[n][0] - lo[n][0]) / 2, (hi[n][1] - lo[n][1]) / 2, (hi[n][2] - lo[n][2]) / 2];
-      out.push(tuft(1, c, 5 + n * 7, 2, { s, lobes: 0.1, flat: 0, ...(tinted ? {} : { color: p0.color, tint: p0.tint }) }));
+      out.push(tuft(1, c, 5 + n * 7, 2, { s, lobes: foliageStudy ? 0 : 0.1, flat: 0, ...(tinted ? {} : { color: p0.color, tint: p0.tint }) }));
     });
   }
   return out;
