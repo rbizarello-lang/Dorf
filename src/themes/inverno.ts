@@ -27,6 +27,22 @@ const HOUSES_BEFORE: HouseKind[] = [
     { weight: 0.08, body: 'tall', roof: 'steep', walls: ['#9a3b2e', '#b8863a', '#2f4a5c', '#d8c8a8', '#6b3a2e'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: true, minor: true },
 ];
 
+/** Os telhados de madeira grisalha, turfa seca e tábua vermelha desbotada: os quase pretos faziam da vila uma mancha sobre a neve. */
+const HOUSES: HouseKind[] = [
+  // Stuga: troncos e turfa no Vilarejo, depois a tábua vermelha (falu) de moldura branca. Telhado de uma família só, quente
+  // contra a neve fria: tabuinha alcatroada (marrom quase preto), um vermelho de telha e o branco raro.
+  { weight: 0.32, body: 'cottage', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#8c4a2c', '#6b3a2e', '#b8863a', '#d6ad55', '#d8c8a8', '#c9a77c'], roofs: ['#877b6e', '#75706a', '#968a7a', '#9c5444', '#857466', '#f4f7fb'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra' },
+  // Casa longa de troncos e turfa (dos vikings ao século XIX): relva no telhado inteiro e a fumaça pela cumeeira.
+  { weight: 0.3, body: 'long', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630', '#b89870'], roofs: ['#96906a', '#a49c72', '#878260', '#9a946e'], trim: '#4a3626', trimStyle: 'laft', chimney: true },
+  { weight: 0.16, body: 'long', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#7a2e24', '#d8c8a8', '#b8863a', '#d6ad55'], roofs: ['#877b6e', '#9c5444', '#75706a', '#94887a', '#968a7a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra' },
+  // Casa de troncos e turfa com o estabur encostado; a casa de mercador de Bergen, estreita e alta, que no Vilarejo é o loft de
+  // troncos. (A chaminé fica: tirá-la mudaria os sorteios da peça e o antes e depois de `?arquitetura=base` sairia em outra vila.)
+  { weight: 0.1, body: 'annex', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630'], roofs: ['#96906a', '#a49c72', '#878260', '#9a946e'], trim: '#4a3626', trimStyle: 'laft', chimney: true, minor: true },
+  { weight: 0.08, body: 'tall', roof: 'steep', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#b8863a', '#d6ad55', '#d8c8a8', '#6b3a2e'], roofs: ['#877b6e', '#9c5444', '#75706a', '#968a7a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra', minor: true },
+];
+/** Os mesmos tipos com os telhados escuros de antes (`?paleta=base`). */
+const ROOFS_BEFORE = [['#4a3c32', '#3c3029', '#56463a', '#8a3a2a', '#4e3e34', '#f4f7fb'], ['#6e6a48', '#7a7450', '#625e40', '#74704c'], ['#4a3c32', '#8a3a2a', '#3c3029', '#5a4a3c', '#56463a'], ['#6e6a48', '#7a7450', '#625e40', '#74704c'], ['#4a3c32', '#8a3a2a', '#3c3029', '#56463a']];
+
 export const inverno: Theme = {
   id: 'inverno',
   name: 'Inverno Nórdico',
@@ -88,18 +104,8 @@ export const inverno: Theme = {
   // (`early`); no Vilarejo, as casas de troncos com turfa e a abertura de fumaça na cumeeira (`trimAt`, `roofAt`); no Entreposto
   // chega a tábua pintada de vermelho de Falun, ocre, branco e amarelo, com o telhado de tabuinha alcatroada ou de telha e a
   // chaminé de pedra (o tijolo é de outro lugar), e a casa comprida de tábua sobe para sobrado. A casa longa de turfa fica em todas.
-  houses: [
-    // Stuga: troncos e turfa no Vilarejo, depois a tábua vermelha (falu) de moldura branca. Telhado de uma família só, quente
-    // contra a neve fria: tabuinha alcatroada (marrom quase preto), um vermelho de telha e o branco raro.
-    { weight: 0.32, body: 'cottage', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#8c4a2c', '#6b3a2e', '#b8863a', '#d6ad55', '#d8c8a8', '#c9a77c'], roofs: ['#4a3c32', '#3c3029', '#56463a', '#8a3a2a', '#4e3e34', '#f4f7fb'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra' },
-    // Casa longa de troncos e turfa (dos vikings ao século XIX): relva no telhado inteiro e a fumaça pela cumeeira.
-    { weight: 0.3, body: 'long', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630', '#b89870'], roofs: ['#6e6a48', '#7a7450', '#625e40', '#74704c'], trim: '#4a3626', trimStyle: 'laft', chimney: true },
-    { weight: 0.16, body: 'long', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#7a2e24', '#d8c8a8', '#b8863a', '#d6ad55'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#5a4a3c', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra' },
-    // Casa de troncos e turfa com o estabur encostado; a casa de mercador de Bergen, estreita e alta, que no Vilarejo é o loft de
-    // troncos. (A chaminé fica: tirá-la mudaria os sorteios da peça e o antes e depois de `?arquitetura=base` sairia em outra vila.)
-    { weight: 0.1, body: 'annex', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630'], roofs: ['#6e6a48', '#7a7450', '#625e40', '#74704c'], trim: '#4a3626', trimStyle: 'laft', chimney: true, minor: true },
-    { weight: 0.08, body: 'tall', roof: 'steep', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#b8863a', '#d6ad55', '#d8c8a8', '#6b3a2e'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra', minor: true },
-  ],
+  houses: HOUSES,
+  paletteBefore: { houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_BEFORE[i] })) },
   // O Sítio: casas longas de troncos sob a turfa, um pouco menores, a madeira ainda crua.
   early: { roof: 'turf', trimStyle: 'laft', trim: '#4a3626', tone: '#e6dccb', scale: 0.88 },
   archBefore: { houses: HOUSES_BEFORE, early: undefined, center: 'hall', centerScale: undefined, wonder: { name: 'Grande Stavkirke', core: 'stave', colors: ['#4a3226', '#3d4652', '#c9a24a'] } },
