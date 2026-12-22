@@ -6,7 +6,6 @@ import { T } from '../core/tiles';
 import type { Theme, WeatherKind } from '../themes/types';
 import { FALL, U, noiseTex } from './materials';
 import { FALL_D } from './relief';
-import { atmosphereStudy } from './boardClarity';
 
 // Efeitos de partículas, todos em "sprites" voltados para a câmera:
 //   Sprites: poeira, fumaça e brilhos, simulados na CPU (algumas centenas);
@@ -379,8 +378,7 @@ export class Weather {
     const flip = mix(float(1), abs(sin(t.mul(2.2).add(s.x.mul(30)))).max(0.15), u.flutter);
     const sz = u.size.mul(FX.scale).mul(s.w.mul(0.6).add(0.7));
     const lx = positionGeometry.x.mul(sz).mul(u.aspect).mul(flip);
-    // Rastro mais curto nas gotas lentas. O vento e o deslocamento continuam os mesmos.
-    const ly = atmosphereStudy ? positionGeometry.y.mul(sz).mul(mix(float(1), s.w.mul(0.42).add(0.45), u.upright)) : positionGeometry.y.mul(sz);
+    const ly = positionGeometry.y.mul(sz);
     const rx = lx.mul(cos(ang)).sub(ly.mul(sin(ang)));
     const ry = lx.mul(sin(ang)).add(ly.mul(cos(ang)));
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true });

@@ -1,4 +1,3 @@
-import { foliageStudy } from '../boardClarity';
 import { baseCrowns } from '../crowns';
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
@@ -167,16 +166,6 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       );
     }
     case 'elm': {
-      if (foliageStudy && lod === 2) {
-        const fork: V3 = [0.003, 0.19, 0];
-        return parts(
-          bole([[0, 0, 0], fork], 0.024, 0.019, trunk, lod, { flare: 0.6 }),
-          bough([fork[0], 0.183, fork[2]], [-0.113, 0.417, 0.018], 0.014, 0.009, trunk, lod),
-          bough([fork[0], 0.183, fork[2]], [0.107, 0.418, -0.014], 0.014, 0.009, trunk, lod),
-          tuft(0.12, [0, 0.416, 0], 501, lod, { s: [1.74, 0.67, 1.67], flat: 0.26, broad: true, light: [0.72, 1.08] }),
-          tuft(0.11, [0, 0.453, 0], 500, lod, { s: [1.19, 0.65, 1.3], flat: 0.15, light: [0.82, 1.12] }),
-        );
-      }
       if (baseCrowns) {
         // Olmo em vaso: fuste limpo até um terço, cinco galhos que sobem abrindo em taça, copa larga e chata no alto e,
         // na beira dela, tufos mais baixos com as pontas pendendo.

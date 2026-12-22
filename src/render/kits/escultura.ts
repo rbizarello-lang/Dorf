@@ -154,7 +154,7 @@ export function block(w: number, h: number, d: number, b: number, x = 0, y = 0, 
 }
 
 /** Normais suaves num trecho de vértices de uma geometria de triângulos soltos, com vinco em `deg` graus. */
-export function soften(g: THREE.BufferGeometry, from: number, count: number, deg: number) {
+function soften(g: THREE.BufferGeometry, from: number, count: number, deg: number) {
   const pos = g.attributes.position as THREE.BufferAttribute, nor = g.attributes.normal as THREE.BufferAttribute;
   const faces = count / 3, fn = new Float32Array(faces * 3), w = new Float32Array(count);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();

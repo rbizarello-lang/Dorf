@@ -31,7 +31,7 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
-import { boardClarity, fieldLots, foliageStudy, greenLots, warmZoom } from './boardClarity';
+import { boardClarity, fieldLots, greenLots, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -2915,7 +2915,7 @@ export class World {
       const fine = key.endsWith('~');
       const base = fine ? key.slice(0, -1) : key;
       // Árvore de miniatura: o lote fica na forma de longe e quem está perto da câmera é emprestado (`syncTrees`).
-      const mini = !fine && ((base.startsWith('tree:') && !!this.lib.closeGeo(base)) || (foliageStudy && base === 'bush'));
+      const mini = !fine && base.startsWith('tree:') && !!this.lib.closeGeo(base);
       const geo = this.lib.lodGeo(base, fine ? 1 : mini || this.farTrees ? 2 : 1)!;
       if (!geo) return null;
       p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base), 128, lot !== null);
@@ -3034,7 +3034,6 @@ export class World {
       for (const tier of [1, 0] as const) {
         if (tier === 0 && !this.closeTrees) continue;
         for (const p of this.miniPools) {
-          if (tier === 0 && p.tag === 'bush') continue;
           if (p.live && !(tier ? this.midPools : this.closePools).has(p)) list.push(this.detailPool(p, tier).mesh);
         }
       }
@@ -3120,20 +3119,16 @@ export class World {
     const e = tmpVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements;
     const sync = ++this.ringSync;
     const near: { p: Pool; i: number; d: number }[] = [];
-    // A moita só tem dois níveis. Não disputa as vagas das árvores e conserva as folhas
-    // até sair do quadro, inclusive no fundo de uma tomada com a câmera baixa.
-    const shrubs: [Pool, number][] = [];
     const P = this.ringP, I = this.ringI, D = this.ringD;
     P.length = I.length = D.length = 0;
     for (const p of this.miniPools) {
-      const bush = p.tag === 'bush';
       const of = this.lent.get(p), a = p.mesh.instanceMatrix.array as Float32Array;
       for (let i = 0; i < p.count; i++) {
         const rec = of?.get(i), o = i * 16;
         // Instância solta (escala zero) não é árvore; a emprestada também está zerada, mas tem a matriz guardada.
         if (!rec && a[o] === 0 && a[o + 2] === 0 && a[o + 5] === 0) continue;
-        const x = rec ? rec.m[12] : a[o + 12], y = (rec ? rec.m[13] : a[o + 13]) + (bush ? 0.04 : 0.25), z = rec ? rec.m[14] : a[o + 14];
-        if (close && !bush) {
+        const x = rec ? rec.m[12] : a[o + 12], y = (rec ? rec.m[13] : a[o + 13]) + 0.25, z = rec ? rec.m[14] : a[o + 14];
+        if (close) {
           // A que já está no anel vale um pouco mais perto do que é: o teto não fica trocando duas árvores vizinhas.
           const d = Math.hypot(x - tx, z - tz) - (rec?.tier === 0 ? CLOSE_OUT : 0);
           if (d < CLOSE_R) {
@@ -3144,12 +3139,6 @@ export class World {
         if (!mid) continue;
         const keep = rec?.tier === 1, k = keep ? MID_KEEP : MID_IN;
         const w = e[3] * x + e[7] * y + e[11] * z + e[15];
-        if (bush) {
-          // A folga em unidades do mundo cobre a largura da moita e o passo da câmera.
-          const limit = k * w + 0.55 * Math.max(e[5], Math.abs(e[0]), Math.abs(e[8]));
-          if (w > 0 && Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) <= limit && Math.abs(e[1] * x + e[5] * y + e[9] * z + e[13]) <= limit) shrubs.push([p, i]);
-          continue;
-        }
         if (w <= 0 || w > depth * (keep ? MID_DEEP : 1)) continue;
         if (Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) > k * w || Math.abs(e[1] * x + e[5] * y + e[9] * z + e[13]) > k * w) continue;
         P.push(p);
@@ -3174,7 +3163,6 @@ export class World {
       else todo.push([p, i, tier]);
     };
     for (const n of near) want(n.p, n.i, 0);
-    for (const [p, i] of shrubs) want(p, i, 1);
     if (order) for (const n of order) want(P[n], I[n], 1);
     else for (let n = 0; n < P.length; n++) want(P[n], I[n], 1);
     for (const [p, of] of this.lent) for (const [i, rec] of of) if (rec.seen !== sync) this.unlend(p, i);
@@ -3200,7 +3188,7 @@ export class World {
       // As pás giram sobre a base do moinho: a `Life` soma a altura do chão ali, na hora (a encosta pode subir depois).
       const base = d.support && new THREE.Vector3(d.support[0], 0, d.support[1]).applyMatrix4(m);
       this.life.addSpinner(d.key, tmpM, d.anim === 'spin-x' ? 'x' : 'z', base?.x, base?.z);
-    } else if (d.anim === 'wander') this.life.addAnimal(d.key, tmpM, d.color, d.when, d.key.startsWith('yard:') ? 0.4 : 1, d.herdArc);
+    } else if (d.anim === 'wander') this.life.addAnimal(d.key, tmpM, d.color, d.when, d.key.startsWith('yard:') ? 0.4 : 1);
     else if (d.anim === 'chop' || d.anim === 'tend' || d.anim === 'carry') this.life.addWorker(d.key, tmpM, d.color, d.anim);
     else if (d.anim === 'watch' || d.anim === 'scrub' || d.anim === 'cast' || d.anim === 'plant') this.life.addIdler(d.key, tmpM, d.color, d.anim);
     else if (d.anim === 'swim') this.life.addFish(tmpM, d.color, d.orbit ?? 0);
@@ -3214,7 +3202,6 @@ export class World {
     const out: string[] = [];
     for (const d of b.decos) {
       if (!d.anim && d.key !== 'bridge') continue;
-      if (d.herdArc !== undefined) out.push(`pasto:${d.ry},${d.herdArc}`);
       decoMatrix(d, tmpM);
       tmpM.premultiply(m);
       out.push(`${d.key}:${d.anim ?? ''}:${(Math.round(tmpM.elements[12] * 1000) / 1000).toFixed(3)},${(Math.round(tmpM.elements[14] * 1000) / 1000).toFixed(3)}`);
@@ -3270,7 +3257,6 @@ export class World {
     this.life.owner = undefined;
     this.setProps(p, b, m);
     rec.moversSig = this.moversSig(b, m);
-    if (rec.keys.includes('animal')) this.life.fitHerd(p.key, b.pos, b.groundEnd, m);
     this.setChimneys(p.key, b, m);
     this.setBeam(p.key, b, m);
     this.setAscents(p, b, m);
@@ -3759,7 +3745,6 @@ export class World {
       this.life.owner = undefined;
       rec.moversSig = mv;
     }
-    if (keys.includes('animal')) this.life.fitHerd(p.key, b.pos, b.groundEnd, m);
     // As chaminés seguem as casas de agora: o número delas pode ter mudado (a encosta muda onde a casa assenta), então a lista é refeita.
     this.setChimneys(p.key, b, m);
     this.setBeam(p.key, b, m);

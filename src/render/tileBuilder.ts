@@ -1,4 +1,4 @@
-import { gardenStudy, herdModel, newFigures } from './boardClarity';
+import { gardenStudy, dairyHerd } from './boardClarity';
 import { spaceHerd, penHerd } from './kits/dairyCow';
 import * as THREE from 'three/webgpu';
 import { corner as corner0, edgeMid as edgeMid0, INR } from '../core/hex';
@@ -240,8 +240,6 @@ const DIKE_H = 0.05;
 type Anim = 'spin-z' | 'spin-x' | 'wander' | 'chop' | 'tend' | 'carry' | 'swim' | 'bob' | 'watch' | 'scrub' | 'cast' | 'plant';
 
 export interface Deco {
-  /** Meia abertura para virar o focinho em torno de ry, quando há uma parede perto. */
-  herdArc?: number;
   key: string;
   x: number;
   y: number;
@@ -5997,45 +5995,19 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
-  // Afastamento local, sem consumir o sorteio da peça nem mover a cerca da interação.
-  if (herdModel(theme.animals)) {
+  // Antes de assentar na encosta, separa as reses no próprio pasto, sem mexer no sorteio da peça.
+  if (dairyHerd && theme.animals.coat === 'friesian') {
     const herd = decos.filter(d => d.key === 'animal');
-    const room = (x: number, z: number) => {
-      let gap = Infinity;
-      for (const h of homes) {
-        const dx = x - h.x, dz = z - h.z;
-        gap = Math.min(gap, Math.max(Math.abs(dx * h.cs - dz * h.sn) - h.hw, Math.abs(dx * h.sn + dz * h.cs) - h.hd));
-      }
-      return gap;
-    };
     for (const d of decos) if (d.key === 'fence') {
       const group = herd.filter(a => Math.hypot(a.x - d.x, a.z - d.z) < 0.095);
       if (group.length !== 3) continue;
       d.sx = d.sz = 1.5;
-      penHerd(group, d, groundY, newFigures ? room : undefined);
+      penHerd(group, d, groundY);
       for (const a of group) herd.splice(herd.indexOf(a), 1);
     }
     spaceHerd(herd, (x, z) =>
       inHex(x, z, 0.08) && clear(x, z) > 0.09 && offHomes(x, z, 0.08) && free(x, z, 0.065) &&
-      edges[(Math.floor(Math.atan2(z, x) * 3 / Math.PI) + 6) % 6] === T.Grass, groundY,
-      newFigures ? (x, z) => room(x, z) >= 0.088 && inHex(x, z, 0.085) : undefined);
-    // Reserva também a garupa, o focinho e os nove milésimos de passeio.
-    if (newFigures) for (const a of decos) if (a.key === 'animal' && room(a.x, a.z) < 0.09) {
-      const step = Math.PI / 12;
-      let run = 0, longest = 0, center = 0, best = -Infinity;
-      for (let j = 0; j < 48; j++) {
-        const angle = j * step, dx = Math.cos(angle) * a.sx, dz = -Math.sin(angle) * a.sx;
-        const gap = Math.min(room(a.x + dx * 0.052, a.z + dz * 0.052) - 0.03,
-          room(a.x - dx * 0.026, a.z - dz * 0.026) - 0.031);
-        run = gap >= 0 ? run + 1 : 0;
-        if (!longest && gap > best) { best = gap; center = angle; }
-        if (run > longest) { longest = run; center = angle - step * (run - 1) / 2; }
-      }
-      if (longest < 24) {
-        a.ry = center;
-        a.herdArc = Math.max(0, (longest - 1) * step / 2);
-      }
-    }
+      edges[(Math.floor(Math.atan2(z, x) * 3 / Math.PI) + 6) % 6] === T.Grass, groundY);
   }
 
   // Encostas: decalques, ruas e parcelas seguem a malha do chão; as casas ganham fundação; o resto da decoração assenta no ponto onde está.

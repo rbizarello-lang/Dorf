@@ -34,8 +34,8 @@ import { camaraCenterParts, matosinhosParts } from './kits/minas';
 import * as edo from './kits/edo';
 import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, troncosTrim, type Chimney } from './kits/ianque';
 import { loft, sculpt, type V3 } from './kits/escultura';
-import { gardenStudy, herdModel, newFigures } from './boardClarity';
-import { herdGeometry } from './kits/dairyCow';
+import { gardenStudy, dairyHerd } from './boardClarity';
+import { dairyCow } from './kits/dairyCow';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as cap from './kits/capadocia';
@@ -3730,7 +3730,6 @@ export function instGeometry(base: THREE.BufferGeometry, cap: number, colors?: F
     g.userData.herd = base.userData.herd;
     g.setDrawRange(base.drawRange.start, base.drawRange.count);
     g.setAttribute('iGraze', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
-    if (newFigures) g.setAttribute('iFeet', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
   }
   const arr = new Float32Array(cap * 3).fill(1);
   if (colors) arr.set(colors.subarray(0, Math.min(colors.length, arr.length)));
@@ -4015,8 +4014,7 @@ export class Lib {
     }
     set('flower', kit(flowerParts(ug?.flower) ?? [{ geo: oct(0.014).translate(0, 0.024, 0), color: '#fff', tint: 1 }, { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.02, 0]), color: '#4f7a3a' }]));
     set('lily', kit(lilyParts(ug?.lily, ug?.lilyFlower) ?? [{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
-    const grazer = herdModel(theme.animals);
-    set('animal', grazer ? herdGeometry(grazer) : beastGeometry(theme.animals.kind));
+    set('animal', dairyHerd && theme.animals.coat === 'friesian' ? dairyCow() : beastGeometry(theme.animals.kind));
     // Fauna extra do tema: um kit por espécie (`fauna:<kind>`), o mesmo desenho do bicho de pasto.
     for (const f of theme.fauna ?? []) if (!this.geos.has(`fauna:${f.kind}`)) set(`fauna:${f.kind}`, beastGeometry(f.kind));
     // O tjalk anda em dois lotes, casco e velame (`boat:rig`), para o `Life` baixar o mastro sob a ponte levadiça.
