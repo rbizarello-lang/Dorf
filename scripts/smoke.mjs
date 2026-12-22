@@ -96,6 +96,9 @@ const cases = [
   // cada material e o id deles entrava no texto do shader: 40 programas no primeiro zoom e 18 a cada ida e volta (`stableCsm.ts`).
   { name: 'ultra-zoom-webgl', q: 'theme=holanda&seed=7&auto=24&quality=ultra&mode=zen&viva=1&webgl', backend: 'webgl2', tiles: 25, zoomUltra: true },
   { name: 'ao-vivo-webgl', q: 'theme=holanda&seed=3&auto=6&quality=low&time=day&webgl', backend: 'webgl2', tiles: 7, live: true },
+  // Troca de nível com a partida aberta: a sombra montada tem de ser a do nível novo. Média → Baixa → Média apagava o tabuleiro (erro
+  // `depthTexture` no three), Alta → Ultra ficava com a sombra única redesenhada a cada quadro e Ultra → Alta com as cascatas soltas.
+  { name: 'troca-de-qualidade-webgl', q: 'theme=holanda&seed=3&auto=6&quality=medium&webgl', backend: 'webgl2', tiles: 7, trocas: true },
   // Pouso da peça (A3, landing.ts): os efeitos e o som saem no quadro do contato com o chão (aos 0,27 s), uma vez só, e a jogada
   // desfeita antes do contato não dá nenhum. Com o mundo parado pelo `__drop`, quadro a quadro.
   { name: 'pouso-webgl', q: 'theme=holanda&seed=3&auto=6&quality=low&mode=zen&webgl', backend: 'webgl2', tiles: 7, pouso: true },
@@ -365,6 +368,20 @@ for (const c of chosen) {
     stats = await page.evaluate(() => window.__stats ?? null);
     const lbl = (id) => page.evaluate((i) => document.getElementById(i)?.textContent?.trim(), id);
     console.log(`  ao vivo: hora final "${await lbl('btn-time')}", qualidade "${await lbl('btn-quality')}"`);
+  }
+  if (c.trocas && stats?.tiles >= want(c) && !errors.length) {
+    // Nível, cascatas esperadas e lado do mapa único (0 = não confere: na Baixa não há sombra e no Ultra ele não é lido).
+    const seen = [];
+    for (const [q, cascades, map] of [['low', 0, 0], ['medium', 0, 1024], ['high', 0, 2048], ['ultra', 3, 0], ['high', 0, 2048]]) {
+      const steps = await page.evaluate(() => window.__stats.steps);
+      await pick(page, q);
+      await page.waitForFunction((n) => window.__stats.steps >= n + 6, steps, { timeout: 60000 }).catch(() => errors.push(`troca para ${q}: o jogo parou de desenhar`));
+      const s = await page.evaluate(() => window.__sombra());
+      if (s.cascades !== cascades || s.built !== cascades || (map && s.map !== map) || s.auto) errors.push(`troca para ${q}: sombra errada (${JSON.stringify(s)})`);
+      if (errors.length) break;
+      seen.push(q);
+    }
+    console.log(`  troca de nível: ${seen.join(', ')}`);
   }
   if (c.taau && stats?.tiles >= want(c) && !errors.length) {
     const draw = (n) => page.evaluate((k) => new Promise((r) => { let i = 0; const f = () => (++i >= k ? r() : requestAnimationFrame(f)); f(); }), n);

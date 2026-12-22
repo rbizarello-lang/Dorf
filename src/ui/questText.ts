@@ -137,3 +137,12 @@ export function edgeArrow(x: number, y: number, w: number, h: number, free: Inse
   for (let i = 0; i < 24 && covered(cx + dx * k, cy + dy * k); i++) k *= 0.94;
   return { x: cx + dx * k, y: cy + dy * k, angle: Math.atan2(dy, dx) };
 }
+
+/**
+ * O número que sobe de 0 a `to` em `ms` (placar final), depressa no começo e devagar no fim. `t` pode vir negativo: a hora que o
+ * navegador entrega ao quadro é a do começo dele, às vezes anterior ao clique que abriu o painel, e o placar saía abaixo de zero.
+ */
+export function countValue(to: number, t: number, ms: number): number {
+  const k = Math.max(0, Math.min(1, t / ms));
+  return Math.round(to * (1 - Math.pow(1 - k, 3)));
+}

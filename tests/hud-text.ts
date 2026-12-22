@@ -26,7 +26,7 @@ import { RUSH, ToastQueue, toastMs } from '../src/ui/toasts';
 import { STEP_CONE_DEG, stepCell, type ScreenCell } from '../src/ui/keyCells';
 import { DIRS, hexToWorld, hkey, unkey } from '../src/core/hex';
 import { mulberry32 } from '../src/core/rng';
-import { edgeArrow, foldParts, lastPieceNote, nearestQuest, peekLines, questLeft, questMarker, questShort, sceneryLabels } from '../src/ui/questText';
+import { countValue, edgeArrow, foldParts, lastPieceNote, nearestQuest, peekLines, questLeft, questMarker, questShort, sceneryLabels } from '../src/ui/questText';
 import { VOLUME_FULL, VOLUME_STEP, parseVolumes, volumeGain, volumeText, volumeValue } from '../src/ui/volume';
 
 let fails = 0;
@@ -522,6 +522,18 @@ ok(guideWanted(null, false, true) && !guideWanted('1', false, true) && !guideWan
 ok(vivaPreference({ name: 'text', checked: true }) === null, 'Aa: mudar o tamanho do texto preserva o padrão da Paisagem viva');
 ok(vivaPreference({ name: 'viva', checked: false }) === '0', 'Aa: desligar a Paisagem viva explicitamente grava a escolha');
 ok(vivaPreference({ name: 'viva', checked: true }) === '1', 'Aa: ligar a Paisagem viva explicitamente grava a escolha');
+
+// O placar final sobe de 0 ao valor sem passar por fora da faixa, nem com o quadro anterior ao clique (tempo negativo).
+{
+  let last = 0, inside = true;
+  for (let t = -40; t <= 1400; t += 7) {
+    const v = countValue(1234, t, 1200);
+    if (v < last || v > 1234) inside = false;
+    last = v;
+  }
+  ok(inside && last === 1234, 'placar final: sobe sempre, entre 0 e o valor');
+  ok(countValue(1234, -16, 1200) === 0 && countValue(1234, 0, 1200) === 0, 'placar final: antes do primeiro quadro é 0, nunca negativo');
+}
 
 if (fails) {
   console.error(`${fails} falha(s) em hud-text`);
