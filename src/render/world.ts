@@ -51,7 +51,7 @@ import { CloseTrees, MID_MAX, type CloseTreesHost } from './closeTrees';
 import { GhostLayer, type GhostHost } from './ghostLayer';
 import { SkyDriver, WEATHER, type SkyHost } from './skyDriver';
 import { flowBase, levelSig, synBase, synSig } from './pieceSig';
-import { P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
+import { INK_SOFT, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
 import { taauSplit, upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
 import { FX, Fireflies, Sprites, Weather } from './fx';
@@ -265,6 +265,8 @@ function snapToTexel(p: THREE.Vector3, dir: THREE.Vector3, texel: number, out: T
   const y = p.dot(axY);
   return out.copy(p).addScaledVector(axX, Math.round(x / texel) * texel - x).addScaledVector(axY, Math.round(y / texel) * texel - y);
 }
+
+const YARD_TMP = new THREE.Color();
 
 /** Tracejado da casa vazia com influência: 6 lados com 3 traços cada, um pouco para dentro da borda; no fluido, um anel de 14 traços. */
 function dashGeometry(fluid: boolean): THREE.BufferGeometry {
@@ -762,6 +764,10 @@ export class World {
       this.voidU.sandCol.value.lerp(tmpColor.set('#e8d79a'), 0.15);
       this.voidU.earthCol.value.set(theme.ground[2]);
     }
+    if (theme.surroundColors && mode !== 'mar') {
+      this.voidU.sandCol.value.set(theme.surroundColors[0]);
+      this.voidU.earthCol.value.set(theme.surroundColors[1]);
+    }
   }
 
   /** O tema tem cordilheira e ela pode aparecer (a base de maquete e `?serras=0` a tiram). */
@@ -814,6 +820,7 @@ export class World {
     U.flood.value = theme.floodplain ? 1 : 0;
     if (theme.floodplain) {
       U.floodReach.value = theme.floodplain.reach;
+      U.floodField.value = theme.floodplain.field ?? 1;
       U.floodColor.value.set(theme.floodplain.color);
     }
     U.fieldSnow.value = theme.fieldSnow ?? 1;
@@ -846,6 +853,7 @@ export class World {
     U.cliffDark.value.set(theme.sideDark);
     U.cliffFloor.value = -TILE_T;
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
+    U.yard.value.set(theme.ground[T.Grass]).lerp(YARD_TMP.set(theme.bush[0]), 0.55);
     this.eggClear();
     this.setSurround(theme);
     this.skyDriver.applyArt(theme);
@@ -1161,7 +1169,7 @@ export class World {
       const q = this.quality;
       const native = this.nativeRes && q === 'high';
       dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], native ? NATIVE_DPR : this.resBase && q === 'high' ? DPR_BASE_HIGH : DPR_MAX[q], Math.sqrt((native ? NATIVE_PIXELS : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h));
-      if (native && postOptions.taau && !this.fx) {
+      if (native && postOptions.taau && (!this.fx || this.fx.includes('traa'))) {
         // A cena no orçamento de sempre da Alta (1440p) e o quadro nos pixels da tela; a resolução dinâmica tira da cena primeiro.
         const split = taauSplit(w * h * dpr * dpr, PIXELS.high, this.resScale);
         scale = split.scale;
@@ -3939,6 +3947,7 @@ export class World {
     // Com a câmera baixa o fundo fica longe: o traço vai até perto de onde a névoa fecha (4,2×).
     P.inkNear.value = eye * 2;
     P.inkFar.value = eye * 3.8;
+    P.inkSoft.value = INK_SOFT.on ? THREE.MathUtils.smoothstep(this.rig.dist, 7, 13) : 0;
     // Gradação: realces na cor do sol e sombras no tom oposto (frias com o sol quente da tarde).
     const day = 1 - this.sky.night;
     tintOf(this.sky.sun, -0.14 * day, P.shade.value);

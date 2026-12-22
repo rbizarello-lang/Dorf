@@ -26,9 +26,26 @@ const HOUSES_BEFORE: HouseKind[] = [
     { weight: 0.06, body: 'cottage', roof: 'cross', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#8a6a50', '#a88a68'], roofs: ['#4a5468', '#3e4a5c', '#55607a', '#46536a', '#2f3848'], trim: '#e2d8c2', trimStyle: 'koshi', minor: true },
 ];
 
-// Cedro escuro (queimado ou envelhecido) das fachadas e a telha cinza de forno (`ibushi-gawara`).
-const SUGI = ['#5b4535', '#4e3c2e', '#6a5240', '#463527', '#53402f', '#ece4d0'];
-const KAWARA = ['#4a5468', '#3e4a5c', '#55607a', '#46536a', '#5e6678', '#2f3848'];
+// Cedro (envelhecido pelo sol) das fachadas e a telha cinza de forno (`ibushi-gawara`), de brilho prateado: vista de longe,
+// a telha quase preta fazia da vila uma mancha.
+const SUGI = ['#765a44', '#6a513d', '#84685a', '#66503d', '#72593f', '#ece4d0'];
+const KAWARA = ['#8592a4', '#77869a', '#939fae', '#7f8c9e', '#9ca6b2', '#6d7b8e'];
+
+/** As casas, com o cedro das fachadas e a telha como parâmetros (o antes da paleta usa os mesmos corpos). */
+const housesWith = (SUGI: string[], KAWARA: string[]): HouseKind[] => [
+  // Machiya: o sobrado baixo de treliça no térreo, alpendre de telha e andar de cima de reboco com janelas de fenda.
+  { weight: 0.34, body: 'sobrado', roof: 'kirizuma', walls: SUGI, roofs: KAWARA, trim: '#7a3b2a', trimStyle: 'machiya' },
+  // A machiya térrea das ruas de trás.
+  { weight: 0.26, body: 'cottage', roof: 'kirizuma', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#ece4d0', '#b79d76', '#463527'], roofs: KAWARA, trim: '#7a3b2a', trimStyle: 'machiya' },
+  // Nagaya: a casa comprida de aluguel, de várias portas.
+  { weight: 0.14, body: 'long', roof: 'kirizuma', walls: ['#6a5240', '#5b4535', '#7a6048', '#8a6a50', '#ece4d0'], roofs: KAWARA, trim: '#5a3326', trimStyle: 'machiya' },
+  // Estalagem (hatago) e casa do chefe da aldeia: reboco de terra e o telhado de quatro águas com empena.
+  { weight: 0.12, body: 'cottage', roof: 'irimoya', walls: ['#ece4d0', '#f3ecdc', '#b79d76', '#f1ead8', '#6a5240'], roofs: KAWARA, trim: '#4a3528', trimStyle: 'machiya' },
+  // Kura: o armazém de taipa caiada, à prova de fogo.
+  { weight: 0.08, body: 'cube', roof: 'kirizuma', walls: ['#f3ede2', '#efe6d6', '#e9e0cc', '#f6f1e6'], roofs: KAWARA, trim: '#3c424c', trimStyle: 'machiya', minor: true },
+  // Minka: a casa de lavrador de colmo, que fica na beira da vila.
+  { weight: 0.06, body: 'cottage', roof: 'kayabuki', walls: ['#ece4d0', '#b79d76', '#6a5240', '#5b4535'], roofs: ['#b7a26c', '#a8935e', '#c2ad76'], trim: '#4a3528', trimStyle: 'machiya', minor: true },
+];
 
 export const oriental: Theme = {
   id: 'oriental',
@@ -94,20 +111,13 @@ export const oriental: Theme = {
   treesPerSector: [4, 7],
   // Japão de Edo (decisão D3 do estudo da arquitetura): a rua de casas de comerciante. Madeira escura de cedro, reboco de terra
   // e a telha cinza de forno numa cor só; o vermelhão fica no santuário e no pagode. Na primeira era, a aldeia é de colmo.
-  houses: [
-    // Machiya: o sobrado baixo de treliça no térreo, alpendre de telha e andar de cima de reboco com janelas de fenda.
-    { weight: 0.34, body: 'sobrado', roof: 'kirizuma', walls: SUGI, roofs: KAWARA, trim: '#7a3b2a', trimStyle: 'machiya' },
-    // A machiya térrea das ruas de trás.
-    { weight: 0.26, body: 'cottage', roof: 'kirizuma', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#ece4d0', '#b79d76', '#463527'], roofs: KAWARA, trim: '#7a3b2a', trimStyle: 'machiya' },
-    // Nagaya: a casa comprida de aluguel, de várias portas.
-    { weight: 0.14, body: 'long', roof: 'kirizuma', walls: ['#6a5240', '#5b4535', '#7a6048', '#8a6a50', '#ece4d0'], roofs: KAWARA, trim: '#5a3326', trimStyle: 'machiya' },
-    // Estalagem (hatago) e casa do chefe da aldeia: reboco de terra e o telhado de quatro águas com empena.
-    { weight: 0.12, body: 'cottage', roof: 'irimoya', walls: ['#ece4d0', '#f3ecdc', '#b79d76', '#f1ead8', '#6a5240'], roofs: KAWARA, trim: '#4a3528', trimStyle: 'machiya' },
-    // Kura: o armazém de taipa caiada, à prova de fogo.
-    { weight: 0.08, body: 'cube', roof: 'kirizuma', walls: ['#f3ede2', '#efe6d6', '#e9e0cc', '#f6f1e6'], roofs: KAWARA, trim: '#3c424c', trimStyle: 'machiya', minor: true },
-    // Minka: a casa de lavrador de colmo, que fica na beira da vila.
-    { weight: 0.06, body: 'cottage', roof: 'kayabuki', walls: ['#ece4d0', '#b79d76', '#6a5240', '#5b4535'], roofs: ['#b7a26c', '#a8935e', '#c2ad76'], trim: '#4a3528', trimStyle: 'machiya', minor: true },
-  ],
+  houses: housesWith(SUGI, KAWARA),
+  paletteBefore: {
+    markTints: undefined,
+    houses: housesWith(['#5b4535', '#4e3c2e', '#6a5240', '#463527', '#53402f', '#ece4d0'], ['#4a5468', '#3e4a5c', '#55607a', '#46536a', '#5e6678', '#2f3848']),
+    landmarkColors: ['#b8402c', '#3f4650', '#d9b45a'],
+    landmarks: [{ kind: 'jinja', weight: 0.35, colors: ['#b8402c', '#5b4a3c', '#d9b45a'] }],
+  },
   // A aldeia da primeira era: parede de terra e colmo, sem treliça nem telha.
   early: { tone: '#e6d8bc', roof: 'kayabuki', scale: 0.9 },
   archBefore: {
@@ -124,11 +134,13 @@ export const oriental: Theme = {
   },
   // O pagode de cinco andares do templo domina a vila; em parte delas, o santuário xintoísta com o grande torii.
   landmark: 'gojunoto',
-  landmarks: [{ kind: 'jinja', weight: 0.35, colors: ['#b8402c', '#5b4a3c', '#d9b45a'] }],
+  landmarks: [{ kind: 'jinja', weight: 0.35, colors: ['#b8402c', '#86705e', '#d9b45a'] }],
   landmarkScale: 1.5,
   landmarkChance: 0.13,
   // [vermelhão, telha, bronze dourado]
-  landmarkColors: ['#b8402c', '#3f4650', '#d9b45a'],
+  landmarkColors: ['#b8402c', '#6e7c8e', '#d9b45a'],
+  // A telha azul-noite do pagode de cinco andares (cor do ateliê) no mesmo cinza prateado das casas.
+  markTints: { '39445a': '677689' },
   window: '#ffdf9a',
   mill: 'stilt',
   // O portal da vila é o torii (o paifang chinês ficou com `?arquitetura=base`).

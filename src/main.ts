@@ -23,8 +23,9 @@ import { A as FOG } from './render/atmosphere';
 import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
 import { boardClarity } from './render/boardClarity';
 import { ARTE_PADRAO, enableArte, parseArte } from './render/arte';
-import { FX_FLAGS, P, SHARP_BASE, postOptions } from './render/post';
+import { FX_FLAGS, INK_SOFT, P, SHARP_BASE, postOptions } from './render/post';
 import { U } from './render/materials';
+import { PILE } from './render/preview';
 import { LUZ, setLanding, World, type Luz } from './render/world';
 import { setSeamOff } from './render/placeEffects';
 import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase } from './render/tileBuilder';
@@ -114,7 +115,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#bench=grande`, `#benchlevel=ultra`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], paleta: ['base'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -227,12 +228,19 @@ world.reliefSoft = params.get('relevo') !== 'base';
 world.shoreBanks = params.get('talude') !== 'base';
 // `?falesia=base` (ou `#falesia=base`) volta à parede da beira em faixas de cor de vértice (capturas antes e depois).
 CLIFF.on = params.get('falesia') !== 'base';
+// Acabamentos, cada um com a volta ao de antes: a pilha em placas, a face sombreada da falésia mais quente e o traço leve de longe.
+PILE.on = params.get('pilha') !== 'base';
+U.wallWarm.value = params.get('quina') === 'base' ? 0 : 1;
+INK_SOFT.on = params.get('tinta') !== 'base';
 // `?camadas=0|1|2|3` (ou `#camadas=`): detalhes vivos com todas as peças na mesma camada, em vez de a camada crescer com o mapa
 // (0 = só o que a peça da fronteira tem; 3 = o miolo). Para capturas da mesma ilha em cada camada, com o mesmo build.
 {
   const t = params.get('camadas');
   if (t === '0' || t === '1' || t === '2' || t === '3') world.tierForce = Number(t);
 }
+// `?paleta=base` (ou `#paleta=base`): as cores de antes da separação entre ilha, entorno e telhados (`Theme.paletteBefore`). Vem antes
+// das outras chaves de tema (chão, vegetação, arquitetura), que continuam valendo por cima.
+if (params.get('paleta') === 'base') for (const th of THEMES) if (th.paletteBefore) Object.assign(th, th.paletteBefore);
 // Campos que as ondas 3 e 4 do estudo da vegetação acrescentaram aos temas: a chave de volta os tira.
 const FLORA_OFF = { undergrowth: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined, orchard: undefined } satisfies Partial<Theme>;
 // `?vegetacao=base` (ou `#vegetacao=base`): a mata, o capim, as flores e a lavoura de antes do estudo da vegetação (`Theme.floraBefore`,
@@ -299,6 +307,8 @@ setSeamOff(params.get('realce') === '0');
 if (params.get('fachada') === 'base') U.facadeFill.value = 0;
 if (params.get('vidro') === 'base') U.dayGlass.value = 0;
 // `?chao=base`: o chão dos temas de antes da onda 2 (vila como foco de valor, `Theme.groundBefore`); os telhados ficam os novos.
+// `?vilachao=base`: o chão da vila liso de antes, sem quintais, hortas, calçada nem caminhos.
+if (params.get('vilachao') === 'base') U.vilaChao.value = 0;
 if (params.get('chao') === 'base') {
   for (const th of THEMES) if (th.groundBefore) th.ground = th.groundBefore;
 } else if (params.get('chao') === 'egito-base') {
