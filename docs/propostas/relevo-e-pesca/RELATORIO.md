@@ -25,21 +25,25 @@ WebGL2 por software, sem GPU. Nada foi medido em placa de vídeo; os itens foram
 
 | Cena (Alta) | antes (`b1f055d`) | agora | variação | teto |
 |---|---:|---:|---:|---:|
-| Holanda, 300 peças, mapa inteiro, triângulos | 1.535.542 | 1.538.222 | +0,2% | 1.791.000 |
+| Holanda, 300 peças, mapa inteiro, triângulos | 1.535.542 | 1.537.274 | +0,1% | 1.791.000 |
 | Holanda, 300 peças, mapa inteiro, draw calls | 181 | 179 | -1% | 213 |
-| Holanda, 300 peças, de perto, triângulos | 3.828.482 | 3.823.925 | -0,1% | 4.100.000 |
-| Alpes, 60 peças, triângulos | 1.002.967 | 1.008.955 | +0,6% | |
-| Provença, 60 peças, triângulos | 977.466 | 987.937 | +1,1% | |
+| Holanda, 300 peças, de perto, triângulos | 3.828.482 | 3.823.137 | -0,1% | 4.100.000 |
+| Alpes, 60 peças, triângulos | 1.002.967 | 1.009.839 | +0,7% | |
+| Provença, 60 peças, triângulos | 977.466 | 988.945 | +1,2% | |
 | Inverno, 60 peças, triângulos | 931.381 | 977.043 | +4,9% | |
 
 O aumento do Inverno vem dos acampamentos de pesca, que são a cultura do tema. A linha dele foi medida antes do último retoque nas montanhas; as outras são da versão final.
 
 ## Como foi conferido
 
-- `npm test`: os 64 testes passaram. `tests/tile-relief.ts` foi reescrito: um oráculo próprio lê a malha do chão triângulo a triângulo e confere, em partidas de verdade, que o relevo zera na emenda, não cobre água, não passa da inclinação máxima e não enterra nem deixa planta no ar. `eggs` e `village-terraces` passaram a contar o relevo do chão.
-- Teste de cena (jogar peça a peça dá a mesma cena que reconstruir): `cordada-chamonix`, `corredeira-relevo`, `desfazer-rapido` e `arvores-de-perto`, com as variantes. A lista inteira roda na CI.
+- `npm test`: os 64 testes passaram. `tests/tile-relief.ts` foi reescrito: um oráculo próprio lê a malha do chão triângulo a triângulo e confere, em partidas de verdade, que o relevo zera na emenda, não cobre água, não passa da inclinação máxima, que toda planta pisa na malha ou na rocha, que a serra cabe na peça e que a beira dela chega ao chão. `eggs` e `village-terraces` passaram a contar o relevo do chão.
+- Teste de cena (jogar peça a peça dá a mesma cena que reconstruir): `cordada-chamonix`, `corredeira-relevo`, `desfazer-rapido` e `regional-provenca`, com as variantes. A lista inteira roda na CI.
 - Smoke `orcamento-300-alta`: dentro de todos os tetos.
 - Capturas de antes e depois no Brasil, nos Alpes, na Provença e no Inverno, de dia e de noite, com o mesmo enquadramento: `pranchas/1-montanhas.jpg` e `pranchas/2-pesca.jpg`.
+
+## O que a primeira revisão achou
+
+Na costa, a rocha de parte das serras passava da borda da peça e ficava no ar sobre o mar. O jogo publicado já tinha o defeito em 65 de 573 serras medidas (25 partidas de 60 jogadas em seis temas), e a primeira versão deste trabalho mais que dobrou isso. Agora a serra encolhe até caber na peça, sem avançar sobre o rio nem a via, e a beira dela desce até o chão: nenhuma das 578 passa da borda nem paira, e o teste cobra. As plantas passaram a pisar na malha desenhada, os degraus da vila saíram do mapa de alturas do relevo e a altura do chão deixou de mudar quando a vila cresce.
 
 ## O que ficou de fora
 

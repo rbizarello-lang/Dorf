@@ -21,6 +21,8 @@ export const PEAK_CONES: readonly [number, number, number, number][] = [
   [3.7, 0.72, 0.46, 0.42],
   [5.3, 0.7, 0.34, 0.28],
 ];
+/** Quanto a beira da serra desce para dentro do chão, no molde do kit. */
+const SKIRT = 0.42;
 /** Alcance da serra a partir do centro, em PEAK.r (com a folga das cristas): a pegada na peça. */
 export const PEAK_REACH = 1.1 * Math.max(...PEAK_CONES.map(([, d, r]) => d + r));
 
@@ -256,6 +258,8 @@ export function peakGeometry(o: PeakOpts): THREE.BufferGeometry {
     tint.push(t);
   };
   const c = new THREE.Color();
+  /** Beira da malha (as arestas de uma face só) e a cor de cada ponto dela. */
+  const rim = new Map<string, [number, number]>(), edgeTone = new Map<number, [number, number, number, number]>();
   for (const t of tris) {
     let [a, b, d] = t;
     const A = pts[a];
@@ -307,7 +311,9 @@ export function peakGeometry(o: PeakOpts): THREE.BufferGeometry {
         // A instância multiplica pela cor da rocha na proporção de `tn`: o vértice guarda a cor já dividida por ela.
         c.r /= 1 + (stone.r - 1) * tn, c.g /= 1 + (stone.g - 1) * tn, c.b /= 1 + (stone.b - 1) * tn;
         vert(p, c, tn);
+        edgeTone.set(i, [c.r, c.g, c.b, tn]);
       }
+      for (const [i, j] of [[a, b], [b, d], [d, a]]) if (!rim.delete(`${j},${i}`)) rim.set(`${i},${j}`, [i, j]);
       continue;
     }
     const face = 1 + n2 * 0.07 + Math.sin((cy + n1 * 0.035) * 46) * 0.055;
@@ -380,6 +386,17 @@ export function peakGeometry(o: PeakOpts): THREE.BufferGeometry {
     }
   }
 
+  // Saia: a beira desce reta para dentro do chão. Onde o terreno cai (a costa das Encostas) a serra continua até ele, em vez de pairar.
+  for (const [i, j] of rim.values()) {
+    const low = (k: number) => ({ x: pts[k].x, y: pts[k].y - SKIRT, z: pts[k].z });
+    const put = (p: { x: number; y: number; z: number }, k: number) => {
+      const [r, gr, bl, tn] = edgeTone.get(k)!;
+      vert(p, c.setRGB(r, gr, bl), tn);
+    };
+    put(pts[j], j), put(pts[i], i), put(low(i), i);
+    put(pts[j], j), put(low(i), i), put(low(j), j);
+  }
+
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
@@ -417,12 +434,8 @@ function creaseNormals(g: THREE.BufferGeometry, deg: number, k: number) {
 }
 
 const peakTris = new Map<string, Float32Array>();
-/**
- * Altura do alto da serra (a face mais alta da malha cheia) no ponto (x, z) do molde do kit, ou -Infinity fora dela. Lê a mesma
- * geometria que o `Lib` desenha: as posições dependem só da neve e da mata no topo (os sorteios de cor delas gastam o gerador),
- * então quem pisa na serra (a cordada, o marco de pedras) acompanha as facetas de verdade. Malha guardada por combinação.
- */
-export function peakTop(o: { snow: boolean; crown?: unknown }, x: number, z: number): number {
+/** Os triângulos da malha cheia da serra, no molde do kit. As posições dependem só da neve e da mata no topo: uma malha por combinação. */
+function peakMesh(o: { snow: boolean; crown?: unknown }): Float32Array {
   const key = `${o.snow ? 1 : 0}${o.crown !== undefined ? 1 : 0}${peakBase ? 'b' : ''}`;
   let p = peakTris.get(key);
   if (!p) {
@@ -431,6 +444,36 @@ export function peakTop(o: { snow: boolean; crown?: unknown }, x: number, z: num
     g.dispose();
     peakTris.set(key, p);
   }
+  return p;
+}
+
+const outlines = new Map<Float32Array, [number, number][]>();
+/** Contorno da serra vista de cima (envoltória convexa, no molde do kit), com o pé que costuma ficar enterrado: a encosta que cai o descobre. */
+export function peakOutline(o: { snow: boolean; crown?: unknown }): readonly [number, number][] {
+  const mesh = peakMesh(o), found = outlines.get(mesh);
+  if (found) return found;
+  const pts: [number, number][] = [];
+  for (let k = 0; k < mesh.length; k += 3) pts.push([mesh[k], mesh[k + 2]]);
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (list: [number, number][]) => {
+    const h: [number, number][] = [];
+    for (const p of list) {
+      while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop();
+      h.push(p);
+    }
+    return h.slice(0, -1);
+  };
+  const hull = [...half(pts), ...half(pts.reverse())];
+  outlines.set(mesh, hull);
+  return hull;
+}
+
+/**
+ * Altura do alto da serra (a face mais alta da malha cheia) no ponto (x, z) do molde do kit, ou -Infinity fora dela. Lê a mesma
+ * geometria que o `Lib` desenha, então quem pisa na serra (a cordada, o marco de pedras) acompanha as facetas de verdade.
+ */
+export function peakTop(o: { snow: boolean; crown?: unknown }, x: number, z: number): number {
+  const p = peakMesh(o);
   let best = -Infinity;
   for (let k = 0; k < p.length; k += 9) {
     const ax = p[k], az = p[k + 2], bx = p[k + 3], bz = p[k + 5], cx = p[k + 6], cz = p[k + 8];

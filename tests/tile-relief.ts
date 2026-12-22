@@ -3,7 +3,8 @@
 // menor nunca deixa o relevo mais raro); sem os campos a peça sai igual à de antes; o morro
 // alto cresce só na altura; o arvoredo é só do morro (a serra não ganha), toda árvore a mais fica dentro do morro, é das de
 // `slopeTrees` e fica fora da água, das casas e do marco. O morro e o sopé da serra são relevo do próprio chão (`mound.ts`): a malha
-// deles morre na emenda, na água, na via e nas casas, sem parede, e toda planta pisa na malha desenhada, com e sem as Encostas.
+// deles morre na emenda, na água, na via e nas casas, sem parede, e toda planta pisa na malha desenhada (a das prateleiras, na rocha), com e sem as Encostas.
+// A rocha da serra cabe na peça e a beira dela chega ao chão, também na costa, onde ele cai.
 // A cota esperada sai dos triângulos da peça (`surfaceAt`), não da função que os gerou.
 import { DEFAULT_RULES, type Rules } from '../src/core/board';
 import { Game } from '../src/core/game';
@@ -13,7 +14,7 @@ import { swellAt } from '../src/core/relief';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
 import { BODY } from '../src/render/lib';
-import { HILL } from '../src/render/relief';
+import { HILL, peakGeometry } from '../src/render/relief';
 import { buildTile, FOOT_HALF, type TileBuild } from '../src/render/tileBuilder';
 import { THEMES } from '../src/themes/themes';
 import type { Theme } from '../src/themes/types';
@@ -29,28 +30,51 @@ const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.leng
 const sig = (b: TileBuild) => b.decos.map((d) => `${d.key}:${d.x.toFixed(6)},${d.y.toFixed(6)},${d.z.toFixed(6)},${d.ry.toFixed(5)},${d.sx.toFixed(5)},${d.sy.toFixed(5)}`).join('|');
 const withRelief = (theme: Theme, extra: Partial<NonNullable<Theme['relief']>>): Theme => ({ ...theme, relief: { ...theme.relief!, ...extra } });
 const reliefOf = (b: TileBuild) => b.relief;
-/** Cota da malha desenhada no ponto (o triângulo mais alto do chão e do relevo que o contém; `from` = início da faixa em `pos`). */
-const surfaceAt = (b: TileBuild, x: number, z: number, from = 0) => {
+/** Cota da face mais alta que contém o ponto, nos triângulos de `p` entre `i0` e `i1`. */
+const topOf = (p: ArrayLike<number>, i0: number, i1: number, x: number, z: number) => {
   let top = -Infinity;
-  const scan = (i0: number, i1: number) => {
-    for (let i = i0; i < i1; i += 9) {
-      const p = b.pos, x0 = p[i], z0 = p[i + 2], x1 = p[i + 3], z1 = p[i + 5], x2 = p[i + 6], z2 = p[i + 8];
-      if (x < Math.min(x0, x1, x2) || x > Math.max(x0, x1, x2) || z < Math.min(z0, z1, z2) || z > Math.max(z0, z1, z2)) continue;
-      const det = (z1 - z2) * (x0 - x2) + (x2 - x1) * (z0 - z2);
-      if (Math.abs(det) < 1e-9) continue;
-      const u = ((z1 - z2) * (x - x2) + (x2 - x1) * (z - z2)) / det, v = ((z2 - z0) * (x - x2) + (x0 - x2) * (z - z2)) / det;
-      if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
-      top = Math.max(top, u * p[i + 1] + v * p[i + 4] + (1 - u - v) * p[i + 7]);
-    }
-  };
-  if (!from) scan(0, b.groundEnd);
-  scan(b.moundStart ?? b.pos.length, b.pos.length);
+  for (let i = i0; i < i1; i += 9) {
+    const x0 = p[i], z0 = p[i + 2], x1 = p[i + 3], z1 = p[i + 5], x2 = p[i + 6], z2 = p[i + 8];
+    if (x < Math.min(x0, x1, x2) || x > Math.max(x0, x1, x2) || z < Math.min(z0, z1, z2) || z > Math.max(z0, z1, z2)) continue;
+    const det = (z1 - z2) * (x0 - x2) + (x2 - x1) * (z0 - z2);
+    if (Math.abs(det) < 1e-9) continue;
+    const u = ((z1 - z2) * (x - x2) + (x2 - x1) * (z - z2)) / det, v = ((z2 - z0) * (x - x2) + (x0 - x2) * (z - z2)) / det;
+    if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+    top = Math.max(top, u * p[i + 1] + v * p[i + 4] + (1 - u - v) * p[i + 7]);
+  }
   return top;
+};
+/** Cota da malha desenhada no ponto: o chão (fora com `mound = true`) e o relevo dele. */
+const surfaceAt = (b: TileBuild, x: number, z: number, mound = false) =>
+  Math.max(mound ? -Infinity : topOf(b.pos, 0, b.groundEnd, x, z), b.mound ? topOf(b.pos, b.mound[0], b.mound[1], x, z) : -Infinity);
+/** Distância do ponto à borda da peça (negativa fora dela). */
+const edgeOf = (x: number, z: number) => Math.min(...[0, 1, 2, 3, 4, 5].map((k) => { const a = Math.PI / 6 + (Math.PI / 3) * k; return Math.sqrt(3) / 2 - x * Math.cos(a) - z * Math.sin(a); }));
+const kits = new Map<string, ArrayLike<number>>();
+/** Os triângulos da serra (o molde que o `Lib` desenha) no lugar, giro e escala que a peça deu a ela. */
+const placed = (theme: Theme, d: TileBuild['decos'][number]) => {
+  const r = theme.relief!;
+  let kit = kits.get(theme.id);
+  if (!kit) kits.set(theme.id, (kit = peakGeometry({ snow: !!r.snow, crown: r.crown, foot: '#000' }).attributes.position.array));
+  const out = new Float64Array(kit.length), c = Math.cos(d.ry), n = Math.sin(d.ry);
+  for (let i = 0; i < kit.length; i += 3) {
+    const x = kit[i] * d.sx, z = kit[i + 2] * d.sz;
+    (out[i] = d.x + x * c + z * n), (out[i + 1] = d.y + kit[i + 1] * d.sy), (out[i + 2] = d.z - x * n + z * c);
+  }
+  return out;
+};
+/** Pontos da beira aberta da malha (as arestas de uma face só). */
+const openRim = (p: ArrayLike<number>) => {
+  const id = (i: number) => `${p[i].toFixed(6)},${p[i + 1].toFixed(6)},${p[i + 2].toFixed(6)}`, open = new Map<string, number>();
+  for (let t = 0; t < p.length; t += 9) for (let e = 0; e < 3; e++) {
+    const i = t + e * 3, j = t + ((e + 1) % 3) * 3;
+    if (!open.delete(`${id(j)}|${id(i)}`)) open.set(`${id(i)}|${id(j)}`, i);
+  }
+  return [...open.values()].map((i) => [p[i], p[i + 1], p[i + 2]]);
 };
 /** Altura do ponto mais alto da malha do relevo. */
 const crestOf = (b: TileBuild) => {
   let top = 0;
-  for (let i = (b.moundStart ?? b.pos.length) + 1; i < b.pos.length; i += 3) top = Math.max(top, b.pos[i]);
+  for (let i = (b.mound?.[0] ?? 0) + 1; i < (b.mound?.[1] ?? 0); i += 3) top = Math.max(top, b.pos[i]);
   return top;
 };
 
@@ -86,7 +110,7 @@ for (const t of tuned) {
   ok((r.knoll?.trees ?? 0) >= 0 && (r.knoll?.trees ?? 0) <= 8, `${t.id}: knoll.trees entre 0 e 8`);
 }
 
-let tiles = 0, groves = 0, grovesTrees = 0, tallest = 0, added = 0, wettest = -1;
+let tiles = 0, groves = 0, strays = 0, grovesTrees = 0, tallest = 0, added = 0, wettest = -1;
 for (const theme of serras) {
   // 1. Os campos no valor padrão não mudam nada: a peça sai igual à do tema sem eles.
   const bare = withRelief(theme, { peaks: undefined, knoll: undefined });
@@ -137,7 +161,7 @@ for (const theme of serras) {
         if (Math.hypot((dx * cr - dz * sr) / (HILL.r * hw.sx), (dx * sr + dz * cr) / (HILL.r * hw.sz)) > 0.8) return false;
         return true;
       }).length;
-      const after = onHill(bw) - onHill(plain);
+      const before = onHill(plain), after = onHill(bw) - before;
       // Toda árvore que o arvoredo acrescenta (erguida ou no pé) fica dentro do disco do morro, fora da água funda, das casas e do marco.
       const treeSig = (d: TileBuild['decos'][number]) => `${d.key}:${d.x},${d.z}`;
       const old = new Set(plain.decos.filter((d) => d.key.startsWith('tree:')).map(treeSig));
@@ -162,6 +186,9 @@ for (const theme of serras) {
       // O arvoredo é só do morro: na serra o campo não muda nada.
       if (seed <= 40 && rp) ok(sig(buildTile(edges, seed, withRelief(allPeak, { knoll: { trees: 5 } }), base)) === sig(buildTile(edges, seed, allPeak, base)), `${theme.id}: a serra não ganha arvoredo (${seed})`);
       if (!edges.includes(F)) {
+        // Sem borda de mata, o morro só tem moitas; a árvore solta do prado cai no disco dele de vez em quando.
+        ok(before <= 1, `${theme.id}: sem borda de mata e sem arvoredo, o morro tem ${before} árvores (${seed})`);
+        strays += before;
         groves++;
         grovesTrees += after;
       }
@@ -176,6 +203,7 @@ for (const theme of serras) {
 }
 // O arvoredo aparece de fato: em média bem mais de 3 das 5 a 8 árvores pedidas acham lugar no morro sem mata.
 ok(groves > 100 && grovesTrees / groves > 3, `o morro sem mata ganha arvoredo (${(grovesTrees / Math.max(1, groves)).toFixed(1)} árvores em média)`);
+ok(strays / groves < 0.02, `sem borda de mata e sem arvoredo, o morro só tem moitas (${strays} árvores em ${groves} morros)`);
 // O morro alto continua baixo o bastante para não tapar a casa de trás (a serra vai a ~0,9).
 ok(tallest < 0.75, `o morro mais alto da amostra com tall 1,5 fica abaixo de 0,75 (${tallest.toFixed(2)})`);
 
@@ -191,8 +219,8 @@ for (const theme of THEMES.filter((t) => t.relief?.knoll?.tall)) {
 
 // Em partidas de verdade, com o relevo suave das Encostas e sem ele, em todo tema com relevo no chão: a malha do relevo é zero na
 // emenda (nada passa para a vizinha), não tem parede, não entra na água nem na fundação das casas, e toda planta parada pisa nela.
-const STEEP = 2, BURY = 0.05;
-let mounds = 0, riders = 0, perched = 0, worst = 0, worstAt = '', steepest = 0, steepAt = '';
+const STEEP = 2, BURY = 0.02, SHELF = 0.03;
+let mounds = 0, riders = 0, perched = 0, peaks = 0, worst = 0, worstAt = '', steepest = 0, steepAt = '';
 for (const theme of THEMES.filter((t) => t.relief && t.relief.amp > 0)) {
   for (let seed = 1; seed <= 5; seed++) {
     const rules: Rules = { ...DEFAULT_RULES, ...theme.rules, ...modeRules(modeById('classico'), seed) };
@@ -207,15 +235,15 @@ for (const theme of THEMES.filter((t) => t.relief && t.relief.amp > 0)) {
     const swellOf = (q: number, r: number) => 0.45 * swellAt(seed, q, r);
     for (const p of g.board.list) for (const soft of [true, false]) {
       const tile = buildTile(p.def.edges, p.def.seed, theme, soft ? { detail: 0.65, hill: softHill(g.board, p.def, p, undefined, 0.3, swellOf), hand: softHill(g.board, p.def), houses: [] } : { detail: 0.65, houses: [] });
-      if (tile.moundStart === undefined) continue;
+      if (!tile.mound) continue;
       mounds++;
       const where = `${theme.id} semente ${seed} ${p.q},${p.r}${soft ? ' encostas' : ''} ${tile.relief!.kind}`;
-      for (let i = tile.moundStart; i < tile.pos.length; i += 9) {
+      for (let i = tile.mound[0]; i < tile.mound[1]; i += 9) {
         const v = [0, 3, 6].map((k) => [tile.pos[i + k], tile.pos[i + k + 1], tile.pos[i + k + 2]]);
         // Altura sobre o chão de baixo: some na emenda e na água.
         for (const [x, y, z] of v) {
-          const lift = y - surfaceAt({ ...tile, moundStart: undefined }, x, z);
-          const edge = Math.min(...[0, 1, 2, 3, 4, 5].map((k) => { const a = Math.PI / 6 + (Math.PI / 3) * k; return Math.sqrt(3) / 2 - x * Math.cos(a) - z * Math.sin(a); }));
+          const lift = y - surfaceAt({ ...tile, mound: undefined }, x, z);
+          const edge = edgeOf(x, z);
           if (Number.isFinite(lift) && edge < 0.03) ok(lift < 2e-3, `${where}: o relevo chega à emenda com ${lift.toFixed(3)} de altura`);
           if (lift > 0.03) ok(depthAt(tile, x, z) <= 0.01, `${where}: o relevo sobe dentro da água`);
         }
@@ -224,15 +252,24 @@ for (const theme of THEMES.filter((t) => t.relief && t.relief.amp > 0)) {
         const ny = uz * wx - ux * wz, s = Math.hypot(uy * wz - uz * wy, ux * wy - uy * wx) / Math.abs(ny);
         if (s > steepest) (steepest = s), (steepAt = where);
       }
+      // A serra desenhada, com o molde do kit posto na peça: cabe inteira na peça e a beira dela chega ao chão, sem pairar na costa.
+      const peak = tile.decos.find((d) => d.key === 'peak'), rock = peak && theme.relief!.style === 'serra' && !theme.relief!.granite ? placed(theme, peak) : null;
+      if (rock) {
+        peaks++;
+        for (let i = 0; i < rock.length; i += 3) ok(edgeOf(rock[i], rock[i + 2]) > 0, `${where}: a serra passa ${(-edgeOf(rock[i], rock[i + 2])).toFixed(3)} da borda da peça`);
+        for (const [x, y, z] of openRim(rock)) ok(y < surfaceAt(tile, x, z), `${where}: a beira da serra paira ${(y - surfaceAt(tile, x, z)).toFixed(3)} acima do chão`);
+      }
       for (const d of tile.decos) {
         if (d.anim || !(d.key.startsWith('tree:') || d.key === 'bush')) continue;
         if (d.perch) {
           perched++;
-          ok(tile.relief!.kind === 'peak' && d.y > surfaceAt(tile, tile.relief!.x, tile.relief!.z) - 0.5, `${where}: planta de prateleira só na serra`);
+          // Onde o sopé cobre a rocha, ela pisa no sopé.
+          const gap = rock ? Math.abs(d.y - Math.max(topOf(rock, 0, rock.length, d.x, d.z), surfaceAt(tile, d.x, d.z))) : Infinity;
+          ok(gap < SHELF, `${where}: ${d.key} a ${gap.toFixed(3)} da rocha em que está`);
           continue;
         }
         const top = surfaceAt(tile, d.x, d.z), gap = Math.abs(d.y - top);
-        if (!Number.isFinite(top) || surfaceAt(tile, d.x, d.z, 1) < top - 1e-6) continue; // fora do relevo: o chão de sempre
+        if (!Number.isFinite(top) || surfaceAt(tile, d.x, d.z, true) < top - 1e-6) continue; // fora do relevo: o chão de sempre
         riders++;
         if (gap > worst) (worst = gap), (worstAt = `${where} ${d.key}`);
         ok(gap < BURY, `${where}: ${d.key} a ${gap.toFixed(3)} da malha do chão`);
@@ -240,7 +277,7 @@ for (const theme of THEMES.filter((t) => t.relief && t.relief.amp > 0)) {
     }
   }
 }
-ok(mounds > 200 && riders > 500 && perched > 100, `as partidas têm relevo no chão para conferir (${mounds} peças, ${riders} plantas, ${perched} nas serras)`);
+ok(mounds > 200 && riders > 500 && perched > 100 && peaks > 100, `as partidas têm relevo no chão para conferir (${mounds} peças, ${riders} plantas, ${perched} nas serras)`);
 ok(steepest < STEEP, `o relevo do chão não tem parede: a face mais íngreme sobe ${steepest.toFixed(2)} por 1 (${steepAt})`);
 console.log(`relevo no chão: ${mounds} peças em partidas, ${riders} plantas pisam na malha (a pior a ${worst.toFixed(3)}, ${worstAt}), ${perched} nas prateleiras das serras; face mais íngreme ${steepest.toFixed(2)} (${steepAt})`);
 
