@@ -19,7 +19,7 @@ import { buildTile, LEVEL_STEP, WATER_Y, waterReach, type NbWater, type TileBuil
 import { THEMES } from '../src/themes/themes';
 
 const N = Number(process.argv[2] ?? 4);
-const SWELL_DEFAULT = 0.45; // o mesmo de world.ts
+const SWELL_DEFAULT = 0.45; // o mesmo de tileContext.ts
 const MOUTH = 0.15;
 const BANK_W = 0.075, BANK_HOLD = 0.05; // os de tileBuilder.ts
 /** O declive da margem (`rate` em tileBuilder.ts, com a inclinação da água). */
@@ -47,7 +47,7 @@ for (const theme of THEMES) {
     const lv = (q: number, r: number) => (maxL ? levelAt(seed, q, r, maxL) : 0);
     const amp = theme.relief?.swell ?? (maxL ? 0 : SWELL_DEFAULT);
     const swellOf = amp ? (q: number, r: number) => amp * swellAt(seed, q, r) : undefined;
-    // A água das vizinhas, como `World.nbWaterFor` (largura de origem nas duas peças: as duas leem a mesma conta).
+    // A água das vizinhas, como `TileContext.nbWaterFor` (largura de origem nas duas peças: as duas leem a mesma conta).
     const nbWater = (p: Placed): NbWater[] => {
       const out: NbWater[] = [];
       const { x: cx, z: cz } = hexToWorld(p.q, p.r);
