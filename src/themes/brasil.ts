@@ -60,8 +60,8 @@ export const brasil: Theme = {
   // Cerrado ocre aberto contra a grota verde-escura; a vila fica no tom claro e frio do casario caiado,
   // 8 de L* acima do cerrado (item 2.1: era '#cdb98f', L* 76, só 4 acima).
   ground: ['#9cb450', '#4a7d45', '#a5663f', '#e2d2ac', '#a8b88a', '#c3ae96'],
-  // A chapada em volta, mais funda e acinzentada que o cerrado da ilha.
-  surroundColors: ['#a2957c', '#8a6450'],
+  // O vale em volta: capim de serra fechado e frio, contra o cerrado claro, os telhados e a terra vermelha da ilha.
+  surroundColors: ['#8b9a6c', '#96705a'],
   groundBefore: ['#c4b05a', '#4a7d45', '#a5663f', '#cdb98f', '#a8b88a', '#bba690'],
   side: '#9a5a38',
   sideDark: '#57301f',
@@ -275,7 +275,7 @@ export const brasil: Theme = {
   // escurecida ela puxava para o oliva), sem tabela de cor.
   art: { land: 0.75, landTint: [1.04, 0.97, 0.9], lutK: 0 },
   grade: { shadow: '#5a5a8c', light: '#ffc070', saturation: 1.06 },
-  atmos: { haze: 0.9, hazeColor: '#dfe0d2', wind: 0.85, filter: [1.02, 1, 0.97] },
+  atmos: { haze: 0.9, hazeColor: '#dfe6d6', wind: 0.85, filter: [1.02, 1, 0.97] },
   paletteBefore: {
     ground: ['#c4b05a', '#4a7d45', '#a5663f', '#d9c69e', '#a8b88a', '#bba690'],
     surroundColors: undefined,

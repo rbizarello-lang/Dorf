@@ -198,8 +198,8 @@ export const egito: Theme = {
   floodplain: { reach: 1.7, color: '#4d7a2c' },
   // Falésias de arenito (estilo 'falesia') longe do rio, sem neve.
   relief: { ...RELIEF_BEFORE, range: { ...RELIEF_BEFORE.range!, stone: '#ae8a74' } },
-  // O deserto vermelho (Deshret) em volta, mais fundo que a areia da ilha.
-  surroundColors: ['#bc9c7a', '#9e7a5c'],
+  // O deserto em volta, claro e rosado contra a areia dourada e a várzea verde da ilha.
+  surroundColors: ['#d2b8a0', '#b08c78'],
   // O Egito não tem inverno de neve: a paisagem fica em verão (Shemu, a seca e a colheita).
   season: 1,
   ambience: [
