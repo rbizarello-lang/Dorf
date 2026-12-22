@@ -4,6 +4,7 @@ import type { Board } from '../core/board';
 import { hexToWorld } from '../core/hex';
 import { T } from '../core/tiles';
 import type { Theme, WeatherKind } from '../themes/types';
+import { rainAt } from './front';
 import { FALL, U, noiseTex } from './materials';
 import { FALL_D } from './relief';
 import { atmosphereStudy } from './boardClarity';
@@ -346,7 +347,9 @@ export class Weather {
   };
   private want = 0;
 
-  constructor() {
+  /** Protótipo `?ar=frente`: a precipitação só cai dentro da frente. */
+  readonly front = uniform(0);
+  constructor(private local = false) {
     this.geo = quad(this.max, { wSeed: 4 });
     const seeds = this.geo.getAttribute('wSeed') as THREE.InstancedBufferAttribute;
     for (let i = 0; i < this.max; i++) seeds.setXYZW(i, Math.random(), Math.random(), Math.random(), Math.random());
@@ -396,7 +399,7 @@ export class Weather {
     m.colorNode = mix(u.c1, u.c2, s.x).mul(FX.ambient.mul(float(1).sub(u.glow)).add(u.glow));
     // Na chuva cada gota tem a sua força (umas mais perto do olho que outras), o que tira o ar de cortina uniforme.
     const each = mix(float(1), s.z.mul(0.7).add(0.3), u.upright);
-    m.opacityNode = shape.mul(fade).mul(u.alpha).mul(each).mul(u.amount);
+    m.opacityNode = shape.mul(fade).mul(u.alpha).mul(each).mul(u.amount).mul(this.local ? mix(float(1), rainAt(pos.xz).toVarying(), this.front) : 1);
     this.mesh = new THREE.Mesh(this.geo, m);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;

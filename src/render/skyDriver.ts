@@ -11,6 +11,8 @@ import { boardClarity } from './boardClarity';
 import type { CameraRig } from './cameraRig';
 import { CL } from './clouds';
 import type { EggLayer } from './eggLayer';
+import type { AirLayer } from './airLayer';
+import { AR, rainAtCpu } from './front';
 import { FX, Weather, type Sprites } from './fx';
 import { gustAt } from './gust';
 import type { Life } from './life';
@@ -118,7 +120,9 @@ export class SkyDriver {
   sky!: Sky;
   skyTarget!: Sky;
   /** Chuva, neve ou pólen do clima tocável: uma segunda camada, escondida quando não há clima. */
-  readonly precip = new Weather();
+  readonly precip = new Weather(AR.has('frente'));
+  /** Protótipo `?ar=`: a frente de chuva e os efeitos do ar (o World põe). */
+  air: AirLayer | null = null;
   private wx: { kind: PassingWeather; age: number } | null = null;
   /** Tipo cuja luz e partículas estão no ar (fica até a saída terminar) e a força atual, de 0 a 1. */
   private wxKind: PassingWeather | null = null;
@@ -238,7 +242,13 @@ export class SkyDriver {
     this.wxKind = kind;
     // Com `age` (capturas por software, onde o quadro é lento), o clima já entra com essa idade.
     if (age > 0) this.wxAmt = Math.min(1, age / WEATHER_FADE);
-    this.precip.setKind(w.kind, w.colors, w.density, w.size);
+    const front = this.air && AR.has('frente') && kind !== 'sun';
+    this.precip.front.value = front ? 1 : 0;
+    if (front) {
+      this.air!.startFront(kind as 'rain' | 'snow', age);
+      if (age > 0) this.wxAmt = 1;
+    }
+    this.precip.setKind(w.kind, w.colors, front ? 2.2 : w.density, front && kind === 'snow' ? 0.75 : w.size);
     this.precip.setDetail(this.h.quality === 'low' ? 0.8 : WEATHER[this.h.quality]);
   }
 
@@ -247,7 +257,8 @@ export class SkyDriver {
     const w = this.wx;
     if (!w && this.wxAmt === 0) return;
     if (w) w.age += dt;
-    const target = w && w.age < WEATHER_SECONDS - WEATHER_FADE ? 1 : 0;
+    const front = this.precip.front.value > 0 && this.air;
+    const target = w && (front ? front.active : w.age < WEATHER_SECONDS - WEATHER_FADE) ? 1 : 0;
     const d = dt / WEATHER_FADE;
     this.wxAmt = Math.max(0, Math.min(1, this.wxAmt + Math.max(-d, Math.min(d, target - this.wxAmt))));
     const e = this.wxAmt * this.wxAmt * (3 - 2 * this.wxAmt);
@@ -279,6 +290,7 @@ export class SkyDriver {
       const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
       const [q, rr] = worldToHex(x, z);
       if (!this.h.hasTile(hkey(q, rr))) continue;
+      if (this.precip.front.value && Math.random() > rainAtCpu(x, z)) continue;
       this.h.sprites.rainSplash(x, this.h.heightAt(x, z) + this.h.riseAt(x, z), z, k);
     }
   }
@@ -286,7 +298,7 @@ export class SkyDriver {
   /** O céu do tema com a luz do clima tocável por cima (mais fria e fraca na chuva, quente e limpa no sol). */
   private weatherSky(): Sky {
     const s = this.sky, k = this.wxKind ? WX[this.wxKind] : null;
-    const e = this.wxAmt * this.wxAmt * (3 - 2 * this.wxAmt);
+    const e = this.wxAmt * this.wxAmt * (3 - 2 * this.wxAmt) * (this.precip.front.value && this.air ? 0.55 * this.air.strength : 1);
     if ((!k || e < 1e-3) && this.h.eggLayer.sky.k < 1e-3) return s;
     if (!k || e < 1e-3) return this.h.eggLayer.skyOver(s);
     const o = (this.wxSkyBuf ??= { ...s, bg: s.bg.clone(), fill: s.fill.clone(), line: s.line.clone(), sun: s.sun.clone(), sunDir: s.sunDir.clone(), hemiSky: s.hemiSky.clone(), hemiGround: s.hemiGround.clone() });
