@@ -29,9 +29,11 @@ import { U } from './render/materials';
 import { LUZ, setLanding, WEATHER_SECONDS, World, type Luz } from './render/world';
 import { setSeamOff } from './render/placeEffects';
 import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase } from './render/tileBuilder';
+import { setCloudsBase } from './render/clouds';
 import { setCoreBase } from './render/villageMark';
 import { setMarkLightsBase } from './render/kits/luzes';
 import { setBushBase } from './render/kits/flora';
+import { setPeakBase } from './render/relief';
 import { setLanternBase, setTreeBase, setTurfStudy } from './render/lib';
 import { brasil, BRASIL_LANDMARK_BASE } from './themes/brasil';
 import { egito, EGITO_GROUND_BASE } from './themes/egito';
@@ -77,7 +79,7 @@ import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
 import './ui/voyage.css';
 import { UI_MODES, setRetalho } from './ui/retalho';
-import { LAVOURAS, setLavoura, type Lavoura } from './render/tileBuilder';
+import { CLIFF, LAVOURAS, setLavoura, type Lavoura } from './render/tileBuilder';
 
 // ------------------------------------------------------------------ estado
 
@@ -112,7 +114,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#bench=grande`, `#benchlevel=ultra`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -223,6 +225,8 @@ world.hillsOn = params.get('encostas') !== '0';
 world.reliefSoft = params.get('relevo') !== 'base';
 // Mantém a borda seca anterior sem desligar as Encostas nem mexer nas quedas de água.
 world.shoreBanks = params.get('talude') !== 'base';
+// `?falesia=base` (ou `#falesia=base`) volta à parede da beira em faixas de cor de vértice (capturas antes e depois).
+CLIFF.on = params.get('falesia') !== 'base';
 // `?camadas=0|1|2|3` (ou `#camadas=`): detalhes vivos com todas as peças na mesma camada, em vez de a camada crescer com o mapa
 // (0 = só o que a peça da fronteira tem; 3 = o miolo). Para capturas da mesma ilha em cada camada, com o mesmo build.
 {
@@ -260,6 +264,8 @@ world.brisa = params.get('brisa') !== '0';
 world.cresce = params.get('cresce') !== '0';
 // `?mata=base`: a mata de antes do item 2.3 da rodada 2 (chão claro, copas menores), para capturas antes e depois.
 setForestBase(params.get('mata') === 'base');
+// `?nuvens=base`: as nuvens volumétricas de antes das esculpidas (clouds.ts), para capturas antes e depois.
+setCloudsBase(params.get('nuvens') === 'base');
 // `?vila=base`: a vila sem os quintais e as muretas do item 3.1 da rodada 2, para capturas antes e depois.
 setYardBase(params.get('vila') === 'base');
 // `?arrozal=base` (ou `#arrozal=base`): o arrozal em patamares de antes do polimento de 04/12/2026; `?arrozal=patamar`, os patamares
@@ -274,6 +280,10 @@ setYardBase(params.get('vila') === 'base');
 if (params.get('gelo') === 'base') for (const th of THEMES) if (th.iceBefore) Object.assign(th, th.iceBefore);
 // `?arbustos=base` (ou `#arbustos=base`): as moitas de antes dos tufos (a gema facetada, a almofada achatada), em todos os temas.
 setBushBase(params.get('arbustos') === 'base');
+// `?longe=base` (ou `#longe=base`): numa placa forte, as formas de longe nas distâncias de antes (World.farDetail).
+world.farDetail = params.get('longe') !== 'base';
+// `?serra=base` (ou `#serra=base`): a serra de rocha em cones de antes do maciço esculpido.
+setPeakBase(params.get('serra') === 'base');
 // `?arvores=base` (ou `#arvores=base`): as árvores de antes das de miniatura, para capturas antes e depois com o mesmo build.
 setTreeBase(params.get('arvores') === 'base');
 setRowBase(params.get('quadra') === 'base');
@@ -285,6 +295,9 @@ setSeamOff(params.get('realce') === '0');
   const p = params.get('pouso');
   if (p === 'curto' || p === 'base') setLanding(p);
 }
+// `?fachada=base`: sem o preenchimento das fachadas em contraluz; `?vidro=base`: as janelas amarelas de dia, como antes.
+if (params.get('fachada') === 'base') U.facadeFill.value = 0;
+if (params.get('vidro') === 'base') U.dayGlass.value = 0;
 // `?chao=base`: o chão dos temas de antes da onda 2 (vila como foco de valor, `Theme.groundBefore`); os telhados ficam os novos.
 if (params.get('chao') === 'base') {
   for (const th of THEMES) if (th.groundBefore) th.ground = th.groundBefore;
@@ -1884,7 +1897,7 @@ function pickTheme(t: Theme) {
 // ------------------------------------------------------------------ qualidade
 
 const qualityBtn = document.getElementById('btn-quality')!;
-const quality = new QualityControl(world, qualityBtn, hud, startQuality, coarsePointer, params.get('nativa'), () => capture.stage === 'play');
+const quality = new QualityControl(world, qualityBtn, hud, startQuality, coarsePointer, params.get('nativa'), params.get('taau'), () => capture.stage === 'play');
 const { gpuLabel, dynres } = quality;
 
 // ------------------------------------------------------------------ entrada
