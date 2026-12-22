@@ -2,23 +2,19 @@ import * as THREE from 'three/webgpu';
 import { mrt, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Board, Check, PlaceResult, Placed } from '../core/board';
-import type { WaterState } from '../core/water';
 import type { PatchView, TerraView } from '../core/terra';
 import { phaseOfTod, type EggSpec } from '../core/eggs';
 import { EggLayer, type EggHost } from './eggLayer';
 import { GpuTimer, type GpuHost } from './gpuTimer';
 import { DIRS, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
-import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
-import { NO_STAGES, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
-import { settledTier, tierReach } from '../core/settled';
-import { previewVillageCore, villageCores } from '../core/villageCore';
+import { tierReach } from '../core/settled';
 import { PropLayer, type PropItem } from './propLayer';
 import { developBuild } from './livingBuild';
-import { levelAt, swellAt, tileProfile, worldHeights } from '../core/relief';
+import { tileProfile } from '../core/relief';
 import { growDelay, seasonFading, seasonIndex, windAngle } from '../core/worldRhythm';
 import type { SiteKind } from '../core/sites';
 import type { SynKind } from '../core/synergy';
-import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
+import { T, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
@@ -45,8 +41,9 @@ import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
 import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { PlaceEffects, type PlaceEffectsHost } from './placeEffects';
-import { ASCENT_FOOT, AscentLayer, type AscentHost } from './ascentLayer';
+import { AscentLayer, type AscentHost } from './ascentLayer';
 import { Growth, type GrowthHost } from './growth';
+import { TileContext, type TileContextHost } from './tileContext';
 import { CloseTrees, MID_MAX, type CloseTreesHost } from './closeTrees';
 import { GhostLayer, type GhostHost } from './ghostLayer';
 import { SkyDriver, WEATHER, type SkyHost } from './skyDriver';
@@ -63,10 +60,10 @@ import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
-import { LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type NbWater, type TileBuild } from './tileBuilder';
+import { LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, riverAxis, tc, waterShape, WATER_Y, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
 import { LUZ, WEATHER_SECONDS, tintOf, type Luz, type LuzSpec, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
-import { canHostCore, coreBase, type CoreHost } from './villageMark';
+import { coreBase } from './villageMark';
 
 /** Pouso da peça (`landing.ts`): `novo` por padrão; `?pouso=curto` sem a antecipação e `?pouso=base` o de antes, para comparar. */
 let landing: LandingMode = 'novo';
@@ -96,11 +93,7 @@ const regionOf = (v: number) => (v >= -REGION / 2 - REGION_MARGIN && v < REGION 
 // Ultra e Cinema passam de 1: mais árvores, capim e plantações de perto (alvo: GPUs acima da atual).
 /** Encostas: tempo (ms) que a `tick` gasta por quadro refazendo as vizinhas de uma jogada (sempre ao menos uma peça). */
 const HILL_BUDGET_MS = 5;
-/** Altura do alto das colinas do ondulado (D60) nos temas sem platô e sem `relief.swell`. */
-const SWELL_DEFAULT = 0.45;
 const DETAIL: Record<Quality, number> = { cinema: 1.6, ultra: 1.35, high: 1, medium: 0.65, low: 0.4 };
-/** Detalhes vivos: a camada mais alta que cada nível desenha (a Baixa e a Média ficam com menos coisa miúda). */
-const TIER_CAP: Record<Quality, number> = { cinema: 3, ultra: 3, high: 3, medium: 2, low: 1 };
 /**
  * Detalhes vivos: os enfeites parados vão numa malha por bloco de `PROP_REGION` × `PROP_REGION` casas (não pelo super-bloco dos
  * lotes, que é o mapa quase todo): de perto a câmera só desenha os blocos à vista e os perto dela (`cullProps`). Com 12 um bloco
@@ -192,13 +185,6 @@ const MAX_SIDE = 8192;
 const LAMP_FRONT = 0.09;
 const LAMP_SIGMA = 0.115;
 
-/** O morro no meio da peça sobe mais que o nível lógico dele (só a aparência; baixo, para o morro não virar uma cúpula por peça). */
-/**
- * O relevo é do mundo: onde a vizinha já assentada tem a borda mais baixa (ou mais alta), o alvo do setor puxa esta fração do caminho
- * até ela. Sem isso, cada peça cercada de vizinhas mais baixas vira uma almofada (platô no meio e encosta para todos os lados).
- */
-const WORLD_PULL = 0.42;
-
 function tileMatrix(q: number, r: number, rot: number, y = 0, out = new THREE.Matrix4()) {
   const { x, z } = hexToWorld(q, r);
   return out.makeRotationY((-rot * Math.PI) / 3).setPosition(x, y, z);
@@ -206,8 +192,6 @@ function tileMatrix(q: number, r: number, rot: number, y = 0, out = new THREE.Ma
 
 /** O que o `World` guarda de cada peça assentada para refazê-la no lugar (Encostas, Paisagem viva). */
 type GroundLight = readonly [number, number, number, number];
-/** Casa e giro da peça, e o que a jogada ergue nela (o marco do miolo não vai onde já há marco de era, sítio ou maravilha). */
-type CoreAt = { q: number; r: number; rot: number; eraMark?: number; site?: SiteKind; wonder?: boolean };
 /** A parte do marco do miolo na assinatura de decoração (`vsigOf`). */
 const coreOfSig = (vsig: string) => vsig.slice(vsig.indexOf('|') + 1, vsig.lastIndexOf('|'));
 type BakedRec = GroundSlot & { sig: string; vsig: string; keys: string[]; chunk: Chunk; decos: ({ pool: Pool; i: number } | null)[]; moversSig: string; lamps?: Map<string, GroundLight>; paint?: Uint32Array; houseLights?: { lamp: GroundLight; shade: GroundLight }[] };
@@ -674,14 +658,14 @@ export class World {
     this.life.riverLine = (p, a, b) => {
       if (!this.vivaOn) return undefined;
       const widths = this.widths.get(p.key);
-      if (!widths || !this.channelChanged(p, flowBase(waterShape(p.def.edges, p.def.seed).widths, (6 - p.rot) % 6))) return undefined;
+      if (!widths || !this.context.channelChanged(p, flowBase(waterShape(p.def.edges, p.def.seed).widths, (6 - p.rot) % 6))) return undefined;
       const local = (side: number) => side < 0 ? -1 : (side - p.rot + 6) % 6;
       const angle = p.rot * Math.PI / 3, c = Math.cos(angle), s = Math.sin(angle);
       return riverAxis(p.def, flowBase(widths, p.rot), local(a), local(b)).map(([x, z]) => [x * c - z * s, x * s + z * c]);
     };
     this.life.onSplash = (x, z) => this.sprites.splash(x, WATER_Y, z, 7);
     this.life.onTrade = (x, z) => this.burst(x, z, 'sparkle', 12, 0.12);
-    this.life.levelOf = (q, r) => (this.flatDraw ? 0 : this.levelOf(q, r));
+    this.life.levelOf = (q, r) => (this.context.flatDraw ? 0 : this.levelOf(q, r));
     this.life.groundRise = (x, z) => this.riseAt(x, z);
     this.life.onSmoke = (x, y, z) => this.sprites.smoke(x, y, z, tc(this.theme.smoke), U.wind.value);
 
@@ -869,8 +853,8 @@ export class World {
     // Mapa refeito do zero (outra partida, desfazer, fim de um vídeo): a onda de uma era passada não continua.
     U.eraWave.value.w = 0;
     this.reliefMax = this.levelsEnabled ? (this.pieceRelief ? 2 : theme.relief?.levels ?? 0) : 0;
-    this.levelCache.clear();
-    this.seams.clear();
+    this.context.levelCache.clear();
+    this.context.seams.clear();
     this.rebuild(board);
   }
 
@@ -1204,7 +1188,6 @@ export class World {
   levelsEnabled = true;
   /** Nível máximo do tema atual (0 = tabuleiro plano). */
   private reliefMax = 0;
-  private levelCache = new Map<number, number>();
   /** Modo Relevo: a altura é da peça (`Placed.heights`), não da casa; os platôs da semente ficam desligados. */
   pieceRelief = false;
   /** Relevo por peça: nível-base da peça da vez (a casa vazia sob o ponteiro é aceita nesse plano). */
@@ -1229,28 +1212,58 @@ export class World {
     this.voidU.sandK.value = MAGRA.sand;
     this.setFluid(this.fluidPref === 'on' || (this.fluidPref === 'auto' && on));
     U.rock.value = on ? 1 : 0;
-    this.seams.clear();
+    this.context.seams.clear();
     this.reliefMax = this.levelsEnabled ? (on ? 2 : this.theme?.relief?.levels ?? 0) : 0;
-    this.levelCache.clear();
+    this.context.levelCache.clear();
   }
 
-  /** Topo da peça assentada em (q, r): o maior nível entre os setores e o pico (para o clique). */
-  private topOf(q: number, r: number): number {
-    const p = this.board?.get(q, r);
-    return p?.heights ? Math.max(p.hill ?? 0, ...p.heights) : 0;
+  /** As consultas de como montar uma peça naquele lugar (`tileContext.ts`), com as memórias delas; o que leem daqui chega pelo host. */
+  private readonly context: TileContext = new TileContext(this.tileContextHost());
+  private tileContextHost(): TileContextHost {
+    const w = this;
+    return {
+      get theme() { return w.theme; },
+      get board() { return w.board; },
+      get quality() { return w.quality; },
+      get lib() { return w.lib; },
+      get unwarp() { return w.unwarp; },
+      get reliefSeed() { return w.reliefSeed; },
+      get levelsEnabled() { return w.levelsEnabled; },
+      get reliefMax() { return w.reliefMax; },
+      get pieceRelief() { return w.pieceRelief; },
+      get hillsOn() { return w.hillsOn; },
+      get shoreBanks() { return w.shoreBanks; },
+      get reliefSoft() { return w.reliefSoft; },
+      get vivaOn() { return w.vivaOn; },
+      get tierForce() { return w.tierForce; },
+      get bays() { return w.bays; },
+      get baked() { return w.baked; },
+      get surfaces() { return w.surfaces; },
+      get flows() { return w.flows; },
+      get widths() { return w.widths; },
+      get nbWant() { return w.ghostLayer.nbWant; },
+      spanSig: (at) => w.wonderLayer.spanSig(at),
+    };
   }
 
-  /** Nível (0 a 2) da casa (q, r): função pura da semente, vale para casas ainda vazias. */
+  /** Nível (0 a 2) da casa (q, r): ver `TileContext.levelOf`. */
   levelOf(q: number, r: number, board: Board | null = this.board): number {
-    if (!this.reliefMax) return 0;
-    if (this.pieceRelief) {
-      const h = board?.get(q, r)?.heights;
-      return h ? Math.min(...h) : 0;
-    }
-    const k = hkey(q, r);
-    let l = this.levelCache.get(k);
-    if (l === undefined) this.levelCache.set(k, (l = levelAt(this.reliefSeed, q, r, this.reliefMax)));
-    return l;
+    return this.context.levelOf(q, r, board);
+  }
+
+  /** Altura do chão da casa (q, r) no mundo. */
+  heightOf(q: number, r: number): number {
+    return this.context.heightOf(q, r);
+  }
+
+  /** Altura do chão sob o ponto (x, z) do mundo (a da casa que o cobre). */
+  heightAt(x: number, z: number): number {
+    return this.context.heightAt(x, z);
+  }
+
+  /** Quanto o chão sobe nesse ponto do mundo (já deslocado pelo fluido): a soma da encosta da peça que o cobre. */
+  riseAt(x: number, z: number): number {
+    return this.context.riseAt(x, z);
   }
 
   /**
@@ -1259,267 +1272,12 @@ export class World {
    */
   hillsOn = true;
   shoreBanks = true;
-  /**
-   * No Relevo e na Terra com as Encostas, a altura por peça (`tileProfile`) continua sendo REGRA (encaixe, degraus, águas que descem:
-   * `levelOf` segue lógico), mas o chão é desenhado no nível 0 com as Encostas por cima: sem platô por peça, sem saia, sem cachoeira
-   * desenhada (a queda pontuada vira só correnteza). A altura lógica entra no relevo como um fio a mais de ombro (`LOGIC_RISE`).
-   */
-  private get flatDraw() {
-    return this.pieceRelief && this.hillsOn;
-  }
 
   /**
    * Relevo suave (D59, `softHill`): o chão é um campo só por cima do tabuleiro, com planícies e transições pela média das vizinhas.
    * Ligado por padrão; `?relevo=base` volta às Encostas de antes (almofada por peça e platôs com paredão), para comparar capturas.
    */
   reliefSoft = true;
-
-  /**
-   * Ondulado do relevo suave (D60, `Theme.relief.swell`): nos temas sem platô o campo era só planície e o morro da mata (a Holanda
-   * ficava chata). Função só da semente e da casa, como o nível; desligado com `?levels=0`.
-   */
-  private get swellOf(): ((q: number, r: number) => number) | undefined {
-    const rel = this.theme?.relief;
-    const amp = rel?.swell ?? (rel?.levels ? 0 : SWELL_DEFAULT);
-    if (!amp || !this.levelsEnabled) return undefined;
-    const seed = this.reliefSeed;
-    return (q, r) => amp * swellAt(seed, q, r);
-  }
-
-  /** Altura do chão da casa (q, r) no mundo. */
-  heightOf(q: number, r: number): number {
-    return this.reliefMax && !this.flatDraw ? this.levelOf(q, r) * LEVEL_STEP : 0;
-  }
-
-  /** Altura do chão sob o ponto (x, z) do mundo (a da casa que o cobre). */
-  heightAt(x: number, z: number): number {
-    if (!this.reliefMax) return 0;
-    const [q, r] = worldToHex(x, z);
-    return this.heightOf(q, r);
-  }
-
-  /** Perfil de emenda já resolvido de cada peça assentada (relevo contínuo): zera junto com o mapa. */
-  private seams = new Map<number, { he: number[]; co: number[] }>();
-
-  /**
-   * Perfil da emenda de uma peça em orientação de mundo: altura do meio de cada borda (`he`) e de cada canto (`co`, o canto
-   * `k` abre a borda `k`). Sem vizinha antes dela é a altura-alvo da própria peça (cantos: a média das duas bordas); com
-   * vizinha de terra já assentada, a borda e os dois cantos dela são os da vizinha, então a emenda casa ponto a ponto e a
-   * peça nova faz o talude por dentro. Água e trilho não copiam: a diferença vira cachoeira, não talude.
-   */
-  private seamOf(q: number, r: number, hw: readonly number[], ew: readonly T[], idx: number) {
-    const he = hw.slice(), co = hw.map((v, k) => (hw[(k + 5) % 6] + v) / 2);
-    for (let w = 0; w < 6; w++) {
-      if (isStrict(ew[w])) continue;
-      const n = this.board?.get(q + DIRS[w][0], r + DIRS[w][1]);
-      if (!n?.heights || n.index >= idx) continue;
-      const rn = this.seamOfPlaced(n), o = opposite(w);
-      he[w] = rn.he[o];
-      co[w] = rn.co[(o + 1) % 6];
-      co[(w + 1) % 6] = rn.co[o];
-    }
-    return { he, co };
-  }
-
-  private seamOfPlaced(p: Placed) {
-    let sm = this.seams.get(p.key);
-    if (!sm) this.seams.set(p.key, (sm = this.seamOf(p.q, p.r, p.heights!, p.edges, p.index)));
-    return sm;
-  }
-
-  /**
-   * Níveis da casa e das 6 vizinhas, na orientação de origem da peça (`BuildOpts.levels`); sem relevo, indefinido.
-   * No modo Relevo a peça traz as alturas: os setores sobem acima do menor deles, e só as vizinhas colocadas ANTES contam
-   * para a queda e a rampa (assim a peça sai igual no jogo e na reconstrução, em qualquer ordem).
-   */
-  private levelsFor(q: number, r: number, rot: number, def?: TileDef): BuildOpts['levels'] {
-    if (!this.reliefMax || this.flatDraw) return undefined;
-    if (this.pieceRelief) {
-      const here = this.board?.get(q, r);
-      let hw: number[], c: number, idx = Infinity, ew: readonly T[];
-      if (here?.heights) (hw = here.heights), (c = here.hill ?? Math.max(...hw)), (idx = here.index), (ew = here.edges);
-      else if (def) {
-        const prof = tileProfile(def.edges, def.seed);
-        (hw = worldHeights(prof, rot)), (c = prof.c), (ew = rotateEdges(def.edges, rot));
-      } else return undefined;
-      const own = Math.min(...hw);
-      // Alvo do meio: o pico do morro, ou a média dos setores (o meio de uma encosta não é o topo dela).
-      let ct = c > Math.max(...hw) ? c + MAGRA.morro : hw.reduce((p, v) => p + v, 0) / 6;
-      const sm = this.seamOf(q, r, hw, ew, idx);
-      // O relevo é do mundo: o alvo de cada setor (e do meio) já puxa para a borda da vizinha assentada, que é de terra (a água não copia).
-      const tg = hw.map((v, w) => {
-        const n = this.board?.get(q + DIRS[w][0], r + DIRS[w][1]);
-        return n?.heights && n.index < idx && !isStrict(ew[w]) ? v + (sm.he[w] - v) * WORLD_PULL : v;
-      });
-      ct += tg.reduce((p, v) => p + v, 0) / 6 - hw.reduce((p, v) => p + v, 0) / 6;
-      const nb: number[] = [], placed: boolean[] = [], sec: number[] = [];
-      const loc = (a: readonly number[]) => [0, 1, 2, 3, 4, 5].map((s) => a[(s + rot) % 6] - own);
-      for (let s = 0; s < 6; s++) {
-        const w = (s + rot) % 6;
-        sec.push(hw[w] - own);
-        const n = this.board?.get(q + DIRS[w][0], r + DIRS[w][1]);
-        const known = !!n && n.index < idx && !!n.heights;
-        nb.push(known ? n!.heights![opposite(w)] : hw[w]);
-        placed.push(known);
-      }
-      const { x: wx, z: wz } = hexToWorld(q, r);
-      return { own, nb, sec, placed, terrain: { h: loc(tg), c: ct - own, he: loc(sm.he), co: loc(sm.co), world: { x: wx, z: wz, rot, seed: this.reliefSeed } } };
-    }
-    const own = this.levelOf(q, r);
-    return { own, nb: [0, 1, 2, 3, 4, 5].map((s) => {
-      const [dq, dr] = DIRS[(s + rot) % 6];
-      return this.levelOf(q + dq, r + dr);
-    }) };
-  }
-
-  /**
-   * Encostas da peça `def`: com `at`, o perfil dela naquela casa e giro (com as vizinhas assentadas); sem `at` (a pilha), o perfil
-   * "na mão". `hand` fixa onde as casas assentam. Sem `hillsOn`, nada (o chão de antes).
-   */
-  /** Distância até a água de cada peça (`waterReach`), pela semente e pelas larguras: a conta do campo é cara para refazer a cada peça. */
-  private reachCache = new Map<string, ((x: number, z: number) => number) | null>();
-
-  /**
-   * Relevo suave: a água das vizinhas assentadas de (q, r) para a margem valer dos dois lados da emenda (`BuildOpts.nbWater`).
-   * A conta de cada lado lê as mesmas peças (as duas da emenda e as dos cantos), então a borda sai igual nas duas.
-   */
-  /**
-   * As larguras do rio de uma peça assentada (no mundo), como `settleWidths` as deixou. Na reconstrução integral as peças são montadas
-   * na ordem das jogadas e a vizinha colocada depois ainda não tem as dela: refaz a mesma conta (sem a Paisagem viva, a peça adota a
-   * largura da vizinha colocada antes; com ela, `widthsAt` não depende da ordem), para a margem da vizinha sair igual à da cena jogada.
-   */
-  private placedWidths(p: Placed, board: Board, memo: Map<number, number[]>): number[] {
-    const known = this.widths.get(p.key) ?? memo.get(p.key);
-    if (known) return known;
-    let out: number[];
-    if (this.vivaOn) out = this.widthsAt(p.q, p.r, p.def, p.rot, board);
-    else {
-      const own = waterShape(p.def.edges, p.def.seed).widths;
-      out = [0, 0, 0, 0, 0, 0];
-      for (let i = 0; i < 6; i++) {
-        const s = (i + p.rot) % 6;
-        out[s] = own[i];
-        if (!own[i]) continue;
-        const o = board.get(p.q + DIRS[s][0], p.r + DIRS[s][1]);
-        if (!o || o.index > p.index) continue;
-        const ow = this.placedWidths(o, board, memo)[opposite(s)];
-        if (ow) out[s] = ow;
-      }
-    }
-    memo.set(p.key, out);
-    return out;
-  }
-
-  private nbWaterFor(at: { q: number; r: number; rot: number }, board: Board): { list: NbWater[]; sig: string } {
-    const list: NbWater[] = [];
-    let sig = '';
-    const { x: cx, z: cz } = hexToWorld(at.q, at.r);
-    const memo = new Map<number, number[]>();
-    for (let w = 0; w < 6; w++) {
-      const nb = board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
-      if (!nb || !nb.def.edges.includes(T.Water)) continue;
-      const widths = flowBase(this.placedWidths(nb, board, memo), nb.rot);
-      const key = `${nb.def.seed}|${nb.def.edges.join('')}|${widths?.join(',') ?? ''}|${nb.def.special ?? ''}`;
-      let reach = this.reachCache.get(key);
-      if (reach === undefined) {
-        reach = waterReach(nb.def.edges, nb.def.seed, widths, nb.def.special);
-        this.reachCache.set(key, reach);
-      }
-      if (!reach) continue;
-      // Ponto local desta peça -> mundo (giro de `at.rot` sextos) -> local da vizinha (giro de -nb.rot, menos o centro dela).
-      const { x: nx, z: nz } = hexToWorld(nb.q, nb.r);
-      const b = -(nb.rot * Math.PI) / 3, dx = nx - cx, dz = nz - cz;
-      // Platôs da semente: a água da vizinha fica na altura dela (o Relevo e a Terra desenham tudo no nível 0), também a da vizinha
-      // do outro lado de uma cachoeira, senão a emenda seca ao lado da queda, entre esta peça e uma terceira, abria um degrau.
-      const rise = this.flatDraw ? 0 : (this.levelOf(nb.q, nb.r, board) - this.levelOf(at.q, at.r, board)) * LEVEL_STEP;
-      list.push({ reach, edge: (w - at.rot + 6) % 6, turn: at.rot - nb.rot, ox: dx * Math.cos(b) - dz * Math.sin(b), oz: dx * Math.sin(b) + dz * Math.cos(b), rise });
-      sig += `${w}:${key}:${rise};`;
-    }
-    return { list, sig };
-  }
-
-  private hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone' | 'sluice' | 'ascent' | 'nbWater'> & { nbSig?: string } {
-    if (!this.hillsOn || !board) return {};
-    const seedLevel = this.reliefMax && !this.pieceRelief ? (q: number, r: number) => this.levelOf(q, r, board) : undefined;
-    const hand = this.reliefSoft ? softHill(board, def) : handHill(def, logicLevels(board, def));
-    const hill = !at ? hand : this.reliefSoft ? softHill(board, def, at, seedLevel, LEVEL_STEP, this.swellOf) : boardHill(board, at.q, at.r, def, at.rot, seedLevel);
-    const ascent = at ? this.ascentFor(def, at, board) : undefined;
-    const nbw = at && this.reliefSoft ? this.nbWaterFor(at, board) : undefined;
-    const nbWater = nbw?.list.length ? nbw.list : undefined, nbSig = nbw?.sig;
-    // Clássico: só a borda sem vizinha assentada (a queda para a casa vazia não desce a lâmina até o mar, ver `BuildOpts.lone`).
-    if (!this.flatDraw) {
-      if (!at) return { hill, hand };
-      const sluice = this.sluiceFor(def, at, board);
-      const lone = [false, false, false, false, false, false];
-      for (let i = 0; i < 6; i++) {
-        const w = (i + at.rot) % 6;
-        // O talude de terra também sai ao ocupar a casa. A assinatura da borda retira a faixa no mesmo refazer da emenda.
-        lone[i] = (def.edges[i] === T.Water || (this.shoreBanks && !!hill.corners)) && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
-      }
-      return { hill, hand, lone, sluice, ascent, nbWater, nbSig };
-    }
-    // Relevo e Terra: costa da base nas bordas abertas (a vizinha ainda não veio) e corredeira onde a água pontuada desce de nível
-    // para a vizinha. A corredeira é desenhada pela peça ALTA da borda (soleira, espuma e a névoa da queda), seja ela a mais nova ou a
-    // mais velha: só os dois níveis decidem, nunca a ordem das jogadas (a peça baixa não desenha nada ali, e a mais velha é refeita
-    // quando a vizinha chega, porque `rapids` está na assinatura dela). Uma corredeira completa por borda.
-    const skirt = [true, true, true, true, true, true];
-    const bay = new Array<number | undefined>(6);
-    const rapids = [0, 0, 0, 0, 0, 0];
-    if (at) {
-      const here = board.get(at.q, at.r);
-      const mine = here?.heights ?? board.heightsOf(def, at.rot);
-      const own = mine ? Math.min(...mine) : 0;
-      for (let i = 0; i < 6; i++) {
-        const w = (i + at.rot) % 6;
-        const q = at.q + DIRS[w][0], r = at.r + DIRS[w][1];
-        const nb = board.get(q, r);
-        skirt[i] = !nb;
-        const mouth = this.bays.get(hkey(q, r));
-        if (!nb && mouth !== undefined) bay[i] = mouth < 0 ? -1 : (mouth + 6 - at.rot) % 6;
-        if (nb && def.edges[i] === T.Water && nb.edges[opposite(w)] === T.Water) rapids[i] = Math.max(0, own - this.levelOf(nb.q, nb.r, board));
-      }
-    }
-    return { hill, hand, skirt, bay, rapids, ascent, nbWater, nbSig };
-  }
-
-  /**
-   * Comporta entre arrozais (`Theme.sluice`): por borda (origem) de plantação encaixada noutra de plantação já assentada, a diferença de
-   * nível desenhada entre as duas casas (> 0: esta é a de cima). Só os dois níveis decidem, nunca a ordem: a peça mais velha é refeita
-   * quando a vizinha chega, porque o valor está na assinatura (`hillSig`). Sem platô desenhado (Relevo e Terra), nada.
-   */
-  private sluiceFor(def: TileDef, at: { q: number; r: number; rot: number }, board: Board): number[] | undefined {
-    if (!this.theme?.sluice || !this.reliefMax || this.flatDraw || !this.levelsEnabled) return undefined;
-    let out: number[] | undefined;
-    const own = this.levelOf(at.q, at.r, board);
-    for (let i = 0; i < 6; i++) {
-      if (def.edges[i] !== T.Field) continue;
-      const w = (i + at.rot) % 6;
-      const nb = board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
-      if (!nb || nb.edges[opposite(w)] !== T.Field) continue;
-      const d = own - this.levelOf(nb.q, nb.r, board);
-      if (d) (out ??= [0, 0, 0, 0, 0, 0])[i] = d;
-    }
-    return out;
-  }
-
-  /**
-   * Cordada (`Theme.ascent`): bordas (origem) de prado, mata ou vila desta peça que encostam numa borda de vila assentada. O conjunto das
-   * duas bordas decide, nunca a ordem: a peça da serra é refeita quando a vila chega (o valor está na `hillSig`). A peça já assentada
-   * sem serra não guarda nada, para a vila ao lado não a refazer à toa (a serra só se sabe depois da montagem: `rec.keys`).
-   */
-  private ascentFor(def: TileDef, at: { q: number; r: number; rot: number }, board: Board): boolean[] | undefined {
-    if (!this.theme?.ascent || this.theme.relief?.style !== 'serra') return undefined;
-    const here = board.get(at.q, at.r);
-    const rec = here && here.def === def ? this.baked.get(here.key) : undefined;
-    if (rec && !rec.keys.includes('peak')) return undefined;
-    let out: boolean[] | undefined;
-    for (let i = 0; i < 6; i++) {
-      if (!ASCENT_FOOT.has(def.edges[i])) continue;
-      const w = (i + at.rot) % 6;
-      if (board.get(at.q + DIRS[w][0], at.r + DIRS[w][1])?.edges[opposite(w)] === T.Village) (out ??= [false, false, false, false, false, false])[i] = true;
-    }
-    return out;
-  }
 
   /** Cordadas (`ascentLayer.ts`): trilhas das peças assentadas e a subida ao vivo; o que elas leem do mundo chega pelo `AscentHost`. */
   private readonly ascents = new AscentLayer(this.ascentHost());
@@ -1550,7 +1308,7 @@ export class World {
   private readonly bays = new Map<number, number>();
 
   private updateBays(cells: Iterable<number>, occupied: (q: number, r: number) => boolean, rebake?: Set<Placed>) {
-    if (!this.flatDraw || !this.unwarp || !this.board) return;
+    if (!this.context.flatDraw || !this.unwarp || !this.board) return;
     let changed = false;
     for (const key of cells) {
       const [q, r] = unkey(key);
@@ -1580,99 +1338,31 @@ export class World {
    * Desligada por padrão no World; o jogo a liga (Zen e Terra por padrão, ou a opção em Aa, `?viva=`/`#viva=`).
    */
   vivaOn = false;
-  private stageCache: { board: Board; n: number; map: StageMap } | null = null;
-  /** Estágios de todas as peças assentadas, refeitos só quando o tabuleiro cresceu (o mapa é função do tabuleiro final: sem ordem). */
-  private stageMap(): StageMap {
-    const b = this.board!;
-    if (!this.stageCache || this.stageCache.board !== b || this.stageCache.n !== b.list.length) this.stageCache = { board: b, n: b.list.length, map: livingStages(b) };
-    return this.stageCache.map;
-  }
-  /** Estágios assentados ou previstos para a peça; enquanto o fantasma se move, só os encaixes. */
-  private stagesAt(def: TileDef, at?: { q: number; r: number; rot: number }): Stages {
-    if (!this.vivaOn || !this.board || !at) return NO_STAGES;
-    const here = this.board.get(at.q, at.r);
-    if (here && here.def === def) return this.stageMap().get(here.key) ?? NO_STAGES;
-    if (here) return NO_STAGES;
-    const w = this.ghostLayer.nbWant;
-    if (w?.stages && w.board === this.board && w.n === this.board.list.length && w.def === def && w.q === at.q && w.r === at.r && w.rot === at.rot) return w.stages;
-    return matchingStages(this.board, at.q, at.r, rotateEdges(def.edges, at.rot));
-  }
   /** Quantas peças têm cada estágio máximo (0 a 3), para depuração e testes. */
   livingHistogram(): number[] {
-    const h = [0, 0, 0, 0];
-    if (this.board) for (const st of this.stageMap().values()) h[Math.max(...st)]++;
-    return h;
+    return this.context.livingHistogram();
   }
   /** Liga ou desliga a paisagem viva; com a partida aberta, refaz o mapa no estado novo. */
   setViva(on: boolean, board?: Board) {
     if (on === this.vivaOn) return;
     this.vivaOn = on;
-    this.stageCache = this.coreCache = null;
+    this.context.stageCache = this.context.coreCache = null;
     if (board ?? this.board) this.rebuild((board ?? this.board)!);
-  }
-  /**
-   * Assinatura do que muda só a decoração da peça: o estágio da Paisagem viva (vazio com ela desligada) e a camada dos detalhes
-   * vivos (`tierOf`). Quando muda, a peça é refeita sem mexer no chão (`rebakeHill`).
-   */
-  private vsigOf(stages: Stages | null, core: number, tier: number) {
-    return `${stages ? stageSig(stages) : ''}|${core}|${tier}`;
-  }
-  private vivaSig(def: TileDef, at?: CoreAt) {
-    return this.vsigOf(this.vivaOn ? this.stagesAt(def, at) : null, this.coreAt(def, at), at ? this.tierOf(at.q, at.r) : 0);
-  }
-  /**
-   * Vila com centro (A6): peça de cada vila grande que leva o marco do miolo → tamanho da vila (`core/villageCore.ts`). Função do tabuleiro
-   * final, refeita quando ele muda; zerada junto do `stageCache` (desfazer e pôr outra peça deixa a lista do mesmo tamanho).
-   */
-  private coreCache: { board: Board; n: number; map: Map<number, number> } | null = null;
-  private coreMap(): Map<number, number> {
-    const b = this.board!;
-    if (!this.coreCache || this.coreCache.board !== b || this.coreCache.n !== b.list.length) this.coreCache = { board: b, n: b.list.length, map: villageCores<CoreHost>(b.list, canHostCore) };
-    return this.coreCache.map;
-  }
-  /** O tamanho da vila se a peça leva o marco do miolo nesta casa (assentada, ou a prévia do fantasma), ou 0. */
-  private coreAt(def: TileDef, at?: CoreAt): number {
-    if (coreBase || !this.board || !at || !this.lib.coreMark || !def.edges.includes(T.Village)) return 0;
-    const here = this.board.get(at.q, at.r);
-    if (here && here.def === def) return this.coreMap().get(here.key) ?? 0;
-    if (here) return 0;
-    return previewVillageCore<CoreHost>(this.board.list, { q: at.q, r: at.r, edges: rotateEdges(def.edges, at.rot), def, eraMark: at.eraMark, site: at.site, wonder: at.wonder }, canHostCore);
   }
   /** As peças com marco do miolo agora, [q, r, tamanho da vila], para os ganchos (`__miolo`). */
   coreCells(): [number, number, number][] {
-    if (!this.board || coreBase || !this.lib.coreMark) return [];
-    return [...this.coreMap()].map(([k, n]) => [...unkey(k), n] as [number, number, number]);
-  }
-  /**
-   * Detalhes vivos (`Theme.details`): a camada da casa, de 0 (fronteira) a 3 (miolo), por quantas das casas a até 2 passos estão ocupadas
-   * (`core/settled.ts`). É função do conjunto de peças assentadas, e a própria casa não conta: fantasma, queda e peça assentada leem
-   * o mesmo valor. A Baixa para na camada 1 e a Média na 2 (`TIER_CAP`).
-   */
-  private tierOf(q: number, r: number, board: Board | null = this.board): number {
-    if (!this.theme.details || !board) return 0;
-    if (this.tierForce !== null) return this.tierForce;
-    return Math.min(TIER_CAP[this.quality], settledTier((a, b) => board.tiles.has(hkey(a, b)), q, r));
+    return this.context.coreCells();
   }
   /** `?camadas=N`: todas as peças na camada N (capturas da mesma ilha em cada camada). Posto antes da partida. */
   tierForce: number | null = null;
   /** Quantas peças assentadas há em cada camada (0 a 3), para depuração e testes (`window.__tiers`). */
   tierHistogram(): number[] {
-    const h = [0, 0, 0, 0];
-    if (this.board) for (const p of this.board.list) h[this.tierOf(p.q, p.r)]++;
-    return h;
-  }
-
-  /** Assinatura de tudo o que, na vizinhança, muda o chão da peça: o perfil, as bordas abertas e as corredeiras. */
-  private hillSig(def: TileDef, at: { q: number; r: number; rot: number }, board: Board | null = this.board) {
-    const o = this.hillFor(def, at, board);
-    // `v:` é o viaduto de paisagem que passa pela casa (lido sempre do tabuleiro de agora: a prévia num tabuleiro hipotético não o muda).
-    const margins = bandMargins(this.theme, def, at, board);
-    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.wonderLayer.spanSig(at)}${margins ? '|f:' + margins : ''}`;
+    return this.context.tierHistogram();
   }
 
   private build(def: TileDef, synergies: { sector: number; kind: SynKind }[], flow?: number[], extra?: { center?: boolean; eraMark?: number; site?: SiteKind; wonder?: boolean; widths?: number[]; spring?: boolean; eggs?: BuildOpts['eggs']; levels?: BuildOpts['levels']; fieldPose?: BuildOpts['fieldPose']; at?: { q: number; r: number; rot: number } }) {
     const { at, fieldPose: previewPose, ...rest } = extra ?? {};
-    const stages = this.vivaOn ? this.stagesAt(def, at) : undefined;
+    const stages = this.vivaOn ? this.context.stagesAt(def, at) : undefined;
     let fieldPose = previewPose;
     if (this.theme.tulipFields && def.edges.includes(T.Field) && stages && !fieldPose) {
       fieldPose = { x: 0, z: 0, turn: 0, stage: stages[T.Field] };
@@ -1683,9 +1373,9 @@ export class World {
       const inverse = warp ? (x: number, z: number) => warp.inverse(x, z, 8) : undefined;
       fieldPose = { ...hexToWorld(at.q, at.r), turn: at.rot, inverse, stage: stages?.[T.Field] };
     }
-    const villageCore = this.coreAt(def, at && { ...at, eraMark: rest.eraMark, site: rest.site, wonder: rest.wonder });
+    const villageCore = this.context.coreAt(def, at && { ...at, eraMark: rest.eraMark, site: rest.site, wonder: rest.wonder });
     const margins = at ? bandMargins(this.theme, def, at, this.board) : 0;
-    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, ...this.hillFor(def, at), ...rest });
+    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.context.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, ...this.context.hillFor(def, at), ...rest });
     if (stages) developBuild(tb, def.edges, stages);
     if (at && this.theme.wonder?.span) this.wonderLayer.clearSpan(tb, at);
     return tb;
@@ -1701,63 +1391,13 @@ export class World {
     this.harbors.sync(board, (q, r) => this.baked.has(hkey(q, r)), (q, r) => this.flq(q, r), (x, z) => this.heightAt(x, z) + this.riseAt(x, z), this.voidMesh.position.y);
   }
 
-  /** Quanto o chão sobe nesse ponto do mundo (já deslocado pelo fluido): a soma da encosta da peça que o cobre. */
-  riseAt(x: number, z: number): number {
-    if (!this.hillsOn || !this.board || !this.surfaces.size) return 0;
-    const [ux, uz] = this.unwarp ? this.unwarp(x, z) : [x, z];
-    const [q, r] = worldToHex(ux, uz);
-    const p = this.board.get(q, r);
-    const hill = p && this.surfaces.get(p.key);
-    if (!p || !hill) return 0;
-    const o = hexToWorld(q, r), a = (p.rot * Math.PI) / 3;
-    const dx = ux - o.x, dz = uz - o.z;
-    return hill.at(dx * Math.cos(a) + dz * Math.sin(a), -dx * Math.sin(a) + dz * Math.cos(a));
-  }
-
   /** Peça do mapa já colocada: a inicial reserva o Centro, e a do marco o ergue. */
   private buildPlaced(p: Placed, flow = this.settleFlow(p), widths = this.settleWidths(p)) {
-    return this.build(p.def, synBase(p.synergies, p.rot), flow, { center: p.index === 0, eraMark: p.eraMark, site: p.site, wonder: p.wonder, widths, eggs: this.eggKits.get(p.key), spring: p.spring, levels: this.levelsFor(p.q, p.r, p.rot, p.def), at: p });
+    return this.build(p.def, synBase(p.synergies, p.rot), flow, { center: p.index === 0, eraMark: p.eraMark, site: p.site, wonder: p.wonder, widths, eggs: this.eggKits.get(p.key), spring: p.spring, levels: this.context.levelsFor(p.q, p.r, p.rot, p.def), at: p });
   }
 
-  /**
-   * Sentido da correnteza (por borda, no mundo) de uma peça em (q, r): herda das vizinhas
-   * já colocadas, para o rio descer na mesma direção de peça em peça. Peças assentadas
-   * nunca mudam; se duas correntezas opostas se encontram, a peça nova vira remanso.
-   */
+  /** Correnteza (por borda, no mundo) de cada peça assentada: é o registro que `flowAt` herda. */
   private flows = new Map<number, number[]>();
-  private flowAt(q: number, r: number, edges: readonly T[], ownLevel?: number, idx = Infinity, spring = false) {
-    const known = [0, 0, 0, 0, 0, 0];
-    const own = ownLevel ?? this.levelOf(q, r);
-    // Águas que descem: a correnteza vem do núcleo (nascentes e curso que só desce); água fora do curso fica parada, sem correnteza.
-    if (this.pieceRelief && this.board?.rules.springs) {
-      if (!edges.includes(T.Water)) return known;
-      const st = idx === Infinity && !this.board.get(q, r) ? this.board.waterNow({ q, r, edges, level: own, spring }) : this.waterOf();
-      return st.flow.get(hkey(q, r))?.slice() ?? known;
-    }
-    for (let i = 0; i < 6; i++) {
-      if (edges[i] !== T.Water) continue;
-      // Relevo (R2): a água só desce. Onde a vizinha é mais baixa ela sai, onde é mais alta ela entra, sem olhar a ordem
-      // (a vizinha chega à mesma conclusão pelo nível, então as duas concordam).
-      const nb = this.pieceRelief ? this.board?.get(q + DIRS[i][0], r + DIRS[i][1]) : undefined;
-      const nl = this.pieceRelief ? (nb && nb.index < idx ? this.levelOf(nb.q, nb.r) : own) : this.levelOf(q + DIRS[i][0], r + DIRS[i][1]);
-      if (nl !== own) {
-        known[i] = own > nl ? 1 : -1;
-        continue;
-      }
-      const nf = this.flows.get(hkey(q + DIRS[i][0], r + DIRS[i][1]));
-      if (nf && nf[opposite(i)]) known[i] = -nf[opposite(i)];
-    }
-    return resolveFlow(edges, known);
-  }
-
-  /** Estado da água do tabuleiro (núcleo), guardado até a próxima peça. */
-  private waterMemo: { board: Board; n: number; st: WaterState } | null = null;
-  private waterOf(): WaterState {
-    const b = this.board!;
-    if (!this.waterMemo || this.waterMemo.board !== b || this.waterMemo.n !== b.list.length) this.waterMemo = { board: b, n: b.list.length, st: b.waterNow() };
-    return this.waterMemo.st;
-  }
-
   /** Onde a água de cada peça assentada está no buffer do bloco (para trocar a correnteza sem refazer o mapa). */
   private waterSlots = new Map<number, WaterRange & { chunk: Chunk }>();
 
@@ -1778,7 +1418,7 @@ export class World {
   private syncWater() {
     const b = this.board;
     if (!b || !this.pieceRelief || !b.rules.springs) return;
-    const st = this.waterOf();
+    const st = this.context.waterOf();
     for (const p of b.list) {
       if (!p.edges.includes(T.Water)) continue;
       const slot = this.waterSlots.get(p.key);
@@ -1786,81 +1426,27 @@ export class World {
       const now = st.flow.get(p.key) ?? [0, 0, 0, 0, 0, 0];
       if (!slot || !old || old.every((v, i) => v === now[i])) continue;
       // A fila escreve a lâmina e a correnteza em uma só operação quando a largura muda.
-      if (this.vivaOn && this.channelChanged(p, this.widthsAt(p.q, p.r, p.def, p.rot))) continue;
+      if (this.vivaOn && this.context.channelChanged(p, this.context.widthsAt(p.q, p.r, p.def, p.rot))) continue;
       const m = tileMatrix(p.q, p.r, p.rot, this.heightOf(p.q, p.r));
       const widths = flowBase(this.widths.get(p.key) ?? [0, 0, 0, 0, 0, 0], p.rot);
-      const b0 = this.build(p.def, synBase(p.synergies, p.rot), flowBase(now, p.rot), { center: p.index === 0, widths, levels: this.levelsFor(p.q, p.r, p.rot, p.def), at: p });
+      const b0 = this.build(p.def, synBase(p.synergies, p.rot), flowBase(now, p.rot), { center: p.index === 0, widths, levels: this.context.levelsFor(p.q, p.r, p.rot, p.def), at: p });
       if (slot.chunk.setFlow(slot, b0, m)) this.flows.set(p.key, now.slice());
     }
   }
 
   /** Registra a correnteza de uma peça colocada e devolve a versão na orientação de origem. */
   private settleFlow(p: Placed) {
-    const wf = this.flowAt(p.q, p.r, p.edges, undefined, p.index, !!p.spring);
+    const wf = this.context.flowAt(p.q, p.r, p.edges, undefined, p.index, !!p.spring);
     this.flows.set(p.key, wf);
     return flowBase(wf, p.rot);
   }
 
-  /**
-   * Meia-largura da água por borda (mundo) de uma peça em (q, r): a da vizinha já colocada
-   * onde ela existe, senão a da própria peça. Assim o rio muda de largura de peça em peça
-   * sem degrau, e a boca larga de um lago emenda com o lago ao lado.
-   */
+  /** Meia-largura da água (por borda, no mundo) de cada peça assentada, como `settleWidths` a registrou. */
   private widths = new Map<number, number[]>();
-  private widthsAt(q: number, r: number, def: TileDef, rot: number, board = this.board, viva = this.vivaOn) {
-    const own = waterShape(def.edges, def.seed).widths;
-    const out = [0, 0, 0, 0, 0, 0];
-    if (!own.some(Boolean)) return out;
-    const candidate = { q, r, def, rot, edges: rotateEdges(def.edges, rot) };
-    const at = (aq: number, ar: number) => aq === q && ar === r ? candidate : board?.get(aq, ar);
-    const stage = (p: typeof candidate) => DIRS.reduce((n, [dq, dr], side) =>
-      n + Number(p.edges[side] === T.Water && at(p.q + dq, p.r + dr)?.edges[opposite(side)] === T.Water), 0);
-    const ownStage = viva ? stage(candidate) : 0;
-    for (let i = 0; i < 6; i++) {
-      const s = (i + rot) % 6;
-      out[s] = own[i];
-      if (!own[i]) continue;
-      const nq = q + DIRS[s][0], nr = r + DIRS[s][1], other = opposite(s);
-      if (viva) {
-        const nb = at(nq, nr);
-        if (!nb || nb.edges[other] !== T.Water) continue;
-        const base = waterShape(nb.def.edges, nb.def.seed).widths[(other - nb.rot + 6) % 6];
-        const gain = 0.04 + 0.025 * (Math.min(3, Math.max(ownStage, stage(nb))) - 1);
-        // A boca comum cresce com o estágio maior, deixando terra antes dos cantos.
-        out[s] = Math.min(0.43, Math.max(own[i], base) + gain);
-      } else {
-        const nw = this.widths.get(hkey(nq, nr));
-        if (nw?.[other]) out[s] = nw[other];
-      }
-    }
-    return out;
-  }
-
-  /** Uma emenda nova também pode alargar as outras bocas da vizinha. */
-  private channelNeighbors(p: Placed, board: Board) {
-    const out = new Set<Placed>();
-    if (!this.vivaOn || !p.edges.includes(T.Water)) return out;
-    const collect = (from: Placed) => {
-      for (const [side, [dq, dr]] of DIRS.entries()) {
-        if (from.edges[side] !== T.Water) continue;
-        const nb = board.get(from.q + dq, from.r + dr);
-        if (nb?.edges[opposite(side)] === T.Water) out.add(nb);
-      }
-    };
-    collect(p);
-    for (const nb of [...out]) collect(nb);
-    out.delete(p);
-    return out;
-  }
-
-  private channelChanged(p: Placed, next: readonly number[]) {
-    const old = this.widths.get(p.key);
-    return !!old && next.some((w, i) => w !== old[i]);
-  }
 
   /** Registra a largura da água de uma peça colocada e devolve a versão na orientação de origem. */
   private settleWidths(p: Placed) {
-    const w = this.widthsAt(p.q, p.r, p.def, p.rot);
+    const w = this.context.widthsAt(p.q, p.r, p.def, p.rot);
     this.widths.set(p.key, w);
     return flowBase(w, p.rot);
   }
@@ -1898,7 +1484,7 @@ export class World {
     this.ascents.clearWait();
     this.hillQueue = [];
     this.livingQueue = [];
-    this.stageCache = this.coreCache = this.waterMemo = null;
+    this.context.stageCache = this.context.coreCache = this.context.waterMemo = null;
     for (const d of this.drops) d.live.dispose();
     this.drops = [];
     this.paintSig = '';
@@ -1922,7 +1508,7 @@ export class World {
         this.bake(p, this.buildPlaced(p, flowBase(flow, p.rot), flowBase(widths, p.rot)), false);
         continue;
       }
-      const sig = this.hillSig(p.def, p), vsig = this.vivaSig(p.def, p);
+      const sig = this.context.hillSig(p.def, p), vsig = this.context.vivaSig(p.def, p);
       const changedWater = flow.some((v, i) => v !== oldFlows.get(p.key)?.[i]) || widths.some((v, i) => v !== oldWidths.get(p.key)?.[i]);
       this.rebakeHill(p, { sig, vsig, changedWater, flow, widths });
     }
@@ -1999,7 +1585,7 @@ export class World {
     this.hillQueue = [];
     // Carregar, recomeçar e trocar de tema não animam: os lotes são refeitos já na forma final.
     this.growth.clear();
-    this.stageCache = this.coreCache = null;
+    this.context.stageCache = this.context.coreCache = null;
     this.surfaces.clear();
     this.falls.clear();
     for (const p of this.pools.values()) p.dispose();
@@ -2024,7 +1610,7 @@ export class World {
     this.life.phase = phaseOfTod(this.timeOfDay);
     this.flows.clear();
     this.waterSlots.clear();
-    this.waterMemo = null;
+    this.context.waterMemo = null;
     this.widths.clear();
     groundMap.clear();
     seaMap.clear();
@@ -2535,7 +2121,7 @@ export class World {
     const slot = ch.append(b, m);
     if (built && this.vivaOn) this.widths.set(p.key, flowBase(built.widths, (6 - p.rot) % 6));
     if (slot.count) this.waterSlots.set(p.key, { chunk: ch, start: slot.start, count: slot.count, capacity: slot.capacity });
-    const rec: BakedRec = { sig: built?.sig ?? this.hillSig(p.def, p), vsig: built?.vsig ?? this.vivaSig(p.def, p), keys: b.decos.map((d) => d.key), chunk: ch, gStart: slot.gStart, gCount: slot.gCount, vStart: slot.vStart, vCount: slot.vCount, decos: [], moversSig: '' };
+    const rec: BakedRec = { sig: built?.sig ?? this.context.hillSig(p.def, p), vsig: built?.vsig ?? this.context.vivaSig(p.def, p), keys: b.decos.map((d) => d.key), chunk: ch, gStart: slot.gStart, gCount: slot.gCount, vStart: slot.vStart, vCount: slot.vCount, decos: [], moversSig: '' };
     this.baked.set(p.key, rec);
     this.surfaces.set(p.key, b.hill);
     rec.paint = groundMap.add(b, m, this.waterColor, this.retainsGround);
@@ -2617,7 +2203,7 @@ export class World {
     }
     if (this.vivaOn && p.edges.includes(T.Water)) {
       if (!this.hillsOn && this.rebakeHill(p)) n++;
-      for (const nb of this.channelNeighbors(p, this.board)) {
+      for (const nb of this.context.channelNeighbors(p, this.board)) {
         if (this.baked.has(nb.key) && !this.hillQueue.includes(nb.key)) this.hillQueue.push(nb.key);
       }
     }
@@ -2724,19 +2310,19 @@ export class World {
       if (!near) this.livingQueue = [];
       for (const key of near ?? this.baked.keys()) {
         const rec = this.baked.get(key), p = rec && this.board.tiles.get(key);
-        if (rec && p && this.vsigOf(null, 0, this.tierOf(p.q, p.r)) !== rec.vsig && !this.livingQueue.includes(key)) this.livingQueue.push(key);
+        if (rec && p && this.context.vsigOf(null, 0, this.context.tierOf(p.q, p.r)) !== rec.vsig && !this.livingQueue.includes(key)) this.livingQueue.push(key);
       }
       return;
     }
     // Com a Paisagem viva ou o marco do miolo, confere todas: o estágio e o marco mudam longe da peça nova (o marco pode trocar de peça
     // do outro lado da vila).
     this.livingQueue = [];
-    const map = this.vivaOn ? this.stageMap() : null, coreMap = cores ? this.coreMap() : null;
+    const map = this.vivaOn ? this.context.stageMap() : null, coreMap = cores ? this.context.coreMap() : null;
     for (const [key, rec] of this.baked) {
       const s = map?.get(key) ?? null, p = this.board.tiles.get(key);
       if ((map && !s) || !p) continue;
-      const tier = !near || near.has(key) ? this.tierOf(p.q, p.r) : Number(rec.vsig.slice(rec.vsig.lastIndexOf('|') + 1));
-      if (this.vsigOf(s, coreMap?.get(key) ?? 0, tier) !== rec.vsig) this.livingQueue.push(key);
+      const tier = !near || near.has(key) ? this.context.tierOf(p.q, p.r) : Number(rec.vsig.slice(rec.vsig.lastIndexOf('|') + 1));
+      if (this.context.vsigOf(s, coreMap?.get(key) ?? 0, tier) !== rec.vsig) this.livingQueue.push(key);
     }
   }
   /** Refaz até `max` peças da fila (ou tudo, com `all`). Devolve se ainda resta. */
@@ -2821,12 +2407,12 @@ export class World {
   private rebakeHill(p: Placed, restore?: { sig: string; vsig: string; changedWater: boolean; flow: number[]; widths: number[] }): boolean {
     const rec = this.baked.get(p.key);
     if (!rec || !this.board) return false;
-    const sig = restore?.sig ?? (this.hillsOn || this.theme.wonder?.span || (this.theme.tulipFields && this.theme.crops.length > 1) ? this.hillSig(p.def, p) : rec.sig);
-    const vsig = restore?.vsig ?? this.vivaSig(p.def, p);
+    const sig = restore?.sig ?? (this.hillsOn || this.theme.wonder?.span || (this.theme.tulipFields && this.theme.crops.length > 1) ? this.context.hillSig(p.def, p) : rec.sig);
+    const vsig = restore?.vsig ?? this.context.vivaSig(p.def, p);
     const oldWidths = this.widths.get(p.key) ?? [0, 0, 0, 0, 0, 0];
     const channelOn = this.vivaOn && p.edges.includes(T.Water);
-    const nextWidths = restore?.widths ?? (channelOn ? this.widthsAt(p.q, p.r, p.def, p.rot) : oldWidths);
-    const channel = restore?.changedWater ?? (channelOn && this.channelChanged(p, nextWidths));
+    const nextWidths = restore?.widths ?? (channelOn ? this.context.widthsAt(p.q, p.r, p.def, p.rot) : oldWidths);
+    const channel = restore?.changedWater ?? (channelOn && this.context.channelChanged(p, nextWidths));
     // O marco do miolo que chega ou sai muda também o chão (a reserva dele empurra as casas, e a terra e as ruas sob elas vão junto).
     const ground = channel || sig !== rec.sig || coreOfSig(vsig) !== coreOfSig(rec.vsig);
     if (!ground && vsig === rec.vsig) return false;
@@ -2838,10 +2424,10 @@ export class World {
     }
     const oldFlow = this.flows.get(p.key) ?? [0, 0, 0, 0, 0, 0];
     const nextFlow = restore?.flow ?? (channelOn && this.pieceRelief && this.board.rules.springs ?
-      this.waterOf().flow.get(p.key) ?? [0, 0, 0, 0, 0, 0] : oldFlow);
+      this.context.waterOf().flow.get(p.key) ?? [0, 0, 0, 0, 0, 0] : oldFlow);
     const flow = flowBase(nextFlow, p.rot);
     const widths = flowBase(nextWidths, p.rot);
-    const b = this.shaped(this.build(p.def, synBase(p.synergies, p.rot), flow, { center: p.index === 0, eraMark: p.eraMark, site: p.site, wonder: p.wonder, widths, eggs: this.eggKits.get(p.key), spring: p.spring, levels: this.levelsFor(p.q, p.r, p.rot, p.def), at: p }), p.q, p.r, p.rot);
+    const b = this.shaped(this.build(p.def, synBase(p.synergies, p.rot), flow, { center: p.index === 0, eraMark: p.eraMark, site: p.site, wonder: p.wonder, widths, eggs: this.eggKits.get(p.key), spring: p.spring, levels: this.context.levelsFor(p.q, p.r, p.rot, p.def), at: p }), p.q, p.r, p.rot);
     const m = tileMatrix(p.q, p.r, p.rot, this.heightOf(p.q, p.r));
     // A floração muda só o atributo do chão. O canal muda também o leito e a lâmina.
     if (!ground && b.tulipStage !== undefined && vsig[T.Field] !== rec.vsig[T.Field]) rec.chunk.setTulipStage(rec, b.tulipStage);
@@ -3137,13 +2723,13 @@ export class World {
     this.ghostLayer.forget();
     const syn = synBase(p.synergies, p.rot);
     const flow = this.settleFlow(p);
-    const widths = this.vivaOn ? flowBase(this.widthsAt(p.q, p.r, p.def, p.rot), p.rot) : this.settleWidths(p);
+    const widths = this.vivaOn ? flowBase(this.context.widthsAt(p.q, p.r, p.def, p.rot), p.rot) : this.settleWidths(p);
     // Ovos de peça desta jogada: o kit entra na peça; o resto (evento, céu, som) dispara quando ela assenta.
     if (this.board) this.eggLayer.feed(this.board.list, p.index + 1, true);
     const eggs = this.eggKits.get(p.key);
-    const lvs = this.levelsFor(p.q, p.r, p.rot, p.def);
-    const hillSig = this.hillSig(p.def, p);
-    const sig = `${p.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${p.eraMark ?? ''}|${p.site ?? ''}|${p.wonder ? 'w' : ''}|${eggs?.map((e) => (e.kit ? `${e.kit}${e.trail ?? ''}` : e.boat ? 'barco' : `${e.life?.animal}${e.life?.n}`)).join('+') ?? ''}|${levelSig(lvs)}|${hillSig}|${this.vivaSig(p.def, p)}`;
+    const lvs = this.context.levelsFor(p.q, p.r, p.rot, p.def);
+    const hillSig = this.context.hillSig(p.def, p);
+    const sig = `${p.spring ? 's' : ''}${synSig(syn)}|${flow.join('')}|${widths.join(',')}|${p.eraMark ?? ''}|${p.site ?? ''}|${p.wonder ? 'w' : ''}|${eggs?.map((e) => (e.kit ? `${e.kit}${e.trail ?? ''}` : e.boat ? 'barco' : `${e.life?.animal}${e.life?.n}`)).join('+') ?? ''}|${levelSig(lvs)}|${hillSig}|${this.context.vivaSig(p.def, p)}`;
     let live: LiveTile;
     const ly = this.heightOf(p.q, p.r);
     let y0 = ly + 1.2;
@@ -3160,7 +2746,7 @@ export class World {
     const { x, z } = hexToWorld(p.q, p.r);
     live.group.position.set(x, y0, z);
     this.ghostLayer.hideMarks();
-    this.drops.push({ live, placed: p, t: 0, y0, ly, landed: false, hold: live.has(BUILDS) ? SCAFFOLD_DOWN + 0.3 : 0.55, cleared: false, sig: hillSig, vsig: this.vivaSig(p.def, p), widths, seen: 0 });
+    this.drops.push({ live, placed: p, t: 0, y0, ly, landed: false, hold: live.has(BUILDS) ? SCAFFOLD_DOWN + 0.3 : 0.55, cleared: false, sig: hillSig, vsig: this.context.vivaSig(p.def, p), widths, seen: 0 });
   }
 
   /** Depuração: leva as peças caindo ao instante `t` (segundos de queda; o `tick` com `timeScale` 0 só reavalia a pose). */
@@ -3206,7 +2792,7 @@ export class World {
 
   /** Margem que a saia de uma peça alta dá à areia e à espuma do mar (a mesma do `bake`). */
   private skirtOf(heights: readonly number[] | undefined) {
-    if (this.flatDraw) return 0.4 * skirtWidth(0);
+    if (this.context.flatDraw) return 0.4 * skirtWidth(0);
     return this.pieceRelief && heights ? 0.4 * skirtWidth(Math.max(...heights)) : 0;
   }
 
@@ -3223,7 +2809,7 @@ export class World {
       const nb = board.get(p.q + dq, p.r + dr);
       if (nb) affected.add(nb);
     }
-    for (const p of list) for (const nb of this.channelNeighbors(p, board)) affected.add(nb);
+    for (const p of list) for (const nb of this.context.channelNeighbors(p, board)) affected.add(nb);
     for (const tile of affected) if (!fresh.has(tile)) this.rebakeHill(tile);
     // Paisagem viva: as peças antigas cujo estágio mudou com o lote (vizinhas e manchas da Terra) são refeitas já, sem fila.
     this.queueLiving();
@@ -3257,7 +2843,7 @@ export class World {
       get theme() { return w.theme; },
       get life() { return w.life; },
       get reducedMotion() { return w.reducedMotion; },
-      get flatDraw() { return w.flatDraw; },
+      get flatDraw() { return w.context.flatDraw; },
       get levelsEnabled() { return w.levelsEnabled; },
       levelOf: (q, r) => w.levelOf(q, r),
       burst: (x, z, kind, n, y, lift) => w.burst(x, z, kind, n, y, lift),
@@ -3316,7 +2902,7 @@ export class World {
 
   private playSluice(tile: Placed) {
     if (this.reducedMotion || !this.board) return;
-    const sl = this.sluiceFor(tile.def, tile, this.board);
+    const sl = this.context.sluiceFor(tile.def, tile, this.board);
     if (!sl) return;
     const c = hexToWorld(tile.q, tile.r);
     let lit = false;
@@ -3371,15 +2957,15 @@ export class World {
       get hillsOn() { return w.hillsOn; },
       get vivaOn() { return w.vivaOn; },
       get pieceRelief() { return w.pieceRelief; },
-      levelsFor: (q, r, rot, def) => w.levelsFor(q, r, rot, def),
-      flowAt: (q, r, edges, own, idx, spring) => w.flowAt(q, r, edges, own, idx, spring),
-      hillSig: (def, at) => w.hillSig(def, at),
-      hillFor: (def, at, board) => w.hillFor(def, at, board),
-      widthsAt: (q, r, def, rot, board, viva) => w.widthsAt(q, r, def, rot, board, viva),
-      channelNeighbors: (p, board) => w.channelNeighbors(p, board),
-      stageMap: () => w.stageMap(),
-      stagesAt: (def, at) => w.stagesAt(def, at),
-      vivaSig: (def, at) => w.vivaSig(def, at),
+      levelsFor: (q, r, rot, def) => w.context.levelsFor(q, r, rot, def),
+      flowAt: (q, r, edges, own, idx, spring) => w.context.flowAt(q, r, edges, own, idx, spring),
+      hillSig: (def, at) => w.context.hillSig(def, at),
+      hillFor: (def, at, board) => w.context.hillFor(def, at, board),
+      widthsAt: (q, r, def, rot, board, viva) => w.context.widthsAt(q, r, def, rot, board, viva),
+      channelNeighbors: (p, board) => w.context.channelNeighbors(p, board),
+      stageMap: () => w.context.stageMap(),
+      stagesAt: (def, at) => w.context.stagesAt(def, at),
+      vivaSig: (def, at) => w.context.vivaSig(def, at),
       build: (def, synergies, flow, extra) => w.build(def, synergies, flow, extra),
       shaped: (b, q, r, rot) => w.shaped(b, q, r, rot),
       skirtOf: (heights) => w.skirtOf(heights),
@@ -3541,7 +3127,7 @@ export class World {
     const rect = this.canvas.getBoundingClientRect();
     this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.ray.setFromCamera(this.ndc, this.camera);
-    for (let l = this.flatDraw ? 0 : this.reliefMax; l >= 0; l--) {
+    for (let l = this.context.flatDraw ? 0 : this.reliefMax; l >= 0; l--) {
       this.pickPlane.constant = -l * LEVEL_STEP;
       const hit = this.ray.ray.intersectPlane(this.pickPlane, this.groundHit);
       if (!hit) continue;
@@ -3549,7 +3135,7 @@ export class World {
       const [q, r] = worldToHex(wx, wz);
       if (l === 0) return [q, r];
       if (this.pieceRelief) {
-        if (this.board?.get(q, r) ? this.topOf(q, r) >= l : l <= this.handLevel) return [q, r];
+        if (this.board?.get(q, r) ? this.context.topOf(q, r) >= l : l <= this.handLevel) return [q, r];
       } else if (this.levelOf(q, r) >= l) return [q, r];
     }
     return null;
@@ -3764,7 +3350,7 @@ export class World {
     // Relevo por peça: a pilha mostra o relevo da peça da vez (setores em degraus acima do menor, sem vizinhas).
     let levels: BuildOpts['levels'];
     this.handLevel = 0;
-    if (def && this.pieceRelief && !this.flatDraw) {
+    if (def && this.pieceRelief && !this.context.flatDraw) {
       const prof = tileProfile(def.edges, def.seed);
       const lo = Math.min(...prof.h);
       this.handLevel = lo;
