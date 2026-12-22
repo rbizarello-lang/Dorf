@@ -1,4 +1,5 @@
-import { gardenStudy, dairyHerd } from './boardClarity';
+import { dairyHerd, figures, gardenStudy } from './boardClarity';
+import { RAIL_GAUGE } from './kits/veiculos';
 import { spaceHerd, penHerd } from './kits/dairyCow';
 import * as THREE from 'three/webgpu';
 import { corner as corner0, edgeMid as edgeMid0, INR } from '../core/hex';
@@ -240,6 +241,8 @@ const DIKE_H = 0.05;
 type Anim = 'spin-z' | 'spin-x' | 'wander' | 'chop' | 'tend' | 'carry' | 'swim' | 'bob' | 'watch' | 'scrub' | 'cast' | 'plant';
 
 export interface Deco {
+  /** Meia abertura para virar o focinho em torno de ry, quando há uma parede perto. */
+  herdArc?: number;
   key: string;
   x: number;
   y: number;
@@ -2661,12 +2664,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const p of road.paths) {
       strip(g, p.pts, p.hw * (theme.road === 'sand' ? 1.15 : 1), BED_Y, bed);
       if (theme.road === 'rail') {
-        alongPath(p.pts, 0.035, 0.07, (cx, cz, tx, tz) => beam(g, [cx - tz * 0.085, cz + tx * 0.085], [cx + tz * 0.085, cz - tx * 0.085], 0.014, BED_Y, BED_Y + 0.012, sleeper, shade(sleeper, 0.7)));
+        // A bitola é a do trem esculpido: as rodas pousam no topo do trilho.
+        const gauge = figures ? RAIL_GAUGE : 0.048, tie = figures ? 0.064 : 0.085;
+        alongPath(p.pts, 0.035, 0.07, (cx, cz, tx, tz) => beam(g, [cx - tz * tie, cz + tx * tie], [cx + tz * tie, cz - tx * tie], 0.014, BED_Y, BED_Y + 0.012, sleeper, shade(sleeper, 0.7)));
         for (let k = 0; k < p.pts.length - 1; k++) {
           const a = p.pts[k], b = p.pts[k + 1];
           const seg = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
           const tx = (b[0] - a[0]) / seg, tz = (b[1] - a[1]) / seg;
-          for (const off of [-0.048, 0.048]) beam(g, [a[0] - tz * off, a[1] + tx * off], [b[0] - tz * off, b[1] + tx * off], 0.008, BED_Y, BED_Y + 0.026, det, shade(det, 0.6));
+          for (const off of [-gauge, gauge]) beam(g, [a[0] - tz * off, a[1] + tx * off], [b[0] - tz * off, b[1] + tx * off], 0.008, BED_Y, BED_Y + 0.026, det, shade(det, 0.6));
         }
       } else if (theme.road === 'dirt') {
         for (const off of [-0.04, 0.04]) {
@@ -5619,6 +5624,37 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  // Afastamento local do rebanho, sem consumir o sorteio da peça nem mover a cerca da interação. Corre antes dos detalhes vivos e de novo a
+  // cada camada deles, só com os bichos novos: quem já estava na peça não muda de lugar quando ela cresce.
+  const homeRoom = (x: number, z: number) => {
+    let gap = Infinity;
+    for (const h of homes) {
+      const dx = x - h.x, dz = z - h.z;
+      gap = Math.min(gap, Math.max(Math.abs(dx * h.cs - dz * h.sn) - h.hw, Math.abs(dx * h.sn + dz * h.cs) - h.hd));
+    }
+    return gap;
+  };
+  const loose: Deco[] = [];
+  let herdSeen = 0;
+  const settleHerd = () => {
+    if (!figures && !(dairyHerd && theme.animals.coat === 'friesian')) return;
+    const herd = decos.slice(herdSeen).filter((d) => d.key === 'animal'), from = loose.length;
+    for (const d of decos.slice(herdSeen)) if (d.key === 'fence') {
+      const group = herd.filter((a) => Math.hypot(a.x - d.x, a.z - d.z) < 0.095);
+      if (group.length !== 3) continue;
+      d.sx = d.sz = 1.5;
+      penHerd(group, d, groundY, figures ? homeRoom : undefined);
+      for (const a of group) herd.splice(herd.indexOf(a), 1);
+    }
+    herdSeen = decos.length;
+    loose.push(...herd);
+    spaceHerd(loose, (x, z) =>
+      inHex(x, z, 0.08) && clear(x, z) > 0.09 && offHomes(x, z, 0.08) && free(x, z, 0.065) &&
+      edges[(Math.floor(Math.atan2(z, x) * 3 / Math.PI) + 6) % 6] === T.Grass, groundY,
+      figures ? (x, z) => homeRoom(x, z) >= 0.088 && inHex(x, z, 0.085) : undefined, from);
+  };
+  settleHerd();
+
   // --- Detalhes vivos (Theme.details, onda V do plano visual): enfeites ao lado das casas e bancas na pracinha, lavrador e espantalho
   // na lavoura, rebanho com pastor no prado e lavadeira na margem. Gerador à parte e depois de tudo o mais: o resto da peça não muda,
   // e o tema sem `details` não gasta nada. Só usa kits próprios (`prop:<kit>`, `scarecrow`, `folk:staff`, `folk:wash`) e os que já existem.
@@ -5992,22 +6028,26 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           }
         }
       }
+      settleHerd();
     }
   }
 
-  // Antes de assentar na encosta, separa as reses no próprio pasto, sem mexer no sorteio da peça.
-  if (dairyHerd && theme.animals.coat === 'friesian') {
-    const herd = decos.filter(d => d.key === 'animal');
-    for (const d of decos) if (d.key === 'fence') {
-      const group = herd.filter(a => Math.hypot(a.x - d.x, a.z - d.z) < 0.095);
-      if (group.length !== 3) continue;
-      d.sx = d.sz = 1.5;
-      penHerd(group, d, groundY);
-      for (const a of group) herd.splice(herd.indexOf(a), 1);
+  // Reserva também a garupa, o focinho e os nove milésimos de passeio.
+  if (figures) for (const a of decos) if (a.key === 'animal' && homeRoom(a.x, a.z) < 0.09) {
+    const step = Math.PI / 12;
+    let run = 0, longest = 0, center = 0, best = -Infinity;
+    for (let j = 0; j < 48; j++) {
+      const angle = j * step, dx = Math.cos(angle) * a.sx, dz = -Math.sin(angle) * a.sx;
+      const gap = Math.min(homeRoom(a.x + dx * 0.052, a.z + dz * 0.052) - 0.03,
+        homeRoom(a.x - dx * 0.026, a.z - dz * 0.026) - 0.031);
+      run = gap >= 0 ? run + 1 : 0;
+      if (!longest && gap > best) { best = gap; center = angle; }
+      if (run > longest) { longest = run; center = angle - step * (run - 1) / 2; }
     }
-    spaceHerd(herd, (x, z) =>
-      inHex(x, z, 0.08) && clear(x, z) > 0.09 && offHomes(x, z, 0.08) && free(x, z, 0.065) &&
-      edges[(Math.floor(Math.atan2(z, x) * 3 / Math.PI) + 6) % 6] === T.Grass, groundY);
+    if (longest < 24) {
+      a.ry = center;
+      a.herdArc = Math.max(0, (longest - 1) * step / 2);
+    }
   }
 
   // Encostas: decalques, ruas e parcelas seguem a malha do chão; as casas ganham fundação; o resto da decoração assenta no ponto onde está.

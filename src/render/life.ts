@@ -1,5 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { selectHerdDetail } from './kits/dairyCow';
+import { selectDetail } from './kits/figura';
+import { ROLL, TRAIN } from './kits/veiculos';
+import { packPose } from './materials';
+import { figures } from './boardClarity';
 import { retire } from './retire';
 import { widen } from './updateRange';
 import { CLIMBER_SCALE } from './kits/chamonix';
@@ -62,6 +66,24 @@ const WHITE = new THREE.Color(1, 1, 1);
  */
 let lifeSent = 0;
 
+/**
+ * Passo das figuras (`kits/figura.ts`), tirado do próprio caminho: o lote mede quanto cada instância andou desde o quadro anterior e
+ * gira as pernas (vão e vêm, `stride` unidades por ciclo, `swing` rad) ou as rodas (`radius`). Quem para volta a ficar de pé.
+ */
+type Gait = { stride: number; swing: number } | { radius: number };
+/** O `dt` do mundo neste quadro: 0 (foto, pausa) mantém a pose. */
+let gaitDt = 0;
+const WALK: Gait = { stride: 0.052, swing: 0.55 };
+const gaitOf = (key: string, vehicle: string): Gait | undefined => {
+  if (key === 'animal' || key.startsWith('fauna:') || key.startsWith('folk:') || key === 'scout' || key === 'egg:folk') return WALK;
+  if (key === 'yard:hen' || key === 'yard:dog' || key === 'wade:heron') return { stride: 0.03, swing: 0.6 };
+  if (key === 'egg:trem') return { radius: ROLL.steam };
+  if (key === 'cargo') return { radius: ROLL.coach };
+  if (key === 'vehicle:head') return vehicle === 'steam' ? { radius: ROLL.steam } : vehicle === 'oxcart' ? { radius: ROLL.oxcart } : WALK;
+  if (key === 'vehicle:car') return vehicle === 'steam' ? { radius: ROLL.coach } : vehicle === 'cart' ? { radius: ROLL.cart } : vehicle === 'sled' ? undefined : WALK;
+  return undefined;
+};
+
 export class AnimPool {
   mesh: THREE.InstancedMesh;
   count = 0;
@@ -74,13 +96,21 @@ export class AnimPool {
   private hi = -1;
   private cLo = Infinity;
   private cHi = -1;
+  private pLo = Infinity;
+  private pHi = -1;
+  /** Lote de figuras com juntas; caminho andado e força do passo de cada instância. */
+  readonly figure: boolean;
+  private walked: number[] = [];
+  private stride: number[] = [];
   constructor(
     private geo: THREE.BufferGeometry,
     private mat: THREE.Material,
     private parent: THREE.Object3D,
     cap = 32,
     private shadows = true,
+    private gait?: Gait,
   ) {
+    this.figure = !!geo.userData.lods;
     this.cap = cap;
     this.mesh = this.make(cap);
   }
@@ -102,16 +132,45 @@ export class AnimPool {
     const old = this.mesh;
     while (this.cap <= i) this.cap *= 2;
     this.mesh = this.make(this.cap, old.geometry.getAttribute('iColor').array as Float32Array);
-    if (old.geometry.userData.herd) this.mesh.geometry.getAttribute('iGraze').array.set(old.geometry.getAttribute('iGraze').array);
+    for (const name of ['iGraze', 'iPose']) old.geometry.getAttribute(name) && this.mesh.geometry.getAttribute(name).array.set(old.geometry.getAttribute(name).array);
+    if (this.figure) this.mesh.geometry.setDrawRange(old.geometry.drawRange.start, old.geometry.drawRange.count);
     (this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
     this.parent.remove(old);
     old.geometry.dispose();
-    if (old.geometry.userData.herd) retire(old);
+    if (old.geometry.userData.herd || this.figure) retire(old);
     else old.dispose();
   }
 
-  set(i: number, m: THREE.Matrix4, c?: THREE.Color) {
+  /** Pose da instância i: `graze` abaixa a cabeça (rad); o passo sai do que ela andou desde o quadro anterior. */
+  private pose(i: number, e: number[], graze: number) {
+    const a = this.mesh.instanceMatrix.array as Float32Array, o = i * 16;
+    let step = 0;
+    if (this.gait) {
+      const size = Math.hypot(e[0], e[2]) || 1, d = Math.hypot(e[12] - a[o + 12], e[14] - a[o + 14]);
+      // Salto de lugar (o lote mudou de dono, a rota recomeçou) não é passo.
+      const went = d < 0.12 && i < this.count ? d / size : 0;
+      this.walked[i] = (this.walked[i] ?? 0) + went;
+      if ('radius' in this.gait) step = this.walked[i] / this.gait.radius;
+      else {
+        const goal = gaitDt > 0 ? Math.min(1, went / gaitDt / 0.012) : this.stride[i] ?? 0;
+        this.stride[i] = (this.stride[i] ?? 0) + (goal - (this.stride[i] ?? 0)) * (1 - Math.exp(-gaitDt * 7));
+        step = Math.sin((this.walked[i] / this.gait.stride) * Math.PI * 2) * this.gait.swing * this.stride[i];
+      }
+    }
+    const pose = this.mesh.geometry.getAttribute('iPose').array as Float32Array, k = i * 4;
+    const now = packPose(graze, step), was = pose[k + 2] || now;
+    if (pose[k] === Math.fround(e[0]) && pose[k + 1] === Math.fround(e[2]) && pose[k + 2] === Math.fround(now) && pose[k + 3] === Math.fround(was)) return;
+    pose[k] = e[0];
+    pose[k + 1] = e[2];
+    pose[k + 2] = now;
+    pose[k + 3] = was;
+    if (i < this.pLo) this.pLo = i;
+    if (i > this.pHi) this.pHi = i;
+  }
+
+  set(i: number, m: THREE.Matrix4, c?: THREE.Color, graze = 0) {
     this.ensure(i);
+    if (this.figure) this.pose(i, m.elements, graze);
     // Bicho parado, moinho sem vento, gente na fila: a mesma matriz do quadro anterior não marca nada.
     const a = this.mesh.instanceMatrix.array as Float32Array;
     const e = m.elements;
@@ -154,13 +213,21 @@ export class AnimPool {
       this.cLo = Infinity;
       this.cHi = -1;
     }
+    if (this.pHi >= this.pLo) {
+      const attr = this.mesh.geometry.getAttribute('iPose') as THREE.InstancedBufferAttribute;
+      const n = widen(attr, this.pLo * 4, (this.pHi - this.pLo + 1) * 4);
+      attr.needsUpdate = true;
+      if (shown) lifeSent += n * 4;
+      this.pLo = Infinity;
+      this.pHi = -1;
+    }
   }
 
   dispose(rebuilding = false) {
     this.parent.remove(this.mesh);
     this.mesh.geometry.dispose();
-    // Só o rebanho usa o material de pastejo. A nova malha assume os programas de cor e sombra antes do descarte.
-    if (rebuilding && this.mesh.geometry.userData.herd) retire(this.mesh);
+    // Só o que anda usa o material das figuras (ou o de pastejo). A nova malha assume os programas de cor e sombra antes do descarte.
+    if (rebuilding && (this.figure || this.mesh.geometry.userData.herd)) retire(this.mesh);
     else this.mesh.dispose();
   }
 }
@@ -209,8 +276,13 @@ interface Spinner {
 
 // Dentro do cercado, a vaca precisa de espaço para fazer a volta sem tocar a cerca.
 const HERD_RADIUS = 0.009;
+/** Quanto cada família cresce com a câmera longe (`Life.grow`). */
+const BEAST_GROW = 0.4, FOLK_GROW = 0.6, BOAT_GROW = 0.3, CART_GROW = 0.18;
 
 interface Animal {
+  /** Meia abertura e direção do giro perto de uma parede (`Deco.herdArc`). */
+  arc?: number;
+  facing?: number;
   graze?: number;
   returning?: boolean;
   /** Peça (chave) que pôs este item: refazer a peça troca os dela (`dropOwner`). */
@@ -294,7 +366,7 @@ const FOLK_MAX = 120;
 /** Teto de pastores e lavadeiras (`Idler`). */
 const IDLER_MAX = 80;
 /** Locomotiva a vapor: um rolo de fumaça a cada tanto, na altura da chaminé e um pouco à frente do meio. */
-const STEAM_PUFF = 0.8, STEAM_Y = 0.07, STEAM_X = 0.03;
+const STEAM_PUFF = 0.8, STEAM_Y = figures ? 0.13 : 0.07, STEAM_X = figures ? 0.062 : 0.03;
 /** Parada da carroça ou do trem em cada mercado, em segundos. */
 const MARKET_STOP = 0.8;
 
@@ -625,6 +697,8 @@ export class Life {
   private scoutRide: { x0: number; z0: number; x1: number; z1: number; t: number } | null = null;
   /** Os aldeões só aparecem de perto (`World` atualiza a cada quadro). */
   folkNear = true;
+  /** Peixes e fumaça da locomotiva: só com a câmera mais perto ainda. */
+  fineNear = true;
   /** 1 de dia; vai a 0 em ~1 s quando a noite passa de 0,6 (os aldeões "vão para casa"). */
   private home = 1;
   night = 0;
@@ -690,7 +764,7 @@ export class Life {
     if (!p) {
       const geo = this.lib.geo(key);
       if (!geo) return null;
-      p = new AnimPool(geo, this.lib.material(key), this.root, 32, shadows);
+      p = new AnimPool(geo, this.lib.material(key), this.root, 32, shadows, gaitOf(key, this.theme?.vehicle));
       this.pools.set(key, p);
     }
     return p;
@@ -720,13 +794,15 @@ export class Life {
   }
 
   /** `reach`: quanto do passeio de um bicho de pasto este faz (as galinhas ficam no quintal). */
-  addAnimal(key: string, world: THREE.Matrix4, color: THREE.Color, when?: DayPhase, reach = 1) {
+  addAnimal(key: string, world: THREE.Matrix4, color: THREE.Color, when?: DayPhase, reach = 1, arc?: number) {
     const pool = this.pool(key);
     if (!pool) return;
-    if (pool.mesh.geometry.userData.herd) reach *= 0.23;
+    if (pool.mesh.geometry.userData.herd || (key === 'animal' && pool.figure)) reach *= 0.23;
     const p = new THREE.Vector3().setFromMatrixPosition(world);
     const s = new THREE.Vector3().setFromMatrixScale(world).x;
-    this.animals.push({ key, when, vis: !when || when === this.phase ? 1 : 0, x: p.x, z: p.z, y: p.y, hx: p.x, hz: p.z, heading: Math.random() * Math.PI * 2, speed: 0, pause: Math.random() * 3, s, reach, color: color.clone(), phase: Math.random() * 6, owner: this.owner });
+    const facing = arc === undefined ? undefined : Math.atan2(world.elements[2], world.elements[0]);
+    const turn = Math.random() * 2 - 1;
+    this.animals.push({ arc, facing, key, when, vis: !when || when === this.phase ? 1 : 0, x: p.x, z: p.z, y: p.y, hx: p.x, hz: p.z, heading: facing === undefined ? (turn + 1) * Math.PI : facing + turn * arc!, speed: 0, pause: Math.random() * 3, s, reach, color: color.clone(), phase: Math.random() * 6, owner: this.owner });
   }
 
   addWorker(key: string, world: THREE.Matrix4, color: THREE.Color, anim: 'chop' | 'tend' | 'carry') {
@@ -1064,6 +1140,9 @@ export class Life {
 
   update(dt: number, distance = 10) {
     this.time += dt;
+    gaitDt = dt;
+    this.near = distance;
+    for (const p of this.pools.values()) if (p.figure) selectDetail(p.mesh.geometry, distance);
     // Pás e rodas.
     const counts: Record<string, number> = {};
     const festa = this.time < this.festEnd;
@@ -1103,6 +1182,7 @@ export class Life {
         a.vis += ((!a.when || a.when === this.phase ? 1 : 0) - a.vis) * Math.min(1, dt * 1.2);
         const i = used.get(a.key) ?? 0;
         const dairy = !!ap.mesh.geometry.userData.herd;
+        const pen = dairy || (ap.figure && a.key === 'animal');
         const oldX = a.x, oldZ = a.z;
         if (a.pause > 0) {
           a.pause -= dt;
@@ -1110,17 +1190,18 @@ export class Life {
         } else {
           a.speed = Math.min(0.025 * a.reach, a.speed + dt * 0.05);
           const dx = a.hx - a.x, dz = a.hz - a.z;
-          const turnAt = dairy ? Math.min(HERD_RADIUS * 0.55, 0.07 * a.reach) : 0.07 * a.reach;
+          const turnAt = pen ? Math.min(HERD_RADIUS * 0.55, 0.07 * a.reach) : 0.07 * a.reach;
           // Continua a volta até o miolo, para não ficar girando na linha de retorno.
           const dist2 = dx * dx + dz * dz;
-          if (dairy) a.returning = dist2 > (a.returning ? turnAt * 0.4 : turnAt) ** 2;
-          if (dairy ? a.returning : dist2 > turnAt ** 2) a.heading += angleDiff(a.heading, Math.atan2(dz, dx)) * Math.min(1, dt * (dairy ? 3 : 2));
+          if (pen) a.returning = dist2 > (a.returning ? turnAt * 0.4 : turnAt) ** 2;
+          if (pen ? a.returning : dist2 > turnAt ** 2) a.heading += angleDiff(a.heading, Math.atan2(dz, dx)) * Math.min(1, dt * (pen ? 3 : 2));
           else a.heading += (Math.random() - 0.5) * dt * 2;
           if (Math.random() < dt * 0.35) a.pause = 1 + Math.random() * 3.5;
         }
+        if (a.arc !== undefined && a.facing !== undefined) a.heading = a.facing + THREE.MathUtils.clamp(angleDiff(a.facing, a.heading), -a.arc, a.arc);
         a.x += Math.cos(a.heading) * a.speed * dt;
         a.z += Math.sin(a.heading) * a.speed * dt;
-        if (dairy) {
+        if (pen) {
           const dx = a.x - a.hx, dz = a.z - a.hz, d = Math.hypot(dx, dz);
           if (d > HERD_RADIUS) {
             a.x = a.hx + dx * HERD_RADIUS / d;
@@ -1128,10 +1209,19 @@ export class Life {
           }
         }
         const walking = dairy && dt > 0 ? (a.x - oldX) ** 2 + (a.z - oldZ) ** 2 > (0.005 * dt) ** 2 : a.speed > 0.005;
-        const bob = walking ? Math.abs(Math.sin(this.time * 9 + a.phase)) * 0.004 : 0;
+        const bob = walking && !ap.figure ? Math.abs(Math.sin(this.time * 9 + a.phase)) * 0.004 : 0;
         const graze = a.pause > 0 ? Math.sin(this.time * 1.3 + a.phase) * 0.12 - 0.08 : 0;
         // Fora da hora o bicho já saiu de cena: não ocupa instância.
         if (a.vis < 0.02) continue;
+        if (ap.figure) {
+          // Cabeça no pasto quando para; o corpo acompanha a encosta e as pernas saem do caminho andado (`AnimPool.pose`).
+          const goal = a.pause > 0 ? 1.12 + 0.07 * Math.sin(this.time * 2.6 + a.phase) : 0.05 * Math.sin(this.time * 3 + a.phase);
+          a.graze = (a.graze ?? 0) + (goal - (a.graze ?? 0)) * (1 - Math.exp(-dt * 3));
+          this.seat(a, a.s * a.vis * this.grow(BEAST_GROW));
+          ap.set(i, m4, a.color, a.graze);
+          used.set(a.key, i + 1);
+          continue;
+        }
         q4.setFromAxisAngle(UP, -a.heading);
         m4.compose(v3.set(a.x, a.y + bob + this.groundRise(a.x, a.z), a.z), q4, s3.setScalar(a.s * a.vis));
         if (graze && !dairy) m4.multiply(m4b.makeRotationZ(graze));
@@ -1168,6 +1258,29 @@ export class Life {
     this.updateRopes(dt);
   }
 
+  /** Distância da câmera neste quadro (já dividida pelo alcance da qualidade). */
+  private near = 10;
+  /**
+   * As figuras crescem um pouco quando a câmera se afasta, para gente, bicho e barco não virarem pontos na vista de jogo; de perto
+   * voltam à proporção das casas. `most` = quanto a mais com a câmera longe.
+   */
+  private grow(most: number) {
+    return figures ? 1 + most * smooth01(5, 14, this.near) : 1;
+  }
+
+  /** Assenta o bicho em `m4`: em pé no ponto dele, com o corpo inclinado como a encosta (medida no focinho, na garupa e nos lados). */
+  private seat(a: Animal, scale: number) {
+    const c = Math.cos(a.heading), s = Math.sin(a.heading), l = 0.026 * scale, w = 0.012 * scale;
+    const f = this.groundRise(a.x + c * l, a.z + s * l), b = this.groundRise(a.x - c * l, a.z - s * l);
+    const r = this.groundRise(a.x - s * w, a.z + c * w), k = this.groundRise(a.x + s * w, a.z - c * w);
+    q4.setFromAxisAngle(UP, -a.heading);
+    m4.compose(v3.set(a.x, a.y + (f + b + r + k) / 4, a.z), q4, s3.setScalar(scale));
+    // Cisalha em vez de girar: as patas ficam a prumo e o casco, no chão.
+    const e = m4.elements;
+    e[1] = THREE.MathUtils.clamp((f - b) / (2 * l), -0.6, 0.6) * scale;
+    e[9] = THREE.MathUtils.clamp((r - k) / (2 * w), -0.6, 0.6) * scale;
+  }
+
   private updateFish(dt: number) {
     const bp = this.pools.get('moored');
     if (bp && this.bobbers.length) {
@@ -1181,7 +1294,7 @@ export class Life {
     }
     const p = this.pools.get('fish');
     if (!p) return;
-    p.mesh.visible = this.folkNear;
+    p.mesh.visible = this.fineNear;
     this.fish.forEach((f, i) => {
       f.a += f.w * dt;
       const x = f.cx + Math.cos(f.a) * f.r, z = f.cz + Math.sin(f.a) * f.r;
@@ -1279,7 +1392,7 @@ export class Life {
     this.updateWatch();
     if (!show) return;
     const n = { 'folk:axe': 0, 'folk:hoe': 0, 'folk:sack': 0 };
-    const s = this.home;
+    const s = this.home * this.grow(FOLK_GROW);
     const t = this.time;
     for (const w of this.workers) {
       const p = pools[w.key];
@@ -1304,7 +1417,7 @@ export class Life {
         m4.copy(w.base).multiply(m4b.makeTranslation(back ? 0.12 - d : d, walking ? Math.abs(Math.sin((t + w.phase) * 9)) * 0.003 : 0, 0));
         if (back) m4.multiply(m4b.makeRotationY(Math.PI));
       }
-      if (s < 1) m4.multiply(m4b.makeScale(s, s, s));
+      if (s !== 1) m4.multiply(m4b.makeScale(s, s, s));
       m4.elements[13] += this.groundRise(m4.elements[12], m4.elements[14]);
       p.set(n[w.key]++, m4, w.color);
     }
@@ -1345,7 +1458,7 @@ export class Life {
   /** Vigias da noite (`Villager.watch`): quando a gente se recolhe (`home` cai), o vigia troca de figura (a de lanterna cresce
    * enquanto a de dia encolhe, no mesmo lugar) e segue a ronda pelas ruas, com o halo da lanterna no chão. Só de perto. */
   private updateWatch() {
-    const k = 1 - this.home;
+    const k = (1 - this.home) * this.grow(FOLK_GROW);
     const on = this.watch && this.folkNear && k > 0 && !!this.lib.geo('folk:watch') && this.villagers.some((v) => v.watch);
     const had = this.pools.get('folk:watch');
     if (had) had.mesh.visible = on;
@@ -1396,7 +1509,7 @@ export class Life {
     if (!show || !this.idlers.length) return;
     const n = this.idlerCount;
     for (const k of IDLER_KEYS) n[k] = 0;
-    const s = this.home, t = this.time;
+    const s = this.home * this.grow(FOLK_GROW), t = this.time;
     for (const w of this.idlers) {
       const p = this.pools.get(w.key);
       if (!p) continue;
@@ -1420,9 +1533,11 @@ export class Life {
         const a = cyc < 6 / 2.2 ? Math.sin(Math.PI * 2 * cyc * 2.2) : 0;
         m4.copy(w.base).multiply(m4b.makeRotationZ(-0.09 - a * 0.08));
       }
-      if (s < 1) m4.multiply(m4b.makeScale(s, s, s));
+      if (s !== 1) m4.multiply(m4b.makeScale(s, s, s));
       m4.elements[13] += this.groundRise(m4.elements[12], m4.elements[14]);
-      p.set(n[w.key]++, m4, w.color);
+      // A garça pesca de vez em quando; o cão fareja o chão.
+      const peck = w.key === 'wade:heron' ? 1.1 * Math.max(0, Math.sin((t + w.phase) * 0.5) - 0.8) * 5 : w.key === 'yard:dog' ? 0.5 * Math.max(0, Math.sin((t + w.phase) * 0.7)) : 0;
+      p.set(n[w.key]++, m4, w.color, peck);
     }
     for (const k of IDLER_KEYS) this.pools.get(k)?.commit(n[k]);
   }
@@ -1663,7 +1778,7 @@ export class Life {
       const vis = Math.min(1, s.d / SAIL.fade, (s.len - s.d) / SAIL.fade);
       const t = this.time + s.ph;
       q4.setFromAxisAngle(UP, -heading(s));
-      m4.compose(v3.set(s.x0 + s.dx * s.d, sea.y - 0.002 + Math.sin(t * 1.4) * 0.004, s.z0 + s.dz * s.d), q4, s3.setScalar(SAIL.scale * Math.max(0.001, vis)));
+      m4.compose(v3.set(s.x0 + s.dx * s.d, sea.y - 0.002 + Math.sin(t * 1.4) * 0.004, s.z0 + s.dz * s.d), q4, s3.setScalar(SAIL.scale * (figures ? 0.75 : 1) * Math.max(0.001, vis)));
       // Adernado a sotavento (o vento empurra o pano) e balançando devagar no mar aberto.
       m4.multiply(m4b.makeRotationX(0.07 + Math.sin(t * 0.9) * 0.04));
       rigs?.set(bi, m4, this.house);
@@ -1693,11 +1808,15 @@ export class Life {
       return;
     }
     const th = this.theme;
-    const cars = th.vehicle === 'cart' || th.vehicle === 'sled' ? 1 : 2;
+    const train = figures ? TRAIN[th.vehicle] : undefined;
+    const cs = train ? this.grow(CART_GROW) : 1, bs = this.grow(BOAT_GROW);
+    const cars = train ? train.length : th.vehicle === 'cart' || th.vehicle === 'sled' ? 1 : 2;
     const spacing = th.vehicle === 'steam' ? 0.078 : th.vehicle === 'maglev' ? 0.074 : th.vehicle === 'cart' ? 0.058 : th.vehicle === 'oxcart' ? 0.125 : th.vehicle === 'sled' ? 0.064 : 0.068;
     // Altura da carga sobre a origem do vagão: caçamba, teto do vagão, teto do maglev. A caravana e o trenó já levam a carga no kit.
     const lift = th.vehicle === 'cart' ? 0.034 : th.vehicle === 'steam' ? 0.053 : th.vehicle === 'maglev' ? 0.036 : 0;
-    const cargo = lift ? this.pool('cargo') : null;
+    // No trem esculpido o último carro é o vagão de carga, no lote dela.
+    const last = train && th.vehicle === 'steam' ? train.length : 0;
+    const cargo = train ? (last ? this.pool('cargo') : null) : lift ? this.pool('cargo') : null;
     const coin = this.pool('coin', false);
     const roadY = ROAD_Y[th.road];
     let bi = 0, hi = 0, ci = 0, gi = 0, ni = 0;
@@ -1733,7 +1852,7 @@ export class Life {
         m.wake += ((m.wait > 0 ? 0 : 1) - m.wake) * Math.min(1, dt * 1.5);
         const bob = Math.sin(this.time * 2 + m.speed * 40) * 0.003;
         q4.setFromAxisAngle(UP, -m.heading);
-        m4.compose(v3.set(m.x, WATER_Y - 0.001 + bob + this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP, m.z), q4, s3.setScalar(1));
+        m4.compose(v3.set(m.x, WATER_Y - 0.001 + bob + this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP, m.z), q4, s3.setScalar(bs));
         m4.multiply(m4b.makeRotationX(Math.sin(this.time * 1.6 + m.speed * 30) * 0.05));
         if (rigs) {
           // Sob a ponte levadiça o mastro desce (o tabuleiro é mais baixo que o velame): escala em y a partir do pé do mastro.
@@ -1748,35 +1867,36 @@ export class Life {
         continue;
       }
       // Rastro para os vagões seguirem a locomotiva.
-      const last = m.trail[0];
-      if (!last || Math.hypot(last.x - m.x, last.z - m.z) > 0.006) {
+      const mark = m.trail[0];
+      if (!mark || Math.hypot(mark.x - m.x, mark.z - m.z) > 0.006) {
         m.trail.unshift({ x: m.x, z: m.z });
         if (m.trail.length > 120) m.trail.length = 120;
       }
-      const bounce = th.vehicle === 'caravan' || th.vehicle === 'oxcart' || th.vehicle === 'sled' ? Math.abs(Math.sin(this.time * 7)) * 0.004 : 0;
+      const bounce = train ? 0 : th.vehicle === 'caravan' || th.vehicle === 'oxcart' || th.vehicle === 'sled' ? Math.abs(Math.sin(this.time * 7)) * 0.004 : 0;
       q4.setFromAxisAngle(UP, -m.heading);
-      m4.compose(v3.set(m.x, roadY + bounce + this.roadLift(m.x, m.z), m.z), q4, s3.setScalar(1));
+      m4.compose(v3.set(m.x, roadY + bounce + this.roadLift(m.x, m.z), m.z), q4, s3.setScalar(cs));
       const pitch = this.roadPitch(m.x, m.z, m.heading);
       if (pitch) m4.multiply(m4b.makeRotationZ(pitch));
       head?.set(hi++, m4, this.beast);
       // A locomotiva a vapor solta fumaça enquanto anda (só de perto, como os aldeões: de longe o rolo é menor que um pixel).
-      if (th.vehicle === 'steam' && this.folkNear && m.wait <= 0) {
+      if (th.vehicle === 'steam' && this.fineNear && m.wait <= 0) {
         m.puff = (m.puff ?? Math.random() * STEAM_PUFF) - dt;
         if (m.puff <= 0) {
           m.puff = STEAM_PUFF;
-          this.onSmoke(m.x + Math.cos(m.heading) * STEAM_X, roadY + STEAM_Y + this.roadLift(m.x, m.z), m.z + Math.sin(m.heading) * STEAM_X);
+          this.onSmoke(m.x + Math.cos(m.heading) * STEAM_X * cs, roadY + STEAM_Y * cs + this.roadLift(m.x, m.z), m.z + Math.sin(m.heading) * STEAM_X * cs);
         }
       }
       for (let k = 1; k <= cars; k++) {
-        const p = trailAt(m.trail, spacing * k);
+        const p = trailAt(m.trail, train ? train[k - 1] * cs : spacing * k);
         if (!p) break;
         q4.setFromAxisAngle(UP, -p.heading);
-        const b2 = th.vehicle === 'caravan' || th.vehicle === 'oxcart' ? Math.abs(Math.sin(this.time * 7 + k)) * 0.004 : 0;
-        m4.compose(v3.set(p.x, roadY + b2 + this.roadLift(p.x, p.z), p.z), q4, s3.setScalar(1));
+        const b2 = train ? 0 : th.vehicle === 'caravan' || th.vehicle === 'oxcart' ? Math.abs(Math.sin(this.time * 7 + k)) * 0.004 : 0;
+        m4.compose(v3.set(p.x, roadY + b2 + this.roadLift(p.x, p.z), p.z), q4, s3.setScalar(cs));
         const cp = this.roadPitch(p.x, p.z, p.heading);
         if (cp) m4.multiply(m4b.makeRotationZ(cp));
-        car?.set(ci++, m4, this.beast);
-        if (cargo && lift) {
+        if (k === last) cargo?.set(gi++, m4);
+        else car?.set(ci++, m4, this.beast);
+        if (!train && cargo) {
           // Maior que o desenho do kit: de longe a carga precisa ler em cima do vagão.
           m4.multiply(m4b.makeTranslation(0, lift, 0));
           m4.multiply(m4b.makeScale(1.55, 1.55, 1.55));

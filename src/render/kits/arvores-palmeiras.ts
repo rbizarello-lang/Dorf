@@ -237,7 +237,7 @@ export function palmeira(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
           const p = at(0.99);
           const lo = lod === 2 ? 1 : 0;
           out.push(tuft(0.02, [p[0] + dx * 0.15 * lo, p[1] + 0.006 - 0.016 * lo, p[2] + dz * 0.15 * lo], 600 + i * 3, lod, { s: [1.3, 0.8, 1.3], flat: 0.12, lobes: 0.2, light: [0.8, 1.14], small: true }));
-          if (lod === 1) for (let q = 0; q < 3; q++) {
+          if (lod === 1) for (let q = 0; q < (i % 2 ? 2 : 3); q++) {
             const b = a + (q / 3) * Math.PI * 2 + rnd(q + i, 5) * 0.8, len = 0.074 * (0.85 + rnd(q + 7, i) * 0.3);
             out.push(blade(p, [p[0] + Math.cos(b) * len, p[1] + (q % 2 ? 0.012 : -0.002) - len * 0.6, p[2] + Math.sin(b) * len], 0.0135, 0.9 + (q % 2) * 0.2, lod));
           }

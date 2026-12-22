@@ -23,7 +23,7 @@ check(on('') === 'efficientWater,tightBounds', 'Padrão do computador: ' + on(''
 check(on('mesa=1&agua=on&blocos=sim&preparo=1&lotes=1&jardins=sim&rebanho=sim') === on(''), 'Aceitou chave inválida');
 check(on('agua=indexada&blocos=justos') === on(''), 'Link antigo dos ensaios mudou o padrão');
 check(on('agua=base') === 'tightBounds' && on('blocos=base') === 'efficientWater' && on('agua=base&blocos=base') === '', 'Chave de volta ao de antes ignorada');
-check(Object.values(flags('mesa=clara&blocos=faixas&preparo=zoom&lotes=verdes&jardins=vivos&rebanho=base')).every(Boolean), 'Chave válida ignorada');
+check(Object.values(flags('mesa=clara&blocos=faixas&preparo=zoom&lotes=verdes&jardins=vivos&rebanho=base&ambiente=novo')).every(Boolean), 'Chave válida ignorada');
 const limited = flags('lotes=talhoes');
 const cow = dairyCow(), herd = instGeometry(cow, 8);
 // Sem pausas aleatórias, a vaca precisa voltar sozinha antes de esbarrar

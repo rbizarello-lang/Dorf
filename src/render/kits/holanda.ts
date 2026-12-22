@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
-import { gardenStudy } from '../boardClarity';
 
 // Kits da Holanda Dourada (etapa T1). Arquivo à parte para o merge dos temas ser fácil: lib.ts só chama estas
 // funções num `case`. Cada uma devolve `Part[]` (o lib.ts junta com o `kit()` dele). Só importa o TIPO de lib.ts,
@@ -91,7 +90,7 @@ export function poplarParts(trunk: THREE.ColorRepresentation, far: boolean): Par
 
 /**
  * Três tulipas em alturas diferentes, cercadas por folhas lanceoladas. A cor da fileira tinge só as corolas. `far` é a versão leve
- * do zoom aberto (18 triângulos em vez de 82): três folhas largas de 2 triângulos e cada corola num copo de 4 lados, sem haste nem miolo.
+ * do zoom aberto (18 triângulos em vez de 83): três folhas largas de 2 triângulos e cada corola num copo de 4 lados, sem haste nem miolo.
  */
 export function tulipParts(shoot = false, far = false): Part[] {
   const geo = (positions: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -101,13 +100,12 @@ export function tulipParts(shoot = false, far = false): Part[] {
     [0.004, -0.004, 1.72, 0.77, '#557a47'],
     [-0.002, 0.004, -1.6, 0.81, '#7c9a5c'],
     [-0.007, -0.003, 2.24, 0.55, '#587b3f'],
-    [0.004, 0.007, -0.73, 0.62, '#527344'],
   ];
-  const parts: Part[] = (shoot || far ? leaves.slice(0, 3) : leaves).map(([x, z, angle, size, color]) => {
+  const parts: Part[] = leaves.slice(0, shoot || far ? 3 : 5).map(([x, z, angle, size, color]) => {
     const foot: V3 = [0, 0.006, 0], tip: V3 = [0.025, 0.036, 0];
     const mid: V3 = [0.011, 0.025, 0], left: V3 = [0.009, 0.018, -0.010], right: V3 = [0.009, 0.018, 0.010];
     // De longe, metade das folhas, cada uma num losango duas vezes mais largo: cobrem o mesmo chão.
-    const blade = far ? geo([...foot, ...[0.009, 0.018, 0.02], ...tip, ...foot, ...tip, ...[0.009, 0.018, -0.02]]) : geo([...foot, ...right, ...mid, ...mid, ...right, ...tip, ...foot, ...mid, ...left, ...mid, ...tip, ...left]);
+    const blade = far ? geo([...foot, ...[0.009, 0.018, 0.015], ...tip, ...foot, ...tip, ...[0.009, 0.018, -0.015]]) : geo([...foot, ...right, ...mid, ...mid, ...right, ...tip, ...foot, ...mid, ...left, ...mid, ...tip, ...left]);
     return { geo: blade.scale(size, size * (shoot ? 0.78 : 1), size).rotateY(angle).translate(x, 0, z), color, grad: [0.65, 1.08, 0.004, 0.036] };
   });
   if (shoot) return parts;
@@ -116,31 +114,31 @@ export function tulipParts(shoot = false, far = false): Part[] {
     [-0.017, 0.005, 0.029, 0.16, 0.5, 1.0],
     [0.016, 0.006, 0.032, -0.14, -0.5, 1.1],
   ];
-  for (const [index, [x, z, stem, tilt, yaw, scale]] of blooms.entries()) {
-    const sides = far ? 4 : 5;
-    const ring = (r: number, h: number, edge = false): V3[] => Array.from({ length: sides }, (_, i) => {
-      const a = i * Math.PI * 2 / sides;
-      const tip = edge && !far ? (i === 1 || i === 3 ? (gardenStudy ? 0.0055 : 0.0035) : 0) : 0;
-      const asymmetry = gardenStudy && edge && i % 2 ? 0.91 : 1;
-      return [r * scale * Math.cos(a) * asymmetry, stem + (h + tip) * scale, r * scale * Math.sin(a) * asymmetry];
+  for (const [x, z, stem, tilt, yaw, scale] of blooms) {
+    // Seis pétalas num copo só: três de fora e três de dentro, por isso a boca alterna pontas altas e vales. O bojo largo embaixo e
+    // a normal suave dão a barriga da tulipa. De longe sobra o copo de 4 lados, um pouco mais largo: cobre o que a boca cobria.
+    const sides = far ? 4 : 6;
+    const ring = (r: number, h: number, tip = 0): V3[] => Array.from({ length: sides }, (_, i) => {
+      const a = (i / sides) * Math.PI * 2, k = far || i % 2 ? 1 : 0.86;
+      return [r * k * scale * Math.cos(a), stem + (h + (i % 2 ? 0 : tip)) * scale, r * k * scale * Math.sin(a)];
     });
-    // De longe o copo de 4 lados é um pouco mais largo: cobre o que o de 5 e o miolo cobriam vistos de cima.
-    // No estudo, o copo alto e fechado deixa a pétala ler de perfil e guarda uma cavidade rasa na boca.
-    const rim = gardenStudy ? ring(far ? 0.0125 : 0.012, 0.027, true) : ring(far ? 0.016 : 0.013, 0.020, true);
-    const shoulder = index === 0 && !far ? ring(gardenStudy ? 0.0132 : 0.015, gardenStudy ? 0.015 : 0.010) : rim;
-    const base: V3 = [0, stem, 0], inside: V3 = [0, stem + (gardenStudy ? 0.021 : 0.008) * scale, 0];
-    const outsideFaces: number[] = [], insideFaces: number[] = [];
-    for (let i = 0; i < rim.length; i++) {
-      const j = (i + 1) % rim.length;
-      outsideFaces.push(...base, ...shoulder[i], ...shoulder[j]);
-      if (shoulder !== rim) outsideFaces.push(...shoulder[i], ...rim[i], ...rim[j], ...shoulder[i], ...rim[j], ...shoulder[j]);
-      insideFaces.push(...rim[i], ...inside, ...rim[j]);
+    const rim = far ? ring(0.0155, 0.0285) : ring(0.0112, 0.026, 0.0075);
+    const belly = ring(0.0142, 0.0095);
+    const base: V3 = [0, stem, 0], inside: V3 = [0, stem + 0.007 * scale, 0];
+    const outer: number[] = [], inner: number[] = [];
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      if (far) outer.push(...base, ...rim[i], ...rim[j]);
+      else {
+        // O fundo do copo não se vê de cima e fica aberto; a boca escura só liga os três vales, por baixo das pontas.
+        outer.push(...belly[i], ...rim[i], ...rim[j], ...belly[i], ...rim[j], ...belly[j]);
+        if (i % 2) inner.push(...rim[i], ...inside, ...rim[(i + 2) % sides]);
+      }
     }
     const pose = (g: THREE.BufferGeometry) => g.rotateZ(tilt).rotateY(yaw).translate(x, 0, z);
-    const stalk = new THREE.CylinderGeometry(0.0015, 0.0025, stem + 0.001, 3, 1, true).translate(0, stem / 2, 0);
-    if (!far) parts.push({ geo: pose(stalk), color: '#547444' });
-    parts.push({ geo: pose(geo(outsideFaces)), color: '#fff', tint: 1, round: gardenStudy, grad: gardenStudy ? [0.78, 1.08, stem, stem + 0.03 * scale] : [0.76, 1.16, stem, stem + 0.023 * scale] });
-    if (!far) parts.push({ geo: pose(geo(insideFaces)), color: gardenStudy ? '#f4f4f4' : '#ebebeb', tint: 1, round: gardenStudy, grad: gardenStudy ? [0.82, 1.06, stem + 0.02 * scale, stem + 0.03 * scale] : [0.68, 1.12, stem + 0.005 * scale, stem + 0.023 * scale] });
+    if (!far) parts.push({ geo: pose(new THREE.CylinderGeometry(0.0015, 0.0025, stem + 0.001, 3, 1, true).translate(0, stem / 2, 0)), color: '#547444' });
+    parts.push({ geo: pose(geo(outer)), color: '#fff', tint: 1, round: !far, grad: [far ? 0.75 : 0.74, far ? 1.13 : 1.14, stem, stem + 0.032 * scale] });
+    if (!far) parts.push({ geo: pose(geo(inner)), color: '#e4e4e4', tint: 1, round: true, grad: [0.6, 1.1, stem + 0.005 * scale, stem + 0.032 * scale] });
   }
   return parts;
 }
