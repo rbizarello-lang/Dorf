@@ -471,6 +471,9 @@ export const RANGE = {
   footEmit: uniform(0.6),
   /** 1 = o pé some num véu da cor do entorno (névoa do pergaminho, areia); 0 = entra direto no chão (o mar). */
   veil: uniform(1),
+  /** Quanto a montanha vira silhueta ao luar (0 de dia; `rangeFoot`, world.ts) e o tom dela. */
+  moon: uniform(0),
+  moonTint: uniform(new THREE.Color(0.7, 0.96, 1.65)),
 };
 
 /**
@@ -531,7 +534,11 @@ export function makeRangeMaterial() {
   // própria e a mesma parte iluminada dele) e um véu mais fino sobe um pouco pela mata. No mar (`veil` 0) a rocha entra na água.
   const foot: N3 = RANGE.foot;
   const veil = float(1).sub(smoothstep(0.05, 0.5, y.add(wob.mul(0.35)))).max(float(1).sub(smoothstep(0.2, 1.5, y)).mul(0.3)).mul(RANGE.veil);
-  const lit = mix(snowOn(col, 0.85), foot.mul(float(1).sub(RANGE.footEmit)), veil);
+  // Ao luar a montanha perde a cor própria e o contraste (mata, rocha e neve viram três azuis fundos, a neve só um pouco mais clara)
+  // e a crista pega um fio a mais de luz: silhueta mais escura que a ilha, ainda com relevo. Só contas, nenhuma leitura de textura.
+  const dayCol: N3 = snowOn(col, 0.85);
+  const moonCol: N3 = RANGE.moonTint.mul(luminance(dayCol).mul(0.25).add(0.022)).mul(curv.max(0).mul(0.45).add(1));
+  const lit = mix(mix(dayCol, moonCol, RANGE.moon), foot.mul(float(1).sub(RANGE.footEmit)), veil);
   m.colorNode = mix(lit, vec3(0.9), U.silhouette);
   // A neve devolve a luz do céu mesmo na face em sombra (de dia): sem isso o cume em contraluz sai cinza-azulado e não lê como neve.
   const glare = SNOW.mul(snow).mul(float(1).sub(veil)).mul(float(1).sub(U.night)).mul(0.22);
