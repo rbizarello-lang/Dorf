@@ -194,7 +194,7 @@ export function marcoTriangles(id: MarcoId, near: boolean, m = maquete(id, near)
  * A geometria do marco no espaço do kit (Y para cima, frente em +Z, pé no chão), no formato dos kits (`color`, `tint`, `glow`):
  * as cores do ateliê, fixas, e a janela (`#ffcc70`) acesa à noite.
  */
-export function marcoGeometry(id: MarcoId, far = false): THREE.BufferGeometry {
+export function marcoGeometry(id: MarcoId, far = false, tints?: Record<string, string>): THREE.BufferGeometry {
   const m = maquete(id, !far), s = COLECAO[id].s;
   const { unit, lift } = marcoScale(id, !far, m);
   const { tris, from } = marcoTriangles(id, !far, m);
@@ -226,7 +226,7 @@ export function marcoGeometry(id: MarcoId, far = false): THREE.BufferGeometry {
   const n = colors.length, col = new Float32Array(n * 3), glow = new Float32Array(n);
   const palette = new Map<string, THREE.Color>();
   colors.forEach((hex, i) => {
-    if (!palette.has(hex)) palette.set(hex, new THREE.Color(`#${hex}`));
+    if (!palette.has(hex)) palette.set(hex, new THREE.Color(`#${tints?.[hex] ?? hex}`));
     palette.get(hex)!.toArray(col, i * 3);
     // Os vãos largos precisam conservar os caixilhos à noite. Abaixo de 0,9 o material
     // usa a curva de superfícies luminosas, sem o reforço dos pontos de luz.
