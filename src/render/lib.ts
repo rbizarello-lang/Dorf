@@ -1754,7 +1754,7 @@ function tuft(n: number, h: number, w: number, spread: number, earAt: number, dr
  * Plantação leve de longe (O6 do plano de otimização): a mesma planta de `cropGeometry`, com as mesmas cores, degradês e medidas,
  * montada com as primitivas de longe (`farTree` e `farCrop`: haste em cartão, cone de 4 lados, copa em octaedro, no máximo três
  * folhas por tufo, frutos em tetraedro, menos folhas nos kits que as contam). O `World` troca o lote inteiro por ela no zoom aberto, junto
- * com as árvores (`setFarTrees`); a metade fina das plantas (`~`) já está escondida a essa distância.
+ * com as árvores (`CloseTrees.setFarTrees`); a metade fina das plantas (`~`) já está escondida a essa distância.
  */
 function cropFarGeometry(style: CropStyle, build: () => THREE.BufferGeometry | null = () => cropGeometry(style)): THREE.BufferGeometry | null {
   farTree = farCrop = true;
@@ -3800,7 +3800,7 @@ export class Lib {
   chimScale: number[] = [];
   /** Por era e tipo de casa: a parede e o telhado de sempre (com o acabamento de perto) e a casa leve de longe (A8). */
   private eraGeos: { wall: THREE.BufferGeometry; roof: THREE.BufferGeometry; farWall: THREE.BufferGeometry; farRoof: THREE.BufferGeometry; chimY: number }[][] = [];
-  /** A casa leve da era atual, por chave (`wall:i`, `roof:i`): `lodGeo(k, 2)` a entrega junto com as árvores leves (`World.setFarTrees`). */
+  /** A casa leve da era atual, por chave (`wall:i`, `roof:i`): `lodGeo(k, 2)` a entrega junto com as árvores leves (`CloseTrees.setFarTrees`). */
   private houseFar = new Map<string, THREE.BufferGeometry>();
 
   /** Casas na era `era`: troca as geometrias `wall:i` e `roof:i` e devolve as chaves trocadas. */
@@ -3894,7 +3894,7 @@ export class Lib {
     });
     this.setEra(this.era);
     // Marcos: o do tema (`landmark`) e os outros (`landmarks`, lote `landmark:<i>`). Os do ateliê (A7) levam o material dos esculpidos
-    // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`World.setFarTrees`).
+    // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`CloseTrees.setFarTrees`).
     this.softKeys.clear();
     this.crag = false;
     const marks: [string, Landmark, [string, string, string]][] = [['landmark', theme.landmark, theme.landmarkColors], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind, m.colors] as [string, Landmark, [string, string, string]])];
