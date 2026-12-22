@@ -17,6 +17,11 @@ export type * from './types';
 // catálogo, porque o teste do mangue (tests/eggs.ts) o lê.
 export const THEMES: Theme[] = [holanda, egito, oriental, brasil, inverno, chamonix, provenca, novainglaterra, capadocia];
 
+/** `?paleta=base`: devolve a cada tema as cores de antes (`Theme.paletteBefore`), no próprio objeto. */
+export const restorePalette = (themes: readonly Theme[]) => {
+  for (const th of themes) if (th.paletteBefore) Object.assign(th, th.paletteBefore);
+};
+
 export const PERIOD_LABEL: Record<Theme['period'], string> = {
   antiguidade: 'Antiguidade',
   medieval: 'Séculos V a XV',

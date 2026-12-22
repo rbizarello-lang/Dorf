@@ -48,6 +48,7 @@ export const novainglaterra: Theme = {
   bg: '#d9cdb8',
   voidFill: '#d8cbb2',
   voidLine: '#ebe2d0',
+  surroundLook: { relief: 0.2, scale: 3.4, stretch: 1.4, angle: 35, tint: '#cdb283', patch: 0.38, tint2: '#b47a48', detail: 0.4, leaves: true, wash: '#d6cbb0' },
   sun: '#fff1d6',
   sunIntensity: 2.45,
   sunDir: [-0.48, 0.76, -0.4],
@@ -56,6 +57,8 @@ export const novainglaterra: Theme = {
   hemiIntensity: 1.55,
   // Vila clara (tábuas e cascalho) acima do pasto seco; o chão da lavoura é o restolho da colheita.
   ground: ['#a89a5a', '#7a5a38', '#b89050', '#c6bca0', '#8a9a8a', '#9a8a6a'],
+  // A vila no outono: gramado verde-oliva queimado, terra clara nos caminhos e folhas de bordo (ocre e ferrugem) junto das casas.
+  villageGround: { yard: '#77782c', path: '#d8ac6c', pave: '#b39164', litter: ['#d09024', '#a4421a'], cover: 0.07 },
   side: '#717573',
   sideDark: '#454b4e',
   water: '#3f5e6c',

@@ -5,6 +5,7 @@ import { boardClarity } from './boardClarity';
 import { CLOUD_SLOTS, boardClear, cloudLayout, edgeFade, screenClear, wrapUnit, type CloudSpot } from './cloudLayout';
 import { GROUND_EXTENT, groundMap } from './groundMap';
 import { CLOUD_BASE, CLOUD_TOP, U, cloudPuff, noiseTex } from './materials';
+import { NIGHT_FRAME } from './nightLight';
 import { WIND_SPEED } from '../core/worldRhythm';
 
 // Nuvens: cúmulos de miniatura que aparecem quando a câmera se afasta além do enquadramento de jogo, numa cena própria que o
@@ -43,6 +44,8 @@ export const CL = {
   ground: uniform(new THREE.Color()),
   /** 1 com TRAA: o começo do raio muda a cada quadro e a média apaga o ruído; 0 deixa o ruído parado. */
   temporal: uniform(1),
+  /** O azul escuro que multiplica a nuvem à noite (`#noite=base` volta ao mais claro, posto em `update`). */
+  night: uniform(new THREE.Color(0.22, 0.3, 0.55)),
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -218,7 +221,7 @@ function puffMaterial() {
     const sky = vec3(0.84, 0.95, 1.14).mul(CL.sky as N).mul(n.y.mul(0.3).add(1));
     const bounce = CL.ground.mul(smoothstep(0.2, -0.7, n.y));
     // De noite, um azul escuro discreto.
-    const col = sky.add(vec3(1.1, 1, 0.9).mul(CL.sun as N).mul(lit.mul(1.1).add(0.05))).add(bounce).mul(cloud.x).mul(cloud.y).mul(dab.mul(0.07).add(1)).mul(mix(vec3(1), vec3(0.45, 0.58, 0.85), U.night));
+    const col = sky.add(vec3(1.1, 1, 0.9).mul(CL.sun as N).mul(lit.mul(1.1).add(0.05))).add(bounce).mul(cloud.x).mul(cloud.y).mul(dab.mul(0.07).add(1)).mul(mix(vec3(1), CL.night as N, U.night));
     // Borda macia pelo ângulo com a vista e um véu leve no corpo todo.
     const soft = smoothstep(0.02, 0.68, max(dot(n, view), 0));
     return vec4(col as N, soft.mul(power).mul(float(1).sub(U.night.mul(0.3))));
@@ -253,7 +256,10 @@ export class CloudSky {
    * O movimento sai do vento do mundo, então a foto e o vídeo congelam e repetem as nuvens junto com o resto.
    */
   update(dt: number, camera: THREE.Camera, target: THREE.Vector3, dist: number, isle: { x: number; z: number; r: number } | null, cells: readonly { x: number; z: number }[], dry: boolean) {
-    if (!this.volumeMesh && !this.sky) this.build();
+    if (!this.volumeMesh && !this.sky) {
+      this.build();
+      if (!NIGHT_FRAME.on) CL.night.value.setRGB(0.45, 0.58, 0.85);
+    }
     const fade = CL.fade.value;
     if (this.volumeMesh) {
       this.volumeMesh.visible = fade > 1e-3;
