@@ -121,17 +121,18 @@ function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: numb
     B.crossVectors(N, T);
     // Direção da ponta no plano da superfície: para baixo e para os lados (a folha pende); na copa em chama, para cima.
     const w = (tall ? Math.PI / 2 : -Math.PI / 2) + (rnd(i, seed + 3) - 0.5) * (tall ? 1.1 : 2.8), c = Math.cos(w), d = Math.sin(w);
-    const len = size * (0.78 + rnd(i + 50, seed) * 0.5), half = len * 0.42, k = bulge(N.x, N.y, N.z), lift = (0.1 + rnd(i + 90, seed) * 0.2) * (n < 30 ? 0.5 : 1);
+    const len = size * (0.78 + rnd(i + 50, seed) * 0.5), half = len * 0.42, k = bulge(N.x, N.y, N.z), lift = 0.05 + rnd(i + 90, seed) * 0.1;
     const put = (j: number, along: number, side: number, out: number, f: number) => {
       const o = i * 9 + j * 3, ax = T.x * (c * along - d * side) + B.x * (d * along + c * side) + N.x * (k + out);
       const ay = T.y * (c * along - d * side) + B.y * (d * along + c * side) + N.y * (k + out), az = T.z * (c * along - d * side) + B.z * (d * along + c * side) + N.z * (k + out);
       v[o] = at[0] + ax * r * s[0]; v[o + 1] = at[1] + (ay < 0 ? ay * (1 - flat) : ay) * r * s[1]; v[o + 2] = at[2] + az * r * s[2];
       sh[i * 3 + j] = (l0 + (l1 - l0) * (THREE.MathUtils.clamp(ay, -1, 1) * 0.5 + 0.5)) * f;
     };
-    const tone = 0.9 + rnd(i + 130, seed) * 0.24;
-    put(0, -len * 0.4, half, -0.04, tone * 0.86);
-    put(1, -len * 0.4, -half, -0.04, tone * 0.86);
-    put(2, len * 0.6, 0, lift, tone * 1.14);
+    // Pouco contraste entre a base e a ponta: com muito, cada folha vira uma lasca solta quando a câmera chega perto.
+    const tone = 0.92 + rnd(i + 130, seed) * 0.17;
+    put(0, -len * 0.4, half, -0.04, tone * 0.92);
+    put(1, -len * 0.4, -half, -0.04, tone * 0.92);
+    put(2, len * 0.6, 0, lift, tone * 1.08);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(v, 3));
@@ -182,9 +183,9 @@ const core20 = (r: number, lod: Lod, small: boolean) => (LEAVES[small ? 'small' 
 export function tuft(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts = {}): Part {
   if (lod === 2 || o.leaf === 0) return mass(r, at, seed, lod, o);
   const small = !!o.small || (lod === 1 && r < MID_BLOB), light = o.light ?? [0.78, 1.1], amp = o.lobes ?? 0.26;
-  const inner = mass(r * 0.82, at, seed, lod, { ...o, lobes: 0.04, light: [light[0] * 0.78, light[1] * 0.86] }, true);
+  const inner = mass(r * (lod === 0 ? 0.89 : 0.82), at, seed, lod, { ...o, lobes: 0.04, light: lod === 0 ? [light[0] * 0.82, light[1] * 0.92] : [light[0] * 0.78, light[1] * 0.86] }, true);
   const n = Math.round(LEAVES[small ? 'small' : 'big'][lod][1] * (lod === 0 ? (o.leaves ?? 1) : 1));
-  const shell = leafShell(r, at, seed, n, o.s ?? [1, 1, 1], o.flat ?? 0.35, light, (x, y, z) => 0.95 + (noise3(x * 1.9 + 3.1, y * 1.9 + 1.3, z * 1.9 + 5.7, seed) - 0.5) * amp, (o.leaf ?? 1) * (lod === 0 ? (small ? 0.72 : 0.5) : small ? 0.8 : 0.56));
+  const shell = leafShell(r, at, seed, n, o.s ?? [1, 1, 1], o.flat ?? 0.35, light, (x, y, z) => 0.95 + (noise3(x * 1.9 + 3.1, y * 1.9 + 1.3, z * 1.9 + 5.7, seed) - 0.5) * amp, (o.leaf ?? 1) * (lod === 0 ? (small ? 0.6 : 0.4) : small ? 0.8 : 0.56));
   const a = inner.geo.index ? inner.geo.toNonIndexed() : inner.geo, b = shell.geo, geo = new THREE.BufferGeometry();
   for (const k of ['position', 'shade'] as const) {
     const x = a.attributes[k], y = b.attributes[k], arr = new Float32Array(x.array.length + y.array.length);

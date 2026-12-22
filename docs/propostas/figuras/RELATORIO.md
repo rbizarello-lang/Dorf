@@ -12,7 +12,7 @@
 
 ## Como ver
 
-`?figuras=base` volta às figuras de antes. O resto não tem chave: compare com um build anterior. As pranchas estão em `pranchas/`.
+`?figuras=base` volta às figuras de antes. O resto não tem chave: compare com um build anterior. As pranchas estão em `pranchas/`: `1-figuras-e-trem`, `2-construcoes`, `3-holanda`, `4-inverno`, `5-nova-inglaterra` e `6-alpes` (as duas primeiras fora da partida, com o mesmo enquadramento dos dois lados).
 
 ## Custo
 
@@ -34,6 +34,6 @@ O que pesou na primeira medida e foi enxugado: tulipa (114 para 83 triângulos),
 ## O que fica em aberto
 
 - Medir em GPU real, no jogo publicado.
-- Com a câmera encostada numa copa, as folhas aparecem como triângulos grandes.
+- Com a câmera encostada numa copa ainda se veem as folhas uma a uma; na árvore grande da praça elas são maiores.
 - A troca para a forma leve de lavoura, flor e capim vale para o tabuleiro inteiro, pelo zoom. Emprestar só as plantas da tela, como as árvores já fazem, é a próxima folga de triângulos de perto.
 - Monumentos, marcos de pedra, shaduf e tesouro ainda são simples.
