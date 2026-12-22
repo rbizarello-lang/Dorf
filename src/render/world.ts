@@ -1065,13 +1065,14 @@ export class World {
       this.renderer.shadowMap.enabled = shadows;
       // Materiais precisam recompilar quando sombras ligam/desligam.
       this.recompile();
+      // O sol continua com `castShadow` ligado na Baixa: desligá-lo faz o three descartar o nó de sombra, e na volta à Média os
+      // materiais reaproveitam o programa antigo, que ainda aponta para o nó sem mapa (o desenho quebra). Só a memória sai.
+      if (!shadows) this.sun.shadow.map?.dispose();
     }
-    this.sun.castShadow = shadows;
     const map = SHADOW_MAP[q];
     if (this.sun.shadow.mapSize.x !== map) {
       this.sun.shadow.mapSize.set(map, map);
       this.sun.shadow.map?.dispose();
-      this.sun.shadow.map = null;
     }
     this.setCascades(CASCADES[q]);
     this.weather.setDetail(WEATHER[q]);
@@ -1109,8 +1110,12 @@ export class World {
   private setCascades(splits: number[]) {
     if (splits.join() === this.cascadeSplits.join()) return;
     this.cascadeSplits = splits;
+    // O nó de luz do sol guarda a primeira sombra que montou e não vê a troca: sem este aviso o Ultra ficava com a sombra única
+    // e a volta à Alta ficava com as cascatas já descartadas.
+    this.sun.dispatchEvent({ type: 'dispose' });
     if (this.csm) {
       (this.sun.shadow as THREE.LightShadow & { shadowNode?: unknown }).shadowNode = undefined;
+      for (const l of this.csm.lights) l.shadow!.map?.dispose();
       this.csm.dispose();
       this.csm = null;
     }
@@ -1133,7 +1138,14 @@ export class World {
     } else {
       this.sun.shadow.camera.far = 60;
     }
-    this.recompile();
+    // `needsUpdate` não basta: com a mesma chave o three volta ao programa antigo, preso ao nó de sombra que acabou de sair.
+    this.recompile(true);
+  }
+
+  /** Depuração (`__sombra`): quantas cascatas o nível pede e quantas o three montou, o lado do mapa único e se ele se redesenha sozinho. */
+  shadowInfo() {
+    const { map, autoUpdate } = this.sun.shadow;
+    return { cascades: this.cascadeSplits.length, built: this.csm?.lights.length ?? 0, map: map?.width ?? 0, auto: autoUpdate };
   }
 
   private setRayLight(on: boolean) {
@@ -1144,10 +1156,13 @@ export class World {
     this.recompile();
   }
 
-  private recompile() {
+  /** Refaz os materiais da cena; `drop` joga fora também os programas prontos (troca do nó de sombra). */
+  private recompile(drop = false) {
     this.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-      if (m) m.needsUpdate = true;
+      if (!m) return;
+      if (drop) m.dispose();
+      m.needsUpdate = true;
     });
   }
 
