@@ -3,6 +3,7 @@ import type { KPart, Prims } from './inverno';
 import { block, lathe, loft, secY, sculpt, wedge, type SPart } from './escultura';
 import { onFace, prism } from './cidade';
 import { PEAK } from '../relief';
+import { tuft } from './arvore';
 
 // Kits da Capadócia bizantina (Anatólia, séculos X e XI): as chaminés de fada de tufo com chapéu de basalto (o relevo do
 // tema, no pool `peak`), o pombal escavado do segredo, o mosteiro-fortaleza num pico de rocha (a maravilha, como
@@ -468,7 +469,7 @@ export function tufoCenterParts(P: Prims, era: number, c: TufoColors, o: { patio
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) add(P.box(0.003, h, 0.003, x + (sx * w) / 2, 0, z + (sz * d) / 2), wood);
     for (const s of [-1, 1]) add(P.box(w + 0.006, 0.003, 0.003, x, h, z + (s * d) / 2), wood);
     // A copa em três tufos de alturas diferentes, para não ler como uma laje.
-    for (let k = 0; k < 3; k++) add(P.jitter(P.box((w + 0.012) / 3 + 0.006, 0.008 + 0.003 * (k % 2), d + 0.008 - 0.004 * k, x + ((k - 1) * (w + 0.012)) / 3, h + 0.001 + 0.002 * (k % 2), z), 0.003, 41 + k), leaf, { grad: [0.86, 1.08, h, h + 0.012] });
+    for (let k = 0; k < 3; k++) parts.push(tuft(1, [x + ((k - 1) * (w + 0.008)) / 3, h + 0.005 + 0.002 * (k % 2), z], 41 + k, 1, { color: leaf, s: [w * 0.24, 0.01, d * 0.56], light: [0.76, 1.08] }));
     for (const dx of [-0.3, 0.1, 0.35]) add(P.oct(0.0035).scale(1, 1.4, 1).translate(x + dx * w, h - 0.003, z + d * 0.2), '#5a3a5a');
   };
   /** Fonte de bica (çeşme): o muro de cantaria com o nicho em arco, a bica e o cocho de pedra. Frente em +z. */
@@ -538,7 +539,7 @@ export function tufoCenterParts(P: Prims, era: number, c: TufoColors, o: { patio
     for (const s of [-1, 1]) add(P.strut([0.06 + s * 0.022, 0, 0.08], [0.06, 0.04, 0.08], 0.0016), wood);
     // Damasqueiro novo no canto.
     add(P.cyl(0.003, 0.005, 0.04, 6, 0.15, 0, 0.06), wood);
-    add(lathe([[0, 0.03], [0.026, 0.036], [0.03, 0.05], [0.018, 0.066], [0, 0.07]], 8, 0.15, 0.06), leaf, { soft: 70, grad: [0.82, 1.1, 0.03, 0.07] });
+    parts.push(tuft(0.028, [0.15, 0.052, 0.06], 47, 0, { color: leaf, s: [1, 0.8, 1], light: [0.78, 1.1] }));
     return { parts, flags };
   }
   if (era === 1) {

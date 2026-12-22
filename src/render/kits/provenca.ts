@@ -4,6 +4,7 @@ import type { KPart, Prims } from './inverno';
 import { block, curve, lathe, sculpt, sweep, wedge, type SPart, type V3 } from './escultura';
 import { MARK_LIGHTS } from './luzes';
 import { onFace, prism } from './cidade';
+import { tuft } from './arvore';
 
 // Kits da Provença (sul da França, 1880 a 1935): o telhado de telha-canal, a lavanda em fileiras do campo em faixas,
 // a borie de pedra seca da garrigue, o moinho de torre de pedra e a abadia cisterciense do segredo. As primitivas vêm
@@ -117,17 +118,15 @@ export function canalHipRoof(T: KitTools, w: number, h: number, d: number): { pa
  * varas que saem da parede, a copa de folhas por cima e o tronco torto da videira subindo no esteio. Pé no chão, frente em +z,
  * encostada na fachada `z0`. ~75 triângulos.
  */
-export function treilleParts(T: KitTools, z0: number, span: number, hh: number): KitPart[] {
+export function treilleParts(z0: number, span: number, hh: number): KitPart[] {
   const iron = '#3a3430', depth = 0.034, leaf = '#6f8a3e';
   const parts: KitPart[] = [];
   // Esteios e varas são prismas de quatro lados sem tampas: de perto só se vê a linha do ferro.
   const bar = (a: V3, b: V3) => ({ geo: capGeo(a, b, 0.0014), color: iron });
   for (const x of [-span / 2, span / 2]) parts.push(bar([x, 0, z0 + depth], [x, hh, z0 + depth]), bar([x, hh, z0], [x, hh, z0 + depth]));
   parts.push(bar([-span / 2 - 0.002, hh, z0 + depth], [span / 2 + 0.002, hh, z0 + depth]));
-  // A copa: um tufo achatado e torcido, de verde de vinha, mais escuro embaixo.
-  const canopy = (x: number, sx: number, sd: number, seed: number, c: string) =>
-    ({ geo: T.jitter(new THREE.IcosahedronGeometry(1, 0), 0.18, seed).scale(sx, 0.008, sd).translate(x, hh + 0.004, z0 + depth / 2 + 0.002), color: c, grad: [0.78, 1.08, hh - 0.004, hh + 0.012] as [number, number, number, number] });
-  parts.push(canopy(0, span * 0.56, depth * 0.62, 71, leaf));
+  // A copa: dois tufos achatados de folha de parreira, mais escuros embaixo.
+  for (const s of [-1, 1]) parts.push(tuft(1, [s * span * 0.27, hh + 0.004, z0 + depth / 2 + 0.002], 71 + s, 1, { color: leaf, s: [span * 0.32, 0.01, depth * 0.66], light: [0.74, 1.08] }) as KitPart);
   // A videira: o tronco que sobe torto junto do esteio da esquerda.
   parts.push({ geo: capGeo([-span / 2 + 0.004, 0, z0 + depth - 0.003], [-span / 2 + 0.002, hh * 0.55, z0 + depth - 0.001], 0.0018), color: '#5a4636' });
   parts.push({ geo: capGeo([-span / 2 + 0.002, hh * 0.55, z0 + depth - 0.001], [-span / 2 + 0.008, hh, z0 + depth - 0.006], 0.0015), color: '#5a4636' });
@@ -367,7 +366,13 @@ export function pracaCenterParts(P: Prims, era: number, c: PracaColors): { parts
   /** Plátano: tronco claro e malhado, copa larga e redonda (a sombra de toda praça do Midi). */
   const platane = (x: number, z: number, h = 0.16, r = 0.05) => {
     add(P.cyl(0.006, 0.009, h * 0.56, 6, x, 0, z), bark, { grad: [0.8, 1.06, 0, h * 0.5] });
-    add(lathe([[0, h * 0.44], [r * 0.7, h * 0.5], [r, h * 0.66], [r * 0.92, h * 0.84], [r * 0.5, h * 0.97], [0, h]], 9, x, z), leaf, { soft: 70, grad: [0.78, 1.12, h * 0.44, h] });
+    // Três galhos em cotovelo, cada um com o seu tufo, e um tufo no alto.
+    [0.9, 3, 5.1].forEach((a, i) => {
+      const cx = x + Math.cos(a) * r * 0.48, cz = z + Math.sin(a) * r * 0.48;
+      add(P.strut([x, h * 0.44, z], [cx, h * 0.64, cz], 0.0034), bark);
+      parts.push(tuft(r * 0.66, [cx, h * 0.69, cz], 50 + i, 0, { color: leaf, s: [1, 0.62, 1], light: [0.72, 1.08] }));
+    });
+    parts.push(tuft(r * 0.6, [x, h * 0.84, z], 54, 0, { color: leaf, s: [1.1, 0.66, 1.1], light: [0.84, 1.14] }));
   };
   /** Fonte de pedra: a bacia redonda com a água e a coluna da bica no meio; `big` põe as quatro bicas e o obelisco. */
   const fountain = (x: number, z: number, big = false) => {

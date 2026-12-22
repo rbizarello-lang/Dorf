@@ -14,6 +14,7 @@ export function readBoardClarity(params: URLSearchParams | null) {
     tightBounds: !!params && blocks !== 'base',
     gardenStudy: !!pickQ('jardins', ['vivos']),
     herdBase: !!pickQ('rebanho', ['base']),
+    atmosphereStudy: !!pickQ('ambiente', ['novo']),
     efficientWater: !!params && !pickQ('agua', ['base']),
     warmZoom: !!pickQ('preparo', ['zoom']),
     greenLots: lots === 'verdes',
@@ -27,3 +28,6 @@ const profile = readBoardClarity(params);
 export const { boardClarity, tileBounds, tightBounds, gardenStudy, efficientWater, warmZoom, greenLots, fieldLots } = profile;
 // A versão anterior continua disponível para comparação. No toque nada muda.
 export const dairyHerd = desktop && !profile.herdBase;
+export const { atmosphereStudy } = profile;
+/** Oficina de figuras (`kits/figura.ts`): gente, bichos, barcos e veículos esculpidos, em todo aparelho. `?figuras=base` volta aos de antes. */
+export const figures = typeof window === 'undefined' || new URLSearchParams(window.location?.search).get('figuras') !== 'base';

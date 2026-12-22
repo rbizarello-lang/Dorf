@@ -7,28 +7,58 @@ type Range = { start: number; count: number };
 type Spot = { x: number; y: number; z: number; ry: number };
 
 /** Três reses em torno da flâmula. O cercado de raio 0,18 acolhe também o focinho abaixado. */
-export function penHerd(group: Spot[], pen: Spot, ground: (x: number, z: number) => number) {
+export function penHerd(group: Spot[], pen: Spot, ground: (x: number, z: number) => number,
+  clearance: (x: number, z: number) => number = () => Infinity) {
+  // Os três giram juntos, sem sorteio. Perto de uma casa o trio pode ficar um pouco mais
+  // compacto, mas nunca ao custo de encostar uma cabeça na outra ou de perder um animal na fundação.
+  let best = -Infinity, angle = 0, radius = 0, ox = 0, oz = 0;
+  for (const r of [0.093, 0.086, 0.08]) {
+    for (let j = 0; j < 12; j++) {
+      const turn = j * Math.PI / 18 - pen.ry;
+      // No aperto, descentraliza o grupo dentro da cerca em vez de encolher as reses.
+      for (let k = 0; k <= 12; k++) {
+        const shift = k ? 0.014 + 0.093 - r : 0;
+        const dx = Math.cos(k * Math.PI / 6) * shift, dz = Math.sin(k * Math.PI / 6) * shift;
+        let margin = 0.085;
+        for (let i = 0; i < group.length; i++) {
+          const t = turn + i * 2 * Math.PI / 3;
+          margin = Math.min(margin, clearance(pen.x + dx + Math.cos(t) * r, pen.z + dz + Math.sin(t) * r));
+        }
+        const score = margin + 0.25 * r - shift * 0.15;
+        if (score > best) {
+          best = score;
+          angle = turn;
+          radius = r;
+          ox = dx;
+          oz = dz;
+        }
+        if (!k && margin >= 0.085) break;
+      }
+    }
+  }
+  if (!radius) return;
   group.forEach((a, i) => {
-    const angle = i * (2 * Math.PI / 3) - pen.ry;
-    a.x = pen.x + Math.cos(angle) * 0.093;
-    a.z = pen.z + Math.sin(angle) * 0.093;
+    const t = angle + i * 2 * Math.PI / 3;
+    a.x = pen.x + ox + Math.cos(t) * radius;
+    a.z = pen.z + oz + Math.sin(t) * radius;
     a.y = ground(a.x, a.z);
   });
 }
 
-/** Uma busca curta só ao montar a peça. Se não houver vaga segura, conserva o ponto original. */
-export function spaceHerd(herd: Spot[], open: (x: number, z: number) => boolean, ground: (x: number, z: number) => number) {
-  for (let i = 1; i < herd.length; i++) {
+/** Uma busca curta só ao montar a peça. Se não houver vaga segura, conserva o ponto original. Antes de `from`, ninguém se move. */
+export function spaceHerd(herd: Spot[], open: (x: number, z: number) => boolean, ground: (x: number, z: number) => number,
+  safe: (x: number, z: number) => boolean = () => true, from = 0) {
+  for (let i = from; i < herd.length; i++) {
     const a = herd[i];
     const apart = (x: number, z: number) => {
       for (let j = 0; j < i; j++) if ((herd[j].x - x) ** 2 + (herd[j].z - z) ** 2 < 0.17 ** 2) return false;
       return true;
     };
-    if (apart(a.x, a.z)) continue;
+    if (apart(a.x, a.z) && safe(a.x, a.z)) continue;
     for (let j = 0; j < 24; j++) {
       const angle = a.ry + j * Math.PI / 6, radius = j < 12 ? 0.16 : 0.23;
       const x = a.x + Math.cos(angle) * radius, z = a.z + Math.sin(angle) * radius;
-      if (!apart(x, z) || !open(x, z)) continue;
+      if (!apart(x, z) || !open(x, z) || !safe(x, z)) continue;
       a.x = x;
       a.z = z;
       a.y = ground(x, z);

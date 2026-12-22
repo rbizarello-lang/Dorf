@@ -1,6 +1,6 @@
 import type { Part } from '../lib';
 import type { TreeGeo } from '../../themes/types';
-import { bole, bough, crown, parts, roots, rnd, skirt, tuft, type Col, type Lod, type V3 } from './arvore';
+import { bole, bough, core, crown, parts, roots, rnd, skirt, tuft, whorl, type Col, type Lod, type V3 } from './arvore';
 
 // Coníferas em estilo de miniatura (ferramentas e contrato em arvore.ts): andares de ramos em estrela, com as pontas
 // caídas e o tronco à vista embaixo, ou "nuvens" achatadas de agulhas sobre galhos. Um `case` por espécie; espécie
@@ -17,20 +17,20 @@ function tierStack(tiers: [number, number, number][], lod: Lod, seed: number, o:
       const k = lod === 2 ? 1.7 : 1;
       const dx = (rnd(i, seed) - 0.5) * 2 * wob, dz = (rnd(i + 40, seed) - 0.5) * 2 * wob;
       const t = i / Math.max(1, last), lo = o.lo ?? 0.7;
-      return skirt(r, i === last ? h : h * k, i === last && lod === 2 ? y : y, lod, { turn: i * 0.9 + rnd(i + 9, seed) * 0.7, star: (o.star ?? 0.26) * (0.8 + rnd(i + 20, seed) * 0.5), droop: o.droop ?? 0.2, light: [lo + t * 0.1, 1.0 + t * 0.1] }, dx, dz);
+      return whorl(r, i === last ? h : h * k, y, lod, { turn: i * 0.9 + rnd(i + 9, seed) * 0.7, star: (o.star ?? 0.26) * (0.8 + rnd(i + 20, seed) * 0.5), droop: o.droop ?? 0.2, light: [lo + t * 0.1, 1.0 + t * 0.1] }, dx, dz);
     });
 }
 
 export function conifera(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
   switch (geo) {
     case 'conifer': {
-      // Abeto de taiga: cinco andares que encolhem para a ponta, cada um girado em relação ao de baixo.
-      const tiers: [number, number, number][] = [[0.085, 0.118, 0.1], [0.155, 0.1, 0.1], [0.225, 0.08, 0.095], [0.295, 0.06, 0.09], [0.36, 0.04, 0.1]];
+      // Abeto de taiga: sete andares que encolhem para a ponta, cada um girado em relação ao de baixo.
+      const tiers: [number, number, number][] = [[0.075, 0.124, 0.085], [0.13, 0.108, 0.085], [0.185, 0.092, 0.08], [0.238, 0.076, 0.078], [0.288, 0.06, 0.074], [0.335, 0.043, 0.07], [0.375, 0.026, 0.085]];
       return parts(
         lod < 2 && bole([[0, 0, 0], [0.002, 0.2, 0], [0, 0.42, 0]], 0.02, 0.005, trunk, lod, { flare: 0.9 }),
         roots(3, 0.02, 0.045, trunk, lod, 2),
-        // De longe ficam três andares (um sim, um não), mais altos para cobrir o vão; o da ponta guarda a altura da árvore.
-        tiers.filter((_, i) => lod < 2 || i % 2 === 0).map(([y, r, h], i) => skirt(r, lod === 2 && i < 2 ? h * 1.7 : h, y, lod, { turn: i * 0.9, light: [0.7 + i * 0.04, 1.0 + i * 0.03] })),
+        tierStack(tiers, lod, 5, { star: 0.3, droop: 0.26, wob: 0.004 }),
+        core(0.045, 0.07, 0.44, lod),
       );
     }
     case 'spire': {
@@ -40,7 +40,8 @@ export function conifera(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       return parts(
         lod < 2 && bole([[0, 0, 0], [0.002, 0.14, 0.001], [0, 0.3, 0]], 0.016, 0.005, trunk, lod, { flare: 0.9 }),
         roots(3, 0.016, 0.035, trunk, lod, 4),
-        tierStack(tiers, lod, 11, { star: 0.3, droop: 0.16, wob: 0.005, lo: 0.66 }),
+        tierStack(tiers, lod, 11, { star: 0.3, droop: 0.3, wob: 0.005, lo: 0.66 }),
+        core(0.026, 0.06, 0.43, lod),
       );
     }
     case 'scots': {
@@ -92,16 +93,18 @@ export function conifera(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       return parts(
         bole([[0, 0, 0], [0.002, 0.2, 0.001], [0, 0.42, 0]], 0.02, 0.008, bark, lod, { flare: 0.9, light: [0.8, 1.06], bark: 0.14 }),
         roots(3, 0.02, 0.045, bark, lod, 9),
-        tierStack(tiers, lod, 17, { star: 0.28, droop: 0.2, wob: 0.004, lo: 0.7 }),
+        tierStack(tiers, lod, 17, { star: 0.28, droop: 0.24, wob: 0.004, lo: 0.7 }),
+        core(0.024, 0.17, 0.6, lod),
       );
     }
     case 'larch': {
-      // Lariço: cônico e leve; andares baixos e ralos de ramos longos e pendentes, com o tronco à vista entre eles.
+      // Lariço: cônico e leve; andares baixos e ralos de ramos longos e pendentes, sobre um miolo que fecha o vão entre eles.
       const tiers: [number, number, number][] = [[0.1, 0.098, 0.065], [0.18, 0.086, 0.06], [0.255, 0.072, 0.058], [0.325, 0.057, 0.055], [0.385, 0.04, 0.05], [0.425, 0.022, 0.07]];
       return parts(
-        bole([[0, 0, 0], [0.002, 0.2, 0.002], [0, 0.46, 0]], 0.016, 0.005, trunk, lod, { flare: 0.8, light: [0.8, 1.05] }),
+        bole([[0, 0, 0], [0.002, 0.2, 0.002], [0, 0.3, 0]], 0.016, 0.005, trunk, lod, { flare: 0.8, light: [0.8, 1.05] }),
         roots(3, 0.016, 0.04, trunk, lod, 12),
         tierStack(tiers, lod, 23, { star: 0.4, droop: 0.45, wob: 0.006, lo: 0.82 }),
+        core(0.055, 0.09, 0.5, lod),
       );
     }
     case 'arolla': {
@@ -111,7 +114,8 @@ export function conifera(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       return parts(
         lod < 2 && bole([[0, 0, 0], [0.003, 0.1, 0], [0, 0.26, 0]], 0.03, 0.012, trunk, lod, { flare: 0.8 }),
         roots(3, 0.028, 0.055, trunk, lod, 14),
-        tierStack(tiers, lod, 31, { star: 0.14, droop: 0.3, wob: 0.009, lo: 0.64 }),
+        tierStack(tiers, lod, 31, { star: 0.16, droop: 0.3, wob: 0.009, lo: 0.64 }),
+        core(0.06, 0.05, 0.38, lod),
         lod < 2 && skirt(0.03, 0.085, 0.33, lod, { turn: 0.4, star: 0.1, droop: 0.2, light: [0.8, 1.1] }, 0.03, 0.008),
       );
     }
@@ -152,6 +156,8 @@ export function conifera(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
         bole(mast, 0.02, 0.006, '#5c4a40', lod, { flare: 0.8, light: [0.8, 1.05] }),
         roots(3, 0.018, 0.04, '#5c4a40', lod, 18),
         trays.map(([y, r, off, a], i) => {
+          // Mantém as cinco alturas mesmo de longe. Só os anéis menores perdem uma ponta.
+          if (lod === 2) return tuft(r, [Math.cos(a) * Math.abs(off), y, Math.sin(a) * Math.abs(off)], 150 + i, lod, { s: [1.28, 0.34, 0.98], light: [0.72 + i * 0.03, 1.1], flat: 0.4, small: i > 0 });
           const at: V3 = [Math.cos(a) * Math.abs(off), y, Math.sin(a) * Math.abs(off)];
           return [bough([0.002, y - 0.012, 0], at, 0.005, 0.003, '#5c4a40', lod, 0.004), crown(r, at, 150 + i, lod, { s: [1.28, 0.3, 0.98], sprigs: i < 3 ? 1 : 0, sprig: 0.45, light: [0.72 + i * 0.03, 1.1], up: 0.1, flat: 0.5 })];
         }).flat(),

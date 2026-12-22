@@ -8,15 +8,15 @@ Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volt
 
 - Nada mais usando a placa: jogo, vídeo, outra aba com 3D, gravação de tela. A medida de 21/12 saiu inválida porque a placa estava dividida.
 - O painel do navegador do aplicativo à mostra e em tela cheia (no 4K com escala de 150%, a janela fica com 2560×1440 em CSS). Escondido, o navegador para de desenhar e a medida não anda.
-- O endereço é `https://rbizarello-lang.github.io/Dorf/`, que aceita a query (`?…`) como qualquer página; só a prévia do Claude pede o hash.
+- O endereço é `https://rbizarello-lang.github.io/Dorf/`, que aceita a query (`?…`) como qualquer página; só a prévia do Claude pede o hash (e nela a série das chaves não existe).
 - Cada página termina com o botão "Copiar"; a tabela vai para o `BENCH.md` com a placa, o navegador, a tela e a data.
 
 ## 1. O essencial (uns 25 minutos, sozinho)
 
 | Ordem | Endereço | Tempo | O que responde |
 |---|---|---|---|
-| 1 | `?bench=chaves` | ~8 min | Holanda, 300 peças, Alta: quanto custa cada mudança visual, uma chave por linha. A página recarrega sozinha entre os passos |
-| 2 | `?bench=chaves&theme=novainglaterra` | ~8 min | o mesmo no tema mais carregado de mata |
+| 1 | `?bench=chaves` | ~9 min | Holanda, 300 peças, Alta: quanto custa cada mudança visual, uma chave por linha. A página recarrega sozinha entre os passos |
+| 2 | `?bench=chaves&theme=novainglaterra` | ~9 min | o mesmo no tema mais carregado de mata |
 | 3 | `?bench=classico&benchlevel=ultra` | ~1 min | se as pausas de 1,5 a 1,9 s do Ultra (matriz de 05/12) acabaram com o #277 |
 | 4 | `?bench=grande` | ~3 min | 1.000 peças na Alta e no Ultra, a primeira medida de mapa grande em GPU real |
 | 5 | `?bench` | ~3 min | o Clássico na Alta e o Relevo nos quatro níveis, comparável com a matriz de 05/12 |
@@ -35,6 +35,7 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `foco=base` | foco na ilha | A5, #257 |
 | `arte=base` | luz de pintor e mar | A1/A2, #253 e #272 |
 | `vento=0&brisa=0` | vento só e brisa | A4/A12, #254, #255 e #272 |
+| `figuras=base` | bichos, gente, barcos e veículos esculpidos | #293 |
 | `lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom` | ensaios **desligados** por padrão: a linha diz se vale ligar | #273 |
 
 Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilachao`, `falesia`.
@@ -52,7 +53,7 @@ Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilacha
 ## 2. O que pede mão (uns 10 minutos)
 
 - **Primeira ativação da Maquete** (PR #291). Com o jogo aberto há alguns segundos, ligar "Maquete" em Aa e anotar o pior quadro durante o preparo e quando a base aparece; recarregar entre uma medida e outra. WebGPU e WebGL2 (`?webgl`), Alta e Ultra. Referência do Astra: 717 → 33 ms no WebGPU Ultra; no WebGL2 a pausa continuava. O preparo em WebGPU nunca rodou fora da placa: olhar também o console.
-- **Figuras, árvores e construções esculpidas** (PR #293). Alta em 4K, 61 e 300 peças, mapa inteiro e de perto, Holanda e Nova Inglaterra. Por software: +10% de triângulos no mapa inteiro e +25% de perto. `?figuras=base` volta só bichos, gente, barcos e veículos; vegetação e construções não têm chave, e a comparação delas pede o build de antes (e5e1819, ou o que entrar logo antes do #293).
+- **Figuras, árvores e construções esculpidas** (PR #293). Alta em 4K, 61 e 300 peças, mapa inteiro e de perto, Holanda e Nova Inglaterra. Por software: +10% de triângulos no mapa inteiro e +25% de perto. A série das chaves mede `figuras=base` (bichos, gente, barcos e veículos); vegetação e construções não têm chave, e a comparação delas pede o build de antes, `39b1764`.
 - **Auto e resolução dinâmica em 4K**: jogar uns 2 minutos no Auto com 300 peças e ver em `?debug` se a escala desce até o piso.
 - **Ampliação nítida** (A9, `?amplia=fsr&quality=medium`): Média em 4K com e sem a chave. Ligar por padrão é do Roger, e pede também uma placa integrada.
 - **Quadro de fim** (`?quadro`): tempo da foto no Cinema. Ligar por padrão é do Roger.

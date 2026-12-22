@@ -15,7 +15,7 @@ export const BENCH_TILES = 60;
 /** `?bench=grande`: o mapa grande (1.000 peças) na Alta e no Ultra, o caso que a matriz de 61 peças não mede. */
 const BENCH_BIG_TILES = 1000;
 const BENCH_SECONDS = 15;
-/** Na série das chaves a janela é menor: são quinze páginas, e o que se compara é a GPU mediana contra a do padrão. */
+/** Na série das chaves a janela é menor: são dezesseis páginas, e o que se compara é a GPU mediana contra a do padrão. */
 const SERIES_SECONDS = 8;
 /**
  * O que o `?bench` mede, passo a passo: `?bench` (ou `tudo`) = o Clássico na Alta de referência e depois o Relevo em Baixa, Média, Alta e
@@ -126,7 +126,7 @@ export async function runBench(h: BenchHost) {
   const series = h.params.get('bench') === 'chaves';
   const step = benchStep(h.params);
   const seconds = series ? SERIES_SECONDS : BENCH_SECONDS;
-  // Entrada pelo hash, ou com uma das chaves já no endereço: a série começa no endereço certo do passo (o de um passo já certo é igual).
+  // Entrada com uma das chaves já no endereço: a série começa no endereço certo do passo (o de um passo já certo é igual).
   const own = benchStepUrl(location.href, step);
   if (series && own !== location.href) {
     location.replace(own);

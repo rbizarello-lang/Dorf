@@ -150,8 +150,8 @@ export class Pool {
     this.free.push(i);
   }
 
-  // O r186 guarda os materiais por malha instanciada. Cada nível conserva
-  // seus próprios buffers, inclusive a matriz anterior usada pelo TRAA.
+  // Cada nível conserva seus próprios buffers, inclusive a matriz anterior usada pelo TRAA; a montagem do material é uma só
+  // para os dois (kitMesh.ts).
   private alternate?: { geo: THREE.BufferGeometry; mesh: KitMesh };
   // Os dois níveis de um kit carregam as mesmas instâncias. Só uma alteração
   // na peça invalida a cópia que ficou de reserva, mudar a câmera não invalida.

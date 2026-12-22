@@ -211,6 +211,24 @@ draw(field);
 same(field, 'lote que trocou de forma e mudou no mesmo quadro');
 field.dispose();
 
+// Quem marca duas faixas separadas no mesmo quadro (sem o `widen`) também tem as duas na posição anterior do quadro seguinte.
+{
+  const lot = new KitMesh(new THREE.BufferGeometry(), new THREE.MeshBasicNodeMaterial(), 8), im = lot.instanceMatrix;
+  const prev = (lot.geometry.getAttribute('ip0') as THREE.InterleavedBufferAttribute).data;
+  for (const i of [1, 5]) {
+    lot.setMatrixAt(i, pose());
+    im.addUpdateRange(i * 16, 16);
+  }
+  im.needsUpdate = true;
+  lot.settle();
+  check((im.array as Float32Array).every((v, k) => prev.array[k] === v), 'a posição anterior perdeu uma das duas faixas do quadro');
+  const r = prev.updateRanges;
+  check(r.length === 1 && r[0].start <= 16 && r[0].start + r[0].count >= 6 * 16, `a faixa enviada da posição anterior não cobre as duas: ${JSON.stringify(r)}`);
+  const v = prev.version;
+  lot.settle();
+  check(prev.version === v, 'a posição anterior foi reenviada sem nada ter mudado');
+}
+
 // Lotes diferentes dividem a montagem do material: nada na chave do three nem nos nomes dos atributos pode depender da malha.
 const one = new KitMesh(new THREE.BufferGeometry(), new THREE.MeshBasicNodeMaterial(), 4), two = new KitMesh(new THREE.BufferGeometry(), one.material as THREE.Material, 900);
 check(one.uuid === two.uuid && one.id !== two.id, 'o uuid do lote voltou a separar as montagens');

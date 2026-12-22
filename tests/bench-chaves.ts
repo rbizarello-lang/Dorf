@@ -8,8 +8,8 @@ assert.ok(BENCH_KEYS[0] === '' && BENCH_KEYS.at(-1) === '', 'a série começa e 
 const middle = BENCH_KEYS.slice(1, -1);
 assert.ok(middle.every((p) => p !== '') && new Set(middle).size === middle.length, 'passo repetido ou vazio no meio da série');
 
-// Anda a série inteira pelo endereço, como o jogo faz, partindo do hash e de uma query que já traz uma das chaves.
-for (const start of [`${HOME}#bench=chaves&benchlevel=ultra&theme=novainglaterra`, `${HOME}?bench=chaves&benchlevel=ultra&theme=novainglaterra&longe=base`]) {
+// Anda a série inteira pelo endereço, como o jogo faz, partindo de uma query limpa e de outra que já traz chaves, na query e no hash.
+for (const start of [`${HOME}?bench=chaves&benchlevel=ultra&theme=novainglaterra`, `${HOME}?bench=chaves&benchlevel=ultra&theme=novainglaterra&longe=base#taau=0`]) {
   let href = start;
   for (let i = 0; i < BENCH_KEYS.length; i++) {
     href = benchStepUrl(href, i);
