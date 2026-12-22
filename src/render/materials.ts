@@ -212,6 +212,8 @@ export const U = {
   pave: uniform(0),
   /** Chão da vila habitada (`?vilachao=base` = 0): quintais, hortas, trechos calçados e caminhos de terra batida, tudo pelo ruído do mundo. */
   vilaChao: uniform(1),
+  /** Entorno pintado (`Theme.surroundLook`, `makeVoidMaterial`); `?campo=base` = 0: o entorno liso de antes. */
+  campo: uniform(1),
   /** Verde do quintal da vila: o prado do tema puxado para a moita (num prado ocre ou seco, só com a cor dele, o quintal sumiria). */
   yard: uniform(new THREE.Color('#6f9048')),
   /** Cor de cada terreno do tema [prado, mata, plantação, vila]: a cor do campo de terreno, para somar só a diferença à cor do vértice. */
@@ -1945,6 +1947,9 @@ export const slotFoot = (): N => materialColor.mul(footShade(texture(seaMap.text
 const SEA_GLINT_K = 12;
 const SEA_GLINT_MAX = 0.14;
 
+/** 1 no lado sombreado (declive negativo), 0 no iluminado, sem salto no meio: escolhe o tom da luz do entorno pintado. */
+const step01 = (v: N): N => smoothstep(0.25, -0.25, v);
+
 /** O sol do entorno não deve disputar o foco com a ilha; a cor e a sombra continuam iluminadas. */
 class SeaLighting extends THREE.PhysicalLightingModel {
   constructor(private gain: N) { super(); }
@@ -1995,6 +2000,29 @@ export function makeVoidMaterial() {
     sky: uniform(new THREE.Color('#9cc8ee')),
     /** 1 = o brilho do sol no mar com teto pela variação da normal no pixel (padrão); 0 = como antes (`?brilho=base`). */
     glint: uniform(1),
+    /** Entorno pintado (`Theme.surroundLook`, posto pelo `setSurround`): 1 = o tema tem; o resto são os números dele. */
+    look: uniform(0),
+    relief: uniform(0),
+    scale: uniform(5),
+    stretch: uniform(1),
+    /** Rumo (cos, sin) das dunas, sulcos e bancos. */
+    axis: uniform(new THREE.Vector2(1, 0)),
+    /** 1 = o detalhe de perto são folhas caídas na segunda cor; 0 = tufos (o próprio chão, mais escuro). */
+    leaves: uniform(0),
+    /** > 0 cristas de duna; < 0 sulcos de erosão; 0 colinas redondas. */
+    ridge: uniform(0),
+    detail: uniform(0),
+    /** Tons do lugar como multiplicadores do chão (cor do tema ÷ cor do chão): acompanham a hora sem mais uniformes. */
+    tintA: uniform(new THREE.Color(1, 1, 1)),
+    tintB: uniform(new THREE.Color(1, 1, 1)),
+    patch: uniform(0),
+    /** 1 = as manchas seguem a altura (bancos de névoa, vales) em vez de um ruído à parte. */
+    byHeight: uniform(0),
+    trail: uniform(0),
+    layers: uniform(0),
+    drift: uniform(0),
+    /** Só no pergaminho: a cor da aquarela do lugar (multiplicador do papel), que entra longe da costa. */
+    wash: uniform(new THREE.Color(1, 1, 1)),
   };
   // Parte iluminada (recebe a sombra do tabuleiro e a oclusão) e parte emissiva (a cor
   // do tema se mantém igual ao fundo e à névoa, que não são iluminados).
@@ -2002,7 +2030,62 @@ export function makeVoidMaterial() {
   m.envMapIntensity = 0;
   // O mapa acompanha também as reentrâncias e os vazios no interior da ilha.
   const coast = texture(seaMap.texture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(SEA_DMAX).toVar();
-  const grid = Fn(() => {
+  const t = U.time;
+  const view = cameraPosition.sub(positionWorld).normalize().toVar();
+  // Tamanho do pixel no mundo, fora dos ramos: o detalhe miúdo (onda, tufo, ondulação da areia) some antes de virar granulado.
+  const pixelFade = smoothstep(0.025, 0.11, length(fwidth(positionWorld.xz))).toVar();
+
+  /**
+   * Entorno pintado: o chão em volta ondula e pega luz. A altura h(p) sai de UMA leitura de ruído largo (mais contas: cristas de duna
+   * ou sulcos), lida no ponto e um passo na direção do sol; a diferença é o claro e o escuro (passo mais comprido com o sol baixo,
+   * quase nada à noite). Por cima, manchas, trilhas, estratos e, só de perto, tufos ou folhas. Devolve um multiplicador do chão.
+   * Três leituras de textura (duas sem detalhe miúdo).
+   */
+  const lookMul = Fn(([q, fade]: [N2, N]) => {
+    const drift = vec2(t.mul(u.drift), t.mul(u.drift).mul(0.37));
+    const turn = (v: N2): N2 => vec2(v.x.mul(u.axis.x).add(v.y.mul(u.axis.y)), v.y.mul(u.axis.x).sub(v.x.mul(u.axis.y)));
+    const sample = (at: N2) => {
+      const r = turn(at).div(vec2(u.scale, u.scale.mul(u.stretch))).add(drift);
+      const n = texture(noiseTex, r.div(4).add(vec2(0.13, 0.57)));
+      const soft = n.r.mul(0.6).add(n.g.mul(0.4));
+      // Duna: subida longa a barlavento, descida curta e sombria a sotavento; o ruído entorta a crista e a interrompe.
+      const phase = fract(r.x.mul(0.9).add(n.a.mul(2.2)).add(n.r.mul(1.3)));
+      const dune = min(smoothstep(0.0, 0.74, phase), float(1).sub(smoothstep(0.74, 1.0, phase))).mul(smoothstep(0.34, 0.6, n.g)).mul(0.42).add(soft.mul(0.45).add(0.1));
+      // Sulco: um vale estreito e fundo ao longo das curvas do ruído fino.
+      const gully = soft.sub(float(1).sub(smoothstep(0.0, 0.09, abs(n.a.sub(0.5)))).mul(0.16));
+      const h = mix(mix(soft, dune, u.ridge.max(0)), gully, u.ridge.negate().max(0));
+      return vec4(h, n.a, n.g, n.r);
+    };
+    const s0 = sample(q).toVar();
+    const sunLow = smoothstep(0.78, 0.4, U.sunDir.y);
+    const step = U.sunDir.xz.normalize().mul(u.scale.mul(0.11).div(U.sunDir.y.max(0.35)));
+    const s1 = sample(q.add(step)).toVar();
+    const slope = clamp(s0.x.sub(s1.x).mul(9), -1, 1);
+    const k = u.relief.mul(sunLow.mul(0.35).add(1)).mul(float(1).sub(U.night.mul(0.8)));
+    // Sombra um tico mais fria e a luz mais quente, para o relevo ler como sol e não como mancha.
+    const light = vec3(1).add(mix(vec3(1.1, 1.0, 0.82), vec3(0.95, 1.0, 1.1), step01(slope)).mul(slope).mul(k));
+    const patchSrc = mix(s0.y.mul(0.55).add(s0.z.mul(0.45)), s0.x, u.byHeight);
+    const spot = smoothstep(0.46, 0.64, patchSrc).mul(u.patch);
+    const col = light.mul(mix(vec3(1), u.tintA, spot)).toVar();
+    // Estratos: faixas finas que seguem as curvas de nível (o tufo em camadas); trilhas: a linha sinuosa de um ruído, interrompida.
+    const band = smoothstep(0.3, 0.7, abs(fract(s0.x.mul(8)).sub(0.5)).mul(2)).mul(u.layers).mul(smoothstep(0.35, 0.6, s0.z));
+    col.assign(mix(col, col.mul(u.tintB), band));
+    const path = float(1).sub(smoothstep(0.004, 0.022, abs(s0.y.sub(0.56)))).mul(smoothstep(0.46, 0.62, s0.w)).mul(u.trail);
+    col.assign(mix(col, col.mul(u.tintB), path));
+    // Só de perto: grão do chão, tufos ou folhas (pontos na segunda cor, com um lado claro) e a ondulação do vento na areia.
+    const fine = texture(noiseTex, q.mul(0.34).add(vec2(0.71, 0.29)));
+    const near = float(1).sub(fade);
+    // Os pontos são menores que a ondulação: somem antes (com o pixel em uns 0,06), senão a vista aberta vira granulado.
+    const tiny = float(1).sub(fade.mul(5)).max(0);
+    const speck = smoothstep(0.66, 0.76, fine.b).mul(u.detail).mul(tiny);
+    col.assign(mix(col, col.mul(mix(vec3(0.78, 0.82, 0.74), u.tintB, u.leaves)), speck));
+    col.mulAssign(float(1).add(smoothstep(0.36, 0.26, fine.b).mul(u.detail).mul(tiny).mul(0.07)));
+    const ripple = sin(turn(q).x.mul(24).add(s0.y.mul(22)).add(fine.g.mul(5))).mul(0.055).mul(u.ridge.max(0)).mul(near);
+    col.mulAssign(float(1).add(ripple));
+    return col;
+  });
+
+  const grid = Fn(([fade1]: [N]) => {
     const p = positionWorld.xz;
     const qf = p.x.mul(2 / 3);
     const rf = p.x.div(-3).add(p.y.mul(0.57735027));
@@ -2032,6 +2115,13 @@ export function makeVoidMaterial() {
     // Sépia como tinta multiplicativa (mantém o brilho da paleta, de dia e de noite).
     const sepia = mix(vec3(1), vec3(1.17, 1.02, 0.74), band.mul(0.35));
     const col = mix(u.bg, u.fill, inner.mul(fade).mul(0.9)).mul(sepia).mul(paper).toVar();
+    // Terra incógnita pintada: junto da ilha o papel e a grade; longe da costa a aquarela do lugar, sob o traço.
+    If(u.look.mul(U.campo).greaterThan(0.5), () => {
+      const away = smoothstep(0.15, 2.2, coast);
+      col.mulAssign(mix(vec3(1), u.wash, away).mul(mix(vec3(1), (lookMul(p, fade1) as N), away.mul(0.4).add(0.6))));
+      // O desconhecido bem longe volta ao papel liso, para fundir no fundo sem linha.
+      col.assign(mix(col, (u.bg as N).mul(sepia).mul(paper), smoothstep(u.radius.add(7), u.radius.add(17), dist)));
+    });
     col.assign(mix(col, u.line, lineW.mul(fade).mul(float(0.85).add(grain.mul(4)))));
     // Névoa do desconhecido: duas oitavas de ruído rolando devagar, um véu de 25% na cor do fundo clareada
     // (não branco: o vazio precisa de valor próprio contra o prado).
@@ -2040,7 +2130,7 @@ export function makeVoidMaterial() {
     const veil = smoothstep(u.radius.add(4), u.radius.add(7), dist).mul(smoothstep(0.3, 0.7, mist).mul(0.6).add(0.4));
     const haze = mix(mix(u.bg, vec3(1), 0.3), u.fill, U.night.mul(0.8));
     return mix(col, haze, veil.mul(0.25));
-  })();
+  });
 
   // Mar e areia em volta das peças: a distância até a peça mais próxima vem do `seaMap`
   // (0 em cima da peça, DMAX ou mais longe). Do tabuleiro para fora: faixa de areia, espuma
@@ -2048,32 +2138,44 @@ export function makeVoidMaterial() {
   // explorado, tudo desbota para a cor do fundo, para o mar não parecer infinito.
   const p = positionWorld.xz;
   const d = coast;
-  const t = U.time;
   // Pacote de arte (A1): os nós abaixo marcados com `arte` só entram no shader com o pacote compilado (`arteBuild.compiled`, o padrão;
   // `?arte=base` não compila).
   const arte = arteBuild.compiled;
-  let far: N = smoothstep(u.radius.add(3), u.radius.add(11), length(p.sub(u.center)));
+  let farN: N = smoothstep(u.radius.add(3), u.radius.add(11), length(p.sub(u.center)));
   // `?arte=fundo`: o mar desbota para o fundo mais longe, para o largo escuro aparecer antes da névoa.
-  if (arte) far = mix(far, smoothstep(u.radius.add(6), u.radius.add(20), length(p.sub(u.center))), ARTE.fundo);
+  if (arte) farN = mix(farN, smoothstep(u.radius.add(6), u.radius.add(20), length(p.sub(u.center))), ARTE.fundo);
+  const far: N = farN.toVar();
   // `?arte=poco`: 1 dentro de uma casa vazia fechada (`wellMap`, escrito pelo World na CPU), 0 fora.
   const enc: N = arte ? texture(wellMap.texture, p.div(GROUND_EXTENT * 2).add(0.5)).r.mul(ARTE.poco).toVar() : float(0);
-  const big = texture(waterTex, p.mul(0.23).add(vec2(t.mul(-0.004), t.mul(0.006))));
-  const wA = texture(waterTex, p.div(1.35).add(vec2(t.mul(0.011), t.mul(-0.007))));
-  const wB = texture(waterTex, p.div(1.1).add(vec2(t.mul(-0.009).add(0.37), t.mul(0.008).add(0.61))));
-  const wave = wA.rg.add(wB.rg).sub(1).mul(0.5);
-  const view = cameraPosition.sub(positionWorld).normalize();
-  const distanceFade = smoothstep(12, 48, length(cameraPosition.sub(positionWorld)));
-  const pixelFade = smoothstep(0.025, 0.11, length(fwidth(p)));
-  // Bancos largos de água calma, movidos pelo relógio do mundo. A onda miúda perde força antes de virar um pixel.
-  const windPatch = texture(noiseTex, p.div(12).add(vec2(t.mul(0.002), t.mul(-0.001)))).g;
-  const activity = smoothstep(0.34, 0.68, windPatch);
-  const fineWave = mix(float(0.22), float(0.72), activity).mul(float(1).sub(pixelFade.mul(0.75)));
-  const oldSlope = wave.mul(0.5).add(big.rg.sub(0.5).mul(0.35));
-  const calmSlope = wave.mul(0.5).mul(fineWave).add(big.rg.sub(0.5).mul(0.18));
-  let slope: N = mix(oldSlope, calmSlope, u.glint).mul(u.sea).mul(float(1).sub(far.mul(0.6)));
-  // A lagoa do poço fica quase parada.
-  if (arte) slope = slope.mul(float(1).sub(enc.mul(0.7)));
-  const nW = vec3(normalWorld.x.sub(slope.x), normalWorld.y, normalWorld.z.sub(slope.y)).normalize();
+  // As ondas só existem no mar: `If` sobre uniform (o mesmo para todo pixel), e fora dele a normal e a rugosidade ficam neutras.
+  // `waveB` guarda o azul das três leituras para a espuma e a cor da água, sem ler de novo.
+  const waveB: N = property('vec3', 'voidWaveB');
+  const waves: N = Fn(() => {
+    const pf = pixelFade.toVar();
+    const fr = far.toVar();
+    const en = (enc as N).toVar();
+    const out = vec3(0, 0, 0.5).toVar();
+    If(u.sea.greaterThan(0.5), () => {
+      const big = texture(waterTex, p.mul(0.23).add(vec2(t.mul(-0.004), t.mul(0.006)))).toVar();
+      const wA = texture(waterTex, p.div(1.35).add(vec2(t.mul(0.011), t.mul(-0.007)))).toVar();
+      const wB = texture(waterTex, p.div(1.1).add(vec2(t.mul(-0.009).add(0.37), t.mul(0.008).add(0.61)))).toVar();
+      waveB.assign(vec3(big.b, wA.b, wB.b));
+      const wave = wA.rg.add(wB.rg).sub(1).mul(0.5);
+      // Bancos largos de água calma, movidos pelo relógio do mundo. A onda miúda perde força antes de virar um pixel.
+      const windPatch = texture(noiseTex, p.div(12).add(vec2(t.mul(0.002), t.mul(-0.001)))).g;
+      const activity = smoothstep(0.34, 0.68, windPatch);
+      const fineWave = mix(float(0.22), float(0.72), activity).mul(float(1).sub(pf.mul(0.75)));
+      const oldSlope = wave.mul(0.5).add(big.rg.sub(0.5).mul(0.35));
+      const calmSlope = wave.mul(0.5).mul(fineWave).add(big.rg.sub(0.5).mul(0.18));
+      let slope: N = mix(oldSlope, calmSlope, u.glint).mul(u.sea).mul(float(1).sub(fr.mul(0.6)));
+      // A lagoa do poço fica quase parada.
+      if (arte) slope = slope.mul(float(1).sub(en.mul(0.7)));
+      out.assign(vec3(slope, activity));
+    });
+    return out;
+  })().toVar();
+  const activity = waves.z;
+  const nW = vec3(normalWorld.x.sub(waves.x), normalWorld.y, normalWorld.z.sub(waves.y)).normalize().toVar();
   m.normalNode = cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize();
   // Brilho do sol com teto (visual, rodada 2, item 1.4): com a câmera longe as ondas ficam menores que o pixel, a normal muda de um
   // pixel para o outro e o reflexo do sol vira um granulado que toma meio mar (Inverno de dia). A variação da normal dentro do pixel
@@ -2084,11 +2186,13 @@ export function makeVoidMaterial() {
   const seaRough = mix(float(0.16), float(0.6), far);
   m.roughnessNode = mix(float(1), seaRough.mul(seaRough).add(spread).sqrt().min(1), u.sea);
   // Atenua o reflexo direto, sem apagar a espuma, o céu ou a aurora. Em vista rasante o brilho ocupa menos do quadro.
+  const distanceFade = smoothstep(12, 48, length(cameraPosition.sub(positionWorld)));
   const grazing = smoothstep(0.8, 0.25, abs(view.y));
   const gain = mix(float(0.55), float(0.18), distanceFade).mul(mix(float(0.5), float(1), activity)).mul(float(1).sub(grazing.mul(0.35)));
   m.glintGain = mix(float(1), gain, u.sea.mul(u.glint));
 
-  const seaLook = Fn(() => {
+  const seaLook = Fn(([pixel]: [N]) => {
+    const big = { b: waveB.x }, wA = { b: waveB.y }, wB = { b: waveB.z };
     const wobble = big.b.sub(0.5).mul(0.2).add(wA.b.sub(0.5).mul(0.08));
     const dd = d.add(wobble);
     // Água: do raso turquesa ao fundo, acompanhando a distância; ondas escuras e claras.
@@ -2114,7 +2218,7 @@ export function makeVoidMaterial() {
       water = mix(water, bed.mul(u.shallow.mul(0.7).add(0.42)), exp(dd.mul(-2.6)).mul(open).mul(0.5));
       const c1 = texture(waterTex, p.mul(3.1).add(vec2(t.mul(0.012), t.mul(0.007)))).b;
       const c2 = texture(waterTex, p.mul(3.7).add(vec2(t.mul(-0.009), t.mul(0.011))).add(0.41)).b;
-      const cShallow = float(1).sub(smoothstep(0.25, 0.75, dd)).mul(float(1).sub(pixelFade));
+      const cShallow = float(1).sub(smoothstep(0.25, 0.75, dd)).mul(float(1).sub(pixel));
       water = water.add(smoothstep(0.05, 0, abs(c1.sub(c2))).mul(cShallow).mul(open).mul(float(1).sub(U.night)).mul(0.14));
     }
     // Brilho do céu pela inclinação da onda (Fresnel simples): mais forte rente ao horizonte.
@@ -2144,7 +2248,7 @@ export function makeVoidMaterial() {
       const ph = dd.mul(1.6).sub(t.mul(0.05)).add(big.b.mul(0.9));
       const sph = fract(ph);
       const line = smoothstep(0.07, 0.02, min(sph, float(1).sub(sph))).mul(smoothstep(0.46, 0.62, n1.add(n2).mul(0.5).add(big.b.mul(0.35))));
-      const bands = line.mul(float(1).sub(smoothstep(0.6, 1.1, dd))).mul(smoothstep(0.34, 0.46, dd)).mul(float(1).sub(pixelFade.mul(0.7))).mul(0.4);
+      const bands = line.mul(float(1).sub(smoothstep(0.6, 1.1, dd))).mul(smoothstep(0.34, 0.46, dd)).mul(float(1).sub(pixel.mul(0.7))).mul(0.4);
       foam = mix(foam, max(max(foamEdge, lace.mul(0.6)), bands).clamp(0, 1).mul(float(1).sub(far)), ARTE.costa);
       foam = foam.mul(float(1).sub(enc.mul(0.85)));
     }
@@ -2165,46 +2269,82 @@ export function makeVoidMaterial() {
     }
     // Longe: a cor do fundo (a mesma da névoa).
     return mix(col, u.bg.mul(0.9), far.mul(0.85));
-  })();
+  });
 
-  const sandLook = Fn(() => {
+  const sandLook = Fn(([fade]: [N]) => {
+    const col0 = vec3(0).toVar();
+    If(u.look.mul(U.campo).greaterThan(0.5), () => {
+      col0.assign(u.sandCol.mul(0.98).mul((lookMul(p, fade) as N)));
+    }).Else(() => {
     // Dunas: cristas largas e rugas finas, ±7%; a areia escurece e desbota longe do tabuleiro.
+    const big = texture(waterTex, p.mul(0.23).add(vec2(t.mul(-0.004), t.mul(0.006))));
     const ridge = sin(p.x.mul(0.7).add(p.y.mul(0.35)).add(big.b.mul(7)).mul(2.2)).mul(0.5).add(0.5);
     const fine = texture(noiseTex, p.mul(1.7)).b.sub(0.5);
     const shade = float(0.94).add(ridge.mul(0.09)).add(fine.mul(0.08));
+    col0.assign(u.sandCol.mul(shade));
+    });
     const dust = smoothstep(0.0, 0.45, d).mul(0.08);
     const farS = smoothstep(u.radius.add(6), u.radius.add(16), length(p.sub(u.center)));
-    const col = mix(u.sandCol.mul(shade), u.sandCol.mul(0.8), dust);
+    const col = mix(col0, u.sandCol.mul(0.8), dust);
     // À noite a duna esfria para o tom do luar (o `fill` da hora) em vez de virar um marrom chapado.
     const moonTint: N3 = vec3(0.82, 1.08, 1.55);
     const moon = mix(col, u.fill.mul(moonTint), U.night.mul(0.7));
     return mix(moon, u.bg.mul(0.95), farS.mul(0.8));
-  })();
+  });
 
   // Chapada (Theme.surround = 'chapada'): mar de capim seco. Faixas largas de capim mais claro e mais escuro levadas pelo
   // "vento", manchas de terra vermelha nos vãos e tufos finos; desbota para o fundo como a areia.
-  const capimLook = Fn(() => {
+  const capimLook = Fn(([fade]: [N]) => {
+    const col0 = vec3(0).toVar();
+    If(u.look.mul(U.campo).greaterThan(0.5), () => {
+      col0.assign(u.sandCol.mul((lookMul(p, fade) as N)));
+    }).Else(() => {
     const wide = texture(noiseTex, p.div(6).add(vec2(0.17, 0.41))).r;
     const mid = texture(noiseTex, p.mul(0.55)).g;
     const fine = texture(noiseTex, p.mul(2.6)).b.sub(0.5);
     const streak = texture(noiseTex, vec2(p.x.mul(0.9).add(p.y.mul(0.35)), p.y.mul(0.12))).r.sub(0.5);
     const earth = smoothstep(0.58, 0.76, wide.mul(0.7).add(mid.mul(0.3))).mul(0.5);
     const grass = u.sandCol.mul(float(0.9).add(mid.mul(0.2)).add(streak.mul(0.18)).add(fine.mul(0.12)));
-    const col = mix(grass, u.earthCol.mul(float(0.95).add(fine.mul(0.1))), earth);
+    col0.assign(mix(grass, u.earthCol.mul(float(0.95).add(fine.mul(0.1))), earth));
+    });
+    const col = col0;
     const dust = smoothstep(0.0, 0.45, d).mul(0.06);
     const farS = smoothstep(u.radius.add(6), u.radius.add(16), length(p.sub(u.center)));
     return mix(col.mul(float(1).sub(dust)), u.bg.mul(0.95), farS.mul(0.8));
-  })();
+  });
 
-  let dry = mix(sandLook, capimLook, u.cap).mul(u.landDim);
-  if (boardClarity) {
-    // Deixa areia e chapada mais discretas junto da ilha. O horizonte retoma a
-    // cor da névoa e a noite conserva o luar. A paleta do terreno não muda.
-    const k = float(1).sub(smoothstep(2, 6, d)).mul(float(1).sub(U.night)).mul(mix(1, 0.68, u.cap));
-    const gray = dot(dry, vec3(0.2126, 0.7152, 0.0722));
-    dry = mix(dry, mix(dry, vec3(gray), 0.29).mul(vec3(0.76, 0.8, 0.86)), k);
-  }
-  const surround = mix(mix(grid.mul(u.landDim), seaLook.mul(u.seaDim), u.sea), dry, u.sand);
+  // Só o visual do tema em uso é calculado: os `If` olham uniformes (iguais em todo pixel), então os outros não custam nada.
+  const surround: N = Fn(() => {
+    const fade = pixelFade.toVar();
+    // Calculado pela primeira vez dentro de um `If`, um nó não vale fora dele: o que os ramos e o resto do material dividem (a costa,
+    // o poço, o longe, a vista e a normal, que traz junto as ondas) nasce aqui. Só a atribuição garante a ordem: um `toVar()` sem
+    // uso é descartado.
+    property('vec3', 'voidNormal').assign(nW);
+    property('vec3', 'voidView').assign(view);
+    property('vec3', 'voidShared').assign(vec3(coast, far, enc));
+    const out = vec3(0).toVar();
+    If(u.sea.greaterThan(0.5), () => {
+      out.assign(seaLook(fade).mul(u.seaDim));
+    }).ElseIf(u.sand.greaterThan(0.5), () => {
+      const dry = vec3(0).toVar();
+      If(u.cap.greaterThan(0.5), () => {
+        dry.assign(capimLook(fade).mul(u.landDim));
+      }).Else(() => {
+        dry.assign(sandLook(fade).mul(u.landDim));
+      });
+      if (boardClarity) {
+        // Deixa areia e chapada mais discretas junto da ilha. O horizonte retoma a
+        // cor da névoa e a noite conserva o luar. A paleta do terreno não muda.
+        const k = float(1).sub(smoothstep(2, 6, d)).mul(float(1).sub(U.night)).mul(mix(1, 0.68, u.cap));
+        const gray = dot(dry, vec3(0.2126, 0.7152, 0.0722));
+        dry.assign(mix(dry, mix(dry, vec3(gray), 0.29).mul(vec3(0.76, 0.8, 0.86)), k));
+      }
+      out.assign(dry);
+    }).Else(() => {
+      out.assign(grid(fade).mul(u.landDim));
+    });
+    return out;
+  })().toVar();
   // Mar e areia usam a luz da cena (sol, sombra do tabuleiro). A areia guarda mais emissão que o mar:
   // sob o céu colorido de um tema (Marte) a parte iluminada sozinha tingiria demais a cor dela.
   const dim = float(1).sub(U.night.mul(0.7));

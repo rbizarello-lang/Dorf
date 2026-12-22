@@ -624,6 +624,40 @@ export interface QuadroSpec {
   second: string;
 }
 
+/**
+ * O chão em volta pintado (`makeVoidMaterial`, `?campo=base` volta ao liso): relevo de luz e sombra pelo sol e textura do lugar, tudo
+ * por posição de mundo, sem malha nem textura nova. As cores são multiplicadas sobre o chão do entorno (cor ÷ `voidFill` no
+ * pergaminho, ÷ areia ou capim no seco), então acompanham a hora do dia.
+ */
+interface SurroundLook {
+  /** Força do claro e escuro do relevo (0,1 = ±10% de dia). */
+  relief: number;
+  /** Tamanho das formas, em unidades do mundo (a peça tem raio 1). */
+  scale: number;
+  /** Alonga as formas na direção atravessada ao rumo `angle` (1 = redondas). */
+  stretch?: number;
+  /** Rumo das formas em graus (o vento das dunas, o vale). */
+  angle?: number;
+  /** > 0 cristas de duna (com ondulação do vento de perto); < 0 sulcos de erosão. De -1 a 1. */
+  ridge?: number;
+  /** Cor das manchas e quanto delas (0 a 1). */
+  tint?: string;
+  patch?: number;
+  /** As manchas seguem a altura (bancos de névoa, fundo de vale) em vez de um ruído à parte. */
+  byHeight?: boolean;
+  /** Segunda cor: tufos e folhas de perto (`detail`), trilhas (`trail`) e estratos nas curvas de nível (`layers`), cada um de 0 a 1. */
+  tint2?: string;
+  detail?: number;
+  trail?: number;
+  layers?: number;
+  /** O detalhe de perto são folhas caídas na `tint2`; sem isso, tufos (o próprio chão mais escuro). */
+  leaves?: boolean;
+  /** Quanto as formas rolam, em formas por segundo (bancos de névoa). */
+  drift?: number;
+  /** Só no pergaminho: a cor do lugar que o papel ganha em aquarela longe da costa. */
+  wash?: string;
+}
+
 export interface Theme {
   id: string;
   name: string;
@@ -641,6 +675,8 @@ export interface Theme {
   voidLine: string;
   /** O que cerca o tabuleiro: 'mar' (água funda, espuma e faixa de areia nas bordas), 'areia' (dunas, a cor sai do chão do tema), 'chapada' (mar de capim seco com manchas de terra vermelha, a cor sai do chão do tema) ou 'pergaminho' (a terra incógnita; o padrão). */
   surround?: 'mar' | 'pergaminho' | 'areia' | 'chapada';
+  /** O lugar pintado no entorno seco (areia, chapada e pergaminho); sem o campo, o chão liso de antes. O mar não lê. */
+  surroundLook?: SurroundLook;
   sun: string;
   sunIntensity: number;
   sunDir: [number, number, number];

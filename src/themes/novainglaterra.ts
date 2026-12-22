@@ -48,6 +48,7 @@ export const novainglaterra: Theme = {
   bg: '#d9cdb8',
   voidFill: '#d8cbb2',
   voidLine: '#ebe2d0',
+  surroundLook: { relief: 0.14, scale: 4.5, tint: '#c39a62', patch: 0.75, tint2: '#b47a48', trail: 0.35, detail: 0.65, leaves: true, wash: '#c9b48c' },
   sun: '#fff1d6',
   sunIntensity: 2.45,
   sunDir: [-0.48, 0.76, -0.4],

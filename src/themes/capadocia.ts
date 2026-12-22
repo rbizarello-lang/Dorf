@@ -22,6 +22,7 @@ export const capadocia: Theme = {
   bg: '#ead8c4',
   voidFill: '#e2c8aa',
   voidLine: '#f0e0cc',
+  surroundLook: { relief: 0.13, scale: 3.4, stretch: 2, angle: 40, ridge: -1, tint: '#d8ab94', patch: 0.4, byHeight: true, tint2: '#c79e88', layers: 0.28, detail: 0.5, wash: '#dcbb9e' },
   sun: '#fff1d6',
   sunIntensity: 2.45,
   sunDir: [-0.48, 0.76, -0.4],
