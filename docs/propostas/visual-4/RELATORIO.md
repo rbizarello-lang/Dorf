@@ -47,3 +47,10 @@ Pranchas (leva 1 à esquerda, leva 2 à direita, vista de jogo, semente 11, 45 p
 - **Custo** (smoke por software): 61 peças na Alta, 158 draw calls e 297 mil triângulos (antes 160 e 297 mil); 300 peças, 183 draw calls e 1,40 milhão (igual). Nenhum programa de shader a mais. O chão da vila custa umas sete leituras de ruído por pixel, só dentro da vila; o tempo, só a placa mede.
 - **Descartado:** a chapada cinza do primeiro Brasil (ficava suja) e a de terra vermelha (sumia com as falésias e os telhados); a Provença em lavanda (tirava o destaque dos campos) e em calcário (colava na vila).
 - **Fraco ainda:** Inverno e Nova Inglaterra mudaram pouco; as hortas da vila quase não se leem com a ilha inteira na tela.
+
+# Leva 3: chão das vilas no Inverno e na Nova Inglaterra
+
+- `Theme.villageGround` (dado): no Inverno, chão pisado azulado, ruas e caminhos mais fundos, neve fofa nos quintais e terra e palha junto às casas (a neve do material sai dos lugares pisados); na Nova Inglaterra, gramado oliva queimado, caminhos de terra clara e folhas de outono junto às casas. "Junto às casas" é a sombra de contato do mapa do chão.
+- Hortas em canteiros retangulares, com a leira que alarga com a distância. O quintal segue a estação seca (`U.seasonGround`) e a relva da falésia respeita `floodplain.field`.
+- Tudo do chão da vila segue atrás de `#vilachao=base`. Custo: uma leitura de textura a mais por pixel, só no ramo da vila; nenhum triângulo.
+- **Fraco ainda:** no zoom da ilha inteira as hortas continuam discretas (entre as casas e a sombra delas sobra pouco chão); de noite as folhas perdem força de propósito. Sem medida em GPU real.

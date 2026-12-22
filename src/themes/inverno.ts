@@ -63,6 +63,9 @@ export const inverno: Theme = {
   hemiGround: '#8f9aa8',
   hemiIntensity: 1.45,
   ground: ['#eef3f7', '#dfe7ee', '#d2e0ea', '#e4e7ea', '#e6eef4', '#eef3f7'],
+  // A vila na neve: chão pisado azulado entre as casas, caminhos e ruas mais fundos, neve fofa nos quintais e terra e palha à porta.
+  // No inverno não há horta.
+  villageGround: { base: '#c3d0de', yard: '#fbfdff', path: '#7e93b0', pave: '#b4c2d2', litter: ['#7d6450', '#b79a5c'], cover: 0.02, tuft: 0.12, tread: 0.95, beds: false },
   side: '#6b7a8a',
   sideDark: '#3b4654',
   water: '#2e5f78',

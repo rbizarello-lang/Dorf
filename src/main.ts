@@ -39,7 +39,7 @@ import { brasil, BRASIL_LANDMARK_BASE } from './themes/brasil';
 import { egito, EGITO_GROUND_BASE } from './themes/egito';
 import { novainglaterra } from './themes/novainglaterra';
 import { migrateBests } from './themes/legacy';
-import { THEMES, themeById, type Theme } from './themes/themes';
+import { THEMES, restorePalette, themeById, type Theme } from './themes/themes';
 import { vivaPreference, withSafeColors } from './ui/a11y';
 import { bannerSvg, dress, validBanner, validHouse, type Banner, type Unlocked } from './ui/banner';
 import { cleanFieldbook, marcosGot, marcosOf, rewardsFor, type Fieldbook } from './ui/fieldbook';
@@ -241,7 +241,7 @@ INK_SOFT.on = params.get('tinta') !== 'base';
 }
 // `?paleta=base` (ou `#paleta=base`): as cores de antes da separação entre ilha, entorno e telhados (`Theme.paletteBefore`). Vem antes
 // das outras chaves de tema (chão, vegetação, arquitetura), que continuam valendo por cima.
-if (params.get('paleta') === 'base') for (const th of THEMES) if (th.paletteBefore) Object.assign(th, th.paletteBefore);
+if (params.get('paleta') === 'base') restorePalette(THEMES);
 // Campos que as ondas 3 e 4 do estudo da vegetação acrescentaram aos temas: a chave de volta os tira.
 const FLORA_OFF = { undergrowth: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined, orchard: undefined } satisfies Partial<Theme>;
 // `?vegetacao=base` (ou `#vegetacao=base`): a mata, o capim, as flores e a lavoura de antes do estudo da vegetação (`Theme.floraBefore`,

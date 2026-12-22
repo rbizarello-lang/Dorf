@@ -1,3 +1,4 @@
+import type { Theme } from '../themes/types';
 import * as THREE from 'three/webgpu';
 import { boardClarity, gardenStudy } from './boardClarity';
 import {
@@ -216,6 +217,20 @@ export const U = {
   campo: uniform(1),
   /** Verde do quintal da vila: o prado do tema puxado para a moita (num prado ocre ou seco, só com a cor dele, o quintal sumiria). */
   yard: uniform(new THREE.Color('#6f9048')),
+  /**
+   * O que o tema troca no chão da vila (`Theme.villageGround`, posto por `setVillageGround`). Cores em linear; nos `Vector4`, o `w`
+   * diz se o tema deu a cor (0 = a conta padrão). `vilaTread` é quanto a neve sai dos lugares pisados.
+   */
+  vilaBase: uniform(new THREE.Vector4()),
+  vilaPath: uniform(new THREE.Vector4()),
+  vilaPave: uniform(new THREE.Vector4()),
+  vilaLitter: uniform(0),
+  vilaLitterA: uniform(new THREE.Color()),
+  vilaLitterB: uniform(new THREE.Color()),
+  vilaCover: uniform(0),
+  vilaTread: uniform(0),
+  vilaTuft: uniform(0.55),
+  vilaBeds: uniform(1),
   /** Cor de cada terreno do tema [prado, mata, plantação, vila]: a cor do campo de terreno, para somar só a diferença à cor do vértice. */
   landCol: [uniform(new THREE.Color()), uniform(new THREE.Color()), uniform(new THREE.Color()), uniform(new THREE.Color())],
   /** Modo Relevo: 1 mostra a rocha das encostas íngremes no chão (0 nos outros modos e na pilha) e a cor dela (a rocha do tema). */
@@ -230,6 +245,28 @@ export const U = {
   /** Aurora boreal (Theme.skyFx): 0 a 1, sobe à noite (aurora.ts). */
   aurora: uniform(0),
 };
+
+/** Põe nos uniformes o que o tema troca no chão da vila; o que ele não dá volta ao padrão (`yard`: o `World` já pôs o do tema). */
+export function setVillageGround(spec: Theme['villageGround']) {
+  const c = new THREE.Color();
+  const tint = (v: THREE.Vector4, hex?: string) => {
+    c.set(hex ?? '#000000');
+    v.set(c.r, c.g, c.b, hex ? 1 : 0);
+  };
+  tint(U.vilaBase.value, spec?.base);
+  tint(U.vilaPath.value, spec?.path);
+  tint(U.vilaPave.value, spec?.pave);
+  if (spec?.yard) U.yard.value.set(spec.yard);
+  U.vilaLitter.value = spec?.litter ? 1 : 0;
+  if (spec?.litter) {
+    U.vilaLitterA.value.set(spec.litter[0]);
+    U.vilaLitterB.value.set(spec.litter[1]);
+  }
+  U.vilaCover.value = spec?.cover ?? 0;
+  U.vilaTread.value = spec?.tread ?? 0;
+  U.vilaTuft.value = spec?.tuft ?? 0.55;
+  U.vilaBeds.value = spec?.beds === false ? 0 : 1;
+}
 
 export const noiseTex = makeNoiseTexture();
 /** Opacidade das casas vazias em mancha (encaixe fluido): o SkyDriver e o World a atualizam junto da opacidade do material (hora do dia, mar ou papel). */
@@ -1168,11 +1205,13 @@ export function makeGroundMaterial(land = false) {
   // Só dentro da vila (fora dela o chão não paga as leituras de ruído) e só com a chave ligada.
   // Ruas e passeios ficam livres (peso 0,99 só de vila, a mesma marca da costura de cor).
   const lane = abs(sp0.w.sub(0.99)).add(sp0.x).add(sp0.y).add(sp0.z).lessThan(0.00002);
+  // Devolve (fator de cor, quanto da neve sai dali: a vila pisada).
   const village = Fn(() => {
-    const v = villageOld.toVar();
+    const v = vec4(villageOld, 0).toVar();
     // Fora do `If`: `lane` também é lida na costura de cor, e um nó calculado primeiro dentro do ramo não vale fora dele.
     const offLane = select(lane, float(0), float(1)).toVar();
-    If(U.vilaChao.greaterThan(0.5).and(sp.w.greaterThan(0.02)), () => {
+    // A parede da falésia tem peso de vila na marca dela e não paga o ramo.
+    If(U.vilaChao.greaterThan(0.5).and(sp.w.greaterThan(0.02)).and(sp0.x.add(sp0.w).lessThan(1.5)), () => {
       const vg = max(U.landCol[3], vec3(0.02));
       const px = length(fwidth(p));
       const vWarp = vec2(texture(noiseTex, p.mul(0.9).add(vec2(0.19, 0.53))).r, texture(noiseTex, p.mul(0.9).add(vec2(0.63, 0.07))).r).sub(0.5).mul(0.12);
@@ -1184,32 +1223,57 @@ export function makeGroundMaterial(land = false) {
       // Perto da orla (o peso da vila já cedendo ao vizinho) os quintais são mais fartos.
       const orla = float(1).sub(smoothstep(0.6, 0.98, sp.w));
       const nYard = texture(noiseTex, vq.div(4.3).add(vec2(0.07, 0.83))).g;
-      const yardV = nYard.add(orla.mul(0.16));
+      const yardV = nYard.add(orla.mul(0.16)).add(U.vilaCover);
       const yardK = soft(yardV, 0.57).mul(offLane);
       // Beirada do quintal (sebe baixa, mureta): um fio mais escuro que separa a mancha da terra em volta.
       const yardRim = yardK.sub(soft(yardV, 0.6)).max(0);
       const nPave = texture(noiseTex, vq.div(2.9).add(vec2(0.57, 0.29))).r;
       const paveK = soft(nPave, 0.55).mul(float(1).sub(yardK)).mul(offLane);
-      // Caminhos de terra batida: isolinhas de um ruído largo, mais claras que o chão.
+      // Caminhos de terra batida: isolinhas de um ruído largo, mais claras que o chão (ou na cor do tema, e então mais largos).
       const nPath = abs(texture(noiseTex, vq.div(5.2).add(vec2(0.83, 0.41))).g.sub(0.5));
       const pathAA = px.mul(0.45).add(0.006);
-      const pathK = float(1).sub(smoothstep(float(0.012), float(0.045).add(pathAA), nPath)).mul(offLane);
-      // Horta: parte dos quintais, em leiras de terra e verde; de longe as leiras viram a média delas.
-      const hortaK = yardK.mul(soft(texture(noiseTex, p.div(2.1).add(vec2(0.11, 0.66))).a, 0.5));
-      const leira = smoothstep(-0.35, 0.35, sin(p.dot(vec2(0.8, 0.6)).mul(Math.PI * 2 / 0.085)));
-      const leiraK = mix(leira, float(0.5), smoothstep(0.008, 0.022, px));
+      const pathK = float(1).sub(smoothstep(float(0.012), float(0.045).add(U.vilaPath.w.mul(0.02)).add(pathAA), nPath)).mul(offLane);
       const tuft = texture(noiseTex, p.mul(1.7).add(vec2(0.4, 0.9))).b.sub(0.5);
-      const lawnC = U.yard.mul(tuft.mul(0.55).add(1));
-      const bedC = mix(U.cliffSoil.mul(1.15), U.yard.mul(0.82), leiraK);
+      // Horta: canteiros retangulares (grade do mundo girada) em parte dos quintais, com moldura de grama. O retângulo, a terra
+      // escura contra o verde claro e a leira que dobra de largura com a distância é que se leem no zoom de jogo.
+      const bq = vec2(p.x.mul(0.921).add(p.y.mul(0.389)), p.y.mul(0.921).sub(p.x.mul(0.389))).div(vec2(0.52, 0.42));
+      const cell = floor(bq);
+      const pick = hash(cell.x.mul(1.3).add(cell.y.mul(57.7)).add(911));
+      const bf = fract(bq);
+      const inset = min(min(bf.x, float(1).sub(bf.x)).mul(0.52), min(bf.y, float(1).sub(bf.y)).mul(0.42));
+      const plot = smoothstep(float(0.045).sub(px.mul(0.6)), float(0.045).add(px.mul(0.6)), inset);
+      const hortaK = plot.mul(step(pick, 0.55)).mul(soft(yardV, 0.47)).mul(offLane).mul(float(1).sub(pathK)).mul(U.vilaBeds);
+      // Três leiras atravessam o canteiro de perto; de longe, uma faixa verde entre duas de terra (período do canteiro).
+      const across = mix(bf.x, bf.y, step(pick, 0.2));
+      const rows = (n: number) => smoothstep(-0.3, 0.3, sin(across.mul(n).add(0.25).mul(Math.PI * 2)).negate());
+      const leira = mix(rows(3), smoothstep(0.22, 0.32, across).sub(smoothstep(0.68, 0.78, across)), smoothstep(0.014, 0.022, px));
+      // Só vira a média quando nem a faixa larga cabe em pixels.
+      const leiraK = mix(leira, float(0.5), smoothstep(0.06, 0.1, px));
+      // O quintal e a horta secam junto com o prado na estação própria do tema (`Theme.seasonLook`).
+      const yardC = mix(U.yard, U.seasonGround.xyz, U.seasonGround.w);
+      const lawnC = yardC.mul(tuft.mul(U.vilaTuft).add(1));
+      const bedC = mix(U.cliffSoil.mul(0.55), yardC.mul(vec3(1.38, 1.52, 0.9)), leiraK);
       // Calçamento na cor do tema: a terra da vila puxada para a rocha dele, um tom abaixo; a pedra só de perto.
       const stoneNear = float(1).sub(smoothstep(0.006, 0.014, px));
-      const paveC = mix(vg, U.rockColor, 0.35).mul(0.94).mul(mix(vec3(1), cobble, stoneNear.mul(0.85)));
-      const packed = mix(vg, vec3(1), 0.2);
-      let lived: N = vec3(blot.mul(0.14).add(0.9)).mul(mix(vec3(1), vec3(1.1, 1.08, 1.04), pebble.mul(0.35)));
+      const paveC = mix(mix(vg, U.rockColor, 0.35).mul(0.94), U.vilaPave.xyz, U.vilaPave.w).mul(mix(vec3(1), cobble, stoneNear.mul(0.85)));
+      const packed = mix(mix(vg, vec3(1), 0.2), U.vilaPath.xyz, U.vilaPath.w);
+      const speck = vec3(blot.mul(0.14).add(0.9)).mul(mix(vec3(1), vec3(1.1, 1.08, 1.04), pebble.mul(0.35)));
+      let lived: N = speck;
+      lived = mix(lived, speck.mul(U.vilaBase.xyz.div(vg)), U.vilaBase.w.mul(offLane));
       lived = mix(lived, paveC.div(vg), paveK.mul(0.7));
-      lived = mix(lived, packed.div(vg), pathK.mul(float(1).sub(yardK)).mul(0.55));
-      lived = mix(lived, mix(lawnC, bedC, hortaK).div(vg).mul(float(1).sub(yardRim.mul(0.28))), yardK.mul(0.94));
-      v.assign(lived.mul(mix(vec3(1), cobble, paved)));
+      lived = mix(lived, packed.div(vg), pathK.mul(float(1).sub(yardK)).mul(mix(float(0.55), float(0.85), U.vilaPath.w)));
+      lived = mix(lived, lawnC.div(vg).mul(float(1).sub(yardRim.mul(0.28))), yardK.mul(0.94));
+      lived = mix(lived, bedC.div(vg), hortaK);
+      // Junto das casas (a sombra de contato delas no mapa do chão): folhas caídas, ou terra e palha à porta, na cor do tema.
+      const house = texture(groundMap.shadeTexture, p.div(GROUND_EXTENT * 2).add(0.5)).r.mul(U.seam);
+      const litterK = smoothstep(0.015, 0.16, house).mul(smoothstep(-0.07, 0.07, tuft.add(blot2.sub(0.5).mul(0.3)))).mul(U.vilaLitter).mul(offLane).mul(float(1).sub(U.night.mul(0.6)));
+      lived = mix(lived, mix(U.vilaLitterA, U.vilaLitterB, smoothstep(0.42, 0.58, nPave)).div(vg), litterK);
+      // Na neve, a própria rua é o caminho pisado: a cor dela puxa para a dos caminhos.
+      const street = float(1).sub(offLane).mul(U.vilaTread);
+      lived = mix(lived, lived.mul(U.vilaPath.xyz.div(vg)), street.mul(U.vilaPath.w));
+      // Onde a neve sai: nos caminhos, nas ruas, à porta e, pela metade, no chão entre os quintais; o quintal fica fofo.
+      const trod = max(max(pathK, litterK), max(float(0.55), paveK.mul(0.7))).mul(float(1).sub(yardK));
+      v.assign(vec4(lived.mul(mix(vec3(1), cobble, paved)), U.vilaTread.mul(max(trod, street))));
     });
     return v;
   })();
@@ -1227,7 +1291,7 @@ export function makeGroundMaterial(land = false) {
     .mul(float(1).sub(smoothstep(0.018, 0.065, length(fwidth(p)))));
   const roughPatch = smoothstep(0.52, 0.76, blot2).mul(0.65).add(0.35);
   const wGrass = sp.x.add(sp.y.mul(0.9));
-  const detail = grass.mul(sw.x).add(forest.mul(sw.y)).add(field.mul(sw.z)).add(village.mul(sw.w)).add(plain.mul(rest));
+  const detail = grass.mul(sw.x).add(forest.mul(sw.y)).add(field.mul(sw.z)).add(village.xyz.mul(sw.w)).add(plain.mul(rest));
   // Topo × lateral (normal plana de cada triângulo).
   const top = smoothstep(0.55, 0.9, nG.y);
   // Rajada no chão: manchas largas de luz que correm no rumo do vento (como as ondas que dobram o trigo), em prado,
@@ -1441,7 +1505,7 @@ export function makeGroundMaterial(land = false) {
   // Estação própria do tema (`Theme.seasonLook`): o prado e a mata puxam para a cor dela (a palha da seca), só no topo da peça.
   const seasonal: N3 = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(wGrass.min(1)).mul(top));
   // No gelo o pincel da plantação, o relevo miúdo do capim e a rajada não entram (o gelo tem a própria variação).
-  const ground = snowOn(seasonal.mul(mix(sideF, mix(detail.mul(cavity).mul(slopeTone), vec3(1), iceK), top)).mul(mix(gusted, vec3(1), iceK)).mul(mix(vec3(1), vec3(0.5, 0.52, 0.58), contact.mul(0.85))), mix(float(0.85), float(0.85).mul(U.fieldSnow), sp.z.min(1)).mul(float(1).sub(bedRest.mul(0.6))));
+  const ground = snowOn(seasonal.mul(mix(sideF, mix(detail.mul(cavity).mul(slopeTone), vec3(1), iceK), top)).mul(mix(gusted, vec3(1), iceK)).mul(mix(vec3(1), vec3(0.5, 0.52, 0.58), contact.mul(0.85))), mix(float(0.85), float(0.85).mul(U.fieldSnow), sp.z.min(1)).mul(float(1).sub(bedRest.mul(0.6))).mul(float(1).sub(village.w.mul(sw.w.min(1)))));
   // Rocha pela inclinação (modo Relevo): só onde a encosta é íngreme, em estratos discretos por altura (cada faixa com o seu valor).
   // A lateral quase vertical fica de fora: ela já tem as camadas de terra e rocha da própria malha.
   const lean = float(1).sub(nG.y);
@@ -1495,7 +1559,8 @@ export function makeGroundMaterial(land = false) {
       body.assign(mix(body, U.cliffDark.mul(0.42), wet.mul(0.8)));
       // A relva: a cor da beira, com tufos, a borda de baixo mais funda e a quina de cima mais clara; neve no inverno.
       // A várzea do tema (perto da água) vale também para a relva que pende, senão ela sai mais clara que o chão de cima.
-      const fertileLip = float(1).sub(smoothstep(U.floodReach.mul(0.3), U.floodReach, riverD)).mul(U.flood).mul(0.92);
+      // Na parede, o peso da plantação diz quanto a beira de cima é lavoura (`cliffQuad`), que leva só parte da cor (`floodplain.field`).
+      const fertileLip = float(1).sub(smoothstep(U.floodReach.mul(0.3), U.floodReach, riverD)).mul(U.flood).mul(mix(float(1), U.floodField, sp0.z)).mul(0.92);
       const turf = mix(mix(vcol, U.floodColor, fertileLip), U.seasonGround.xyz, U.seasonGround.w)
         .mul(mix(vec3(1), grass, 0.6))
         .mul(wallNoise(q.mul(1.3)).g.sub(0.5).mul(0.45).add(1))
