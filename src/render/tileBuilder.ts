@@ -3425,11 +3425,19 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         for (let j = 0; j < sh.length; j++) {
           const a = sh[j], b = sh[(j + 1) % sh.length];
           const at = (u: number, v: number): V3 => [cx + (a[0] - cx) * u + (b[0] - cx) * v, h, cz + (a[1] - cz) * u + (b[1] - cz) * v];
-          const face = (p: V3, q: V3, r: V3) => g.tri(p, q, r, sc, sc, sc, UP, iceSp(p[0], p[2]), iceSp(q[0], q[2]), iceSp(r[0], r[2]));
+          // Cada ponto da grade serve a até seis triângulos: a margem dele se mede uma vez.
+          const grid = Array.from({ length: (ICE_GRID + 1) ** 2 }, (_, k) => {
+            const u = Math.floor(k / (ICE_GRID + 1)), v = k % (ICE_GRID + 1), p = at(u / ICE_GRID, v / ICE_GRID);
+            return { p, sp: u + v > ICE_GRID ? spIn : iceSp(p[0], p[2]) };
+          });
+          const face = (...uv: [number, number][]) => {
+            const [p, q, r] = uv.map(([u, v]) => grid[u * (ICE_GRID + 1) + v]);
+            g.tri(p.p, q.p, r.p, sc, sc, sc, UP, p.sp, q.sp, r.sp);
+          };
           for (let u = 0; u < ICE_GRID; u++)
             for (let v = 0; v < ICE_GRID - u; v++) {
-              face(at(u / ICE_GRID, v / ICE_GRID), at((u + 1) / ICE_GRID, v / ICE_GRID), at(u / ICE_GRID, (v + 1) / ICE_GRID));
-              if (u + v < ICE_GRID - 1) face(at((u + 1) / ICE_GRID, v / ICE_GRID), at((u + 1) / ICE_GRID, (v + 1) / ICE_GRID), at(u / ICE_GRID, (v + 1) / ICE_GRID));
+              face([u, v], [u + 1, v], [u, v + 1]);
+              if (u + v < ICE_GRID - 1) face([u + 1, v], [u + 1, v + 1], [u, v + 1]);
             }
         }
       }

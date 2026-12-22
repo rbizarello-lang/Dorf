@@ -1,5 +1,5 @@
-// Serras por família (`Theme.relief.form`, `render/serra.ts`) e o gelo do lago do Inverno: a rocha à vista não encolhe em relação à do
-// maciço único, a malha não tem furo e cabe no orçamento, a versão de longe tem a mesma silhueta, a mata abre clareira no pé, e o gelo
+// Serras por família (`Theme.relief.form`, `render/serra.ts`) e o gelo do lago do Inverno: a rocha à vista tem mais volume que a do
+// maciço único (a área e a altura podem cair até 20%: a chapada é mais baixa, os pilares mais finos), a malha não tem furo e cabe no orçamento, a versão de longe tem a mesma silhueta, a mata abre clareira no pé, e o gelo
 // chega à borda da peça sem planta em cima.
 import type * as THREE from 'three/webgpu';
 import { edgeMid, INR } from '../src/core/hex';
@@ -7,6 +7,7 @@ import { generateEdges, T } from '../src/core/tiles';
 import { mulberry32 } from '../src/core/rng';
 import { ICE_SPLAT } from '../src/render/groundMesh';
 import { moundOf } from '../src/render/mound';
+import { Lib } from '../src/render/lib';
 import { peakGeometry, peakTop } from '../src/render/relief';
 import { serraReach, type SerraForm } from '../src/render/serra';
 import { buildTile } from '../src/render/tileBuilder';
@@ -130,6 +131,22 @@ for (let seed = 1; seed <= 160; seed++) {
 }
 ok(lakes > 20 && plants > 50 && shore && deep, `a amostra tem lagos com margem e meio (${lakes} peças, ${plants} plantas)`);
 console.log(`clareira: ${peaks} serras, ${trees} árvores em volta; gelo: ${lakes} peças com lago até a borda, ${plants} plantas fora dele`);
+
+// --- O `glow` da serra é a cobertura de neve ou mata; em todo outro kit é luz. As janelas das chaminés e do mosteiro da Capadócia já
+// apagaram por dividirem a opção de rocha com a serra.
+const lib = new Lib();
+let lit = 0;
+for (const theme of THEMES) {
+  lib.applyTheme(theme);
+  for (const key of ['peak', 'mosteiro']) {
+    const g = lib.geo(key)?.getAttribute('glow');
+    if (!g) continue;
+    const cover = !!lib.material(key).userData.cover, serra = key === 'peak' && theme.relief?.style === 'serra' && !theme.relief.granite;
+    ok(cover === serra, `${theme.id}: "${key}" ${cover ? 'usa' : 'não usa'} o glow como cobertura`);
+    if (!cover && (g.array as Float32Array).some((v) => v > 0.5)) lit++;
+  }
+}
+ok(lit >= 2, `as chaminés e o mosteiro da Capadócia têm janela acesa (${lit})`);
 if (fails) {
   console.error(`${fails} falha(s)`);
   process.exit(1);

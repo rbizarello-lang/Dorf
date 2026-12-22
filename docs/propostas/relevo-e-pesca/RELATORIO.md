@@ -63,7 +63,7 @@ Pedido do Roger: "Melhorou, mas ainda podemos avançar." Um agente Sonnet avalio
 
 - **Serras por família** (`src/render/serra.ts`, campo `relief.form` do tema): `alpina` (Alpes, Inverno), `mesa` (Brasil), `cuesta` (Provença), `velha` (Nova Inglaterra) e `pilares` (Oriente). O relevo é um campo de altura, e a malha gasta os triângulos onde a forma muda (`triangulate.ts`), com a versão de longe tirada do mesmo campo.
 - **Neve e mata por pixel:** a borda nítida não segue mais as facetas; a calha escurece e a crista clareia (`cragCover*` em `materials.ts`).
-- **Clareira:** as árvores do pé da serra baixam ou saem, e as pedras ficam menores e enterradas. Os sorteios da peça são os mesmos.
+- **Clareira:** as árvores do pé da serra baixam ou saem, e as pedras ficam menores e enterradas. A serra reserva uma área um pouco diferente, então em parte das peças com serra outra planta mudou de lugar.
 - **Lago congelado:** saiu o véu de neve que a estação punha sobre o gelo. Entraram margem turquesa, gelo mais fundo no meio, fraturas longas com uma segunda leitura abaixo da superfície e línguas de neve com relevo. O gelo vai até a borda da peça, e a margem junto a outro lago depende só da borda comum.
 - **Malha do gelo:** triângulos vizinhos agora dividem os mesmos pontos e sobem o mesmo tanto (`Buf.drape`, `even`). As frestas entre eles apareciam como fios pontilhados.
 - **Pé da serra** com contorno miúdo e irregular: com 16 lados iguais, onde o chão desce, ele lia como um polígono recortado.
@@ -101,3 +101,8 @@ O aumento do Inverno é a malha do gelo, que se divide por inteiro só na peça 
 - Cordilheira em volta dos temas e platôs, como na primeira rodada.
 - Medida em placa de vídeo, adiada por decisão do Roger de 22/12.
 - Os casos de cena (jogada a jogada contra a reconstrução) não rodaram aqui: ficam com o fluxo `Cena` da CI.
+
+## O que a revisão achou
+
+1. **As janelas das chaminés e do mosteiro da Capadócia apagavam à noite.** A cobertura de neve e mata lê o mesmo atributo que acende janela, e a opção valia para toda rocha. Agora vale só para a serra (`cover`), e `tests/serra.ts` cobra isso em todos os temas.
+2. **Montar uma peça do lago ficou mais lento,** porque a margem era medida de novo a cada triângulo. Agora se mede uma vez por ponto.

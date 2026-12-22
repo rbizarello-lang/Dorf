@@ -723,6 +723,11 @@ interface DecoOpts {
   joints?: boolean;
   /** Rocha (serras): estratos horizontais, pé mais escuro e encostas íngremes mais frias. */
   rock?: boolean;
+  /**
+   * Neve ou mata nos topos da rocha (`serra.ts`), pelo atributo `glow`, que aí não acende. Fora da serra a rocha não a usa: nas chaminés e
+   * no mosteiro da Capadócia o `glow` são as janelas.
+   */
+  cover?: boolean;
   /** A tinta da instância entra no vértice (serra: a mesma face vai da rocha tingida ao mato e à neve sem tinta). */
   blend?: boolean;
   /** Normais da geometria (copas arredondadas em lib.ts), em vez da normal plana de cada face. */
@@ -803,8 +808,7 @@ function decoMaterial(o: DecoOpts) {
   // Com `flap`, `tint` = 1 + peso nos vértices do pano: a cor lê `min(tint, 1)` e o tremular lê o resto.
   const tint: N = o.flap || o.joints ? min(tint0, 1) : tint0;
   const hold: N = i4 ? i4.w : attribute('glow', 'float');
-  // Na serra este atributo é quanto o lugar segura a neve ou a mata (`serra.ts`), e nada acende.
-  const glow: N = o.rock ? float(0) : hold;
+  const glow: N = o.cover ? float(0) : hold;
   const iColor: N3 = i4 ? i4.xyz.mul(o.packed!) : attribute('iColor', 'vec3');
   // O índice muda ao emprestar uma copa a outro lote. A cor sorteada acompanha
   // a planta, mantendo a pincelada, a estação e a fase do vento na troca.
@@ -929,6 +933,8 @@ function decoMaterial(o: DecoOpts) {
     const cool = mix(vec3(1.03, 1.01, 0.96), vec3(0.95, 0.99, 1.06), steep);
     const bright = smoothstep(0.7, 0.9, luminance(base));
     base = mix(base.mul(stone).mul(cool), base.mul(stone.mul(0.4).add(0.6)), bright);
+  }
+  if (o.cover) {
     // Neve ou mata nos topos, com a borda cortada no pixel: o ruído largo a faz entrar e sair, o miúdo a recorta.
     const wide = texture(noiseTex, positionWorld.xz.mul(0.9)), fine = texture(noiseTex, positionWorld.xz.mul(4.6).add(positionWorld.y.mul(1.7)));
     const held: N = (varying(hold, 'vHold') as N).add(wide.g.sub(0.5).mul(0.22)).add(fine.b.sub(0.5).mul(mix(float(0.1), float(0.2), U.cragWood)));
@@ -1070,6 +1076,7 @@ function decoMaterial(o: DecoOpts) {
   emissive = emissive.add(ERA_GOLD.mul(eraBand(positionWorld, U.time)).mul(2));
   m.emissiveNode = emissive.mul(float(1).sub(U.silhouette));
   m.receivedShadowNode = shadowWithClouds;
+  if (o.cover) m.userData.cover = true;
   return m;
 }
 
@@ -1087,7 +1094,7 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     // Serra (faces planas) e morro (normais suaves): sem as fileiras de telha do `deco`, que listrariam a rocha.
     relief: decoMaterial({ paint: 'wall', rimSun: 0.3, rock: true }),
     // O maciço esculpido da serra: o mesmo, com as normais do vértice (cristas vivas, vertentes alisadas).
-    crag: decoMaterial({ facade: true, smooth: true, blend: true, paint: 'wall', rimSun: 0.3, rock: true }),
+    crag: decoMaterial({ facade: true, smooth: true, blend: true, paint: 'wall', rimSun: 0.3, rock: true, cover: true }),
     // Morro, dique e kits esculpidos: no inverno, a mesma neve do chão (0,85; com a metade, o dique da Holanda ficava verde-pálido
     // sobre o prado nevado e lia como uma película translúcida).
     reliefSoft: decoMaterial({ facade: true, smooth: true, paint: 'wall', rimSun: 0.3, snow: 1 / 0.55, snowSlope: 0.45, flap: true }),
