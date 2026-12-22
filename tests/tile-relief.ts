@@ -8,10 +8,13 @@
 // A cota esperada sai dos triângulos da peça (`surfaceAt`), não da função que os gerou.
 import { DEFAULT_RULES, type Rules } from '../src/core/board';
 import { Game } from '../src/core/game';
+import { hexToWorld } from '../src/core/hex';
 import { modeById, modeRules } from '../src/core/modes';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
+import { Warp, warpBuild } from '../src/render/fluid';
 import { BODY } from '../src/render/lib';
+import { setMagra } from '../src/render/magra';
 import { HILL, peakGeometry } from '../src/render/relief';
 import { TileContext } from '../src/render/tileContext';
 import { buildTile, FOOT_HALF, TILE_T, type TileBuild } from '../src/render/tileBuilder';
@@ -226,12 +229,34 @@ for (const theme of runs('temas') ? THEMES.filter((t) => t.relief?.knoll?.tall).
 // os degraus do Relevo e da Terra) e lisas: a malha do relevo é zero na emenda (nada passa para a vizinha), não tem parede, não entra na
 // água nem na fundação das casas, e toda planta parada pisa nela.
 const STEEP = 2, BURY = 0.01, SHELF = 0.025;
-let mounds = 0, riders = 0, perched = 0, peaks = 0, skirted = 0, worst = 0, worstAt = '', steepest = 0, steepAt = '';
+let mounds = 0, riders = 0, perched = 0, peaks = 0, skirted = 0, smallest = 1, faces = 0, inward = 0, worst = 0, worstAt = '', steepest = 0, steepAt = '';
 const context = (theme: Theme, g: Game, seed: number, piece: boolean) => new TileContext({
   theme, board: g.board, quality: 'high', lib: {}, unwarp: undefined, reliefSeed: seed, levelsEnabled: true, reliefMax: piece ? 2 : theme.relief?.levels ?? 0,
   pieceRelief: piece, hillsOn: true, shoreBanks: true, reliefSoft: true, vivaOn: false, tierForce: null, bays: new Map(), baked: new Map(), surfaces: new Map(),
   flows: new Map(), widths: new Map(), nbWant: new Map(), spanSig: () => '',
 } as unknown as ConstructorParameters<typeof TileContext>[0]);
+/** A beira da rocha chega ao chão desenhado ou tem saia que desce dela até ele, virada para fora. */
+const rimOnGround = (tile: TileBuild, rock: ArrayLike<number>, floor: number, where: string) => {
+  const [from, to] = tile.crag!.span, skirt = tile.pos.subarray(from, to);
+  for (const [x, y, z] of openRim(rock)) {
+    const ground = surfaceAt(tile, x, z);
+    if (y < ground) continue;
+    skirted++;
+    let low = Infinity, high = -Infinity;
+    for (let i = 0; i < skirt.length; i += 3) if (Math.abs(skirt[i] - x) < 1e-4 && Math.abs(skirt[i + 2] - z) < 1e-4) (low = Math.min(low, skirt[i + 1])), (high = Math.max(high, skirt[i + 1]));
+    ok(Math.abs(high - y) < 1e-4, `${where}: a saia não encosta na beira da serra`);
+    ok(low < ground, `${where}: a beira da serra paira ${(y - ground).toFixed(3)} acima do chão, sem saia`);
+    ok(low > floor, `${where}: a saia da serra passa por baixo da peça`);
+  }
+  for (let i = 0; i < skirt.length; i += 9) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = skirt.subarray(i, i + 9);
+    const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay), nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax), l = Math.hypot(nx, nz);
+    if (l < 1e-5) continue;
+    faces++;
+    if (topOf(rock, 0, rock.length, (ax + bx + cx) / 3 + (nx / l) * 0.004, (az + bz + cz) / 3 + (nz / l) * 0.004) > -Infinity) inward++;
+  }
+};
+const warp = new Warp(0x2a);
 const isSerra = (t: Theme) => t.relief!.style === 'serra' && !t.relief!.granite;
 for (const mode of (['classico', 'relevo', 'terra'] as const).filter((m) => runs(m === 'classico' ? m : 'degraus'))) for (const theme of THEMES.filter((t) => t.relief && t.relief.amp > 0 && (mode === 'classico' || isSerra(t)))) {
   for (let seed = 1; seed <= (mode === 'classico' ? 5 : 3); seed++) {
@@ -245,9 +270,10 @@ for (const mode of (['classico', 'relevo', 'terra'] as const).filter((m) => runs
       if (!g.place(m.q, m.r)) break;
       while (g.discardIfStuck());
     }
+    setMagra(mode !== 'classico');
     const ctx = context(theme, g, seed, !!rules.relief);
     for (const p of g.board.list) for (const soft of mode === 'classico' ? [true, false] : [true]) {
-      const tile = buildTile(p.def.edges, p.def.seed, theme, { detail: 0.65, houses: [], center: p.index === 0, ...(soft ? { ...ctx.hillFor(p.def, p), levels: ctx.levelsFor(p.q, p.r, p.rot, p.def) } : {}) });
+      const tile = buildTile(p.def.edges, p.def.seed, theme, { detail: 0.65, houses: [], center: p.index === 0, continuous: mode !== 'classico', ...(soft ? { ...ctx.hillFor(p.def, p), levels: ctx.levelsFor(p.q, p.r, p.rot, p.def) } : {}) });
       if (!tile.mound) continue;
       mounds++;
       const where = `${mode} ${theme.id} semente ${seed} ${p.q},${p.r}${soft ? '' : ' lisa'} ${tile.relief!.kind}`;
@@ -278,15 +304,19 @@ for (const mode of (['classico', 'relevo', 'terra'] as const).filter((m) => runs
           ok(kit[i + 1] > floor, `${where}: a serra passa ${(floor - kit[i + 1]).toFixed(3)} por baixo da peça`);
         }
         for (const d of tile.decos) if (d.key.startsWith('wall:')) ok(topOf(rock, 0, rock.length, d.x, d.z) < d.y + 0.02, `${where}: a rocha cobre o meio de uma casa`);
-        const from = tile.mound[1], skirt = tile.pos.subarray(from);
-        for (const [x, y, z] of openRim(rock)) {
-          const ground = surfaceAt(tile, x, z);
-          if (y < ground) continue;
-          skirted++;
-          let low = Infinity;
-          for (let i = 0; i < skirt.length; i += 3) if (Math.abs(skirt[i] - x) < 1e-4 && Math.abs(skirt[i + 2] - z) < 1e-4) low = Math.min(low, skirt[i + 1]);
-          ok(low < ground, `${where}: a beira da serra paira ${(y - ground).toFixed(3)} acima do chão, sem saia`);
-          ok(low > floor, `${where}: a saia da serra passa por baixo da peça`);
+        rimOnGround(tile, rock, floor, where);
+        // No Relevo e na Terra o desenho é o fluido: a rocha anda inteira e o chão, ponto a ponto. A saia tem de seguir a rocha e achar o chão.
+        if (mode !== 'classico') {
+          const w = hexToWorld(p.q, p.r), t = (-p.rot * Math.PI) / 3, c = Math.cos(t), n = Math.sin(t);
+          const drawn = warpBuild(tile, [c, 0, -n, 0, 0, 1, 0, 0, n, 0, c, 0, w.x, 0, w.z, 1], warp);
+          const moved = drawn.decos.find((d) => d.key === 'peak')!, body = placed(theme, moved, false);
+          rimOnGround(drawn, body, floor, `${where} (fluido)`);
+          smallest = Math.min(smallest, moved.sx / peak!.sx);
+          for (const kit of [body, placed(theme, moved, true)]) for (let i = 0; i < kit.length; i += 3) ok(surfaceAt(drawn, kit[i], kit[i + 2]) > -Infinity, `${where} (fluido): a serra passa da borda da peça`);
+          for (const d of drawn.decos) if (d.perch) {
+            const gap = Math.abs(d.y - topOf(body, 0, body.length, d.x, d.z));
+            ok(gap < SHELF || d.y > topOf(body, 0, body.length, d.x, d.z), `${where} (fluido): ${d.key} a ${gap.toFixed(3)} da rocha em que está`);
+          }
         }
       }
       for (const d of tile.decos) {
@@ -308,9 +338,10 @@ for (const mode of (['classico', 'relevo', 'terra'] as const).filter((m) => runs
   }
 }
 if (mounds) {
+  ok(inward < faces * 0.02, `a saia da serra olha para fora (${inward} de ${faces} faces para dentro)`);
   ok(mounds > 200 && riders > 500 && perched > 100 && peaks > 50 && skirted > 10, `as partidas têm relevo no chão para conferir (${mounds} peças, ${riders} plantas, ${perched} nas serras)`);
   ok(steepest < STEEP, `o relevo do chão não tem parede: a face mais íngreme sobe ${steepest.toFixed(2)} por 1 (${steepAt})`);
-  console.log(`relevo no chão: ${mounds} peças em partidas, ${riders} plantas pisam na malha (a pior a ${worst.toFixed(3)}, ${worstAt}), ${perched} nas prateleiras das ${peaks} serras, ${skirted} pontos de beira com saia; face mais íngreme ${steepest.toFixed(2)} (${steepAt})`);
+  console.log(`relevo no chão: ${mounds} peças em partidas, ${riders} plantas pisam na malha (a pior a ${worst.toFixed(3)}, ${worstAt}), ${perched} nas prateleiras das ${peaks} serras, ${skirted} pontos de beira com saia (${inward} de ${faces} faces para dentro); no fluido a serra encolhe até ${smallest.toFixed(2)}; face mais íngreme ${steepest.toFixed(2)} (${steepAt})`);
 }
 if (runs('temas')) {
   ok(added > 2000, `a amostra tem árvores de arvoredo para conferir (${added})`);

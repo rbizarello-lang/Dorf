@@ -47,13 +47,12 @@ export class AscentLayer {
     const e = m.elements;
     this.ascentPaths.set(p.key, b.ascents.map((a) => {
       const pts = new Float32Array((a.path.length / 4) * 3);
-      // No fluido o trecho sobre a rocha anda com o centro da serra (como o marco); o do chão, com o próprio ponto.
-      const rock = this.h.warp ? this.h.warp.at(e[0] * a.anchor[0] + e[8] * a.anchor[1] + e[12], e[2] * a.anchor[0] + e[10] * a.anchor[1] + e[14]) : null;
+      // No fluido o trecho sobre a rocha já vem com ela (`warpBuild`); o do chão anda aqui, com o próprio ponto.
       for (let k = 0, j = 0; k < a.path.length; k += 4, j += 3) {
         const x = a.path[k], y = a.path[k + 1], z = a.path[k + 2];
         let wx = e[0] * x + e[4] * y + e[8] * z + e[12], wz = e[2] * x + e[6] * y + e[10] * z + e[14];
-        if (this.h.warp) {
-          const [dx, dz] = a.path[k + 3] ? rock! : this.h.warp.at(wx, wz);
+        if (this.h.warp && !a.path[k + 3]) {
+          const [dx, dz] = this.h.warp.at(wx, wz);
           wx += dx;
           wz += dz;
         }

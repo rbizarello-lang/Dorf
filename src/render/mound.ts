@@ -87,3 +87,6 @@ export const moundPoint = (s: ReliefSpot, ring: number, seg: number): [number, n
   }
   return [s.x + dx * reach * MOUND_RINGS[ring], s.z + dz * reach * MOUND_RINGS[ring]];
 };
+
+/** Cota do pé da saia da serra: afunda no chão o bastante para a malha dele, mais grossa que a cota, não abrir fresta, sem passar de `floor`, o fundo da peça. */
+export const skirtLow = (y: number, ground: number, floor: number) => Math.min(y, Math.max(ground - 0.05, Math.min(ground - 0.005, floor)));

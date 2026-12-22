@@ -11,7 +11,7 @@ import { courtApproach, roofLot, separateLots, villageAccess, villagePath, villa
 import { BAY_RADIUS, bayBlend } from './bay';
 import type { DayPhase, EggAnimal, EggKit, EggWhere } from '../core/eggs';
 import { mulberry32, pick, randInt, randRange, type Rng, weighted } from '../core/rng';
-import { MOUND_RINGS, MOUND_SEGS, moundOf, moundPoint, type ReliefSpot } from './mound';
+import { MOUND_RINGS, MOUND_SEGS, moundOf, moundPoint, skirtLow, type ReliefSpot } from './mound';
 import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH, peakOutline, peakPerches, peakRim, peakTop, reliefBase } from './relief';
 import { MAGRA, onMagra } from './magra';
 import { bankDrop, dryRelief, isFlat, makeTerrain, skirtDrop, skirtEnd, skirtWidth, type TerrainSpec } from './terrain';
@@ -303,6 +303,11 @@ export interface TileBuild {
   groundEnd: number;
   /** Faixa de `pos` (início e fim) da malha do morro ou do sopé da serra (`mound.ts`), depois dos decalques: também é chão no mapa de alturas. */
   mound?: [number, number];
+  /**
+   * Faixa de `pos` da saia da serra (18 números por aresta da beira), o contorno da rocha visto de cima (x, z) e o centro dela com a cota
+   * do pé: no encaixe fluido a rocha procura o lugar dela na peça deslocada e a saia é refeita (`warpBuild`).
+   */
+  crag?: { span: [number, number]; outline: number[]; anchor: [number, number, number] };
   /** A serra ou o morro da peça (`Theme.relief`), se houver. */
   relief?: ReliefSpot;
   /** Início das bancadas, faces e capas de arrimo, no fim do chão. Elas também pintam as cotas íngremes no mapa. */
@@ -332,7 +337,7 @@ export interface TileBuild {
   /**
    * Cordada (`Theme.ascent`): por borda (origem) de onde parte uma subida, a trilha até o marco de pedras, de 4 em 4 números:
    * x, y, z (local, altura final do chão ou da face da serra) e 1 onde pisa na serra (0 no chão), para o encaixe fluido; `anchor` é o
-   * centro da serra (no fluido, o trecho sobre a rocha anda com ela, como o marco).
+   * centro da serra (no fluido, o `warpBuild` leva com ela o trecho sobre a rocha, como o marco; o do chão anda no `AscentLayer`).
    */
   ascents?: { edge: number; path: number[]; anchor: [number, number] }[];
 }
@@ -6340,24 +6345,31 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   // Saia da serra: onde o chão cai (a costa das Encostas, o degrau do platô) a beira da rocha desce até ele, na cor do terreno, em vez de
   // pairar. É da peça, não do kit: só existe onde falta chão e não passa do fundo da peça, que se vê por baixo enquanto ela cai.
-  const crag = relief?.kind === 'peak' && rel!.style === 'serra' && !rel!.granite && !reliefBase() ? decos.find((d) => d.key === 'peak') : undefined;
-  if (crag) {
-    const c = Math.cos(crag.ry), n = Math.sin(crag.ry);
+  // No fluido a rocha anda inteira e o chão, ponto a ponto: vão todas as arestas (sem área onde não falta chão) e o `warpBuild` acha o pé.
+  const peak = relief?.kind === 'peak' && rel!.style === 'serra' && !rel!.granite && !reliefBase() ? decos.find((d) => d.key === 'peak') : undefined;
+  let crag: TileBuild['crag'];
+  if (peak) {
+    const from = g.pos.length, c = Math.cos(peak.ry), n = Math.sin(peak.ry);
     const spot = ([kx, ky, kz]: readonly [number, number, number]) => {
-      const px = kx * crag.sx, pz = kz * crag.sz, x = crag.x + px * c + pz * n, z = crag.z + pz * c - px * n, y = crag.y + ky * crag.sy;
+      const px = kx * peak.sx, pz = kz * peak.sz, x = peak.x + px * c + pz * n, z = peak.z + pz * c - px * n, y = peak.y + ky * peak.sy;
       const ground = groundY(x, z) + (hill ? hill.at(x, z) : mound?.(x, z) ?? 0) + (hasSec ? liftAt(x, z) : 0);
       const i = sectorAt(x, z), [ax, az] = corner(i), [bx, bz] = corner((i + 1) % 6), k = N / (ax * bz - az * bx);
-      // Afunda no chão o bastante para a malha dele, mais grossa que a cota, não abrir fresta.
-      const low = Math.min(y, Math.max(ground - 0.05, Math.min(ground - 0.005, 0.03 - TILE_T)));
-      return { x, z, y, low, bare: y > ground - 0.02, ...topColor(i, (x * bz - z * bx) * k, (ax * z - az * x) * k, x, z) };
+      return { x, z, y, low: skirtLow(y, ground, 0.03 - TILE_T), bare: y > ground - 0.02, ...topColor(i, (x * bz - z * bx) * k, (ax * z - az * x) * k, x, z) };
     };
     for (const [p, q] of peakRim({ snow: !!rel!.snow, crown: rel!.crown })) {
-      const a = spot(p), b = spot(q);
-      if (!a.bare && !b.bare) continue;
-      const out: V3 = [(a.x + b.x) / 2 - crag.x, 0, (a.z + b.z) / 2 - crag.z], ca = shade(a.c, 0.86), cb = shade(b.c, 0.86);
-      g.tri([a.x, a.y, a.z], [b.x, b.y, b.z], [b.x, b.low, b.z], a.c, b.c, cb, out, a.s, b.s, b.s);
-      g.tri([a.x, a.y, a.z], [b.x, b.low, b.z], [a.x, a.low, a.z], a.c, cb, ca, out, a.s, b.s, a.s);
+      const a = spot(p), b = spot(q), bare = a.bare || b.bare;
+      if (!bare && !opts.continuous) continue;
+      // A aresta vem no sentido da face da rocha: o lado de fora é a perpendicular dela (o contorno tem reentrâncias).
+      const A: V3 = [a.x, a.y, a.z], B: V3 = [b.x, b.y, b.z], out: V3 = [a.z - b.z, 0, b.x - a.x];
+      const la: V3 = [a.x, bare ? a.low : a.y, a.z], lb: V3 = [b.x, bare ? b.low : b.y, b.z], ca = shade(a.c, 0.86), cb = shade(b.c, 0.86);
+      g.tri(A, lb, B, a.c, cb, b.c, out, a.s, b.s, b.s);
+      g.tri(A, la, lb, a.c, ca, cb, out, a.s, a.s, b.s);
     }
+    const outline = peakOutline({ snow: !!rel!.snow, crown: rel!.crown }).flatMap(([kx, kz]) => {
+      const px = kx * peak.sx, pz = kz * peak.sz;
+      return [peak.x + px * c + pz * n, peak.z + pz * c - px * n];
+    });
+    crag = { span: [from, g.pos.length], outline, anchor: [peak.x, peak.y, peak.z] };
   }
 
   // O acesso pertence à rua, sobre a encosta pronta e separado das fundações das casas.
@@ -6505,6 +6517,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     tulipStage,
     groundEnd,
     mound: moundSpan,
+    crag,
     relief: relief ?? undefined,
     terraceStart,
     terracePatches,
