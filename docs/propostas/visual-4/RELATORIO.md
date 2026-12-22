@@ -28,3 +28,22 @@ Nenhum tempo de quadro em GPU real. O ganho em 4K é esperado pela conta de pixe
 - Só uma ou duas nuvens entram na vista de jogo, a sombra no chão não coincide com elas e elas quase somem à noite.
 - As paredes da falésia no lado sem sol continuam mais escuras, com corte seco na quina da peça. Pesa mais na Nova Inglaterra e nos Alpes, cuja rocha é azulada.
 - Numa janela pequena, com a cena a metade do lado, detalhes de um pixel viram grade de pontos; em 1600×960 é bem mais fraco. Olhar em 4K com a resolução dinâmica no piso.
+
+# Leva 2
+
+Três agentes Sonnet fizeram o chão da vila, a paleta e a pilha; o Opus juntou, olhou os nove temas e refez o entorno do Brasil, do Egito e da Provença. Só aparência.
+
+| Mudança | Onde | Volta com |
+|---|---|---|
+| **Chão da vila** com quintais, trechos calçados e caminhos de terra, por pixel | `materials.ts` (`U.vilaChao`) | `#vilachao=base` |
+| **Entorno separado da ilha** (`Theme.surroundColors`): vale de serra verde no Brasil, deserto claro e rosado no Egito, garrigue sálvia na Provença; prado do Brasil mais verde, várzea do Nilo verde | temas, `world.ts` | `#paleta=base` |
+| **Telhados** mais claros no Oriente; acerto menor no Inverno e na Nova Inglaterra | temas, `lib.ts`, `kits/marcos.ts` | `#paleta=base` |
+| **Pilha do canto** em placas empilhadas | `preview.ts` | `#pilha=base` |
+| **Face sem sol da falésia** mais quente de dia | `materials.ts` (`U.wallWarm`) | `#quina=base` |
+| **Traço** mais leve e na cor do objeto na vista de jogo | `post.ts` (`INK_SOFT`) | `#tinta=base` |
+
+Pranchas (leva 1 à esquerda, leva 2 à direita, vista de jogo, semente 11, 45 peças): `temas-4.jpg`, `temas-5.jpg`, `temas-6.jpg`; `pilhas.jpg` (leva 1 em cima). Hora dourada (Brasil e Egito) e noite (Brasil) também olhadas.
+
+- **Custo** (smoke por software): 61 peças na Alta, 158 draw calls e 297 mil triângulos (antes 160 e 297 mil); 300 peças, 183 draw calls e 1,40 milhão (igual). Nenhum programa de shader a mais. O chão da vila custa contas por pixel, que só a placa mede.
+- **Descartado:** a chapada cinza do primeiro Brasil (ficava suja) e a de terra vermelha (sumia com as falésias e os telhados); a Provença em lavanda (tirava o destaque dos campos) e em calcário (colava na vila).
+- **Fraco ainda:** Inverno e Nova Inglaterra mudaram pouco; as hortas da vila quase não se leem com a ilha inteira na tela.
