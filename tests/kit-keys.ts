@@ -1,4 +1,4 @@
-// Toda chave de kit que uma peça pede tem geometria: o `World` pula calado a que falta, e as pedras soltas já sumiram assim dos nove
+// Toda chave de kit que o sorteio de uma peça pede (sem ovos, sítios nem obras de interação) tem geometria: o `World` pula calado a que falta, e as pedras soltas já sumiram assim dos nove
 // temas (dezembro de 2026) sem um teste vermelho. Monta peças de todos os temas, eras, camadas e peças especiais e procura cada chave.
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';

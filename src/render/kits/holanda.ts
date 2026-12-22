@@ -90,7 +90,7 @@ export function poplarParts(trunk: THREE.ColorRepresentation, far: boolean): Par
 
 /**
  * Três tulipas em alturas diferentes, cercadas por folhas lanceoladas. A cor da fileira tinge só as corolas. `far` é a versão leve
- * do zoom aberto (18 triângulos em vez de 114): três folhas largas de 2 triângulos e cada corola num copo de 4 lados, sem haste nem miolo.
+ * do zoom aberto (18 triângulos em vez de 83): três folhas largas de 2 triângulos e cada corola num copo de 4 lados, sem haste nem miolo.
  */
 export function tulipParts(shoot = false, far = false): Part[] {
   const geo = (positions: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));

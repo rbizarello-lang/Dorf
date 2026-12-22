@@ -66,6 +66,11 @@ for (const kind of BEASTS) {
 const TOOLS: Tool[] = ['axe', 'hoe', 'sack', 'staff', 'wash', 'plain', 'rod', 'walk', 'basket', 'watch', 'plant'];
 for (const tool of TOOLS) check('gente', tool, (d) => folkFigure(tool, FOLK, '#7a5a3a', d), tool === 'walk');
 for (const kind of BOAT_KINDS) check('barco', kind, (d) => boatFigure(kind, LOOK.colors, FOLK, 'all', d), false);
+// O barco atracado vai na peça que cai, que não preenche a pose: sem bandeira (pano = tint acima de 1), que depende da direção dela.
+for (const kind of BOAT_KINDS) for (const d of [0, 1, 2] as const) {
+  const cloth = (crew: typeof FOLK | null) => Array.from(boatFigure(kind, LOOK.colors, crew, 'all', d).build().attributes.tint.array).filter((t) => t > 1).length;
+  ok(cloth(null) === 0 && cloth(FOLK) > 0, `${kind} (nível ${d}): pano ${cloth(null)} no atracado e ${cloth(FOLK)} no que viaja`);
+}
 
 for (const kind of ['steam', 'cart', 'oxcart', 'sled', 'caravan']) {
   const span = (part: VehiclePart) => {

@@ -63,11 +63,12 @@ function hull(f: Figure, k: Hull, main: string, rim: string, inside: string, str
   return (x: number) => { const t = THREE.MathUtils.clamp(x / k.l, -1, 1); return { w: beam(t), y: sheer(t) }; };
 }
 
-/** Bandeira da casa na popa e a lanterna de bordo: iguais em todos. */
-function trim(f: Figure, x: number, y: number, bow: number, by: number, lantern: boolean) {
-  f.rod([x, y - 3, 0], [x - 3, y + 34, 0], 0.9, SPAR, 0.6);
-  f.flag(x - 2, y + 18, 0, 26, 14.6);
-  if (!lantern) return;
+/** A lanterna de bordo, igual em todos, e a bandeira da casa na popa de quem viaja: o atracado vai sem ela. */
+function trim(f: Figure, x: number, y: number, bow: number, by: number, flag: boolean) {
+  if (flag) {
+    f.rod([x, y - 3, 0], [x - 3, y + 34, 0], 0.9, SPAR, 0.6);
+    f.flag(x - 2, y + 18, 0, 26, 14.6);
+  }
   f.rod([bow, by - 2, 0], [bow + 1.4, by + 13, 0], 0.7, '#3a342c');
   f.box(5.4, 6.2, 5.4, bow + 1.4, by + 9, 0, LAMP, { glow: 1 });
   f.column([[by + 15.2, 3.7, 3.7, bow + 1.4], [by + 18, 0.5, 0.5, bow + 1.4]], 4, '#2a2622', {}, 0, [true, false]);
@@ -139,7 +140,7 @@ function tjalk(f: Figure, main: string, sail: string, crew: Crew, part: 'all' | 
       f.leaf([[14, 21, s * w], [4, 20, s * w], [-15, 9, s * (w + 1)], [-20, 2, s * (w + 1.4)], [-12, -1.4, s * (w + 1.6)], [2, 1, s * (w + 1.4)], [14, 12, s * (w + 0.6)]], '#8a5f3c');
     }
     if (crew) person(f, crew, { hands: [[7, 24, 6], [2, 17, -9]] }, -62, 16.4, 0, 0.94, '#8a3b2f');
-    trim(f, -70, 28, 70, 28, true);
+    trim(f, -70, 28, 70, 28, !!crew);
   }
   if (part !== 'hull') {
     f.rod([12, 16, 0], [12, 158, 0], 2.4, '#8a6844', 1.3, f.pick(3, 5, 7));
@@ -177,7 +178,7 @@ function nile(f: Figure, main: string, sail: string, crew: Crew) {
     for (const [x, z] of [[24, 5], [30, -4], [20, -6]] as const) f.column([[8, 2, 2, x], [13, 4, 4, x], [17, 2, 2, x], [19, 2.6, 2.6, x]], f.pick(4, 5, 7), '#b5653c', { soft: 60 }, z);
   }
   if (crew) person(f, crew, { hands: [[-3, 24, 8], [-3, 24, -8]] }, -46, 9, 0, 0.94, '#f2ead6');
-  trim(f, -58, 16, 50, 15, true);
+  trim(f, -58, 16, 50, 15, !!crew);
 }
 
 /** Vela atravessada (o mastro no meio), enfunada para a proa: de `y0` a `y1`, meia largura embaixo e em cima. */
@@ -228,7 +229,7 @@ function longship(f: Figure, main: string, sail: string, crew: Crew) {
     person(f, crew, { hands: [[4, 22, 8], [7, 25, -6]] }, -54, 8, 0, 0.94, '#4a5a66');
     if (!f.far) for (const x of f.near ? [-32, -14, 20, 36] : [-14, 20]) person(f, crew, { sit: true, hands: [[8, 21, 8], [8, 21, -8]] }, x, 12, 0, 0.82, x % 4 ? '#6d5a48' : '#7a4a3a');
   }
-  trim(f, -62, 24, 58, 24, true);
+  trim(f, -62, 24, 58, 24, !!crew);
 }
 
 /** Junco: popa alta em castelo, cabine de esteira abaulada e velas de leque com talas de bambu. */
@@ -260,12 +261,12 @@ function junk(f: Figure, main: string, sail: string, crew: Crew) {
     f.column([[9, 4, 4, 24], [15, 5, 5, 24]], f.pick(4, 6, 8), '#c39a5c', {}, -7);
   }
   if (crew) person(f, { ...crew, hat: 'straw', hatColor: '#d8c07a' }, { hands: [[-4, 24, 6], [-4, 24, -5]] }, -48, 29.8, 0, 0.88, '#3f5f7f');
-  trim(f, -58, 28, 58, 20, true);
+  trim(f, -58, 28, 58, 20, !!crew);
 }
 
 const BOATS: Record<string, (f: Figure, main: string, det: string, crew: Crew, part: 'all' | 'hull' | 'rig') => void> = {
-  rowboat: (f, m, d, c) => { rowboat(f, m, d, c); trim(f, -46, 15, 46, 18, true); },
-  canoe: (f, m, d, c) => { canoe(f, m, d, c); trim(f, -54, 17, 52, 18, true); },
+  rowboat: (f, m, d, c) => { rowboat(f, m, d, c); trim(f, -46, 15, 46, 18, !!c); },
+  canoe: (f, m, d, c) => { canoe(f, m, d, c); trim(f, -54, 17, 52, 18, !!c); },
   tjalk, nile, longship, junk,
 };
 export const BOAT_KINDS: readonly string[] = Object.keys(BOATS);

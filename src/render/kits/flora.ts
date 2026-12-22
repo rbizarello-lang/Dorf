@@ -23,7 +23,7 @@ export type FloraGeo =
   | 'tortuosa' // árvore torta do cerrado: tronco escuro em zigue-zague, copas pequenas e ralas com os galhos à vista
   | 'scots' // pinheiro-silvestre: tronco nu e alaranjado, copa em nuvens chatas só no alto
   | 'birchbare' // bétula sem folhas: tronco branco e vassoura de ramos finos (o inverno)
-  | 'larch' // lariço: andares rasos e separados, com o tronco à vista entre eles (copa clara e rala)
+  | 'larch' // lariço: andares rasos de ramos pendentes (copa clara e leve)
   | 'arolla' // pinheiro-cembro: coluna densa e escura de topo arredondado, com mais de uma ponta (limite das árvores)
   // Onda 2 do estudo: as florações e as árvores que faltavam, e as dos temas novos.
   | 'ipe' // ipê em flor, sem folhas: galhos escuros abertos em taça e cachos de cor na ponta de cada um (a seca do cerrado)
@@ -757,7 +757,7 @@ export function flowerParts(geo: FlowerGeo | undefined, far = false): Part[] {
         const a = i * 2.4 + 0.5, d = 0.006 + (i % 3) * 0.006, h = 0.034 + ((i * 3) % 4) * 0.004, c = Math.cos(a), s = Math.sin(a);
         const top: V3 = [c * d, h, s * d], tip: V3 = [c * (d + 0.01), h - 0.004, s * (d + 0.01)];
         if (!far) parts.push({ geo: flat([c * d * 0.4 - s * 0.0011, 0, s * d * 0.4 + c * 0.0011], [c * d * 0.4 + s * 0.0011, 0, s * d * 0.4 - c * 0.0011], top, [top[0], h - 0.0024, top[2]], tip, top), color: LEAF });
-        parts.push({ geo: new THREE.ConeGeometry(far ? 0.008 : 0.0066, 0.0135, far ? 3 : 5, 1, true).translate(tip[0], tip[1] - 0.0062, tip[2]), color: '#fff', tint: 1, grad: [0.42, 0.98, tip[1] - 0.013, tip[1]] });
+        parts.push({ geo: new THREE.ConeGeometry(far ? 0.008 : 0.0066, 0.0135, far ? 3 : 5, 1, true).translate(tip[0], tip[1] - 0.0062, tip[2]), color: '#fff', tint: 1, grad: [0.6, 1.05, tip[1] - 0.013, tip[1]] });
       }
       for (let i = 0; i < (far ? 1 : 3); i++) parts.push(leafAt(i * 2.1 + 1.4, 0.013, 0.0036, 0.021));
       return parts;

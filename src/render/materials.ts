@@ -790,7 +790,8 @@ function decoMaterial(o: DecoOpts) {
     const joint = attribute('joint', 'vec4');
     const inst = hash(instanceIndex.add(43));
     const w = max(tint0.sub(1), 0);
-    const side: N = vec3(pose.y.negate(), 0, pose.x).normalize();
+    // Sem pose (a peça que cai, o fantasma e a pilha não a preenchem) a direção é zero: o pano fica parado em vez de virar NaN.
+    const side: N = vec3(pose.y.negate(), 0, pose.x).div(max(length(pose.xy), 1e-4));
     m.positionNode = displaced((p, t, now) => {
       const packed: N = now ? pose.z : pose.w;
       const graze = floor(packed).div(POSE_GRAZE).sub(POSE_LOW), step = fract(packed).sub(0.5).mul(Math.PI * 2);
