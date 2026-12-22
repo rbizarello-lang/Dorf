@@ -33,6 +33,7 @@ const ALL = [
   ['terra-view', '8'],
   ['entrepostos'],
   ['relief'],
+  ['serra'],
   ['ranges'],
   ['range-layer'],
   ['prop-layer'],

@@ -464,7 +464,9 @@ export function peakPerches(o: PeakShape): readonly [number, number, number][] {
       const x = (rng() * 2 - 1) * PEAK.r * 1.2, z = (rng() * 2 - 1) * PEAK.r * 1.2, y = peakTop(o, x, z);
       if (!(y > 0.05) || (o.snow && y > 0.3)) continue;
       const slope = Math.hypot(peakTop(o, x + e, z) - peakTop(o, x - e, z), peakTop(o, x, z + e) - peakTop(o, x, z - e)) / (2 * e);
-      if (slope < 1.1) list.push([x, y, z]);
+      // Nas famílias, nada na beira do paredão: meio passo para o lado e a planta ficaria no ar.
+      const edge = o.form && [[e, 0], [-e, 0], [0, e], [0, -e]].some(([dx, dz]) => Math.abs(peakTop(o, x + dx, z + dz) - y) > 0.03);
+      if (slope < 1.1 && !edge) list.push([x, y, z]);
     }
     perches.set(key, list);
   }

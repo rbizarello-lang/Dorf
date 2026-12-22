@@ -60,7 +60,7 @@ const kits = new Map<string, ArrayLike<number>>();
 const placed = (theme: Theme, d: TileBuild['decos'][number], far: boolean) => {
   const r = theme.relief!, id = `${theme.id} ${far}`;
   let kit = kits.get(id);
-  if (!kit) kits.set(id, (kit = peakGeometry({ snow: !!r.snow, crown: r.crown, foot: '#000', far }).attributes.position.array));
+  if (!kit) kits.set(id, (kit = peakGeometry({ snow: !!r.snow, crown: r.crown, form: r.form, foot: '#000', far }).attributes.position.array));
   const out = new Float64Array(kit.length), c = Math.cos(d.ry), n = Math.sin(d.ry);
   for (let i = 0; i < kit.length; i += 3) {
     const x = kit[i] * d.sx, z = kit[i + 2] * d.sz;

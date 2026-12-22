@@ -3358,9 +3358,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const toEdge = (q: V2): V2 => {
         if (!iceCell || !lakeStudy) return q;
         let [x, z] = q;
-        for (let e = 0; e < 6; e++) {
-          const [mx, mz] = edgeMid(e), gap = INR - (x * mx + z * mz) / INR;
-          if (edges[e] === T.Field && gap < 0.012) (x += (mx / INR) * gap), (z += (mz / INR) * gap);
+        // Três voltas: na quina, chegar a uma borda pode passar da outra.
+        for (let k = 0; k < 18; k++) {
+          const e = k % 6, [mx, mz] = edgeMid(e), gap = INR - (x * mx + z * mz) / INR;
+          if (gap < 0 || (edges[e] === T.Field && gap < 0.024)) (x += (mx / INR) * gap), (z += (mz / INR) * gap);
         }
         return [x, z];
       };
@@ -3756,7 +3757,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           // Chaminés de fada: parte das peças ganha o mosteiro escavado (`relief.monastery`), por um sorteio à parte (o resto não muda).
           const mon = rel.style === 'chamine' && !!rel.monastery && mulberry32((seed ^ RELIEF_SEED ^ 0x40a57) >>> 0)() < rel.monastery;
           if (rel.style === 'chamine') relief.apron = mon ? 0 : 0.45;
-          D(mon ? 'mosteiro' : 'peak', x, 0, z, ry, [sx, sy * (lv ? (lv.own === 1 ? 0.78 : 0.62) : 1), sz], vary(lr, tc(rel.rock ?? theme.rock), 0.08));
+          const low = lv ? (lv.own === 1 ? 0.78 : 0.62) : 1;
+          // O sopé encolhe junto: com a altura cheia ele afogava a serra do platô, e sobrava um domo liso com a ponta de fora.
+          if (rel.form && !reliefBase()) relief.apron = low;
+          D(mon ? 'mosteiro' : 'peak', x, 0, z, ry, [sx, sy * low, sz], vary(lr, tc(rel.rock ?? theme.rock), 0.08));
           reserved.push([x, z, reach * 0.85]);
           // O maciço alargado passa desse círculo nos cumes de fora: cada um guarda o lugar dele, senão nascia casa dentro da rocha.
           if (rel.style === 'serra' && !rel.granite && !reliefBase()) for (const [a, d, r] of PEAK_CONES) {
@@ -6216,6 +6220,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   // Morro e sopé da serra no próprio chão (`mound.ts`). A serra é posta pela cota do terreno sem o sopé, que cobre o pé dela.
   const mound = relief && !reliefBase() && (relief.apron ?? 1) > 0 ? moundOf(relief, moundGap(relief)) : undefined;
+  /** Plantas de prateleira que o sopé cobriu: saem com a clareira. */
+  const covered = new Set<Deco>();
   if (mound && relief!.kind === 'peak') for (const d of decos) if (d.key === 'peak' || d.perch) d.y -= mound(relief!.x, relief!.z);
   // Encostas: decalques, ruas e parcelas seguem a malha do chão; as casas ganham fundação; o resto da decoração assenta no ponto onde está.
   if (hill) {
@@ -6331,7 +6337,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const floor = d.key.startsWith('wall:') || d.key.startsWith('roof:') ? pads.get(x + ',' + z) : undefined;
       if (floor !== undefined) d.y = floor;
       // A árvore e a moita do morro decorativo sobem com ele (a cota do centro do morro), nunca abaixo do chão do próprio ponto.
-      else if (d.support) d.y = Math.max(d.y + hill.at(x, z), hill.at(d.x, d.z));
+      else if (d.support) {
+        const rock = d.y + hill.at(x, z), ground = hill.at(d.x, d.z);
+        if (d.perch && rel?.form && ground > rock) covered.add(d);
+        d.y = Math.max(rock, ground);
+      }
       else d.y += hill.at(x, z);
     }
     for (const [o, floor] of lifts) o.y = Math.max(o.y, floor);
@@ -6359,6 +6369,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (d.anim || d.key === 'peak' || d.key.startsWith('wall:') || d.key.startsWith('roof:')) continue;
       const h = at(d.x, d.z), y = face(d.x, d.z);
       // A da prateleira fica na rocha, salvo onde o sopé a cobre.
+      if (d.perch && rel?.form && y !== undefined && y > d.y) covered.add(d);
       if (d.perch) d.y = Math.max(d.y, y ?? d.y);
       else if (y !== undefined) d.y += Math.max(y - groundY(d.x, d.z) - (hill ? hill.at(d.x, d.z) : h), -h);
     }
@@ -6366,7 +6377,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Relevo por peça: o que foi posto depois do chão (decalques, ruas, praça) e a decoração sobem com o campo de altura, no ponto onde estão.
   if (hasSec) {
     for (let k = groundEnd; k < g.pos.length; k += 3) g.pos.a[k + 1] += liftAt(g.pos.a[k], g.pos.a[k + 2]);
-    for (const d of decos) d.y += liftAt(d.x, d.z);
+    for (const d of decos) {
+      const lift = liftAt(d.x, d.z);
+      // A planta da prateleira sobe com a rocha (a cota do centro da serra); onde o chão sobe mais que ela, some debaixo dele.
+      const rock = d.perch && rel?.form ? liftAt(relief!.x, relief!.z) : lift;
+      if (lift - rock > 0.02) covered.add(d);
+      d.y += rock;
+    }
     for (let k = 0; k < chimneys.length; k += 4) chimneys[k + 1] += liftAt(chimneys[k], chimneys[k + 2]);
   }
 
@@ -6549,6 +6566,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const { x: cx, z: cz, ry, sx, sz } = relief, c = Math.cos(ry), n = Math.sin(ry);
     for (let k = decos.length - 1; k >= 0; k--) {
       const o = decos[k], tree = o.key.startsWith('tree:');
+      if (covered.has(o)) decos.splice(k, 1);
       if (o.perch || (!tree && o.key !== 'rock')) continue;
       const dx = o.x - cx, dz = o.z - cz, t = serraReach(rel.form, (dx * c - dz * n) / sx, (dx * n + dz * c) / sz);
       if (t > CLEARING) continue;

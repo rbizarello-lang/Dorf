@@ -36,18 +36,18 @@ const chain = (...p: [number, number, number][]): Ridge[] => p.slice(1).map((b, 
 
 // Os cumes ficam nos cones de `PEAK_CONES` (as reservas, o sopé e a cordada contam com eles): o principal no meio, os ombros em
 // (0,21; 0,26), (-0,31; -0,19) e (0,19; -0,29).
-const ALP_CREST = chain([0.27, 0.33, 0.24], [0.2, 0.25, 0.47], [0.11, 0.13, 0.43], [-0.02, 0.01, 0.74], [-0.12, -0.07, 0.52], [-0.21, -0.14, 0.61], [-0.37, -0.23, 0.26]);
+const ALP_CREST = chain([0.27, 0.33, 0.1], [0.2, 0.25, 0.46], [0.11, 0.13, 0.43], [-0.02, 0.01, 0.74], [-0.12, -0.07, 0.52], [-0.21, -0.14, 0.61], [-0.37, -0.23, 0.12]);
 const ALP_SPURS: Ridge[] = [
-  [-0.02, 0.01, 0.72, 0.13, -0.18, 0.4], [0.13, -0.18, 0.4, 0.22, -0.34, 0.12], [-0.02, 0.01, 0.7, -0.17, 0.2, 0.34], [-0.17, 0.2, 0.34, -0.27, 0.36, 0.08],
-  [0.19, 0.24, 0.45, 0.39, 0.13, 0.12], [0.11, 0.13, 0.42, 0.02, 0.37, 0.12], [-0.21, -0.14, 0.59, -0.1, -0.38, 0.14], [-0.21, -0.14, 0.58, -0.44, 0.02, 0.12], [0.05, 0.07, 0.56, 0.31, -0.06, 0.13],
+  [-0.02, 0.01, 0.72, 0.13, -0.18, 0.4], [0.13, -0.18, 0.4, 0.22, -0.34, 0.04], [-0.02, 0.01, 0.7, -0.17, 0.2, 0.34], [-0.17, 0.2, 0.34, -0.27, 0.36, 0.02],
+  [0.19, 0.24, 0.45, 0.39, 0.13, 0.02], [0.11, 0.13, 0.42, 0.02, 0.37, 0.02], [-0.21, -0.14, 0.59, -0.1, -0.38, 0.04], [-0.21, -0.14, 0.58, -0.44, 0.02, 0.02], [0.05, 0.07, 0.56, 0.31, -0.06, 0.03],
 ];
-const CUESTA_CREST = chain([0.33, 0.4, 0.2], [0.21, 0.27, 0.46], [0.07, 0.09, 0.6], [-0.06, -0.03, 0.66], [-0.2, -0.12, 0.55], [-0.35, -0.2, 0.4], [-0.45, -0.28, 0.18]);
+const CUESTA_CREST = chain([0.31, 0.38, 0.08], [0.21, 0.27, 0.46], [0.07, 0.09, 0.6], [-0.06, -0.03, 0.66], [-0.2, -0.12, 0.55], [-0.35, -0.2, 0.4], [-0.43, -0.26, 0.06]);
 
 /** Ruído de crista, 0 a 1. */
 const ridged = (x: number, z: number) => 1 - Math.abs(vnoise(x, z));
 
 /** Queda côncava a partir da crista: em pé perto dela, mansa no tálus. */
-const fall = (d: number, steep: number) => (d < 0.1 ? steep * d : steep * 0.1 + (d - 0.1) * 1.05);
+const fall = (d: number, steep: number) => (d < 0.1 ? steep * d : steep * 0.1 + (d - 0.1) * 1.3);
 
 const FIELDS: Record<SerraForm, (x: number, z: number) => number> = {
   alpina(x0, z0) {
@@ -138,7 +138,7 @@ function triangulate(field: (x: number, z: number) => number, count: number): { 
   const RIM = 16;
   for (let k = 0; k < RIM; k++) {
     const a = (k / RIM) * Math.PI * 2 + 0.1, c = Math.cos(a), n = Math.sin(a);
-    let r = 0.62;
+    let r = 0.68;
     while (r > 0.2 && field(c * r, n * r) <= 0) r -= 0.01;
     pts.push({ x: c * r, y: -SINK, z: n * r });
   }
@@ -162,7 +162,7 @@ function triangulate(field: (x: number, z: number) => number, count: number): { 
         const u = ((B.z - C.z) * x + (C.x - B.x) * z) / det, v = ((C.z - A.z) * x + (A.x - C.x) * z) / det;
         if (u < 0 || v < 0 || u + v > 1) continue;
         // O que o sopé enterra pesa pouco: ali a malha pode ser grossa.
-        const err = Math.abs(grid[k] - u * A.y - v * B.y - (1 - u - v) * C.y) * (0.2 + 0.8 * smooth(grid[k], 0.06, 0.24));
+        const err = Math.abs(grid[k] - u * A.y - v * B.y - (1 - u - v) * C.y) * (0.4 + 0.6 * smooth(grid[k], 0, 0.2));
         if (err > e) (e = err), (at0 = k);
       }
       if (at0 >= 0) worst.push({ e, k: at0 });
@@ -181,11 +181,11 @@ function triangulate(field: (x: number, z: number) => number, count: number): { 
 
 /** As formas são desenhadas nos cones de `PEAK_CONES` e abertas aqui: o que passa do sopé tem de ser o grosso da serra. */
 const SPREAD = 1.18, RISE = 1.14;
-/** Altura do campo em que a rocha sai do sopé, mais ou menos: dali para baixo ela mergulha depressa, senão a barra pousa no capim como um pano. */
-const FOOT_LINE = 0.26, DIVE = 1.6;
+/** Altura do campo em que a rocha sai do sopé, mais ou menos: dali para baixo ela mergulha depressa, senão a barra pousa no capim como um pano. Os contrafortes da alpina chegam ao chão mais mansos. */
+const FOOT_LINE = 0.26, DIVE = 2.4, ALP_DIVE = 1.5;
 const shape = (form: SerraForm) => (x: number, z: number) => {
   const h = FIELDS[form](x / SPREAD, z / SPREAD) * RISE;
-  return h < FOOT_LINE ? FOOT_LINE - (FOOT_LINE - h) * DIVE : h;
+  return h < FOOT_LINE ? FOOT_LINE - (FOOT_LINE - h) * (form === 'alpina' ? ALP_DIVE : DIVE) : h;
 };
 const edges = new Map<SerraForm, number[]>();
 const NEAR_POINTS = 372, FAR_POINTS = 112;
@@ -245,15 +245,14 @@ export function serraGeometry(o: SerraOpts): THREE.BufferGeometry {
       c.r += (to.r * gain - c.r) * k, c.g += (to.g * gain - c.g) * k, c.b += (to.b * gain - c.b) * k;
       tn *= 1 - k;
     };
-    // O capim sobe pelo pé e pelos patamares, em línguas.
-    lay(foot, 1 - ramp(-0.05, 0.03, y + m1 * 0.05), 0.9 + m2 * 0.1);
-    lay(foot, ramp(0.5, 0.72, up + m1 * 0.12) * (1 - ramp(0.1, 0.27, y + m1 * 0.08 + curve * 0.04)), 0.9 + m2 * 0.1);
+    // O capim pega nos patamares baixos. O pé fica de rocha: onde o terreno cai, uma barra cor de capim lia como um pano estendido.
+    lay(foot, ramp(0.5, 0.72, up + m1 * 0.12) * ramp(0.06, 0.12, y) * (1 - ramp(0.16, 0.3, y + m1 * 0.08 + curve * 0.04)), 0.9 + m2 * 0.1);
     if (mist) lay(mist, (1 - ramp(0.02, 0.4, y)) * 0.7, 1);
     c.r /= 1 + (stone.r - 1) * tn, c.g /= 1 + (stone.g - 1) * tn, c.b /= 1 + (stone.b - 1) * tn;
     col.push(c.r, c.g, c.b);
     tint.push(tn);
     // Neve: assenta no alto e desce pelas calhas; a crista e o paredão a perdem. Mata: nos topos deitados, longe da beira do paredão.
-    hold.push(o.snow ? clamp(0.5 + (y / H - 0.6) * 1.05 + (up - 0.53) * 1.6 - curve * 0.4, 0, 1)
+    hold.push(o.snow ? clamp(0.5 + (y / H - 0.54) * 1.05 + (up - 0.46) * 1.6 - curve * 0.4, 0, 1)
       : o.canopy ? clamp(0.5 + (up - 0.66) * 1.7 + (y / H - 0.5) * 0.7 - Math.max(0, curve) * 0.2, 0, 1) : 0);
   }
 
