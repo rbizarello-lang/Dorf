@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { curve, loft, secX, secY, soften, sweep, type V3 } from './escultura';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { loft, secX, secY, soften, sweep, type V3 } from './escultura';
 
 // Oficina das figuras: gente, bichos, barcos e veículos (o que anda pelo mapa). Cada figura é desenhada em MILÉSIMOS da unidade do
 // jogo (o aldeão tem 50, a vaca 60 de comprimento), olhando para +x, com o pé em y = 0, e sai em três níveis de detalhe da MESMA
@@ -13,7 +14,7 @@ import { curve, loft, secX, secY, soften, sweep, type V3 } from './escultura';
 /** 0 = zoom aberto, 1 = vista de jogo, 2 = de perto. */
 export type Detail = 0 | 1 | 2;
 type Joint = [number, number, number, number];
-export type Range = { start: number; count: number };
+type Range = { start: number; count: number };
 
 const STILL: Joint = [0, 0, 0, 0];
 const tmp = new THREE.Color();
@@ -259,4 +260,32 @@ export class Figure {
   }
 }
 
-export { curve };
+/** Os três níveis da mesma figura numa geometria só; o lote desenha um trecho (`selectDetail`). Nasce na vista de jogo. */
+export function withLods(make: (d: Detail) => Figure, scale = 1): THREE.BufferGeometry {
+  const lods: Range[] = [];
+  let start = 0;
+  const g = mergeGeometries(([0, 1, 2] as const).map((d) => {
+    const part = make(d).build(scale), count = part.attributes.position.count;
+    lods.push({ start, count });
+    start += count;
+    return part;
+  }))!;
+  g.computeBoundingSphere();
+  g.userData.lods = lods;
+  g.setDrawRange(lods[1].start, lods[1].count);
+  return g;
+}
+
+/** Escolhe o trecho pela distância da câmera (já dividida pelo alcance da qualidade), com folga para não piscar no limite. */
+export function selectDetail(g: THREE.BufferGeometry, distance: number) {
+  const lods = g.userData.lods as Range[], was = lods.findIndex((r) => r.start === g.drawRange.start);
+  const level = distance < (was === 2 ? 5.4 : 5) ? 2 : distance < (was > 0 ? 16.6 : 16) ? 1 : 0;
+  if (level !== was) g.setDrawRange(lods[level].start, lods[level].count);
+}
+
+/** Um nível só, sem as juntas: para soldar a figura num kit parado (`deco`). */
+export function still(f: Figure, scale = 1) {
+  const g = f.build(scale);
+  g.deleteAttribute('joint');
+  return g;
+}

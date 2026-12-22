@@ -14,7 +14,6 @@ export function readBoardClarity(params: URLSearchParams | null) {
     tightBounds: !!params && blocks !== 'base',
     gardenStudy: !!pickQ('jardins', ['vivos']),
     herdBase: !!pickQ('rebanho', ['base']),
-    newFigures: !!pickQ('figuras', ['novo']),
     atmosphereStudy: !!pickQ('ambiente', ['novo']),
     foliageStudy: !!pickQ('folhagem', ['nova']),
     efficientWater: !!params && !pickQ('agua', ['base']),
@@ -29,10 +28,7 @@ const params = desktop ? new URLSearchParams(window.location.search) : null;
 const profile = readBoardClarity(params);
 export const { boardClarity, tileBounds, tightBounds, gardenStudy, efficientWater, warmZoom, greenLots, fieldLots } = profile;
 // A versão anterior continua disponível para comparação. No toque nada muda.
-const dairyHerd = desktop && !profile.herdBase;
-export const { atmosphereStudy, foliageStudy, newFigures } = profile;
-export function herdModel(animals: { kind: string; coat?: string }) {
-  if (dairyHerd && animals.coat === 'friesian') return 'cow';
-  if (newFigures && (animals.kind === 'sheep' || animals.kind === 'goat')) return animals.kind;
-  return undefined;
-}
+export const dairyHerd = desktop && !profile.herdBase;
+export const { atmosphereStudy, foliageStudy } = profile;
+/** Oficina de figuras (`kits/figura.ts`): gente, bichos, barcos e veículos esculpidos, em todo aparelho. `?figuras=base` volta aos de antes. */
+export const figures = typeof window === 'undefined' || new URLSearchParams(window.location?.search).get('figuras') !== 'base';

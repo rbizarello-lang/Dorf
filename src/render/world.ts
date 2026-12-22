@@ -31,7 +31,7 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
-import { boardClarity, fieldLots, foliageStudy, greenLots, warmZoom } from './boardClarity';
+import { boardClarity, fieldLots, figures, foliageStudy, greenLots, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -3270,7 +3270,6 @@ export class World {
     this.life.owner = undefined;
     this.setProps(p, b, m);
     rec.moversSig = this.moversSig(b, m);
-    if (rec.keys.includes('animal')) this.life.fitHerd(p.key, b.pos, b.groundEnd, m);
     this.setChimneys(p.key, b, m);
     this.setBeam(p.key, b, m);
     this.setAscents(p, b, m);
@@ -3759,7 +3758,6 @@ export class World {
       this.life.owner = undefined;
       rec.moversSig = mv;
     }
-    if (keys.includes('animal')) this.life.fitHerd(p.key, b.pos, b.groundEnd, m);
     // As chaminés seguem as casas de agora: o número delas pode ter mudado (a encosta muda onde a casa assenta), então a lista é refeita.
     this.setChimneys(p.key, b, m);
     this.setBeam(p.key, b, m);
@@ -4999,8 +4997,9 @@ export class World {
       // O mapa de sombra é redesenhado neste quadro, para o programa da sombra dos enfeites também compilar.
       this.shadowClock = Math.max(this.shadowClock, 0.25);
     }
-    // Aldeões só de perto, com o mesmo limiar da metade fina das plantas.
-    this.life.folkNear = this.rig.dist < 13 * reach;
+    // Peixes e fumaça do trem só de perto, com o mesmo limiar da metade fina das plantas; gente e quintal vão até a vista de jogo.
+    this.life.fineNear = this.rig.dist < 13 * reach;
+    this.life.folkNear = this.rig.dist < (figures ? 18 : 13) * reach;
     this.life.watch = !!LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase;
     this.life.night = U.night.value;
     this.life.phase = phaseOfTod(this.timeOfDay);

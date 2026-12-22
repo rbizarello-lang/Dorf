@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { boardClarity, foliageStudy, gardenStudy, newFigures } from './boardClarity';
+import { boardClarity, foliageStudy, gardenStudy } from './boardClarity';
 import {
   BRDF_GGX,
   BRDF_Lambert,
@@ -655,6 +655,8 @@ interface DecoOpts {
    * e muda com o ângulo câmera-sol-vento. O valor é a intensidade.
    */
   silk?: number;
+  /** Figura com juntas (atributos `joint` e `iPose`): pernas, pescoço, rodas e bielas; o pano da bandeira treme como no `flap`. */
+  joints?: boolean;
   /** Rocha (serras): estratos horizontais, pé mais escuro e encostas íngremes mais frias. */
   rock?: boolean;
   /** Normais da geometria (copas arredondadas em lib.ts), em vez da normal plana de cada face. */
@@ -716,6 +718,14 @@ function fireMaterial() {
   return m;
 }
 
+/** Pose das figuras (`iPose`): passos por radiano do pasto e o menor ângulo que cabe. */
+const POSE_GRAZE = 500, POSE_LOW = 0.5;
+/** Junta o ângulo do pasto (−0,5 a ~1,5 rad) e o do passo (qualquer, em volta) num número só. */
+export const packPose = (graze: number, step: number) => {
+  const turn = step / (Math.PI * 2) + 0.5;
+  return Math.max(0, Math.round((graze + POSE_LOW) * POSE_GRAZE)) + Math.min(0.9998, Math.max(0.0001, turn - Math.floor(turn)));
+};
+
 /** Material dos kits instanciados: cor por vértice × cor da instância (onde tint = 1), janelas acesas à noite. */
 function decoMaterial(o: DecoOpts) {
   const m = new LitMaterial({ roughness: o.roughness ?? 0.85, metalness: o.metalness ?? 0, flatShading: !o.smooth, side: o.side ?? THREE.FrontSide });
@@ -723,7 +733,7 @@ function decoMaterial(o: DecoOpts) {
   const i4 = o.packed ? attribute('iColor', 'vec4') : null;
   const tint0: N = c4 ? c4.w : attribute('tint', 'float');
   // Com `flap`, `tint` = 1 + peso nos vértices do pano: a cor lê `min(tint, 1)` e o tremular lê o resto.
-  const tint: N = o.flap ? min(tint0, 1) : tint0;
+  const tint: N = o.flap || o.joints ? min(tint0, 1) : tint0;
   const glow: N = i4 ? i4.w : attribute('glow', 'float');
   const iColor: N3 = i4 ? i4.xyz.mul(o.packed!) : attribute('iColor', 'vec3');
   // O índice muda ao emprestar uma copa a outro lote. A cor sorteada acompanha
@@ -761,22 +771,31 @@ function decoMaterial(o: DecoOpts) {
     // Gira só a cabeça ao redor do pescoço, no eixo em que a vaca está virada.
     // A base do pescoço fica dentro do tronco e o quadro anterior acompanha o giro.
     const pose = attribute('iGraze', 'vec4');
-    const feet = newFigures ? attribute('iFeet', 'vec4') : null;
     const neck = attribute('neck', 'float');
     m.positionNode = displaced((_p, _t, now) => {
       const angle = now ? pose.z : pose.w;
-      // A máscara também guarda a escala da espécie. O pivô acompanha o porte sem outro atributo.
-      const dx = positionGeometry.x.sub(feet ? neck.mul(0.021) : 0.021), dy = positionGeometry.y.sub(feet ? neck.mul(0.047) : 0.047);
+      const dx = positionGeometry.x.sub(0.021), dy = positionGeometry.y.sub(0.047);
       const c = cos(angle).sub(1), s = sin(angle);
       const forward = dx.mul(c).add(dy.mul(s));
       const up = dy.mul(c).sub(dx.mul(s));
-      const head = vec3(pose.x.mul(forward), length(pose.xy).mul(up), pose.y.mul(forward));
-      if (!feet) return head.mul(neck);
-      const pair = select(positionGeometry.x.lessThan(0), feet.xy, feet.zw);
-      const foot = select(positionGeometry.z.lessThan(0), pair.x, pair.y);
-      // A correção se extingue no joelho. O ventre, a cauda e o focinho ficam fora da máscara.
-      const leg = abs(positionGeometry.x).lessThan(0.03).and(abs(positionGeometry.z).greaterThan(0.003));
-      return head.mul(neck.greaterThan(0).select(1, 0)).add(vec3(0, select(leg, foot.mul(smoothstep(0.005, 0.015, positionGeometry.y).oneMinus()), 0), 0));
+      return vec3(pose.x.mul(forward), length(pose.xy).mul(up), pose.y.mul(forward)).mul(neck);
+    }, true);
+  } else if (o.joints) {
+    // Figuras (`kits/figura.ts`): cada vértice gira em torno do pivô dele (`joint.xy`) no plano do corpo, tanto quanto segue o pescoço
+    // (`z`) e o passo (`w`). `iPose` = [direção x, z (com a escala), pose de agora, a do quadro anterior]; a pose junta num número só o
+    // ângulo do pasto (parte inteira) e o do passo (fração), porque não cabe outro atributo de instância (`packPose`, life.ts).
+    const pose = attribute('iPose', 'vec4');
+    const joint = attribute('joint', 'vec4');
+    const inst = hash(instanceIndex.add(43));
+    const w = max(tint0.sub(1), 0);
+    const side: N = vec3(pose.y.negate(), 0, pose.x).normalize();
+    m.positionNode = displaced((p, t, now) => {
+      const packed: N = now ? pose.z : pose.w;
+      const graze = floor(packed).div(POSE_GRAZE).sub(POSE_LOW), step = fract(packed).sub(0.5).mul(Math.PI * 2);
+      const angle = graze.mul(joint.z).add(step.mul(joint.w));
+      const d = positionGeometry.xy.sub(joint.xy), c = cos(angle).sub(1), s = sin(angle);
+      const forward = d.x.mul(c).add(d.y.mul(s)), up = d.y.mul(c).sub(d.x.mul(s));
+      return vec3(pose.x.mul(forward), length(pose.xy).mul(up), pose.y.mul(forward)).add(flagFlap(p, t, w, side, inst, now));
     }, true);
   } else if (o.flap) {
     const inst = hash(instanceIndex.add(43));
@@ -894,7 +913,7 @@ function decoMaterial(o: DecoOpts) {
   // Cada janela acende num momento diferente do anoitecer.
   const lit = smoothstep(0, 0.25, U.night.mul(1.25).sub(hash(instanceIndex).mul(0.5)));
   // Superfícies grandes com brilho parcial (cúpulas e ornamentos) conservam cor; os focos pequenos continuam fortes.
-  let emissive: N3 = o.graze && newFigures ? vec3(0) : U.glow.mul(glow).mul(varying(lit, 'vLit')).mul(mix(float(1.35), float(2.6), step(0.9, glow)));
+  let emissive: N3 = U.glow.mul(glow).mul(varying(lit, 'vLit')).mul(mix(float(1.35), float(2.6), step(0.9, glow)));
   if (o.grounded) {
     // Os vidros são pares de triângulos no kit não indexado. Um índice por plano evita cortar o vidro em células.
     const seed = floor(vertexIndex.toFloat().div(6));
@@ -964,12 +983,14 @@ function decoMaterial(o: DecoOpts) {
   return m;
 }
 
-export type MatKey = 'deco' | 'dairy' | 'prop' | 'relief' | 'crag' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire';
+export type MatKey = 'deco' | 'figure' | 'dairy' | 'prop' | 'relief' | 'crag' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire';
 
 export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
   return {
     deco: decoMaterial({ facade: true, shingles: true, grounded: true, paint: 'wall', rimSun: 0.3, flap: true }),
-    dairy: decoMaterial(newFigures ? { graze: true, smooth: true, rimSun: 0.3 } : { facade: true, graze: true, grounded: true, paint: 'wall', rimSun: 0.3 }),
+    // Gente, bichos, barcos e veículos esculpidos (`kits/figura.ts`): normais do vértice, juntas e pouca neve (só o que fica parado a junta).
+    figure: decoMaterial({ joints: true, smooth: true, rimSun: 0.3, snow: 0.3 }),
+    dairy: decoMaterial({ facade: true, graze: true, grounded: true, paint: 'wall', rimSun: 0.3 }),
     // Enfeites parados numa malha só por região (`propLayer.ts`): os vértices já vêm no lugar, então nada aqui pode ler a altura
     // do vértice no kit (`grounded`); a oclusão do pé é escrita na cor do vértice.
     prop: decoMaterial({ facade: true, shingles: true, paint: 'wall', rimSun: 0.3, packed: PROP_COLOR_RANGE }),

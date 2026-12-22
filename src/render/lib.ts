@@ -25,7 +25,7 @@ import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as anc from './kits/ancias';
 import * as cid from './kits/cidade';
-import { viaductGeometry, viaductTrain, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
+import { VIA, viaductGeometry, viaductTrain, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
 import type { ViaductPlan, WallPlan } from '../core/wonderSpan';
 import { guardGeometry, wallGeometry as muralhaGeometry, type WallGeo } from './kits/muralha';
 import { alpeCenterParts, fenilGeometry, ibexGeometry, landwasserParts, marmotGeometry, raccardGeometry } from './kits/alpes';
@@ -34,8 +34,13 @@ import { camaraCenterParts, matosinhosParts } from './kits/minas';
 import * as edo from './kits/edo';
 import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, troncosTrim, type Chimney } from './kits/ianque';
 import { loft, sculpt, type V3 } from './kits/escultura';
-import { gardenStudy, herdModel, newFigures } from './boardClarity';
-import { herdGeometry } from './kits/dairyCow';
+import { dairyHerd, figures, gardenStudy } from './boardClarity';
+import { dairyCow } from './kits/dairyCow';
+import { beastFigure, hasFigure } from './kits/bichos';
+import { boatFigure, hasBoat } from './kits/barcos';
+import { still, withLods } from './kits/figura';
+import { folkFigure, type Tool } from './kits/gente';
+import { trainFigure, vehicleFigure, vehicleScale, type VehicleLook, type VehiclePart } from './kits/veiculos';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as cap from './kits/capadocia';
@@ -2399,7 +2404,16 @@ const BEAST_SCALE = 1.35;
  */
 const BEAST_CAP = 0.105;
 const BEAST_CAPS: Partial<Record<AnimalKind, number>> = { heron: 0.078, ibis: 0.072, deer: 0.095, rhea: 0.092, maned: 0.085, fox: 0.06, marmot: 0.05 };
-function beastGeometry(kind: AnimalKind): THREE.BufferGeometry {
+/**
+ * Escala das figuras esculpidas (`kits/figura.ts`), sobre os milésimos em que são desenhadas: a vaca fica com 0,1 de comprimento e o
+ * cavalo com 0,09 de altura, para o aldeão de 0,07. De longe o `Life` ainda as aumenta (`Life.grow`).
+ */
+const FIGURE = { beast: 1.15, small: 1.3, folk: 1.4, boat: 1.1 };
+const SMALL = new Set(['duck', 'hen', 'fox', 'marmot', 'dog', 'ibis', 'heron']);
+const beastFig = (kind: string, pied = false) => withLods((d) => beastFigure(kind, d, pied), SMALL.has(kind) ? FIGURE.small : FIGURE.beast);
+
+function beastGeometry(kind: AnimalKind, pied = false): THREE.BufferGeometry {
+  if (figures && hasFigure(kind)) return beastFig(kind, pied);
   const g = animalGeometry(kind);
   if (kind === 'scribe') return g;
   g.scale(BEAST_SCALE, BEAST_SCALE, BEAST_SCALE);
@@ -2749,7 +2763,7 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
 
 /** Aldeão com lanterna na mão, para a procissão dos easter eggs: a cor da instância tinge a camisa. */
 function lanternFolkGeometry(folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col): THREE.BufferGeometry {
-  const f = folkGeometry('hoe', folk, wood);
+  const f = folkKit('hoe', folk, wood);
   const lamp = kit([
     { geo: box(0.008, 0.01, 0.008, 0.018, 0.05, 0.012), color: '#ffd98a', glow: 1 },
     { geo: box(0.0015, 0.014, 0.0015, 0.018, 0.058, 0.012), color: '#2a2622' },
@@ -2763,7 +2777,7 @@ function lanternFolkGeometry(folk: { skin: string; hat: HatStyle; hatColor: stri
  * Aldeão de 0,05 de altura (0,07 depois da escala), olhando para +x, com o pé na origem: calça, camisa (cor da
  * instância), cabeça, chapéu do tema e a ferramenta do ofício.
  */
-function folkGeometry(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod' | 'walk' | 'basket' | 'watch' | 'plant', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
+function folkKit(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod' | 'walk' | 'basket' | 'watch' | 'plant', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
   const { skin, hat, hatColor } = folk;
   if (tool === 'plant') {
     // Quem planta ou colhe o arroz: de pé na lâmina, o tronco dobrado para a frente (+x), o chapéu de palha largo e cônico virado
@@ -2871,7 +2885,7 @@ function siteGeometries(theme: Theme): Record<string, THREE.BufferGeometry> {
     { geo: box(0.04, 0.004, 0.028, 0, 0.033), color: GOLD, glow: 0.3 },
   ];
   for (let i = 0; i < 5; i++) chest.push({ geo: cyl(0.006, 0.006, 0.002, 6, 0.035 + Math.cos(i * 2.4) * 0.015, 0, 0.02 + Math.sin(i * 2.4) * 0.015), color: GOLD });
-  const guard = animalGeometry(theme.animals.kind).clone().scale(1, 0.6, 1).rotateY(0.8).translate(-0.06, 0, 0.04);
+  const guard = (figures && hasFigure(theme.animals.kind) ? still(beastFigure(theme.animals.kind, 1), FIGURE.beast) : animalGeometry(theme.animals.kind)).clone().scale(1, 0.6, 1).rotateY(0.8).translate(-0.06, 0, 0.04);
   const relic = kit([
     { geo: box(0.06, 0.012, 0.06), color: rock },
     { geo: cyl(0.016, 0.02, 0.05, 6, 0, 0.012), color: rock, grad: [0.85, 1.05, 0.012, 0.062] },
@@ -3730,7 +3744,12 @@ export function instGeometry(base: THREE.BufferGeometry, cap: number, colors?: F
     g.userData.herd = base.userData.herd;
     g.setDrawRange(base.drawRange.start, base.drawRange.count);
     g.setAttribute('iGraze', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
-    if (newFigures) g.setAttribute('iFeet', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
+  }
+  // Figuras: o trecho do nível de detalhe é de cada lote, e a pose (pernas, pescoço, rodas) é de cada instância.
+  if (base.userData.lods) {
+    g.userData.lods = base.userData.lods;
+    g.setDrawRange(base.drawRange.start, base.drawRange.count);
+    g.setAttribute('iPose', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
   }
   const arr = new Float32Array(cap * 3).fill(1);
   if (colors) arr.set(colors.subarray(0, Math.min(colors.length, arr.length)));
@@ -4015,18 +4034,24 @@ export class Lib {
     }
     set('flower', kit(flowerParts(ug?.flower) ?? [{ geo: oct(0.014).translate(0, 0.024, 0), color: '#fff', tint: 1 }, { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.02, 0]), color: '#4f7a3a' }]));
     set('lily', kit(lilyParts(ug?.lily, ug?.lilyFlower) ?? [{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
-    const grazer = herdModel(theme.animals);
-    set('animal', grazer ? herdGeometry(grazer) : beastGeometry(theme.animals.kind));
+    const pied = theme.animals.coat === 'friesian';
+    set('animal', !figures && dairyHerd && pied ? dairyCow() : beastGeometry(theme.animals.kind, pied));
     // Fauna extra do tema: um kit por espécie (`fauna:<kind>`), o mesmo desenho do bicho de pasto.
     for (const f of theme.fauna ?? []) if (!this.geos.has(`fauna:${f.kind}`)) set(`fauna:${f.kind}`, beastGeometry(f.kind));
     // O tjalk anda em dois lotes, casco e velame (`boat:rig`), para o `Life` baixar o mastro sob a ponte levadiça.
     const lowerRig = theme.boat === 'tjalk' && theme.bridge?.style === 'draw';
-    set('boat', boatGeometry(theme.boat, theme.boatColors, lowerRig ? 'hull' : 'all'));
-    if (lowerRig) set('boat:rig', boatBody(theme.boat, theme.boatColors, 'rig'));
-    const v = vehicleGeometry(theme.vehicle, theme.vehicleColors, theme.animals.kind);
-    set('vehicle:head', v.head);
-    set('vehicle:car', v.car);
-    set('cargo', cargoGeometry());
+    const folk = theme.folk ?? { skin: '#c99a72', hat: 'none', hatColor: '#000' };
+    const boatFig = (part: 'all' | 'hull' | 'rig', crew = true) => (figures && hasBoat(theme.boat) ? withLods((d) => boatFigure(theme.boat, theme.boatColors, crew ? folk : null, part, d), FIGURE.boat) : null);
+    set('boat', boatFig(lowerRig ? 'hull' : 'all') ?? boatGeometry(theme.boat, theme.boatColors, lowerRig ? 'hull' : 'all'));
+    if (lowerRig) set('boat:rig', boatFig('rig') ?? boatBody(theme.boat, theme.boatColors, 'rig'));
+    const look: VehicleLook = { colors: theme.vehicleColors, folk, animal: theme.animals.kind, lantern: LANTERNS };
+    const vehicle = (kind: VehicleKind, part: VehiclePart, l = look) => (figures && vehicleFigure(kind, part, l, 0) ? withLods((d) => vehicleFigure(kind, part, l, d)!, vehicleScale(kind)) : null);
+    const vHead = vehicle(theme.vehicle, 'head');
+    const v = vHead ? null : vehicleGeometry(theme.vehicle, theme.vehicleColors, theme.animals.kind);
+    set('vehicle:head', vHead ?? v!.head);
+    set('vehicle:car', vehicle(theme.vehicle, 'car') ?? v!.car);
+    // Carga por cima do vagão (caixotes); no trem esculpido o último vagão já é o de carga.
+    set('cargo', vehicle(theme.vehicle, 'load') ?? cargoGeometry());
     // Peças de chão do prado (Theme.groundKits): `ground:<kit>`.
     for (const g of theme.groundKits ?? []) {
       if (this.geos.has(`ground:${g.kit}`)) continue;
@@ -4037,7 +4062,7 @@ export class Lib {
       if (x.kind !== 'evento') continue;
       if (x.event === 'maria-fumaca' && !this.geos.has('egg:trem')) {
         const t = vehicleGeometry('steam', ['#2c2a28', '#b5502f'], theme.animals.kind);
-        set('egg:trem', mergeGeometries([t.head, t.car.clone().translate(-0.078, 0, 0), t.car.clone().translate(-0.156, 0, 0)])!);
+        set('egg:trem', figures ? withLods((d) => trainFigure(['#a8432c', '#2c2a28'], folk, d), vehicleScale('steam')) : mergeGeometries([t.head, t.car.clone().translate(-0.078, 0, 0), t.car.clone().translate(-0.156, 0, 0)])!);
       }
       if (x.event === 'festa-junina' && !this.geos.has('egg:balao')) set('egg:balao', balloonGeometry());
     }
@@ -4071,8 +4096,10 @@ export class Lib {
     this.span = span ? { colors: theme.wonder!.colors, rock: theme.rock, win: theme.window, wall: theme.wonder!.spanColors ?? ['#8e8a82', '#4b5056', '#9b3326'], peak: null } : null;
     if (span === 'viaduto') {
       const t = viaductTrain(PRIMS, theme.wonder!.colors[2], theme.window);
-      set('wonder:loco', t.loco);
-      set('wonder:car', t.car);
+      // O trem esculpido, parado (sem biela que gira) e na bitola do viaduto.
+      const mini = (part: VehiclePart) => still(vehicleFigure('steam', part, { ...look, colors: [String(theme.wonder!.colors[2]), '#30343a'] }, 1)!, VIA.gauge / 0.0165);
+      set('wonder:loco', figures ? mini('head') : t.loco);
+      set('wonder:car', figures ? mini('car') : t.car);
       // A montanha do túnel é a serra do próprio tema (a mesma das peças), com a cor da rocha já na malha: a instância da maravilha tem
       // outra cor.
       const pk = this.geos.get('peak');
@@ -4088,7 +4115,7 @@ export class Lib {
       }
     }
     if (span === 'muralha') set('muralha:guard', guardGeometry(PRIMS, this.span!.wall[2]));
-    const folk = theme.folk ?? { skin: '#c99a72', hat: 'none', hatColor: '#000' };
+    const folkGeometry = (t: Tool, f: typeof folk, wood: string) => (figures ? withLods((d) => folkFigure(t, f, wood, d), FIGURE.folk) : folkKit(t, f, wood));
     for (const t of ['axe', 'hoe', 'sack', 'walk', 'basket', 'watch'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;
@@ -4101,17 +4128,17 @@ export class Lib {
     if (det?.washer) set('folk:wash', folkGeometry('wash', folk, theme.trunk));
     if (det?.stalls?.length) set('folk:plain', folkGeometry('plain', folk, theme.trunk));
     if (det?.fisher || theme.iceFields) set('folk:rod', folkGeometry('rod', folk, theme.trunk));
-    if (det?.hens) set('yard:hen', henGeometry());
-    if (det?.dog) set('yard:dog', dogGeometry());
+    if (det?.hens) set('yard:hen', figures ? beastFig('hen') : henGeometry());
+    if (det?.dog) set('yard:dog', figures ? beastFig('dog') : dogGeometry());
     // Vida no arrozal (Theme.terraces.paddy ou Theme.paddyFields.life): quem planta na lâmina, a garça parada nela e o varal de secagem do talhão colhido.
     const paddy = theme.terraces?.paddy ?? theme.paddyFields?.life;
     if (paddy?.planter) set('folk:plant', folkGeometry('plant', folk, theme.trunk));
-    if (paddy?.heron) set('wade:heron', heronGeometry());
+    if (paddy?.heron) set('wade:heron', figures ? beastFig('heron') : heronGeometry());
     if (paddy?.racks) {
       set('hazakake', rice.hazakakeGeometry(PRIMS, paddy.racks[0], paddy.racks[1]));
       this.softKeys.add('hazakake');
     }
-    set('egg:folk', lanternFolkGeometry(folk, theme.trunk));
+    set('egg:folk', figures ? folkGeometry('watch', folk, theme.trunk) : lanternFolkGeometry(folk, theme.trunk));
     // Cordada (Theme.ascent): o marco de pedras no ombro da serra, os montanhistas e a corda entre eles.
     if (theme.ascent) {
       set('cairn', cairnGeometry());
@@ -4119,13 +4146,13 @@ export class Lib {
       set('rope', ropeGeometry());
     }
     // Batedor do começo da partida: um aldeão montado no animal do tema (a instância tinge os dois).
-    set('scout', mergeGeometries([animalGeometry(theme.animals.kind), folkGeometry('sack', folk, theme.trunk).translate(0, 0.022, 0)])!);
+    set('scout', vehicle('caravan', 'head') ?? mergeGeometries([animalGeometry(theme.animals.kind), folkKit('sack', folk, theme.trunk).translate(0, 0.022, 0)])!);
     for (const [k, g] of Object.entries(siteGeometries(theme))) set(k, g);
     for (const [k, g] of Object.entries(workedGeometries(theme))) set(k, g);
     for (const [k, g] of Object.entries(fishingGeometries(theme))) set(k, g);
     // Barco de pesca ancorado no cais: o casco do tema, sem a bandeira dos que viajam.
     // Leva a lanterna de popa acesa à noite (estudo da luz): o cais vira um ponto de luz na água.
-    set('moored', LANTERNS ? mergeGeometries([boatBody(theme.boat, theme.boatColors), kit(hangLantern(-0.04, 0.012, 0, 0.024))])! : boatBody(theme.boat, theme.boatColors));
+    set('moored', boatFig('all', false) ?? (LANTERNS ? mergeGeometries([boatBody(theme.boat, theme.boatColors), kit(hangLantern(-0.04, 0.012, 0, 0.024))])! : boatBody(theme.boat, theme.boatColors)));
     // Marco do miolo da vila (A6): o mais alto do tema, acima de 1,6 vez a casa mais alta de todas as eras. Medido por último.
     const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
     this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
@@ -4164,6 +4191,7 @@ export class Lib {
   }
 
   material(key: string): THREE.Material {
+    if (this.geos.get(key)?.userData.lods) return this.mats.figure;
     if (key === 'animal' && this.geos.get(key)?.userData.herd) return this.mats.dairy;
     if (key === 'fire') return this.mats.fire;
     if (key === 'tree:crystal') return this.mats.crystal;

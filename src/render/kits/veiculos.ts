@@ -10,8 +10,12 @@ import { person, type Folk } from './gente';
 
 const COAL = '#26241f', STEEL = '#8d9196', BRASS = '#d0a548', TIRE = '#4a4d50', WOOD = '#7a5a3c', DARK = '#33291f', LAMP = '#ffd98a', PANE = '#ffe2a8';
 
-/** Raio que dita o passo: quem anda `d` gira `d / ROLL` (as rodas de peso 1 têm este raio). */
-export const ROLL = { steam: 0.0105, coach: 0.0075, cart: 0.017, oxcart: 0.017 };
+/** Escala do kit no jogo, sobre os milésimos do desenho. Raio que dita o passo, já nela: quem anda `d` gira `d / ROLL` (as rodas de peso 1 têm este raio). */
+const VEHICLE_SCALE = 1.3, TRAIN_SCALE = 2;
+/** Meia bitola do trilho desenhado na peça (`tileBuilder`): o meio da bandagem das rodas do trem na escala dele. */
+export const RAIL_GAUGE = 0.0165 * TRAIN_SCALE;
+export const ROLL = { steam: 0.0105 * TRAIN_SCALE, coach: 0.0075 * TRAIN_SCALE, cart: 0.017 * VEHICLE_SCALE, oxcart: 0.017 * VEHICLE_SCALE };
+export const vehicleScale = (kind: string) => (kind === 'steam' ? TRAIN_SCALE : VEHICLE_SCALE);
 
 const drum = (r0: number, r1: number, len: number, x: number, y: number, n: number, z = 0) => new THREE.CylinderGeometry(r1, r0, len, n, 1, false).rotateZ(-Math.PI / 2).translate(x, y, z);
 /** Vidro nas duas laterais. */
@@ -133,10 +137,10 @@ export function coach(f: Figure, main: string, det: string) {
 
 const bogies = (f: Figure) => {
   for (const s of [1, -1]) for (const x of [-22, 22]) {
-    if (f.far) f.at(x, 7.5, 0, 1, () => f.add(new THREE.CylinderGeometry(7.5, 7.5, 2.4, 6).rotateX(Math.PI / 2).translate(x, 7.5, s * 14.6), TIRE));
+    if (f.far) f.at(x, 7.5, 0, 1, () => f.add(new THREE.CylinderGeometry(7.5, 7.5, 2.4, 6).rotateX(Math.PI / 2).translate(x, 7.5, s * 16.2), TIRE));
     else {
-      f.wheel(x, 7.5, s * 14.6, 7.5, 2.4, TIRE, '#6b6e71', 6);
-      f.box(13, 1.8, 1.4, x, 9.8, s * 16.6, COAL);
+      f.wheel(x, 7.5, s * 16.2, 7.5, 2.4, TIRE, '#6b6e71', 6);
+      f.box(13, 1.8, 1.4, x, 9.8, s * 18.2, COAL);
     }
   }
 };
@@ -327,4 +331,16 @@ export function vehicleFigure(kind: string, part: VehiclePart, { colors: [main, 
     case 'caravan': if (part === 'load') return null; packBeast(f, pack, main, det, part === 'head' ? folk : null); return f;
     default: return null;
   }
+}
+
+/** Quanto cada carro vai atrás de quem puxa, em unidades do jogo. */
+export const TRAIN: Record<string, readonly number[]> = Object.fromEntries(Object.entries({ steam: [88, 164], cart: [56], oxcart: [146], sled: [80], caravan: [86, 172] }).map(([k, v]) => [k, v.map((x) => (x * vehicleScale(k)) / 1000)]));
+
+/** Trem inteiro numa figura só (a maria-fumaça que passa num segredo): locomotiva, carro de passageiros e vagão. */
+export function trainFigure(colors: [string, string], folk: Folk, d: Detail) {
+  const f = new Figure(d);
+  locomotive(f, colors[0], colors[1], folk);
+  f.place(-88, 0, 0, 1, () => coach(f, colors[0], colors[1]));
+  f.place(-164, 0, 0, 1, () => wagon(f, colors[1]));
+  return f;
 }
