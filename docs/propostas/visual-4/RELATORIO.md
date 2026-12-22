@@ -81,3 +81,61 @@ Pranchas (antes à esquerda, depois à direita, semente 11, 45 peças): `temas-7
 **Descartado:** a primeira versão do entorno, com manchas de cor fortes, lia como água no Brasil e na Provença e alaranjava a Nova Inglaterra. O relevo pela luz ficou no lugar das manchas.
 
 **Armadilha:** nó TSL calculado pela primeira vez dentro de um `If` deixou o entorno preto, e um `toVar()` sem uso é descartado. O que os ramos dividem nasce por atribuição a uma `property`.
+
+# Leva 4: bichos e marcos
+
+22/12/2026. Só cor, sem mudar forma, tamanho, quantidade nem sorteio. Volta com `?bichos=base` ou `#bichos=base`.
+
+- **Cores nos temas** (as antigas em `Theme.coresBefore`): cada bicho se afasta em claro ou escuro do chão em que vive; pilone caiado (`markTints`), igrejas de tufo claro com capuz escuro, chaminé de fada, borie e hazakake mais escuros. Cores fixas de gato, íbis, lago das carpas e abadia nos kits.
+- **Clareado à distância** (material `figure`): a cor não bastava nos claros (zebu 8,4 → 10, ovelha na própria luz do prado). O que é claro ganha luz entre 9 e 18 de distância; de perto, à noite e na neve, nada muda. Sem leitura de textura, draw call ou atributo novo. Vale também para velas e roupas claras, que usam o mesmo material.
+
+**Medida** (média de |ΔL*| com e sem o item, nos pixels mudados dentro da caixa projetada, mediana das instâncias; semente 11, 45 peças, 1280x720, dia, WebGL2 por software). Alvo: 14 para bicho, 16 para marco e segredo. Os itens têm de 5 a 40 pixels: uma repetição varia uns 2 pontos (os bichos param em outro lugar).
+
+| Tema | Item | Antes | Depois |
+|---|---|---|---|
+| Holanda | ovelha | 10,6 | 18,0 |
+| Holanda | vaca | 12,0 | 15,2 |
+| Holanda | cavalo | 9,7 | 17,2 |
+| Holanda | pato | 6,1 | 23,5 |
+| Egito | burro | 12,1 | 15,0 |
+| Egito | boi | 15,4 | 15,4 |
+| Egito | pilone | 12,3 | 16,0 |
+| Egito | gato (segredo) | 14,0 | 23,0 |
+| Egito | íbis (segredo) | 10,2 | 9,9 |
+| Oriente | búfalo do pasto | 16,9 | 24,1 |
+| Oriente | búfalo do campo | 10,5 | 14,8 |
+| Oriente | garça do arrozal | 10,7 | 17,3 |
+| Oriente | hazakake | 5,7 | 18,0 |
+| Oriente | lago das carpas | 12,1 | 27,8 |
+| Brasil | zebu | 8,4 | 12,6 |
+| Brasil | ema | 13,9 | 14,4 |
+| Brasil | tamanduá | 12,7 | 18,7 |
+| Brasil | ermida | 15,7 | 15,5 |
+| Inverno | rena | 13,9 | 15,0 |
+| Inverno | troll | 17,4 | 16,9 |
+| Alpes | vaca | 15,5 | 17,5 |
+| Alpes | cabrito-montês | 12,6 | 13,8 |
+| Alpes | pato | 8,4 | 15,1 |
+| Alpes | marmota | 22,6 | 22,2 |
+| Provença | ovelha | 10,2 | 14,0 |
+| Provença | cabra | 10,8 | 16,4 |
+| Provença | borie | 5,5 | 14,8 |
+| Provença | pombal | 15,4 | 15,5 |
+| Provença | abadia (segredo) | 9,5 | 13,1 |
+| Nova Inglaterra | vaca | 12,9 | 18,6 |
+| Capadócia | cabra | 12,6 | 16,0 |
+| Capadócia | burro | 12,6 | 15,2 |
+| Capadócia | igreja de tufo | 13,9 | 18,1 |
+| Capadócia | chaminé de fada | 10,3 | 15,9 |
+
+**Abaixo do alvo:** íbis do Egito (cerca de 10: o kit é quase todo poça e papiro) e as árvores anciãs (sicômoro, oliveira e plátano, cerca de 12: copa sobre mata, não mexidas). Cabrito-montês, ermida, pombal, abadia, nilômetro e pilone ficam no limite. Esfinge, pirâmide, cairn e a garça da margem do Oriente não apareceram nesse tabuleiro e não foram medidos (cores deles sem mudança).
+
+Sem medida em GPU real nem rodada de WebGPU.
+
+Prancha: `bichos-e-marcos.jpg` (Brasil e Provença, recorte da vista de jogo, antes à esquerda). Brasil e Provença foram medidos na versão final. Os outros são da primeira versão, com o clareado mais forte (0,95, hoje 0,7) e a chaminé de fada mais escura: os bichos claros e a chaminé ficam um pouco abaixo do número da tabela. O clareado baixou porque ovelha e zebu liam como pontos brancos fortes.
+
+**No mesmo PR:**
+
+- **Pé das montanhas** (`paintedFoot`, `RANGE.footFar`, `RANGE.ring`): o pé dos maciços usa a cor média do entorno pintado e volta ao fundo na mesma distância que ele. Antes ficava um anel claro em volta de cada montanha. Volta com `#campo=base`. Prancha: `pe-das-montanhas.jpg`.
+- **Conserto:** a variação fina do gelo e do arrozal (`fine` e `grain` no material do chão) nascia dentro do ramo das tulipas e lia zero nos outros temas.
+- A relva da falésia da várzea do Egito (leva 3, `floodplain.field`) não tem chave própria.

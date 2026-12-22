@@ -182,6 +182,10 @@ export const chamonix: Theme = {
     fence: ['#7a5a3e', '#8a6a4a'],
   },
   animals: { kind: 'cow', colors: ['#643e2e', '#825c45', '#e1d8c7'] },
+  // Bichos e marcos que sumiam no chão na vista de jogo (leva 4); `?bichos=base` repõe estas cores de antes.
+  coresBefore: {
+    fauna: { duck: ['#f1ece0', '#8a7a62', '#6a7458'], ibex: ['#8a6a4c', '#9a7a58', '#7a5c44'] },
+  },
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'grou', colors: ['#9fa1a1', '#2a2826', '#b8302a'], n: [9, 15], every: 60 },
   skyBirds: { kit: 'gralha', colors: ['#15161a', '#1f2026', '#f0cc3c'] },
@@ -189,9 +193,9 @@ export const chamonix: Theme = {
   fauna: [
     { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], time: 'tarde', where: 'floresta', chance: 0.14 },
     { kind: 'fox', weight: 1, colors: ['#a45b33', '#bb7341'], time: 'tarde', where: 'prado', chance: 0.12 },
-    { kind: 'duck', weight: 1, colors: ['#f1ece0', '#8a7a62', '#6a7458'], time: 'dia', where: 'agua', chance: 0.35 },
+    { kind: 'duck', weight: 1, colors: ['#473524', '#30241a', '#54422e'], time: 'dia', where: 'agua', chance: 0.35 },
     // A cabra-montês e a marmota de sentinela, de dia no prado alpino (a raposa fica com a tarde).
-    { kind: 'ibex', weight: 1, colors: ['#8a6a4c', '#9a7a58', '#7a5c44'], time: 'dia', where: 'prado', chance: 0.2 },
+    { kind: 'ibex', weight: 1, colors: ['#5c4432', '#6a503a', '#4e382a'], time: 'dia', where: 'prado', chance: 0.2 },
     { kind: 'marmot', weight: 1.2, colors: ['#9a7650', '#876443', '#a88860'], time: 'dia', where: 'prado', chance: 0.2 },
   ],
   ambience: [{ kind: 'agua', weight: 0.75 }, { kind: 'aves', weight: 0.6 }, { kind: 'sinos', weight: 0.28 }],

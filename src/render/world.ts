@@ -844,6 +844,9 @@ export class World {
     ratio(v.wash.value, look.wash);
   }
 
+  /** Quanto além do raio explorado o entorno pintado começa a voltar ao fundo (`makeVoidMaterial`): o pé dos maciços muda junto. */
+  private ringLead = 7;
+
   /** O tema tem cordilheira e ela pode aparecer (a base de maquete e `?serras=0` a tiram). */
   private rangeOn(theme: Theme | undefined = this.theme) {
     return !!theme?.relief?.range && this.rangeEnabled && !this.mini.base;
@@ -863,7 +866,32 @@ export class World {
     else RANGE.foot.value.copy(this.voidU.sandCol.value);
     RANGE.footEmit.value = veil ? 0.6 : mode === 'pergaminho' ? 0.62 : 0.45 * day;
     RANGE.moon.value = 0;
+    RANGE.footFar.value.copy(RANGE.foot.value);
+    if (!veil && mode !== 'mar' && this.voidU.look.value && U.campo.value) this.paintedFoot(mode);
     if (NIGHT_FRAME.on) this.nightFrame(mode, veil);
+  }
+
+  /**
+   * O pé no entorno pintado (`Theme.surroundLook`): a cor média do lugar perto do tabuleiro (`foot`) e a do fundo longe dele
+   * (`footFar`), pela mesma conta e na mesma passagem do material do vazio; com a cor lisa ficava um anel claro em volta do maciço.
+   */
+  private paintedFoot(mode: string) {
+    const v = this.voidU;
+    const night = Math.min(1, U.night.value);
+    const paper = mode === 'pergaminho';
+    const lit = paper ? 0.4 : 0.5, emit = paper ? 0.62 : 0.45 * (1 - 0.7 * night);
+    const tone = footColor.setRGB(1, 1, 1).lerp(v.tintA.value, v.patch.value * 0.5);
+    const near = RANGE.foot.value, far = RANGE.footFar.value;
+    if (paper) {
+      far.copy(v.bg.value).multiply(tmpColor.setRGB(1.06, 1.007, 0.91));
+      near.copy(far).multiply(v.wash.value).multiply(tone);
+    } else {
+      near.copy(v.sandCol.value).multiply(tone);
+      far.copy(near).lerp(tmpColor.copy(v.bg.value).multiplyScalar(0.95), 0.8);
+    }
+    this.ringLead = paper ? 7 : 6;
+    for (const c of [near, far]) c.multiply(v.landDim.value).multiplyScalar(lit + emit);
+    RANGE.footEmit.value = emit / (lit + emit);
   }
 
   /**
@@ -882,6 +910,7 @@ export class World {
       // De noite o fundo já é escuro; na hora dourada ele é creme, e o alvo é a água do largo.
       tmpColor.copy(v.deep.value).lerp(v.bg.value, 0.35 + 0.65 * k).multiplyScalar(1 - 0.4 * k);
       RANGE.foot.value.lerp(tmpColor, Math.max(0.7 * k, 0.85 * gold));
+      RANGE.footFar.value.copy(RANGE.foot.value);
       RANGE.veil.value = 1 - Math.max(0.35 * k, 0.45 * gold);
       return;
     }
@@ -901,6 +930,7 @@ export class World {
     }
     c.multiply(v.landDim.value).multiplyScalar(lit + emit);
     RANGE.foot.value.lerp(c, k);
+    RANGE.footFar.value.lerp(c, k);
     RANGE.footEmit.value = THREE.MathUtils.lerp(RANGE.footEmit.value, emit / (lit + emit), k);
   }
 
@@ -3608,6 +3638,7 @@ export class World {
     if (this.ascents.waiting) this.ascents.tickAscents(dt);
     this.skyDriver.stepSky(realDt);
     this.voidU.radius.value += (this.voidGoal - this.voidU.radius.value) * Math.min(1, realDt / 1.2);
+    RANGE.ring.value.set(this.voidU.center.value.x, this.voidU.center.value.y, this.voidU.radius.value + this.ringLead, 10);
     if (this.maquete && this.mini.base) {
       // A moldura persegue o círculo da fronteira mais depressa que o entorno desbota (a casa vazia nova não pode ficar de fora).
       // Mapa montado de uma vez (carregar, desfazer, `?auto`): ela já nasce no lugar, sem atravessar as peças enquanto cresce.

@@ -107,6 +107,8 @@ export const egito: Theme = {
   landmarkScale: 1.7,
   landmarkChance: 0.12,
   landmarkColors: ['#e8d3a0', '#c9a24a', '#2a4b8d'],
+  // Pilone caiado, como os do Novo Império: o arenito cor de areia sumia na duna. As faixas pintadas seguem em ocre e lápis-lazúli.
+  markTints: { e6bd80: 'fffaee' },
   window: '#ffcf7a',
   mill: 'granary',
   // Portal de pilone onde a trilha encosta na vila (não pontua). Sem ponte: o Egito antigo cruzava o Nilo de barco.
@@ -182,7 +184,7 @@ export const egito: Theme = {
     meadow: 0.3,
     fence: ['#c9a86a', '#b8935a'],
   },
-  animals: { kind: 'donkey', colors: ['#8a7a68', '#7a6a5a', '#9a8a76'] },
+  animals: { kind: 'donkey', colors: ['#4e4036', '#3c3028', '#5e5044'] },
   // Gado de chifres de lira nos pastos de várzea, ibis e crocodilo na margem do Nilo (só de dia, o crocodilo toma sol).
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'ibis', colors: ['#f1ede4', '#1d1a18', '#2a2522'], n: [7, 11] },
@@ -193,6 +195,8 @@ export const egito: Theme = {
     { kind: 'ibis', weight: 0.65, colors: ['#f4f0e6', '#ece6d8'], time: 'dia', where: 'margem', chance: 0.4 },
     { kind: 'crocodile', weight: 0.35, colors: ['#5f7a4a', '#6b8452', '#586a40'], time: 'dia', where: 'margem', chance: 0.4 },
   ],
+  // Bichos e marcos que sumiam no chão na vista de jogo (leva 4); `?bichos=base` repõe estas cores de antes.
+  coresBefore: { animals: ['#8a7a68', '#7a6a5a', '#9a8a76'], markTints: null },
   // Shaduf na margem: a água do Nilo levada ao campo.
   irrigation: true,
   // Várzea: o chão perto do Nilo fica verde, e a lavoura guarda parte da cor da terra; longe do rio vale a duna de `ground`. Até 22/12/2026

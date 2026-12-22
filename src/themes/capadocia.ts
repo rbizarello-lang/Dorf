@@ -171,16 +171,22 @@ export const capadocia: Theme = {
     meadow: 0.45,
     fence: ['#a8907a', '#9a8068'],
   },
-  animals: { kind: 'goat', colors: ['#3a302a', '#e8dcc8', '#8a6a4a'] },
+  animals: { kind: 'goat', colors: ['#221a16', '#fbf3e2', '#543420'] },
+  // Igrejas de tufo claro com o capuz escuro de basalto, como as de Göreme: no tom do chão elas se perdiam na vista de jogo.
+  markTints: { bb805a: 'd4aa82', d5a276: 'f0d6b0', e3ba84: 'fae4be', e9bd8e: 'fdeac8', d8ad83: 'f4dcb8', '714334': '48281e', '92583b': '6a3a2a' },
+  // Bichos e marcos que sumiam no chão na vista de jogo (leva 4); `?bichos=base` repõe estas cores de antes.
+  coresBefore: {
+    animals: ['#3a302a', '#e8dcc8', '#8a6a4a'], fauna: { donkey: ['#8a7a6a', '#6a5a4a', '#a89a8a'] }, ground: { chamine: ['#e2bc98', '#dcaa82', '#e8c8a8'] }, markTints: null,
+  },
   // Agulhas de tufo soltas no prado: a paisagem das chaminés de fada vai além das peças com relevo.
-  groundKits: [{ kit: 'chamine', chance: 0.45, colors: ['#e2bc98', '#dcaa82', '#e8c8a8'], count: [1, 1] }],
+  groundKits: [{ kit: 'chamine', chance: 0.45, colors: ['#c18c69', '#b67f5d', '#ca9774'], count: [1, 1] }],
   // Anacronismo pedido pelo Roger: os balões da Capadócia de hoje, à deriva no vento da manhã.
   balloons: { colors: ['#d23a2a', '#e8a62b', '#2f6fb8', '#3f9a5a', '#9a4ea8', '#e46a2a'], n: [4, 6] },
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   skyBirds: { kit: 'pombo', colors: ['#8e939c', '#3c3e44', '#5d7c6c'] },
   birdsAdded: ['skyBirds'],
   fauna: [
-    { kind: 'donkey', weight: 1, colors: ['#8a7a6a', '#6a5a4a', '#a89a8a'], time: 'dia', where: 'prado', chance: 0.18 },
+    { kind: 'donkey', weight: 1, colors: ['#4c4036', '#3a3028', '#5e5248'], time: 'dia', where: 'prado', chance: 0.18 },
     { kind: 'camel', weight: 0.4, colors: ['#b8946a', '#a8845a'], time: 'tarde', where: 'prado', chance: 0.1 },
   ],
   ambience: [{ kind: 'vento', weight: 0.4 }, { kind: 'aves', weight: 0.6 }, { kind: 'cigarras', weight: 0.5 }, { kind: 'sinos', weight: 0.22 }],

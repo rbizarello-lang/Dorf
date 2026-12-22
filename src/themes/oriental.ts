@@ -157,7 +157,11 @@ export const oriental: Theme = {
   // ao lado dos outros oito temas): a água é o chão do próprio campo, com as taipas finas numa grade que atravessa as peças.
   paddyFields: {
     water: '#44706a', bund: '#6c774d',
-    life: { planter: 0.4, heron: { chance: 0.3, colors: ['#f4f6f2', '#eef2ee'] }, racks: ['#8a6a48', '#d6b45a'] },
+    life: { planter: 0.4, heron: { chance: 0.3, colors: ['#f4f6f2', '#eef2ee'] }, racks: ['#46301e', '#744c14'] },
+  },
+  // Bichos e marcos que sumiam no chão na vista de jogo (leva 4); `?bichos=base` repõe estas cores de antes.
+  coresBefore: {
+    animals: ['#6d6f6f', '#5c5e5e', '#7d7f7c'], fauna: { buffalo: ['#5c5e5e', '#6d6f6f'] }, racks: ['#8a6a48', '#d6b45a'],
   },
   // Os patamares em curva de nível de antes, para `?arrozal=base` (o de antes do polimento) e `?arrozal=patamar` (o polido).
   arrozalBefore: {
@@ -245,7 +249,7 @@ export const oriental: Theme = {
     meadow: 0.45,
     fence: ['#8a6a48', '#6f5238'],
   },
-  animals: { kind: 'buffalo', colors: ['#6d6f6f', '#5c5e5e', '#7d7f7c'] },
+  animals: { kind: 'buffalo', colors: ['#383b3e', '#2a2d30', '#46494b'] },
   // Fauna: garça-branca na margem de dia, sika no bosque ao fim da tarde, búfalos no arrozal.
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'tancho', colors: ['#f4f2ec', '#1a1816', '#c8282c'], n: [5, 9], every: 60 },
@@ -254,7 +258,7 @@ export const oriental: Theme = {
   fauna: [
     { kind: 'heron', weight: 1, colors: ['#f4f6f2', '#e8eeea', '#b4bec8'], time: 'dia', where: 'margem', chance: 0.45 },
     { kind: 'deer', weight: 1, colors: ['#a8764a', '#9a6a44', '#b58656'], time: 'tarde', where: 'floresta', chance: 0.3 },
-    { kind: 'buffalo', weight: 1, colors: ['#5c5e5e', '#6d6f6f'], time: 'dia', where: 'campo', chance: 0.3 },
+    { kind: 'buffalo', weight: 1, colors: ['#383b3e', '#46494b'], time: 'dia', where: 'campo', chance: 0.3 },
   ],
   // Serras de névoa em tinta (rocha cinza-azulada, sem neve, pinheiros na encosta) no estilo de rolo pintado.
   relief: { amp: 1.1, style: 'serra', levels: 2, rock: '#7d8c99', mist: '#dfe8ea', tall: 1.3, slopeTrees: ['sugi', 'akamatsu'], peaks: 0.18, knoll: { tall: 1.5, trees: 5 }, range: { height: 3, density: 0.6, spread: 1.25, form: 'domo', giant: { form: 'vulcao', scale: 2.3, share: 0.07 }, treeline: 3.2, pasture: 0, snowline: 3.8, forest: '#46705a', stone: '#6f7f95', veil: '#dfe8ea' } },

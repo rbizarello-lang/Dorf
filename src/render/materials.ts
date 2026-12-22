@@ -1,6 +1,6 @@
 import type { Theme } from '../themes/types';
 import * as THREE from 'three/webgpu';
-import { boardClarity, gardenStudy } from './boardClarity';
+import { boardClarity, figureColors, gardenStudy } from './boardClarity';
 import {
   BRDF_GGX,
   BRDF_Lambert,
@@ -506,6 +506,9 @@ export const RANGE = {
   /** Cor do chão em que o pé se funde e quanto dela é própria (não iluminada), como no entorno: o pergaminho guarda a cor à noite. */
   foot: uniform(new THREE.Color('#bfcdd3')),
   footEmit: uniform(0.6),
+  /** A cor do pé longe do tabuleiro, onde o entorno pintado volta ao papel ou ao fundo, e o anel dessa passagem: centro (x, y), começo (z) e largura (w). */
+  footFar: uniform(new THREE.Color('#bfcdd3')),
+  ring: uniform(new THREE.Vector4(0, 0, 1e4, 10)),
   /** 1 = o pé some num véu da cor do entorno (névoa do pergaminho, areia); 0 = entra direto no chão (o mar). */
   veil: uniform(1),
   /** Quanto a montanha vira silhueta ao luar (0 de dia; `rangeFoot`, world.ts) e o tom dela. */
@@ -569,7 +572,7 @@ export function makeRangeMaterial() {
   col = mix(col, snowCol.mul(face.mul(0.2).add(0.8)), snow);
   // O pé se funde no chão do entorno, sem linha de corte: some numa barra de altura irregular na cor do entorno (com a mesma parte
   // própria e a mesma parte iluminada dele) e um véu mais fino sobe um pouco pela mata. No mar (`veil` 0) a rocha entra na água.
-  const foot: N3 = RANGE.foot;
+  const foot: N3 = mix(RANGE.foot, RANGE.footFar, smoothstep(0, 1, length(p.xz.sub(RANGE.ring.xy)).sub(RANGE.ring.z).div(RANGE.ring.w)));
   const veil = float(1).sub(smoothstep(0.05, 0.5, y.add(wob.mul(0.35)))).max(float(1).sub(smoothstep(0.2, 1.5, y)).mul(0.3)).mul(RANGE.veil);
   // Ao luar a montanha perde a cor própria e o contraste (mata, rocha e neve viram três azuis fundos, a neve só um pouco mais clara)
   // e a crista pega um fio a mais de luz: silhueta mais escura que a ilha, ainda com relevo. Só contas, nenhuma leitura de textura.
@@ -1041,6 +1044,12 @@ function decoMaterial(o: DecoOpts) {
     const dayK = float(1).sub(smoothstep(0, 0.5, U.night));
     emissive = emissive.add((m.colorNode as N3).mul(fill).mul(facing.mul(shaded).mul(wall).mul(U.facadeFill).mul(dayK).mul(float(1).sub(U.silhouette))));
   }
+  if (o.joints && figureColors) {
+    // Na vista de jogo um bicho claro (ovelha, zebu) tem poucos pixels e a sombra própria o iguala ao prado: o que é claro ganha
+    // um pouco de luz com a distância; de perto, à noite e na neve (chão já claro) não muda nada. Sem leitura de textura.
+    const pale = smoothstep(0.45, 0.8, luminance(m.colorNode as N3)), far = smoothstep(9, 18, camDist);
+    emissive = emissive.add((m.colorNode as N3).mul(pale.mul(far).mul(0.7).mul(float(1).sub(smoothstep(0, 0.5, U.night))).mul(float(1).sub(U.snow))));
+  }
   emissive = emissive.add(ERA_GOLD.mul(eraBand(positionWorld, U.time)).mul(2));
   m.emissiveNode = emissive.mul(float(1).sub(U.silhouette));
   m.receivedShadowNode = shadowWithClouds;
@@ -1444,6 +1453,8 @@ export function makeGroundMaterial(land = false) {
   const padWet = padK.mul(float(1).sub(padBund));
   const base = Fn(() => {
     const rgb = mix(base0, U.floodColor, fertile).toVar();
+    // Os ramos abaixo dividem estas duas leituras: nascidas dentro do primeiro (as tulipas), nos outros temas o gelo e o arrozal liam zero.
+    const fineV = fine.toVar(), grainV = grain.toVar();
     If(U.tulipField.greaterThan(0), () => {
       const cp = U.tulipCarpet;
       const band = floor(rows).sub(floor(rows.div(TULIP_PALETTE_SIZE)).mul(TULIP_PALETTE_SIZE));
@@ -1472,28 +1483,28 @@ export function makeGroundMaterial(land = false) {
       const aa = pixel.mul(0.6).clamp(0.025, 0.19);
       const tuft = (d: N, radius: N | number) => float(1).sub(smoothstep(float(radius).sub(aa), float(radius).add(aa), d));
       const furrow = float(1).sub(smoothstep(0.07, 0.46, abs(across))).mul(bed);
-      const foliage = mix(vec3(0.033, 0.074, 0.017), vec3(0.105, 0.178, 0.042), tint.mul(0.62).add(grain.mul(0.38))).mul(U.tulipLeaf);
+      const foliage = mix(vec3(0.033, 0.074, 0.017), vec3(0.105, 0.178, 0.042), tint.mul(0.62).add(grainV.mul(0.38))).mul(U.tulipLeaf);
       const rowStrip = float(1).sub(smoothstep(0.12, 0.48, abs(across)));
       // Ao abrir o zoom, a cobertura média funde fileiras maduras e mantém a terra entre os canteiros.
       const rowCover = mix(0.3, 0.97, growth);
-      const distantSoil = U.tulipSoil.mul(mix(0.90, 1.08, fine));
+      const distantSoil = U.tulipSoil.mul(mix(0.90, 1.08, fineV));
       const rowColor = vec3(0).toVar();
       const legacyRows = () => {
         const fullness = mix(0.90, 1.12, patches);
-        const leafDist = length(vec2(x.mul(0.84), y)).add(grain.sub(0.5).mul(0.08));
+        const leafDist = length(vec2(x.mul(0.84), y)).add(grainV.sub(0.5).mul(0.08));
         const leaves = tuft(leafDist, fullness.mul(mix(0.26, 0.56, growth))).mul(bed);
         // No tapete (padrão) as corolas maduras são maiores e quase se tocam ao longo da fileira.
         const bright = tuft(length(vec2(x.add(0.10), y.sub(0.12))), mix(0.10, mix(0.2, 0.27, cp), growth));
         const muted = tuft(length(vec2(x.sub(0.16), y.add(0.14))), mix(0.07, mix(0.14, 0.2, cp), growth));
         const filled = smoothstep(0.05, 0.4, patches).mul(mix(0.72, 1, tint));
-        const soil = U.tulipSoil.mul(mix(0.77, 1.12, fine)).mul(mix(1.16, 0.80, furrow));
+        const soil = U.tulipSoil.mul(mix(0.77, 1.12, fineV)).mul(mix(1.16, 0.80, furrow));
         const leafLight = y.mul(0.35).add(0.93).clamp(0.62, 1.08);
         // No tapete maduro, as folhas e as pétalas na sombra cobrem a terra entre as corolas.
         const carpet = cp.mul(bed).mul(flowering).mul(smoothstep(0.2, 1, growth)).mul(mix(0.78, 1, rowStrip));
         const shaded = mix(foliage, bloom.mul(0.55), 0.7).mul(leafLight);
         const vegetation = mix(mix(soil, foliage.mul(leafLight), leaves.mul(0.90)), shaded, carpet.mul(0.88));
         const flowers = max(bright, muted.mul(0.72)).mul(filled).mul(bed).mul(flowering).mul(mix(mix(0.22, 0.5, growth), mix(0.32, 0.95, growth), cp));
-        const upClose = mix(vegetation, bloom.mul(mix(0.85, 1.04, fine)), flowers);
+        const upClose = mix(vegetation, bloom.mul(mix(0.85, 1.04, fineV)), flowers);
         const distantPlant = mix(foliage, bloom, flowering.mul(mix(0.3, 1, growth)));
         const canopy = mix(rowStrip, mix(mix(0.70, 0.88, cp), 1, rowStrip), mature).mul(rowCover).mul(bed);
         const atDistance = mix(distantSoil, distantPlant, canopy);
@@ -1502,9 +1513,9 @@ export function makeGroundMaterial(land = false) {
       };
       if (gardenStudy) If(U.tulipGarden.greaterThan(0), () => {
         // De perto, a cor pertence às flores do kit. No chão ficam a terra e o verde estreito sob as hastes.
-        const softSoil = U.tulipSoil.mul(mix(0.88, 1.12, fine)).mul(mix(1, 0.86, furrow));
+        const softSoil = U.tulipSoil.mul(mix(0.88, 1.12, fineV)).mul(mix(1, 0.86, furrow));
         const youngRow = rowStrip.mul(bed).mul(mix(0.21, 0.69, growth)).mul(mix(0.74, 1, patches));
-        const nearRow = mix(softSoil, foliage.mul(mix(0.84, 1.14, grain)), youngRow);
+        const nearRow = mix(softSoil, foliage.mul(mix(0.84, 1.14, grainV)), youngRow);
         // Com as flores de volume pequenas na tela, a cor volta como média, distribuída ao longo da fileira.
         const petals = mix(foliage, bloom.mul(0.84), flowering.mul(mix(0.43, 0.98, growth)));
         const farCover = mix(rowStrip, mix(0.68, 1, rowStrip), cp.mul(mix(0.42, 1, growth))).mul(bed).mul(mix(0.55, 0.98, growth));
@@ -1520,20 +1531,20 @@ export function makeGroundMaterial(land = false) {
         // Fibras finas ao longo da fileira e as cinco fileiras cobertas, cada uma um pouco abaulada.
         const fiber = texture(noiseTex, vec2(along.mul(0.35), rows.mul(11))).g;
         const rowHump = mix(0.88, 1.04, float(1).sub(smoothstep(0.15, 0.5, abs(across))));
-        const straw = U.bandRest.xyz.mul(mix(0.88, 1.08, fiber)).mul(rowHump).mul(mix(0.84, 1.04, ridge)).mul(mix(0.95, 1.04, fine));
+        const straw = U.bandRest.xyz.mul(mix(0.88, 1.08, fiber)).mul(rowHump).mul(mix(0.84, 1.04, ridge)).mul(mix(0.95, 1.04, fineV));
         rowColor.assign(mix(rowColor, mix(distantSoil.mul(0.7), straw, bed), U.bandRest.w));
       });
       rgb.assign(mix(rgb, rowColor, cultivated));
     });
     If(U.iceField.greaterThan(0), () => {
-      const ice = mix(U.iceMilk, U.iceDeep, iceClear).mul(mix(0.95, 1.04, fine));
+      const ice = mix(U.iceMilk, U.iceDeep, iceClear).mul(mix(0.95, 1.04, fineV));
       const cracked = mix(ice, U.iceMilk.mul(1.22), iceCrack.mul(0.85));
-      const snow = U.iceSnow.mul(mix(0.95, 1.02, grain));
+      const snow = U.iceSnow.mul(mix(0.95, 1.02, grainV));
       rgb.assign(mix(rgb, mix(cracked, snow, iceDrift), iceK));
     });
     If(U.paddyField.greaterThan(0), () => {
-      const water = U.paddyWater.mul(mix(0.8, 1.14, padTone)).mul(mix(0.94, 1.05, fine));
-      const bund = U.paddyBund.mul(mix(0.84, 1.1, grain));
+      const water = U.paddyWater.mul(mix(0.8, 1.14, padTone)).mul(mix(0.94, 1.05, fineV));
+      const bund = U.paddyBund.mul(mix(0.84, 1.1, grainV));
       rgb.assign(mix(rgb, mix(water, bund, padBund), padK));
     });
     return rgb;
@@ -2158,7 +2169,7 @@ export function makeVoidMaterial() {
    * Entorno pintado: o chão em volta ondula e pega luz. A altura h(p) sai de UMA leitura de ruído largo (mais contas: cristas de duna
    * ou sulcos), lida no ponto e um passo na direção do sol; a diferença é o claro e o escuro (passo mais comprido com o sol baixo,
    * quase nada à noite). Por cima, manchas, trilhas, estratos e, só de perto, tufos ou folhas. Devolve um multiplicador do chão.
-   * Três leituras de textura (duas sem detalhe miúdo).
+   * Três leituras de textura.
    */
   const lookMul = Fn(([q, fade]: [N2, N]) => {
     const drift = vec2(t.mul(u.drift), t.mul(u.drift).mul(0.37));
@@ -2395,12 +2406,12 @@ export function makeVoidMaterial() {
     If(u.look.mul(U.campo).greaterThan(0.5), () => {
       col0.assign(u.sandCol.mul(0.98).mul((lookMul(p, fade) as N)));
     }).Else(() => {
-    // Dunas: cristas largas e rugas finas, ±7%; a areia escurece e desbota longe do tabuleiro.
-    const big = texture(waterTex, p.mul(0.23).add(vec2(t.mul(-0.004), t.mul(0.006))));
-    const ridge = sin(p.x.mul(0.7).add(p.y.mul(0.35)).add(big.b.mul(7)).mul(2.2)).mul(0.5).add(0.5);
-    const fine = texture(noiseTex, p.mul(1.7)).b.sub(0.5);
-    const shade = float(0.94).add(ridge.mul(0.09)).add(fine.mul(0.08));
-    col0.assign(u.sandCol.mul(shade));
+      // Dunas: cristas largas e rugas finas, ±7%; a areia escurece e desbota longe do tabuleiro.
+      const big = texture(waterTex, p.mul(0.23).add(vec2(t.mul(-0.004), t.mul(0.006))));
+      const ridge = sin(p.x.mul(0.7).add(p.y.mul(0.35)).add(big.b.mul(7)).mul(2.2)).mul(0.5).add(0.5);
+      const fine = texture(noiseTex, p.mul(1.7)).b.sub(0.5);
+      const shade = float(0.94).add(ridge.mul(0.09)).add(fine.mul(0.08));
+      col0.assign(u.sandCol.mul(shade));
     });
     const dust = smoothstep(0.0, 0.45, d).mul(0.08);
     const farS = smoothstep(u.radius.add(6), u.radius.add(16), length(p.sub(u.center)));
@@ -2418,13 +2429,13 @@ export function makeVoidMaterial() {
     If(u.look.mul(U.campo).greaterThan(0.5), () => {
       col0.assign(u.sandCol.mul((lookMul(p, fade) as N)));
     }).Else(() => {
-    const wide = texture(noiseTex, p.div(6).add(vec2(0.17, 0.41))).r;
-    const mid = texture(noiseTex, p.mul(0.55)).g;
-    const fine = texture(noiseTex, p.mul(2.6)).b.sub(0.5);
-    const streak = texture(noiseTex, vec2(p.x.mul(0.9).add(p.y.mul(0.35)), p.y.mul(0.12))).r.sub(0.5);
-    const earth = smoothstep(0.58, 0.76, wide.mul(0.7).add(mid.mul(0.3))).mul(0.5);
-    const grass = u.sandCol.mul(float(0.9).add(mid.mul(0.2)).add(streak.mul(0.18)).add(fine.mul(0.12)));
-    col0.assign(mix(grass, u.earthCol.mul(float(0.95).add(fine.mul(0.1))), earth));
+      const wide = texture(noiseTex, p.div(6).add(vec2(0.17, 0.41))).r;
+      const mid = texture(noiseTex, p.mul(0.55)).g;
+      const fine = texture(noiseTex, p.mul(2.6)).b.sub(0.5);
+      const streak = texture(noiseTex, vec2(p.x.mul(0.9).add(p.y.mul(0.35)), p.y.mul(0.12))).r.sub(0.5);
+      const earth = smoothstep(0.58, 0.76, wide.mul(0.7).add(mid.mul(0.3))).mul(0.5);
+      const grass = u.sandCol.mul(float(0.9).add(mid.mul(0.2)).add(streak.mul(0.18)).add(fine.mul(0.12)));
+      col0.assign(mix(grass, u.earthCol.mul(float(0.95).add(fine.mul(0.1))), earth));
     });
     const col = col0;
     const dust = smoothstep(0.0, 0.45, d).mul(0.06);
