@@ -118,11 +118,14 @@ const BUDGET = {
   // a medida oscila uns 4 MB entre rodadas. O heap separado por partes (snapshot com coleta forçada, mesma cena e mesmo navegador do
   // contêiner, três rodadas iguais) mostra que o jogo quase não cresceu: 71,8 MB em 49e1ccd (11/12) e 73,3 MB em b394769 (21/12), com
   // ~35 MB de arrays (10,5 do mapa do chão) e ~12 MB de código compilado. A medida passou a 81, a pior rodada, e o teto a 86.
+  // Em 2026-12-22 a medida passou a esperar o quadro que refaz a sombra (`peak`): 104 draw calls sem ele e 160 com ele, já com o céu
+  // de nuvens numa chamada só. O teto antigo, 160, só passava nas rodadas que não pegavam esse quadro (a `main` já estava em 160 com a
+  // sombra antes das nuvens esculpidas). A medida virou 160 e o teto 168.
   base: {
     // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
     // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
     'programas de shader': [59, 68],
-    'draw calls': [140, 160],
+    'draw calls': [160, 168],
     'triângulos desenhados': [328934, 378000],
     'instâncias': [15920, 18300],
     'triângulos de chão por peça': [1106, 1270],
@@ -206,16 +209,21 @@ async function settle(page) {
   console.log(`  aviso: a cena não assentou em 30 s (${why}); medida tirada assim mesmo`);
 }
 
-// Draw calls e triângulos mudam com o quadro (a sombra guardada só é refeita de vez em quando): vale o maior de alguns quadros.
+// Draw calls e triângulos mudam com o quadro: o que refaz a sombra guardada (~1 em cada 6) tem uns 50% a mais. Vale o maior, e a
+// amostra só termina depois de pegar um deles (sem isso a mesma cena dava 105 ou 163, e um estouro passava na CI do PR e aparecia na
+// main). A Baixa não tem sombra. Por software um quadro de 300 peças passa de 1 s: a espera é por tempo, não por número de amostras.
 async function peak(page) {
-  let calls = 0, triangles = 0, instances = 0;
-  for (let i = 0; i < 10; i++) {
+  let calls = 0, triangles = 0, instances = 0, shadow = false;
+  const t0 = Date.now();
+  for (let i = 0; i < 10 || (!shadow && Date.now() - t0 < 30000); i++) {
     const s = await page.evaluate(() => window.__stats);
+    shadow ||= s.shadowDraws > 0 || s.quality === 'low';
     calls = Math.max(calls, s.calls);
     triangles = Math.max(triangles, s.triangles);
     instances = Math.max(instances, s.instances);
     await page.waitForTimeout(200);
   }
+  if (!shadow) console.log('  aviso: nenhum quadro com a sombra refeita em 30 s; a medida pode estar baixa');
   return { calls, triangles, instances };
 }
 
