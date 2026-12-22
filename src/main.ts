@@ -1,7 +1,7 @@
 import { setCrowns } from './render/crowns';
 import * as THREE from 'three/webgpu';
 import { Sfx } from './audio';
-import { SEASON_KIND, SEASON_NAME, seasonAt } from './core/seasons';
+import { SEASON_NAME, seasonAt } from './core/seasons';
 import { type PlaceResult, type Rules } from './core/board';
 import { clockEggs } from './core/eggs';
 import { Game } from './core/game';
@@ -10,13 +10,10 @@ import { MODES, dailyRule, dailySeed, modeById, type Mode, type ModeId } from '.
 import { replayGame, type MoveRec } from './core/replay';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
 import { gameUrl } from './core/share';
-import { beaten, cleanMarks, headline, markText, marksOf, mergeMarks, type MarkId, type Marks } from './ui/marks';
-import { cleanDaily, dailyCalendar, dayStreak, noteDaily } from './ui/daily';
 import { VOLUME_STEP, parseVolumes, volumeText, type Volumes } from './ui/volume';
 import { LOOKOUT_MOVES, SITE_REWARD, type SiteKind } from './core/sites';
 import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
-import { SYN_KINDS } from './core/synergy';
 import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, unkey, worldToHex } from './core/hex';
 import { routeMarks, type RouteHit, type RouteMark } from './core/routes';
 import type { PassingWeather, TimeOfDay } from './render/world';
@@ -29,7 +26,8 @@ import { boardClarity } from './render/boardClarity';
 import { ARTE_PADRAO, enableArte, parseArte } from './render/arte';
 import { FX_FLAGS, P, SHARP_BASE, postOptions } from './render/post';
 import { U } from './render/materials';
-import { LUZ, setLanding, setSeamOff, WEATHER_SECONDS, World, type Luz } from './render/world';
+import { LUZ, setLanding, WEATHER_SECONDS, World, type Luz } from './render/world';
+import { setSeamOff } from './render/placeEffects';
 import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase } from './render/tileBuilder';
 import { setCloudsBase } from './render/clouds';
 import { setCoreBase } from './render/villageMark';
@@ -44,13 +42,13 @@ import { migrateBests } from './themes/legacy';
 import { THEMES, themeById, type Theme } from './themes/themes';
 import { vivaPreference, withSafeColors } from './ui/a11y';
 import { bannerSvg, dress, validBanner, validHouse, type Banner, type Unlocked } from './ui/banner';
-import { cleanFieldbook, marcoText, marcosGot, marcosOf, noteMarcos, rewardsFor, type FieldFacts, type Fieldbook, type RewardId } from './ui/fieldbook';
+import { cleanFieldbook, marcosGot, marcosOf, rewardsFor, type Fieldbook } from './ui/fieldbook';
 import { EMBLEM_NAME, EMBLEM_SVG, FRAME_PALETTE, frameColors } from './ui/frames';
 import type { PhotoFrameSpec } from './ui/photoFrame';
 import { Capture, download } from './ui/capture';
 import { quadroFinish, quadroForTheme, quadroPng } from './ui/quadroFim';
 import { plural, pluralWord } from './ui/plural';
-import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER, questLabel } from './ui/hud';
+import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
 import { bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
@@ -65,9 +63,11 @@ import { Minimap, type TurnNote } from './ui/minimap';
 import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save } from './ui/save';
 import { dbg, installDebugHooks } from './debugHooks';
 import { almanac } from './ui/almanac';
+import { announcements } from './ui/announce';
 import { help } from './ui/help';
 import { backup } from './ui/backup';
 import { autoplay } from './autoplay';
+import { endNotes } from './ui/endNotes';
 import { gameOver } from './ui/gameOver';
 import { QUALITIES, QUALITY_NOTE, QualityControl, pickQ, qualityLabel, type QualityMode } from './quality';
 import { BENCH_SEED, BENCH_TILES, benchCpu, measurePerf, perf, runBench } from './bench';
@@ -295,7 +295,6 @@ setSeamOff(params.get('realce') === '0');
   const p = params.get('pouso');
   if (p === 'curto' || p === 'base') setLanding(p);
 }
-world.onContact = placeSounds;
 // `?fachada=base`: sem o preenchimento das fachadas em contraluz; `?vidro=base`: as janelas amarelas de dia, como antes.
 if (params.get('fachada') === 'base') U.facadeFill.value = 0;
 if (params.get('vidro') === 'base') U.dayGlass.value = 0;
@@ -592,8 +591,6 @@ const HINT_BUDGET_MS = 8;
 let hintsKey = '';
 /** O "Onde encaixa" foi usado nesta partida do Desafio do dia: o texto de compartilhar avisa (J4.3). A chave `hinted` guarda a semente, para valer depois de recarregar. */
 let hinted = false;
-/** O histórico de marcas do modo antes desta partida (J4.2, ver `settleEnd`); null enquanto ela não acabou. */
-let marksBefore: { prev: Marks | undefined } | null = null;
 const hintsKeyNow = () => `${moves.length}:${game.board.list.length}:${game.rot}:${game.stack}:${game.seed}`;
 /** As peças que a sugestão devolve (R6: a ordem as conta, então a etiqueta as mostra). */
 const hintTiles = (n: number) => n > 0 ? ` · +${n} peça${n > 1 ? 's' : ''}` : '';
@@ -961,7 +958,7 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   if (!replay.length && !undos) {
     hinted = false;
     store.set('hinted', null);
-    marksBefore = null;
+    resetMarks();
     tutorial.fresh();
     clearTimeout(guideTimer);
     guide = !game.rules.riverTrade && guideWanted(store.get('guide'), tutorial.has('inicio'), tutorial.enabled) ? new Guide(game.rules.matchPoints, coarsePointer, mode.id) : null;
@@ -1446,21 +1443,6 @@ function chooseBlessing(pick: number) {
   return true;
 }
 
-/** Dicas das primeiras partidas, conforme o que a jogada fez acontecer. */
-function offerTips(res: PlaceResult) {
-  const R = game.rules;
-  if (R.riverTrade) return;
-  if (res.perfect) offerTip('perfeito');
-  if (res.newQuest) offerTip('missao', { quest: { label: questLabel(res.newQuest, theme), reward: res.newQuest.reward } });
-  if (res.synergies.length) offerTip('interacao');
-  if (res.terra?.closedPatches) offerTip('mancha', { backTile: !!res.terra.backTiles });
-  if (res.site) offerTip('sitio');
-  if (res.eraUp !== null) offerTip('era');
-  if (res.wonder?.started) offerTip('maravilha');
-  // Na pilha fixa (Partida rápida) nada devolve peça: a dica ali mentia.
-  if (!R.infinite && !R.fixedStack && game.stack > 0 && game.stack <= 10) offerTip('pilha');
-}
-
 /** O que a peça especial rende, em uma frase (os nomes dos terrenos vêm do tema). */
 function specialRule(k: SpecialKind) {
   const s = SPECIALS[k];
@@ -1520,106 +1502,16 @@ function ensureTurns() {
   replayGame(new Game(game.seed, game.rules, game.specials), moves, (res, g) => turns.push(turnNote(res, g.board.score, g.board.largestGroups())));
 }
 
-/**
- * Marcas pessoais (J4.2) e o dia do desafio (J4.3), anotados quando a partida acaba. `marksBefore` é o
- * histórico do modo antes desta partida: fica o mesmo se ela for retomada pelo desfazer e acabar de novo,
- * para o placar final comparar com as outras partidas e não com ela mesma.
- */
-/** O que a partida mostra ao caderno de campo: tudo do tabuleiro, menos o segredo (que é da paisagem, de qualquer partida). */
-function fieldFacts(): FieldFacts {
-  const b = game.board, R = game.rules;
-  return {
-    groups: b.largestGroups(),
-    lastEra: R.eraScores.length > 1 && b.era >= R.eraScores.length - 1,
-    wonder: !!b.wonder && b.wonder.stage >= R.wonderStages,
-    synergies: Object.values(b.synergyCount).filter((c) => c > 0).length,
-    synergyKinds: SYN_KINDS.length,
-    sitesFound: b.sites.filter((x) => x.found).length,
-    sitesTotal: b.sites.length,
-    secret: secretCount(rulesTheme.id, rulesTheme.eggs, foundSecrets()).got > 0,
-  };
-}
-const fieldNames = (t: Theme) => ({ terrainNames: t.terrainNames, lastEra: (t.eras ?? ERA_NAMES)[ERA_NAMES.length - 1], wonder: t.wonder?.name });
-
-/**
- * Anota no caderno os marcos que a partida alcançou (na paisagem das regras dela) e avisa: o marco num aviso comum,
- * o enfeite liberado num cartão que espera o clique. A partida de teste não conta; o desfazer não tira o marco.
- */
-function noteFieldbook() {
-  if (special) return;
-  const t = rulesTheme, has = hasSecrets(t);
-  const r = noteMarcos(readBook(), t.id, fieldFacts(), has);
-  if (!r.fresh.length) return;
-  store.set('caderno', JSON.stringify(r.book));
-  const total = marcosOf(has).length, got = marcosGot(r.book, t.id, has).length;
-  r.fresh.forEach((id, i) => hud.toast(`Marco do caderno (${got - r.fresh.length + i + 1} de ${total}): ${marcoText(id, fieldNames(t))}`, 'good'));
-  for (const rw of r.rewards) hud.notice(rewardNotice(rw, t));
-}
-function rewardNotice(r: RewardId, t: Theme) {
-  // O nome do tema vai entre parênteses: "de Egito" e "de Holanda" não concordam com todo nome.
-  return r === 'movel' ? `Caderno de campo (${t.name}): o brasão ganhou o móvel ${EMBLEM_NAME[t.ui.emblem]}. Escolha no menu de temas.`
-    : r === 'moldura' ? `Caderno de campo (${t.name}): as fotos desta paisagem ganharam moldura. Ligue no modo foto (tecla P).`
-    : `Caderno de campo (${t.name}) completo: a cor da casa desta paisagem está no menu de temas.`;
-}
-
-const marksNow = () => marksOf(game.board.largestGroups(), game.board.perfects, Object.values(game.board.synergyCount).reduce((a, c) => a + c, 0), game.board.questsCompleted, game.placedCount);
-/** O Entrepostos tem placar próprio (entregas), e a partida de teste não entra no histórico. */
-const marksOn = () => !special && !game.rules.riverTrade;
-function settleEnd() {
-  if (special) return;
-  noteFieldbook();
-  if (marksOn()) {
-    const all = cleanMarks(store.get('marks'), MODES.map((m) => m.id));
-    marksBefore ??= { prev: all[mode.id] };
-    all[mode.id] = mergeMarks(all[mode.id], marksNow());
-    store.set('marks', JSON.stringify(all));
-  }
-  if (mode.daily) store.set('daily', JSON.stringify(noteDaily(cleanDaily(store.get('daily')), game.seed, game.board.score, dailySeed())));
-}
-
-/** A linha das marcas no placar final: as batidas (com o valor de antes), ou as do modo quando nenhuma caiu. */
-function marksLine() {
-  if (!marksOn() || !marksBefore) return '';
-  const names = theme.terrainNames, prev = marksBefore.prev, now = marksNow();
-  // Pilha fixa (Partida rápida): toda partida tem as mesmas peças, então o número delas não é marca.
-  const skip: MarkId[] = game.rules.fixedStack ? ['tiles'] : [];
-  const hit = beaten(prev, now, skip).slice(0, 3);
-  if (hit.length) return `<p class="marks"><b>${hit.length > 1 ? 'Marcas pessoais batidas' : 'Marca pessoal batida'}:</b> ${hit.map((l) => `${markText(l.id, l.value, names)} <small>(antes ${l.prev.toLocaleString('pt-BR')})</small>`).join(' · ')}.</p>`;
-  const show = prev ?? now;
-  const ids = headline(show, skip);
-  if (!ids.length) return '';
-  return `<p class="muted">${prev ? `Suas marcas em ${mode.name}` : `Primeiras marcas em ${mode.name}`}: ${ids.map((id) => markText(id, show[id], names)).join(' · ')}.</p>`;
-}
-
-/** Os dias seguidos e os últimos 14 dias do Desafio do dia (placar final e Almanaque). Quebrar a sequência não tira nada, e o texto só conta. */
-function dailyLogHtml(extra = '') {
-  const today = dailySeed(), log = cleanDaily(store.get('daily'));
-  const streak = dayStreak(log, today);
-  const days = dailyCalendar(log, today);
-  const cal = days.map((c) => {
-    const day = `${String(c.d).padStart(2, '0')}/${String(c.m).padStart(2, '0')}`;
-    return `<span class="${c.score !== null ? 'on' : ''}${c.today ? ' today' : ''}" title="${day}${c.score !== null ? ` · ${c.score.toLocaleString('pt-BR')} ${pluralWord(c.score, 'ponto', 'pontos')}` : ' · sem partida'}">${c.d}</span>`;
-  }).join('');
-  const played = Object.keys(log).length;
-  return `<div class="daily-log">
-      <p class="muted">${streak > 1 ? `<b>${streak} dias seguidos</b> de desafio. ` : ''}${plural(played, 'dia jogado', 'dias jogados')} ao todo.${extra}</p>
-      <div class="cal" role="img" aria-label="Últimos 14 dias: ${days.filter((c) => c.score !== null).length} com partida">${cal}</div>
-    </div>`;
-}
-
-/** Desafio do dia no placar final. */
-function dailyBlock() {
-  if (!mode.daily || special) return '';
-  return dailyLogHtml(hinted ? ' Esta partida usou o "Onde encaixa": o texto de compartilhar avisa.' : '');
-}
-
-/** O que o cartão do Desafio do dia diz em "Nova partida": o placar de hoje e os dias seguidos. */
-function dailyNote() {
-  const today = dailySeed(), log = cleanDaily(store.get('daily'));
-  const streak = dayStreak(log, today), done = log[today];
-  const parts = [...(done !== undefined ? [`Hoje: ${done.toLocaleString('pt-BR')} ${pluralWord(done, 'ponto', 'pontos')}`] : []), ...(streak > 1 ? [`${streak} dias seguidos`] : [])];
-  return parts.length ? `<small>${parts.join(' · ')}</small>` : '';
-}
+// O caderno de campo, as marcas e o Desafio do dia do fim de partida (src/ui/endNotes.ts).
+const { fieldNames, noteFieldbook, resetMarks, settleEnd, marksLine, dailyLogHtml, dailyBlock, dailyNote } = endNotes({
+  store, hud, special, readBook, hasSecrets, foundSecrets,
+  eraNames: ERA_NAMES,
+  get game() { return game; },
+  get mode() { return mode; },
+  get theme() { return theme; },
+  get rulesTheme() { return rulesTheme; },
+  get hinted() { return hinted; },
+});
 
 /** Placar final em qualquer fim: peça à mão, descarte da última ou preenchimento automático. */
 function scheduleGameOver() {
@@ -1684,11 +1576,6 @@ async function copyGameLink(btn?: HTMLElement | null) {
   }
 }
 
-function routeLabel(h: RouteHit) {
-  const name = h.kind === 'market' ? 'Mercado' : 'Porto';
-  return `${name}: ${h.d} casas, +${h.points}${h.tiles ? ' e +1 peça' : ''}`;
-}
-
 function refreshTradeMarks() {
   tradeMarks = routeMarks(game.board);
 }
@@ -1741,143 +1628,14 @@ function refreshRoutePeek() {
   }
 }
 
-/**
- * Os sons e a vibração de uma jogada, no instante em que a peça toca o chão (`World.onContact`, A3 da direção de arte): o "toc", o
- * terreno, o perfeito, a obra, a era e as descobertas batem com a poeira e as faíscas, e não 0,27 s antes, no clique. A jogada
- * desfeita antes do contato não soa. O texto e os números do HUD seguem no clique (`announce`).
- */
-function placeSounds(res: PlaceResult) {
-  buzz(res.perfect ? 12 + 4 * Math.min(6, res.neighbors) : 12);
-  sfx.place(res.matches);
-  const e = res.placed.edges;
-  sfx.land({ water: e.includes(T.Water), forest: e.includes(T.Forest), rail: e.includes(T.Rail) });
-  if (res.perfect) sfx.perfect(res.neighbors);
-  if (res.deliveries.length) sfx.quest();
-  if (res.synergies.length || res.placed.eraMark !== undefined) sfx.hammer(0.3);
-  // Peça ganha (produção e cercos): o som de peças empilhando, uma batida por peça. Na pilha fixa (Partida rápida) e na
-  // sem fim (Zen) a pilha não muda: o `Board` ainda conta o que o cerco devolveria, mas o `Game` não o põe na pilha.
-  const every = game.rules.fixedStack || game.rules.infinite ? 0 : game.rules.synergyTilesEvery;
-  const grows = !game.rules.fixedStack && !game.rules.infinite;
-  const gained = grows ? (every > 0 ? res.produced : 0) + res.closedBack.reduce((a, n) => a + n, 0) : 0;
-  if (gained > 0) sfx.tileGain(gained);
-  for (let i = 0; i < res.questsDone.length; i++) sfx.quest();
-  for (let i = 0; i < res.questsFailed.length; i++) sfx.fail();
-  if (res.terra?.closedPatches) sfx.discover();
-  if (res.water && res.water.seas > 0) sfx.discover();
-  if (res.site) sfx.discover();
-  if (res.eraUp !== null) {
-    sfx.eraFanfare(res.eraUp);
-    sfx.hammer(0.45);
-  }
-  if (res.wonder?.started) sfx.hammer(0.2);
-  else if (res.wonder?.done) sfx.eraFanfare(game.board.era);
-  else if (res.wonder) sfx.hammer(0.4);
-  if (res.special) sfx.special(res.special.kind);
-}
-
-function announce(res: PlaceResult, fairConnected: boolean) {
-  const s = screenOf(res.placed.q, res.placed.r);
-  world.placeFx(res);
-  offerTips(res);
-  if (res.points > 0) {
-    hud.floater(s.x, s.y - 10, `+${res.points}`, res.perfect ? 'big' : '');
-    hud.bumpScore(res.perfect || res.synergies.length ? 'big' : '');
-  }
-  if (res.perfect) {
-    // R11: a comemoração cresce com as vizinhas (som, brilho e o texto a partir de 4).
-    hud.floater(s.x, s.y - 46, res.neighbors >= 4 ? `Perfeito · ${res.neighbors} vizinhas!` : 'Perfeito!', 'big');
-  }
-  const notes: { text: string; kind?: '' | 'good' | 'bad' }[] = [];
-  for (const p of res.deliveries) {
-    const text = `${HARBORS[p.id].name}: frete pago · +${p.reward} peças`;
-    notes.push({ text, kind: 'good' });
-    const at = screenOf(p.q, p.r, 0.55);
-    if (at.visible) hud.floater(at.x, at.y - 46, `+${p.reward} peças`, 'tiles');
-  }
-  const fair = game.board.ports[0];
-  if (fair && !fairConnected && fair.connectedAt !== undefined && !fair.delivered) {
-    notes.push({ text: 'A Feira está ligada e espera a madeira da Serraria.' });
-  }
-  if (game.rules.riverTrade && res.leftoverBonus) {
-    notes.push({ text: `Três entregas · +${res.leftoverBonus} pontos pelas peças da pilha`, kind: 'good' });
-  }
-  res.routes.forEach((rt, i) => {
-    notes.push({ text: routeLabel(rt), kind: 'good' });
-    hud.floater(s.x, s.y - (res.perfect ? 78 : 46) - i * 28, routeLabel(rt), 'route');
-  });
-  // Interações: um aviso por borda, perto dela. A última leva a produção das construções (quanto falta para a próxima peça).
-  const every = game.rules.fixedStack || game.rules.infinite ? 0 : game.rules.synergyTilesEvery;
-  const made = every > 0 && res.synergies.length ? ` · produção ${game.board.production % every}/${every}` : '';
-  res.synergies.forEach((h, k) => {
-    const [dq, dr] = DIRS[h.edge];
-    const a = hexToWorld(res.placed.q, res.placed.r);
-    const b = hexToWorld(res.placed.q + dq, res.placed.r + dr);
-    const p = world.project((a.x + b.x) / 2, 0.35 + world.heightOf(res.placed.q, res.placed.r), (a.z + b.z) / 2);
-    synTimers.push(window.setTimeout(() => {
-      hud.floater(p.x, p.y, `${theme.synergy[h.kind]} +${game.rules.synergyPoints}${k === res.synergies.length - 1 ? made : ''}`, 'syn');
-      sfx.note(7 + k * 2, 0, 0.5, 0.08);
-    }, 250 + k * 160));
-  });
-  const grows = !game.rules.fixedStack && !game.rules.infinite;
-  if (res.produced > 0 && every > 0) {
-    notes.push({ text: `As construções produziram · +${res.produced} peça${res.produced > 1 ? 's' : ''}`, kind: 'good' });
-    hud.floater(s.x, s.y - (res.perfect ? 78 : 46), `Produção +${res.produced} peça${res.produced > 1 ? 's' : ''}`, 'tiles');
-  }
-  if (res.placed.eraMark !== undefined) notes.push({ text: `Marco da era: ${eraName(res.placed.eraMark)}`, kind: 'good' });
-  res.closed.forEach((t, k) => {
-    const p = screenOf(t.q, t.r);
-    const n = grows ? res.closedBack[k] ?? 0 : 0;
-    hud.floater(p.x, p.y - 20, n > 0 ? `+${n} peça${n > 1 ? 's' : ''}` : `Cercada +${game.rules.closedBonus}`, n > 0 ? 'tiles' : '');
-  });
-  // O teto de peças dos cercos acabou de ser alcançado: avisa uma vez, para a falta da peça não parecer erro.
-  const cap = game.rules.closedCap;
-  if (cap > 0 && res.closedBack.some((n) => n > 0) && game.board.closedBack >= cap && !game.rules.fixedStack && !game.rules.infinite) {
-    notes.push({ text: `Os cercos já devolveram ${cap} peças nesta partida: daqui em diante rendem só os pontos` });
-  }
-  for (const q of res.questsDone) {
-    notes.push({ text: `Missão cumprida: ${questLabel(q, theme)} · +${q.reward} peças`, kind: 'good' });
-  }
-  for (const q of res.questsFailed) {
-    notes.push({ text: `Missão perdida: ${questLabel(q, theme)} (passou de ${q.target})`, kind: 'bad' });
-  }
-  if (res.newQuest) notes.push({ text: `Nova missão: ${questLabel(res.newQuest, theme)}` });
-  // Terra contínua: fechar a mancha (cercada, sem borda aberta) paga de uma vez e devolve peça.
-  if (res.terra?.closedPatches) {
-    const t = res.terra;
-    const back = t.backTiles ? ` · +${t.backTiles} peça${t.backTiles > 1 ? 's' : ''}` : '';
-    notes.push({ text: `Mancha fechada${t.closedPatches > 1 ? `s (${t.closedPatches})` : ''} +${t.closePoints}${back}`, kind: 'good' });
-    hud.floater(s.x, s.y - (res.perfect ? 78 : 46), `Mancha fechada +${t.closePoints}${back}`, 'tiles');
-  }
-  if (res.water?.hidden) notes.push({ text: `Nascente escondida achada · +${game.rules.hiddenSpringPoints}`, kind: 'good' });
-  else if (res.water?.spring) notes.push({ text: 'Nascente: a água começa a correr', kind: 'good' });
-  if (res.water && res.water.seas > 0) {
-    notes.push({ text: `A água chegou ao mar · +${game.rules.seaPoints} · +${game.rules.seaTiles * res.water.seas} peças`, kind: 'good' });
-  }
-  if (res.site) notes.push({ text: `${SITE_LABEL[res.site.kind].name}: ${siteReward(res.site.kind)}`, kind: 'good' });
-  if (res.eraUp !== null) {
-    notes.push({ text: `Nova era: ${eraName(res.eraUp)} · +${game.rules.eraTiles} peças`, kind: 'good' });
-    const el = document.getElementById('era')!;
-    el.classList.remove('up');
-    void el.offsetWidth;
-    el.classList.add('up');
-  }
-  if (res.wonder?.started) notes.push({ text: `Canteiro: ${theme.wonder?.name ?? 'Maravilha'} (${game.rules.wonderStages} etapas)`, kind: 'good' });
-  else if (res.wonder?.done) notes.push({ text: `${theme.wonder?.name ?? 'Maravilha'} pronta: +${game.rules.wonderPoints} · +${game.rules.wonderTiles} peças`, kind: 'good' });
-  if (res.special) {
-    const sp = res.special;
-    notes.push({ text: `${SPECIAL_NAME[sp.kind]}: +${sp.points}${sp.tiles ? ` · +${sp.tiles} peça${sp.tiles > 1 ? 's' : ''}` : ''}`, kind: 'good' });
-  }
-  if (res.leftoverBonus && !game.rules.riverTrade) notes.push({ text: `Sítios completos: +${res.leftoverBonus} pelas peças que sobraram`, kind: 'good' });
-  if (game.rules.seasonBonus && theme.season === undefined && game.rules.seasonLock === undefined && res.placed.index > 1 && (res.placed.index - 1) % 20 === 0) {
-    const s = seasonAt(res.placed.index - 1);
-    notes.push({ text: `${theme.seasonLook?.[s]?.name ?? SEASON_NAME[s]}: ${theme.synergy[SEASON_KIND[s]]} rende +3`, kind: 'good' });
-  }
-  if (notes.length) {
-    if (res.points > 0) notes.unshift({ text: `+${res.points}`, kind: 'good' });
-    hud.summary(notes);
-  }
-  hud.renderQuests(game.board.quests, shownTheme());
-}
+// Os avisos de uma jogada (src/ui/announce.ts): sons no pouso, textos e etiquetas, dicas e o rótulo das rotas.
+const { placeSounds, announce, routeLabel } = announcements({
+  hud, sfx, world, synTimers, buzz, screenOf, eraName, siteReward, shownTheme, offerTip,
+  siteLabel: SITE_LABEL,
+  get game() { return game; },
+  get theme() { return theme; },
+});
+world.onContact = placeSounds;
 
 // ------------------------------------------------------------------ telas
 

@@ -53,7 +53,7 @@ export class TerraTrace {
 
   /**
    * Terra contínua: a vista da jogada do fantasma (de `Game.terraView`), ou null. Só é desenhada depois que o fantasma para na casa
-   * (`GHOST_SETTLE_MS`, o mesmo atraso do campo do chão): uma varredura rápida do mouse não monta nada.
+   * (`GhostLayer.SETTLE_MS`, o mesmo atraso do campo do chão): uma varredura rápida do mouse não monta nada.
    */
   setTerraView(view: TerraView | null, q = 0, r = 0, rot = 0) {
     const same = this.traceWant && view && this.traceWant.q === q && this.traceWant.r === r && this.traceWant.rot === rot;

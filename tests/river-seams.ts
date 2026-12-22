@@ -83,9 +83,11 @@ export async function run(control = false, indexed = true) {
   world.timeScale = 0;
   const internal = world as unknown as {
     waterSlots: Map<number, WaterSlot>;
-    ghost: { build: { water: Float32Array; wbed: Float32Array } } | null;
-    landscapePreview(board: Board, def: TileDef, q: number, r: number, rot: number): {
-      cells: { p: { q: number; r: number }; grow: boolean }[];
+    ghostLayer: {
+      ghost: { build: { water: Float32Array; wbed: Float32Array } } | null;
+      landscapePreview(board: Board, def: TileDef, q: number, r: number, rot: number): {
+        cells: { p: { q: number; r: number }; grow: boolean }[];
+      };
     };
   };
   const checkRanges = (label: string) => {
@@ -144,7 +146,7 @@ export async function run(control = false, indexed = true) {
   };
   const preview = (board: Board, p: Placement, side: number) => {
     world.setGhost(p.def, p.rot, p.rot * Math.PI / 3, p.q, p.r, board.checkDef(p.q, p.r, p.def, p.rot));
-    const g = internal.ghost!.build;
+    const g = internal.ghostLayer.ghost!.build;
     return mouth(g.water, g.wbed, 0, g.water.length / 3, 0, 0, (side - p.rot + 6) % 6);
   };
 
@@ -178,7 +180,7 @@ export async function run(control = false, indexed = true) {
       if (!control) check(width(joined) > width(before) + MIN_GROWTH, `${label}: a peça já assentada não alargou ${show(before)} → ${show(joined)}`);
       const open = stage(a, board, (side + 3) % 6);
       check(equal(stage(a, plain, (side + 3) % 6), open), `${label}: a boca aberta mudou sem um encaixe`);
-      const forecast = internal.landscapePreview(board, third.def, third.q, third.r, third.rot);
+      const forecast = internal.ghostLayer.landscapePreview(board, third.def, third.q, third.r, third.rot);
       if (!control) check(forecast.cells.some(({ p, grow }) => grow && p.q === b.q && p.r === b.r), `${label}: antevisão omitiu a vizinha da vizinha`);
       play(board, third);
       const extended = paired(a, b, board, side, `${label} após a outra conexão`);
