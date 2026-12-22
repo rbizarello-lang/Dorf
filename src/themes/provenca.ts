@@ -84,6 +84,9 @@ export const provenca: Theme = {
   hemiSky: '#dfeeff',
   hemiGround: '#8a845a',
   hemiIntensity: 1.5,
+  // A garrigue em volta: sálvia fria e clara, contra o prado seco, a pedra clara e os telhados.
+  surroundColors: ['#9dab92', '#ab9a80'],
+  paletteBefore: { surroundColors: undefined },
   // Vila clara (pedra e cal) acima da garrigue; o chão da lavoura é a terra que aparece entre as fileiras.
   ground: ['#b3a876', '#6e7a50', '#9a8a68', '#efe6d2', '#9ab0a0', '#cdbd98'],
   side: '#b09a78',

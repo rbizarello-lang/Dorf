@@ -1,9 +1,9 @@
 import { setCrowns } from './render/crowns';
 import * as THREE from 'three/webgpu';
 import { Sfx } from './audio';
+import { ambience } from './ambience';
 import { SEASON_NAME, seasonAt } from './core/seasons';
 import { type PlaceResult, type Rules } from './core/board';
-import { clockEggs } from './core/eggs';
 import { Game } from './core/game';
 import { rivalFits, rivalJob } from './core/rival';
 import { MODES, dailyRule, dailySeed, modeById, type Mode, type ModeId } from './core/modes';
@@ -12,21 +12,21 @@ import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
 import { gameUrl } from './core/share';
 import { VOLUME_STEP, parseVolumes, volumeText, type Volumes } from './ui/volume';
 import { LOOKOUT_MOVES, SITE_REWARD, type SiteKind } from './core/sites';
-import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
+import { SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
-import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, unkey, worldToHex } from './core/hex';
+import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, unkey } from './core/hex';
 import { routeMarks, type RouteHit, type RouteMark } from './core/routes';
-import type { PassingWeather, TimeOfDay } from './render/world';
-import { PITCH_MAX, PITCH_MIN, START_YAW } from './render/cameraRig';
+import { PITCH_MAX, PITCH_MIN } from './render/cameraRig';
 import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from './render/framePacing';
 import { onGraphicsLost } from './render/gpu';
 import { A as FOG } from './render/atmosphere';
 import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
 import { boardClarity } from './render/boardClarity';
 import { ARTE_PADRAO, enableArte, parseArte } from './render/arte';
-import { FX_FLAGS, P, SHARP_BASE, postOptions } from './render/post';
+import { FX_FLAGS, INK_SOFT, P, SHARP_BASE, postOptions } from './render/post';
 import { U } from './render/materials';
-import { LUZ, setLanding, WEATHER_SECONDS, World, type Luz } from './render/world';
+import { PILE } from './render/preview';
+import { LUZ, setLanding, World, type Luz } from './render/world';
 import { setSeamOff } from './render/placeEffects';
 import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase } from './render/tileBuilder';
 import { setCloudsBase } from './render/clouds';
@@ -48,22 +48,23 @@ import type { PhotoFrameSpec } from './ui/photoFrame';
 import { Capture, download } from './ui/capture';
 import { quadroFinish, quadroForTheme, quadroPng } from './ui/quadroFim';
 import { plural, pluralWord } from './ui/plural';
-import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER } from './ui/hud';
+import { Hud, TIME_LABEL } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
 import { bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
-import { MONUMENT_NAME, Progress, SPECIAL_NAME, type MonumentKind } from './ui/progress';
+import { Progress, SPECIAL_NAME } from './ui/progress';
 import { bestAfterUndo, ownBest, parseBest, rivalLine } from './ui/record';
 import { tipText, type TipEvent } from './ui/tipText';
 import { modeTip, tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tutorial';
 import { BLOOM, Guide, GUIDE_BYE_MS, guideWanted } from './ui/guide';
-import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
+import { rewards } from './ui/rewards';
 import { Minimap, type TurnNote } from './ui/minimap';
 import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save } from './ui/save';
 import { dbg, installDebugHooks } from './debugHooks';
 import { almanac } from './ui/almanac';
 import { announcements } from './ui/announce';
+import { SOUND, WEATHER_LABEL, WEATHER_ORDER, skyButtons } from './ui/skyButtons';
 import { help } from './ui/help';
 import { backup } from './ui/backup';
 import { autoplay } from './autoplay';
@@ -72,7 +73,7 @@ import { gameOver } from './ui/gameOver';
 import { QUALITIES, QUALITY_NOTE, QualityControl, pickQ, qualityLabel, type QualityMode } from './quality';
 import { BENCH_SEED, BENCH_TILES, benchCpu, measurePerf, perf, runBench } from './bench';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, type Voyage } from './ui/voyage';
-import { frameVoyage } from './ui/voyageCamera';
+import { cameraFraming } from './ui/cameraFraming';
 import { followNow, followWanted } from './ui/follow';
 import { cleanSecrets, secretCount, secretKey, validSecret } from './ui/secrets';
 import { frameBoard, hudBoxes } from './ui/frameBoard';
@@ -114,7 +115,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#bench=grande`, `#benchlevel=ultra`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], paleta: ['base'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], arbustos: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -227,12 +228,19 @@ world.reliefSoft = params.get('relevo') !== 'base';
 world.shoreBanks = params.get('talude') !== 'base';
 // `?falesia=base` (ou `#falesia=base`) volta à parede da beira em faixas de cor de vértice (capturas antes e depois).
 CLIFF.on = params.get('falesia') !== 'base';
+// Acabamentos, cada um com a volta ao de antes: a pilha em placas, a face sombreada da falésia mais quente e o traço leve de longe.
+PILE.on = params.get('pilha') !== 'base';
+U.wallWarm.value = params.get('quina') === 'base' ? 0 : 1;
+INK_SOFT.on = params.get('tinta') !== 'base';
 // `?camadas=0|1|2|3` (ou `#camadas=`): detalhes vivos com todas as peças na mesma camada, em vez de a camada crescer com o mapa
 // (0 = só o que a peça da fronteira tem; 3 = o miolo). Para capturas da mesma ilha em cada camada, com o mesmo build.
 {
   const t = params.get('camadas');
   if (t === '0' || t === '1' || t === '2' || t === '3') world.tierForce = Number(t);
 }
+// `?paleta=base` (ou `#paleta=base`): as cores de antes da separação entre ilha, entorno e telhados (`Theme.paletteBefore`). Vem antes
+// das outras chaves de tema (chão, vegetação, arquitetura), que continuam valendo por cima.
+if (params.get('paleta') === 'base') for (const th of THEMES) if (th.paletteBefore) Object.assign(th, th.paletteBefore);
 // Campos que as ondas 3 e 4 do estudo da vegetação acrescentaram aos temas: a chave de volta os tira.
 const FLORA_OFF = { undergrowth: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined, orchard: undefined } satisfies Partial<Theme>;
 // `?vegetacao=base` (ou `#vegetacao=base`): a mata, o capim, as flores e a lavoura de antes do estudo da vegetação (`Theme.floraBefore`,
@@ -299,6 +307,8 @@ setSeamOff(params.get('realce') === '0');
 if (params.get('fachada') === 'base') U.facadeFill.value = 0;
 if (params.get('vidro') === 'base') U.dayGlass.value = 0;
 // `?chao=base`: o chão dos temas de antes da onda 2 (vila como foco de valor, `Theme.groundBefore`); os telhados ficam os novos.
+// `?vilachao=base`: o chão da vila liso de antes, sem quintais, hortas, calçada nem caminhos.
+if (params.get('vilachao') === 'base') U.vilaChao.value = 0;
 if (params.get('chao') === 'base') {
   for (const th of THEMES) if (th.groundBefore) th.ground = th.groundBefore;
 } else if (params.get('chao') === 'egito-base') {
@@ -389,6 +399,12 @@ const minimap = new Minimap(document.getElementById('minimap')!, store, (x, z) =
   world.rig.goal.set(x, 0, z);
   world.rig.manual++;
 }, store.get('minimal') !== '0');
+// O enquadramento automático (src/ui/cameraFraming.ts): montado antes do painel da viagem, que recebe `focusHarbor` na criação.
+const { frameCamera, focusHarbor } = cameraFraming({
+  world, params, guideTarget,
+  get game() { return game; },
+  get guide() { return guide; },
+});
 const voyagePanel = new VoyagePanel(focusHarbor, () => frameCamera(false), () => showFreight(true));
 
 /**
@@ -1113,112 +1129,6 @@ function undo() {
   hud.toast(left - 1 > 0 && left - 1 < 99 ? `Jogada desfeita · restam ${left - 1}` : 'Jogada desfeita');
 }
 
-/** Até onde o enquadramento afasta a câmera em retrato: a ilha larga não cabia na largura com o teto de 46. */
-const NARROW_MAX_DIST = 64;
-
-/** Até quanto o enquadramento em retrato gira a câmera a partir do giro inicial: a luz de diorama fica a 105° dele, e até 60° o sol segue de lado. */
-const NARROW_TURN = Math.PI / 3;
-
-/**
- * Em retrato, a ilha comprida deitada na largura ficava pequena e com a tela vazia em cima e embaixo:
- * gira a câmera (até `NARROW_TURN` do giro inicial) para o lado comprido ficar na altura da tela. Só
- * gira se a ilha couber pelo menos 12% maior; quem já girou para longe do início fica com o seu giro.
- */
-function turnLongAxis(tiles: readonly { q: number; r: number }[], aspect: number) {
-  const rig = world.rig;
-  const off = Math.atan2(Math.sin(rig.goalYaw - START_YAW), Math.cos(rig.goalYaw - START_YAW));
-  if (Math.abs(off) > NARROW_TURN + 1e-3 || tiles.length < 4) return;
-  const pts = tiles.map(({ q, r }) => hexToWorld(q, r));
-  // Largura e fundo da ilha vistos de um giro; o fundo encolhe pela inclinação da câmera de longe.
-  const need = (yaw: number) => {
-    const fx = Math.sin(yaw), fz = Math.cos(yaw);
-    let w0 = Infinity, w1 = -Infinity, d0 = Infinity, d1 = -Infinity;
-    for (const p of pts) {
-      const across = p.x * fz - p.z * fx, along = p.x * fx + p.z * fz;
-      w0 = Math.min(w0, across); w1 = Math.max(w1, across); d0 = Math.min(d0, along); d1 = Math.max(d1, along);
-    }
-    return Math.max(w1 - w0 + 2 * HEX_R, (d1 - d0 + 2 * HEX_R) * Math.sin(rig.basePitch(rig.maxDist)) * aspect * 1.25);
-  };
-  const now = need(rig.goalYaw);
-  let best = rig.goalYaw, bestNeed = now;
-  for (let d = -NARROW_TURN; d <= NARROW_TURN + 1e-6; d += Math.PI / 36) {
-    const n = need(START_YAW + d);
-    if (n < bestNeed) { best = START_YAW + d; bestNeed = n; }
-  }
-  if (bestNeed < now * 0.88) rig.goalYaw = rig.goalYaw + Math.atan2(Math.sin(best - rig.goalYaw), Math.cos(best - rig.goalYaw));
-}
-
-function frameCamera(instant: boolean) {
-  const b = game.board;
-  const landmarks = b.ports.length ? [...b.list, ...b.ports] : b.list;
-  let cx = 0, cz = 0, maxR = 2;
-  for (const p of landmarks) {
-    const { x, z } = hexToWorld(p.q, p.r);
-    cx += x;
-    cz += z;
-  }
-  cx /= landmarks.length;
-  cz /= landmarks.length;
-  for (const p of landmarks) {
-    const { x, z } = hexToWorld(p.q, p.r);
-    maxR = Math.max(maxR, Math.hypot(x - cx, z - cz));
-  }
-  world.rig.goal.set(cx, 0, cz);
-  // Em retrato (celular) a largura é o limite: afasta a câmera proporcionalmente.
-  const aspect = Math.min(1.4, Math.max(0.45, window.innerWidth / Math.max(1, window.innerHeight)));
-  const narrow = Math.max(1, 1.25 / aspect);
-  world.rig.goalDist = THREE.MathUtils.clamp((maxR * (b.ports.length ? 2.5 : 2.1) + 5) * narrow, 7, 46);
-  // `?enquadra=0` volta à fórmula de antes (capturas antes e depois com o mesmo build).
-  const fit = !b.ports.length && params.get('enquadra') !== '0';
-  // Em retrato o `frameBoard` acha a distância: parte da fórmula da tela larga e se afasta só até a ilha
-  // caber entre os cartões (a fórmula multiplicada pela proporção deixava a ilha pequena e, além do teto
-  // de 46, sem caber: o enquadramento a empurrava para o alto da tela).
-  if (fit && narrow > 1) {
-    world.rig.goalDist = THREE.MathUtils.clamp(maxR * 2.1 + 5, 7, 46);
-    turnLongAxis(landmarks, aspect);
-  }
-  if (fit) {
-    // O HUD cobre cantos da tela (pilha, placar, barra): o centro da vista e, se preciso, a distância
-    // saem do que está de fato à vista, sem mexer em inclinação, giro nem no zoom de quem joga.
-    const seen = new Set<string>();
-    const pts: THREE.Vector3[] = [];
-    for (const { q, r } of b.list) {
-      const c = hexToWorld(q, r), y = world.heightOf(q, r) + 0.4;
-      for (let i = 0; i < 6; i++) {
-        const x = c.x + HEX_R * Math.cos(i * Math.PI / 3), z = c.z + HEX_R * Math.sin(i * Math.PI / 3);
-        const k = `${Math.round(x * 20)},${Math.round(z * 20)}`;
-        if (seen.has(k)) continue;
-        seen.add(k);
-        pts.push(new THREE.Vector3(x, y, z));
-      }
-    }
-    // Na primeira jogada guiada a casa do anel também entra (fica na fronteira, fora das peças, e o
-    // cartão da guia, que está na lista do HUD, podia cobri-la na tela baixa).
-    const ring = guide?.mark === 'anel' ? guideTarget() : null;
-    if (ring) {
-      const c = hexToWorld(ring.q, ring.r), y = world.heightOf(ring.q, ring.r) + 0.4;
-      for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(c.x + HEX_R * 0.7 * Math.cos(i * Math.PI / 3), y, c.z + HEX_R * 0.7 * Math.sin(i * Math.PI / 3)));
-    }
-    if (narrow > 1) {
-      frameBoard(world.rig, world.camera, pts, undefined, 1.6 * narrow, NARROW_MAX_DIST, true);
-      // Um respiro de 4% além do justo (o `frameBoard` para no primeiro passo em que tudo cabe).
-      if (world.rig.goalDist > maxR * 2.1 + 5) world.rig.goalDist = Math.min(NARROW_MAX_DIST, world.rig.goalDist * 1.04);
-    } else frameBoard(world.rig, world.camera, pts);
-  }
-  if (b.ports.length) {
-    const marks = landmarks.map(({ q, r }) => {
-      const { x, z } = hexToWorld(q, r);
-      return new THREE.Vector3(x, world.heightOf(q, r) + 0.25, z);
-    });
-    frameVoyage(world.rig, world.camera, marks);
-  }
-  if (instant) {
-    world.rig.target.copy(world.rig.goal);
-    world.rig.dist = world.rig.goalDist;
-    world.rig.yaw = world.rig.goalYaw;
-  }
-}
-
 // A câmera recuou até a moldura da Maquete (`?mesa=clara`): ao desligar a Maquete ela volta ao enquadramento do tabuleiro. Sem
 // isso ficava longe, mostrando o entorno sem a moldura de um ponto que o jogo nunca tinha desenhado (e compilando programa na troca).
 let framedForMaquete = false;
@@ -1250,14 +1160,6 @@ function unframeMaquete() {
   if (!framedForMaquete) return;
   framedForMaquete = false;
   frameCamera(false);
-}
-
-function focusHarbor(id: number) {
-  const port = game.board.ports[id];
-  if (!port) return;
-  const { x, z } = hexToWorld(port.q, port.r);
-  world.rig.goal.set(x, 0, z);
-  world.rig.goalDist = Math.max(9, Math.min(15, world.rig.goalDist));
 }
 
 function refreshHud(instant = false) {
@@ -1425,55 +1327,19 @@ function place(q: number, r: number) {
   hud.say(`${deliveries}${res.points > 0 ? `Mais ${res.points} pontos. ` : ''}Total ${game.board.score.toLocaleString('pt-BR')}. ${game.rules.infinite ? '' : game.stack === 1 ? 'Última peça da pilha.' : `${game.stack} peças na pilha.`}`);
   persist();
   if (res.eraUp !== null && game.offers.length && !game.over) {
-    clearTimeout(choiceTimer);
-    // Primeiro a onda dourada e a fanfarra, depois as cartas.
-    choiceTimer = window.setTimeout(() => !hud.modalOpen && showChoice(), 1500);
+    scheduleChoice();
   }
   scheduleGameOver();
 }
 
-let choiceTimer = 0;
-
-/** As duas cartas da escolha de era mais antiga ainda na mesa. */
-function showChoice() {
-  const offer = game.offers[0];
-  if (!offer || game.over) return;
-  clearTimeout(choiceTimer);
-  // A era da carta: a atual menos as escolhas que ainda vêm depois desta.
-  hud.showModal(choiceHtml(offer, `Era ${eraName(game.board.era - game.offers.length + 1)}`, theme));
-}
-
-/** Escolhe a carta 0 ou 1; a escolha fica gravada junto da última jogada (replay e desfazer). */
-function chooseBlessing(pick: number) {
-  if (!game.offers.length || !moves.length) return false;
-  const id = game.choose(pick)!;
-  moves[moves.length - 1].push(pick);
-  capture.take?.event({ kind: 'choose', pick });
-  hud.hideModal();
-  sfx.quest();
-  hud.toast(`${blessingName(id, theme)}: ${blessingRule(id, theme)}`, 'good');
-  refreshHud();
-  persist();
-  if (game.offers.length) showChoice();
-  return true;
-}
-
-/** O que a peça especial rende, em uma frase (os nomes dos terrenos vêm do tema). */
-function specialRule(k: SpecialKind) {
-  const s = SPECIALS[k];
-  const near = s.radius === 1 ? 'vizinha' : `a até ${s.radius} casas`;
-  return `Vale +${s.per} por peça ${near} com ${theme.terrainNames[s.terrain].toLowerCase()}${s.tiles ? ` e +${s.tiles} peça${s.tiles > 1 ? 's' : ''}` : ''}${s.lookout ? ` e mostra as próximas peças por ${s.lookout} jogadas` : ''}.`;
-}
-
-function unlockedToast(k: SpecialKind) {
-  hud.notice(`Peça especial liberada: ${SPECIAL_NAME[k]}! Entra na pilha a partir da próxima partida.`);
-  sfx.quest();
-}
-
-function monumentToast(k: MonumentKind) {
-  hud.notice(`Monumento na praça do Centro: ${MONUMENT_NAME[k]}.`);
-  sfx.quest();
-}
+// As cartas da era e os avisos de coisa liberada (src/ui/rewards.ts).
+const { showChoice, scheduleChoice, chooseBlessing, specialRule, unlockedToast, monumentToast, specialsLine } = rewards({
+  hud, sfx, progress, eraName, refreshHud, persist,
+  get game() { return game; },
+  get moves() { return moves; },
+  get theme() { return theme; },
+  get capture() { return capture; },
+});
 
 /** Registra o tabuleiro ao acabar ou ao ser trocado, atualizando a mesma contribuição se já havia encerrado. */
 function commitProgress() {
@@ -1486,13 +1352,6 @@ function commitProgress() {
 
 // O backup do progresso: exportar e importar o .json (src/ui/backup.ts).
 const { exportProgress, pickImport, confirmImport } = backup({ hud });
-
-/** Fim de partida: as peças especiais que faltam liberar e quanto falta para cada uma. */
-function specialsLine() {
-  const left = progress.pending(null);
-  if (!left.length) return `<p class="muted">Todas as peças especiais liberadas: ${progress.unlocked.map((k) => SPECIAL_NAME[k]).join(', ')}.</p>`;
-  return `<p class="muted">Peças especiais a liberar: ${left.map((n) => `<b>${SPECIAL_NAME[n.kind]}</b> ${n.have} de ${n.need} ${n.label}`).join(' · ')}.</p>`;
-}
 
 /** A jogada para o gráfico do fim: pontos, maior grupo e o que aconteceu. */
 function turnNote(res: PlaceResult, score: number, groups: TurnNote['groups']): TurnNote {
@@ -1971,7 +1830,7 @@ const capture = new Capture({
   moves: () => moves,
   liveQuality: () => quality.live,
   qualityLabel: (q) => qualityLabel[q],
-  cycleTime,
+  cycleTime: () => cycleTime(),
   clearHover: () => (hover = null),
   updateGhost,
   resetDynres: () => dynres.reset(),
@@ -2023,7 +1882,7 @@ const input = bindInput({
   frontierCells,
   focusCell,
   rotate,
-  cycleTime,
+  cycleTime: () => cycleTime(),
   skyTap: () => cycleWeather(),
   showHelp: () => showHelp(),
   requestNewGame,
@@ -2094,82 +1953,8 @@ qualityBtn.addEventListener('click', () => {
     hud.toast(`Qualidade: ${qualityLabel[next]}`);
   });
 });
-const setTimeLabel = (t: TimeOfDay) => {
-  timeBtn.querySelector('.long')!.textContent = TIME_LABEL[t];
-  timeBtn.querySelector('.short')!.textContent = TIME_ICON[t];
-};
-const timeBtn = document.getElementById('btn-time')!;
-function cycleTime() {
-  const next = TIME_ORDER[(TIME_ORDER.indexOf(world.timeOfDay) + 1) % TIME_ORDER.length];
-  world.setTimeOfDay(next);
-  setTimeLabel(next);
-  sfx.setMood(next === 'aurora' ? 'dawn' : next);
-  store.set('time', next);
-  capture.take?.event({ kind: 'time', tod: next });
-  capture.timeChanged();
-}
-timeBtn.addEventListener('click', cycleTime);
-{
-  const saved = (params.get('time') ?? store.get('time')) as TimeOfDay | null;
-  if (saved && Object.hasOwn(TIME_LABEL, saved)) {
-    world.setTimeOfDay(saved);
-    setTimeLabel(saved);
-    sfx.setMood(saved === 'aurora' ? 'dawn' : saved);
-  }
-}
-
-// Clima tocável: cada toque faz passar o próximo (chuva, neve, sol) por 30 s; efeito passageiro, fora do save.
-const WEATHER_ORDER: PassingWeather[] = ['rain', 'snow', 'sun'];
-const WEATHER_LABEL: Record<PassingWeather | 'none', string> = { none: '', rain: 'Chuva', snow: 'Neve', sun: 'Sol' };
-const WEATHER_ICON: Record<PassingWeather | 'none', string> = { none: '☂', rain: '☂', snow: '❄', sun: '☀' };
-const weatherBtn = document.getElementById('btn-weather')!;
-let weatherShown: PassingWeather | null = null;
-function setWeather(kind: PassingWeather | null, age = 0) {
-  world.setWeather(kind, age);
-  sfx.weather(kind, WEATHER_SECONDS);
-  syncWeatherBtn();
-}
-function syncWeatherBtn() {
-  const k = world.passingWeather;
-  weatherShown = k;
-  weatherBtn.setAttribute('aria-pressed', String(!!k));
-  weatherBtn.querySelector('.long')!.textContent = k ? WEATHER_LABEL[k] : 'Clima';
-  weatherBtn.querySelector('.short')!.textContent = WEATHER_ICON[k ?? 'none'];
-}
-function cycleWeather() {
-  sfx.unlock();
-  const k = world.passingWeather;
-  setWeather(WEATHER_ORDER[(k ? WEATHER_ORDER.indexOf(k) + 1 : 0) % WEATHER_ORDER.length]);
-}
-weatherBtn.addEventListener('click', cycleWeather);
-
-// Som em três estados: música e efeitos ('1'), só efeitos ('sfx'), mudo ('0').
-type SoundMode = '1' | 'sfx' | '0';
-/** `note`: a linha de apoio do item "Som" no menu ⋯ (o `long` do primeiro estado é "Som", e o menu dizia "Som · Som"). */
-const SOUND: Record<SoundMode, { long: string; short: string; title: string; note: string }> = {
-  '1': { long: 'Som', short: '♫', title: 'Som: música e efeitos (clique alterna)', note: 'Música e efeitos' },
-  sfx: { long: 'Efeitos', short: '♪', title: 'Som: só efeitos (clique alterna)', note: 'Só efeitos' },
-  '0': { long: 'Mudo', short: '✕', title: 'Som desligado (clique alterna)', note: 'Mudo' },
-};
-const soundBtn = document.getElementById('btn-sound')!;
-let soundMode: SoundMode = 'sfx';
-function setSound(m: SoundMode, save = true) {
-  soundMode = m;
-  sfx.setOutput(m !== '0', m === '1');
-  soundBtn.setAttribute('aria-pressed', String(m !== '0'));
-  soundBtn.title = SOUND[m].title;
-  soundBtn.querySelector('.long')!.textContent = SOUND[m].long;
-  soundBtn.querySelector('.short')!.textContent = SOUND[m].short;
-  if (save) store.set('sound', m);
-}
-soundBtn.addEventListener('click', () => {
-  sfx.unlock();
-  setSound(({ '1': 'sfx', sfx: '0', '0': '1' } as const)[soundMode]);
-});
-{
-  const saved = store.get('sound');
-  setSound(saved === '0' || saved === 'sfx' ? saved : '1', false);
-}
+// Os botões de hora, tempo e som (src/ui/skyButtons.ts): restaurados e ligados aqui.
+const { cycleTime, setWeather, cycleWeather, syncWeatherBtn, weatherShown, soundMode } = skyButtons({ world, sfx, params, store, capture });
 document.getElementById('btn-more')!.addEventListener('click', () => {
   const btn = document.getElementById('btn-more')!;
   hud.toggleMenu(
@@ -2179,7 +1964,7 @@ document.getElementById('btn-more')!.addEventListener('click', () => {
       { id: 'quality', label: 'Qualidade', note: qualityLabel[quality.mode] },
       { id: 'camera', label: 'Foto e vídeo' },
       { id: 'weather', label: 'Clima', note: WEATHER_LABEL[world.passingWeather ?? 'none'] },
-      { id: 'sound', label: 'Som', note: SOUND[soundMode].note },
+      { id: 'sound', label: 'Som', note: SOUND[soundMode()].note },
       { id: 'hints', label: 'Onde encaixa' },
       { id: 'help', label: 'Como jogar' },
       { id: 'almanac', label: 'Almanaque' },
@@ -2221,45 +2006,12 @@ let statsClock = 0;
 let frames = 0;
 let cpuAcc = 0;
 let last = performance.now();
-let ambienceAt = 0;
 
-/** Quão perto do foco da câmera passa o bando de arribação (`Theme.migration`): 0 sem bando, 1 em cima dele. */
-function flockNear() {
-  const b = world.life.migrantPos();
-  if (!b) return 0;
-  return THREE.MathUtils.clamp(1 - (Math.hypot(b.x - world.rig.target.x, b.z - world.rig.target.z) - 3) / 12, 0, 1);
-}
-
-/**
- * Som de ambiente: a paisagem num raio de 3 casas em volta do foco da câmera. Cada terreno
- * pesa pela fração das bordas, vezes o quanto do raio já tem peça (o vazio é só vento).
- */
-function updateAmbience(now: number) {
-  if (now - ambienceAt < 500) return;
-  ambienceAt = now;
-  const [fq, fr] = worldToHex(world.rig.target.x, world.rig.target.z);
-  const n = [0, 0, 0, 0, 0, 0];
-  let tiles = 0;
-  for (const p of game.board.list) {
-    if (hexDistance(p.q, p.r, fq, fr) > 3) continue;
-    tiles++;
-    for (const t of p.edges) n[t]++;
-  }
-  const area = 37 * 6;
-  const share = (t: T, k: number) => Math.min(1, (n[t] / area) * k);
-  sfx.setAmbience({
-    open: Math.min(1, share(T.Grass, 1.2) + share(T.Field, 1.2)),
-    forest: share(T.Forest, 2),
-    water: share(T.Water, 4),
-    village: share(T.Village, 2.5),
-    rail: share(T.Rail, 4),
-    near: tiles ? THREE.MathUtils.clamp(1 - (world.rig.dist - world.rig.minDist) / 20, 0, 1) : 0,
-    // Cachoeira: 1 a menos de uma casa do foco, cai até 0 a seis casas (a distância no plano até a queda mais próxima).
-    fall: THREE.MathUtils.clamp(1 - (world.nearestFall(world.rig.target.x, world.rig.target.z) - 1.5) / 9, 0, 1),
-    // Bando de arribação: 1 a menos de 3 unidades do foco (casa e meia), cai até 0 a 15 (umas sete casas e meia), no plano até a ave da frente.
-    flock: flockNear(),
-  });
-}
+// O som de ambiente e os easter eggs de relógio (src/ambience.ts): o laço os chama a cada passo.
+const { updateAmbience, eggClock } = ambience({
+  world, sfx, params, shownTheme,
+  get game() { return game; },
+});
 
 // Economia de quadros (src/render/framePacing.ts): com o jogo parado (sem entrada e sem nada se
 // movendo), desenha a 30 quadros e, depois de 15 s, a 20; sem foco na janela, 20. O mundo continua
@@ -2333,29 +2085,6 @@ function frame(now: number) {
   }
 }
 
-// Easter eggs de relógio (hora e data): só cosméticos, fora do save e do replay. Reavalia a cada 5 s;
-// ao entrar em vigor o ovo dispara com aviso, e enquanto vale repete o efeito a cada 2 minutos.
-const clockOn = new Map<string, number>();
-let eggClockAt = 0;
-function eggClock(now: number) {
-  if (now - eggClockAt < 5000) return;
-  eggClockAt = now;
-  const eggs = shownTheme().eggs;
-  if (!eggs?.length || params.has('stress') || params.has('bench') || params.has('perf')) return;
-  const active = new Set(clockEggs(eggs, new Date(), game.board.list.length).map((e) => e.id));
-  for (const e of eggs) {
-    const since = clockOn.get(e.id);
-    if (active.has(e.id)) {
-      if (since !== undefined && now - since < 120000) continue;
-      world.playEgg(e, world.rig.target.x, world.rig.target.z, since === undefined);
-      clockOn.set(e.id, now);
-    } else if (since !== undefined) {
-      clockOn.delete(e.id);
-      if (e.effect.some((f) => f.kind === 'ceu')) world.clearEggSky();
-    }
-  }
-}
-
 // ?timescale=0.05 desacelera o mundo (depuração de animações nas capturas por software).
 const timeScale = THREE.MathUtils.clamp(Number(params.get('timescale')) || 1, 0.01, 4);
 
@@ -2376,7 +2105,7 @@ function step(now: number) {
   }
   world.tick(dt);
   eggClock(now);
-  if (world.passingWeather !== weatherShown) syncWeatherBtn();
+  if (world.passingWeather !== weatherShown()) syncWeatherBtn();
   mapFrame();
   updateAmbience(now);
   if (capture.take && !capture.take.frame(realDt, { x: world.rig.target.x, z: world.rig.target.z, dist: world.rig.dist, yaw: world.rig.yaw, tilt: world.rig.tilt })) capture.stopTake('A gravação chegou a 2 minutos.');

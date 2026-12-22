@@ -1754,7 +1754,7 @@ function tuft(n: number, h: number, w: number, spread: number, earAt: number, dr
  * Plantação leve de longe (O6 do plano de otimização): a mesma planta de `cropGeometry`, com as mesmas cores, degradês e medidas,
  * montada com as primitivas de longe (`farTree` e `farCrop`: haste em cartão, cone de 4 lados, copa em octaedro, no máximo três
  * folhas por tufo, frutos em tetraedro, menos folhas nos kits que as contam). O `World` troca o lote inteiro por ela no zoom aberto, junto
- * com as árvores (`setFarTrees`); a metade fina das plantas (`~`) já está escondida a essa distância.
+ * com as árvores (`CloseTrees.setFarTrees`); a metade fina das plantas (`~`) já está escondida a essa distância.
  */
 function cropFarGeometry(style: CropStyle, build: () => THREE.BufferGeometry | null = () => cropGeometry(style)): THREE.BufferGeometry | null {
   farTree = farCrop = true;
@@ -1926,9 +1926,9 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
 /** Marcos com pás (`sails`): o moinho baixo do pôlder e o de galeria da cidade. */
 const SAIL_MARKS: ReadonlySet<Landmark> = new Set(['windmill', 'stellingmolen']);
 
-function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, string], win: Col, far = false): THREE.BufferGeometry | null {
+function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, string], win: Col, far = false, tints?: Record<string, string>): THREE.BufferGeometry | null {
   // Os 17 marcos do ateliê (A7): a geometria do Blender, gerada pelo porte (`kits/marcos.ts`), com as cores dele.
-  if (isMarco(kind)) return marcoGeometry(kind, far);
+  if (isMarco(kind)) return marcoGeometry(kind, far, tints);
   const gable = (w: number, rh: number, d: number, y: number) => new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(w, rh / 1.5, d / 1.732).translate(0, y + rh / 3, 0);
   const pyr = (w: number, h: number, d: number, y: number) => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(0, y + h / 2, 0);
   switch (kind) {
@@ -3800,7 +3800,7 @@ export class Lib {
   chimScale: number[] = [];
   /** Por era e tipo de casa: a parede e o telhado de sempre (com o acabamento de perto) e a casa leve de longe (A8). */
   private eraGeos: { wall: THREE.BufferGeometry; roof: THREE.BufferGeometry; farWall: THREE.BufferGeometry; farRoof: THREE.BufferGeometry; chimY: number }[][] = [];
-  /** A casa leve da era atual, por chave (`wall:i`, `roof:i`): `lodGeo(k, 2)` a entrega junto com as árvores leves (`World.setFarTrees`). */
+  /** A casa leve da era atual, por chave (`wall:i`, `roof:i`): `lodGeo(k, 2)` a entrega junto com as árvores leves (`CloseTrees.setFarTrees`). */
   private houseFar = new Map<string, THREE.BufferGeometry>();
 
   /** Casas na era `era`: troca as geometrias `wall:i` e `roof:i` e devolve as chaves trocadas. */
@@ -3894,15 +3894,15 @@ export class Lib {
     });
     this.setEra(this.era);
     // Marcos: o do tema (`landmark`) e os outros (`landmarks`, lote `landmark:<i>`). Os do ateliê (A7) levam o material dos esculpidos
-    // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`World.setFarTrees`).
+    // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`CloseTrees.setFarTrees`).
     this.softKeys.clear();
     this.crag = false;
     const marks: [string, Landmark, [string, string, string]][] = [['landmark', theme.landmark, theme.landmarkColors], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind, m.colors] as [string, Landmark, [string, string, string]])];
     for (const [key, kind, colors] of marks) {
-      set(key, landmarkGeometry(kind, colors, theme.window));
+      set(key, landmarkGeometry(kind, colors, theme.window, false, theme.markTints));
       if (!isMarco(kind)) continue;
       this.softKeys.add(key);
-      this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
+      this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true, theme.markTints)!);
     }
     // As casas escavadas da Capadócia levam as normais suaves da rocha.
     theme.houses.forEach((k, i) => {

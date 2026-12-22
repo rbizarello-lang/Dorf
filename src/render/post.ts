@@ -57,6 +57,8 @@ const CONFIG: Record<Exclude<Quality, 'low'>, Config> = {
   medium: { ao: 0, gi: false, ssr: false, rays: false, bloom: false, dof: false, ink: false, aa: 'msaa' },
 };
 
+/** Traço mais leve de longe, nas casas miúdas da vista de jogo; `?tinta=base` (main.ts) o desliga. */
+export const INK_SOFT = { on: true };
 /** A nitidez do RCAS de antes da rodada 2 do visual (`?nitidez=base`). */
 export const SHARP_BASE = 0.4;
 /** Força da lente de antes (`P.lensBase` = 1), em UV. */
@@ -170,6 +172,8 @@ export const P = {
   lutMix: uniform(0),
   inkW: uniform(1),
   inkTint: uniform(0),
+  /** Quanto o traço de longe leva a cor do próprio objeto (0 = tinta, como de perto); o World o sobe pelo zoom (`INK_SOFT`). */
+  inkSoft: uniform(0),
   inkDiv: uniform(360),
 };
 
@@ -434,11 +438,12 @@ const ink = (input: any, depth: any, normal: any, camera: THREE.PerspectiveCamer
       for (const o of offs.slice(8)) bend = max(bend, float(1).sub(dot(nc, unpackRGBToNormal(normal.sample(screenUV.add(o)).rgb))));
       e = max(e, smoothstep(0.3, 0.6, bend).mul(mix(float(0.5), float(0.2), U.rock)));
     }
-    e = e.mul(smoothstep(P.inkFar, P.inkNear, dc)).mul(P.ink);
+    e = e.mul(smoothstep(P.inkFar, P.inkNear, dc)).mul(P.ink).mul(float(1).sub(P.inkSoft.mul(0.15)));
     // Quase só tinta, com um pouco da cor do objeto: escuro também sobre a mata escura.
     let line = mix(input.rgb.mul(0.3), P.inkColor, 0.7);
     // `?arte=traco` (A2): a linha puxa para a cor do próprio objeto, escurecida, em vez da tinta quase preta.
     if (arteBuild.compiled) line = mix(line, input.rgb.mul(0.42), P.inkTint);
+    line = mix(line, input.rgb.mul(0.52), P.inkSoft);
     return vec4(mix(input.rgb, line, e), input.a);
   })();
 
