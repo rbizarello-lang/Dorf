@@ -15,7 +15,7 @@ import { previewVillageCore, villageCores } from '../core/villageCore';
 import { PropLayer, type PropItem } from './propLayer';
 import { developBuild } from './livingBuild';
 import { levelAt, swellAt, tileProfile, worldHeights } from '../core/relief';
-import { GROW, fadeEase, growDelay, growEase, growMix, onlyMoved, seedShape, seasonFading, seasonIndex, windAngle } from '../core/worldRhythm';
+import { growDelay, seasonFading, seasonIndex, windAngle } from '../core/worldRhythm';
 import type { SiteKind } from '../core/sites';
 import type { SynKind } from '../core/synergy';
 import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
@@ -23,7 +23,7 @@ import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
 import { sweepRetired } from './retire';
-import { BODY, Lib, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
+import { Lib, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { BEAM_SPEED, makeBeam } from './beam';
 import { WonderLayer, type WonderHost } from './wonderLayer';
 import { Life } from './life';
@@ -45,6 +45,9 @@ import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
 import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { PlaceEffects, type PlaceEffectsHost } from './placeEffects';
+import { ASCENT_FOOT, AscentLayer, type AscentHost } from './ascentLayer';
+import { Growth, type GrowthHost } from './growth';
+import { CloseTrees, MID_MAX, type CloseTreesHost } from './closeTrees';
 import { GhostLayer, type GhostHost } from './ghostLayer';
 import { SkyDriver, WEATHER, type SkyHost } from './skyDriver';
 import { flowBase, levelSig, synBase, synSig } from './pieceSig';
@@ -60,7 +63,7 @@ import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
-import { FOOT_HALF, LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type NbWater, type TileBuild } from './tileBuilder';
+import { LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, resolveFlow, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type NbWater, type TileBuild } from './tileBuilder';
 import { LUZ, WEATHER_SECONDS, tintOf, type Luz, type LuzSpec, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
 import { canHostCore, coreBase, type CoreHost } from './villageMark';
@@ -71,15 +74,13 @@ export const setLanding = (mode: LandingMode) => {
   landing = mode;
 };
 import { VertexBufferWatch } from './vbuf';
-import { Pool } from './pool';
+import { Pool, poolKey } from './pool';
 import { StableCSMShadowNode } from './stableCsm';
 import { CHUNK, Chunk, type GroundSlot, type WaterRange } from './chunk';
 
 export type { Quality };
 export { LUZ, WEATHER_SECONDS };
 export type { Luz, LuzSpec, PassingWeather, TimeOfDay };
-/** Cordada: bordas da peça da serra de onde a subida pode partir quando a vila encosta nelas (a vila da própria peça também). */
-const ASCENT_FOOT: ReadonlySet<T> = new Set([T.Grass, T.Forest, T.Village]);
 /**
  * Decoração em super-blocos de 32×32, centrados na vila. Uma partida redonda de até
  * ~700 peças cabe num lote por kit (as chamadas não sobem). O mapa maior transborda,
@@ -92,11 +93,6 @@ const REGION = 32;
  */
 const REGION_MARGIN = 6;
 const regionOf = (v: number) => (v >= -REGION / 2 - REGION_MARGIN && v < REGION / 2 + REGION_MARGIN ? 0 : Math.floor((v + REGION / 2) / REGION));
-/** A chave do lote é `kit@cq,cr`. O kit pode ter `:` (`wall:0`), nunca `@`. */
-function poolKey(id: string) {
-  const at = id.lastIndexOf('@');
-  return at < 0 ? id : id.slice(0, at);
-}
 // Ultra e Cinema passam de 1: mais árvores, capim e plantações de perto (alvo: GPUs acima da atual).
 /** Encostas: tempo (ms) que a `tick` gasta por quadro refazendo as vizinhas de uma jogada (sempre ao menos uma peça). */
 const HILL_BUDGET_MS = 5;
@@ -126,16 +122,6 @@ const PROP_SHADE_DIST = 8.5;
 const WARM_FRAMES = 2;
 /** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
 const TREE_CLOSE = 9.5;
-// Árvores de miniatura: o lote de cada espécie fica SEMPRE na forma de longe (nível 2), e só as árvores que a câmera vê de
-// perto passam, emprestadas, para um lote à parte (`World.syncTrees`). O custo acompanha o que está na tela, não o tamanho
-// do tabuleiro: com 300 peças, trocar todos os lotes para a vista de jogo punha 37% de triângulos na cena da Holanda.
-// - Anel de perto (nível 0, da Alta para cima, câmera a menos de `TREE_CLOSE`): as `CLOSE_MAX` árvores mais próximas do alvo
-//   da câmera, a até `CLOSE_R` dele. Uma árvore de perto tem 5 a 12 vezes os triângulos da vista de jogo.
-// - Anel do meio (nível 1, a vista de jogo): as árvores dentro da tela (com `MID_IN` de margem; a que já está emprestada só
-//   sai depois de `MID_KEEP`) e mais perto do olho que a distância em que a mata inteira vira a versão leve; no máximo
-//   `MID_MAX` (vezes o alcance do nível), as mais próximas primeiro.
-const CLOSE_R = 4, CLOSE_OUT = 0.6, CLOSE_MAX = 140, CLOSE_STEP = 0.3, CLOSE_EVERY = 4;
-const MID_MAX = 2600, MID_IN = 1.12, MID_KEEP = 1.3, MID_DEEP = 1.06;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
 // Conta os draw calls dos passes de sombra (um por cascata redesenhada): é o que mostra, em
 // `stats().shadowDraws`, que num quadro parado o mapa guardado não é refeito.
@@ -173,12 +159,6 @@ const SLOT_LIFT = 0.012;
 const STAMP_LIFT = SLOT_LIFT + 0.02;
 const INFL_LIFT = SLOT_LIFT + 0.014;
 const tmpM = new THREE.Matrix4();
-/** Tabuleiro que cresce (padrão; `?cresce=0` desliga): construções sobem do chão (só a altura); copas, plantas e enfeites brotam inteiros do pé. */
-const GROW_RISES = /^(wall:|roof:|house|barn|farm:|mill|landmark|special:|syn:|tower)/;
-const growBuf = new Float32Array(16);
-/** Uma instância na onda do tabuleiro que cresce: vai de `from` a `to` a partir de `t0` (tempo do mundo); `out` = sai (encolhe e solta a vaga). */
-interface Grow { pool: Pool; i: number; from: Float32Array; to: Float32Array; color: THREE.Color; t0: number; out: boolean }
-const tmpVP = new THREE.Matrix4();
 const tmpV2 = new THREE.Vector2();
 const tmpM2 = new THREE.Matrix4();
 const tmpIsle = new THREE.Vector3();
@@ -1533,129 +1513,29 @@ export class World {
     return out;
   }
 
-  /** Trilhas das cordadas de cada peça assentada (no mundo), pela borda (no mundo) de onde partem. */
-  private ascentPaths = new Map<number, { edge: number; pts: Float32Array }[]>();
-  /** Encontros de vila e serra da última jogada, esperando a peça da serra ser refeita com a trilha (segundos de folga). */
-  private ascentWait: { key: number; edge: number; t: number }[] = [];
-  private setAscents(p: Placed, b: TileBuild, m: THREE.Matrix4) {
-    if (!b.ascents?.length) {
-      this.ascentPaths.delete(p.key);
-      return;
-    }
-    const e = m.elements;
-    this.ascentPaths.set(p.key, b.ascents.map((a) => {
-      const pts = new Float32Array((a.path.length / 4) * 3);
-      // No fluido o trecho sobre a rocha anda com o centro da serra (como o marco); o do chão, com o próprio ponto.
-      const rock = this.warp ? this.warp.at(e[0] * a.anchor[0] + e[8] * a.anchor[1] + e[12], e[2] * a.anchor[0] + e[10] * a.anchor[1] + e[14]) : null;
-      for (let k = 0, j = 0; k < a.path.length; k += 4, j += 3) {
-        const x = a.path[k], y = a.path[k + 1], z = a.path[k + 2];
-        let wx = e[0] * x + e[4] * y + e[8] * z + e[12], wz = e[2] * x + e[6] * y + e[10] * z + e[14];
-        if (this.warp) {
-          const [dx, dz] = a.path[k + 3] ? rock! : this.warp.at(wx, wz);
-          wx += dx;
-          wz += dz;
-        }
-        pts[j] = wx;
-        pts[j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
-        pts[j + 2] = wz;
-      }
-      return { edge: (a.edge + p.rot) % 6, pts };
-    }));
+  /** Cordadas (`ascentLayer.ts`): trilhas das peças assentadas e a subida ao vivo; o que elas leem do mundo chega pelo `AscentHost`. */
+  private readonly ascents = new AscentLayer(this.ascentHost());
+  private ascentHost(): AscentHost {
+    const w = this;
+    return {
+      get theme() { return w.theme; },
+      get board() { return w.board; },
+      get life() { return w.life; },
+      get warp() { return w.warp; },
+      get reducedMotion() { return w.reducedMotion; },
+      get baked() { return w.baked; },
+      heightOf: (q, r) => w.heightOf(q, r),
+      riseAt: (x, z) => w.riseAt(x, z),
+      playEgg: (egg, x, z, announce) => w.playEgg(egg, x, z, announce),
+    };
   }
-
-  /** A peça pousou: cada borda de vila encostada numa de prado, mata ou vila (desta peça ou da vizinha) pode soltar uma cordada. */
-  private noteAscents(p: Placed) {
-    if (!this.theme.ascent || !this.board || this.reducedMotion) return;
-    for (let w = 0; w < 6; w++) {
-      const n = this.board.get(p.q + DIRS[w][0], p.r + DIRS[w][1]);
-      if (!n) continue;
-      const mine = p.edges[w], theirs = n.edges[opposite(w)];
-      // Vila com vila vale para os dois lados: qualquer uma das duas peças pode ter a serra.
-      if (mine === T.Village && ASCENT_FOOT.has(theirs)) this.ascentWait.push({ key: n.key, edge: opposite(w), t: 4 });
-      if (theirs === T.Village && ASCENT_FOOT.has(mine)) this.ascentWait.push({ key: p.key, edge: w, t: 4 });
-    }
-  }
-
-  private tickAscents(dt: number) {
-    for (let k = this.ascentWait.length - 1; k >= 0; k--) {
-      const a = this.ascentWait[k];
-      const path = this.ascentPaths.get(a.key)?.find((x) => x.edge === a.edge);
-      const rec = this.baked.get(a.key);
-      if (path) this.playAscent(a.key, path);
-      else if (!(rec && !rec.keys.includes('peak')) && (a.t -= dt) > 0) continue;
-      this.ascentWait.splice(k, 1);
-    }
-  }
-
-  /** Cordadas já soltas nesta partida (o aviso do segredo sai só na primeira). */
-  private ascentsPlayed = 0;
-
-  /**
-   * Solta a cordada da trilha `a` da peça `key`: os dois saem da casa da vila vizinha mais perto da borda, andam pela rua até a borda e
-   * seguem a trilha até o marco. `age` = segundos já andados (capturas).
-   */
-  private playAscent(key: number, a: { edge: number; pts: Float32Array }, age = 0) {
-    const asc = this.theme.ascent;
-    if (!asc || !this.board) return;
-    const [q, r] = unkey(key);
-    const v = this.board.get(q + DIRS[a.edge][0], r + DIRS[a.edge][1]);
-    const sx = a.pts[0], sz = a.pts[2];
-    // Plantas das casas da vila vizinha, lidas da matriz de cada instância (giro, era e Paisagem viva inclusos) com a folga de um
-    // montanhista: a saída é a casa mais perto da borda cujo caminho até a trilha não atravessa outra casa.
-    const homes: { x: number; z: number; ux: number; uz: number; vx: number; vz: number; hw: number; hd: number; d: number }[] = [];
-    const rv = v && this.baked.get(v.key);
-    rv?.decos.forEach((slot, k) => {
-      const kind = this.theme.houses[Number(rv.keys[k].slice(5))];
-      if (!slot || !rv.keys[k].startsWith('wall:') || !kind) return;
-      const el = slot.pool.mesh.instanceMatrix.array as Float32Array, o = slot.i * 16, body = BODY[kind.body];
-      const lu = Math.hypot(el[o], el[o + 2]) || 1, lv = Math.hypot(el[o + 8], el[o + 10]) || 1, x = el[o + 12], z = el[o + 14];
-      homes.push({ x, z, ux: el[o] / lu, uz: el[o + 2] / lu, vx: el[o + 8] / lv, vz: el[o + 10] / lv, hw: body.w * lu * FOOT_HALF + 0.025, hd: body.d * lv * FOOT_HALF + 0.025, d: Math.hypot(x - sx, z - sz) });
-    });
-    const inside = (h: (typeof homes)[number], x: number, z: number) => Math.abs((x - h.x) * h.ux + (z - h.z) * h.uz) <= h.hw && Math.abs((x - h.x) * h.vx + (z - h.z) * h.vz) <= h.hd;
-    let pts = a.pts;
-    if (v) {
-      const base = this.heightOf(v.q, v.r);
-      for (const h of homes.filter((h) => h.d < 0.8).sort((p, q) => p.d - q.d)) {
-        // Da porta (o primeiro passo fora da própria casa, para o lado da borda) até o começo da trilha, pelo chão da vila.
-        const n = Math.max(1, Math.ceil(h.d / 0.015)), lead: number[] = [];
-        let ok = true;
-        for (let j = 0; j < n && ok; j++) {
-          const t = j / n, x = h.x + (sx - h.x) * t, z = h.z + (sz - h.z) * t;
-          if (inside(h, x, z)) continue;
-          if (homes.some((o) => o !== h && inside(o, x, z))) ok = false;
-          else lead.push(x, base + this.riseAt(x, z), z);
-        }
-        if (!ok) continue;
-        pts = new Float32Array(lead.length + a.pts.length);
-        pts.set(lead);
-        pts.set(a.pts, lead.length);
-        break;
-      }
-    }
-    this.life.roped(pts, [tc(asc.colors[0]), tc(asc.colors[1])], tc(asc.colors[2]), age);
-    const egg = this.theme.eggs?.find((e) => e.when.some((w) => w.kind === 'cena' && w.scene === 'cordada'));
-    if (egg) this.playEgg(egg, sx, sz, this.ascentsPlayed === 0);
-    this.ascentsPlayed++;
-  }
-
-  /** Conferência: trilhas de cordada assentadas e subidas soltas ao vivo nesta partida. */
+  /** Conferência das cordadas: ver `AscentLayer.ascentStats`. */
   ascentStats() {
-    let paths = 0;
-    for (const l of this.ascentPaths.values()) paths += l.length;
-    return { paths, played: this.ascentsPlayed };
+    return this.ascents.ascentStats();
   }
-
-  /** Capturas: centraliza na i-ésima trilha de cordada assentada e solta a subida com `age` segundos já andados. */
+  /** Capturas das cordadas: ver `AscentLayer.ascentAt`. */
   ascentAt(i = 0, age = 0): { q: number; r: number; edge: number; x: number; y: number; z: number } | null {
-    const all = [...this.ascentPaths.entries()].flatMap(([key, list]) => list.map((a) => ({ key, a })));
-    const h = all[i];
-    if (!h) return null;
-    this.playAscent(h.key, h.a, age);
-    // A câmera vai ao guia da cordada recém-solta (ou ao meio da trilha, se ela não saiu).
-    const lead = this.life.ropePose()?.lead;
-    const n = h.a.pts.length / 3, m = Math.floor(n * 0.6) * 3;
-    const [q, r] = unkey(h.key);
-    return { q, r, edge: h.a.edge, x: lead?.[0] ?? h.a.pts[m], y: lead?.[1] ?? h.a.pts[m + 1], z: lead?.[2] ?? h.a.pts[m + 2] };
+    return this.ascents.ascentAt(i, age);
   }
 
   /** Contorno das casas cercadas ou com uma única boca. Só o desenho consulta estas chaves. */
@@ -1988,7 +1868,7 @@ export class World {
   /** O tabuleiro lógico já foi validado pelo replay. Só a cena que descrevia a última jogada precisa voltar. */
   undoTo(board: Board) {
     // Desfazer não anima: a onda que corria chega ao fim agora (a peça desfeita pode ser dona de instâncias dela).
-    this.finishGrow();
+    this.growth.finishGrow();
     this.eggClear();
     this.clearGhost();
     this.growFxUntil = -1;
@@ -2007,7 +1887,7 @@ export class World {
     this.harbors?.reset();
     this.life.resetRoutes();
     this.sprites.clear();
-    this.ascentWait = [];
+    this.ascents.clearWait();
     this.hillQueue = [];
     this.livingQueue = [];
     this.stageCache = this.coreCache = this.waterMemo = null;
@@ -2065,7 +1945,7 @@ export class World {
     this.fireflies.sync(board);
     this.syncWonder(board, false);
     this.flushPools();
-    this.flushClose();
+    this.trees.flushClose();
     this.shadowClock = 0.25;
     this.incrementalUndos++;
     for (const res of pending) this.contact(res, -1);
@@ -2093,7 +1973,7 @@ export class World {
       beam.dispose();
       this.beams.delete(p.key);
     }
-    this.ascentPaths.delete(p.key);
+    this.ascents.remove(p.key);
   }
 
   rebuild(board: Board) {
@@ -2106,14 +1986,11 @@ export class World {
     for (const c of this.chunks.values()) c.dispose(this.staticRoot);
     this.chunks.clear();
     this.baked.clear();
-    this.ascentPaths.clear();
-    this.ascentWait = [];
+    this.ascents.clear();
     this.livingQueue = [];
     this.hillQueue = [];
     // Carregar, recomeçar e trocar de tema não animam: os lotes são refeitos já na forma final.
-    this.grows = [];
-    this.growAt.clear();
-    this.wave = null;
+    this.growth.clear();
     this.stageCache = this.coreCache = null;
     this.surfaces.clear();
     this.falls.clear();
@@ -2122,15 +1999,7 @@ export class World {
     this.warmFine.clear();
     this.zoomQueue = null;
     this.zoomShadows.length = 0;
-    for (const p of this.closePools.values()) p.dispose();
-    for (const p of this.midPools.values()) p.dispose();
-    this.closePools.clear();
-    this.midPools.clear();
-    this.miniPools.clear();
-    this.lent.clear();
-    this.closeTouched.clear();
-    this.lentCount = [0, 0];
-    this.closeOn = this.midOn = this.ringOn = false;
+    this.trees.clear();
     for (const layer of this.propLayers.values()) layer.dispose();
     this.propLayers.clear();
     for (const d of this.drops) d.live.dispose();
@@ -2283,7 +2152,7 @@ export class World {
   private setHouseEra(era: number, dust: boolean) {
     for (const k of this.lib.setEra(era)) {
       // A casa leve de longe (A8) troca de era junto: o lote segue na forma que a distância pede.
-      const geo = this.lib.lodGeo(k, this.farTrees ? 2 : 1);
+      const geo = this.lib.lodGeo(k, this.trees.farTrees ? 2 : 1);
       if (!geo) continue;
       const tx = this.rig.target.x, tz = this.rig.target.z, view = this.rig.dist * 0.8;
       let dustLeft = 8;
@@ -2406,8 +2275,8 @@ export class World {
   /** Manda à GPU o que mudou nos lotes instanciados e nas camadas de enfeites. */
   private flushPools() {
     for (const pool of this.pools.values()) pool.flush();
-    for (const pool of this.closePools.values()) pool.flush();
-    for (const pool of this.midPools.values()) pool.flush();
+    for (const pool of this.trees.closePools.values()) pool.flush();
+    for (const pool of this.trees.midPools.values()) pool.flush();
     for (const layer of this.propLayers.values()) layer.flush();
   }
 
@@ -2523,20 +2392,16 @@ export class World {
       // Chave com "~" = metade "fina" de plantas e capim, escondida de longe (nível de detalhe).
       const fine = key.endsWith('~');
       const base = fine ? key.slice(0, -1) : key;
-      // Árvore de miniatura: o lote fica na forma de longe e quem está perto da câmera é emprestado (`syncTrees`).
+      // Árvore de miniatura: o lote fica na forma de longe e quem está perto da câmera é emprestado (`CloseTrees.syncTrees`).
       const mini = !fine && base.startsWith('tree:') && !!this.lib.closeGeo(base);
-      const geo = this.lib.lodGeo(base, fine ? 1 : mini || this.farTrees ? 2 : 1)!;
+      const geo = this.lib.lodGeo(base, fine ? 1 : mini || this.trees.farTrees ? 2 : 1)!;
       if (!geo) return null;
       p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base), 128, lot !== null);
       p.tag = base;
       // A metade fina das plantas só aparece de perto: o lote novo é desenhado já nos dois primeiros quadros (afundado no chão,
       // se a câmera está longe), para o programa dele compilar agora, e não no primeiro zoom (`warmNear`).
       if (fine) this.warmFine.set(p, WARM_FRAMES);
-      if (mini) {
-        p.guard = this.unlend;
-        p.grew = this.treesGrew;
-        this.miniPools.add(p);
-      }
+      if (mini) this.trees.adopt(p);
       this.pools.set(id, p);
       if (warmZoom && this.zoomQueue?.length === 0 && !fine && (mini || this.lib.lodGeo(base, 2) !== this.lib.lodGeo(base, 1))) {
         this.zoomQueue = null;
@@ -2545,84 +2410,24 @@ export class World {
     return p;
   }
 
-  /**
-   * Versão leve de longe: arbustos, pedras, serras, plantações (O6) e as árvores sem miniatura trocam de forma no lote inteiro
-   * (`Lib.farGeo`, `Pool.retarget`: mesmas instâncias e cores, sem lote novo). As árvores de miniatura não: o lote delas é sempre
-   * o de longe. A metade fina das plantas (`~`) fica de fora: a essa distância ela já está escondida.
-   */
-  private farTrees = false;
-  private setFarTrees(far: boolean) {
-    if (far === this.farTrees) return;
-    this.farTrees = far;
-    for (const [id, pool] of this.pools) {
-      const k = poolKey(id);
-      if (k.endsWith('~') || this.miniPools.has(pool)) continue;
-      const a = this.lib.lodGeo(k, far ? 1 : 2), b = this.lib.lodGeo(k, far ? 2 : 1);
-      if (a !== b && b) pool.retarget(b, warmZoom);
-    }
+  /** Árvores por distância (`closeTrees.ts`): a versão leve de longe e os anéis de empréstimo; o que elas leem chega pelo `CloseTreesHost`. */
+  private readonly trees = new CloseTrees(this.closeTreesHost());
+  private closeTreesHost(): CloseTreesHost {
+    const w = this;
+    return {
+      get pools() { return w.pools; },
+      get lib() { return w.lib; },
+      get staticRoot() { return w.staticRoot; },
+      get camera() { return w.camera; },
+      get rig() { return w.rig; },
+      get quality() { return w.quality; },
+    };
+  }
+  /** Conferência das árvores de miniatura: ver `CloseTrees.closeStats`. */
+  closeStats() {
+    return this.trees.closeStats();
   }
 
-  /** A versão de perto só entra da Alta para cima: a Média e a Baixa ficam com a da vista de jogo. */
-  private get closeTrees() {
-    return this.quality !== 'medium' && this.quality !== 'low';
-  }
-  /** Lotes de árvores de miniatura (na forma de longe): só eles emprestam. */
-  private miniPools = new Set<Pool>();
-  /** Lotes de perto (`Lib.closeGeo`) e da vista de jogo (nível 1), um por lote de origem que já emprestou alguma árvore. */
-  private closePools = new Map<Pool, Pool>();
-  private midPools = new Map<Pool, Pool>();
-  /** Árvores emprestadas: por lote de origem, a instância de lá, a do lote que a recebeu, a matriz guardada e o anel (0 = perto, 1 = meio). */
-  private lent = new Map<Pool, Map<number, { to: Pool; ci: number; m: Float32Array; tier: 0 | 1; seen: number }>>();
-  private lentCount: [number, number] = [0, 0];
-  private ringOn = false;
-  private closeOn = false;
-  private midOn = false;
-  private closeAt = new THREE.Vector2(1e9, 1e9);
-  private ringEye = new THREE.Vector3(1e9, 1e9, 1e9);
-  private ringAspect = 0;
-  private closeClock = 0;
-  private ringSync = 0;
-  /** Uma peça assentou ou foi refeita: as árvores dela podem ter entrado num anel. */
-  private closeDirty = false;
-  private treesGrew = () => {
-    this.closeDirty = true;
-  };
-  /** Devolve a árvore `i` do lote `p` ao lote de origem (chamado pelo próprio lote antes de mexer nela). */
-  private unlend = (p: Pool, i: number) => {
-    const of = this.lent.get(p), rec = of?.get(i);
-    if (!rec) return;
-    p.show(i, rec.m);
-    rec.to.remove(rec.ci);
-    this.closeTouched.add(p).add(rec.to);
-    of!.delete(i);
-    this.lentCount[rec.tier]--;
-    this.closeDirty = true;
-  };
-  private detailPool(p: Pool, tier: 0 | 1) {
-    const pools = tier === 0 ? this.closePools : this.midPools;
-    let to = pools.get(p);
-    if (!to) {
-      const geo = tier === 0 ? this.lib.closeGeo(p.tag)! : this.lib.lodGeo(p.tag, 1)!;
-      const initial = tier === 0 ? 32 : 128;
-      const cap = warmZoom ? Math.max(initial, Math.min(p.count, tier === 0 ? CLOSE_MAX : MID_MAX)) : initial;
-      to = new Pool(geo, this.lib.material(p.tag), this.staticRoot, this.lib.castsShadow(p.tag), cap);
-      to.mesh.visible = false;
-      to.tag = p.tag;
-      pools.set(p, to);
-    }
-    return to;
-  }
-  private lend(p: Pool, i: number, tier: 0 | 1, seen: number) {
-    const to = this.detailPool(p, tier);
-    const m = p.matrixAt(i, new Float32Array(16));
-    const ci = to.add(tmpM.fromArray(m), p.colorAt(i, tmpColor));
-    p.hide(i);
-    this.closeTouched.add(p).add(to);
-    let of = this.lent.get(p);
-    if (!of) this.lent.set(p, (of = new Map()));
-    of.set(i, { to, ci, m, tier, seen });
-    this.lentCount[tier]++;
-  }
   // Um lote por vez na própria cena, com zero instâncias. O three prepara a
   // variante correta de material e sombra, sem incluir uma árvore no desenho.
   private zoomQueue: THREE.InstancedMesh[] | null = null;
@@ -2636,14 +2441,14 @@ export class World {
       const list: THREE.InstancedMesh[] = [];
       for (const [id, p] of this.pools) {
         const key = poolKey(id);
-        if (key.endsWith('~') || this.miniPools.has(p)) continue;
-        const geo = this.lib.lodGeo(key, this.farTrees ? 1 : 2);
-        if (geo && geo !== this.lib.lodGeo(key, this.farTrees ? 2 : 1)) list.push(p.standby(geo));
+        if (key.endsWith('~') || this.trees.miniPools.has(p)) continue;
+        const geo = this.lib.lodGeo(key, this.trees.farTrees ? 1 : 2);
+        if (geo && geo !== this.lib.lodGeo(key, this.trees.farTrees ? 2 : 1)) list.push(p.standby(geo));
       }
       for (const tier of [1, 0] as const) {
-        if (tier === 0 && !this.closeTrees) continue;
-        for (const p of this.miniPools) {
-          if (p.live && !(tier ? this.midPools : this.closePools).has(p)) list.push(this.detailPool(p, tier).mesh);
+        if (tier === 0 && !this.trees.closeTrees) continue;
+        for (const p of this.trees.miniPools) {
+          if (p.live && !(tier ? this.trees.midPools : this.trees.closePools).has(p)) list.push(this.trees.detailPool(p, tier).mesh);
         }
       }
       if (!this.life.folkNear) list.push(...this.life.nearMeshes());
@@ -2672,115 +2477,6 @@ export class World {
     }
     return () => { for (const f of undo) f(); };
   }
-  /** Árvores de miniatura agora (`window.__arvores`): quantas no nível de perto (`lent`) e no da vista de jogo (`mid`), e em quantos lotes. */
-  closeStats() {
-    const live = (m: Map<Pool, Pool>) => [...m.values()].filter((p) => p.live > 0).length;
-    return { on: this.closeOn, lent: this.lentCount[0], pools: live(this.closePools), max: CLOSE_MAX, mid: this.lentCount[1], midPools: live(this.midPools), far: this.farTrees };
-  }
-  /** Lotes em que o empréstimo mexeu desde o último envio à GPU. */
-  private closeTouched = new Set<Pool>();
-  private flushClose() {
-    for (const p of this.closeTouched) p.flush();
-    this.closeTouched.clear();
-    // Lote emprestado vazio não desenha (as instâncias soltas ficam com escala zero, mas a chamada continuaria lá).
-    for (const p of this.closePools.values()) p.mesh.visible = p.live > 0;
-    for (const p of this.midPools.values()) p.mesh.visible = p.live > 0;
-  }
-  private unlendAll() {
-    for (const [p, of] of this.lent) for (const i of [...of.keys()]) this.unlend(p, i);
-    this.flushClose();
-  }
-  // Candidatas ao anel do meio na rodada (vetores reaproveitados: a rodada roda a cada peça que assenta).
-  private ringP: Pool[] = [];
-  private ringI: number[] = [];
-  private ringD: number[] = [];
-  /**
-   * Árvores de miniatura por distância: as que estão na tela e perto do olho passam, emprestadas, para o lote da vista de jogo
-   * (`mid`), e as mais próximas do alvo da câmera, para o lote de perto (`close`); a instância de origem fica escondida até a
-   * árvore sair do anel (ou até a peça ser refeita: `Pool.guard`). `depth` é a distância ao olho além da qual a árvore fica na
-   * forma de longe e `cap`, o teto do anel do meio. Só aparência; nada disto entra na conferência de cena (`sceneSig` devolve
-   * tudo antes de ler).
-   */
-  private syncTrees(mid: boolean, close: boolean, depth: number, cap: number) {
-    this.closeClock++;
-    if (!this.miniPools.size) return;
-    if (!mid && !close) {
-      if (this.ringOn) this.unlendAll();
-      this.ringOn = this.closeOn = this.midOn = false;
-      return;
-    }
-    const cam = this.camera, tx = this.rig.target.x, tz = this.rig.target.z;
-    const moved = !this.ringOn || mid !== this.midOn || close !== this.closeOn || Math.hypot(tx - this.closeAt.x, tz - this.closeAt.y) > CLOSE_STEP || cam.position.distanceTo(this.ringEye) > CLOSE_STEP
-      // A janela que muda de forma muda o que cabe na tela, com a câmera parada.
-      || cam.aspect !== this.ringAspect;
-    if (!moved && !this.closeDirty) return;
-    // Câmera andando: no máximo uma rodada a cada `CLOSE_EVERY` quadros (em quadros, não em tempo: o `?timescale=` encolhe o
-    // `dt` que chega aqui). A peça que assentou ou foi refeita não espera: as árvores dela apareceriam um instante na forma de longe.
-    if (!this.closeDirty && this.ringOn && this.closeClock < CLOSE_EVERY) return;
-    this.closeClock = 0;
-    this.ringOn = true;
-    this.midOn = mid;
-    this.closeOn = close;
-    this.closeAt.set(tx, tz);
-    this.ringEye.copy(cam.position);
-    this.ringAspect = cam.aspect;
-    cam.updateMatrixWorld();
-    const e = tmpVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements;
-    const sync = ++this.ringSync;
-    const near: { p: Pool; i: number; d: number }[] = [];
-    const P = this.ringP, I = this.ringI, D = this.ringD;
-    P.length = I.length = D.length = 0;
-    for (const p of this.miniPools) {
-      const of = this.lent.get(p), a = p.mesh.instanceMatrix.array as Float32Array;
-      for (let i = 0; i < p.count; i++) {
-        const rec = of?.get(i), o = i * 16;
-        // Instância solta (escala zero) não é árvore; a emprestada também está zerada, mas tem a matriz guardada.
-        if (!rec && a[o] === 0 && a[o + 2] === 0 && a[o + 5] === 0) continue;
-        const x = rec ? rec.m[12] : a[o + 12], y = (rec ? rec.m[13] : a[o + 13]) + 0.25, z = rec ? rec.m[14] : a[o + 14];
-        if (close) {
-          // A que já está no anel vale um pouco mais perto do que é: o teto não fica trocando duas árvores vizinhas.
-          const d = Math.hypot(x - tx, z - tz) - (rec?.tier === 0 ? CLOSE_OUT : 0);
-          if (d < CLOSE_R) {
-            near.push({ p, i, d });
-            continue;
-          }
-        }
-        if (!mid) continue;
-        const keep = rec?.tier === 1, k = keep ? MID_KEEP : MID_IN;
-        const w = e[3] * x + e[7] * y + e[11] * z + e[15];
-        if (w <= 0 || w > depth * (keep ? MID_DEEP : 1)) continue;
-        if (Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) > k * w || Math.abs(e[1] * x + e[5] * y + e[9] * z + e[13]) > k * w) continue;
-        P.push(p);
-        I.push(i);
-        D.push(keep ? w * 0.97 : w);
-      }
-    }
-    near.sort((a, b) => a.d - b.d);
-    // O que passa do teto de perto fica no anel do meio, à frente das outras.
-    if (mid) for (let n = CLOSE_MAX; n < near.length; n++) (P.push(near[n].p), I.push(near[n].i), D.push(0));
-    if (near.length > CLOSE_MAX) near.length = CLOSE_MAX;
-    let order: number[] | null = null;
-    if (P.length > cap) {
-      order = P.map((_, n) => n).sort((a, b) => D[a] - D[b]);
-      order.length = cap;
-    }
-    // Quem já está no anel certo fica; o resto volta ao lote de origem antes de as novas entrarem (as vagas são reusadas).
-    const todo: [Pool, number, 0 | 1][] = [];
-    const want = (p: Pool, i: number, tier: 0 | 1) => {
-      const rec = this.lent.get(p)?.get(i);
-      if (rec && rec.tier === tier) rec.seen = sync;
-      else todo.push([p, i, tier]);
-    };
-    for (const n of near) want(n.p, n.i, 0);
-    if (order) for (const n of order) want(P[n], I[n], 1);
-    else for (let n = 0; n < P.length; n++) want(P[n], I[n], 1);
-    for (const [p, of] of this.lent) for (const [i, rec] of of) if (rec.seen !== sync) this.unlend(p, i);
-    for (const [p, i, tier] of todo) this.lend(p, i, tier, sync);
-    // O empréstimo mexeu só em matrizes: o que mudou não foi a peça, e a troca não pede outra rodada.
-    this.closeDirty = false;
-    this.flushClose();
-  }
-
   private lodFlip = 0;
   private isLod(key: string) {
     return key.startsWith('crop:') || key === 'grass' || key === 'flower';
@@ -2868,7 +2564,7 @@ export class World {
     rec.moversSig = this.moversSig(b, m);
     this.setChimneys(p.key, b, m);
     this.setBeam(p.key, b, m);
-    this.setAscents(p, b, m);
+    this.ascents.setAscents(p, b, m);
     // Cordada: a peça sem serra ignora a vila ao lado (`ascentFor` não guarda nada para ela depois de montada), então a assinatura
     // gravada também fica sem esse pedaço; senão a próxima conferência a refaria à toa.
     if (this.theme.ascent && !rec.keys.includes('peak')) rec.sig = rec.sig.replace(/\|a:[01]*$/, '|a:');
@@ -2887,8 +2583,8 @@ export class World {
     const t0 = performance.now();
     let n = 0;
     // Tabuleiro que cresce: a onda desta jogada nasceu no contato da peça (`startWave`); a própria peça, se mudou, também cresce.
-    const wave = this.growOk() && this.wave?.key === p.key ? this.wave : null;
-    this.growing = !!wave;
+    const wave = this.growth.growOk() && this.growth.wave?.key === p.key ? this.growth.wave : null;
+    this.growth.growing = !!wave;
     if (this.hillsOn) {
       const affected = new Set([p]);
       const cells = [p.key];
@@ -2917,7 +2613,7 @@ export class World {
         if (this.baked.has(nb.key) && !this.hillQueue.includes(nb.key)) this.hillQueue.push(nb.key);
       }
     }
-    this.growing = false;
+    this.growth.growing = false;
     this.hillMs = 0;
     this.hillTotalMs = 0;
     if (n) {
@@ -2936,133 +2632,42 @@ export class World {
       // Cada peça da fila espera a onda chegar à borda dela; a fila anda em ordem de chegada (`drainLiving` para na primeira que não chegou).
       for (const key of this.livingQueue) {
         const t = this.board.tiles.get(key);
-        if (!t || this.growAt.has(key)) continue;
+        if (!t || this.growth.growAt.has(key)) continue;
         const c = hexToWorld(t.q, t.r);
-        this.growAt.set(key, wave.t + growDelay(Math.max(0, Math.hypot(c.x - wave.x, c.z - wave.z) - HEX_R), HEX_R));
+        this.growth.growAt.set(key, wave.t + growDelay(Math.max(0, Math.hypot(c.x - wave.x, c.z - wave.z) - HEX_R), HEX_R));
       }
-      for (const key of [...this.growAt.keys()]) if (!this.livingQueue.includes(key)) this.growAt.delete(key);
-      this.livingQueue.sort((a, b) => (this.growAt.get(a) ?? 0) - (this.growAt.get(b) ?? 0));
+      for (const key of [...this.growth.growAt.keys()]) if (!this.livingQueue.includes(key)) this.growth.growAt.delete(key);
+      this.livingQueue.sort((a, b) => (this.growth.growAt.get(a) ?? 0) - (this.growth.growAt.get(b) ?? 0));
     }
   }
 
-  /**
-   * Tabuleiro que cresce (A11; o `main.ts` liga por padrão, `?cresce=0` desliga): depois de uma jogada, o que muda nas peças (a própria, as vizinhas da encosta e as da
-   * fila da Paisagem viva) cresce em onda a partir do contato: cada instância vai da forma de antes à nova em `GROW.dur` s, começando
-   * quando a onda (`GROW.speed`) chega a ela; o que nasce brota de quase nada e o que sai encolhe antes de soltar a vaga. Só matriz
-   * de instância (nenhum triângulo ou draw call a mais) e pelo tempo do mundo (invariante 13: a foto congela, o vídeo repete). O estado
-   * final é o de sempre (invariante 3), e `pending()` conta a onda, então a conferência de cena espera o fim. Carregar, desfazer e o
-   * lote sem queda não animam; movimento reduzido também não.
-   */
-  cresce = false;
-  private wave: { key: number; t: number; x: number; z: number } | null = null;
-  private growAt = new Map<number, number>();
-  private grows: Grow[] = [];
-  private growing = false;
-  private growFrames = 0;
-  /** Depuração (`__cresce`): instâncias que entraram na onda, que ficaram iguais (ou só mudaram de altura) e que saíram encolhendo. */
-  private growStats = { reg: 0, same: 0, out: 0, bakes: [] as string[] };
-  private growOk() {
-    return this.cresce && !this.reducedMotion;
-  }
-  /** O contato da peça com o chão: a onda nasce aqui (o instante `t` do mundo em que tocou). */
-  private startWave(p: Placed, t: number) {
-    if (!this.growOk()) return;
-    const { x, z } = hexToWorld(p.q, p.r);
-    this.wave = { key: p.key, t, x, z };
-    this.growStats = { reg: 0, same: 0, out: 0, bakes: [] };
-  }
-  /** A matriz de agora da instância (a emprestada ao lote de perto guarda a dela à parte). */
-  private instMatrix(pool: Pool, i: number): Float32Array {
-    const rec = this.lent.get(pool)?.get(i);
-    return rec ? rec.m.slice() : pool.matrixAt(i, new Float32Array(16));
-  }
-  /** Escreve a forma da instância; a emprestada ao lote de perto (`syncTrees`) cresce lá, sem voltar ao lote de longe no meio da onda. */
-  private growSet(pool: Pool, i: number, m: THREE.Matrix4, color: THREE.Color) {
-    const rec = this.lent.get(pool)?.get(i);
-    if (!rec) return pool.set(i, m, color);
-    rec.m.set(m.elements);
-    rec.to.set(rec.ci, m, color);
-    this.closeTouched.add(rec.to);
-  }
-  /** Põe a instância na forma de partida e agenda a ida à forma `to`. `from` nulo = instância nova: nasce do pé. */
-  private growFrom(pool: Pool, i: number, key: string, from: Float32Array | null, to: THREE.Matrix4, color: THREE.Color) {
-    const end = Float32Array.from(to.elements);
-    if (from && onlyMoved(from, end)) {
-      this.growStats.same++;
-      this.growSet(pool, i, to, color);
-      return;
-    }
-    const w = this.wave!;
-    const start = from ?? seedShape(end, GROW_RISES.test(key));
-    this.growStats.reg++;
-    this.growSet(pool, i, tmpM2.fromArray(start), color);
-    const t0 = Math.max(this.time, w.t + growDelay(Math.hypot(end[12] - w.x, end[14] - w.z), HEX_R));
-    this.grows.push({ pool, i, from: start, to: end, color: color.clone(), t0, out: false });
-  }
-  /** A instância que a forma nova não tem: encolhe na vez dela e só então solta a vaga. */
-  private growOut(pool: Pool, i: number, from: Float32Array) {
-    const w = this.wave!;
-    this.growStats.out++;
-    const t0 = Math.max(this.time, w.t + growDelay(Math.hypot(from[12] - w.x, from[14] - w.z), HEX_R));
-    this.grows.push({ pool, i, from, to: seedShape(from, GROW_RISES.test(pool.tag)), color: pool.colorAt(i, new THREE.Color()), t0, out: true });
-  }
-  private tickGrow() {
-    const still: Grow[] = [];
-    // A onda só escala no lugar: o anel das árvores de perto não precisa se refazer a cada quadro dela (`Pool.set` o pediria).
-    const dirty = this.closeDirty;
-    let moved = false;
-    for (const g of this.grows) {
-      const u = (this.time - g.t0) / GROW.dur;
-      if (u <= 0) {
-        still.push(g);
-        continue;
-      }
-      moved = true;
-      if (u >= 1) {
-        if (g.out) g.pool.remove(g.i);
-        else this.growSet(g.pool, g.i, tmpM2.fromArray(g.to), g.color);
-        continue;
-      }
-      this.growSet(g.pool, g.i, tmpM2.fromArray(growMix(g.from, g.to, g.out ? fadeEase(u) : growEase(u), growBuf)), g.color);
-      still.push(g);
-    }
-    this.grows = still;
-    this.closeDirty = dirty;
-    if (!moved) return;
-    this.flushPools();
-    // A sombra acompanha a onda a cada 3 quadros (e no último): o custo do redesenho fica limitado no pior quadro da jogada.
-    if (++this.growFrames % 3 === 0 || !still.length) this.shadowClock = 0.25;
-    // A onda acabou: o anel das árvores de perto se refaz com as formas finais.
-    if (!still.length) this.closeDirty = true;
-  }
-  /** Leva a onda ao fim já (desfazer): cada instância na forma final, as que saíam soltam a vaga. */
-  private finishGrow() {
-    for (const g of this.grows) {
-      if (g.out) g.pool.remove(g.i);
-      else this.growSet(g.pool, g.i, tmpM2.fromArray(g.to), g.color);
-    }
-    if (this.grows.length) {
-      this.flushPools();
-      this.closeDirty = true;
-    }
-    this.grows = [];
-    this.growAt.clear();
-    this.wave = null;
-  }
-  /** Depuração (`window.__cresce`): leva o mundo a `age` s depois do último contato (só para a frente) e devolve os contadores. */
-  seekGrow(age: number) {
-    const w = this.wave;
-    if (w) this.time = Math.max(this.time, w.t + age);
+  /** Tabuleiro que cresce (`growth.ts`): a onda que parte do contato da peça; o que ela lê do mundo chega pelo `GrowthHost`. */
+  private readonly growth = new Growth(this.growthHost());
+  private growthHost(): GrowthHost {
+    const w = this;
     return {
-      on: this.growOk(),
-      age: w ? +(this.time - w.t).toFixed(3) : null,
-      grows: this.grows.length,
-      queue: this.livingQueue.length + this.hillQueue.length,
-      reg: this.growStats.reg,
-      same: this.growStats.same,
-      out: this.growStats.out,
-      bakes: this.growStats.bakes.join(' '),
+      get time() { return w.time; },
+      set time(v: number) { w.time = v; },
+      get reducedMotion() { return w.reducedMotion; },
+      get lent() { return w.trees.lent; },
+      get closeTouched() { return w.trees.closeTouched; },
+      get closeDirty() { return w.trees.closeDirty; },
+      set closeDirty(v: boolean) { w.trees.closeDirty = v; },
+      get queued() { return w.livingQueue.length + w.hillQueue.length; },
+      flushPools: () => w.flushPools(),
+      redrawShadow: () => { w.shadowClock = 0.25; },
     };
+  }
+  /** Tabuleiro que cresce ligado (`?cresce=0` desliga): ver `Growth.cresce`. */
+  get cresce() {
+    return this.growth.cresce;
+  }
+  set cresce(on: boolean) {
+    this.growth.cresce = on;
+  }
+  /** Depuração (`window.__cresce`): ver `Growth.seekGrow`. */
+  seekGrow(age: number) {
+    return this.growth.seekGrow(age);
   }
 
   /** Encostas: vizinhas à espera de serem refeitas depois de uma jogada (`drainHills`, no `tick`). */
@@ -3075,12 +2680,12 @@ export class World {
     const t0 = performance.now();
     let n = 0;
     // Tabuleiro que cresce: as vizinhas da encosta, refeitas aqui logo depois da jogada, também entram na onda.
-    this.growing = !all && this.growOk() && !!this.wave && this.time - this.wave.t < 6;
+    this.growth.growing = !all && this.growth.growOk() && !!this.growth.wave && this.time - this.growth.wave.t < 6;
     while (this.hillQueue.length && (all || n === 0 || performance.now() - t0 < budget)) {
       const p = this.board.tiles.get(this.hillQueue.shift()!);
       if (p && this.rebakeHill(p)) n++;
     }
-    this.growing = false;
+    this.growth.growing = false;
     if (n) {
       this.flushPools();
       groundMap.flush();
@@ -3134,14 +2739,14 @@ export class World {
     while (this.livingQueue.length && (all || n < max)) {
       const key = this.livingQueue[0];
       // Tabuleiro que cresce: a peça espera a onda chegar a ela (a fila está em ordem de chegada).
-      const at = this.growAt.get(key);
-      if (!all && at !== undefined && this.growOk() && at > this.time) break;
+      const at = this.growth.growAt.get(key);
+      if (!all && at !== undefined && this.growth.growOk() && at > this.time) break;
       this.livingQueue.shift();
-      this.growAt.delete(key);
-      this.growing = !all && at !== undefined && this.growOk() && !!this.wave;
+      this.growth.growAt.delete(key);
+      this.growth.growing = !all && at !== undefined && this.growth.growOk() && !!this.growth.wave;
       const p = this.board.tiles.get(key);
       if (p && this.rebakeHill(p)) n++;
-      this.growing = false;
+      this.growth.growing = false;
     }
     if (n) {
       this.flushPools();
@@ -3267,11 +2872,7 @@ export class World {
       }
     }
     const keys = b.decos.map((d) => d.key);
-    // Tabuleiro que cresce: a onda desta jogada leva cada instância da forma de agora à nova. O que ainda crescia de uma jogada anterior
-    // sai da lista e parte da forma em que está (a encolher continua: não é mais desta peça).
-    const grow = this.growing && !restore && !!this.wave;
-    if (this.growing) this.growStats.bakes.push(`${grow ? 'g' : '-'}${p.key}@${(this.time - (this.wave?.t ?? this.time)).toFixed(2)}`);
-    if (this.grows.length) this.grows = this.grows.filter((g) => g.out || !rec.decos.some((sl) => sl && sl.pool === g.pool && sl.i === g.i));
+    const grow = this.growth.noteBake(p.key, !!restore, rec.decos);
     if (keys.length === rec.keys.length && keys.every((k, i) => k === rec.keys[i])) {
       // A decoração tem a mesma ordem e a mesma quantidade (o sorteio não depende da encosta): cada instância muda só de altura e escala.
       b.decos.forEach((d, k) => {
@@ -3279,7 +2880,7 @@ export class World {
         if (!slot) return;
         decoMatrix(d, tmpM);
         tmpM.premultiply(m);
-        if (grow) this.growFrom(slot.pool, slot.i, d.key, this.instMatrix(slot.pool, slot.i), tmpM, d.color);
+        if (grow) this.growth.growFrom(slot.pool, slot.i, d.key, this.growth.instMatrix(slot.pool, slot.i), tmpM, d.color);
         else slot.pool.set(slot.i, tmpM, d.color);
       });
     } else {
@@ -3301,7 +2902,7 @@ export class World {
         const olds = new Map<string, { slot: { pool: Pool; i: number }; e: Float32Array }>();
         for (const slot of rec.decos) {
           if (!slot) continue;
-          const e = this.instMatrix(slot.pool, slot.i), k = at(slot.pool, e);
+          const e = this.growth.instMatrix(slot.pool, slot.i), k = at(slot.pool, e);
           if (olds.has(k)) leaving.add(slot);
           else olds.set(k, { slot, e });
         }
@@ -3315,14 +2916,14 @@ export class World {
       }
       for (const slot of rec.decos) {
         if (!slot) continue;
-        if (leaving.has(slot)) this.growOut(slot.pool, slot.i, this.instMatrix(slot.pool, slot.i));
+        if (leaving.has(slot)) this.growth.growOut(slot.pool, slot.i, this.growth.instMatrix(slot.pool, slot.i));
         else slot.pool.remove(slot.i);
       }
       rec.decos = fresh.map((f) => {
         if (!f) return null;
         tmpM.fromArray(f.m);
         const i = f.pool.add(tmpM, f.d.color);
-        if (grow) this.growFrom(f.pool, i, f.d.key, f.from, tmpM, f.d.color);
+        if (grow) this.growth.growFrom(f.pool, i, f.d.key, f.from, tmpM, f.d.color);
         return { pool: f.pool, i };
       });
       rec.keys = keys;
@@ -3357,7 +2958,7 @@ export class World {
     // As chaminés seguem as casas de agora: o número delas pode ter mudado (a encosta muda onde a casa assenta), então a lista é refeita.
     this.setChimneys(p.key, b, m);
     this.setBeam(p.key, b, m);
-    this.setAscents(p, b, m);
+    this.ascents.setAscents(p, b, m);
     rec.sig = sig;
     rec.vsig = vsig;
     return true;
@@ -3370,11 +2971,11 @@ export class World {
    * soma dos lotes (instâncias vivas que nenhuma peça reclama são "órfãs"). `pending` diz se ainda há peça caindo ou na fila.
    */
   pending() {
-    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length + this.grows.length };
+    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length + this.growth.grows.length };
   }
 
   sceneSig() {
-    this.unlendAll();
+    this.trees.unlendAll();
     this.falls.flush();
     const r = (v: number) => (Math.round(v * 1000) / 1000 || 0).toFixed(3);
     const pieces: Record<string, { decos: string[]; ground: string; water: string | null; wf: string; smoke: string[]; falls: unknown }> = {};
@@ -3671,7 +3272,7 @@ export class World {
 
   private eggClear() {
     this.eggLayer.clear();
-    this.ascentsPlayed = 0;
+    this.ascents.resetPlayed();
     this.sluiceFx.length = 0;
     U.sluice.value.w = 0;
   }
@@ -4066,7 +3667,7 @@ export class World {
       .map(([k, p]) => {
         const kit = poolKey(k);
         const base = kit.endsWith('~') ? kit.slice(0, -1) : kit;
-        const geo = this.lib.lodGeo(base, this.farTrees || this.miniPools.has(p) ? 2 : 1);
+        const geo = this.lib.lodGeo(base, this.trees.farTrees || this.trees.miniPools.has(p) ? 2 : 1);
         return { k, n: p.count, tris: (p.count * (geo?.index?.count ?? geo?.attributes.position.count ?? 0)) / 3, shadow: p.mesh.castShadow };
       })
       .sort((a, b) => b.tris - a.tris);
@@ -4255,7 +3856,7 @@ export class World {
     }
     this.skyDriver.stepWeather(dt);
     if (this.sluiceFx.length) this.tickSluiceFx(dt);
-    if (this.ascentWait.length) this.tickAscents(dt);
+    if (this.ascents.waiting) this.ascents.tickAscents(dt);
     this.skyDriver.stepSky(realDt);
     this.voidU.radius.value += (this.voidGoal - this.voidU.radius.value) * Math.min(1, realDt / 1.2);
     if (this.maquete && this.mini.base) {
@@ -4486,13 +4087,13 @@ export class World {
         if (!d.landed) {
           d.landed = true;
           // A onda das vizinhas (A11) e a do chão nascem com a idade que o contato já tem neste quadro: som, poeira e ondas batem juntos.
-          this.startWave(d.placed, this.time - tt);
+          this.growth.startWave(d.placed, this.time - tt);
           this.ripple(g.position.x, g.position.z, 1, tt);
           if (landing === 'base') this.burst(g.position.x, g.position.z, 'dust', 22);
           else this.sprites.dustRing(g.position.x, g.position.z, tc(this.theme.smoke), 30, this.heightAt(g.position.x, g.position.z));
           this.eggLayer.fire(d.placed);
           if (this.theme.sluice) this.playSluice(d.placed);
-          if (this.theme.ascent) this.noteAscents(d.placed);
+          if (this.theme.ascent) this.ascents.noteAscents(d.placed);
           if (landing !== 'base') this.effects.landBirds(d.placed, d.fx);
           if (d.fx) this.contact(d.fx, d.t);
           d.fx = undefined;
@@ -4546,7 +4147,7 @@ export class World {
     // Paisagem viva: refaz poucas peças por quadro (o pior quadro de uma jogada que desenvolve muitas fica limitado).
     if (this.hillQueue.length) this.drainHills(HILL_BUDGET_MS);
     if (this.livingQueue.length) this.drainLiving(2);
-    if (this.grows.length) this.tickGrow();
+    if (this.growth.grows.length) this.growth.tickGrow();
 
     // Nível de detalhe: de longe, metade das plantas basta (as parcelas já têm a cor da cultura).
     // Entre 11,5 e 14,5 de distância, cada planta dessa metade afunda no chão na sua vez.
@@ -4566,10 +4167,10 @@ export class World {
     // Árvores leves: bem depois de a metade fina sumir, quando a copa já é uma mancha de poucos pixels
     // (com folga de ±0,4, para não piscar no limite).
     const treeEdge = 18 * reach * spring;
-    this.setFarTrees(this.rig.dist > treeEdge + (this.farTrees ? -0.4 : 0.4));
+    this.trees.setFarTrees(this.rig.dist > treeEdge + (this.trees.farTrees ? -0.4 : 0.4));
     // Árvores de miniatura: as que a câmera vê de perto passam para a forma da vista de jogo e, da Alta para cima, as que
     // rodeiam o alvo da câmera, para a forma cheia.
-    this.syncTrees(!this.farTrees, this.closeTrees && this.rig.dist < TREE_CLOSE * reach + (this.closeOn ? 0.4 : -0.4), treeEdge * (this.rig.eye / this.rig.dist), Math.round(MID_MAX * reach));
+    this.trees.syncTrees(!this.trees.farTrees, this.trees.closeTrees && this.rig.dist < TREE_CLOSE * reach + (this.trees.closeOn ? 0.4 : -0.4), treeEdge * (this.rig.eye / this.rig.dist), Math.round(MID_MAX * reach));
 
     // Enfeites parados: somem junto com a troca das árvores pela versão leve.
     if (this.propsForced) {
