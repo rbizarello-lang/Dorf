@@ -226,7 +226,7 @@ function longship(f: Figure, main: string, sail: string, crew: Crew) {
   }
   if (crew) {
     person(f, crew, { hands: [[4, 22, 8], [7, 25, -6]] }, -54, 8, 0, 0.94, '#4a5a66');
-    if (!f.far) for (const x of [-32, -14, 20, 36]) person(f, crew, { sit: true, hands: [[8, 21, 8], [8, 21, -8]] }, x, 12, 0, 0.82, x % 4 ? '#6d5a48' : '#7a4a3a');
+    if (!f.far) for (const x of f.near ? [-32, -14, 20, 36] : [-14, 20]) person(f, crew, { sit: true, hands: [[8, 21, 8], [8, 21, -8]] }, x, 12, 0, 0.82, x % 4 ? '#6d5a48' : '#7a4a3a');
   }
   trim(f, -62, 24, 58, 24, true);
 }

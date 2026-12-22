@@ -31,7 +31,7 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
-import { boardClarity, fieldLots, figures, foliageStudy, greenLots, warmZoom } from './boardClarity';
+import { boardClarity, fieldLots, figures, greenLots, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -159,8 +159,8 @@ const TREE_CLOSE = 9.5;
 // Árvores de miniatura: o lote de cada espécie fica SEMPRE na forma de longe (nível 2), e só as árvores que a câmera vê de
 // perto passam, emprestadas, para um lote à parte (`World.syncTrees`). O custo acompanha o que está na tela, não o tamanho
 // do tabuleiro: com 300 peças, trocar todos os lotes para a vista de jogo punha 37% de triângulos na cena da Holanda.
-// - Anel de perto (nível 0, da Alta para cima, câmera a menos de `TREE_CLOSE`): as `CLOSE_MAX` árvores mais próximas do alvo
-//   da câmera, a até `CLOSE_R` dele. Uma árvore de perto tem 5 a 12 vezes os triângulos da vista de jogo.
+// - Anel de perto (nível 0, da Alta para cima, câmera a menos de `TREE_CLOSE`): as `CLOSE_MAX` árvores mais próximas do chão
+//   entre o alvo da câmera e o olho, a até `CLOSE_R` dele (a árvore grande conta como mais perto). Uma árvore de perto tem 5 a 12 vezes os triângulos da vista de jogo.
 // - Anel do meio (nível 1, a vista de jogo): as árvores dentro da tela (com `MID_IN` de margem; a que já está emprestada só
 //   sai depois de `MID_KEEP`) e mais perto do olho que a distância em que a mata inteira vira a versão leve; no máximo
 //   `MID_MAX` (vezes o alcance do nível), as mais próximas primeiro.
@@ -2915,7 +2915,7 @@ export class World {
       const fine = key.endsWith('~');
       const base = fine ? key.slice(0, -1) : key;
       // Árvore de miniatura: o lote fica na forma de longe e quem está perto da câmera é emprestado (`syncTrees`).
-      const mini = !fine && ((base.startsWith('tree:') && !!this.lib.closeGeo(base)) || (foliageStudy && base === 'bush'));
+      const mini = !fine && ((base.startsWith('tree:') && !!this.lib.closeGeo(base)) || base === 'bush');
       const geo = this.lib.lodGeo(base, fine ? 1 : mini || this.farTrees ? 2 : 1)!;
       if (!geo) return null;
       p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base), 128, lot !== null);
@@ -3120,6 +3120,7 @@ export class World {
     const e = tmpVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements;
     const sync = ++this.ringSync;
     const near: { p: Pool; i: number; d: number }[] = [];
+    const ex = cam.position.x - tx, ez = cam.position.z - tz, ee = Math.max(1e-6, ex * ex + ez * ez);
     // A moita só tem dois níveis. Não disputa as vagas das árvores e conserva as folhas
     // até sair do quadro, inclusive no fundo de uma tomada com a câmera baixa.
     const shrubs: [Pool, number][] = [];
@@ -3135,7 +3136,11 @@ export class World {
         const x = rec ? rec.m[12] : a[o + 12], y = (rec ? rec.m[13] : a[o + 13]) + (bush ? 0.04 : 0.25), z = rec ? rec.m[14] : a[o + 14];
         if (close && !bush) {
           // A que já está no anel vale um pouco mais perto do que é: o teto não fica trocando duas árvores vizinhas.
-          const d = Math.hypot(x - tx, z - tz) - (rec?.tier === 0 ? CLOSE_OUT : 0);
+          // Conta do chão entre o alvo e o olho (a árvore em primeiro plano é a maior da tela, por mais longe que o alvo esteja), e a
+          // árvore grande (o plátano da praça, a anciã) vale mais perto: ela ocupa a tela como uma comum a menos distância.
+          const t = Math.min(1, Math.max(0, ((x - tx) * ex + (z - tz) * ez) / ee));
+          const big = rec ? Math.hypot(rec.m[0], rec.m[1], rec.m[2]) : Math.hypot(a[o], a[o + 1], a[o + 2]);
+          const d = Math.hypot(x - tx - ex * t, z - tz - ez * t) / Math.max(1, big / 1.5) - (rec?.tier === 0 ? CLOSE_OUT : 0);
           if (d < CLOSE_R) {
             near.push({ p, i, d });
             continue;

@@ -44,6 +44,7 @@ const ALL = [
   ['fluidroute'],
   ['vbuf'],
   ['flora'],
+  ['figuras'],
   ['crop-far'],
   ['camera-rest'],
   ['landing'],

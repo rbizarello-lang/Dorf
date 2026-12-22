@@ -48,7 +48,7 @@ function roof(f: Figure, x0: number, x1: number, y: number, h: number, w: number
 }
 
 /** Locomotiva a vapor de montanha: tanques laterais, caldeira preta, três eixos ligados por biela. `main` é a cor da casa. */
-export function locomotive(f: Figure, main: string, det: string, folk: Folk) {
+function locomotive(f: Figure, main: string, det: string, folk: Folk) {
   const n = f.pick(6, 8, 12);
   f.box(78, 3.4, 27, -2, 13.6, 0, COAL);
   // Caldeira, caixa de fumaça e a porta redonda da frente.
@@ -109,7 +109,7 @@ export function locomotive(f: Figure, main: string, det: string, folk: Folk) {
 }
 
 /** Carro de passageiros com varandas nas pontas: faixa de janelas, filetes e teto com lanternim. */
-export function coach(f: Figure, main: string, det: string) {
+function coach(f: Figure, main: string, det: string) {
   f.box(66, 3, 27, 0, 11, 0, COAL);
   f.box(54, 15, 32, 0, 14, 0, main, { grad: [0.84, 1.05, 14, 29] });
   f.box(54, 11, 31, 0, 29, 0, '#e8dcc2');
@@ -146,7 +146,7 @@ const bogies = (f: Figure) => {
 };
 
 /** Vagão de carga aberto: toras, barris de leite e caixotes. É a carga da rota, no lugar dos caixotes soltos no teto. */
-export function wagon(f: Figure, main: string) {
+function wagon(f: Figure, main: string) {
   f.box(66, 3, 27, 0, 11, 0, COAL);
   f.box(60, 2, 31, 0, 14, 0, WOOD);
   for (const s of [1, -1]) {
@@ -182,7 +182,7 @@ const barrel = (f: Figure, x: number, y: number, z: number, r: number, h: number
 const sack = (f: Figure, x: number, y: number, z: number, r: number, c = '#d2bd94') => f.column([[y, r, r * 0.9, x], [y + r * 1.1, r * 1.08, r, x], [y + r * 1.8, r * 0.5, r * 0.5, x], [y + r * 2.1, r * 0.62, r * 0.62, x]], f.pick(4, 5, 7), c, { soft: 60, grad: [0.8, 1.05, y, y + r * 2] }, z);
 
 /** Cavalo de carroça com coalheira, arreio e rédeas. */
-export function draftHorse(f: Figure) {
+function draftHorse(f: Figure) {
   drawBeast(f, 'horse');
   // Arreio: coalheira, cilha e os tirantes que vão até os varais.
   f.limb([[15, 28, 0, 9.4, 2], [18.6, 41, 0, 10, 2], [20, 56, 0, 6.4, 1.8]], f.pick(4, 5, 7), '#4a2f22', { soft: 60 });
@@ -192,7 +192,7 @@ export function draftHorse(f: Figure) {
 }
 
 /** Carroça de duas rodas altas: caçamba de tábuas, sacos, barris, o carroceiro no banco e a lanterna. */
-export function cart(f: Figure, main: string, det: string, folk: Folk, lantern: boolean) {
+function cart(f: Figure, main: string, det: string, folk: Folk, lantern: boolean) {
   const y0 = 20;
   f.box(52, 2.4, 30, 0, y0, 0, WOOD);
   for (const s of [1, -1]) {
@@ -226,7 +226,7 @@ export function cart(f: Figure, main: string, det: string, folk: Folk, lantern: 
 }
 
 /** Carro de boi: a junta sob a canga, o cabeçalho e o carro de rodas maciças com fueiros e a carga. O carro vai no mesmo kit. */
-export function oxcart(f: Figure, main: string, det: string, folk: Folk, kind: 'zebu' | 'ox') {
+function oxcart(f: Figure, main: string, det: string, folk: Folk, kind: 'zebu' | 'ox') {
   // Os bois ficam à frente da origem, o carro atrás, como o comboio de sempre.
   for (const s of [1, -1]) f.place(56, 0, s * 13.6, 0.86, () => drawBeast(f, kind));
   f.limb([[73, 42, -20, 1.9, 1.9], [73, 44, 0, 2.2, 2.2], [73, 42, 20, 1.9, 1.9]], f.pick(3, 4, 5), WOOD);
@@ -258,7 +258,7 @@ export function oxcart(f: Figure, main: string, det: string, folk: Folk, kind: '
 }
 
 /** Mula de tropa: cangalha, duas bruacas de couro e o fardo coberto. */
-export function packMule(f: Figure, det: string) {
+function packMule(f: Figure, det: string) {
   f.place(0, 0, 0, 1, () => drawBeast(f, 'mule'), '#7a5a42');
   f.box(26, 3, 20, -3, 45.4, 0, DARK);
   for (const s of [1, -1]) {
@@ -270,7 +270,7 @@ export function packMule(f: Figure, det: string) {
 }
 
 /** Rena de tiro com o arreio de lã e o guizo. */
-export function sledDeer(f: Figure, det: string) {
+function sledDeer(f: Figure, det: string) {
   drawBeast(f, 'reindeer');
   f.limb([[14, 23, 0, 10.4, 2], [17, 36, 0, 10.8, 2.2], [18.6, 48, 0, 7, 2]], f.pick(4, 5, 7), det, { soft: 60 });
   if (f.far) return;
@@ -280,7 +280,7 @@ export function sledDeer(f: Figure, det: string) {
 }
 
 /** Trenó de patins recurvados: encosto alto, pele no banco, quem conduz e os presentes de lenha e sacos. */
-export function sled(f: Figure, main: string, det: string, folk: Folk) {
+function sled(f: Figure, main: string, det: string, folk: Folk) {
   for (const s of [1, -1]) {
     f.limb([[-34, 1.2, s * 12.6, 1.3, 1.2], [22, 1.2, s * 12.6, 1.3, 1.2], [33, 5, s * 12.6, 1.2, 1.2], [37, 13, s * 12.6, 1.1, 1.1], [32, 17, s * 12.6, 0.9, 0.9]], f.pick(3, 3, 5), DARK);
     if (!f.far) for (const x of [-22, 0, 18]) f.rod([x, 1.6, s * 12.6], [x, 14, s * 11], 0.9, DARK);
@@ -300,7 +300,7 @@ export function sled(f: Figure, main: string, det: string, folk: Folk) {
 }
 
 /** Bicho de caravana: manta de franjas, cestos e, no de trás, a pilha de fardos; o da frente leva o condutor. */
-export function packBeast(f: Figure, kind: string, main: string, det: string, folk: Folk | null) {
+function packBeast(f: Figure, kind: string, main: string, det: string, folk: Folk | null) {
   drawBeast(f, kind);
   const y = kind === 'camel' ? 62 : kind === 'llama' ? 48 : kind === 'donkey' ? 45 : 50, x = kind === 'camel' ? -4 : -3, w = kind === 'camel' ? 13 : 11;
   // Manta caída dos dois lados, com a barra.

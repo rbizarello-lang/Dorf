@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
 import type { TreeGeo } from '../../themes/types';
-import { tube } from './escultura';
+import { sweep } from './escultura';
 import { bole, bough, crown, parts, rnd, roots, tuft, type Col, type Lod, type V3 } from './arvore';
 
 // Árvores de flor, de cor de outono e de galharia à vista em estilo de miniatura (ferramentas e contrato em arvore.ts):
@@ -16,7 +16,7 @@ import { bole, bough, crown, parts, rnd, roots, tuft, type Col, type Lod, type V
 function stick(a: V3, b: V3, r0: number, r1: number, color: Col, lod: Lod, o: { tint?: number; sag?: number; shade?: [number, number, number, number] } = {}): Part {
   const sag = o.sag ?? 0.008;
   const pts: V3[] = lod === 0 ? [a, [(a[0] * 0.55 + b[0] * 0.45), (a[1] * 0.55 + b[1] * 0.45) + sag, (a[2] * 0.55 + b[2] * 0.45)], b] : [a, b];
-  return { geo: tube(pts, r0, r1, lod === 0 ? 4 : 3, [false, false]), color, tint: o.tint, grad: o.shade, round: lod === 0 };
+  return { geo: sweep(pts, (t) => { const r = (r0 + (r1 - r0) * t) * (t > 0.99 ? 0.3 : 1); return [r, r]; }, lod === 0 ? 4 : 3, 2, [false, false]), color, tint: o.tint, grad: o.shade, round: lod === 0 };
 }
 
 /** Como o `bough`, mas existe também no nível 2 (haste reta de 3 lados): sem ele as massas ficam soltas no ar de longe. */
@@ -103,7 +103,8 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
         const a = 0.5 + i * 1.57, o = 0.1, tip: V3 = [Math.cos(a) * o, 0.16 + (i % 2) * 0.012, Math.sin(a) * o];
         out.push(arm(fork, [tip[0] * 0.8, tip[1] - 0.025, tip[2] * 0.8], 0.013, 0.008, bark, lod, 0.012));
         out.push(...crown(0.068, tip, 240 + i, lod, { s: [1.2, 0.74, 1.15], sprigs: 1, sprig: 0.5, light: [0.74, 1.1] }));
-        if (lod < 2) out.push(apple([tip[0] + Math.cos(a + 0.5) * 0.08, tip[1] - 0.008, tip[2] + Math.sin(a + 0.5) * 0.08], 0.0135), apple([tip[0] + Math.cos(a - 0.7) * 0.062, tip[1] + 0.036, tip[2] + Math.sin(a - 0.7) * 0.062], 0.0125));
+        if (lod < 2) out.push(apple([tip[0] + Math.cos(a + 0.5) * 0.08, tip[1] - 0.008, tip[2] + Math.sin(a + 0.5) * 0.08], 0.0135));
+        if (lod === 0) out.push(apple([tip[0] + Math.cos(a - 0.7) * 0.062, tip[1] + 0.036, tip[2] + Math.sin(a - 0.7) * 0.062], 0.0125));
       }
       out.push(...crown(0.06, [0, 0.215, 0], 250, lod, { s: [1.2, 0.7, 1.2], sprigs: 1, sprig: 0.5, light: [0.86, 1.14] }));
       if (lod < 2) out.push(tuft(0.036, [0.04, 0.115, -0.06], 251, lod, { small: true, s: [1.2, 0.8, 1.1], light: [0.66, 1] }));

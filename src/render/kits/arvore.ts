@@ -2,7 +2,6 @@ import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
 import type { TreeGeo } from '../../themes/types';
 import { loft, sweep, type V3 } from './escultura';
-import { foliageStudy } from '../boardClarity';
 import { folhosa } from './arvores-folhosas';
 import { florida } from './arvores-floridas';
 import { conifera } from './arvores-coniferas';
@@ -80,6 +79,10 @@ export interface TuftOpts {
   tint?: number;
   /** Tufo pequeno (um raminho colado noutro): menos faces em cada nível (32, 8, 8 em vez de 80, 20, 8). */
   small?: boolean;
+  /** Tamanho das folhas da casca (padrão 1; 0 = massa lisa, sem folhas: fruto, neve, espuma). */
+  leaf?: number;
+  /** Quantas vezes mais folhas de perto (padrão 1): a árvore que o jogo desenha grande, como o plátano da praça, pede folha miúda. */
+  leaves?: number;
   /** Ombros largos para preservar o volume de uma copa em taça. */
   broad?: boolean;
 }
@@ -98,14 +101,52 @@ function blob(r: number, lod: Lod, small: boolean): THREE.BufferGeometry {
   return lod === 1 && !small && r >= MID_BLOB ? new THREE.IcosahedronGeometry(r, 0) : new THREE.OctahedronGeometry(r, 0);
 }
 
+/** Folhas por tufo e por nível: [miolo com 20 faces?, folhas]. O miolo mais a casca custam o mesmo que a massa lisa de antes. */
+const LEAVES = { big: [[true, 58], [false, 14]], small: [[false, 22], [false, 4]] } as const;
+
+/**
+ * Casca de folhas: triângulos que nascem na superfície da massa e apontam para fora, em espiral dourada, cada um com o seu giro, o seu
+ * tamanho e a sua luz. É ela que faz a copa ler como folhagem e não como pedra: a silhueta fica recortada e o vão escurece.
+ */
+function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: number, [l0, l1]: [number, number], bulge: (x: number, y: number, z: number) => number, size: number): Part {
+  const v = new Float32Array(n * 9), sh = new Float32Array(n * 3), tall = s[1] > s[0] * 1.4;
+  const N = new THREE.Vector3(), T = new THREE.Vector3(), B = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < n; i++) {
+    // De cima até um pouco abaixo do equador: por baixo a copa é sombra e a vista não chega.
+    const y = 1 - ((i + 0.5) / n) * 1.5, a = i * 2.39996 + seed * 1.7, q = Math.sqrt(Math.max(0, 1 - y * y));
+    N.set(Math.cos(a) * q, y, Math.sin(a) * q).normalize();
+    T.crossVectors(Y, N);
+    if (T.lengthSq() < 1e-4) T.set(1, 0, 0);
+    T.normalize();
+    B.crossVectors(N, T);
+    // Direção da ponta no plano da superfície: para baixo e para os lados (a folha pende); na copa em chama, para cima.
+    const w = (tall ? Math.PI / 2 : -Math.PI / 2) + (rnd(i, seed + 3) - 0.5) * (tall ? 1.1 : 2.8), c = Math.cos(w), d = Math.sin(w);
+    const len = size * (0.78 + rnd(i + 50, seed) * 0.5), half = len * 0.42, k = bulge(N.x, N.y, N.z), lift = (0.1 + rnd(i + 90, seed) * 0.2) * (n < 30 ? 0.5 : 1);
+    const put = (j: number, along: number, side: number, out: number, f: number) => {
+      const o = i * 9 + j * 3, ax = T.x * (c * along - d * side) + B.x * (d * along + c * side) + N.x * (k + out);
+      const ay = T.y * (c * along - d * side) + B.y * (d * along + c * side) + N.y * (k + out), az = T.z * (c * along - d * side) + B.z * (d * along + c * side) + N.z * (k + out);
+      v[o] = at[0] + ax * r * s[0]; v[o + 1] = at[1] + (ay < 0 ? ay * (1 - flat) : ay) * r * s[1]; v[o + 2] = at[2] + az * r * s[2];
+      sh[i * 3 + j] = (l0 + (l1 - l0) * (THREE.MathUtils.clamp(ay, -1, 1) * 0.5 + 0.5)) * f;
+    };
+    const tone = 0.9 + rnd(i + 130, seed) * 0.24;
+    put(0, -len * 0.4, half, -0.04, tone * 0.86);
+    put(1, -len * 0.4, -half, -0.04, tone * 0.86);
+    put(2, len * 0.6, 0, lift, tone * 1.14);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(v, 3));
+  g.setAttribute('shade', new THREE.BufferAttribute(sh, 1));
+  return { geo: g, color: '#fff', dome: at };
+}
+
 /**
  * Um tufo de copa: a massa de espuma da maquete. No nível 0 é uma esfera de 80 faces empurrada por ruído em lóbulos
  * (a superfície de couve-flor), com o fundo dos vãos mais escuro e a barriga achatada; no nível 1, a mesma massa em
  * 20 faces; no 2, de 8 a 24. `seed` muda os lóbulos: dois tufos com a mesma semente são iguais.
  */
-export function tuft(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts = {}): Part {
+function mass(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts, coreOnly = false): Part {
   const [sx, sy, sz] = o.s ?? [1, 1, 1], amp = o.lobes ?? 0.26, flat = o.flat ?? 0.35, [l0, l1] = o.light ?? [0.78, 1.1];
-  const g = foliageStudy && lod === 2 ? farBlob(r, seed, !!o.broad, !!o.small) : blob(r, lod, !!o.small);
+  const g = lod === 2 ? farBlob(r, seed, !!o.broad, !!o.small) : coreOnly ? core20(r, lod, !!o.small) : blob(r, lod, !!o.small);
   const coarse = g.attributes.position.count <= 24;
   const pos = g.attributes.position as THREE.BufferAttribute;
   const shade = new Float32Array(pos.count);
@@ -114,24 +155,45 @@ export function tuft(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts = {}
     // Dois tamanhos de lóbulo; com 8 faces a massa só ganha um empurrão por vértice (quebra a simetria do octaedro).
     const n = noise3(x * 1.9 + 3.1, y * 1.9 + 1.3, z * 1.9 + 5.7, seed) * (coarse ? 1 : 0.68) + (coarse ? 0 : noise3(x * 4.3, y * 4.3, z * 4.3, seed + 11) * 0.32);
     // Poucos grupos largos definem o relevo da copa de perto.
-    const groups = foliageStudy && lod === 0 ? noise3(x * 1.45 + 4, y * 1.65 + 7, z * 1.45, seed + 41) : n;
-    const d = 1 + (groups - 0.5) * 2 * amp * (foliageStudy ? (lod === 0 ? 1.55 : 0.75) : coarse ? 0.7 : 1);
+    const groups = lod === 0 ? noise3(x * 1.45 + 4, y * 1.65 + 7, z * 1.45, seed + 41) : n;
+    const d = 1 + (groups - 0.5) * 2 * amp * (lod === 0 ? 1.55 : 0.75);
     const yy = y < 0 ? y * (1 - flat) : y;
     pos.setXYZ(i, x * d * r * sx + at[0], yy * d * r * sy + at[1], z * d * r * sz + at[2]);
     // O vão (n baixo) escurece, a ponta do lóbulo clareia; e a massa clareia de baixo para cima.
     // A distância, preserve a leitura do volume e reduza a granulação entre tufos.
-    const contrast = foliageStudy ? [0.34, 0.24, 0.13][lod] : 0.62;
+    const contrast = [0.34, 0.24, 0.13][lod];
     shade[i] = (0.84 + (n - 0.5) * contrast) * (l0 + (l1 - l0) * (y * 0.5 + 0.5));
   }
   g.setAttribute('shade', new THREE.BufferAttribute(shade, 1));
   const part: Part = { geo: g, color: o.color ?? '#fff', tint: o.color ? (o.tint ?? 0) : 1, round: true };
-  if (foliageStudy && lod === 2 && flat >= 0.45) {
+  if (lod === 2 && flat >= 0.45) {
     // A base achatada entra na caixa real, inclusive nas bandejas quase horizontais.
     g.computeBoundingBox();
     const { min, max } = g.boundingBox!;
     BLOB.set(part, [(min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2,
       (max.x - min.x) / 2, (max.y - min.y) / 2, (max.z - min.z) / 2]);
   } else BLOB.set(part, [at[0], at[1], at[2], r * sx, r * sy, r * sz]);
+  return part;
+}
+
+const core20 = (r: number, lod: Lod, small: boolean) => (LEAVES[small ? 'small' : 'big'][lod === 0 ? 0 : 1][0] ? new THREE.IcosahedronGeometry(r, 0) : new THREE.OctahedronGeometry(r, 0));
+
+/** Um tufo de copa: de longe, a massa lisa; na vista de jogo e de perto, o miolo escuro com a casca de folhas (`leafShell`), numa parte só. */
+export function tuft(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts = {}): Part {
+  if (lod === 2 || o.leaf === 0) return mass(r, at, seed, lod, o);
+  const small = !!o.small || (lod === 1 && r < MID_BLOB), light = o.light ?? [0.78, 1.1], amp = o.lobes ?? 0.26;
+  const inner = mass(r * 0.82, at, seed, lod, { ...o, lobes: 0.04, light: [light[0] * 0.78, light[1] * 0.86] }, true);
+  const n = Math.round(LEAVES[small ? 'small' : 'big'][lod][1] * (lod === 0 ? (o.leaves ?? 1) : 1));
+  const shell = leafShell(r, at, seed, n, o.s ?? [1, 1, 1], o.flat ?? 0.35, light, (x, y, z) => 0.95 + (noise3(x * 1.9 + 3.1, y * 1.9 + 1.3, z * 1.9 + 5.7, seed) - 0.5) * amp, (o.leaf ?? 1) * (lod === 0 ? (small ? 0.72 : 0.5) : small ? 0.8 : 0.56));
+  const a = inner.geo.index ? inner.geo.toNonIndexed() : inner.geo, b = shell.geo, geo = new THREE.BufferGeometry();
+  for (const k of ['position', 'shade'] as const) {
+    const x = a.attributes[k], y = b.attributes[k], arr = new Float32Array(x.array.length + y.array.length);
+    arr.set(x.array as Float32Array);
+    arr.set(y.array as Float32Array, x.array.length);
+    geo.setAttribute(k, new THREE.BufferAttribute(arr, x.itemSize));
+  }
+  const part: Part = { geo, color: inner.color, tint: inner.tint, dome: at };
+  BLOB.set(part, BLOB.get(inner)!);
   return part;
 }
 
@@ -156,8 +218,8 @@ export function crown(r: number, at: V3, seed: number, lod: Lod, o: CrownOpts = 
     // Do topo para o equador (e um pouco abaixo dele): `t` desce de 1 até -0,35 quando `up` é 0. O lugar de cada raminho
     // sai do índice entre TODOS (`all`), não entre os do nível: os que ficam no nível 1 estão onde estavam no 0.
     const j = lod === 1 ? i * 3 : i;
-    const t = 1 - ((j + 0.5) / all) * (1.35 - up), a = j * 2.39996 + seed + (foliageStudy ? (rnd(j + 12, seed) - 0.5) * 1.25 : 0), h = Math.sqrt(Math.max(0, 1 - t * t));
-    const sr = r * k * (0.8 + rnd(j, seed) * 0.45), out = foliageStudy ? 0.73 + rnd(j + 31, seed) * 0.22 : 0.86 + rnd(j + 31, seed) * 0.14;
+    const t = 1 - ((j + 0.5) / all) * (1.35 - up), a = j * 2.39996 + seed + (rnd(j + 12, seed) - 0.5) * 1.25, h = Math.sqrt(Math.max(0, 1 - t * t));
+    const sr = r * k * (0.8 + rnd(j, seed) * 0.45), out = 0.73 + rnd(j + 31, seed) * 0.22;
     parts.push(tuft(sr, [at[0] + Math.cos(a) * h * r * sx * out, at[1] + t * r * sy * out, at[2] + Math.sin(a) * h * r * sz * out], seed + 17 * (j + 1), lod, { ...o, s: [1, 0.85, 1], lobes: 0.2, small: true }));
   }
   return parts;
@@ -192,14 +254,14 @@ function straight(path: V3[], r: number): V3[] {
  */
 export function bole(path: V3[], r0: number, r1: number, color: Col, lod: Lod, o: BoleOpts = {}): Part {
   // O triângulo do tronco distante precisa sustentar a copa nas três orientações.
-  if (foliageStudy && lod > 0) {
+  if (lod > 0) {
     r0 *= lod === 2 ? 1.14 : 1.05;
     r1 = Math.max(r1, r0 * (lod === 2 ? 0.62 : 0.48));
   }
   // No nível 2 o tronco é uma reta de dois anéis: com o alargamento inteiro do pé ele viraria uma pirâmide.
   const flare = (o.flare ?? 0.7) * (lod === 2 ? 0.3 : 1), [l0, l1] = o.light ?? [0.78, 1.06], bark = o.bark ?? 0.1;
   const pts = lod === 0 ? curve(path, Math.max(4, path.length * 2)) : lod === 1 ? curve(path, Math.max(2, path.length - 1)) : straight(path, r0 * (1 + flare));
-  if (foliageStudy && path[0][1] === 0) {
+  if (path[0][1] === 0) {
     // Enterra o pé inclinado o suficiente para o anel não ficar suspenso.
     const [x, , z] = pts[0];
     const [x1, y1, z1] = pts[1];
@@ -212,7 +274,7 @@ export function bole(path: V3[], r0: number, r1: number, color: Col, lod: Lod, o
   const y0 = path[0][1], y1 = path[path.length - 1][1];
   const shade = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
-    if (foliageStudy && y0 === 0 && pos.getY(i) < -0.009) pos.setY(i, -0.009);
+    if (y0 === 0 && pos.getY(i) < -0.009) pos.setY(i, -0.009);
     const t = THREE.MathUtils.clamp((pos.getY(i) - y0) / (y1 - y0 || 1), 0, 1);
     shade[i] = (l0 + (l1 - l0) * t) * (1 + (noise3(pos.getX(i) * 90, pos.getY(i) * 14, pos.getZ(i) * 90, 3) - 0.5) * 2 * bark);
   }
@@ -220,13 +282,13 @@ export function bole(path: V3[], r0: number, r1: number, color: Col, lod: Lod, o
   return { geo: g, color, round: lod < 2 };
 }
 
-/** Galho entre dois pontos (com um ponto de arco no meio, levantado `sag`), afinando. No nível 2 só ficam os braços estruturais, se houver espaço no orçamento. */
+/** Galho entre dois pontos (com um ponto de arco no meio, levantado `sag`), afinando até a ponta. No nível 2 só ficam os braços estruturais, se houver espaço no orçamento. */
 export function bough(a: V3, b: V3, r0: number, r1: number, color: Col, lod: Lod, sag = 0.012): Part | null {
   const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-  if (lod === 2 && (!foliageStudy || r0 < 0.007 || length < 0.065)) return null;
+  if (lod === 2 && (r0 < 0.007 || length < 0.065)) return null;
   const mid: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag, (a[2] + b[2]) / 2];
   const pts = lod === 0 ? curve([a, mid, b], 3) : [a, b];
-  const part: Part = { geo: sweep(pts, (t) => { const r = r0 + (r1 - r0) * t; return [r, r]; }, lod === 0 ? 5 : 3, 2, [false, false]), color, round: lod === 0 };
+  const part: Part = { geo: sweep(pts, (t) => { const r = (r0 + (r1 - r0) * t) * (t > 0.99 ? 0.3 : 1); return [r, r]; }, lod === 0 ? 5 : 3, 2, [false, false]), color, round: lod === 0 };
   if (lod === 2) FAR_BOUGH.set(part, r0 * length);
   return part;
 }
@@ -281,6 +343,63 @@ export function skirt(r: number, h: number, y: number, lod: Lod, o: SkirtOpts = 
   return { geo: g, color: col, tint, round: true };
 }
 
+/**
+ * Um andar de ramos de conífera: cada ramo é uma lâmina própria, com nervura no alto, as duas metades caindo para os lados e a borda em
+ * raminhos que apontam para fora; a ponta pende. Entre um ramo e outro sobra o vão escuro até o tronco (`core`). Nível 0: 7 ramos de
+ * 12 faces; nível 1: 6 de 4; nível 2: um cone de barra em estrela, 6 faces, no mesmo lugar.
+ */
+export function whorl(r: number, h: number, y: number, lod: Lod, o: SkirtOpts = {}, x = 0, z = 0): Part {
+  const [l0, l1] = o.light ?? [0.74, 1.08], droop = (o.droop ?? 0.2) * h, turn = o.turn ?? 0, star = o.star ?? 0.26;
+  const v: number[] = [], sh: number[] = [];
+  const face = (a: V3, b: V3, c: V3, fa: number, fb: number, fc: number) => {
+    // Virada sempre para cima e para fora: a mata é vista do alto.
+    const ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+    if (ny >= 0) (v.push(...a, ...b, ...c), sh.push(fa, fb, fc));
+    else (v.push(...a, ...c, ...b), sh.push(fa, fc, fb));
+  };
+  if (lod === 2) {
+    const n = 6, top: V3 = [x, y + h, z];
+    const hem = Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2 + turn, k = r * (i % 2 ? 0.66 : 0.98); return [x + Math.cos(a) * k, y - (i % 2 ? 0 : droop), z + Math.sin(a) * k]; });
+    hem.forEach((p, i) => face(top, p, hem[(i + 1) % n], l1 * 0.94, i % 2 ? l0 : l0 * 1.16, i % 2 ? l0 * 1.16 : l0));
+  } else {
+    const n = lod === 0 ? 7 : 6;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + turn + (rnd(i, r * 90 + y * 7) - 0.5) * 0.34, c = Math.cos(a), s = Math.sin(a);
+      const len = r * (1.06 - star * rnd(i + 5, r * 60 + y * 11) * 0.9), dip = droop * (0.8 + rnd(i + 11, y * 31) * 0.5), w = r * (lod === 0 ? 1 : 1.12);
+      // `t` anda do tronco (0) à ponta (1); `e` é a distância da nervura, e a lâmina cai com ela.
+      const P = (t: number, e = 0): V3 => {
+        const d = r * 0.05 + (len - r * 0.05) * t;
+        return [x + c * d - s * e * w, y + h * 0.56 * (1 - t) ** 1.15 - dip * t * t - Math.abs(e) * w * 0.62, z + s * d + c * e * w];
+      };
+      const f = (t: number, k = 1) => (l0 + (l1 - l0) * t ** 0.8) * (0.7 + 0.42 * t) * k;
+      for (const g of [1, -1]) {
+        if (lod === 1) {
+          face(P(0), P(0.6, g * 0.27), P(0.55), f(0), f(0.62, 0.9), f(0.55));
+          face(P(0.55), P(0.6, g * 0.27), P(1), f(0.55), f(0.62, 0.9), f(1));
+          continue;
+        }
+        const A = P(0), B = P(0.4), C = P(0.7), T = P(1), e1 = P(0.6, g * 0.29), n1 = P(0.55, g * 0.13), e2 = P(0.88, g * 0.17), n2 = P(0.8, g * 0.06);
+        face(A, e1, B, f(0), f(0.7, 0.98), f(0.4));
+        face(B, e1, n1, f(0.4), f(0.7, 0.98), f(0.45, 0.8));
+        face(B, n1, C, f(0.4), f(0.45, 0.8), f(0.7));
+        face(C, n1, e2, f(0.7), f(0.45, 0.8), f(0.95, 0.98));
+        face(C, e2, n2, f(0.7), f(0.95, 0.98), f(0.7, 0.82));
+        face(C, n2, T, f(0.7), f(0.7, 0.82), f(1, 1.06));
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
+  g.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(sh), 1));
+  return { geo: g, color: o.color ?? '#fff', tint: o.color ? (o.tint ?? 0) : 1 };
+}
+
+/** Miolo escuro da conífera: o cone estreito que fecha o vão entre os ramos (no nível 2 as saias já fecham). */
+export function core(r: number, y0: number, y1: number, lod: Lod): Part | null {
+  if (lod === 2) return null;
+  return { geo: new THREE.ConeGeometry(r, y1 - y0, lod === 0 ? 6 : 4, 1, true).translate(0, (y0 + y1) / 2, 0), color: '#fff', tint: 1, grad: [0.42, 0.7, y0, y1] };
+}
+
 // ---------------------------------------------------------------- palmeira
 
 export interface FrondOpts {
@@ -328,7 +447,7 @@ export const parts = (...p: Bits[]): Part[] => (p.flat(4) as (Part | null | fals
 
 /** A árvore de miniatura da espécie no nível pedido, ou null se a espécie ainda não tem uma (fica a de antes). */
 export function miniTree(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
-  if (foliageStudy && lod === 2 && geo === 'sugarmaple') {
+  if (lod === 2 && geo === 'sugarmaple') {
     return parts(
       bole([[0, 0, 0], [0.005, 0.232, 0]], 0.024, 0.012, trunk, lod, { flare: 0.8 }),
       tuft(0.105, [0, 0.239, 0], 161, lod, { s: [1, 1.14, 1], flat: 0.22 }),
@@ -338,7 +457,6 @@ export function miniTree(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
   }
   const list = folhosa(geo, trunk, lod) ?? florida(geo, trunk, lod) ?? conifera(geo, trunk, lod) ?? palmeira(geo, trunk, lod);
   if (!list || lod !== 2) return list;
-  if (!foliageStudy) return lean(list);
   // O olmo e o pinheiro-branco já chegam simplificados. Cada vara do salgueiro guarda seu penacho.
   const volumes = list.filter((p) => !FAR_BOUGH.has(p));
   const out = geo === 'whitepine' || geo === 'pollard' || geo === 'elm' ? volumes : lean(volumes);
@@ -401,7 +519,7 @@ function lean(list: Part[]): Part[] {
       if (lo[n][0] > hi[n][0]) return;
       const c: V3 = [(lo[n][0] + hi[n][0]) / 2, (lo[n][1] + hi[n][1]) / 2, (lo[n][2] + hi[n][2]) / 2];
       const s: V3 = [(hi[n][0] - lo[n][0]) / 2, (hi[n][1] - lo[n][1]) / 2, (hi[n][2] - lo[n][2]) / 2];
-      out.push(tuft(1, c, 5 + n * 7, 2, { s, lobes: foliageStudy ? 0 : 0.1, flat: 0, ...(tinted ? {} : { color: p0.color, tint: p0.tint }) }));
+      out.push(tuft(1, c, 5 + n * 7, 2, { s, lobes: 0, flat: 0, ...(tinted ? {} : { color: p0.color, tint: p0.tint }) }));
     });
   }
   return out;

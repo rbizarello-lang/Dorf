@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { boardClarity, foliageStudy, gardenStudy } from './boardClarity';
+import { boardClarity, gardenStudy } from './boardClarity';
 import {
   BRDF_GGX,
   BRDF_Lambert,
@@ -738,7 +738,7 @@ function decoMaterial(o: DecoOpts) {
   const iColor: N3 = i4 ? i4.xyz.mul(o.packed!) : attribute('iColor', 'vec3');
   // O índice muda ao emprestar uma copa a outro lote. A cor sorteada acompanha
   // a planta, mantendo a pincelada, a estação e a fase do vento na troca.
-  const stable = foliageStudy && o.paint === 'canopy';
+  const stable = o.paint === 'canopy';
   const seed = stable ? iColor.r.mul(65536).floor().toUint() : instanceIndex;
   let seasonSeed: N = instanceIndex;
   let base: N3 = (c4 ? c4.xyz.mul(o.packed!) : vertexColor().rgb).mul(mix(vec3(1), iColor, tint));

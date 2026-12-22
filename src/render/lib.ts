@@ -5,7 +5,7 @@ import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry, peakSculpted } from './relief';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
 import { miniTree, type Lod } from './kits/arvore';
-import { bushIsMini, bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
+import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
@@ -74,7 +74,9 @@ export interface Part {
   /** Faixas de valor: a peça é fatiada nos planos horizontais `ys` e cada faixa (de baixo para cima) leva o fator `f` (telhas, base de pedra). */
   bands?: { ys: number[]; f: number[] };
   /** Normais suaves: a parte é soldada por posição e a luz corre por ela sem quina (tufo de copa, tronco). Sem `bands`. */
-  round?: boolean;
+/** Centro da massa: a normal de cada vértice sai dele (a luz corre pela copa inteira, e não folha a folha), com um terço da normal da face. */
+  dome?: readonly [number, number, number];
+    round?: boolean;
   /** Fica na casa leve de longe mesmo sendo um fio (`farParts`): a cruzeta clara sobre o vidro aceso ainda se lê. */
   farKeep?: boolean;
 }
@@ -263,6 +265,13 @@ function kit(parts: Part[], far = false): THREE.BufferGeometry {
     // A normal é da parte (os triângulos são soltos, então a conta por parte dá o mesmo que a da malha junta).
     if (p.round && !p.bands) roundNormals(g);
     else g.computeVertexNormals();
+    if (p.dome) {
+      const nor = g.attributes.normal as THREE.BufferAttribute, [cx, cy, cz] = p.dome, e = new THREE.Vector3(), f = new THREE.Vector3();
+      for (let i = 0; i < n; i++) {
+        e.set(pos.getX(i) - cx, pos.getY(i) - cy, pos.getZ(i) - cz).normalize().multiplyScalar(0.68).addScaledVector(f.fromBufferAttribute(nor, i), 0.32).normalize();
+        nor.setXYZ(i, e.x, e.y, e.z);
+      }
+    }
     // Pano: o material desloca cada vértice pela normal da própria face maior (`decoMaterial`, `flap`), então o filete de 2 mm da borda
     // (que divide os vértices com as faces) leva a normal de uma face maior, senão a borda abriria do pano quando ele dobra.
     if (flapOn) {
@@ -3982,14 +3991,12 @@ export class Lib {
     if (theme.mill === 'granary') set('mill', sp.granary);
     // Sub-bosque com forma por tema (`Theme.undergrowth`, kits/flora.ts); sem o campo, as formas de sempre. As chaves não mudam.
     const ug = theme.undergrowth;
-    set('grass', kit(grassParts(ug?.grass) ?? tuft(4, 0.042, 0.0045, 0.012, 0.75, 0.004, 23).map((geo) => ({ geo, color: '#fff', tint: 1, grad: [0.6, 1.12, 0, 0.045] as [number, number, number, number] }))));
+    set('grass', kit(grassParts(ug?.grass)));
+    this.farGeos.set('grass', kit(grassParts(ug?.grass, true)));
     set('reed', kit(reedParts(ug?.reed, ug?.reedHead) ?? tuft(5, 0.07, 0.004, 0.012, 0.8, 0.01, 29).map((geo) => ({ geo, color: '#4f7a3a', grad: [0.6, 1.1, 0, 0.07] as [number, number, number, number] }))));
     // As moitas em tufos (`bushParts`) ficam com o alisamento das árvores de miniatura, para os lóbulos aparecerem.
-    const bushSoft = bushIsMini(ug?.bush) ? MINI_SOFT : 0.75;
-    set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, false, ug?.bushAccent) ?? [{ geo: jitter(ico(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]), bushSoft)));
-    set('rock', kit([{ geo: new THREE.DodecahedronGeometry(0.04, 0).scale(1, 0.6, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
-    // Versões leves para o zoom aberto (octaedros), no mesmo molde das árvores.
-    this.farGeos.set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, true, ug?.bushAccent) ?? [{ geo: jitter(new THREE.OctahedronGeometry(0.05, 0), 0.01, 5).translate(0, 0.03, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0, 0.07] }]), bushSoft)));
+    set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, false, ug?.bushAccent)), MINI_SOFT)));
+    this.farGeos.set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, true, ug?.bushAccent)), MINI_SOFT)));
     this.farGeos.set('rock', kit([{ geo: new THREE.OctahedronGeometry(0.042, 0).scale(1, 0.55, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     // Relevo decorativo (Theme.relief): serra e morro, com a versão leve no mesmo molde das árvores.
     if (theme.relief && theme.relief.amp > 0) {
@@ -4032,7 +4039,8 @@ export class Lib {
       set('farm:cart', cartGeometry(TOOLS, fc));
       set('farm:house', farmhouseGeometry(TOOLS, fc));
     }
-    set('flower', kit(flowerParts(ug?.flower) ?? [{ geo: oct(0.014).translate(0, 0.024, 0), color: '#fff', tint: 1 }, { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.02, 0]), color: '#4f7a3a' }]));
+    set('flower', kit(flowerParts(ug?.flower)));
+    this.farGeos.set('flower', kit(flowerParts(ug?.flower, true)));
     set('lily', kit(lilyParts(ug?.lily, ug?.lilyFlower) ?? [{ geo: cyl(0.035, 0.035, 0.006, 7, 0, 0.011), color: '#fff', tint: 1 }, { geo: oct(0.008).translate(0.01, 0.02, 0.006), color: '#f7c6d8' }]));
     const pied = theme.animals.coat === 'friesian';
     set('animal', !figures && dairyHerd && pied ? dairyCow() : beastGeometry(theme.animals.kind, pied));

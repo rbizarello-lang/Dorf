@@ -40,9 +40,10 @@ const coat: Paint = () => COAT;
 /** Pelo com a barriga clara: abaixo de `y`, a cor `c`. */
 const belly = (y: number, c: string): Paint => (_x, h) => (h < y ? c : COAT);
 
-/** Chifre, dos dois lados: caminho do lado +z, afinando. */
+/** Chifre, dos dois lados: caminho do lado +z, afinando. De longe, só o pé, o ponto mais alto (a foice do íbex) e a ponta. */
 const horns = (f: Figure, path: V3[], r: number, c = HORN, n = 3) => {
-  for (const s of [1, -1]) f.limb((f.far ? [path[0], path[path.length - 1]] : path).map(([x, y, z], i, a) => [x, y, z * s, r * (1 - (0.8 * i) / (a.length - 1)), r * (1 - (0.8 * i) / (a.length - 1))]), n, c, { soft: 70 });
+  const top = path.reduce((a, b) => (b[1] > a[1] ? b : a));
+  for (const s of [1, -1]) f.limb((f.far ? path.filter((v, i) => !i || i === path.length - 1 || v === top) : path).map(([x, y, z], i, a) => [x, y, z * s, r * (1 - (0.8 * i) / (a.length - 1)), r * (1 - (0.8 * i) / (a.length - 1))]), n, c, { soft: 70 });
 };
 /** Crina ou barbela: uma lâmina de dois lados no plano do corpo. */
 const mane = (f: Figure, top: [number, number][], base: [number, number][], c: Paint, tint = 0) => {
