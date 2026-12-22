@@ -207,6 +207,10 @@ export const U = {
   hillN: uniform(0),
   /** Calçamento da vila (`?calcada`, protótipo D58): 0 = terra como sempre, 1 = pedras em fiadas no chão de vila (também na pilha, que é a mesma peça). */
   pave: uniform(0),
+  /** Chão da vila habitada (`?vilachao=base` = 0): quintais, hortas, trechos calçados e caminhos de terra batida, tudo pelo ruído do mundo. */
+  vilaChao: uniform(1),
+  /** Verde do quintal da vila: o prado do tema puxado para a moita (no cerrado o prado é ocre e o quintal sumia). */
+  yard: uniform(new THREE.Color('#6f9048')),
   /** Cor de cada terreno do tema [prado, mata, plantação, vila]: a cor do campo de terreno, para somar só a diferença à cor do vértice. */
   landCol: [uniform(new THREE.Color()), uniform(new THREE.Color()), uniform(new THREE.Color()), uniform(new THREE.Color())],
   /** Modo Relevo: 1 mostra a rocha das encostas íngremes no chão (0 nos outros modos e na pilha) e a cor dela (a rocha do tema). */
@@ -1143,7 +1147,50 @@ export function makeGroundMaterial(land = false) {
   const cTone = hash(ccol.add(crow.mul(57.3))).sub(0.5).mul(0.22).add(1);
   const paved = U.pave.mul(smoothstep(0.3, 0.5, blot.add(blot2.mul(0.4)))).mul(smoothstep(18, 8, length(cameraPosition.sub(positionWorld))));
   const cobble = mix(vec3(0.74, 0.71, 0.67), vec3(1.05, 1.03, 0.99).mul(cTone), cStone);
-  const village = vec3(blot.mul(0.2).add(0.88)).mul(mix(vec3(1), vec3(1.16, 1.12, 1.06), pebble.mul(0.6))).mul(mix(vec3(1), cobble, paved));
+  const villageOld = vec3(blot.mul(0.2).add(0.88)).mul(mix(vec3(1), vec3(1.16, 1.12, 1.06), pebble.mul(0.6))).mul(mix(vec3(1), cobble, paved));
+  // Vila habitada (`U.vilaChao`): tudo por posição de mundo, então passa pelas emendas. As manchas têm de 0,3 a 0,8 de largura e se
+  // leem na vista de jogo; o miúdo (pedra, leira) só entra quando cabe em pixels, senão cintila. A cor do vértice é a da terra da
+  // vila (`landCol[3]`), então cada material entra como razão sobre ela e a variação da peça continua.
+  const vg = max(U.landCol[3], vec3(0.02));
+  const px = length(fwidth(p));
+  const vWarp = vec2(texture(noiseTex, p.mul(0.9).add(vec2(0.19, 0.53))).r, texture(noiseTex, p.mul(0.9).add(vec2(0.63, 0.07))).r).sub(0.5).mul(0.12);
+  const vq = p.add(vWarp);
+  const soft = (v: N, at: N | number) => {
+    const w = fwidth(v).max(0.018);
+    return smoothstep(float(at).sub(w), float(at).add(w), v);
+  };
+  // Ruas e passeios ficam livres (peso 0,99 só de vila, a mesma marca da costura de cor).
+  const lane = abs(sp0.w.sub(0.99)).add(sp0.x).add(sp0.y).add(sp0.z).lessThan(0.00002);
+  const offLane = select(lane, 0, 1);
+  // Perto da orla (o peso da vila já cedendo ao vizinho) os quintais são mais fartos.
+  const orla = float(1).sub(smoothstep(0.6, 0.98, sp.w));
+  const nYard = texture(noiseTex, vq.div(4.3).add(vec2(0.07, 0.83))).g;
+  const yardV = nYard.add(orla.mul(0.16));
+  const yardK = soft(yardV, 0.57).mul(offLane);
+  // Beirada do quintal (sebe baixa, mureta): um fio mais escuro que separa a mancha da terra em volta.
+  const yardRim = yardK.sub(soft(yardV, 0.6)).max(0);
+  const nPave = texture(noiseTex, vq.div(2.9).add(vec2(0.57, 0.29))).r;
+  const paveK = soft(nPave, 0.55).mul(float(1).sub(yardK)).mul(offLane);
+  // Caminhos de terra batida: isolinhas de um ruído largo, mais claras que o chão.
+  const nPath = abs(texture(noiseTex, vq.div(5.2).add(vec2(0.83, 0.41))).g.sub(0.5));
+  const pathAA = px.mul(0.45).add(0.006);
+  const pathK = float(1).sub(smoothstep(float(0.012), float(0.045).add(pathAA), nPath)).mul(offLane);
+  // Horta: parte dos quintais, em leiras de terra e verde; de longe as leiras viram a média delas.
+  const hortaK = yardK.mul(soft(texture(noiseTex, p.div(2.1).add(vec2(0.11, 0.66))).a, 0.5));
+  const leira = smoothstep(-0.35, 0.35, sin(p.dot(vec2(0.8, 0.6)).mul(Math.PI * 2 / 0.085)));
+  const leiraK = mix(leira, float(0.5), smoothstep(0.008, 0.022, px));
+  const tuft = texture(noiseTex, p.mul(1.7).add(vec2(0.4, 0.9))).b.sub(0.5);
+  const lawnC = U.yard.mul(tuft.mul(0.55).add(1));
+  const bedC = mix(U.cliffSoil.mul(1.15), U.yard.mul(0.82), leiraK);
+  // Calçamento na cor do tema: a terra da vila puxada para a rocha dele, um tom abaixo; a pedra só de perto.
+  const stoneNear = float(1).sub(smoothstep(0.006, 0.014, px));
+  const paveC = mix(vg, U.rockColor, 0.35).mul(0.94).mul(mix(vec3(1), cobble, stoneNear.mul(0.85)));
+  const packed = mix(vg, vec3(1), 0.2);
+  let lived: N = vec3(blot.mul(0.14).add(0.9)).mul(mix(vec3(1), vec3(1.1, 1.08, 1.04), pebble.mul(0.35)));
+  lived = mix(lived, paveC.div(vg), paveK.mul(0.7));
+  lived = mix(lived, packed.div(vg), pathK.mul(float(1).sub(yardK)).mul(0.55));
+  lived = mix(lived, mix(lawnC, bedC, hortaK).div(vg).mul(float(1).sub(yardRim.mul(0.28))), yardK.mul(0.94));
+  const village = mix(villageOld, lived.mul(mix(vec3(1), cobble, paved)), U.vilaChao);
   const rest = float(1).sub(sp.x.add(sp.y).add(sp.z).add(sp.w)).max(0);
   const plain = vec3(texture(noiseTex, p.div(3.5)).g.mul(0.2).add(0.9));
   // Endurece os pesos com ruído para a fronteira entre terrenos virar lóbulos: o pincel da
@@ -1180,7 +1227,6 @@ export function makeGroundMaterial(land = false) {
   // Na terra contínua a divisa entre peças é do campo (acima), e a costura do hexágono (que supõe a grade sem deslocamento) fica de fora.
   // Na via que atravessa a divisa, a média do terreno apagava a trilha dos dois lados.
   // O peso 0,99 só de vila vem da faixa de rua. A tolerância inclui a quantização de 16 bits.
-  const lane = abs(sp0.w.sub(0.99)).add(sp0.x).add(sp0.y).add(sp0.z).lessThan(0.00002);
   const blend = seam.a.mul(top).mul(select(lane, 0.18, 1));
   const base0 = land ? mix(max(vcol.add(landShift), 0), seam.rgb, blend.mul(float(1).sub(U.land))) : mix(vcol, seam.rgb, blend);
   // Várzea: o prado e a plantação perto da água puxam para a cor fértil do tema (mapa de distância ao rio).
