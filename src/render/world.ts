@@ -898,6 +898,10 @@ export class World {
       this.voidU.sandCol.value.lerp(tmpColor.set('#e8d79a'), 0.15);
       this.voidU.earthCol.value.set(theme.ground[2]);
     }
+    if (theme.surroundColors && mode !== 'mar') {
+      this.voidU.sandCol.value.set(theme.surroundColors[0]);
+      this.voidU.earthCol.value.set(theme.surroundColors[1]);
+    }
   }
 
   /** O tema tem cordilheira e ela pode aparecer (a base de maquete e `?serras=0` a tiram). */

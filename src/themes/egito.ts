@@ -25,6 +25,7 @@ export const EGITO_GROUND_BASE: Theme['ground'] = ['#c4aa74', '#7d8f52', '#b08a4
 const EGITO_GROUND: Theme['ground'] = [...EGITO_GROUND_BASE];
 // O lodo entre os sulcos separa o trigo dourado da várzea, inclusive sob a luz quente.
 EGITO_GROUND[T.Field] = '#856333';
+const RELIEF_BEFORE: NonNullable<Theme['relief']> = { amp: 0.4, style: 'falesia', levels: 1, rock: '#c9a26a', range: { height: 3.2, density: 0.55, spread: 1.5, form: 'mesa', treeline: 0, pasture: 0, snowline: 99, stone: '#cfa870' } };
 
 export const egito: Theme = {
   id: 'egito',
@@ -194,9 +195,11 @@ export const egito: Theme = {
   // Shaduf na margem: a água do Nilo levada ao campo.
   irrigation: true,
   // Várzea: o chão perto do Nilo vira terra negra; longe do rio vale a duna de `ground`.
-  floodplain: { reach: 1.7, color: '#4f4326' },
+  floodplain: { reach: 1.7, color: '#4d7a2c' },
   // Falésias de arenito (estilo 'falesia') longe do rio, sem neve.
-  relief: { amp: 0.4, style: 'falesia', levels: 1, rock: '#c9a26a', range: { height: 3.2, density: 0.55, spread: 1.5, form: 'mesa', treeline: 0, pasture: 0, snowline: 99, stone: '#cfa870' } },
+  relief: { ...RELIEF_BEFORE, range: { ...RELIEF_BEFORE.range!, stone: '#ae8a74' } },
+  // O deserto vermelho (Deshret) em volta, mais fundo que a areia da ilha.
+  surroundColors: ['#bc9c7a', '#9e7a5c'],
   // O Egito não tem inverno de neve: a paisagem fica em verão (Shemu, a seca e a colheita).
   season: 1,
   ambience: [
@@ -215,7 +218,13 @@ export const egito: Theme = {
   // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6): o deserto em volta mais escuro, sem tabela de cor.
   art: { land: 0.75, lutK: 0, shadow: [0.09, 0.14, 0.32] },
   grade: { shadow: '#4a6a9a', light: '#ffc86a', saturation: 1.04 },
-  atmos: { haze: 1.45, hazeColor: '#e6d2a4', wind: 0.65, filter: [1.05, 1, 0.9] },
+  atmos: { haze: 1.2, hazeColor: '#dccbb2', wind: 0.65, filter: [1.02, 1, 0.95] },
+  paletteBefore: {
+    floodplain: { reach: 1.7, color: '#4f4326' },
+    surroundColors: undefined,
+    relief: RELIEF_BEFORE,
+    atmos: { haze: 1.45, hazeColor: '#e6d2a4', wind: 0.65, filter: [1.05, 1, 0.9] },
+  },
   // Luz de rua (estudo da luz, onda 2): o braseiro de barro sobre tripé de madeira.
   streetLight: { kit: 'braseiro', color: '#7a5a3a' },
   synergy: { lumber: 'Oficina de palmeira', mill: 'Celeiro real', pasture: 'Curral de gado', apiary: 'Colmeias de barro' },

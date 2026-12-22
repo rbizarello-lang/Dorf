@@ -667,6 +667,15 @@ export interface Theme {
   floraBefore?: Partial<Pick<Theme, 'forest' | 'treesPerSector' | 'forestRows' | 'grass' | 'bush' | 'flowers' | 'berry' | 'crops' | 'terraces'>> & { slopeTrees?: TreeGeo[] };
   /** O `ground` de antes da onda 2 do visual (vila como foco de valor): `?chao=base` o devolve, para capturas antes e depois. */
   groundBefore?: [string, string, string, string, string, string];
+  /**
+   * Cores do entorno seco (`surround` 'areia' ou 'chapada'): [areia ou capim, terra das manchas]. Sem o campo elas saem do chão do
+   * tema (`ground[0]` e `ground[2]`), e a ilha se confunde com o plano em volta.
+   */
+  surroundColors?: [string, string];
+  /** Troca de cor nos marcos esculpidos, que têm as cores do ateliê (`kits/marcos-oficina.ts`): {cor de lá, cor nova}, hex sem `#`. */
+  markTints?: Record<string, string>;
+  /** Os valores de antes da separação de cor da vista de jogo; `?paleta=base` os repõe (`main.ts`). */
+  paletteBefore?: Partial<Pick<Theme, 'ground' | 'grass' | 'floodplain' | 'relief' | 'atmos' | 'houses' | 'landmarkColors' | 'landmarks' | 'surroundColors' | 'markTints'>>;
   side: string;
   sideDark: string;
   water: string;

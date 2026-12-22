@@ -36,6 +36,9 @@ export const BRASIL_LANDMARK_BASE = {
   landmarkChance: 0.13,
 } satisfies Partial<Theme>;
 
+/** Serras e chapadões do entorno de antes (`?paleta=base`). */
+const RELIEF_BEFORE: NonNullable<Theme['relief']> = { amp: 0.75, style: 'serra', levels: 2, rock: '#b0583a', crown: '#3f7a44', range: { height: 3.2, density: 0.7, spread: 1.45, form: 'domo', giant: { form: 'serra', scale: 1.45, share: 0.14 }, treeline: 0.9, pasture: 99, snowline: 99, forest: '#3f7a44', meadow: '#b9ad5c', stone: '#b0603f' } };
+
 export const brasil: Theme = {
   id: 'brasil',
   name: 'Brasil Dourado',
@@ -56,7 +59,9 @@ export const brasil: Theme = {
   hemiIntensity: 1.3,
   // Cerrado ocre aberto contra a grota verde-escura; a vila fica no tom claro e frio do casario caiado,
   // 8 de L* acima do cerrado (item 2.1: era '#cdb98f', L* 76, só 4 acima).
-  ground: ['#c4b05a', '#4a7d45', '#a5663f', '#d9c69e', '#a8b88a', '#bba690'],
+  ground: ['#9cb450', '#4a7d45', '#a5663f', '#e2d2ac', '#a8b88a', '#c3ae96'],
+  // A chapada em volta, mais funda e acinzentada que o cerrado da ilha.
+  surroundColors: ['#a2957c', '#8a6450'],
   groundBefore: ['#c4b05a', '#4a7d45', '#a5663f', '#cdb98f', '#a8b88a', '#bba690'],
   side: '#9a5a38',
   sideDark: '#57301f',
@@ -162,7 +167,7 @@ export const brasil: Theme = {
   ],
   // Cupinzeiros de terra vermelha pelo cerrado.
   groundKits: [{ kit: 'cupinzeiro', chance: 0.55, colors: ['#a55a38', '#b06a42', '#94502e', '#bf7448'], count: [1, 3] }],
-  grass: ['#b9ad52', '#c9bc60', '#a89c48'],
+  grass: ['#8ba842', '#a8b64c', '#769c40'],
   bush: ['#7a8a3e', '#8e9540', '#5f8a44'],
   flowers: ['#f2c12e', '#e96fae', '#ffffff', '#c58ad0'],
   // Onda 3: o chão do cerrado. Capim em touceira alta, a canela-de-ema (caule escuro com a roseta no alto) no lugar da moita
@@ -252,7 +257,7 @@ export const brasil: Theme = {
   // Os bandos de pássaros do céu são de araras, em pares: [corpo vermelho, asa amarela, ponta azul].
   skyBirds: { kit: 'arara', colors: ['#d8262c', '#f2c12e', '#2a5fc4'], n: [2, 4] },
   // Serras e chapadões de rocha avermelhada com mata no topo (sem neve).
-  relief: { amp: 0.75, style: 'serra', levels: 2, rock: '#b0583a', crown: '#3f7a44', range: { height: 3.2, density: 0.7, spread: 1.45, form: 'domo', giant: { form: 'serra', scale: 1.45, share: 0.14 }, treeline: 0.9, pasture: 99, snowline: 99, forest: '#3f7a44', meadow: '#b9ad5c', stone: '#b0603f' } },
+  relief: { ...RELIEF_BEFORE, range: { ...RELIEF_BEFORE.range!, forest: '#4a6650', meadow: '#8c9068', stone: '#94705c' } },
   ambience: [
     { kind: 'cigarras', weight: 0.8 },
     { kind: 'aves', weight: 0.55 },
@@ -270,7 +275,14 @@ export const brasil: Theme = {
   // escurecida ela puxava para o oliva), sem tabela de cor.
   art: { land: 0.75, landTint: [1.04, 0.97, 0.9], lutK: 0 },
   grade: { shadow: '#5a5a8c', light: '#ffc070', saturation: 1.06 },
-  atmos: { haze: 0.9, hazeColor: '#f0e2c0', wind: 0.85, filter: [1.04, 1, 0.94] },
+  atmos: { haze: 0.9, hazeColor: '#dfe0d2', wind: 0.85, filter: [1.02, 1, 0.97] },
+  paletteBefore: {
+    ground: ['#c4b05a', '#4a7d45', '#a5663f', '#d9c69e', '#a8b88a', '#bba690'],
+    surroundColors: undefined,
+    grass: ['#b9ad52', '#c9bc60', '#a89c48'],
+    relief: RELIEF_BEFORE,
+    atmos: { haze: 0.9, hazeColor: '#f0e2c0', wind: 0.85, filter: [1.04, 1, 0.94] },
+  },
   roadLamps: true,
   // Luz de rua (estudo da luz, onda 2): o lampião de braço de ferro das vilas do ouro.
   streetLight: { kit: 'braco', color: '#2f3a36' },
