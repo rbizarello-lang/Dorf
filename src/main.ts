@@ -5,7 +5,6 @@ import { ambience } from './ambience';
 import { SEASON_NAME, seasonAt } from './core/seasons';
 import { type PlaceResult, type Rules } from './core/board';
 import { Game } from './core/game';
-import { rivalFits, rivalJob } from './core/rival';
 import { MODES, dailyRule, dailySeed, modeById, type Mode, type ModeId } from './core/modes';
 import { replayGame, type MoveRec } from './core/replay';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
@@ -53,11 +52,12 @@ import { bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
 import { Progress, SPECIAL_NAME } from './ui/progress';
-import { bestAfterUndo, ownBest, parseBest, rivalLine } from './ui/record';
+import { bestAfterUndo, ownBest, parseBest } from './ui/record';
 import { tipText, type TipEvent } from './ui/tipText';
 import { modeTip, tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tutorial';
 import { BLOOM, Guide, GUIDE_BYE_MS, guideWanted } from './ui/guide';
 import { rewards } from './ui/rewards';
+import { hintJobs } from './ui/hintJobs';
 import { Minimap, type TurnNote } from './ui/minimap';
 import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save } from './ui/save';
 import { dbg, installDebugHooks } from './debugHooks';
@@ -589,79 +589,10 @@ let gainPeek = '';
 let waterPeek = '';
 /** Terra contínua: a etiqueta do fantasma leva só o total da jogada e, se ela fecha uma mancha, " · fecha" (o resto o fantasma mostra na paisagem); vazio nos outros modos. */
 let terraPeek = '';
-/** "Onde encaixa": as melhores casas da peça atual. Valem só para a jogada e o giro em que foram pedidas. */
-let hints: { q: number; r: number; rot: number; points: number; tiles: number }[] | null = null;
-/** A conta do "Onde encaixa" em andamento (O9): anda alguns ms por quadro em `stepHints`, para não travar o quadro com o mapa grande. */
-let hintJob: ReturnType<Game['rankMovesJob']> | null = null;
-const HINT_BUDGET_MS = 8;
-let hintsKey = '';
 /** O "Onde encaixa" foi usado nesta partida do Desafio do dia: o texto de compartilhar avisa (J4.3). A chave `hinted` guarda a semente, para valer depois de recarregar. */
 let hinted = false;
-const hintsKeyNow = () => `${moves.length}:${game.board.list.length}:${game.rot}:${game.stack}:${game.seed}`;
 /** As peças que a sugestão devolve (R6: a ordem as conta, então a etiqueta as mostra). */
 const hintTiles = (n: number) => n > 0 ? ` · +${n} peça${n > 1 ? 's' : ''}` : '';
-function clearHints() {
-  if (!hints && !hintJob) return;
-  hints = null;
-  hintJob = null;
-  document.getElementById('btn-hints')!.setAttribute('aria-pressed', 'false');
-}
-/** Anda a conta por até `HINT_BUDGET_MS`. Mapa pequeno acaba na primeira chamada, a do próprio clique. */
-function stepHints() {
-  if (!hintJob) return;
-  const t0 = performance.now();
-  while (!hintJob.step(2)) if (performance.now() - t0 >= HINT_BUDGET_MS) return;
-  hints = hintJob.moves;
-  hintJob = null;
-  if (!hints.length) {
-    clearHints();
-    return;
-  }
-  if (mode.daily && !hinted && !special) {
-    hinted = true;
-    store.set('hinted', String(game.seed));
-  }
-  // Sugestão fora da janela ou debaixo de um cartão não aparecia (a etiqueta some): a câmera se ajeita para mostrar as três.
-  revealCells(hints);
-}
-/**
- * A partida da IA na mesma semente (R12): começa quando o placar final abre e anda alguns ms por quadro, como o "Onde
- * encaixa". `rivalKey` diz de qual partida ela é: reabrir o placar não refaz a conta.
- */
-let rival: ReturnType<typeof rivalJob> | null = null;
-let rivalKey = '';
-let rivalDone = false;
-function startRival() {
-  const key = `${game.seed}:${JSON.stringify(game.rules)}:${game.specials.join(',')}`;
-  if (key === rivalKey) return;
-  rivalKey = key;
-  rivalDone = false;
-  rival = special || !rivalFits(game.rules) ? null : rivalJob(game.seed, game.rules, game.specials);
-}
-const rivalText = () => rival && rivalDone ? rivalLine(rival, { score: game.board.score, tiles: game.placedCount }) : '';
-function stepRival() {
-  if (!rival || rivalDone) return;
-  const t0 = performance.now();
-  while (!rival.step(4)) if (performance.now() - t0 >= HINT_BUDGET_MS) return;
-  rivalDone = true;
-  const el = hud.modalBody.querySelector<HTMLElement>('[data-rival]');
-  if (el) {
-    el.textContent = rivalText();
-    el.hidden = false;
-  }
-}
-function toggleHints() {
-  const btn = document.getElementById('btn-hints')!;
-  if (hints || hintJob || !game.current || isOver() || hud.modalOpen || capture.stage !== 'play') {
-    hints = null;
-    hintJob = null;
-  } else {
-    hintJob = game.rankMovesJob(3);
-    hintsKey = hintsKeyNow();
-    stepHints();
-  }
-  btn.setAttribute('aria-pressed', String(!!(hints || hintJob)));
-}
 /**
  * Traz casas para a parte livre da tela: o menor deslocamento da vista e, só se faltar, um pouco de
  * afastamento (o mesmo `frameBoard` do enquadramento, a partir de onde a câmera está). Com tudo à vista, nada muda.
@@ -774,6 +705,16 @@ let bestAtStart = 0;
 let bestSeedAtStart = 0;
 let recordCheered = false;
 const special = bloomTour || params.has('stress') || params.has('auto') || params.has('demo') || params.has('bench');
+// "Onde encaixa" e a partida da IA (src/ui/hintJobs.ts): as contas que andam alguns ms por quadro.
+const { clearHints, clearStaleHints, stepHints, toggleHints, shownHints, startRival, rivalText, stepRival, rival, rivalDone } = hintJobs({
+  hud, store, special, isOver, revealCells,
+  get game() { return game; },
+  get moves() { return moves; },
+  get mode() { return mode; },
+  get capture() { return capture; },
+  get hinted() { return hinted; },
+  markHinted() { hinted = true; },
+});
 const tutorial = new Tutorial(store);
 tutorial.enabled = !special;
 /** Pede a dica com o texto do tema e das regras da partida (`tipText`); `ev` é o que a jogada trouxe. */
@@ -1518,8 +1459,8 @@ const { showGameOver, shareResult } = gameOver({
   get voyageSettings() { return voyageSettings; },
   get moves() { return moves; },
   get turns() { return turns; },
-  get rival() { return rival; },
-  get rivalDone() { return rivalDone; },
+  get rival() { return rival(); },
+  get rivalDone() { return rivalDone(); },
   get best() { return best; },
   get bestSeed() { return bestSeed; },
   get bestAtStart() { return bestAtStart; },
@@ -1871,7 +1812,7 @@ const input = bindInput({
 
 // Seta de uma sugestão fora da janela: a câmera vai até a casa (o menor deslocamento que a mostra).
 hud.onEdgeClick = (id) => {
-  const m = hints?.[id - HINT_EDGE_ID];
+  const m = shownHints()?.[id - HINT_EDGE_ID];
   if (m) revealCells([m]);
 };
 hud.onQuestGoto = (q, r, quest) => {
@@ -2130,9 +2071,10 @@ function step(now: number) {
     markers.push({ id: -100 - p.id, x: s.x + 4, y: s.y + 13, visible: s.visible, text: `${flag} ${harbor.name}`, color: harbor.color, dim, kind: 'harbor' });
   }
   // Onde encaixa: some ao colocar a peça ou girar (a chave muda).
-  if ((hints || hintJob) && hintsKey !== hintsKeyNow()) clearHints();
+  clearStaleHints();
   stepHints();
   stepRival();
+  const hints = shownHints();
   if (hints) {
     let boxes: ReturnType<typeof hudBoxes> | null = null;
     hints.forEach((m, i) => {
