@@ -51,7 +51,7 @@ export const brasil: Theme = {
   voidFill: '#f5e4c0',
   voidLine: '#faeed6',
   surround: 'chapada',
-  surroundLook: { relief: 0.17, scale: 4, angle: 15, tint: '#9a8a58', patch: 0.85, tint2: '#b89a72', trail: 0.55, detail: 0.6 },
+  surroundLook: { relief: 0.28, scale: 3.6, stretch: 1.8, angle: 15, tint: '#9a8a58', patch: 0.32, tint2: '#b89a72', detail: 0.6 },
   sun: '#ffe0b0',
   sunIntensity: 2.5,
   sunDir: [-0.55, 0.8, 0.4],

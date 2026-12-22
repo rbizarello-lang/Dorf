@@ -39,7 +39,7 @@ export const egito: Theme = {
   voidFill: '#f3e5bb',
   voidLine: '#f9efd2',
   surround: 'areia',
-  surroundLook: { relief: 0.17, scale: 5, stretch: 1.7, angle: 24, ridge: 1, tint: '#c3a283', patch: 0.45, byHeight: true, tint2: '#a98a70', detail: 0.35 },
+  surroundLook: { relief: 0.26, scale: 4, stretch: 1.7, angle: 24, ridge: 1, tint: '#c3a283', patch: 0.3, byHeight: true, tint2: '#a98a70', detail: 0.35 },
   sun: '#fff0c4',
   sunIntensity: 2.6,
   // Luz de diorama mais contida: a areia já é clara e estourava no sol de lado (D58, revisão crítica).
