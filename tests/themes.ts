@@ -1,6 +1,6 @@
 // O catálogo atual e a migração dos 14 antigos (etapa T0): ids, `?theme=` e tema salvo antigos, recordes dos
 // temas fundidos (fica o maior, uma vez só) e o progresso dos temas removidos, que fica guardado sem uso.
-import { THEMES, restorePalette, themeById } from '../src/themes/themes';
+import { THEMES, restoreColors, restorePalette, themeById } from '../src/themes/themes';
 import { migrateBests } from '../src/themes/legacy';
 import { MODES } from '../src/core/modes';
 import { cleanProgress, Progress } from '../src/ui/progress';
@@ -66,6 +66,43 @@ for (const t of THEMES) {
   ok(of('provenca').surroundColors === undefined, 'paleta=base: entorno de antes na Provença');
   ok(of('holanda').ground === THEMES[0].ground, 'paleta=base: tema sem `paletteBefore` não muda');
   ok(THEMES.find((t) => t.id === 'brasil')!.ground[0] !== '#c4b05a', 'o catálogo segue com as cores novas');
+}
+
+// --- `?bichos=base` devolve as cores de antes dos bichos, marcos e soltos; a cor sai por índice, então as listas têm o mesmo tamanho
+{
+  const same = (now: readonly string[] | undefined, before: readonly string[], what: string) => {
+    ok(!!now && now.length === before.length, `${what}: a lista de antes tem o mesmo número de cores`);
+    ok(now?.join() !== before.join(), `${what}: a cor de antes é outra`);
+  };
+  const copies = THEMES.map((t) => ({ ...t }));
+  restoreColors(copies);
+  let touched = 0;
+  for (const [i, t] of THEMES.entries()) {
+    const b = t.coresBefore, back = copies[i];
+    if (!b) { ok(back.animals === t.animals && back.fauna === t.fauna, `${t.id}: sem \`coresBefore\` nada muda`); continue; }
+    touched++;
+    if (b.animals) {
+      same(t.animals?.colors, b.animals, `${t.id}: rebanho`);
+      ok(back.animals?.colors?.join() === b.animals.join() && back.animals?.kind === t.animals?.kind, `${t.id}: rebanho volta`);
+    }
+    for (const [kind, colors] of Object.entries(b.fauna ?? {})) {
+      const now = t.fauna?.filter((f) => f.kind === kind) ?? [];
+      ok(now.length > 0, `${t.id}: ${kind} existe na fauna`);
+      for (const f of now) same(f.colors, colors, `${t.id}: ${kind}`);
+      ok(back.fauna!.filter((f) => f.kind === kind).every((f) => f.colors?.join() === colors.join()), `${t.id}: ${kind} volta`);
+    }
+    for (const [kit, colors] of Object.entries(b.ground ?? {})) {
+      const now = t.groundKits?.find((g) => g.kit === kit);
+      same(now?.colors, colors, `${t.id}: ${kit}`);
+      ok(back.groundKits?.find((g) => g.kit === kit)?.colors?.join() === colors.join(), `${t.id}: ${kit} volta`);
+    }
+    if (b.racks) {
+      same(t.paddyFields?.life?.racks, b.racks, `${t.id}: varal do arroz`);
+      ok(back.paddyFields?.life?.racks?.join() === b.racks.join(), `${t.id}: varal do arroz volta`);
+    }
+    if (b.markTints === null) ok(!!t.markTints && back.markTints === undefined, `${t.id}: marcos voltam`);
+  }
+  ok(touched > 0, 'algum tema tem `coresBefore`');
 }
 
 // --- ?theme= e tema salvo antigos

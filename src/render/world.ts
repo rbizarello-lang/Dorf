@@ -909,6 +909,7 @@ export class World {
       // De noite o fundo já é escuro; na hora dourada ele é creme, e o alvo é a água do largo.
       tmpColor.copy(v.deep.value).lerp(v.bg.value, 0.35 + 0.65 * k).multiplyScalar(1 - 0.4 * k);
       RANGE.foot.value.lerp(tmpColor, Math.max(0.7 * k, 0.85 * gold));
+      RANGE.footFar.value.copy(RANGE.foot.value);
       RANGE.veil.value = 1 - Math.max(0.35 * k, 0.45 * gold);
       return;
     }

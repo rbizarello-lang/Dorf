@@ -130,7 +130,7 @@ Pranchas (antes à esquerda, depois à direita, semente 11, 45 peças): `temas-7
 
 **Abaixo do alvo:** íbis do Egito (cerca de 10: o kit é quase todo poça e papiro) e as árvores anciãs (sicômoro, oliveira e plátano, cerca de 12: copa sobre mata, não mexidas). Cabrito-montês, ermida, pombal, abadia, nilômetro e pilone ficam no limite. Esfinge, pirâmide, cairn e a garça da margem do Oriente não apareceram nesse tabuleiro e não foram medidos (cores deles sem mudança).
 
-**Atenção ao olhar:** ovelha e zebu agora leem como pontos brancos fortes na ilha inteira. Se for demais, baixar o `0.95` do clareado em `materials.ts` (com 0,75 o zebu fica em 12). Sem medida em GPU real nem rodada de WebGPU.
+Sem medida em GPU real nem rodada de WebGPU.
 
 Prancha: `bichos-e-marcos.jpg` (Brasil e Provença, recorte da vista de jogo, antes à esquerda). Brasil e Provença foram medidos na versão final. Os outros são da primeira versão, com o clareado mais forte (0,95, hoje 0,7) e a chaminé de fada mais escura: os bichos claros e a chaminé ficam um pouco abaixo do número da tabela. O clareado baixou porque ovelha e zebu liam como pontos brancos fortes.
 
