@@ -1,6 +1,6 @@
 // O catálogo atual e a migração dos 14 antigos (etapa T0): ids, `?theme=` e tema salvo antigos, recordes dos
 // temas fundidos (fica o maior, uma vez só) e o progresso dos temas removidos, que fica guardado sem uso.
-import { THEMES, themeById } from '../src/themes/themes';
+import { THEMES, restorePalette, themeById } from '../src/themes/themes';
 import { migrateBests } from '../src/themes/legacy';
 import { MODES } from '../src/core/modes';
 import { cleanProgress, Progress } from '../src/ui/progress';
@@ -52,6 +52,20 @@ for (const t of THEMES) {
     // Receita dos temas secos (proposta 6): entorno mais escuro e sem tabela de cor. Os de mar escurecem o mar, não a terra.
     if (t.surround === 'areia' || t.surround === 'chapada') ok((art.land ?? 1) < 0.9 && art.lutK === 0, `${t.id}: tema seco com a receita seca`);
   }
+}
+
+// --- `?paleta=base` devolve as cores de antes (em cópias, para não mexer no catálogo dos outros casos)
+{
+  const copies = THEMES.map((t) => ({ ...t }));
+  restorePalette(copies);
+  const of = (id: string) => copies.find((t) => t.id === id)!;
+  ok(of('egito').floodplain?.color === '#4f4326' && of('egito').surroundColors === undefined, 'paleta=base: várzea escura e entorno de antes no Egito');
+  ok(of('brasil').ground[0] === '#c4b05a' && of('brasil').grass[0] === '#b9ad52', 'paleta=base: prado de antes no Brasil');
+  ok(of('inverno').houses[0].roofs[0] === '#4a3c32', 'paleta=base: telhados escuros de antes no Inverno');
+  ok(of('novainglaterra').landmarkColors?.[1] === '#6a5f55', 'paleta=base: marcos de antes na Nova Inglaterra');
+  ok(of('provenca').surroundColors === undefined, 'paleta=base: entorno de antes na Provença');
+  ok(of('holanda').ground === THEMES[0].ground, 'paleta=base: tema sem `paletteBefore` não muda');
+  ok(THEMES.find((t) => t.id === 'brasil')!.ground[0] !== '#c4b05a', 'o catálogo segue com as cores novas');
 }
 
 // --- ?theme= e tema salvo antigos

@@ -674,6 +674,13 @@ export interface Theme {
   surroundColors?: [string, string];
   /** Troca de cor nos marcos esculpidos, que têm as cores do ateliê (`kits/marcos-oficina.ts`): {cor de lá, cor nova}, hex sem `#`. */
   markTints?: Record<string, string>;
+  /**
+   * O que o tema troca no chão da vila habitada (`U.vilaChao`; `?vilachao=base` desliga tudo). Sem o campo, o desenho padrão. `base`
+   * é o chão entre os quintais; `yard`, `path` e `pave`, a cor do quintal, dos caminhos e do calçado; `litter`, as duas cores do que
+   * fica junto das casas (folhas caídas, ou terra e palha); `cover` alarga os quintais (soma ao ruído, ~0,05); `tuft`, a força da
+   * variação do quintal; `tread`, quanto a neve sai dos lugares pisados (só no inverno); `beds: false` tira as hortas.
+   */
+  villageGround?: { base?: string; yard?: string; path?: string; pave?: string; litter?: [string, string]; cover?: number; tuft?: number; tread?: number; beds?: boolean };
   /** Os valores de antes da separação de cor da vista de jogo; `?paleta=base` os repõe (`main.ts`). */
   paletteBefore?: Partial<Pick<Theme, 'ground' | 'grass' | 'floodplain' | 'relief' | 'atmos' | 'houses' | 'landmarkColors' | 'landmarks' | 'surroundColors' | 'markTints'>>;
   side: string;
