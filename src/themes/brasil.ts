@@ -244,17 +244,21 @@ export const brasil: Theme = {
     meadow: 0.45,
     fence: ['#8a6444', '#a07a52'],
   },
-  animals: { kind: 'zebu', colors: ['#d8d0c4', '#c8bdac', '#e4ddd0'] },
+  animals: { kind: 'zebu', colors: ['#fbf9f4', '#f1ede4', '#ffffff'] },
   // Fauna do cerrado: a ema de dia, o lobo-guará na hora dourada e o tamanduá-bandeira de dia.
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'bigua', colors: ['#23211f', '#3b332c', '#c9b48a'], n: [9, 15], every: 45 },
   birdsAdded: ['migration'],
   fauna: [
-    { kind: 'rhea', weight: 0.4, colors: ['#8a7d6c', '#9a8c78', '#7a6e60'], time: 'dia', chance: 0.22 },
+    { kind: 'rhea', weight: 0.4, colors: ['#423a32', '#50473d', '#362f29'], time: 'dia', chance: 0.22 },
     { kind: 'maned', weight: 0.3, colors: ['#d4692a', '#c85a24', '#dc7a34'], time: 'tarde', chance: 0.22 },
-    { kind: 'anteater', weight: 0.3, colors: ['#7a6e62', '#8a7e70', '#6a6056'], time: 'dia', chance: 0.22 },
+    { kind: 'anteater', weight: 0.3, colors: ['#4a423c', '#584e46', '#3c3632'], time: 'dia', chance: 0.22 },
     { kind: 'heron', weight: 1, colors: ['#f4f2ea', '#e8ece8'], time: 'dia', where: 'margem', chance: 0.35 },
   ],
+  // Bichos e marcos que sumiam no chão na vista de jogo (leva 4); `?bichos=base` repõe estas cores de antes.
+  coresBefore: {
+    animals: ['#d8d0c4', '#c8bdac', '#e4ddd0'], fauna: { rhea: ['#8a7d6c', '#9a8c78', '#7a6e60'], anteater: ['#7a6e62', '#8a7e70', '#6a6056'] },
+  },
   // Os bandos de pássaros do céu são de araras, em pares: [corpo vermelho, asa amarela, ponta azul].
   skyBirds: { kit: 'arara', colors: ['#d8262c', '#f2c12e', '#2a5fc4'], n: [2, 4] },
   // Serras e chapadões de rocha avermelhada com mata no topo (sem neve).

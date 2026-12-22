@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { figureColors } from '../boardClarity';
 import type { Prims } from './inverno';
 import { block, curve, lathe, loft, sculpt, secX, secY, sweep, tube, wedge, type SPart, type V3 } from './escultura';
 
@@ -173,11 +174,11 @@ export function oncaGeometry(P: Prims): THREE.BufferGeometry {
  * que ele vigia e duas jarras. Olha para +x.
  */
 export function bastetGeometry(P: Prims): THREE.BufferGeometry {
-  const FUR = '#221d20', GOLD = '#e2b23c', PL = 0.016;
-  const fur = (geo: THREE.BufferGeometry, soft = 72): SPart => ({ geo, color: FUR, soft, grad: [0.85, 1.5, PL, 0.07] });
+  const FUR = figureColors ? '#141114' : '#221d20', GOLD = '#e2b23c', PL = 0.016;
+  const fur = (geo: THREE.BufferGeometry, soft = 72): SPart => ({ geo, color: FUR, soft, grad: [0.85, figureColors ? 1.1 : 1.5, PL, 0.07] });
   const seat: [number, number, number, number][] = [[PL, 0.0105, 0.0095, -0.002], [0.022, 0.0118, 0.0105, -0.002], [0.03, 0.0105, 0.0092, 0], [0.038, 0.008, 0.0072, 0.003], [0.045, 0.0058, 0.0054, 0.0055], [0.05, 0.0042, 0.004, 0.007]];
   return sculpt(P, [
-    { geo: block(0.042, 0.076, 0.032, 0.003, 0.001, PL - 0.076, 0), color: '#d9cba8', grad: [0.72, 1, -0.02, PL] },
+    { geo: block(0.042, 0.076, 0.032, 0.003, 0.001, PL - 0.076, 0), color: figureColors ? '#5a4c46' : '#d9cba8', grad: [0.72, 1, -0.02, PL] },
     { geo: block(0.0432, 0.0034, 0.0332, 0.0008, 0.001, 0.0085, 0), color: '#2c6f9c' },
     fur(loft(seat.map(([y, rx, rz, x]) => secY(y, rx, rz, 10, 2, x, 0)))),
     // Patas da frente, cabeça, focinho, as orelhas altas e os olhos.
@@ -213,9 +214,9 @@ export function ibisPescadorGeometry(P: Prims): THREE.BufferGeometry {
   ];
   return sculpt(P, [
     // A poça da cheia, com uma onda em volta das pernas.
-    { geo: lathe([[0.03, 0.0008], [0.026, 0.0016], [0, 0.0018]], 12).scale(1.15, 1, 0.85), color: '#6fa9b4', glow: 0.1 },
+    { geo: lathe([[0.03, 0.0008], [0.026, 0.0016], [0, 0.0018]], 12).scale(1.15, 1, 0.85), color: figureColors ? '#2f6e86' : '#6fa9b4', glow: 0.1 },
     { geo: lathe([[0.0072, 0.0018], [0.0072, 0.0024], [0.0088, 0.0024], [0.0088, 0.0018]], 10, -0.002, 0), color: '#cfe9ea' },
-    { geo: loft(body.map(([x, y0, y1, w]) => secX(x, y0, y1, w, 9, 2.2))), color: '#f4f0e6', soft: 72, grad: [0.84, 1.06, 0.028, 0.046] },
+    { geo: loft(body.map(([x, y0, y1, w]) => secX(x, y0, y1, w, 9, 2.2))), color: figureColors ? '#ffffff' : '#f4f0e6', soft: 72, glow: figureColors ? 0.3 : 0, grad: [0.84, 1.06, 0.028, 0.046] },
     { geo: blob(P, 0.0085, 0.0042, 0.0062, -0.0205, 0.0392, 0), color: INK, soft: 70 },
     { geo: tube(curve([[0.011, 0.041, 0], [0.017, 0.05, 0], [0.02, 0.058, 0], [0.0252, 0.062, 0]], 6), 0.0031, 0.0021, 6), color: INK, soft: 75 },
     { geo: blob(P, 0.0035, 0.003, 0.0028, 0.0268, 0.0626, 0), color: INK, soft: 75 },
@@ -317,14 +318,14 @@ export function cerejeiraGeometry(P: Prims, trunk: Col): THREE.BufferGeometry {
 export function lagoCarpaGeometry(P: Prims): THREE.BufferGeometry {
   const GOLD = '#f0b030', RX = 1.12, RZ = 0.9;
   const parts: SPart[] = [
-    { geo: lathe([[0.112, -0.03], [0.108, 0.005], [0.1, 0.0085], [0.093, 0.005], [0.093, -0.03]], 18).scale(RX, 1, RZ), color: '#6b7458', soft: 60, grad: [0.75, 1.05, -0.01, 0.008] },
-    { geo: lathe([[0.097, 0.0066], [0, 0.0066]], 18).scale(RX, 1, RZ), color: '#4f9a9a', glow: 0.1 },
+    { geo: lathe([[0.112, -0.03], [0.108, 0.005], [0.1, 0.0085], [0.093, 0.005], [0.093, -0.03]], 18).scale(RX, 1, RZ), color: figureColors ? '#3e4636' : '#6b7458', soft: 60, grad: [0.75, 1.05, -0.01, 0.008] },
+    { geo: lathe([[0.097, 0.0066], [0, 0.0066]], 18).scale(RX, 1, RZ), color: figureColors ? '#1f5a62' : '#4f9a9a', glow: 0.1 },
   ];
   // Pedras da margem: tamanhos e tons diferentes, algumas com musgo.
   const N = 15;
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2 + (i % 3) * 0.05, r = 0.0125 + ((i * 7) % 5) * 0.0019, x = Math.cos(a) * 0.104 * RX, z = Math.sin(a) * 0.104 * RZ;
-    parts.push({ geo: P.jitter(blob(P, r * 1.25, r * 0.72, r, 0, 0, 0, 1).rotateY(-a + i).translate(x, r * 0.3, z), r * 0.14, 40 + i), color: ['#8c8f8a', '#9c9e96', '#7b807b'][i % 3], soft: 62, grad: [0.78, 1.08, 0, 0.016] });
+    parts.push({ geo: P.jitter(blob(P, r * 1.25, r * 0.72, r, 0, 0, 0, 1).rotateY(-a + i).translate(x, r * 0.3, z), r * 0.14, 40 + i), color: (figureColors ? ['#5c605c', '#6c6e68', '#4c524e'] : ['#8c8f8a', '#9c9e96', '#7b807b'])[i % 3], soft: 62, grad: [0.78, 1.08, 0, 0.016] });
     if (i % 4 === 1) parts.push({ geo: blob(P, r * 0.85, r * 0.2, r * 0.7, x, r * 0.98, z), color: '#6f8f4e', soft: 70 });
   }
   // Nenúfares (a folha com o seu rasgo) e os lótus.

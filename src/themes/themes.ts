@@ -22,6 +22,20 @@ export const restorePalette = (themes: readonly Theme[]) => {
   for (const th of themes) if (th.paletteBefore) Object.assign(th, th.paletteBefore);
 };
 
+/** `?bichos=base`: devolve as cores de antes dos bichos, marcos e soltos (`Theme.coresBefore`), em cópias, no próprio tema. */
+export const restoreColors = (themes: readonly Theme[]) => {
+  for (const th of themes) {
+    const b = th.coresBefore;
+    if (!b) continue;
+    if (b.animals) th.animals = { ...th.animals, colors: b.animals };
+    th.fauna = th.fauna?.map((f) => ({ ...f, colors: b.fauna?.[f.kind] ?? f.colors }));
+    th.groundKits = th.groundKits?.map((g) => ({ ...g, colors: b.ground?.[g.kit] ?? g.colors }));
+    const life = th.paddyFields?.life;
+    if (b.racks && life?.racks) th.paddyFields = { ...th.paddyFields!, life: { ...life, racks: b.racks } };
+    if (b.markTints === null) th.markTints = undefined;
+  }
+};
+
 export const PERIOD_LABEL: Record<Theme['period'], string> = {
   antiguidade: 'Antiguidade',
   medieval: 'Séculos V a XV',

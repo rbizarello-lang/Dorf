@@ -1,6 +1,6 @@
 import type { Theme } from '../themes/types';
 import * as THREE from 'three/webgpu';
-import { boardClarity, gardenStudy } from './boardClarity';
+import { boardClarity, figureColors, gardenStudy } from './boardClarity';
 import {
   BRDF_GGX,
   BRDF_Lambert,
@@ -1039,6 +1039,12 @@ function decoMaterial(o: DecoOpts) {
     const fill = mix(mix(U.fillSky as N, vec3(1), 0.45), vec3(1.05, 0.74, 0.48), low.mul(0.65));
     const dayK = float(1).sub(smoothstep(0, 0.5, U.night));
     emissive = emissive.add((m.colorNode as N3).mul(fill).mul(facing.mul(shaded).mul(wall).mul(U.facadeFill).mul(dayK).mul(float(1).sub(U.silhouette))));
+  }
+  if (o.joints && figureColors) {
+    // Na vista de jogo um bicho claro (ovelha, zebu) tem poucos pixels e a sombra própria o iguala ao prado: o que é claro ganha
+    // um pouco de luz com a distância; de perto, à noite e na neve (chão já claro) não muda nada. Sem leitura de textura.
+    const pale = smoothstep(0.45, 0.8, luminance(m.colorNode as N3)), far = smoothstep(9, 18, camDist);
+    emissive = emissive.add((m.colorNode as N3).mul(pale.mul(far).mul(0.95).mul(float(1).sub(smoothstep(0, 0.5, U.night))).mul(float(1).sub(U.snow))));
   }
   emissive = emissive.add(ERA_GOLD.mul(eraBand(positionWorld, U.time)).mul(2));
   m.emissiveNode = emissive.mul(float(1).sub(U.silhouette));

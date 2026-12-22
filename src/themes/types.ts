@@ -719,6 +719,12 @@ export interface Theme {
   villageGround?: { base?: string; yard?: string; path?: string; pave?: string; litter?: [string, string]; cover?: number; tuft?: number; tread?: number; beds?: boolean };
   /** Os valores de antes da separação de cor da vista de jogo; `?paleta=base` os repõe (`main.ts`). */
   paletteBefore?: Partial<Pick<Theme, 'ground' | 'grass' | 'floodplain' | 'relief' | 'atmos' | 'houses' | 'landmarkColors' | 'landmarks' | 'surroundColors' | 'markTints'>>;
+  /**
+   * As cores de bichos, marcos e soltos do chão de antes de se separarem do terreno na vista de jogo; `?bichos=base` as repõe
+   * (`restoreColors`). `fauna` é por espécie, `ground` por kit de `groundKits`, `racks` são as do varal do arroz, e `markTints: null`
+   * tira a troca de cor dos marcos que o tema não tinha.
+   */
+  coresBefore?: { animals?: string[]; fauna?: Partial<Record<AnimalKind, string[]>>; ground?: Partial<Record<GroundKit, string[]>>; racks?: [string, string]; markTints?: null };
   side: string;
   sideDark: string;
   water: string;

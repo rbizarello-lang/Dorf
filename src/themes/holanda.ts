@@ -185,10 +185,16 @@ export const holanda: Theme = {
   birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     // Ovelhas nos diques e nos pastos, cavalos de tração nas parcelas e patos nos canais.
-    { kind: 'sheep', weight: 1, colors: ['#f2efe8', '#e8e2d4', '#f7f4ee'], time: 'dia', where: 'prado', chance: 0.3 },
-    { kind: 'horse', weight: 1, colors: ['#6a4a34', '#2f2a28', '#8a5a38'], time: 'dia', where: 'campo', chance: 0.2 },
-    { kind: 'duck', weight: 1, colors: ['#8a7a5a', '#6a5a40', '#f2efe8'], time: 'dia', where: 'agua', chance: 0.4 },
+    { kind: 'sheep', weight: 1, colors: ['#ffffff', '#fbf7ee', '#ffffff'], time: 'dia', where: 'prado', chance: 0.3 },
+    { kind: 'horse', weight: 1, colors: ['#ece5d8', '#2a201c', '#ddd2c0'], time: 'dia', where: 'campo', chance: 0.2 },
+    { kind: 'duck', weight: 1, colors: ['#f2ecdc', '#d8ccb0', '#ffffff'], time: 'dia', where: 'agua', chance: 0.4 },
   ],
+  // Bichos e marcos que sumiam no chão na vista de jogo (leva 4); `?bichos=base` repõe estas cores de antes.
+  coresBefore: {
+    fauna: {
+      sheep: ['#f2efe8', '#e8e2d4', '#f7f4ee'], horse: ['#6a4a34', '#2f2a28', '#8a5a38'], duck: ['#8a7a5a', '#6a5a40', '#f2efe8'],
+    },
+  },
   boat: 'tjalk',
   boatColors: ['#2f3a34', '#a8562e'],
   lily: '#5f8a42',

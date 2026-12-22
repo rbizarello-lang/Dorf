@@ -201,17 +201,21 @@ export const provenca: Theme = {
       { kit: 'oratorio', where: 'prado', tier: 1, weight: 0.3, colors: ['#ddd2ba', '#d0c4a8'] },
     ],
   },
-  animals: { kind: 'sheep', colors: ['#ece4d2', '#d8ccb4', '#e4dccb'] },
+  animals: { kind: 'sheep', colors: ['#ffffff', '#f8f2e4', '#fffaf0'] },
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   skyBirds: { kit: 'andorinhao', colors: ['#2c2723', '#1f1c19', '#d2cabd'] },
   birdsAdded: ['skyBirds'],
   fauna: [
     // Cabras na garrigue e os cavalos brancos da Camargue na beira d'água.
-    { kind: 'goat', weight: 1, colors: ['#d8ccb4', '#6a5a4a', '#ece4d2'], time: 'dia', where: 'prado', chance: 0.2 },
+    { kind: 'goat', weight: 1, colors: ['#4a2818', '#241a14', '#5c3420'], time: 'dia', where: 'prado', chance: 0.2 },
     { kind: 'horse', weight: 1, colors: ['#ece8e0', '#dcd6cc', '#f2eee6'], time: 'dia', where: 'margem', chance: 0.2 },
   ],
   // A borie: a cabana de pedra seca dos pastores, solta na garrigue.
-  groundKits: [{ kit: 'borie', chance: 0.32, colors: ['#d6ccb4', '#cbbfa2', '#ddd2ba'], count: [1, 2] }],
+  groundKits: [{ kit: 'borie', chance: 0.32, colors: ['#9c8e74', '#8c7e66', '#a6987e'], count: [1, 2] }],
+  // Bichos e marcos que sumiam no chão na vista de jogo (leva 4); `?bichos=base` repõe estas cores de antes.
+  coresBefore: {
+    animals: ['#ece4d2', '#d8ccb4', '#e4dccb'], fauna: { goat: ['#d8ccb4', '#6a5a4a', '#ece4d2'] }, ground: { borie: ['#d6ccb4', '#cbbfa2', '#ddd2ba'] },
+  },
   ambience: [{ kind: 'cigarras', weight: 1 }, { kind: 'vento', weight: 0.35 }, { kind: 'sinos', weight: 0.3 }],
   boat: 'rowboat',
   boatColors: ['#6f7faf', '#e8dcc4'],

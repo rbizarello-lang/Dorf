@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { KitPart, KitTools } from './brasil';
 import type { KPart, Prims } from './inverno';
+import { figureColors } from '../boardClarity';
 import { block, curve, lathe, sculpt, sweep, wedge, type SPart, type V3 } from './escultura';
 import { MARK_LIGHTS } from './luzes';
 import { onFace, prism } from './cidade';
@@ -223,8 +224,9 @@ function strutGeo(a: V3, b: V3, t: number) {
 
 // ---------------------------------------------------------------- abadia (segredo)
 
-const STONE = '#dec79c';
-const LAUZE = '#a39380';
+// A Sénanque é de calcário claro sob a lauze cinza: os dois se afastam do campo em volta (`?bichos=base` volta).
+const STONE = figureColors ? '#f8efda' : '#dec79c';
+const LAUZE = figureColors ? '#554c46' : '#a39380';
 const DARK = '#3a332c';
 
 /** Telhado de duas águas de lauze (laje de pedra): cumeeira em x de `x0` a `x1`, águas para ±z. */
