@@ -148,14 +148,14 @@ Prancha: `bichos-e-marcos.jpg` (Brasil e Provença, recorte da vista de jogo, an
 
 | Trecho | Antes | Agora |
 |---|---|---|
-| neve do prado | 72 | 82 |
-| chão da vila | 58 | 67 |
-| gelo do lago | 56 | 65 |
-| pixels estourados (os três canais acima de 250) | 0,16% | 0,6% (quase tudo é o reflexo do sol no mar) |
+| neve do prado | 72 | 80 |
+| chão da vila | 58 | 65 |
+| gelo do lago | 56 | 63 |
+| pixels estourados (os três canais acima de 250) | 0,16% | 0,33% |
 
 **O que mudou:**
 
-- **Luz** (`diorama`): sol de 1,15 para 1,95 e luz do céu de 0,85 para 1. À noite o véu e o `NIGHT_DEEP` não mudam.
+- **Luz** (`diorama`): sol de 1,15 para 1,7 e luz do céu de 0,85 para 1. A primeira versão usava 1,95 e a revisão achou uma margem de frente para o sol estourada (semente 4, 40 peças); com 1,7 ela guarda a textura. À noite o véu e o `NIGHT_DEEP` não mudam.
 - **Neve do telhado contida** (`Theme.roofSnow`, `roofSnowOn`): de 6 a 30%, diferente de casa para casa. Nenhuma leitura de textura nova. Só o Inverno a liga; o inverno das estações dos outros temas fica como era.
 - **Telhados:** telha avermelhada, telha de barro e turfa cor de palha, no lugar dos grisalhos da leva 2.
 - **Chão da vila** mais claro, para a casa ser o elemento escuro sobre ele.

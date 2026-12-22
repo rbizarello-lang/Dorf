@@ -240,9 +240,11 @@ INK_SOFT.on = params.get('tinta') !== 'base';
 }
 // `?bichos=base` (ou `#bichos=base`): as cores de antes dos bichos, marcos e soltos (`Theme.coresBefore`). Vem antes de `paleta`.
 if (params.get('bichos') === 'base') restoreColors(THEMES);
+// `?neve=base` (ou `#neve=base`): a luz, os telhados e o chão de vila de antes do Inverno (`Theme.neveBefore`). Vem antes de `paleta`,
+// que também troca os telhados dele.
+if (params.get('neve') === 'base') restoreSnow(THEMES);
 // `?paleta=base` (ou `#paleta=base`): as cores de antes da separação entre ilha, entorno e telhados (`Theme.paletteBefore`). Vem antes
 // das outras chaves de tema (chão, vegetação, arquitetura), que continuam valendo por cima.
-if (params.get('neve') === 'base') restoreSnow(THEMES);
 if (params.get('paleta') === 'base') restorePalette(THEMES);
 // Campos que as ondas 3 e 4 do estudo da vegetação acrescentaram aos temas: a chave de volta os tira.
 const FLORA_OFF = { undergrowth: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined, orchard: undefined } satisfies Partial<Theme>;

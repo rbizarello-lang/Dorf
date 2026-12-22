@@ -65,8 +65,8 @@ export const inverno: Theme = {
   sun: '#fff1e0',
   sunIntensity: 2.0,
   sunDir: [-0.4, 0.75, -0.55],
-  // Sol forte: com 1,15 a neve saía cinza (L* 72); com 1,95 ela chega a L* 82 sem estourar.
-  diorama: { key: 1.95, fill: 1, lamps: 0.5 },
+  // Sol forte: com 1,15 a neve saía cinza (L* 72); com 1,7 ela chega a L* 80. Com 1,95 a encosta de frente para o sol estourava.
+  diorama: { key: 1.7, fill: 1, lamps: 0.5 },
   hemiSky: '#eef4ff',
   hemiGround: '#8f9aa8',
   hemiIntensity: 1.45,
