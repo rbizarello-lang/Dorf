@@ -1,7 +1,9 @@
 // Encaixe fluido (`?fluido`): o hexágono continua sendo a lógica, mas o desenho dele se dissolve. O chão, a água, a queda e a
 // decoração de cada peça são deslocados no plano por UMA função só das coordenadas do mundo (soma de ondas). Duas peças vizinhas
 // leem a mesma função na divisa, então a emenda continua fechada, e a costa deixa de ser seis retas. Sem three.js: só contas.
+import { edgeMid, INR } from '../core/hex';
 import { mulberry32 } from '../core/rng';
+import { skirtLow } from './mound';
 import type { Deco, TileBuild } from './tileBuilder';
 
 /** Amplitude do deslocamento (unidades do mundo). O gradiente máximo fica abaixo de 1 (a malha não dobra sobre si). */
@@ -42,6 +44,79 @@ export class Warp {
       qz = z - d[1];
     }
     return [qx, qz];
+  }
+}
+
+/** Lugar da serra na peça deslocada: quanto o centro anda (local) e a escala em volta do pé dele. */
+interface CragPlace { dx: number; dz: number; k: number; x: number; y: number; z: number }
+
+/**
+ * A rocha é um kit só e não se dobra com o chão. Ela anda com o centro dela e, onde passaria da borda deslocada (pairando sobre a costa ou
+ * sobre a vizinha mais baixa), recua para dentro da peça e, se ainda não couber, encolhe um pouco.
+ */
+function placeCrag(crag: NonNullable<TileBuild['crag']>, e: ArrayLike<number>, w: Warp, dx: number, dz: number): CragPlace {
+  const [x, y, z] = crag.anchor, at: CragPlace = { dx, dz, k: 1, x, y, z };
+  for (let step = 0; step < 48; step++) {
+    let worst = EDGE_GAP - 1e-3, nx = 0, nz = 0;
+    for (let i = 0; i < crag.outline.length; i += 2) {
+      const lx = x + at.dx + (crag.outline[i] - x) * at.k, lz = z + at.dz + (crag.outline[i + 1] - z) * at.k;
+      // De que ponto da peça sem deslocamento sai este, e a que distância da borda ele fica.
+      const [ux, uz] = w.inverse(e[0] * lx + e[8] * lz + e[12], e[2] * lx + e[10] * lz + e[14]);
+      const vx = ux - e[12], vz = uz - e[14], px = e[0] * vx + e[2] * vz, pz = e[8] * vx + e[10] * vz;
+      for (const [mx, mz] of MIDS) {
+        const gap = INR - (px * mx + pz * mz) / INR;
+        if (gap < worst) (worst = gap), (nx = mx / INR), (nz = mz / INR);
+      }
+    }
+    if (!nx && !nz) break;
+    at.dx -= nx * (EDGE_GAP - worst);
+    at.dz -= nz * (EDGE_GAP - worst);
+    // Uns passos só recuando; se dois lados a empurram um contra o outro, ela encolhe.
+    if (step > 5) at.k *= 0.985;
+  }
+  return at;
+}
+/** Folga entre a rocha e a borda da peça deslocada. */
+const EDGE_GAP = 0.012;
+const MIDS = [0, 1, 2, 3, 4, 5].map(edgeMid);
+
+/** Refaz a saia da serra na peça já deslocada: a beira de cima acompanha a rocha e o pé desce até o chão que ficou debaixo. */
+function skirtCrag(b: TileBuild, pos: Float32Array, [from, to]: readonly [number, number], at: CragPlace) {
+  const tx = (v: number) => at.x + at.dx + (v - at.x) * at.k, ty = (v: number) => at.y + (v - at.y) * at.k, tz = (v: number) => at.z + at.dz + (v - at.z) * at.k;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let k = from; k < to; k += 3) {
+    const x = tx(b.pos[k]), z = tz(b.pos[k + 2]);
+    x0 = Math.min(x0, x), x1 = Math.max(x1, x), z0 = Math.min(z0, z), z1 = Math.max(z1, z);
+  }
+  let bottom = Infinity;
+  for (let k = 1; k < b.groundEnd; k += 3) bottom = Math.min(bottom, pos[k]);
+  // Só as faces do chão e do sopé debaixo da rocha.
+  const faces: number[] = [];
+  for (const [i0, i1] of [[0, b.groundEnd], b.mound ?? [0, 0]]) for (let k = i0; k < i1; k += 9) {
+    if (Math.max(pos[k], pos[k + 3], pos[k + 6]) < x0 || Math.min(pos[k], pos[k + 3], pos[k + 6]) > x1) continue;
+    if (Math.max(pos[k + 2], pos[k + 5], pos[k + 8]) < z0 || Math.min(pos[k + 2], pos[k + 5], pos[k + 8]) > z1) continue;
+    faces.push(k);
+  }
+  const ground = (x: number, z: number) => {
+    let top = -Infinity;
+    for (const k of faces) {
+      const cx = pos[k + 6], cz = pos[k + 8], ax = pos[k] - cx, az = pos[k + 2] - cz, bx = pos[k + 3] - cx, bz = pos[k + 5] - cz, det = ax * bz - bx * az;
+      if (Math.abs(det) < 1e-9) continue;
+      const u = ((x - cx) * bz - bx * (z - cz)) / det, v = (ax * (z - cz) - (x - cx) * az) / det;
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) top = Math.max(top, u * pos[k + 1] + v * pos[k + 4] + (1 - u - v) * pos[k + 7]);
+    }
+    return top;
+  };
+  const floor = bottom + 0.03;
+  const foot = (x: number, y: number, z: number) => {
+    const g = ground(x, z);
+    return { bare: y > g - 0.02, low: g > -Infinity ? skirtLow(y, g, floor) : Math.min(y, floor) };
+  };
+  // Por aresta, na ordem em que o `buildTile` as grava: A, pé de B, B; A, pé de A, pé de B.
+  for (let k = from; k < to; k += 18) {
+    const ax = tx(b.pos[k]), ay = ty(b.pos[k + 1]), az = tz(b.pos[k + 2]), bx = tx(b.pos[k + 6]), by = ty(b.pos[k + 7]), bz = tz(b.pos[k + 8]);
+    const a = foot(ax, ay, az), c = foot(bx, by, bz), bare = a.bare || c.bare, la = bare ? a.low : ay, lb = bare ? c.low : by;
+    pos.set([ax, ay, az, bx, lb, bz, bx, by, bz, ax, ay, az, ax, la, az, bx, lb, bz], k);
   }
 }
 
@@ -89,9 +164,23 @@ export function warpBuild(b: TileBuild, e: ArrayLike<number>, w: Warp): TileBuil
       }
     }
   } else pts(b.pos, pos);
+  const crag = b.crag && placeCrag(b.crag, e, w, ...shift(b.crag.anchor[0], b.crag.anchor[2]));
+  if (crag) skirtCrag(b, pos, b.crag!.span, crag);
+  /** O que está na serra (ela mesma, as plantas das prateleiras, o marco e a trilha da cordada) acompanha a rocha. */
+  const onCrag = (x: number, y: number, z: number, c: CragPlace) => ({ x: c.x + c.dx + (x - c.x) * c.k, y: c.y + (y - c.y) * c.k, z: c.z + c.dz + (z - c.z) * c.k });
   const decos: Deco[] = b.decos.map((o) => {
+    if (crag && o.key === 'peak') return { ...o, ...onCrag(o.x, o.y, o.z, crag), sx: o.sx * crag.k, sy: o.sy * crag.k, sz: o.sz * crag.k };
+    if (crag && o.anchor) return { ...o, ...onCrag(o.x, o.y, o.z, crag) };
     const [sx, sz] = shift(o.anchor?.[0] ?? o.x, o.anchor?.[1] ?? o.z);
     return { ...o, x: o.x + sx, z: o.z + sz };
+  });
+  const ascents = b.ascents?.map((a) => {
+    const path = a.path.slice(), [sx, sz] = shift(...a.anchor);
+    for (let i = 0; i < path.length; i += 4) if (path[i + 3]) {
+      const p = crag ? onCrag(path[i], path[i + 1], path[i + 2], crag) : { x: path[i] + sx, y: path[i + 1], z: path[i + 2] + sz };
+      path[i] = p.x, path[i + 1] = p.y, path[i + 2] = p.z;
+    }
+    return { ...a, path };
   });
   const chimneys = b.chimneys.slice();
   for (let i = 0; i < chimneys.length; i += 4) {
@@ -105,7 +194,7 @@ export function warpBuild(b: TileBuild, e: ArrayLike<number>, w: Warp): TileBuil
     falls[i] += sx;
     falls[i + 1] += sz;
   }
-  const out: TileBuild = { ...b, pos, water: pts(b.water), decos, chimneys, falls, fall: { ...b.fall, pos: pts(b.fall.pos) }, foam: { ...b.foam, pos: pts(b.foam.pos) } };
+  const out: TileBuild = { ...b, pos, water: pts(b.water), decos, ascents, chimneys, falls, fall: { ...b.fall, pos: pts(b.fall.pos) }, foam: { ...b.foam, pos: pts(b.foam.pos) } };
   done.add(out);
   return out;
 }

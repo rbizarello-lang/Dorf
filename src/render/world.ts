@@ -3373,6 +3373,13 @@ export class World {
         all.push({ x: e[12], z: e[14], kind, fx: e[0] / n, fz: e[2] / n });
       }
     }
+    // O morro é relevo do chão da peça, sem kit.
+    for (const p of this.board?.list ?? []) {
+      const at = this.surfaces.get(p.key)?.knoll;
+      if (!at) continue;
+      const o = hexToWorld(p.q, p.r), a = (p.rot * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a);
+      all.push({ x: o.x + at[0] * c - at[1] * s, z: o.z + at[0] * s + at[1] * c, kind: 'hill', fx: c, fz: s });
+    }
     return all[i] ?? null;
   }
 

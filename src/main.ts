@@ -290,7 +290,7 @@ setYardBase(params.get('vila') === 'base');
 if (params.get('gelo') === 'base') for (const th of THEMES) if (th.iceBefore) Object.assign(th, th.iceBefore);
 // `?longe=base` (ou `#longe=base`): numa placa forte, as formas de longe nas distâncias de antes (World.farDetail).
 world.farDetail = params.get('longe') !== 'base';
-// `?serra=base` (ou `#serra=base`): a serra de rocha em cones de antes do maciço esculpido.
+// `?serra=base` (ou `#serra=base`): a serra de vertentes convexas e o morro pousado no chão, de antes do relevo no próprio chão (`mound.ts`).
 setPeakBase(params.get('serra') === 'base');
 // `?arvores=base` (ou `#arvores=base`): as árvores de antes das de miniatura, para capturas antes e depois com o mesmo build.
 setTreeBase(params.get('arvores') === 'base');

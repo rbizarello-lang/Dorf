@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { housesAtEra } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
-import { hillGeometry, peakGeometry, peakSculpted } from './relief';
+import { hillGeometry, peakGeometry, reliefBase } from './relief';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
 import { miniTree, type Lod } from './kits/arvore';
 import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
@@ -44,6 +44,7 @@ import { trainFigure, vehicleFigure, vehicleScale, type VehicleLook, type Vehicl
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as ofi from './kits/oficios';
+import * as pesca from './kits/pesca';
 import * as cap from './kits/capadocia';
 import { tufoCenterParts } from './kits/capadocia';
 import { CARVED_ROOFS, carvedParts, carvedTop, type CarvedRoof } from './kits/escavadas';
@@ -3873,9 +3874,13 @@ export class Lib {
       this.farGeos.set(`row:${c.style}`, rice.teaRowGeometry(PRIMS, true));
       this.softKeys.add(`row:${c.style}`);
     }
-    // Lago congelado: o pesqueiro (tenda, varal e buraco) que cada parcela de gelo pode ganhar.
-    if (theme.crops.some((c) => c.style === 'icefield')) set('icecamp', inv.iceCampGeometry(PRIMS));
-    if (theme.iceFields && theme.crops.some((c) => c.style === 'icefield')) set('icehole', inv.iceHoleGeometry(PRIMS));
+    // Lago congelado: o pesqueiro que cada parcela de gelo pode ganhar (a tenda de varas ou a cabana sobre patins) e os buracos.
+    if (theme.crops.some((c) => c.style === 'icefield')) {
+      set('icecamp', pesca.iceCampGeometry(PRIMS));
+      set('icehut', pesca.iceHutGeometry(PRIMS));
+      this.softKeys.add('icecamp').add('icehut');
+      if (theme.iceFields) set('icehole', pesca.iceHoleGeometry(PRIMS));
+    }
     const sp = specialsFor(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);
     this.farGeos.set('mureta', ofi.muretaGeometry(PRIMS, MURETA_LEN, true));
     this.farGeos.set('well', ofi.wellGeometry(PRIMS, oficioColors(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]), true));
@@ -3900,10 +3905,10 @@ export class Lib {
         this.farGeos.set('peak', graniteGeometry(TOOLS, theme.relief.granite, foot, true));
       } else if (theme.relief.style === 'serra') {
         const mist = theme.relief.mist;
-        const crown = theme.relief.crown;
-        set('peak', peakGeometry({ snow, foot, mist, crown }));
-        this.crag = peakSculpted();
-        this.farGeos.set('peak', peakGeometry({ snow, foot, mist, crown, far: true }));
+        const crown = theme.relief.crown, rock = theme.relief.rock ?? theme.rock;
+        set('peak', peakGeometry({ snow, foot, mist, crown, rock }));
+        this.crag = true;
+        this.farGeos.set('peak', peakGeometry({ snow, foot, mist, crown, rock, far: true }));
       } else if (theme.relief.style === 'chamine') {
         // Chaminés de fada: o grupo de cones de tufo com chapéu, no mesmo `peak` (mesma pegada da serra).
         set('peak', cap.fairyChimneyGeometry(PRIMS));
@@ -3917,8 +3922,10 @@ export class Lib {
         set('peak', mesaGeometry({ foot }));
         this.farGeos.set('peak', mesaGeometry({ foot, far: true }));
       }
-      set('hill', hillGeometry());
-      this.farGeos.set('hill', hillGeometry({ far: true }));
+      if (reliefBase()) {
+        set('hill', hillGeometry());
+        this.farGeos.set('hill', hillGeometry({ far: true }));
+      }
     }
     if (theme.irrigation) set('shaduf', shadufGeometry());
     // A geometria segue o tema. A chave continua única em qualquer estágio.
@@ -4098,7 +4105,7 @@ export class Lib {
     if (key === 'tree:crystal') return this.mats.crystal;
     if (key.startsWith('tree:')) return EVERGREEN.has(key.slice(5)) ? this.mats.evergreen : this.mats.foliage;
     if (key === 'bush') return this.mats.foliage;
-    if (key === 'crop:icefield' || key === 'icecamp' || key === 'icehole') return this.mats.ice;
+    if (key === 'crop:icefield' || key === 'icehole') return this.mats.ice;
     if (this.restCrop && key.startsWith(this.restCrop)) return this.mats.cropRest;
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;

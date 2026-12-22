@@ -218,10 +218,10 @@ export const inverno: Theme = {
   grade: { shadow: '#4a78b8', light: '#cfe3ff', saturation: 0.92 },
   atmos: { haze: 1.4, hazeColor: '#d5e4f2', wind: 0.9, filter: [0.94, 0.98, 1.06] },
   season: 3,
-  fieldSnow: 0.12,
+  fieldSnow: 0.03,
   // Gelo no próprio chão do lago (05/12/2026): manchas de gelo limpo e leitoso, rachaduras e neve soprada, contínuas de peça em
   // peça; poucos buracos, em volta das tendas, com o pescador ao lado. `?gelo=base` volta ao lago de lâmina e à moita de antes.
-  iceFields: { deep: '#55798f', milk: '#adc6d6', snow: '#eef3f7', holes: 0.45 },
+  iceFields: { deep: '#1f5b86', milk: '#6fa9cf', snow: '#eef3f7', holes: 0.45 },
   iceBefore: { iceFields: undefined, bush: ['#3b6b58', '#dfe9ee'], undergrowth: { bush: 'cushion', grass: 'straw', reed: 'dry' } },
   relief: { amp: 0.9, style: 'serra', levels: 2, snow: true, rock: '#56616f', range: { height: 5.2, density: 0.6, spread: 0.85, treeline: 0.45, pasture: 0.45, snowline: 1.1, forest: '#3c4f4a', meadow: '#dfe7ee', stone: '#5f6a78' } },
   // Luz de rua (estudo da luz, onda 2): o cesto de ferro com fogo sobre a estaca alcatroada.

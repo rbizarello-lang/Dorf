@@ -31,7 +31,7 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `longe=base` | detalhe completo até 1,6 vez mais longe; o maior custo em triângulos | #286 |
 | `vilachao=base` | chão da vila (umas 7 leituras de ruído por pixel dentro dela) | #290 |
 | `falesia=base&quina=base` | falésias e a face sem sol delas | #286, #290 |
-| `serra=base`, `nuvens=base` | serras e nuvens esculpidas | #286, #289 |
+| `serra=base`, `nuvens=base` | serras (esculpidas no #286; morro e sopé no próprio chão no #298) e nuvens | #286, #289, #298 |
 | `foco=base` | foco na ilha | A5, #257 |
 | `arte=base` | luz de pintor e mar | A1/A2, #253 e #272 |
 | `vento=0&brisa=0` | vento só e brisa | A4/A12, #254, #255 e #272 |
@@ -54,6 +54,7 @@ Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilacha
 
 - **Primeira ativação da Maquete** (PR #291). Com o jogo aberto há alguns segundos, ligar "Maquete" em Aa e anotar o pior quadro durante o preparo e quando a base aparece; recarregar entre uma medida e outra. WebGPU e WebGL2 (`?webgl`), Alta e Ultra. Referência do Astra: 717 → 33 ms no WebGPU Ultra; no WebGL2 a pausa continuava. O preparo em WebGPU nunca rodou fora da placa: olhar também o console.
 - **Figuras, árvores e construções esculpidas** (PR #293). Alta em 4K, 61 e 300 peças, mapa inteiro e de perto, Holanda e Nova Inglaterra. Por software: +10% de triângulos no mapa inteiro e +25% de perto. A série das chaves mede `figuras=base` (bichos, gente, barcos e veículos); vegetação e construções não têm chave, e a comparação delas pede o build de antes, `39b1764`.
+- **Pesca do Inverno** (PR #298). `?theme=inverno`, Alta em 4K, 61 e 300 peças, de perto do lago. Por software: +5% de triângulos no tema com 60 peças. A pesca não tem chave, e a comparação dela pede o build de antes, `2436db8`; o relevo do mesmo PR volta com `?serra=base`, já na série.
 - **Entorno e noite** (PR #296). `?campo=base` no Egito e na Provença, de dia (o entorno seco pintado; onde o entorno é mar, como na Holanda, a chave não muda nada), e `?noite=base` à noite (silhueta da cordilheira, nuvens e pilha). Fora da série das chaves, que mede a Holanda de dia. O corte de leituras de textura do entorno (28 → 18 por pixel no mar, 28 → 5 na areia) vale com e sem a chave: para medi-lo, o build de antes é `c34aa2b`.
 - **Auto e resolução dinâmica em 4K**: jogar uns 2 minutos no Auto com 300 peças e ver em `?debug` se a escala desce até o piso.
 - **Ampliação nítida** (A9, `?amplia=fsr&quality=medium`): Média em 4K com e sem a chave. Ligar por padrão é do Roger, e pede também uma placa integrada.

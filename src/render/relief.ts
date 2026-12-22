@@ -27,52 +27,13 @@ export const PEAK_REACH = 1.1 * Math.max(...PEAK_CONES.map(([, d, r]) => d + r))
 const SNOW = new THREE.Color('#f4f7fb');
 const tmp = new THREE.Color();
 
-type V3 = [number, number, number];
-
-class Mesh {
-  pos: number[] = [];
-  col: number[] = [];
-  tint: number[] = [];
-
-  vert(p: V3, c: THREE.Color, t: number) {
-    this.pos.push(...p);
-    this.col.push(c.r, c.g, c.b);
-    this.tint.push(t);
-  }
-
-  /** Triângulo com a face para fora do eixo (ox, oz) e para cima; cada vértice leva a cor e o tint dele. */
-  face(a: V3, b: V3, c: V3, ca: THREE.Color, cb: THREE.Color, cc: THREE.Color, ta: number, tb: number, tc: number, ox: number, oz: number) {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const mx = (a[0] + b[0] + c[0]) / 3 - ox, mz = (a[2] + b[2] + c[2]) / 3 - oz;
-    if (nx * mx + nz * mz + ny * 0.3 < 0) {
-      [b, c] = [c, b];
-      [cb, cc] = [cc, cb];
-      [tb, tc] = [tc, tb];
-    }
-    this.vert(a, ca, ta);
-    this.vert(b, cb, tb);
-    this.vert(c, cc, tc);
-  }
-
-  /** Malha sem índice: a normal sai da face (serra facetada). */
-  build() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.pos), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.col), 3));
-    g.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(this.tint), 1));
-    g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(this.tint.length), 1));
-    g.computeVertexNormals();
-    return g;
-  }
-}
-
 interface PeakOpts {
   /** Neve nos cumes (pela altura, com a linha irregular). */
   snow: boolean;
   /** Cor do pé da serra (o chão de prado do tema: a rocha nasce da terra sem emenda). */
   foot: THREE.ColorRepresentation;
+  /** Cor da rocha do tema: onde o mato, a neve ou a mata cobrem só em parte, a mistura sai da rocha tingida, não do cinza do molde. */
+  rock?: THREE.ColorRepresentation;
   /** Mata no alto da serra (essa cor, em facetas fixas) no lugar da neve: a chapada de rocha com a mata no topo. */
   crown?: THREE.ColorRepresentation;
   /** Versão leve para o zoom aberto: poucas faces, mesma silhueta. */
@@ -82,20 +43,11 @@ interface PeakOpts {
 }
 
 let peakBase = false;
-/** `?serra=base`: a serra de cones facetados de antes do maciço esculpido (para capturas antes e depois com o mesmo build). */
+/** `?serra=base`: a serra de vertentes convexas e o morro pousado no chão, de antes do relevo no próprio chão (`mound.ts`). */
 export function setPeakBase(on: boolean) {
   peakBase = on;
 }
-/** A serra é o maciço esculpido (normais do vértice, material `crag`)? */
-export const peakSculpted = () => !peakBase;
-
-/**
- * Serra de rocha: o maciço esculpido (`massifPeak`), com ~480 triângulos, ~900 com a mata no topo (a versão leve, ~130, com a mesma silhueta).
- * Rocha com `tint = 1` (recebe a cor da instância), neve e pé gramado com cor fixa.
- */
-export function peakGeometry(o: PeakOpts): THREE.BufferGeometry {
-  return peakBase ? conePeak(o) : massifPeak(o);
-}
+export const reliefBase = () => peakBase;
 
 // --- Maciço esculpido. A malha é uma triangulação (vista de cima) de pontos postos sobre as cristas e os vales de cada cume:
 // as arestas seguem as cristas, então elas saem vivas com poucos triângulos. A altura de quem pisa vem da própria malha (`peakTop`).
@@ -114,12 +66,18 @@ function crags(): Crag[] {
     const x = Math.cos(ang) * dist * PEAK.r, z = Math.sin(ang) * dist * PEAK.r;
     return { x, z, r: PEAK.r * rs * (k === 0 ? 1.14 : 1.3), h: PEAK.h * hs * SQUAT, spurs: k === 0 ? 5 : 4, ax: k === 0 ? -0.055 : x, az: k === 0 ? 0.03 : z };
   });
+  // Crista: dois cumes a mais puxam o maciço para os lados, então ele lê como um trecho de serra e não como um cone só.
+  if (!peakBase) {
+    list[1].h *= 1.04;
+    list[2].h *= 1.1;
+    list.push({ x: 0.17, z: -0.16, r: 0.29, h: PEAK.h * 0.62, spurs: 4, ax: 0.15, az: -0.13 }, { x: -0.23, z: 0.1, r: 0.27, h: PEAK.h * 0.5, spurs: 4, ax: -0.21, az: 0.12 });
+  }
   list.push({ x: -0.13, z: -0.07, r: 0.21, h: PEAK.h * 0.66 * SQUAT, spurs: 3, ax: -0.15, az: -0.085 });
   return list;
 }
 
 /** Ruído de valor determinístico em [-1, 1]. */
-function vnoise(x: number, z: number) {
+export function vnoise(x: number, z: number) {
   const h = (i: number, j: number) => {
     let n = Math.imul(i, 374761393) + Math.imul(j, 668265263);
     n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -181,8 +139,11 @@ function delaunay(p: { x: number; z: number }[]): [number, number, number][] {
   return tris.filter((t) => t.i.every((i) => i < n)).map((t) => t.i);
 }
 
-/** Maciço: cume principal deslocado, ombros e agulha, cristas e vales, tálus no pé e blocos caídos. */
-function massifPeak(o: PeakOpts): THREE.BufferGeometry {
+/**
+ * Serra de rocha, um maciço esculpido: cume principal deslocado, ombros e agulha, cristas e vales, tálus no pé e blocos caídos. A versão
+ * leve tem a mesma silhueta. Rocha com `tint = 1` (recebe a cor da instância), neve e pé gramado com cor fixa.
+ */
+export function peakGeometry(o: PeakOpts): THREE.BufferGeometry {
   const rng = mulberry32(0x5e77a3);
   const far = !!o.far;
   const list = crags();
@@ -192,8 +153,9 @@ function massifPeak(o: PeakOpts): THREE.BufferGeometry {
     return Array.from({ length: n }, (_, i): Arm => {
       const spur = i % 2 === 0;
       const a = rot + ((i + (rng() - 0.5) * 0.55) / n) * Math.PI * 2;
-      const len = c.r * (spur ? 0.98 + rng() * 0.18 : 0.7 + rng() * 0.14);
-      return { a, x: c.x + Math.cos(a) * len, z: c.z + Math.sin(a) * len, e: spur ? 0.64 + rng() * 0.2 : 1.05 + rng() * 0.28 };
+      const len = c.r * (spur ? (peakBase ? 0.98 : 0.9) + rng() * 0.18 : (peakBase ? 0.7 : 0.86) + rng() * 0.14);
+      // Perfil côncavo: a crista desce reta do pico e se deita no pé (a vertente convexa de antes acabava em parede, como uma tenda).
+      return { a, x: c.x + Math.cos(a) * len, z: c.z + Math.sin(a) * len, e: peakBase ? (spur ? 0.64 + rng() * 0.2 : 1.05 + rng() * 0.28) : spur ? 0.98 + rng() * 0.2 : 1.12 + rng() * 0.2 };
     });
   });
   const surface = (x: number, z: number) => list.reduce((h, c, k) => Math.max(h, cragAt(c, arms[k], x, z)), 0);
@@ -223,13 +185,13 @@ function massifPeak(o: PeakOpts): THREE.BufferGeometry {
       const nx = -Math.sin(a.a), nz = Math.cos(a.a);
       for (const t of ts) {
         const w = Math.sin(t * Math.PI) * c.r * (spur ? 0.11 : 0.05) * (jit() * 2 - 1);
-        const step = spur ? (jit() - 0.4) * 0.09 * Math.sin(t * Math.PI) : -0.025;
+        const step = spur ? (jit() - (peakBase ? 0.4 : 0.36)) * (peakBase ? 0.09 : 0.13) * Math.sin(t * Math.PI) : -0.025;
         add(c.ax + (a.x - c.ax) * t + nx * w, c.az + (a.z - c.az) * t + nz * w, Math.max(0.01, c.h * (Math.pow(1 - t, a.e) + step)), k);
       }
     });
   });
-  // Vertentes: entre uma crista e um vale, com a rugosidade de ruído de crista (quinas de rocha).
-  if (!far) {
+  if (!far && peakBase) {
+    // Vertentes de antes: poucos pontos entre uma crista e um vale.
     list.slice(0, 3).forEach((c, k) => {
       arms[k].forEach((a, i) => {
         const b = arms[k][(i + 1) % arms[k].length];
@@ -240,6 +202,17 @@ function massifPeak(o: PeakOpts): THREE.BufferGeometry {
         }
       });
     });
+  } else if (!far) {
+    // Vertentes: uma grade solta entre as cristas, com ruído de crista em duas escalas (contrafortes e quinas de rocha).
+    const G = 0.05;
+    for (let i = -15; i <= 15; i++) for (let j = -15; j <= 15; j++) {
+      const x = (i + (j & 1) * 0.5 + (jit() - 0.5) * 0.7) * G, z = (j * 0.87 + (jit() - 0.5) * 0.7) * G;
+      const h = surface(x, z);
+      if (h < 0.012) continue;
+      const ridge = (f: number) => 1 - Math.abs(vnoise(x * f + 5, z * f - 3)) * 2;
+      const own = list.reduce((m, c, k) => (cragAt(c, arms[k], x, z) > cragAt(list[m], arms[m], x, z) ? k : m), 0);
+      add(x, z, Math.max(0.008, h + (ridge(7) * 0.046 + ridge(17) * 0.024) * Math.min(1, h / 0.14)), own, 0.034);
+    }
   }
   // Pé: o tálus no chão e a orla enterrada.
   list.forEach((c, k) => {
@@ -251,16 +224,30 @@ function massifPeak(o: PeakOpts): THREE.BufferGeometry {
     });
   });
 
+  // O pé mergulha no sopé (`mound.ts`): a barra rasa ficava de fora, como um prato de borda recortada pousado no pasto.
+  if (!peakBase) for (const p of pts) p.y -= 0.115 * (1 - THREE.MathUtils.smoothstep(p.y, 0, 0.17));
+
   // Face rente ao chão (entre duas cristas, no pé) não entra: virava um prato liso em volta da serra.
-  const tris = delaunay(pts).filter((t) => t.some((i) => pts[i].y > 0.02));
+  const tris = delaunay(pts).filter((t) => t.some((i) => pts[i].y > (peakBase ? 0.02 : -0.05)));
   // Relevo local de cada ponto (acima ou abaixo da média dos vizinhos): as cristas clareiam, os vales escurecem.
   const sum = new Float32Array(pts.length), count = new Uint16Array(pts.length);
   for (const t of tris) for (let k = 0; k < 3; k++) for (const j of [t[(k + 1) % 3], t[(k + 2) % 3]]) (sum[t[k]] += pts[j].y), count[t[k]]++;
   const curve = pts.map((p, i) => (count[i] ? THREE.MathUtils.clamp((p.y - sum[i] / count[i]) * 9, -1, 1) : 0));
 
+  // Inclinação de cada ponto (a média das faces em volta): a neve e o mato seguem o relevo, não o recorte dos triângulos.
+  const slope = new Float32Array(pts.length * 3);
+  for (const [i, j, k] of tris) {
+    const A = pts[i], B = pts[j], D = pts[k];
+    let nx = (B.y - A.y) * (D.z - A.z) - (B.z - A.z) * (D.y - A.y), ny = (B.z - A.z) * (D.x - A.x) - (B.x - A.x) * (D.z - A.z), nz = (B.x - A.x) * (D.y - A.y) - (B.y - A.y) * (D.x - A.x);
+    if (ny < 0) (nx = -nx), (ny = -ny), (nz = -nz);
+    for (const v of [i, j, k]) (slope[v * 3] += nx), (slope[v * 3 + 1] += ny), (slope[v * 3 + 2] += nz);
+  }
+  const upAt = (i: number) => slope[i * 3 + 1] / (Math.hypot(slope[i * 3], slope[i * 3 + 1], slope[i * 3 + 2]) || 1);
+  const ramp = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
   const foot = new THREE.Color(o.foot);
   const mist = o.mist !== undefined ? new THREE.Color(o.mist) : null;
   const crown = o.crown !== undefined ? new THREE.Color(o.crown) : null;
+  const stone = new THREE.Color(o.rock ?? '#ffffff');
   const mistAt = (y: number) => (mist ? Math.pow(Math.max(0, 1 - y / (PEAK.h * 0.62)), 1.3) * 0.9 : 0);
   const pos: number[] = [], col: number[] = [], tint: number[] = [];
   const vert = (p: { x: number; y: number; z: number }, c: THREE.Color, t: number) => {
@@ -291,7 +278,38 @@ function massifPeak(o: PeakOpts): THREE.BufferGeometry {
     const snow = o.snow && cy > 0.13 && high > 0.55 + n1 * 0.13 + n2 * 0.025 + hollow * 0.14 && (up > 0.26 || high > 0.74);
     // Mata no topo (chapada): os ombros e o alto dos cumes, menos nos paredões.
     // Vale o canto mais baixo da face: sem isso as facetas compridas viravam listras verdes descendo o paredão.
-    const wood = crown !== null && Math.min(A.y, B.y, D.y) / top > 0.56 + n1 * 0.12 && up > 0.12;
+    const wood = crown !== null && Math.min(A.y, B.y, D.y) / top > 0.56 + n1 * 0.12 && up > (peakBase ? 0.12 : 0.3);
+    if (!peakBase) {
+      const lift = 1 + n2 * 0.05;
+      // Neve por face, com a borda recortada: misturada de vértice em vértice, ela borrava a serra inteira num cinza só.
+      // A linha segue a altura na serra inteira (ombro baixo fica sem ela): assenta no alto, onde a encosta a segura, e desce em línguas pelos vales; os paredões ficam na rocha.
+      const line = (high + cy / PEAK.h) / 2;
+      const cap = o.snow && line > 0.46 + n1 * 0.16 + hollow * 0.14 && (up > 0.34 + n2 * 0.06 || high > 0.86);
+      for (const i of [a, b, d]) {
+        const p = pts[i], v = upAt(i), h = Math.min(1, Math.max(0, p.y) / PEAK.h);
+        const m1 = vnoise(p.x * 9 + 3, p.z * 9 + 7), m2 = vnoise(p.x * 23, p.z * 23);
+        // Rocha: paredão escuro e frio, prateleira clara e quente, vale fundo.
+        const f = lift * (mist ? 1.06 - 0.3 * h : 0.94 + 0.3 * h) * (1 + curve[i] * 0.3 + m2 * 0.06) * (0.74 + 0.38 * v);
+        c.setRGB(f * (0.96 + 0.08 * v), f, f * (1.06 - 0.1 * v)).multiply(stone);
+        let tn = 1;
+        const lay = (to: THREE.Color, k: number, gain: number) => {
+          if (k <= 0) return;
+          c.lerp(tmp.copy(to).multiplyScalar(gain), k);
+          tn *= 1 - k;
+        };
+        // Mato: sobe pelo pé e pelas prateleiras até um terço da altura, em línguas; nos paredões fica a rocha.
+        // Rente ao chão ele cobre qualquer face, senão o pé corta o pasto numa linha reta.
+        lay(foot, 1 - ramp(0, 0.11, p.y + m1 * 0.06), 0.9 + m2 * 0.1);
+        lay(foot, ramp(0.44, 0.66, v + m1 * 0.12) * (1 - ramp(0.07, 0.24, p.y + m1 * 0.07 - curve[i] * 0.03)), 0.92 + m2 * 0.1);
+        if (mist && p.y >= 0.018) lay(mist, mistAt(p.y) * 0.8, 1);
+        if (cap) lay(SNOW, 1, 0.97 + Math.min(0, curve[i]) * 0.1);
+        if (wood) lay(crown!, 1, 0.92 + curve[i] * 0.25 + m2 * 0.16);
+        // A instância multiplica pela cor da rocha na proporção de `tn`: o vértice guarda a cor já dividida por ela.
+        c.r /= 1 + (stone.r - 1) * tn, c.g /= 1 + (stone.g - 1) * tn, c.b /= 1 + (stone.b - 1) * tn;
+        vert(p, c, tn);
+      }
+      continue;
+    }
     const face = 1 + n2 * 0.07 + Math.sin((cy + n1 * 0.035) * 46) * 0.055;
     for (const i of [a, b, d]) {
       const p = pts[i];
@@ -348,7 +366,7 @@ function massifPeak(o: PeakOpts): THREE.BufferGeometry {
         if (jit() < 0.6) stone(x + r * 1.5, r * 0.08, z + r * (jit() - 0.5) * 2, r * 0.55, 0.7, rockCol, 1);
       }
     });
-    if (crown) {
+    if (crown && peakBase) {
       // A mata no topo: copas redondas (icosaedros achatados; o alisamento das normais as arredonda).
       const ico = new THREE.IcosahedronGeometry(1, 0).attributes.position;
       for (const p of pts) {
@@ -368,7 +386,7 @@ function massifPeak(o: PeakOpts): THREE.BufferGeometry {
   g.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(tint), 1));
   g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(tint.length), 1));
   g.computeVertexNormals();
-  creaseNormals(g, 52, 0.65);
+  creaseNormals(g, peakBase ? 52 : 64, peakBase ? 0.65 : 0.82);
   return g;
 }
 
@@ -398,86 +416,63 @@ function creaseNormals(g: THREE.BufferGeometry, deg: number, k: number) {
   }
 }
 
-/** A serra de antes (`?serra=base`): um cume, um ombro e um contraforte em cones facetados. */
-function conePeak(o: PeakOpts): THREE.BufferGeometry {
-  const rng = mulberry32(0x9e4a11);
-  const m = new Mesh();
-  const foot = new THREE.Color(o.foot);
-  const snowLine = 0.36;
-  const mist = o.mist !== undefined ? new THREE.Color(o.mist) : null;
-  // Quanto de névoa há na altura y (1 no pé, 0 a 60% do cume principal).
-  const mistAt = (y: number) => (mist ? Math.pow(Math.max(0, 1 - y / (PEAK.h * 0.6)), 1.3) * 0.9 : 0);
-  const crown = o.crown !== undefined ? new THREE.Color(o.crown) : null;
-  const crownLine = 0.6;
-  PEAK_CONES.forEach(([ang, dist, rs, hs], k) => {
-    const ox = Math.cos(ang) * dist * PEAK.r, oz = Math.sin(ang) * dist * PEAK.r;
-    const R = PEAK.r * rs, H = PEAK.h * hs;
-    // Anéis: [raio, altura] em fração de R e H. O de baixo afunda no chão.
-    const N = o.far ? 5 : k === 0 ? 9 : 7;
-    const rings: [number, number][] = o.far ? [[1, -0.08], [0.55, 0.45]] : k === 0 ? [[1, -0.08], [0.78, 0.22], [0.5, 0.5], [0.24, 0.78]] : [[1, -0.08], [0.72, 0.34], [0.36, 0.7]];
-    const rot = rng() * 6.28;
-    const verts: V3[][] = rings.map(([rr, hh], ri) =>
-      Array.from({ length: N }, (_, i) => {
-        // Cristas e vales: raios alternados; o anel do alto é mais regular.
-        const ridge = (i % 2 ? 0.78 : 1.15) * (ri < 2 ? 1 : 0.9);
-        const a = rot + ((i + (rng() - 0.5) * 0.4) / N) * Math.PI * 2;
-        const r = R * rr * ridge * (0.92 + rng() * 0.16);
-        return [ox + Math.cos(a) * r, H * hh + (ri > 0 ? (rng() - 0.5) * 0.14 * H : 0), oz + Math.sin(a) * r] as V3;
-      }),
-    );
-    const apex: V3 = [ox + (rng() - 0.5) * 0.18 * R, H, oz + (rng() - 0.5) * 0.18 * R];
-    const rock = (yc: number) => {
-      // Com névoa (tinta), a rocha escurece para o cume (nanquim) em vez de clarear: o pé se perde na bruma.
-      const f = (mist ? 0.98 - 0.3 * Math.min(1, yc / PEAK.h) : 0.74 + 0.34 * Math.min(1, yc / PEAK.h)) * (0.8 + rng() * 0.34);
-      return tmp.setRGB(f, f * (0.97 + rng() * 0.06), f);
-    };
-    const faceTint = (yc: number) => (o.snow && yc / H > snowLine + (rng() - 0.5) * 0.18 ? 0 : 1);
-    const put = (a: V3, b: V3, c: V3) => {
-      const yc = (a[1] + b[1] + c[1]) / 3;
-      const base = rock(yc).clone();
-      const snow = faceTint(yc) === 0;
-      // Mata no topo: as facetas altas ficam verdes (cor fixa, valor sorteado por faceta, linha irregular).
-      const wood = crown !== null && yc / H > crownLine + (rng() - 0.5) * 0.16;
-      const col = wood ? crown!.clone().multiplyScalar(0.8 + rng() * 0.4) : snow ? SNOW.clone().multiplyScalar(0.94 + rng() * 0.08) : base;
-      const vc = (p: V3) => (p[1] < 0.015 ? foot : mist && !snow && !wood ? col.clone().lerp(mist, mistAt(p[1])) : col);
-      const vt = (p: V3) => (p[1] < 0.015 ? 0 : snow || wood ? 0 : 1 - mistAt(p[1]) * 0.85);
-      m.face(a, b, c, vc(a), vc(b), vc(c), vt(a), vt(b), vt(c), ox, oz);
-    };
-    for (let ri = 0; ri + 1 < rings.length; ri++) {
-      for (let i = 0; i < N; i++) {
-        const j = (i + 1) % N;
-        const a = verts[ri][i], b = verts[ri][j], c = verts[ri + 1][j], d = verts[ri + 1][i];
-        // Diagonal alternada: as facetas não formam grade.
-        if ((i + ri + k) % 2) {
-          put(a, b, c);
-          put(a, c, d);
-        } else {
-          put(a, b, d);
-          put(b, c, d);
-        }
-      }
-    }
-    const top = verts[verts.length - 1];
-    for (let i = 0; i < N; i++) put(top[i], top[(i + 1) % N], apex);
-  });
-  return m.build();
-}
-
 const peakTris = new Map<string, Float32Array>();
-/**
- * Altura do alto da serra (a face mais alta da malha cheia) no ponto (x, z) do molde do kit, ou -Infinity fora dela. Lê a mesma
- * geometria que o `Lib` desenha: as posições dependem só da neve e da mata no topo (os sorteios de cor delas gastam o gerador),
- * então quem pisa na serra (a cordada, o marco de pedras) acompanha as facetas de verdade. Malha guardada por combinação.
- */
-export function peakTop(o: { snow: boolean; crown?: unknown }, x: number, z: number): number {
-  const key = `${o.snow ? 1 : 0}${o.crown !== undefined ? 1 : 0}${peakBase ? 'b' : ''}`;
+/** Os triângulos da malha da serra (a cheia ou a de longe), no molde do kit. As posições dependem só da neve e da mata no topo: uma malha por combinação. */
+function peakMesh(o: { snow: boolean; crown?: unknown }, far = false): Float32Array {
+  const key = `${far ? 'f' : ''}${o.snow ? 1 : 0}${o.crown !== undefined ? 1 : 0}${peakBase ? 'b' : ''}`;
   let p = peakTris.get(key);
   if (!p) {
-    const g = peakGeometry({ snow: o.snow, foot: '#000', crown: o.crown !== undefined ? '#000' : undefined });
+    const g = peakGeometry({ snow: o.snow, foot: '#000', crown: o.crown !== undefined ? '#000' : undefined, far });
     p = g.getAttribute('position').array as Float32Array;
     g.dispose();
     peakTris.set(key, p);
   }
+  return p;
+}
+
+const outlines = new Map<Float32Array, [number, number][]>();
+/** Contorno da serra vista de cima, de perto e de longe (envoltória convexa, no molde do kit), com o pé que costuma ficar enterrado: a encosta que cai o descobre. */
+export function peakOutline(o: { snow: boolean; crown?: unknown }): readonly [number, number][] {
+  const mesh = peakMesh(o), found = outlines.get(mesh);
+  if (found) return found;
+  const pts: [number, number][] = [];
+  for (const m of [mesh, peakMesh(o, true)]) for (let k = 0; k < m.length; k += 3) pts.push([m[k], m[k + 2]]);
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (list: [number, number][]) => {
+    const h: [number, number][] = [];
+    for (const p of list) {
+      while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop();
+      h.push(p);
+    }
+    return h.slice(0, -1);
+  };
+  const hull = [...half(pts), ...half(pts.reverse())];
+  outlines.set(mesh, hull);
+  return hull;
+}
+
+type RimPoint = readonly [number, number, number];
+const rims = new Map<Float32Array, [RimPoint, RimPoint][]>();
+/** Beira da serra (as arestas de uma face só da malha cheia), no molde do kit: o `buildTile` desce uma saia dela até o chão onde ele cai. */
+export function peakRim(o: { snow: boolean; crown?: unknown }): readonly [RimPoint, RimPoint][] {
+  const mesh = peakMesh(o), found = rims.get(mesh);
+  if (found) return found;
+  const open = new Map<string, [RimPoint, RimPoint]>();
+  for (let k = 0; k < mesh.length; k += 9) for (let e = 0; e < 3; e++) {
+    const [p, q] = [k + e * 3, k + ((e + 1) % 3) * 3].map((i): RimPoint => [mesh[i], mesh[i + 1], mesh[i + 2]]);
+    if (!open.delete(`${q}|${p}`)) open.set(`${p}|${q}`, [p, q]);
+  }
+  const rim = [...open.values()];
+  rims.set(mesh, rim);
+  return rim;
+}
+
+/**
+ * Altura do alto da serra (a face mais alta da malha cheia) no ponto (x, z) do molde do kit, ou -Infinity fora dela. Lê a mesma
+ * geometria que o `Lib` desenha, então quem pisa na serra (a cordada, o marco de pedras) acompanha as facetas de verdade.
+ */
+export function peakTop(o: { snow: boolean; crown?: unknown }, x: number, z: number): number {
+  const p = peakMesh(o);
   let best = -Infinity;
   for (let k = 0; k < p.length; k += 9) {
     const ax = p[k], az = p[k + 2], bx = p[k + 3], bz = p[k + 5], cx = p[k + 6], cz = p[k + 8];
@@ -490,6 +485,25 @@ export function peakTop(o: { snow: boolean; crown?: unknown }, x: number, z: num
     if (y > best) best = y;
   }
   return best;
+}
+
+const perches = new Map<string, [number, number, number][]>();
+/** Prateleiras da serra onde uma planta se segura, no molde do kit: [x, altura, z]. Com neve, só na metade de baixo; uma lista por combinação. */
+export function peakPerches(o: { snow: boolean; crown?: unknown }): readonly [number, number, number][] {
+  const key = `${o.snow ? 1 : 0}${o.crown !== undefined ? 1 : 0}`;
+  let list = perches.get(key);
+  if (!list) {
+    list = [];
+    const rng = mulberry32(0x7a11), e = 0.022;
+    for (let i = 0; i < 1500; i++) {
+      const x = (rng() * 2 - 1) * PEAK.r * 1.2, z = (rng() * 2 - 1) * PEAK.r * 1.2, y = peakTop(o, x, z);
+      if (!(y > 0.05) || (o.snow && y > 0.3)) continue;
+      const slope = Math.hypot(peakTop(o, x + e, z) - peakTop(o, x - e, z), peakTop(o, x, z + e) - peakTop(o, x, z - e)) / (2 * e);
+      if (slope < 1.1) list.push([x, y, z]);
+    }
+    perches.set(key, list);
+  }
+  return list;
 }
 
 /** Perfil do morro: altura (fração de HILL.h) a `d` do centro (0 a 1), arredondada, com o fundo afundado no chão. */

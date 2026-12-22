@@ -714,6 +714,8 @@ interface DecoOpts {
   joints?: boolean;
   /** Rocha (serras): estratos horizontais, pé mais escuro e encostas íngremes mais frias. */
   rock?: boolean;
+  /** A tinta da instância entra no vértice (serra: a mesma face vai da rocha tingida ao mato e à neve sem tinta). */
+  blend?: boolean;
   /** Normais da geometria (copas arredondadas em lib.ts), em vez da normal plana de cada face. */
   smooth?: boolean;
   /** Pincelada nas partes tingidas: toques nas copas, traços verticais nas paredes. */
@@ -798,7 +800,9 @@ function decoMaterial(o: DecoOpts) {
   const stable = o.paint === 'canopy';
   const seed = stable ? iColor.r.mul(65536).floor().toUint() : instanceIndex;
   let seasonSeed: N = instanceIndex;
-  let base: N3 = (c4 ? c4.xyz.mul(o.packed!) : vertexColor().rgb).mul(mix(vec3(1), iColor, tint));
+  const dyed: N3 = (c4 ? c4.xyz.mul(o.packed!) : vertexColor().rgb).mul(mix(vec3(1), iColor, tint));
+  // Serra: a cor pronta é que se interpola. Interpolar a cor e o peso da tinta em separado clareia o meio do caminho entre a rocha e o mato.
+  let base: N3 = o.blend ? varying(dyed, 'vDyed') : dyed;
   // positionLocal já vem transformado pela instância (r186: instância antes do positionNode).
   let sheenV = null as N;
   const vol = o.volume ? attribute('vol', 'vec2') : null;
@@ -1057,7 +1061,7 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     // Serra (faces planas) e morro (normais suaves): sem as fileiras de telha do `deco`, que listrariam a rocha.
     relief: decoMaterial({ paint: 'wall', rimSun: 0.3, rock: true }),
     // O maciço esculpido da serra: o mesmo, com as normais do vértice (cristas vivas, vertentes alisadas).
-    crag: decoMaterial({ facade: true, smooth: true, paint: 'wall', rimSun: 0.3, rock: true }),
+    crag: decoMaterial({ facade: true, smooth: true, blend: true, paint: 'wall', rimSun: 0.3, rock: true }),
     // Morro, dique e kits esculpidos: no inverno, a mesma neve do chão (0,85; com a metade, o dique da Holanda ficava verde-pálido
     // sobre o prado nevado e lia como uma película translúcida).
     reliefSoft: decoMaterial({ facade: true, smooth: true, paint: 'wall', rimSun: 0.3, snow: 1 / 0.55, snowSlope: 0.45, flap: true }),
@@ -1069,7 +1073,7 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     cropRest: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, silk: 4.5, rest: true }),
     cropRestFine: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, fade: true, silk: 4.5, rest: true }),
     // Lago congelado (rachaduras, buracos e pesqueiro): quase sem neve por cima, para o gelo e a água escura lerem.
-    ice: decoMaterial({ roughness: 0.55, side: THREE.DoubleSide, snow: 0.12 }),
+    ice: decoMaterial({ roughness: 0.55, side: THREE.DoubleSide, snow: 0.03 }),
     crystal: decoMaterial({ sway: 'tree', roughness: 0.25, metalness: 0.1, emissive: '#3a2a66', emissiveIntensity: 0.6 }),
     glass: decoMaterial({ roughness: 0.2, metalness: 0.2 }),
     fire: fireMaterial(),
@@ -1669,7 +1673,7 @@ export function makeGroundMaterial(land = false) {
     });
     return n;
   })();
-  m.roughnessNode = mix(mix(float(0.95), float(0.32), padWet), mix(float(0.6), float(0.3), iceClear), iceGloss);
+  m.roughnessNode = mix(mix(float(0.95), float(0.32), padWet), mix(float(0.68), float(0.46), iceClear), iceGloss);
   // Contraluz na parede da beira: o mesmo preenchimento das fachadas (`facade`), com o céu por cima e o rebatido do mar no pé. Sem
   // ele a face de costas para o sol saía quase preta, ao lado de outra clara.
   const wallFill = Fn(() => {
