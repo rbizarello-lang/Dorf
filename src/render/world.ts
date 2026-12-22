@@ -375,6 +375,8 @@ function snapToTexel(p: THREE.Vector3, dir: THREE.Vector3, texel: number, out: T
   return out.copy(p).addScaledVector(axX, Math.round(x / texel) * texel - x).addScaledVector(axY, Math.round(y / texel) * texel - y);
 }
 
+const YARD_TMP = new THREE.Color();
+
 /** Tracejado da casa vazia com influência: 6 lados com 3 traços cada, um pouco para dentro da borda; no fluido, um anel de 14 traços. */
 function dashGeometry(fluid: boolean): THREE.BufferGeometry {
   const dashes: THREE.BufferGeometry[] = [];
@@ -983,6 +985,7 @@ export class World {
     U.cliffDark.value.set(theme.sideDark);
     U.cliffFloor.value = -TILE_T;
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
+    U.yard.value.set(theme.ground[T.Grass]).lerp(YARD_TMP.set(theme.bush[0]), 0.55);
     this.eggClear();
     this.setSurround(theme);
     this.applyArt(theme);
