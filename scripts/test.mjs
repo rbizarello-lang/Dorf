@@ -49,6 +49,7 @@ const ALL = [
   ['landing'],
   ['upscale'],
   ['life-upload'],
+  ['bench-chaves'],
   ['zoom-standby'],
   ['marcos'],
   ['ground-mesh'],

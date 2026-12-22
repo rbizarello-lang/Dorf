@@ -16,6 +16,7 @@ import { corner, edgeMid, INR } from '../core/hex';
 import { MAGRA, onMagra } from './magra';
 import { T } from '../core/tiles';
 import { mulberry32 } from '../core/rng';
+import { hyp } from './hyp';
 
 export interface TerrainSpec {
   /** Altura-alvo de cada borda/setor (origem) e do meio da peça, em níveis relativos ao `own`. */
@@ -169,7 +170,7 @@ export function nearestOnEdge(i: number, x: number, z: number): { t: number; rho
   const [ax, az] = CORNERS[i], [bx, bz] = CORNERS[(i + 1) % 6];
   const dx = bx - ax, dz = bz - az;
   const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-  return { t, rho: Math.hypot(x - (ax + dx * t), z - (az + dz * t)) };
+  return { t, rho: hyp(x - (ax + dx * t), z - (az + dz * t)) };
 }
 
 /** Ondulado do mundo (níveis) no ponto (X, Z): colinas largas com um pouco de textura, contínuas entre as peças. */
@@ -226,7 +227,7 @@ export function makeTerrain(s: TerrainSpec): Terrain {
   /** Platô da vila: perto do meio, nos setores de vila, o chão puxa para o valor do centro. */
   const plateau = (x: number, z: number): number => {
     if (!nv) return 0;
-    const r = Math.hypot(x, z);
+    const r = hyp(x, z);
     if (r < 1e-6) return 0.85;
     let wsum = 0;
     for (let i = 0; i < 6; i++) {
@@ -243,7 +244,7 @@ export function makeTerrain(s: TerrainSpec): Terrain {
       // Ponto da borda `i` mais perto de (x, z) (fração `t` e distância `rho`), igual a `nearestOnEdge`, sem alocar.
       const dx = BX[i] - AX[i], dz = BZ[i] - AZ[i];
       const t = Math.max(0, Math.min(1, ((x - AX[i]) * dx + (z - AZ[i]) * dz) / (dx * dx + dz * dz)));
-      const rho = Math.hypot(x - (AX[i] + dx * t), z - (AZ[i] + dz * t));
+      const rho = hyp(x - (AX[i] + dx * t), z - (AZ[i] + dz * t));
       if (rho > SKIRT_MAX) continue;
       // A altura da borda da vizinha já traz o ondulado: é a mesma que o `skirtFor` lê no vértice dela.
       const hb = own + edgeProfile(s, i, t) + swell(AX[i] + (BX[i] - AX[i]) * t, AZ[i] + (BZ[i] - AZ[i]) * t);
@@ -277,7 +278,7 @@ export function makeTerrain(s: TerrainSpec): Terrain {
   const slope = (x: number, z: number): number => {
     const e = 0.04;
     const gx = (at(x + e, z) - at(x - e, z)) / (2 * e), gz = (at(x, z + e) - at(x, z - e)) / (2 * e);
-    return Math.hypot(gx, gz);
+    return hyp(gx, gz);
   };
   return { at, slope };
 }

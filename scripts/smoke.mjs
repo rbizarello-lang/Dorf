@@ -125,6 +125,9 @@ const BUDGET = {
     // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
     // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
     'programas de shader': [59, 68],
+    // Montagens de material vivas no renderizador do mapa (22/12/2026, `kitMesh.ts`): os lotes do mesmo material dividem uma. Se
+    // crescer com o número de lotes, algum voltou a ser `THREE.InstancedMesh` ou o three mudou a chave do cache.
+    'montagens de material': [56, 64],
     'draw calls': [160, 168],
     'triângulos desenhados': [328934, 378000],
     'instâncias': [15920, 18300],
@@ -244,11 +247,12 @@ async function measure(page) {
   await cdp.send('HeapProfiler.enable');
   await cdp.send('HeapProfiler.collectGarbage');
   await cdp.send('HeapProfiler.collectGarbage');
-  const m = await page.evaluate(() => ({ g: window.__ground(), p: window.__tiers().props, programs: window.__programs(), heap: performance.memory.usedJSHeapSize }));
+  const m = await page.evaluate(() => ({ g: window.__ground(), p: window.__tiers().props, programs: window.__programs(), builds: window.__stats.builds, heap: performance.memory.usedJSHeapSize }));
   await cdp.send('HeapProfiler.disable');
   await cdp.detach();
   return {
     'programas de shader': m.programs,
+    'montagens de material': m.builds,
     'draw calls': calls,
     'triângulos desenhados': triangles,
     'instâncias': instances,

@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { widen } from './updateRange';
 import { retire } from './retire';
+import { KitMesh } from './kitMesh';
 import { instGeometry, setInstColor } from './lib';
 
 /** Instância escondida (escala zero). */
@@ -19,7 +20,7 @@ export function poolKey(id: string) {
 /** InstancedMesh estático que cresce sob demanda (dobra a capacidade). */
 export class Pool {
   private readonly cropBox?: THREE.Box3;
-  mesh: THREE.InstancedMesh;
+  mesh: KitMesh;
   count = 0;
   /** Chave do kit sem o "~" (para as conferências de cena). */
   tag = '';
@@ -48,7 +49,7 @@ export class Pool {
   }
 
   private make(cap: number, colors?: Float32Array, geo = this.geo) {
-    const m = new THREE.InstancedMesh(instGeometry(geo, cap, colors), this.mat, cap);
+    const m = new KitMesh(instGeometry(geo, cap, colors), this.mat, cap);
     m.count = this.count;
     m.castShadow = this.shadows;
     m.receiveShadow = true;
@@ -151,17 +152,18 @@ export class Pool {
 
   // O r186 guarda os materiais por malha instanciada. Cada nível conserva
   // seus próprios buffers, inclusive a matriz anterior usada pelo TRAA.
-  private alternate?: { geo: THREE.BufferGeometry; mesh: THREE.InstancedMesh };
+  private alternate?: { geo: THREE.BufferGeometry; mesh: KitMesh };
   // Os dois níveis de um kit carregam as mesmas instâncias. Só uma alteração
   // na peça invalida a cópia que ficou de reserva, mudar a câmera não invalida.
   private alternateReady = false;
-  private syncAlternate(mesh: THREE.InstancedMesh) {
+  private syncAlternate(mesh: KitMesh) {
     if (this.alternateReady) return;
     mesh.instanceMatrix.array.set(this.mesh.instanceMatrix.array);
     const color = mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
     color.array.set(this.mesh.geometry.getAttribute('iColor').array);
-    mesh.instanceMatrix.clearUpdateRanges();
-    color.clearUpdateRanges();
+    // A faixa é o lote inteiro, dita por extenso: um `flush` parcial antes do próximo desenho soma a dele (`widen`) em vez de tomar o lugar.
+    widen(mesh.instanceMatrix, 0, mesh.instanceMatrix.array.length);
+    widen(color, 0, color.array.length);
     mesh.instanceMatrix.needsUpdate = color.needsUpdate = true;
     this.alternateReady = true;
   }
@@ -219,8 +221,8 @@ export class Pool {
   flush() {
     if (this.full) {
       const ic = this.mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
-      this.mesh.instanceMatrix.clearUpdateRanges();
-      ic.clearUpdateRanges();
+      widen(this.mesh.instanceMatrix, 0, this.mesh.instanceMatrix.array.length);
+      widen(ic, 0, ic.array.length);
       this.mesh.instanceMatrix.needsUpdate = true;
       ic.needsUpdate = true;
     } else if (this.lo < this.hi) {

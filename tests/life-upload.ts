@@ -4,8 +4,12 @@
 // pendente pela nova, e o lote que voltava à vista mandava só a última (peixes e galinhas são atualizados escondidos).
 // Aqui uma "GPU" de mentira faz o que o three faz (primeiro envio inteiro; depois, com a versão mudada, só as faixas, ou tudo
 // se não houver faixa; limpa as faixas) e, depois de cada quadro desenhado, a cópia dela tem de ser igual à da CPU.
+// Desde 22/12/2026 as matrizes são atributos da geometria (`im0` a `im3`, src/render/kitMesh.ts), e a do quadro anterior (`ip0` a
+// `ip3`, o vetor de movimento do TRAA) só recebe a faixa que mudou: a conta daqui guarda o que foi desenhado no quadro passado e
+// exige que a GPU leia exatamente isso como posição anterior.
 import * as THREE from 'three/webgpu';
 import { AnimPool } from '../src/render/life';
+import { KitMesh } from '../src/render/kitMesh';
 import { Pool } from '../src/render/pool';
 
 let failed = 0;
@@ -16,15 +20,24 @@ const check = (ok: boolean, msg: string) => {
   }
 };
 
-type Attr = THREE.BufferAttribute;
+type Attr = THREE.BufferAttribute | THREE.InterleavedBuffer;
 const gpu = new Map<Attr, { version: number; data: Float32Array }>();
 type Batch = AnimPool | Pool;
-const attrsOf = (p: Batch): Attr[] => [p.mesh.instanceMatrix, p.mesh.geometry.getAttribute('iColor') as Attr];
+/** O buffer que o shader lê sob esse nome, com as quatro colunas da matriz no mesmo buffer. */
+const matrixOf = (p: Batch, name: 'im' | 'ip') => {
+  const cols = [0, 1, 2, 3].map((k) => p.mesh.geometry.getAttribute(`${name}${k}`) as THREE.InterleavedBufferAttribute);
+  check(cols.every((c, k) => c.data === cols[0].data && c.offset === k * 4 && c.itemSize === 4), `as colunas de ${name} não são as da mesma matriz`);
+  return cols[0].data;
+};
+const attrsOf = (p: Batch): Attr[] => [matrixOf(p, 'im'), p.mesh.geometry.getAttribute('iColor') as THREE.BufferAttribute];
+/** As matrizes de cada malha no último quadro desenhado. */
+const lastDrawn = new Map<THREE.Object3D, Float32Array>();
 
 /** Um quadro desenhado: o que o renderizador faz com os buffers de instância de uma malha à vista. */
 function draw(p: Batch) {
   if (!p.mesh.visible) return;
-  for (const a of attrsOf(p)) {
+  const prev = matrixOf(p, 'ip');
+  for (const a of [...attrsOf(p), prev]) {
     const arr = a.array as Float32Array;
     const g = gpu.get(a);
     if (!g) gpu.set(a, { version: a.version, data: arr.slice() });
@@ -35,6 +48,14 @@ function draw(p: Batch) {
     }
     a.clearUpdateRanges();
   }
+  const was = lastDrawn.get(p.mesh), read = gpu.get(prev)!.data;
+  if (was) for (let k = 0; k < p.count * 16; k++) if (read[k] !== was[k]) {
+    check(false, `a posição anterior da instância ${k >> 4} não é a do quadro passado`);
+    break;
+  }
+  lastDrawn.set(p.mesh, (p.mesh.instanceMatrix.array as Float32Array).slice());
+  // O que o nó do material faz depois de desenhar a malha (`OnAfterObjectUpdate`).
+  p.mesh.settle();
 }
 
 /** A GPU tem o que a CPU tem, nas instâncias desenhadas. */
@@ -87,7 +108,7 @@ pool.set(5, poses[5], colors[5]);
 pool.commit();
 const r = pool.mesh.instanceMatrix.updateRanges;
 check(r.length === 1 && r[0].start === 5 * 16 && r[0].count === 16, `uma instância mudou e a faixa da matriz é ${JSON.stringify(r)}`);
-check(!(pool.mesh.geometry.getAttribute('iColor') as Attr).updateRanges.length, 'a cor não mudou e foi marcada para envio');
+check(!(pool.mesh.geometry.getAttribute('iColor') as THREE.BufferAttribute).updateRanges.length, 'a cor não mudou e foi marcada para envio');
 draw(pool);
 same(pool, 'uma instância andou');
 
@@ -166,10 +187,45 @@ field.flush();
 check(field.mesh.instanceMatrix.updateRanges[0].count === 16, 'lavoura reenviou a faixa anterior já desenhada');
 draw(field);
 same(field, 'lavoura com uma planta alterada');
+// O zoom troca a forma do lote e, antes de qualquer desenho, a queda mexe em outra planta: o reenvio inteiro da malha que volta não
+// pode virar só a faixa dessa planta.
+const near = new THREE.BoxGeometry(), far = new THREE.BoxGeometry();
+field.retarget(far, true);
+draw(field);
+field.set(6, pose(), tint());
+field.flush();
+draw(field);
+field.retarget(near, true);
+draw(field);
+for (const i of [0, 5]) field.set(i, pose(), tint());
+field.flush();
+draw(field);
+field.retarget(far, true);
+field.retarget(near, true);
+field.set(1, pose(), tint());
+field.flush();
+field.retarget(far, true);
+field.set(7, pose(), tint());
+field.flush();
+draw(field);
+same(field, 'lote que trocou de forma e mudou no mesmo quadro');
 field.dispose();
+
+// Lotes diferentes dividem a montagem do material: nada na chave do three nem nos nomes dos atributos pode depender da malha.
+const one = new KitMesh(new THREE.BufferGeometry(), new THREE.MeshBasicNodeMaterial(), 4), two = new KitMesh(new THREE.BufferGeometry(), one.material as THREE.Material, 900);
+check(one.uuid === two.uuid && one.id !== two.id, 'o uuid do lote voltou a separar as montagens');
+check(Object.keys(one.geometry.attributes).join() === Object.keys(two.geometry.attributes).join(), 'os atributos mudam com o lote');
+check(!(one.instanceMatrix as { isInstancedBufferAttribute: boolean }).isInstancedBufferAttribute, 'o nó de instância do three voltou a valer para o lote');
+// A matriz anterior só existe depois de lida, e o descarte da geometria mostra ao three tudo o que ele precisa soltar.
+const names = (m: KitMesh) => Object.keys(m.geometry.attributes).filter((k) => k.startsWith('ip')).length;
+check(names(one) === 0, 'a matriz anterior apareceu na enumeração antes do descarte');
+one.geometry.getAttribute('ip0');
+one.geometry.dispose();
+two.geometry.dispose();
+check(names(one) === 1 && names(two) === 0, 'o descarte não mostrou a matriz anterior lida (ou criou uma que ninguém leu)');
 
 if (failed) {
   console.error(`life-upload: ${failed} falhas`);
   process.exit(1);
 }
-console.log('life-upload: ok (lote novo, parado, uma instância, escondido por 4 quadros, contagem que cai e volta, crescimento)');
+console.log('life-upload: ok (lote novo, parado, uma instância, escondido por 4 quadros, contagem que cai e volta, crescimento, posição anterior, troca de forma)');

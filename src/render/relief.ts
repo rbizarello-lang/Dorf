@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mulberry32 } from '../core/rng';
+import { hyp } from './hyp';
 
 // Relevo decorativo (R1): os kits `peak` (serra de rocha com neve opcional) e `hill` (morro gramado).
 // Os dois seguem o contrato dos kits de lib.ts (position, normal, color, tint, glow) e saem de uma
@@ -244,7 +245,7 @@ function massifPeak(o: PeakOpts): THREE.BufferGeometry {
   // Pé: o tálus no chão e a orla enterrada.
   list.forEach((c, k) => {
     arms[k].forEach((a) => {
-      const l = Math.hypot(a.x - c.x, a.z - c.z), ex = (a.x - c.x) / l, ez = (a.z - c.z) / l;
+      const l = hyp(a.x - c.x, a.z - c.z), ex = (a.x - c.x) / l, ez = (a.z - c.z) / l;
       if (surface(a.x, a.z) > 0.03) return;
       add(a.x, a.z, 0.012, k);
       add(a.x + ex * 0.05, a.z + ez * 0.05, -0.08, k);
@@ -343,7 +344,7 @@ function massifPeak(o: PeakOpts): THREE.BufferGeometry {
       for (let i = 1; i < arms[k].length; i += 2) {
         const a = arms[k][i], s = 1.04 + jit() * 0.3;
         const x = cg.x + (a.x - cg.x) * s, z = cg.z + (a.z - cg.z) * s, r = 0.017 + jit() * jit() * 0.03;
-        if (surface(x, z) > 0.03 || Math.hypot(x, z) > PEAK.r * 1.25) continue;
+        if (surface(x, z) > 0.03 || hyp(x, z) > PEAK.r * 1.25) continue;
         stone(x, r * 0.2, z, r, 0.75, rockCol, 1);
         if (jit() < 0.6) stone(x + r * 1.5, r * 0.08, z + r * (jit() - 0.5) * 2, r * 0.55, 0.7, rockCol, 1);
       }

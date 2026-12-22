@@ -62,7 +62,8 @@ export class VertexBufferWatch {
         // Só a geometria: a matriz da instância vira 1 buffer (2 no passe de velocidade) quando passa de 1000 instâncias.
         const geo = new Set<unknown>();
         for (const a of na) {
-          if (a.node?.attribute) continue;
+          // As matrizes do lote (`im0`…, `ip0`…, kitMesh.ts) entram pela conta fixa abaixo, como as do three.
+          if (a.node?.attribute || /^i[mp]\d$/.test(a.name)) continue;
           const at = ro.geometry.getAttribute(a.name) as (THREE.BufferAttribute & { data?: unknown }) | undefined;
           if (at) geo.add(at.data ?? at);
         }

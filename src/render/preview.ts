@@ -3,6 +3,7 @@ import { attribute, mix, uniform, vec3 } from 'three/tsl';
 import type { TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { createRenderer } from './gpu';
+import { KitMesh } from './kitMesh';
 import { instGeometry, setInstColor, type Lib } from './lib';
 import { LiveTile } from './liveTile';
 import { U } from './materials';
@@ -136,7 +137,7 @@ export class PreviewView {
       const rim = mix(mix(this.turf, U.seasonGround.xyz, U.seasonGround.w), vec3(0.86, 0.9, 0.96), U.snow.mul(0.8));
       mat.colorNode = mix(this.soil, rim, part.x).mul(part.y).mul(attribute<'vec3'>('iColor', 'vec3'));
     } else mat.colorNode = attribute('iColor', 'vec3');
-    this.pillar = new THREE.InstancedMesh(instGeometry(slab, 40), mat, 40);
+    this.pillar = new KitMesh(instGeometry(slab, 40), mat, 40);
     this.scene.add(this.pillar);
     this.cam.position.set(0, 3.2, 4.4);
     this.cam.lookAt(0, -0.55, 0);
