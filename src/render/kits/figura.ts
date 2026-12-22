@@ -54,6 +54,16 @@ export class Figure {
     return this.moving(() => [x, y, neck, step], fn);
   }
 
+  /**
+   * Quem anda no mesmo kit das rodas (a junta e o carreiro do carro de boi): o passo do lote é o ângulo da roda, que dá a volta inteira. O peso
+   * passa de ±1 para ±3 e o material (`joints`, materials.ts) troca o giro por um vaivém da perna, dois passos por volta.
+   */
+  onWheels(fn: () => void) {
+    const from = this.joi.length;
+    fn();
+    for (let i = from + 3; i < this.joi.length; i += 4) this.joi[i] *= 3;
+  }
+
   /** Biela: anda em círculo de raio (rx, ry) com a roda, sem girar. */
   crank(rx: number, ry: number, fn: () => void) {
     return this.moving((x, y) => [x - rx, y - ry, 0, 1], fn);

@@ -45,6 +45,7 @@ const ALL = [
   ['vbuf'],
   ['flora'],
   ['figuras'],
+  ['kit-keys'],
   ['crop-far'],
   ['camera-rest'],
   ['landing'],

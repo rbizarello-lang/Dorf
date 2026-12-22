@@ -121,6 +121,8 @@ const BUDGET = {
   // Em 2026-12-22 a medida passou a esperar o quadro que refaz a sombra (`peak`): 104 draw calls sem ele e 160 com ele, já com o céu
   // de nuvens numa chamada só. O teto antigo, 160, só passava nas rodadas que não pegavam esse quadro (a `main` já estava em 160 com a
   // sombra antes das nuvens esculpidas). A medida virou 160 e o teto 168.
+  // Em 22/12/2026 a memória passou de 81 a 86 MB na CI (92 no ensaio `preparo=zoom`, que reserva o outro nível de detalhe): as figuras
+  // esculpidas (docs/propostas/figuras/RELATORIO.md) guardam três níveis cada uma e somam 4,4 MB de arrays na Holanda. O teto foi a 96.
   base: {
     // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
     // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
@@ -130,7 +132,7 @@ const BUDGET = {
     'instâncias': [15920, 18300],
     'triângulos de chão por peça': [1106, 1270],
     'bytes de chão por peça': [61513, 70700],
-    'memória JS (MB)': [81, 86],
+    'memória JS (MB)': [86, 96],
     cortes: [0, 0],
     // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
     // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os
@@ -152,9 +154,9 @@ const BUDGET = {
     // Baixados em 21/12/2026, quando o recorte justo dos blocos virou padrão: na mesma `main`, 244 → 234 chamadas e 3,22 → 3,09 milhões.
     'draw calls de perto': [234, 269],
     // Em 22/12/2026 (docs/propostas/figuras/RELATORIO.md) gente, bichos, barcos, veículos, árvores, flores e ofícios foram esculpidos, a
-    // pedido do Roger: de perto, 3,05 → 3,82 milhões (+25%) na mesma cena, e o mapa inteiro 1,40 → 1,53 milhão (+9%, dentro do teto de
+    // pedido do Roger: de perto, 3,05 → 3,83 milhões (+25%) na mesma cena, e o mapa inteiro 1,40 → 1,54 milhão (+10%, dentro do teto de
     // antes). A folga do teto é menor que os 15% de costume, para a próxima frente não crescer por cima sem ver.
-    'triângulos de perto': [3815268, 4100000],
+    'triângulos de perto': [3826966, 4100000],
   },
   baixa300: {
     'programas de shader': [29, 34],

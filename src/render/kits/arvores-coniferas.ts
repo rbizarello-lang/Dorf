@@ -101,9 +101,10 @@ export function conifera(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       // Lariço: cônico e leve; andares baixos e ralos de ramos longos e pendentes, com o tronco à vista entre eles.
       const tiers: [number, number, number][] = [[0.1, 0.098, 0.065], [0.18, 0.086, 0.06], [0.255, 0.072, 0.058], [0.325, 0.057, 0.055], [0.385, 0.04, 0.05], [0.425, 0.022, 0.07]];
       return parts(
-        bole([[0, 0, 0], [0.002, 0.2, 0.002], [0, 0.46, 0]], 0.016, 0.005, trunk, lod, { flare: 0.8, light: [0.8, 1.05] }),
+        bole([[0, 0, 0], [0.002, 0.2, 0.002], [0, 0.3, 0]], 0.016, 0.005, trunk, lod, { flare: 0.8, light: [0.8, 1.05] }),
         roots(3, 0.016, 0.04, trunk, lod, 12),
         tierStack(tiers, lod, 23, { star: 0.4, droop: 0.45, wob: 0.006, lo: 0.82 }),
+        core(0.055, 0.09, 0.5, lod),
       );
     }
     case 'arolla': {

@@ -41,8 +41,9 @@ for (const theme of THEMES) {
       worstKey = `${theme.id}/${k}`;
     }
     ok(total <= LIMIT - 1, `${theme.id}/${k}: ${geo} buffers de geometria + ${INSTANCE} da instância = ${total} (deixe 1 de folga: ${LIMIT - 1})`);
-    // Atributos: os do kit (cada um ocupa um lugar, nenhum é matriz), fora o iColor que o `instGeometry` acrescenta, mais os da instância.
-    const attrs = Object.keys(base.attributes).length + INSTANCE_ATTRS;
+    // Atributos: os do kit (cada um ocupa um lugar, nenhum é matriz), fora o iColor que o `instGeometry` acrescenta, mais os da instância
+    // (nas figuras e no rebanho, também a pose de cada uma).
+    const pose = ['iPose', 'iGraze'].filter((k) => g.getAttribute(k)).length, attrs = Object.keys(base.attributes).length + pose + INSTANCE_ATTRS;
     if (attrs > worstAttrs) {
       worstAttrs = attrs;
       worstAttrsKey = `${theme.id}/${k}`;

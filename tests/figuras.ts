@@ -88,8 +88,25 @@ for (const kind of ['steam', 'cart', 'oxcart', 'sled', 'caravan']) {
 }
 
 // Todo tema acha a figura do bicho que pede: nenhum volta calado ao kit de caixas.
-const boxed = new Set<string>();
-for (const t of THEMES) for (const k of [t.animal, ...(t.fauna ?? []).map((f) => f.kind)]) if (k && !hasFigure(k)) boxed.add(k);
+for (const t of THEMES) for (const kind of [t.animals.kind, ...(t.fauna ?? []).map((f) => f.kind)]) ok(hasFigure(kind), `${t.id}: ${kind} sem figura esculpida`);
+
+// Num lote que segue a roda o passo dá a volta inteira: peso ±1 ou ±2 só em roda (o que gira em torno do pivô sobe tanto quanto desce) ou em
+// biela (o pivô de cada vértice). Perna de bicho vai pelo vaivém (`onWheels`, peso ±3), senão gira como hélice.
+for (const [kind, part] of [['steam', 'head'], ['steam', 'car'], ['steam', 'load'], ['cart', 'car'], ['oxcart', 'head']] as [string, VehiclePart][]) for (const d of [0, 1, 2] as const) {
+  const g = vehicleFigure(kind, part, LOOK, d)?.build();
+  if (!g) continue;
+  const p = g.attributes.position, j = g.attributes.joint, spans = new Map<string, [number, number, number]>();
+  let legs = 0;
+  for (let i = 0; i < p.count; i++) {
+    const w = Math.abs(j.getW(i));
+    if (!w) continue;
+    if (w > 2.5) { legs++; continue; }
+    const id = `${j.getX(i).toFixed(5)},${j.getY(i).toFixed(5)}`, dy = p.getY(i) - j.getY(i), s = spans.get(id) ?? [0, 0, 0];
+    spans.set(id, [Math.min(s[0], dy), Math.max(s[1], dy), s[2] + 1]);
+  }
+  for (const [id, [low, high, n]] of spans) if (n > 24) ok(high > -low * 0.7 && -low > high * 0.7, `${kind} ${part} (nível ${d}): em ${id} gira uma coisa que não é roda (${low.toFixed(4)} a ${high.toFixed(4)})`);
+  ok(kind === 'oxcart' ? legs > 0 : !legs, `${kind} ${part} (nível ${d}): ${legs} vértices de perna no vaivém`);
+}
 
 // Os três níveis numa geometria só: os trechos cobrem tudo, sem sobra, e a troca tem folga para não piscar no limite.
 const lods = withLods((d) => beastFigure('cow', d)), parts = lods.userData.lods as { start: number; count: number }[];
@@ -105,7 +122,7 @@ for (let graze = -0.5; graze <= 1.4; graze += 0.13) for (let step = -9; step <= 
   ok(Math.abs(a - graze) <= 0.0011 && Math.abs(turn) < 0.002, `pose (${graze.toFixed(2)}, ${step.toFixed(2)}) volta como (${a.toFixed(3)}, ${b.toFixed(3)})`);
 }
 
-console.log(`figuras: ${BEASTS.length} bichos, ${TOOLS.length} ofícios, ${BOAT_KINDS.length} barcos e 5 veículos; os mais pesados de perto: ${Object.entries(heaviest).map(([f, [n, t]]) => `${f} ${n} ${t}`).join(', ')}${boxed.size ? `; ainda em caixas: ${[...boxed].join(', ')}` : ''}`);
+console.log(`figuras: ${BEASTS.length} bichos, ${TOOLS.length} ofícios, ${BOAT_KINDS.length} barcos e 5 veículos; os mais pesados de perto: ${Object.entries(heaviest).map(([f, [n, t]]) => `${f} ${n} ${t}`).join(', ')}`);
 if (fails) {
   console.error(`${fails} falha(s)`);
   process.exit(1);

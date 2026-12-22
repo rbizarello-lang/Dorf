@@ -228,7 +228,7 @@ function cart(f: Figure, main: string, det: string, folk: Folk, lantern: boolean
 /** Carro de boi: a junta sob a canga, o cabeçalho e o carro de rodas maciças com fueiros e a carga. O carro vai no mesmo kit. */
 function oxcart(f: Figure, main: string, det: string, folk: Folk, kind: 'zebu' | 'ox') {
   // Os bois ficam à frente da origem, o carro atrás, como o comboio de sempre.
-  for (const s of [1, -1]) f.place(56, 0, s * 13.6, 0.86, () => drawBeast(f, kind));
+  for (const s of [1, -1]) f.onWheels(() => f.place(56, 0, s * 13.6, 0.86, () => drawBeast(f, kind)));
   f.limb([[73, 42, -20, 1.9, 1.9], [73, 44, 0, 2.2, 2.2], [73, 42, 20, 1.9, 1.9]], f.pick(3, 4, 5), WOOD);
   f.rod([73, 42, 0], [-2, 27, 0], 1.7, WOOD, 2.2, f.pick(3, 4, 5));
   f.box(60, 3, 32, -31, 25.6, 0, WOOD, { grad: [0.9, 1, 25, 29] });
@@ -252,7 +252,7 @@ function oxcart(f: Figure, main: string, det: string, folk: Folk, kind: 'zebu' |
     for (let i = 0; i < f.pick(0, 3, 6); i++) f.limb([[-58, 33 + (i % 3) * 3, -10 + i * 4, 1.8, 1.8], [-70, 31 + (i % 2) * 5, -11 + i * 4.4, 0.6, 0.6]], 3, i % 2 ? '#9aa646' : '#c8bd62');
     for (const x of [-44, -20]) f.column([[28, 1, 15.6, x], [40, 1, 15.2, x], [48, 1, 7, x]], 6, det, { soft: 50 }, 0, [false, true]);
     // O carreiro a pé, com a vara de ferrão, ao lado da junta.
-    person(f, folk, { hands: [[8, 30, 4], [1.5, 16.5, -9.6]] }, 26, 0, 25, 1.25, det);
+    f.onWheels(() => person(f, folk, { walk: true, hands: [[8, 30, 4], [1.5, 16.5, -9.6]] }, 26, 0, 25, 1.25, det));
     f.rod([24, 34, 32], [70, 60, 22], 0.6, WOOD);
   }
 }

@@ -206,8 +206,8 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       return parts(
         stem, arms,
         roots(3, 0.022, 0.05, trunk, lod, 16),
-        crown(0.11, [0, 0.443, 0], 500, lod, { s: [1.35, 0.69, 1.35], flat: 0.13, light: [0.82, 1.14], sprigs: 2, sprig: 0.45, up: 0.6 }),
-        tips.map(([x, z], i) => crown(0.068, [x * 0.132, 0.394, z * 0.132], 501 + i, lod, { s: [1.1, 0.8, 1.1], light: [0.7, 1.04], sprigs: 0 })),
+        crown(0.11, [0, 0.443, 0], 500, lod, { s: [1.35, 0.69, 1.35], flat: 0.13, light: [0.82, 1.14], sprigs: 2, sprig: 0.45, up: 0.6, mid: 2 }),
+        tips.map(([x, z], i) => crown(0.068, [x * 0.132, 0.394, z * 0.132], 501 + i, lod, { s: [1.1, 0.8, 1.1], light: [0.7, 1.04], sprigs: 0, mid: 1.25 })),
       );
     }
     case 'plane': {

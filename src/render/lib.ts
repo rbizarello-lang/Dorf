@@ -74,10 +74,10 @@ export interface Part {
   grad?: [number, number, number, number];
   /** Faixas de valor: a peça é fatiada nos planos horizontais `ys` e cada faixa (de baixo para cima) leva o fator `f` (telhas, base de pedra). */
   bands?: { ys: number[]; f: number[] };
-  /** Normais suaves: a parte é soldada por posição e a luz corre por ela sem quina (tufo de copa, tronco). Sem `bands`. */
-/** Centro da massa: a normal de cada vértice sai dele (a luz corre pela copa inteira, e não folha a folha), com um terço da normal da face. */
+  /** Centro da massa: a normal de cada vértice sai dele (a luz corre pela copa inteira, e não folha a folha), com um terço da normal da face. */
   dome?: readonly [number, number, number];
-    round?: boolean;
+  /** Normais suaves: a parte é soldada por posição e a luz corre por ela sem quina (tufo de copa, tronco). Sem `bands`. */
+  round?: boolean;
   /** Fica na casa leve de longe mesmo sendo um fio (`farParts`): a cruzeta clara sobre o vidro aceso ainda se lê. */
   farKeep?: boolean;
 }
@@ -3569,7 +3569,7 @@ function specialsFor(theme: Theme, walls: string, roofs: string) {
     'special:lighthouse': ofi.lighthouseGeometry(PRIMS, c),
     well: ofi.wellGeometry(PRIMS, c),
     logs: ofi.lumberGeometry(PRIMS, c),
-    ...(gardenStudy ? { woodpile: woodpileGeometry(wood) } : {}),
+    woodpile: woodpileGeometry(wood),
     fence: ofi.pastureGeometry(PRIMS, c, flagGeo(0.07, 0.038, 0.14)),
     mureta: ofi.muretaGeometry(PRIMS, MURETA_LEN),
     apiary: ofi.apiaryGeometry(PRIMS, c),
@@ -3580,7 +3580,7 @@ function specialsFor(theme: Theme, walls: string, roofs: string) {
   };
 }
 
-/** Pilha de toras do quintal (`?jardins=vivos`). */
+/** Pilha de toras do quintal, onde o galpão não cabe (com `?jardins=vivos`, sempre). */
 function woodpileGeometry(wood: Col) {
   return kit(Array.from({ length: 5 }, (_, i) => {
     const row = i < 3 ? 0 : 1, z = row === 0 ? (i - 1) * 0.019 : (i - 3.5) * 0.019;
@@ -3889,6 +3889,7 @@ export class Lib {
     // As moitas em tufos (`bushParts`) ficam com o alisamento das árvores de miniatura, para os lóbulos aparecerem.
     set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, false, ug?.bushAccent)), MINI_SOFT)));
     this.farGeos.set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, true, ug?.bushAccent)), MINI_SOFT)));
+    set('rock', kit([{ geo: new THREE.DodecahedronGeometry(0.04, 0).scale(1, 0.6, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     this.farGeos.set('rock', kit([{ geo: new THREE.OctahedronGeometry(0.042, 0).scale(1, 0.55, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     // Relevo decorativo (Theme.relief): serra e morro, com a versão leve no mesmo molde das árvores.
     if (theme.relief && theme.relief.amp > 0) {

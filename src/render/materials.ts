@@ -720,6 +720,8 @@ function fireMaterial() {
 
 /** Pose das figuras (`iPose`): passos por radiano do pasto e o menor ângulo que cabe. */
 const POSE_GRAZE = 500, POSE_LOW = 0.5;
+/** Amplitude (rad) da perna do bicho que puxa num lote que segue a roda (`Figure.onWheels`). */
+const HITCH_SWING = 0.42;
 /** Junta o ângulo do pasto (−0,5 a ~1,5 rad) e o do passo (qualquer, em volta) num número só. */
 export const packPose = (graze: number, step: number) => {
   const turn = step / (Math.PI * 2) + 0.5;
@@ -792,7 +794,9 @@ function decoMaterial(o: DecoOpts) {
     m.positionNode = displaced((p, t, now) => {
       const packed: N = now ? pose.z : pose.w;
       const graze = floor(packed).div(POSE_GRAZE).sub(POSE_LOW), step = fract(packed).sub(0.5).mul(Math.PI * 2);
-      const angle = graze.mul(joint.z).add(step.mul(joint.w));
+      // Peso 3 (as rodas têm 1 ou 2): perna de bicho num lote que segue a roda (`Figure.onWheels`): vaivém no lugar da volta inteira.
+      const swing: N = select(abs(joint.w).greaterThan(2.5), sin(step.mul(2)).mul(joint.w).mul(HITCH_SWING / 3), step.mul(joint.w));
+      const angle = graze.mul(joint.z).add(swing);
       const d = positionGeometry.xy.sub(joint.xy), c = cos(angle).sub(1), s = sin(angle);
       const forward = d.x.mul(c).add(d.y.mul(s)), up = d.y.mul(c).sub(d.x.mul(s));
       return vec3(pose.x.mul(forward), length(pose.xy).mul(up), pose.y.mul(forward)).add(flagFlap(p, t, w, side, inst, now));

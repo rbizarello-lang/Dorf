@@ -2546,8 +2546,8 @@ export class World {
   }
 
   /**
-   * Versão leve de longe: arbustos, pedras, serras, plantações (O6) e as árvores sem miniatura trocam de forma no lote inteiro
-   * (`Lib.farGeo`, `Pool.retarget`: mesmas instâncias e cores, sem lote novo). As árvores de miniatura não: o lote delas é sempre
+   * Versão leve de longe: pedras, serras, plantações (O6), capim, flores e as árvores sem miniatura trocam de forma no lote inteiro
+   * (`Lib.farGeo`, `Pool.retarget`: mesmas instâncias e cores, sem lote novo). As árvores de miniatura e os arbustos não: o lote deles é sempre
    * o de longe. A metade fina das plantas (`~`) fica de fora: a essa distância ela já está escondida.
    */
   private farTrees = false;
