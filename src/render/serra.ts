@@ -136,11 +136,13 @@ function triangulate(field: (x: number, z: number) => number, count: number): { 
   const pts: Point[] = [];
   const used = new Uint8Array(W * W);
   // Barra: em cada rumo, o último ponto em que o campo ainda sobe.
-  const RIM = 16;
+  // De perto ela é miúda e torta: onde o chão desce o pé fica à vista, e com lados compridos lia como um polígono recortado.
+  const RIM = count > FAR_POINTS ? 34 : 16, rough = count > FAR_POINTS ? 1 : 0;
   for (let k = 0; k < RIM; k++) {
-    const a = (k / RIM) * Math.PI * 2 + 0.1, c = Math.cos(a), n = Math.sin(a);
+    const a = ((k + (jit() - 0.5) * 0.5 * rough) / RIM) * Math.PI * 2 + 0.1, c = Math.cos(a), n = Math.sin(a);
     let r = 0.68;
     while (r > 0.2 && field(c * r, n * r) <= 0) r -= 0.01;
+    r *= 1 - rough * (0.03 + 0.03 * vnoise(c * 4 + 5, n * 4) + 0.045 * jit());
     pts.push({ x: c * r, y: -SINK, z: n * r });
   }
   let top = 0;
@@ -189,7 +191,7 @@ const shape = (form: SerraForm) => (x: number, z: number) => {
   return h < FOOT_LINE ? FOOT_LINE - (FOOT_LINE - h) * (form === 'alpina' ? ALP_DIVE : DIVE) : h;
 };
 const edges = new Map<SerraForm, number[]>();
-const NEAR_POINTS = 372, FAR_POINTS = 112;
+const NEAR_POINTS = 380, FAR_POINTS = 112;
 const cache = new Map<string, ReturnType<typeof triangulate>>();
 
 /** Quanto do vértice é a normal do campo (o resto é a da face: um pouco dos planos da escultura continua à vista). */
