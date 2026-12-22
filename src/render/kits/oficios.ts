@@ -154,13 +154,21 @@ export function siloGeometry(P: Prims, c: OficioColors) {
 }
 
 /** Poço da praça: anel de pedras, a água funda, os esteios, o sarilho com manivela, a corda com o balde e o telhadinho. */
-export function wellGeometry(P: Prims, c: OficioColors) {
+export function wellGeometry(P: Prims, c: OficioColors, far = false) {
   const { add, done } = bench(P);
-  for (let row = 0; row < 2; row++) for (let i = 0; i < 9; i++) {
-    const a = ((i + row * 0.5) / 9) * Math.PI * 2, k = 0.86 + ((i * 5 + row * 3) % 4) * 0.09;
-    add(P.jitter(P.box(0.0185, 0.0108, 0.0085), 0.0016, 40 + i + row * 9).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * 0.0245, row * 0.0106, Math.sin(a) * 0.0245), tone(c.stone, k));
+  if (far) {
+    add(P.cyl(0.0285, 0.029, 0.0215, 7), tone(c.stone, 0.94));
+    add(P.cyl(0.021, 0.021, 0.022, 5), '#2f4654');
+    for (const s of [-1, 1]) add(P.box(0.0042, 0.066, 0.0042, s * 0.0235, 0.006, 0), c.wood);
+    add(prism(0.056, 0.022, 0.064, 0.069, 0, 0, true), c.roof, { grad: [0.84, 1.08, 0.069, 0.09] });
+    return done();
   }
-  add(P.cyl(0.021, 0.021, 0.011, 9), '#2f4654');
+  add(P.cyl(0.0275, 0.0285, 0.0112, 9), tone(c.stone, 0.88));
+  for (let i = 0; i < 9; i++) {
+    const a = ((i + 0.5) / 9) * Math.PI * 2, k = 0.86 + ((i * 5 + 3) % 4) * 0.09;
+    add(P.jitter(P.box(0.0185, 0.0108, 0.0085), 0.0016, 49 + i).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * 0.0245, 0.0106, Math.sin(a) * 0.0245), tone(c.stone, k));
+  }
+  add(P.cyl(0.021, 0.021, 0.0125, 9), '#2f4654');
   for (const s of [-1, 1]) add(P.box(0.0042, 0.066, 0.0042, s * 0.0235, 0.006, 0), c.wood);
   add(P.cyl(0.0036, 0.0036, 0.052, 6).rotateZ(Math.PI / 2).translate(0.03, 0.05, 0), tone(c.wood, 1.2));
   add(P.strut([0.0305, 0.05, 0], [0.0305, 0.041, 0.004], 0.0017), IRON);
@@ -171,17 +179,22 @@ export function wellGeometry(P: Prims, c: OficioColors) {
 }
 
 /** Mureta de quintal em pedra seca: uma fiada de pedras soltas e a capa de lajes desencontradas. A cor da instância tinge a pedra. */
-export function muretaGeometry(P: Prims, len: number) {
+export function muretaGeometry(P: Prims, len: number, far = false) {
   const { add, done } = bench(P);
+  if (far) {
+    add(P.box(len, 0.0145, 0.013), new THREE.Color().setScalar(0.9), { tint: 1 });
+    add(P.box(len + 0.004, 0.0056, 0.0165, 0, 0.0142, 0), new THREE.Color().setScalar(0.98), { tint: 1 });
+    return done();
+  }
   let x = -len / 2;
-  for (let i = 0; i < 6; i++) {
-    const w = (len / 6) * [1.16, 0.84, 1.08, 0.92, 1.1, 0.9][i];
+  for (let i = 0; i < 4; i++) {
+    const w = (len / 4) * [1.12, 0.84, 1.1, 0.94][i];
     add(P.jitter(P.box(w - 0.0012, 0.0135 + (i % 3) * 0.0012, 0.0125 + ((i * 2) % 3) * 0.001, x + w / 2, 0, 0), 0.0018, 60 + i), new THREE.Color().setScalar(0.82 + ((i * 5) % 4) * 0.065), { tint: 1 });
     x += w;
   }
   x = -len / 2 - 0.002;
-  for (let i = 0; i < 5; i++) {
-    const w = ((len + 0.004) / 5) * [0.9, 1.14, 0.96, 1.08, 0.92][i];
+  for (let i = 0; i < 3; i++) {
+    const w = ((len + 0.004) / 3) * [0.92, 1.12, 0.96][i];
     add(P.jitter(P.box(w - 0.0008, 0.0056, 0.0165, x + w / 2, 0.0142, (i % 2 ? 1 : -1) * 0.0006), 0.0013, 80 + i), new THREE.Color().setScalar(0.94 + (i % 3) * 0.05), { tint: 1 });
     x += w;
   }

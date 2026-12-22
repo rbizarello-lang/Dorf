@@ -465,7 +465,8 @@ export function miniTree(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
     out.push(bole([[0, 0, 0], [0, 0.16, 0]], geo === 'arolla' ? 0.024 : 0.016, 0.008, trunk, lod));
   }
   const faces = (p: Part) => (p.geo.index?.count ?? p.geo.attributes.position.count) / 3;
-  let room = Math.min(18, 110 - out.reduce((n, p) => n + faces(p), 0));
+  // Um galho só, o mais grosso: três por árvore custavam 8% dos triângulos do mapa inteiro de 300 peças, a uma distância em que não se veem.
+  let room = Math.min(6, 110 - out.reduce((n, p) => n + faces(p), 0));
   const branches = list.filter((p) => FAR_BOUGH.has(p)).sort((a, b) => FAR_BOUGH.get(b)! - FAR_BOUGH.get(a)!);
   for (const branch of branches) {
     const cost = faces(branch);

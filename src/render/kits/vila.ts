@@ -148,7 +148,7 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
       const pots: [number, number, number, number][] = [[-0.013, 0.004, 0.0062, 0.009], [0.002, -0.006, 0.0052, 0.0075], [0.014, 0.006, 0.0046, 0.0065]];
       pots.forEach(([x, z, r, h], i) => {
         // Vaso de barriga com a borda virada.
-        parts.push({ geo: lathe([[r * 0.62, 0], [r * 0.95, h * 0.5], [r * 0.84, h * 0.84], [r * 1.06, h * 0.86], [r * 1.02, h], [0, h * 0.94]], 7).translate(x, 0, z), color: clay, grad: [0.78, 1.1, 0, h] });
+        parts.push({ geo: lathe([[r * 0.62, 0], [r * 0.95, h * 0.5], [r * 0.84, h * 0.84], [r * 1.05, h], [0, h * 0.94]], 7).translate(x, 0, z), color: clay, grad: [0.78, 1.1, 0, h] });
         parts.push(i === 1
           ? tuft(r * 0.95, [x, h + 0.0075, z], 0x7c, 0, { small: true, s: [1, 1.7, 1], flat: 0.1 })
           : tuft(r * 1.25, [x, h + r * 0.6, z], 0x7a + i, 0, { small: true, s: [1, 0.85, 1], flat: 0.1 }));

@@ -100,9 +100,8 @@ export function tulipParts(shoot = false, far = false): Part[] {
     [0.004, -0.004, 1.72, 0.77, '#557a47'],
     [-0.002, 0.004, -1.6, 0.81, '#7c9a5c'],
     [-0.007, -0.003, 2.24, 0.55, '#587b3f'],
-    [0.004, 0.007, -0.73, 0.62, '#527344'],
   ];
-  const parts: Part[] = (shoot || far ? leaves.slice(0, 3) : leaves).map(([x, z, angle, size, color]) => {
+  const parts: Part[] = leaves.slice(0, shoot || far ? 3 : 5).map(([x, z, angle, size, color]) => {
     const foot: V3 = [0, 0.006, 0], tip: V3 = [0.025, 0.036, 0];
     const mid: V3 = [0.011, 0.025, 0], left: V3 = [0.009, 0.018, -0.010], right: V3 = [0.009, 0.018, 0.010];
     // De longe, metade das folhas, cada uma num losango duas vezes mais largo: cobrem o mesmo chão.
@@ -124,18 +123,21 @@ export function tulipParts(shoot = false, far = false): Part[] {
       return [r * k * scale * Math.cos(a), stem + (h + (i % 2 ? 0 : tip)) * scale, r * k * scale * Math.sin(a)];
     });
     const rim = far ? ring(0.0155, 0.0285) : ring(0.0112, 0.026, 0.0075);
-    const belly = far ? rim : ring(0.0142, 0.0095);
+    const belly = ring(0.0142, 0.0095);
     const base: V3 = [0, stem, 0], inside: V3 = [0, stem + 0.007 * scale, 0];
     const outer: number[] = [], inner: number[] = [];
     for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides;
-      outer.push(...base, ...belly[i], ...belly[j]);
-      if (belly !== rim) outer.push(...belly[i], ...rim[i], ...rim[j], ...belly[i], ...rim[j], ...belly[j]);
-      inner.push(...rim[i], ...inside, ...rim[j]);
+      if (far) outer.push(...base, ...rim[i], ...rim[j]);
+      else {
+        // O fundo do copo não se vê de cima e fica aberto; a boca escura só liga os três vales, por baixo das pontas.
+        outer.push(...belly[i], ...rim[i], ...rim[j], ...belly[i], ...rim[j], ...belly[j]);
+        if (i % 2) inner.push(...rim[i], ...inside, ...rim[(i + 2) % sides]);
+      }
     }
     const pose = (g: THREE.BufferGeometry) => g.rotateZ(tilt).rotateY(yaw).translate(x, 0, z);
     if (!far) parts.push({ geo: pose(new THREE.CylinderGeometry(0.0015, 0.0025, stem + 0.001, 3, 1, true).translate(0, stem / 2, 0)), color: '#547444' });
-    parts.push({ geo: pose(geo(outer)), color: '#fff', tint: 1, round: !far, grad: [far ? 0.64 : 0.74, far ? 0.98 : 1.14, stem, stem + 0.032 * scale] });
+    parts.push({ geo: pose(geo(outer)), color: '#fff', tint: 1, round: !far, grad: [far ? 0.75 : 0.74, far ? 1.13 : 1.14, stem, stem + 0.032 * scale] });
     if (!far) parts.push({ geo: pose(geo(inner)), color: '#e4e4e4', tint: 1, round: true, grad: [0.6, 1.1, stem + 0.005 * scale, stem + 0.032 * scale] });
   }
   return parts;

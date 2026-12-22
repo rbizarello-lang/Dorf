@@ -708,26 +708,30 @@ export function grassParts(geo: GrassGeo | undefined, far = false): Part[] {
     }
     default:
       // Tufo do prado: folhas finas e curvas de alturas diferentes, da cor do pasto (o tufo de quatro lanças escuras lia como espeto).
-      return G(far ? 4 : 9, (i) => blade(0.026 + ((i * 5) % 4) * 0.0055, 0.0021, 0.01 + (i % 3) * 0.006, i * (far ? 1.6 : 2.4), far, at(i, 0.0035 + (i % 3) * 0.003), 0.5), [0.8, 1.26, 0, 0.042]);
+      return G(far ? 4 : 7, (i) => blade(0.026 + ((i * 5) % 4) * 0.0055, 0.0021, 0.01 + (i % 3) * 0.006, i * (far ? 1.6 : 2.4), far, at(i, 0.0035 + (i % 3) * 0.003), 0.5), [0.8, 1.26, 0, 0.042]);
   }
 }
 
-/** Uma flor aberta: haste, corola de `n` pétalas em taça e o olho. De longe, a corola é uma pinta de duas faces. */
-function bloomAt(at: V3, r: number, n: number, cup: number, yaw: number, far: boolean, eye: Col, foot: V3 = [at[0] * 0.6, 0, at[2] * 0.6]): Part[] {
+/** Uma flor aberta: haste, corola de `n` pétalas em taça e o olho. `small`: pétala de uma face só. De longe, a corola é uma pinta de duas faces. */
+function bloomAt(at: V3, r: number, n: number, cup: number, yaw: number, far: boolean, eye: Col, foot: V3 = [at[0] * 0.6, 0, at[2] * 0.6], small = false): Part[] {
   const [x, y, z] = at;
   if (far) return [{ geo: flat([x - r, y, z], [x, y + r * 0.4, z + r], [x + r, y, z], [x - r, y, z], [x + r, y, z], [x, y + r * 0.4, z - r]), color: '#fff', tint: 1 }];
   const petals: V3[] = [], w = Math.sin(Math.PI / n) * 0.96;
   for (let i = 0; i < n; i++) {
     const a = yaw + (i / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), k = r * (0.92 + (i % 2) * 0.12);
+    if (small) {
+      petals.push([x, y, z], [x + c * k - s * k * w * 0.8, y + cup, z + s * k + c * k * w * 0.8], [x + c * k + s * k * w * 0.8, y + cup, z + s * k - c * k * w * 0.8]);
+      continue;
+    }
     // Pétala em pipa: nasce no miolo, alarga a dois terços e fecha numa ponta um pouco caída.
     const l: V3 = [x + c * k * 0.68 - s * k * w, y + cup * 0.72, z + s * k * 0.68 + c * k * w], q: V3 = [x + c * k * 0.68 + s * k * w, y + cup * 0.72, z + s * k * 0.68 - c * k * w];
     petals.push([x, y, z], l, q, l, [x + c * k, y + cup * 0.86, z + s * k], q);
   }
-  const er = r * 0.27, ey = y + cup * 0.3;
+  const er = r * (small ? 0.34 : 0.27), ey = y + cup * (small ? 0.62 : 0.3);
   return [
     { geo: flat([foot[0] - 0.0009, 0, foot[2]], [foot[0] + 0.0009, 0, foot[2]], [x, y, z]), color: LEAF },
     { geo: flat(...petals), color: '#fff', tint: 1, grad: [0.8, 1.08, y, y + Math.max(0.002, cup)] },
-    { geo: flat([x - er, ey, z - er], [x, ey + er, z], [x + er, ey, z - er], [x + er, ey, z - er], [x, ey + er, z], [x, ey, z + er * 1.2], [x, ey, z + er * 1.2], [x, ey + er, z], [x - er, ey, z - er]), color: eye },
+    { geo: small ? flat([x - er, ey, z - er * 0.6], [x, ey, z + er], [x + er, ey, z - er * 0.6]) : flat([x - er, ey, z - er], [x, ey + er, z], [x + er, ey, z - er], [x + er, ey, z - er], [x, ey + er, z], [x, ey, z + er * 1.2], [x, ey, z + er * 1.2], [x, ey + er, z], [x - er, ey, z - er]), color: eye },
   ];
 }
 
@@ -740,9 +744,9 @@ export function flowerParts(geo: FlowerGeo | undefined, far = false): Part[] {
       const parts: Part[] = [];
       for (let i = 0; i < 5; i++) {
         const a = i * 2.4 + 0.3, d = i ? 0.017 + (i % 3) * 0.009 : 0;
-        parts.push(...bloomAt([Math.cos(a) * d, 0.017 + ((i * 3) % 5) * 0.0032, Math.sin(a) * d], 0.0088 + (i % 2) * 0.0014, 5, 0.0036, i * 1.3, far, '#f0c64a'));
+        parts.push(...bloomAt([Math.cos(a) * d, 0.017 + ((i * 3) % 5) * 0.0032, Math.sin(a) * d], 0.0088 + (i % 2) * 0.0014, 5, 0.0036, i * 1.3, far, '#f0c64a', undefined, i % 2 === 0));
       }
-      for (let i = 0; i < (far ? 2 : 5); i++) parts.push(leafAt(i * 1.9 + 1.1, 0.018, 0.0045, 0.009, [Math.cos(i * 2.4) * 0.006, 0, Math.sin(i * 2.4) * 0.006]));
+      for (let i = 0; i < (far ? 2 : 3); i++) parts.push(leafAt(i * 1.9 + 1.1, 0.018, 0.0045, 0.009, [Math.cos(i * 2.4) * 0.006, 0, Math.sin(i * 2.4) * 0.006]));
       return parts;
     }
     case 'stalk': {

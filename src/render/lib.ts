@@ -3549,9 +3549,11 @@ function fishingGeometries(theme: Theme) {
 /** Comprimento do trecho de mureta (`mureta`): o `tileBuilder` estica o trecho pela escala em x. */
 export const MURETA_LEN = 0.14;
 
+const oficioColors = (theme: Theme, wall: string, roof: string): ofi.OficioColors => ({ wall, roof, wood: theme.trunk, stone: theme.rock, win: theme.window, door: DOOR });
+
 function specialsFor(theme: Theme, walls: string, roofs: string) {
   const wood = theme.trunk;
-  const c: ofi.OficioColors = { wall: walls, roof: roofs, wood, stone: theme.rock, win: theme.window, door: DOOR };
+  const c = oficioColors(theme, walls, roofs);
   const station: Part[] = [
     { geo: box(0.2, 0.012, 0.06), color: '#9a9082' },
     ...[-0.06, 0.06].flatMap((x) => [0.018, -0.018].map((z) => ({ geo: box(0.004, 0.05, 0.004, x, 0.012, z), color: wood }))),
@@ -3875,6 +3877,8 @@ export class Lib {
     if (theme.crops.some((c) => c.style === 'icefield')) set('icecamp', inv.iceCampGeometry(PRIMS));
     if (theme.iceFields && theme.crops.some((c) => c.style === 'icefield')) set('icehole', inv.iceHoleGeometry(PRIMS));
     const sp = specialsFor(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);
+    this.farGeos.set('mureta', ofi.muretaGeometry(PRIMS, MURETA_LEN, true));
+    this.farGeos.set('well', ofi.wellGeometry(PRIMS, oficioColors(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]), true));
     for (const [k, g] of Object.entries(sp)) set(k, g);
     if (theme.mill === 'granary') set('mill', sp.granary);
     // Sub-bosque com forma por tema (`Theme.undergrowth`, kits/flora.ts); sem o campo, as formas de sempre. As chaves não mudam.

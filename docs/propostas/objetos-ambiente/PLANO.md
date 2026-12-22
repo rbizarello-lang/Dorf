@@ -2,6 +2,7 @@
 >
 > - Tudo fica atrás de chave, desligado por padrão: `?figuras=novo` (ovelha, cabra, apoio das patas, folga no curral e penumbra, também para a vaca), `?folhagem=nova` (árvores e arbustos) e `?ambiente=novo` (rastro da chuva). Sem as chaves a vaca da Holanda sai como na main.
 > - A fumaça translúcida do estudo já tinha entrado na main (#266). As nuvens foram redesenhadas depois (#286 e #289), e o ajuste do estudo saiu.
+> - **Atualização (22/12/2026).** A frente `docs/propostas/figuras/` refez as figuras e a vegetação por cima deste estudo e as ligou por padrão. A chave das figuras agora é `?figuras=base` (volta às de antes) e `?folhagem` saiu. Só `?ambiente=novo` continua como está escrito acima.
 > - O caderno 03 (ramos, folhas e copas) veio junto, mas o Astra não chegou a escrever o plano dele. O texto abaixo cobre os cadernos 01 e 02, com as medidas dele na RTX 3060, anteriores à vinda.
 
 # Retalhos · Objetos vivos e ambiente

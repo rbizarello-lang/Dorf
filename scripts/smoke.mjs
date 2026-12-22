@@ -151,7 +151,10 @@ const BUDGET = {
     cortes: [0, 0],
     // Baixados em 21/12/2026, quando o recorte justo dos blocos virou padrão: na mesma `main`, 244 → 234 chamadas e 3,22 → 3,09 milhões.
     'draw calls de perto': [234, 269],
-    'triângulos de perto': [3093943, 3558000],
+    // Em 22/12/2026 (docs/propostas/figuras/RELATORIO.md) gente, bichos, barcos, veículos, árvores, flores e ofícios foram esculpidos, a
+    // pedido do Roger: de perto, 3,05 → 3,82 milhões (+25%) na mesma cena, e o mapa inteiro 1,40 → 1,53 milhão (+9%, dentro do teto de
+    // antes). A folga do teto é menor que os 15% de costume, para a próxima frente não crescer por cima sem ver.
+    'triângulos de perto': [3815268, 4100000],
   },
   baixa300: {
     'programas de shader': [29, 34],
