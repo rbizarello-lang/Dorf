@@ -1,15 +1,15 @@
 import * as THREE from 'three/webgpu';
-import { Break, Discard, Fn, If, Loop, attribute, cameraPosition, dot, exp, float, frameId, interleavedGradientNoise, max, mix, normalWorld, normalize, positionWorld, screenCoordinate, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Break, Discard, Fn, If, Loop, attribute, cameraPosition, dot, exp, float, frameId, int, interleavedGradientNoise, max, mix, normalWorld, normalize, positionLocal, positionWorld, screenCoordinate, smoothstep, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boardClarity } from './boardClarity';
-import { CLOUD_SLOTS, boardClear, cloudLayout, edgeFade, screenClear, wrapUnit } from './cloudLayout';
+import { CLOUD_SLOTS, boardClear, cloudLayout, edgeFade, screenClear, wrapUnit, type CloudSpot } from './cloudLayout';
 import { GROUND_EXTENT, groundMap } from './groundMap';
-import { instGeometry, setInstColor } from './lib';
 import { CLOUD_BASE, CLOUD_TOP, U, cloudPuff, noiseTex } from './materials';
 import { WIND_SPEED } from '../core/worldRhythm';
 
 // Nuvens: cúmulos de miniatura que aparecem quando a câmera se afasta além do enquadramento de jogo, numa cena própria que o
-// pós-processamento compõe por cima (post.ts). Cada forma é uma superfície só (esferas fundidas, base chata), em InstancedMesh.
+// pós-processamento compõe por cima (post.ts). Cada forma é uma superfície só (esferas fundidas, base chata), e o céu inteiro é uma
+// malha só: 1 draw call, com o lugar e a força de cada nuvem em uniformes (`PLACE`, `POWER`).
 // Andam com o vento numa caixa em volta da ilha e se recolhem, inteiras, antes de cobrir o tabuleiro na tela (cloudLayout.ts).
 // O material não mistura (`NoBlending`): com o teste de profundidade, só a superfície mais perto fica em cada pixel, e os calombos
 // não somam opacidade uns sobre os outros. O que ele escreve é cor já multiplicada pelo alfa, como a composição espera.
@@ -182,31 +182,55 @@ function puffGeometry(balls: [number, number, number, number][]) {
   return g;
 }
 
+/** Centro no mundo (xyz) e tamanho (w, 0 = recolhida) de cada nuvem, e quanto ela aparece. */
+const PLACE = uniformArray(Array.from({ length: CLOUD_SLOTS }, () => new THREE.Vector4()), 'vec4');
+const POWER = uniformArray(new Array<number>(CLOUD_SLOTS).fill(0), 'float');
+
+/** Todas as nuvens numa geometria só, já giradas e na proporção: o vértice sabe a sombra (x), o tom (y) e o lugar (z) da nuvem dele. */
+function skyGeometry(spots: readonly CloudSpot[]) {
+  const shapes = SHAPES.map(puffGeometry);
+  const parts = spots.map((s, i) => {
+    const g = shapes[i % shapes.length].clone().scale(1, TALL, 1).rotateY(s.yaw);
+    const shade = g.getAttribute('shade');
+    const cloud = new Float32Array(shade.count * 3);
+    for (let v = 0; v < shade.count; v++) cloud.set([shade.getX(v), s.tone, i], v * 3);
+    g.deleteAttribute('shade');
+    return g.setAttribute('cloud', new THREE.BufferAttribute(cloud, 3));
+  });
+  const sky = mergeGeometries(parts);
+  for (const g of [...shapes, ...parts]) g.dispose();
+  return sky;
+}
+
 function puffMaterial() {
   const m = new THREE.MeshBasicNodeMaterial({ blending: THREE.NoBlending, premultipliedAlpha: true });
+  const slot = int((attribute('cloud', 'vec3') as N).z.add(0.5));
+  const place = PLACE.element(slot) as N;
+  m.positionNode = positionLocal.mul(place.w).add(place.xyz);
+  const power = varying(POWER.element(slot) as N) as N;
   m.colorNode = Fn(() => {
     const n = normalize(normalWorld);
     const view = normalize(cameraPosition.sub(positionWorld));
-    const inst = attribute('iColor', 'vec3');
+    const cloud = attribute('cloud', 'vec3') as N;
     // Pinceladas largas: o ruído quebra a passagem do sol para a sombra, como tinta.
     const dab = texture(noiseTex, positionWorld.xz.add(positionWorld.y).mul(0.23)).a.sub(0.5);
     const lit = smoothstep(-0.25, 0.8, dot(n, U.sunDir.normalize()).add(dab.mul(0.35)));
     const sky = vec3(0.84, 0.95, 1.14).mul(CL.sky as N).mul(n.y.mul(0.3).add(1));
     const bounce = CL.ground.mul(smoothstep(0.2, -0.7, n.y));
     // De noite, um azul escuro discreto.
-    const col = sky.add(vec3(1.1, 1, 0.9).mul(CL.sun as N).mul(lit.mul(1.1).add(0.05))).add(bounce).mul(attribute('shade', 'float')).mul(inst.y).mul(dab.mul(0.07).add(1)).mul(mix(vec3(1), vec3(0.45, 0.58, 0.85), U.night));
+    const col = sky.add(vec3(1.1, 1, 0.9).mul(CL.sun as N).mul(lit.mul(1.1).add(0.05))).add(bounce).mul(cloud.x).mul(cloud.y).mul(dab.mul(0.07).add(1)).mul(mix(vec3(1), vec3(0.45, 0.58, 0.85), U.night));
     // Borda macia pelo ângulo com a vista e um véu leve no corpo todo.
     const soft = smoothstep(0.02, 0.68, max(dot(n, view), 0));
-    return vec4(col, soft.mul(inst.x).mul(float(1).sub(U.night.mul(0.3))));
+    return vec4(col as N, soft.mul(power).mul(float(1).sub(U.night.mul(0.3))));
   })();
   return m;
 }
 
-/** O céu de nuvens do mundo: a malha (ou as malhas) vai na cena das nuvens e `update` a move. */
+/** O céu de nuvens do mundo: a malha vai na cena das nuvens e `update` a move. */
 export class CloudSky {
   readonly group = new THREE.Group();
   private volumeMesh: THREE.Mesh | null = null;
-  private puffs: THREE.InstancedMesh[] = [];
+  private sky: THREE.Mesh | null = null;
   private spots = cloudLayout();
   private center = new THREE.Vector2();
   private half = 0;
@@ -218,15 +242,10 @@ export class CloudSky {
       this.group.add(this.volumeMesh);
       return;
     }
-    const mat = puffMaterial();
-    for (const balls of SHAPES) {
-      const cap = Math.ceil(CLOUD_SLOTS / SHAPES.length);
-      const mesh = new THREE.InstancedMesh(instGeometry(puffGeometry(balls), cap), mat, cap);
-      mesh.frustumCulled = false;
-      mesh.visible = false;
-      this.puffs.push(mesh);
-      this.group.add(mesh);
-    }
+    this.sky = new THREE.Mesh(skyGeometry(this.spots), puffMaterial());
+    this.sky.frustumCulled = false;
+    this.sky.visible = false;
+    this.group.add(this.sky);
   }
 
   /**
@@ -234,7 +253,7 @@ export class CloudSky {
    * O movimento sai do vento do mundo, então a foto e o vídeo congelam e repetem as nuvens junto com o resto.
    */
   update(dt: number, camera: THREE.Camera, target: THREE.Vector3, dist: number, isle: { x: number; z: number; r: number } | null, cells: readonly { x: number; z: number }[], dry: boolean) {
-    if (!this.volumeMesh && !this.puffs.length) this.build();
+    if (!this.volumeMesh && !this.sky) this.build();
     const fade = CL.fade.value;
     if (this.volumeMesh) {
       this.volumeMesh.visible = fade > 1e-3;
@@ -257,7 +276,7 @@ export class CloudSky {
     const cover = U.clouds.value;
     const count = (dry ? 8 : 15) + THREE.MathUtils.clamp((cover - 0.16) / 0.14, 0, 1);
     const strength = Math.sqrt(fade) * Math.min(1, cover / 0.16) * (dry ? 0.6 : 0.95);
-    const shown = this.puffs.map(() => false);
+    let shown = false;
     // A vaga mais longe fica a uma casa (1,73) da peça mais longe; `c.r` já tem uma unidade de folga.
     const bound = { x: c.x, z: c.z, r: c.r + 1.9 };
     const look = { x: target.x, z: target.z, r: dist * 0.08 };
@@ -272,27 +291,14 @@ export class CloudSky {
       const r = s.r * (dry ? 0.85 : 1);
       let k2 = strength > 1e-3 ? edgeFade(s.u, s.v) * THREE.MathUtils.clamp(count - i, 0, 1) : 0;
       if (k2 > 0) k2 *= Math.min(boardClear(camera.position, tmpPos, r, r * TALL * 0.7, bound, cells, 2.2), screenClear(camera.position, tmpPos, r, r * TALL * 0.7, look, 2.5));
-      const mesh = this.puffs[i % this.puffs.length];
-      const j = Math.floor(i / this.puffs.length);
       // Encolhe e some junto, inteira.
       const size = k2 > 0.004 ? r * (0.6 + 0.4 * k2) : 0;
-      tmpMat.compose(tmpPos, tmpQuat.setFromAxisAngle(UP, s.yaw), tmpScale.set(size, size * TALL, size));
-      mesh.setMatrixAt(j, tmpMat);
-      setInstColor(mesh, j, tmpColor.setRGB(strength * k2, s.tone, 0));
-      if (size) shown[i % this.puffs.length] = true;
+      (PLACE.array[i] as THREE.Vector4).set(tmpPos.x, tmpPos.y, tmpPos.z, size);
+      (POWER.array as number[])[i] = strength * k2;
+      if (size) shown = true;
     }
-    this.puffs.forEach((mesh, i) => {
-      mesh.visible = shown[i];
-      if (!shown[i]) return;
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.geometry.getAttribute('iColor').needsUpdate = true;
-    });
+    this.sky!.visible = shown;
   }
 }
 
-const UP = new THREE.Vector3(0, 1, 0);
 const tmpPos = new THREE.Vector3();
-const tmpScale = new THREE.Vector3();
-const tmpQuat = new THREE.Quaternion();
-const tmpMat = new THREE.Matrix4();
-const tmpColor = new THREE.Color();
