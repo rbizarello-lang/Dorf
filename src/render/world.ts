@@ -871,6 +871,7 @@ export class World {
     U.flood.value = theme.floodplain ? 1 : 0;
     if (theme.floodplain) {
       U.floodReach.value = theme.floodplain.reach;
+      U.floodField.value = theme.floodplain.field ?? 1;
       U.floodColor.value.set(theme.floodplain.color);
     }
     U.fieldSnow.value = theme.fieldSnow ?? 1;

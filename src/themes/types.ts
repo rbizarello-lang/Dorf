@@ -922,7 +922,7 @@ export interface Theme {
    * a `reach` unidades do rio (1,7 ≈ uma peça de ponta a ponta). Vem de um mapa de distância (render/riverMap.ts) lido pelo
    * shader do chão, então não importa a ordem das peças: um rio posto depois também fertiliza o campo que já estava lá.
    */
-  floodplain?: { reach: number; color: string };
+  floodplain?: { reach: number; color: string; /** Quanto da cor a lavoura leva (1 = tanto quanto o prado). */ field?: number };
   /**
    * Irrigação (Egito): o shaduf na margem de todo campo que toca o rio. Os canais de água que cortavam as parcelas saíram em
    * 05/12/2026 (pedido do Roger: liam como faixas chapadas cor de piscina sobre a lavoura).

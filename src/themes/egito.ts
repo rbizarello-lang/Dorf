@@ -2,7 +2,7 @@ import { T } from '../core/tiles';
 import type { HouseKind, Theme } from './types';
 
 // Egito do Nilo: Novo Império, c. 1300 a.C. A Dádiva do Nilo (borda de rio encaixada vale +5) é a regra do tema.
-// Peça-assinatura (T2): a várzea. O chão perto do rio vira terra negra e fértil (Kemet) e o resto é duna dourada (Deshret):
+// Peça-assinatura (T2): a várzea. O chão perto do rio é a terra fértil (Kemet), coberta de verde, e o resto é duna dourada (Deshret):
 // a faixa verde acompanha o Nilo e o deserto cerca tudo. Falésias de arenito longe do rio, canais de irrigação com shaduf,
 // casas caiadas de terraço com abrigo de esteira, o templo de pilone dominando a vila, ibis e crocodilo na margem, gado de chifres de lira.
 
@@ -194,8 +194,9 @@ export const egito: Theme = {
   ],
   // Shaduf na margem: a água do Nilo levada ao campo.
   irrigation: true,
-  // Várzea: o chão perto do Nilo vira terra negra; longe do rio vale a duna de `ground`.
-  floodplain: { reach: 1.7, color: '#4d7a2c' },
+  // Várzea: o chão perto do Nilo fica verde, e a lavoura guarda parte da cor da terra; longe do rio vale a duna de `ground`. Até 22/12/2026
+  // era terra negra (`paletteBefore`), que de longe lia como mancha queimada.
+  floodplain: { reach: 1.7, color: '#4d7a2c', field: 0.5 },
   // Falésias de arenito (estilo 'falesia') longe do rio, sem neve.
   relief: { ...RELIEF_BEFORE, range: { ...RELIEF_BEFORE.range!, stone: '#ae8a74' } },
   // O deserto em volta, claro e rosado contra a areia dourada e a várzea verde da ilha.

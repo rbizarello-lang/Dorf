@@ -57,7 +57,7 @@ export const brasil: Theme = {
   hemiSky: '#f2f6fb',
   hemiGround: '#a8653e',
   hemiIntensity: 1.3,
-  // Cerrado ocre aberto contra a grota verde-escura; a vila fica no tom claro e frio do casario caiado,
+  // Cerrado aberto, no verde das águas, contra a grota verde-escura; a vila fica no tom claro e frio do casario caiado,
   // 8 de L* acima do cerrado (item 2.1: era '#cdb98f', L* 76, só 4 acima).
   ground: ['#9cb450', '#4a7d45', '#a5663f', '#e2d2ac', '#a8b88a', '#c3ae96'],
   // O vale em volta: capim de serra fechado e frio, contra o cerrado claro, os telhados e a terra vermelha da ilha.
