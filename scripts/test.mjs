@@ -58,7 +58,12 @@ const ALL = [
   ['falls'],
   ['water-seams'],
   ['cordada'],
-  ['tile-relief'],
+  // Em partes que não dependem uma da outra: inteiro ele levava 3 min.
+  ['tile-relief', 'temas0'],
+  ['tile-relief', 'temas1'],
+  ['tile-relief', 'temas2'],
+  ['tile-relief', 'classico'],
+  ['tile-relief', 'degraus'],
   ['centro-praca', '4'],
   ['wonder-span', '40'],
   ['details'],
@@ -126,12 +131,12 @@ function run(cmd, args) {
 
 async function one([name, ...args]) {
   const t0 = Date.now();
-  const file = `.cache/${name}.mjs`;
+  const file = `.cache/${[name, ...args].join('-')}.mjs`;
   // No Windows o npx é um arquivo .cmd. Chamar o executável local pelo Node dispensa o shell nos dois sistemas.
   const cli = fileURLToPath(new URL(pkg.bin.rolldown, import.meta.resolve('rolldown/package.json')));
   const bundle = await run(process.execPath, [cli, `tests/${name}.ts`, '--file', file, '--format', 'esm', '--platform', 'node', '--logLevel', 'silent']);
   const res = bundle.code ? bundle : await run(process.execPath, [file, ...args]);
-  return { name, code: res.code, out: res.out, s: (Date.now() - t0) / 1000 };
+  return { name: ALL.filter(([n]) => n === name).length > 1 ? `${name} ${args.join(' ')}` : name, code: res.code, out: res.out, s: (Date.now() - t0) / 1000 };
 }
 
 const t0 = Date.now();

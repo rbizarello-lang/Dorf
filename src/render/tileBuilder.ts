@@ -12,7 +12,7 @@ import { BAY_RADIUS, bayBlend } from './bay';
 import type { DayPhase, EggAnimal, EggKit, EggWhere } from '../core/eggs';
 import { mulberry32, pick, randInt, randRange, type Rng, weighted } from '../core/rng';
 import { MOUND_RINGS, MOUND_SEGS, moundOf, moundPoint, type ReliefSpot } from './mound';
-import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH, peakOutline, peakPerches, peakTop, reliefBase } from './relief';
+import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH, peakOutline, peakPerches, peakRim, peakTop, reliefBase } from './relief';
 import { MAGRA, onMagra } from './magra';
 import { bankDrop, dryRelief, isFlat, makeTerrain, skirtDrop, skirtEnd, skirtWidth, type TerrainSpec } from './terrain';
 import type { SynKind } from '../core/synergy';
@@ -3726,6 +3726,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (rel.style === 'chamine') relief.apron = mon ? 0 : 0.45;
           D(mon ? 'mosteiro' : 'peak', x, 0, z, ry, [sx, sy * (lv ? (lv.own === 1 ? 0.78 : 0.62) : 1), sz], vary(lr, tc(rel.rock ?? theme.rock), 0.08));
           reserved.push([x, z, reach * 0.85]);
+          // O maciço alargado passa desse círculo nos cumes de fora: cada um guarda o lugar dele, senão nascia casa dentro da rocha.
+          if (rel.style === 'serra' && !rel.granite && !reliefBase()) for (const [a, d, r] of PEAK_CONES) {
+            const px = Math.cos(a) * d * PEAK.r * sx, pz = Math.sin(a) * d * PEAK.r * sz, c = Math.cos(ry), n = Math.sin(ry);
+            reserved.push([x + px * c + pz * n, z + pz * c - px * n, r * PEAK.r * 0.9 * Math.min(sx, sz)]);
+          }
         } else {
           const gi = [sectorAt(x, z), 0, 1, 2, 3, 4, 5].find((i) => edges[i] === T.Grass || edges[i] === T.Forest) ?? 0;
           // Falésia: o morro é de arenito, da cor da rocha (um outeiro de pedra e areia, não de capim).
@@ -6320,7 +6325,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     };
     for (const d of decos) {
       if (d.anim || d.key === 'peak' || d.key.startsWith('wall:') || d.key.startsWith('roof:')) continue;
-      const h = at(d.x, d.z), y = h > 0 ? face(d.x, d.z) : undefined;
+      const h = at(d.x, d.z), y = face(d.x, d.z);
       // A da prateleira fica na rocha, salvo onde o sopé a cobre.
       if (d.perch) d.y = Math.max(d.y, y ?? d.y);
       else if (y !== undefined) d.y += Math.max(y - groundY(d.x, d.z) - (hill ? hill.at(d.x, d.z) : h), -h);
@@ -6331,6 +6336,28 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (let k = groundEnd; k < g.pos.length; k += 3) g.pos.a[k + 1] += liftAt(g.pos.a[k], g.pos.a[k + 2]);
     for (const d of decos) d.y += liftAt(d.x, d.z);
     for (let k = 0; k < chimneys.length; k += 4) chimneys[k + 1] += liftAt(chimneys[k], chimneys[k + 2]);
+  }
+
+  // Saia da serra: onde o chão cai (a costa das Encostas, o degrau do platô) a beira da rocha desce até ele, na cor do terreno, em vez de
+  // pairar. É da peça, não do kit: só existe onde falta chão e não passa do fundo da peça, que se vê por baixo enquanto ela cai.
+  const crag = relief?.kind === 'peak' && rel!.style === 'serra' && !rel!.granite && !reliefBase() ? decos.find((d) => d.key === 'peak') : undefined;
+  if (crag) {
+    const c = Math.cos(crag.ry), n = Math.sin(crag.ry);
+    const spot = ([kx, ky, kz]: readonly [number, number, number]) => {
+      const px = kx * crag.sx, pz = kz * crag.sz, x = crag.x + px * c + pz * n, z = crag.z + pz * c - px * n, y = crag.y + ky * crag.sy;
+      const ground = groundY(x, z) + (hill ? hill.at(x, z) : mound?.(x, z) ?? 0) + (hasSec ? liftAt(x, z) : 0);
+      const i = sectorAt(x, z), [ax, az] = corner(i), [bx, bz] = corner((i + 1) % 6), k = N / (ax * bz - az * bx);
+      // Afunda no chão o bastante para a malha dele, mais grossa que a cota, não abrir fresta.
+      const low = Math.min(y, Math.max(ground - 0.05, Math.min(ground - 0.005, 0.03 - TILE_T)));
+      return { x, z, y, low, bare: y > ground - 0.02, ...topColor(i, (x * bz - z * bx) * k, (ax * z - az * x) * k, x, z) };
+    };
+    for (const [p, q] of peakRim({ snow: !!rel!.snow, crown: rel!.crown })) {
+      const a = spot(p), b = spot(q);
+      if (!a.bare && !b.bare) continue;
+      const out: V3 = [(a.x + b.x) / 2 - crag.x, 0, (a.z + b.z) / 2 - crag.z], ca = shade(a.c, 0.86), cb = shade(b.c, 0.86);
+      g.tri([a.x, a.y, a.z], [b.x, b.y, b.z], [b.x, b.low, b.z], a.c, b.c, cb, out, a.s, b.s, b.s);
+      g.tri([a.x, a.y, a.z], [b.x, b.low, b.z], [a.x, a.low, a.z], a.c, cb, ca, out, a.s, b.s, a.s);
+    }
   }
 
   // O acesso pertence à rua, sobre a encosta pronta e separado das fundações das casas.

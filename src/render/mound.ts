@@ -77,7 +77,13 @@ function moundReach(s: ReliefSpot): number {
 /** Pontos da malha: anéis em volta do centro (raios em fração do alcance), cada vez mais abertos para a barra. */
 export const MOUND_RINGS: readonly number[] = [0.13, 0.27, 0.41, 0.55, 0.69, 0.84, 1];
 export const MOUND_SEGS = 18;
+/** Ponto da malha. O anel de fora para rente à borda da peça, onde o relevo já é zero: além dela a face ficava no ar, sobre a costa. */
 export const moundPoint = (s: ReliefSpot, ring: number, seg: number): [number, number] => {
-  const r = moundReach(s) * MOUND_RINGS[ring], a = ((seg + (ring % 2) * 0.5) / MOUND_SEGS) * TAU;
-  return [s.x + Math.cos(a) * r, s.z + Math.sin(a) * r];
+  const a = ((seg + (ring % 2) * 0.5) / MOUND_SEGS) * TAU, dx = Math.cos(a), dz = Math.sin(a);
+  let reach = moundReach(s);
+  for (const [mx, mz] of MIDS) {
+    const out = (dx * mx + dz * mz) / INR;
+    if (out > 1e-6) reach = Math.min(reach, (INR - 0.02 - (s.x * mx + s.z * mz) / INR) / out);
+  }
+  return [s.x + dx * reach * MOUND_RINGS[ring], s.z + dz * reach * MOUND_RINGS[ring]];
 };

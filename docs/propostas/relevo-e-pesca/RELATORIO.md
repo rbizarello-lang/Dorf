@@ -41,9 +41,13 @@ O aumento do Inverno vem dos acampamentos de pesca, que são a cultura do tema. 
 - Smoke `orcamento-300-alta`: dentro de todos os tetos.
 - Capturas de antes e depois no Brasil, nos Alpes, na Provença e no Inverno, de dia e de noite, com o mesmo enquadramento: `pranchas/1-montanhas.jpg` e `pranchas/2-pesca.jpg`.
 
-## O que a primeira revisão achou
+## O que as revisões acharam
 
-Na costa, a rocha de parte das serras passava da borda da peça e ficava no ar sobre o mar. O jogo publicado já tinha o defeito em 65 de 573 serras medidas (25 partidas de 60 jogadas em seis temas), e a primeira versão deste trabalho mais que dobrou isso. Agora a serra encolhe até caber na peça, sem avançar sobre o rio nem a via, e a beira dela desce até o chão: nenhuma das 578 passa da borda nem paira, e o teste cobra. As plantas passaram a pisar na malha desenhada, os degraus da vila saíram do mapa de alturas do relevo e a altura do chão deixou de mudar quando a vila cresce.
+1. **Na costa, a rocha de parte das serras passava da borda da peça e ficava no ar.** O jogo publicado já tinha o defeito em 65 de 573 serras medidas (25 partidas de 60 jogadas no Clássico, seis temas), e a primeira versão deste trabalho mais que dobrou isso. A serra agora encolhe até caber na peça.
+2. **O primeiro conserto punha uma saia no kit, que aparecia por baixo da peça enquanto ela cai.** A saia passou para a malha da peça: só existe onde o chão cai debaixo da rocha e não passa do fundo da peça.
+3. **Conferindo isso com a peça montada como no jogo, o teste achou mais um:** a malha do sopé passava da borda e pairava até 0,2 sobre a costa. Agora ela para rente à borda.
+
+Também saíram das revisões: as plantas pisam na malha desenhada, nenhuma casa nasce debaixo da rocha, os degraus da vila não contam mais como relevo no mapa de alturas e a cota do chão não muda quando a vila cresce. `tests/tile-relief.ts` cobra tudo no Clássico, no Relevo e na Terra.
 
 ## O que ficou de fora
 
