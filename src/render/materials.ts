@@ -148,6 +148,8 @@ export const U = {
   season: uniform(1),
   /** 1 no inverno: neve nas faces viradas para cima e gelo na beira da água. */
   snow: uniform(0),
+  /** Quanto a neve do telhado é contida (Theme.roofSnow): 0 = o véu de sempre, 1 = pouca, para a cor da telha ler de longe. */
+  roofSnow: uniform(0),
   /**
    * Estação com cara própria no tema (`Theme.seasonLook`, estudo da vegetação): `seasonStd` desliga a tinta padrão das copas
    * (primavera clara, outono ocre); `seasonLeaf` é para onde as copas que perdem a folha puxam (rgb, e em `a` quanto), em
@@ -739,6 +741,17 @@ interface DecoOpts {
 
 const SNOW = vec3(0.957, 0.973, 0.984);
 
+/**
+ * Neve do telhado. O véu igual em tudo soma branco à cor da telha, e no tema que vive no inverno a vila de longe virava uma mancha
+ * cinza. Contida (`U.roofSnow`), cada casa guarda a cor dela e umas têm mais neve que outras, sem borda: em placas de borda dura o
+ * telhado lia como camuflagem.
+ */
+const roofSnowOn = (base: N3, cap: number): N3 => {
+  const n = texture(noiseTex, positionWorld.xz.mul(0.7)).r;
+  const amount = mix(n.mul(0.35).add(0.65).mul(cap), smoothstep(0.35, 0.65, n).mul(0.24).add(0.06), U.roofSnow);
+  return mix(base, SNOW, smoothstep(0.7, 0.9, normalWorld.y).mul(U.snow).mul(amount));
+};
+
 /** Neve nas faces de cima. `cap` limita o branco para telhado e copa não sumirem no chão. */
 const snowOn = (base: N3, cap: number | N, lo = 0.7): N3 => {
   const n = texture(noiseTex, positionWorld.xz.mul(0.7)).r.mul(0.35).add(0.65);
@@ -956,7 +969,7 @@ function decoMaterial(o: DecoOpts) {
   // Telhados e paredes: neve contida, para o branco do inverno não apagar a casa.
   // As plantas rasteiras (capim, lavoura, junco) acompanham o chão na estação própria do tema: douram com ele na seca.
   if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.45));
-  const seasoned = o.paint === 'canopy' ? seasonFoliage(base, o.evergreen, seasonSeed) : snowOn(base, 0.55 * (o.snow ?? 1), o.snowSlope);
+  const seasoned = o.paint === 'canopy' ? seasonFoliage(base, o.evergreen, seasonSeed) : o.grounded && o.snow === undefined ? roofSnowOn(base, 0.55) : snowOn(base, 0.55 * (o.snow ?? 1), o.snowSlope);
   m.colorNode = mix(seasoned, vec3(0.02), U.silhouette);
   if (o.facade) {
     // A janela é a peça de brilho forte na cor da janela do tema (a cromaticidade: o degradê do kit só muda o valor). Ouro,
