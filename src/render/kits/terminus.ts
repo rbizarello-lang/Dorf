@@ -8,7 +8,7 @@ import type { TerminusStyle } from '../../themes/types';
 // Tokaido, a venda de beira de estrada, a estrebaria de trenó, a estação de chalé, o relais, o armazém e o han seljúcida.
 // Convenções (as mesmas da `station` de antes, que o `tileBuilder` ainda põe nos temas sem o campo): o comprimento fica
 // em x, que o `tileBuilder` gira para correr ao longo da linha; a frente (o lado da linha) é -z; o pé em y = 0. A área
-// útil é x em ±0,125 e z de -0,085 a +0,085 (vezes `TERMINUS_SCALE`): o leito da estrada fica a `TERMINUS_SIDE` do centro do kit.
+// útil é x em ±0,125 e z de -0,085 a +0,085, com a rampa do terreiro até ±0,13 e de -0,103 a +0,092 (vezes `TERMINUS_SCALE`): o leito da estrada fica a `TERMINUS_SIDE` do centro do kit.
 // As primitivas vêm do lib.ts por injeção (`Prims`).
 
 type Col = THREE.ColorRepresentation;

@@ -14,7 +14,7 @@ const tone = (c: Col, k: number) => new THREE.Color(c).lerp(new THREE.Color(k > 
 
 /**
  * Roda d'água de pás: eixo em x e centro na origem. Dois aros de tábua com largura de verdade, os raios dos dois lados, pás dobradas
- * que apanham a água e o cubo de ferro. ~250 triângulos com 8 pás; `r` é o raio até a ponta das pás e `w` a largura (em x).
+ * que apanham a água e o cubo de ferro. 270 triângulos com 8 pás; `r` é o raio até a ponta das pás e `w` a largura (em x).
  */
 export function millWheelGeometry(T: KitTools, r: number, w: number, wood: Col, iron: Col, blades = 8): THREE.BufferGeometry {
   const N = blades + 2, rim = tone(wood, 0.22), out = r * 0.93, inn = r * 0.76, th = w * 0.1;
@@ -23,10 +23,10 @@ export function millWheelGeometry(T: KitTools, r: number, w: number, wood: Col, 
   const parts: KitPart[] = [];
   for (const s of [-1, 1]) {
     const x = (s * w) / 2;
-    // Cada trecho do aro: a face de fora, a de dentro e o canto por onde a roda pisa.
+    // Cada trecho do aro: as duas faces, o canto por onde a roda pisa e o de dentro.
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
-      parts.push({ geo: cut(ZY, [O[i], O[j], I[j], I[i]], x, x - s * th, { back: true, skip: (a) => a === I[j] || a === O[j] || a === I[i] }), color: i % 2 ? rim : tone(wood, 0.12) });
+      parts.push({ geo: cut(ZY, [O[i], O[j], I[j], I[i]], x, x - s * th, { back: true, skip: (a) => a === O[j] || a === I[i] }), color: i % 2 ? rim : tone(wood, 0.12) });
     }
     // Raios: três travessas de ponta a ponta em cada lado, coladas por dentro do aro.
     for (let i = 0; i < 3; i++) {
@@ -48,7 +48,7 @@ export function millWheelGeometry(T: KitTools, r: number, w: number, wood: Col, 
 
 /**
  * Casa do moinho d'água: térreo de pedra com a porta em arco, andar de tábuas em balanço, telhado de beiral largo com o alçapão de
- * içar os sacos, e na parede +x o mancal onde o eixo da roda entra (a roda é o kit `wheel:mill`). ~150 triângulos.
+ * içar os sacos, e na parede +x o mancal onde o eixo da roda entra (a roda é o kit `wheel:mill`). 164 triângulos.
  */
 export function waterMillGeometry(T: KitTools, wall: Col, roof: Col, win: Col, wood: Col, stone: Col): THREE.BufferGeometry {
   const c = { window: win }, B = 0.034, board = tone(wood, 0.3), F = 0.064;

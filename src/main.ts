@@ -543,14 +543,16 @@ function showA11y() {
       store.set('maquete', maquete ? '1' : '0');
       const request = ++maqueteRequest;
       const entering = !hadBase && miniParts().includes('base');
+      // A primeira vez compila a base com o jogo andando; ela só aparece pronta (menos na Média, que refaz o pós ao ligar).
+      const pending = entering && world.prepareMiniatura();
       const apply = () => {
         if (request !== maqueteRequest) return; // desmarcada enquanto a base se preparava
+        // Com uma foto ou um vídeo em curso a moldura não pode surgir no meio dele: espera a volta ao jogo.
+        if (pending && (capture.stage !== 'play' || capture.take)) return void setTimeout(apply, 250);
         world.setMiniatura(miniParts());
         if (entering) frameMaquete(false);
         else if (hadBase && !miniParts().includes('base')) unframeMaquete();
       };
-      // A primeira vez compila a base com o jogo andando; ela só aparece pronta.
-      const pending = entering && world.prepareMiniatura();
       if (pending) {
         hud.toast('Preparando a maquete…');
         void pending.catch((e) => console.warn('Maquete sem preparo', e)).then(apply);
