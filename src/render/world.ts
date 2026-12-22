@@ -768,6 +768,38 @@ export class World {
       this.voidU.sandCol.value.set(theme.surroundColors[0]);
       this.voidU.earthCol.value.set(theme.surroundColors[1]);
     }
+    this.setSurroundLook(theme, mode);
+  }
+
+  /** O lugar pintado no entorno seco (`Theme.surroundLook`): números do tema e cores como razão sobre o chão de base. */
+  private setSurroundLook(theme: Theme, mode: NonNullable<Theme['surround']>) {
+    const look = mode === 'mar' ? undefined : theme.surroundLook;
+    const v = this.voidU;
+    v.look.value = look ? 1 : 0;
+    if (!look) return;
+    v.relief.value = look.relief;
+    v.scale.value = look.scale;
+    v.stretch.value = look.stretch ?? 1;
+    const a = THREE.MathUtils.degToRad(look.angle ?? 0);
+    v.axis.value.set(Math.cos(a), Math.sin(a));
+    v.ridge.value = look.ridge ?? 0;
+    v.patch.value = look.patch ?? 0;
+    v.byHeight.value = look.byHeight ? 1 : 0;
+    v.detail.value = look.detail ?? 0;
+    v.trail.value = look.trail ?? 0;
+    v.layers.value = look.layers ?? 0;
+    v.leaves.value = look.leaves ? 1 : 0;
+    v.drift.value = look.drift ?? 0;
+    const base = mode === 'pergaminho' ? tmpColor.set(theme.voidFill) : tmpColor.copy(v.sandCol.value);
+    const { r, g, b } = base;
+    const ratio = (into: THREE.Color, hex: string | undefined) => {
+      if (!hex) return into.setRGB(1, 1, 1);
+      into.set(hex);
+      return into.setRGB(into.r / Math.max(r, 0.02), into.g / Math.max(g, 0.02), into.b / Math.max(b, 0.02));
+    };
+    ratio(v.tintA.value, look.tint);
+    ratio(v.tintB.value, look.tint2);
+    ratio(v.wash.value, look.wash);
   }
 
   /** O tema tem cordilheira e ela pode aparecer (a base de maquete e `?serras=0` a tiram). */

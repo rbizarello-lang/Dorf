@@ -110,3 +110,9 @@ São opcionais no tema (`gate` ou a lista `gates`, `bridge`) e não pontuam. O `
 ## Fachadas regionais
 
 O campo opcional `HouseKind.architecture` seleciona a silhueta em `?jardins=vivos`. A Nova Inglaterra usava `saltbox`, `frontgable` e `federal` até a rodada de arquitetura de 21/12 (hoje só nas casas de `?arquitetura=base`; as novas têm telhados próprios, `cape`, `grega`, `saltbox` e `federal`, e não usam o campo). A Capadócia usa `ashlar`, `stepped` e `drum`. Sem a chave ou sem o campo valem os kits comuns.
+
+## Entorno pintado
+
+`Theme.surroundLook` pinta o chão em volta da ilha nos entornos secos (`areia`, `chapada` e `pergaminho`; o mar não lê), sem malha nem textura nova, em `makeVoidMaterial`. A altura h(p) sai de uma leitura de ruído largo, lida no ponto e um passo na direção do sol (`U.sunDir`): a diferença é o claro e escuro (`relief`), com o passo mais comprido no sol baixo e quase nada à noite. `scale`, `stretch` e `angle` dão o tamanho e o rumo das formas; `ridge` > 0 faz cristas de duna (com ondulação do vento de perto) e < 0, sulcos de erosão. `tint` e `patch` pintam manchas (`byHeight`: seguindo a altura, para bancos de névoa); `tint2` pinta trilhas (`trail`), estratos nas curvas de nível (`layers`) e, só de perto, o detalhe (`detail`: tufos, ou folhas caídas com `leaves`). `drift` faz as formas rolarem pelo `U.time`. No pergaminho, `wash` é a cor que o papel ganha em aquarela longe da costa; a grade a nanquim fica por cima e o fundo distante volta ao papel liso. As cores são razões sobre o chão de base (`voidFill` ou a cor da areia ou do capim), postas por `World.setSurroundLook`, então acompanham a hora. `?campo=base` volta ao liso.
+
+**Custo por pixel do entorno.** Só o visual do tema em uso é calculado (`If` sobre uniforme): o pintado lê 3 texturas (2 para a altura, 1 para o detalhe). Um tema novo de entorno seco sem o campo sai liso, como antes.
