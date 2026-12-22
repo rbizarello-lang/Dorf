@@ -46,7 +46,7 @@ export const ARTE = {
   costa: uniform(0),
   /** Força do reflexo das nuvens no mar (`ThemeArt.cloudGlint`). */
   cloudGlint: uniform(1),
-  /** Cor que a sombra devolve (0 = a sombra de sempre); o World põe a do tema quando `sombra` liga, mais fraca à noite. */
+  /** Cor que a sombra devolve (0 = a sombra de sempre); o céu (`skyDriver.ts`) põe a do tema quando `sombra` liga, mais fraca à noite. */
   shadowTint: uniform(new THREE.Color(0, 0, 0)),
   /** Fundo da lagoa do poço (a cor da água rasa e clara do tema). */
   lagoon: uniform(new THREE.Color('#7fd6cf')),
@@ -54,7 +54,7 @@ export const ARTE = {
 /** O que está ligado agora (a CPU consulta isto na luz da hora, no foco e na fronteira). */
 export const ARTE_ON = new Set<ArteOpt>();
 
-/** Liga exatamente `on` (o resto desliga). Os uniformes do shader mudam aqui; o World refaz luz, traço e poços (`World.setArte`). */
+/** Liga exatamente `on` (o resto desliga). Os uniformes do shader mudam aqui; o SkyDriver refaz luz, traço e poços (`World.setArte`). */
 export function setArteOn(on: Iterable<ArteOpt>) {
   ARTE_ON.clear();
   if (arteBuild.compiled) for (const k of on) ARTE_ON.add(k);

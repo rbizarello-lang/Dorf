@@ -221,7 +221,7 @@ export const U = {
 };
 
 export const noiseTex = makeNoiseTexture();
-/** Opacidade das casas vazias em mancha (encaixe fluido): o World a atualiza junto da opacidade do material (hora do dia, mar ou papel). */
+/** Opacidade das casas vazias em mancha (encaixe fluido): o SkyDriver e o World a atualizam junto da opacidade do material (hora do dia, mar ou papel). */
 export const slotAlpha = uniform(0.5);
 /**
  * Casa vazia em mancha: o disco (raio 1) esmaece do meio para a borda, e o raio treme pelo ruído do MUNDO, então duas manchas
