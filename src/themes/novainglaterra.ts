@@ -20,6 +20,23 @@ const EARLY_BEFORE: Theme['early'] = { tone: '#8f7c66', roof: 'reed', trim: '#5a
 // meeting house marca a vila e o rio passa sob a ponte coberta. Fecha o ciclo das estações: Oriente na primavera, Egito no
 // verão, Nova Inglaterra no outono e Inverno no inverno. Segredos causados: a cabana de açúcar de bordo dos Abenaki e o redil das merinos.
 
+/** Cedro grisalho e ardósia: as telhas de antes, quase pretas vistas de longe, faziam da vila uma mancha. */
+const GREY_SHINGLE = ['#938a7e', '#9d9385', '#857c72', '#90816e'];
+const HOUSES: HouseKind[] = [
+  // Cape: um andar e meio, chaminé no meio da cumeeira.
+  { weight: 0.3, body: 'cottage', roof: 'cape', walls: ['#ece4d2', '#f2eee4', '#d9b96a', '#8f8778'], roofs: GREY_SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#1f3a2c', chimney: true },
+  // Revival Grego: o frontão para a rua; no Povoado ainda é Cape, e é o tipo que sobe para o sobrado de frontão.
+  { weight: 0.25, body: 'cottage', roof: 'grega', roofAt: { 1: 'cape' }, walls: ['#f6f2ea', '#f2eee4', '#efe9dc'], roofs: GREY_SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#26282a', chimney: true },
+  // Saltbox: a casa colonial que a vila herdou do século XVIII, de tábua sem pintura, vermelho-terra ou branca.
+  { weight: 0.12, body: 'sobrado', roof: 'saltbox', walls: ['#8f8778', '#7d3327', '#ece4d2'], roofs: GREY_SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#1f3a2c', chimney: true },
+  // Sobrado Federal: fachada simétrica, quatro águas baixas e o par de chaminés internas; branco, amarelo-Federal ou tijolo.
+  { weight: 0.13, body: 'sobrado', roof: 'federal', walls: ['#ece4d2', '#d9b96a', '#9a4a36'], roofs: ['#7c7874', '#89837c'], trim: WHITE, trimStyle: 'ianque', door: '#1f3a2c', chimney: true },
+  // Celeiro comprido de tábuas verticais vermelhas (óxido de ferro, leite e cal), com os cunhais brancos; não vira sobrado.
+  { weight: 0.2, body: 'long', roof: 'gable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#857f78', '#958b7e'], trim: '#ede8dc', trimStyle: 'tabuado', minor: true },
+];
+/** Os telhados de antes, na ordem de `HOUSES` (`?paleta=base`). */
+const ROOFS_BEFORE = [SHINGLE, SHINGLE, SHINGLE, ['#4e4c50', '#5a5654'], ['#5e5852', '#6e655c']];
+
 export const novainglaterra: Theme = {
   id: 'novainglaterra',
   name: 'Nova Inglaterra',
@@ -75,18 +92,12 @@ export const novainglaterra: Theme = {
   // persianas (`trimStyle: 'ianque'`) em quatro plantas da época, e o celeiro de tábuas vermelhas. Antes de 1830 muita casa
   // ficava sem pintura ou em cor de terra; o branco veio com o Revival Grego, então a Cape e a saltbox têm a paleta mais
   // velha e o frontão, a nova. Molduras e cunhais brancos; persianas e porta verde-escuras ou pretas.
-  houses: [
-    // Cape: um andar e meio, chaminé no meio da cumeeira.
-    { weight: 0.3, body: 'cottage', roof: 'cape', walls: ['#ece4d2', '#f2eee4', '#d9b96a', '#8f8778'], roofs: SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#1f3a2c', chimney: true },
-    // Revival Grego: o frontão para a rua; no Povoado ainda é Cape, e é o tipo que sobe para o sobrado de frontão.
-    { weight: 0.25, body: 'cottage', roof: 'grega', roofAt: { 1: 'cape' }, walls: ['#f6f2ea', '#f2eee4', '#efe9dc'], roofs: SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#26282a', chimney: true },
-    // Saltbox: a casa colonial que a vila herdou do século XVIII, de tábua sem pintura, vermelho-terra ou branca.
-    { weight: 0.12, body: 'sobrado', roof: 'saltbox', walls: ['#8f8778', '#7d3327', '#ece4d2'], roofs: SHINGLE, trim: WHITE, trimStyle: 'ianque', door: '#1f3a2c', chimney: true },
-    // Sobrado Federal: fachada simétrica, quatro águas baixas e o par de chaminés internas; branco, amarelo-Federal ou tijolo.
-    { weight: 0.13, body: 'sobrado', roof: 'federal', walls: ['#ece4d2', '#d9b96a', '#9a4a36'], roofs: ['#4e4c50', '#5a5654'], trim: WHITE, trimStyle: 'ianque', door: '#1f3a2c', chimney: true },
-    // Celeiro comprido de tábuas verticais vermelhas (óxido de ferro, leite e cal), com os cunhais brancos; não vira sobrado.
-    { weight: 0.2, body: 'long', roof: 'gable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#5e5852', '#6e655c'], trim: '#ede8dc', trimStyle: 'tabuado', minor: true },
-  ],
+  houses: HOUSES,
+  paletteBefore: {
+    houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_BEFORE[i] })),
+    landmarkColors: ['#ede8dc', '#6a5f55', '#2f4a3a'],
+    landmarks: [{ kind: 'schoolhouse', weight: 0.35, colors: ['#8e2f22', '#5e5852', '#ede8dc'] }],
+  },
   // Sem a flâmula da última era nos sobrados: bandeira no telhado de casa não é da vila ianque.
   pennants: false,
   archBefore: { houses: HOUSES_BEFORE, early: EARLY_BEFORE, eraHouses: false, pennants: undefined },
@@ -94,10 +105,10 @@ export const novainglaterra: Theme = {
   // Marco: a casa de reunião congregacional de tábuas brancas, com a torre de campanário, lanterna e agulha, em escala e esculpida.
   landmark: 'meetinghouse',
   // Em parte das vilas, a escola vermelha de uma sala, com o campanário.
-  landmarks: [{ kind: 'schoolhouse', weight: 0.35, colors: ['#8e2f22', '#5e5852', '#ede8dc'] }],
+  landmarks: [{ kind: 'schoolhouse', weight: 0.35, colors: ['#8e2f22', '#857f78', '#ede8dc'] }],
   landmarkScale: 1.5,
   landmarkChance: 0.18,
-  landmarkColors: ['#ede8dc', '#6a5f55', '#2f4a3a'],
+  landmarkColors: ['#ede8dc', '#858b93', '#2f4a3a'],
   window: '#ffd59b',
   mill: 'granary',
   millByWater: true,

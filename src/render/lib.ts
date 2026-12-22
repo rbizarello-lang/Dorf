@@ -1941,9 +1941,9 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
 /** Marcos com pás (`sails`): o moinho baixo do pôlder e o de galeria da cidade. */
 const SAIL_MARKS: ReadonlySet<Landmark> = new Set(['windmill', 'stellingmolen']);
 
-function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, string], win: Col, far = false): THREE.BufferGeometry | null {
+function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, string], win: Col, far = false, tints?: Record<string, string>): THREE.BufferGeometry | null {
   // Os 17 marcos do ateliê (A7): a geometria do Blender, gerada pelo porte (`kits/marcos.ts`), com as cores dele.
-  if (isMarco(kind)) return marcoGeometry(kind, far);
+  if (isMarco(kind)) return marcoGeometry(kind, far, tints);
   const gable = (w: number, rh: number, d: number, y: number) => new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(w, rh / 1.5, d / 1.732).translate(0, y + rh / 3, 0);
   const pyr = (w: number, h: number, d: number, y: number) => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(0, y + h / 2, 0);
   switch (kind) {
@@ -3818,10 +3818,10 @@ export class Lib {
     this.crag = false;
     const marks: [string, Landmark, [string, string, string]][] = [['landmark', theme.landmark, theme.landmarkColors], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind, m.colors] as [string, Landmark, [string, string, string]])];
     for (const [key, kind, colors] of marks) {
-      set(key, landmarkGeometry(kind, colors, theme.window));
+      set(key, landmarkGeometry(kind, colors, theme.window, false, theme.markTints));
       if (!isMarco(kind)) continue;
       this.softKeys.add(key);
-      this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true)!);
+      this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true, theme.markTints)!);
     }
     // As casas escavadas da Capadócia levam as normais suaves da rocha.
     theme.houses.forEach((k, i) => {

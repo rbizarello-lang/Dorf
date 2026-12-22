@@ -58,7 +58,7 @@ export class CloseTrees {
   get closeTrees() {
     return this.h.quality !== 'medium' && this.h.quality !== 'low';
   }
-  /** Lotes de árvores de miniatura (na forma de longe): só eles emprestam. */
+  /** Lotes de árvores de miniatura e de arbustos (na forma de longe): só eles emprestam. */
   readonly miniPools = new Set<Pool>();
   /** Lotes de perto (`Lib.closeGeo`) e da vista de jogo (nível 1), um por lote de origem que já emprestou alguma árvore. */
   readonly closePools = new Map<Pool, Pool>();
