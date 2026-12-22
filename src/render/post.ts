@@ -466,6 +466,8 @@ const multiBounce = (occ: any, albedo: any) => {
 };
 
 export interface Post {
+  /** Compila em segundo plano o programa de uma malha da cena que ainda não apareceu, com as saídas do passe da cena. */
+  prepareMesh(mesh: THREE.Mesh): Promise<void>;
   pipeline: THREE.RenderPipeline;
   /** A cena grava a cor difusa (saída `diffuse`) para a luz indireta. */
   gi: boolean;
@@ -709,8 +711,39 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   if (arteBuild.compiled) node = lut3D(node, texture3D(lutTex), LUT_N, P.lutMix);
   if (cfg.aa === 'fxaa') node = fxaa(node);
   pipeline.outputNode = dither(polish ? grain(node) : node);
+  // O r186 põe na chave do material a profundidade do passe (a cena roda dentro do pós), e o `compileAsync` usa sempre 0: sem o ajuste
+  // do `prepareMesh`, o primeiro desenho compilaria tudo de novo. A profundidade depende dos efeitos do nível: vale a observada.
+  let sceneDepth: number | undefined;
+  const before = scene.onBeforeRender;
+  const observe: typeof before = function (...args) {
+    if (renderer.getRenderTarget() === scenePass.renderTarget) {
+      sceneDepth = (renderer as unknown as { _callDepth?: number })._callDepth;
+      scene.onBeforeRender = before;
+    }
+    before.apply(scene, args);
+  };
+  scene.onBeforeRender = observe;
   return {
     pipeline,
+    async prepareMesh(mesh) {
+      // `_callDepth` e `_renderContexts` são internos do three: se sumirem numa versão nova, fica só o aquecimento de quem chama.
+      const contexts = (renderer as unknown as { _renderContexts?: { get(rt: unknown, mrt: unknown, depth?: number): unknown } })._renderContexts;
+      if (sceneDepth === undefined || !contexts) return;
+      const get = contexts.get, target = renderer.getRenderTarget(), mrt = renderer.getMRT();
+      let done: Promise<void>;
+      try {
+        renderer.setRenderTarget(scenePass.renderTarget);
+        renderer.setMRT(scenePass.getMRT());
+        contexts.get = (rt, outputs, depth) => get.call(contexts, rt, outputs, rt === scenePass.renderTarget ? sceneDepth : depth);
+        // O three lê o alvo e o contexto antes de ceder a vez: tudo volta ao lugar antes do próximo quadro.
+        done = renderer.compileAsync(mesh, camera, scene) as Promise<void>;
+      } finally {
+        contexts.get = get;
+        renderer.setMRT(mrt);
+        renderer.setRenderTarget(target);
+      }
+      await done;
+    },
     gi: cfg.gi,
     temporal: cfg.aa === 'traa',
     setScale(s: number) {
@@ -727,6 +760,7 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
       fsrSharp.value = s < 0.99 ? UPSCALE_SHARPNESS : 2;
     },
     dispose() {
+      if (scene.onBeforeRender === observe) scene.onBeforeRender = before;
       for (const d of disposables) d.dispose();
       pipeline.dispose();
     },

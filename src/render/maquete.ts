@@ -369,6 +369,33 @@ export class Maquete {
     this.bug.rotation.y = a + Math.PI / 2 + Math.cos(this.bugAngle * 5.3) * 0.25;
   }
 
+  /** Uma malha de cada combinação de material e sombra: o que o aquecimento precisa desenhar para todos os programas existirem. */
+  warmList() {
+    const seen = new Set<string>(), out: THREE.Mesh[] = [];
+    this.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const key = `${(o.material as THREE.Material).uuid}:${o.castShadow}:${o.receiveShadow}`;
+      if (!seen.has(key)) out.push(o);
+      seen.add(key);
+    });
+    return out;
+  }
+
+  /**
+   * Aquecimento: mostra só `mesh`, encolhida a um ponto debaixo do tabuleiro. O driver monta o programa no primeiro desenho mesmo que
+   * nenhum pixel saia. Com `null` tudo volta ao normal (e o grupo fica como quem chamou o deixar).
+   */
+  warm(mesh: THREE.Mesh | null) {
+    this.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      // Camadas, e não `visible`: a plaqueta é filha do taco, e pai escondido esconderia a filha.
+      o.layers.set(!mesh || o === mesh ? 0 : 31);
+      o.frustumCulled = !mesh && o !== this.frame;
+    });
+    this.group.scale.setScalar(mesh ? 1e-6 : 1);
+    if (mesh) this.group.position.y = -8;
+  }
+
   /** Onde está a joaninha (gancho de captura). */
   bugAt() {
     return { x: this.group.position.x + this.bug.position.x, z: this.group.position.z + this.bug.position.z };

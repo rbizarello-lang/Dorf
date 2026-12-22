@@ -358,6 +358,8 @@ const miniForce: readonly MiniPart[] | null = (() => {
   if (m === null || !(m === '0' || MINI_SETS.includes(m))) return null;
   return m === '0' ? [] : m ? (m.split('.') as MiniPart[]) : MINI_DEFAULT;
 })();
+/** Conta as trocas da opção: um preparo que termina depois de outra troca não vale. */
+let maqueteRequest = 0;
 let maqueteOn = store.get('maquete') === '1';
 const miniParts = (): readonly MiniPart[] => miniForce ?? (maqueteOn ? MINI_DEFAULT : []);
 // `?levels=0` desliga o relevo (platôs): o tabuleiro sai plano, como antes (comparar capturas).
@@ -557,9 +559,22 @@ function showA11y() {
       const hadBase = miniParts().includes('base');
       maqueteOn = maquete;
       store.set('maquete', maquete ? '1' : '0');
-      world.setMiniatura(miniParts());
-      if (!hadBase && miniParts().includes('base')) frameMaquete(false);
-      else if (hadBase && !miniParts().includes('base')) unframeMaquete();
+      const request = ++maqueteRequest;
+      const entering = !hadBase && miniParts().includes('base');
+      // A primeira vez compila a base com o jogo andando; ela só aparece pronta (menos na Média, que refaz o pós ao ligar).
+      const pending = entering && world.prepareMiniatura();
+      const apply = () => {
+        if (request !== maqueteRequest) return; // desmarcada enquanto a base se preparava
+        // Com uma foto ou um vídeo em curso a moldura não pode surgir no meio dele: espera a volta ao jogo.
+        if (pending && (capture.stage !== 'play' || capture.take)) return void setTimeout(apply, 250);
+        world.setMiniatura(miniParts());
+        if (entering) frameMaquete(false);
+        else if (hadBase && !miniParts().includes('base')) unframeMaquete();
+      };
+      if (pending) {
+        hud.toast('Preparando a maquete…');
+        void pending.catch((e) => console.warn('Maquete sem preparo', e)).then(apply);
+      } else apply();
     }
     applyA11y();
     // Só duas opções mudam o que o mapa desenha: as cores seguras (o tema) e a Paisagem viva (os estágios). As outras são da
