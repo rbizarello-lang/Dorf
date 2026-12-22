@@ -1584,10 +1584,10 @@ export function makeGroundMaterial(land = false) {
       const sink = q.sub(look.xz.div(look.y.max(0.4)).mul(0.045 / 4.6));
       const top1 = texture(brushTex, q).a, low = texture(brushTex, sink).a;
       const aa = fwidth(top1).max(0.05);
-      const thin = texture(noiseTex, p.mul(0.9)).a.mul(0.3).add(0.7);
+      const thin = texture(noiseTex, p.mul(0.9)).a.mul(0.22).add(0.79);
       const line = smoothstep(thin.sub(aa), thin.add(aa), top1), slab = smoothstep(0.2, 0.9, low);
       ice.assign(mix(ice, U.iceShore, slab.mul(0.5)));
-      ice.assign(mix(ice, U.iceSnow, line.mul(0.8)));
+      ice.assign(mix(ice, U.iceSnow, line.mul(0.65)));
       // A neve tem espessura: do lado oposto ao sol, uma sombra azul e estreita no gelo.
       const lee = smoothstep(0.605, 0.635, iceTongue(p.add(U.sunDir.xz.div(U.sunDir.y.max(0.35)).mul(0.022))));
       ice.assign(ice.mul(mix(vec3(1), vec3(0.62, 0.74, 0.9), lee.mul(float(1).sub(iceV.y)))));
