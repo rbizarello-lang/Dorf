@@ -13,6 +13,7 @@ import type { DayPhase } from '../core/eggs';
 import { isMarket, networks } from '../core/routes';
 import { T } from '../core/tiles';
 import type { MigrantKit, SkyBirdKit, Theme } from '../themes/types';
+import { KitMesh } from './kitMesh';
 import { instGeometry, setInstColor, type Lib } from './lib';
 import { WAKES, WAKE_MAX, WAKE_N } from './materials';
 import { LEVEL_STEP, railCurve, RAMP_ROAD, ROAD_Y, WATER_Y } from './tileBuilder';
@@ -60,8 +61,8 @@ const smooth = (a: number, b: number, x: number) => {
 const WHITE = new THREE.Color(1, 1, 1);
 
 /**
- * Bytes que os lotes visíveis da vida marcaram para envio desde o começo (matrizes e cores; a matriz anterior do TRAA, que o
- * three copia inteira quando a matriz muda, fica de fora). `Life.counts().sent` o mostra (`__stats.life.sent`); o smoke mede a
+ * Bytes que os lotes visíveis da vida marcaram para envio desde o começo (matrizes e cores; a matriz anterior do TRAA, que
+ * recebe a mesma faixa um quadro depois, fica de fora). `Life.counts().sent` o mostra (`__stats.life.sent`); o smoke mede a
  * média por quadro. É uma estimativa: o lote escondido que volta à vista manda o que juntou sem contar aqui.
  */
 let lifeSent = 0;
@@ -85,7 +86,7 @@ const gaitOf = (key: string, vehicle: string): Gait | undefined => {
 };
 
 export class AnimPool {
-  mesh: THREE.InstancedMesh;
+  mesh: KitMesh;
   count = 0;
   private cap: number;
   /**
@@ -116,7 +117,7 @@ export class AnimPool {
   }
 
   private make(cap: number, colors?: Float32Array) {
-    const m = new THREE.InstancedMesh(instGeometry(this.geo, cap, colors), this.mat, cap);
+    const m = new KitMesh(instGeometry(this.geo, cap, colors), this.mat, cap);
     m.count = 0;
     // Sem recorte: barcos e animais atravessam o mapa, e a esfera do lote ficaria para trás.
     m.frustumCulled = false;

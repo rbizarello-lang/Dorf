@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { TileDef } from '../core/tiles';
 import { foamGeometry, sheetGeometry } from './falls';
 import { groundGeometry } from './groundMesh';
+import { KitMesh } from './kitMesh';
 import { instGeometry, setInstColor, type Lib } from './lib';
 import { retire } from './retire';
 import { decoMatrix, type Deco, type TileBuild } from './tileBuilder';
@@ -65,7 +66,7 @@ export class LiveTile {
     for (const [key, items] of byKey) {
       const geo = lib.geo(key);
       if (!geo) continue;
-      const mesh = new THREE.InstancedMesh(instGeometry(geo, items.length), lib.material(key), items.length);
+      const mesh = new KitMesh(instGeometry(geo, items.length), lib.material(key), items.length);
       mesh.castShadow = shadows && lib.castsShadow(key);
       mesh.receiveShadow = true;
       items.forEach((d, i) => {

@@ -19,6 +19,7 @@ import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
 import { sweepRetired } from './retire';
+import { KitMesh } from './kitMesh';
 import { Lib, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { BEAM_SPEED, makeBeam } from './beam';
 import { WonderLayer, type WonderHost } from './wonderLayer';
@@ -1842,7 +1843,7 @@ export class World {
     this.centerEra = era;
     const geo = this.lib.geo(`center:${era}`);
     if (!geo) return;
-    const m = new THREE.InstancedMesh(instGeometry(geo, 1), this.lib.material('center'), 1);
+    const m = new KitMesh(instGeometry(geo, 1), this.lib.material('center'), 1);
     const k = this.theme.centerScale ?? 1;
     this.centerLift = this.riseAt(0, 0);
     m.setMatrixAt(0, tmpM.makeTranslation(0, this.centerLift, 0).multiply(tmpM2.makeScale(k, k, k)));
@@ -1877,7 +1878,7 @@ export class World {
       // A praça cresce com o Centro (`Theme.centerScale`): os monumentos acompanham o anel das cabanas.
       const ring = 0.23 * (this.theme.centerScale ?? 1);
       const x = Math.cos(ang) * ring, z = Math.sin(ang) * ring;
-      const mesh = new THREE.InstancedMesh(instGeometry(geo, 1), this.lib.material(`monument:${k}`), 1);
+      const mesh = new KitMesh(instGeometry(geo, 1), this.lib.material(`monument:${k}`), 1);
       mesh.setMatrixAt(0, tmpM.makeTranslation(x, this.riseAt(x, z), z).multiply(tmpM2.makeRotationY(Math.atan2(x, z))));
       setInstColor(mesh, 0, tmpColor.set('#ffffff'));
       mesh.castShadow = this.quality !== 'low';
@@ -3520,7 +3521,7 @@ export class World {
     for (const c of this.chunks.values()) tris += c.triangles();
     let inst = 0;
     for (const p of this.pools.values()) inst += p.count;
-    return { calls: info.render.drawCalls, triangles: info.render.triangles, chunks: this.chunks.size, pools: this.pools.size, instances: inst, groundTris: tris, life: this.life.counts(), eggSky: this.eggLayer.sky.k, backend: this.backend, shadowDraws: shadowCount.draws, shadowPasses: shadowCount.passes, range: this.range.stats() };
+    return { calls: info.render.drawCalls, triangles: info.render.triangles, chunks: this.chunks.size, pools: this.pools.size, instances: inst, groundTris: tris, life: this.life.counts(), eggSky: this.eggLayer.sky.k, backend: this.backend, shadowDraws: shadowCount.draws, shadowPasses: shadowCount.passes, range: this.range.stats(), builds: (this.renderer as unknown as { _nodes: { nodeBuilderCache: Map<unknown, unknown> } })._nodes.nodeBuilderCache.size };
   }
 
   setPreview(def: TileDef | null, angle: number, stack: number) {
@@ -3561,7 +3562,7 @@ export class World {
       for (const [kk, gg] of roof ? ([[k, geo], [`roof:${k.slice(5)}`, roof]] as const) : ([[k, geo]] as const)) {
         // A árvore sai com a primeira cor de copa que o tema dá a ela (sem isso a copa tingida ficava branca).
         const hue = kk.startsWith('tree:') ? [...(this.theme?.forest ?? []), ...(this.theme?.hedgerows ?? []), ...(this.theme?.squareTree ? [this.theme.squareTree] : []), ...(this.theme?.orchard ? [this.theme.orchard] : [])].find((f) => `tree:${f.geo}` === kk)?.colors[0] : undefined;
-        const mesh = new THREE.InstancedMesh(instGeometry(gg, 1, hue ? new Float32Array(new THREE.Color(hue).toArray()) : undefined), this.lib.material(kk), 1);
+        const mesh = new KitMesh(instGeometry(gg, 1, hue ? new Float32Array(new THREE.Color(hue).toArray()) : undefined), this.lib.material(kk), 1);
         mesh.setMatrixAt(0, tmpM.makeScale(s, s, s).setPosition(x - ((cols - (trees ? 1 : 0)) * gap) / 2, 0, z - (trees ? 0.3 : (cols * gap) / 2)));
         mesh.castShadow = true;
         root.add(mesh);

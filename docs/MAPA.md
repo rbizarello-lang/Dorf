@@ -87,6 +87,7 @@ src/render/
   placeEffects.ts PlaceEffects: os efeitos de uma jogada no mapa (anéis, fios do encaixe, festa da era, bandos, faíscas e poeira) e o que o mundo solta sozinho (nascentes, névoa das quedas, fumaça das chaminés); o World a cria e chama, e o que ela lê dele chega pelo `PlaceEffectsHost` (o instante dos efeitos, `placeFx` e o contato da queda, fica no World)
   gpuTimer.ts    GpuTimer: o tempo de GPU por passe de `?bench`/`?gpu` (`init`, `poll`, `take`); o World expõe `gpuOn`, `gpuAvg` e `gpuTake` por delegação
   pool.ts        Pool: o lote instanciado estático de um kit (cresce dobrando, `set`/`remove`/`retarget`, empréstimo das árvores de perto)
+  kitMesh.ts     KitMesh: a malha instanciada de todo kit (lotes, vida, peça viva, maravilha, pilha), com as matrizes lidas como atributos da geometria, para os lotes dividirem a montagem do material
   stableCsm.ts   StableCSMShadowNode: as cascatas de sombra do Ultra e do Cinema com uma montagem só para todos os materiais (sem ela cada material compilava um programa novo)
   chunk.ts       Chunk: o chão e a água de um bloco de `CHUNK` × `CHUNK` peças (só cresce; `replaceGround` das Encostas)
   liveTile.ts    LiveTile: peça avulsa (fantasma, queda, pilha)
@@ -127,6 +128,7 @@ src/ui/endNotes.ts  o que se anota quando a partida acaba e o que a tela mostra 
 src/autoplay.ts  jogada automática (`autoplay`, com o `AutoplayHost`): `autoPlace` (N peças de uma vez pelo guloso: `?auto`, `?stress`, bancada e ganchos) e `demoStep` (a partida que se joga sozinha, `?demo`)
 src/ambience.ts  som de ambiente e easter eggs de relógio (`ambience`, com o `AmbienceHost`): `updateAmbience` (a paisagem em volta do foco da câmera, com cachoeira e bando de arribação) e `eggClock` (hora e data, só cosmético), chamados pelo laço
 src/quality.ts   QualityControl: o botão de qualidade, o nível do Auto (pela placa, `gpuTier.ts`) e a resolução dinâmica (`DynRes`); o main.ts lê `mode` e `live`, troca o nível com `apply` e chama `adapt` a cada passo
+src/benchKeys.ts a série do `?bench=chaves`: a lista das chaves de volta e o endereço de cada passo
 src/bench.ts     medições: `?bench`/`#bench` (`runBench`, os níveis no mesmo tabuleiro, com o que usa da partida por `BenchHost`) e `?perf`/`window.__perf` (`measurePerf`); `benchCpu` (o JS por passo, somado pelo laço) e `perf` (medição em curso, que desliga a economia de quadros)
 src/ferramentas/   a mesa de ajuste, só no build de ferramentas (vite.ferramentas.config.ts, /ferramentas/): mesa.ts (painel lil-gui sobre `P`, `U`, `A`, `LUZ` e o inspetor do three), valores.ts (lista fixa e ida e volta pela URL, puro, tests/mesa.ts), entrada.ts e isola.ts (localStorage `retalhos-mesa.*`, sem service worker)
 src/debugHooks.ts  ganchos de depuração e de captura (`window.__*`, tabela em `docs/GANCHOS.md`), postos pelo main.ts com `installDebugHooks`: o estado que muda (a partida, a casa sob o mouse, o giro) chega por getter em `DebugCtx`; gancho novo entra aqui, não no main.ts
