@@ -77,6 +77,7 @@ export const provenca: Theme = {
   voidFill: '#e4d9c0',
   voidLine: '#f2ead8',
   surround: 'chapada',
+  surroundLook: { relief: 0.24, scale: 3.8, stretch: 1.7, angle: -30, tint: '#b3a071', patch: 0.4, tint2: '#c2b08e', trail: 0.15, detail: 0.6 },
   // Sol do Midi: alto, branco e duro, sombras curtas e azuladas.
   sun: '#fff3dc',
   sunIntensity: 2.55,

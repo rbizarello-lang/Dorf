@@ -5,6 +5,7 @@ import { DIRS, hexToWorld } from '../core/hex';
 import { HARBORS, type Port } from '../core/ports';
 import { T } from '../core/tiles';
 import { makeHarborMaterial } from './materials';
+import { retire } from './retire';
 import { FreightTrack, freightRoute, type FreightWater } from './freightRoute';
 
 function paint(geometry: THREE.BufferGeometry, hex: string) {
@@ -75,6 +76,13 @@ function barge(color: string, timber: boolean) {
 
 type Coord = (q: number, r: number) => { x: number; z: number };
 
+/** Tira a malha da cena e solta o que ela prende (`retire.ts`): sem isso o material dos cais guardava o programa e a sombra do nível antigo. */
+function drop(mesh: THREE.Mesh) {
+  mesh.removeFromParent();
+  mesh.geometry.dispose();
+  retire(mesh);
+}
+
 /** Um desenho para os cais; só as barcas em trânsito têm uma malha por frete. */
 export class HarborLayer {
   private material = makeHarborMaterial();
@@ -86,15 +94,11 @@ export class HarborLayer {
   constructor(private readonly scene: THREE.Object3D) {}
 
   reset() {
-    for (const ship of this.ships) {
-      ship.mesh.removeFromParent();
-      ship.mesh.geometry.dispose();
-    }
+    for (const ship of this.ships) drop(ship.mesh);
     this.ships = [];
     this.waiting = [];
     this.signature = '';
-    this.docks?.removeFromParent();
-    this.docks?.geometry.dispose();
+    if (this.docks) drop(this.docks);
     this.docks = null;
   }
 
@@ -112,8 +116,7 @@ export class HarborLayer {
     const state = docks.map(({ port, tile, x, y, z, yaw }) => [x, y.toFixed(3), z, yaw, +!!tile, +port.delivered].join(',')).join('|');
     if (state === this.signature) return;
     this.signature = state;
-    this.docks?.removeFromParent();
-    this.docks?.geometry.dispose();
+    if (this.docks) drop(this.docks);
     const parts = docks.flatMap(({ port, tile, x, y, z, yaw }) => (tile ? dock(port) : chartStake(port)).map((g) => g.rotateY(-yaw).translate(x, y, z)));
     this.docks = new THREE.Mesh(combine(parts), this.material);
     this.docks.name = 'Entrepostos';
@@ -180,8 +183,7 @@ export class HarborLayer {
       if (ship.progress < 0) continue;
       const distance = ship.progress * 2.5;
       if (distance >= ship.track.length) {
-        ship.mesh.removeFromParent();
-        ship.mesh.geometry.dispose();
+        drop(ship.mesh);
         this.ships.splice(i, 1);
         continue;
       }

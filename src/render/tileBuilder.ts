@@ -650,7 +650,7 @@ const SPLAT_WALL: Splat = [0, 0, 0.2, 0];
  * da beira: a relva que pende, a terra, os estratos e o pé saem por pixel. `?falesia=base` (main.ts) volta às faixas de vértice.
  */
 export const CLIFF = { on: true };
-const cliffSplat = (depth: number): Splat => [1, Math.max(0, Math.min(1, depth / CLIFF_DEPTH_MAX)), 0, 1];
+const cliffSplat = (depth: number, field: number): Splat => [1, Math.max(0, Math.min(1, depth / CLIFF_DEPTH_MAX)), Math.min(1, field * 4), 1];
 /**
  * Árvores do tamanho de uma casa (no máximo ~1,3× a altura dela), como na referência: a mata lê como
  * massa fechada de muitas copas pequenas, não como árvores soltas sobre grama, e a vila não some
@@ -2196,8 +2196,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     return strength;
   };
   /** Quadrilátero de falésia: `a`-`b` em cima, `c`-`d` embaixo (nas colunas de `b` e de `a`), com a fundura de cada vértice. */
-  const cliffQuad = (a: V3, b: V3, c: V3, d: V3, ca: THREE.Color, cb: THREE.Color, depth: readonly [number, number, number, number], n: V3) => {
-    const [sa, sb, sc, sd] = depth.map(cliffSplat);
+  const cliffQuad = (a: V3, b: V3, c: V3, d: V3, top0: { c: THREE.Color; s: Splat }, top1: { c: THREE.Color; s: Splat }, depth: readonly [number, number, number, number], n: V3) => {
+    const { c: ca } = top0, { c: cb } = top1;
+    // `a` e `d` descem da beira de `top0`; `b` e `c`, da de `top1`.
+    const [sa, sb, sc, sd] = depth.map((h, k) => cliffSplat(h, (k === 1 || k === 2 ? top1 : top0).s[2]));
     g.tri(a, b, c, ca, cb, cb, n, sa, sb, sc);
     g.tri(a, c, d, ca, cb, ca, n, sa, sc, sd);
   };
@@ -2384,7 +2386,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // O beiral da falésia começa já abaixo da relva (a encosta acima dele é o gramado da própria saia).
       if (Math.min(e0.p[1], e1.p[1]) - floorY > 0.004) {
         const f0: V3 = [e0.p[0], floorY, e0.p[2]], f1: V3 = [e1.p[0], floorY, e1.p[2]];
-        if (CLIFF.on) cliffQuad(e0.p, e1.p, f1, f0, e0.c, e1.c, [0.12, 0.12, 0.12 + e1.p[1] - floorY, 0.12 + e0.p[1] - floorY], nrm);
+        if (CLIFF.on) cliffQuad(e0.p, e1.p, f1, f0, e0, e1, [0.12, 0.12, 0.12 + e1.p[1] - floorY, 0.12 + e0.p[1] - floorY], nrm);
         else g.quad(e0.p, e1.p, f1, f0, e0.c, e1.c, dk, dk, nrm, SPLAT_WALL);
       }
     }
@@ -2503,7 +2505,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const beach = stone.clone().lerp(bank, 0.68);
         const c = v0.c.clone().lerp(stone, 0.30), d = v1.c.clone().lerp(stone, 0.30);
         if (CLIFF.on) {
-          for (let j = 0; j < 3; j++) cliffQuad(a[j], b[j], b[j + 1], a[j + 1], v0.c, v1.c, [y0 - a[j][1], y1 - b[j][1], y1 - b[j + 1][1], y0 - a[j + 1][1]], nrm);
+          for (let j = 0; j < 3; j++) cliffQuad(a[j], b[j], b[j + 1], a[j + 1], v0, v1, [y0 - a[j][1], y1 - b[j][1], y1 - b[j + 1][1], y0 - a[j + 1][1]], nrm);
           continue;
         }
         g.quad(a[0], b[0], b[1], a[1], v0.c, v1.c, d, c, nrm);
@@ -2528,7 +2530,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (CLIFF.on) {
           // Uma parede só, do topo ao fundo comum: os estratos são do material.
           const q0 = Math.min(floor, y0 - 0.11), q1 = Math.min(floor, y1 - 0.11);
-          cliffQuad([x0, y0, z0], [x1, y1, z1], [x1, q1, z1], [x0, q0, z0], v0.c, v1.c, [0, 0, y1 - q1, y0 - q0], nrm);
+          cliffQuad([x0, y0, z0], [x1, y1, z1], [x1, q1, z1], [x0, q0, z0], v0, v1, [0, 0, y1 - q1, y0 - q0], nrm);
         } else if (cliff) {
           layer(1, l0, l1, l1, l0);
           layer(2, side, side, midC, midC);
@@ -2577,7 +2579,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const m0 = Math.min(-0.11, b0), m1 = Math.min(-0.11, b1);
       const r0 = Math.min(rockY[k], m0), r1 = Math.min(rockY[k + wallStep], m1);
       const f0 = Math.min(-TILE_T, r0), f1 = Math.min(-TILE_T, r1);
-      if (CLIFF.on) cliffQuad([x0, y0, z0], [x1, y1, z1], [x1, f1, z1], [x0, f0, z0], v0.c, v1.c, [0, 0, y1 - f1, y0 - f0], nrm);
+      if (CLIFF.on) cliffQuad([x0, y0, z0], [x1, y1, z1], [x1, f1, z1], [x0, f0, z0], v0, v1, [0, 0, y1 - f1, y0 - f0], nrm);
       else {
         g.quad([x0, y0, z0], [x1, y1, z1], [x1, b1, z1], [x0, b0, z0], l0, l1, l1, l0, nrm);
         g.quad([x0, b0, z0], [x1, b1, z1], [x1, m1, z1], [x0, m0, z0], side, side, midC, midC, nrm);

@@ -25,7 +25,7 @@ import { WonderLayer, type WonderHost } from './wonderLayer';
 import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
-import { CLOUD_TOP, PADDY_PITCH, U, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
+import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
 import { fieldLots, figures, greenLots, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
@@ -54,6 +54,7 @@ import { SkyEnv } from './sky';
 import { FX, Fireflies, Sprites, Weather } from './fx';
 import { LiveTile } from './liveTile';
 import { PreviewView } from './preview';
+import { NIGHT_FRAME, goldenAmount } from './nightLight';
 import { FallLayer } from './falls';
 import { RangeLayer } from './rangeLayer';
 import { MAGRA, setMagra } from './magra';
@@ -158,6 +159,9 @@ const tmpV2 = new THREE.Vector2();
 const tmpM2 = new THREE.Matrix4();
 const tmpIsle = new THREE.Vector3();
 const tmpColor = new THREE.Color();
+/** Rascunho do pé da cordilheira e o luar da duna (o mesmo tom do vazio, materials.ts). */
+const footColor = new THREE.Color();
+const MOON_SAND = new THREE.Color(0.82, 1.08, 1.55);
 /** Estudo de miniatura, parte "tinta" (`?miniatura`): multiplicadores da saturação e da bruma, e a vinheta. */
 const MINI_TINTA = { saturation: 1.1, vignette: 0.32, haze: 0.35, handmade: 1.9 };
 /** Estudo de miniatura, parte "inclinado": inclinação do plano de foco (`P.slant`). */
@@ -805,6 +809,38 @@ export class World {
       this.voidU.sandCol.value.set(theme.surroundColors[0]);
       this.voidU.earthCol.value.set(theme.surroundColors[1]);
     }
+    this.setSurroundLook(theme, mode);
+  }
+
+  /** O lugar pintado no entorno seco (`Theme.surroundLook`): números do tema e cores como razão sobre o chão de base. */
+  private setSurroundLook(theme: Theme, mode: NonNullable<Theme['surround']>) {
+    const look = mode === 'mar' ? undefined : theme.surroundLook;
+    const v = this.voidU;
+    v.look.value = look ? 1 : 0;
+    if (!look) return;
+    v.relief.value = look.relief;
+    v.scale.value = look.scale;
+    v.stretch.value = look.stretch ?? 1;
+    const a = THREE.MathUtils.degToRad(look.angle ?? 0);
+    v.axis.value.set(Math.cos(a), Math.sin(a));
+    v.ridge.value = look.ridge ?? 0;
+    v.patch.value = look.patch ?? 0;
+    v.byHeight.value = look.byHeight ? 1 : 0;
+    v.detail.value = look.detail ?? 0;
+    v.trail.value = look.trail ?? 0;
+    v.layers.value = look.layers ?? 0;
+    v.leaves.value = look.leaves ? 1 : 0;
+    v.drift.value = look.drift ?? 0;
+    const base = mode === 'pergaminho' ? tmpColor.set(theme.voidFill) : tmpColor.copy(v.sandCol.value);
+    const { r, g, b } = base;
+    const ratio = (into: THREE.Color, hex: string | undefined) => {
+      if (!hex) return into.setRGB(1, 1, 1);
+      into.set(hex);
+      return into.setRGB(into.r / Math.max(r, 0.02), into.g / Math.max(g, 0.02), into.b / Math.max(b, 0.02));
+    };
+    ratio(v.tintA.value, look.tint);
+    ratio(v.tintB.value, look.tint2);
+    ratio(v.wash.value, look.wash);
   }
 
   /** O tema tem cordilheira e ela pode aparecer (a base de maquete e `?serras=0` a tiram). */
@@ -825,6 +861,46 @@ export class World {
     else if (mode === 'pergaminho') RANGE.foot.value.copy(this.voidU.bg.value);
     else RANGE.foot.value.copy(this.voidU.sandCol.value);
     RANGE.footEmit.value = veil ? 0.6 : mode === 'pergaminho' ? 0.62 : 0.45 * day;
+    RANGE.moon.value = 0;
+    if (NIGHT_FRAME.on) this.nightFrame(mode, veil);
+  }
+
+  /**
+   * A moldura na noite e na hora dourada (`NIGHT_FRAME`). O pé usa a mesma conta do material do vazio (cor, escurecimento e
+   * partes iluminada e própria), senão fica um halo claro recortado em volta de cada maciço; de dia nada muda. A névoa do tema
+   * (`range.veil`) rala e puxa para o fundo nas horas em que o anel claro lia como recorte.
+   */
+  private nightFrame(mode: string, veil: string | undefined) {
+    const night = Math.min(1, U.night.value);
+    const k = THREE.MathUtils.smoothstep(night, 0.25, 0.9);
+    RANGE.moon.value = k;
+    const v = this.voidU;
+    if (veil) {
+      const gold = goldenAmount(U.sunDir.value.y, night);
+      if (k <= 0 && gold <= 0) return;
+      // De noite o fundo já é escuro; na hora dourada ele é creme, e o alvo é a água do largo.
+      tmpColor.copy(v.deep.value).lerp(v.bg.value, 0.35 + 0.65 * k).multiplyScalar(1 - 0.4 * k);
+      RANGE.foot.value.lerp(tmpColor, Math.max(0.7 * k, 0.85 * gold));
+      RANGE.veil.value = 1 - Math.max(0.35 * k, 0.45 * gold);
+      return;
+    }
+    if (k <= 0 || mode === 'mar') return;
+    // Cor e partes do vazio longe das peças (`makeVoidMaterial`): a cor do material (`lit`) e a própria (`emit`).
+    let lit = 0.4, emit = 0.62;
+    const c = tmpColor.copy(v.bg.value);
+    if (mode === 'pergaminho') {
+      // Papel além do raio explorado: sépia leve, um pouco da névoa do desconhecido e o escurecimento da noite.
+      c.multiply(footColor.setRGB(1.06, 1.007, 0.91)).lerp(footColor.copy(v.bg.value).lerp(v.fill.value, 0.8 * night), 0.15);
+    } else {
+      lit = 0.5;
+      emit = 0.45 * (1 - 0.7 * night);
+      c.copy(v.sandCol.value);
+      if (mode === 'areia') c.lerp(footColor.copy(v.fill.value).multiply(MOON_SAND), 0.7 * night);
+      c.lerp(footColor.copy(v.bg.value).multiplyScalar(0.95), 0.5);
+    }
+    c.multiply(v.landDim.value).multiplyScalar(lit + emit);
+    RANGE.foot.value.lerp(c, k);
+    RANGE.footEmit.value = THREE.MathUtils.lerp(RANGE.footEmit.value, emit / (lit + emit), k);
   }
 
   /** Liga ou desliga a cordilheira do tema e põe as cores e as cotas dos andares (mata, pasto, rocha, neve). */
@@ -891,6 +967,7 @@ export class World {
     U.cliffFloor.value = -TILE_T;
     for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
     U.yard.value.set(theme.ground[T.Grass]).lerp(YARD_TMP.set(theme.bush[0]), 0.55);
+    setVillageGround(theme.villageGround);
     this.eggClear();
     this.setSurround(theme);
     this.skyDriver.applyArt(theme);
@@ -1065,13 +1142,14 @@ export class World {
       this.renderer.shadowMap.enabled = shadows;
       // Materiais precisam recompilar quando sombras ligam/desligam.
       this.recompile();
+      // O sol continua com `castShadow` ligado na Baixa: desligá-lo faz o three descartar o nó de sombra, e na volta à Média os
+      // materiais reaproveitam o programa antigo, que ainda aponta para o nó sem mapa (o desenho quebra). Só a memória sai.
+      if (!shadows) this.sun.shadow.map?.dispose();
     }
-    this.sun.castShadow = shadows;
     const map = SHADOW_MAP[q];
     if (this.sun.shadow.mapSize.x !== map) {
       this.sun.shadow.mapSize.set(map, map);
       this.sun.shadow.map?.dispose();
-      this.sun.shadow.map = null;
     }
     this.setCascades(CASCADES[q]);
     this.weather.setDetail(WEATHER[q]);
@@ -1109,8 +1187,12 @@ export class World {
   private setCascades(splits: number[]) {
     if (splits.join() === this.cascadeSplits.join()) return;
     this.cascadeSplits = splits;
+    // O nó de luz do sol guarda a primeira sombra que montou e não vê a troca: sem este aviso o Ultra ficava com a sombra única
+    // e a volta à Alta ficava com as cascatas já descartadas.
+    this.sun.dispatchEvent({ type: 'dispose' });
     if (this.csm) {
       (this.sun.shadow as THREE.LightShadow & { shadowNode?: unknown }).shadowNode = undefined;
+      for (const l of this.csm.lights) l.shadow!.map?.dispose();
       this.csm.dispose();
       this.csm = null;
     }
@@ -1133,7 +1215,14 @@ export class World {
     } else {
       this.sun.shadow.camera.far = 60;
     }
-    this.recompile();
+    // `needsUpdate` não basta: com a mesma chave o three volta ao programa antigo, preso ao nó de sombra que acabou de sair.
+    this.recompile(true);
+  }
+
+  /** Depuração (`__sombra`): quantas cascatas o nível pede e quantas o three montou, o lado do mapa único e se ele se redesenha sozinho. */
+  shadowInfo() {
+    const { map, autoUpdate } = this.sun.shadow;
+    return { cascades: this.cascadeSplits.length, built: this.csm?.lights.length ?? 0, map: map?.width ?? 0, auto: autoUpdate };
   }
 
   private setRayLight(on: boolean) {
@@ -1144,10 +1233,13 @@ export class World {
     this.recompile();
   }
 
-  private recompile() {
+  /** Refaz os materiais da cena; `drop` joga fora também os programas prontos (troca do nó de sombra). */
+  private recompile(drop = false) {
     this.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-      if (m) m.needsUpdate = true;
+      if (!m) return;
+      if (drop) m.dispose();
+      m.needsUpdate = true;
     });
   }
 

@@ -29,6 +29,7 @@ export const chamonix: Theme = {
   bg: '#bfcdd3',
   voidFill: '#d9dfd4',
   voidLine: '#edf0e8',
+  surroundLook: { relief: 0.15, scale: 4.5, stretch: 2, angle: 70, tint: '#f4f6f4', patch: 0.9, byHeight: true, drift: 0.006, wash: '#b3c2cc' },
   sun: '#fff1d6',
   sunIntensity: 2.45,
   sunDir: [-0.48, 0.76, -0.4],
