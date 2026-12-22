@@ -5,7 +5,6 @@ import { ambience } from './ambience';
 import { SEASON_NAME, seasonAt } from './core/seasons';
 import { type PlaceResult, type Rules } from './core/board';
 import { Game } from './core/game';
-import { rivalFits, rivalJob } from './core/rival';
 import { MODES, dailyRule, dailySeed, modeById, type Mode, type ModeId } from './core/modes';
 import { replayGame, type MoveRec } from './core/replay';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
@@ -53,11 +52,12 @@ import { bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
 import { Progress, SPECIAL_NAME } from './ui/progress';
-import { bestAfterUndo, ownBest, parseBest, rivalLine } from './ui/record';
-import { tipText, type TipEvent } from './ui/tipText';
-import { modeTip, tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tutorial';
-import { BLOOM, Guide, GUIDE_BYE_MS, guideWanted } from './ui/guide';
+import { bestAfterUndo, ownBest, parseBest } from './ui/record';
+import { modeTip } from './ui/tutorial';
+import { BLOOM } from './ui/guide';
 import { rewards } from './ui/rewards';
+import { hintJobs } from './ui/hintJobs';
+import { coach } from './ui/coach';
 import { Minimap, type TurnNote } from './ui/minimap';
 import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save } from './ui/save';
 import { dbg, installDebugHooks } from './debugHooks';
@@ -355,6 +355,8 @@ const miniForce: readonly MiniPart[] | null = (() => {
   if (m === null || !(m === '0' || MINI_SETS.includes(m))) return null;
   return m === '0' ? [] : m ? (m.split('.') as MiniPart[]) : MINI_DEFAULT;
 })();
+/** Conta as trocas da opção: um preparo que termina depois de outra troca não vale. */
+let maqueteRequest = 0;
 let maqueteOn = store.get('maquete') === '1';
 const miniParts = (): readonly MiniPart[] => miniForce ?? (maqueteOn ? MINI_DEFAULT : []);
 // `?levels=0` desliga o relevo (platôs): o tabuleiro sai plano, como antes (comparar capturas).
@@ -396,9 +398,11 @@ const minimap = new Minimap(document.getElementById('minimap')!, store, (x, z) =
 }, store.get('minimal') !== '0');
 // O enquadramento automático (src/ui/cameraFraming.ts): montado antes do painel da viagem, que recebe `focusHarbor` na criação.
 const { frameCamera, focusHarbor } = cameraFraming({
-  world, params, guideTarget,
+  world, params,
+  // `coach` nasce mais abaixo; a seta só o chama no enquadramento, com o módulo já avaliado.
+  guideTarget: () => guideTarget(),
   get game() { return game; },
-  get guide() { return guide; },
+  get guide() { return currentGuide(); },
 });
 const voyagePanel = new VoyagePanel(focusHarbor, () => frameCamera(false), () => showFreight(true));
 
@@ -552,9 +556,22 @@ function showA11y() {
       const hadBase = miniParts().includes('base');
       maqueteOn = maquete;
       store.set('maquete', maquete ? '1' : '0');
-      world.setMiniatura(miniParts());
-      if (!hadBase && miniParts().includes('base')) frameMaquete(false);
-      else if (hadBase && !miniParts().includes('base')) unframeMaquete();
+      const request = ++maqueteRequest;
+      const entering = !hadBase && miniParts().includes('base');
+      // A primeira vez compila a base com o jogo andando; ela só aparece pronta (menos na Média, que refaz o pós ao ligar).
+      const pending = entering && world.prepareMiniatura();
+      const apply = () => {
+        if (request !== maqueteRequest) return; // desmarcada enquanto a base se preparava
+        // Com uma foto ou um vídeo em curso a moldura não pode surgir no meio dele: espera a volta ao jogo.
+        if (pending && (capture.stage !== 'play' || capture.take)) return void setTimeout(apply, 250);
+        world.setMiniatura(miniParts());
+        if (entering) frameMaquete(false);
+        else if (hadBase && !miniParts().includes('base')) unframeMaquete();
+      };
+      if (pending) {
+        hud.toast('Preparando a maquete…');
+        void pending.catch((e) => console.warn('Maquete sem preparo', e)).then(apply);
+      } else apply();
     }
     applyA11y();
     // Só duas opções mudam o que o mapa desenha: as cores seguras (o tema) e a Paisagem viva (os estágios). As outras são da
@@ -596,79 +613,10 @@ let gainPeek = '';
 let waterPeek = '';
 /** Terra contínua: a etiqueta do fantasma leva só o total da jogada e, se ela fecha uma mancha, " · fecha" (o resto o fantasma mostra na paisagem); vazio nos outros modos. */
 let terraPeek = '';
-/** "Onde encaixa": as melhores casas da peça atual. Valem só para a jogada e o giro em que foram pedidas. */
-let hints: { q: number; r: number; rot: number; points: number; tiles: number }[] | null = null;
-/** A conta do "Onde encaixa" em andamento (O9): anda alguns ms por quadro em `stepHints`, para não travar o quadro com o mapa grande. */
-let hintJob: ReturnType<Game['rankMovesJob']> | null = null;
-const HINT_BUDGET_MS = 8;
-let hintsKey = '';
 /** O "Onde encaixa" foi usado nesta partida do Desafio do dia: o texto de compartilhar avisa (J4.3). A chave `hinted` guarda a semente, para valer depois de recarregar. */
 let hinted = false;
-const hintsKeyNow = () => `${moves.length}:${game.board.list.length}:${game.rot}:${game.stack}:${game.seed}`;
 /** As peças que a sugestão devolve (R6: a ordem as conta, então a etiqueta as mostra). */
 const hintTiles = (n: number) => n > 0 ? ` · +${n} peça${n > 1 ? 's' : ''}` : '';
-function clearHints() {
-  if (!hints && !hintJob) return;
-  hints = null;
-  hintJob = null;
-  document.getElementById('btn-hints')!.setAttribute('aria-pressed', 'false');
-}
-/** Anda a conta por até `HINT_BUDGET_MS`. Mapa pequeno acaba na primeira chamada, a do próprio clique. */
-function stepHints() {
-  if (!hintJob) return;
-  const t0 = performance.now();
-  while (!hintJob.step(2)) if (performance.now() - t0 >= HINT_BUDGET_MS) return;
-  hints = hintJob.moves;
-  hintJob = null;
-  if (!hints.length) {
-    clearHints();
-    return;
-  }
-  if (mode.daily && !hinted && !special) {
-    hinted = true;
-    store.set('hinted', String(game.seed));
-  }
-  // Sugestão fora da janela ou debaixo de um cartão não aparecia (a etiqueta some): a câmera se ajeita para mostrar as três.
-  revealCells(hints);
-}
-/**
- * A partida da IA na mesma semente (R12): começa quando o placar final abre e anda alguns ms por quadro, como o "Onde
- * encaixa". `rivalKey` diz de qual partida ela é: reabrir o placar não refaz a conta.
- */
-let rival: ReturnType<typeof rivalJob> | null = null;
-let rivalKey = '';
-let rivalDone = false;
-function startRival() {
-  const key = `${game.seed}:${JSON.stringify(game.rules)}:${game.specials.join(',')}`;
-  if (key === rivalKey) return;
-  rivalKey = key;
-  rivalDone = false;
-  rival = special || !rivalFits(game.rules) ? null : rivalJob(game.seed, game.rules, game.specials);
-}
-const rivalText = () => rival && rivalDone ? rivalLine(rival, { score: game.board.score, tiles: game.placedCount }) : '';
-function stepRival() {
-  if (!rival || rivalDone) return;
-  const t0 = performance.now();
-  while (!rival.step(4)) if (performance.now() - t0 >= HINT_BUDGET_MS) return;
-  rivalDone = true;
-  const el = hud.modalBody.querySelector<HTMLElement>('[data-rival]');
-  if (el) {
-    el.textContent = rivalText();
-    el.hidden = false;
-  }
-}
-function toggleHints() {
-  const btn = document.getElementById('btn-hints')!;
-  if (hints || hintJob || !game.current || isOver() || hud.modalOpen || capture.stage !== 'play') {
-    hints = null;
-    hintJob = null;
-  } else {
-    hintJob = game.rankMovesJob(3);
-    hintsKey = hintsKeyNow();
-    stepHints();
-  }
-  btn.setAttribute('aria-pressed', String(!!(hints || hintJob)));
-}
 /**
  * Traz casas para a parte livre da tela: o menor deslocamento da vista e, só se faltar, um pouco de
  * afastamento (o mesmo `frameBoard` do enquadramento, a partir de onde a câmera está). Com tudo à vista, nada muda.
@@ -781,97 +729,23 @@ let bestAtStart = 0;
 let bestSeedAtStart = 0;
 let recordCheered = false;
 const special = bloomTour || params.has('stress') || params.has('auto') || params.has('demo') || params.has('bench');
-const tutorial = new Tutorial(store);
-tutorial.enabled = !special;
-/** Pede a dica com o texto do tema e das regras da partida (`tipText`); `ev` é o que a jogada trouxe. */
-function offerTip(id: TipId, ev?: TipEvent, sticky = false) {
-  const t = tipText(id, theme, game.rules, ev);
-  tutorial.offer(id, t.title, t.html, sticky);
-}
-/**
- * A dica que fala de um cartão do HUD (pilha, missões, placar) aparece ao lado dele, com uma ponta
- * (J3.2). Em tela estreita, ou se não couber, fica no lugar de sempre: embaixo no meio.
- */
-function placeTip(anchor: TipAnchor | null) {
-  const el = document.getElementById('tip')!;
-  el.classList.remove('anchored');
-  delete el.dataset.side;
-  if (!anchor || innerWidth <= 720) return;
-  const target = anchor === 'pilha' ? document.querySelector('.stack-count') : anchor === 'missao' ? document.getElementById('quests') : document.querySelector('.score-block');
-  const b = target?.getBoundingClientRect();
-  if (!b) return;
-  // Na pilha, a dica fica à esquerda da pilha inteira (a "próxima" fica à esquerda do contador).
-  const left = anchor === 'pilha' ? document.querySelector('.stack')?.getBoundingClientRect().left ?? b.left : b.left;
-  const spot = tipSpot(anchor, { l: left, t: b.top, r: b.right, b: b.bottom }, innerWidth, innerHeight, el.offsetWidth, el.offsetHeight);
-  if (!spot) return;
-  el.style.setProperty('--tx', `${Math.round(spot.x)}px`);
-  el.style.setProperty('--ty', `${Math.round(spot.y)}px`);
-  el.style.setProperty('--tc', `${Math.round(spot.caret)}px`);
-  el.dataset.side = spot.side;
-  el.classList.add('anchored');
-}
-tutorial.onShow = placeTip;
-/**
- * As três jogadas guiadas da primeira partida (J3.1, `src/ui/guide.ts`): um cartão por jogada, no
- * lugar da dica `inicio`. null fora dela. Enquanto o cartão está na tela, as dicas esperam.
- */
-let guide: Guide | null = null;
-let guideTimer = 0;
-const guideEl = document.getElementById('guide')!;
-const visitBtn = document.createElement('button');
-visitBtn.className = 'bloom-link';
-visitBtn.textContent = 'Experimentar a floração';
-visitBtn.addEventListener('click', () => visitBloom(true));
-guideEl.append(visitBtn);
-function renderGuide() {
-  const card = guide?.card ?? null;
-  guideEl.hidden = !card;
-  const mark = guide?.mark ?? null;
-  for (const id of ['rot-left', 'rot-right']) document.getElementById(id)!.classList.toggle('nudge', mark === 'giro');
-  if (!guide || !card) return;
-  visitBtn.hidden = special || !bloomLink || guide.step !== 0;
-  guideEl.classList.toggle('bloom', guide.bloom);
-  guideEl.querySelector('small')!.textContent = (guide.bloom ? 'Floração · prática sem salvar · ' : '') + (guide.active ? `${guide.step + 1} de ${guide.length}` : guide.bloom ? 'Concluída' : '');
-  guideEl.querySelector('b')!.textContent = card.title;
-  guideEl.querySelector('p')!.innerHTML = card.html;
-  guideEl.querySelector('button')!.textContent = guide.bloom ? 'Voltar ao jogo' : guide.active ? 'Pular' : 'Entendi';
-}
-function endGuide() {
-  clearTimeout(guideTimer);
-  guide = null;
-  renderGuide();
-}
-/** A guia já foi vista (uma jogada basta): não volta, e a dica `inicio`, que diz o mesmo, conta como vista. */
-function guideSeen() {
-  store.set('guide', '1');
-  tutorial.markSeen('inicio');
-}
-guideEl.querySelector('button')!.addEventListener('click', () => {
-  if (bloomTour) return visitBloom(false);
-  if (guide?.active) {
-    guide.skip();
-    guideSeen();
-  }
-  endGuide();
+// "Onde encaixa" e a partida da IA (src/ui/hintJobs.ts): as contas que andam alguns ms por quadro.
+const { clearHints, clearStaleHints, stepHints, toggleHints, shownHints, startRival, rivalText, stepRival, rival, rivalDone } = hintJobs({
+  hud, store, special, isOver, revealCells,
+  get game() { return game; },
+  get moves() { return moves; },
+  get mode() { return mode; },
+  get capture() { return capture; },
+  get hinted() { return hinted; },
+  markHinted() { hinted = true; },
 });
-/** A casa do anel da primeira jogada guiada: a que mais rende com a peça como está (sem pedir giro). */
-let guideCell: { q: number; r: number } | null = null;
-let guideCellKey = '';
-function guideTarget() {
-  if (guide?.bloom && guide.step === 0) return BLOOM;
-  const key = `${game.seed}:${game.board.list.length}:${game.rot}`;
-  if (key === guideCellKey) return guideCell;
-  guideCellKey = key;
-  let best: { q: number; r: number; points: number } | null = null;
-  for (const k of game.board.frontier) {
-    const [q, r] = unkey(k);
-    const res = game.preview(q, r);
-    if (res && (!best || res.points > best.points || (res.points === best.points && (q < best.q || (q === best.q && r < best.r))))) best = { q, r, points: res.points };
-  }
-  // Nenhuma casa serve sem girar: fica a melhor de todas (a etiqueta dela pede o giro).
-  return (guideCell = best ?? game.rankMoves(1)[0] ?? null);
-}
-addEventListener('resize', () => placeTip(tutorial.anchor));
+// As dicas, o lugar delas e a guia da primeira partida (src/ui/coach.ts): o cartão da guia e os ouvintes são ligados aqui.
+const { tutorial, offerTip, currentGuide, guideTarget, openGuide, bloomGuide, guidePlaced, guideRotated, guideUndone } = coach({
+  store, special, bloomTour, bloomLink, coarsePointer, visitBloom,
+  get game() { return game; },
+  get mode() { return mode; },
+  get theme() { return theme; },
+});
 dbg.__tips = () => ({ ...tutorial.state, seen: tutorial.seenIds, log: tutorial.log });
 const progress = new Progress(store, THEMES.map((t) => t.id));
 /** Continua a mesma no desfazer e no replay do save. */
@@ -973,10 +847,8 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
     store.set('hinted', null);
     resetMarks();
     tutorial.fresh();
-    clearTimeout(guideTimer);
-    guide = !game.rules.riverTrade && guideWanted(store.get('guide'), tutorial.has('inicio'), tutorial.enabled) ? new Guide(game.rules.matchPoints, coarsePointer, mode.id) : null;
-    renderGuide();
-    if (!guide && !game.rules.riverTrade) offerTip('inicio', undefined, true);
+    openGuide();
+    if (!currentGuide() && !game.rules.riverTrade) offerTip('inicio', undefined, true);
     // O cartão do modo, na primeira vez que ele abre (J3.4).
     const card = modeTip(mode.id);
     if (card) offerTip(card, mode.daily ? { daily: dailyRule(game.seed) } : undefined, true);
@@ -1085,14 +957,7 @@ function undo() {
   // O recorde de antes da partida também é o mesmo: a jogada desfeita pode ter sido a que o bateu.
   const before = bestAtStart, beforeSeed = bestSeedAtStart;
   if (!newGame(game.seed, keep, undefined, undone + 1, game.specials, sessionId, true)) return;
-  if (bloomTour) {
-    guide = new Guide(game.rules.matchPoints, false, mode.id, true);
-    guide.step = moves.length - BLOOM.start.length;
-    renderGuide();
-  } else if (guide?.active) {
-    guide.undone();
-    renderGuide();
-  } else if (guide) endGuide();
+  guideUndone(moves.length);
   rig.goal.copy(cam.goal);
   rig.target.copy(cam.goal);
   rig.dist = rig.goalDist = cam.dist;
@@ -1203,10 +1068,7 @@ function rotate(dir: 1 | -1) {
   if (!game.current) return;
   game.rotate(dir);
   clearHints();
-  if (guide?.active) {
-    guide.rotated();
-    renderGuide();
-  }
+  guideRotated();
   rotSteps += dir;
   sfx.rotate(dir);
   world.setPreview(game.current, rotSteps * (Math.PI / 3), game.stack);
@@ -1253,15 +1115,7 @@ function place(q: number, r: number) {
   const fairConnected = game.board.ports[0]?.connectedAt !== undefined;
   const res = game.place(q, r)!;
   tutorial.moved();
-  if (guide) {
-    if (!guide.active) endGuide();
-    else {
-      guide.placed();
-      guideSeen();
-      if (guide.finished && !guide.bloom) guideTimer = window.setTimeout(endGuide, GUIDE_BYE_MS);
-      renderGuide();
-    }
-  }
+  guidePlaced();
   moves.push([q, r, rot]);
   noteTurn(res);
   refreshTradeMarks();
@@ -1525,8 +1379,8 @@ const { showGameOver, shareResult } = gameOver({
   get voyageSettings() { return voyageSettings; },
   get moves() { return moves; },
   get turns() { return turns; },
-  get rival() { return rival; },
-  get rivalDone() { return rivalDone; },
+  get rival() { return rival(); },
+  get rivalDone() { return rivalDone(); },
   get best() { return best; },
   get bestSeed() { return bestSeed; },
   get bestAtStart() { return bestAtStart; },
@@ -1878,7 +1732,7 @@ const input = bindInput({
 
 // Seta de uma sugestão fora da janela: a câmera vai até a casa (o menor deslocamento que a mostra).
 hud.onEdgeClick = (id) => {
-  const m = hints?.[id - HINT_EDGE_ID];
+  const m = shownHints()?.[id - HINT_EDGE_ID];
   if (m) revealCells([m]);
 };
 hud.onQuestGoto = (q, r, quest) => {
@@ -2076,7 +1930,7 @@ function step(now: number) {
   last = now;
   // A foto e o vídeo desenham por conta própria.
   if (capture.stage === 'export' || capture.shooting) return;
-  tutorial.tick(hud.modalOpen || capture.stage !== 'play' || capture.take !== null || guide !== null);
+  tutorial.tick(hud.modalOpen || capture.stage !== 'play' || capture.take !== null || currentGuide() !== null);
   const c0 = performance.now();
   input.keyboardCamera(dt);
   noteManual(now);
@@ -2137,9 +1991,10 @@ function step(now: number) {
     markers.push({ id: -100 - p.id, x: s.x + 4, y: s.y + 13, visible: s.visible, text: `${flag} ${harbor.name}`, color: harbor.color, dim, kind: 'harbor' });
   }
   // Onde encaixa: some ao colocar a peça ou girar (a chave muda).
-  if ((hints || hintJob) && hintsKey !== hintsKeyNow()) clearHints();
+  clearStaleHints();
   stepHints();
   stepRival();
+  const hints = shownHints();
   if (hints) {
     let boxes: ReturnType<typeof hudBoxes> | null = null;
     hints.forEach((m, i) => {
@@ -2158,10 +2013,10 @@ function step(now: number) {
     // Em cima, os pontos e de onde vêm; embaixo, as mudanças da paisagem depois que o fantasma para.
     const bits = (t: string) => t.split(' · ').filter(Boolean);
     const { text, sub } = peekLines({ points: scorePeek, ...sourcePeek, extras: [...bits(gainPeek), ...bits(terraPeek), ...bits(waterPeek), ...routePeek.map(routeLabel), ...bits(freightPeek)], scenery: sceneryLabels(world.nbInfo) });
-    markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text, sub, color: theme.ui.accent, kind: 'score', pulse: guide?.mark === 'etiqueta' });
+    markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text, sub, color: theme.ui.accent, kind: 'score', pulse: currentGuide()?.mark === 'etiqueta' });
   }
   // Primeira jogada guiada: um anel na casa que mais rende com a peça como está.
-  if (guide?.mark === 'anel' && game.current && !hud.modalOpen) {
+  if (currentGuide()?.mark === 'anel' && game.current && !hud.modalOpen) {
     const cell = guideTarget();
     if (cell) {
       const c = hexToWorld(cell.q, cell.r), y = world.heightOf(cell.q, cell.r) + 0.05;
@@ -2297,8 +2152,7 @@ function start(data: unknown) {
     rulesTheme = theme;
     if (mode.id === 'entrepostos') voyageSettings = { layout: linkedChart ?? DEFAULT_VOYAGE.layout, freight: linkedFreight ?? DEFAULT_VOYAGE.freight };
     if (bloomTour) {
-      guide = new Guide(mode.rules.matchPoints ?? 12, false, mode.id, true);
-      renderGuide();
+      bloomGuide(mode.rules.matchPoints ?? 12);
       newGame(BLOOM.seed, BLOOM.start, undefined, 0, []);
       const back = document.getElementById('btn-new')!;
       back.textContent = 'Prática';
