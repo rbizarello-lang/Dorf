@@ -23,7 +23,7 @@ const MAX_GAP = 0.6;
 /** Giro da câmera em volta do mapa (radianos por segundo). */
 const ORBIT = 0.045;
 
-/** Distância que enquadra o mapa de raio `r` (a mesma conta do `frameCamera` do main.ts, em 16:9). */
+/** Distância que enquadra o mapa de raio `r` (a mesma conta do `frameCamera` de src/ui/cameraFraming.ts, em 16:9). */
 export const fitDist = (r: number) => Math.min(46, Math.max(7, r * 2.1 + 5));
 
 /** Plano do filme para as jogadas `moves` ([q, r, giro]) a partir da peça inicial em (0, 0). */

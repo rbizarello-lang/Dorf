@@ -12,11 +12,11 @@ import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
 import { gameUrl } from './core/share';
 import { VOLUME_STEP, parseVolumes, volumeText, type Volumes } from './ui/volume';
 import { LOOKOUT_MOVES, SITE_REWARD, type SiteKind } from './core/sites';
-import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
+import { SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
 import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, unkey } from './core/hex';
 import { routeMarks, type RouteHit, type RouteMark } from './core/routes';
-import { PITCH_MAX, PITCH_MIN, START_YAW } from './render/cameraRig';
+import { PITCH_MAX, PITCH_MIN } from './render/cameraRig';
 import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from './render/framePacing';
 import { onGraphicsLost } from './render/gpu';
 import { A as FOG } from './render/atmosphere';
@@ -51,12 +51,12 @@ import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from 
 import { bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
-import { MONUMENT_NAME, Progress, SPECIAL_NAME, type MonumentKind } from './ui/progress';
+import { Progress, SPECIAL_NAME } from './ui/progress';
 import { bestAfterUndo, ownBest, parseBest, rivalLine } from './ui/record';
 import { tipText, type TipEvent } from './ui/tipText';
 import { modeTip, tipSpot, Tutorial, type TipAnchor, type TipId } from './ui/tutorial';
 import { BLOOM, Guide, GUIDE_BYE_MS, guideWanted } from './ui/guide';
-import { blessingName, blessingRule, choiceHtml } from './ui/eraChoice';
+import { rewards } from './ui/rewards';
 import { Minimap, type TurnNote } from './ui/minimap';
 import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save } from './ui/save';
 import { dbg, installDebugHooks } from './debugHooks';
@@ -71,7 +71,7 @@ import { gameOver } from './ui/gameOver';
 import { QUALITIES, QUALITY_NOTE, QualityControl, pickQ, qualityLabel, type QualityMode } from './quality';
 import { BENCH_SEED, BENCH_TILES, benchCpu, measurePerf, perf, runBench } from './bench';
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, type Voyage } from './ui/voyage';
-import { frameVoyage } from './ui/voyageCamera';
+import { cameraFraming } from './ui/cameraFraming';
 import { followNow, followWanted } from './ui/follow';
 import { cleanSecrets, secretCount, secretKey, validSecret } from './ui/secrets';
 import { frameBoard, hudBoxes } from './ui/frameBoard';
@@ -384,6 +384,12 @@ const minimap = new Minimap(document.getElementById('minimap')!, store, (x, z) =
   world.rig.goal.set(x, 0, z);
   world.rig.manual++;
 }, store.get('minimal') !== '0');
+// O enquadramento automático (src/ui/cameraFraming.ts): montado antes do painel da viagem, que recebe `focusHarbor` na criação.
+const { frameCamera, focusHarbor } = cameraFraming({
+  world, params, guideTarget,
+  get game() { return game; },
+  get guide() { return guide; },
+});
 const voyagePanel = new VoyagePanel(focusHarbor, () => frameCamera(false), () => showFreight(true));
 
 /**
@@ -1095,112 +1101,6 @@ function undo() {
   hud.toast(left - 1 > 0 && left - 1 < 99 ? `Jogada desfeita · restam ${left - 1}` : 'Jogada desfeita');
 }
 
-/** Até onde o enquadramento afasta a câmera em retrato: a ilha larga não cabia na largura com o teto de 46. */
-const NARROW_MAX_DIST = 64;
-
-/** Até quanto o enquadramento em retrato gira a câmera a partir do giro inicial: a luz de diorama fica a 105° dele, e até 60° o sol segue de lado. */
-const NARROW_TURN = Math.PI / 3;
-
-/**
- * Em retrato, a ilha comprida deitada na largura ficava pequena e com a tela vazia em cima e embaixo:
- * gira a câmera (até `NARROW_TURN` do giro inicial) para o lado comprido ficar na altura da tela. Só
- * gira se a ilha couber pelo menos 12% maior; quem já girou para longe do início fica com o seu giro.
- */
-function turnLongAxis(tiles: readonly { q: number; r: number }[], aspect: number) {
-  const rig = world.rig;
-  const off = Math.atan2(Math.sin(rig.goalYaw - START_YAW), Math.cos(rig.goalYaw - START_YAW));
-  if (Math.abs(off) > NARROW_TURN + 1e-3 || tiles.length < 4) return;
-  const pts = tiles.map(({ q, r }) => hexToWorld(q, r));
-  // Largura e fundo da ilha vistos de um giro; o fundo encolhe pela inclinação da câmera de longe.
-  const need = (yaw: number) => {
-    const fx = Math.sin(yaw), fz = Math.cos(yaw);
-    let w0 = Infinity, w1 = -Infinity, d0 = Infinity, d1 = -Infinity;
-    for (const p of pts) {
-      const across = p.x * fz - p.z * fx, along = p.x * fx + p.z * fz;
-      w0 = Math.min(w0, across); w1 = Math.max(w1, across); d0 = Math.min(d0, along); d1 = Math.max(d1, along);
-    }
-    return Math.max(w1 - w0 + 2 * HEX_R, (d1 - d0 + 2 * HEX_R) * Math.sin(rig.basePitch(rig.maxDist)) * aspect * 1.25);
-  };
-  const now = need(rig.goalYaw);
-  let best = rig.goalYaw, bestNeed = now;
-  for (let d = -NARROW_TURN; d <= NARROW_TURN + 1e-6; d += Math.PI / 36) {
-    const n = need(START_YAW + d);
-    if (n < bestNeed) { best = START_YAW + d; bestNeed = n; }
-  }
-  if (bestNeed < now * 0.88) rig.goalYaw = rig.goalYaw + Math.atan2(Math.sin(best - rig.goalYaw), Math.cos(best - rig.goalYaw));
-}
-
-function frameCamera(instant: boolean) {
-  const b = game.board;
-  const landmarks = b.ports.length ? [...b.list, ...b.ports] : b.list;
-  let cx = 0, cz = 0, maxR = 2;
-  for (const p of landmarks) {
-    const { x, z } = hexToWorld(p.q, p.r);
-    cx += x;
-    cz += z;
-  }
-  cx /= landmarks.length;
-  cz /= landmarks.length;
-  for (const p of landmarks) {
-    const { x, z } = hexToWorld(p.q, p.r);
-    maxR = Math.max(maxR, Math.hypot(x - cx, z - cz));
-  }
-  world.rig.goal.set(cx, 0, cz);
-  // Em retrato (celular) a largura é o limite: afasta a câmera proporcionalmente.
-  const aspect = Math.min(1.4, Math.max(0.45, window.innerWidth / Math.max(1, window.innerHeight)));
-  const narrow = Math.max(1, 1.25 / aspect);
-  world.rig.goalDist = THREE.MathUtils.clamp((maxR * (b.ports.length ? 2.5 : 2.1) + 5) * narrow, 7, 46);
-  // `?enquadra=0` volta à fórmula de antes (capturas antes e depois com o mesmo build).
-  const fit = !b.ports.length && params.get('enquadra') !== '0';
-  // Em retrato o `frameBoard` acha a distância: parte da fórmula da tela larga e se afasta só até a ilha
-  // caber entre os cartões (a fórmula multiplicada pela proporção deixava a ilha pequena e, além do teto
-  // de 46, sem caber: o enquadramento a empurrava para o alto da tela).
-  if (fit && narrow > 1) {
-    world.rig.goalDist = THREE.MathUtils.clamp(maxR * 2.1 + 5, 7, 46);
-    turnLongAxis(landmarks, aspect);
-  }
-  if (fit) {
-    // O HUD cobre cantos da tela (pilha, placar, barra): o centro da vista e, se preciso, a distância
-    // saem do que está de fato à vista, sem mexer em inclinação, giro nem no zoom de quem joga.
-    const seen = new Set<string>();
-    const pts: THREE.Vector3[] = [];
-    for (const { q, r } of b.list) {
-      const c = hexToWorld(q, r), y = world.heightOf(q, r) + 0.4;
-      for (let i = 0; i < 6; i++) {
-        const x = c.x + HEX_R * Math.cos(i * Math.PI / 3), z = c.z + HEX_R * Math.sin(i * Math.PI / 3);
-        const k = `${Math.round(x * 20)},${Math.round(z * 20)}`;
-        if (seen.has(k)) continue;
-        seen.add(k);
-        pts.push(new THREE.Vector3(x, y, z));
-      }
-    }
-    // Na primeira jogada guiada a casa do anel também entra (fica na fronteira, fora das peças, e o
-    // cartão da guia, que está na lista do HUD, podia cobri-la na tela baixa).
-    const ring = guide?.mark === 'anel' ? guideTarget() : null;
-    if (ring) {
-      const c = hexToWorld(ring.q, ring.r), y = world.heightOf(ring.q, ring.r) + 0.4;
-      for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(c.x + HEX_R * 0.7 * Math.cos(i * Math.PI / 3), y, c.z + HEX_R * 0.7 * Math.sin(i * Math.PI / 3)));
-    }
-    if (narrow > 1) {
-      frameBoard(world.rig, world.camera, pts, undefined, 1.6 * narrow, NARROW_MAX_DIST, true);
-      // Um respiro de 4% além do justo (o `frameBoard` para no primeiro passo em que tudo cabe).
-      if (world.rig.goalDist > maxR * 2.1 + 5) world.rig.goalDist = Math.min(NARROW_MAX_DIST, world.rig.goalDist * 1.04);
-    } else frameBoard(world.rig, world.camera, pts);
-  }
-  if (b.ports.length) {
-    const marks = landmarks.map(({ q, r }) => {
-      const { x, z } = hexToWorld(q, r);
-      return new THREE.Vector3(x, world.heightOf(q, r) + 0.25, z);
-    });
-    frameVoyage(world.rig, world.camera, marks);
-  }
-  if (instant) {
-    world.rig.target.copy(world.rig.goal);
-    world.rig.dist = world.rig.goalDist;
-    world.rig.yaw = world.rig.goalYaw;
-  }
-}
-
 // A câmera recuou até a moldura da Maquete (`?mesa=clara`): ao desligar a Maquete ela volta ao enquadramento do tabuleiro. Sem
 // isso ficava longe, mostrando o entorno sem a moldura de um ponto que o jogo nunca tinha desenhado (e compilando programa na troca).
 let framedForMaquete = false;
@@ -1232,14 +1132,6 @@ function unframeMaquete() {
   if (!framedForMaquete) return;
   framedForMaquete = false;
   frameCamera(false);
-}
-
-function focusHarbor(id: number) {
-  const port = game.board.ports[id];
-  if (!port) return;
-  const { x, z } = hexToWorld(port.q, port.r);
-  world.rig.goal.set(x, 0, z);
-  world.rig.goalDist = Math.max(9, Math.min(15, world.rig.goalDist));
 }
 
 function refreshHud(instant = false) {
@@ -1407,55 +1299,19 @@ function place(q: number, r: number) {
   hud.say(`${deliveries}${res.points > 0 ? `Mais ${res.points} pontos. ` : ''}Total ${game.board.score.toLocaleString('pt-BR')}. ${game.rules.infinite ? '' : game.stack === 1 ? 'Última peça da pilha.' : `${game.stack} peças na pilha.`}`);
   persist();
   if (res.eraUp !== null && game.offers.length && !game.over) {
-    clearTimeout(choiceTimer);
-    // Primeiro a onda dourada e a fanfarra, depois as cartas.
-    choiceTimer = window.setTimeout(() => !hud.modalOpen && showChoice(), 1500);
+    scheduleChoice();
   }
   scheduleGameOver();
 }
 
-let choiceTimer = 0;
-
-/** As duas cartas da escolha de era mais antiga ainda na mesa. */
-function showChoice() {
-  const offer = game.offers[0];
-  if (!offer || game.over) return;
-  clearTimeout(choiceTimer);
-  // A era da carta: a atual menos as escolhas que ainda vêm depois desta.
-  hud.showModal(choiceHtml(offer, `Era ${eraName(game.board.era - game.offers.length + 1)}`, theme));
-}
-
-/** Escolhe a carta 0 ou 1; a escolha fica gravada junto da última jogada (replay e desfazer). */
-function chooseBlessing(pick: number) {
-  if (!game.offers.length || !moves.length) return false;
-  const id = game.choose(pick)!;
-  moves[moves.length - 1].push(pick);
-  capture.take?.event({ kind: 'choose', pick });
-  hud.hideModal();
-  sfx.quest();
-  hud.toast(`${blessingName(id, theme)}: ${blessingRule(id, theme)}`, 'good');
-  refreshHud();
-  persist();
-  if (game.offers.length) showChoice();
-  return true;
-}
-
-/** O que a peça especial rende, em uma frase (os nomes dos terrenos vêm do tema). */
-function specialRule(k: SpecialKind) {
-  const s = SPECIALS[k];
-  const near = s.radius === 1 ? 'vizinha' : `a até ${s.radius} casas`;
-  return `Vale +${s.per} por peça ${near} com ${theme.terrainNames[s.terrain].toLowerCase()}${s.tiles ? ` e +${s.tiles} peça${s.tiles > 1 ? 's' : ''}` : ''}${s.lookout ? ` e mostra as próximas peças por ${s.lookout} jogadas` : ''}.`;
-}
-
-function unlockedToast(k: SpecialKind) {
-  hud.notice(`Peça especial liberada: ${SPECIAL_NAME[k]}! Entra na pilha a partir da próxima partida.`);
-  sfx.quest();
-}
-
-function monumentToast(k: MonumentKind) {
-  hud.notice(`Monumento na praça do Centro: ${MONUMENT_NAME[k]}.`);
-  sfx.quest();
-}
+// As cartas da era e os avisos de coisa liberada (src/ui/rewards.ts).
+const { showChoice, scheduleChoice, chooseBlessing, specialRule, unlockedToast, monumentToast, specialsLine } = rewards({
+  hud, sfx, progress, eraName, refreshHud, persist,
+  get game() { return game; },
+  get moves() { return moves; },
+  get theme() { return theme; },
+  get capture() { return capture; },
+});
 
 /** Registra o tabuleiro ao acabar ou ao ser trocado, atualizando a mesma contribuição se já havia encerrado. */
 function commitProgress() {
@@ -1468,13 +1324,6 @@ function commitProgress() {
 
 // O backup do progresso: exportar e importar o .json (src/ui/backup.ts).
 const { exportProgress, pickImport, confirmImport } = backup({ hud });
-
-/** Fim de partida: as peças especiais que faltam liberar e quanto falta para cada uma. */
-function specialsLine() {
-  const left = progress.pending(null);
-  if (!left.length) return `<p class="muted">Todas as peças especiais liberadas: ${progress.unlocked.map((k) => SPECIAL_NAME[k]).join(', ')}.</p>`;
-  return `<p class="muted">Peças especiais a liberar: ${left.map((n) => `<b>${SPECIAL_NAME[n.kind]}</b> ${n.have} de ${n.need} ${n.label}`).join(' · ')}.</p>`;
-}
 
 /** A jogada para o gráfico do fim: pontos, maior grupo e o que aconteceu. */
 function turnNote(res: PlaceResult, score: number, groups: TurnNote['groups']): TurnNote {

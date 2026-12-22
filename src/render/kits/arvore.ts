@@ -18,7 +18,7 @@ import { palmeira } from './arvores-palmeiras';
 //   0 = de perto (a câmera chegou; é aqui que a miniatura aparece inteira), teto de 900 triângulos;
 //   1 = vista de jogo (as mesmas massas com menos faces), teto de 260;
 //   2 = de longe (volumes com poucos vértices, sem tronco onde a copa o esconde), teto de 110; os tufos da espécie
-//       são juntados em duas ou três massas (`lean`), porque é nesta forma que o lote inteiro fica (ver `World.syncTrees`).
+//       são juntados em duas ou três massas (`lean`), porque é nesta forma que o lote inteiro fica (ver `CloseTrees.syncTrees`).
 // As massas grandes têm de estar no mesmo lugar e com o mesmo tamanho nos três níveis: a troca não pode dar pulo.
 //
 // Contrato das partes, o de lib.ts: `color: '#fff', tint: 1` é a folhagem (a cor da instância a tinge; `softCanopy`

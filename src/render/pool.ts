@@ -10,6 +10,12 @@ const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
 const cropWorld = new THREE.Box3();
 const cropPoint = new THREE.Vector3();
 
+/** A chave do lote é `kit@cq,cr`. O kit pode ter `:` (`wall:0`), nunca `@`. */
+export function poolKey(id: string) {
+  const at = id.lastIndexOf('@');
+  return at < 0 ? id : id.slice(0, at);
+}
+
 /** InstancedMesh estático que cresce sob demanda (dobra a capacidade). */
 export class Pool {
   private readonly cropBox?: THREE.Box3;
