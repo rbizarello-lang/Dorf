@@ -42,8 +42,10 @@ for (const theme of THEMES) {
       area += ny * 0.5;
       const x = (x0 + x1 + x2) / 3, y = (y0 + y1 + y2) / 3, z = (z0 + z1 + z2) / 3;
       const h = tile.hill.at(x, z), base = tile.hill.at(x, z, true);
+      // O morro e o sopé da serra são outra malha, por cima desta: a malha do chão é conferida sem eles.
+      const bump = tile.hill.mound?.(x, z) ?? 0;
       if (y >= 0 && (Math.abs(h - base) > 1e-5 || !edges.some((t) => t === W))) {
-        close(h, y, 'cota no baricentro do triângulo desenhado');
+        close(h - bump, y, 'cota no baricentro do triângulo desenhado');
         points++;
       }
       if (Math.abs(h - base) > 0.015) {

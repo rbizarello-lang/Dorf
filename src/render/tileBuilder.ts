@@ -11,7 +11,8 @@ import { courtApproach, roofLot, separateLots, villageAccess, villagePath, villa
 import { BAY_RADIUS, bayBlend } from './bay';
 import type { DayPhase, EggAnimal, EggKit, EggWhere } from '../core/eggs';
 import { mulberry32, pick, randInt, randRange, type Rng, weighted } from '../core/rng';
-import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH, peakTop } from './relief';
+import { MOUND_RINGS, MOUND_SEGS, moundOf, moundPoint, type ReliefSpot } from './mound';
+import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH, peakPerches, peakTop, reliefBase } from './relief';
 import { MAGRA, onMagra } from './magra';
 import { bankDrop, dryRelief, isFlat, makeTerrain, skirtDrop, skirtEnd, skirtWidth, type TerrainSpec } from './terrain';
 import type { SynKind } from '../core/synergy';
@@ -270,6 +271,8 @@ export interface Deco {
   support?: readonly [number, number];
   /** Encaixe fluido: o item anda com o ponto (x, z) do chão em vez do próprio (o marco da cordada fica no ombro da serra deslocada). */
   anchor?: readonly [number, number];
+  /** Planta numa prateleira da serra: a cota dela é a da rocha, não a do sopé. */
+  perch?: boolean;
 }
 
 /** Água de uma vizinha assentada, na conta da margem do relevo suave (`BuildOpts.nbWater`). */
@@ -298,6 +301,10 @@ export interface TileBuild {
   splat: Float32Array;
   /** Quantos números de `pos` são o chão em si (topo, saia e laterais); o que vem depois são decalques (estradas, parcelas) sobre ele. */
   groundEnd: number;
+  /** Início da malha do morro ou do sopé da serra (`mound.ts`), depois dos decalques: vai até o fim de `pos` e também é chão no mapa de alturas. */
+  moundStart?: number;
+  /** A serra ou o morro da peça (`Theme.relief`), se houver. */
+  relief?: ReliefSpot;
   /** Início das bancadas, faces e capas de arrimo, no fim do chão. Elas também pintam as cotas íngremes no mapa. */
   terraceStart?: number;
   /** Triângulos de origem dos arrimos e seus offsets em `pos`, relativos a `terraceStart`, para o encaixe fluido. */
@@ -922,7 +929,7 @@ const TEA_ROW_STEP = 0.07, TEA_ROW_OVER = 1.55;
 /** Arrozal alagado no campo grande (Theme.paddyFields): quanto as mudas se abrem (passo e fileira) e o tamanho delas, para a água aparecer. */
 const PADDY_OPEN = 1.25, PADDY_SEEDLING = 0.85;
 /** Lago congelado com o gelo no chão (Theme.iceFields): distância dos buracos à tenda e do pescador ao buraco (a ponta da vara de `folk:rod`). */
-const ICE_HOLE_NEAR = 0.1, ICE_ROD = 0.062;
+const ICE_HOLE_NEAR = 0.15, ICE_ROD = 0.062;
 /** Divisões de cada triângulo do leque do talhão de gelo (ver o laço das parcelas). */
 const ICE_GRID = 3;
 /** Altura do dique (relief.style 'dique') sobre a do morro: com 0,2 ele era quase um decalque, e na neve lia como uma película. */
@@ -3584,11 +3591,18 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const cr = mulberry32((seed ^ 0x1ce5a1) + i * 131 + k * 17);
         const roll = cr(), ox = (cr() - 0.5) * rad * 0.7, oz = (cr() - 0.5) * rad * 0.7, yaw = cr() * Math.PI * 2;
         const walls = theme.houses[0].walls, tent = tc(walls[Math.floor(cr() * walls.length)]);
-        const x = cx + ox, z = cz + oz;
-        const camp = roll < (k === 1 ? 0.55 : 0.16) && rad > 0.17 && insidePoly(x, z, old) && free(x, z, 0.1) && clear(x, z) > 0.12;
+        // O pesqueiro tem trenó e varal dos lados: na beira da peça ele anda para dentro, senão metade fica no ar.
+        let x = cx + ox, z = cz + oz;
+        for (let e = 0; e < 6; e++) {
+          const [mx, mz] = edgeMid(e), ex = mx / INR, ez = mz / INR, over = x * ex + z * ez - (INR - 0.16);
+          if (over > 0) (x -= ex * over), (z -= ez * over);
+        }
+        const camp = roll < (k === 1 ? 0.55 : 0.16) && rad > 0.17 && insidePoly(x, z, old) && free(x, z, 0.13) && clear(x, z) > 0.12;
         if (camp) {
-          D('icecamp', x, h + hTop, z, yaw, 1, tent);
-          reserved.push([x, z, 0.1]);
+          // Duas em cada cinco são a cabana de tábua sobre patins; as outras, a tenda de varas (gerador à parte: o rng da peça não muda).
+          const kr = mulberry32((seed ^ 0x9e5ca) + i * 131 + k * 17);
+          D(kr() < 0.4 ? 'icehut' : 'icecamp', x, h + hTop, z, yaw, randRange(kr, 0.94, 1.1), tent);
+          reserved.push([x, z, 0.14]);
         }
         // Gelo no chão (Theme.iceFields): no lugar de um buraco em cada planta, poucos buracos de verdade, por um gerador à parte (o
         // rng da peça não muda). Perto da tenda, um ou dois; no talhão sem tenda, às vezes um, solto. Ao lado de parte deles, o
@@ -3628,7 +3642,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // peça). Entra antes das árvores e das casas, que desviam dele (reserved). Só ocupa setores de prado, mata,
   // rio ou trilho (vila e lavoura ficam livres, com as casas e as parcelas de sempre), e a pegada inteira
   // tem de caber neles; fica de fora a peça com marco, sítio ou construção especial. Rio e trilho: clear().
-  interface Relief { kind: 'peak' | 'hill'; x: number; z: number; ry: number; sx: number; sy: number; sz: number; reach: number }
+  interface Relief extends ReliefSpot { reach: number }
   let relief: Relief | null = null;
   const rel = theme.relief;
   const lr = mulberry32((seed ^ RELIEF_SEED) >>> 0);
@@ -3665,11 +3679,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // 'dique': o morro vira um aterro baixo e comprido (diques de pôlder), sem serras.
         const dike = rel.style === 'dique';
         // `Theme.relief.tall` (serras de tinta): mais altas e mais estreitas, sem aumentar a pegada.
-        const tall = kind === 'peak' ? rel.tall ?? 1 : 1;
-        const sx = (s * kx * (dike ? 1.3 : 1)) / Math.sqrt(tall), sz = (s * kz * (dike ? 0.3 : 1)) / Math.sqrt(tall);
+        // O maciço de relevo é mais baixo e largo que a serra de antes: com a altura cheia (e o `tall` dos Alpes) ele lia como agulha.
+        const squat = kind === 'peak' && rel.style === 'serra' && !rel.granite && !reliefBase();
+        const tall = kind !== 'peak' ? 1 : squat ? 1.1 * (1 + ((rel.tall ?? 1) - 1) * 0.35) : rel.tall ?? 1;
+        // O pé enterrado no sopé esconde a barra da serra: o maciço alarga para ocupar a mesma pegada (`reach` não muda).
+        const wide = squat ? 1.24 : 1;
+        const sx = (s * kx * wide * (dike ? 1.3 : 1)) / Math.sqrt(tall), sz = (s * kz * wide * (dike ? 0.3 : 1)) / Math.sqrt(tall);
         // Altura total até ~0,85 (a câmera baixa não esconde mais que uma casa atrás).
         const sy = (kind === 'peak' ? Math.max(0.75, Math.min(1.05, (s / crest) * ky * 0.95)) * tall : kh * (0.6 + 0.4 * f) * (dike ? DIKE_TALL : rel.knoll?.tall ?? 1)) * crest;
-        const reach = kind === 'peak' ? PEAK_REACH * PEAK.r * Math.max(sx, sz) : HILL.r * 1.07 * Math.max(sx, sz);
+        const reach = kind === 'peak' ? (PEAK_REACH * PEAK.r * Math.max(sx, sz)) / wide : HILL.r * 1.07 * Math.max(sx, sz);
         const maxD = Math.max(0.02, 0.8 - reach);
         for (let t = 0; t < 6 && !relief; t++) {
           // Perto do centro da peça (a distância pesa para o meio), na direção de um setor livre.
@@ -3688,12 +3706,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           // Em platô a serra encolhe (o platô já soma 0,3 a 0,6 de altura): o conjunto fica abaixo de ~1,3 sobre o nível 0.
           // Chaminés de fada: parte das peças ganha o mosteiro escavado (`relief.monastery`), por um sorteio à parte (o resto não muda).
           const mon = rel.style === 'chamine' && !!rel.monastery && mulberry32((seed ^ RELIEF_SEED ^ 0x40a57) >>> 0)() < rel.monastery;
+          if (rel.style === 'chamine') relief.apron = mon ? 0 : 0.45;
           D(mon ? 'mosteiro' : 'peak', x, 0, z, ry, [sx, sy * (lv ? (lv.own === 1 ? 0.78 : 0.62) : 1), sz], vary(lr, tc(rel.rock ?? theme.rock), 0.08));
           reserved.push([x, z, reach * 0.85]);
         } else {
           const gi = [sectorAt(x, z), 0, 1, 2, 3, 4, 5].find((i) => edges[i] === T.Grass || edges[i] === T.Forest) ?? 0;
           // Falésia: o morro é de arenito, da cor da rocha (um outeiro de pedra e areia, não de capim).
-          D('hill', x, 0, z, ry, [sx, sy, sz], vary(lr, rel.style === 'falesia' ? tc(rel.rock ?? theme.rock).clone().lerp(groundCols[gi], 0.35) : groundCols[gi], 0.05));
+          // O morro é relevo do próprio chão (`mound.ts`, no fim da montagem); a cor sorteada só tinge a rocha dele.
+          const tone = vary(lr, rel.style === 'falesia' ? tc(rel.rock ?? theme.rock).clone().lerp(groundCols[gi], 0.35) : groundCols[gi], 0.05);
+          if (reliefBase()) D('hill', x, 0, z, ry, [sx, sy, sz], tone);
           reserved.push([x, z, reach * 0.55]);
         }
         taken.push([x, z]);
@@ -4260,7 +4281,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // Ponto no molde do kit (polar: ângulo e fração do raio) para o mundo, e a altura da encosta ali.
     const onSlope = (t: number, d: number) => {
       const lx = Math.cos(t) * d * baseR * sx, lz = Math.sin(t) * d * baseR * sz;
-      return { x: cx + lx * cr + lz * sr, z: cz - lx * sr + lz * cr, y: kind === 'peak' ? 0 : Math.max(0, HILL.h * hillProfile(d) * sy) };
+      return { x: cx + lx * cr + lz * sr, z: cz - lx * sr + lz * cr, y: kind === 'peak' || !reliefBase() ? 0 : Math.max(0, HILL.h * hillProfile(d) * sy) };
     };
     // Na serra, os ombros são mais altos que a encosta do cume principal: a mata não sobe por onde eles passam.
     const inShoulder = (t: number, d: number) => kind === 'peak' && PEAK_CONES.slice(1).some(([a, r, rs]) => Math.hypot(Math.cos(t) * d - Math.cos(a) * r, Math.sin(t) * d - Math.sin(a) * r) < rs * 1.35);
@@ -4308,6 +4329,27 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         n--;
       }
     }
+    if (kind === 'peak' && rel?.style === 'serra' && !rel.granite && !reliefBase()) {
+      // Mato que sobe a serra: moitas nas prateleiras de rocha e, com mata no topo (`relief.crown`), arvoredo nos ombros. O pé de cada
+      // planta fica na malha da serra (`peakTop`), só onde a encosta a segura.
+      const pr = mulberry32((seed ^ RELIEF_SEED ^ 0x5e1b) >>> 0);
+      const rise = decos.find((d) => d.key === 'peak')!.sy;
+      const spots = peakPerches({ snow: !!rel.snow, crown: rel.crown });
+      const want = rel.crown ? 11 : rel.snow ? 4 : 7;
+      for (let n = want, tries = 0; n > 0 && tries < want * 5; tries++) {
+        const [kx, y, kz] = spots[Math.floor(pr() * spots.length)], size = pr(), kindOf = pr(), turn = pr() * 6.28;
+        const x = cx + kx * sx * cr + kz * sz * sr, z = cz - kx * sx * sr + kz * sz * cr;
+        if (taken.some(([tx, tz]) => (tx - x) ** 2 + (tz - z) ** 2 < 0.0036)) continue;
+        const wood = kindOf < 0.42 && forests > 0;
+        const k = weighted(pr, slopeKinds);
+        const sc = wood ? (0.42 + 0.2 * size) * TREE_SCALE : 0.8 + 0.7 * size;
+        D(wood ? `tree:${k.geo}` : 'bush', x, y * rise - 0.008, z, turn, sc, vary(pr, tc(pick(pr, wood ? k.colors : theme.bush)), 0.1));
+        // Sobe com a serra (a cota do centro dela), não com o chão do próprio ponto.
+        Object.assign(decos[decos.length - 1], { support: [cx, cz], anchor: [cx, cz], perch: true });
+        taken.push([x, z]);
+        n--;
+      }
+    }
     if (kind === 'peak') {
       // Pedras caídas no pé da serra.
       for (let n = randInt(wr, 2, 4), tries = 0; n > 0 && tries < 20; tries++) {
@@ -4319,6 +4361,69 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
     }
   }
+
+  /** Distância do ponto à fundação da casa mais próxima (0 dentro dela). */
+  const homeGap = (x: number, z: number) => {
+    let d = Infinity;
+    for (const o of decos) {
+      if (!o.key.startsWith('wall:')) continue;
+      const body = BODY[theme.houses[Number(o.key.slice(5))].body], cs = Math.cos(o.ry), sn = Math.sin(o.ry), dx = x - o.x, dz = z - o.z;
+      d = Math.min(d, Math.hypot(Math.max(0, Math.abs(dx * cs - dz * sn) - body.w * o.sx * FOOT_HALF), Math.max(0, Math.abs(dx * sn + dz * cs) - body.d * o.sz * FOOT_HALF)));
+    }
+    return d;
+  };
+  /** Distância do ponto ao que o relevo não pode cobrir: água, via, casas e os setores de vila e lavoura. */
+  const moundGap = (spot: ReliefSpot) => {
+    const homes = decos.filter((o) => /^(mill|silo|barn|special:|station|site:)/.test(o.key));
+    return (x: number, z: number) => {
+      let d = Math.min(road.paths.length ? distToPaths(x, z, road.paths) - 0.02 : Infinity, field ? field.e(x, z) - 0.02 : Infinity);
+      for (const o of homes) d = Math.min(d, Math.hypot(x - o.x, z - o.z) - 0.2);
+      d = Math.min(d, homeGap(x, z) - DRAPE_RING);
+      for (let i = 0; i < 6 && d > 0; i++) {
+        if (roomy(i)) continue;
+        const [ax, az] = corner(i), [bx, bz] = corner((i + 1) % 6);
+        // Dentro do setor os dois produtos são positivos; fora, a distância à divisa mais próxima.
+        const u = ax * z - az * x, v = x * bz - z * bx;
+        if (u > 0 && v > 0) return 0;
+        const ray = (cx: number, cz: number) => { const t = Math.max(0, x * cx + z * cz); return Math.hypot(x - cx * t, z - cz * t); };
+        d = Math.min(d, ray(ax, az), ray(bx, bz));
+      }
+      return spot.kind === 'peak' ? d + 0.01 : d;
+    };
+  };
+  /** A malha do relevo, no material do chão: a cor e o terreno de baixo, com a rocha aparecendo nas partes íngremes. */
+  const layMound = (spot: ReliefSpot, at: (x: number, z: number) => number) => {
+    const stone = tc(rel!.rock ?? theme.rock);
+    type P = { p: V3; c: THREE.Color; s: Splat; h: number };
+    const point = (x: number, z: number): P => {
+      const h = at(x, z), i = sectorAt(x, z);
+      const [ax, az] = corner(i), [bx, bz] = corner((i + 1) % 6);
+      const k = N / (ax * bz - az * bx), { c, s } = topColor(i, (x * bz - z * bx) * k, (ax * z - az * x) * k, x, z);
+      const e = 0.04, slope = Math.hypot(at(x + e, z) - at(x - e, z), at(x, z + e) - at(x, z - e)) / (2 * e);
+      const near = spot.kind === 'peak' ? 1 - smooth(0.55, 1.05, Math.hypot(x - spot.x, z - spot.z) / (PEAK.r * Math.max(spot.sx, spot.sz))) : 0;
+      const bare = Math.min(0.75, (spot.kind === 'peak' ? 0.55 * near : 0) + (theme.relief?.style === 'dique' ? 0 : 0.7 * smooth(0.62, 1.0, slope + 0.25 * (bNoise(seed ^ 0x51c3, x * 2, z * 2) - 0.5))));
+      if (bare > 0) c.lerp(stone, bare);
+      const y = groundY(x, z) + (hill ? hill.at(x, z) : h) - 0.006 * (1 - smooth(0, 0.02, h));
+      return { p: [x, y, z], c, s: s.map((w) => w * (1 - bare)) as unknown as Splat, h };
+    };
+    const put = (a: P, b: P, c: P) => {
+      if (Math.max(a.h, b.h, c.h) <= 0.002) return;
+      // Em volta da fundação o relevo já é quase zero: a barra que cruzasse um arrimo ficaria em pé como uma lasca.
+      if (hill && Math.max(a.p[1], b.p[1], c.p[1]) - Math.min(a.p[1], b.p[1], c.p[1]) > DRAPE_STEP && homeGap((a.p[0] + b.p[0] + c.p[0]) / 3, (a.p[2] + b.p[2] + c.p[2]) / 3) < DRAPE_RING * 1.5) return;
+      g.tri(a.p, b.p, c.p, a.c, b.c, c.c, UP, a.s, b.s, c.s);
+    };
+    const rows = MOUND_RINGS.map((_, r) => Array.from({ length: MOUND_SEGS }, (_, k) => point(...moundPoint(spot, r, k))));
+    const top = point(spot.x, spot.z);
+    for (let k = 0; k < MOUND_SEGS; k++) {
+      put(top, rows[0][k], rows[0][(k + 1) % MOUND_SEGS]);
+      for (let r = 0; r + 1 < rows.length; r++) {
+        // Anéis alternados em meio passo: o ponto `k` do anel ímpar cai entre `k` e `k + 1` do par.
+        const j = (k + 1) % MOUND_SEGS, [a, b] = [rows[r], rows[r + 1]];
+        if (r % 2 === 0) (put(a[k], b[k], a[j]), put(a[j], b[k], b[j]));
+        else (put(a[k], b[k], b[j]), put(a[k], b[j], a[j]));
+      }
+    }
+  };
 
   // Âncora do prado: um elemento de escala média por peça (p ~ 0,35), entre o tufo e a peça inteira.
   // Gerador à parte (semente da peça), kits que já existem; respeita free(), clear() e reserved.
@@ -4966,7 +5071,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (!relief || relief.kind !== 'hill') return 0;
         const dx = x - relief.x, dz = z - relief.z, cr = Math.cos(relief.ry), sr = Math.sin(relief.ry);
         const d = Math.hypot((dx * cr - dz * sr) / (HILL.r * relief.sx), (dx * sr + dz * cr) / (HILL.r * relief.sz));
-        return d < 1 ? Math.max(0, HILL.h * hillProfile(d) * relief.sy) : 0;
+        // No chão (`mound.ts`) o kit sobe com a encosta na hora de assentar.
+        return d < 1 && reliefBase() ? Math.max(0, HILL.h * hillProfile(d) * relief.sy) : 0;
       };
       // A tulipa de ouro nasce dentro do campo de tulipas (setor de lavoura), se a peça tiver um.
       const inField = e.kit === 'tulipa-dourada' && edges.includes(T.Field);
@@ -6050,6 +6156,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  // Morro e sopé da serra no próprio chão (`mound.ts`). A serra é posta pela cota do terreno sem o sopé, que cobre o pé dela.
+  const mound = relief && !reliefBase() && (relief.apron ?? 1) > 0 ? moundOf(relief, moundGap(relief)) : undefined;
+  if (mound && relief!.kind === 'peak') for (const d of decos) if (d.key === 'peak' || d.perch) d.y -= mound(relief!.x, relief!.z);
   // Encostas: decalques, ruas e parcelas seguem a malha do chão; as casas ganham fundação; o resto da decoração assenta no ponto onde está.
   if (hill) {
     const homes = decos.filter((o) => o.key.startsWith('wall:')).map((o) => {
@@ -6060,6 +6169,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     g.drape(groundEnd, hill, nearHome);
     // A lâmina dos patamares alagados sobe pelo mesmo `drape` do piso (mesmos triângulos, mesmo levantamento).
     pad?.settle(hill, nearHome);
+    // Daqui em diante a cota da peça tem o morro ou o sopé da serra; os decalques de cima ficam debaixo dele.
+    hill.mound = mound;
+    if (mound && relief!.kind === 'hill') hill.knoll = [relief!.x, relief!.z];
     const pads = new Map<string, number>();
     const decalEnd = g.pos.length;
     const blocks: { x: number; z: number; cs: number; sn: number; hw: number; hd: number; floor: number }[] = [];
@@ -6167,6 +6279,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const [o, floor] of lifts) o.y = Math.max(o.y, floor);
     for (const [i, [x, z]] of chimneyHomes.entries()) chimneys[i * 4 + 1] += pads.get(x + ',' + z) ?? hill.at(x, z);
   }
+  if (mound && !hill) for (const d of decos) if (!d.anim) d.y += d.perch ? mound(relief!.x, relief!.z) : mound(d.x, d.z);
+  let moundStart: number | undefined;
+  if (mound) {
+    moundStart = g.pos.length;
+    layMound(relief!, mound);
+  }
   // Relevo por peça: o que foi posto depois do chão (decalques, ruas, praça) e a decoração sobem com o campo de altura, no ponto onde estão.
   if (hasSec) {
     for (let k = groundEnd; k < g.pos.length; k += 3) g.pos.a[k + 1] += liftAt(g.pos.a[k], g.pos.a[k + 2]);
@@ -6239,7 +6357,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const dx = x - px, dz = z - pz;
       return py + peakTop(shape, (dx * cr - dz * sr) / sx, (dx * sr + dz * cr) / sz) * sy;
     };
-    const groundAt = (x: number, z: number) => groundY(x, z) + (hill ? hill.at(x, z) : 0) + (hasSec ? liftAt(x, z) : 0);
+    const groundAt = (x: number, z: number) => groundY(x, z) + (hill ? hill.at(x, z) : mound?.(x, z) ?? 0) + (hasSec ? liftAt(x, z) : 0);
     // Os dois ombros que aparecem acima da encosta do cume (o terceiro fica coberto por ela). O alto de cada um é procurado numa
     // grade em volta do centro do cone, na própria malha.
     const shoulders = [1, 2].map((k) => {
@@ -6318,6 +6436,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     splat: g.spl.f32(),
     tulipStage,
     groundEnd,
+    moundStart,
+    relief: relief ?? undefined,
     terraceStart,
     terracePatches,
     water: new Float32Array([...(wb?.pos ?? []), ...(pad?.pos ?? [])]),

@@ -20,6 +20,10 @@ export class HillSurface {
   private terraces?: Map<number, number>;
   private terraceData: number[] = [];
   peak: number;
+  /** Morro ou sopé da serra (`mound.ts`), somado à cota: posto pelo `buildTile` depois que casas e ruas já escolheram o lugar. */
+  mound?: (x: number, z: number) => number;
+  /** Centro, no espaço da peça, do morro que é relevo do chão (`World.reliefPos`): ele não tem kit. */
+  knoll?: readonly [number, number];
 
   constructor(readonly profile: HillProfile, readonly divisions: number, height: (x: number, z: number, side: number, boundary: boolean) => number) {
     this.stride = divisions + 1;
@@ -72,6 +76,11 @@ export class HillSurface {
 
   /** Altura no ponto local (x, z) (origem da peça), pela interpolação dos triângulos da malha. */
   at(x: number, z: number, base = false) {
+    const h = this.plain(x, z, base);
+    return this.mound ? h + this.mound(x, z) : h;
+  }
+
+  private plain(x: number, z: number, base: boolean) {
     // Setor de 60° por produtos vetoriais (o `atan2` pesava: o desenho dos decalques chama `at` sete vezes por triângulo). Perto da
     // divisa entre dois setores o sinal é incerto e vale o `atan2`, então o resultado é sempre o de antes.
     let side = -1;

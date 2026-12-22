@@ -1,0 +1,47 @@
+# Montanhas, morros e pesca no gelo: relatório
+
+22/12/2026. Pedido do Roger: os pontos de pesca do Inverno Nórdico estavam com visual ruim, e as montanhas internas do tabuleiro, "muito abruptas, com desenho pobre".
+
+## O que estava errado
+
+- **Montanha:** um bloco de facetas grandes pousado no pasto, com a barra recortada à mostra e sem nada em volta que preparasse a subida.
+- **Morro:** uma calota lisa, de cor chapada, que lia como uma bolha.
+- **Pesca:** a barraca era uma pirâmide de quatro faces, o abrigo uma caixa e o buraco um disco cinza. A neve da estação cobria a água e o gelo, e tudo virava o mesmo cinza-claro.
+
+## O que mudou
+
+- **O chão sobe até a serra** (`src/render/mound.ts`): o morro e o sopé da montanha viraram relevo do próprio terreno, com a mesma grama, a mesma neve e a mesma sombra em volta. A emenda com a peça vizinha fica em altura zero, e o sopé desvia das casas, da água e das vias.
+- **Serra redesenhada** (`peakGeometry`, `relief.ts`): mais cumes e contrafortes, facetas irregulares, menos altura para a mesma largura, pé enterrado no sopé e capim que sobe pelas faces de baixo. A neve (e a mata da chapada, no Brasil) assenta por face, com borda nítida, acima de uma linha de altura. Plantas do tema crescem nas prateleiras da rocha.
+- **Cor da rocha** (`materials.ts`, `blend`): a tinta da serra entra no vértice. Antes a cor e o peso da tinta eram interpolados em separado e clareavam a passagem da rocha para o mato.
+- **Pesca** (`src/render/kits/pesca.ts`): tenda de varas com o fogo aceso dentro, cabana de tábuas sobre patins com chaminé e janela acesa, varal de bacalhau, trenó, lenha, balde, e o buraco com água escura, borda lascada, picareta e peixe. O gelo do lago fica mais azul e menos coberto de neve, para o acampamento ler de longe.
+
+`?serra=base` volta ao maciço e ao morro de antes. A pesca não tem chave: compare com um build anterior.
+
+Nada mudou na regra, na pontuação, na sequência de peças nem no save. É só aparência.
+
+## Custo
+
+WebGL2 por software, sem GPU. Nada foi medido em placa de vídeo; os itens foram para a lista única de medidas da thread de mapas grandes.
+
+| Cena (Alta) | antes (`b1f055d`) | agora | variação | teto |
+|---|---:|---:|---:|---:|
+| Holanda, 300 peças, mapa inteiro, triângulos | 1.535.542 | 1.538.222 | +0,2% | 1.791.000 |
+| Holanda, 300 peças, mapa inteiro, draw calls | 181 | 179 | -1% | 213 |
+| Holanda, 300 peças, de perto, triângulos | 3.828.482 | 3.823.925 | -0,1% | 4.100.000 |
+| Alpes, 60 peças, triângulos | 1.002.967 | 1.008.955 | +0,6% | |
+| Provença, 60 peças, triângulos | 977.466 | 987.937 | +1,1% | |
+| Inverno, 60 peças, triângulos | 931.381 | 977.043 | +4,9% | |
+
+O aumento do Inverno vem dos acampamentos de pesca, que são a cultura do tema. A linha dele foi medida antes do último retoque nas montanhas; as outras são da versão final.
+
+## Como foi conferido
+
+- `npm test`: os 64 testes passaram. `tests/tile-relief.ts` foi reescrito: um oráculo próprio lê a malha do chão triângulo a triângulo e confere, em partidas de verdade, que o relevo zera na emenda, não cobre água, não passa da inclinação máxima e não enterra nem deixa planta no ar. `eggs` e `village-terraces` passaram a contar o relevo do chão.
+- Teste de cena (jogar peça a peça dá a mesma cena que reconstruir): `cordada-chamonix`, `corredeira-relevo`, `desfazer-rapido` e `arvores-de-perto`, com as variantes. A lista inteira roda na CI.
+- Smoke `orcamento-300-alta`: dentro de todos os tetos.
+- Capturas de antes e depois no Brasil, nos Alpes, na Provença e no Inverno, de dia e de noite, com o mesmo enquadramento: `pranchas/1-montanhas.jpg` e `pranchas/2-pesca.jpg`.
+
+## O que ficou de fora
+
+- A cordilheira em volta dos temas (`relief.range`) e os platôs não mudaram: o pedido era das montanhas de dentro do tabuleiro.
+- Medida em GPU real, adiada por decisão do Roger de 22/12.

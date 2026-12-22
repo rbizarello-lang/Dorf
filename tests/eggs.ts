@@ -500,17 +500,18 @@ for (const th of THEMES) {
   let hills = 0, cleared = 0, buried = 0;
   for (let seed = 1; seed <= 60; seed++) {
     const plain = buildTile(meadow, seed * 7919, ori, base);
-    const mound = plain.decos.find((d) => d.key === 'hill' || d.key === 'peak');
+    const mound = plain.relief;
     if (!mound) continue;
     hills++;
     const big = buildTile(meadow, seed * 7919, ori, { ...base, eggs: [{ id: 'l', kit: 'lago-carpa', size: 0.125, scale: 2 }] });
-    if (big.decos.some((d) => d.key === 'egg:lago-carpa') && !big.decos.some((d) => d.key === 'hill' || d.key === 'peak')) cleared++;
-    if (mound.key !== 'hill') continue;
+    if (big.decos.some((d) => d.key === 'egg:lago-carpa') && !big.relief && !big.decos.some((d) => d.key === 'hill' || d.key === 'peak')) cleared++;
+    if (mound.kind !== 'hill') continue;
     const small = buildTile(meadow, seed * 7919, ori, { ...base, eggs: [{ id: 'g', kit: 'gato-da-sorte', scale: 1 }] });
-    const kit = small.decos.find((d) => d.key === 'egg:gato-da-sorte')!, hill = small.decos.find((d) => d.key === 'hill')!;
+    const kit = small.decos.find((d) => d.key === 'egg:gato-da-sorte')!, hill = small.relief!;
     const dx = kit.x - hill.x, dz = kit.z - hill.z, c = Math.cos(hill.ry), sn = Math.sin(hill.ry);
     const d = Math.hypot((dx * c - dz * sn) / (0.45 * hill.sx), (dx * sn + dz * c) / (0.45 * hill.sz));
-    // Na barra do morro (o último quinto do raio) a encosta tem milímetros: ali o kit pode ficar no chão.
+    // Na barra do morro (o último quinto do raio) a encosta tem milímetros: ali o kit pode ficar no chão. O morro é a malha posta por
+    // último na peça: no miolo dele o kit sobe junto.
     if (d < 0.8 && kit.y <= 0) buried++;
   }
   ok(hills >= 10, `morro: a amostra tem peças com relevo (${hills} de 60)`);
