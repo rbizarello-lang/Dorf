@@ -1,9 +1,9 @@
 import { setCrowns } from './render/crowns';
 import * as THREE from 'three/webgpu';
 import { Sfx } from './audio';
+import { ambience } from './ambience';
 import { SEASON_NAME, seasonAt } from './core/seasons';
 import { type PlaceResult, type Rules } from './core/board';
-import { clockEggs } from './core/eggs';
 import { Game } from './core/game';
 import { rivalFits, rivalJob } from './core/rival';
 import { MODES, dailyRule, dailySeed, modeById, type Mode, type ModeId } from './core/modes';
@@ -14,9 +14,8 @@ import { VOLUME_STEP, parseVolumes, volumeText, type Volumes } from './ui/volume
 import { LOOKOUT_MOVES, SITE_REWARD, type SiteKind } from './core/sites';
 import { SPECIALS, SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
-import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, unkey, worldToHex } from './core/hex';
+import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, unkey } from './core/hex';
 import { routeMarks, type RouteHit, type RouteMark } from './core/routes';
-import type { PassingWeather, TimeOfDay } from './render/world';
 import { PITCH_MAX, PITCH_MIN, START_YAW } from './render/cameraRig';
 import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from './render/framePacing';
 import { onGraphicsLost } from './render/gpu';
@@ -26,7 +25,7 @@ import { boardClarity } from './render/boardClarity';
 import { ARTE_PADRAO, enableArte, parseArte } from './render/arte';
 import { FX_FLAGS, P, SHARP_BASE, postOptions } from './render/post';
 import { U } from './render/materials';
-import { LUZ, setLanding, WEATHER_SECONDS, World, type Luz } from './render/world';
+import { LUZ, setLanding, World, type Luz } from './render/world';
 import { setSeamOff } from './render/placeEffects';
 import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase } from './render/tileBuilder';
 import { setCloudsBase } from './render/clouds';
@@ -47,7 +46,7 @@ import type { PhotoFrameSpec } from './ui/photoFrame';
 import { Capture, download } from './ui/capture';
 import { quadroFinish, quadroForTheme, quadroPng } from './ui/quadroFim';
 import { plural, pluralWord } from './ui/plural';
-import { Hud, TIME_ICON, TIME_LABEL, TIME_ORDER } from './ui/hud';
+import { Hud, TIME_LABEL } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
 import { bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
@@ -63,6 +62,7 @@ import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save 
 import { dbg, installDebugHooks } from './debugHooks';
 import { almanac } from './ui/almanac';
 import { announcements } from './ui/announce';
+import { SOUND, WEATHER_LABEL, WEATHER_ORDER, skyButtons } from './ui/skyButtons';
 import { help } from './ui/help';
 import { backup } from './ui/backup';
 import { autoplay } from './autoplay';
@@ -1953,7 +1953,7 @@ const capture = new Capture({
   moves: () => moves,
   liveQuality: () => quality.live,
   qualityLabel: (q) => qualityLabel[q],
-  cycleTime,
+  cycleTime: () => cycleTime(),
   clearHover: () => (hover = null),
   updateGhost,
   resetDynres: () => dynres.reset(),
@@ -2005,7 +2005,7 @@ const input = bindInput({
   frontierCells,
   focusCell,
   rotate,
-  cycleTime,
+  cycleTime: () => cycleTime(),
   skyTap: () => cycleWeather(),
   showHelp: () => showHelp(),
   requestNewGame,
@@ -2076,82 +2076,8 @@ qualityBtn.addEventListener('click', () => {
     hud.toast(`Qualidade: ${qualityLabel[next]}`);
   });
 });
-const setTimeLabel = (t: TimeOfDay) => {
-  timeBtn.querySelector('.long')!.textContent = TIME_LABEL[t];
-  timeBtn.querySelector('.short')!.textContent = TIME_ICON[t];
-};
-const timeBtn = document.getElementById('btn-time')!;
-function cycleTime() {
-  const next = TIME_ORDER[(TIME_ORDER.indexOf(world.timeOfDay) + 1) % TIME_ORDER.length];
-  world.setTimeOfDay(next);
-  setTimeLabel(next);
-  sfx.setMood(next === 'aurora' ? 'dawn' : next);
-  store.set('time', next);
-  capture.take?.event({ kind: 'time', tod: next });
-  capture.timeChanged();
-}
-timeBtn.addEventListener('click', cycleTime);
-{
-  const saved = (params.get('time') ?? store.get('time')) as TimeOfDay | null;
-  if (saved && Object.hasOwn(TIME_LABEL, saved)) {
-    world.setTimeOfDay(saved);
-    setTimeLabel(saved);
-    sfx.setMood(saved === 'aurora' ? 'dawn' : saved);
-  }
-}
-
-// Clima tocável: cada toque faz passar o próximo (chuva, neve, sol) por 30 s; efeito passageiro, fora do save.
-const WEATHER_ORDER: PassingWeather[] = ['rain', 'snow', 'sun'];
-const WEATHER_LABEL: Record<PassingWeather | 'none', string> = { none: '', rain: 'Chuva', snow: 'Neve', sun: 'Sol' };
-const WEATHER_ICON: Record<PassingWeather | 'none', string> = { none: '☂', rain: '☂', snow: '❄', sun: '☀' };
-const weatherBtn = document.getElementById('btn-weather')!;
-let weatherShown: PassingWeather | null = null;
-function setWeather(kind: PassingWeather | null, age = 0) {
-  world.setWeather(kind, age);
-  sfx.weather(kind, WEATHER_SECONDS);
-  syncWeatherBtn();
-}
-function syncWeatherBtn() {
-  const k = world.passingWeather;
-  weatherShown = k;
-  weatherBtn.setAttribute('aria-pressed', String(!!k));
-  weatherBtn.querySelector('.long')!.textContent = k ? WEATHER_LABEL[k] : 'Clima';
-  weatherBtn.querySelector('.short')!.textContent = WEATHER_ICON[k ?? 'none'];
-}
-function cycleWeather() {
-  sfx.unlock();
-  const k = world.passingWeather;
-  setWeather(WEATHER_ORDER[(k ? WEATHER_ORDER.indexOf(k) + 1 : 0) % WEATHER_ORDER.length]);
-}
-weatherBtn.addEventListener('click', cycleWeather);
-
-// Som em três estados: música e efeitos ('1'), só efeitos ('sfx'), mudo ('0').
-type SoundMode = '1' | 'sfx' | '0';
-/** `note`: a linha de apoio do item "Som" no menu ⋯ (o `long` do primeiro estado é "Som", e o menu dizia "Som · Som"). */
-const SOUND: Record<SoundMode, { long: string; short: string; title: string; note: string }> = {
-  '1': { long: 'Som', short: '♫', title: 'Som: música e efeitos (clique alterna)', note: 'Música e efeitos' },
-  sfx: { long: 'Efeitos', short: '♪', title: 'Som: só efeitos (clique alterna)', note: 'Só efeitos' },
-  '0': { long: 'Mudo', short: '✕', title: 'Som desligado (clique alterna)', note: 'Mudo' },
-};
-const soundBtn = document.getElementById('btn-sound')!;
-let soundMode: SoundMode = 'sfx';
-function setSound(m: SoundMode, save = true) {
-  soundMode = m;
-  sfx.setOutput(m !== '0', m === '1');
-  soundBtn.setAttribute('aria-pressed', String(m !== '0'));
-  soundBtn.title = SOUND[m].title;
-  soundBtn.querySelector('.long')!.textContent = SOUND[m].long;
-  soundBtn.querySelector('.short')!.textContent = SOUND[m].short;
-  if (save) store.set('sound', m);
-}
-soundBtn.addEventListener('click', () => {
-  sfx.unlock();
-  setSound(({ '1': 'sfx', sfx: '0', '0': '1' } as const)[soundMode]);
-});
-{
-  const saved = store.get('sound');
-  setSound(saved === '0' || saved === 'sfx' ? saved : '1', false);
-}
+// Os botões de hora, tempo e som (src/ui/skyButtons.ts): restaurados e ligados aqui.
+const { cycleTime, setWeather, cycleWeather, syncWeatherBtn, weatherShown, soundMode } = skyButtons({ world, sfx, params, store, capture });
 document.getElementById('btn-more')!.addEventListener('click', () => {
   const btn = document.getElementById('btn-more')!;
   hud.toggleMenu(
@@ -2161,7 +2087,7 @@ document.getElementById('btn-more')!.addEventListener('click', () => {
       { id: 'quality', label: 'Qualidade', note: qualityLabel[quality.mode] },
       { id: 'camera', label: 'Foto e vídeo' },
       { id: 'weather', label: 'Clima', note: WEATHER_LABEL[world.passingWeather ?? 'none'] },
-      { id: 'sound', label: 'Som', note: SOUND[soundMode].note },
+      { id: 'sound', label: 'Som', note: SOUND[soundMode()].note },
       { id: 'hints', label: 'Onde encaixa' },
       { id: 'help', label: 'Como jogar' },
       { id: 'almanac', label: 'Almanaque' },
@@ -2203,45 +2129,12 @@ let statsClock = 0;
 let frames = 0;
 let cpuAcc = 0;
 let last = performance.now();
-let ambienceAt = 0;
 
-/** Quão perto do foco da câmera passa o bando de arribação (`Theme.migration`): 0 sem bando, 1 em cima dele. */
-function flockNear() {
-  const b = world.life.migrantPos();
-  if (!b) return 0;
-  return THREE.MathUtils.clamp(1 - (Math.hypot(b.x - world.rig.target.x, b.z - world.rig.target.z) - 3) / 12, 0, 1);
-}
-
-/**
- * Som de ambiente: a paisagem num raio de 3 casas em volta do foco da câmera. Cada terreno
- * pesa pela fração das bordas, vezes o quanto do raio já tem peça (o vazio é só vento).
- */
-function updateAmbience(now: number) {
-  if (now - ambienceAt < 500) return;
-  ambienceAt = now;
-  const [fq, fr] = worldToHex(world.rig.target.x, world.rig.target.z);
-  const n = [0, 0, 0, 0, 0, 0];
-  let tiles = 0;
-  for (const p of game.board.list) {
-    if (hexDistance(p.q, p.r, fq, fr) > 3) continue;
-    tiles++;
-    for (const t of p.edges) n[t]++;
-  }
-  const area = 37 * 6;
-  const share = (t: T, k: number) => Math.min(1, (n[t] / area) * k);
-  sfx.setAmbience({
-    open: Math.min(1, share(T.Grass, 1.2) + share(T.Field, 1.2)),
-    forest: share(T.Forest, 2),
-    water: share(T.Water, 4),
-    village: share(T.Village, 2.5),
-    rail: share(T.Rail, 4),
-    near: tiles ? THREE.MathUtils.clamp(1 - (world.rig.dist - world.rig.minDist) / 20, 0, 1) : 0,
-    // Cachoeira: 1 a menos de uma casa do foco, cai até 0 a seis casas (a distância no plano até a queda mais próxima).
-    fall: THREE.MathUtils.clamp(1 - (world.nearestFall(world.rig.target.x, world.rig.target.z) - 1.5) / 9, 0, 1),
-    // Bando de arribação: 1 a menos de 3 unidades do foco (casa e meia), cai até 0 a 15 (umas sete casas e meia), no plano até a ave da frente.
-    flock: flockNear(),
-  });
-}
+// O som de ambiente e os easter eggs de relógio (src/ambience.ts): o laço os chama a cada passo.
+const { updateAmbience, eggClock } = ambience({
+  world, sfx, params, shownTheme,
+  get game() { return game; },
+});
 
 // Economia de quadros (src/render/framePacing.ts): com o jogo parado (sem entrada e sem nada se
 // movendo), desenha a 30 quadros e, depois de 15 s, a 20; sem foco na janela, 20. O mundo continua
@@ -2315,29 +2208,6 @@ function frame(now: number) {
   }
 }
 
-// Easter eggs de relógio (hora e data): só cosméticos, fora do save e do replay. Reavalia a cada 5 s;
-// ao entrar em vigor o ovo dispara com aviso, e enquanto vale repete o efeito a cada 2 minutos.
-const clockOn = new Map<string, number>();
-let eggClockAt = 0;
-function eggClock(now: number) {
-  if (now - eggClockAt < 5000) return;
-  eggClockAt = now;
-  const eggs = shownTheme().eggs;
-  if (!eggs?.length || params.has('stress') || params.has('bench') || params.has('perf')) return;
-  const active = new Set(clockEggs(eggs, new Date(), game.board.list.length).map((e) => e.id));
-  for (const e of eggs) {
-    const since = clockOn.get(e.id);
-    if (active.has(e.id)) {
-      if (since !== undefined && now - since < 120000) continue;
-      world.playEgg(e, world.rig.target.x, world.rig.target.z, since === undefined);
-      clockOn.set(e.id, now);
-    } else if (since !== undefined) {
-      clockOn.delete(e.id);
-      if (e.effect.some((f) => f.kind === 'ceu')) world.clearEggSky();
-    }
-  }
-}
-
 // ?timescale=0.05 desacelera o mundo (depuração de animações nas capturas por software).
 const timeScale = THREE.MathUtils.clamp(Number(params.get('timescale')) || 1, 0.01, 4);
 
@@ -2358,7 +2228,7 @@ function step(now: number) {
   }
   world.tick(dt);
   eggClock(now);
-  if (world.passingWeather !== weatherShown) syncWeatherBtn();
+  if (world.passingWeather !== weatherShown()) syncWeatherBtn();
   mapFrame();
   updateAmbience(now);
   if (capture.take && !capture.take.frame(realDt, { x: world.rig.target.x, z: world.rig.target.z, dist: world.rig.dist, yaw: world.rig.yaw, tilt: world.rig.tilt })) capture.stopTake('A gravação chegou a 2 minutos.');

@@ -77,7 +77,7 @@ src/core/      regras puras (sem three.js, DOM nem Math.random): hex, tiles, boa
                ranges, massif, settled, wonderSpan, villageCore (regra pura ou só aparência, sem save)
 src/themes/    temas como dados: types.ts (o esquema comentado de tudo que um tema escolhe), themes.ts (THEMES,
                themeById), um arquivo por tema, progress.ts (casas de cada era)
-src/render/    world.ts (cena, luz, hora, blocos, pools, quedas, filas), tileBuilder.ts (buildTile: monta UMA peça),
+src/render/    world.ts (cena, sombra, blocos, pools, quedas, filas), skyDriver.ts (hora, estação, clima, luz do céu), tileBuilder.ts (buildTile: monta UMA peça),
                lib.ts e kits/*.ts (geometria dos kits), materials.ts (TSL, uniformes U), post.ts, life.ts (o que anda),
                pool.ts, chunk.ts, liveTile.ts, propLayer.ts, groundMap/seaMap/riverMap, cameraRig, gpu.ts, retire.ts
 src/ui/        HUD e telas; módulos puros testados: save, record, tipText, guide, follow, marks, daily, secrets,
