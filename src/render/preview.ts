@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute } from 'three/tsl';
+import { attribute, mix, uniform } from 'three/tsl';
 import type { TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { createRenderer } from './gpu';
@@ -13,7 +13,70 @@ import { TULIP_AXIS_X, TULIP_AXIS_Z } from './tulipFields';
 type FieldPose = BuildOpts['fieldPose'];
 
 const tmpM = new THREE.Matrix4();
+const tmpQ = new THREE.Quaternion();
+const tmpP = new THREE.Vector3();
+const tmpS = new THREE.Vector3();
+const tmpC = new THREE.Color();
 const tmpBounce = new THREE.Color();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** A pilha em placas (cada uma com o filete de chão e a terra embaixo). `?pilha=base` (main.ts) volta ao prisma listrado. */
+export const PILE = { on: true };
+/** Passo entre placas e a altura de cada uma no prisma de antes: a altura total da pilha é a mesma nos dois. */
+const PITCH = 0.17, OLD_PITCH = 0.075;
+
+/** Número de 0 a 1 que só depende de `n`: a pilha sai sempre igual. */
+const hash = (n: number) => {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+/**
+ * Uma placa da pilha, com o topo em y = 0: hexágono de beira irregular, o filete do chão do tema que dobra na quina, a terra em
+ * duas faixas e o pé recuado e escuro, que faz a sombra sobre a placa de baixo. `part` = (chão ou terra, claridade).
+ */
+function plateGeometry() {
+  const SEG = 5, N = 6 * SEG;
+  /** [y, recuo do raio, peso do chão, claridade, quanto a altura ondula] */
+  const rings = [
+    [0, -0.02, 1, 0.92, 0],
+    [-0.006, -0.006, 1, 0.98, 0],
+    [-0.024, -0.008, 1, 0.66, 1],
+    [-0.028, -0.014, 0, 0.55, 1],
+    [-0.072, 0, 0, 1.4, 0.6],
+    [-0.122, -0.004, 0, 0.92, 0.8],
+    [-0.156, -0.036, 0, 0.2, 0],
+  ];
+  const at = (ring: number, i: number): number[] => {
+    const k = i % N, side = Math.floor(k / SEG), t = (k % SEG) / SEG;
+    const a = side * Math.PI / 3, b = a + Math.PI / 3;
+    const x = Math.cos(a) * (1 - t) + Math.cos(b) * t, z = Math.sin(a) * (1 - t) + Math.sin(b) * t;
+    const [y, inset, turf, shade, wave] = rings[ring];
+    const r = 1 + (inset + (hash(k) - 0.55) * (k % SEG ? 0.022 : 0.008)) / Math.hypot(x, z);
+    return [x * r, y + (hash(k + 60) - 0.5) * 0.022 * wave, z * r, turf, shade * (0.93 + 0.14 * hash(k + 120 + ring))];
+  };
+  const pos: number[] = [], part: number[] = [];
+  const tri = (...vs: number[][]) => {
+    for (const v of vs) {
+      pos.push(v[0], v[1], v[2]);
+      part.push(v[3], v[4]);
+    }
+  };
+  for (let i = 0; i < N; i++) {
+    const a = at(0, i), b = at(0, i + 1);
+    tri([0, 0, 0, 1, 0.45], [b[0], b[1], b[2], 1, 0.45], [a[0], a[1], a[2], 1, 0.45]);
+    for (let j = 1; j < rings.length; j++) {
+      const c = at(j - 1, i), d = at(j - 1, i + 1), e = at(j, i + 1), f = at(j, i);
+      tri(c, d, e);
+      tri(c, e, f);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('part', new THREE.Float32BufferAttribute(part, 2));
+  g.computeVertexNormals();
+  return g;
+}
 
 /**
  * A peça da vez sobre a pilha, no canto do HUD. Tem canvas e renderizador próprios:
@@ -27,6 +90,8 @@ export class PreviewView {
   private sun = new THREE.DirectionalLight();
   private hemi = new THREE.HemisphereLight();
   private pillar: THREE.InstancedMesh;
+  private soil = uniform(new THREE.Color());
+  private turf = uniform(new THREE.Color());
   private tile: LiveTile | null = null;
   private def: TileDef | null = null;
   private build: ((pose: FieldPose) => TileBuild) | null = null;
@@ -63,9 +128,12 @@ export class PreviewView {
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.scene.add(this.sun, this.hemi);
     this.sun.position.set(-2, 4, 3);
-    const slab = new THREE.CylinderGeometry(1, 1, 0.07, 6).rotateY(Math.PI / 6);
+    const slab = PILE.on ? plateGeometry() : new THREE.CylinderGeometry(1, 1, 0.07, 6).rotateY(Math.PI / 6);
     const mat = new THREE.MeshStandardNodeMaterial({ flatShading: true, roughness: 0.95 });
-    mat.colorNode = attribute('iColor', 'vec3');
+    if (PILE.on) {
+      const part = attribute<'vec2'>('part', 'vec2');
+      mat.colorNode = mix(this.soil, this.turf, part.x).mul(part.y).mul(attribute<'vec3'>('iColor', 'vec3'));
+    } else mat.colorNode = attribute('iColor', 'vec3');
     this.pillar = new THREE.InstancedMesh(instGeometry(slab, 40), mat, 40);
     this.scene.add(this.pillar);
     this.cam.position.set(0, 3.2, 4.4);
@@ -78,7 +146,12 @@ export class PreviewView {
     this.hemi.color.set(theme.hemiSky);
     this.hemi.groundColor.set(theme.hemiGround);
     this.hemi.intensity = theme.hemiIntensity;
-    for (let i = 0; i < 40; i++) setInstColor(this.pillar, i, tc(theme.side).clone().lerp(tc(theme.sideDark), i % 2 ? 0.45 : 0.1));
+    this.soil.value.copy(tc(theme.side)).lerp(tc(theme.sideDark), 0.1);
+    // O chão puxado um pouco para a terra: na cor cheia o filete vencia a placa e a pilha lia como listras de relva.
+    this.turf.value.copy(tc(theme.ground[0])).lerp(this.soil.value, 0.18);
+    this.soil.value.lerp(tc(theme.ground[3]), 0.12);
+    // Nas placas a cor é do material e a instância só varia o tom; contada do fundo, por isso é refeita com a pilha (`set`).
+    if (!PILE.on) for (let i = 0; i < 40; i++) setInstColor(this.pillar, i, tc(theme.side).clone().lerp(tc(theme.sideDark), i % 2 ? 0.45 : 0.1));
     this.pillar.geometry.getAttribute('iColor').needsUpdate = true;
     this.tile?.dispose();
     this.tile = null;
@@ -103,8 +176,22 @@ export class PreviewView {
     }
     this.angle = angle;
     const n = Math.min(40, Math.ceil(Math.max(0, stack - 1) * MAGRA.pile));
-    for (let i = 0; i < n; i++) this.pillar.setMatrixAt(i, tmpM.makeTranslation(0, -TILE_T - 0.035 - i * 0.075, 0));
-    this.pillar.count = n;
+    const count = PILE.on ? Math.ceil(n * OLD_PITCH / PITCH - 0.01) : n;
+    for (let i = 0; i < count; i++) {
+      if (!PILE.on) {
+        this.pillar.setMatrixAt(i, tmpM.makeTranslation(0, -TILE_T - 0.035 - i * OLD_PITCH, 0));
+        continue;
+      }
+      // Desencontro contado do fundo: ao gastar uma peça, as placas de baixo continuam as mesmas. Os giros de 60° trocam a beira.
+      const k = count - 1 - i;
+      tmpQ.setFromAxisAngle(UP, Math.floor(hash(k + 7) * 6) * Math.PI / 3 + (hash(k + 19) - 0.5) * 0.07);
+      const s = 0.97 + 0.045 * hash(k + 31);
+      tmpP.set((hash(k + 43) - 0.5) * 0.03, -TILE_T - 0.014 - i * PITCH, (hash(k + 53) - 0.5) * 0.03);
+      this.pillar.setMatrixAt(i, tmpM.compose(tmpP, tmpQ, tmpS.set(s, 1, s)));
+      setInstColor(this.pillar, i, tmpC.setScalar(0.9 + 0.18 * hash(k + 71)));
+    }
+    this.pillar.count = count;
+    this.pillar.geometry.getAttribute('iColor').needsUpdate = true;
     this.pillar.instanceMatrix.needsUpdate = true;
   }
 

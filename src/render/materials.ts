@@ -67,8 +67,7 @@ import {
   vec3,
   vec4,
   vertexColor,
-  reflect,
-} from 'three/tsl';
+  reflect, diffuseColor } from 'three/tsl';
 import { GROUND_EXTENT, GROUND_SIZE, HEIGHT_RANGE, groundMap } from './groundMap';
 import { WIND_FREQ, WIND_SPEED } from '../core/worldRhythm';
 import { CLIFF_DEPTH_MAX, GROUND_COLOR_RANGE, PADDY_A, TULIP_OFF, TULIP_TOP } from './groundMesh';
@@ -220,6 +219,8 @@ export const U = {
   cliffSoil: uniform(new THREE.Color('#8a6a4a')),
   cliffDark: uniform(new THREE.Color('#4a3a2a')),
   cliffFloor: uniform(-0.28),
+  /** 1 = a face da falésia de costas para o sol ganha luz quente (`wallFill`); 0 = como antes (`?quina=base`). */
+  wallWarm: uniform(1),
   /** Aurora boreal (Theme.skyFx): 0 a 1, sobe à noite (aurora.ts). */
   aurora: uniform(0),
 };
@@ -1545,8 +1546,14 @@ export function makeGroundMaterial(land = false) {
   const wallFill = Fn(() => {
     const e = vec3(0).toVar();
     If(isWall, () => {
-      const shaded = float(1).sub(smoothstep(-0.15, 0.5, dot(normalWorld, U.sunDir)));
-      e.assign(cliff.xyz.mul(mix(U.fillSky as N, vec3(1.02, 0.9, 0.76), 0.55)).mul(shaded).mul(U.facadeFill.mul(1.4))
+      // Com a chave ligada quem decide a sombra é a normal da FACE: a inclinada do `normalNode` fazia a face rasante contar como
+      // iluminada e o preenchimento não chegava nela.
+      const shaded = float(1).sub(mix(smoothstep(-0.15, 0.5, dot(normalWorld, U.sunDir)), smoothstep(0.05, 0.6, dot(normalWorldGeometry, U.sunDir)), U.wallWarm));
+      // Só o céu e a luz do ambiente chegam à face em sombra, os dois azuis: o preenchimento é quente, senão ela sai azul-marinho,
+      // com corte seco contra a vizinha.
+      const fill = mix(mix(U.fillSky as N, vec3(1.02, 0.9, 0.76), 0.55), vec3(0.32, 0.2, 0.12), U.wallWarm);
+      // A cor é a já resolvida do material: relida aqui, `cliff` (calculada dentro do `If` da cor) quase não chegava ao emissivo.
+      e.assign(mix(cliff.xyz, diffuseColor.rgb, U.wallWarm).mul(fill).mul(shaded).mul(U.facadeFill.mul(1.4))
         .mul(float(1).sub(smoothstep(0, 0.5, U.night))).mul(float(1).sub(U.silhouette)));
     });
     return e;

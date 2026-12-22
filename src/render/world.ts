@@ -49,7 +49,7 @@ import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { PlaceEffects, type PlaceEffectsHost } from './placeEffects';
 import { GhostLayer, type GhostHost } from './ghostLayer';
 import { flowBase, levelSig, synBase, synSig } from './pieceSig';
-import { BLOOM, BLOOM_THRESHOLD, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
+import { BLOOM, BLOOM_THRESHOLD, INK_SOFT, P, VIGNETTE, buildPost, fillLut, postOptions, type Post, type Quality } from './post';
 import { taauSplit, upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
 import { FX, Fireflies, Sprites, Weather } from './fx';
@@ -1579,7 +1579,7 @@ export class World {
       const q = this.quality;
       const native = this.nativeRes && q === 'high';
       dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], native ? NATIVE_DPR : this.resBase && q === 'high' ? DPR_BASE_HIGH : DPR_MAX[q], Math.sqrt((native ? NATIVE_PIXELS : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h));
-      if (native && postOptions.taau && !this.fx) {
+      if (native && postOptions.taau && (!this.fx || this.fx.includes('traa'))) {
         // A cena no orçamento de sempre da Alta (1440p) e o quadro nos pixels da tela; a resolução dinâmica tira da cena primeiro.
         const split = taauSplit(w * h * dpr * dpr, PIXELS.high, this.resScale);
         scale = split.scale;
@@ -4736,6 +4736,7 @@ export class World {
     // Com a câmera baixa o fundo fica longe: o traço vai até perto de onde a névoa fecha (4,2×).
     P.inkNear.value = eye * 2;
     P.inkFar.value = eye * 3.8;
+    P.inkSoft.value = INK_SOFT.on ? THREE.MathUtils.smoothstep(this.rig.dist, 7, 13) : 0;
     // Gradação: realces na cor do sol e sombras no tom oposto (frias com o sol quente da tarde).
     const day = 1 - this.sky.night;
     tintOf(this.sky.sun, -0.14 * day, P.shade.value);
