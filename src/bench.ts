@@ -5,6 +5,7 @@ import { unkey } from './core/hex';
 import { modeById } from './core/modes';
 import type { GpuInfo } from './render/gpuTier';
 import type { Quality, World } from './render/world';
+import { BENCH_KEYS, benchStep, benchStepUrl } from './benchKeys';
 import { dbg } from './debugHooks';
 import type { Hud } from './ui/hud';
 
@@ -14,15 +15,34 @@ export const BENCH_TILES = 60;
 /** `?bench=grande`: o mapa grande (1.000 peças) na Alta e no Ultra, o caso que a matriz de 61 peças não mede. */
 const BENCH_BIG_TILES = 1000;
 const BENCH_SECONDS = 15;
+/** Na série das chaves a janela é menor: são dezesseis páginas, e o que se compara é a GPU mediana contra a do padrão. */
+const SERIES_SECONDS = 8;
 /**
  * O que o `?bench` mede, passo a passo: `?bench` (ou `tudo`) = o Clássico na Alta de referência e depois o Relevo em Baixa, Média, Alta e
  * Ultra; `?bench=classico` e `?bench=relevo` = os quatro níveis de um modo só. A prévia publicada usa `#bench`.
  */
 const BENCH_LEVELS: Quality[] = ['low', 'medium', 'high', 'ultra'];
 const benchPlan = (what: string | null): { mode: string; level: Quality; tiles: number }[] =>
-  what === 'grande'
+  what === 'chaves'
+    ? BENCH_LEVELS.map((level) => ({ mode: 'classico', level, tiles: 300 }))
+    : what === 'grande'
     ? (['high', 'ultra'] as const).map((level) => ({ mode: 'classico', level, tiles: BENCH_BIG_TILES }))
     : (what === 'classico' || what === 'relevo' ? BENCH_LEVELS.map((level) => ({ mode: what, level })) : [{ mode: 'classico', level: 'high' as Quality }, ...BENCH_LEVELS.map((level) => ({ mode: 'relevo', level }))]).map((p) => ({ ...p, tiles: BENCH_TILES }));
+
+/** Peças aceitas em `benchtiles` (vale para qualquer `?bench`). */
+const BENCH_TILE_CHOICES = [45, 60, 300, 1000];
+const SERIES_STORE = 'retalhos.bench-chaves';
+
+/** As linhas já medidas da série, guardadas na aba (texto pronto para a tabela). Dado estragado ou de outra série conta como nenhuma. */
+function readSeries(step: number): string[][] {
+  if (!step) return [];
+  try {
+    const rows: unknown = JSON.parse(sessionStorage.getItem(SERIES_STORE) ?? '[]');
+    return Array.isArray(rows) && rows.length === step && rows.every((r) => Array.isArray(r) && r.every((c) => typeof c === 'string')) ? rows : [];
+  } catch {
+    return [];
+  }
+}
 
 /** Soma do JS por passo desde o início (o `?bench` tira a média por nível). */
 export const benchCpu = { ms: 0, n: 0 };
@@ -80,6 +100,10 @@ interface BenchRow {
   landMs: number;
   /** Pior quadro ao aproximar e afastar a câmera (programas de shader compilados no meio da partida apareciam aqui), em ms. */
   zoomWorstMs: number;
+  /** Com a câmera de perto (distância 7) parada no miolo: FPS mediano e GPU por quadro (mediana e p95). */
+  nearFps: number;
+  nearGpuMs: number | null;
+  nearGpuP95Ms: number | null;
 }
 
 const pct = (sorted: number[], p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
@@ -99,7 +123,17 @@ const REFRESH_RATES = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240]
 export async function runBench(h: BenchHost) {
   const { world, hud, gpu, gpuLabel } = h;
   const rows: BenchRow[] = [];
-  const out: { done: boolean; seconds: number; rows: BenchRow[]; info: string[]; summary: string } = { done: false, seconds: BENCH_SECONDS, rows, info: [], summary: '' };
+  const series = h.params.get('bench') === 'chaves';
+  const step = benchStep(h.params);
+  const seconds = series ? SERIES_SECONDS : BENCH_SECONDS;
+  // Entrada com uma das chaves já no endereço: a série começa no endereço certo do passo (o de um passo já certo é igual).
+  const own = benchStepUrl(location.href, step);
+  if (series && own !== location.href) {
+    location.replace(own);
+    return;
+  }
+  const before = series ? readSeries(step) : [];
+  const out: { done: boolean; seconds: number; rows: BenchRow[]; info: string[]; summary: string } = { done: false, seconds, rows, info: [], summary: '' };
   dbg.__bench = out;
   const panel = document.createElement('div');
   panel.className = 'bench';
@@ -112,13 +146,16 @@ export async function runBench(h: BenchHost) {
       `Tela: ${screen.width}x${screen.height} (CSS), janela ${d.cssW}x${d.cssH}, densidade do navegador ${d.dpr} (escala do Windows ~${Math.round(d.dpr * 100)}%; tela física ~${Math.round(screen.width * d.dpr)}x${Math.round(screen.height * d.dpr)})`,
       `Medidor de GPU: ${world.gpuOn ? 'sim (timestamp query)' : 'não (o navegador não oferece; só FPS e CPU)'}`,
       `Auto começaria em: ${h.qualityLabel(h.autoStart)}`,
+      `Endereço: ${location.search}${location.hash}`,
     ];
   };
-  const head = ['Modo', 'Nível', 'Resolução interna', 'FPS (mediana)', 'FPS (média)', '1% low', 'p95 (ms)', 'Pior quadro (ms)', 'CPU (ms)', 'GPU (ms)', 'GPU média (ms)', 'GPU p95 (ms)', 'Draw calls', 'Triângulos (mil)', 'Fantasma (ms)', 'Jogada (ms)', 'Pico da queda (ms)', 'Pior no zoom (ms)', 'Folga'];
-  const cells = (r: BenchRow) => [r.mode, r.quality, `${r.res} (x${round1(r.ratio)})`, String(r.fps), String(r.meanFps), String(r.low1Fps), String(r.p95Ms), String(r.worstMs), String(r.cpuMs), r.gpuMs === null ? 'n/d' : String(r.gpuMs), r.gpuMeanMs === null ? 'n/d' : String(r.gpuMeanMs), r.gpuP95Ms === null ? 'n/d' : String(r.gpuP95Ms), String(r.calls), String(Math.round(r.triangles / 1000)), String(r.ghostMs), String(r.placeMs), String(r.landMs), String(r.zoomWorstMs), r.slack];
+  const head = ['Modo', 'Nível', 'Resolução interna', 'FPS (mediana)', 'FPS (média)', '1% low', 'p95 (ms)', 'Pior quadro (ms)', 'CPU (ms)', 'GPU (ms)', 'GPU média (ms)', 'GPU p95 (ms)', 'Draw calls', 'Triângulos (mil)', 'Fantasma (ms)', 'Jogada (ms)', 'Pico da queda (ms)', 'Pior no zoom (ms)', 'FPS de perto', 'GPU de perto (ms)', 'GPU de perto p95 (ms)', 'Folga'];
+  if (series) head.unshift('Chave');
+  const ms = (v: number | null) => (v === null ? 'n/d' : String(v));
+  const cells = (r: BenchRow) => [...(series ? [BENCH_KEYS[step] || (step ? 'padrão (de novo)' : 'padrão')] : []), r.mode, r.quality, `${r.res} (x${round1(r.ratio)})`, String(r.fps), String(r.meanFps), String(r.low1Fps), String(r.p95Ms), String(r.worstMs), String(r.cpuMs), ms(r.gpuMs), ms(r.gpuMeanMs), ms(r.gpuP95Ms), String(r.calls), String(Math.round(r.triangles / 1000)), String(r.ghostMs), String(r.placeMs), String(r.landMs), String(r.zoomWorstMs), String(r.nearFps), ms(r.nearGpuMs), ms(r.nearGpuP95Ms), r.slack];
   const render = (status: string) => {
     out.info = info();
-    const body = rows.map(cells);
+    const body = [...before, ...rows.map(cells)];
     panel.innerHTML = `<h3>Medição (bench)</h3><p></p><ul></ul><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${r.map(() => '<td></td>').join('')}</tr>`).join('')}</tbody></table><p class="sum"></p><button type="button" disabled>Copiar</button>`;
     panel.querySelector('p')!.textContent = status;
     panel.querySelector('p.sum')!.textContent = out.summary;
@@ -126,7 +163,7 @@ export async function runBench(h: BenchHost) {
     for (const l of out.info) ul.appendChild(Object.assign(document.createElement('li'), { textContent: l }));
     panel.querySelectorAll('tbody tr').forEach((tr, i) => tr.querySelectorAll('td').forEach((td, j) => (td.textContent = body[i][j])));
     const btn = panel.querySelector('button')!;
-    btn.disabled = !rows.length;
+    btn.disabled = !body.length;
     btn.onclick = () => {
       const md = [...out.info.map((l) => `- ${l}`), '', `| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...body.map((r) => `| ${r.join(' | ')} |`), '', out.summary].join('\n');
       void navigator.clipboard?.writeText(md).then(() => hud.toast('Tabela copiada.', 'good'), () => hud.toast('Não foi possível copiar.', 'bad'));
@@ -138,11 +175,13 @@ export async function runBench(h: BenchHost) {
   let bestFps = 0;
   // Uma etapa por página facilita medir em lote sem misturar custo de troca de nível com o de desenho.
   const onlyLevel = h.params.get('benchlevel');
-  const plan = benchPlan(h.params.get('bench')).filter(({ level }) => !BENCH_LEVELS.includes(onlyLevel as Quality) || level === onlyLevel);
+  const onlyTiles = BENCH_TILE_CHOICES.find((n) => String(n) === h.params.get('benchtiles'));
+  const wanted = BENCH_LEVELS.includes(onlyLevel as Quality) ? onlyLevel : series ? 'high' : null;
+  const plan = benchPlan(h.params.get('bench')).filter(({ level }) => !wanted || level === wanted).map((p) => ({ ...p, tiles: onlyTiles ?? p.tiles }));
   for (const { mode: modeId, level, tiles } of plan) {
     h.applyQuality(level);
     const label = `${modeById(modeId).name} · ${h.qualityLabel(level)}`;
-    render(`Medindo ${label}… (${BENCH_SECONDS} s)`);
+    render(`Medindo ${label}… (${seconds} s)${series ? ` · passo ${step + 1} de ${BENCH_KEYS.length}: ${BENCH_KEYS[step] || 'padrão'}. A página recarrega sozinha entre um passo e outro.` : ''}`);
     // Mesmo tabuleiro (semente e peças) em todos os passos: o modo troca a partida, e os testes de jogada do passo anterior não sobram.
     h.benchGame(modeId, tiles);
     // A virada de era abre a escolha de carta (modal) e trava a jogada: o bench escolhe a primeira e segue.
@@ -162,7 +201,7 @@ export async function runBench(h: BenchHost) {
         samples.push(now - prev);
         prev = now;
         rig.goalYaw = yaw0 + ((now - t0) / 1000) * 0.2;
-        if (now - t0 < BENCH_SECONDS * 1000) requestAnimationFrame(step);
+        if (now - t0 < seconds * 1000) requestAnimationFrame(step);
         else resolve();
       };
       requestAnimationFrame(step);
@@ -204,6 +243,27 @@ export async function runBench(h: BenchHost) {
       };
       requestAnimationFrame(f);
     });
+    // De perto e parada: é onde o detalhe por pixel e a forma cheia das plantas pesam na GPU.
+    const nearSamples: number[] = [];
+    rig.goalDist = 7;
+    await new Promise((r) => setTimeout(r, 2000));
+    world.gpuTake();
+    await new Promise<void>((resolve) => {
+      const t1 = performance.now();
+      let p = t1;
+      const f = (now: number) => {
+        nearSamples.push(now - p);
+        p = now;
+        if (now - t1 < 5000) requestAnimationFrame(f);
+        else resolve();
+      };
+      requestAnimationFrame(f);
+    });
+    nearSamples.shift();
+    nearSamples.sort((a, b) => a - b);
+    const nearGpu = world.gpuTake().frames.sort((a, b) => a - b);
+    rig.goalDist = dist0;
+    await new Promise((r) => setTimeout(r, 1500));
     // Soluços de jogada: trocar o fantasma de casa (no Relevo cada casa é uma peça nova), pôr a peça e o pior quadro da queda e da montagem.
     const front = [...game.board.frontier];
     const picks = [front[0], front[Math.floor(front.length / 2)], front[front.length - 1]].filter((k) => k !== undefined);
@@ -242,9 +302,24 @@ export async function runBench(h: BenchHost) {
     // Folga: sem o medidor de GPU, só dá para dizer que o quadro cabe quando o FPS encosta no refresh.
     const busy = Math.max(cpuMs, gpuP95Ms ?? 0);
     const slack = gpuP95Ms === null ? (fps < 55 ? 'pesado' : 'cabe (sem medidor de GPU)') : busy <= 10 ? 'folga' : busy <= 1000 / 60 ? 'no limite' : 'pesado';
-    rows.push({ mode: modeById(modeId).name, quality: h.qualityLabel(level), res: `${d.w}x${d.h}`, ratio: d.ratio, fps, meanFps, low1Fps, frameSamples: samples, p95Ms: round1(p95), cpuMs: round1(cpuMs), gpuMs, gpuMeanMs, gpuP95Ms, gpuSamples: gpuT, gpuPasses: gpuSample.passes, calls: s.calls, triangles: s.triangles, slack, worstMs, ghostMs: round1(picks.length ? ghostTotal / picks.length : 0), placeMs: round1(placeMs), landMs: round1(landMs), zoomWorstMs: round1(zoomWorst) });
+    rows.push({ mode: modeById(modeId).name, quality: h.qualityLabel(level), res: `${d.w}x${d.h}`, ratio: d.ratio, fps, meanFps, low1Fps, frameSamples: samples, p95Ms: round1(p95), cpuMs: round1(cpuMs), gpuMs, gpuMeanMs, gpuP95Ms, gpuSamples: gpuT, gpuPasses: gpuSample.passes, calls: s.calls, triangles: s.triangles, slack, worstMs, ghostMs: round1(picks.length ? ghostTotal / picks.length : 0), placeMs: round1(placeMs), landMs: round1(landMs), zoomWorstMs: round1(zoomWorst), nearFps: round1(1000 / (pct(nearSamples, 0.5) || Infinity)), nearGpuMs: nearGpu.length >= 5 ? round1(pct(nearGpu, 0.5)) : null, nearGpuP95Ms: nearGpu.length >= 5 ? round1(pct(nearGpu, 0.95)) : null });
   }
   rig.goalYaw = yaw0;
+  if (series) {
+    if (step + 1 < BENCH_KEYS.length) {
+      try {
+        sessionStorage.setItem(SERIES_STORE, JSON.stringify([...before, ...rows.map(cells)]));
+      } catch {
+        render('O navegador não deixou guardar a série nesta aba: copie esta linha e abra o passo seguinte à mão (`passo` no endereço).');
+        return;
+      }
+      location.replace(benchStepUrl(location.href, step + 1));
+      return;
+    }
+    out.done = true;
+    render(before.length ? 'Pronto. Compare cada linha com a primeira; a última repete o padrão e deve dar o mesmo.' : 'Pronto, mas as linhas dos passos anteriores não estão nesta aba.');
+    return;
+  }
   // Sem pelo menos ~24 qps em algum nível não há como adivinhar a taxa do monitor (placa lenta demais, ou software).
   const hz = bestFps >= 24 ? REFRESH_RATES.reduce((a, b) => (Math.abs(b - bestFps) < Math.abs(a - bestFps) ? b : a)) : 0;
   const fits = rows.filter((r) => r.slack === 'folga' || r.slack === 'no limite' || r.slack.startsWith('cabe')).map((r) => `${r.mode} ${r.quality}`);

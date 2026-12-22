@@ -207,3 +207,11 @@ A [conferência visual](../r4-conferencia/RELATORIO.md) inclui a Maquete: custo 
 - **Pausa no giro e no zoom do Ultra:** a sonda de programas por software mostrou que girar a câmera não compila nada, mas aproximar compilava 40 programas no Ultra (0 na Alta) e cada ida e volta do zoom mais 18, todos com texto novo. A diferença entre eles era só o id do bloco de uniformes das cascatas (`NodeBuffer_<id>`): o `CSMShadowNode` monta uniformes novos a cada material. `src/render/stableCsm.ts` monta uma vez e reusa: o Ultra abre com 61 programas em vez de 116 e o zoom não compila mais. Caso novo do smoke: `ultra-zoom-webgl`.
 - **Base dos mapas grandes** (`stress.mjs`, Alta, WebGL2 por software, Holanda, semente 42, enquadramento padrão): 300 peças, 117 draw calls e 929 mil triângulos; 1.000 peças, 185 draw calls, 3,03 milhões de triângulos, 94 mil instâncias. Memória JS depois da coleta com 1.000 peças: 264 MB (0,26 MB por peça), dos quais 62,8 MB na malha de enfeites (`PropLayer`), 55,1 MB no chão dos blocos e 10,2 MB na água dos blocos.
 
+## 11. Montagem de material (22 de dezembro de 2026)
+
+O Roger adiou a sessão na placa e pediu para seguir; daqui em diante o que espera a placa fica no [ROTEIRO-RTX.md](ROTEIRO-RTX.md).
+
+- **O2/O9, montagem dos materiais:** a sonda contou 177 montagens de material (`NodeBuilder`) na abertura com 61 peças na Alta para 54 shaders diferentes; 123 eram repetidas e custavam 3,4 dos 4,5 s. Causa: o nó de instância do three prende a montagem à malha. Com `KitMesh` (`src/render/kitMesh.ts`) são 70, em 1,3 s, com os mesmos 61 programas, draw calls e triângulos. É também o soluço de cada kit que estreia e de cada lote que cresce.
+- **Montagem das peças, tentado e deixado de lado:** trocar o `Math.hypot` por raiz simples em `tileBuilder`. Medido em rodadas alternadas (seis de cada, 1.200 peças) não há ganho, e a troca cega muda o desempate do último bit em algumas margens (correnteza) e enfeites.
+- **Defeito achado:** o lote que trocava de forma no zoom (`Pool.retarget`) marcava o reenvio inteiro sem faixa; se uma peça mexesse nele antes do quadro seguinte, só a faixa dela ia à GPU e as outras plantas ficavam com a posição antiga. O caso está em `tests/life-upload.ts`.
+- **Continua:** O7 e O10 dependem da série `?bench=chaves` e do `?bench=grande` na placa; O8 pede aparelho fraco.
