@@ -1768,7 +1768,7 @@ export class Life {
       else p.commit(slots.length);
     }
     // Os montes à porta da oficina e na feira; de longe crescem menos que a gente, para não cobrir a calçada.
-    const k = this.grow(FOLK_GROW * 0.45);
+    const k = this.grow(FOLK_GROW * 0.45) * 1.7;
     for (const o of this.town!.stocks) {
       m4.compose(v3.set(o.x, o.y, o.z), q4.setFromAxisAngle(UP, (o.p.key % 7) * 0.9), s3.setScalar(k));
       for (let i = 0; i < Math.ceil(o.shown); i++) put(o.good, m4, ...pile(o.good, i), Math.min(1, o.shown - i));

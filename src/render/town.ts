@@ -382,6 +382,11 @@ export class Town {
     }
     // Pelo meio da viagem: o grupo anda (sem desenhar) um tanto dela.
     if (midway) for (let s = Math.random() * 45; s > 0; s -= 0.5) for (const o of group) if (!o.leaving) this.stepWalker(o, 0.5);
+    // A cadeia dos ofícios já está andando quando a câmera chega: parte de quem foi trabalhar já traz a carga.
+    if (midway && group.length === 1 && this.trades.some((t) => TRADES[t].from === w.job) && Math.random() < 0.6) {
+      for (let s = 0; s < 150 && w.phase === 'ida' && !w.leaving; s += 0.5) this.stepWalker(w, 0.5);
+      if (w.phase === 'la' && this.deliver(w)) for (let s = Math.random() * 25; s > 0 && !w.leaving; s -= 0.5) this.stepWalker(w, 0.5);
+    }
     for (const o of group) {
       if (o.leaving) this.dress(o, null);
       else {
@@ -1021,13 +1026,13 @@ export class Town {
     if (had || !region) return had ?? null;
     const g = this.grid(p), s = g?.g.spots.find((o) => o.kind === kind);
     if (!g || !s) return null;
-    // Encostado na oficina e fora da rua: o canto livre mais perto que não seja passagem.
-    let at: V2 | null = null, near = 0.42;
+    // Encostado na oficina e fora da rua: o canto livre mais perto que não seja passagem, de preferência fora da lavoura.
+    let at: V2 | null = null, near = Infinity;
     for (let k = 0; k < 48; k++) {
       const a = k * 2.4, r = 0.1 + k * 0.006, c = g.free(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r, region, 0.04);
       if (!c || !g.aside(...c) || this.stocks.some((o) => o.p.key === p.key && Math.hypot(o.at[0] - c[0], o.at[1] - c[1]) < 0.14)) continue;
-      const d = Math.hypot(c[0] - s.x, c[1] - s.z);
-      if (d < near) [near, at] = [d, c];
+      const d = Math.hypot(c[0] - s.x, c[1] - s.z), rank = d + (g.tilled(...c) ? 0.2 : 0);
+      if (d < 0.42 && rank < near) [near, at] = [rank, c];
     }
     if (!at) return null;
     const [x, y, z] = this.world(p, at), stock: Stock = { p, kind, good, at, x, y, z, n: 0, shown: 0, next: this.time + 6 };
@@ -1048,7 +1053,7 @@ export class Town {
   /** Acabou o trabalho na mata, na lavoura ou no cais: leva o que rendeu à oficina mais perto. */
   private deliver(w: Walker): boolean {
     const good = this.trades.find((t) => TRADES[t].from === w.job);
-    if (!good || w.hurry || w.watch || this.hour === 'entardecer' || this.hour === 'noite' || Math.random() > 0.8) return false;
+    if (!good || w.hurry || w.watch || this.hour === 'entardecer' || this.hour === 'noite' ) return false;
     const { shop } = TRADES[good], nodes = this.explore(w.tile, w.region, 5);
     for (let i = 0; i < nodes.length; i++) {
       const { p, g, region } = nodes[i];
@@ -1107,7 +1112,7 @@ export class Town {
     }
     for (let i = this.stocks.length - 1; i >= 0; i--) {
       const o = this.stocks[i];
-      o.shown += Math.max(-dt, Math.min(dt, o.n - o.shown)) * 1.2;
+      o.shown += Math.max(-dt, Math.min(dt, o.n - o.shown));
       if ((o.x - x) ** 2 + (o.z - z) ** 2 > (r * 1.25 + 1) ** 2 || (o.kind === 'feira' && !o.n && o.shown < 0.01)) {
         this.stocks.splice(i, 1);
         continue;

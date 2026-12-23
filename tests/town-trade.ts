@@ -83,7 +83,7 @@ assert(canals > 100 && kept > 100, `canais de menos para provar a regra (${canal
 
 // --- O caminho na margem, a barca e a carga, em partidas da Holanda -------------------------------------------------------------------
 const lib = new Lib();
-let tracks = 0, seams = 0, sailed = 0, turns = 0, landed = 0, given = 0, carted = 0, sold = 0, unlike = 0;
+let tracks = 0, seams = 0, sailed = 0, turns = 0, landed = 0, given = 0, carted = 0, sold = 0, unlike = 0, followed = 0;
 const goods = new Set<string>();
 for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) {
   lib.applyTheme(holanda);
@@ -181,6 +181,18 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
     }
   }
   carted += carts.size;
+  // Seguir com a câmera: o toque acha a figura mais perto, a posição devolvida anda com ela, e quem saiu do elenco solta a câmera.
+  const near = (x: number, z: number) => life.nearest((a, _y, c) => Math.hypot(a - x, c - z), 0.01);
+  const boat = tow.list[0], porter = town.cast.find((w) => w.cargo && w.vis > 0.9 && w.phase !== 'casa');
+  if (boat) assert.equal(near(boat.x, boat.z)?.name, 'a barca puxada a cavalo');
+  if (porter) {
+    const who = near(porter.x, porter.z)!;
+    life.update(1 / 20, 20);
+    assert(Math.hypot(who.at()!.x - porter.x, who.at()!.z - porter.z) < 1e-9, 'a câmera não acompanha a figura');
+    town.cast.splice(town.cast.indexOf(porter), 1);
+    assert.equal(who.at(), null, 'a câmera ficou presa a quem saiu de cena');
+    followed++;
+  }
   // Ao anoitecer ninguém começa entrega nova, e quem levava carga termina em casa.
   town.setHour('night');
   Object.assign(life, { night: 1 });
@@ -189,4 +201,5 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
 }
 console.log(`${canals} canais conferidos, ${kept} vezes o canal cresceu na mesma margem; ${tracks} peças com caminho, ${seams} emendas, ${unlike} enfeites fora do caminho | barca ${sailed.toFixed(0)} de percurso, ${turns} voltas, ${landed} desembarques | ${given} entregas (${[...goods].join(', ')}), ${carted} carrinhos, ${sold} vendas`);
 assert(tracks > 6 && seams > 3 && sailed > 10 && turns > 0 && landed > 0, 'a barca quase não andou');
+assert(followed > 0);
 assert(given > 20 && goods.size === 3 && carted > 0 && sold > 0, 'a cadeia dos ofícios não fecha');

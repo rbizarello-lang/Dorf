@@ -243,6 +243,11 @@ export class WalkGrid {
     return this.cost[cellOf(x, z)] > COST.road;
   }
 
+  /** Está no meio da lavoura? (um monte ali some entre as plantas) */
+  tilled(x: number, z: number) {
+    return this.cost[cellOf(x, z)] === COST.crop;
+  }
+
   /** Caminho de `a` até `b` (pontos livres da peça), já alisado; null se não se ligam. */
   path(a: V2, b: V2): V2[] | null {
     const s = cellOf(...a), t = cellOf(...b);

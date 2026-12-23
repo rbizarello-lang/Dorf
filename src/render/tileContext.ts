@@ -41,7 +41,7 @@ const TIER_CAP: Record<Quality, number> = { cinema: 3, ultra: 3, high: 3, medium
 const WORLD_PULL = 0.42;
 
 /** O caminho de sirga na assinatura do chão: a mesma margem dá o mesmo texto, seja qual for o sentido do canal. */
-export const towSig = (t?: TowTrack) => (t ? `|j:${t.a < t.b ? `${t.a}${t.b}${t.side}` : `${t.b}${t.a}${-t.side}`}` : '');
+const towSig = (t?: TowTrack) => (t ? `|j:${t.a < t.b ? `${t.a}${t.b}${t.side}` : `${t.b}${t.a}${-t.side}`}` : '');
 
 /** Casa e giro da peça. */
 type At = { q: number; r: number; rot: number };
