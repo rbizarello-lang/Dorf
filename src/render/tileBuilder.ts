@@ -397,7 +397,8 @@ export interface BuildOpts {
   /**
    * Clássico com as Encostas: borda (origem) sem peça assentada do outro lado. Onde o rio cai para uma casa vazia mais baixa, a peça
    * termina a água no lábio de pedra e não desce a lâmina (uma fita branca vertical até o mar); a lâmina e a espuma entram quando a
-   * vizinha chega, porque `lone` está na assinatura e a peça alta é refeita. Na terra, o talude curto sai ao receber a vizinha.
+   * vizinha chega, porque `lone` está na assinatura e a peça alta é refeita. A peça baixa também
+   * espera a vizinha para desenhar a espuma da bacia. Na terra, o talude curto sai ao receber a vizinha.
    */
   lone?: readonly boolean[];
   /**
