@@ -40,6 +40,7 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `figuras=base` | bichos, gente, barcos e veículos esculpidos | #293 |
 | `vida=base` | moradores, barcos e veículos com destino, rebanhos em marcha | leva 1 do tabuleiro vivo |
 | `vida=leva1` | rotina por hora, feira, lanternas e reação à jogada | leva 2 do tabuleiro vivo; medir de dia e ao entardecer (lanternas) |
+| `vida=leva2` | ofícios em cadeia (montes, carga e carrinho) e barca puxada a cavalo; só na Holanda | leva 3 do tabuleiro vivo |
 | `lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom` | ensaios **desligados** por padrão: a linha diz se vale ligar | #273 |
 
 Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilachao`, `falesia`.
@@ -63,7 +64,7 @@ Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilacha
 - **Entorno e noite** (PR #296). `?campo=base` no Egito e na Provença, de dia (o entorno seco pintado; onde o entorno é mar, como na Holanda, a chave não muda nada), e `?noite=base` à noite (silhueta da cordilheira, nuvens e pilha). Fora da série das chaves, que mede a Holanda de dia. O corte de leituras de textura do entorno (28 → 18 por pixel no mar, 28 → 5 na areia) vale com e sem a chave: para medi-lo, o build de antes é `c34aa2b`.
 - **Cor dos bichos e marcos** (PR #299). `?bichos=base` só troca cores e um clareado à distância no material das figuras, sem leitura de textura nem lote novo: não se espera diferença de tempo. Fora da série; medir só se `figuras=base` pesar. O pé dos maciços na cor do entorno volta com `?campo=base`, na linha acima.
 - **Neve do Inverno** (leva 5 do visual). `?neve=base` só troca cores, a força do sol e a conta da neve no telhado, com a mesma leitura de textura: não se espera diferença de tempo. Fora da série.
-- **Tom do Oriente e da Capadócia** (leva 6 do visual). `?tom=base` troca cores e, no Oriente, a conta do pé das montanhas no mar, sem leitura de textura nova: não se espera diferença de tempo. Fora da série.
+- **Tom do Oriente, da Capadócia, da Provença e do Brasil** (levas 6 e 7 do visual). `?tom=base` troca cores e, no Oriente, a conta do pé das montanhas no mar, sem leitura de textura nova: não se espera diferença de tempo. Fora da série.
 - **Clima em frente e fumaça** (`docs/propostas/clima-e-ar/`, ligados por padrão). Contra `?ar=base`, Alta em 4K, 61 e 300 peças, mapa inteiro e de perto: com tempo seco (está no `?bench=chaves`) e com o clima em curso (`__weather('rain', 32)`, `'fog'` no lugar da chuva na Nova Inglaterra). O chão molhado lê ruído e calcula anéis por pixel, então o custo que importa é o da vista de perto; só a placa responde.
 - **Auto e resolução dinâmica em 4K**: jogar uns 2 minutos no Auto com 300 peças e ver em `?debug` se a escala desce até o piso.
 - **Ampliação nítida** (A9, `?amplia=fsr&quality=medium`): Média em 4K com e sem a chave. Ligar por padrão é do Roger, e pede também uma placa integrada.

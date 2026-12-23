@@ -197,6 +197,8 @@ export const holanda: Theme = {
   },
   boat: 'tjalk',
   boatColors: ['#2f3a34', '#a8562e'],
+  trades: ['lenha', 'colheita', 'peixe'],
+  towboat: ['#2f5a4a', '#e8dcc0', '#d9c08a'],
   lily: '#5f8a42',
   smoke: '#f4f4f4',
   weather: { kind: 'none', colors: ['#ffffff', '#f3efe0'], density: 0 },

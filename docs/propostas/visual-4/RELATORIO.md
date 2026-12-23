@@ -188,3 +188,19 @@ Tentado e descartado: entorno mais escuro que a ilha (virava marrom-vinho de fim
 **Ainda não está bom:** de longe a vila da Capadócia segue miúda, porque as casas são pequenas e arredondadas (é forma, de outra frente); a vinha só se lê bem de perto. Sem medida em GPU real nem imagem em WebGPU.
 
 Prancha: `oriente-capadocia.jpg` (antes à esquerda).
+
+# Leva 7: entorno da Provença e do Brasil
+
+23/12/2026. Só cores do entorno: a ilha, a forma, o sorteio, as regras e os saves ficam iguais. Volta com `?tom=base`.
+
+**Provença.** O entorno de sálvia fria lia como fundo de mar em volta da ilha. Agora é o planalto de calcário claro, com bruma de lavanda ao longe e tufos de sálvia de perto.
+
+**Brasil.** O oliva fechado pesava em volta da ilha. Agora é o mar de morros, mais claro e verde, com a neblina parada nos vales (`surroundLook.byHeight`), e as serras acompanham.
+
+**A grade das casas vazias** saía do `voidFill` misturado à cor da hora: com o chão mais claro ela sumia, e a primeira tentativa (só baixar o `voidFill`) resolvia o dia e perdia o pôr do sol e a noite, como a revisão mediu. Agora os dois temas têm um traço próprio (`surroundGrid`): escuro de dia, mais escuro com o sol baixo e claro ao luar. E o entorno deles escurece um pouco mais à noite (`surroundLook.night`), para a ilha seguir à frente.
+
+Tentado e descartado: na Provença, bege quente sem lavanda (igual ao da Nova Inglaterra) e oliva claro (o mesmo peso do Brasil antigo); no Brasil, neblina mais forte (manchas brancas que leem como neve).
+
+Sem medida em GPU real nem imagem em WebGPU.
+
+Prancha: `provenca-brasil.jpg` (antes à esquerda: os dois temas de dia e a Provença à noite).

@@ -665,9 +665,14 @@ interface SurroundLook {
   leaves?: boolean;
   /** Quanto as formas rolam, em formas por segundo (bancos de névoa). */
   drift?: number;
+  /** Quanto o entorno escurece à noite além do resto (1 = como sempre): chão claro de dia ficava claro demais ao luar. */
+  night?: number;
   /** Só no pergaminho: a cor do lugar que o papel ganha em aquarela longe da costa. */
   wash?: string;
 }
+
+/** Cargas dos ofícios em cadeia (`render/trade.ts`). */
+export type Trade = 'lenha' | 'colheita' | 'peixe';
 
 export interface Theme {
   id: string;
@@ -688,6 +693,11 @@ export interface Theme {
   surround?: 'mar' | 'pergaminho' | 'areia' | 'chapada';
   /** O lugar pintado no entorno seco (areia, chapada e pergaminho); sem o campo, o chão liso de antes. O mar não lê. */
   surroundLook?: SurroundLook;
+  /**
+   * Traço da grade das casas vazias sobre um entorno claro (só fora do mar): esta cor de dia, escurecida no amanhecer e no pôr do
+   * sol, e um traço claro de luar à noite. Sem o campo, a grade sai do `voidFill` da hora, que some num chão mais claro que ele.
+   */
+  surroundGrid?: string;
   sun: string;
   sunIntensity: number;
   sunDir: [number, number, number];
@@ -1005,6 +1015,13 @@ export interface Theme {
   boat: BoatKind;
   /** [casco, vela/detalhe]. */
   boatColors: [string, string];
+  /**
+   * Barca de passageiros puxada a cavalo (tabuleiro vivo, leva 3): os canais que passam por vila ganham o caminho de sirga numa margem
+   * (`core/towpath.ts`) e a barca anda por eles. [casco, faixa da borda, toldo].
+   */
+  towboat?: [string, string, string];
+  /** Ofícios em cadeia (tabuleiro vivo, leva 3): a carga que sai do trabalho para a oficina e dali, de carrinho, para a feira. */
+  trades?: Trade[];
   lily: string;
 
   // --- efeitos e interface
