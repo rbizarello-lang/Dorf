@@ -8,6 +8,8 @@ interface HourPlan {
   jobs: Record<Job, number>;
   /** Chance de ficar em casa a cada vez que poderia sair. */
   stay: number;
+  /** Quem ficou só pensa em sair de novo daqui a uns tantos segundos (média). */
+  pause: number;
   /** Quem está fora volta para casa em até tantos segundos do mundo depois de a hora chegar (0 = segue o que fazia). */
   recall: number;
   /** Só quem trabalha é chamado de volta (o fim da lida); quem passeia fica. */
@@ -15,11 +17,11 @@ interface HourPlan {
 }
 
 export const DAY: Record<Hour, HourPlan> = {
-  manha: { jobs: { campo: 5, cais: 2, mata: 2, feira: 0.6, visita: 0.7, prado: 0.5 }, stay: 0, recall: 0 },
-  dia: { jobs: { campo: 3, feira: 2.4, visita: 2, cais: 1, mata: 1, prado: 0.5 }, stay: 0.08, recall: 0 },
-  tarde: { jobs: { visita: 3, feira: 1.8, prado: 1.4, cais: 0.8, campo: 0.7, mata: 0.3 }, stay: 0.2, recall: 45, work: true },
-  entardecer: { jobs: { visita: 4, feira: 0.6, prado: 0, cais: 0.2, campo: 0, mata: 0 }, stay: 0.7, recall: 26 },
-  noite: { jobs: { visita: 1, feira: 0, prado: 0, cais: 0, campo: 0, mata: 0 }, stay: 1, recall: 12 },
+  manha: { jobs: { campo: 5, cais: 2, mata: 2, feira: 0.6, visita: 0.7, prado: 0.5 }, stay: 0, pause: 8, recall: 0 },
+  dia: { jobs: { campo: 3, feira: 2.4, visita: 2, cais: 1, mata: 1, prado: 0.5 }, stay: 0.08, pause: 8, recall: 0 },
+  tarde: { jobs: { visita: 3, feira: 1.8, prado: 1.4, cais: 0.8, campo: 0.7, mata: 0.3 }, stay: 0.2, pause: 8, recall: 45, work: true },
+  entardecer: { jobs: { visita: 4, feira: 0.6, prado: 0, cais: 0.2, campo: 0, mata: 0 }, stay: 0.9, pause: 40, recall: 26 },
+  noite: { jobs: { visita: 1, feira: 0, prado: 0, cais: 0, campo: 0, mata: 0 }, stay: 1, pause: 8, recall: 12 },
 };
 
 /** A hora do botão (`TimeOfDay`) na rotina da vila. */

@@ -1372,11 +1372,16 @@ export class Life {
         const pen = dairy || (ap.figure && a.key === 'animal');
         const oldX = a.x, oldZ = a.z;
         // A galinha corre da frente de quem passa.
-        const scare = (a.fright && (a.fright.t -= dt) > 0 ? a.fright : (a.fright = undefined)) ?? (this.town && a.key === 'yard:hen' && this.folkNear ? this.town.passing(a.x, a.z, 0.06) : null);
+        const crowd = this.town && a.key === 'yard:hen' && this.folkNear ? this.town.passing(a.x, a.z, 0.06) : null;
+        if (a.fright && (a.fright.t -= dt) <= 0) a.fright = undefined;
+        const scare = crowd ?? a.fright;
         if (scare) {
           a.pause = 0;
-          a.speed = 0.05 * Math.min(1, a.reach);
-          a.heading += angleDiff(a.heading, Math.atan2(a.z - scare.z, a.x - scare.x)) * Math.min(1, dt * 8);
+          // Do susto da peça ele se afasta pouco, para não furar a cerca. De quem passa a galinha sai para o lado, mais depressa que a gente anda: fugindo em linha reta ela seria alcançada.
+          a.speed = crowd ? 0.075 : 0.05 * Math.min(1, a.reach);
+          let away = Math.atan2(a.z - scare.z, a.x - scare.x);
+          if (crowd) away = crowd.heading + (angleDiff(crowd.heading, away) < 0 ? -1.2 : 1.2);
+          a.heading += angleDiff(a.heading, away) * Math.min(1, dt * 8);
         } else if (a.pause > 0) {
           a.pause -= dt;
           a.speed = Math.max(0, a.speed - dt * 0.1);

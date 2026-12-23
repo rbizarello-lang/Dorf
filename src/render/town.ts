@@ -240,8 +240,10 @@ export class Town {
       if (tile) o.tile = tile;
       return !!tile;
     });
-    if (this.fair && !same(this.fair.p)) this.fair = null;
-    this.landings = this.landings.filter((o) => same(o.p));
+    const fair = this.fair && same(this.fair.p);
+    if (fair) this.fair!.p = fair;
+    else this.fair = null;
+    this.landings = this.landings.flatMap((o) => (same(o.p) ? [{ ...o, p: same(o.p)! }] : []));
   }
 
   private grid(p: Placed): WalkGrid | null {
@@ -696,7 +698,7 @@ export class Town {
 
   /** Sai de casa: sorteia o que vai fazer e o lugar; sem lugar para ir, dá uma volta por perto. */
   private leave(w: Walker) {
-    const nodes = this.explore(w.tile, w.region, w.watch ? 2 : this.fair ? 5 : 4);
+    const nodes = this.explore(w.tile, w.region, w.watch || (this.day && this.hour === 'entardecer') ? 2 : this.fair ? 5 : 4);
     if (!nodes.length) {
       w.leaving = true;
       return;
@@ -891,7 +893,7 @@ export class Town {
       if (w.wait > 0) return;
       if (w.phase === 'casa') {
         if (this.day && this.stays(w)) {
-          w.wait = 4 + Math.random() * 8;
+          w.wait = (this.wetAt(w.x, w.z) ? 8 : DAY[this.hour ?? 'dia'].pause) * (0.5 + Math.random());
           return;
         }
         w.region = this.need(w.tile)?.regionAt(...w.door) ?? 0;
@@ -978,8 +980,8 @@ export class Town {
 
   /** Há alguém andando a menos de `r` de (x, z)? (as galinhas correm da frente) */
   passing(x: number, z: number, r: number): Body | null {
-    for (const w of this.cast) if (w.vis > 0.5 && !w.wait && Math.abs(w.x - x) < r && Math.abs(w.z - z) < r) return w;
-    for (const o of this.herds) if (!o.wait && Math.abs(o.x - x) < r * 2 && Math.abs(o.z - z) < r * 2) return o;
+    for (const w of this.cast) if (w.vis > 0.5 && w.wait <= 0 && Math.abs(w.x - x) < r && Math.abs(w.z - z) < r) return w;
+    for (const o of this.herds) if (o.wait <= 0 && Math.abs(o.x - x) < r * 2 && Math.abs(o.z - z) < r * 2) return o;
     return null;
   }
 

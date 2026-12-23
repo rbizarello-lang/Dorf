@@ -1136,6 +1136,7 @@ function place(q: number, r: number) {
   capture.take?.event({ kind: 'place', q, r, rot });
   world.placeAnimated(res.placed);
   world.updateFrontier(game.board);
+  world.follow(null);
   followPlaced(res.placed);
   rotSteps = 0;
   hud.confirm.hidden = true;
@@ -1719,7 +1720,8 @@ function frontierCells(): ScreenCell[] {
 /** A câmera acompanha quem anda: a primeira vez ensina a soltar; depois só diz quem é. */
 let rideTaught = false;
 function ride(x: number, y: number, reach: number, peek = false) {
-  const who = world.figureAt(x, y, reach);
+  // Gravando não: o vídeo sorteia outra gente, e a câmera andaria atrás de ninguém.
+  const who = capture.take ? null : world.figureAt(x, y, reach);
   if (!who || peek) return !!who;
   world.follow(who);
   hud.toast(rideTaught ? `Você acompanha ${who.name}.` : `Você acompanha ${who.name}. Arraste o mapa para soltar.`);

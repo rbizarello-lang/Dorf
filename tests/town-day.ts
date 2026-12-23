@@ -85,7 +85,7 @@ for (const theme of THEMES) {
   town.settle();
   run(30);
   const morning = out().length, toil = share(['campo', 'mata', 'cais']);
-  assert(morning > 40, `${theme.id}: manhã vazia (${morning})`);
+  assert(morning > 80, `${theme.id}: manhã vazia (${morning})`);
 
   // Feira: gente parada em roda, cada um no seu lugar.
   hour('day', 0);
@@ -106,8 +106,15 @@ for (const theme of THEMES) {
 
   hour('dusk', 0.35);
   let lanterns = 0;
-  run(40, () => (lanterns = Math.max(lanterns, town.slots['folk:watch'].filter(Boolean).length)));
-  assert(lanterns > 8, `${theme.id}: ${lanterns} lanternas ao entardecer`);
+  const busy = out().length;
+  run(40, () => (lanterns = Math.max(lanterns, town.slots['folk:watch'].filter((w) => w && !w.watch).length)));
+  assert(lanterns > 25, `${theme.id}: ${lanterns} lanternas ao entardecer, fora as dos vigias`);
+  // A vila se recolhe e assim fica: sobra gente na rua, mas pouca.
+  let dusk = 0, looks = 0;
+  run(60);
+  run(80, () => ((dusk += out().length), looks++));
+  dusk = Math.round(dusk / looks);
+  assert(dusk > 6 && dusk < busy * 0.5, `${theme.id}: entardecer com ${dusk} de ${busy} na rua`);
   hour('night', 1);
   run(90);
   assert(out().every((w) => w.watch || w.phase === 'volta'), `${theme.id}: gente à toa de noite`);
@@ -132,6 +139,19 @@ for (const theme of THEMES) {
   life.wet = () => 0;
   run(40);
   assert(dry > 30 && soaked < dry * 0.12 && out().length > dry * 0.5, `${theme.id}: chuva ${dry} → ${soaked} → ${out().length}`);
+
+  // A galinha solta no caminho de quem anda sai da frente, não é atravessada.
+  if (lib.geo('yard:hen')) {
+    const flock = (life as unknown as { animals: { x: number; z: number }[] }).animals, pairs: { w: (typeof town.cast)[number]; hen: { x: number; z: number }; near: number }[] = [];
+    for (const w of out().filter((o) => o.wait <= 0 && !o.talk && o.vis >= 1).slice(0, 60)) {
+      life.addAnimal('yard:hen', new THREE.Matrix4().makeTranslation(w.x + Math.cos(w.heading) * 0.07, 0, w.z + Math.sin(w.heading) * 0.07), new THREE.Color(), undefined, 0.4);
+      pairs.push({ w, hen: flock[flock.length - 1], near: Infinity });
+    }
+    run(2.5, () => pairs.forEach((o) => (o.near = Math.min(o.near, Math.hypot(o.w.x - o.hen.x, o.w.z - o.hen.z)))));
+    const hit = pairs.filter((o) => o.near < 0.02).length;
+    assert(pairs.length > 20 && hit <= 3, `${theme.id}: ${hit} de ${pairs.length} galinhas atravessadas`);
+    flock.length = 0;
+  }
 
   // A peça que pousa: quem está perto para e se vira; quem está longe segue; e todos retomam o caminho.
   const w0 = out().find((w) => !w.talk && w.wait <= 0 && w.vis >= 1)!, x = w0.x + 0.5, z = w0.z;
