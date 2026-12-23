@@ -48,10 +48,10 @@ export const brasil: Theme = {
   terrainNames: ['Cerrado', 'Grota', 'Lavoura', 'Arraial', 'Ribeirão', 'Caminho de Pedra'],
   terrainColors: ['#c2b25a', '#387a4a', '#86b04a', '#fbf7ee', '#4f9fa8', '#b9ab94'],
   bg: '#f1dcb4',
-  voidFill: '#f5e4c0',
+  voidFill: '#7d8560',
   voidLine: '#faeed6',
   surround: 'chapada',
-  surroundLook: { relief: 0.28, scale: 3.6, stretch: 1.8, angle: 15, tint: '#9a8a58', patch: 0.32, tint2: '#b89a72', detail: 0.6 },
+  surroundLook: { relief: 0.26, scale: 3.6, stretch: 1.8, angle: 15, tint: '#e4eadb', patch: 0.38, byHeight: true, tint2: '#b89a72', detail: 0.6 },
   sun: '#ffe0b0',
   sunIntensity: 2.5,
   sunDir: [-0.55, 0.8, 0.4],
@@ -61,8 +61,9 @@ export const brasil: Theme = {
   // Cerrado aberto, no verde das águas, contra a grota verde-escura; a vila fica no tom claro e frio do casario caiado,
   // 8 de L* acima do cerrado (item 2.1: era '#cdb98f', L* 76, só 4 acima).
   ground: ['#9cb450', '#4a7d45', '#a5663f', '#e2d2ac', '#a8b88a', '#c3ae96'],
-  // O vale em volta: capim de serra fechado e frio, contra o cerrado claro, os telhados e a terra vermelha da ilha.
-  surroundColors: ['#8b9a6c', '#96705a'],
+  // O mar de morros em volta: capim de serra verde e frio com a neblina da manhã parada nos vales, contra o cerrado claro, os
+  // telhados e a terra vermelha da ilha. O oliva fechado de antes pesava em volta dela.
+  surroundColors: ['#a6bd8a', '#96705a'],
   groundBefore: ['#c4b05a', '#4a7d45', '#a5663f', '#cdb98f', '#a8b88a', '#bba690'],
   side: '#9a5a38',
   sideDark: '#57301f',
@@ -262,7 +263,7 @@ export const brasil: Theme = {
   // Os bandos de pássaros do céu são de araras, em pares: [corpo vermelho, asa amarela, ponta azul].
   skyBirds: { kit: 'arara', colors: ['#d8262c', '#f2c12e', '#2a5fc4'], n: [2, 4] },
   // Serras e chapadões de rocha avermelhada com mata no topo (sem neve).
-  relief: { ...RELIEF_BEFORE, rock: '#a5644a', before: { rock: RELIEF_BEFORE.rock! }, form: 'mesa', canopy: ['#5a9450', '#35713f'], range: { ...RELIEF_BEFORE.range!, forest: '#4a6650', meadow: '#8c9068', stone: '#94705c' } },
+  relief: { ...RELIEF_BEFORE, rock: '#a5644a', before: { rock: RELIEF_BEFORE.rock! }, form: 'mesa', canopy: ['#5a9450', '#35713f'], range: { ...RELIEF_BEFORE.range!, forest: '#4c7055', meadow: '#93a873', stone: '#94705c' } },
   ambience: [
     { kind: 'cigarras', weight: 0.8 },
     { kind: 'aves', weight: 0.55 },
@@ -281,6 +282,12 @@ export const brasil: Theme = {
   art: { land: 0.75, landTint: [1.04, 0.97, 0.9], lutK: 0 },
   grade: { shadow: '#5a5a8c', light: '#ffc070', saturation: 1.06 },
   atmos: { haze: 0.9, hazeColor: '#dfe6d6', wind: 0.85, filter: [1.02, 1, 0.97] },
+  tomBefore: {
+    voidFill: '#f5e4c0',
+    surroundLook: { relief: 0.28, scale: 3.6, stretch: 1.8, angle: 15, tint: '#9a8a58', patch: 0.32, tint2: '#b89a72', detail: 0.6 },
+    surroundColors: ['#8b9a6c', '#96705a'],
+    relief: { ...RELIEF_BEFORE, rock: '#a5644a', before: { rock: RELIEF_BEFORE.rock! }, form: 'mesa', canopy: ['#5a9450', '#35713f'], range: { ...RELIEF_BEFORE.range!, forest: '#4a6650', meadow: '#8c9068', stone: '#94705c' } },
+  },
   paletteBefore: {
     ground: ['#c4b05a', '#4a7d45', '#a5663f', '#d9c69e', '#a8b88a', '#bba690'],
     surroundColors: undefined,

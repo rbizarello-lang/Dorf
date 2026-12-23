@@ -74,10 +74,10 @@ export const provenca: Theme = {
   terrainNames: ['Garrigue', 'Olival', 'Lavanda', 'Aldeia', 'Rio', 'Caminho'],
   terrainColors: ['#b5ad7a', '#6e7f55', '#7b6bb5', '#d8c7a6', '#4f8fa0', '#b9a888'],
   bg: '#ece2cc',
-  voidFill: '#e4d9c0',
+  voidFill: '#c6b8a8',
   voidLine: '#f2ead8',
   surround: 'chapada',
-  surroundLook: { relief: 0.24, scale: 3.8, stretch: 1.7, angle: -30, tint: '#b3a071', patch: 0.4, tint2: '#c2b08e', trail: 0.15, detail: 0.6 },
+  surroundLook: { relief: 0.18, scale: 3.8, stretch: 2.2, angle: -30, tint: '#b9a6b4', patch: 0.35, tint2: '#a9ad86', trail: 0.1, detail: 0.9 },
   // Sol do Midi: alto, branco e duro, sombras curtas e azuladas.
   sun: '#fff3dc',
   sunIntensity: 2.55,
@@ -85,9 +85,15 @@ export const provenca: Theme = {
   hemiSky: '#dfeeff',
   hemiGround: '#8a845a',
   hemiIntensity: 1.5,
-  // A garrigue em volta: sálvia fria e clara, contra o prado seco, a pedra clara e os telhados.
-  surroundColors: ['#9dab92', '#ab9a80'],
+  // O planalto de Valensole em volta: calcário claro com bruma de lavanda ao longe e tufos de sálvia de perto. A sálvia fria de antes
+  // lia como fundo de mar em volta da ilha.
+  surroundColors: ['#e4d6bd', '#cbb39c'],
   paletteBefore: { surroundColors: undefined },
+  tomBefore: {
+    voidFill: '#e4d9c0',
+    surroundLook: { relief: 0.24, scale: 3.8, stretch: 1.7, angle: -30, tint: '#b3a071', patch: 0.4, tint2: '#c2b08e', trail: 0.15, detail: 0.6 },
+    surroundColors: ['#9dab92', '#ab9a80'],
+  },
   // Vila clara (pedra e cal) acima da garrigue; o chão da lavoura é a terra que aparece entre as fileiras.
   ground: ['#b3a876', '#6e7a50', '#9a8a68', '#efe6d2', '#9ab0a0', '#cdbd98'],
   side: '#b09a78',
