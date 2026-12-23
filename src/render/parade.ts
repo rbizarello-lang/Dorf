@@ -124,11 +124,9 @@ export class Procession {
 
   // --- Caminho ---------------------------------------------------------------------------------------------------------------------
 
-  /** De onde ele pode sair: os templos; sem nenhum, o Centro da vila. */
+  /** De onde ele pode sair: as portas dos templos e a do Centro da vila. */
   private temples(): { p: Placed; at: V2 }[] {
-    const out = this.board!.list.flatMap((p) => (p.edges.includes(T.Village) ? (this.h.grid(p)?.g.spots.filter((s) => s.kind === 'templo') ?? []).map((s) => ({ p, at: [s.x, s.z] as V2 })) : []));
-    const first = this.board!.tiles.get(hkey(0, 0));
-    return first ? [...out, { p: first, at: [0, 0] }] : out;
+    return this.board!.list.flatMap((p) => (p.index === 0 || p.edges.includes(T.Village) ? (this.h.grid(p)?.temples() ?? []).map((at) => ({ p, at })) : []));
   }
 
   /** Procura de onde e para onde sair, um caminho por quadro: traçar todos de uma vez seria um soluço. */

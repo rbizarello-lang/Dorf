@@ -17,11 +17,11 @@ const ROAD_FOOT = 0.075;
 const COST = { street: 4, road: 6, open: 9, yard: 12, crop: 15, wood: 20, rails: 40 };
 
 /** Lugar de trabalho ou de encontro dentro da peça, tirado da decoração. */
-export type SpotKind = 'feira' | 'cais' | 'lenha' | 'serraria' | 'moinho' | 'templo';
+export type SpotKind = 'feira' | 'cais' | 'lenha' | 'serraria' | 'moinho';
 const SPOT: Record<string, SpotKind> = {
   'prop:banca': 'feira', well: 'feira', station: 'feira', terminus: 'feira', 'prop:sacos': 'feira', 'prop:barris': 'feira', 'prop:tapetes': 'feira', 'prop:anforas': 'feira',
   pier: 'cais', moored: 'cais', 'prop:rede': 'cais', woodpile: 'lenha', 'prop:lenha': 'lenha', silo: 'lenha',
-  logs: 'serraria', mill: 'moinho', 'mill:water': 'moinho', landmark: 'templo',
+  logs: 'serraria', mill: 'moinho', 'mill:water': 'moinho',
 };
 /** O que não barra ninguém: rasteiras, o que anda e o que fica na água ou no ar. */
 const SOFT = /^(grass|flower|lily|reed|fish|crop:|row:|roof:|sails|rotor|wheel|bridge|animal|fauna:|folk:|yard:|wade:|moored|mist)/;
@@ -300,6 +300,15 @@ export class WalkGrid {
   airy(x: number, z: number) {
     const c = cellOf(x, z);
     return c >= 0 && this.cost[c] > 0 && this.room()[c] < this.cost[c] + 100;
+  }
+
+  /** As portas dos templos da peça (o marco do tema e o Centro da vila): o ponto diante da fachada, que é o +Z do kit. */
+  temples(): V2[] {
+    const { g } = this;
+    return [...g.things, ...(g.extra?.() ?? [])].filter((d) => d.key === 'landmark' || d.key.startsWith('center:')).map((d) => {
+      const front = (g.foot(d.key)?.[3] ?? 0) * d.sz + 0.08;
+      return [d.x + Math.sin(d.ry) * front, d.z + Math.cos(d.ry) * front];
+    });
   }
 
   /** Caminho que segue uma linha (a trilha do cavalo da barca, na orientação da peça): como `path`, mas cada passo longe dela custa mais. */
