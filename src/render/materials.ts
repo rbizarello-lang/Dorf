@@ -15,6 +15,7 @@ import {
   cameraViewMatrix,
   clamp,
   cos,
+  cross,
   dFdx,
   dFdy,
   diffuseContribution,
@@ -86,7 +87,7 @@ import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PALETTE_SIZE, TU
 
 // Materiais do jogo em TSL (nós do three.js), que compilam tanto para WebGPU
 // quanto para WebGL2. Atributos por vértice dos kits (ver lib.ts):
-//   color = cor fixa da parte; tint = 1 → a parte recebe a cor da instância; glow = 1 → acende à noite.
+//   color = cor fixa da parte; tint = 1 → a parte recebe a cor da instância (e leva a marca da copa, `LEAF_MARK`); glow = 1 → acende à noite.
 // Atributo por instância: iColor (a cor sorteada para cada árvore, casa, planta...).
 // As instâncias usam `InstancedMesh` com a geometria embrulhada por `withInstanceColor`.
 
@@ -973,6 +974,15 @@ function decoMaterial(o: DecoOpts) {
       // Toque claro ou escuro, e um tom mais quente ou mais frio de um toque para outro.
       const dab = vec3(b.g.sub(0.5).mul(gardenStudy ? 0.27 : 0.4).mul(U.handmade).add(1)).mul(mix(vec3(0.95, 1.0, 1.05), vec3(1.06, 1.0, 0.88), b.b));
       base = base.mul(mix(vec3(1), dab, tint));
+      // De perto, a mesma pincelada miúda desenha a folhagem: toques claros sobre vãos escuros, só na massa da copa (`LEAF_MARK`). O plano
+      // da pincelada é o da própria face (a normal sai das derivadas, sem gastar saída de vértice): projetada de lado ela esticaria em pelo.
+      const fn = abs(cross(dFdx(pg), dFdy(pg)));
+      const flat = fn.y.greaterThan(max(fn.x, fn.z));
+      const plane = select(flat, pg.xz, select(fn.x.greaterThan(fn.z), pg.zy, pg.xy));
+      const leafy = texture(brushTex, plane.mul(19).add(off)).g;
+      const mark = step(abs(fract(tint.mul(10)).sub(LEAF_MARK.at)), LEAF_MARK.half);
+      const nearK = smoothstep(9, 4, length(cameraPosition.sub(positionWorld)));
+      base = base.mul(mix(float(1), smoothstep(0.32, 0.68, leafy).mul(0.56).add(0.71), mark.mul(nearK)));
     } else {
       const wall = tint.mul(smoothstep(0.5, 0.3, abs(normalWorld.y)));
       const b = texture(brushTex, vec2(pg.y.mul(1.5), pg.x.add(pg.z).mul(3)).add(off));
@@ -1145,6 +1155,14 @@ function decoMaterial(o: DecoOpts) {
   if (o.cover) m.userData.cover = true;
   return m;
 }
+
+/**
+ * A marca da massa de copa, sem gastar atributo: o `tint` dela fica um centésimo abaixo do décimo (0,99 em vez de 1; 0,29 em vez de 0,3), e
+ * o material pinta a folhagem onde a parte fracionária de `tint` × 10 está a menos de `half` de `at`. As outras partes que vão neste material usam décimos inteiros,
+ * que caem longe da janela dos dois lados: o `tint` chega interpolado, e um 0,9999999 não pode ligar a pincelada na fronde nem na agulha.
+ */
+export const LEAF_MARK = { at: 0.9, half: 0.05 };
+export const leafTint = (tint: number) => Math.ceil(tint * 10 - 1e-6) / 10 - 0.01;
 
 export type MatKey = 'deco' | 'figure' | 'dairy' | 'prop' | 'relief' | 'crag' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire';
 
@@ -1615,7 +1633,9 @@ export function makeGroundMaterial(land = false) {
         const shaded = mix(foliage, bloom.mul(0.55), 0.7).mul(leafLight);
         const vegetation = mix(mix(soil, foliage.mul(leafLight), leaves.mul(0.90)), shaded, carpet.mul(0.88));
         const flowers = max(bright, muted.mul(0.72)).mul(filled).mul(bed).mul(flowering).mul(mix(mix(0.22, 0.5, growth), mix(0.32, 0.95, growth), cp));
-        const upClose = mix(vegetation, bloom.mul(mix(0.85, 1.04, fineV)), flowers);
+        // De perto a corola é do kit: o chão só leva pétalas miúdas entre as folhas, em grão. Um disco de cor por flor lia como bolinha pintada.
+        const petals = smoothstep(0.44, 0.6, grainV.mul(0.55).add(fineV.mul(0.45))).mul(rowStrip).mul(bed).mul(flowering).mul(mix(0.25, 0.8, growth));
+        const upClose = mix(vegetation, bloom.mul(mix(0.85, 1.04, fineV)), mix(flowers, petals, cp));
         const distantPlant = mix(foliage, bloom, flowering.mul(mix(0.3, 1, growth)));
         const canopy = mix(rowStrip, mix(mix(0.70, 0.88, cp), 1, rowStrip), mature).mul(rowCover).mul(bed);
         const atDistance = mix(distantSoil, distantPlant, canopy);
