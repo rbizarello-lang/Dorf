@@ -4,6 +4,7 @@
 import { edgeMid, INR } from '../core/hex';
 import { mulberry32 } from '../core/rng';
 import { skirtLow } from './mound';
+import { CHIM } from './chimneys';
 import type { Deco, TileBuild } from './tileBuilder';
 
 /** Amplitude do deslocamento (unidades do mundo). O gradiente máximo fica abaixo de 1 (a malha não dobra sobre si). */
@@ -183,7 +184,7 @@ export function warpBuild(b: TileBuild, e: ArrayLike<number>, w: Warp): TileBuil
     return { ...a, path };
   });
   const chimneys = b.chimneys.slice();
-  for (let i = 0; i < chimneys.length; i += 4) {
+  for (let i = 0; i < chimneys.length; i += CHIM) {
     const [sx, sz] = shift(chimneys[i], chimneys[i + 2]);
     chimneys[i] += sx;
     chimneys[i + 2] += sz;

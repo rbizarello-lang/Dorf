@@ -27,6 +27,8 @@ import { LUZ, PAINTER_ELEV, WEATHER_FADE, WEATHER_SECONDS, WX, ZENITH_TINT, luzS
 // O foco que acompanha a ilha, o entorno, a cordilheira, a qualidade e o relógio do mundo (`skip`) continuam no `World`.
 
 const lerpN = (a: number, b: number, k: number) => a + (b - a) * k;
+/** Altura da luz: a parte da força dela que cai num chão plano. */
+const rise = (s: Pick<Sky, 'sunDir'>) => Math.max(0, s.sunDir.y / s.sunDir.length());
 /** Vento no ponto para a fumaça com a brisa (um objeto só, reaproveitado: a fumaça pede a cada bola, a cada quadro). */
 const AIR = { x: 1, z: 0, gust: 0 };
 const airAt = (x: number, z: number) => {
@@ -502,7 +504,7 @@ export class SkyDriver {
     if (atmos) A.haze.value.lerp(tmpColor.set(atmos.hazeColor), 0.5);
     A.mist.value = s.mist;
     // Luz que o chão recebe (o sol pela altura dele e o céu), devolvida na cor do mapa do chão.
-    const up = Math.max(0, s.sunDir.y / s.sunDir.length());
+    const up = rise(s);
     const nightK = THREE.MathUtils.smoothstep(s.night, 0.25, 0.9);
     // São só números do material, sem custo por pixel: o celular mostra a noite do Ultra (`?celular=1`), o dia fica o da Alta.
     const ultra = this.h.quality === 'ultra', rich = ultra || (this.h.phone && nightK > 0);
@@ -670,6 +672,11 @@ export class SkyDriver {
       a.sunDir.lerpVectors(f.sunDir, b.sunDir, e);
       a.sunI = lerpN(f.sunI, b.sunI, e);
       a.key = lerpN(f.key ?? 1, b.key ?? 1, e);
+      // A direção vai de um lado ao outro do céu passando pelo alto, onde a mesma força clareia muito mais o chão: do entardecer para a
+      // noite a cena acendia de novo no meio do caminho. A força desce ali para o chão receber sempre entre o que recebe nas duas pontas.
+      // Desce só a `key` (luz direta e rebatida): nuvens, bruma e céu, que leem `sunI`, seguem num sentido só.
+      const full = Math.max(1e-3, rise(a) * a.key * a.sunI);
+      a.key *= Math.min(1, lerpN(f.sunI * (f.key ?? 1) * rise(f), b.sunI * (b.key ?? 1) * rise(b), e) / full);
       a.hemiI = lerpN(f.hemiI, b.hemiI, e);
       a.night = lerpN(f.night, b.night, e);
       a.haze = lerpN(f.haze, b.haze, e);
