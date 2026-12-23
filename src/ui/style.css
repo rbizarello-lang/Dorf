@@ -258,7 +258,7 @@ kbd {
   box-shadow: var(--shadow);
   display: grid;
   gap: 4px;
-  /* Acima da dica e da guia (6): no celular a guia cobria "Hora do dia" e "Clima" no menu ⋯. */
+  /* Acima da dica e da guia (6): no celular a guia cobria "Dia ou noite" e "Clima" no menu ⋯. */
   z-index: 7;
 }
 

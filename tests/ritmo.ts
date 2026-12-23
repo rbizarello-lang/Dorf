@@ -5,6 +5,8 @@ import { gustAt } from '../src/render/gust';
 import { FLAP_H0, flapTint } from '../src/render/flap';
 import { Lib } from '../src/render/lib';
 import { themeById } from '../src/themes/themes';
+import { PASSAGE, PASSAGE_LINGER, PASSAGE_STOPS, passageAt, passageHour, restHour } from '../src/core/worldRhythm';
+import { hourOf } from '../src/render/townDay';
 import { GROW, HOUR_FADE, SEASON_FADE, growDelay, growEase, growMix, onlyMoved, seedShape, WIND_FREQ, WIND_SPEED, fadeEase, newSeasonFade, seasonAnimates, seasonFading, seasonIndex, stepSeason, windAngle, windSlide } from '../src/core/worldRhythm';
 
 let fails = 0;
@@ -26,6 +28,27 @@ for (let i = 1; i <= 1000; i++) {
 }
 ok(fadeEase(0.001) < 1e-7 && 1 - fadeEase(0.999) < 1e-7, 'fadeEase não para nas pontas (quina na entrada ou na saída)');
 ok(near(fadeEase(0.5), 0.5), 'fadeEase não é simétrica');
+
+// Dia e noite: a passagem corre pelas horas do meio, na ordem, sem salto, e a vila vive cada uma delas.
+ok(['dawn', 'aurora', 'day', 'golden'].every((h) => restHour(h) === 'day') && ['dusk', 'night'].every((h) => restHour(h) === 'night') && restHour('lixo') === 'day', 'restHour');
+for (const to of ['night', 'day'] as const) {
+  let at = 0;
+  for (let i = 0; i <= 2400; i++) {
+    const { leg, k } = passageAt(to, i / 2400);
+    ok(k >= 0 && k <= 1 && leg + k >= at - 1e-9 && leg + k - at < 0.01, `passagem para ${to}: salto ou volta em ${i / 2400}`);
+    at = leg + k;
+  }
+  ok(near(at, PASSAGE_STOPS[to].length + 1), `passagem para ${to} não chega ao fim`);
+  const seen: string[] = [], secs: Record<string, number> = {};
+  for (let t = 0; t < PASSAGE + PASSAGE_LINGER[to] + 5; t += 0.1) {
+    const h = passageHour(to, t);
+    if (seen[seen.length - 1] !== h) seen.push(h);
+    secs[hourOf(h)] = (secs[hourOf(h)] ?? 0) + 0.1;
+  }
+  ok(seen.join() === (to === 'night' ? 'day,golden,dusk,night' : 'night,dawn,day'), `passagem para ${to}: horas ${seen.join()}`);
+  // `townDay.ts` chama a vila de volta em até 60 s ao entardecer: a hora tem de durar perto disso.
+  ok(to === 'night' ? secs.entardecer > 50 : secs.manha > 90, `passagem para ${to}: a vila não tem tempo de viver a hora (${JSON.stringify(secs)})`);
+}
 
 /** Roda a troca: estação `a` com `n` peças, depois uma peça a mais e a estação `b`; devolve os valores desenhados a cada `dt`. */
 function run(a: 0 | 1 | 2 | 3, b: 0 | 1 | 2 | 3, n: number, dt: number, seconds: number, animate = true) {
