@@ -256,14 +256,23 @@ for (const theme of THEMES) {
   Object.assign(life, { night: 0 });
   // Anoiteceu logo na partida, com metade do rebanho ainda no pasto: quem ficou alcança o pastor em vez de dormir longe dele.
   // (O bicho que a conferência da via tirou do lugar não conta.)
-  const starts = () => town.herds.find((o) => o.wait <= 0 && !o.leaving && o.trail[0].s > 0.32 && o.trail[0].s < 0.5 && o.beasts.every((b) => Math.hypot(b.x - o.x, b.z - o.z) < 1));
-  let early = starts();
-  for (let t = 0; t < 120 && !early; t += 0.05) life.update(0.05, 20), (early = starts());
-  if (early) {
+  for (const [lo, hi] of [[0.05, 0.2], [0.32, 0.5]]) {
+    const starts = () => town.herds.find((o) => o.wait <= 0 && !o.leaving && o.trail[0].s > lo && o.trail[0].s < hi && o.beasts.every((b) => Math.hypot(b.x - o.x, b.z - o.z) < 1));
+    let early = starts();
+    for (let t = 0; t < 120 && !early; t += 0.05) life.update(0.05, 20), (early = starts());
+    if (!early) continue;
     Object.assign(life, { night: 1 });
     for (let t = 0; t < 45; t += 0.05) life.update(0.05, 20);
     const far = Math.max(...early.beasts.map((b) => Math.hypot(b.x - early.x, b.z - early.z)));
     assert(far < 0.6, `${theme.id}: bicho dormiu a ${far.toFixed(2)} do pastor`);
+    // E dorme quieto: ninguém fica indo e voltando no limite da distância.
+    const all = [...early.beasts, early.dog], went = all.map(() => 0);
+    for (let t = 0; t < 15; t += 0.05) {
+      const was = all.map((b) => [b.x, b.z, b.heading]);
+      life.update(0.05, 20);
+      all.forEach((b, i) => (went[i] += Math.hypot(b.x - was[i][0], b.z - was[i][1]) + Math.abs(b.heading - was[i][2]) * 0.02));
+    }
+    assert(Math.max(...went) < 0.1, `${theme.id}: bicho sem sossego de noite (${Math.max(...went).toFixed(2)})`);
     Object.assign(life, { night: 0 });
     split++;
   }

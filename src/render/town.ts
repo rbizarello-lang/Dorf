@@ -128,6 +128,10 @@ interface Beast {
   s: number | null;
   off: number;
   rest: V2 | null;
+  /** O pastor parou longe dele: ainda vai até a fila em vez de pastar onde está. */
+  late: boolean;
+  /** Barrado a caminho da fila: entra nela pela saída do pasto, e não muda de ideia no meio. */
+  round: boolean;
   graze: number;
   tint: number;
   beat: number;
@@ -1183,7 +1187,7 @@ export class Town {
     if (!at) return;
     const region = g.regionAt(...at);
     const [wx, wy, wz] = this.world(p, at);
-    const beast = (k: number): Beast => ({ x: wx, y: wy, z: wz, heading: 0, speed: 0, back: 0.08 + this.herdGap * (0.6 + k), side: ((k * 5) % 3 - 1) * 0.04 + (Math.random() - 0.5) * 0.014, s: null, off: 0, rest: null, graze: 0, tint: Math.floor(Math.random() * this.tints), beat: Math.random() * 6, stuck: 0 });
+    const beast = (k: number): Beast => ({ x: wx, y: wy, z: wz, heading: 0, speed: 0, back: 0.08 + this.herdGap * (0.6 + k), side: ((k * 5) % 3 - 1) * 0.04 + (Math.random() - 0.5) * 0.014, s: null, off: 0, rest: null, late: false, round: false, graze: 0, tint: Math.floor(Math.random() * this.tints), beat: Math.random() * 6, stuck: 0 });
     const o: Herd = {
       tile: p, region, legs: [], goal: at, route: [], cum: [], k: 1, d: 0, end: at, speed: 0.04, x: wx, y: wy, z: wz, heading: 0, stale: false,
       beasts: Array.from({ length: this.herdSize }, (_, k) => beast(k)), dog: beast(this.herdSize + 1), trail: [{ x: wx, z: wz, s: 0 }], wait: 0, vis: 0, leaving: false,
@@ -1255,6 +1259,8 @@ export class Town {
     const g = this.need(o.tile);
     if (!g) return;
     const all = [...o.beasts, o.dog];
+    // Quem está longe é decidido uma vez só, aqui: medido a cada quadro, o bicho parado no limite iria e voltaria sem sossego.
+    for (const b of all) (b.rest = null), (b.round = false), (b.late = b.s === null && Math.hypot(b.x - o.x, b.z - o.z) > 0.34);
     for (const b of all) for (let tries = 0; tries < 16 && !b.rest; tries++) {
       const a = Math.random() * 6.28, r = 0.07 + Math.random() * 0.2, at: V2 = [o.end[0] + Math.cos(a) * r, o.end[1] + Math.sin(a) * r];
       const free = g.regionAt(...at) === o.region && g.free(...at, o.region, 0.05);
@@ -1327,14 +1333,15 @@ export class Town {
   /** Solto: vai ao lugar de pastar, ou do pasto à fila quando chega a vez dele. */
   private roam(o: Herd, b: Beast, dt: number) {
     // Se o pastor parou antes da vez dele (anoiteceu), ainda vai pela fila: em linha reta haveria casa e rio no meio.
-    const gone = o.trail[0].s, off = o.wait > 0 ? Math.hypot(b.x - o.x, b.z - o.z) > 0.34 : gone > b.back;
+    const gone = o.trail[0].s, off = o.wait > 0 ? b.late : gone > b.back;
     if (b.s !== null) (b.s = null), (b.stuck = 0);
     let to: V2 = b.rest ?? [b.x, b.z];
     if (off) {
       if (o.wait <= 0) b.rest = null;
       // O ponto do rastro mais perto dele; barrado por um tronco, a saída, de onde se chega a todo canto do pasto.
       let near = Infinity, join = o.trail[o.trail.length - 1];
-      if (b.stuck < 0.6) for (const t of o.trail) {
+      if (b.stuck > 0.6) b.round = true;
+      if (!b.round) for (const t of o.trail) {
         const e = Math.hypot(t.x - b.x, t.z - b.z);
         if (e < near) [near, join] = [e, t];
       }
@@ -1342,6 +1349,7 @@ export class Town {
       const at = this.onTrail(o, join.s), dx = b.x - at.x, dz = b.z - at.z;
       if (Math.hypot(dx, dz) < 0.03 && (Math.abs(dx * at.ux + dz * at.uz) < 0.007 || Math.hypot(dx, dz) < 0.013)) {
         b.s = join.s;
+        b.late = b.round = false;
         b.off = dx * -at.uz + dz * at.ux;
         b.stuck = 0;
         return;
