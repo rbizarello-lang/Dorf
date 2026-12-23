@@ -1,11 +1,13 @@
-// Gente com destino e rebanhos em marcha (tabuleiro vivo, leva 1). O elenco mora perto de onde a câmera olha: cada morador nasce à
+// Gente com destino e rebanhos em marcha (tabuleiro vivo, levas 1 e 2). O elenco mora perto de onde a câmera olha: cada morador nasce à
 // porta de uma casa, vai a algum lugar (a lavoura, a feira, o cais, a mata, outra casa), faz o que foi fazer e volta com a carga. O
-// pastor leva os bichos de um prado a outro, com o cão atrás. Os caminhos saem da grade de cada peça (`walkGrid.ts`). É só aparência:
+// pastor leva os bichos de um prado a outro, com o cão atrás. Com `day` (leva 2) a hora, a estação e a chuva mandam na rotina
+// (`townDay.ts`), há feira ao meio-dia, lanterna ao escurecer, e quem está perto olha a peça que pousa. Os caminhos saem da grade de cada peça (`walkGrid.ts`). É só aparência:
 // sorteio passageiro, fora do save e das regras, e tudo anda pelo `dt` do mundo (invariantes 3 e 13). Sem three: `life.ts` desenha.
 import { DIRS, hexToWorld, hkey, opposite, worldToHex } from '../core/hex';
 import type { Board, Placed } from '../core/board';
 import { T } from '../core/tiles';
 import { warpPath, type Warp } from './fluid';
+import { DAY, FAIR, hourOf, pickJobs, WINTER_STAY, type Job } from './townDay';
 import { gatePoint, WalkGrid, type SpotKind, type WalkGround } from './walkGrid';
 
 type V2 = [number, number];
@@ -20,9 +22,10 @@ const GATES = [0, 0.08, -0.08, 0.16, -0.16, 0.24, -0.24, 0.32, -0.32];
 /** Dois moradores que se cruzam a menos disto param para conversar, com esta chance por encontro. */
 const CHAT_NEAR = 0.075, CHAT_CHANCE = 0.4;
 
-export const TOWN_KITS = ['folk:walk', 'folk:sack', 'folk:basket', 'folk:hoe', 'folk:axe'] as const;
+export const TOWN_KITS = ['folk:walk', 'folk:sack', 'folk:basket', 'folk:hoe', 'folk:axe', 'folk:watch'] as const;
 type TownKit = (typeof TOWN_KITS)[number];
-type Job = 'visita' | 'campo' | 'feira' | 'cais' | 'mata' | 'prado';
+/** Viajantes: um grupo a cada tanto, no máximo, e por quanto tempo ele espera o chão da peça nova ficar pronto (segundos do mundo). */
+const GUESTS_EVERY = 24, GUESTS_WAIT = 8;
 
 interface TownHost {
   warp: Warp | null;
@@ -33,6 +36,8 @@ interface TownHost {
   low(x: number, z: number): number;
   roadY: number;
   has(kit: string): boolean;
+  /** 0 a 1: quanto chove ou neva no ponto. */
+  wet(x: number, z: number): number;
 }
 
 interface Leg {
@@ -70,6 +75,8 @@ interface Walker extends Body {
   phase: 'ida' | 'la' | 'volta' | 'casa';
   back: Leg[];
   kit: TownKit;
+  /** O que leva nas mãos; no escuro a lanterna toma o lugar dele no desenho (`kit`). */
+  load: TownKit;
   /** Vaga dele no lote do kit; -1 = fora de cena. */
   slot: number;
   wait: number;
@@ -89,6 +96,18 @@ interface Walker extends Body {
   dest: Node | null;
   /** Passo e fase de cada um (para o corpo não andar em coro). */
   beat: number;
+  /** Hora de largar o que faz e voltar para casa (fim da lida, noite, chuva); Infinity = ninguém o chamou. */
+  recall: number;
+  /** Hora de atender ao sino da feira, estando na rua. */
+  invite: number;
+  /** Apressa o passo até chegar em casa. */
+  hurry: boolean;
+  /** Para onde se vira quando chega (a banca, a porta), no mundo. */
+  face: V2 | null;
+  /** Olha a peça que pousou, de `from` a `until`; com `joy`, festeja. */
+  gaze: { x: number; z: number; from: number; until: number; joy: boolean } | null;
+  /** Viajante que chegou pela estrada: não é da vila, e some na casa onde se hospeda. */
+  guest: boolean;
 }
 
 interface Beast {
@@ -143,7 +162,7 @@ export class Town {
   cast: Walker[] = [];
   herds: Herd[] = [];
   /** Quem ocupa cada vaga do lote de cada kit; null = vaga livre. */
-  readonly slots: Record<TownKit, (Walker | null)[]> = { 'folk:walk': [], 'folk:sack': [], 'folk:basket': [], 'folk:hoe': [], 'folk:axe': [] };
+  readonly slots: Record<TownKit, (Walker | null)[]> = { 'folk:walk': [], 'folk:sack': [], 'folk:basket': [], 'folk:hoe': [], 'folk:axe': [], 'folk:watch': [] };
   /** Bichos por rebanho e cores deles; o `Life` escolhe pelo tema. */
   herdSize = 12;
   /** Distância entre eles na fila. */
@@ -152,6 +171,18 @@ export class Town {
   shirts = 1;
   /** Gente dentro de casa (noite): só os vigias seguem na rua, e o rebanho deita. */
   asleep = false;
+  /** Leva 2 ligada: a rotina segue a hora, a estação e a chuva, e a vila responde à jogada. */
+  day = false;
+  /** Estação desenhada (0 a 3), se já escureceu e se há lanterna no tema. */
+  season = 0;
+  dark = false;
+  lamps = false;
+  private hour: ReturnType<typeof hourOf> | null = null;
+  /** A feira de agora: o meio dela no mundo, até quando dura e os lugares ainda livres em volta. */
+  fair: { p: Placed; region: number; x: number; z: number; until: number; places: V2[] } | null = null;
+  private nextFair = 0;
+  private landings: { p: Placed; side: number; until: number }[] = [];
+  private nextGuests = 0;
   private board: Board | null = null;
   private homes: { p: Placed; n: number }[] = [];
   private near = 0;
@@ -170,6 +201,9 @@ export class Town {
     this.cast = [];
     this.herds = [];
     this.homes = [];
+    this.fair = null;
+    this.landings = [];
+    this.nextFair = this.nextGuests = 0;
     this.focus.at = -1;
     for (const k of TOWN_KITS) this.slots[k].length = 0;
   }
@@ -206,6 +240,10 @@ export class Town {
       if (tile) o.tile = tile;
       return !!tile;
     });
+    const fair = this.fair && same(this.fair.p);
+    if (fair) this.fair!.p = fair;
+    else this.fair = null;
+    this.landings = this.landings.flatMap((o) => (same(o.p) ? [{ ...o, p: same(o.p)! }] : []));
   }
 
   private grid(p: Placed): WalkGrid | null {
@@ -262,6 +300,10 @@ export class Town {
     this.build(beat);
     this.recruit(beat * 2);
     if (people) {
+      if (this.day) {
+        this.market();
+        this.welcome();
+      }
       for (let i = this.cast.length - 1; i >= 0; i--) this.stepWalker(this.cast[i], dt);
       this.chats();
     }
@@ -287,13 +329,15 @@ export class Town {
     const far = (b: Body) => (b.x - x) ** 2 + (b.z - z) ** 2 > (r * 1.25 + 1) ** 2;
     for (const w of this.cast) if (far(w)) w.leaving = true;
     for (const o of this.herds) if (far(o)) o.leaving = true;
-    if (this.cast.length > CAST_MAX) for (const w of this.cast.slice(CAST_MAX)) w.leaving = true;
+    if (this.cast.length > CAST_MAX) for (const w of this.cast.slice(CAST_MAX)) if (!w.guest) w.leaving = true;
+    // Começou a chover em cima dele: larga tudo e corre para casa.
+    if (this.day) for (const w of this.cast) if (!w.hurry && this.wetAt(w.x, w.z) && !(w.watch && this.hour === 'noite')) this.call(w, 4, true);
   }
 
   private recruit(n: number) {
     if (!this.homes.length || this.cast.length >= CAST_MAX) return this.muster();
     const have = new Map<number, number>();
-    for (const w of this.cast) have.set(w.home.key, (have.get(w.home.key) ?? 0) + 1);
+    for (const w of this.cast) if (!w.guest) have.set(w.home.key, (have.get(w.home.key) ?? 0) + 1);
     const open = this.homes.filter((o) => (have.get(o.p.key) ?? 0) < o.n);
     // Muita vaga aberta = a partida acabou de abrir ou a câmera andou: quem entra já vem pelo meio do caminho.
     const total = this.homes.reduce((a, o) => a + o.n, 0), midway = this.cast.length < total * 0.8;
@@ -311,6 +355,13 @@ export class Town {
     if (!door) return false;
     const w = this.person(p, door, g.regionAt(...door));
     w.watch = this.cast.reduce((a, o) => a + +o.watch, 0) * 5 <= this.cast.length;
+    // Há quem esteja em casa quando a câmera chega: sai quando for a hora dele.
+    if (this.day && this.stays(w)) {
+      w.wait = 2 + Math.random() * 10;
+      this.dress(w, 'folk:walk');
+      this.cast.push(w);
+      return true;
+    }
     this.leave(w);
     const group = [w];
     for (let k = w.watch || w.leaving ? 0 : company(); k > 0 && this.cast.length + group.length < CAST_MAX; k--) {
@@ -336,7 +387,7 @@ export class Town {
       tile: p, region, legs: [], goal: door, route: [], cum: [], k: 1, d: 0, end: door, speed: 0.046 + Math.random() * 0.016,
       x, y, z, heading: Math.random() * 6.28, stale: false, home: p, door, job: 'visita', phase: 'casa', back: [], kit: 'folk:walk', slot: -1,
       wait: 0, shirt: Math.floor(Math.random() * this.shirts), lane: 0.004 + Math.random() * 0.02, side: 0, vis: 0, leaving: false,
-      watch: false, talk: null, chatAfter: 0, lead: null, dest: null, beat: Math.random() * 100,
+      watch: false, talk: null, chatAfter: 0, lead: null, dest: null, beat: Math.random() * 100, load: 'folk:walk', recall: Infinity, invite: Infinity, hurry: false, face: null, gaze: null, guest: false,
     };
   }
 
@@ -352,8 +403,14 @@ export class Town {
     [w.x, w.y, w.z] = [lead.x, lead.y, lead.z];
     [w.tile, w.region, w.end, w.door] = [lead.tile, lead.region, lead.door, lead.door];
     // O lugar dele fica ao lado do de quem vai à frente, quando há chão livre ali.
-    w.goal = lead.dest?.g.free(lead.goal[0] + 0.07 * (k % 2 ? 1 : -1), lead.goal[1] + 0.05 * k, lead.dest.region, 0.12) ?? lead.goal;
-    this.dress(w, lead.kit === 'folk:walk' && k === 1 ? 'folk:basket' : lead.kit);
+    w.face = lead.face;
+    if (lead.job === 'feira' && this.fair && lead.dest?.p === this.fair.p) {
+      // Sem lugar em volta da banca, ele fica.
+      const place = this.fair.places.shift();
+      if (!place) return void (w.leaving = true);
+      w.goal = place;
+    } else w.goal = lead.dest?.g.free(lead.goal[0] + 0.07 * (k % 2 ? 1 : -1), lead.goal[1] + 0.05 * k, lead.dest.region, 0.12) ?? lead.goal;
+    this.dress(w, lead.load === 'folk:walk' && k === 1 ? 'folk:basket' : lead.load);
     if (this.lay(w)) w.d = -0.055 * k;
     else w.leaving = true;
   }
@@ -375,10 +432,228 @@ export class Town {
       w.slot = -1;
     }
     if (!kit) return;
-    w.kit = this.h.has(kit) ? kit : 'folk:sack';
+    w.load = this.h.has(kit) ? kit : 'folk:sack';
+    w.kit = this.lit(w) ? 'folk:watch' : w.load;
     const list = this.slots[w.kit], free = list.indexOf(null);
     w.slot = free < 0 ? list.length : free;
     list[w.slot] = w;
+  }
+
+  // --- O dia da vila (leva 2) ------------------------------------------------------------------------------------------------------
+
+  /** Anda de lanterna: o vigia e quem volta tarde, sempre; ao entardecer, mais da metade. */
+  private lit(w: Walker) {
+    return this.day && this.dark && this.lamps && (w.watch || this.hour === 'noite' || w.beat % 1 < 0.6) && this.h.has('folk:watch');
+  }
+
+  private wetAt(x: number, z: number) {
+    return this.h.wet(x, z) > 0.5;
+  }
+
+  /** A hora do botão. Na virada, a lida acaba, a vila se recolhe ou acorda, cada um a seu tempo. */
+  setHour(tod: string) {
+    const hour = hourOf(tod), first = this.hour === null;
+    if (hour === this.hour) return;
+    this.hour = hour;
+    if (first || !this.day) return;
+    const { recall, work } = DAY[hour];
+    if (hour !== 'dia') this.fair = null;
+    for (const w of this.cast) {
+      if (w.phase === 'casa') w.wait = Math.min(w.wait, 1 + Math.random() * 16);
+      else if (recall && !(w.watch && hour === 'noite') && (!work || w.job === 'campo' || w.job === 'mata' || w.job === 'cais')) this.call(w, recall, hour === 'noite');
+    }
+  }
+
+  /** Chama para casa em até `within` segundos. */
+  private call(w: Walker, within: number, hurry: boolean) {
+    if (w.leaving || w.phase === 'casa') return;
+    w.hurry ||= hurry;
+    w.recall = Math.min(w.recall, this.time + Math.random() * within);
+  }
+
+  /** Larga o que fazia: quem já chegou pega a carga; quem ia dá meia-volta pelo caminho por onde veio. */
+  private goHome(w: Walker) {
+    w.recall = Infinity;
+    if (w.talk) this.hush(w);
+    if (w.phase === 'la') w.wait = 1e-6;
+    if (w.phase !== 'ida') return;
+    const at = this.local(w.tile, w.x, w.z), g = this.need(w.tile);
+    w.end = (g?.regionAt(...at) ? at : g?.free(...at)) ?? at;
+    w.phase = 'volta';
+    w.legs = w.back;
+    w.back = [];
+    w.goal = w.door;
+    w.lead = null;
+    if (!this.lay(w)) w.leaving = true;
+  }
+
+  /** Fica em casa desta vez? */
+  private stays(w: Walker) {
+    if (w.watch && this.hour === 'noite') return false;
+    const { x, z } = w;
+    if (this.wetAt(x, z)) return true;
+    if (this.fair && Math.hypot(this.fair.x - x, this.fair.z - z) < FAIR.reach) return false;
+    // Fora da noite sempre há quem saia: a soma com o inverno não chega a 1.
+    const { stay } = DAY[this.hour ?? 'dia'];
+    return Math.random() < (this.hour === 'noite' ? stay : Math.min(0.92, stay + (this.season === 3 ? WINTER_STAY : 0)));
+  }
+
+  /** Feira do meio-dia: de tempos em tempos a vila se junta em volta de uma banca, de um poço ou da estação. */
+  private market() {
+    const f = this.fair;
+    if (f) {
+      if (this.time < f.until && !this.wetAt(f.x, f.z)) {
+        // Sobra lugar: quem passa por perto vê o ajuntamento e muda de rumo.
+        if (f.places.length && this.tick % 120 === 0) for (const w of this.cast) if (w.job !== 'feira' && !w.watch && !w.guest && Math.random() < 0.4 && Math.hypot(w.x - f.x, w.z - f.z) < 2.6) w.invite = Math.min(w.invite, this.time + Math.random() * 4);
+        return;
+      }
+      this.fair = null;
+      this.nextFair = this.time + FAIR.rest;
+      return;
+    }
+    if (this.hour !== 'dia' || this.time < this.nextFair || this.tick % 30) return;
+    const spots: { p: Placed; s: V2; n: number }[] = [];
+    for (const { p } of this.homes) {
+      const c = hexToWorld(p.q, p.r), g = this.grid(p);
+      if (!g || this.wetAt(c.x, c.z)) continue;
+      let folk = 0;
+      for (const o of this.homes) {
+        const h = hexToWorld(o.p.q, o.p.r);
+        folk += +(Math.hypot(h.x - c.x, h.z - c.z) < FAIR.reach);
+      }
+      // A banca, o poço ou a estação; o miolo da praça; o prado à beira das casas. Entre paredes ninguém vê a feira: vale o lugar aberto.
+      const stall = g.g.spots.find((o) => o.kind === 'feira'), green = g.spotOn(T.Grass, 0, Math.random);
+      for (const [s, k] of [[stall && [stall.x, stall.z], 1.5], [g.g.edges.filter((t) => t === T.Village).length > 3 ? [0, 0] : null, 1], [green, 1]] as [V2 | null | undefined, number][]) {
+        if (s) spots.push({ p, s, n: (folk * k * (0.8 + Math.random() * 0.4)) / (1 + 0.6 * g.g.houses.filter((h) => Math.hypot(h[0] - s[0], h[1] - s[1]) < 0.45).length) });
+      }
+    }
+    // Dos seis melhores, o que recebe mais gente a pé (há vila do outro lado do rio, e banca apertada entre muros).
+    let best: { p: Placed; s: V2; region: number; places: V2[] } | null = null, top = 1;
+    for (const { p, s, n: open } of spots.sort((a, b) => b.n - a.n).slice(0, 6)) {
+      const ring = this.ring(this.need(p)!, s);
+      if (ring.places.length < 8) continue;
+      // Quem mora a duas peças chega cedo; a quatro ou cinco, quando a feira já acaba.
+      const come = new Map(this.explore(p, ring.region, 5).map((n) => [n.p.key, 1 / (1 + n.depth)]));
+      const n = this.homes.reduce((a, o) => a + (come.get(o.p.key) ?? 0) * o.n, 0) * open * Math.min(1, ring.places.length / 22);
+      if (n > top) [top, best] = [n, { p, s, ...ring }];
+    }
+    this.nextFair = this.time + (best ? FAIR.rest : 6);
+    if (!best) return;
+    // Quem já estava ali, ou a caminho, guarda o lugar dele.
+    const { p, s, region } = best, [x, , z] = this.world(p, s), kept = this.cast.filter((w) => w.dest?.p === p && w.phase !== 'volta').map((w) => w.goal);
+    const places = best.places.filter((a) => kept.every((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.04));
+    this.fair = { p, region, x, z, until: this.time + FAIR.lasts, places };
+    // O sino toca: quem está em casa sai logo; quem está na rua ou na lavoura ali perto muda de rumo, quase todos.
+    for (const w of this.cast) if (!w.watch && !w.guest && Math.hypot(w.x - x, w.z - z) < FAIR.reach) {
+      if (w.phase === 'casa') w.wait = Math.min(w.wait, Math.random() * 12);
+      else if (Math.random() < 0.8) w.invite = this.time + Math.random() * 18;
+    }
+  }
+
+  /** Roda em volta da banca: cada um tem o seu lugar, a um passo do vizinho. */
+  private ring(g: WalkGrid, s: V2) {
+    // O pedaço de chão perto dela que dá para a rua (não o quintal cercado).
+    let region = 0, near = Infinity;
+    for (let e = 0; e < 6; e++) for (const off of GATES) {
+      const at = g.gate(e, off).region, to = at ? g.free(...s, at, 0.3) : null, d = to ? Math.hypot(to[0] - s[0], to[1] - s[1]) : Infinity;
+      if (d < near) [near, region] = [d, at];
+    }
+    const places: V2[] = [];
+    if (!region) return { region, places };
+    for (let r = 0.09; r < 0.32 && places.length < FAIR.places; r += 0.055) {
+      const n = Math.floor((6.28 * r) / 0.07), a0 = Math.random() * 6.28;
+      for (let k = 0; k < n; k++) {
+        const at = g.free(s[0] + Math.cos(a0 + (6.28 * k) / n) * r, s[1] + Math.sin(a0 + (6.28 * k) / n) * r, region, 0.04);
+        if (at && places.every((o) => Math.hypot(o[0] - at[0], o[1] - at[1]) > 0.049)) places.push(at);
+      }
+    }
+    return { region, places };
+  }
+
+  /** O lugar da feira entre os nós alcançáveis a pé; -1 = não dá, está longe ou já acaba. */
+  private toFair(w: Walker, nodes: Node[]) {
+    const f = this.fair;
+    if (!f?.places.length) return -1;
+    // Só vai quem ainda chega a tempo de ficar um pouco.
+    const d = Math.hypot(w.x - f.x, w.z - f.z);
+    return d < FAIR.reach && f.until - this.time > 12 + d * 24 ? nodes.findIndex((n) => n.p.key === f.p.key && n.region === f.region) : -1;
+  }
+
+  /** Muda de rumo para a feira, no meio do caminho; a volta para casa continua anotada. */
+  private divert(w: Walker) {
+    w.invite = Infinity;
+    if (!this.fair || w.talk || w.hurry || w.phase === 'casa' || w.leaving) return;
+    const at = this.local(w.tile, w.x, w.z), g = this.need(w.tile), end = g?.regionAt(...at) ? at : g?.free(...at);
+    if (!g || !end) return;
+    const nodes = this.explore(w.tile, g.regionAt(...end), 5), i = this.toFair(w, nodes);
+    if (i < 0) return;
+    const back = w.phase === 'volta' ? w.legs : w.back;
+    w.wait = 0;
+    w.end = end;
+    w.lead = null;
+    this.set(w, 'feira', nodes, i, this.fair.places.shift()!, [this.fair.x, this.fair.z]);
+    w.back = back;
+  }
+
+  // --- O mundo responde (leva 2) ---------------------------------------------------------------------------------------------------
+
+  /** Uma peça pousou em (x, z): quem está na rua ali perto para e olha; com `joy`, festeja. */
+  notice(x: number, z: number, joy: boolean) {
+    if (!this.day) return;
+    const far = joy ? 2.4 : 1.7;
+    for (const w of this.cast) {
+      const d = Math.hypot(w.x - x, w.z - z);
+      if (d > far || w.phase === 'casa' || w.leaving || w.vis < 1) continue;
+      const from = this.time + d * 0.25 + Math.random() * 0.4;
+      w.gaze = { x, z, from, until: from + 1.4 + Math.random() * 1.6 + +joy, joy };
+    }
+  }
+
+  /** Quem é e o que faz agora, para o aviso de quem o acompanha com a câmera. */
+  nameOf(w: Walker) {
+    if (w.guest) return 'viajantes que chegam à vila';
+    if (w.watch && this.hour === 'noite') return 'a ronda do vigia';
+    if (w.phase === 'volta') return 'alguém que volta para casa';
+    const going = w.phase === 'ida';
+    return { campo: going ? 'alguém a caminho da lavoura' : 'o trabalho na lavoura', feira: going ? 'alguém a caminho da feira' : 'a conversa na feira', cais: going ? 'alguém a caminho do cais' : 'a espera no cais', mata: going ? 'alguém a caminho da mata' : 'o corte da lenha', visita: going ? 'alguém que vai ver os vizinhos' : 'a conversa com os vizinhos', prado: 'um passeio pelo prado' }[w.job];
+  }
+
+  /** Quem festeja agora dá uns pulinhos. */
+  cheering(w: Walker) {
+    return !!w.gaze?.joy && this.time >= w.gaze.from;
+  }
+
+  /** A peça nova tem estrada que sai do mapa: por ela chega gente de fora. */
+  landed(p: Placed) {
+    if (!this.day || this.time < this.nextGuests || this.hour === 'noite') return;
+    const side = p.edges.findIndex((t, i) => t === T.Rail && !this.board?.tiles.has(hkey(p.q + DIRS[i][0], p.r + DIRS[i][1])));
+    if (side >= 0) this.landings.push({ p, side, until: this.time + GUESTS_WAIT });
+  }
+
+  /** Viajantes: assim que há caminho da ponta da estrada até uma casa, o grupo aparece ali e vai se hospedar. */
+  private welcome() {
+    const o = this.landings[0];
+    if (!o) return;
+    if (this.time > o.until || this.time < this.nextGuests) return void this.landings.shift();
+    const g = this.grid(o.p);
+    if (!g || this.tick % 6) return;
+    const start = g.free(...gatePoint((o.side - o.p.rot + 6) % 6, 0, 0.9), 0, 0.15);
+    if (!start) return void this.landings.shift();
+    const nodes = this.explore(o.p, g.regionAt(...start), 5), i = nodes.findIndex((n) => n.g.g.houses.length > 0);
+    if (i < 0) return;
+    const probe = this.person(o.p, start, nodes[0].region), door = this.place(nodes[i], 'visita', probe);
+    if (!door) return;
+    const n = 2 + Math.floor(Math.random() * 3), speed = probe.speed;
+    for (let k = 0; k < n; k++) {
+      const w = k ? this.person(o.p, start, nodes[0].region) : probe;
+      Object.assign(w, { guest: true, home: nodes[i].p, door, goal: door, phase: 'volta', legs: this.legsTo(nodes, i), speed });
+      if (!this.lay(w)) continue;
+      w.d = -0.06 * k;
+      this.dress(w, k % 2 ? 'folk:basket' : 'folk:sack');
+      this.cast.push(w);
+    }
+    this.nextGuests = this.time + GUESTS_EVERY;
+    this.landings.length = 0;
   }
 
   // --- Viagens ---------------------------------------------------------------------------------------------------------------------
@@ -425,35 +700,50 @@ export class Town {
 
   /** Sai de casa: sorteia o que vai fazer e o lugar; sem lugar para ir, dá uma volta por perto. */
   private leave(w: Walker) {
-    const nodes = this.explore(w.tile, w.region, w.watch ? 2 : 4);
+    const nodes = this.explore(w.tile, w.region, w.watch || (this.day && this.hour === 'entardecer') ? 2 : this.fair ? 5 : 4);
     if (!nodes.length) {
       w.leaving = true;
       return;
     }
+    w.recall = Infinity;
+    w.hurry = false;
+    w.face = null;
+    // Feira na vizinhança: a maioria vai, enquanto há lugar em volta da banca.
+    const at = !w.watch && Math.random() < 0.8 ? this.toFair(w, nodes) : -1;
+    if (at >= 0) return this.set(w, 'feira', nodes, at, this.fair!.places.shift()!, [this.fair!.x, this.fair!.z]);
     const roll = Math.random();
-    const jobs: Job[] = w.watch ? ['visita'] : roll < 0.25 ? ['visita', 'feira', 'campo'] : roll < 0.6 ? ['campo', 'feira', 'visita'] : roll < 0.8 ? ['feira', 'cais', 'visita']
+    const jobs: Job[] = this.day && !w.watch ? pickJobs(this.hour ?? 'dia', this.season, Math.random) : w.watch ? ['visita'] : roll < 0.25 ? ['visita', 'feira', 'campo'] : roll < 0.6 ? ['campo', 'feira', 'visita'] : roll < 0.8 ? ['feira', 'cais', 'visita']
       : roll < 0.88 ? ['cais', 'feira', 'campo'] : roll < 0.95 ? ['mata', 'campo', 'visita'] : ['prado', 'visita'];
     for (const job of [...jobs, 'prado'] as Job[]) {
       for (let tries = 0; tries < 10; tries++) {
         // Os nós saem na ordem da distância: o quadrado puxa para o que está mais perto.
         const i = Math.floor(Math.random() ** 1.5 * nodes.length), goal = this.place(nodes[i], job, w);
-        if (!goal) continue;
-        w.job = job;
-        w.phase = 'ida';
-        w.legs = this.legsTo(nodes, i);
-        w.back = [];
-        w.goal = goal;
-        w.dest = nodes[i];
-        this.dress(w, job === 'campo' ? 'folk:hoe' : job === 'mata' ? 'folk:axe' : job === 'feira' ? 'folk:basket' : Math.random() < 0.3 ? 'folk:basket' : 'folk:walk');
-        this.lay(w);
-        return;
+        if (goal) return this.set(w, job, nodes, i, goal, w.face);
       }
     }
     w.leaving = true;
   }
 
+  /** Parte para `goal`, no nó `i`, com a ferramenta da tarefa. */
+  private set(w: Walker, job: Job, nodes: Node[], i: number, goal: V2, face: V2 | null) {
+    w.job = job;
+    w.phase = 'ida';
+    w.legs = this.legsTo(nodes, i);
+    w.back = [];
+    w.goal = goal;
+    w.dest = nodes[i];
+    w.face = face;
+    this.dress(w, job === 'campo' ? 'folk:hoe' : job === 'mata' ? 'folk:axe' : job === 'feira' ? 'folk:basket' : Math.random() < 0.3 ? 'folk:basket' : 'folk:walk');
+    this.lay(w);
+  }
+
   private place(n: Node, job: Job, w: Walker): V2 | null {
-    const near = (x: number, z: number) => n.g.free(x + (Math.random() - 0.5) * 0.14, z + (Math.random() - 0.5) * 0.14, n.region, 0.2);
+    const near = (x: number, z: number) => {
+      const [wx, , wz] = this.world(n.p, [x, z]);
+      w.face = this.day ? [wx, wz] : null;
+      return n.g.free(x + (Math.random() - 0.5) * 0.14, z + (Math.random() - 0.5) * 0.14, n.region, 0.2);
+    };
+    w.face = null;
     if (job === 'campo') return n.g.spotOn(T.Field, n.region, Math.random);
     if (job === 'mata') return n.g.spotOn(T.Forest, n.region, Math.random);
     if (job === 'prado') return n.g.spotOn(T.Grass, n.region, Math.random) ?? n.g.spotOn(T.Village, n.region, Math.random);
@@ -461,6 +751,8 @@ export class Town {
       const hs = n.g.g.houses, h = hs[Math.floor(Math.random() * hs.length)], to = h && near(h[0], h[1]);
       return to && (n.p !== w.tile || Math.hypot(to[0] - w.door[0], to[1] - w.door[1]) > 0.35) ? to : null;
     }
+    // Na banca da feira de agora só há os lugares da roda.
+    if (this.fair?.p === n.p) return null;
     const kind: SpotKind = job, spots = n.g.g.spots.filter((s) => s.kind === kind), s = spots[Math.floor(Math.random() * spots.length)];
     return s ? near(s.x, s.z) : null;
   }
@@ -478,6 +770,11 @@ export class Town {
   /** O contrário de `world`: o ponto do mundo na orientação de origem da peça. */
   private local(p: Placed, x: number, z: number): V2 {
     if (this.h.warp) [x, z] = this.h.warp.inverse(x, z);
+    return this.inTile(p, x, z);
+  }
+
+  /** O mesmo, de um ponto já sem o encaixe fluido. */
+  private inTile(p: Placed, x: number, z: number): V2 {
     const o = hexToWorld(p.q, p.r), a = (p.rot * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a);
     return [(x - o.x) * c + (z - o.z) * s, (z - o.z) * c - (x - o.x) * s];
   }
@@ -528,16 +825,17 @@ export class Town {
     return true;
   }
 
+  /** O chão da peça mudou debaixo dele: a altura do traçado e a do ponto onde está são lidas de novo, também para quem está parado. */
+  private refresh(b: Body) {
+    b.stale = false;
+    this.need(b.tile);
+    const y = (x: number, z: number) => this.height(b.tile, this.local(b.tile, x, z), x, z);
+    for (let i = 0; i < b.cum.length; i++) b.route[i * 3 + 1] = y(b.route[i * 3], b.route[i * 3 + 2]);
+    b.y = y(b.x, b.z);
+  }
+
   /** Anda `step` pelo traçado; true = acabou a viagem; null = o caminho se perdeu (peça desfeita ou refeita). */
   private follow(b: Body, step: number, dt: number): boolean | null {
-    if (b.stale) {
-      b.stale = false;
-      this.need(b.tile);
-      for (let i = 0; i < b.cum.length; i++) {
-        const x = b.route[i * 3], z = b.route[i * 3 + 2];
-        b.route[i * 3 + 1] = this.height(b.tile, this.local(b.tile, x, z), x, z);
-      }
-    }
     b.d += step;
     let guard = 0;
     while (b.d >= b.cum[b.cum.length - 1]) {
@@ -568,22 +866,38 @@ export class Town {
   }
 
   private stepWalker(w: Walker, dt: number) {
+    if (w.stale) this.refresh(w);
     const inside = w.phase === 'casa' && !w.leaving;
     w.vis = Math.max(0, Math.min(1, w.vis + (w.leaving || inside ? -dt : dt) * 1.4));
     if (w.leaving) {
       if (w.vis <= 0) this.drop(w);
       return;
     }
+    const toward = (x: number, z: number) => (w.heading += turn(w.heading, Math.atan2(z - w.z, x - w.x)) * (1 - Math.exp(-dt * 5)));
+    if (this.day) {
+      if (this.time > w.recall) this.goHome(w);
+      if (this.time > w.invite) this.divert(w);
+      // Escureceu ou clareou: acende ou apaga a lanterna, cada um no seu momento.
+      if (w.slot >= 0 && (this.tick + Math.floor(w.beat * 7)) % 90 === 0 && this.lit(w) !== (w.kit === 'folk:watch')) this.dress(w, w.load);
+      const g = w.gaze;
+      if (g && this.time > g.until) w.gaze = null;
+      else if (g && this.time >= g.from) return void toward(g.x, g.z);
+    }
     if (w.talk) {
-      w.heading += turn(w.heading, Math.atan2(w.talk.z - w.z, w.talk.x - w.x)) * (1 - Math.exp(-dt * 5));
+      toward(w.talk.x, w.talk.z);
       if ((w.wait -= dt) <= 0) this.hush(w);
       return;
     }
     if (w.wait > 0) {
       w.wait -= dt;
       w.side += (0 - w.side) * (1 - Math.exp(-dt * 3));
+      if (w.phase === 'la' && w.face) toward(...w.face);
       if (w.wait > 0) return;
       if (w.phase === 'casa') {
+        if (this.day && this.stays(w)) {
+          w.wait = (this.wetAt(w.x, w.z) ? 8 : DAY[this.hour ?? 'dia'].pause) * (0.5 + Math.random());
+          return;
+        }
         w.region = this.need(w.tile)?.regionAt(...w.door) ?? 0;
         w.end = w.door;
         this.leave(w);
@@ -600,14 +914,14 @@ export class Town {
       w.back = [];
       w.goal = w.door;
       w.lead = null;
-      this.dress(w, w.job === 'campo' ? (Math.random() < 0.5 ? 'folk:sack' : 'folk:basket') : w.job === 'feira' || w.job === 'mata' ? 'folk:sack' : w.job === 'cais' ? 'folk:basket' : w.kit);
+      this.dress(w, w.job === 'campo' ? (Math.random() < 0.5 ? 'folk:sack' : 'folk:basket') : w.job === 'feira' || w.job === 'mata' ? 'folk:sack' : w.job === 'cais' ? 'folk:basket' : w.load);
       if (!this.lay(w)) w.leaving = true;
       return;
     }
     const legs = w.legs.length, first = w.legs[0], from = w.tile;
     const left = w.legs.length ? 1 : w.cum[w.cum.length - 1] - w.d;
     w.side += (Math.min(1, left / 0.12) * w.lane - w.side) * (1 - Math.exp(-dt * 3));
-    const done = this.follow(w, w.speed * dt, dt);
+    const done = this.follow(w, w.speed * dt * (w.hurry ? 1.55 : 1), dt);
     if (done === null) {
       w.leaving = true;
       return;
@@ -619,17 +933,25 @@ export class Town {
       w.phase = 'la';
       // Quem veio junto trabalha até o outro acabar, e volta uns passos atrás.
       w.wait = w.lead?.phase === 'la' ? w.lead.wait + 1 : w.job === 'campo' || w.job === 'mata' ? 9 + Math.random() * 12 : w.job === 'visita' ? 2 + Math.random() * 5 : 5 + Math.random() * 7;
-    } else {
+      if (this.atFair(w)) w.wait = Math.max(w.wait, this.fair!.until - this.time + Math.random() * 8);
+    } else if (w.guest) w.leaving = true;
+    else {
       w.phase = 'casa';
+      w.hurry = false;
+      w.recall = Infinity;
       w.wait = 1.5 + Math.random() * 6;
     }
+  }
+
+  private atFair(w: Walker) {
+    return w.job === 'feira' && this.fair !== null && w.tile.key === this.fair.p.key;
   }
 
   /** Encontros na rua: uma fatia do elenco por quadro procura com quem conversar. */
   private chats() {
     if (this.asleep) return;
     const { cast } = this, slice = 6;
-    const free = (w: Walker) => !w.talk && !w.leaving && w.phase !== 'casa' && w.chatAfter < this.time && w.vis >= 1 && w.job !== 'campo';
+    const free = (w: Walker) => !w.talk && !w.hurry && !w.gaze && !w.leaving && w.phase !== 'casa' && w.chatAfter < this.time && w.vis >= 1 && w.job !== 'campo';
     for (let i = this.tick % slice; i < cast.length; i += slice) {
       const w = cast[i];
       if (!free(w)) continue;
@@ -654,14 +976,14 @@ export class Town {
     w.wait = 0;
     w.chatAfter = this.time + 14;
     // Quem estava parado no destino retoma a tarefa por mais um pouco.
-    if (w.phase === 'la') w.wait = 2;
+    if (w.phase === 'la') w.wait = this.atFair(w) ? Math.max(2, this.fair!.until - this.time) + Math.random() * 6 : 2;
     if (o?.talk === w) this.hush(o);
   }
 
   /** Há alguém andando a menos de `r` de (x, z)? (as galinhas correm da frente) */
   passing(x: number, z: number, r: number): Body | null {
-    for (const w of this.cast) if (w.vis > 0.5 && !w.wait && Math.abs(w.x - x) < r && Math.abs(w.z - z) < r) return w;
-    for (const o of this.herds) if (!o.wait && Math.abs(o.x - x) < r * 2 && Math.abs(o.z - z) < r * 2) return o;
+    for (const w of this.cast) if (w.vis > 0.5 && w.wait <= 0 && Math.abs(w.x - x) < r && Math.abs(w.z - z) < r) return w;
+    for (const o of this.herds) if (o.wait <= 0 && Math.abs(o.x - x) < r * 2 && Math.abs(o.z - z) < r * 2) return o;
     return null;
   }
 
@@ -706,6 +1028,7 @@ export class Town {
   }
 
   private stepHerd(o: Herd, dt: number) {
+    if (o.stale) this.refresh(o);
     o.vis = Math.max(0, Math.min(1, o.vis + (o.leaving ? -dt : dt) * 0.8));
     if (o.leaving) {
       if (o.vis <= 0) this.herds.splice(this.herds.indexOf(o), 1);
@@ -748,7 +1071,7 @@ export class Town {
     if (!g) return;
     for (const b of [...o.beasts, o.dog]) for (let tries = 0; tries < 8 && !b.rest; tries++) {
       const a = Math.random() * 6.28, r = 0.07 + Math.random() * 0.2, at: V2 = [o.end[0] + Math.cos(a) * r, o.end[1] + Math.sin(a) * r];
-      if (g.regionAt(...at) === o.region) b.rest = at;
+      if (g.regionAt(...at) === o.region) b.rest = g.free(...at, o.region, 0.05);
     }
     for (const b of o.beasts) if (b.rest) {
       const [x, , z] = this.world(o.tile, b.rest);
@@ -764,7 +1087,15 @@ export class Town {
     let tx = b.x, tz = b.z;
     if (b.rest) {
       // Há algo entre ele e o lugar de pastar: pasta onde está.
-      if (b.stuck > 0.6 && this.clear2(b.x, b.z)) b.rest = [b.x, b.z];
+      if (b.stuck > 0.6) {
+        // No meio da célula livre, não na beira dela: ali o corpo já encosta no arbusto.
+        const s = this.spot(b.x, b.z), at = s && this.grid(s.p)?.free(...s.at, 0, 0.05);
+        if (at) {
+          const [x, , z] = this.world(s.p, at);
+          b.rest = [x, z];
+          b.stuck = 0;
+        }
+      }
       [tx, tz] = b.rest;
     } else {
       // O ponto da fila que é dele: `back` atrás do pastor, um pouco para o lado, sempre no chão livre.
@@ -796,7 +1127,7 @@ export class Town {
       b.heading += turn(b.heading, Math.atan2(dz, dx)) * (1 - Math.exp(-dt * 3.5));
       const m = Math.min(d, b.speed * dt), nx = b.x + (dx / d) * m, nz = b.z + (dz / d) * m;
       // Desvia do que está no meio: tenta um eixo de cada vez; preso por muito tempo, passa.
-      const free = (x: number, z: number) => b.stuck > 4 || this.clear2(x, z) || !this.clear2(b.x, b.z);
+      const here = b.stuck > 4 || !this.clear2(b.x, b.z), free = (x: number, z: number) => here || (this.clear2(x, z) && this.clear2(x + (dx / d) * 0.012, z + (dz / d) * 0.012));
       if (free(nx, nz)) [b.x, b.z, b.stuck] = [nx, nz, Math.max(0, b.stuck - dt * 0.5)];
       else if (free(nx, b.z) && Math.abs(nx - b.x) > m * 0.2) b.x = nx;
       else if (free(b.x, nz) && Math.abs(nz - b.z) > m * 0.2) b.z = nz;
@@ -812,7 +1143,7 @@ export class Town {
   /** A peça debaixo do ponto do mundo e o ponto na orientação de origem dela; null = fora do tabuleiro. */
   private spot(x: number, z: number): { p: Placed; at: V2 } | null {
     const [ux, uz] = this.h.warp ? this.h.warp.inverse(x, z) : [x, z], [q, r] = worldToHex(ux, uz), p = this.board!.tiles.get(hkey(q, r));
-    return p ? { p, at: this.local(p, x, z) } : null;
+    return p ? { p, at: this.inTile(p, ux, uz) } : null;
   }
 
   /** O ponto do mundo está livre na grade da peça dele? Sem grade, vale como livre. */

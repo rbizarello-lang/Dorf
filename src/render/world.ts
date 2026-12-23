@@ -289,6 +289,9 @@ function dashGeometry(fluid: boolean): THREE.BufferGeometry {
   return mergeGeometries(dashes)!;
 }
 
+/** Zoom a que a câmera chega para acompanhar uma figura (já mais perto, fica como está). */
+const FOLLOW_DIST = 4.6;
+
 export class World {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400);
@@ -719,6 +722,7 @@ export class World {
     // Névoa por altura com bruma e névoa rasteira (atmosphere.ts) no lugar do THREE.Fog.
     (this.scene as THREE.Scene & { fogNode?: THREE.Node }).fogNode = fogNode;
     this.life = new Life(this.lib, this.scene);
+    this.life.wet = (x, z) => this.skyDriver.wetAt(x, z);
     this.life.riverLine = (p, a, b) => {
       if (!this.vivaOn) return undefined;
       const widths = this.widths.get(p.key);
@@ -1752,7 +1756,7 @@ export class World {
       return [dx * c + dz * s, dz * c - dx * s];
     } : undefined;
     const widths = this.widths.get(p.key), rails = this.theme.vehicle === 'steam' || this.theme.vehicle === 'maglev';
-    const ground = groundOf(b, p.def, p.rot, (key) => this.lib.foot(key), rails, () => waterReach(p.def.edges, p.def.seed, widths && flowBase(widths, p.rot), p.def.special), undo);
+    const ground = groundOf(b, p.def, p.rot, (key, side) => this.lib.foot(key, side), rails, () => waterReach(p.def.edges, p.def.seed, widths && flowBase(widths, p.rot), p.def.special), undo);
     // O Centro, os monumentos e o pódio da maravilha são malhas avulsas, na orientação do mundo: a grade os lê de onde estão.
     ground.extra = () => this.landmarks(p.key).map(({ x, z, ry, ...rest }) => {
       const [wx, wz] = warp ? warp.inverse(x, z) : [x, z], dx = wx - o.x, dz = wz - o.z;
@@ -3325,6 +3329,8 @@ export class World {
   /** O instante do contato com o chão: os efeitos da jogada e o aviso ao jogo (som). `t` é o instante da queda, para a depuração. */
   private contact(res: PlaceResult, t: number) {
     this.effects.moveFx(res);
+    const { x, z } = hexToWorld(res.placed.q, res.placed.r);
+    this.life.notice(res.placed, x, z, !this.reducedMotion && (res.perfect || res.eraUp !== null || res.site !== null || res.closed.length > 0 || res.questsDone.length > 0 || !!res.wonder?.done));
     this.contacts.push({ key: res.placed.key, t });
     if (this.contacts.length > 64) this.contacts.shift();
     this.onContact?.(res);
@@ -3345,6 +3351,33 @@ export class World {
   }
 
   // ---------------------------------------------------------------- utilidades
+
+  /** Quem a câmera acompanha, e o ponto em que ela o deixou: outro no lugar é gesto de quem joga, jogada ou botão, e ela solta. */
+  private followed: { at: () => THREE.Vector3 | null; x: number; z: number } | null = null;
+
+  /** A figura (gente, rebanho, barco, veículo) desenhada mais perto do ponto da tela, a até `reach` pixels. */
+  figureAt(clientX: number, clientY: number, reach: number) {
+    const rect = this.canvas.getBoundingClientRect(), v = new THREE.Vector3();
+    return this.life.nearest((x, y, z) => {
+      v.set(x, y, z).project(this.camera);
+      return v.z > 1 ? Infinity : Math.hypot(((v.x + 1) / 2) * rect.width + rect.left - clientX, ((1 - v.y) / 2) * rect.height + rect.top - clientY);
+    }, reach);
+  }
+
+  /** A câmera chega perto da figura e anda com ela; null solta. */
+  follow(who: { at: () => THREE.Vector3 | null } | null) {
+    this.followed = who && { at: who.at, x: this.rig.goal.x, z: this.rig.goal.z };
+    if (who) this.rig.goalDist = Math.min(this.rig.goalDist, FOLLOW_DIST);
+  }
+
+  private stepFollow() {
+    const f = this.followed, { goal } = this.rig;
+    if (!f) return;
+    const p = goal.x === f.x && goal.z === f.z ? f.at() : null;
+    if (!p) return void (this.followed = null);
+    goal.x = f.x = p.x;
+    goal.z = f.z = p.z;
+  }
 
   private ray = new THREE.Raycaster();
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -3717,6 +3750,7 @@ export class World {
     }
     slotFocus.value.z += (this.ghostLayer.slotNearGoal - slotFocus.value.z) * (1 - Math.exp(-realDt * 9));
     this.rig.snap = this.reducedMotion;
+    this.stepFollow();
     this.rig.update(realDt);
     // Relevo: a câmera olha à altura da casa sob o alvo, sem pular entre níveis.
     this.focusGoalY = undefined;
@@ -4049,6 +4083,8 @@ export class World {
     this.life.watch = !!LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase;
     this.life.night = U.night.value;
     this.life.phase = phaseOfTod(this.timeOfDay);
+    this.life.town?.setHour(this.timeOfDay);
+    if (this.life.town) this.life.town.season = Math.round(U.season.value) % 4;
     this.life.update(dt, this.rig.dist / reach);
     this.harbors?.tick(dt);
     this.life.wakes(this.rig.target.x, this.rig.target.z);

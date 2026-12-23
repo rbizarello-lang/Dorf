@@ -253,6 +253,13 @@ export class SkyDriver {
     return this.precip.front.value && this.air ? this.air.heardAt(this.h.rig.target.x, this.h.rig.target.z) : null;
   }
 
+  /** Quanto chove, neva ou venta areia num ponto do mundo, de 0 a 1 (a vila se recolhe). Na neblina a gente segue na rua. */
+  wetAt(x: number, z: number): number {
+    const k = this.wxKind;
+    if (!k || k === 'sun' || k === 'fog') return 0;
+    return this.precip.front.value ? rainAtCpu(x, z) : this.wxAmt;
+  }
+
   /** Começa o clima tocável: o sol dura 30 s, os outros o tempo de atravessar a ilha; `null` encerra o que estiver passando. */
   setWeather(kind: PassingWeather | null, age = 0) {
     if (!kind) {

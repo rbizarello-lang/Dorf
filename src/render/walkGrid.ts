@@ -34,7 +34,7 @@ export interface WalkGround {
   rails: boolean;
   /** O que barra o caminho: kit, lugar, giro e escala. A pegada é medida ao montar a grade, porque a casa muda de forma na virada de era. */
   things: { key: string; x: number; z: number; ry: number; sx: number; sz: number }[];
-  foot: (key: string) => Foot;
+  foot: (key: string, side?: -1 | 1) => Foot;
   /** O que barra o caminho sem ser decoração da peça (o Centro da vila, os monumentos, o pódio da maravilha), lido ao montar a grade. */
   extra?: () => WalkGround['things'];
   streets: V2[][];
@@ -52,7 +52,7 @@ export interface WalkGround {
 /** Pegada do kit na altura das pernas: [x0, x1, z0, z1]; null = nada ali. */
 export type Foot = readonly [number, number, number, number] | null;
 
-export function groundOf(b: Pick<TileBuild, 'decos' | 'streets' | 'relief' | 'terraceStart'>, def: { edges: readonly T[]; seed: number; special?: string }, rot: number, foot: (key: string) => Foot, rails: boolean, reach: WalkGround['reach'], undo?: WalkGround['undo']): WalkGround {
+export function groundOf(b: Pick<TileBuild, 'decos' | 'streets' | 'relief' | 'terraceStart'>, def: { edges: readonly T[]; seed: number; special?: string }, rot: number, foot: WalkGround['foot'], rails: boolean, reach: WalkGround['reach'], undo?: WalkGround['undo']): WalkGround {
   const things: WalkGround['things'] = [], spots: WalkGround['spots'] = [], houses: V2[] = [];
   for (const d of b.decos) {
     if (d.transient) continue;
@@ -157,17 +157,19 @@ export class WalkGrid {
     // As caixas primeiro, cada uma só nas células em volta dela.
     const shut = new Uint8Array(N * N);
     for (const d of g.extra ? [...g.things, ...g.extra()] : g.things) {
-      const f = g.foot(d.key);
-      if (!f) continue;
-      // Giro em y de `ry`: (x, z) local vira (x·cos + z·sen, -x·sen + z·cos). O centro da base nem sempre é a origem do kit.
-      const c = Math.cos(d.ry), s = Math.sin(d.ry), mx = ((f[0] + f[1]) / 2) * d.sx, mz = ((f[2] + f[3]) / 2) * d.sz;
-      const bx = d.x + mx * c + mz * s, bz = d.z - mx * s + mz * c, hx = ((f[1] - f[0]) / 2) * d.sx, hz = ((f[3] - f[2]) / 2) * d.sz;
-      const rx = Math.abs(hx * c) + Math.abs(hz * s) + CLEAR, rz = Math.abs(hx * s) + Math.abs(hz * c) + CLEAR;
-      const i1 = Math.min(N - 1, Math.floor((bx + rx) / CELL) + HALF), k1 = Math.min(N - 1, Math.floor((bz + rz) / CELL) + HALF);
-      for (let k = Math.max(0, Math.ceil((bz - rz) / CELL) + HALF); k <= k1; k++) for (let q = Math.max(0, Math.ceil((bx - rx) / CELL) + HALF); q <= i1; q++) {
-        const dx = (q - HALF) * CELL - bx, dz = (k - HALF) * CELL - bz;
-        const u = Math.abs(dx * c - dz * s) - hx, v = Math.abs(dx * s + dz * c) - hz;
-        if (Math.max(u, 0) ** 2 + Math.max(v, 0) ** 2 < CLEAR * CLEAR) shut[k * N + q] = 1;
+      // O portal da estrada barra só nos pilares, um de cada lado (x) do meio: o vão entre eles é o caminho.
+      for (const f of d.key.startsWith('gate:') ? [g.foot(d.key, -1), g.foot(d.key, 1)] : [g.foot(d.key)]) {
+        if (!f) continue;
+        // Giro em y de `ry`: (x, z) local vira (x·cos + z·sen, -x·sen + z·cos). O centro da base nem sempre é a origem do kit.
+        const c = Math.cos(d.ry), s = Math.sin(d.ry), mx = ((f[0] + f[1]) / 2) * d.sx, mz = ((f[2] + f[3]) / 2) * d.sz;
+        const bx = d.x + mx * c + mz * s, bz = d.z - mx * s + mz * c, hx = ((f[1] - f[0]) / 2) * d.sx, hz = ((f[3] - f[2]) / 2) * d.sz;
+        const rx = Math.abs(hx * c) + Math.abs(hz * s) + CLEAR, rz = Math.abs(hx * s) + Math.abs(hz * c) + CLEAR;
+        const i1 = Math.min(N - 1, Math.floor((bx + rx) / CELL) + HALF), k1 = Math.min(N - 1, Math.floor((bz + rz) / CELL) + HALF);
+        for (let k = Math.max(0, Math.ceil((bz - rz) / CELL) + HALF); k <= k1; k++) for (let q = Math.max(0, Math.ceil((bx - rx) / CELL) + HALF); q <= i1; q++) {
+          const dx = (q - HALF) * CELL - bx, dz = (k - HALF) * CELL - bz;
+          const u = Math.abs(dx * c - dz * s) - hx, v = Math.abs(dx * s + dz * c) - hz;
+          if (Math.max(u, 0) ** 2 + Math.max(v, 0) ** 2 < CLEAR * CLEAR) shut[k * N + q] = 1;
+        }
       }
     }
     for (let c = 0; c < N * N; c++) {
