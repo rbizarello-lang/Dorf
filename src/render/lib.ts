@@ -3695,6 +3695,9 @@ const LAMPS: Record<string, readonly [number, number]> = {
   'special:lighthouse': [0.5, 0.2],
 };
 
+/** Faixa de altura em que um kit barra as pernas de quem passa (`Lib.foot`). */
+const FOOT_LOW = 0.012, FOOT_HIGH = 0.06;
+
 export class Lib {
   private readonly groundFlat = makeGroundMaterial();
   private groundField: ReturnType<typeof makeGroundMaterial> | null = null;
@@ -4078,14 +4081,21 @@ export class Lib {
     if (!geo) return null;
     let f = this.feet.get(geo);
     if (f === undefined) {
-      const p = geo.getAttribute('position'), b = [Infinity, -Infinity, Infinity, -Infinity];
-      for (let i = 0; i < p.count; i++) {
-        const y = p.getY(i);
-        if (y < 0.012 || y > 0.06) continue;
-        b[0] = Math.min(b[0], p.getX(i));
-        b[1] = Math.max(b[1], p.getX(i));
-        b[2] = Math.min(b[2], p.getZ(i));
-        b[3] = Math.max(b[3], p.getZ(i));
+      // Pelos triângulos cortados na faixa, não pelos vértices: um tronco liso só tem vértices no pé e na copa.
+      const p = geo.getAttribute('position'), idx = geo.index, b = [Infinity, -Infinity, Infinity, -Infinity];
+      const grow = (x: number, z: number) => {
+        b[0] = Math.min(b[0], x);
+        b[1] = Math.max(b[1], x);
+        b[2] = Math.min(b[2], z);
+        b[3] = Math.max(b[3], z);
+      };
+      for (let i = 0, n = idx ? idx.count : p.count; i < n; i++) {
+        const j = i % 3 === 2 ? i - 2 : i + 1, u = idx ? idx.getX(i) : i, v = idx ? idx.getX(j) : j, yu = p.getY(u), yv = p.getY(v);
+        if (yu >= FOOT_LOW && yu <= FOOT_HIGH) grow(p.getX(u), p.getZ(u));
+        for (const y of [FOOT_LOW, FOOT_HIGH]) if ((yu < y) !== (yv < y)) {
+          const f = (y - yu) / (yv - yu);
+          grow(p.getX(u) + (p.getX(v) - p.getX(u)) * f, p.getZ(u) + (p.getZ(v) - p.getZ(u)) * f);
+        }
       }
       this.feet.set(geo, (f = b[1] >= b[0] ? [b[0], b[1], b[2], b[3]] : null));
     }

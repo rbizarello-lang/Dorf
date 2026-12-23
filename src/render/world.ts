@@ -1731,7 +1731,25 @@ export class World {
       return [dx * c + dz * s, dz * c - dx * s];
     } : undefined;
     const widths = this.widths.get(p.key), rails = this.theme.vehicle === 'steam' || this.theme.vehicle === 'maglev';
-    this.life.setGround(p.key, groundOf(b, p.def, p.rot, (key) => this.lib.foot(key), rails, () => waterReach(p.def.edges, p.def.seed, widths && flowBase(widths, p.rot), p.def.special), undo));
+    const ground = groundOf(b, p.def, p.rot, (key) => this.lib.foot(key), rails, () => waterReach(p.def.edges, p.def.seed, widths && flowBase(widths, p.rot), p.def.special), undo);
+    // O Centro, os monumentos e o pódio da maravilha são malhas avulsas, na orientação do mundo: a grade os lê de onde estão.
+    ground.extra = () => this.landmarks(p.key).map(({ x, z, ry, ...rest }) => {
+      const [wx, wz] = warp ? warp.inverse(x, z) : [x, z], dx = wx - o.x, dz = wz - o.z;
+      return { ...rest, x: dx * c + dz * s, z: dz * c - dx * s, ry: ry + a };
+    });
+    this.life.setGround(p.key, ground);
+  }
+
+  /** As malhas avulsas que barram o caminho numa peça, no mundo: o Centro e os monumentos na inicial, o pódio na da maravilha. */
+  private landmarks(key: number): { key: string; x: number; z: number; ry: number; sx: number; sz: number }[] {
+    const out = [], site = this.wonderLayer.podium;
+    if (site?.key === key) out.push({ key: 'wonder:base', x: site.x, z: site.z, ry: 0, sx: 1, sz: 1 });
+    if (key === hkey(0, 0)) {
+      const k = this.theme.centerScale ?? 1;
+      if (this.center) out.push({ key: `center:${this.centerEra}`, x: 0, z: 0, ry: 0, sx: k, sz: k });
+      for (const { kind, x, z } of this.monumentSpots()) out.push({ key: `monument:${kind}`, x, z, ry: Math.atan2(x, z), sx: 1, sz: 1 });
+    }
+    return out;
   }
 
   private removeBaked(p: Placed) {
@@ -1854,6 +1872,7 @@ export class World {
       this.center.dispose();
       this.center = null;
     }
+    if (this.centerEra !== era) this.life.town?.refit(hkey(0, 0));
     this.centerEra = era;
     const geo = this.lib.geo(`center:${era}`);
     if (!geo) return;
@@ -1876,6 +1895,14 @@ export class World {
     this.placeMonuments();
   }
 
+  /** Lugar de cada monumento conquistado: entre as cabanas da primeira era (elas ficam a 90°, 210° e 330°). */
+  private monumentSpots() {
+    const spots: Record<string, number> = { log: Math.PI / 6, statue: (5 * Math.PI) / 6, reliquary: (3 * Math.PI) / 2 };
+    // A praça cresce com o Centro (`Theme.centerScale`): os monumentos acompanham o anel das cabanas.
+    const ring = 0.23 * (this.theme.centerScale ?? 1);
+    return this.monumentKinds.flatMap((kind) => (spots[kind] === undefined ? [] : [{ kind, x: Math.cos(spots[kind]) * ring, z: Math.sin(spots[kind]) * ring }]));
+  }
+
   private placeMonuments() {
     for (const m of this.monumentMeshes) {
       this.staticRoot.remove(m);
@@ -1883,15 +1910,10 @@ export class World {
       m.dispose();
     }
     this.monumentMeshes = [];
-    // Entre as cabanas da primeira era (elas ficam a 90°, 210° e 330°).
-    const spots: Record<string, number> = { log: Math.PI / 6, statue: (5 * Math.PI) / 6, reliquary: (3 * Math.PI) / 2 };
-    for (const k of this.monumentKinds) {
+    this.life.town?.refit(hkey(0, 0));
+    for (const { kind: k, x, z } of this.monumentSpots()) {
       const geo = this.lib.geo(`monument:${k}`);
-      const ang = spots[k];
-      if (!geo || ang === undefined) continue;
-      // A praça cresce com o Centro (`Theme.centerScale`): os monumentos acompanham o anel das cabanas.
-      const ring = 0.23 * (this.theme.centerScale ?? 1);
-      const x = Math.cos(ang) * ring, z = Math.sin(ang) * ring;
+      if (!geo) continue;
       const mesh = new KitMesh(instGeometry(geo, 1), this.lib.material(`monument:${k}`), 1);
       mesh.setMatrixAt(0, tmpM.makeTranslation(x, this.riseAt(x, z), z).multiply(tmpM2.makeRotationY(Math.atan2(x, z))));
       setInstColor(mesh, 0, tmpColor.set('#ffffff'));
@@ -1934,7 +1956,9 @@ export class World {
    * vez, junto com o Centro, sem reconstruir nada. Com `dust`, levanta poeira nas casas à vista.
    */
   private setHouseEra(era: number, dust: boolean) {
-    for (const k of this.lib.setEra(era)) {
+    const changed = this.lib.setEra(era);
+    if (changed.length) this.life.town?.refit();
+    for (const k of changed) {
       // A casa leve de longe (A8) troca de era junto: o lote segue na forma que a distância pede.
       const geo = this.lib.lodGeo(k, this.trees.farTrees ? 2 : 1);
       if (!geo) continue;
@@ -1953,7 +1977,6 @@ export class World {
         }
       }
     }
-    this.life.town?.refit();
   }
 
   /** O Centro e os monumentos acompanham a cota da praça quando a peça inicial é refeita (uma vizinha mudou a encosta dela). */
@@ -2025,7 +2048,10 @@ export class World {
 
   /** Cria a maravilha quando o canteiro assenta e acompanha a etapa; com `animate`, a obra sobe aos poucos e a conclusão é festejada. */
   syncWonder(board: Board, animate: boolean) {
+    const had = this.wonderLayer.podium?.key;
     this.wonderLayer.syncWonder(board, animate);
+    const now = this.wonderLayer.podium?.key;
+    if (now !== undefined && now !== had) this.life.town?.refit(now);
   }
 
   /** O meio da maravilha no chão (o meio do vão, na de paisagem), para a câmera e a festa; null sem maravilha. */

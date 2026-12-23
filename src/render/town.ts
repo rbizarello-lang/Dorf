@@ -182,9 +182,10 @@ export class Town {
     for (const b of this.herds) if (b.tile.key === key) b.stale = true;
   }
 
-  /** As casas mudaram de forma (virada de era): as grades são medidas de novo, conforme alguém passa. */
-  refit() {
-    this.grids.clear();
+  /** O que barra o caminho mudou de forma (virada de era, monumento, maravilha): a grade da peça, ou de todas, é medida de novo conforme alguém passa. */
+  refit(key?: number) {
+    if (key === undefined) this.grids.clear();
+    else this.grids.delete(key);
   }
 
   sync(board: Board) {
@@ -360,7 +361,8 @@ export class Town {
   private drop(w: Walker) {
     const i = this.cast.indexOf(w);
     if (i >= 0) this.cast.splice(i, 1);
-    if (w.talk) w.talk.talk = null;
+    // Quem conversava com ele retoma o que fazia, como no fim de toda conversa.
+    if (w.talk) this.hush(w.talk);
     this.dress(w, null);
   }
 
@@ -473,6 +475,13 @@ export class Town {
     return [x, this.height(p, at, x, z), z];
   }
 
+  /** O contrário de `world`: o ponto do mundo na orientação de origem da peça. */
+  private local(p: Placed, x: number, z: number): V2 {
+    if (this.h.warp) [x, z] = this.h.warp.inverse(x, z);
+    const o = hexToWorld(p.q, p.r), a = (p.rot * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a);
+    return [(x - o.x) * c + (z - o.z) * s, (z - o.z) * c - (x - o.x) * s];
+  }
+
   private height(p: Placed, at: V2, x: number, z: number) {
     return 0.005 + this.h.lift(x, z) + this.h.roadY * (this.grids.get(p.key)?.onRoad(...at) ?? 0);
   }
@@ -488,7 +497,6 @@ export class Town {
     const pts = from && g.path(from, to);
     if (!pts) return false;
     b.region = g.regionAt(...from);
-    const a = (b.tile.rot * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a), o = hexToWorld(b.tile.q, b.tile.r);
     b.route.length = b.cum.length = 0;
     b.route.push(b.x, b.y, b.z);
     b.cum.push(0);
@@ -502,9 +510,7 @@ export class Town {
       pz = wz;
     };
     // Vem da peça de trás: o primeiro trecho liga as duas passagens, retas uma para a outra.
-    const [ux, uz] = this.h.warp ? this.h.warp.inverse(b.x, b.z) : [b.x, b.z];
-    const lx = (ux - o.x) * c + (uz - o.z) * s, lz = -(ux - o.x) * s + (uz - o.z) * c;
-    let [qx, qz]: V2 = [lx, lz];
+    let [qx, qz] = this.local(b.tile, b.x, b.z);
     for (const [x, z] of pts) {
       const n = Math.max(1, Math.ceil(Math.hypot(x - qx, z - qz) / 0.09));
       for (let k = 1; k <= n; k++) if (k === n || Math.hypot(x - qx, z - qz) > 0.09) put(qx + ((x - qx) * k) / n, qz + ((z - qz) * k) / n);
@@ -526,7 +532,11 @@ export class Town {
   private follow(b: Body, step: number, dt: number): boolean | null {
     if (b.stale) {
       b.stale = false;
-      for (let i = 0; i < b.cum.length; i++) b.route[i * 3 + 1] = 0.005 + this.h.lift(b.route[i * 3], b.route[i * 3 + 2]);
+      this.need(b.tile);
+      for (let i = 0; i < b.cum.length; i++) {
+        const x = b.route[i * 3], z = b.route[i * 3 + 2];
+        b.route[i * 3 + 1] = this.height(b.tile, this.local(b.tile, x, z), x, z);
+      }
     }
     b.d += step;
     let guard = 0;
@@ -659,7 +669,7 @@ export class Town {
 
   private muster() {
     const want = Math.min(HERDS_MAX, Math.floor(this.near / HERD_TILES));
-    if (this.herds.length >= want || this.tick % 20) return;
+    if (this.asleep || this.herds.length >= want || this.tick % 20) return;
     const { x, z, r } = this.focus, list = this.board!.list, p = list[Math.floor(Math.random() * list.length)], c = hexToWorld(p.q, p.r);
     if ((c.x - x) ** 2 + (c.z - z) ** 2 > r * r || !pasture(p) || this.herds.some((o) => (o.x - c.x) ** 2 + (o.z - c.z) ** 2 < 9)) return;
     const g = this.grid(p);
@@ -700,6 +710,14 @@ export class Town {
     if (o.leaving) {
       if (o.vis <= 0) this.herds.splice(this.herds.indexOf(o), 1);
       return;
+    }
+    // Anoiteceu no meio da marcha: o rebanho para onde está e deita até o dia voltar.
+    if (this.asleep && o.wait <= 0) {
+      const at = this.local(o.tile, o.x, o.z), g = this.need(o.tile);
+      o.legs = [];
+      o.end = (g?.regionAt(...at) ? at : g?.free(...at)) ?? at;
+      o.region = g?.regionAt(...o.end) ?? 0;
+      this.graze(o);
     }
     if (o.wait > 0) {
       if (!this.asleep) o.wait -= dt;
@@ -773,17 +791,22 @@ export class Town {
       else b.stuck += dt;
     }
     b.graze += ((b.rest && b.speed < 0.006 ? 1 : 0) - b.graze) * (1 - Math.exp(-dt * 2));
-    b.y = this.h.low(b.x, b.z);
+    const at = this.spot(b.x, b.z);
+    // Peça refeita agora: a altura fica como estava até a grade dela voltar, em um ou dois quadros.
+    const g = at && this.grid(at.p);
+    if (g) b.y = this.h.low(b.x, b.z) + this.h.roadY * g.onRoad(...at.at);
+  }
+
+  /** A peça debaixo do ponto do mundo e o ponto na orientação de origem dela; null = fora do tabuleiro. */
+  private spot(x: number, z: number): { p: Placed; at: V2 } | null {
+    const [ux, uz] = this.h.warp ? this.h.warp.inverse(x, z) : [x, z], [q, r] = worldToHex(ux, uz), p = this.board!.tiles.get(hkey(q, r));
+    return p ? { p, at: this.local(p, x, z) } : null;
   }
 
   /** O ponto do mundo está livre na grade da peça dele? Sem grade, vale como livre. */
   private clear2(x: number, z: number): boolean {
-    if (this.h.warp) [x, z] = this.h.warp.inverse(x, z);
-    const [q, r] = worldToHex(x, z), key = hkey(q, r), p = this.board!.tiles.get(key), g = this.grids.get(key);
-    if (!p) return false;
-    if (!g) return true;
-    const o = hexToWorld(q, r), a = (p.rot * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a);
-    return g.open((x - o.x) * c + (z - o.z) * s, -(x - o.x) * s + (z - o.z) * c);
+    const s = this.spot(x, z);
+    return !!s && (this.grid(s.p)?.open(...s.at) ?? true);
   }
 }
 

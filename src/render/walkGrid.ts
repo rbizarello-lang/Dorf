@@ -35,6 +35,8 @@ export interface WalkGround {
   /** O que barra o caminho: kit, lugar, giro e escala. A pegada é medida ao montar a grade, porque a casa muda de forma na virada de era. */
   things: { key: string; x: number; z: number; ry: number; sx: number; sz: number }[];
   foot: (key: string) => Foot;
+  /** O que barra o caminho sem ser decoração da peça (o Centro da vila, os monumentos, o pódio da maravilha), lido ao montar a grade. */
+  extra?: () => WalkGround['things'];
   streets: V2[][];
   spots: { kind: SpotKind; x: number; z: number }[];
   houses: V2[];
@@ -154,7 +156,7 @@ export class WalkGrid {
     const streets = segments(g.streets.filter(Boolean)), rails = (this.roadSeg = segments(road.map((r) => r.pts)));
     // As caixas primeiro, cada uma só nas células em volta dela.
     const shut = new Uint8Array(N * N);
-    for (const d of g.things) {
+    for (const d of g.extra ? [...g.things, ...g.extra()] : g.things) {
       const f = g.foot(d.key);
       if (!f) continue;
       // Giro em y de `ry`: (x, z) local vira (x·cos + z·sen, -x·sen + z·cos). O centro da base nem sempre é a origem do kit.
