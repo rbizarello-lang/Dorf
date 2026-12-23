@@ -921,10 +921,10 @@ function decoMaterial(o: DecoOpts) {
       const fn = abs(cross(dFdx(pg), dFdy(pg)));
       const flat = fn.y.greaterThan(max(fn.x, fn.z));
       const plane = select(flat, pg.xz, select(fn.x.greaterThan(fn.z), pg.zy, pg.xy));
-      const leafy = texture(brushTex, plane.mul(12).add(off)).g;
+      const leafy = texture(brushTex, plane.mul(19).add(off)).g;
       const mark = step(abs(fract(tint.mul(10)).sub(LEAF_MARK.at)), LEAF_MARK.half);
       const nearK = smoothstep(9, 4, length(cameraPosition.sub(positionWorld)));
-      base = base.mul(mix(float(1), smoothstep(0.3, 0.7, leafy).mul(0.54).add(0.72), mark.mul(nearK)));
+      base = base.mul(mix(float(1), smoothstep(0.32, 0.68, leafy).mul(0.56).add(0.71), mark.mul(nearK)));
     } else {
       const wall = tint.mul(smoothstep(0.5, 0.3, abs(normalWorld.y)));
       const b = texture(brushTex, vec2(pg.y.mul(1.5), pg.x.add(pg.z).mul(3)).add(off));
@@ -1092,7 +1092,7 @@ function decoMaterial(o: DecoOpts) {
 
 /**
  * A marca da massa de copa, sem gastar atributo: o `tint` dela fica um centésimo abaixo do décimo (0,99 em vez de 1; 0,29 em vez de 0,3), e
- * o material pinta a folhagem onde a parte fracionária de `tint` × 10 está a menos de `half` de `at`. Os outros kits usam décimos inteiros,
+ * o material pinta a folhagem onde a parte fracionária de `tint` × 10 está a menos de `half` de `at`. As outras partes que vão neste material usam décimos inteiros,
  * que caem longe da janela dos dois lados: o `tint` chega interpolado, e um 0,9999999 não pode ligar a pincelada na fronde nem na agulha.
  */
 export const LEAF_MARK = { at: 0.9, half: 0.05 };

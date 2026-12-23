@@ -127,7 +127,7 @@ export function treilleParts(z0: number, span: number, hh: number): KitPart[] {
   for (const x of [-span / 2, span / 2]) parts.push(bar([x, 0, z0 + depth], [x, hh, z0 + depth]), bar([x, hh, z0], [x, hh, z0 + depth]));
   parts.push(bar([-span / 2 - 0.002, hh, z0 + depth], [span / 2 + 0.002, hh, z0 + depth]));
   // A copa: dois tufos achatados de folha de parreira, mais escuros embaixo.
-  for (const s of [-1, 1]) parts.push(tuft(1, [s * span * 0.27, hh + 0.004, z0 + depth / 2 + 0.002], 71 + s, 1, { shag: true, color: leaf, s: [span * 0.32, 0.01, depth * 0.66], light: [0.74, 1.08] }) as KitPart);
+  for (const s of [-1, 1]) parts.push(tuft(1, [s * span * 0.27, hh + 0.004, z0 + depth / 2 + 0.002], 71 + s, 1, { color: leaf, s: [span * 0.32, 0.01, depth * 0.66], light: [0.74, 1.08] }) as KitPart);
   // A videira: o tronco que sobe torto junto do esteio da esquerda.
   parts.push({ geo: capGeo([-span / 2 + 0.004, 0, z0 + depth - 0.003], [-span / 2 + 0.002, hh * 0.55, z0 + depth - 0.001], 0.0018), color: '#5a4636' });
   parts.push({ geo: capGeo([-span / 2 + 0.002, hh * 0.55, z0 + depth - 0.001], [-span / 2 + 0.008, hh, z0 + depth - 0.006], 0.0015), color: '#5a4636' });
@@ -372,9 +372,9 @@ export function pracaCenterParts(P: Prims, era: number, c: PracaColors): { parts
     [0.9, 3, 5.1].forEach((a, i) => {
       const cx = x + Math.cos(a) * r * 0.48, cz = z + Math.sin(a) * r * 0.48;
       add(P.strut([x, h * 0.44, z], [cx, h * 0.64, cz], 0.0034), bark);
-      parts.push(tuft(r * 0.66, [cx, h * 0.69, cz], 50 + i, 0, { shag: true, color: leaf, s: [1, 0.62, 1], light: [0.72, 1.08] }));
+      parts.push(tuft(r * 0.66, [cx, h * 0.69, cz], 50 + i, 0, { color: leaf, s: [1, 0.62, 1], light: [0.72, 1.08] }));
     });
-    parts.push(tuft(r * 0.6, [x, h * 0.84, z], 54, 0, { shag: true, color: leaf, s: [1.1, 0.66, 1.1], light: [0.84, 1.14] }));
+    parts.push(tuft(r * 0.6, [x, h * 0.84, z], 54, 0, { color: leaf, s: [1.1, 0.66, 1.1], light: [0.84, 1.14] }));
   };
   /** Fonte de pedra: a bacia redonda com a água e a coluna da bica no meio; `big` põe as quatro bicas e o obelisco. */
   const fountain = (x: number, z: number, big = false) => {

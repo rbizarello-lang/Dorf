@@ -73,7 +73,7 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
       parts.push({ geo: box(0.052, 0.004, 0.036), color: '#5a4030', grad: [0.85, 1.05, 0, 0.004] });
       for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
         const pale = (r * 4 + c) % 5 === 2;
-        parts.push(tuft(0.0056, [-0.018 + c * 0.012, 0.0072, -0.011 + r * 0.011], r * 4 + c, 1, { shag: true, s: [1, pale ? 0.7 : 1.05, 1], flat: 0, light: [0.72, 1.12], ...(pale ? { color: '#cfe0a8' } : {}) }));
+        parts.push(tuft(0.0056, [-0.018 + c * 0.012, 0.0072, -0.011 + r * 0.011], r * 4 + c, 1, { s: [1, pale ? 0.7 : 1.05, 1], flat: 0, light: [0.72, 1.12], ...(pale ? { color: '#cfe0a8' } : {}) }));
       }
       parts.push({ geo: box(0.056, 0.0016, 0.0014, 0, 0.008, -0.02), color: wood });
       for (const x of [-0.026, -0.009, 0.009, 0.026]) parts.push({ geo: box(0.0018, 0.012, 0.0018, x, 0, -0.02), color: wood });
@@ -150,8 +150,8 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
         // Vaso de barriga com a borda virada.
         parts.push({ geo: lathe([[r * 0.62, 0], [r * 0.95, h * 0.5], [r * 0.84, h * 0.84], [r * 1.05, h], [0, h * 0.94]], 7).translate(x, 0, z), color: clay, grad: [0.78, 1.1, 0, h] });
         parts.push(i === 1
-          ? tuft(r * 0.95, [x, h + 0.0075, z], 0x7c, 0, { shag: true, small: true, s: [1, 1.7, 1], flat: 0.1 })
-          : tuft(r * 1.25, [x, h + r * 0.6, z], 0x7a + i, 0, { shag: true, small: true, s: [1, 0.85, 1], flat: 0.1 }));
+          ? tuft(r * 0.95, [x, h + 0.0075, z], 0x7c, 0, { small: true, s: [1, 1.7, 1], flat: 0.1 })
+          : tuft(r * 1.25, [x, h + r * 0.6, z], 0x7a + i, 0, { small: true, s: [1, 0.85, 1], flat: 0.1 }));
       });
       break;
     }
@@ -211,7 +211,7 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
       parts.push({ geo: box(0.0135, 0.003, 0.0105, 0, 0.0295, 0), color: '#ffffff', tint: 1 });
       parts.push({ geo: box(0.0068, 0.0075, 0.0008, 0, 0.0165, 0.0046), color: '#efe6cf' });
       // Touceira ao pé, com as flores por cima dela.
-      parts.push(tuft(0.0052, [-0.0045, 0.0052, 0.009], 91, 1, { shag: true, color: '#6f8f4a', s: [1.3, 0.8, 0.8] }), tuft(0.0044, [0.0055, 0.0048, 0.0088], 92, 1, { shag: true, color: '#7d9a52', s: [1.2, 0.8, 0.8] }));
+      parts.push(tuft(0.0052, [-0.0045, 0.0052, 0.009], 91, 1, { color: '#6f8f4a', s: [1.3, 0.8, 0.8] }), tuft(0.0044, [0.0055, 0.0048, 0.0088], 92, 1, { color: '#7d9a52', s: [1.2, 0.8, 0.8] }));
       for (const [x, y, z, c] of [[-0.0068, 0.0098, 0.0102, '#d9a3c0'], [-0.002, 0.0106, 0.0108, '#d9a3c0'], [0.0052, 0.0094, 0.011, '#f0d86a'], [0.0086, 0.0084, 0.0092, '#f0d86a']] as const) parts.push({ geo: new THREE.ConeGeometry(0.0021, 0.0014, 5).rotateX(Math.PI).translate(x, y, z), color: c });
       break;
     }

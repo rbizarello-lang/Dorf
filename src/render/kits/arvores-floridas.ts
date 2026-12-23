@@ -135,7 +135,7 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       out.push(...crown(0.115, [0, 0.16, 0], 260, lod, { s: [1.05, 0.95, 1.05], light: [0.66, 1.08], sprigs: 2, sprig: 0.4, up: 0.3 }));
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2 + 0.4;
-        out.push(tuft(0.07, [Math.cos(a) * 0.085, 0.095, Math.sin(a) * 0.085], 261 + i, lod, { leaves: 0.5, s: [1.1, 0.8, 1.1], light: [0.62, 1] }));
+        out.push(tuft(0.07, [Math.cos(a) * 0.085, 0.095, Math.sin(a) * 0.085], 261 + i, lod, { s: [1.1, 0.8, 1.1], light: [0.62, 1] }));
         if (lod < 2 || i < 2) out.push(fruit([Math.cos(a + 0.4) * 0.15, 0.13 + (i % 2) * 0.05, Math.sin(a + 0.4) * 0.15], lod === 2 ? 0.022 : 0.0165));
       }
       out.push(...crown(0.065, [0.01, 0.24, 0], 270, lod, { s: [1.15, 0.78, 1.15], light: [0.88, 1.12], sprigs: 2, sprig: 0.45 }));

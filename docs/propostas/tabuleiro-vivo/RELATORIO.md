@@ -1,0 +1,34 @@
+# Tabuleiro vivo: relatório das levas
+
+Pedido do Roger (22/12/2026): "movimentação de pessoas, animais e veículos; tornar rico o cenário, complexo, interessante". Avaliação com sete propostas em https://claude.ai/artifact/5683HwaWEAa8AiLxh2E2Gy. Escolha dele no mesmo dia: "Tudo, em três levas", cada leva com uma chave de volta e com o sim dele antes de publicar.
+
+- **Leva 1:** ruas cheias, viagens com destino e rebanho em marcha (este relatório).
+- **Leva 2:** o dia da vila e o mundo que responde à jogada.
+- **Leva 3:** ofícios em cadeia e as cenas de cada lugar, a começar pela Holanda.
+
+## Leva 1
+
+### O que mudou
+
+- **Ruas cheias.** Os moradores e os trabalhadores das construções dividiam um teto de 120 vagas: ao abrir uma partida de 300 peças, sobrava 1 morador na Holanda, no Brasil e na Provença. Agora o elenco tem teto próprio (150) e mora perto de onde a câmera olha.
+- **Viagens.** Cada morador sai de casa para fazer algo (lavoura, feira, cais, mata, visita, prado), leva a ferramenta, trabalha e volta com a carga. Quase metade sai em grupo de dois ou três. Barcos e veículos vão a uma feira, estação, beira de vila ou ponta da rede, param para carregar, andam pela direita e guardam distância de quem vai à frente. Quem não tem para onde ir (rede de uma peça só) vai de uma ponta à outra e tenta de novo.
+- **Rebanho em marcha.** Pastor na frente, até 12 bichos na fila e o cão atrás, de prado em prado. Desviam de árvore, cerca, casa e água, dão a volta na vila e descansam pastando. De noite deitam onde estão. As galinhas correm da frente de quem passa.
+- **Leitura de longe.** A auditoria de 22/12 mediu uma pessoa com 2 a 4 pixels na vista de jogo. Gente, bichos, barcos e carroças crescem mais com a câmera afastada, as camisas ficaram mais claras e o que chama o olho passou a ser o grupo e a fila.
+
+### Como foi conferido
+
+`tests/town.ts` joga uma partida de 61 peças em cada tema e simula a vida: ninguém dentro de casa, tronco ou água (limite de 0,5% das amostras; o medido é de até 0,25% para gente e 0,13% para bichos, contando o ponto desenhado e com a pegada dos kits medida por conta própria do teste), ninguém salta de lugar, a rua não fica vazia, cada vaga de lote tem um dono só, e a virada de era não deixa gente dentro das casas novas. O destino de todo barco e carroça é alcançável borda a borda, e nenhum fica preso em 208 nascimentos por tema, no plano e com as casas em níveis. A peça refeita não muda a altura de quem está na via, conversa interrompida não perde o caminho de casa e de noite nenhum rebanho anda.
+
+A primeira revisão do PR #303 achou cinco defeitos que o teste não pegava (barco preso, tronco sem pegada, altura do dique, rebanho à noite, conversa interrompida) e o Centro fora da grade; os seis foram corrigidos, com teste.
+
+### O que ficou de fora
+
+- Não foi medido em placa de vídeo: `vida=base` entrou na série `?bench=chaves` e no `ROTEIRO-RTX.md`.
+- O trem ainda troca de sentido na ponta da linha sem manobra, e dois trens em sentidos opostos na mesma linha se atravessam (como antes). Barco ou carroça que espera mais de 14 s atrás de outro passa por ele.
+- Ressalvas da segunda revisão, para a leva 2: quem está parado não acompanha o chão que muda de altura até voltar a andar; o portal da estrada fecha o vão, e a gente dá a volta por fora; o barco dá um tranco de até 0,04 em algumas meias-voltas; `Town.spot` desfaz o encaixe fluido duas vezes por bicho.
+- As obras de paisagem (viaduto dos Alpes, Muralha) não entram na grade de caminhos: passam por cima do chão de várias peças. O pódio das outras maravilhas entra.
+- A forma das figuras é da frente das figuras; chuva, vento e luz têm a delas.
+
+### Como ver
+
+`?vida=base` (ou `#vida=base`) devolve o movimento de antes. Capturas: `__elenco(40)` enche a rua, `__morador(i, zoom)` e `__rebanho(i, zoom)` levam a câmera até alguém.
