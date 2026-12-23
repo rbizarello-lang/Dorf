@@ -124,7 +124,9 @@ const WARM_FRAMES = 2;
 /** Quadros de folga entre uma malha e outra no preparo da base de maquete (`World.prepareMiniatura`). */
 const MINI_REST = 4;
 /** Quadros de jogo antes de começar a preparar os kits que ainda não apareceram (`World.warmKits`). */
-const KIT_WARM_DELAY = 45;
+const KIT_WARM_DELAY = 20;
+/** Quadros de folga entre um kit preparado e o próximo: a compilação em si não segura o quadro, e a lista tem de acabar logo. */
+const KIT_REST = 1;
 /** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
 const TREE_CLOSE = 9.5;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
@@ -2241,6 +2243,7 @@ export class World {
     this.kitStep?.done();
     this.kitStep = null;
     this.warming = this.quality !== 'low';
+    this.preview.prepare(this.warming);
     if (!this.warming) return;
     const frames = (mesh: THREE.Mesh | null, n: number) => new Promise<void>((done) => (this.kitStep = { mesh, frames: n, done }));
     const work = async () => {
@@ -2262,7 +2265,7 @@ export class World {
         mesh.visible = false;
         await compiled;
         if (run !== this.kitRun) return;
-        await frames(mesh, WARM_FRAMES + MINI_REST);
+        await frames(mesh, WARM_FRAMES + KIT_REST);
         if (run !== this.kitRun) return;
       }
     };
@@ -2274,7 +2277,7 @@ export class World {
   private stepWarmKits() {
     const s = this.kitStep;
     if (!s) return;
-    const on = !!s.mesh && s.frames > MINI_REST;
+    const on = !!s.mesh && s.frames > KIT_REST;
     if (s.mesh) s.mesh.visible = on;
     // A sombra é refeita nesses quadros, para o programa dela também nascer aqui.
     if (on && s.mesh!.castShadow) this.shadowClock = Math.max(this.shadowClock, 0.25);

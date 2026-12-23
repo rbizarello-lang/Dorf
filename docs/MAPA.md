@@ -38,6 +38,7 @@ src/themes/      temas como DADOS
 src/render/
   gpu.ts         cria o WebGPURenderer (WebGPU ou WebGL2); `onGraphicsLost` avisa quando a placa de vídeo cai (dispositivo do WebGPU ou contexto do WebGL2 perdido), e o `main.ts` mostra o cartão de parada (`halt`: diz o que houve e oferece recarregar; o mesmo cartão abre depois de `FRAME_FAILS` quadros seguidos com erro)
   warmKits.ts    malhas sem tamanho que deixam prontos os materiais que uma peça ainda vai mostrar: um kit de cada formato (8 a 10 por tema), o chão, a água, a cachoeira e, no mapa, os enfeites e os efeitos da jogada; `World.warmKits` as compila no mapa e `PreviewView.warm` na pilha, em segundo plano (tests/warm-kits.ts)
+  orphanBuilds.ts tira do cache do three a montagem de material que terminou depois de o material ser descartado (troca de nível no meio do preparo em segundo plano): ela traria de volta a sombra antiga (tests/orphan-builds.ts)
   keepPrograms.ts guarda numa fila curta os programas de shader que ficaram sem uso, para o three não compilar o mesmo texto de novo na jogada seguinte (trocado em `_pipelines`, interno do three, em gpu.ts; tests/keep-programs.ts)
   retire.ts      descarte adiado de malhas: `retire(malha)` guarda a malha que saiu da cena e `sweepRetired()` (uma vez por quadro, no `World.tick`) chama o `dispose()` dela alguns quadros depois (ver a invariante 10, em `docs/INVARIANTES.md`)
   materials.ts   materiais em TSL: chão, água, kits instanciados (vento, plantações, janelas), pergaminho do vazio (terra incógnita); uniformes U

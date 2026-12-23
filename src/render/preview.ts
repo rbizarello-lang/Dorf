@@ -11,6 +11,7 @@ import { U } from './materials';
 import { MAGRA } from './magra';
 import { NIGHT_FRAME, goldenAmount } from './nightLight';
 import { TILE_T, tc, type BuildOpts, type TileBuild } from './tileBuilder';
+import { OrphanBuild } from './orphanBuilds';
 import { TULIP_AXIS_X, TULIP_AXIS_Z } from './tulipFields';
 import { dropWarm, warmMeshes } from './warmKits';
 
@@ -186,24 +187,35 @@ export class PreviewView {
     this.def = null;
     this.build = null;
     this.setFieldPose(null);
-    dropWarm(this.warmed);
-    this.warmed = [];
-    this.warmIn = WARM_DELAY;
-    this.warming = true;
   }
 
-  /** O renderizador da pilha é outro, com programas próprios: sem isto, o kit que estreia no topo dela compilava no meio da jogada. */
+  /**
+   * O renderizador da pilha é outro, com programas próprios: sem isto, o kit que estreia no topo dela compilava no meio da jogada. O
+   * `World` chama a cada mapa, tema ou nível novo; na Baixa (`on` falso) nada é preparado, como no mapa.
+   */
+  prepare(on: boolean) {
+    dropWarm(this.warmed);
+    this.warmed = [];
+    this.warmIn = on ? WARM_DELAY : 0;
+    this.warming = on;
+  }
+
   private async warm() {
     const meshes = (this.warmed = warmMeshes(this.lib, false));
-    for (const mesh of meshes) {
-      this.scene.add(mesh);
-      mesh.visible = true;
-      const compiled = this.renderer.compileAsync(mesh, this.cam, this.scene);
-      mesh.visible = false;
-      await compiled;
-      if (meshes !== this.warmed) return;
+    try {
+      for (const mesh of meshes) {
+        this.scene.add(mesh);
+        mesh.visible = true;
+        const compiled = this.renderer.compileAsync(mesh, this.cam, this.scene);
+        mesh.visible = false;
+        await compiled;
+        if (meshes !== this.warmed) return;
+      }
+    } catch (e) {
+      // A troca de nível descarta o material no meio e chama `prepare` de novo.
+      if (!(e instanceof OrphanBuild)) console.warn('Pilha sem preparo', e);
     }
-    this.warming = false;
+    if (meshes === this.warmed) this.warming = false;
   }
 
   /** Troca a peça mostrada (com uma pequena queda) e ajusta a altura da pilha. */
@@ -290,7 +302,7 @@ export class PreviewView {
     }
     const rw = this.rw, rh = this.rh;
     if (rw < 4 || !this.tile) return;
-    if (this.warmIn > 0 && --this.warmIn === 0) void this.warm().catch((e) => (console.warn('Pilha sem preparo', e), (this.warming = false)));
+    if (this.warmIn > 0 && --this.warmIn === 0) void this.warm();
     this.time += dt;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (rw !== this.w || rh !== this.h) {

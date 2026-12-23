@@ -20,7 +20,7 @@ RTX 3060 do Roger, WebGPU, navegador isolado do aplicativo do Claude (Chrome 156
 | Holanda, Ultra, 1.000 peças | 32 | 13,3 | 30,3 | 35,4 |
 | Capadócia, Ultra, 1.000 peças | 31 | 13,0 | 30,7 | 35,4 |
 
-- **Nenhuma mudança visual de dezembro pesa.** Nos três temas, desligar uma chave por vez (falésias, serras, nuvens, chão da vila, detalhe longe, figuras, moradores, clima, vento, luz) muda a GPU em até ~0,6 ms (o padrão repetido no fim da série variou 0,1 ms). As que têm um custo pequeno, mas igual nos três temas, são o clima e a fumaça (`ar`, 0,3 a 0,6 ms) e a luz de pintor (`arte`, até 0,5 ms). Não há o que voltar atrás.
+- **Nenhuma mudança visual de dezembro pesa.** Nos três temas, desligar uma chave por vez (falésias, serras, nuvens, chão da vila, detalhe longe, figuras, moradores, clima, vento, luz) muda a GPU em até ~0,6 ms (o padrão repetido no fim da série variou 0,1 ms). As que têm um custo pequeno, mas igual nos três temas, são o clima e a fumaça (`ar`, 0,3 a 0,6 ms), o chão da vila (`vilachao`, 0,3 a 0,4 ms) e a luz de pintor (`arte`, até 0,5 ms). Não há o que voltar atrás.
 - **A reconstrução do 4K é o maior ganho:** sem ela (`taau=0`) a GPU sobe de 13,0 para 20,4 ms na Holanda e o jogo cai para 46 quadros por segundo.
 - **Os ensaios desligados** (`lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom`) não dão ganho mensurável com 300 peças em 4K: ficam desligados.
 - **1080p, 61 peças, Capadócia:** Clássico na Alta 5,2 ms, contra 5,1 em 05/12. O jogo não ficou mais pesado nessa tela.
@@ -30,7 +30,7 @@ RTX 3060 do Roger, WebGPU, navegador isolado do aplicativo do Claude (Chrome 156
 
 - **Pôr uma peça** dava um quadro de 33 a 317 ms numa aba limpa com 18 peças, e até 433 ms com 300 ([jogada a jogada](rtx-2026-12-23/pouso.md)). Cada pico coincide com programas de shader compilados naquela jogada: a água e a sombra da peça que cai, refeitas sempre, e o material de cada kit que estreia. O PR #318 tira as compilações da jogada (`docs/DESEMPENHO.md`). **Se o tranco some com elas, só a placa diz, depois do merge.**
 - **A aba cansada engana a bancada.** Depois de umas 70 páginas na mesma aba a memória JS viva estava em 880 MB e a limpeza do navegador parava o quadro por 2,6 s; numa aba nova são ~90 MB, e a mesma limpeza não passou de 24 ms. (Lido com uma sonda à parte, na página aberta; não está nas tabelas.) Parte dos picos das últimas séries é isso, e não o jogo: os "piores quadros" de 23/12 não servem de referência. A GPU mediana não é afetada.
-- **Ultra, pausas de 1,5 a 1,9 s de 05/12:** não apareceram. Capadócia: pior quadro de 33,5 ms, 33,4 no zoom. Holanda em aba nova: 33,4 e 33,5. Uma rodada da Holanda com a aba cansada tinha dado 983 ms no zoom.
+- **Ultra, pausas de 1,5 a 1,9 s de 05/12:** não apareceram. Capadócia: pior quadro de 33,5 ms, 33,4 no zoom. Holanda em aba nova: 33,4 e 33,5. Uma rodada anterior da Holanda tinha dado 983 ms no zoom; ela foi a primeira abertura depois da publicação e veio no fim de muitas páginas na mesma aba, e a medida não separa as duas causas.
 - **Chuva, neblina, Maquete e Auto:** [`parte-2.md`](rtx-2026-12-23/parte-2.md). A chuva custa até 2,1 ms e o jogo segue a 60. A Maquete liga sem engasgo no WebGPU; no WebGL2 do Ultra ainda há pausas de até 467 ms.
 
 ### O que otimizar, em ordem

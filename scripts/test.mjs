@@ -47,7 +47,7 @@ const ALL = [
   ['fluidroute'],
   ['vbuf'],
   ['keep-programs'],
-  ['warm-kits'],
+  ['orphan-builds'], ['warm-kits'],
   ['flora'],
   ['figuras'],
   ['town'],

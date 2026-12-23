@@ -16,6 +16,7 @@ import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js';
 import { arteBuild } from './arte';
 import { LUT_N } from './lut';
 import { indirectShare, ssrMask, U } from './materials';
+import { OrphanBuild } from './orphanBuilds';
 import { sharpTaau } from './taau';
 
 // Pós-processamento por perfil de qualidade, montado como um grafo de nós (RenderPipeline).
@@ -754,7 +755,10 @@ export function buildPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
         renderer.setMRT(mrt);
         renderer.setRenderTarget(target);
       }
-      await done;
+      // Material descartado no meio (troca de nível): quem chamou segue, e o primeiro desenho monta o novo.
+      await done.catch((e: unknown) => {
+        if (!(e instanceof OrphanBuild)) throw e;
+      });
     },
     gi: cfg.gi,
     temporal: cfg.aa === 'traa',

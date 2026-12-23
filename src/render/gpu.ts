@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GpuInfo } from './gpuTier';
 import { keepPrograms } from './keepPrograms';
+import { dropOrphanBuilds } from './orphanBuilds';
 
 // Criação do renderizador: WebGPU quando o navegador oferece, WebGL2 nos demais
 // (o three.js troca de backend sozinho; os materiais TSL compilam para os dois).
@@ -77,6 +78,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, forceWebGL: bool
   await renderer.init();
   instancesAsAttributes(renderer);
   keepPrograms(renderer);
+  dropOrphanBuilds(renderer);
   const backend: Backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
   return { renderer, backend };
 }

@@ -22,12 +22,12 @@ import { TILE_T, WATER_Y, tc } from './tileBuilder';
 // O instante em que saem (`World.placeFx`, o contato da queda) continua no `World`.
 
 /** Realce do encaixe ligado (padrão); `?realce=0` o desliga, para capturas antes e depois com o mesmo build. */
-/** O material dos anéis e dos fios de luz: cada malha tem o seu (a cor e a força mudam), todos com o mesmo programa. */
-const glowMaterial = () => new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
 let seamOff = false;
 export const setSeamOff = (on: boolean) => {
   seamOff = on;
 };
+/** O material dos anéis e dos fios de luz: cada malha tem o seu (a cor e a força mudam), todos com o mesmo programa. */
+const glowMaterial = () => new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
 const WHITE_C = new THREE.Color('#ffffff');
 
 /** O que os efeitos leem e pedem ao `World`. */

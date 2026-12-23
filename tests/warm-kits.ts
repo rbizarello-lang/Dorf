@@ -17,14 +17,23 @@ const lib = new Lib();
 const sizes: string[] = [];
 for (const theme of THEMES) {
   lib.applyTheme(theme);
-  const shape = (key: string) => {
-    const g = instGeometry(lib.geo(key)!, 1);
+  const shape = (key: string, geo: THREE.BufferGeometry = lib.geo(key)!) => {
+    const g = instGeometry(geo, 1);
     const names = Object.keys(g.attributes).sort().map((n) => `${n}:${(g.attributes[n] as THREE.BufferAttribute).itemSize}:${(g.attributes[n] as THREE.BufferAttribute).normalized}`);
     return [lib.material(key).id, !!g.index, ...names].join(' ');
   };
-  const plan = warmPlan(lib), planned = new Set(plan.map(shape));
+  const plan = warmPlan(lib), planned = new Set(plan.map((key) => shape(key)));
   ok(planned.size === plan.length, `${theme.id}: a lista repete formato`);
-  for (const key of lib.geos.keys()) if (lib.geo(key)) ok(planned.has(shape(key)), `${theme.id}: o kit ${key} compilaria na estreia`);
+  // As outras eras e as versões de longe e de perto trocam a geometria do lote com a partida aberta: o formato tem de ser um dos preparados.
+  for (let era = 0; era < 4; era++) {
+    lib.setEra(era);
+    for (const key of lib.geos.keys()) {
+      for (const [name, geo] of [['jogo', lib.geo(key)], ['longe', lib.farGeo(key)], ['perto', lib.closeGeo(key)]] as const) {
+        if (geo) ok(planned.has(shape(key, geo)), `${theme.id}, era ${era}: o kit ${key} (${name}) compilaria na estreia`);
+      }
+    }
+  }
+  lib.setEra(0);
   // Cada formato custa um programa e uns quadros na abertura: a lista crescer muito é sinal de atributo solto num kit.
   ok(plan.length <= 14, `${theme.id}: ${plan.length} formatos de kit, esperados até 14`);
   sizes.push(`${theme.id} ${plan.length}`);

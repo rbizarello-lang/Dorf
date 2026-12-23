@@ -132,10 +132,12 @@ const BUDGET = {
   base: {
     // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
     // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
-    'programas de shader': [59, 68],
+    // 64 desde 23/12/2026 (#318): os formatos de kit, a cachoeira e os efeitos que ainda não apareceram compilam em segundo plano
+    // (`World.warmKits`), não na jogada em que estreiam, e a medida espera o preparo acabar. A partida longa chegava aos mesmos.
+    'programas de shader': [64, 72],
     // Montagens de material vivas no renderizador do mapa (22/12/2026, `kitMesh.ts`): os lotes do mesmo material dividem uma. Se
     // crescer com o número de lotes, algum voltou a ser `THREE.InstancedMesh` ou o three mudou a chave do cache.
-    'montagens de material': [56, 64],
+    'montagens de material': [62, 70],
     'draw calls': [160, 168],
     'triângulos desenhados': [328934, 378000],
     'instâncias': [15920, 18300],
@@ -154,7 +156,7 @@ const BUDGET = {
   // triângulos dobram: a troca para a forma leve (árvores, lavoura, metade fina) vale pelo zoom, para o tabuleiro inteiro, e o mapa de
   // sombra cobre o tabuleiro todo; é a próxima folga a buscar, não um defeito deste teste.
   alta300: {
-    'programas de shader': [58, 67],
+    'programas de shader': [63, 72],
     'draw calls': [185, 213],
     'triângulos desenhados': [1557574, 1791000],
     'instâncias': [31973, 36800],
@@ -239,9 +241,13 @@ const watchGroundShader = () => {
   window.__groundShader = () => seen;
 };
 
+// O preparo dos materiais em segundo plano (`warmKits.ts`) recomeça a cada mapa refeito: quem conta programas espera ele acabar.
+const warmed = (page, errors = null) => page.waitForFunction(() => { const w = window.__warming(); return !w.mapa && !w.pilha; }, null, { timeout: TIMEOUT }).catch(() => (errors ? errors.push('o preparo dos materiais não terminou (warmKits.ts)') : console.log('  aviso: o preparo dos materiais não terminou')));
+
 // Espera a cena assentar: a câmera parada e as filas das Encostas e da Paisagem viva vazias (as peças refeitas mudam instâncias e
 // triângulos). O raio do entorno que ainda anda (`vazio`) não muda o que se conta: com 300 peças ele leva mais de um minuto.
 async function settle(page) {
+  await warmed(page);
   for (let i = 0; i < 60; i++) {
     const idle = await page.evaluate(() => ['', 'vazio'].includes(window.__stats?.settling) && (window.__pending?.().queue ?? 0) === 0);
     if (idle) return;
@@ -418,6 +424,7 @@ for (const c of chosen) {
   }
   if (c.taau && stats?.tiles >= want(c) && !errors.length) {
     const draw = (n) => page.evaluate((k) => new Promise((r) => { let i = 0; const f = () => (++i >= k ? r() : requestAnimationFrame(f)); f(); }), n);
+    await warmed(page, errors);
     const full = await page.evaluate(() => window.__resScale(1));
     await draw(4);
     const before = await page.evaluate(() => window.__programs());
@@ -429,6 +436,7 @@ for (const c of chosen) {
     console.log(`  taau: quadro ${low.w}×${low.h}, cena a ${Math.round(low.upscale * 100)}%, ${made} programas novos`);
   }
   if (c.celular && stats?.tiles >= want(c) && !errors.length) {
+    await warmed(page, errors);
     const full = await page.evaluate(() => window.__resScale(1));
     await page.waitForTimeout(2000);
     const before = await page.evaluate(() => window.__programs());
@@ -480,6 +488,7 @@ for (const c of chosen) {
         last = n;
       }
     };
+    await warmed(page, errors);
     // Programas e quadros até a base aparecer, lidos a cada quadro. O tempo do SwiftShader não diz nada de uma placa; a ordem diz.
     await page.evaluate(() => {
       const from = window.__programs(), m = (window.__miniPrep = { made: 0, frames: 0, total: 0 });
@@ -503,6 +512,7 @@ for (const c of chosen) {
     if (!(on.r > 3) || on.pref !== '1') errors.push(`a opção Maquete não ligou a base (${JSON.stringify(on)})`);
     // Na Alta o foco da Maquete é um uniforme (ponto 4 da auditoria): desligar e ligar de novo não compila programa nenhum.
     // Antes cada troca refazia o pós e compilava de 20 a 40 programas, sem reaproveitar os de antes.
+    await warmed(page, errors);
     const p1 = await progs();
     await toggle();
     await page.waitForTimeout(2500);
@@ -600,7 +610,7 @@ for (const c of chosen) {
   }
   if (c.zoomUltra && stats?.tiles >= want(c) && !errors.length) {
     // Espera o preparo dos materiais (`warmKits.ts`) e a contagem parar (o aquecimento de perto e os lotes do mapa recém-montado).
-    await page.waitForFunction(() => { const w = window.__warming(); return !w.mapa && !w.pilha; }, null, { timeout: TIMEOUT }).catch(() => errors.push('o preparo dos materiais não terminou (warmKits.ts)'));
+    await warmed(page, errors);
     let last = -1;
     for (let i = 0; i < 30; i++) {
       await page.waitForTimeout(2000);
