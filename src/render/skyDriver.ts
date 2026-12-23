@@ -57,6 +57,9 @@ const TIMES_OF_DAY: readonly string[] = ['dawn', 'aurora', 'day', 'golden', 'dus
 const SLOT_MOON = new THREE.Color('#b9c8ee');
 /** Estudo da luz: quanto a laje das casas vazias escurece à noite sobre o entorno seco escuro (`NIGHT_DEEP.land`). */
 const SLOT_DEEP = 0.7;
+/** Grade de `Theme.surroundGrid`: quanto o traço escurece com o sol baixo, e a cor dele ao luar. */
+const GRID_LOW = 0.35;
+const GRID_MOON = new THREE.Color('#7381ad');
 /** Escurecimento da laje de dia sobre fundo claro (D57): multiplica o `fill` do entorno, mais nos canais azul e verde (quente). */
 const SLOT_DAY = new THREE.Color(0.74, 0.68, 0.6);
 /** O mesmo sobre areia e chapada: o fundo ali tem textura e é escuro em partes, então a laje precisa de mais corpo. */
@@ -501,7 +504,7 @@ export class SkyDriver {
     // Entorno ao luar: o mar mais fundo, e a areia, a chapada e o pergaminho mais escuros que o chão do tabuleiro e frios, para o
     // entorno não ser a maior mancha clara da noite.
     this.h.voidU.seaDim.value = 1 + ((N?.sea ?? 1) - 1) * nightK;
-    const land = N?.land ?? 1;
+    const land = (N?.land ?? 1) * (U.campo.value ? this.h.theme?.surroundLook?.night ?? 1 : 1);
     this.h.voidU.landDim.value.setRGB(1 + (land * LAND_MOON[0] - 1) * nightK, 1 + (land * LAND_MOON[1] - 1) * nightK, 1 + (land * LAND_MOON[2] - 1) * nightK);
     // Com a chave compilada roda sempre: desligar tudo ao vivo (`__arte('')`) zera a tabela e a sombra fria.
     if (arteBuild.compiled) this.applyArtSky(s, nightK);
@@ -516,11 +519,15 @@ export class SkyDriver {
     else this.h.slotMat.color.copy(s.fill).multiply(sand ? SLOT_DAY_SAND : SLOT_DAY);
     // Sobre as dunas menos saturadas, a cor antiga da mira se confundia com a areia.
     if (boardClarity && sand && !this.h.voidU.cap.value) this.h.slotMat.color.multiplyScalar(0.63 + 0.37 * s.night);
+    const grid = sea ? undefined : this.h.theme?.surroundGrid;
     // O anel de foco branco pesava sobre fundo claro (D57): mais leve onde o entorno é claro (mede o `fill` da hora, então à noite volta ao normal).
     this.h.hoverLight = sea ? 0 : THREE.MathUtils.smoothstep(0.2126 * s.fill.r + 0.7152 * s.fill.g + 0.0722 * s.fill.b, 0.45, 0.75);
     this.h.slotMat.color.lerp(SLOT_MOON, s.night * (sand ? 0.3 : sea ? 0.5 : 0.55));
     // Com o entorno seco escuro da noite funda, a laje clara de antes vira a coisa mais clara em volta: desce junto, sem sumir.
     if (!sea && N?.land) this.h.slotMat.color.multiplyScalar(1 - (1 - SLOT_DEEP) * nightK);
+    // Entorno claro (`Theme.surroundGrid`): o traço acompanha o chão, que escurece com o sol baixo, e vira luar só com a noite fechada.
+    // Saindo do `fill`, ele cruzava o tom do chão no amanhecer, no pôr do sol e à noite, e a grade sumia.
+    if (grid) this.h.slotMat.color.set(grid).multiplyScalar(1 - GRID_LOW * Math.min(1, s.night / 0.35)).lerp(GRID_MOON, THREE.MathUtils.smoothstep(s.night, 0.5, 0.95));
     // Nanquim dos carimbos: a tinta do tema diluída no papel.
     if (this.h.theme) this.h.stampMat.color.set(this.h.theme.ui.ink).lerp(s.fill, 0.5);
     // Sobre o mar e a areia as casas livres são só uma sombra leve: o fundo já é cenário, não papel. À noite o mar sobe a 0,7 (escuro,
@@ -531,6 +538,7 @@ export class SkyDriver {
     if (sea && ARTE_ON.has('entorno')) this.h.slotMat.opacity *= 1 - 0.25 * (1 - nightK);
     // Em mancha (Terra contínua) o centro do disco ficava quase opaco (0,55 × 1,8) e lia como algodão: agora mais fraco e tingido pelo entorno.
     // No hexágono `slotAlpha` é a própria opacidade do material (`slotHex` desenha o contorno e o preenchimento a partir dela).
+    if (grid) this.h.slotMat.opacity = 0.55 - 0.2 * s.night;
     slotAlpha.value = this.h.slotMat.opacity * (this.h.fluid ? 1.15 : 1);
     this.h.inflMat.color.set('#e0981c');
     this.h.sun.color.copy(s.sun);

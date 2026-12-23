@@ -665,6 +665,8 @@ interface SurroundLook {
   leaves?: boolean;
   /** Quanto as formas rolam, em formas por segundo (bancos de névoa). */
   drift?: number;
+  /** Quanto o entorno escurece à noite além do resto (1 = como sempre): chão claro de dia ficava claro demais ao luar. */
+  night?: number;
   /** Só no pergaminho: a cor do lugar que o papel ganha em aquarela longe da costa. */
   wash?: string;
 }
@@ -688,6 +690,11 @@ export interface Theme {
   surround?: 'mar' | 'pergaminho' | 'areia' | 'chapada';
   /** O lugar pintado no entorno seco (areia, chapada e pergaminho); sem o campo, o chão liso de antes. O mar não lê. */
   surroundLook?: SurroundLook;
+  /**
+   * Traço da grade das casas vazias sobre um entorno claro (só fora do mar): esta cor de dia, escurecida no amanhecer e no pôr do
+   * sol, e um traço claro de luar à noite. Sem o campo, a grade sai do `voidFill` da hora, que some num chão mais claro que ele.
+   */
+  surroundGrid?: string;
   sun: string;
   sunIntensity: number;
   sunDir: [number, number, number];
