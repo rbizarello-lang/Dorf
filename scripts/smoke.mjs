@@ -415,7 +415,7 @@ for (const c of chosen) {
     });
     if (photo.during !== 'high' || photo.width !== 1170 || photo.drawn.w !== 1170) errors.push(`celular: a foto devia sair na Alta e do tamanho da tela (${JSON.stringify(photo)})`);
     stats = await page.evaluate(() => window.__stats);
-    // A perda escreve no console de propósito: daqui em diante só vale o que a página faz.
+    // A perda escreve no console de propósito.
     const known = errors.length;
     const lose = () => page.evaluate(() => void document.getElementById('scene').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
     const back = page.waitForEvent('load', { timeout: TIMEOUT }).then(() => true, () => false);
@@ -425,7 +425,8 @@ for (const c of chosen) {
     const again = await page.evaluate(() => window.__stats?.tiles ?? 0);
     await lose();
     const card = await page.waitForSelector('.modal.halt', { timeout: 20000 }).then(() => true, () => false);
-    errors.length = known;
+    // Só as mensagens do contexto perdido saem da conta: um erro da página que voltou é defeito.
+    errors.splice(known, errors.length, ...errors.slice(known).filter((e) => !/context lost|device lost/i.test(e)));
     if (!returned || again < want(c)) errors.push(`celular: depois de perder a placa a página devia voltar sozinha (voltou: ${returned}, peças: ${again})`);
     if (!card) errors.push('celular: a segunda perda seguida devia mostrar o cartão, sem recarregar de novo');
     console.log(`  celular: quadro ${full.w}×${full.h}, cena a ${Math.round(full.upscale * 100)}%, foto ${photo.width}×${photo.height}, voltou sozinha: ${returned}, cartão na segunda: ${card}`);

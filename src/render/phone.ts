@@ -10,8 +10,11 @@ export const PHONE = {
   dpr: 3,
   /** Pixels da cena na Alta (a do computador tem 1440p, 3,7 milhões); o quadro sai com os pixels da tela. */
   scene: 1.1e6,
-  /** Teto da densidade na Média, para onde o Auto desce se a Alta não couber. */
+  /** Média, para onde o Auto desce se a Alta não couber: teto da densidade e pixels desenhados. */
   mediumDpr: 2,
+  mediumPixels: 0.66e6,
+  /** Degrau em que o Auto chega à Média: ali ela desenha menos pixels que o último degrau da Alta, senão descer de nível pesaria mais. */
+  mediumStep: 1,
   /**
    * Degraus da resolução dinâmica: poucos e largos, porque cada troca realoca os alvos de desenho e o WebKit demora a devolver a
    * memória deles no WebGPU (WebKit 312563).

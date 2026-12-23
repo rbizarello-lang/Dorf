@@ -1,6 +1,7 @@
 // Perfil de celular da Alta (src/render/phone.ts), a sonda do teto de quadros do sistema e a resolução dinâmica do celular.
 import { DynRes } from '../src/render/dynres';
 import { CapProbe } from '../src/render/framePacing';
+import { QualityControl } from '../src/quality';
 import { PHONE, canReturn, needsWebGL, phoneLower } from '../src/render/phone';
 import { TAAU_MIN, taauSplit } from '../src/render/upscale';
 
@@ -20,6 +21,8 @@ console.log('Orçamento da cena no iPhone 16e');
     const t = taauSplit(full, PHONE.scene, r);
     return full * (t.scale * t.frame) ** 2;
   });
+  const med = 390 * 844 * Math.min(PHONE.mediumDpr ** 2, PHONE.mediumPixels / (390 * 844));
+  ok(med * PHONE.steps[PHONE.mediumStep] ** 2 < px[px.length - 1], 'o Auto chega à Média com menos pixels que no último degrau da Alta');
   ok(px.every((p, i) => i === 0 || p < px[i - 1] * 0.75), 'cada degrau tira pelo menos um quarto dos pixels da cena');
 }
 
@@ -98,10 +101,52 @@ console.log('Resolução dinâmica do celular');
   evs = run(s, 0.012, 40 * 20);
   ok(evs.length === 0 && s.step === 1, 'a conta de subidas vale para a sessão');
 
+  // Meta em 30 qps e placa a 40: o sistema já soltou o teto, e a busca pelos 60 recomeça.
+  const f = new DynRes({ steps: PHONE.steps, climbs: PHONE.climbs });
+  f.target = 30;
+  evs = run(f, 0.025, 40 * 4);
+  ok(f.target === 60 && evs.includes('down'), '25 ms por quadro com a meta em 30: volta a buscar 60 qps');
+
   // Sem opções nada muda: os degraus e a meta de sempre.
   const base = new DynRes();
   evs = run(base, 1 / 30, 40 * 6);
   ok(evs.join() === 'down,down,down,down,floor', `computador: ${evs.join(' ')}`);
+}
+
+console.log('Auto do celular de ponta a ponta (QualityControl)');
+{
+  // O navegador e o mundo de mentira: `raf` é o intervalo que o sistema entrega com o desenho parado, `draw` o do quadro desenhado.
+  Object.assign(globalThis, { document: { hidden: false, createElement: () => ({ getContext: () => null }) } });
+  let clock = 0;
+  performance.now = () => clock;
+  const play = (phone: boolean, raf: number, draw: number, seconds: number) => {
+    const log: string[] = [];
+    let skipped = 0;
+    const world = { renderer: { backend: {} }, setNativeRes() {}, setResolutionScale: (s: number) => log.push(String(s)), setQuality: (q: string) => log.push(q) };
+    const q = new QualityControl(world as never, { title: '', textContent: '' } as never, { toast() {} } as never, 'auto', true, null, null, phone, () => true);
+    q.apply('auto');
+    log.length = 0;
+    let delta = draw;
+    for (const end = clock + seconds * 1000; clock < end; ) {
+      clock += delta;
+      if (q.probing(delta)) {
+        skipped++;
+        delta = raf;
+        continue;
+      }
+      q.adapt(draw / 1000, clock);
+      delta = draw;
+    }
+    return { log: log.join(' '), skipped, live: q.live, target: q.dynres.target, scale: q.dynres.scale };
+  };
+  const eco = play(true, 33.3, 33.3, 60);
+  ok(eco.live === 'high' && eco.scale === 1 && eco.target === 30 && eco.log === '', 'Modo Pouca Energia por um minuto: Alta cheia');
+  ok(eco.skipped > 0 && eco.skipped <= 9, `e uma sonda só (${eco.skipped} quadros sem desenhar)`);
+  const slow = play(true, 16.7, 40, 60);
+  ok(slow.live === 'medium' && slow.scale === 0.64 && !slow.log.includes('low'), `placa lenta por um minuto: para na Média (${slow.log})`);
+  ok(slow.skipped > 0 && slow.skipped <= 9, `e uma sonda só (${slow.skipped} quadros sem desenhar)`);
+  const pc = play(false, 33.3, 33.3, 60);
+  ok(pc.live === 'low' && pc.skipped === 0, 'sem a chave: a conduta de sempre, sem sonda');
 }
 
 if (fails) {

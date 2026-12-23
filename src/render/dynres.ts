@@ -34,8 +34,8 @@ type DynResEvent = 'down' | 'up' | 'floor' | null;
 
 /** Limiares da média (segundos por quadro) para cada meta: acima de `slow` é lenta, abaixo de `fast` é folgada. */
 const TARGETS = { 60: { slow: 1 / 54, fast: 1 / 57 }, 30: { slow: 1 / 27, fast: 1 / 28.5 } } as const;
-/** Com a meta em 30 qps, uma janela mais rápida que isto mostra que o sistema soltou o teto. */
-const FREED = 1 / 45;
+/** Com a meta em 30 qps, uma janela mais rápida que isto mostra que o sistema soltou o teto: sob ele a média nunca fica abaixo de 33 ms. */
+const FREED = 1 / 32;
 
 /** O que o celular muda (`phone.ts`); sem opções valem os degraus e a conduta do computador. */
 interface DynResOptions {
@@ -75,8 +75,9 @@ export class DynRes {
     return this.steps[this.step];
   }
 
-  reset() {
-    this.step = 0;
+  /** Recomeça a conta (troca de nível, foto, vídeo), na resolução cheia ou no degrau `step`. A meta fica: o teto do sistema não mudou. */
+  reset(step = 0) {
+    this.step = step;
     this.times.length = 0;
     this.grace = 1;
     this.slowRun = this.fastRun = 0;

@@ -14,9 +14,9 @@ Pedido do Roger em 22/12/2026: versão para celular que preserve a qualidade gr�
 
 ## O que a chave faz
 
-- **Imagem** (`World.resize`, `src/render/phone.ts`): a Alta desenha 1,1 milhão de pixels de cena e o TAAU que já existe para o 4K a leva aos pixels da tela. A Média, para onde o Auto pode descer, vai a densidade 2. As formas de longe trocam nas distâncias de sempre, não nas da placa forte.
+- **Imagem** (`World.resize`, `src/render/phone.ts`): a Alta desenha 1,1 milhão de pixels de cena e o TAAU que já existe para o 4K a leva aos pixels da tela. A Média, para onde o Auto pode descer, desenha até 0,66 milhão, e ele chega a ela com menos pixels que no último degrau da Alta. As formas de longe trocam nas distâncias de sempre, não nas da placa forte.
 - **Auto** (`QualityControl`, `DynRes`, `CapProbe`): começa na Alta, tem degraus de 100%, 82% e 64%, sobe de volta uma vez só por sessão e para na Média. A Baixa continua no menu.
-- **Modo Pouca Energia:** com quadros de 30 qps ou menos, a sonda deixa de desenhar por oito quadros antes de tirar resolução. Se eles continuam chegando a cada 33 ms, a meta vira 30 qps; se chegam a cada 16,7 ms, a placa é lenta e a resolução desce. Volta a 60 qps quando o sistema solta o teto.
+- **Modo Pouca Energia:** com quadros de 30 qps ou menos, a sonda deixa de desenhar por oito quadros antes de tirar resolução. Se eles continuam chegando a cada 33 ms, a meta vira 30 qps; se chegam a cada 16,7 ms, a placa é lenta e a resolução desce. Volta a 60 qps na primeira janela com média abaixo de 31 ms.
 - **iOS:** WebGL2 no WebKit sem `WebTransport` (entrou no Safari 26.4, como as correções); a página recarrega sozinha depois de perder a placa, no máximo uma vez a cada dois minutos; foto do tamanho da tela e vídeo em 1080p, na Alta.
 
 ## Medidas (WebGL2 por software, Holanda, semente 4, 46 peças, 390×664 com densidade 3)
@@ -34,4 +34,5 @@ Com o `requestAnimationFrame` limitado a 30 qps no navegador de teste, 36 s de j
 
 - **Medir num iPhone 16e.** A estimativa é de 35 a 55 qps, com pouca confiança. Num aparelho: `https://rbizarello-lang.github.io/Dorf/?bench=classico&benchlevel=high&celular=1`, esperar a tabela, tocar em Copiar.
 - Se a medida ficar abaixo de 45 qps, baixar `PHONE.scene` (1,1 milhão) antes de mexer em efeitos.
+- O aplicativo instalado na Tela de Início abre sem a chave (`start_url: './'`): ele só ganha o perfil quando for o padrão.
 - Fora desta leva: convite para instalar na Tela de Início e mapas grandes de perto.

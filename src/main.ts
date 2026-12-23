@@ -232,6 +232,8 @@ function returnAlone(): boolean {
   const go = () => {
     if (document.hidden) return;
     document.removeEventListener('visibilitychange', go);
+    // A conta dos dois minutos vale a partir da volta: a placa pode ter caído bem antes, com a aba escondida.
+    sessionStorage.setItem(KEY, String(Date.now()));
     location.reload();
   };
   document.addEventListener('visibilitychange', go);
@@ -1661,7 +1663,7 @@ function photoFrame(): PhotoFrameSpec | null {
 
 let paintingQuadro = false;
 /**
- * O quadro de fim de partida (C5, atrás de `?quadro`): a foto da ilha em 4K, sem moldura, pintada no estilo do tema
+ * O quadro de fim de partida (C5, atrás de `?quadro`): a foto da ilha em 4K, sem moldura, (com `?celular=1`, do tamanho da tela), pintada no estilo do tema
  * e posta na folha dele. A pintura leva alguns segundos na CPU; o aviso sai antes, enquanto a foto assenta.
  */
 async function saveQuadro() {
@@ -2162,7 +2164,7 @@ function answerLinked(keep: boolean) {
     newGame();
   }
   try {
-    history.replaceState(null, '', location.pathname);
+    history.replaceState(null, '', location.pathname + (phone ? '?celular=1' : ''));
   } catch {
     /* página sem endereço próprio (prévia embutida): fica como está */
   }

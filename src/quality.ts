@@ -72,6 +72,7 @@ export class QualityControl {
   apply(mode: QualityMode) {
     this.mode = mode;
     if (mode === 'auto') this.autoLevel = this.autoStart;
+    this.dynres.target = 60;
     this.dynres.reset();
     this.world.setResolutionScale(1);
     this.world.setQuality(mode === 'auto' ? this.autoLevel : mode);
@@ -103,8 +104,8 @@ export class QualityControl {
     const lower = this.phone ? phoneLower(this.autoLevel) : LOWER[this.autoLevel];
     if (ev === 'floor' && lower !== this.autoLevel) {
       this.autoLevel = lower;
-      this.dynres.reset();
-      this.world.setResolutionScale(1);
+      this.dynres.reset(this.phone ? PHONE.mediumStep : 0);
+      this.world.setResolutionScale(this.dynres.scale);
       this.world.setQuality(this.autoLevel);
       this.hud.toast(`Qualidade ajustada para ${qualityLabel[this.autoLevel]} para manter a fluidez.`);
     }

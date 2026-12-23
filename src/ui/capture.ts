@@ -300,7 +300,7 @@ export class Capture {
       hud.toast(`Foto salva · ${r.width}×${r.height} · ${this.h.qualityLabel(r.quality)}`, 'good');
     } catch (err) {
       console.error(err);
-      hud.toast('A foto não pôde ser salva (memória de vídeo?). Tente um tamanho menor.', 'bad');
+      hud.toast(`A foto não pôde ser salva (memória de vídeo?). ${this.h.phone ? 'Tente de novo.' : 'Tente um tamanho menor.'}`, 'bad');
     } finally {
       world.timeScale = this.photoFrozen ? 0 : 1;
       this.shooting = false;

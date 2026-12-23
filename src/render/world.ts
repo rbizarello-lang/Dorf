@@ -1335,7 +1335,7 @@ export class World {
       const q = this.quality;
       const native = this.nativeRes && q === 'high';
       const dprMax = native ? (this.phone ? PHONE.dpr : NATIVE_DPR) : this.phone && q === 'medium' ? PHONE.mediumDpr : this.resBase && q === 'high' ? DPR_BASE_HIGH : DPR_MAX[q];
-      dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], dprMax, Math.sqrt((native ? NATIVE_PIXELS : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h));
+      dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], dprMax, Math.sqrt((native ? NATIVE_PIXELS : this.phone && q === 'medium' ? PHONE.mediumPixels : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h));
       if (native && postOptions.taau && (!this.fx || this.fx.includes('traa'))) {
         // A cena no orçamento de sempre da Alta (1440p; no celular, o dele) e o quadro nos pixels da tela; a resolução dinâmica tira da cena primeiro.
         const split = taauSplit(w * h * dpr * dpr, this.phone ? PHONE.scene : PIXELS.high, this.resScale);
