@@ -49,6 +49,7 @@ import { CloseTrees, MID_MAX, type CloseTreesHost } from './closeTrees';
 import { GhostLayer, type GhostHost } from './ghostLayer';
 import { SkyDriver, WEATHER, type SkyHost } from './skyDriver';
 import { flowBase, levelSig, synBase, synSig } from './pieceSig';
+import { PHONE } from './phone';
 import { INK_SOFT, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
 import { taauSplit, upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
@@ -1341,6 +1342,9 @@ export class World {
    */
   farDetail = true;
 
+  /** Perfil de celular (`?celular=1`, `phone.ts`): os tetos de densidade e o orçamento da cena são os dele. Posto antes de `setNativeRes`. */
+  phone = false;
+
   /** `?taau=0`: a Alta na resolução da tela desenha a cena inteira em cada quadro, como antes da reconstrução temporal. */
   taauOn = true;
 
@@ -1359,10 +1363,11 @@ export class World {
       h = this.canvas.clientHeight || window.innerHeight;
       const q = this.quality;
       const native = this.nativeRes && q === 'high';
-      dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], native ? NATIVE_DPR : this.resBase && q === 'high' ? DPR_BASE_HIGH : DPR_MAX[q], Math.sqrt((native ? NATIVE_PIXELS : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h));
+      const dprMax = native ? (this.phone ? PHONE.dpr : NATIVE_DPR) : this.phone && q === 'medium' ? PHONE.mediumDpr : this.resBase && q === 'high' ? DPR_BASE_HIGH : DPR_MAX[q];
+      dpr = Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE[q], dprMax, Math.sqrt((native ? NATIVE_PIXELS : this.phone && q === 'medium' ? PHONE.mediumPixels : PIXELS[q]) / (w * h)), MAX_SIDE / Math.max(w, h));
       if (native && postOptions.taau && (!this.fx || this.fx.includes('traa'))) {
-        // A cena no orçamento de sempre da Alta (1440p) e o quadro nos pixels da tela; a resolução dinâmica tira da cena primeiro.
-        const split = taauSplit(w * h * dpr * dpr, PIXELS.high, this.resScale);
+        // A cena no orçamento de sempre da Alta (1440p; no celular, o dele) e o quadro nos pixels da tela; a resolução dinâmica tira da cena primeiro.
+        const split = taauSplit(w * h * dpr * dpr, this.phone ? PHONE.scene : PIXELS.high, this.resScale);
         scale = split.scale;
         dpr *= split.frame;
       } else dpr *= this.resScale;
@@ -4050,7 +4055,7 @@ export class World {
     // Nível de detalhe: de longe, metade das plantas basta (as parcelas já têm a cor da cultura).
     // Entre 11,5 e 14,5 de distância, cada planta dessa metade afunda no chão na sua vez.
     // Ultra e Cinema guardam o detalhe fino até mais longe (a mesma conta da densidade de decoração).
-    const strong = this.nativeRes && this.farDetail && (this.quality === 'high' || this.quality === 'ultra');
+    const strong = this.nativeRes && this.farDetail && !this.phone && (this.quality === 'high' || this.quality === 'ultra');
     const reach = this.quality === 'cinema' || strong ? 1.6 : this.quality === 'ultra' ? 1.35 : 1;
     // Primavera: a metade fina das plantas (flores) fica de pé até mais longe.
     const spring = seasonIndex(U.season.value) === 0 ? 1.35 : 1;

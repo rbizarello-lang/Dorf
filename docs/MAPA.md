@@ -119,7 +119,8 @@ src/render/
   nightLight.ts  luz da noite (luar e céu) sem three.js: o `skyFor` e o teste de legibilidade leem a mesma tabela; `NIGHT_FOCUS` (a noite de diorama) e `NIGHT_DEEP` (a noite funda do estudo da luz, a padrão)
   gpuTier.ts     nível inicial do Auto pelo nome da placa de vídeo (puro); `autoStartTier` nunca devolve Ultra (o Ultra é escolha manual)
   dynres.ts      resolução dinâmica do Auto: meta de 60 qps pela média do tempo do quadro (sem soluços), duas janelas seguidas para descer ou subir um degrau de resolução antes de descer o nível (puro)
-  framePacing.ts economia de quadros (30/20 qps parado), teto do Auto em monitor de alta taxa (`capFor`, `RefreshMeter`) (puro)
+  framePacing.ts economia de quadros (30/20 qps parado), teto do Auto em monitor de alta taxa (`capFor`, `RefreshMeter`); `CapProbe`, a sonda que separa a placa lenta do teto de quadros do sistema (puro)
+  phone.ts       perfil de celular (`?celular=1`): orçamento da cena, degraus, nível mínimo do Auto, WebKit que precisa do WebGL2 e a volta sozinha depois de a placa cair (puro)
 src/video/       foto e vídeo (o modo foto e a exportação ficam em src/ui/capture.ts)
   take.ts        gravação: a pose da câmera a cada quadro e os eventos (jogadas, hora, fantasma), até 2 min
   path.ts        poses reamostradas a 60 quadros por segundo e suavizadas por um filtro gaussiano sem atraso

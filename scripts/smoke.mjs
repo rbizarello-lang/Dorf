@@ -89,6 +89,9 @@ const cases = [
   // Alta na resolução da tela (placa forte): o TAAU próprio (`src/render/taau.ts`), na escala cheia e com a cena a 2/3, sem programa novo na troca.
   { name: 'taau', q: 'theme=holanda&seed=5&auto=8&quality=high&nativa=1', backend: 'webgpu', tiles: 9, taau: true },
   { name: 'taau-webgl', q: 'theme=holanda&seed=5&auto=8&quality=high&nativa=1&webgl', backend: 'webgl2', tiles: 9, taau: true },
+  // Perfil de celular (`?celular=1`) numa tela de iPhone: o quadro nos pixels da tela, a cena no orçamento dela, a foto do tamanho da
+  // tela e a volta sozinha depois de a placa cair (uma vez; na segunda seguida fica o cartão).
+  { name: 'celular-webgl', q: 'celular=1&theme=holanda&seed=5&auto=8&quality=high&webgl', backend: 'webgl2', tiles: 9, celular: true, page: { viewport: { width: 390, height: 664 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true } },
   // No WebGL2 (a partida custa ~25 s por caso no SwiftShader) Alta e Ultra entram pela troca ao vivo,
   // que também cobre a mudança de nível com a partida aberta. Troca: qualidade pelo menu do botão e
   // hora pelo botão de hora (ciclo dawn, aurora, day, golden, dusk, night).
@@ -346,7 +349,7 @@ if (!chosen.length) {
   process.exit(1);
 }
 for (const c of chosen) {
-  const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+  const page = await browser.newPage(c.page ?? { viewport: { width: 960, height: 600 } });
   const errors = [];
   page.on('console', (m) => {
     if (c.freightDialog && m.type() === 'warning' && m.text().includes('THREE.AttributeNode: Vertex attribute')) errors.push(m.text());
@@ -354,7 +357,7 @@ for (const c of chosen) {
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('response', (r) => r.status() >= 400 && r.url().startsWith(base) && errors.push(`${r.status()} ${r.url()}`));
-  if (c.budget || c.maquete || c.zoomUltra || c.taau) await page.addInitScript(countPrograms);
+  if (c.budget || c.maquete || c.zoomUltra || c.taau || c.celular) await page.addInitScript(countPrograms);
   if (c.vbuf) await page.addInitScript(watchGroundShader);
   const t0 = Date.now();
   // A carga pode passar de 30 s (o padrão do Playwright) quando o `?auto=` monta muitas peças com as Encostas no WebGL por software:
@@ -415,6 +418,39 @@ for (const c of chosen) {
     if (full.upscale !== 1 || Math.abs(low.upscale - 2 / 3) > 1e-6 || low.w !== full.w) errors.push(`taau: a cena devia ceder sem o quadro encolher (${JSON.stringify(low)})`);
     if (made > 0) errors.push(`taau: trocar a escala compilou ${made} programas`);
     console.log(`  taau: quadro ${low.w}×${low.h}, cena a ${Math.round(low.upscale * 100)}%, ${made} programas novos`);
+  }
+  if (c.celular && stats?.tiles >= want(c) && !errors.length) {
+    const full = await page.evaluate(() => window.__resScale(1));
+    await page.waitForTimeout(2000);
+    const before = await page.evaluate(() => window.__programs());
+    const low = await page.evaluate(() => window.__resScale(0.82));
+    await page.waitForTimeout(3000);
+    const made = (await page.evaluate(() => window.__programs())) - before;
+    const scene = full.w * full.h * full.upscale ** 2;
+    if (full.w !== 1170 || full.h !== 1992 || Math.abs(scene - 1.1e6) > 1e4) errors.push(`celular: esperado o quadro de 1170×1992 com 1,1 milhão de pixels de cena (${JSON.stringify(full)})`);
+    if (low.w !== full.w || !(low.upscale < full.upscale)) errors.push(`celular: o degrau devia tirar só da cena (${JSON.stringify(low)})`);
+    if (made > 0) errors.push(`celular: trocar a escala compilou ${made} programas`);
+    const photo = await page.evaluate(async () => {
+      const { during, width, height, drawn } = await window.__photo({ size: '8k' });
+      return { during, width, height, drawn };
+    });
+    if (photo.during !== 'high' || photo.width !== 1170 || photo.drawn.w !== 1170) errors.push(`celular: a foto devia sair na Alta e do tamanho da tela (${JSON.stringify(photo)})`);
+    stats = await page.evaluate(() => window.__stats);
+    // A perda escreve no console de propósito.
+    const known = errors.length;
+    const lose = () => page.evaluate(() => void document.getElementById('scene').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    const back = page.waitForEvent('load', { timeout: TIMEOUT }).then(() => true, () => false);
+    await lose();
+    const returned = await back;
+    if (returned) await page.waitForFunction((n) => window.__stats?.tiles >= n, want(c), { timeout: TIMEOUT }).catch(() => {});
+    const again = await page.evaluate(() => window.__stats?.tiles ?? 0);
+    await lose();
+    const card = await page.waitForSelector('.modal.halt', { timeout: 20000 }).then(() => true, () => false);
+    // Só as mensagens do contexto perdido saem da conta: um erro da página que voltou é defeito.
+    errors.splice(known, errors.length, ...errors.slice(known).filter((e) => !/context lost|device lost/i.test(e)));
+    if (!returned || again < want(c)) errors.push(`celular: depois de perder a placa a página devia voltar sozinha (voltou: ${returned}, peças: ${again})`);
+    if (!card) errors.push('celular: a segunda perda seguida devia mostrar o cartão, sem recarregar de novo');
+    console.log(`  celular: quadro ${full.w}×${full.h}, cena a ${Math.round(full.upscale * 100)}%, foto ${photo.width}×${photo.height}, voltou sozinha: ${returned}, cartão na segunda: ${card}`);
   }
   if (c.maquete && stats?.tiles >= want(c) && !errors.length) {
     const toggle = () => page.evaluate(() => {

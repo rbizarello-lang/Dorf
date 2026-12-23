@@ -98,3 +98,45 @@ export function shouldRender(now: number, lastRender: number, fps: number, slack
 export function dtCap(fps: number): number {
   return fps > 0 ? 0.1 : 0.05;
 }
+
+/** Intervalos ignorados no começo da sonda (os quadros que ainda estavam na fila da placa) e quantos ela mede. */
+const PROBE_SKIP = 3;
+const PROBE_TAKE = 5;
+/** Tempo mínimo entre duas sondas (ms): cabe nele a descida inteira de uma placa lenta, que assim para uma vez só. */
+const PROBE_GAP = 10_000;
+/** Intervalo (ms) a partir do qual, sem nada desenhado, quem limita os quadros é o sistema. */
+const PROBE_CAPPED = 28;
+
+/**
+ * Distingue a placa lenta do sistema que limita os quadros. No Modo Pouca Energia o iPhone chama o `requestAnimationFrame` a 30 qps
+ * por mais folgada que a placa esteja (WebKit 215745), e o tempo do quadro sozinho não separa os dois casos. A sonda deixa de desenhar
+ * por alguns quadros: se eles continuam chegando a cada 33 ms, o teto é do sistema.
+ */
+export class CapProbe {
+  private seen = -1;
+  private taken: number[] = [];
+  private last = -Infinity;
+
+  get active(): boolean {
+    return this.seen >= 0;
+  }
+
+  /** Começa a sonda no instante `now` (ms), se a anterior já tem dez segundos; devolve se começou. */
+  start(now: number): boolean {
+    if (this.active || now - this.last < PROBE_GAP) return false;
+    this.last = now;
+    this.seen = 0;
+    this.taken.length = 0;
+    return true;
+  }
+
+  /** Um intervalo (ms) entre quadros do navegador com o desenho parado. No fim devolve se o sistema limita os quadros. */
+  push(delta: number): boolean | null {
+    if (!this.active) return null;
+    if (this.seen++ >= PROBE_SKIP) this.taken.push(delta);
+    if (this.taken.length < PROBE_TAKE) return null;
+    this.seen = -1;
+    // A mediana: um soluço no meio não vira teto.
+    return this.taken.sort((a, b) => a - b)[PROBE_TAKE >> 1] >= PROBE_CAPPED;
+  }
+}
