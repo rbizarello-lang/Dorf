@@ -8,7 +8,7 @@ import { bole, bough, crown, curve, frond, parts, rnd, tuft, type Col, type Lod,
 // arvore.ts). Um `case` por espécie; espécie sem `case` devolve null e fica com o desenho de antes.
 //
 // Ferramentas locais deste arquivo: `fan` (folha em leque dobrada em sanfona: doum e buriti), `limb` (galho barato de
-// poucas faces), `blade` (folha lanceolada solta: bambu) e `plume` (fronde com folíolos recortados na borda).
+// poucas faces), `blade` (folha lanceolada solta), `internode` e `leaflet` (gomo e folha do bambu) e `plume` (fronde com folíolos recortados na borda).
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -80,15 +80,6 @@ function limb(path: V3[], r0: number, r1: number, color: Col, lod: Lod, shade = 
   return { geo: g, color, round: lod < 2 };
 }
 
-/** Colmo ou vara de poucas faces: 4 lados no nível 0 e 3 nos outros, sem tampas. */
-function limbSimple(path: V3[], r0: number, r1: number, color: Col, lod: Lod): Part {
-  const g = sweep(path, (t) => { const r = r0 + (r1 - r0) * t; return [r, r]; }, lod === 0 ? 4 : 3, 2, [false, false]);
-  const pos = g.attributes.position as THREE.BufferAttribute, y0 = path[0][1], y1 = path[path.length - 1][1], sh = new Float32Array(pos.count);
-  for (let i = 0; i < pos.count; i++) sh[i] = 0.78 + 0.32 * THREE.MathUtils.clamp((pos.getY(i) - y0) / (y1 - y0 || 1), 0, 1);
-  g.setAttribute('shade', new THREE.BufferAttribute(sh, 1));
-  return { geo: g, color, round: false };
-}
-
 /** Folha lanceolada solta (losango dobrado na nervura): sai de `a`, aponta para `b`, `w` de largura, dobrada `bend`. */
 function blade(a: V3, b: V3, w: number, f: number, lod: Lod): Part {
   const m: V3 = [a[0] + (b[0] - a[0]) * 0.45, a[1] + (b[1] - a[1]) * 0.45, a[2] + (b[2] - a[2]) * 0.45];
@@ -98,6 +89,25 @@ function blade(a: V3, b: V3, w: number, f: number, lod: Lod): Part {
   const t: { p: [V3, V3, V3]; f: number; up?: V3 }[] = [{ p: [a, L, m], f: f * 1.05, up: [0, 1, 0] }, { p: [a, m, Rr], f: f * 1.05, up: [0, 1, 0] }, { p: [m, L, b], f: f * 0.92, up: [0, 1, 0] }, { p: [m, b, Rr], f: f * 0.92, up: [0, 1, 0] }];
   if (lod === 0) t.push({ p: [a, L, Rr], f: f * 0.6, up: [0, -1, 0] }, { p: [L, b, Rr], f: f * 0.55, up: [0, -1, 0] });
   return { geo: flat(t), color: '#fff', tint: 1 };
+}
+
+/** Gomo de bambu: tronco de cone de `a` a `b`, escuro junto ao nó de baixo e claro no alto, onde o próximo começa mais largo. */
+function internode(a: V3, b: V3, r0: number, r1: number, lod: Lod): Part {
+  const g = sweep([a, b], (t) => { const r = r0 + (r1 - r0) * t; return [r, r]; }, lod === 0 ? 5 : 3, 2, [false, false]);
+  const pos = g.attributes.position as THREE.BufferAttribute, sh = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) sh[i] = pos.getY(i) < (a[1] + b[1]) / 2 ? (lod === 0 ? 0.55 : 0.8) : 1.12;
+  g.setAttribute('shade', new THREE.BufferAttribute(sh, 1));
+  return { geo: g, color: '#9db544', tint: 0.25, round: true };
+}
+
+/** Folha estreita de `a` à ponta `b`, `w` de meia largura no terço de baixo: duas faces por cima e, com `back`, uma por baixo. */
+function leaflet(a: V3, b: V3, w: number, f: number, back: boolean): { p: [V3, V3, V3]; f: number; up: V3 }[] {
+  const m: V3 = [a[0] + (b[0] - a[0]) * 0.36, a[1] + (b[1] - a[1]) * 0.36 + w * 0.8, a[2] + (b[2] - a[2]) * 0.36];
+  const dx = b[0] - a[0], dz = b[2] - a[2], k = w / (Math.hypot(dx, dz) || 1);
+  const l: V3 = [m[0] - dz * k, m[1], m[2] + dx * k], r: V3 = [m[0] + dz * k, m[1], m[2] - dx * k];
+  const out: { p: [V3, V3, V3]; f: number; up: V3 }[] = [{ p: [a, l, r], f: f * 0.92, up: [0, 1, 0] }, { p: [l, b, r], f: f * 1.06, up: [0, 1, 0] }];
+  if (back) out.push({ p: [l, b, r], f: f * 0.62, up: [0, -1, 0] });
+  return out;
 }
 
 interface PlumeOpts {
@@ -217,45 +227,30 @@ export function palmeira(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       return out;
     }
     case 'bamboo': {
-      // Touceira cheia: nove colmos de alturas diferentes (até 0,52, perto do sugi e do akamatsu) que sobem juntos e
-      // se arqueiam para fora no alto. De perto o bambu não tem copa: a folhagem são leques de folhas lanceoladas em
-      // raminhos no alto do colmo, alternando de lado e pendendo para fora. Os nós marcam o colmo.
-      const n = 9, out: Part[] = [];
+      // Touceira de bambu: colmos que sobem quase retos, afinam e se curvam na ponta com o peso da folhagem. O que diz "bambu" são
+      // os nós: cada gomo nasce largo e escuro sobre o anel e afina, claro, até o seguinte. A folha é miúda e estreita, em
+      // raminhos que saem dos nós da metade de cima e pendem; larga e pouca, lia como trapo pendurado na vara.
+      const n = lod === 2 ? 6 : 7, out: Part[] = [];
       for (let i = 0; i < n; i++) {
-        const a = i * 2.4 + 0.3, r = 0.01 + (i % 3) * 0.013, h = 0.37 + (i % 4) * 0.045 + rnd(i, 9) * 0.03, lean = 0.08 + (i % 3) * 0.022 + rnd(i, 4) * 0.01;
+        const a = i * 2.4 + 0.3, r = 0.012 + (i % 3) * 0.014, h = 0.4 + (i % 4) * 0.045 + rnd(i, 9) * 0.03, lean = 0.1 + (i % 3) * 0.022 + rnd(i, 4) * 0.015;
         const x0 = Math.cos(a) * r, z0 = Math.sin(a) * r, dx = Math.cos(a + 0.35) * lean, dz = Math.sin(a + 0.35) * lean;
-        // O colmo sobe quase reto e só arqueia no terço de cima: o desvio cresce com t elevado a 2,1.
-        const at = (t: number): V3 => [x0 + dx * t ** 2.1, h * t, z0 + dz * t ** 2.1];
-        const w0 = 0.0095, w1 = 0.0058;
-        const stem = lod === 0 ? [at(0), at(0.35), at(0.7), at(1)] : [at(0), at(1)];
-        out.push({ ...limbSimple(stem, w0, w1, '#93aa52', lod), tint: 0.3 });
-        if (lod === 0) for (const t of [0.55]) { const p = at(t); out.push({ geo: new THREE.CylinderGeometry(0.0108 - 0.003 * t, 0.0108 - 0.003 * t, 0.005, 4, 1, true).translate(p[0], p[1], p[2]), color: '#6f8240', tint: 0.2 }); }
-        if (lod > 0) {
-          // Vista de jogo e de longe: um penacho cheio no alto (massa achatada e, no nível 1, três folhas que pendem). Na
-          // distância de jogo ele lê como a folhagem da touceira; só de perto parecia margarida, e lá entram os leques. De longe
-          // o penacho desce e sai um pouco, para ficar no meio da folhagem dos leques.
-          const p = at(0.99);
-          const lo = lod === 2 ? 1 : 0;
-          out.push(tuft(0.02, [p[0] + dx * 0.15 * lo, p[1] + 0.006 - 0.016 * lo, p[2] + dz * 0.15 * lo], 600 + i * 3, lod, { s: [1.3, 0.8, 1.3], flat: 0.12, lobes: 0.2, light: [0.8, 1.14], small: true }));
-          if (lod === 1) for (let q = 0; q < (i % 2 ? 2 : 3); q++) {
-            const b = a + (q / 3) * Math.PI * 2 + rnd(q + i, 5) * 0.8, len = 0.074 * (0.85 + rnd(q + 7, i) * 0.3);
-            out.push(blade(p, [p[0] + Math.cos(b) * len, p[1] + (q % 2 ? 0.012 : -0.002) - len * 0.6, p[2] + Math.sin(b) * len], 0.0135, 0.9 + (q % 2) * 0.2, lod));
-          }
-          continue;
-        }
-        // De perto: leques de folhas presos em raminhos no alto do colmo, [altura no colmo, folhas]. As folhas de um leque
-        // pendem quase juntas, como dedos (abertas em leque, liam como pé de pássaro). A ponta (t = 0,99) cai para fora;
-        // os outros saem de lado, alternando.
-        const out0 = Math.atan2(dz, dx);
-        const fans: [number, number][] = [[0.86, 2], [0.92, 3], [0.96, 3], [0.995, 3]];
-        fans.forEach(([t, cnt], f) => {
-          const p = at(t), tip = t > 0.95, side = (i + f) % 2 ? 1 : -1;
-          const psi = tip ? out0 : out0 + side * 0.95, o: V3 = [p[0] + Math.cos(psi) * 0.012, p[1] - 0.004, p[2] + Math.sin(psi) * 0.012];
+        const at = (t: number): V3 => [x0 + dx * t ** 2.3, h * (t - 0.07 * t ** 4), z0 + dz * t ** 2.3];
+        const w = (t: number) => 0.0088 - 0.0066 * t ** 1.4;
+        const cuts = lod === 0 ? [0, 0.16, 0.34, 0.52, 0.69, 0.85, 1] : lod === 1 ? [0, 0.6, 1] : [0, 0.9];
+        for (let k = 0; k + 1 < cuts.length; k++) out.push(internode(at(cuts[k]), at(cuts[k + 1]), w(cuts[k]) * (lod === 0 ? 1.22 : 1.1), w(cuts[k + 1]) * 0.94, lod));
+        // Raminhos: [altura no colmo, folhas]. Alternam de lado, e o da ponta segue a curva do colmo.
+        const out0 = Math.atan2(dz, dx), sprays: [number, number][] = lod === 0 ? [[0.52, 3], [0.69, 4], [0.85, 5], [0.93, 4], [1, 5]] : lod === 1 ? [[0.55, 2], [0.7, 3], [0.86, 3], [1, 4]] : [[0.66, 3], [0.96, 3]];
+        const len = [0.058, 0.068, 0.09][lod], wide = [0.0056, 0.0085, 0.0165][lod], c = at(0.8), dome: V3 = [c[0] * 0.5, c[1] - 0.05, c[2] * 0.5];
+        const tris: Parameters<typeof flat>[0] = [];
+        sprays.forEach(([t, cnt], f) => {
+          const p = at(t), tip = t > 0.95, psi = tip ? out0 : out0 + ((i + f) % 2 ? 1 : -1) * (1.25 - 0.4 * t), twig = tip ? 0.004 : 0.02;
+          const o: V3 = [p[0] + Math.cos(psi) * twig, p[1] + (tip ? 0 : 0.008), p[2] + Math.sin(psi) * twig];
           for (let q = 0; q < cnt; q++) {
-            const b = psi + (q - (cnt - 1) / 2) * 0.32 + (rnd(q + i * 5, f + 11) - 0.5) * 0.25, len = 0.064 * (0.85 + rnd(q + 7, i + f) * 0.3);
-            out.push(blade(o, [o[0] + Math.cos(b) * len * 0.85, o[1] - len * (tip ? 0.8 : 0.6), o[2] + Math.sin(b) * len * 0.8], 0.0105, 0.9 + (q % 2) * 0.2, lod));
+            const b = psi + (q - (cnt - 1) / 2) * 0.62 + (rnd(q + i * 5, f + 11) - 0.5) * 0.3, L = len * (0.8 + rnd(q + 7, i + f) * 0.4), fall = 0.42 + 0.4 * rnd(q + 3, i * 3 + f);
+            tris.push(...leaflet(o, [o[0] + Math.cos(b) * L * 0.85, o[1] - L * fall, o[2] + Math.sin(b) * L * 0.85], wide, 0.86 + rnd(q, i + f * 3) * 0.3, lod === 0));
           }
         });
+        out.push({ geo: flat(tris), color: '#fff', tint: 1, dome });
       }
       return out;
     }

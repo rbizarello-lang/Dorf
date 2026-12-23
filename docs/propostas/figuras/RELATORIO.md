@@ -60,3 +60,12 @@ Custo no smoke, 300 peças, Alta, Holanda, por software, contra a `main` com o #
 Sem chave de volta: a comparação pede o build de `6f876d0`, como no resto da vegetação desta frente. Testes novos: `flora` (a folha tem a luz da massa; a pincelada só na massa de copa) e `serra` (nenhum triângulo da montanha do túnel mistura neve e rocha, mesma área, nenhuma face virada).
 
 **Revisão independente (PR #304).** Primeira rodada pediu mudanças: a borda da janela da marca caía em cima de `tint = 1` e a interpolação ligava a pincelada em pixels soltos de fronde e agulha (pontinhos nas palmeiras do Egito, na Baixa); a janela agora tem folga dos dois lados e o `flora` cobra. A normal da moita passou a girar com ela, e o teste do túnel passou a somar as áreas com direção, que é o que mostra uma face virada. A segunda aprovou e apontou a pincelada em camuflagem na Provença; a pincelada ficou mais miúda e mais suave, e a copa voltou à casca cheia de folhas (acima), o que pediu uma terceira. Ela aprovou; com a câmera encostada numa copa clara (Capadócia, Brasil) a pincelada ainda se nota como estampa.
+
+## Terceira passada: o bambu do Oriente (23/12/2026)
+
+O Roger mandou duas capturas da mata do Oriente à noite e perguntou "Isso são Bambu?". Eram, e não liam como tal, por dois defeitos (prancha `9-bambu`):
+
+- **Cor.** O tema vive travado na primavera, e a tinta padrão da estação puxa 35% de toda copa que não é perene para o rosa-pálido. É feita para uma mata verde que muda de estação; aqui as cores já são as da primavera, e ela deixava o bambu e a azaleia cinza e o salgueiro creme. O tema agora traz `seasonLook: { 0: {} }`, que desliga essa tinta, e o bambu entrou na lista das perenes. `tests/flora.ts` cobra o campo de todo tema travado na primavera. A cerejeira fica um pouco mais rosa: é a cor que o tema já pedia.
+- **Forma.** Os colmos eram varas de quatro lados com um nó só, e as folhas, largas e poucas, se fundiam em trapos. Agora cada gomo nasce largo e escuro sobre o nó e afina, claro, até o seguinte; o colmo afina e se curva na ponta; e a folha é estreita, em raminhos que saem dos nós da metade de cima.
+
+Custo por touceira: 861, 252 e 108 triângulos (eram 882, 254 e 84). No Oriente com 300 peças na Alta, mapa inteiro, 1.312.417 triângulos contra 1.278.853 (+2,6%) e os mesmos draw calls, por software. O smoke mede a Holanda, que não tem bambu.

@@ -107,6 +107,9 @@ for (const theme of THEMES) {
     }
   }
   for (const f of theme.forest) for (const c of f.colors) ok(/^#[0-9a-f]{6}$/i.test(c), `${theme.id}: cor de copa inválida "${c}"`);
+  // Tema que vive na primavera já escolhe as cores dela: a tinta padrão da estação por cima puxava a copa verde para o rosa-pálido
+  // (no Oriente o bambu e a azaleia saíam cinza e o salgueiro, creme).
+  if (theme.season === 0) ok(!!theme.seasonLook?.[0] && !theme.seasonLook[0].std, `${theme.id}: travado na primavera sem \`seasonLook[0]\`: a tinta padrão desbota a mata`);
   // As árvores de fora da mata (fileira, praça e pomar) também precisam do lote: sem a geometria registrada, a árvore some em silêncio.
   for (const f of [...(theme.hedgerows ?? []), ...(theme.squareTree ? [theme.squareTree] : []), ...(theme.orchard ? [theme.orchard] : [])]) {
     ok(!!lib.geo(`tree:${f.geo}`) && !!lib.farGeo(`tree:${f.geo}`), `${theme.id}: tree:${f.geo}, fora da mata, sem geometria de perto ou de longe`);
