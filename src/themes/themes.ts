@@ -22,6 +22,11 @@ export const restorePalette = (themes: readonly Theme[]) => {
   for (const th of themes) if (th.paletteBefore) Object.assign(th, th.paletteBefore);
 };
 
+/** `?neve=base`: devolve a luz, os telhados e o chão de vila de antes (`Theme.neveBefore`). Vem antes de `restorePalette`, que também troca as casas. */
+export const restoreSnow = (themes: readonly Theme[]) => {
+  for (const th of themes) if (th.neveBefore) Object.assign(th, th.neveBefore);
+};
+
 /** `?bichos=base`: devolve as cores de antes dos bichos, marcos e soltos (`Theme.coresBefore`), em cópias, no próprio tema. */
 export const restoreColors = (themes: readonly Theme[]) => {
   for (const th of themes) {
