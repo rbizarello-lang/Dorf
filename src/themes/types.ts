@@ -597,6 +597,17 @@ export type WeatherKind =
   | 'pollen' // penugem e pólen flutuando, brilham contra a luz
   | 'rain'; // riscos finos e rápidos: só o clima tocável usa (nenhum tema escolhe)
 
+/**
+ * Clima próprio do lugar no botão de clima (src/render/front.ts): atravessa a ilha como a chuva e a neve. `blizzard` = nevasca,
+ * `sand` = vento de areia, `fog` = neblina rasteira. Cores opcionais: o véu [escuro, claro], o que assenta no chão e o ar dentro da frente.
+ */
+export interface OwnWeather {
+  kind: 'blizzard' | 'sand' | 'fog';
+  veil?: [string, string];
+  coat?: string;
+  air?: string;
+}
+
 /** Vida no arrozal: chance de quem planta curvado, a garça parada na água (chance e cores) e o varal de secagem do arroz maduro [madeira, palha]. */
 type PaddyLife = { planter?: number; heron?: { chance: number; colors: string[] }; racks?: [string, string] };
 
@@ -997,6 +1008,8 @@ export interface Theme {
   smoke: string;
   /** Partículas no ar e sua densidade (1 = padrão). */
   weather: { kind: WeatherKind; colors: [string, string]; density: number };
+  /** O clima do lugar, primeiro no botão de clima (sem ele: chuva, neve e sol). */
+  ownWeather?: OwnWeather;
   sparkle: string;
   /**
    * Cores da interface. `thread` (opcional) é a linha do pesponto da interface costurada (padrão; `?ui=base` desliga; src/ui/inks.ts):

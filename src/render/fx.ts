@@ -4,6 +4,7 @@ import type { Board } from '../core/board';
 import { hexToWorld } from '../core/hex';
 import { T } from '../core/tiles';
 import type { Theme, WeatherKind } from '../themes/types';
+import { rainAt } from './front';
 import { FALL, U, noiseTex } from './materials';
 import { FALL_D } from './relief';
 import { atmosphereStudy } from './boardClarity';
@@ -346,7 +347,9 @@ export class Weather {
   };
   private want = 0;
 
-  constructor() {
+  /** 1 = a precipitação só cai dentro da frente (front.ts). */
+  readonly front = uniform(0);
+  constructor(private local = false) {
     this.geo = quad(this.max, { wSeed: 4 });
     const seeds = this.geo.getAttribute('wSeed') as THREE.InstancedBufferAttribute;
     for (let i = 0; i < this.max; i++) seeds.setXYZW(i, Math.random(), Math.random(), Math.random(), Math.random());
@@ -396,7 +399,7 @@ export class Weather {
     m.colorNode = mix(u.c1, u.c2, s.x).mul(FX.ambient.mul(float(1).sub(u.glow)).add(u.glow));
     // Na chuva cada gota tem a sua força (umas mais perto do olho que outras), o que tira o ar de cortina uniforme.
     const each = mix(float(1), s.z.mul(0.7).add(0.3), u.upright);
-    m.opacityNode = shape.mul(fade).mul(u.alpha).mul(each).mul(u.amount);
+    m.opacityNode = shape.mul(fade).mul(u.alpha).mul(each).mul(u.amount).mul(this.local ? mix(float(1), rainAt(pos.xz).toVarying(), this.front) : 1);
     this.mesh = new THREE.Mesh(this.geo, m);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
@@ -412,13 +415,13 @@ export class Weather {
   }
 
   /** Escolhe o tipo, as cores e a densidade (o tema, ou o clima tocável). */
-  setKind(kind: Exclude<WeatherKind, 'none'>, colors: [string, string], density: number, sizeMul = 1) {
+  setKind(kind: Exclude<WeatherKind, 'none'>, colors: [string, string], density: number, sizeMul = 1, driftMul = 1) {
     const k = KINDS[kind];
     const u = this.u;
     u.size.value = k.size * sizeMul;
     u.fallMin.value = k.fall[0];
     u.fallMax.value = k.fall[1];
-    u.drift.value = k.drift;
+    u.drift.value = k.drift * driftMul;
     u.sway.value = k.sway;
     u.spin.value = k.spin;
     u.flutter.value = k.flutter;

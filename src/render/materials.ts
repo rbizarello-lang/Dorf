@@ -1,6 +1,7 @@
 import type { Theme } from '../themes/types';
 import * as THREE from 'three/webgpu';
 import { boardClarity, figureColors, gardenStudy, lakeStudy } from './boardClarity';
+import { AR, FRONT, coated, gloomAt, rainAt, rainRings, ringsOnWater, squallAt, wetAt, wetColor } from './front';
 import {
   BRDF_GGX,
   BRDF_Lambert,
@@ -362,7 +363,8 @@ export const cloudPuff = (xz: N2): N => {
 const cloudLight = Fn(([p]: [N2]) => {
   const q = p.add(U.sunDir.xz.div(U.sunDir.y.max(0.15)).mul((CLOUD_BASE + CLOUD_TOP) / 2));
   // Véu leve onde o ruído passa da metade e sombra mais funda sob os cúmulos.
-  return float(1).sub(U.clouds.mul(smoothstep(0.47, 0.7, cloudField(q))).mul(1.8)).sub(cloudPuff(q).mul(0.3));
+  const lit = float(1).sub(U.clouds.mul(smoothstep(0.47, 0.7, cloudField(q))).mul(1.8)).sub(cloudPuff(q).mul(0.3));
+  return AR.has('frente') ? lit.mul(float(1).sub(gloomAt(p))) : lit;
 });
 
 /**
@@ -759,15 +761,20 @@ const SNOW = vec3(0.957, 0.973, 0.984);
  */
 const roofSnowOn = (base: N3, cap: number): N3 => {
   const n = texture(noiseTex, positionWorld.xz.mul(0.7)).r;
-  const amount = mix(n.mul(0.35).add(0.65).mul(cap), smoothstep(0.35, 0.65, n).mul(0.24).add(0.06), U.roofSnow);
-  return mix(base, SNOW, smoothstep(0.7, 0.9, normalWorld.y).mul(U.snow).mul(amount));
+  const up = smoothstep(0.7, 0.9, normalWorld.y);
+  const full = n.mul(0.35).add(0.65).mul(cap);
+  const snowed = mix(base, SNOW, up.mul(U.snow).mul(mix(full, smoothstep(0.35, 0.65, n).mul(0.24).add(0.06), U.roofSnow)));
+  // A neve ou a areia que a frente deixa vem inteira, como em `snowOn`: é a nevada que passa, não a da estação.
+  return AR.has('frente') ? coated(snowed, positionWorld.xz, up.mul(full)) : snowed;
 };
 
 /** Neve nas faces de cima. `cap` limita o branco para telhado e copa não sumirem no chão. */
 const snowOn = (base: N3, cap: number | N, lo = 0.7): N3 => {
   const n = texture(noiseTex, positionWorld.xz.mul(0.7)).r.mul(0.35).add(0.65);
-  const k = smoothstep(lo, lo + 0.2, normalWorld.y).mul(U.snow).mul(n).mul(cap);
-  return mix(base, SNOW, k);
+  const face = smoothstep(lo, lo + 0.2, normalWorld.y).mul(n).mul(cap);
+  const snowed = mix(base, SNOW, face.mul(U.snow));
+  // A neve ou a areia que a frente deixa (`front.ts`) por cima da estação.
+  return AR.has('frente') ? coated(snowed, positionWorld.xz, face) : snowed;
 };
 
 /** Copas: primavera mais clara, outono puxado para ocre ou ferrugem, inverno com neve contida. */
@@ -993,7 +1000,10 @@ function decoMaterial(o: DecoOpts) {
   // As plantas rasteiras (capim, lavoura, junco) acompanham o chão na estação própria do tema: douram com ele na seca.
   if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.45));
   const seasoned = o.paint === 'canopy' ? seasonFoliage(base, o.evergreen, seasonSeed) : o.grounded && o.snow === undefined ? roofSnowOn(base, 0.55) : snowOn(base, 0.55 * (o.snow ?? 1), o.snowSlope);
-  m.colorNode = mix(seasoned, vec3(0.02), U.silhouette);
+  // Frente de chuva: telhado, parede e copa molhados escurecem, e o que olha para cima ganha o brilho do céu.
+  const wet: N | null = AR.has('frente') ? wetAt(positionWorld.xz).mul(mix(float(0.45), float(1), smoothstep(0, 0.5, normalWorld.y))).toVar() : null;
+  if (wet) m.roughnessNode = mix(float(o.roughness ?? 0.85), float(0.34), wet.mul(o.sway ? 0.5 : 1));
+  m.colorNode = mix(wet ? wetColor(seasoned, wet) : seasoned, vec3(0.02), U.silhouette);
   if (o.facade) {
     // A janela é a peça de brilho forte na cor da janela do tema (a cromaticidade: o degradê do kit só muda o valor). Ouro,
     // chama e enfeite colorido ficam de fora. Some antes da noite, que sai como sempre.
@@ -1030,6 +1040,11 @@ function decoMaterial(o: DecoOpts) {
     emissive = mix(emissive, U.glow.mul(warmth).mul(glow).mul(light).mul(strength), window);
     // O vidro apagado recebe o céu escuro, em vez de continuar amarelo como a janela acesa.
     m.colorNode = mix(m.colorNode, vec3(0.022, 0.035, 0.052), window.mul(U.night).mul(float(1).sub(light.mul(0.65))).mul(float(1).sub(U.silhouette)));
+  }
+  if (wet && !o.sway) {
+    const v = cameraPosition.sub(positionWorld).normalize();
+    const fr = float(1).sub(dot(v, normalWorld).max(0)).pow(3).mul(0.5).add(0.1);
+    emissive = emissive.add((U.fillSky as N).mul(fr).mul(wet).mul(smoothstep(0.2, 0.7, normalWorld.y)).mul(float(1).sub(U.night.mul(0.8))).mul(0.45));
   }
   if (o.emissive) emissive = emissive.add(uniform(new THREE.Color(o.emissive)).mul(o.emissiveIntensity ?? 0.6));
   if (o.rim) {
@@ -1718,7 +1733,30 @@ export function makeGroundMaterial(land = false) {
     });
     return rgb;
   })();
-  m.colorNode = mix(wallColor, vec3(1), U.silhouette);
+  // Frente de chuva: o chão escurece, e a água junta em poças na rua, nos caminhos da vila e na estrada (na grama ela some). `puddle` =
+  // (inclinação dos anéis em x e z, crista, poça); as leituras só acontecem com a frente no mapa e da Alta para cima.
+  const wetK: N | null = AR.has('frente') ? wetAt(p).toVar() : null;
+  const puddle: N | null = wetK ? (Fn(([w, up, near]: [N, N, N]) => {
+    const out = vec4(0).toVar();
+    If(w.mul(up).mul(FRONT.fine).greaterThan(0.02), () => {
+      const q = p.add(vec2(texture(noiseTex, p.mul(0.9).add(vec2(0.19, 0.53))).r, texture(noiseTex, p.mul(0.9).add(vec2(0.63, 0.07))).r).sub(0.5).mul(0.12));
+      const path = float(1).sub(smoothstep(0.012, 0.075, abs(texture(noiseTex, q.div(5.2).add(vec2(0.83, 0.41))).g.sub(0.5))));
+      const street = float(1).sub(smoothstep(0.00001, 0.00003, abs(sp0.w.sub(0.99)).add(sp0.x).add(sp0.y).add(sp0.z)));
+      const bare = float(1).sub(sp0.x.add(sp0.y).add(sp0.z).add(sp0.w)).clamp(0, 1);
+      const where = max(max(path.mul(smoothstep(0.6, 0.95, sp0.w)), street), bare.mul(0.85));
+      const n = texture(noiseTex, p.mul(0.62).add(vec2(0.21, 0.67))).g.mul(0.78).add(texture(noiseTex, p.mul(1.9)).g.mul(0.22));
+      const pool = smoothstep(0.53, 0.58, n).mul(where).mul(up).mul(smoothstep(0.35, 0.9, w)).toVar();
+      out.w.assign(pool);
+      If(pool.mul(near).mul(FRONT.streak).greaterThan(0.01), () => {
+        out.xyz.assign(rainRings(p, U.time).mul(rainAt(p)).mul(near));
+      });
+    });
+    return out;
+  })(wetK, smoothstep(0.94, 0.985, nG.y).mul(top), micro) as N).toVar() : null;
+  // Onde o chão pintado é verde (quintal, horta, canteiro) a água some na relva. A cor é lida aqui fora: calculada pela primeira vez
+  // dentro do `If` das poças, ela não valeria no resto do material.
+  const pool: N | null = puddle ? puddle.w.mul(float(1).sub(smoothstep(-0.01, 0.03, (ground as N).y.sub((ground as N).x)))).toVar() : null;
+  m.colorNode = mix(wetK ? wetColor(wallColor, wetK).mul(float(1).sub(pool!.mul(0.55))) : wallColor, vec3(1), U.silhouette);
   // Micro-relevo: três escalas do mapa de declive (a mesma textura da água) inclinam a normal, então a luz rasante lê tufos de
   // capim, folhiço, torrões e pedregulhos; as escalas finas somem com a distância (cintilariam). Nos campos, sulcos na direção do pincel.
   const wField = sp.z, wVill = sp.w;
@@ -1737,7 +1775,8 @@ export function makeGroundMaterial(land = false) {
   const tilt = s1.add(s2).add(s3).add(furrow).add(dome).add(bedTilt).mul(float(1).sub(padWet.mul(0.85))).mul(float(1).sub((lakeStudy ? iceGloss : iceK).mul(0.8)));
   // O gelo é liso: a normal puxa para cima (a faceta plana de cada triângulo brilhava em losangos no reflexo do céu).
   const nW = mix(vec3(nG.x.sub(tilt.x), nG.y, nG.z.sub(tilt.y)).normalize(), vec3(0, 1, 0), (lakeStudy ? iceGloss : iceK).mul(0.75)).normalize();
-  const topN = mix(normalView, cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize(), top);
+  const nWet = pool ? mix(nW, vec3(puddle!.x.negate(), 1, puddle!.y.negate()).normalize(), pool).normalize() : nW;
+  const topN = mix(normalView, cameraViewMatrix.mul(vec4(nWet, 0)).xyz.normalize(), top);
   // Na parede o rumo vem da face e a inclinação é a mesma em todas (a relva arredondada em cima): sem isso cada triângulo da
   // malha torcida pegava a luz de um jeito e a beira lia serrilhada.
   m.normalNode = Fn(() => {
@@ -1764,7 +1803,8 @@ export function makeGroundMaterial(land = false) {
     });
     return n;
   })();
-  m.roughnessNode = mix(mix(float(0.95), float(0.32), padWet), mix(float(0.68), float(0.46), iceClear), iceGloss);
+  const dryRough = mix(mix(float(0.95), float(0.32), padWet), mix(float(0.68), float(0.46), iceClear), iceGloss);
+  m.roughnessNode = wetK ? mix(mix(dryRough, dryRough.min(0.55), wetK), float(0.08), pool!) : dryRough;
   // Contraluz na parede da beira: o mesmo preenchimento das fachadas (`facade`), com o céu por cima e o rebatido do mar no pé. Sem
   // ele a face de costas para o sol saía quase preta, ao lado de outra clara.
   const wallFill = Fn(() => {
@@ -1782,7 +1822,13 @@ export function makeGroundMaterial(land = false) {
     });
     return e;
   })();
-  m.emissiveNode = ERA_GOLD.mul(eraBand(positionWorld, U.time)).add(wallFill);
+  let shine: N = vec3(0);
+  if (pool) {
+    const v = cameraPosition.sub(positionWorld).normalize();
+    const fr = float(1).sub(dot(v, nWet).max(0)).pow(3).mul(0.85).add(0.13);
+    shine = (U.fillSky as N).mul(fr.add(puddle!.z.mul(0.25))).mul(pool).mul(float(1).sub(U.night.mul(0.8))).mul(0.62);
+  }
+  m.emissiveNode = ERA_GOLD.mul(eraBand(positionWorld, U.time)).add(wallFill).add(shine);
   m.receivedShadowNode = shadowWithClouds;
   return m;
 }
@@ -1989,7 +2035,8 @@ export function makeWaterMaterial() {
   const nB = texture(waterTex, uvB);
   const nn = mix(nB, nA, wA);
   const big = texture(waterTex, p.mul(0.23).add(vec2(t.mul(-0.004), t.mul(0.006))));
-  const extra = ripples(p, depth).toVar();
+  const extra0 = ripples(p, depth);
+  const extra = (AR.has('frente') ? extra0.add((ringsOnWater(p, t, smoothstep(22, 8, length(cameraPosition.sub(positionWorld)))) as N).mul(vec3(1, 1, 0.4))) : extra0).toVar();
   const flowWave = smoothstep(0.12, 0.85, speed).mul(0.22).add(0.22);
   const pixelWave = float(1).sub(smoothstep(0.025, 0.09, length(fwidth(p))).mul(0.65));
   const slope = nn.rg.sub(0.5).mul(2).mul(flowWave).mul(pixelWave).add(big.rg.sub(0.5).mul(0.3)).add(extra.xy);
@@ -2431,6 +2478,19 @@ export function makeVoidMaterial() {
       const cShallow = float(1).sub(smoothstep(0.25, 0.75, dd)).mul(float(1).sub(pixel));
       water = water.add(smoothstep(0.05, 0, abs(c1.sub(c2))).mul(cShallow).mul(open).mul(float(1).sub(U.night)).mul(0.14));
     }
+    if (AR.has('frente')) {
+      // A frente no mar: chumbo e picado de gotas sob a chuva; na dianteira dela a rajada eriça a água em manchas (patas de gato).
+      const w = (water as N).toVar();
+      If(FRONT.on.greaterThan(0.001), () => {
+        const rn = rainAt(p), sq = squallAt(p);
+        const pit = texture(waterTex, p.mul(5.3).add(vec2(t.mul(0.13), t.mul(-0.11)))).b.mul(texture(waterTex, p.mul(4.1).add(vec2(t.mul(-0.12), t.mul(0.1)))).b);
+        w.assign(mix(w, w.mul(vec3(0.72, 0.76, 0.8)).add(smoothstep(0.24, 0.42, pit).mul(FRONT.streak).mul(0.05)), rn.mul(FRONT.gloom.mul(1.6).min(1))));
+        const g = smoothstep(0.5, 0.68, texture(noiseTex, p.mul(WIND_FREQ.gust * 1.6).sub(U.windDrift.mul(WIND_SPEED.gust * WIND_FREQ.gust * 1.6)).add(vec2(0.3, 0.1))).g).mul(sq);
+        const comb = texture(waterTex, vec2(dot(p, vec2(FRONT.dir.y.negate(), FRONT.dir.x)).mul(0.9), dot(p, FRONT.dir).mul(3.4).sub(t.mul(0.35)))).b;
+        w.assign(w.mul(float(1).sub(g.mul(0.2))).add(u.sky.mul(smoothstep(0.56, 0.74, comb)).mul(g).mul(0.16).mul(float(1).sub(U.night.mul(0.7)))));
+      });
+      water = w;
+    }
     // Brilho do céu pela inclinação da onda (Fresnel simples): mais forte rente ao horizonte.
     const fres = float(1).sub(dot(view, nW).max(0)).pow(4).mul(0.85).add(0.04);
     water = mix(water, u.sky, fres.mul(float(1).sub(far)).mul(0.45));
@@ -2549,9 +2609,12 @@ export function makeVoidMaterial() {
         const gray = dot(dry, vec3(0.2126, 0.7152, 0.0722));
         dry.assign(mix(dry, mix(dry, vec3(gray), 0.29).mul(vec3(0.76, 0.8, 0.86)), k));
       }
+      if (AR.has('frente')) dry.assign(coated(wetColor(dry, wetAt(p).mul(0.8)), p, float(0.7).mul(float(1).sub(U.night.mul(0.75)))));
       out.assign(dry);
     }).Else(() => {
-      out.assign(grid(fade).mul(u.landDim));
+      const paper = (grid(fade).mul(u.landDim) as N).toVar();
+      if (AR.has('frente')) paper.assign(coated(wetColor(paper, wetAt(p).mul(0.7)), p, float(0.6).mul(float(1).sub(U.night.mul(0.75)))));
+      out.assign(paper);
     });
     return out;
   })().toVar();

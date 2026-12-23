@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { Theme } from '../themes/types';
+import type { OwnWeather, Theme } from '../themes/types';
 import { START_YAW } from './cameraRig';
 import { NIGHT_DEEP, NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
 
@@ -29,15 +29,18 @@ export interface Sky {
   key?: number;
 }
 
-/** Clima passageiro (o jogador toca no céu ou no botão): chuva, neve ou sol limpo. */
-export type PassingWeather = 'rain' | 'snow' | 'sun';
+/** Clima passageiro (o jogador toca no céu ou no botão): chuva, neve, sol limpo ou o clima do lugar (`Theme.ownWeather`). */
+export type PassingWeather = 'rain' | 'snow' | 'sun' | OwnWeather['kind'];
 /** Quanto dura o clima tocável (segundos do mundo) e quanto leva para entrar e sair. */
 export const WEATHER_SECONDS = 30;
 export const WEATHER_FADE = 2.5;
-export const WX: Record<PassingWeather, { kind: 'rain' | 'snow' | 'pollen'; colors: [string, string]; density: number; size: number; opacity: number; clouds: number; tint: string; tintK: number; sunI: number; hemiI: number; mist: number }> = {
+export const WX: Record<PassingWeather, { kind: 'rain' | 'snow' | 'pollen' | 'dust'; colors: [string, string]; density: number; size: number; opacity: number; clouds: number; tint: string; tintK: number; sunI: number; hemiI: number; mist: number; drift?: number }> = {
   rain: { kind: 'rain', colors: ['#d8e4f2', '#b4c8de'], density: 1, size: 1, opacity: 0.8, clouds: 0.36, tint: '#9fb0c6', tintK: 0.55, sunI: 0.4, hemiI: 0.9, mist: 0.35 },
   snow: { kind: 'snow', colors: ['#ffffff', '#e6eefa'], density: 1.6, size: 1.5, opacity: 1, clouds: 0.3, tint: '#c4d2e4', tintK: 0.4, sunI: 0.6, hemiI: 0.95, mist: 0.3 },
   sun: { kind: 'pollen', colors: ['#fff3b8', '#ffd47a'], density: 1.5, size: 2.4, opacity: 1, clouds: 0, tint: '#ffe0a0', tintK: 0.28, sunI: 1.2, hemiI: 1.04, mist: -1 },
+  blizzard: { kind: 'snow', colors: ['#ffffff', '#e6eefa'], density: 2.2, size: 0.8, opacity: 1, clouds: 0.34, tint: '#cbd7e6', tintK: 0.45, sunI: 0.55, hemiI: 0.95, mist: 0.3, drift: 5 },
+  sand: { kind: 'dust', colors: ['#f0cf98', '#cf9c5f'], density: 2.8, size: 1.3, opacity: 0.9, clouds: 0.2, tint: '#dba968', tintK: 0.6, sunI: 0.65, hemiI: 0.95, mist: 0.2, drift: 1.6 },
+  fog: { kind: 'dust', colors: ['#ffffff', '#ffffff'], density: 0, size: 1, opacity: 0, clouds: 0.2, tint: '#dfe3e6', tintK: 0.4, sunI: 0.7, hemiI: 1, mist: 0.4 },
 };
 
 /** Matiz de uma cor (com a luminância normalizada em 1) aplicada com força `k`; `k` negativo dá o tom oposto. */

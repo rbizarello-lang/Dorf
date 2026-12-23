@@ -11,6 +11,7 @@ import { ARTE_ON, parseArte } from './render/arte';
 import { groundMap } from './render/groundMap';
 import { U } from './render/materials';
 import { P } from './render/post';
+import { WX } from './render/skyPalette';
 import { LUZ, type Luz, type LuzSpec, type PassingWeather, type Quality, type TimeOfDay, type World } from './render/world';
 import type { Theme } from './themes/themes';
 import { VIDEO_QUALITIES, type Capture } from './ui/capture';
@@ -140,7 +141,6 @@ export interface DebugCtx {
   /** A casa sob o mouse (o fantasma) e os passos de giro da peça: os ganchos os mudam como o mouse e o teclado mudariam. */
   hover: { q: number; r: number } | null;
   rotSteps: number;
-  readonly weatherOrder: readonly PassingWeather[];
   autoPlace(n: number, infinite: boolean): unknown;
   chooseBlessing(pick: number): boolean;
   newGame(seed: number, replay: readonly MoveRec[], expectScore?: number, undos?: number, specials?: readonly SpecialKind[]): boolean;
@@ -156,7 +156,7 @@ export interface DebugCtx {
 
 /** Põe os ganchos em `window`. Roda uma vez, no fim do main.ts, antes de a partida abrir (o `start` usa alguns). */
 export function installDebugHooks(ctx: DebugCtx) {
-  const { world, hud, capture, weatherOrder, autoPlace, chooseBlessing, newGame, place, rotate, screenOf, setWeather, showGameOver, shownTheme, undo, updateGhost } = ctx;
+  const { world, hud, capture, autoPlace, chooseBlessing, newGame, place, rotate, screenOf, setWeather, showGameOver, shownTheme, undo, updateGhost } = ctx;
   // Ajuda para capturas de tela automatizadas: mostra a peça atual na melhor posição.
   dbg.__over = () => showGameOver();
   // Interface ao vivo, para o antes e depois na mesma carga: `__ui('retalho')` liga, `__ui('')` volta à de sempre.
@@ -454,7 +454,7 @@ export function installDebugHooks(ctx: DebugCtx) {
   };
   dbg.__arteAjuste = (o) => world.arteAjuste(o);
   dbg.__weather = (kind, age = 0) => {
-    if (kind !== null && !weatherOrder.includes(kind)) return;
+    if (kind !== null && !Object.hasOwn(WX, kind)) return;
     setWeather(kind, age);
   };
   dbg.__ripple = (age) => world.ripple(world.rig.target.x, world.rig.target.z, 1, age);
