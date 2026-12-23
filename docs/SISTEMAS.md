@@ -72,15 +72,16 @@ Padrão ligado; `?vida=leva1` (ou `#vida=leva1`) fica só com a leva 1, e `?vida
 - **Seguir uma figura.** Clique ou toque numa figura sobre peça já posta: a câmera chega perto e anda com ela (`World.follow`), com um aviso de quem é. Arrastar ou enquadrar solta (`stepFollow` compara o destino do rig com o que ele mesmo escreveu), e também jogar uma peça, gravar e `Esc`; roda do mouse, giro e inclinação não soltam (a pinça no toque também arrasta, e por isso solta). Gravando não se segue ninguém: o vídeo é refeito com outro sorteio de gente. Sobre casa vazia o clique continua jogando a peça. Um clique em casa ocupada não fazia nada antes.
 - **Lanternas.** As poças de luz usam o mesmo material do halo (`beam.ts`), num lote só, até `CAST_MAX`.
 
-### Ofícios em cadeia e a barca puxada a cavalo (leva 3, 23/12/2026)
+### Cenas de cada lugar: ofícios, barca puxada a cavalo e cortejo (leva 3, 23/12/2026)
 
-Padrão ligado onde o tema pede (`Theme.trades` e `Theme.towboat`; por ora só a Holanda); `?vida=leva2` tira os dois. Só aparência, como o resto do tabuleiro vivo.
+Padrão ligado onde o tema pede (`Theme.trades` e `Theme.towboat`, na Holanda; `Theme.parade`, no Egito); `?vida=leva2` tira tudo. Só aparência, como o resto do tabuleiro vivo.
 
 - **Canal com caminho de sirga (`core/towpath.ts`).** Peças em fila ligadas por água, cada uma com duas bordas de rio e no mesmo nível; com duas peças ou mais e uma vila no percurso, a margem mais livre ganha o caminho. A regra é função do tabuleiro final (não da ordem das jogadas) e a margem sai das peças mais antigas, para o caminho se estender sem mudar de lado; só a junção de dois canais prontos pode trocar o lado do mais novo. O traçado sai da normal do eixo do rio; onde ela cairia na outra margem (curva fechada, ilhota), vale a reta ou a volta por terra, a que molhar menos (`towTrack.ts`). Nessas peças os outros barcos seguem o eixo da barca (`Life.setRoute`).
-- **A obra na peça.** `BuildOpts.tow` faz o `buildTile` pintar a terra batida e tirar da faixa os salgueiros e miúdos; o resto da peça fica igual. Quem refaz a peça vizinha é `World.queueTow`, pela mesma fila das Encostas (`towSig` entra na `hillSig`). O caminho também é rua para quem anda a pé.
+- **A obra na peça.** `BuildOpts.tow` faz o `buildTile` pintar a terra batida e tirar da faixa os salgueiros e miúdos, e o morro do prado baixa junto dela; o resto da peça fica igual. Quem refaz a peça vizinha é `World.queueTow`, pela mesma fila das Encostas (`towSig` entra na `hillSig`). O caminho também é rua para quem anda a pé.
 - **A barca (`tow.ts`).** O casco segue o meio do rio, o cavalo segue o caminho uns passos à frente e a corda os liga. Para nas vilas e, na ponta, troca de sentido devagar. No máximo três no mapa. Os outros barcos passam pelo lado oposto ao da corda (`LANE.tow`).
 - **Ofícios (`trade.ts`, `Town.deliver`, `supply` e `cart`).** Quem acaba o trabalho na mata, na lavoura ou no cais leva a carga à serraria, ao moinho ou à feira ao alcance a pé. Ela vira monte à porta (até 6 volumes); com 4 sai um carrinho de mão para a feira, onde o monte é vendido aos poucos. Do entardecer em diante ninguém começa entrega. O monte evita a rua e a lavoura (`WalkGrid.aside`, `tilled`).
-- **Leitura.** A barca, a corda e o caminho se leem na vista de jogo; a carga é detalhe de perto.
+- **Cortejo (`parade.ts`, kits em `kits/cortejo.ts`).** Um por vez no mapa: sai pela porta de um templo (o marco do tema ou o Centro), anda em fila até a margem do rio, para e volta. O caminho é procurado só por passagens largas (`WalkGrid.path` com `wide`, custo `room`), um destino por quadro para não dar soluço; sem caminho folgado, não sai cortejo. Quem está na rua perto dele para e olha (`Town.watch`). De noite e na chuva ele volta ao templo, e a peça refeita debaixo do caminho o recolhe (`recheck`). No Egito é a barca sagrada nos ombros de oito sacerdotes, com estandartes, leques e oferendas.
+- **Leitura.** A barca, a corda, o caminho e a barca dourada do cortejo se leem na vista de jogo; a carga e as pessoas são detalhe de perto.
 
 ## Modo Terra contínua (`terra`, Fase 2)
 

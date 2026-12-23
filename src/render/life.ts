@@ -1346,7 +1346,8 @@ export class Life {
         const wet = town?.grid(m.tile)?.shore(...town.local(m.tile, m.x - Math.sin(m.aim) * d, m.z + Math.cos(m.aim) * d)) ?? -1;
         lane = away * (wet < -0.045 ? LANE.tow : LANE.boat);
       }
-      m.side += (lane - m.side) * (1 - Math.exp(-dt * m.pace * 1.4));
+      // Quem está parado ou devagar também abre passagem para ela.
+      m.side += (lane - m.side) * (1 - Math.exp(-dt * Math.max(m.pace, by ? 0.4 : 0) * 1.4));
     }
   }
 

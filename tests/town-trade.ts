@@ -244,6 +244,7 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
 }
 console.log(`cavalo dentro de ${[...knocks].map(([k, n]) => `${k} ${n}`).join(', ') || 'nada'}; ${meet} encontros com outros barcos, ${crossed} do lado da corda, o mais perto a ${close.toFixed(3)}`);
 assert([...knocks.values()].reduce((x, y) => x + y, 0) < horse * 0.002, 'o cavalo atravessa coisas');
+// Os limites valem para as sementes padrão: com `TOWN_SEEDS` de um canal só a conta é de poucos encontros.
 assert(meet > 100 && crossed < meet * 0.1 && close > 0.05, 'barco por cima da barca puxada');
 console.log(`${canals} canais conferidos, ${kept} vezes o canal cresceu na mesma margem; ${tracks} peças com caminho, ${seams} emendas, ${unlike} enfeites fora do caminho | barca ${sailed.toFixed(0)} de percurso, ${turns} voltas, ${landed} desembarques | ${given} entregas (${[...goods].join(', ')}), ${carted} carrinhos, ${sold} vendas`);
 assert(tracks > 6 && seams > 3 && sailed > 10 && turns > 0 && landed > 0, 'a barca quase não andou');
