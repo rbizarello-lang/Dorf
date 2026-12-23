@@ -32,6 +32,20 @@ const BAN_MAX = 600;
 
 type DynResEvent = 'down' | 'up' | 'floor' | null;
 
+/** Limiares da média (segundos por quadro) para cada meta: acima de `slow` é lenta, abaixo de `fast` é folgada. */
+const TARGETS = { 60: { slow: 1 / 54, fast: 1 / 57 }, 30: { slow: 1 / 27, fast: 1 / 28.5 } } as const;
+/** Com a meta em 30 qps, uma janela mais rápida que isto mostra que o sistema soltou o teto: sob ele a média nunca fica abaixo de 33 ms. */
+const FREED = 1 / 32;
+
+/** O que o celular muda (`phone.ts`); sem opções valem os degraus e a conduta do computador. */
+interface DynResOptions {
+  steps?: readonly number[];
+  /** Quantas vezes, na vida deste objeto, a resolução pode voltar a subir. */
+  climbs?: number;
+  /** Chamada antes de descer com a média `mean` (segundos): `true` segura a descida desta janela. */
+  hold?: (mean: number) => boolean;
+}
+
 export class DynRes {
   step = 0;
   private times: number[] = [];
@@ -45,18 +59,25 @@ export class DynRes {
   /** Degrau → até quando está proibido (segundos) e quantas vezes já falhou. */
   private banned = new Map<number, { until: number; strikes: number }>();
 
-  /** `slow`: média acima disso é lenta; `fast`: abaixo disso é folgada (segundos por quadro). */
-  constructor(
-    private slow = 1 / 54,
-    private fast = 1 / 57,
-  ) {}
+  /** Quadros por segundo que se buscam: 30 só quando o sistema limita os quadros (Modo Pouca Energia do iPhone). */
+  target: keyof typeof TARGETS = 60;
+  private readonly steps: readonly number[];
+  private climbs: number;
+  private readonly hold?: (mean: number) => boolean;
 
-  get scale() {
-    return RES_STEPS[this.step];
+  constructor(o: DynResOptions = {}) {
+    this.steps = o.steps ?? RES_STEPS;
+    this.climbs = o.climbs ?? Infinity;
+    this.hold = o.hold;
   }
 
-  reset() {
-    this.step = 0;
+  get scale() {
+    return this.steps[this.step];
+  }
+
+  /** Recomeça a conta (troca de nível, foto, vídeo), na resolução cheia ou no degrau `step`. A meta fica: o teto do sistema não mudou. */
+  reset(step = 0) {
+    this.step = step;
     this.times.length = 0;
     this.grace = 1;
     this.slowRun = this.fastRun = 0;
@@ -82,26 +103,30 @@ export class DynRes {
       this.grace--;
       return null;
     }
+    if (this.target === 30 && mean < FREED) this.target = 60;
+    const { slow, fast } = TARGETS[this.target];
     const rose = this.rose;
     this.rose = false;
-    if (mean > this.slow) {
+    if (mean > slow) {
       this.fastRun = 0;
       this.slowRun++;
-      if (this.slowRun < 2 && mean <= this.slow * HARD && !rose) return null;
+      if (this.slowRun < 2 && mean <= slow * HARD && !rose) return null;
+      if (this.hold?.(mean)) return null;
       if (rose) {
         const b = this.banned.get(this.step);
         const strikes = (b?.strikes ?? 0) + 1;
         this.banned.set(this.step, { until: now + Math.min(BAN_MAX, BAN * 2 ** (strikes - 1)), strikes });
       }
       this.slowRun = 0;
-      if (this.step === RES_STEPS.length - 1) return 'floor';
+      if (this.step === this.steps.length - 1) return 'floor';
       return this.change(this.step + 1, 'down');
     }
     this.slowRun = 0;
-    if (mean < this.fast && this.step > 0 && (this.banned.get(this.step - 1)?.until ?? -Infinity) <= now) {
+    if (mean < fast && this.step > 0 && this.climbs > 0 && (this.banned.get(this.step - 1)?.until ?? -Infinity) <= now) {
       if (++this.fastRun < 2) return null;
       this.fastRun = 0;
       this.rose = true;
+      this.climbs--;
       return this.change(this.step - 1, 'up');
     }
     this.fastRun = 0;
