@@ -315,7 +315,7 @@ setForestBase(params.get('mata') === 'base');
 setCloudsBase(params.get('nuvens') === 'base');
 // `?noite=base`: a moldura da noite de antes (cordilheira clara, halo no pé, nuvens mais claras e a pilha em luz de dia).
 NIGHT_FRAME.on = params.get('noite') !== 'base';
-// `?poente=base`: o amanhecer, a aurora e o pôr do sol de antes, com o sol rente ao chão ou abaixo dele.
+// `?poente=base`: o amanhecer, a aurora e o pôr do sol de antes, com metade da luz direta e a bruma inteira.
 LOW_SUN.on = params.get('poente') !== 'base';
 // `?vila=base`: a vila sem os quintais e as muretas do item 3.1 da rodada 2, para capturas antes e depois.
 setYardBase(params.get('vila') === 'base');
@@ -1855,13 +1855,13 @@ qualityBtn.addEventListener('click', () => {
   });
 });
 // Os botões de hora, tempo e som (src/ui/skyButtons.ts): restaurados e ligados aqui.
-const { cycleTime, setWeather, cycleWeather, syncWeatherBtn, weatherShown, soundMode } = skyButtons({ world, sfx, params, store, capture });
+const { cycleTime, syncHour, setWeather, cycleWeather, syncWeatherBtn, weatherShown, soundMode } = skyButtons({ world, sfx, params, store, capture });
 document.getElementById('btn-more')!.addEventListener('click', () => {
   const btn = document.getElementById('btn-more')!;
   hud.toggleMenu(
     btn,
     [
-      { id: 'time', label: 'Hora do dia', note: TIME_LABEL[world.timeOfDay] },
+      { id: 'time', label: 'Dia ou noite', note: TIME_LABEL[world.timeOfDay] },
       { id: 'quality', label: 'Qualidade', note: qualityLabel[quality.mode] },
       { id: 'camera', label: 'Foto e vídeo' },
       { id: 'weather', label: 'Clima', note: WEATHER_LABEL[world.passingWeather ?? 'none'] },
@@ -2011,6 +2011,7 @@ function step(now: number) {
   world.tick(dt);
   eggClock(now);
   if (world.passingWeather !== weatherShown()) syncWeatherBtn();
+  syncHour();
   if (world.weatherLevel !== null) sfx.weatherLevel(world.weatherLevel);
   mapFrame();
   updateAmbience(now);

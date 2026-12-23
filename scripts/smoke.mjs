@@ -384,10 +384,10 @@ for (const c of chosen) {
       await pick(page, q);
       await page.waitForTimeout(2000);
     }
-    // dia -> dourada -> entardecer -> noite: 3 cliques a partir do dia
-    for (let i = 0; i < 3; i++) {
+    // dia -> noite (pela dourada e pelo entardecer) -> dia no meio do caminho -> noite
+    for (const wait of [6000, 1500, 1500]) {
       await cycleTime(page);
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(wait);
     }
     stats = await page.evaluate(() => window.__stats ?? null);
     const lbl = (id) => page.evaluate((i) => document.getElementById(i)?.textContent?.trim(), id);

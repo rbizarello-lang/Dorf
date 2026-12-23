@@ -7,7 +7,8 @@ import { SMOOTHING, resample, smooth, type Smoothing } from '../video/path';
 import type { MoveRec } from '../core/replay';
 import { renderVideo, type Script } from '../video/render';
 import { Take, type TakeEvent } from '../video/take';
-import { TIME_ICON, TIME_LABEL, TIME_ORDER, type Hud } from './hud';
+import { REST_HOURS, restHour } from '../core/worldRhythm';
+import { TIME_ICON, TIME_LABEL, type Hud } from './hud';
 import { drawPhotoFrame, type PhotoFrameSpec } from './photoFrame';
 
 // Foto e vídeo: o modo foto (P), a gravação (V), o filme da partida e a exportação em MP4.
@@ -206,7 +207,7 @@ export class Capture {
     const tod = this.h.world.timeOfDay;
     this.photoBar.innerHTML = `
     <button type="button" data-photo="freeze" title="Pausar ou animar o mundo (Espaço)">${this.photoFrozen ? '▶ Animar' : '❚❚ Pausar'}</button>
-    <button type="button" data-photo="time" title="Hora do dia (L)">${TIME_ICON[tod]} ${TIME_LABEL[tod]}</button>
+    <button type="button" data-photo="time" title="Dia ou noite (L)">${TIME_ICON[tod]} ${TIME_LABEL[tod]}</button>
     ${this.h.phone ? '' : `<button type="button" data-photo="size" title="Tamanho da foto">${PHOTO_SIZES[this.photoSize]} · ${p.pw}×${p.ph}</button>`}
     ${this.h.photoFrame() ? `<button type="button" data-photo="frame" aria-pressed="${this.photoFramed}" title="Moldura desta paisagem, liberada pelo caderno de campo">Moldura: ${this.photoFramed ? 'sim' : 'não'}</button>` : ''}
     <button type="button" class="primary" data-photo="shoot" title="Salvar a foto (Enter)">Salvar foto</button>
@@ -358,7 +359,7 @@ export class Capture {
       ${
         kind === 'take'
           ? group('Câmera', (Object.keys(CAMERAS) as Smoothing[]).map((c) => seg('cam', c, CAMERAS[c], c === 'cinematic')).join(''))
-          : group('Hora', TIME_ORDER.map((t) => seg('tod', t, TIME_LABEL[t], t === world.timeOfDay)).join(''))
+          : group('Hora', REST_HOURS.map((t) => seg('tod', t, TIME_LABEL[t], t === restHour(world.timeOfDay))).join(''))
       }
     </form>
     <p class="muted">Cada quadro é desenhado com calma, então o vídeo sai liso mesmo numa placa lenta. ${this.h.phone ? 'Leva um bom tempo' : 'Em 4K no Cinema leva um bom tempo'}; dá para cancelar.</p>

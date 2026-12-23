@@ -219,24 +219,28 @@ Sem medida em GPU real nem imagem em WebGPU.
 
 Prancha: `egito-nova-inglaterra.jpg` (antes à esquerda: os dois temas de dia e a Nova Inglaterra à noite).
 
-# Leva 9: luz do amanhecer, da aurora e do pôr do sol
+# Leva 9: só dia e noite, com a luz das outras horas na passagem
 
-23/12/2026. O Roger achou o jogo sem cor e sem luz no celular, e uma das capturas era da Provença no pôr do sol. O defeito era de todo aparelho. Só luz: regras e saves iguais. Volta com `?poente=base` ou `#poente=base`.
+23/12/2026, pedido do Roger: "dia e noite bastam; amanhecer, entardecer, etc, se tornam apenas transições entre dia e noite". Só aparência: regras e saves iguais.
 
-**A causa.** A luz de pintor, padrão desde 21/12, baixa o sol 14° em toda hora. O dia e a hora dourada tinham folga; as outras três já nasciam com o sol rasante:
+**O botão** (`L` ou ☀) alterna Dia e Noite. A luz leva 24 s: do dia ela passa pela hora dourada (aos 7 s) e pelo entardecer (aos 16 s) até a noite; da noite, pelo amanhecer (aos 12 s) até o dia. A aurora fica de fora do caminho, porque é quase igual ao amanhecer. Apertar de novo no meio leva direto ao outro lado, em 8 s. O filme da partida oferece os mesmos dois.
 
-| Hora | Elevação do sol antes | Agora |
-|---|---|---|
-| amanhecer | -1° | 12° |
-| aurora | -6° | 10° |
-| pôr do sol | de 4° a 8° (Egito, 17°) | 11° |
+**Preferência guardada** numa hora que saiu vira a mais perto: amanhecer, aurora e dourada abrem de dia; entardecer abre de noite. O jogo abre já na hora guardada, sem a passagem. `?time=` segue aceitando as seis, para as capturas e a mesa de ajuste.
 
-Com o sol no chão ou abaixo dele a ilha ficava só com a luz do céu, e a bruma e a névoa cheias completavam o cinza.
+**A vila** vive as horas do caminho (`World.hour`): tarde e entardecer na ida, manhã na volta. Como 24 s não bastam para a volta com lanternas nem para a saída para o trabalho, ela segue 45 s no entardecer já de noite e 90 s na manhã já de dia. Os bichos do fim da tarde e a música acompanham.
 
-**O que mudou** (`LuzSpec.low`): contraluz lateral como no dia, do lado oposto de manhã; luz direta forte e quente; céu mais frio, para a sombra não ser cinza; bruma a 40 ou 45% e névoa a 40 a 60%. As sombras compridas aparecem, os telhados acendem e as cores voltam.
+**A luz do amanhecer, da aurora e do pôr do sol** foi refeita antes do pedido e serve agora à passagem. Volta com `?poente=base`. Elas saíam cinza e lavadas porque tinham metade da luz direta do dia e a bruma e a névoa inteiras; o dia e a hora dourada já haviam ganhado a contraluz forte, elas não. Medido na Holanda:
 
-O teste de temas agora cobra o sol acima de 9° em toda hora e tema, contando os 14° (`PAINTER_ELEV`).
+| Hora | Sol na luz e na sombra | Sol em `U.sunDir` (luz de pintor, −14°) | Força do sol |
+|---|---|---|---|
+| amanhecer | 13° → 26° | −1° → 12° | 1,82 → 3,83 |
+| aurora | 8° → 24° | −6° → 10° | 1,97 → 4,14 |
+| pôr do sol | 18° → 25° | 4° → 11° | 2,40 → 5,77 |
 
-Sem malha, textura ou passada nova. Sem medida em GPU real nem imagem em WebGPU.
+Agora é contraluz lateral como no dia, do lado oposto de manhã, com céu mais frio, bruma a 40 ou 45% e névoa a 40 a 60%. O azimute é o mesmo em todo tema, de propósito.
 
-Prancha: `poente.jpg` (antes à esquerda: Provença e Holanda no pôr do sol, Holanda no amanhecer).
+**Testes:** `ritmo` cobra a ordem das horas, a passagem sem salto e o tempo que a vila tem em cada uma; `themes` cobra `U.sunDir` acima de 9° e luz direta forte nas três horas.
+
+Sem malha, textura ou passada nova. Sem medida em GPU real nem imagem em WebGPU. Fica como dívida: a luz direta e a sombra não levam os 14° da luz de pintor, e a água e a bruma levam.
+
+Pranchas: `passagem.jpg` (dia, dourada, entardecer, noite, amanhecer e dia, na Holanda) e `poente.jpg` (antes à esquerda).

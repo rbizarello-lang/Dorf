@@ -52,8 +52,8 @@ export function tintOf(c: THREE.Color, k: number, out: THREE.Color) {
 /**
  * Luz de diorama (padrão desde a D58; `?luz=base` volta à de antes): o sol vai para trás e para o lado de quem olha na câmera inicial (contraluz
  * lateral, do mesmo lado em que o tema já o punha), um pouco mais baixo, e a luz direta pesa mais que a do céu. As encostas
- * ganham volume, as sombras caem para a câmera e as copas e telhados acendem na borda. Só o dia e a hora dourada: a noite e
- * os crepúsculos têm a luz própria (e o teste de legibilidade da noite). `az` é o ângulo entre o sol e a câmera, no chão.
+ * ganham volume, as sombras caem para a câmera e as copas e telhados acendem na borda. Vale para o dia e a hora dourada; o
+ * amanhecer, a aurora e o pôr do sol têm os números deles (`LowSun`) e a noite, a luz própria (e o teste de legibilidade). `az` é o ângulo entre o sol e a câmera, no chão.
  */
 export interface LuzSpec {
   az: number;
@@ -77,9 +77,11 @@ export interface LuzSpec {
 /** Quanto a luz de pintor (`setArte` em skyDriver.ts, ligada por padrão) soma à elevação do sol, em graus, em toda hora. */
 export const PAINTER_ELEV = -14;
 /**
- * Sol baixo de verdade no amanhecer, na aurora e no pôr do sol. A luz de pintor baixa o sol 14° em toda hora (`PAINTER_ELEV`),
- * e nessas três ele já era rasante: ia para -1° e -6° de manhã e uns 6° no pôr do sol, e a ilha ficava só com a luz do céu, cinza e lavada.
- * `elev` conta com esses 14°. `side` diz de que lado o sol nasce ou se põe em relação ao do dia. O resto é como em `gold`.
+ * Luz de contraluz também no amanhecer, na aurora e no pôr do sol, como o dia e a hora dourada já tinham: elas saíam com metade da luz
+ * direta, a bruma inteira e o céu da cor do sol, e a ilha ficava cinza e lavada. O sol fica a uns 25° na luz e na sombra; no que lê
+ * `U.sunDir` (água, bruma, brilho das bordas) são 14° a menos, pela luz de pintor (`PAINTER_ELEV`), que antes o punha rente ao chão ou
+ * abaixo dele. `side` diz de que lado o sol nasce ou se põe em relação ao do dia; o azimute é o mesmo em todo tema, de propósito, para a
+ * passagem entre dia e noite ser uma só. O resto é como em `gold`.
  */
 interface LowSun {
   elev: number;

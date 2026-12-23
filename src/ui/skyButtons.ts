@@ -4,7 +4,8 @@ import type { Sfx } from '../audio';
 import { WEATHER_SECONDS, type PassingWeather, type TimeOfDay, type World } from '../render/world';
 import type { Capture } from './capture';
 import { WEATHER_ICON, WEATHER_LABEL, weatherOrder } from './weather';
-import { TIME_ICON, TIME_LABEL, TIME_ORDER } from './hud';
+import { restHour } from '../core/worldRhythm';
+import { TIME_ICON, TIME_LABEL } from './hud';
 
 /** O que os botões de hora, tempo e som usam do main.ts. */
 export interface SkyButtonsHost {
@@ -34,21 +35,31 @@ export function skyButtons(h: SkyButtonsHost) {
   };
   const timeBtn = document.getElementById('btn-time')!;
   function cycleTime() {
-    const next = TIME_ORDER[(TIME_ORDER.indexOf(world.timeOfDay) + 1) % TIME_ORDER.length];
+    // Só dia e noite (23/12/2026): amanhecer e entardecer são a passagem entre os dois (`PASSAGE_STOPS`).
+    const next = restHour(world.timeOfDay) === 'day' ? 'night' : 'day';
     world.setTimeOfDay(next);
     setTimeLabel(next);
-    sfx.setMood(next === 'aurora' ? 'dawn' : next);
+    syncHour();
     store.set('time', next);
     capture.take?.event({ kind: 'time', tod: next });
     capture.timeChanged();
   }
+  /** A música segue a hora do mundo, que na passagem muda sozinha. */
+  let moodHour: TimeOfDay | null = null;
+  function syncHour() {
+    if (world.hour === moodHour) return;
+    moodHour = world.hour;
+    sfx.setMood(moodHour === 'aurora' ? 'dawn' : moodHour);
+  }
   timeBtn.addEventListener('click', cycleTime);
   {
-    const saved = (params.get('time') ?? store.get('time')) as TimeOfDay | null;
+    // `?time=` aceita as seis horas (capturas). O valor guardado pode ser de antes do corte: vai para o dia ou a noite mais perto.
+    const query = params.get('time'), kept = store.get('time');
+    const saved = (query ?? (kept && Object.hasOwn(TIME_LABEL, kept) ? restHour(kept) : null)) as TimeOfDay | null;
     if (saved && Object.hasOwn(TIME_LABEL, saved)) {
-      world.setTimeOfDay(saved);
+      world.setTimeOfDay(saved, true);
       setTimeLabel(saved);
-      sfx.setMood(saved === 'aurora' ? 'dawn' : saved);
+      syncHour();
     }
   }
 
@@ -98,6 +109,7 @@ export function skyButtons(h: SkyButtonsHost) {
 
   return {
     cycleTime,
+    syncHour,
     setWeather,
     cycleWeather,
     syncWeatherBtn,

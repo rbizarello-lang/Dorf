@@ -120,7 +120,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Enquadrar a ilha inteira | `C` | (não tem) |
 | Acompanhar uma pessoa, um rebanho, um barco ou uma carroça | clique na figura; arrastar o mapa ou `Esc` solta | toque na figura; arrastar solta |
 | Inclinar câmera (do horizonte à vista de mapa) | arrastar com o botão direito para cima ou para baixo, `PgUp` / `PgDn`; `Home` volta ao ângulo padrão | dois dedos para cima ou para baixo |
-| Amanhecer, dia, hora dourada, entardecer e noite | `L` ou botão ☀ | botão ☀ |
+| Dia ou noite (a luz passa pelo entardecer e pelo amanhecer no caminho) | `L` ou botão ☀ | botão ☀ |
 | Clima passageiro: o do lugar, chuva, neve e sol, um depois do outro | botão Clima, ou clique no céu (fora do chão) | botão Clima (no ⋯), ou toque no céu |
 | Som: música e efeitos, só efeitos, mudo | botão Som (cada clique alterna) | botão ♫ |
 | Volume da música, dos efeitos e do ambiente | Aa, "Volume": três controles de 0 a 100% | o mesmo |
@@ -134,7 +134,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Avisos | no máximo dois à vista; os outros esperam a vez e nenhum se perde. Peça especial liberada, monumento e recorde ficam num cartão até o clique em "Entendi" | o mesmo |
 | Ajuda, nova partida, estatísticas | `H`, `N`, `F` | botões no topo |
 | Cor da casa e brasão | menu de temas, seção "Sua casa" | o mesmo |
-| Foto sem a interface | `P` (Espaço pausa, `L` muda a hora, Enter salva, Esc sai) | botão Câmera |
+| Foto sem a interface | `P` (Espaço pausa, `L` troca dia e noite e a luz passa pelo entardecer ou pelo amanhecer em uns 20 segundos, Enter salva, Esc sai) | botão Câmera |
 | Gravar vídeo (até 2 minutos) | `V` começa e para | botão Câmera |
 
 **Clima tocável:** o botão Clima ou um clique no céu, acima do horizonte do tabuleiro, chama o próximo tempo da fila. A chuva e a neve atravessam a ilha no rumo do vento, em cerca de um minuto: a chuva escurece e molha o chão, deixa poças nos caminhos e termina em arco-íris; a neve assenta e derrete. Quatro paisagens têm um clima próprio, o primeiro da fila: vento de areia no Egito e na Capadócia, nevasca no Inverno Nórdico e neblina na Nova Inglaterra. O sol limpa as nuvens e esquenta tudo por 30 segundos. O som sintetizado (chiado de chuva, vento, acorde curto) chega e vai embora com a frente. É só enfeite: não entra no save e funciona em todos os temas.
@@ -155,7 +155,7 @@ O botão **Câmera** abre três opções:
 
 - **Foto** (`P`): a interface some, o mundo pode ficar parado ou continuar animado, e a imagem sai em PNG no tamanho da tela, em 4K ou em 8K. A foto sempre sai em qualidade Cinema, mesmo com o jogo na Alta: o jogo liga o Cinema só para tirar, desenha 1,5× acima do tamanho final, reduz e volta ao nível anterior (a troca leva alguns segundos).
 - **Gravar vídeo** (`V`): grava até 2 minutos do que você fizer. Ao parar, você escolhe o tamanho (1080p, 1440p ou 4K), a qualidade (Cinema, Ultra ou Alta) e a câmera: como foi gravada, suave ou cinematográfica.
-- **Filme da partida**: a partida inteira refeita peça por peça, com a câmera se afastando conforme o mapa cresce, na hora do dia que você escolher.
+- **Filme da partida**: a partida inteira refeita peça por peça, com a câmera se afastando conforme o mapa cresce, de dia ou de noite, como você escolher.
 
 Durante a gravação, o jogo anota só a câmera e as jogadas, então não fica mais pesado. O vídeo é desenhado depois, quadro a quadro, a 60 quadros por segundo, e sai em MP4 (H.264, ou VP9 onde não houver H.264). Por isso ele sai liso mesmo numa placa que não roda o Cinema em tempo real; só demora mais para exportar. Precisa de um navegador com WebCodecs, como o Chrome e o Edge; nos outros, o jogo avisa.
 

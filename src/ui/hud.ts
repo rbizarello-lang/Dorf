@@ -14,8 +14,6 @@ const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 export const TIME_LABEL: Record<TimeOfDay, string> = { dawn: 'Amanhecer', aurora: 'Aurora', day: 'Dia', golden: 'Hora dourada', dusk: 'Entardecer', night: 'Noite' };
 export const TIME_ICON: Record<TimeOfDay, string> = { dawn: '◒', aurora: '✺', day: '☀', golden: '☼', dusk: '◐', night: '☾' };
-/** Ordem do botão e da tecla L: o dia passa uma hora por vez. */
-export const TIME_ORDER: TimeOfDay[] = ['dawn', 'aurora', 'day', 'golden', 'dusk', 'night'];
 
 interface MarkerView {
   id: number;

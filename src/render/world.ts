@@ -1050,6 +1050,10 @@ export class World {
   set timeOfDay(tod: TimeOfDay) {
     this.skyDriver.timeOfDay = tod;
   }
+  /** A hora em que a vila, os bichos e a música vivem (`SkyDriver.hour`). */
+  get hour() {
+    return this.skyDriver.hour;
+  }
   setTimeOfDay(tod: TimeOfDay, instant = false) {
     this.skyDriver.setTimeOfDay(tod, instant);
   }
@@ -1746,7 +1750,7 @@ export class World {
     else this.syncCenterLift();
     this.syncHarbors(board);
     this.updateFrontier(board, true);
-    this.life.phase = phaseOfTod(this.timeOfDay);
+    this.life.phase = phaseOfTod(this.hour);
     this.life.sync(board);
     this.fireflies.sync(board);
     this.syncWonder(board, false);
@@ -1850,7 +1854,7 @@ export class World {
     this.chimDirty = true;
     this.sprites.clear();
     this.life.reset(this.theme);
-    this.life.phase = phaseOfTod(this.timeOfDay);
+    this.life.phase = phaseOfTod(this.hour);
     this.flows.clear();
     this.waterSlots.clear();
     this.context.waterMemo = null;
@@ -4105,8 +4109,8 @@ export class World {
     this.life.focus.dist = this.rig.dist;
     this.life.watch = !!LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase;
     this.life.night = U.night.value;
-    this.life.phase = phaseOfTod(this.timeOfDay);
-    this.life.town?.setHour(this.timeOfDay);
+    this.life.phase = phaseOfTod(this.hour);
+    this.life.town?.setHour(this.hour);
     if (this.life.town) this.life.town.season = Math.round(U.season.value) % 4;
     this.life.update(dt, this.rig.dist / reach);
     this.harbors?.tick(dt);
