@@ -74,7 +74,7 @@ export function makeHalo(cap: number) {
   const k = smoothstep(1, 0, length(uv().sub(0.5).mul(2)));
   m.colorNode = U.glow.mul(0.55);
   // Ao entardecer (noite a 0,35) a lanterna já se vê.
-  m.opacityNode = k.mul(k).mul(U.night.mul(2).min(1));
+  m.opacityNode = k.mul(k).mul(U.night.mul(3).min(1));
   const mesh = new THREE.InstancedMesh(g, m, cap);
   mesh.count = 0;
   mesh.frustumCulled = false;

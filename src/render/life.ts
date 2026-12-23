@@ -1769,7 +1769,8 @@ export class Life {
     if (!this.halo) return;
     const grow = this.grow(FOLK_GROW);
     for (const w of list) if (w && w.vis > 0.05) {
-      const r = HALO_R * grow * w.vis * (1 + 0.04 * Math.sin(this.time * 5.3 + w.beat * 1.4)), c = Math.cos(w.heading), s = Math.sin(w.heading);
+      // Um terço maior que a do vigia da leva 1: ao entardecer o chão ainda está claro e a poça pequena some.
+      const r = HALO_R * 1.35 * grow * w.vis * (1 + 0.04 * Math.sin(this.time * 5.3 + w.beat * 1.4)), c = Math.cos(w.heading), s = Math.sin(w.heading);
       m4.compose(v3.set(w.x - s * w.side + c * 0.014, w.y + 0.007, w.z + c * w.side + s * 0.014), q4.identity(), s3.set(r, 1, r));
       this.halo.setMatrixAt(this.watching++, m4);
     }
