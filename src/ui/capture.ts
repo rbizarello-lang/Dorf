@@ -37,6 +37,8 @@ interface CaptureHost {
   refreshHud(instant: boolean): void;
   /** A moldura da foto do tema à vista, se o caderno de campo já a liberou (J4.1); null = sem moldura. */
   photoFrame(): PhotoFrameSpec | null;
+  /** Perfil de celular (`?celular=1`): foto do tamanho da tela e vídeo em 1080p, na Alta. O 4K do Cinema enche a memória do aparelho. */
+  phone: boolean;
 }
 
 /** "1:05" para durações. */
@@ -74,6 +76,9 @@ const PHOTO_SUPERSAMPLE = 1.5;
 
 const RESOLUTIONS = { 1080: '1080p', 1440: '1440p', 2160: '4K' } as const;
 export const VIDEO_QUALITIES = ['cinema', 'ultra', 'high'] as const;
+/** As escolhas do celular (`CaptureHost.phone`). */
+const PHONE_RESOLUTIONS = { 1080: RESOLUTIONS[1080] } as const;
+const PHONE_QUALITIES = ['high'] as const;
 const CAMERAS: Record<Smoothing, string> = { off: 'Como gravada', light: 'Suave', cinematic: 'Cinematográfica' };
 
 export class Capture {
@@ -127,6 +132,16 @@ export class Capture {
     this.cameraBtn.addEventListener('click', () => this.cameraMenu());
   }
 
+  /** O tamanho pedido, ou o da tela no celular. */
+  private sizeFor(size: PhotoSize): PhotoSize {
+    return this.h.phone ? 'screen' : size;
+  }
+
+  /** Tamanhos e níveis do vídeo que este aparelho oferece. */
+  private get videoChoices(): { sizes: Record<number, string>; levels: readonly Quality[] } {
+    return this.h.phone ? { sizes: PHONE_RESOLUTIONS, levels: PHONE_QUALITIES } : { sizes: RESOLUTIONS, levels: VIDEO_QUALITIES };
+  }
+
   /** Esc durante a exportação: o vídeo para no próximo quadro. */
   cancelExport() {
     this.exportCancel = true;
@@ -169,8 +184,8 @@ export class Capture {
     this.h.hud.toggleMenu(
       this.cameraBtn,
       [
-        { id: 'photo', label: 'Foto', key: 'P', note: 'Esconde a interface e salva a imagem em até 8K' },
-        { id: 'take', label: 'Gravar vídeo', key: 'V', note: 'Grava até 2 minutos do que você fizer; o vídeo sai liso, em até 4K' },
+        { id: 'photo', label: 'Foto', key: 'P', note: this.h.phone ? 'Esconde a interface e salva a imagem no tamanho da tela' : 'Esconde a interface e salva a imagem em até 8K' },
+        { id: 'take', label: 'Gravar vídeo', key: 'V', note: 'Grava até 2 minutos do que você fizer; o vídeo sai liso, em até ' + (this.h.phone ? '1080p' : '4K') },
         { id: 'film', label: 'Filme da partida', note: moves.length ? `A partida inteira, peça por peça (${moves.length} jogadas)` : 'Faça algumas jogadas primeiro' },
         ...(pending ? [{ id: 'last', label: 'Última gravação', note: `${clock(pending.take.t)} · exportar de novo, em outro tamanho ou câmera` }] : []),
       ],
@@ -187,12 +202,12 @@ export class Capture {
   // ---- modo foto (P): sem interface, mundo parado ou animado, PNG em até 8K
 
   private renderPhotoBar() {
-    const p = photoPixels(this.photoSize);
+    const p = photoPixels(this.sizeFor(this.photoSize));
     const tod = this.h.world.timeOfDay;
     this.photoBar.innerHTML = `
     <button type="button" data-photo="freeze" title="Pausar ou animar o mundo (Espaço)">${this.photoFrozen ? '▶ Animar' : '❚❚ Pausar'}</button>
     <button type="button" data-photo="time" title="Hora do dia (L)">${TIME_ICON[tod]} ${TIME_LABEL[tod]}</button>
-    <button type="button" data-photo="size" title="Tamanho da foto">${PHOTO_SIZES[this.photoSize]} · ${p.pw}×${p.ph}</button>
+    ${this.h.phone ? '' : `<button type="button" data-photo="size" title="Tamanho da foto">${PHOTO_SIZES[this.photoSize]} · ${p.pw}×${p.ph}</button>`}
     ${this.h.photoFrame() ? `<button type="button" data-photo="frame" aria-pressed="${this.photoFramed}" title="Moldura desta paisagem, liberada pelo caderno de campo">Moldura: ${this.photoFramed ? 'sim' : 'não'}</button>` : ''}
     <button type="button" class="primary" data-photo="shoot" title="Salvar a foto (Enter)">Salvar foto</button>
     <button type="button" data-photo="exit" title="Sair do modo foto (Esc)" aria-label="Sair do modo foto">✕</button>`;
@@ -236,15 +251,16 @@ export class Capture {
    */
   async renderPhoto(size?: string, framed = this.photoFramed) {
     const { world, canvas } = this.h;
-    const p = photoPixels(size && Object.hasOwn(PHOTO_SIZES, size) ? (size as PhotoSize) : this.photoSize);
+    const p = photoPixels(this.sizeFor(size && Object.hasOwn(PHOTO_SIZES, size) ? (size as PhotoSize) : this.photoSize));
+    const quality: Quality = this.h.phone ? 'high' : 'cinema';
     const prev = this.h.liveQuality();
-    const switched = prev !== 'cinema';
+    const switched = prev !== quality;
     const t0 = performance.now();
     world.timeScale = 0;
     try {
       // O Cinema recompila os pipelines (e refaz a vegetação mais densa): fica fora do laço do jogo.
-      if (switched) world.setQuality('cinema');
-      world.setFixedSize({ w: p.w, h: p.h, ratio: p.ratio * PHOTO_SUPERSAMPLE });
+      if (switched) world.setQuality(quality);
+      world.setFixedSize({ w: p.w, h: p.h, ratio: p.ratio * (this.h.phone ? 1 : PHOTO_SUPERSAMPLE) });
       // Com o tamanho novo o antisserrilhado temporal recomeça: alguns quadros parados para ele assentar.
       // A troca de nível compila shaders novos, então espera mais quadros.
       for (let i = 0; i < (switched ? 48 : 24); i++) {
@@ -264,7 +280,7 @@ export class Capture {
       if (frame) await drawPhotoFrame(ctx, p.pw, p.ph, frame);
       const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/png'));
       if (!blob) throw new Error('imagem vazia');
-      return { blob, width: p.pw, height: p.ph, drawn, quality: 'cinema' as const, prev, framed: !!frame, ms: performance.now() - t0 };
+      return { blob, width: p.pw, height: p.ph, drawn, quality, prev, framed: !!frame, ms: performance.now() - t0 };
     } finally {
       world.setFixedSize(null);
       if (switched) world.setQuality(prev);
@@ -276,12 +292,12 @@ export class Capture {
     const { hud, world } = this.h;
     this.shooting = true;
     this.photoBar.classList.add('busy');
-    const p = photoPixels(this.photoSize);
+    const p = photoPixels(this.sizeFor(this.photoSize));
     hud.toast(`Salvando a foto em ${p.pw}×${p.ph}…`);
     try {
       const r = await this.renderPhoto();
       download(r.blob, `retalhos-${this.h.theme().id}-${stamp()}.png`);
-      hud.toast(`Foto salva · ${r.width}×${r.height} · Cinema`, 'good');
+      hud.toast(`Foto salva · ${r.width}×${r.height} · ${this.h.qualityLabel(r.quality)}`, 'good');
     } catch (err) {
       console.error(err);
       hud.toast('A foto não pôde ser salva (memória de vídeo?). Tente um tamanho menor.', 'bad');
@@ -326,21 +342,22 @@ export class Capture {
     const { world } = this.h;
     const moves = this.h.moves();
     const dur = kind === 'take' ? this.pendingTake!.take.t : planFilm(moves, world.rig.yaw).duration;
+    const { sizes, levels } = this.videoChoices;
     const seg = (name: string, value: string, label: string, on: boolean) => `<label class="seg"><input type="radio" name="${name}" value="${value}"${on ? ' checked' : ''}><span>${label}</span></label>`;
     const group = (legend: string, html: string) => `<fieldset class="segs"><legend>${legend}</legend><div>${html}</div></fieldset>`;
     this.h.hud.showModal(`
     <h2 id="modal-title">${kind === 'take' ? 'Gravação pronta' : 'Filme da partida'}</h2>
     <p class="muted">${clock(dur)} de vídeo · ${Math.round(dur * 60).toLocaleString('pt-BR')} quadros a 60 por segundo${kind === 'film' ? ` · ${moves.length} jogadas` : ''}</p>
     <form class="export" data-kind="${kind}">
-      ${group('Tamanho', Object.entries(RESOLUTIONS).map(([v, l]) => seg('res', v, l, v === '2160')).join(''))}
-      ${group('Qualidade', VIDEO_QUALITIES.map((q) => seg('q', q, this.h.qualityLabel(q), q === 'cinema')).join(''))}
+      ${group('Tamanho', Object.entries(sizes).map(([v, l], i, all) => seg('res', v, l, i === all.length - 1)).join(''))}
+      ${group('Qualidade', levels.map((q, i) => seg('q', q, this.h.qualityLabel(q), i === 0)).join(''))}
       ${
         kind === 'take'
           ? group('Câmera', (Object.keys(CAMERAS) as Smoothing[]).map((c) => seg('cam', c, CAMERAS[c], c === 'cinematic')).join(''))
           : group('Hora', TIME_ORDER.map((t) => seg('tod', t, TIME_LABEL[t], t === world.timeOfDay)).join(''))
       }
     </form>
-    <p class="muted">Cada quadro é desenhado com calma, então o vídeo sai liso mesmo numa placa lenta. Em 4K no Cinema leva um bom tempo; dá para cancelar.</p>
+    <p class="muted">Cada quadro é desenhado com calma, então o vídeo sai liso mesmo numa placa lenta. ${this.h.phone ? 'Leva um bom tempo' : 'Em 4K no Cinema leva um bom tempo'}; dá para cancelar.</p>
     <div class="row"><button class="primary" type="button" data-act="export">Exportar MP4</button><button class="secondary" type="button" data-act="close">${kind === 'take' ? 'Descartar' : 'Cancelar'}</button></div>`);
   }
 
@@ -352,12 +369,13 @@ export class Capture {
     const q = val('q');
     const cam = val('cam');
     const tod = val('tod');
+    const { sizes, levels } = this.videoChoices;
     this.h.hud.hideModal();
     if (!form) return;
     void this.exportVideo(
       form.dataset.kind === 'film' ? 'film' : 'take',
-      Object.hasOwn(RESOLUTIONS, res) ? res : 1080,
-      (VIDEO_QUALITIES as readonly string[]).includes(q) ? (q as Quality) : 'high',
+      Object.hasOwn(sizes, res) ? res : 1080,
+      (levels as readonly string[]).includes(q) ? (q as Quality) : 'high',
       Object.hasOwn(CAMERAS, cam) ? (cam as Smoothing) : 'cinematic',
       Object.hasOwn(TIME_LABEL, tod) ? (tod as TimeOfDay) : this.h.world.timeOfDay,
     );
