@@ -390,7 +390,7 @@ const MARKET_STOP = 0.8;
 /** Fração do caminho em que vira quem não tem para onde ir: perto da borda, mas dentro da peça. */
 const TIP = 0.86;
 /** Quanto barcos e veículos andam à direita do eixo (o trem fica no trilho), e a distância que guardam de quem vai à frente. */
-const LANE = { boat: 0.036, cart: 0.022, tow: 0.06 }, GAP = { boat: 0.26, cart: 0.24, train: 0.5 };
+const LANE = { boat: 0.036, cart: 0.022, tow: 0.085 }, GAP = { boat: 0.26, cart: 0.24, train: 0.5 };
 /** Bicho que o pastor leva, na ordem de preferência; sem nenhum destes, o do pasto do tema. */
 const DRIVEN = ['sheep', 'goat', 'ox'] as const;
 
