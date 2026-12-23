@@ -32,6 +32,8 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `vilachao=base` | chão da vila (umas 7 leituras de ruído por pixel dentro dela) | #290 |
 | `falesia=base&quina=base` | falésias e a face sem sol delas | #286, #290 |
 | `serra=base`, `nuvens=base` | serras (esculpidas no #286; morro e sopé no próprio chão no #298) e nuvens | #286, #289, #298 |
+| `macico=base` | serras por família, com a neve e a mata cortadas no pixel, e a clareira no pé; medir nos Alpes ou no Brasil (a Holanda não tem serra) | segunda rodada das montanhas |
+| `lago=base` | gelo do lago com fraturas e margem no material do chão; medir no Inverno | segunda rodada das montanhas |
 | `foco=base` | foco na ilha | A5, #257 |
 | `arte=base` | luz de pintor e mar | A1/A2, #253 e #272 |
 | `vento=0&brisa=0` | vento só e brisa | A4/A12, #254, #255 e #272 |

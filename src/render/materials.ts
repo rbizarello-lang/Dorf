@@ -1,6 +1,6 @@
 import type { Theme } from '../themes/types';
 import * as THREE from 'three/webgpu';
-import { boardClarity, figureColors, gardenStudy } from './boardClarity';
+import { boardClarity, figureColors, gardenStudy, lakeStudy } from './boardClarity';
 import {
   BRDF_GGX,
   BRDF_Lambert,
@@ -73,7 +73,7 @@ import {
 } from 'three/tsl';
 import { GROUND_EXTENT, GROUND_SIZE, HEIGHT_RANGE, groundMap } from './groundMap';
 import { WIND_FREQ, WIND_SPEED } from '../core/worldRhythm';
-import { CLIFF_DEPTH_MAX, GROUND_COLOR_RANGE, PADDY_A, TULIP_OFF, TULIP_TOP } from './groundMesh';
+import { CLIFF_DEPTH_MAX, GROUND_COLOR_RANGE, ICE_SPLAT, PADDY_A, TULIP_OFF, TULIP_TOP } from './groundMesh';
 import { PROP_COLOR_RANGE } from './propLayer';
 import { FLAP_H0 } from './flap';
 import { auroraSky } from './aurora';
@@ -184,9 +184,15 @@ export const U = {
   bandRest: uniform(new THREE.Vector4(0, 0, 0, 0)),
   /** Lago congelado no campo grande (Theme.iceFields): 1 liga o gelo no chão das peças marcadas (`PADDY_A`); gelo limpo, leitoso e a neve soprada. */
   iceField: uniform(0),
+  /** Serra por família (`serra.ts`): o que cobre os topos (neve, ou a mata em dois verdes) e se é mata (1) ou neve (0). */
+  cragCover: uniform(new THREE.Color('#f4f7fb')),
+  cragCover2: uniform(new THREE.Color('#dbe8f6')),
+  cragWood: uniform(0),
   iceDeep: uniform(new THREE.Color('#5f86a3')),
   iceMilk: uniform(new THREE.Color('#b8d0e0')),
   iceSnow: uniform(new THREE.Color('#eef3f7')),
+  /** Raso da margem do lago. */
+  iceShore: uniform(new THREE.Color('#a5d8da')),
   /** Força do vento do tema (1 = o balanço de sempre). */
   gust: uniform(1),
   /**
@@ -717,6 +723,11 @@ interface DecoOpts {
   joints?: boolean;
   /** Rocha (serras): estratos horizontais, pé mais escuro e encostas íngremes mais frias. */
   rock?: boolean;
+  /**
+   * Neve ou mata nos topos da rocha (`serra.ts`), pelo atributo `glow`, que aí não acende. Fora da serra a rocha não a usa: nas chaminés e
+   * no mosteiro da Capadócia o `glow` são as janelas.
+   */
+  cover?: boolean;
   /** A tinta da instância entra no vértice (serra: a mesma face vai da rocha tingida ao mato e à neve sem tinta). */
   blend?: boolean;
   /** Normais da geometria (copas arredondadas em lib.ts), em vez da normal plana de cada face. */
@@ -796,7 +807,8 @@ function decoMaterial(o: DecoOpts) {
   const tint0: N = c4 ? c4.w : attribute('tint', 'float');
   // Com `flap`, `tint` = 1 + peso nos vértices do pano: a cor lê `min(tint, 1)` e o tremular lê o resto.
   const tint: N = o.flap || o.joints ? min(tint0, 1) : tint0;
-  const glow: N = i4 ? i4.w : attribute('glow', 'float');
+  const hold: N = i4 ? i4.w : attribute('glow', 'float');
+  const glow: N = o.cover ? float(0) : hold;
   const iColor: N3 = i4 ? i4.xyz.mul(o.packed!) : attribute('iColor', 'vec3');
   // O índice muda ao emprestar uma copa a outro lote. A cor sorteada acompanha
   // a planta, mantendo a pincelada, a estação e a fase do vento na troca.
@@ -921,6 +933,17 @@ function decoMaterial(o: DecoOpts) {
     const cool = mix(vec3(1.03, 1.01, 0.96), vec3(0.95, 0.99, 1.06), steep);
     const bright = smoothstep(0.7, 0.9, luminance(base));
     base = mix(base.mul(stone).mul(cool), base.mul(stone.mul(0.4).add(0.6)), bright);
+  }
+  if (o.cover) {
+    // Neve ou mata nos topos, com a borda cortada no pixel: o ruído largo a faz entrar e sair, o miúdo a recorta.
+    const wide = texture(noiseTex, positionWorld.xz.mul(0.9)), fine = texture(noiseTex, positionWorld.xz.mul(4.6).add(positionWorld.y.mul(1.7)));
+    const held: N = (varying(hold, 'vHold') as N).add(wide.g.sub(0.5).mul(0.22)).add(fine.b.sub(0.5).mul(mix(float(0.1), float(0.2), U.cragWood)));
+    const edge = fwidth(held).max(0.012);
+    const over = smoothstep(edge.negate().add(0.5), edge.add(0.5), held);
+    // Neve: branca no alto e azulada junto da borda. Mata: copas claras e o vão escuro entre elas, em dois verdes.
+    const deepSnow = mix(U.cragCover2, U.cragCover, smoothstep(0.5, 0.64, held));
+    const canopy = mix(U.cragCover, U.cragCover2, smoothstep(0.38, 0.62, wide.r)).mul(smoothstep(0.32, 0.68, fine.r).mul(0.5).add(0.68));
+    base = mix(base, mix(deepSnow, canopy, U.cragWood), over);
   }
   const toCam = cameraPosition.sub(positionWorld);
   const camDist = length(toCam);
@@ -1053,6 +1076,7 @@ function decoMaterial(o: DecoOpts) {
   emissive = emissive.add(ERA_GOLD.mul(eraBand(positionWorld, U.time)).mul(2));
   m.emissiveNode = emissive.mul(float(1).sub(U.silhouette));
   m.receivedShadowNode = shadowWithClouds;
+  if (o.cover) m.userData.cover = true;
   return m;
 }
 
@@ -1070,7 +1094,7 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     // Serra (faces planas) e morro (normais suaves): sem as fileiras de telha do `deco`, que listrariam a rocha.
     relief: decoMaterial({ paint: 'wall', rimSun: 0.3, rock: true }),
     // O maciço esculpido da serra: o mesmo, com as normais do vértice (cristas vivas, vertentes alisadas).
-    crag: decoMaterial({ facade: true, smooth: true, blend: true, paint: 'wall', rimSun: 0.3, rock: true }),
+    crag: decoMaterial({ facade: true, smooth: true, blend: true, paint: 'wall', rimSun: 0.3, rock: true, cover: true }),
     // Morro, dique e kits esculpidos: no inverno, a mesma neve do chão (0,85; com a metade, o dique da Holanda ficava verde-pálido
     // sobre o prado nevado e lia como uma película translúcida).
     reliefSoft: decoMaterial({ facade: true, smooth: true, paint: 'wall', rimSun: 0.3, snow: 1 / 0.55, snowSlope: 0.45, flap: true }),
@@ -1424,7 +1448,28 @@ export function makeGroundMaterial(land = false) {
   // tem um ou outro), o chão da lavoura vira gelo, tudo pelo ruído do MUNDO (a divisa de peça não aparece): manchas largas de gelo
   // limpo e escuro e de gelo leitoso, rachaduras finas que somem de longe e línguas de neve soprada no rumo do vento. Sem lâmina:
   // nada flutua sobre o chão curvo. Ramo uniforme, como o do arrozal. `iceV` = (força do gelo, neve soprada, gelo limpo, rachadura).
-  const iceV = Fn(() => {
+  // Neve soprada: línguas compridas no rumo do vento, de borda nítida (o ruído esticado num eixo girado), quebradas na ponta.
+  const iceTongue = (q: N2): N => {
+    const w = vec2(q.x.mul(ICE_WIND_C).add(q.y.mul(ICE_WIND_S)), q.y.mul(ICE_WIND_C).sub(q.x.mul(ICE_WIND_S)));
+    return texture(noiseTex, w.mul(vec2(0.16, 0.62)).add(vec2(0.11, 0.37))).r.add(texture(noiseTex, q.mul(1.9).add(vec2(0.7, 0.2))).g.sub(0.5).mul(0.2));
+  };
+  // `iceV` = (força do gelo, neve, distância à margem, 0). O setor de lavoura inteiro da peça marcada é lago: onde a célula de gelo não
+  // chega (entre os lóbulos), a neve cobre tudo; antes o chão nu da lavoura aparecia ali, com os sulcos do pincel, como veio de madeira.
+  const iceV = lakeStudy ? Fn(() => {
+    const r = vec4(0).toVar();
+    If(U.iceField.greaterThan(0), () => {
+      const iA = vertexColor().a;
+      const sum = sp0.x.add(sp0.y).add(sp0.z).add(sp0.w);
+      const cell = smoothstep(0.3, 0.55, sp0.z).mul(float(1).sub(smoothstep(0.78, 0.9, sum)));
+      const iK = U.iceField.mul(step(PADDY_A - 0.03, iA)).mul(step(iA, PADDY_A + 0.03)).mul(smoothstep(0.12, 0.45, sp0.z)).mul(smoothstep(0.68, 0.86, normalWorld.y));
+      const off = smoothstep(ICE_SPLAT.shore, ICE_SPLAT.deep, sp0.z);
+      const tongue = smoothstep(0.605, 0.635, iceTongue(p));
+      // Banco de neve da margem: entra e sai com o ruído do mundo, então a beira não segue o contorno da célula.
+      const bank = float(1).sub(smoothstep(-0.03, 0.03, off.sub(texture(noiseTex, p.mul(0.62).add(vec2(0.23, 0.81))).b.sub(0.36).mul(1.5))));
+      r.assign(vec4(iK, max(max(tongue, bank), float(1).sub(cell)), off, 0));
+    });
+    return r;
+  })() : Fn(() => {
     const r = vec4(0).toVar();
     If(U.iceField.greaterThan(0), () => {
       const iA = vertexColor().a;
@@ -1536,7 +1581,26 @@ export function makeGroundMaterial(land = false) {
       });
       rgb.assign(mix(rgb, rowColor, cultivated));
     });
-    If(U.iceField.greaterThan(0), () => {
+    if (lakeStudy) If(U.iceField.greaterThan(0), () => {
+      const off = iceV.z;
+      // Gelo limpo × leitoso em manchas largas, só longe da margem; o raso é turquesa.
+      const clear = smoothstep(0.4, 0.6, texture(noiseTex, p.mul(0.23).add(vec2(0.31, 0.58))).g.add(fineV.sub(0.5).mul(0.16))).mul(smoothstep(0.35, 1, off));
+      const ice = mix(mix(U.iceShore, U.iceMilk, smoothstep(0.1, 0.75, off)), U.iceDeep, clear).mul(mix(0.96, 1.04, fineV)).toVar();
+      // Fraturas: a linha clara da superfície e a mesma fenda vista mais fundo, larga e fosca, deslocada pelo olhar.
+      const q = p.div(4.6), look = cameraPosition.sub(positionWorld).normalize();
+      const sink = q.sub(look.xz.div(look.y.max(0.4)).mul(0.045 / 4.6));
+      const top1 = texture(brushTex, q).a, low = texture(brushTex, sink).a;
+      const aa = fwidth(top1).max(0.05);
+      const thin = texture(noiseTex, p.mul(0.9)).a.mul(0.22).add(0.79);
+      const line = smoothstep(thin.sub(aa), thin.add(aa), top1), slab = smoothstep(0.2, 0.9, low);
+      ice.assign(mix(ice, U.iceShore, slab.mul(0.5)));
+      ice.assign(mix(ice, U.iceSnow, line.mul(0.65)));
+      // A neve tem espessura: do lado oposto ao sol, uma sombra azul e estreita no gelo.
+      const lee = smoothstep(0.605, 0.635, iceTongue(p.add(U.sunDir.xz.div(U.sunDir.y.max(0.35)).mul(0.022))));
+      ice.assign(ice.mul(mix(vec3(1), vec3(0.62, 0.74, 0.9), lee.mul(float(1).sub(iceV.y)))));
+      rgb.assign(mix(rgb, mix(ice, U.iceSnow.mul(mix(0.96, 1.02, grainV)), iceV.y), iceV.x));
+    });
+    else If(U.iceField.greaterThan(0), () => {
       const ice = mix(U.iceMilk, U.iceDeep, iceClear).mul(mix(0.95, 1.04, fineV));
       const cracked = mix(ice, U.iceMilk.mul(1.22), iceCrack.mul(0.85));
       const snow = U.iceSnow.mul(mix(0.95, 1.02, grainV));
@@ -1562,8 +1626,11 @@ export function makeGroundMaterial(land = false) {
   const contact = texture(groundMap.shadeTexture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(U.seam).mul(top);
   // Estação própria do tema (`Theme.seasonLook`): o prado e a mata puxam para a cor dela (a palha da seca), só no topo da peça.
   const seasonal: N3 = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(wGrass.min(1)).mul(top));
+  // Neve da estação no lago: nenhuma no gelo à vista (o peso parcial da célula deixava passar um véu branco, que o desbotava) e a do prado
+  // onde a neve o cobre, então o banco da margem continua o chão em volta.
+  const iceCap = (cap: N): N => (lakeStudy ? mix(cap, iceDrift.mul(0.85), iceK) : cap);
   // No gelo o pincel da plantação, o relevo miúdo do capim e a rajada não entram (o gelo tem a própria variação).
-  const ground = snowOn(seasonal.mul(mix(sideF, mix(detail.mul(cavity).mul(slopeTone), vec3(1), iceK), top)).mul(mix(gusted, vec3(1), iceK)).mul(mix(vec3(1), vec3(0.5, 0.52, 0.58), contact.mul(0.85))), mix(float(0.85), float(0.85).mul(U.fieldSnow), sp.z.min(1)).mul(float(1).sub(bedRest.mul(0.6))).mul(float(1).sub(village.w.mul(sw.w.min(1)))));
+  const ground = snowOn(seasonal.mul(mix(sideF, mix(detail.mul(cavity).mul(slopeTone), vec3(1), iceK), top)).mul(mix(gusted, vec3(1), iceK)).mul(mix(vec3(1), vec3(0.5, 0.52, 0.58), contact.mul(0.85))), iceCap(mix(float(0.85), float(0.85).mul(U.fieldSnow), sp.z.min(1))).mul(float(1).sub(bedRest.mul(0.6))).mul(float(1).sub(village.w.mul(sw.w.min(1)))));
   // Rocha pela inclinação (modo Relevo): só onde a encosta é íngreme, em estratos discretos por altura (cada faixa com o seu valor).
   // A lateral quase vertical fica de fora: ela já tem as camadas de terra e rocha da própria malha.
   const lean = float(1).sub(nG.y);
@@ -1648,15 +1715,15 @@ export function makeGroundMaterial(land = false) {
   // No campo em faixas os sulcos do pincel (que giram com o ruído e liam como veio de madeira) dão lugar ao canteiro abaulado:
   // a normal inclina do meio da faixa para os corredores, na direção das fileiras.
   const banded = cultivated.mul(U.tulipCarpet);
-  const furrow = vec2(ca, sa).mul(cos(p.x.mul(ca).add(p.y.mul(sa)).mul(52)).mul(0.22).mul(wField).mul(micro).mul(float(1).sub(banded)));
+  const furrow = vec2(ca, sa).mul(cos(p.x.mul(ca).add(p.y.mul(sa)).mul(52)).mul(0.22).mul(wField).mul(micro).mul(float(1).sub(banded)).mul(lakeStudy ? float(1).sub(iceK) : float(1)));
   // Na pilha as fileiras seguem o eixo da casa-alvo (`U.tulipPreview`), como as faixas de cor.
   const bedSlope = gardenStudy ? mix(-0.55, -0.26, U.tulipGarden) : float(-0.55);
   const bedTilt = mix(U.tulipPreview.xy, vec2(TULIP_AXIS_X, TULIP_AXIS_Z), U.seam).mul(within.mul(bedSlope).mul(bed).mul(banded).mul(micro.mul(0.6).add(0.4)));
   // Pedras abauladas: a normal inclina do meio para a borda de cada pedra (só onde há calçamento).
   const dome = cf.sub(0.5).mul(paved.mul(wVill).mul(0.55)).mul(cStone).mul(micro);
-  const tilt = s1.add(s2).add(s3).add(furrow).add(dome).add(bedTilt).mul(float(1).sub(padWet.mul(0.85))).mul(float(1).sub(iceK.mul(0.8)));
+  const tilt = s1.add(s2).add(s3).add(furrow).add(dome).add(bedTilt).mul(float(1).sub(padWet.mul(0.85))).mul(float(1).sub((lakeStudy ? iceGloss : iceK).mul(0.8)));
   // O gelo é liso: a normal puxa para cima (a faceta plana de cada triângulo brilhava em losangos no reflexo do céu).
-  const nW = mix(vec3(nG.x.sub(tilt.x), nG.y, nG.z.sub(tilt.y)).normalize(), vec3(0, 1, 0), iceK.mul(0.75)).normalize();
+  const nW = mix(vec3(nG.x.sub(tilt.x), nG.y, nG.z.sub(tilt.y)).normalize(), vec3(0, 1, 0), (lakeStudy ? iceGloss : iceK).mul(0.75)).normalize();
   const topN = mix(normalView, cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize(), top);
   // Na parede o rumo vem da face e a inclinação é a mesma em todas (a relva arredondada em cima): sem isso cada triângulo da
   // malha torcida pegava a luz de um jeito e a beira lia serrilhada.
