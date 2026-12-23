@@ -11,6 +11,31 @@ import type { Theme } from './types';
 // anacronismo de propósito, pedido do Roger em 03/12/2026: só existem lá desde os anos 1990, mas são a imagem da
 // Capadócia de hoje.
 
+// A cor de antes da leva 6 do estudo visual, quando casa, chão da vila, falésia e deserto eram o mesmo rosa-bege;
+// `?tom=base` a devolve (`restoreTones`).
+const TOM_BEFORE: Partial<Theme> = {
+  bg: '#ead8c4',
+  voidFill: '#e2c8aa',
+  voidLine: '#f0e0cc',
+  surroundLook: { relief: 0.22, scale: 4.5, stretch: 3, angle: 40, ridge: -1, tint: '#d8ab94', patch: 0.22, byHeight: true, tint2: '#c79e88', layers: 0.14, detail: 0.5, wash: '#dcbb9e' },
+  ground: ['#b8a474', '#7a8a52', '#9a6a52', '#d6cfc0', '#a8b0a0', '#c8aa88'],
+  side: '#c8a088',
+  sideDark: '#8a5a44',
+  grass: ['#b8a474', '#aa9868', '#a8a06a'],
+  houses: [
+    { weight: 0.42, body: 'cube', roof: 'rocha', walls: ['#dcae8c', '#d6a684', '#e2b896', '#d2a080'], roofs: ['#e4bc9c', '#dcb090', '#e8c4a6'], trim: '#a8442f', door: '#5e4636' },
+    { weight: 0.22, body: 'long', roof: 'patio', walls: ['#d6a684', '#dcae8c', '#e2b896'], roofs: ['#e4bc9c', '#dcb090'], trim: '#a8442f', door: '#5e4636' },
+    { weight: 0.14, body: 'round', roof: 'chamine', walls: ['#e6c4a4', '#ecd0b4', '#e0bc9a'], roofs: ['#5e4c42', '#6a564a', '#54443a'], trim: '#a8442f', door: '#5e4636', minor: true },
+    { weight: 0.22, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#e8c4a4', '#e2b896', '#e6bc98'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
+  ],
+  crops: [
+    { style: 'gobelet', weight: 0.6, colors: ['#6e8a3c', '#7a9444', '#647e38'], soil: '#a8805e' },
+    { style: 'wheat', weight: 0.4, colors: ['#d3b063', '#c8a050'], soil: '#c4a880' },
+  ],
+  relief: { amp: 0.9, style: 'chamine', rock: '#dcaa82', monastery: 0.4, range: { height: 2.4, density: 0.55, spread: 1.7, form: 'mesa', treeline: 0, pasture: 0, snowline: 99, stone: '#dcaa82' } },
+  art: { land: 0.75, lutK: 0 },
+};
+
 export const capadocia: Theme = {
   id: 'capadocia',
   name: 'Capadócia',
@@ -19,21 +44,22 @@ export const capadocia: Theme = {
   tagline: 'Igrejas e pombais escavados no tufo rosado, vinhas nos vales e chaminés de pedra com chapéu escuro.',
   terrainNames: ['Planalto', 'Vale de álamos', 'Vinhedo', 'Vila de tufo', 'Riacho do vale', 'Trilha de caravana'],
   terrainColors: ['#c9b27c', '#7f9150', '#8e4a3a', '#d8cfbe', '#6a9aa8', '#b89a7a'],
-  bg: '#ead8c4',
-  voidFill: '#e2c8aa',
-  voidLine: '#f0e0cc',
-  surroundLook: { relief: 0.22, scale: 4.5, stretch: 3, angle: 40, ridge: -1, tint: '#d8ab94', patch: 0.22, byHeight: true, tint2: '#c79e88', layers: 0.14, detail: 0.5, wash: '#dcbb9e' },
+  bg: '#ecd8ca',
+  voidFill: '#f2d4c6',
+  voidLine: '#fbe8dc',
+  surroundLook: { relief: 0.22, scale: 4.5, stretch: 3, angle: 40, ridge: -1, tint: '#e6bcae', patch: 0.3, byHeight: true, tint2: '#d6a898', layers: 0.18, detail: 0.5, wash: '#e8c2b2' },
   sun: '#fff1d6',
   sunIntensity: 2.45,
   sunDir: [-0.48, 0.76, -0.4],
   hemiSky: '#e5f0ff',
   hemiGround: '#8a7a5c',
   hemiIntensity: 1.55,
-  // O planalto seco, o vale verde de álamos, a terra vermelha das vinhas e a vila de poeira de tufo, mais clara e mais
-  // fria que as paredes rosadas (senão a casa some no chão).
-  ground: ['#b8a474', '#7a8a52', '#9a6a52', '#d6cfc0', '#a8b0a0', '#c8aa88'],
-  side: '#c8a088',
-  sideDark: '#8a5a44',
+  // A estepe dourada, o vale verde de álamos, a terra vermelha das vinhas e o chão batido da vila, um degrau abaixo das
+  // paredes de tufo creme: a casa é o elemento claro.
+  ground: ['#b9974b', '#6e8648', '#9a5038', '#c4ae9d', '#a8b0a0', '#c8aa88'],
+  tomBefore: TOM_BEFORE,
+  side: '#c47c58',
+  sideDark: '#7e4434',
   water: '#5a8f9a',
   bank: '#c2c5b6',
   road: 'dirt',
@@ -72,10 +98,10 @@ export const capadocia: Theme = {
   // cantaria de terraço, a única construída (de fonte não conferida, [C] no estudo). O casario de pedra lavrada de Ürgüp e
   // Mustafapaşa é dos séculos XVIII e XIX e ficou de fora, como a casa de cúpula, que não tem fonte.
   houses: [
-    { weight: 0.42, body: 'cube', roof: 'rocha', walls: ['#dcae8c', '#d6a684', '#e2b896', '#d2a080'], roofs: ['#e4bc9c', '#dcb090', '#e8c4a6'], trim: '#a8442f', door: '#5e4636' },
-    { weight: 0.22, body: 'long', roof: 'patio', walls: ['#d6a684', '#dcae8c', '#e2b896'], roofs: ['#e4bc9c', '#dcb090'], trim: '#a8442f', door: '#5e4636' },
-    { weight: 0.14, body: 'round', roof: 'chamine', walls: ['#e6c4a4', '#ecd0b4', '#e0bc9a'], roofs: ['#5e4c42', '#6a564a', '#54443a'], trim: '#a8442f', door: '#5e4636', minor: true },
-    { weight: 0.22, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#e8c4a4', '#e2b896', '#e6bc98'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
+    { weight: 0.42, body: 'cube', roof: 'rocha', walls: ['#f2dab0', '#ecd0a4', '#f4e0b8', '#ecbc9c'], roofs: ['#f4dcb0', '#edd0a0', '#f6e2ba'], trim: '#a83a24', door: '#84382a' },
+    { weight: 0.22, body: 'long', roof: 'patio', walls: ['#ecd2a8', '#f2dab0', '#ecc0a0'], roofs: ['#f4dcb0', '#edd0a0'], trim: '#a83a24', door: '#84382a' },
+    { weight: 0.14, body: 'round', roof: 'chamine', walls: ['#f2debc', '#f4e4c6', '#ebd2aa'], roofs: ['#4e3c34', '#5a463c', '#44342e'], trim: '#a83a24', door: '#84382a', minor: true },
+    { weight: 0.22, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#f4e4c4', '#efd8b8', '#f2e0c2'], roofs: ['#d8a882', '#c89474'], trim: '#9a4a32', trimStyle: 'faixa' },
   ],
   // As casas e o Centro de antes do estudo da arquitetura: `?arquitetura=base` os devolve.
   archBefore: {
@@ -103,11 +129,11 @@ export const capadocia: Theme = {
   // verão em três tons próximos: com o vermelho e o ocre de antes, as fileiras sobre a terra vermelha liam como confete.
   crops: [
     // A vinha rasteira do tufo vulcânico, sem estaca nem arame (C3 do estudo da vegetação), no lugar da espaldeira.
-    { style: 'gobelet', weight: 0.6, colors: ['#6e8a3c', '#7a9444', '#647e38'], soil: '#a8805e' },
+    { style: 'gobelet', weight: 0.6, colors: ['#46822e', '#5c9a34', '#6ca83c'], soil: '#b4432e' },
     { style: 'wheat', weight: 0.4, colors: ['#d3b063', '#c8a050'], soil: '#c4a880' },
   ],
   barn: { style: 'ahir', colors: ['#e2c4a2', '#7a5438', '#5e4c42'] },
-  grass: ['#b8a474', '#aa9868', '#a8a06a'],
+  grass: ['#bf9d4b', '#ae8e43', '#a69850'],
   bush: ['#7f9150', '#8a9a5a'],
   flowers: ['#c8362a', '#e8d8c8', '#9a6ab0'],
   // Estepe: moita de espinhos e capim de palha.
@@ -198,13 +224,14 @@ export const capadocia: Theme = {
   ownWeather: { kind: 'sand', veil: ['#b98a68', '#ead0b2'], coat: '#dfc6a8', air: '#e8cfb2' },
   sparkle: '#f4ecd8',
   ui: { accent: '#8a4a3a', panel: '#f6ece0', ink: '#3a2a24', soft: '#7a6258', frame: 'pedra', emblem: 'pomba', thread: '#2f7187' },
-  // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6): o entorno mais escuro, sem tabela de cor.
-  art: { land: 0.75, lutK: 0 },
+  // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6), sem tabela de cor. O entorno escurece pouco: é um
+  // creme rosado claro, e a ilha, mais funda, é que se destaca dele.
+  art: { land: 0.86, lutK: 0 },
   grade: { shadow: '#7a6a9a', light: '#f8dcc0', saturation: 1.0 },
   atmos: { haze: 1.05, hazeColor: '#d8d8d8', wind: 0.6, filter: [1.01, 1, 1.02] },
   season: 1,
   // O relevo são as chaminés de fada: tufo claro com chapéu de basalto, em grupos sobre um talude comum.
-  relief: { amp: 0.9, style: 'chamine', rock: '#dcaa82', monastery: 0.4, range: { height: 2.4, density: 0.55, spread: 1.7, form: 'mesa', treeline: 0, pasture: 0, snowline: 99, stone: '#dcaa82' } },
+  relief: { amp: 0.9, style: 'chamine', rock: '#ecd2ae', monastery: 0.4, range: { height: 2.4, density: 0.55, spread: 1.7, form: 'mesa', treeline: 0, pasture: 0, snowline: 99, stone: '#dca88a' } },
   // Cegonhas-brancas de passagem pela Anatólia, planando em bando entre a Europa e a África.
   migration: { kit: 'cegonha', colors: ['#f4f1ea', '#1c1a18', '#d0442c'], n: [6, 10], every: 60 },
   // Luz de rua (estudo da luz, onda 2): a lamparina no nicho de uma pedra de tufo.

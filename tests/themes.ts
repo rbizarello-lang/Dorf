@@ -1,6 +1,6 @@
 // O catálogo atual e a migração dos 14 antigos (etapa T0): ids, `?theme=` e tema salvo antigos, recordes dos
 // temas fundidos (fica o maior, uma vez só) e o progresso dos temas removidos, que fica guardado sem uso.
-import { THEMES, restoreColors, restorePalette, restoreSnow, themeById } from '../src/themes/themes';
+import { THEMES, restoreColors, restorePalette, restoreSnow, restoreTones, themeById } from '../src/themes/themes';
 import { migrateBests } from '../src/themes/legacy';
 import { MODES } from '../src/core/modes';
 import { cleanProgress, Progress } from '../src/ui/progress';
@@ -115,6 +115,27 @@ for (const t of THEMES) {
   // A cor sai por índice: lista de outro tamanho mudaria a casa sorteada.
   ok(now.houses.every((h, i) => h.roofs.length === back.houses[i].roofs.length && h.walls.join() === back.houses[i].walls.join() && h.weight === back.houses[i].weight), 'neve=base: só a cor do telhado muda');
   ok(copies.every((t, i) => t.id === 'inverno' || t.houses === THEMES[i].houses), 'neve=base: os outros temas não mudam');
+}
+
+// --- ?tom=base (Oriente)
+{
+  const copies = THEMES.map((t) => ({ ...t }));
+  restoreTones(copies);
+  const now = THEMES.find((t) => t.id === 'oriental')!, back = copies.find((t) => t.id === 'oriental')!;
+  ok(now.relief?.range?.shore === true && !back.relief?.range?.shore && back.relief?.range?.veil === now.relief?.range?.veil, 'tom=base: o pé das montanhas volta ao véu');
+  // A cor sai por índice: lista de outro tamanho mudaria a casa sorteada.
+  ok(now.houses.every((h, i) => h.roofs.length === back.houses[i].roofs.length && h.walls.join() === back.houses[i].walls.join() && h.weight === back.houses[i].weight), 'tom=base: só a cor do telhado muda');
+  ok(copies.every((t, i) => THEMES[i].tomBefore || t.houses === THEMES[i].houses), 'tom=base: tema sem `tomBefore` não muda');
+}
+
+// --- ?tom=base (Capadócia)
+{
+  const copies = THEMES.map((t) => ({ ...t }));
+  restoreTones(copies);
+  const back = copies.find((t) => t.id === 'capadocia')!, now = THEMES.find((t) => t.id === 'capadocia')!;
+  ok(back.voidFill === '#e2c8aa' && back.side === '#c8a088' && back.ground[3] === '#d6cfc0', 'tom=base: entorno, falésia e chão da vila de antes na Capadócia');
+  // A cor sai por índice: lista de outro tamanho mudaria a casa sorteada.
+  ok(now.houses.every((h, i) => h.weight === back.houses[i].weight && h.walls.length === back.houses[i].walls.length && h.roofs.length === back.houses[i].roofs.length), 'tom=base: só a cor das casas muda');
 }
 
 // --- ?theme= e tema salvo antigos

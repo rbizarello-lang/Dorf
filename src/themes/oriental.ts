@@ -29,16 +29,23 @@ const HOUSES_BEFORE: HouseKind[] = [
 // Cedro (envelhecido pelo sol) das fachadas e a telha cinza de forno (`ibushi-gawara`), de brilho prateado: vista de longe,
 // a telha quase preta fazia da vila uma mancha.
 const SUGI = ['#765a44', '#6a513d', '#84685a', '#66503d', '#72593f', '#ece4d0'];
-const KAWARA = ['#8592a4', '#77869a', '#939fae', '#7f8c9e', '#9ca6b2', '#6d7b8e'];
+// A telha cinza de forno domina, mas vai da prateada à escura de fuligem, para a vila não ser uma massa só. Nas ruas de trás, uma
+// casa ou outra cobre com tábua ou casca de cedro (itabuki, sugikawabuki), castanha. Seis cores em cada lista: a cor sai
+// por índice, e o tamanho mudaria a casa sorteada. Mais castanho que isto tira a cor dominante da vila (`tests/legibility.ts`).
+const KAWARA = ['#8592a4', '#adb7c2', '#616c7c', '#7f8c9e', '#9da7b1', '#6d7b8e'];
+const BACK_STREET = ['#7f8c9e', '#7f6f63', '#616c7c', '#a7b3c0', '#8592a4', '#939fae'];
+const NAGAYA = ['#77869a', '#a3a6a8', '#616c7c', '#7d7873', '#8592a4', '#6d7b8e'];
+// As telhas de antes do acerto de tom (`?tom=base`).
+const KAWARA_GRAY = ['#8592a4', '#77869a', '#939fae', '#7f8c9e', '#9ca6b2', '#6d7b8e'];
 
 /** As casas, com o cedro das fachadas e a telha como parâmetros (o antes da paleta usa os mesmos corpos). */
-const housesWith = (SUGI: string[], KAWARA: string[]): HouseKind[] => [
+const housesWith = (SUGI: string[], KAWARA: string[], back = KAWARA, row = KAWARA): HouseKind[] => [
   // Machiya: o sobrado baixo de treliça no térreo, alpendre de telha e andar de cima de reboco com janelas de fenda.
   { weight: 0.34, body: 'sobrado', roof: 'kirizuma', walls: SUGI, roofs: KAWARA, trim: '#7a3b2a', trimStyle: 'machiya' },
   // A machiya térrea das ruas de trás.
-  { weight: 0.26, body: 'cottage', roof: 'kirizuma', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#ece4d0', '#b79d76', '#463527'], roofs: KAWARA, trim: '#7a3b2a', trimStyle: 'machiya' },
+  { weight: 0.26, body: 'cottage', roof: 'kirizuma', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#ece4d0', '#b79d76', '#463527'], roofs: back, trim: '#7a3b2a', trimStyle: 'machiya' },
   // Nagaya: a casa comprida de aluguel, de várias portas.
-  { weight: 0.14, body: 'long', roof: 'kirizuma', walls: ['#6a5240', '#5b4535', '#7a6048', '#8a6a50', '#ece4d0'], roofs: KAWARA, trim: '#5a3326', trimStyle: 'machiya' },
+  { weight: 0.14, body: 'long', roof: 'kirizuma', walls: ['#6a5240', '#5b4535', '#7a6048', '#8a6a50', '#ece4d0'], roofs: row, trim: '#5a3326', trimStyle: 'machiya' },
   // Estalagem (hatago) e casa do chefe da aldeia: reboco de terra e o telhado de quatro águas com empena.
   { weight: 0.12, body: 'cottage', roof: 'irimoya', walls: ['#ece4d0', '#f3ecdc', '#b79d76', '#f1ead8', '#6a5240'], roofs: KAWARA, trim: '#4a3528', trimStyle: 'machiya' },
   // Kura: o armazém de taipa caiada, à prova de fogo.
@@ -46,6 +53,9 @@ const housesWith = (SUGI: string[], KAWARA: string[]): HouseKind[] => [
   // Minka: a casa de lavrador de colmo, que fica na beira da vila.
   { weight: 0.06, body: 'cottage', roof: 'kayabuki', walls: ['#ece4d0', '#b79d76', '#6a5240', '#5b4535'], roofs: ['#b7a26c', '#a8935e', '#c2ad76'], trim: '#4a3528', trimStyle: 'machiya', minor: true },
 ];
+
+// Serras de névoa em tinta (rocha cinza-azulada, sem neve, pinheiros na encosta) no estilo de rolo pintado.
+const RELIEF: NonNullable<Theme['relief']> = { amp: 1.1, style: 'serra', form: 'pilares', canopy: ['#4f7a5c', '#38604c'], levels: 2, rock: '#7d8c99', mist: '#dfe8ea', tall: 1.3, slopeTrees: ['sugi', 'akamatsu'], peaks: 0.18, knoll: { tall: 1.5, trees: 5 }, range: { height: 3, density: 0.6, spread: 1.25, form: 'domo', giant: { form: 'vulcao', scale: 2.3, share: 0.07 }, treeline: 3.2, pasture: 0, snowline: 3.8, forest: '#46705a', stone: '#6f7f95', veil: '#dfe8ea', shore: true } };
 
 export const oriental: Theme = {
   id: 'oriental',
@@ -110,8 +120,10 @@ export const oriental: Theme = {
   trunk: '#4e3a30',
   treesPerSector: [4, 7],
   // Japão de Edo (decisão D3 do estudo da arquitetura): a rua de casas de comerciante. Madeira escura de cedro, reboco de terra
-  // e a telha cinza de forno numa cor só; o vermelhão fica no santuário e no pagode. Na primeira era, a aldeia é de colmo.
-  houses: housesWith(SUGI, KAWARA),
+  // e a telha cinza de forno, de vários tons; o vermelhão fica no santuário e no pagode. Na primeira era, a aldeia é de colmo.
+  houses: housesWith(SUGI, KAWARA, BACK_STREET, NAGAYA),
+  // Antes do acerto de tom: a telha cinza-azulada em todas as casas e o véu claro fechado no pé das montanhas.
+  tomBefore: { houses: housesWith(SUGI, KAWARA_GRAY), relief: { ...RELIEF, range: { ...RELIEF.range!, shore: false } } },
   paletteBefore: {
     markTints: undefined,
     houses: housesWith(['#5b4535', '#4e3c2e', '#6a5240', '#463527', '#53402f', '#ece4d0'], ['#4a5468', '#3e4a5c', '#55607a', '#46536a', '#5e6678', '#2f3848']),
@@ -260,8 +272,7 @@ export const oriental: Theme = {
     { kind: 'deer', weight: 1, colors: ['#a8764a', '#9a6a44', '#b58656'], time: 'tarde', where: 'floresta', chance: 0.3 },
     { kind: 'buffalo', weight: 1, colors: ['#383b3e', '#46494b'], time: 'dia', where: 'campo', chance: 0.3 },
   ],
-  // Serras de névoa em tinta (rocha cinza-azulada, sem neve, pinheiros na encosta) no estilo de rolo pintado.
-  relief: { amp: 1.1, style: 'serra', form: 'pilares', canopy: ['#4f7a5c', '#38604c'], levels: 2, rock: '#7d8c99', mist: '#dfe8ea', tall: 1.3, slopeTrees: ['sugi', 'akamatsu'], peaks: 0.18, knoll: { tall: 1.5, trees: 5 }, range: { height: 3, density: 0.6, spread: 1.25, form: 'domo', giant: { form: 'vulcao', scale: 2.3, share: 0.07 }, treeline: 3.2, pasture: 0, snowline: 3.8, forest: '#46705a', stone: '#6f7f95', veil: '#dfe8ea' } },
+  relief: RELIEF,
   ambience: [
     { kind: 'sapos', weight: 0.7 },
     { kind: 'cigarras', weight: 0.6 },
