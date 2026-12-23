@@ -11,7 +11,7 @@ import { ARTE_ON, parseArte } from './render/arte';
 import { groundMap } from './render/groundMap';
 import { U } from './render/materials';
 import { P } from './render/post';
-import { WEATHER_LABEL } from './ui/weather';
+import { WX } from './render/skyPalette';
 import { LUZ, type Luz, type LuzSpec, type PassingWeather, type Quality, type TimeOfDay, type World } from './render/world';
 import type { Theme } from './themes/themes';
 import { VIDEO_QUALITIES, type Capture } from './ui/capture';
@@ -452,7 +452,7 @@ export function installDebugHooks(ctx: DebugCtx) {
   };
   dbg.__arteAjuste = (o) => world.arteAjuste(o);
   dbg.__weather = (kind, age = 0) => {
-    if (kind !== null && !Object.hasOwn(WEATHER_LABEL, kind)) return;
+    if (kind !== null && !Object.hasOwn(WX, kind)) return;
     setWeather(kind, age);
   };
   dbg.__ripple = (age) => world.ripple(world.rig.target.x, world.rig.target.z, 1, age);

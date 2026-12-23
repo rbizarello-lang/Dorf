@@ -272,7 +272,8 @@ export class SkyDriver {
     if (front && kind !== 'sun') {
       const own = this.h.theme?.ownWeather;
       front.startFront(kind, age, own?.kind === kind ? own : undefined);
-      if (age > 0) this.wxAmt = 1;
+      // Já fora da ilha (o vídeo que começa com o chão secando), só o chão conta: sem as nuvens nem a luz da chuva.
+      if (age > 0) this.wxAmt = front.active ? 1 : 0;
     } else this.air?.stop();
     this.precip.setKind(w.kind, w.colors, front && w.drift === undefined && w.density ? 2.2 : w.density, front && kind === 'snow' ? 0.75 : w.size, w.drift);
     this.precip.setDetail(this.h.quality === 'low' ? 0.8 : WEATHER[this.h.quality]);
