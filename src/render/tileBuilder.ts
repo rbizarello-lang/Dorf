@@ -221,8 +221,16 @@ const BED_DEPTH = 0.048;
 const BANK_W = 0.075;
 /** Relevo suave abaixo do platô: até que distância além da margem a terra fica na cota da água antes de descer (ver `rawHill`). */
 const BANK_HOLD = 0.05;
-/** Relevo suave: até que distância da borda a água da vizinha do outro lado entra na conta da margem (`BuildOpts.nbWater`). */
-const NB_BANK_REACH = 0.5;
+/**
+ * Relevo suave: na divisa, até que distância da borda a água da vizinha do outro lado entra na conta da margem (`BuildOpts.nbWater`).
+ * Abaixo de `INR` (0,866): dali em diante um ponto da borda leria a água de uma casa que a peça do outro lado não vê. No miolo não há
+ * corte: com ele, a colina mais alta que a margem saltava de volta à cota dela num paredão reto.
+ */
+const NB_BANK_SEAM = 0.86;
+/** De quanto o teto se solta além do declive da margem, de 0,4 ao fim da conta na divisa. */
+const NB_BANK_FREE = 0.15;
+/** Relevo suave: do canto preso por uma vizinha, em quanto a borda aberta da peça com rio ou via desce até a cota do miolo. */
+const OPEN_RIM = 0.4;
 const ROAD_HW = 0.1;
 /**
  * Fundação das casas nas Encostas: metade da largura da fundação em frações da parede (a Paisagem viva alarga a casa até 15% depois
@@ -1261,7 +1269,7 @@ export function waterReach(edges: readonly T[], seed: number, widths?: readonly 
   if (!shape.idx.length) return null;
   if (special === 'watermill') shape.lake = null;
   const w = shape.widths.map((v, i) => (v > 0 ? (widths?.[i] || v) : 0));
-  return waterField(shape, waterPaths(shape, w, seed), w, [], seed).e;
+  return waterField(shape, waterPaths(shape, w, seed), w, [], seed).reach;
 }
 
 /** Eixo navegável da mesma curva usada para escavar o canal. Bordas na orientação de origem; -1 é o centro do lago. */
@@ -1384,9 +1392,15 @@ function waterField(shape: WaterShape, paths: Path[], widths: readonly number[],
     if (junction) d = Math.min(d, Math.hypot(x, z) - junction);
     return d + wiggle(x, z);
   };
-  const e0 = (x: number, z: number) => {
+  /**
+   * `open` (a margem do relevo suave, `reach`): na borda seca vale a distância de verdade até a água, em vez dos 0,3 fixos. Com eles, a
+   * terra ao longo de toda borda seca de uma peça de rio, e a peça vizinha até meia casa dali, lia "água a 0,3" mesmo com o rio do outro
+   * lado, ficava presa a uma beira baixa e saltava num paredão para a cota da colina.
+   */
+  const e0 = (x: number, z: number, open = false) => {
     // Perfil das bordas próximas, misturado pelo inverso do quadrado da distância: na borda
     // vale exatamente o perfil dela (|s| − largura, ou terra), igual ao da vizinha.
+    const fi = interior(x, z);
     let A = 0, sw = 0, se = 0;
     for (let i = 0; i < 6; i++) {
       const [mx, mz] = edgeMid(i);
@@ -1394,13 +1408,12 @@ function waterField(shape: WaterShape, paths: Path[], widths: readonly number[],
       if (b >= SEAM_W) continue;
       const a = 1 - smooth(0, SEAM_W, b);
       const s = (z * mx - x * mz) / INR;
-      const prof = widths[i] > 0 ? Math.abs(s) - widths[i] : 0.3;
+      const prof = widths[i] > 0 ? Math.abs(s) - widths[i] : open ? Math.max(0.3, fi) : 0.3;
       const w = a / Math.max(b, 1e-5) ** 2;
       sw += w;
       se += w * prof;
       A = Math.max(A, a);
     }
-    const fi = interior(x, z);
     return A > 0 ? A * (se / sw) + (1 - A) * fi : fi;
   };
   // O mesmo ponto é pedido várias vezes seguidas (altura, cor, terraço, margem): guarda o último.
@@ -1448,7 +1461,7 @@ function waterField(shape: WaterShape, paths: Path[], widths: readonly number[],
     }
     return [b.tx * dir * speed, b.tz * dir * speed];
   };
-  return { e, ground, at, islet };
+  return { e, reach: (x: number, z: number) => e0(x, z, true), ground, at, islet };
 }
 
 /**
@@ -2114,15 +2127,20 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Teto e piso que a água das vizinhas põe na terra, na cota desta peça: o teto é a margem acima da água dela (a mesma conta da
   // água daqui), o piso é o espelho, a água dela menos a margem. Os dois somam a altura da água da vizinha (`NbWater.rise`), então
   // no mundo a conta é a mesma dos dois lados da emenda, também entre platôs.
-  let nbCeil = Infinity, nbFloor = -Infinity;
-  const nbBanks = (x: number, z: number) => {
+  let nbCeil = Infinity, nbFloor = -Infinity, nbScarp = -Infinity;
+  const nbBanks = (x: number, z: number, boundary: boolean) => {
     nbCeil = Infinity;
     nbFloor = -Infinity;
+    nbScarp = -Infinity;
     for (const n of nbs) {
-      if (INR - (x * n.mx + z * n.mz) / INR >= NB_BANK_REACH) continue;
-      const r = rate(n.reach(x * n.c - z * n.sn - n.ox, x * n.sn + z * n.c - n.oz) - BANK_W, 0.76);
+      const away = INR - (x * n.mx + z * n.mz) / INR;
+      if (boundary && away >= NB_BANK_SEAM) continue;
+      const clear = n.reach(x * n.c - z * n.sn - n.ox, x * n.sn + z * n.c - n.oz) - BANK_W;
+      const r = rate(clear, 0.76) + NB_BANK_FREE * smooth(0.4, NB_BANK_SEAM, away);
       nbCeil = Math.min(nbCeil, r + n.rise);
       nbFloor = Math.max(nbFloor, n.rise - r);
+      // O barranco que segura o rio da vizinha (o `floor` dela) vale também deste lado da borda, senão a emenda abria a altura dele.
+      if (away < 1e-3) nbScarp = Math.max(nbScarp, n.rise - rate(clear - BANK_HOLD, 0.76));
     }
   };
   // Um dique estreito não sustenta um espigão: a altura disponível cresce com a distância livre à margem e à estrada, com declive limitado.
@@ -2141,13 +2159,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // Relevo suave: a cota é local e pode ser negativa (a peça de platô fica acima do campo; ver `softHill`).
     const soft = !!opts.hill!.corners;
     if (h <= 0 && !soft) return 0;
-    nbBanks(x, z);
+    nbBanks(x, z, boundary);
     // A margem das vizinhas só puxa a terra na divisa com outra peça (`HillProfile.seamed`; no canto, qualquer das duas bordas):
     // na borda ainda aberta, ao lado de uma cachoeira para um lago mais baixo, ela abria um buraco que nenhuma peça fechava.
+    // Ali ela para na cota 0, como o miolo (`cap`): a borda solta na cota da colina deixava uma lasca em pé junto da água.
     const seamed = opts.hill!.seamed;
     const atCorner = boundary && x * x + z * z > 0.998;
     const joined = !seamed || seamed[side] || (atCorner && seamed[(x * corner(side)[0] + z * corner(side)[1] > 0.999 ? side + 5 : side + 1) % 6]);
-    const nbBank = boundary && !joined ? Infinity : nbCeil;
+    const nbBank = boundary && !joined ? Math.max(0, nbCeil) : nbCeil;
     // Na borda seca as duas peças leem a mesma curva, então a emenda casa. Perto de água (desta peça ou de uma vizinha) ela desce com a
     // margem: as duas leem a menor distância entre as águas das duas (e das que tocam os cantos), e o número sai igual dos dois lados.
     // O canto pertence a duas bordas (e a três peças): se uma delas é seca, vale a curva da borda seca nos dois setores, senão o setor
@@ -2156,19 +2175,37 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // A margem do rio daqui nunca afunda abaixo da água dele (`floor`: fica na cota da água até `BANK_HOLD` além da margem e só
     // depois desce, com o declive dela): onde o rio passa rente a uma divisa com uma vizinha mais baixa sobra ali um barranco
     // curto, a escarpa do rio, em vez da água sem chão por baixo.
-    const ownBank = field ? rate(field.e(x, z) - BANK_W, 0.76) : Infinity;
-    const floor = field ? -rate(field.e(x, z) - BANK_W - BANK_HOLD, 0.76) : -Infinity;
-    if (boundary && dry) return Math.max(Math.min(h, ownBank, nbBank), floor);
-    const bankHeight = Math.min(field ? rate(field.e(x, z) - BANK_W, 0.76) : Infinity, nbBank);
+    const away = field ? field.reach(x, z) - BANK_W : Infinity;
+    const ownBank = field ? rate(away, 0.76) : Infinity;
+    const floor = field ? -rate(away - BANK_HOLD, 0.76) : -Infinity;
+    const bankHeight = Math.min(ownBank, nbBank);
     const roadHeight = road.paths.length ? rate(distToPaths(x, z, road.paths) - 0.025, 0.8) : Infinity;
+    const own = Math.min(ownBank, roadHeight);
+    const eased = (limit: number) => (h <= 0.45 * limit ? h : limit - (0.55 * limit) / (1 + (h / limit - 0.45) / 0.55));
+    // `held`: quanto a borda deste lado prende a cota da colina. Com vizinha, 1: as duas peças leem a mesma curva. Na borda ainda aberta
+    // da peça com rio ou via ela segue o miolo, que o teto da margem deixa mais baixo (senão a peça lia como uma bacia, com a beira em
+    // pé), e volta à curva perto do canto que uma vizinha já prende.
     const [mx, mz] = edgeMid(side);
+    let held = 1;
+    // No canto entre a borda de rio ou via e a seca vale a conta da seca, nos dois setores.
+    const rimSide = atCorner && isStrict(edges[side]) ? (x * corner(side)[0] + z * corner(side)[1] > 0.999 ? side + 5 : side + 1) % 6 : side;
+    if (seamed && !seamed[rimSide] && soft && own < Infinity && !isStrict(edges[rimSide])) {
+      const [ex, ez] = edgeMid(rimSide), along = (z * ex - x * ez) / INR;
+      held = 0;
+      if (seamed[(rimSide + 5) % 6]) held = Math.max(held, 1 - smooth(0, OPEN_RIM, 0.5 + along));
+      if (seamed[(rimSide + 1) % 6]) held = Math.max(held, 1 - smooth(0, OPEN_RIM, 0.5 - along));
+    }
+    if (boundary && dry) {
+      const rim = Math.max(Math.min(h, ownBank, nbBank), floor, joined ? nbScarp : -Infinity);
+      return held === 1 || h <= 0 ? rim : Math.max(rim + (Math.min(rim, eased(own)) - rim) * (1 - held), floor);
+    }
     const toEdge = Math.max(0, INR - (x * mx + z * mz) / INR);
     // Uma crista que vem da vizinha já tem cota fixada na divisa: dissipa-se por este lado e jamais atravessa o leito ou a pista.
-    const shared = Math.min(nbBank, Math.max(0, opts.hill!.rims[side] - toEdge) * Math.max(0, 1 - toEdge / 0.28));
+    const shared = Math.min(nbBank, Math.max(0, opts.hill!.rims[side] - toEdge) * Math.max(0, 1 - toEdge / 0.28) * held);
     // A água de uma vizinha mais baixa deixa o teto abaixo de zero. A conta segue com o teto da água e da via daqui, e o da
     // vizinha só entra perto da divisa seca (`toDry`), onde as duas peças precisam chegar à mesma cota; no resto da peça a margem
     // do rio daqui manda (pela borda do rio o degrau é de propósito, e a margem ao lado da queda não afunda na água).
-    const cap = Math.min(ownBank, Math.max(0, nbBank), roadHeight);
+    const nbTop = Math.max(0, nbBank), cap = Math.min(own, nbTop);
     const toDry = !isStrict(edges[side]) && (!seamed || seamed[side]) ? 1 - smooth(0, 0.19, toEdge) : 0;
     const under = (v: number) => (nbBank < v ? v + (nbBank - v) * toDry : v);
     // Abaixo do platô (relevo suave), o espelho do teto: a terra desce do rio e da via com o mesmo declive, nunca abaixo da água.
@@ -2177,10 +2214,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const floored = Math.max(h, floor, -roadHeight, Math.min(0, nbFloor));
       return Math.max(under(floored + (h - floored) * toDry), floor);
     }
-    const limit = Math.max(shared, cap);
-    // A transição suave ainda deixa a margem ganhar altura entre dois estágios.
-    const top = cap === 0 ? 0 : h <= 0.45 * limit ? h : limit - (0.55 * limit) / (1 + (h / limit - 0.45) / 0.55);
-    const seam = !isStrict(edges[side]) && opts.hill!.rims[side] > 0 ? (1 - smooth(0, 0.19, toEdge)) * smooth(0, 0.07, cap) : 0;
+    const limit = Math.max(shared, own);
+    // A transição suave ainda deixa a margem ganhar altura entre dois estágios. O teto da água da vizinha entra seco, como na borda
+    // (`boundary`): amaciado, a colina caía bem abaixo da divisa no primeiro passo para dentro.
+    const top = cap === 0 ? 0 : Math.min(eased(limit), Math.max(shared, nbTop));
+    const seam = !isStrict(edges[side]) && opts.hill!.rims[side] > 0 ? (1 - smooth(0, 0.19, toEdge)) * smooth(0, 0.07, cap) * held : 0;
     // Perto da divisa a cota volta à da borda, que já desce com a margem: voltar à cota crua levantava uma lâmina de chão ao lado da
     // boca do rio, no canto entre a borda seca e a de água (as lascas da Guanabara).
     return Math.max(under(top + (Math.min(h, bankHeight) - top) * seam), floor);
@@ -6498,6 +6536,19 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       else d.y += hill.at(x, z);
     }
     for (const [o, floor] of lifts) o.y = Math.max(o.y, floor);
+    // A barra do maciço pode alcançar o meio de uma casa rente a ele: a serra desce esse tanto (com o que cresce nela), em vez de a rocha
+    // cobrir o piso. É o resto da reserva por círculos (`PEAK_CONES`), que não segue o contorno.
+    const massif = relief?.kind === 'peak' && rel!.style === 'serra' && !rel!.granite && !reliefBase() ? decos.find((d) => d.key === 'peak') : undefined;
+    if (massif) {
+      const c = Math.cos(massif.ry), n = Math.sin(massif.ry), shape = { snow: !!rel!.snow, crown: rel!.crown, form: rel!.form };
+      let over = 0;
+      for (const d of decos) {
+        if (!d.key.startsWith('wall:')) continue;
+        const dx = d.x - massif.x, dz = d.z - massif.z, top = peakTop(shape, (dx * c - dz * n) / massif.sx, (dx * n + dz * c) / massif.sz);
+        if (Number.isFinite(top)) over = Math.max(over, massif.y + top * massif.sy - d.y);
+      }
+      if (over > 0) for (const d of decos) if (d === massif || d.perch) d.y -= Math.min(over, 0.1);
+    }
     for (const [i, [x, z]] of chimneyHomes.entries()) chimneys[i * CHIM + 1] += pads.get(x + ',' + z) ?? hill.at(x, z);
   }
   if (mound && !hill) for (const d of decos) if (!d.anim) d.y += d.perch ? mound(relief!.x, relief!.z) : mound(d.x, d.z);

@@ -225,6 +225,8 @@ export const U = {
   vilaChao: uniform(1),
   /** Entorno pintado (`Theme.surroundLook`, `makeVoidMaterial`); `?campo=base` = 0: o entorno liso de antes. */
   campo: uniform(1),
+  /** Inclinação (o y da normal) em que o chão deixa de ser topo e vira lateral de terra lisa: abaixo de x é lateral, acima de y é topo (`?barranco=base` volta a 0,55 e 0,9). */
+  topSlope: uniform(new THREE.Vector2(0.3, 0.62)),
   /**
    * Entorno de pergaminho: de quanto a quanto da costa (unidades do mundo; uma casa tem 1,73) o traço da grade de hexágonos some. Ele
    * serve para mostrar onde a próxima peça cabe; no entorno inteiro virava um ladrilho por cima da paisagem. `?grade=base` o estende.
@@ -1480,7 +1482,9 @@ export function makeGroundMaterial(land = false) {
   const wGrass = sp.x.add(sp.y.mul(0.9));
   const detail = grass.mul(sw.x).add(forest.mul(sw.y)).add(field.mul(sw.z)).add(village.xyz.mul(sw.w)).add(plain.mul(rest));
   // Topo × lateral (normal plana de cada triângulo).
-  const top = smoothstep(0.55, 0.9, nG.y);
+  // Encosta de colina é topo, com a relva e a costura dela: com o corte em 0,55 a 0,9, cada quadrado mais inclinado da malha (30 a 50
+  // graus) virava uma chapa escura e lisa no meio do prado. Lateral é só o arrimo e o barranco quase em pé.
+  const top = smoothstep(U.topSlope.x, U.topSlope.y, nG.y);
   // Rajada no chão: manchas largas de luz que correm no rumo do vento (como as ondas que dobram o trigo), em prado,
   // mata e plantação. A média fica em 1 e `U.gust` a escala; no pó do mapa (vila) e na lateral não entra.
   // Devagar, como sombra de nuvem alta: as manchas largas a ~0,5 unidade por segundo (um quarto de peça) e as miúdas a ~0,3.
