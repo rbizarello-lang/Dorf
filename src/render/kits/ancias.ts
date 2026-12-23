@@ -206,9 +206,7 @@ const SPECS: Record<AnciaKit, AnciaSpec> = {
 function anciaParts(P: Prims, S: AnciaSpec): SPart[] {
   const r = mulberry32(S.seed);
   const T = S.trunk, parts: SPart[] = [];
-  // O material das copas não tem a luz rasante dos kits esculpidos: sem o reforço, a casca some na sombra da mata.
-  const lift = S.crown ? 1.45 : 1;
-  const wood = (geo: THREE.BufferGeometry, soft = 62, y1 = T.h * 1.7): SPart => ({ geo, color: S.bark, soft, grad: [0.72 * lift, 1.1 * lift, -0.01, y1] });
+  const wood = (geo: THREE.BufferGeometry, soft = 62, y1 = T.h * 1.7): SPart => ({ geo, color: S.bark, soft, grad: [0.72, 1.1, -0.01, y1] });
   // Raio do tronco na fração `t` da altura: afina com a altura e alarga no pé.
   const rad = (t: number) => (T.r1 + (T.r0 - T.r1) * (1 - t) ** 1.4) * (1 + T.flare * Math.max(0, 1 - t / 0.16) ** 2);
   const lean = T.lean ?? [0, 0], wob = T.wob ?? 0;
