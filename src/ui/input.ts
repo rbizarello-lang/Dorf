@@ -97,6 +97,12 @@ export function bindInput(h: InputHost): Input {
     see();
   }
 
+  /** O gesto recomeça a cada dedo que entra ou sai: o terceiro (ou a palma) o suspende, e os dois que ficam partem de onde estão. */
+  function pairFingers() {
+    const [a, b] = [...pointers.values()];
+    two = pointers.size === 2 ? new TwoFingers(a, b) : null;
+  }
+
   function hoverAt(clientX: number, clientY: number) {
     const h = world.pickHex(clientX, clientY);
     return h ? { q: h[0], r: h[1] } : null;
@@ -109,9 +115,8 @@ export function bindInput(h: InputHost): Input {
     // Um evento sintético não tem ponteiro ativo; no dedo de verdade a captura funciona.
     try { canvas.setPointerCapture(e.pointerId); } catch { /* segue o gesto mesmo assim */ }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      two = new TwoFingers(a, b);
+    pairFingers();
+    if (pointers.size > 1) {
       drag = null;
       return;
     }
@@ -150,7 +155,7 @@ export function bindInput(h: InputHost): Input {
   function endPointer(e: PointerEvent) {
     sfx.unlock(); // iOS libera áudio no fim do toque
     pointers.delete(e.pointerId);
-    if (pointers.size < 2) two = null;
+    pairFingers();
     canvas.style.cursor = '';
     const d = drag;
     drag = null;
