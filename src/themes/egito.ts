@@ -219,6 +219,7 @@ export const egito: Theme = {
   lily: '#5aa070',
   smoke: '#efe6d0',
   weather: { kind: 'dust', colors: ['#e8cf9a', '#d9b874'], density: 0.55 },
+  ownWeather: { kind: 'sand' },
   sparkle: '#fff2b8',
   ui: { accent: '#88580e', panel: '#fbf5e6', ink: '#3a2a14', soft: '#7d6640', frame: 'papiro', emblem: 'sol', thread: '#1f4e8c' },
   // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6): o deserto em volta mais escuro, sem tabela de cor.

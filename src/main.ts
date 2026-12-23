@@ -64,7 +64,8 @@ import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save 
 import { dbg, installDebugHooks } from './debugHooks';
 import { almanac } from './ui/almanac';
 import { announcements } from './ui/announce';
-import { SOUND, WEATHER_LABEL, WEATHER_ORDER, skyButtons } from './ui/skyButtons';
+import { SOUND, skyButtons } from './ui/skyButtons';
+import { WEATHER_LABEL } from './ui/weather';
 import { help } from './ui/help';
 import { backup } from './ui/backup';
 import { autoplay } from './autoplay';
@@ -1949,6 +1950,7 @@ function step(now: number) {
   world.tick(dt);
   eggClock(now);
   if (world.passingWeather !== weatherShown()) syncWeatherBtn();
+  if (world.weatherLevel !== null) sfx.weatherLevel(world.weatherLevel);
   mapFrame();
   updateAmbience(now);
   if (capture.take && !capture.take.frame(realDt, { x: world.rig.target.x, z: world.rig.target.z, dist: world.rig.dist, yaw: world.rig.yaw, tilt: world.rig.tilt })) capture.stopTake('A gravação chegou a 2 minutos.');
@@ -2305,7 +2307,6 @@ installDebugHooks({
   world,
   hud,
   capture,
-  weatherOrder: WEATHER_ORDER,
   autoPlace,
   chooseBlessing,
   newGame,

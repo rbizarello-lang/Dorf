@@ -1,14 +1,15 @@
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, cross, exp, float, floor, fract, hash, instanceIndex, mix, mod, normalize, positionGeometry, positionPrevious, sin, smoothstep, step, texture, uniform, uv, vec2, vec3, dot, cos } from 'three/tsl';
+import { Fn, attribute, cameraPosition, exp, float, floor, fract, length, mix, mod, normalize, positionGeometry, positionPrevious, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, dot } from 'three/tsl';
 import { mulberry32 } from '../core/rng';
 import { WIND_FREQ, WIND_SPEED } from '../core/worldRhythm';
-import { AR, FRONT, FRONT_LEN, FRONT_SPEED, clearingAt } from './front';
+import type { OwnWeather } from '../themes/types';
+import { AR, FRONT, FRONTS, rainAtCpu, type FrontKind } from './front';
 import { FX } from './fx';
-import { U, cloudClear, noiseTex } from './materials';
+import { U, noiseTex } from './materials';
 import { PLUME, bakePlume } from './plumeBake';
 
-// Protótipos do ar (`?ar=`, ver front.ts): véus de chuva, fachos e arco-íris depois dela, fumaça em coluna e fitas de vento.
-// Um draw call por malha; tudo anda no shader, pelo tempo do mundo.
+// O que a frente e o vento põem no ar (`?ar=`, ver front.ts): véus de chuva, neve, areia ou neblina, o arco-íris depois da chuva e a
+// fumaça em coluna das chaminés. Um draw call por malha, só com ela à vista; tudo anda no shader, pelo tempo do mundo.
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -23,11 +24,7 @@ function strips(n: number, sx: number, sy: number, attrs: Record<string, number>
   g.instanceCount = n;
   return g;
 }
-const seeds = (g: THREE.InstancedBufferGeometry, name: string, seed: number) => {
-  const a = g.getAttribute(name) as THREE.InstancedBufferAttribute, R = mulberry32(seed);
-  for (let i = 0; i < a.array.length; i++) (a.array as Float32Array)[i] = R();
-};
-const soft = (additive: boolean) => new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+const soft = () => new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false });
 const mesh = (g: THREE.BufferGeometry, m: THREE.Material, order: number) => {
   const o = new THREE.Mesh(g, m);
   o.frustumCulled = false;
@@ -36,95 +33,90 @@ const mesh = (g: THREE.BufferGeometry, m: THREE.Material, order: number) => {
 };
 const gust = (xz: N, drift: N): N => texture(noiseTex, xz.mul(WIND_FREQ.gust).sub(drift.mul(WIND_SPEED.gust * WIND_FREQ.gust))).level(float(0)).g;
 
+/** Cores de cada frente; o tema troca as do clima dele em `Theme.ownWeather`. */
+const COLORS: Record<FrontKind, Required<Omit<OwnWeather, 'kind'>>> = {
+  rain: { veil: ['#dce6f1', '#dce6f1'], coat: '#ffffff', air: '#e4ebf3' },
+  snow: { veil: ['#eef3fb', '#f7faff'], coat: '#f4f8fb', air: '#f2f6fb' },
+  blizzard: { veil: ['#e3ebf6', '#ffffff'], coat: '#f4f8fb', air: '#eef4fb' },
+  sand: { veil: ['#c99a5e', '#ecc98d'], coat: '#dcb878', air: '#e6bd84' },
+  fog: { veil: ['#e9ecee', '#ffffff'], coat: '#ffffff', air: '#ffffff' },
+};
+/** Fileiras de véus na largura da frente e o máximo de colunas ao longo dela. */
+const VEIL_ROWS = 5, VEIL_COLS = 18;
+
 export class AirLayer {
   readonly group = new THREE.Group();
   /** Ilha (centro e raio), para a frente e o arco. */
   private isle = { x: 0, z: 0, r: 6 };
   private age = -1;
+  private kind: FrontKind = 'rain';
+  /** Segundos-mundo por segundo, de onde a beira sai e quanto anda, fixados na saída: a ilha que cresce no meio não faz a frente saltar. */
+  private speed = 0.55;
+  private from = 0;
+  private span = 23;
+  /** 1 = inteira; cai a zero quando quem joga a desliga ou chama outra, que espera em `next`. */
+  private fade = 1;
+  private leaving = false;
+  private next: { kind: FrontKind; colors: Omit<OwnWeather, 'kind'> } | null = null;
+  /** Celular e Baixa: menos véus, mais opacos. */
+  lite = false;
   private bowSet = false;
   private bow = { at: uniform(new THREE.Vector3()), side: uniform(new THREE.Vector3(1, 0, 0)), r: uniform(8), k: uniform(0) };
-  private center = uniform(new THREE.Vector2());
-  private reach = uniform(8);
   private smokeColor = uniform(new THREE.Color('#ffffff'));
+  private smokeAt = new THREE.Color();
   private share = uniform(0.4);
-  private plumes: THREE.InstancedBufferGeometry | null = null;
-  /** Milissegundos do cálculo da folha de fumaça na abertura. */
-  bakeMs = 0;
+  private veil: THREE.Mesh | null = null;
+  private arc: THREE.Mesh | null = null;
+  private plume: THREE.Mesh | null = null;
 
   constructor() {
-    if (AR.has('frente')) this.group.add(this.veils());
-    if (AR.has('sol')) this.group.add(this.shafts(), this.rainbow());
-    if (AR.has('vento')) this.group.add(this.ribbons());
-    if (AR.has('fumaca')) this.group.add(this.columns());
+    if (AR.has('frente')) this.group.add((this.veil = this.veils()), (this.arc = this.rainbow()));
+    if (AR.has('fumaca')) this.group.add((this.plume = this.columns()));
   }
 
-  /** Véus de chuva: cartões altos dentro da frente, que se leem com a ilha inteira na tela. */
+  /** Véus: cartões altos dentro da frente, que se leem com a ilha inteira na tela. `aS` = (ao longo, através, acaso, acaso). */
   private veils() {
-    const g = strips(34, 1, 1, { aS: 4 });
-    seeds(g, 'aS', 5);
+    const g = strips(VEIL_ROWS * VEIL_COLS, 1, 1, { aS: 4 });
     const s = attribute('aS', 'vec4');
-    const m = soft(false);
+    const m = soft();
     const perp = vec2(FRONT.dir.y.negate(), FRONT.dir.x);
+    const local = positionGeometry.x.mul(FRONT.size.y).mul(s.w.mul(0.5).add(0.85));
+    const y = positionGeometry.y.add(0.5);
     const place = (lead: N) => {
-      const along = lead.sub(1.2).sub(s.x.mul(FRONT_LEN - 2.4));
-      const across = s.y.sub(0.5).mul(2).mul(this.reach.add(2)).add(dot(this.center, perp));
-      return FRONT.dir.mul(along).add(perp.mul(across));
+      const c = FRONT.dir.mul(lead.sub(s.x)).add(perp.mul(s.y));
+      // O alto do véu vai atrás: a chuva cai inclinada e o vento empurra o pé.
+      return vec3(c.x, 0, c.y).add(vec3(FX.right.x, 0, FX.right.z).normalize().mul(local)).sub(vec3(FRONT.dir.x, 0, FRONT.dir.y).mul(y.mul(FRONT.lean))).add(vec3(0, y.mul(FRONT.size.x).mul(s.z.mul(0.35).add(0.8)).sub(0.15), 0));
     };
-    const H = 3.4, W = 3.6;
     m.positionNode = Fn(() => {
-      const c = place(FRONT.lead).toVar(), p0 = place(FRONT.lead.sub(U.dt.mul(FRONT_SPEED))).toVar();
-      const y = positionGeometry.y.add(0.5);
-      // A chuva cai inclinada para o rumo do vento: o alto do véu vai atrás.
-      const local = vec3(FX.right.x, 0, FX.right.z).normalize().mul(positionGeometry.x.mul(W).mul(s.w.mul(0.6).add(0.8)));
-      const lean = vec3(FRONT.dir.x, 0, FRONT.dir.y).mul(y.mul(-0.75));
-      const up = vec3(0, y.mul(H).sub(0.15), 0);
-      positionPrevious.assign(vec3(p0.x, 0, p0.y).add(local).add(lean).add(up));
-      return vec3(c.x, 0, c.y).add(local).add(lean).add(up);
+      positionPrevious.assign(place(FRONT.lead.sub(U.dt.mul(FRONT.speed))));
+      return place(FRONT.lead);
     })();
     const q = uv();
-    // Riscos: o ruído esticado na vertical, descendo; duas camadas de larguras diferentes.
+    // Riscos de chuva: o ruído esticado na vertical, descendo; duas larguras.
     const fine = texture(noiseTex, vec2(q.x.mul(4.2).add(s.z.mul(9)), q.y.mul(0.2).add(U.time.mul(0.34)).add(s.w))).b;
     const wide = texture(noiseTex, vec2(q.x.mul(0.8).add(s.w.mul(5)), q.y.mul(0.07).add(U.time.mul(0.17)).add(s.z))).g;
     const rain = smoothstep(0.45, 0.8, fine).mul(0.6).add(smoothstep(0.3, 0.8, wide).mul(0.4));
-    // A neve não risca: fica só o véu mole.
-    const streak = mix(rain, smoothstep(0.25, 0.85, wide).mul(0.55), FRONT.snow);
-    const edge = smoothstep(0, 0.32, q.x).mul(smoothstep(1, 0.68, q.x)).mul(smoothstep(1, 0.35, q.y)).mul(smoothstep(0, 0.07, q.y));
-    m.colorNode = mix(vec3(0.72, 0.79, 0.88), vec3(0.95, 0.97, 1), streak).mul(FX.ambient);
-    m.opacityNode = streak.mul(edge).mul(FRONT.on).mul(0.17);
+    // Neve, areia e neblina: rolos moles lidos no mundo, que correm no rumo da frente um pouco mais depressa que ela.
+    const w = positionWorld.toVarying() as N;
+    const along = dot(w.xz, FRONT.dir).sub(FRONT.lead.mul(1.35)), side = dot(w.xz, perp);
+    const drop = U.time.mul(FRONT.fall);
+    const calm = (soft: number, rush: number) => mix(float(soft), float(rush), FRONT.rush);
+    const roll = texture(noiseTex, vec2(along.mul(calm(0.3, 0.075)).add(s.z), w.y.mul(0.2).add(drop.mul(0.25)).add(side.mul(calm(0.3, 0.15))).add(s.w))).g;
+    const wisp = texture(noiseTex, vec2(along.mul(calm(1, 0.22)).add(s.w), w.y.mul(0.6).add(drop).add(side.mul(calm(0.95, 0.42))))).b;
+    const mass = smoothstep(0.32, 0.72, roll.mul(0.7).add(wisp.mul(0.3)));
+    const body = mix(mass, rain, FRONT.streak);
+    const edge = smoothstep(0, 0.36, q.x).mul(smoothstep(1, 0.64, q.x)).mul(smoothstep(1, 0.35, q.y)).mul(smoothstep(0, 0.1, q.y));
+    m.colorNode = mix(FRONT.veilA, FRONT.veilB, body).mul(FX.ambient);
+    // De perto o véu cobriria a rua: rareia, e quem conta o tempo são as partículas e o chão.
+    const near = smoothstep(2, 11, length(cameraPosition.sub(positionWorld))).mul(0.65).add(0.35);
+    // O pé some antes do chão: o cartão que o cortasse deixaria uma linha reta na relva.
+    m.opacityNode = body.mul(edge).mul(smoothstep(0.06, 0.5, w.y)).mul(FRONT.on).mul(FRONT.alpha).mul(near);
     return mesh(g, m, 3);
-  }
-
-  /** Fachos de sol onde as nuvens abrem, na faixa que a chuva acabou de deixar. */
-  private shafts() {
-    const g = strips(30, 1, 1, { aS: 4 });
-    seeds(g, 'aS', 11);
-    const s = attribute('aS', 'vec4');
-    const m = soft(true);
-    const LEN = 6.5;
-    const base = Fn(() => {
-      const box = this.reach.add(1).mul(2);
-      const d = U.windDrift.mul(WIND_SPEED.cloud);
-      return this.center.add(fract(s.xy.add(d.div(box))).sub(0.5).mul(box));
-    })().toVar();
-    m.positionNode = Fn(() => {
-      const foot = vec3(base.x, 0, base.y);
-      const axis = normalize(U.sunDir);
-      const side = normalize(cross(axis, cameraPosition.sub(foot)));
-      const y = positionGeometry.y.add(0.5);
-      const p = foot.add(axis.mul(y.mul(LEN))).add(side.mul(positionGeometry.x.mul(s.z.mul(1.1).add(0.6)).mul(y.mul(-0.35).add(1.15)))).toVar();
-      positionPrevious.assign(p);
-      return p;
-    })();
-    const q = uv();
-    const k = smoothstep(0, 0.45, q.x).mul(smoothstep(1, 0.55, q.x)).mul(smoothstep(0, 0.16, q.y)).mul(smoothstep(1, 0.3, q.y));
-    m.colorNode = (U.sun as N).mul(vec3(1, 0.9, 0.7));
-    m.opacityNode = k.mul((clearingAt(base) as N).toVarying()).mul((smoothstep(0.6, 0.95, cloudClear(base)) as N).toVarying()).mul(s.w.mul(0.5).add(0.5)).mul(smoothstep(this.reach.mul(0.85), this.reach.mul(0.5), base.sub(this.center).length()) as N).mul(float(1).sub(U.night)).mul(0.2);
-    return mesh(g, m, 4);
   }
 
   private rainbow() {
     const g = new THREE.RingGeometry(0.84, 1, 96, 1, 0, Math.PI);
-    const m = soft(false);
+    const m = soft();
     m.positionNode = Fn(() => {
       const p = this.bow.at.add(this.bow.side.mul(positionGeometry.x.mul(this.bow.r))).add(vec3(0, positionGeometry.y.mul(this.bow.r).mul(0.62), 0)).toVar();
       positionPrevious.assign(p);
@@ -134,68 +126,22 @@ export class AirLayer {
     const band = (c: number, w: number) => smoothstep(w, 0, r.sub(c).abs());
     const col = vec3(1, 0.36, 0.3).mul(band(0.8, 0.22)).add(vec3(1, 0.78, 0.3).mul(band(0.63, 0.2))).add(vec3(0.45, 0.95, 0.5).mul(band(0.47, 0.2))).add(vec3(0.35, 0.65, 1).mul(band(0.32, 0.2))).add(vec3(0.66, 0.45, 1).mul(band(0.18, 0.18)));
     m.colorNode = col.mul(0.55).add(0.45).mul(FX.ambient).mul(1.15);
-    m.opacityNode = smoothstep(0, 0.3, r).mul(smoothstep(1, 0.75, r)).mul(smoothstep(0.02, 0.4, positionGeometry.y)).mul(this.bow.k).mul(float(1).sub(U.night)).mul(0.42);
+    m.opacityNode = smoothstep(0, 0.3, r).mul(smoothstep(1, 0.75, r)).mul(smoothstep(0.02, 0.4, positionGeometry.y)).mul(this.bow.k).mul(0.42);
     return mesh(g, m, 1);
-  }
-
-  /** Fitas de vento: traços claros e finos que correm com a rajada e às vezes dão uma volta. */
-  private ribbons() {
-    const n = 8, g = strips(n, 56, 1, { aS: 4 });
-    seeds(g, 'aS', 23);
-    const s = attribute('aS', 'vec4');
-    const m = soft(false);
-    const LIFE = 7, PATH = 6.2, TAIL = 2.6;
-    const at = (t: N) => {
-      const c = t.div(LIFE).add(s.x);
-      const turn = floor(c), k = fract(c);
-      const id = turn.mul(13).add(float(instanceIndex).mul(101)).add(7);
-      const box = this.reach.mul(1.2);
-      const start = this.center.add(vec2(hash(id), hash(id.add(1))).sub(0.5).mul(box)).sub(U.wind.mul(PATH * 0.5));
-      const head = k.mul(PATH + TAIL);
-      const u = uv().x;
-      const point = (uu: N) => {
-        const d = head.sub(uu.oneMinus().mul(TAIL)).clamp(0, PATH);
-        const perp = vec2(U.wind.y.negate(), U.wind.x);
-        const side = sin(d.mul(1.25).add(hash(id.add(2)).mul(6.28))).mul(0.22);
-        // A volta: num trecho do caminho o traço sobe, recua e desce (um laço em pé, no rumo do vento).
-        const L0 = hash(id.add(3)).mul(1.5).add(2.2), a = d.sub(L0).div(1.7).clamp(0, 1).mul(6.2832), on = step(0.45, hash(id.add(4)));
-        const along = d.add(sin(a).mul(0.3).mul(on)).sub(d.sub(L0).clamp(0, 1.7).mul(0.55).mul(on));
-        const y = hash(id.add(5)).mul(0.5).add(0.75).add(cos(a).oneMinus().mul(0.27).mul(on)).add(sin(d.mul(0.8)).mul(0.07));
-        const xz = start.add(U.wind.mul(along)).add(perp.mul(side));
-        return vec3(xz.x, y, xz.y);
-      };
-      const p = point(u), tan = point(u.add(0.012)).sub(point(u.sub(0.012)));
-      const side = normalize(cross(tan.add(vec3(0, 1e-4, 0)), cameraPosition.sub(p)));
-      const w = sin(u.mul(3.1416)).pow(0.7).mul(0.0085).mul(FX.scale);
-      return { p: p.add(side.mul(positionGeometry.y.mul(2).mul(w))), k, xz: p.xz };
-    };
-    m.positionNode = Fn(() => {
-      const now = at(U.time);
-      positionPrevious.assign(at(U.time.sub(U.dt)).p);
-      return now.p;
-    })();
-    const c = fract(U.time.div(LIFE).add(s.x));
-    const u = uv().x;
-    m.colorNode = vec3(1, 1, 0.98).mul(FX.ambient);
-    m.opacityNode = sin(u.mul(3.1416)).mul(smoothstep(0, 0.15, c)).mul(smoothstep(1, 0.72, c)).mul(smoothstep(1, 0.55, uv().y.sub(0.5).abs().mul(2))).mul(0.3);
-    return mesh(g, m, 3);
   }
 
   /** Uma coluna por chaminé acesa: cartão dobrado pelo vento, com a folha de quadros calculada na abertura. */
   private columns() {
-    const t0 = performance.now();
     const { w, h, cols, rows } = PLUME, frames = cols * rows;
     const tex = new THREE.DataTexture(bakePlume(), cols * w, rows * h, THREE.RGBAFormat);
     tex.magFilter = tex.minFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
-    this.bakeMs = performance.now() - t0;
     const g = strips(1, 1, 10, { aC: 4 });
     g.instanceCount = 0;
-    this.plumes = g;
     const a = attribute('aC', 'vec4');
-    const m = soft(false);
+    const m = soft();
     m.fog = true;
-    const size = float(1).add(fract(a.w.mul(7.3)).mul(0.5)).mul(0.62);
+    const size = float(1).add(fract(a.w.mul(7.3)).mul(0.6)).mul(0.56);
     const at = (drift: N) => {
       const y = positionGeometry.y.add(0.5);
       const gu = smoothstep(0.3, 0.7, gust(a.xz, drift));
@@ -216,72 +162,159 @@ export class AirLayer {
     const s = mix(read(floor(f)), read(floor(f).add(1)), fract(f));
     // Luz: o sol pela esquerda, pela direita ou por cima conforme o rumo dele na tela, mais o céu.
     const across = dot(normalize(U.sunDir), FX.right).mul(0.5).add(0.5);
-    const sun = mix(s.r, s.g, across).mul(0.6).add(s.b.mul(0.5));
-    m.colorNode = (this.smokeColor as N).mul((FX.ambient as N).mul(0.62).add((U.sun as N).mul(sun).mul(float(1).sub(U.night.mul(0.75))).mul(0.5)));
-    // Quantas chaminés estão acesas: mais no frio e à noite, menos no verão ao meio-dia.
+    const sun = mix(s.r, s.g, across).mul(0.75).add(s.b.mul(0.4));
+    m.colorNode = (this.smokeColor as N).mul((FX.ambient as N).mul(0.52).add((U.sun as N).mul(sun).mul(float(1).sub(U.night.mul(0.75))).mul(0.5)));
+    // Quantas chaminés estão acesas: mais no frio e à noite.
     const lit = smoothstep(0, 0.08, this.share.sub(fract(a.w.mul(3.7))));
-    m.opacityNode = s.a.mul(lit).mul(0.72).mul(float(1).sub(exp(uv().y.mul(-60))));
+    m.opacityNode = s.a.mul(lit).mul(0.6).mul(float(1).sub(exp(uv().y.mul(-60))));
     return mesh(g, m, 2);
   }
 
-  /** Lista de chaminés do mapa (x, y, z já no mundo), só quando muda. */
+  /** Lista de chaminés do mapa (x, y, z já no mundo, e um sorteio de 0 a 1), só quando muda. */
   setChimneys(list: Float32Array) {
-    const g = this.plumes;
-    if (!g) return;
-    g.setAttribute('aC', new THREE.InstancedBufferAttribute(list, 4));
-    g.instanceCount = list.length / 4;
+    if (!this.plume) return;
+    const g = this.plume.geometry as THREE.InstancedBufferGeometry, n = list.length / 4;
+    let a = g.getAttribute('aC') as THREE.InstancedBufferAttribute;
+    // O buffer cresce em dobro: trocar o atributo a cada peça deixaria um buffer velho na placa por jogada.
+    if (a.count < n) {
+      g.dispose();
+      g.setAttribute('aC', (a = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(64, n * 2) * 4), 4)));
+    }
+    (a.array as Float32Array).set(list);
+    a.needsUpdate = true;
+    g.instanceCount = n;
+    this.plume.visible = n > 0;
   }
 
   setIsle(x: number, z: number, r: number) {
-    this.isle = { x, z, r };
-    this.center.value.set(x, z);
-    this.reach.value = r;
+    this.isle.x = x;
+    this.isle.z = z;
+    this.isle.r = r;
   }
 
-  /** Começa a frente de chuva ou de neve; `age` = segundos já andados (capturas). */
-  startFront(kind: 'rain' | 'snow', age = 0) {
-    FRONT.dir.value.copy(U.wind.value);
-    FRONT.snow.value = kind === 'snow' ? 1 : 0;
+  /** Começa a frente; `age` = segundos já andados (capturas) e `colors` as cores do tema para o tempo dele. */
+  startFront(kind: FrontKind, age = 0, colors: Omit<OwnWeather, 'kind'> = {}) {
+    if (this.age >= 0 && age === 0 && FRONT.on.value * this.fade > 0.02) {
+      // Ainda há chão molhado ou coberto da anterior: ele some primeiro, para a troca não piscar.
+      this.next = { kind, colors };
+      this.leaving = true;
+      return;
+    }
+    const f = FRONTS[kind], c = { ...COLORS[kind], ...colors };
+    this.kind = kind;
+    this.next = null;
+    this.leaving = false;
+    this.fade = 1;
+    FRONT.dir.value.copy(U.wind.value).normalize();
+    const { x, z, r } = this.isle, d = FRONT.dir.value;
+    this.from = x * d.x + z * d.y - r - 2;
+    this.span = r * 2 + f.len + 3;
+    // Num mapa grande a câmera está mais longe: a frente anda mais (até 2,4 vezes) e a travessia fica perto de um minuto.
+    this.speed = f.speed * THREE.MathUtils.clamp(this.span / f.speed / 65, 1, 2.4);
+    FRONT.speed.value = this.speed;
+    FRONT.len.value = f.len;
+    FRONT.dry.value = f.dry;
+    FRONT.wet.value = f.wet;
+    FRONT.gloom.value = f.gloom;
+    FRONT.fogH.value = f.fogH;
+    FRONT.streak.value = f.veil.streak;
+    FRONT.rush.value = f.veil.rush;
+    FRONT.fall.value = f.veil.fall;
+    FRONT.alpha.value = f.veil.alpha * (this.lite ? 1.4 : 1);
+    FRONT.lean.value = f.veil.lean;
+    FRONT.size.value.set(f.veil.h, f.veil.w);
+    FRONT.veilA.value.set(c.veil[0]);
+    FRONT.veilB.value.set(c.veil[1]);
+    const col = this.smokeAt;
+    col.set(c.coat);
+    FRONT.coat.value.set(col.r, col.g, col.b, f.coat);
+    col.set(c.air);
+    FRONT.fog.value.set(col.r, col.g, col.b, f.fog);
     FRONT.on.value = 1;
     this.age = age;
     this.bowSet = false;
+    this.layVeils(f.len, f.veil.w);
+  }
+
+  /** Reparte os véus em fileiras e colunas com folga pequena: a largura toda da ilha, sem vãos, qualquer que seja o tamanho dela. */
+  private layVeils(len: number, width: number) {
+    if (!this.veil) return;
+    const g = this.veil.geometry as THREE.InstancedBufferGeometry, a = g.getAttribute('aS') as THREE.InstancedBufferAttribute;
+    const d = FRONT.dir.value, mid = -d.y * this.isle.x + d.x * this.isle.z, half = this.isle.r + 0.5;
+    const cols = Math.min(VEIL_COLS, Math.ceil((half * 2) / (width * 0.55)) + 1), gap = (half * 2) / (cols - 1);
+    // Num mapa enorme as colunas se afastam: o véu alarga junto.
+    FRONT.size.value.y = Math.max(width, gap / 0.6);
+    const R = mulberry32(5);
+    const rows = this.lite ? 3 : VEIL_ROWS;
+    let n = 0;
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) a.setXYZW(n++, 0.8 + ((r + R() * 0.8) / rows) * (len - 2), mid - half + (c + (r % 2 ? 0.5 : 0) + (R() - 0.5) * 0.5) * gap, R(), R());
+    a.needsUpdate = true;
+    g.instanceCount = n;
+  }
+
+  /** Quem joga desligou: a frente some, e o molhado com ela. */
+  stop() {
+    this.next = null;
+    this.leaving = this.age >= 0;
+  }
+
+  /** Tira a frente e tudo o que ela deixou, na hora. */
+  clear() {
+    this.age = -1;
+    this.next = null;
+    this.leaving = false;
+    FRONT.on.value = 0;
+    this.bow.k.value = 0;
   }
 
   /** Segundos que a frente leva para atravessar a ilha. */
-  get crossing() {
-    return (this.isle.r * 2 + FRONT_LEN + 3) / FRONT_SPEED;
+  private get crossing() {
+    return this.span / this.speed;
   }
 
-  /** Força da chuva sobre a ilha como um todo (luz geral e som). */
+  /** Força da frente sobre a ilha como um todo (luz geral e som), de 0 a 1. */
   get strength() {
-    if (this.age < 0) return 0;
+    if (this.age < 0 || this.next) return 0;
     const u = this.age / this.crossing;
-    return THREE.MathUtils.smoothstep(u, 0.02, 0.3) * (1 - THREE.MathUtils.smoothstep(u, 0.62, 1));
+    return THREE.MathUtils.smoothstep(u, 0.02, 0.3) * (1 - THREE.MathUtils.smoothstep(u, 0.62, 1)) * this.fade;
+  }
+
+  /** A frente em curso, para o clima do jogo. */
+  get active() {
+    return !!this.next || (this.age >= 0 && !this.leaving && this.age < this.crossing);
+  }
+
+  /** Volume do clima para quem olha o ponto (x, z): sobe quando a frente chega perto e some quando ela vai embora. */
+  heardAt(x: number, z: number) {
+    return this.next || this.age < 0 ? 0 : 0.35 * this.strength + 0.65 * rainAtCpu(x, z);
   }
 
   tick(dt: number, camera: THREE.Camera, smoke: string, cold: number) {
-    this.smokeColor.value.set(smoke).lerp(new THREE.Color(1, 1, 1), 0.45);
+    this.smokeColor.value.set(smoke).lerp(this.smokeAt.setRGB(1, 1, 1), 0.45);
     this.share.value = Math.min(1, 0.5 + 0.4 * cold + 0.25 * U.night.value);
+    if (this.veil) this.veil.visible = this.age >= 0 && this.age < this.crossing + 4;
+    if (this.arc) this.arc.visible = this.bow.k.value > 0.004;
     if (this.age < 0) return;
     this.age += dt;
-    const s0 = this.isle.x * FRONT.dir.value.x + this.isle.z * FRONT.dir.value.y - this.isle.r - 2;
-    FRONT.lead.value = s0 + this.age * FRONT_SPEED;
+    const { x, z, r } = this.isle, S = THREE.MathUtils.smoothstep;
+    FRONT.lead.value = this.from + this.age * this.speed;
+    if (this.leaving) this.fade = Math.max(0, this.fade - dt / (this.next ? 1.2 : 2.5));
     const over = this.age - this.crossing;
     // Depois da última faixa molhada secar, a frente sai de cena.
-    FRONT.on.value = 1 - THREE.MathUtils.smoothstep(over, 25, 45);
-    this.bow.k.value = FRONT.snow.value ? 0 : THREE.MathUtils.smoothstep(over, -13, -4) * (1 - THREE.MathUtils.smoothstep(over, 12, 24));
-    const dir = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2).setY(0).normalize();
+    FRONT.on.value = (1 - S(over, 25, 45)) * this.fade;
+    this.bow.k.value = this.kind === 'rain' ? S(over, -13, -4) * (1 - S(over, 12, 24)) * (1 - U.night.value) * this.fade : 0;
     if (this.bow.k.value < 0.01 || !this.bowSet) {
       this.bowSet = true;
-      this.bow.at.value.set(this.isle.x, -0.3, this.isle.z).addScaledVector(dir, -this.isle.r * 0.3);
-      this.bow.side.value.set(dir.z, 0, -dir.x);
-      this.bow.r.value = this.isle.r * 0.68;
+      const e = camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, dx = e[8] / l, dz = e[10] / l;
+      this.bow.at.value.set(x - dx * r * 0.3, -0.3, z - dz * r * 0.3);
+      this.bow.side.value.set(dz, 0, -dx);
+      this.bow.r.value = r * 0.68;
     }
-    if (over > 45) this.age = -1;
-  }
-
-  /** A chuva em curso, para o clima do jogo. */
-  get active() {
-    return this.age >= 0 && this.age < this.crossing;
+    if (over > 45 || this.fade === 0) {
+      const next = this.next;
+      this.clear();
+      if (next) this.startFront(next.kind, 0, next.colors);
+    }
   }
 }

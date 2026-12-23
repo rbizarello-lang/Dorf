@@ -1,7 +1,11 @@
-// Protótipo do ar (`?ar=`, docs/propostas/clima-e-ar): a frente de chuva atravessa a ilha e vai embora, a folha de fumaça fecha o ciclo
-// sem sujar a beira dos quadros, e sem a chave nada disso liga.
+// Clima em frente (src/render/front.ts): cada tempo atravessa a ilha e vai embora, a troca não deixa resto, o clima do lugar entra na
+// ordem do botão, `?ar=base` volta ao de antes, e a folha de fumaça fecha o ciclo sem sujar a beira dos quadros.
+import { AirLayer } from '../src/render/airLayer';
 import { PLUME, bakePlume } from '../src/render/plumeBake';
-import { AR, FRONT, FRONT_LEN, rainAtCpu } from '../src/render/front';
+import { AR, FRONT, FRONTS, parseAr, rainAtCpu, type FrontKind } from '../src/render/front';
+import { THEMES } from '../src/themes/themes';
+import { WEATHER_LABEL, weatherOrder } from '../src/ui/weather';
+import * as THREE from 'three/webgpu';
 
 let fails = 0;
 const ok = (c: boolean, msg: string) => {
@@ -11,19 +15,70 @@ const ok = (c: boolean, msg: string) => {
   }
 };
 
-ok(AR.size === 0, 'sem ?ar= nenhuma parte do protótipo liga');
+ok(AR.size === 2, 'sem ?ar= as duas partes estão ligadas');
+ok(parseAr('base').size === 0, '?ar=base desliga tudo');
+ok([...parseAr('fumaca,xis')].join() === 'fumaca', 'lista: só as partes que existem');
 ok(rainAtCpu(0, 0) === 0, 'sem frente não chove');
 
-// Frente no rumo +x: antes dela seco, dentro chove, depois dela seco de novo, em toda a largura da ilha.
-FRONT.on.value = 1;
-FRONT.dir.value.set(1, 0);
-for (let z = -12; z <= 12; z += 1.5) {
-  FRONT.lead.value = -2;
-  ok(rainAtCpu(0, z) === 0, `z ${z}: ainda não chegou`);
-  FRONT.lead.value = 3.5;
-  ok(rainAtCpu(0, z) > 0.95, `z ${z}: chove dentro da frente`);
-  FRONT.lead.value = FRONT_LEN + 2;
-  ok(rainAtCpu(0, z) === 0, `z ${z}: a frente já passou`);
+// Cada frente numa ilha de raio R: seco antes, forte no meio da travessia em toda a largura, seco depois, e fora de cena no fim.
+const cam = new THREE.PerspectiveCamera();
+const run = (air: AirLayer, secs: number) => {
+  for (let t = 0; t < secs - 1e-6; t += 0.05) air.tick(0.05, cam, '#ffffff', 0);
+};
+for (const R of [4, 12, 30])
+  for (const kind of Object.keys(FRONTS) as FrontKind[]) {
+    const air = new AirLayer(), id = `${kind}, raio ${R}`;
+    air.setIsle(3, -2, R);
+    air.startFront(kind);
+    run(air, 0.05);
+    ok(rainAtCpu(3, -2) === 0 && air.active, `${id}: começa fora do centro da ilha`);
+    let peak = 0, secs = 0, heard = 0;
+    while (air.active && secs < 200) {
+      run(air, 0.5);
+      secs += 0.5;
+      peak = Math.max(peak, rainAtCpu(3, -2));
+      heard = Math.max(heard, air.heardAt(3, -2));
+    }
+    ok(peak > 0.95, `${id}: passa por cima do centro (${peak.toFixed(2)})`);
+    ok(heard > 0.9 && heard <= 1, `${id}: o som chega ao máximo com ela em cima (${heard.toFixed(2)})`);
+    ok(secs > 25 && secs < 75, `${id}: a travessia fica calma e não se arrasta (${secs} s)`);
+    ok(rainAtCpu(3, -2) === 0, `${id}: já passou do centro quando o botão se apaga`);
+    run(air, 46);
+    ok(FRONT.on.value === 0, `${id}: a frente sai de cena`);
+  }
+
+// Trocar no meio: a anterior some antes, a nova espera; desligar no meio apaga em poucos segundos.
+{
+  const air = new AirLayer();
+  air.setIsle(0, 0, 6);
+  air.startFront('snow');
+  run(air, 20);
+  air.startFront('rain');
+  ok(air.active && FRONT.coat.value.w === FRONTS.snow.coat, 'troca: a neve ainda está no chão');
+  run(air, 1.5);
+  ok(air.active && FRONT.coat.value.w === 0 && FRONT.wet.value === 1 && rainAtCpu(0, 0) === 0, 'troca: a chuva começa de fora da ilha');
+  run(air, 18);
+  air.stop();
+  ok(!air.active, 'desligar: o botão se apaga na hora');
+  run(air, 3);
+  ok(FRONT.on.value === 0, 'desligar: a frente some');
+  // O vídeo retoma a frente no ponto em que a gravação começou.
+  air.startFront('rain', 20);
+  run(air, 0.05);
+  const at = FRONT.lead.value;
+  air.clear();
+  ok(!air.active && FRONT.on.value === 0, 'limpar: some na hora');
+  air.startFront('rain');
+  run(air, 20.05);
+  ok(Math.abs(FRONT.lead.value - at) < 0.05, 'retomar com idade dá o mesmo lugar que andar até lá');
+}
+
+// A ordem do botão: o clima do lugar primeiro, sem repetir, todos com rótulo; sem a chave, a de sempre.
+for (const t of THEMES) {
+  const o = weatherOrder(t.ownWeather, true);
+  ok(new Set(o).size === o.length && o.every((k) => WEATHER_LABEL[k]) && o.includes('rain') && o.includes('sun'), `${t.id}: ordem do clima`);
+  ok(!t.ownWeather || o[0] === t.ownWeather.kind, `${t.id}: o clima do lugar vem primeiro`);
+  ok(weatherOrder(t.ownWeather, false).join() === 'rain,snow,sun', `${t.id}: ?ar=base volta à ordem de antes`);
 }
 
 const { w, h, cols, rows } = PLUME, W = cols * w, a = bakePlume(), b = bakePlume();

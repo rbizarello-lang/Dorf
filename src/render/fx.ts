@@ -347,7 +347,7 @@ export class Weather {
   };
   private want = 0;
 
-  /** Protótipo `?ar=frente`: a precipitação só cai dentro da frente. */
+  /** 1 = a precipitação só cai dentro da frente (front.ts). */
   readonly front = uniform(0);
   constructor(private local = false) {
     this.geo = quad(this.max, { wSeed: 4 });
@@ -415,13 +415,13 @@ export class Weather {
   }
 
   /** Escolhe o tipo, as cores e a densidade (o tema, ou o clima tocável). */
-  setKind(kind: Exclude<WeatherKind, 'none'>, colors: [string, string], density: number, sizeMul = 1) {
+  setKind(kind: Exclude<WeatherKind, 'none'>, colors: [string, string], density: number, sizeMul = 1, driftMul = 1) {
     const k = KINDS[kind];
     const u = this.u;
     u.size.value = k.size * sizeMul;
     u.fallMin.value = k.fall[0];
     u.fallMax.value = k.fall[1];
-    u.drift.value = k.drift;
+    u.drift.value = k.drift * driftMul;
     u.sway.value = k.sway;
     u.spin.value = k.spin;
     u.flutter.value = k.flutter;

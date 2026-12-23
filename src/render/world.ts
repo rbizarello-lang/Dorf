@@ -337,7 +337,7 @@ export class World {
     tmpM.premultiply(m);
     beam.position.set(tmpM.elements[12], tmpM.elements[13] + World.BEAM_Y * d.sy, tmpM.elements[14]);
   }
-  /** Protótipos do ar (`?ar=`, docs/propostas/clima-e-ar). */
+  /** Clima em frente e fumaça das chaminés (`?ar=base` = nulo). */
   readonly air = AR.size ? new AirLayer() : null;
   private airChim: number[] | null = null;
   private chimFlat: number[] = [];
@@ -1070,6 +1070,16 @@ export class World {
   }
   get passingWeather() {
     return this.skyDriver.passingWeather;
+  }
+  /** Segundos já andados do clima que passa (a gravação o retoma no vídeo). */
+  get weatherAge() {
+    return this.skyDriver.weatherAge;
+  }
+  clearWeather() {
+    this.skyDriver.clearWeather();
+  }
+  get weatherLevel() {
+    return this.skyDriver.weatherLevel;
   }
   setWeather(kind: PassingWeather | null, age = 0) {
     this.skyDriver.setWeather(kind, age);

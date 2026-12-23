@@ -212,6 +212,7 @@ export const inverno: Theme = {
   lily: '#f4f9fc',
   smoke: '#ffffff',
   weather: { kind: 'snow', colors: ['#ffffff', '#e8f0fb'], density: 1.0 },
+  ownWeather: { kind: 'blizzard' },
   sparkle: '#ffffff',
   ui: { accent: '#9a3b2e', panel: '#f7fafd', ink: '#1f2a36', soft: '#5f6f80', frame: 'madeira', emblem: 'corvo', thread: '#dfe8f0' },
   // Pacote de arte (A1, `?arte`): sobre a neve a tabela pesa menos e o reflexo das nuvens no mar quase some (o júri cego viu neve

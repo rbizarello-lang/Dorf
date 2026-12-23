@@ -1,31 +1,75 @@
 import * as THREE from 'three/webgpu';
-import { Fn, dot, exp, float, floor, fract, hash, length, max, mix, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
+import { Fn, If, dot, exp, float, floor, fract, hash, length, max, mix, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
 
-// Protótipo da avaliação de clima (docs/propostas/clima-e-ar): tudo atrás de `?ar=`; sem a chave nenhum destes nós entra nos shaders.
-// A chuva é uma FRENTE que atravessa a ilha no rumo do vento. Um número só (`lead`, a posição da beira da frente ao longo do
-// vento) decide, em cada ponto do mundo, se está chovendo, se está molhado e há quanto tempo parou de chover: não há mapa de
-// molhado para guardar nem passe para pintar.
+// Clima em frente (docs/propostas/clima-e-ar): a chuva, a neve e o clima próprio do tema ATRAVESSAM a ilha no rumo do vento. Um
+// número só (`lead`, a posição da beira da frente ao longo do vento) decide, em cada ponto do mundo, se o tempo está em cima dele,
+// se está molhado (ou coberto de neve ou areia) e há quanto tempo passou: não há mapa de molhado para guardar nem passe para pintar.
+// Tudo o que custa por pixel fica num `If` sobre `FRONT.on`: com tempo seco o jogo não paga.
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
-const AR_PARTS = ['frente', 'fumaca', 'vento', 'sol'] as const;
-export type ArPart = (typeof AR_PARTS)[number];
-const asked = typeof window === 'undefined' ? null : new URLSearchParams(window.location?.search).get('ar');
-/** Partes ligadas: `?ar=1` liga todas, `?ar=frente,vento` só essas. */
-export const AR: ReadonlySet<ArPart> = new Set(asked === '1' ? AR_PARTS : AR_PARTS.filter((k) => asked?.split(',').includes(k)));
+const AR_PARTS = ['frente', 'fumaca'] as const;
+type ArPart = (typeof AR_PARTS)[number];
+/** Partes ligadas (padrão: todas). `?ar=base` volta ao clima e à fumaça de antes (os nós nem entram nos shaders); `?ar=frente` liga só essa. */
+export function parseAr(v: string | null): ReadonlySet<ArPart> {
+  if (v === null || v === '1') return new Set(AR_PARTS);
+  return new Set(AR_PARTS.filter((k) => v.split(',').includes(k)));
+}
+export const AR = parseAr(typeof window === 'undefined' ? null : new URLSearchParams(window.location?.search).get('ar'));
 
-/** Velocidade da frente (unidades do mundo por segundo; a peça tem 2 de ponta a ponta), largura dela e comprimento da secagem. */
-export const FRONT_SPEED = 0.55, FRONT_LEN = 8;
-const FRONT_DRY = 14;
+/** O tempo que passa em frente (`Theme.frontWeather` escolhe o do tema; chuva e neve existem em todos). */
+export type FrontKind = 'rain' | 'snow' | 'blizzard' | 'sand' | 'fog';
+export interface FrontSpec {
+  /** Unidades do mundo por segundo (a casa tem 2 de ponta a ponta) e largura da faixa. Ritmo calmo (pedido do Roger, 05/12/2026). */
+  speed: number;
+  len: number;
+  /** Quanto molha (0 a 1), quanto cobre o chão (neve, areia) e em quantos segundos-largura isso some atrás da frente. */
+  wet: number;
+  coat: number;
+  dry: number;
+  /** Sombra da nuvem sobre o chão (0 a 1). */
+  gloom: number;
+  /** Véus: altura, largura, inclinação do alto para trás, opacidade, 1 = riscos de chuva e 0 = massa mole; na massa, `rush` a estica em fiapos no rumo do vento e `fall` é a queda por segundo. */
+  veil: { h: number; w: number; lean: number; alpha: number; streak: number; rush: number; fall: number };
+  /** Névoa colada no chão dentro da frente: densidade e altura de escala. */
+  fog: number;
+  fogH: number;
+}
+export const FRONTS: Record<FrontKind, FrontSpec> = {
+  rain: { speed: 0.55, len: 8, wet: 1, coat: 0, dry: 14, gloom: 0.62, veil: { h: 3.4, w: 3.8, lean: 0.75, alpha: 0.2, streak: 1, rush: 0, fall: 0 }, fog: 0.05, fogH: 0.5 },
+  snow: { speed: 0.55, len: 8, wet: 0, coat: 1, dry: 14, gloom: 0.5, veil: { h: 3.2, w: 3.8, lean: 0.6, alpha: 0.16, streak: 0, rush: 0, fall: 0.14 }, fog: 0.06, fogH: 0.5 },
+  blizzard: { speed: 0.7, len: 11, wet: 0, coat: 1, dry: 16, gloom: 0.55, veil: { h: 2.8, w: 5, lean: 1.7, alpha: 0.2, streak: 0, rush: 1, fall: 0.03 }, fog: 0.22, fogH: 0.6 },
+  sand: { speed: 0.6, len: 9, wet: 0, coat: 0.5, dry: 16, gloom: 0.45, veil: { h: 2.4, w: 5.2, lean: 1.1, alpha: 0.2, streak: 0, rush: 1, fall: 0 }, fog: 0.2, fogH: 0.6 },
+  fog: { speed: 0.45, len: 13, wet: 0.3, coat: 0, dry: 8, gloom: 0.22, veil: { h: 0.85, w: 5.5, lean: 0, alpha: 0.2, streak: 0, rush: 0.25, fall: 0 }, fog: 1.1, fogH: 0.2 },
+};
 
 export const FRONT = {
   dir: uniform(new THREE.Vector2(1, 0)),
   /** Posição da beira da frente ao longo de `dir`. */
   lead: uniform(-1e3),
   on: uniform(0),
-  /** 1 = neve (assenta) em vez de chuva (molha). */
-  snow: uniform(0),
+  /** 1 = a qualidade desenha poças e anéis das gotas (Alta para cima). */
+  fine: uniform(1),
+  speed: uniform(0.55),
+  len: uniform(8),
+  dry: uniform(14),
+  wet: uniform(1),
+  gloom: uniform(0.6),
+  /** Cor do que assenta (rgb) e quanto cobre (w). */
+  coat: uniform(new THREE.Vector4(1, 1, 1, 0)),
+  /** Névoa da frente: tom que multiplica a cor da névoa da hora (rgb) e densidade (w). */
+  fog: uniform(new THREE.Vector4(1, 1, 1, 0)),
+  fogH: uniform(0.4),
+  streak: uniform(1),
+  rush: uniform(0),
+  fall: uniform(0),
+  alpha: uniform(0.2),
+  lean: uniform(0.75),
+  /** Altura e largura do véu. */
+  size: uniform(new THREE.Vector2(3.4, 3.8)),
+  veilA: uniform(new THREE.Color('#b8c9e0')),
+  veilB: uniform(new THREE.Color('#f2f7ff')),
 };
 
 /** Quanto a beira da frente já passou do ponto (negativo = ainda não chegou). A beira ondula, para não ser uma régua. */
@@ -33,35 +77,41 @@ const past = (p: N): N => {
   const side = dot(p, vec2(FRONT.dir.y.negate(), FRONT.dir.x));
   return FRONT.lead.sub(dot(p, FRONT.dir)).add(side.mul(0.7).sin().mul(0.5)).add(side.mul(0.23).add(1.7).sin().mul(0.9));
 };
-/** Precipitação no ponto agora (0 a 1). */
-export const rainAt = (p: N): N => {
-  const e = past(p).toVar();
-  return smoothstep(0, 2, e).mul(float(1).sub(smoothstep(FRONT_LEN - 2.5, FRONT_LEN, e))).mul(FRONT.on);
-};
-/** O mesmo `rainAt` na CPU (respingos). */
+const inside = (e: N): N => smoothstep(0, 2, e).mul(float(1).sub(smoothstep(FRONT.len.sub(2.5), FRONT.len, e)));
+const cover = (e: N): N => smoothstep(0.3, 4.5, e).mul(exp(max(e.sub(FRONT.len), 0).div(FRONT.dry).negate()));
+
+/** Força da frente no ponto agora (0 a 1). */
+export const rainAt = (p: N): N => inside(past(p).toVar()).mul(FRONT.on);
+/** O mesmo `rainAt` na CPU (respingos, som). */
 export function rainAtCpu(x: number, z: number): number {
-  const d = FRONT.dir.value, side = -d.y * x + d.x * z;
+  const d = FRONT.dir.value, side = -d.y * x + d.x * z, len = FRONT.len.value;
   const e = FRONT.lead.value - (x * d.x + z * d.y) + Math.sin(side * 0.7) * 0.5 + Math.sin(side * 0.23 + 1.7) * 0.9;
   const S = THREE.MathUtils.smoothstep;
-  return S(e, 0, 2) * (1 - S(e, FRONT_LEN - 2.5, FRONT_LEN)) * FRONT.on.value;
+  return S(e, 0, 2) * (1 - S(e, len - 2.5, len)) * FRONT.on.value;
 }
-/** Sombra da nuvem de chuva: mais larga que a chuva, chega antes. */
-export const gloomAt = (p: N): N => {
-  const e = past(p).toVar();
-  return smoothstep(-3, 1.5, e).mul(float(1).sub(smoothstep(FRONT_LEN - 1.5, FRONT_LEN + 1.5, e))).mul(FRONT.on);
-};
-const coverAt = (p: N): N => {
-  const e = past(p).toVar();
-  return smoothstep(0.3, 4.5, e).mul(exp(max(e.sub(FRONT_LEN), 0).div(FRONT_DRY).negate())).mul(FRONT.on);
-};
+/** Só calcula com a frente no mapa; fora disso devolve zero sem gastar. */
+const gated = (f: (e: N) => N) => Fn(([p]: [N]) => {
+  const out = float(0).toVar();
+  If(FRONT.on.greaterThan(0.001), () => {
+    out.assign(f(past(p).toVar()).mul(FRONT.on));
+  });
+  return out;
+});
+/** Sombra da nuvem: mais larga que a chuva, chega antes. */
+export const gloomAt = gated((e) => smoothstep(-3, 1.5, e).mul(float(1).sub(smoothstep(FRONT.len.sub(1.5), FRONT.len.add(1.5), e))).mul(FRONT.gloom));
 /** Molhado (0 a 1): sobe com a chuva e seca devagar atrás dela. */
-export const wetAt = (p: N): N => coverAt(p).mul(float(1).sub(FRONT.snow));
-/** Neve que assentou. */
-export const settledAt = (p: N): N => coverAt(p).mul(FRONT.snow);
-/** Faixa logo atrás da frente, onde o sol volta. */
-export const clearingAt = (p: N): N => {
+export const wetAt = gated((e) => cover(e).mul(FRONT.wet));
+/** Neve ou areia assentada (a cor é `FRONT.coat.rgb`). */
+const coatAt = gated((e) => cover(e).mul(FRONT.coat.w));
+/** Névoa da frente: entra e sai macia. */
+export const frontFog = (p: N): N => {
   const e = past(p).toVar();
-  return smoothstep(FRONT_LEN - 1, FRONT_LEN + 1.5, e).mul(float(1).sub(smoothstep(FRONT_LEN + 5, FRONT_LEN + 11, e))).mul(FRONT.on);
+  return smoothstep(-1, 3, e).mul(float(1).sub(smoothstep(FRONT.len.sub(3.5), FRONT.len.add(1), e))).mul(FRONT.on).mul(FRONT.fog.w);
+};
+/** Rajada que corre na dianteira da chuva: arrepia a água antes de a chuva chegar. */
+export const squallAt = (p: N): N => {
+  const e = past(p).toVar();
+  return smoothstep(-5, -0.5, e).mul(float(1).sub(smoothstep(FRONT.len.sub(2), FRONT.len, e))).mul(FRONT.on);
 };
 
 /** Anéis das gotas: (inclinação x, inclinação z, crista). Duas grades de células, um anel por célula a cada ciclo. */
@@ -82,6 +132,16 @@ export const rainRings = Fn(([p, t]: [N, N]) => {
   }
   return out;
 });
+/** Anéis na água (rio e lago): zero sem conta quando não chove ou a câmera está longe. */
+export const ringsOnWater = Fn(([p, t, near]: [N, N, N]) => {
+  const out = vec3(0).toVar();
+  If(FRONT.on.mul(FRONT.streak).mul(FRONT.fine).mul(near).greaterThan(0.001), () => {
+    out.assign(rainRings(p, t).mul(rainAt(p)).mul(near));
+  });
+  return out;
+});
 
 /** Escurece e satura como superfície porosa molhada. */
 export const wetColor = (c: N, w: N): N => mix(c, max(c, 0).pow(vec3(1.32)).mul(0.86), w);
+/** Põe a neve ou a areia da frente por cima da cor (`k` = quanto da face pega). */
+export const coated = (c: N, p: N, k: N): N => mix(c, FRONT.coat.xyz, coatAt(p).mul(k));

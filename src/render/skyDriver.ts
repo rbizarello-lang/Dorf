@@ -12,7 +12,7 @@ import type { CameraRig } from './cameraRig';
 import { CL } from './clouds';
 import type { EggLayer } from './eggLayer';
 import type { AirLayer } from './airLayer';
-import { AR, rainAtCpu } from './front';
+import { AR, rainAtCpu, FRONT } from './front';
 import { FX, Weather, type Sprites } from './fx';
 import { gustAt } from './gust';
 import type { Life } from './life';
@@ -121,7 +121,7 @@ export class SkyDriver {
   skyTarget!: Sky;
   /** Chuva, neve ou pólen do clima tocável: uma segunda camada, escondida quando não há clima. */
   readonly precip = new Weather(AR.has('frente'));
-  /** Protótipo `?ar=`: a frente de chuva e os efeitos do ar (o World põe). */
+  /** A frente de clima e o que ela põe no ar (airLayer.ts; o World põe). */
   air: AirLayer | null = null;
   private wx: { kind: PassingWeather; age: number } | null = null;
   /** Tipo cuja luz e partículas estão no ar (fica até a saída terminar) e a força atual, de 0 a 1. */
@@ -149,6 +149,8 @@ export class SkyDriver {
   /** A densidade da chuva e da neve no nível de qualidade. */
   precipDetail(q: Quality) {
     this.precip.setDetail(q === 'low' ? 0.8 : WEATHER[q]);
+    if (this.air) this.air.lite = q === 'low';
+    FRONT.fine.value = q === 'low' || q === 'medium' ? 0 : 1;
   }
 
   /** Troca a hora do dia: a luz passa devagar para a nova, ou na hora com `instant` (vídeo). */
@@ -231,24 +233,47 @@ export class SkyDriver {
     return this.wx?.kind ?? null;
   }
 
-  /** Começa o clima tocável (30 s, com entrada e saída suaves); `null` encerra o que estiver passando. */
+  get weatherAge() {
+    return this.wx?.age ?? 0;
+  }
+
+  /** Tira o clima e o que ele deixou no chão na hora, sem saída (começo e fim de um vídeo). */
+  clearWeather() {
+    this.wx = null;
+    this.wxKind = null;
+    this.wxAmt = 0;
+    this.precip.mesh.visible = false;
+    U.clouds.value = this.cloudsBase;
+    this.air?.clear();
+  }
+
+  /** Volume do som do clima que passa em frente, de 0 a 1 (`null` = o clima não é uma frente: envelope fixo). */
+  get weatherLevel(): number | null {
+    return this.precip.front.value && this.air ? this.air.heardAt(this.h.rig.target.x, this.h.rig.target.z) : null;
+  }
+
+  /** Começa o clima tocável: o sol dura 30 s, os outros o tempo de atravessar a ilha; `null` encerra o que estiver passando. */
   setWeather(kind: PassingWeather | null, age = 0) {
     if (!kind) {
+      if (this.precip.front.value) this.air?.stop();
       if (this.wx) this.wx.age = Math.max(this.wx.age, WEATHER_SECONDS - WEATHER_FADE);
       return;
     }
+    const front = kind !== 'sun' && AR.has('frente') ? this.air : null;
+    // Areia, nevasca e neblina só existem como frente (`?ar=base` as tira do botão).
+    if (!front && kind !== 'rain' && kind !== 'snow' && kind !== 'sun') return;
     const w = WX[kind];
     this.wx = { kind, age };
     this.wxKind = kind;
     // Com `age` (capturas por software, onde o quadro é lento), o clima já entra com essa idade.
     if (age > 0) this.wxAmt = Math.min(1, age / WEATHER_FADE);
-    const front = this.air && AR.has('frente') && kind !== 'sun';
     this.precip.front.value = front ? 1 : 0;
-    if (front) {
-      this.air!.startFront(kind as 'rain' | 'snow', age);
+    if (front && kind !== 'sun') {
+      const own = this.h.theme?.ownWeather;
+      front.startFront(kind, age, own?.kind === kind ? own : undefined);
       if (age > 0) this.wxAmt = 1;
-    }
-    this.precip.setKind(w.kind, w.colors, front ? 2.2 : w.density, front && kind === 'snow' ? 0.75 : w.size);
+    } else this.air?.stop();
+    this.precip.setKind(w.kind, w.colors, front && w.drift === undefined && w.density ? 2.2 : w.density, front && kind === 'snow' ? 0.75 : w.size, w.drift);
     this.precip.setDetail(this.h.quality === 'low' ? 0.8 : WEATHER[this.h.quality]);
   }
 

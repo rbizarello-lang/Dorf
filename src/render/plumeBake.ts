@@ -1,7 +1,7 @@
 import { mulberry32 } from '../core/rng';
 
 /**
- * Coluna de fumaça calculada na abertura (protótipo `?ar=fumaca`) e gravada num atlas de quadros em ciclo exato: 260 bolhas saem da
+ * Coluna de fumaça calculada na abertura (`?ar=base` desliga) e gravada num atlas de quadros em ciclo exato: 260 bolhas saem da
  * chaminé, serpenteiam conforme o instante em que nasceram, giram nos redemoinhos da borda, alargam e se desfazem. Nenhum arquivo
  * de arte: a folha nasce do código, como o ruído. Canais por texel: luz que chega da esquerda, da direita e de cima (a iluminação
  * em seis vias, reduzida às três que a vista de jogo usa) e densidade.
