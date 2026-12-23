@@ -213,7 +213,7 @@ export const capadocia: Theme = {
   birdsAdded: ['skyBirds'],
   fauna: [
     { kind: 'donkey', weight: 1, colors: ['#4c4036', '#3a3028', '#5e5248'], time: 'dia', where: 'prado', chance: 0.18 },
-    { kind: 'camel', weight: 0.4, colors: ['#b8946a', '#a8845a'], time: 'tarde', where: 'prado', chance: 0.1 },
+    { kind: 'camel', weight: 0.4, colors: ['#b8946a', '#a8845a'], where: 'prado', chance: 0.1 },
   ],
   ambience: [{ kind: 'vento', weight: 0.4 }, { kind: 'aves', weight: 0.6 }, { kind: 'cigarras', weight: 0.5 }, { kind: 'sinos', weight: 0.22 }],
   boat: 'rowboat',

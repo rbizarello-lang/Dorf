@@ -2,6 +2,7 @@
 // ordem, e a gravação que começa no meio dela (`resumePassage`) reencontra a mesma luz. A conta dos trechos fica em `tests/ritmo.ts`.
 import * as THREE from 'three/webgpu';
 import { PASSAGE, PASSAGE_LINGER } from '../src/core/worldRhythm';
+import { U } from '../src/render/materials';
 import { SkyDriver } from '../src/render/skyDriver';
 import { THEMES } from '../src/themes/themes';
 import type { Theme } from '../src/themes/types';
@@ -15,12 +16,12 @@ const ok = (c: boolean, msg: string) => {
 };
 
 /** O mundo que o `SkyDriver` pede, só com o que `applySky` escreve. */
-function driver(theme: Theme) {
+function driver(theme: Theme, phone = false) {
   const mat = () => ({ color: new THREE.Color(), opacity: 1 });
   const colors = ['bg', 'sky', 'fill', 'landDim', 'line', 'deep', 'shallow'];
   const voidU = new Proxy({} as Record<string, unknown>, { get: (t, k: string) => (t[k] ??= { value: colors.includes(k) ? new THREE.Color() : 0 }) });
   const host = {
-    theme, scene: { background: null }, board: null, quality: 'high', life: { phase: 'dia' }, sprites: {}, rig: { target: { x: 0, z: 0 }, dist: 10 },
+    theme, scene: { background: null }, board: null, quality: 'high', phone, life: { phase: 'dia' }, sprites: {}, rig: { target: { x: 0, z: 0 }, dist: 10 },
     eggLayer: { sky: { k: 0, aurora: 0 }, skyOver: (s: unknown) => s }, voidU, slotMat: mat(), stampMat: mat(), inflMat: mat(),
     sun: { color: new THREE.Color(), intensity: 0 }, env: { update() {} }, fluid: false, miniHaze: 1, hoverLight: 0,
     hasTile: () => true, heightAt: () => 0, riseAt: () => 0, rangeFoot() {}, updateWells() {}, redrawShadow() {},
@@ -33,18 +34,19 @@ function driver(theme: Theme) {
 type Lit = { sky: { bg: THREE.Color; sun: THREE.Color; hemiSky: THREE.Color; sunDir: THREE.Vector3; sunI: number; key?: number; hemiI: number; night: number; haze: number } };
 const light = (d: SkyDriver) => {
   const s = (d as unknown as Lit).sky, n = s.sunDir.clone().normalize();
-  return [...s.bg.toArray(), ...s.sun.toArray(), ...s.hemiSky.toArray(), ...n.toArray(), (s.sunI * (s.key ?? 1)) / 5, s.hemiI / 3, s.night, s.haze * 10];
+  return [...s.bg.toArray(), ...s.sun.toArray(), ...s.hemiSky.toArray(), ...n.toArray(), (s.sunI * (s.key ?? 1)) / 5, s.hemiI / 3, s.night, s.haze * 10, U.lamps.value / 10, U.halo.value, ...U.bounce.value.toArray().map((x) => x / 4)];
 };
 const gap = (a: number[], b: number[]) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
-const still = (theme: Theme, tod: 'day' | 'night') => {
-  const d = driver(theme);
+const still = (theme: Theme, tod: 'day' | 'night', phone: boolean) => {
+  const d = driver(theme, phone);
   d.setTimeOfDay(tod, true);
   return light(d);
 };
 
 const DT = 1 / 30;
-for (const theme of THEMES) {
-  const d = driver(theme);
+// No celular (`phone`) a noite usa as luzes do Ultra: a troca de conjunto também não pode dar degrau.
+for (const theme of THEMES) for (const phone of [false, true]) {
+  const d = driver(theme, phone);
   d.setTimeOfDay('day', true);
   for (const to of ['night', 'day'] as const) {
     d.setTimeOfDay(to);
@@ -59,7 +61,7 @@ for (const theme of THEMES) {
       if (hours[hours.length - 1] !== d.hour) hours.push(d.hour);
     }
     ok(jump < 0.04, `${theme.id}: a luz salta ${jump.toFixed(3)} num quadro a caminho de ${to}`);
-    ok(gap(last, still(theme, to)) < 1e-3, `${theme.id}: a passagem não termina na luz de ${to}`);
+    ok(gap(last, still(theme, to, phone)) < 1e-3, `${theme.id}: a passagem não termina na luz de ${to}`);
     ok(hours.join() === (to === 'night' ? 'day,golden,dusk,night' : 'night,dawn,day'), `${theme.id}: horas ${hours.join()}`);
   }
 }
@@ -91,6 +93,14 @@ d.setTimeOfDay('day');
 ok(d.hour === 'day' && d.passageAge === 0, 'apertar no meio devia ir direto');
 for (let t = 0; t < 9; t += DT) d.stepSky(DT);
 ok(gap(light(d), still(theme, 'day')) < 1e-3, 'a volta direta não termina no dia');
+
+// O celular tem de mostrar à noite as luzes do Ultra, mais fortes que as da Alta.
+const lights = (phone: boolean) => {
+  still(theme, 'night', phone);
+  return [U.lamps.value, U.halo.value];
+};
+const desk = lights(false), hand = lights(true);
+ok(hand.every((x, i) => x > desk[i]), `as luzes da noite no celular (${hand.join()}) deviam passar das da Alta (${desk.join()})`);
 
 if (fails) {
   console.error(`passagem: ${fails} falha(s)`);

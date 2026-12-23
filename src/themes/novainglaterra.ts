@@ -210,8 +210,8 @@ export const novainglaterra: Theme = {
   skyBirds: { kit: 'corvo', colors: ['#141519', '#1e1f25', '#0e0f12'] },
   birdsAdded: ['skyBirds'],
   fauna: [
-    { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], time: 'tarde', where: 'floresta', chance: 0.2 },
-    { kind: 'moose', weight: 0.5, colors: ['#4a3a2a', '#5a4434'], time: 'tarde', where: 'agua', chance: 0.12 },
+    { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], where: 'floresta', chance: 0.2 },
+    { kind: 'moose', weight: 0.5, colors: ['#4a3a2a', '#5a4434'], where: 'agua', chance: 0.12 },
   ],
   ambience: [{ kind: 'agua', weight: 0.75 }, { kind: 'aves', weight: 0.6 }, { kind: 'sinos', weight: 0.28 }],
   boat: 'rowboat',

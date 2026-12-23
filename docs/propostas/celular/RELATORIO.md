@@ -31,7 +31,7 @@ O Roger jogou com a chave e mandou seis capturas, com dois pedidos: girar o mapa
 | Provença, entardecer | 120,6 e 21,9 | 120,7 e 22,0 |
 | Provença, noite | 76,6 e 29,2 | 79,4 e 29,6 |
 
-  De dia e no entardecer a imagem é a mesma. À noite faltavam as luzes em volta das casas, que só o Ultra tinha: são três números do material (`U.lamps`, `U.halo`, `U.bounce` em `skyDriver.ts`), sem custo por pixel, e o perfil agora usa os do Ultra. O entardecer lavado sai assim em todo aparelho e ficou com a thread do design visual.
+  De dia e no entardecer a imagem é a mesma. À noite faltavam as luzes em volta das casas, que só o Ultra tinha: são três números do material (`U.lamps`, `U.halo`, `U.bounce` em `skyDriver.ts`), sem custo por pixel, e o perfil agora usa os do Ultra. O entardecer lavado saía assim em todo aparelho; a luz dele foi refeita no PR 316 (`?poente=base` volta).
 - **Dois dedos** (`src/ui/gesture.ts`, em toda tela de toque, com ou sem a chave). O giro pedia que os dedos torcessem sem o meio deles sair do lugar; com o polegar parado, que é como se torce, o gesto virava zoom ou inclinação. Agora os dedos andando juntos são o botão direito do mouse (de lado gira, na vertical inclina) e qualquer outro movimento prende o mapa aos dedos: aproxima, gira e arrasta de uma vez.
 - **Interface no toque:** o cartão de missão não entra mais por baixo da pilha (o nome comprido quebra em duas linhas) e a dica de um botão não fica presa depois do toque.
 - **Barras do Safari:** ficavam no rosa da tela de abertura. No perfil a página e o `theme-color` recebem a cor da borda do mapa a cada 4 s. O Safari 26 não documenta quando relê essa cor: falta conferir no aparelho.
