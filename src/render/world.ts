@@ -983,6 +983,7 @@ export class World {
       U.iceDeep.value.set(theme.iceFields.deep);
       U.iceMilk.value.set(theme.iceFields.milk);
       U.iceSnow.value.set(theme.iceFields.snow);
+      U.iceShore.value.set(theme.iceFields.shore ?? theme.iceFields.milk);
     }
     const tulip = bandCrop(theme);
     U.tulipGarden.value = tulip?.style === 'tulip' ? 1 : 0;

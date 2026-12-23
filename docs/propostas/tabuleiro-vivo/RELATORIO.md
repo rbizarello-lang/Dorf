@@ -17,7 +17,7 @@ Pedido do Roger (22/12/2026): "movimentação de pessoas, animais e veículos; t
 
 ### Como foi conferido
 
-`tests/town.ts` joga uma partida de 61 peças em cada tema e simula a vida: ninguém dentro de casa, tronco ou água (limite de 0,5% das amostras para gente e de 1,5% para bichos; o medido é de até 0,2% e 0,4%, contando o ponto desenhado e com a pegada dos kits medida por conta própria do teste), ninguém salta de lugar, a rua não fica vazia, cada vaga de lote tem um dono só, e a virada de era não deixa gente dentro das casas novas. O destino de todo barco e carroça é alcançável borda a borda, e nenhum fica preso em 208 nascimentos por tema, no plano e com as casas em níveis. A peça refeita não muda a altura de quem está na via, conversa interrompida não perde o caminho de casa e de noite nenhum rebanho anda.
+`tests/town.ts` joga uma partida de 61 peças em cada tema e simula a vida: ninguém dentro de casa, tronco ou água (limite de 0,5% das amostras; o medido é de até 0,25% para gente e zero para bichos, contando o ponto desenhado e com a pegada dos kits medida por conta própria do teste), ninguém salta de lugar, a rua não fica vazia, cada vaga de lote tem um dono só, e a virada de era não deixa gente dentro das casas novas. O destino de todo barco e carroça é alcançável borda a borda, e nenhum fica preso em 208 nascimentos por tema, no plano e com as casas em níveis. A peça refeita não muda a altura de quem está na via, conversa interrompida não perde o caminho de casa e de noite nenhum rebanho anda.
 
 A primeira revisão do PR #303 achou cinco defeitos que o teste não pegava (barco preso, tronco sem pegada, altura do dique, rebanho à noite, conversa interrompida) e o Centro fora da grade; os seis foram corrigidos, com teste.
 

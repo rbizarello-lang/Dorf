@@ -762,8 +762,11 @@ export class Town {
 
   private stepBeast(o: Herd, b: Beast, dt: number) {
     let tx = b.x, tz = b.z;
-    if (b.rest) [tx, tz] = b.rest;
-    else {
+    if (b.rest) {
+      // Há algo entre ele e o lugar de pastar: pasta onde está.
+      if (b.stuck > 0.6 && this.clear2(b.x, b.z)) b.rest = [b.x, b.z];
+      [tx, tz] = b.rest;
+    } else {
       // O ponto da fila que é dele: `back` atrás do pastor, um pouco para o lado, sempre no chão livre.
       let acc = Math.hypot(o.trail[0].x - o.x, o.trail[0].z - o.z), k = 0;
       while (k < o.trail.length - 2 && acc < b.back) {
@@ -777,14 +780,23 @@ export class Town {
         tz = p.z + ((q.x - p.x) / l) * side * f;
         if (!f || this.clear2(tx, tz)) break;
       }
+      // Barrado por um tronco: volta ao rastro do pastor, que é chão livre, e segue por ele.
+      if (b.stuck > 0.25) {
+        let j = k, near = Infinity;
+        for (let i = k; i < o.trail.length; i++) {
+          const e = Math.hypot(o.trail[i].x - b.x, o.trail[i].z - b.z);
+          if (e < near) [near, j] = [e, i];
+        }
+        ({ x: tx, z: tz } = o.trail[near < 0.02 ? Math.max(k, j - 2) : j]);
+      }
     }
     const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz), goal = d < 0.012 ? 0 : Math.min(0.062, 0.018 + d * 0.5);
     b.speed += (goal - b.speed) * (1 - Math.exp(-dt * 2.5));
     if (b.speed > 0.004 && d > 1e-4) {
       b.heading += turn(b.heading, Math.atan2(dz, dx)) * (1 - Math.exp(-dt * 3.5));
       const m = Math.min(d, b.speed * dt), nx = b.x + (dx / d) * m, nz = b.z + (dz / d) * m;
-      // Desvia do que está no meio: tenta um eixo de cada vez; preso por mais de um segundo, passa.
-      const free = (x: number, z: number) => b.stuck > 1 || this.clear2(x, z) || !this.clear2(b.x, b.z);
+      // Desvia do que está no meio: tenta um eixo de cada vez; preso por muito tempo, passa.
+      const free = (x: number, z: number) => b.stuck > 4 || this.clear2(x, z) || !this.clear2(b.x, b.z);
       if (free(nx, nz)) [b.x, b.z, b.stuck] = [nx, nz, Math.max(0, b.stuck - dt * 0.5)];
       else if (free(nx, b.z) && Math.abs(nx - b.x) > m * 0.2) b.x = nx;
       else if (free(b.x, nz) && Math.abs(nz - b.z) > m * 0.2) b.z = nz;

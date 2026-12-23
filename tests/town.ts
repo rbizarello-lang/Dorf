@@ -107,7 +107,7 @@ for (const theme of THEMES) {
       if (!f || dx * dx + dz * dz > 1.5) continue;
       // O ponto no kit: o giro desfeito e a escala dividida.
       const u = (dx * Math.cos(d.ry) - dz * Math.sin(d.ry)) / d.sx, v = (dx * Math.sin(d.ry) + dz * Math.cos(d.ry)) / d.sz, m = 0.004 / d.sx;
-      if (u > f[0] + m && u < f[1] - m && v > f[2] + m && v < f[3] - m) return 'dentro de um kit';
+      if (u > f[0] + m && u < f[1] - m && v > f[2] + m && v < f[3] - m) return `dentro de ${d.key}`;
     }
     const wet = p.edges.includes(T.Water) ? (reach.get(p.key) ?? reach.set(p.key, waterReach(p.def.edges, p.def.seed, undefined, p.def.special)!).get(p.key)!)(lx, lz) : 1;
     return wet < 0 && !p.edges.includes(T.Rail) ? 'na água' : null;
@@ -132,7 +132,7 @@ for (const theme of THEMES) {
   const why = new Map<string, number>(), jobs = new Map<string, number>();
   type M = { boat: boolean; x: number; z: number; tile: Placed; aim: number; wait: number };
   const movers = (life as unknown as { movers: M[] }).movers, seen = movers.map(() => new Set<number>()), stops = movers.map(() => 0), was = movers.map((m) => m.wait > 0), aims = movers.map((m) => m.aim);
-  let flips = 0;
+  let flips = 0, strays = 0;
   const last = new Map<object, [number, number]>();
   for (let t = 0; t < SECONDS; t += 1 / 30) {
     const a = performance.now();
@@ -154,6 +154,7 @@ for (const theme of THEMES) {
       const l = last.get(b);
       if (l) assert(Math.hypot(l[0] - b.x, l[1] - b.z) < 0.02, `${theme.id}: bicho saltou`);
       last.set(b, [b.x, b.z]);
+      if (Math.hypot(b.x - o.x, b.z - o.z) > 1.3) strays++;
       if (beasts++ % 5) continue;
       const r = inside(b.x, b.z);
       if (r) badBeasts++, why.set(`bicho ${r}`, (why.get(`bicho ${r}`) ?? 0) + 1);
@@ -183,9 +184,10 @@ for (const theme of THEMES) {
   rows.push(`${theme.id.padEnd(16)} ${board.list.length} peças, ${villages} de vila: ${town.cast.length} na rua, ${town.herds.length} rebanhos | dentro de algo: gente ${((100 * bad) / sampled).toFixed(2)}%, bichos ${((500 * badBeasts) / Math.max(1, beasts)).toFixed(2)}% ${JSON.stringify([...why])} | grade ${gridMs.toFixed(1)} ms/peça, abertura ${settleMs.toFixed(0)} ms, quadro ${(ms / frames).toFixed(2)} ms | conversa ${((100 * talks) / steps).toFixed(1)}% | ${movers.length} na via e no rio: ${(seen.reduce((s, v) => s + v.size, 0) / Math.max(1, movers.length)).toFixed(1)} peças, ${(stops.reduce((x, y) => x + y, 0) / Math.max(1, movers.length)).toFixed(1)} paradas, ${(flips / Math.max(1, movers.length)).toFixed(1)} voltas, sobrepostos ${((100 * overlap) / Math.max(1, meet)).toFixed(2)}% | ${[...jobs].map(([k, v]) => `${k} ${((100 * v) / sampled).toFixed(0)}`).join(' ')}`);
   if (!process.env.TOWN_LOOSE) {
     assert(bad / sampled < 0.005, `${theme.id}: gente dentro de parede, tronco ou água em ${((100 * bad) / sampled).toFixed(1)}% do tempo ${JSON.stringify([...why])}`);
-    assert(badBeasts / Math.max(1, beasts / 5) < 0.015, `${theme.id}: rebanho dentro de algo ${JSON.stringify([...why])}`);
+    assert(badBeasts / Math.max(1, beasts / 5) < 0.005, `${theme.id}: rebanho dentro de algo ${JSON.stringify([...why])}`);
   }
 
+  assert(strays / Math.max(1, beasts) < 0.02, `${theme.id}: bicho perdido do rebanho em ${((100 * strays) / beasts).toFixed(1)}% do tempo`);
   for (const m of movers) assert((went.get(m) ?? 0) > 0.6, `${theme.id}: ${m.boat ? 'barco' : 'veículo'} preso na peça ${m.tile.q},${m.tile.r} (andou ${(went.get(m) ?? 0).toFixed(2)} em ${SECONDS} s)`);
 
   // A altura da via (o dique da Holanda) não se perde quando a peça é refeita nem para os bichos.
@@ -230,7 +232,7 @@ for (const theme of THEMES) {
   let late = 0, stuck = 0;
   for (let t = 0; t < 24; t += 1 / 15) {
     life.update(1 / 15, 20);
-    if (t > 16) for (const w of town.cast) if (w.vis > 0.5) late++, (stuck += +(inside(w.x, w.z) === 'dentro de um kit'));
+    if (t > 16) for (const w of town.cast) if (w.vis > 0.5) late++, (stuck += +(inside(w.x, w.z)?.startsWith('dentro') ?? false));
   }
   assert(town.cast.length > 20 && stuck / late < 0.03, `${theme.id}: depois da virada de era, ${((100 * stuck) / late).toFixed(1)}% dentro de casa`);
 

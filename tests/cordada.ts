@@ -19,7 +19,7 @@ const decoSig = (b: TileBuild, skip = '') => b.decos.filter((d) => d.key !== ski
 
 const theme = THEMES.find((t) => t.id === 'chamonix')!;
 ok(!!theme.ascent && theme.relief?.style === 'serra', 'Chamonix tem a cordada e serras');
-const shape = { snow: !!theme.relief?.snow, crown: theme.relief?.crown };
+const shape = { snow: !!theme.relief?.snow, crown: theme.relief?.crown, form: theme.relief?.form };
 const base = { detail: 0.4, houses: [] };
 const G = T.Grass, F = T.Forest, V = T.Village;
 const layouts: T[][] = [[G, G, G, F, F, G], [F, F, G, G, G, G], [G, G, G, G, G, G], [F, F, F, F, G, G], [G, V, G, G, F, G], [V, V, G, G, F, G]];
