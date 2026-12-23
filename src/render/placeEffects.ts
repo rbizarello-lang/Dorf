@@ -14,6 +14,7 @@ import type { Lib } from './lib';
 import type { Life } from './life';
 import { U } from './materials';
 import { FALL_D } from './relief';
+import { CHIM } from './chimneys';
 import { TILE_T, WATER_Y, tc } from './tileBuilder';
 
 // Os efeitos de uma jogada no mapa e as partículas que o mundo solta sozinho (anéis, fios do encaixe, nascentes, névoa das quedas e
@@ -40,7 +41,7 @@ export interface PlaceEffectsHost {
   readonly rig: CameraRig;
   readonly lib: Lib;
   readonly waterColor: THREE.Color;
-  /** Chaminés (x, y, z, casa) das peças assentadas. */
+  /** Chaminés (x, y, z, casa, altura da casa) das peças assentadas. */
   readonly chimneys: number[];
   /** Encostas: casas ainda por refazer, e a faixa da água de cada peça assentada (a carga das entregas sai da água pronta). */
   readonly hillQueue: number[];
@@ -288,14 +289,14 @@ export class PlaceEffects {
   }
 
   spawnSmoke(dt: number) {
-    const n = this.h.chimneys.length / 4;
+    const n = this.h.chimneys.length / CHIM;
     if (!n || this.h.sprites.count > 380) return;
     const winter = seasonIndex(U.season.value) === 3;
     this.smokeClock += dt * Math.min(n * (winter ? 0.8 : 0.25), winter ? 14 : 7);
     const tx = this.h.rig.target.x, tz = this.h.rig.target.z;
     const view = this.h.rig.dist * 1.1;
     const puff = (i: number) => {
-      const x = this.h.chimneys[i], y = this.h.chimneys[i + 1] * (this.h.lib.chimScale[this.h.chimneys[i + 3]] ?? 1), z = this.h.chimneys[i + 2];
+      const x = this.h.chimneys[i], y = this.h.lib.chimTop(this.h.chimneys, i), z = this.h.chimneys[i + 2];
       if (Math.abs(x - tx) > view || Math.abs(z - tz) > view) return false;
       this.h.sprites.smoke(x, y, z, tc(this.h.theme.smoke), U.wind.value);
       return true;
@@ -304,9 +305,9 @@ export class PlaceEffects {
       this.smokeClock -= 1;
       if (winter) {
         // Cada chaminé à vista solta fumaça na sua vez.
-        for (let k = 0; k < n && this.h.sprites.count <= 380; k++) if (puff((this.smokeCursor++ % n) * 4)) break;
+        for (let k = 0; k < n && this.h.sprites.count <= 380; k++) if (puff((this.smokeCursor++ % n) * CHIM)) break;
       } else {
-        for (let tries = 0; tries < 6; tries++) if (puff(Math.floor(Math.random() * n) * 4)) break;
+        for (let tries = 0; tries < 6; tries++) if (puff(Math.floor(Math.random() * n) * CHIM)) break;
       }
     }
   }

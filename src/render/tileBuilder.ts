@@ -1,3 +1,4 @@
+import { CHIM } from './chimneys';
 import { dairyHerd, figures, gardenStudy, lakeStudy } from './boardClarity';
 import { RAIL_GAUGE } from './kits/veiculos';
 import { spaceHerd, penHerd } from './kits/dairyCow';
@@ -340,7 +341,7 @@ export interface TileBuild {
   streets: V2[][];
   /** Caminho de sirga (`BuildOpts.tow`), da borda `a` à borda `b`, como as ruas: na orientação de origem e sem o encaixe fluido. */
   towpath?: { a: number; pts: V2[] };
-  /** Pontos de onde sai fumaça de chaminé, de 4 em 4: x, y, z e o tipo de casa (a era muda a altura). */
+  /** Pontos de onde sai fumaça de chaminé, de `CHIM` em `CHIM`: x, y, z, o tipo de casa e quanto da altura é da casa (a era só muda essa parte: `Lib.chimTop`). */
   chimneys: number[];
   /**
    * Cachoeira (R3). `fall` = lâmina d'água vertical das quedas desta peça (opaca, posição, normal e `fdat` = [altura 0 a 1
@@ -4124,7 +4125,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     if (meta?.chimney && R() < 0.85) {
       const [cx, cy, cz] = meta.chimney;
       const c = Math.cos(ry), sn = Math.sin(ry);
-      chimneys.push(x + (cx * kx * c + cz * kz * sn) * s, cy * s * sy, z + (-cx * kx * sn + cz * kz * c) * s, i);
+      chimneys.push(x + (cx * kx * c + cz * kz * sn) * s, cy * s * sy, z + (-cx * kx * sn + cz * kz * c) * s, i, cy * s * sy);
       if (hill) chimneyHomes.push([x, z]);
     }
     taken.push([x, z]);
@@ -4397,7 +4398,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           D('roof:' + i, x, 0, z, ry, s, tc(pick(corners, kind.roofs)));
           if (meta.chimney) {
             const [cx, cy, cz] = meta.chimney;
-            chimneys.push(x + (cx * lot.c + cz * lot.s) * s, cy * s, z + (-cx * lot.s + cz * lot.c) * s, i);
+            chimneys.push(x + (cx * lot.c + cz * lot.s) * s, cy * s, z + (-cx * lot.s + cz * lot.c) * s, i, cy * s);
             if (hill) chimneyHomes.push([x, z]);
           }
           houses.push({ x, z, s, sector, door: [ux * along, uz * along] });
@@ -6497,7 +6498,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       else d.y += hill.at(x, z);
     }
     for (const [o, floor] of lifts) o.y = Math.max(o.y, floor);
-    for (const [i, [x, z]] of chimneyHomes.entries()) chimneys[i * 4 + 1] += pads.get(x + ',' + z) ?? hill.at(x, z);
+    for (const [i, [x, z]] of chimneyHomes.entries()) chimneys[i * CHIM + 1] += pads.get(x + ',' + z) ?? hill.at(x, z);
   }
   if (mound && !hill) for (const d of decos) if (!d.anim) d.y += d.perch ? mound(relief!.x, relief!.z) : mound(d.x, d.z);
   let moundSpan: [number, number] | undefined;
@@ -6536,7 +6537,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (lift - rock > 0.02) covered.add(d);
       d.y += rock;
     }
-    for (let k = 0; k < chimneys.length; k += 4) chimneys[k + 1] += liftAt(chimneys[k], chimneys[k + 2]);
+    for (let k = 0; k < chimneys.length; k += CHIM) chimneys[k + 1] += liftAt(chimneys[k], chimneys[k + 2]);
   }
 
   // Saia da serra: onde o chão cai (a costa das Encostas, o degrau do platô) a beira da rocha desce até ele, na cor do terreno, em vez de
