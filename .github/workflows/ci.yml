@@ -49,8 +49,9 @@ jobs:
 
   smoke:
     runs-on: ubuntu-24.04
-    # O grupo mais longo (orcamento) leva de 9 a 15 min de casos no runner, por software.
-    timeout-minutes: 20
+    # O grupo mais longo (orcamento) leva de 9 a 15 min de casos no runner, por software, e num runner lento passou de 20 sem nenhum
+    # caso com falha: o limite só existe para o job que trava.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

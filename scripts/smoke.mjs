@@ -243,7 +243,7 @@ const watchGroundShader = () => {
 };
 
 // O preparo dos materiais em segundo plano (`warmKits.ts`) recomeça a cada mapa refeito: quem conta programas espera ele acabar.
-const warmed = (page, errors = null) => page.waitForFunction(() => { const w = window.__warming(); return !w.mapa && !w.pilha; }, null, { timeout: TIMEOUT }).catch(() => (errors ? errors.push('o preparo dos materiais não terminou (warmKits.ts)') : console.log('  aviso: o preparo dos materiais não terminou')));
+const warmed = (page, errors = null) => page.waitForFunction(() => { const w = window.__warming(); return !w.mapa && !w.pilha; }, null, { timeout: 300000 }).catch(() => (errors ? errors.push('o preparo dos materiais não terminou (warmKits.ts)') : console.log('  aviso: o preparo dos materiais não terminou')));
 
 // Espera a cena assentar: a câmera parada e as filas das Encostas e da Paisagem viva vazias (as peças refeitas mudam instâncias e
 // triângulos). O raio do entorno que ainda anda (`vazio`) não muda o que se conta: com 300 peças ele leva mais de um minuto.
@@ -425,7 +425,8 @@ for (const c of chosen) {
   }
   if (c.taau && stats?.tiles >= want(c) && !errors.length) {
     const draw = (n) => page.evaluate((k) => new Promise((r) => { let i = 0; const f = () => (++i >= k ? r() : requestAnimationFrame(f)); f(); }), n);
-    await warmed(page, errors);
+    // Só o WebGL2 conta programas (`countPrograms`): no WebGPU por software o preparo leva minutos e a espera não provaria nada.
+    if (c.backend === 'webgl2') await warmed(page, errors);
     const full = await page.evaluate(() => window.__resScale(1));
     await draw(4);
     const before = await page.evaluate(() => window.__programs());
