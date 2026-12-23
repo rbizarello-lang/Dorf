@@ -109,9 +109,47 @@ function perlin2(px: number, py: number, seed: number) {
 }
 
 /**
+ * Fraturas do gelo do lago (`Theme.iceFields`), no alfa livre da textura das pinceladas: uma textura nova passaria das 16 que o chão pode
+ * ligar. São as divisas de um mosaico de Voronoi que repete sem costura, deformado e com dois terços das divisas apagados: poucas fendas
+ * compridas, que não fecham malha. O valor é a proximidade da fenda (1 nela, 0 a `REACH` dela), então o material escolhe a largura.
+ */
+function iceFractures(data: Uint8Array) {
+  const N = 5, REACH = 0.02, rng = mulberry32(0x1ce5);
+  const px = Array.from({ length: N * N }, () => rng()), py = Array.from({ length: N * N }, () => rng());
+  const bendX = perlin2(6, 6, 113), bendY = perlin2(6, 6, 127), fray = perlin2(24, 24, 131);
+  // Divisa mantida ou apagada: sai do par de células, então ela some inteira.
+  const kept = new Uint8Array(N ** 4);
+  for (let a = 0; a < N * N; a++) for (let b = 0; b < a; b++) kept[a * N * N + b] = kept[b * N * N + a] = rng() < 0.42 ? 1 : 0;
+  const dx = new Float32Array(9), dy = new Float32Array(9), id = new Uint8Array(9);
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const u0 = x / SIZE, v0 = y / SIZE;
+      const u = (u0 + bendX(u0, v0) * 0.035 + fray(u0, v0) * 0.004) * N, v = (v0 + bendY(u0, v0) * 0.035) * N;
+      const cu = Math.floor(u), cv = Math.floor(v);
+      let a = 0;
+      for (let k = 0; k < 9; k++) {
+        const i = cu + (k % 3) - 1, j = cv + Math.floor(k / 3) - 1;
+        id[k] = ((j + N) % N) * N + ((i + N) % N);
+        dx[k] = i + px[id[k]] - u;
+        dy[k] = j + py[id[k]] - v;
+        if (dx[k] ** 2 + dy[k] ** 2 < dx[a] ** 2 + dy[a] ** 2) a = k;
+      }
+      let best = 1;
+      const da = dx[a] ** 2 + dy[a] ** 2;
+      for (let k = 0; k < 9; k++) {
+        if (k === a || !kept[id[a] * N * N + id[k]]) continue;
+        // Distância à mediatriz das duas sementes.
+        best = Math.min(best, (dx[k] ** 2 + dy[k] ** 2 - da) / (2 * Math.hypot(dx[k] - dx[a], dy[k] - dy[a])) / N);
+      }
+      data[(y * SIZE + x) * 4 + 3] = Math.round(Math.max(0, 1 - best / REACH) * 255);
+    }
+  }
+}
+
+/**
  * Pinceladas, para o aspecto pintado à mão (Dorfromantik: albedo pintado com pincel).
  * R = traços longos ao longo de u (campos, paredes), G = toques curtos (copas),
- * B = manchas largas que trocam o tom de um traço para outro. Em [0, 1], média ~0,5.
+ * B = manchas largas que trocam o tom de um traço para outro. Em [0, 1], média ~0,5. A = fraturas do gelo (`iceFractures`).
  */
 export function makeBrushTexture() {
   const long = [perlin2(2, 24, 71), perlin2(4, 48, 73), perlin2(8, 96, 79)];
@@ -131,6 +169,7 @@ export function makeBrushTexture() {
       data[i + 3] = 255;
     }
   }
+  iceFractures(data);
   return dataTexture(data);
 }
 

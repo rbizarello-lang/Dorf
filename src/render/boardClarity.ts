@@ -36,3 +36,9 @@ export const figures = typeof window === 'undefined' || new URLSearchParams(wind
  * `#bichos=base`: as geometrias nascem antes de o `main.ts` passar o hash à query, por isso os dois são lidos aqui.
  */
 export const figureColors = typeof window === 'undefined' || ![window.location?.search, window.location?.hash?.slice(1)].some((q) => new URLSearchParams(q).get('bichos') === 'base');
+/** Sem a chave de volta na query nem no hash (lidos aqui: geometrias e materiais nascem antes de o `main.ts` passar o hash à query). */
+const on = (key: string) => typeof window === 'undefined' || ![window.location?.search, window.location?.hash?.slice(1)].some((q) => new URLSearchParams(q).get(key) === 'base');
+/** Lago congelado com cor, margem, fraturas e neve com sombra (`Theme.iceFields`). `?lago=base` volta ao gelo de antes, sob o véu de neve. */
+export const lakeStudy = on('lago');
+/** Serras por família (`Theme.relief.form`), com neve e mata por pixel e clareira no pé. `?macico=base` volta à serra única de antes. */
+export const massifStudy = on('macico');

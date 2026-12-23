@@ -1,5 +1,6 @@
 import { INR, edgeMid } from '../core/hex';
-import { HILL, PEAK, PEAK_CONES, vnoise } from './relief';
+import { HILL, PEAK, PEAK_CONES } from './relief';
+import { vnoise } from './triangulate';
 
 // Morro e sopé da serra (Theme.relief) como relevo do próprio chão: a altura entra na `HillSurface` da peça e a malha dele leva o
 // material do chão, então o prado, a neve e a mata sobem a encosta sem emenda. (Antes o morro era um kit liso pousado no chão, que lia
