@@ -24,3 +24,7 @@ RTX 3060, WebGPU, aplicativo do Claude (Chrome 156), 3840×2160, 23/12/2026, pá
 Página de 16:50:46 GMT (commit cb483f0), primeira abertura depois da publicação.
 
 | Clássico | Ultra | 3840x2160 (x1.5) | 59.9 | 56 | 29.9 | 33.3 | 33.5 | 7.9 | 16.5 | 16.5 | 17.3 | 111 | 236 | 251.7 | 13.7 | 716.7 | 983.4 | 59.9 | 22.8 | 23.6 | pesado |
+
+Repetição em aba nova (memória JS viva de ~95 MB), página de 17:34:46 GMT:
+
+| Clássico | Ultra | 3840x2160 (x1.5) | 59.9 | 55.9 | 29.9 | 33.3 | 33.4 | 5.5 | 16.6 | 16.6 | 17.4 | 309 | 622 | 7.6 | 16.4 | 33.4 | 33.5 | 59.9 | 22.9 | 23.7 | pesado |
