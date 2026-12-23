@@ -44,7 +44,7 @@ npm run check           # typecheck + knip + testes + build: rode antes de todo 
 npm test                # os testes em paralelo; `npm test -- hills living` roda só esses
 npm run build           # dist/index.html (arquivo único)
 npm run smoke           # depois do build: abre o jogo em WebGPU e WebGL2; falha com erro no console ou orçamento estourado
-npm run scene           # cena incremental × reconstrução integral (navegador, ~20 min por software)
+npm run scene           # cena incremental × reconstrução integral (navegador, ~50 min por software)
 npm run regras          # laboratório de regras, partida a partida (fora do check)
 npm run saves -- grava  # regrava os saves de exemplo, só depois de aumentar SAVE_VERSION
 ```

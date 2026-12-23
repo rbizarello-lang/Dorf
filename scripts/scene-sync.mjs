@@ -16,7 +16,7 @@ const TIMEOUT = Number(process.env.SCENE_TIMEOUT ?? 240000);
 const SETTLE_STUCK = 400;
 const IGNORE = /fonts\.g|ERR_|net::|GL Driver|vertex count of 0/;
 const filter = process.argv[2] ?? '';
-// SCENE_SHARD=i/n roda só os casos de índice i, i + n, i + 2n... (a CI reparte os ~20 min de casos em fatias paralelas).
+// SCENE_SHARD=i/n roda só uma fatia dos casos, repartidos pela duração (`shardOf`); a CI roda as fatias em paralelo.
 const SHARD = (process.env.SCENE_SHARD ?? '0/1').split('/').map(Number);
 if (!(SHARD[1] >= 1 && SHARD[0] >= 0 && SHARD[0] < SHARD[1])) {
   console.error(`SCENE_SHARD=${process.env.SCENE_SHARD} inválido (use i/n, com 0 <= i < n)`);
@@ -41,7 +41,7 @@ if (ENSAIO) console.log(`ensaio ligado em todos os casos: ${ENSAIO}`);
 
 // Casos. `moves`: jogadas fixas [q, r, giro]; `fuzz`: n jogadas sorteadas (PRNG com `rng`); `fast`: as jogadas saem uma atrás da outra,
 // sem deixar a anterior assentar (todas caem juntas); senão cada uma assenta antes da próxima. `undo`: desfaz a última e a joga de novo.
-const cases = [
+const all = [
   // Defeito 1 (issue #115): semente 1, primeira jogada em (1,0) com giro 2 (duas chaminés viram uma).
   { name: 'fumaca-s1', q: 'theme=holanda&seed=1&mode=classico&viva=0', moves: [[1, 0, 2]] },
   { name: 'fumaca-s1-viva', q: 'theme=holanda&seed=1&mode=classico&viva=1', moves: [[1, 0, 2]] },
@@ -52,48 +52,57 @@ const cases = [
   { name: 'sorteio-classico-viva', q: 'theme=holanda&seed=11&mode=classico&viva=1', fuzz: 22, rng: 11 },
   { name: 'sorteio-classico-sem-viva', q: 'theme=oriental&seed=12&mode=classico&viva=0', fuzz: 22, rng: 12 },
   // Comportas entre arrozais (Theme.sluice): a peça de cima e a de baixo, em qualquer ordem, refeitas igual à reconstrução.
-  { name: 'comporta-oriental', q: 'theme=oriental&seed=7&mode=classico&viva=1', fuzz: 30, rng: 7 },
+  { name: 'comporta-oriental', cost: 120, q: 'theme=oriental&seed=7&mode=classico&viva=1', fuzz: 30, rng: 7 },
   { name: 'comporta-oriental-rapido', q: 'theme=oriental&seed=7&mode=classico&viva=0', fuzz: 22, rng: 8, fast: true },
   { name: 'sorteio-egito-sem-viva', q: 'theme=egito&seed=15&mode=classico&viva=0', fuzz: 22, rng: 15, water: true },
   { name: 'rapido-classico-viva', q: 'theme=brasil&seed=13&mode=classico&viva=1', fuzz: 14, rng: 13, fast: true },
   { name: 'rapido-classico-sem-viva', q: 'theme=egito&seed=14&mode=classico&viva=0', fuzz: 14, rng: 14, fast: true },
   { name: 'terra-viva', q: 'theme=holanda&seed=21&mode=terra&viva=1', fuzz: 22, rng: 21 },
-  { name: 'terra-sem-viva', q: 'theme=inverno&seed=22&mode=terra&viva=0', fuzz: 22, rng: 22 },
+  { name: 'terra-sem-viva', cost: 115, q: 'theme=inverno&seed=22&mode=terra&viva=0', fuzz: 22, rng: 22 },
   { name: 'terra-rapido-viva', q: 'theme=holanda&seed=23&mode=terra&viva=1', fuzz: 14, rng: 23, fast: true },
   { name: 'terra-rapido-sem-viva', q: 'theme=oriental&seed=24&mode=terra&viva=0', fuzz: 14, rng: 24, fast: true },
   // Defeito 3: corredeira (Holanda, semente 123) no Relevo e na Terra, em lotes rápidos e lentos, preferindo peças com água.
-  { name: 'corredeira-terra', q: 'theme=holanda&seed=123&mode=terra&viva=0', fuzz: 26, rng: 123, water: true },
-  { name: 'corredeira-relevo', q: 'theme=holanda&seed=123&mode=relevo&viva=0', fuzz: 26, rng: 124, water: true },
+  { name: 'corredeira-terra', cost: 115, q: 'theme=holanda&seed=123&mode=terra&viva=0', fuzz: 26, rng: 123, water: true },
+  { name: 'corredeira-relevo', cost: 115, q: 'theme=holanda&seed=123&mode=relevo&viva=0', fuzz: 26, rng: 124, water: true },
   { name: 'corredeira-relevo-rapido', q: 'theme=holanda&seed=123&mode=relevo&viva=1', fuzz: 14, rng: 125, water: true, fast: true, wetRequired: true },
   // Cordada (Theme.ascent): o marco nasce na peça da serra quando a vila encosta nela, em qualquer ordem, e a subida sai ao vivo.
-  { name: 'cordada-chamonix', q: 'theme=chamonix&seed=2&mode=classico&viva=1', fuzz: 40, rng: 2, village: true, ascentRequired: true },
+  { name: 'cordada-chamonix', cost: 170, q: 'theme=chamonix&seed=2&mode=classico&viva=1', fuzz: 40, rng: 2, village: true, ascentRequired: true },
   // Desfazer e recarga a partir de uma sequência rápida.
   // Árvores de perto: com a câmera baixa na Alta, as árvores em volta do alvo estão emprestadas ao lote da forma cheia enquanto as
   // peças pousam e as vizinhas são refeitas (`Pool.guard`). O `quality=high` daqui vence o `quality=medium` do fim da URL.
   { name: 'arvores-de-perto', q: 'theme=holanda&seed=11&mode=classico&viva=1&quality=high&zoom=5&segue=0', fuzz: 22, rng: 11, closeRequired: true },
   // Maravilha de paisagem (Alpes): joga a gulosa até o canteiro e mais 8 jogadas (vizinhas novas em volta do vão); as peças do vão
   // perdem a decoração debaixo da obra, e a reconstrução e a recarga têm de tirar o mesmo.
-  { name: 'maravilha-alpes', q: 'theme=chamonix&seed=5&mode=classico&viva=1', best: 160, after: 8, wonderRequired: true },
+  { name: 'maravilha-alpes', cost: 480, q: 'theme=chamonix&seed=5&mode=classico&viva=1', best: 160, after: 8, wonderRequired: true },
   // Muralha (Oriente): nasce numa peça mais velha que o canteiro e cresce sobre as peças postas depois nas pontas; a reconstrução e a
   // recarga têm de dar a mesma muralha, do mesmo tamanho, e tirar a mesma decoração debaixo dela.
-  { name: 'maravilha-muralha', q: 'theme=oriental&seed=5&mode=classico&viva=1', best: 160, after: 14, wonderRequired: true },
+  { name: 'maravilha-muralha', cost: 1010, q: 'theme=oriental&seed=5&mode=classico&viva=1', best: 160, after: 14, wonderRequired: true },
   { name: 'desfazer-rapido', q: 'theme=holanda&seed=31&mode=classico&viva=1', fuzz: 10, rng: 31, fast: true, undo: true },
   // Tabuleiro que cresce (A11): a onda acaba na mesma cena da reconstrução, com as árvores emprestadas ao anel de perto no meio dela,
   // e o desfazer no meio da onda a leva ao fim sem deixar instância a meio caminho.
-  { name: 'cresce-arvores-de-perto', q: 'theme=holanda&seed=11&mode=classico&viva=1&cresce=1&quality=high&zoom=5&segue=0', fuzz: 22, rng: 11, closeRequired: true },
+  { name: 'cresce-arvores-de-perto', cost: 105, q: 'theme=holanda&seed=11&mode=classico&viva=1&cresce=1&quality=high&zoom=5&segue=0', fuzz: 22, rng: 11, closeRequired: true },
   { name: 'cresce-desfazer-rapido', q: 'theme=holanda&seed=31&mode=classico&viva=1&cresce=1', fuzz: 10, rng: 31, fast: true, undo: true },
   // A onda com Encostas e degraus de relevo (as vizinhas refeitas pela encosta também crescem), com a Viva ligada.
   { name: 'cresce-relevo-rapido', q: 'theme=chamonix&seed=123&mode=relevo&viva=1&cresce=1', fuzz: 12, rng: 126, fast: true },
   // O corte de rocha sai quando chega a vizinha. Cotas e terraços têm que reaparecer no mesmo lugar após o replay.
-  { name: 'regional-alpes', q: 'theme=chamonix&seed=11&mode=terra&viva=1&magra=regional', fuzz: 24, rng: 11, village: true },
+  { name: 'regional-alpes', cost: 80, q: 'theme=chamonix&seed=11&mode=terra&viva=1&magra=regional', fuzz: 24, rng: 11, village: true },
   { name: 'regional-provenca', q: 'theme=provenca&seed=17&mode=terra&viva=1&magra=regional', fuzz: 26, rng: 17, fast: true, undo: true, rebuildOnUndo: true },
   { name: 'regional-falesia', q: 'theme=egito&seed=3&mode=relevo&viva=1&magra=regional', fuzz: 16, rng: 3 },
-  { name: 'desfazer-zen-era-alta', q: 'theme=holanda&seed=11&mode=zen&viva=1', best: 55, undo: true, eraRequired: 2 },
+  { name: 'desfazer-zen-era-alta', cost: 200, q: 'theme=holanda&seed=11&mode=zen&viva=1', best: 55, undo: true, eraRequired: 2 },
   { name: 'desfazer-exploradores-sitios', q: 'theme=brasil&seed=3&mode=exploradores&viva=0', best: 20, undo: true, siteRequired: true },
   { name: 'desfazer-entrepostos', q: 'theme=inverno&seed=4&mode=entrepostos&layout=forquilha&freight=madeira', best: 12, undo: true, portsRequired: true },
   // A água sem índice e o recorte antigo dos blocos são o que o toque usa: sem este caso só o fluxo Ensaios passaria por eles.
   { name: 'agua-e-blocos-base', q: 'theme=holanda&seed=31&mode=classico&viva=1&agua=base&blocos=base', fuzz: 14, rng: 31, water: true, fast: true, undo: true },
-].filter((c) => c.name.includes(filter)).filter((c, k) => k % SHARD[1] === SHARD[0]);
+].filter((c) => c.name.includes(filter));
+// Cada caso, do mais demorado ao mais curto, vai para a fatia menos cheia. `cost` é a duração em segundos na CI (23/12/2026); sem ele o
+// caso leva até um minuto. Pela ordem da lista, a muralha (17 min) caía numa fatia com outros dez casos e batia nos 30 min do job.
+const load = Array(SHARD[1]).fill(0), shardOf = new Map();
+for (const c of [...all].sort((a, b) => (b.cost ?? 35) - (a.cost ?? 35))) {
+  const k = load.indexOf(Math.min(...load));
+  load[k] += c.cost ?? 35;
+  shardOf.set(c, k);
+}
+const cases = all.filter((c) => shardOf.get(c) === SHARD[0]);
 if (!cases.length) {
   console.error(`nenhum caso com o filtro "${filter}"${SHARD[1] > 1 ? ` na fatia ${SHARD.join('/')}` : ''}`);
   process.exit(1);

@@ -1,6 +1,6 @@
 # Teste de cena (`npm run scene`, scripts/scene-sync.mjs): a cena montada jogada a jogada (peça que cai, vizinhas refeitas
 # no lugar, fila da Paisagem viva) tem de sair igual à reconstrução integral, peça por peça, e de novo depois da recarga e do
-# desfazer. Leva ~20 min por software, então fica fora do `check` do ci.yml, que segura o merge: roda em três fatias paralelas
+# desfazer. Leva ~50 min por software, então fica fora do `check` do ci.yml, que segura o merge: roda em três fatias paralelas
 # (`SCENE_SHARD`) nos pull requests que mexem no jogo e em todo push na main. Vermelho aqui é defeito de verdade: o revisor
 # (D2 no AGENTS.md) olha este resultado junto com o `check`. Ponto 6 da auditoria (dezembro de 2026).
 name: Cena
