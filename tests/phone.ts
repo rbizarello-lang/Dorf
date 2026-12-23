@@ -3,6 +3,7 @@ import { DynRes } from '../src/render/dynres';
 import { CapProbe } from '../src/render/framePacing';
 import { QualityControl } from '../src/quality';
 import { PHONE, canReturn, needsWebGL, phoneLower } from '../src/render/phone';
+import { farFrom, meanColor } from '../src/ui/edgeTint';
 import { TAAU_MIN, taauSplit } from '../src/render/upscale';
 
 let fails = 0;
@@ -148,6 +149,11 @@ console.log('Auto do celular de ponta a ponta (QualityControl)');
   const pc = play(false, 33.3, 33.3, 60);
   ok(pc.live === 'low' && pc.skipped === 0, 'sem a chave: a conduta de sempre, sem sonda');
 }
+
+console.log('Barras do navegador na cor da borda do mapa');
+ok(meanColor([10, 20, 30, 255, 30, 40, 50, 255])?.join() === '20,30,40', 'a cor é a média dos pixels lidos');
+ok(meanColor([10, 20, 30, 255, 0, 0, 0, 0]) === null && meanColor([]) === null, 'quadro ainda não desenhado não vira cor');
+ok(farFrom([20, 30, 40], null) && !farFrom([20, 30, 40], [25, 30, 35]) && farFrom([20, 30, 40], [20, 30, 60]), 'as ondas não mudam as barras; a troca de hora muda');
 
 if (fails) {
   console.error(`${fails} falha(s)`);

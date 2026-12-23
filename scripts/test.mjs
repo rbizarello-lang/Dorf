@@ -89,6 +89,7 @@ const ALL = [
   ['hud-text'],
   ['quadro-fim'],
   ['phone'],
+  ['gesture'],
   ['audio-graph'],
   ['fontes'],
   ['inks'],
