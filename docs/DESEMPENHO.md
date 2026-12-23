@@ -8,7 +8,7 @@ Os tetos que valem são os do smoke (`BUDGET` em `scripts/smoke.mjs`, grupo `orc
 |---|---|---|---|---|---|
 | 61 peças, Alta, zoom de jogo | 156 | 321 mil | 6 mil | 72 MB | 59 |
 | 300 peças, Alta, mapa inteiro | 185 | 1,56 milhão | 32 mil | 117 MB | 58 |
-| 300 peças, Alta, de perto (`zoom` 7, no miolo; medida de 23/12/2026) | 237 | 3,07 milhões | | | |
+| 300 peças, Alta, de perto (`zoom` 7, no miolo; medida de 23/12/2026) | 238 | 2,98 milhões | | | |
 | 300 peças, Baixa, mapa inteiro | 102 | 994 mil | 25 mil | 97 MB | 29 |
 
 O pacote (`dist/index.html`) tem 2.505 KB, 807 KB comprimido. De perto os triângulos dobram: as árvores e as casas fora do quadro continuam nos lotes inteiros e o mapa de sombra da Alta cobre o tabuleiro todo. É a próxima folga a buscar (a das plantas rasteiras já foi colhida, abaixo). A tabela de 2026-10-02 (300 peças: Alta ~136 draw calls e ~1,46 milhão de triângulos, Ultra ~248 e ~2,82 milhões, pelo `stress.mjs`) fica como histórico. No WebGPU por software, a CPU por quadro inclui a espera pelo SwiftShader e não serve de medida.

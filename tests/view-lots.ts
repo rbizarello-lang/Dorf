@@ -91,6 +91,46 @@ for (let n = 0; n < 12; n++) {
     z += still ? 0 : (n % 5) * 0.03;
   }
 }
+// No limite: a lista feita numa pose e o quadro de outra, a um triz do gatilho ou logo depois dele (giro e passo juntos), com plantas postas na beira desse
+// quadro, perto e longe. É aqui que a margem que cresce com a distância trabalha: sem ela, as de longe faltam.
+const edge = new Pool(new THREE.BoxGeometry(), new THREE.MeshBasicNodeMaterial(), root, false, 128);
+// Lote pequeno não ganha malha do quadro: estas ficam longe e só fazem número.
+for (let i = 0; i < 400; i++) edge.add(at(500 + i, 500), dye);
+let rim = 0;
+for (let n = 0; n < 24; n++) {
+  const yaw = rng() * 6.28, turn = (n % 2 ? 1 : -1) * 0.0399, axis = n % 4 < 2 ? 'y' : 'x', way = rng() * 6.28;
+  // Um passo a um triz do gatilho e, em uma volta de cada três, um que já tem de refazer a lista.
+  const step = n % 3 === 2 ? 1.7 : 0.599;
+  const pose = (moved: boolean) => {
+    camera.position.set(moved ? Math.cos(way) * step : 0, 2, moved ? Math.sin(way) * step : 0);
+    camera.rotation.set(-0.5 + (moved && axis === 'x' ? turn : 0), yaw + (moved && axis === 'y' ? turn : 0), 0, 'YXZ');
+    camera.updateMatrixWorld();
+  };
+  pose(true);
+  const spots: THREE.Vector3[] = [];
+  for (const depth of [1, 8, 40]) for (const [u, v] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1]]) {
+    const h = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * depth * 0.999;
+    spots.push(new THREE.Vector3(u * h * camera.aspect, v * h, -depth).applyMatrix4(camera.matrixWorld));
+  }
+  const ids = spots.map((p) => edge.add(new THREE.Matrix4().makeTranslation(p.x, p.y, p.z), dye.setRGB(rng(), rng(), rng())));
+  // Lista nova a cada volta, feita na primeira pose.
+  views.clear();
+  pose(false);
+  edge.mesh.visible = true;
+  views.sync([edge], true, camera);
+  pose(true);
+  edge.mesh.visible = true;
+  views.sync([edge], true, camera);
+  const v = root.children.find((m) => m !== pool.mesh && m !== edge.mesh && m.visible) as THREE.InstancedMesh | undefined;
+  const have = new Set(v ? Array.from({ length: v.count }, (_, i) => keyOf(v, i)) : []);
+  const lost = ids.filter((i) => !have.has(keyOf(edge.mesh, i))).length;
+  check(lost === 0, `beira ${n}: ${lost} de ${ids.length} plantas do quadro não são desenhadas`);
+  rim += ids.length;
+  for (const i of ids) edge.remove(i);
+}
+check(rim === 24 * 24, `a beira ficou sem plantas (${rim})`);
+root.remove(edge.mesh);
+views.clear();
 check(walked > 5000, `o passeio quase não tem planta (${walked})`);
 check(seen > 2000, `as vistas quase não têm planta (${seen})`);
 check(most < N * 0.6, `a lista leva ${most} de ${N} plantas: não poupa nada`);
