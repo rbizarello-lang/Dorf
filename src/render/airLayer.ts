@@ -100,10 +100,9 @@ export class AirLayer {
     const w = positionWorld.toVarying() as N;
     const along = dot(w.xz, FRONT.dir).sub(FRONT.lead.mul(1.35)), side = dot(w.xz, perp);
     const drop = U.time.mul(FRONT.fall);
-    // Neve e neblina leem o ruído no plano do próprio véu: lido só no rumo da frente, ele teria um lado cego e viraria riscas. Nevasca e
-    // areia querem mesmo os fiapos (`rush`).
-    const R = vec3(FX.right.x, 0, FX.right.z).normalize().xz;
-    const across = dot(w.xz, R).sub(FRONT.lead.mul(dot(FRONT.dir, R)).mul(1.35));
+    // Neve e neblina leem o ruído na largura do próprio véu: lido no rumo da frente, ele teria um lado cego e viraria riscas; lido no mundo,
+    // escorregaria quando a câmera gira. Nevasca e areia querem mesmo os fiapos (`rush`).
+    const across = local.toVarying() as N;
     const read = (soft: [number, number], rush: [number, number, number], fall: number, off: N) =>
       texture(noiseTex, mix(vec2(across.mul(soft[0]).add(off.x), w.y.mul(soft[1]).add(off.y)), vec2(along.mul(rush[0]).add(off.x), w.y.mul(rush[1]).add(side.mul(rush[2])).add(off.y)), FRONT.rush).add(vec2(0, drop.mul(fall))));
     const roll = read([0.16, 0.3], [0.075, 0.2, 0.15], 0.25, s.zw).g;
