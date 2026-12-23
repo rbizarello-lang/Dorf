@@ -2778,7 +2778,7 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
     case 'oliveira-ancia':
     case 'carvalho-ancia':
     case 'cinar-ancia':
-      return anc.anciaGeometry(PRIMS, kit_);
+      return anc.ANCIA_LEAF[kit_] ? crownVol(anc.anciaGeometry(PRIMS, kit_)) : anc.anciaGeometry(PRIMS, kit_);
   }
 }
 
@@ -4161,6 +4161,9 @@ export class Lib {
     if (key === 'fire') return this.mats.fire;
     if (key === 'tree:crystal') return this.mats.crystal;
     if (key.startsWith('tree:')) return EVERGREEN.has(key.slice(5)) ? this.mats.evergreen : this.mats.foliage;
+    // A copa das árvores anciãs é a da mata: folhagem pintada, vento nas pontas e a estação (o freixo nu fica com os esculpidos).
+    const leaf = key.endsWith('-ancia') ? anc.ANCIA_LEAF[key.slice(4) as keyof typeof anc.ANCIA_LEAF] : undefined;
+    if (leaf) return this.mats[leaf];
     if (key === 'bush') return this.mats.foliage;
     if (key === 'crop:icefield' || key === 'icehole') return this.mats.ice;
     if (this.restCrop && key.startsWith(this.restCrop)) return this.mats.cropRest;
