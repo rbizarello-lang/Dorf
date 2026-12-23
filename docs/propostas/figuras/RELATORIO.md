@@ -85,4 +85,5 @@ As capturas do iPhone do Roger mostraram a mata da Holanda cinza e a do Oriente 
 - **Noite:** as copas ganham um luar da própria cor (`MOON_LEAF`), mais forte no que olha para o céu e contido na neve. A profundidade da noite (`NIGHT_DEEP`) não muda.
 - **Custo:** nenhum triângulo, draw call ou textura; só contas no material das copas.
 - **Conferido** na semente 5, 24 peças, Alta, por software: os nove temas de dia, e de noite Holanda, Alpes, Provença, Egito, Nova Inglaterra, Capadócia e Oriente contra a `main`. Prancha em `pranchas/10-cor-das-copas.jpg`. Sem teste em Node: a conta vive no shader.
-- **Sobra vista nas capturas:** o plátano milenar da Capadócia e a árvore grande da vila do Egito ainda são esferas lisas, como era a cerejeira milenar.
+
+**Árvores milenares.** As capturas mostraram que sete das oito anciãs (`kits/ancias.ts`, o segredo da mata de cada tema) ainda tinham copa de esferas lisas, como tinha a cerejeira milenar. Agora a copa usa a casca de folhas (`tuft`) e o material das copas: folhagem pintada de perto, vento nas pontas, luar, e a estação (o sicômoro e a oliveira, perenes, só recebem a neve). O freixo do Inverno, nu, não muda. O lugar, o gatilho e a cor de cada uma são os de antes. Ficam abaixo do teto de 6 mil triângulos, uma vez por partida. Prancha em `pranchas/11-milenares.jpg`.
