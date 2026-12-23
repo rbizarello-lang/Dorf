@@ -1648,8 +1648,9 @@ const MINI_SOFT = 0.4;
 const SOFT: Partial<Record<TreeGeo, number>> = { cypress: 0.45, spire: 0.5, sugi: 0.5, larch: 0.4, pollard: 0.6, whitepine: 0.4, openpoplar: 0.55, tamarisk: 0.4 };
 
 /**
- * Copas perenes: a estação (primavera clara, outono ocre) não as tinge, só a neve (material `evergreen`). O bordo `momiji` não é
- * perene: está aqui porque a cor dele já é a de uma estação só, como a das outras do mesmo caso (o ipê em flor, o bordo de outono, o damasqueiro em flor) e para a galharia nua da sorveira.
+ * Copas perenes: a estação (primavera clara, outono ocre) não as tinge, só a neve (material `evergreen`). Também estão aqui as que
+ * não são perenes e já trazem a cor de uma estação só (o bordo `momiji`, o ipê em flor, o bordo de outono, o damasqueiro em flor),
+ * e a galharia nua da sorveira.
  */
 const EVERGREEN: ReadonlySet<string> = new Set<TreeGeo>(['conifer', 'spire', 'cypress', 'umbrella', 'araucaria', 'bamboo', 'niwaki', 'sugi', 'scots', 'arolla', 'momiji', 'akamatsu', 'aleppo', 'whitepine', 'olive', 'oldolive', 'mango', 'orange', 'ipe', 'sugarmaple', 'apricot', 'rowan']);
 
