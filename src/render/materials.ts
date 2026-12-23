@@ -869,13 +869,13 @@ export const packPose = (graze: number, step: number) => {
   return Math.max(0, Math.round((graze + POSE_LOW) * POSE_GRAZE)) + Math.min(0.9998, Math.max(0.0001, turn - Math.floor(turn)));
 };
 
-/** Material dos kits instanciados: cor por vértice × cor da instância (onde tint = 1), janelas acesas à noite. */
 /** Sorteio de uma planta pelo lugar dela: o índice muda quando a lista das que estão na tela é refeita (`viewLots.ts`). */
 const plantTurn = () => {
   const at = floor(attribute('im3', 'vec4').xz.mul(512).add(65536));
   return hash(at.x.toUint().mul(7919).add(at.y.toUint()));
 };
 
+/** Material dos kits instanciados: cor por vértice × cor da instância (onde tint = 1), janelas acesas à noite. */
 function decoMaterial(o: DecoOpts) {
   const m = new LitMaterial({ roughness: o.roughness ?? 0.85, metalness: o.metalness ?? 0, flatShading: !o.smooth, side: o.side ?? THREE.FrontSide });
   const c4 = o.packed ? vertexColor() : null;

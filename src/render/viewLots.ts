@@ -13,8 +13,14 @@ import { widen } from './updateRange';
 // mais. Dividir o lote por região (`?lotes=`) poupa menos e custa chamadas. Estas plantas não fazem sombra, então nenhum outro passe
 // precisa das que ficam de fora. De longe quase tudo aparece e o lote volta a ser desenhado inteiro.
 
-/** A câmera anda até `STEP` antes de a lista ser refeita, e a lista leva as plantas até `SLACK` fora do quadro: nenhuma falta na borda. */
-const STEP = 0.6, SLACK = 2.4;
+/** `?plantas=base` desenha os lotes inteiros, como antes. */
+export const plantsInView = typeof window === 'undefined' || new URLSearchParams(window.location?.search).get('plantas') !== 'base';
+
+/**
+ * A lista vale enquanto a câmera anda menos de `STEP` e gira menos de `TURN` (radianos). Ela leva as plantas até `SLACK` fora do
+ * quadro (o passo, mais o corpo da planta) e, para o giro, uma margem que cresce com a distância: ao longe um giro pequeno varre muito.
+ */
+const STEP = 0.6, TURN = 0.04, SLACK = 1.2;
 /** Lote pequeno não paga a segunda malha. */
 const MIN = 300;
 
@@ -23,7 +29,7 @@ const vp = new THREE.Matrix4();
 export class ViewLots {
   private readonly lots = new Map<Pool, { mesh: KitMesh; geo: THREE.BufferGeometry; cap: number; rev: number; round: number; at: Float32Array }>();
   private readonly eye = new THREE.Vector3(1e9, 1e9, 1e9);
-  private readonly target = new THREE.Vector3(1e9, 1e9, 1e9);
+  private readonly pose = new THREE.Quaternion();
   private lens = 0;
   private round = 0;
 
@@ -33,15 +39,15 @@ export class ViewLots {
    * Troca a malha dos lotes `pools` (já com a visibilidade do quadro decidida) pela das plantas na tela. Com `on` falso, devolve
    * os lotes inteiros. Chamado a cada quadro, depois de a câmera andar.
    */
-  sync(pools: Iterable<Pool>, on: boolean, camera: THREE.PerspectiveCamera, target: THREE.Vector3) {
+  sync(pools: Iterable<Pool>, on: boolean, camera: THREE.PerspectiveCamera) {
     if (!on) {
       for (const lot of this.lots.values()) lot.mesh.visible = false;
       return;
     }
     const lens = camera.projectionMatrix.elements[0] * 1e3 + camera.projectionMatrix.elements[5];
-    if (camera.position.distanceTo(this.eye) > STEP || target.distanceTo(this.target) > STEP || Math.abs(lens - this.lens) > 1) {
+    if (camera.position.distanceTo(this.eye) > STEP || camera.quaternion.angleTo(this.pose) > TURN || Math.abs(lens - this.lens) > 1) {
       this.eye.copy(camera.position);
-      this.target.copy(target);
+      this.pose.copy(camera.quaternion);
       this.lens = lens;
       this.round++;
       camera.updateMatrixWorld();
@@ -64,7 +70,10 @@ export class ViewLots {
     const from = p.mesh.instanceMatrix.array as Float32Array, tone = p.mesh.geometry.getAttribute('iColor').array as Float32Array;
     const e = vp.elements;
     // Um passo de `SLACK` no mundo muda a coordenada de recorte até isto (e `w` até `SLACK`).
-    const sx = SLACK * (Math.hypot(e[0], e[4], e[8]) + 1), sy = SLACK * (Math.hypot(e[1], e[5], e[9]) + 1);
+    const px = Math.hypot(e[0], e[4], e[8]), py = Math.hypot(e[1], e[5], e[9]);
+    const sx = SLACK * (px + 1), sy = SLACK * (py + 1);
+    // Um giro de `TURN` em qualquer eixo muda a coordenada em até esta fração de `w`.
+    const kx = 1 + TURN * (px + px / py + 1 / px + 1 / py), ky = 1 + TURN * (py + py / px + 1 / px + 1 / py);
     // As posições à parte, juntas: com a câmera andando só elas são lidas do lote inteiro (as matrizes são cinco vezes maiores).
     let at = lot?.at;
     if (!at || lot!.rev !== p.rev) {
@@ -82,7 +91,7 @@ export class ViewLots {
     for (let i = 0, a = 0; i < p.count; i++, a += 3) {
       const x = at[a], y = at[a + 1], z = at[a + 2];
       const w = e3 * x + e7 * y + e11 * z + e15;
-      if (w >= -SLACK && Math.abs(e0 * x + e4 * y + e8 * z + e12) <= w + sx && Math.abs(e1 * x + e5 * y + e9 * z + e13) <= w + sy) seen.push(i);
+      if (w >= -SLACK && Math.abs(e0 * x + e4 * y + e8 * z + e12) <= w * kx + sx && Math.abs(e1 * x + e5 * y + e9 * z + e13) <= w * ky + sy) seen.push(i);
     }
     if (!lot || lot.geo !== p.shape || lot.cap < seen.length) {
       if (lot) this.drop(lot.mesh);

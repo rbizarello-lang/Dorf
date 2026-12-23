@@ -28,7 +28,7 @@ const look = (x: number, z: number, yaw: number, dist: number, pitch = 0.8) => {
 };
 const sync = (on = true) => {
   pool.mesh.visible = pool.live > 0;
-  views.sync([pool], on, camera, target);
+  views.sync([pool], on, camera);
 };
 const shown = () => root.children.find((m) => m !== pool.mesh && m.visible) as THREE.InstancedMesh | undefined;
 const keyOf = (m: THREE.InstancedMesh, i: number) => {
@@ -69,6 +69,29 @@ for (let n = 0; n < 60; n++) {
     missing(`vista ${n}, passo ${s}`);
   }
 }
+// Passeio contínuo, com a câmera baixa e perto (a inclinação mínima do jogo, 18°): ela anda e gira aos poucos, sem recomeçar, então
+// passa por todo o intervalo entre uma lista e a seguinte. O giro em torno de um ponto à frente do alvo (a pinça) quase não anda a câmera;
+// um passeio em cada quatro só gira e um em cada quatro só anda.
+let walked = 0;
+for (let n = 0; n < 12; n++) {
+  let x = (rng() - 0.5) * 16, z = (rng() - 0.5) * 16, yaw = rng() * 6.28;
+  const pitch = n % 3 === 0 ? 0.62 : 0.314, turn = n % 4 === 2 ? 0 : (n % 2 ? 1 : -1) * 0.013, still = n % 4 === 1;
+  for (let s = 0; s < 40; s++) {
+    look(x, z, yaw, 3.2, pitch);
+    // Giro parado no lugar da câmera: só o ângulo muda, o alvo é que corre.
+    if (still) {
+      camera.position.set(2, Math.sin(pitch) * 3.2, 3);
+      camera.rotation.set(-pitch, yaw, 0, 'YXZ');
+      camera.updateMatrixWorld();
+    }
+    sync();
+    walked += missing(`passeio ${n}, passo ${s}`);
+    yaw += turn;
+    x += still ? 0 : 0.09;
+    z += still ? 0 : (n % 5) * 0.03;
+  }
+}
+check(walked > 5000, `o passeio quase não tem planta (${walked})`);
 check(seen > 2000, `as vistas quase não têm planta (${seen})`);
 check(most < N * 0.6, `a lista leva ${most} de ${N} plantas: não poupa nada`);
 
@@ -102,5 +125,5 @@ sync();
 views.clear();
 check(root.children.length === 1, 'a malha do quadro ficou na cena depois de o mapa ser refeito');
 
-console.log(bad ? `${bad} falha(s)` : `plantas do quadro: 60 vistas e 240 passos, nenhuma falta; no máximo ${most} de ${N} plantas desenhadas`);
+console.log(bad ? `${bad} falha(s)` : `plantas do quadro: 60 vistas, 240 passos e 12 passeios de 40 quadros, nenhuma falta; no máximo ${most} de ${N} plantas desenhadas`);
 if (bad) process.exit(1);

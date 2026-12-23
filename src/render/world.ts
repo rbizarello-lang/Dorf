@@ -27,7 +27,7 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
-import { fieldLots, figures, greenLots, plantsInView, warmZoom } from './boardClarity';
+import { fieldLots, figures, greenLots, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -78,7 +78,7 @@ export const setLanding = (mode: LandingMode) => {
 };
 import { VertexBufferWatch } from './vbuf';
 import { Pool, poolKey } from './pool';
-import { ViewLots } from './viewLots';
+import { plantsInView, ViewLots } from './viewLots';
 import { StableCSMShadowNode } from './stableCsm';
 import { CHUNK, Chunk, type GroundSlot, type WaterRange } from './chunk';
 
@@ -4099,7 +4099,7 @@ export class World {
 
     // Lavoura, capim e flores com a câmera de perto: só as que estão na tela (por último: a visibilidade do lote já foi decidida).
     this.plantsNear = plantsInView && this.rig.dist < PLANTS_NEAR + (this.plantsNear ? 0.4 : -0.4);
-    this.viewLots.sync(this.plantLots, this.plantsNear, this.camera, this.rig.target);
+    this.viewLots.sync(this.plantLots, this.plantsNear, this.camera);
 
     // Enfeites parados: somem junto com a troca das árvores pela versão leve.
     if (this.propsForced) {

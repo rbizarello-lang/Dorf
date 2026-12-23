@@ -31,8 +31,6 @@ export const dairyHerd = desktop && !profile.herdBase;
 export const { atmosphereStudy } = profile;
 /** Oficina de figuras (`kits/figura.ts`): gente, bichos, barcos e veículos esculpidos, em todo aparelho. `?figuras=base` volta aos de antes. */
 export const figures = typeof window === 'undefined' || new URLSearchParams(window.location?.search).get('figuras') !== 'base';
-/** Lavoura, capim e flores fora da tela não são desenhados com a câmera de perto (`viewLots.ts`), em todo aparelho. `?plantas=base` desenha todos. */
-export const plantsInView = typeof window === 'undefined' || new URLSearchParams(window.location?.search).get('plantas') !== 'base';
 /**
  * Cores de bichos e marcos da leva 4 nas partes de cor fixa dos kits (as dos temas voltam por `restoreColors`). `?bichos=base` ou
  * `#bichos=base`: as geometrias nascem antes de o `main.ts` passar o hash à query, por isso os dois são lidos aqui.
