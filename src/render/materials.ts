@@ -150,6 +150,8 @@ export const U = {
   season: uniform(1),
   /** 1 no inverno: neve nas faces viradas para cima e gelo na beira da água. */
   snow: uniform(0),
+  /** Quanto a neve do telhado é contida (Theme.roofSnow): 0 = o véu de sempre, 1 = pouca, para a cor da telha ler de longe. */
+  roofSnow: uniform(0),
   /**
    * Estação com cara própria no tema (`Theme.seasonLook`, estudo da vegetação): `seasonStd` desliga a tinta padrão das copas
    * (primavera clara, outono ocre); `seasonLeaf` é para onde as copas que perdem a folha puxam (rgb, e em `a` quanto), em
@@ -753,6 +755,20 @@ interface DecoOpts {
 
 const SNOW = vec3(0.957, 0.973, 0.984);
 
+/**
+ * Neve do telhado. O véu igual em tudo soma branco à cor da telha, e no tema que vive no inverno a vila de longe virava uma mancha
+ * cinza. Contida (`U.roofSnow`), cada casa guarda a cor dela e umas têm mais neve que outras, sem borda: em placas de borda dura o
+ * telhado lia como camuflagem.
+ */
+const roofSnowOn = (base: N3, cap: number): N3 => {
+  const n = texture(noiseTex, positionWorld.xz.mul(0.7)).r;
+  const up = smoothstep(0.7, 0.9, normalWorld.y);
+  const full = n.mul(0.35).add(0.65).mul(cap);
+  const snowed = mix(base, SNOW, up.mul(U.snow).mul(mix(full, smoothstep(0.35, 0.65, n).mul(0.24).add(0.06), U.roofSnow)));
+  // A neve ou a areia que a frente deixa vem inteira, como em `snowOn`: é a nevada que passa, não a da estação.
+  return AR.has('frente') ? coated(snowed, positionWorld.xz, up.mul(full)) : snowed;
+};
+
 /** Neve nas faces de cima. `cap` limita o branco para telhado e copa não sumirem no chão. */
 const snowOn = (base: N3, cap: number | N, lo = 0.7): N3 => {
   const n = texture(noiseTex, positionWorld.xz.mul(0.7)).r.mul(0.35).add(0.65);
@@ -993,7 +1009,7 @@ function decoMaterial(o: DecoOpts) {
   // Telhados e paredes: neve contida, para o branco do inverno não apagar a casa.
   // As plantas rasteiras (capim, lavoura, junco) acompanham o chão na estação própria do tema: douram com ele na seca.
   if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.45));
-  const seasoned = o.paint === 'canopy' ? seasonFoliage(base, o.evergreen, seasonSeed) : snowOn(base, 0.55 * (o.snow ?? 1), o.snowSlope);
+  const seasoned = o.paint === 'canopy' ? seasonFoliage(base, o.evergreen, seasonSeed) : o.grounded && o.snow === undefined ? roofSnowOn(base, 0.55) : snowOn(base, 0.55 * (o.snow ?? 1), o.snowSlope);
   // Frente de chuva: telhado, parede e copa molhados escurecem, e o que olha para cima ganha o brilho do céu.
   const wet: N | null = AR.has('frente') ? wetAt(positionWorld.xz).mul(mix(float(0.45), float(1), smoothstep(0, 0.5, normalWorld.y))).toVar() : null;
   if (wet) m.roughnessNode = mix(float(o.roughness ?? 0.85), float(0.34), wet.mul(o.sway ? 0.5 : 1));
@@ -1757,9 +1773,10 @@ export function makeGroundMaterial(land = false) {
     });
     return out;
   })(wetK, smoothstep(0.94, 0.985, nG.y).mul(top), micro) as N).toVar() : null;
-  // Onde o chão pintado é verde (quintal, horta, canteiro) a água some na relva. A cor é lida aqui fora: calculada pela primeira vez
-  // dentro do `If` das poças, ela não valeria no resto do material.
-  const pool: N | null = puddle ? puddle.w.mul(float(1).sub(smoothstep(-0.01, 0.03, (ground as N).y.sub((ground as N).x)))).toVar() : null;
+  // Onde a cor do vértice é verde (prado, lavoura) a água some na relva; no quintal, pintado por cima da terra da vila, ela entra um
+  // pouco. Não lê `ground`: a poça entra na normal, que o three monta à parte da cor, e a cor pronta lida lá saía depois sem os ramos
+  // dela (sumiam as faixas das tulipas, a água do arrozal e o gelo escuro; o smoke confere, `watchGroundShader`).
+  const pool: N | null = puddle ? puddle.w.mul(float(1).sub(smoothstep(-0.01, 0.03, vcol.y.sub(vcol.x)))).toVar() : null;
   m.colorNode = mix(wetK ? wetColor(wallColor, wetK).mul(float(1).sub(pool!.mul(0.55))) : wallColor, vec3(1), U.silhouette);
   // Micro-relevo: três escalas do mapa de declive (a mesma textura da água) inclinam a normal, então a luz rasante lê tufos de
   // capim, folhiço, torrões e pedregulhos; as escalas finas somem com a distância (cintilariam). Nos campos, sulcos na direção do pincel.
