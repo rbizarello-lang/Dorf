@@ -4724,7 +4724,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const v0 = -pose.x * TULIP_AXIS_Z + pose.z * TULIP_AXIS_X;
     const reach = pose.inverse ? 1.35 : 1;
     const yaw = yawTo(-TULIP_AXIS_Z * cs + TULIP_AXIS_X * sn, TULIP_AXIS_X * cs + TULIP_AXIS_Z * sn);
-    const occupancy = Math.min(0.92, 0.45 + detail * 0.45);
+    const occupancy = Math.min(0.86, 0.45 + detail * 0.38);
     const flowers = mulberry32((seed ^ 0xfa10e5) >>> 0);
     // O campo de tulipas não tem parcelas: um ponto no meio de cada setor de lavoura faz as vezes de uma, para os detalhes vivos
     // (`Theme.details`) porem o lavrador, o espantalho e os cestos da colheita entre os canteiros.
