@@ -101,9 +101,10 @@ export class AirLayer {
     const along = dot(w.xz, FRONT.dir).sub(FRONT.lead.mul(1.35)), side = dot(w.xz, perp);
     const drop = U.time.mul(FRONT.fall);
     const calm = (soft: number, rush: number) => mix(float(soft), float(rush), FRONT.rush);
-    const roll = texture(noiseTex, vec2(along.mul(calm(0.3, 0.075)).add(s.z), w.y.mul(0.2).add(drop.mul(0.25)).add(side.mul(calm(0.3, 0.15))).add(s.w))).g;
-    const wisp = texture(noiseTex, vec2(along.mul(calm(1, 0.22)).add(s.w), w.y.mul(0.6).add(drop).add(side.mul(calm(0.95, 0.42))))).b;
-    const mass = smoothstep(0.32, 0.72, roll.mul(0.7).add(wisp.mul(0.3)));
+    const roll = texture(noiseTex, vec2(along.mul(calm(0.3, 0.075)).add(s.z), w.y.mul(calm(0.5, 0.2)).add(drop.mul(0.25)).add(side.mul(calm(-0.7, 0.15))).add(s.w))).g;
+    const wisp = texture(noiseTex, vec2(along.mul(calm(1, 0.22)).add(s.w), w.y.mul(calm(1.7, 0.6)).add(drop).add(side.mul(calm(0.95, 0.42))))).b;
+    // As duas leituras correm em diagonais opostas: numa só, a massa mole viraria riscas no rumo que a projeção não vê.
+    const mass = smoothstep(0.32, 0.72, mix(roll, wisp, calm(0.45, 0.3)));
     const body = mix(mass, rain, FRONT.streak);
     const edge = smoothstep(0, 0.36, q.x).mul(smoothstep(1, 0.64, q.x)).mul(smoothstep(1, 0.35, q.y)).mul(smoothstep(0, 0.1, q.y));
     m.colorNode = mix(FRONT.veilA, FRONT.veilB, body).mul(FX.ambient);

@@ -12,7 +12,7 @@ import type { CameraRig } from './cameraRig';
 import { CL } from './clouds';
 import type { EggLayer } from './eggLayer';
 import type { AirLayer } from './airLayer';
-import { AR, rainAtCpu, FRONT } from './front';
+import { AR, FRONT, rainAtCpu } from './front';
 import { FX, Weather, type Sprites } from './fx';
 import { gustAt } from './gust';
 import type { Life } from './life';

@@ -963,7 +963,7 @@ export class Sfx {
     }
   }
 
-  private wxVoice: { g: GainNode; src: AudioBufferSourceNode; lfo?: OscillatorNode; vol?: number } | null = null;
+  private wxVoice: { g: GainNode; src: AudioBufferSourceNode; lfo?: OscillatorNode; vol?: number; at?: number } | null = null;
 
   /**
    * Som do clima tocável. Chuva: ruído filtrado (chiado fino com pingos). Neve, nevasca, areia e neblina: vento que sobe e
@@ -1041,7 +1041,10 @@ export class Sfx {
   /** Volume do clima que passa em frente (0 a 1), a cada quadro: o som chega, cresce e vai embora com ela. */
   weatherLevel(k: number) {
     const v = this.wxVoice;
-    if (v?.vol && this.ctx) v.g.gain.setTargetAtTime(v.vol * k, this.ctx.currentTime, 0.5);
+    // Só quando muda de fato: cada chamada deixa um evento na fila do WebAudio.
+    if (!v?.vol || !this.ctx || Math.abs(k - (v.at ?? 0)) < 0.01) return;
+    v.at = k;
+    v.g.gain.setTargetAtTime(v.vol * k, this.ctx.currentTime, 0.5);
   }
 
   /** Desfazer: um sopro curto que sobe, como a peça voltando para a mão. */
