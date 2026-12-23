@@ -17,7 +17,7 @@ Pedido do Roger (22/12/2026): "movimentação de pessoas, animais e veículos; t
 
 ### Como foi conferido
 
-`tests/town.ts` joga uma partida de 61 peças em cada tema e simula a vida: ninguém dentro de casa, tronco ou água (limite de 0,5% das amostras; o medido é de até 0,25% para gente e zero para bichos, contando o ponto desenhado e com a pegada dos kits medida por conta própria do teste), ninguém salta de lugar, a rua não fica vazia, cada vaga de lote tem um dono só, e a virada de era não deixa gente dentro das casas novas. O destino de todo barco e carroça é alcançável borda a borda, e nenhum fica preso em 208 nascimentos por tema, no plano e com as casas em níveis. A peça refeita não muda a altura de quem está na via, conversa interrompida não perde o caminho de casa e de noite nenhum rebanho anda.
+`tests/town.ts` joga uma partida de 61 peças em cada tema e simula a vida: ninguém dentro de casa, tronco ou água (limite de 0,5% das amostras; o medido é de até 0,25% para gente e 0,13% para bichos, contando o ponto desenhado e com a pegada dos kits medida por conta própria do teste), ninguém salta de lugar, a rua não fica vazia, cada vaga de lote tem um dono só, e a virada de era não deixa gente dentro das casas novas. O destino de todo barco e carroça é alcançável borda a borda, e nenhum fica preso em 208 nascimentos por tema, no plano e com as casas em níveis. A peça refeita não muda a altura de quem está na via, conversa interrompida não perde o caminho de casa e de noite nenhum rebanho anda.
 
 A primeira revisão do PR #303 achou cinco defeitos que o teste não pegava (barco preso, tronco sem pegada, altura do dique, rebanho à noite, conversa interrompida) e o Centro fora da grade; os seis foram corrigidos, com teste.
 
@@ -25,6 +25,7 @@ A primeira revisão do PR #303 achou cinco defeitos que o teste não pegava (bar
 
 - Não foi medido em placa de vídeo: `vida=base` entrou na série `?bench=chaves` e no `ROTEIRO-RTX.md`.
 - O trem ainda troca de sentido na ponta da linha sem manobra, e dois trens em sentidos opostos na mesma linha se atravessam (como antes). Barco ou carroça que espera mais de 14 s atrás de outro passa por ele.
+- Ressalvas da segunda revisão, para a leva 2: quem está parado não acompanha o chão que muda de altura até voltar a andar; o portal da estrada fecha o vão, e a gente dá a volta por fora; o barco dá um tranco de até 0,04 em algumas meias-voltas; `Town.spot` desfaz o encaixe fluido duas vezes por bicho.
 - As obras de paisagem (viaduto dos Alpes, Muralha) não entram na grade de caminhos: passam por cima do chão de várias peças. O pódio das outras maravilhas entra.
 - A forma das figuras é da frente das figuras; chuva, vento e luz têm a delas.
 
