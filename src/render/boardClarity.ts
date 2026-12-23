@@ -49,3 +49,5 @@ export const massifStudy = on('macico');
 export const livelyBoard = on('vida');
 /** Leva 2 (`townDay.ts`): a rotina segue a hora, a estação e a chuva, e a vila responde à jogada. `?vida=leva1` fica só com a leva 1. */
 export const townDay = livelyBoard && on('vida', 'leva1');
+/** Leva 3 (`tow.ts`, `trade.ts`): a barca puxada a cavalo e os ofícios em cadeia dos temas que os pedem. `?vida=leva2` fica nas duas primeiras. */
+export const townTrade = townDay && on('vida', 'leva2');

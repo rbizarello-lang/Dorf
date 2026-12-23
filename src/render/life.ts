@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
 import { selectHerdDetail } from './kits/dairyCow';
 import { selectDetail } from './kits/figura';
-import { ROLL, TRAIN } from './kits/veiculos';
+import { ROLL, TOW_HITCH, TRAIN, vehicleScale } from './kits/veiculos';
+import { TOW_MAST } from './kits/barcos';
 import { packPose } from './materials';
-import { figures, livelyBoard, townDay } from './boardClarity';
+import { figures, livelyBoard, townDay, townTrade } from './boardClarity';
 import { retire } from './retire';
 import { widen } from './updateRange';
 import { CLIMBER_SCALE } from './kits/chamonix';
@@ -14,13 +15,17 @@ import { isMarket, networks } from '../core/routes';
 import { T } from '../core/tiles';
 import type { MigrantKit, SkyBirdKit, Theme } from '../themes/types';
 import { KitMesh } from './kitMesh';
-import { instGeometry, setInstColor, type Lib } from './lib';
+import { FIGURE, instGeometry, setInstColor, type Lib } from './lib';
 import { WAKES, WAKE_MAX, WAKE_N } from './materials';
 import { LEVEL_STEP, railCurve, RAMP_ROAD, ROAD_Y, WATER_Y } from './tileBuilder';
 import { TJALK_MAST_FOOT } from './kits/holanda';
 import { warpPath, type Warp } from './fluid';
 import { HALO_R, makeHalo } from './beam';
+import { SHOULDER, TRAY } from './kits/carga';
+import { pile, TRADES } from './trade';
 import { CAST_MAX, Town, TOWN_KITS } from './town';
+import type { TowChain } from '../core/towpath';
+import { TowPath } from './tow';
 import { planVoyage } from './traffic';
 import type { WalkGround } from './walkGrid';
 
@@ -32,6 +37,8 @@ import type { WalkGround } from './walkGrid';
 // - aldeões trabalhando nas construções (só de perto e de dia); os que andam pelas ruas com destino e os rebanhos saem de `town.ts`
 // Cada tipo é um InstancedMesh cujas matrizes são reescritas a cada quadro (poucas centenas).
 
+/** Lotes da carga dos ofícios em cadeia. */
+const GOODS = Object.keys(TRADES).map((g) => `good:${g}`), CARGO = new THREE.Matrix4();
 const m4 = new THREE.Matrix4();
 const m4b = new THREE.Matrix4();
 const q4 = new THREE.Quaternion();
@@ -41,6 +48,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const FWD_Z = new THREE.Vector3(0, 0, 1);
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const qLean = new THREE.Quaternion();
+/** A corda da barca, e a escala dos kits dela (milésimos para unidades). */
+const TOW_ROPE = new THREE.Color('#d8c79a'), TOW_COAT = new THREE.Color('#a8744e'), TOW_SCALE = { barge: FIGURE.towboat / 1000, horse: vehicleScale('cart') / 1000 };
 /** Cordada: velocidade no plano (u/s), quanto a subida a freia, distância entre os dois na corda, altura da cintura, barriga da corda, segundos parados no marco e para sumir. */
 const ROPE = { speed: 0.1, climb: 1.1, gap: 0.11, hip: 0.024 * CLIMBER_SCALE, sag: 0.016, hold: 9, fade: 1.2 };
 interface RopeTeam {
@@ -79,7 +88,7 @@ type Gait = { stride: number; swing: number } | { radius: number };
 let gaitDt = 0;
 const WALK: Gait = { stride: 0.052, swing: 0.55 };
 const gaitOf = (key: string, vehicle: string): Gait | undefined => {
-  if (key === 'animal' || key.startsWith('fauna:') || key.startsWith('folk:') || key === 'scout' || key === 'egg:folk') return WALK;
+  if (key === 'animal' || key === 'tow:horse' || key.startsWith('fauna:') || key.startsWith('folk:') || key === 'scout' || key === 'egg:folk') return WALK;
   if (key === 'yard:hen' || key === 'yard:dog' || key === 'wade:heron') return { stride: 0.03, swing: 0.6 };
   if (key === 'egg:trem') return { radius: ROLL.steam };
   if (key === 'cargo') return { radius: ROLL.coach };
@@ -87,6 +96,9 @@ const gaitOf = (key: string, vehicle: string): Gait | undefined => {
   if (key === 'vehicle:car') return vehicle === 'steam' ? { radius: ROLL.coach } : vehicle === 'cart' ? { radius: ROLL.cart } : vehicle === 'sled' ? undefined : WALK;
   return undefined;
 };
+
+/** Quem deixa esteira na água. */
+type Wake = { x: number; z: number; heading: number; wake: number };
 
 export class AnimPool {
   mesh: KitMesh;
@@ -378,7 +390,7 @@ const MARKET_STOP = 0.8;
 /** Fração do caminho em que vira quem não tem para onde ir: perto da borda, mas dentro da peça. */
 const TIP = 0.86;
 /** Quanto barcos e veículos andam à direita do eixo (o trem fica no trilho), e a distância que guardam de quem vai à frente. */
-const LANE = { boat: 0.036, cart: 0.022 }, GAP = { boat: 0.26, cart: 0.24, train: 0.5 };
+const LANE = { boat: 0.036, cart: 0.022, tow: 0.085 }, GAP = { boat: 0.26, cart: 0.24, train: 0.5 };
 /** Bicho que o pastor leva, na ordem de preferência; sem nenhum destes, o do pasto do tema. */
 const DRIVEN = ['sheep', 'goat', 'ox'] as const;
 
@@ -661,6 +673,8 @@ export class Life {
 
   /** Eixo do canal da Paisagem viva, na orientação do mundo e relativo ao centro da peça. */
   riverLine: (tile: Placed, a: number, b: number) => [number, number][] | undefined = () => undefined;
+  /** O meio exato do rio na peça, com a largura de agora (a barca puxada a cavalo encosta mais na margem que os outros barcos). */
+  riverMiddle: (tile: Placed, a: number, b: number) => [number, number][] = () => [];
 
   refreshRiver(tile: Placed) {
     for (const mover of this.movers) if (mover.boat && mover.tile.key === tile.key) this.setRoute(mover);
@@ -675,7 +689,7 @@ export class Life {
   /** Fase do dia (World): a fauna do tema some fora da hora dela. */
   phase: DayPhase = 'dia';
   private movers: Mover[] = [];
-  private wakeList: Mover[] = [];
+  private wakeList: Wake[] = [];
   private flocks: Flock[] = [];
   private balloons: Balloon[] = [];
   /** Vento dos balões (direção) e o meio e o raio do tabuleiro, refeitos a cada jogada. */
@@ -713,6 +727,10 @@ export class Life {
   private villagers: Villager[] = [];
   /** Moradores com destino e rebanhos em marcha; null = o passeio de antes (`?vida=base`). */
   readonly town: Town | null;
+  /** Barcas puxadas a cavalo (`Theme.towboat`); null = nenhuma (`?vida=leva2`). */
+  readonly tow: TowPath | null;
+  /** Os canais com caminho de sirga (World: `TileContext.towMap`). */
+  towChains: () => readonly TowChain<Placed>[] = () => [];
   /** Para onde a câmera olha e a distância dela (World): o elenco mora em volta. */
   readonly focus = { x: 0, z: 0, dist: 20 };
   private herdKit = '';
@@ -765,17 +783,35 @@ export class Life {
         })
       : null;
     if (this.town) this.town.day = townDay;
+    const { town } = this;
+    this.tow = town && townTrade
+      ? new TowPath({
+          grid: (p) => town.grid(p),
+          world: (p, at) => town.world(p, at),
+          local: (p, x, z) => town.local(p, x, z),
+          river: (p, a, b) => {
+            const { x, z } = hexToWorld(p.q, p.r), line = this.riverMiddle(p, a, b);
+            return (this.warp ? warpPath(line, x, z, this.warp) : line).flatMap(([lx, lz]) => [x + lx, z + lz]);
+          },
+          level: (p) => this.levelOf(p.q, p.r) * LEVEL_STEP,
+          chains: () => this.towChains(),
+        })
+      : null;
+    if (this.tow) this.tow.onLand = (p, x, z) => town!.ashore(p, x, z);
   }
 
   /** Chão de uma peça para quem anda a pé (`walkGrid.ts`); null = a peça saiu. */
   setGround(key: number, g: WalkGround | null) {
     this.town?.setGround(key, g);
+    this.tow?.touch();
   }
 
   /** O que o tema dá ao elenco: as camisas, o bicho que o pastor leva e as cores dele. */
   private castTown(th: Theme) {
     if (!this.town) return;
     this.town.reset();
+    this.tow?.reset();
+    this.town.trades = (townTrade && th.trades) || [];
     // Roupa clara e viva: de longe a camisa é o que se vê da pessoa, e o pardo dos telhados some na terra batida.
     const roofs = th.houses.flatMap((h) => h.roofs), linen = new THREE.Color('#f3ead6');
     this.shirts = [new THREE.Color(th.ui.accent), linen, new THREE.Color(th.ui.accent).lerp(linen, 0.35), ...roofs.slice(0, 3).map((c) => new THREE.Color(c).lerp(linen, 0.3)), linen];
@@ -957,6 +993,7 @@ export class Life {
         for (let k = have; k < want && this.movers.filter((m) => !m.boat && !m.folk).length < carsCap; k++) this.spawn(net, false);
       }
     }
+    if (th.towboat) this.tow?.sync(board);
     if (this.town) this.town.sync(board);
     else if (this.lib.geo('folk:sack')) {
       for (const net of networks(board, T.Rail)) {
@@ -1288,7 +1325,15 @@ export class Life {
         let guard = 0;
         while (m.t >= 1 && guard++ < 4) this.advance(m);
       }
-      const lane = train ? 0 : m.boat ? LANE.boat : LANE.cart;
+      let lane = train ? 0 : m.boat ? LANE.boat : LANE.cart;
+      // Perto da barca puxada a cavalo, o barco passa pelo lado da água: a corda está do outro.
+      const by = m.boat ? this.tow?.near(m.x, m.z, 0.7) : null;
+      if (by) {
+        const away = -Math.sin(m.aim) * by.bx + Math.cos(m.aim) * by.bz > 0 ? -1 : 1, d = away * LANE.tow - m.side, { town } = this;
+        // Se ali já é margem ou ilhota, passa rente, na mão de sempre.
+        const wet = town?.grid(m.tile)?.shore(...town.local(m.tile, m.x - Math.sin(m.aim) * d, m.z + Math.cos(m.aim) * d)) ?? -1;
+        lane = away * (wet < -0.045 ? LANE.tow : LANE.boat);
+      }
       m.side += (lane - m.side) * (1 - Math.exp(-dt * m.pace * 1.4));
     }
   }
@@ -1451,6 +1496,7 @@ export class Life {
       this.town.lamps = this.watch;
       this.town.update(dt, this.focus.x, this.focus.z, this.focus.dist, this.folkNear);
     }
+    this.updateTow(dt);
     this.updateFish(dt);
     this.updateVillagers(dt);
     this.updateFolk(dt);
@@ -1613,7 +1659,7 @@ export class Life {
     const show = this.folkNear && (this.home > 0 || !!this.town?.day);
     const pools = { 'folk:axe': this.pools.get('folk:axe'), 'folk:hoe': this.pools.get('folk:hoe'), 'folk:sack': this.pools.get('folk:sack') };
     for (const p of Object.values(pools)) if (p) p.mesh.visible = show;
-    for (const k of ['folk:walk', 'folk:basket', ...(this.town?.day ? ['folk:watch'] : [])]) {
+    for (const k of ['folk:walk', 'folk:basket', ...(this.town?.day ? ['folk:watch', 'folk:barrow', ...GOODS] : [])]) {
       const p = this.pools.get(k);
       if (p) p.mesh.visible = show;
     }
@@ -1687,7 +1733,13 @@ export class Life {
 
   /** O elenco, cada um na vaga dele do lote do kit, depois dos que trabalham nas construções (`n`: quantos deles há em cada lote). */
   private drawCast(n: Record<string, number>, s: number) {
-    const t = this.time;
+    const t = this.time, goods: Record<string, number> = {};
+    /** Um volume de carga em (x, y, z) milésimos no sistema de `base`. */
+    const put = (good: string, base: THREE.Matrix4, x: number, y: number, z: number, ry = 0, k = 1) => {
+      const key = `good:${good}`, i = (goods[key] = (goods[key] ?? -1) + 1), u = FIGURE.folk / 1000;
+      m4b.makeRotationY(ry).setPosition(x * u, y * u, z * u);
+      this.pool(key)?.set(i, m4b.premultiply(base).multiply(CARGO.makeScale(k, k, k)));
+    };
     for (const kit of TOWN_KITS) {
       // Sem a leva 2 a lanterna é só dos vigias (`updateWatch`).
       if (kit === 'folk:watch' && !this.town!.day) continue;
@@ -1712,10 +1764,21 @@ export class Life {
           if (cyc < 2.86) m4.multiply(m4b.makeRotationZ(-0.7 * Math.sin(Math.PI * ((cyc * 1.4) % 1)) ** 2));
         }
         p.set(base + k, m4, this.shirts[w.shirt]);
+        if (w.cargo && kit === 'folk:barrow') for (let i = 0; i < w.cargo.n; i++) {
+          const [px, py, pz, ry] = pile(w.cargo.good, i);
+          put(w.cargo.good, m4, TRAY[0] + px * 0.5, TRAY[1] + py, TRAY[2] + pz * 0.62, ry, 0.62);
+        } else if (w.cargo?.good === 'lenha' && kit !== 'folk:watch') put('lenha', m4, ...SHOULDER, 0.06);
       });
       if (kit in n) n[kit] = base + slots.length;
       else p.commit(slots.length);
     }
+    // Os montes à porta da oficina e na feira; de longe crescem menos que a gente, para não cobrir a calçada.
+    const k = this.grow(FOLK_GROW * 0.45) * 1.7;
+    for (const o of this.town!.stocks) {
+      m4.compose(v3.set(o.x, o.y, o.z), q4.setFromAxisAngle(UP, (o.p.key % 7) * 0.9), s3.setScalar(k));
+      for (let i = 0; i < Math.ceil(o.shown); i++) put(o.good, m4, ...pile(o.good, i), Math.min(1, o.shown - i));
+    }
+    for (const key of GOODS) this.pools.get(key)?.commit((goods[key] ?? -1) + 1);
   }
 
   /** Quem faz a ronda da noite. */
@@ -1999,8 +2062,15 @@ export class Life {
     if (this.folkNear) for (const w of town.cast) if (w.vis > 0.5 && w.phase !== 'casa') seek(w.x, w.y + 0.03, w.z, () => town.nameOf(w), () => (town.cast.includes(w) ? spot.set(w.x, w.y, w.z) : null));
     for (const o of town.herds) for (const b of [o, ...o.beasts]) seek(b.x, b.y + this.groundRise(b.x, b.z) + 0.02, b.z, () => 'o pastor e o rebanho', () => (town.herds.includes(o) ? spot.set(o.x, o.y, o.z) : null));
     const { vehicle } = this.theme, cart = vehicle === 'steam' || vehicle === 'maglev' ? 'o trem' : vehicle === 'sled' ? 'o trenó' : vehicle === 'caravan' ? 'a caravana' : vehicle === 'oxcart' ? 'o carro de boi' : 'a carroça';
+    for (const t of this.tow?.list ?? []) for (const [x, z] of [[t.x, t.z], [t.hx, t.hz]]) seek(x, t.y + 0.04, z, () => 'a barca puxada a cavalo', () => (this.tow!.list.includes(t) ? spot.set(t.x, t.y, t.z) : null));
     for (const m of this.movers) if (!m.folk) seek(m.x, this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP + 0.04, m.z, () => (m.boat ? 'o barco' : cart), () => (this.movers.includes(m) ? spot.set(m.x, 0, m.z) : null));
     return best;
+  }
+
+  /** Posição da i-ésima barca puxada a cavalo, com o cavalo e a peça da ponta de partida, ou null (capturas: `window.__barca`). */
+  towPos(i: number) {
+    const t = this.tow?.list[i];
+    return t ? { x: t.x, z: t.z, hx: t.hx, hz: t.hz, phase: t.phase, tiles: t.reaches.length } : null;
   }
 
   /** Posição do i-ésimo rebanho em marcha (o pastor), ou null (capturas: `window.__rebanho`). */
@@ -2026,7 +2096,8 @@ export class Life {
     const near = this.wakeList;
     near.length = 0;
     for (const m of this.movers) if (m.boat && m.wake > 0.01) near.push(m);
-    const d2 = (m: Mover) => (m.x - x) ** 2 + (m.z - z) ** 2;
+    for (const t of this.tow?.list ?? []) if (t.wake * t.vis > 0.01) near.push(t);
+    const d2 = (m: Wake) => (m.x - x) ** 2 + (m.z - z) ** 2;
     if (near.length > WAKE_MAX) near.sort((a, b) => d2(a) - d2(b));
     const n = Math.min(WAKE_MAX, near.length);
     for (let i = 0; i < n; i++) {
@@ -2275,6 +2346,41 @@ export class Life {
     car?.commit(ci);
     cargo?.commit(gi);
     coin?.commit(ni);
+  }
+
+  /** A barca, o cavalo na margem e a corda entre o mastro e os tirantes, em dois trechos com barriga (folgada quando a barca para). */
+  private updateTow(dt: number) {
+    const { tow } = this;
+    if (!tow) return;
+    tow.update(dt);
+    const had = this.pools.get('tow:barge');
+    if (!tow.list.length && !had?.count) return;
+    const barge = this.pool('tow:barge'), horse = this.pool('tow:horse'), rope = this.pool('rope', false);
+    const bs = this.grow(BOAT_GROW), hs = this.grow(CART_GROW), n = tow.list.length;
+    tow.list.forEach((t, i) => {
+      const bob = Math.sin(this.time * 1.7 + i * 2) * 0.002;
+      q4.setFromAxisAngle(UP, -t.heading);
+      m4.compose(v3.set(t.x, WATER_Y - 0.001 + bob + t.y, t.z), q4, s3.setScalar(bs * t.vis));
+      m4.multiply(m4b.makeRotationX(Math.sin(this.time * 1.3 + i) * 0.03));
+      barge?.set(i, m4, this.house);
+      const a = new THREE.Vector3(TOW_MAST[0], TOW_MAST[1], 0).multiplyScalar(TOW_SCALE.barge).applyMatrix4(m4);
+      q4.setFromAxisAngle(UP, -t.hHeading);
+      m4.compose(v3.set(t.hx, t.hy, t.hz), q4, s3.setScalar(hs * t.vis));
+      horse?.set(i, m4, TOW_COAT);
+      const b = new THREE.Vector3(TOW_HITCH[0], TOW_HITCH[1], 0).multiplyScalar(TOW_SCALE.horse).applyMatrix4(m4);
+      // Solta, a corda recolhe para o mastro.
+      b.lerpVectors(a, b, t.rope);
+      const mid = a.clone().add(b).multiplyScalar(0.5), k = t.vis * Math.min(1, t.rope * 3);
+      mid.y -= (0.012 + 0.03 * (1 - t.wake)) * t.rope;
+      [[a, mid], [mid, b]].forEach(([p, q], j) => {
+        const dir = v3.copy(q).sub(p), len = Math.max(1e-4, dir.length());
+        q4.setFromUnitVectors(X_AXIS, dir.multiplyScalar(1 / len));
+        rope?.set(i * 2 + j, m4.compose(p, q4, s3.set(len, k * 0.9, k * 0.9)), TOW_ROPE);
+      });
+    });
+    barge?.commit(n);
+    horse?.commit(n);
+    rope?.commit(n * 2);
   }
 
   /** Um bando sai do chão em espiral e vai embora; temas sem pássaros (futuro) ficam sem. Dourado = easter egg. */

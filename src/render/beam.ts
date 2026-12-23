@@ -59,9 +59,9 @@ export function makeBeam() {
   return mesh;
 }
 
-// Halo do vigia (estudo da luz, onda 2): a poça de luz que anda com a lanterna do vigia da noite. O mapa do chão só guarda
-// poças paradas (só cresce), então a do vigia é um disco deitado, somado por cima do chão: um lote só para todos os vigias,
-// desenhado só de perto e só à noite.
+// Halo da lanterna (estudo da luz, onda 2): a poça de luz que anda com o vigia da noite e, ao entardecer, com quem volta para casa.
+// O mapa do chão só guarda poças paradas (só cresce), então esta é um disco deitado, somado por cima do chão: um lote só para todas
+// as lanternas, desenhado só de perto, do entardecer em diante.
 
 /** Raio do halo no chão, em unidades do mundo (a poça de uma luz de rua tem ~0,1). */
 export const HALO_R = 0.11;

@@ -109,7 +109,7 @@ for (const theme of THEMES) {
   hour('dusk', 0.35);
   let lanterns = 0;
   const busy = out().length;
-  run(40, () => (lanterns = Math.max(lanterns, town.slots['folk:watch'].filter((w) => w && !w.watch).length)));
+  run(40, () => (lanterns = Math.max(lanterns, town.slots['folk:watch'].filter((w) => w && !w.watch && w.phase !== 'casa').length)));
   assert(lanterns > 25, `${theme.id}: ${lanterns} lanternas ao entardecer, fora as dos vigias`);
   // A vila se recolhe e assim fica: sobra gente na rua, mas pouca.
   let dusk = 0, looks = 0;

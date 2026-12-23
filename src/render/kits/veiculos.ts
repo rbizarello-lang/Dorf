@@ -191,6 +191,18 @@ function draftHorse(f: Figure) {
   for (const s of [1, -1]) f.rod([18, 40, s * 9.6], [-32, 32, s * 10.4], 0.7, '#4a2f22');
 }
 
+/** Onde a corda prende na garupa do cavalo da barca: x e y em milésimos. */
+export const TOW_HITCH = [-26, 38] as const;
+/** O cavalo que puxa a barca, com o condutor montado de lado (o "jager"), e a trave dos tirantes atrás. */
+export function towHorseFigure(blanket: string, folk: Folk, d: Detail) {
+  const f = new Figure(d);
+  draftHorse(f);
+  for (const s of [1, -1]) f.leaf([[-14, 51, 0], [8, 51, 0], [8, 44, s * 10.8], [8, 34, s * 11.6], [-14, 34, s * 11.6], [-14, 44, s * 10.8]], blanket);
+  if (!f.far) f.rod([-32, 32, -10.4], [-32, 32, 10.4], 1, DARK);
+  person(f, folk, { sit: true, hands: [[10, 23, 4], [10, 23, -4]] }, -3, 53, 0, 1, '#7a2f28');
+  return f;
+}
+
 /** Carroça de duas rodas altas: caçamba de tábuas, sacos, barris, o carroceiro no banco e a lanterna. */
 function cart(f: Figure, main: string, det: string, folk: Folk, lantern: boolean) {
   const y0 = 20;

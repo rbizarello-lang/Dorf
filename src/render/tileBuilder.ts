@@ -26,6 +26,7 @@ import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta } from './l
 import { coreBase, HOUSE_HEIGHT_MAX, HOUSE_LOT_MAX, MARK_SPAN, rhythm, SAIL_HUB, type CoreMark } from './villageMark';
 import { CLIFF_DEPTH_MAX, ICE_SPLAT, PADDY_STAGE } from './groundMesh';
 import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
+import { TRACK, trackDist, towTrack, type TowTrack } from './towTrack';
 import { TERMINUS_RESERVE, TERMINUS_SCALE, TERMINUS_SIDE } from './kits/terminus';
 
 // `corner` e `edgeMid` fazem seno e cosseno a cada chamada e entram nos laços de cada vértice (distância à borda, arrimos): guarda por índice.
@@ -222,6 +223,8 @@ export const FOOT_HALF = 0.58;
 /** Cordada: folga da trilha em volta das paredes (meia largura de um montanhista e um tanto) e as saídas tentadas ao longo da borda. */
 const ASCENT_CLEAR = 0.025;
 const ASCENT_OFFSETS = [0, 0.12, -0.12, 0.24, -0.24];
+/** O que sai de cima da terra batida do caminho de sirga. */
+const TOW_CLEARS = /^(grass|flower|bush|reed|berry|crop:|row:|tree:|ground:|prop:|scarecrow)|~$/;
 /** O que cresce do chão (capim, flores, plantas, árvores, tufos do tema): não nasce sobre a fundação. */
 const FOOT_PLANTS = /^(grass|flower|bush|reed|berry|crop:|row:|tree:|ground:)|~$/;
 /** Casa `long` em encosta: desnível terraçado sob a pegada acima do qual ela é rearranjada (o bloco de pedra), o ganho mínimo que vale o rearranjo e os recuos de lote que tenta. */
@@ -326,6 +329,8 @@ export interface TileBuild {
   decos: Deco[];
   /** Eixo das ruas de terra da vila, por borda (local, sem o encaixe fluido): por onde os moradores andam (`walkGrid.ts`). */
   streets: V2[][];
+  /** Caminho de sirga (`BuildOpts.tow`), da borda `a` à borda `b`, como as ruas: na orientação de origem e sem o encaixe fluido. */
+  towpath?: { a: number; pts: V2[] };
   /** Pontos de onde sai fumaça de chaminé, de 4 em 4: x, y, z e o tipo de casa (a era muda a altura). */
   chimneys: number[];
   /**
@@ -400,6 +405,8 @@ export interface BuildOpts {
    * o canto, e onde três lagos se encontram o canto ficava na altura da terra: uma ponta fina de chão em pé sobre a água.
    */
   nbWater?: readonly NbWater[];
+  /** Caminho de sirga (`Theme.towboat`, `core/towpath.ts`): a margem do rio perde as árvores e ganha a terra batida do cavalo da barca. */
+  tow?: TowTrack;
   /** 1 = densidade total de plantas e capim; menor em qualidade baixa. */
   detail: number;
   /** Interações nas bordas (setor na orientação de origem). */
@@ -6255,6 +6262,56 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  /** Pinta a terra batida do caminho: miolo pisado e beiras que se perdem no terreno de cada setor. */
+  function layTrack(pts: V2[]) {
+    const worn = tc(theme.ground[T.Village]).clone().lerp(tc(theme.roadBed), 0.2).multiplyScalar(0.84), WORN: Splat = [0, 0, 0, 0.99];
+    let prev: { p: V3; c: THREE.Color; s: Splat }[] | undefined;
+    pts.forEach(([x, z], k) => {
+      const [ax, az] = pts[Math.max(0, k - 1)], [bx, bz] = pts[Math.min(pts.length - 1, k + 1)], l = Math.hypot(bx - ax, bz - az) || 1;
+      // A largura oscila no meio da peça e é a mesma nas emendas.
+      const w = TRACK.half * (1 + 0.2 * Math.sin(k * 1.9 + x * 7) * Math.min(1, k / 3, (pts.length - 1 - k) / 3));
+      const row = [1.9, 0.8, -0.8, -1.9].map((f) => {
+        const px = x - ((bz - az) / l) * w * f, pz = z + ((bx - ax) / l) * w * f, p: V3 = [px, rampY(px, pz) + 0.0043, pz];
+        if (Math.abs(f) < 1) return { p, c: worn, s: WORN };
+        const i = sectorAt(px, pz), [qx, qz] = corner(i), [rx, rz] = corner((i + 1) % 6), u = N / (qx * rz - qz * rx);
+        return { p, ...topColor(i, (px * rz - pz * rx) * u, (qx * pz - qz * px) * u, px, pz) };
+      });
+      if (prev) for (let j = 0; j < 3; j++) {
+        const [a, b, c, d] = [prev[j], prev[j + 1], row[j + 1], row[j]];
+        g.tri(a.p, b.p, c.p, a.c, b.c, c.c, UP, a.s, b.s, c.s);
+        g.tri(a.p, c.p, d.p, a.c, c.c, d.c, UP, a.s, c.s, d.s);
+      }
+      prev = row;
+    });
+  }
+  // --- Caminho de sirga (`BuildOpts.tow`): a terra batida na margem do cavalo. Sem sorteio, e depois de tudo: o resto da peça não muda.
+  let towpath: TileBuild['towpath'];
+  if (opts.tow && field) {
+    const { a, b } = opts.tow, axis = riverAxis({ edges, seed, special: opts.special } as TileDef, widths, a, b);
+    if (axis.length > 1) towpath = { a, pts: towTrack(opts.tow, axis, field.e, widths, homeRoom) };
+  }
+  if (towpath && field) {
+    const track = towpath.pts, bank = TRACK.off + 0.09;
+    let kept = 0;
+    for (const d of decos) {
+      const away = trackDist(track, d.x, d.z), tree = d.key.startsWith('tree:');
+      // A pegada cresce com a escala do pé; a árvore ainda engrossa com os estágios da Paisagem viva.
+      const room = tree ? 0.065 * d.sx : d.key === 'bush' ? 0.07 * d.sx : d.key.startsWith('prop:') ? 0.065 * d.sx : 0.012;
+      // A corda passa entre o caminho e a água: árvore ali vai para o lado de fora, se couber; o miúdo sai só de cima da terra batida.
+      if (tree && away < 0.17 && field.e(d.x, d.z) < bank) {
+        const h = 0.012, e = field.e(d.x, d.z), gx = field.e(d.x + h, d.z) - field.e(d.x - h, d.z), gz = field.e(d.x, d.z + h) - field.e(d.x, d.z - h), l = Math.hypot(gx, gz) || 1;
+        const x = d.x + (gx / l) * (bank - e), z = d.z + (gz / l) * (bank - e);
+        if (trackDist(track, x, z) < TRACK.half + room || Math.hypot(x, z) > INR - 0.08 || homeRoom(x, z) < 0.06 || (road.paths.length && distToPaths(x, z, road.paths) < 0.12) || decos.some((o) => o !== d && !o.anim && /^(tree:|prop:|well|mill|logs|apiary|barn|silo)/.test(o.key) && Math.hypot(o.x - x, o.z - z) < 0.075)) continue;
+        d.x = x;
+        d.z = z;
+        d.y = groundY(x, z);
+      } else if (away < TRACK.half + room && TOW_CLEARS.test(d.key)) continue;
+      decos[kept++] = d;
+    }
+    decos.length = kept;
+    layTrack(track);
+  }
+
   // Reserva também a garupa, o focinho e os nove milésimos de passeio.
   if (figures) for (const a of decos) if (a.key === 'animal' && homeRoom(a.x, a.z) < 0.09) {
     const step = Math.PI / 12;
@@ -6652,6 +6709,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     wbed: new Float32Array([...(wb?.bed ?? []), ...(pad?.bed ?? [])]),
     decos,
     streets,
+    towpath,
     chimneys,
     fall: { pos: new Float32Array(fallPos), nrm: new Float32Array(fallNrm), dat: new Float32Array(fallDat) },
     foam: { pos: new Float32Array(foamPos), dat: new Float32Array(foamDat) },

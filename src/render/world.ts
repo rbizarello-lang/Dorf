@@ -725,13 +725,16 @@ export class World {
     this.life = new Life(this.lib, this.scene);
     this.life.wet = (x, z) => this.skyDriver.wetAt(x, z);
     this.life.riverLine = (p, a, b) => {
-      if (!this.vivaOn) return undefined;
-      const widths = this.widths.get(p.key);
-      if (!widths || !this.context.channelChanged(p, flowBase(waterShape(p.def.edges, p.def.seed).widths, (6 - p.rot) % 6))) return undefined;
+      if (!this.vivaOn || !this.widths.has(p.key) || !this.context.channelChanged(p, flowBase(waterShape(p.def.edges, p.def.seed).widths, (6 - p.rot) % 6))) return undefined;
+      return this.life.riverMiddle(p, a, b);
+    };
+    this.life.riverMiddle = (p, a, b) => {
+      const widths = this.widths.get(p.key) ?? flowBase(waterShape(p.def.edges, p.def.seed).widths, (6 - p.rot) % 6);
       const local = (side: number) => side < 0 ? -1 : (side - p.rot + 6) % 6;
       const angle = p.rot * Math.PI / 3, c = Math.cos(angle), s = Math.sin(angle);
       return riverAxis(p.def, flowBase(widths, p.rot), local(a), local(b)).map(([x, z]) => [x * c - z * s, x * s + z * c]);
     };
+    this.life.towChains = () => this.context.towMap()?.chains ?? [];
     this.life.onSplash = (x, z) => this.sprites.splash(x, WATER_Y, z, 7);
     this.life.onTrade = (x, z) => this.burst(x, z, 'sparkle', 12, 0.12);
     this.life.levelOf = (q, r) => (this.context.flatDraw ? 0 : this.levelOf(q, r));
@@ -2475,6 +2478,7 @@ export class World {
     // poucas por quadro (uma mancha grande que fecha muda dezenas de uma vez: o pior quadro não pode juntar todas). As peças que
     // subiram de camada (detalhes vivos: o mapa cresceu em volta delas) entram na mesma fila.
     this.queueLiving(p);
+    this.queueTow();
     if (wave) {
       // Cada peça da fila espera a onda chegar à borda dela; a fila anda em ordem de chegada (`drainLiving` para na primeira que não chegou).
       for (const key of this.livingQueue) {
@@ -2543,6 +2547,16 @@ export class World {
       this.hillTotalMs += ms;
     }
     return this.hillQueue.length > 0;
+  }
+
+  /** Caminho de sirga: o canal que ganhou, cresceu ou trocou de margem com a jogada refaz as peças dele, por mais longe que estejam. */
+  private queueTow() {
+    const map = this.context.towMap();
+    if (!map || !this.board) return;
+    for (const [key, rec] of this.baked) {
+      const p = this.board.tiles.get(key);
+      if (p && (map.at.has(key) || rec.sig.includes('|j:')) && !this.hillQueue.includes(key) && this.context.hillSig(p.def, p) !== rec.sig) this.hillQueue.push(key);
+    }
   }
 
   /** Paisagem viva: as peças assentadas cujo estágio é outro que o desenhado, em ordem de chave (a ordem não importa ao resultado). */
@@ -3068,6 +3082,8 @@ export class World {
     // Paisagem viva: as peças antigas cujo estágio mudou com o lote (vizinhas e manchas da Terra) são refeitas já, sem fila.
     this.queueLiving();
     this.drainLiving(0, true);
+    this.queueTow();
+    this.drainHills(0, true);
     this.syncHarbors(board);
     this.flushPools();
     groundMap.flush();

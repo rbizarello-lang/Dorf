@@ -83,6 +83,8 @@ export interface DebugWindow {
   __span?: () => unknown;
   __muralha?: (zoom?: number, giro?: number) => boolean;
   __morador?: (i?: number, zoom?: number) => boolean;
+  __barca?: (i?: number, zoom?: number) => { x: number; z: number; hx: number; hz: number; phase: string; tiles: number } | null;
+  __oficio?: (what?: string, i?: number, zoom?: number) => { x: number; z: number; n: number } | null;
   __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; resting: boolean } | null;
   __elenco?: (seconds?: number) => { gente: number; rebanhos: number } | null;
   __feira?: (zoom?: number) => { x: number; z: number; gente: number } | null;
@@ -686,6 +688,33 @@ export function installDebugHooks(ctx: DebugCtx) {
     return true;
   };
   // (`__morador(-1)`: o primeiro morador que está conversando.)
+  // Centraliza a câmera entre a i-ésima barca puxada a cavalo e o cavalo dela.
+  dbg.__barca = (i = 0, zoom) => {
+    const b = world.life.towPos(i);
+    if (b && zoom) {
+      world.rig.goal.set((b.x + b.hx) / 2, 0, (b.z + b.hz) / 2);
+      world.rig.target.copy(world.rig.goal);
+      world.rig.dist = world.rig.goalDist = zoom;
+    }
+    return b;
+  };
+  // Centraliza a câmera nos ofícios em cadeia: `lenha|colheita|peixe` acha quem leva a carga, `carrinho` o carreto, `monte` (ou `monte-lenha`...) o monte mais alto.
+  dbg.__oficio = (what = 'lenha', i = 0, zoom) => {
+    const { town } = world.life;
+    if (!town) return null;
+    const pile = what.startsWith('monte');
+    const at = pile
+      ? town.stocks.filter((o) => o.n > 0 && (what === 'monte' || what === `monte-${o.good}`)).sort((a, b) => b.n - a.n).map((o) => ({ x: o.x, z: o.z, n: o.n }))
+      : town.cast.filter((w) => w.cargo && (what === 'carrinho' ? w.job === 'carreto' : w.job !== 'carreto' && w.cargo.good === what)).map((w) => ({ x: w.x, z: w.z, n: 1 }));
+    const o = at[i];
+    if (!o) return null;
+    if (zoom) {
+      world.rig.goal.set(o.x, 0, o.z);
+      world.rig.target.copy(world.rig.goal);
+      world.rig.dist = world.rig.goalDist = zoom;
+    }
+    return { ...o, n: pile ? o.n : at.length };
+  };
   // Centraliza a câmera no i-ésimo rebanho em marcha (o pastor).
   dbg.__rebanho = (i = 0, zoom) => {
     const f = world.life.herdPos(i);

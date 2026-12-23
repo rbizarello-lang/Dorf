@@ -3,7 +3,7 @@
 Pedido do Roger (22/12/2026): "movimentação de pessoas, animais e veículos; tornar rico o cenário, complexo, interessante". Avaliação com sete propostas em https://claude.ai/artifact/5683HwaWEAa8AiLxh2E2Gy. Escolha dele no mesmo dia: "Tudo, em três levas", cada leva com uma chave de volta e com o sim dele antes de publicar.
 
 - **Leva 1:** ruas cheias, viagens com destino e rebanho em marcha (na `main` desde 23/12/2026, PR #303).
-- **Leva 2:** o dia da vila e o mundo que responde à jogada (abaixo).
+- **Leva 2:** o dia da vila e o mundo que responde à jogada (na `main` desde 23/12/2026, PR #306).
 - **Leva 3:** ofícios em cadeia e as cenas de cada lugar, a começar pela Holanda.
 
 ## Leva 1
@@ -45,7 +45,7 @@ A primeira revisão do PR #303 achou cinco defeitos que o teste não pegava (bar
 
 ### Como foi conferido
 
-`tests/town-day.ts` percorre o dia em partidas de 61 peças (três temas no `npm test`, os nove com `TOWN_THEME`): parte na lida de manhã, feira cheia, lida que acaba à tarde, lanternas, rua vazia de noite e na chuva, quem olha e quem não olha a peça, viajantes, portal. Os números medidos nos nove temas: 112 a 138 pessoas fora de manhã, 52 a 65% na lida; feira de 23 a 36 (13 no pior caso de 20 sorteios); até 57 a 74 moradores de lanterna ao mesmo tempo ao entardecer, e um quinto a um terço da rua cheia depois que a vila se recolhe; de noite até 4 atrasados; na chuva, de cerca de 130 para até 5; com chuva em meia vila, só essa metade se recolhe. `tests/town.ts` continua valendo, e o clique e o toque que seguem a figura foram conferidos no navegador.
+`tests/town-day.ts` percorre o dia em partidas de 61 peças (três temas no `npm test`, os nove com `TOWN_THEME`): parte na lida de manhã, feira cheia, lida que acaba à tarde, lanternas, rua vazia de noite e na chuva, quem olha e quem não olha a peça, viajantes, portal. Os números medidos nos nove temas: 112 a 138 pessoas fora de manhã, 45 a 66% na lida; feira de 20 a 37 (13 no pior caso de 20 sorteios); até 41 a 70 moradores de lanterna na rua ao mesmo tempo ao entardecer, e de 13% (Inverno) a um terço da rua cheia depois que a vila se recolhe; de noite até 4 atrasados; na chuva, de cerca de 130 para até 5; com chuva em meia vila, só essa metade se recolhe. `tests/town.ts` continua valendo, e o clique e o toque que seguem a figura foram conferidos no navegador.
 
 ### O que ficou de fora
 
@@ -54,3 +54,26 @@ A primeira revisão do PR #303 achou cinco defeitos que o teste não pegava (bar
 - As feiras em rua estreita ficam em parte escondidas pelos telhados, conforme o ângulo da câmera.
 
 `?vida=leva1` volta à leva 1. Capturas: `__elenco(8)` algumas vezes e `__feira(6)`.
+
+## Leva 3, Holanda
+
+### O que mudou
+
+- **Barca puxada a cavalo.** O canal que passa por uma vila ganha um caminho de terra batida na margem, que se estende quando o canal cresce. Nele anda o cavalo com o condutor, e a corda puxa a barca de passageiros pelo meio da água. Ela para nas vilas e volta na ponta.
+- **Ofícios em cadeia.** O lenhador sai da mata com a tora no ombro e a leva à serraria; a colheita vai em sacos para o moinho; o peixe vai do cais para a feira. A carga se empilha à porta e, quando o monte cresce, sai de carrinho de mão para a feira.
+- **Ressalvas da leva 2.** O teste e este relatório contavam lanternas de quem já estava em casa; as faixas foram corrigidas acima, e seguir uma figura com a câmera ganhou teste.
+
+### Como foi conferido
+
+`tests/town-trade.ts`: a regra dos canais contra um oráculo por inundação, a cada jogada de seis partidas; caminho em terra, sem árvore em cima, casado nas emendas, e o resto da peça igual ao de antes; a barca sempre na água, o cavalo sempre em terra e a corda sem esticar demais; as três cargas saem, chegam e são vendidas, e de noite não sobra carga na rua.
+
+A primeira revisão do PR #310 achou três defeitos, corrigidos com teste: os andarilhos antigos voltavam por cima do elenco nos temas sem barca; o caminho dependia do sentido do canal, que muda quando dois se juntam; e o monte de carga não acompanhava a peça refeita.
+
+### O que ficou de fora
+
+- Onde uma casa ou um sítio tapa o caminho, o cavalo desvia; sem desvio curto, o canal fica com o caminho e sem barca (2 de 15 canais em oito partidas de 100 peças, depois de a margem ser aberta com a folga da pegada das plantas).
+- O fantasma da peça não mostra o caminho de sirga: ele aparece quando a peça pousa.
+- Os outros oito temas: a cena de cada lugar vem um tema por vez.
+- Não foi medido em placa de vídeo: `vida=leva2` está na série `?bench=chaves` e no `ROTEIRO-RTX.md`.
+
+`?vida=leva2` volta à leva 2. Capturas: `__barca(0, 3)` e `__oficio('lenha', 0, 1.5)`.
