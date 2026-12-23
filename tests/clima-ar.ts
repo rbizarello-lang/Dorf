@@ -1,8 +1,12 @@
 // Clima em frente (src/render/front.ts): cada tempo atravessa a ilha e vai embora, a troca não deixa resto, o clima do lugar entra na
-// ordem do botão, `?ar=base` volta ao de antes, e a folha de fumaça fecha o ciclo sem sujar a beira dos quadros.
+// ordem do botão, `?ar=base` volta ao de antes, e a fumaça sai da boca da chaminé em toda era.
 import { AirLayer } from '../src/render/airLayer';
-import { PLUME, bakePlume } from '../src/render/plumeBake';
 import { AR, FRONT, FRONTS, parseAr, rainAtCpu, type FrontKind } from '../src/render/front';
+import { Lib } from '../src/render/lib';
+import { CHIM } from '../src/render/chimneys';
+import { buildTile } from '../src/render/tileBuilder';
+import type { HillProfile } from '../src/core/hills';
+import { T } from '../src/core/tiles';
 import { THEMES } from '../src/themes/themes';
 import { WEATHER_LABEL, weatherOrder } from '../src/ui/weather';
 import * as THREE from 'three/webgpu';
@@ -89,29 +93,41 @@ for (const t of THEMES) {
   ok(weatherOrder(t.ownWeather, false).join() === 'rain,snow,sun', `${t.id}: ?ar=base volta à ordem de antes`);
 }
 
-const { w, h, cols, rows } = PLUME, W = cols * w, a = bakePlume(), b = bakePlume();
-ok(a.length === W * rows * h * 4, 'tamanho da folha');
-ok(a.every((v, i) => v === b[i]), 'a mesma semente dá a mesma folha');
-const at = (f: number, x: number, y: number) => a[((Math.floor(f / cols) * h + y) * W + (f % cols) * w + x) * 4 + 3];
-const step = (f: number, g: number) => {
-  let s = 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) s += Math.abs(at(f, x, y) - at(g, x, y));
-  return s / (w * h);
-};
-const last = cols * rows - 1;
-let inner = 0;
-for (let f = 0; f < last; f++) inner = Math.max(inner, step(f, f + 1));
-ok(step(last, 0) <= inner * 1.1, `o ciclo fecha sem salto (${step(last, 0).toFixed(2)} contra ${inner.toFixed(2)} entre quadros vizinhos)`);
-for (let f = 0; f <= last; f++) {
-  let edge = 0, body = 0;
-  for (let y = 0; y < h; y++) {
-    edge = Math.max(edge, at(f, 0, y), at(f, w - 1, y));
-    for (let x = 0; x < w; x++) body = Math.max(body, at(f, x, y));
+// Fumaça: a boca fica logo acima do tijolo em toda era, também na casa que está num morro. Até 23/12/2026 a troca de era multiplicava a
+// altura inteira, e a coluna nascia no ar. O oráculo mede a geometria do telhado; a terceira era tem mastro, que não é chaminé.
+const lib = new Lib();
+let mouths = 0, uphill = 0;
+const hill: HillProfile = { stage: 2, landform: 'Encosta', shoulders: [0.49, 0.46, 0.3, 0.17, 0.22, 0.24], rims: [0.31, 0, 0, 0, 0, 0] };
+for (const t of THEMES) {
+  lib.applyTheme(t);
+  for (let era = 0; era < 3; era++) {
+    lib.setEra(era);
+    lib.houseMeta.forEach((m, i) => {
+      if (!m.chimney) return;
+      const [cx, cy, cz] = m.chimney, p = lib.geos.get(`roof:${i}`)!.getAttribute('position');
+      let brick = -1;
+      for (let k = 0; k < p.count; k++) if (Math.hypot(p.getX(k) - cx, p.getZ(k) - cz) < 0.035) brick = Math.max(brick, p.getY(k));
+      for (const floor of [0, 0.5]) {
+        const gap = lib.chimTop([0, floor + cy, 0, i, cy], 0) - floor - brick;
+        ok(Math.abs(gap) < 0.025, `${t.id}, era ${era}, casa ${i}, piso ${floor}: a boca está a ${gap.toFixed(3)} do tijolo`);
+        mouths++;
+      }
+    });
   }
-  for (let x = 0; x < w; x++) edge = Math.max(edge, at(f, x, h - 1));
-  ok(edge === 0, `quadro ${f}: beira limpa (o vizinho da folha não vaza)`);
-  ok(body > 60, `quadro ${f}: tem fumaça`);
+  // A altura da casa que a peça devolve é mesmo a parte acima do piso dela.
+  for (let seed = 1; seed <= 12; seed++) {
+    const b = buildTile([T.Village, T.Village, T.Village, T.Village, T.Grass, T.Village], seed, t, { detail: 1, houses: lib.houseMeta, continuous: true, hill });
+    const walls = b.decos.filter((d) => d.key.startsWith('wall:'));
+    ok(b.chimneys.length % CHIM === 0, `${t.id}: lista de chaminés inteira`);
+    for (let i = 0; i < b.chimneys.length; i += CHIM) {
+      const floor = b.chimneys[i + 1] - b.chimneys[i + 4];
+      const near = walls.filter((w) => w.key === `wall:${b.chimneys[i + 3]}`).sort((p, q) => Math.hypot(p.x - b.chimneys[i], p.z - b.chimneys[i + 2]) - Math.hypot(q.x - b.chimneys[i], q.z - b.chimneys[i + 2]))[0];
+      ok(!!near && Math.abs(near.y - floor) < 0.03, `${t.id}, semente ${seed}: piso ${floor.toFixed(3)} contra ${near?.y.toFixed(3)} da parede`);
+      if (floor > 0.01) uphill++;
+    }
+  }
 }
+ok(mouths > 100 && uphill > 20, `há o que conferir (${mouths} bocas, ${uphill} casas em morro)`);
 
 if (fails) process.exit(1);
 console.log('clima-ar: ok');

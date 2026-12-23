@@ -11,7 +11,7 @@
 | Nevasca | Inverno Nórdico, no lugar da neve | faixa mais larga e rápida, neve quase na horizontal, ar branco junto ao chão |
 | Areia | Egito e Capadócia | nuvem baixa cor da areia do lugar, chão e telhados empoeirados |
 | Neblina | Nova Inglaterra | banco rasteiro: telhados e copas ficam de fora |
-| Fumaça | todos | uma coluna por chaminé acesa, com luz por três lados; mais chaminés no frio e à noite |
+| Fumaça | todos | uma coluna de volutas por chaminé acesa, clara do lado do sol; mais chaminés no frio e à noite |
 
 - **No botão de clima**, o clima do lugar vem primeiro (`Theme.ownWeather`, `src/ui/weather.ts`). A travessia leva de 35 a 70 segundos, conforme o tamanho da ilha; depois o chão seca ou derrete.
 - **O som segue a frente**: chega com ela, fica mais forte quando passa sobre o ponto para onde a câmera olha e vai embora.

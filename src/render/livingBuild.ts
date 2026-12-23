@@ -7,6 +7,7 @@ import { gardenStudy } from './boardClarity';
 import { edgeMid } from '../core/hex';
 import { T } from '../core/tiles';
 import type { Stages } from '../core/living';
+import { CHIM } from './chimneys';
 import type { Deco, TileBuild } from './tileBuilder';
 import { trackDist } from './towTrack';
 
@@ -103,14 +104,17 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
   // A chaminé sobe com a casa dela (a parede mais próxima), com a mesma altura da parede.
   if (town) {
     const walls = tile.decos.filter((d) => d.key.startsWith('wall:'));
-    for (let i = 0; i + 3 < tile.chimneys.length; i += 4) {
+    for (let i = 0; i + CHIM <= tile.chimneys.length; i += CHIM) {
       let near: Deco | null = null, nd = Infinity;
       for (const w of walls) {
         const dd = Math.hypot(w.x - tile.chimneys[i], w.z - tile.chimneys[i + 2]);
         if (dd < nd) (nd = dd), (near = w);
       }
       // A cota da chaminé é absoluta (piso da casa + altura própria): só a parte acima do piso cresce, senão a fumaça sai solta em patamar.
-      if (near) tile.chimneys[i + 1] = near.y + (tile.chimneys[i + 1] - near.y) * houseGrowth(near.x, near.z, town)[0];
+      if (!near) continue;
+      const grown = houseGrowth(near.x, near.z, town)[0];
+      tile.chimneys[i + 1] = near.y + (tile.chimneys[i + 1] - near.y) * grown;
+      tile.chimneys[i + 4] *= grown;
     }
   }
   // Celeiro (estágios 2 e 3) no eixo do primeiro setor de plantação com o chão livre: as plantas sob ele cedem lugar, e ele olha
