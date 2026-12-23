@@ -493,7 +493,9 @@ export class Town {
     const { x, z } = w;
     if (this.wetAt(x, z)) return true;
     if (this.fair && Math.hypot(this.fair.x - x, this.fair.z - z) < FAIR.reach) return false;
-    return Math.random() < DAY[this.hour ?? 'dia'].stay + (this.season === 3 && this.hour !== 'noite' ? WINTER_STAY : 0);
+    // Fora da noite sempre há quem saia: a soma com o inverno não chega a 1.
+    const { stay } = DAY[this.hour ?? 'dia'];
+    return Math.random() < (this.hour === 'noite' ? stay : Math.min(0.92, stay + (this.season === 3 ? WINTER_STAY : 0)));
   }
 
   /** Feira do meio-dia: de tempos em tempos a vila se junta em volta de uma banca, de um poço ou da estação. */

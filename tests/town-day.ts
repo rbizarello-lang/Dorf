@@ -56,6 +56,8 @@ for (const theme of THEMES) {
   Object.assign(life.focus, { x: mid.x, z: mid.y, dist: 20 });
   assert(town.day, 'a leva 2 é o padrão');
   life.sync(board);
+  // A estação travada do tema (inverno no Nórdico); nos outros, a primavera ou a de `TOWN_SEASON`.
+  town.season = Number(process.env.TOWN_SEASON ?? theme.season ?? 0);
 
   const last = new Map<object, [number, number]>();
   /** Adianta o mundo e confere que ninguém salta nem some de repente à vista. */
@@ -114,6 +116,8 @@ for (const theme of THEMES) {
   run(60);
   run(80, () => ((dusk += out().length), looks++));
   dusk = Math.round(dusk / looks);
+  run(60);
+  assert(out().length > 6, `${theme.id}: ninguém na rua no fim do entardecer`);
   assert(dusk > 6 && dusk < busy * 0.5, `${theme.id}: entardecer com ${dusk} de ${busy} na rua`);
   hour('night', 1);
   run(90);
