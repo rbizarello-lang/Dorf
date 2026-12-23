@@ -20,6 +20,8 @@ export interface Script {
   /** Jogadas já feitas quando o vídeo começa. */
   prefix: readonly MoveRec[];
   tod: TimeOfDay;
+  /** Gravação que começou no meio da passagem entre dia e noite: segundos desde o começo dela. */
+  passageAge?: number;
   /** Eventos em ordem de tempo. */
   events: readonly TakeEvent[];
   /** Uma pose por quadro: o vídeo tem esse número de quadros. */
@@ -72,7 +74,8 @@ export async function renderVideo(world: World, s: Script, o: RenderOptions, pic
   world.setQuality(o.quality);
   world.setFixedSize({ w: o.size.width, h: o.size.height, ratio: o.supersample });
   world.setTheme(s.theme, game.board);
-  world.setTimeOfDay(s.tod, true);
+  if (s.passageAge) world.resumePassage(s.tod, s.passageAge);
+  else world.setTimeOfDay(s.tod, true);
   // O clima do vídeo é só o dos eventos: o que estiver passando no jogo sai na hora.
   world.clearWeather();
   world.showSlots = s.gameUi;

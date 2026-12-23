@@ -227,7 +227,9 @@ Prancha: `egito-nova-inglaterra.jpg` (antes à esquerda: os dois temas de dia e 
 
 **Preferência guardada** numa hora que saiu vira a mais perto: amanhecer, aurora e dourada abrem de dia; entardecer abre de noite. O jogo abre já na hora guardada, sem a passagem. `?time=` segue aceitando as seis, para as capturas e a mesa de ajuste.
 
-**A vila** vive as horas do caminho (`World.hour`): tarde e entardecer na ida, manhã na volta. Como 24 s não bastam para a volta com lanternas nem para a saída para o trabalho, ela segue 45 s no entardecer já de noite e 90 s na manhã já de dia. Os bichos do fim da tarde e a música acompanham.
+**A vila** vive as horas do caminho (`World.hour`): tarde e entardecer na ida, manhã na volta. Como 24 s não bastam para a volta com lanternas nem para a saída para o trabalho, ela segue 45 s no entardecer já de noite e 90 s na manhã já de dia. A música acompanha. Os bichos do fim da tarde (veado, alce, raposa, lobo-guará, camelo) aparecem por pouco mais de um minuto a cada anoitecer, e esse passou a ser o único momento deles.
+
+**Foto e gravação.** Com a foto pausada (Espaço) a luz para junto, para dar tempo de escolher o instante do entardecer; `L` nessa hora troca de vez. A gravação que começa no meio da passagem guarda onde ela estava (`Script.passageAge`).
 
 **A luz do amanhecer, da aurora e do pôr do sol** foi refeita antes do pedido e serve agora à passagem. Volta com `?poente=base`. Elas saíam cinza e lavadas porque tinham metade da luz direta do dia e a bruma e a névoa inteiras; o dia e a hora dourada já haviam ganhado a contraluz forte, elas não. Medido na Holanda:
 

@@ -1057,6 +1057,12 @@ export class World {
   setTimeOfDay(tod: TimeOfDay, instant = false) {
     this.skyDriver.setTimeOfDay(tod, instant);
   }
+  get passageAge() {
+    return this.skyDriver.passageAge;
+  }
+  resumePassage(tod: TimeOfDay, age: number) {
+    this.skyDriver.resumePassage(tod, age);
+  }
   /** `?estacao=`: ver `SkyDriver.seasonForce`. */
   get seasonForce() {
     return this.skyDriver.seasonForce;
@@ -3761,7 +3767,8 @@ export class World {
     this.skyDriver.stepWeather(dt);
     if (this.sluiceFx.length) this.tickSluiceFx(dt);
     if (this.ascents.waiting) this.ascents.tickAscents(dt);
-    this.skyDriver.stepSky(realDt);
+    // A foto pausada segura também a luz: a dourada e o entardecer são passagem, e só assim dá para escolher o instante.
+    this.skyDriver.stepSky(this.timeScale === 0 ? 0 : realDt);
     this.voidU.radius.value += (this.voidGoal - this.voidU.radius.value) * Math.min(1, realDt / 1.2);
     RANGE.ring.value.set(this.voidU.center.value.x, this.voidU.center.value.y, this.voidU.radius.value + this.ringLead, 10);
     if (this.maquete && this.mini.base) {

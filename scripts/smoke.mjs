@@ -94,7 +94,7 @@ const cases = [
   { name: 'celular-webgl', q: 'celular=1&theme=holanda&seed=5&auto=8&quality=high&webgl', backend: 'webgl2', tiles: 9, celular: true, page: { viewport: { width: 390, height: 664 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true } },
   // No WebGL2 (a partida custa ~25 s por caso no SwiftShader) Alta e Ultra entram pela troca ao vivo,
   // que também cobre a mudança de nível com a partida aberta. Troca: qualidade pelo menu do botão e
-  // hora pelo botão de hora (ciclo dawn, aurora, day, golden, dusk, night).
+  // hora pelo botão de hora (dia e noite, com a passagem entre os dois).
   // Ultra (cascatas de sombra): ir e voltar no zoom não compila programa novo. O `CSMShadowNode` do three montava uniformes novos para
   // cada material e o id deles entrava no texto do shader: 40 programas no primeiro zoom e 18 a cada ida e volta (`stableCsm.ts`).
   { name: 'ultra-zoom-webgl', q: 'theme=holanda&seed=7&auto=24&quality=ultra&mode=zen&viva=1&webgl', backend: 'webgl2', tiles: 25, zoomUltra: true },

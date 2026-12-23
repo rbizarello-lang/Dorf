@@ -77,6 +77,7 @@ const ALL = [
   ['terminus'],
   ['aves'],
   ['ritmo'],
+  ['passagem'],
   ['eggs'],
   ['video'],
   ['legibility'],

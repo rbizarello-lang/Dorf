@@ -623,6 +623,24 @@ export class SkyDriver {
     this.stepSky(0);
   }
 
+  /** Há quantos segundos corre a passagem entre dia e noite (0 = nenhuma): a gravação guarda para o vídeo começar com a mesma luz. */
+  get passageAge() {
+    return this.passage?.age ?? 0;
+  }
+  /** Põe na hora a luz de `tod` como estava a `age` segundos do começo da passagem (vídeo que começa no meio dela). */
+  resumePassage(tod: TimeOfDay, age: number) {
+    const was = this.fade;
+    this.setTimeOfDay(tod === 'day' ? 'night' : 'day', true);
+    this.fade = true;
+    this.setTimeOfDay(tod);
+    this.fade = was;
+    if (!this.passage) return;
+    // Luz já chegada (a vila ainda na última hora): desenha o fim da passagem antes, porque depois dele o céu só se aproxima do alvo.
+    this.passage.age = Math.min(age, PASSAGE - 1e-6);
+    this.stepSky(0);
+    this.passage.age = age;
+  }
+
   stepSky(dt: number) {
     const a = this.sky;
     let b = this.skyTarget;

@@ -37,7 +37,8 @@ export function skyButtons(h: SkyButtonsHost) {
   function cycleTime() {
     // Só dia e noite (23/12/2026): amanhecer e entardecer são a passagem entre os dois (`PASSAGE_STOPS`).
     const next = restHour(world.timeOfDay) === 'day' ? 'night' : 'day';
-    world.setTimeOfDay(next);
+    // Com a foto pausada a luz não anda: a troca é na hora.
+    world.setTimeOfDay(next, world.timeScale === 0);
     setTimeLabel(next);
     syncHour();
     store.set('time', next);
