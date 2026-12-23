@@ -27,19 +27,26 @@ const HOUSES_BEFORE: HouseKind[] = [
     { weight: 0.08, body: 'tall', roof: 'steep', walls: ['#9a3b2e', '#b8863a', '#2f4a5c', '#d8c8a8', '#6b3a2e'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: true, minor: true },
 ];
 
-/** Os telhados de madeira grisalha, turfa seca e tábua vermelha desbotada: os quase pretos faziam da vila uma mancha sobre a neve. */
+/**
+ * Telhas de madeira avermelhada, telha de barro e turfa cor de palha: o que separa a casa da neve de longe é o matiz quente. Os quase
+ * pretos (`ROOFS_BEFORE`) faziam da vila uma mancha, e os grisalhos (`ROOFS_GRAY`) sumiam no azul da sombra.
+ */
 const HOUSES: HouseKind[] = [
   // Stuga: troncos e turfa no Vilarejo, depois a tábua vermelha (falu) de moldura branca. Telhado de uma família só, quente
   // contra a neve fria: tabuinha alcatroada (marrom quase preto), um vermelho de telha e o branco raro.
-  { weight: 0.32, body: 'cottage', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#8c4a2c', '#6b3a2e', '#b8863a', '#d6ad55', '#d8c8a8', '#c9a77c'], roofs: ['#877b6e', '#75706a', '#968a7a', '#9c5444', '#857466', '#f4f7fb'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra' },
+  { weight: 0.32, body: 'cottage', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#8c4a2c', '#6b3a2e', '#b8863a', '#d6ad55', '#d8c8a8', '#c9a77c'], roofs: ['#9c6448', '#855442', '#ab7450', '#b04a34', '#905a44', '#f4f7fb'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra' },
   // Casa longa de troncos e turfa (dos vikings ao século XIX): relva no telhado inteiro e a fumaça pela cumeeira.
-  { weight: 0.3, body: 'long', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630', '#b89870'], roofs: ['#96906a', '#a49c72', '#878260', '#9a946e'], trim: '#4a3626', trimStyle: 'laft', chimney: true },
-  { weight: 0.16, body: 'long', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#7a2e24', '#d8c8a8', '#b8863a', '#d6ad55'], roofs: ['#877b6e', '#9c5444', '#75706a', '#94887a', '#968a7a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra' },
+  { weight: 0.3, body: 'long', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630', '#b89870'], roofs: ['#a8935a', '#b5a066', '#9a8650', '#ae9a5e'], trim: '#4a3626', trimStyle: 'laft', chimney: true },
+  { weight: 0.16, body: 'long', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#7a2e24', '#d8c8a8', '#b8863a', '#d6ad55'], roofs: ['#9c6448', '#b04a34', '#855442', '#a46c4e', '#ab7450'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra' },
   // Casa de troncos e turfa com o estabur encostado; a casa de mercador de Bergen, estreita e alta, que no Vilarejo é o loft de
   // troncos. (A chaminé fica: tirá-la mudaria os sorteios da peça e o antes e depois de `?arquitetura=base` sairia em outra vila.)
-  { weight: 0.1, body: 'annex', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630'], roofs: ['#96906a', '#a49c72', '#878260', '#9a946e'], trim: '#4a3626', trimStyle: 'laft', chimney: true, minor: true },
-  { weight: 0.08, body: 'tall', roof: 'steep', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#b8863a', '#d6ad55', '#d8c8a8', '#6b3a2e'], roofs: ['#877b6e', '#9c5444', '#75706a', '#968a7a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra', minor: true },
+  { weight: 0.1, body: 'annex', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630'], roofs: ['#a8935a', '#b5a066', '#9a8650', '#ae9a5e'], trim: '#4a3626', trimStyle: 'laft', chimney: true, minor: true },
+  { weight: 0.08, body: 'tall', roof: 'steep', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#b8863a', '#d6ad55', '#d8c8a8', '#6b3a2e'], roofs: ['#9c6448', '#b04a34', '#855442', '#ab7450'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra', minor: true },
 ];
+/** Os telhados grisalhos da leva 2 (`?neve=base`). */
+const ROOFS_GRAY = [['#877b6e', '#75706a', '#968a7a', '#9c5444', '#857466', '#f4f7fb'], ['#96906a', '#a49c72', '#878260', '#9a946e'], ['#877b6e', '#9c5444', '#75706a', '#94887a', '#968a7a'], ['#96906a', '#a49c72', '#878260', '#9a946e'], ['#877b6e', '#9c5444', '#75706a', '#968a7a']];
+/** O chão da vila na neve: pisado azulado entre as casas, caminhos e ruas mais fundos, neve fofa nos quintais e terra e palha à porta. No inverno não há horta. */
+const VILLAGE_GROUND: NonNullable<Theme['villageGround']> = { base: '#d3dde8', yard: '#fbfdff', path: '#8ea3c0', pave: '#c0cddc', litter: ['#7d6450', '#b79a5c'], cover: 0.02, tuft: 0.12, tread: 0.95, beds: false };
 /** Os mesmos tipos com os telhados escuros de antes (`?paleta=base`). */
 const ROOFS_BEFORE = [['#4a3c32', '#3c3029', '#56463a', '#8a3a2a', '#4e3e34', '#f4f7fb'], ['#6e6a48', '#7a7450', '#625e40', '#74704c'], ['#4a3c32', '#8a3a2a', '#3c3029', '#5a4a3c', '#56463a'], ['#6e6a48', '#7a7450', '#625e40', '#74704c'], ['#4a3c32', '#8a3a2a', '#3c3029', '#56463a']];
 
@@ -58,14 +65,13 @@ export const inverno: Theme = {
   sun: '#fff1e0',
   sunIntensity: 2.0,
   sunDir: [-0.4, 0.75, -0.55],
-  diorama: { key: 1.15, fill: 0.85, lamps: 0.5 },
+  // Sol forte: com 1,15 a neve saía cinza (L* 72); com 1,7 ela chega a L* 80. Com 1,95 a encosta de frente para o sol estourava.
+  diorama: { key: 1.7, fill: 1, lamps: 0.5 },
   hemiSky: '#eef4ff',
   hemiGround: '#8f9aa8',
   hemiIntensity: 1.45,
   ground: ['#eef3f7', '#dfe7ee', '#d2e0ea', '#e4e7ea', '#e6eef4', '#eef3f7'],
-  // A vila na neve: chão pisado azulado entre as casas, caminhos e ruas mais fundos, neve fofa nos quintais e terra e palha à porta.
-  // No inverno não há horta.
-  villageGround: { base: '#c3d0de', yard: '#fbfdff', path: '#7e93b0', pave: '#b4c2d2', litter: ['#7d6450', '#b79a5c'], cover: 0.02, tuft: 0.12, tread: 0.95, beds: false },
+  villageGround: VILLAGE_GROUND,
   side: '#6b7a8a',
   sideDark: '#3b4654',
   water: '#2e5f78',
@@ -222,6 +228,8 @@ export const inverno: Theme = {
   atmos: { haze: 1.4, hazeColor: '#d5e4f2', wind: 0.9, filter: [0.94, 0.98, 1.06] },
   season: 3,
   fieldSnow: 0.03,
+  roofSnow: 1,
+  neveBefore: { diorama: { key: 1.15, fill: 0.85, lamps: 0.5 }, houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_GRAY[i] })), villageGround: { ...VILLAGE_GROUND, base: '#c3d0de', path: '#7e93b0', pave: '#b4c2d2' }, roofSnow: undefined },
   // Gelo no próprio chão do lago (05/12/2026): manchas de gelo limpo e leitoso, rachaduras e neve soprada, contínuas de peça em
   // peça; poucos buracos, em volta das tendas, com o pescador ao lado. `?gelo=base` volta ao lago de lâmina e à moita de antes.
   // Segunda rodada (22/12/2026): azul-turquesa médio, sempre um degrau mais claro que o rio (água é borda estrita: os dois não se confundem).

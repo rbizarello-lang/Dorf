@@ -736,6 +736,8 @@ export interface Theme {
    * tira a troca de cor dos marcos que o tema não tinha.
    */
   coresBefore?: { animals?: string[]; fauna?: Partial<Record<AnimalKind, string[]>>; ground?: Partial<Record<GroundKit, string[]>>; racks?: [string, string]; markTints?: null };
+  /** O que o tema usava antes da leva 5 do estudo visual 4 (neve e telhados do Inverno); `?neve=base` o devolve (`restoreSnow`). */
+  neveBefore?: Partial<Pick<Theme, 'diorama' | 'houses' | 'villageGround' | 'roofSnow'>>;
   side: string;
   sideDark: string;
   water: string;
@@ -1137,6 +1139,8 @@ export interface Theme {
   };
   /** Quanto da neve de inverno cobre as parcelas de plantação (1 = tudo, o padrão; 0 = nada). O lago congelado usa um valor baixo: o gelo azul não some sob a neve. */
   fieldSnow?: number;
+  /** Neve contida nos telhados (0 a 1; ausente = 0, o véu branco de sempre): no tema que vive no inverno, a cor da telha é que separa a casa da neve. */
+  roofSnow?: number;
   /** Trava a paisagem numa estação (0 primavera, 1 verão, 2 outono, 3 inverno). A pontuação usa `rules.seasonLock`. */
   season?: 0 | 1 | 2 | 3;
   /**
