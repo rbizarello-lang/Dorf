@@ -38,6 +38,47 @@ export const SEASON_FADE = 5;
 /** Hora em fusão: segundos reais da troca inteira (a hora segue o tempo real, invariante 13). */
 export const HOUR_FADE = 8;
 
+/**
+ * Dia e noite (pedido do Roger, 23/12/2026): quem joga escolhe só um dos dois; amanhecer, hora dourada e entardecer são a passagem.
+ * `restHour` diz de que lado fica cada hora (valor guardado de antes do corte, `?time=` das capturas).
+ */
+export type RestHour = 'day' | 'night';
+export const REST_HOURS: readonly RestHour[] = ['day', 'night'];
+export const restHour = (tod: string): RestHour => (tod === 'dusk' || tod === 'night' ? 'night' : 'day');
+
+/** A passagem inteira, em segundos reais, e as horas por onde a luz passa (`at`: fração da passagem em que ela chega a cada uma). */
+export const PASSAGE = 24;
+export const PASSAGE_STOPS: Record<RestHour, readonly { hour: 'dawn' | 'golden' | 'dusk'; at: number }[]> = {
+  night: [{ hour: 'golden', at: 0.3 }, { hour: 'dusk', at: 0.65 }],
+  day: [{ hour: 'dawn', at: 0.5 }],
+};
+/**
+ * Depois que a luz chega, a vila e os bichos seguem mais um pouco na última hora da passagem (segundos): a volta para casa com lanternas
+ * já no escuro, a saída para o trabalho já de dia. Sem isso a rotina de `townDay.ts` não caberia nos 24 s.
+ */
+export const PASSAGE_LINGER: Record<RestHour, number> = { night: 45, day: 90 };
+
+/** Em que trecho da passagem a luz está (`leg`: 0 = do céu de partida à primeira hora) e quanto dele já andou, parando de leve em cada hora. */
+export function passageAt(to: RestHour, u: number): { leg: number; k: number } {
+  const stops = PASSAGE_STOPS[to], x = Math.min(1, Math.max(0, u));
+  let leg = 0;
+  while (leg < stops.length && x >= stops[leg].at) leg++;
+  const from = leg ? stops[leg - 1].at : 0, end = leg < stops.length ? stops[leg].at : 1, t = (x - from) / (end - from);
+  return { leg, k: t * t * (3 - 2 * t) };
+}
+
+/** Hora em que a vila e os bichos vivem `age` segundos depois do começo da passagem. A troca é no meio do caminho entre duas horas da luz. */
+export function passageHour(to: RestHour, age: number): RestHour | 'dawn' | 'golden' | 'dusk' {
+  if (age >= PASSAGE + PASSAGE_LINGER[to]) return to;
+  const stops = PASSAGE_STOPS[to], u = age / PASSAGE;
+  let hour: RestHour | 'dawn' | 'golden' | 'dusk' = to === 'day' ? 'night' : 'day', before = 0;
+  for (const s of stops) {
+    if (u >= (before + s.at) / 2) hour = s.hour;
+    before = s.at;
+  }
+  return hour;
+}
+
 /** Curva das trocas (smootherstep): começa e termina parada, sem quina nas pontas. */
 export function fadeEase(u: number): number {
   const x = Math.min(1, Math.max(0, u));

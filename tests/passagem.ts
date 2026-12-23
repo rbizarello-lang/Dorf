@@ -1,0 +1,99 @@
+// Passagem entre dia e noite no `SkyDriver` de verdade, sem navegador: a luz não salta, termina no céu escolhido, a hora vivida segue a
+// ordem, e a gravação que começa no meio dela (`resumePassage`) reencontra a mesma luz. A conta dos trechos fica em `tests/ritmo.ts`.
+import * as THREE from 'three/webgpu';
+import { PASSAGE, PASSAGE_LINGER } from '../src/core/worldRhythm';
+import { SkyDriver } from '../src/render/skyDriver';
+import { THEMES } from '../src/themes/themes';
+import type { Theme } from '../src/themes/types';
+
+let fails = 0;
+const ok = (c: boolean, msg: string) => {
+  if (!c) {
+    fails++;
+    if (fails < 40) console.error('FALHOU:', msg);
+  }
+};
+
+/** O mundo que o `SkyDriver` pede, só com o que `applySky` escreve. */
+function driver(theme: Theme) {
+  const mat = () => ({ color: new THREE.Color(), opacity: 1 });
+  const colors = ['bg', 'sky', 'fill', 'landDim', 'line', 'deep', 'shallow'];
+  const voidU = new Proxy({} as Record<string, unknown>, { get: (t, k: string) => (t[k] ??= { value: colors.includes(k) ? new THREE.Color() : 0 }) });
+  const host = {
+    theme, scene: { background: null }, board: null, quality: 'high', life: { phase: 'dia' }, sprites: {}, rig: { target: { x: 0, z: 0 }, dist: 10 },
+    eggLayer: { sky: { k: 0, aurora: 0 }, skyOver: (s: unknown) => s }, voidU, slotMat: mat(), stampMat: mat(), inflMat: mat(),
+    sun: { color: new THREE.Color(), intensity: 0 }, env: { update() {} }, fluid: false, miniHaze: 1, hoverLight: 0,
+    hasTile: () => true, heightAt: () => 0, riseAt: () => 0, rangeFoot() {}, updateWells() {}, redrawShadow() {},
+  };
+  const d = new SkyDriver(host as unknown as ConstructorParameters<typeof SkyDriver>[0]);
+  d.fade = true;
+  d.setThemeSky(theme);
+  return d;
+}
+type Lit = { sky: { bg: THREE.Color; sun: THREE.Color; hemiSky: THREE.Color; sunDir: THREE.Vector3; sunI: number; key?: number; hemiI: number; night: number; haze: number } };
+const light = (d: SkyDriver) => {
+  const s = (d as unknown as Lit).sky, n = s.sunDir.clone().normalize();
+  return [...s.bg.toArray(), ...s.sun.toArray(), ...s.hemiSky.toArray(), ...n.toArray(), (s.sunI * (s.key ?? 1)) / 5, s.hemiI / 3, s.night, s.haze * 10];
+};
+const gap = (a: number[], b: number[]) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
+const still = (theme: Theme, tod: 'day' | 'night') => {
+  const d = driver(theme);
+  d.setTimeOfDay(tod, true);
+  return light(d);
+};
+
+const DT = 1 / 30;
+for (const theme of THEMES) {
+  const d = driver(theme);
+  d.setTimeOfDay('day', true);
+  for (const to of ['night', 'day'] as const) {
+    d.setTimeOfDay(to);
+    ok(d.timeOfDay === to, `${theme.id}: a escolha vale na hora`);
+    const hours: string[] = [];
+    let last = light(d), jump = 0;
+    for (let t = 0; t < PASSAGE + PASSAGE_LINGER[to] + 1; t += DT) {
+      d.stepSky(DT);
+      const now = light(d);
+      jump = Math.max(jump, gap(last, now));
+      last = now;
+      if (hours[hours.length - 1] !== d.hour) hours.push(d.hour);
+    }
+    ok(jump < 0.04, `${theme.id}: a luz salta ${jump.toFixed(3)} num quadro a caminho de ${to}`);
+    ok(gap(last, still(theme, to)) < 1e-3, `${theme.id}: a passagem não termina na luz de ${to}`);
+    ok(hours.join() === (to === 'night' ? 'day,golden,dusk,night' : 'night,dawn,day'), `${theme.id}: horas ${hours.join()}`);
+  }
+}
+
+const theme = THEMES[0];
+for (const to of ['night', 'day'] as const) {
+  for (const age of [5, 13, PASSAGE + 10]) {
+    // Quem grava no meio da passagem e o vídeo refeito a partir da idade dela veem a mesma luz e a mesma hora, e seguem juntos.
+    const live = driver(theme), film = driver(theme);
+    live.setTimeOfDay(to === 'day' ? 'night' : 'day', true);
+    live.setTimeOfDay(to);
+    for (let t = 0; t < age; t += DT) live.stepSky(DT);
+    film.resumePassage(to, live.passageAge);
+    ok(live.passageAge > 0 && gap(light(live), light(film)) < 1e-3 && live.hour === film.hour, `gravação aos ${age} s a caminho de ${to}: luz ou hora diferente`);
+    for (let i = 0; i < 90; i++) for (const d of [live, film]) d.stepSky(DT);
+    ok(gap(light(live), light(film)) < 1e-3 && live.hour === film.hour, `gravação aos ${age} s a caminho de ${to}: separa depois`);
+  }
+}
+
+// Apertar no meio vai direto (uma troca só, sem hora do caminho); passo zero (foto pausada) não anda.
+const d = driver(theme);
+d.setTimeOfDay('day', true);
+d.setTimeOfDay('night');
+for (let t = 0; t < 10; t += DT) d.stepSky(DT);
+const paused = light(d);
+for (let i = 0; i < 30; i++) d.stepSky(0);
+ok(gap(paused, light(d)) === 0, 'a luz anda com passo zero');
+d.setTimeOfDay('day');
+ok(d.hour === 'day' && d.passageAge === 0, 'apertar no meio devia ir direto');
+for (let t = 0; t < 9; t += DT) d.stepSky(DT);
+ok(gap(light(d), still(theme, 'day')) < 1e-3, 'a volta direta não termina no dia');
+
+if (fails) {
+  console.error(`passagem: ${fails} falha(s)`);
+  process.exit(1);
+}
+console.log('passagem entre dia e noite ok');

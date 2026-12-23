@@ -218,3 +218,31 @@ Tentado e descartado: no Egito, areia terracota (peso maior que o da ilha) e are
 Sem medida em GPU real nem imagem em WebGPU.
 
 Prancha: `egito-nova-inglaterra.jpg` (antes à esquerda: os dois temas de dia e a Nova Inglaterra à noite).
+
+# Leva 9: só dia e noite, com a luz das outras horas na passagem
+
+23/12/2026, pedido do Roger: "dia e noite bastam; amanhecer, entardecer, etc, se tornam apenas transições entre dia e noite". Só aparência: regras e saves iguais.
+
+**O botão** (`L` ou ☀) alterna Dia e Noite. A luz leva 24 s: do dia ela passa pela hora dourada (aos 7 s) e pelo entardecer (aos 16 s) até a noite; da noite, pelo amanhecer (aos 12 s) até o dia. A aurora fica de fora do caminho, porque é quase igual ao amanhecer. Apertar de novo no meio leva direto ao outro lado, em 8 s. O filme da partida oferece os mesmos dois.
+
+**Preferência guardada** numa hora que saiu vira a mais perto: amanhecer, aurora e dourada abrem de dia; entardecer abre de noite. O jogo abre já na hora guardada, sem a passagem. `?time=` segue aceitando as seis, para as capturas e a mesa de ajuste.
+
+**A vila** vive as horas do caminho (`World.hour`): tarde e entardecer na ida, manhã na volta. Como 24 s não bastam para a volta com lanternas nem para a saída para o trabalho, ela segue 45 s no entardecer já de noite e 90 s na manhã já de dia. A música acompanha. Os bichos do fim da tarde (veado, alce, raposa, lobo-guará, camelo) aparecem por pouco mais de um minuto a cada anoitecer, e esse passou a ser o único momento deles.
+
+**Foto e gravação.** Com a foto pausada (Espaço) a luz para junto, para dar tempo de escolher o instante do entardecer; `L` nessa hora troca de vez. A gravação que começa no meio da passagem guarda onde ela estava (`Script.passageAge`).
+
+**A luz do amanhecer, da aurora e do pôr do sol** foi refeita antes do pedido e serve agora à passagem. Volta com `?poente=base`. Elas saíam cinza e lavadas porque tinham metade da luz direta do dia e a bruma e a névoa inteiras; o dia e a hora dourada já haviam ganhado a contraluz forte, elas não. Medido na Holanda:
+
+| Hora | Sol na luz e na sombra | Sol em `U.sunDir` (luz de pintor, −14°) | Força do sol |
+|---|---|---|---|
+| amanhecer | 13° → 26° | −1° → 12° | 1,82 → 3,83 |
+| aurora | 8° → 24° | −6° → 10° | 1,97 → 4,14 |
+| pôr do sol | 18° → 25° | 4° → 11° | 2,40 → 5,77 |
+
+Agora é contraluz lateral como no dia, do lado oposto de manhã, com céu mais frio, bruma a 40 ou 45% e névoa a 40 a 60%. O azimute é o mesmo em todo tema, de propósito.
+
+**Testes:** `ritmo` cobra a ordem das horas, a passagem sem salto e o tempo que a vila tem em cada uma; `themes` cobra `U.sunDir` acima de 9° e luz direta forte nas três horas.
+
+Sem malha, textura ou passada nova. Sem medida em GPU real nem imagem em WebGPU. Fica como dívida: a luz direta e a sombra não levam os 14° da luz de pintor, e a água e a bruma levam.
+
+Pranchas: `passagem.jpg` (dia, dourada, entardecer, noite, amanhecer e dia, na Holanda) e `poente.jpg` (antes à esquerda).
