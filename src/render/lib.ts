@@ -4098,13 +4098,13 @@ export class Lib {
     return this.geos.get(key) ?? null;
   }
 
-  private feet = new Map<number, WeakMap<THREE.BufferGeometry, Foot>>();
+  private feet = new Map<string, WeakMap<THREE.BufferGeometry, Foot>>();
   /** Pegada do kit na altura das pernas de quem passa (`walkGrid.ts`): copa alta e telhado não barram ninguém. `side` mede só um lado do meio (os pilares de um portal);
    * `sy` é a escala em pé da peça: a copa da macieira anã do pomar fica na altura da cabeça e barra. */
   foot(key: string, side: -1 | 0 | 1 = 0, sy = 1): Foot {
     const geo = this.geo(key);
     if (!geo) return null;
-    const high = Math.max(FOOT_HIGH, Math.round((HEAD * 100) / sy) / 100), id = high * 10 + side;
+    const high = Math.max(FOOT_HIGH, Math.round((HEAD * 100) / sy) / 100), id = `${high}|${side}`;
     const feet = this.feet.get(id) ?? this.feet.set(id, new WeakMap()).get(id)!;
     let f = feet.get(geo);
     if (f === undefined) {

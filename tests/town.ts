@@ -193,6 +193,22 @@ for (const theme of THEMES) {
     assert(badBeasts / Math.max(1, beasts / 5) < 0.005, `${theme.id}: rebanho dentro de algo ${JSON.stringify([...why])}`);
   }
 
+  // Em marcha comprida ninguém fica plantado para trás, nem o pastor anda a passo de lesma por causa disso (revisão do PR #317).
+  const still = new Map<object, [number, number, number]>();
+  let planted = 0, slow = 0, march = 0;
+  for (let t = 0; t < 150; t += 0.05) {
+    const from = town.herds.map((o) => [o, o.x, o.z] as const);
+    life.update(0.05, 20);
+    for (const [o, x, z] of from) if (o.wait <= 0 && !o.leaving) march++, (slow += +(Math.hypot(o.x - x, o.z - z) < o.speed * 0.05 * 0.6));
+    for (const o of town.herds) for (const b of o.beasts) {
+      const w = still.get(b);
+      if (!w || o.wait > 0 || (b.s === null && b.graze > 0.5) || Math.hypot(b.x - w[0], b.z - w[1]) > 0.02) still.set(b, [b.x, b.z, t]);
+      else if (t - w[2] > (Math.hypot(b.x - o.x, b.z - o.z) > 0.8 ? 8 : 25)) planted = Math.max(planted, t - w[2]);
+    }
+  }
+  assert(!planted, `${theme.id}: bicho parado ${planted.toFixed(0)} s no meio da marcha`);
+  assert(slow / Math.max(1, march) < 0.12, `${theme.id}: pastor devagar em ${((100 * slow) / march).toFixed(0)}% da marcha`);
+  rows.push(`${''.padEnd(16)} marcha: pastor devagar ${((100 * slow) / Math.max(1, march)).toFixed(1)}%`);
   assert(strays / Math.max(1, beasts) < 0.02, `${theme.id}: bicho perdido do rebanho em ${((100 * strays) / beasts).toFixed(1)}% do tempo`);
   for (const m of movers) assert((went.get(m) ?? 0) > 0.6, `${theme.id}: ${m.boat ? 'barco' : 'veículo'} preso na peça ${m.tile.q},${m.tile.r} (andou ${(went.get(m) ?? 0).toFixed(2)} em ${SECONDS} s)`);
 
@@ -207,7 +223,7 @@ for (const theme of THEMES) {
   if (road && beast) {
     // Um bicho posto no meio da via, à saída da peça.
     const [ex, ez] = edgeMid(road.edges.indexOf(T.Rail)), o = hexToWorld(road.q, road.r), ux = o.x + ex * 0.97, uz = o.z + ez * 0.97, [dx, dz] = warp.at(ux, uz), x = ux + dx, z = uz + dz;
-    Object.assign(beast, { x, z, rest: [x, z] });
+    Object.assign(beast, { x, z, s: null, rest: [x, z] });
     for (let k = 0; k < 90; k++) life.update(1e-4, 20);
     life.setGround(road.key, copies.get(road.key)!());
     life.update(1e-4, 20);
