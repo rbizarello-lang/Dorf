@@ -165,3 +165,26 @@ Prancha: `bichos-e-marcos.jpg` (Brasil e Provença, recorte da vista de jogo, an
 **Fica com a outra frente:** montanhas e pesca no gelo. A turfa continua verde-oliva escura do lado da sombra. Sem medida em GPU real nem imagem em WebGPU.
 
 Prancha: `inverno.jpg` (antes à esquerda: de dia, de perto e na hora dourada).
+
+# Leva 6: Capadócia e Oriente
+
+23/12/2026. Cor, luz e o material do pé das montanhas: forma, sorteio, regras e saves iguais. Volta com `?tom=base` ou `#tom=base` (`Theme.tomBefore`, `restoreTones`).
+
+**Capadócia.** Casa, chão da vila, falésia e deserto eram o mesmo rosa-bege. Agora o tufo é creme com uma ou outra casa rosada, o chão da vila fica um degrau abaixo, a estepe é dourada, a vinha tem solo vermelho e folha verde, a falésia tem faixas e o entorno é um rosa claro contra o qual a ilha se recorta. Medida na vista de jogo (semente 11, 45 peças, de dia, L\* na tela; primeira versão, antes de o tufo ficar um pouco mais quente):
+
+| Superfície | Antes | Agora |
+|---|---|---|
+| casas | 61,4 | 67,3 |
+| chão da vila | 62,3 | 57,2 |
+| entorno junto à ilha | 59,6 | 64,5 |
+| borda da ilha | 52,9 | 52,2 |
+
+Tentado e descartado: entorno mais escuro que a ilha (virava marrom-vinho de fim de tarde).
+
+**Oriente.** As montanhas saíam do mar com um disco branco de borda recortada, o véu do pé. Com `relief.range.shore`, a linha d'água volta à cor do mar, com rocha molhada, um fio de espuma e uma bruma rala acima. Sem malha nem leitura de textura nova; ao luar fica como era. As telhas cinza passam a variar do prateado ao fuligem, com uma casa ou outra de tábua ou casca nas ruas de trás. Tentado e descartado: mais telhados castanhos, que tiravam a cor dominante da vila.
+
+**Conserto no caminho** (PR 307): a poça da chuva apagava as faixas das tulipas, a água do arrozal e o gelo escuro; ver a invariante 9.
+
+**Ainda não está bom:** de longe a vila da Capadócia segue miúda, porque as casas são pequenas e arredondadas (é forma, de outra frente); a vinha só se lê bem de perto. Sem medida em GPU real nem imagem em WebGPU.
+
+Prancha: `oriente-capadocia.jpg` (antes à esquerda).
