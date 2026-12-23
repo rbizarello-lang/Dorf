@@ -152,14 +152,14 @@ ok(lit >= 2, `as chaminés e o mosteiro da Capadócia têm janela acesa (${lit})
 {
   const src = kit('alpina', false, true), snow = new THREE.Color(1, 0, 1), g = paintCover(src, new THREE.Color('#888888'), snow);
   const faces = (geo: THREE.BufferGeometry) => {
-    const raw = geo.index ? geo.toNonIndexed() : geo, p = raw.getAttribute('position'), n = raw.getAttribute('normal'), out: { area: number; facing: number }[] = [];
-    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), m = new THREE.Vector3();
+    const raw = geo.index ? geo.toNonIndexed() : geo, p = raw.getAttribute('position'), out: { area: number; dir: THREE.Vector3 }[] = [];
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
     for (let i = 0; i < p.count; i += 3) {
       a.fromBufferAttribute(p, i);
       b.fromBufferAttribute(p, i + 1).sub(a);
       c.fromBufferAttribute(p, i + 2).sub(a);
       b.cross(c);
-      out.push({ area: b.length() / 2, facing: b.dot(m.fromBufferAttribute(n, i)) });
+      out.push({ area: b.length() / 2, dir: b.clone().divideScalar(2) });
     }
     return out;
   };
@@ -173,8 +173,10 @@ ok(lit >= 2, `as chaminés e o mosteiro da Capadócia têm janela acesa (${lit})
   }
   ok(mixed === 0 && held > 20 && held < now.length - 20, `montanha do túnel: ${mixed} triângulos misturam neve e rocha (${held} de neve em ${now.length})`);
   ok(Math.abs(sum(was) / sum(now) - 1) < 1e-4, `montanha do túnel: o corte mudou a área (${sum(was).toFixed(4)} e ${sum(now).toFixed(4)})`);
-  const back = (f: { facing: number }[]) => f.filter((x) => x.facing < -1e-9).length;
-  ok(back(now) <= back(was) * 3, `montanha do túnel: o corte virou faces (${back(was)} antes, ${back(now)} depois)`);
+  // A soma das áreas com direção: uma face virada tira dela o dobro da própria área, e a soma sem direção acima não veria.
+  const turn = now.reduce((t, x) => t.add(x.dir), new THREE.Vector3()).sub(was.reduce((t, x) => t.add(x.dir), new THREE.Vector3())).length();
+  const least = now.reduce((t, x) => (x.area > 1e-6 ? Math.min(t, x.area) : t), Infinity);
+  ok(turn < Math.min(1e-5, least), `montanha do túnel: o corte virou faces (a soma das áreas com direção andou ${turn})`);
 }
 if (fails) {
   console.error(`${fails} falha(s)`);

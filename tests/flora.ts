@@ -7,10 +7,11 @@ import { baseCrowns, setCrowns } from '../src/render/crowns';
 // anciã de cada paisagem (kits/ancias.ts, segredo da mata) monta, fica de pé, tem copa tingida e sai maior que a mata em volta.
 import * as THREE from 'three/webgpu';
 import { miniTree, type Lod } from '../src/render/kits/arvore';
-import { FLORA_GEOS, floraParts } from '../src/render/kits/flora';
+import { bushParts, FLORA_GEOS, floraParts } from '../src/render/kits/flora';
 import { ANCIA_KITS } from '../src/render/kits/ancias';
 import type { TreeGeo } from '../src/themes/types';
 import { Lib } from '../src/render/lib';
+import { LEAF_MARK, leafTint } from '../src/render/materials';
 import { THEMES } from '../src/themes/themes';
 
 /** Triângulos de uma árvore de perto e de longe: a mata tem dezenas por peça (a mediana dos kits do jogo é ~100). */
@@ -262,6 +263,31 @@ for (const k of ANCIA_KITS) ok([...anciaUse.values()].some((l) => l.includes(k))
     lib.applyTheme(THEMES.find((t) => t.id === theme)!);
     return (lib.closeGeo(`tree:${geo}`)!.getAttribute('tint').array as Float32Array).some((t) => t > 0.95 && t < 0.995);
   };
+  // A mesma conta do material, com a folga que a interpolação pede: décimo inteiro nunca liga a pincelada, a massa de copa sempre liga.
+  const paints = (t: number) => Math.abs(t * 10 - Math.floor(t * 10) - LEAF_MARK.at) <= LEAF_MARK.half;
+  for (let k = 0; k <= 10; k++) for (const e of [-1e-4, -1e-6, 0, 1e-6, 1e-4]) {
+    ok(!paints(k / 10 + e), `tint ${k / 10 + e}: a pincelada de copa liga fora da massa`);
+    if (k) ok(paints(leafTint(k / 10) + e), `tint ${leafTint(k / 10) + e}: a massa de copa ficou sem a pincelada`);
+  }
+  // Na moita girada a normal da massa gira junto: em média ela acompanha a normal das próprias faces, em toda massa.
+  let bushes = 0, least = 1;
+  for (const geo of ['round', 'cushion', 'tufts', 'bloom', 'thorn', 'sumac', 'rosette'] as const) for (const p of bushParts(geo, false)) {
+    const n = p.geo.getAttribute('nrm') as THREE.BufferAttribute | undefined, pos = p.geo.getAttribute('position') as THREE.BufferAttribute;
+    if (!n) continue;
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), m = new THREE.Vector3();
+    let sum = 0, area = 0;
+    for (let i = 0; i < pos.count; i += 3) {
+      a.fromBufferAttribute(pos, i);
+      b.fromBufferAttribute(pos, i + 1).sub(a);
+      c.fromBufferAttribute(pos, i + 2).sub(a);
+      b.cross(c);
+      sum += b.dot(m.fromBufferAttribute(n, i));
+      area += b.length();
+    }
+    bushes++;
+    least = Math.min(least, sum / area);
+  }
+  ok(bushes > 8 && least > 0.6, `moita: a normal da massa não acompanha o giro (${bushes} massas, a pior com ${least.toFixed(2)})`);
   ok(marked('holanda', 'oak') && !marked('egito', 'palm') && !marked('inverno', 'conifer'), 'a pincelada de folhagem é só da massa de copa, não da fronde nem da agulha');
 }
 

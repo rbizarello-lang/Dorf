@@ -15,7 +15,7 @@ import { millWheelGeometry, waterMillGeometry } from './kits/moinho';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
 import { makeFoamMaterial } from './fx';
 import { flapTint } from './flap';
-import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
+import { FALL, U, leafTint, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
@@ -62,7 +62,8 @@ import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeSty
 // Biblioteca de "kits": geometrias low-poly com cor por vértice, montadas por tema.
 // Cada chave vira um InstancedMesh (1 draw call para milhares de cópias).
 // Atributos extras por vértice:
-//   tint = 1 → a cor da instância tinge esta parte (copa, parede); 0 → cor fixa (tronco, janela)
+//   tint = 1 → a cor da instância tinge esta parte (copa, parede); 0 → cor fixa (tronco, janela). Valores em décimos inteiros: o
+//   centésimo abaixo do décimo (0,99) é a marca da massa de copa (`LEAF_MARK`, em materials.ts)
 //   glow = 1 → parte acende à noite (janelas, luzes)
 
 type Col = THREE.ColorRepresentation;
@@ -248,7 +249,7 @@ function kit(parts: Part[], far = false): THREE.BufferGeometry {
     const tint = new Float32Array(n).fill(p.tint ?? 0);
     // A massa de copa leva o `tint` um centésimo abaixo do décimo (0,99 em vez de 1; 0,29 em vez de 0,3): é a marca com que o material
     // pinta a folhagem só nela, e não na fronde nem na agulha.
-    if (nrm && p.tint) tint.fill(Math.ceil(p.tint * 10 - 1e-6) / 10 - 0.01);
+    if (nrm && p.tint) tint.fill(leafTint(p.tint));
     // Só o pano que já leva a cor da instância (`tint` 1) tremula: no de cor fixa (a flâmula da cerca) o peso tingiria o pano.
     const flapOn = flap && (p.tint ?? 0) >= 1;
     if (flapOn) for (let i = 0; i < n; i++) tint[i] += flap[i];
