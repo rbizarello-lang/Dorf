@@ -42,3 +42,8 @@ const on = (key: string) => typeof window === 'undefined' || ![window.location?.
 export const lakeStudy = on('lago');
 /** Serras por família (`Theme.relief.form`), com neve e mata por pixel e clareira no pé. `?macico=base` volta à serra única de antes. */
 export const massifStudy = on('macico');
+/**
+ * Tabuleiro vivo, leva 1 (`town.ts`, `traffic.ts`): moradores, barcos e veículos com destino e rebanhos em marcha. `?vida=base` ou
+ * `#vida=base` volta ao passeio sem destino de antes.
+ */
+export const livelyBoard = on('vida');
