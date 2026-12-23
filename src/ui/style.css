@@ -12,6 +12,8 @@
   --font-display: 'Caprasimo', 'Georgia', 'Times New Roman', serif;
   --font-body: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --gutter: 16px;
+  /* Escala do texto escolhida em Aa (`data-text`): largura em `vw` dentro de um cartão com `zoom` divide por ela. */
+  --ui-zoom: 1;
   --gutter-l: calc(var(--gutter) + env(safe-area-inset-left, 0px));
   --gutter-r: calc(var(--gutter) + env(safe-area-inset-right, 0px));
   /* O minimapa empurra as missões para cima; o JS ajusta quando ele abre ou fecha. */
@@ -1962,8 +1964,10 @@ body.capture #floaters {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* Até a pilha (108 px) e uma folga. A coluna `minmax(0, …)` impede que o texto do cartão a alargue por baixo da pilha. */
   .quests {
-    width: min(200px, calc(100vw - 2 * var(--gutter) - 120px));
+    width: calc(100vw / var(--ui-zoom) - 2 * var(--gutter) - 118px);
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
     pointer-events: auto;
     cursor: pointer;
@@ -2039,6 +2043,14 @@ html.calm *::before,
 html.calm *::after {
   animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
+}
+
+html[data-text='s'] {
+  --ui-zoom: 0.9;
+}
+
+html[data-text='l'] {
+  --ui-zoom: 1.25;
 }
 
 html[data-text='s'] .hud-top,
@@ -2158,6 +2170,18 @@ html[data-text='l'] .minimap {
 
 .quest-fold .fold-more[hidden] {
   display: none;
+}
+
+@media (max-width: 520px) {
+  /* Uma missão de nome comprido ocupa duas linhas: a conta ("1/4") fica no fim e não pode virar reticências. */
+  .quest-fold {
+    gap: 8px;
+  }
+  .quest-fold .fold-text {
+    font-size: 14px;
+    line-height: 1.2;
+    white-space: normal;
+  }
 }
 
 .quest-fold::after {

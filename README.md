@@ -116,7 +116,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Mover câmera | arrastar, `WASD`, ou setas com `Shift` (sem peça na mão, as setas sozinhas) | arrastar |
 | Botões e menus pelo teclado | `Tab` passa pelos botões e pelo tabuleiro; com o foco num botão, Espaço e `Enter` o apertam (não giram nem colocam a peça); nos menus as setas andam entre as opções e `Esc` fecha e devolve o foco ao botão; sem nada aberto, `Esc` devolve o teclado ao tabuleiro | (não tem) |
 | Zoom | roda do mouse, `+` / `-` | pinça |
-| Girar câmera | `Q` / `E`, ou arrastar com o botão direito | torcer dois dedos |
+| Girar câmera | `Q` / `E`, ou arrastar com o botão direito | dois dedos de lado, ou torcer dois dedos |
 | Enquadrar a ilha inteira | `C` | (não tem) |
 | Acompanhar uma pessoa, um rebanho, um barco ou uma carroça | clique na figura; arrastar o mapa ou `Esc` solta | toque na figura; arrastar solta |
 | Inclinar câmera (do horizonte à vista de mapa) | arrastar com o botão direito para cima ou para baixo, `PgUp` / `PgDn`; `Home` volta ao ângulo padrão | dois dedos para cima ou para baixo |

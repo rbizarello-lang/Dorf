@@ -92,6 +92,8 @@ export interface SkyHost {
   readonly scene: THREE.Scene;
   readonly board: Board | null;
   readonly quality: Quality;
+  /** Perfil de celular: a noite usa as luzes do Ultra. */
+  readonly phone: boolean;
   readonly life: Life;
   readonly sprites: Sprites;
   readonly rig: CameraRig;
@@ -502,10 +504,13 @@ export class SkyDriver {
     // Luz que o chão recebe (o sol pela altura dele e o céu), devolvida na cor do mapa do chão.
     const up = Math.max(0, s.sunDir.y / s.sunDir.length());
     const nightK = THREE.MathUtils.smoothstep(s.night, 0.25, 0.9);
-    const bounceK = this.h.quality === 'ultra' ? BOUNCE_ULTRA + (BOUNCE_ULTRA_NIGHT - BOUNCE_ULTRA) * nightK : BOUNCE;
+    // São só números do material, sem custo por pixel: o celular mostra a noite do Ultra (`?celular=1`), o dia fica o da Alta.
+    const ultra = this.h.quality === 'ultra', rich = ultra || (this.h.phone && nightK > 0);
+    const bounceDay = ultra ? BOUNCE_ULTRA : BOUNCE;
+    const bounceK = rich ? bounceDay + (BOUNCE_ULTRA_NIGHT - bounceDay) * nightK : bounceDay;
     U.bounce.value.copy(s.sun).multiplyScalar(s.sunI * (s.key ?? 1) * up).add(tmpColor.copy(s.hemiSky).multiplyScalar(s.hemiI)).multiplyScalar(bounceK);
     const N = LUZ[this.luzPreset]?.night;
-    U.lamps.value = nightK * (this.h.quality === 'ultra' ? LAMPS_ULTRA : LAMPS) * (N?.lamps ? N.lamps * (this.h.theme?.diorama?.lamps ?? 1) : 1);
+    U.lamps.value = nightK * (rich ? LAMPS_ULTRA : LAMPS) * (N?.lamps ? N.lamps * (this.h.theme?.diorama?.lamps ?? 1) : 1);
     // Noite funda: o brilho em volta das luzes sobe e o limiar desce com a noite; a curva de contraste entra junto.
     P.bloomStrength.value = BLOOM + ((N?.bloom ?? BLOOM) - BLOOM) * nightK;
     P.bloomThreshold.value = BLOOM_THRESHOLD - (N?.bloom ? 0.3 : 0) * nightK;
@@ -513,10 +518,10 @@ export class SkyDriver {
     U.lampGlint.value = (N?.glint ?? 0) * nightK;
     // Ovo 'ceu' com `aurora`: a cortina aparece pálida mesmo de dia (solstício do Inverno Nórdico).
     U.aurora.value = Math.max(this.h.theme?.skyFx === 'aurora' ? nightK : 0, this.h.eggLayer.sky.k * this.h.eggLayer.sky.aurora);
-    U.halo.value = nightK * (this.h.quality === 'ultra' ? HALO_ULTRA : N?.halo ?? 0);
+    U.halo.value = nightK * (rich ? HALO_ULTRA : N?.halo ?? 0);
     U.moonRim.value = nightK * (N?.moonRim ?? 0);
     if (this.h.theme) U.glow.value.set(this.h.theme.window).multiplyScalar(1 + ((N?.glow ?? 1) - 1) * nightK);
-    if (this.h.quality === 'ultra') U.bounce.value.add(tmpColor.copy(WARM_ULTRA).multiplyScalar(nightK));
+    if (rich) U.bounce.value.add(tmpColor.copy(WARM_ULTRA).multiplyScalar(nightK));
     // Nuvens: o topo ao sol um pouco mais claro que o fundo do tema, a base na cor do chão.
     CL.sun.value.copy(s.sun).multiplyScalar(s.sunI * 0.42);
     CL.sky.value.copy(s.hemiSky).multiplyScalar(s.hemiI * 0.35);

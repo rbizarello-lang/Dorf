@@ -51,6 +51,7 @@ import { quadroFinish, quadroForTheme, quadroPng } from './ui/quadroFim';
 import { plural, pluralWord } from './ui/plural';
 import { Hud, TIME_LABEL } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
+import { edgeTint } from './ui/edgeTint';
 import { bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
@@ -1991,6 +1992,9 @@ function frame(now: number) {
 // ?timescale=0.05 desacelera o mundo (depuração de animações nas capturas por software).
 const timeScale = THREE.MathUtils.clamp(Number(params.get('timescale')) || 1, 0.01, 4);
 
+/** As barras do navegador na cor da borda do mapa (perfil de celular). */
+const tintEdges = phone ? edgeTint(canvas) : null;
+
 function step(now: number) {
   const realDt = (now - last) / 1000;
   const dt = Math.min(dtCap(paceFps), realDt) * timeScale;
@@ -2001,7 +2005,7 @@ function step(now: number) {
   if (capture.stage === 'export' || capture.shooting) return;
   tutorial.tick(hud.modalOpen || capture.stage !== 'play' || capture.take !== null || currentGuide() !== null);
   const c0 = performance.now();
-  input.keyboardCamera(dt);
+  input.moveCamera(dt);
   noteManual(now);
   if (params.has('demo')) demoStep(dt);
   if (scoutPending && !hud.modalOpen) {
@@ -2009,6 +2013,7 @@ function step(now: number) {
     world.scout(game.board);
   }
   world.tick(dt);
+  tintEdges?.(now);
   eggClock(now);
   if (world.passingWeather !== weatherShown()) syncWeatherBtn();
   syncHour();
