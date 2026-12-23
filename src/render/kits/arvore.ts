@@ -279,6 +279,8 @@ export interface BoleOpts {
   light?: [number, number];
   /** Riscas de casca: quanto a cor varia em faixas ao longo do tronco (0 a 0,3; padrão 0,1). */
   bark?: number;
+  /** O tronco abre em galhos no alto: engrossa sob a forquilha e fecha num ombro, em vez de acabar num corte reto. Só nos níveis 0 e 1. */
+  fork?: boolean;
 }
 
 /** Nível 2: a reta do pé à ponta do caminho; o pé sobe o que o anel inclinado desceria abaixo do chão. */
@@ -299,7 +301,7 @@ export function bole(path: V3[], r0: number, r1: number, color: Col, lod: Lod, o
   }
   // No nível 2 o tronco é uma reta de dois anéis: com o alargamento inteiro do pé ele viraria uma pirâmide.
   const flare = (o.flare ?? 0.7) * (lod === 2 ? 0.3 : 1), [l0, l1] = o.light ?? [0.78, 1.06], bark = o.bark ?? 0.1;
-  const pts = lod === 0 ? curve(path, Math.max(4, path.length * 2)) : lod === 1 ? curve(path, Math.max(2, path.length - 1)) : straight(path, r0 * (1 + flare));
+  const pts = lod === 0 ? curve(path, Math.max(4, path.length * 2 - (o.fork ? 1 : 0))) : lod === 1 ? curve(path, Math.max(2, path.length - 1)) : straight(path, r0 * (1 + flare));
   if (path[0][1] === 0) {
     // Enterra o pé inclinado o suficiente para o anel não ficar suspenso.
     const [x, , z] = pts[0];
@@ -308,7 +310,17 @@ export function bole(path: V3[], r0: number, r1: number, color: Col, lod: Lod, o
     const drop = r0 * (1 + flare) * run / (Math.hypot(run, y1) || 1);
     pts[0] = [x, -drop - 0.001, z];
   }
-  const g = sweep(pts, (t) => { const r = (r0 + (r1 - r0) * t) * (1 + flare * Math.exp(-t * 9)); return [r, r]; }, lod === 0 ? 7 : lod === 1 ? 4 : 3, 2, [false, false]);
+  const fork = !!o.fork && lod < 2, body = pts.length - 1;
+  if (fork) {
+    const e = pts[body], q = pts[body - 1], l = Math.hypot(e[0] - q[0], e[1] - q[1], e[2] - q[2]) || 1, k = (r1 * 0.6) / l;
+    pts.push([e[0] + (e[0] - q[0]) * k, e[1] + (e[1] - q[1]) * k, e[2] + (e[2] - q[2]) * k]);
+  }
+  const g = sweep(pts, (u) => {
+    const t = (u * (pts.length - 1)) / body;
+    if (t > 1.001) return [r1 * 0.35, r1 * 0.35];
+    const r = (r0 + (r1 - r0) * t) * (1 + flare * Math.exp(-t * 9)) * (fork ? 1 + 0.12 * THREE.MathUtils.smoothstep(t, 0.55, 1) : 1);
+    return [r, r];
+  }, lod === 0 ? 7 : lod === 1 ? 4 : 3, 2, [false, false]);
   const pos = g.attributes.position as THREE.BufferAttribute;
   const y0 = path[0][1], y1 = path[path.length - 1][1];
   const shade = new Float32Array(pos.count);
@@ -321,14 +333,41 @@ export function bole(path: V3[], r0: number, r1: number, color: Col, lod: Lod, o
   return { geo: g, color, round: lod < 2 };
 }
 
-/** Galho entre dois pontos (com um ponto de arco no meio, levantado `sag`), afinando até a ponta. No nível 2 só ficam os braços estruturais, se houver espaço no orçamento. */
-export function bough(a: V3, b: V3, r0: number, r1: number, color: Col, lod: Lod, sag = 0.012): Part | null {
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-  if (lod === 2 && (r0 < 0.007 || length < 0.065)) return null;
-  const mid: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag, (a[2] + b[2]) / 2];
-  const pts = lod === 0 ? curve([a, mid, b], 3) : [a, b];
-  const part: Part = { geo: sweep(pts, (t) => { const r = (r0 + (r1 - r0) * t) * (t > 0.99 ? 0.3 : 1); return [r, r]; }, lod === 0 ? 5 : 3, 2, [false, false]), color, round: lod === 0 };
-  if (lod === 2) FAR_BOUGH.set(part, r0 * length);
+export interface LimbOpts {
+  /** Quanto o meio do galho é levantado (só nos galhos de um trecho). */
+  sag?: number;
+  sides?: number;
+  tint?: number;
+  grad?: [number, number, number, number];
+}
+
+/**
+ * Galho dos níveis 0 e 1, por um ou mais pontos depois da origem `a` (cotovelos entram no mesmo corpo, sem emenda). Ele
+ * NASCE DENTRO do tronco: começa abaixo de `a`, sobe com o fuste e só então se afasta, mais grosso na base (o colar do
+ * galho). Encostado na ponta do tronco ele lia como vareta enfiada num cano.
+ */
+export function limb(a: V3, to: V3 | V3[], r0: number, r1: number, color: Col, lod: Lod, o: LimbOpts = {}): Part {
+  const ends = (Array.isArray(to[0]) ? to : [to]) as V3[], b = ends[0];
+  const out = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, k = Math.min(0.5, (r0 * 0.7) / out);
+  const base: V3 = [a[0] + (b[0] - a[0]) * k * 0.3, Math.max(0, a[1] - r0 * (lod === 0 ? 2.6 : 1.6)), a[2] + (b[2] - a[2]) * k * 0.3];
+  const pts: V3[] = lod > 0 ? [base, ...ends] : [
+    base, [a[0] + (b[0] - a[0]) * k, a[1] - r0 * 0.1, a[2] + (b[2] - a[2]) * k],
+    ...(ends.length > 1 ? ends : [[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + (o.sag ?? 0.012), (a[2] + b[2]) / 2] as V3, b]),
+  ];
+  // Só o braço grosso paga a curva inteira: no fino, os pontos já bastam.
+  const path = lod === 0 && r0 > 0.0105 ? (ends.length > 1 ? curve(pts, 6) : r0 > 0.0152 ? curve(pts, 4) : pts) : pts;
+  const g = sweep(path, (t) => { const r = (r0 + (r1 - r0) * t) * (t === 0 ? 0.85 : 1 + 0.42 * Math.exp(-t * 4.5)) * (t > 0.99 ? 0.3 : 1); return [r, r]; }, lod === 0 ? (o.sides ?? 5) : 3, 2, [false, false]);
+  return { geo: g, color, tint: o.tint, grad: o.grad, round: lod === 0 };
+}
+
+/** Galho comum: o `limb` de perto; no nível 2 só ficam os braços estruturais, em haste reta, se houver espaço no orçamento. */
+export function bough(a: V3, b: V3 | V3[], r0: number, r1: number, color: Col, lod: Lod, sag = 0.012): Part | null {
+  if (lod < 2) return limb(a, b, r0, r1, color, lod, { sag });
+  const ends = (Array.isArray(b[0]) ? b : [b]) as V3[], e = ends[ends.length - 1];
+  const length = Math.hypot(e[0] - a[0], e[1] - a[1], e[2] - a[2]);
+  if (r0 < 0.007 || length < 0.065) return null;
+  const part: Part = { geo: sweep([a, e], (t) => { const r = (r0 + (r1 - r0) * t) * (t > 0.99 ? 0.3 : 1); return [r, r]; }, 3, 2, [false, false]), color };
+  FAR_BOUGH.set(part, r0 * length);
   return part;
 }
 
@@ -337,8 +376,9 @@ export function roots(n: number, r: number, reach: number, color: Col, lod: Lod,
   if (lod !== 0) return [];
   return Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2 + rnd(i, seed) * 0.9, len = reach * (0.75 + rnd(i + 9, seed) * 0.5);
-    const p: V3[] = [[Math.cos(a) * r * 0.5, r * 2.2, Math.sin(a) * r * 0.5], [Math.cos(a) * len * 0.55, r * 0.8, Math.sin(a) * len * 0.55], [Math.cos(a) * len, -0.004, Math.sin(a) * len]];
-    return { geo: sweep(p, (t) => [r * (0.62 - 0.4 * t), r * (0.62 - 0.4 * t)], 4, 2, [false, false]), color, round: true };
+    // O alto do cordão começa fino e dentro do tronco: a raiz sai da casca aos poucos, sem ponta cortada à mostra.
+    const p: V3[] = [[Math.cos(a) * r * 0.42, r * 2.6, Math.sin(a) * r * 0.42], [Math.cos(a) * len * 0.5, r * 0.75, Math.sin(a) * len * 0.5], [Math.cos(a) * len, -0.004, Math.sin(a) * len]];
+    return { geo: sweep(p, (t) => { const w = r * (t < 0.25 ? 0.26 : t < 0.75 ? 0.52 : 0.2); return [w, w]; }, 3, 2, [false, false]), color, round: true };
   });
 }
 

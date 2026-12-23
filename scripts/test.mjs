@@ -59,6 +59,7 @@ const ALL = [
   ['life-upload'],
   ['bench-chaves'],
   ['zoom-standby'],
+  ['view-lots'],
   ['marcos'],
   ['ground-mesh'],
   ['undo-ground'],

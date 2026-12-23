@@ -79,6 +79,7 @@ export const setLanding = (mode: LandingMode) => {
 };
 import { VertexBufferWatch } from './vbuf';
 import { Pool, poolKey } from './pool';
+import { plantsInView, ViewLots } from './viewLots';
 import { StableCSMShadowNode } from './stableCsm';
 import { CHUNK, Chunk, type GroundSlot, type WaterRange } from './chunk';
 
@@ -124,6 +125,8 @@ const WARM_FRAMES = 2;
 const MINI_REST = 4;
 /** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
 const TREE_CLOSE = 9.5;
+/** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`). */
+const PLANTS_NEAR = 11;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
 // Conta os draw calls dos passes de sombra (um por cascata redesenhada): é o que mostra, em
 // `stats().shadowDraws`, que num quadro parado o mapa guardado não é refeito.
@@ -1845,10 +1848,12 @@ export class World {
     this.falls.clear();
     for (const p of this.pools.values()) p.dispose();
     this.pools.clear();
+    this.plantLots.clear();
     this.warmFine.clear();
     this.zoomQueue = null;
     this.zoomShadows.length = 0;
     this.trees.clear();
+    this.viewLots.clear();
     for (const layer of this.propLayers.values()) layer.dispose();
     this.propLayers.clear();
     for (const d of this.drops) d.live.dispose();
@@ -2261,6 +2266,7 @@ export class World {
       // se a câmera está longe), para o programa dele compilar agora, e não no primeiro zoom (`warmNear`).
       if (fine) this.warmFine.set(p, WARM_FRAMES);
       if (mini) this.trees.adopt(p);
+      else if (base.startsWith('crop:') || base === 'grass' || base === 'flower') this.plantLots.add(p);
       this.pools.set(id, p);
       if (warmZoom && this.zoomQueue?.length === 0 && !fine && (mini || this.lib.lodGeo(base, 2) !== this.lib.lodGeo(base, 1))) {
         this.zoomQueue = null;
@@ -2269,6 +2275,10 @@ export class World {
     return p;
   }
 
+  /** Lavoura, capim e flores: com a câmera de perto, só as plantas da tela são desenhadas (`viewLots.ts`). */
+  private readonly plantLots = new Set<Pool>();
+  private readonly viewLots = new ViewLots(this.staticRoot);
+  private plantsNear = false;
   /** Árvores por distância (`closeTrees.ts`): a versão leve de longe e os anéis de empréstimo; o que elas leem chega pelo `CloseTreesHost`. */
   private readonly trees = new CloseTrees(this.closeTreesHost());
   private closeTreesHost(): CloseTreesHost {
@@ -2284,7 +2294,7 @@ export class World {
   }
   /** Conferência das árvores de miniatura: ver `CloseTrees.closeStats`. */
   closeStats() {
-    return this.trees.closeStats();
+    return { ...this.trees.closeStats(), plants: this.viewLots.stats() };
   }
 
   // Um lote por vez na própria cena, com zero instâncias. O three prepara a
@@ -4087,6 +4097,10 @@ export class World {
     // Árvores de miniatura: as que a câmera vê de perto passam para a forma da vista de jogo e, da Alta para cima, as que
     // rodeiam o alvo da câmera, para a forma cheia.
     this.trees.syncTrees(!this.trees.farTrees, this.trees.closeTrees && this.rig.dist < TREE_CLOSE * reach + (this.trees.closeOn ? 0.4 : -0.4), treeEdge * (this.rig.eye / this.rig.dist), Math.round(MID_MAX * reach));
+
+    // Lavoura, capim e flores com a câmera de perto: só as que estão na tela (por último: a visibilidade do lote já foi decidida).
+    this.plantsNear = plantsInView && this.rig.dist < PLANTS_NEAR + (this.plantsNear ? 0.4 : -0.4);
+    this.viewLots.sync(this.plantLots, this.plantsNear, this.camera);
 
     // Enfeites parados: somem junto com a troca das árvores pela versão leve.
     if (this.propsForced) {
