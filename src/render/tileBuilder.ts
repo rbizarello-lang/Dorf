@@ -229,6 +229,8 @@ const BANK_HOLD = 0.05;
 const NB_BANK_SEAM = 0.86;
 /** De quanto o teto se solta além do declive da margem, de 0,4 ao fim da conta na divisa. */
 const NB_BANK_FREE = 0.15;
+/** Relevo suave: do canto preso por uma vizinha, em quanto a borda aberta da peça com rio ou via desce até a cota do miolo. */
+const OPEN_RIM = 0.4;
 const ROAD_HW = 0.1;
 /**
  * Fundação das casas nas Encostas: metade da largura da fundação em frações da parede (a Paisagem viva alarga a casa até 15% depois
@@ -2176,17 +2178,34 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const away = field ? field.reach(x, z) - BANK_W : Infinity;
     const ownBank = field ? rate(away, 0.76) : Infinity;
     const floor = field ? -rate(away - BANK_HOLD, 0.76) : -Infinity;
-    if (boundary && dry) return Math.max(Math.min(h, ownBank, nbBank), floor, joined ? nbScarp : -Infinity);
     const bankHeight = Math.min(ownBank, nbBank);
     const roadHeight = road.paths.length ? rate(distToPaths(x, z, road.paths) - 0.025, 0.8) : Infinity;
+    const own = Math.min(ownBank, roadHeight);
+    const eased = (limit: number) => (h <= 0.45 * limit ? h : limit - (0.55 * limit) / (1 + (h / limit - 0.45) / 0.55));
+    // `held`: quanto a borda deste lado prende a cota da colina. Com vizinha, 1: as duas peças leem a mesma curva. Na borda ainda aberta
+    // da peça com rio ou via ela segue o miolo, que o teto da margem deixa mais baixo (senão a peça lia como uma bacia, com a beira em
+    // pé), e volta à curva perto do canto que uma vizinha já prende.
     const [mx, mz] = edgeMid(side);
+    let held = 1;
+    // No canto entre a borda de rio ou via e a seca vale a conta da seca, nos dois setores.
+    const rimSide = atCorner && isStrict(edges[side]) ? (x * corner(side)[0] + z * corner(side)[1] > 0.999 ? side + 5 : side + 1) % 6 : side;
+    if (seamed && !seamed[rimSide] && soft && own < Infinity && !isStrict(edges[rimSide])) {
+      const [ex, ez] = edgeMid(rimSide), along = (z * ex - x * ez) / INR;
+      held = 0;
+      if (seamed[(rimSide + 5) % 6]) held = Math.max(held, 1 - smooth(0, OPEN_RIM, 0.5 + along));
+      if (seamed[(rimSide + 1) % 6]) held = Math.max(held, 1 - smooth(0, OPEN_RIM, 0.5 - along));
+    }
+    if (boundary && dry) {
+      const rim = Math.max(Math.min(h, ownBank, nbBank), floor, joined ? nbScarp : -Infinity);
+      return held === 1 || h <= 0 ? rim : Math.max(rim + (Math.min(rim, eased(own)) - rim) * (1 - held), floor);
+    }
     const toEdge = Math.max(0, INR - (x * mx + z * mz) / INR);
     // Uma crista que vem da vizinha já tem cota fixada na divisa: dissipa-se por este lado e jamais atravessa o leito ou a pista.
-    const shared = Math.min(nbBank, Math.max(0, opts.hill!.rims[side] - toEdge) * Math.max(0, 1 - toEdge / 0.28));
+    const shared = Math.min(nbBank, Math.max(0, opts.hill!.rims[side] - toEdge) * Math.max(0, 1 - toEdge / 0.28) * held);
     // A água de uma vizinha mais baixa deixa o teto abaixo de zero. A conta segue com o teto da água e da via daqui, e o da
     // vizinha só entra perto da divisa seca (`toDry`), onde as duas peças precisam chegar à mesma cota; no resto da peça a margem
     // do rio daqui manda (pela borda do rio o degrau é de propósito, e a margem ao lado da queda não afunda na água).
-    const own = Math.min(ownBank, roadHeight), nbTop = Math.max(0, nbBank), cap = Math.min(own, nbTop);
+    const nbTop = Math.max(0, nbBank), cap = Math.min(own, nbTop);
     const toDry = !isStrict(edges[side]) && (!seamed || seamed[side]) ? 1 - smooth(0, 0.19, toEdge) : 0;
     const under = (v: number) => (nbBank < v ? v + (nbBank - v) * toDry : v);
     // Abaixo do platô (relevo suave), o espelho do teto: a terra desce do rio e da via com o mesmo declive, nunca abaixo da água.
@@ -2198,8 +2217,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const limit = Math.max(shared, own);
     // A transição suave ainda deixa a margem ganhar altura entre dois estágios. O teto da água da vizinha entra seco, como na borda
     // (`boundary`): amaciado, a colina caía bem abaixo da divisa no primeiro passo para dentro.
-    const top = cap === 0 ? 0 : Math.min(h <= 0.45 * limit ? h : limit - (0.55 * limit) / (1 + (h / limit - 0.45) / 0.55), Math.max(shared, nbTop));
-    const seam = !isStrict(edges[side]) && opts.hill!.rims[side] > 0 ? (1 - smooth(0, 0.19, toEdge)) * smooth(0, 0.07, cap) : 0;
+    const top = cap === 0 ? 0 : Math.min(eased(limit), Math.max(shared, nbTop));
+    const seam = !isStrict(edges[side]) && opts.hill!.rims[side] > 0 ? (1 - smooth(0, 0.19, toEdge)) * smooth(0, 0.07, cap) * held : 0;
     // Perto da divisa a cota volta à da borda, que já desce com a margem: voltar à cota crua levantava uma lâmina de chão ao lado da
     // boca do rio, no canto entre a borda seca e a de água (as lascas da Guanabara).
     return Math.max(under(top + (Math.min(h, bankHeight) - top) * seam), floor);
@@ -6517,6 +6536,19 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       else d.y += hill.at(x, z);
     }
     for (const [o, floor] of lifts) o.y = Math.max(o.y, floor);
+    // A barra do maciço pode alcançar o meio de uma casa rente a ele: a serra desce esse tanto (com o que cresce nela), em vez de a rocha
+    // cobrir o piso. É o resto da reserva por círculos (`PEAK_CONES`), que não segue o contorno.
+    const massif = relief?.kind === 'peak' && rel!.style === 'serra' && !rel!.granite && !reliefBase() ? decos.find((d) => d.key === 'peak') : undefined;
+    if (massif) {
+      const c = Math.cos(massif.ry), n = Math.sin(massif.ry), shape = { snow: !!rel!.snow, crown: rel!.crown, form: rel!.form };
+      let over = 0;
+      for (const d of decos) {
+        if (!d.key.startsWith('wall:')) continue;
+        const dx = d.x - massif.x, dz = d.z - massif.z, top = peakTop(shape, (dx * c - dz * n) / massif.sx, (dx * n + dz * c) / massif.sz);
+        if (Number.isFinite(top)) over = Math.max(over, massif.y + top * massif.sy - d.y);
+      }
+      if (over > 0) for (const d of decos) if (d === massif || d.perch) d.y -= Math.min(over, 0.1);
+    }
     for (const [i, [x, z]] of chimneyHomes.entries()) chimneys[i * CHIM + 1] += pads.get(x + ',' + z) ?? hill.at(x, z);
   }
   if (mound && !hill) for (const d of decos) if (!d.anim) d.y += d.perch ? mound(relief!.x, relief!.z) : mound(d.x, d.z);

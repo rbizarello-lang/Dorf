@@ -282,3 +282,18 @@ Prancha: `canteiros-e-barranco.jpg` (antes à esquerda).
 # Conserto da passagem: a cena acendia de novo antes da noite
 
 23/12/2026, defeito do PR 316, notado na revisão do PR 315. Do entardecer para a noite a direção da luz vai de um lado ao outro do céu passando pelo alto, e ali a mesma força clareia muito mais o chão: aos 19 s a ilha clareava de novo antes de escurecer (de 11% a 26% de luz a mais no chão, conforme o tema; até 10% na volta para o dia). Agora a força da luz direta (`Sky.key`) desce nesse trecho (`stepSky` em `skyDriver.ts`; as nuvens e a bruma, que leem `sunI`, não mudam), para o chão receber sempre entre o que recebe nas duas horas em volta. As horas paradas não mudam. Holanda, claro médio da ilha em 0,65, 0,8, 0,9 e 1 do caminho: 100, 112, 98 e 87 antes; 100, 100, 92 e 86 depois. `tests/passagem.ts` cobra isso nos nove temas, no computador e no celular.
+
+# Conserto do chão: degraus retos e lascas em pé perto da água
+
+23/12/2026. Na Nova Inglaterra e na Capadócia, onde as colinas são mais altas, o chão tinha paredes retas e escuras no meio do prado, lascas em pé na beira e peças de estrada em forma de bacia. Nos outros temas o mesmo defeito existia, menor. Quatro causas, todas em `tileBuilder.ts` e `materials.ts`:
+
+- **Água que não estava lá.** O campo de água de uma peça com rio valia 0,3 em toda borda seca, mesmo com o rio do outro lado. A margem do relevo suave lia esse número como distância e prendia a terra embaixo, nas duas peças da divisa. A margem agora lê a distância de verdade (`waterField().reach`, usada por `waterReach`).
+- **Corte seco.** A água da vizinha só contava até meia peça da borda, e dali para dentro a terra saltava de volta à cota da colina. No miolo não há mais corte; na divisa ele fica perto de 0,86 (`NB_BANK_SEAM`), para as três peças de um canto lerem as mesmas águas.
+- **Borda aberta em pé.** Sem vizinha, a beira ficava na cota da colina e o miolo, preso pela margem ou pela via, ficava embaixo. A borda aberta agora segue o miolo e volta à curva da divisa perto do canto que uma vizinha já prende (`held`, `OPEN_RIM`).
+- **Encosta pintada de lateral.** Todo quadrado da malha com mais de uns 26 graus começava a perder a relva e virava uma chapa escura e lisa. O corte agora fica entre uns 52 e 73 graus (`U.topSlope`; `?barranco=base` volta).
+
+Junto: o barranco curto que segura um rio rente à divisa vale agora dos dois lados (`nbScarp`), então a exceção que `tests/water-seams.ts` abria para ele saiu, e a serra desce uns centímetros quando a barra dela alcança o meio de uma casa.
+
+`tests/water-seams.ts` ganhou a terceira conferência: a inclinação do chão nas peças de terra e junto da borda aberta das peças com rio ou via, em 36 partidas dos nove temas. A mais íngreme caiu de 5,02 para 1,27 (o teto é 1,35). Montar uma peça ficou uns 4% mais caro na CPU (medida com ruído, 1.836 peças); nenhum triângulo a mais na malha do chão.
+
+Ficou: um retalho liso na margem do lago, onde o barranco é quase a prumo. Sem medida em GPU real nem imagem em WebGPU. Prancha: `chao-sem-degraus.jpg` (antes à esquerda).
