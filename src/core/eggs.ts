@@ -349,6 +349,9 @@ export function clockEggs(specs: readonly EggSpec[], now: Date, tiles: number): 
 /** Período do dia para a fauna e os ovos: dia (amanhecer a pleno dia), tarde (hora dourada e entardecer) e noite. */
 export type DayPhase = 'dia' | 'tarde' | 'noite';
 
+/** Se um bicho que só sai em `when` (uma fase, várias, ou nenhuma = sempre) está à vista na fase `now`. */
+export const outIn = (when: DayPhase | readonly DayPhase[] | undefined, now: DayPhase) => !when || (typeof when === 'string' ? when === now : when.includes(now));
+
 /** Fase do dia a partir da hora do jogo (`TimeOfDay` do World). */
 export function phaseOfTod(tod: string): DayPhase {
   return tod === 'golden' || tod === 'dusk' ? 'tarde' : tod === 'night' ? 'noite' : 'dia';
