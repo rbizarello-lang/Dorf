@@ -1,32 +1,41 @@
-// Comparação de capturas: 6 vistas fixas, diferença por pixel e por percepção (scripts/perceptual.mjs) entre duas pastas.
+// Comparação de capturas: 7 vistas fixas, diferença por pixel e por percepção (scripts/perceptual.mjs) entre duas pastas.
 // Uso:
-//   node scripts/compare.mjs grava <pasta>              grava as 6 capturas de referência
+//   node scripts/compare.mjs grava <pasta>              grava as capturas de referência
 //   node scripts/compare.mjs compara <pastaA> <pastaB>  compara duas pastas já gravadas
 //   node scripts/compare.mjs confere <pastaRef>         grava em .cache/compare/agora e compara com a referência
-// Variáveis: BASE (URL do servidor, padrão http://127.0.0.1:4173/), WAIT (ms, padrão 9000),
+// Variáveis: BASE (URL do servidor, padrão http://127.0.0.1:4173/), VISTAS (nomes separados por vírgula; sem ela, todas),
+//   QUALITY (padrão high; medium, low, ultra), W e H (janela, padrão 960×600), SHOT_TIMEOUT (ms, padrão 300000: por software um
+//   quadro da Alta leva de 1 a 5 s),
 //   TOL_PCT (máx. % de pixels diferentes por captura, padrão 0.5), TOL_MEAN (máx. diferença média 0 a 255, padrão 0.5),
-//   CH (limiar por canal, 0 a 255, padrão 12), QUALITY (acrescenta ?quality=…: high, medium, ultra; sem ele vale o Auto, que no SwiftShader é a Baixa),
-//   SHOT_TIMEOUT (ms da captura, padrão 30000; a Alta no SwiftShader com a máquina ocupada pode passar disso: use 240000),
+//   CH (limiar por canal, 0 a 255, padrão 12), RESUMO (arquivo que recebe a tabela em Markdown),
 //   CRITERIO (quem reprova: percepcao, o padrão, só a percepção, e a diferença por pixel sai só como informação; pixel, só a
-//   diferença por pixel, como era antes; ambos, reprova se qualquer um reprovar).
+//   diferença por pixel; ambos, reprova se qualquer um reprovar, que é o que a CI usa).
 // A percepção compara estrutura (SSIM em versão reduzida 4×), cor (ΔE2000 médio e p99) e a croma e o claro globais; o tremor de 1 px do TRAA
 // passa e uma mudança global de saturação ou de claro reprova. Tolerâncias e calibração em scripts/perceptual.mjs.
-// Grava na pasta B uma imagem de diferença ampliada (diff-<nome>.png, ×4) por captura.
-// Roda à mão, fora da CI: o SwiftShader varia. Use a mesma máquina e o mesmo servidor nas duas rodadas.
+// Grava na pasta B, por captura, a diferença ampliada (diff-<nome>.png, ×4) e a prancha (lado-<nome>.png: antes, depois, diferença).
+// As capturas usam relógio e sorteio fixos (scripts/relogio-fixo.mjs) e sempre WebGL2: na mesma máquina o mesmo build dá a mesma
+// imagem, pixel por pixel. Compare só pastas gravadas na mesma máquina, de builds sem minificar (`npx vite build --minify false`). A CI roda isto em todo PR que mexe na imagem
+// (.github/workflows/imagem.yml), com o build da base e o do PR lado a lado.
 import fs from 'node:fs';
 import path from 'node:path';
 import { launch } from './browser.mjs';
+import { assenta, instala } from './relogio-fixo.mjs';
 import { CRITERIOS, aprova, metricas, veredito } from './perceptual.mjs';
 
-// Vistas fixas: semente fixa e mundo quase parado (timescale baixo) para reduzir a variação entre rodadas.
-const SHOTS = {
-  holanda: 'theme=holanda&seed=7&auto=40&time=day&timescale=0.001',
-  'egito-entardecer': 'theme=egito&seed=4&auto=40&time=dusk&timescale=0.001',
-  noite: 'theme=holanda&seed=7&auto=40&time=night&timescale=0.001',
-  'zoom-aberto': 'theme=holanda&seed=11&auto=60&time=day&zoom=18&timescale=0.001',
-  'rio-perto': 'theme=egito&seed=4&auto=32&zoom=4&focus=4&time=day&timescale=0.001',
-  'vila-perto': 'theme=oriental&seed=5&auto=40&zoom=4&time=day&timescale=0.001',
+// Vistas fixas. O mundo anda (fumaça, água, bichos), sempre igual: ver scripts/relogio-fixo.mjs.
+const VISTAS = {
+  holanda: 'theme=holanda&seed=7&auto=40&time=day',
+  'egito-entardecer': 'theme=egito&seed=4&auto=40&time=dusk',
+  noite: 'theme=holanda&seed=7&auto=40&time=night',
+  'zoom-aberto': 'theme=holanda&seed=11&auto=60&time=day&zoom=18',
+  'rio-perto': 'theme=egito&seed=4&auto=32&zoom=4&focus=4&time=day',
+  'vila-perto': 'theme=oriental&seed=5&auto=40&zoom=4&time=day',
+  // Fumaça de chaminé de perto: o PR 301 publicou um defeito nela que nenhum teste acusou.
+  'fumaca-perto': 'theme=holanda&seed=7&auto=40&zoom=3.5&focus=3&time=day',
 };
+const pedidas = process.env.VISTAS?.split(',').map((v) => v.trim()).filter(Boolean) ?? Object.keys(VISTAS);
+const estranha = pedidas.find((v) => !Object.hasOwn(VISTAS, v));
+if (estranha || !pedidas.length) { console.error(`VISTAS inválida: ${estranha ?? 'vazia'} (use ${Object.keys(VISTAS).join(', ')})`); process.exit(2); }
 
 const base = (process.env.BASE ?? 'http://127.0.0.1:4173/').replace(/\/?$/, '/');
 const CH = Number(process.env.CH ?? 12);
@@ -39,17 +48,26 @@ if (!CRITERIOS.includes(CRITERIO)) { console.error(`CRITERIO inválido: ${CRITER
 async function grava(dir) {
   fs.mkdirSync(dir, { recursive: true });
   const browser = await launch(['--ignore-gpu-blocklist']);
-  for (const [name, q] of Object.entries(SHOTS)) {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 860 } });
-    const errors = [];
+  const prazo = Number(process.env.SHOT_TIMEOUT ?? 300_000);
+  let falhou = false;
+  for (const name of pedidas) {
+    const page = await browser.newPage({ viewport: { width: Number(process.env.W ?? 960), height: Number(process.env.H ?? 600) } });
+    const errors = [], t0 = Date.now();
     page.on('pageerror', (e) => errors.push(String(e)));
-    // A abertura no Ultra por software passa dos 30 s do Playwright: o prazo da captura vale também para ela.
-    await page.goto(`${base}?${q}${process.env.QUALITY ? `&quality=${process.env.QUALITY}` : ''}`, { timeout: Number(process.env.SHOT_TIMEOUT ?? 30000) });
-    await page.waitForTimeout(Number(process.env.WAIT ?? 9000));
-    await page.screenshot({ path: path.join(dir, `${name}.png`), timeout: Number(process.env.SHOT_TIMEOUT ?? 30000) });
-    console.log('gravou', name, errors.length ? `(${errors.length} erro(s) de página)` : '');
+    await instala(page);
+    await page.goto(`${base}?${VISTAS[name]}&webgl&quality=${process.env.QUALITY ?? 'high'}`, { timeout: prazo });
+    // Só o desenho do jogo: cartões e avisos andam pelo relógio de verdade e não são assunto desta comparação.
+    await page.addStyleTag({ content: 'body *{visibility:hidden!important} canvas{visibility:visible!important}' });
+    let fim = '';
+    try {
+      fim = `quadro ${await assenta(page, { prazo })}`;
+      await page.screenshot({ path: path.join(dir, `${name}.png`), timeout: prazo });
+    } catch (e) { errors.push(String(e)); }
+    if (errors.length) falhou = true;
+    console.log(errors.length ? 'FALHOU' : 'gravou', name, fim, `${Math.round((Date.now() - t0) / 1000)} s`, errors.slice(0, 3).join(' | '));
     await page.close();
   }
+  if (falhou) process.exitCode = 1;
   await browser.close();
 }
 
@@ -59,10 +77,11 @@ async function compara(a, b) {
   const page = await browser.newPage();
   await page.goto('about:blank');
   let falhou = false;
+  const linhas = [];
   console.log(`critério ${CRITERIO}; limiar por canal ${CH}; tolerância: ${TOL_PCT}% dos pixels e média ${TOL_MEAN}; percepção: scripts/perceptual.mjs`);
-  for (const name of Object.keys(SHOTS)) {
+  for (const name of pedidas) {
     const fa = path.join(a, `${name}.png`), fb = path.join(b, `${name}.png`);
-    if (!fs.existsSync(fa) || !fs.existsSync(fb)) { console.log(name.padEnd(18), 'FALTA captura'); falhou = true; continue; }
+    if (!fs.existsSync(fa) || !fs.existsSync(fb)) { console.log(name.padEnd(18), 'FALTA captura'); linhas.push(`| ${name} | falta captura | | |`); falhou = true; continue; }
     const r = await page.evaluate(async ({ da, db, ch }) => {
       const load = (s) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'data:image/png;base64,' + s; });
       const px = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); return x.getImageData(0, 0, img.width, img.height); };
@@ -82,19 +101,24 @@ async function compara(a, b) {
         out.data[i * 4 + 3] = 255;
       }
       const c = document.createElement('canvas'); c.width = A.width; c.height = A.height; c.getContext('2d').putImageData(out, 0, 0);
-      return { pct: (diff / n) * 100, mean: soma / (n * 3), w: A.width, h: A.height, rgbaA: b64(A.data), rgbaB: b64(B.data), png: c.toDataURL('image/png').split(',')[1] };
+      const l = document.createElement('canvas'); l.width = A.width * 3; l.height = A.height;
+      const lx = l.getContext('2d'); lx.putImageData(A, 0, 0); lx.putImageData(B, A.width, 0); lx.drawImage(c, A.width * 2, 0);
+      return { lado: l.toDataURL('image/png').split(',')[1], pct: (diff / n) * 100, mean: soma / (n * 3), w: A.width, h: A.height, rgbaA: b64(A.data), rgbaB: b64(B.data), png: c.toDataURL('image/png').split(',')[1] };
     }, { da: fs.readFileSync(fa).toString('base64'), db: fs.readFileSync(fb).toString('base64'), ch: CH });
-    if (r.erro) { console.log(name.padEnd(18), r.erro); falhou = true; continue; }
+    if (r.erro) { console.log(name.padEnd(18), r.erro); linhas.push(`| ${name} | ${r.erro} | | |`); falhou = true; continue; }
     fs.writeFileSync(path.join(b, `diff-${name}.png`), Buffer.from(r.png, 'base64'));
+    fs.writeFileSync(path.join(b, `lado-${name}.png`), Buffer.from(r.lado, 'base64'));
     const okPixel = r.pct <= TOL_PCT && r.mean <= TOL_MEAN;
     const dec = (s) => ({ width: r.w, height: r.h, data: new Uint8ClampedArray(Buffer.from(s, 'base64')) });
     const m = metricas(dec(r.rgbaA), dec(r.rgbaB)), v = veredito(m);
     const ok = aprova(CRITERIO, okPixel, v.ok);
     if (!ok) falhou = true;
+    linhas.push(`| ${name} | ${r.pct.toFixed(3)}% | ${v.ok ? 'passa' : v.motivos.join('; ')} | ${ok ? 'igual' : '**mudou**'} |`);
     console.log(name.padEnd(18), `${r.pct.toFixed(3)}% diferentes`.padEnd(22), `média ${r.mean.toFixed(3)}`.padEnd(15), okPixel ? 'pixel ok' : 'pixel ACIMA', ok ? 'ok' : 'FALHA');
     console.log(' '.repeat(18), `SSIM/4 ${m.ssimReduzido.toFixed(4)}  ΔE médio ${m.deltaEMedio.toFixed(2)}  p99 ${m.deltaEP99.toFixed(2)}  croma ${m.cromaA.toFixed(2)}→${m.cromaB.toFixed(2)} (${(m.variacaoCroma * 100).toFixed(1)}%)  claro ${m.claroA.toFixed(2)}→${m.claroB.toFixed(2)}`, v.ok ? 'percepção ok' : `percepção REPROVA: ${v.motivos.join('; ')}`);
   }
   await browser.close();
+  if (process.env.RESUMO) fs.appendFileSync(process.env.RESUMO, ['| Vista | Pixels diferentes | Percepção | |', '|---|---|---|---|', ...linhas, ''].join('\n') + '\n');
   console.log(falhou ? 'FALHOU' : 'ok: tudo dentro da tolerância');
   process.exitCode = falhou ? 1 : 0;
 }
@@ -102,5 +126,5 @@ async function compara(a, b) {
 const [cmd, p1, p2] = process.argv.slice(2);
 if (cmd === 'grava' && p1) await grava(p1);
 else if (cmd === 'compara' && p1 && p2) await compara(p1, p2);
-else if (cmd === 'confere' && p1) { const agora = '.cache/compare/agora'; await grava(agora); await compara(p1, agora); }
+else if (cmd === 'confere' && p1) { const agora = '.cache/compare/agora'; await grava(agora); if (!process.exitCode) await compara(p1, agora); }
 else { console.error('Uso: compare.mjs grava <pasta> | compara <A> <B> | confere <pastaRef>'); process.exit(2); }

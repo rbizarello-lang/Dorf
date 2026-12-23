@@ -1,0 +1,102 @@
+# Comparação de imagem (N4 da auditoria de 23/12/2026): em todo PR que mexe no que se vê, monta o jogo da base e o do PR na
+# mesma máquina, grava as mesmas vistas com relógio e sorteio fixos (scripts/relogio-fixo.mjs) e compara pixel por pixel. O PR 301 publicou um defeito
+# na fumaça que nenhum teste acusou: aqui a diferença aparece no resumo da rodada e, em imagem, no artefato `imagem-<fatia>`
+# (`lado-<vista>.png`: antes, depois, diferença), que o revisor abre (D2 no AGENTS.md).
+#
+# Vermelho quer dizer "a imagem mudou e o PR não diz". Mudança de propósito se declara na descrição do PR, numa linha
+# `Mudança de imagem: o que muda e por quê`; depois de escrever a linha, refaça os jobs que falharam. Fica fora do `check`.
+name: Imagem
+
+on:
+  pull_request:
+    paths:
+      - 'src/render/**'
+      - 'src/themes/**'
+      - 'src/core/**'
+      - 'src/quality.ts'
+      - 'package-lock.json'
+      - 'scripts/compare.mjs'
+      - 'scripts/perceptual.mjs'
+      - 'scripts/relogio-fixo.mjs'
+      - '.github/workflows/imagem.yml'
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: imagem-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  imagem:
+    # Preso no 24.04 pelo mesmo motivo do ci.yml (as fontes do `playwright-core install --with-deps` no 26.04).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { fatia: 1, vistas: 'holanda,egito-entardecer,noite' }
+          - { fatia: 2, vistas: 'zoom-aberto,rio-perto' }
+          - { fatia: 3, vistas: 'vila-perto,fumaca-perto' }
+    name: imagem (${{ matrix.fatia }})
+    env:
+      VISTAS: ${{ matrix.vistas }}
+    steps:
+      # O commit de junção do PR; o primeiro pai dele é a base com que a comparação faz sentido.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Sem minificar: o sorteio fixo se guia pelo nome da função que sorteia.
+      - run: npx vite build --minify false
+      - name: Build da base
+        run: |
+          git worktree add ../base HEAD^1
+          cd ../base
+          npm ci
+          npx vite build --minify false
+      - run: npx playwright-core install --with-deps chromium
+      - name: Capturas
+        run: |
+          (cd ../base/dist && python3 -m http.server 4181 >/dev/null 2>&1 &)
+          (cd dist && python3 -m http.server 4182 >/dev/null 2>&1 &)
+          sleep 1
+          BASE=http://127.0.0.1:4181/ node scripts/compare.mjs grava saida/antes
+          BASE=http://127.0.0.1:4182/ node scripts/compare.mjs grava saida/depois
+      # O mesmo jogo dá a mesma imagem. A folga é para o PR que não mexe no visual mas muda o quadro em que a sombra guardada se refaz:
+      # o 318 deu de 0,002% a 0,62%. O 301, da fumaça, dá 9,6% de perto.
+      - name: Comparação
+        id: compara
+        continue-on-error: true
+        env:
+          CRITERIO: ambos
+          TOL_PCT: '1'
+          TOL_MEAN: '0.5'
+        run: RESUMO="$GITHUB_STEP_SUMMARY" node scripts/compare.mjs compara saida/antes saida/depois
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: imagem-${{ matrix.fatia }}
+          path: saida
+          retention-days: 14
+      - name: A mudança está declarada?
+        if: steps.compara.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # A descrição de agora, não a do evento: quem escreve a linha depois só refaz o job.
+          linha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' | tr -d '\r' | grep -iE '^[-*[:space:]]*\**mudança de imagem:\**[[:space:]]*[^[:space:]]' | head -n 1 || true)
+          if [ -n "$linha" ]; then
+            echo "::notice::A imagem mudou, e o PR declara. Confira as pranchas no artefato imagem-${{ matrix.fatia }}."
+          else
+            echo "::error::A imagem mudou e a descrição do PR não diz. Veja as pranchas no artefato imagem-${{ matrix.fatia }}; se é de propósito, escreva na descrição a linha 'Mudança de imagem: o que muda e por quê' e refaça o job."
+            exit 1
+          fi
