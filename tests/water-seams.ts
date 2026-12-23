@@ -6,7 +6,11 @@
 //   2. EMENDA: em toda divisa seca entre duas peças, o topo do chão dos dois lados fica na mesma altura do mundo, também entre platôs
 //      e com o rio de uma delas perto da divisa. Antes a margem do rio da vizinha alta prendia a peça baixa à cota da própria água
 //      e abria um degrau na emenda (a encosta da alta descia, a baixa não subia). Rio e trilho ficam de fora: neles o degrau é de
-//      propósito (cachoeira, rampa).
+//      propósito (cachoeira, rampa);
+//   3. DEGRAU: dentro de uma peça de terra (sem rio nem via) o chão nunca vira paredão. Toda borda seca de uma peça
+//      de rio lia "água a 0,3", mesmo com o rio do outro lado, e a margem da vizinha só valia até meia peça da borda: na colina alta
+//      (Nova Inglaterra, Capadócia) a terra descia sem motivo e saltava de volta num degrau reto e escuro; na borda ainda aberta
+//      sobrava uma lasca em pé. A mesma conta vale junto da borda seca e aberta da peça com rio ou via, que lia como uma bacia.
 import { DEFAULT_RULES, type Placed, type Rules } from '../src/core/board';
 import { Game } from '../src/core/game';
 import { DIRS, hexToWorld, INR, opposite } from '../src/core/hex';
@@ -21,13 +25,9 @@ import { THEMES } from '../src/themes/themes';
 const N = Number(process.argv[2] ?? 4);
 const SWELL_DEFAULT = 0.45; // o mesmo de tileContext.ts
 const MOUTH = 0.15;
-const BANK_W = 0.075, BANK_HOLD = 0.05; // os de tileBuilder.ts
-/** O declive da margem (`rate` em tileBuilder.ts, com a inclinação da água). */
-const bank = (e: number) => {
-  const d = Math.max(0, e - BANK_W - BANK_HOLD);
-  return (0.76 * d * d) / (d + 0.045);
-};
-let failed = 0, sheets = 0, seamPts = 0, riverPts = 0, nearWater = 0, tiles = 0;
+let failed = 0, sheets = 0, seamPts = 0, riverPts = 0, nearWater = 0, tiles = 0, dryTiles = 0, openTiles = 0, steepest = 0;
+/** Inclinação máxima (altura por largura) do chão dentro de uma peça de terra. */
+const STEEP_MAX = 1.35;
 const check = (ok: boolean, msg: string) => {
   if (!ok && failed++ < 30) console.error('FALHOU (água na emenda):', msg);
 };
@@ -85,12 +85,46 @@ for (const theme of THEMES) {
         }
       }
     }
+    // 3. Degrau: a inclinação de cada triângulo do topo do chão nas peças de terra (a parede de fora fica além da borda do hexágono).
+    for (const p of g.board.list) {
+      // Na vila os arrimos são degraus de propósito.
+      if (p.def.edges.includes(T.Village)) continue;
+      // Com rio ou via o barranco é de propósito: ali só contam os setores de borda seca e ainda aberta, longe de canto preso (a beira que
+      // ficava em pé em volta da peça de estrada). `open[i]`: a borda de origem `i` e as duas ao lado dela estão abertas.
+      const strictTile = p.def.edges.some(isStrict);
+      const free = p.def.edges.map((_, i) => !g.board.get(p.q + DIRS[(i + p.rot) % 6][0], p.r + DIRS[(i + p.rot) % 6][1]));
+      const open = p.def.edges.map((t, i) => !isStrict(t) && free[i] && free[(i + 1) % 6] && free[(i + 5) % 6]);
+      if (strictTile && !open.includes(true)) continue;
+      const tb = built.get(p.key)!, P = tb.pos;
+      // O morro e o pé da serra são íngremes de propósito.
+      if (tb.mound || tb.crag || tb.relief) continue;
+      if (strictTile) openTiles++;
+      else dryTiles++;
+      let worst = 0, at = '';
+      for (let k = 0; k < tb.groundEnd; k += 9) {
+        const inside = [0, 3, 6].every((o) => [0, 1, 2, 3, 4, 5].every((i) => {
+          const b = Math.PI / 6 + (Math.PI / 3) * i;
+          return P[k + o] * Math.cos(b) + P[k + o + 2] * Math.sin(b) <= INR + 1e-3;
+        }));
+        const ux = P[k + 3] - P[k], uy = P[k + 4] - P[k + 1], uz = P[k + 5] - P[k + 2], vx = P[k + 6] - P[k], vy = P[k + 7] - P[k + 1], vz = P[k + 8] - P[k + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        if (!inside || Math.abs(ny) < 1e-3) continue;
+        if (strictTile) {
+          const cx = (P[k] + P[k + 3] + P[k + 6]) / 3, cz = (P[k + 2] + P[k + 5] + P[k + 8]) / 3, i = Math.floor((Math.atan2(cz, cx) / (Math.PI / 3)) + 6) % 6;
+          // Só a faixa junto da borda: mais para dentro manda o declive da margem.
+          const b = Math.PI / 6 + (Math.PI / 3) * i;
+          if (!open[i] || INR - (cx * Math.cos(b) + cz * Math.sin(b)) > 0.15) continue;
+        }
+        const steep = Math.hypot(nx, nz) / Math.abs(ny);
+        if (steep > worst) (worst = steep), (at = `${P[k].toFixed(2)},${P[k + 2].toFixed(2)}`);
+      }
+      steepest = Math.max(steepest, worst);
+      check(worst < STEEP_MAX, `${theme.id} semente ${seed} peça ${p.q},${p.r} ${p.def.edges.join('')}: paredão no meio do chão, inclinação ${worst.toFixed(2)} em ${at}`);
+    }
     // 2. Emenda: o topo do chão em cada ponto da borda, no mundo, dos dois lados.
-    // A margem não afunda abaixo do espelho da água da própria peça (a cota menos a margem, `bank`): onde é esse piso que segura o
-    // chão, o barranco curto é de propósito (a escarpa do rio, como a cachoeira) e o ponto fica de fora, contado à parte.
+    // O barranco que segura o rio rente à divisa vale dos dois lados (`nbScarp` em tileBuilder.ts): também ali a emenda fecha.
     const tops = (p: Placed) => {
       const tb = built.get(p.key)!, m = new Map<string, number>(), near = new Set<string>();
-      const reach = waterReach(p.def.edges, p.def.seed, undefined, p.def.special);
       const { x: cx, z: cz } = hexToWorld(p.q, p.r), a = (p.rot * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a);
       for (let k = 0; k < tb.groundEnd; k += 3) {
         const x = tb.pos[k], z = tb.pos[k + 2];
@@ -115,7 +149,7 @@ for (const theme of THEMES) {
             mouth ||= Math.hypot(x - Math.cos(a), z - Math.sin(a)) < MOUTH;
           }
         }
-        if (mouth || (reach && Math.abs(tb.pos[k + 1] + bank(reach(x, z))) < 1e-3)) near.add(key);
+        if (mouth) near.add(key);
       }
       return { m, near };
     };
@@ -144,7 +178,7 @@ for (const theme of THEMES) {
   }
 }
 
-console.log(`Água na emenda: ${tiles} peças com água, ${sheets} lâminas em borda seca, ${seamPts} pontos de emenda seca e ${riverPts} rente a um rio, de fora (${nearWater} emendas com água de um dos lados).`);
+console.log(`Água na emenda: ${tiles} peças com água, ${sheets} lâminas em borda seca, ${seamPts} pontos de emenda seca e ${riverPts} junto da boca de um rio, de fora (${nearWater} emendas com água de um dos lados); ${dryTiles} peças de terra e ${openTiles} de rio ou via com borda aberta, inclinação máxima ${steepest.toFixed(2)}.`);
 if (failed) {
   console.error(`${failed} falha(s).`);
   process.exit(1);
