@@ -49,7 +49,7 @@ const footprint = (key: string, sy = 1) => {
   return byGeo.get(geo)!;
 };
 const rows: string[] = [];
-let onDike = 0, sailed = 0, allPairs = 0, allPiled = 0;
+let onDike = 0, sailed = 0, allPairs = 0, allPiled = 0, split = 0;
 
 for (const theme of THEMES) {
   if (only && theme.id !== only) continue;
@@ -195,17 +195,22 @@ for (const theme of THEMES) {
 
   // Em marcha comprida ninguém fica plantado para trás, nem o pastor anda a passo de lesma por causa disso (revisão do PR #317).
   const still = new Map<object, [number, number, number]>();
-  let planted = 0, slow = 0, march = 0;
+  let planted = 0, slow = 0, march = 0, hop = 0;
+  last.clear();
   for (let t = 0; t < 150; t += 0.05) {
     const from = town.herds.map((o) => [o, o.x, o.z] as const);
     life.update(0.05, 20);
     for (const [o, x, z] of from) if (o.wait <= 0 && !o.leaving) march++, (slow += +(Math.hypot(o.x - x, o.z - z) < o.speed * 0.05 * 0.6));
     for (const o of town.herds) for (const b of o.beasts) {
+      const l = last.get(b);
+      if (l) hop = Math.max(hop, Math.hypot(l[0] - b.x, l[1] - b.z));
+      last.set(b, [b.x, b.z]);
       const w = still.get(b);
       if (!w || o.wait > 0 || (b.s === null && b.graze > 0.5) || Math.hypot(b.x - w[0], b.z - w[1]) > 0.02) still.set(b, [b.x, b.z, t]);
       else if (t - w[2] > (Math.hypot(b.x - o.x, b.z - o.z) > 0.8 ? 8 : 25)) planted = Math.max(planted, t - w[2]);
     }
   }
+  assert(hop < 0.0065, `${theme.id}: bicho deu um tranco de ${hop.toFixed(4)} em 0,05 s`);
   assert(!planted, `${theme.id}: bicho parado ${planted.toFixed(0)} s no meio da marcha`);
   assert(slow / Math.max(1, march) < 0.12, `${theme.id}: pastor devagar em ${((100 * slow) / march).toFixed(0)}% da marcha`);
   rows.push(`${''.padEnd(16)} marcha: pastor devagar ${((100 * slow) / Math.max(1, march)).toFixed(1)}%`);
@@ -249,6 +254,19 @@ for (const theme of THEMES) {
   for (let t = 0; t < 6; t += 1 / 30) life.update(1 / 30, 20);
   for (const [o, x, z] of lying) assert(o.x === x && o.z === z && o.wait > 0, `${theme.id}: rebanho em marcha de noite`);
   Object.assign(life, { night: 0 });
+  // Anoiteceu logo na partida, com metade do rebanho ainda no pasto: quem ficou alcança o pastor em vez de dormir longe dele.
+  // (O bicho que a conferência da via tirou do lugar não conta.)
+  const starts = () => town.herds.find((o) => o.wait <= 0 && !o.leaving && o.trail[0].s > 0.32 && o.trail[0].s < 0.5 && o.beasts.every((b) => Math.hypot(b.x - o.x, b.z - o.z) < 1));
+  let early = starts();
+  for (let t = 0; t < 120 && !early; t += 0.05) life.update(0.05, 20), (early = starts());
+  if (early) {
+    Object.assign(life, { night: 1 });
+    for (let t = 0; t < 45; t += 0.05) life.update(0.05, 20);
+    const far = Math.max(...early.beasts.map((b) => Math.hypot(b.x - early.x, b.z - early.z)));
+    assert(far < 0.6, `${theme.id}: bicho dormiu a ${far.toFixed(2)} do pastor`);
+    Object.assign(life, { night: 0 });
+    split++;
+  }
 
   // Virada de era: as casas engordam ou emagrecem, e em poucos segundos ninguém está dentro das novas.
   lib.setEra(board.era ? 0 : 3);
@@ -309,3 +327,4 @@ assert(only || onDike > 0, 'ninguém na via: o teste da altura não provou nada'
 console.log(`${sailed} barcos e veículos postos na rede, nenhum preso; ${onDike} moradores sobre a via quando a peça foi refeita`);
 // Em marcha os bichos vão um atrás do outro, sem subir uns nos outros (era 5% dos pares antes de a fila se esticar).
 assert(allPiled / Math.max(1, allPairs) < 0.025, `rebanho amontoado: ${((100 * allPiled) / allPairs).toFixed(1)}% dos pares`);
+assert(only || split > 4, `anoitecer na partida só foi visto em ${split} temas`);

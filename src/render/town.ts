@@ -1317,18 +1317,21 @@ export class Town {
     const fits = (f: number) => [at, next].every((p) => this.clear2(p.x - p.uz * side * f, p.z + p.ux * side * f));
     const to = side * (fits(1) ? 1 : fits(0.5) ? 0.5 : 0), pace = Math.abs(to) < Math.abs(b.off) ? 0.05 : 0.02;
     b.off += Math.max(-pace * dt, Math.min(pace * dt, to - b.off)) * Math.min(1, b.speed / 0.02);
-    const x = at.x - at.uz * b.off, z = at.z + at.ux * b.off;
-    if (b.speed > 0.004) b.heading += turn(b.heading, Math.atan2(z - b.z, x - b.x)) * (1 - Math.exp(-dt * 3.5));
-    [b.x, b.z] = [x, z];
+    // Ao entrar na fila e onde o rastro dobra em bico, ele chega ao ponto andando, sem tranco.
+    const dx = at.x - at.uz * b.off - b.x, dz = at.z + at.ux * b.off - b.z, d = Math.hypot(dx, dz), f = Math.min(1, (Math.max(0.03, b.speed) * 1.7 * dt) / (d || 1));
+    if (b.speed > 0.004 && d > 1e-6) b.heading += turn(b.heading, Math.atan2(dz, dx)) * (1 - Math.exp(-dt * 3.5));
+    b.x += dx * f;
+    b.z += dz * f;
   }
 
   /** Solto: vai ao lugar de pastar, ou do pasto à fila quando chega a vez dele. */
   private roam(o: Herd, b: Beast, dt: number) {
-    const gone = o.trail[0].s, off = o.wait <= 0 && gone > b.back;
+    // Se o pastor parou antes da vez dele (anoiteceu), ainda vai pela fila: em linha reta haveria casa e rio no meio.
+    const gone = o.trail[0].s, off = o.wait > 0 ? Math.hypot(b.x - o.x, b.z - o.z) > 0.34 : gone > b.back;
     if (b.s !== null) (b.s = null), (b.stuck = 0);
     let to: V2 = b.rest ?? [b.x, b.z];
     if (off) {
-      b.rest = null;
+      if (o.wait <= 0) b.rest = null;
       // O ponto do rastro mais perto dele; barrado por um tronco, a saída, de onde se chega a todo canto do pasto.
       let near = Infinity, join = o.trail[o.trail.length - 1];
       if (b.stuck < 0.6) for (const t of o.trail) {
