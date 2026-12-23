@@ -173,10 +173,11 @@ const BUDGET = {
     cortes: [0, 0],
   },
   // O `dist/index.html` que vai ao ar (arquivo único), em KB de 1000 bytes; o comprimido é o gzip padrão do Node (nível 6), perto do que o
-  // GitHub Pages manda.
+  // GitHub Pages manda. Em 23/12/2026 o comprimido foi de 930 para 950: as montanhas e o lago (#302), o tabuleiro vivo (#303) e o clima (#301)
+  // entraram no mesmo dia e somam 934. O que o empacotador ainda daria sem risco é menos de 1 KB.
   pacote: {
     'pacote (KB)': [2504.9, 2880],
-    'pacote comprimido (KB)': [807.1, 930],
+    'pacote comprimido (KB)': [807.1, 950],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

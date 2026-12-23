@@ -16,6 +16,8 @@ const MOODS: Record<Mood, { scale: number[]; beat: number; density: number; root
   dusk: { scale: [0, 2, 5, 7, 9], beat: 0.74, density: 0.34, root: -3 },
   night: { scale: [0, 3, 5, 7, 10], beat: 0.9, density: 0.26, root: -5 },
 };
+/** Vento de cada clima: centro do filtro (Hz), quanto ele sobe e desce e o Q. */
+const WIND_VOICE = { snow: [420, 160, 0.7], blizzard: [560, 280, 0.9], sand: [780, 260, 0.5], fog: [210, 60, 0.6] } as const;
 const PAD_BEATS = 16;
 
 /**
@@ -961,14 +963,15 @@ export class Sfx {
     }
   }
 
-  private wxVoice: { g: GainNode; src: AudioBufferSourceNode; lfo?: OscillatorNode } | null = null;
+  private wxVoice: { g: GainNode; src: AudioBufferSourceNode; lfo?: OscillatorNode; vol?: number; at?: number } | null = null;
 
   /**
-   * Som do clima tocável. Chuva: ruído filtrado (chiado fino com pingos). Neve: vento suave que
-   * sobe e desce. Sol: um acorde curto de sinos. `null` (ou outro clima) leva o anterior a sumir.
-   * Vai pelo barramento do ambiente, então segue o volume geral e o mudo.
+   * Som do clima tocável. Chuva: ruído filtrado (chiado fino com pingos). Neve, nevasca, areia e neblina: vento que sobe e
+   * desce, mais fundo ou mais agudo. Sol: um acorde curto de sinos. `null` (ou outro clima) leva o anterior a sumir.
+   * Vai pelo barramento do ambiente, então segue o volume geral e o mudo. Com `follow` o volume vem de `weatherLevel`, a cada
+   * quadro, e a voz toca até o próximo `weather`; sem ele o envelope dura `secs`.
    */
-  weather(kind: 'rain' | 'snow' | 'sun' | null, secs = 30) {
+  weather(kind: 'rain' | 'snow' | 'sun' | 'blizzard' | 'sand' | 'fog' | null, secs = 30, follow = false) {
     const ctx = this.ctx;
     const old = this.wxVoice;
     if (old && ctx) {
@@ -1007,18 +1010,24 @@ export class Sfx {
     } else {
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 420;
-      bp.Q.value = 0.7;
+      const [freq, sway, q] = WIND_VOICE[kind];
+      bp.frequency.value = freq;
+      bp.Q.value = q;
       lfo = ctx.createOscillator();
       lfo.frequency.value = 0.18;
       const depth = ctx.createGain();
-      depth.gain.value = 160;
+      depth.gain.value = sway;
       lfo.connect(depth).connect(bp.frequency);
       lfo.start(t);
       src.connect(bp).connect(g);
     }
     g.connect(this.amb.bus);
-    const vol = kind === 'rain' ? 0.1 : 0.12;
+    const vol = { rain: 0.1, snow: 0.12, blizzard: 0.17, sand: 0.14, fog: 0.05 }[kind];
+    if (follow) {
+      src.start(t, Math.random() * 1.5);
+      this.wxVoice = { g, src, lfo, vol };
+      return;
+    }
     const fade = 2.5;
     g.gain.linearRampToValueAtTime(vol, t + fade);
     g.gain.setValueAtTime(vol, t + Math.max(fade, secs - fade));
@@ -1027,6 +1036,15 @@ export class Sfx {
     src.stop(t + secs + 0.1);
     lfo?.stop(t + secs + 0.1);
     this.wxVoice = { g, src, lfo };
+  }
+
+  /** Volume do clima que passa em frente (0 a 1), a cada quadro: o som chega, cresce e vai embora com ela. */
+  weatherLevel(k: number) {
+    const v = this.wxVoice;
+    // Só quando muda de fato: cada chamada deixa um evento na fila do WebAudio.
+    if (!v?.vol || !this.ctx || Math.abs(k - (v.at ?? 0)) < 0.01) return;
+    v.at = k;
+    v.g.gain.setTargetAtTime(v.vol * k, this.ctx.currentTime, 0.5);
   }
 
   /** Desfazer: um sopro curto que sobe, como a peça voltando para a mão. */

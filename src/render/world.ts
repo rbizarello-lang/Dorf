@@ -52,6 +52,8 @@ import { flowBase, levelSig, synBase, synSig } from './pieceSig';
 import { INK_SOFT, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
 import { taauSplit, upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
+import { AirLayer } from './airLayer';
+import { AR } from './front';
 import { FX, Fireflies, Sprites, Weather } from './fx';
 import { LiveTile } from './liveTile';
 import { PreviewView } from './preview';
@@ -336,6 +338,9 @@ export class World {
     tmpM.premultiply(m);
     beam.position.set(tmpM.elements[12], tmpM.elements[13] + World.BEAM_Y * d.sy, tmpM.elements[14]);
   }
+  /** Clima em frente e fumaça das chaminés (`?ar=base` = nulo). */
+  readonly air = AR.size ? new AirLayer() : null;
+  private airChim: number[] | null = null;
   private chimFlat: number[] = [];
   private chimDirty = false;
   private get chimneys(): number[] {
@@ -782,6 +787,10 @@ export class World {
     this.ghostLayer.attach(this.terraTrace.group);
 
     this.skyDriver.precip.mesh.visible = false;
+    if (this.air) {
+      this.scene.add(this.air.group);
+      this.skyDriver.air = this.air;
+    }
     this.scene.add(this.sprites.group, this.weather.mesh, this.skyDriver.precip.mesh, this.fireflies.mesh);
     this.cloudScene.add(this.clouds.group, this.auroraDome);
     (this.cloudScene as THREE.Scene & { fogNode?: THREE.Node }).fogNode = fogNode;
@@ -1063,6 +1072,16 @@ export class World {
   }
   get passingWeather() {
     return this.skyDriver.passingWeather;
+  }
+  /** O clima que passa, ou o que ainda seca e derrete no chão, para a gravação o retomar no vídeo. */
+  get weatherNow() {
+    return this.skyDriver.weatherNow;
+  }
+  clearWeather() {
+    this.skyDriver.clearWeather();
+  }
+  get weatherLevel() {
+    return this.skyDriver.weatherLevel;
   }
   setWeather(kind: PassingWeather | null, age = 0) {
     this.skyDriver.setWeather(kind, age);
@@ -1957,6 +1976,7 @@ export class World {
    * vez, junto com o Centro, sem reconstruir nada. Com `dust`, levanta poeira nas casas à vista.
    */
   private setHouseEra(era: number, dust: boolean) {
+    this.airChim = null; // a altura das chaminés muda com a era (`Lib.chimScale`): as colunas de fumaça são refeitas
     const changed = this.lib.setEra(era);
     if (changed.length) this.life.town?.refit();
     for (const k of changed) {
@@ -4031,7 +4051,16 @@ export class World {
     this.life.update(dt, this.rig.dist / reach);
     this.harbors?.tick(dt);
     this.life.wakes(this.rig.target.x, this.rig.target.z);
-    this.effects.spawnSmoke(dt);
+    if (!AR.has('fumaca')) this.effects.spawnSmoke(dt);
+    if (this.air) {
+      const chim = this.chimneys;
+      if (AR.has('fumaca') && chim !== this.airChim) {
+        this.airChim = chim;
+        this.air.setChimneys(Float32Array.from(chim, (v, i) => (i % 4 === 1 ? v * (this.lib.chimScale[chim[i + 2]] ?? 1) : i % 4 === 3 ? Math.abs(Math.sin(chim[i - 3] * 12.9898 + chim[i - 1] * 78.233) * 43758.5453) % 1 : v)));
+      }
+      this.air.setIsle(this.voidU.center.value.x, this.voidU.center.value.y, this.voidGoal);
+      this.air.tick(dt, this.camera, this.theme.smoke, Math.max(U.snow.value, 0));
+    }
     this.effects.spawnMist(dt);
     this.sprites.update(dt);
     this.updateFxUniforms();

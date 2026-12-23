@@ -3,6 +3,7 @@
 import type { Sfx } from '../audio';
 import { WEATHER_SECONDS, type PassingWeather, type TimeOfDay, type World } from '../render/world';
 import type { Capture } from './capture';
+import { WEATHER_ICON, WEATHER_LABEL, weatherOrder } from './weather';
 import { TIME_ICON, TIME_LABEL, TIME_ORDER } from './hud';
 
 /** O que os botões de hora, tempo e som usam do main.ts. */
@@ -13,11 +14,6 @@ export interface SkyButtonsHost {
   readonly store: { get(k: string): string | null; set(k: string, v: string | null): void };
   readonly capture: Capture;
 }
-
-// Clima tocável: cada toque faz passar o próximo (chuva, neve, sol) por 30 s; efeito passageiro, fora do save.
-export const WEATHER_ORDER: PassingWeather[] = ['rain', 'snow', 'sun'];
-export const WEATHER_LABEL: Record<PassingWeather | 'none', string> = { none: '', rain: 'Chuva', snow: 'Neve', sun: 'Sol' };
-const WEATHER_ICON: Record<PassingWeather | 'none', string> = { none: '☂', rain: '☂', snow: '❄', sun: '☀' };
 
 // Som em três estados: música e efeitos ('1'), só efeitos ('sfx'), mudo ('0').
 type SoundMode = '1' | 'sfx' | '0';
@@ -60,11 +56,14 @@ export function skyButtons(h: SkyButtonsHost) {
   let weatherShown: PassingWeather | null = null;
   function setWeather(kind: PassingWeather | null, age = 0) {
     world.setWeather(kind, age);
-    sfx.weather(kind, WEATHER_SECONDS);
+    capture.take?.event({ kind: 'weather', wx: kind, age });
+    sfx.weather(kind, WEATHER_SECONDS, world.weatherLevel !== null);
     syncWeatherBtn();
   }
   function syncWeatherBtn() {
     const k = world.passingWeather;
+    // A frente saiu da ilha: a voz dela, que não tem hora marcada, termina aqui.
+    if (!k && weatherShown) sfx.weather(null);
     weatherShown = k;
     weatherBtn.setAttribute('aria-pressed', String(!!k));
     weatherBtn.querySelector('.long')!.textContent = k ? WEATHER_LABEL[k] : 'Clima';
@@ -72,8 +71,8 @@ export function skyButtons(h: SkyButtonsHost) {
   }
   function cycleWeather() {
     sfx.unlock();
-    const k = world.passingWeather;
-    setWeather(WEATHER_ORDER[(k ? WEATHER_ORDER.indexOf(k) + 1 : 0) % WEATHER_ORDER.length]);
+    const k = world.passingWeather, order = weatherOrder(world.theme.ownWeather);
+    setWeather(order[(k ? order.indexOf(k) + 1 : 0) % order.length]);
   }
   weatherBtn.addEventListener('click', cycleWeather);
 

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, mix, uniform, vec3 } from 'three/tsl';
 import type { TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
+import { FRONT } from './front';
 import { createRenderer } from './gpu';
 import { KitMesh } from './kitMesh';
 import { instGeometry, setInstColor, type Lib } from './lib';
@@ -281,7 +282,7 @@ export class PreviewView {
     const hour = NIGHT_FRAME.on ? THREE.MathUtils.smoothstep(U.night.value, 0.25, 0.9) : 0;
     this.light(hour, NIGHT_FRAME.on ? goldenAmount(U.sunDir.value.y, U.night.value) : 0);
     // Sem o mapa do chão (luz rebatida, lampiões e costura de cor): ele é do tabuleiro, não da pilha.
-    const night = U.night.value, seam = U.seam.value, land = U.land.value, clouds = U.clouds.value, lamps = U.lamps.value, halo = U.halo.value, flood = U.flood.value, glint = U.lampGlint.value;
+    const night = U.night.value, seam = U.seam.value, land = U.land.value, clouds = U.clouds.value, lamps = U.lamps.value, halo = U.halo.value, flood = U.flood.value, glint = U.lampGlint.value, front = FRONT.on.value;
     const bounce = tmpBounce.copy(U.bounce.value);
     U.night.value = 0;
     U.clouds.value = 0;
@@ -290,6 +291,7 @@ export class PreviewView {
     U.land.value = 0;
     U.halo.value = 0;
     U.lampGlint.value = 0; // o reflexo das luzes na água lê as poças do mapa do chão
+    FRONT.on.value = 0; // a peça fica na origem: a frente que passa por lá a cobriria de neve ou areia
     U.flood.value = 0; // a várzea é do mapa de rios do tabuleiro, não da pilha
     U.tulipPreview.value.copy(this.fieldProjection);
     U.bounce.value.setRGB(0, 0, 0);
@@ -302,6 +304,7 @@ export class PreviewView {
     U.halo.value = halo;
     U.lampGlint.value = glint;
     U.flood.value = flood;
+    FRONT.on.value = front;
     U.bounce.value.copy(bounce);
   }
 }
