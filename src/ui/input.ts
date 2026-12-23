@@ -239,9 +239,11 @@ export function bindInput(h: InputHost): Input {
       if (k === 'escape' || k === 'p') capture.exitPhoto();
       else if (k === ' ') {
         e.preventDefault();
-        capture.togglePhotoFreeze();
-      } else if (k === 'l') h.cycleTime();
-      else if (k === 'enter') void capture.shootPhoto();
+        // Com a foto saindo o mundo fica parado de propósito, como na barra: nem pausa nem hora.
+        if (!capture.shooting) capture.togglePhotoFreeze();
+      } else if (k === 'l') {
+        if (!capture.shooting) h.cycleTime();
+      } else if (k === 'enter') void capture.shootPhoto();
       else if (k === '+' || k === '=') world.rig.zoom(0.85);
       else if (k === '-') world.rig.zoom(1.18);
       else if (k === 'home') tiltBy(-world.rig.goalTilt);
