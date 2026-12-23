@@ -48,7 +48,13 @@ export const novainglaterra: Theme = {
   bg: '#d9cdb8',
   voidFill: '#d8cbb2',
   voidLine: '#ebe2d0',
-  surroundLook: { relief: 0.2, scale: 3.4, stretch: 1.4, angle: 35, tint: '#cdb283', patch: 0.38, tint2: '#b47a48', detail: 0.4, leaves: true, wash: '#d6cbb0' },
+  // Em volta, a névoa fria da manhã de outubro: o bege de antes era o mesmo da Provença e do Egito e apagava as copas.
+  surroundLook: { relief: 0.2, scale: 3.4, stretch: 1.4, angle: 35, tint: '#b3bfb4', patch: 0.38, tint2: '#b47a48', detail: 0.4, leaves: true, wash: '#cdd5d3', night: 0.7 },
+  surroundGrid: '#6f7a7a',
+  tomBefore: {
+    surroundGrid: undefined,
+    surroundLook: { relief: 0.2, scale: 3.4, stretch: 1.4, angle: 35, tint: '#cdb283', patch: 0.38, tint2: '#b47a48', detail: 0.4, leaves: true, wash: '#d6cbb0' },
+  },
   sun: '#fff1d6',
   sunIntensity: 2.45,
   sunDir: [-0.48, 0.76, -0.4],

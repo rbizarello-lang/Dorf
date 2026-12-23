@@ -204,8 +204,12 @@ export const egito: Theme = {
   floodplain: { reach: 1.7, color: '#4d7a2c', field: 0.5 },
   // Falésias de arenito (estilo 'falesia') longe do rio, sem neve.
   relief: { ...RELIEF_BEFORE, range: { ...RELIEF_BEFORE.range!, stone: '#ae8a74' } },
-  // O deserto em volta, claro e rosado contra a areia dourada e a várzea verde da ilha.
-  surroundColors: ['#d2b8a0', '#b08c78'],
+  // O deserto em volta: areia pálida ao sol, para a ilha dourada e a várzea verde serem a massa forte. O traço da grade das casas vazias é
+  // próprio, porque o do `voidFill` some na areia clara.
+  surroundGrid: '#a08058',
+  surroundColors: ['#f2e2c4', '#b08c78'],
+  // `?tom=base`: a areia marrom-rosada de antes, com a grade quase invisível de dia.
+  tomBefore: { surroundGrid: undefined, surroundColors: ['#d2b8a0', '#b08c78'] },
   // O Egito não tem inverno de neve: a paisagem fica em verão (Shemu, a seca e a colheita).
   season: 1,
   ambience: [

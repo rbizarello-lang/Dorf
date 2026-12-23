@@ -117,7 +117,7 @@ for (const t of THEMES) {
   ok(copies.every((t, i) => t.id === 'inverno' || t.houses === THEMES[i].houses), 'neve=base: os outros temas não mudam');
 }
 
-// --- ?tom=base (Oriente, Provença e Brasil)
+// --- ?tom=base (Oriente, Provença, Brasil, Egito e Nova Inglaterra)
 {
   const copies = THEMES.map((t) => ({ ...t }));
   restoreTones(copies);
@@ -125,9 +125,11 @@ for (const t of THEMES) {
   ok(now.relief?.range?.shore === true && !back.relief?.range?.shore && back.relief?.range?.veil === now.relief?.range?.veil, 'tom=base: o pé das montanhas volta ao véu');
   // A cor sai por índice: lista de outro tamanho mudaria a casa sorteada.
   ok(now.houses.every((h, i) => h.roofs.length === back.houses[i].roofs.length && h.walls.join() === back.houses[i].walls.join() && h.weight === back.houses[i].weight), 'tom=base: só a cor do telhado muda');
-  for (const id of ['provenca', 'brasil']) {
+  for (const id of ['provenca', 'brasil', 'egito', 'novainglaterra']) {
     const n = THEMES.find((t) => t.id === id)!, b = copies.find((t) => t.id === id)!;
-    ok(n.surroundColors![0] !== b.surroundColors![0] && n.voidFill === b.voidFill && !!n.surroundGrid && !b.surroundGrid && n.ground === b.ground && n.houses === b.houses, `tom=base: em ${id} só o entorno volta`);
+    // A cor do entorno vem de `surroundColors` (areia, chapada) ou, no pergaminho, só do `surroundLook`.
+    const cor = (t: Theme) => JSON.stringify([t.surroundColors, t.surroundLook?.tint, t.surroundLook?.wash]);
+    ok(cor(n) !== cor(b) && b.surroundLook?.night === undefined && n.voidFill === b.voidFill && !!n.surroundGrid && !b.surroundGrid && n.ground === b.ground && n.houses === b.houses, `tom=base: em ${id} só o entorno volta`);
   }
   ok(copies.every((t, i) => THEMES[i].tomBefore || t.houses === THEMES[i].houses), 'tom=base: tema sem `tomBefore` não muda');
 }
