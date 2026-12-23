@@ -13,7 +13,7 @@ const tile = (pos: Float32Array, water = empty, rgb = [1, 0, 0], splat = [1, 0, 
   splat: new Float32Array(Array.from({ length: pos.length / 3 }, () => splat).flat()),
   wflow: new Float32Array(water.length / 3 * 2).fill(0.25),
   wbed: new Float32Array(water.length / 3 * 4).fill(0.5),
-  decos: [], chimneys: [], falls: [],
+  decos: [], streets: [], chimneys: [], falls: [],
   fall: { pos: empty, nrm: empty, dat: empty }, foam: { pos: empty, dat: empty },
 });
 

@@ -1,0 +1,791 @@
+// Gente com destino e rebanhos em marcha (tabuleiro vivo, leva 1). O elenco mora perto de onde a câmera olha: cada morador nasce à
+// porta de uma casa, vai a algum lugar (a lavoura, a feira, o cais, a mata, outra casa), faz o que foi fazer e volta com a carga. O
+// pastor leva os bichos de um prado a outro, com o cão atrás. Os caminhos saem da grade de cada peça (`walkGrid.ts`). É só aparência:
+// sorteio passageiro, fora do save e das regras, e tudo anda pelo `dt` do mundo (invariantes 3 e 13). Sem three: `life.ts` desenha.
+import { DIRS, hexToWorld, hkey, opposite, worldToHex } from '../core/hex';
+import type { Board, Placed } from '../core/board';
+import { T } from '../core/tiles';
+import { warpPath, type Warp } from './fluid';
+import { gatePoint, WalkGrid, type SpotKind, type WalkGround } from './walkGrid';
+
+type V2 = [number, number];
+
+/** Teto do elenco e quanto dele cabe numa peça de vila. */
+export const CAST_MAX = 150;
+const TILE_CAST = 7;
+/** Rebanhos em marcha à vista, um a cada tantas peças em volta do foco. */
+const HERDS_MAX = 5, HERD_TILES = 16;
+/** Passagens testadas em cada borda (deslocamento a partir do meio). */
+const GATES = [0, 0.08, -0.08, 0.16, -0.16, 0.24, -0.24, 0.32, -0.32];
+/** Dois moradores que se cruzam a menos disto param para conversar, com esta chance por encontro. */
+const CHAT_NEAR = 0.075, CHAT_CHANCE = 0.4;
+
+export const TOWN_KITS = ['folk:walk', 'folk:sack', 'folk:basket', 'folk:hoe', 'folk:axe'] as const;
+type TownKit = (typeof TOWN_KITS)[number];
+type Job = 'visita' | 'campo' | 'feira' | 'cais' | 'mata' | 'prado';
+
+interface TownHost {
+  warp: Warp | null;
+  levelOf(q: number, r: number): number;
+  /** Altura do chão no ponto (casa, rampa e encosta) e a da via sobre ele. */
+  lift(x: number, z: number): number;
+  /** A mesma altura sem a encosta (quem desenha o bicho a soma, com a inclinação do corpo). */
+  low(x: number, z: number): number;
+  roadY: number;
+  has(kit: string): boolean;
+}
+
+interface Leg {
+  e: number;
+  off: number;
+}
+
+/** O que anda pela grade: a peça e a região de agora, o traçado dentro dela e as bordas que faltam. */
+interface Body {
+  tile: Placed;
+  region: number;
+  legs: Leg[];
+  /** Onde a viagem acaba, na orientação de origem da última peça. */
+  goal: V2;
+  /** Traçado na peça: x, y, z intercalados, no mundo; e o comprimento acumulado. */
+  route: number[];
+  cum: number[];
+  k: number;
+  d: number;
+  /** Ponto da peça (origem) onde o traçado de agora acaba. */
+  end: V2;
+  speed: number;
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  /** O chão da peça mudou: a altura do traçado é lida de novo. */
+  stale: boolean;
+}
+
+interface Walker extends Body {
+  home: Placed;
+  door: V2;
+  job: Job;
+  phase: 'ida' | 'la' | 'volta' | 'casa';
+  back: Leg[];
+  kit: TownKit;
+  /** Vaga dele no lote do kit; -1 = fora de cena. */
+  slot: number;
+  wait: number;
+  shirt: number;
+  /** Beira da rua por onde anda e o quanto dela já tomou. */
+  lane: number;
+  side: number;
+  /** 0 a 1: cresce ao sair de casa, encolhe ao entrar ou ao sair de perto da câmera. */
+  vis: number;
+  leaving: boolean;
+  watch: boolean;
+  talk: Walker | null;
+  chatAfter: number;
+  /** Com quem saiu, e a quantos passos atrás vai: o grupo trabalha junto e volta junto. */
+  lead: Walker | null;
+  /** Onde fica o destino da ida (quem vem junto escolhe um ponto ao lado). */
+  dest: Node | null;
+  /** Passo e fase de cada um (para o corpo não andar em coro). */
+  beat: number;
+}
+
+interface Beast {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  speed: number;
+  /** Lugar na fila (distância atrás do pastor e lado), e onde pasta no descanso. */
+  back: number;
+  side: number;
+  rest: V2 | null;
+  graze: number;
+  tint: number;
+  beat: number;
+  stuck: number;
+}
+
+interface Herd extends Body {
+  beasts: Beast[];
+  dog: Beast;
+  trail: { x: number; z: number }[];
+  wait: number;
+  vis: number;
+  leaving: boolean;
+}
+
+interface Node {
+  p: Placed;
+  g: WalkGrid;
+  region: number;
+  leg: Leg | null;
+  parent: number;
+  depth: number;
+}
+
+/** Quantos acompanham quem sai de casa: mais da metade sai só; o resto, de dois em dois ou de três em três. */
+const company = () => (Math.random() < 0.55 ? 0 : Math.random() < 0.6 ? 1 : 2);
+
+const turn = (from: number, to: number) => {
+  let d = (to - from) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+};
+
+export class Town {
+  /** Chão de cada peça, posto pelo `World` quando ela é montada ou refeita. */
+  private grounds = new Map<number, WalkGround>();
+  private grids = new Map<number, WalkGrid>();
+  private wanted = new Set<number>();
+  cast: Walker[] = [];
+  herds: Herd[] = [];
+  /** Quem ocupa cada vaga do lote de cada kit; null = vaga livre. */
+  readonly slots: Record<TownKit, (Walker | null)[]> = { 'folk:walk': [], 'folk:sack': [], 'folk:basket': [], 'folk:hoe': [], 'folk:axe': [] };
+  /** Bichos por rebanho e cores deles; o `Life` escolhe pelo tema. */
+  herdSize = 12;
+  /** Distância entre eles na fila. */
+  herdGap = 0.04;
+  tints = 1;
+  shirts = 1;
+  /** Gente dentro de casa (noite): só os vigias seguem na rua, e o rebanho deita. */
+  asleep = false;
+  private board: Board | null = null;
+  private homes: { p: Placed; n: number }[] = [];
+  private near = 0;
+  private focus = { x: 0, z: 0, r: 8, at: -1 };
+  private time = 0;
+  private tick = 0;
+
+  constructor(private h: TownHost) {}
+
+  /** Outra partida ou outro tema: tudo sai. */
+  reset() {
+    this.grounds.clear();
+    this.grids.clear();
+    this.wanted.clear();
+    this.board = null;
+    this.cast = [];
+    this.herds = [];
+    this.homes = [];
+    this.focus.at = -1;
+    for (const k of TOWN_KITS) this.slots[k].length = 0;
+  }
+
+  setGround(key: number, g: WalkGround | null) {
+    if (g) this.grounds.set(key, g);
+    else this.grounds.delete(key);
+    this.grids.delete(key);
+    for (const b of this.cast) if (b.tile.key === key) b.stale = true;
+    for (const b of this.herds) if (b.tile.key === key) b.stale = true;
+  }
+
+  /** As casas mudaram de forma (virada de era): as grades são medidas de novo, conforme alguém passa. */
+  refit() {
+    this.grids.clear();
+  }
+
+  sync(board: Board) {
+    this.board = board;
+    this.focus.at = -1;
+    // O desfazer traz peças novas em folha: quem está numa que continua igual segue o caminho; quem perdeu o chão ou a casa sai.
+    const same = (p: Placed) => {
+      const n = board.tiles.get(p.key);
+      return n && n.rot === p.rot && n.def.seed === p.def.seed ? n : null;
+    };
+    for (const w of [...this.cast]) {
+      const tile = same(w.tile), home = same(w.home);
+      if (tile && home) [w.tile, w.home] = [tile, home];
+      else this.drop(w);
+    }
+    this.herds = this.herds.filter((o) => {
+      const tile = same(o.tile);
+      if (tile) o.tile = tile;
+      return !!tile;
+    });
+  }
+
+  private grid(p: Placed): WalkGrid | null {
+    const had = this.grids.get(p.key);
+    if (had) return had;
+    if (this.grounds.has(p.key)) this.wanted.add(p.key);
+    return null;
+  }
+
+  /** A grade de quem já está em cima da peça ou entrando nela: não espera a vez. */
+  private need(p: Placed): WalkGrid | null {
+    const g = this.grounds.get(p.key);
+    if (!this.grids.has(p.key) && g) this.grids.set(p.key, new WalkGrid(g));
+    this.wanted.delete(p.key);
+    return this.grids.get(p.key) ?? null;
+  }
+
+  /** Monta até `n` grades pedidas; devolve quantas faltam. */
+  private build(n: number) {
+    for (const key of this.wanted) {
+      if (n-- <= 0) break;
+      this.wanted.delete(key);
+      const g = this.grounds.get(key);
+      if (g) this.grids.set(key, new WalkGrid(g));
+    }
+    return this.wanted.size;
+  }
+
+  /** Deixa o elenco pronto de uma vez (capturas e testes): monta as grades em volta do foco e põe todo mundo na rua. */
+  settle() {
+    for (let i = 0; i < 40; i++) {
+      this.census();
+      this.recruit(CAST_MAX);
+      if (!this.build(Infinity) && i > 6) break;
+    }
+    for (const w of this.cast) w.vis = 1;
+    for (const o of this.herds) o.vis = 1;
+  }
+
+  update(dt: number, x: number, z: number, dist: number, people: boolean) {
+    if (!this.board) return;
+    this.time += dt;
+    this.tick++;
+    const f = this.focus, r = Math.min(22, Math.max(4, dist * 0.8 + 1));
+    if (this.time > f.at || Math.hypot(x - f.x, z - f.z) > 1.5 || Math.abs(r - f.r) > 1.5) {
+      f.x = x;
+      f.z = z;
+      f.r = r;
+      this.census();
+      f.at = this.time + 1;
+    }
+    // Um pouco por quadro (mais se o quadro é longo): a rua enche em uns dois segundos, sem soluço.
+    const beat = Math.min(8, Math.max(1, Math.round(dt * 60)));
+    this.build(beat);
+    this.recruit(beat * 2);
+    if (people) {
+      for (let i = this.cast.length - 1; i >= 0; i--) this.stepWalker(this.cast[i], dt);
+      this.chats();
+    }
+    for (let i = this.herds.length - 1; i >= 0; i--) this.stepHerd(this.herds[i], dt);
+  }
+
+  // --- Elenco ----------------------------------------------------------------------------------------------------------------------
+
+  /** Quem mora perto do foco: a vaga de cada peça de vila sai das casas dela; quem ficou longe se despede. */
+  private census() {
+    const { x, z, r } = this.focus;
+    this.homes.length = this.near = 0;
+    let sum = 0;
+    for (const p of this.board!.list) {
+      const c = hexToWorld(p.q, p.r);
+      if ((c.x - x) ** 2 + (c.z - z) ** 2 > r * r) continue;
+      this.near++;
+      const n = Math.min(TILE_CAST, Math.ceil((this.grounds.get(p.key)?.houses.length ?? 0) * 0.6));
+      if (n) this.homes.push({ p, n });
+      sum += n;
+    }
+    if (sum > CAST_MAX) for (const o of this.homes) o.n = Math.max(1, Math.round((o.n * CAST_MAX) / sum));
+    const far = (b: Body) => (b.x - x) ** 2 + (b.z - z) ** 2 > (r * 1.25 + 1) ** 2;
+    for (const w of this.cast) if (far(w)) w.leaving = true;
+    for (const o of this.herds) if (far(o)) o.leaving = true;
+    if (this.cast.length > CAST_MAX) for (const w of this.cast.slice(CAST_MAX)) w.leaving = true;
+  }
+
+  private recruit(n: number) {
+    if (!this.homes.length || this.cast.length >= CAST_MAX) return this.muster();
+    const have = new Map<number, number>();
+    for (const w of this.cast) have.set(w.home.key, (have.get(w.home.key) ?? 0) + 1);
+    const open = this.homes.filter((o) => (have.get(o.p.key) ?? 0) < o.n);
+    // Muita vaga aberta = a partida acabou de abrir ou a câmera andou: quem entra já vem pelo meio do caminho.
+    const total = this.homes.reduce((a, o) => a + o.n, 0), midway = this.cast.length < total * 0.8;
+    while (n-- > 0 && open.length && this.cast.length < CAST_MAX) {
+      const i = Math.floor(Math.random() * open.length), o = open[i];
+      if (!this.enlist(o.p, midway) || (have.set(o.p.key, (have.get(o.p.key) ?? 0) + 1), have.get(o.p.key)! >= o.n)) open.splice(i, 1);
+    }
+    this.muster();
+  }
+
+  private enlist(p: Placed, midway: boolean): boolean {
+    const g = this.grid(p);
+    if (!g?.g.houses.length) return false;
+    const house = g.g.houses[Math.floor(Math.random() * g.g.houses.length)], door = g.free(house[0], house[1], 0, 0.28);
+    if (!door) return false;
+    const w = this.person(p, door, g.regionAt(...door));
+    w.watch = this.cast.reduce((a, o) => a + +o.watch, 0) * 5 <= this.cast.length;
+    this.leave(w);
+    const group = [w];
+    for (let k = w.watch || w.leaving ? 0 : company(); k > 0 && this.cast.length + group.length < CAST_MAX; k--) {
+      const o = this.person(p, door, w.region);
+      this.join(o, w, group.length);
+      group.push(o);
+    }
+    // Pelo meio da viagem: o grupo anda (sem desenhar) um tanto dela.
+    if (midway) for (let s = Math.random() * 45; s > 0; s -= 0.5) for (const o of group) if (!o.leaving) this.stepWalker(o, 0.5);
+    for (const o of group) {
+      if (o.leaving) this.dress(o, null);
+      else {
+        if (midway) o.vis = 0;
+        this.cast.push(o);
+      }
+    }
+    return !w.leaving;
+  }
+
+  private person(p: Placed, door: V2, region: number): Walker {
+    const [x, y, z] = this.world(p, door);
+    return {
+      tile: p, region, legs: [], goal: door, route: [], cum: [], k: 1, d: 0, end: door, speed: 0.046 + Math.random() * 0.016,
+      x, y, z, heading: Math.random() * 6.28, stale: false, home: p, door, job: 'visita', phase: 'casa', back: [], kit: 'folk:walk', slot: -1,
+      wait: 0, shirt: Math.floor(Math.random() * this.shirts), lane: 0.004 + Math.random() * 0.02, side: 0, vis: 0, leaving: false,
+      watch: false, talk: null, chatAfter: 0, lead: null, dest: null, beat: Math.random() * 100,
+    };
+  }
+
+  /** `w` sai atrás de `lead`, `k` lugares depois, para o mesmo lugar e com a mesma tarefa. */
+  private join(w: Walker, lead: Walker, k: number) {
+    w.lead = lead;
+    w.job = lead.job;
+    w.phase = 'ida';
+    w.wait = 0;
+    w.legs = lead.legs.map((l) => ({ ...l }));
+    w.back = [];
+    w.speed = lead.speed;
+    [w.x, w.y, w.z] = [lead.x, lead.y, lead.z];
+    [w.tile, w.region, w.end, w.door] = [lead.tile, lead.region, lead.door, lead.door];
+    // O lugar dele fica ao lado do de quem vai à frente, quando há chão livre ali.
+    w.goal = lead.dest?.g.free(lead.goal[0] + 0.07 * (k % 2 ? 1 : -1), lead.goal[1] + 0.05 * k, lead.dest.region, 0.12) ?? lead.goal;
+    this.dress(w, lead.kit === 'folk:walk' && k === 1 ? 'folk:basket' : lead.kit);
+    if (this.lay(w)) w.d = -0.055 * k;
+    else w.leaving = true;
+  }
+
+  private drop(w: Walker) {
+    const i = this.cast.indexOf(w);
+    if (i >= 0) this.cast.splice(i, 1);
+    if (w.talk) w.talk.talk = null;
+    this.dress(w, null);
+  }
+
+  /** Troca o que ele leva: solta a vaga no lote antigo e toma a primeira livre do novo (as dos outros não mudam de lugar). */
+  private dress(w: Walker, kit: TownKit | null) {
+    if (w.slot >= 0) {
+      const old = this.slots[w.kit];
+      old[w.slot] = null;
+      while (old.length && !old[old.length - 1]) old.pop();
+      w.slot = -1;
+    }
+    if (!kit) return;
+    w.kit = this.h.has(kit) ? kit : 'folk:sack';
+    const list = this.slots[w.kit], free = list.indexOf(null);
+    w.slot = free < 0 ? list.length : free;
+    list[w.slot] = w;
+  }
+
+  // --- Viagens ---------------------------------------------------------------------------------------------------------------------
+
+  /** Tudo a que se chega a pé a partir daqui, em até `depth` peças, na ordem da distância. */
+  private explore(p: Placed, region: number, depth: number, wide = false): Node[] {
+    const g = this.grid(p);
+    if (!g || !region) return [];
+    const nodes: Node[] = [{ p, g, region, leg: null, parent: -1, depth: 0 }], seen = new Set([p.key * 256 + region]);
+    for (let i = 0; i < nodes.length && nodes.length < 90; i++) {
+      const at = nodes[i];
+      if (at.depth >= depth) continue;
+      for (let side = 0; side < 6; side++) {
+        const n = this.board!.tiles.get(hkey(at.p.q + DIRS[side][0], at.p.r + DIRS[side][1]));
+        if (!n || this.h.levelOf(n.q, n.r) !== this.h.levelOf(at.p.q, at.p.r)) continue;
+        // O rebanho dá a volta na vila.
+        if (wide && n.edges.filter((t) => t === T.Village).length > 3) continue;
+        const ng = this.grid(n);
+        if (!ng) continue;
+        const e = (side - at.p.rot + 6) % 6, o = (opposite(side) - n.rot + 6) % 6;
+        const best = new Map<number, [number, number]>();
+        for (const off of GATES) {
+          const a = at.g.gate(e, off, wide), b = ng.gate(o, -off, wide);
+          if (a.region !== at.region || !b.region) continue;
+          const c = a.cost + b.cost + Math.random() * 4;
+          if (c < (best.get(b.region)?.[0] ?? Infinity)) best.set(b.region, [c, off]);
+        }
+        for (const [to, [, off]] of best) {
+          const id = n.key * 256 + to;
+          if (seen.has(id)) continue;
+          seen.add(id);
+          nodes.push({ p: n, g: ng, region: to, leg: { e: side, off }, parent: i, depth: at.depth + 1 });
+        }
+      }
+    }
+    return nodes;
+  }
+
+  private legsTo(nodes: Node[], i: number): Leg[] {
+    const out: Leg[] = [];
+    for (; nodes[i].leg; i = nodes[i].parent) out.push(nodes[i].leg!);
+    return out.reverse();
+  }
+
+  /** Sai de casa: sorteia o que vai fazer e o lugar; sem lugar para ir, dá uma volta por perto. */
+  private leave(w: Walker) {
+    const nodes = this.explore(w.tile, w.region, w.watch ? 2 : 4);
+    if (!nodes.length) {
+      w.leaving = true;
+      return;
+    }
+    const roll = Math.random();
+    const jobs: Job[] = w.watch ? ['visita'] : roll < 0.25 ? ['visita', 'feira', 'campo'] : roll < 0.6 ? ['campo', 'feira', 'visita'] : roll < 0.8 ? ['feira', 'cais', 'visita']
+      : roll < 0.88 ? ['cais', 'feira', 'campo'] : roll < 0.95 ? ['mata', 'campo', 'visita'] : ['prado', 'visita'];
+    for (const job of [...jobs, 'prado'] as Job[]) {
+      for (let tries = 0; tries < 10; tries++) {
+        // Os nós saem na ordem da distância: o quadrado puxa para o que está mais perto.
+        const i = Math.floor(Math.random() ** 1.5 * nodes.length), goal = this.place(nodes[i], job, w);
+        if (!goal) continue;
+        w.job = job;
+        w.phase = 'ida';
+        w.legs = this.legsTo(nodes, i);
+        w.back = [];
+        w.goal = goal;
+        w.dest = nodes[i];
+        this.dress(w, job === 'campo' ? 'folk:hoe' : job === 'mata' ? 'folk:axe' : job === 'feira' ? 'folk:basket' : Math.random() < 0.3 ? 'folk:basket' : 'folk:walk');
+        this.lay(w);
+        return;
+      }
+    }
+    w.leaving = true;
+  }
+
+  private place(n: Node, job: Job, w: Walker): V2 | null {
+    const near = (x: number, z: number) => n.g.free(x + (Math.random() - 0.5) * 0.14, z + (Math.random() - 0.5) * 0.14, n.region, 0.2);
+    if (job === 'campo') return n.g.spotOn(T.Field, n.region, Math.random);
+    if (job === 'mata') return n.g.spotOn(T.Forest, n.region, Math.random);
+    if (job === 'prado') return n.g.spotOn(T.Grass, n.region, Math.random) ?? n.g.spotOn(T.Village, n.region, Math.random);
+    if (job === 'visita') {
+      const hs = n.g.g.houses, h = hs[Math.floor(Math.random() * hs.length)], to = h && near(h[0], h[1]);
+      return to && (n.p !== w.tile || Math.hypot(to[0] - w.door[0], to[1] - w.door[1]) > 0.35) ? to : null;
+    }
+    const kind: SpotKind = job, spots = n.g.g.spots.filter((s) => s.kind === kind), s = spots[Math.floor(Math.random() * spots.length)];
+    return s ? near(s.x, s.z) : null;
+  }
+
+  /** Ponto da peça (na orientação de origem) no mundo, sobre o chão. */
+  private world(p: Placed, at: V2): [number, number, number] {
+    const a = (p.rot * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a), o = hexToWorld(p.q, p.r);
+    let x = at[0] * c - at[1] * s, z = at[0] * s + at[1] * c;
+    if (this.h.warp) [[x, z]] = warpPath([[x, z]], o.x, o.z, this.h.warp);
+    x += o.x;
+    z += o.z;
+    return [x, this.height(p, at, x, z), z];
+  }
+
+  private height(p: Placed, at: V2, x: number, z: number) {
+    return 0.005 + this.h.lift(x, z) + this.h.roadY * (this.grids.get(p.key)?.onRoad(...at) ?? 0);
+  }
+
+  /** Traça o trecho dentro da peça de agora, da posição em que está até a próxima passagem ou até o fim da viagem. */
+  private lay(b: Body): boolean {
+    const g = this.need(b.tile), leg = b.legs[0];
+    if (!g) return false;
+    const e = leg ? (leg.e - b.tile.rot + 6) % 6 : 0;
+    const to: V2 = leg ? gatePoint(e, leg.off, 0.94) : b.goal;
+    // A peça pode ter sido refeita com ele no meio: parte do ponto livre mais perto.
+    const from = g.regionAt(...b.end) ? b.end : g.free(...b.end, 0, 0.3);
+    const pts = from && g.path(from, to);
+    if (!pts) return false;
+    b.region = g.regionAt(...from);
+    const a = (b.tile.rot * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a), o = hexToWorld(b.tile.q, b.tile.r);
+    b.route.length = b.cum.length = 0;
+    b.route.push(b.x, b.y, b.z);
+    b.cum.push(0);
+    let px = b.x, pz = b.z, acc = 0;
+    const put = (x: number, z: number) => {
+      const [wx, wy, wz] = this.world(b.tile, [x, z]), l = Math.hypot(wx - px, wz - pz);
+      if (l < 1e-4) return;
+      b.route.push(wx, wy, wz);
+      b.cum.push((acc += l));
+      px = wx;
+      pz = wz;
+    };
+    // Vem da peça de trás: o primeiro trecho liga as duas passagens, retas uma para a outra.
+    const [ux, uz] = this.h.warp ? this.h.warp.inverse(b.x, b.z) : [b.x, b.z];
+    const lx = (ux - o.x) * c + (uz - o.z) * s, lz = -(ux - o.x) * s + (uz - o.z) * c;
+    let [qx, qz]: V2 = [lx, lz];
+    for (const [x, z] of pts) {
+      const n = Math.max(1, Math.ceil(Math.hypot(x - qx, z - qz) / 0.09));
+      for (let k = 1; k <= n; k++) if (k === n || Math.hypot(x - qx, z - qz) > 0.09) put(qx + ((x - qx) * k) / n, qz + ((z - qz) * k) / n);
+      qx = x;
+      qz = z;
+    }
+    if (b.cum.length < 2) {
+      b.route.push(b.x + 1e-4, b.y, b.z);
+      b.cum.push(1e-4);
+    }
+    b.k = 1;
+    b.d = 0;
+    b.end = to;
+    b.stale = false;
+    return true;
+  }
+
+  /** Anda `step` pelo traçado; true = acabou a viagem; null = o caminho se perdeu (peça desfeita ou refeita). */
+  private follow(b: Body, step: number, dt: number): boolean | null {
+    if (b.stale) {
+      b.stale = false;
+      for (let i = 0; i < b.cum.length; i++) b.route[i * 3 + 1] = 0.005 + this.h.lift(b.route[i * 3], b.route[i * 3 + 2]);
+    }
+    b.d += step;
+    let guard = 0;
+    while (b.d >= b.cum[b.cum.length - 1]) {
+      const over = b.d - b.cum[b.cum.length - 1], n = b.cum.length * 3;
+      b.x = b.route[n - 3];
+      b.y = b.route[n - 2];
+      b.z = b.route[n - 1];
+      const leg = b.legs[0];
+      if (!leg) {
+        b.d = b.cum[b.cum.length - 1];
+        return true;
+      }
+      const next = this.board!.tiles.get(hkey(b.tile.q + DIRS[leg.e][0], b.tile.r + DIRS[leg.e][1]));
+      if (!next || guard++ > 3) return null;
+      b.legs.shift();
+      b.tile = next;
+      b.end = gatePoint((opposite(leg.e) - next.rot + 6) % 6, -leg.off, 0.94);
+      if (!this.lay(b)) return null;
+      b.d = over;
+    }
+    while (b.k < b.cum.length - 1 && b.cum[b.k] < b.d) b.k++;
+    const i = b.k, r = b.route, seg = b.cum[i] - b.cum[i - 1], f = seg > 0 ? Math.max(0, (b.d - b.cum[i - 1]) / seg) : 0, o = i * 3 - 3;
+    b.x = r[o] + (r[o + 3] - r[o]) * f;
+    b.y = r[o + 1] + (r[o + 4] - r[o + 1]) * f;
+    b.z = r[o + 2] + (r[o + 5] - r[o + 2]) * f;
+    b.heading += turn(b.heading, Math.atan2(r[o + 5] - r[o + 2], r[o + 3] - r[o])) * (1 - Math.exp(-dt * 6));
+    return false;
+  }
+
+  private stepWalker(w: Walker, dt: number) {
+    const inside = w.phase === 'casa' && !w.leaving;
+    w.vis = Math.max(0, Math.min(1, w.vis + (w.leaving || inside ? -dt : dt) * 1.4));
+    if (w.leaving) {
+      if (w.vis <= 0) this.drop(w);
+      return;
+    }
+    if (w.talk) {
+      w.heading += turn(w.heading, Math.atan2(w.talk.z - w.z, w.talk.x - w.x)) * (1 - Math.exp(-dt * 5));
+      if ((w.wait -= dt) <= 0) this.hush(w);
+      return;
+    }
+    if (w.wait > 0) {
+      w.wait -= dt;
+      w.side += (0 - w.side) * (1 - Math.exp(-dt * 3));
+      if (w.wait > 0) return;
+      if (w.phase === 'casa') {
+        w.region = this.need(w.tile)?.regionAt(...w.door) ?? 0;
+        w.end = w.door;
+        this.leave(w);
+        if (w.leaving || w.watch) return;
+        // Quem mais estiver em casa vai junto.
+        const n = company();
+        let k = 0;
+        for (const o of this.cast) if (k < n && o !== w && o.home === w.home && o.phase === 'casa' && o.wait > 0 && o.vis <= 0 && !o.leaving && !o.watch) this.join(o, w, ++k);
+        return;
+      }
+      // Terminou o que foi fazer: pega a carga e volta pelo caminho por onde veio.
+      w.phase = 'volta';
+      w.legs = w.back;
+      w.back = [];
+      w.goal = w.door;
+      w.lead = null;
+      this.dress(w, w.job === 'campo' ? (Math.random() < 0.5 ? 'folk:sack' : 'folk:basket') : w.job === 'feira' || w.job === 'mata' ? 'folk:sack' : w.job === 'cais' ? 'folk:basket' : w.kit);
+      if (!this.lay(w)) w.leaving = true;
+      return;
+    }
+    const legs = w.legs.length, first = w.legs[0], from = w.tile;
+    const left = w.legs.length ? 1 : w.cum[w.cum.length - 1] - w.d;
+    w.side += (Math.min(1, left / 0.12) * w.lane - w.side) * (1 - Math.exp(-dt * 3));
+    const done = this.follow(w, w.speed * dt, dt);
+    if (done === null) {
+      w.leaving = true;
+      return;
+    }
+    // O caminho de volta é o da ida ao contrário, anotado a cada passagem.
+    if (w.phase === 'ida' && w.legs.length < legs && from !== w.tile) w.back.unshift({ e: opposite(first.e), off: -first.off });
+    if (!done) return;
+    if (w.phase === 'ida') {
+      w.phase = 'la';
+      // Quem veio junto trabalha até o outro acabar, e volta uns passos atrás.
+      w.wait = w.lead?.phase === 'la' ? w.lead.wait + 1 : w.job === 'campo' || w.job === 'mata' ? 9 + Math.random() * 12 : w.job === 'visita' ? 2 + Math.random() * 5 : 5 + Math.random() * 7;
+    } else {
+      w.phase = 'casa';
+      w.wait = 1.5 + Math.random() * 6;
+    }
+  }
+
+  /** Encontros na rua: uma fatia do elenco por quadro procura com quem conversar. */
+  private chats() {
+    if (this.asleep) return;
+    const { cast } = this, slice = 6;
+    const free = (w: Walker) => !w.talk && !w.leaving && w.phase !== 'casa' && w.chatAfter < this.time && w.vis >= 1 && w.job !== 'campo';
+    for (let i = this.tick % slice; i < cast.length; i += slice) {
+      const w = cast[i];
+      if (!free(w)) continue;
+      for (const o of cast) {
+        if (o === w || Math.abs(o.x - w.x) > CHAT_NEAR || Math.abs(o.z - w.z) > CHAT_NEAR || !free(o)) continue;
+        const d = Math.hypot(o.x - w.x, o.z - w.z);
+        if (d > CHAT_NEAR || d < 0.02) continue;
+        w.chatAfter = o.chatAfter = this.time + 14;
+        if (Math.random() < CHAT_CHANCE) {
+          w.talk = o;
+          o.talk = w;
+          w.wait = o.wait = 3 + Math.random() * 4;
+        }
+        break;
+      }
+    }
+  }
+
+  private hush(w: Walker) {
+    const o = w.talk;
+    w.talk = null;
+    w.wait = 0;
+    w.chatAfter = this.time + 14;
+    // Quem estava parado no destino retoma a tarefa por mais um pouco.
+    if (w.phase === 'la') w.wait = 2;
+    if (o?.talk === w) this.hush(o);
+  }
+
+  /** Há alguém andando a menos de `r` de (x, z)? (as galinhas correm da frente) */
+  passing(x: number, z: number, r: number): Body | null {
+    for (const w of this.cast) if (w.vis > 0.5 && !w.wait && Math.abs(w.x - x) < r && Math.abs(w.z - z) < r) return w;
+    for (const o of this.herds) if (!o.wait && Math.abs(o.x - x) < r * 2 && Math.abs(o.z - z) < r * 2) return o;
+    return null;
+  }
+
+  // --- Rebanho ---------------------------------------------------------------------------------------------------------------------
+
+  private muster() {
+    const want = Math.min(HERDS_MAX, Math.floor(this.near / HERD_TILES));
+    if (this.herds.length >= want || this.tick % 20) return;
+    const { x, z, r } = this.focus, list = this.board!.list, p = list[Math.floor(Math.random() * list.length)], c = hexToWorld(p.q, p.r);
+    if ((c.x - x) ** 2 + (c.z - z) ** 2 > r * r || !pasture(p) || this.herds.some((o) => (o.x - c.x) ** 2 + (o.z - c.z) ** 2 < 9)) return;
+    const g = this.grid(p);
+    if (!g) return;
+    const at = g.spotOn(T.Grass, 0, Math.random);
+    if (!at) return;
+    const region = g.regionAt(...at);
+    const [wx, wy, wz] = this.world(p, at);
+    const beast = (k: number): Beast => ({ x: wx, y: wy, z: wz, heading: 0, speed: 0, back: 0.08 + this.herdGap * (0.6 + k), side: ((k * 5) % 3 - 1) * 0.04 + (Math.random() - 0.5) * 0.014, rest: null, graze: 0, tint: Math.floor(Math.random() * this.tints), beat: Math.random() * 6, stuck: 0 });
+    const o: Herd = {
+      tile: p, region, legs: [], goal: at, route: [], cum: [], k: 1, d: 0, end: at, speed: 0.04, x: wx, y: wy, z: wz, heading: 0, stale: false,
+      beasts: Array.from({ length: this.herdSize }, (_, k) => beast(k)), dog: beast(this.herdSize + 1), trail: [{ x: wx, z: wz }], wait: 0, vis: 0, leaving: false,
+    };
+    if (!this.drive(o)) return;
+    // Já em marcha quando aparece: a fila está formada.
+    for (let s = 0; s < 24; s += 0.2) this.stepHerd(o, 0.2);
+    o.vis = 0;
+    if (!o.leaving) this.herds.push(o);
+  }
+
+  /** Escolhe o próximo prado e parte. */
+  private drive(o: Herd): boolean {
+    const nodes = this.explore(o.tile, o.region, 6, true);
+    for (let tries = 0; tries < 16 && nodes.length > 1; tries++) {
+      const i = Math.floor((1 - Math.random() ** 2) * nodes.length), n = nodes[i];
+      if (!n || n.depth < 1 || !pasture(n.p)) continue;
+      const goal = n.g.spotOn(T.Grass, n.region, Math.random);
+      if (!goal) continue;
+      o.legs = this.legsTo(nodes, i);
+      o.goal = goal;
+      return this.lay(o);
+    }
+    return false;
+  }
+
+  private stepHerd(o: Herd, dt: number) {
+    o.vis = Math.max(0, Math.min(1, o.vis + (o.leaving ? -dt : dt) * 0.8));
+    if (o.leaving) {
+      if (o.vis <= 0) this.herds.splice(this.herds.indexOf(o), 1);
+      return;
+    }
+    if (o.wait > 0) {
+      if (!this.asleep) o.wait -= dt;
+      if (o.wait <= 0) {
+        o.wait = 0;
+        for (const b of o.beasts) b.rest = null;
+        o.dog.rest = null;
+        if (!this.drive(o)) o.wait = 8;
+      }
+    } else {
+      const done = this.follow(o, o.speed * dt, dt);
+      if (done === null) o.leaving = true;
+      const t = o.trail[0];
+      if (Math.hypot(t.x - o.x, t.z - o.z) > 0.012) {
+        o.trail.unshift({ x: o.x, z: o.z });
+        if (o.trail.length > 70) o.trail.length = 70;
+      }
+      if (done) this.graze(o);
+    }
+    for (const b of o.beasts) this.stepBeast(o, b, dt);
+    this.stepBeast(o, o.dog, dt);
+  }
+
+  /** Chegou ao prado: os bichos se espalham pelo capim em volta do pastor e pastam. */
+  private graze(o: Herd) {
+    o.wait = 16 + Math.random() * 16;
+    const g = this.need(o.tile);
+    if (!g) return;
+    for (const b of [...o.beasts, o.dog]) for (let tries = 0; tries < 8 && !b.rest; tries++) {
+      const a = Math.random() * 6.28, r = 0.07 + Math.random() * 0.2, at: V2 = [o.end[0] + Math.cos(a) * r, o.end[1] + Math.sin(a) * r];
+      if (g.regionAt(...at) === o.region) b.rest = at;
+    }
+    for (const b of o.beasts) if (b.rest) {
+      const [x, , z] = this.world(o.tile, b.rest);
+      b.rest = [x, z];
+    }
+    if (o.dog.rest) {
+      const [x, , z] = this.world(o.tile, o.dog.rest);
+      o.dog.rest = [x, z];
+    }
+  }
+
+  private stepBeast(o: Herd, b: Beast, dt: number) {
+    let tx = b.x, tz = b.z;
+    if (b.rest) [tx, tz] = b.rest;
+    else {
+      // O ponto da fila que é dele: `back` atrás do pastor, um pouco para o lado, sempre no chão livre.
+      let acc = Math.hypot(o.trail[0].x - o.x, o.trail[0].z - o.z), k = 0;
+      while (k < o.trail.length - 2 && acc < b.back) {
+        acc += Math.hypot(o.trail[k + 1].x - o.trail[k].x, o.trail[k + 1].z - o.trail[k].z);
+        k++;
+      }
+      const p = o.trail[k], q = o.trail[Math.max(0, k - 1)], l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+      const side = b.side + Math.sin(this.time * 0.3 + b.beat) * 0.008;
+      for (const f of [1, 0.5, 0]) {
+        tx = p.x - ((q.z - p.z) / l) * side * f;
+        tz = p.z + ((q.x - p.x) / l) * side * f;
+        if (!f || this.clear2(tx, tz)) break;
+      }
+    }
+    const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz), goal = d < 0.012 ? 0 : Math.min(0.062, 0.018 + d * 0.5);
+    b.speed += (goal - b.speed) * (1 - Math.exp(-dt * 2.5));
+    if (b.speed > 0.004 && d > 1e-4) {
+      b.heading += turn(b.heading, Math.atan2(dz, dx)) * (1 - Math.exp(-dt * 3.5));
+      const m = Math.min(d, b.speed * dt), nx = b.x + (dx / d) * m, nz = b.z + (dz / d) * m;
+      // Desvia do que está no meio: tenta um eixo de cada vez; preso por mais de um segundo, passa.
+      const free = (x: number, z: number) => b.stuck > 1 || this.clear2(x, z) || !this.clear2(b.x, b.z);
+      if (free(nx, nz)) [b.x, b.z, b.stuck] = [nx, nz, Math.max(0, b.stuck - dt * 0.5)];
+      else if (free(nx, b.z) && Math.abs(nx - b.x) > m * 0.2) b.x = nx;
+      else if (free(b.x, nz) && Math.abs(nz - b.z) > m * 0.2) b.z = nz;
+      else b.stuck += dt;
+    }
+    b.graze += ((b.rest && b.speed < 0.006 ? 1 : 0) - b.graze) * (1 - Math.exp(-dt * 2));
+    b.y = this.h.low(b.x, b.z);
+  }
+
+  /** O ponto do mundo está livre na grade da peça dele? Sem grade, vale como livre. */
+  private clear2(x: number, z: number): boolean {
+    if (this.h.warp) [x, z] = this.h.warp.inverse(x, z);
+    const [q, r] = worldToHex(x, z), key = hkey(q, r), p = this.board!.tiles.get(key), g = this.grids.get(key);
+    if (!p) return false;
+    if (!g) return true;
+    const o = hexToWorld(q, r), a = (p.rot * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a);
+    return g.open((x - o.x) * c + (z - o.z) * s, -(x - o.x) * s + (z - o.z) * c);
+  }
+}
+
+/** Prado de verdade: capim em duas bordas ou mais. */
+const pasture = (p: Placed) => p.edges.filter((t) => t === T.Grass).length >= 2;

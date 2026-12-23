@@ -62,7 +62,8 @@ import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
-import { LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, riverAxis, tc, waterShape, WATER_Y, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
+import { groundOf } from './walkGrid';
+import { LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
 import { LUZ, WEATHER_SECONDS, tintOf, type Luz, type LuzSpec, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
 import { coreBase } from './villageMark';
@@ -1721,6 +1722,18 @@ export class World {
     for (const res of pending) this.contact(res, -1);
   }
 
+  /** Por onde se anda nesta peça (`walkGrid.ts`): guarda o que ela tem de casas, troncos, cercas, água e ruas; a grade é montada quando alguém passa. */
+  private walkGround(p: Placed, b: TileBuild) {
+    if (!this.life.town) return;
+    const { warp } = this, o = hexToWorld(p.q, p.r), a = (p.rot * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a);
+    const undo = warp && isWarped(b) ? (x: number, z: number): [number, number] => {
+      const [wx, wz] = warp.inverse(o.x + x * c - z * s, o.z + x * s + z * c), dx = wx - o.x, dz = wz - o.z;
+      return [dx * c + dz * s, dz * c - dx * s];
+    } : undefined;
+    const widths = this.widths.get(p.key), rails = this.theme.vehicle === 'steam' || this.theme.vehicle === 'maglev';
+    this.life.setGround(p.key, groundOf(b, p.def, p.rot, (key) => this.lib.foot(key), rails, () => waterReach(p.def.edges, p.def.seed, widths && flowBase(widths, p.rot), p.def.special), undo));
+  }
+
   private removeBaked(p: Placed) {
     const rec = this.baked.get(p.key);
     if (!rec) return;
@@ -1736,6 +1749,7 @@ export class World {
     this.surfaces.delete(p.key);
     this.falls.remove(p.key);
     this.life.dropOwner(p.key);
+    this.life.setGround(p.key, null);
     this.chimDirty = this.chimMap.delete(p.key) || this.chimDirty;
     const beam = this.beams.get(p.key);
     if (beam) {
@@ -1939,6 +1953,7 @@ export class World {
         }
       }
     }
+    this.life.town?.refit();
   }
 
   /** O Centro e os monumentos acompanham a cota da praça quando a peça inicial é refeita (uma vizinha mudou a encosta dela). */
@@ -2307,6 +2322,7 @@ export class World {
     // Modo Relevo: a saia das bordas altas avança sobre a casa vazia, e a areia e a espuma do mar começam no pé dela.
     seaMap.add(p.q, p.r, this.skirtOf(p.heights), this.unwarp);
     if (this.theme.floodplain && b.water.length) riverMap.add(b.water, m, this.theme.floodplain.reach);
+    this.walkGround(p, b);
     this.life.owner = p.key;
     for (const d of b.decos) {
       if (d.transient) {
@@ -2700,6 +2716,7 @@ export class World {
       });
       rec.keys = keys;
     }
+    this.walkGround(p, b);
     // Os enfeites parados da peça são reescritos na camada da região (a altura do chão ou a camada dos detalhes mudou).
     this.setProps(p, b, m);
     // A luz que chegou com a camada nova (a lanterna de pedra, a fogueira do pastor) ganha a poça dela; as que já tinham não repetem,
@@ -3977,7 +3994,10 @@ export class World {
     }
     // Peixes e fumaça do trem só de perto, com o mesmo limiar da metade fina das plantas; gente e quintal vão até a vista de jogo.
     this.life.fineNear = this.rig.dist < 13 * reach;
-    this.life.folkNear = this.rig.dist < (figures ? 18 : 13) * reach;
+    this.life.folkNear = this.rig.dist < (figures ? (this.life.town ? 22 : 18) : 13) * reach;
+    this.life.focus.x = this.rig.target.x;
+    this.life.focus.z = this.rig.target.z;
+    this.life.focus.dist = this.rig.dist;
     this.life.watch = !!LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase;
     this.life.night = U.night.value;
     this.life.phase = phaseOfTod(this.timeOfDay);

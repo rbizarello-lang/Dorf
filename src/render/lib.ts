@@ -14,6 +14,7 @@ import { millWheelGeometry, waterMillGeometry } from './kits/moinho';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
 import { makeFoamMaterial } from './fx';
 import { flapTint } from './flap';
+import type { Foot } from './walkGrid';
 import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
@@ -4068,6 +4069,27 @@ export class Lib {
 
   geo(key: string) {
     return this.geos.get(key) ?? null;
+  }
+
+  private feet = new WeakMap<THREE.BufferGeometry, Foot>();
+  /** Pegada do kit na altura das pernas de quem passa (`walkGrid.ts`): copa alta e telhado não barram ninguém. */
+  foot(key: string): Foot {
+    const geo = this.geo(key);
+    if (!geo) return null;
+    let f = this.feet.get(geo);
+    if (f === undefined) {
+      const p = geo.getAttribute('position'), b = [Infinity, -Infinity, Infinity, -Infinity];
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i);
+        if (y < 0.012 || y > 0.06) continue;
+        b[0] = Math.min(b[0], p.getX(i));
+        b[1] = Math.max(b[1], p.getX(i));
+        b[2] = Math.min(b[2], p.getZ(i));
+        b[3] = Math.max(b[3], p.getZ(i));
+      }
+      this.feet.set(geo, (f = b[1] >= b[0] ? [b[0], b[1], b[2], b[3]] : null));
+    }
+    return f;
   }
 
   /** Cores da maravilha de paisagem do tema (`wonder.span`), ou null sem ela. */

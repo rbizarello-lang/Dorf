@@ -36,3 +36,8 @@ export const figures = typeof window === 'undefined' || new URLSearchParams(wind
  * `#bichos=base`: as geometrias nascem antes de o `main.ts` passar o hash à query, por isso os dois são lidos aqui.
  */
 export const figureColors = typeof window === 'undefined' || ![window.location?.search, window.location?.hash?.slice(1)].some((q) => new URLSearchParams(q).get('bichos') === 'base');
+/**
+ * Tabuleiro vivo, leva 1 (`town.ts`, `traffic.ts`): moradores, barcos e veículos com destino e rebanhos em marcha. `?vida=base` ou
+ * `#vida=base` volta ao passeio sem destino de antes.
+ */
+export const livelyBoard = typeof window === 'undefined' || ![window.location?.search, window.location?.hash?.slice(1)].some((q) => new URLSearchParams(q).get('vida') === 'base');
