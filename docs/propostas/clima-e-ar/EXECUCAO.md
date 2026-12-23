@@ -32,3 +32,16 @@ A frente inteira sai de um número, a posição da beira dela ao longo do vento 
 | Baixa | três fileiras de véus, chão molhado ou coberto |
 | Média | cinco fileiras, respingos pela metade |
 | Alta para cima | também poças e anéis das gotas |
+
+## Custo contado
+
+Por software (WebGL2, Holanda, semente 7, 61 peças, Alta, Zen, mapa inteiro). O tempo na RTX 3060 não foi medido (`ROTEIRO-RTX.md`).
+
+| Cena | Draw calls | Triângulos | Programas |
+|---|---|---|---|
+| Seco, `?ar=base` | 156 | 326 mil | 59 |
+| Seco, novo | 156 | 330 mil | 60 |
+| Chuva, `?ar=base` | 160 | 334 mil | 59 |
+| Chuva, nova | 163 | 339 mil | 62 |
+
+![Os cinco climas](pranchas/climas.jpg)
