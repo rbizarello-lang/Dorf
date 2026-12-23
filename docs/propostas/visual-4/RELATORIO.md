@@ -218,3 +218,25 @@ Tentado e descartado: no Egito, areia terracota (peso maior que o da ilha) e are
 Sem medida em GPU real nem imagem em WebGPU.
 
 Prancha: `egito-nova-inglaterra.jpg` (antes à esquerda: os dois temas de dia e a Nova Inglaterra à noite).
+
+# Leva 9: luz do amanhecer, da aurora e do pôr do sol
+
+23/12/2026. O Roger achou o jogo sem cor e sem luz no celular, e uma das capturas era da Provença no pôr do sol. O defeito era de todo aparelho. Só luz: regras e saves iguais. Volta com `?poente=base` ou `#poente=base`.
+
+**A causa.** A luz de pintor, padrão desde 21/12, baixa o sol 14° em toda hora. O dia e a hora dourada tinham folga; as outras três já nasciam com o sol rasante:
+
+| Hora | Elevação do sol antes | Agora |
+|---|---|---|
+| amanhecer | -1° | 12° |
+| aurora | -6° | 10° |
+| pôr do sol | de 4° a 8° (Egito, 17°) | 11° |
+
+Com o sol no chão ou abaixo dele a ilha ficava só com a luz do céu, e a bruma e a névoa cheias completavam o cinza.
+
+**O que mudou** (`LuzSpec.low`): contraluz lateral como no dia, do lado oposto de manhã; luz direta forte e quente; céu mais frio, para a sombra não ser cinza; bruma a 40 ou 45% e névoa a 40 a 60%. As sombras compridas aparecem, os telhados acendem e as cores voltam.
+
+O teste de temas agora cobra o sol acima de 9° em toda hora e tema, contando os 14° (`PAINTER_ELEV`).
+
+Sem malha, textura ou passada nova. Sem medida em GPU real nem imagem em WebGPU.
+
+Prancha: `poente.jpg` (antes à esquerda: Provença e Holanda no pôr do sol, Holanda no amanhecer).

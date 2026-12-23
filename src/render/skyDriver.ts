@@ -20,7 +20,7 @@ import { lutTable } from './lut';
 import { U, slotAlpha, type makeVoidMaterial } from './materials';
 import { BLOOM, BLOOM_THRESHOLD, P, fillLut, type Quality } from './post';
 import type { SkyEnv } from './sky';
-import { LUZ, WEATHER_FADE, WEATHER_SECONDS, WX, ZENITH_TINT, luzSky, skyFor, type Luz, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
+import { LUZ, PAINTER_ELEV, WEATHER_FADE, WEATHER_SECONDS, WX, ZENITH_TINT, luzSky, skyFor, type Luz, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 
 // A hora do dia, a estação, o tempo passageiro, a luz do céu e o pacote de arte, tirados do world.ts (ponto 7 da auditoria): o `World`
 // cria a classe e a chama; o que ela lê dele chega pelo `SkyHost`. Os dados do céu (puros) continuam em `skyPalette.ts`.
@@ -398,7 +398,7 @@ export class SkyDriver {
     P.inkTint.value = ARTE_ON.has('traco') ? 0.6 : 0;
     // Luz de pintor (A2, rodada 1 do protótipo de luz e cor): sol 14° mais baixo (sombra mais longa), luz direta mais forte e céu mais
     // fraco, sol mais quente e céu mais frio. Palpite por software: o Roger decide vendo na placa dele.
-    Object.assign(this.luz, ARTE_ON.has('pintor') ? { elev: -14, key: 1.15, fill: 0.8, sun: '#ffc98a', sunK: 0.35, sky: '#8fb0e6', skyK: 0.35 } : { elev: 0, key: 1, fill: 1, sunK: 0, skyK: 0 });
+    Object.assign(this.luz, ARTE_ON.has('pintor') ? { elev: PAINTER_ELEV, key: 1.15, fill: 0.8, sun: '#ffc98a', sunK: 0.35, sky: '#8fb0e6', skyK: 0.35 } : { elev: 0, key: 1, fill: 1, sunK: 0, skyK: 0 });
     if (this.h.board) this.h.updateWells(this.h.board);
     this.refreshSky();
   }
