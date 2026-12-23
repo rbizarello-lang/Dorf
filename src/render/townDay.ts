@@ -1,5 +1,5 @@
 // O dia da vila (tabuleiro vivo, leva 2): o que se faz em cada hora, estação e tempo. Só tabelas e sorteio, sem cena nem relógio: quem
-// decide a hora é o botão do jogo; o `Town` lê daqui para onde a gente vai, quanto fica em casa e em quanto tempo se recolhe.
+// decide a hora é o jogo (`World.hour`: o botão escolhe dia ou noite e a passagem entre os dois traz as outras); o `Town` lê daqui para onde a gente vai, quanto fica em casa e em quanto tempo se recolhe.
 export type Job = 'visita' | 'campo' | 'feira' | 'cais' | 'mata' | 'prado';
 type Hour = 'manha' | 'dia' | 'tarde' | 'entardecer' | 'noite';
 
@@ -24,7 +24,7 @@ export const DAY: Record<Hour, HourPlan> = {
   noite: { jobs: { visita: 1, feira: 0, prado: 0, cais: 0, campo: 0, mata: 0 }, stay: 1, pause: 8, recall: 12 },
 };
 
-/** A hora do botão (`TimeOfDay`) na rotina da vila. */
+/** A hora do jogo (`TimeOfDay`) na rotina da vila. */
 export const hourOf = (tod: string): Hour => (tod === 'dawn' || tod === 'aurora' ? 'manha' : tod === 'golden' ? 'tarde' : tod === 'dusk' ? 'entardecer' : tod === 'night' ? 'noite' : 'dia');
 
 /** Primavera, verão, outono e inverno: o que muda no peso dos destinos. No inverno a lavoura descansa e a lenha chama. */
