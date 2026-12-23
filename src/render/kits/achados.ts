@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { figureColors } from '../boardClarity';
 import type { Prims } from './inverno';
 import { block, curve, lathe, loft, sculpt, secX, secY, sweep, tube, wedge, type SPart, type V3 } from './escultura';
+import { tuft } from './arvore';
 
 // Os achados antigos de cada paisagem (`Theme.eggs` de antes dos segredos causados), refeitos com as ferramentas de
 // escultura: os Doze Profetas e a onça do Brasil, o gato de Bastet e o íbis do Egito, o troll do Inverno, a cerejeira
@@ -286,8 +287,14 @@ export function cerejeiraGeometry(P: Prims, trunk: Col): THREE.BufferGeometry {
     [[[0.008, 0.132, -0.006], [0.02, 0.17, -0.03], [0.03, 0.2, -0.06]], 0.011, 0.004],
     [[[-0.016, 0.075, 0.01], [-0.04, 0.086, 0.05], [-0.06, 0.082, 0.09], [-0.07, 0.066, 0.116]], 0.009, 0.004],
   ];
-  const cloud = (x: number, y: number, z: number, r: number, sy = 0.56, k = 1): SPart => ({ geo: P.jitter(blob(P, r * 1.2, r * sy, r * 1.1, x, y, z, 1), r * 0.16, Math.round(x * 900 + z * 700 + y * 300)), color: new THREE.Color(k, k, k), tint: 1, glow: 0.12, soft: 72, grad: [0.8, 1.14, 0.1, 0.3] });
-  const clouds: [number, number, number, number, number?, number?][] = [[0, 0.225, 0.005, 0.085, 0.6], [0.1, 0.19, 0.03, 0.062, 0.56, 0.94], [-0.105, 0.18, -0.025, 0.065, 0.56, 0.96], [0.03, 0.265, -0.03, 0.055], [-0.035, 0.25, 0.06, 0.052, 0.56, 1.04], [0.135, 0.172, 0.04, 0.04, 0.56, 0.9], [-0.14, 0.165, -0.035, 0.042, 0.56, 0.9], [-0.07, 0.088, 0.118, 0.036, 0.6, 0.95], [0.03, 0.215, -0.07, 0.045, 0.56, 0.92], [0.06, 0.24, 0.03, 0.045, 0.56, 1.05], [-0.06, 0.23, -0.04, 0.048]];
+  // A florada: massas com casca de pétalas (as mesmas ferramentas das copas da mata), em três alturas, mais larga que alta. A coroa
+  // é clara; a saia, mais funda, desce em cachos na ponta de cada galho. Esfera lisa lia como balão no meio da mata.
+  const cloud = (x: number, y: number, z: number, r: number, light: [number, number], tone: string, leaves = 3.4, sy = 0.66): SPart => ({ ...tuft(r, [x, y, z], Math.round(x * 900 + z * 700 + y * 300), 0, { s: [1.2, sy, 1.15], lobes: 0.36, light, leaves }), color: tone, glow: 0.015 });
+  const clouds: SPart[] = [
+    ...([[0, 0.226, 0.004, 0.088], [0.052, 0.236, -0.03, 0.06], [-0.04, 0.24, 0.044, 0.058]] as const).map(([x, y, z, r]) => cloud(x, y, z, r, [0.86, 1.2], '#ffffff')),
+    ...([[0.112, 0.19, 0.03, 0.07], [-0.116, 0.184, -0.026, 0.072], [0.034, 0.196, -0.096, 0.064], [-0.026, 0.198, 0.1, 0.06], [-0.076, 0.206, -0.076, 0.054], [0.09, 0.204, -0.06, 0.052]] as const).map(([x, y, z, r]) => cloud(x, y, z, r, [0.72, 1.12], '#fbeef4')),
+    ...([[0.176, 0.152, 0.05, 0.036], [0.158, 0.146, -0.018, 0.032], [-0.18, 0.146, -0.044, 0.038], [-0.162, 0.144, 0.022, 0.032], [0.056, 0.15, -0.152, 0.034], [-0.02, 0.152, -0.142, 0.03], [-0.07, 0.088, 0.12, 0.04], [-0.046, 0.146, 0.142, 0.032], [0.066, 0.156, 0.094, 0.034]] as const).map(([x, y, z, r]) => cloud(x, y, z, r, [0.62, 1], '#f3d3e2', 1.4, 0.95)),
+  ];
   const parts: SPart[] = [
     wood(P.jitter(tube(curve([[0, -0.012, 0], [-0.008, 0.03, 0.004], [-0.018, 0.07, 0.01], [-0.006, 0.105, 0.004], [0.01, 0.137, -0.006]], 8), 0.037, 0.019, 9), 0.0045, 21)),
     ...[0.3, 1.5, 2.6, 3.7, 5.1].map((a, i): SPart => wood(tube(curve([[Math.cos(a) * 0.02, 0.022, Math.sin(a) * 0.02], [Math.cos(a) * 0.046, 0.007, Math.sin(a) * 0.046], [Math.cos(a) * (0.07 + (i % 2) * 0.012), -0.007, Math.sin(a) * (0.07 + (i % 2) * 0.012)]], 4), 0.0115, 0.004, 6))),
@@ -298,12 +305,12 @@ export function cerejeiraGeometry(P: Prims, trunk: Col): THREE.BufferGeometry {
     // A corda sagrada (shimenawa) e os papéis.
     { geo: lathe([[0.03, 0.05], [0.0352, 0.0518], [0.0352, 0.0558], [0.03, 0.0576]], 10, -0.013, 0.007), color: '#d9c58a', soft: 60 },
     ...[0.6, 1.5, 2.4].map((a): SPart => ({ geo: P.box(0.0046, 0.0105, 0.001).rotateY(Math.PI / 2 - a).translate(-0.013 + Math.cos(a) * 0.0362, 0.0405, 0.007 + Math.sin(a) * 0.0362), color: '#fbfaf4' })),
-    ...clouds.map(([x, y, z, r, sy, k]) => cloud(x, y, z, r, sy, k)),
+    ...clouds,
   ];
   // Pétalas caídas: um tapete ralo em volta do tronco, na cor da copa.
   for (let i = 0; i < 14; i++) {
     const a = i * 2.4, d = 0.085 + (i % 4) * 0.03;
-    parts.push({ geo: P.cyl(0.0085 - (i % 3) * 0.0018, 0.0085 - (i % 3) * 0.0018, 0.001, 5, Math.cos(a) * d, 0.001, Math.sin(a) * d), color: '#fff', tint: 1, glow: 0.15 });
+    parts.push({ geo: P.cyl(0.0085 - (i % 3) * 0.0018, 0.0085 - (i % 3) * 0.0018, 0.001, 5, Math.cos(a) * d, 0.001, Math.sin(a) * d), color: '#fff', tint: 1, glow: 0.04 });
   }
   parts.push(...place(torii(P), 0.1, 0, 0.125, -0.65), ...place(lantern(P, 1.05), -0.085, 0, 0.14, 0.4));
   for (const [x, z, r] of [[0.085, 0.108, 0.011], [0.066, 0.088, 0.009], [0.05, 0.066, 0.0105]] as const) parts.push({ geo: P.jitter(lathe([[r, -0.004], [r, 0.002], [r * 0.7, 0.0036], [0, 0.004]], 7, x, z), 0.001, 31), color: '#9a9c94', soft: 55 });

@@ -493,6 +493,58 @@ for (const th of THEMES) {
   }
   ok(onGrass === 5, `monumento com where: fica no terreno pedido (${onGrass} de 5)`);
 
+  // Beira da mata (`where: 'beira'`): a cerejeira milenar fica na mata, junto do prado, de frente para ele e sem árvore na vista.
+  const ori0 = THEMES.find((t) => t.id === 'oriental')!, sak = ori0.eggs!.find((e) => e.id === 'cerejeira-milenar')!;
+  const sakKit = sak.effect.find((x) => x.kind === 'kit')!;
+  ok(sakKit.kind === 'kit' && sakKit.where === 'beira' && !!sakKit.size, 'beira: a cerejeira milenar é um monumento da beira da mata');
+  ok(sak.when.some((w) => w.kind === 'bordas' && w.terrain === T.Grass && w.min >= 1), 'beira: a peça da cerejeira milenar tem prado');
+  const grove = [T.Forest, T.Forest, T.Forest, T.Grass, T.Grass, T.Forest];
+  let near = 0;
+  for (const seed of [5, 81, 640, 7777, 52001, 31337]) {
+    const eggs = [{ id: 's', kit: 'cerejeira-milenar' as const, where: 'beira' as const, scale: 1.7, size: 0.1 }];
+    const b = buildTile(grove, seed, ori0, { ...base, eggs }), kit = b.decos.find((d) => d.key === 'egg:cerejeira-milenar')!;
+    ok(!!kit && grove[sectorOf(kit.x, kit.z)] === T.Forest, `beira: o kit nasce na mata (${seed})`);
+    // Distância ao prado, por varredura, e o rumo dele.
+    let d = Infinity, gx = 0, gz = 0;
+    for (let x = -0.85; x < 0.86; x += 0.02) for (let z = -0.85; z < 0.86; z += 0.02) {
+      if (Math.hypot(x, z) > 0.85 || grove[sectorOf(x, z)] !== T.Grass) continue;
+      const l = Math.hypot(x - kit.x, z - kit.z);
+      if (l < d) (d = l), (gx = x - kit.x), (gz = z - kit.z);
+    }
+    if (d < 0.35) near++;
+    const fx = Math.cos(kit.ry), fz = -Math.sin(kit.ry);
+    ok((fx * gx + fz * gz) / d > 0.3, `beira: a frente do kit olha para o prado (${seed})`);
+    ok(!b.decos.some((o) => { const ax = o.x - kit.x, az = o.z - kit.z, f = ax * fx + az * fz; return o.key.startsWith('tree:') && f > 0 && f < 0.45 && Math.abs(az * fx - ax * fz) < 0.15; }), `beira: nenhuma árvore na frente do kit (${seed})`);
+    ok(flat(b).join('|') === flat(buildTile(grove, seed, ori0, { ...base, eggs })).join('|'), `beira: a mesma semente dá a mesma peça (${seed})`);
+  }
+  ok(near >= 5, `beira: o kit fica junto do prado (${near} de 6)`);
+  // Com a via na peça, a alameda de cedros é plantada depois e também respeita a vista.
+  let rows = 0;
+  for (let seed = 1; seed <= 60; seed++) for (const road of [[T.Forest, T.Rail, T.Grass, T.Grass, T.Rail, T.Forest], [T.Forest, T.Grass, T.Rail, T.Forest, T.Forest, T.Rail]]) {
+    const b = buildTile(road, seed * 7919, ori0, { ...base, eggs: [{ id: 's', kit: 'cerejeira-milenar', where: 'beira', scale: 1.7, size: 0.1 }] });
+    const kit = b.decos.find((d) => d.key === 'egg:cerejeira-milenar')!, fx = Math.cos(kit.ry), fz = -Math.sin(kit.ry);
+    if (b.decos.some((o) => o.key === 'tree:sugi' && road[sectorOf(o.x, o.z)] !== T.Forest)) rows++;
+    ok(!b.decos.some((o) => { const ax = o.x - kit.x, az = o.z - kit.z, f = ax * fx + az * fz; return o.key.startsWith('tree:') && f > 0 && f < 0.45 && Math.abs(az * fx - ax * fz) < 0.1; }), `beira: a fileira da via não tapa o kit (${seed})`);
+  }
+  ok(rows > 10, `beira: há alameda para conferir (${rows} peças)`);
+  // O prado primeiro: com lavoura encostada na mata e o prado do outro lado, a cerejeira ainda olha para o prado.
+  const mixed0 = [T.Field, T.Forest, T.Forest, T.Forest, T.Grass, T.Grass];
+  for (const seed of [5, 81, 640, 7777, 52001, 31337]) {
+    const kit = buildTile(mixed0, seed, ori0, { ...base, eggs: [{ id: 's', kit: 'cerejeira-milenar', where: 'beira', scale: 1.7, size: 0.1 }] }).decos.find((d) => d.key === 'egg:cerejeira-milenar')!;
+    const fx = Math.cos(kit.ry), fz = -Math.sin(kit.ry);
+    let first = -1;
+    for (let t = 0; t < 1.6 && first < 0; t += 0.02) { const s = mixed0[sectorOf(kit.x + fx * t, kit.z + fz * t)]; if (s !== T.Forest) first = s; }
+    ok(first === T.Grass, `beira: com prado na peça, o kit olha para ele e não para a lavoura (${seed})`);
+  }
+  // Espécie de beira (`forest[].rim`): a cerejeira do Oriente some do miolo da mata e aparece na franja.
+  const share = (edges: number[]) => {
+    let n = 0, all = 0;
+    for (let seed = 1; seed <= 40; seed++) for (const o of buildTile(edges, seed * 7919, ori0, base).decos) if (o.key.startsWith('tree:') && edges[sectorOf(o.x, o.z)] === T.Forest) { all++; if (o.key === 'tree:blossom') n++; }
+    return n / all;
+  };
+  const inner = share([T.Forest, T.Forest, T.Forest, T.Forest, T.Forest, T.Forest]), edge = share([T.Forest, T.Grass, T.Forest, T.Grass, T.Forest, T.Grass]);
+  ok(inner < 0.06 && edge > inner * 3, `beira: a cerejeira fica na franja da mata (${(edge * 100).toFixed(0)}% das árvores, contra ${(inner * 100).toFixed(0)}% no miolo)`);
+
   // O morro decorativo e o segredo: a peça com monumento fica sem serra nem morro (o lago ficava debaixo dele), e o kit
   // comum foge da encosta ou, sem outro lugar, sobe nela. O raio do morro (0,45 no molde) está escrito aqui.
   const ori = THEMES.find((t) => t.id === 'oriental')!;
