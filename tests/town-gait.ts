@@ -1,5 +1,6 @@
-// Passo natural (`easyGait`: `Town.easy` e `AnimPool.sway`), em Node, sem GPU: a gente parte e para sem tranco, não atravessa quem vem de
-// frente, continua chegando aonde ia e não entra em parede para dar passagem. A mesma partida corre com e sem o passo natural.
+// Passo natural (`easyGait`: `Town.easy` e `AnimPool.sway`), em Node, sem GPU: a gente parte e para sem tranco (também quando para para ver
+// uma peça pousar), não atravessa quem vem de frente, continua chegando aonde ia, não entra em parede para dar passagem, balança o corpo ao
+// andar e olha em volta enquanto espera. A mesma partida corre com e sem o passo natural.
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { DEFAULT_RULES } from '../src/core/board';
@@ -14,6 +15,7 @@ import { groundOf } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
 const only = process.env.TOWN_THEME, seed = Number(process.env.TOWN_SEED ?? 20261223), SECONDS = Number(process.env.TOWN_S ?? 80), DT = 1 / 20;
+const looks = [{ gazes: 0, snaps: 0 }, { gazes: 0, snaps: 0 }];
 const lib = new Lib(), sum = [{ met: 0, near: 0, trips: 0, walk: 0, jolt: 0, wall: 0 }, { met: 0, near: 0, trips: 0, walk: 0, jolt: 0, wall: 0 }];
 
 for (const theme of THEMES) {
@@ -61,6 +63,9 @@ for (const theme of THEMES) {
       continue;
     }
     const last = new Map<object, { x: number; z: number; v: number; phase: string }>(), one = sum[+easy];
+    // O corpo de quem anda, lido na matriz que vai para a placa: inclinado = o eixo de cima deixou de apontar para cima.
+    const { pools } = life as unknown as { pools: Map<string, { count: number; mesh: THREE.InstancedMesh }> };
+    let leaning = 0, bodies = 0, idle = 0, turned = 0;
     let jolt = 0, met = 0, near = 0, trips = 0, walk = 0, wall = 0, ms = 0;
     for (let t = 0; t < SECONDS; t += DT) {
       const a = performance.now();
@@ -75,7 +80,11 @@ for (const theme of THEMES) {
           if (l.phase === 'ida' && w.phase === 'la') trips++;
         }
         last.set(w, { x: w.x, z: w.z, v, phase: w.phase });
+        if (w.vis >= 1 && w.phase === 'la' && w.wait > 0 && !w.talk && w.kit !== 'folk:hoe' && w.kit !== 'folk:axe') idle++, (turned += +(Math.abs(w.look) > 0.1));
+        assert(w.phase !== 'casa' || w.look === 0, 'quem está em casa sairia pela porta já virado');
       }
+      const walkers = pools.get('folk:walk');
+      if (walkers) for (let i = 0, e = walkers.mesh.instanceMatrix.array; i < walkers.count; i++) if (e[i * 16 + 5] > 0) bodies++, (leaning += +(Math.hypot(e[i * 16 + 4], e[i * 16 + 6]) > 0.01 * e[i * 16 + 5]));
       // Encontros: dois à vista a menos de um corpo um do outro (0,02), com um deles andando; quem saiu junto não conta.
       for (let i = 0; i < pts.length; i++) for (let j = 0; j < i; j++) {
         const p = pts[i], q = pts[j];
@@ -86,12 +95,34 @@ for (const theme of THEMES) {
       }
     }
     console.log(`${theme.id.padEnd(10)} ${easy ? 'natural' : 'antes  '} ${town.cast.length} pessoas | tranco ${((1000 * jolt) / walk).toFixed(2)} por mil passos | um dentro do outro ${((1000 * met) / walk).toFixed(2)} por mil passos (${((100 * met) / Math.max(1, near)).toFixed(0)}% de quem se cruza) | ${trips} chegadas | fora do chão livre ${((100 * wall) / walk).toFixed(2)}% | ${(ms / (SECONDS / DT)).toFixed(2)} ms`);
+    // O balanço vai pela chave da página (`easyGait`), não por `Town.easy`: aqui ele está ligado nas duas partidas.
+    assert(leaning > bodies * 0.5, `o corpo balança em ${leaning} de ${bodies}`);
+    assert(idle > 500 && (easy ? turned > idle * 0.3 : turned === 0), `quem espera olha em volta em ${turned} de ${idle}`);
+    // Uma peça pousa perto de quem vai pela rua: ele para e olha, e volta a andar.
+    let gazes = 0, snaps = 0;
+    for (let k = 0; k < 25; k++) {
+      const w = town.cast.find((o) => (o.phase === 'ida' || o.phase === 'volta') && o.vis >= 1 && !o.talk && !o.gaze && o.wait <= 0);
+      if (w) town.notice(w.x, w.z, false);
+      const was = new Map(town.cast.map((o) => [o, { x: o.x, z: o.z, v: -1 }]));
+      for (let t = 0; t < 5; t += DT) {
+        life.update(DT, 20);
+        for (const o of town.cast) {
+          const l = was.get(o), v = l ? Math.hypot(o.x - l.x, o.z - l.z) / DT : 0;
+          // Só na entrada e na saída do olhar, de quem está a caminho.
+          if (o.gaze && l && l.v >= 0 && o.vis >= 1 && (o.phase === 'ida' || o.phase === 'volta') && !o.talk) gazes++, (snaps += +(Math.abs(v - l.v) > 0.02));
+          was.set(o, { x: o.x, z: o.z, v });
+        }
+      }
+    }
+    looks[+easy].gazes += gazes, looks[+easy].snaps += snaps;
     one.met += met, one.near += near, one.trips += trips, one.walk += walk, one.jolt += jolt, one.wall += wall;
   }
 }
 
 const [was, now] = sum.map((o) => ({ met: o.met / o.walk, jolt: o.jolt / o.walk, wall: o.wall / o.walk, trips: o.trips }));
 console.log(`um dentro do outro ${(1000 * was.met).toFixed(1)} -> ${(1000 * now.met).toFixed(1)}, tranco ${(1000 * was.jolt).toFixed(1)} -> ${(1000 * now.jolt).toFixed(1)} por mil passos; ${was.trips} -> ${now.trips} chegadas`);
+console.log(`trancos de quem para para olhar: ${looks[0].snaps} de ${looks[0].gazes} -> ${looks[1].snaps} de ${looks[1].gazes}`);
+assert(looks[0].snaps > 30 && looks[1].snaps < looks[0].snaps * 0.1, 'quem para para olhar continua parando de tranco');
 assert(now.met < was.met * 0.5, 'dar passagem não reduziu à metade quem se atravessa');
 assert(now.jolt < was.jolt * 0.5, 'partidas e paradas continuam de tranco');
 assert(now.trips > was.trips * 0.75, 'a gente deixou de chegar aonde ia');

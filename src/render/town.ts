@@ -169,6 +169,8 @@ export interface Node {
 /** Quantos acompanham quem sai de casa: mais da metade sai só; o resto, de dois em dois ou de três em três. */
 const company = () => (Math.random() < 0.55 ? 0 : Math.random() < 0.6 ? 1 : 2);
 
+/** Quanto a mais anda quem corre para casa. */
+const HURRY = 1.55;
 /** Passo natural: alcance da vista e folga entre duas pessoas; quanto do passo ganha e perde por segundo. */
 const EASY = { see: 0.1, room: 0.028, go: 1.5, stop: 2.6 };
 
@@ -939,7 +941,7 @@ export class Town {
       if (ahead < 0.004 || ahead > EASY.see || Math.abs(lat) > EASY.room) continue;
       const still = o.pace < 0.1, along = Math.cos(o.heading - w.heading);
       if (!still && along > 0.3) {
-        if (ahead < 0.05 && Math.abs(lat) < 0.02) hold = Math.min(hold, Math.max(0.1, ((o.speed * o.pace) / w.speed) * (0.55 + ahead * 9)));
+        if (ahead < 0.05 && Math.abs(lat) < 0.02) hold = Math.min(hold, Math.max(0.1, ((o.speed * o.pace * (o.hurry ? HURRY : 1)) / (w.speed * (w.hurry ? HURRY : 1))) * (0.55 + ahead * 9)));
       } else if (!still && along > -0.3) {
         if (ahead < 0.05 && o.beat < w.beat) hold = Math.min(hold, 0.25);
       } else if (ahead < near) {
@@ -960,6 +962,13 @@ export class Town {
     return (w.pace += Math.max(-EASY.stop * dt, Math.min(EASY.go * dt, goal - w.pace)));
   }
 
+  /** Quem para no meio da rua (para conversar, para olhar) perde o passo aos poucos; true = ainda andou. */
+  private coast(w: Walker, dt: number): boolean {
+    w.pace = Math.max(0, w.pace - EASY.stop * dt);
+    if (w.pace <= 0.05 || (w.phase !== 'ida' && w.phase !== 'volta') || w.cum[w.cum.length - 1] - w.d <= 0.03) return false;
+    return this.follow(w, w.speed * (w.hurry ? HURRY : 1) * w.pace * dt, dt) === false;
+  }
+
   private stepWalker(w: Walker, dt: number) {
     if (w.stale) this.refresh(w);
     const inside = w.phase === 'casa' && !w.leaving;
@@ -976,13 +985,13 @@ export class Town {
       if (w.slot >= 0 && (this.tick + Math.floor(w.beat * 7)) % 90 === 0 && this.lit(w) !== (w.kit === 'folk:watch')) this.dress(w, w.load);
       const g = w.gaze;
       if (g && this.time > g.until) w.gaze = null;
-      else if (g && this.time >= g.from) return void toward(g.x, g.z);
+      else if (g && this.time >= g.from) {
+        if (!this.easy || !this.coast(w, dt)) toward(g.x, g.z);
+        return;
+      }
     }
     // Quem para no meio da rua ainda dá um passo ou dois, dentro da mesma peça.
-    if (this.easy && (w.talk || w.wait > 0)) {
-      w.pace = Math.max(0, w.pace - EASY.stop * dt);
-      if (w.pace > 0.05 && w.talk && w.phase !== 'la' && w.cum[w.cum.length - 1] - w.d > 0.03) this.follow(w, w.speed * w.pace * dt, dt);
-    }
+    if (this.easy && (w.talk || w.wait > 0)) this.coast(w, dt);
     if (w.talk) {
       toward(w.talk.x, w.talk.z);
       if ((w.wait -= dt) <= 0) this.hush(w);
@@ -1025,7 +1034,7 @@ export class Town {
     if (this.easy && (this.tick + Math.floor(w.beat * 7)) % 4 === 0) this.yieldTo(w);
     const beside = this.easy ? Math.max(-0.03, Math.min(0.04, Math.min(1, left / 0.12) * w.lane + w.dodge)) : Math.min(1, left / 0.12) * w.lane;
     w.side += (beside - w.side) * (1 - Math.exp(-dt * 3));
-    const done = this.follow(w, w.speed * dt * (w.hurry ? 1.55 : 1) * (this.easy ? this.ease(w, left, dt) : 1), dt);
+    const done = this.follow(w, w.speed * dt * (w.hurry ? HURRY : 1) * (this.easy ? this.ease(w, left, dt) : 1), dt);
     if (done === null) {
       w.leaving = true;
       return;

@@ -408,9 +408,9 @@ const JUMP_T = 0.7;
 const FOLK_MAX = 120;
 /** Teto de pastores e lavadeiras (`Idler`). */
 const IDLER_MAX = 80;
-/** Locomotiva a vapor: um rolo de fumaça a cada tanto, na altura da chaminé e um pouco à frente do meio. */
 /** Quanto a mais as figuras crescem com a ilha inteira na tela (fração do crescimento de cada uma), e de quanto em quanto a roda solta poeira (s). */
 const FAR_GROW = 0.65, DUST_EVERY = 0.34;
+/** Locomotiva a vapor: um rolo de fumaça a cada tanto, na altura da chaminé e um pouco à frente do meio. */
 const STEAM_PUFF = 0.8, STEAM_Y = figures ? 0.13 : 0.07, STEAM_X = figures ? 0.062 : 0.03;
 /** Parada da carroça ou do trem em cada mercado, em segundos. */
 const MARKET_STOP = 0.8;
@@ -1808,9 +1808,9 @@ export class Life {
         }
         const x = w.x - Math.sin(w.heading) * w.side, z = w.z + Math.cos(w.heading) * w.side, k1 = s * w.vis, beat = t + w.beat;
         const work = w.phase === 'la' && w.wait > 0 && !w.talk;
-        // Quem espera olha em volta, sem pressa.
-        const look = this.town!.easy && w.wait > 0 && !w.talk && !work ? 0.4 * Math.max(-1, Math.min(1, Math.sin(beat * 0.41) * 2.5)) + 0.25 * Math.sin(beat * 0.17) : 0;
-        w.look += (look - w.look) * (1 - Math.exp(-gaitDt * 2.5));
+        // Quem espera no destino olha em volta, sem pressa; quem capina ou corta lenha está ocupado.
+        const look = this.town!.easy && work && kit !== 'folk:hoe' && kit !== 'folk:axe' ? 0.4 * Math.max(-1, Math.min(1, Math.sin(beat * 0.41) * 2.5)) + 0.25 * Math.sin(beat * 0.17) : 0;
+        w.look = w.phase === 'casa' ? 0 : w.look + (look - w.look) * (1 - Math.exp(-gaitDt * 2.5));
         q4.setFromAxisAngle(UP, -w.heading - w.look);
         // Quem conversa gesticula; quem capina curva o corpo; quem corta lenha dá o golpe e descansa.
         const hop = this.town!.cheering(w) ? 0.012 * Math.abs(Math.sin(beat * 5)) : 0;
@@ -2388,7 +2388,8 @@ export class Life {
         if (m.puff <= 0) {
           m.puff = DUST_EVERY;
           const back = 0.07 * cs, dx = m.x - Math.cos(m.heading) * back, dz = m.z - Math.sin(m.heading) * back;
-          this.onDust(dx, roadY + this.roadLift(dx, dz), dz, this.airy() * 1.15);
+          // Na chuva e na neve a estrada não solta pó.
+          if (this.wet(dx, dz) < 0.25) this.onDust(dx, roadY + this.roadLift(dx, dz), dz, this.airy() * 1.15);
         }
       }
       for (let k = 1; k <= cars; k++) {

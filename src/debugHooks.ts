@@ -763,7 +763,6 @@ export function installDebugHooks(ctx: DebugCtx) {
     }
     return { gente: town.cast.length, rebanhos: town.herds.length };
   };
-  // Centraliza a câmera na feira do meio-dia, se há uma agora.
   // A rua mais cheia (a `i`-ésima, longe das outras), vista quase de cima, para os telhados não taparem a gente.
   dbg.__rua = (i = 0, zoom = 2.1, tilt = 0.5) => {
     const c = (world.life.town?.cast ?? []).filter((w) => w.phase !== 'casa' && w.vis > 0.9), { rig } = world, seen: { x: number; z: number; n: number }[] = [];
@@ -776,6 +775,7 @@ export function installDebugHooks(ctx: DebugCtx) {
     rig.tilt = rig.goalTilt = tilt;
     return at;
   };
+  // Centraliza a câmera na feira do meio-dia, se há uma agora.
   dbg.__feira = (zoom) => {
     const f = world.life.town?.fair;
     if (!f) return null;

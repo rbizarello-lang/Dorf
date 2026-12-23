@@ -105,14 +105,15 @@ Capturas: `__cortejo(3, 20)`.
 
 "Avalie a possibilidade de tornar os movimentos mais naturais." O que parecia mecânico: a gente partia e parava de uma vez, não freava na curva, todos com o passo na mesma fase, corpo rígido, quem esperava ficava imóvel, e pessoas e rebanhos se atravessavam. Barcos e carroças já ganhavam e perdiam velocidade desde a leva 1.
 
-Medido em `tests/town-gait.ts` (61 peças, 80 s, Holanda, Oriente e Provença, três sementes), sem e com o passo natural:
+Medido em `tests/town-gait.ts` (61 peças, 80 s, Holanda, Oriente e Provença, somadas; `TOWN_SEED` 20261223, 1 e 2), sem e com o passo natural:
 
 | | antes | agora |
 |---|---|---|
-| pessoas uma dentro da outra, por mil passos | 19 a 24 | cerca de 5 |
-| mudanças bruscas de velocidade, por mil passos | 4,4 a 4,8 | cerca de 1 |
+| pessoas uma dentro da outra, por mil passos | 16 a 24 | 5 a 7 |
+| mudanças bruscas de velocidade, por mil passos | 4,1 a 4,9 | cerca de 1 |
 | rebanho dentro de outro (Nova Inglaterra, 400 s, doze sorteios) | até 17 s, em 8 dos 12 | 0 nos 12 |
-| destinos alcançados no mesmo tempo | 394 a 411 | 359 a 368 |
+| destinos alcançados no mesmo tempo | 332 a 409 | 352 a 367 |
+| quem para para ver uma peça pousar e para ou parte de tranco, por mil instantes | 19 a 20 | menos de 1 |
 
 Com a ilha inteira na tela (Holanda, 61 peças, 2560 × 1440), a gente deixava de ser desenhada a 22 de distância; agora vai até 36 e as figuras crescem um pouco mais. Numa captura parada e ampliada dão para reconhecer dez coisas que se movem (ovelhas, rebanho em marcha, gado, gente, veleiro, barco com esteira, aves na água, ave em voo, bando de gansos e moinhos), contra cinco antes. Trem, carroça e poeira ainda não se reconhecem.
 
