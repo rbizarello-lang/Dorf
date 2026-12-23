@@ -169,11 +169,13 @@ export function palmeira(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       // (leque, não pena), em três alturas. Frutos de casca castanha no cacho de uma das pontas.
       const bark = '#6b5238';
       const fork: V3 = [0.004, 0.15, 0], knee: V3 = [0.055, 0.25, -0.004];
+      // Os braços nascem dentro do fuste, abaixo da forquilha (de longe, na ponta dele).
+      const root = (k: number): V3 => (lod === 2 ? fork : [k ? 0.006 : -0.003, 0.112, 0]);
       const heads: V3[] = [[-0.085, 0.36, 0.02], [0.05, 0.3, -0.03], [0.1, 0.4, 0.04]];
       const out: Part[] = parts(
-        bole([[0, 0, 0], [-0.004, 0.08, 0.004], fork], 0.026, 0.02, trunk, lod, { flare: 0.55, bark: 0.2 }),
-        limb([fork, [-0.04, 0.26, 0.012], heads[0]], 0.02, 0.012, trunk, lod),
-        limb([fork, [0.03, 0.2, -0.004], knee], 0.019, 0.015, trunk, lod),
+        bole([[0, 0, 0], [-0.004, 0.08, 0.004], fork], 0.026, 0.02, trunk, lod, { fork: true, flare: 0.55, bark: 0.2 }),
+        limb([root(0), [-0.04, 0.26, 0.012], heads[0]], 0.021, 0.012, trunk, lod),
+        limb([root(1), [0.03, 0.2, -0.004], knee], 0.021, 0.015, trunk, lod),
         limb([knee, [0.048, 0.28, -0.02], heads[1]], 0.014, 0.01, trunk, lod),
         limb([knee, [0.08, 0.32, 0.02], heads[2]], 0.014, 0.01, trunk, lod),
       );
@@ -274,7 +276,7 @@ export function palmeira(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       // Oliveira: tronco curto e torto que abre em dois braços; copa larga e baixa em três tufos achatados, prateados.
       const fork: V3 = [0.016, 0.085, 0.004], a: V3 = [-0.05, 0.15, 0.012], b: V3 = [0.07, 0.145, -0.02];
       const out: Part[] = parts(
-        bole([[0, 0.006, 0], [0.006, 0.045, 0.002], fork], 0.022, 0.017, trunk, lod, { flare: 0.5, bark: 0.2 }),
+        bole([[0, 0.006, 0], [0.006, 0.045, 0.002], fork], 0.022, 0.017, trunk, lod, { fork: true, flare: 0.5, bark: 0.2 }),
         bough(fork, a, 0.014, 0.008, trunk, lod, 0.008),
         bough(fork, b, 0.013, 0.008, trunk, lod, 0.01),
         lod === 0 && bough(fork, [0.006, 0.17, 0.03], 0.009, 0.006, trunk, lod, 0.004),

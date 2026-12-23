@@ -88,3 +88,25 @@ As capturas do iPhone do Roger mostraram a mata da Holanda cinza e a do Oriente 
 - **Conferido** na semente 5, 24 peças, Alta, por software: os nove temas de dia, e de noite Holanda, Alpes, Provença, Egito, Nova Inglaterra, Capadócia e Oriente contra a `main`. Depois do acerto dos troncos, de novo Holanda (primavera, verão, inverno e noite), Alpes, Oriente e as milenares. Prancha em `pranchas/10-cor-das-copas.jpg`. Sem teste em Node: a conta vive no shader.
 
 **Árvores milenares.** As capturas mostraram que sete das oito anciãs (`kits/ancias.ts`, o segredo da mata de cada tema) ainda tinham copa de esferas lisas, como tinha a cerejeira milenar. Agora a copa usa a casca de folhas (`tuft`) e o material das copas: folhagem pintada de perto, vento nas pontas, luar, e a estação (o sicômoro e a oliveira, perenes, só recebem a neve). O freixo do Inverno, nu, não muda. O lugar, o gatilho e a cor de cada uma são os de antes. Ficam abaixo do teto de 6 mil triângulos, uma vez por partida. Prancha em `pranchas/11-milenares.jpg`.
+
+## Segunda auditoria: bagas e triângulos de perto (23/12/2026)
+
+- **Bagas do Inverno.** Na árvore da praça, que tem quase o dobro do tamanho, as quatro bagas grandes de cada cacho liam como blocos vermelhos na distância de vila. O cacho agora é um guarda-chuva de dez bagas miúdas de perto e três na vista de jogo, dentro dos tetos da sorveira (900 e 260 triângulos). Prancha em `pranchas/12-bagas.jpg`.
+- **Quem gastava de perto.** Com 300 peças na Holanda e a câmera na vila, 1,35 dos 3,92 milhões de triângulos eram tulipas, flores e capim, quase todos fora do quadro. Agora só as plantas do quadro, com uma margem, vão à placa (`viewLots.ts`). O smoke de perto caiu de 3,96 para 3,05 milhões (-23%) com os mesmos draw calls (2,98 com os troncos novos, abaixo), e o teto desceu de 4,1 para 3,5 milhões.
+- **Conferido.** `tests/view-lots.ts` compara a lista com o recorte do three em 60 vistas, 240 passos curtos, 12 passeios de 40 quadros e 24 poses no limite do gatilho, com plantas na beira do quadro: nenhuma falta. Em três vistas da Holanda (semente 11, 60 peças), com e sem `?plantas=base`, só muda o que anda. Refazer a lista de 20 mil plantas leva 0,5 ms no contêiner. Com a câmera andando sem parar, o quadro gasta em JS 0,7 ms com 300 peças e 1,7 ms com 1.000 (medianas medidas antes de o cache de posições baixar a conta em uns 30%). Falta medir na placa.
+
+## Forquilha dos troncos (pedido do Roger, 23/12/2026, 18:07Z)
+
+Prancha: `pranchas/13-forquilha.jpg`.
+
+"Os troncos das árvores, na parte em que começa a ramificação em galhos, está estranha." O tronco era um tubo aberto que
+acabava num corte reto, e cada galho era outro tubo, mais fino, que começava no centro desse corte: lia como vareta enfiada
+num cano. O galho com cotovelo eram dois tubos soltos, com degrau na emenda.
+
+- `limb` (`kits/arvore.ts`): o galho começa dentro do tronco, abaixo da forquilha, sobe com ele e só então se abre, mais
+  grosso na base. O cotovelo é um ponto do mesmo corpo.
+- `bole` com `fork: true`: o tronco engrossa sob a forquilha e fecha num ombro. Vale nas 23 espécies com forquilha à vista.
+- As raízes saem finas de dentro da casca, sem ponta cortada. No sorveiro os ramos nasciam acima do fim do tronco.
+- Os tetos por árvore seguem (900, 260 e 110). No nível de longe só mudam a grossura e a ponta de alguns
+  braços. Custo com 300 peças na Holanda, somado às bagas e às plantas do quadro: 2,98 milhões de triângulos de perto (os troncos são
+  11 mil deles) e 1,56 milhão no mapa inteiro, igual a antes.

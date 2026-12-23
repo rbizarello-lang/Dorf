@@ -151,8 +151,7 @@ const BUDGET = {
   // Casos `orcamento-300-*` (ponto 5 da auditoria, 11/12/2026): 300 peças, Holanda, semente 42, Zen com a Paisagem viva, WebGL2, 960×600.
   // Na Alta, além do enquadramento do mapa inteiro, a câmera de perto (`__goto(0, 0, NEAR_ZOOM)`, no miolo, onde há mais vila e mais
   // árvores no anel de perto). Medidas de 2026-12-11, depois da lavoura leve de longe (O6) e da `PropLayer` compacta. De perto os
-  // triângulos dobram: a troca para a forma leve (árvores, lavoura, metade fina) vale pelo zoom, para o tabuleiro inteiro, e o mapa de
-  // sombra cobre o tabuleiro todo; é a próxima folga a buscar, não um defeito deste teste.
+  // triângulos dobram: as árvores e casas de longe continuam no lote inteiro e o mapa de sombra cobre o tabuleiro todo.
   alta300: {
     'programas de shader': [58, 67],
     'draw calls': [185, 213],
@@ -164,8 +163,9 @@ const BUDGET = {
     'draw calls de perto': [234, 269],
     // Em 22/12/2026 (docs/propostas/figuras/RELATORIO.md) gente, bichos, barcos, veículos, árvores, flores e ofícios foram esculpidos, a
     // pedido do Roger: de perto, 3,05 → 3,83 milhões (+25%) na mesma cena, e o mapa inteiro 1,40 → 1,54 milhão (+10%, dentro do teto de
-    // antes). A folga do teto é menor que os 15% de costume, para a próxima frente não crescer por cima sem ver.
-    'triângulos de perto': [3826966, 4100000],
+    // antes). Em 23/12/2026 já eram 3,96 milhões, e a lavoura, o capim e as flores passaram a ir à placa só com as plantas do quadro
+    // (`viewLots.ts`): 3,05 milhões. O teto desceu junto, de 4,1 para 3,5, para o ganho não se gastar sem ninguém ver.
+    'triângulos de perto': [3049630, 3500000],
   },
   baixa300: {
     'programas de shader': [29, 34],
