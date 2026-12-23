@@ -100,11 +100,15 @@ export class AirLayer {
     const w = positionWorld.toVarying() as N;
     const along = dot(w.xz, FRONT.dir).sub(FRONT.lead.mul(1.35)), side = dot(w.xz, perp);
     const drop = U.time.mul(FRONT.fall);
-    const calm = (soft: number, rush: number) => mix(float(soft), float(rush), FRONT.rush);
-    const roll = texture(noiseTex, vec2(along.mul(calm(0.3, 0.075)).add(s.z), w.y.mul(calm(0.5, 0.2)).add(drop.mul(0.25)).add(side.mul(calm(-0.7, 0.15))).add(s.w))).g;
-    const wisp = texture(noiseTex, vec2(along.mul(calm(1, 0.22)).add(s.w), w.y.mul(calm(1.7, 0.6)).add(drop).add(side.mul(calm(0.95, 0.42))))).b;
-    // As duas leituras correm em diagonais opostas: numa só, a massa mole viraria riscas no rumo que a projeção não vê.
-    const mass = smoothstep(0.32, 0.72, mix(roll, wisp, calm(0.45, 0.3)));
+    // Neve e neblina leem o ruído no plano do próprio véu: lido só no rumo da frente, ele teria um lado cego e viraria riscas. Nevasca e
+    // areia querem mesmo os fiapos (`rush`).
+    const R = vec3(FX.right.x, 0, FX.right.z).normalize().xz;
+    const across = dot(w.xz, R).sub(FRONT.lead.mul(dot(FRONT.dir, R)).mul(1.35));
+    const read = (soft: [number, number], rush: [number, number, number], fall: number, off: N) =>
+      texture(noiseTex, mix(vec2(across.mul(soft[0]).add(off.x), w.y.mul(soft[1]).add(off.y)), vec2(along.mul(rush[0]).add(off.x), w.y.mul(rush[1]).add(side.mul(rush[2])).add(off.y)), FRONT.rush).add(vec2(0, drop.mul(fall))));
+    const roll = read([0.16, 0.3], [0.075, 0.2, 0.15], 0.25, s.zw).g;
+    const wisp = read([0.6, 1], [0.22, 0.6, 0.42], 1, s.wz).b;
+    const mass = smoothstep(0.32, 0.72, mix(roll, wisp, 0.35));
     const body = mix(mass, rain, FRONT.streak);
     const edge = smoothstep(0, 0.36, q.x).mul(smoothstep(1, 0.64, q.x)).mul(smoothstep(1, 0.35, q.y)).mul(smoothstep(0, 0.1, q.y));
     m.colorNode = mix(FRONT.veilA, FRONT.veilB, body).mul(FX.ambient);
