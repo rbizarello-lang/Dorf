@@ -278,3 +278,7 @@ Na Capadócia, na Nova Inglaterra e nos Alpes (entorno de pergaminho) a grade co
 Canteiros, barranco e tulipas não têm chave de volta: corrigem defeitos do desenho que já tem a sua (`?vilachao=base`, `?tulipas=base`). Sem malha, textura ou passada nova. Sem medida em GPU real nem imagem em WebGPU.
 
 Prancha: `canteiros-e-barranco.jpg` (antes à esquerda).
+
+# Conserto da passagem: a cena acendia de novo antes da noite
+
+23/12/2026, defeito do PR 316, notado na revisão do PR 315. Do entardecer para a noite a direção da luz vai de um lado ao outro do céu passando pelo alto, e ali a mesma força clareia muito mais o chão: aos 19 s a ilha clareava de novo antes de escurecer (de 11% a 26% de luz a mais no chão, conforme o tema; até 10% na volta para o dia). Agora a força da luz direta (`Sky.key`) desce nesse trecho (`stepSky` em `skyDriver.ts`; as nuvens e a bruma, que leem `sunI`, não mudam), para o chão receber sempre entre o que recebe nas duas horas em volta. As horas paradas não mudam. Holanda, claro médio da ilha em 0,65, 0,8, 0,9 e 1 do caminho: 100, 112, 98 e 87 antes; 100, 100, 92 e 86 depois. `tests/passagem.ts` cobra isso nos nove temas, no computador e no celular.
