@@ -151,7 +151,7 @@ Prancha: `bichos-e-marcos.jpg` (Brasil e Provença, recorte da vista de jogo, an
 | neve do prado | 72 | 80 |
 | chão da vila | 58 | 65 |
 | gelo do lago | 56 | 63 |
-| pixels estourados (os três canais acima de 250) | 0,16% | 0,33% |
+| pixels estourados (os três canais acima de 250, no recorte central da captura) | 0,16% | 0,33% |
 
 **O que mudou:**
 
