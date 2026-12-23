@@ -669,6 +669,9 @@ interface SurroundLook {
   wash?: string;
 }
 
+/** Cargas dos ofícios em cadeia (`render/trade.ts`). */
+export type Trade = 'lenha' | 'colheita' | 'peixe';
+
 export interface Theme {
   id: string;
   name: string;
@@ -1002,6 +1005,13 @@ export interface Theme {
   boat: BoatKind;
   /** [casco, vela/detalhe]. */
   boatColors: [string, string];
+  /**
+   * Barca de passageiros puxada a cavalo (tabuleiro vivo, leva 3): os canais que passam por vila ganham o caminho de sirga numa margem
+   * (`core/towpath.ts`) e a barca anda por eles. [casco, faixa da borda, toldo].
+   */
+  towboat?: [string, string, string];
+  /** Ofícios em cadeia (tabuleiro vivo, leva 3): a carga que sai do trabalho para a oficina e dali, de carrinho, para a feira. */
+  trades?: Trade[];
   lily: string;
 
   // --- efeitos e interface

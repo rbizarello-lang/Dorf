@@ -8,6 +8,8 @@ import type { Board, Placed } from '../core/board';
 import { T } from '../core/tiles';
 import { warpPath, type Warp } from './fluid';
 import { DAY, FAIR, hourOf, pickJobs, WINTER_STAY, type Job } from './townDay';
+import type { Trade } from '../themes/types';
+import { STOCK, TRADES, type Stock } from './trade';
 import { gatePoint, WalkGrid, type SpotKind, type WalkGround } from './walkGrid';
 
 type V2 = [number, number];
@@ -22,7 +24,7 @@ const GATES = [0, 0.08, -0.08, 0.16, -0.16, 0.24, -0.24, 0.32, -0.32];
 /** Dois moradores que se cruzam a menos disto param para conversar, com esta chance por encontro. */
 const CHAT_NEAR = 0.075, CHAT_CHANCE = 0.4;
 
-export const TOWN_KITS = ['folk:walk', 'folk:sack', 'folk:basket', 'folk:hoe', 'folk:axe', 'folk:watch'] as const;
+export const TOWN_KITS = ['folk:walk', 'folk:sack', 'folk:basket', 'folk:hoe', 'folk:axe', 'folk:watch', 'folk:barrow'] as const;
 type TownKit = (typeof TOWN_KITS)[number];
 /** Viajantes: um grupo a cada tanto, no máximo, e por quanto tempo ele espera o chão da peça nova ficar pronto (segundos do mundo). */
 const GUESTS_EVERY = 24, GUESTS_WAIT = 8;
@@ -71,7 +73,8 @@ interface Body {
 interface Walker extends Body {
   home: Placed;
   door: V2;
-  job: Job;
+  /** `entrega` leva a carga à oficina; `carreto` sai dela com o carrinho. */
+  job: Job | 'entrega' | 'carreto';
   phase: 'ida' | 'la' | 'volta' | 'casa';
   back: Leg[];
   kit: TownKit;
@@ -106,8 +109,10 @@ interface Walker extends Body {
   face: V2 | null;
   /** Olha a peça que pousou, de `from` a `until`; com `joy`, festeja. */
   gaze: { x: number; z: number; from: number; until: number; joy: boolean } | null;
-  /** Viajante que chegou pela estrada: não é da vila, e some na casa onde se hospeda. */
+  /** Viajante que chegou pela estrada (some na casa onde se hospeda) ou carreteiro (some na oficina): não conta nas vagas da vila. */
   guest: boolean;
+  /** Carga dos ofícios em cadeia, e quantos volumes dela. */
+  cargo: { good: Trade; n: number } | null;
 }
 
 interface Beast {
@@ -162,7 +167,7 @@ export class Town {
   cast: Walker[] = [];
   herds: Herd[] = [];
   /** Quem ocupa cada vaga do lote de cada kit; null = vaga livre. */
-  readonly slots: Record<TownKit, (Walker | null)[]> = { 'folk:walk': [], 'folk:sack': [], 'folk:basket': [], 'folk:hoe': [], 'folk:axe': [], 'folk:watch': [] };
+  readonly slots: Record<TownKit, (Walker | null)[]> = { 'folk:walk': [], 'folk:sack': [], 'folk:basket': [], 'folk:hoe': [], 'folk:axe': [], 'folk:watch': [], 'folk:barrow': [] };
   /** Bichos por rebanho e cores deles; o `Life` escolhe pelo tema. */
   herdSize = 12;
   /** Distância entre eles na fila. */
@@ -181,7 +186,10 @@ export class Town {
   /** A feira de agora: o meio dela no mundo, até quando dura e os lugares ainda livres em volta. */
   fair: { p: Placed; region: number; x: number; z: number; until: number; places: V2[] } | null = null;
   private nextFair = 0;
-  private landings: { p: Placed; side: number; until: number }[] = [];
+  /** Ofícios em cadeia do tema (leva 3); vazio = ninguém entrega nada. E os montes de carga à vista. */
+  trades: readonly Trade[] = [];
+  stocks: Stock[] = [];
+  private landings: { p: Placed; side: number; until: number; at?: V2 }[] = [];
   private nextGuests = 0;
   private board: Board | null = null;
   private homes: { p: Placed; n: number }[] = [];
@@ -203,6 +211,7 @@ export class Town {
     this.homes = [];
     this.fair = null;
     this.landings = [];
+    this.stocks = [];
     this.nextFair = this.nextGuests = 0;
     this.focus.at = -1;
     for (const k of TOWN_KITS) this.slots[k].length = 0;
@@ -243,10 +252,11 @@ export class Town {
     const fair = this.fair && same(this.fair.p);
     if (fair) this.fair!.p = fair;
     else this.fair = null;
+    this.stocks = this.stocks.flatMap((o) => (same(o.p) ? [{ ...o, p: same(o.p)! }] : []));
     this.landings = this.landings.flatMap((o) => (same(o.p) ? [{ ...o, p: same(o.p)! }] : []));
   }
 
-  private grid(p: Placed): WalkGrid | null {
+  grid(p: Placed): WalkGrid | null {
     const had = this.grids.get(p.key);
     if (had) return had;
     if (this.grounds.has(p.key)) this.wanted.add(p.key);
@@ -303,6 +313,7 @@ export class Town {
       if (this.day) {
         this.market();
         this.welcome();
+        this.supply(dt);
       }
       for (let i = this.cast.length - 1; i >= 0; i--) this.stepWalker(this.cast[i], dt);
       this.chats();
@@ -387,7 +398,7 @@ export class Town {
       tile: p, region, legs: [], goal: door, route: [], cum: [], k: 1, d: 0, end: door, speed: 0.046 + Math.random() * 0.016,
       x, y, z, heading: Math.random() * 6.28, stale: false, home: p, door, job: 'visita', phase: 'casa', back: [], kit: 'folk:walk', slot: -1,
       wait: 0, shirt: Math.floor(Math.random() * this.shirts), lane: 0.004 + Math.random() * 0.02, side: 0, vis: 0, leaving: false,
-      watch: false, talk: null, chatAfter: 0, lead: null, dest: null, beat: Math.random() * 100, load: 'folk:walk', recall: Infinity, invite: Infinity, hurry: false, face: null, gaze: null, guest: false,
+      watch: false, talk: null, chatAfter: 0, lead: null, dest: null, beat: Math.random() * 100, load: 'folk:walk', recall: Infinity, invite: Infinity, hurry: false, face: null, gaze: null, guest: false, cargo: null,
     };
   }
 
@@ -477,6 +488,7 @@ export class Town {
     if (w.talk) this.hush(w);
     if (w.phase === 'la') w.wait = 1e-6;
     if (w.phase !== 'ida') return;
+    if (w.job === 'entrega') return this.homeward(w);
     const at = this.local(w.tile, w.x, w.z), g = this.need(w.tile);
     w.end = (g?.regionAt(...at) ? at : g?.free(...at)) ?? at;
     w.phase = 'volta';
@@ -550,15 +562,19 @@ export class Town {
     }
   }
 
-  /** Roda em volta da banca: cada um tem o seu lugar, a um passo do vizinho. */
-  private ring(g: WalkGrid, s: V2) {
-    // O pedaço de chão perto dela que dá para a rua (não o quintal cercado).
+  /** A região ligada à rua mais perto do ponto (não o quintal cercado); 0 = nenhuma. */
+  private gateNear(g: WalkGrid, s: V2) {
     let region = 0, near = Infinity;
     for (let e = 0; e < 6; e++) for (const off of GATES) {
       const at = g.gate(e, off).region, to = at ? g.free(...s, at, 0.3) : null, d = to ? Math.hypot(to[0] - s[0], to[1] - s[1]) : Infinity;
       if (d < near) [near, region] = [d, at];
     }
-    const places: V2[] = [];
+    return region;
+  }
+
+  /** Roda em volta da banca: cada um tem o seu lugar, a um passo do vizinho. */
+  private ring(g: WalkGrid, s: V2) {
+    const region = this.gateNear(g, s), places: V2[] = [];
     if (!region) return { region, places };
     for (let r = 0.09; r < 0.32 && places.length < FAIR.places; r += 0.055) {
       const n = Math.floor((6.28 * r) / 0.07), a0 = Math.random() * 6.28;
@@ -582,7 +598,7 @@ export class Town {
   /** Muda de rumo para a feira, no meio do caminho; a volta para casa continua anotada. */
   private divert(w: Walker) {
     w.invite = Infinity;
-    if (!this.fair || w.talk || w.hurry || w.phase === 'casa' || w.leaving) return;
+    if (!this.fair || w.talk || w.hurry || w.cargo || w.job === 'carreto' || w.phase === 'casa' || w.leaving) return;
     const at = this.local(w.tile, w.x, w.z), g = this.need(w.tile), end = g?.regionAt(...at) ? at : g?.free(...at);
     if (!g || !end) return;
     const nodes = this.explore(w.tile, g.regionAt(...end), 5), i = this.toFair(w, nodes);
@@ -611,11 +627,13 @@ export class Town {
 
   /** Quem é e o que faz agora, para o aviso de quem o acompanha com a câmera. */
   nameOf(w: Walker) {
+    if (w.job === 'carreto') return w.phase === 'volta' ? 'o carreteiro que volta à oficina' : 'o carreteiro a caminho da feira';
+    if (w.job === 'entrega' && w.phase !== 'volta') return w.cargo ? TRADES[w.cargo.good].name : 'alguém que acabou uma entrega';
     if (w.guest) return 'viajantes que chegam à vila';
     if (w.watch && this.hour === 'noite') return 'a ronda do vigia';
     if (w.phase === 'volta') return 'alguém que volta para casa';
     const going = w.phase === 'ida';
-    return { campo: going ? 'alguém a caminho da lavoura' : 'o trabalho na lavoura', feira: going ? 'alguém a caminho da feira' : 'a conversa na feira', cais: going ? 'alguém a caminho do cais' : 'a espera no cais', mata: going ? 'alguém a caminho da mata' : 'o corte da lenha', visita: going ? 'alguém que vai ver os vizinhos' : 'a conversa com os vizinhos', prado: 'um passeio pelo prado' }[w.job];
+    return { campo: going ? 'alguém a caminho da lavoura' : 'o trabalho na lavoura', feira: going ? 'alguém a caminho da feira' : 'a conversa na feira', cais: going ? 'alguém a caminho do cais' : 'a espera no cais', mata: going ? 'alguém a caminho da mata' : 'o corte da lenha', visita: going ? 'alguém que vai ver os vizinhos' : 'a conversa com os vizinhos', prado: 'um passeio pelo prado' }[w.job as Job];
   }
 
   /** Quem festeja agora dá uns pulinhos. */
@@ -630,6 +648,11 @@ export class Town {
     if (side >= 0) this.landings.push({ p, side, until: this.time + GUESTS_WAIT });
   }
 
+  /** A barca atracou: quem desembarca pisa na margem, no ponto (x, z) do mundo, e vai para uma casa. */
+  ashore(p: Placed, x: number, z: number) {
+    if (this.day && this.time >= this.nextGuests && this.hour !== 'noite') this.landings.push({ p, side: 0, until: this.time + 6, at: this.local(p, x, z) });
+  }
+
   /** Viajantes: assim que há caminho da ponta da estrada até uma casa, o grupo aparece ali e vai se hospedar. */
   private welcome() {
     const o = this.landings[0];
@@ -637,7 +660,7 @@ export class Town {
     if (this.time > o.until || this.time < this.nextGuests) return void this.landings.shift();
     const g = this.grid(o.p);
     if (!g || this.tick % 6) return;
-    const start = g.free(...gatePoint((o.side - o.p.rot + 6) % 6, 0, 0.9), 0, 0.15);
+    const start = g.free(...(o.at ?? gatePoint((o.side - o.p.rot + 6) % 6, 0, 0.9)), 0, 0.15);
     if (!start) return void this.landings.shift();
     const nodes = this.explore(o.p, g.regionAt(...start), 5), i = nodes.findIndex((n) => n.g.g.houses.length > 0);
     if (i < 0) return;
@@ -758,7 +781,7 @@ export class Town {
   }
 
   /** Ponto da peça (na orientação de origem) no mundo, sobre o chão. */
-  private world(p: Placed, at: V2): [number, number, number] {
+  world(p: Placed, at: V2): [number, number, number] {
     const a = (p.rot * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a), o = hexToWorld(p.q, p.r);
     let x = at[0] * c - at[1] * s, z = at[0] * s + at[1] * c;
     if (this.h.warp) [[x, z]] = warpPath([[x, z]], o.x, o.z, this.h.warp);
@@ -768,7 +791,7 @@ export class Town {
   }
 
   /** O contrário de `world`: o ponto do mundo na orientação de origem da peça. */
-  private local(p: Placed, x: number, z: number): V2 {
+  local(p: Placed, x: number, z: number): V2 {
     if (this.h.warp) [x, z] = this.h.warp.inverse(x, z);
     return this.inTile(p, x, z);
   }
@@ -908,6 +931,8 @@ export class Town {
         for (const o of this.cast) if (k < n && o !== w && o.home === w.home && o.phase === 'casa' && o.wait > 0 && o.vis <= 0 && !o.leaving && !o.watch) this.join(o, w, ++k);
         return;
       }
+      if (w.job === 'entrega') return this.homeward(w);
+      if (this.deliver(w)) return;
       // Terminou o que foi fazer: pega a carga e volta pelo caminho por onde veio.
       w.phase = 'volta';
       w.legs = w.back;
@@ -931,6 +956,7 @@ export class Town {
     if (!done) return;
     if (w.phase === 'ida') {
       w.phase = 'la';
+      if (w.cargo) return this.unload(w);
       // Quem veio junto trabalha até o outro acabar, e volta uns passos atrás.
       w.wait = w.lead?.phase === 'la' ? w.lead.wait + 1 : w.job === 'campo' || w.job === 'mata' ? 9 + Math.random() * 12 : w.job === 'visita' ? 2 + Math.random() * 5 : 5 + Math.random() * 7;
       if (this.atFair(w)) w.wait = Math.max(w.wait, this.fair!.until - this.time + Math.random() * 8);
@@ -985,6 +1011,134 @@ export class Town {
     for (const w of this.cast) if (w.vis > 0.5 && w.wait <= 0 && Math.abs(w.x - x) < r && Math.abs(w.z - z) < r) return w;
     for (const o of this.herds) if (o.wait <= 0 && Math.abs(o.x - x) < r * 2 && Math.abs(o.z - z) < r * 2) return o;
     return null;
+  }
+
+  // --- Ofícios em cadeia (leva 3) --------------------------------------------------------------------------------------------------
+
+  /** O monte de `good` junto de um lugar da peça; com `region`, abre um novo num canto livre ali perto. */
+  private stockAt(p: Placed, kind: SpotKind, good: Trade, region = 0): Stock | null {
+    const had = this.stocks.find((o) => o.p.key === p.key && o.kind === kind && o.good === good);
+    if (had || !region) return had ?? null;
+    const g = this.grid(p), s = g?.g.spots.find((o) => o.kind === kind);
+    if (!g || !s) return null;
+    // Encostado na oficina e fora da rua: o canto livre mais perto que não seja passagem.
+    let at: V2 | null = null, near = 0.42;
+    for (let k = 0; k < 48; k++) {
+      const a = k * 2.4, r = 0.1 + k * 0.006, c = g.free(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r, region, 0.04);
+      if (!c || !g.aside(...c) || this.stocks.some((o) => o.p.key === p.key && Math.hypot(o.at[0] - c[0], o.at[1] - c[1]) < 0.14)) continue;
+      const d = Math.hypot(c[0] - s.x, c[1] - s.z);
+      if (d < near) [near, at] = [d, c];
+    }
+    if (!at) return null;
+    const [x, y, z] = this.world(p, at), stock: Stock = { p, kind, good, at, x, y, z, n: 0, shown: 0, next: this.time + 6 };
+    this.stocks.push(stock);
+    return stock;
+  }
+
+  /** Onde fica quem vai mexer no monte: ao lado dele, não em cima. */
+  private beside(o: Stock, g: WalkGrid, region: number): V2 | null {
+    const a0 = Math.random() * 6.28;
+    for (let k = 0; k < 8; k++) {
+      const at = g.free(o.at[0] + Math.cos(a0 + k * 0.785) * 0.1, o.at[1] + Math.sin(a0 + k * 0.785) * 0.1, region, 0.045);
+      if (at && Math.hypot(at[0] - o.at[0], at[1] - o.at[1]) > 0.07) return at;
+    }
+    return null;
+  }
+
+  /** Acabou o trabalho na mata, na lavoura ou no cais: leva o que rendeu à oficina mais perto. */
+  private deliver(w: Walker): boolean {
+    const good = this.trades.find((t) => TRADES[t].from === w.job);
+    if (!good || w.hurry || w.watch || this.hour === 'entardecer' || this.hour === 'noite' || Math.random() > 0.8) return false;
+    const { shop } = TRADES[good], nodes = this.explore(w.tile, w.region, 5);
+    for (let i = 0; i < nodes.length; i++) {
+      const { p, g, region } = nodes[i];
+      if (!g.g.spots.some((s) => s.kind === shop)) continue;
+      const o = this.stockAt(p, shop, good, region), at = o && o.n < STOCK.max ? this.beside(o, g, region) : null;
+      if (!o || !at) continue;
+      this.set(w, 'visita', nodes, i, at, [o.x, o.z]);
+      w.job = 'entrega';
+      w.lead = null;
+      w.cargo = { good, n: 1 };
+      this.dress(w, good === 'colheita' ? 'folk:sack' : good === 'peixe' ? 'folk:basket' : 'folk:walk');
+      return true;
+    }
+    return false;
+  }
+
+  /** Chegou com a carga: ela vai para o monte. */
+  private unload(w: Walker) {
+    const { good, n } = w.cargo!, kind = w.job === 'carreto' ? 'feira' : TRADES[good].shop, o = this.stockAt(w.tile, kind, good, w.region);
+    if (o) o.n = Math.min(STOCK.max, o.n + n);
+    w.cargo = null;
+    w.wait = 3 + Math.random() * 3;
+    if (w.job === 'entrega') this.dress(w, 'folk:walk');
+  }
+
+  /** Da oficina para casa; se ela ficou longe demais, para a de um conhecido no caminho. */
+  private homeward(w: Walker) {
+    const at = this.local(w.tile, w.x, w.z), g = this.need(w.tile), end = g?.regionAt(...at) ? at : g?.free(...at);
+    const nodes = g && end ? this.explore(w.tile, g.regionAt(...end), 7) : [];
+    let i = nodes.findIndex((n) => n.p.key === w.home.key && n.region === n.g.regionAt(...w.door));
+    if (i < 0) {
+      i = nodes.findIndex((n) => n.g.g.houses.length > 0);
+      const door = i < 0 ? null : this.place(nodes[i], 'visita', w) ?? null;
+      if (!door) return void (w.leaving = true);
+      [w.home, w.door] = [nodes[i].p, door];
+    }
+    Object.assign(w, { phase: 'volta', cargo: null, lead: null, wait: 0, face: null, end, back: [], legs: this.legsTo(nodes, i), goal: w.door });
+    if (w.load !== 'folk:walk') this.dress(w, 'folk:walk');
+    if (!this.lay(w)) w.leaving = true;
+  }
+
+  /** Os montes: os da feira são vendidos aos poucos; da oficina cheia sai o carrinho. */
+  private supply(dt: number) {
+    if (!this.trades.length) return;
+    const { x, z, r } = this.focus, open = this.hour !== 'entardecer' && this.hour !== 'noite';
+    if (this.tick % 40 === 0) for (const good of this.trades) {
+      // Oficina que entra em cena já tem algum serviço à porta.
+      const { shop } = TRADES[good];
+      if (shop !== 'feira') for (const p of this.board!.list) {
+        const c = hexToWorld(p.q, p.r);
+        if ((c.x - x) ** 2 + (c.z - z) ** 2 > r * r || !this.grounds.get(p.key)?.spots.some((s) => s.kind === shop) || this.stockAt(p, shop, good)) continue;
+        const g = this.grid(p), s = g?.g.spots.find((o) => o.kind === shop), door = g && s ? this.gateNear(g, [s.x, s.z]) : 0;
+        const o = door ? this.stockAt(p, shop, good, door) : null;
+        if (o) o.n = o.shown = 1 + Math.floor(Math.random() * 3);
+      }
+    }
+    for (let i = this.stocks.length - 1; i >= 0; i--) {
+      const o = this.stocks[i];
+      o.shown += Math.max(-dt, Math.min(dt, o.n - o.shown)) * 1.2;
+      if ((o.x - x) ** 2 + (o.z - z) ** 2 > (r * 1.25 + 1) ** 2 || (o.kind === 'feira' && !o.n && o.shown < 0.01)) {
+        this.stocks.splice(i, 1);
+        continue;
+      }
+      if (this.time < o.next) continue;
+      o.next = this.time + (o.kind === 'feira' ? STOCK.sale * (0.6 + Math.random() * 0.8) : 5);
+      if (o.kind === 'feira') o.n = Math.max(0, o.n - 1);
+      else if (open && o.n >= STOCK.full && !this.wetAt(o.x, o.z)) this.cart(o);
+    }
+  }
+
+  /** O carreteiro enche o carrinho na oficina e o leva à feira; na volta, some por onde saiu. */
+  private cart(o: Stock) {
+    const g = this.grid(o.p), region = g?.regionAt(...o.at) ?? 0, start = g && this.beside(o, g, region);
+    if (!g || !start) return;
+    const nodes = this.explore(o.p, region, 6);
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (!n.g.g.spots.some((s) => s.kind === 'feira')) continue;
+      const to = this.stockAt(n.p, 'feira', o.good, n.region), at = to && to.n < STOCK.max ? this.beside(to, n.g, n.region) : null;
+      if (!to || !at) continue;
+      const w = this.person(o.p, start, region);
+      this.set(w, 'feira', nodes, i, at, [to.x, to.z]);
+      Object.assign(w, { job: 'carreto', guest: true, speed: 0.04, cargo: { good: o.good, n: STOCK.load } });
+      this.dress(w, 'folk:barrow');
+      this.cast.push(w);
+      o.n -= STOCK.load;
+      return;
+    }
+    // Sem feira a pé dali: a oficina gasta ela mesma o que recebeu.
+    o.n--;
   }
 
   // --- Rebanho ---------------------------------------------------------------------------------------------------------------------

@@ -83,6 +83,7 @@ export interface DebugWindow {
   __span?: () => unknown;
   __muralha?: (zoom?: number, giro?: number) => boolean;
   __morador?: (i?: number, zoom?: number) => boolean;
+  __barca?: (i?: number, zoom?: number) => { x: number; z: number; hx: number; hz: number; phase: string; tiles: number } | null;
   __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; resting: boolean } | null;
   __elenco?: (seconds?: number) => { gente: number; rebanhos: number } | null;
   __feira?: (zoom?: number) => { x: number; z: number; gente: number } | null;
@@ -686,6 +687,16 @@ export function installDebugHooks(ctx: DebugCtx) {
     return true;
   };
   // (`__morador(-1)`: o primeiro morador que está conversando.)
+  // Centraliza a câmera entre a i-ésima barca puxada a cavalo e o cavalo dela.
+  dbg.__barca = (i = 0, zoom) => {
+    const b = world.life.towPos(i);
+    if (b && zoom) {
+      world.rig.goal.set((b.x + b.hx) / 2, 0, (b.z + b.hz) / 2);
+      world.rig.target.copy(world.rig.goal);
+      world.rig.dist = world.rig.goalDist = zoom;
+    }
+    return b;
+  };
   // Centraliza a câmera no i-ésimo rebanho em marcha (o pastor).
   dbg.__rebanho = (i = 0, zoom) => {
     const f = world.life.herdPos(i);

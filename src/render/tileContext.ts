@@ -5,6 +5,7 @@ import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../co
 import { NO_STAGES, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { levelAt, swellAt, tileProfile, worldHeights } from '../core/relief';
 import { settledTier } from '../core/settled';
+import { towpaths, type TowChain } from '../core/towpath';
 import type { SiteKind } from '../core/sites';
 import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
 import { previewVillageCore, villageCores } from '../core/villageCore';
@@ -13,11 +14,13 @@ import { ASCENT_FOOT } from './ascentLayer';
 import type { GhostLayer } from './ghostLayer';
 import type { HillSurface } from './hillSurface';
 import type { Lib } from './lib';
+import { townTrade } from './boardClarity';
 import { MAGRA } from './magra';
 import { flowBase } from './pieceSig';
 import type { Quality } from './post';
 import { bandMargins } from './tulipFields';
 import { LEVEL_STEP, resolveFlow, waterReach, waterShape, type BuildOpts, type NbWater } from './tileBuilder';
+import type { TowTrack } from './towTrack';
 import { canHostCore, coreBase, type CoreHost } from './villageMark';
 
 // As consultas que dizem como uma peça deve ser montada naquele lugar do tabuleiro, tiradas do world.ts (ponto 7 da auditoria): níveis e
@@ -36,6 +39,9 @@ const TIER_CAP: Record<Quality, number> = { cinema: 3, ultra: 3, high: 3, medium
  * até ela. Sem isso, cada peça cercada de vizinhas mais baixas vira uma almofada (platô no meio e encosta para todos os lados).
  */
 const WORLD_PULL = 0.42;
+
+/** O caminho de sirga na assinatura do chão: a mesma margem dá o mesmo texto, seja qual for o sentido do canal. */
+export const towSig = (t?: TowTrack) => (t ? `|j:${t.a < t.b ? `${t.a}${t.b}${t.side}` : `${t.b}${t.a}${-t.side}`}` : '');
 
 /** Casa e giro da peça. */
 type At = { q: number; r: number; rot: number };
@@ -267,12 +273,13 @@ export class TileContext {
     return { list, sig };
   }
 
-  hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.h.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone' | 'sluice' | 'ascent' | 'nbWater'> & { nbSig?: string } {
+  hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.h.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone' | 'sluice' | 'ascent' | 'nbWater' | 'tow'> & { nbSig?: string } {
     if (!this.h.hillsOn || !board) return {};
     const seedLevel = this.h.reliefMax && !this.h.pieceRelief ? (q: number, r: number) => this.levelOf(q, r, board) : undefined;
     const hand = this.h.reliefSoft ? softHill(board, def) : handHill(def, logicLevels(board, def));
     const hill = !at ? hand : this.h.reliefSoft ? softHill(board, def, at, seedLevel, LEVEL_STEP, this.swellOf) : boardHill(board, at.q, at.r, def, at.rot, seedLevel);
     const ascent = at ? this.ascentFor(def, at, board) : undefined;
+    const tow = at ? this.towFor(def, at, board) : undefined;
     const nbw = at && this.h.reliefSoft ? this.nbWaterFor(at, board) : undefined;
     const nbWater = nbw?.list.length ? nbw.list : undefined, nbSig = nbw?.sig;
     // Clássico: só a borda sem vizinha assentada (a queda para a casa vazia não desce a lâmina até o mar, ver `BuildOpts.lone`).
@@ -285,7 +292,7 @@ export class TileContext {
         // O talude de terra também sai ao ocupar a casa. A assinatura da borda retira a faixa no mesmo refazer da emenda.
         lone[i] = (def.edges[i] === T.Water || (this.h.shoreBanks && !!hill.corners)) && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
       }
-      return { hill, hand, lone, sluice, ascent, nbWater, nbSig };
+      return { hill, hand, lone, sluice, ascent, nbWater, nbSig, tow };
     }
     // Relevo e Terra: costa da base nas bordas abertas (a vizinha ainda não veio) e corredeira onde a água pontuada desce de nível
     // para a vizinha. A corredeira é desenhada pela peça ALTA da borda (soleira, espuma e a névoa da queda), seja ela a mais nova ou a
@@ -308,7 +315,7 @@ export class TileContext {
         if (nb && def.edges[i] === T.Water && nb.edges[opposite(w)] === T.Water) rapids[i] = Math.max(0, own - this.levelOf(nb.q, nb.r, board));
       }
     }
-    return { hill, hand, skirt, bay, rapids, ascent, nbWater, nbSig };
+    return { hill, hand, skirt, bay, rapids, ascent, nbWater, nbSig, tow };
   }
 
   /**
@@ -348,6 +355,25 @@ export class TileContext {
       if (board.get(at.q + DIRS[w][0], at.r + DIRS[w][1])?.edges[opposite(w)] === T.Village) (out ??= [false, false, false, false, false, false])[i] = true;
     }
     return out;
+  }
+  private towCache: { board: Board; n: number; chains: TowChain<Placed>[]; at: Map<number, { chain: TowChain<Placed>; i: number }> } | null = null;
+  /** Canais com caminho de sirga (`Theme.towboat`), refeitos só quando o tabuleiro muda: função do tabuleiro final. */
+  towMap(board = this.h.board) {
+    if (!board || !townTrade || !this.h.theme?.towboat || !this.h.hillsOn) return null;
+    if (this.towCache?.board !== board || this.towCache.n !== board.list.length) {
+      const chains = towpaths(board.list, (p) => !p.def.special, (a, b) => this.levelOf(a.q, a.r, board) === this.levelOf(b.q, b.r, board));
+      this.towCache = { board, n: board.list.length, chains, at: new Map(chains.flatMap((chain) => chain.reaches.map((r, i) => [r.p.key, { chain, i }] as const))) };
+    }
+    return this.towCache;
+  }
+  /** O caminho de sirga nesta peça, na orientação de origem. Só a peça já no tabuleiro tem: ele nasce quando o canal passa por ela. */
+  private towFor(def: TileDef, at: { q: number; r: number; rot: number }, board: Board): TowTrack | undefined {
+    const here = board.get(at.q, at.r);
+    if (!here || here.def !== def || board !== this.h.board) return undefined;
+    const o = this.towMap(board)?.at.get(here.key);
+    if (!o) return undefined;
+    const { a, b } = o.chain.reaches[o.i];
+    return { a: (a - at.rot + 6) % 6, b: (b - at.rot + 6) % 6, side: o.chain.side };
   }
   stageCache: { board: Board; n: number; map: StageMap } | null = null;
   /** Estágios de todas as peças assentadas, refeitos só quando o tabuleiro cresceu (o mapa é função do tabuleiro final: sem ordem). */
@@ -427,7 +453,7 @@ export class TileContext {
     const o = this.hillFor(def, at, board);
     // `v:` é o viaduto de paisagem que passa pela casa (lido sempre do tabuleiro de agora: a prévia num tabuleiro hipotético não o muda).
     const margins = bandMargins(this.h.theme, def, at, board);
-    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.h.spanSig(at)}${margins ? '|f:' + margins : ''}`;
+    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.h.spanSig(at)}${margins ? '|f:' + margins : ''}${towSig(o.tow)}`;
   }
   /** Quanto o chão sobe nesse ponto do mundo (já deslocado pelo fluido): a soma da encosta da peça que o cobre. */
   riseAt(x: number, z: number): number {

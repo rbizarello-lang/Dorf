@@ -17,10 +17,11 @@ const ROAD_FOOT = 0.075;
 const COST = { street: 4, road: 6, open: 9, yard: 12, crop: 15, wood: 20, rails: 40 };
 
 /** Lugar de trabalho ou de encontro dentro da peça, tirado da decoração. */
-export type SpotKind = 'feira' | 'cais' | 'lenha';
+export type SpotKind = 'feira' | 'cais' | 'lenha' | 'serraria' | 'moinho';
 const SPOT: Record<string, SpotKind> = {
   'prop:banca': 'feira', well: 'feira', station: 'feira', terminus: 'feira', 'prop:sacos': 'feira', 'prop:barris': 'feira', 'prop:tapetes': 'feira', 'prop:anforas': 'feira',
   pier: 'cais', moored: 'cais', 'prop:rede': 'cais', woodpile: 'lenha', 'prop:lenha': 'lenha', silo: 'lenha',
+  logs: 'serraria', mill: 'moinho', 'mill:water': 'moinho',
 };
 /** O que não barra ninguém: rasteiras, o que anda e o que fica na água ou no ar. */
 const SOFT = /^(grass|flower|lily|reed|fish|crop:|row:|roof:|sails|rotor|wheel|bridge|animal|fauna:|folk:|yard:|wade:|moored|mist)/;
@@ -38,6 +39,8 @@ export interface WalkGround {
   /** O que barra o caminho sem ser decoração da peça (o Centro da vila, os monumentos, o pódio da maravilha), lido ao montar a grade. */
   extra?: () => WalkGround['things'];
   streets: V2[][];
+  /** Caminho de sirga na margem, a partir da borda `a` (de origem). */
+  track?: { a: number; pts: V2[] };
   spots: { kind: SpotKind; x: number; z: number }[];
   houses: V2[];
   relief?: ReliefSpot;
@@ -52,7 +55,7 @@ export interface WalkGround {
 /** Pegada do kit na altura das pernas: [x0, x1, z0, z1]; null = nada ali. */
 export type Foot = readonly [number, number, number, number] | null;
 
-export function groundOf(b: Pick<TileBuild, 'decos' | 'streets' | 'relief' | 'terraceStart'>, def: { edges: readonly T[]; seed: number; special?: string }, rot: number, foot: WalkGround['foot'], rails: boolean, reach: WalkGround['reach'], undo?: WalkGround['undo']): WalkGround {
+export function groundOf(b: Pick<TileBuild, 'decos' | 'streets' | 'towpath' | 'relief' | 'terraceStart'>, def: { edges: readonly T[]; seed: number; special?: string }, rot: number, foot: WalkGround['foot'], rails: boolean, reach: WalkGround['reach'], undo?: WalkGround['undo']): WalkGround {
   const things: WalkGround['things'] = [], spots: WalkGround['spots'] = [], houses: V2[] = [];
   for (const d of b.decos) {
     if (d.transient) continue;
@@ -62,7 +65,7 @@ export function groundOf(b: Pick<TileBuild, 'decos' | 'streets' | 'relief' | 'te
     if (SOFT.test(key)) continue;
     things.push({ key, x: d.x, z: d.z, ry: d.ry, sx: d.sx, sz: d.sz });
   }
-  return { edges: def.edges, seed: def.seed, rot, station: def.special === 'station', rails, things, foot, streets: b.streets, spots, houses, relief: b.relief, terraced: b.terraceStart !== undefined, reach, undo };
+  return { edges: def.edges, seed: def.seed, rot, station: def.special === 'station', rails, things, foot, streets: b.streets, track: b.towpath, spots, houses, relief: b.relief, terraced: b.terraceStart !== undefined, reach, undo };
 }
 
 const cellOf = (x: number, z: number) => {
@@ -153,7 +156,7 @@ export class WalkGrid {
     const road = railPaths(edges, g.seed, g.station).paths;
     const reach = edges.includes(T.Water) ? g.reach() : null;
     const mound = g.relief ? moundOf(g.relief, () => 1) : null;
-    const streets = segments(g.streets.filter(Boolean)), rails = (this.roadSeg = segments(road.map((r) => r.pts)));
+    const streets = segments([...g.streets.filter(Boolean), ...(g.track ? [g.track.pts] : [])]), rails = (this.roadSeg = segments(road.map((r) => r.pts)));
     // As caixas primeiro, cada uma só nas células em volta dela.
     const shut = new Uint8Array(N * N);
     for (const d of g.extra ? [...g.things, ...g.extra()] : g.things) {
@@ -235,6 +238,11 @@ export class WalkGrid {
     return c >= 0 && this.cost[c] > 0;
   }
 
+  /** Chão livre fora da rua e da beira da estrada. */
+  aside(x: number, z: number) {
+    return this.cost[cellOf(x, z)] > COST.road;
+  }
+
   /** Caminho de `a` até `b` (pontos livres da peça), já alisado; null se não se ligam. */
   path(a: V2, b: V2): V2[] | null {
     const s = cellOf(...a), t = cellOf(...b);
@@ -249,8 +257,16 @@ export class WalkGrid {
     return out && [a, ...out, b];
   }
 
-  private search(s: number, t: number): V2[] | null {
-    const { cost } = this, [tx, tz] = at(t);
+  /** Caminho que segue uma linha (a trilha do cavalo da barca, na orientação da peça): como `path`, mas cada passo longe dela custa mais. */
+  bank(a: V2, b: V2, line: V2[]): V2[] | null {
+    const s = cellOf(...a), t = cellOf(...b);
+    if (s < 0 || t < 0 || !this.region[s] || this.region[s] !== this.region[t]) return null;
+    const seg = segments([line]), cost = this.cost.map((c, i) => (c ? Math.min(250, 3 + distance(seg, ...at(i)) ** 2 * 220) : 0)), out = this.search(s, t, cost);
+    return out && [a, ...out, b];
+  }
+
+  private search(s: number, t: number, cost = this.cost): V2[] | null {
+    const [tx, tz] = at(t);
     dist.fill(Infinity);
     heap.length = heapD.length = 0;
     dist[s] = 0;
@@ -277,15 +293,15 @@ export class WalkGrid {
     const cells: number[] = [];
     for (let c = t; c >= 0; c = from[c]) cells.push(c);
     cells.reverse();
-    return this.smooth(cells);
+    return this.smooth(cells, cost);
   }
 
   /** Custo da reta entre duas células (Infinity se esbarra em algo). */
-  private straight(a: number, b: number) {
+  private straight(a: number, b: number, cost: Uint8Array) {
     const [ax, az] = at(a), [bx, bz] = at(b), l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / (CELL * 0.4)));
     let sum = 0;
     for (let k = 0; k <= n; k++) {
-      const v = this.cost[cellOf(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n)];
+      const v = cost[cellOf(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n)];
       if (!v) return Infinity;
       sum += v;
     }
@@ -293,12 +309,12 @@ export class WalkGrid {
   }
 
   /** Estica o caminho da grade onde a reta não custa mais e arredonda as quinas (uma passada de Chaikin duas vezes). */
-  private smooth(cells: number[]): V2[] {
+  private smooth(cells: number[], cost: Uint8Array): V2[] {
     const keep = [cells[0]];
     let i = 0;
     while (i < cells.length - 1) {
       let j = i + 1;
-      for (let k = Math.min(cells.length - 1, i + 14); k > i + 1; k--) if (this.straight(cells[i], cells[k]) <= (dist[cells[k]] - dist[cells[i]]) * 1.04) {
+      for (let k = Math.min(cells.length - 1, i + 14); k > i + 1; k--) if (this.straight(cells[i], cells[k], cost) <= (dist[cells[k]] - dist[cells[i]]) * 1.04) {
         j = k;
         break;
       }
