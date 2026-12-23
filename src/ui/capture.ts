@@ -298,6 +298,8 @@ export class Capture {
     const { hud, world } = this.h;
     if (this.stage !== 'play' || this.take || hud.modalOpen) return;
     const game = this.h.game();
+    // O vídeo é refeito com outro sorteio de gente: a câmera andaria atrás de ninguém.
+    world.follow(null);
     this.take = new Take();
     const wx = world.weatherNow;
     if (wx) this.take.event({ kind: 'weather', ...wx });

@@ -85,6 +85,7 @@ export interface DebugWindow {
   __morador?: (i?: number, zoom?: number) => boolean;
   __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; resting: boolean } | null;
   __elenco?: (seconds?: number) => { gente: number; rebanhos: number } | null;
+  __feira?: (zoom?: number) => { x: number; z: number; gente: number } | null;
   __bando?: (i?: number, zoom?: number, alto?: boolean) => { x: number; y: number; z: number } | null;
   __balao?: (i?: number, zoom?: number) => { x: number; y: number; z: number } | null;
   __migracao?: (zoom?: number, at?: number) => { x: number; y: number; z: number } | null;
@@ -701,6 +702,15 @@ export function installDebugHooks(ctx: DebugCtx) {
     town.settle();
     for (let t = 0; t < seconds; t += 1 / 15) world.life.update(1 / 15, world.rig.dist);
     return { gente: town.cast.length, rebanhos: town.herds.length };
+  };
+  // Centraliza a câmera na feira do meio-dia, se há uma agora.
+  dbg.__feira = (zoom) => {
+    const f = world.life.town?.fair;
+    if (!f) return null;
+    world.rig.goal.set(f.x, 0, f.z);
+    world.rig.target.set(f.x, 0, f.z);
+    if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+    return { x: f.x, z: f.z, gente: world.life.town!.cast.filter((w) => w.job === 'feira' && w.phase === 'la' && w.tile.key === f.p.key).length };
   };
   // Centraliza a câmera embaixo do i-ésimo bando de pássaros do céu (eles voam a ~1,5 a 2,3 acima do chão).
   // Com `alto`, mira a altura do bando (as aves do lugar, de perto); sem ele, o chão embaixo dele.
