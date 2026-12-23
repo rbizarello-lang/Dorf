@@ -209,7 +209,9 @@ for (const theme of THEMES) {
   }
 
   // Quem perde a companhia no meio da conversa retoma o que fazia, na mesma peça e com o mesmo caminho pela frente.
-  const [one, two] = town.cast.filter((w) => w.phase === 'volta' && !w.talk && !w.wait && !w.leaving && w.vis >= 1);
+  // (Longe da borda: quem está nela pode passar à peça vizinha neste mesmo passo.)
+  const midTile = (w: { x: number; z: number; tile: Placed }) => { const o = hexToWorld(w.tile.q, w.tile.r); return Math.hypot(w.x - o.x, w.z - o.z) < 0.7; };
+  const [one, two] = town.cast.filter((w) => w.phase === 'volta' && !w.talk && !w.wait && !w.leaving && w.vis >= 1).sort((a, b) => +midTile(b) - +midTile(a));
   if (two) {
     Object.assign(one, { talk: two, wait: 5 });
     Object.assign(two, { talk: one, wait: 5, leaving: true, vis: 0.01 });
