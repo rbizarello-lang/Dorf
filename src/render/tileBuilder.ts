@@ -177,6 +177,13 @@ const SKIRT_UNDER = 0.1;
 /** Comprimento da rampa de estrada e trilho na peça alta, contado da borda para dentro. */
 export const RAMP_ROAD = 0.62;
 /**
+ * Quanto o barranco do corte se abre por altura descida: sem isso o corte mais fundo cabia em duas divisões da malha e saía quase a prumo,
+ * em dentes, com o lado da sombra lendo como um buraco no chão. Ele acaba antes do canto da peça (`CUT_REACH`, da beira da via; o canto
+ * fica a 0,4): a vizinha de lá não sabe da rampa, e o canto rebaixado abria um degrau na emenda.
+ */
+const CUT_SLOPE = 0.8;
+const CUT_REACH = 0.39;
+/**
  * Cachoeira (R3): onde o rio passa para uma casa mais baixa, a peça alta termina o leito num lábio de pedra na borda
  * (o fundo sobe até `LIP_Y` nos últimos `FALL_LIP`) e a lâmina cai até o nível da vizinha, `FALL_D` (relief.ts) além da borda; a peça
  * baixa abre a bacia de espuma no pé. As duas metades saem dos níveis (da semente), então não dependem da ordem das jogadas.
@@ -270,7 +277,7 @@ export interface Deco {
   /** As pás do marco do miolo: sobem junto com ele (o cubo fica no eixo do corpo crescido). */
   coreHub?: boolean;
   /** Bicho da fauna do tema: só aparece nesta fase do dia (`Theme.fauna[].time`). */
-  when?: DayPhase;
+  when?: DayPhase | readonly DayPhase[];
   /**
    * Eixo de moinho: as pás acompanham a base do edifício (a `Life` lê a altura do chão ali). Num item parado, o ponto cuja cota de
    * chão o levanta nas Encostas: a árvore e a moita em cima do morro decorativo sobem com o centro do morro.
@@ -2021,10 +2028,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       let v = 0;
       for (const it of items) {
         const r = nearestParam(x, z, it.p);
-        if (r.d > reach + fade) continue;
+        if (r.d > CUT_REACH) continue;
         const s = r.t * it.L;
         const lon = Math.max(it.a * (1 - smooth(0, len, s)), it.b * (1 - smooth(0, len, it.L - s)));
-        v = Math.min(v, -lon * (1 - smooth(reach, reach + fade, r.d)));
+        v = Math.min(v, -lon * (1 - smooth(reach, Math.min(CUT_REACH, reach + fade + CUT_SLOPE * lon), r.d)));
       }
       return v;
     };
