@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, fract, length, mix, normalize, positionGeometry, positionPrevious, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, dot } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, fract, length, max, mix, normalize, positionGeometry, positionPrevious, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, dot } from 'three/tsl';
 import { mulberry32 } from '../core/rng';
 import { WIND_FREQ, WIND_SPEED } from '../core/worldRhythm';
 import type { OwnWeather } from '../themes/types';
@@ -160,20 +160,22 @@ export class AirLayer {
     const size = fract(a.w.mul(7.3)).mul(0.34).add(0.56);
     // Sorteio da voluta e a idade dela, de 0 (na boca) a 1 (desfeita).
     const dice = fract(positionGeometry.z.mul(37.7).add(a.w.mul(91.3)));
-    const ageAt = (t: N) => fract(t.div(PUFF_LIFE).add(positionGeometry.z).add(a.w.mul(13)));
-    const wideAt = (k: N) => mix(0.085, 0.5, k.pow(0.7)).mul(dice.mul(0.2).add(0.9)).mul(size);
-    const at = (t: N, drift: N) => {
-      const k = ageAt(t), gu = smoothstep(0.3, 0.7, gust(a.xz, drift));
-      const rise = float(1).sub(float(1).sub(k).pow(1.3)).mul(gu.mul(-0.3).add(0.78));
+    const ageAt = (t: N): N => fract(t.div(PUFF_LIFE).add(positionGeometry.z).add(a.w.mul(13)));
+    const wideAt = (k: N) => mix(0.1, 0.5, k.pow(0.8)).mul(dice.mul(0.2).add(0.9)).mul(size);
+    const at = (k: N, drift: N) => {
+      const gu = smoothstep(0.3, 0.7, gust(a.xz, drift));
+      const rise = k.pow(1.2).mul(gu.mul(-0.3).add(0.78));
       const bend = k.pow(1.35).mul(gu.mul(0.5).add(0.22));
       const curl = sin(k.mul(5).add(dice.mul(6.28))).mul(k).mul(0.06);
       // Nasce um pouco dentro da boca, e a beira da chaminé corta o pé da primeira voluta.
-      const c = a.xyz.sub(vec3(0, 0.02, 0)).add(vec3(U.wind.x.mul(bend).add(U.wind.y.mul(curl)), rise, U.wind.y.mul(bend).sub(U.wind.x.mul(curl))).mul(size));
+      const c = a.xyz.sub(vec3(0, 0.01, 0)).add(vec3(bend.mul(U.wind.x).add(curl.mul(U.wind.y)), rise, bend.mul(U.wind.y).sub(curl.mul(U.wind.x))).mul(size));
       return c.add(FX.right.mul(positionGeometry.x.mul(wideAt(k)))).add(FX.up.mul(positionGeometry.y.mul(wideAt(k))));
     };
     m.positionNode = Fn(() => {
-      positionPrevious.assign(at(U.time.sub(U.dt), U.windDrift.sub(U.wind.mul(U.dt))));
-      return at(U.time, U.windDrift);
+      const k = ageAt(U.time);
+      // A voluta que acabou de voltar à boca não tem quadro anterior: sem o piso em zero, o TRAA a buscaria no alto da coluna.
+      positionPrevious.assign(at(max(k.sub(U.dt.div(PUFF_LIFE)), 0), U.windDrift.sub(U.wind.mul(U.dt))));
+      return at(k, U.windDrift);
     })();
     const age = ageAt(U.time).toVarying() as N;
     // O ruído segue de uma voluta para a vizinha: cada uma é um disco macio, e o desenho (rolos, vãos, farrapos) é o da coluna. Com recorte
@@ -181,7 +183,9 @@ export class AirLayer {
     const onScreen = (v: N) => vec2(dot(v, FX.right), dot(v, FX.up));
     const q = positionGeometry.xy.mul(wideAt(ageAt(U.time))).add(onScreen(vec3(U.wind.x.mul(0.3), 0.5, U.wind.y.mul(0.3))).mul(positionGeometry.z)).toVarying() as N;
     const puffy = (p: N): N => texture(noiseTex, p.mul(0.62).add(a.w)).g.mul(0.6).add(texture(noiseTex, p.mul(1.9).add(a.w.mul(3.1))).g.mul(0.4));
-    const here = puffy(q), disc = smoothstep(1, 0, length(uv().sub(0.5)).mul(2));
+    const here = puffy(q), young = float(1).sub(smoothstep(0.06, 0.24, age));
+    // Perto da boca há uma ou duas volutas sobrepostas, no alto há cinco: as novas são mais cheias, senão a coluna parece solta da chaminé.
+    const disc = float(1).sub(smoothstep(young.mul(0.1), 1, length(uv().sub(0.5)).mul(2)));
     // Luz: o lado de cada rolo virado para o sol (na tela) clareia, o outro escurece.
     const sunward = onScreen(normalize(U.sunDir));
     const sun = here.sub(puffy(q.add(sunward.mul(0.05)))).mul(4).add(0.55).clamp(0.12, 1);
@@ -190,7 +194,7 @@ export class AirLayer {
     const lit = smoothstep(0, 0.08, this.share.sub(fract(a.w.mul(3.7))));
     // Na boca a fumaça sai cheia; com a idade só sobra o miolo dos rolos, e a coluna se desfaz em farrapos.
     const worn = age.mul(0.32).add(0.2), body = mix(float(0.8), here, smoothstep(0.1, 0.5, age));
-    m.opacityNode = disc.mul(smoothstep(worn, worn.add(0.42), body)).mul(smoothstep(0, 0.03, age)).mul(float(1).sub(age).pow(1.1)).mul(lit).mul(0.6);
+    m.opacityNode = disc.mul(smoothstep(worn, worn.add(0.42), body)).mul(smoothstep(0, 0.03, age)).mul(float(1).sub(age).pow(1.1)).mul(lit).mul(young.mul(0.12).add(0.46));
     return mesh(g, m, 2);
   }
 

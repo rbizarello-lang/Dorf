@@ -4118,7 +4118,7 @@ export class World {
       const chim = this.chimneys;
       if (AR.has('fumaca') && chim !== this.airChim) {
         this.airChim = chim;
-const list = new Float32Array((chim.length / CHIM) * 4);
+        const list = new Float32Array((chim.length / CHIM) * 4);
         for (let i = 0, o = 0; i < chim.length; i += CHIM, o += 4) list.set([chim[i], this.lib.chimTop(chim, i), chim[i + 2], Math.abs(Math.sin(chim[i] * 12.9898 + chim[i + 2] * 78.233) * 43758.5453) % 1], o);
         this.air.setChimneys(list);
       }
