@@ -49,7 +49,7 @@ jobs:
 
   smoke:
     runs-on: ubuntu-24.04
-    # O grupo mais longo (webgl2) leva ~5 min de casos no runner, por software.
+    # O grupo mais longo (orcamento) leva de 9 a 15 min de casos no runner, por software.
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -70,17 +70,18 @@ jobs:
       - run: npm run smoke
         env:
           SMOKE_GROUP: ${{ matrix.group }}
-      # O jogo instalável e offline e o backup do Almanaque (~2,5 min) e o clima tocável dos nove temas (~4 min) vão nos
-      # dois grupos mais curtos, para os três terminarem juntos.
+      # O jogo instalável e offline e o backup do Almanaque (~1,5 min), a mesa de ajuste (~3 min) e o clima tocável dos nove
+      # temas (~3 min) vão todos no grupo mais curto. No `orcamento`, que chega a 15 min só de casos, eles encostavam o job
+      # no limite, e um `apt` lento bastava para cortá-lo.
       - name: PWA, offline e backup
-        if: matrix.group == 'orcamento'
+        if: matrix.group == 'webgpu'
         run: |
           (cd dist && python3 -m http.server 4173 >/dev/null 2>&1 &)
           sleep 1
           node scripts/pwa.mjs http://127.0.0.1:4173/
-      # A mesa de ajuste no navegador (~1 min): abre, trava valores, reabre pelo endereço, isola o save do jogo.
+      # A mesa de ajuste no navegador: abre, trava valores, reabre pelo endereço, isola o save do jogo.
       - name: Mesa de ajuste
-        if: matrix.group == 'orcamento'
+        if: matrix.group == 'webgpu'
         run: |
           npm run build:ferramentas
           node scripts/ferramentas.mjs

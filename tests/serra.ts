@@ -1,7 +1,7 @@
 // Serras por família (`Theme.relief.form`, `render/serra.ts`) e o gelo do lago do Inverno: a rocha à vista tem mais volume que a do
 // maciço único (a área e a altura podem cair até 20%: a chapada é mais baixa, os pilares mais finos), a malha não tem furo e cabe no orçamento, a versão de longe tem a mesma silhueta, a mata abre clareira no pé, e o gelo
 // chega à borda da peça sem planta em cima.
-import type * as THREE from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { edgeMid, INR } from '../src/core/hex';
 import { generateEdges, T } from '../src/core/tiles';
 import { mulberry32 } from '../src/core/rng';
@@ -9,7 +9,7 @@ import { ICE_SPLAT } from '../src/render/groundMesh';
 import { moundOf } from '../src/render/mound';
 import { Lib } from '../src/render/lib';
 import { peakGeometry, peakTop } from '../src/render/relief';
-import { serraReach, type SerraForm } from '../src/render/serra';
+import { paintCover, serraReach, type SerraForm } from '../src/render/serra';
 import { buildTile } from '../src/render/tileBuilder';
 import { THEMES, themeById } from '../src/themes/themes';
 
@@ -147,6 +147,37 @@ for (const theme of THEMES) {
   }
 }
 ok(lit >= 2, `as chaminés e o mosteiro da Capadócia têm janela acesa (${lit})`);
+// --- A montanha do túnel do viaduto leva a neve na cor da malha (`paintCover`): nenhum triângulo mistura neve e rocha, senão a borda sai
+// borrada; e o corte não muda a superfície (mesma área) nem vira face.
+{
+  const src = kit('alpina', false, true), snow = new THREE.Color(1, 0, 1), g = paintCover(src, new THREE.Color('#888888'), snow);
+  const faces = (geo: THREE.BufferGeometry) => {
+    const raw = geo.index ? geo.toNonIndexed() : geo, p = raw.getAttribute('position'), out: { area: number; dir: THREE.Vector3 }[] = [];
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    for (let i = 0; i < p.count; i += 3) {
+      a.fromBufferAttribute(p, i);
+      b.fromBufferAttribute(p, i + 1).sub(a);
+      c.fromBufferAttribute(p, i + 2).sub(a);
+      b.cross(c);
+      out.push({ area: b.length() / 2, dir: b.clone().divideScalar(2) });
+    }
+    return out;
+  };
+  const was = faces(src), now = faces(g), sum = (f: { area: number }[]) => f.reduce((t, x) => t + x.area, 0);
+  const col = g.getAttribute('color'), white = (i: number) => col.getX(i) === 1 && col.getY(i) === 0 && col.getZ(i) === 1;
+  let mixed = 0, held = 0;
+  for (let i = 0; i < col.count; i += 3) {
+    const n = +white(i) + +white(i + 1) + +white(i + 2);
+    if (n % 3) mixed++;
+    if (n === 3) held++;
+  }
+  ok(mixed === 0 && held > 20 && held < now.length - 20, `montanha do túnel: ${mixed} triângulos misturam neve e rocha (${held} de neve em ${now.length})`);
+  ok(Math.abs(sum(was) / sum(now) - 1) < 1e-4, `montanha do túnel: o corte mudou a área (${sum(was).toFixed(4)} e ${sum(now).toFixed(4)})`);
+  // A soma das áreas com direção: uma face virada tira dela o dobro da própria área, e a soma sem direção acima não veria.
+  const turn = now.reduce((t, x) => t.add(x.dir), new THREE.Vector3()).sub(was.reduce((t, x) => t.add(x.dir), new THREE.Vector3())).length();
+  const least = now.reduce((t, x) => (x.area > 1e-6 ? Math.min(t, x.area) : t), Infinity);
+  ok(turn < Math.min(1e-5, least), `montanha do túnel: o corte virou faces (a soma das áreas com direção andou ${turn})`);
+}
 if (fails) {
   console.error(`${fails} falha(s)`);
   process.exit(1);

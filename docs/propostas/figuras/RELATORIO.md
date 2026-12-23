@@ -42,6 +42,21 @@ O que pesou na primeira medida e foi enxugado: tulipa (114 para 83 triângulos),
 ## O que fica em aberto
 
 - Medir em GPU real, no jogo publicado.
-- Com a câmera encostada numa copa ainda se veem as folhas uma a uma, como papel recortado.
 - A troca para a forma leve de lavoura, flor e capim vale para o tabuleiro inteiro, pelo zoom. Emprestar só as plantas da tela, como as árvores já fazem, é a próxima folga de triângulos de perto.
 - Monumentos, marcos de pedra, shaduf e tesouro ainda são simples.
+
+## Segunda passada: acabamento de perto (23/12/2026)
+
+A auditoria de 22/12 apontou três defeitos desta frente vistos com a câmera perto, e da frente das serras sobrava um. Conferidos no jogo antes de mexer: os quatro existiam. Pranchas `7-copas` e `8-tulipas-neve-bagas`.
+
+- **Copas em lascas.** Cada folha da casca tinha a normal da própria face e um tom próprio: acendia sozinha. Agora ela toma a cor e a normal da massa no lugar onde nasce (`massNormal`, atributo `nrm`, que o `kit()` usa como está), então a luz corre pela copa inteira e a folha só faz a silhueta. De perto, uma pincelada miúda no material desenha a folhagem, no plano da própria face, com uma leitura de textura a mais. A massa de copa e a da moita são marcadas pelo `tint` um centésimo abaixo do décimo (`LEAF_MARK`): fronde e agulha ficam sem a pincelada, que nelas parecia camuflagem.
+- **Testado e recusado na copa:** massa lisa em lóbulos com poucas folhas (80 faces e 16 folhas por tufo), que curava as lascas mas arredondava a silhueta, sobretudo na Nova Inglaterra; casca com balanço maior, que aumentava a pegada das moitas e desviava o rebanho do tabuleiro vivo (`town`); e pincelada maior e mais contrastada (× 12), que de muito perto lia como camuflagem na Provença.
+- **Tulipas.** Os discos de cor pintados no chão, um por flor, viraram pétalas miúdas em grão ao longo da fileira. As fileiras têm menos falhas (de 76% para 83% dos lugares na Alta; com 90% o custo de perto ia a 99% do teto) e a touceira é um pouco mais larga; em troca, a tulipa perdeu uma folha escondida (83 para 79 triângulos).
+- **Bagas da sorveira.** Quatro bagas redondas pendendo em guarda-chuva, de perto; uma massa redonda na vista de jogo, no lugar dos octaedros que liam como cubos.
+- **Neve da montanha do túnel** (viaduto dos Alpes). A neve era pintada no vértice e corria pelo triângulo. `paintCover` (`serra.ts`) corta cada triângulo na divisa, com vértices próprios de cada lado.
+
+Custo no smoke, 300 peças, Alta, Holanda, por software, contra a `main` com o #303: 1.546.682 triângulos no mapa inteiro (eram 1.535.068) e 3.950.735 de perto (eram 3.907.264; 96% do teto de 4,1 milhões), cerca de +1% nos dois, com os mesmos draw calls (179 e 230) e 60 programas. As árvores continuam nos tetos de 900, 260 e 110 triângulos. Nada foi medido em placa de vídeo.
+
+Sem chave de volta: a comparação pede o build de `6f876d0`, como no resto da vegetação desta frente. Testes novos: `flora` (a folha tem a luz da massa; a pincelada só na massa de copa) e `serra` (nenhum triângulo da montanha do túnel mistura neve e rocha, mesma área, nenhuma face virada).
+
+**Revisão independente (PR #304).** Primeira rodada pediu mudanças: a borda da janela da marca caía em cima de `tint = 1` e a interpolação ligava a pincelada em pixels soltos de fronde e agulha (pontinhos nas palmeiras do Egito, na Baixa); a janela agora tem folga dos dois lados e o `flora` cobra. A normal da moita passou a girar com ela, e o teste do túnel passou a somar as áreas com direção, que é o que mostra uma face virada. A segunda aprovou e apontou a pincelada em camuflagem na Provença; a pincelada ficou mais miúda e mais suave, e a copa voltou à casca cheia de folhas (acima), o que pediu uma terceira. Ela aprovou; com a câmera encostada numa copa clara (Capadócia, Brasil) a pincelada ainda se nota como estampa.
