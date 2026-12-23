@@ -8,6 +8,7 @@ import { WONDER_PODIUM, instGeometry, setInstColor, type Lib } from './lib';
 import { VIA, deckAt, viaductDeck, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
 import { MUR, type WallGeo } from './kits/muralha';
 import type { Quality } from './post';
+import { CHIM } from './chimneys';
 import type { TileBuild } from './tileBuilder';
 
 // A maravilha (pódio, viaduto e muralha de paisagem) tirada do world.ts (ponto 7 da auditoria): o `World` cria a camada e a chama;
@@ -159,7 +160,7 @@ export class WonderLayer {
     const out = (x: number, z: number) => keep.some(([kx, kz, r2]) => (x - kx) ** 2 + (z - kz) ** 2 < r2);
     tb.decos = tb.decos.filter((d) => !out(d.x, d.z));
     const ch: number[] = [];
-    for (let i = 0; i < tb.chimneys.length; i += 4) if (!out(tb.chimneys[i], tb.chimneys[i + 2])) ch.push(tb.chimneys[i], tb.chimneys[i + 1], tb.chimneys[i + 2], tb.chimneys[i + 3]);
+    for (let i = 0; i < tb.chimneys.length; i += CHIM) if (!out(tb.chimneys[i], tb.chimneys[i + 2])) ch.push(...tb.chimneys.slice(i, i + CHIM));
     tb.chimneys = ch;
   }
 
