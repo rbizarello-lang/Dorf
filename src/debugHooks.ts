@@ -83,6 +83,8 @@ export interface DebugWindow {
   __span?: () => unknown;
   __muralha?: (zoom?: number, giro?: number) => boolean;
   __morador?: (i?: number, zoom?: number) => boolean;
+  __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; resting: boolean } | null;
+  __elenco?: (seconds?: number) => { gente: number; rebanhos: number } | null;
   __bando?: (i?: number, zoom?: number, alto?: boolean) => { x: number; y: number; z: number } | null;
   __balao?: (i?: number, zoom?: number) => { x: number; y: number; z: number } | null;
   __migracao?: (zoom?: number, at?: number) => { x: number; y: number; z: number } | null;
@@ -683,6 +685,23 @@ export function installDebugHooks(ctx: DebugCtx) {
     return true;
   };
   // (`__morador(-1)`: o primeiro morador que está conversando.)
+  // Centraliza a câmera no i-ésimo rebanho em marcha (o pastor).
+  dbg.__rebanho = (i = 0, zoom) => {
+    const f = world.life.herdPos(i);
+    if (!f) return null;
+    world.rig.goal.set(f.x, 0, f.z);
+    world.rig.target.set(f.x, 0, f.z);
+    if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+    return f;
+  };
+  // Põe de uma vez na rua quem mora perto da câmera e adianta a vida `seconds` (capturas por software, em que o relógio quase não anda).
+  dbg.__elenco = (seconds = 0) => {
+    const { town } = world.life;
+    if (!town) return null;
+    town.settle();
+    for (let t = 0; t < seconds; t += 1 / 15) world.life.update(1 / 15, world.rig.dist);
+    return { gente: town.cast.length, rebanhos: town.herds.length };
+  };
   // Centraliza a câmera embaixo do i-ésimo bando de pássaros do céu (eles voam a ~1,5 a 2,3 acima do chão).
   // Com `alto`, mira a altura do bando (as aves do lugar, de perto); sem ele, o chão embaixo dele.
   dbg.__bando = (i = 0, zoom, alto) => {

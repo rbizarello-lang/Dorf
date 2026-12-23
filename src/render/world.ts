@@ -64,7 +64,8 @@ import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
-import { LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, riverAxis, tc, waterShape, WATER_Y, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
+import { groundOf } from './walkGrid';
+import { LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
 import { LUZ, WEATHER_SECONDS, tintOf, type Luz, type LuzSpec, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
 import { coreBase } from './villageMark';
@@ -1741,6 +1742,36 @@ export class World {
     for (const res of pending) this.contact(res, -1);
   }
 
+  /** Por onde se anda nesta peça (`walkGrid.ts`): guarda o que ela tem de casas, troncos, cercas, água e ruas; a grade é montada quando alguém passa. */
+  private walkGround(p: Placed, b: TileBuild) {
+    if (!this.life.town) return;
+    const { warp } = this, o = hexToWorld(p.q, p.r), a = (p.rot * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a);
+    const undo = warp && isWarped(b) ? (x: number, z: number): [number, number] => {
+      const [wx, wz] = warp.inverse(o.x + x * c - z * s, o.z + x * s + z * c), dx = wx - o.x, dz = wz - o.z;
+      return [dx * c + dz * s, dz * c - dx * s];
+    } : undefined;
+    const widths = this.widths.get(p.key), rails = this.theme.vehicle === 'steam' || this.theme.vehicle === 'maglev';
+    const ground = groundOf(b, p.def, p.rot, (key) => this.lib.foot(key), rails, () => waterReach(p.def.edges, p.def.seed, widths && flowBase(widths, p.rot), p.def.special), undo);
+    // O Centro, os monumentos e o pódio da maravilha são malhas avulsas, na orientação do mundo: a grade os lê de onde estão.
+    ground.extra = () => this.landmarks(p.key).map(({ x, z, ry, ...rest }) => {
+      const [wx, wz] = warp ? warp.inverse(x, z) : [x, z], dx = wx - o.x, dz = wz - o.z;
+      return { ...rest, x: dx * c + dz * s, z: dz * c - dx * s, ry: ry + a };
+    });
+    this.life.setGround(p.key, ground);
+  }
+
+  /** As malhas avulsas que barram o caminho numa peça, no mundo: o Centro e os monumentos na inicial, o pódio na da maravilha. */
+  private landmarks(key: number): { key: string; x: number; z: number; ry: number; sx: number; sz: number }[] {
+    const out = [], site = this.wonderLayer.podium;
+    if (site?.key === key) out.push({ key: 'wonder:base', x: site.x, z: site.z, ry: 0, sx: 1, sz: 1 });
+    if (key === hkey(0, 0)) {
+      const k = this.theme.centerScale ?? 1;
+      if (this.center) out.push({ key: `center:${this.centerEra}`, x: 0, z: 0, ry: 0, sx: k, sz: k });
+      for (const { kind, x, z } of this.monumentSpots()) out.push({ key: `monument:${kind}`, x, z, ry: Math.atan2(x, z), sx: 1, sz: 1 });
+    }
+    return out;
+  }
+
   private removeBaked(p: Placed) {
     const rec = this.baked.get(p.key);
     if (!rec) return;
@@ -1756,6 +1787,7 @@ export class World {
     this.surfaces.delete(p.key);
     this.falls.remove(p.key);
     this.life.dropOwner(p.key);
+    this.life.setGround(p.key, null);
     this.chimDirty = this.chimMap.delete(p.key) || this.chimDirty;
     const beam = this.beams.get(p.key);
     if (beam) {
@@ -1860,6 +1892,7 @@ export class World {
       this.center.dispose();
       this.center = null;
     }
+    if (this.centerEra !== era) this.life.town?.refit(hkey(0, 0));
     this.centerEra = era;
     const geo = this.lib.geo(`center:${era}`);
     if (!geo) return;
@@ -1882,6 +1915,14 @@ export class World {
     this.placeMonuments();
   }
 
+  /** Lugar de cada monumento conquistado: entre as cabanas da primeira era (elas ficam a 90°, 210° e 330°). */
+  private monumentSpots() {
+    const spots: Record<string, number> = { log: Math.PI / 6, statue: (5 * Math.PI) / 6, reliquary: (3 * Math.PI) / 2 };
+    // A praça cresce com o Centro (`Theme.centerScale`): os monumentos acompanham o anel das cabanas.
+    const ring = 0.23 * (this.theme.centerScale ?? 1);
+    return this.monumentKinds.flatMap((kind) => (spots[kind] === undefined ? [] : [{ kind, x: Math.cos(spots[kind]) * ring, z: Math.sin(spots[kind]) * ring }]));
+  }
+
   private placeMonuments() {
     for (const m of this.monumentMeshes) {
       this.staticRoot.remove(m);
@@ -1889,15 +1930,10 @@ export class World {
       m.dispose();
     }
     this.monumentMeshes = [];
-    // Entre as cabanas da primeira era (elas ficam a 90°, 210° e 330°).
-    const spots: Record<string, number> = { log: Math.PI / 6, statue: (5 * Math.PI) / 6, reliquary: (3 * Math.PI) / 2 };
-    for (const k of this.monumentKinds) {
+    this.life.town?.refit(hkey(0, 0));
+    for (const { kind: k, x, z } of this.monumentSpots()) {
       const geo = this.lib.geo(`monument:${k}`);
-      const ang = spots[k];
-      if (!geo || ang === undefined) continue;
-      // A praça cresce com o Centro (`Theme.centerScale`): os monumentos acompanham o anel das cabanas.
-      const ring = 0.23 * (this.theme.centerScale ?? 1);
-      const x = Math.cos(ang) * ring, z = Math.sin(ang) * ring;
+      if (!geo) continue;
       const mesh = new KitMesh(instGeometry(geo, 1), this.lib.material(`monument:${k}`), 1);
       mesh.setMatrixAt(0, tmpM.makeTranslation(x, this.riseAt(x, z), z).multiply(tmpM2.makeRotationY(Math.atan2(x, z))));
       setInstColor(mesh, 0, tmpColor.set('#ffffff'));
@@ -1941,7 +1977,9 @@ export class World {
    */
   private setHouseEra(era: number, dust: boolean) {
     this.airChim = null; // a altura das chaminés muda com a era (`Lib.chimScale`): as colunas de fumaça são refeitas
-    for (const k of this.lib.setEra(era)) {
+    const changed = this.lib.setEra(era);
+    if (changed.length) this.life.town?.refit();
+    for (const k of changed) {
       // A casa leve de longe (A8) troca de era junto: o lote segue na forma que a distância pede.
       const geo = this.lib.lodGeo(k, this.trees.farTrees ? 2 : 1);
       if (!geo) continue;
@@ -2031,7 +2069,10 @@ export class World {
 
   /** Cria a maravilha quando o canteiro assenta e acompanha a etapa; com `animate`, a obra sobe aos poucos e a conclusão é festejada. */
   syncWonder(board: Board, animate: boolean) {
+    const had = this.wonderLayer.podium?.key;
     this.wonderLayer.syncWonder(board, animate);
+    const now = this.wonderLayer.podium?.key;
+    if (now !== undefined && now !== had) this.life.town?.refit(now);
   }
 
   /** O meio da maravilha no chão (o meio do vão, na de paisagem), para a câmera e a festa; null sem maravilha. */
@@ -2328,6 +2369,7 @@ export class World {
     // Modo Relevo: a saia das bordas altas avança sobre a casa vazia, e a areia e a espuma do mar começam no pé dela.
     seaMap.add(p.q, p.r, this.skirtOf(p.heights), this.unwarp);
     if (this.theme.floodplain && b.water.length) riverMap.add(b.water, m, this.theme.floodplain.reach);
+    this.walkGround(p, b);
     this.life.owner = p.key;
     for (const d of b.decos) {
       if (d.transient) {
@@ -2721,6 +2763,7 @@ export class World {
       });
       rec.keys = keys;
     }
+    this.walkGround(p, b);
     // Os enfeites parados da peça são reescritos na camada da região (a altura do chão ou a camada dos detalhes mudou).
     this.setProps(p, b, m);
     // A luz que chegou com a camada nova (a lanterna de pedra, a fogueira do pastor) ganha a poça dela; as que já tinham não repetem,
@@ -3998,7 +4041,10 @@ export class World {
     }
     // Peixes e fumaça do trem só de perto, com o mesmo limiar da metade fina das plantas; gente e quintal vão até a vista de jogo.
     this.life.fineNear = this.rig.dist < 13 * reach;
-    this.life.folkNear = this.rig.dist < (figures ? 18 : 13) * reach;
+    this.life.folkNear = this.rig.dist < (figures ? (this.life.town ? 22 : 18) : 13) * reach;
+    this.life.focus.x = this.rig.target.x;
+    this.life.focus.z = this.rig.target.z;
+    this.life.focus.dist = this.rig.dist;
     this.life.watch = !!LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase;
     this.life.night = U.night.value;
     this.life.phase = phaseOfTod(this.timeOfDay);

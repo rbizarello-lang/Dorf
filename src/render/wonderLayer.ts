@@ -207,6 +207,12 @@ export class WonderLayer {
     this.stepWonder(0, full);
   }
 
+  /** Onde está o pódio da maravilha de um canteiro só (a de paisagem passa por cima do chão). */
+  get podium(): { key: number; x: number; z: number } | null {
+    const w = this.wonder;
+    return w && !w.span && !w.wall ? { key: w.key, x: w.x, z: w.z } : null;
+  }
+
   /** O meio da maravilha no chão (o meio do vão, na de paisagem), para a câmera e a festa; null sem maravilha. */
   wonderFocus(): [number, number] | null {
     if (!this.wonder) return null;
