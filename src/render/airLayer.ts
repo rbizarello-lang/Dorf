@@ -96,7 +96,7 @@ export class AirLayer {
     const fine = texture(noiseTex, vec2(q.x.mul(4.2).add(s.z.mul(9)), q.y.mul(0.2).add(U.time.mul(0.34)).add(s.w))).b;
     const wide = texture(noiseTex, vec2(q.x.mul(0.8).add(s.w.mul(5)), q.y.mul(0.07).add(U.time.mul(0.17)).add(s.z))).g;
     const rain = smoothstep(0.45, 0.8, fine).mul(0.6).add(smoothstep(0.3, 0.8, wide).mul(0.4));
-    // Neve, areia e neblina: rolos moles lidos no mundo, que correm no rumo da frente um pouco mais depressa que ela.
+    // Neve, areia e neblina: massa mole. A da nevasca e a da areia corre no rumo da frente um pouco mais depressa que ela; a outra anda com o véu.
     const w = positionWorld.toVarying() as N;
     const along = dot(w.xz, FRONT.dir).sub(FRONT.lead.mul(1.35)), side = dot(w.xz, perp);
     const drop = U.time.mul(FRONT.fall);
