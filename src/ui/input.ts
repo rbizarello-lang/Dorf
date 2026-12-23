@@ -3,9 +3,10 @@ import type { Sfx } from '../audio';
 import type { World } from '../render/world';
 import type { Capture } from './capture';
 import type { Hud } from './hud';
+import { TwoFingers, type GestureStep } from './gesture';
 import { stepCell, type ScreenCell } from './keyCells';
 
-// Entrada no tabuleiro: mouse, toque (um dedo, pinça, torção, dois dedos na vertical) e teclado.
+// Entrada no tabuleiro: mouse, toque (um dedo; dois dedos em `gesture.ts`) e teclado.
 // Os botões da interface ficam no main.ts; aqui só o canvas e as teclas.
 
 type Hex = { q: number; r: number };
@@ -47,8 +48,8 @@ interface InputHost {
 }
 
 interface Input {
-  /** Câmera pelas teclas seguradas (WASD, Shift+setas ou as setas sem peça na mão, Q/E, PgUp/PgDn), a cada quadro. */
-  keyboardCamera(dt: number): void;
+  /** Câmera pelos dois dedos e pelas teclas seguradas (WASD, Shift+setas ou as setas sem peça na mão, Q/E, PgUp/PgDn), a cada quadro. */
+  moveCamera(dt: number): void;
   tiltBy(d: number): void;
 }
 
@@ -66,9 +67,8 @@ export function bindInput(h: InputHost): Input {
   const { canvas, world, hud, sfx, capture } = h;
   const pointers = new Map<number, { x: number; y: number }>();
   let drag: { button: number; x: number; y: number; moved: boolean; ground: THREE.Vector3 | null; touch: boolean } | null = null;
-  // Dois dedos: no começo do gesto decide se é pinça (zoom), torção (giro) ou arraste vertical (inclinação).
-  let pinch: { d: number; ang: number; mx: number; my: number; mode: 'pending' | 'zoom' | 'tilt' | 'yaw'; ad: number; ax: number; ay: number; aang: number } | null = null;
-  const wrapAng = (d: number) => (d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d);
+  /** Dois dedos no mapa: o que eles pedem sai de `gesture.ts`. */
+  let two: TwoFingers | null = null;
 
   /** Inclina a câmera e guarda o ajuste para a próxima partida (gravado quando o gesto para). */
   let tiltSave = 0;
@@ -76,6 +76,25 @@ export function bindInput(h: InputHost): Input {
     world.rig.incline(d);
     clearTimeout(tiltSave);
     tiltSave = window.setTimeout(() => h.store.set('tilt', world.rig.goalTilt.toFixed(3)), 400);
+  }
+
+  /** Aplica um passo do gesto. Com o mapa preso aos dedos tudo é na hora: o chão que estava sob o meio deles continua sob o meio deles. */
+  function twoFingers({ turn, tilt, zoom, from, to }: GestureStep) {
+    if (tilt) tiltBy(tilt);
+    if (!from || !to) {
+      if (turn) world.rig.rotate(turn);
+      return;
+    }
+    const before = world.groundPoint(from.x, from.y);
+    world.rig.hold(turn, zoom);
+    const see = () => {
+      world.rig.apply(world.camera);
+      world.camera.updateMatrixWorld();
+    };
+    see();
+    const after = world.groundPoint(to.x, to.y);
+    if (before && after) world.rig.panWorld(before.x - after.x, before.z - after.z, true);
+    see();
   }
 
   function hoverAt(clientX: number, clientY: number) {
@@ -92,7 +111,7 @@ export function bindInput(h: InputHost): Input {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
-      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, mode: 'pending', ad: 0, ax: 0, ay: 0, aang: 0 };
+      two = new TwoFingers(a, b);
       drag = null;
       return;
     }
@@ -101,41 +120,7 @@ export function bindInput(h: InputHost): Input {
 
   canvas.addEventListener('pointermove', (e) => {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pinch && pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y);
-      const ang = Math.atan2(b.y - a.y, b.x - a.x);
-      const dang = wrapAng(ang - pinch.ang);
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      if (pinch.mode === 'pending') {
-        // Os dois dedos subindo ou descendo juntos, sem abrir nem fechar: inclinação.
-        // Torcer (o ângulo entre os dedos) gira a câmera, no lugar de dar zoom.
-        pinch.ad += d - pinch.d;
-        pinch.ax += mx - pinch.mx;
-        pinch.ay += my - pinch.my;
-        pinch.aang += dang;
-        const twist = Math.abs(pinch.aang) * 80;
-        if (Math.hypot(pinch.ad, pinch.ax, pinch.ay, twist) > 14) {
-          pinch.mode = twist > Math.abs(pinch.ad) && twist > Math.abs(pinch.ay) && twist > Math.abs(pinch.ax)
-            ? 'yaw'
-            : Math.abs(pinch.ay) > 2 * Math.abs(pinch.ad) && Math.abs(pinch.ay) > Math.abs(pinch.ax)
-              ? 'tilt'
-              : 'zoom';
-        }
-      } else if (pinch.mode === 'yaw') world.rig.rotate(dang);
-      else if (pinch.mode === 'tilt') tiltBy((my - pinch.my) * 0.006);
-      else {
-        world.rig.zoom(pinch.d / Math.max(d, 1));
-        const before = world.groundPoint(pinch.mx, pinch.my);
-        const after = world.groundPoint(mx, my);
-        if (before && after) world.rig.panWorld(before.x - after.x, before.z - after.z, true);
-      }
-      pinch.d = d;
-      pinch.ang = ang;
-      pinch.mx = mx;
-      pinch.my = my;
-      return;
-    }
+    if (two && pointers.size === 2) return; // `moveCamera`, uma vez por quadro
     if (drag) {
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > (drag.touch ? 10 : 5)) drag.moved = true;
       if (drag.moved) {
@@ -165,7 +150,7 @@ export function bindInput(h: InputHost): Input {
   function endPointer(e: PointerEvent) {
     sfx.unlock(); // iOS libera áudio no fim do toque
     pointers.delete(e.pointerId);
-    if (pointers.size < 2) pinch = null;
+    if (pointers.size < 2) two = null;
     canvas.style.cursor = '';
     const d = drag;
     drag = null;
@@ -325,7 +310,13 @@ export function bindInput(h: InputHost): Input {
     if (next) h.focusCell({ q: next.q, r: next.r });
   }
 
-  function keyboardCamera(dt: number) {
+  function moveCamera(dt: number) {
+    // O navegador entrega um dedo por evento: lido no quadro, com os dois no lugar, o gesto de lado não parece um dedo parado.
+    if (two && pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const step = two.move(a, b);
+      if (step) twoFingers(step);
+    }
     let dx = 0, dy = 0;
     if (held.has('a') || held.has('arrowleft')) dx -= 1;
     if (held.has('d') || held.has('arrowright')) dx += 1;
@@ -338,5 +329,5 @@ export function bindInput(h: InputHost): Input {
     if (held.has('pagedown')) tiltBy(-dt * 0.9);
   }
 
-  return { keyboardCamera, tiltBy };
+  return { moveCamera, tiltBy };
 }

@@ -195,6 +195,13 @@ html.ui-retalho .stack-actions [data-tip]::after {
   bottom: calc(100% + 10px);
 }
 
+/* No toque o `:hover` fica preso ao último botão tocado, e o rótulo cobria o mapa até o toque seguinte. */
+@media (hover: none) {
+  html.ui-retalho [data-tip]::after {
+    display: none;
+  }
+}
+
 /* ---------- menus */
 html.ui-retalho .popover {
   top: calc(env(safe-area-inset-top, 0px) + 14px + var(--rt-bar) + 10px);
