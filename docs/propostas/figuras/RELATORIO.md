@@ -55,6 +55,6 @@ A auditoria de 22/12 apontou três defeitos desta frente vistos com a câmera pe
 - **Bagas da sorveira.** Quatro bagas redondas pendendo em guarda-chuva, de perto; uma massa redonda na vista de jogo, no lugar dos octaedros que liam como cubos.
 - **Neve da montanha do túnel** (viaduto dos Alpes). A neve era pintada no vértice e corria pelo triângulo. `paintCover` (`serra.ts`) corta cada triângulo na divisa, com vértices próprios de cada lado.
 
-Custo no smoke, 300 peças, Alta, Holanda, por software: 1.558.508 triângulos no mapa inteiro (+1%) e 3.902.279 de perto (+2%, 95% do teto de 4,1 milhões), com os mesmos 179 e 228 draw calls e 60 programas. As árvores continuam nos tetos de 900, 260 e 110 triângulos. Nada foi medido em placa de vídeo.
+Custo no smoke, 300 peças, Alta, Holanda, por software: 1.558.192 triângulos no mapa inteiro (+1%) e 3.909.091 de perto (+2%, 95% do teto de 4,1 milhões), com os mesmos 179 draw calls no mapa inteiro, 229 de perto (eram 228) e 60 programas. As árvores continuam nos tetos de 900, 260 e 110 triângulos. Nada foi medido em placa de vídeo.
 
 Sem chave de volta: a comparação pede o build de `6f876d0`, como no resto da vegetação desta frente. Testes novos: `flora` (a folha tem a luz da massa; a pincelada só na massa de copa) e `serra` (nenhum triângulo da montanha do túnel mistura neve e rocha, mesma área, nenhuma face virada).
