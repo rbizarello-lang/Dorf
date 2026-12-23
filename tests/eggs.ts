@@ -518,6 +518,15 @@ for (const th of THEMES) {
     ok(flat(b).join('|') === flat(buildTile(grove, seed, ori0, { ...base, eggs })).join('|'), `beira: a mesma semente dá a mesma peça (${seed})`);
   }
   ok(near >= 5, `beira: o kit fica junto do prado (${near} de 6)`);
+  // Com a via na peça, a alameda de cedros é plantada depois e também respeita a vista.
+  let rows = 0;
+  for (let seed = 1; seed <= 60; seed++) for (const road of [[T.Forest, T.Rail, T.Grass, T.Grass, T.Rail, T.Forest], [T.Forest, T.Grass, T.Rail, T.Forest, T.Forest, T.Rail]]) {
+    const b = buildTile(road, seed * 7919, ori0, { ...base, eggs: [{ id: 's', kit: 'cerejeira-milenar', where: 'beira', scale: 1.7, size: 0.1 }] });
+    const kit = b.decos.find((d) => d.key === 'egg:cerejeira-milenar')!, fx = Math.cos(kit.ry), fz = -Math.sin(kit.ry);
+    if (b.decos.some((o) => o.key === 'tree:sugi' && road[sectorOf(o.x, o.z)] !== T.Forest)) rows++;
+    ok(!b.decos.some((o) => { const ax = o.x - kit.x, az = o.z - kit.z, f = ax * fx + az * fz; return o.key.startsWith('tree:') && f > 0 && f < 0.45 && Math.abs(az * fx - ax * fz) < 0.1; }), `beira: a fileira da via não tapa o kit (${seed})`);
+  }
+  ok(rows > 10, `beira: há alameda para conferir (${rows} peças)`);
   // Espécie de beira (`forest[].rim`): a cerejeira do Oriente some do miolo da mata e aparece na franja.
   const share = (edges: number[]) => {
     let n = 0, all = 0;

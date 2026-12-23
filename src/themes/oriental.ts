@@ -285,10 +285,10 @@ export const oriental: Theme = {
     {
       id: 'cerejeira-milenar',
       name: 'Cerejeira milenar',
-      hint: 'Junte muitas peças de Bosque num grupo só, até a mata encontrar o Campo.',
+      hint: 'Junte muitas peças de Bosque num grupo só, até a mata encontrar a Colina.',
       note: 'Um bosque de oito peças floresce: uma cerejeira milenar brota na beira dele.',
       // Com prado na peça: ela nasce na divisa, com a clareira na frente. No miolo do bosque, o cedro e o bambu a escondiam.
-      when: [{ kind: 'grupo', terrain: T.Forest, min: 8 }, { kind: 'bordas', terrain: T.Grass, min: 2 }],
+      when: [{ kind: 'grupo', terrain: T.Forest, min: 8 }, { kind: 'bordas', terrain: T.Grass, min: 1 }],
       once: true,
       effect: [{ kind: 'kit', kit: 'cerejeira-milenar', scale: 1.7, size: 0.1, where: 'beira', color: '#f8b6cd' }, { kind: 'ceu', tint: '#f8c3d6', strength: 0.4, seconds: 14 }, { kind: 'som', sound: 'brilho' }],
     },

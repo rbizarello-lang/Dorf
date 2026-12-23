@@ -5095,6 +5095,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   // --- Easter eggs de peça (Theme.eggs, efeito 'kit'): o kit especial num ponto livre perto do meio da peça.
   // Quem decide é a partida (core/eggs.ts), nunca o relógio; a posição sai da semente da peça.
+  /** A vista aberta na frente do segredo da beira da mata: as fileiras (`hedgerows`), plantadas depois, também a respeitam. */
+  let eggView: ((x: number, z: number) => boolean) | null = null;
   if (opts.eggs?.length) {
     const er = mulberry32((seed ^ 0xe66e66) >>> 0);
     /**
@@ -5221,7 +5223,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // vale o ponto de mais lugar, e entre os que já têm lugar de sobra, o mais perto do meio da peça.
       // Com `where` de terreno, a grade só olha os setores dele (o pouso fica no cerrado); sem esse terreno, a peça toda.
       const turf = big && e.where && e.where !== 'margem' ? [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === (e.where === 'prado' ? T.Grass : e.where === 'floresta' || e.where === 'beira' ? T.Forest : T.Field)) : [];
-      const outs = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] !== T.Forest);
+      // O prado primeiro: de frente para o rio ou a lavoura, só na peça que não tem prado.
+      const grass = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Grass), outs = grass.length ? grass : [0, 1, 2, 3, 4, 5].filter((i) => edges[i] !== T.Forest);
       /** Distância à beira da mata e o rumo de quem sai dela. */
       const rimOf = (x: number, z: number): [number, number] => {
         if (!outs.length) return [INR - Math.hypot(x, z), Math.atan2(z, x)];
@@ -5248,6 +5251,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Na beira da mata, a clareira segue aberta até o prado: a vista e o caminho do kit.
       const rim = e.where === 'beira' ? rimOf(at[0], at[1])[1] : 0, rx = Math.cos(rim), rz = Math.sin(rim);
       const inView = (x: number, z: number) => { const f = (x - at[0]) * rx + (z - at[1]) * rz; return f > 0 && f < EGG_VIEW && Math.abs((z - at[1]) * rx - (x - at[0]) * rz) < foot + 0.03; };
+      if (e.where === 'beira') eggView = inView;
       for (let i = decos.length - 1; i >= 0; i--) {
         const d = decos[i], near = Math.hypot(d.x - at[0], d.z - at[1]);
         if ((d.key.startsWith('tree:') && (near < Math.max(EGG_GLADE, foot + 0.05) || (e.where === 'beira' && inView(d.x, d.z)))) || (EGG_PLANT.test(d.key) && near < Math.max(EGG_FOOT, foot + 0.015)) || (big && EGG_LOOSE.test(d.key) && near - (d.key === 'mureta' ? (d.sx * MURETA_LEN) / 2 : 0) < foot)) decos.splice(i, 1);
@@ -5714,7 +5718,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             // No grupo a altura varia mais: o cipreste velho e o novo lado a lado.
             const tall = cl ? 0.78 + hr() * 0.5 : 1;
             // Dentro da peça, em seco, fora da via, das casas e do que já está plantado.
-            if (Math.hypot(x, z) > INR - 0.1 || !free(x, z, 0.075) || !offWalls(x, z, 0.14)) continue;
+            if (Math.hypot(x, z) > INR - 0.1 || !free(x, z, 0.075) || !offWalls(x, z, 0.14) || eggView?.(x, z)) continue;
             if (field && field.e(x, z) < 0.035) continue;
             if (road.paths.length && distToPaths(x, z, road.paths) < 0.055) continue;
             plant(h.geo, h.colors, x, z, h.scale ?? 1, tall);
