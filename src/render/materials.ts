@@ -14,6 +14,7 @@ import {
   cameraViewMatrix,
   clamp,
   cos,
+  cross,
   dFdx,
   dFdy,
   diffuseContribution,
@@ -915,6 +916,15 @@ function decoMaterial(o: DecoOpts) {
       // Toque claro ou escuro, e um tom mais quente ou mais frio de um toque para outro.
       const dab = vec3(b.g.sub(0.5).mul(gardenStudy ? 0.27 : 0.4).mul(U.handmade).add(1)).mul(mix(vec3(0.95, 1.0, 1.05), vec3(1.06, 1.0, 0.88), b.b));
       base = base.mul(mix(vec3(1), dab, tint));
+      // De perto, a mesma pincelada miúda desenha a folhagem: toques claros sobre vãos escuros, só na massa da copa (a marca é o `tint` que acaba em 9 centésimos, ver `kit()`). O plano da
+      // pincelada é o da própria face (a normal sai das derivadas, sem gastar saída de vértice): projetada de lado ela esticaria em pelo.
+      const fn = abs(cross(dFdx(pg), dFdy(pg)));
+      const flat = fn.y.greaterThan(max(fn.x, fn.z));
+      const plane = select(flat, pg.xz, select(fn.x.greaterThan(fn.z), pg.zy, pg.xy));
+      const leafy = texture(brushTex, plane.mul(12).add(off)).g;
+      const mark = step(0.4, float(0.5).sub(abs(fract(tint.mul(10)).sub(0.9))));
+      const nearK = smoothstep(9, 4, length(cameraPosition.sub(positionWorld)));
+      base = base.mul(mix(float(1), smoothstep(0.3, 0.7, leafy).mul(0.54).add(0.72), mark.mul(nearK)));
     } else {
       const wall = tint.mul(smoothstep(0.5, 0.3, abs(normalWorld.y)));
       const b = texture(brushTex, vec2(pg.y.mul(1.5), pg.x.add(pg.z).mul(3)).add(off));
@@ -1549,7 +1559,9 @@ export function makeGroundMaterial(land = false) {
         const shaded = mix(foliage, bloom.mul(0.55), 0.7).mul(leafLight);
         const vegetation = mix(mix(soil, foliage.mul(leafLight), leaves.mul(0.90)), shaded, carpet.mul(0.88));
         const flowers = max(bright, muted.mul(0.72)).mul(filled).mul(bed).mul(flowering).mul(mix(mix(0.22, 0.5, growth), mix(0.32, 0.95, growth), cp));
-        const upClose = mix(vegetation, bloom.mul(mix(0.85, 1.04, fineV)), flowers);
+        // De perto a corola é do kit: o chão só leva pétalas miúdas entre as folhas, em grão. Um disco de cor por flor lia como bolinha pintada.
+        const petals = smoothstep(0.44, 0.6, grainV.mul(0.55).add(fineV.mul(0.45))).mul(rowStrip).mul(bed).mul(flowering).mul(mix(0.25, 0.8, growth));
+        const upClose = mix(vegetation, bloom.mul(mix(0.85, 1.04, fineV)), mix(flowers, petals, cp));
         const distantPlant = mix(foliage, bloom, flowering.mul(mix(0.3, 1, growth)));
         const canopy = mix(rowStrip, mix(mix(0.70, 0.88, cp), 1, rowStrip), mature).mul(rowCover).mul(bed);
         const atDistance = mix(distantSoil, distantPlant, canopy);

@@ -22,6 +22,20 @@ function stick(a: V3, b: V3, r0: number, r1: number, color: Col, lod: Lod, o: { 
 /** Como o `bough`, mas existe também no nível 2 (haste reta de 3 lados): sem ele as massas ficam soltas no ar de longe. */
 const arm = (a: V3, b: V3, r0: number, r1: number, color: Col, lod: Lod, sag = 0.012): Part => (lod === 2 ? stick(a, b, r0, r1, color, lod) : bough(a, b, r0, r1, color, lod, sag)!);
 
+/** Bagas de um cacho por nível de detalhe: quantas e de que raio. Na vista de jogo e de longe, uma massa só do tamanho do cacho. */
+const BERRIES = [[4, 0.0118], [1, 0.0175], [1, 0.02]] as const;
+
+/** Cacho de bagas: uma no meio e as outras em volta, mais baixas; as de cima pegam mais luz. */
+function berries(at: V3, seed: number, lod: Lod, color: string): Part[] {
+  const [n, r] = BERRIES[lod];
+  return Array.from({ length: n }, (_, j) => {
+    const q = (j / Math.max(1, n - 1)) * 6.28 + seed, ring = j === 0 ? 0 : 0.0135, k = r * (0.9 + rnd(j, seed) * 0.25);
+    const y = at[1] - (ring ? 0.006 + rnd(j + 5, seed) * 0.008 : 0);
+    const g = (lod < 2 ? new THREE.IcosahedronGeometry(k, 0) : new THREE.OctahedronGeometry(k, 0)).rotateZ(0.6 + j).rotateY(j * 1.9 + seed);
+    return { geo: g.translate(at[0] + Math.cos(q) * ring, y, at[2] + Math.sin(q) * ring), color, grad: [0.66, 1.24, y - k, y + k], round: true };
+  });
+}
+
 export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
   switch (geo) {
     case 'blossom': {
@@ -121,7 +135,7 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       out.push(...crown(0.115, [0, 0.16, 0], 260, lod, { s: [1.05, 0.95, 1.05], light: [0.66, 1.08], sprigs: 2, sprig: 0.4, up: 0.3 }));
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2 + 0.4;
-        out.push(tuft(0.07, [Math.cos(a) * 0.085, 0.095, Math.sin(a) * 0.085], 261 + i, lod, { s: [1.1, 0.8, 1.1], light: [0.62, 1] }));
+        out.push(tuft(0.07, [Math.cos(a) * 0.085, 0.095, Math.sin(a) * 0.085], 261 + i, lod, { leaves: 0.5, s: [1.1, 0.8, 1.1], light: [0.62, 1] }));
         if (lod < 2 || i < 2) out.push(fruit([Math.cos(a + 0.4) * 0.15, 0.13 + (i % 2) * 0.05, Math.sin(a + 0.4) * 0.15], lod === 2 ? 0.022 : 0.0165));
       }
       out.push(...crown(0.065, [0.01, 0.24, 0], 270, lod, { s: [1.15, 0.78, 1.15], light: [0.88, 1.12], sprigs: 2, sprig: 0.45 }));
@@ -203,7 +217,7 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
     case 'rowan': {
       // Galharia nua e tingida (o arroxeado do inverno) que sobe e arqueia; cada ramo tem um galhinho e, pendurado na
       // ponta, um cacho de bagas vermelhas (cor fixa), a única cor quente da mata nevada.
-      const bark = '#6a5a52', berry = '#c2362c';
+      const bark = '#6a5a52', berry = '#cc3527';
       const out: Part[] = parts(bole([[0, 0, 0], [0.006, 0.06, 0.001], [0.004, 0.12, 0]], 0.016, 0.011, bark, lod, { flare: 0.7 }));
       const n = lod === 2 ? 5 : 6;
       for (let i = 0; i < n; i++) {
@@ -214,13 +228,9 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
         if (lod === 2) out.push(stick([0.004, y0, 0], tip, 0.007, 0.003, '#fff', lod, { tint: 1, shade: g }));
         else out.push(stick([0.004, y0, 0], mid, 0.008, 0.006, '#fff', lod, { tint: 1, shade: g }), stick(mid, tip, 0.006, 0.003, '#fff', lod, { tint: 1, shade: g }));
         if (lod < 2) out.push(stick(mid, [mid[0] + c * 0.03 - s * 0.022, mid[1] + 0.06, mid[2] + s * 0.03 + c * 0.022], 0.004, 0.0025, '#fff', lod, { tint: 1, shade: g }));
-        // O cacho: 3 bagas de perto, 2 na vista de jogo, 1 de longe.
-        const bp: V3 = [tip[0] + c * 0.012, tip[1] - 0.012, tip[2] + s * 0.012], k = lod === 0 ? 3 : lod === 1 ? 2 : 1;
-        for (let j = 0; j < k; j++) {
-          const q = (j / k) * 6.28 + i, r = lod === 2 ? 0.02 : 0.013 + rnd(j, i) * 0.003, d = k > 1 ? 0.012 : 0;
-          const g2 = lod === 0 ? new THREE.IcosahedronGeometry(r, 0) : new THREE.OctahedronGeometry(r, 0);
-          out.push({ geo: g2.translate(bp[0] + Math.cos(q) * d, bp[1] - (j === 2 ? 0.012 : 0), bp[2] + Math.sin(q) * d), color: berry, grad: [0.8, 1.12, 0.2, 0.32], round: lod === 0 });
-        }
+        // O cacho pende da ponta em guarda-chuva, como o da sorveira: bagas miúdas e redondas, e não poucas e grandes (liam como cubos).
+        const bp: V3 = [tip[0] + c * 0.012, tip[1] - 0.012, tip[2] + s * 0.012];
+        out.push(...berries(bp, i, lod, berry));
       }
       return out;
     }

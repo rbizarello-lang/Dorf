@@ -77,7 +77,7 @@ export interface TuftOpts {
   /** Cor fixa em vez da folhagem tingida (flor, fruto, neve), e quanto a cor da instância ainda a tinge. */
   color?: Col;
   tint?: number;
-  /** Tufo pequeno (um raminho colado noutro): menos faces em cada nível (32, 8, 8 em vez de 80, 20, 8). */
+  /** Tufo pequeno (um raminho colado noutro): menos faces em cada nível (20, 8, 8 em vez de 80, 20, 8). */
   small?: boolean;
   /** Tamanho das folhas da casca (padrão 1; 0 = massa lisa, sem folhas: fruto, neve, espuma). */
   leaf?: number;
@@ -85,6 +85,11 @@ export interface TuftOpts {
   leaves?: number;
   /** O mesmo na vista de jogo (padrão 1): a folha encolhe na proporção, e a massa passa de 8 a 20 faces. */
   mid?: number;
+  /**
+   * Copa desgrenhada: miolo pequeno, quase todo coberto de folhas. É a dos kits de vila (árvore do adro, vaso, horta), que vão em material de
+   * faces planas: ali a massa em lóbulos mostraria as facetas, e a planta é pequena demais para a folha ler como lasca.
+   */
+  shag?: boolean;
   /** Ombros largos para preservar o volume de uma copa em taça. */
   broad?: boolean;
 }
@@ -95,23 +100,56 @@ const BLOB = new WeakMap<Part, number[]>();
 const FAR_BOUGH = new WeakMap<Part, number>();
 
 const MID_BLOB = 0.062;
+/** Contraste entre o vão e a ponta do lóbulo, por nível. */
+const CONTRAST = [0.5, 0.34, 0.13];
 
-/** A esfera de partida do tufo: 80 faces (massa de perto), 32 (raminho de perto), 20 (massa na vista de jogo) ou 8. */
+/** A esfera de partida do tufo: 80 faces (massa de perto), 20 (raminho de perto), 20 (massa na vista de jogo) ou 8. */
 function blob(r: number, lod: Lod, small: boolean): THREE.BufferGeometry {
-  if (lod === 0) return small ? new THREE.OctahedronGeometry(r, 1) : new THREE.IcosahedronGeometry(r, 1);
+  if (lod === 0) return new THREE.IcosahedronGeometry(r, small ? 0 : 1);
   // Na vista de jogo a massa pequena (raio abaixo de `MID_BLOB`) tem 8 faces: com 40 pixels de árvore, não se vê a diferença.
   return lod === 1 && !small && r >= MID_BLOB ? new THREE.IcosahedronGeometry(r, 0) : new THREE.OctahedronGeometry(r, 0);
 }
 
-/** Folhas por tufo e por nível: [miolo com 20 faces?, folhas]. O miolo mais a casca custam o mesmo que a massa lisa de antes. */
-const LEAVES = { big: [[true, 58], [false, 14]], small: [[false, 22], [false, 4]] } as const;
+/** Folhas da casca por tufo: [tufo grande, raminho], de perto e na vista de jogo. A massa lobulada por baixo é que dá o volume. */
+const LEAVES = [[16, 5], [6, 3]] as const;
+
+/** O mesmo na copa desgrenhada (`TuftOpts.shag`). */
+const SHAG = [[58, 22], [14, 4]] as const;
+
+/** Quanto a massa sai (acima de 1) ou entra na direção (x, y, z): os lóbulos da copa. A folha nasce nesta mesma superfície. */
+function swell(x: number, y: number, z: number, seed: number, amp: number) {
+  return 1 + (noise3(x * 1.45 + 4, y * 1.65 + 7, z * 1.45, seed + 41) - 0.5) * 3.1 * amp;
+}
+/** O vão entre os lóbulos (perto de 0) e a ponta deles (perto de 1). */
+const gapAt = (x: number, y: number, z: number, seed: number) => noise3(x * 1.9 + 3.1, y * 1.9 + 1.3, z * 1.9 + 5.7, seed) * 0.68 + noise3(x * 4.3, y * 4.3, z * 4.3, seed + 11) * 0.32;
+const eT = new THREE.Vector3(), eB = new THREE.Vector3(), eP = new THREE.Vector3(), eQ = new THREE.Vector3(), eO = new THREE.Vector3();
+/**
+ * Normal da massa na direção `d` (escrita em `out`), por diferenças na superfície de `swell` com a escala e o fundo achatado: os
+ * vértices da massa e os das folhas usam a mesma, então a luz corre pela copa inteira e a folha some na massa em que nasceu.
+ */
+function massNormal(d: THREE.Vector3, seed: number, amp: number, s: V3, flat: number, out: THREE.Vector3) {
+  const on = (v: THREE.Vector3) => {
+    v.normalize();
+    const k = swell(v.x, v.y, v.z, seed, amp);
+    return v.set(v.x * k * s[0], (v.y < 0 ? v.y * (1 - flat) : v.y) * k * s[1], v.z * k * s[2]);
+  };
+  eT.set(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0).cross(d).normalize();
+  eB.crossVectors(d, eT);
+  on(eO.copy(d));
+  on(eP.copy(d).addScaledVector(eT, 0.12)).sub(eO);
+  on(eQ.copy(d).addScaledVector(eB, 0.12)).sub(eO);
+  return out.crossVectors(eP, eQ).normalize();
+}
+/** Luz da massa naquele ponto: o vão escurece, a ponta do lóbulo clareia, e tudo clareia de baixo para cima. */
+const massLight = (gap: number, y: number, contrast: number, l0: number, l1: number) => (0.84 + (gap - 0.5) * contrast) * (l0 + (l1 - l0) * (y * 0.5 + 0.5));
 
 /**
- * Casca de folhas: triângulos que nascem na superfície da massa e apontam para fora, em espiral dourada, cada um com o seu giro, o seu
- * tamanho e a sua luz. É ela que faz a copa ler como folhagem e não como pedra: a silhueta fica recortada e o vão escurece.
+ * Casca de folhas: folhas miúdas que nascem na superfície da massa, em espiral dourada, cada uma com o seu giro e o seu tamanho. Só
+ * recortam a silhueta e quebram o liso: a cor e a normal são as da massa no lugar onde a folha nasce (`massNormal`), porque folha com luz
+ * própria lê como lasca de papel quando a câmera chega perto (auditoria de 22/12/2026).
  */
-function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: number, [l0, l1]: [number, number], bulge: (x: number, y: number, z: number) => number, size: number): Part {
-  const v = new Float32Array(n * 9), sh = new Float32Array(n * 3), tall = s[1] > s[0] * 1.4;
+function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: number, [l0, l1]: [number, number], amp: number, contrast: number, size: number): THREE.BufferGeometry {
+  const v = new Float32Array(n * 9), nor = new Float32Array(n * 9), M = new THREE.Vector3(), sh = new Float32Array(n * 3), tall = s[1] > s[0] * 1.4;
   const N = new THREE.Vector3(), T = new THREE.Vector3(), B = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < n; i++) {
     // De cima até um pouco abaixo do equador: por baixo a copa é sombra e a vista não chega.
@@ -123,23 +161,25 @@ function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: numb
     B.crossVectors(N, T);
     // Direção da ponta no plano da superfície: para baixo e para os lados (a folha pende); na copa em chama, para cima.
     const w = (tall ? Math.PI / 2 : -Math.PI / 2) + (rnd(i, seed + 3) - 0.5) * (tall ? 1.1 : 2.8), c = Math.cos(w), d = Math.sin(w);
-    const len = size * (0.78 + rnd(i + 50, seed) * 0.5), half = len * 0.42, k = bulge(N.x, N.y, N.z), lift = 0.015 + rnd(i + 90, seed) * 0.085;
+    const len = size * (0.78 + rnd(i + 50, seed) * 0.5), half = len * 0.36, k = swell(N.x, N.y, N.z, seed, amp) * 0.97, lift = 0.05 + rnd(i + 90, seed) * 0.09;
+    massNormal(N, seed, amp, s, flat, M);
+    const tone = massLight(gapAt(N.x, N.y, N.z, seed), N.y, contrast, l0, l1) * (0.95 + rnd(i + 130, seed) * 0.1);
     const put = (j: number, along: number, side: number, out: number, f: number) => {
       const o = i * 9 + j * 3, ax = T.x * (c * along - d * side) + B.x * (d * along + c * side) + N.x * (k + out);
       const ay = T.y * (c * along - d * side) + B.y * (d * along + c * side) + N.y * (k + out), az = T.z * (c * along - d * side) + B.z * (d * along + c * side) + N.z * (k + out);
       v[o] = at[0] + ax * r * s[0]; v[o + 1] = at[1] + (ay < 0 ? ay * (1 - flat) : ay) * r * s[1]; v[o + 2] = at[2] + az * r * s[2];
-      sh[i * 3 + j] = (l0 + (l1 - l0) * (THREE.MathUtils.clamp(ay, -1, 1) * 0.5 + 0.5)) * f;
+      M.toArray(nor, o);
+      sh[i * 3 + j] = tone * f;
     };
-    // Pouco contraste entre a base e a ponta: com muito, cada folha vira uma lasca solta quando a câmera chega perto.
-    const tone = 0.92 + rnd(i + 130, seed) * 0.17;
-    put(0, -len * 0.4, half, -0.04, tone * 0.92);
-    put(1, -len * 0.4, -half, -0.04, tone * 0.92);
-    put(2, len * 0.6, 0, lift, tone * 1.08);
+    put(0, -len * 0.4, half, 0.01, 0.94);
+    put(1, -len * 0.4, -half, 0.01, 0.94);
+    put(2, len * 0.6, 0, lift, 1.13);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(v, 3));
   g.setAttribute('shade', new THREE.BufferAttribute(sh, 1));
-  return { geo: g, color: '#fff', dome: at };
+  g.setAttribute('nrm', new THREE.BufferAttribute(nor, 3));
+  return g;
 }
 
 /**
@@ -147,27 +187,26 @@ function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: numb
  * (a superfície de couve-flor), com o fundo dos vãos mais escuro e a barriga achatada; no nível 1, a mesma massa em
  * 20 faces; no 2, de 8 a 24. `seed` muda os lóbulos: dois tufos com a mesma semente são iguais.
  */
-function mass(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts, coreOnly = false): Part {
+function mass(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts, leafy = false, octa = false): Part {
   const [sx, sy, sz] = o.s ?? [1, 1, 1], amp = o.lobes ?? 0.26, flat = o.flat ?? 0.35, [l0, l1] = o.light ?? [0.78, 1.1];
-  const g = lod === 2 ? farBlob(r, seed, !!o.broad, !!o.small) : coreOnly ? core20(r, lod, !!o.small, !!o.mid) : blob(r, lod, !!o.small);
+  const g = lod === 2 ? farBlob(r, seed, !!o.broad, !!o.small) : octa ? new THREE.OctahedronGeometry(r, 0) : blob(r, lod, !!o.small);
   const coarse = g.attributes.position.count <= 24;
   const pos = g.attributes.position as THREE.BufferAttribute;
-  const shade = new Float32Array(pos.count);
+  const shade = new Float32Array(pos.count), nor = leafy ? new Float32Array(pos.count * 3) : null, dir = new THREE.Vector3(), M = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i) / r, y = pos.getY(i) / r, z = pos.getZ(i) / r;
     // Dois tamanhos de lóbulo; com 8 faces a massa só ganha um empurrão por vértice (quebra a simetria do octaedro).
-    const n = noise3(x * 1.9 + 3.1, y * 1.9 + 1.3, z * 1.9 + 5.7, seed) * (coarse ? 1 : 0.68) + (coarse ? 0 : noise3(x * 4.3, y * 4.3, z * 4.3, seed + 11) * 0.32);
+    const n = coarse ? noise3(x * 1.9 + 3.1, y * 1.9 + 1.3, z * 1.9 + 5.7, seed) : gapAt(x, y, z, seed);
     // Poucos grupos largos definem o relevo da copa de perto.
-    const groups = lod === 0 ? noise3(x * 1.45 + 4, y * 1.65 + 7, z * 1.45, seed + 41) : n;
-    const d = 1 + (groups - 0.5) * 2 * amp * (lod === 0 ? 1.55 : 0.75);
+    const d = lod === 0 || leafy ? swell(x, y, z, seed, amp) : 1 + (n - 0.5) * 1.5 * amp;
     const yy = y < 0 ? y * (1 - flat) : y;
     pos.setXYZ(i, x * d * r * sx + at[0], yy * d * r * sy + at[1], z * d * r * sz + at[2]);
-    // O vão (n baixo) escurece, a ponta do lóbulo clareia; e a massa clareia de baixo para cima.
     // A distância, preserve a leitura do volume e reduza a granulação entre tufos.
-    const contrast = [0.34, 0.24, 0.13][lod];
-    shade[i] = (0.84 + (n - 0.5) * contrast) * (l0 + (l1 - l0) * (y * 0.5 + 0.5));
+    shade[i] = massLight(n, y, CONTRAST[lod], l0, l1);
+    if (nor) massNormal(dir.set(x, y, z).normalize(), seed, amp, [sx, sy, sz], flat, M).toArray(nor, i * 3);
   }
   g.setAttribute('shade', new THREE.BufferAttribute(shade, 1));
+  if (nor) g.setAttribute('nrm', new THREE.BufferAttribute(nor, 3));
   const part: Part = { geo: g, color: o.color ?? '#fff', tint: o.color ? (o.tint ?? 0) : 1, round: true };
   if (lod === 2 && flat >= 0.45) {
     // A base achatada entra na caixa real, inclusive nas bandejas quase horizontais.
@@ -179,23 +218,39 @@ function mass(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts, coreOnly =
   return part;
 }
 
-const core20 = (r: number, lod: Lod, small: boolean, mid: boolean) => ((lod === 1 && mid && !small) || LEAVES[small ? 'small' : 'big'][lod === 0 ? 0 : 1][0] ? new THREE.IcosahedronGeometry(r, 0) : new THREE.OctahedronGeometry(r, 0));
+/** Tira do raminho as faces viradas para o chão: a câmera olha sempre de cima, e o que se poupa ali paga as folhas. */
+function withoutBelly(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const p = g.attributes.position as THREE.BufferAttribute, keep: number[] = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i);
+    b.fromBufferAttribute(p, i + 1).sub(a);
+    c.fromBufferAttribute(p, i + 2).sub(a);
+    if (b.cross(c).normalize().y > -0.55) keep.push(i, i + 1, i + 2);
+  }
+  const out = new THREE.BufferGeometry();
+  for (const [k, at] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][])
+    out.setAttribute(k, new THREE.BufferAttribute(new Float32Array(keep.flatMap((i) => Array.from({ length: at.itemSize }, (_, j) => at.getComponent(i, j)))), at.itemSize));
+  return out;
+}
 
-/** Um tufo de copa: de longe, a massa lisa; na vista de jogo e de perto, o miolo escuro com a casca de folhas (`leafShell`), numa parte só. */
+/** Um tufo de copa: de longe, a massa lisa; na vista de jogo e de perto, a massa em lóbulos com folhas miúdas nela (`leafShell`), numa parte só. */
 export function tuft(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts = {}): Part {
   if (lod === 2 || o.leaf === 0) return mass(r, at, seed, lod, o);
-  const small = !!o.small || (lod === 1 && r < MID_BLOB), light = o.light ?? [0.78, 1.1], amp = o.lobes ?? 0.26;
-  const inner = mass(r * (lod === 0 ? 0.89 : 0.9), at, seed, lod, { ...o, lobes: 0.04, light: lod === 0 ? [light[0] * 0.82, light[1] * 0.92] : [light[0] * 0.78, light[1] * 0.86] }, true);
-  const n = Math.round(LEAVES[small ? 'small' : 'big'][lod][1] * ((lod === 0 ? o.leaves : o.mid) ?? 1));
-  const shell = leafShell(r, at, seed, n, o.s ?? [1, 1, 1], o.flat ?? 0.35, light, (x, y, z) => 0.95 + (noise3(x * 1.9 + 3.1, y * 1.9 + 1.3, z * 1.9 + 5.7, seed) - 0.5) * amp, (o.leaf ?? 1) * (lod === 0 ? (small ? 0.6 : 0.4) : (small ? 0.7 : 0.44) / Math.sqrt(o.mid ?? 1)));
-  const a = inner.geo.index ? inner.geo.toNonIndexed() : inner.geo, b = shell.geo, geo = new THREE.BufferGeometry();
-  for (const k of ['position', 'shade'] as const) {
+  const small = !!o.small || (lod === 1 && r < MID_BLOB), amp = o.lobes ?? 0.26;
+  const inner = o.shag ? mass(r * 0.89, at, seed, lod, { ...o, small: small || lod === 0, lobes: amp }, true, small) : mass(r, at, seed, lod, { ...o, lobes: amp }, true);
+  const more = (lod === 0 ? o.leaves : o.mid) ?? 1, n = Math.round((o.shag ? SHAG : LEAVES)[lod][small ? 1 : 0] * more);
+  const size = ((o.leaf ?? 1) * (o.shag ? [[0.4, 0.6], [0.44, 0.7]] : [[0.27, 0.42], [0.44, 0.6]])[lod][small ? 1 : 0]) / Math.sqrt(more);
+  const b = leafShell(r, at, seed, n, o.s ?? [1, 1, 1], o.flat ?? 0.35, o.light ?? [0.78, 1.1], amp, CONTRAST[lod], size);
+  // A massa grande fica inteira: é pela barriga dela que o galho entra (`tests/flora.ts` cobra o contato).
+  const whole = inner.geo.index ? inner.geo.toNonIndexed() : inner.geo, a = o.small ? withoutBelly(whole) : whole, geo = new THREE.BufferGeometry();
+  for (const k of ['position', 'shade', 'nrm'] as const) {
     const x = a.attributes[k], y = b.attributes[k], arr = new Float32Array(x.array.length + y.array.length);
     arr.set(x.array as Float32Array);
     arr.set(y.array as Float32Array, x.array.length);
     geo.setAttribute(k, new THREE.BufferAttribute(arr, x.itemSize));
   }
-  const part: Part = { geo, color: inner.color, tint: inner.tint, dome: at };
+  const part: Part = { geo, color: inner.color, tint: inner.tint };
   BLOB.set(part, BLOB.get(inner)!);
   return part;
 }

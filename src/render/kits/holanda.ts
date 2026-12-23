@@ -90,7 +90,7 @@ export function poplarParts(trunk: THREE.ColorRepresentation, far: boolean): Par
 
 /**
  * Três tulipas em alturas diferentes, cercadas por folhas lanceoladas. A cor da fileira tinge só as corolas. `far` é a versão leve
- * do zoom aberto (18 triângulos em vez de 83): três folhas largas de 2 triângulos e cada corola num copo de 4 lados, sem haste nem miolo.
+ * do zoom aberto (18 triângulos em vez de 79): três folhas largas de 2 triângulos e cada corola num copo de 4 lados, sem haste nem miolo.
  */
 export function tulipParts(shoot = false, far = false): Part[] {
   const geo = (positions: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -99,9 +99,8 @@ export function tulipParts(shoot = false, far = false): Part[] {
     [-0.011, 0.003, 2.73, 0.98, '#6e9152'],
     [0.004, -0.004, 1.72, 0.77, '#557a47'],
     [-0.002, 0.004, -1.6, 0.81, '#7c9a5c'],
-    [-0.007, -0.003, 2.24, 0.55, '#587b3f'],
   ];
-  const parts: Part[] = leaves.slice(0, shoot || far ? 3 : 5).map(([x, z, angle, size, color]) => {
+  const parts: Part[] = leaves.slice(0, shoot || far ? 3 : 4).map(([x, z, angle, size, color]) => {
     const foot: V3 = [0, 0.006, 0], tip: V3 = [0.025, 0.036, 0];
     const mid: V3 = [0.011, 0.025, 0], left: V3 = [0.009, 0.018, -0.010], right: V3 = [0.009, 0.018, 0.010];
     // De longe, metade das folhas, cada uma num losango duas vezes mais largo: cobrem o mesmo chão.

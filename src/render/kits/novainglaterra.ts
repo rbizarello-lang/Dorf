@@ -271,13 +271,13 @@ export function greenCenterParts(P: Prims, era: number, c: GreenColors): { parts
     [0.4, 2.5, 4.6].forEach((a, i) => {
       const c = Math.cos(a), s = Math.sin(a);
       add(P.strut([x, h * 0.42, z], [x + c * r * 0.45, h * 0.7, z + s * r * 0.45], 0.0032), bark);
-      parts.push(tuft(r * 0.68, [x + c * r * 0.42, h * (0.77 + 0.025 * i), z + s * r * 0.42], 60 + i, 0, { color: leaf, s: [1, 0.66, 1], light: [0.74, 1.12] }));
+      parts.push(tuft(r * 0.68, [x + c * r * 0.42, h * (0.77 + 0.025 * i), z + s * r * 0.42], 60 + i, 0, { shag: true, color: leaf, s: [1, 0.66, 1], light: [0.74, 1.12] }));
     });
   };
   /** Bordo jovem: copa redonda vermelha, mais baixa que o olmo. */
   const maple = (x: number, z: number, h = 0.11) => {
     add(P.cyl(0.004, 0.006, h * 0.5, 6, x, 0, z), bark);
-    parts.push(tuft(0.036, [x, h * 0.68, z], 70, 0, { color: '#c8452a', s: [1, 0.92, 1], light: [0.76, 1.1] }));
+    parts.push(tuft(0.036, [x, h * 0.68, z], 70, 0, { shag: true, color: '#c8452a', s: [1, 0.92, 1], light: [0.76, 1.1] }));
   };
   /** Janela de guilhotina com as duas persianas, na face +z de um prédio cuja fachada está em `fz`. */
   const sash = (x: number, y: number, fz: number, w = 0.012, h = 0.022) => {

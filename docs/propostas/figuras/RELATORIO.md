@@ -42,6 +42,19 @@ O que pesou na primeira medida e foi enxugado: tulipa (114 para 83 triângulos),
 ## O que fica em aberto
 
 - Medir em GPU real, no jogo publicado.
-- Com a câmera encostada numa copa ainda se veem as folhas uma a uma, como papel recortado.
 - A troca para a forma leve de lavoura, flor e capim vale para o tabuleiro inteiro, pelo zoom. Emprestar só as plantas da tela, como as árvores já fazem, é a próxima folga de triângulos de perto.
 - Monumentos, marcos de pedra, shaduf e tesouro ainda são simples.
+
+## Segunda passada: acabamento de perto (23/12/2026)
+
+A auditoria de 22/12 apontou três defeitos desta frente vistos com a câmera perto, e da frente das serras sobrava um. Conferidos no jogo antes de mexer: os quatro existiam. Pranchas `7-copas` e `8-tulipas-neve-bagas`.
+
+- **Copas em lascas.** Cada folha da casca tinha a normal da própria face e um tom próprio, num triângulo de 0,4 do raio do tufo: acendia sozinha. Agora a massa em lóbulos é que dá o volume; a folha é menor e toma dela a cor e a normal (`massNormal`, atributo `nrm`, que o `kit()` usa como está). De perto, uma pincelada miúda no material desenha a folhagem sobre a massa, no plano da própria face, com uma leitura de textura a mais. A massa de copa é marcada pelo `tint` um centésimo abaixo do décimo: fronde e agulha ficam sem a pincelada, que nelas parecia camuflagem.
+- **Kits de vila** (árvore do adro, vaso, horta) guardam a copa de antes (`shag`): o material deles é de faces planas e a massa mostraria as facetas.
+- **Tulipas.** Os discos de cor pintados no chão, um por flor, viraram pétalas miúdas em grão ao longo da fileira. As fileiras têm menos falhas (de 76% para 90% dos lugares na Alta) e a touceira é um pouco mais larga; em troca, a tulipa perdeu uma folha escondida (83 para 79 triângulos).
+- **Bagas da sorveira.** Quatro bagas redondas pendendo em guarda-chuva, de perto; uma massa redonda na vista de jogo, no lugar dos octaedros que liam como cubos.
+- **Neve da montanha do túnel** (viaduto dos Alpes). A neve era pintada no vértice e corria pelo triângulo. `paintCover` (`serra.ts`) corta cada triângulo na divisa, com vértices próprios de cada lado.
+
+Custo no smoke, 300 peças, Alta, Holanda, por software: 1.558.508 triângulos no mapa inteiro (+1%) e 3.902.279 de perto (+2%, 95% do teto de 4,1 milhões), com os mesmos 179 e 228 draw calls e 60 programas. As árvores continuam nos tetos de 900, 260 e 110 triângulos. Nada foi medido em placa de vídeo.
+
+Sem chave de volta: a comparação pede o build de `6f876d0`, como no resto da vegetação desta frente. Testes novos: `flora` (a folha tem a luz da massa; a pincelada só na massa de copa) e `serra` (nenhum triângulo da montanha do túnel mistura neve e rocha, mesma área, nenhuma face virada).

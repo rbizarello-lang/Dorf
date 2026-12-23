@@ -90,13 +90,13 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       return parts(
         bole([[0, 0, 0], [0.002, 0.07, 0.002], head], 0.036, 0.029, trunk, lod, { flare: 0.45, bark: 0.16 }),
         roots(3, 0.034, 0.07, trunk, lod, 9),
-        tuft(0.042, [0.006, 0.14, 0], 450, lod, { color: trunk, s: [1.2, 0.72, 1.2], lobes: 0.3, light: [0.7, 1] }),
+        tuft(0.042, [0.006, 0.14, 0], 450, lod, { leaf: 0, color: trunk, s: [1.2, 0.72, 1.2], lobes: 0.3, light: [0.7, 1] }),
         crown(0.062, [0.006, 0.3, 0], 451, lod, { s: [1.15, 0.95, 1.15], light: [0.9, 1.14], sprigs: 1, sprig: 0.5 }),
         rods.map(([a, out, h], i) => {
           const tip: V3 = [0.006 + Math.cos(a) * out, 0.15 + h, Math.sin(a) * out];
           const from: V3 = [0.006 + Math.cos(a) * 0.012, 0.15, Math.sin(a) * 0.012];
           // Na versão de longe o galho não existe: uma vara de 3 lados segura o penacho.
-          return [lod === 2 ? bole([from, tip], 0.0075, 0.004, trunk, lod, { flare: 0 }) : bough(from, tip, 0.0075, 0.004, trunk, lod, 0.004), tuft(0.043, [tip[0], tip[1] + 0.012, tip[2]], 452 + i, lod, { s: [1.05, 1.25, 1.05], flat: 0.15, light: [0.82, 1.14] })];
+          return [lod === 2 ? bole([from, tip], 0.0075, 0.004, trunk, lod, { flare: 0 }) : bough(from, tip, 0.0075, 0.004, trunk, lod, 0.004), tuft(0.043, [tip[0], tip[1] + 0.012, tip[2]], 452 + i, lod, { small: lod === 0, s: [1.05, 1.25, 1.05], flat: 0.15, light: [0.82, 1.14] })];
         }),
       );
     }

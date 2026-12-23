@@ -240,6 +240,31 @@ for (const theme of THEMES) {
 }
 for (const [id, list] of anciaUse) ok(list.length === 1, `${id}: ${list.length} árvores anciãs (uma por paisagem)`);
 for (const k of ANCIA_KITS) ok([...anciaUse.values()].some((l) => l.includes(k)), `egg:${k} não é usada por tema nenhum`);
+// ----- a folha da copa tem a luz da massa em que nasce -----
+// Folha com a normal da própria face acende sozinha e a copa vira papel picado de perto (auditoria de 22/12/2026): os três vértices têm
+// a mesma normal, que aponta para fora do tufo. E só a massa de copa leva a marca (`tint` 0,99) com que o material pinta a folhagem.
+{
+  const lib = new Lib();
+  let leaves = 0;
+  for (const geo of ['round', 'oak', 'puff'] as const) for (const p of miniTree(geo, '#5a4232', 0)!) {
+    const n = p.geo.getAttribute('nrm'), pos = p.geo.getAttribute('position');
+    if (!n) continue;
+    const mid = new THREE.Box3().setFromBufferAttribute(pos as THREE.BufferAttribute).getCenter(new THREE.Vector3()), v = new THREE.Vector3(), m = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i += 3) {
+      const same = [1, 2].every((k) => n.getX(i) === n.getX(i + k) && n.getY(i) === n.getY(i + k) && n.getZ(i) === n.getZ(i + k));
+      if (!same) continue;
+      leaves++;
+      ok(m.fromBufferAttribute(n as THREE.BufferAttribute, i).dot(v.fromBufferAttribute(pos as THREE.BufferAttribute, i).sub(mid)) > 0, `${geo}: folha com a normal para dentro da copa`);
+    }
+  }
+  ok(leaves > 100, `folhas com a luz da massa: ${leaves}`);
+  const marked = (theme: string, geo: string) => {
+    lib.applyTheme(THEMES.find((t) => t.id === theme)!);
+    return (lib.closeGeo(`tree:${geo}`)!.getAttribute('tint').array as Float32Array).some((t) => t > 0.95 && t < 0.995);
+  };
+  ok(marked('holanda', 'oak') && !marked('egito', 'palm') && !marked('inverno', 'conifer'), 'a pincelada de folhagem é só da massa de copa, não da fronde nem da agulha');
+}
+
 console.log(`flora: ${anciaUse.size} árvores anciãs, uma por paisagem`);
 
 console.log(`flora: ${minis} árvores de miniatura; a mais pesada de perto tem ${miniWorst} triângulos (${miniWorstKey})`);

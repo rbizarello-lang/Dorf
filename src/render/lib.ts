@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { housesAtEra } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry, reliefBase } from './relief';
+import { paintCover } from './serra';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
 import { miniTree, type Lod } from './kits/arvore';
 import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
@@ -235,6 +236,8 @@ function kit(parts: Part[], far = false): THREE.BufferGeometry {
     let g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
     // `shade` (opcional, um fator por vértice) entra na cor: as ferramentas das árvores escurecem o vão entre os tufos com ele.
     const shade = p.bands ? null : ((g.attributes.shade as THREE.BufferAttribute | undefined)?.array ?? null);
+    // `nrm` (opcional): a normal pronta, que as folhas da copa tomam da massa em que nascem.
+    const nrm = p.bands ? null : ((g.attributes.nrm as THREE.BufferAttribute | undefined) ?? null);
     // `flap` (só o pano de `flagGeo`): peso de tremular, somado ao `tint` do pano (que vale 1) para o material separar a cor do peso.
     const flap = (g.attributes.flap as THREE.BufferAttribute | undefined)?.array ?? null;
     for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k);
@@ -243,6 +246,9 @@ function kit(parts: Part[], far = false): THREE.BufferGeometry {
     const n = g.attributes.position.count;
     const col = new Float32Array(n * 3);
     const tint = new Float32Array(n).fill(p.tint ?? 0);
+    // A massa de copa leva o `tint` um centésimo abaixo do décimo (0,99 em vez de 1; 0,29 em vez de 0,3): é a marca com que o material
+    // pinta a folhagem só nela, e não na fronde nem na agulha.
+    if (nrm && p.tint) tint.fill(Math.ceil(p.tint * 10 - 1e-6) / 10 - 0.01);
     // Só o pano que já leva a cor da instância (`tint` 1) tremula: no de cor fixa (a flâmula da cerca) o peso tingiria o pano.
     const flapOn = flap && (p.tint ?? 0) >= 1;
     if (flapOn) for (let i = 0; i < n; i++) tint[i] += flap[i];
@@ -265,7 +271,8 @@ function kit(parts: Part[], far = false): THREE.BufferGeometry {
     g.setAttribute('tint', new THREE.BufferAttribute(tint, 1));
     g.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
     // A normal é da parte (os triângulos são soltos, então a conta por parte dá o mesmo que a da malha junta).
-    if (p.round && !p.bands) roundNormals(g);
+    if (nrm) g.setAttribute('normal', nrm.clone());
+    else if (p.round && !p.bands) roundNormals(g);
     else g.computeVertexNormals();
     if (p.dome) {
       const nor = g.attributes.normal as THREE.BufferAttribute, [cx, cy, cz] = p.dome, e = new THREE.Vector3(), f = new THREE.Vector3();
@@ -4015,18 +4022,8 @@ export class Lib {
       // outra cor.
       const pk = this.geos.get('peak');
       if (pk) {
-        const g = pk.clone(), col = g.attributes.color as THREE.BufferAttribute, tint = g.attributes.tint as THREE.BufferAttribute;
-        const rc = new THREE.Color(theme.relief?.rock ?? theme.rock);
-        // A neve por pixel é do material das serras; nesta malha, que vai em outro, ela fica na cor do vértice.
-        const hold = g.attributes.glow as THREE.BufferAttribute, cover = U.cragCover.value;
-        for (let i = 0; i < col.count; i++) {
-          const t = tint.getX(i);
-          col.setXYZ(i, col.getX(i) * (1 - t + t * rc.r), col.getY(i) * (1 - t + t * rc.g), col.getZ(i) * (1 - t + t * rc.b));
-          tint.setX(i, 0);
-          if (hold.getX(i) > 0.5) col.setXYZ(i, cover.r, cover.g, cover.b);
-          hold.setX(i, 0);
-        }
-        this.span!.peak = g;
+        // A neve por pixel é do material das serras; nesta malha, que vai em outro, ela fica na cor, com a borda cortada na malha.
+        this.span!.peak = paintCover(pk, new THREE.Color(theme.relief?.rock ?? theme.rock), U.cragCover.value);
       }
     }
     if (span === 'muralha') set('muralha:guard', guardGeometry(PRIMS, this.span!.wall[2]));
