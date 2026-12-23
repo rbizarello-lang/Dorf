@@ -73,6 +73,8 @@ export async function renderVideo(world: World, s: Script, o: RenderOptions, pic
   world.setFixedSize({ w: o.size.width, h: o.size.height, ratio: o.supersample });
   world.setTheme(s.theme, game.board);
   world.setTimeOfDay(s.tod, true);
+  // O clima do vídeo é só o dos eventos: o que estiver passando no jogo sai na hora.
+  world.clearWeather();
   world.showSlots = s.gameUi;
   world.clearGhost();
   // O canvas mudou de tamanho: um quadro da tela antes de começar.
@@ -101,6 +103,8 @@ export async function renderVideo(world: World, s: Script, o: RenderOptions, pic
       game.choose(e.pick);
     } else if (e.kind === 'time') {
       if (TIMES.includes(e.tod)) world.setTimeOfDay(e.tod as TimeOfDay);
+    } else if (e.kind === 'weather') {
+      world.setWeather(e.wx, e.age);
     } else if (e.kind === 'ghost') {
       if (!s.gameUi || !game.current) return;
       game.rot = e.rot;
@@ -142,5 +146,6 @@ export async function renderVideo(world: World, s: Script, o: RenderOptions, pic
     throw err;
   } finally {
     world.timeScale = 1;
+    world.clearWeather();
   }
 }
