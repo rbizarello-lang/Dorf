@@ -101,7 +101,8 @@ export const oriental: Theme = {
     // Onda 2: fora do jardim, o pinheiro é o akamatsu, de tronco vermelho em S e copa em bandejas; o niwaki é o pinheiro podado.
     { geo: 'akamatsu', weight: 0.12, colors: ['#3a6049', '#2f5340', '#45694c'] },
     { geo: 'niwaki', weight: 0.04, colors: ['#2f5340', '#284836', '#3a6049'] },
-    { geo: 'blossom', weight: 0.15, colors: ['#f7b7cf', '#f4a3c0', '#fbd0de', '#f3c9d2'] },
+    // A cerejeira fica na beira da mata, onde a copa larga aparece inteira; no miolo, entre bambu e cedro, sumia ou lia como pompom.
+    { geo: 'blossom', weight: 0.15, colors: ['#f7b7cf', '#f4a3c0', '#fbd0de', '#f3c9d2'], rim: true },
     { geo: 'momiji', weight: 0.13, colors: ['#c8583c', '#d9703f', '#86a860', '#7a9e58'] },
     { geo: 'willow', weight: 0.1, colors: ['#8fb86a', '#a0c477', '#7fa85e'], near: 'agua' },
   ],
@@ -206,7 +207,7 @@ export const oriental: Theme = {
     { geo: 'sugi', colors: ['#2f5a44', '#356349', '#2a513e'], along: 'via', chance: 0.55, gap: 0.15, both: true },
     { geo: 'willow', colors: ['#8fb86a', '#a0c477'], along: 'agua', chance: 0.4, gap: 0.24 },
   ],
-  squareTree: { geo: 'blossom', colors: ['#f7b7cf', '#f4a3c0'], scale: 1.9 },
+  squareTree: { geo: 'blossom', colors: ['#f7b7cf', '#f4a3c0'], scale: 1.45 },
   flowers: ['#fbf6ee', '#f3c9d2', '#c9b6e0', '#f0b6c4'],
   rock: '#8f9590',
   // Detalhes vivos: lanterna de pedra, horta, varal de anil e sacos de arroz nos quintais; o lavrador e o espantalho no arrozal; búfalos com o menino que os guarda.
@@ -284,10 +285,12 @@ export const oriental: Theme = {
     {
       id: 'cerejeira-milenar',
       name: 'Cerejeira milenar',
-      note: 'Um bosque de oito peças floresce: uma cerejeira milenar brota no coração dele.',
-      when: [{ kind: 'grupo', terrain: T.Forest, min: 8 }],
+      hint: 'Junte muitas peças de Bosque num grupo só, até a mata encontrar o Campo.',
+      note: 'Um bosque de oito peças floresce: uma cerejeira milenar brota na beira dele.',
+      // Com prado na peça: ela nasce na divisa, com a clareira na frente. No miolo do bosque, o cedro e o bambu a escondiam.
+      when: [{ kind: 'grupo', terrain: T.Forest, min: 8 }, { kind: 'bordas', terrain: T.Grass, min: 2 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'cerejeira-milenar', scale: 1.7, size: 0.1, color: '#f4a3c0' }, { kind: 'ceu', tint: '#f8c3d6', strength: 0.4, seconds: 14 }, { kind: 'som', sound: 'brilho' }],
+      effect: [{ kind: 'kit', kit: 'cerejeira-milenar', scale: 1.7, size: 0.1, where: 'beira', color: '#f8b6cd' }, { kind: 'ceu', tint: '#f8c3d6', strength: 0.4, seconds: 14 }, { kind: 'som', sound: 'brilho' }],
     },
     {
       id: 'grande-carpa',

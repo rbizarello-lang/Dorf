@@ -2,7 +2,7 @@ import { baseCrowns } from '../crowns';
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
 import type { TreeGeo } from '../../themes/types';
-import { bole, bough, crown, parts, roots, tuft, type Col, type Lod, type V3 } from './arvore';
+import { bole, bough, crown, parts, rnd, roots, tuft, type Col, type Lod, type V3 } from './arvore';
 
 // Folhosas em estilo de miniatura (ferramentas e contrato em arvore.ts): copa em tufos sobre galhos à vista.
 // Um `case` por espécie; espécie sem `case` devolve null e fica com o desenho de antes.
@@ -101,57 +101,59 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       );
     }
     case 'willow': {
-      // Salgueiro-chorão: tronco inclinado que abre em dois braços e, por cima, uma cortina de ramos que cai quase até o
-      // chão. A silhueta é um monte de feno, mais largo que alto e mais largo embaixo que no alto, não um chapéu: a cortina
-      // nasce por cima da copa e desce abrindo, então nada se projeta para fora da franja (a copa saliente sobre uma saia
-      // mais estreita lia como água-viva). No nível 2 a cortina é um cone aberto.
-      const fork: V3 = [0.016, 0.11, 0.004];
+      // Salgueiro-chorão: o fuste inclinado abre em braços, e cada braço carrega um ombro de copa numa altura. De cada ombro pendem
+      // mechas estreitas que se abaulam para fora e acabam em ponta, cada uma num comprimento. O que diz "chorão" são os vãos: entre
+      // as mechas aparecem o escuro de dentro e o tronco. Cortina inteira em volta lia como sino, ou água-viva.
+      const fork: V3 = [0.016, 0.115, 0.004];
+      const domes: { at: V3; r: number; hem: number }[] = [
+        { at: [0.014, 0.246, 0.002], r: 0.082, hem: 0.1 },
+        { at: [-0.058, 0.228, 0.03], r: 0.05, hem: 0.045 },
+        { at: [0.078, 0.24, 0.016], r: 0.05, hem: 0.06 },
+        { at: [0.02, 0.205, 0.07], r: 0.044, hem: 0.035 },
+        { at: [0.018, 0.216, -0.066], r: 0.046, hem: 0.05 },
+      ];
       const out: Part[] = parts(
         bole([[0, 0, 0], [0.008, 0.055, 0.002], fork], 0.026, 0.019, trunk, lod, { flare: 0.55 }),
         lod === 0 && roots(3, 0.02, 0.04, trunk, lod, 22),
-        bough(fork, [-0.035, 0.2, 0.025], 0.011, 0.006, trunk, lod === 0 ? 1 : lod),
-        bough(fork, [0.06, 0.21, -0.02], 0.011, 0.006, trunk, lod === 0 ? 1 : lod),
-        crown(0.08, [0.015, 0.226, 0], 460, lod, { s: [1.3, 0.6, 1.3], light: [0.8, 1.12], sprigs: 0 }),
+        domes.slice(1).map(({ at }) => lod < 2 && bough(fork, [at[0] * 0.9, at[1] - 0.012, at[2] * 0.9], 0.011, 0.005, trunk, 1)),
+        lod < 2
+          ? domes.map(({ at, r }, i) => tuft(r, at, 460 + i, lod, { s: i ? [1.1, 0.62, 1.1] : [1.12, 0.66, 1.12], light: [0.72, 1.12], small: i > 0 }))
+          : tuft(0.105, [0.012, 0.236, 0.004], 460, lod, { s: [1.12, 0.6, 1.1], light: [0.7, 1.12] }),
       );
-      const cx = 0.015;
-      if (lod === 2) {
-        out.push({ geo: new THREE.CylinderGeometry(0.1, 0.145, 0.205, 6, 1, true).translate(cx, 0.142, 0), color: '#fff', tint: 1, grad: [0.7, 1.05, 0.04, 0.24] });
-        return out;
-      }
-      // A cortina são cascatas: lâminas em arco que nascem por cima da copa, cada uma num ponto da beira, se abaulam para
-      // fora e caem abrindo, com a barra em ramos de comprimentos desiguais. As cascatas se sobrepõem em duas camadas (as de
-      // dentro mais escuras), e o alto de cada uma fica numa altura: a copa sai irregular e a cortina, em mechas. Duas
-      // cascatas acabam alto e mostram o tronco.
-      const m = lod === 0 ? 10 : 6, cols = lod === 0 ? 9 : 5, half = (Math.PI / m) * 1.3;
-      const r01 = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
-      for (let c = 0; c < m; c++) {
-        const th = (c / m) * Math.PI * 2 + 0.35 + 0.3 * r01(c, 1), inner = c % 2 === 1, win = c === 1 || c === Math.floor(m / 2) + 1;
-        const rs = 0.114 * (inner ? 0.9 : 1), top = 0.252 + 0.016 * r01(c, 2), hem = win ? 0.14 : 0.04 + 0.04 * r01(c, 3);
-        const rows: { r: number; y: number }[] = [{ r: rs * 0.45, y: top }, { r: rs, y: top - 0.034 }, { r: rs * 1.12, y: (top - 0.034 + hem) / 2 + 0.012 }, { r: rs * 1.25, y: hem }];
-        const grid: V3[][] = rows.map((row, ri) => Array.from({ length: cols }, (_, j): V3 => {
-          const u = j / (cols - 1), a = th - half + 2 * half * u, edge = (1 - 0.05 * Math.abs(u * 2 - 1)) * (ri < 2 ? 1 : j % 2 ? 1.035 : 0.95);
-          const y = ri < 3 ? row.y : row.y - (j % 2 ? 0.012 + 0.028 * r01(c * 9 + j, 4) : -0.012);
-          return [cx + Math.cos(a) * row.r * edge, y, Math.sin(a) * row.r * edge];
-        }));
-        const v: number[] = [], shd: number[] = [];
-        const put = (p: V3, j: number) => { v.push(...p); shd.push((0.68 + 0.52 * THREE.MathUtils.clamp((0.26 - p[1]) / 0.2, 0, 1)) * (j % 2 ? 1 : 0.86) * (inner ? 0.84 : 1)); };
-        for (let ri = 0; ri + 1 < grid.length; ri++) for (let j = 0; j + 1 < cols; j++) {
-          const quad: [V3, number][][] = [[[grid[ri][j], j], [grid[ri + 1][j], j], [grid[ri + 1][j + 1], j + 1]], [[grid[ri][j], j], [grid[ri + 1][j + 1], j + 1], [grid[ri][j + 1], j + 1]]];
-          for (const t of quad) {
-            // Virada para fora do eixo da árvore (o material das árvores só tem a frente).
-            const [a, b, d] = t.map((q) => q[0]);
-            const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = d[0] - a[0], wy = d[1] - a[1], wz = d[2] - a[2];
-            const nx = uy * wz - uz * wy, nz = ux * wy - uy * wx, mx = (a[0] + b[0] + d[0]) / 3 - cx, mz = (a[2] + b[2] + d[2]) / 3;
-            const tri = nx * mx + nz * mz < 0 ? [t[0], t[2], t[1]] : t;
-            for (const [p, j] of tri) put(p, j);
+      const half = [0.0082, 0.0145, 0.026][lod], tris: number[] = [], shd: number[] = [];
+      const cut = lod === 0 ? [0, 0.22, 0.6, 1] : lod === 1 ? [0, 0.3, 1] : [0, 1];
+      domes.forEach(({ at, r, hem }, d) => {
+        const n = d === 0 ? [14, 8, 7][lod] : [10, 7, 5][lod];
+        const away = Math.atan2(at[2], at[0]);
+        for (let i = 0; i < n; i++) {
+          // O ombro do alto solta mechas em toda a volta; os de baixo, só para fora, senão elas se cruzam no meio da copa.
+          const a = d === 0 ? ((i + 0.5 * rnd(i, 71)) / n) * Math.PI * 2 : away + ((i + 0.5) / n - 0.5) * 3.9 + (rnd(i, d + 72) - 0.5) * 0.25;
+          const long = rnd(i * 3 + d, 73), end = hem + 0.075 * long * long, w = half * (0.8 + 0.45 * rnd(i, d + 74)), lum = 0.84 + 0.3 * rnd(i + 5, d + 75);
+          const ca = Math.cos(a), sa = Math.sin(a), y0 = at[1] + r * 0.46;
+          // Eixo da mecha: sai do ombro, abaula e cai quase a prumo; a largura cresce até o meio e fecha em ponta.
+          const row = (t: number): { l: V3; m: V3; r: V3; f: number } => {
+            const reach = r * (0.55 + 0.72 * Math.min(1, t * 2.4) ** 0.6 + 0.12 * t), y = y0 + (end - y0) * t ** 1.45, k = w * (t < 0.6 ? 0.7 + 0.6 * t : 1.06 * (1 - (t - 0.6) / 0.4));
+            const x = at[0] + ca * reach, z = at[2] + sa * reach, b = lod === 0 ? w * 0.45 : 0;
+            return { l: [x - sa * k, y, z + ca * k], m: [x + ca * b, y, z + sa * b], r: [x + sa * k, y, z - ca * k], f: lum * (0.72 + 0.44 * (1 - Math.abs(t - 0.45) * 1.5)) };
+          };
+          // Virada para fora do eixo da mecha: o material das árvores só tem a frente.
+          const face = (p: V3, q: V3, u: V3, fp: number, fq: number, fu: number) => {
+            const nx = (q[1] - p[1]) * (u[2] - p[2]) - (q[2] - p[2]) * (u[1] - p[1]), nz = (q[0] - p[0]) * (u[1] - p[1]) - (q[1] - p[1]) * (u[0] - p[0]);
+            if (nx * ca + nz * sa < 0) { tris.push(...p, ...u, ...q); shd.push(fp, fu, fq); } else { tris.push(...p, ...q, ...u); shd.push(fp, fq, fu); }
+          };
+          const strip = (a0: V3, a1: V3, b0: V3, b1: V3, f0: number, f1: number, last: boolean) => { face(a0, b0, b1, f0, f1, f1); if (!last) face(a0, b1, a1, f0, f1, f0); };
+          for (let c = 0; c + 1 < cut.length; c++) {
+            const p = row(cut[c]), q = row(cut[c + 1]), last = c + 2 === cut.length;
+            if (last) { if (lod === 0) { face(p.l, q.m, p.m, p.f * 0.9, q.f, p.f); face(p.m, q.m, p.r, p.f, q.f, p.f * 0.9); } else face(p.l, q.m, p.r, p.f, q.f, p.f); }
+            else if (lod === 0) { strip(p.l, p.m, q.l, q.m, p.f * 0.9, q.f, false); strip(p.m, p.r, q.m, q.r, p.f, q.f * 0.9, false); } else strip(p.l, p.r, q.l, q.r, p.f, q.f, false);
           }
         }
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-        g.setAttribute('shade', new THREE.Float32BufferAttribute(shd, 1));
-        g.computeVertexNormals();
-        out.push({ geo: g, color: '#fff', tint: 1, round: true });
-      }
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3));
+      g.setAttribute('shade', new THREE.Float32BufferAttribute(shd, 1));
+      g.computeVertexNormals();
+      out.push({ geo: g, color: '#fff', tint: 1, round: true });
       return out;
     }
     case 'mango': {
