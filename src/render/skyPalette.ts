@@ -52,8 +52,8 @@ export function tintOf(c: THREE.Color, k: number, out: THREE.Color) {
 /**
  * Luz de diorama (padrão desde a D58; `?luz=base` volta à de antes): o sol vai para trás e para o lado de quem olha na câmera inicial (contraluz
  * lateral, do mesmo lado em que o tema já o punha), um pouco mais baixo, e a luz direta pesa mais que a do céu. As encostas
- * ganham volume, as sombras caem para a câmera e as copas e telhados acendem na borda. Só o dia e a hora dourada: a noite e
- * os crepúsculos têm a luz própria (e o teste de legibilidade da noite). `az` é o ângulo entre o sol e a câmera, no chão.
+ * ganham volume, as sombras caem para a câmera e as copas e telhados acendem na borda. Vale para o dia e a hora dourada; o
+ * amanhecer, a aurora e o pôr do sol têm os números deles (`LowSun`) e a noite, a luz própria (e o teste de legibilidade). `az` é o ângulo entre o sol e a câmera, no chão.
  */
 export interface LuzSpec {
   az: number;
@@ -63,6 +63,8 @@ export interface LuzSpec {
   fill: number;
   /** Hora dourada: elevação do sol (graus), cor que o sol puxa e quanto, cor fria que o céu puxa e quanto, a bruma (fração) e a luz direta (no lugar de `key`). */
   gold?: { elev: number; sun: string; sunK: number; sky: string; skyK: number; haze: number; key: number };
+  /** Amanhecer, aurora e pôr do sol: ver `LowSun`. */
+  low?: Partial<Record<TimeOfDay, LowSun>>;
   /** Noite com foco (V10): ver `NIGHT_FOCUS` em nightLight.ts. O Ultra mantém o halo próprio (`HALO_ULTRA`). os campos opcionais são do estudo da luz (`NIGHT_DEEP`). */
   night?: { glow: number; halo: number; hemi: number; moonRim: number; moon?: number; lamps?: number; bloom?: number; curve?: number; glint?: number; land?: number; sea?: number };
   /**
@@ -72,12 +74,40 @@ export interface LuzSpec {
    */
   shadow?: { fit: boolean; blur: number };
 }
+/** Quanto a luz de pintor (`setArte` em skyDriver.ts, ligada por padrão) soma à elevação do sol, em graus, em toda hora. */
+export const PAINTER_ELEV = -14;
+/**
+ * Luz de contraluz também no amanhecer, na aurora e no pôr do sol, como o dia e a hora dourada já tinham: elas saíam com metade da luz
+ * direta, a bruma inteira e o céu da cor do sol, e a ilha ficava cinza e lavada. O sol fica a uns 25° na luz e na sombra; no que lê
+ * `U.sunDir` (água, bruma, brilho das bordas) são 14° a menos, pela luz de pintor (`PAINTER_ELEV`), que antes o punha rente ao chão ou
+ * abaixo dele. `side` diz de que lado o sol nasce ou se põe em relação ao do dia; o azimute é o mesmo em todo tema, de propósito, para a
+ * passagem entre dia e noite ser uma só. O resto é como em `gold`.
+ */
+interface LowSun {
+  elev: number;
+  side: 1 | -1;
+  sun: string;
+  sunK: number;
+  sky: string;
+  skyK: number;
+  haze: number;
+  mist: number;
+  key: number;
+  fill: number;
+}
+/** `?poente=base` (ou `#poente=base`) devolve a luz de antes dessas três horas. */
+export const LOW_SUN = { on: true };
 export const LUZ: Record<'base' | 'diorama' | 'estudo', LuzSpec | null> = {
   base: null,
   diorama: { az: 105, drop: 6, minElev: 32, key: 1.7, fill: 0.8, gold: { elev: 32, sun: '#ffb05a', sunK: 0.5, sky: '#8ea9d8', skyK: 0.5, haze: 0.35, key: 2 }, night: { ...NIGHT_FOCUS } },
   estudo: {
     az: 105, drop: 6, minElev: 32, key: 1.7, fill: 0.8,
     gold: { elev: 27, sun: '#ffb05a', sunK: 0.5, sky: '#8ea9d8', skyK: 0.55, haze: 0.35, key: 2.3 },
+    low: {
+      dawn: { elev: 26, side: -1, sun: '#ffb27e', sunK: 0.4, sky: '#8ea4e0', skyK: 0.4, haze: 0.45, mist: 0.55, key: 2.1, fill: 0.9 },
+      aurora: { elev: 24, side: -1, sun: '#ff9f7a', sunK: 0.4, sky: '#9aa0d8', skyK: 0.45, haze: 0.45, mist: 0.6, key: 2.1, fill: 0.9 },
+      dusk: { elev: 25, side: 1, sun: '#ff9248', sunK: 0.5, sky: '#7d8cc8', skyK: 0.5, haze: 0.4, mist: 0.4, key: 2.4, fill: 0.85 },
+    },
     night: { ...NIGHT_DEEP },
     shadow: { fit: true, blur: 0.016 },
   },
@@ -90,13 +120,27 @@ export function luzSky(s: Sky, tod: TimeOfDay, luz: Luz, theme: Theme): Sky {
     s.hemiI *= L.night.hemi;
     s.sunI *= L.night.moon ?? 1;
   }
-  if (!L || (tod !== 'day' && tod !== 'golden')) return s;
+  const W = LOW_SUN.on ? L?.low?.[tod] : undefined;
+  if (!L || (tod !== 'day' && tod !== 'golden' && !W)) return s;
   const d = s.sunDir, h = Math.hypot(d.x, d.z);
   const cam = Math.atan2(Math.cos(START_YAW), Math.sin(START_YAW));
   const rel = Math.atan2(Math.sin(Math.atan2(d.z, d.x) - cam), Math.cos(Math.atan2(d.z, d.x) - cam));
   // O tema que já põe o sol mais para trás (Inverno, Chamonix: contraluz no mar) fica com o dele.
   const az = Math.max(Math.abs(rel), THREE.MathUtils.degToRad(L.az));
   const a = cam + Math.sign(rel || 1) * az;
+  if (W) {
+    // `skyFor` já girou o sol da manhã: o lado sai do sol do tema, não do dele.
+    const day = Math.atan2(theme.sunDir[2], theme.sunDir[0]) - cam;
+    const side = (Math.sin(day) < 0 ? -1 : 1) * W.side, b = cam + side * THREE.MathUtils.degToRad(L.az), e = THREE.MathUtils.degToRad(W.elev);
+    s.sun.lerp(new THREE.Color(W.sun), W.sunK);
+    s.hemiSky.lerp(new THREE.Color(W.sky), W.skyK);
+    s.haze *= W.haze;
+    s.mist *= W.mist;
+    s.sunDir.set(Math.cos(b) * Math.cos(e), Math.sin(e), Math.sin(b) * Math.cos(e));
+    s.key = ((theme.diorama?.key ?? L.key) / L.key) * W.key;
+    s.hemiI *= W.fill;
+    return s;
+  }
   // Na hora dourada o sol desce mais (sombra comprida, borda acesa), esquenta, e o céu esfria: luz quente, sombra fria.
   const G = tod === 'golden' ? L.gold : undefined;
   const e = G ? THREE.MathUtils.degToRad(G.elev) : Math.max(THREE.MathUtils.degToRad(L.minElev), Math.atan2(d.y, h) - THREE.MathUtils.degToRad(L.drop));

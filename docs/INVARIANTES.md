@@ -47,7 +47,7 @@
 12. **Parâmetros de URL e valores salvos são validados** contra listas fixas (ver `pickQ` e o uso de `Object.hasOwn` para `time`). Parâmetro numérico passa por `numQ(nome, mín, máx)` (`main.ts`): número de verdade, cortado na faixa, ou nada (`?zoom=abc` deixava a câmera em NaN e a tela vazia, sem erro). Mantenha esse padrão ao criar um parâmetro novo.
 13. **O mundo anda pelo `dt` do `World.tick`.** O vídeo é desenhado depois da gravação, quadro a quadro, cada um com `world.tick(1/60)`, e o modo foto congela o mundo com `world.timeScale = 0`.
     - Animação nova usa o `dt` que o `tick` calcula (já multiplicado por `timeScale`) ou `U.time`. Nunca `performance.now()` nem o `time` embutido do TSL: no vídeo ela saltaria e na foto não pararia.
-    - A câmera, o fantasma e a troca de hora seguem o tempo real (`realDt`), para responderem no modo foto com o mundo parado.
+    - A câmera, o fantasma e a troca de hora seguem o tempo real (`realDt`), para responderem no modo foto com o mundo parado. Com a foto pausada (`timeScale` 0) a luz para junto: a dourada e o entardecer só existem na passagem entre dia e noite, e a pausa é o jeito de escolher o instante.
     - Efeito de jogada que o vídeo também deve mostrar vai em `World.placeFx`, que o jogo e o vídeo chamam do mesmo jeito.
     - Foto e vídeo copiam o canvas logo depois do `tick`, no mesmo passo do desenho.
 

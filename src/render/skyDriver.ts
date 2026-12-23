@@ -3,7 +3,7 @@ import type { Board } from '../core/board';
 import { phaseOfTod } from '../core/eggs';
 import { hkey, worldToHex } from '../core/hex';
 import { seasonAt } from '../core/seasons';
-import { HOUR_FADE, fadeEase, newSeasonFade, stepSeason, type SeasonFade } from '../core/worldRhythm';
+import { HOUR_FADE, PASSAGE, PASSAGE_LINGER, PASSAGE_STOPS, fadeEase, passageAt, passageHour, newSeasonFade, stepSeason, type SeasonFade } from '../core/worldRhythm';
 import type { Theme } from '../themes/types';
 import { ARTE, ARTE_ON, ART_DEFAULT, arteBuild, setArteOn, type ArteOpt, type ThemeArtResolved } from './arte';
 import { A } from './atmosphere';
@@ -20,7 +20,7 @@ import { lutTable } from './lut';
 import { U, slotAlpha, type makeVoidMaterial } from './materials';
 import { BLOOM, BLOOM_THRESHOLD, P, fillLut, type Quality } from './post';
 import type { SkyEnv } from './sky';
-import { LUZ, WEATHER_FADE, WEATHER_SECONDS, WX, ZENITH_TINT, luzSky, skyFor, type Luz, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
+import { LUZ, PAINTER_ELEV, WEATHER_FADE, WEATHER_SECONDS, WX, ZENITH_TINT, luzSky, skyFor, type Luz, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 
 // A hora do dia, a estação, o tempo passageiro, a luz do céu e o pacote de arte, tirados do world.ts (ponto 7 da auditoria): o `World`
 // cria a classe e a chama; o que ela lê dele chega pelo `SkyHost`. Os dados do céu (puros) continuam em `skyPalette.ts`.
@@ -121,7 +121,17 @@ export interface SkyHost {
 }
 
 export class SkyDriver {
+  /** A hora escolhida (dia ou noite no botão; as seis em `?time=`, para capturas). A luz pode ainda estar a caminho dela. */
   timeOfDay: TimeOfDay = 'day';
+  /**
+   * Passagem entre dia e noite em curso (`PASSAGE_STOPS`), os céus por onde ela passa e quanto já durou. Continua depois que a luz chega
+   * (`PASSAGE_LINGER`), só para a hora da vila e dos bichos.
+   */
+  private passage: { to: 'day' | 'night'; skies: Sky[]; age: number } | null = null;
+  /** A hora em que a vila, os bichos e a música vivem: a escolhida ou, na passagem, a do caminho. */
+  get hour(): TimeOfDay {
+    return this.passage ? passageHour(this.passage.to, this.passage.age) : this.timeOfDay;
+  }
   sky!: Sky;
   skyTarget!: Sky;
   /** Chuva, neve ou pólen do clima tocável: uma segunda camada, escondida quando não há clima. */
@@ -148,6 +158,7 @@ export class SkyDriver {
     this.skyTarget = this.skyOf(theme, this.timeOfDay);
     this.sky = this.skyOf(theme, this.timeOfDay);
     this.skyAge = HOUR_FADE;
+    this.passage = null;
     this.applySky();
   }
 
@@ -158,9 +169,14 @@ export class SkyDriver {
     FRONT.fine.value = q === 'low' || q === 'medium' ? 0 : 1;
   }
 
-  /** Troca a hora do dia: a luz passa devagar para a nova, ou na hora com `instant` (vídeo). */
+  /**
+   * Troca a hora do dia: a luz passa devagar para a nova, ou na hora com `instant` (abertura, vídeo). Do dia parado para a noite, e de
+   * volta, ela passa pelas horas do meio; no meio de uma passagem, ou saindo de outra hora, vai direto.
+   */
   setTimeOfDay(tod: TimeOfDay, instant = false) {
+    const was = this.timeOfDay, resting = this.skyAge >= HOUR_FADE && (!this.passage || this.passage.age >= PASSAGE);
     this.timeOfDay = tod;
+    this.passage = null;
     if (instant) this.h.life.phase = phaseOfTod(tod);
     if (!this.h.theme) return;
     this.skyTarget = this.skyOf(this.h.theme, tod);
@@ -168,7 +184,14 @@ export class SkyDriver {
       this.sky = this.skyOf(this.h.theme, tod);
       this.skyAge = HOUR_FADE;
       this.applySky();
-    } else this.startSkyFade();
+    } else {
+      this.startSkyFade();
+      if (this.fade && resting && (tod === 'day' || tod === 'night') && was === (tod === 'day' ? 'night' : 'day')) {
+        const theme = this.h.theme;
+        this.passage = { to: tod, skies: PASSAGE_STOPS[tod].map((p) => this.skyOf(theme, p.hour)), age: 0 };
+        this.skyAge = HOUR_FADE;
+      }
+    }
     this.h.redrawShadow();
   }
 
@@ -400,7 +423,7 @@ export class SkyDriver {
     P.inkTint.value = ARTE_ON.has('traco') ? 0.6 : 0;
     // Luz de pintor (A2, rodada 1 do protótipo de luz e cor): sol 14° mais baixo (sombra mais longa), luz direta mais forte e céu mais
     // fraco, sol mais quente e céu mais frio. Palpite por software: o Roger decide vendo na placa dele.
-    Object.assign(this.luz, ARTE_ON.has('pintor') ? { elev: -14, key: 1.15, fill: 0.8, sun: '#ffc98a', sunK: 0.35, sky: '#8fb0e6', skyK: 0.35 } : { elev: 0, key: 1, fill: 1, sunK: 0, skyK: 0 });
+    Object.assign(this.luz, ARTE_ON.has('pintor') ? { elev: PAINTER_ELEV, key: 1.15, fill: 0.8, sun: '#ffc98a', sunK: 0.35, sky: '#8fb0e6', skyK: 0.35 } : { elev: 0, key: 1, fill: 1, sunK: 0, skyK: 0 });
     if (this.h.board) this.h.updateWells(this.h.board);
     this.refreshSky();
   }
@@ -593,21 +616,56 @@ export class SkyDriver {
       return;
     }
     if (!TIMES_OF_DAY.includes(tod)) return;
-    const was = this.fade;
-    this.fade = true;
-    this.setTimeOfDay(tod);
-    this.fade = was;
+    // Segurando a mesma troca, só muda a fração: recomeçar partiria do céu do meio do caminho.
+    if (this.skyHold === null || tod !== this.timeOfDay) {
+      const was = this.fade;
+      this.fade = true;
+      this.setTimeOfDay(tod);
+      this.fade = was;
+    }
     this.skyHold = THREE.MathUtils.clamp(Number(k) || 0, 0, 1);
+    if (this.passage) this.passage.age = this.skyHold * PASSAGE;
     this.stepSky(0);
   }
 
+  /** Há quantos segundos corre a passagem entre dia e noite (0 = nenhuma): a gravação guarda para o vídeo começar com a mesma luz. */
+  get passageAge() {
+    return this.passage?.age ?? 0;
+  }
+  /** Põe na hora a luz de `tod` como estava a `age` segundos do começo da passagem (vídeo que começa no meio dela). */
+  resumePassage(tod: TimeOfDay, age: number) {
+    const was = this.fade;
+    this.setTimeOfDay(tod === 'day' ? 'night' : 'day', true);
+    this.fade = true;
+    this.setTimeOfDay(tod);
+    this.fade = was;
+    if (!this.passage) return;
+    // Luz já chegada (a vila ainda na última hora): desenha o fim da passagem antes, porque depois dele o céu só se aproxima do alvo.
+    this.passage.age = Math.min(age, PASSAGE - 1e-6);
+    this.stepSky(0);
+    this.passage.age = age;
+  }
+
   stepSky(dt: number) {
-    const a = this.sky, b = this.skyTarget;
+    const a = this.sky;
+    let b = this.skyTarget;
     if (!a || !b) return;
-    if (this.skyFrom && (this.skyHold !== null || (this.fade && this.skyAge < HOUR_FADE))) {
+    const P = this.passage;
+    if (P && this.skyHold === null) P.age += dt;
+    const passing = !!P && (this.skyHold !== null || P.age < PASSAGE);
+    if (this.skyFrom && (passing || this.skyHold !== null || (this.fade && this.skyAge < HOUR_FADE))) {
       // Hora em fusão: do céu de partida ao novo numa curva que entra e sai devagar; no fim, exatamente o novo.
-      if (this.skyHold === null) this.skyAge += dt;
-      const e = fadeEase(this.skyHold ?? this.skyAge / HOUR_FADE), f = this.skyFrom;
+      let e: number, f = this.skyFrom;
+      if (passing) {
+        // Entre dia e noite, trecho por trecho: cada um parte do céu onde o anterior terminou.
+        const { leg, k } = passageAt(P.to, this.skyHold ?? P.age / PASSAGE);
+        if (leg) f = P.skies[leg - 1];
+        b = P.skies[leg] ?? b;
+        e = k;
+      } else {
+        if (this.skyHold === null) this.skyAge += dt;
+        e = fadeEase(this.skyHold ?? this.skyAge / HOUR_FADE);
+      }
       for (const c of ['bg', 'fill', 'line', 'sun', 'hemiSky', 'hemiGround'] as const) a[c].lerpColors(f[c], b[c], e);
       a.sunDir.lerpVectors(f.sunDir, b.sunDir, e);
       a.sunI = lerpN(f.sunI, b.sunI, e);
@@ -619,6 +677,7 @@ export class SkyDriver {
       this.applySky();
       return;
     }
+    if (P && P.age >= PASSAGE + PASSAGE_LINGER[P.to]) this.passage = null;
     const k = 1 - Math.exp(-dt * 1.6);
     a.bg.lerp(b.bg, k);
     a.fill.lerp(b.fill, k);
