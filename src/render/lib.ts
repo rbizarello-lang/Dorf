@@ -14,6 +14,7 @@ import { millWheelGeometry, waterMillGeometry } from './kits/moinho';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
 import { makeFoamMaterial } from './fx';
 import { flapTint } from './flap';
+import type { Foot } from './walkGrid';
 import { FALL, U, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
@@ -3694,6 +3695,9 @@ const LAMPS: Record<string, readonly [number, number]> = {
   'special:lighthouse': [0.5, 0.2],
 };
 
+/** Faixa de altura em que um kit barra as pernas de quem passa (`Lib.foot`). */
+const FOOT_LOW = 0.012, FOOT_HIGH = 0.06;
+
 export class Lib {
   private readonly groundFlat = makeGroundMaterial();
   private groundField: ReturnType<typeof makeGroundMaterial> | null = null;
@@ -4075,6 +4079,34 @@ export class Lib {
 
   geo(key: string) {
     return this.geos.get(key) ?? null;
+  }
+
+  private feet = new WeakMap<THREE.BufferGeometry, Foot>();
+  /** Pegada do kit na altura das pernas de quem passa (`walkGrid.ts`): copa alta e telhado não barram ninguém. */
+  foot(key: string): Foot {
+    const geo = this.geo(key);
+    if (!geo) return null;
+    let f = this.feet.get(geo);
+    if (f === undefined) {
+      // Pelos triângulos cortados na faixa, não pelos vértices: um tronco liso só tem vértices no pé e na copa.
+      const p = geo.getAttribute('position'), idx = geo.index, b = [Infinity, -Infinity, Infinity, -Infinity];
+      const grow = (x: number, z: number) => {
+        b[0] = Math.min(b[0], x);
+        b[1] = Math.max(b[1], x);
+        b[2] = Math.min(b[2], z);
+        b[3] = Math.max(b[3], z);
+      };
+      for (let i = 0, n = idx ? idx.count : p.count; i < n; i++) {
+        const j = i % 3 === 2 ? i - 2 : i + 1, u = idx ? idx.getX(i) : i, v = idx ? idx.getX(j) : j, yu = p.getY(u), yv = p.getY(v);
+        if (yu >= FOOT_LOW && yu <= FOOT_HIGH) grow(p.getX(u), p.getZ(u));
+        for (const y of [FOOT_LOW, FOOT_HIGH]) if ((yu < y) !== (yv < y)) {
+          const f = (y - yu) / (yv - yu);
+          grow(p.getX(u) + (p.getX(v) - p.getX(u)) * f, p.getZ(u) + (p.getZ(v) - p.getZ(u)) * f);
+        }
+      }
+      this.feet.set(geo, (f = b[1] >= b[0] ? [b[0], b[1], b[2], b[3]] : null));
+    }
+    return f;
   }
 
   /** Cores da maravilha de paisagem do tema (`wonder.span`), ou null sem ela. */

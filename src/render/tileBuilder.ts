@@ -324,6 +324,8 @@ export interface TileBuild {
    */
   wbed: Float32Array;
   decos: Deco[];
+  /** Eixo das ruas de terra da vila, por borda (local, sem o encaixe fluido): por onde os moradores andam (`walkGrid.ts`). */
+  streets: V2[][];
   /** Pontos de onde sai fumaça de chaminé, de 4 em 4: x, y, z e o tipo de casa (a era muda a altura). */
   chimneys: number[];
   /**
@@ -6649,6 +6651,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     wflow: new Float32Array([...(wb?.flow ?? []), ...(pad?.flow ?? [])]),
     wbed: new Float32Array([...(wb?.bed ?? []), ...(pad?.bed ?? [])]),
     decos,
+    streets,
     chimneys,
     fall: { pos: new Float32Array(fallPos), nrm: new Float32Array(fallNrm), dat: new Float32Array(fallDat) },
     foam: { pos: new Float32Array(foamPos), dat: new Float32Array(foamDat) },

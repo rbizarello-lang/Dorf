@@ -18,7 +18,7 @@ Este arquivo existe para que qualquer agente (Claude Code, Codex, Cursor, Copilo
 |---|---|
 | `docs/MAPA.md` | o mapa do código arquivo por arquivo e o fluxo de uma jogada |
 | `docs/INVARIANTES.md` | as invariantes abaixo por extenso: o porquê, os detalhes, as armadilhas (materiais TSL, saves, relevo, água) |
-| `docs/SISTEMAS.md` | Encostas, Paisagem viva, Terra contínua, enquadramento automático, interface (guia, dicas, avisos, Almanaque, segredos, caderno de campo) |
+| `docs/SISTEMAS.md` | Encostas, Paisagem viva, Terra contínua, tabuleiro vivo, enquadramento automático, interface (guia, dicas, avisos, Almanaque, segredos, caderno de campo) |
 | `docs/MECANISMOS.md` | os campos opcionais de `Theme` (fauna, ovos, relevo, detalhes vivos, luz de rua, maravilhas...): API e onde cada um roda |
 | `docs/GANCHOS.md` | parâmetros de URL e ganchos `window.__*` de depuração e captura |
 | `docs/TESTES.md` | todos os comandos com as opções, a CI, a verificação visual, os servidores MCP e a publicação |
@@ -114,7 +114,7 @@ A regra de cada uma; por extenso, com o porquê e as armadilhas, em `docs/INVARI
 14. **Easter eggs: a partida decide a peça, o relógio só enfeita.** Gatilho de peça sai só do índice, das bordas e da semente (o `EggTracker` os refaz no replay); gatilho de hora ou data só toca evento, céu e som, fora do save.
 15. **O nível da casa sai só da semente** (`levelAt`, `core/relief.ts`): a emenda não depende da ordem das jogadas e nada vai no save. No Relevo e na Terra a altura é da peça e vale como regra (`tileProfile`, `Board.check` com alturas, degraus, águas que descem, nascentes escondidas): mudança que altere o replay desses modos pede `SAVE_VERSION` novo. Relevo fluido, saias, cachoeiras e o fantasma fiel em `docs/INVARIANTES.md`.
 
-**Sistemas com regra própria** (`docs/SISTEMAS.md`): as **Encostas** (relevo suave de toda peça, só aparência; rode `npm run scene` ao mexer em `rebakeHill`, `bake`, `drainLiving`, `FallLayer` ou `syncTrees`), a **Paisagem viva** (estágios 0 a 3 pelo tabuleiro final, nunca pela ordem das jogadas), a **Terra contínua** (oráculo próprio e bancada: `npm run terra:bancada -- 100`), o **enquadramento automático** (D54) e a **interface calma** (além do placar, no máximo um cartão; nunca esconda o que é preciso para jogar: placar, pilha, desfazer).
+**Sistemas com regra própria** (`docs/SISTEMAS.md`): as **Encostas** (relevo suave de toda peça, só aparência; rode `npm run scene` ao mexer em `rebakeHill`, `bake`, `drainLiving`, `FallLayer` ou `syncTrees`), a **Paisagem viva** (estágios 0 a 3 pelo tabuleiro final, nunca pela ordem das jogadas), a **Terra contínua** (oráculo próprio e bancada: `npm run terra:bancada -- 100`), o **tabuleiro vivo** (gente, barcos, carroças e rebanhos com destino: `town.ts`, `walkGrid.ts`, `traffic.ts`; `?vida=base` volta), o **enquadramento automático** (D54) e a **interface calma** (além do placar, no máximo um cartão; nunca esconda o que é preciso para jogar: placar, pilha, desfazer).
 
 ## Orçamento de desempenho
 

@@ -38,6 +38,7 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `arte=base` | luz de pintor e mar | A1/A2, #253 e #272 |
 | `vento=0&brisa=0` | vento só e brisa | A4/A12, #254, #255 e #272 |
 | `figuras=base` | bichos, gente, barcos e veículos esculpidos | #293 |
+| `vida=base` | moradores, barcos e veículos com destino, rebanhos em marcha | leva 1 do tabuleiro vivo |
 | `lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom` | ensaios **desligados** por padrão: a linha diz se vale ligar | #273 |
 
 Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilachao`, `falesia`.
