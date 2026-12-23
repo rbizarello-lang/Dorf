@@ -34,8 +34,8 @@ export interface WalkGround {
   /** Via férrea: anda-se ao lado dela, e só se atravessa. */
   rails: boolean;
   /** O que barra o caminho: kit, lugar, giro e escala. A pegada é medida ao montar a grade, porque a casa muda de forma na virada de era. */
-  things: { key: string; x: number; z: number; ry: number; sx: number; sz: number }[];
-  foot: (key: string, side?: -1 | 1) => Foot;
+  things: { key: string; x: number; z: number; ry: number; sx: number; sy?: number; sz: number }[];
+  foot: (key: string, side?: -1 | 0 | 1, sy?: number) => Foot;
   /** O que barra o caminho sem ser decoração da peça (o Centro da vila, os monumentos, o pódio da maravilha), lido ao montar a grade. */
   extra?: () => WalkGround['things'];
   streets: V2[][];
@@ -63,7 +63,7 @@ export function groundOf(b: Pick<TileBuild, 'decos' | 'streets' | 'towpath' | 'r
     if (SPOT[key]) spots.push({ kind: SPOT[key], x: d.x, z: d.z });
     if (key.startsWith('wall:')) houses.push([d.x, d.z]);
     if (SOFT.test(key)) continue;
-    things.push({ key, x: d.x, z: d.z, ry: d.ry, sx: d.sx, sz: d.sz });
+    things.push({ key, x: d.x, z: d.z, ry: d.ry, sx: d.sx, sy: d.sy, sz: d.sz });
   }
   return { edges: def.edges, seed: def.seed, rot, station: def.special === 'station', rails, things, foot, streets: b.streets, track: b.towpath, spots, houses, relief: b.relief, terraced: b.terraceStart !== undefined, reach, undo };
 }
@@ -187,7 +187,7 @@ export class WalkGrid {
     const { g } = this;
     for (const d of g.extra ? [...g.things, ...g.extra()] : g.things) {
       // O portal da estrada barra só nos pilares, um de cada lado (x) do meio: o vão entre eles é o caminho.
-      for (const f of d.key.startsWith('gate:') ? [g.foot(d.key, -1), g.foot(d.key, 1)] : [g.foot(d.key)]) {
+      for (const f of d.key.startsWith('gate:') ? [g.foot(d.key, -1), g.foot(d.key, 1)] : [g.foot(d.key, 0, d.sy)]) {
         if (!f) continue;
         // Giro em y de `ry`: (x, z) local vira (x·cos + z·sen, -x·sen + z·cos). O centro da base nem sempre é a origem do kit.
         const c = Math.cos(d.ry), s = Math.sin(d.ry), mx = ((f[0] + f[1]) / 2) * d.sx, mz = ((f[2] + f[3]) / 2) * d.sz;
@@ -271,10 +271,16 @@ export class WalkGrid {
     return this.cost[cellOf(x, z)] === COST.crop;
   }
 
-  /** Caminho de `a` até `b` (pontos livres da peça), já alisado; null se não se ligam. */
-  path(a: V2, b: V2): V2[] | null {
+  private roomy = new Map<number, Uint8Array<ArrayBuffer>>();
+  /** Caminho de `a` até `b` (pontos livres da peça), já alisado; null se não se ligam. `rim` foge das paredes, que é o de um cortejo: um bit por
+   * borda da peça que dá para fora do mapa e conta como parede. */
+  path(a: V2, b: V2, rim?: number): V2[] | null {
     const s = cellOf(...a), t = cellOf(...b);
     if (s < 0 || t < 0 || !this.region[s] || this.region[s] !== this.region[t]) return null;
+    if (rim !== undefined) {
+      const out = this.search(s, t, this.room(rim));
+      return out && [a, ...out, b];
+    }
     const key = s * N * N + t;
     let out = this.memo.get(key);
     if (out === undefined) {
@@ -283,6 +289,34 @@ export class WalkGrid {
       this.memo.set(key, out);
     }
     return out && [a, ...out, b];
+  }
+
+  /** Os custos com as paredes afastadas: a célula encostada numa coisa custa muito mais, e a seguinte, um pouco mais. */
+  private room(rim: number) {
+    let out = this.roomy.get(rim);
+    if (out) return out;
+    const near = (i: number, r: number) => STEPS.some(([di, dk]) => {
+      const m = i + (dk * N + di) * r;
+      return !this.cost[m] && (INSIDE[m] || (rim >> sectorOf(...at(m))) & 1);
+    });
+    out = this.cost.map((c, i) => c && c + (near(i, 1) ? 110 : near(i, 2) ? 40 : 0));
+    this.roomy.set(rim, out);
+    return out;
+  }
+
+  /** O ponto está a uma célula ou mais de qualquer parede? */
+  airy(x: number, z: number, rim: number) {
+    const c = cellOf(x, z);
+    return c >= 0 && this.cost[c] > 0 && this.room(rim)[c] < this.cost[c] + 100;
+  }
+
+  /** As portas dos templos da peça (o marco do tema e o Centro da vila): o ponto diante da fachada, que é o +Z do kit. */
+  temples(): V2[] {
+    const { g } = this;
+    return [...g.things, ...(g.extra?.() ?? [])].filter((d) => d.key === 'landmark' || d.key.startsWith('center:')).map((d) => {
+      const front = (g.foot(d.key)?.[3] ?? 0) * d.sz + 0.08;
+      return [d.x + Math.sin(d.ry) * front, d.z + Math.cos(d.ry) * front];
+    });
   }
 
   /** Caminho que segue uma linha (a trilha do cavalo da barca, na orientação da peça): como `path`, mas cada passo longe dela custa mais. */

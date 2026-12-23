@@ -218,6 +218,8 @@ export const egito: Theme = {
     { kind: 'agua', weight: 0.5 },
     { kind: 'vento', weight: 0.35 },
   ],
+  // A Bela Festa de Opet: a barca de Amon sai do templo nos ombros dos sacerdotes e vai até o Nilo.
+  parade: { kind: 'barca', linen: ['#fbf6ea', '#f3e8cf', '#ffffff'] },
   boat: 'nile',
   boatColors: ['#8a6238', '#f4ecd8'],
   lily: '#5aa070',

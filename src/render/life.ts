@@ -26,6 +26,8 @@ import { pile, TRADES } from './trade';
 import { CAST_MAX, Town, TOWN_KITS } from './town';
 import type { TowChain } from '../core/towpath';
 import { TowPath } from './tow';
+import { BARQUE_BACK, FILE, PARADE, Procession } from './parade';
+import { BEARER_SIDE } from './kits/cortejo';
 import { planVoyage } from './traffic';
 import type { WalkGround } from './walkGrid';
 
@@ -49,6 +51,7 @@ const FWD_Z = new THREE.Vector3(0, 0, 1);
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const qLean = new THREE.Quaternion();
 /** A corda da barca, e a escala dos kits dela (milésimos para unidades). */
+const PARADE_KITS = ['parade:barca', 'folk:estandarte', 'folk:sacerdote', 'folk:carregador', 'folk:oferenda'];
 const TOW_ROPE = new THREE.Color('#d8c79a'), TOW_COAT = new THREE.Color('#a8744e'), TOW_SCALE = { barge: FIGURE.towboat / 1000, horse: vehicleScale('cart') / 1000 };
 /** Cordada: velocidade no plano (u/s), quanto a subida a freia, distância entre os dois na corda, altura da cintura, barriga da corda, segundos parados no marco e para sumir. */
 const ROPE = { speed: 0.1, climb: 1.1, gap: 0.11, hip: 0.024 * CLIMBER_SCALE, sag: 0.016, hold: 9, fade: 1.2 };
@@ -293,7 +296,7 @@ interface Spinner {
 // Dentro do cercado, a vaca precisa de espaço para fazer a volta sem tocar a cerca.
 const HERD_RADIUS = 0.009;
 /** Quanto cada família cresce com a câmera longe (`Life.grow`). */
-const BEAST_GROW = livelyBoard ? 0.8 : 0.4, FOLK_GROW = livelyBoard ? 1.25 : 0.6, BOAT_GROW = livelyBoard ? 0.45 : 0.3, CART_GROW = livelyBoard ? 0.4 : 0.18;
+const BEAST_GROW = livelyBoard ? 0.8 : 0.4, FOLK_GROW = livelyBoard ? 1.25 : 0.6, PARADE_GROW = 1.1, BOAT_GROW = livelyBoard ? 0.45 : 0.3, CART_GROW = livelyBoard ? 0.4 : 0.18;
 
 interface Animal {
   /** Meia abertura e direção do giro perto de uma parede (`Deco.herdArc`). */
@@ -729,6 +732,8 @@ export class Life {
   readonly town: Town | null;
   /** Barcas puxadas a cavalo (`Theme.towboat`); null = nenhuma (`?vida=leva2`). */
   readonly tow: TowPath | null;
+  /** Cortejo do tema (`Theme.parade`); null = nenhum (`?vida=leva2`). */
+  readonly parade: Procession | null;
   /** Os canais com caminho de sirga (World: `TileContext.towMap`). */
   towChains: () => readonly TowChain<Placed>[] = () => [];
   /** Para onde a câmera olha e a distância dela (World): o elenco mora em volta. */
@@ -736,6 +741,7 @@ export class Life {
   private herdKit = '';
   private herdColors: THREE.Color[] = [];
   private shirts: THREE.Color[] = [];
+  private linen: THREE.Color[] = [];
   private fish: Fish[] = [];
   private bobbers: Bobber[] = [];
   /** Centros (x, z) das pontes baixas do mapa: o barco baixa o mastro ao passar sob elas (`boat:rig`). */
@@ -797,6 +803,7 @@ export class Life {
           chains: () => this.towChains(),
         })
       : null;
+    this.parade = town && townTrade ? new Procession(town) : null;
     if (this.tow) this.tow.onLand = (p, x, z) => town!.ashore(p, x, z);
   }
 
@@ -804,6 +811,13 @@ export class Life {
   setGround(key: number, g: WalkGround | null) {
     this.town?.setGround(key, g);
     this.tow?.touch();
+    this.parade?.touch(key);
+  }
+
+  /** O que barra o caminho numa peça (ou em todas) mudou de forma sem ela ser refeita: virada de era, monumento, maravilha. */
+  refit(key?: number) {
+    this.town?.refit(key);
+    this.parade?.touch(key);
   }
 
   /** O que o tema dá ao elenco: as camisas, o bicho que o pastor leva e as cores dele. */
@@ -811,6 +825,9 @@ export class Life {
     if (!this.town) return;
     this.town.reset();
     this.tow?.reset();
+    this.parade?.reset();
+    if (this.parade) this.parade.on = !!th.parade;
+    this.linen = (th.parade?.linen ?? []).map((c) => new THREE.Color(c));
     this.town.trades = (townTrade && th.trades) || [];
     // Roupa clara e viva: de longe a camisa é o que se vê da pessoa, e o pardo dos telhados some na terra batida.
     const roofs = th.houses.flatMap((h) => h.roofs), linen = new THREE.Color('#f3ead6');
@@ -825,6 +842,7 @@ export class Life {
     const small = own || kind === 'sheep' || kind === 'goat';
     this.town.herdSize = small ? 12 : 7;
     this.town.herdGap = small ? 0.04 : 0.068;
+    this.town.herdLong = small ? 0.084 : 0.104;
   }
 
   /** Quantos de cada coisa que se move (conferência de cena). */
@@ -994,6 +1012,7 @@ export class Life {
       }
     }
     if (th.towboat) this.tow?.sync(board);
+    if (th.parade) this.parade?.sync(board);
     if (this.town) this.town.sync(board);
     else if (this.lib.geo('folk:sack')) {
       for (const net of networks(board, T.Rail)) {
@@ -1334,7 +1353,8 @@ export class Life {
         const wet = town?.grid(m.tile)?.shore(...town.local(m.tile, m.x - Math.sin(m.aim) * d, m.z + Math.cos(m.aim) * d)) ?? -1;
         lane = away * (wet < -0.045 ? LANE.tow : LANE.boat);
       }
-      m.side += (lane - m.side) * (1 - Math.exp(-dt * m.pace * 1.4));
+      // Quem está parado ou devagar também abre passagem para ela.
+      m.side += (lane - m.side) * (1 - Math.exp(-dt * Math.max(m.pace, by ? 0.4 : 0) * 1.4));
     }
   }
 
@@ -1497,6 +1517,7 @@ export class Life {
       this.town.update(dt, this.focus.x, this.focus.z, this.focus.dist, this.folkNear);
     }
     this.updateTow(dt);
+    this.updateParade(dt);
     this.updateFish(dt);
     this.updateVillagers(dt);
     this.updateFolk(dt);
@@ -2065,8 +2086,21 @@ export class Life {
     for (const o of town.herds) for (const b of [o, ...o.beasts]) seek(b.x, b.y + this.groundRise(b.x, b.z) + 0.02, b.z, () => 'o pastor e o rebanho', () => (town.herds.includes(o) ? spot.set(o.x, o.y, o.z) : null));
     const { vehicle } = this.theme, cart = vehicle === 'steam' || vehicle === 'maglev' ? 'o trem' : vehicle === 'sled' ? 'o trenó' : vehicle === 'caravan' ? 'a caravana' : vehicle === 'oxcart' ? 'o carro de boi' : 'a carroça';
     for (const t of this.tow?.list ?? []) for (const [x, z] of [[t.x, t.z], [t.hx, t.hz]]) seek(x, t.y + 0.04, z, () => 'a barca puxada a cavalo', () => (this.tow!.list.includes(t) ? spot.set(t.x, t.y, t.z) : null));
+    const { parade } = this;
+    if (parade?.now && this.folkNear) for (const { back } of FILE) {
+      const a = parade.at(parade.now, parade.now.s - back);
+      if (a.vis > 0.5) seek(a.x, a.y + 0.05, a.z, () => 'o cortejo da barca sagrada', () => (parade.now ? spot.copy(this.paradePos()!) : null));
+    }
     for (const m of this.movers) if (!m.folk) seek(m.x, this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP + 0.04, m.z, () => (m.boat ? 'o barco' : cart), () => (this.movers.includes(m) ? spot.set(m.x, 0, m.z) : null));
     return best;
+  }
+
+  /** Onde vai a barca do cortejo (ou a frente da fila, enquanto ela não sai do templo), ou null (capturas: `window.__cortejo`). */
+  paradePos(): THREE.Vector3 | null {
+    const { parade } = this, o = parade?.now;
+    if (!o) return null;
+    const a = parade.at(o, o.s - (o.s > BARQUE_BACK ? BARQUE_BACK : 0));
+    return new THREE.Vector3(a.x, a.y, a.z);
   }
 
   /** Posição da i-ésima barca puxada a cavalo, com o cavalo e a peça da ponta de partida, ou null (capturas: `window.__barca`). */
@@ -2348,6 +2382,47 @@ export class Life {
     car?.commit(ci);
     cargo?.commit(gi);
     coin?.commit(ni);
+  }
+
+  /** O cortejo: a barca sagrada, assentada no caminho, os carregadores debaixo dos varais e quem vai na frente e atrás. */
+  private updateParade(dt: number) {
+    const { parade } = this;
+    if (!parade?.on) return;
+    parade.asleep = this.night > 0.6;
+    if (this.folkNear) parade.update(dt, this.focus);
+    const o = this.folkNear ? parade.now : null, barge = this.pools.get('parade:barca');
+    if (!o) {
+      if (barge?.count) for (const key of PARADE_KITS) this.pools.get(key)?.commit(0);
+      return;
+    }
+    // De longe o cortejo inteiro cresce junto, com os espaços da fila: senão a barca engole quem a leva.
+    const k = this.grow(PARADE_GROW), u = (k * FIGURE.folk) / 1000, mid = parade.at(o, o.s - BARQUE_BACK * k, 0.12 * k);
+    const bow = parade.at(o, o.s - (BARQUE_BACK - 0.15) * k), stern = parade.at(o, o.s - (BARQUE_BACK + 0.15) * k), sway = Math.sin(this.time * 2.1) * 0.012 * o.pace;
+    q4.setFromAxisAngle(UP, -mid.heading);
+    m4.compose(v3.set(mid.x, (bow.y + stern.y) / 2 + Math.abs(sway) * 0.1, mid.z), q4, s3.setScalar(k * mid.vis));
+    m4.multiply(m4b.makeRotationX(sway));
+    m4.elements[1] = ((bow.y - stern.y) / (0.3 * k)) * k * mid.vis;
+    this.pool('parade:barca')?.set(0, m4, this.house);
+    const n: Record<string, number> = {}, c = Math.cos(mid.heading), s = Math.sin(mid.heading);
+    FILE.forEach(({ kind, back, side }, i) => {
+      const at = parade.at(o, o.s - back * k, 0.05 * k), key = `folk:${kind}`, j = (n[key] = (n[key] ?? -1) + 1);
+      // Meia-volta: um depois do outro, da barca para as pontas.
+      const flip = THREE.MathUtils.smoothstep(o.turn * 1.5 - Math.abs(back - BARQUE_BACK) * 0.5, 0, 1) * Math.PI * (side > 0 ? 1 : -1);
+      if (kind === 'carregador') {
+        const f = (BARQUE_BACK - back) * k, r = side * BEARER_SIDE * u;
+        at.x = mid.x + c * f - s * r;
+        at.z = mid.z + s * f + c * r;
+        at.heading = mid.heading;
+        at.vis = Math.min(at.vis, mid.vis);
+      } else {
+        const r = Math.sign(side) * Math.min(Math.abs(side) * k, at.room * PARADE.wide);
+        at.x -= Math.sin(at.heading) * r;
+        at.z += Math.cos(at.heading) * r;
+      }
+      m4.compose(v3.set(at.x, at.y, at.z), q4.setFromAxisAngle(UP, -at.heading - flip), s3.setScalar(k * at.vis));
+      this.pool(key)?.set(j, m4, this.linen[i % this.linen.length]);
+    });
+    for (const key of PARADE_KITS) this.pools.get(key)?.commit((n[key] ?? 0) + 1);
   }
 
   /** A barca, o cavalo na margem e a corda entre o mastro e os tirantes, em dois trechos com barriga (folgada quando a barca para). */

@@ -9,6 +9,7 @@ import { miniTree, type Lod } from './kits/arvore';
 import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { barrowFigure, goodFigure } from './kits/carga';
+import { barqueFigure, marcherFigure } from './kits/cortejo';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
 import * as rice from './kits/arrozal';
@@ -3705,7 +3706,7 @@ const LAMPS: Record<string, readonly [number, number]> = {
 };
 
 /** Faixa de altura em que um kit barra as pernas de quem passa (`Lib.foot`). */
-const FOOT_LOW = 0.012, FOOT_HIGH = 0.06;
+const FOOT_LOW = 0.012, FOOT_HIGH = 0.06, HEAD = 0.075;
 
 export class Lib {
   private readonly groundFlat = makeGroundMaterial();
@@ -4052,6 +4053,11 @@ export class Lib {
       for (const g of theme.trades) set(`good:${g}`, withLods((d) => goodFigure(g, d), FIGURE.folk));
       set('folk:barrow', withLods((d) => barrowFigure(folk, d), FIGURE.folk));
     }
+    // Cortejo (`Theme.parade`): a barca sagrada e quem vai com ela.
+    if (theme.parade) {
+      set('parade:barca', withLods(barqueFigure, FIGURE.folk));
+      for (const k of ['estandarte', 'sacerdote', 'carregador', 'oferenda'] as const) set(`folk:${k}`, withLods((d) => marcherFigure(k, folk, d), FIGURE.folk));
+    }
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;
     const props = new Set<PropKit>([...(det?.scatter ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : []), ...(det?.bunting?.length ? (['bandeirolas'] as const) : []), ...(det?.fence?.length ? [det.fenceKit ?? 'divisa'] : [])]);
@@ -4097,12 +4103,14 @@ export class Lib {
     return this.geos.get(key) ?? null;
   }
 
-  private feet = [-1, 0, 1].map(() => new WeakMap<THREE.BufferGeometry, Foot>());
-  /** Pegada do kit na altura das pernas de quem passa (`walkGrid.ts`): copa alta e telhado não barram ninguém. `side` mede só um lado do meio (os pilares de um portal). */
-  foot(key: string, side: -1 | 0 | 1 = 0): Foot {
+  private feet = new Map<string, WeakMap<THREE.BufferGeometry, Foot>>();
+  /** Pegada do kit na altura das pernas de quem passa (`walkGrid.ts`): copa alta e telhado não barram ninguém. `side` mede só um lado do meio (os pilares de um portal);
+   * `sy` é a escala em pé da peça: a copa da macieira anã do pomar fica na altura da cabeça e barra. */
+  foot(key: string, side: -1 | 0 | 1 = 0, sy = 1): Foot {
     const geo = this.geo(key);
     if (!geo) return null;
-    const feet = this.feet[side + 1];
+    const high = Math.max(FOOT_HIGH, Math.round((HEAD * 100) / sy) / 100), id = `${high}|${side}`;
+    const feet = this.feet.get(id) ?? this.feet.set(id, new WeakMap()).get(id)!;
     let f = feet.get(geo);
     if (f === undefined) {
       // Pelos triângulos cortados na faixa, não pelos vértices: um tronco liso só tem vértices no pé e na copa.
@@ -4116,8 +4124,8 @@ export class Lib {
       };
       for (let i = 0, n = idx ? idx.count : p.count; i < n; i++) {
         const j = i % 3 === 2 ? i - 2 : i + 1, u = idx ? idx.getX(i) : i, v = idx ? idx.getX(j) : j, yu = p.getY(u), yv = p.getY(v);
-        if (yu >= FOOT_LOW && yu <= FOOT_HIGH) grow(p.getX(u), p.getZ(u));
-        for (const y of [FOOT_LOW, FOOT_HIGH]) if ((yu < y) !== (yv < y)) {
+        if (yu >= FOOT_LOW && yu <= high) grow(p.getX(u), p.getZ(u));
+        for (const y of [FOOT_LOW, high]) if ((yu < y) !== (yv < y)) {
           const f = (y - yu) / (yv - yu);
           grow(p.getX(u) + (p.getX(v) - p.getX(u)) * f, p.getZ(u) + (p.getZ(v) - p.getZ(u)) * f);
         }
