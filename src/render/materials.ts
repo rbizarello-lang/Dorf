@@ -1753,9 +1753,10 @@ export function makeGroundMaterial(land = false) {
     });
     return out;
   })(wetK, smoothstep(0.94, 0.985, nG.y).mul(top), micro) as N).toVar() : null;
-  // Onde o chão pintado é verde (quintal, horta, canteiro) a água some na relva. A cor é lida aqui fora: calculada pela primeira vez
-  // dentro do `If` das poças, ela não valeria no resto do material.
-  const pool: N | null = puddle ? puddle.w.mul(float(1).sub(smoothstep(-0.01, 0.03, (ground as N).y.sub((ground as N).x)))).toVar() : null;
+  // Onde a cor do vértice é verde (prado, lavoura) a água some na relva; no quintal, pintado por cima da terra da vila, ela entra um
+  // pouco. Não lê `ground`: a poça entra na normal, que o three monta à parte da cor, e a cor pronta lida lá saía depois sem os ramos
+  // dela (sumiam as faixas das tulipas, a água do arrozal e o gelo escuro; o smoke confere, `watchGroundShader`).
+  const pool: N | null = puddle ? puddle.w.mul(float(1).sub(smoothstep(-0.01, 0.03, vcol.y.sub(vcol.x)))).toVar() : null;
   m.colorNode = mix(wetK ? wetColor(wallColor, wetK).mul(float(1).sub(pool!.mul(0.55))) : wallColor, vec3(1), U.silhouette);
   // Micro-relevo: três escalas do mapa de declive (a mesma textura da água) inclinam a normal, então a luz rasante lê tufos de
   // capim, folhiço, torrões e pedregulhos; as escalas finas somem com a distância (cintilariam). Nos campos, sulcos na direção do pincel.
