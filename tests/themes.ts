@@ -127,7 +127,7 @@ for (const t of THEMES) {
   ok(now.houses.every((h, i) => h.roofs.length === back.houses[i].roofs.length && h.walls.join() === back.houses[i].walls.join() && h.weight === back.houses[i].weight), 'tom=base: só a cor do telhado muda');
   for (const id of ['provenca', 'brasil']) {
     const n = THEMES.find((t) => t.id === id)!, b = copies.find((t) => t.id === id)!;
-    ok(n.surroundColors![0] !== b.surroundColors![0] && n.voidFill !== b.voidFill && n.ground === b.ground && n.houses === b.houses, `tom=base: em ${id} só o entorno volta`);
+    ok(n.surroundColors![0] !== b.surroundColors![0] && n.voidFill === b.voidFill && !!n.surroundGrid && !b.surroundGrid && n.ground === b.ground && n.houses === b.houses, `tom=base: em ${id} só o entorno volta`);
   }
   ok(copies.every((t, i) => THEMES[i].tomBefore || t.houses === THEMES[i].houses), 'tom=base: tema sem `tomBefore` não muda');
 }
