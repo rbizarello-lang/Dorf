@@ -3,6 +3,7 @@
 import { THEMES, restoreColors, restorePalette, restoreSnow, restoreTones, themeById } from '../src/themes/themes';
 import { migrateBests } from '../src/themes/legacy';
 import { MODES } from '../src/core/modes';
+import { outIn } from '../src/core/eggs';
 import { cleanProgress, Progress } from '../src/ui/progress';
 import { newSessionId } from '../src/ui/save';
 import { Game } from '../src/core/game';
@@ -36,6 +37,10 @@ const rec = (score: number, seed: number) => JSON.stringify({ score, seed });
 ok(THEMES.map((t) => t.id).join() === 'holanda,egito,oriental,brasil,inverno,chamonix,provenca,novainglaterra,capadocia', 'os temas, a Holanda primeiro (padrão)');
 ok(new Set(THEMES.map((t) => t.id)).size === THEMES.length, 'ids únicos');
 ok(themeById(null).id === 'holanda' && themeById(undefined).id === 'holanda' && themeById('').id === 'holanda', 'sem id vale o padrão');
+// --- Bicho só da tarde quase não é visto: ela é a passagem entre dia e noite (23/12/2026). E a lista de fases vale como a fase só.
+for (const t of THEMES) for (const f of t.fauna ?? []) ok(outIn(f.time, 'dia') || outIn(f.time, 'noite'), `${t.id}: ${f.kind} só sai na tarde`);
+ok(outIn(undefined, 'tarde') && outIn('dia', 'dia') && !outIn('dia', 'noite') && outIn(['tarde', 'noite'], 'noite') && !outIn(['tarde', 'noite'], 'dia'), 'outIn');
+
 for (const t of THEMES) {
   ok(themeById(t.id) === t, `${t.id}: o id atual devolve o próprio tema`);
   ok(t.houses.length >= 3 && t.houses.length <= 6, `${t.id}: 3 a 6 tipos de casa`);

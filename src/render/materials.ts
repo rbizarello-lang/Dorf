@@ -225,6 +225,11 @@ export const U = {
   vilaChao: uniform(1),
   /** Entorno pintado (`Theme.surroundLook`, `makeVoidMaterial`); `?campo=base` = 0: o entorno liso de antes. */
   campo: uniform(1),
+  /**
+   * Entorno de pergaminho: de quanto a quanto da costa (unidades do mundo; uma casa tem 1,73) o traço da grade de hexágonos some. Ele
+   * serve para mostrar onde a próxima peça cabe; no entorno inteiro virava um ladrilho por cima da paisagem. `?grade=base` o estende.
+   */
+  grade: uniform(new THREE.Vector2(0.9, 2.2)),
   /** Verde do quintal da vila: o prado do tema puxado para a moita (num prado ocre ou seco, só com a cor dele, o quintal sumiria). */
   yard: uniform(new THREE.Color('#6f9048')),
   /**
@@ -1408,14 +1413,16 @@ export function makeGroundMaterial(land = false) {
       const pathAA = px.mul(0.45).add(0.006);
       const pathK = float(1).sub(smoothstep(float(0.012), float(0.045).add(U.vilaPath.w.mul(0.02)).add(pathAA), nPath)).mul(offLane);
       const tuft = texture(noiseTex, p.mul(1.7).add(vec2(0.4, 0.9))).b.sub(0.5);
-      // Horta: canteiros retangulares (grade do mundo girada) em parte dos quintais, com moldura de grama. O retângulo, a terra
-      // escura contra o verde claro e a leira que dobra de largura com a distância é que se leem no zoom de jogo.
-      const bq = vec2(p.x.mul(0.921).add(p.y.mul(0.389)), p.y.mul(0.921).sub(p.x.mul(0.389))).div(vec2(0.52, 0.42));
+      // Horta: canteiros em grade do mundo girada em parte dos quintais, com moldura de grama. A leira que dobra de largura com a
+      // distância é que se lê no zoom de jogo. O canteiro é de enxada: beira torta (`vq`), cantos redondos, tamanho próprio e tom
+      // perto do quintal. Reto e com terra quase preta ele lia como retângulo duro pintado no chão.
+      const bq = vec2(vq.x.mul(0.921).add(vq.y.mul(0.389)), vq.y.mul(0.921).sub(vq.x.mul(0.389))).div(vec2(0.52, 0.42));
       const cell = floor(bq);
       const pick = hash(cell.x.mul(1.3).add(cell.y.mul(57.7)).add(911));
       const bf = fract(bq);
-      const inset = min(min(bf.x, float(1).sub(bf.x)).mul(0.52), min(bf.y, float(1).sub(bf.y)).mul(0.42));
-      const plot = smoothstep(float(0.045).sub(px.mul(0.6)), float(0.045).add(px.mul(0.6)), inset);
+      const half = vec2(0.215, 0.165).mul(hash(pick.mul(731)).mul(0.26).add(0.74));
+      const corner = max(abs(bf.sub(0.5)).mul(vec2(0.52, 0.42)).sub(half).add(0.09), vec2(0));
+      const plot = float(1).sub(smoothstep(float(0.07).sub(px.mul(0.6)), float(0.1).add(px.mul(0.6)), length(corner).add(tuft.mul(0.05))));
       const hortaK = plot.mul(step(pick, 0.55)).mul(soft(yardV, 0.47)).mul(offLane).mul(float(1).sub(pathK)).mul(U.vilaBeds);
       // Três leiras atravessam o canteiro de perto; de longe, uma faixa verde entre duas de terra (período do canteiro).
       const across = mix(bf.x, bf.y, step(pick, 0.2));
@@ -1426,7 +1433,7 @@ export function makeGroundMaterial(land = false) {
       // O quintal e a horta secam junto com o prado na estação própria do tema (`Theme.seasonLook`).
       const yardC = mix(U.yard, U.seasonGround.xyz, U.seasonGround.w);
       const lawnC = yardC.mul(tuft.mul(U.vilaTuft).add(1));
-      const bedC = mix(U.cliffSoil.mul(0.55), yardC.mul(vec3(1.38, 1.52, 0.9)), leiraK);
+      const bedC = mix(mix(U.cliffSoil.mul(0.8), yardC, 0.25), yardC.mul(vec3(1.18, 1.26, 0.92)), leiraK);
       // Calçamento na cor do tema: a terra da vila puxada para a rocha dele, um tom abaixo; a pedra só de perto.
       const stoneNear = float(1).sub(smoothstep(0.006, 0.014, px));
       const paveC = mix(mix(vg, U.rockColor, 0.35).mul(0.94), U.vilaPave.xyz, U.vilaPave.w).mul(mix(vec3(1), cobble, stoneNear.mul(0.85)));
@@ -1599,6 +1606,8 @@ export function makeGroundMaterial(land = false) {
       const band = floor(rows).sub(floor(rows.div(TULIP_PALETTE_SIZE)).mul(TULIP_PALETTE_SIZE));
       let bloom: N = U.tulipColors[0];
       for (let i = 1; i < TULIP_PALETTE_SIZE; i++) bloom = select(band.equal(i), U.tulipColors[i], bloom);
+      // À noite a pétala clara (branca, rosa, amarela) devolvia a lua como um letreiro no meio da ilha: quanto mais clara, mais desce.
+      bloom = bloom.div(luminance(bloom).mul(U.night).mul(1.6).add(1));
       const previewAlong = positionGeometry.xz.dot(vec2(U.tulipPreview.y.negate(), U.tulipPreview.x)).add(U.tulipPreview.w);
       const along = mix(previewAlong, p.dot(vec2(-TULIP_AXIS_Z, TULIP_AXIS_X)), U.seam).div(TULIP_CLUSTER_PITCH);
       const rowCount = within.div(TULIP_ROW_PITCH).add(TULIP_ROWS / 2);
@@ -2294,7 +2303,7 @@ class SeaMaterial extends THREE.MeshStandardNodeMaterial {
 }
 /**
  * Terra incógnita: o vazio é um mapa antigo de pergaminho. Perto do tabuleiro (até o raio
- * explorado R), papel com grão e fibras e a grade hexagonal a nanquim, tremida como feita à
+ * explorado R), papel com grão e fibras e, junto da ilha (`U.grade`), a grade hexagonal a nanquim, tremida como feita à
  * mão; de R a R+4 a tinta desbota e o papel puxa para o sépia; além disso, uma névoa clara
  * rolando cobre o desconhecido e recua quando o mapa cresce.
  */
@@ -2433,7 +2442,9 @@ export function makeVoidMaterial() {
     const inner = float(1).sub(smoothstep(float(0.8).sub(aa), float(0.8), hd));
     const dist = length(p.sub(u.center));
     const band = smoothstep(u.radius, u.radius.add(4), dist);
-    const fade = boardClarity ? float(1).sub(smoothstep(1.1, 2.45, coast)) : float(1).sub(band);
+    // No Relevo e na Terra a casa vazia é uma mancha sem contorno: lá a grade cobre a casa vizinha inteira, até a borda de fora.
+    const reach = U.grade.add(vec2(0.8, 0.4).mul(U.land));
+    const fade = boardClarity ? float(1).sub(smoothstep(1.1, 2.45, coast)) : float(1).sub(band).mul(float(1).sub(smoothstep(reach.x, reach.y, coast)));
     // Papel: grão miúdo e fibras compridas, ±3%.
     const grain = texture(noiseTex, p.div(4)).b.sub(0.5).mul(0.06);
     const fiber = texture(noiseTex, vec2(p.x.div(3), p.y.div(30))).g.sub(0.5).mul(0.04);
