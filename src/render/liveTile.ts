@@ -46,6 +46,8 @@ export class LiveTile {
     this.waterGeo.setIndex(new THREE.BufferAttribute(new Uint32Array(waterN).map((_, i) => i), 1));
     const water = new THREE.Mesh(this.waterGeo, lib.water);
     water.receiveShadow = true;
+    // Peça sem água não manda desenho vazio à placa (o WebGPU avisa a cada quadro).
+    water.visible = waterN > 0;
     this.inner.add(ground, water);
     // Cachoeira (R3): a lâmina da queda e a espuma da bacia andam com a peça.
     if (build.fall.pos.length) {
