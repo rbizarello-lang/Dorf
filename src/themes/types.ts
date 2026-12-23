@@ -1022,6 +1022,11 @@ export interface Theme {
   towboat?: [string, string, string];
   /** Ofícios em cadeia (tabuleiro vivo, leva 3): a carga que sai do trabalho para a oficina e dali, de carrinho, para a feira. */
   trades?: Trade[];
+  /**
+   * Cortejo (tabuleiro vivo, leva 3): sai de um templo (`landmark`) ou do Centro, vai em fila até a margem do rio, para e volta (`parade.ts`).
+   * `barca` = a barca sagrada nos ombros dos sacerdotes; `linen` = a cor da roupa deles e de quem leva as oferendas.
+   */
+  parade?: { kind: 'barca'; linen: string[] };
   lily: string;
 
   // --- efeitos e interface

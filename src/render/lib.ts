@@ -9,6 +9,7 @@ import { miniTree, type Lod } from './kits/arvore';
 import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { barrowFigure, goodFigure } from './kits/carga';
+import { barqueFigure, marcherFigure } from './kits/cortejo';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
 import * as rice from './kits/arrozal';
@@ -4046,6 +4047,11 @@ export class Lib {
     if (theme.trades) {
       for (const g of theme.trades) set(`good:${g}`, withLods((d) => goodFigure(g, d), FIGURE.folk));
       set('folk:barrow', withLods((d) => barrowFigure(folk, d), FIGURE.folk));
+    }
+    // Cortejo (`Theme.parade`): a barca sagrada e quem vai com ela.
+    if (theme.parade) {
+      set('parade:barca', withLods(barqueFigure, FIGURE.folk));
+      for (const k of ['estandarte', 'sacerdote', 'carregador', 'oferenda'] as const) set(`folk:${k}`, withLods((d) => marcherFigure(k, folk, d), FIGURE.folk));
     }
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;

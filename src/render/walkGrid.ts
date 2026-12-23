@@ -17,11 +17,11 @@ const ROAD_FOOT = 0.075;
 const COST = { street: 4, road: 6, open: 9, yard: 12, crop: 15, wood: 20, rails: 40 };
 
 /** Lugar de trabalho ou de encontro dentro da peça, tirado da decoração. */
-export type SpotKind = 'feira' | 'cais' | 'lenha' | 'serraria' | 'moinho';
+export type SpotKind = 'feira' | 'cais' | 'lenha' | 'serraria' | 'moinho' | 'templo';
 const SPOT: Record<string, SpotKind> = {
   'prop:banca': 'feira', well: 'feira', station: 'feira', terminus: 'feira', 'prop:sacos': 'feira', 'prop:barris': 'feira', 'prop:tapetes': 'feira', 'prop:anforas': 'feira',
   pier: 'cais', moored: 'cais', 'prop:rede': 'cais', woodpile: 'lenha', 'prop:lenha': 'lenha', silo: 'lenha',
-  logs: 'serraria', mill: 'moinho', 'mill:water': 'moinho',
+  logs: 'serraria', mill: 'moinho', 'mill:water': 'moinho', landmark: 'templo',
 };
 /** O que não barra ninguém: rasteiras, o que anda e o que fica na água ou no ar. */
 const SOFT = /^(grass|flower|lily|reed|fish|crop:|row:|roof:|sails|rotor|wheel|bridge|animal|fauna:|folk:|yard:|wade:|moored|mist)/;
@@ -271,10 +271,15 @@ export class WalkGrid {
     return this.cost[cellOf(x, z)] === COST.crop;
   }
 
-  /** Caminho de `a` até `b` (pontos livres da peça), já alisado; null se não se ligam. */
-  path(a: V2, b: V2): V2[] | null {
+  private roomy: Uint8Array<ArrayBuffer> | undefined;
+  /** Caminho de `a` até `b` (pontos livres da peça), já alisado; null se não se ligam. `wide` foge das paredes: é o de um cortejo. */
+  path(a: V2, b: V2, wide = false): V2[] | null {
     const s = cellOf(...a), t = cellOf(...b);
     if (s < 0 || t < 0 || !this.region[s] || this.region[s] !== this.region[t]) return null;
+    if (wide) {
+      const out = this.search(s, t, this.room());
+      return out && [a, ...out, b];
+    }
     const key = s * N * N + t;
     let out = this.memo.get(key);
     if (out === undefined) {
@@ -283,6 +288,18 @@ export class WalkGrid {
       this.memo.set(key, out);
     }
     return out && [a, ...out, b];
+  }
+
+  /** Os custos com as paredes afastadas: a célula encostada numa coisa custa muito mais, e a seguinte, um pouco mais. */
+  private room() {
+    const near = (i: number, r: number) => STEPS.some(([di, dk]) => !this.cost[i + (dk * N + di) * r] && INSIDE[i + (dk * N + di) * r]);
+    return (this.roomy ??= this.cost.map((c, i) => c && c + (near(i, 1) ? 110 : near(i, 2) ? 40 : 0)));
+  }
+
+  /** O ponto está a uma célula ou mais de qualquer parede? */
+  airy(x: number, z: number) {
+    const c = cellOf(x, z);
+    return c >= 0 && this.cost[c] > 0 && this.room()[c] < this.cost[c] + 100;
   }
 
   /** Caminho que segue uma linha (a trilha do cavalo da barca, na orientação da peça): como `path`, mas cada passo longe dela custa mais. */

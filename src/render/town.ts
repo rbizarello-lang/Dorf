@@ -42,7 +42,7 @@ interface TownHost {
   wet(x: number, z: number): number;
 }
 
-interface Leg {
+export interface Leg {
   e: number;
   off: number;
 }
@@ -140,7 +140,7 @@ interface Herd extends Body {
   leaving: boolean;
 }
 
-interface Node {
+export interface Node {
   p: Placed;
   g: WalkGrid;
   region: number;
@@ -463,7 +463,7 @@ export class Town {
     return this.day && this.dark && this.lamps && (w.watch || this.hour === 'noite' || w.beat % 1 < 0.6) && this.h.has('folk:watch');
   }
 
-  private wetAt(x: number, z: number) {
+  wetAt(x: number, z: number) {
     return this.h.wet(x, z) > 0.5;
   }
 
@@ -631,6 +631,14 @@ export class Town {
     }
   }
 
+  /** Passa um cortejo: quem está ali perto para e olha enquanto ele passa. */
+  watch(x: number, z: number, far: number, inWay: (x: number, z: number) => boolean) {
+    for (const w of this.cast) {
+      if (w.phase === 'casa' || w.leaving || w.hurry || w.cargo || Math.hypot(w.x - x, w.z - z) > far || w.gaze?.joy || inWay(w.x, w.z)) continue;
+      w.gaze = { x, z, from: w.gaze?.from ?? this.time + Math.random() * 0.8, until: this.time + 1.6, joy: false };
+    }
+  }
+
   /** Quem é e o que faz agora, para o aviso de quem o acompanha com a câmera. */
   nameOf(w: Walker) {
     if (w.job === 'carreto') return w.phase === 'volta' ? 'o carreteiro que volta à oficina' : 'o carreteiro a caminho da feira';
@@ -688,7 +696,7 @@ export class Town {
   // --- Viagens ---------------------------------------------------------------------------------------------------------------------
 
   /** Tudo a que se chega a pé a partir daqui, em até `depth` peças, na ordem da distância. */
-  private explore(p: Placed, region: number, depth: number, wide = false): Node[] {
+  explore(p: Placed, region: number, depth: number, wide = false): Node[] {
     const g = this.grid(p);
     if (!g || !region) return [];
     const nodes: Node[] = [{ p, g, region, leg: null, parent: -1, depth: 0 }], seen = new Set([p.key * 256 + region]);
@@ -721,7 +729,7 @@ export class Town {
     return nodes;
   }
 
-  private legsTo(nodes: Node[], i: number): Leg[] {
+  legsTo(nodes: Node[], i: number): Leg[] {
     const out: Leg[] = [];
     for (; nodes[i].leg; i = nodes[i].parent) out.push(nodes[i].leg!);
     return out.reverse();
