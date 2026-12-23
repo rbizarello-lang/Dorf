@@ -527,6 +527,15 @@ for (const th of THEMES) {
     ok(!b.decos.some((o) => { const ax = o.x - kit.x, az = o.z - kit.z, f = ax * fx + az * fz; return o.key.startsWith('tree:') && f > 0 && f < 0.45 && Math.abs(az * fx - ax * fz) < 0.1; }), `beira: a fileira da via não tapa o kit (${seed})`);
   }
   ok(rows > 10, `beira: há alameda para conferir (${rows} peças)`);
+  // O prado primeiro: com lavoura encostada na mata e o prado do outro lado, a cerejeira ainda olha para o prado.
+  const mixed0 = [T.Field, T.Forest, T.Forest, T.Forest, T.Grass, T.Grass];
+  for (const seed of [5, 81, 640, 7777, 52001, 31337]) {
+    const kit = buildTile(mixed0, seed, ori0, { ...base, eggs: [{ id: 's', kit: 'cerejeira-milenar', where: 'beira', scale: 1.7, size: 0.1 }] }).decos.find((d) => d.key === 'egg:cerejeira-milenar')!;
+    const fx = Math.cos(kit.ry), fz = -Math.sin(kit.ry);
+    let first = -1;
+    for (let t = 0; t < 1.6 && first < 0; t += 0.02) { const s = mixed0[sectorOf(kit.x + fx * t, kit.z + fz * t)]; if (s !== T.Forest) first = s; }
+    ok(first === T.Grass, `beira: com prado na peça, o kit olha para ele e não para a lavoura (${seed})`);
+  }
   // Espécie de beira (`forest[].rim`): a cerejeira do Oriente some do miolo da mata e aparece na franja.
   const share = (edges: number[]) => {
     let n = 0, all = 0;

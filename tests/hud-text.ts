@@ -327,10 +327,10 @@ ok(guideWanted(null, false, true) && !guideWanted('1', false, true) && !guideWan
       hints.set(h, e.id);
       ok(h.length >= 12 && h.length <= 110 && !/\d/.test(h) && h.endsWith('.') && (h.match(/[.!?]/g) ?? []).length === 1, `${th.id}/${e.id}: a pista é uma frase curta sem números ("${h}")`);
       ok(!h.toLowerCase().includes(e.name.toLowerCase()), `${th.id}/${e.id}: a pista não diz o nome`);
-      // Terreno citado na pista tem de ser deste tema: o prado do Oriente é "Colina", não "Campo".
+      // Terreno citado na pista tem de ser deste tema: o prado do Oriente é "Colina", não "Campo". Tirados os nomes do tema, não sobra maiúscula no meio da frase.
       const rest = th.terrainNames.reduce((t, name) => t.replaceAll(name, ''), h);
-      const alien = THEMES.flatMap((o) => o.terrainNames).find((t) => !th.terrainNames.includes(t) && new RegExp(`(^|[^\\p{L}])${t}([^\\p{L}]|$)`, 'u').test(rest));
-      ok(!alien, `${th.id}/${e.id}: a pista cita o terreno "${alien}", que este tema não tem ("${h}")`);
+      const alien = rest.slice(1).match(/\p{Lu}\p{L}*/u)?.[0];
+      ok(!alien, `${th.id}/${e.id}: a pista cita "${alien}", que não é terreno deste tema ("${h}")`);
     }
   }
   ok(n >= 15, 'os temas têm segredos para conferir');
