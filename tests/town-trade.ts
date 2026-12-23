@@ -85,6 +85,8 @@ assert(canals > 100 && kept > 100, `canais de menos para provar a regra (${canal
 
 // --- O caminho na margem, a barca e a carga, em partidas da Holanda -------------------------------------------------------------------
 const lib = new Lib();
+const knocks = new Map<string, number>();
+let horse = 0, meet = 0, crossed = 0, close = 9;
 let tracks = 0, seams = 0, sailed = 0, turns = 0, landed = 0, given = 0, carted = 0, sold = 0, unlike = 0, followed = 0;
 const goods = new Set<string>();
 for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) {
@@ -144,7 +146,7 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
   life.towChains = () => chains;
   life.riverMiddle = (p, a, b) => {
     const c = Math.cos((p.rot * Math.PI) / 3), s = Math.sin((p.rot * Math.PI) / 3);
-    return riverAxis(p.def, p.def.edges.map((t) => (t === T.Water ? 0.19 : 0)), (a - p.rot + 6) % 6, (b - p.rot + 6) % 6).map(([x, z]) => [x * c - z * s, x * s + z * c]);
+    return riverAxis(p.def, p.def.edges.map((t) => (t === T.Water ? 0.19 : 0)), a < 0 ? -1 : (a - p.rot + 6) % 6, b < 0 ? -1 : (b - p.rot + 6) % 6).map(([x, z]) => [x * c - z * s, x * s + z * c]);
   };
   const town = life.town!, tow = life.tow!, mid = new THREE.Vector2();
   for (const p of board.list) mid.add(new THREE.Vector2(hexToWorld(p.q, p.r).x, hexToWorld(p.q, p.r).z).divideScalar(board.list.length));
@@ -160,6 +162,16 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
     const o = hexToWorld(q, r), a = (p.rot * Math.PI) / 3;
     return e((x - o.x) * Math.cos(a) + (z - o.z) * Math.sin(a), (z - o.z) * Math.cos(a) - (x - o.x) * Math.sin(a));
   };
+  /** A coisa em que o ponto entra, pela pegada dela na altura das pernas. */
+  const under = (x: number, z: number) => {
+    const [q, r] = worldToHex(x, z), p = board.tiles.get(hkey(q, r)), g = p && grounds.get(p.key);
+    if (!p || !g) return undefined;
+    const o = hexToWorld(q, r), a = (p.rot * Math.PI) / 3, lx = (x - o.x) * Math.cos(a) + (z - o.z) * Math.sin(a), lz = (z - o.z) * Math.cos(a) - (x - o.x) * Math.sin(a);
+    return g.things.find((d) => {
+      const f = d.key.startsWith('gate:') ? null : lib.foot(d.key), c = Math.cos(d.ry), s = Math.sin(d.ry), dx = lx - d.x, dz = lz - d.z;
+      return !!f && dx * c - dz * s > f[0] * d.sx && dx * c - dz * s < f[1] * d.sx && dx * s + dz * c > f[2] * d.sz && dx * s + dz * c < f[3] * d.sz;
+    })?.key;
+  };
   tow.onLand = ((was) => (p, x, z) => (landed++, was(p, x, z)))(tow.onLand);
   const last = new Map<object, number[]>(), dirs = new Map<object, number>(), carts = new Set<object>(), carrying = new Map<object, string>();
   for (let t = 0; t < 240; t += 1 / 20) {
@@ -172,6 +184,16 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
         assert(Math.hypot(l[2] - o.hx, l[3] - o.hz) < 0.03, `o cavalo saltou ${Math.hypot(l[2] - o.hx, l[3] - o.hz).toFixed(3)}`);
         sailed += Math.hypot(l[0] - o.x, l[1] - o.z);
         if (dirs.get(o) !== o.dir) turns++;
+      }
+      horse++;
+      const into = under(o.hx, o.hz);
+      if (into) knocks.set(into, (knocks.get(into) ?? 0) + 1);
+      // O barco que cruza a barca passa pelo lado da água: do outro está a corda.
+      for (const m of life.movers) if (m.boat && Math.hypot(m.x - o.x, m.z - o.z) < 0.12) {
+        meet++;
+        const l = Math.hypot(o.hx - o.x, o.hz - o.z), over = ((m.x - o.x) * (o.hx - o.x) + (m.z - o.z) * (o.hz - o.z)) / l;
+        if (over > 0) crossed++;
+        close = Math.min(close, Math.hypot(m.x - o.x, m.z - o.z));
       }
       last.set(o, [o.x, o.z, o.hx, o.hz]);
       dirs.set(o, o.dir);
@@ -220,10 +242,54 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
   for (let t = 0; t < 90; t += 1 / 20) life.update(1 / 20, 20);
   assert(town.cast.filter((w) => w.cargo).length === 0, 'ainda há carga na rua no fundo da noite');
 }
+console.log(`cavalo dentro de ${[...knocks].map(([k, n]) => `${k} ${n}`).join(', ') || 'nada'}; ${meet} encontros com outros barcos, ${crossed} do lado da corda, o mais perto a ${close.toFixed(3)}`);
+assert([...knocks.values()].reduce((x, y) => x + y, 0) < horse * 0.002, 'o cavalo atravessa coisas');
+assert(meet > 100 && crossed < meet * 0.1 && close > 0.05, 'barco por cima da barca puxada');
 console.log(`${canals} canais conferidos, ${kept} vezes o canal cresceu na mesma margem; ${tracks} peças com caminho, ${seams} emendas, ${unlike} enfeites fora do caminho | barca ${sailed.toFixed(0)} de percurso, ${turns} voltas, ${landed} desembarques | ${given} entregas (${[...goods].join(', ')}), ${carted} carrinhos, ${sold} vendas`);
 assert(tracks > 6 && seams > 3 && sailed > 10 && turns > 0 && landed > 0, 'a barca quase não andou');
 assert(followed > 0);
 assert(given > 20 && goods.size === 3 && carted > 0 && sold > 0, 'a cadeia dos ofícios não fecha');
+
+// Peças sorteadas de canal entre prado e lavoura (nas partidas elas são raras): o morro do prado não cobre a terra batida, e o celeiro que a
+// Paisagem viva ergue não nasce em cima dela.
+{
+  lib.applyTheme(holanda);
+  const rnd = mulberry32(77), soaked = new Set<string>();
+  let mounds = 0, barns = 0, top = -1;
+  for (let n = 0; n < 500; n++) {
+    const b = 1 + Math.floor(rnd() * 5), edges = Array.from({ length: 6 }, (_, i) => (i === 0 || i === b ? T.Water : rnd() < 0.5 ? T.Field : T.Grass)), seed = Math.floor(rnd() * 2 ** 31);
+    // As quatro larguras que o rio tem no jogo.
+    const widths = edges.map((t) => (t === T.Water ? [0.13, 0.19, 0.25, 0.36][Math.floor(rnd() * 4)] : 0)), side = rnd() < 0.5 ? 1 : -1;
+    const tile = buildTile(edges, seed, holanda, { detail: 1, houses: lib.houseMeta, continuous: true, widths, tier: 3, tow: { a: 0, b, side } }), { pts } = tile.towpath!;
+    // Em terra também entre os pontos: na curva fechada, o lado de dentro é uma ponta estreita entre dois braços do rio.
+    const e = waterReach(edges, seed, widths)!;
+    for (let k = 1; k < pts.length; k++) for (let j = 0; j < 10; j++) {
+      const x = pts[k - 1][0] + ((pts[k][0] - pts[k - 1][0]) * j) / 10, z = pts[k - 1][1] + ((pts[k][1] - pts[k - 1][1]) * j) / 10;
+      if (e(x, z) < 0.03) soaked.add(`${n}: borda ${b} lado ${side} larguras ${widths[0]} e ${widths[b]}`);
+    }
+    const [m0, m1] = tile.mound ?? [0, 0], { pos } = tile;
+    mounds += +!!tile.mound;
+    for (const [x, z] of pts) for (let i = m0; i < m1; i += 9) {
+      const s = [0, 3, 6].map((k) => {
+        const p = i + k, q = i + ((k + 3) % 9);
+        return (pos[q] - pos[p]) * (z - pos[p + 2]) - (pos[q + 2] - pos[p + 2]) * (x - pos[p]);
+      });
+      if (!s.every((v) => v > 1e-9) && !s.every((v) => v < -1e-9)) continue;
+      // A barra do morro entra rente, por baixo do chão; o que não pode é aparecer por cima da terra batida.
+      const y = (s[1] * pos[i + 1] + s[2] * pos[i + 4] + s[0] * pos[i + 7]) / (s[0] + s[1] + s[2]);
+      top = Math.max(top, y);
+    }
+    developBuild(tile, edges, [3, 3, 3, 3, 3, 3]);
+    for (const d of tile.decos) if (d.key.startsWith('barn')) {
+      barns++;
+      for (const [x, z] of pts) assert(Math.hypot(d.x - x, d.z - z) > 0.12, `peça ${n}: celeiro no caminho`);
+    }
+  }
+  console.log(`peças sorteadas: ${mounds} com morro, até ${top.toFixed(4)} sobre o caminho; ${barns} celeiros`);
+  assert.equal([...soaked].join(', '), '', 'o caminho atravessa a água');
+  assert(top < 0.005, 'o morro cobre a terra batida');
+  assert(mounds > 8 && barns > 20, 'peças de menos para provar');
+}
 
 // Em todos os temas: com o elenco ligado, nenhum andarilho antigo da estrada (eles andam na velocidade do veículo).
 for (const theme of THEMES) {
