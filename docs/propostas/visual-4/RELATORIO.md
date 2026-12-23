@@ -181,7 +181,7 @@ Prancha: `inverno.jpg` (antes à esquerda: de dia, de perto e na hora dourada).
 
 Tentado e descartado: entorno mais escuro que a ilha (virava marrom-vinho de fim de tarde).
 
-**Oriente.** As montanhas saíam do mar com um disco branco de borda recortada, o véu do pé. Com `relief.range.shore`, a linha d'água volta à cor do mar, com rocha molhada, um fio de espuma e uma bruma rala acima. Sem malha nem leitura de textura nova; ao luar fica como era. As telhas cinza passam a variar do prateado ao fuligem, com uma casa ou outra de tábua ou casca nas ruas de trás. Tentado e descartado: mais telhados castanhos, que tiravam a cor dominante da vila.
+**Oriente.** As montanhas saíam do mar com um disco branco de borda recortada, o véu do pé. Com `relief.range.shore`, a linha d'água volta à cor do mar, com rocha molhada, um fio de espuma e uma bruma rala acima. Sem malha nem leitura de textura nova; ao luar fica como era. As telhas cinza passam a variar do prateado ao fuligem, com uma casa ou outra de tábua ou casca de cedro nas ruas de trás. Tentado e descartado: mais telhados castanhos, que tiravam a cor dominante da vila.
 
 **Conserto no caminho** (PR 307): a poça da chuva apagava as faixas das tulipas, a água do arrozal e o gelo escuro; ver a invariante 9.
 

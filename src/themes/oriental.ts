@@ -30,7 +30,7 @@ const HOUSES_BEFORE: HouseKind[] = [
 // a telha quase preta fazia da vila uma mancha.
 const SUGI = ['#765a44', '#6a513d', '#84685a', '#66503d', '#72593f', '#ece4d0'];
 // A telha cinza de forno domina, mas vai da prateada à escura de fuligem, para a vila não ser uma massa só. Nas ruas de trás, uma
-// casa ou outra cobre com tábua de cedro (itabuki) ou casca de hinoki (hiwadabuki), castanha. Seis cores em cada lista: a cor sai
+// casa ou outra cobre com tábua ou casca de cedro (itabuki, sugikawabuki), castanha. Seis cores em cada lista: a cor sai
 // por índice, e o tamanho mudaria a casa sorteada. Mais castanho que isto tira a cor dominante da vila (`tests/legibility.ts`).
 const KAWARA = ['#8592a4', '#adb7c2', '#616c7c', '#7f8c9e', '#9da7b1', '#6d7b8e'];
 const BACK_STREET = ['#7f8c9e', '#7f6f63', '#616c7c', '#a7b3c0', '#8592a4', '#939fae'];
@@ -120,7 +120,7 @@ export const oriental: Theme = {
   trunk: '#4e3a30',
   treesPerSector: [4, 7],
   // Japão de Edo (decisão D3 do estudo da arquitetura): a rua de casas de comerciante. Madeira escura de cedro, reboco de terra
-  // e a telha cinza de forno numa cor só; o vermelhão fica no santuário e no pagode. Na primeira era, a aldeia é de colmo.
+  // e a telha cinza de forno, de vários tons; o vermelhão fica no santuário e no pagode. Na primeira era, a aldeia é de colmo.
   houses: housesWith(SUGI, KAWARA, BACK_STREET, NAGAYA),
   // Antes do acerto de tom: a telha cinza-azulada em todas as casas e o véu claro fechado no pé das montanhas.
   tomBefore: { houses: housesWith(SUGI, KAWARA_GRAY), relief: { ...RELIEF, range: { ...RELIEF.range!, shore: false } } },

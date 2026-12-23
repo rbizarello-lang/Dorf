@@ -502,7 +502,6 @@ const tintedShadow = Fn(([shadow]: [N]) => {
 /** A sombra que os materiais recebem; a escolha acontece quando o shader é montado, depois de o `main.ts` decidir o `?arte`. */
 const shadowWithClouds = ((shadow: N) => ((arteBuild.compiled ? tintedShadow : plainShadow) as unknown as (s: N) => N)(shadow)) as unknown as () => THREE.Node;
 
-/** Cordilheira do entorno (`Theme.relief.range`, `rangeLayer.ts`): cores e cotas dos andares da montanha; o World as põe ao trocar de tema. */
 /** O que o mar do entorno e o pé dos maciços leem juntos (`makeVoidMaterial` e `makeRangeMaterial`): a hora e o raio movem os dois. */
 const OPEN_SEA = {
   bg: uniform(new THREE.Color()),
@@ -513,6 +512,7 @@ const OPEN_SEA = {
   seaDim: uniform(1),
 };
 
+/** Cordilheira do entorno (`Theme.relief.range`, `rangeLayer.ts`): cores e cotas dos andares da montanha; o World as põe ao trocar de tema. */
 export const RANGE = {
   forest: uniform(new THREE.Color('#3f5a3c')),
   /** Segunda cor de mata, em manchas largas (a folhagem de outono); igual à primeira nos temas que não a pedem. */
@@ -538,15 +538,15 @@ export const RANGE = {
   moonTint: uniform(new THREE.Color(0.7, 0.96, 1.65)),
 };
 
+/** Quanto da cor do mar do entorno é iluminada e quanto é própria (o pé dos maciços no mar usa as mesmas). */
+const SEA_LIT = 0.72;
+const SEA_EMIT = 0.2;
+
 /**
  * Material dos maciços da cordilheira: os andares saem da COTA DO MUNDO (mata no pé, pasto, rocha e neve), não do molde, então o
  * maciço que encolhe perto do tabuleiro vira um morro de mata e o gigante do fundo fica com a neve: a linha da neve é a mesma em
  * toda a serra. Faces íngremes mostram a rocha em qualquer cota. Facetado de leve (a normal mistura faceta e campo); recebe a sombra das nuvens.
  */
-/** Quanto da cor do mar do entorno é iluminada e quanto é própria (o pé dos maciços no mar usa as mesmas). */
-const SEA_LIT = 0.72;
-const SEA_EMIT = 0.2;
-
 /** Quanto da normal da cordilheira é a do campo (o resto é a da faceta). */
 const RANGE_SMOOTH = 0.6;
 
