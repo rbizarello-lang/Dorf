@@ -1323,6 +1323,19 @@ export class Town {
     return p ? { p, at: this.inTile(p, ux, uz) } : null;
   }
 
+  /** O ponto do mundo é chão livre? Fora do mapa, não; null = a grade da peça foi pedida e ainda vem (`parade.ts`). */
+  openAt(x: number, z: number): boolean | null {
+    const s = this.spot(x, z), g = s && this.grid(s.p);
+    if (!s) return false;
+    if (!g && this.grounds.has(s.p.key)) return null;
+    // Na beira da peça a célula cai do lado de fora: vale a de dentro.
+    return g?.open(s.at[0] * 0.96, s.at[1] * 0.96) ?? true;
+  }
+
+  onMap(x: number, z: number) {
+    return !!this.spot(x, z);
+  }
+
   /** O ponto do mundo está livre na grade da peça dele? Sem grade, vale como livre. */
   private clear2(x: number, z: number): boolean {
     const s = this.spot(x, z);

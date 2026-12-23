@@ -69,7 +69,7 @@ function setup(seed: number) {
     }
     return null;
   };
-  return { board, life, under, reach, local };
+  return { board, life, under, reach, local, grounds };
 }
 /** Onde cada figura foi desenhada: [kit, x, z, escala]. */
 const drawn = (life: Life) => ['parade:barca', 'folk:estandarte', 'folk:sacerdote', 'folk:carregador', 'folk:oferenda'].flatMap((key) => {
@@ -78,7 +78,7 @@ const drawn = (life: Life) => ['parade:barca', 'folk:estandarte', 'folk:sacerdot
 });
 
 let walks = 0, arrived = 0, back = 0, samples = 0, watched = 0;
-const bad = new Map<string, number>(), seeds = (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number);
+const bad = new Map<string, number>(), seeds = (process.env.TOWN_SEEDS ?? '42,7,5').split(',').map(Number);
 for (const seed of seeds) {
   const { life, under, local, reach } = setup(seed);
   let was: Parade | null = null, last = new Map<string, { x: number; z: number; k: number }>(), rest = 0, phase = '';
@@ -124,6 +124,8 @@ console.log(`cortejo: ${walks} saídas, ${arrived} chegadas ao rio, ${back} volt
 assert(walks >= seeds.length && arrived >= seeds.length && back > 0, 'o cortejo quase não saiu');
 assert(watched >= 3, 'ninguém para para ver o cortejo');
 assert(hits / samples < 0.01, 'gente do cortejo dentro das coisas');
+const off = [...bad].filter(([k]) => k.endsWith('fora do mapa')).map((e) => e.join(' '));
+assert(!off.length, `gente do cortejo fora do mapa: ${off.join(', ')}`);
 
 // Noite e chuva: quem está no caminho volta, e nenhum outro sai enquanto durar.
 for (const why of ['noite', 'chuva']) {
@@ -139,6 +141,41 @@ for (const why of ['noite', 'chuva']) {
   for (let t = 0; t < 200 && life.parade!.now; t += 0.1) life.update(0.1, 6);
   assert.equal(life.parade!.now, null, `${why}: o cortejo não chegou ao templo`);
   if (why === 'noite') for (let t = 0; t < 120; t += 0.1) life.update(0.1, 6), assert.equal(life.parade!.now, null, 'saiu cortejo de noite');
+}
+// O mapa muda com o cortejo na rua. O desfazer traz as peças em folha: ele segue pelo mesmo caminho, e só some se uma peça do caminho saiu.
+{
+  const { life, grounds, local } = setup(seeds[0]), go = (s: number) => {
+    for (let t = 0; t < s; t += 0.1) life.update(0.1, 6);
+  };
+  while (!life.parade!.now || life.parade!.now.s < 1.4) go(0.5);
+  const o = life.parade!.now!, { board } = setup(seeds[0]);
+  life.sync(board);
+  assert(!o.leaving && o.path.every(({ p }) => board.tiles.get(p.key) === p), 'desfazer uma jogada longe apagou o cortejo');
+  // Algo novo ao lado do caminho: a fila afina ali, aos poucos. No meio dele (virada de era, que só avisa que tudo mudou): o cortejo some.
+  const ahead = o.path.find((m, i) => o.cum[i] > 2 && m.fit > 0.95 && Math.hypot(...m.at) < 0.6)!, g = grounds.get(ahead.p.key)!, k = o.path.indexOf(ahead);
+  const next = o.path[k + 1], l = Math.hypot(next.at[0] - ahead.at[0], next.at[1] - ahead.at[1]), put = (side: number) => {
+    const x = ahead.at[0] - ((next.at[1] - ahead.at[1]) / l) * side, z = ahead.at[1] + ((next.at[0] - ahead.at[0]) / l) * side;
+    return { key: 'rock', x, z, ry: 0, sx: 0.5, sz: 0.5 };
+  };
+  assert(local(ahead.x, ahead.z)!.p.key === ahead.p.key);
+  const things = [...g.things];
+  g.things.push(put(0.08));
+  life.setGround(ahead.p.key, g);
+  go(0.1);
+  assert(ahead.fit < 0.8 && ahead.room > ahead.fit + 0.1 && !o.leaving, `a pedra ao lado não afinou a fila (${ahead.fit.toFixed(2)}, ${ahead.room.toFixed(2)})`);
+  go(4);
+  assert(Math.abs(ahead.room - ahead.fit) < 0.01, 'a fila não chegou à medida nova');
+  g.things.splice(0, Infinity, ...things, put(0));
+  life.refit();
+  go(0.3);
+  assert(o.leaving, 'o cortejo atravessa o que nasceu no caminho');
+}
+{
+  const { life, board } = setup(seeds[0]);
+  while (!life.parade!.now) life.update(0.1, 6);
+  board.tiles.delete(life.parade!.now.path.at(-1)!.p.key);
+  life.sync(board);
+  assert(life.parade!.now.leaving, 'o cortejo ficou numa peça que saiu');
 }
 assert.equal(FILE.filter((o) => o.kind === 'carregador').length, 8);
 // Tema sem o campo: nenhum kit e nenhum cortejo.

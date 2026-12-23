@@ -271,13 +271,14 @@ export class WalkGrid {
     return this.cost[cellOf(x, z)] === COST.crop;
   }
 
-  private roomy: Uint8Array<ArrayBuffer> | undefined;
-  /** Caminho de `a` até `b` (pontos livres da peça), já alisado; null se não se ligam. `wide` foge das paredes: é o de um cortejo. */
-  path(a: V2, b: V2, wide = false): V2[] | null {
+  private roomy = new Map<number, Uint8Array<ArrayBuffer>>();
+  /** Caminho de `a` até `b` (pontos livres da peça), já alisado; null se não se ligam. `rim` foge das paredes, que é o de um cortejo: um bit por
+   * borda da peça que dá para fora do mapa e conta como parede. */
+  path(a: V2, b: V2, rim?: number): V2[] | null {
     const s = cellOf(...a), t = cellOf(...b);
     if (s < 0 || t < 0 || !this.region[s] || this.region[s] !== this.region[t]) return null;
-    if (wide) {
-      const out = this.search(s, t, this.room());
+    if (rim !== undefined) {
+      const out = this.search(s, t, this.room(rim));
       return out && [a, ...out, b];
     }
     const key = s * N * N + t;
@@ -291,15 +292,22 @@ export class WalkGrid {
   }
 
   /** Os custos com as paredes afastadas: a célula encostada numa coisa custa muito mais, e a seguinte, um pouco mais. */
-  private room() {
-    const near = (i: number, r: number) => STEPS.some(([di, dk]) => !this.cost[i + (dk * N + di) * r] && INSIDE[i + (dk * N + di) * r]);
-    return (this.roomy ??= this.cost.map((c, i) => c && c + (near(i, 1) ? 110 : near(i, 2) ? 40 : 0)));
+  private room(rim: number) {
+    let out = this.roomy.get(rim);
+    if (out) return out;
+    const near = (i: number, r: number) => STEPS.some(([di, dk]) => {
+      const m = i + (dk * N + di) * r;
+      return !this.cost[m] && (INSIDE[m] || (rim >> sectorOf(...at(m))) & 1);
+    });
+    out = this.cost.map((c, i) => c && c + (near(i, 1) ? 110 : near(i, 2) ? 40 : 0));
+    this.roomy.set(rim, out);
+    return out;
   }
 
   /** O ponto está a uma célula ou mais de qualquer parede? */
-  airy(x: number, z: number) {
+  airy(x: number, z: number, rim: number) {
     const c = cellOf(x, z);
-    return c >= 0 && this.cost[c] > 0 && this.room()[c] < this.cost[c] + 100;
+    return c >= 0 && this.cost[c] > 0 && this.room(rim)[c] < this.cost[c] + 100;
   }
 
   /** As portas dos templos da peça (o marco do tema e o Centro da vila): o ponto diante da fachada, que é o +Z do kit. */

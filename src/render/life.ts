@@ -814,6 +814,12 @@ export class Life {
     this.parade?.touch(key);
   }
 
+  /** O que barra o caminho numa peça (ou em todas) mudou de forma sem ela ser refeita: virada de era, monumento, maravilha. */
+  refit(key?: number) {
+    this.town?.refit(key);
+    this.parade?.touch(key);
+  }
+
   /** O que o tema dá ao elenco: as camisas, o bicho que o pastor leva e as cores dele. */
   private castTown(th: Theme) {
     if (!this.town) return;

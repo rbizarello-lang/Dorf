@@ -30,11 +30,15 @@ interface ParadeHost {
   explore(p: Placed, region: number, depth: number, wide?: boolean): Node[];
   legsTo(nodes: Node[], i: number): Leg[];
   wetAt(x: number, z: number): boolean;
+  /** O ponto do mundo é chão livre? Fora do mapa, não. Null = a grade daquela peça ainda vem. */
+  openAt(x: number, z: number): boolean | null;
+  /** Há peça debaixo do ponto do mundo? */
+  onMap(x: number, z: number): boolean;
   /** Quem está na rua a até `far` do ponto para e olha, menos quem `inWay` diz que está no caminho. */
   watch(x: number, z: number, far: number, inWay: (x: number, z: number) => boolean): void;
 }
 
-/** Um ponto do caminho: o mundo, a peça e o ponto nela, e quanto da largura da fila cabe ali (0 a 1). */
+/** Um ponto do caminho: o mundo, a peça e o ponto nela, e quanto da largura da fila cabe ali (0 a 1): `fit` é a medida, `room` anda até ela aos poucos. */
 interface Step {
   x: number;
   y: number;
@@ -42,6 +46,7 @@ interface Step {
   p: Placed;
   at: V2;
   room: number;
+  fit: number;
 }
 
 export interface Parade {
@@ -102,13 +107,19 @@ export class Procession {
   sync(board: Board) {
     this.board = board;
     this.plan = null;
-    // Peça desfeita no meio do caminho: o cortejo some.
-    if (this.now?.path.some(({ p }) => board.tiles.get(p.key)?.def !== p.def)) this.now.leaving = true;
+    // O desfazer traz peças novas em folha (`Town.sync`): o cortejo só some se uma do caminho saiu ou mudou.
+    for (const o of this.now?.path ?? []) {
+      const n = board.tiles.get(o.p.key);
+      if (n && n.rot === o.p.rot && n.def.seed === o.p.def.seed) o.p = n;
+      else this.now!.leaving = true;
+    }
   }
 
-  /** A peça foi refeita: o caminho nela é conferido e a altura lida de novo. */
-  touch(key: number) {
-    if (this.now) this.stale.add(key);
+  /** A peça foi refeita, ou o que há nela mudou de forma (sem `key`, em todas): o caminho é conferido e a altura lida de novo. */
+  touch(key?: number) {
+    if (!this.now) return;
+    if (key !== undefined) this.stale.add(key);
+    else for (const { p } of this.now.path) this.stale.add(p.key);
   }
 
   update(dt: number, focus: { x: number; z: number; dist: number }) {
@@ -118,7 +129,7 @@ export class Procession {
       if (!this.asleep && (this.rest -= dt) <= 0) this.launch(focus);
       return;
     }
-    for (const key of this.stale) this.recheck(o, key);
+    if (this.stale.size) this.recheck(o);
     this.step(o, dt);
   }
 
@@ -136,18 +147,19 @@ export class Procession {
     if (plan && goal) {
       const path = this.trace(plan.p, plan.start, this.h.legsTo(plan.nodes, goal.i), goal.at);
       if (!path) return;
-      const tight = path.filter((o) => o.room < 0.5).length / path.length, long = path.length * STEP;
-      const score = long < FILE_LONG + 0.5 || tight > 0.16 ? 0 : (Math.min(4, long) - Math.max(0, long - 4) * 0.6) * (1 - 6 * tight);
+      const tight = narrow(path), long = path.length * STEP;
+      const score = long < FILE_LONG + 0.5 || tight > TIGHT || this.edgy(path) ? 0 : (Math.min(4, long) - Math.max(0, long - 4) * 0.6) * (1 - 6 * tight);
       if (score > plan.top) (plan.top = score), (plan.best = path);
       return;
     }
+    const path = plan?.best;
+    // Medido de novo com as peças dos lados já prontas: enquanto falta a grade de alguma, espera.
+    if (path && !this.measure(path)) return;
     this.plan = null;
     this.rest = 1.5;
-    const path = plan?.best;
-    if (!path?.every(({ p }) => this.board!.tiles.get(p.key) === p)) return;
-    const cum = [0];
-    for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z));
-    this.now = { path, cum, s: 0, dir: 1, phase: 'ida', wait: 0, pace: 1, turn: 0, vis: 1, leaving: false };
+    if (!path?.every(({ p }) => this.board!.tiles.get(p.key) === p) || narrow(path) > TIGHT || this.edgy(path)) return;
+    for (const o of path) o.room = o.fit;
+    this.now = { path, cum: lengths(path), s: 0, dir: 1, phase: 'ida', wait: 0, pace: 1, turn: 0, vis: 1, leaving: false };
   }
 
   /** Um templo por vez, a partir do mais perto de quem olha, e as margens aonde se chega dele por passagens largas. */
@@ -180,7 +192,7 @@ export class Procession {
     let at = start;
     for (let k = 0; k <= legs.length; k++) {
       const g = this.h.grid(p), leg = legs[k];
-      const to = leg ? gatePoint((leg.e - p.rot + 6) % 6, leg.off, 0.94) : goal, pts = g?.path(at, to, true);
+      const to = leg ? gatePoint((leg.e - p.rot + 6) % 6, leg.off, 0.94) : goal, pts = g?.path(at, to, this.rim(p));
       if (!g || !pts) return null;
       for (let i = 0; i < pts.length; i++) {
         const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / STEP));
@@ -197,8 +209,8 @@ export class Procession {
       const a = out[i - 1], b = out[i + 1], o = out[i];
       if (a.p !== o.p || b.p !== o.p) continue;
       const at: V2 = [(a.at[0] + 2 * o.at[0] + b.at[0]) / 4, (a.at[1] + 2 * o.at[1] + b.at[1]) / 4];
-      const g = this.h.grid(o.p)!;
-      if (g.airy(...at) || (g.open(...at) && !g.airy(...o.at))) o.at = at;
+      const g = this.h.grid(o.p)!, rim = this.rim(o.p);
+      if (g.airy(...at, rim) || (g.open(...at) && !g.airy(...o.at, rim))) o.at = at;
     }
     for (const o of out) [o.x, o.y, o.z] = this.h.world(o.p, o.at);
     this.measure(out);
@@ -207,30 +219,49 @@ export class Procession {
 
   private put(out: Step[], p: Placed, at: V2) {
     const [x, y, z] = this.h.world(p, at), last = out[out.length - 1];
-    if (!last || Math.hypot(x - last.x, z - last.z) > 1e-3) out.push({ x, y, z, p, at, room: 1 });
+    if (!last || Math.hypot(x - last.x, z - last.z) > 1e-3) out.push({ x, y, z, p, at, room: 1, fit: 1 });
   }
 
-  /** Quanto da largura da fila cabe em cada ponto; onde aperta, ela afina aos poucos. */
-  private measure(path: Step[]) {
+  /** As bordas da peça (na orientação de origem, um bit cada) que dão para fora do mapa: são parede. */
+  private rim(p: Placed): number {
+    return DIRS.reduce((bits, [q, r], e) => (this.board!.tiles.has(hkey(p.q + q, p.r + r)) ? bits : bits | (1 << ((e - p.rot + 6) % 6))), 0);
+  }
+
+  /** Quanto da largura da fila cabe em cada ponto; onde aperta, ela afina aos poucos. False = falta a grade de alguma peça do lado. */
+  private measure(path: Step[]): boolean {
+    let ready = true;
     for (let i = 0; i < path.length; i++) {
-      const o = path[i], a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], g = this.h.grid(o.p), l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-      // A normal vem do mundo; na peça ela gira de volta.
-      const r = (-o.p.rot * Math.PI) / 3, nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, ux = nx * Math.cos(r) - nz * Math.sin(r), uz = nx * Math.sin(r) + nz * Math.cos(r);
-      const clear = (f: number) => !g || [-1, 1].every((s) => free(g, o.at[0] + ux * s * f * PARADE.wide, o.at[1] + uz * s * f * PARADE.wide));
-      for (o.room = 0; o.room < 0.99 && clear(o.room + 0.2); ) o.room += 0.2;
+      const o = path[i], a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const nx = (-(b.z - a.z) / l) * PARADE.wide, nz = ((b.x - a.x) / l) * PARADE.wide;
+      const clear = (f: number) => [-1, 1].every((s) => {
+        const free = this.h.openAt(o.x + nx * s * f, o.z + nz * s * f);
+        if (free === null) ready = false;
+        return free ?? true;
+      });
+      for (o.fit = 0; o.fit < 0.99 && clear(o.fit + 0.2); ) o.fit += 0.2;
     }
-    for (let k = 1; k < path.length; k++) path[k].room = Math.min(path[k].room, path[k - 1].room + 0.12);
-    for (let k = path.length - 2; k >= 0; k--) path[k].room = Math.min(path[k].room, path[k + 1].room + 0.12);
+    for (let k = 1; k < path.length; k++) path[k].fit = Math.min(path[k].fit, path[k - 1].fit + 0.12);
+    for (let k = path.length - 2; k >= 0; k--) path[k].fit = Math.min(path[k].fit, path[k + 1].fit + 0.12);
+    return ready;
   }
 
-  private recheck(o: Parade, key: number) {
-    const mine = o.path.filter(({ p }) => p.key === key);
-    if (!mine.length) return void this.stale.delete(key);
-    const g = this.h.grid(mine[0].p);
-    if (!g) return;
-    this.stale.delete(key);
-    if (mine.some(({ at }) => !free(g, ...at))) o.leaving = true;
-    for (const m of mine) [, m.y] = this.h.world(m.p, m.at);
+  /** O varal da barca não afina nem dobra: um caminho em que um canto dele passaria por fora do mapa não serve. */
+  private edgy(path: Step[]) {
+    const way = { path, cum: lengths(path) }, total = way.cum[path.length - 1];
+    for (let d = 0; d < total - BARQUE_BACK; d += STEP) {
+      const a = this.along(way, d - 0.12), b = this.along(way, d + 0.12), m = this.along(way, d), h = Math.atan2(b.z - a.z, b.x - a.x), c = Math.cos(h), s = Math.sin(h);
+      if ([-1, 1].some((f) => [-1, 1].some((r) => !this.h.onMap(m.x + c * f * POLE[0] - s * r * POLE[1], m.z + s * f * POLE[0] + c * r * POLE[1])))) return true;
+    }
+    return false;
+  }
+
+  /** Alguma peça mudou: mede o caminho de novo quando todas as grades estiverem prontas; se o meio fechou ou apertou demais, o cortejo some. */
+  private recheck(o: Parade) {
+    const free = o.path.map((m) => this.h.openAt(m.x, m.z));
+    if (!this.measure(o.path) || free.includes(null)) return;
+    if (free.includes(false) || narrow(o.path) > TIGHT * 1.5 || this.edgy(o.path)) o.leaving = true;
+    for (const m of o.path) if (this.stale.has(m.p.key)) [, m.y] = this.h.world(m.p, m.at);
+    this.stale.clear();
   }
 
   // --- Marcha ----------------------------------------------------------------------------------------------------------------------
@@ -238,6 +269,7 @@ export class Procession {
   private step(o: Parade, dt: number) {
     o.vis = Math.max(0, Math.min(1, o.vis + (o.leaving ? -dt : dt) * 0.8));
     if (o.leaving && o.vis <= 0) return this.end();
+    for (const m of o.path) m.room += Math.max(-dt * 0.3, Math.min(dt * 0.3, m.fit - m.room));
     const total = o.cum[o.cum.length - 1], head = this.at(o, o.s);
     // Noite, chuva ou areia: volta para o templo de onde estiver.
     if (o.phase !== 'volta' && (this.asleep || this.h.wetAt(head.x, head.z))) this.back(o);
@@ -280,7 +312,7 @@ export class Procession {
     return { ...m, heading: Math.atan2(b.z - a.z, b.x - a.x), vis: o.vis * Math.max(0, Math.min(1, d / 0.09)) };
   }
 
-  private along({ path, cum }: Parade, d: number) {
+  private along({ path, cum }: Pick<Parade, 'path' | 'cum'>, d: number) {
     let lo = 1, hi = cum.length - 1;
     while (lo < hi) {
       const m = (lo + hi) >> 1;
@@ -295,5 +327,13 @@ export class Procession {
 
 /** Distância entre dois pontos do caminho. */
 const STEP = 0.045;
-/** Livre na grade; no canto da peça, já do lado de fora, vale a da vizinha, que mede o trecho dela. */
-const free = (g: WalkGrid, x: number, z: number) => g.open(x, z) || Math.hypot(x, z) > 0.82;
+/** Meio comprimento e meia largura dos varais, com uma folga. */
+const POLE = [0.2, 0.085];
+const lengths = (path: Step[]) => {
+  const cum = [0];
+  for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z));
+  return cum;
+};
+/** Que parte do caminho pode ser apertada, e quanto dele é. */
+const TIGHT = 0.16;
+const narrow = (path: Step[]) => path.filter((o) => o.fit < 0.5).length / path.length;
