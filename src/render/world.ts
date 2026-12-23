@@ -66,6 +66,7 @@ import { skirtWidth } from './terrain';
 import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { groundOf } from './walkGrid';
+import { CHIM } from './chimneys';
 import { LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
 import { LUZ, WEATHER_SECONDS, tintOf, type Luz, type LuzSpec, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
@@ -359,9 +360,9 @@ export class World {
   private setChimneys(key: number, b: TileBuild, m: THREE.Matrix4) {
     const out: number[] = [];
     const v = new THREE.Vector3();
-    for (let i = 0; i < b.chimneys.length; i += 4) {
+    for (let i = 0; i < b.chimneys.length; i += CHIM) {
       v.set(b.chimneys[i], b.chimneys[i + 1], b.chimneys[i + 2]).applyMatrix4(m);
-      out.push(v.x, v.y, v.z, b.chimneys[i + 3]);
+      out.push(v.x, v.y, v.z, b.chimneys[i + 3], b.chimneys[i + 4]);
     }
     if (out.length) this.chimMap.set(key, out);
     else this.chimMap.delete(key);
@@ -2002,7 +2003,7 @@ export class World {
    * vez, junto com o Centro, sem reconstruir nada. Com `dust`, levanta poeira nas casas à vista.
    */
   private setHouseEra(era: number, dust: boolean) {
-    this.airChim = null; // a altura das chaminés muda com a era (`Lib.chimScale`): as colunas de fumaça são refeitas
+    this.airChim = null; // a altura das chaminés muda com a era (`Lib.chimTop`): as colunas de fumaça são refeitas
     const changed = this.lib.setEra(era);
     if (changed.length) this.life.refit();
     for (const k of changed) {
@@ -2878,7 +2879,7 @@ export class World {
     }
     let live = 0;
     for (const pool of this.pools.values()) live += pool.live;
-    return { pieces, settled: this.baked.size, pending: this.pending(), orphans: live - claimed, smokeTotal: this.chimneys.length / 4, mistTotal: this.falls.spots.length, life: this.life.staticCounts() };
+    return { pieces, settled: this.baked.size, pending: this.pending(), orphans: live - claimed, smokeTotal: this.chimneys.length / CHIM, mistTotal: this.falls.spots.length, life: this.life.staticCounts() };
   }
 
   /**
@@ -4128,7 +4129,9 @@ export class World {
       const chim = this.chimneys;
       if (AR.has('fumaca') && chim !== this.airChim) {
         this.airChim = chim;
-        this.air.setChimneys(Float32Array.from(chim, (v, i) => (i % 4 === 1 ? v * (this.lib.chimScale[chim[i + 2]] ?? 1) : i % 4 === 3 ? Math.abs(Math.sin(chim[i - 3] * 12.9898 + chim[i - 1] * 78.233) * 43758.5453) % 1 : v)));
+        const list = new Float32Array((chim.length / CHIM) * 4);
+        for (let i = 0, o = 0; i < chim.length; i += CHIM, o += 4) list.set([chim[i], this.lib.chimTop(chim, i), chim[i + 2], Math.abs(Math.sin(chim[i] * 12.9898 + chim[i + 2] * 78.233) * 43758.5453) % 1], o);
+        this.air.setChimneys(list);
       }
       this.air.setIsle(this.voidU.center.value.x, this.voidU.center.value.y, this.voidGoal);
       this.air.tick(dt, this.camera, this.theme.smoke, Math.max(U.snow.value, 0));

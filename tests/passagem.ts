@@ -1,7 +1,7 @@
 // Passagem entre dia e noite no `SkyDriver` de verdade, sem navegador: a luz não salta, termina no céu escolhido, a hora vivida segue a
 // ordem, e a gravação que começa no meio dela (`resumePassage`) reencontra a mesma luz. A conta dos trechos fica em `tests/ritmo.ts`.
 import * as THREE from 'three/webgpu';
-import { PASSAGE, PASSAGE_LINGER } from '../src/core/worldRhythm';
+import { PASSAGE, PASSAGE_LINGER, PASSAGE_STOPS } from '../src/core/worldRhythm';
 import { U } from '../src/render/materials';
 import { SkyDriver } from '../src/render/skyDriver';
 import { THEMES } from '../src/themes/themes';
@@ -36,8 +36,13 @@ const light = (d: SkyDriver) => {
   const s = (d as unknown as Lit).sky, n = s.sunDir.clone().normalize();
   return [...s.bg.toArray(), ...s.sun.toArray(), ...s.hemiSky.toArray(), ...n.toArray(), (s.sunI * (s.key ?? 1)) / 5, s.hemiI / 3, s.night, s.haze * 10, U.lamps.value / 10, U.halo.value, ...U.bounce.value.toArray().map((x) => x / 4)];
 };
+const ground = (d: SkyDriver) => {
+  const s = (d as unknown as Lit).sky;
+  return ((s.sunI * (s.key ?? 1) * s.sunDir.y) / s.sunDir.length()) * lum(s.sun) + s.hemiI * lum(s.hemiSky);
+};
+const lum = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const gap = (a: number[], b: number[]) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
-const still = (theme: Theme, tod: 'day' | 'night', phone: boolean) => {
+const still = (theme: Theme, tod: 'day' | 'night', phone = false) => {
   const d = driver(theme, phone);
   d.setTimeOfDay(tod, true);
   return light(d);
@@ -52,14 +57,22 @@ for (const theme of THEMES) for (const phone of [false, true]) {
     d.setTimeOfDay(to);
     ok(d.timeOfDay === to, `${theme.id}: a escolha vale na hora`);
     const hours: string[] = [];
-    let last = light(d), jump = 0;
+    // A luz que o chão recebe (a direta e a do céu) fica entre a das duas horas vizinhas: o sol que cruza o alto do céu não pode clarear a cena no caminho.
+    const marks = [0, ...PASSAGE_STOPS[to].map((p) => p.at), 1], lit: number[] = [];
+    let last = light(d), jump = 0, bump = 1, bumpAt = '';
     for (let t = 0; t < PASSAGE + PASSAGE_LINGER[to] + 1; t += DT) {
       d.stepSky(DT);
       const now = light(d);
       jump = Math.max(jump, gap(last, now));
       last = now;
+      if (t < PASSAGE) lit.push(ground(d));
       if (hours[hours.length - 1] !== d.hour) hours.push(d.hour);
     }
+    for (let i = 1; i < marks.length; i++) {
+      const at = (u: number) => lit[Math.min(lit.length - 1, Math.round(u * (lit.length - 1)))], top = Math.max(at(marks[i - 1]), at(marks[i]));
+      for (let u = marks[i - 1]; u < marks[i]; u += 0.01) if (at(u) / top > bump) [bump, bumpAt] = [at(u) / top, u.toFixed(2)];
+    }
+    ok(bump < 1.02, `${theme.id}: a caminho de ${to} o chão clareia ${((bump - 1) * 100).toFixed(0)}% além das duas horas em volta (${bumpAt})`);
     ok(jump < 0.04, `${theme.id}: a luz salta ${jump.toFixed(3)} num quadro a caminho de ${to}`);
     ok(gap(last, still(theme, to, phone)) < 1e-3, `${theme.id}: a passagem não termina na luz de ${to}`);
     ok(hours.join() === (to === 'night' ? 'day,golden,dusk,night' : 'night,dawn,day'), `${theme.id}: horas ${hours.join()}`);
@@ -97,7 +110,7 @@ ok(gap(light(d), still(theme, 'day')) < 1e-3, 'a volta direta não termina no di
 // O celular tem de mostrar à noite as luzes do Ultra, mais fortes que as da Alta.
 const lights = (phone: boolean) => {
   still(theme, 'night', phone);
-  return [U.lamps.value, U.halo.value];
+  return [U.lamps.value, U.halo.value, ...U.bounce.value.toArray()];
 };
 const desk = lights(false), hand = lights(true);
 ok(hand.every((x, i) => x > desk[i]), `as luzes da noite no celular (${hand.join()}) deviam passar das da Alta (${desk.join()})`);

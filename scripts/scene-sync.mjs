@@ -14,6 +14,10 @@ const DIST = path.resolve('dist');
 const TIMEOUT = Number(process.env.SCENE_TIMEOUT ?? 240000);
 // Consultas seguidas sem a fila de quedas e refeitas diminuir até o caso falhar (~30 s ou mais, conforme a máquina).
 const SETTLE_STUCK = 400;
+// E quadros: a fila anda por quadro, e num runner lento cabem poucos em 400 consultas. Só com os dois sem progresso o caso falha.
+const SETTLE_FRAMES = 240;
+// Sem nenhum quadro novo por este tempo (ms), o jogo parou de desenhar.
+const FRAME_SILENCE = 120000;
 const IGNORE = /fonts\.g|ERR_|net::|GL Driver|vertex count of 0/;
 const filter = process.argv[2] ?? '';
 // SCENE_SHARD=i/n roda só os casos de índice i, i + n, i + 2n... (a CI reparte os ~20 min de casos em fatias paralelas).
@@ -132,6 +136,12 @@ const diffTotals = (a, b) => {
 
 for (const c of cases) {
   const page = await browser.newPage({ viewport: { width: 480, height: 300 } });
+  // Conta os quadros da página, para `settle`.
+  await page.addInitScript(() => {
+    window.__frames = 0;
+    const tick = () => { window.__frames++; requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && !IGNORE.test(m.text()) && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -150,17 +160,22 @@ for (const c of cases) {
     await page.waitForFunction(() => typeof window.__sceneSig === 'function' && window.__stats, null, { timeout: TIMEOUT });
     const settle = async () => {
       // Faz as quedas assentarem e espera esvaziar as filas de Encostas e Paisagem viva. Só desiste quando a fila PARA de
-      // andar por `SETTLE_STUCK` consultas seguidas: um teto fixo de consultas dependia da velocidade da máquina (a CI
-      // num runner mais lento acusou a muralha de 86 peças, que esvazia devagar mas esvazia).
-      let least = Infinity;
-      for (let still = 0; still < SETTLE_STUCK; still++) {
+      // andar por `SETTLE_STUCK` consultas e `SETTLE_FRAMES` quadros: um teto fixo, ou só de consultas, dependia da velocidade
+      // da máquina (a CI num runner mais lento acusou a muralha de 86 peças, que esvazia devagar mas esvazia).
+      let least = Infinity, polls = 0, from = 0, seen = -1, seenAt = 0, last = '';
+      for (;;) {
         await page.evaluate(() => window.__land());
-        const p = await page.evaluate(() => window.__pending());
+        const p = await page.evaluate(() => ({ ...window.__pending(), frame: window.__frames }));
         if (!p.drops && !p.queue) return;
-        if (p.drops + p.queue < least) { least = p.drops + p.queue; still = -1; }
+        const now = Date.now();
+        if (p.frame !== seen) [seen, seenAt] = [p.frame, now];
+        if (p.drops + p.queue < least) [least, polls, from] = [p.drops + p.queue, 0, p.frame];
+        last = `${p.drops} quedas e ${p.queue} na fila, menor total ${least}, ${p.frame - from} quadros sem diminuir`;
+        if (now - seenAt > FRAME_SILENCE) return void problems.push(`o jogo parou de desenhar (${last})`);
+        if (++polls > SETTLE_STUCK && p.frame - from > SETTLE_FRAMES) break;
         await page.waitForTimeout(60);
       }
-      problems.push('as peças não terminaram de assentar (a fila parou de andar)');
+      problems.push(`as peças não terminaram de assentar (a fila parou de andar: ${last})`);
     };
     // Sorteio determinístico (mulberry32).
     let st = (c.rng ?? 1) >>> 0;
