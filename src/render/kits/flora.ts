@@ -477,11 +477,13 @@ type BushLobe = [radius: number, center: V3, scale: V3, yaw: number];
 /** Raio de partida do tufo de moita: a massa é montada neste tamanho (o das copas pequenas) e encolhida depois. */
 const BUD_R = 0.062;
 
-/** A moita é um cacho de massas de folhas, como as copas (`tuft`): de perto, o miolo escuro com a casca de folhas; de longe, a mesma massa lisa. */
+/** A moita é um cacho de massas de folhas, como as copas (`tuft`): de perto, o miolo com a casca de folhas; de longe, a mesma massa lisa. */
 function bushMass(lobes: BushLobe[], seed: number, far: boolean): Part[] {
   return lobes.map(([r, at, s, yaw], i) => {
     const p = tuft(BUD_R, [0, 0, 0], seed + i * 17, far ? 2 : 0, { s, flat: 0.14, lobes: 0.25, light: [0.6, 1.1], small: !far && i > 0, leaf: i > 0 ? 1.1 : 1.2 });
     p.geo.scale(r / BUD_R, r / BUD_R, r / BUD_R).rotateY(yaw).translate(...at);
+    // `rotateY` só gira a normal do three: a que a folha toma da massa gira à parte.
+    (p.geo.getAttribute('nrm') as THREE.BufferAttribute | undefined)?.transformDirection(new THREE.Matrix4().makeRotationY(yaw));
     return far ? p : { ...p, dome: [at[0], at[1] - r * 0.3, at[2]] };
   });
 }

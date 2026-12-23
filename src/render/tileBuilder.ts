@@ -4724,7 +4724,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const v0 = -pose.x * TULIP_AXIS_Z + pose.z * TULIP_AXIS_X;
     const reach = pose.inverse ? 1.35 : 1;
     const yaw = yawTo(-TULIP_AXIS_Z * cs + TULIP_AXIS_X * sn, TULIP_AXIS_X * cs + TULIP_AXIS_Z * sn);
-    const occupancy = Math.min(0.83, 0.45 + detail * 0.31);
+    const occupancy = Math.min(0.86, 0.45 + detail * 0.38);
     const flowers = mulberry32((seed ^ 0xfa10e5) >>> 0);
     // O campo de tulipas não tem parcelas: um ponto no meio de cada setor de lavoura faz as vezes de uma, para os detalhes vivos
     // (`Theme.details`) porem o lavrador, o espantalho e os cestos da colheita entre os canteiros.
@@ -4757,7 +4757,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const turn = yaw + randRange(flowers, -0.22, 0.22);
           const scale = randRange(flowers, 0.87, 1.07);
           const tint = vary(flowers, color, 0.08);
-          const size = scale * (0.76 + tulipStage * 0.08);
+          const size = scale * (0.8 + tulipStage * 0.1);
           // No canteiro ainda sem encaixe, uma em cada três já abriu (menor): o campo novo tem cor, e os encaixes o enchem.
           const bud = tulipStage === 0 && (k + i) % 3 === 0;
           D(tulipStage === 0 && !bud ? `crop:${tulips.style}-shoot` : `crop:${tulips.style}`, x, 0, z, turn, bud ? [size * 0.85, scale * 0.8, size * 0.85] : [size, scale, size], tint);

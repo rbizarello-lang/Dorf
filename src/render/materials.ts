@@ -15,6 +15,7 @@ import {
   cameraViewMatrix,
   clamp,
   cos,
+  cross,
   dFdx,
   dFdy,
   diffuseContribution,
@@ -86,7 +87,7 @@ import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PALETTE_SIZE, TU
 
 // Materiais do jogo em TSL (nós do three.js), que compilam tanto para WebGPU
 // quanto para WebGL2. Atributos por vértice dos kits (ver lib.ts):
-//   color = cor fixa da parte; tint = 1 → a parte recebe a cor da instância; glow = 1 → acende à noite.
+//   color = cor fixa da parte; tint = 1 → a parte recebe a cor da instância (e leva a marca da copa, `LEAF_MARK`); glow = 1 → acende à noite.
 // Atributo por instância: iColor (a cor sorteada para cada árvore, casa, planta...).
 // As instâncias usam `InstancedMesh` com a geometria embrulhada por `withInstanceColor`.
 
@@ -502,6 +503,16 @@ const tintedShadow = Fn(([shadow]: [N]) => {
 /** A sombra que os materiais recebem; a escolha acontece quando o shader é montado, depois de o `main.ts` decidir o `?arte`. */
 const shadowWithClouds = ((shadow: N) => ((arteBuild.compiled ? tintedShadow : plainShadow) as unknown as (s: N) => N)(shadow)) as unknown as () => THREE.Node;
 
+/** O que o mar do entorno e o pé dos maciços leem juntos (`makeVoidMaterial` e `makeRangeMaterial`): a hora e o raio movem os dois. */
+const OPEN_SEA = {
+  bg: uniform(new THREE.Color()),
+  center: uniform(new THREE.Vector2()),
+  radius: uniform(6),
+  deep: uniform(new THREE.Color('#1c5a9c')),
+  sky: uniform(new THREE.Color('#9cc8ee')),
+  seaDim: uniform(1),
+};
+
 /** Cordilheira do entorno (`Theme.relief.range`, `rangeLayer.ts`): cores e cotas dos andares da montanha; o World as põe ao trocar de tema. */
 export const RANGE = {
   forest: uniform(new THREE.Color('#3f5a3c')),
@@ -521,10 +532,16 @@ export const RANGE = {
   ring: uniform(new THREE.Vector4(0, 0, 1e4, 10)),
   /** 1 = o pé some num véu da cor do entorno (névoa do pergaminho, areia); 0 = entra direto no chão (o mar). */
   veil: uniform(1),
+  /** 1 = no mar com véu, o pé entra na água (`range.shore`): a cor do mar junto à linha d'água, rocha molhada e bruma solta acima. */
+  shore: uniform(0),
   /** Quanto a montanha vira silhueta ao luar (0 de dia; `rangeFoot`, world.ts) e o tom dela. */
   moon: uniform(0),
   moonTint: uniform(new THREE.Color(0.7, 0.96, 1.65)),
 };
+
+/** Quanto da cor do mar do entorno é iluminada e quanto é própria (o pé dos maciços no mar usa as mesmas). */
+const SEA_LIT = 0.72;
+const SEA_EMIT = 0.2;
 
 /**
  * Material dos maciços da cordilheira: os andares saem da COTA DO MUNDO (mata no pé, pasto, rocha e neve), não do molde, então o
@@ -541,7 +558,6 @@ export function makeRangeMaterial() {
   const line: N = RANGE.lines, forest: N3 = RANGE.forest, meadow: N3 = RANGE.meadow, stone: N3 = RANGE.stone;
   // Rodada 4: a normal é meio a da faceta, meio a do campo (`MassifMould.nrm`): ainda se veem os planos da escultura, mas a encosta
   // não quebra em pirâmide nem risca o traço de tinta a cada aresta. Os andares leem só a do campo (`normalWorldGeometry`: a `normalWorld` daria a mistura), que é contínua.
-  m.normalNode = mix(normalFlat, normalView, RANGE_SMOOTH).normalize();
   // As linhas ondulam com um ruído largo do mundo (a mata sobe pelos vales, a neve desce pelas grotas) e um miúdo que recorta a divisa.
   const wob = texture(noiseTex, p.xz.mul(0.09)).r.sub(0.5).mul(1.1).add(texture(noiseTex, p.xz.mul(0.41)).g.sub(0.5).mul(0.4));
   const fine = texture(noiseTex, p.xz.mul(1.15)).b.sub(0.5);
@@ -588,11 +604,34 @@ export function makeRangeMaterial() {
   // e a crista pega um fio a mais de luz: silhueta mais escura que a ilha, ainda com relevo. Só contas, nenhuma leitura de textura.
   const dayCol: N3 = snowOn(col, 0.85);
   const moonCol: N3 = RANGE.moonTint.mul(luminance(dayCol).mul(0.25).add(0.022)).mul(curv.max(0).mul(0.45).add(1));
-  const lit = mix(mix(dayCol, moonCol, RANGE.moon), foot.mul(float(1).sub(RANGE.footEmit)), veil);
-  m.colorNode = mix(lit, vec3(0.9), U.silhouette);
+  // Pé no mar (`RANGE.shore`): a barra junto à água volta à cor do mar aberto, com a mesma luz (normal deitada, mesma parte própria),
+  // e a silhueta se desfaz sem borda clara; acima dela a rocha molhada, uma renda de espuma quebrada e a bruma solta, de altura
+  // irregular. Só contas com os ruídos que o maciço já leu.
+  const shore: N = RANGE.shore;
+  const wl = y.add(wob.mul(0.16)).add(fine.mul(0.12));
+  const water = float(1).sub(smoothstep(0.03, 0.34, wl)).mul(shore);
+  const away = length(positionWorld.xz.sub(OPEN_SEA.center));
+  let far: N = smoothstep(OPEN_SEA.radius.add(3), OPEN_SEA.radius.add(11), away);
+  if (arteBuild.compiled) far = mix(far, smoothstep(OPEN_SEA.radius.add(6), OPEN_SEA.radius.add(20), away), ARTE.fundo);
+  let sea: N3 = OPEN_SEA.deep.mul(0.95);
+  if (arteBuild.compiled) sea = mix(sea, (OPEN_SEA.deep as N).mul(vec3(0.55, 0.62, 0.72)).mul(0.95), smoothstep(OPEN_SEA.radius.sub(1), OPEN_SEA.radius.add(10), away).mul(ARTE.fundo).mul(0.75));
+  const fres = float(1).sub(cameraPosition.sub(positionWorld).normalize().y.max(0)).pow(4).mul(0.85).add(0.04);
+  sea = mix(mix(sea, OPEN_SEA.sky, fres.mul(float(1).sub(far)).mul(0.45)), OPEN_SEA.bg.mul(0.9), far.mul(0.85)).mul(OPEN_SEA.seaDim);
+  const wet = float(1).sub(smoothstep(0.16, 0.6, wl)).mul(shore);
+  const surf = smoothstep(0.1, 0.17, wl).mul(float(1).sub(smoothstep(0.17, 0.27, wl))).mul(smoothstep(-0.02, 0.22, fine.add(wob.mul(0.22)))).mul(shore);
+  const mistY = y.add(wob.mul(0.75)).add(fine.mul(0.08));
+  const mist = smoothstep(0.24, 0.8, mistY).mul(float(1).sub(smoothstep(0.8, 1.7, mistY))).mul(smoothstep(-0.45, 0.45, wob).mul(0.7).add(0.3)).mul(0.34).mul(RANGE.veil).mul(shore);
+  // Sem o mar (`shore` 0) é o véu de sempre; com ele, a bruma no lugar.
+  const haze: N = mix(veil, mist, shore);
+  const rock: N3 = mix(dayCol, moonCol, RANGE.moon).mul(float(1).sub(wet.mul(0.42)));
+  const mountain: N3 = mix(mix(rock, vec3(0.72, 0.8, 0.8), surf.mul(0.6)), foot.mul(float(1).sub(RANGE.footEmit)), haze);
+  m.normalNode = mix(mix(normalFlat, normalView, RANGE_SMOOTH), cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz, water).normalize();
+  m.colorNode = mix(mix(mountain, sea.mul(SEA_LIT), water), vec3(0.9), U.silhouette);
   // A neve devolve a luz do céu mesmo na face em sombra (de dia): sem isso o cume em contraluz sai cinza-azulado e não lê como neve.
-  const glare = SNOW.mul(snow).mul(float(1).sub(veil)).mul(float(1).sub(U.night)).mul(0.22);
-  m.emissiveNode = foot.mul(RANGE.footEmit).mul(veil).add(glare).mul(float(1).sub(U.silhouette));
+  const glare = SNOW.mul(snow).mul(float(1).sub(haze)).mul(float(1).sub(U.night)).mul(0.22);
+  const own: N3 = foot.mul(RANGE.footEmit).mul(haze);
+  const seaOwn: N3 = sea.mul(float(1).sub(U.night.mul(0.7))).mul(SEA_EMIT);
+  m.emissiveNode = mix(own.add(glare), seaOwn, water).mul(float(1).sub(U.silhouette));
   m.receivedShadowNode = shadowWithClouds;
   return m;
 }
@@ -935,6 +974,15 @@ function decoMaterial(o: DecoOpts) {
       // Toque claro ou escuro, e um tom mais quente ou mais frio de um toque para outro.
       const dab = vec3(b.g.sub(0.5).mul(gardenStudy ? 0.27 : 0.4).mul(U.handmade).add(1)).mul(mix(vec3(0.95, 1.0, 1.05), vec3(1.06, 1.0, 0.88), b.b));
       base = base.mul(mix(vec3(1), dab, tint));
+      // De perto, a mesma pincelada miúda desenha a folhagem: toques claros sobre vãos escuros, só na massa da copa (`LEAF_MARK`). O plano
+      // da pincelada é o da própria face (a normal sai das derivadas, sem gastar saída de vértice): projetada de lado ela esticaria em pelo.
+      const fn = abs(cross(dFdx(pg), dFdy(pg)));
+      const flat = fn.y.greaterThan(max(fn.x, fn.z));
+      const plane = select(flat, pg.xz, select(fn.x.greaterThan(fn.z), pg.zy, pg.xy));
+      const leafy = texture(brushTex, plane.mul(19).add(off)).g;
+      const mark = step(abs(fract(tint.mul(10)).sub(LEAF_MARK.at)), LEAF_MARK.half);
+      const nearK = smoothstep(9, 4, length(cameraPosition.sub(positionWorld)));
+      base = base.mul(mix(float(1), smoothstep(0.32, 0.68, leafy).mul(0.56).add(0.71), mark.mul(nearK)));
     } else {
       const wall = tint.mul(smoothstep(0.5, 0.3, abs(normalWorld.y)));
       const b = texture(brushTex, vec2(pg.y.mul(1.5), pg.x.add(pg.z).mul(3)).add(off));
@@ -1107,6 +1155,14 @@ function decoMaterial(o: DecoOpts) {
   if (o.cover) m.userData.cover = true;
   return m;
 }
+
+/**
+ * A marca da massa de copa, sem gastar atributo: o `tint` dela fica um centésimo abaixo do décimo (0,99 em vez de 1; 0,29 em vez de 0,3), e
+ * o material pinta a folhagem onde a parte fracionária de `tint` × 10 está a menos de `half` de `at`. As outras partes que vão neste material usam décimos inteiros,
+ * que caem longe da janela dos dois lados: o `tint` chega interpolado, e um 0,9999999 não pode ligar a pincelada na fronde nem na agulha.
+ */
+export const LEAF_MARK = { at: 0.9, half: 0.05 };
+export const leafTint = (tint: number) => Math.ceil(tint * 10 - 1e-6) / 10 - 0.01;
 
 export type MatKey = 'deco' | 'figure' | 'dairy' | 'prop' | 'relief' | 'crag' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire';
 
@@ -1577,7 +1633,9 @@ export function makeGroundMaterial(land = false) {
         const shaded = mix(foliage, bloom.mul(0.55), 0.7).mul(leafLight);
         const vegetation = mix(mix(soil, foliage.mul(leafLight), leaves.mul(0.90)), shaded, carpet.mul(0.88));
         const flowers = max(bright, muted.mul(0.72)).mul(filled).mul(bed).mul(flowering).mul(mix(mix(0.22, 0.5, growth), mix(0.32, 0.95, growth), cp));
-        const upClose = mix(vegetation, bloom.mul(mix(0.85, 1.04, fineV)), flowers);
+        // De perto a corola é do kit: o chão só leva pétalas miúdas entre as folhas, em grão. Um disco de cor por flor lia como bolinha pintada.
+        const petals = smoothstep(0.44, 0.6, grainV.mul(0.55).add(fineV.mul(0.45))).mul(rowStrip).mul(bed).mul(flowering).mul(mix(0.25, 0.8, growth));
+        const upClose = mix(vegetation, bloom.mul(mix(0.85, 1.04, fineV)), mix(flowers, petals, cp));
         const distantPlant = mix(foliage, bloom, flowering.mul(mix(0.3, 1, growth)));
         const canopy = mix(rowStrip, mix(mix(0.70, 0.88, cp), 1, rowStrip), mature).mul(rowCover).mul(bed);
         const atDistance = mix(distantSoil, distantPlant, canopy);
@@ -2232,12 +2290,12 @@ class SeaMaterial extends THREE.MeshStandardNodeMaterial {
  */
 export function makeVoidMaterial() {
   const u = {
-    bg: uniform(new THREE.Color()),
+    bg: OPEN_SEA.bg,
     fill: uniform(new THREE.Color()),
     line: uniform(new THREE.Color()),
-    center: uniform(new THREE.Vector2()),
+    center: OPEN_SEA.center,
     /** Raio explorado R (o World persegue o alvo com amortecimento). */
-    radius: uniform(6),
+    radius: OPEN_SEA.radius,
     /** Entorno do tema (aos poucos): mar e areia, de 0 a 1; o resto é pergaminho. */
     sea: uniform(0),
     sand: uniform(0),
@@ -2247,15 +2305,15 @@ export function makeVoidMaterial() {
     cap: uniform(0),
     /** Cores do mar (raso e fundo), da areia e do céu refletido na água. */
     shallow: uniform(new THREE.Color('#5fd0c8')),
-    deep: uniform(new THREE.Color('#1c5a9c')),
+    deep: OPEN_SEA.deep,
     sandCol: uniform(new THREE.Color('#e6d4a6')),
     /** Terra que aparece em manchas na chapada. */
     earthCol: uniform(new THREE.Color('#a5603a')),
     /** Tom que multiplica o entorno seco (pergaminho, areia e chapada; o mar não): branco de dia; com a noite funda escurece e esfria (`NIGHT_DEEP.land`, posto pelo `applySky`). */
     landDim: uniform(new THREE.Color(1, 1, 1)),
     /** Quanto o mar do entorno escurece com a noite funda (1 = como sempre; `NIGHT_DEEP.sea`). */
-    seaDim: uniform(1),
-    sky: uniform(new THREE.Color('#9cc8ee')),
+    seaDim: OPEN_SEA.seaDim,
+    sky: OPEN_SEA.sky,
     /** 1 = o brilho do sol no mar com teto pela variação da normal no pixel (padrão); 0 = como antes (`?brilho=base`). */
     glint: uniform(1),
     /** Entorno pintado (`Theme.surroundLook`, posto pelo `setSurround`): 1 = o tema tem; o resto são os números dele. */
@@ -2622,8 +2680,8 @@ export function makeVoidMaterial() {
   // Mar e areia usam a luz da cena (sol, sombra do tabuleiro). A areia guarda mais emissão que o mar:
   // sob o céu colorido de um tema (Marte) a parte iluminada sozinha tingiria demais a cor dela.
   const dim = float(1).sub(U.night.mul(0.7));
-  const LIT = float(0.4).add(u.sea.mul(0.32)).add(u.sand.mul(0.1));
-  const emitK = mix(mix(float(1 - 0.4 * 0.95), float(0.2).mul(dim), u.sea), float(0.45).mul(dim), u.sand);
+  const LIT = float(0.4).add(u.sea.mul(SEA_LIT - 0.4)).add(u.sand.mul(0.1));
+  const emitK = mix(mix(float(1 - 0.4 * 0.95), float(SEA_EMIT).mul(dim), u.sea), float(0.45).mul(dim), u.sand);
   // Sombra de contato: o entorno escurece suave ao pé das laterais (distância do `seaMap`, que cada
   // peça pinta ao assentar), no lugar da faixa clara sem sombra sob as bordas.
   // No poço do pacote `?arte=poco`, a sombra de contato pesa menos e a lagoa guarda um pouco de luz própria: cercada de paredes, ela
