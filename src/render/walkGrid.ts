@@ -159,20 +159,13 @@ export class WalkGrid {
     const streets = segments([...g.streets.filter(Boolean), ...(g.track ? [g.track.pts] : [])]), rails = (this.roadSeg = segments(road.map((r) => r.pts)));
     // As caixas primeiro, cada uma só nas células em volta dela.
     const shut = new Uint8Array(N * N);
-    for (const d of g.extra ? [...g.things, ...g.extra()] : g.things) {
-      // O portal da estrada barra só nos pilares, um de cada lado (x) do meio: o vão entre eles é o caminho.
-      for (const f of d.key.startsWith('gate:') ? [g.foot(d.key, -1), g.foot(d.key, 1)] : [g.foot(d.key)]) {
-        if (!f) continue;
-        // Giro em y de `ry`: (x, z) local vira (x·cos + z·sen, -x·sen + z·cos). O centro da base nem sempre é a origem do kit.
-        const c = Math.cos(d.ry), s = Math.sin(d.ry), mx = ((f[0] + f[1]) / 2) * d.sx, mz = ((f[2] + f[3]) / 2) * d.sz;
-        const bx = d.x + mx * c + mz * s, bz = d.z - mx * s + mz * c, hx = ((f[1] - f[0]) / 2) * d.sx, hz = ((f[3] - f[2]) / 2) * d.sz;
-        const rx = Math.abs(hx * c) + Math.abs(hz * s) + CLEAR, rz = Math.abs(hx * s) + Math.abs(hz * c) + CLEAR;
-        const i1 = Math.min(N - 1, Math.floor((bx + rx) / CELL) + HALF), k1 = Math.min(N - 1, Math.floor((bz + rz) / CELL) + HALF);
-        for (let k = Math.max(0, Math.ceil((bz - rz) / CELL) + HALF); k <= k1; k++) for (let q = Math.max(0, Math.ceil((bx - rx) / CELL) + HALF); q <= i1; q++) {
-          const dx = (q - HALF) * CELL - bx, dz = (k - HALF) * CELL - bz;
-          const u = Math.abs(dx * c - dz * s) - hx, v = Math.abs(dx * s + dz * c) - hz;
-          if (Math.max(u, 0) ** 2 + Math.max(v, 0) ** 2 < CLEAR * CLEAR) shut[k * N + q] = 1;
-        }
+    for (const { bx, bz, hx, hz, c, s } of this.boxes()) {
+      const rx = Math.abs(hx * c) + Math.abs(hz * s) + CLEAR, rz = Math.abs(hx * s) + Math.abs(hz * c) + CLEAR;
+      const i1 = Math.min(N - 1, Math.floor((bx + rx) / CELL) + HALF), k1 = Math.min(N - 1, Math.floor((bz + rz) / CELL) + HALF);
+      for (let k = Math.max(0, Math.ceil((bz - rz) / CELL) + HALF); k <= k1; k++) for (let q = Math.max(0, Math.ceil((bx - rx) / CELL) + HALF); q <= i1; q++) {
+        const dx = (q - HALF) * CELL - bx, dz = (k - HALF) * CELL - bz;
+        const u = Math.abs(dx * c - dz * s) - hx, v = Math.abs(dx * s + dz * c) - hz;
+        if (Math.max(u, 0) ** 2 + Math.max(v, 0) ** 2 < CLEAR * CLEAR) shut[k * N + q] = 1;
       }
     }
     for (let c = 0; c < N * N; c++) {
@@ -187,6 +180,29 @@ export class WalkGrid {
         : land === T.Village ? COST.yard : land === T.Field ? COST.crop : land === T.Forest ? COST.wood : COST.open;
     }
     this.label();
+  }
+
+  /** A pegada de cada coisa que barra o caminho: centro, metades e giro. */
+  private *boxes() {
+    const { g } = this;
+    for (const d of g.extra ? [...g.things, ...g.extra()] : g.things) {
+      // O portal da estrada barra só nos pilares, um de cada lado (x) do meio: o vão entre eles é o caminho.
+      for (const f of d.key.startsWith('gate:') ? [g.foot(d.key, -1), g.foot(d.key, 1)] : [g.foot(d.key)]) {
+        if (!f) continue;
+        // Giro em y de `ry`: (x, z) local vira (x·cos + z·sen, -x·sen + z·cos). O centro da base nem sempre é a origem do kit.
+        const c = Math.cos(d.ry), s = Math.sin(d.ry), mx = ((f[0] + f[1]) / 2) * d.sx, mz = ((f[2] + f[3]) / 2) * d.sz;
+        yield { key: d.key, bx: d.x + mx * c + mz * s, bz: d.z - mx * s + mz * c, hx: ((f[1] - f[0]) / 2) * d.sx, hz: ((f[3] - f[2]) / 2) * d.sz, c, s };
+      }
+    }
+  }
+
+  /** A primeira coisa a menos de `clear` da linha, medida na pegada e não nas células: o caminho de sirga passa rente aos troncos. */
+  hits(line: readonly V2[], clear: number): string | null {
+    for (const { key, bx, bz, hx, hz, c, s } of this.boxes()) for (let i = 1; i < line.length; i++) for (let f = 0; f <= 1; f += 0.25) {
+      const dx = line[i - 1][0] + (line[i][0] - line[i - 1][0]) * f - bx, dz = line[i - 1][1] + (line[i][1] - line[i - 1][1]) * f - bz;
+      if (Math.hypot(Math.max(Math.abs(dx * c - dz * s) - hx, 0), Math.max(Math.abs(dx * s + dz * c) - hz, 0)) < clear) return key;
+    }
+    return null;
   }
 
   private label() {
@@ -241,6 +257,13 @@ export class WalkGrid {
   /** Chão livre fora da rua e da beira da estrada. */
   aside(x: number, z: number) {
     return this.cost[cellOf(x, z)] > COST.road;
+  }
+
+  private water: ((x: number, z: number) => number) | null | undefined;
+  /** Distância do ponto à água da peça (negativa dentro dela; infinita sem água). */
+  shore(x: number, z: number) {
+    if (this.water === undefined) this.water = this.g.reach();
+    return this.water ? this.water(x, z) : Infinity;
   }
 
   /** Está no meio da lavoura? (um monte ali some entre as plantas) */

@@ -18,7 +18,7 @@ import { synBase } from '../src/render/pieceSig';
 import { developBuild } from '../src/render/livingBuild';
 import { trackOf } from '../src/render/towTrack';
 import { STOCK } from '../src/render/trade';
-import { groundOf, type WalkGround } from '../src/render/walkGrid';
+import { groundOf, WalkGrid, type WalkGround } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
 Math.random = mulberry32(Number(process.env.TOWN_SEED ?? 20261224));
@@ -124,9 +124,12 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
       const ends = [spin(p, track.pts[0]), spin(p, track.pts[track.pts.length - 1])], on = track.a === (w.a - p.rot + 6) % 6;
       lines.set(p.key, { in: ends[on ? 0 : 1], out: ends[on ? 1 : 0] });
       // As plantas que os estágios da Paisagem viva acrescentam também ficam fora dele.
-      const lush = buildTile(p.def.edges, p.def.seed, holanda, { ...opts, tow });
+      const lush = buildTile(p.def.edges, p.def.seed, holanda, { ...opts, tow, tier: 3 });
       developBuild(lush, p.def.edges, [3, 3, 3, 3, 3, 3]);
       for (const d of lush.decos) if (d.key.startsWith('tree:')) assert(near(d.x, d.z) > 0.05, `árvore de estágio no caminho: a ${near(d.x, d.z).toFixed(3)}`);
+      // E o cavalo passa pelo caminho inteiro: canal com caminho e sem barca é obra à toa. Casa, sítio e píer ficam: ali ele desvia.
+      const wall = new WalkGrid(groundOf(lush, p.def, p.rot, (k, side) => lib.foot(k, side), false, () => reach.get(p.key)!)).hits(track.pts, 0.006);
+      assert(!wall || !/^(tree:|bush|prop:)/.test(wall), `${wall} tapa o caminho na peça ${p.q},${p.r}`);
     } else assert(!b.towpath);
     const g = groundOf(b, p.def, p.rot, (k, side) => lib.foot(k, side), false, () => waterReach(p.def.edges, p.def.seed, widths, p.def.special));
     grounds.set(p.key, g);

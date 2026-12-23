@@ -1328,7 +1328,12 @@ export class Life {
       let lane = train ? 0 : m.boat ? LANE.boat : LANE.cart;
       // Perto da barca puxada a cavalo, o barco passa pelo lado da água: a corda está do outro.
       const by = m.boat ? this.tow?.near(m.x, m.z, 0.7) : null;
-      if (by) lane = -Math.sin(m.aim) * by.bx + Math.cos(m.aim) * by.bz > 0 ? -LANE.tow : LANE.tow;
+      if (by) {
+        const away = -Math.sin(m.aim) * by.bx + Math.cos(m.aim) * by.bz > 0 ? -1 : 1, d = away * LANE.tow - m.side, { town } = this;
+        // Se ali já é margem ou ilhota, passa rente, na mão de sempre.
+        const wet = town?.grid(m.tile)?.shore(...town.local(m.tile, m.x - Math.sin(m.aim) * d, m.z + Math.cos(m.aim) * d)) ?? -1;
+        lane = away * (wet < -0.045 ? LANE.tow : LANE.boat);
+      }
       m.side += (lane - m.side) * (1 - Math.exp(-dt * m.pace * 1.4));
     }
   }

@@ -741,6 +741,8 @@ export interface Theme {
   coresBefore?: { animals?: string[]; fauna?: Partial<Record<AnimalKind, string[]>>; ground?: Partial<Record<GroundKit, string[]>>; racks?: [string, string]; markTints?: null };
   /** O que o tema usava antes da leva 5 do estudo visual 4 (neve e telhados do Inverno); `?neve=base` o devolve (`restoreSnow`). */
   neveBefore?: Partial<Pick<Theme, 'diorama' | 'houses' | 'villageGround' | 'roofSnow'>>;
+  /** O que o tema usava antes do acerto de tom (cor, luz e material: telhados, pé das montanhas); `?tom=base` o devolve (`restoreTones`). */
+  tomBefore?: Partial<Theme>;
   side: string;
   sideDark: string;
   water: string;
@@ -1140,6 +1142,11 @@ export interface Theme {
       stone?: string;
       /** Névoa no pé dos maciços, desta cor, em qualquer entorno (os picos de tinta do Oriente saem da bruma sobre o mar). */
       veil?: string;
+      /**
+       * No mar e com `veil`: em vez do véu fechado até a linha d'água, o pé volta à cor do mar, com rocha molhada, espuma quebrada e
+       * a bruma solta um pouco acima. `?tom=base` volta ao véu.
+       */
+      shore?: boolean;
     };
     /**
      * Só com 'chamine': a chance (0 a 1) de a peça com relevo ganhar, no lugar das chaminés, um mosteiro escavado na rocha

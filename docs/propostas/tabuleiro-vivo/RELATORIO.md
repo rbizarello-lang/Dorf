@@ -71,6 +71,7 @@ A primeira revisão do PR #310 achou três defeitos, corrigidos com teste: os an
 
 ### O que ficou de fora
 
+- Onde uma casa ou um sítio tapa o caminho, o cavalo desvia; sem desvio curto, o canal fica com o caminho e sem barca (2 de 15 canais em oito partidas de 100 peças, depois de a margem ser aberta com a folga da pegada das plantas).
 - O fantasma da peça não mostra o caminho de sirga: ele aparece quando a peça pousa.
 - Os outros oito temas: a cena de cada lugar vem um tema por vez.
 - Não foi medido em placa de vídeo: `vida=leva2` está na série `?bench=chaves` e no `ROTEIRO-RTX.md`.

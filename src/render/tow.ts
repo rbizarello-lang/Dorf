@@ -10,8 +10,8 @@ import type { WalkGrid } from './walkGrid';
 
 type V2 = [number, number];
 type Reach = ReachOf<Placed>;
-/** Barcas ao mesmo tempo no mapa, passo, comprimento da corda e tempo de parada numa vila. */
-const TOW = { lines: 3, speed: 0.075, rope: 0.42, halt: 9 };
+/** Barcas ao mesmo tempo no mapa, passo, comprimento da corda, tempo de parada numa vila e folga do cavalo até a pegada das coisas (já folgada). */
+const TOW = { lines: 3, speed: 0.075, rope: 0.42, halt: 9, clear: 0.006 };
 
 export interface TowHost {
   /** A grade da peça, se já foi montada (senão, pede). */
@@ -143,8 +143,8 @@ export class TowPath {
     if (!track) return null;
     // A trilha é guardada num sentido só; a borda de entrada diz qual.
     const e = (a - p.rot + 6) % 6, line = track.a === e ? track.pts : [...track.pts].reverse();
+    if (!g.hits(line, TOW.clear)) return line;
     const inner = line.map(([x, z]): V2 => [x * 0.97, z * 0.97]);
-    if (inner.every(([x, z], i) => g.open(x, z) && (!i || g.open((x + inner[i - 1][0]) / 2, (z + inner[i - 1][1]) / 2)))) return line;
     const from = g.free(...inner[0], 0, 0.12), to = from && g.free(...inner[inner.length - 1], g.regionAt(...from), 0.12);
     const path = from && to && g.bank(from, to, line);
     if (!path || path.some(([x, z]) => trackDist(line, x, z) > 0.2)) return null;
@@ -208,11 +208,11 @@ export class TowPath {
 
   /** Por onde a barca vai na peça: o meio do rio, um pouco para o lado do cavalo onde a água é larga (em volta de uma ilhota, não). */
   private course({ p, a, b }: Reach, side: number): number[] {
-    const mid = this.h.river(p, a, b), shore = this.h.grid(p)?.g.reach(), n = mid.length;
+    const mid = this.h.river(p, a, b), grid = this.h.grid(p), n = mid.length;
     return mid.map((v, i) => {
       const k = i - (i % 2), k0 = Math.max(0, k - 2), k1 = Math.min(n - 2, k + 2), dx = mid[k1] - mid[k0], dz = mid[k1 + 1] - mid[k0 + 1], l = Math.hypot(dx, dz) || 1;
       const x = mid[k] - (dz / l) * side * 0.035, z = mid[k + 1] + (dx / l) * side * 0.035;
-      return shore && shore(...this.h.local(p, x, z)) < -0.07 ? (i % 2 ? z : x) : v;
+      return grid && grid.shore(...this.h.local(p, x, z)) < -0.07 ? (i % 2 ? z : x) : v;
     });
   }
 

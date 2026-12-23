@@ -223,9 +223,9 @@ export const FOOT_HALF = 0.58;
 /** Cordada: folga da trilha em volta das paredes (meia largura de um montanhista e um tanto) e as saídas tentadas ao longo da borda. */
 const ASCENT_CLEAR = 0.025;
 const ASCENT_OFFSETS = [0, 0.12, -0.12, 0.24, -0.24];
-/** O que cresce do chão (capim, flores, plantas, árvores, tufos do tema): não nasce sobre a fundação. */
 /** O que sai de cima da terra batida do caminho de sirga. */
 const TOW_CLEARS = /^(grass|flower|bush|reed|berry|crop:|row:|tree:|ground:|prop:|scarecrow)|~$/;
+/** O que cresce do chão (capim, flores, plantas, árvores, tufos do tema): não nasce sobre a fundação. */
 const FOOT_PLANTS = /^(grass|flower|bush|reed|berry|crop:|row:|tree:|ground:)|~$/;
 /** Casa `long` em encosta: desnível terraçado sob a pegada acima do qual ela é rearranjada (o bloco de pedra), o ganho mínimo que vale o rearranjo e os recuos de lote que tenta. */
 const LONG_BLOCK = 0.12, LONG_GAIN = 0.03, LONG_MOVE = [0.04, 0.08, 0.12];
@@ -6295,15 +6295,17 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     let kept = 0;
     for (const d of decos) {
       const away = trackDist(track, d.x, d.z), tree = d.key.startsWith('tree:');
+      // A pegada cresce com a escala do pé; a árvore ainda engrossa com os estágios da Paisagem viva.
+      const room = tree ? 0.065 * d.sx : d.key === 'bush' ? 0.07 * d.sx : d.key.startsWith('prop:') ? 0.065 * d.sx : 0.012;
       // A corda passa entre o caminho e a água: árvore ali vai para o lado de fora, se couber; o miúdo sai só de cima da terra batida.
       if (tree && away < 0.17 && field.e(d.x, d.z) < bank) {
         const h = 0.012, e = field.e(d.x, d.z), gx = field.e(d.x + h, d.z) - field.e(d.x - h, d.z), gz = field.e(d.x, d.z + h) - field.e(d.x, d.z - h), l = Math.hypot(gx, gz) || 1;
         const x = d.x + (gx / l) * (bank - e), z = d.z + (gz / l) * (bank - e);
-        if (trackDist(track, x, z) < 0.075 || Math.hypot(x, z) > INR - 0.08 || homeRoom(x, z) < 0.06 || (road.paths.length && distToPaths(x, z, road.paths) < 0.12) || decos.some((o) => o !== d && !o.anim && /^(tree:|prop:|well|mill|logs|apiary|barn|silo)/.test(o.key) && Math.hypot(o.x - x, o.z - z) < 0.075)) continue;
+        if (trackDist(track, x, z) < TRACK.half + room || Math.hypot(x, z) > INR - 0.08 || homeRoom(x, z) < 0.06 || (road.paths.length && distToPaths(x, z, road.paths) < 0.12) || decos.some((o) => o !== d && !o.anim && /^(tree:|prop:|well|mill|logs|apiary|barn|silo)/.test(o.key) && Math.hypot(o.x - x, o.z - z) < 0.075)) continue;
         d.x = x;
         d.z = z;
         d.y = groundY(x, z);
-      } else if (away < TRACK.half + (tree || d.key.startsWith('prop:') ? 0.035 : 0.012) && TOW_CLEARS.test(d.key)) continue;
+      } else if (away < TRACK.half + room && TOW_CLEARS.test(d.key)) continue;
       decos[kept++] = d;
     }
     decos.length = kept;
