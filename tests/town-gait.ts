@@ -103,14 +103,16 @@ for (const theme of THEMES) {
     for (let k = 0; k < 25; k++) {
       const w = town.cast.find((o) => (o.phase === 'ida' || o.phase === 'volta') && o.vis >= 1 && !o.talk && !o.gaze && o.wait <= 0);
       if (w) town.notice(w.x, w.z, false);
-      const was = new Map(town.cast.map((o) => [o, { x: o.x, z: o.z, v: -1 }]));
+      const was = new Map(town.cast.map((o) => [o, { x: o.x, z: o.z, v: -1, look: Math.abs(o.look), gaze: false }]));
       for (let t = 0; t < 5; t += DT) {
         life.update(DT, 20);
         for (const o of town.cast) {
           const l = was.get(o), v = l ? Math.hypot(o.x - l.x, o.z - l.z) / DT : 0;
           // Só na entrada e na saída do olhar, de quem está a caminho.
           if (o.gaze && l && l.v >= 0 && o.vis >= 1 && (o.phase === 'ida' || o.phase === 'volta') && !o.talk) gazes++, (snaps += +(Math.abs(v - l.v) > 0.02));
-          was.set(o, { x: o.x, z: o.z, v });
+          // Quem olha a peça desfaz o olhar em volta: somados, ele miraria ao lado dela.
+          assert(!(o.gaze && l?.gaze) || Math.abs(o.look) <= l.look, 'o olhar em volta se soma ao de quem olha a peça');
+          was.set(o, { x: o.x, z: o.z, v, look: Math.abs(o.look), gaze: !!o.gaze });
         }
       }
     }
@@ -122,7 +124,7 @@ for (const theme of THEMES) {
 const [was, now] = sum.map((o) => ({ met: o.met / o.walk, jolt: o.jolt / o.walk, wall: o.wall / o.walk, trips: o.trips }));
 console.log(`um dentro do outro ${(1000 * was.met).toFixed(1)} -> ${(1000 * now.met).toFixed(1)}, tranco ${(1000 * was.jolt).toFixed(1)} -> ${(1000 * now.jolt).toFixed(1)} por mil passos; ${was.trips} -> ${now.trips} chegadas`);
 console.log(`trancos de quem para para olhar: ${looks[0].snaps} de ${looks[0].gazes} -> ${looks[1].snaps} de ${looks[1].gazes}`);
-assert(looks[0].snaps > 30 && looks[1].snaps < looks[0].snaps * 0.1, 'quem para para olhar continua parando de tranco');
+assert(looks[0].snaps > 30 && looks[1].snaps / looks[1].gazes < (looks[0].snaps / looks[0].gazes) * 0.1, 'quem para para olhar continua parando de tranco');
 assert(now.met < was.met * 0.5, 'dar passagem não reduziu à metade quem se atravessa');
 assert(now.jolt < was.jolt * 0.5, 'partidas e paradas continuam de tranco');
 assert(now.trips > was.trips * 0.75, 'a gente deixou de chegar aonde ia');

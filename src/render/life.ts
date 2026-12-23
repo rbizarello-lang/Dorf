@@ -1808,8 +1808,8 @@ export class Life {
         }
         const x = w.x - Math.sin(w.heading) * w.side, z = w.z + Math.cos(w.heading) * w.side, k1 = s * w.vis, beat = t + w.beat;
         const work = w.phase === 'la' && w.wait > 0 && !w.talk;
-        // Quem espera no destino olha em volta, sem pressa; quem capina ou corta lenha está ocupado.
-        const look = this.town!.easy && work && kit !== 'folk:hoe' && kit !== 'folk:axe' ? 0.4 * Math.max(-1, Math.min(1, Math.sin(beat * 0.41) * 2.5)) + 0.25 * Math.sin(beat * 0.17) : 0;
+        // Quem espera no destino olha em volta, sem pressa; quem capina ou corta lenha está ocupado, e quem olha uma peça pousar olha só para ela.
+        const look = this.town!.easy && work && !w.gaze && kit !== 'folk:hoe' && kit !== 'folk:axe' ? 0.4 * Math.max(-1, Math.min(1, Math.sin(beat * 0.41) * 2.5)) + 0.25 * Math.sin(beat * 0.17) : 0;
         w.look = w.phase === 'casa' ? 0 : w.look + (look - w.look) * (1 - Math.exp(-gaitDt * 2.5));
         q4.setFromAxisAngle(UP, -w.heading - w.look);
         // Quem conversa gesticula; quem capina curva o corpo; quem corta lenha dá o golpe e descansa.
