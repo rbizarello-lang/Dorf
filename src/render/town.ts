@@ -469,7 +469,7 @@ export class Town {
     return this.h.wet(x, z) > 0.5;
   }
 
-  /** A hora do botão. Na virada, a lida acaba, a vila se recolhe ou acorda, cada um a seu tempo. */
+  /** A hora do jogo (`World.hour`). Na virada, a lida acaba, a vila se recolhe ou acorda, cada um a seu tempo. */
   setHour(tod: string) {
     const hour = hourOf(tod), first = this.hour === null;
     if (hour === this.hour) return;

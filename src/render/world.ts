@@ -632,6 +632,7 @@ export class World {
       get scene() { return w.scene; },
       get board() { return w.board; },
       get quality() { return w.quality; },
+      get phone() { return w.phone; },
       get life() { return w.life; },
       get sprites() { return w.sprites; },
       get rig() { return w.rig; },
@@ -1050,8 +1051,18 @@ export class World {
   set timeOfDay(tod: TimeOfDay) {
     this.skyDriver.timeOfDay = tod;
   }
+  /** A hora em que a vila, os bichos e a música vivem (`SkyDriver.hour`). */
+  get hour() {
+    return this.skyDriver.hour;
+  }
   setTimeOfDay(tod: TimeOfDay, instant = false) {
     this.skyDriver.setTimeOfDay(tod, instant);
+  }
+  get passageAge() {
+    return this.skyDriver.passageAge;
+  }
+  resumePassage(tod: TimeOfDay, age: number) {
+    this.skyDriver.resumePassage(tod, age);
   }
   /** `?estacao=`: ver `SkyDriver.seasonForce`. */
   get seasonForce() {
@@ -1746,7 +1757,7 @@ export class World {
     else this.syncCenterLift();
     this.syncHarbors(board);
     this.updateFrontier(board, true);
-    this.life.phase = phaseOfTod(this.timeOfDay);
+    this.life.phase = phaseOfTod(this.hour);
     this.life.sync(board);
     this.fireflies.sync(board);
     this.syncWonder(board, false);
@@ -1850,7 +1861,7 @@ export class World {
     this.chimDirty = true;
     this.sprites.clear();
     this.life.reset(this.theme);
-    this.life.phase = phaseOfTod(this.timeOfDay);
+    this.life.phase = phaseOfTod(this.hour);
     this.flows.clear();
     this.waterSlots.clear();
     this.context.waterMemo = null;
@@ -3757,7 +3768,8 @@ export class World {
     this.skyDriver.stepWeather(dt);
     if (this.sluiceFx.length) this.tickSluiceFx(dt);
     if (this.ascents.waiting) this.ascents.tickAscents(dt);
-    this.skyDriver.stepSky(realDt);
+    // A foto pausada segura também a luz: a dourada e o entardecer são passagem, e só assim dá para escolher o instante.
+    this.skyDriver.stepSky(this.timeScale === 0 ? 0 : realDt);
     this.voidU.radius.value += (this.voidGoal - this.voidU.radius.value) * Math.min(1, realDt / 1.2);
     RANGE.ring.value.set(this.voidU.center.value.x, this.voidU.center.value.y, this.voidU.radius.value + this.ringLead, 10);
     if (this.maquete && this.mini.base) {
@@ -4105,8 +4117,8 @@ export class World {
     this.life.focus.dist = this.rig.dist;
     this.life.watch = !!LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase;
     this.life.night = U.night.value;
-    this.life.phase = phaseOfTod(this.timeOfDay);
-    this.life.town?.setHour(this.timeOfDay);
+    this.life.phase = phaseOfTod(this.hour);
+    this.life.town?.setHour(this.hour);
     if (this.life.town) this.life.town.season = Math.round(U.season.value) % 4;
     this.life.update(dt, this.rig.dist / reach);
     this.harbors?.tick(dt);

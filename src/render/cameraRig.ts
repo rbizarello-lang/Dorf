@@ -111,6 +111,21 @@ export class CameraRig {
     this.goalYaw += d;
   }
 
+  /**
+   * Giro e zoom na hora, com o mapa preso aos dedos (`panWorld` com `immediate` faz o mesmo no arraste). Parte de onde a câmera está,
+   * e não da meta: um enquadramento a meio caminho para ali, em vez de pular para o fim.
+   */
+  hold(turn: number, factor: number) {
+    this.goal.x = this.target.x;
+    this.goal.z = this.target.z;
+    this.goalDist = this.dist;
+    this.goalYaw = this.yaw;
+    this.rotate(turn);
+    this.zoom(factor);
+    this.yaw = this.goalYaw;
+    this.dist = this.goalDist;
+  }
+
   /** Inclina (positivo sobe para a vista de mapa). O ajuste fica preso à faixa em toda distância. */
   incline(d: number) {
     this.manual++;

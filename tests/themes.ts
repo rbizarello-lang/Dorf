@@ -8,6 +8,7 @@ import { newSessionId } from '../src/ui/save';
 import { Game } from '../src/core/game';
 import { DEFAULT_RULES } from '../src/core/board';
 import { housesAtEra } from '../src/themes/progress';
+import { LOW_SUN, PAINTER_ELEV, luzSky, skyFor } from '../src/render/skyPalette';
 import type { HouseKind, Theme } from '../src/themes/types';
 
 let fails = 0;
@@ -289,6 +290,24 @@ ok(themeById('inexistente').id === 'holanda', 'id desconhecido vale o padrão');
   ok(at(noEarly, 0, 1).roof === 'steep', 'sem a primeira era do tema, a empena íngreme continua íngreme');
   const cottage = (era: number) => housesAtEra(base, era).find((k) => k.body === 'cottage' && k.roofAt);
   ok(cottage(1)?.trimStyle === 'laft' && cottage(2)?.trimStyle === 'tabuado', 'a cabana do Inverno é de troncos no Vilarejo e de tábua no Entreposto');
+}
+
+// --- `U.sunDir` acima do horizonte em toda hora, já com os 14° que a luz de pintor tira (ia a -6° na aurora), e luz direta forte
+{
+  const HOURS = ['dawn', 'aurora', 'day', 'golden', 'dusk', 'night'] as const;
+  const at = (t: Theme, h: (typeof HOURS)[number]) => luzSky(skyFor(t, h), h, 'estudo', t);
+  const elev = (t: Theme, h: (typeof HOURS)[number]) => { const d = at(t, h).sunDir; return (Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180) / Math.PI + PAINTER_ELEV; };
+  for (const t of THEMES) {
+    ok(HOURS.every((h) => elev(t, h) >= 9), `${t.id}: sol acima de 9° em toda hora (${HOURS.map((h) => `${h} ${elev(t, h).toFixed(0)}`).join(', ')})`);
+    ok(['dawn', 'aurora', 'dusk'].every((h) => elev(t, h as 'dawn') < elev(t, 'day') - 10), `${t.id}: de manhã cedo e no pôr do sol ele fica baixo`);
+    ok(['dawn', 'aurora', 'dusk'].every((h) => { const s = at(t, h as 'dawn'), d = at(t, 'day'); return s.sunI * s.key! > 0.8 * d.sunI * d.key! && s.haze < 0.015; }), `${t.id}: de manhã cedo e no pôr do sol a luz direta segue forte e a bruma, rala`);
+    // O sol nasce de um lado e se põe do outro: olhando da câmera inicial, a manhã e a tarde são espelhadas.
+    const a = at(t, 'dawn').sunDir.clone().setY(0).normalize(), b = at(t, 'dusk').sunDir.clone().setY(0).normalize();
+    ok(a.dot(b) < 0, `${t.id}: o sol da manhã vem do lado oposto ao do pôr do sol`);
+  }
+  LOW_SUN.on = false;
+  ok(THEMES.every((t) => elev(t, 'aurora') < 0 && at(t, 'dusk').key === undefined), 'poente=base: a luz de antes');
+  LOW_SUN.on = true;
 }
 
 if (fails) {

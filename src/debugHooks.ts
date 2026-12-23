@@ -198,6 +198,8 @@ export function installDebugHooks(ctx: DebugCtx) {
       settling: world.settlingWhy(),
       light: {
         hour: world.timeOfDay,
+        /** Hora do caminho, na passagem entre dia e noite (`SkyDriver.hour`). */
+        passing: world.hour,
         preset: world.luzPreset,
         weather: world.passingWeather,
         values: [...U.sunDir.value.toArray(), ...U.sun.value.toArray(), U.night.value, U.lamps.value],
