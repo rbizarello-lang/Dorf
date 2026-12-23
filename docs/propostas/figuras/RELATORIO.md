@@ -76,3 +76,13 @@ Com a primeira versão na mão, o Roger pediu mais: "O Bambu pode ser mais denso
 - **Cerejeira milenar (o segredo):** a frase do Roger serve às duas, e esta era a pior: esferas lisas no alto de um tronco escondido entre os cedros. A copa agora usa a casca de pétalas das outras, em três alturas, e o kit nasce na divisa da mata com o prado, de frente para ele e com a clareira aberta (`where: 'beira'`). O gatilho passou a pedir uma borda de prado na peça. Em 40 partidas automáticas do Clássico até a 100ª peça, ela nasceu em 37 (eram 40), por volta da 38ª peça (era a 29ª). É só aparência e Almanaque: não muda pontos nem o replay.
 
 Triângulos por árvore, de perto, na vista de jogo e de longe: bambu 884, 246 e 108; salgueiro 894, 218 e 43; cerejeira 894, 206 e 50 (tetos de 900, 260 e 110). No Oriente com 300 peças na Alta, mapa inteiro, por software e contra a `main` de antes do PR: 1.267.389 triângulos contra 1.217.623 (+4,1%) e 129 draw calls contra 130; no quadro que refaz a sombra, 1.845.284 contra 1.792.437 (+2,9%). O smoke mede a Holanda, que não tem nenhuma das três.
+
+## Cor das copas na primavera e à noite (23/12/2026)
+
+As capturas do iPhone do Roger mostraram a mata da Holanda cinza e a do Oriente quase preta à noite. As duas coisas aparecem igual no computador.
+
+- **Cinza:** a tinta padrão da primavera misturava 35% de branco-rosado em toda copa de folha, na cor linear, onde a folha verde é escura: o branco dominava. É a mesma causa do bambu cinza, resolvida então só no Oriente. Atingia Holanda, Alpes, Provença, Egito, Capadócia e Nova Inglaterra (bordos rosa e creme). Agora a primavera multiplica a folha verde (`SPRING_LEAF`) e deixa em paz a que já nasce dourada, vermelha ou em flor.
+- **Noite:** as copas ganham um luar da própria cor (`MOON_LEAF`), mais forte no que olha para o céu e contido na neve. A profundidade da noite (`NIGHT_DEEP`) não muda.
+- **Custo:** nenhum triângulo, draw call ou textura; só contas no material das copas.
+- **Conferido** na semente 5, 24 peças, Alta, por software: os nove temas de dia, e de noite Holanda, Alpes, Provença, Egito, Nova Inglaterra, Capadócia e Oriente contra a `main`. Prancha em `pranchas/10-cor-das-copas.jpg`. Sem teste em Node: a conta vive no shader.
+- **Sobra vista nas capturas:** o plátano milenar da Capadócia e a árvore grande da vila do Egito ainda são esferas lisas, como era a cerejeira milenar.

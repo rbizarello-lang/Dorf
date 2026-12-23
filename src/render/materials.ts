@@ -816,10 +816,14 @@ const snowOn = (base: N3, cap: number | N, lo = 0.7): N3 => {
   return AR.has('frente') ? coated(snowed, positionWorld.xz, face) : snowed;
 };
 
+/** Folha nova da primavera: multiplica, para clarear sem lavar. Misturar branco-rosado (até 23/12/2026) deixava a mata cinza. */
+const SPRING_LEAF = vec3(1.3, 1.2, 0.8);
+/** Luar na copa: a folha vista de perto à noite guarda a cor em vez de fechar em preto (só o que olha para o céu recebe cheio). */
+const MOON_LEAF = vec3(0.17, 0.2, 0.24);
+
 /** Copas: primavera mais clara, outono puxado para ocre ou ferrugem, inverno com neve contida. */
 const seasonFoliage = (base: N3, evergreen: boolean | undefined, seed: N) => {
-  // Perene (pinheiros, abetos, ciprestes): a primavera não clareia e o outono não amarela; só a neve vale. Sem isso, a copa
-  // verde-escura puxava 35% para o rosa-pálido da primavera e saía cinza-lavanda (temas de primavera travada).
+  // Perene (pinheiros, abetos, ciprestes): a primavera não clareia e o outono não amarela; só a neve vale.
   if (evergreen) return snowOn(base, 0.62);
   // `U.season` é contínua em [0, 4) com a estação em fusão (o padrão): a primavera mede a distância dando a volta (3,5 é meio
   // inverno e meio primavera, nunca outono). Nas estações inteiras dá o mesmo de sempre (1 na própria, 0 a uma ou mais de distância).
@@ -828,7 +832,9 @@ const seasonFoliage = (base: N3, evergreen: boolean | undefined, seed: N) => {
   const fall = mix(vec3(0.851, 0.51, 0.169), vec3(0.722, 0.263, 0.165), step(0.5, hash(seed)));
   // Só parte das árvores vira (hash por instância): o resto da mata segue verde e o contraste de valor fica.
   const turns = step(hash(seed.add(13)), 0.3);
-  const blossomed = mix(base, mix(base, vec3(1, 0.93, 0.96), 0.35), spring);
+  // Só a folha verde rejuvenesce: o ouro e o vermelho do bordo e a flor da cerejeira ficam na cor do tema.
+  const green = smoothstep(0.02, 0.22, base.g.sub(base.r).div(base.g.max(1e-3)));
+  const blossomed = mix(base, base.mul(SPRING_LEAF), spring.mul(green));
   const std = mix(blossomed, mix(blossomed, fall, turns.mul(0.3)), autumn);
   // Estação própria do tema: a parte das copas que vira puxa para a cor dela (a seca do cerrado, a galharia do inverno).
   const own = U.seasonLeaf.w.mul(step(hash(seed.add(29)), U.seasonLeafShare));
@@ -1095,6 +1101,10 @@ function decoMaterial(o: DecoOpts) {
     emissive = emissive.add((U.fillSky as N).mul(fr).mul(wet).mul(smoothstep(0.2, 0.7, normalWorld.y)).mul(float(1).sub(U.night.mul(0.8))).mul(0.45));
   }
   if (o.emissive) emissive = emissive.add(uniform(new THREE.Color(o.emissive)).mul(o.emissiveIntensity ?? 0.6));
+  if (o.paint === 'canopy') {
+    const sky = smoothstep(-0.5, 0.8, normalWorld.y).mul(0.75).add(0.25);
+    emissive = emissive.add(seasoned.mul(MOON_LEAF).mul(sky).mul(U.night).mul(float(1).sub(U.snow.mul(0.6))));
+  }
   if (o.rim) {
     const v = toCam.div(camDist);
     const rim = float(1).sub(max(dot(normalWorld, v), 0)).pow(3);

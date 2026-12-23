@@ -346,8 +346,7 @@ export const oriental: Theme = {
   grade: { shadow: '#4f7f8a', light: '#f6dcc4', saturation: 0.92 },
   atmos: { haze: 1.1, hazeColor: '#e2ece6', wind: 0.6, filter: [1, 1, 1] },
   season: 0,
-  // A primavera daqui já está nas cores do tema. A tinta padrão da estação (35% para o rosa-pálido) por cima delas deixava o
-  // salgueiro creme e a azaleia cinza como pedra.
+  // A primavera daqui já está nas cores do tema: a tinta padrão da estação (`SPRING_LEAF`) por cima delas passaria do ponto.
   seasonLook: { 0: {} },
   roadLamps: true,
   // Luz de rua (estudo da luz, onda 2): o tsuji-andon de Edo, a lanterna de papel da esquina.
