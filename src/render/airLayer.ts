@@ -189,7 +189,7 @@ export class AirLayer {
     // Quantas chaminés estão acesas: mais no frio e à noite.
     const lit = smoothstep(0, 0.08, this.share.sub(fract(a.w.mul(3.7))));
     // Na boca a fumaça sai cheia; com a idade só sobra o miolo dos rolos, e a coluna se desfaz em farrapos.
-    const worn = age.mul(0.32).add(0.2), body = mix(float(0.8), here, smoothstep(0.02, 0.3, age));
+    const worn = age.mul(0.32).add(0.2), body = mix(float(0.8), here, smoothstep(0.1, 0.5, age));
     m.opacityNode = disc.mul(smoothstep(worn, worn.add(0.42), body)).mul(smoothstep(0, 0.03, age)).mul(float(1).sub(age).pow(1.1)).mul(lit).mul(0.6);
     return mesh(g, m, 2);
   }
