@@ -12,8 +12,8 @@ const HOUSES_BEFORE: HouseKind[] = [
 // O tema nasceu como Chamonix e virou "Alpes" em dezembro de 2026 (docs/propostas/arquitetura/ALPES.md): o id fica, para
 // ninguém perder partida, recorde nem caderno. `?arquitetura=base` põe de volta o nome, a paleta e as casas de antes.
 const FAUNA_BEFORE: Theme['fauna'] = [
-  { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], time: 'tarde', where: 'floresta', chance: 0.14 },
-  { kind: 'fox', weight: 1, colors: ['#a45b33', '#bb7341'], time: 'tarde', where: 'prado', chance: 0.12 },
+  { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], where: 'floresta', chance: 0.14 },
+  { kind: 'fox', weight: 1, colors: ['#a45b33', '#bb7341'], time: ['tarde', 'noite'], where: 'prado', chance: 0.12 },
   { kind: 'duck', weight: 1, colors: ['#f1ece0', '#8a7a62', '#6a7458'], time: 'dia', where: 'agua', chance: 0.35 },
 ];
 const GROUND_BEFORE: Theme['ground'] = ['#84a35d', '#516c45', '#a2a155', '#bab59c', '#9ca9a4', '#90917f'];
@@ -30,6 +30,8 @@ export const chamonix: Theme = {
   voidFill: '#d9dfd4',
   voidLine: '#edf0e8',
   surroundLook: { relief: 0.15, scale: 4.5, stretch: 2, angle: 70, tint: '#f4f6f4', patch: 0.9, byHeight: true, drift: 0.006, wash: '#b3c2cc' },
+  // Sem a grade no entorno inteiro (`U.grade`), as casas livres precisam se ler sozinhas sobre a névoa clara do vale.
+  surroundGrid: '#74848f',
   sun: '#fff1d6',
   sunIntensity: 2.45,
   sunDir: [-0.48, 0.76, -0.4],
@@ -191,10 +193,10 @@ export const chamonix: Theme = {
   skyBirds: { kit: 'gralha', colors: ['#15161a', '#1f2026', '#f0cc3c'] },
   birdsAdded: ['migration', 'skyBirds'],
   fauna: [
-    { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], time: 'tarde', where: 'floresta', chance: 0.14 },
-    { kind: 'fox', weight: 1, colors: ['#a45b33', '#bb7341'], time: 'tarde', where: 'prado', chance: 0.12 },
+    { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], where: 'floresta', chance: 0.14 },
+    { kind: 'fox', weight: 1, colors: ['#a45b33', '#bb7341'], time: ['tarde', 'noite'], where: 'prado', chance: 0.12 },
     { kind: 'duck', weight: 1, colors: ['#473524', '#30241a', '#54422e'], time: 'dia', where: 'agua', chance: 0.35 },
-    // A cabra-montês e a marmota de sentinela, de dia no prado alpino (a raposa fica com a tarde).
+    // A cabra-montês e a marmota de sentinela, de dia no prado alpino (a raposa fica com a tarde e a noite).
     { kind: 'ibex', weight: 1, colors: ['#5c4432', '#6a503a', '#4e382a'], time: 'dia', where: 'prado', chance: 0.2 },
     { kind: 'marmot', weight: 1.2, colors: ['#9a7650', '#876443', '#a88860'], time: 'dia', where: 'prado', chance: 0.2 },
   ],
