@@ -123,10 +123,8 @@ const PROP_SHADE_DIST = 8.5;
 const WARM_FRAMES = 2;
 /** Quadros de folga entre uma malha e outra no preparo da base de maquete (`World.prepareMiniatura`). */
 const MINI_REST = 4;
-/** Quadros de jogo antes de começar a preparar os kits que ainda não apareceram (`World.warmKits`). */
-const KIT_WARM_DELAY = 20;
-/** Quadros de folga entre um kit preparado e o próximo: a compilação em si não segura o quadro, e a lista tem de acabar logo. */
-const KIT_REST = 1;
+/** Quadros de jogo antes de começar a preparar os kits que ainda não apareceram (`World.warmKits`): o pós precisa ter desenhado a cena. */
+const KIT_WARM_DELAY = 10;
 /** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
 const TREE_CLOSE = 9.5;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
@@ -2227,14 +2225,16 @@ export class World {
     this.warmKits();
   }
   private kitParked: THREE.Mesh[] = [];
-  private kitStep: { mesh: THREE.Mesh | null; frames: number; done: () => void } | null = null;
+  /** As malhas a desenhar, em fila, e o quadro da fila (negativo: ainda esperando). */
+  private kitStep: { meshes: THREE.Mesh[]; frame: number; done: () => void } | null = null;
   private kitRun = 0;
   /** Ainda há kit sendo preparado em segundo plano? (a bancada espera). */
   warming = false;
   /**
    * O kit que estreia no meio da partida (a primeira figura, o primeiro monumento) compilava o programa no quadro da queda: de 130 a
    * 320 ms na RTX 3060. Aqui um kit de cada formato, o chão e a água da peça no ar (`warmMeshes`) são compilados em segundo plano logo
-   * depois da abertura e desenhados em `WARM_FRAMES` quadros sem tamanho nenhum, um por vez, com folga entre eles. O mapa refeito (tema, nível, partida) recomeça a lista.
+   * depois da abertura. Depois cada um é desenhado em `WARM_FRAMES` quadros, sem tamanho nenhum, e a cada quadro só entra um novo: o que
+   * o driver deixou para o primeiro desenho não se soma. O mapa refeito (tema, nível, partida) recomeça a lista.
    */
   private warmKits() {
     const run = ++this.kitRun;
@@ -2245,10 +2245,10 @@ export class World {
     this.warming = this.quality !== 'low';
     this.preview.prepare(this.warming);
     if (!this.warming) return;
-    const frames = (mesh: THREE.Mesh | null, n: number) => new Promise<void>((done) => (this.kitStep = { mesh, frames: n, done }));
+    const draw = (meshes: THREE.Mesh[], frame: number) => new Promise<void>((done) => (this.kitStep = { meshes, frame, done }));
     const work = async () => {
       // Primeiro o jogo aparece: o pós só sabe o passe da cena depois de desenhá-la.
-      await frames(null, KIT_WARM_DELAY);
+      await draw([], -KIT_WARM_DELAY);
       if (run !== this.kitRun) return;
       // O primeiro anel ou fio de luz, o primeiro carimbo e o primeiro contorno de influência também estreiam numa jogada.
       const dash = new THREE.InstancedMesh(this.infl.geometry.clone(), this.inflMat, 1);
@@ -2265,9 +2265,8 @@ export class World {
         mesh.visible = false;
         await compiled;
         if (run !== this.kitRun) return;
-        await frames(mesh, WARM_FRAMES + KIT_REST);
-        if (run !== this.kitRun) return;
       }
+      await draw(this.kitParked, 0);
     };
     void work().catch((e) => console.warn('Kits sem preparo', e)).finally(() => {
       if (run === this.kitRun) this.warming = false;
@@ -2277,11 +2276,12 @@ export class World {
   private stepWarmKits() {
     const s = this.kitStep;
     if (!s) return;
-    const on = !!s.mesh && s.frames > KIT_REST;
-    if (s.mesh) s.mesh.visible = on;
-    // A sombra é refeita nesses quadros, para o programa dela também nascer aqui.
-    if (on && s.mesh!.castShadow) this.shadowClock = Math.max(this.shadowClock, 0.25);
-    if (s.frames-- > 0) return;
+    s.meshes.forEach((mesh, k) => {
+      mesh.visible = k <= s.frame && k > s.frame - WARM_FRAMES;
+      // A sombra é refeita nesses quadros, para o programa dela também nascer aqui.
+      if (mesh.visible && mesh.castShadow) this.shadowClock = Math.max(this.shadowClock, 0.25);
+    });
+    if (++s.frame < s.meshes.length + WARM_FRAMES) return;
     this.kitStep = null;
     s.done();
   }
