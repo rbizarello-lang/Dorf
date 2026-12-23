@@ -20,7 +20,7 @@ export const DAY: Record<Hour, HourPlan> = {
   manha: { jobs: { campo: 5, cais: 2, mata: 2, feira: 0.6, visita: 0.7, prado: 0.5 }, stay: 0, pause: 8, recall: 0 },
   dia: { jobs: { campo: 3, feira: 2.4, visita: 2, cais: 1, mata: 1, prado: 0.5 }, stay: 0.08, pause: 8, recall: 0 },
   tarde: { jobs: { visita: 3, feira: 1.8, prado: 1.4, cais: 0.8, campo: 0.7, mata: 0.3 }, stay: 0.2, pause: 8, recall: 45, work: true },
-  entardecer: { jobs: { visita: 4, feira: 0.6, prado: 0, cais: 0.2, campo: 0, mata: 0 }, stay: 0.9, pause: 40, recall: 26 },
+  entardecer: { jobs: { visita: 4, feira: 0.6, prado: 0, cais: 0.2, campo: 0, mata: 0 }, stay: 0.9, pause: 40, recall: 60 },
   noite: { jobs: { visita: 1, feira: 0, prado: 0, cais: 0, campo: 0, mata: 0 }, stay: 1, pause: 8, recall: 12 },
 };
 
