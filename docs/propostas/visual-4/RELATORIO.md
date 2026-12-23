@@ -227,7 +227,7 @@ Prancha: `egito-nova-inglaterra.jpg` (antes à esquerda: os dois temas de dia e 
 
 **Preferência guardada** numa hora que saiu vira a mais perto: amanhecer, aurora e dourada abrem de dia; entardecer abre de noite. O jogo abre já na hora guardada, sem a passagem. `?time=` segue aceitando as seis, para as capturas e a mesa de ajuste.
 
-**A vila** vive as horas do caminho (`World.hour`): tarde e entardecer na ida, manhã na volta. Como 24 s não bastam para a volta com lanternas nem para a saída para o trabalho, ela segue 45 s no entardecer já de noite e 90 s na manhã já de dia. A música acompanha. Os bichos do fim da tarde (veado, alce, raposa, lobo-guará, camelo) aparecem por pouco mais de um minuto a cada anoitecer, e esse passou a ser o único momento deles.
+**A vila** vive as horas do caminho (`World.hour`): tarde e entardecer na ida, manhã na volta. Como 24 s não bastam para a volta com lanternas nem para a saída para o trabalho, ela segue 45 s no entardecer já de noite e 90 s na manhã já de dia. A música acompanha. Os bichos do fim da tarde (veado, alce, raposa, lobo-guará, camelo) apareceriam só por pouco mais de um minuto a cada anoitecer; a leva seguinte os espalha pelo dia e pela noite.
 
 **Foto e gravação.** Com a foto pausada (Espaço) a luz para junto, para dar tempo de escolher o instante do entardecer; `L` nessa hora troca de vez. A gravação que começa no meio da passagem guarda onde ela estava (`Script.passageAge`).
 
@@ -246,3 +246,35 @@ Agora é contraluz lateral como no dia, do lado oposto de manhã, com céu mais 
 Sem malha, textura ou passada nova. Sem medida em GPU real nem imagem em WebGPU. Fica como dívida: a luz direta e a sombra não levam os 14° da luz de pintor, e a água e a bruma levam.
 
 Pranchas: `passagem.jpg` (dia, dourada, entardecer, noite, amanhecer e dia, na Holanda) e `poente.jpg` (antes à esquerda).
+
+# Leva 10: bichos da tarde, canteiros da vila, barranco da rampa e tulipas à noite
+
+## Bichos do fim da tarde também de dia ou de noite
+
+23/12/2026. Com só Dia e Noite no botão, quem saía só na `tarde` quase não seria visto, e os detalhes vivos vêm primeiro (diretriz do Roger de 01/12). Só aparência: o sorteio e o lugar de cada bicho não mudam.
+
+- Veado (Nova Inglaterra, Alpes, Oriente), alce (Inverno, Nova Inglaterra) e camelo (Capadócia): sempre à vista.
+- Raposa (Alpes, Inverno) e lobo-guará (Brasil), que são da noite: do fim da tarde até o amanhecer. `Theme.fauna[].time` passa a aceitar uma lista de fases.
+- A raposa-do-ártico ganha a cor "azul" (cinzenta) e um castanho mais escuro, porque duas das três cores sumiam na neve.
+
+`tests/themes.ts` reprova bicho de fauna que só saia na `tarde`.
+
+## Canteiros da vila (achado 3 da auditoria de 22/12)
+
+De perto, as hortas eram retângulos retos em terra quase preta e verde aceso, como remendos pintados no chão (`materials.ts`, `village`). O canteiro agora tem beira torta, cantos redondos, tamanho próprio e tom perto do quintal. Vale para os temas com horta (`villageGround.beds`). Nenhuma leitura de textura a mais: a beira usa ruídos que o ramo já lia.
+
+## Barranco ao lado da rampa da estrada
+
+No Brasil, "buracos escuros" ao lado da estrada que sobe. Não eram buracos: o corte do terreno descia 0,3 em 0,13 de largura, menos de duas divisões da malha do chão, e ficava a prumo e em dentes, com o lado da sombra quase preto. O corte agora se abre na proporção da altura (`CUT_SLOPE` em `tileBuilder.ts`), em todo tema com estrada em rampa, e acaba antes do canto da peça (`CUT_REACH`), para a emenda com as outras vizinhas continuar exata; `tests/ramp-seam.ts` cobra as duas coisas. Sobra uma linha clara fina na emenda entre as peças. Em peça com rio ao lado da rampa, um pouco mais de beira fica abaixo da linha d'água (coberta pela lâmina).
+
+## Tulipas claras à noite (achado 8 da auditoria de 22/12)
+
+As faixas brancas, rosas e amarelas devolviam a lua e brilhavam no meio da ilha. À noite a pétala do chão desce conforme o claro dela; as escuras quase não mudam, e o dia fica igual.
+
+## Grade de hexágonos só perto da ilha (achado N3 da auditoria de 23/12)
+
+Na Capadócia, na Nova Inglaterra e nos Alpes (entorno de pergaminho) a grade cobria todo o entorno, como um ladrilho por cima da paisagem. Agora ela some logo depois da casa vizinha à ilha (`U.grade`), onde ainda mostra o lugar da próxima peça. Os Alpes ganham `surroundGrid`, porque lá as casas livres se perdiam na névoa clara. No Relevo e na Terra a casa livre é uma mancha sem contorno, então a grade vai até a borda de fora dela. Nos Entrepostos não dá mais para contar as casas até um cais distante pela grade, como já era nos temas de mar; o marco e o rótulo continuam. O Roger escolheu a opção "só na casa ao lado" em 23/12/2026. `?grade=base` volta à grade inteira. Prancha: `grade-em-volta.jpg` (hoje, até duas casas, só na casa ao lado).
+
+Canteiros, barranco e tulipas não têm chave de volta: corrigem defeitos do desenho que já tem a sua (`?vilachao=base`, `?tulipas=base`). Sem malha, textura ou passada nova. Sem medida em GPU real nem imagem em WebGPU.
+
+Prancha: `canteiros-e-barranco.jpg` (antes à esquerda).

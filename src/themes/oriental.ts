@@ -263,14 +263,14 @@ export const oriental: Theme = {
     fence: ['#8a6a48', '#6f5238'],
   },
   animals: { kind: 'buffalo', colors: ['#383b3e', '#2a2d30', '#46494b'] },
-  // Fauna: garça-branca na margem de dia, sika no bosque ao fim da tarde, búfalos no arrozal.
+  // Fauna: garça-branca na margem de dia, sika no bosque a qualquer hora, búfalos no arrozal.
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'tancho', colors: ['#f4f2ec', '#1a1816', '#c8282c'], n: [5, 9], every: 60 },
   skyBirds: { kit: 'milhafre', colors: ['#5a4434', '#2e241c', '#9a8470'] },
   birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     { kind: 'heron', weight: 1, colors: ['#f4f6f2', '#e8eeea', '#b4bec8'], time: 'dia', where: 'margem', chance: 0.45 },
-    { kind: 'deer', weight: 1, colors: ['#a8764a', '#9a6a44', '#b58656'], time: 'tarde', where: 'floresta', chance: 0.3 },
+    { kind: 'deer', weight: 1, colors: ['#a8764a', '#9a6a44', '#b58656'], where: 'floresta', chance: 0.3 },
     { kind: 'buffalo', weight: 1, colors: ['#383b3e', '#46494b'], time: 'dia', where: 'campo', chance: 0.3 },
   ],
   relief: RELIEF,
@@ -346,8 +346,7 @@ export const oriental: Theme = {
   grade: { shadow: '#4f7f8a', light: '#f6dcc4', saturation: 0.92 },
   atmos: { haze: 1.1, hazeColor: '#e2ece6', wind: 0.6, filter: [1, 1, 1] },
   season: 0,
-  // A primavera daqui já está nas cores do tema. A tinta padrão da estação (35% para o rosa-pálido) por cima delas deixava o
-  // salgueiro creme e a azaleia cinza como pedra.
+  // A primavera daqui já está nas cores do tema: a tinta padrão da estação (`SPRING_LEAF`) por cima delas passaria do ponto.
   seasonLook: { 0: {} },
   roadLamps: true,
   // Luz de rua (estudo da luz, onda 2): o tsuji-andon de Edo, a lanterna de papel da esquina.

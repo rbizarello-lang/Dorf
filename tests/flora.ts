@@ -8,7 +8,7 @@ import { baseCrowns, setCrowns } from '../src/render/crowns';
 import * as THREE from 'three/webgpu';
 import { miniTree, type Lod } from '../src/render/kits/arvore';
 import { bushParts, FLORA_GEOS, floraParts } from '../src/render/kits/flora';
-import { ANCIA_KITS } from '../src/render/kits/ancias';
+import { ANCIA_KITS, ANCIA_LEAF } from '../src/render/kits/ancias';
 import type { TreeGeo } from '../src/themes/types';
 import { Lib } from '../src/render/lib';
 import { LEAF_MARK, leafTint } from '../src/render/materials';
@@ -240,6 +240,9 @@ for (const theme of THEMES) {
     let tinted = 0;
     for (let i = 0; i < tint.count; i++) if (tint.getX(i) > 0.5) tinted++;
     ok(tinted > 0, `${theme.id}: ${key} não tem folhagem tingida pela cor do ovo (${x.color})`);
+    // A copa vai no material da mata (`ANCIA_LEAF`), que lê a altura e o raio de `vol`: sem ele a árvore sairia sem sombra nem vento.
+    const kit = x.kit as (typeof ANCIA_KITS)[number];
+    ok(!!ANCIA_LEAF[kit] && !!g.attributes.vol, `${theme.id}: ${key} com copa fora do material da mata (ANCIA_LEAF e vol)`);
   }
 }
 for (const [id, list] of anciaUse) ok(list.length === 1, `${id}: ${list.length} árvores anciãs (uma por paisagem)`);

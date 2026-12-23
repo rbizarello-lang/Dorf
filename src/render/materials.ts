@@ -225,6 +225,11 @@ export const U = {
   vilaChao: uniform(1),
   /** Entorno pintado (`Theme.surroundLook`, `makeVoidMaterial`); `?campo=base` = 0: o entorno liso de antes. */
   campo: uniform(1),
+  /**
+   * Entorno de pergaminho: de quanto a quanto da costa (unidades do mundo; uma casa tem 1,73) o traço da grade de hexágonos some. Ele
+   * serve para mostrar onde a próxima peça cabe; no entorno inteiro virava um ladrilho por cima da paisagem. `?grade=base` o estende.
+   */
+  grade: uniform(new THREE.Vector2(0.9, 2.2)),
   /** Verde do quintal da vila: o prado do tema puxado para a moita (num prado ocre ou seco, só com a cor dele, o quintal sumiria). */
   yard: uniform(new THREE.Color('#6f9048')),
   /**
@@ -816,10 +821,14 @@ const snowOn = (base: N3, cap: number | N, lo = 0.7): N3 => {
   return AR.has('frente') ? coated(snowed, positionWorld.xz, face) : snowed;
 };
 
-/** Copas: primavera mais clara, outono puxado para ocre ou ferrugem, inverno com neve contida. */
-const seasonFoliage = (base: N3, evergreen: boolean | undefined, seed: N) => {
-  // Perene (pinheiros, abetos, ciprestes): a primavera não clareia e o outono não amarela; só a neve vale. Sem isso, a copa
-  // verde-escura puxava 35% para o rosa-pálido da primavera e saía cinza-lavanda (temas de primavera travada).
+/** Folha nova da primavera: multiplica, para clarear sem lavar. Misturar branco-rosado (até 23/12/2026) deixava a mata cinza. */
+const SPRING_LEAF = vec3(1.3, 1.2, 0.8);
+/** Luar na copa: a folha vista de perto à noite guarda a cor em vez de fechar em preto (só o que olha para o céu recebe cheio). */
+const MOON_LEAF = vec3(0.17, 0.2, 0.24);
+
+/** Copas: primavera mais clara, outono puxado para ocre ou ferrugem, inverno com neve contida. Só na folha (`tint`): o tronco, o banco e a pedra do kit ficam. */
+const seasonFoliage = (base: N3, evergreen: boolean | undefined, seed: N, tint: N) => {
+  // Perene (pinheiros, abetos, ciprestes): a primavera não clareia e o outono não amarela; só a neve vale.
   if (evergreen) return snowOn(base, 0.62);
   // `U.season` é contínua em [0, 4) com a estação em fusão (o padrão): a primavera mede a distância dando a volta (3,5 é meio
   // inverno e meio primavera, nunca outono). Nas estações inteiras dá o mesmo de sempre (1 na própria, 0 a uma ou mais de distância).
@@ -828,10 +837,12 @@ const seasonFoliage = (base: N3, evergreen: boolean | undefined, seed: N) => {
   const fall = mix(vec3(0.851, 0.51, 0.169), vec3(0.722, 0.263, 0.165), step(0.5, hash(seed)));
   // Só parte das árvores vira (hash por instância): o resto da mata segue verde e o contraste de valor fica.
   const turns = step(hash(seed.add(13)), 0.3);
-  const blossomed = mix(base, mix(base, vec3(1, 0.93, 0.96), 0.35), spring);
-  const std = mix(blossomed, mix(blossomed, fall, turns.mul(0.3)), autumn);
+  // Só a folha verde rejuvenesce: o ouro e o vermelho do bordo e a flor da cerejeira ficam na cor do tema.
+  const green = smoothstep(0.02, 0.22, base.g.sub(base.r).div(base.g.max(1e-3)));
+  const blossomed = mix(base, base.mul(SPRING_LEAF), spring.mul(green).mul(tint));
+  const std = mix(blossomed, mix(blossomed, fall, turns.mul(tint).mul(0.3)), autumn);
   // Estação própria do tema: a parte das copas que vira puxa para a cor dela (a seca do cerrado, a galharia do inverno).
-  const own = U.seasonLeaf.w.mul(step(hash(seed.add(29)), U.seasonLeafShare));
+  const own = U.seasonLeaf.w.mul(tint).mul(step(hash(seed.add(29)), U.seasonLeafShare));
   return snowOn(mix(std, U.seasonLeaf.xyz, own), 0.62);
 };
 
@@ -1047,7 +1058,7 @@ function decoMaterial(o: DecoOpts) {
   // Telhados e paredes: neve contida, para o branco do inverno não apagar a casa.
   // As plantas rasteiras (capim, lavoura, junco) acompanham o chão na estação própria do tema: douram com ele na seca.
   if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.45));
-  const seasoned = o.paint === 'canopy' ? seasonFoliage(base, o.evergreen, seasonSeed) : o.grounded && o.snow === undefined ? roofSnowOn(base, 0.55) : snowOn(base, 0.55 * (o.snow ?? 1), o.snowSlope);
+  const seasoned = o.paint === 'canopy' ? seasonFoliage(base, o.evergreen, seasonSeed, tint) : o.grounded && o.snow === undefined ? roofSnowOn(base, 0.55) : snowOn(base, 0.55 * (o.snow ?? 1), o.snowSlope);
   // Frente de chuva: telhado, parede e copa molhados escurecem, e o que olha para cima ganha o brilho do céu.
   const wet: N | null = AR.has('frente') ? wetAt(positionWorld.xz).mul(mix(float(0.45), float(1), smoothstep(0, 0.5, normalWorld.y))).toVar() : null;
   if (wet) m.roughnessNode = mix(float(o.roughness ?? 0.85), float(0.34), wet.mul(o.sway ? 0.5 : 1));
@@ -1095,6 +1106,10 @@ function decoMaterial(o: DecoOpts) {
     emissive = emissive.add((U.fillSky as N).mul(fr).mul(wet).mul(smoothstep(0.2, 0.7, normalWorld.y)).mul(float(1).sub(U.night.mul(0.8))).mul(0.45));
   }
   if (o.emissive) emissive = emissive.add(uniform(new THREE.Color(o.emissive)).mul(o.emissiveIntensity ?? 0.6));
+  if (o.paint === 'canopy') {
+    const sky = smoothstep(-0.5, 0.8, normalWorld.y).mul(0.75).add(0.25);
+    emissive = emissive.add(seasoned.mul(MOON_LEAF).mul(sky).mul(U.night).mul(float(1).sub(U.snow.mul(0.6))));
+  }
   if (o.rim) {
     const v = toCam.div(camDist);
     const rim = float(1).sub(max(dot(normalWorld, v), 0)).pow(3);
@@ -1131,8 +1146,8 @@ function decoMaterial(o: DecoOpts) {
     const moonFace = smoothstep(0.3, 1, dot(normalWorld, U.sunDir)).mul(0.3);
     emissive = emissive.add(U.sun.mul(base.mul(0.5).add(0.12)).mul(rim.mul(o.rimSun).add(moonFace)).mul(U.moonRim));
   }
-  if (o.facade) {
-    // Contraluz: a face virada para quem joga e de costas para o sol lê a própria cor, com o azul do céu por cima e o
+  if (o.facade || o.paint === 'canopy') {
+    // Contraluz (nas árvores, só no que não é folha: sem ela o tronco à sombra fecha em preto): a face virada para quem joga e de costas para o sol lê a própria cor, com o azul do céu por cima e o
     // rebatimento quente do chão no pé. É luz somada (a oclusão não a apaga), só de dia e na hora dourada.
     const flat = toCam.xz.div(length(toCam.xz).max(1e-4));
     const facing = max(dot(normalWorld.xz, flat).mul(0.75).add(0.25), 0);
@@ -1141,7 +1156,7 @@ function decoMaterial(o: DecoOpts) {
     const low: N = o.grounded ? float(1).sub(smoothstep(0, 0.13, positionGeometry.y)) : float(0.35);
     const fill = mix(mix(U.fillSky as N, vec3(1), 0.45), vec3(1.05, 0.74, 0.48), low.mul(0.65));
     const dayK = float(1).sub(smoothstep(0, 0.5, U.night));
-    emissive = emissive.add((m.colorNode as N3).mul(fill).mul(facing.mul(shaded).mul(wall).mul(U.facadeFill).mul(dayK).mul(float(1).sub(U.silhouette))));
+    emissive = emissive.add((m.colorNode as N3).mul(fill).mul(facing.mul(shaded).mul(wall).mul(o.facade ? U.facadeFill : U.facadeFill.mul(float(1).sub(tint))).mul(dayK).mul(float(1).sub(U.silhouette))));
   }
   if (o.joints && figureColors) {
     // Na vista de jogo um bicho claro (ovelha, zebu) tem poucos pixels e a sombra própria o iguala ao prado: o que é claro ganha
@@ -1398,14 +1413,16 @@ export function makeGroundMaterial(land = false) {
       const pathAA = px.mul(0.45).add(0.006);
       const pathK = float(1).sub(smoothstep(float(0.012), float(0.045).add(U.vilaPath.w.mul(0.02)).add(pathAA), nPath)).mul(offLane);
       const tuft = texture(noiseTex, p.mul(1.7).add(vec2(0.4, 0.9))).b.sub(0.5);
-      // Horta: canteiros retangulares (grade do mundo girada) em parte dos quintais, com moldura de grama. O retângulo, a terra
-      // escura contra o verde claro e a leira que dobra de largura com a distância é que se leem no zoom de jogo.
-      const bq = vec2(p.x.mul(0.921).add(p.y.mul(0.389)), p.y.mul(0.921).sub(p.x.mul(0.389))).div(vec2(0.52, 0.42));
+      // Horta: canteiros em grade do mundo girada em parte dos quintais, com moldura de grama. A leira que dobra de largura com a
+      // distância é que se lê no zoom de jogo. O canteiro é de enxada: beira torta (`vq`), cantos redondos, tamanho próprio e tom
+      // perto do quintal. Reto e com terra quase preta ele lia como retângulo duro pintado no chão.
+      const bq = vec2(vq.x.mul(0.921).add(vq.y.mul(0.389)), vq.y.mul(0.921).sub(vq.x.mul(0.389))).div(vec2(0.52, 0.42));
       const cell = floor(bq);
       const pick = hash(cell.x.mul(1.3).add(cell.y.mul(57.7)).add(911));
       const bf = fract(bq);
-      const inset = min(min(bf.x, float(1).sub(bf.x)).mul(0.52), min(bf.y, float(1).sub(bf.y)).mul(0.42));
-      const plot = smoothstep(float(0.045).sub(px.mul(0.6)), float(0.045).add(px.mul(0.6)), inset);
+      const half = vec2(0.215, 0.165).mul(hash(pick.mul(731)).mul(0.26).add(0.74));
+      const corner = max(abs(bf.sub(0.5)).mul(vec2(0.52, 0.42)).sub(half).add(0.09), vec2(0));
+      const plot = float(1).sub(smoothstep(float(0.07).sub(px.mul(0.6)), float(0.1).add(px.mul(0.6)), length(corner).add(tuft.mul(0.05))));
       const hortaK = plot.mul(step(pick, 0.55)).mul(soft(yardV, 0.47)).mul(offLane).mul(float(1).sub(pathK)).mul(U.vilaBeds);
       // Três leiras atravessam o canteiro de perto; de longe, uma faixa verde entre duas de terra (período do canteiro).
       const across = mix(bf.x, bf.y, step(pick, 0.2));
@@ -1416,7 +1433,7 @@ export function makeGroundMaterial(land = false) {
       // O quintal e a horta secam junto com o prado na estação própria do tema (`Theme.seasonLook`).
       const yardC = mix(U.yard, U.seasonGround.xyz, U.seasonGround.w);
       const lawnC = yardC.mul(tuft.mul(U.vilaTuft).add(1));
-      const bedC = mix(U.cliffSoil.mul(0.55), yardC.mul(vec3(1.38, 1.52, 0.9)), leiraK);
+      const bedC = mix(mix(U.cliffSoil.mul(0.8), yardC, 0.25), yardC.mul(vec3(1.18, 1.26, 0.92)), leiraK);
       // Calçamento na cor do tema: a terra da vila puxada para a rocha dele, um tom abaixo; a pedra só de perto.
       const stoneNear = float(1).sub(smoothstep(0.006, 0.014, px));
       const paveC = mix(mix(vg, U.rockColor, 0.35).mul(0.94), U.vilaPave.xyz, U.vilaPave.w).mul(mix(vec3(1), cobble, stoneNear.mul(0.85)));
@@ -1589,6 +1606,8 @@ export function makeGroundMaterial(land = false) {
       const band = floor(rows).sub(floor(rows.div(TULIP_PALETTE_SIZE)).mul(TULIP_PALETTE_SIZE));
       let bloom: N = U.tulipColors[0];
       for (let i = 1; i < TULIP_PALETTE_SIZE; i++) bloom = select(band.equal(i), U.tulipColors[i], bloom);
+      // À noite a pétala clara (branca, rosa, amarela) devolvia a lua como um letreiro no meio da ilha: quanto mais clara, mais desce.
+      bloom = bloom.div(luminance(bloom).mul(U.night).mul(1.6).add(1));
       const previewAlong = positionGeometry.xz.dot(vec2(U.tulipPreview.y.negate(), U.tulipPreview.x)).add(U.tulipPreview.w);
       const along = mix(previewAlong, p.dot(vec2(-TULIP_AXIS_Z, TULIP_AXIS_X)), U.seam).div(TULIP_CLUSTER_PITCH);
       const rowCount = within.div(TULIP_ROW_PITCH).add(TULIP_ROWS / 2);
@@ -2284,7 +2303,7 @@ class SeaMaterial extends THREE.MeshStandardNodeMaterial {
 }
 /**
  * Terra incógnita: o vazio é um mapa antigo de pergaminho. Perto do tabuleiro (até o raio
- * explorado R), papel com grão e fibras e a grade hexagonal a nanquim, tremida como feita à
+ * explorado R), papel com grão e fibras e, junto da ilha (`U.grade`), a grade hexagonal a nanquim, tremida como feita à
  * mão; de R a R+4 a tinta desbota e o papel puxa para o sépia; além disso, uma névoa clara
  * rolando cobre o desconhecido e recua quando o mapa cresce.
  */
@@ -2423,7 +2442,9 @@ export function makeVoidMaterial() {
     const inner = float(1).sub(smoothstep(float(0.8).sub(aa), float(0.8), hd));
     const dist = length(p.sub(u.center));
     const band = smoothstep(u.radius, u.radius.add(4), dist);
-    const fade = boardClarity ? float(1).sub(smoothstep(1.1, 2.45, coast)) : float(1).sub(band);
+    // No Relevo e na Terra a casa vazia é uma mancha sem contorno: lá a grade cobre a casa vizinha inteira, até a borda de fora.
+    const reach = U.grade.add(vec2(0.8, 0.4).mul(U.land));
+    const fade = boardClarity ? float(1).sub(smoothstep(1.1, 2.45, coast)) : float(1).sub(band).mul(float(1).sub(smoothstep(reach.x, reach.y, coast)));
     // Papel: grão miúdo e fibras compridas, ±3%.
     const grain = texture(noiseTex, p.div(4)).b.sub(0.5).mul(0.06);
     const fiber = texture(noiseTex, vec2(p.x.div(3), p.y.div(30))).g.sub(0.5).mul(0.04);

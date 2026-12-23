@@ -194,17 +194,17 @@ export const inverno: Theme = {
     fence: ['#6a5442', '#7a6450'],
   },
   animals: { kind: 'reindeer', colors: ['#5c4c3e', '#48392c', '#6e5e4e'] },
-  // Bichos de passagem: o alce (raro e solitário, na mata ao entardecer) e a raposa-do-ártico no campo nevado.
+  // Bichos de passagem: o alce (raro e solitário, na mata) e a raposa-do-ártico no campo nevado, do fim da tarde à noite: branca, "azul" (cinzenta) ou castanha, para se ler na neve.
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'cisne', colors: ['#f6f4ee', '#1a1816', '#e8c43a'], n: [5, 9], every: 60 },
   skyBirds: { kit: 'corvo', colors: ['#17181c', '#22232a', '#101114'] },
   birdsAdded: ['migration', 'skyBirds'],
   fauna: [
-    { kind: 'moose', weight: 1, colors: ['#5a4636', '#4a3a2e', '#68503c'], time: 'tarde', where: 'floresta', chance: 0.14 },
-    { kind: 'fox', weight: 1, colors: ['#f2f6f9', '#dfe6ec', '#d6c8b4'], time: 'tarde', where: 'prado', chance: 0.18 },
+    { kind: 'moose', weight: 1, colors: ['#5a4636', '#4a3a2e', '#68503c'], where: 'floresta', chance: 0.14 },
+    { kind: 'fox', weight: 1, colors: ['#f2f6f9', '#6f7986', '#b89c78'], time: ['tarde', 'noite'], where: 'prado', chance: 0.18 },
   ],
-  // Bichos e marcos que sumiam no chão na vista de jogo (leva 4); `?bichos=base` repõe estas cores de antes.
-  coresBefore: { animals: ['#a39482', '#8c7c69', '#b8aa97'] },
+  // Bichos e marcos que sumiam no chão na vista de jogo (leva 4; a raposa, leva 10); `?bichos=base` repõe estas cores de antes.
+  coresBefore: { animals: ['#a39482', '#8c7c69', '#b8aa97'], fauna: { fox: ['#f2f6f9', '#dfe6ec', '#d6c8b4'] } },
   // Vento uivando, gelo que estala e, ao longe, o sino da vila.
   ambience: [
     { kind: 'vento', weight: 0.8 },
@@ -280,7 +280,7 @@ export const inverno: Theme = {
     },
     {
       // J5.2: a neve aberta que cresce num campo só ganha a toca da raposa-do-ártico, com o rastro de pegadas que
-      // chega até ela, e duas raposas passam a viver ali (a qualquer hora, não só à tarde): a branca e a "azul",
+      // chega até ela, e duas raposas passam a viver ali (a qualquer hora, não só da tarde ao amanhecer): a branca e a "azul",
       // a variedade cinzenta da espécie, que é a que se vê de longe sobre a neve.
       id: 'raposa-branca',
       name: 'A raposa branca',

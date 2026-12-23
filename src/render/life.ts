@@ -10,7 +10,7 @@ import { widen } from './updateRange';
 import { CLIMBER_SCALE } from './kits/chamonix';
 import type { Board, Placed } from '../core/board';
 import { DIRS, edgeMid, hexToWorld, hkey, INR, opposite, worldToHex } from '../core/hex';
-import type { DayPhase } from '../core/eggs';
+import { outIn, type DayPhase } from '../core/eggs';
 import { isMarket, networks } from '../core/routes';
 import { T } from '../core/tiles';
 import type { MigrantKit, SkyBirdKit, Theme } from '../themes/types';
@@ -311,7 +311,7 @@ interface Animal {
   /** Pool do bicho: 'animal' (o do pasto do tema) ou `fauna:<kind>` (Theme.fauna). */
   key: string;
   /** Só aparece nesta fase do dia; fora dela some aos poucos (`vis` vai a 0). */
-  when?: DayPhase;
+  when?: DayPhase | readonly DayPhase[];
   vis: number;
   x: number;
   z: number;
@@ -923,7 +923,7 @@ export class Life {
   }
 
   /** `reach`: quanto do passeio de um bicho de pasto este faz (as galinhas ficam no quintal). */
-  addAnimal(key: string, world: THREE.Matrix4, color: THREE.Color, when?: DayPhase, reach = 1, arc?: number) {
+  addAnimal(key: string, world: THREE.Matrix4, color: THREE.Color, when?: DayPhase | readonly DayPhase[], reach = 1, arc?: number) {
     const pool = this.pool(key);
     if (!pool) return;
     if (pool.mesh.geometry.userData.herd || (key === 'animal' && pool.figure)) reach *= 0.23;
@@ -931,7 +931,7 @@ export class Life {
     const s = new THREE.Vector3().setFromMatrixScale(world).x;
     const facing = arc === undefined ? undefined : Math.atan2(world.elements[2], world.elements[0]);
     const turn = Math.random() * 2 - 1;
-    this.animals.push({ arc, facing, key, when, vis: !when || when === this.phase ? 1 : 0, x: p.x, z: p.z, y: p.y, hx: p.x, hz: p.z, heading: facing === undefined ? (turn + 1) * Math.PI : facing + turn * arc!, speed: 0, pause: Math.random() * 3, s, reach, color: color.clone(), phase: Math.random() * 6, owner: this.owner });
+    this.animals.push({ arc, facing, key, when, vis: outIn(when, this.phase) ? 1 : 0, x: p.x, z: p.z, y: p.y, hx: p.x, hz: p.z, heading: facing === undefined ? (turn + 1) * Math.PI : facing + turn * arc!, speed: 0, pause: Math.random() * 3, s, reach, color: color.clone(), phase: Math.random() * 6, owner: this.owner });
   }
 
   addWorker(key: string, world: THREE.Matrix4, color: THREE.Color, anim: 'chop' | 'tend' | 'carry') {
@@ -1431,7 +1431,7 @@ export class Life {
         const ap = this.pools.get(a.key);
         if (!ap) continue;
         if (!used.has(a.key)) used.set(a.key, 0);
-        a.vis += ((!a.when || a.when === this.phase ? 1 : 0) - a.vis) * Math.min(1, dt * 1.2);
+        a.vis += ((outIn(a.when, this.phase) ? 1 : 0) - a.vis) * Math.min(1, dt * 1.2);
         const i = used.get(a.key) ?? 0;
         const dairy = !!ap.mesh.geometry.userData.herd;
         const pen = dairy || (ap.figure && a.key === 'animal');

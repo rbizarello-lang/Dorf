@@ -464,8 +464,8 @@ interface FaunaSpec {
   weight: number;
   /** Cores do corpo (sorteadas por bicho). */
   colors: string[];
-  /** Quando aparece: 'dia' (amanhecer ao pleno dia), 'tarde' (hora dourada e entardecer) ou 'noite'. Omitir = sempre. Fora da hora o bicho some (escala 0) e volta sozinho. */
-  time?: DayPhase;
+  /** Quando aparece: 'dia' (amanhecer ao pleno dia), 'tarde' (hora dourada e entardecer) ou 'noite', ou uma lista. Omitir = sempre. A tarde é só a passagem entre dia e noite (cerca de um minuto): sozinha, o bicho quase não é visto. Fora da hora o bicho some (escala 0) e volta sozinho. */
+  time?: DayPhase | readonly DayPhase[];
   /** Onde aparece. Padrão: 'prado'. */
   where?: FaunaWhere;
   /** Chance de a peça elegível ganhar a espécie (0 a 1; padrão 0,25). */
