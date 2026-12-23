@@ -4,6 +4,7 @@ import { AirLayer } from '../src/render/airLayer';
 import { AR, FRONT, FRONTS, parseAr, rainAtCpu, type FrontKind } from '../src/render/front';
 import { Lib } from '../src/render/lib';
 import { CHIM } from '../src/render/chimneys';
+import { developBuild } from '../src/render/livingBuild';
 import { buildTile } from '../src/render/tileBuilder';
 import type { HillProfile } from '../src/core/hills';
 import { T } from '../src/core/tiles';
@@ -97,6 +98,7 @@ for (const t of THEMES) {
 // altura inteira, e a coluna nascia no ar. O oráculo mede a geometria do telhado; a terceira era tem mastro, que não é chaminé.
 const lib = new Lib();
 let mouths = 0, uphill = 0;
+const village = [T.Village, T.Village, T.Village, T.Village, T.Grass, T.Village];
 const hill: HillProfile = { stage: 2, landform: 'Encosta', shoulders: [0.49, 0.46, 0.3, 0.17, 0.22, 0.24], rims: [0.31, 0, 0, 0, 0, 0] };
 for (const t of THEMES) {
   lib.applyTheme(t);
@@ -116,7 +118,7 @@ for (const t of THEMES) {
   }
   // A altura da casa que a peça devolve é mesmo a parte acima do piso dela.
   for (let seed = 1; seed <= 12; seed++) {
-    const b = buildTile([T.Village, T.Village, T.Village, T.Village, T.Grass, T.Village], seed, t, { detail: 1, houses: lib.houseMeta, continuous: true, hill });
+    const b = buildTile(village, seed, t, { detail: 1, houses: lib.houseMeta, continuous: true, hill });
     const walls = b.decos.filter((d) => d.key.startsWith('wall:'));
     ok(b.chimneys.length % CHIM === 0, `${t.id}: lista de chaminés inteira`);
     for (let i = 0; i < b.chimneys.length; i += CHIM) {
@@ -124,6 +126,13 @@ for (const t of THEMES) {
       const near = walls.filter((w) => w.key === `wall:${b.chimneys[i + 3]}`).sort((p, q) => Math.hypot(p.x - b.chimneys[i], p.z - b.chimneys[i + 2]) - Math.hypot(q.x - b.chimneys[i], q.z - b.chimneys[i + 2]))[0];
       ok(!!near && Math.abs(near.y - floor) < 0.03, `${t.id}, semente ${seed}: piso ${floor.toFixed(3)} contra ${near?.y.toFixed(3)} da parede`);
       if (floor > 0.01) uphill++;
+    }
+    // Na vila desenvolvida a casa cresce, e a boca vai junto: na altura do telhado dela, já esticado.
+    developBuild(b, village, [3, 3, 3, 3, 3, 3]);
+    for (let i = 0; i < b.chimneys.length; i += CHIM) {
+      const cy = lib.houseMeta[b.chimneys[i + 3]].chimney![1], roofs = b.decos.filter((d) => d.key === `roof:${b.chimneys[i + 3]}`);
+      const off = Math.min(...roofs.map((d) => Math.abs(d.y + cy * d.sy - b.chimneys[i + 1]) + Math.abs(cy * d.sy - b.chimneys[i + 4])));
+      ok(off < 0.005, `${t.id}, semente ${seed}: na vila desenvolvida a boca está a ${off.toFixed(3)} da altura da casa`);
     }
   }
 }

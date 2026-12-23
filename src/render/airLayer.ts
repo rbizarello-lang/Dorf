@@ -161,7 +161,7 @@ export class AirLayer {
     // Sorteio da voluta e a idade dela, de 0 (na boca) a 1 (desfeita).
     const dice = fract(positionGeometry.z.mul(37.7).add(a.w.mul(91.3)));
     const ageAt = (t: N): N => fract(t.div(PUFF_LIFE).add(positionGeometry.z).add(a.w.mul(13)));
-    const wideAt = (k: N) => mix(0.1, 0.5, k.pow(0.8)).mul(dice.mul(0.2).add(0.9)).mul(size);
+    const wideAt = (k: N) => mix(0.09, 0.5, k.pow(0.85)).mul(dice.mul(0.2).add(0.9)).mul(size);
     const at = (k: N, drift: N) => {
       const gu = smoothstep(0.3, 0.7, gust(a.xz, drift));
       const rise = k.pow(1.2).mul(gu.mul(-0.3).add(0.78));
@@ -194,7 +194,9 @@ export class AirLayer {
     const lit = smoothstep(0, 0.08, this.share.sub(fract(a.w.mul(3.7))));
     // Na boca a fumaça sai cheia; com a idade só sobra o miolo dos rolos, e a coluna se desfaz em farrapos.
     const worn = age.mul(0.32).add(0.2), body = mix(float(0.8), here, smoothstep(0.1, 0.5, age));
-    m.opacityNode = disc.mul(smoothstep(worn, worn.add(0.42), body)).mul(smoothstep(0, 0.03, age)).mul(float(1).sub(age).pow(1.1)).mul(lit).mul(young.mul(0.12).add(0.46));
+    // De cima a coluna encurta na tela e as volutas se empilham umas sobre as outras: cada uma fica mais rala, na medida em que encurta.
+    const stacked = mix(0.42, 1, smoothstep(0.15, 0.85, (FX.up as N).y));
+    m.opacityNode = disc.mul(stacked).mul(smoothstep(worn, worn.add(0.42), body)).mul(smoothstep(0, 0.03, age)).mul(float(1).sub(age).pow(1.1)).mul(lit).mul(young.mul(0.12).add(0.46));
     return mesh(g, m, 2);
   }
 
