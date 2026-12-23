@@ -28,9 +28,10 @@ RTX 3060 do Roger, WebGPU, navegador isolado do aplicativo do Claude (Chrome 156
 
 ### Os trancos
 
-- **Pôr uma peça** dava um quadro de 33 a 480 ms (717 ms numa rodada do Ultra) ("Pico da queda"), sem regra aparente. A cada jogada o jogo compilava de 1 a 5 programas de shader na queda, quase todos já compilados antes e esquecidos pelo three. O PR #318 corta essas compilações (`docs/DESEMPENHO.md`, "Programa sem uso não é jogado fora"). **Se o tranco some com elas, só a placa diz, depois do merge.**
+- **Pôr uma peça** dava um quadro de 33 a 317 ms numa aba limpa com 18 peças, e até 433 ms com 300 ([jogada a jogada](rtx-2026-12-23/pouso.md)). Cada pico coincide com programas de shader compilados naquela jogada: a água e a sombra da peça que cai, refeitas sempre, e o material de cada kit que estreia. O PR #318 tira as compilações da jogada (`docs/DESEMPENHO.md`). **Se o tranco some com elas, só a placa diz, depois do merge.**
 - **A aba cansada engana a bancada.** Depois de umas 70 páginas na mesma aba a memória JS viva estava em 880 MB e a limpeza do navegador parava o quadro por 2,6 s; numa aba nova são ~90 MB, e a mesma limpeza não passou de 24 ms. (Lido com uma sonda à parte, na página aberta; não está nas tabelas.) Parte dos picos das últimas séries é isso, e não o jogo: os "piores quadros" de 23/12 não servem de referência. A GPU mediana não é afetada.
-- **Ultra, pausas de 1,5 a 1,9 s de 05/12:** não apareceram na Capadócia (pior quadro 33,5 ms, 33,4 no zoom). Na Holanda uma rodada deu 983 ms no zoom e a seguinte 33 ms, já com a aba cansada: repetir em aba nova.
+- **Ultra, pausas de 1,5 a 1,9 s de 05/12:** não apareceram. Capadócia: pior quadro de 33,5 ms, 33,4 no zoom. Holanda em aba nova: 33,4 e 33,5. Uma rodada da Holanda com a aba cansada tinha dado 983 ms no zoom.
+- **Chuva, neblina, Maquete e Auto:** [`parte-2.md`](rtx-2026-12-23/parte-2.md). A chuva custa até 2,1 ms e o jogo segue a 60. A Maquete liga sem engasgo no WebGPU; no WebGL2 do Ultra ainda há pausas de até 467 ms.
 
 ### O que otimizar, em ordem
 

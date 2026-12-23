@@ -10,6 +10,20 @@ import { decoMatrix, type Deco, type TileBuild } from './tileBuilder';
 const tmpM = new THREE.Matrix4();
 const tmpM2 = new THREE.Matrix4();
 
+/**
+ * A água da peça no formato da água dos blocos do mapa: os mesmos atributos e com índice (e a malha recebendo sombra). Com qualquer
+ * diferença o three monta outro shader para a peça que cai, e ele era compilado, e jogado fora, a cada jogada.
+ */
+export function waterGeometry(b: Pick<TileBuild, 'water' | 'wflow' | 'wbed'>): THREE.BufferGeometry {
+  const n = b.water.length / 3, g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(b.water, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('wflow', new THREE.BufferAttribute(b.wflow, 2));
+  g.setAttribute('wbed', new THREE.BufferAttribute(b.wbed, 4));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(n).map((_, i) => i), 1));
+  return g;
+}
+
 /** Peça "viva": fantasma sob o cursor, peça caindo e a peça da pilha. */
 let nextId = 0;
 export class LiveTile {
@@ -35,19 +49,11 @@ export class LiveTile {
     const ground = new THREE.Mesh(this.groundGeo, lib.ground);
     ground.castShadow = shadows;
     ground.receiveShadow = true;
-    // A água também repete o bloco do mapa: a mesma ordem de atributos, com índice, e recebendo sombra. Com qualquer diferença o three
-    // monta outro shader para a água da peça que cai, e ele era compilado (e jogado fora) a cada jogada.
-    this.waterGeo = new THREE.BufferGeometry();
-    const waterN = build.water.length / 3;
-    this.waterGeo.setAttribute('position', new THREE.BufferAttribute(build.water, 3));
-    this.waterGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(waterN * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-    this.waterGeo.setAttribute('wflow', new THREE.BufferAttribute(build.wflow, 2));
-    this.waterGeo.setAttribute('wbed', new THREE.BufferAttribute(build.wbed, 4));
-    this.waterGeo.setIndex(new THREE.BufferAttribute(new Uint32Array(waterN).map((_, i) => i), 1));
+    this.waterGeo = waterGeometry(build);
     const water = new THREE.Mesh(this.waterGeo, lib.water);
     water.receiveShadow = true;
     // Peça sem água não manda desenho vazio à placa (o WebGPU avisa a cada quadro).
-    water.visible = waterN > 0;
+    water.visible = build.water.length > 0;
     this.inner.add(ground, water);
     // Cachoeira (R3): a lâmina da queda e a espuma da bacia andam com a peça.
     if (build.fall.pos.length) {

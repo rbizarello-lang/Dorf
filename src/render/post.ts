@@ -482,6 +482,18 @@ export interface Post {
 export const FX_FLAGS = ['ao', 'gi', 'ssr', 'rays', 'traa', 'msaa', 'bloom', 'dof', 'tilt', 'ink', 'finish', 'film'] as const;
 
 /**
+ * A projeção sem o tremor do TRAA, num objeto só. O TRAA e o TAAU a entregam ao vetor de movimento no começo do passe e a tiram no fim,
+ * e o three escolhe entre ela e a da câmera ao MONTAR o material: o que era compilado em segundo plano (`prepareMesh`), entre dois
+ * passes, ficava com a da câmera. Eram dois defeitos: o tremor entrava no movimento da malha (a história do pixel lida fora do lugar)
+ * e o programa não era o mesmo do quadro, então a peça compilava de novo na estreia. Sem o TRAA ninguém lê a velocidade.
+ */
+const steadyProjection = new THREE.Matrix4();
+velocity.setProjectionMatrix(steadyProjection);
+velocity.setProjectionMatrix = (m) => {
+  if (m) steadyProjection.copy(m);
+};
+
+/**
  * `rayLight` é a luz cujo mapa de sombra os raios percorrem. Precisa ser uma DirectionalLight
  * com sombra própria: as cascatas do sol (CSMShadowNode) não expõem um mapa único.
  * `clouds` é a cena das nuvens, desenhada por cima da cena principal.

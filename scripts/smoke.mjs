@@ -599,7 +599,8 @@ for (const c of chosen) {
     console.log(`  pouso: nenhum contato aos 0,26 s, ${at} aos 0,28 s (chave ${last?.key}), ${after - at} depois, desfeita no ar: ${ghost}, refeita no ar: ${kept}`);
   }
   if (c.zoomUltra && stats?.tiles >= want(c) && !errors.length) {
-    // Espera a contagem parar (o aquecimento de perto e os lotes do mapa recém-montado) antes de medir.
+    // Espera o preparo dos materiais (`warmKits.ts`) e a contagem parar (o aquecimento de perto e os lotes do mapa recém-montado).
+    await page.waitForFunction(() => { const w = window.__warming(); return !w.mapa && !w.pilha; }, null, { timeout: TIMEOUT }).catch(() => errors.push('o preparo dos materiais não terminou (warmKits.ts)'));
     let last = -1;
     for (let i = 0; i < 30; i++) {
       await page.waitForTimeout(2000);
@@ -615,17 +616,19 @@ for (const c of chosen) {
     const grew = (await page.evaluate(() => window.__programs())) - p0;
     console.log(`  Ultra, zoom de 8 a 30 e de volta: ${grew} programas novos (teto 0; ${p0} no total)`);
     if (grew > 0) errors.push(`no Ultra o zoom compilou ${grew} programas de shader (as cascatas voltaram a montar uniformes por material? ver stableCsm.ts)`);
-    // Pôr peças não compila de novo o que já foi compilado: eram de 2 a 5 programas por jogada, o tranco do pouso (23/12/2026).
-    const r0 = await page.evaluate(() => window.__recompiled());
+    // Pôr peças não compila nada: o que uma peça pode mostrar, no mapa e na pilha, fica pronto depois da abertura (`warmKits.ts`), e o que
+    // sai de cena fica guardado (`keepPrograms.ts`). Eram de 2 a 5 programas por jogada, o tranco do pouso (23/12/2026).
+    const r0 = await page.evaluate(() => [window.__programs(), window.__recompiled()]);
     let placed = 0;
     for (let i = 0; i < 4; i++) {
       placed += await page.evaluate(() => (document.querySelector('.blessing')?.click(), window.__placeBest() ? 1 : 0));
       await page.waitForTimeout(3500);
     }
-    const again = (await page.evaluate(() => window.__recompiled())) - r0;
-    console.log(`  Ultra, ${placed} peças postas: ${again} shaders compilados de novo (teto 0)`);
+    const r1 = await page.evaluate(() => [window.__programs(), window.__recompiled()]);
+    console.log(`  Ultra, ${placed} peças postas: ${r1[0] - r0[0]} programas novos, ${r1[1] - r0[1]} shaders compilados de novo (teto 0)`);
     if (placed < 4) errors.push(`só ${placed} de 4 peças foram postas`);
-    if (again > 0) errors.push(`pôr ${placed} peças compilou de novo ${again} shaders que já existiam (ver keepPrograms.ts)`);
+    if (r1[1] > r0[1]) errors.push(`pôr ${placed} peças compilou de novo ${r1[1] - r0[1]} shaders que já existiam (ver keepPrograms.ts)`);
+    else if (r1[0] > r0[0]) errors.push(`pôr ${placed} peças compilou ${r1[0] - r0[0]} programas de shader (ver warmKits.ts)`);
   }
   const problems = [...errors];
   if (!stats) problems.push('o jogo não desenhou nenhum quadro (window.__stats vazio)');

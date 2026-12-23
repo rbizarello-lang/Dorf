@@ -8,7 +8,7 @@ import { EggLayer, type EggHost } from './eggLayer';
 import { GpuTimer, type GpuHost } from './gpuTimer';
 import { DIRS, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { tierReach } from '../core/settled';
-import { PropLayer, type PropItem } from './propLayer';
+import { propGeometry, PropLayer, type PropItem } from './propLayer';
 import { developBuild } from './livingBuild';
 import { tileProfile } from '../core/relief';
 import { growDelay, seasonFading, seasonIndex, windAngle } from '../core/worldRhythm';
@@ -18,7 +18,8 @@ import { T, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
-import { retire, sweepRetired } from './retire';
+import { sweepRetired } from './retire';
+import { dropWarm, warmMeshes } from './warmKits';
 import { KitMesh } from './kitMesh';
 import { Lib, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { BEAM_SPEED, makeBeam } from './beam';
@@ -39,7 +40,7 @@ import { riverMap } from './riverMap';
 import { makeAuroraDome } from './aurora';
 import { groundMap } from './groundMap';
 import { bandCrop, bandMargins } from './tulipFields';
-import { groundClip, groundGeometry } from './groundMesh';
+import { groundClip } from './groundMesh';
 import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { PlaceEffects, type PlaceEffectsHost } from './placeEffects';
 import { AscentLayer, type AscentHost } from './ascentLayer';
@@ -121,6 +122,8 @@ const PROP_SHADE_DIST = 8.5;
 const WARM_FRAMES = 2;
 /** Quadros de folga entre uma malha e outra no preparo da base de maquete (`World.prepareMiniatura`). */
 const MINI_REST = 4;
+/** Quadros de jogo antes de começar a preparar os kits que ainda não apareceram (`World.warmKits`). */
+const KIT_WARM_DELAY = 45;
 /** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
 const TREE_CLOSE = 9.5;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
@@ -2218,33 +2221,65 @@ export class World {
     this.zoomShadows.length = 0;
     this.warmProps = WARM_FRAMES;
     for (const [k, p] of this.pools) if (poolKey(k).endsWith('~')) this.warmFine.set(p, WARM_FRAMES);
-    this.warmFall();
+    this.warmKits();
   }
+  private kitParked: THREE.Mesh[] = [];
+  private kitStep: { mesh: THREE.Mesh | null; frames: number; done: () => void } | null = null;
+  private kitRun = 0;
+  /** Ainda há kit sendo preparado em segundo plano? (a bancada espera). */
+  warming = false;
   /**
-   * Só a peça no ar projeta a sombra do próprio chão (os blocos do mapa não projetam), então o programa dessa sombra nascia no meio da
-   * primeira queda. Um triângulo sem área, com o formato do chão, faz o three compilá-lo na abertura; `keepPrograms` o guarda depois.
+   * O kit que estreia no meio da partida (a primeira figura, o primeiro monumento) compilava o programa no quadro da queda: de 130 a
+   * 320 ms na RTX 3060. Aqui um kit de cada formato, o chão e a água da peça no ar (`warmMeshes`) são compilados em segundo plano logo
+   * depois da abertura e desenhados em `WARM_FRAMES` quadros sem tamanho nenhum, um por vez, com folga entre eles. O mapa refeito (tema, nível, partida) recomeça a lista.
    */
-  private warmDrop: { mesh: THREE.Mesh; frames: number } | null = null;
-  private warmFall() {
-    if (this.warmDrop || this.quality === 'low') return;
-    const mesh = new THREE.Mesh(groundGeometry({ pos: new Float32Array(9), col: new Float32Array(9), splat: new Float32Array(12) }), this.lib.ground);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    this.scene.add(mesh);
-    this.warmDrop = { mesh, frames: WARM_FRAMES };
+  private warmKits() {
+    const run = ++this.kitRun;
+    dropWarm(this.kitParked);
+    this.kitParked = [];
+    this.kitStep?.done();
+    this.kitStep = null;
+    this.warming = this.quality !== 'low';
+    if (!this.warming) return;
+    const frames = (mesh: THREE.Mesh | null, n: number) => new Promise<void>((done) => (this.kitStep = { mesh, frames: n, done }));
+    const work = async () => {
+      // Primeiro o jogo aparece: o pós só sabe o passe da cena depois de desenhá-la.
+      await frames(null, KIT_WARM_DELAY);
+      if (run !== this.kitRun) return;
+      // O primeiro anel ou fio de luz, o primeiro carimbo e o primeiro contorno de influência também estreiam numa jogada.
+      const dash = new THREE.InstancedMesh(this.infl.geometry.clone(), this.inflMat, 1);
+      dash.setMatrixAt(0, tmpM.makeScale(0, 0, 0));
+      const stamp = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)), this.stampMat);
+      // O primeiro enfeite parado de uma partida nova abre a malha deles (`PropLayer`), de formato próprio.
+      const prop = new THREE.Mesh(propGeometry(new Float32Array(9), new Uint16Array(12), new Uint16Array(12), new Uint32Array(3)), this.lib.mats.prop);
+      prop.castShadow = prop.receiveShadow = true;
+      this.kitParked = warmMeshes(this.lib, true, [PlaceEffects.warmMesh(), dash, stamp, prop]);
+      for (const mesh of this.kitParked) {
+        this.scene.add(mesh);
+        mesh.visible = true;
+        const compiled = this.post?.prepareMesh(mesh);
+        mesh.visible = false;
+        await compiled;
+        if (run !== this.kitRun) return;
+        await frames(mesh, WARM_FRAMES + MINI_REST);
+        if (run !== this.kitRun) return;
+      }
+    };
+    void work().catch((e) => console.warn('Kits sem preparo', e)).finally(() => {
+      if (run === this.kitRun) this.warming = false;
+    });
   }
   /** Uma vez por quadro, antes do desenho. */
-  private stepWarmFall() {
-    const w = this.warmDrop;
-    if (!w) return;
-    if (w.frames-- > 0) {
-      this.shadowClock = Math.max(this.shadowClock, 0.25);
-      return;
-    }
-    this.scene.remove(w.mesh);
-    w.mesh.geometry.dispose();
-    retire(w.mesh);
-    this.warmDrop = null;
+  private stepWarmKits() {
+    const s = this.kitStep;
+    if (!s) return;
+    const on = !!s.mesh && s.frames > MINI_REST;
+    if (s.mesh) s.mesh.visible = on;
+    // A sombra é refeita nesses quadros, para o programa dela também nascer aqui.
+    if (on && s.mesh!.castShadow) this.shadowClock = Math.max(this.shadowClock, 0.25);
+    if (s.frames-- > 0) return;
+    this.kitStep = null;
+    s.done();
   }
   /** Enfeites parados e triângulos deles, somados (`window.__tiers`). */
   propStats() {
@@ -4126,7 +4161,7 @@ export class World {
     this.setPropsNear(this.rig.dist < treeEdge + (this.propsNear ? 0.4 : -0.4));
     this.cullProps(treeEdge * (this.rig.eye / this.rig.dist) * PROP_FAR);
     this.setPropsShade(this.rig.dist < PROP_SHADE_DIST * reach + (this.propsShade ? 0.4 : -0.4));
-    this.stepWarmFall();
+    this.stepWarmKits();
     if (this.warmProps > 0 && this.propLayers.size) {
       this.warmProps--;
       this.propsForced = true;

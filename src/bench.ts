@@ -194,6 +194,8 @@ export async function runBench(h: BenchHost) {
     // Um instante para os pipelines do nível compilarem fora da medição.
     await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
     await new Promise((r) => setTimeout(r, 1500));
+    // E os kits que o mapa ainda não mostra (`World.warmKits`), com um teto para nunca prender a medida.
+    for (const t = performance.now(); world.warming && performance.now() - t < 15000; ) await new Promise((r) => setTimeout(r, 100));
     const samples: number[] = [];
     world.gpuTake();
     const cpu0 = { ms: benchCpu.ms, n: benchCpu.n };

@@ -4,7 +4,7 @@ Tudo o que espera a placa do Roger, num lugar só. Em 22/12/2026 ele decidiu que
 
 Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volta; se for de custo por quadro, entra também em `BENCH_KEYS` (`src/benchKeys.ts`), e a série a mede sozinha.
 
-**Feito em 23/12/2026:** a parte 1. A série das chaves saiu em três temas (Holanda, Nova Inglaterra e Capadócia); 1.000 peças e o Ultra com 61, em Holanda e Capadócia; o `?bench` completo, só em Capadócia ([medidas](BENCH.md)). A parte 2 está marcada linha a linha.
+**Feito em 23/12/2026:** a parte 1. A série das chaves saiu em três temas (Holanda, Nova Inglaterra e Capadócia); 1.000 peças e o Ultra com 61, em Holanda e Capadócia; o `?bench` completo, só em Capadócia ([medidas](BENCH.md)). Da parte 2 saíram o clima, o Auto e a primeira ativação da Maquete (falta só o WebGL2 na Alta). **Falta:** o tranco de pôr uma peça depois do #318; uma vila com fumaça em 4K, zoom de 3 a 4,5, antes e depois do #319; e as linhas de baixo que pedem um build de antes ou estão fora da série.
 
 ## Antes
 

@@ -31,6 +31,7 @@ export interface DebugWindow {
   __ghostBest?: (zoom?: number) => void;
   __ghostTerra?: (kind?: string, i?: number, zoom?: number) => { q: number; r: number; rot: number; n: number } | null;
   __pouso?: (age: number) => boolean;
+  __warming?: () => { mapa: boolean; pilha: boolean };
   __trace?: () => unknown;
   __placeGhost?: () => boolean;
   __drop?: (t?: number) => number;
@@ -164,6 +165,9 @@ export function installDebugHooks(ctx: DebugCtx) {
   dbg.__over = () => showGameOver();
   // Interface ao vivo, para o antes e depois na mesma carga: `__ui('retalho')` liga, `__ui('')` volta à de sempre.
   dbg.__ui = (v) => setRetalho(v === 'retalho', shownTheme().ui);
+
+  // O preparo dos materiais que ainda não apareceram (`warmKits.ts`) segue em curso? A pilha só prepara os dela quando está na tela.
+  dbg.__warming = () => ({ mapa: world.warming, pilha: world.preview.warming });
 
   // Sombra do sol em uso (única ou cascatas), para conferir a troca de nível com a partida aberta (smoke `troca-de-qualidade`).
   dbg.__sombra = () => world.shadowInfo();
