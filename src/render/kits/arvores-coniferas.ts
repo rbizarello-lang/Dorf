@@ -77,7 +77,7 @@ export function conifera(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       const top: V3 = [0.004, 0.235, 0];
       const cl = (r: number, at: V3, s: number, sx: V3, n: number, g: [number, number]) => crown(r, at, s, lod, { s: sx, sprigs: n, sprig: 0.45, light: g, up: 0.1, flat: 0.5 });
       return parts(
-        bole([[0, 0, 0], [0.01, 0.1, 0.002], [0.001, 0.17, -0.002], top], 0.02, 0.011, trunk, lod, { flare: 0.9 }),
+        bole([[0, 0, 0], [0.01, 0.1, 0.002], [0.001, 0.17, -0.002], top], 0.02, 0.011, trunk, lod, { fork: true, flare: 0.9 }),
         roots(3, 0.018, 0.045, trunk, lod, 6),
         bough(top, [-0.07, 0.25, 0.03], 0.007, 0.004, trunk, lod),
         bough(top, [0.07, 0.255, -0.035], 0.007, 0.004, trunk, lod),
@@ -138,7 +138,7 @@ export function conifera(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       const bark = '#8f8072', k1: V3 = [0.04, 0.13, 0.008], k2: V3 = [0.1, 0.25, 0.0];
       const cl = (r: number, at: V3, s: number, n: number, g: [number, number]) => crown(r, at, s, lod, { s: [1.12, 0.82, 1.08], sprigs: n, sprig: 0.5, light: g, up: 0.3 });
       return parts(
-        bole([[0, 0, 0], k1, k2], 0.021, 0.011, bark, lod, { flare: 0.8, light: [0.8, 1.05] }),
+        bole([[0, 0, 0], k1, k2], 0.021, 0.011, bark, lod, { fork: true, flare: 0.8, light: [0.8, 1.05] }),
         roots(3, 0.02, 0.05, bark, lod, 16),
         bough(k1, [-0.03, 0.22, -0.01], 0.009, 0.005, bark, lod),
         bough(k2, [0.17, 0.24, -0.02], 0.007, 0.004, bark, lod),
@@ -169,13 +169,13 @@ export function conifera(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       const path: V3[] = [[0, 0, 0], [-0.012, 0.11, 0.006], [0.02, 0.21, -0.008], [0.004, 0.3, 0.004]];
       const cl = (r: number, at: V3, s: number, g: [number, number]) => crown(r, at, s, lod, { s: [1.3, 0.34, 1.1], sprigs: 2, sprig: 0.5, light: g, up: 0.1, flat: 0.5 });
       return parts(
-        bole(path, 0.03, 0.012, trunk, lod, { flare: 0.7 }),
+        bole(path, 0.03, 0.012, trunk, lod, { fork: true, flare: 0.7 }),
         roots(3, 0.026, 0.06, trunk, lod, 19),
         bough([-0.012, 0.12, 0.006], [-0.07, 0.155, 0.03], 0.012, 0.007, trunk, lod),
         bough([0.02, 0.21, -0.008], [0.075, 0.24, -0.03], 0.012, 0.007, trunk, lod),
         cl(0.075, [-0.07, 0.165, 0.03], 401, [0.72, 1.1]),
         cl(0.07, [0.075, 0.25, -0.028], 402, [0.76, 1.12]),
-        cl(0.055, [0.004, 0.325, 0.004], 403, [0.84, 1.14]),
+        cl(0.055, [0.004, 0.314, 0.004], 403, [0.84, 1.14]),
       );
     }
     default:

@@ -77,3 +77,26 @@ A primeira revisão do PR #310 achou três defeitos, corrigidos com teste: os an
 - Não foi medido em placa de vídeo: `vida=leva2` está na série `?bench=chaves` e no `ROTEIRO-RTX.md`.
 
 `?vida=leva2` volta à leva 2. Capturas: `__barca(0, 3)` e `__oficio('lenha', 0, 1.5)`.
+
+## Leva 3, Egito
+
+### O que mudou
+
+- **Procissão da barca sagrada**, como na Bela Festa de Opet. A barca de ouro sai pela porta do templo nos ombros de oito sacerdotes, com estandartes e incenso à frente, leques de plumas dos dois lados e as oferendas atrás. Vai devagar até a margem do Nilo, para diante da água e volta.
+- **A rua responde.** Quem está perto para e olha. De noite e na chuva o cortejo se recolhe.
+- **Rebanho (auditoria de 23/12, achado N1).** As ovelhas atravessavam o pomar, porque a copa das macieiras anãs fica na altura delas e não contava como obstáculo; e a fila se amontoava nas passagens. Agora elas dão a volta, e a fila se estica (pares sobrepostos em marcha: de uns 5% para 1%).
+- **Sobras da Holanda.** Barco parado também abre passagem para a barca puxada a cavalo (revisão do PR #313).
+
+### Como foi conferido
+
+`tests/town-parade.ts`, em partidas de 100 peças: o caminho acaba na margem, a barca fica sempre sobre os carregadores, ninguém salta nem anda na água, menos de 1% das figuras encosta em alguma coisa, e os outros temas não têm cortejo. A primeira revisão do PR #317 achou gente do cortejo fora do mapa e o cortejo apagado por qualquer desfazer: consertados, com teste (ninguém fora do mapa em 16 partidas; a peça refeita, a virada de era e a peça retirada também são cobradas). Partidas soltas de 40 a 300 peças também tiveram saída, parada no rio e volta.
+
+Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra `?vida=leva2`): de perto do cortejo, 245 contra 234 draw calls e +0,7% de triângulos; no mapa inteiro, +1 draw call.
+
+### O que ficou de fora
+
+- Um cortejo por vez, e só onde há passagem larga do templo ao rio.
+- Num aperto, um carregador ainda pode encostar numa planta por instantes.
+- Não foi medido em placa de vídeo (mesma chave `vida=leva2` do `ROTEIRO-RTX.md`).
+
+Capturas: `__cortejo(3, 20)`.

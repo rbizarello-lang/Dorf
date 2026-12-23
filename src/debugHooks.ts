@@ -86,6 +86,7 @@ export interface DebugWindow {
   __muralha?: (zoom?: number, giro?: number) => boolean;
   __morador?: (i?: number, zoom?: number) => boolean;
   __barca?: (i?: number, zoom?: number) => { x: number; z: number; hx: number; hz: number; phase: string; tiles: number } | null;
+  __cortejo?: (zoom?: number, seconds?: number) => { x: number; z: number; s: number; total: number; phase: string } | null;
   __oficio?: (what?: string, i?: number, zoom?: number) => { x: number; z: number; n: number } | null;
   __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; resting: boolean } | null;
   __elenco?: (seconds?: number) => { gente: number; rebanhos: number } | null;
@@ -713,6 +714,19 @@ export function installDebugHooks(ctx: DebugCtx) {
       world.rig.dist = world.rig.goalDist = zoom;
     }
     return b;
+  };
+  // Centraliza a câmera no cortejo do tema; `seconds` adianta só ele.
+  dbg.__cortejo = (zoom, seconds = 0) => {
+    const { parade } = world.life;
+    for (let t = 0; t < seconds; t += 0.1) parade?.update(0.1, world.life.focus);
+    const p = world.life.paradePos(), o = parade?.now;
+    if (!p || !o) return null;
+    if (zoom) {
+      world.rig.goal.set(p.x, 0, p.z);
+      world.rig.target.copy(world.rig.goal);
+      world.rig.dist = world.rig.goalDist = zoom;
+    }
+    return { x: p.x, z: p.z, s: o.s, total: o.cum[o.cum.length - 1], phase: o.phase };
   };
   // Centraliza a câmera nos ofícios em cadeia: `lenha|colheita|peixe` acha quem leva a carga, `carrinho` o carreto, `monte` (ou `monte-lenha`...) o monte mais alto.
   dbg.__oficio = (what = 'lenha', i = 0, zoom) => {

@@ -28,6 +28,10 @@ export class Pool {
   get live() {
     return this.count - this.free.length;
   }
+  /** A forma que o lote desenha agora. */
+  get shape() {
+    return this.geo;
+  }
   /** Matriz e cor da instância `i`, arredondadas (conferência de cena). */
   fingerprint(i: number): string {
     const e = this.mesh.instanceMatrix.array as Float32Array;
@@ -69,7 +73,10 @@ export class Pool {
   private lo = Infinity;
   private hi = 0;
   private full = true;
+  /** Muda a cada escrita: quem guarda uma cópia do lote (`ViewLots`) sabe que precisa refazê-la. */
+  rev = 1;
   private touch(i: number) {
+    this.rev++;
     this.alternateReady = false;
     if (i < this.lo) this.lo = i;
     if (i + 1 > this.hi) this.hi = i + 1;

@@ -37,7 +37,7 @@ for (const theme of THEMES) {
   const remake = new Map<number, () => WalkGround>();
   for (const p of board.list) {
     const b = buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, continuous: true, center: p.index === 0, eraMark: p.eraMark });
-    const make = () => groundOf(b, p.def, p.rot, (k, side) => lib.foot(k, side), rails, () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special));
+    const make = () => groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), rails, () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special));
     remake.set(p.key, make);
     life.setGround(p.key, make());
     // O vão do portal, na linha da via, está aberto; o pilar, medido aqui nos vértices do pé dele, fechado.
