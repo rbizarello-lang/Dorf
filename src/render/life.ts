@@ -842,6 +842,7 @@ export class Life {
     const small = own || kind === 'sheep' || kind === 'goat';
     this.town.herdSize = small ? 12 : 7;
     this.town.herdGap = small ? 0.04 : 0.068;
+    this.town.herdLong = small ? 0.084 : 0.104;
   }
 
   /** Quantos de cada coisa que se move (conferência de cena). */
@@ -2404,7 +2405,7 @@ export class Life {
     this.pool('parade:barca')?.set(0, m4, this.house);
     const n: Record<string, number> = {}, c = Math.cos(mid.heading), s = Math.sin(mid.heading);
     FILE.forEach(({ kind, back, side }, i) => {
-      const at = parade.at(o, o.s - back * k), key = `folk:${kind}`, j = (n[key] = (n[key] ?? -1) + 1);
+      const at = parade.at(o, o.s - back * k, 0.05 * k), key = `folk:${kind}`, j = (n[key] = (n[key] ?? -1) + 1);
       // Meia-volta: um depois do outro, da barca para as pontas.
       const flip = THREE.MathUtils.smoothstep(o.turn * 1.5 - Math.abs(back - BARQUE_BACK) * 0.5, 0, 1) * Math.PI * (side > 0 ? 1 : -1);
       if (kind === 'carregador') {

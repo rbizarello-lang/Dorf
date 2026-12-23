@@ -1766,7 +1766,7 @@ export class World {
       return [dx * c + dz * s, dz * c - dx * s];
     } : undefined;
     const widths = this.widths.get(p.key), rails = this.theme.vehicle === 'steam' || this.theme.vehicle === 'maglev';
-    const ground = groundOf(b, p.def, p.rot, (key, side) => this.lib.foot(key, side), rails, () => waterReach(p.def.edges, p.def.seed, widths && flowBase(widths, p.rot), p.def.special), undo);
+    const ground = groundOf(b, p.def, p.rot, (key, side, sy) => this.lib.foot(key, side, sy), rails, () => waterReach(p.def.edges, p.def.seed, widths && flowBase(widths, p.rot), p.def.special), undo);
     // O Centro, os monumentos e o pódio da maravilha são malhas avulsas, na orientação do mundo: a grade os lê de onde estão.
     ground.extra = () => this.landmarks(p.key).map(({ x, z, ry, ...rest }) => {
       const [wx, wz] = warp ? warp.inverse(x, z) : [x, z], dx = wx - o.x, dz = wz - o.z;

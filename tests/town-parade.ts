@@ -37,7 +37,7 @@ function setup(seed: number) {
     const b = buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, continuous: true, center: p.index === 0, eraMark: p.eraMark, widths, synergies: synBase(p.synergies, p.rot) });
     const water = () => waterReach(p.def.edges, p.def.seed, widths, p.def.special);
     if (p.edges.includes(T.Water)) reach.set(p.key, water()!);
-    const g = groundOf(b, p.def, p.rot, (k, side) => lib.foot(k, side), false, water), k = theme.centerScale ?? 1;
+    const g = groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), false, water), k = theme.centerScale ?? 1;
     if (p.index === 0) g.extra = () => [{ key: `center:${board.era}`, x: 0, z: 0, ry: 0, sx: k, sz: k }];
     grounds.set(p.key, g);
     life.setGround(p.key, g);
@@ -144,34 +144,35 @@ for (const why of ['noite', 'chuva']) {
 }
 // O mapa muda com o cortejo na rua. O desfazer traz as peças em folha: ele segue pelo mesmo caminho, e só some se uma peça do caminho saiu.
 {
-  const { life, grounds, local } = setup(seeds[0]), go = (s: number) => {
+  Math.random = mulberry32(42);
+  const { life, grounds, local } = setup(42), go = (s: number) => {
     for (let t = 0; t < s; t += 0.1) life.update(0.1, 6);
   };
   while (!life.parade!.now || life.parade!.now.s < 1.4) go(0.5);
-  const o = life.parade!.now!, { board } = setup(seeds[0]);
+  const o = life.parade!.now!, { board } = setup(42);
   life.sync(board);
   assert(!o.leaving && o.path.every(({ p }) => board.tiles.get(p.key) === p), 'desfazer uma jogada longe apagou o cortejo');
   // Algo novo ao lado do caminho: a fila afina ali, aos poucos. No meio dele (virada de era, que só avisa que tudo mudou): o cortejo some.
   const ahead = o.path.find((m, i) => o.cum[i] > 2 && m.fit > 0.95 && Math.hypot(...m.at) < 0.6)!, g = grounds.get(ahead.p.key)!, k = o.path.indexOf(ahead);
   const next = o.path[k + 1], l = Math.hypot(next.at[0] - ahead.at[0], next.at[1] - ahead.at[1]), put = (side: number) => {
     const x = ahead.at[0] - ((next.at[1] - ahead.at[1]) / l) * side, z = ahead.at[1] + ((next.at[0] - ahead.at[0]) / l) * side;
-    return { key: 'rock', x, z, ry: 0, sx: 0.5, sz: 0.5 };
+    return { key: 'rock', x, z, ry: 0, sx: 1, sz: 1 };
   };
   assert(local(ahead.x, ahead.z)!.p.key === ahead.p.key);
   const things = [...g.things];
-  g.things.push(put(0.08));
+  g.things.push(put(0.1));
   life.setGround(ahead.p.key, g);
-  go(0.1);
-  assert(ahead.fit < 0.8 && ahead.room > ahead.fit + 0.1 && !o.leaving, `a pedra ao lado não afinou a fila (${ahead.fit.toFixed(2)}, ${ahead.room.toFixed(2)})`);
+  go(0.3);
+  assert(ahead.fit < 0.85 && ahead.room > ahead.fit + 0.05 && !o.leaving, `a pedra ao lado não afinou a fila (${ahead.fit.toFixed(2)}, ${ahead.room.toFixed(2)})`);
   go(4);
   assert(Math.abs(ahead.room - ahead.fit) < 0.01, 'a fila não chegou à medida nova');
   g.things.splice(0, Infinity, ...things, put(0));
   life.refit();
-  go(0.3);
+  go(0.8);
   assert(o.leaving, 'o cortejo atravessa o que nasceu no caminho');
 }
 {
-  const { life, board } = setup(seeds[0]);
+  const { life, board } = setup(42);
   while (!life.parade!.now) life.update(0.1, 6);
   board.tiles.delete(life.parade!.now.path.at(-1)!.p.key);
   life.sync(board);

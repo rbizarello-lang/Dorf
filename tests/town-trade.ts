@@ -130,10 +130,10 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
       developBuild(lush, p.def.edges, [3, 3, 3, 3, 3, 3]);
       for (const d of lush.decos) if (d.key.startsWith('tree:')) assert(near(d.x, d.z) > 0.05, `árvore de estágio no caminho: a ${near(d.x, d.z).toFixed(3)}`);
       // E o cavalo passa pelo caminho inteiro: canal com caminho e sem barca é obra à toa. Casa, sítio e píer ficam: ali ele desvia.
-      const wall = new WalkGrid(groundOf(lush, p.def, p.rot, (k, side) => lib.foot(k, side), false, () => reach.get(p.key)!)).hits(track.pts, 0.006);
+      const wall = new WalkGrid(groundOf(lush, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), false, () => reach.get(p.key)!)).hits(track.pts, 0.006);
       assert(!wall || !/^(tree:|bush|prop:)/.test(wall), `${wall} tapa o caminho na peça ${p.q},${p.r}`);
     } else assert(!b.towpath);
-    const g = groundOf(b, p.def, p.rot, (k, side) => lib.foot(k, side), false, () => waterReach(p.def.edges, p.def.seed, widths, p.def.special));
+    const g = groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), false, () => waterReach(p.def.edges, p.def.seed, widths, p.def.special));
     grounds.set(p.key, g);
     life.setGround(p.key, { ...g, things: g.things.map((d) => ({ ...d })), spots: g.spots.map((d) => ({ ...d })) });
   }

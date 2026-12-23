@@ -147,8 +147,8 @@ export class Procession {
     if (plan && goal) {
       const path = this.trace(plan.p, plan.start, this.h.legsTo(plan.nodes, goal.i), goal.at);
       if (!path) return;
-      const tight = narrow(path), long = path.length * STEP;
-      const score = long < FILE_LONG + 0.5 || tight > TIGHT || this.edgy(path) ? 0 : (Math.min(4, long) - Math.max(0, long - 4) * 0.6) * (1 - 6 * tight);
+      const tight = narrow(path), long = path.length * STEP, snags = this.snags(path);
+      const score = long < FILE_LONG + 0.5 || tight > TIGHT || snags === 1 ? 0 : (Math.min(4, long) - Math.max(0, long - 4) * 0.6) * (1 - 6 * tight) * Math.max(0.05, 1 - 5 * snags);
       if (score > plan.top) (plan.top = score), (plan.best = path);
       return;
     }
@@ -157,7 +157,7 @@ export class Procession {
     if (path && !this.measure(path)) return;
     this.plan = null;
     this.rest = 1.5;
-    if (!path?.every(({ p }) => this.board!.tiles.get(p.key) === p) || narrow(path) > TIGHT || this.edgy(path)) return;
+    if (!path?.every(({ p }) => this.board!.tiles.get(p.key) === p) || narrow(path) > TIGHT || this.snags(path) === 1) return;
     for (const o of path) o.room = o.fit;
     this.now = { path, cum: lengths(path), s: 0, dir: 1, phase: 'ida', wait: 0, pace: 1, turn: 0, vis: 1, leaving: false };
   }
@@ -245,21 +245,27 @@ export class Procession {
     return ready;
   }
 
-  /** O varal da barca não afina nem dobra: um caminho em que um canto dele passaria por fora do mapa não serve. */
-  private edgy(path: Step[]) {
+  /** O varal da barca não afina nem dobra: que parte do caminho deixa quem o carrega dentro de algo (1 = um canto dele sai do mapa). */
+  private snags(path: Step[]): number {
     const way = { path, cum: lengths(path) }, total = way.cum[path.length - 1];
+    let shut = 0, n = 0;
     for (let d = 0; d < total - BARQUE_BACK; d += STEP) {
       const a = this.along(way, d - 0.12), b = this.along(way, d + 0.12), m = this.along(way, d), h = Math.atan2(b.z - a.z, b.x - a.x), c = Math.cos(h), s = Math.sin(h);
-      if ([-1, 1].some((f) => [-1, 1].some((r) => !this.h.onMap(m.x + c * f * POLE[0] - s * r * POLE[1], m.z + s * f * POLE[0] + c * r * POLE[1])))) return true;
+      for (const f of [-1, 1]) for (const r of [-1, 1]) {
+        const at = (k: number): V2 => [m.x + c * f * POLE[0] - s * r * k, m.z + s * f * POLE[0] + c * r * k];
+        if (!this.h.onMap(...at(POLE[1]))) return 1;
+        n++;
+        shut += +(this.h.openAt(...at(0.036)) === false);
+      }
     }
-    return false;
+    return n ? shut / n : 0;
   }
 
   /** Alguma peça mudou: mede o caminho de novo quando todas as grades estiverem prontas; se o meio fechou ou apertou demais, o cortejo some. */
   private recheck(o: Parade) {
     const free = o.path.map((m) => this.h.openAt(m.x, m.z));
     if (!this.measure(o.path) || free.includes(null)) return;
-    if (free.includes(false) || narrow(o.path) > TIGHT * 1.5 || this.edgy(o.path)) o.leaving = true;
+    if (free.includes(false) || narrow(o.path) > TIGHT * 1.5 || this.snags(o.path) === 1) o.leaving = true;
     for (const m of o.path) if (this.stale.has(m.p.key)) [, m.y] = this.h.world(m.p, m.at);
     this.stale.clear();
   }

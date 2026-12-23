@@ -172,6 +172,8 @@ export class Town {
   herdSize = 12;
   /** Distância entre eles na fila. */
   herdGap = 0.04;
+  /** O comprimento do bicho. */
+  herdLong = 0.084;
   tints = 1;
   shirts = 1;
   /** Gente dentro de casa (noite): só os vigias seguem na rua, e o rebanho deita. */
@@ -1184,7 +1186,7 @@ export class Town {
     };
     if (!this.drive(o)) return;
     // Já em marcha quando aparece: a fila está formada.
-    for (let s = 0; s < 24; s += 0.2) this.stepHerd(o, 0.2);
+    for (let s = 0; s < 36; s += 0.25) this.stepHerd(o, 0.25);
     o.vis = 0;
     if (!o.leaving) this.herds.push(o);
   }
@@ -1228,12 +1230,14 @@ export class Town {
         if (!this.drive(o)) o.wait = 8;
       }
     } else {
-      const done = this.follow(o, o.speed * dt, dt);
+      // O pastor espera quem ficou para trás.
+      const lag = Math.max(...o.beasts.map((b) => Math.hypot(b.x - o.x, b.z - o.z))) - this.herdGap * this.herdSize - 0.2;
+      const done = this.follow(o, o.speed * Math.max(0.1, Math.min(1, 1 - lag * 3)) * dt, dt);
       if (done === null) o.leaving = true;
       const t = o.trail[0];
       if (Math.hypot(t.x - o.x, t.z - o.z) > 0.012) {
         o.trail.unshift({ x: o.x, z: o.z });
-        if (o.trail.length > 70) o.trail.length = 70;
+        if (o.trail.length > 110) o.trail.length = 110;
       }
       if (done) this.graze(o);
     }
@@ -1288,17 +1292,25 @@ export class Town {
         tz = p.z + ((q.x - p.x) / l) * side * f;
         if (!f || this.clear2(tx, tz)) break;
       }
-      // Barrado por um tronco: volta ao rastro do pastor, que é chão livre, e segue por ele.
-      if (b.stuck > 0.25) {
+      // Barrado por um tronco, ou atrasado porque a fila apertou: volta ao rastro do pastor, que é chão livre, e segue por ele.
+      const late = Math.hypot(tx - b.x, tz - b.z) > 0.11;
+      if (b.stuck > 0.25 || late) {
         let j = k, near = Infinity;
         for (let i = k; i < o.trail.length; i++) {
           const e = Math.hypot(o.trail[i].x - b.x, o.trail[i].z - b.z);
           if (e < near) [near, j] = [e, i];
         }
-        ({ x: tx, z: tz } = o.trail[near < 0.02 ? Math.max(k, j - 2) : j]);
+        ({ x: tx, z: tz } = o.trail[near < 0.02 ? Math.max(k, j - 2) : late && b.stuck < 0.25 ? Math.max(k, j - 5) : j]);
       }
     }
-    const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz), goal = d < 0.012 ? 0 : Math.min(0.062, 0.018 + d * 0.5);
+    const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz);
+    let goal = d < 0.012 ? 0 : Math.min(0.062, 0.018 + d * 0.5);
+    // Ninguém sobe em cima de quem vai na frente: na passagem estreita a fila se estica.
+    if (!b.rest) for (const e of o.beasts) {
+      if (e === b) break;
+      const ex = e.x - b.x, ez = e.z - b.z, far = (ex * dx + ez * dz) / (d || 1), off = Math.abs(ex * dz - ez * dx) / (d || 1);
+      if (far > 0 && far < this.herdLong && off < 0.034) goal = Math.min(goal, Math.max(0, e.speed + (far - this.herdLong * 0.85) * 0.8));
+    }
     b.speed += (goal - b.speed) * (1 - Math.exp(-dt * 2.5));
     if (b.speed > 0.004 && d > 1e-4) {
       b.heading += turn(b.heading, Math.atan2(dz, dx)) * (1 - Math.exp(-dt * 3.5));

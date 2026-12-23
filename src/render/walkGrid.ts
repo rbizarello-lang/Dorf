@@ -34,8 +34,8 @@ export interface WalkGround {
   /** Via férrea: anda-se ao lado dela, e só se atravessa. */
   rails: boolean;
   /** O que barra o caminho: kit, lugar, giro e escala. A pegada é medida ao montar a grade, porque a casa muda de forma na virada de era. */
-  things: { key: string; x: number; z: number; ry: number; sx: number; sz: number }[];
-  foot: (key: string, side?: -1 | 1) => Foot;
+  things: { key: string; x: number; z: number; ry: number; sx: number; sy?: number; sz: number }[];
+  foot: (key: string, side?: -1 | 0 | 1, sy?: number) => Foot;
   /** O que barra o caminho sem ser decoração da peça (o Centro da vila, os monumentos, o pódio da maravilha), lido ao montar a grade. */
   extra?: () => WalkGround['things'];
   streets: V2[][];
@@ -63,7 +63,7 @@ export function groundOf(b: Pick<TileBuild, 'decos' | 'streets' | 'towpath' | 'r
     if (SPOT[key]) spots.push({ kind: SPOT[key], x: d.x, z: d.z });
     if (key.startsWith('wall:')) houses.push([d.x, d.z]);
     if (SOFT.test(key)) continue;
-    things.push({ key, x: d.x, z: d.z, ry: d.ry, sx: d.sx, sz: d.sz });
+    things.push({ key, x: d.x, z: d.z, ry: d.ry, sx: d.sx, sy: d.sy, sz: d.sz });
   }
   return { edges: def.edges, seed: def.seed, rot, station: def.special === 'station', rails, things, foot, streets: b.streets, track: b.towpath, spots, houses, relief: b.relief, terraced: b.terraceStart !== undefined, reach, undo };
 }
@@ -187,7 +187,7 @@ export class WalkGrid {
     const { g } = this;
     for (const d of g.extra ? [...g.things, ...g.extra()] : g.things) {
       // O portal da estrada barra só nos pilares, um de cada lado (x) do meio: o vão entre eles é o caminho.
-      for (const f of d.key.startsWith('gate:') ? [g.foot(d.key, -1), g.foot(d.key, 1)] : [g.foot(d.key)]) {
+      for (const f of d.key.startsWith('gate:') ? [g.foot(d.key, -1), g.foot(d.key, 1)] : [g.foot(d.key, 0, d.sy)]) {
         if (!f) continue;
         // Giro em y de `ry`: (x, z) local vira (x·cos + z·sen, -x·sen + z·cos). O centro da base nem sempre é a origem do kit.
         const c = Math.cos(d.ry), s = Math.sin(d.ry), mx = ((f[0] + f[1]) / 2) * d.sx, mz = ((f[2] + f[3]) / 2) * d.sz;
