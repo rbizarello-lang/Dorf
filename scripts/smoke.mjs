@@ -437,6 +437,8 @@ for (const c of chosen) {
     console.log(`  taau: quadro ${low.w}×${low.h}, cena a ${Math.round(low.upscale * 100)}%, ${made} programas novos`);
   }
   if (c.celular && stats?.tiles >= want(c) && !errors.length) {
+    // O preparo anda por quadro, e cada quadro deste tamanho leva uns 8 s num runner lento: com a cena pequena ele cabe no prazo.
+    await page.evaluate(() => window.__resScale(0.5));
     await warmed(page, errors);
     const full = await page.evaluate(() => window.__resScale(1));
     await page.waitForTimeout(2000);
