@@ -227,6 +227,10 @@ export const U = {
   campo: uniform(1),
   /** Inclinação (o y da normal) em que o chão deixa de ser topo e vira lateral de terra lisa: abaixo de x é lateral, acima de y é topo (`?barranco=base` volta a 0,55 e 0,9). */
   topSlope: uniform(new THREE.Vector2(0.3, 0.62)),
+  /** Copa à noite: quanto a folha clara desce (2; 0 = `?luar=base`, o luar igual em toda a copa). */
+  leafNight: uniform(2),
+  /** Brilho do sol no rio e no lago visto de longe: a sobra, e onde o recuo começa e termina (`?cintilo=base` = 0,28, de 8 a 32). */
+  farGlint: uniform(new THREE.Vector3(0.1, 6, 15)),
   /**
    * Entorno de pergaminho: de quanto a quanto da costa (unidades do mundo; uma casa tem 1,73) o traço da grade de hexágonos some. Ele
    * serve para mostrar onde a próxima peça cabe; no entorno inteiro virava um ladrilho por cima da paisagem. `?grade=base` o estende.
@@ -1115,8 +1119,14 @@ function decoMaterial(o: DecoOpts) {
   }
   if (o.emissive) emissive = emissive.add(uniform(new THREE.Color(o.emissive)).mul(o.emissiveIntensity ?? 0.6));
   if (o.paint === 'canopy') {
-    const sky = smoothstep(-0.5, 0.8, normalWorld.y).mul(0.75).add(0.25);
-    emissive = emissive.add(seasoned.mul(MOON_LEAF).mul(sky).mul(U.night).mul(float(1).sub(U.snow.mul(0.6))));
+    // Quanto mais clara a folha, mais ela desce à noite (a conta das tulipas, sem tocar no verde fundo): o bordo amarelo acendia como um letreiro. E o luar
+    // vem do lado da lua: com o de cima, igual em todas as faces, a copa vista do alto virava um polígono liso.
+    const calm = float(1).div(luminance(seasoned).sub(0.06).max(0).mul(U.night).mul(U.leafNight).mul(float(1).sub(U.snow)).add(1));
+    m.colorNode = (m.colorNode as N3).mul(calm);
+    const above = smoothstep(-0.5, 0.8, normalWorld.y).mul(0.75).add(0.25);
+    const side = smoothstep(-0.25, 0.95, dot(normalWorld, U.sunDir)).mul(1.15).add(0.35);
+    const sky = mix(above, side, step(0.001, U.leafNight));
+    emissive = emissive.add(seasoned.mul(calm).mul(MOON_LEAF).mul(sky).mul(U.night).mul(float(1).sub(U.snow.mul(0.6))));
   }
   if (o.rim) {
     const v = toCam.div(camDist);
@@ -1326,7 +1336,7 @@ export function makeGroundMaterial(land = false) {
     const lField = lWin.div(lWin.x.add(lWin.y).add(lWin.z).add(lWin.w).max(0.001));
     // Só onde há peça assentada sob o ponto (a peça que cai e a pilha não estão no mapa) e na face de cima.
     const lHave = step(0.5, texture(groundMap.coverTexture, landUV(p)).level(float(0)).r);
-    const lK = U.land.mul(lHave).mul(smoothstep(0.55, 0.9, normalWorld.y));
+    const lK = U.land.mul(lHave).mul(smoothstep(U.topSlope.x, U.topSlope.y, normalWorld.y));
     const sum0 = sp0.x.add(sp0.y).add(sp0.z).add(sp0.w);
     // Normal suave do relevo (U.land): diferença central do mapa de alturas, no lugar da normal plana de cada triângulo (as encostas
     // deixam de ter quinas retas nas divisas dos setores). Só no topo (a lateral íngreme fica com a normal do triângulo).
@@ -2205,7 +2215,7 @@ export function makeWaterMaterial() {
   const bedW = vec3(bedSlope.x.negate(), 1, bedSlope.y.negate()).normalize();
   const lit = mix(seen.mul(caustic).add(murk), foamCol, foam);
   m.shade = {
-    glint: mix(float(0.72), float(0.28), smoothstep(8, 32, length(cameraPosition.sub(positionWorld))))
+    glint: mix(float(0.72), U.farGlint.x, smoothstep(U.farGlint.y, U.farGlint.z, length(cameraPosition.sub(positionWorld))))
       .mul(mix(float(0.65), float(1), smoothstep(0.2, 0.75, abs(view.y)))),
     bedN: cameraViewMatrix.mul(vec4(bedW, 0)).xyz.normalize(),
     lit: mix(lit, mud, dry.mul(0.85)).add(foamCol.mul(sRing.mul(0.4))),

@@ -73,6 +73,10 @@ for (const seed of [11, 123, 4242, 99999]) {
     ok(lo.foam.pos[i + 1] > WATER_Y, 'a espuma fica sobre a água');
     ok((x * nx + z * nz) <= INR + 1e-6, 'a espuma não passa da borda');
   }
+  // Casa de cima ainda vazia (`lone`): sem queda não há espuma, e as pedras são as mesmas de quando a vizinha chegar.
+  const wait = buildTile(edges, seed, theme, { ...base, levels: { own: 0, nb: [0, 0, 0, 1, 0, 0] }, lone: [false, false, false, true, false, false] });
+  ok(wait.foam.pos.length === 0 && wait.fall.pos.length === 0, `sem a vizinha alta a peça baixa não tem espuma (${seed})`);
+  ok(JSON.stringify(wait.decos.filter((d) => d.key === 'rock')) === JSON.stringify(lo.decos.filter((d) => d.key === 'rock')), 'as pedras da bacia não mudam com a vizinha');
   // A peça no nível 0 sem diferença de nível sai idêntica à plana (a pilha e a galeria não mudam).
   const flat0 = buildTile(edges, seed, theme, { ...base, levels: { own: 0, nb: [0, 0, 0, 0, 0, 0] } });
   ok(same(flat0.pos, flat.pos) && same(flat0.water, flat.water) && flat0.fall.pos.length === 0 && flat0.foam.pos.length === 0, 'nível 0 sem degrau = peça plana');

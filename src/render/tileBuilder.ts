@@ -5498,7 +5498,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const [x, z] = onEdge(i, b, sj);
         return { p: [x, WATER_Y + 0.004, z] as V3, d: [b, sj, Wf, seedF] };
       });
-      for (const [a, b, c2] of [[q[0], q[2], q[1]], [q[1], q[2], q[3]]]) {
+      // Casa de cima ainda vazia: não há queda, e a espuma sozinha era uma barra branca acesa na beira do lago. Ela vem com a vizinha
+      // (`lone` está na assinatura e a peça é refeita).
+      for (const [a, b, c2] of opts.lone?.[i] ? [] : [[q[0], q[2], q[1]], [q[1], q[2], q[3]]]) {
         for (const v of [a, b, c2]) {
           foamPos.push(...v.p);
           foamDat.push(...v.d);

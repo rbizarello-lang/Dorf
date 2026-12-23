@@ -297,3 +297,14 @@ Junto: o barranco curto que segura um rio rente à divisa vale agora dos dois la
 `tests/water-seams.ts` ganhou a terceira conferência: a inclinação do chão nas peças de terra e junto da borda aberta das peças com rio ou via, em 36 partidas dos nove temas. A mais íngreme caiu de 5,02 para 1,27 (o teto é 1,35). Montar uma peça ficou uns 4% mais caro na CPU (medida com ruído, 1.836 peças); nenhum triângulo a mais na malha do chão.
 
 Ficou: um retalho liso na margem do lago, onde o barranco é quase a prumo. Sem medida em GPU real nem imagem em WebGPU. Prancha: `chao-sem-degraus.jpg` (antes à esquerda).
+
+# Leva 11: noite das copas e lagos (23/12/2026)
+
+Pontos que a olhada nos nove temas deixou para esta leva.
+
+- **Copas à noite.** Pareciam ter um contorno preto pesado, mas o traço não era a causa: com ele a 25% a imagem quase não mudava. O luar da copa (`MOON_LEAF`) era igual em toda face virada para cima, então, na vista do alto, cada árvore virava um polígono liso, e o bordo amarelo da Nova Inglaterra acendia mais que as janelas. Agora o luar vem do lado da lua, cada face da copa tem o seu tom, e a folha clara desce quanto mais clara for (a conta das tulipas da leva 10). O verde fundo quase não desce, para a mata não voltar a fechar em preto (#315). `?luar=base` volta.
+- **Lagos e rios de longe.** As manchas brancas eram o brilho do sol nas ondas, não espuma. De perto ele fica como estava; na vista de jogo cai para um décimo do cheio (era pouco menos da metade). `?cintilo=base` volta.
+- **Barra branca na beira do lago.** Defeito antigo do Clássico: a peça baixa desenhava a espuma da queda mesmo com a casa de cima vazia. Agora a espuma vem com a vizinha; `tests/falls.ts` cobra isso. Conserto, sem chave.
+- **Pintura do topo no Relevo e na Terra:** a mistura entre peças usa o mesmo corte de inclinação do #323 (`U.topSlope`).
+
+Conferido por software (WebGL2), semente 23, 48 peças, Alta: Provença, Nova Inglaterra e Inverno à noite; Provença, Holanda, Nova Inglaterra e Egito de dia. Triângulos e draw calls não sobem. Na olhada, o íbis lê bem contra a margem; o que falta nele é tamanho, assunto da forma. Falta a medida na RTX 3060. Prancha: `noite-das-copas-e-lagos.jpg`.
