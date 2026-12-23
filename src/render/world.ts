@@ -1072,9 +1072,9 @@ export class World {
   get passingWeather() {
     return this.skyDriver.passingWeather;
   }
-  /** Segundos já andados do clima que passa (a gravação o retoma no vídeo). */
-  get weatherAge() {
-    return this.skyDriver.weatherAge;
+  /** O clima que passa, ou o que ainda seca e derrete no chão, para a gravação o retomar no vídeo. */
+  get weatherNow() {
+    return this.skyDriver.weatherNow;
   }
   clearWeather() {
     this.skyDriver.clearWeather();
@@ -1940,6 +1940,7 @@ export class World {
    * vez, junto com o Centro, sem reconstruir nada. Com `dust`, levanta poeira nas casas à vista.
    */
   private setHouseEra(era: number, dust: boolean) {
+    this.airChim = null; // a altura das chaminés muda com a era (`Lib.chimScale`): as colunas de fumaça são refeitas
     for (const k of this.lib.setEra(era)) {
       // A casa leve de longe (A8) troca de era junto: o lote segue na forma que a distância pede.
       const geo = this.lib.lodGeo(k, this.trees.farTrees ? 2 : 1);

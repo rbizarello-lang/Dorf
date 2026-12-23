@@ -1,6 +1,6 @@
 // Clima tocável nos temas: dispara os climas do botão de cada um por window.__weather e falha com erro no console.
 // Uso: npm run build && (cd dist && python3 -m http.server 4173 &) && node scripts/weather.mjs [baseUrl]
-// Variáveis: EXTRA='&webgl' acrescenta parâmetros à URL (no contêiner sem GPU, o WebGPU do SwiftShader cai); SHOTS=holanda:rain,inverno:snow,egito:sun grava capturas em SHOT_DIR (padrão ./weather-shots);
+// Variáveis: EXTRA='&webgl' acrescenta parâmetros à URL (no contêiner sem GPU, o WebGPU do SwiftShader cai); SHOTS=holanda:rain,inverno:blizzard,egito:sun grava capturas em SHOT_DIR (padrão ./weather-shots);
 // WAIT (ms por clima, padrão 2500); THEMES=holanda,egito limita os temas.
 import { mkdirSync } from 'node:fs';
 import { launch } from './browser.mjs';
@@ -14,6 +14,11 @@ const wait = Number(process.env.WAIT ?? 2500);
 const shots = Object.fromEntries((process.env.SHOTS ?? '').split(',').filter(Boolean).map((s) => s.split(':')));
 const dir = process.env.SHOT_DIR ?? 'weather-shots';
 if (Object.keys(shots).length) mkdirSync(dir, { recursive: true });
+const bad = Object.entries(shots).filter(([t, k]) => !themes.includes(t) || !kindsOf(t).includes(k));
+if (bad.length) {
+  console.error(`SHOTS: ${bad.map((b) => b.join(':')).join(', ')} não está no botão de clima do tema`);
+  process.exit(1);
+}
 const only = (process.env.THEMES ?? '').split(',').filter(Boolean);
 
 const browser = await launch(['--ignore-gpu-blocklist']);
@@ -27,8 +32,8 @@ for (const theme of themes.filter((t) => !only.length || only.includes(t))) {
   await page.waitForFunction(() => typeof window.__weather === 'function', null, { timeout: 60000 });
   await page.waitForTimeout(2000);
   for (const k of kindsOf(theme)) {
-    // Nas capturas o clima já entra com 32 s de idade, no meio da travessia (o quadro por software é lento demais para esperar a entrada).
-    await page.evaluate(([kind, age]) => window.__weather(kind, age), [k, shots[theme] === k ? 32 : 0]);
+    // Nas capturas o clima já entra com 32 s de idade, no meio da travessia (o sol, que dura 30 s, com 10 s) (o quadro por software é lento demais para esperar a entrada).
+    await page.evaluate(([kind, age]) => window.__weather(kind, age), [k, shots[theme] !== k ? 0 : k === 'sun' ? 10 : 32]);
     // A captura espera a entrada suave terminar (2,5 s do mundo; no software o quadro é lento).
     await page.waitForTimeout(shots[theme] === k ? Number(process.env.SHOT_WAIT ?? 6000) : wait);
     if (shots[theme] === k) await page.screenshot({ path: `${dir}/${theme}-${k}.png` });

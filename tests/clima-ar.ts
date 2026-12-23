@@ -66,7 +66,15 @@ for (const R of [4, 12, 30])
   air.startFront('rain', 20);
   run(air, 0.05);
   const at = FRONT.lead.value;
+  const now = air.now!;
+  ok(now.wx === 'rain' && Math.abs(now.age - 20.05) < 0.01, 'a gravação sabe que tempo passa e há quanto');
+  // A frente já saiu e o chão ainda seca: a gravação que começa agora também a leva.
   air.clear();
+  air.startFront('snow', 45);
+  run(air, 5);
+  ok(!air.active && air.now?.wx === 'snow' && FRONT.on.value > 0.5, 'depois da travessia a neve no chão ainda conta');
+  air.clear();
+  ok(air.now === null, 'limpar: nada para a gravação');
   ok(!air.active && FRONT.on.value === 0, 'limpar: some na hora');
   air.startFront('rain');
   run(air, 20.05);

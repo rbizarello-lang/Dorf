@@ -200,6 +200,7 @@ const world = await createWorld();
  */
 let halted = false;
 function halt(title: string, text: string) {
+  sfx.weather(null);
   if (halted) return;
   halted = true;
   bootDone(true);
@@ -1941,6 +1942,8 @@ function step(now: number) {
   const dt = Math.min(dtCap(paceFps), realDt) * timeScale;
   last = now;
   // A foto e o vídeo desenham por conta própria.
+  // No vídeo o laço para: sem isto a chuva do jogo soaria no último volume até o fim da exportação.
+  if (capture.stage === 'export') sfx.weather(null);
   if (capture.stage === 'export' || capture.shooting) return;
   tutorial.tick(hud.modalOpen || capture.stage !== 'play' || capture.take !== null || currentGuide() !== null);
   const c0 = performance.now();

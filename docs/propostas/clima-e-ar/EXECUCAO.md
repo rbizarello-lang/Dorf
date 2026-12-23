@@ -25,7 +25,7 @@
 
 ## Como funciona
 
-A frente inteira sai de um número, a posição da beira dela ao longo do vento (`FRONT.lead`, em `front.ts`). A tabela `FRONTS` diz, para cada tempo, velocidade, largura, quanto molha, quanto cobre, a sombra, o véu e a névoa. Com tempo seco, tudo fica atrás de um teste sobre `FRONT.on` e o jogo não paga as contas.
+A frente inteira sai de um número, a posição da beira dela ao longo do vento (`FRONT.lead`, em `front.ts`). A tabela `FRONTS` diz, para cada tempo, velocidade, largura, quanto molha, quanto cobre, a sombra, o véu e a névoa. Com tempo seco, as leituras de textura, os anéis e a névoa ficam atrás de um teste sobre `FRONT.on`; sobram poucas contas por pixel, multiplicadas por zero.
 
 | Nível | O que mostra |
 |---|---|

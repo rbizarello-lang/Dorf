@@ -1,6 +1,6 @@
 # Clima e ar: chuva, neve, vento, fumaça e luz
 
-22 de dezembro de 2026. O Roger pediu uma avaliação do aprimoramento de chuva, vento, fumaça, luz e afins, explorando ferramentas diferentes (three.js, Blender, Unreal e outras). Este documento diz o que o jogo mostra hoje, o que foi testado em protótipo, quanto custa e o que recomendo. **Nada mudou no jogo publicado:** os protótipos ficam atrás de `?ar=` (`docs/GANCHOS.md`).
+22 de dezembro de 2026. O Roger pediu uma avaliação do aprimoramento de chuva, vento, fumaça, luz e afins, explorando ferramentas diferentes (three.js, Blender, Unreal e outras). Este documento diz o que o jogo mostra hoje, o que foi testado em protótipo, quanto custa e o que recomendo. Os protótipos ficavam desligados, atrás de `?ar=`. **O que o Roger escolheu e entrou no jogo está em `EXECUCAO.md`;** daqui para baixo, o texto é o da avaliação, com as chaves daquele dia.
 
 ## Resumo
 
@@ -73,6 +73,6 @@ O pacote cresce cerca de 5 KB comprimidos com tudo (910,5 para 915,4 KB). O temp
 
 Outras referências que guiaram o desenho: [superfícies molhadas](https://www.fxguide.com/?p=43362) (o material poroso escurece, e o brilho some antes da cor ao secar), [vento em Ghost of Tsushima](https://gamedeveloper.com/design/using-vorticles-to-simulate-wind-in-i-ghost-of-tsushima-i-) (o vento se vê nas coisas que ele move) e [clima em Slime Rancher 2](https://www.gamedeveloper.com/programming/the-art-and-science-of-creating-weather-in-slime-rancher-2) (clima que não esconde o jogo).
 
-## Como conferir
+## Como conferir (protótipo de 22/12; hoje, `EXECUCAO.md` e `docs/GANCHOS.md`)
 
 `?ar=frente,sol,fumaca&theme=holanda&seed=11&auto=40`, botão de clima ou `__weather('rain')`. Com `__weather('rain', 34)` a frente já entra no meio da ilha. `tests/clima-ar.ts` confere a travessia, o ciclo da fumaça e que sem a chave nada liga. Os vídeos estão na página da avaliação.

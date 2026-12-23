@@ -233,8 +233,9 @@ export class SkyDriver {
     return this.wx?.kind ?? null;
   }
 
-  get weatherAge() {
-    return this.wx?.age ?? 0;
+  /** Clima e segundos andados. A frente conta também depois de sair da ilha, enquanto o chão seca ou derrete. */
+  get weatherNow(): { wx: PassingWeather; age: number } | null {
+    return (this.precip.front.value ? this.air?.now : null) ?? (this.wx ? { wx: this.wx.kind, age: this.wx.age } : null);
   }
 
   /** Tira o clima e o que ele deixou no chão na hora, sem saída (começo e fim de um vídeo). */

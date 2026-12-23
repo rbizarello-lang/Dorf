@@ -4,7 +4,8 @@ import { Fn, If, dot, exp, float, floor, fract, hash, length, max, mix, smoothst
 // Clima em frente (docs/propostas/clima-e-ar): a chuva, a neve e o clima próprio do tema ATRAVESSAM a ilha no rumo do vento. Um
 // número só (`lead`, a posição da beira da frente ao longo do vento) decide, em cada ponto do mundo, se o tempo está em cima dele,
 // se está molhado (ou coberto de neve ou areia) e há quanto tempo passou: não há mapa de molhado para guardar nem passe para pintar.
-// Tudo o que custa por pixel fica num `If` sobre `FRONT.on`: com tempo seco o jogo não paga.
+// As leituras de textura, os anéis e a névoa ficam num `If` sobre `FRONT.on`; com tempo seco sobram poucas contas por pixel (a cor
+// molhada e dois Fresnel, multiplicados por zero).
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -18,7 +19,7 @@ export function parseAr(v: string | null): ReadonlySet<ArPart> {
 }
 export const AR = parseAr(typeof window === 'undefined' ? null : new URLSearchParams(window.location?.search).get('ar'));
 
-/** O tempo que passa em frente (`Theme.frontWeather` escolhe o do tema; chuva e neve existem em todos). */
+/** O tempo que passa em frente (`Theme.ownWeather` escolhe o do tema; chuva e neve existem em todos). */
 export type FrontKind = 'rain' | 'snow' | 'blizzard' | 'sand' | 'fog';
 export interface FrontSpec {
   /** Unidades do mundo por segundo (a casa tem 2 de ponta a ponta) e largura da faixa. Ritmo calmo (pedido do Roger, 05/12/2026). */

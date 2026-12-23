@@ -274,9 +274,15 @@ export class AirLayer {
     return this.span / this.speed;
   }
 
+  /** Frente no mapa (a que espera a vez conta como a próxima, no começo) e os segundos dela. */
+  get now(): { wx: FrontKind; age: number } | null {
+    if (this.next) return { wx: this.next.kind, age: 0 };
+    return this.age < 0 || this.leaving ? null : { wx: this.kind, age: this.age };
+  }
+
   /** Força da frente sobre a ilha como um todo (luz geral e som), de 0 a 1. */
   get strength() {
-    if (this.age < 0 || this.next) return 0;
+    if (this.age < 0) return 0;
     const u = this.age / this.crossing;
     return THREE.MathUtils.smoothstep(u, 0.02, 0.3) * (1 - THREE.MathUtils.smoothstep(u, 0.62, 1)) * this.fade;
   }

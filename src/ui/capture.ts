@@ -299,7 +299,8 @@ export class Capture {
     if (this.stage !== 'play' || this.take || hud.modalOpen) return;
     const game = this.h.game();
     this.take = new Take();
-    if (world.passingWeather) this.take.event({ kind: 'weather', wx: world.passingWeather, age: world.weatherAge });
+    const wx = world.weatherNow;
+    if (wx) this.take.event({ kind: 'weather', ...wx });
     this.takeStart = { theme: this.h.theme(), seed: game.seed, rules: game.rules, specials: game.specials, prefix: this.h.moves().slice(), tod: world.timeOfDay };
     // A peça que já está flutuando entra na gravação desde o começo.
     this.h.updateGhost();
