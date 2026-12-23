@@ -39,19 +39,23 @@ function berries(at: V3, seed: number, lod: Lod, color: string): Part[] {
 export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
   switch (geo) {
     case 'blossom': {
-      // Cerejeira: tronco curto que se curva e abre em quatro braços escuros; a flor vem em cachos largos nas pontas, com
-      // dois cachinhos mais baixos pendurados nos braços, e o galho aparece no vão entre as massas. A cor da flor é a da instância.
-      const fork: V3 = [-0.006, 0.12, 0.002];
-      const arms: [V3, number, number][] = [[[-0.085, 0.222, 0.022], 0.06, 1], [[0.078, 0.246, -0.024], 0.064, 2], [[0.012, 0.252, 0.088], 0.052, 3]];
+      // Cerejeira: mais larga que alta. O tronco escuro é curto e abre baixo em braços quase deitados; a flor vem em nuvens
+      // sobrepostas, em três alturas, com cachos que passam da beira e pendem, e o galho aparece nos vãos por baixo. A copa fica
+      // abaixo da do bambu e do cedro: alta e fina, lia como pompom espetado no meio da mata. A cor da flor é a da instância.
+      const fork: V3 = [-0.004, 0.078, 0.002];
+      // Nuvens da saia: [centro, raio, semente]. As de fora, desiguais, fazem a silhueta; a coroa fecha o alto e se funde nelas.
+      const skirt: [V3, number, number][] = [
+        [[-0.1, 0.178, 0.034], 0.066, 1], [[0.098, 0.19, -0.03], 0.069, 2], [[0.036, 0.166, 0.1], 0.062, 3], [[-0.034, 0.186, -0.096], 0.063, 4],
+      ];
+      const pend: V3[] = [[-0.142, 0.136, 0.07], [0.148, 0.146, -0.062], [0.082, 0.132, 0.132], [-0.078, 0.14, -0.136], [-0.05, 0.14, 0.128], [0.142, 0.15, 0.048]];
+      const o = { s: [1.2, 0.74, 1.2] as V3, lobes: 0.36 };
       return parts(
-        bole([[0, 0, 0], [0.002, 0.014, 0], [0.014, 0.055, 0.004], fork], 0.026, 0.018, trunk, lod, { flare: 0.9 }),
+        bole([[0, 0, 0], [0.004, 0.012, 0], [0.012, 0.042, 0.004], fork], 0.028, 0.021, trunk, lod, { flare: 0.9 }),
         roots(2, 0.018, 0.06, trunk, lod, 7),
-        arms.map(([at, r, k]) => [arm(fork, [at[0] * 0.78, at[1] - 0.034, at[2] * 0.78], 0.015, 0.008, trunk, lod, 0.016), crown(r, at, 400 + k, lod, { s: [1.18, 0.74, 1.12], sprigs: 2, sprig: 0.5, lobes: 0.34 })]).flat(),
-        arm(fork, [-0.012, 0.27, -0.02], 0.012, 0.007, trunk, lod),
-        crown(0.05, [-0.014, 0.322, -0.018], 410, lod, { s: [1.15, 0.78, 1.1], light: [0.9, 1.16], sprigs: 1, sprig: 0.55 }),
-        // Cachos baixos, pendurados nos braços: soltam a silhueta e deixam o galho à vista acima deles.
-        tuft(0.034, [-0.118, 0.158, 0.05], 420, lod, { small: true, s: [1.2, 0.8, 1.1] }),
-        tuft(0.032, [0.112, 0.18, -0.05], 421, lod, { small: true, s: [1.2, 0.8, 1.1] }),
+        skirt.map(([at, r, k]) => [arm(fork, [at[0] * 0.8, at[1] - 0.03, at[2] * 0.8], 0.015, 0.007, trunk, lod, 0.014), tuft(r, at, 400 + k, lod, { ...o, light: [0.72, 1.1] })]).flat(),
+        crown(0.086, [0.004, 0.232, 0.002], 410, lod, { ...o, light: [0.86, 1.18], sprigs: 2, sprig: 0.42 }),
+        // Cachos que pendem da beira, colados na saia e mais fundos na cor: a copa termina em cascata, não em bola.
+        lod < 2 && pend.slice(0, lod === 0 ? 6 : 3).map((at, k) => tuft(0.034 + 0.005 * (k % 2), at, 420 + k, lod, { small: true, s: [1.15, 1, 1.15], light: [0.64, 1] })),
       );
     }
     case 'oldolive': {
