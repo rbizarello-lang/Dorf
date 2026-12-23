@@ -264,6 +264,43 @@ function junk(f: Figure, main: string, sail: string, crew: Crew) {
   trim(f, -58, 28, 58, 20, !!crew);
 }
 
+/** Pé e topo do mastro de sirga, onde a corda do cavalo prende: x, y em milésimos. */
+export const TOW_MAST = [46, 47] as const;
+
+/** Trekschuit: a barca de passageiros puxada a cavalo. Casco comprido e estreito, cabine corrida de janelas, toldo arqueado e mastro curto. */
+export function towboatFigure([main, rim, cover]: readonly string[], crew: Folk, d: Detail) {
+  const f = new Figure(d), at = hull(f, { l: 82, w: 18.4, h: [14, 23, 21], full: [4, 4.4], flat: 0.85, floor: 8, rake: [6, 3] }, main, rim, '#a5815a', rim);
+  // Cabine: rodapé pintado, faixa de janelas com montantes e o toldo de lona, com a sanefa clara.
+  f.box(72, 7, 29, -6, 11, 0, main, { grad: [0.9, 1.08, 11, 18] });
+  f.box(70, 7.4, 27.4, -6, 17.6, 0, '#efe5cd');
+  if (f.far) for (const s of [1, -1]) f.leaf([[-38, 18.4, s * 14], [26, 18.4, s * 14], [26, 23.8, s * 14], [-38, 23.8, s * 14]], '#8fb0b8', { glow: 0.8 });
+  else for (const s of [1, -1]) for (let i = 0; i < 7; i++) {
+    const x = -36.6 + i * 10.2;
+    f.leaf([[x - 3.6, 18.6, s * 14], [x + 3.6, 18.6, s * 14], [x + 3.6, 24, s * 14], [x - 3.6, 24, s * 14]], '#ffe2a8', { glow: 1 });
+  }
+  const n = f.pick(4, 6, 10);
+  f.add(new THREE.CylinderGeometry(16.4, 16.4, 77, n, 1, false, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.44, 1).translate(-6, 24.6, 0), cover, { soft: 50, grad: [0.78, 1.08, 24.6, 32] });
+  if (f.near) for (const x of [-32, -14.5, 3, 20.5]) f.add(new THREE.CylinderGeometry(16.8, 16.8, 1.2, n, 1, false, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.44, 1).translate(x, 24.6, 0), rim, { soft: 50 });
+  if (!f.far) {
+    // Bancos da proa, a bagagem no toldo e o leme com a cana comprida.
+    for (const x of [53, 64]) f.box(5, 1.6, at(x).w * 1.5, x, 13.4, 0, '#8a6844');
+    f.box(12, 5, 9, -24, 30.6, 3, '#9a6a3c');
+    f.box(8, 4.4, 8, -12, 31, -3, '#6f4a34');
+    f.ball(-1, 33, 2, 5, 3.4, 4.6, '#cdb58a');
+    f.box(3, 24, 2, -86, 0, 0, WOOD);
+    f.rod([-86, 23, 0], [-64, 28, 2], 1.1, WOOD);
+  }
+  f.rod([TOW_MAST[0], 9, 0], [TOW_MAST[0], TOW_MAST[1] + 3, 0], 1.7, '#8a6844', 1.1, f.pick(3, 5, 6));
+  if (!f.far) f.rod([TOW_MAST[0], TOW_MAST[1], 0], [76, 23, 0], 0.4, SPAR);
+  person(f, crew, { hands: [[7, 24, 5], [5, 20, -7]] }, -70, 9, 0, 0.94, '#33465c');
+  if (!f.far) {
+    person(f, crew, { sit: true, hands: [[8, 20, 5], [8, 20, -5]] }, 52, 15, 5, 0.86, '#8a3b2f');
+    f.turn(65, 0, 0, () => person(f, { ...crew, hat: 'cap' }, { sit: true, skirt: '#4a5f78', hands: [[8, 19, 5], [8, 19, -5]] }, 0, 15, 3, 0.86, '#e2d3b4'));
+  }
+  trim(f, -80, 22, 79, 23, true);
+  return f;
+}
+
 const BOATS: Record<string, (f: Figure, main: string, det: string, crew: Crew, part: 'all' | 'hull' | 'rig') => void> = {
   rowboat: (f, m, d, c) => { rowboat(f, m, d, c); trim(f, -46, 15, 46, 18, !!c); },
   canoe: (f, m, d, c) => { canoe(f, m, d, c); trim(f, -54, 17, 52, 18, !!c); },

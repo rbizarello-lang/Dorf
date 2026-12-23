@@ -26,6 +26,7 @@ import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta } from './l
 import { coreBase, HOUSE_HEIGHT_MAX, HOUSE_LOT_MAX, MARK_SPAN, rhythm, SAIL_HUB, type CoreMark } from './villageMark';
 import { CLIFF_DEPTH_MAX, ICE_SPLAT, PADDY_STAGE } from './groundMesh';
 import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
+import { TRACK, trackDist, towTrack, type TowTrack } from './towTrack';
 import { TERMINUS_RESERVE, TERMINUS_SCALE, TERMINUS_SIDE } from './kits/terminus';
 
 // `corner` e `edgeMid` fazem seno e cosseno a cada chamada e entram nos laços de cada vértice (distância à borda, arrimos): guarda por índice.
@@ -150,6 +151,8 @@ const STEEP_MAX = 0.3;
  */
 const EGG_OPEN = 0.3;
 const EGG_GLADE = 0.17;
+/** Até onde a clareira do kit da beira da mata (`where: 'beira'`) segue aberta na frente dele. */
+const EGG_VIEW = 0.5;
 const EGG_FOOT = 0.1;
 /** Faixa da beira (distância à água) em que fica o kit de `where: 'margem'`, e o passo do rastro (efeito 'rastro'). */
 const EGG_BANK: [number, number] = [0.035, 0.085];
@@ -222,6 +225,8 @@ export const FOOT_HALF = 0.58;
 /** Cordada: folga da trilha em volta das paredes (meia largura de um montanhista e um tanto) e as saídas tentadas ao longo da borda. */
 const ASCENT_CLEAR = 0.025;
 const ASCENT_OFFSETS = [0, 0.12, -0.12, 0.24, -0.24];
+/** O que sai de cima da terra batida do caminho de sirga. */
+const TOW_CLEARS = /^(grass|flower|bush|reed|berry|crop:|row:|tree:|ground:|prop:|scarecrow)|~$/;
 /** O que cresce do chão (capim, flores, plantas, árvores, tufos do tema): não nasce sobre a fundação. */
 const FOOT_PLANTS = /^(grass|flower|bush|reed|berry|crop:|row:|tree:|ground:)|~$/;
 /** Casa `long` em encosta: desnível terraçado sob a pegada acima do qual ela é rearranjada (o bloco de pedra), o ganho mínimo que vale o rearranjo e os recuos de lote que tenta. */
@@ -326,6 +331,8 @@ export interface TileBuild {
   decos: Deco[];
   /** Eixo das ruas de terra da vila, por borda (local, sem o encaixe fluido): por onde os moradores andam (`walkGrid.ts`). */
   streets: V2[][];
+  /** Caminho de sirga (`BuildOpts.tow`), da borda `a` à borda `b`, como as ruas: na orientação de origem e sem o encaixe fluido. */
+  towpath?: { a: number; pts: V2[] };
   /** Pontos de onde sai fumaça de chaminé, de 4 em 4: x, y, z e o tipo de casa (a era muda a altura). */
   chimneys: number[];
   /**
@@ -400,6 +407,8 @@ export interface BuildOpts {
    * o canto, e onde três lagos se encontram o canto ficava na altura da terra: uma ponta fina de chão em pé sobre a água.
    */
   nbWater?: readonly NbWater[];
+  /** Caminho de sirga (`Theme.towboat`, `core/towpath.ts`): a margem do rio perde as árvores e ganha a terra batida do cavalo da barca. */
+  tow?: TowTrack;
   /** 1 = densidade total de plantas e capim; menor em qualidade baixa. */
   detail: number;
   /** Interações nas bordas (setor na orientação de origem). */
@@ -686,6 +695,8 @@ const FOREST_SEED = 0x5f0e5;
 const RELIEF_SEED = 0x3d9a1c7;
 /** Parte das peças com relevo que ganha serra de rocha no estilo 'serra' (o resto ganha morro), sem `Theme.relief.peaks`. */
 const PEAK_SHARE = 0.55;
+/** Peso da espécie de beira de mata (`forest[].rim`) na franja e no miolo. */
+const RIM_FRINGE = 5, RIM_CORE = 0.12;
 /** Folga mínima da água e da via para as árvores do morro com arvoredo (`Theme.relief.knoll.trees`). */
 const GROVE_BANK = 0.07;
 /** O arvoredo do morro fica a esta folga da planta das casas (`GROVE_WALL`) e a este meio lado do marco, do poço e das outras construções (`GROVE_MARK`). */
@@ -3844,6 +3855,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Faixas de altitude (`forest[].alt`, onda 4): o peso da espécie pelo nível da casa; sem nível (pilha, galeria), o de sempre.
   const altBand = opts.levels ? Math.max(0, Math.min(2, Math.round(opts.levels.own))) : -1;
   const forestKinds = theme.forest.map((k) => [k, k.weight * (k.near ? (nearTile[k.near] ? NEAR_WET : NEAR_DRY) : 1) * (k.alt && altBand >= 0 ? k.alt[altBand] : 1)] as const);
+  // Espécie de beira de mata (`forest[].rim`): na franja pesa `RIM_FRINGE` vezes mais; no miolo quase some. Também só muda o peso.
+  const rimKinds = (k: number) => forestKinds.map(([s, w]) => [s, s.rim ? w * k : w] as const);
+  const hasRim = theme.forest.some((k) => k.rim), fringeKinds = hasRim ? rimKinds(RIM_FRINGE) : forestKinds, coreKinds = hasRim ? rimKinds(RIM_CORE) : forestKinds;
   // Densidade da mata por bioma (`Theme.forestOpen`): rala no seco, fechada na beira d'água.
   const forestOpen = theme.forestOpen ? (wetTile ? (theme.forestOpen.wet ?? 1) : theme.forestOpen.dry) : 1;
   // Clareira da serraria: as árvores perto dela viram tocos (sem sorteio a mais, para o resto
@@ -4160,8 +4174,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (frng() < 0.3) {
             D('bush', best[0], 0, best[1], frng() * 6, randRange(frng, 0.9, 1.5), vary(frng, tc(pick(frng, theme.bush))));
             taken.push(best);
-          } else addTree(best[0], best[1], frng, 0.72);
-        } else addTree(best[0], best[1], frng, forestBase ? 1 : FOREST_CORE);
+          } else {
+            // A espécie de beira cresce solta na luz: não encolhe como o resto da franja.
+            const only = weighted(frng, fringeKinds);
+            addTree(best[0], best[1], frng, only.rim ? 1 : 0.72, only);
+          }
+        } else addTree(best[0], best[1], frng, forestBase ? 1 : FOREST_CORE, weighted(frng, coreKinds));
       }
       for (let k = Math.round(4 * detail); k > 0; k--) {
         const p = samplePoint(rng, i, 0.1, 0.05);
@@ -4181,7 +4199,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             if (tr() < 0.35) {
               D('bush', p[0], 0, p[1], tr() * 6, randRange(tr, 0.9, 1.4), vary(tr, tc(pick(tr, theme.bush))));
               taken.push(p);
-            } else addTree(p[0], p[1], tr, 0.66);
+            } else addTree(p[0], p[1], tr, 0.66, weighted(tr, fringeKinds));
           }
         }
       }
@@ -5084,6 +5102,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   // --- Easter eggs de peça (Theme.eggs, efeito 'kit'): o kit especial num ponto livre perto do meio da peça.
   // Quem decide é a partida (core/eggs.ts), nunca o relógio; a posição sai da semente da peça.
+  /** A vista aberta na frente do segredo da beira da mata: as fileiras (`hedgerows`), plantadas depois, também a respeitam. */
+  let eggView: ((x: number, z: number) => boolean) | null = null;
   if (opts.eggs?.length) {
     const er = mulberry32((seed ^ 0xe66e66) >>> 0);
     /**
@@ -5157,7 +5177,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (e.where) {
         const band: [number, number] = big && e.where === 'margem' ? [big * EGG_BANK_BIG[0], big * EGG_BANK_BIG[1]] : EGG_BANK;
         const wr2 = mulberry32((seed ^ 0x3a9e77 ^ Math.imul(ei, 0x9e3779b1)) >>> 0);
-        const terr = e.where === 'prado' ? T.Grass : e.where === 'floresta' ? T.Forest : T.Field;
+        const terr = e.where === 'prado' ? T.Grass : e.where === 'floresta' || e.where === 'beira' ? T.Forest : T.Field;
         const secs = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === terr);
         let best = -1;
         // A faixa da beira é estreita: 200 sorteios no quadrado da peça acham uns oito pontos nela.
@@ -5209,10 +5229,24 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // O monumento varre a peça inteira numa grade fixa (40 sorteios quase nunca caem no canto livre de uma aldeia):
       // vale o ponto de mais lugar, e entre os que já têm lugar de sobra, o mais perto do meio da peça.
       // Com `where` de terreno, a grade só olha os setores dele (o pouso fica no cerrado); sem esse terreno, a peça toda.
-      const turf = big && e.where && e.where !== 'margem' ? [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === (e.where === 'prado' ? T.Grass : e.where === 'floresta' ? T.Forest : T.Field)) : [];
+      const turf = big && e.where && e.where !== 'margem' ? [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === (e.where === 'prado' ? T.Grass : e.where === 'floresta' || e.where === 'beira' ? T.Forest : T.Field)) : [];
+      // O prado primeiro: de frente para o rio ou a lavoura, só na peça que não tem prado.
+      const grass = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Grass), outs = grass.length ? grass : [0, 1, 2, 3, 4, 5].filter((i) => edges[i] !== T.Forest);
+      /** Distância à beira da mata e o rumo de quem sai dela. */
+      const rimOf = (x: number, z: number): [number, number] => {
+        if (!outs.length) return [INR - Math.hypot(x, z), Math.atan2(z, x)];
+        let near = Infinity, dir = 0;
+        for (const i of outs) for (let t = 0.2; t < 0.8; t += 0.1) {
+          const [ax, az] = edgeMid(i), dx = ax * t - x, dz = az * t - z, l = Math.hypot(dx, dz);
+          if (l < near) (near = l), (dir = Math.atan2(dz, dx));
+        }
+        return [near, dir];
+      };
       if (big) for (let gx = -0.78; gx < 0.79; gx += 0.06) for (let gz = -0.78; gz < 0.79; gz += 0.06) {
         if (turf.length && !turf.includes(sectorAt(gx, gz))) continue;
-        const d = Math.min(room(gx, gz), big * 1.15) - Math.hypot(gx, gz) * 0.02;
+        // Beira da mata: entre os pontos de lugar de sobra, o mais perto do setor que não é mata; na peça toda de mata, o mais de fora.
+        const off = e.where === 'beira' ? rimOf(gx, gz)[0] : Math.hypot(gx, gz);
+        const d = Math.min(room(gx, gz), big * 1.15) - off * (e.where === 'beira' ? 0.06 : 0.02);
         if (d > open) { open = d; at = [gx, gz]; }
       }
       // O lugar sorteado de `where` vale para o kit comum e para o monumento da margem (a faixa da beira é estreita).
@@ -5221,9 +5255,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const fit = big ? THREE.MathUtils.clamp((pref && e.where === 'margem' ? prefRoom : open) / big, EGG_FIT_MIN, 1) : 1, foot = big * fit;
       // Clareira: a árvore que ficaria por cima do segredo sai (uma pirâmide no meio do palmeiral não se via), e as
       // plantas miúdas que atravessariam o kit também. O monumento limpa todo o chão que ocupa, pedras e bichos inclusive.
+      // Na beira da mata, a clareira segue aberta até o prado: a vista e o caminho do kit.
+      const rim = e.where === 'beira' ? rimOf(at[0], at[1])[1] : 0, rx = Math.cos(rim), rz = Math.sin(rim);
+      const inView = (x: number, z: number) => { const f = (x - at[0]) * rx + (z - at[1]) * rz; return f > 0 && f < EGG_VIEW && Math.abs((z - at[1]) * rx - (x - at[0]) * rz) < foot + 0.03; };
+      if (e.where === 'beira') eggView = inView;
       for (let i = decos.length - 1; i >= 0; i--) {
         const d = decos[i], near = Math.hypot(d.x - at[0], d.z - at[1]);
-        if ((d.key.startsWith('tree:') && near < Math.max(EGG_GLADE, foot + 0.05)) || (EGG_PLANT.test(d.key) && near < Math.max(EGG_FOOT, foot + 0.015)) || (big && EGG_LOOSE.test(d.key) && near - (d.key === 'mureta' ? (d.sx * MURETA_LEN) / 2 : 0) < foot)) decos.splice(i, 1);
+        if ((d.key.startsWith('tree:') && (near < Math.max(EGG_GLADE, foot + 0.05) || (e.where === 'beira' && inView(d.x, d.z)))) || (EGG_PLANT.test(d.key) && near < Math.max(EGG_FOOT, foot + 0.015)) || (big && EGG_LOOSE.test(d.key) && near - (d.key === 'mureta' ? (d.sx * MURETA_LEN) / 2 : 0) < foot)) decos.splice(i, 1);
       }
       // Rastro (efeito 'rastro', as pegadas): chega pela frente do kit numa curva suave, vindo de longe dele. Entre 12
       // lados (o primeiro é o miolo da peça, o mais comprido) vale o que deixa mais passos no chão: o passo que cairia na
@@ -5244,6 +5282,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           }
         }
       }
+      if (e.where === 'beira') front = rim;
       const trail = opts.eggs.find((o) => o.id === e.id && o.trail);
       let steps: [number, number, number][] = [];
       if (trail?.trail && trail.kit) {
@@ -5686,7 +5725,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             // No grupo a altura varia mais: o cipreste velho e o novo lado a lado.
             const tall = cl ? 0.78 + hr() * 0.5 : 1;
             // Dentro da peça, em seco, fora da via, das casas e do que já está plantado.
-            if (Math.hypot(x, z) > INR - 0.1 || !free(x, z, 0.075) || !offWalls(x, z, 0.14)) continue;
+            if (Math.hypot(x, z) > INR - 0.1 || !free(x, z, 0.075) || !offWalls(x, z, 0.14) || eggView?.(x, z)) continue;
             if (field && field.e(x, z) < 0.035) continue;
             if (road.paths.length && distToPaths(x, z, road.paths) < 0.055) continue;
             plant(h.geo, h.colors, x, z, h.scale ?? 1, tall);
@@ -5702,7 +5741,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (decos.some((o) => o.key === 'well' && o.x === 0 && o.z === 0)) {
         for (let k = 0; k < 6; k++) {
           const [kx, kz] = corner((c0 + k) % 6), l = Math.hypot(kx, kz) || 1, x = (kx / l) * 0.115, z = (kz / l) * 0.115;
-          if (!free(x, z, 0.06) || !offWalls(x, z, 0.1) || (road.paths.length && distToPaths(x, z, road.paths) < 0.05)) continue;
+          if (!free(x, z, 0.06) || !offWalls(x, z, 0.1) || eggView?.(x, z) || (road.paths.length && distToPaths(x, z, road.paths) < 0.05)) continue;
           plant(sq.geo, sq.colors, x, z, sq.scale ?? 1.9);
           break;
         }
@@ -6255,6 +6294,56 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  /** Pinta a terra batida do caminho: miolo pisado e beiras que se perdem no terreno de cada setor. */
+  function layTrack(pts: V2[]) {
+    const worn = tc(theme.ground[T.Village]).clone().lerp(tc(theme.roadBed), 0.2).multiplyScalar(0.84), WORN: Splat = [0, 0, 0, 0.99];
+    let prev: { p: V3; c: THREE.Color; s: Splat }[] | undefined;
+    pts.forEach(([x, z], k) => {
+      const [ax, az] = pts[Math.max(0, k - 1)], [bx, bz] = pts[Math.min(pts.length - 1, k + 1)], l = Math.hypot(bx - ax, bz - az) || 1;
+      // A largura oscila no meio da peça e é a mesma nas emendas.
+      const w = TRACK.half * (1 + 0.2 * Math.sin(k * 1.9 + x * 7) * Math.min(1, k / 3, (pts.length - 1 - k) / 3));
+      const row = [1.9, 0.8, -0.8, -1.9].map((f) => {
+        const px = x - ((bz - az) / l) * w * f, pz = z + ((bx - ax) / l) * w * f, p: V3 = [px, rampY(px, pz) + 0.0043, pz];
+        if (Math.abs(f) < 1) return { p, c: worn, s: WORN };
+        const i = sectorAt(px, pz), [qx, qz] = corner(i), [rx, rz] = corner((i + 1) % 6), u = N / (qx * rz - qz * rx);
+        return { p, ...topColor(i, (px * rz - pz * rx) * u, (qx * pz - qz * px) * u, px, pz) };
+      });
+      if (prev) for (let j = 0; j < 3; j++) {
+        const [a, b, c, d] = [prev[j], prev[j + 1], row[j + 1], row[j]];
+        g.tri(a.p, b.p, c.p, a.c, b.c, c.c, UP, a.s, b.s, c.s);
+        g.tri(a.p, c.p, d.p, a.c, c.c, d.c, UP, a.s, c.s, d.s);
+      }
+      prev = row;
+    });
+  }
+  // --- Caminho de sirga (`BuildOpts.tow`): a terra batida na margem do cavalo. Sem sorteio, e depois de tudo: o resto da peça não muda.
+  let towpath: TileBuild['towpath'];
+  if (opts.tow && field) {
+    const { a, b } = opts.tow, axis = riverAxis({ edges, seed, special: opts.special } as TileDef, widths, a, b);
+    if (axis.length > 1) towpath = { a, pts: towTrack(opts.tow, axis, field.e, widths, homeRoom) };
+  }
+  if (towpath && field) {
+    const track = towpath.pts, bank = TRACK.off + 0.09;
+    let kept = 0;
+    for (const d of decos) {
+      const away = trackDist(track, d.x, d.z), tree = d.key.startsWith('tree:');
+      // A pegada cresce com a escala do pé; a árvore ainda engrossa com os estágios da Paisagem viva.
+      const room = tree ? 0.065 * d.sx : d.key === 'bush' ? 0.07 * d.sx : d.key.startsWith('prop:') ? 0.065 * d.sx : 0.012;
+      // A corda passa entre o caminho e a água: árvore ali vai para o lado de fora, se couber; o miúdo sai só de cima da terra batida.
+      if (tree && away < 0.17 && field.e(d.x, d.z) < bank) {
+        const h = 0.012, e = field.e(d.x, d.z), gx = field.e(d.x + h, d.z) - field.e(d.x - h, d.z), gz = field.e(d.x, d.z + h) - field.e(d.x, d.z - h), l = Math.hypot(gx, gz) || 1;
+        const x = d.x + (gx / l) * (bank - e), z = d.z + (gz / l) * (bank - e);
+        if (trackDist(track, x, z) < TRACK.half + room || Math.hypot(x, z) > INR - 0.08 || homeRoom(x, z) < 0.06 || (road.paths.length && distToPaths(x, z, road.paths) < 0.12) || decos.some((o) => o !== d && !o.anim && /^(tree:|prop:|well|mill|logs|apiary|barn|silo)/.test(o.key) && Math.hypot(o.x - x, o.z - z) < 0.075)) continue;
+        d.x = x;
+        d.z = z;
+        d.y = groundY(x, z);
+      } else if (away < TRACK.half + room && TOW_CLEARS.test(d.key)) continue;
+      decos[kept++] = d;
+    }
+    decos.length = kept;
+    layTrack(track);
+  }
+
   // Reserva também a garupa, o focinho e os nove milésimos de passeio.
   if (figures) for (const a of decos) if (a.key === 'animal' && homeRoom(a.x, a.z) < 0.09) {
     const step = Math.PI / 12;
@@ -6652,6 +6741,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     wbed: new Float32Array([...(wb?.bed ?? []), ...(pad?.bed ?? [])]),
     decos,
     streets,
+    towpath,
     chimneys,
     fall: { pos: new Float32Array(fallPos), nrm: new Float32Array(fallNrm), dat: new Float32Array(fallDat) },
     foam: { pos: new Float32Array(foamPos), dat: new Float32Array(foamDat) },

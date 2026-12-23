@@ -8,6 +8,7 @@ import { atlanticGeometry, graniteGeometry } from './kits/rio';
 import { miniTree, type Lod } from './kits/arvore';
 import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
+import { barrowFigure, goodFigure } from './kits/carga';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
 import * as rice from './kits/arrozal';
@@ -39,10 +40,10 @@ import { loft, sculpt, type V3 } from './kits/escultura';
 import { dairyHerd, figures, gardenStudy } from './boardClarity';
 import { dairyCow } from './kits/dairyCow';
 import { beastFigure, hasFigure } from './kits/bichos';
-import { boatFigure, hasBoat } from './kits/barcos';
+import { boatFigure, hasBoat, towboatFigure } from './kits/barcos';
 import { still, withLods } from './kits/figura';
 import { folkFigure, type Tool } from './kits/gente';
-import { trainFigure, vehicleFigure, vehicleScale, type VehicleLook, type VehiclePart } from './kits/veiculos';
+import { trainFigure, vehicleFigure, vehicleScale, type VehicleLook, type VehiclePart, towHorseFigure } from './kits/veiculos';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as ofi from './kits/oficios';
@@ -1648,11 +1649,11 @@ const MINI_SOFT = 0.4;
 const SOFT: Partial<Record<TreeGeo, number>> = { cypress: 0.45, spire: 0.5, sugi: 0.5, larch: 0.4, pollard: 0.6, whitepine: 0.4, openpoplar: 0.55, tamarisk: 0.4 };
 
 /**
- * Copas perenes: a estação (primavera clara, outono ocre) não as tinge, só a neve (material `evergreen`). O bordo `momiji` não é
- * perene: está aqui para a primavera travada do Oriente não o desbotar para o rosa da cerejeira. O mesmo vale para as que são a cor
- * de uma estação só (o ipê em flor, o bordo de outono, o damasqueiro em flor) e para a galharia nua da sorveira.
+ * Copas perenes: a estação (primavera clara, outono ocre) não as tinge, só a neve (material `evergreen`). Também estão aqui as que
+ * não são perenes e já trazem a cor de uma estação só (o bordo `momiji`, o ipê em flor, o bordo de outono, o damasqueiro em flor),
+ * e a galharia nua da sorveira.
  */
-const EVERGREEN: ReadonlySet<string> = new Set<TreeGeo>(['conifer', 'spire', 'cypress', 'umbrella', 'araucaria', 'niwaki', 'sugi', 'scots', 'arolla', 'momiji', 'akamatsu', 'aleppo', 'whitepine', 'olive', 'oldolive', 'mango', 'orange', 'ipe', 'sugarmaple', 'apricot', 'rowan']);
+const EVERGREEN: ReadonlySet<string> = new Set<TreeGeo>(['conifer', 'spire', 'cypress', 'umbrella', 'araucaria', 'bamboo', 'niwaki', 'sugi', 'scots', 'arolla', 'momiji', 'akamatsu', 'aleppo', 'whitepine', 'olive', 'oldolive', 'mango', 'orange', 'ipe', 'sugarmaple', 'apricot', 'rowan']);
 
 /** Formas com ponta, folha ou cristal: a quina é a forma, então ficam facetadas. */
 const FACETED: ReadonlySet<TreeGeo> = new Set<TreeGeo>(['crystal', 'cactus', 'palm', 'waxpalm', 'bamboo', 'doum', 'buriti', 'birchbare', 'rowan']);
@@ -2428,7 +2429,7 @@ const BEAST_CAPS: Partial<Record<AnimalKind, number>> = { heron: 0.078, ibis: 0.
  * Escala das figuras esculpidas (`kits/figura.ts`), sobre os milésimos em que são desenhadas: a vaca fica com 0,1 de comprimento e o
  * cavalo com 0,09 de altura, para o aldeão de 0,07. De longe o `Life` ainda as aumenta (`Life.grow`).
  */
-const FIGURE = { beast: 1.15, small: 1.3, folk: 1.4, boat: 1.1 };
+export const FIGURE = { beast: 1.15, small: 1.3, folk: 1.4, boat: 1.1, towboat: 1.4 };
 const SMALL = new Set(['duck', 'hen', 'fox', 'marmot', 'dog', 'ibis', 'heron']);
 const beastFig = (kind: string, pied = false) => withLods((d) => beastFigure(kind, d, pied), SMALL.has(kind) ? FIGURE.small : FIGURE.beast);
 
@@ -3967,6 +3968,13 @@ export class Lib {
     const boatFig = (part: 'all' | 'hull' | 'rig', crew = true) => (figures && hasBoat(theme.boat) ? withLods((d) => boatFigure(theme.boat, theme.boatColors, crew ? folk : null, part, d), FIGURE.boat) : null);
     set('boat', boatFig(lowerRig ? 'hull' : 'all') ?? boatGeometry(theme.boat, theme.boatColors, lowerRig ? 'hull' : 'all'));
     if (lowerRig) set('boat:rig', boatFig('rig') ?? boatBody(theme.boat, theme.boatColors, 'rig'));
+    // A barca puxada a cavalo (`Theme.towboat`): o casco, o cavalo com o condutor e a corda.
+    if (theme.towboat) {
+      const colors = theme.towboat;
+      set('tow:barge', withLods((d) => towboatFigure(colors, folk, d), FIGURE.towboat));
+      set('tow:horse', withLods((d) => towHorseFigure(colors[1], folk, d), vehicleScale('cart')));
+      set('rope', ropeGeometry());
+    }
     const look: VehicleLook = { colors: theme.vehicleColors, folk, animal: theme.animals.kind, lantern: LANTERNS };
     const vehicle = (kind: VehicleKind, part: VehiclePart, l = look) => (figures && vehicleFigure(kind, part, l, 0) ? withLods((d) => vehicleFigure(kind, part, l, d)!, vehicleScale(kind)) : null);
     const vHead = vehicle(theme.vehicle, 'head');
@@ -4034,6 +4042,11 @@ export class Lib {
     if (span === 'muralha') set('muralha:guard', guardGeometry(PRIMS, this.span!.wall[2]));
     const folkGeometry = (t: Tool, f: typeof folk, wood: string) => (figures ? withLods((d) => folkFigure(t, f, wood, d), FIGURE.folk) : folkKit(t, f, wood));
     for (const t of ['axe', 'hoe', 'sack', 'walk', 'basket', 'watch'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
+    // Ofícios em cadeia (`Theme.trades`): um volume de cada carga e o carrinho de mão.
+    if (theme.trades) {
+      for (const g of theme.trades) set(`good:${g}`, withLods((d) => goodFigure(g, d), FIGURE.folk));
+      set('folk:barrow', withLods((d) => barrowFigure(folk, d), FIGURE.folk));
+    }
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;
     const props = new Set<PropKit>([...(det?.scatter ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : []), ...(det?.bunting?.length ? (['bandeirolas'] as const) : []), ...(det?.fence?.length ? [det.fenceKit ?? 'divisa'] : [])]);

@@ -75,7 +75,7 @@ export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'e
 export type EggAnimal = 'ibis' | 'heron' | 'deer' | 'fox' | 'duck' | 'ox' | 'reindeer' | 'crab' | 'mule' | 'scribe' | 'donkey' | 'sheep';
 
 /** Onde o kit do ovo prefere ficar na peça: num setor do terreno (prado, mata, campo de cultivo) ou na beira da água. */
-export type EggWhere = 'prado' | 'floresta' | 'campo' | 'margem';
+export type EggWhere = 'prado' | 'floresta' | 'campo' | 'margem' | 'beira';
 
 /** Eventos animados passageiros (render/life.ts). */
 type EggEvent =
@@ -104,7 +104,7 @@ export type EggSound = 'sinos' | 'brilho' | 'coro';
 type EggEffect =
   /**
    * Um kit decorativo na peça (determinístico pela semente). Só com gatilhos de peça. `where`: o lugar preferido (um
-   * setor do terreno ou a beira da água); sem ele, ou sem esse lugar na peça, o ponto mais aberto.
+   * setor do terreno, a beira da água ou, com `'beira'` e `size`, a beira da mata, de frente para fora dela); sem ele, ou sem esse lugar na peça, o ponto mais aberto.
    * `size`: o raio do chão que o kit ocupa (monumentos: a pirâmide, a esfinge). Com ele o kit procura o ponto da peça
    * com esse espaço livre, abre a clareira desse tamanho e, se a peça não tem tanto lugar, encolhe para caber.
    */

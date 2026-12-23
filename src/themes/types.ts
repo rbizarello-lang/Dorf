@@ -671,6 +671,9 @@ interface SurroundLook {
   wash?: string;
 }
 
+/** Cargas dos ofícios em cadeia (`render/trade.ts`). */
+export type Trade = 'lenha' | 'colheita' | 'peixe';
+
 export interface Theme {
   id: string;
   name: string;
@@ -770,8 +773,9 @@ export interface Theme {
    * peça que tem estrada ou trilho, vila ou plantação (o plátano da aldeia, o cipreste de quebra-vento da lavoura).
    * `alt` são as faixas de altitude (onda 4): o peso da espécie multiplicado por `alt[n]` na casa de nível `n` (0 a 2, os platôs de
    * `relief.levels`): a faia embaixo, o abeto no meio e o cembro no alto. A peça sem nível (pilha, galeria) usa o peso de sempre.
+   * `rim` é a espécie de beira de mata (a cerejeira do Oriente): junto do setor que não é mata pesa bem mais e não encolhe; no miolo quase some.
    */
-  forest: { geo: TreeGeo; weight: number; colors: string[]; near?: 'agua' | 'via' | 'vila' | 'campo'; alt?: [number, number, number] }[];
+  forest: { geo: TreeGeo; weight: number; colors: string[]; near?: 'agua' | 'via' | 'vila' | 'campo'; rim?: boolean; alt?: [number, number, number] }[];
   /**
    * Densidade da mata por bioma (onda 4 do estudo): multiplica o número de árvores de cada setor de mata na peça seca (`dry`) e
    * na peça com rio ou lago (`wet`, padrão 1). O cerrado é ralo e a mata ciliar, fechada. Omitir = 1 nas duas.
@@ -1011,6 +1015,13 @@ export interface Theme {
   boat: BoatKind;
   /** [casco, vela/detalhe]. */
   boatColors: [string, string];
+  /**
+   * Barca de passageiros puxada a cavalo (tabuleiro vivo, leva 3): os canais que passam por vila ganham o caminho de sirga numa margem
+   * (`core/towpath.ts`) e a barca anda por eles. [casco, faixa da borda, toldo].
+   */
+  towboat?: [string, string, string];
+  /** Ofícios em cadeia (tabuleiro vivo, leva 3): a carga que sai do trabalho para a oficina e dali, de carrinho, para a feira. */
+  trades?: Trade[];
   lily: string;
 
   // --- efeitos e interface
