@@ -284,3 +284,45 @@ export function serraGeometry(o: SerraOpts): THREE.BufferGeometry {
   g.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
   return g;
 }
+
+/**
+ * A serra com a cobertura já na malha, para quem não vai no material `crag` (a montanha do túnel do viaduto): a rocha recebe `rock` e
+ * cada triângulo atravessado pela divisa (`glow` = meio) é cortado nela, com vértices próprios de cada lado. Pintar o vértice inteiro
+ * deixaria a cor correr pelo triângulo, e a borda da neve sairia borrada. Dois triângulos vizinhos cortam a aresta comum no mesmo ponto.
+ */
+export function paintCover(src: THREE.BufferGeometry, rock: THREE.Color, cover: THREE.Color): THREE.BufferGeometry {
+  const from = src.index ? src.toNonIndexed() : src, names = Object.keys(from.attributes);
+  const read = names.map((k) => from.attributes[k] as THREE.BufferAttribute), out: number[][] = names.map(() => []);
+  const C = names.indexOf('color'), TI = names.indexOf('tint'), G = names.indexOf('glow');
+  type Vert = number[][];
+  const vert = (i: number): Vert => read.map((a) => Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k)));
+  // Sempre do lado de baixo para o de cima, para a conta da aresta comum dar o mesmo número nos dois triângulos.
+  const cut = (a: Vert, b: Vert): Vert => {
+    const [lo, hi] = a[G][0] < b[G][0] ? [a, b] : [b, a], t = (0.5 - lo[G][0]) / (hi[G][0] - lo[G][0]);
+    return lo.map((v, k) => v.map((x, j) => x + (hi[k][j] - x) * t));
+  };
+  const emit = (held: boolean, ...poly: Vert[]) => {
+    for (let k = 1; k + 1 < poly.length; k++)
+      for (const v of [poly[0], poly[k], poly[k + 1]]) {
+        const t = v[TI][0], c = v[C], rgb = held ? cover.toArray() : [c[0] * (1 - t + t * rock.r), c[1] * (1 - t + t * rock.g), c[2] * (1 - t + t * rock.b)];
+        v.forEach((x, n) => out[n].push(...(n === C ? rgb : n === TI || n === G ? [0] : x)));
+      }
+  };
+  for (let i = 0; i < read[G].count; i += 3) {
+    let v = [vert(i), vert(i + 1), vert(i + 2)];
+    const up = v.map((x) => x[G][0] > 0.5), n = up.filter(Boolean).length;
+    if (n % 3 === 0) {
+      emit(n === 3, ...v);
+      continue;
+    }
+    // O vértice sozinho do lado dele vem primeiro, sem inverter a face.
+    const one = up.indexOf(n === 1);
+    v = [v[one], v[(one + 1) % 3], v[(one + 2) % 3]];
+    const p = cut(v[0], v[1]), q = cut(v[0], v[2]);
+    emit(n === 1, v[0], p, q);
+    emit(n !== 1, p, v[1], v[2], q);
+  }
+  const g = new THREE.BufferGeometry();
+  names.forEach((k, n) => g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(out[n]), read[n].itemSize)));
+  return g;
+}
