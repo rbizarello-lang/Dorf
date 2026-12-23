@@ -6,8 +6,9 @@
 // à parte, troca a qualidade (Baixa, Alta, Ultra, Média) e a hora (dia, entardecer, noite) em tempo
 // real com a partida aberta: é onde um nó TSL de pós ou de noite que só compila nesse nível falha.
 // Uso: npm run build && node scripts/smoke.mjs [filtro]   (a CI roda os dois em todo pull request; o filtro roda só os casos com esse trecho no nome)
-// `SMOKE_GROUP=webgpu|webgl2|orcamento` roda só uma parte: a CI divide o smoke nessas três, em paralelo (ci.yml). `orcamento` são os
-// casos dos orçamentos de desempenho (`budget`), os mais demorados, mais o aviso de licença e o tamanho do pacote; os outros vão pelo backend.
+// `SMOKE_GROUP=webgpu|webgl2|longos|orcamento` roda só uma parte: a CI divide o smoke nessas quatro, em paralelo (ci.yml). `orcamento` são os
+// casos dos orçamentos de desempenho (`budget`), os mais demorados, mais o aviso de licença e o tamanho do pacote; `longos`, os
+// dois do WebGL2 que levam minutos cada um (Maquete ao vivo e celular); os outros vão pelo backend.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -331,13 +332,13 @@ const cycleTime = (page) => page.evaluate(() => document.getElementById('btn-tim
 const browser = await launch(['--ignore-gpu-blocklist']);
 let failed = 0;
 const filter = process.argv[2] ?? '';
-const GROUPS = ['webgpu', 'webgl2', 'orcamento'];
+const GROUPS = ['webgpu', 'webgl2', 'longos', 'orcamento'];
 const group = process.env.SMOKE_GROUP ?? '';
 if (group && !GROUPS.includes(group)) {
   console.log(`FALHOU: SMOKE_GROUP=${group} não existe (${GROUPS.join(', ')})`);
   process.exit(1);
 }
-const groupOf = (c) => (c.budget ? 'orcamento' : c.backend);
+const groupOf = (c) => (c.budget ? 'orcamento' : c.maquete || c.celular ? 'longos' : c.backend);
 // O three.js vai embutido e minificado na página: o aviso de licença dele tem de ir junto
 // (scripts/licencas-plugin.mjs). Sem navegador: só lê o arquivo que será publicado.
 if (!filter && (!group || group === 'orcamento')) {
