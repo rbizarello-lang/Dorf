@@ -51,6 +51,7 @@ const ALL = [
   ['town'],
   ['town-day'],
   ['town-trade'],
+  ['town-parade'],
   ['kit-keys'],
   ['crop-far'],
   ['camera-rest'],

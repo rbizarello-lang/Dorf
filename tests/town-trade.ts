@@ -130,10 +130,10 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
       developBuild(lush, p.def.edges, [3, 3, 3, 3, 3, 3]);
       for (const d of lush.decos) if (d.key.startsWith('tree:')) assert(near(d.x, d.z) > 0.05, `árvore de estágio no caminho: a ${near(d.x, d.z).toFixed(3)}`);
       // E o cavalo passa pelo caminho inteiro: canal com caminho e sem barca é obra à toa. Casa, sítio e píer ficam: ali ele desvia.
-      const wall = new WalkGrid(groundOf(lush, p.def, p.rot, (k, side) => lib.foot(k, side), false, () => reach.get(p.key)!)).hits(track.pts, 0.006);
+      const wall = new WalkGrid(groundOf(lush, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), false, () => reach.get(p.key)!)).hits(track.pts, 0.006);
       assert(!wall || !/^(tree:|bush|prop:)/.test(wall), `${wall} tapa o caminho na peça ${p.q},${p.r}`);
     } else assert(!b.towpath);
-    const g = groundOf(b, p.def, p.rot, (k, side) => lib.foot(k, side), false, () => waterReach(p.def.edges, p.def.seed, widths, p.def.special));
+    const g = groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), false, () => waterReach(p.def.edges, p.def.seed, widths, p.def.special));
     grounds.set(p.key, g);
     life.setGround(p.key, { ...g, things: g.things.map((d) => ({ ...d })), spots: g.spots.map((d) => ({ ...d })) });
   }
@@ -244,6 +244,7 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
 }
 console.log(`cavalo dentro de ${[...knocks].map(([k, n]) => `${k} ${n}`).join(', ') || 'nada'}; ${meet} encontros com outros barcos, ${crossed} do lado da corda, o mais perto a ${close.toFixed(3)}`);
 assert([...knocks.values()].reduce((x, y) => x + y, 0) < horse * 0.002, 'o cavalo atravessa coisas');
+// Os limites valem para as sementes padrão: com `TOWN_SEEDS` de um canal só a conta é de poucos encontros.
 assert(meet > 100 && crossed < meet * 0.1 && close > 0.05, 'barco por cima da barca puxada');
 console.log(`${canals} canais conferidos, ${kept} vezes o canal cresceu na mesma margem; ${tracks} peças com caminho, ${seams} emendas, ${unlike} enfeites fora do caminho | barca ${sailed.toFixed(0)} de percurso, ${turns} voltas, ${landed} desembarques | ${given} entregas (${[...goods].join(', ')}), ${carted} carrinhos, ${sold} vendas`);
 assert(tracks > 6 && seams > 3 && sailed > 10 && turns > 0 && landed > 0, 'a barca quase não andou');

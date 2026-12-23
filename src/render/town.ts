@@ -42,7 +42,7 @@ interface TownHost {
   wet(x: number, z: number): number;
 }
 
-interface Leg {
+export interface Leg {
   e: number;
   off: number;
 }
@@ -124,7 +124,14 @@ interface Beast {
   /** Lugar na fila (distância atrás do pastor e lado), e onde pasta no descanso. */
   back: number;
   side: number;
+  /** Em marcha: onde vai no rastro do pastor (distância andada) e a que distância do meio dele. Null = solto, fora da fila. */
+  s: number | null;
+  off: number;
   rest: V2 | null;
+  /** O pastor parou longe dele: ainda vai até a fila em vez de pastar onde está. */
+  late: boolean;
+  /** Barrado a caminho da fila: entra nela pela saída do pasto, e não muda de ideia no meio. */
+  round: boolean;
   graze: number;
   tint: number;
   beat: number;
@@ -134,13 +141,14 @@ interface Beast {
 interface Herd extends Body {
   beasts: Beast[];
   dog: Beast;
-  trail: { x: number; z: number }[];
+  /** O caminho do pastor desde que saiu, do ponto mais novo ao mais velho, cada um com a distância andada até ali. */
+  trail: { x: number; z: number; s: number }[];
   wait: number;
   vis: number;
   leaving: boolean;
 }
 
-interface Node {
+export interface Node {
   p: Placed;
   g: WalkGrid;
   region: number;
@@ -172,6 +180,8 @@ export class Town {
   herdSize = 12;
   /** Distância entre eles na fila. */
   herdGap = 0.04;
+  /** O comprimento do bicho. */
+  herdLong = 0.084;
   tints = 1;
   shirts = 1;
   /** Gente dentro de casa (noite): só os vigias seguem na rua, e o rebanho deita. */
@@ -463,7 +473,7 @@ export class Town {
     return this.day && this.dark && this.lamps && (w.watch || this.hour === 'noite' || w.beat % 1 < 0.6) && this.h.has('folk:watch');
   }
 
-  private wetAt(x: number, z: number) {
+  wetAt(x: number, z: number) {
     return this.h.wet(x, z) > 0.5;
   }
 
@@ -631,6 +641,14 @@ export class Town {
     }
   }
 
+  /** Passa um cortejo: quem está ali perto para e olha enquanto ele passa. */
+  watch(x: number, z: number, far: number, inWay: (x: number, z: number) => boolean) {
+    for (const w of this.cast) {
+      if (w.phase === 'casa' || w.leaving || w.hurry || w.cargo || Math.hypot(w.x - x, w.z - z) > far || w.gaze?.joy || inWay(w.x, w.z)) continue;
+      w.gaze = { x, z, from: w.gaze?.from ?? this.time + Math.random() * 0.8, until: this.time + 1.6, joy: false };
+    }
+  }
+
   /** Quem é e o que faz agora, para o aviso de quem o acompanha com a câmera. */
   nameOf(w: Walker) {
     if (w.job === 'carreto') return w.phase === 'volta' ? 'o carreteiro que volta à oficina' : 'o carreteiro a caminho da feira';
@@ -688,7 +706,7 @@ export class Town {
   // --- Viagens ---------------------------------------------------------------------------------------------------------------------
 
   /** Tudo a que se chega a pé a partir daqui, em até `depth` peças, na ordem da distância. */
-  private explore(p: Placed, region: number, depth: number, wide = false): Node[] {
+  explore(p: Placed, region: number, depth: number, wide = false): Node[] {
     const g = this.grid(p);
     if (!g || !region) return [];
     const nodes: Node[] = [{ p, g, region, leg: null, parent: -1, depth: 0 }], seen = new Set([p.key * 256 + region]);
@@ -721,7 +739,7 @@ export class Town {
     return nodes;
   }
 
-  private legsTo(nodes: Node[], i: number): Leg[] {
+  legsTo(nodes: Node[], i: number): Leg[] {
     const out: Leg[] = [];
     for (; nodes[i].leg; i = nodes[i].parent) out.push(nodes[i].leg!);
     return out.reverse();
@@ -1169,14 +1187,14 @@ export class Town {
     if (!at) return;
     const region = g.regionAt(...at);
     const [wx, wy, wz] = this.world(p, at);
-    const beast = (k: number): Beast => ({ x: wx, y: wy, z: wz, heading: 0, speed: 0, back: 0.08 + this.herdGap * (0.6 + k), side: ((k * 5) % 3 - 1) * 0.04 + (Math.random() - 0.5) * 0.014, rest: null, graze: 0, tint: Math.floor(Math.random() * this.tints), beat: Math.random() * 6, stuck: 0 });
+    const beast = (k: number): Beast => ({ x: wx, y: wy, z: wz, heading: 0, speed: 0, back: 0.08 + this.herdGap * (0.6 + k), side: ((k * 5) % 3 - 1) * 0.04 + (Math.random() - 0.5) * 0.014, s: null, off: 0, rest: null, late: false, round: false, graze: 0, tint: Math.floor(Math.random() * this.tints), beat: Math.random() * 6, stuck: 0 });
     const o: Herd = {
       tile: p, region, legs: [], goal: at, route: [], cum: [], k: 1, d: 0, end: at, speed: 0.04, x: wx, y: wy, z: wz, heading: 0, stale: false,
-      beasts: Array.from({ length: this.herdSize }, (_, k) => beast(k)), dog: beast(this.herdSize + 1), trail: [{ x: wx, z: wz }], wait: 0, vis: 0, leaving: false,
+      beasts: Array.from({ length: this.herdSize }, (_, k) => beast(k)), dog: beast(this.herdSize + 1), trail: [{ x: wx, z: wz, s: 0 }], wait: 0, vis: 0, leaving: false,
     };
     if (!this.drive(o)) return;
     // Já em marcha quando aparece: a fila está formada.
-    for (let s = 0; s < 24; s += 0.2) this.stepHerd(o, 0.2);
+    for (let s = 0; s < 36; s += 0.25) this.stepHerd(o, 0.25);
     o.vis = 0;
     if (!o.leaving) this.herds.push(o);
   }
@@ -1215,22 +1233,24 @@ export class Town {
       if (!this.asleep) o.wait -= dt;
       if (o.wait <= 0) {
         o.wait = 0;
-        for (const b of o.beasts) b.rest = null;
-        o.dog.rest = null;
+        // Rastro novo: cada um larga o pasto quando chega a vez dele na fila.
+        o.trail = [{ x: o.x, z: o.z, s: 0 }];
+        for (const b of [...o.beasts, o.dog]) b.s = null;
         if (!this.drive(o)) o.wait = 8;
       }
     } else {
-      const done = this.follow(o, o.speed * dt, dt);
+      // O pastor espera quem ficou para trás.
+      const gone = o.trail[0].s, lag = Math.max(0, ...o.beasts.map((b) => (b.s === null ? 0 : gone - b.back - b.s))) - this.herdLong * this.herdSize * 0.45;
+      const done = this.follow(o, o.speed * Math.max(0.3, Math.min(1, 1 - lag * 3)) * dt, dt);
       if (done === null) o.leaving = true;
-      const t = o.trail[0];
-      if (Math.hypot(t.x - o.x, t.z - o.z) > 0.012) {
-        o.trail.unshift({ x: o.x, z: o.z });
-        if (o.trail.length > 70) o.trail.length = 70;
+      const t = o.trail[0], d = Math.hypot(t.x - o.x, t.z - o.z);
+      if (d > 0.012) {
+        o.trail.unshift({ x: o.x, z: o.z, s: t.s + d });
+        if (o.trail.length > 150) o.trail.length = 150;
       }
       if (done) this.graze(o);
     }
-    for (const b of o.beasts) this.stepBeast(o, b, dt);
-    this.stepBeast(o, o.dog, dt);
+    for (const b of [...o.beasts, o.dog]) this.stepBeast(o, b, dt);
   }
 
   /** Chegou ao prado: os bichos se espalham pelo capim em volta do pastor e pastam. */
@@ -1238,81 +1258,141 @@ export class Town {
     o.wait = 16 + Math.random() * 16;
     const g = this.need(o.tile);
     if (!g) return;
-    for (const b of [...o.beasts, o.dog]) for (let tries = 0; tries < 8 && !b.rest; tries++) {
+    const all = [...o.beasts, o.dog];
+    // Quem está longe é decidido uma vez só, aqui: medido a cada quadro, o bicho parado no limite iria e voltaria sem sossego.
+    for (const b of all) (b.rest = null), (b.round = false), (b.late = b.s === null && Math.hypot(b.x - o.x, b.z - o.z) > 0.34);
+    for (const b of all) for (let tries = 0; tries < 16 && !b.rest; tries++) {
       const a = Math.random() * 6.28, r = 0.07 + Math.random() * 0.2, at: V2 = [o.end[0] + Math.cos(a) * r, o.end[1] + Math.sin(a) * r];
-      if (g.regionAt(...at) === o.region) b.rest = g.free(...at, o.region, 0.05);
+      const free = g.regionAt(...at) === o.region && g.free(...at, o.region, 0.05);
+      // Cada um com o seu pedaço de capim (os lugares são os meios das células).
+      if (free && all.every(({ rest: e }) => !e || Math.hypot(e[0] - free[0], e[1] - free[1]) > 0.06)) b.rest = free;
     }
-    for (const b of o.beasts) if (b.rest) {
+    for (const b of all) if (b.rest) {
       const [x, , z] = this.world(o.tile, b.rest);
       b.rest = [x, z];
     }
-    if (o.dog.rest) {
-      const [x, , z] = this.world(o.tile, o.dog.rest);
-      o.dog.rest = [x, z];
-    }
+  }
+
+  /** O ponto do rastro a `d` da saída e o rumo dele ali. */
+  private onTrail(o: Herd, d: number) {
+    const t = o.trail, at = (d: number) => {
+      let lo = 0, hi = t.length - 1;
+      while (lo < hi) {
+        const m = (lo + hi) >> 1;
+        if (t[m].s > d) lo = m + 1;
+        else hi = m;
+      }
+      const p = t[lo], q = t[Math.max(0, lo - 1)], f = Math.max(0, Math.min(1, (d - p.s) / (q.s - p.s || 1)));
+      return { x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f };
+    };
+    const p = at(d), a = at(d - 0.035), b = at(d + 0.035), l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return { ...p, ux: (b.x - a.x) / l, uz: (b.z - a.z) / l };
   }
 
   private stepBeast(o: Herd, b: Beast, dt: number) {
-    let tx = b.x, tz = b.z;
-    if (b.rest) {
-      // Há algo entre ele e o lugar de pastar: pasta onde está.
-      if (b.stuck > 0.6) {
-        // No meio da célula livre, não na beira dela: ali o corpo já encosta no arbusto.
-        const s = this.spot(b.x, b.z), at = s && this.grid(s.p)?.free(...s.at, 0, 0.05);
-        if (at) {
-          const [x, , z] = this.world(s.p, at);
-          b.rest = [x, z];
-          b.stuck = 0;
-        }
-      }
-      [tx, tz] = b.rest;
-    } else {
-      // O ponto da fila que é dele: `back` atrás do pastor, um pouco para o lado, sempre no chão livre.
-      let acc = Math.hypot(o.trail[0].x - o.x, o.trail[0].z - o.z), k = 0;
-      while (k < o.trail.length - 2 && acc < b.back) {
-        acc += Math.hypot(o.trail[k + 1].x - o.trail[k].x, o.trail[k + 1].z - o.trail[k].z);
-        k++;
-      }
-      const p = o.trail[k], q = o.trail[Math.max(0, k - 1)], l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
-      const side = b.side + Math.sin(this.time * 0.3 + b.beat) * 0.008;
-      for (const f of [1, 0.5, 0]) {
-        tx = p.x - ((q.z - p.z) / l) * side * f;
-        tz = p.z + ((q.x - p.x) / l) * side * f;
-        if (!f || this.clear2(tx, tz)) break;
-      }
-      // Barrado por um tronco: volta ao rastro do pastor, que é chão livre, e segue por ele.
-      if (b.stuck > 0.25) {
-        let j = k, near = Infinity;
-        for (let i = k; i < o.trail.length; i++) {
-          const e = Math.hypot(o.trail[i].x - b.x, o.trail[i].z - b.z);
-          if (e < near) [near, j] = [e, i];
-        }
-        ({ x: tx, z: tz } = o.trail[near < 0.02 ? Math.max(k, j - 2) : j]);
-      }
-    }
-    const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz), goal = d < 0.012 ? 0 : Math.min(0.062, 0.018 + d * 0.5);
-    b.speed += (goal - b.speed) * (1 - Math.exp(-dt * 2.5));
-    if (b.speed > 0.004 && d > 1e-4) {
-      b.heading += turn(b.heading, Math.atan2(dz, dx)) * (1 - Math.exp(-dt * 3.5));
-      const m = Math.min(d, b.speed * dt), nx = b.x + (dx / d) * m, nz = b.z + (dz / d) * m;
-      // Desvia do que está no meio: tenta um eixo de cada vez; preso por muito tempo, passa.
-      const here = b.stuck > 4 || !this.clear2(b.x, b.z), free = (x: number, z: number) => here || (this.clear2(x, z) && this.clear2(x + (dx / d) * 0.012, z + (dz / d) * 0.012));
-      if (free(nx, nz)) [b.x, b.z, b.stuck] = [nx, nz, Math.max(0, b.stuck - dt * 0.5)];
-      else if (free(nx, b.z) && Math.abs(nx - b.x) > m * 0.2) b.x = nx;
-      else if (free(b.x, nz) && Math.abs(nz - b.z) > m * 0.2) b.z = nz;
-      else b.stuck += dt;
-    }
-    b.graze += ((b.rest && b.speed < 0.006 ? 1 : 0) - b.graze) * (1 - Math.exp(-dt * 2));
+    const gone = o.trail[0].s;
+    if (b.s !== null && !(b.rest && gone - b.s < 0.28)) this.march(o, b, b.s, dt);
+    else this.roam(o, b, dt);
+    // Parado, pasta: no prado e também na fila, à espera da vez.
+    const eat = b.speed < 0.006;
+    b.graze += ((eat ? 1 : 0) - b.graze) * (1 - Math.exp(-dt * (eat ? 0.8 : 2.5)));
     const at = this.spot(b.x, b.z);
     // Peça refeita agora: a altura fica como estava até a grade dela voltar, em um ou dois quadros.
     const g = at && this.grid(at.p);
     if (g) b.y = this.h.low(b.x, b.z) + this.h.roadY * g.onRoad(...at.at);
   }
 
+  /** Na fila: anda pelo rastro do pastor, que é chão livre, tão para o lado quanto cabe ali. */
+  private march(o: Herd, b: Beast, s: number, dt: number) {
+    // Quem já chegou ao fim do rastro continua até perto do pastor e só então se espalha pelo capim.
+    const want = o.trail[0].s - (b.rest ? 0.2 : b.back) - s;
+    let goal = want < 0.004 ? 0 : Math.min(0.062, o.speed * 0.5 + want * 0.5);
+    // Ninguém sobe em cima de quem vai na frente: na passagem estreita a fila se estica.
+    for (const e of o.beasts) if (e !== b && e.s !== null && Math.abs(e.off - b.off) < 0.034) {
+      const far = e.s - s;
+      if ((far > 0 || (far === 0 && o.beasts.indexOf(e) < o.beasts.indexOf(b))) && far < this.herdLong) {
+        goal = Math.min(goal, Math.max(0, e.speed + (far - this.herdLong * 0.85) * 0.8));
+        // Entrou na frente quem tinha lugar mais atrás: trocam, senão ele esperaria a vez no meio do caminho.
+        if (e.back > b.back) [e.back, b.back] = [b.back, e.back];
+      }
+    }
+    b.speed += (goal - b.speed) * (1 - Math.exp(-dt * 2.5));
+    b.s = Math.min(o.trail[0].s, s + b.speed * dt);
+    // O lado: o dele, ou o que couber entre aqui e um passo adiante.
+    const at = this.onTrail(o, b.s), next = this.onTrail(o, b.s + 0.06), side = b.side + Math.sin(this.time * 0.3 + b.beat) * 0.008;
+    const fits = (f: number) => [at, next].every((p) => this.clear2(p.x - p.uz * side * f, p.z + p.ux * side * f));
+    const to = side * (fits(1) ? 1 : fits(0.5) ? 0.5 : 0), pace = Math.abs(to) < Math.abs(b.off) ? 0.05 : 0.02;
+    b.off += Math.max(-pace * dt, Math.min(pace * dt, to - b.off)) * Math.min(1, b.speed / 0.02);
+    // Ao entrar na fila e onde o rastro dobra em bico, ele chega ao ponto andando, sem tranco.
+    const dx = at.x - at.uz * b.off - b.x, dz = at.z + at.ux * b.off - b.z, d = Math.hypot(dx, dz), f = Math.min(1, (Math.max(0.03, b.speed) * 1.7 * dt) / (d || 1));
+    if (b.speed > 0.004 && d > 1e-6) b.heading += turn(b.heading, Math.atan2(dz, dx)) * (1 - Math.exp(-dt * 3.5));
+    b.x += dx * f;
+    b.z += dz * f;
+  }
+
+  /** Solto: vai ao lugar de pastar, ou do pasto à fila quando chega a vez dele. */
+  private roam(o: Herd, b: Beast, dt: number) {
+    // Se o pastor parou antes da vez dele (anoiteceu), ainda vai pela fila: em linha reta haveria casa e rio no meio.
+    const gone = o.trail[0].s, off = o.wait > 0 ? b.late : gone > b.back;
+    if (b.s !== null) (b.s = null), (b.stuck = 0);
+    let to: V2 = b.rest ?? [b.x, b.z];
+    if (off) {
+      if (o.wait <= 0) b.rest = null;
+      // O ponto do rastro mais perto dele; barrado por um tronco, a saída, de onde se chega a todo canto do pasto.
+      let near = Infinity, join = o.trail[o.trail.length - 1];
+      if (b.stuck > 0.6) b.round = true;
+      if (!b.round) for (const t of o.trail) {
+        const e = Math.hypot(t.x - b.x, t.z - b.z);
+        if (e < near) [near, join] = [e, t];
+      }
+      to = [join.x, join.z];
+      const at = this.onTrail(o, join.s), dx = b.x - at.x, dz = b.z - at.z;
+      if (Math.hypot(dx, dz) < 0.03 && (Math.abs(dx * at.ux + dz * at.uz) < 0.007 || Math.hypot(dx, dz) < 0.013)) {
+        b.s = join.s;
+        b.late = b.round = false;
+        b.off = dx * -at.uz + dz * at.ux;
+        b.stuck = 0;
+        return;
+      }
+    } else if (b.stuck > 0.6) {
+      // Há algo entre ele e o lugar de pastar: pasta onde está. No meio da célula livre, não na beira dela: ali o corpo já encosta no arbusto.
+      const s = this.spot(b.x, b.z), at = s && this.grid(s.p)?.free(...s.at, 0, 0.05);
+      if (at) {
+        const [x, , z] = this.world(s.p, at);
+        to = b.rest = [x, z];
+        b.stuck = 0;
+      }
+    }
+    const dx = to[0] - b.x, dz = to[1] - b.z, d = Math.hypot(dx, dz), goal = d < 0.012 ? 0 : Math.min(off ? 0.055 : 0.04, 0.014 + d * 0.4);
+    b.speed += (goal - b.speed) * (1 - Math.exp(-dt * 2.5));
+    if (b.speed <= 0.004 || d < 1e-4) return;
+    b.heading += turn(b.heading, Math.atan2(dz, dx)) * (1 - Math.exp(-dt * 3.5));
+    const m = Math.min(d, b.speed * dt), nx = b.x + (dx / d) * m, nz = b.z + (dz / d) * m;
+    // Desvia do que está no meio: tenta um eixo de cada vez; preso por muito tempo, passa.
+    const here = b.stuck > 4 || !this.clear2(b.x, b.z), free = (x: number, z: number) => here || (this.clear2(x, z) && this.clear2(x + (dx / d) * 0.012, z + (dz / d) * 0.012));
+    if (free(nx, nz)) [b.x, b.z, b.stuck] = [nx, nz, Math.max(0, b.stuck - dt * 0.5)];
+    else if (free(nx, b.z) && Math.abs(nx - b.x) > m * 0.2) b.x = nx;
+    else if (free(b.x, nz) && Math.abs(nz - b.z) > m * 0.2) b.z = nz;
+    else b.stuck += dt;
+  }
+
   /** A peça debaixo do ponto do mundo e o ponto na orientação de origem dela; null = fora do tabuleiro. */
   private spot(x: number, z: number): { p: Placed; at: V2 } | null {
     const [ux, uz] = this.h.warp ? this.h.warp.inverse(x, z) : [x, z], [q, r] = worldToHex(ux, uz), p = this.board!.tiles.get(hkey(q, r));
     return p ? { p, at: this.inTile(p, ux, uz) } : null;
+  }
+
+  /** O ponto do mundo é chão livre? Fora do mapa, não; null = a grade da peça foi pedida e ainda vem (`parade.ts`). */
+  openAt(x: number, z: number): boolean | null {
+    const s = this.spot(x, z), g = s && this.grid(s.p);
+    if (!s) return false;
+    if (!g && this.grounds.has(s.p.key)) return null;
+    // Na beira da peça a célula cai do lado de fora: vale a de dentro.
+    return g?.open(s.at[0] * 0.96, s.at[1] * 0.96) ?? true;
+  }
+
+  onMap(x: number, z: number) {
+    return !!this.spot(x, z);
   }
 
   /** O ponto do mundo está livre na grade da peça dele? Sem grade, vale como livre. */

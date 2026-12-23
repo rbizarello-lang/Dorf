@@ -1781,7 +1781,7 @@ export class World {
       return [dx * c + dz * s, dz * c - dx * s];
     } : undefined;
     const widths = this.widths.get(p.key), rails = this.theme.vehicle === 'steam' || this.theme.vehicle === 'maglev';
-    const ground = groundOf(b, p.def, p.rot, (key, side) => this.lib.foot(key, side), rails, () => waterReach(p.def.edges, p.def.seed, widths && flowBase(widths, p.rot), p.def.special), undo);
+    const ground = groundOf(b, p.def, p.rot, (key, side, sy) => this.lib.foot(key, side, sy), rails, () => waterReach(p.def.edges, p.def.seed, widths && flowBase(widths, p.rot), p.def.special), undo);
     // O Centro, os monumentos e o pódio da maravilha são malhas avulsas, na orientação do mundo: a grade os lê de onde estão.
     ground.extra = () => this.landmarks(p.key).map(({ x, z, ry, ...rest }) => {
       const [wx, wz] = warp ? warp.inverse(x, z) : [x, z], dx = wx - o.x, dz = wz - o.z;
@@ -1924,7 +1924,7 @@ export class World {
       this.center.dispose();
       this.center = null;
     }
-    if (this.centerEra !== era) this.life.town?.refit(hkey(0, 0));
+    if (this.centerEra !== era) this.life.refit(hkey(0, 0));
     this.centerEra = era;
     const geo = this.lib.geo(`center:${era}`);
     if (!geo) return;
@@ -1962,7 +1962,7 @@ export class World {
       m.dispose();
     }
     this.monumentMeshes = [];
-    this.life.town?.refit(hkey(0, 0));
+    this.life.refit(hkey(0, 0));
     for (const { kind: k, x, z } of this.monumentSpots()) {
       const geo = this.lib.geo(`monument:${k}`);
       if (!geo) continue;
@@ -2010,7 +2010,7 @@ export class World {
   private setHouseEra(era: number, dust: boolean) {
     this.airChim = null; // a altura das chaminés muda com a era (`Lib.chimTop`): as colunas de fumaça são refeitas
     const changed = this.lib.setEra(era);
-    if (changed.length) this.life.town?.refit();
+    if (changed.length) this.life.refit();
     for (const k of changed) {
       // A casa leve de longe (A8) troca de era junto: o lote segue na forma que a distância pede.
       const geo = this.lib.lodGeo(k, this.trees.farTrees ? 2 : 1);
@@ -2104,7 +2104,7 @@ export class World {
     const had = this.wonderLayer.podium?.key;
     this.wonderLayer.syncWonder(board, animate);
     const now = this.wonderLayer.podium?.key;
-    if (now !== undefined && now !== had) this.life.town?.refit(now);
+    if (now !== undefined && now !== had) this.life.refit(now);
   }
 
   /** O meio da maravilha no chão (o meio do vão, na de paisagem), para a câmera e a festa; null sem maravilha. */

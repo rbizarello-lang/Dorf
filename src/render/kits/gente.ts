@@ -8,7 +8,7 @@ import { Figure, type Detail } from './figura';
 
 export interface Folk {
   skin: string;
-  hat: HatStyle;
+  hat: HatStyle | 'shaved';
   hatColor: string;
 }
 export type Tool = 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod' | 'walk' | 'basket' | 'watch' | 'plant';
@@ -21,6 +21,8 @@ interface Pose {
   /** Saia comprida no lugar das calças. */
   skirt?: string;
   apron?: string;
+  /** Cor das pernas, no lugar da calça e da bota. */
+  legs?: string;
   /** Pernas e braços que andam. */
   walk?: boolean;
   /** Sentado (cocheiro, remador): coxas para a frente. */
@@ -30,7 +32,7 @@ interface Pose {
 }
 
 /** Uma pessoa com o pé (ou o assento) em (ox, oy, oz), ampliada por `s`. */
-export function person(f: Figure, folk: Folk, { hands, skirt, apron, walk, sit, lean = 0 }: Pose = {}, ox = 0, oy = 0, oz = 0, s = 1, shirt?: string) {
+export function person(f: Figure, folk: Folk, { hands, skirt, apron, legs, walk, sit, lean = 0 }: Pose = {}, ox = 0, oy = 0, oz = 0, s = 1, shirt?: string) {
   const X = (x: number, y: number) => ox + (x + lean * Math.max(0, (y - 16) / 18)) * s, Y = (y: number) => oy + y * s, Z = (z: number) => oz + z * s;
   const base = sit ? -13 : 0; // sentado, o quadril fica no assento
   const y = (v: number) => Y(v + base);
@@ -42,10 +44,10 @@ export function person(f: Figure, folk: Folk, { hands, skirt, apron, walk, sit, 
       const z = side * 3.4;
       f.at(X(0, 0), y(17), 0, step * side, () => {
         if (sit) f.limb([[X(0, 0), y(17), Z(z), 3 * s, 3 * s], [X(9, 0), y(16.5), Z(z), 2.8 * s, 2.7 * s], [X(10.5, 0), y(6), Z(z), 2 * s, 2.2 * s]], f.pick(3, 4, 5), skirt ?? PANTS);
-        else f.column([[y(3), 2.3 * s, 2.3 * s, X(0, 0)], [y(18), 3.3 * s, 3.2 * s, X(0, 0)]], f.pick(3, 4, 5), PANTS, { soft: 60 }, Z(z), [false, false]);
+        else f.column([[y(3), 2.3 * s, 2.3 * s, X(0, 0)], [y(18), 3.3 * s, 3.2 * s, X(0, 0)]], f.pick(3, 4, 5), legs ?? PANTS, { soft: 60 }, Z(z), [false, false]);
         if (!f.far) {
           const fx = sit ? 11.5 : 0;
-          f.limb([[X(fx - 2, 0), y(sit ? 4.5 : 2.4), Z(z), 2.3 * s, 2.5 * s], [X(fx + 4.6, 0), y(sit ? 3.4 : 1.4), Z(z), 1.9 * s, 1.4 * s]], f.pick(3, 4, 5), BOOT);
+          f.limb([[X(fx - 2, 0), y(sit ? 4.5 : 2.4), Z(z), 2.3 * s, 2.5 * s], [X(fx + 4.6, 0), y(sit ? 3.4 : 1.4), Z(z), 1.9 * s, 1.4 * s]], f.pick(3, 4, 5), legs ?? BOOT);
         }
       });
     }
@@ -110,7 +112,8 @@ function headOf(f: Figure, { skin, hat, hatColor }: Folk, x: number, y: number, 
   } else if (hat === 'hood') {
     f.column([ring(-7.6, 6.2, -1.6), ring(-2, 6, -2.4), ring(3, 6.3, -1), ring(8.4, 2.9, -2.4), ring(11.4, 0.6, -4.4)], n, hatColor, { soft: 65, grad: [0.84, 1.05, y - 7 * s, y + 8 * s] }, z);
     if (!f.far) f.column([ring(-8, 6.2, -0.6), ring(-5, 5.6, -0.4)], n, '#efe9dd', { soft: 60 }, z);
-  } else if (hat === 'helmet') f.ball(x, y, z, 7.6 * s, 7.6 * s, 7.6 * s, hatColor);
+  } else if (hat === 'shaved') return;
+  else if (hat === 'helmet') f.ball(x, y, z, 7.6 * s, 7.6 * s, 7.6 * s, hatColor);
   else f.column([ring(-4, 4.8, -2.4), ring(1, 5.8, -1.8), ring(3.4, 6, -0.9), ring(5.8, 4.4, -0.7), ring(7, 1, -0.6)], n, HAIR, { soft: 70 }, z);
 }
 

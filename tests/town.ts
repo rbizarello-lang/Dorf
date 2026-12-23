@@ -29,13 +29,14 @@ const lib = new Lib();
  * Pegada do kit pela conta do teste (invariante 7: não é a de `Lib.foot`): fatias horizontais na altura das pernas, e a caixa do que as
  * faces cortam em cada uma. Um tronco liso, sem vértice nenhum nessa faixa, também conta.
  */
-const slices = new Map<THREE.BufferGeometry, [number, number, number, number] | null>();
-const footprint = (key: string) => {
-  const geo = lib.geo(key);
+const slices = new Map<number, Map<THREE.BufferGeometry, [number, number, number, number] | null>>();
+/** `sy` é a escala da coisa em pé: a copa da macieira anã começa na altura do lombo da ovelha. */
+const footprint = (key: string, sy = 1) => {
+  const geo = lib.geo(key), top = Math.max(0.058, Math.floor(700 / sy) / 10000), byGeo = slices.get(top) ?? slices.set(top, new Map()).get(top)!;
   if (!geo) return null;
-  if (!slices.has(geo)) {
+  if (!byGeo.has(geo)) {
     const tri = geo.index ? geo.toNonIndexed().getAttribute('position') : geo.getAttribute('position'), xs: number[] = [], zs: number[] = [];
-    for (let h = 0.015; h < 0.058; h += 0.005) for (let i = 0; i < tri.count; i += 3) for (let e = 0; e < 3; e++) {
+    for (let h = 0.015; h < top; h += 0.005) for (let i = 0; i < tri.count; i += 3) for (let e = 0; e < 3; e++) {
       const a = i + e, b = i + ((e + 1) % 3), ya = tri.getY(a) - h, yb = tri.getY(b) - h;
       if (ya * yb >= 0) continue;
       const f = ya / (ya - yb);
@@ -43,12 +44,12 @@ const footprint = (key: string) => {
       zs.push(THREE.MathUtils.lerp(tri.getZ(a), tri.getZ(b), f));
     }
     const ends = (v: number[]) => v.reduce(([lo, hi], x) => [Math.min(lo, x), Math.max(hi, x)], [Infinity, -Infinity]);
-    slices.set(geo, xs.length ? ([...ends(xs), ...ends(zs)] as [number, number, number, number]) : null);
+    byGeo.set(geo, xs.length ? ([...ends(xs), ...ends(zs)] as [number, number, number, number]) : null);
   }
-  return slices.get(geo)!;
+  return byGeo.get(geo)!;
 };
 const rows: string[] = [];
-let onDike = 0, sailed = 0;
+let onDike = 0, sailed = 0, allPairs = 0, allPiled = 0, split = 0;
 
 for (const theme of THEMES) {
   if (only && theme.id !== only) continue;
@@ -70,7 +71,7 @@ for (const theme of THEMES) {
     const b = buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, continuous: true, center: p.index === 0, eraMark: p.eraMark });
     // Uma cópia para o oráculo e outra para o jogo.
     const make = () => {
-      const g = groundOf(b, p.def, p.rot, (k, side) => lib.foot(k, side), rails, () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special));
+      const g = groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), rails, () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special));
       const k = theme.centerScale ?? 1;
       if (p.index === 0) g.extra = () => [{ key: `center:${board.era}`, x: 0, z: 0, ry: (p.rot * Math.PI) / 3, sx: k, sz: k }];
       return g;
@@ -80,8 +81,8 @@ for (const theme of THEMES) {
     life.setGround(p.key, make());
   }
   // A pegada que a grade usa cobre tudo que a conta do teste acha na altura das pernas, em todo kit do mapa.
-  for (const key of new Set([...grounds.values()].flatMap((g) => [...g.things, ...(g.extra?.() ?? [])].map((d) => d.key)))) {
-    const real = footprint(key), used = lib.foot(key);
+  for (const id of new Set([...grounds.values()].flatMap((g) => [...g.things, ...(g.extra?.() ?? [])].map((d) => `${d.key}|${d.sy ?? 1}`)))) {
+    const [key, sy] = [id.split('|')[0], Number(id.split('|')[1])], real = footprint(key, sy), used = lib.foot(key, 0, sy);
     assert(!real || (used && used[0] <= real[0] + 1e-4 && used[1] >= real[1] - 1e-4 && used[2] <= real[2] + 1e-4 && used[3] >= real[3] - 1e-4), `${theme.id}: a grade não vê o pé de ${key}`);
   }
   let t0 = performance.now();
@@ -103,7 +104,7 @@ for (const theme of THEMES) {
     const [p, lx, lz] = at;
     const ground = grounds.get(p.key)!;
     for (const d of [...ground.things, ...(ground.extra?.() ?? [])]) {
-      const f = footprint(d.key), dx = lx - d.x, dz = lz - d.z;
+      const f = footprint(d.key, d.sy), dx = lx - d.x, dz = lz - d.z;
       if (!f || dx * dx + dz * dz > 1.5) continue;
       // O ponto no kit: o giro desfeito e a escala dividida.
       const u = (dx * Math.cos(d.ry) - dz * Math.sin(d.ry)) / d.sx, v = (dx * Math.sin(d.ry) + dz * Math.cos(d.ry)) / d.sz, m = 0.004 / d.sx;
@@ -132,7 +133,7 @@ for (const theme of THEMES) {
   const why = new Map<string, number>(), jobs = new Map<string, number>();
   type M = { boat: boolean; x: number; z: number; tile: Placed; aim: number; wait: number };
   const movers = (life as unknown as { movers: M[] }).movers, seen = movers.map(() => new Set<number>()), stops = movers.map(() => 0), was = movers.map((m) => m.wait > 0), aims = movers.map((m) => m.aim);
-  let flips = 0, strays = 0;
+  let flips = 0, strays = 0, pairs = 0, piled = 0;
   const last = new Map<object, [number, number]>();
   for (let t = 0; t < SECONDS; t += 1 / 30) {
     const a = performance.now();
@@ -150,6 +151,9 @@ for (const theme of THEMES) {
       const r = inside(w.x - Math.sin(w.heading) * w.side, w.z + Math.cos(w.heading) * w.side);
       if (r) bad++, why.set(r, (why.get(r) ?? 0) + 1);
     }
+    for (const o of town.herds) if (o.wait <= 0) o.beasts.forEach((b, i) => {
+      for (let j = 0; j < i; j++) pairs++, (piled += +(Math.hypot(b.x - o.beasts[j].x, b.z - o.beasts[j].z) < 0.035));
+    });
     for (const o of town.herds) for (const b of o.beasts) {
       const l = last.get(b);
       if (l) assert(Math.hypot(l[0] - b.x, l[1] - b.z) < 0.02, `${theme.id}: bicho saltou`);
@@ -180,13 +184,36 @@ for (const theme of THEMES) {
     // Cada vaga dos lotes tem um dono só, e o dono sabe qual é a dele.
     if (Math.floor(t * 30) % 60 === 0) for (const kit of TOWN_KITS) town.slots[kit].forEach((w, k) => assert(!w || (w.slot === k && w.kit === kit && town.cast.includes(w)), 'vaga de lote com dono errado'));
   }
+  allPairs += pairs;
+  allPiled += piled;
   const sampled = steps / 7, frames = SECONDS * 30;
-  rows.push(`${theme.id.padEnd(16)} ${board.list.length} peças, ${villages} de vila: ${town.cast.length} na rua, ${town.herds.length} rebanhos | dentro de algo: gente ${((100 * bad) / sampled).toFixed(2)}%, bichos ${((500 * badBeasts) / Math.max(1, beasts)).toFixed(2)}% ${JSON.stringify([...why])} | grade ${gridMs.toFixed(1)} ms/peça, abertura ${settleMs.toFixed(0)} ms, quadro ${(ms / frames).toFixed(2)} ms | conversa ${((100 * talks) / steps).toFixed(1)}% | ${movers.length} na via e no rio: ${(seen.reduce((s, v) => s + v.size, 0) / Math.max(1, movers.length)).toFixed(1)} peças, ${(stops.reduce((x, y) => x + y, 0) / Math.max(1, movers.length)).toFixed(1)} paradas, ${(flips / Math.max(1, movers.length)).toFixed(1)} voltas, sobrepostos ${((100 * overlap) / Math.max(1, meet)).toFixed(2)}% | ${[...jobs].map(([k, v]) => `${k} ${((100 * v) / sampled).toFixed(0)}`).join(' ')}`);
+  rows.push(`${theme.id.padEnd(16)} ${board.list.length} peças, ${villages} de vila: ${town.cast.length} na rua, ${town.herds.length} rebanhos | dentro de algo: gente ${((100 * bad) / sampled).toFixed(2)}%, bichos ${((500 * badBeasts) / Math.max(1, beasts)).toFixed(2)}% ${JSON.stringify([...why])} | grade ${gridMs.toFixed(1)} ms/peça, abertura ${settleMs.toFixed(0)} ms, quadro ${(ms / frames).toFixed(2)} ms | amontoados ${((100 * piled) / Math.max(1, pairs)).toFixed(2)}% | conversa ${((100 * talks) / steps).toFixed(1)}% | ${movers.length} na via e no rio: ${(seen.reduce((s, v) => s + v.size, 0) / Math.max(1, movers.length)).toFixed(1)} peças, ${(stops.reduce((x, y) => x + y, 0) / Math.max(1, movers.length)).toFixed(1)} paradas, ${(flips / Math.max(1, movers.length)).toFixed(1)} voltas, sobrepostos ${((100 * overlap) / Math.max(1, meet)).toFixed(2)}% | ${[...jobs].map(([k, v]) => `${k} ${((100 * v) / sampled).toFixed(0)}`).join(' ')}`);
   if (!process.env.TOWN_LOOSE) {
     assert(bad / sampled < 0.005, `${theme.id}: gente dentro de parede, tronco ou água em ${((100 * bad) / sampled).toFixed(1)}% do tempo ${JSON.stringify([...why])}`);
     assert(badBeasts / Math.max(1, beasts / 5) < 0.005, `${theme.id}: rebanho dentro de algo ${JSON.stringify([...why])}`);
   }
 
+  // Em marcha comprida ninguém fica plantado para trás, nem o pastor anda a passo de lesma por causa disso (revisão do PR #317).
+  const still = new Map<object, [number, number, number]>();
+  let planted = 0, slow = 0, march = 0, hop = 0;
+  last.clear();
+  for (let t = 0; t < 150; t += 0.05) {
+    const from = town.herds.map((o) => [o, o.x, o.z] as const);
+    life.update(0.05, 20);
+    for (const [o, x, z] of from) if (o.wait <= 0 && !o.leaving) march++, (slow += +(Math.hypot(o.x - x, o.z - z) < o.speed * 0.05 * 0.6));
+    for (const o of town.herds) for (const b of o.beasts) {
+      const l = last.get(b);
+      if (l) hop = Math.max(hop, Math.hypot(l[0] - b.x, l[1] - b.z));
+      last.set(b, [b.x, b.z]);
+      const w = still.get(b);
+      if (!w || o.wait > 0 || (b.s === null && b.graze > 0.5) || Math.hypot(b.x - w[0], b.z - w[1]) > 0.02) still.set(b, [b.x, b.z, t]);
+      else if (t - w[2] > (Math.hypot(b.x - o.x, b.z - o.z) > 0.8 ? 8 : 25)) planted = Math.max(planted, t - w[2]);
+    }
+  }
+  assert(hop < 0.0065, `${theme.id}: bicho deu um tranco de ${hop.toFixed(4)} em 0,05 s`);
+  assert(!planted, `${theme.id}: bicho parado ${planted.toFixed(0)} s no meio da marcha`);
+  assert(slow / Math.max(1, march) < 0.12, `${theme.id}: pastor devagar em ${((100 * slow) / march).toFixed(0)}% da marcha`);
+  rows.push(`${''.padEnd(16)} marcha: pastor devagar ${((100 * slow) / Math.max(1, march)).toFixed(1)}%`);
   assert(strays / Math.max(1, beasts) < 0.02, `${theme.id}: bicho perdido do rebanho em ${((100 * strays) / beasts).toFixed(1)}% do tempo`);
   for (const m of movers) assert((went.get(m) ?? 0) > 0.6, `${theme.id}: ${m.boat ? 'barco' : 'veículo'} preso na peça ${m.tile.q},${m.tile.r} (andou ${(went.get(m) ?? 0).toFixed(2)} em ${SECONDS} s)`);
 
@@ -201,7 +228,7 @@ for (const theme of THEMES) {
   if (road && beast) {
     // Um bicho posto no meio da via, à saída da peça.
     const [ex, ez] = edgeMid(road.edges.indexOf(T.Rail)), o = hexToWorld(road.q, road.r), ux = o.x + ex * 0.97, uz = o.z + ez * 0.97, [dx, dz] = warp.at(ux, uz), x = ux + dx, z = uz + dz;
-    Object.assign(beast, { x, z, rest: [x, z] });
+    Object.assign(beast, { x, z, s: null, rest: [x, z] });
     for (let k = 0; k < 90; k++) life.update(1e-4, 20);
     life.setGround(road.key, copies.get(road.key)!());
     life.update(1e-4, 20);
@@ -209,7 +236,9 @@ for (const theme of THEMES) {
   }
 
   // Quem perde a companhia no meio da conversa retoma o que fazia, na mesma peça e com o mesmo caminho pela frente.
-  const [one, two] = town.cast.filter((w) => w.phase === 'volta' && !w.talk && !w.wait && !w.leaving && w.vis >= 1);
+  // (Longe da borda: quem está nela pode passar à peça vizinha neste mesmo passo.)
+  const midTile = (w: { x: number; z: number; tile: Placed }) => { const o = hexToWorld(w.tile.q, w.tile.r); return Math.hypot(w.x - o.x, w.z - o.z) < 0.7; };
+  const [one, two] = town.cast.filter((w) => w.phase === 'volta' && !w.talk && !w.wait && !w.leaving && w.vis >= 1).sort((a, b) => +midTile(b) - +midTile(a));
   if (two) {
     Object.assign(one, { talk: two, wait: 5 });
     Object.assign(two, { talk: one, wait: 5, leaving: true, vis: 0.01 });
@@ -225,6 +254,28 @@ for (const theme of THEMES) {
   for (let t = 0; t < 6; t += 1 / 30) life.update(1 / 30, 20);
   for (const [o, x, z] of lying) assert(o.x === x && o.z === z && o.wait > 0, `${theme.id}: rebanho em marcha de noite`);
   Object.assign(life, { night: 0 });
+  // Anoiteceu logo na partida, com metade do rebanho ainda no pasto: quem ficou alcança o pastor em vez de dormir longe dele.
+  // (O bicho que a conferência da via tirou do lugar não conta.)
+  for (const [lo, hi] of [[0.05, 0.2], [0.32, 0.5]]) {
+    const starts = () => town.herds.find((o) => o.wait <= 0 && !o.leaving && o.trail[0].s > lo && o.trail[0].s < hi && o.beasts.every((b) => Math.hypot(b.x - o.x, b.z - o.z) < 1));
+    let early = starts();
+    for (let t = 0; t < 120 && !early; t += 0.05) life.update(0.05, 20), (early = starts());
+    if (!early) continue;
+    Object.assign(life, { night: 1 });
+    for (let t = 0; t < 45; t += 0.05) life.update(0.05, 20);
+    const far = Math.max(...early.beasts.map((b) => Math.hypot(b.x - early.x, b.z - early.z)));
+    assert(far < 0.6, `${theme.id}: bicho dormiu a ${far.toFixed(2)} do pastor`);
+    // E dorme quieto: ninguém fica indo e voltando no limite da distância.
+    const all = [...early.beasts, early.dog], went = all.map(() => 0);
+    for (let t = 0; t < 15; t += 0.05) {
+      const was = all.map((b) => [b.x, b.z, b.heading]);
+      life.update(0.05, 20);
+      all.forEach((b, i) => (went[i] += Math.hypot(b.x - was[i][0], b.z - was[i][1]) + Math.abs(b.heading - was[i][2]) * 0.02));
+    }
+    assert(Math.max(...went) < 0.1, `${theme.id}: bicho sem sossego de noite (${Math.max(...went).toFixed(2)})`);
+    Object.assign(life, { night: 0 });
+    split++;
+  }
 
   // Virada de era: as casas engordam ou emagrecem, e em poucos segundos ninguém está dentro das novas.
   lib.setEra(board.era ? 0 : 3);
@@ -283,3 +334,6 @@ for (const theme of THEMES) {
 console.log(rows.join('\n'));
 assert(only || onDike > 0, 'ninguém na via: o teste da altura não provou nada');
 console.log(`${sailed} barcos e veículos postos na rede, nenhum preso; ${onDike} moradores sobre a via quando a peça foi refeita`);
+// Em marcha os bichos vão um atrás do outro, sem subir uns nos outros (era 5% dos pares antes de a fila se esticar).
+assert(allPiled / Math.max(1, allPairs) < 0.025, `rebanho amontoado: ${((100 * allPiled) / allPairs).toFixed(1)}% dos pares`);
+assert(only || split > 4, `anoitecer na partida só foi visto em ${split} temas`);
