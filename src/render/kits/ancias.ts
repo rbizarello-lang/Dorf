@@ -2,13 +2,14 @@ import * as THREE from 'three/webgpu';
 import { mulberry32 } from '../../core/rng';
 import type { EggKit } from '../../core/eggs';
 import type { Prims } from './inverno';
+import { tuft } from './arvore';
 import { curve, lathe, sculpt, sweep, tube, wedge, type SPart, type V3 } from './escultura';
 
 // As árvores anciãs: o segredo de mata de cada paisagem (onda 4 do estudo de vegetação, `docs/propostas/vegetacao/`).
 // Quando a mata de quem joga cresce, nasce no coração dela uma árvore monumental, esculpida, uma por partida. É um só
 // gerador (`anciaParts`) com uma especificação por espécie: tronco sobre raízes, galhos grossos à vista, copa em massas
-// irregulares (a cor da instância a tinge; `tint = 1`) ou galhos nus. Nada de esfera lisa sobre um cilindro. As chaves
-// estão em `SCULPTED` (kits/segredos.ts), que as manda para o material de normais suaves. Convenções do lib: chão em
+// com a casca de folhas da mata (`tuft`; a cor da instância a tinge) ou galhos nus. Nada de esfera lisa sobre um cilindro. As
+// que têm copa usam o material das copas (`ANCIA_LEAF`); o freixo nu fica no das normais suaves (`SCULPTED`, kits/segredos.ts). Convenções do lib: chão em
 // y = 0, a frente do kit é +x (a boca do oco, o banco aberto). As primitivas vêm do lib.ts por injeção (`Prims`).
 
 type Col = THREE.ColorRepresentation;
@@ -16,6 +17,12 @@ type Col = THREE.ColorRepresentation;
 /** As oito árvores anciãs (a cerejeira milenar do Oriente é de `kits/achados.ts`). */
 export const ANCIA_KITS = ['tilia-ancia', 'sicomoro-ancia', 'jequitiba-ancia', 'freixo-ancia', 'larico-ancia', 'oliveira-ancia', 'carvalho-ancia', 'cinar-ancia'] as const satisfies readonly EggKit[];
 type AnciaKit = (typeof ANCIA_KITS)[number];
+
+/** O material da copa de cada anciã (`Lib.material`): a que perde ou muda a folha segue a estação; a perene, só a neve. */
+export const ANCIA_LEAF: Partial<Record<AnciaKit, 'foliage' | 'evergreen'>> = {
+  'tilia-ancia': 'foliage', 'jequitiba-ancia': 'foliage', 'larico-ancia': 'foliage', 'carvalho-ancia': 'foliage', 'cinar-ancia': 'foliage',
+  'sicomoro-ancia': 'evergreen', 'oliveira-ancia': 'evergreen',
+};
 
 const TAU = Math.PI * 2;
 
@@ -56,7 +63,7 @@ interface AnciaSpec {
     taper?: number;
   };
   /** Copa em massas: `R` é o raio da massa, `sy` o achatamento, `lift` quanto sobe do galho (em R), `along` as frações do galho com massa. */
-  crown?: { R: number; sy: number; lift: number; sat: number; inner: number; along: number[]; k: [number, number] };
+  crown?: { R: number; sy: number; lift: number; sat: number; inner: number; along: number[]; k: [number, number]; /** Quantas folhas a mais na casca (padrão 1,02). */ leaves?: number };
   /** Gravetos por ponta de galho (árvore nua). */
   twigs?: number;
   snow?: boolean;
@@ -298,9 +305,12 @@ function anciaParts(P: Prims, S: AnciaSpec): SPart[] {
   const C = S.crown;
   if (C) {
     let n = 0;
+    // Casca de folhas sobre a massa (`tuft`, a das copas da mata): esfera lisa lia como balão no meio das árvores. As massas de
+    // `detail` 0 são os ramos menores, com menos folhas. Claro no topo e fundo embaixo, para as camadas se separarem.
     const puff = (x: number, y: number, z: number, R: number, detail = 1) => {
-      const k = C.k[0] + (C.k[1] - C.k[0]) * r(), sy = C.sy * (0.9 + 0.2 * r());
-      parts.push({ geo: P.jitter(P.ico(1, detail).scale(R * 1.15, R * sy, R * 1.05).rotateY(r() * TAU).translate(x, y, z), R * 0.15, S.seed * 7 + ++n), color: new THREE.Color(k, k, k), tint: 1, soft: 72, grad: [0.78, 1.14, y - R * sy, y + R * sy] });
+      const k = C.k[0] + (C.k[1] - C.k[0]) * r(), sy = C.sy * (0.9 + 0.2 * r()), turn = r();
+      const geo = tuft(R, [x, y, z], S.seed * 7 + ++n + Math.floor(turn * 500), 0, { s: [1.15, sy, 1.08], lobes: 0.36, light: [0.62 * k, 1.16 * k], small: !detail, leaves: detail ? C.leaves ?? 1.02 : 0.85 });
+      parts.push(geo);
     };
     for (const a of anchors) {
       const R = C.R * a.w * (0.8 + 0.4 * r());
