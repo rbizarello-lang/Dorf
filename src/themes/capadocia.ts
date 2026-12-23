@@ -195,6 +195,7 @@ export const capadocia: Theme = {
   lily: '#dce6d6',
   smoke: '#d6dad7',
   weather: { kind: 'dust', colors: ['#ecdcc4', '#e0c8a8'], density: 0.22 },
+  ownWeather: { kind: 'sand', veil: ['#b98a68', '#ead0b2'], coat: '#dfc6a8', air: '#e8cfb2' },
   sparkle: '#f4ecd8',
   ui: { accent: '#8a4a3a', panel: '#f6ece0', ink: '#3a2a24', soft: '#7a6258', frame: 'pedra', emblem: 'pomba', thread: '#2f7187' },
   // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6): o entorno mais escuro, sem tabela de cor.

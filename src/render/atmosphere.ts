@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, abs, cameraPosition, dot, exp, float, length, max, mix, output, positionView, positionWorld, select, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { auroraHaze } from './aurora';
+import { AR, FRONT, frontFog } from './front';
 import { U, noiseTex } from './materials';
 
 // Atmosfera: a névoa da cena, no lugar do THREE.Fog linear de cor única. São três camadas:
@@ -76,13 +77,24 @@ export const fogNode = Fn(() => {
   const fwd = max(dot(toP.div(dist), U.sunDir), 0);
   const glow: N = A.glow.mul(fwd.pow(3).mul(0.45).add(fwd.pow(20).mul(0.55)));
   // Primeiro a névoa colada no chão, depois a bruma do caminho inteiro até a câmera.
-  const misted = output.rgb.mul(tMist).add(glow.add(A.mistColor).mul(vec3(1).sub(tMist)));
-  const col = misted.mul(tHaze).add(glow.add(A.haze).mul(vec3(1).sub(tHaze)));
+  const misted0: N = output.rgb.mul(tMist).add(glow.add(A.mistColor).mul(vec3(1).sub(tMist)));
+  let misted: N = misted0;
+  if (AR.has('frente')) {
+    // Neblina, areia ou neve no ar dentro da frente (`FRONT.fog`), em bancos que andam com o vento; só conta com a frente no mapa.
+    misted = (misted0 as N).toVar();
+    const glowV = (glow as N).toVar(), patchV = (patch as N).toVar();
+    If(FRONT.on.mul(FRONT.fog.w).greaterThan(0.001), () => {
+      const rho = frontFog(positionWorld.xz).mul(smoothstep(0.25, 0.75, patchV).mul(0.9).add(0.45));
+      const tFront: N = exp(layer(rho, FRONT.fogH, y, dy, dist).negate()).max(0.3);
+      misted.assign(mix(glowV.mul(0.5).add(A.mistColor).mul(FRONT.fog.xyz), misted, tFront));
+    });
+  }
+  const col: N = misted.mul(tHaze).add(glow.add(A.haze).mul(vec3(1).sub(tHaze)));
   const range = smoothstep(A.near, A.far, positionView.z.negate());
   // Aurora boreal (Theme.skyFx): a luz da cortina tinge o fundo para onde a névoa de alcance leva o chão.
   const bg: N = A.bg.toVar();
   If(U.aurora.greaterThan(1e-3), () => {
     bg.addAssign(auroraHaze(toP.div(dist)));
   });
-  return vec4(mix(col, bg, range), output.a);
+  return vec4(mix(col, bg, range) as N, output.a);
 })();

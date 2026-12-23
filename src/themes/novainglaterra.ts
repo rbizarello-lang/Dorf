@@ -213,6 +213,7 @@ export const novainglaterra: Theme = {
   lily: '#dce6d6',
   smoke: '#d6dad7',
   weather: { kind: 'leaves', colors: ['#c8421f', '#e0a02b'], density: 0.35 },
+  ownWeather: { kind: 'fog' },
   sparkle: '#f4f5de',
   ui: { accent: '#8e2f22', panel: '#f4eee2', ink: '#2e2420', soft: '#6a5a50', frame: 'madeira', emblem: 'bordo', thread: '#f2b866' },
   // Pacote de arte (A1, `?arte`): o pergaminho em volta, claro demais contra a ilha, desce como o dos temas secos; a tabela fica.
