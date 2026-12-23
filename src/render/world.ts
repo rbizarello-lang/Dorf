@@ -633,6 +633,7 @@ export class World {
       get scene() { return w.scene; },
       get board() { return w.board; },
       get quality() { return w.quality; },
+      get phone() { return w.phone; },
       get life() { return w.life; },
       get sprites() { return w.sprites; },
       get rig() { return w.rig; },
