@@ -57,7 +57,7 @@ for (const theme of THEMES) for (const phone of [false, true]) {
     d.setTimeOfDay(to);
     ok(d.timeOfDay === to, `${theme.id}: a escolha vale na hora`);
     const hours: string[] = [];
-    // A luz direta que o chão recebe fica entre a das duas horas vizinhas: o sol que cruza o alto do céu não pode clarear a cena no caminho.
+    // A luz que o chão recebe (a direta e a do céu) fica entre a das duas horas vizinhas: o sol que cruza o alto do céu não pode clarear a cena no caminho.
     const marks = [0, ...PASSAGE_STOPS[to].map((p) => p.at), 1], lit: number[] = [];
     let last = light(d), jump = 0, bump = 1, bumpAt = '';
     for (let t = 0; t < PASSAGE + PASSAGE_LINGER[to] + 1; t += DT) {

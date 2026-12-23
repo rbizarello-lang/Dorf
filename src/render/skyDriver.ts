@@ -674,8 +674,9 @@ export class SkyDriver {
       a.key = lerpN(f.key ?? 1, b.key ?? 1, e);
       // A direção vai de um lado ao outro do céu passando pelo alto, onde a mesma força clareia muito mais o chão: do entardecer para a
       // noite a cena acendia de novo no meio do caminho. A força desce ali para o chão receber sempre entre o que recebe nas duas pontas.
-      const up = Math.max(1e-3, rise(a) * a.key);
-      a.sunI = Math.min(a.sunI, lerpN(f.sunI * (f.key ?? 1) * rise(f), b.sunI * (b.key ?? 1) * rise(b), e) / up);
+      // Desce só a `key` (luz direta e rebatida): nuvens, bruma e céu, que leem `sunI`, seguem num sentido só.
+      const full = Math.max(1e-3, rise(a) * a.key * a.sunI);
+      a.key *= Math.min(1, lerpN(f.sunI * (f.key ?? 1) * rise(f), b.sunI * (b.key ?? 1) * rise(b), e) / full);
       a.hemiI = lerpN(f.hemiI, b.hemiI, e);
       a.night = lerpN(f.night, b.night, e);
       a.haze = lerpN(f.haze, b.haze, e);
