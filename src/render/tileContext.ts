@@ -20,7 +20,7 @@ import { flowBase } from './pieceSig';
 import type { Quality } from './post';
 import { bandMargins } from './tulipFields';
 import { LEVEL_STEP, resolveFlow, waterReach, waterShape, type BuildOpts, type NbWater } from './tileBuilder';
-import type { TowTrack } from './towTrack';
+import { trackOf, type TowTrack } from './towTrack';
 import { canHostCore, coreBase, type CoreHost } from './villageMark';
 
 // As consultas que dizem como uma peça deve ser montada naquele lugar do tabuleiro, tiradas do world.ts (ponto 7 da auditoria): níveis e
@@ -40,8 +40,8 @@ const TIER_CAP: Record<Quality, number> = { cinema: 3, ultra: 3, high: 3, medium
  */
 const WORLD_PULL = 0.42;
 
-/** O caminho de sirga na assinatura do chão: a mesma margem dá o mesmo texto, seja qual for o sentido do canal. */
-const towSig = (t?: TowTrack) => (t ? `|j:${t.a < t.b ? `${t.a}${t.b}${t.side}` : `${t.b}${t.a}${-t.side}`}` : '');
+/** O caminho de sirga na assinatura do chão. */
+const towSig = (t?: TowTrack) => (t ? `|j:${t.a}${t.b}${t.side}` : '');
 
 /** Casa e giro da peça. */
 type At = { q: number; r: number; rot: number };
@@ -373,7 +373,7 @@ export class TileContext {
     const o = this.towMap(board)?.at.get(here.key);
     if (!o) return undefined;
     const { a, b } = o.chain.reaches[o.i];
-    return { a: (a - at.rot + 6) % 6, b: (b - at.rot + 6) % 6, side: o.chain.side };
+    return trackOf(a, b, o.chain.side, at.rot);
   }
   stageCache: { board: Board; n: number; map: StageMap } | null = null;
   /** Estágios de todas as peças assentadas, refeitos só quando o tabuleiro cresceu (o mapa é função do tabuleiro final: sem ordem). */

@@ -26,6 +26,8 @@ export interface Stock {
   /** Quantos volumes há, e quantos já aparecem (cresce e míngua devagar). */
   n: number;
   shown: number;
+  /** O chão da peça mudou: o lugar é medido de novo. */
+  stale?: boolean;
   /** Até a próxima venda ou a próxima saída do carrinho. */
   next: number;
 }

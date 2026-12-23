@@ -223,6 +223,7 @@ export class Town {
     this.grids.delete(key);
     for (const b of this.cast) if (b.tile.key === key) b.stale = true;
     for (const b of this.herds) if (b.tile.key === key) b.stale = true;
+    for (const o of this.stocks) if (o.p.key === key) o.stale = true;
   }
 
   /** O que barra o caminho mudou de forma (virada de era, monumento, maravilha): a grade da peça, ou de todas, é medida de novo conforme alguém passa. */
@@ -1111,7 +1112,16 @@ export class Town {
       }
     }
     for (let i = this.stocks.length - 1; i >= 0; i--) {
-      const o = this.stocks[i];
+      const o = this.stocks[i], g = o.stale ? this.grid(o.p) : null;
+      // A peça foi refeita: o monte desce ou sobe com o chão, e sai se o lugar dele foi tomado.
+      if (g) {
+        [o.x, o.y, o.z] = this.world(o.p, o.at);
+        o.stale = false;
+        if (!g.open(...o.at)) {
+          this.stocks.splice(i, 1);
+          continue;
+        }
+      }
       o.shown += Math.max(-dt, Math.min(dt, o.n - o.shown));
       if ((o.x - x) ** 2 + (o.z - z) ** 2 > (r * 1.25 + 1) ** 2 || (o.kind === 'feira' && !o.n && o.shown < 0.01)) {
         this.stocks.splice(i, 1);

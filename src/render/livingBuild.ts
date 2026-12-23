@@ -8,6 +8,7 @@ import { edgeMid } from '../core/hex';
 import { T } from '../core/tiles';
 import type { Stages } from '../core/living';
 import type { Deco, TileBuild } from './tileBuilder';
+import { trackDist } from './towTrack';
 
 /**
  * Quanto cada estágio soma (por estágio): altura e largura das casas (a altura = `house` + até `houseTall` por casa; a largura
@@ -136,5 +137,7 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
       break;
     }
   }
-  tile.decos.push(...add);
+  // A planta a mais não nasce em cima do caminho de sirga, que o `buildTile` já abriu.
+  const track = tile.towpath?.pts;
+  tile.decos.push(...(track ? add.filter((d) => trackDist(track, d.x, d.z) > (d.key.startsWith('tree:') ? 0.09 : 0.04)) : add));
 }

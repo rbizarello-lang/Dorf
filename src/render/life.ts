@@ -993,8 +993,8 @@ export class Life {
         for (let k = have; k < want && this.movers.filter((m) => !m.boat && !m.folk).length < carsCap; k++) this.spawn(net, false);
       }
     }
-    if (this.town) this.town.sync(board);
     if (th.towboat) this.tow?.sync(board);
+    if (this.town) this.town.sync(board);
     else if (this.lib.geo('folk:sack')) {
       for (const net of networks(board, T.Rail)) {
         if (net.length < 3) continue;

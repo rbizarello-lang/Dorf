@@ -67,6 +67,8 @@ A primeira revisão do PR #303 achou cinco defeitos que o teste não pegava (bar
 
 `tests/town-trade.ts`: a regra dos canais contra um oráculo por inundação, a cada jogada de seis partidas; caminho em terra, sem árvore em cima, casado nas emendas, e o resto da peça igual ao de antes; a barca sempre na água, o cavalo sempre em terra e a corda sem esticar demais; as três cargas saem, chegam e são vendidas, e de noite não sobra carga na rua.
 
+A primeira revisão do PR #310 achou três defeitos, corrigidos com teste: os andarilhos antigos voltavam por cima do elenco nos temas sem barca; o caminho dependia do sentido do canal, que muda quando dois se juntam; e o monte de carga não acompanhava a peça refeita.
+
 ### O que ficou de fora
 
 - O fantasma da peça não mostra o caminho de sirga: ele aparece quando a peça pousa.

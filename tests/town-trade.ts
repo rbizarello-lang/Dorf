@@ -1,7 +1,7 @@
 // Ofícios em cadeia e a barca puxada a cavalo (tabuleiro vivo, leva 3: `core/towpath.ts`, `towTrack.ts`, `tow.ts`, `trade.ts` e a parte
 // deles no `Town` e no `Life`), em Node, sem GPU: a regra dos canais contra um oráculo próprio; o caminho casa nas emendas, fica em terra
 // e livre de árvores, e o resto da peça não muda; a barca anda na água e o cavalo na margem, sem salto; a carga sai do trabalho, vira
-// monte na oficina, segue de carrinho e chega à feira, sem se perder nem se multiplicar no caminho.
+// monte na oficina, segue de carrinho e chega à feira; e em todos os temas o elenco com destino não divide a rua com os andarilhos antigos.
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { DEFAULT_RULES, type Board, type Placed } from '../src/core/board';
@@ -15,6 +15,8 @@ import { Lib } from '../src/render/lib';
 import { Life } from '../src/render/life';
 import { buildTile, riverAxis, waterReach } from '../src/render/tileBuilder';
 import { synBase } from '../src/render/pieceSig';
+import { developBuild } from '../src/render/livingBuild';
+import { trackOf } from '../src/render/towTrack';
 import { STOCK } from '../src/render/trade';
 import { groundOf, type WalkGround } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
@@ -100,7 +102,8 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
     // No jogo a peça nova herda a largura do rio da vizinha; aqui todas têm a mesma.
     const widths = p.def.edges.map((t) => (t === T.Water ? 0.19 : 0));
     const opts = { detail: 1, houses: lib.houseMeta, continuous: true, center: p.index === 0, eraMark: p.eraMark, widths, synergies: synBase(p.synergies, p.rot) } as const, w = where.get(p.key);
-    const tow = w && { a: (w.a - p.rot + 6) % 6, b: (w.b - p.rot + 6) % 6, side: w.side };
+    const tow = w && trackOf(w.a, w.b, w.side, p.rot);
+    if (w) assert.deepEqual(trackOf(w.b, w.a, w.side > 0 ? -1 : 1, p.rot), tow, 'o sentido do canal muda o desenho da peça');
     const b = buildTile(p.def.edges, p.def.seed, holanda, { ...opts, tow });
     if (p.edges.includes(T.Water)) reach.set(p.key, waterReach(p.def.edges, p.def.seed, widths, p.def.special)!);
     if (w) {
@@ -118,7 +121,12 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
       const name = (d: { key: string; x: number; z: number }) => `${d.key}|${d.x.toFixed(4)}|${d.z.toFixed(4)}`, now = new Set(b.decos.map(name));
       assert(b.decos.length <= plain.decos.length);
       for (const d of plain.decos) if (!now.has(name(d))) unlike++, assert(near(d.x, d.z) < 0.2, `o caminho mexeu em ${d.key}, a ${near(d.x, d.z).toFixed(2)} dele`);
-      lines.set(p.key, { in: spin(p, track.pts[0]), out: spin(p, track.pts[track.pts.length - 1]) });
+      const ends = [spin(p, track.pts[0]), spin(p, track.pts[track.pts.length - 1])], on = track.a === (w.a - p.rot + 6) % 6;
+      lines.set(p.key, { in: ends[on ? 0 : 1], out: ends[on ? 1 : 0] });
+      // As plantas que os estágios da Paisagem viva acrescentam também ficam fora dele.
+      const lush = buildTile(p.def.edges, p.def.seed, holanda, { ...opts, tow });
+      developBuild(lush, p.def.edges, [3, 3, 3, 3, 3, 3]);
+      for (const d of lush.decos) if (d.key.startsWith('tree:')) assert(near(d.x, d.z) > 0.05, `árvore de estágio no caminho: a ${near(d.x, d.z).toFixed(3)}`);
     } else assert(!b.towpath);
     const g = groundOf(b, p.def, p.rot, (k, side) => lib.foot(k, side), false, () => waterReach(p.def.edges, p.def.seed, widths, p.def.special));
     grounds.set(p.key, g);
@@ -181,6 +189,16 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3').split(',').map(Number)) 
     }
   }
   carted += carts.size;
+  // A peça da oficina foi refeita com o chão mais alto: o monte sobe junto.
+  const heap = town.stocks[0], rise = life.groundRise;
+  if (heap) {
+    const y = heap.y;
+    life.groundRise = (x, z) => rise(x, z) + 0.15;
+    life.setGround(heap.p.key, grounds.get(heap.p.key)!);
+    for (let k = 0; k < 40; k++) life.update(1 / 20, 20);
+    assert(!town.stocks.includes(heap) || Math.abs(heap.y - y - 0.15) < 1e-6, 'o monte não acompanha o chão refeito');
+    life.groundRise = rise;
+  }
   // Seguir com a câmera: o toque acha a figura mais perto, a posição devolvida anda com ela, e quem saiu do elenco solta a câmera.
   const near = (x: number, z: number) => life.nearest((a, _y, c) => Math.hypot(a - x, c - z), 0.01);
   const boat = tow.list[0], porter = town.cast.find((w) => w.cargo && w.vis > 0.9 && w.phase !== 'casa');
@@ -203,3 +221,13 @@ console.log(`${canals} canais conferidos, ${kept} vezes o canal cresceu na mesma
 assert(tracks > 6 && seams > 3 && sailed > 10 && turns > 0 && landed > 0, 'a barca quase não andou');
 assert(followed > 0);
 assert(given > 20 && goods.size === 3 && carted > 0 && sold > 0, 'a cadeia dos ofícios não fecha');
+
+// Em todos os temas: com o elenco ligado, nenhum andarilho antigo da estrada (eles andam na velocidade do veículo).
+for (const theme of THEMES) {
+  lib.applyTheme(theme);
+  const board = play(42, 150, theme.rules ?? {}), life = new Life(lib, new THREE.Group());
+  life.reset(theme);
+  life.sync(board);
+  assert(life.town && life.movers.some((m) => !m.folk), `${theme.id}: sem elenco ou sem veículos`);
+  assert.equal(life.movers.filter((m) => m.folk).length, 0, `${theme.id}: andarilhos antigos na estrada`);
+}

@@ -14,6 +14,15 @@ export interface TowTrack {
 }
 
 /**
+ * O caminho de uma passagem do canal (bordas do mundo) na orientação de origem da peça. Sai sempre da borda menor para a maior: o sentido do
+ * canal muda quando dois se juntam, e a mesma margem tem de dar o mesmo desenho (e a mesma assinatura do chão) nos dois.
+ */
+export function trackOf(a: number, b: number, side: 1 | -1, rot: number): TowTrack {
+  const from = (a - rot + 6) % 6, to = (b - rot + 6) % 6;
+  return from < to ? { a: from, b: to, side } : { a: to, b: from, side: side > 0 ? -1 : 1 };
+}
+
+/**
  * Traçado do caminho. `axis` = eixo do rio de `a` a `b`; `e` = distância à água; `widths` = meia-largura da água em cada borda; `room` =
  * folga até a casa mais perto (negativa dentro dela).
  */
