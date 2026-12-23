@@ -870,6 +870,12 @@ export const packPose = (graze: number, step: number) => {
 };
 
 /** Material dos kits instanciados: cor por vértice × cor da instância (onde tint = 1), janelas acesas à noite. */
+/** Sorteio de uma planta pelo lugar dela: o índice muda quando a lista das que estão na tela é refeita (`viewLots.ts`). */
+const plantTurn = () => {
+  const at = floor(attribute('im3', 'vec4').xz.mul(512).add(65536));
+  return hash(at.x.toUint().mul(7919).add(at.y.toUint()));
+};
+
 function decoMaterial(o: DecoOpts) {
   const m = new LitMaterial({ roughness: o.roughness ?? 0.85, metalness: o.metalness ?? 0, flatShading: !o.smooth, side: o.side ?? THREE.FrontSide });
   const c4 = o.packed ? vertexColor() : null;
@@ -902,7 +908,7 @@ function decoMaterial(o: DecoOpts) {
     const sheen = varying(float(0), 'vSheen');
     sheenV = sheen;
     // Cada planta tem a sua vez de afundar (some sem pipocar); 0,2 cabe na espessura da peça.
-    const sink = o.fade ? float(1).sub(smoothstep(0, 0.25, U.fine.mul(1.25).sub(hash(instanceIndex)))).mul(0.2) : null;
+    const sink = o.fade ? float(1).sub(smoothstep(0, 0.25, U.fine.mul(1.25).sub(plantTurn()))).mul(0.2) : null;
     // O canteiro coberto de palha não tem flor: as plantas descem para dentro da peça (0,2 cabe na espessura dela).
     const rest = o.rest ? U.bandRest.w.mul(0.2) : null;
     m.positionNode = displaced((p, t, now, pw) => {

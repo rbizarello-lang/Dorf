@@ -16,9 +16,9 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       const fork: V3 = [0.004, !baseCrowns && lod === 2 ? 0.215 : 0.11, 0];
       const arms: [V3, number, number][] = [[[-0.095, 0.2, 0.03], 0.082, 1], [[0.09, 0.215, -0.035], 0.088, 2], [[0.005, 0.2, 0.1], 0.07, 3]];
       return parts(
-        bole([[0, 0, 0], [0.008, 0.05, 0.002], fork], 0.03, 0.023, trunk, lod),
+        bole([[0, 0, 0], [0.008, 0.05, 0.002], fork], 0.03, 0.023, trunk, lod, { fork: true }),
         roots(3, 0.03, 0.07, trunk, lod, 5),
-        arms.map(([at, r, k]) => [bough(fork, [at[0] * 0.8, at[1] - 0.03, at[2] * 0.8], 0.017, 0.009, trunk, lod), crown(r, at, 300 + k, lod, { s: [1.15, 0.8, 1.1], sprigs: 3, sprig: 0.5 })]).flat(),
+        arms.map(([at, r, k]) => [bough(fork, [at[0] * 0.85, at[1] - 0.018, at[2] * 0.85], 0.018, 0.009, trunk, lod), crown(r, at, 300 + k, lod, { s: [1.15, 0.8, 1.1], sprigs: 3, sprig: 0.5 })]).flat(),
         crown(0.07, [0.0, 0.285, 0.01], 310, lod, { s: [1.15, 0.8, 1.15], light: [0.9, 1.14], sprigs: 2, sprig: 0.5 }),
       );
     }
@@ -28,10 +28,10 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       const fork: V3 = [0.004, !baseCrowns && lod === 2 ? 0.205 : 0.105, 0];
       const tufts: [V3, number, V3][] = [[[-0.058, 0.185, 0.03], 0.056, [1.1, 0.85, 1.05]], [[0.062, 0.2, -0.032], 0.058, [1.05, 0.88, 1.1]], [[0.01, 0.175, 0.07], 0.046, [1.1, 0.8, 1]], [[-0.012, 0.28, -0.008], 0.05, [1.1, 0.85, 1.1]]];
       return parts(
-        bole([[0, 0, 0], [0.006, 0.05, 0.002], fork], 0.026, 0.02, trunk, lod, { flare: 0.5 }),
+        bole([[0, 0, 0], [0.006, 0.05, 0.002], fork], 0.026, 0.02, trunk, lod, { fork: true, flare: 0.5 }),
         roots(3, 0.026, 0.06, trunk, lod, 6),
-        tufts.slice(0, 3).map(([at]) => bough(fork, [at[0] * 0.75, at[1] - 0.04, at[2] * 0.75], 0.014, 0.008, trunk, lod)),
-        bough([0.004, 0.11, 0], [-0.004, 0.235, 0], 0.012, 0.007, trunk, lod),
+        tufts.slice(0, 3).map(([at]) => bough(fork, [at[0] * 0.8, at[1] - 0.018, at[2] * 0.8], 0.0155, 0.008, trunk, lod)),
+        bough([0.004, 0.11, 0], [-0.004, 0.235, 0], 0.014, 0.007, trunk, lod),
         crown(0.075, [0.0, 0.225, 0.0], 400, lod, { s: [1.2, 0.95, 1.15], sprigs: 2, sprig: 0.5 }),
         tufts.map(([at, r, s], i) => crown(r, at, 401 + i, lod, { s, sprigs: 1, sprig: 0.5 })),
       );
@@ -43,7 +43,7 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       const path: V3[] = [[0, 0, 0], [-0.004, 0.07, 0.002], [0.006, 0.14, 0], top];
       const bands: [number, number][] = [[0.04, 0.0155], [0.085, 0.0148], [0.12, 0.0138], [0.165, 0.0125]];
       return parts(
-        bole(path, 0.016, 0.009, bark, lod, { flare: 0.45, light: [0.8, 1.04], bark: 0.04 }),
+        bole(path, 0.016, 0.009, bark, lod, { fork: true, flare: 0.45, light: [0.8, 1.04], bark: 0.04 }),
         lod < 2 && bands.map(([y, r], i) => ({ geo: new THREE.CylinderGeometry(r * 0.96, r, 0.007 + (i % 2) * 0.004, lod === 0 ? 7 : 5, 1, true).translate(0.0 + (y > 0.1 ? 0.004 : -0.003), y, 0), color: dark })),
         bough([0.006, 0.14, 0], [-0.034, 0.215, 0.012], 0.007, 0.004, bark, lod),
         bough(top, [0.044, 0.255, -0.01], 0.006, 0.003, bark, lod),
@@ -58,9 +58,9 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       const fork: V3 = [0.003, !baseCrowns && lod === 2 ? 0.16 : 0.072, 0];
       const lobes: [V3, number, V3][] = [[[-0.085, 0.15, 0.04], 0.062, [1.2, 0.85, 1.1]], [[0.088, 0.155, -0.03], 0.064, [1.2, 0.85, 1.1]], [[0.02, 0.14, 0.092], 0.052, [1.15, 0.8, 1.1]], [[-0.025, 0.145, -0.088], 0.054, [1.15, 0.8, 1.1]]];
       return parts(
-        bole([[0, 0, 0], [0.004, 0.04, 0.002], fork], 0.026, 0.022, trunk, lod, { flare: 0.5 }),
+        bole([[0, 0, 0], [0.004, 0.04, 0.002], fork], 0.026, 0.022, trunk, lod, { fork: true, flare: 0.5 }),
         roots(3, 0.024, 0.055, trunk, lod, 8),
-        lobes.slice(0, 2).map(([at]) => bough(fork, [at[0] * 0.6, at[1] - 0.03, at[2] * 0.6], 0.014, 0.009, trunk, lod, 0.006)),
+        lobes.slice(0, 2).map(([at]) => bough(fork, [at[0] * 0.7, at[1] - 0.016, at[2] * 0.7], 0.0175, 0.009, trunk, lod, 0.006)),
         crown(0.085, [0, 0.175, 0], 420, lod, { s: [1.32, 0.92, 1.28], sprigs: 3, sprig: 0.45 }),
         lobes.map(([at, r, s], i) => crown(r, at, 421 + i, lod, { s, sprigs: 1, sprig: 0.5 })),
         crown(0.052, [0.01, 0.235, 0.01], 430, lod, { s: [1.2, 0.8, 1.15], light: [0.9, 1.14], sprigs: 0 }),
@@ -71,7 +71,7 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       // de quatro tufos empilhados lá em cima.
       const top: V3 = [0.004, 0.4, 0];
       return parts(
-        bole([[0, 0, 0], [-0.004, 0.13, 0.002], [0.006, 0.27, -0.002], top], 0.016, 0.0085, trunk, lod, { flare: 0.55, bark: 0.14 }),
+        bole([[0, 0, 0], [-0.004, 0.13, 0.002], [0.006, 0.27, -0.002], top], 0.016, 0.0085, trunk, lod, { fork: true, flare: 0.55, bark: 0.14 }),
         lod === 0 && bough([0.002, 0.17, 0], [0.018, 0.205, 0.008], 0.005, 0.003, trunk, lod, 0.002),
         bough([0.004, 0.35, 0], [-0.034, 0.4, 0.02], 0.005, 0.003, trunk, lod, 0.003),
         bough([0.004, 0.37, 0], [0.036, 0.405, -0.02], 0.005, 0.003, trunk, lod, 0.003),
@@ -113,7 +113,7 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
         { at: [0.018, 0.216, -0.066], r: 0.046, hem: 0.05 },
       ];
       const out: Part[] = parts(
-        bole([[0, 0, 0], [0.008, 0.055, 0.002], fork], 0.026, 0.019, trunk, lod, { flare: 0.55 }),
+        bole([[0, 0, 0], [0.008, 0.055, 0.002], fork], 0.026, 0.019, trunk, lod, { fork: true, flare: 0.55 }),
         lod === 0 && roots(3, 0.02, 0.04, trunk, lod, 22),
         domes.slice(1).map(({ at }) => lod < 2 && bough(fork, [at[0] * 0.9, at[1] - 0.012, at[2] * 0.9], 0.011, 0.005, trunk, 1)),
         lod < 2
@@ -171,7 +171,7 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       if (lod === 2) {
         const fork: V3 = [0.003, 0.19, 0];
         return parts(
-          bole([[0, 0, 0], fork], 0.024, 0.019, trunk, lod, { flare: 0.6 }),
+          bole([[0, 0, 0], fork], 0.024, 0.019, trunk, lod, { fork: true, flare: 0.6 }),
           bough([fork[0], 0.183, fork[2]], [-0.113, 0.417, 0.018], 0.014, 0.009, trunk, lod),
           bough([fork[0], 0.183, fork[2]], [0.107, 0.418, -0.014], 0.014, 0.009, trunk, lod),
           tuft(0.12, [0, 0.416, 0], 501, lod, { s: [1.74, 0.67, 1.67], flat: 0.26, broad: true, light: [0.72, 1.08] }),
@@ -185,7 +185,7 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
         const n = 4;
         const tips = Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2 + 0.3; return [Math.cos(a) * 0.12, 0.4, Math.sin(a) * 0.12]; });
         return parts(
-          bole([[0, 0, 0], [-0.004, 0.09, 0.002], fork], 0.024, 0.019, trunk, lod, { flare: 0.6 }),
+          bole([[0, 0, 0], [-0.004, 0.09, 0.002], fork], 0.024, 0.019, trunk, lod, { fork: true, flare: 0.6 }),
           roots(3, 0.022, 0.05, trunk, lod, 16),
           tips.map((tp) => bough([fork[0], fork[1] - 0.005, fork[2]], [tp[0] * 0.95, tp[1] - 0.01, tp[2] * 0.95], 0.012, 0.006, trunk, lod, 0.012)),
           crown(0.11, [0, 0.455, 0], 500, lod, { s: [1.3, 0.5, 1.3], light: [0.82, 1.14], sprigs: 2, sprig: 0.45, up: 0.6 }),
@@ -197,14 +197,15 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       }
       // A forquilha é parte da silhueta, em especial no olmo grande da praça.
       const fork: V3 = [0.003, 0.19, 0];
-      const stem = bole([[0, 0, 0], [-0.004, 0.09, 0.002], fork], 0.024, 0.019, trunk, lod, { flare: 0.6 });
+      // Na vista de jogo o fuste é uma reta só: o ombro da forquilha usa os triângulos que ela poupa.
+      const stem = bole(lod === 1 ? [[0, 0, 0], fork] : [[0, 0, 0], [-0.004, 0.09, 0.002], fork], 0.024, 0.019, trunk, lod, { fork: true, flare: lod === 1 ? 0.3 : 0.6 });
       const n = 4;
       const tips = Array.from({ length: n }, (_, i) => {
         const a = (i / n) * Math.PI * 2 + 0.3;
         return [Math.cos(a), Math.sin(a)];
       });
       const reach = 0.122;
-      const arms = tips.map(([x, z]) => bough([fork[0], 0.18, 0], [x * reach, 0.396, z * reach], 0.014, 0.009, trunk, lod));
+      const arms = tips.map(([x, z]) => bough([fork[0], 0.18, 0], [x * reach, 0.396, z * reach], 0.0155, 0.009, trunk, lod));
       return parts(
         stem, arms,
         roots(3, 0.022, 0.05, trunk, lod, 16),
@@ -219,14 +220,14 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
       const n = 4;
       const arm = (i: number) => { const a = (i / n) * Math.PI * 2 + 0.6; return { el: [Math.cos(a) * 0.07, 0.195, Math.sin(a) * 0.07] as V3, tip: [Math.cos(a) * 0.1, 0.27, Math.sin(a) * 0.1] as V3 }; };
       return parts(
-        bole([[0, 0, 0], [0.003, 0.08, 0.001], head], 0.031, 0.026, bark, lod, { flare: 0.4, bark: 0.2, light: [0.84, 1.06] }),
+        bole([[0, 0, 0], [0.003, 0.08, 0.001], head], 0.031, 0.026, bark, lod, { fork: true, flare: 0.4, bark: 0.2, light: [0.84, 1.06] }),
         lod < 2 && [[0.05, 0.0285, '#8d8a72'], [0.108, 0.0272, '#9a957c']].map(([y, r, c]) => ({ geo: new THREE.CylinderGeometry(+r * 0.97, +r, 0.02, lod === 0 ? 7 : 5, 1, true).translate(0.002, +y, 0), color: c as string })),
         tuft(0.036, [0, 0.155, 0], 510, lod, { color: bark, s: [1.2, 0.7, 1.2], lobes: 0.25, small: true, leaf: 0 }),
         Array.from({ length: n }, (_, i) => {
           const { el, tip } = arm(i);
-          const end: V3 = baseCrowns ? tip : [tip[0], 0.3, tip[2]];
+          const end: V3 = baseCrowns ? tip : [tip[0], lod === 2 ? 0.3 : 0.312, tip[2]];
           if (!baseCrowns && lod === 2) return bough(head, end, 0.018, 0.011, bark, 1);
-          return [bough(head, el, 0.018, 0.014, bark, lod, 0.004), bough(el, end, 0.014, 0.01, bark, lod, 0.004)];
+          return bough(head, [el, end], 0.018, 0.01, bark, lod);
         }),
         Array.from({ length: n }, (_, i) => { const { tip } = arm(i); return crown(0.08, [tip[0], 0.3, tip[2]], 511 + i, lod, { s: [1.2, 0.52, 1.2], flat: 0.5, light: [0.74, 1.1], sprigs: 0, leaves: 1.3, leaf: 0.8 }); }),
         crown(0.09, [0, 0.33, 0], 520, lod, { leaves: 1.3, leaf: 0.8, s: [1.25, 0.5, 1.25], flat: 0.5, light: [0.84, 1.12], sprigs: 1, sprig: 0.45 }),
