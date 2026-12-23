@@ -4496,11 +4496,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
     return d;
   };
-  /** Distância do ponto ao que o relevo não pode cobrir: água, via, casas e os setores de vila e lavoura. */
+  /** Distância do ponto ao que o relevo não pode cobrir: água, via, caminho de sirga, casas e os setores de vila e lavoura. */
   const moundGap = (spot: ReliefSpot) => {
     const homes = decos.filter((o) => /^(mill|silo|barn|special:|station|site:)/.test(o.key));
     return (x: number, z: number) => {
       let d = Math.min(road.paths.length ? distToPaths(x, z, road.paths) - 0.02 : Infinity, field ? field.e(x, z) - 0.02 : Infinity);
+      if (towpath) d = Math.min(d, trackDist(towpath.pts, x, z) - TRACK.half);
       for (const o of homes) d = Math.min(d, Math.hypot(x - o.x, z - o.z) - 0.2);
       d = Math.min(d, homeGap(x, z) - DRAPE_RING);
       for (let i = 0; i < 6 && d > 0; i++) {

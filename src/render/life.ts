@@ -1921,7 +1921,9 @@ export class Life {
       return pull ? [mx * (1 - pull / INR), mz * (1 - pull / INR)] : [mx, mz];
     };
     let pts: [number, number][];
-    const river = m.boat ? this.riverLine(m.tile, m.a, m.b) : undefined;
+    // Onde passa a barca puxada a cavalo, todos seguem o eixo que ela segue: pela curva simples o barco cortaria o caminho dela.
+    const shared = m.boat && this.towChains().some((c) => c.reaches.some((r) => r.p.key === m.tile.key));
+    const river = m.boat ? (shared ? this.riverMiddle : this.riverLine)(m.tile, m.a, m.b) : undefined;
     if (river && river.length >= 2) {
       const trim = (line: [number, number][], pull: number) => {
         if (pull <= 0) return;
