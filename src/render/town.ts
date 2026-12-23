@@ -87,6 +87,13 @@ interface Walker extends Body {
   /** Beira da rua por onde anda e o quanto dela já tomou. */
   lane: number;
   side: number;
+  /** Parte da velocidade dele em que vai agora (0 = parado). */
+  pace: number;
+  /** O que a rua pede: passo para não pisar em quem vai na frente e desvio para o lado. */
+  hold: number;
+  dodge: number;
+  /** Quanto a cabeça e o corpo estão virados, olhando em volta. */
+  look: number;
   /** 0 a 1: cresce ao sair de casa, encolhe ao entrar ou ao sair de perto da câmera. */
   vis: number;
   leaving: boolean;
@@ -143,6 +150,8 @@ interface Herd extends Body {
   dog: Beast;
   /** O caminho do pastor desde que saiu, do ponto mais novo ao mais velho, cada um com a distância andada até ali. */
   trail: { x: number; z: number; s: number }[];
+  /** Peças da marcha de agora, da saída ao prado de chegada. */
+  claim: number[];
   wait: number;
   vis: number;
   leaving: boolean;
@@ -159,6 +168,9 @@ export interface Node {
 
 /** Quantos acompanham quem sai de casa: mais da metade sai só; o resto, de dois em dois ou de três em três. */
 const company = () => (Math.random() < 0.55 ? 0 : Math.random() < 0.6 ? 1 : 2);
+
+/** Passo natural: alcance da vista e folga entre duas pessoas; quanto do passo ganha e perde por segundo. */
+const EASY = { see: 0.1, room: 0.028, go: 1.5, stop: 2.6 };
 
 const turn = (from: number, to: number) => {
   let d = (to - from) % (Math.PI * 2);
@@ -188,6 +200,8 @@ export class Town {
   asleep = false;
   /** Leva 2 ligada: a rotina segue a hora, a estação e a chuva, e a vila responde à jogada. */
   day = false;
+  /** Passo natural (`easyGait`): ganha e perde velocidade aos poucos, freia na curva e dá passagem a quem vem. */
+  easy = false;
   /** Estação desenhada (0 a 3), se já escureceu e se há lanterna no tema. */
   season = 0;
   dark = false;
@@ -411,9 +425,9 @@ export class Town {
   private person(p: Placed, door: V2, region: number): Walker {
     const [x, y, z] = this.world(p, door);
     return {
-      tile: p, region, legs: [], goal: door, route: [], cum: [], k: 1, d: 0, end: door, speed: 0.046 + Math.random() * 0.016,
+      tile: p, region, legs: [], goal: door, route: [], cum: [], k: 1, d: 0, end: door, speed: this.easy ? 0.039 + Math.random() * 0.025 : 0.046 + Math.random() * 0.016,
       x, y, z, heading: Math.random() * 6.28, stale: false, home: p, door, job: 'visita', phase: 'casa', back: [], kit: 'folk:walk', slot: -1,
-      wait: 0, shirt: Math.floor(Math.random() * this.shirts), lane: 0.004 + Math.random() * 0.02, side: 0, vis: 0, leaving: false,
+      wait: 0, shirt: Math.floor(Math.random() * this.shirts), lane: 0.004 + Math.random() * 0.02, side: 0, pace: 0, hold: 1, dodge: 0, look: 0, vis: 0, leaving: false,
       watch: false, talk: null, chatAfter: 0, lead: null, dest: null, beat: Math.random() * 100, load: 'folk:walk', recall: Infinity, invite: Infinity, hurry: false, face: null, gaze: null, guest: false, cargo: null,
     };
   }
@@ -912,6 +926,40 @@ export class Town {
     return false;
   }
 
+  /**
+   * O que a rua pede de quem anda: quem vem de frente ou está parado no caminho ganha passagem (cada um pela sua direita, a não ser
+   * que já estejam para o outro lado), e atrás de quem vai mais devagar ele segura o passo. Em cruzamento, um dos dois espera.
+   */
+  private yieldTo(w: Walker) {
+    const c = Math.cos(w.heading), s = Math.sin(w.heading), x = w.x - s * w.side, z = w.z + c * w.side;
+    let hold = 1, dodge = 0, near = EASY.see;
+    for (const o of this.cast) {
+      if (o === w || o.vis < 0.5 || Math.abs(o.x - w.x) > 0.13 || Math.abs(o.z - w.z) > 0.13 || Math.abs(o.y - w.y) > 0.05) continue;
+      const ox = o.x - Math.sin(o.heading) * o.side - x, oz = o.z + Math.cos(o.heading) * o.side - z, ahead = ox * c + oz * s, lat = oz * c - ox * s;
+      if (ahead < 0.004 || ahead > EASY.see || Math.abs(lat) > EASY.room) continue;
+      const still = o.pace < 0.1, along = Math.cos(o.heading - w.heading);
+      if (!still && along > 0.3) {
+        if (ahead < 0.05 && Math.abs(lat) < 0.02) hold = Math.min(hold, Math.max(0.1, ((o.speed * o.pace) / w.speed) * (0.55 + ahead * 9)));
+      } else if (!still && along > -0.3) {
+        if (ahead < 0.05 && o.beat < w.beat) hold = Math.min(hold, 0.25);
+      } else if (ahead < near) {
+        near = ahead;
+        dodge = (lat > 0.008 ? -1 : 1) * (EASY.room - Math.abs(lat)) * (still ? 1 : 0.6);
+      }
+    }
+    w.hold = hold;
+    // Só sai para onde há chão livre; sem ele, tenta o outro lado, e na passagem estreita os dois se apertam.
+    const fits = (d: number) => this.clear2(w.x - s * (w.side + d) + c * 0.02, w.z + c * (w.side + d) + s * 0.02);
+    w.dodge = !dodge || fits(dodge) ? dodge : fits(-dodge) ? -dodge : 0;
+  }
+
+  /** Passo de agora, entre 0 e 1: devagar ao sair, na curva fechada, ao chegar e atrás de quem vai na frente. */
+  private ease(w: Walker, left: number, dt: number): number {
+    const i = w.k * 3, r = w.route, off = Math.abs(turn(w.heading, Math.atan2(r[i + 2] - r[i - 1], r[i] - r[i - 3])));
+    const goal = Math.min(w.hold, 0.2 + left / 0.05, off > 0.4 ? Math.max(0.4, 1.25 - off * 0.62) : 1);
+    return (w.pace += Math.max(-EASY.stop * dt, Math.min(EASY.go * dt, goal - w.pace)));
+  }
+
   private stepWalker(w: Walker, dt: number) {
     if (w.stale) this.refresh(w);
     const inside = w.phase === 'casa' && !w.leaving;
@@ -929,6 +977,11 @@ export class Town {
       const g = w.gaze;
       if (g && this.time > g.until) w.gaze = null;
       else if (g && this.time >= g.from) return void toward(g.x, g.z);
+    }
+    // Quem para no meio da rua ainda dá um passo ou dois, dentro da mesma peça.
+    if (this.easy && (w.talk || w.wait > 0)) {
+      w.pace = Math.max(0, w.pace - EASY.stop * dt);
+      if (w.pace > 0.05 && w.talk && w.phase !== 'la' && w.cum[w.cum.length - 1] - w.d > 0.03) this.follow(w, w.speed * w.pace * dt, dt);
     }
     if (w.talk) {
       toward(w.talk.x, w.talk.z);
@@ -969,8 +1022,10 @@ export class Town {
     }
     const legs = w.legs.length, first = w.legs[0], from = w.tile;
     const left = w.legs.length ? 1 : w.cum[w.cum.length - 1] - w.d;
-    w.side += (Math.min(1, left / 0.12) * w.lane - w.side) * (1 - Math.exp(-dt * 3));
-    const done = this.follow(w, w.speed * dt * (w.hurry ? 1.55 : 1), dt);
+    if (this.easy && (this.tick + Math.floor(w.beat * 7)) % 4 === 0) this.yieldTo(w);
+    const beside = this.easy ? Math.max(-0.03, Math.min(0.04, Math.min(1, left / 0.12) * w.lane + w.dodge)) : Math.min(1, left / 0.12) * w.lane;
+    w.side += (beside - w.side) * (1 - Math.exp(-dt * 3));
+    const done = this.follow(w, w.speed * dt * (w.hurry ? 1.55 : 1) * (this.easy ? this.ease(w, left, dt) : 1), dt);
     if (done === null) {
       w.leaving = true;
       return;
@@ -1190,7 +1245,7 @@ export class Town {
     const beast = (k: number): Beast => ({ x: wx, y: wy, z: wz, heading: 0, speed: 0, back: 0.08 + this.herdGap * (0.6 + k), side: ((k * 5) % 3 - 1) * 0.04 + (Math.random() - 0.5) * 0.014, s: null, off: 0, rest: null, late: false, round: false, graze: 0, tint: Math.floor(Math.random() * this.tints), beat: Math.random() * 6, stuck: 0 });
     const o: Herd = {
       tile: p, region, legs: [], goal: at, route: [], cum: [], k: 1, d: 0, end: at, speed: 0.04, x: wx, y: wy, z: wz, heading: 0, stale: false,
-      beasts: Array.from({ length: this.herdSize }, (_, k) => beast(k)), dog: beast(this.herdSize + 1), trail: [{ x: wx, z: wz, s: 0 }], wait: 0, vis: 0, leaving: false,
+      beasts: Array.from({ length: this.herdSize }, (_, k) => beast(k)), dog: beast(this.herdSize + 1), trail: [{ x: wx, z: wz, s: 0 }], claim: [], wait: 0, vis: 0, leaving: false,
     };
     if (!this.drive(o)) return;
     // Já em marcha quando aparece: a fila está formada.
@@ -1199,16 +1254,20 @@ export class Town {
     if (!o.leaving) this.herds.push(o);
   }
 
-  /** Escolhe o próximo prado e parte. */
+  /** Escolhe o próximo prado e parte. Dois rebanhos não dividem o caminho nem o prado: o que sai depois escolhe outro, ou espera. */
   private drive(o: Herd): boolean {
-    const nodes = this.explore(o.tile, o.region, 6, true);
+    const nodes = this.explore(o.tile, o.region, 6, true), taken = new Set(this.easy ? this.herds.flatMap((e) => (e === o ? [] : e.wait > 0 ? [e.tile.key] : [e.tile.key, ...e.claim])) : []);
     for (let tries = 0; tries < 16 && nodes.length > 1; tries++) {
       const i = Math.floor((1 - Math.random() ** 2) * nodes.length), n = nodes[i];
       if (!n || n.depth < 1 || !pasture(n.p)) continue;
+      const claim: number[] = [];
+      for (let k = i; k >= 0; k = nodes[k].parent) claim.push(nodes[k].p.key);
+      if (claim.some((k) => taken.has(k))) continue;
       const goal = n.g.spotOn(T.Grass, n.region, Math.random);
       if (!goal) continue;
       o.legs = this.legsTo(nodes, i);
       o.goal = goal;
+      o.claim = claim;
       return this.lay(o);
     }
     return false;

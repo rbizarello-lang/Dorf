@@ -89,6 +89,7 @@ export interface DebugWindow {
   __oficio?: (what?: string, i?: number, zoom?: number) => { x: number; z: number; n: number } | null;
   __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; resting: boolean } | null;
   __elenco?: (seconds?: number) => { gente: number; rebanhos: number } | null;
+  __rua?: (i?: number, zoom?: number, tilt?: number) => { x: number; z: number; n: number } | null;
   __feira?: (zoom?: number) => { x: number; z: number; gente: number } | null;
   __bando?: (i?: number, zoom?: number, alto?: boolean) => { x: number; y: number; z: number } | null;
   __balao?: (i?: number, zoom?: number) => { x: number; y: number; z: number } | null;
@@ -755,10 +756,26 @@ export function installDebugHooks(ctx: DebugCtx) {
     const { town } = world.life;
     if (!town) return null;
     town.settle();
-    for (let t = 0; t < seconds; t += 1 / 15) world.life.update(1 / 15, world.rig.dist);
+    for (let t = 0; t < seconds; t += 1 / 15) {
+      world.life.update(1 / 15, world.rig.dist);
+      // A fumaça e a poeira andam junto: sem isto o vapor do trem fica num arco comprido atrás dele.
+      world['sprites'].update(1 / 15);
+    }
     return { gente: town.cast.length, rebanhos: town.herds.length };
   };
   // Centraliza a câmera na feira do meio-dia, se há uma agora.
+  // A rua mais cheia (a `i`-ésima, longe das outras), vista quase de cima, para os telhados não taparem a gente.
+  dbg.__rua = (i = 0, zoom = 2.1, tilt = 0.5) => {
+    const c = (world.life.town?.cast ?? []).filter((w) => w.phase !== 'casa' && w.vis > 0.9), { rig } = world, seen: { x: number; z: number; n: number }[] = [];
+    for (const at of c.map((o) => ({ x: o.x, z: o.z, n: c.filter((p) => Math.hypot(p.x - o.x, p.z - o.z) < 0.5).length })).sort((a, b) => b.n - a.n)) if (seen.every((o) => Math.hypot(o.x - at.x, o.z - at.z) > 1.2)) seen.push(at);
+    const at = seen[i];
+    if (!at) return null;
+    rig.goal.set(at.x, 0, at.z);
+    rig.target.set(at.x, 0, at.z);
+    rig.dist = rig.goalDist = zoom;
+    rig.tilt = rig.goalTilt = tilt;
+    return at;
+  };
   dbg.__feira = (zoom) => {
     const f = world.life.town?.fair;
     if (!f) return null;

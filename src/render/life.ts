@@ -4,7 +4,7 @@ import { selectDetail } from './kits/figura';
 import { ROLL, TOW_HITCH, TRAIN, vehicleScale } from './kits/veiculos';
 import { TOW_MAST } from './kits/barcos';
 import { packPose } from './materials';
-import { figures, livelyBoard, townDay, townTrade } from './boardClarity';
+import { easyGait, figures, livelyBoard, townDay, townTrade } from './boardClarity';
 import { retire } from './retire';
 import { widen } from './updateRange';
 import { CLIMBER_SCALE } from './kits/chamonix';
@@ -16,7 +16,7 @@ import { T } from '../core/tiles';
 import type { MigrantKit, SkyBirdKit, Theme } from '../themes/types';
 import { KitMesh } from './kitMesh';
 import { FIGURE, instGeometry, setInstColor, type Lib } from './lib';
-import { WAKES, WAKE_MAX, WAKE_N } from './materials';
+import { WAKES, WAKE_K, WAKE_MAX, WAKE_N } from './materials';
 import { LEVEL_STEP, railCurve, RAMP_ROAD, ROAD_Y, WATER_Y } from './tileBuilder';
 import { TJALK_MAST_FOOT } from './kits/holanda';
 import { warpPath, type Warp } from './fluid';
@@ -86,11 +86,19 @@ let lifeSent = 0;
  * Passo das figuras (`kits/figura.ts`), tirado do próprio caminho: o lote mede quanto cada instância andou desde o quadro anterior e
  * gira as pernas (vão e vêm, `stride` unidades por ciclo, `swing` rad) ou as rodas (`radius`). Quem para volta a ficar de pé.
  */
-type Gait = { stride: number; swing: number } | { radius: number };
+type Gait = { stride: number; swing: number; leg?: number } | { radius: number };
 /** O `dt` do mundo neste quadro: 0 (foto, pausa) mantém a pose. */
 let gaitDt = 0;
-const WALK: Gait = { stride: 0.052, swing: 0.55 };
+const WALK = { stride: 0.052, swing: 0.55 };
+/** Quem anda a pé pela vila: `leg` = altura do quadril; com ela o corpo também se mexe (`AnimPool.sway`). */
+const AFOOT: Gait = { ...WALK, leg: 0.0238 };
+const ON_FOOT = new Set(['folk:walk', 'folk:sack', 'folk:basket', 'folk:watch', 'folk:hoe', 'folk:axe']);
+/** Balanço para o lado e inclinação para a frente de quem anda; e quanto o peso passa de uma perna à outra em quem espera (rad). */
+const SWAY = { roll: 0.05, lean: 0.07, idle: 0.045 };
+/** O relógio da vida neste quadro, para o balanço de quem está parado. */
+let gaitTime = 0;
 const gaitOf = (key: string, vehicle: string): Gait | undefined => {
+  if (easyGait && ON_FOOT.has(key)) return AFOOT;
   if (key === 'animal' || key === 'tow:horse' || key.startsWith('fauna:') || key.startsWith('folk:') || key === 'scout' || key === 'egg:folk') return WALK;
   if (key === 'yard:hen' || key === 'yard:dog' || key === 'wade:heron') return { stride: 0.03, swing: 0.6 };
   if (key === 'egg:trem') return { radius: ROLL.steam };
@@ -160,6 +168,18 @@ export class AnimPool {
     else old.dispose();
   }
 
+  /**
+   * O corpo de quem anda, direto na matriz `e`: o quadril desce quando as pernas se abrem (assim os pés ficam no chão), o peso vai
+   * para a perna de apoio e o tronco se inclina um pouco à frente. Parado, o peso passa devagar de uma perna à outra. É um cisalhamento:
+   * os pés não saem do lugar nem do plano.
+   */
+  private sway(i: number, e: number[], step: number, leg: number) {
+    const go = this.stride[i], phase = ((this.walked[i] / WALK.stride) % 1) * Math.PI * 2;
+    e[13] -= e[5] * leg * (1 - Math.cos(step));
+    const roll = -Math.cos(phase) * SWAY.roll * go + Math.max(-1, Math.min(1, Math.sin(gaitTime * 0.55 + i * 2.4) * 2.2)) * SWAY.idle * (1 - go), lean = SWAY.lean * go;
+    for (let k = 4; k < 7; k++) e[k] += e[k + 4] * roll + e[k - 4] * lean;
+  }
+
   /** Pose da instância i: `graze` abaixa a cabeça (rad); o passo sai do que ela andou desde o quadro anterior. */
   private pose(i: number, e: number[], graze: number) {
     const a = this.mesh.instanceMatrix.array as Float32Array, o = i * 16;
@@ -168,12 +188,14 @@ export class AnimPool {
       const size = Math.hypot(e[0], e[2]) || 1, d = Math.hypot(e[12] - a[o + 12], e[14] - a[o + 14]);
       // Salto de lugar (o lote mudou de dono, a rota recomeçou) não é passo.
       const went = d < 0.12 && i < this.count ? d / size : 0;
-      this.walked[i] = (this.walked[i] ?? 0) + went;
+      // Cada um começa num ponto do passo: com todos no mesmo, quem sai junto marcha em coro.
+      this.walked[i] = (this.walked[i] ?? ('leg' in this.gait ? Math.random() * this.gait.stride : 0)) + went;
       if ('radius' in this.gait) step = this.walked[i] / this.gait.radius;
       else {
         const goal = gaitDt > 0 ? Math.min(1, went / gaitDt / 0.012) : this.stride[i] ?? 0;
         this.stride[i] = (this.stride[i] ?? 0) + (goal - (this.stride[i] ?? 0)) * (1 - Math.exp(-gaitDt * 7));
         step = Math.sin((this.walked[i] / this.gait.stride) * Math.PI * 2) * this.gait.swing * this.stride[i];
+        if (this.gait.leg) this.sway(i, e, step, this.gait.leg);
       }
     }
     const pose = this.mesh.geometry.getAttribute('iPose').array as Float32Array, k = i * 4;
@@ -387,6 +409,8 @@ const FOLK_MAX = 120;
 /** Teto de pastores e lavadeiras (`Idler`). */
 const IDLER_MAX = 80;
 /** Locomotiva a vapor: um rolo de fumaça a cada tanto, na altura da chaminé e um pouco à frente do meio. */
+/** Quanto a mais as figuras crescem com a ilha inteira na tela (fração do crescimento de cada uma), e de quanto em quanto a roda solta poeira (s). */
+const FAR_GROW = 0.65, DUST_EVERY = 0.34;
 const STEAM_PUFF = 0.8, STEAM_Y = figures ? 0.13 : 0.07, STEAM_X = figures ? 0.062 : 0.03;
 /** Parada da carroça ou do trem em cada mercado, em segundos. */
 const MARKET_STOP = 0.8;
@@ -749,7 +773,9 @@ export class Life {
   /** Respingo quando um peixe sai ou volta para a água (o World desenha as gotas). */
   onSplash: (x: number, z: number) => void = () => {};
   /** Fumaça da locomotiva do easter egg (o World solta o rolo de fumaça). */
-  onSmoke: (x: number, y: number, z: number) => void = () => {};
+  onSmoke: (x: number, y: number, z: number, k?: number) => void = () => {};
+  /** Poeira da roda, no tamanho `k`. */
+  onDust: (x: number, y: number, z: number, k: number) => void = () => {};
   /** Moeda na parada do mercado: o World solta as faíscas. */
   onTrade: (x: number, z: number) => void = () => {};
   /** Batedor do começo da partida: vai do Centro até a beira, olha o sítio e volta. */
@@ -789,6 +815,7 @@ export class Life {
         })
       : null;
     if (this.town) this.town.day = townDay;
+    if (this.town) this.town.easy = easyGait;
     const { town } = this;
     this.tow = town && townTrade
       ? new TowPath({
@@ -1344,18 +1371,18 @@ export class Life {
         let guard = 0;
         while (m.t >= 1 && guard++ < 4) this.advance(m);
       }
-      let lane = train ? 0 : m.boat ? LANE.boat : LANE.cart;
-      // Perto da barca puxada a cavalo, o barco passa pelo lado da água: a corda está do outro.
-      const by = m.boat ? this.tow?.near(m.x, m.z, 0.7) : null;
-      if (by) {
-        const away = -Math.sin(m.aim) * by.bx + Math.cos(m.aim) * by.bz > 0 ? -1 : 1, d = away * LANE.tow - m.side, { town } = this;
-        // Se ali já é margem ou ilhota, passa rente, na mão de sempre.
-        const wet = town?.grid(m.tile)?.shore(...town.local(m.tile, m.x - Math.sin(m.aim) * d, m.z + Math.cos(m.aim) * d)) ?? -1;
-        lane = away * (wet < -0.045 ? LANE.tow : LANE.boat);
-      }
-      // Quem está parado ou devagar também abre passagem para ela.
-      m.side += (lane - m.side) * (1 - Math.exp(-dt * Math.max(m.pace, by ? 0.4 : 0) * 1.4));
     }
+    let lane = train ? 0 : m.boat ? LANE.boat : LANE.cart;
+    // Perto da barca puxada a cavalo, o barco passa pelo lado da água: a corda está do outro.
+    const by = m.boat ? this.tow?.near(m.x, m.z, 0.7) : null;
+    if (by) {
+      const away = -Math.sin(m.aim) * by.bx + Math.cos(m.aim) * by.bz > 0 ? -1 : 1, d = away * LANE.tow - m.side, { town } = this;
+      // Se ali já é margem ou ilhota, passa rente, na mão de sempre.
+      const wet = town?.grid(m.tile)?.shore(...town.local(m.tile, m.x - Math.sin(m.aim) * d, m.z + Math.cos(m.aim) * d)) ?? -1;
+      lane = away * (wet < -0.045 ? LANE.tow : LANE.boat);
+    }
+    // Quem está parado, devagar ou à espera de dar a volta também abre passagem para ela.
+    m.side += (lane - m.side) * (1 - Math.exp(-dt * Math.max(m.pace, by ? 0.4 : 0) * 1.4));
   }
 
   /** Fim da festa dos moinhos (tempo do mundo); antes disso as pás marcadas ficam paradas na posição de alegria. */
@@ -1393,6 +1420,7 @@ export class Life {
   update(dt: number, distance = 10) {
     this.time += dt;
     gaitDt = dt;
+    gaitTime = this.time;
     this.near = distance;
     for (const p of this.pools.values()) if (p.figure) selectDetail(p.mesh.geometry, distance);
     // Pás e rodas.
@@ -1537,7 +1565,12 @@ export class Life {
    * voltam à proporção das casas. `most` = quanto a mais com a câmera longe.
    */
   private grow(most: number) {
-    return figures ? 1 + most * (livelyBoard ? smooth01(3.5, 12, this.near) : smooth01(5, 14, this.near)) : 1;
+    return figures ? 1 + most * (livelyBoard ? smooth01(3.5, 12, this.near) + (easyGait ? FAR_GROW * smooth01(12, 26, this.near) : 0) : smooth01(5, 14, this.near)) : 1;
+  }
+
+  /** Tamanho do vapor e da poeira: maiores com a câmera longe, para continuarem à vista. */
+  private airy() {
+    return easyGait ? 1 + 1.3 * smooth01(5, 16, this.near) : 1;
   }
 
   /** Os bichos em marcha, no lote do kit deles, depois dos do pasto. */
@@ -1775,7 +1808,10 @@ export class Life {
         }
         const x = w.x - Math.sin(w.heading) * w.side, z = w.z + Math.cos(w.heading) * w.side, k1 = s * w.vis, beat = t + w.beat;
         const work = w.phase === 'la' && w.wait > 0 && !w.talk;
-        q4.setFromAxisAngle(UP, -w.heading);
+        // Quem espera olha em volta, sem pressa.
+        const look = this.town!.easy && w.wait > 0 && !w.talk && !work ? 0.4 * Math.max(-1, Math.min(1, Math.sin(beat * 0.41) * 2.5)) + 0.25 * Math.sin(beat * 0.17) : 0;
+        w.look += (look - w.look) * (1 - Math.exp(-gaitDt * 2.5));
+        q4.setFromAxisAngle(UP, -w.heading - w.look);
         // Quem conversa gesticula; quem capina curva o corpo; quem corta lenha dá o golpe e descansa.
         const hop = this.town!.cheering(w) ? 0.012 * Math.abs(Math.sin(beat * 5)) : 0;
         const nod = w.talk ? 1 - 0.05 * Math.max(0, Math.sin(beat * 3.1)) : work && kit === 'folk:hoe' ? 1 - 0.15 * Math.max(0, Math.sin(beat * 1.6)) : 1;
@@ -2141,6 +2177,7 @@ export class Life {
       (WAKES.array[i] as THREE.Vector4).set(m.x, m.z, Math.cos(m.heading) * m.wake, Math.sin(m.heading) * m.wake);
     }
     WAKE_N.value = n;
+    WAKE_K.value = easyGait ? this.grow(BOAT_GROW) * (1 + 0.5 * smooth01(5, 14, this.near)) : 1;
   }
 
   /** Começa a moeda desta visita. Uma vez por peça: o meio da passagem ou o beco. */
@@ -2338,11 +2375,20 @@ export class Life {
       if (pitch) m4.multiply(m4b.makeRotationZ(pitch));
       head?.set(hi++, m4, this.beast);
       // A locomotiva a vapor solta fumaça enquanto anda (só de perto, como os aldeões: de longe o rolo é menor que um pixel).
-      if (th.vehicle === 'steam' && this.fineNear && m.wait <= 0) {
+      if (th.vehicle === 'steam' && (this.fineNear || (easyGait && this.folkNear)) && m.wait <= 0) {
         m.puff = (m.puff ?? Math.random() * STEAM_PUFF) - dt;
         if (m.puff <= 0) {
           m.puff = STEAM_PUFF;
-          this.onSmoke(m.x + Math.cos(m.heading) * STEAM_X * cs, roadY + STEAM_Y * cs + this.roadLift(m.x, m.z), m.z + Math.sin(m.heading) * STEAM_X * cs);
+          this.onSmoke(m.x + Math.cos(m.heading) * STEAM_X * cs, roadY + STEAM_Y * cs + this.roadLift(m.x, m.z), m.z + Math.sin(m.heading) * STEAM_X * cs, this.airy());
+        }
+      }
+      // A roda levanta poeira na estrada de terra: de longe é o rastro que mostra a carroça andando.
+      if (easyGait && !this.onRails() && m.wait <= 0 && m.pace > 0.4) {
+        m.puff = (m.puff ?? Math.random() * DUST_EVERY) - dt;
+        if (m.puff <= 0) {
+          m.puff = DUST_EVERY;
+          const back = 0.07 * cs, dx = m.x - Math.cos(m.heading) * back, dz = m.z - Math.sin(m.heading) * back;
+          this.onDust(dx, roadY + this.roadLift(dx, dz), dz, this.airy() * 1.15);
         }
       }
       for (let k = 1; k <= cars; k++) {

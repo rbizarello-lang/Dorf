@@ -51,3 +51,5 @@ export const livelyBoard = on('vida');
 export const townDay = livelyBoard && on('vida', 'leva1');
 /** Leva 3 (`tow.ts`, `trade.ts`): a barca puxada a cavalo e os ofícios em cadeia dos temas que os pedem. `?vida=leva2` fica nas duas primeiras. */
 export const townTrade = townDay && on('vida', 'leva2');
+/** Passo natural: a gente ganha e perde velocidade, freia na curva, dá passagem e balança o corpo. `?vida=leva3` fica sem isso. */
+export const easyGait = townTrade && on('vida', 'leva3');
