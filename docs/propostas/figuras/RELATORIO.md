@@ -108,5 +108,5 @@ num cano. O galho com cotovelo eram dois tubos soltos, com degrau na emenda.
 - `bole` com `fork: true`: o tronco engrossa sob a forquilha e fecha num ombro. Vale nas 23 espécies com forquilha à vista.
 - As raízes saem finas de dentro da casca, sem ponta cortada. No sorveiro os ramos nasciam acima do fim do tronco.
 - Os tetos por árvore seguem (900, 260 e 110). No nível de longe só mudam a grossura e a ponta de alguns
-  braços. Custo com 300 peças na Holanda, somado às bagas e às plantas do quadro: 3,06 milhões de triângulos de perto (os troncos são
+  braços. Custo com 300 peças na Holanda, somado às bagas e às plantas do quadro: 2,98 milhões de triângulos de perto (os troncos são
   11 mil deles) e 1,56 milhão no mapa inteiro, igual a antes.
