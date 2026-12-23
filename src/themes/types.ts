@@ -868,7 +868,9 @@ export interface Theme {
    * buracos de pesca são poucos (`holes` é a chance de um talhão sem tenda ganhar um, com o pescador ao lado) e ficam em volta das
    * tendas. Sem o campo, o lago de antes (`glaze`, `rim` e o buraco em cada planta).
    */
-  iceFields?: { deep: string; milk: string; snow: string; holes?: number };
+  iceFields?: { deep: string; milk: string; snow: string; shore?: string; holes?: number };
+  /** As cores do gelo de antes da segunda rodada (`?lago=base`). */
+  lakeBefore?: Partial<Theme>;
   /**
    * Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. `bergerie` é o aprisco de pedra do mas provençal,
    * `gambrel` o celeiro vermelho de telhado de duas inclinações da Nova Inglaterra e `ahir` o depósito escavado num morrote de
@@ -1043,6 +1045,16 @@ export interface Theme {
     rock?: string;
     /** Mata (essa cor, em facetas) no alto da serra em vez de neve: o chapadão de rocha com a mata no topo. */
     crown?: string;
+    /**
+     * Família da serra das peças ('serra' sem `granite`; `render/serra.ts`): 'alpina' (crista longa de vários cumes, com calhas), 'mesa'
+     * (chapada de paredão e topo plano), 'cuesta' (crista de calcário, encosta de um lado e paredão do outro), 'velha' (lombadas
+     * redondas) e 'pilares' (torres de pedra em tinta). Omitido = o maciço único de antes, que `?macico=base` também traz.
+     */
+    form?: 'alpina' | 'mesa' | 'cuesta' | 'velha' | 'pilares';
+    /** Com `form` e sem `snow`: mata nos topos da serra, em dois tons, com a borda recortada pelo material. */
+    canopy?: [string, string];
+    /** Cor da rocha de antes de `form`, para `?macico=base`. */
+    before?: { rock: string };
     /** Névoa de pintura em tinta no pé das serras: a rocha desbota para esta cor a partir da base (omitir = rocha cheia até o chão). */
     mist?: string;
     /** Serras mais altas e estreitas (multiplica a altura; a largura cai na raiz): picos de tinta. Padrão 1. */
