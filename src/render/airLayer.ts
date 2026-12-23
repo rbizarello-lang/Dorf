@@ -1,12 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, exp, float, floor, fract, length, mix, mod, normalize, positionGeometry, positionPrevious, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, dot } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, fract, length, max, mix, normalize, positionGeometry, positionPrevious, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, dot } from 'three/tsl';
 import { mulberry32 } from '../core/rng';
 import { WIND_FREQ, WIND_SPEED } from '../core/worldRhythm';
 import type { OwnWeather } from '../themes/types';
 import { AR, FRONT, FRONTS, rainAtCpu, type FrontKind } from './front';
 import { FX } from './fx';
 import { U, noiseTex } from './materials';
-import { PLUME, bakePlume } from './plumeBake';
 
 // O que a frente e o vento põem no ar (`?ar=`, ver front.ts): véus de chuva, neve, areia ou neblina, o arco-íris depois da chuva e a
 // fumaça em coluna das chaminés. Um draw call por malha, só com ela à vista; tudo anda no shader, pelo tempo do mundo.
@@ -43,6 +42,8 @@ const COLORS: Record<FrontKind, Required<Omit<OwnWeather, 'kind'>>> = {
 };
 /** Fileiras de véus na largura da frente e o máximo de colunas ao longo dela. */
 const VEIL_ROWS = 5, VEIL_COLS = 18;
+/** Volutas por chaminé e a vida de cada uma, em segundos do mundo. */
+const PUFFS = 11, PUFF_LIFE = 6.5;
 
 export class AirLayer {
   readonly group = new THREE.Group();
@@ -134,43 +135,68 @@ export class AirLayer {
     return mesh(g, m, 1);
   }
 
-  /** Uma coluna por chaminé acesa: cartão dobrado pelo vento, com a folha de quadros calculada na abertura. */
+  /**
+   * Uma coluna por chaminé acesa: volutas em fila que saem da boca, sobem, derivam com o vento, crescem e se desfazem. São cartões virados
+   * para a câmera ao longo de um caminho no espaço: um cartão só, em pé, encurtava visto de cima e virava um cone branco no telhado.
+   */
   private columns() {
-    const { w, h, cols, rows } = PLUME, frames = cols * rows;
-    const tex = new THREE.DataTexture(bakePlume(), cols * w, rows * h, THREE.RGBAFormat);
-    tex.magFilter = tex.minFilter = THREE.LinearFilter;
-    tex.needsUpdate = true;
-    const g = strips(1, 1, 10, { aC: 4 });
+    const g = strips(1, 1, 1, { aC: 4 });
+    // No lugar do plano, uma fila de cartões: quatro cantos por voluta e o lugar dela na fila em `z`.
+    const pos = new Float32Array(PUFFS * 12), quv = new Float32Array(PUFFS * 8), idx: number[] = [];
+    for (let i = 0; i < PUFFS; i++) {
+      for (let c = 0; c < 4; c++) {
+        pos.set([(c & 1) - 0.5, (c >> 1) - 0.5, i / PUFFS], (i * 4 + c) * 3);
+        quv.set([c & 1, c >> 1], (i * 4 + c) * 2);
+      }
+      idx.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2);
+    }
+    g.setIndex(idx);
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(quv, 2));
     g.instanceCount = 0;
     const a = attribute('aC', 'vec4');
     const m = soft();
     m.fog = true;
-    const size = float(1).add(fract(a.w.mul(7.3)).mul(0.6)).mul(0.56);
-    const at = (drift: N) => {
-      const y = positionGeometry.y.add(0.5);
+    const size = fract(a.w.mul(7.3)).mul(0.34).add(0.56);
+    // Sorteio da voluta e a idade dela, de 0 (na boca) a 1 (desfeita).
+    const dice = fract(positionGeometry.z.mul(37.7).add(a.w.mul(91.3)));
+    const ageAt = (t: N): N => fract(t.div(PUFF_LIFE).add(positionGeometry.z).add(a.w.mul(13)));
+    const wideAt = (k: N) => mix(0.09, 0.5, k.pow(0.85)).mul(dice.mul(0.2).add(0.9)).mul(size);
+    const at = (k: N, drift: N) => {
       const gu = smoothstep(0.3, 0.7, gust(a.xz, drift));
-      const bend = y.pow(1.7).mul(gu.mul(0.34).add(0.08)).mul(size);
-      const p = a.xyz.add(vec3(U.wind.x, 0, U.wind.y).mul(bend)).add(vec3(0, y.mul(size).mul(0.72).mul(gu.mul(-0.28).add(1)).sub(0.015), 0));
-      return p.add(vec3(FX.right.x, 0, FX.right.z).normalize().mul(positionGeometry.x.mul(0.36).mul(size)));
+      const rise = k.pow(1.2).mul(gu.mul(-0.3).add(0.78));
+      const bend = k.pow(1.35).mul(gu.mul(0.5).add(0.22));
+      const curl = sin(k.mul(5).add(dice.mul(6.28))).mul(k).mul(0.06);
+      // Nasce um pouco dentro da boca, e a beira da chaminé corta o pé da primeira voluta.
+      const c = a.xyz.sub(vec3(0, 0.01, 0)).add(vec3(bend.mul(U.wind.x).add(curl.mul(U.wind.y)), rise, bend.mul(U.wind.y).sub(curl.mul(U.wind.x))).mul(size));
+      return c.add(FX.right.mul(positionGeometry.x.mul(wideAt(k)))).add(FX.up.mul(positionGeometry.y.mul(wideAt(k))));
     };
     m.positionNode = Fn(() => {
-      positionPrevious.assign(at(U.windDrift.sub(U.wind.mul(U.dt))));
-      return at(U.windDrift);
+      const k = ageAt(U.time);
+      // A voluta que acabou de voltar à boca não tem quadro anterior: sem o piso em zero, o TRAA a buscaria no alto da coluna.
+      positionPrevious.assign(at(max(k.sub(U.dt.div(PUFF_LIFE)), 0), U.windDrift.sub(U.wind.mul(U.dt))));
+      return at(k, U.windDrift);
     })();
-    const f = U.time.mul(7).add(a.w.mul(frames * 5));
-    const read = (i: N) => {
-      const k = mod(i, frames);
-      const cell = vec2(mod(k, cols), floor(k.div(cols)));
-      return texture(tex, cell.add(uv().mul(vec2((w - 1) / w, (h - 1) / h)).add(vec2(0.5 / w, 0.5 / h))).div(vec2(cols, rows)));
-    };
-    const s = mix(read(floor(f)), read(floor(f).add(1)), fract(f));
-    // Luz: o sol pela esquerda, pela direita ou por cima conforme o rumo dele na tela, mais o céu.
-    const across = dot(normalize(U.sunDir), FX.right).mul(0.5).add(0.5);
-    const sun = mix(s.r, s.g, across).mul(0.75).add(s.b.mul(0.4));
-    m.colorNode = (this.smokeColor as N).mul((FX.ambient as N).mul(0.52).add((U.sun as N).mul(sun).mul(float(1).sub(U.night.mul(0.75))).mul(0.5)));
+    const age = ageAt(U.time).toVarying() as N;
+    // O ruído segue de uma voluta para a vizinha: cada uma é um disco macio, e o desenho (rolos, vãos, farrapos) é o da coluna. Com recorte
+    // próprio elas se leem como bolhas. Ele fica preso à voluta: multiplicado pelo tempo no plano da tela, ferveria quando a câmera gira.
+    const onScreen = (v: N) => vec2(dot(v, FX.right), dot(v, FX.up));
+    const q = positionGeometry.xy.mul(wideAt(ageAt(U.time))).add(onScreen(vec3(U.wind.x.mul(0.3), 0.5, U.wind.y.mul(0.3))).mul(positionGeometry.z)).toVarying() as N;
+    const puffy = (p: N): N => texture(noiseTex, p.mul(0.62).add(a.w)).g.mul(0.6).add(texture(noiseTex, p.mul(1.9).add(a.w.mul(3.1))).g.mul(0.4));
+    const here = puffy(q), young = float(1).sub(smoothstep(0.06, 0.24, age));
+    // Perto da boca há uma ou duas volutas sobrepostas, no alto há cinco: as novas são mais cheias, senão a coluna parece solta da chaminé.
+    const disc = float(1).sub(smoothstep(young.mul(0.1), 1, length(uv().sub(0.5)).mul(2)));
+    // Luz: o lado de cada rolo virado para o sol (na tela) clareia, o outro escurece.
+    const sunward = onScreen(normalize(U.sunDir));
+    const sun = here.sub(puffy(q.add(sunward.mul(0.05)))).mul(4).add(0.55).clamp(0.12, 1);
+    m.colorNode = (this.smokeColor as N).mul((FX.ambient as N).mul(0.44).add((U.sun as N).mul(sun).mul(float(1).sub(U.night.mul(0.75))).mul(0.5)));
     // Quantas chaminés estão acesas: mais no frio e à noite.
     const lit = smoothstep(0, 0.08, this.share.sub(fract(a.w.mul(3.7))));
-    m.opacityNode = s.a.mul(lit).mul(0.6).mul(float(1).sub(exp(uv().y.mul(-60))));
+    // Na boca a fumaça sai cheia; com a idade só sobra o miolo dos rolos, e a coluna se desfaz em farrapos.
+    const worn = age.mul(0.32).add(0.2), body = mix(float(0.8), here, smoothstep(0.1, 0.5, age));
+    // De cima a coluna encurta na tela e as volutas se empilham umas sobre as outras: cada uma fica mais rala, na medida em que encurta.
+    const stacked = mix(0.42, 1, smoothstep(0.15, 0.85, (FX.up as N).y));
+    m.opacityNode = disc.mul(stacked).mul(smoothstep(worn, worn.add(0.42), body)).mul(smoothstep(0, 0.03, age)).mul(float(1).sub(age).pow(1.1)).mul(lit).mul(young.mul(0.12).add(0.46));
     return mesh(g, m, 2);
   }
 
@@ -188,6 +214,13 @@ export class AirLayer {
     a.needsUpdate = true;
     g.instanceCount = n;
     this.plume.visible = n > 0;
+  }
+
+  /** A i-ésima chaminé acesa (gancho `__chamine`): o lugar no mundo. */
+  litChimney(i: number) {
+    const g = this.plume?.geometry as THREE.InstancedBufferGeometry | undefined, a = g?.getAttribute('aC');
+    for (let k = 0; a && k < g!.instanceCount; k++) if (this.share.value - ((a.getW(k) * 3.7) % 1) > 0.08 && i-- === 0) return [a.getX(k), a.getY(k), a.getZ(k)];
+    return null;
   }
 
   setIsle(x: number, z: number, r: number) {

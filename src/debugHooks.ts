@@ -68,6 +68,7 @@ export interface DebugWindow {
   __site?: (zoom?: number) => string | null;
   __relief?: (i?: number, zoom?: number, frente?: boolean) => string | null;
   __cordada?: (i?: number, idade?: number, zoom?: number) => unknown;
+  __chamine?: (i?: number, zoom?: number, tilt?: number) => number[] | null;
   __cordadaPose?: (i?: number) => unknown;
   __bridge?: (i?: number, zoom?: number) => number | null;
   __step?: (kind?: 'rail' | 'water' | 'field', i?: number, zoom?: number) => unknown;
@@ -556,6 +557,15 @@ export function installDebugHooks(ctx: DebugCtx) {
     world.rig.target.set(h.x, h.y, h.z);
     if (zoom) world.rig.dist = world.rig.goalDist = zoom;
     return h;
+  };
+  dbg.__chamine = (i = 0, zoom = 4, tilt = 0) => {
+    const c = world.air?.litChimney(i);
+    if (!c) return null;
+    world.rig.goal.set(c[0], 0, c[2]);
+    world.rig.target.copy(world.rig.goal);
+    world.rig.dist = world.rig.goalDist = zoom;
+    world.rig.tilt = world.rig.goalTilt = world.rig.clampTilt(tilt);
+    return c;
   };
   dbg.__cordadaPose = (i = -1) => world.life.ropePose(i);
   // Ponte: centraliza na i-ésima ponte assentada e devolve o giro dela (capturas da ponte e do mastro baixando).

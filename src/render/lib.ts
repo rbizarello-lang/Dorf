@@ -2778,7 +2778,7 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
     case 'oliveira-ancia':
     case 'carvalho-ancia':
     case 'cinar-ancia':
-      return anc.anciaGeometry(PRIMS, kit_);
+      return anc.ANCIA_LEAF[kit_] ? crownVol(anc.anciaGeometry(PRIMS, kit_)) : anc.anciaGeometry(PRIMS, kit_);
   }
 }
 
@@ -3729,11 +3729,16 @@ export class Lib {
   wonderSize = { h: 0.4, w: 0.4 };
   /** Era das casas nos pools e, por tipo de casa, a altura da chaminé dela sobre a do tema (fumaça). */
   era = 0;
-  chimScale: number[] = [];
+  private chimScale: number[] = [];
   /** Por era e tipo de casa: a parede e o telhado de sempre (com o acabamento de perto) e a casa leve de longe (A8). */
   private eraGeos: { wall: THREE.BufferGeometry; roof: THREE.BufferGeometry; farWall: THREE.BufferGeometry; farRoof: THREE.BufferGeometry; chimY: number }[][] = [];
   /** A casa leve da era atual, por chave (`wall:i`, `roof:i`): `lodGeo(k, 2)` a entrega junto com as árvores leves (`CloseTrees.setFarTrees`). */
   private houseFar = new Map<string, THREE.BufferGeometry>();
+
+  /** A boca da chaminé `i` da lista (`TileBuild.chimneys`) na era atual: só a altura da casa muda, nunca a do morro ou do piso dela. */
+  chimTop(list: readonly number[], i: number) {
+    return list[i + 1] + list[i + 4] * ((this.chimScale[list[i + 3]] ?? 1) - 1);
+  }
 
   /** Casas na era `era`: troca as geometrias `wall:i` e `roof:i` e devolve as chaves trocadas. */
   setEra(era: number) {
@@ -4156,6 +4161,9 @@ export class Lib {
     if (key === 'fire') return this.mats.fire;
     if (key === 'tree:crystal') return this.mats.crystal;
     if (key.startsWith('tree:')) return EVERGREEN.has(key.slice(5)) ? this.mats.evergreen : this.mats.foliage;
+    // A copa das árvores anciãs é a da mata: folhagem pintada, vento nas pontas e a estação (o freixo nu fica com os esculpidos).
+    const leaf = key.endsWith('-ancia') ? anc.ANCIA_LEAF[key.slice(4) as keyof typeof anc.ANCIA_LEAF] : undefined;
+    if (leaf) return this.mats[leaf];
     if (key === 'bush') return this.mats.foliage;
     if (key === 'crop:icefield' || key === 'icehole') return this.mats.ice;
     if (this.restCrop && key.startsWith(this.restCrop)) return this.mats.cropRest;
