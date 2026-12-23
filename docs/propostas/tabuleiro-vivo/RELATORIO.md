@@ -2,8 +2,8 @@
 
 Pedido do Roger (22/12/2026): "movimentação de pessoas, animais e veículos; tornar rico o cenário, complexo, interessante". Avaliação com sete propostas em https://claude.ai/artifact/5683HwaWEAa8AiLxh2E2Gy. Escolha dele no mesmo dia: "Tudo, em três levas", cada leva com uma chave de volta e com o sim dele antes de publicar.
 
-- **Leva 1:** ruas cheias, viagens com destino e rebanho em marcha (este relatório).
-- **Leva 2:** o dia da vila e o mundo que responde à jogada.
+- **Leva 1:** ruas cheias, viagens com destino e rebanho em marcha (na `main` desde 23/12/2026, PR #303).
+- **Leva 2:** o dia da vila e o mundo que responde à jogada (abaixo).
 - **Leva 3:** ofícios em cadeia e as cenas de cada lugar, a começar pela Holanda.
 
 ## Leva 1
@@ -32,3 +32,25 @@ A primeira revisão do PR #303 achou cinco defeitos que o teste não pegava (bar
 ### Como ver
 
 `?vida=base` (ou `#vida=base`) devolve o movimento de antes. Capturas: `__elenco(40)` enche a rua, `__morador(i, zoom)` e `__rebanho(i, zoom)` levam a câmera até alguém.
+
+## Leva 2
+
+### O que mudou
+
+- **O dia da vila.** De manhã, mais da metade de quem está fora trabalha na lavoura, no cais e na mata. Ao meio-dia há feira na praça, na banca ou no prado à beira das casas, com umas 25 a 35 pessoas. À tarde a lida termina; ao entardecer a gente volta para casa com lanterna acesa; de noite só o vigia faz a ronda. A estação muda o elenco: colheita no outono, lenha no inverno, cais no verão.
+- **Chuva, neve e areia** esvaziam a rua só onde passam: a frente (PR #301) atravessa o mapa, a gente corre para casa quando ela chega e volta a sair atrás dela. Na neblina ninguém se recolhe.
+- **O mundo responde.** Quem está perto para e olha a peça que pousa, e o encaixe que rende festa dá pulinhos. Galinhas e bichos soltos se afastam. Peça com estrada que sai do mapa traz viajantes, que vão se hospedar.
+- **Acompanhar alguém.** Clique ou toque numa pessoa, num rebanho, barco ou carroça e a câmera anda com ele. Arrastar o mapa solta.
+- **Ressalvas da leva 1.** O portal da estrada deixa passar pelo vão; o barco não dá mais o tranco na meia-volta (limite do teste de 0,08 para 0,03 por quadro); quem está parado acompanha o chão que muda de altura; bicho não descansa mais encostado em mureta.
+
+### Como foi conferido
+
+`tests/town-day.ts` percorre o dia em partidas de 61 peças (três temas no `npm test`, os nove com `TOWN_THEME`): parte na lida de manhã, feira cheia, lida que acaba à tarde, lanternas, rua vazia de noite e na chuva, quem olha e quem não olha a peça, viajantes, portal. Os números medidos nos nove temas: 112 a 138 pessoas fora de manhã, 52 a 65% na lida; feira de 23 a 36 (13 no pior caso de 20 sorteios); 81 a 104 lanternas; de noite até 4 atrasados; na chuva, de cerca de 130 para até 5; com chuva em meia vila, só essa metade se recolhe. `tests/town.ts` continua valendo, e o clique e o toque que seguem a figura foram conferidos no navegador.
+
+### O que ficou de fora
+
+- A hora do jogo só muda pelo botão: o dia não corre sozinho.
+- Não foi medido em placa de vídeo: `vida=leva1` está na série `?bench=chaves` e no `ROTEIRO-RTX.md`.
+- As feiras em rua estreita ficam em parte escondidas pelos telhados, conforme o ângulo da câmera.
+
+`?vida=leva1` volta à leva 1. Capturas: `__elenco(8)` algumas vezes e `__feira(6)`.

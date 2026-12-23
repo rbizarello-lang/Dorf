@@ -4081,16 +4081,18 @@ export class Lib {
     return this.geos.get(key) ?? null;
   }
 
-  private feet = new WeakMap<THREE.BufferGeometry, Foot>();
-  /** Pegada do kit na altura das pernas de quem passa (`walkGrid.ts`): copa alta e telhado não barram ninguém. */
-  foot(key: string): Foot {
+  private feet = [-1, 0, 1].map(() => new WeakMap<THREE.BufferGeometry, Foot>());
+  /** Pegada do kit na altura das pernas de quem passa (`walkGrid.ts`): copa alta e telhado não barram ninguém. `side` mede só um lado do meio (os pilares de um portal). */
+  foot(key: string, side: -1 | 0 | 1 = 0): Foot {
     const geo = this.geo(key);
     if (!geo) return null;
-    let f = this.feet.get(geo);
+    const feet = this.feet[side + 1];
+    let f = feet.get(geo);
     if (f === undefined) {
       // Pelos triângulos cortados na faixa, não pelos vértices: um tronco liso só tem vértices no pé e na copa.
       const p = geo.getAttribute('position'), idx = geo.index, b = [Infinity, -Infinity, Infinity, -Infinity];
       const grow = (x: number, z: number) => {
+        if (x * side < 0) return;
         b[0] = Math.min(b[0], x);
         b[1] = Math.max(b[1], x);
         b[2] = Math.min(b[2], z);
@@ -4104,7 +4106,7 @@ export class Lib {
           grow(p.getX(u) + (p.getX(v) - p.getX(u)) * f, p.getZ(u) + (p.getZ(v) - p.getZ(u)) * f);
         }
       }
-      this.feet.set(geo, (f = b[1] >= b[0] ? [b[0], b[1], b[2], b[3]] : null));
+      feet.set(geo, (f = b[1] >= b[0] ? [b[0], b[1], b[2], b[3]] : null));
     }
     return f;
   }

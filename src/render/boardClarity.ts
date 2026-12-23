@@ -37,7 +37,7 @@ export const figures = typeof window === 'undefined' || new URLSearchParams(wind
  */
 export const figureColors = typeof window === 'undefined' || ![window.location?.search, window.location?.hash?.slice(1)].some((q) => new URLSearchParams(q).get('bichos') === 'base');
 /** Sem a chave de volta na query nem no hash (lidos aqui: geometrias e materiais nascem antes de o `main.ts` passar o hash à query). */
-const on = (key: string) => typeof window === 'undefined' || ![window.location?.search, window.location?.hash?.slice(1)].some((q) => new URLSearchParams(q).get(key) === 'base');
+const on = (key: string, off = 'base') => typeof window === 'undefined' || ![window.location?.search, window.location?.hash?.slice(1)].some((q) => new URLSearchParams(q).get(key) === off);
 /** Lago congelado com cor, margem, fraturas e neve com sombra (`Theme.iceFields`). `?lago=base` volta ao gelo de antes, sob o véu de neve. */
 export const lakeStudy = on('lago');
 /** Serras por família (`Theme.relief.form`), com neve e mata por pixel e clareira no pé. `?macico=base` volta à serra única de antes. */
@@ -47,3 +47,5 @@ export const massifStudy = on('macico');
  * `#vida=base` volta ao passeio sem destino de antes.
  */
 export const livelyBoard = on('vida');
+/** Leva 2 (`townDay.ts`): a rotina segue a hora, a estação e a chuva, e a vila responde à jogada. `?vida=leva1` fica só com a leva 1. */
+export const townDay = livelyBoard && on('vida', 'leva1');

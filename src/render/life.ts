@@ -3,7 +3,7 @@ import { selectHerdDetail } from './kits/dairyCow';
 import { selectDetail } from './kits/figura';
 import { ROLL, TRAIN } from './kits/veiculos';
 import { packPose } from './materials';
-import { figures, livelyBoard } from './boardClarity';
+import { figures, livelyBoard, townDay } from './boardClarity';
 import { retire } from './retire';
 import { widen } from './updateRange';
 import { CLIMBER_SCALE } from './kits/chamonix';
@@ -288,6 +288,8 @@ interface Animal {
   arc?: number;
   facing?: number;
   graze?: number;
+  /** Assustou-se com uma peça que pousou: foge do ponto por estes segundos. */
+  fright?: { x: number; z: number; t: number };
   returning?: boolean;
   /** Peça (chave) que pôs este item: refazer a peça troca os dela (`dropOwner`). */
   owner?: number;
@@ -425,6 +427,8 @@ const VP0 = { x: 0, z: 0 }, VP1 = { x: 0, z: 0 };
 /** Teto de moradores por peça de vila e no total. */
 const VILLAGER_TILE = 2;
 const VILLAGER_MAX = 60;
+/** Até onde a peça que pousa assusta os bichos do pasto. */
+const SCARE_NEAR = 1.2;
 
 interface Mover {
   boat: boolean;
@@ -463,6 +467,9 @@ interface Mover {
   aim: number;
   side: number;
   pace: number;
+  /** O que falta absorver da meia-volta: o traçado da volta não passa bem pelo mesmo ponto. */
+  jx: number;
+  jz: number;
   /** Segundos atrás de alguém parado: passado um tanto, segue assim mesmo. */
   held: number;
 }
@@ -730,6 +737,8 @@ export class Life {
   /** 1 de dia; vai a 0 em ~1 s quando a noite passa de 0,6 (os aldeões "vão para casa"). */
   private home = 1;
   night = 0;
+  /** 0 a 1: quanto chove, neva ou venta areia num ponto (World: `SkyDriver.wetAt`). */
+  wet: (x: number, z: number) => number = () => 0;
   private board: Board | null = null;
   private theme!: Theme;
   /** Cor dos animais de carroça/caravana (as partes de locomotiva ignoram a tinta). */
@@ -752,8 +761,10 @@ export class Life {
           lift: (x, z) => this.roadLift(x, z),
           low: (x, z) => this.roadLiftBase(x, z),
           has: (kit) => !!this.lib.geo(kit),
+          wet: (x, z) => this.wet(x, z),
         })
       : null;
+    if (this.town) this.town.day = townDay;
   }
 
   /** Chão de uma peça para quem anda a pé (`walkGrid.ts`); null = a peça saiu. */
@@ -1167,7 +1178,7 @@ export class Life {
     const { x, z } = hexToWorld(tile.q, tile.r);
     const roofs = th.houses.flatMap((h) => h.roofs);
     const shirt = folk ? new THREE.Color(Math.random() < 0.5 ? th.ui.accent : roofs[Math.floor(Math.random() * roofs.length)]) : undefined;
-    const m: Mover = { boat, folk, shirt, tile, a, b, t: Math.random() * 0.5, len: 1, route: [], cum: [], speed, wait: 0, halted: false, coin: 0, flash: false, trail: [], x, z, heading: 0, wake: 0, plan: [], stop: null, aim: 0, side: 0, pace: 1, held: 0 };
+    const m: Mover = { boat, folk, shirt, tile, a, b, t: Math.random() * 0.5, len: 1, route: [], cum: [], speed, wait: 0, halted: false, coin: 0, flash: false, trail: [], x, z, heading: 0, wake: 0, plan: [], stop: null, aim: 0, side: 0, pace: 1, held: 0, jx: 0, jz: 0 };
     if (this.town) {
       // Sai por uma borda que leva a algum lugar, quando há uma.
       let plan = this.voyage(tile, b);
@@ -1217,6 +1228,8 @@ export class Life {
 
   /** Meia-volta no lugar: as pontas trocam, o ponto do caminho é o mesmo e a mão passa para o outro lado aos poucos. */
   private turnBack(m: Mover, tip = false) {
+    const was = { x: 0, z: 0 }, now = { x: 0, z: 0 };
+    this.pathPos(m, Math.min(m.t, 1), was);
     [m.a, m.b] = [m.b, m.a];
     m.t = Math.min(1, Math.max(0, 1 - m.t));
     m.side = -m.side;
@@ -1227,6 +1240,9 @@ export class Life {
     // Sem passagem nenhuma (rede de uma peça só): vai até a outra ponta e tenta de novo de lá.
     if (!next) m.stop = 'ponta';
     this.setRoute(m);
+    this.pathPos(m, m.t, now);
+    m.jx += was.x - now.x;
+    m.jz += was.z - now.z;
   }
 
   /** Um passo de barco ou de veículo com destino: para, espera a vez, guarda distância de quem vai à frente e faz a volta devagar. */
@@ -1356,10 +1372,10 @@ export class Life {
         const pen = dairy || (ap.figure && a.key === 'animal');
         const oldX = a.x, oldZ = a.z;
         // A galinha corre da frente de quem passa.
-        const scare = this.town && a.key === 'yard:hen' && this.folkNear && this.town.passing(a.x, a.z, 0.06);
+        const scare = (a.fright && (a.fright.t -= dt) > 0 ? a.fright : (a.fright = undefined)) ?? (this.town && a.key === 'yard:hen' && this.folkNear ? this.town.passing(a.x, a.z, 0.06) : null);
         if (scare) {
           a.pause = 0;
-          a.speed = 0.05;
+          a.speed = 0.05 * Math.min(1, a.reach);
           a.heading += angleDiff(a.heading, Math.atan2(a.z - scare.z, a.x - scare.x)) * Math.min(1, dt * 8);
         } else if (a.pause > 0) {
           a.pause -= dt;
@@ -1426,6 +1442,8 @@ export class Life {
     this.updateMovers(dt);
     if (this.town) {
       this.town.asleep = this.night > 0.6;
+      this.town.dark = this.night > 0.25;
+      this.town.lamps = this.watch;
       this.town.update(dt, this.focus.x, this.focus.z, this.focus.dist, this.folkNear);
     }
     this.updateFish(dt);
@@ -1579,12 +1597,18 @@ export class Life {
     return result;
   }
 
+  /** Leva 2: 1 no seco, 0 debaixo da chuva (quem trabalha parado se abriga enquanto ela passa por ele). */
+  private sheltered(at: THREE.Matrix4) {
+    return townDay ? 1 - THREE.MathUtils.smoothstep(this.wet(at.elements[12], at.elements[14]), 0.3, 0.9) : 1;
+  }
+
   private updateFolk(dt: number) {
     this.home = THREE.MathUtils.clamp(this.home + (this.night > 0.6 ? -dt : dt), 0, 1);
-    const show = this.folkNear && this.home > 0;
+    // Na leva 2 o elenco volta para casa andando: à noite ainda há quem chegue de lanterna.
+    const show = this.folkNear && (this.home > 0 || !!this.town?.day);
     const pools = { 'folk:axe': this.pools.get('folk:axe'), 'folk:hoe': this.pools.get('folk:hoe'), 'folk:sack': this.pools.get('folk:sack') };
     for (const p of Object.values(pools)) if (p) p.mesh.visible = show;
-    for (const k of ['folk:walk', 'folk:basket']) {
+    for (const k of ['folk:walk', 'folk:basket', ...(this.town?.day ? ['folk:watch'] : [])]) {
       const p = this.pools.get(k);
       if (p) p.mesh.visible = show;
     }
@@ -1616,7 +1640,8 @@ export class Life {
         m4.copy(w.base).multiply(m4b.makeTranslation(back ? 0.12 - d : d, walking ? Math.abs(Math.sin((t + w.phase) * 9)) * 0.003 : 0, 0));
         if (back) m4.multiply(m4b.makeRotationY(Math.PI));
       }
-      if (s !== 1) m4.multiply(m4b.makeScale(s, s, s));
+      const k = s * this.sheltered(w.base);
+      if (k !== 1) m4.multiply(m4b.makeScale(k, k, k));
       m4.elements[13] += this.groundRise(m4.elements[12], m4.elements[14]);
       p.set(n[w.key]++, m4, w.color);
     }
@@ -1650,7 +1675,7 @@ export class Life {
       if (p === sack) sack.set(n['folk:sack']++, m4, v.shirt);
       else p.set(vn[v.kit]++, m4, v.shirt);
     }
-    if (this.town) this.drawCast(n, s);
+    if (this.town) this.drawCast(n, this.town.day ? this.grow(FOLK_GROW) : s);
     else for (const k of ['folk:walk', 'folk:basket'] as const) vk[k]?.commit(vn[k]);
     for (const [k, c] of Object.entries(n)) pools[k as keyof typeof n]?.commit(c);
   }
@@ -1659,6 +1684,8 @@ export class Life {
   private drawCast(n: Record<string, number>, s: number) {
     const t = this.time;
     for (const kit of TOWN_KITS) {
+      // Sem a leva 2 a lanterna é só dos vigias (`updateWatch`).
+      if (kit === 'folk:watch' && !this.town!.day) continue;
       const slots = this.town!.slots[kit];
       const p = slots.length ? this.pool(kit) : this.pools.get(kit);
       if (!p) continue;
@@ -1672,8 +1699,9 @@ export class Life {
         const work = w.phase === 'la' && w.wait > 0 && !w.talk;
         q4.setFromAxisAngle(UP, -w.heading);
         // Quem conversa gesticula; quem capina curva o corpo; quem corta lenha dá o golpe e descansa.
+        const hop = this.town!.cheering(w) ? 0.012 * Math.abs(Math.sin(beat * 5)) : 0;
         const nod = w.talk ? 1 - 0.05 * Math.max(0, Math.sin(beat * 3.1)) : work && kit === 'folk:hoe' ? 1 - 0.15 * Math.max(0, Math.sin(beat * 1.6)) : 1;
-        m4.compose(v3.set(x, w.y, z), q4, s3.set(k1, k1 * nod, k1));
+        m4.compose(v3.set(x, w.y + hop, z), q4, s3.set(k1, k1 * nod, k1));
         if (work && kit === 'folk:axe') {
           const cyc = beat % 3.9;
           if (cyc < 2.86) m4.multiply(m4b.makeRotationZ(-0.7 * Math.sin(Math.PI * ((cyc * 1.4) % 1)) ** 2));
@@ -1694,6 +1722,7 @@ export class Life {
   /** Vigias da noite (`Villager.watch`): quando a gente se recolhe (`home` cai), o vigia troca de figura (a de lanterna cresce
    * enquanto a de dia encolhe, no mesmo lugar) e segue a ronda pelas ruas, com o halo da lanterna no chão. Só de perto. */
   private updateWatch() {
+    if (this.town?.day) return this.drawHalos();
     const k = (1 - this.home) * this.grow(FOLK_GROW);
     const on = this.watch && this.folkNear && k > 0 && !!this.lib.geo('folk:watch') && (this.town?.cast ?? this.villagers).some((v) => v.watch);
     const had = this.pools.get('folk:watch');
@@ -1725,6 +1754,23 @@ export class Life {
     halo.count = n;
     halo.instanceMatrix.needsUpdate = true;
     this.watching = n;
+  }
+
+  /** Leva 2: a poça de luz ao pé de cada lanterna do elenco (o vigia e quem volta tarde). */
+  private drawHalos() {
+    const list = this.folkNear && this.watch ? this.town!.slots['folk:watch'] : [];
+    this.watching = 0;
+    if (list.length && !this.halo) this.root.add((this.halo = makeHalo(CAST_MAX * 2)));
+    if (!this.halo) return;
+    const grow = this.grow(FOLK_GROW);
+    for (const w of list) if (w && w.vis > 0.05) {
+      const r = HALO_R * grow * w.vis * (1 + 0.04 * Math.sin(this.time * 5.3 + w.beat * 1.4)), c = Math.cos(w.heading), s = Math.sin(w.heading);
+      m4.compose(v3.set(w.x - s * w.side + c * 0.014, w.y + 0.007, w.z + c * w.side + s * 0.014), q4.identity(), s3.set(r, 1, r));
+      this.halo.setMatrixAt(this.watching++, m4);
+    }
+    this.halo.visible = this.watching > 0;
+    this.halo.count = this.watching;
+    this.halo.instanceMatrix.needsUpdate = true;
   }
   /** Liga os vigias (a luz padrão; `?luz=diorama`, `?luz=base` e `?luzes=base` os tiram). */
   watch = true;
@@ -1768,7 +1814,8 @@ export class Life {
         const a = cyc < 6 / 2.2 ? Math.sin(Math.PI * 2 * cyc * 2.2) : 0;
         m4.copy(w.base).multiply(m4b.makeRotationZ(-0.09 - a * 0.08));
       }
-      if (s !== 1) m4.multiply(m4b.makeScale(s, s, s));
+      const k = w.key.startsWith('folk:') ? s * this.sheltered(w.base) : s;
+      if (k !== 1) m4.multiply(m4b.makeScale(k, k, k));
       m4.elements[13] += this.groundRise(m4.elements[12], m4.elements[14]);
       // A garça pesca de vez em quando; o cão fareja o chão.
       const peck = w.key === 'wade:heron' ? 1.1 * Math.max(0, Math.sin((t + w.phase) * 0.5) - 0.8) * 5 : w.key === 'yard:dog' ? 0.5 * Math.max(0, Math.sin((t + w.phase) * 0.7)) : 0;
@@ -1923,6 +1970,31 @@ export class Life {
     const list: { x: number; z: number; talk: unknown }[] = this.town?.cast ?? this.villagers;
     const v = i < 0 ? list.find((o) => o.talk) : list[i];
     return v ? { x: v.x, z: v.z } : null;
+  }
+
+  /** Uma peça pousou: quem está perto olha (ou festeja, com `joy`), os bichos fogem um pouco e pela estrada nova chega gente. */
+  notice(p: Placed, x: number, z: number, joy: boolean) {
+    if (!this.town?.day) return;
+    this.town.notice(x, z, joy);
+    this.town.landed(p);
+    for (const a of this.animals) if (Math.hypot(a.x - x, a.z - z) < SCARE_NEAR) a.fright = { x, z, t: 0.7 + Math.random() * 0.8 };
+  }
+
+  /** A figura à vista mais perto de um ponto da tela (`far` dá a distância em pixels de um ponto do mundo): quem é e onde está agora. */
+  nearest(far: (x: number, y: number, z: number) => number, reach: number): { name: string; at: () => THREE.Vector3 | null } | null {
+    const { town } = this;
+    if (!town?.day) return null;
+    let best: { name: string; at: () => THREE.Vector3 | null } | null = null, top = reach;
+    const seek = (x: number, y: number, z: number, name: () => string, at: () => THREE.Vector3 | null) => {
+      const d = far(x, y, z);
+      if (d < top) (top = d), (best = { name: name(), at });
+    };
+    const spot = new THREE.Vector3();
+    if (this.folkNear) for (const w of town.cast) if (w.vis > 0.5 && w.phase !== 'casa') seek(w.x, w.y + 0.03, w.z, () => town.nameOf(w), () => (town.cast.includes(w) ? spot.set(w.x, w.y, w.z) : null));
+    for (const o of town.herds) for (const b of [o, ...o.beasts]) seek(b.x, b.y + this.groundRise(b.x, b.z) + 0.02, b.z, () => 'o pastor e o rebanho', () => (town.herds.includes(o) ? spot.set(o.x, o.y, o.z) : null));
+    const { vehicle } = this.theme, cart = vehicle === 'steam' || vehicle === 'maglev' ? 'o trem' : vehicle === 'sled' ? 'o trenó' : vehicle === 'caravan' ? 'a caravana' : vehicle === 'oxcart' ? 'o carro de boi' : 'a carroça';
+    for (const m of this.movers) if (!m.folk) seek(m.x, this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP + 0.04, m.z, () => (m.boat ? 'o barco' : cart), () => (this.movers.includes(m) ? spot.set(m.x, 0, m.z) : null));
+    return best;
   }
 
   /** Posição do i-ésimo rebanho em marcha (o pastor), ou null (capturas: `window.__rebanho`). */
@@ -2113,8 +2185,10 @@ export class Life {
       // Com destino, o casco e a carroça giram devagar para o rumo da via; o trem segue o trilho.
       if (this.town && (m.boat || !this.onRails())) m.heading += angleDiff(m.heading, m.aim) * (1 - Math.exp(-dt * (m.boat ? 1.8 : 3.2)));
       else m.heading = m.aim;
-      m.x = pos.x - Math.sin(m.aim) * m.side;
-      m.z = pos.z + Math.cos(m.aim) * m.side;
+      m.jx *= Math.exp(-dt * 1.2);
+      m.jz *= Math.exp(-dt * 1.2);
+      m.x = pos.x - Math.sin(m.aim) * m.side + m.jx;
+      m.z = pos.z + Math.cos(m.aim) * m.side + m.jz;
       if (m.flash) {
         m.flash = false;
         this.onTrade(m.x, m.z);
