@@ -204,3 +204,17 @@ Tentado e descartado: na Provença, bege quente sem lavanda (igual ao da Nova In
 Sem medida em GPU real nem imagem em WebGPU.
 
 Prancha: `provenca-brasil.jpg` (antes à esquerda: os dois temas de dia e a Provença à noite).
+
+# Leva 8: entorno do Egito e da Nova Inglaterra
+
+23/12/2026. Só cores do entorno, como na leva 7: a ilha, a forma, o sorteio, as regras e os saves ficam iguais. Volta com `?tom=base`.
+
+**Egito.** O deserto marrom-rosado tinha quase o mesmo claro da ilha dourada, e a grade das casas vazias não aparecia de dia. Agora é areia pálida, com traço próprio (`surroundGrid`).
+
+**Nova Inglaterra.** O bege em volta era o mesmo da Provença e do Egito e apagava as copas. Agora é a névoa fria da manhã de outubro, contra a qual o amarelo e o vermelho se destacam. À noite ele escurece mais (`surroundLook.night`), porque a primeira versão ficava mais clara que a de antes atrás da ilha.
+
+Tentado e descartado: no Egito, areia terracota (peso maior que o da ilha) e areia dourada (a mesma cor do prado); na Nova Inglaterra, verde-sálvia claro (lembra o Brasil) e malva (lembra a Capadócia).
+
+Sem medida em GPU real nem imagem em WebGPU.
+
+Prancha: `egito-nova-inglaterra.jpg` (antes à esquerda: os dois temas de dia e a Nova Inglaterra à noite).
