@@ -61,6 +61,17 @@ Pedido do Roger: "movimentação de pessoas, animais e veículos; tornar rico o 
 - **Barcos e veículos (`traffic.ts`, `Life.drive`).** O destino é uma feira, estação, beira de vila ou ponta da rede; ali param de 4 a 12 s. Andam pela direita, esperam quem vai à frente e fazem a volta devagar. Sem passagem para lugar nenhum (rede de uma peça só), vão até a ponta da peça (`TIP`) e tentam outra saída de lá. O trem segue o trilho e anda só um por rede curta.
 - **De longe.** Gente, bichos, barcos e carroças crescem mais com a câmera afastada (`FOLK_GROW` e companhia); o que se lê da ilha inteira é grupo e fila, não a pessoa sozinha.
 
+### O dia da vila e o mundo que responde (leva 2, 23/12/2026)
+
+Padrão ligado; `?vida=leva1` (ou `#vida=leva1`) fica só com a leva 1, e `?vida=base` devolve o de antes das duas. A chave chega ao elenco por `Town.day`.
+
+- **A rotina (`townDay.ts`).** Tabelas por hora do botão de tempo: peso de cada destino, chance de ficar em casa e em quanto tempo quem está fora se recolhe. De manhã a maioria vai trabalhar; à tarde a lida termina; ao entardecer a vila se recolhe, com lanterna, e uma parte pequena segue em visitas (`pause` segura em casa quem ficou); de noite fica a ronda do vigia (`folk:watch`). A estação multiplica os pesos (outono na lavoura, inverno na lenha). A hora do jogo só muda pelo botão, então cada hora pode durar o quanto quem joga quiser: nenhuma rotina pode esvaziar o mapa de dia nem depender de o relógio andar.
+- **Feira.** De dia, uma por vez (`FAIR`: 150 s, com 80 s de intervalo), na banca, no poço, na praça ou no prado à beira das casas: o lugar aberto que mais moradores alcançam a pé (`Town.market`). Reúne umas 25 a 35 pessoas em roda (`ring`), cada uma num lugar. `Town.market` e `Town.welcome` rodam no passo de quem anda (`people`), não nos quadros em que a vida está parada.
+- **Chuva e neve caindo** esvaziam a rua: quem está fora corre para casa, e os trabalhadores das construções também se recolhem (`Life.sheltered`). O tempo é lido por ponto (`SkyDriver.wetAt`), então só se recolhe quem está debaixo da frente, e a rua se esvazia e se enche no rumo dela. Areia e nevasca contam; neblina não.
+- **A peça que pousa.** Quem está por perto para e olha (`Town.notice`); encaixe que rende festa dá uns pulinhos; galinhas e bichos soltos se afastam. Peça com estrada que sai do mapa traz viajantes, que chegam pela ponta dela e vão se hospedar (`landed`, `welcome`), no máximo um grupo a cada 24 s.
+- **Seguir uma figura.** Clique ou toque numa figura sobre peça já posta: a câmera chega perto e anda com ela (`World.follow`), com um aviso de quem é. Arrastar ou enquadrar solta (`stepFollow` compara o destino do rig com o que ele mesmo escreveu), e também jogar uma peça, gravar e `Esc`; roda do mouse, giro e inclinação não soltam (a pinça no toque também arrasta, e por isso solta). Gravando não se segue ninguém: o vídeo é refeito com outro sorteio de gente. Sobre casa vazia o clique continua jogando a peça. Um clique em casa ocupada não fazia nada antes.
+- **Lanternas.** As poças de luz usam o mesmo material do halo (`beam.ts`), num lote só, até `CAST_MAX`.
+
 ## Modo Terra contínua (`terra`, Fase 2)
 
 Regra, números e decisões em `docs/TERRA.md`. Resumo para quem mexe no código:

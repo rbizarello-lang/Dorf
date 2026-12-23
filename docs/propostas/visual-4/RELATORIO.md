@@ -139,3 +139,29 @@ Prancha: `bichos-e-marcos.jpg` (Brasil e Provença, recorte da vista de jogo, an
 - **Pé das montanhas** (`paintedFoot`, `RANGE.footFar`, `RANGE.ring`): o pé dos maciços usa a cor média do entorno pintado e volta ao fundo na mesma distância que ele. Antes ficava um anel claro em volta de cada montanha. Volta com `#campo=base`. Prancha: `pe-das-montanhas.jpg`.
 - **Conserto:** a variação fina do gelo e do arrozal (`fine` e `grain` no material do chão) nascia dentro do ramo das tulipas e lia zero nos outros temas.
 - A relva da falésia da várzea do Egito (leva 3, `floodplain.field`) não tem chave própria.
+
+# Leva 5: Inverno Nórdico visto de longe
+
+22/12/2026. Só cor e luz do tema: forma, sorteio, regras e saves iguais. Volta com `?neve=base` ou `#neve=base` (`Theme.neveBefore`, `restoreSnow`).
+
+**O que estava errado, medido na vista de jogo** (semente 11, 45 peças, de dia, L\* na tela): a neve saía cinza (72), o chão da vila mais escuro (58) e os telhados entre 42 e 51, todos no mesmo azul (b\* de -8 a -10). O véu branco de 36 a 55% sobre cada telhado apagava a cor da telha.
+
+| Trecho | Antes | Agora |
+|---|---|---|
+| neve do prado | 72 | 80 |
+| chão da vila | 58 | 65 |
+| gelo do lago | 56 | 63 |
+| pixels estourados (os três canais acima de 250, no recorte central da captura) | 0,16% | 0,33% |
+
+**O que mudou:**
+
+- **Luz** (`diorama`): sol de 1,15 para 1,7 e luz do céu de 0,85 para 1. A primeira versão usava 1,95 e a revisão achou uma margem de frente para o sol estourada (semente 4, 40 peças); com 1,7 ela guarda a textura. À noite o véu e o `NIGHT_DEEP` não mudam.
+- **Neve do telhado contida** (`Theme.roofSnow`, `roofSnowOn`): de 6 a 30%, diferente de casa para casa. Nenhuma leitura de textura nova. Só o Inverno a liga; o inverno das estações dos outros temas fica como era.
+- **Telhados:** telha avermelhada, telha de barro e turfa cor de palha, no lugar dos grisalhos da leva 2.
+- **Chão da vila** mais claro, para a casa ser o elemento escuro sobre ele.
+
+**Tentado e descartado:** neve em placas de borda dura no telhado. De perto lia como camuflagem, e de longe como ruído.
+
+**Fica com a outra frente:** montanhas e pesca no gelo. A turfa continua verde-oliva escura do lado da sombra. Sem medida em GPU real nem imagem em WebGPU.
+
+Prancha: `inverno.jpg` (antes à esquerda: de dia, de perto e na hora dourada).

@@ -22,7 +22,7 @@ import { THEMES } from '../src/themes/themes';
 const PIECES = Number(process.env.TOWN_N ?? 61), SECONDS = Number(process.env.TOWN_S ?? 60);
 const only = process.env.TOWN_THEME;
 // O elenco é sorteio passageiro (`Math.random`); aqui ele fica fixo para o teste não oscilar.
-Math.random = mulberry32(20261222);
+Math.random = mulberry32(Number(process.env.TOWN_SEED ?? 20261222));
 const lib = new Lib();
 
 /**
@@ -70,7 +70,7 @@ for (const theme of THEMES) {
     const b = buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, continuous: true, center: p.index === 0, eraMark: p.eraMark });
     // Uma cópia para o oráculo e outra para o jogo.
     const make = () => {
-      const g = groundOf(b, p.def, p.rot, (k) => lib.foot(k), rails, () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special));
+      const g = groundOf(b, p.def, p.rot, (k, side) => lib.foot(k, side), rails, () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special));
       const k = theme.centerScale ?? 1;
       if (p.index === 0) g.extra = () => [{ key: `center:${board.era}`, x: 0, z: 0, ry: (p.rot * Math.PI) / 3, sx: k, sz: k }];
       return g;
@@ -163,7 +163,7 @@ for (const theme of THEMES) {
       const l = last.get(m);
       if (l) {
         const d = Math.hypot(l[0] - m.x, l[1] - m.z);
-        assert(d < 0.08, `${theme.id}: barco ou veículo saltou ${d.toFixed(3)}`);
+        assert(d < 0.03, `${theme.id}: barco ou veículo saltou ${d.toFixed(3)}`);
         went.set(m, (went.get(m) ?? 0) + d);
       }
       last.set(m, [m.x, m.z]);

@@ -1,6 +1,6 @@
 // O catálogo atual e a migração dos 14 antigos (etapa T0): ids, `?theme=` e tema salvo antigos, recordes dos
 // temas fundidos (fica o maior, uma vez só) e o progresso dos temas removidos, que fica guardado sem uso.
-import { THEMES, restoreColors, restorePalette, themeById } from '../src/themes/themes';
+import { THEMES, restoreColors, restorePalette, restoreSnow, themeById } from '../src/themes/themes';
 import { migrateBests } from '../src/themes/legacy';
 import { MODES } from '../src/core/modes';
 import { cleanProgress, Progress } from '../src/ui/progress';
@@ -103,6 +103,18 @@ for (const t of THEMES) {
     if (b.markTints === null) ok(!!t.markTints && back.markTints === undefined, `${t.id}: marcos voltam`);
   }
   ok(touched > 0, 'algum tema tem `coresBefore`');
+}
+
+// --- `?neve=base` devolve a neve, a luz e os telhados de antes do Inverno
+{
+  const copies = THEMES.map((t) => ({ ...t }));
+  restoreSnow(copies);
+  const now = THEMES.find((t) => t.id === 'inverno')!, back = copies.find((t) => t.id === 'inverno')!;
+  ok(back.diorama?.key === 1.15 && back.roofSnow === undefined && back.villageGround?.base === '#c3d0de', 'neve=base: luz, véu do telhado e chão da vila de antes');
+  ok(back.houses[0].roofs[0] === '#877b6e' && now.houses[0].roofs[0] !== '#877b6e', 'neve=base: telhados grisalhos de antes, e o catálogo segue com os novos');
+  // A cor sai por índice: lista de outro tamanho mudaria a casa sorteada.
+  ok(now.houses.every((h, i) => h.roofs.length === back.houses[i].roofs.length && h.walls.join() === back.houses[i].walls.join() && h.weight === back.houses[i].weight), 'neve=base: só a cor do telhado muda');
+  ok(copies.every((t, i) => t.id === 'inverno' || t.houses === THEMES[i].houses), 'neve=base: os outros temas não mudam');
 }
 
 // --- ?theme= e tema salvo antigos

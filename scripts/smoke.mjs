@@ -211,6 +211,23 @@ const countPrograms = () => {
   window.__programs = () => n;
 };
 
+// A cor do chão é montada em ramos (tulipas, gelo, arrozal). Se a normal do material passa a ler essa cor, o three a monta na cópia
+// `NORMAL_` dos nós e a cor final sai sem os ramos: em 23/12/2026 as faixas de tulipa, o arrozal e o gelo sumiram assim, sem erro
+// no console. `__groundShader` devolve os shaders do chão vistos (pela semente do talhão do arrozal, 31.7) e os que têm o defeito.
+const watchGroundShader = () => {
+  const P = WebGL2RenderingContext.prototype, shaderSource = P.shaderSource;
+  const seen = { n: 0, bad: [] };
+  P.shaderSource = function (shader, src) {
+    if (src.includes('* 31.7')) {
+      seen.n++;
+      const m = /\b(NORMAL_\w+) = mix\( \1,/.exec(src);
+      if (m) seen.bad.push(m[1]);
+    }
+    return shaderSource.call(this, shader, src);
+  };
+  window.__groundShader = () => seen;
+};
+
 // Espera a cena assentar: a câmera parada e as filas das Encostas e da Paisagem viva vazias (as peças refeitas mudam instâncias e
 // triângulos). O raio do entorno que ainda anda (`vazio`) não muda o que se conta: com 300 peças ele leva mais de um minuto.
 async function settle(page) {
@@ -339,6 +356,7 @@ for (const c of chosen) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('response', (r) => r.status() >= 400 && r.url().startsWith(base) && errors.push(`${r.status()} ${r.url()}`));
   if (c.budget || c.maquete || c.zoomUltra || c.taau || c.celular) await page.addInitScript(countPrograms);
+  if (c.vbuf) await page.addInitScript(watchGroundShader);
   const t0 = Date.now();
   // A carga pode passar de 30 s (o padrão do Playwright) quando o `?auto=` monta muitas peças com as Encostas no WebGL por software:
   // o mesmo prazo do tabuleiro vale para a abertura, e um erro aqui conta como falha do caso, sem derrubar os seguintes.
@@ -598,6 +616,9 @@ for (const c of chosen) {
     if (c.theme && (await page.locator('#theme-name').textContent())?.trim() !== c.theme) problems.push(`o tema na tela não é ${c.theme}`);
     if (c.freightDialog && !(await page.locator('button[data-act="freight"]').first().isVisible())) problems.push('o diálogo de frete não apareceu');
     if (c.vbuf) {
+      const ground = await page.evaluate(() => window.__groundShader());
+      if (!ground.n) problems.push('nenhum shader do chão reconhecido (a marca do arrozal, 31.7, mudou em `makeGroundMaterial`?)');
+      for (const v of ground.bad) problems.push(`a normal do chão monta a cor numa cópia (${v}): tulipas, arrozal e gelo somem (invariante 9)`);
       const over = await page.evaluate(() => window.__vbuf?.(9) ?? null);
       if (over === null) problems.push('o gancho __vbuf não existe');
       else for (const r of over) problems.push(`malha ${r.key} (${r.material}) usa ${r.n} buffers de vértice (pior caso ${r.pior}), o WebGPU aceita 8: ${r.attrs.join(',')}`);

@@ -21,6 +21,8 @@ interface InputHost {
   setHover(h: Hex | null): void;
   /** O espaço está na fronteira (dá para pôr peça ali). */
   open(q: number, r: number): boolean;
+  /** Há uma figura (gente, rebanho, barco, carroça) a até `reach` pixels do ponto? A câmera passa a segui-la; com `peek`, só responde. */
+  ride(x: number, y: number, reach: number, peek?: boolean): boolean;
   hasPiece(): boolean;
   place(q: number, r: number): void;
   /** As casas vazias da fronteira e onde estão na tela (jogar pelo teclado). */
@@ -153,7 +155,11 @@ export function bindInput(h: InputHost): Input {
         return;
       }
     }
-    if (e.pointerType === 'mouse' && capture.stage === 'play') h.setHover(hoverAt(e.clientX, e.clientY));
+    if (e.pointerType === 'mouse' && capture.stage === 'play') {
+      const at = hoverAt(e.clientX, e.clientY);
+      h.setHover(at);
+      canvas.style.cursor = at && !h.open(at.q, at.r) && h.ride(e.clientX, e.clientY, 14, true) ? 'pointer' : '';
+    }
   });
 
   function endPointer(e: PointerEvent) {
@@ -174,6 +180,8 @@ export function bindInput(h: InputHost): Input {
       h.skyTap();
       return;
     }
+    // Em cima de uma peça posta o toque não joga nada: numa figura, a câmera a acompanha.
+    if (!h.open(t.q, t.r) && h.ride(e.clientX, e.clientY, d.touch ? 26 : 14)) return;
     if (d.touch) {
       // Toque: primeiro mostra a peça no espaço, o segundo toque confirma.
       const hover = h.hover();
@@ -241,6 +249,7 @@ export function bindInput(h: InputHost): Input {
       return;
     }
     if (k === 'escape') {
+      if (!hud.modalOpen) world.follow(null);
       const open = hud.modalOpen || !hud.menu.hidden || !hud.themeMenu.hidden;
       hud.hideModal();
       hud.closeThemeMenu();
