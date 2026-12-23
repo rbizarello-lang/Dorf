@@ -18,7 +18,7 @@ import { T, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
 import { createRenderer, type Backend } from './gpu';
-import { sweepRetired } from './retire';
+import { retire, sweepRetired } from './retire';
 import { KitMesh } from './kitMesh';
 import { Lib, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { BEAM_SPEED, makeBeam } from './beam';
@@ -39,7 +39,7 @@ import { riverMap } from './riverMap';
 import { makeAuroraDome } from './aurora';
 import { groundMap } from './groundMap';
 import { bandCrop, bandMargins } from './tulipFields';
-import { groundClip } from './groundMesh';
+import { groundClip, groundGeometry } from './groundMesh';
 import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { PlaceEffects, type PlaceEffectsHost } from './placeEffects';
 import { AscentLayer, type AscentHost } from './ascentLayer';
@@ -2207,6 +2207,33 @@ export class World {
     this.zoomShadows.length = 0;
     this.warmProps = WARM_FRAMES;
     for (const [k, p] of this.pools) if (poolKey(k).endsWith('~')) this.warmFine.set(p, WARM_FRAMES);
+    this.warmFall();
+  }
+  /**
+   * Só a peça no ar projeta a sombra do próprio chão (os blocos do mapa não projetam), então o programa dessa sombra nascia no meio da
+   * primeira queda. Um triângulo sem área, com o formato do chão, faz o three compilá-lo na abertura; `keepPrograms` o guarda depois.
+   */
+  private warmDrop: { mesh: THREE.Mesh; frames: number } | null = null;
+  private warmFall() {
+    if (this.warmDrop || this.quality === 'low') return;
+    const mesh = new THREE.Mesh(groundGeometry({ pos: new Float32Array(9), col: new Float32Array(9), splat: new Float32Array(12) }), this.lib.ground);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    this.scene.add(mesh);
+    this.warmDrop = { mesh, frames: WARM_FRAMES };
+  }
+  /** Uma vez por quadro, antes do desenho. */
+  private stepWarmFall() {
+    const w = this.warmDrop;
+    if (!w) return;
+    if (w.frames-- > 0) {
+      this.shadowClock = Math.max(this.shadowClock, 0.25);
+      return;
+    }
+    this.scene.remove(w.mesh);
+    w.mesh.geometry.dispose();
+    retire(w.mesh);
+    this.warmDrop = null;
   }
   /** Enfeites parados e triângulos deles, somados (`window.__tiers`). */
   propStats() {
@@ -4087,6 +4114,7 @@ export class World {
     this.setPropsNear(this.rig.dist < treeEdge + (this.propsNear ? 0.4 : -0.4));
     this.cullProps(treeEdge * (this.rig.eye / this.rig.dist) * PROP_FAR);
     this.setPropsShade(this.rig.dist < PROP_SHADE_DIST * reach + (this.propsShade ? 0.4 : -0.4));
+    this.stepWarmFall();
     if (this.warmProps > 0 && this.propLayers.size) {
       this.warmProps--;
       this.propsForced = true;

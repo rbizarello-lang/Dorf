@@ -35,12 +35,17 @@ export class LiveTile {
     const ground = new THREE.Mesh(this.groundGeo, lib.ground);
     ground.castShadow = shadows;
     ground.receiveShadow = true;
+    // A água também repete o bloco do mapa: a mesma ordem de atributos, com índice, e recebendo sombra. Com qualquer diferença o three
+    // monta outro shader para a água da peça que cai, e ele era compilado (e jogado fora) a cada jogada.
     this.waterGeo = new THREE.BufferGeometry();
+    const waterN = build.water.length / 3;
     this.waterGeo.setAttribute('position', new THREE.BufferAttribute(build.water, 3));
+    this.waterGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(waterN * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
     this.waterGeo.setAttribute('wflow', new THREE.BufferAttribute(build.wflow, 2));
     this.waterGeo.setAttribute('wbed', new THREE.BufferAttribute(build.wbed, 4));
-    this.waterGeo.computeVertexNormals();
+    this.waterGeo.setIndex(new THREE.BufferAttribute(new Uint32Array(waterN).map((_, i) => i), 1));
     const water = new THREE.Mesh(this.waterGeo, lib.water);
+    water.receiveShadow = true;
     this.inner.add(ground, water);
     // Cachoeira (R3): a lâmina da queda e a espuma da bacia andam com a peça.
     if (build.fall.pos.length) {

@@ -37,6 +37,7 @@ src/themes/      temas como DADOS
   progress.ts    housesAtEra: as casas do tema em cada era da vila (taipa e palha, o tema, enxaimel e sobrado, flâmulas)
 src/render/
   gpu.ts         cria o WebGPURenderer (WebGPU ou WebGL2); `onGraphicsLost` avisa quando a placa de vídeo cai (dispositivo do WebGPU ou contexto do WebGL2 perdido), e o `main.ts` mostra o cartão de parada (`halt`: diz o que houve e oferece recarregar; o mesmo cartão abre depois de `FRAME_FAILS` quadros seguidos com erro)
+  keepPrograms.ts guarda numa fila curta os programas de shader que ficaram sem uso, para o three não compilar o mesmo texto de novo na jogada seguinte (trocado em `_pipelines`, interno do three, em gpu.ts; tests/keep-programs.ts)
   retire.ts      descarte adiado de malhas: `retire(malha)` guarda a malha que saiu da cena e `sweepRetired()` (uma vez por quadro, no `World.tick`) chama o `dispose()` dela alguns quadros depois (ver a invariante 10, em `docs/INVARIANTES.md`)
   materials.ts   materiais em TSL: chão, água, kits instanciados (vento, plantações, janelas), pergaminho do vazio (terra incógnita); uniformes U
   relief.ts      relevo decorativo (`Theme.relief`): geometria dos kits `peak` (serra de rocha com neve opcional, cume + ombros) e `hill` (morro gramado), cada um com a versão leve; só aparência, sem regra; `mist` desbota o pé da serra e escurece o cume (picos de tinta do Oriente); `crown` põe mata no topo da serra no lugar da neve (chapada do Brasil); `peakPerches` dá as prateleiras onde uma planta se segura

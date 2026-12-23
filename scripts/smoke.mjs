@@ -211,6 +211,15 @@ const countPrograms = () => {
     return createProgram.call(this);
   };
   window.__programs = () => n;
+  // Shaders compilados de novo com o mesmo texto: o three os esquece quando ninguém os usa, e `keepPrograms.ts` os guarda.
+  const shaderSource = P.shaderSource, texts = new Set();
+  let again = 0;
+  P.shaderSource = function (shader, src) {
+    if (texts.has(src)) again++;
+    texts.add(src);
+    return shaderSource.call(this, shader, src);
+  };
+  window.__recompiled = () => again;
 };
 
 // A cor do chão é montada em ramos (tulipas, gelo, arrozal). Se a normal do material passa a ler essa cor, o three a monta na cópia
@@ -606,6 +615,17 @@ for (const c of chosen) {
     const grew = (await page.evaluate(() => window.__programs())) - p0;
     console.log(`  Ultra, zoom de 8 a 30 e de volta: ${grew} programas novos (teto 0; ${p0} no total)`);
     if (grew > 0) errors.push(`no Ultra o zoom compilou ${grew} programas de shader (as cascatas voltaram a montar uniformes por material? ver stableCsm.ts)`);
+    // Pôr peças não compila de novo o que já foi compilado: eram de 2 a 5 programas por jogada, o tranco do pouso (23/12/2026).
+    const r0 = await page.evaluate(() => window.__recompiled());
+    let placed = 0;
+    for (let i = 0; i < 4; i++) {
+      placed += await page.evaluate(() => (document.querySelector('.blessing')?.click(), window.__placeBest() ? 1 : 0));
+      await page.waitForTimeout(3500);
+    }
+    const again = (await page.evaluate(() => window.__recompiled())) - r0;
+    console.log(`  Ultra, ${placed} peças postas: ${again} shaders compilados de novo (teto 0)`);
+    if (placed < 4) errors.push(`só ${placed} de 4 peças foram postas`);
+    if (again > 0) errors.push(`pôr ${placed} peças compilou de novo ${again} shaders que já existiam (ver keepPrograms.ts)`);
   }
   const problems = [...errors];
   if (!stats) problems.push('o jogo não desenhou nenhum quadro (window.__stats vazio)');

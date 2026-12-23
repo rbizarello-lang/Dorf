@@ -4,7 +4,41 @@
 
 Base: `5fc14ab35a7ccda1fbb3acf953a2836f968c19c9`, com telemetria ampliada do `#bench` (sem mudança no desenho). São **72 medições**: nove temas × dia/noite × Alta/Ultra × Clássico/Relevo. Inclui a arquitetura dos Alpes, a vegetação nova, as duas ondas da iluminação e as tulipas do #211.
 
-## Protocolo e aparelho
+## Medidas de 23 de dezembro de 2026, 4K
+
+RTX 3060 do Roger, WebGPU, navegador isolado do aplicativo do Claude (Chrome 156), jogo publicado, commit `90ddee3` (o Ultra da Holanda, `cb483f0`), 3840×2160 internos (salvo onde diz 1080p), câmera girando sobre o mesmo mapa. Tabelas completas em [`rtx-2026-12-23/`](rtx-2026-12-23/). GPU é a mediana por quadro.
+
+| Caso | FPS médio | CPU (ms) | GPU, mapa inteiro (ms) | GPU de perto (ms) |
+|---|---:|---:|---:|---:|
+| Holanda, Alta, 300 peças | 60 | 6,6 | 13,0 | 15,1 |
+| Nova Inglaterra, Alta, 300 peças | 60 | 6,3 | 13,9 | 15,9 |
+| Capadócia, Alta, 300 peças | 60 | 5,4 | 13,2 | 14,4 |
+| Holanda, Alta, 1.000 peças | 55 | 9,6 | 16,8 | 19,5 |
+| Capadócia, Alta, 1.000 peças | 56 | 9,3 | 16,6 | 19,1 |
+| Holanda, Ultra, 61 peças | 56 | 7,9 | 16,5 | 22,8 |
+| Capadócia, Ultra, 61 peças | 55 | 6,7 | 16,7 | 22,0 |
+| Holanda, Ultra, 1.000 peças | 32 | 13,3 | 30,3 | 35,4 |
+| Capadócia, Ultra, 1.000 peças | 31 | 13,0 | 30,7 | 35,4 |
+
+- **Nenhuma mudança visual de dezembro pesa.** Nos três temas, desligar uma chave por vez (falésias, serras, nuvens, chão da vila, detalhe longe, figuras, moradores, clima, vento, luz) muda a GPU em até ~0,6 ms, perto da variação entre duas rodadas do padrão. Não há o que voltar atrás.
+- **A reconstrução do 4K é o maior ganho:** sem ela (`taau=0`) a GPU sobe de 13,0 para 20,4 ms na Holanda e o jogo cai para 46 quadros por segundo.
+- **Os ensaios desligados** (`lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom`) não dão ganho mensurável com 300 peças em 4K: ficam desligados.
+- **1080p, 61 peças, Capadócia:** Clássico na Alta 5,2 ms, contra 5,1 em 05/12. O jogo não ficou mais pesado nessa tela.
+- **Onde vai a GPU com 1.000 peças** (Holanda, Alta / Ultra): a cena 10,6 / 18,5 ms; a sombra 1,9 / 4,8 ms nos quadros que a refazem (59 de 838 na Alta, 253 de 299 no Ultra); reconstrução e nitidez 2,3 / 1,7; oclusão 0,5 / 1,5.
+
+### Os trancos
+
+- **Pôr uma peça** dava um quadro de 33 a 480 ms ("Pico da queda"), sem regra aparente. A cada jogada o jogo compilava de 1 a 5 programas de shader na queda, quase todos já compilados antes e esquecidos pelo three: consertado (`docs/DESEMPENHO.md`, "Programa sem uso não é jogado fora"). **Falta medir na placa depois do conserto.**
+- **A aba cansada engana a bancada.** Depois de umas 70 páginas na mesma aba a memória JS viva estava em 880 MB e a limpeza do navegador parava o quadro por 2,6 s; numa aba nova são ~90 MB, e a mesma limpeza não passou de 24 ms. Parte dos picos das últimas séries é isso, e não o jogo: os "piores quadros" de 23/12 não servem de referência. A GPU mediana não é afetada.
+- **Ultra, pausas de 1,5 a 1,9 s de 05/12:** não apareceram na Capadócia (pior quadro 33,5 ms, 33,4 no zoom). Na Holanda uma rodada deu 983 ms no zoom e a seguinte 33 ms, já com a aba cansada: repetir em aba nova.
+
+### O que otimizar, em ordem
+
+1. **1.000 peças em 4K na Alta** passa por pouco dos 16,7 ms, e dois terços são o passe da cena. Os lotes por região (O7) não ajudaram com 300 peças; o caminho é o custo por pixel do chão e das copas, que é o que cresce com a tela.
+2. **CPU com 1.000 peças** (9 a 13 ms) já passa do limite de 8 ms combinado no roteiro: cortar por região a conta dos enfeites e da vida.
+3. **Ultra com mapa grande:** refaz a sombra de 4096 em 85% dos quadros (4,8 ms). Refazer as cascatas de longe com menos frequência dá mais que baixar a resolução.
+
+## Protocolo e aparelho (matriz de 5 de dezembro)
 
 - AMD Ryzen 7 5700X 8-Core Processor, 16 processadores lógicos, 95,9 GiB de RAM; GeForce RTX 3060 de 12 GB.
 - Windows_NT 10.0.26300 x64; Chrome 158.0.8127.89, driver 621.01, headless, WebGPU em hardware. Janela e resolução interna de 1920×1080, DPR 1, sem Auto nem resolução dinâmica.
