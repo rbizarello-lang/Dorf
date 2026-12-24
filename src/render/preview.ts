@@ -174,7 +174,7 @@ export class PreviewView {
     const theme = this.theme;
     if (!theme) return;
     const dim = 1 - (1 - PILE_MOON_K) * night;
-    this.sun.color.set(theme.sun).lerp(SEASON_SUN.sun, SEASON_SUN.k).lerp(PILE_GOLD, 0.55 * golden).multiply(tmpC.setScalar(1).lerp(PILE_MOON, night));
+    this.sun.color.set(theme.sun).lerp(SEASON_SUN.sun, SEASON_SUN.k * (1 - night)).lerp(PILE_GOLD, 0.55 * golden).multiply(tmpC.setScalar(1).lerp(PILE_MOON, night));
     this.sun.intensity = theme.sunIntensity * dim;
     this.hemi.color.set(theme.hemiSky).lerp(PILE_GOLD, 0.12 * golden).multiply(tmpC.setScalar(1).lerp(PILE_MOON, night));
     this.hemi.groundColor.set(theme.hemiGround);

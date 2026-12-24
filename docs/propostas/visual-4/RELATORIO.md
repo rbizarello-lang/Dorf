@@ -374,6 +374,6 @@ A Holanda é o tema padrão e o único em que as quatro estações passam com ne
 - **Outono.** Três árvores em dez puxavam 30% para o ocre: de longe era igual ao verão. Agora álamos, tílias e olmos ficam dourados, o prado amarela um pouco e o sol esquenta.
 - **Primavera.** Folha e prado de verde novo.
 
-O verão e a noite do verão não mudam. As tulipas seguem floridas da primavera ao outono, como antes. `?tom=base` volta. Nenhum triângulo nem draw call a mais; uma leitura de ruído a mais no chão, só dentro do ramo do campo em repouso.
+A luz das duas estações vizinhas se mistura pelo peso de cada uma (`mixSeasonLight`): a primeira versão escolhia a mais próxima e saltava num quadro no meio da troca do outono para o inverno. O verão e a noite do verão não mudam. As tulipas seguem floridas da primavera ao outono, como antes. `?tom=base` volta. Nenhum triângulo nem draw call a mais; uma leitura de ruído a mais no chão, só dentro do ramo do campo em repouso.
 
 Conferido por software (WebGL2), semente 5, 70 peças: as quatro estações de dia, o inverno na hora dourada, à noite e de perto. Falta a medida na RTX 3060. Prancha: `estacoes-da-holanda.jpg` (antes à esquerda).

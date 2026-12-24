@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { OwnWeather, Theme } from '../themes/types';
+import type { OwnWeather, SeasonLook, Theme } from '../themes/types';
 import { START_YAW } from './cameraRig';
 import { NIGHT_DEEP, NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
 
@@ -31,6 +31,30 @@ export interface Sky {
 
 /** Sol próprio da estação desenhada (`SeasonLook.light`, posto pelo `SkyDriver`), para a pilha ter a mesma neve do tabuleiro. `k`, 0 a 1. */
 export const SEASON_SUN = { k: 0, sun: new THREE.Color() };
+
+/** Luz da estação desenhada, já misturada entre as duas vizinhas: `sun` e `sunK` puxam o sol, `key` e `lut` multiplicam. */
+export interface SeasonLight {
+  on: boolean;
+  sun: THREE.Color;
+  sunK: number;
+  key: number;
+  lut: number;
+}
+
+const lightA = new THREE.Color(), lightB = new THREE.Color();
+
+/**
+ * Mistura a luz de duas estações vizinhas (`k` de 0 a 1). A cor é a média pesada pelo puxão de cada uma, então o tom não salta nem
+ * entre uma estação que tem luz própria e outra que não tem, nem entre duas que têm (o outono e o inverno da Holanda).
+ */
+export function mixSeasonLight(out: SeasonLight, a: NonNullable<SeasonLook['light']> | undefined, b: NonNullable<SeasonLook['light']> | undefined, k: number) {
+  const wa = (a?.sunK ?? 0) * (1 - k), wb = (b?.sunK ?? 0) * k;
+  out.on = !!a || !!b;
+  out.sunK = wa + wb;
+  if (out.sunK > 0) out.sun.copy(lightA.set(a?.sun ?? '#fff')).lerp(lightB.set(b?.sun ?? '#fff'), wb / out.sunK);
+  out.key = (a?.key ?? 1) * (1 - k) + (b?.key ?? 1) * k;
+  out.lut = (a?.lut ?? 1) * (1 - k) + (b?.lut ?? 1) * k;
+}
 
 /** Clima passageiro (o jogador toca no céu ou no botão): chuva, neve, sol limpo ou o clima do lugar (`Theme.ownWeather`). */
 export type PassingWeather = 'rain' | 'snow' | 'sun' | OwnWeather['kind'];
