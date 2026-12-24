@@ -173,9 +173,9 @@ export function dragonGateGeometry(P: Prims, [main, top]: [string, string]): THR
   parts.push(
     { geo: P.box(0.26, 0.014, 0.018, 0, 0.12), color: main },
     { geo: P.box(0.28, 0.01, 0.02, 0, 0.142), color: main },
-    // Tábuas cruzadas sob a travessa.
-    { geo: P.strut([-0.1, 0.12, 0.011], [-0.03, 0.098, 0.011], 0.006), color: main },
-    { geo: P.strut([0.1, 0.12, 0.011], [0.03, 0.098, 0.011], 0.006), color: main },
+    // Mãos-francesas, do poste à travessa: o meio fica livre para a galhada das renas da raide.
+    { geo: P.strut([-0.117, 0.092, 0], [-0.08, 0.124, 0], 0.006), color: main },
+    { geo: P.strut([0.117, 0.092, 0], [0.08, 0.124, 0], 0.006), color: main },
     { geo: P.box(0.27, 0.004, 0.024, 0, 0.152), color: top },
   );
   return P.kit(parts);
