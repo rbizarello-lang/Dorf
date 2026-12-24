@@ -868,6 +868,12 @@ export interface Theme {
    */
   tulipFields?: boolean;
   /**
+   * Fileiras da lavoura pintadas no chão (`U.fieldRows`), no rumo das plantas da peça: leiras claras e sulcos escuros a cada `pitch`
+   * (padrão 0,15), com força `depth` (0 a 1), em eitos de tom alternado. Sem elas a lavoura vista de longe é uma mancha borrada. Não
+   * vale com `tulipFields`, `paddyFields` nem `iceFields`, que usam o mesmo alfa. Sem geometria.
+   */
+  fieldRows?: { depth: number; pitch?: number };
+  /**
    * Arrozal alagado no campo grande (pedido do Roger em 04/12/2026: a lavoura do Oriente como a dos outros temas, sem patamares
    * nem lâminas soltas): a peça cuja lavoura é de arroz de lâmina (`rice` sem `dry`) leva a água no PRÓPRIO chão, desenhada pelo
    * material (`U.paddyField`): o chão do campo vira `water` (fosco de longe, com o brilho do céu pela rugosidade baixa) e as

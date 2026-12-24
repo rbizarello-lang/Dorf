@@ -39,6 +39,17 @@ export const BRASIL_LANDMARK_BASE = {
 /** Serras e chapadões do entorno de antes (`?paleta=base`). */
 const RELIEF_BEFORE: NonNullable<Theme['relief']> = { amp: 0.75, style: 'serra', levels: 2, rock: '#b0583a', crown: '#3f7a44', range: { height: 3.2, density: 0.7, spread: 1.45, form: 'domo', giant: { form: 'serra', scale: 1.45, share: 0.14 }, treeline: 0.9, pasture: 99, snowline: 99, forest: '#3f7a44', meadow: '#b9ad5c', stone: '#b0603f' } };
 
+const CROPS: Theme['crops'] = [
+  // A roça do ciclo do ouro (D3 do estudo da vegetação): milho, mandioca e cana são a maioria; o café, que só pesa em Minas
+  // depois de 1860, fica com menos de um quinto e sem patamar (no Brasil as ruas do cafezal seguem a curva de nível, sem terraço).
+  { style: 'corn', weight: 0.26, colors: ['#93b84a', '#a3c455'], soil: '#a06a44' },
+  { style: 'cassava', weight: 0.2, colors: ['#5f8f46', '#6a9a4e', '#58853f'], soil: '#9a5a36' },
+  { style: 'sugarcane', weight: 0.24, colors: ['#86b04a', '#9cc457', '#78a442'], soil: '#a5603a' },
+  { style: 'coffee', weight: 0.12, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
+  { style: 'coffeebloom', weight: 0.06, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
+  { style: 'cotton', weight: 0.12, colors: ['#f8f6f0'], soil: '#6f7f3a' },
+];
+
 export const brasil: Theme = {
   id: 'brasil',
   name: 'Brasil Dourado',
@@ -159,16 +170,8 @@ export const brasil: Theme = {
   barn: { style: 'paiol', colors: ['#94704c', '#b85437', '#553a28'] },
   // Sítios de cafezal: caixa-d'água junto ao rio, curral de zebus no pasto, carroça na estrada, sede perto da vila.
   farmstead: { chance: 0.45, second: 0.35 },
-  crops: [
-    // A roça do ciclo do ouro (D3 do estudo da vegetação): milho, mandioca e cana são a maioria; o café, que só pesa em Minas
-    // depois de 1860, fica com menos de um quinto e sem patamar (no Brasil as ruas do cafezal seguem a curva de nível, sem terraço).
-    { style: 'corn', weight: 0.26, colors: ['#93b84a', '#a3c455'], soil: '#a06a44' },
-    { style: 'cassava', weight: 0.2, colors: ['#5f8f46', '#6a9a4e', '#58853f'], soil: '#9a5a36' },
-    { style: 'sugarcane', weight: 0.24, colors: ['#86b04a', '#9cc457', '#78a442'], soil: '#a5603a' },
-    { style: 'coffee', weight: 0.12, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
-    { style: 'coffeebloom', weight: 0.06, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
-    { style: 'cotton', weight: 0.12, colors: ['#f8f6f0'], soil: '#a86a44' },
-  ],
+  fieldRows: { depth: 0.7 },
+  crops: CROPS,
   // Cupinzeiros de terra vermelha pelo cerrado.
   groundKits: [{ kit: 'cupinzeiro', chance: 0.55, colors: ['#a55a38', '#b06a42', '#94502e', '#bf7448'], count: [1, 3] }],
   grass: ['#8ba842', '#a8b64c', '#769c40'],
@@ -285,6 +288,8 @@ export const brasil: Theme = {
   grade: { shadow: '#5a5a8c', light: '#ffc070', saturation: 1.06 },
   atmos: { haze: 0.9, hazeColor: '#dfe6d6', wind: 0.85, filter: [1.02, 1, 0.97] },
   tomBefore: {
+    fieldRows: undefined,
+    crops: CROPS.map((c) => (c.style === 'cotton' ? { ...c, soil: '#a86a44' } : c)),
     surroundGrid: undefined,
     surroundLook: { relief: 0.28, scale: 3.6, stretch: 1.8, angle: 15, tint: '#9a8a58', patch: 0.32, tint2: '#b89a72', detail: 0.6 },
     surroundColors: ['#8b9a6c', '#96705a'],
