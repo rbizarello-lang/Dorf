@@ -185,7 +185,14 @@ for (const th of THEMES) {
     safeFailed++;
     console.log(`  ${th.id}: a estação (seasonLook) tinge o chão por cima da cor segura`);
   }
-  if (Object.keys(safe.seasonLook ?? {}).join() !== Object.keys(th.seasonLook ?? {}).join()) safeFailed++;
+  if (safe.floodplain) {
+    safeFailed++;
+    console.log(`  ${th.id}: a várzea (floodplain) cobre a cor segura do prado`);
+  }
+  if (Object.keys(safe.seasonLook ?? {}).join() !== Object.keys(th.seasonLook ?? {}).join()) {
+    safeFailed++;
+    console.log(`  ${th.id}: as cores seguras perderam uma estação própria (seasonLook)`);
+  }
   if (v?.yard !== SAFE_TERRAIN[T.Village] || v?.base || v?.path || v?.pave || v?.litter || v?.leaves) {
     safeFailed++;
     console.log(`  ${th.id}: o chão da vila (villageGround) cobre a cor segura`);

@@ -346,3 +346,11 @@ Conferido por software (WebGL2), semente 31, 55 peças, Alta: os seis temas seco
 - **Conferido.** De dia e à noite na vista de jogo, de perto, no Relevo, na Terra contínua e com as cores seguras, em WebGL2 por software; nada medido na RTX 3060, mas não há objeto nem leitura de textura a mais. `?tom=base` volta às cores de antes da leva 6.
 
 Prancha: `capadocia-vila.jpg` (antes à esquerda).
+
+# Leva 15: vila dos Alpes e pé das montanhas à noite (24/12/2026)
+
+- **Vila dos Alpes.** De longe ela era uma mancha cinza: metade dos telhados, as ruas, o chão e a falésia tinham quase o mesmo tom. Os chalés passam todos a telhado de madeira (62% das casas); as lajes de pedra ficam na casa engadina e na casa do lado italiano, um tom abaixo do chão. Entre as casas, saibro claro e quintal verde de pasto (`villageGround`). A lista de cores tem o mesmo tamanho: nenhuma casa muda de sorteio. `?tom=base` volta.
+- **Montanhas à noite na areia e na chapada (Egito, Brasil e Provença).** Cada morro tinha no pé um recorte mais escuro que o chão. `nightFrame` punha a mesma cor média no pé perto e longe do tabuleiro, e o chão de longe é quase todo a cor do fundo; o pé agora faz a mesma passagem do chão (`RANGE.footFar`). Diferença medida no Egito: de 10 a 12 níveis em 255 antes, sem borda visível depois. É conserto, sem chave.
+- **Cores seguras no Egito.** A várzea do Nilo cobria o prado junto ao rio com verde-escuro, a cor que na legenda é a da mata. Com a opção ligada ela sai; `tests/legibility.ts` cobra.
+
+Conferido por software (WebGL2), semente 31: Alpes de dia, à noite e de perto; Egito, Brasil, Provença e Capadócia à noite; Egito com as cores seguras. Nenhum triângulo, draw call ou leitura de textura a mais. Falta a medida na RTX 3060. Prancha: `alpes-e-noite.jpg` (antes à esquerda).

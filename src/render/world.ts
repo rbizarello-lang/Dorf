@@ -895,6 +895,7 @@ export class World {
     RANGE.shore.value = mode === 'mar' && veil && this.theme?.relief?.range?.shore ? 1 : 0;
     RANGE.footEmit.value = veil ? 0.6 : mode === 'pergaminho' ? 0.62 : 0.45 * day;
     RANGE.moon.value = 0;
+    this.ringLead = mode === 'pergaminho' ? 7 : 6;
     RANGE.flatFoot.value = mode !== 'mar' && this.voidU.look.value ? U.campo.value : 0;
     RANGE.footLook.value = mode === 'areia' ? 1 - 0.7 * Math.min(1, U.night.value) : 1;
     RANGE.footFar.value.copy(RANGE.foot.value);
@@ -919,7 +920,6 @@ export class World {
       near.copy(v.sandCol.value);
       far.copy(near).lerp(tmpColor.copy(v.bg.value).multiplyScalar(0.95), 0.8);
     }
-    this.ringLead = paper ? 7 : 6;
     for (const c of [near, far]) c.multiply(v.landDim.value).multiplyScalar(lit + emit);
     RANGE.footEmit.value = emit / (lit + emit);
   }
@@ -956,10 +956,12 @@ export class World {
       emit = 0.45 * (1 - 0.7 * night);
       c.copy(v.sandCol.value);
       if (mode === 'areia') c.lerp(footColor.copy(v.fill.value).multiply(MOON_SAND), 0.7 * night);
-      c.lerp(footColor.copy(v.bg.value).multiplyScalar(0.95), 0.5);
     }
     c.multiply(v.landDim.value).multiplyScalar(lit + emit);
     RANGE.foot.value.lerp(c, k);
+    // A areia e a chapada desbotam para o fundo longe do tabuleiro, na mesma passagem do vazio (`RANGE.ring`): com a média das duas em
+    // todo o pé, cada morro ficava num recorte mais escuro que o chão.
+    if (mode !== 'pergaminho') c.lerp(footColor.copy(v.bg.value).multiplyScalar(0.95).multiply(v.landDim.value).multiplyScalar(lit + emit), 0.8);
     RANGE.footFar.value.lerp(c, k);
     RANGE.footEmit.value = THREE.MathUtils.lerp(RANGE.footEmit.value, emit / (lit + emit), k);
   }

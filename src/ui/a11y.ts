@@ -14,9 +14,9 @@ export const SAFE_TERRAIN: [string, string, string, string, string, string] = ['
  */
 export function withSafeColors(theme: Theme): Theme {
   const v = theme.villageGround;
-  // A tinta da estação no chão (a palha da seca no Brasil) sairia da cor da legenda no prado e no quintal.
+  // A tinta da estação no chão (a palha da seca no Brasil) e a várzea do Nilo tirariam o prado e o quintal da cor da legenda.
   const seasonLook = theme.seasonLook && Object.fromEntries(Object.entries(theme.seasonLook).map(([s, look]) => [s, { ...look, ground: undefined }]));
-  return { ...theme, terrainColors: SAFE_TERRAIN, ground: SAFE_TERRAIN, water: SAFE_TERRAIN[4], seasonLook, villageGround: { cover: v?.cover, tuft: v?.tuft, tread: v?.tread, beds: false, yard: SAFE_TERRAIN[3] } };
+  return { ...theme, terrainColors: SAFE_TERRAIN, ground: SAFE_TERRAIN, water: SAFE_TERRAIN[4], floodplain: undefined, seasonLook, villageGround: { cover: v?.cover, tuft: v?.tuft, tread: v?.tread, beds: false, yard: SAFE_TERRAIN[3] } };
 }
 
 /** Só a própria caixa grava uma escolha, para preservar o padrão de cada modo ao alterar outras opções. */
