@@ -37,6 +37,12 @@ const PITCH = 0.17, OLD_PITCH = 0.075;
 /** Quadros da pilha antes de preparar os materiais que ela ainda não mostrou. */
 const WARM_DELAY = 30;
 
+/**
+ * Quadros entre a troca da peça da vez e a montagem dela. No quadro da jogada o `World` já monta a peça que cai; montar aqui a
+ * próxima no mesmo quadro dobrava a parte síncrona da jogada (~15 ms a mais). Até lá a pilha mostra a peça anterior.
+ */
+const SWAP_DELAY = 2;
+
 /** Número de 0 a 1 que só depende de `n`: a pilha sai sempre igual. */
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -112,6 +118,8 @@ export class PreviewView {
   private theme: Theme | null = null;
   private angle = 0;
   private drop = 0;
+  /** Quadros até montar a peça da vez que `set` pediu (0 = a que está à mostra já é ela). */
+  private swapIn = 0;
   private time = 0;
   private w = 0;
   private h = 0;
@@ -186,6 +194,7 @@ export class PreviewView {
     this.tile = null;
     this.def = null;
     this.build = null;
+    this.swapIn = 0;
     this.setFieldPose(null);
   }
 
@@ -222,14 +231,12 @@ export class PreviewView {
   set(def: TileDef | null, build: (pose: FieldPose) => TileBuild, angle: number, stack: number) {
     this.build = build;
     if (def !== this.def) {
-      this.tile?.dispose();
-      this.tile = null;
       this.def = def;
+      this.swapIn = def ? SWAP_DELAY : 0;
       this.setFieldPose(def);
-      if (def) {
-        this.tile = new LiveTile(def, build(undefined), '', this.lib, false);
-        this.scene.add(this.tile.group);
-        this.drop = 0.6;
+      if (!def) {
+        this.tile?.dispose();
+        this.tile = null;
       }
     }
     this.angle = angle;
@@ -253,6 +260,14 @@ export class PreviewView {
     this.pillar.instanceMatrix.needsUpdate = true;
   }
 
+  /** Monta a peça da vez (na posição do campo que estiver valendo) e a deixa cair sobre a pilha. */
+  private swap() {
+    this.tile?.dispose();
+    this.tile = new LiveTile(this.def!, this.build!(this.fieldPose), '', this.lib, false);
+    this.scene.add(this.tile.group);
+    this.drop = 0.6;
+  }
+
   setFieldPose(def: TileDef | null, pose?: FieldPose) {
     if (def !== this.def) return;
     const last = this.fieldPose;
@@ -262,7 +277,7 @@ export class PreviewView {
     const x = pose?.x ?? 0, z = pose?.z ?? 0;
     this.fieldProjection.set(TULIP_AXIS_X * c + TULIP_AXIS_Z * s, TULIP_AXIS_Z * c - TULIP_AXIS_X * s,
       x * TULIP_AXIS_X + z * TULIP_AXIS_Z, -x * TULIP_AXIS_Z + z * TULIP_AXIS_X);
-    if (this.tile && def && this.build) {
+    if (this.tile && !this.swapIn && def && this.build) {
       const old = this.tile;
       this.tile = new LiveTile(def, this.build(pose), '', this.lib, false);
       this.tile.group.position.copy(old.group.position);
@@ -301,6 +316,7 @@ export class PreviewView {
       this.rh = r.height;
     }
     const rw = this.rw, rh = this.rh;
+    if (this.swapIn > 0 && --this.swapIn === 0) this.swap();
     if (rw < 4 || !this.tile) return;
     if (this.warmIn > 0 && --this.warmIn === 0) void this.warm();
     this.time += dt;
