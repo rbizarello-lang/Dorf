@@ -423,6 +423,8 @@ export function drawBeast(f: Figure, kind: string, pied = false) {
   else OTHERS[kind](f);
   return f;
 }
+/** Vaca enfeitada: `dress` é o que acompanha a cabeça dela, além dos chifres (coroa, coleira e sino). */
+export const crownedCow = (f: Figure, dress: () => void) => fourLegs(f, { ...COW, crown: (g) => (COW.crown!(g), dress()) });
 export const beastFigure = (kind: string, d: Detail, pied = false) => drawBeast(new Figure(d), kind, pied);
 /** Todas as espécies da oficina (o teste monta cada uma nos três níveis). */
 export const BEASTS: readonly string[] = [...Object.keys(FOUR), ...Object.keys(BIRDS), ...Object.keys(OTHERS)];

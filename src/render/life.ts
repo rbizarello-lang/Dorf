@@ -102,7 +102,7 @@ const SWAY = { roll: 0.05, lean: 0.07, idle: 0.045 };
 let gaitTime = 0;
 const gaitOf = (key: string, vehicle: string): Gait | undefined => {
   if (easyGait && ON_FOOT.has(key)) return AFOOT;
-  if (key === 'animal' || key === 'tow:horse' || key.startsWith('drove:') || key.startsWith('fauna:') || key.startsWith('folk:') || key === 'scout' || key === 'egg:folk') return WALK;
+  if (key === 'animal' || key === 'tow:horse' || key.startsWith('drove:') || key.startsWith('fete:') || key.startsWith('fauna:') || key.startsWith('folk:') || key === 'scout' || key === 'egg:folk') return WALK;
   if (key === 'yard:hen' || key === 'yard:dog' || key === 'wade:heron') return { stride: 0.03, swing: 0.6 };
   if (key === 'egg:trem') return { radius: ROLL.steam };
   if (key === 'cargo') return { radius: ROLL.coach };
@@ -780,6 +780,7 @@ export class Life {
   /** Para onde a câmera olha e a distância dela (World): o elenco mora em volta. */
   readonly focus = { x: 0, z: 0, dist: 20 };
   private herdKit = '';
+  private feteCoats: THREE.Color[] = [];
   private herdColors: THREE.Color[] = [];
   private shirts: THREE.Color[] = [];
   private linen: THREE.Color[] = [];
@@ -887,6 +888,8 @@ export class Life {
     this.town.herdSize = small ? 12 : 7;
     this.town.herdGap = small ? 0.04 : 0.068;
     this.town.herdLong = small ? 0.084 : 0.104;
+    this.town.fete = townTrade && !!th.fete;
+    this.feteCoats = (th.fete?.coats ?? []).map((c) => new THREE.Color(c));
   }
 
   /** Quantos de cada coisa que se move (conferência de cena). */
@@ -1653,6 +1656,7 @@ export class Life {
       this.town.asleep = this.night > 0.6;
       this.town.dark = this.night > 0.25;
       this.town.lamps = this.watch;
+      this.town.stretch = 1 + (this.grow(BEAST_GROW) - 1) * 0.5;
       if (easyGait) this.town.convoy = this.folkNear ? this.convoys() : [];
       this.town.update(dt, this.focus.x, this.focus.z, this.focus.dist, this.folkNear);
     }
@@ -1689,16 +1693,26 @@ export class Life {
   private drawHerds(used: Map<string, number>) {
     const herds = this.town?.herds;
     if (!herds?.length) return;
-    const p = this.pool(this.herdKit);
-    if (!p || p.mesh.geometry.userData.herd) return;
-    let i = used.get(this.herdKit) ?? 0;
-    const grow = this.grow(BEAST_GROW);
-    for (const o of herds) for (const b of o.beasts) {
-      this.seat(b, o.vis * grow);
-      const graze = b.graze * (1.12 + 0.07 * Math.sin(this.time * 2.6 + b.beat)) + (1 - b.graze) * 0.05 * Math.sin(this.time * 3 + b.beat);
-      p.set(i++, m4, this.herdColors[b.tint], graze);
+    const grow = this.grow(BEAST_GROW), tall = this.home * this.grow(FOLK_GROW);
+    const put = (key: string, color: THREE.Color, graze = 0) => {
+      const p = this.pool(key), i = used.get(key) ?? 0;
+      if (!p || p.mesh.geometry.userData.herd) return;
+      p.set(i, m4, color, graze);
+      used.set(key, i + 1);
+    };
+    for (const o of herds) {
+      for (const [k, b] of o.beasts.entries()) {
+        const maid = b.role === 'moca';
+        this.seat(b, o.vis * (maid ? tall : grow));
+        const graze = b.graze * (1.12 + 0.07 * Math.sin(this.time * 2.6 + b.beat)) + (1 - b.graze) * 0.05 * Math.sin(this.time * 3 + b.beat);
+        if (b.role) put(`fete:${b.role}`, this.feteCoats[k % this.feteCoats.length], maid ? 0 : graze);
+        else put(this.herdKit, this.herdColors[b.tint], graze);
+      }
+      if (!o.fete) continue;
+      q4.setFromAxisAngle(UP, -o.heading);
+      m4.compose(v3.set(o.x, o.y, o.z), q4, s3.setScalar(tall * o.vis));
+      put('fete:pastor', this.house);
     }
-    used.set(this.herdKit, i);
   }
 
   /** Assenta o bicho em `m4`: em pé no ponto dele, com o corpo inclinado como a encosta (medida no focinho, na garupa e nos lados). */
@@ -2064,7 +2078,7 @@ export class Life {
       const man = this.pool('folk:staff'), dog = this.pool('yard:dog');
       q4.setFromAxisAngle(UP, -o.heading);
       m4.compose(v3.set(o.x, o.y, o.z), q4, s3.setScalar(s * o.vis));
-      man?.set(n['folk:staff']++, m4, this.house);
+      if (!o.fete) man?.set(n['folk:staff']++, m4, this.house);
       q4.setFromAxisAngle(UP, -o.dog.heading);
       m4.compose(v3.set(o.dog.x, o.dog.y + this.groundRise(o.dog.x, o.dog.z), o.dog.z), q4, s3.setScalar(s * o.vis));
       dog?.set(n['yard:dog']++, m4, DOG);
@@ -2231,7 +2245,7 @@ export class Life {
     };
     const spot = new THREE.Vector3();
     if (this.folkNear) for (const w of town.cast) if (w.vis > 0.5 && w.phase !== 'casa') seek(w.x, w.y + 0.03, w.z, () => town.nameOf(w), () => (town.cast.includes(w) ? spot.set(w.x, w.y, w.z) : null));
-    for (const o of town.herds) for (const b of [o, ...o.beasts]) seek(b.x, b.y + this.groundRise(b.x, b.z) + 0.02, b.z, () => 'o pastor e o rebanho', () => (town.herds.includes(o) ? spot.set(o.x, o.y, o.z) : null));
+    for (const o of town.herds) for (const b of [o, ...o.beasts]) seek(b.x, b.y + this.groundRise(b.x, b.z) + 0.02, b.z, () => (o.fete ? 'a descida das vacas enfeitadas' : 'o pastor e o rebanho'), () => (town.herds.includes(o) ? spot.set(o.x, o.y, o.z) : null));
     const { vehicle } = this.theme, cart = vehicle === 'steam' || vehicle === 'maglev' ? 'o trem' : vehicle === 'sled' ? 'o trenó' : vehicle === 'caravan' ? 'a caravana' : vehicle === 'oxcart' ? 'o carro de boi' : 'a carroça';
     for (const t of this.tow?.list ?? []) for (const [x, z] of [[t.x, t.z], [t.hx, t.hz]]) seek(x, t.y + 0.04, z, () => 'a barca puxada a cavalo', () => (this.tow!.list.includes(t) ? spot.set(t.x, t.y, t.z) : null));
     const { parade } = this;
@@ -2277,9 +2291,9 @@ export class Life {
   }
 
   /** Posição do i-ésimo rebanho em marcha (o pastor), ou null (capturas: `window.__rebanho`). */
-  herdPos(i: number): { x: number; z: number; resting: boolean } | null {
+  herdPos(i: number): { x: number; z: number; heading: number; resting: boolean; fete: boolean } | null {
     const o = this.town?.herds[i];
-    return o ? { x: o.x, z: o.z, resting: o.wait > 0 } : null;
+    return o ? { x: o.x, z: o.z, heading: o.heading, resting: o.wait > 0, fete: o.fete } : null;
   }
 
   /** Posição do primeiro pássaro do i-ésimo bando, com a altura do voo, ou null (capturas: `window.__bando`). */
