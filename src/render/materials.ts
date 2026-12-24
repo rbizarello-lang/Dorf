@@ -1680,7 +1680,7 @@ export function makeGroundMaterial(land = false) {
       const padD = min(min(fract(pu), float(1).sub(fract(pu))), min(fract(pv), float(1).sub(fract(pv))).mul(pLen)).mul(U.paddyPitch);
       const padAA = fwidth(padD).mul(0.8).max(0.0008);
       const padBund = float(1).sub(smoothstep(float(PADDY_BUND).sub(padAA), float(PADDY_BUND).add(padAA), padD));
-      // Cada talhão com o seu tom, um mais claro, outro de lama.
+      // Cada talhão com o seu tom, um mais claro, outro de lama. O smoke reconhece o shader do chão pelo 7919 (`watchGroundShader`).
       const padTone = hash(signed(pRow).mul(613).add(signed(pCol)).add(7919));
       r.assign(vec3(padK, padBund, padTone));
     });

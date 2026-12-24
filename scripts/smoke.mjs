@@ -232,12 +232,12 @@ const countPrograms = () => {
 
 // A cor do chão é montada em ramos (tulipas, gelo, arrozal). Se a normal do material passa a ler essa cor, o three a monta na cópia
 // `NORMAL_` dos nós e a cor final sai sem os ramos: em 23/12/2026 as faixas de tulipa, o arrozal e o gelo sumiram assim, sem erro
-// no console. `__groundShader` devolve os shaders do chão vistos (pela semente do talhão do arrozal, 31.7) e os que têm o defeito.
+// no console. `__groundShader` devolve os shaders do chão vistos (pela semente do talhão do arrozal, 7919) e os que têm o defeito.
 const watchGroundShader = () => {
   const P = WebGL2RenderingContext.prototype, shaderSource = P.shaderSource;
   const seen = { n: 0, bad: [] };
   P.shaderSource = function (shader, src) {
-    if (src.includes('* 31.7')) {
+    if (src.includes('+ 7919.0')) {
       seen.n++;
       const m = /\b(NORMAL_\w+) = mix\( \1,/.exec(src);
       if (m) seen.bad.push(m[1]);
@@ -661,7 +661,7 @@ for (const c of chosen) {
     if (c.freightDialog && !(await page.locator('button[data-act="freight"]').first().isVisible())) problems.push('o diálogo de frete não apareceu');
     if (c.vbuf) {
       const ground = await page.evaluate(() => window.__groundShader());
-      if (!ground.n) problems.push('nenhum shader do chão reconhecido (a marca do arrozal, 31.7, mudou em `makeGroundMaterial`?)');
+      if (!ground.n) problems.push('nenhum shader do chão reconhecido (a marca do arrozal, 7919, mudou em `makeGroundMaterial`?)');
       for (const v of ground.bad) problems.push(`a normal do chão monta a cor numa cópia (${v}): tulipas, arrozal e gelo somem (invariante 9)`);
       const over = await page.evaluate(() => window.__vbuf?.(9) ?? null);
       if (over === null) problems.push('o gancho __vbuf não existe');
