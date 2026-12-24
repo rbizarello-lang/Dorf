@@ -224,6 +224,19 @@ class Space {
   }
 }
 
+/** O formato da malha dos enfeites: quem o aquece (`World.warmKits`) usa este mesmo. */
+export function propGeometry(pos: Float32Array, col: Uint16Array, ic: Uint16Array, idx: Uint32Array): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  // Sem `normal`: o material tem faces planas e não a lê (ver o cabeçalho). Material de enfeite com normais suaves pediria a
+  // normal de volta, em 4 × 8 bits.
+  g.setAttribute('color', new THREE.BufferAttribute(col, 4, true));
+  // A cor "da instância" vai por vértice: o material dos kits a lê pelo mesmo nome.
+  g.setAttribute('iColor', new THREE.BufferAttribute(ic, 4, true));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
+}
+
 export class PropLayer {
   mesh: THREE.Mesh;
   /** Posição no mundo (3 × float32), cor do kit com o pé escurecido e `tint` (4 × 16 bits), cor da instância e `glow` (4 × 16 bits). */
@@ -270,14 +283,7 @@ export class PropLayer {
     this.col = col;
     this.ic = icol;
     this.idx = idx;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    // Sem `normal`: o material tem faces planas e não a lê (ver o cabeçalho). Material de enfeite com normais suaves pediria a
-    // normal de volta, em 4 × 8 bits.
-    g.setAttribute('color', new THREE.BufferAttribute(this.col, 4, true));
-    // A cor "da instância" vai por vértice: o material dos kits a lê pelo mesmo nome.
-    g.setAttribute('iColor', new THREE.BufferAttribute(this.ic, 4, true));
-    g.setIndex(new THREE.BufferAttribute(this.idx, 1));
+    const g = propGeometry(this.pos, this.col, this.ic, this.idx);
     g.setDrawRange(0, this.is.used);
     const mesh = new THREE.Mesh(g, this.mat);
     mesh.castShadow = true;

@@ -4,22 +4,28 @@ Tudo o que espera a placa do Roger, num lugar só. Em 22/12/2026 ele decidiu que
 
 Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volta; se for de custo por quadro, entra também em `BENCH_KEYS` (`src/benchKeys.ts`), e a série a mede sozinha.
 
+**Feito em 23/12/2026:** a parte 1. A série das chaves saiu em três temas (Holanda, Nova Inglaterra e Capadócia); 1.000 peças e o Ultra com 61, em Holanda e Capadócia; o `?bench` completo, só em Capadócia ([medidas](BENCH.md)). Da parte 2 saíram o clima, o Auto e a primeira ativação da Maquete (falta só o WebGL2 na Alta). **Falta:** o tranco de pôr uma peça depois do #318; uma vila com fumaça em 4K, zoom de 3 a 4,5, antes e depois do #319; e as linhas de baixo que pedem um build de antes ou estão fora da série.
+
 ## Antes
+
+- **Ponha sempre `theme=` no endereço.** Sem ele o jogo mede o último tema jogado naquele navegador: em 23/12 uma série inteira da "Holanda" saiu em Capadócia. O cabeçalho da tabela agora diz o tema e a versão da página.
+- **Aba nova a cada série** (fechar e abrir o painel). Depois de umas 70 páginas na mesma aba a memória JS ficou em 880 MB, contra uns 90 MB numa aba nova, e cada limpeza de memória do navegador parava o jogo por 2,6 s. FPS médio, pior quadro e "Pico da queda" de uma aba cansada não valem; a GPU mediana vale.
+- Painel do aplicativo menor que a tela: a janela emulada de 2560×1440 na aba dá os mesmos 3840×2160 internos da tela cheia.
 
 - Nada mais usando a placa: jogo, vídeo, outra aba com 3D, gravação de tela. A medida de 21/12 saiu inválida porque a placa estava dividida.
 - O painel do navegador do aplicativo à mostra e em tela cheia (no 4K com escala de 150%, a janela fica com 2560×1440 em CSS). Escondido, o navegador para de desenhar e a medida não anda.
 - O endereço é `https://rbizarello-lang.github.io/Dorf/`, que aceita a query (`?…`) como qualquer página; só a prévia do Claude pede o hash (e nela a série das chaves não existe).
 - Cada página termina com o botão "Copiar"; a tabela vai para o `BENCH.md` com a placa, o navegador, a tela e a data.
 
-## 1. O essencial (uns 25 minutos, sozinho)
+## 1. O essencial (uns 35 minutos, sozinho)
 
 | Ordem | Endereço | Tempo | O que responde |
 |---|---|---|---|
-| 1 | `?bench=chaves` | ~9 min | Holanda, 300 peças, Alta: quanto custa cada mudança visual, uma chave por linha. A página recarrega sozinha entre os passos |
-| 2 | `?bench=chaves&theme=novainglaterra` | ~9 min | o mesmo no tema mais carregado de mata |
-| 3 | `?bench=classico&benchlevel=ultra` | ~1 min | se as pausas de 1,5 a 1,9 s do Ultra (matriz de 05/12) acabaram com o #277 |
-| 4 | `?bench=grande` | ~3 min | 1.000 peças na Alta e no Ultra, a primeira medida de mapa grande em GPU real |
-| 5 | `?bench` | ~3 min | o Clássico na Alta e o Relevo nos quatro níveis, comparável com a matriz de 05/12 |
+| 1 | `?bench=chaves&theme=holanda` | ~14 min | Holanda, 300 peças, Alta: quanto custa cada mudança visual, uma chave por linha. A página recarrega sozinha entre os passos |
+| 2 | `?bench=chaves&theme=novainglaterra` | ~14 min | o mesmo no tema mais carregado de mata |
+| 3 | `?bench=classico&benchlevel=ultra&theme=holanda` | ~1 min | se as pausas de 1,5 a 1,9 s do Ultra (matriz de 05/12) acabaram com o #277 |
+| 4 | `?bench=grande&theme=holanda` | ~3 min | 1.000 peças na Alta e no Ultra, a primeira medida de mapa grande em GPU real |
+| 5 | `?bench&theme=holanda` | ~3 min | o Clássico na Alta e o Relevo nos quatro níveis, comparável com a matriz de 05/12 |
 
 Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das duas difere em mais de ~10%, a placa esquentou ou foi dividida: refaça. O que se lê é "GPU (ms)" no mapa inteiro e "GPU de perto (ms)". `&benchtiles=45` repete com o mapa pequeno e `&benchlevel=ultra` no Ultra, se sobrar tempo.
 

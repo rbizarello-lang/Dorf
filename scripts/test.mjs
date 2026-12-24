@@ -46,6 +46,8 @@ const ALL = [
   ['village-access'],
   ['fluidroute'],
   ['vbuf'],
+  ['keep-programs'],
+  ['orphan-builds'], ['warm-kits'],
   ['flora'],
   ['figuras'],
   ['town'],
