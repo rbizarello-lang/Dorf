@@ -25,7 +25,13 @@ lib.applyTheme(theme);
 // Fila nova pede parte nova em `scripts/test.mjs`: sem isto o tema dela ficava fora do teste em silêncio.
 for (const t of THEMES) if (t.drove) assert(readFileSync('scripts/test.mjs', 'utf8').includes(`['town-drove', '${t.id}']`), `${t.id}: tem \`drove\` e não está nas partes de town-drove`);
 
+/** Onde estão, e para onde apontam, as figuras de um lote neste quadro. */
+const poses = (life: Life, key: string) => {
+  const mesh = (life as unknown as { pools: Map<string, { mesh: THREE.InstancedMesh }> }).pools.get(key)!.mesh, m = new THREE.Matrix4();
+  return Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, m), { x: m.elements[12], z: m.elements[14], heading: Math.atan2(m.elements[2], m.elements[0]), size: Math.hypot(m.elements[0], m.elements[1], m.elements[2]) }));
+};
 const seeds = (process.env.TOWN_SEEDS ?? '3,60,42').split(',').map(Number), bad = new Map<string, number>();
+const beside = [0, 0], inside = [0, 0];
 let samples = 0, trips = 0, full = 0, near = Infinity, crossed = 0, meets = 0, rubs = 0, tight = Infinity, facing = 0, brushed = 0;
 // De perto e, na primeira semente, também de longe: a 26 as figuras são 1,66 vez maiores, e os espaços da fila também.
 for (const [seed, cam, time] of [...seeds.map((s) => [s, 6, 400]), [seeds[0], 26, 200]]) {
@@ -113,6 +119,20 @@ for (const [seed, cam, time] of [...seeds.map((s) => [s, 6, 400]), [seeds[0], 26
         const d = Math.hypot(c.x - f.x, c.z - f.z);
         near = Math.min(near, d);
         if (d < 0.06 * far) crossed++;
+      }
+      // Corpo a corpo, com o tamanho da vez, lido dos lotes: junta de bois, carro e mula de trás de um lado, cada um da fila do outro.
+      const bodies = [...poses(life, 'vehicle:head').map((c) => ({ ...c, from: -0.08, to: 0.11 })), ...poses(life, 'vehicle:car').map((c) => ({ ...c, from: -0.04, to: 0.04 }))];
+      for (const f of o.at) for (const [i, same] of [true, false].entries()) {
+        const close = bodies.filter((b) => Math.hypot(b.x - f.x, b.z - f.z) < 0.5 && (same ? Math.cos(b.heading - f.heading) > 0.8 : Math.cos(b.heading - f.heading) < -0.8));
+        if (!close.length) continue;
+        beside[i]++;
+        const hit = close.some((b) => {
+          for (let u = b.from * b.size; u <= b.to * b.size; u += 0.02) for (const v of [-0.04, 0, 0.04]) {
+            if (Math.hypot(b.x + Math.cos(b.heading) * u - f.x - Math.cos(f.heading) * v * far, b.z + Math.sin(b.heading) * u - f.z - Math.sin(f.heading) * v * far) < 0.018 * (b.size + far)) return true;
+          }
+          return false;
+        });
+        inside[i] += +hit;
       }
     }
   }
@@ -228,9 +248,13 @@ console.log(`em degraus: ${smooth('tropa', () => [calm.drovePos(0)!.at.map(({ x,
 
 const hits = [...bad.values()].reduce((a, b) => a + b, 0);
 console.log(`tropa: ${full} filas inteiras, ${trips} peças percorridas; carro a ${near.toFixed(3)} da fila, ${crossed} quadros por cima; ${((100 * hits) / samples).toFixed(2)}% das ${samples} figuras sobre algo: ${[...bad].sort((a, b) => b[1] - a[1]).slice(0, 6).map((e) => e.join(' ')).join(', ')}`);
+const share = (i: number) => (100 * inside[i]) / Math.max(1, beside[i]);
+console.log(`corpo a corpo, de perto e de longe: no mesmo sentido ${share(0).toFixed(1)}% de ${beside[0]}, de frente ${share(1).toFixed(1)}% de ${beside[1]}`);
 console.log(`carro de frente: ${facing} encontros, ${brushed} encostando`);
 console.log(`meia-volta: ${meets} encontros, ${rubs} com as cargas se tocando, o mais perto a ${tight.toFixed(3)}`);
 assert(facing > 500 && brushed < facing * 0.02, 'o carro que vem de frente encosta na tropa');
+assert(beside[0] > 500 && share(0) < 2, 'carro e tropa no mesmo sentido, um dentro do outro');
+assert(beside[1] > 500 && share(1) < 2, 'carro e tropa que se cruzam, um dentro do outro');
 assert(meets > 500 && rubs === 0, 'as cargas se tocam quando a fila passa por ela mesma');
 assert(full > 0 && trips > 12, 'a tropa quase não anda');
 assert(hits / samples < 0.01, 'tropa dentro das coisas');

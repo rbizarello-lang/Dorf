@@ -151,7 +151,14 @@ Capturas: `__tropa(0, 3)`.
 
 ## Trem e carroça de longe
 
-Ponto que faltava da segunda auditoria. A 14 de distância a carroça era menor que uma ovelha, e o trem, de teto escuro sobre trilho escuro, sumia entre os pinheiros. Agora crescem mais com a câmera longe (`RAIL_GROW` e `WHEEL_GROW`, só do veículo do tema; a tropa e a caravana ficam como estavam), os rolos de vapor saem mais juntos o carro de passageiros tem o teto claro e a carroça (Holanda, Oriente e Provença) ganhou um toldo de linho sobre arcos, como a huifkar holandesa. Teto e toldo são da figura e ficam também com `?vida=leva3`. Na estrada coberta pelas copas o veículo continua escondido.
+Ponto que faltava da segunda auditoria. A 14 de distância a carroça era menor que uma ovelha, e o trem, de teto escuro sobre trilho escuro, sumia entre os pinheiros.
+
+- O veículo do tema cresce mais com a câmera longe (`RAIL_GROW` e `WHEEL_GROW`). No Brasil e na Capadócia o carro de boi fica no tamanho da fila (`CART_GROW`), porque os dois dividem a estrada.
+- De longe os rolos de vapor saem mais juntos e fazem um penacho.
+- O carro de passageiros tem o teto claro, e a carroça (Holanda, Oriente e Provença) ganhou um toldo de linho sobre arcos, como a huifkar holandesa, aberto atrás com os sacos à mostra. Teto e toldo são da figura e ficam também com `?vida=leva3`.
+- A distância entre comboios conta com o comprimento e o tamanho deles (`cartTail`, `NOSE`, `STERN`), e a mão da carroça se afasta do eixo quando ela cresce. Antes disso, com a câmera a 12, em cerca de 17% dos encontros no mesmo sentido o carro de boi estava com a junta dentro do último da fila; agora em nenhum. `tests/town-drove.ts` mede corpo a corpo, de perto e de longe.
+
+Fica de fora: na estrada coberta pelas copas o veículo continua escondido, e nada foi medido em placa de vídeo.
 
 ## Passo natural (pedido do Roger, 23/12/2026) e leitura de longe (auditoria)
 

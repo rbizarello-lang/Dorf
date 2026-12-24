@@ -176,10 +176,6 @@ function wagon(f: Figure, main: string) {
 function churn(f: Figure, x: number, y: number, z: number) {
   f.column([[y, 3.6, 3.6, x], [y + 8, 3.6, 3.6, x], [y + 10.4, 2, 2, x], [y + 12, 2, 2, x], [y + 12.6, 2.8, 2.8, x], [y + 13.6, 2.6, 2.6, x]], f.pick(4, 5, 8), '#b9bec2', { soft: 40 }, z);
 }
-const barrel = (f: Figure, x: number, y: number, z: number, r: number, h: number) => {
-  f.column([[y, r * 0.82, r * 0.82, x], [y + h * 0.5, r, r, x], [y + h, r * 0.82, r * 0.82, x]], f.pick(4, 6, 9), '#96683f', { soft: 55 }, z);
-  if (f.near) for (const k of [0.22, 0.74]) f.column([[y + h * k, r * 0.97, r * 0.97, x], [y + h * (k + 0.08), r * 0.99, r * 0.99, x]], 9, '#4b4740', { soft: 55 }, z, [false, false]);
-};
 const sack = (f: Figure, x: number, y: number, z: number, r: number, c = '#d2bd94') => f.column([[y, r, r * 0.9, x], [y + r * 1.1, r * 1.08, r, x], [y + r * 1.8, r * 0.5, r * 0.5, x], [y + r * 2.1, r * 0.62, r * 0.62, x]], f.pick(4, 5, 7), c, { soft: 60, grad: [0.8, 1.05, y, y + r * 2] }, z);
 
 /** Cavalo de carroça com coalheira, arreio e rédeas. */
@@ -220,14 +216,13 @@ function cart(f: Figure, main: string, det: string, folk: Folk, lantern: boolean
   if (!f.far) f.rod([-2, 17, -19], [-2, 17, 19], 1.4, DARK);
   // Toldo de linho sobre arcos, como a huifkar holandesa e a carroça coberta da Provença: é a mancha clara que mostra a carroça de longe.
   f.add(new THREE.CylinderGeometry(16.6, 16.6, 30, f.pick(6, 8, 12), 1, true, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 1.3, 1).translate(-11, y0 + 12, 0), CANVAS, { soft: 40, grad: [0.86, 1.06, y0 + 12, y0 + 34] });
-  for (const e of [1, -1]) f.add(new THREE.CircleGeometry(16, f.pick(6, 8, 12), 0, Math.PI).rotateY((e * Math.PI) / 2).scale(1, 1.3, 1).translate(-11 + e * (e > 0 ? 9 : 14.6), y0 + 12, 0), '#8d7c60');
+  // Fechado na frente, atrás do banco; atrás fica aberto, com os sacos à mostra.
+  for (const [e, x] of [[1, 3.6], [-1, f.far ? -25.6 : -14]]) f.add(new THREE.CircleGeometry(16, f.pick(6, 8, 12), 0, Math.PI).rotateY((e * Math.PI) / 2).scale(1, 1.3, 1).translate(x, y0 + 12, 0), '#8d7c60');
   if (f.near) for (const x of [-25.4, -11, 3.4]) f.add(new THREE.CylinderGeometry(17, 17, 1.2, 12, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 1.3, 1).translate(x, y0 + 12, 0), '#cdbf9f', { soft: 40 });
   if (!f.far) {
-    sack(f, -17, y0 + 2.4, 7, 6.6);
-    sack(f, -17, y0 + 2.4, -7, 6.4, '#c4ab7e');
-    sack(f, -6, y0 + 2.4, 7.6, 6, '#dcc9a2');
-    barrel(f, -5, y0 + 2.4, -6.6, 6.4, 14);
-    if (f.near) sack(f, -14, y0 + 14, 0, 5.6, '#cdb58a');
+    sack(f, -19, y0 + 2.4, 6.6, 6.2);
+    sack(f, -19, y0 + 2.4, -6.6, 6, '#c4ab7e');
+    if (f.near) sack(f, -18.6, y0 + 13, 0, 5.4, '#dcc9a2');
   }
   // Banco e carroceiro.
   f.box(7, 1.8, 26, 11, 33, 0, WOOD);
