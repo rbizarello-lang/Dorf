@@ -67,6 +67,8 @@ export const capadocia: Theme = {
   roadDetail: '#a88a6a',
   sleeper: '#5f4939',
   vehicle: 'oxcart',
+  // A caravana da Rota da Seda, de um caravançarai seljúcida ao outro: camelos de carga atrás do jumento do guia.
+  drove: { kind: 'camelos', beasts: [5, 7], coats: ['#b98d5e', '#a57a4c', '#c9a373', '#8a6240', '#d4b588'] },
   terminus: 'seljukhan',
   vehicleColors: ['#8a5a44', '#5e4c42'],
   // O fundo dos vales: álamos em fila na beira do riacho, nogueiras e damasqueiros de copa redonda e salgueiros.

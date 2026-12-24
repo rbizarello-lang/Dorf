@@ -39,7 +39,7 @@ export function threeEnxuto() {
       if (!id.includes('node_modules')) {
         const nomes = [...code.matchAll(USO)].map((m) => m[1]);
         for (const [, lista] of code.matchAll(NOMEADO)) {
-          for (const n of lista.split(',').map((p) => p.trim().split(/\s+/)[0])) if (/(?:Light|Material|ToneMapping)$/.test(n)) nomes.push(n);
+          for (const n of lista.replace(/\/\*[^]*?\*\/|\/\/.*$/gm, '').split(',').map((p) => p.trim().split(/\s+/)[0])) if (/(?:Light|Material|ToneMapping)$/.test(n)) nomes.push(n);
         }
         for (const nome of nomes) {
           if (!FICAM.includes(nome) && !LIVRES.includes(nome) && !nome.endsWith('NodeMaterial')) this.error(`THREE.${nome} não vai no pacote: ponha o nome em FICAM (scripts/three-plugin.mjs)`);
