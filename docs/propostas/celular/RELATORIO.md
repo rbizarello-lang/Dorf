@@ -1,6 +1,6 @@
-# Celular com a imagem do computador (`?celular=1`)
+# Celular com a imagem do computador (`?celular`)
 
-Pedido do Roger em 22/12/2026: versão para celular que preserve a qualidade gráfica, com o iPhone 16e como padrão de hardware. Esta é a primeira leva, atrás da chave `?celular=1` (ou `#celular=1`). **Ligar por padrão é decisão do Roger**; sem a chave nada muda.
+Pedido do Roger em 22/12/2026: versão para celular que preserve a qualidade gráfica, com o iPhone 16e como padrão de hardware. A primeira leva (23/12) ficou atrás da chave `?celular=1`; desde a medida de 24/12 o perfil é o padrão nos iPhones.
 
 ## O que estava errado
 
@@ -47,9 +47,26 @@ O Roger jogou com a chave e mandou seis capturas, com dois pedidos: girar o mapa
 
 Com o `requestAnimationFrame` limitado a 30 qps no navegador de teste, 36 s de jogo: sem a chave, Baixa a 60% em 8 s; com ela, Alta a 100% o tempo todo. O caso `celular-webgl` do smoke confere o tamanho do quadro e da cena, a foto, a volta sozinha e o cartão na segunda perda.
 
+## Medida no iPhone (24/12/2026)
+
+O Roger rodou `?bench=classico&benchlevel=high&celular=1` no iPhone dele (modelo não informado; tela de 390×844 com densidade 3, a do 16e), Safari 27.2, WebGPU, Nova Inglaterra, 61 peças, versão publicada em 24/12 às 10h43. A bancada fixa o nível e a resolução: o Auto não age.
+
+| | Mapa inteiro | De perto (distância 7) |
+|---|---|---|
+| Quadros por segundo (mediana) | 50 (média 48,7; 1% mais lentos 24,4) | 41,7 |
+| Pior quadro | 58 ms | |
+| JS por quadro | 4,1 ms | |
+| Quadro e cena | 1170×2097, 1,1 milhão de pixels de cena | igual |
+| Draw calls e triângulos | 101 e 271 mil | |
+
+- **Passa no critério** (45 qps) com o mapa inteiro e fica um pouco abaixo de perto. `PHONE.scene` ficou em 1,1 milhão: no jogo, abaixo de 54 qps o Auto desce sozinho a 82% do lado (0,74 milhão de pixels), e um aparelho mais novo continua com a cena cheia. `tests/phone.ts` simula este iPhone: Alta a 82%, uma tentativa de voltar aos 100%, e para ali. Quanto o quadro melhora a 82% não foi medido no aparelho.
+- **O tempo de GPU não vale nesta placa:** a coluna trouxe 130,8 ms, impossível a 50 qps se os passes rodassem um depois do outro. A explicação provável é que eles se sobrepõem no tempo, e a bancada soma um por um. Ela agora percebe a soma impossível, julga pelo FPS e não chuta a taxa do monitor quando nada cabe (`src/benchVerdict.ts`).
+
+## Onde o perfil vale
+
+Nos iPhones ele é o padrão, também no aplicativo da Tela de Início (`phoneProfile`: WebKit, tela de toque e lado menor até 500 pixels de CSS). `?celular=0` volta à conduta comum. No Android e no iPad nada foi medido: lá continua só com `?celular=1`.
+
 ## O que falta
 
-- **Medir num iPhone 16e.** A estimativa é de 35 a 55 qps, com pouca confiança. Num aparelho: `https://rbizarello-lang.github.io/Dorf/?bench=classico&benchlevel=high&celular=1`, esperar a tabela, tocar em Copiar.
-- Se a medida ficar abaixo de 45 qps, baixar `PHONE.scene` (1,1 milhão) antes de mexer em efeitos.
-- O aplicativo instalado na Tela de Início abre sem a chave (`start_url: './'`): ele só ganha o perfil quando for o padrão.
-- Fora desta leva: convite para instalar na Tela de Início e mapas grandes de perto.
+- Medir com o Auto agindo, mapas grandes de perto e um Android.
+- Convite para instalar na Tela de Início.

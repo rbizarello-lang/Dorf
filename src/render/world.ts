@@ -1361,7 +1361,7 @@ export class World {
    */
   farDetail = true;
 
-  /** Perfil de celular (`?celular=1`, `phone.ts`): os tetos de densidade e o orçamento da cena são os dele. Posto antes de `setNativeRes`. */
+  /** Perfil de celular (`phone.ts`): os tetos de densidade e o orçamento da cena são os dele. Posto antes de `setNativeRes`. */
   phone = false;
 
   /** `?taau=0`: a Alta na resolução da tela desenha a cena inteira em cada quadro, como antes da reconstrução temporal. */

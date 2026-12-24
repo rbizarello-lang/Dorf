@@ -6,6 +6,7 @@ import { modeById } from './core/modes';
 import type { GpuInfo } from './render/gpuTier';
 import type { Quality, World } from './render/world';
 import { BENCH_KEYS, benchStep, benchStepUrl } from './benchKeys';
+import { benchSummary, slackOf } from './benchVerdict';
 import { dbg } from './debugHooks';
 import type { Hud } from './ui/hud';
 
@@ -108,8 +109,6 @@ interface BenchRow {
 
 const pct = (sorted: number[], p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
 const round1 = (v: number) => Math.round(v * 10) / 10;
-/** Taxas de atualização comuns de monitor: a do `?bench` é a mais próxima do melhor FPS visto. */
-const REFRESH_RATES = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240];
 
 /**
  * `?bench`: passa por Baixa, Média, Alta e Ultra no mesmo tabuleiro (semente 7, 60 peças), com a
@@ -118,7 +117,7 @@ const REFRESH_RATES = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240]
  *
  * O FPS num monitor com v-sync para no refresh (60, 144…) e não diz quanto sobra; por isso a tabela
  * traz também o tempo de CPU e, onde o navegador oferece (timestamp query), o de GPU por quadro.
- * Folga: GPU e CPU dentro de 10 ms; no limite até 16,7 ms; pesado acima disso.
+ * O julgamento da coluna Folga está em `benchVerdict.ts`.
  */
 export async function runBench(h: BenchHost) {
   const { world, hud, gpu, gpuLabel } = h;
@@ -175,7 +174,6 @@ export async function runBench(h: BenchHost) {
   render('Preparando…');
   const rig = world.rig;
   const yaw0 = rig.goalYaw;
-  let bestFps = 0;
   // Uma etapa por página facilita medir em lote sem misturar custo de troca de nível com o de desenho.
   const onlyLevel = h.params.get('benchlevel');
   const onlyTiles = BENCH_TILE_CHOICES.find((n) => String(n) === h.params.get('benchtiles'));
@@ -230,7 +228,6 @@ export async function runBench(h: BenchHost) {
     const gpuP95Ms = gpuT.length >= 5 ? round1(pct(gpuT, 0.95)) : null;
     const fps = mid > 0 ? round1(1000 / mid) : 0;
     const worstMs = round1(samples[samples.length - 1] ?? 0);
-    bestFps = Math.max(bestFps, fps);
     // Aproxima e afasta a câmera: o que só aparece de perto (metade fina das plantas, enfeites, casas de perto) e a troca das formas
     // de longe não podem compilar nada no meio da partida (no Ultra as cascatas de sombra compilavam 40 programas no primeiro zoom).
     const dist0 = rig.goalDist;
@@ -304,9 +301,7 @@ export async function runBench(h: BenchHost) {
         requestAnimationFrame(f);
       });
     }
-    // Folga: sem o medidor de GPU, só dá para dizer que o quadro cabe quando o FPS encosta no refresh.
-    const busy = Math.max(cpuMs, gpuP95Ms ?? 0);
-    const slack = gpuP95Ms === null ? (fps < 55 ? 'pesado' : 'cabe (sem medidor de GPU)') : busy <= 10 ? 'folga' : busy <= 1000 / 60 ? 'no limite' : 'pesado';
+    const slack = slackOf({ fps, cpuMs, gpuMs, gpuP95Ms });
     rows.push({ mode: modeById(modeId).name, quality: h.qualityLabel(level), res: `${d.w}x${d.h}`, ratio: d.ratio, fps, meanFps, low1Fps, frameSamples: samples, p95Ms: round1(p95), cpuMs: round1(cpuMs), gpuMs, gpuMeanMs, gpuP95Ms, gpuSamples: gpuT, gpuPasses: gpuSample.passes, calls: s.calls, triangles: s.triangles, slack, worstMs, ghostMs: round1(picks.length ? ghostTotal / picks.length : 0), placeMs: round1(placeMs), landMs: round1(landMs), zoomWorstMs: round1(zoomWorst), nearFps: round1(1000 / (pct(nearSamples, 0.5) || Infinity)), nearGpuMs: nearGpu.length >= 5 ? round1(pct(nearGpu, 0.5)) : null, nearGpuP95Ms: nearGpu.length >= 5 ? round1(pct(nearGpu, 0.95)) : null });
   }
   rig.goalYaw = yaw0;
@@ -325,10 +320,7 @@ export async function runBench(h: BenchHost) {
     render(before.length ? 'Pronto. Compare cada linha com a primeira; a última repete o padrão e deve dar o mesmo.' : 'Pronto, mas as linhas dos passos anteriores não estão nesta aba.');
     return;
   }
-  // Sem pelo menos ~24 qps em algum nível não há como adivinhar a taxa do monitor (placa lenta demais, ou software).
-  const hz = bestFps >= 24 ? REFRESH_RATES.reduce((a, b) => (Math.abs(b - bestFps) < Math.abs(a - bestFps) ? b : a)) : 0;
-  const fits = rows.filter((r) => r.slack === 'folga' || r.slack === 'no limite' || r.slack.startsWith('cabe')).map((r) => `${r.mode} ${r.quality}`);
-  out.summary = `${hz ? `Monitor: o melhor FPS parou em ~${hz} Hz.` : 'Monitor: poucos quadros para estimar a taxa.'} Cabem em 16,7 ms (60 qps): ${fits.length ? fits.join(', ') : 'nenhum nível'}. Folga = GPU e CPU até 10 ms.`;
+  out.summary = benchSummary(rows.map((r) => ({ name: `${r.mode} ${r.quality}`, fps: r.fps, slack: r.slack })));
   out.done = true;
   render('Pronto. A câmera girou devagar sobre o mesmo tabuleiro em cada passo.');
 }
