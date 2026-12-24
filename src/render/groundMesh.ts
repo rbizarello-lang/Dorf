@@ -116,7 +116,7 @@ const q16 = (v: number) => {
   return v > 1 ? Q : 0;
 };
 
-/** Grava em `col` e `spl` (RGBA e 4 pesos em 16 bits, a partir do vértice `at`) a cor e os pesos dos vértices únicos de `w`. O alfa leva a floração (`tulipStage` ÷ 3; cheio sem ela). */
+/** Grava em `col` e `spl` (RGBA e 4 pesos em 16 bits, a partir do vértice `at`) a cor e os pesos dos vértices únicos de `w`. O alfa leva a floração (`tulipStage` ÷ 3) ou a distância através das fileiras (`rowAcross`); cheio sem nenhuma das duas. */
 export function packGround(b: GroundSoup, w: Weld, col: Uint16Array, spl: Uint16Array, at: number) {
   const k4 = 1 / GROUND_COLOR_RANGE;
   const alpha = tulipAlpha(b.tulipStage), rows = b.tulipStage === undefined ? b.rowAcross : undefined;

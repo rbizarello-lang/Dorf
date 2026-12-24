@@ -1658,7 +1658,7 @@ export function makeGroundMaterial(land = false) {
   // O peso 0,99 só de vila vem da faixa de rua. A tolerância inclui a quantização de 16 bits.
   // O piso das estradas traz a sua marca (`PAVED`, 0,001 só de vila), pequena demais para contar como terreno.
   const via = abs(sp0.w.sub(0.001)).add(sp0.x).add(sp0.y).add(sp0.z).lessThan(0.00002);
-  // Entre lavouras a passagem de cor é curta: o campo de uma peça encosta no da outra como talhões, e não como manchas borradas.
+  // Do lado da lavoura a passagem de cor é curta, seja qual for a vizinha: o campo termina como talhão, e não como mancha borrada.
   const seamK = mix(seam.a, smoothstep(0.55, 1, seam.a), rowsOn.mul(sp.z.mul(1.7).min(1)));
   const blend = seamK.mul(top).mul(select(lane.or(via), 0.18, 1));
   const base0 = land ? mix(max(vcol.add(landShift), 0), seam.rgb, blend.mul(float(1).sub(U.land))) : mix(vcol, seam.rgb, blend);
