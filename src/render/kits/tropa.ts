@@ -3,6 +3,7 @@ import { daimyoFigure } from './daimio';
 import type { V3 } from './escultura';
 import { Figure, type Detail } from './figura';
 import { person, type Folk } from './gente';
+import { raideFigure } from './raide';
 
 // Tropa de mulas (`Theme.drove`), como nas gravuras de Debret e Rugendas: a madrinha enfeitada na frente, com a cabeçada de prata, o penacho
 // e os cincerros que as outras seguem; as mulas de cangalha, com bruacas de couro ou sacas de café; e o arrieiro atrás, de poncho e chapéu
@@ -15,7 +16,7 @@ import { person, type Folk } from './gente';
 /** Os lugares da fila: quem guia, os dois tipos de carga e quem fecha. */
 export const DROVE_PARTS = ['lead', 'packA', 'packB', 'rear'] as const;
 export type DrovePart = (typeof DROVE_PARTS)[number];
-export type DroveKind = 'mulas' | 'camelos' | 'daimio';
+export type DroveKind = 'mulas' | 'camelos' | 'daimio' | 'renas';
 const thirds = (k: number) => k % 3 === 1;
 /** A cor de quem guia e a de quem fecha a fila, o nome dela para a câmera que a segue e em que lugares do meio vai a carga `packA`. */
 export const DROVES: Record<DroveKind, { lead: string; rear: string; name: string; packA: (k: number) => boolean }> = {
@@ -23,6 +24,8 @@ export const DROVES: Record<DroveKind, { lead: string; rear: string; name: strin
   camelos: { lead: '#8d8178', rear: '#a57a4c', name: 'a caravana de camelos', packA: thirds },
   // Um palanquim só, logo atrás das primeiras caixas.
   daimio: { lead: '#6d94c0', rear: '#efe9dd', name: 'o cortejo do daimiô', packA: (k) => k === 2 },
+  // Uma rena, um trenó.
+  renas: { lead: '#2f62ad', rear: '#6e5e4e', name: 'a fila de renas', packA: (k) => k % 2 === 1 },
 };
 
 const LEATHER = '#8a5a38', DARK = '#3a2a20', SILVER = '#dcdcd6', RED = '#c23b2e', JUTE = '#e2cda0', STRAW = '#b08a4a', BRASS = '#d0a548';
@@ -49,6 +52,7 @@ function saddle(f: Figure) {
 export function droveFigure(kind: DroveKind, part: DrovePart, folk: Folk, d: Detail) {
   if (kind === 'camelos') return caravanFigure(part, folk, d);
   if (kind === 'daimio') return daimyoFigure(part, folk, d);
+  if (kind === 'renas') return raideFigure(part, folk, d);
   const f = new Figure(d), n = f.pick(4, 5, 7);
   if (part === 'rear') {
     f.place(0, 0, 0, 1, () => drawBeast(f, 'horse'));

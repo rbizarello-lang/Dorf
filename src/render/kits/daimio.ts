@@ -7,7 +7,7 @@ import type { DrovePart } from './tropa';
 // Cortejo do daimiô (`Theme.drove`, `kind: 'daimio'`), a viagem obrigatória dos senhores a Edo, como nas estampas da Tokaido de Hiroshige: na
 // frente os lanceiros, com o penacho de plumas na ponta da lança; depois os carregadores das caixas de laca, e o palanquim (norimono) entre
 // quatro homens; por fim o senhor a cavalo, com o guarda-sol vermelho atrás. Em milésimos, na escala dos veículos, de frente para +x. O quimono
-// de quem vai a pé leva a cor da instância. Nada passa de 84 de altura: é o vão do torii da estrada (`tests/town-drove.ts`).
+// de quem vai a pé leva a cor da instância. Nada passa de 82 de altura: é o vão do torii da estrada (`tests/town-drove.ts`).
 
 const LACQUER = '#2c2a2f', GOLD = '#d9a93f', VERMILION = '#c8402e', BAMBOO = '#d8bf86', WOOD = '#6a4630', INK = '#241f1e', PAPER = '#f3ead6';
 
@@ -88,10 +88,10 @@ export function daimyoFigure(part: DrovePart, folk: Folk, d: Detail) {
       f.leaf([[-17, 51.4, 0], [9, 51.4, 0], [9, 44, s * 10.8], [8, 28, s * 12], [-17, 28, s * 12], [-17, 44, s * 10.8]], VERMILION);
       if (!f.far) f.leaf([[-17.4, 31, s * 12.4], [8.4, 31, s * 12.4], [8.4, 28, s * 12.4], [-17.4, 28, s * 12.4]], GOLD);
     }
-    person(f, { ...folk, hat: 'straw', hatColor: GOLD }, { sit: true, hands: [[11, 24, 5], [11, 24, -5]] }, -3, 49.6, 0, 0.92, '#3b3f78');
-    for (const s of [1, -1]) f.leaf([[-1, 68.6, s * 2], [2, 67.5, s * 13.4], [-6, 67.5, s * 13.4], [-7.6, 56, s * 4], [-7, 68, s * 2]], PAPER);
+    person(f, { ...folk, hat: 'straw', hatColor: GOLD }, { sit: true, hands: [[11, 24, 5], [11, 24, -5]] }, -3, 48, 0, 0.9, '#3b3f78');
+    for (const s of [1, -1]) f.leaf([[-1, 66.4, s * 2], [2, 65.4, s * 13.2], [-6, 65.4, s * 13.2], [-7.6, 54, s * 4], [-7, 65.8, s * 2]], PAPER);
     marcher(f, folk, -44, 0, [[9, 31, 3], [8, 22, -2]], true, '#5a6f8c');
-    parasol(f, -33, 0, 71.5);
+    parasol(f, -33, 0, 69.5);
   }
   return f;
 }

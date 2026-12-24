@@ -59,6 +59,7 @@ const ALL = [
   ['town-drove', 'brasil'],
   ['town-drove', 'capadocia'],
   ['town-drove', 'oriental'],
+  ['town-drove', 'inverno'],
   ['kit-keys'],
   ['crop-far'],
   ['camera-rest'],

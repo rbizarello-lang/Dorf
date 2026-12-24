@@ -1416,10 +1416,10 @@ export class Life {
     for (const m of this.movers) {
       if (m.boat || m.folk) continue;
       const moving = m.pace > 0.1;
-      if (m.drove) for (const { x, z, heading } of m.drove.at) out.push({ x, z, heading, half: 0.03 * m.drove.size, moving });
+      if (m.drove) for (const { x, z, heading } of m.drove.at) out.push({ x, z, heading, half: 0.03 * m.drove.size, size: m.drove.size, moving });
       else for (let d = 0; d <= this.cartTail; d += 0.1) {
         const p = d ? trailAt(m, d * this.cartSize) : m;
-        if (p) out.push({ x: p.x, z: p.z, heading: p.heading, half: 0.034 * this.cartSize, moving });
+        if (p) out.push({ x: p.x, z: p.z, heading: p.heading, half: 0.034 * this.cartSize, size: this.cartSize, moving });
       }
     }
     return out;
