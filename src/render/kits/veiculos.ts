@@ -8,7 +8,7 @@ import { person, type Folk } from './gente';
 // chão em y = 0. As rodas giram com o caminho andado (`Figure.wheel`) e as bielas da locomotiva acompanham (`Figure.crank`); por isso
 // o peso de cada roda é inteiro (1 ou 2): o ângulo que o `Life` manda dá a volta em 2π.
 
-const COAL = '#26241f', STEEL = '#8d9196', BRASS = '#d0a548', TIRE = '#4a4d50', WOOD = '#7a5a3c', DARK = '#33291f', LAMP = '#ffd98a', PANE = '#ffe2a8', PALE_ROOF = '#cfc9ba';
+const COAL = '#26241f', STEEL = '#8d9196', BRASS = '#d0a548', TIRE = '#4a4d50', WOOD = '#7a5a3c', DARK = '#33291f', LAMP = '#ffd98a', PANE = '#ffe2a8', PALE_ROOF = '#cfc9ba', CANVAS = '#f1e8d3';
 
 /** Escala do kit no jogo, sobre os milésimos do desenho. Raio que dita o passo, já nela: quem anda `d` gira `d / ROLL` (as rodas de peso 1 têm este raio). */
 const VEHICLE_SCALE = 1.3, TRAIN_SCALE = 2;
@@ -218,8 +218,11 @@ function cart(f: Figure, main: string, det: string, folk: Folk, lantern: boolean
   }
   f.box(1.4, 9, 29, -25.4, y0 + 2.4, 0, main);
   if (!f.far) f.rod([-2, 17, -19], [-2, 17, 19], 1.4, DARK);
-  if (f.far) f.ball(-8, 31, 0, 16, 9, 12, '#d2bd94', {});
-  else {
+  // Toldo de linho sobre arcos, como a huifkar holandesa e a carroça coberta da Provença: é a mancha clara que mostra a carroça de longe.
+  f.add(new THREE.CylinderGeometry(16.6, 16.6, 30, f.pick(6, 8, 12), 1, true, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 1.3, 1).translate(-11, y0 + 12, 0), CANVAS, { soft: 40, grad: [0.86, 1.06, y0 + 12, y0 + 34] });
+  for (const e of [1, -1]) f.add(new THREE.CircleGeometry(16, f.pick(6, 8, 12), 0, Math.PI).rotateY((e * Math.PI) / 2).scale(1, 1.3, 1).translate(-11 + e * (e > 0 ? 9 : 14.6), y0 + 12, 0), '#8d7c60');
+  if (f.near) for (const x of [-25.4, -11, 3.4]) f.add(new THREE.CylinderGeometry(17, 17, 1.2, 12, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 1.3, 1).translate(x, y0 + 12, 0), '#cdbf9f', { soft: 40 });
+  if (!f.far) {
     sack(f, -17, y0 + 2.4, 7, 6.6);
     sack(f, -17, y0 + 2.4, -7, 6.4, '#c4ab7e');
     sack(f, -6, y0 + 2.4, 7.6, 6, '#dcc9a2');

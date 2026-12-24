@@ -414,7 +414,7 @@ const IDLER_MAX = 80;
 /** Quanto a mais as figuras crescem com a ilha inteira na tela (fração do crescimento de cada uma), e de quanto em quanto a roda solta poeira (s). */
 const FAR_GROW = 0.65, DUST_EVERY = 0.34;
 /** Trem e carroça crescem mais que a tropa: um só por estrada, sobre trilho escuro ou mato, sumiam na vista de jogo. */
-const RAIL_GROW = easyGait ? 0.65 : CART_GROW, WHEEL_GROW = easyGait ? 0.95 : CART_GROW;
+const RAIL_GROW = easyGait ? 0.65 : CART_GROW, WHEEL_GROW = easyGait ? 1.1 : CART_GROW;
 /** Locomotiva a vapor: um rolo de fumaça a cada tanto, na altura da chaminé e um pouco à frente do meio. */
 const STEAM_PUFF = 0.8, STEAM_Y = figures ? 0.13 : 0.07, STEAM_X = figures ? 0.062 : 0.03;
 /** Parada da carroça ou do trem em cada mercado, em segundos. */

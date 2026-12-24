@@ -151,7 +151,7 @@ Capturas: `__tropa(0, 3)`.
 
 ## Trem e carroça de longe
 
-Ponto que faltava da segunda auditoria. A 14 de distância a carroça era menor que uma ovelha, e o trem, de teto escuro sobre trilho escuro, sumia entre os pinheiros. Agora crescem mais com a câmera longe (`RAIL_GROW` e `WHEEL_GROW`, só do veículo do tema; a tropa e a caravana ficam como estavam), os rolos de vapor saem mais juntos e o carro de passageiros tem o teto claro (este também com `?vida=leva3`, por ser da figura).
+Ponto que faltava da segunda auditoria. A 14 de distância a carroça era menor que uma ovelha, e o trem, de teto escuro sobre trilho escuro, sumia entre os pinheiros. Agora crescem mais com a câmera longe (`RAIL_GROW` e `WHEEL_GROW`, só do veículo do tema; a tropa e a caravana ficam como estavam), os rolos de vapor saem mais juntos o carro de passageiros tem o teto claro e a carroça (Holanda, Oriente e Provença) ganhou um toldo de linho sobre arcos, como a huifkar holandesa. Teto e toldo são da figura e ficam também com `?vida=leva3`. Na estrada coberta pelas copas o veículo continua escondido.
 
 ## Passo natural (pedido do Roger, 23/12/2026) e leitura de longe (auditoria)
 
