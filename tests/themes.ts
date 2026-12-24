@@ -135,8 +135,14 @@ for (const t of THEMES) {
     const n = THEMES.find((t) => t.id === id)!, b = copies.find((t) => t.id === id)!;
     // A cor do entorno vem de `surroundColors` (areia, chapada) ou, no pergaminho, só do `surroundLook`.
     const cor = (t: Theme) => JSON.stringify([t.surroundColors, t.surroundLook?.tint, t.surroundLook?.wash]);
-    ok(cor(n) !== cor(b) && b.surroundLook?.night === undefined && n.voidFill === b.voidFill && !!n.surroundGrid && !b.surroundGrid && n.ground === b.ground && n.houses === b.houses, `tom=base: em ${id} só o entorno volta`);
+    ok(cor(n) !== cor(b) && b.surroundLook?.night === undefined && n.voidFill === b.voidFill && !!n.surroundGrid && !b.surroundGrid && n.ground === b.ground && (id === 'novainglaterra' || n.houses === b.houses), `tom=base: em ${id} só o entorno volta`);
   }
+  // Nova Inglaterra (leva 13): voltam também os telhados grisalhos e as folhas em mancha; a lista de cores tem o mesmo tamanho, então nenhuma casa muda de sorteio.
+  const ni = THEMES.find((t) => t.id === 'novainglaterra')!, niB = copies.find((t) => t.id === 'novainglaterra')!;
+  ok(ni.houses.every((h, i) => h.roofs.join() !== niB.houses[i].roofs.join() && JSON.stringify({ ...h, roofs: h.roofs.length }) === JSON.stringify({ ...niB.houses[i], roofs: niB.houses[i].roofs.length })), 'tom=base: na Nova Inglaterra só a cor do telhado muda nas casas');
+  ok(ni.villageGround?.leaves === true && !niB.villageGround?.leaves && !!niB.villageGround?.litter, 'tom=base: folhas soltas no catálogo, em mancha na volta');
+  const br = THEMES.find((t) => t.id === 'brasil')!, brB = copies.find((t) => t.id === 'brasil')!;
+  ok(!!br.relief?.range?.copses && !brB.relief?.range?.copses && brB.relief?.range?.soft === undefined, 'tom=base: os morros do Brasil voltam facetados e sem arvoredo');
   ok(copies.every((t, i) => THEMES[i].tomBefore || t.houses === THEMES[i].houses), 'tom=base: tema sem `tomBefore` não muda');
 }
 

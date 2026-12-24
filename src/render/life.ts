@@ -23,7 +23,7 @@ import { warpPath, type Warp } from './fluid';
 import { HALO_R, makeHalo } from './beam';
 import { SHOULDER, TRAY } from './kits/carga';
 import { pile, TRADES } from './trade';
-import { CAST_MAX, Town, TOWN_KITS } from './town';
+import { CAST_MAX, type Convoy, Town, TOWN_KITS } from './town';
 import type { TowChain } from '../core/towpath';
 import { TowPath } from './tow';
 import { BARQUE_BACK, FILE, PARADE, Procession } from './parade';
@@ -52,7 +52,7 @@ const FWD_Z = new THREE.Vector3(0, 0, 1);
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const qLean = new THREE.Quaternion();
 /** O pelo de quem guia e o de quem fecha a fila (`Theme.drove`). */
-const DROVE_ENDS = { mulas: [new THREE.Color(DROVES.mulas.lead), new THREE.Color(DROVES.mulas.rear)], camelos: [new THREE.Color(DROVES.camelos.lead), new THREE.Color(DROVES.camelos.rear)] };
+const DROVE_ENDS = Object.fromEntries(Object.entries(DROVES).map(([k, { lead, rear }]) => [k, [new THREE.Color(lead), new THREE.Color(rear)]]));
 const PARADE_KITS = ['parade:barca', 'folk:estandarte', 'folk:sacerdote', 'folk:carregador', 'folk:oferenda'];
 /** A corda da barca, e a escala dos kits dela (milésimos para unidades). */
 const TOW_ROPE = new THREE.Color('#d8c79a'), TOW_COAT = new THREE.Color('#a8744e'), TOW_SCALE = { barge: FIGURE.towboat / 1000, horse: vehicleScale('cart') / 1000 };
@@ -1410,6 +1410,21 @@ export class Life {
   private cartSize = 1;
   private cartTail = 0;
 
+  /** Quem ocupa a estrada, corpo a corpo, para a gente dar passagem (`Town.makeWay`): cada figura das filas, quem puxa e o que vem atrás. */
+  private convoys(): Convoy[] {
+    const out: Convoy[] = [];
+    for (const m of this.movers) {
+      if (m.boat || m.folk) continue;
+      const moving = m.pace > 0.1;
+      if (m.drove) for (const { x, z, heading } of m.drove.at) out.push({ x, z, heading, half: 0.03 * m.drove.size, moving });
+      else for (let d = 0; d <= this.cartTail; d += 0.1) {
+        const p = d ? trailAt(m, d * this.cartSize) : m;
+        if (p) out.push({ x: p.x, z: p.z, heading: p.heading, half: 0.034 * this.cartSize, moving });
+      }
+    }
+    return out;
+  }
+
   /** Um passo de barco ou de veículo com destino: para, espera a vez, guarda distância de quem vai à frente e faz a volta devagar. */
   private drive(m: Mover, dt: number) {
     const train = !m.boat && this.onRails();
@@ -1465,7 +1480,7 @@ export class Life {
         while (m.t >= 1 && guard++ < 4) this.advance(m);
       }
     }
-    let lane = train ? 0 : m.boat ? LANE.boat : m.drove ? LANE.drove : LANE.cart * (easyGait ? Math.min(2, this.cartSize) : 1);
+    let lane = train ? 0 : m.boat ? LANE.boat : m.drove ? LANE.drove : LANE.cart * (easyGait ? Math.min(1.6, this.cartSize) : 1);
     // Perto da barca puxada a cavalo, o barco passa pelo lado da água: a corda está do outro.
     const by = m.boat ? this.tow?.near(m.x, m.z, 0.7) : null;
     if (by) {
@@ -1638,6 +1653,7 @@ export class Life {
       this.town.asleep = this.night > 0.6;
       this.town.dark = this.night > 0.25;
       this.town.lamps = this.watch;
+      if (easyGait) this.town.convoy = this.folkNear ? this.convoys() : [];
       this.town.update(dt, this.focus.x, this.focus.z, this.focus.dist, this.folkNear);
     }
     this.updateTow(dt);
@@ -2568,11 +2584,11 @@ export class Life {
       this.pool(`drove:${part}`)?.set(used[part]++, m4, coat);
       return true;
     };
-    const [lead, rear] = DROVE_ENDS[this.theme.drove!.kind];
+    const { kind } = this.theme.drove!, [lead, rear] = DROVE_ENDS[kind];
     put('lead', 0, 1, lead);
     for (let k = 1; k <= mules; k++) {
       o.shown[k - 1] = Math.min(1, (o.shown[k - 1] ?? 0) + dt / 1.5);
-      if (!put(k % 3 === 1 ? 'packA' : 'packB', k, smooth01(0, 1, o.shown[k - 1]), o.coats[k - 1])) return;
+      if (!put(DROVES[kind].packA(k) ? 'packA' : 'packB', k, smooth01(0, 1, o.shown[k - 1]), o.coats[k - 1])) return;
     }
     put('rear', o.long + 1, 1, rear);
   }

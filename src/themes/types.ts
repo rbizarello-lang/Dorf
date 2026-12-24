@@ -734,10 +734,10 @@ export interface Theme {
   /**
    * O que o tema troca no chão da vila habitada (`U.vilaChao`; `?vilachao=base` desliga tudo). Sem o campo, o desenho padrão. `base`
    * é o chão entre os quintais; `yard`, `path` e `pave`, a cor do quintal, dos caminhos e do calçado; `litter`, as duas cores do que
-   * fica junto das casas (folhas caídas, ou terra e palha); `cover` alarga os quintais (soma ao ruído, ~0,05); `tuft`, a força da
+   * fica junto das casas (terra e palha, ou folhas soltas com `leaves: true`); `cover` alarga os quintais (soma ao ruído, ~0,05); `tuft`, a força da
    * variação do quintal; `tread`, quanto a neve sai dos lugares pisados (só no inverno); `beds: false` tira as hortas.
    */
-  villageGround?: { base?: string; yard?: string; path?: string; pave?: string; litter?: [string, string]; cover?: number; tuft?: number; tread?: number; beds?: boolean };
+  villageGround?: { base?: string; yard?: string; path?: string; pave?: string; litter?: [string, string]; leaves?: boolean; cover?: number; tuft?: number; tread?: number; beds?: boolean };
   /** Os valores de antes da separação de cor da vista de jogo; `?paleta=base` os repõe (`main.ts`). */
   paletteBefore?: Partial<Pick<Theme, 'ground' | 'grass' | 'floodplain' | 'relief' | 'atmos' | 'houses' | 'landmarkColors' | 'landmarks' | 'surroundColors' | 'markTints'>>;
   /**
@@ -1030,9 +1030,10 @@ export interface Theme {
   /**
    * Fila de carga (tabuleiro vivo, leva 3): em cada rede de estrada, até três no mapa, anda uma, com o guia na frente, `beasts` animais
    * carregados (mín, máx; menos na rede curta) e quem fecha a fila atrás (`kits/tropa.ts`). `mulas` = a tropa de mulas, da madrinha ao
-   * arrieiro; `camelos` = a caravana da Rota da Seda, de camelos atrás de um jumento. `coats` = os pelos.
+   * arrieiro; `camelos` = a caravana da Rota da Seda, de camelos atrás de um jumento; `daimio` = o cortejo do senhor a caminho de Edo, em que cada
+   * lugar são dois homens a pé, ou o palanquim. `coats` = os pelos (no cortejo, os quimonos).
    */
-  drove?: { kind: 'mulas' | 'camelos'; beasts: [number, number]; coats: string[] };
+  drove?: { kind: 'mulas' | 'camelos' | 'daimio'; beasts: [number, number]; coats: string[] };
   lily: string;
 
   // --- efeitos e interface
@@ -1159,6 +1160,10 @@ export interface Theme {
       forest?: string;
       meadow?: string;
       stone?: string;
+      /** Quanto a encosta é lisa (0 = facetada, 1 = só a curva do campo; sem o campo, 0,6). */
+      soft?: number;
+      /** Arvoredo solto no pasto (0 a 1, na cor da mata); sem o campo, pasto liso. */
+      copses?: number;
       /** Névoa no pé dos maciços, desta cor, em qualquer entorno (os picos de tinta do Oriente saem da bruma sobre o mar). */
       veil?: string;
       /**

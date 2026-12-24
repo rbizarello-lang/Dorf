@@ -321,3 +321,17 @@ A thread do tabuleiro vivo achou fendas em pente na coroa do dique da Holanda. A
 É conserto, então não tem chave de volta. `tests/roads.ts` cobra a estrada visível em 252 peças dos nove temas, com cruzamentos em morros diferentes; no código de antes ele falha. Custo: de 0 a 5% mais triângulos no chão das peças de estrada (2,4% na Holanda), nada nas outras, e nenhuma draw call a mais. No cruzamento, que é raro (umas cinco em cada mil peças), são de 160 a 1.100 triângulos a mais por peça.
 
 Conferido por software (WebGL2): os nove temas de perto, cruzamento e fim de linha na Holanda, cruzamento na Provença, o Relevo na Provença e na Holanda, a Terra contínua na Nova Inglaterra, Holanda e Oriente à noite. Falta a medida na RTX 3060. Prancha: `estradas.jpg`.
+
+# Leva 13: montanhas sem borda, vila da Nova Inglaterra e morros do Brasil (24/12/2026)
+
+- **Pé das montanhas em volta (areia, chapada e pergaminho).** Cada maciço tinha uma barra clara recortada em volta: o pé usava a cor média do lugar, e o chão ali tem manchas e ondulações. O pé agora lê a mesma conta do chão no mesmo ponto (`lookMul`, que saiu do material do vazio) e recebe a luz do chão deitado (`RANGE.flatFoot`). A montanha nasce da névoa ou da areia. Vale para os seis temas de entorno seco; os de mar não mudam. `?campo=base` volta.
+- **Brasil.** Os morros em volta liam como papel dobrado perto da câmera: a encosta usa agora quase só a curva do campo (`range.soft`), com capões de mata no pasto (`range.copses`) e o verde um tom mais fechado.
+- **Vila da Nova Inglaterra.** De longe os telhados eram uma mancha cinza só, e o chão um confete de ocre e ferrugem; de perto essas manchas liam como camuflagem. Os telhados agora são de cedro, cedro grisalho, tábua pintada de pardo-espanhol e ardósia. As folhas caídas viraram folhas soltas (`villageGround.leaves`), uma a uma de perto e uma média rala de longe.
+
+`?tom=base` devolve o Brasil e a Nova Inglaterra de antes. A lista de cores tem o mesmo tamanho, então nenhuma casa muda de sorteio.
+
+- **Sorteio por posição no WebGPU.** A revisão independente achou que o `hash` do three recebe um número sem sinal: com a célula negativa, no WebGPU metade do mapa ficaria com um sorteio só. Era assim nas hortas, no calçamento e nos talhões do arrozal, desde antes, e seria nas folhas novas. Todos passam agora por `signed()`. É dedução pela especificação do WGSL e simulação: o WebGPU por software cai neste contêiner. O desenho de hortas e talhões muda de lugar.
+
+Custo: nenhum triângulo e nenhuma draw call a mais. Por pixel, o pé das montanhas lê três texturas a mais nos temas secos, o arvoredo uma no Brasil, e as folhas só contas na Nova Inglaterra.
+
+Conferido por software (WebGL2), semente 31, 55 peças, Alta: os seis temas secos, o Inverno e o Oriente de dia; Nova Inglaterra, Capadócia, Brasil e Egito à noite; a vila de perto. Nos Alpes e na Provença resta um contorno leve no pé, o do traço de tinta. Falta a medida na RTX 3060. Prancha: `montanhas-e-vila.jpg` (antes à esquerda).

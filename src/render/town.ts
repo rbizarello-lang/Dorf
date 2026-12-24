@@ -92,6 +92,8 @@ interface Walker extends Body {
   /** O que a rua pede: passo para não pisar em quem vai na frente e desvio para o lado. */
   hold: number;
   dodge: number;
+  /** O lugar de lado, na mesma medida de `side`, de quem saiu da frente de um comboio; null = na mão dele. */
+  aside: number | null;
   /** Quanto a cabeça e o corpo estão virados, olhando em volta. */
   look: number;
   /** 0 a 1: cresce ao sair de casa, encolhe ao entrar ou ao sair de perto da câmera. */
@@ -174,6 +176,11 @@ const HURRY = 1.55;
 /** Passo natural: alcance da vista e folga entre duas pessoas; quanto do passo ganha e perde por segundo. */
 const EASY = { see: 0.1, room: 0.028, go: 1.5, stop: 2.6 };
 
+/** Dar passagem a quem vai pela estrada: até onde se olha à frente e atrás dele, a folga, a distância do meio do corpo que dá no vão da fila e quanto a pessoa se afasta do caminho dela. */
+const WAY = { ahead: 0.26, behind: 0.07, room: 0.018, gap: 0.06, most: 0.085 };
+/** Quem ocupa a estrada neste quadro: carro ou figura de fila (`Life.convoys`), com a meia largura. */
+export type Convoy = { x: number; z: number; heading: number; half: number; moving: boolean };
+
 const turn = (from: number, to: number) => {
   let d = (to - from) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -204,6 +211,8 @@ export class Town {
   day = false;
   /** Passo natural (`easyGait`): ganha e perde velocidade aos poucos, freia na curva e dá passagem a quem vem. */
   easy = false;
+  /** Carros e filas que andam na estrada, um por corpo (só com `easy`). */
+  convoy: Convoy[] = [];
   /** Estação desenhada (0 a 3), se já escureceu e se há lanterna no tema. */
   season = 0;
   dark = false;
@@ -429,7 +438,7 @@ export class Town {
     return {
       tile: p, region, legs: [], goal: door, route: [], cum: [], k: 1, d: 0, end: door, speed: this.easy ? 0.039 + Math.random() * 0.025 : 0.046 + Math.random() * 0.016,
       x, y, z, heading: Math.random() * 6.28, stale: false, home: p, door, job: 'visita', phase: 'casa', back: [], kit: 'folk:walk', slot: -1,
-      wait: 0, shirt: Math.floor(Math.random() * this.shirts), lane: 0.004 + Math.random() * 0.02, side: 0, pace: 0, hold: 1, dodge: 0, look: 0, vis: 0, leaving: false,
+      wait: 0, shirt: Math.floor(Math.random() * this.shirts), lane: 0.004 + Math.random() * 0.02, side: 0, pace: 0, hold: 1, dodge: 0, aside: null, look: 0, vis: 0, leaving: false,
       watch: false, talk: null, chatAfter: 0, lead: null, dest: null, beat: Math.random() * 100, load: 'folk:walk', recall: Infinity, invite: Infinity, hurry: false, face: null, gaze: null, guest: false, cargo: null,
     };
   }
@@ -950,9 +959,46 @@ export class Town {
       }
     }
     w.hold = hold;
+    this.makeWay(w, x, z);
     // Só sai para onde há chão livre; sem ele, tenta o outro lado, e na passagem estreita os dois se apertam.
     const fits = (d: number) => this.clear2(w.x - s * (w.side + d) + c * 0.02, w.z + c * (w.side + d) + s * 0.02);
     w.dodge = !dodge || fits(dodge) ? dodge : fits(-dodge) ? -dodge : 0;
+  }
+
+  /**
+   * Carro, tropa ou cortejo na estrada: quem está na faixa dele passa para o lado mais perto e fica ali até o último passar; quem ia
+   * atravessar espera na beira. `w.aside` é o lugar de lado, medido como `w.side`; null = ninguém por perto.
+   */
+  private makeWay(w: Walker, x: number, z: number) {
+    const c = Math.cos(w.heading), s = Math.sin(w.heading);
+    let near = Infinity, aside: number | null = null;
+    for (const b of this.convoy) {
+      const dx = x - b.x, dz = z - b.z;
+      if (Math.abs(dx) > 0.3 || Math.abs(dz) > 0.3) continue;
+      const bc = Math.cos(b.heading), bs = Math.sin(b.heading), ahead = dx * bc + dz * bs, lat = dz * bc - dx * bs, need = b.half + WAY.room, along = c * bc + s * bs;
+      if (ahead > WAY.ahead || ahead < -WAY.behind) continue;
+      if (Math.abs(along) < 0.5) {
+        const to = lat + (s * bc - c * bs) * 0.06;
+        if (b.moving && Math.abs(lat) > need && (Math.abs(to) < need || to * lat < 0)) w.hold = 0;
+        // Fila parada: passa pelo vão entre um e outro, não por dentro de ninguém.
+        else if (!b.moving && Math.abs(ahead) < near && Math.abs(ahead) < WAY.gap && Math.abs(lat) < need + 0.06) {
+          const at = w.side + ((ahead < 0 ? -WAY.gap : WAY.gap) - ahead) / (c * bs - s * bc);
+          if (Math.abs(at) > WAY.most || !this.clear2(w.x - s * at, w.z + c * at)) continue;
+          near = Math.abs(ahead);
+          aside = at;
+        }
+        continue;
+      }
+      if (Math.abs(lat) > need + 0.02 || Math.abs(ahead) >= near) continue;
+      for (const side of lat < 0 ? [-1, 1] : [1, -1]) {
+        const at = w.side + (side * need - lat) / along;
+        if (Math.abs(at) > WAY.most || !this.clear2(w.x - s * at, w.z + c * at)) continue;
+        near = Math.abs(ahead);
+        aside = at;
+        break;
+      }
+    }
+    w.aside = aside;
   }
 
   /** Passo de agora, entre 0 e 1: devagar ao sair, na curva fechada, ao chegar e atrás de quem vai na frente. */
@@ -977,6 +1023,10 @@ export class Town {
       if (w.vis <= 0) this.drop(w);
       return;
     }
+    // Parado no meio da estrada (conversando, olhando), também sai da frente.
+    const still = this.easy && (w.talk !== null || w.wait > 0 || w.gaze !== null) && w.phase !== 'casa';
+    if (still && (this.tick + Math.floor(w.beat * 7)) % 4 === 0) this.makeWay(w, w.x - Math.sin(w.heading) * w.side, w.z + Math.cos(w.heading) * w.side);
+    if (still && w.aside !== null) w.side += (w.aside - w.side) * (1 - Math.exp(-dt * 3));
     const toward = (x: number, z: number) => (w.heading += turn(w.heading, Math.atan2(z - w.z, x - w.x)) * (1 - Math.exp(-dt * 5)));
     if (this.day) {
       if (this.time > w.recall) this.goHome(w);
@@ -999,7 +1049,7 @@ export class Town {
     }
     if (w.wait > 0) {
       w.wait -= dt;
-      w.side += (0 - w.side) * (1 - Math.exp(-dt * 3));
+      if (w.aside === null || w.phase === 'casa') w.side += (0 - w.side) * (1 - Math.exp(-dt * 3));
       if (w.phase === 'la' && w.face) toward(...w.face);
       if (w.wait > 0) return;
       if (w.phase === 'casa') {
@@ -1032,7 +1082,7 @@ export class Town {
     const legs = w.legs.length, first = w.legs[0], from = w.tile;
     const left = w.legs.length ? 1 : w.cum[w.cum.length - 1] - w.d;
     if (this.easy && (this.tick + Math.floor(w.beat * 7)) % 4 === 0) this.yieldTo(w);
-    const beside = this.easy ? Math.max(-0.03, Math.min(0.04, Math.min(1, left / 0.12) * w.lane + w.dodge)) : Math.min(1, left / 0.12) * w.lane;
+    const beside = this.easy && w.aside !== null ? w.aside : this.easy ? Math.max(-0.03, Math.min(0.04, Math.min(1, left / 0.12) * w.lane + w.dodge)) : Math.min(1, left / 0.12) * w.lane;
     w.side += (beside - w.side) * (1 - Math.exp(-dt * 3));
     const done = this.follow(w, w.speed * dt * (w.hurry ? HURRY : 1) * (this.easy ? this.ease(w, left, dt) : 1), dt);
     if (done === null) {

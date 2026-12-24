@@ -1,4 +1,4 @@
-// Fila de carga (tabuleiro vivo, leva 3: `Theme.drove` e a parte dela no `Life`), a tropa do Brasil ou a caravana da Capadócia, conforme o
+// Fila de carga (tabuleiro vivo, leva 3: `Theme.drove` e a parte dela no `Life`), a tropa do Brasil, a caravana da Capadócia ou o cortejo do Oriente, conforme o
 // argumento, em Node, sem GPU: a fila sai inteira, uma por rede de
 // estrada e no máximo três no mapa, cresce com a estrada, peça a peça; ninguém salta de lugar nem sai do mapa, o espaço entre as mulas se mantém, a fila fica na estrada
 // (peça com trilha, sem passar da borda fechada) e longe das coisas; carro nenhum passa por cima de quem vai na frente; e sem o campo
@@ -12,6 +12,7 @@ import { DIRS, hexToWorld, hkey, worldToHex } from '../src/core/hex';
 import { modeById, modeRules } from '../src/core/modes';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
+import { DROVE_PARTS } from '../src/render/kits/tropa';
 import { Lib } from '../src/render/lib';
 import { Life } from '../src/render/life';
 import { synBase } from '../src/render/pieceSig';
@@ -25,6 +26,20 @@ lib.applyTheme(theme);
 // Fila nova pede parte nova em `scripts/test.mjs`: sem isto o tema dela ficava fora do teste em silêncio.
 for (const t of THEMES) if (t.drove) assert(readFileSync('scripts/test.mjs', 'utf8').includes(`['town-drove', '${t.id}']`), `${t.id}: tem \`drove\` e não está nas partes de town-drove`);
 
+// O cortejo do daimiô passa por baixo da travessa do torii, no tamanho de perto: o vão é o ponto mais baixo do portal no meio da estrada.
+if (theme.drove!.kind === 'daimio') {
+  const gate = lib.geo('gate:0')!.attributes.position, over: number[] = [];
+  for (let i = 0; i < gate.count; i += 3) {
+    const at = [i, i + 1, i + 2], xs = at.map((k) => gate.getX(k)), low = Math.min(...at.map((k) => gate.getY(k)));
+    if (Math.min(...xs) < 0.05 && Math.max(...xs) > -0.05) over.push(low);
+  }
+  for (const part of DROVE_PARTS) {
+    const g = lib.geo(`drove:${part}`)!;
+    g.computeBoundingBox();
+    assert(g.boundingBox!.max.y < Math.min(...over), `${part}: ${g.boundingBox!.max.y.toFixed(3)} de altura, e o torii tem ${Math.min(...over).toFixed(3)} de vão`);
+  }
+}
+
 /** Onde estão, e para onde apontam, as figuras de um lote neste quadro. */
 const poses = (life: Life, key: string) => {
   const mesh = (life as unknown as { pools: Map<string, { mesh: THREE.InstancedMesh }> }).pools.get(key)!.mesh, m = new THREE.Matrix4();
@@ -32,6 +47,8 @@ const poses = (life: Life, key: string) => {
 };
 const seeds = (process.env.TOWN_SEEDS ?? '3,60,42').split(',').map(Number), bad = new Map<string, number>();
 const beside = [0, 0], inside = [0, 0];
+// Gente ao lado da fila, e quanta dela dentro de alguém da fila.
+let passers = 0, trodden = 0;
 let samples = 0, trips = 0, full = 0, near = Infinity, crossed = 0, meets = 0, rubs = 0, tight = Infinity, facing = 0, brushed = 0;
 // De perto e, na primeira semente, também de longe: a 26 as figuras são 1,66 vez maiores, e os espaços da fila também.
 for (const [seed, cam, time] of [...seeds.map((s) => [s, 6, 400]), [seeds[0], 26, 200]]) {
@@ -119,6 +136,19 @@ for (const [seed, cam, time] of [...seeds.map((s) => [s, 6, 400]), [seeds[0], 26
         const d = Math.hypot(c.x - f.x, c.z - f.z);
         near = Math.min(near, d);
         if (d < 0.06 * far) crossed++;
+      }
+      // A gente sai da frente: ninguém da rua fica por dentro de quem vai na fila.
+      if (far === 1) for (const w of life.town!.cast) {
+        if (w.vis < 0.5 || w.phase === 'casa') continue;
+        const x = w.x - Math.sin(w.heading) * w.side, z = w.z + Math.cos(w.heading) * w.side;
+        let near = false, hit = false;
+        for (const f of o.at) {
+          const dx = x - f.x, dz = z - f.z, c = Math.cos(f.heading), s = Math.sin(f.heading), along = Math.abs(dx * c + dz * s), side = Math.abs(dz * c - dx * s);
+          near ||= along < 0.07 && side < 0.12;
+          hit ||= along < 0.055 && side < 0.03;
+        }
+        passers += +near;
+        trodden += +hit;
       }
       // Corpo a corpo, com o tamanho da vez, lido dos lotes: junta de bois, carro e mula de trás de um lado, cada um da fila do outro.
       const bodies = [...poses(life, 'vehicle:head').map((c) => ({ ...c, from: -0.08, to: 0.11 })), ...poses(life, 'vehicle:car').map((c) => ({ ...c, from: -0.04, to: 0.04 }))];
@@ -248,6 +278,7 @@ console.log(`em degraus: ${smooth('tropa', () => [calm.drovePos(0)!.at.map(({ x,
 
 const hits = [...bad.values()].reduce((a, b) => a + b, 0);
 console.log(`tropa: ${full} filas inteiras, ${trips} peças percorridas; carro a ${near.toFixed(3)} da fila, ${crossed} quadros por cima; ${((100 * hits) / samples).toFixed(2)}% das ${samples} figuras sobre algo: ${[...bad].sort((a, b) => b[1] - a[1]).slice(0, 6).map((e) => e.join(' ')).join(', ')}`);
+console.log(`gente ao lado da fila: ${passers}, ${((100 * trodden) / Math.max(1, passers)).toFixed(1)}% por dentro dela`);
 const share = (i: number) => (100 * inside[i]) / Math.max(1, beside[i]);
 console.log(`corpo a corpo, de perto e de longe: no mesmo sentido ${share(0).toFixed(1)}% de ${beside[0]}, de frente ${share(1).toFixed(1)}% de ${beside[1]}`);
 console.log(`carro de frente: ${facing} encontros, ${brushed} encostando`);
@@ -255,6 +286,8 @@ console.log(`meia-volta: ${meets} encontros, ${rubs} com as cargas se tocando, o
 assert(facing > 500 && brushed < facing * 0.02, 'o carro que vem de frente encosta na tropa');
 assert(beside[0] > 500 && share(0) < 2, 'carro e tropa no mesmo sentido, um dentro do outro');
 assert(beside[1] > 500 && share(1) < 2, 'carro e tropa que se cruzam, um dentro do outro');
+// Sem `makeWay`, eram 31% no Brasil e 26% no Oriente.
+assert(passers > 1000 && trodden < passers * 0.08, 'a gente atravessa a fila');
 assert(meets > 500 && rubs === 0, 'as cargas se tocam quando a fila passa por ela mesma');
 assert(full > 0 && trips > 12, 'a tropa quase não anda');
 assert(hits / samples < 0.01, 'tropa dentro das coisas');
