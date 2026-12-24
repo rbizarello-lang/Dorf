@@ -76,6 +76,7 @@ export const brasil: Theme = {
   sleeper: '#5a4a3a',
   // Carro de boi com a mula de tropa atrás: [corda e jugo, palha da coberta e bruacas da mula].
   vehicle: 'oxcart',
+  drove: { mules: [7, 9], coats: ['#7a5a42', '#5e4a3a', '#8c7a68', '#a3683f', '#4a3a32'] },
   terminus: 'venda',
   vehicleColors: ['#7a5238', '#d9c08a'],
   forest: [

@@ -28,6 +28,7 @@ import type { TowChain } from '../core/towpath';
 import { TowPath } from './tow';
 import { BARQUE_BACK, FILE, PARADE, Procession } from './parade';
 import { BEARER_SIDE } from './kits/cortejo';
+import type { DrovePart } from './kits/tropa';
 import { planVoyage } from './traffic';
 import type { WalkGround } from './walkGrid';
 
@@ -52,6 +53,7 @@ const X_AXIS = new THREE.Vector3(1, 0, 0);
 const qLean = new THREE.Quaternion();
 /** A corda da barca, e a escala dos kits dela (milésimos para unidades). */
 const PARADE_KITS = ['parade:barca', 'folk:estandarte', 'folk:sacerdote', 'folk:carregador', 'folk:oferenda'];
+const DROVE_PARTS = ['madrinha', 'bruaca', 'saca', 'arrieiro'] as const, DROVE_LEAD = new THREE.Color('#d9d2c6'), DROVE_HORSE = new THREE.Color('#8a4f30');
 const TOW_ROPE = new THREE.Color('#d8c79a'), TOW_COAT = new THREE.Color('#a8744e'), TOW_SCALE = { barge: FIGURE.towboat / 1000, horse: vehicleScale('cart') / 1000 };
 /** Cordada: velocidade no plano (u/s), quanto a subida a freia, distância entre os dois na corda, altura da cintura, barriga da corda, segundos parados no marco e para sumir. */
 const ROPE = { speed: 0.1, climb: 1.1, gap: 0.11, hip: 0.024 * CLIMBER_SCALE, sag: 0.016, hold: 9, fade: 1.2 };
@@ -99,7 +101,7 @@ const SWAY = { roll: 0.05, lean: 0.07, idle: 0.045 };
 let gaitTime = 0;
 const gaitOf = (key: string, vehicle: string): Gait | undefined => {
   if (easyGait && ON_FOOT.has(key)) return AFOOT;
-  if (key === 'animal' || key === 'tow:horse' || key.startsWith('fauna:') || key.startsWith('folk:') || key === 'scout' || key === 'egg:folk') return WALK;
+  if (key === 'animal' || key === 'tow:horse' || key.startsWith('drove:') || key.startsWith('fauna:') || key.startsWith('folk:') || key === 'scout' || key === 'egg:folk') return WALK;
   if (key === 'yard:hen' || key === 'yard:dog' || key === 'wade:heron') return { stride: 0.03, swing: 0.6 };
   if (key === 'egg:trem') return { radius: ROLL.steam };
   if (key === 'cargo') return { radius: ROLL.coach };
@@ -417,7 +419,7 @@ const MARKET_STOP = 0.8;
 /** Fração do caminho em que vira quem não tem para onde ir: perto da borda, mas dentro da peça. */
 const TIP = 0.86;
 /** Quanto barcos e veículos andam à direita do eixo (o trem fica no trilho), e a distância que guardam de quem vai à frente. */
-const LANE = { boat: 0.036, cart: 0.022, tow: 0.085 }, GAP = { boat: 0.26, cart: 0.24, train: 0.5 };
+const LANE = { boat: 0.036, cart: 0.022, drove: 0.044, tow: 0.085 }, GAP = { boat: 0.26, cart: 0.24, train: 0.5 };
 /** Bicho que o pastor leva, na ordem de preferência; sem nenhum destes, o do pasto do tema. */
 const DRIVEN = ['sheep', 'goat', 'ox'] as const;
 
@@ -511,6 +513,8 @@ interface Mover {
   jz: number;
   /** Segundos atrás de alguém parado: passado um tanto, segue assim mesmo. */
   held: number;
+  /** Tropa (`Theme.drove`): o pelo e a carga de cada mula, onde a fila está agora (da frente para trás) e o quanto já apareceu. */
+  drove?: { coats: THREE.Color[]; at: { x: number; z: number; heading: number }[]; vis: number };
 }
 
 interface Flock {
@@ -614,6 +618,8 @@ const DOG = new THREE.Color('#5a4030');
 /** Velocidade do bando (unidades por segundo), a escala das aves e o espaço entre elas no V. */
 const MIGRANT_SPEED = 0.42;
 const MIGRANT_SIZE = 1.5;
+/** Tropa: a distância entre as mulas, o passo, as peças de estrada para haver uma e quantas no mapa (nas redes mais longas). */
+const DROVE = { gap: 0.128, speed: 0.085, net: 2, max: 3 };
 const MIGRANT_GAP = 0.15;
 
 /** Fila de figurantes que cruza o mapa em linha reta e some (easter eggs): `n` instâncias do kit `key`. */
@@ -1026,16 +1032,23 @@ export class Life {
         for (let k = have; k < want && this.movers.filter((m) => m.boat).length < boatsCap; k++) this.spawn(net, true);
       }
     }
+    // A tropa vem antes dos carros: eles nascem longe da fila.
+    if (this.town && townTrade && th.drove) {
+      for (const net of networks(board, T.Rail).filter((n) => n.length >= DROVE.net).sort((a, b) => b.length - a.length).slice(0, DROVE.max)) {
+        const droves = this.movers.filter((m) => m.drove);
+        if (droves.length < DROVE.max && !droves.some((m) => net.includes(m.tile))) this.spawnDrove(net, th.drove);
+      }
+    }
     if (this.lib.geo('vehicle:head')) {
       for (const net of networks(board, T.Rail)) {
         // Detalhes vivos (onda V): a via de duas peças já tem a sua carroça (ou o seu trem), e a rede longa ganha uma a cada 6 peças,
         // até 3. Antes eram 3 peças para a primeira e 10 para a segunda: com 45 peças quase nenhum tabuleiro tinha veículo andando.
         if (net.length < 2) continue;
         const keys = new Set(net.map((p) => p.key));
-        const have = this.movers.filter((m) => !m.boat && !m.folk && keys.has(m.tile.key)).length;
+        const have = this.movers.filter((m) => !m.boat && !m.folk && !m.drove && keys.has(m.tile.key)).length;
         // O trem não tem como dar passagem a outro: numa rede curta anda um só.
         const want = Math.min(3, 1 + Math.floor(net.length / (this.town && this.onRails() ? 14 : 6)));
-        for (let k = have; k < want && this.movers.filter((m) => !m.boat && !m.folk).length < carsCap; k++) this.spawn(net, false);
+        for (let k = have; k < want && this.movers.filter((m) => !m.boat && !m.folk && !m.drove).length < carsCap; k++) this.spawn(net, false);
       }
     }
     if (th.towboat) this.tow?.sync(board);
@@ -1247,7 +1260,7 @@ export class Life {
     for (const v of vs) if (v.talk) v.heading = Math.atan2(v.talk.z - v.z, v.talk.x - v.x);
   }
 
-  private spawn(net: Placed[], boat: boolean, folk = false) {
+  private spawn(net: Placed[], boat: boolean, folk = false, tries = 8): Mover {
     const terr = boat ? T.Water : T.Rail;
     const tile = net[Math.floor(Math.random() * net.length)];
     const exits = strictEdges(tile, terr);
@@ -1271,7 +1284,54 @@ export class Life {
     }
     this.setRoute(m);
     m.heading = m.aim = Math.atan2(m.route[3] - m.route[1], m.route[2] - m.route[0]);
+    // Dentro da fila de uma tropa ninguém nasce.
+    if (!boat && tries && this.movers.some((o) => o.drove)) {
+      this.ride(m, 0);
+      if (this.movers.some((o) => o.drove?.at.some((p) => Math.hypot(p.x - m.x, p.z - m.z) < GAP.cart))) return this.spawn(net, boat, folk, tries - 1);
+    }
     this.movers.push(m);
+    return m;
+  }
+
+  /** A tropa nasce já em fila: a madrinha anda na frente, sem ninguém ver, até o rastro caber a fila inteira. */
+  private spawnDrove(net: Placed[], { mules: [lo, hi], coats }: NonNullable<Theme['drove']>) {
+    const m = this.spawn(net, false), n = Math.min(lo + Math.floor(Math.random() * (hi - lo + 1)), net.length * 2 + 1);
+    m.speed = DROVE.speed;
+    m.drove = { coats: Array.from({ length: n }, () => new THREE.Color(coats[Math.floor(Math.random() * coats.length)])), at: [], vis: 0 };
+    for (let k = 0; k < 400 && !trailAt(m.trail, (n + 1) * DROVE.gap * (1 + CART_GROW)); k++) {
+      m.wait = Math.min(m.wait, 0.01);
+      this.drive(m, 0.1);
+      this.ride(m, 0.1);
+      this.mark(m);
+    }
+    m.coin = 0;
+    m.flash = false;
+    m.drove.at = Array.from({ length: n + 2 }, (_, k) => (k ? trailAt(m.trail, k * DROVE.gap) : m)).filter((p) => !!p).map(({ x, z, heading }) => ({ x, z, heading }));
+  }
+
+  /** Assenta quem anda pela rede no ponto do traçado em que ele está, com o rumo e o lado da via. */
+  private ride(m: Mover, dt: number) {
+    const pos = this.ridePos, { ahead } = this;
+    this.pathPos(m, Math.min(m.t, 1), pos);
+    this.pathPos(m, Math.min(m.t + 0.02, 1), ahead);
+    if (Math.hypot(ahead.x - pos.x, ahead.z - pos.z) > 1e-5) m.aim = Math.atan2(ahead.z - pos.z, ahead.x - pos.x);
+    // Com destino, o casco e a carroça giram devagar para o rumo da via; o trem segue o trilho.
+    if (this.town && (m.boat || !this.onRails())) m.heading += angleDiff(m.heading, m.aim) * (1 - Math.exp(-dt * (m.boat ? 1.8 : 3.2)));
+    else m.heading = m.aim;
+    m.jx *= Math.exp(-dt * 1.2);
+    m.jz *= Math.exp(-dt * 1.2);
+    m.x = pos.x - Math.sin(m.aim) * m.side + m.jx;
+    m.z = pos.z + Math.cos(m.aim) * m.side + m.jz;
+  }
+  private readonly ridePos = { x: 0, z: 0 };
+  private readonly ahead = { x: 0, z: 0 };
+
+  /** Rastro de quem puxa, para os vagões e a fila da tropa o seguirem. */
+  private mark(m: Mover) {
+    const mark = m.trail[0], most = m.drove ? 420 : 120;
+    if (mark && Math.hypot(mark.x - m.x, mark.z - m.z) <= 0.006) return;
+    m.trail.unshift({ x: m.x, z: m.z });
+    if (m.trail.length > most) m.trail.length = most;
   }
 
   private onRails() {
@@ -1343,10 +1403,17 @@ export class Life {
         if (d < 1e-3 && this.movers.indexOf(o) > this.movers.indexOf(m)) continue;
         clear = Math.min(clear, Math.max(0, (d / gap - 0.6) / 0.4));
       }
+      // A fila da tropa também segura quem vem atrás dela, pelo tempo que for: carro nenhum a atravessa.
+      let filed = 1;
+      if (!m.boat) for (const o of this.movers) if (o !== m && o.drove) for (const p of o.drove.at) {
+        const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz);
+        if (d < gap && dx * cx + dz * cz > d * 0.6 && Math.cos(p.heading - m.aim) > 0.2) filed = Math.min(filed, Math.max(0, (d / gap - 0.6) / 0.4));
+      }
       if (clear < 0.3) m.held += dt;
       else m.held = Math.max(0, m.held - dt * 0.5);
       if (m.held > 14) clear = 1;
       if (m.held > 20) m.held = 0;
+      clear = Math.min(clear, filed);
     }
     if (m.wait > 0) {
       m.wait -= dt;
@@ -1364,7 +1431,7 @@ export class Life {
       const step = (m.speed * m.pace * dt) / m.len;
       if (m.stop && m.t <= at && m.t + step >= at - 1e-4) {
         m.t = at;
-        m.wait = (m.stop === 'segue' ? 4 : 5) + Math.random() * 7;
+        m.wait = ((m.stop === 'segue' ? 4 : 5) + Math.random() * 7) * (m.drove ? 1.6 : 1);
         this.markTrade(m);
       } else {
         m.t += step;
@@ -1372,7 +1439,7 @@ export class Life {
         while (m.t >= 1 && guard++ < 4) this.advance(m);
       }
     }
-    let lane = train ? 0 : m.boat ? LANE.boat : LANE.cart;
+    let lane = train ? 0 : m.boat ? LANE.boat : m.drove ? LANE.drove : LANE.cart;
     // Perto da barca puxada a cavalo, o barco passa pelo lado da água: a corda está do outro.
     const by = m.boat ? this.tow?.near(m.x, m.z, 0.7) : null;
     if (by) {
@@ -1381,8 +1448,11 @@ export class Life {
       const wet = town?.grid(m.tile)?.shore(...town.local(m.tile, m.x - Math.sin(m.aim) * d, m.z + Math.cos(m.aim) * d)) ?? -1;
       lane = away * (wet < -0.045 ? LANE.tow : LANE.boat);
     }
-    // Quem está parado, devagar ou à espera de dar a volta também abre passagem para ela.
-    m.side += (lane - m.side) * (1 - Math.exp(-dt * Math.max(m.pace, by ? 0.4 : 0) * 1.4));
+    // Perto de uma tropa, o carro encosta na beira da estrada: ela vem de carga larga pela outra mão.
+    const drove = !m.boat && !m.drove && !train && this.movers.some((o) => o.drove?.at.some((p) => Math.abs(p.x - m.x) < 0.6 && Math.abs(p.z - m.z) < 0.6));
+    if (drove) lane = LANE.drove;
+    // Quem está parado, devagar ou à espera de dar a volta também abre passagem para elas.
+    m.side += (lane - m.side) * (1 - Math.exp(-dt * Math.max(m.pace, by || drove ? 0.4 : 0) * 1.4));
   }
 
   /** Fim da festa dos moinhos (tempo do mundo); antes disso as pás marcadas ficam paradas na posição de alegria. */
@@ -2127,7 +2197,7 @@ export class Life {
       const a = parade.at(parade.now, parade.now.s - back);
       if (a.vis > 0.5) seek(a.x, a.y + 0.05, a.z, () => 'o cortejo da barca sagrada', () => (parade.now ? spot.copy(this.paradePos()!) : null));
     }
-    for (const m of this.movers) if (!m.folk) seek(m.x, this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP + 0.04, m.z, () => (m.boat ? 'o barco' : cart), () => (this.movers.includes(m) ? spot.set(m.x, 0, m.z) : null));
+    for (const m of this.movers) if (!m.folk) seek(m.x, this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP + 0.04, m.z, () => (m.boat ? 'o barco' : m.drove ? 'a tropa de mulas' : cart), () => (this.movers.includes(m) ? spot.set(m.x, 0, m.z) : null));
     return best;
   }
 
@@ -2143,6 +2213,19 @@ export class Life {
   towPos(i: number) {
     const t = this.tow?.list[i];
     return t ? { x: t.x, z: t.z, hx: t.hx, hz: t.hz, phase: t.phase, tiles: t.reaches.length } : null;
+  }
+
+  /** Onde estão os veículos que não são tropa (`tests/town-drove.ts`). */
+  cartList() {
+    return this.movers.filter((m) => !m.boat && !m.folk && !m.drove).map(({ x, z, heading }) => ({ x, z, heading }));
+  }
+
+  /** O meio da i-ésima tropa e onde está cada um da fila, ou null (capturas: `window.__tropa`; `tests/town-drove.ts`). */
+  drovePos(i: number) {
+    const m = this.movers.filter((o) => o.drove)[i], at = m?.drove?.at;
+    if (!at?.length) return null;
+    const { x, z } = at[at.length >> 1];
+    return { x, z, wait: m.wait, side: m.side, key: m.tile.key, at };
   }
 
   /** Posição do i-ésimo rebanho em marcha (o pastor), ou null (capturas: `window.__rebanho`). */
@@ -2295,6 +2378,7 @@ export class Life {
       car?.commit(0);
       this.pools.get('cargo')?.commit(0);
       this.pools.get('coin')?.commit(0);
+      for (const k of DROVE_PARTS) this.pools.get(`drove:${k}`)?.commit(0);
       return;
     }
     const th = this.theme;
@@ -2310,8 +2394,7 @@ export class Life {
     const coin = this.pool('coin', false);
     const roadY = ROAD_Y[th.road];
     let bi = 0, hi = 0, ci = 0, gi = 0, ni = 0;
-    const pos = { x: 0, z: 0 };
-    const ahead = { x: 0, z: 0 };
+    const droves: Record<DrovePart, number> = { madrinha: 0, bruaca: 0, saca: 0, arrieiro: 0 };
     for (const m of this.movers) {
       if (this.town) this.drive(m, dt);
       else if (m.wait > 0) m.wait -= dt;
@@ -2329,16 +2412,7 @@ export class Life {
           while (m.t >= 1 && guard++ < 4) this.advance(m);
         }
       }
-      this.pathPos(m, Math.min(m.t, 1), pos);
-      this.pathPos(m, Math.min(m.t + 0.02, 1), ahead);
-      if (Math.hypot(ahead.x - pos.x, ahead.z - pos.z) > 1e-5) m.aim = Math.atan2(ahead.z - pos.z, ahead.x - pos.x);
-      // Com destino, o casco e a carroça giram devagar para o rumo da via; o trem segue o trilho.
-      if (this.town && (m.boat || !this.onRails())) m.heading += angleDiff(m.heading, m.aim) * (1 - Math.exp(-dt * (m.boat ? 1.8 : 3.2)));
-      else m.heading = m.aim;
-      m.jx *= Math.exp(-dt * 1.2);
-      m.jz *= Math.exp(-dt * 1.2);
-      m.x = pos.x - Math.sin(m.aim) * m.side + m.jx;
-      m.z = pos.z + Math.cos(m.aim) * m.side + m.jz;
+      this.ride(m, dt);
       if (m.flash) {
         m.flash = false;
         this.onTrade(m.x, m.z);
@@ -2363,10 +2437,12 @@ export class Life {
         continue;
       }
       // Rastro para os vagões seguirem a locomotiva.
-      const mark = m.trail[0];
-      if (!mark || Math.hypot(mark.x - m.x, mark.z - m.z) > 0.006) {
-        m.trail.unshift({ x: m.x, z: m.z });
-        if (m.trail.length > 120) m.trail.length = 120;
+      this.mark(m);
+      if (m.drove) {
+        this.drawDrove(m, m.drove, dt, roadY, cs, droves);
+        this.drawCoin(m, coin, roadY, ni) && ni++;
+        m.coin -= dt;
+        continue;
       }
       const bounce = train ? 0 : th.vehicle === 'caravan' || th.vehicle === 'oxcart' || th.vehicle === 'sled' ? Math.abs(Math.sin(this.time * 7)) * 0.004 : 0;
       q4.setFromAxisAngle(UP, -m.heading);
@@ -2409,18 +2485,8 @@ export class Life {
           cargo.set(gi++, m4);
         }
       }
-      if (m.coin > 0) {
-        if (coin) {
-          const u = 1 - m.coin / MARKET_STOP;
-          const k = Math.sin(Math.min(1, Math.max(0, u)) * Math.PI);
-          const ox = -Math.sin(m.heading) * 0.06;
-          const oz = Math.cos(m.heading) * 0.06;
-          q4.setFromAxisAngle(v3.set(1, 0, 0), this.time * 7);
-          m4.compose(v3.set(m.x + ox, roadY + 0.1 + k * 0.07 + this.roadLift(m.x, m.z), m.z + oz), q4, s3.setScalar(0.9 + k * 0.55));
-          coin.set(ni++, m4);
-        }
-        m.coin -= dt;
-      }
+      if (this.drawCoin(m, coin, roadY, ni)) ni++;
+      m.coin -= dt;
     }
     bi = this.drawSailers(dt, boats, rigs, bi);
     boats?.commit(bi);
@@ -2429,6 +2495,38 @@ export class Life {
     car?.commit(ci);
     cargo?.commit(gi);
     coin?.commit(ni);
+    if (this.theme.drove) for (const k of DROVE_PARTS) this.pools.get(`drove:${k}`)?.commit(droves[k]);
+  }
+
+  /** A moeda sobre quem acabou de comerciar. */
+  private drawCoin(m: Mover, coin: AnimPool | null, roadY: number, i: number): boolean {
+    if (m.coin <= 0 || !coin) return false;
+    const u = 1 - m.coin / MARKET_STOP;
+    const k = Math.sin(Math.min(1, Math.max(0, u)) * Math.PI);
+    const ox = -Math.sin(m.heading) * 0.06;
+    const oz = Math.cos(m.heading) * 0.06;
+    q4.setFromAxisAngle(v3.set(1, 0, 0), this.time * 7);
+    m4.compose(v3.set(m.x + ox, roadY + 0.1 + k * 0.07 + this.roadLift(m.x, m.z), m.z + oz), q4, s3.setScalar(0.9 + k * 0.55));
+    coin.set(i, m4);
+    return true;
+  }
+
+  /** A tropa: a madrinha no lugar do veículo e, no rastro dela, as mulas em fila e o arrieiro. */
+  private drawDrove(m: Mover, o: NonNullable<Mover['drove']>, dt: number, roadY: number, size: number, used: Record<DrovePart, number>) {
+    o.vis = Math.min(1, o.vis + dt / 1.5);
+    const last = o.coats.length + 1;
+    o.at.length = 0;
+    for (let k = 0; k <= last; k++) {
+      const p = k ? trailAt(m.trail, k * DROVE.gap * size) : m;
+      if (!p) break;
+      o.at.push({ x: p.x, z: p.z, heading: p.heading });
+      const part: DrovePart = !k ? 'madrinha' : k === last ? 'arrieiro' : k % 3 === 1 ? 'bruaca' : 'saca';
+      q4.setFromAxisAngle(UP, -p.heading);
+      m4.compose(v3.set(p.x, roadY + this.roadLift(p.x, p.z), p.z), q4, s3.setScalar(size * o.vis));
+      const pitch = this.roadPitch(p.x, p.z, p.heading);
+      if (pitch) m4.multiply(m4b.makeRotationZ(pitch));
+      this.pool(`drove:${part}`)?.set(used[part]++, m4, !k ? DROVE_LEAD : k === last ? DROVE_HORSE : o.coats[k - 1]);
+    }
   }
 
   /** O cortejo: a barca sagrada, assentada no caminho, os carregadores debaixo dos varais e quem vai na frente e atrás. */

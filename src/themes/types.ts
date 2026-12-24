@@ -1027,6 +1027,11 @@ export interface Theme {
    * `barca` = a barca sagrada nos ombros dos sacerdotes; `linen` = a cor da roupa deles e de quem leva as oferendas.
    */
   parade?: { kind: 'barca'; linen: string[] };
+  /**
+   * Tropa de carga (tabuleiro vivo, leva 3): nas três redes de estrada mais longas anda uma fila, a madrinha na frente, `mules` bestas de
+   * cangalha (mín, máx; menos na rede curta) e o arrieiro atrás (`kits/tropa.ts`). `coats` = os pelos.
+   */
+  drove?: { mules: [number, number]; coats: string[] };
   lily: string;
 
   // --- efeitos e interface

@@ -101,6 +101,28 @@ Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra `?vida=leva
 
 Capturas: `__cortejo(3, 20)`.
 
+## Leva 3, Brasil
+
+### O que mudou
+
+- **Tropa de mulas** (`Theme.drove`), como nas gravuras de Debret e Rugendas. A madrinha vai na frente, com a cabeçada de prata, o penacho e os cincerros; atrás dela, de sete a nove mulas com bruacas de couro ou sacas de café; no fim, o arrieiro a cavalo, de poncho e chapéu largo. Uma por rede de estrada, até três no mapa.
+- A tropa anda pelas estradas como os outros veículos: tem destino, para nele e volta. Na meia-volta a fila passa por ela mesma, e a mão dela fica longe do meio da estrada para as cargas não se tocarem.
+- O carro de boi espera atrás da tropa e não passa por cima dela; quando vem de frente, encosta na beira da estrada.
+
+### Como foi conferido
+
+`tests/town-drove.ts`, em três partidas de 120 peças e 400 segundos cada: a fila sai inteira, ninguém salta nem sai da estrada, o espaço entre as mulas se mantém, nenhuma figura encosta em coisa nenhuma, carro nenhum passa por cima da fila. Dois pontos nasceram do vídeo: com a mão a 0,03 do meio da estrada, as cargas se tocavam em 44% dos encontros da meia-volta, e a 0,044 em nenhum; e o carro que vinha de frente passava espremido contra as mulas, e agora encosta em cerca de 1% dos quadros em que se cruzam, na bifurcação ou na curva.
+
+Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra o mesmo jogo sem a tropa): de perto da estrada dela, de 4 a 8 draw calls a mais e +1,1% de triângulos; no mapa inteiro, de 3 a 6 draw calls e +0,6%. Pacote: 2.929 KB cru e 966,6 KB comprimido (tetos de 2.960 e 975).
+
+### O que ficou de fora
+
+- Na bifurcação, um carro que vai para outro ramo ainda pode cortar a fila por cerca de um segundo.
+- A tropa não descansa num pouso: para na estrada e segue.
+- Não foi medido em placa de vídeo (mesma chave `vida=leva2` do `ROTEIRO-RTX.md`).
+
+Capturas: `__tropa(0, 3)`.
+
 ## Passo natural (pedido do Roger, 23/12/2026) e leitura de longe (auditoria)
 
 "Avalie a possibilidade de tornar os movimentos mais naturais." O que parecia mecânico: a gente partia e parava de uma vez, não freava na curva, todos com o passo na mesma fase, corpo rígido, quem esperava ficava imóvel, e pessoas e rebanhos se atravessavam. Barcos e carroças já ganhavam e perdiam velocidade desde a leva 1.
