@@ -265,7 +265,17 @@ export class PreviewView {
     this.tile?.dispose();
     this.tile = new LiveTile(this.def!, this.build!(this.fieldPose), '', this.lib, false);
     this.scene.add(this.tile.group);
+    this.projectField();
     this.drop = 0.6;
+  }
+
+  /** Leva o desenho dos canteiros à posição do campo que está valendo. */
+  private projectField() {
+    const pose = this.fieldPose;
+    const a = (pose?.turn ?? 0) * Math.PI / 3, c = Math.cos(a), s = Math.sin(a);
+    const x = pose?.x ?? 0, z = pose?.z ?? 0;
+    this.fieldProjection.set(TULIP_AXIS_X * c + TULIP_AXIS_Z * s, TULIP_AXIS_Z * c - TULIP_AXIS_X * s,
+      x * TULIP_AXIS_X + z * TULIP_AXIS_Z, -x * TULIP_AXIS_Z + z * TULIP_AXIS_X);
   }
 
   setFieldPose(def: TileDef | null, pose?: FieldPose) {
@@ -273,11 +283,10 @@ export class PreviewView {
     const last = this.fieldPose;
     if (last?.x === pose?.x && last?.z === pose?.z && last?.turn === pose?.turn && last?.stage === pose?.stage) return;
     this.fieldPose = pose;
-    const a = (pose?.turn ?? 0) * Math.PI / 3, c = Math.cos(a), s = Math.sin(a);
-    const x = pose?.x ?? 0, z = pose?.z ?? 0;
-    this.fieldProjection.set(TULIP_AXIS_X * c + TULIP_AXIS_Z * s, TULIP_AXIS_Z * c - TULIP_AXIS_X * s,
-      x * TULIP_AXIS_X + z * TULIP_AXIS_Z, -x * TULIP_AXIS_Z + z * TULIP_AXIS_X);
-    if (this.tile && !this.swapIn && def && this.build) {
+    // À espera da troca, a pilha ainda mostra a peça anterior: `swap` usa a posição guardada.
+    if (this.swapIn) return;
+    this.projectField();
+    if (this.tile && def && this.build) {
       const old = this.tile;
       this.tile = new LiveTile(def, this.build(pose), '', this.lib, false);
       this.tile.group.position.copy(old.group.position);
