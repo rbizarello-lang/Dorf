@@ -7,9 +7,13 @@ import type { Theme } from '../themes/types';
  */
 export const SAFE_TERRAIN: [string, string, string, string, string, string] = ['#f0e442', '#009e73', '#e69f00', '#cc79a7', '#0072b2', '#333333'];
 
-/** O chão e a legenda passam a usar a mesma cor, para a borda na peça bater com o ícone. */
+/**
+ * O chão e a legenda passam a usar a mesma cor, para a borda na peça bater com o ícone. As cores próprias do chão da vila
+ * (`villageGround`) saem, porque cobririam a cor segura entre as ruas; ficam só as medidas dela (neve pisada, moita, canteiro).
+ */
 export function withSafeColors(theme: Theme): Theme {
-  return { ...theme, terrainColors: SAFE_TERRAIN, ground: SAFE_TERRAIN, water: SAFE_TERRAIN[4] };
+  const v = theme.villageGround;
+  return { ...theme, terrainColors: SAFE_TERRAIN, ground: SAFE_TERRAIN, water: SAFE_TERRAIN[4], villageGround: v && { cover: v.cover, tuft: v.tuft, tread: v.tread, beds: v.beds } };
 }
 
 /** Só a própria caixa grava uma escolha, para preservar o padrão de cada modo ao alterar outras opções. */
