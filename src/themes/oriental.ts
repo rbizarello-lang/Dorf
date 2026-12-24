@@ -93,6 +93,8 @@ export const oriental: Theme = {
   vehicle: 'cart',
   terminus: 'chaya',
   vehicleColors: ['#7a5238', '#b23a2e'],
+  // Na estrada de posta, o cortejo de um daimiô a caminho de Edo.
+  drove: { kind: 'daimio', beasts: [5, 7], coats: ['#6d94c0', '#7ba3b8', '#6d94c0', '#8596c4'] },
   forest: [
     // Japão de Edo (estudo da vegetação): o sugi, chama escura e altíssima das alamedas de santuário, no lugar da conífera
     // genérica; o bordo momiji em camadas baixas no lugar da copa redonda vermelha; o bambu fica como bosque de beira de vila.

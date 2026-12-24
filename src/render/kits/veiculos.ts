@@ -200,7 +200,7 @@ export function towHorseFigure(blanket: string, folk: Folk, d: Detail) {
   return f;
 }
 
-/** Carroça de duas rodas altas: caçamba de tábuas, sacos, barris, o carroceiro no banco e a lanterna. */
+/** Carroça de duas rodas altas: caçamba de tábuas com sacos sob o toldo de linho, o carroceiro no banco e a lanterna. */
 function cart(f: Figure, main: string, det: string, folk: Folk, lantern: boolean) {
   const y0 = 20;
   f.box(52, 2.4, 30, 0, y0, 0, WOOD);
