@@ -51,7 +51,7 @@ npm run saves -- grava  # regrava os saves de exemplo, só depois de aumentar SA
 
 - `npm test` (`scripts/test.mjs`) roda um processo por teste. Arquivo de `tests/` que não está na lista `ALL` nem em `OUTSIDE` (cada um com o motivo) faz o `npm test` falhar: teste novo entra na lista. `npm run knip` acusa export sem uso: tire o `export` ou apague o que ninguém usa.
 - Os outros (bancadas, `balance`, `cpu`, `terra:*`, `bench`, capturas, carga, memória, shaders, PWA) estão em `docs/TESTES.md`.
-- **CI** (`.github/workflows/ci.yml`, em todo PR e todo push na `main`): o job `testes` (typecheck, knip, `npm test`, `scripts/guard-main.test.mjs`, build) e o `smoke` em quatro grupos (`SMOKE_GROUP` = `webgpu`, `webgl2`, `longos`, `orcamento`). O job `check` junta os dois e é o nome que o ruleset da `main` exige: job novo entra no `needs` dele. O teste de cena roda à parte (`.github/workflows/cena.yml`, três fatias) nos PRs que mexem no jogo e em todo push na `main`; fica fora do `check`, mas vermelho nele é defeito. Falha de `apt` (403) no `playwright install --with-deps` é da infraestrutura: refaça o job.
+- **CI** (`.github/workflows/ci.yml`, em todo PR e todo push na `main`): o job `testes` (typecheck, knip, `npm test`, `scripts/guard-main.test.mjs`, build) e o `smoke` em quatro grupos (`SMOKE_GROUP` = `webgpu`, `webgl2`, `longos`, `orcamento`). O job `check` junta os dois e é o nome que o ruleset da `main` exige: job novo entra no `needs` dele. O teste de cena roda à parte (`.github/workflows/cena.yml`, três fatias) nos PRs que mexem no jogo e em todo push na `main`; fica fora do `check`, mas vermelho nele é defeito. O fluxo `Imagem` compara sete vistas da base com as do PR, pixel por pixel, quando o PR mexe no que se vê: mudança de propósito se declara na descrição, na linha `Mudança de imagem: ...`, e o revisor abre as pranchas (`docs/TESTES.md`). Falha de `apt` (403) no `playwright install --with-deps` é da infraestrutura: refaça o job.
 - **Smoke** (`scripts/smoke.mjs`): além do console, confere os orçamentos (`BUDGET`), a memória e os programas depois de 3 reconstruções do mapa (`REBUILD`) e o aviso de licença do three no `dist`. `node scripts/smoke.mjs <trecho>` roda só os casos com o trecho no nome (filtro que não casa falha). Rode depois do build quando mexer em `src/render/` ou no `main.ts`.
 - No Claude Code na web, `.claude/hooks/session-start.sh` roda `npm install`; numa thread de projeto, rode à mão.
 
@@ -63,7 +63,7 @@ Teste de lógica não pega erro visual: **depois de qualquer mudança em `src/re
 npm run build
 (cd dist && python3 -m http.server 4173) &
 node scripts/shot.mjs <pasta> "rio=webgl&theme=egito&seed=4&auto=32&zoom=4&focus=4&quality=high"
-npm run compare -- grava .cache/compare/ref   # na main; depois `confere` com a mudança buildada
+npm run compare -- grava .cache/compare/ref   # na main; depois `confere` com a mudança (builds sem minificar: docs/TESTES.md)
 ```
 
 Sem GPU (SwiftShader) o FPS não vale nada: compare triângulos, draw calls e memória. Use `webgl` na URL (o WebGPU por software perde o dispositivo no contêiner), semente fixa e `quality=high` para julgar o visual de quem joga. Confira o JSON de diagnóstico de `shot.mjs` ou de `screenshots.mjs` antes de usar a imagem como referência. Commit de `docs/screens/*.png` só com mudança visual intencional (senão `git checkout docs/screens/`). Detalhes em `docs/TESTES.md`; ganchos de câmera e de captura em `docs/GANCHOS.md`.
