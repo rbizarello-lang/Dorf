@@ -182,10 +182,11 @@ const BUDGET = {
   // GitHub Pages manda. Em 23/12/2026 o comprimido foi de 930 para 950: as montanhas e o lago (#302), o tabuleiro vivo (#303) e o clima (#301)
   // entraram no mesmo dia e somam 934. O que o empacotador ainda daria sem risco é menos de 1 KB. No mesmo dia foi de 950 para 975, e o cru
   // de 2880 para 2960: o dia da vila (#306) e as copas (#304) já davam 940 e 2860, e a leva 3 do tabuleiro vivo (barca de sirga, caminho na
-  // margem e ofícios em cadeia) soma 9 e 23.
+  // margem e ofícios em cadeia) soma 9 e 23. À noite o three passou a ir das fontes, só com o que o jogo usa (scripts/three-plugin.mjs): de 2923 para 2775 e de 964 para 925.
+  // O teto ficou, para a folga ir para o jogo.
   pacote: {
-    'pacote (KB)': [2504.9, 2960],
-    'pacote comprimido (KB)': [807.1, 975],
+    'pacote (KB)': [2775.1, 2960],
+    'pacote comprimido (KB)': [925.2, 975],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
