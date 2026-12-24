@@ -5,7 +5,7 @@ import { T } from '../src/core/tiles';
 import { THEMES } from '../src/themes/themes';
 import { NIGHT_DEEP, NIGHT_LIGHT } from '../src/render/nightLight';
 import { frameColors } from '../src/ui/frames';
-import { SAFE_TERRAIN } from '../src/ui/a11y';
+import { SAFE_TERRAIN, withSafeColors } from '../src/ui/a11y';
 
 const ROOF_MIN = 15;
 const WALL_MIN = 12;
@@ -32,13 +32,14 @@ const dE = (a: string, b: string) => {
 
 let failed = 0;
 for (const th of THEMES) {
-  const ground = th.ground[T.Village];
+  // Entre as ruas o chão pode ter cor própria (`villageGround.base`): a casa encosta nos dois, e vale o mais parecido com ela.
+  const grounds = [th.ground[T.Village], ...(th.villageGround?.base ? [th.villageGround.base] : [])];
   const total = th.houses.reduce((s, h) => s + h.weight, 0);
   const share = (part: 'roofs' | 'walls', min: number) => {
     let low = 0, worst = Infinity;
     for (const h of th.houses) {
       for (const c of h[part]) {
-        const d = dE(c, ground);
+        const d = Math.min(...grounds.map((g) => dE(c, g)));
         worst = Math.min(worst, d);
         if (d < min) low += h.weight / total / h[part].length;
       }
@@ -65,13 +66,17 @@ const VILLA_OVER = 8;
 const ROOF_UNITY = 0.75;
 const NEUTRAL_C = 10;
 /** Fora da regra, com o motivo. Quem resolver o caso tira o tema daqui. */
-const VILLA_PENDING: Record<string, { chao?: string; telhado?: string }> = {
+const VILLA_PENDING: Record<string, { chao?: string; telhado?: string; casa?: boolean }> = {
+  capadocia: { chao: 'quem dá o claro é a casa de tufo creme: o chão de barro fica abaixo dela', casa: true },
   inverno: { chao: 'a neve cobre 55 a 85% do chão (snowOn): quem dá o valor é a neve, não a cor da vila' },
 };
+/** Com `casa`, a mancha clara é a parede: o L* médio dela (pelo peso) tem de passar o do chão por esta folga. */
+const HOUSE_OVER = 18;
 let villaFailed = 0;
 for (const th of THEMES) {
   const pend = VILLA_PENDING[th.id] ?? {};
-  const villa = lab(th.ground[T.Village])[0], grass = lab(th.ground[T.Grass])[0];
+  // O chão que domina a vila é o de entre as ruas, quando o tema o troca.
+  const villa = lab(th.villageGround?.base ?? th.ground[T.Village])[0], grass = lab(th.ground[T.Grass])[0];
   const total = th.houses.reduce((s, h) => s + h.weight, 0);
   let sx = 0, sy = 0, sw = 0;
   for (const h of th.houses) {
@@ -89,6 +94,14 @@ for (const th of THEMES) {
   if (!groundOk) notes.push(pend.chao ? `chão pendente: ${pend.chao}` : '← chão da vila não se destaca');
   if (!roofOk) notes.push(pend.telhado ? `telhado pendente: ${pend.telhado}` : '← telhados sem cor dominante');
   if ((!groundOk && !pend.chao) || (!roofOk && !pend.telhado)) villaFailed++;
+  if (pend.casa) {
+    const wall = th.houses.reduce((s, h) => s + (h.weight / total) * (h.walls.reduce((t, c) => t + lab(c)[0], 0) / h.walls.length), 0);
+    notes.push(`parede L* ${wall.toFixed(0)}`);
+    if (wall < villa + HOUSE_OVER) {
+      villaFailed++;
+      notes.push('← a casa não é o elemento claro');
+    }
+  }
   // Pendência resolvida tem de sair da lista, senão ela esconde uma regressão futura.
   if ((groundOk && pend.chao) || (roofOk && pend.telhado)) {
     villaFailed++;
@@ -165,4 +178,17 @@ for (let i = 0; i < SAFE_TERRAIN.length; i++) {
   }
 }
 console.log(`Cores seguras: ${SAFE_TERRAIN.length} terrenos, ${safeFailed} pares com ΔE abaixo de 25`);
+// Com as cores seguras, nenhuma cor própria do chão da vila pode cobrir a cor da legenda.
+for (const th of THEMES) {
+  const safe = withSafeColors(th), v = safe.villageGround;
+  if (Object.values(safe.seasonLook ?? {}).some((l) => l?.ground)) {
+    safeFailed++;
+    console.log(`  ${th.id}: a estação (seasonLook) tinge o chão por cima da cor segura`);
+  }
+  if (Object.keys(safe.seasonLook ?? {}).join() !== Object.keys(th.seasonLook ?? {}).join()) safeFailed++;
+  if (v?.yard !== SAFE_TERRAIN[T.Village] || v?.base || v?.path || v?.pave || v?.litter || v?.leaves) {
+    safeFailed++;
+    console.log(`  ${th.id}: o chão da vila (villageGround) cobre a cor segura`);
+  }
+}
 if (failed || villaFailed || darkFailed || frameFailed || safeFailed) process.exit(1);
