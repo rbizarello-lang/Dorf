@@ -125,7 +125,7 @@ src/render/
   gpuTier.ts     nível inicial do Auto pelo nome da placa de vídeo (puro); `autoStartTier` nunca devolve Ultra (o Ultra é escolha manual)
   dynres.ts      resolução dinâmica do Auto: meta de 60 qps pela média do tempo do quadro (sem soluços), duas janelas seguidas para descer ou subir um degrau de resolução antes de descer o nível (puro)
   framePacing.ts economia de quadros (30/20 qps parado), teto do Auto em monitor de alta taxa (`capFor`, `RefreshMeter`); `CapProbe`, a sonda que separa a placa lenta do teto de quadros do sistema (puro)
-  phone.ts       perfil de celular (`?celular=1`): orçamento da cena, degraus, nível mínimo do Auto, WebKit que precisa do WebGL2 e a volta sozinha depois de a placa cair (puro)
+  phone.ts       perfil de celular (padrão nos iPhones, `?celular=0|1`): onde ele vale (`phoneProfile`), orçamento da cena, degraus, nível mínimo do Auto, WebKit que precisa do WebGL2 e a volta sozinha depois de a placa cair (puro)
 src/video/       foto e vídeo (o modo foto e a exportação ficam em src/ui/capture.ts)
   take.ts        gravação: a pose da câmera a cada quadro e os eventos (jogadas, hora, fantasma), até 2 min
   path.ts        poses reamostradas a 60 quadros por segundo e suavizadas por um filtro gaussiano sem atraso
@@ -149,6 +149,7 @@ src/autoplay.ts  jogada automática (`autoplay`, com o `AutoplayHost`): `autoPla
 src/ambience.ts  som de ambiente e easter eggs de relógio (`ambience`, com o `AmbienceHost`): `updateAmbience` (a paisagem em volta do foco da câmera, com cachoeira e bando de arribação) e `eggClock` (hora e data, só cosmético), chamados pelo laço
 src/quality.ts   QualityControl: o botão de qualidade, o nível do Auto (pela placa, `gpuTier.ts`) e a resolução dinâmica (`DynRes`); o main.ts lê `mode` e `live`, troca o nível com `apply` e chama `adapt` a cada passo
 src/benchKeys.ts a série do `?bench=chaves`: a lista das chaves de volta e o endereço de cada passo
+src/benchVerdict.ts o julgamento da bancada: quando o tempo de GPU vale, a coluna Folga e a linha de resumo (puro)
 src/bench.ts     medições: `?bench`/`#bench` (`runBench`, os níveis no mesmo tabuleiro, com o que usa da partida por `BenchHost`) e `?perf`/`window.__perf` (`measurePerf`); `benchCpu` (o JS por passo, somado pelo laço) e `perf` (medição em curso, que desliga a economia de quadros)
 src/ferramentas/   a mesa de ajuste, só no build de ferramentas (vite.ferramentas.config.ts, /ferramentas/): mesa.ts (painel lil-gui sobre `P`, `U`, `A`, `LUZ` e o inspetor do three), valores.ts (lista fixa e ida e volta pela URL, puro, tests/mesa.ts), entrada.ts e isola.ts (localStorage `retalhos-mesa.*`, sem service worker)
 src/debugHooks.ts  ganchos de depuração e de captura (`window.__*`, tabela em `docs/GANCHOS.md`), postos pelo main.ts com `installDebugHooks`: o estado que muda (a partida, a casa sob o mouse, o giro) chega por getter em `DebugCtx`; gancho novo entra aqui, não no main.ts

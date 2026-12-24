@@ -24,7 +24,7 @@ import { boardClarity, lakeStudy, massifStudy } from './render/boardClarity';
 import { ARTE_PADRAO, enableArte, parseArte } from './render/arte';
 import { FX_FLAGS, INK_SOFT, P, SHARP_BASE, postOptions } from './render/post';
 import { U } from './render/materials';
-import { canReturn, needsWebGL } from './render/phone';
+import { canReturn, needsWebGL, phoneProfile } from './render/phone';
 import { PILE } from './render/preview';
 import { LUZ, setLanding, World, type Luz } from './render/world';
 import { LOW_SUN } from './render/skyPalette';
@@ -119,7 +119,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#bench=grande`, `#benchlevel=ultra`, `#benchtiles=300`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], campo: ['base'], grade: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], paleta: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], campo: ['base'], grade: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], paleta: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -177,9 +177,9 @@ function bootDone(now = false) {
 }
 // Um erro antes do primeiro quadro não pode deixar a tela de abertura parada para sempre por cima do jogo.
 for (const ev of ['error', 'unhandledrejection']) window.addEventListener(ev, () => bootDone(true), { once: true });
-// Perfil de celular (`?celular=1` ou `#celular=1`, desligado por padrão, `src/render/phone.ts`): a Alta reconstruída até os pixels da tela,
+// Perfil de celular (padrão nos iPhones; `?celular=1` liga e `?celular=0` desliga em qualquer aparelho, `src/render/phone.ts`): a Alta reconstruída até os pixels da tela,
 // o Auto que entende o Modo Pouca Energia e as defesas do WebKit. Lida antes de o mundo nascer, porque escolhe o WebGL2 nos antigos.
-const phone = params.get('celular') === '1';
+const phone = phoneProfile(params.get('celular'), { vendor: navigator.vendor ?? '', coarse: coarsePointer, side: Math.min(screen.width, screen.height) });
 // Pacote de arte da direção de arte (A1 e A2, `src/render/arte.ts`): os nós entram nos shaders e no pós antes de o mundo nascer. As
 // partes ligadas vêm da lista fixa (`parseArte`, invariante 12); sem `?arte`, as do padrão (`ARTE_PADRAO`). `?arte=base` (ou
 // `#arte=base`) não compila o pacote: o jogo de antes dele, para comparar.
@@ -2202,7 +2202,7 @@ function answerLinked(keep: boolean) {
     newGame();
   }
   try {
-    history.replaceState(null, '', location.pathname + (phone ? '?celular=1' : ''));
+    history.replaceState(null, '', location.pathname + (['0', '1'].includes(params.get('celular') ?? '') ? `?celular=${params.get('celular')}` : ''));
   } catch {
     /* página sem endereço próprio (prévia embutida): fica como está */
   }

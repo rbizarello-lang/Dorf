@@ -2,7 +2,7 @@
 import { DynRes } from '../src/render/dynres';
 import { CapProbe } from '../src/render/framePacing';
 import { QualityControl } from '../src/quality';
-import { PHONE, canReturn, needsWebGL, phoneLower } from '../src/render/phone';
+import { PHONE, canReturn, needsWebGL, phoneLower, phoneProfile } from '../src/render/phone';
 import { farFrom, meanColor } from '../src/ui/edgeTint';
 import { TAAU_MIN, taauSplit } from '../src/render/upscale';
 
@@ -25,6 +25,16 @@ console.log('Orçamento da cena no iPhone 16e');
   const med = 390 * 844 * Math.min(PHONE.mediumDpr ** 2, PHONE.mediumPixels / (390 * 844));
   ok(med * PHONE.steps[PHONE.mediumStep] ** 2 < px[px.length - 1], 'o Auto chega à Média com menos pixels que no último degrau da Alta');
   ok(px.every((p, i) => i === 0 || p < px[i - 1] * 0.75), 'cada degrau tira pelo menos um quarto dos pixels da cena');
+}
+
+console.log('Onde o perfil vale');
+{
+  const iphone = { vendor: 'Apple Computer, Inc.', coarse: true, side: 390 };
+  ok(phoneProfile(null, iphone) && phoneProfile('x', iphone), 'padrão no iPhone (valor desconhecido na URL não muda nada)');
+  ok(!phoneProfile('0', iphone), '`celular=0` volta à conduta de antes');
+  ok(!phoneProfile(null, { ...iphone, side: 744 }), 'fora do iPad');
+  ok(!phoneProfile(null, { ...iphone, coarse: false }), 'fora do Mac');
+  ok(!phoneProfile(null, { ...iphone, vendor: 'Google Inc.' }) && phoneProfile('1', { vendor: 'Google Inc.', coarse: false, side: 1080 }), 'no Android e no computador, só com `celular=1`');
 }
 
 console.log('Níveis, WebKit e volta sozinha');
@@ -120,14 +130,15 @@ console.log('Auto do celular de ponta a ponta (QualityControl)');
   Object.assign(globalThis, { document: { hidden: false, createElement: () => ({ getContext: () => null }) } });
   let clock = 0;
   performance.now = () => clock;
-  const play = (phone: boolean, raf: number, draw: number, seconds: number) => {
+  const play = (phone: boolean, raf: number, cost: number | ((scale: number) => number), seconds: number) => {
     const log: string[] = [];
     let skipped = 0;
     const world = { renderer: { backend: {} }, setNativeRes() {}, setResolutionScale: (s: number) => log.push(String(s)), setQuality: (q: string) => log.push(q) };
     const q = new QualityControl(world as never, { title: '', textContent: '' } as never, { toast() {} } as never, 'auto', true, null, null, phone, () => true);
     q.apply('auto');
     log.length = 0;
-    let delta = draw;
+    const ms = () => (typeof cost === 'number' ? cost : cost(q.dynres.scale));
+    let delta = ms();
     for (const end = clock + seconds * 1000; clock < end; ) {
       clock += delta;
       if (q.probing(delta)) {
@@ -135,6 +146,7 @@ console.log('Auto do celular de ponta a ponta (QualityControl)');
         delta = raf;
         continue;
       }
+      const draw = ms();
       q.adapt(draw / 1000, clock);
       delta = draw;
     }
@@ -146,6 +158,10 @@ console.log('Auto do celular de ponta a ponta (QualityControl)');
   const slow = play(true, 16.7, 40, 60);
   ok(slow.live === 'medium' && slow.scale === 0.64 && !slow.log.includes('low'), `placa lenta por um minuto: para na Média (${slow.log})`);
   ok(slow.skipped > 0 && slow.skipped <= 9, `e uma sonda só (${slow.skipped} quadros sem desenhar)`);
+  // O iPhone medido em 24/12/2026: 20,5 ms com a cena cheia (48,7 qps). Quanto disso cai com os pixels da cena não foi medido: metade aqui.
+  const iphone = play(true, 16.7, (s) => Math.max(16.7, 20.5 * (0.5 + 0.5 * s * s)), 120);
+  ok(iphone.live === 'high' && iphone.scale === 0.82, `iPhone medido: fica na Alta, um degrau abaixo (${iphone.log})`);
+  ok(iphone.log.split(' ').length <= 3, 'e para de trocar de resolução depois de uma tentativa de subir');
   const pc = play(false, 33.3, 33.3, 60);
   ok(pc.live === 'low' && pc.skipped === 0, 'sem a chave: a conduta de sempre, sem sonda');
 }
