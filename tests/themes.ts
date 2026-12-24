@@ -152,6 +152,10 @@ for (const t of THEMES) {
   restoreTones(copies);
   const back = copies.find((t) => t.id === 'capadocia')!, now = THEMES.find((t) => t.id === 'capadocia')!;
   ok(!!now.villageGround?.base && !back.villageGround, 'tom=base: a terra de barro da vila da Capadócia sai na volta');
+  const alp = THEMES.find((t) => t.id === 'chamonix')!, alpB = copies.find((t) => t.id === 'chamonix')!;
+  ok(!!alp.villageGround?.base && !alpB.villageGround && alpB.houses[0].roofs[2] === '#9a9ea0', 'tom=base: telhados e chão da vila de antes nos Alpes');
+  ok('villageGround' in alp.archBefore! && !alp.archBefore!.villageGround, 'arquitetura=base: o chão novo da vila sai junto nos Alpes');
+  ok(alp.houses.every((h, i) => h.weight === alpB.houses[i].weight && h.roofs.length === alpB.houses[i].roofs.length), 'tom=base: só a cor dos telhados muda nos Alpes');
   ok(back.voidFill === '#e2c8aa' && back.side === '#c8a088' && back.ground[3] === '#d6cfc0', 'tom=base: entorno, falésia e chão da vila de antes na Capadócia');
   // A cor sai por índice: lista de outro tamanho mudaria a casa sorteada.
   ok(now.houses.every((h, i) => h.weight === back.houses[i].weight && h.walls.length === back.houses[i].walls.length && h.roofs.length === back.houses[i].roofs.length), 'tom=base: só a cor das casas muda');
