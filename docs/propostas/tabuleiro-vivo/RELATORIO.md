@@ -131,6 +131,24 @@ A segunda revisão achou um degrau: a 60 quadros por segundo, as mulas ficavam p
 
 Capturas: `__tropa(0, 3)`.
 
+## Leva 3, Capadócia
+
+### O que mudou
+
+- **Caravana de camelos** (`Theme.drove`, `kind: 'camelos'`), a da Rota da Seda pela Anatólia, que os caravançarais seljúcidas do tema já pediam. O guia vai na frente, num jumento; atrás, de cinco a sete camelos presos um ao outro pela corda, com panos de kilim, borlas e sinos, tapetes enrolados ou fardos de seda e especiarias; no último, o cameleiro.
+- É a mesma fila da tropa do Brasil (`Life.spawnDrove`, `drawDrove`): cresce com a estrada, espera, dá a volta e convive com o carro de boi do mesmo jeito. O campo ganhou `kind`, e os lugares da fila passaram a ter nomes neutros (`lead`, `packA`, `packB`, `rear`).
+- O cameleiro senta adiante da corcova para caber no arco do portal da estrada.
+
+### Como foi conferido
+
+`tests/town-drove.ts` roda agora em duas partes, `brasil` e `capadocia`, com as mesmas exigências para as duas filas. Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a `main`): de perto da estrada dela, de 4 a 8 draw calls a mais e +1,3% de triângulos; no mapa inteiro, 7 draw calls e +0,6%. Pacote: 2.788 KB cru.
+
+### O que ficou de fora
+
+- De longe as figuras crescem até 1,66 vez, e nesse tamanho a cabeça de quem passa entra na pedra do arco do portal. Não se vê de cima.
+- A corda é reta entre um camelo e outro: na curva fechada a ponta fica um pouco ao lado do focinho.
+- Não foi medido em placa de vídeo (`vida=leva2` do `ROTEIRO-RTX.md`).
+
 ## Passo natural (pedido do Roger, 23/12/2026) e leitura de longe (auditoria)
 
 "Avalie a possibilidade de tornar os movimentos mais naturais." O que parecia mecânico: a gente partia e parava de uma vez, não freava na curva, todos com o passo na mesma fase, corpo rígido, quem esperava ficava imóvel, e pessoas e rebanhos se atravessavam. Barcos e carroças já ganhavam e perdiam velocidade desde a leva 1.

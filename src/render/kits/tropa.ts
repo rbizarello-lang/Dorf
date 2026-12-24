@@ -7,7 +7,19 @@ import { person, type Folk } from './gente';
 // e os cincerros que as outras seguem; as mulas de cangalha, com bruacas de couro ou sacas de café; e o arrieiro atrás, de poncho e chapéu
 // largo. Em milésimos, na escala dos veículos, de frente para +x. O pelo das mulas é a cor da instância.
 
-export type DrovePart = 'madrinha' | 'bruaca' | 'saca' | 'arrieiro';
+// Caravana de camelos (`kind: 'camelos'`), a da Rota da Seda pela Anatólia: o guia vai num jumento, na frente, e puxa os camelos pela corda, cada
+// um preso ao de trás; panos de kilim, borlas e sinos, tapetes enrolados e fardos de seda e especiarias; e o cameleiro fecha a fila montado
+// no último, o do sino grande.
+
+/** Os lugares da fila: quem guia, os dois tipos de carga e quem fecha. */
+export const DROVE_PARTS = ['lead', 'packA', 'packB', 'rear'] as const;
+export type DrovePart = (typeof DROVE_PARTS)[number];
+export type DroveKind = 'mulas' | 'camelos';
+/** O pelo de quem guia e o de quem fecha a fila, e o nome dela para a câmera que a segue. */
+export const DROVES: Record<DroveKind, { lead: string; rear: string; name: string }> = {
+  mulas: { lead: '#d9d2c6', rear: '#8a4f30', name: 'a tropa de mulas' },
+  camelos: { lead: '#8d8178', rear: '#a57a4c', name: 'a caravana de camelos' },
+};
 
 const LEATHER = '#8a5a38', DARK = '#3a2a20', SILVER = '#dcdcd6', RED = '#c23b2e', JUTE = '#e2cda0', STRAW = '#b08a4a', BRASS = '#d0a548';
 
@@ -30,9 +42,10 @@ function saddle(f: Figure) {
   for (const x of [-12, 6]) for (const s of [1, -1]) f.rod([x, 40, s * 10], [x, 57, -s * 2.4], 1.2, DARK);
 }
 
-export function droveFigure(part: DrovePart, folk: Folk, d: Detail) {
+export function droveFigure(kind: DroveKind, part: DrovePart, folk: Folk, d: Detail) {
+  if (kind === 'camelos') return caravanFigure(part, folk, d);
   const f = new Figure(d), n = f.pick(4, 5, 7);
-  if (part === 'arrieiro') {
+  if (part === 'rear') {
     f.place(0, 0, 0, 1, () => drawBeast(f, 'horse'));
     // Pelego e poncho aberto sobre a garupa.
     for (const s of [1, -1]) f.leaf([[-14, 51.4, 0], [9, 51.4, 0], [9, 44, s * 10.8], [8, 35, s * 11.8], [-13, 35, s * 11.8], [-14, 44, s * 10.8]], '#efe6d2');
@@ -42,7 +55,7 @@ export function droveFigure(part: DrovePart, folk: Folk, d: Detail) {
     return f;
   }
   drawBeast(f, 'mule');
-  if (part === 'madrinha') {
+  if (part === 'lead') {
     plume(f);
     bells(f);
     // Manta vermelha de franja, com o madrinheiro (um menino) montado.
@@ -55,7 +68,7 @@ export function droveFigure(part: DrovePart, folk: Folk, d: Detail) {
   }
   saddle(f);
   for (const s of [1, -1]) {
-    if (part === 'bruaca') {
+    if (part === 'packA') {
       // Mala quadrada de couro cru, com a tampa e a correia.
       f.box(27, 19, 11, -3, 26, s * 17.4, LEATHER, { grad: [0.78, 1.08, 26, 45] });
       if (!f.far) {
@@ -69,7 +82,78 @@ export function droveFigure(part: DrovePart, folk: Folk, d: Detail) {
   }
   // Por cima, o couro que cobre a carga da chuva.
   const top = (z: number, y: number): V3[] => [[-17, y, z], [11, y, z]];
-  if (part === 'bruaca') for (const s of [1, -1]) f.leaf([...top(0, 57), ...top(s * 13, 47).reverse()] as V3[], '#c9a878');
+  if (part === 'packA') for (const s of [1, -1]) f.leaf([...top(0, 57), ...top(s * 13, 47).reverse()] as V3[], '#c9a878');
   else f.limb([[-16, 53, 0, 4, 4], [-10, 54, 0, 6.6, 5.6], [5, 54, 0, 6.6, 5.6], [11, 53, 0, 4, 4]], n, JUTE, { soft: 60 });
+  return f;
+}
+
+const KILIM = '#a8322a', INDIGO = '#2f4a78', OCHRE = '#dba23c', IVORY = '#f1e6cc', TEAL = '#2f8a86', ROPE = '#7a5a3a';
+
+/** Pano de kilim que desce dos dois lados, com as barras tecidas e a franja. */
+function kilim(f: Figure, x0: number, x1: number, top: number, w: number, drop: number, main: string, bars: [string, string]) {
+  const mid = (x0 + x1) / 2, y = top - drop;
+  for (const s of [1, -1]) {
+    f.leaf([[x0, top, 0], [x1, top, 0], [x1, top - drop * 0.3, s * w * 0.8], [x1, y, s * w], [x0, y, s * w], [x0, top - drop * 0.3, s * w * 0.8]], main);
+    if (f.far) continue;
+    const z = s * (w + 0.5);
+    f.leaf([[x0 - 0.4, y + 5.4, z], [x1 + 0.4, y + 5.4, z], [x1 + 0.4, y + 1.4, z], [x0 - 0.4, y + 1.4, z]], bars[0]);
+    for (const x of [x0 + 2, mid, x1 - 2]) f.leaf([[x - 1.6, y, z], [x + 1.6, y, z], [x, y - 4, z]], bars[1]);
+  }
+}
+
+/** Cabeçada de borlas do camelo, a coleira e o sino no peito. */
+function camelHead(f: Figure, bell: number) {
+  f.limb([[33, 78.4, 0, 3.4, 1.6], [37, 82.6, 0, 3.8, 1.6], [42, 79.6, 0, 4.4, 1.4]], f.pick(4, 5, 7), KILIM, { soft: 60 });
+  f.limb([[36, 82, 0, 2, 2], [34, 88, 0, 2.6, 2.6], [32, 92, 0, 0.8, 0.8]], f.pick(3, 4, 6), OCHRE, { soft: 60 });
+  f.limb([[30.4, 54, 0, 4.4, 1.8], [35, 51.4, 0, 4.6, 1.8]], f.pick(4, 5, 7), INDIGO, { soft: 60 });
+  if (!f.far || bell > 3) f.ball(34.6, 46.6 - bell * 0.4, 0, bell, bell * 1.3, bell, BRASS);
+}
+
+/** A corda que vai da sela à cabeça de quem vem atrás (`gap` de distância, em milésimos). */
+function lead(f: Figure, x: number, y: number, gap: number) {
+  if (f.far) return;
+  const X = 48 - gap, Y = 72;
+  f.rod([x, y, 0], [(x + X) / 2, Math.min(y, Y) - 7, 0], 0.55, ROPE);
+  f.rod([(x + X) / 2, Math.min(y, Y) - 7, 0], [X, Y, 0], 0.55, ROPE);
+}
+
+/** A distância entre um e outro na fila, na escala do kit (`DROVE.gap` do `life.ts` sobre a escala dos veículos). */
+const ROW = 98;
+
+function caravanFigure(part: DrovePart, folk: Folk, d: Detail) {
+  const f = new Figure(d), n = f.pick(4, 5, 7);
+  if (part === 'lead') {
+    // O guia no jumento: baixo e à frente dos camelos altos, é o começo da fila que se lê de longe.
+    drawBeast(f, 'donkey');
+    kilim(f, -13, 8, 46, 11, 21, KILIM, [OCHRE, IVORY]);
+    person(f, { ...folk, hat: 'scarf', hatColor: IVORY }, { sit: true, hands: [[11, 24, 5], [8, 22, -7]] }, -3, 48, 0, 1.02, INDIGO);
+    lead(f, -12, 47, ROW);
+    return f;
+  }
+  drawBeast(f, 'camel');
+  camelHead(f, part === 'rear' ? 4 : 2.3);
+  if (part === 'rear') {
+    // Sentado adiante da corcova: assim passa por baixo do portal da estrada.
+    kilim(f, -20, 12, 70, 12.4, 30, TEAL, [IVORY, KILIM]);
+    person(f, { ...folk, hat: 'scarf', hatColor: KILIM }, { sit: true, hands: [[11, 23, 5], [11, 23, -5]] }, 7, 63, 0, 0.94, OCHRE);
+    return f;
+  }
+  if (part === 'packA') {
+    // Tapetes enrolados, um de cada lado e um por cima, com a ponta à mostra.
+    kilim(f, -20, 10, 71, 12.2, 27, INDIGO, [OCHRE, KILIM]);
+    for (const [y, z, c, e] of [[48, 16.6, KILIM, IVORY], [48, -16.6, KILIM, IVORY], [59, 14, OCHRE, KILIM], [59, -14, OCHRE, KILIM]] as [number, number, string, string][]) {
+      f.limb([[-26, y, z, 5.2, 5.2], [16, y, z, 5.2, 5.2]], n, (x) => (x < -22 || x > 12 ? e : c), { soft: 60, grad: [0.82, 1.08, y - 5, y + 5] });
+    }
+    f.limb([[-22, 78, 0, 5.6, 5], [12, 78, 0, 5.6, 5]], n, (x) => (x < -18 || x > 8 ? IVORY : KILIM), { soft: 60, grad: [0.84, 1.08, 73, 83] });
+  } else {
+    // Fardos de seda e especiarias em pano claro, amarrados, com o tesouro no alto.
+    kilim(f, -20, 10, 71, 12.2, 27, KILIM, [IVORY, OCHRE]);
+    for (const s of [1, -1]) {
+      f.limb([[-20, 51, s * 16.4, 4, 7], [-14, 51, s * 17, 6, 10.4], [5, 51, s * 17, 6, 10.4], [11, 51, s * 16.4, 4, 7]], n, IVORY, { soft: 60, grad: [0.78, 1.06, 41, 61] });
+      if (!f.far) for (const x of [-11, 2]) f.limb([[x - 0.9, 51, s * 17, 6.5, 10.9], [x + 0.9, 51, s * 17, 6.5, 10.9]], n, ROPE, { soft: 60 });
+    }
+    f.limb([[-16, 77, 0, 5, 4], [-10, 78, 0, 8, 6], [2, 78, 0, 8, 6], [8, 77, 0, 5, 4]], n, TEAL, { soft: 60, grad: [0.82, 1.08, 72, 84] });
+  }
+  lead(f, -18, 62, ROW);
   return f;
 }
