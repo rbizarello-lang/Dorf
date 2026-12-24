@@ -47,7 +47,7 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `plantas=base` | de perto, só as plantas do quadro (mesma imagem; por software −23% de triângulos com 300 peças) | bagas e plantas do quadro |
 | `vida=base` | moradores, barcos e veículos com destino, rebanhos em marcha | leva 1 do tabuleiro vivo |
 | `vida=leva1` | rotina por hora, feira, lanternas e reação à jogada | leva 2 do tabuleiro vivo; medir de dia e ao entardecer (lanternas) |
-| `vida=leva2` | ofícios em cadeia (montes, carga e carrinho) e barca puxada a cavalo, na Holanda; cortejo da barca sagrada, no Egito | leva 3 do tabuleiro vivo |
+| `vida=leva2` | ofícios em cadeia (montes, carga e carrinho) e barca puxada a cavalo, na Holanda; cortejo da barca sagrada, no Egito; tropa de mulas, no Brasil | leva 3 do tabuleiro vivo |
 | `vida=leva3` | passo natural da gente, figuras maiores de longe, esteira, poeira e vapor | pedido de 23/12 e segunda auditoria |
 | `lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom` | ensaios **desligados** por padrão: a linha diz se vale ligar | #273 |
 
