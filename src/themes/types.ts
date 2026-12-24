@@ -1028,7 +1028,7 @@ export interface Theme {
    */
   parade?: { kind: 'barca'; linen: string[] };
   /**
-   * Tropa de carga (tabuleiro vivo, leva 3): nas três redes de estrada mais longas anda uma fila, a madrinha na frente, `mules` bestas de
+   * Tropa de carga (tabuleiro vivo, leva 3): em cada rede de estrada, até três no mapa, anda uma fila, a madrinha na frente, `mules` bestas de
    * cangalha (mín, máx; menos na rede curta) e o arrieiro atrás (`kits/tropa.ts`). `coats` = os pelos.
    */
   drove?: { mules: [number, number]; coats: string[] };

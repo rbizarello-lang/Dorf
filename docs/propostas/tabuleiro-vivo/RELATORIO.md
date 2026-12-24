@@ -106,6 +106,7 @@ Capturas: `__cortejo(3, 20)`.
 ### O que mudou
 
 - **Tropa de mulas** (`Theme.drove`), como nas gravuras de Debret e Rugendas. A madrinha vai na frente, com a cabeçada de prata, o penacho e os cincerros; atrás dela, de sete a nove mulas com bruacas de couro ou sacas de café; no fim, o arrieiro a cavalo, de poncho e chapéu largo. Uma por rede de estrada, até três no mapa.
+- A tropa cresce com a estrada: nasce com cinco mulas numa estradinha de duas peças e, conforme a estrada aumenta, o arrieiro se atrasa e entra uma mula de cada vez. Quando duas estradas se juntam, fica a tropa mais comprida, e a outra some aos poucos.
 - A tropa anda pelas estradas como os outros veículos: tem destino, para nele e volta. Na meia-volta a fila passa por ela mesma, e a mão dela fica longe do meio da estrada para as cargas não se tocarem.
 - O carro de boi espera atrás da tropa e não passa por cima dela; quando vem de frente, encosta na beira da estrada.
 
@@ -113,10 +114,15 @@ Capturas: `__cortejo(3, 20)`.
 
 `tests/town-drove.ts`, em três partidas de 120 peças e 400 segundos cada: a fila sai inteira, ninguém salta nem sai da estrada, o espaço entre as mulas se mantém, nenhuma figura encosta em coisa nenhuma, carro nenhum passa por cima da fila. Dois pontos nasceram do vídeo: com a mão a 0,03 do meio da estrada, as cargas se tocavam em 44% dos encontros da meia-volta, e a 0,044 em nenhum; e o carro que vinha de frente passava espremido contra as mulas, e agora encosta em cerca de 1% dos quadros em que se cruzam, na bifurcação ou na curva.
 
-Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra o mesmo jogo sem a tropa): de perto da estrada dela, de 4 a 8 draw calls a mais e +1,1% de triângulos; no mapa inteiro, de 3 a 6 draw calls e +0,6%. Pacote: 2.929 KB cru e 966,6 KB comprimido (tetos de 2.960 e 975).
+Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra o mesmo jogo sem a tropa): de perto da estrada dela, de 4 a 8 draw calls a mais e +1,1% de triângulos; no mapa inteiro, de 3 a 6 draw calls e +0,6%. Pacote: 2.934 KB cru e 968,5 KB comprimido (tetos de 2.960 e 975).
+
+Partida jogada peça a peça, com a câmera longe: a fila cresce de cinco para até nove mulas sem ninguém saltar e nasce sempre inteira; na junção montada à mão, duas estradas de três peças ficam com uma tropa só, de nove. Com cada defeito reposto (fila que não cresce, que cresce de uma vez, que nasce incompleta, duas tropas na mesma estrada) o teste falha.
+
+`tests/town.ts` recomeça o sorteio em cada tema: sem isso, a tropa do Brasil mudava o que acontecia nos temas seguintes. O bicho parado agora tem dois limites, 25 s ao todo (a vez na fila da saída chega a uns 18 s) e 8 s depois que o pastor se afastou; antes a espera na saída contava como bicho preso.
 
 ### O que ficou de fora
 
+- Capadócia, defeito que já estava no jogo: em 3 de 24 sorteios do `tests/town.ts` (11, 15 e 22) o rebanho passa de 3% a 6% do tempo amontoado, para um teto de 2%. O sorteio padrão passa.
 - Na bifurcação, um carro que vai para outro ramo ainda pode cortar a fila por cerca de um segundo.
 - A tropa não descansa num pouso: para na estrada e segue.
 - Não foi medido em placa de vídeo (mesma chave `vida=leva2` do `ROTEIRO-RTX.md`).

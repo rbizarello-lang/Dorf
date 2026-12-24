@@ -21,8 +21,10 @@ import { THEMES } from '../src/themes/themes';
 
 const PIECES = Number(process.env.TOWN_N ?? 61), SECONDS = Number(process.env.TOWN_S ?? 60);
 const only = process.env.TOWN_THEME;
-// O elenco é sorteio passageiro (`Math.random`); aqui ele fica fixo para o teste não oscilar.
-Math.random = mulberry32(Number(process.env.TOWN_SEED ?? 20261222));
+// O elenco é sorteio passageiro (`Math.random`); aqui ele fica fixo para o teste não oscilar, e recomeça em cada tema: o que um tema ganha
+// não muda o sorteio dos seguintes.
+const SEED = Number(process.env.TOWN_SEED ?? 20261222);
+Math.random = mulberry32(SEED);
 const lib = new Lib();
 
 /**
@@ -53,6 +55,7 @@ let onDike = 0, sailed = 0, allPairs = 0, allPiled = 0, split = 0;
 
 for (const theme of THEMES) {
   if (only && theme.id !== only) continue;
+  Math.random = mulberry32(SEED);
   lib.applyTheme(theme);
   const game = new Game(42, { ...DEFAULT_RULES, ...theme.rules, ...modeRules(modeById('zen'), 42) }, []), rnd = mulberry32(5);
   while (game.current && game.board.list.length < PIECES) {
@@ -194,7 +197,8 @@ for (const theme of THEMES) {
   }
 
   // Em marcha comprida ninguém fica plantado para trás, nem o pastor anda a passo de lesma por causa disso (revisão do PR #317).
-  const still = new Map<object, [number, number, number]>();
+  // Dois relógios: parado ao todo (na saída a fila anda aos poucos, e o último espera a vez), e parado já longe do pastor.
+  const still = new Map<object, [x: number, z: number, since: number, far: number]>();
   let planted = 0, slow = 0, march = 0, hop = 0;
   last.clear();
   for (let t = 0; t < 150; t += 0.05) {
@@ -206,8 +210,11 @@ for (const theme of THEMES) {
       if (l) hop = Math.max(hop, Math.hypot(l[0] - b.x, l[1] - b.z));
       last.set(b, [b.x, b.z]);
       const w = still.get(b);
-      if (!w || o.wait > 0 || (b.s === null && b.graze > 0.5) || Math.hypot(b.x - w[0], b.z - w[1]) > 0.02) still.set(b, [b.x, b.z, t]);
-      else if (t - w[2] > (Math.hypot(b.x - o.x, b.z - o.z) > 0.8 ? 8 : 25)) planted = Math.max(planted, t - w[2]);
+      if (!w || o.wait > 0 || (b.s === null && b.graze > 0.5) || Math.hypot(b.x - w[0], b.z - w[1]) > 0.02) still.set(b, [b.x, b.z, t, t]);
+      else {
+        if (Math.hypot(b.x - o.x, b.z - o.z) <= 0.8) w[3] = t;
+        if (t - w[2] > 25 || t - w[3] > 8) planted = Math.max(planted, t - w[2]);
+      }
     }
   }
   assert(hop < 0.0065, `${theme.id}: bicho deu um tranco de ${hop.toFixed(4)} em 0,05 s`);

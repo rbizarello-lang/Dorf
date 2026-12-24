@@ -513,8 +513,12 @@ interface Mover {
   jz: number;
   /** Segundos atrás de alguém parado: passado um tanto, segue assim mesmo. */
   held: number;
-  /** Tropa (`Theme.drove`): o pelo e a carga de cada mula, onde a fila está agora (da frente para trás) e o quanto já apareceu. */
-  drove?: { coats: THREE.Color[]; at: { x: number; z: number; heading: number }[]; vis: number };
+  /**
+   * Tropa (`Theme.drove`): o pelo de cada mula que ela pode ter, quantas a estrada comporta (`most`) e quantas já entraram na fila (`long`,
+   * que cresce aos poucos), onde cada um está agora (da frente para trás), o quanto cada mula e a tropa inteira já apareceram e o tamanho
+   * com que foi desenhada. `leaving` = sobrou numa estrada que já tem outra, e some.
+   */
+  drove?: { coats: THREE.Color[]; most: number; long: number; at: { x: number; z: number; heading: number }[]; shown: number[]; vis: number; size: number; leaving: boolean };
 }
 
 interface Flock {
@@ -618,8 +622,10 @@ const DOG = new THREE.Color('#5a4030');
 /** Velocidade do bando (unidades por segundo), a escala das aves e o espaço entre elas no V. */
 const MIGRANT_SPEED = 0.42;
 const MIGRANT_SIZE = 1.5;
-/** Tropa: a distância entre as mulas, o passo, as peças de estrada para haver uma e quantas no mapa (nas redes mais longas). */
-const DROVE = { gap: 0.128, speed: 0.085, net: 2, max: 3 };
+/** Tropa: a distância entre as mulas, o passo, as peças de estrada para haver uma, quantas no mapa e quantas mulas entram na fila por segundo. */
+const DROVE = { gap: 0.128, speed: 0.085, net: 2, max: 3, join: 0.16 };
+/** Quantas mulas cabem numa estrada de `tiles` peças, de uma tropa que inteira tem `full`. */
+const droveSize = (full: number, tiles: number) => Math.min(full, tiles * 2 + 1);
 const MIGRANT_GAP = 0.15;
 
 /** Fila de figurantes que cruza o mapa em linha reta e some (easter eggs): `n` instâncias do kit `key`. */
@@ -1034,9 +1040,13 @@ export class Life {
     }
     // A tropa vem antes dos carros: eles nascem longe da fila.
     if (this.town && townTrade && th.drove) {
-      for (const net of networks(board, T.Rail).filter((n) => n.length >= DROVE.net).sort((a, b) => b.length - a.length).slice(0, DROVE.max)) {
-        const droves = this.movers.filter((m) => m.drove);
-        if (droves.length < DROVE.max && !droves.some((m) => net.includes(m.tile))) this.spawnDrove(net, th.drove);
+      for (const net of networks(board, T.Rail).filter((n) => n.length >= DROVE.net).sort((a, b) => b.length - a.length)) {
+        const droves = this.movers.filter((m) => m.drove && !m.drove.leaving), here = droves.filter((m) => net.includes(m.tile));
+        // Duas estradas se juntaram: fica a tropa mais comprida.
+        const stay = here.sort((a, b) => b.drove!.long - a.drove!.long)[0];
+        for (const m of here) if (m !== stay) m.drove!.leaving = true;
+        if (stay) stay.drove!.most = droveSize(stay.drove!.coats.length, net.length);
+        else if (droves.length < DROVE.max) this.spawnDrove(net, th.drove);
       }
     }
     if (this.lib.geo('vehicle:head')) {
@@ -1295,10 +1305,12 @@ export class Life {
 
   /** A tropa nasce já em fila: a madrinha anda na frente, sem ninguém ver, até o rastro caber a fila inteira. */
   private spawnDrove(net: Placed[], { mules: [lo, hi], coats }: NonNullable<Theme['drove']>) {
-    const m = this.spawn(net, false), n = Math.min(lo + Math.floor(Math.random() * (hi - lo + 1)), net.length * 2 + 1);
+    const m = this.spawn(net, false), full = lo + Math.floor(Math.random() * (hi - lo + 1)), n = droveSize(full, net.length);
+    // De longe as figuras crescem, e a fila se alonga: o rastro e o lugar que ela guarda na estrada contam com o maior tamanho.
+    const gap = DROVE.gap * (1 + CART_GROW * (easyGait ? 1 + FAR_GROW : 1));
     m.speed = DROVE.speed;
-    m.drove = { coats: Array.from({ length: n }, () => new THREE.Color(coats[Math.floor(Math.random() * coats.length)])), at: [], vis: 0 };
-    for (let k = 0; k < 400 && !trailAt(m.trail, (n + 1) * DROVE.gap * (1 + CART_GROW)); k++) {
+    m.drove = { coats: Array.from({ length: full }, () => new THREE.Color(coats[Math.floor(Math.random() * coats.length)])), most: n, long: n, at: [], shown: Array<number>(n).fill(1), vis: 0, size: 1, leaving: false };
+    for (let k = 0; k < 500 && !trailAt(m.trail, (n + 1) * gap); k++) {
       m.wait = Math.min(m.wait, 0.01);
       this.drive(m, 0.1);
       this.ride(m, 0.1);
@@ -1306,7 +1318,7 @@ export class Life {
     }
     m.coin = 0;
     m.flash = false;
-    m.drove.at = Array.from({ length: n + 2 }, (_, k) => (k ? trailAt(m.trail, k * DROVE.gap) : m)).filter((p) => !!p).map(({ x, z, heading }) => ({ x, z, heading }));
+    m.drove.at = Array.from({ length: n + 2 }, (_, k) => (k ? trailAt(m.trail, k * gap) : m)).filter((p) => !!p).map(({ x, z, heading }) => ({ x, z, heading }));
   }
 
   /** Assenta quem anda pela rede no ponto do traçado em que ele está, com o rumo e o lado da via. */
@@ -1407,7 +1419,9 @@ export class Life {
       let filed = 1;
       if (!m.boat) for (const o of this.movers) if (o !== m && o.drove) for (const p of o.drove.at) {
         const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz);
-        if (d < gap && dx * cx + dz * cz > d * 0.6 && Math.cos(p.heading - m.aim) > 0.2) filed = Math.min(filed, Math.max(0, (d / gap - 0.6) / 0.4));
+        // De longe as figuras crescem, e o espaço entre elas também.
+        const room = gap * o.drove.size;
+        if (d < room && dx * cx + dz * cz > d * 0.6 && Math.cos(p.heading - m.aim) > 0.2) filed = Math.min(filed, Math.max(0, (d / room - 0.6) / 0.4));
       }
       if (clear < 0.3) m.held += dt;
       else m.held = Math.max(0, m.held - dt * 0.5);
@@ -2197,7 +2211,7 @@ export class Life {
       const a = parade.at(parade.now, parade.now.s - back);
       if (a.vis > 0.5) seek(a.x, a.y + 0.05, a.z, () => 'o cortejo da barca sagrada', () => (parade.now ? spot.copy(this.paradePos()!) : null));
     }
-    for (const m of this.movers) if (!m.folk) seek(m.x, this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP + 0.04, m.z, () => (m.boat ? 'o barco' : m.drove ? 'a tropa de mulas' : cart), () => (this.movers.includes(m) ? spot.set(m.x, 0, m.z) : null));
+    for (const m of this.movers) if (!m.folk) for (const { x, z } of m.drove?.at ?? [m]) seek(x, this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP + 0.04, z, () => (m.boat ? 'o barco' : m.drove ? 'a tropa de mulas' : cart), () => (this.movers.includes(m) ? spot.set(m.x, 0, m.z) : null));
     return best;
   }
 
@@ -2495,7 +2509,10 @@ export class Life {
     car?.commit(ci);
     cargo?.commit(gi);
     coin?.commit(ni);
-    if (this.theme.drove) for (const k of DROVE_PARTS) this.pools.get(`drove:${k}`)?.commit(droves[k]);
+    if (this.theme.drove) {
+      for (const k of DROVE_PARTS) this.pools.get(`drove:${k}`)?.commit(droves[k]);
+      if (this.movers.some((m) => m.drove?.leaving && m.drove.vis <= 0)) this.movers = this.movers.filter((m) => !m.drove?.leaving || m.drove.vis > 0);
+    }
   }
 
   /** A moeda sobre quem acabou de comerciar. */
@@ -2513,20 +2530,29 @@ export class Life {
 
   /** A tropa: a madrinha no lugar do veículo e, no rastro dela, as mulas em fila e o arrieiro. */
   private drawDrove(m: Mover, o: NonNullable<Mover['drove']>, dt: number, roadY: number, size: number, used: Record<DrovePart, number>) {
-    o.vis = Math.min(1, o.vis + dt / 1.5);
-    const last = o.coats.length + 1;
+    o.vis = Math.max(0, Math.min(1, o.vis + (o.leaving ? -dt : dt) / 1.5));
+    o.size = size;
+    // A estrada cresceu: em marcha, o arrieiro se atrasa aos poucos e, no vão que ele abre, entra mais uma mula.
+    if (o.long < o.most && m.wait <= 0 && trailAt(m.trail, (o.long + 1.1) * DROVE.gap * size)) o.long = Math.min(o.most, o.long + m.pace * dt * DROVE.join);
+    const mules = Math.floor(o.long + 1e-6);
     o.at.length = 0;
-    for (let k = 0; k <= last; k++) {
-      const p = k ? trailAt(m.trail, k * DROVE.gap * size) : m;
-      if (!p) break;
+    const put = (part: DrovePart, d: number, k: number, coat: THREE.Color) => {
+      const p = d ? trailAt(m.trail, d * DROVE.gap * size) : m;
+      if (!p) return false;
       o.at.push({ x: p.x, z: p.z, heading: p.heading });
-      const part: DrovePart = !k ? 'madrinha' : k === last ? 'arrieiro' : k % 3 === 1 ? 'bruaca' : 'saca';
       q4.setFromAxisAngle(UP, -p.heading);
-      m4.compose(v3.set(p.x, roadY + this.roadLift(p.x, p.z), p.z), q4, s3.setScalar(size * o.vis));
+      m4.compose(v3.set(p.x, roadY + this.roadLift(p.x, p.z), p.z), q4, s3.setScalar(size * o.vis * k));
       const pitch = this.roadPitch(p.x, p.z, p.heading);
       if (pitch) m4.multiply(m4b.makeRotationZ(pitch));
-      this.pool(`drove:${part}`)?.set(used[part]++, m4, !k ? DROVE_LEAD : k === last ? DROVE_HORSE : o.coats[k - 1]);
+      this.pool(`drove:${part}`)?.set(used[part]++, m4, coat);
+      return true;
+    };
+    put('madrinha', 0, 1, DROVE_LEAD);
+    for (let k = 1; k <= mules; k++) {
+      o.shown[k - 1] = Math.min(1, (o.shown[k - 1] ?? 0) + dt / 1.5);
+      if (!put(k % 3 === 1 ? 'bruaca' : 'saca', k, smooth01(0, 1, o.shown[k - 1]), o.coats[k - 1])) return;
     }
+    put('arrieiro', o.long + 1, 1, DROVE_HORSE);
   }
 
   /** O cortejo: a barca sagrada, assentada no caminho, os carregadores debaixo dos varais e quem vai na frente e atrás. */
