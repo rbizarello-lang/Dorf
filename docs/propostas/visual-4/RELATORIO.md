@@ -335,3 +335,13 @@ Conferido por software (WebGL2): os nove temas de perto, cruzamento e fim de lin
 Custo: nenhum triângulo e nenhuma draw call a mais. Por pixel, o pé das montanhas lê três texturas a mais nos temas secos, o arvoredo uma no Brasil, e as folhas só contas na Nova Inglaterra.
 
 Conferido por software (WebGL2), semente 31, 55 peças, Alta: os seis temas secos, o Inverno e o Oriente de dia; Nova Inglaterra, Capadócia, Brasil e Egito à noite; a vila de perto. Nos Alpes e na Provença resta um contorno leve no pé, o do traço de tinta. Falta a medida na RTX 3060. Prancha: `montanhas-e-vila.jpg` (antes à esquerda).
+
+# Leva 14: vila da Capadócia legível de dia (24/12/2026)
+
+- **O que estava fraco.** Com a ilha inteira na tela, as casas de tufo creme ficavam sobre um chão cinza-claro com quintais verde-oliva, tudo no mesmo claro: a vila lia como pedras soltas.
+- **O que mudou.** Entre as ruas o chão é de barro cozido (`villageGround`), um degrau mais escuro e quente que as casas; as ruas, de tufo pisado, ficam claras e desenham a vila. Os terraços das casas de cantaria passam a telha de barro vermelho, a cor dominante de longe. Só cor: nenhuma casa muda de sorteio, de forma ou de lugar.
+- **Escolha.** Seis variantes comparadas na mesma vista. Barro com palha contrastada lia como confete; barro escuro demais apagava a ilha contra o deserto.
+- **Teste.** `tests/legibility.ts` passa a comparar casa e chão também com `villageGround.base`, a cor que encosta na casa, e não só com a da rua.
+- **Conferido.** De dia e à noite na vista de jogo, de perto, no Relevo e na Terra contínua, em WebGL2 por software. `?tom=base` volta às cores de antes das levas 6 a 13.
+
+Prancha: `capadocia-vila.jpg` (antes à esquerda).

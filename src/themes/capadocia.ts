@@ -34,6 +34,7 @@ const TOM_BEFORE: Partial<Theme> = {
   ],
   relief: { amp: 0.9, style: 'chamine', rock: '#dcaa82', monastery: 0.4, range: { height: 2.4, density: 0.55, spread: 1.7, form: 'mesa', treeline: 0, pasture: 0, snowline: 99, stone: '#dcaa82' } },
   art: { land: 0.75, lutK: 0 },
+  villageGround: undefined,
 };
 
 export const capadocia: Theme = {
@@ -54,9 +55,11 @@ export const capadocia: Theme = {
   hemiSky: '#e5f0ff',
   hemiGround: '#8a7a5c',
   hemiIntensity: 1.55,
-  // A estepe dourada, o vale verde de álamos, a terra vermelha das vinhas e o chão batido da vila, um degrau abaixo das
-  // paredes de tufo creme: a casa é o elemento claro.
-  ground: ['#b9974b', '#6e8648', '#9a5038', '#c4ae9d', '#a8b0a0', '#c8aa88'],
+  // A estepe dourada, o vale verde de álamos, a terra vermelha das vinhas e as ruas da vila, de tufo pisado.
+  ground: ['#b9974b', '#6e8648', '#9a5038', '#d6b092', '#a8b0a0', '#c8aa88'],
+  // Entre as ruas, terra de barro cozido: escura e quente, ela solta as casas de tufo creme, e as ruas claras desenham a vila. O
+  // cinza com quintal verde-oliva de antes punha casa, chão e quintal no mesmo claro.
+  villageGround: { base: '#c68e68', yard: '#ae9450', path: '#e6c8a0', pave: '#cc9870', litter: ['#b67c5a', '#d6a680'], cover: 0, tuft: 0.14, beds: false },
   tomBefore: TOM_BEFORE,
   side: '#c47c58',
   sideDark: '#7e4434',
@@ -103,7 +106,7 @@ export const capadocia: Theme = {
     { weight: 0.42, body: 'cube', roof: 'rocha', walls: ['#f2dab0', '#ecd0a4', '#f4e0b8', '#ecbc9c'], roofs: ['#f4dcb0', '#edd0a0', '#f6e2ba'], trim: '#a83a24', door: '#84382a' },
     { weight: 0.22, body: 'long', roof: 'patio', walls: ['#ecd2a8', '#f2dab0', '#ecc0a0'], roofs: ['#f4dcb0', '#edd0a0'], trim: '#a83a24', door: '#84382a' },
     { weight: 0.14, body: 'round', roof: 'chamine', walls: ['#f2debc', '#f4e4c6', '#ebd2aa'], roofs: ['#4e3c34', '#5a463c', '#44342e'], trim: '#a83a24', door: '#84382a', minor: true },
-    { weight: 0.22, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#f4e4c4', '#efd8b8', '#f2e0c2'], roofs: ['#d8a882', '#c89474'], trim: '#9a4a32', trimStyle: 'faixa' },
+    { weight: 0.22, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#f4e4c4', '#efd8b8', '#f2e0c2'], roofs: ['#b4664a', '#a65a42'], trim: '#9a4a32', trimStyle: 'faixa' },
   ],
   // As casas e o Centro de antes do estudo da arquitetura: `?arquitetura=base` os devolve.
   archBefore: {

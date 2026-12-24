@@ -32,13 +32,14 @@ const dE = (a: string, b: string) => {
 
 let failed = 0;
 for (const th of THEMES) {
-  const ground = th.ground[T.Village];
+  // Entre as ruas o chão pode ter cor própria (`villageGround.base`): a casa encosta nos dois, e vale o mais parecido com ela.
+  const grounds = [th.ground[T.Village], ...(th.villageGround?.base ? [th.villageGround.base] : [])];
   const total = th.houses.reduce((s, h) => s + h.weight, 0);
   const share = (part: 'roofs' | 'walls', min: number) => {
     let low = 0, worst = Infinity;
     for (const h of th.houses) {
       for (const c of h[part]) {
-        const d = dE(c, ground);
+        const d = Math.min(...grounds.map((g) => dE(c, g)));
         worst = Math.min(worst, d);
         if (d < min) low += h.weight / total / h[part].length;
       }
