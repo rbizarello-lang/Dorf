@@ -1359,8 +1359,8 @@ export class Life {
     if (Math.hypot(ahead.x - pos.x, ahead.z - pos.z) > 1e-5) m.aim = Math.atan2(ahead.z - pos.z, ahead.x - pos.x);
     // Com destino, o casco e a carroça giram devagar para o rumo da via; o trem segue o trilho.
     if (this.town && (m.boat || !this.onRails())) {
-      // Na meia-volta ele cruza a via em arco, para o lado da mão nova.
-      const off = angleDiff(m.heading, m.aim), way = Math.abs(off) > 2.4 && !m.boat ? (m.side < 0 ? -Math.abs(off) : Math.abs(off)) : off, most = m.boat ? 0.9 : 1.15;
+      // Na meia-volta ele cruza a via em arco, para o lado da mão nova, e não muda de lado no meio do giro.
+      const off = angleDiff(m.heading, m.aim), way = Math.abs(off) > 2.4 && !m.boat ? ((Math.abs(m.spin ?? 0) > 0.05 ? m.spin! : m.side) < 0 ? -Math.abs(off) : Math.abs(off)) : off, most = m.boat ? 0.9 : 1.15;
       spinTo(m, THREE.MathUtils.clamp(way * (m.boat ? 1.5 : 2.4), -most, most), dt);
     }
     else m.heading = m.aim;
@@ -2631,7 +2631,8 @@ export class Life {
   /** Quem segue no rastro de `m`, a `d` dele: o corpo se alinha com o trecho em que pisa e vira na curva com o próprio peso, sem copiar o bico. */
   private follower(m: Mover, k: number, d: number, dt: number) {
     const p = trailAt(m, d);
-    if (!p) return null;
+    // Sem o elenco (`?vida=base`) quem puxa inverte o rumo de uma vez, e quem segue também.
+    if (!p || !this.town) return p;
     const a = trailAt(m, Math.max(0, d - 0.035)), b = trailAt(m, d + 0.035);
     const to = a && b && Math.hypot(a.x - b.x, a.z - b.z) > 0.01 ? Math.atan2(a.z - b.z, a.x - b.x) : p.heading;
     const f = ((m.tail ??= [])[k] ??= { heading: to });

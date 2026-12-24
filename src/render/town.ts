@@ -1325,7 +1325,10 @@ export class Town {
     const g = this.grid(p);
     if (!g) return;
     const at = g.spotOn(T.Grass, 0, Math.random);
-    if (!at) return;
+    if (!at) {
+      if (fete) this.barren.tries++;
+      return;
+    }
     const region = g.regionAt(...at);
     const [wx, wy, wz] = this.world(p, at);
     const beast = (k: number): Beast => ({ x: wx, y: wy, z: wz, heading: 0, speed: 0, back: 0.08 + this.herdGap * (0.6 + k), side: ((k * 5) % 3 - 1) * 0.04 + (Math.random() - 0.5) * 0.014, s: null, off: 0, rest: null, late: false, round: false, graze: 0, tint: Math.floor(Math.random() * this.tints), beat: Math.random() * 6, stuck: 0 });

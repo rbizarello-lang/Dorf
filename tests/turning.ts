@@ -53,10 +53,10 @@ for (const theme of THEMES) {
   for (let t = 0; t < 10; t += DT) life.update(DT, 8);
 
   const inside = life as unknown as { pools: Map<string, { mesh: THREE.InstancedMesh }>; animals: Grazer[] };
-  type Seen = { x: number; z: number; h: number; past: [number, number][] };
+  type Seen = { x: number; z: number; h: number; past: [number, number][]; way: number[] };
   const seen = new Map<string, Seen[]>(), sum = new Map<string, { n: number; fast: number; half: number }>();
   const stray = { pen: 0, free: 0 }, walked = new Map<Grazer, number>();
-  let grazing = 0, frames = 0;
+  let grazing = 0, frames = 0, turns = 0, wavering = 0;
   for (let t = 0; t < SECONDS; t += DT, frames++) {
     const was = inside.animals.map((a) => [a.x, a.z]);
     life.update(DT, 8);
@@ -79,7 +79,7 @@ for (const theme of THEMES) {
         const e = i * 16, x = a[e + 12], z = a[e + 14], h = Math.atan2(a[e + 2], a[e]), s = list[i];
         // A vaga do lote mudou de dono: não é giro.
         if (!s || Math.hypot(x - s.x, z - s.z) > 0.02) {
-          list[i] = { x, z, h, past: [[t, h]] };
+          list[i] = { x, z, h, past: [[t, h]], way: [] };
           continue;
         }
         const d = Math.atan2(Math.sin(h - s.h), Math.cos(h - s.h)), all = s.past[s.past.length - 1][1] + d;
@@ -88,6 +88,15 @@ for (const theme of THEMES) {
         o.fast = Math.max(o.fast, Math.abs(d) / DT);
         if (s.past.some(([, q]) => Math.abs(q - all) > HALF)) (o.half++, (s.past = [[t, all]]));
         Object.assign(s, { x, z, h });
+        // A meia-volta de quem puxa é um arco só: ele não começa para um lado e desiste.
+        if (key !== 'vehicle:head' && key !== 'drove:lead') continue;
+        s.way.push(d);
+        if (s.way.length > 5 / DT) s.way.shift();
+        const net = Math.abs(s.way.reduce((p, v) => p + v, 0));
+        if (net < 2.8) continue;
+        turns++;
+        if (s.way.reduce((p, v) => p + Math.abs(v), 0) > net + 0.7) wavering++;
+        s.way = [];
       }
     }
   }
@@ -99,6 +108,8 @@ for (const theme of THEMES) {
     if (!key.startsWith('yard:')) assert.equal(o.half, 0, `${theme.id}: ${key} deu ${o.half} meias-voltas num estalo`);
   }
   assert(sum.get('animal')!.n > 10 && (rails || sum.get('vehicle:car')!.n > 1), `${theme.id}: a cena tem pasto e estrada`);
+  console.log(`  ${turns} meias-voltas na estrada, ${wavering} com ida e volta`);
+  assert(rails || (turns > 3 && !wavering), `${theme.id}: ${wavering} de ${turns} meias-voltas mudaram de lado no meio`);
   assert(theme.drove ? sum.get('drove:packA')!.n > 1 : true, `${theme.id}: a fila anda`);
   assert(stray.pen < 0.0095 && stray.free < 0.13, `${theme.id}: saíram do pedaço deles: ${stray.pen.toFixed(4)} e ${stray.free.toFixed(3)}`);
   const pen = inside.animals.filter((a) => a.key === 'animal'), moved = pen.filter((a) => walked.get(a)! > 0.004).length / pen.length, rest = grazing / frames / inside.animals.length;

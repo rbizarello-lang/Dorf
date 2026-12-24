@@ -16,7 +16,7 @@ export interface Turner {
 }
 
 /** Raio da curva de um bicho em marcha e o giro de quem está parado (rad/s): meia-volta no lugar leva uns 6 s; andando, uns 3. */
-export const CURVE = { radius: 0.06, still: 0.55 };
+const CURVE = { radius: 0.06, still: 0.55 };
 
 /** Vira `a` para o rumo `to`. `nimble` = mais ágil que o gado (cão, galinha, quem se assustou). Devolve o quanto ele já olha para lá (0 a 1). */
 export function steer(a: Turner, to: number, speed: number, dt: number, nimble = 1): number {

@@ -127,7 +127,7 @@ for (const other of THEMES.filter((t) => !t.fete)) {
   assert(!life.town!.fete && !lib.geo('fete:guia'), `${other.id}: festa sem pedir`);
 }
 // Mapa pequeno, em que a festa pode não achar caminho: o lugar guardado para ela volta a ser dos outros, e o prado não fica vazio.
-for (const [seed, tiles] of [[6, 45], [13, 45], [12, 24], [15, 24], [6, 61]]) {
+for (const [seed, tiles] of [[6, 45], [13, 45], [12, 24], [15, 24], [6, 61], [27, 17], [46, 33]]) {
   const life = setup(seed, tiles), town = life.town!;
   let first = -1;
   for (let t = 0; t < 90 && first < 0; t += 0.05) {
