@@ -18,6 +18,8 @@ const FICAM = ['MeshBasicMaterial', 'MeshStandardMaterial', 'DirectionalLight', 
 const REGISTRO = /^\s*this\.add(?:Material|Light|ToneMapping)\(\s*\w+,\s*'?(\w+)'?\s*\);$/gm;
 /** `THREE.X` do jogo que precisa estar registrado: os materiais comuns (os `NodeMaterial` se bastam) e as luzes. */
 const USO = /\bTHREE\.(\w+(?:Light|Material|ToneMapping))\b/g;
+/** A mesma coisa importada pelo nome: `import { SpotLight } from 'three/webgpu'`. */
+const NOMEADO = /import\s*\{([^}]*)\}\s*from\s*['"]three(?:\/webgpu)?['"]/g;
 const LIVRES = ['Material', 'NodeMaterial', 'NoToneMapping'];
 
 /** @returns {import('vite').Plugin} */
@@ -35,7 +37,11 @@ export function threeEnxuto() {
         return { code: code.replace(REGISTRO, (linha, nome) => (FICAM.includes(nome) ? linha : '')), map: null };
       }
       if (!id.includes('node_modules')) {
-        for (const [, nome] of code.matchAll(USO)) {
+        const nomes = [...code.matchAll(USO)].map((m) => m[1]);
+        for (const [, lista] of code.matchAll(NOMEADO)) {
+          for (const n of lista.split(',').map((p) => p.trim().split(/\s+/)[0])) if (/(?:Light|Material|ToneMapping)$/.test(n)) nomes.push(n);
+        }
+        for (const nome of nomes) {
           if (!FICAM.includes(nome) && !LIVRES.includes(nome) && !nome.endsWith('NodeMaterial')) this.error(`THREE.${nome} não vai no pacote: ponha o nome em FICAM (scripts/three-plugin.mjs)`);
         }
       }

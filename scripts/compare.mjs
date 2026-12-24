@@ -12,6 +12,7 @@
 //   diferença por pixel; ambos, reprova se qualquer um reprovar, que é o que a CI usa).
 // A percepção compara estrutura (SSIM em versão reduzida 4×), cor (ΔE2000 médio e p99) e a croma e o claro globais; o tremor de 1 px do TRAA
 // passa e uma mudança global de saturação ou de claro reprova. Tolerâncias e calibração em scripts/perceptual.mjs.
+// Sai com 3 quando a imagem mudou e com 1 ou 2 quando a comparação não pôde ser feita (captura que falta ou em branco, opção inválida).
 // Grava na pasta B, por captura, a diferença ampliada (diff-<nome>.png, ×4) e a prancha (lado-<nome>.png: antes, depois, diferença).
 // As capturas usam relógio e sorteio fixos (scripts/relogio-fixo.mjs) e sempre WebGL2: na mesma máquina o mesmo build dá a mesma
 // imagem, pixel por pixel. Compare só pastas gravadas na mesma máquina, de builds sem minificar (`npx vite build --minify false`). A CI roda isto em todo PR que mexe na imagem
@@ -76,18 +77,21 @@ async function compara(a, b) {
   const browser = await launch(['--ignore-gpu-blocklist']);
   const page = await browser.newPage();
   await page.goto('about:blank');
-  let falhou = false;
+  let falhou = false, quebrou = false;
   const linhas = [];
   console.log(`critério ${CRITERIO}; limiar por canal ${CH}; tolerância: ${TOL_PCT}% dos pixels e média ${TOL_MEAN}; percepção: scripts/perceptual.mjs`);
   for (const name of pedidas) {
     const fa = path.join(a, `${name}.png`), fb = path.join(b, `${name}.png`);
-    if (!fs.existsSync(fa) || !fs.existsSync(fb)) { console.log(name.padEnd(18), 'FALTA captura'); linhas.push(`| ${name} | falta captura | | |`); falhou = true; continue; }
+    if (!fs.existsSync(fa) || !fs.existsSync(fb)) { console.log(name.padEnd(18), 'FALTA captura'); linhas.push(`| ${name} | falta captura | | |`); quebrou = true; continue; }
     const r = await page.evaluate(async ({ da, db, ch }) => {
       const load = (s) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'data:image/png;base64,' + s; });
       const px = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); return x.getImageData(0, 0, img.width, img.height); };
       const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
       const A = px(await load(da)), B = px(await load(db));
       if (A.width !== B.width || A.height !== B.height) return { erro: 'tamanhos diferentes' };
+      // Tela de uma cor só é captura que falhou: duas iguais dariam 0% de diferença.
+      const lisa = ({ data }) => { for (let i = 4; i < data.length; i += 4) for (let k = 0; k < 3; k++) if (Math.abs(data[i + k] - data[k]) > ch) return false; return true; };
+      if (lisa(A) || lisa(B)) return { erro: 'captura em branco' };
       const n = A.width * A.height, out = new ImageData(A.width, A.height);
       let diff = 0, soma = 0;
       for (let i = 0; i < n; i++) {
@@ -105,7 +109,7 @@ async function compara(a, b) {
       const lx = l.getContext('2d'); lx.putImageData(A, 0, 0); lx.putImageData(B, A.width, 0); lx.drawImage(c, A.width * 2, 0);
       return { lado: l.toDataURL('image/png').split(',')[1], pct: (diff / n) * 100, mean: soma / (n * 3), w: A.width, h: A.height, rgbaA: b64(A.data), rgbaB: b64(B.data), png: c.toDataURL('image/png').split(',')[1] };
     }, { da: fs.readFileSync(fa).toString('base64'), db: fs.readFileSync(fb).toString('base64'), ch: CH });
-    if (r.erro) { console.log(name.padEnd(18), r.erro); linhas.push(`| ${name} | ${r.erro} | | |`); falhou = true; continue; }
+    if (r.erro) { console.log(name.padEnd(18), r.erro); linhas.push(`| ${name} | ${r.erro} | | |`); quebrou = true; continue; }
     fs.writeFileSync(path.join(b, `diff-${name}.png`), Buffer.from(r.png, 'base64'));
     fs.writeFileSync(path.join(b, `lado-${name}.png`), Buffer.from(r.lado, 'base64'));
     const okPixel = r.pct <= TOL_PCT && r.mean <= TOL_MEAN;
@@ -119,8 +123,8 @@ async function compara(a, b) {
   }
   await browser.close();
   if (process.env.RESUMO) fs.appendFileSync(process.env.RESUMO, ['| Vista | Pixels diferentes | Percepção | |', '|---|---|---|---|', ...linhas, ''].join('\n') + '\n');
-  console.log(falhou ? 'FALHOU' : 'ok: tudo dentro da tolerância');
-  process.exitCode = falhou ? 1 : 0;
+  console.log(quebrou ? 'FALHOU: comparação incompleta' : falhou ? 'FALHOU' : 'ok: tudo dentro da tolerância');
+  process.exitCode = quebrou ? 1 : falhou ? 3 : 0;
 }
 
 const [cmd, p1, p2] = process.argv.slice(2);
