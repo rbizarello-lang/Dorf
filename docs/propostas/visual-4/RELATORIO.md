@@ -365,3 +365,15 @@ Conferido por software (WebGL2), semente 31: Alpes de dia, à noite e de perto; 
 `?tom=base` volta a lavoura e as três culturas. `tests/ground-mesh.ts` confere o rumo por um oráculo próprio: procura, entre 180 rumos, o que alinha as plantas, e compara com o do chão.
 
 Conferido por software (WebGL2), semente 77: os cinco temas de dia, Egito, Holanda e Nova Inglaterra à noite, Brasil no Relevo, Egito na Terra contínua, Egito, Brasil e Nova Inglaterra de perto, Inverno e Holanda pelas nuvens, `?lavoura=base`, `?tom=base` e cores seguras no Egito. O passo do sulco é fixo (0,15): de perto, a planta segue o rumo da leira, mas nem sempre cai em cima dela. Falta a medida na RTX 3060. Prancha: `lavouras-e-nuvens.jpg` (antes à esquerda).
+
+# Leva 17: as estações da Holanda (24/12/2026)
+
+A Holanda é o tema padrão e o único em que as quatro estações passam com neve no fim (a cada 20 jogadas). Vista com a ilha inteira na tela:
+
+- **Inverno.** A neve saía amarela e lia como areia. A causa era a luz: o sol de âmbar do tema (e a tabela de cor quente) pintava o branco. A estação passa a poder ter a sua luz (`SeasonLook.light`): sol claro, um pouco mais forte, e 40% da tabela quente. A pilha usa o mesmo sol. O campo de bulbos, que era uma laje bege, ganha neve soprada em manchas sobre a palha (`fieldDrift`).
+- **Outono.** Três árvores em dez puxavam 30% para o ocre: de longe era igual ao verão. Agora álamos, tílias e olmos ficam dourados, o prado amarela um pouco e o sol esquenta.
+- **Primavera.** Folha e prado de verde novo.
+
+O verão e a noite do verão não mudam. As tulipas seguem floridas da primavera ao outono, como antes. `?tom=base` volta. Nenhum triângulo nem draw call a mais; uma leitura de ruído a mais no chão, só dentro do ramo do campo em repouso.
+
+Conferido por software (WebGL2), semente 5, 70 peças: as quatro estações de dia, o inverno na hora dourada, à noite e de perto. Falta a medida na RTX 3060. Prancha: `estacoes-da-holanda.jpg` (antes à esquerda).

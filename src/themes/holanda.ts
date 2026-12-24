@@ -19,6 +19,9 @@ const HOUSES_BEFORE: HouseKind[] = [
     { weight: 0.08, body: 'annex', roof: 'gable', walls: ['#2f2a28', '#3e3530', '#4a3a30', '#e8dcc4', '#c66a44'], roofs: ['#975037', '#7e4130', '#685b4f'], trim: '#f1e6d2', chimney: true, minor: true },
 ];
 
+/** O que o inverno da Holanda muda no tabuleiro; a luz e a neve soprada entram no tema (`?tom=base` fica só com isto). */
+const WINTER = { leaf: { color: '#6e5c4a', amount: 0.72, share: 0.85 }, ground: { color: '#a8a27a', amount: 0.3 }, fieldRest: '#bba272' };
+
 export const holanda: Theme = {
   id: 'holanda',
   name: 'Holanda Dourada',
@@ -135,9 +138,14 @@ export const holanda: Theme = {
   orchard: { geo: 'apple', colors: ['#6f9e48', '#7aa84e', '#679244'], chance: 0.3, pitch: 0.19, scale: 0.6 },
   // O inverno da Pequena Era do Gelo: a neve fica, e as copas de folha caduca viram galharia parda (sem verde sob a neve).
   seasonLook: {
+    // Álamos, tílias e olmos: verde novo na primavera e ouro no outono. Com a tinta padrão, de longe as duas saíam iguais ao verão.
+    0: { leaf: { color: '#a9cf55', amount: 0.5, share: 0.7 }, ground: { color: '#8fc24e', amount: 0.25 } },
+    2: { leaf: { color: '#d6962c', amount: 0.78, share: 0.65 }, ground: { color: '#b9a94c', amount: 0.3 }, light: { sun: '#ffc27a', sunK: 0.3 } },
     // Os bulbos dormem sob a palha que os cultivadores espalham contra a geada: faixas douradas, a neve nos corredores.
-    3: { leaf: { color: '#6e5c4a', amount: 0.72, share: 0.85 }, ground: { color: '#a8a27a', amount: 0.3 }, fieldRest: '#bba272' },
+    // O sol de âmbar do tema pintava a neve de amarelo e ela lia como areia: no inverno a luz é clara e fria (Avercamp).
+    3: { ...WINTER, fieldDrift: 0.75, light: { sun: '#f1efff', sunK: 0.8, key: 1.08, lut: 0.4 } },
   },
+  tomBefore: { seasonLook: { 3: WINTER } },
   rock: '#8a847a',
   berry: '#c0283a',
   // Quintais de canal e feira das guildas: os gestos vêm primeiro; o miolo assentado ganha jardim e carga na margem.

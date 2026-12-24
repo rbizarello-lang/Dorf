@@ -146,6 +146,13 @@ for (const t of THEMES) {
   ok(copies.every((t, i) => THEMES[i].tomBefore || t.houses === THEMES[i].houses), 'tom=base: tema sem `tomBefore` não muda');
 }
 
+// --- neve por estação: tema que não trava a paisagem e neva no inverno precisa de sol claro nela (sob o sol dourado a neve lê como areia)
+for (const t of THEMES) {
+  if (t.season !== undefined || t.seasonLook?.[3]?.snow === 0) continue;
+  const c = parseInt((t.seasonLook?.[3]?.light?.sun ?? '#ffb000').slice(1), 16);
+  ok((c >> 16) - (c & 255) < 24, `${t.id}: neva por estação sem \`light\` de sol claro no inverno`);
+}
+
 // --- ?tom=base (Capadócia)
 {
   const copies = THEMES.map((t) => ({ ...t }));
@@ -160,6 +167,9 @@ for (const t of THEMES) {
     ok(!!t.fieldRows && !b.fieldRows, `tom=base: ${id} volta ao campo sem fileiras`);
     if (style) ok(b.crops.length === t.crops.length && b.crops.every((c, k) => c.weight === t.crops[k].weight && (c.style === style ? c.soil === soil && t.crops[k].soil !== soil : c.soil === t.crops[k].soil)), `tom=base: ${id} só muda a terra de ${style}`);
   }
+  // Estações da Holanda: a luz fria da neve e as copas da primavera e do outono saem na volta; o repouso do campo de bulbos fica.
+  const ho = THEMES.find((t) => t.id === 'holanda')!, hoB = copies.find((t) => t.id === 'holanda')!;
+  ok(!hoB.seasonLook?.[0] && !hoB.seasonLook?.[2] && !hoB.seasonLook?.[3]?.light && !hoB.seasonLook?.[3]?.fieldDrift && hoB.seasonLook?.[3]?.fieldRest === ho.seasonLook?.[3]?.fieldRest, 'tom=base: as estações da Holanda voltam');
   ok('villageGround' in alp.archBefore! && !alp.archBefore!.villageGround, 'arquitetura=base: o chão novo da vila sai junto nos Alpes');
   ok(alp.houses.every((h, i) => h.weight === alpB.houses[i].weight && h.roofs.length === alpB.houses[i].roofs.length), 'tom=base: só a cor dos telhados muda nos Alpes');
   ok(back.voidFill === '#e2c8aa' && back.side === '#c8a088' && back.ground[3] === '#d6cfc0', 'tom=base: entorno, falésia e chão da vila de antes na Capadócia');

@@ -52,6 +52,13 @@ interface SeasonLook {
    * dos campos de bulbos no inverno), sem flor, e a neve fica nos corredores. Só aparência.
    */
   fieldRest?: string;
+  /** Neve soprada em manchas sobre a cobertura do campo em repouso (0 a 1; padrão 0). */
+  fieldDrift?: number;
+  /**
+   * A luz do dia nesta estação: a cor para onde o sol puxa e quanto (`sun`, `sunK`, 0 a 1), a força do sol (`key`, padrão 1) e quanto
+   * da tabela de cor quente fica (`lut`, padrão 1). A neve não tem cor própria: sob o sol dourado do tema ela lê como areia. Some à noite. Tema que neva por estação precisa da sua (`tests/themes.ts`).
+   */
+  light?: { sun: string; sunK: number; key?: number; lut?: number };
 }
 
 /** Corpo da casa (as proporções mudam o caráter da vila). */

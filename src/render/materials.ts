@@ -188,6 +188,8 @@ export const U = {
    * 0 a 1, quanto. Em repouso o chão mostra os canteiros cobertos, a neve fica nos sulcos e as flores (`crop:<faixa>`) afundam.
    */
   bandRest: uniform(new THREE.Vector4(0, 0, 0, 0)),
+  /** Neve soprada em manchas sobre a cobertura dos canteiros (`SeasonLook.fieldDrift`), 0 a 1. */
+  bandDrift: uniform(0),
   /** Lago congelado no campo grande (Theme.iceFields): 1 liga o gelo no chão das peças marcadas (`PADDY_A`); gelo limpo, leitoso e a neve soprada. */
   iceField: uniform(0),
   /** Serra por família (`serra.ts`): o que cobre os topos (neve, ou a mata em dois verdes) e se é mata (1) ou neve (0). */
@@ -1847,7 +1849,10 @@ export function makeGroundMaterial(land = false) {
         const fiber = texture(noiseTex, vec2(along.mul(0.35), rows.mul(11))).g;
         const rowHump = mix(0.88, 1.04, float(1).sub(smoothstep(0.15, 0.5, abs(across))));
         const straw = U.bandRest.xyz.mul(mix(0.88, 1.08, fiber)).mul(rowHump).mul(mix(0.84, 1.04, ridge)).mul(mix(0.95, 1.04, fineV));
-        rowColor.assign(mix(rowColor, mix(distantSoil.mul(0.7), straw, bed), U.bandRest.w));
+        // Neve soprada em manchas largas por cima da palha: sem ela o campo inteiro virava uma laje bege no meio da ilha branca.
+        const drift = smoothstep(0.42, 0.62, texture(noiseTex, positionWorld.xz.mul(0.21).add(vec2(0.31, 0.12))).g.mul(0.75).add(fiber.mul(0.25)));
+        const frosted = mix(straw, SNOW, drift.mul(0.85).add(0.15).mul(U.bandDrift));
+        rowColor.assign(mix(rowColor, mix(distantSoil.mul(0.7), frosted, bed), U.bandRest.w));
       });
       rgb.assign(mix(rgb, rowColor, cultivated));
     });

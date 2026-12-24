@@ -29,6 +29,9 @@ export interface Sky {
   key?: number;
 }
 
+/** Sol próprio da estação desenhada (`SeasonLook.light`, posto pelo `SkyDriver`), para a pilha ter a mesma neve do tabuleiro. `k`, 0 a 1. */
+export const SEASON_SUN = { k: 0, sun: new THREE.Color() };
+
 /** Clima passageiro (o jogador toca no céu ou no botão): chuva, neve, sol limpo ou o clima do lugar (`Theme.ownWeather`). */
 export type PassingWeather = 'rain' | 'snow' | 'sun' | OwnWeather['kind'];
 /** Quanto dura o clima tocável (segundos do mundo) e quanto leva para entrar e sair. */

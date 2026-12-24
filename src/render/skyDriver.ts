@@ -20,7 +20,7 @@ import { lutTable } from './lut';
 import { U, slotAlpha, type makeVoidMaterial } from './materials';
 import { BLOOM, BLOOM_THRESHOLD, P, fillLut, type Quality } from './post';
 import type { SkyEnv } from './sky';
-import { LUZ, PAINTER_ELEV, WEATHER_FADE, WEATHER_SECONDS, WX, ZENITH_TINT, luzSky, skyFor, type Luz, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
+import { LUZ, PAINTER_ELEV, SEASON_SUN, WEATHER_FADE, WEATHER_SECONDS, WX, ZENITH_TINT, luzSky, skyFor, type Luz, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 
 // A hora do dia, a estação, o tempo passageiro, a luz do céu e o pacote de arte, tirados do world.ts (ponto 7 da auditoria): o `World`
 // cria a classe e a chama; o que ela lê dele chega pelo `SkyHost`. Os dados do céu (puros) continuam em `skyPalette.ts`.
@@ -254,6 +254,19 @@ export class SkyDriver {
     // Campo em faixas em repouso (a palha do inverno da Holanda): o chão cobre os canteiros e as flores afundam.
     const tulips = !!this.h.theme?.tulipFields;
     mixLook(U.bandRest.value, tulips && la?.fieldRest ? { color: la.fieldRest, amount: 1 } : undefined, tulips && lb?.fieldRest ? { color: lb.fieldRest, amount: 1 } : undefined, k);
+    U.bandDrift.value = tulips ? (la?.fieldRest ? la.fieldDrift ?? 0 : 0) * (1 - k) + (lb?.fieldRest ? lb.fieldDrift ?? 0 : 0) * k : 0;
+    // Luz da estação: só uma das duas costuma ter a sua; entre duas que têm, vale a mais próxima.
+    const L = this.seasonLight, near = la?.light && (k < 0.5 || !lb?.light) ? la.light : lb?.light, had = L.k;
+    L.k = near ? (near === la?.light ? 1 - k : k) : 0;
+    if (near) {
+      L.sun.set(near.sun);
+      L.sunK = near.sunK;
+      L.key = near.key ?? 1;
+      L.lut = near.lut ?? 1;
+    }
+    SEASON_SUN.k = L.k * L.sunK;
+    SEASON_SUN.sun.copy(L.sun);
+    if ((L.k || had) && this.sky && this.h.theme) this.applySky();
   }
   /** Último valor posto em `U.season` por `applySeason` (NaN = nada ainda): quadro sem troca não mexe nos uniformes. */
   private seasonDrawn = NaN;
@@ -397,19 +410,23 @@ export class SkyDriver {
   luz: { turn: number; elev: number; key: number; fill: number; sun?: string; sunK?: number; sky?: string; skyK?: number } = { turn: 0, elev: 0, key: 1, fill: 1 };
   private luzBuf: Sky | null = null;
   private lit(s: Sky): Sky {
-    const L = this.luz;
-    if (!L.turn && !L.elev && L.key === 1 && L.fill === 1 && !L.sunK && !L.skyK) return s;
+    const L = this.luz, W = this.seasonLight, wk = W.k * (1 - s.night);
+    if (!wk && !L.turn && !L.elev && L.key === 1 && L.fill === 1 && !L.sunK && !L.skyK) return s;
     const o = (this.luzBuf ??= { ...s, sunDir: s.sunDir.clone(), sun: s.sun.clone(), hemiSky: s.hemiSky.clone() });
     Object.assign(o, s, { sunDir: o.sunDir.copy(s.sunDir), sun: o.sun.copy(s.sun), hemiSky: o.hemiSky.copy(s.hemiSky) });
     if (L.sunK && L.sun) o.sun.lerp(tmpColor.set(L.sun), L.sunK);
     if (L.skyK && L.sky) o.hemiSky.lerp(tmpColor.set(L.sky), L.skyK);
+    if (wk) o.sun.lerp(W.sun, W.sunK * wk);
     const h = Math.hypot(s.sunDir.x, s.sunDir.z), a = Math.atan2(s.sunDir.z, s.sunDir.x) + THREE.MathUtils.degToRad(L.turn);
     const e = Math.atan2(s.sunDir.y, h) + THREE.MathUtils.degToRad(L.elev);
     o.sunDir.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
-    o.key = (s.key ?? 1) * L.key;
+    o.key = (s.key ?? 1) * L.key * (1 + (W.key - 1) * wk);
     o.hemiI = s.hemiI * L.fill;
     return o;
   }
+
+  /** A luz própria da estação desenhada (`SeasonLook.light`) e quanto dela vale agora (`k`, 0 a 1). */
+  private seasonLight = { k: 0, sun: new THREE.Color(), sunK: 0, key: 1, lut: 1 };
 
   /** Pacote de arte (`Theme.art` sobre `ART_DEFAULT`) do tema atual; só vale com `?arte`. */
   private art: ThemeArtResolved = ART_DEFAULT;
@@ -478,7 +495,7 @@ export class SkyDriver {
       A.haze.value.lerp(tmpColor, k * 0.6);
     }
     // `?arte=lut` e `?arte=sombra`: a tabela de cor e a sombra fria do tema, plenas de dia e pela metade (a sombra, a 40%) na noite funda.
-    P.lutMix.value = ARTE_ON.has('lut') ? this.art.lutK * (1 - 0.5 * nightK) : 0;
+    P.lutMix.value = ARTE_ON.has('lut') ? this.art.lutK * (1 - 0.5 * nightK) * (1 + (this.seasonLight.lut - 1) * this.seasonLight.k * day) : 0;
     const tint = ARTE_ON.has('sombra') ? 1 - 0.6 * nightK : 0;
     ARTE.shadowTint.value.setRGB(this.art.shadow[0] * tint, this.art.shadow[1] * tint, this.art.shadow[2] * tint);
   }
