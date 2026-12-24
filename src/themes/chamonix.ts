@@ -18,6 +18,20 @@ const FAUNA_BEFORE: Theme['fauna'] = [
 ];
 const GROUND_BEFORE: Theme['ground'] = ['#84a35d', '#516c45', '#a2a155', '#bab59c', '#9ca9a4', '#90917f'];
 
+const HOUSES: Theme['houses'] = [
+  // Chalé: base caiada, madeira em cima, telhado baixo de tabuinhas com pedras e balcão de gerânios.
+  { weight: 0.4, body: 'cottage', roof: 'chalet', walls: ['#6f4630', '#7d5238', '#8a6042', '#5f3d2c'], roofs: ['#8a5b3e', '#704932', '#9a6e48', '#7c5338'], base: '#f3eee4', trim: '#4a3324', trimStyle: 'chale', door: '#3f5a40', chimney: true, scale: 1.08 },
+  // O chalé grande de fazenda: térreo de alvenaria caiada, andar de madeira clara de lariço e o balcão corrido.
+  { weight: 0.22, body: 'sobrado', roof: 'chalet', walls: ['#8a6042', '#96704e', '#7d5238', '#a07a56'], roofs: ['#8a5b3e', '#704932', '#9a6e48'], base: '#f5f0e6', trim: '#4a3324', trimStyle: 'chale', door: '#694638', chimney: true, scale: 1.13 },
+  // Casa engadina: bloco largo de cal com os cantos e o friso riscados, portão em arco, balcão fechado e telhado de lajes.
+  { weight: 0.2, body: 'sobrado', roof: 'lajes', walls: ['#f6f1e8', '#f3ecdd', '#f0d9b0', '#f7f3ec'], roofs: ['#7c7872', '#8a857d', '#706c67'], trim: '#979185', trimStyle: 'esgrafito', door: '#6b4a33', chimney: true, scale: 1.1 },
+  // Casa de pedra do lado italiano: pedra aparente, telhado de lajes, balcão aberto com o milho a secar. Vira sobrado na terceira era.
+  { weight: 0.18, body: 'cottage', roof: 'lajes', walls: ['#b0a48f', '#a69a86', '#b3a996', '#9c917f'], roofs: ['#7c7872', '#8a857d', '#706c67'], trim: '#5a4636', trimStyle: 'pedra', door: '#5a4030', chimney: true, scale: 1.06 },
+];
+/** Os telhados de antes, um terço de tabuinha prateada e lajes no cinza do chão; `?tom=base` os devolve (`restoreTones`). */
+const ROOFS_GREY = [['#86583c', '#74492f', '#9a9ea0', '#8b7a6a'], ['#86583c', '#74492f', '#9a9ea0'], ['#8f8a82', '#9c968c', '#847e75'], ['#8a857d', '#958f86', '#7d7870']];
+const TOM_BEFORE: Partial<Theme> = { houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_GREY[i] })), villageGround: undefined };
+
 export const chamonix: Theme = {
   id: 'chamonix',
   name: 'Alpes',
@@ -77,16 +91,10 @@ export const chamonix: Theme = {
   treesPerSector: [6, 9],
   // Uma casa de cada região (docs/propostas/arquitetura/ALPES.md, opção A): o chalé do Oberland e da Saboia, a casa engadina
   // de esgrafito e a casa de pedra do Vale de Aosta e do Ticino.
-  houses: [
-    // Chalé: base caiada, madeira em cima, telhado baixo de tabuinhas com pedras e balcão de gerânios.
-    { weight: 0.4, body: 'cottage', roof: 'chalet', walls: ['#6f4630', '#7d5238', '#8a6042', '#5f3d2c'], roofs: ['#86583c', '#74492f', '#9a9ea0', '#8b7a6a'], base: '#f3eee4', trim: '#4a3324', trimStyle: 'chale', door: '#3f5a40', chimney: true, scale: 1.08 },
-    // O chalé grande de fazenda: térreo de alvenaria caiada, andar de madeira clara de lariço e o balcão corrido.
-    { weight: 0.22, body: 'sobrado', roof: 'chalet', walls: ['#8a6042', '#96704e', '#7d5238', '#a07a56'], roofs: ['#86583c', '#74492f', '#9a9ea0'], base: '#f5f0e6', trim: '#4a3324', trimStyle: 'chale', door: '#694638', chimney: true, scale: 1.13 },
-    // Casa engadina: bloco largo de cal com os cantos e o friso riscados, portão em arco, balcão fechado e telhado de lajes.
-    { weight: 0.2, body: 'sobrado', roof: 'lajes', walls: ['#f6f1e8', '#f3ecdd', '#f0d9b0', '#f7f3ec'], roofs: ['#8f8a82', '#9c968c', '#847e75'], trim: '#979185', trimStyle: 'esgrafito', door: '#6b4a33', chimney: true, scale: 1.1 },
-    // Casa de pedra do lado italiano: pedra aparente, telhado de lajes, balcão aberto com o milho a secar. Vira sobrado na terceira era.
-    { weight: 0.18, body: 'cottage', roof: 'lajes', walls: ['#b0a48f', '#a69a86', '#b3a996', '#9c917f'], roofs: ['#8a857d', '#958f86', '#7d7870'], trim: '#5a4636', trimStyle: 'pedra', door: '#5a4030', chimney: true, scale: 1.06 },
-  ],
+  houses: HOUSES,
+  // Entre as casas, terra clara de saibro e quintal verde de pasto: com o chão, a rua e metade dos telhados no mesmo cinza, a vila virava uma mancha.
+  villageGround: { base: '#e4dac0', yard: '#94b650', path: '#f0e6cc', pave: '#d2c8b0', litter: ['#dccc98', '#cbb68a'], cover: 0.05, tuft: 0.16 },
+  tomBefore: TOM_BEFORE,
   // A primeira era é o alpe de verão: cabanas de tronco escurecido pelo sol, sem a base de cal.
   early: { tone: '#8f7a68', trim: '#3e2c22', trimStyle: 'tabuado', scale: 0.9 },
   archBefore: {
@@ -95,7 +103,7 @@ export const chamonix: Theme = {
     terrainNames: ['Prado alpino', 'Mata de abetos', 'Campo de feno', 'Vila', 'Arve', 'Ferrovia do vale'],
     terrainColors: ['#8bad62', '#295840', '#d0b25f', '#87665a', '#568397', '#594d46'],
     ground: GROUND_BEFORE, water: '#709eaa', bank: '#c2c5b6', grass: ['#769453', '#97af63', '#afbb71'],
-    houses: HOUSES_BEFORE, early: undefined, eraHouses: false, mill: 'granary',
+    houses: HOUSES_BEFORE, villageGround: undefined, early: undefined, eraHouses: false, mill: 'granary',
     center: 'spire', centerScale: undefined, landmark: 'church', landmarks: undefined, landmarkScale: undefined, landmarkColors: ['#e0dac8', '#535d68', '#ad946e'],
     wonder: { name: 'Ponte do Montenvers', core: 'trestle', colors: ['#827163', '#424c54', '#9e3d32'] },
     barn: { style: 'schuur', colors: ['#79573e', '#474f58', '#9a876d'] }, fauna: FAUNA_BEFORE,

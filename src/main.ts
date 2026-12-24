@@ -363,7 +363,8 @@ if (params.get('luar') === 'base') U.leafNight.value = 0;
 if (params.get('cintilo') === 'base') U.farGlint.value.set(0.28, 8, 32);
 if (params.get('grade') === 'base') U.grade.value.set(90, 100);
 if (params.get('chao') === 'base') {
-  for (const th of THEMES) if (th.groundBefore) th.ground = th.groundBefore;
+  // O chão próprio da vila (`villageGround`, nos Alpes) cobriria a cor devolvida.
+  for (const th of THEMES) if (th.groundBefore) Object.assign(th, { ground: th.groundBefore, villageGround: undefined });
 } else if (params.get('chao') === 'egito-base') {
   egito.ground = EGITO_GROUND_BASE;
 }
