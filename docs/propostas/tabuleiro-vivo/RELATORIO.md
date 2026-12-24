@@ -149,6 +149,10 @@ Capturas: `__tropa(0, 3)`.
 - A corda é reta entre um camelo e outro: na curva fechada a ponta fica um pouco ao lado do focinho.
 - Não foi medido em placa de vídeo (`vida=leva2` do `ROTEIRO-RTX.md`).
 
+## Trem e carroça de longe
+
+Ponto que faltava da segunda auditoria. A 14 de distância a carroça era menor que uma ovelha, e o trem, de teto escuro sobre trilho escuro, sumia entre os pinheiros. Agora crescem mais com a câmera longe (`RAIL_GROW` e `WHEEL_GROW`, só do veículo do tema; a tropa e a caravana ficam como estavam), os rolos de vapor saem mais juntos e o carro de passageiros tem o teto claro (este também com `?vida=leva3`, por ser da figura).
+
 ## Passo natural (pedido do Roger, 23/12/2026) e leitura de longe (auditoria)
 
 "Avalie a possibilidade de tornar os movimentos mais naturais." O que parecia mecânico: a gente partia e parava de uma vez, não freava na curva, todos com o passo na mesma fase, corpo rígido, quem esperava ficava imóvel, e pessoas e rebanhos se atravessavam. Barcos e carroças já ganhavam e perdiam velocidade desde a leva 1.

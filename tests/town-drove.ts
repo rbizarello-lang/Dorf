@@ -4,6 +4,7 @@
 // (peça com trilha, sem passar da borda fechada) e longe das coisas; carro nenhum passa por cima de quem vai na frente; e sem o campo
 // no tema nada disso existe.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
 import { Board, DEFAULT_RULES } from '../src/core/board';
 import { Game } from '../src/core/game';
@@ -21,6 +22,8 @@ import { THEMES } from '../src/themes/themes';
 Math.random = mulberry32(Number(process.env.TOWN_SEED ?? 20261226));
 const theme = THEMES.find((t) => t.drove && t.id === (process.argv[2] ?? 'brasil'))!, lib = new Lib(), TILES = Number(process.env.TOWN_TILES ?? 120), [lo, hi] = theme.drove!.beasts;
 lib.applyTheme(theme);
+// Fila nova pede parte nova em `scripts/test.mjs`: sem isto o tema dela ficava fora do teste em silêncio.
+for (const t of THEMES) if (t.drove) assert(readFileSync('scripts/test.mjs', 'utf8').includes(`['town-drove', '${t.id}']`), `${t.id}: tem \`drove\` e não está nas partes de town-drove`);
 
 const seeds = (process.env.TOWN_SEEDS ?? '3,60,42').split(',').map(Number), bad = new Map<string, number>();
 let samples = 0, trips = 0, full = 0, near = Infinity, crossed = 0, meets = 0, rubs = 0, tight = Infinity, facing = 0, brushed = 0;

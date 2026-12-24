@@ -8,7 +8,7 @@ import { person, type Folk } from './gente';
 // chão em y = 0. As rodas giram com o caminho andado (`Figure.wheel`) e as bielas da locomotiva acompanham (`Figure.crank`); por isso
 // o peso de cada roda é inteiro (1 ou 2): o ângulo que o `Life` manda dá a volta em 2π.
 
-const COAL = '#26241f', STEEL = '#8d9196', BRASS = '#d0a548', TIRE = '#4a4d50', WOOD = '#7a5a3c', DARK = '#33291f', LAMP = '#ffd98a', PANE = '#ffe2a8';
+const COAL = '#26241f', STEEL = '#8d9196', BRASS = '#d0a548', TIRE = '#4a4d50', WOOD = '#7a5a3c', DARK = '#33291f', LAMP = '#ffd98a', PANE = '#ffe2a8', PALE_ROOF = '#cfc9ba';
 
 /** Escala do kit no jogo, sobre os milésimos do desenho. Raio que dita o passo, já nela: quem anda `d` gira `d / ROLL` (as rodas de peso 1 têm este raio). */
 const VEHICLE_SCALE = 1.3, TRAIN_SCALE = 2;
@@ -109,7 +109,7 @@ function locomotive(f: Figure, main: string, det: string, folk: Folk) {
 }
 
 /** Carro de passageiros com varandas nas pontas: faixa de janelas, filetes e teto com lanternim. */
-function coach(f: Figure, main: string, det: string) {
+function coach(f: Figure, main: string) {
   f.box(66, 3, 27, 0, 11, 0, COAL);
   f.box(54, 15, 32, 0, 14, 0, main, { grad: [0.84, 1.05, 14, 29] });
   f.box(54, 11, 31, 0, 29, 0, '#e8dcc2');
@@ -118,9 +118,10 @@ function coach(f: Figure, main: string, det: string) {
     f.box(54.4, 1, 0.6, 0, 27.6, s * 16.2, BRASS);
     if (f.near) f.box(54.4, 0.8, 0.6, 0, 16.4, s * 16.2, BRASS);
   }
-  roof(f, -33, 33, 41, 5, 18.6, det);
+  // Teto claro: no trilho escuro entre pinheiros, é o que se vê do trem de cima.
+  roof(f, -33, 33, 41, 5, 18.6, PALE_ROOF);
   f.box(44, 3, 11, 0, 45.4, 0, '#e8dcc2');
-  roof(f, -23.4, 23.4, 48.6, 1.8, 7.4, det);
+  roof(f, -23.4, 23.4, 48.6, 1.8, 7.4, PALE_ROOF);
   for (const e of [1, -1]) {
     // Varanda: guarda de ferro, colunas e a porta.
     if (f.far) continue;
@@ -336,7 +337,7 @@ export function vehicleFigure(kind: string, part: VehiclePart, { colors: [main, 
   const f = new Figure(d);
   const pack = animal === 'camel' || animal === 'llama' || animal === 'horse' || animal === 'donkey' ? animal : 'horse';
   switch (kind) {
-    case 'steam': part === 'head' ? locomotive(f, main, det, folk) : part === 'car' ? coach(f, main, det) : wagon(f, det); return f;
+    case 'steam': part === 'head' ? locomotive(f, main, det, folk) : part === 'car' ? coach(f, main) : wagon(f, det); return f;
     case 'cart': if (part === 'load') return null; part === 'head' ? draftHorse(f) : cart(f, main, det, folk, lantern); return f;
     case 'oxcart': if (part === 'load') return null; part === 'head' ? oxcart(f, main, det, folk, animal === 'zebu' ? 'zebu' : 'ox') : packMule(f, det); return f;
     case 'sled': if (part === 'load') return null; part === 'head' ? sledDeer(f, det) : sled(f, main, det, folk); return f;
@@ -352,7 +353,7 @@ export const TRAIN: Record<string, readonly number[]> = Object.fromEntries(Objec
 export function trainFigure(colors: [string, string], folk: Folk, d: Detail) {
   const f = new Figure(d);
   locomotive(f, colors[0], colors[1], folk);
-  f.place(-88, 0, 0, 1, () => coach(f, colors[0], colors[1]));
+  f.place(-88, 0, 0, 1, () => coach(f, colors[0]));
   f.place(-164, 0, 0, 1, () => wagon(f, colors[1]));
   return f;
 }

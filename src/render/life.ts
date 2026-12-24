@@ -413,6 +413,8 @@ const FOLK_MAX = 120;
 const IDLER_MAX = 80;
 /** Quanto a mais as figuras crescem com a ilha inteira na tela (fração do crescimento de cada uma), e de quanto em quanto a roda solta poeira (s). */
 const FAR_GROW = 0.65, DUST_EVERY = 0.34;
+/** Trem e carroça crescem mais que a tropa: um só por estrada, sobre trilho escuro ou mato, sumiam na vista de jogo. */
+const RAIL_GROW = easyGait ? 0.65 : CART_GROW, WHEEL_GROW = easyGait ? 0.95 : CART_GROW;
 /** Locomotiva a vapor: um rolo de fumaça a cada tanto, na altura da chaminé e um pouco à frente do meio. */
 const STEAM_PUFF = 0.8, STEAM_Y = figures ? 0.13 : 0.07, STEAM_X = figures ? 0.062 : 0.03;
 /** Parada da carroça ou do trem em cada mercado, em segundos. */
@@ -2243,6 +2245,12 @@ export class Life {
     return { x, z, wait: m.wait, side: m.side, key: m.tile.key, at };
   }
 
+  /** Onde anda a i-ésima carroça, trenó ou trem do tema, ou null (capturas: `window.__carro`). */
+  cartPos(i: number) {
+    const m = this.movers.filter((o) => !o.boat && !o.folk && !o.drove)[i];
+    return m ? { x: m.x, z: m.z, wait: m.wait } : null;
+  }
+
   /** Posição do i-ésimo rebanho em marcha (o pastor), ou null (capturas: `window.__rebanho`). */
   herdPos(i: number): { x: number; z: number; resting: boolean } | null {
     const o = this.town?.herds[i];
@@ -2398,7 +2406,7 @@ export class Life {
     }
     const th = this.theme;
     const train = figures ? TRAIN[th.vehicle] : undefined;
-    const cs = train ? this.grow(CART_GROW) : 1, bs = this.grow(BOAT_GROW);
+    const ds = train ? this.grow(CART_GROW) : 1, cs = train ? this.grow(this.onRails() ? RAIL_GROW : WHEEL_GROW) : 1, bs = this.grow(BOAT_GROW);
     const cars = train ? train.length : th.vehicle === 'cart' || th.vehicle === 'sled' ? 1 : 2;
     const spacing = th.vehicle === 'steam' ? 0.078 : th.vehicle === 'maglev' ? 0.074 : th.vehicle === 'cart' ? 0.058 : th.vehicle === 'oxcart' ? 0.125 : th.vehicle === 'sled' ? 0.064 : 0.068;
     // Altura da carga sobre a origem do vagão: caçamba, teto do vagão, teto do maglev. A caravana e o trenó já levam a carga no kit.
@@ -2454,7 +2462,7 @@ export class Life {
       // Rastro para os vagões seguirem a locomotiva.
       this.mark(m);
       if (m.drove) {
-        this.drawDrove(m, m.drove, dt, roadY, cs, droves);
+        this.drawDrove(m, m.drove, dt, roadY, ds, droves);
         this.drawCoin(m, coin, roadY, ni) && ni++;
         m.coin -= dt;
         continue;
@@ -2469,7 +2477,8 @@ export class Life {
       if (th.vehicle === 'steam' && (this.fineNear || (easyGait && this.folkNear)) && m.wait <= 0) {
         m.puff = (m.puff ?? Math.random() * STEAM_PUFF) - dt;
         if (m.puff <= 0) {
-          m.puff = STEAM_PUFF;
+          // De longe os rolos saem mais juntos e fazem um penacho: é ele que mostra o trem no meio da mata.
+          m.puff = easyGait ? STEAM_PUFF * (1 - 0.5 * smooth01(5, 14, this.near)) : STEAM_PUFF;
           this.onSmoke(m.x + Math.cos(m.heading) * STEAM_X * cs, roadY + STEAM_Y * cs + this.roadLift(m.x, m.z), m.z + Math.sin(m.heading) * STEAM_X * cs, this.airy());
         }
       }
