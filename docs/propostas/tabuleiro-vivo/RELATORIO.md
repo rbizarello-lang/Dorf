@@ -228,3 +228,29 @@ Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a versão d
 - Não foi medido em placa de vídeo (`vida=leva2` do `ROTEIRO-RTX.md`).
 
 Capturas: `__tropa(0, 2)`, com `?theme=inverno&seed=3&stress=90`.
+
+## Leva 3, Alpes
+
+### O que mudou
+
+- **Désalpe** (`Theme.fete`, `fete.ts`, `kits/desalpe.ts`): a descida das vacas enfeitadas. O trem dos Alpes ocupa a borda da estrada, então a fila de carga dos outros temas não serve ali; a cena sai do rebanho em marcha. Um dos rebanhos, um por vez no mapa, vai em ordem: o pastor de bredzon, a vaca-guia de coroa de flores, fitas e sino grande, cinco vacas de grinalda e sino menor, a mula com o tacho de cobre emborcado e os queijos, a moça de saia vermelha com a cesta de flores, e o cão. Pastam e marcham como os outros rebanhos, e à noite deitam.
+- **Ordem na saída do pasto**: quem vem depois segue pastando até os da frente passarem, entra na fila só quando há lugar e contorna os outros. Na primeira versão, sem isso, a guia ficava atrás de alguma vaca em 44% da marcha.
+- **Fila que se estica de longe**: os bichos são desenhados maiores com a câmera afastada, e com a distância fixa um entrava no outro em 17% das medidas.
+- **Caminho à vista**: a festa nasce e, enquanto houver escolha, anda em campo aberto, fora da lavoura alta, da mata e do meio das casas. Ela tem lugar guardado entre os rebanhos: no mapa grande os outros chegavam antes, ocupavam as vagas e ela não nascia.
+- A primeira coroa da guia era um pinheirinho com flores, como em algumas fotografias, e lia como árvore de Natal. Virou um leque de flores, de chifre a chifre.
+
+### Como foi conferido
+
+`tests/town-fete.ts` (novo): cinco partidas de 100 peças, 4 minutos cada, com a câmera perto e longe. A fila está na ordem em 100% da marcha, um corpo entra no outro em 0,7% das medidas de perto e 2,1% de longe (limites de 1,5% e 5%), ninguém salta de lugar, há um só rebanho em festa por vez e ele está em cena quase o tempo todo. Os corpos são medidos nos vértices dos kits na altura das pernas e nas matrizes dos lotes, não pela conta do jogo. Nos outros temas nada muda.
+
+Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `c90ac55b`): no mapa inteiro, 10 draw calls e +0,1% de triângulos; de perto, junto do rebanho, de 5 a 10 draw calls e +0,2%.
+
+### O que ficou de fora
+
+- Ao sair do pasto e de longe ainda se vê um bicho encostar no outro.
+- Sem peça de campo aberto perto da câmera não há festa.
+- Os sinos não têm som próprio, e a festa não depende da estação.
+- Não foi medido em placa de vídeo (`vida=leva2` do `ROTEIRO-RTX.md`).
+- Do PR da fila de renas: quem está na feira fica onde está quando a fila passa, de propósito; quem chega ao destino junto com a fila às vezes volta em menos de um segundo.
+
+Capturas: `__rebanho(i, 1.5)` no rebanho que devolver `fete: true`, com `?theme=chamonix&seed=7&stress=90`.

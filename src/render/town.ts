@@ -1311,9 +1311,13 @@ export class Town {
 
   private muster() {
     const want = Math.min(HERDS_MAX, Math.floor(this.near / HERD_TILES));
-    if (this.asleep || this.herds.length >= want || this.tick % 20) return;
-    const { x, z, r } = this.focus, list = this.board!.list, p = list[Math.floor(Math.random() * list.length)], c = hexToWorld(p.q, p.r);
-    if ((c.x - x) ** 2 + (c.z - z) ** 2 > r * r || !pasture(p) || this.herds.some((o) => (o.x - c.x) ** 2 + (o.z - c.z) ** 2 < 9)) return;
+    if (this.asleep || !want || this.tick % 20) return;
+    const { x, z, r } = this.focus, inSight = (p: Placed) => { const c = hexToWorld(p.q, p.r); return (c.x - x) ** 2 + (c.z - z) ** 2 <= r * r; };
+    // A festa tem lugar guardado: com os outros rebanhos chegando antes e ficando, ela não nasceria.
+    const gala = this.herds.some((e) => e.fete), stage = this.fete && !gala ? this.board!.list.filter((p) => pasture(p) && open(p) && inSight(p)) : [], fete = stage.length > 0;
+    if (!fete && this.herds.length >= (this.fete && !gala && want > 1 ? want - 1 : want)) return;
+    const list = fete ? stage : this.board!.list, p = list[Math.floor(Math.random() * list.length)], c = hexToWorld(p.q, p.r);
+    if (!inSight(p) || !pasture(p) || this.herds.some((o) => (o.x - c.x) ** 2 + (o.z - c.z) ** 2 < (fete ? 1 : 9))) return;
     const g = this.grid(p);
     if (!g) return;
     const at = g.spotOn(T.Grass, 0, Math.random);
@@ -1321,7 +1325,6 @@ export class Town {
     const region = g.regionAt(...at);
     const [wx, wy, wz] = this.world(p, at);
     const beast = (k: number): Beast => ({ x: wx, y: wy, z: wz, heading: 0, speed: 0, back: 0.08 + this.herdGap * (0.6 + k), side: ((k * 5) % 3 - 1) * 0.04 + (Math.random() - 0.5) * 0.014, s: null, off: 0, rest: null, late: false, round: false, graze: 0, tint: Math.floor(Math.random() * this.tints), beat: Math.random() * 6, stuck: 0 });
-    const fete = this.fete && open(p) && !this.herds.some((e) => e.fete);
     const o: Herd = {
       fete, tile: p, region, legs: [], goal: at, route: [], cum: [], k: 1, d: 0, end: at, speed: 0.04, x: wx, y: wy, z: wz, heading: 0, stale: false,
       beasts: fete ? FETE.map((e, k) => ({ ...beast(k), ...e })) : Array.from({ length: this.herdSize }, (_, k) => beast(k)), dog: { ...beast(this.herdSize + 1), ...(fete && { back: 0.9 }) }, trail: [{ x: wx, z: wz, s: 0 }], claim: [], wait: 0, vis: 0, leaving: false,
