@@ -895,27 +895,28 @@ export class World {
     RANGE.shore.value = mode === 'mar' && veil && this.theme?.relief?.range?.shore ? 1 : 0;
     RANGE.footEmit.value = veil ? 0.6 : mode === 'pergaminho' ? 0.62 : 0.45 * day;
     RANGE.moon.value = 0;
+    RANGE.flatFoot.value = mode !== 'mar' && this.voidU.look.value ? U.campo.value : 0;
+    RANGE.footLook.value = mode === 'areia' ? 1 - 0.7 * Math.min(1, U.night.value) : 1;
     RANGE.footFar.value.copy(RANGE.foot.value);
     if (!veil && mode !== 'mar' && this.voidU.look.value && U.campo.value) this.paintedFoot(mode);
     if (NIGHT_FRAME.on) this.nightFrame(mode, veil);
   }
 
   /**
-   * O pé no entorno pintado (`Theme.surroundLook`): a cor média do lugar perto do tabuleiro (`foot`) e a do fundo longe dele
-   * (`footFar`), pela mesma conta e na mesma passagem do material do vazio; com a cor lisa ficava um anel claro em volta do maciço.
+   * O pé no entorno pintado (`Theme.surroundLook`): a cor do lugar perto do tabuleiro (`foot`, que o material multiplica pelas manchas
+   * do chão) e a do fundo longe dele (`footFar`), pela mesma conta e na mesma passagem do material do vazio.
    */
   private paintedFoot(mode: string) {
     const v = this.voidU;
     const night = Math.min(1, U.night.value);
     const paper = mode === 'pergaminho';
     const lit = paper ? 0.4 : 0.5, emit = paper ? 0.62 : 0.45 * (1 - 0.7 * night);
-    const tone = footColor.setRGB(1, 1, 1).lerp(v.tintA.value, v.patch.value * 0.5);
     const near = RANGE.foot.value, far = RANGE.footFar.value;
     if (paper) {
       far.copy(v.bg.value).multiply(tmpColor.setRGB(1.06, 1.007, 0.91));
-      near.copy(far).multiply(v.wash.value).multiply(tone);
+      near.copy(far).multiply(v.wash.value);
     } else {
-      near.copy(v.sandCol.value).multiply(tone);
+      near.copy(v.sandCol.value);
       far.copy(near).lerp(tmpColor.copy(v.bg.value).multiplyScalar(0.95), 0.8);
     }
     this.ringLead = paper ? 7 : 6;
@@ -977,6 +978,8 @@ export class World {
     RANGE.meadow.value.set(spec.meadow ?? theme.ground[0]);
     RANGE.stone.value.set(spec.stone ?? theme.relief?.rock ?? theme.rock);
     RANGE.lines.value.set(spec.treeline ?? spec.height * 0.2, spec.pasture ?? spec.height * 0.32, spec.snowline ?? spec.height * 0.45);
+    RANGE.soft.value = spec.soft ?? 0.6;
+    RANGE.copses.value = spec.copses ?? 0;
     RANGE.base.value = this.voidMesh.position.y;
     this.rangeFoot();
     const giant = spec.giant ? { form: spec.giant.form, scale: spec.giant.scale ?? 1.5, share: spec.giant.share ?? 0.08 } : undefined;
