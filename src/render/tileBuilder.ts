@@ -258,6 +258,8 @@ const FOOT_GRID = 16, FOOT_EDGE = 20, FOOT_MIN = 0.012, FOOT_MARGIN = 0.004, FOO
 export const ROAD_Y = { rail: 0.03, dirt: 0.006, stone: 0.008, sand: 0.006, maglev: 0.075, dike: 0.054, stepstone: 0.007 } as const;
 /** Altura do topo do dique (`road: 'dike'`): aterro gramado com o caminho de tijolo por cima. */
 const DIKE_H = 0.05;
+/** Topo do tijolo do dique: um fio acima da grama, para a coroa de um ramo não cobrir o caminho do outro na junção. */
+const DIKE_TOP = DIKE_H + 0.004;
 
 /** spin: pás e rodas; wander: animais; chop/tend/carry: aldeões (golpe de machado, capina, vai e vem);
  * swim: peixe de cardume (gira em volta de um centro, com o raio em `orbit`); bob: barco ancorado. */
@@ -507,6 +509,11 @@ export function tc(hex: string): THREE.Color {
 /** Pesos de detalhe do chão por vértice: [prado, floresta, plantação, vila]. */
 type Splat = readonly [number, number, number, number];
 const NO_SPLAT: Splat = [0, 0, 0, 0];
+/**
+ * Marca do piso da estrada: a costura de cor quase não o mistura com a grama na divisa entre peças (`via`, `materials.ts`). Um peso tão baixo que o campo de
+ * terreno do Relevo e da Terra continua a ignorar a estrada (`hasLand`, `groundMap.ts`); com o das ruas (0,99) ela virava chão de vila ali.
+ */
+const PAVED: Splat = [0, 0, 0, 0.001];
 
 /** Vetor de números que cresce (Float64Array): muito mais barato que `number[]` com `push` nas centenas de milhares de triângulos do chão. */
 class Vec {
@@ -609,10 +616,12 @@ class Buf {
    * grande atravessaria o topo convexo (a terra do vinhedo sumiria entre as fileiras), então o triângulo é dividido em quatro,
    * recursivamente, onde o chão se afasta do plano dele (no meio das arestas e no centro) mais que `DRAPE_TOL`, e cada vértice
    * sobe pela altura do chão naquele ponto. Onde o chão é quase plano o triângulo fica inteiro (poucos triângulos a mais).
-   * `even` (faixas de `pos`): ali os triângulos se dividem todos ou nenhum, e o mesmo ponto sobe o mesmo tanto em todos, então a superfície fecha:
+   * `even` (grupos de faixas de `pos`): em cada grupo os triângulos se dividem todos ou nenhum, e o mesmo ponto sobe o mesmo tanto em todos, então a superfície fecha:
    * no gelo do lago, liso e escuro, as frestas entre triângulos vizinhos apareciam como fios pontilhados.
+   * `solid` (faixas de `pos`): corpo com altura própria, o dique. O chão não chega ao topo dele, então nada se divide nem ganha folga: com uma folga por
+   * triângulo a coroa de grama cobria o tijolo e abria degraus na borda.
    */
-  drape(start: number, hill: HillSurface, steepSkip?: (x: number, z: number) => boolean, even: readonly [number, number][] = []) {
+  drape(start: number, hill: HillSurface, steepSkip?: (x: number, z: number) => boolean, even: readonly (readonly [number, number][])[] = [], solid: readonly [number, number][] = []) {
     const pos = this.pos.take(start), col = this.col.take(start), spl = this.spl.take((start / 3) * 4);
     // Vértice = [x, y, z, r, g, b, s0..s3]; o ponto do meio de uma aresta é a média dos dez valores.
     const mid = (a: number[], b: number[]) => {
@@ -626,12 +635,12 @@ class Buf {
       hill.at((t2[0] + t0[0]) / 2, (t2[2] + t0[2]) / 2) - (r2 + r0) / 2,
       hill.at((t0[0] + t1[0] + t2[0]) / 3, (t0[2] + t1[2] + t2[2]) / 3) - (r0 + r1 + r2) / 3,
     );
-    let flat = false, split = false;
+    let flat = false, split = false, firm = false;
     const emit = (t0: number[], t1: number[], t2: number[], depth: number) => {
       const r0 = hill.at(t0[0], t0[2]), r1 = hill.at(t1[0], t1[2]), r2 = hill.at(t2[0], t2[2]);
       // O quanto o chão passa ACIMA do plano do triângulo (no meio das arestas e no centro): o decalque sobe esse tanto para não afundar.
-      const dev = above(t0, t1, t2, r0, r1, r2);
-      if ((flat ? !split : dev < DRAPE_TOL) || depth >= DRAPE_DEPTH) {
+      const dev = firm ? 0 : above(t0, t1, t2, r0, r1, r2);
+      if (firm || (flat ? !split : dev < DRAPE_TOL) || depth >= DRAPE_DEPTH) {
         const up = flat ? EVEN_LIFT : Math.max(0, dev);
         // Um triângulo que escala um arrimo inteiro vira uma lasca em pé: onde `steepSkip` manda, o decalque não é desenhado ali (a face
         // de pedra do arrimo aparece no lugar).
@@ -651,14 +660,20 @@ class Buf {
       const j = (k / 3) | 0;
       return [pos[k], pos[k + 1], pos[k + 2], col[k], col[k + 1], col[k + 2], spl[j * 4], spl[j * 4 + 1], spl[j * 4 + 2], spl[j * 4 + 3]];
     };
-    const inEven = (i: number) => even.some(([a, b]) => start + i >= a && start + i < b);
-    for (let i = 0; i < pos.length && even.length && !split; i += 9) {
-      if (!inEven(i)) continue;
-      const [a, b, c] = [vert(i), vert(i + 3), vert(i + 6)];
-      split = above(a, b, c, hill.at(a[0], a[2]), hill.at(b[0], b[2]), hill.at(c[0], c[2])) > EVEN_TOL;
-    }
+    const within = (spans: readonly [number, number][], i: number) => spans.some(([a, b]) => start + i >= a && start + i < b);
+    const splits = even.map((group) => {
+      for (let i = 0; i < pos.length && group.length; i += 9) {
+        if (!within(group, i)) continue;
+        const [a, b, c] = [vert(i), vert(i + 3), vert(i + 6)];
+        if (above(a, b, c, hill.at(a[0], a[2]), hill.at(b[0], b[2]), hill.at(c[0], c[2])) > EVEN_TOL) return true;
+      }
+      return false;
+    });
     for (let i = 0; i < pos.length; i += 9) {
-      flat = inEven(i);
+      const group = even.findIndex((spans) => within(spans, i));
+      flat = group >= 0;
+      split = flat && splits[group];
+      firm = within(solid, i);
       emit(vert(i), vert(i + 3), vert(i + 6), 0);
     }
   }
@@ -2754,13 +2769,43 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   // --- Estradas: trilho, terra, pedra, areia ou via maglev.
   const roadStart = g.pos.length;
+  /** Trechos do dique na malha do chão: o `drape` das Encostas os ergue inteiros. */
+  const dikeSpans: [number, number][] = [];
+  /** O leito das outras vias, que sobe com uma folga só: com uma por triângulo ele cobria os sulcos e as pedras nos trechos de morro. */
+  const bedSpans: [number, number][] = [];
   if (road.idx.length) {
     const bed = tc(theme.roadBed);
     const det = tc(theme.roadDetail);
     const sleeper = tc(theme.sleeper);
     const sr = mulberry32((seed ^ 0x57e95) >>> 0);
+    /** O caminho deslocado de `off` para o lado. */
+    const side = (pts: V2[], off: number) =>
+      pts.map((q, k) => {
+        const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)];
+        // Na borda da peça a seção fica na linha da divisa, como a da vizinha; pela corda da curva as duas pontas não casavam.
+        const rim = Math.hypot(q[0], q[1]);
+        if (rim > INR - 0.01) {
+          const o = ((k ? 1 : -1) * off) / rim;
+          return [q[0] - q[1] * o, q[1] + q[0] * o] as V2;
+        }
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        return [q[0] - ((b[1] - a[1]) / l) * off, q[1] + ((b[0] - a[0]) / l) * off] as V2;
+      });
     for (const p of road.paths) {
-      strip(g, p.pts, p.hw * (theme.road === 'sand' ? 1.15 : 1), BED_Y, bed);
+      const bedStart = g.pos.length;
+      if (theme.road === 'dirt' && road.paths.length > 1) {
+        // Cruzamento: os ramos se sobrepõem, então os sulcos passam por cima de todos os leitos.
+        strip(g, p.pts, p.hw, BED_Y, bed);
+        for (const off of [-0.04, 0.04]) strip(g, side(p.pts, off), 0.013, BED_Y + 0.0065, det);
+      } else if (theme.road === 'dirt') {
+        // Terra com dois sulcos, em faixas lado a lado: o sulco pousado sobre o leito sumia nele.
+        const cuts = [-p.hw, -0.053, -0.027, 0.027, 0.053, p.hw].map((o) => side(p.pts, o).map(([x, z]) => [x, BED_Y, z] as V3));
+        for (let c = 0; c < 5; c++) {
+          const l = cuts[c], q = cuts[c + 1], tone = c % 2 ? det : bed;
+          for (let k = 0; k < l.length - 1; k++) g.quad(l[k], q[k], q[k + 1], l[k + 1], tone, tone, tone, tone, UP);
+        }
+      } else if (theme.road !== 'dike') strip(g, p.pts, p.hw * (theme.road === 'sand' ? 1.15 : 1), BED_Y, bed);
+      bedSpans.push([bedStart, g.pos.length]);
       if (theme.road === 'rail') {
         // A bitola é a do trem esculpido: as rodas pousam no topo do trilho.
         const gauge = figures ? RAIL_GAUGE : 0.048, tie = figures ? 0.064 : 0.085;
@@ -2771,15 +2816,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const tx = (b[0] - a[0]) / seg, tz = (b[1] - a[1]) / seg;
           for (const off of [-gauge, gauge]) beam(g, [a[0] - tz * off, a[1] + tx * off], [b[0] - tz * off, b[1] + tx * off], 0.008, BED_Y, BED_Y + 0.026, det, shade(det, 0.6));
         }
-      } else if (theme.road === 'dirt') {
-        for (const off of [-0.04, 0.04]) {
-          const shifted = p.pts.map((q, k) => {
-            const a = p.pts[Math.max(0, k - 1)], b = p.pts[Math.min(p.pts.length - 1, k + 1)];
-            const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-            return [q[0] - ((b[1] - a[1]) / l) * off, q[1] + ((b[0] - a[0]) / l) * off] as V2;
-          });
-          strip(g, shifted, 0.013, BED_Y + 0.001, det);
-        }
       } else if (theme.road === 'stepstone') {
         // Caminho de posta: terra batida com lajes de passo (tobiishi) alternadas de um lado e do outro do eixo, cada uma
         // um pouco torta, e tufos de capim na beira. Sem sulcos paralelos nem fileiras de dormentes (não lê como trilho).
@@ -2789,7 +2825,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const sk = (sr() - 0.5) * 0.02, hl = 0.021 + sr() * 0.008;
           const x = cx - tz * o, z = cz + tx * o;
           const c = bed.clone().lerp(det, 0.45 + sr() * 0.5);
-          beam(g, [x - tx * hl - tz * sk, z - tz * hl + tx * sk], [x + tx * hl + tz * sk, z + tz * hl - tx * sk], 0.019 + sr() * 0.006, BED_Y, BED_Y + 0.005 + sr() * 0.002, c, shade(c, 0.72));
+          beam(g, [x - tx * hl - tz * sk, z - tz * hl + tx * sk], [x + tx * hl + tz * sk, z + tz * hl - tx * sk], 0.019 + sr() * 0.006, BED_Y, BED_Y + 0.0075 + sr() * 0.002, c, shade(c, 0.72));
         });
         alongPath(p.pts, 0.05, 0.11, (cx, cz, tx, tz, k) => {
           const side = k % 2 ? 1 : -1, o = side * (p.hw * 0.92 + sr() * 0.012);
@@ -2802,7 +2838,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             if (Math.abs(o) > 0.07) continue;
             const x = cx - tz * o, z = cz + tx * o;
             const c = bed.clone().lerp(det, rng() * 0.8);
-            beam(g, [x - tx * 0.013, z - tz * 0.013], [x + tx * 0.013, z + tz * 0.013], 0.014, BED_Y, BED_Y + 0.004 + rng() * 0.002, c, shade(c, 0.75));
+            beam(g, [x - tx * 0.013, z - tz * 0.013], [x + tx * 0.013, z + tz * 0.013], 0.014, BED_Y, BED_Y + 0.0065 + rng() * 0.002, c, shade(c, 0.75));
           }
         });
       } else if (theme.road === 'dike') {
@@ -2810,23 +2846,33 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // em toda borda de via, então a emenda com a vizinha casa; o miolo da junção ganha um montículo.
         const gr = tc(theme.ground[0]);
         const slope = gr.clone().multiplyScalar(1.12), foot = gr.clone().multiplyScalar(0.7);
-        for (let k = 0; k < p.pts.length - 1; k++) {
-          beam(g, p.pts[k], p.pts[k + 1], p.hw * 2.3, 0, DIKE_H * 0.45, slope, foot);
-          beam(g, p.pts[k], p.pts[k + 1], p.hw * 1.75, DIKE_H * 0.45, DIKE_H, slope, shade(gr, 0.84));
+        const dikeStart = g.pos.length;
+        // A seção inteira corre pela curva numa faixa só, com as quinas de um trecho servindo ao seguinte: em caixas soltas, uma por trecho, a borda de
+        // fora da curva abria em pente, e a coroa larga, reta de lado a lado, passava por cima do tijolo onde o morro ergue a via.
+        const curb = shade(tc(theme.roadBed), 1.25), low = shade(gr, 0.84), H1 = DIKE_H * 0.45;
+        const lineAt = (o: number, y: number) => side(p.pts, p.hw * o).map(([x, z]) => [x, y, z] as V3);
+        const band = (l: V3[], r: V3[], cl: THREE.Color, cr: THREE.Color, out = 0, sp: Splat = NO_SPLAT) => {
+          for (let k = 0; k < l.length - 1; k++) {
+            const nrm: V3 = out ? [-(l[k + 1][2] - l[k][2]) * out, 0, (l[k + 1][0] - l[k][0]) * out] : UP;
+            g.quad(l[k], r[k], r[k + 1], l[k + 1], cl, cr, cr, cl, nrm, sp);
+          }
+        };
+        for (const sg of [1, -1]) {
+          const base = lineAt(2.3 * sg, 0), step = lineAt(2.3 * sg, H1), wall = lineAt(1.75 * sg, H1), crown = lineAt(1.75 * sg, DIKE_H);
+          const kerbOut = lineAt(1.055 * sg, DIKE_H), kerbIn = lineAt(0.945 * sg, DIKE_TOP);
+          band(step, base, slope, foot, sg);
+          band(step, wall, slope, slope);
+          band(crown, wall, slope, low, sg);
+          band(crown, kerbOut, slope, slope);
+          band(kerbOut, kerbIn, curb, curb, 0, PAVED);
         }
-        const side = (pts: V2[], off: number) =>
-          pts.map((q, k) => {
-            const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)];
-            const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-            return [q[0] - ((b[1] - a[1]) / l) * off, q[1] + ((b[0] - a[0]) / l) * off] as V2;
-          });
-        // Caminho de tijolo com meio-fio claro nos dois lados e juntas de argamassa a cada passo (retângulos chatos, sem sorteio).
-        strip(g, p.pts, p.hw * 1.0, DIKE_H + 0.0005, bed);
-        for (const off of [-1.0, 1.0]) strip(g, side(p.pts, p.hw * off), 0.011, DIKE_H + 0.0012, shade(tc(theme.roadBed), 1.25));
+        band(lineAt(0.945, DIKE_TOP), lineAt(-0.945, DIKE_TOP), bed, bed, 0, PAVED);
+        // Juntas de argamassa a cada passo (retângulos chatos, sem sorteio).
         alongPath(p.pts, 0.03, 0.07, (cx, cz, tx, tz) => {
           const hw = p.hw * 0.9, d = 0.0035;
-          g.quad([cx - tz * hw - tx * d, DIKE_H + 0.0009, cz + tx * hw - tz * d], [cx - tz * hw + tx * d, DIKE_H + 0.0009, cz + tx * hw + tz * d], [cx + tz * hw + tx * d, DIKE_H + 0.0009, cz - tx * hw + tz * d], [cx + tz * hw - tx * d, DIKE_H + 0.0009, cz - tx * hw - tz * d], det, det, det, det, UP);
+          g.quad([cx - tz * hw - tx * d, DIKE_TOP + 0.002, cz + tx * hw - tz * d], [cx - tz * hw + tx * d, DIKE_TOP + 0.002, cz + tx * hw + tz * d], [cx + tz * hw + tx * d, DIKE_TOP + 0.002, cz - tx * hw + tz * d], [cx + tz * hw - tx * d, DIKE_TOP + 0.002, cz - tx * hw - tz * d], det, det, det, det, UP, PAVED);
         });
+        dikeSpans.push([dikeStart, g.pos.length]);
         // Estacas de madeira ao pé do talude, nos dois lados.
         alongPath(p.pts, 0.1, 0.26, (cx, cz, tx, tz, k) => {
           for (const sg of [1, -1]) {
@@ -2837,9 +2883,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       } else if (theme.road === 'sand') {
         alongPath(p.pts, 0.02, 0.028, (cx, cz, tx, tz) => {
           const o = (rng() - 0.5) * 0.08;
-          disc(g, cx - tz * o, cz + tx * o, 0.006, BED_Y + 0.001, det, 5);
+          disc(g, cx - tz * o, cz + tx * o, 0.006, BED_Y + 0.0075, det, 5);
         });
-      } else {
+      } else if (theme.road === 'maglev') {
         // Maglev: viga elevada sobre pilares.
         const beamC = det;
         for (let k = 0; k < p.pts.length - 1; k++) beam(g, p.pts[k], p.pts[k + 1], 0.024, 0.05, 0.062, beamC, shade(beamC, 0.7));
@@ -2857,17 +2903,37 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Montículo do dique na junção ou no fim da linha: um tronco de cone baixo, com a pracinha de tijolo no topo.
         const gr = tc(theme.ground[0]);
         const r0 = road.idx.length > 2 ? 0.34 : ROAD_HW * 2.3, seg = 16;
-        disc(g, 0, 0, r0 * 0.78, DIKE_H, gr.clone().multiplyScalar(1.02), seg);
+        const dikeStart = g.pos.length, top = gr.clone().multiplyScalar(1.02);
+        // Um fio abaixo da coroa dos ramos, e em dois anéis, para acompanhar o morro sem passar por cima do tijolo.
+        disc(g, 0, 0, r0 * 0.4, DIKE_H - 0.003, top, seg);
         for (let k = 0; k < seg; k++) {
           const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
           const p0: V2 = [Math.cos(a0) * r0 * 0.78, Math.sin(a0) * r0 * 0.78], p1: V2 = [Math.cos(a1) * r0 * 0.78, Math.sin(a1) * r0 * 0.78];
           const q0: V3 = [Math.cos(a0) * r0, 0, Math.sin(a0) * r0], q1: V3 = [Math.cos(a1) * r0, 0, Math.sin(a1) * r0];
           const nrm: V3 = [Math.cos((a0 + a1) / 2), 0.7, Math.sin((a0 + a1) / 2)];
-          g.quad([p0[0], DIKE_H, p0[1]], [p1[0], DIKE_H, p1[1]], q1, q0, gr, gr, shade(gr, 0.78), shade(gr, 0.78), nrm);
+          const i0: V3 = [Math.cos(a0) * r0 * 0.4, DIKE_H - 0.003, Math.sin(a0) * r0 * 0.4], i1: V3 = [Math.cos(a1) * r0 * 0.4, DIKE_H - 0.003, Math.sin(a1) * r0 * 0.4];
+          g.quad(i0, i1, [p1[0], DIKE_H - 0.003, p1[1]], [p0[0], DIKE_H - 0.003, p0[1]], top, top, top, top, UP);
+          g.quad([p0[0], DIKE_H - 0.003, p0[1]], [p1[0], DIKE_H - 0.003, p1[1]], q1, q0, gr, gr, shade(gr, 0.78), shade(gr, 0.78), nrm);
         }
-        disc(g, 0, 0, r0 * 0.5, DIKE_H + 0.0006, bed, 12);
-      } else disc(g, 0, 0, road.idx.length > 2 ? 0.3 : ROAD_HW * 1.05, BED_Y + 0.001, bed, road.idx.length > 2 ? 18 : 12);
+        // No cruzamento a pracinha alcança os três ramos: menor, sobravam cacos de grama entre eles.
+        disc(g, 0, 0, r0 * (road.idx.length > 2 ? 0.86 : 0.5), DIKE_TOP + 0.001, bed, 18, PAVED);
+        dikeSpans.push([dikeStart, g.pos.length]);
+      } else {
+        const discStart = g.pos.length;
+        if (road.idx.length > 2) {
+          // O largo do cruzamento em anéis: em fatias inteiras ele passava por cima dos sulcos e das pedras no lado fundo do morro.
+          disc(g, 0, 0, 0.075, BED_Y + 0.001, bed, 18);
+          for (let k = 0; k < 18; k++) {
+            const a0 = (k / 18) * Math.PI * 2, a1 = ((k + 1) / 18) * Math.PI * 2;
+            const at = (a: number, r: number): V3 => [Math.cos(a) * r, BED_Y + 0.001, Math.sin(a) * r];
+            for (const r of [0.075, 0.15, 0.225]) g.quad(at(a0, r), at(a1, r), at(a1, r + 0.075), at(a0, r + 0.075), bed, bed, bed, bed, UP);
+          }
+        } else disc(g, 0, 0, ROAD_HW * 1.05, BED_Y + 0.001, bed, 12);
+        bedSpans.push([discStart, g.pos.length]);
+      }
     }
+    // A via inteira leva a marca do piso: sem ela a cor sumia na grama a cada divisa entre peças. O dique marca só o tijolo (a grama dele se mistura).
+    if (theme.road !== 'dike') for (let v = roadStart / 3; v < g.pos.length / 3; v++) g.spl.a.set(PAVED, v * 4);
     if (road.idx.length === 1) {
       // Estação (ou pousada) no fim da linha.
       const [mx, mz] = edgeMid(road.idx[0]);
@@ -6424,7 +6490,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body.w * o.sx * FOOT_HALF + DRAPE_RING, hd: body.d * o.sz * FOOT_HALF + DRAPE_RING };
     });
     const nearHome = (x: number, z: number) => homes.some((h) => Math.abs((x - h.x) * h.cs - (z - h.z) * h.sn) <= h.hw && Math.abs((x - h.x) * h.sn + (z - h.z) * h.cs) <= h.hd);
-    g.drape(groundEnd, hill, nearHome, iceSpans);
+    g.drape(groundEnd, hill, nearHome, [iceSpans, bedSpans], dikeSpans);
     // A lâmina dos patamares alagados sobe pelo mesmo `drape` do piso (mesmos triângulos, mesmo levantamento).
     pad?.settle(hill, nearHome);
     // Daqui em diante a cota da peça tem o morro ou o sopé da serra; os decalques de cima ficam debaixo dele.

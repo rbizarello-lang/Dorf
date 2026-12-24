@@ -1514,7 +1514,9 @@ export function makeGroundMaterial(land = false) {
   // Na terra contínua a divisa entre peças é do campo (acima), e a costura do hexágono (que supõe a grade sem deslocamento) fica de fora.
   // Na via que atravessa a divisa, a média do terreno apagava a trilha dos dois lados.
   // O peso 0,99 só de vila vem da faixa de rua. A tolerância inclui a quantização de 16 bits.
-  const blend = seam.a.mul(top).mul(select(lane, 0.18, 1));
+  // O piso das estradas traz a sua marca (`PAVED`, 0,001 só de vila), pequena demais para contar como terreno.
+  const via = abs(sp0.w.sub(0.001)).add(sp0.x).add(sp0.y).add(sp0.z).lessThan(0.00002);
+  const blend = seam.a.mul(top).mul(select(lane.or(via), 0.18, 1));
   const base0 = land ? mix(max(vcol.add(landShift), 0), seam.rgb, blend.mul(float(1).sub(U.land))) : mix(vcol, seam.rgb, blend);
   // Várzea: o prado e a plantação perto da água puxam para a cor fértil do tema (mapa de distância ao rio).
   // A plantação conta por inteiro já com 1/4 do peso: a célula da lavoura leva 0,6 e o bisel dela 0,25 (`tileBuilder`), e com o
