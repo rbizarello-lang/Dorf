@@ -279,11 +279,16 @@ export class Sprites {
     this.soft.add({ x: x + (Math.random() - 0.5) * 0.12, y, z: z + (Math.random() - 0.5) * 0.12, vx: -nx * sp + (Math.random() - 0.5) * 0.02, vy: 0.05 + Math.random() * 0.05, vz: -nz * sp + (Math.random() - 0.5) * 0.02, age: 0, life: 1.6 + Math.random() * 0.8, size: 0.06 + Math.random() * 0.04, grow: 1.7, color, alpha: 0.32, drag: 0.8, gravity: -0.015, seed: Math.random() });
   }
 
+  /** Poeira (ou neve solta) que a roda levanta: rente à via, fica para trás e se desfaz; `k` = tamanho pelo afastamento da câmera. */
+  wheelDust(x: number, y: number, z: number, color: THREE.Color, k: number) {
+    this.soft.add({ x: x + (Math.random() - 0.5) * 0.03, y: y + 0.012 * k, z: z + (Math.random() - 0.5) * 0.03, vx: (Math.random() - 0.5) * 0.02, vy: 0.022 * k, vz: (Math.random() - 0.5) * 0.02, age: 0, life: 1.7 + Math.random() * 0.8, size: 0.034 * k, grow: 1.9, color, alpha: 0.5, drag: 0.8, gravity: 0.004, seed: Math.random() });
+  }
+
   /** Três sopros próximos formam uma coluna que alarga e perde densidade ao subir. */
-  smoke(x: number, y: number, z: number, color: THREE.Color, wind: THREE.Vector2) {
+  smoke(x: number, y: number, z: number, color: THREE.Color, wind: THREE.Vector2, size = 1) {
     const c = color.clone().lerp(WHITE, 0.35);
     for (let k = 0; k < 3; k++) {
-      this.plumes.add({ x, y, z, vx: wind.x * 0.06, vy: 0.12 + Math.random() * 0.025, vz: wind.y * 0.06, age: -k * 0.24, life: 2.6 + Math.random() * 0.8, size: 0.069 + Math.random() * 0.012, grow: 1.6, color: c, alpha: 0.43, drag: 0.4, gravity: -0.01, seed: Math.random(), carry: !!this.air });
+      this.plumes.add({ x, y, z, vx: wind.x * 0.06, vy: 0.12 + Math.random() * 0.025, vz: wind.y * 0.06, age: -k * 0.24, life: 2.6 + Math.random() * 0.8, size: (0.069 + Math.random() * 0.012) * size, grow: 1.6, color: c, alpha: 0.43, drag: 0.4, gravity: -0.01, seed: Math.random(), carry: !!this.air });
     }
   }
 

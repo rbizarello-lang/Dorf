@@ -38,7 +38,7 @@ Com vários agentes ou o antes e o depois ao mesmo tempo, use outra porta e `BAS
 
 ## 4. Medir
 
-- `npm run compare -- grava .cache/compare/ref` com o build da `main` e `npm run compare -- confere .cache/compare/ref` com a mudança: 6 vistas fixas, julgadas pela percepção (SSIM na imagem reduzida 4×, ΔE2000, croma e claro médios, `scripts/perceptual.mjs`), que deixa passar o tremor de 1 px do TRAA e reprova uma mudança global de saturação ou de claro; a diferença por pixel (0,5% dos pixels, média 0,5) sai ao lado como informação, e `CRITERIO=pixel` ou `CRITERIO=ambos` a fazem reprovar também. Mudança visual intencional passa da tolerância: olhe os `diff-*.png` e as capturas, e diga isso no PR.
+- `npm run compare -- grava .cache/compare/ref` com o build da `main` (sem minificar: `npx vite build --minify false`) e `npm run compare -- confere .cache/compare/ref` com a mudança: 7 vistas fixas, com relógio e sorteio fixos, então o mesmo jogo dá a mesma imagem pixel por pixel e toda diferença veio do código. Quem reprova é a percepção (SSIM na imagem reduzida 4×, ΔE2000, croma e claro médios, `scripts/perceptual.mjs`); `CRITERIO=ambos TOL_PCT=1 TOL_MEAN=0.5` é a régua da CI (fluxo `Imagem`); numa refatoração, espere menos de 0,1%. Olhe as `lado-*.png` (antes, depois, diferença) e, em mudança de propósito, escreva na descrição do PR a linha `Mudança de imagem: o que muda e por quê`.
 - Custo (triângulos, draw calls, memória): skill `medir-desempenho`. Regra dos ~10%.
 - `npm run check` antes de todo commit e `npm run smoke` depois do build.
 

@@ -26,6 +26,8 @@ let seamOff = false;
 export const setSeamOff = (on: boolean) => {
   seamOff = on;
 };
+/** O material dos anéis e dos fios de luz: cada malha tem o seu (a cor e a força mudam), todos com o mesmo programa. */
+const glowMaterial = () => new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
 const WHITE_C = new THREE.Color('#ffffff');
 
 /** O que os efeitos leem e pedem ao `World`. */
@@ -73,6 +75,11 @@ export class PlaceEffects {
     for (const s of this.seamGlows) s.mesh.visible = false;
   }
 
+  /** Uma malha sem tamanho com o material dos anéis e dos fios, para `warmKits.ts` deixar o programa pronto antes do primeiro encaixe. */
+  static warmMesh(): THREE.Mesh {
+    return new THREE.Mesh(new THREE.PlaneGeometry(0, 0), glowMaterial());
+  }
+
   /** Anel dourado que sai das bordas da peça e se apaga; acima de 1 a cor alimenta o bloom. */
   halo(x: number, z: number, strength = 1) {
     if (this.h.reducedMotion) return;
@@ -81,7 +88,7 @@ export class PlaceEffects {
       if (this.halos.length >= 6) h = this.halos[0];
       else {
         const geo = this.halos[0]?.mesh.geometry ?? new THREE.RingGeometry(0.93, 1.0, 6, 1).rotateX(-Math.PI / 2);
-        const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+        const mat = glowMaterial();
         const mesh = new THREE.Mesh(geo, mat);
         mesh.renderOrder = 2;
         this.h.scene.add(mesh);
@@ -172,7 +179,7 @@ export class PlaceEffects {
           // Cada fio tem a sua malha (8 trechos): os vértices vão para o chão de verdade da emenda, que sobe e desce com as Encostas.
           const geo = new THREE.PlaneGeometry(HEX_R * 0.9, 0.06, 8, 1).rotateX(-Math.PI / 2);
           geo.userData.base = (geo.attributes.position.array as Float32Array).slice();
-          const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+          const mat = glowMaterial();
           const mesh = new THREE.Mesh(geo, mat);
           mesh.renderOrder = 2;
           this.h.scene.add(mesh);

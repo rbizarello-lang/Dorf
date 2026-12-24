@@ -1957,6 +1957,8 @@ const causticTex = makeCausticTexture();
 export const WAKE_MAX = 8;
 export const WAKES = uniformArray(Array.from({ length: WAKE_MAX }, () => new THREE.Vector4()), 'vec4');
 export const WAKE_N = uniform(0, 'int');
+/** Tamanho das esteiras: o dos barcos, que crescem com a câmera longe, e um pouco mais. */
+export const WAKE_K = uniform(1);
 
 /**
  * Máscara do reflexo de tela (post.ts) gravada por material no lugar da rugosidade. A da
@@ -2043,7 +2045,7 @@ const ripples = (p: N, depth: N) =>
     const foam = float(0).toVar();
     Loop(WAKE_N, ({ i }: { i: N }) => {
       const b = WAKES.element(i) as N;
-      const rel = p.sub(b.xy);
+      const rel = p.sub(b.xy).div(WAKE_K);
       const s = length(b.zw);
       const dir = b.zw.div(s.max(1e-4));
       const side = vec2(dir.y.negate(), dir.x);
