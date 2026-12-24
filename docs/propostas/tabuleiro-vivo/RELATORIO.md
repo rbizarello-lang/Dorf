@@ -114,7 +114,7 @@ Capturas: `__cortejo(3, 20)`.
 
 `tests/town-drove.ts`, em três partidas de 120 peças e 400 segundos cada: a fila sai inteira, ninguém salta nem sai da estrada, o espaço entre as mulas se mantém, nenhuma figura encosta em coisa nenhuma, carro nenhum passa por cima da fila. Dois pontos nasceram do vídeo: com a mão a 0,03 do meio da estrada, as cargas se tocavam em 44% dos encontros da meia-volta, e a 0,044 em nenhum; e o carro que vinha de frente passava espremido contra as mulas, e agora encosta em cerca de 1% dos quadros em que se cruzam, na bifurcação ou na curva.
 
-Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra o mesmo jogo sem a tropa): de perto da estrada dela, de 4 a 8 draw calls a mais e +1,1% de triângulos; no mapa inteiro, de 3 a 6 draw calls e +0,6%. Pacote: 2.934 KB cru e 968,5 KB comprimido (tetos de 2.960 e 975).
+Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra o mesmo jogo sem a tropa): de perto da estrada dela, de 4 a 8 draw calls a mais e +1,1% de triângulos; no mapa inteiro, de 3 a 6 draw calls e +0,6%. Pacote, já com o PR 326: 2.786 KB cru e 929,5 KB comprimido (tetos de 2.960 e 975).
 
 Partida jogada peça a peça, com a câmera longe: a fila cresce de cinco para até nove mulas sem ninguém saltar e nasce sempre inteira; na junção montada à mão, duas estradas de três peças ficam com uma tropa só, de nove. Com cada defeito reposto (fila que não cresce, que cresce de uma vez, que nasce incompleta, duas tropas na mesma estrada) o teste falha.
 
