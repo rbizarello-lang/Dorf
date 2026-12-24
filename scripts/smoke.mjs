@@ -319,11 +319,18 @@ async function measure(page) {
 // A câmera de perto, no miolo do mapa: as árvores do anel de perto, a metade fina das plantas e os enfeites entram na conta.
 async function measureNear(page) {
   await page.evaluate((z) => window.__goto(0, 0, z), NEAR_ZOOM);
-  await page.waitForTimeout(1500);
+  // `__stats` guarda o último retrato publicado. Com o quadro demorado da chegada, a medida lia o retrato da vista de longe e passava
+  // (24/12/2026: 188 draw calls "de perto", os mesmos de longe, contra ~240). Só vale depois de dois retratos novos.
+  for (let i = 0; i < 2; i++) {
+    await page.evaluate(() => { window.__stats = null; });
+    await page.waitForFunction(() => window.__stats, null, { timeout: 120000 });
+  }
   await settle(page);
   // As listas dos anéis das árvores são refeitas a cada poucos quadros depois de a câmera parar.
   await page.waitForTimeout(1500);
   const { calls, triangles } = await peak(page);
+  const dist = await page.evaluate(() => window.__visualState().pose.at[2]);
+  if (Math.abs(dist - NEAR_ZOOM) > 0.5) throw new Error(`a câmera de perto saiu do lugar durante a medida: ${dist.toFixed(1)} em vez de ${NEAR_ZOOM}`);
   return { 'draw calls de perto': calls, 'triângulos de perto': triangles };
 }
 
