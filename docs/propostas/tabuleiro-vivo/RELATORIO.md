@@ -204,3 +204,27 @@ Com a ilha inteira na tela (Holanda, 61 peças, 2560 × 1440), a gente deixava d
 Conserto que veio junto: o barco parado no meio do rio, à espera de dar a volta, não abria passagem para a barca puxada a cavalo, que passava por cima dele (`Life.drive`). O defeito é da leva 3 e só aparecia em alguns sorteios; `tests/town-trade.ts` o acusa.
 
 Ficou de fora: a gente ainda atravessa a estrada sem olhar para a carroça; gestos novos (sentar, acenar, carregar ao ombro) pedem articulação nas figuras, que é da frente da forma.
+
+## Leva 3, Inverno
+
+### O que mudou
+
+- **Raide dos sámi** (`Theme.drove`, `kind: 'renas'`, `kits/raide.ts`): a fila de renas da mudança de inverno. O guia vai a pé, de cajado, e puxa a primeira pela corda; atrás vêm, uma de cada vez, a rena de arreio bordado e o pulka, o trenó em forma de canoa, com a carga sob peles; e fecha a fila uma rena que puxa um esquiador. Rena e trenó ocupam lugares separados na fila, então o conjunto dobra na curva sem código novo.
+- **Pórtico de dragões**: as duas tábuas inclinadas desciam para o meio do vão, soltas, na altura da galhada. Viraram mãos-francesas, do poste à travessa.
+- **Passagem da gente, de longe**: o espaço que os moradores abrem agora cresce com as figuras (`Convoy.size`).
+- **Cortejo do daimiô**: o guarda-sol baixou 0,002. O teste comparava a altura das figuras com o vão do portal sem somar a altura da estrada nem a base do portal; agora soma, e vale também para as renas.
+
+### Como foi conferido
+
+`tests/town-drove.ts` ganhou a parte `inverno` e passou a medir a gente por dentro da fila também com a câmera longe: 6,5% no Inverno, 2,2% no Oriente e 4,8% na Capadócia (o teste cobra menos de 8%).
+
+Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a versão do PR #333): de perto, 10 draw calls e +1,3% de triângulos; no mapa inteiro, 8 draw calls e +0,3%.
+
+### O que ficou de fora
+
+- Em 0,43% das medidas uma figura passa rente a um de dois pinheiros plantados perto da curva (o teste aceita até 1%).
+- Junto do pórtico, onde a passagem é estreita, ainda se vê morador encostar num trenó.
+- De longe as figuras crescem, e a galhada entra na travessa do pórtico.
+- Não foi medido em placa de vídeo (`vida=leva2` do `ROTEIRO-RTX.md`).
+
+Capturas: `__tropa(0, 2)`, com `?theme=inverno&seed=3&stress=90`.
