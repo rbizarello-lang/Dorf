@@ -66,7 +66,7 @@ const cases = [
   // Limite de buffers de vértice do WebGPU (maxVertexBuffers = 8): a Alta com a Paisagem viva e o TRAA tem o pior caso (matriz anterior da instância).
   // O `?vbuf` conta, em qualquer backend, os buffers que cada malha usa; roda em WebGL2 para valer também sem GPU.
   // O mesmo caso confere os orçamentos de desempenho da cena de 61 peças (`BUDGET.base`, abaixo).
-  { name: 'buffers-de-vertice', q: 'theme=holanda&seed=7&auto=60&quality=high&mode=zen&viva=1&vbuf&webgl', backend: 'webgl2', vbuf: true, budget: 'base', tiles: 61 },
+  { name: 'buffers-de-vertice', q: 'theme=holanda&seed=7&auto=60&quality=high&mode=zen&viva=1&zoom=34&vbuf&webgl', backend: 'webgl2', vbuf: true, budget: 'base', tiles: 61 },
   // Orçamentos do mapa grande (ponto 5 da auditoria): 300 peças na Alta, também com a câmera de perto, e na Baixa. O `?stress` põe as
   // peças sem animação; o Zen liga a Paisagem viva, como no caso de 61.
   { name: 'orcamento-300-alta', q: 'theme=holanda&seed=42&stress=300&quality=high&mode=zen&viva=1&webgl', backend: 'webgl2', budget: 'alta300', tiles: 301 },
@@ -128,6 +128,10 @@ const BUDGET = {
   // Em 2026-12-22 a medida passou a esperar o quadro que refaz a sombra (`peak`): 104 draw calls sem ele e 160 com ele, já com o céu
   // de nuvens numa chamada só. O teto antigo, 160, só passava nas rodadas que não pegavam esse quadro (a `main` já estava em 160 com a
   // sombra antes das nuvens esculpidas). A medida virou 160 e o teto 168.
+  // Em 24/12/2026 a câmera deste caso ficou presa em `zoom=34`, a distância do enquadramento automático. A gente da vila aparece até 36
+  // (#324, eram 22), e o enquadramento, que depende do tamanho dos cartões na máquina, caía ora de um lado, ora do outro: 163 draw calls
+  // e 6,6 KB de vida na CI, 183 e 18 KB noutra máquina, com o mesmo jogo. Agora a cena medida tem sempre a gente, que são ~20 lotes a
+  // mais contando a sombra: os tetos foram de 168 a 198 draw calls, de 378 a 394 mil triângulos e de 14 a 26 KB de vida.
   // Em 22/12/2026 a memória passou de 81 a 86 MB na CI (92 no ensaio `preparo=zoom`, que reserva o outro nível de detalhe): as figuras
   // esculpidas (docs/propostas/figuras/RELATORIO.md) guardam três níveis cada uma e somam 4,4 MB de arrays na Holanda. O teto foi a 96.
   base: {
@@ -139,8 +143,8 @@ const BUDGET = {
     // Montagens de material vivas no renderizador do mapa (22/12/2026, `kitMesh.ts`): os lotes do mesmo material dividem uma. Se
     // crescer com o número de lotes, algum voltou a ser `THREE.InstancedMesh` ou o three mudou a chave do cache.
     'montagens de material': [62, 70],
-    'draw calls': [160, 168],
-    'triângulos desenhados': [328934, 378000],
+    'draw calls': [183, 198],
+    'triângulos desenhados': [365693, 394000],
     'instâncias': [15920, 18300],
     'triângulos de chão por peça': [1106, 1270],
     'bytes de chão por peça': [61513, 70700],
@@ -149,7 +153,7 @@ const BUDGET = {
     // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
     // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os
     // lotes inteiros, ~43 KB por quadro. Que a faixa não perde nada (lote escondido, contagem que cai) é o tests/life-upload.ts.
-    'vida (KB por quadro)': [5.4, 14],
+    'vida (KB por quadro)': [18.1, 26],
   },
   // Casos `orcamento-300-*` (ponto 5 da auditoria, 11/12/2026): 300 peças, Holanda, semente 42, Zen com a Paisagem viva, WebGL2, 960×600.
   // Na Alta, além do enquadramento do mapa inteiro, a câmera de perto (`__goto(0, 0, NEAR_ZOOM)`, no miolo, onde há mais vila e mais
