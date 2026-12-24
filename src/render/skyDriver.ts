@@ -403,7 +403,7 @@ export class SkyDriver {
   luz: { turn: number; elev: number; key: number; fill: number; sun?: string; sunK?: number; sky?: string; skyK?: number } = { turn: 0, elev: 0, key: 1, fill: 1 };
   private luzBuf: Sky | null = null;
   private lit(s: Sky): Sky {
-    const L = this.luz, W = this.seasonLight, wk = 1 - s.night;
+    const L = this.luz, W = this.seasonLight, wk = W.on ? 1 - s.night : 0;
     if (!wk && !L.turn && !L.elev && L.key === 1 && L.fill === 1 && !L.sunK && !L.skyK) return s;
     const o = (this.luzBuf ??= { ...s, sunDir: s.sunDir.clone(), sun: s.sun.clone(), hemiSky: s.hemiSky.clone() });
     Object.assign(o, s, { sunDir: o.sunDir.copy(s.sunDir), sun: o.sun.copy(s.sun), hemiSky: o.hemiSky.copy(s.hemiSky) });
@@ -418,7 +418,7 @@ export class SkyDriver {
     return o;
   }
 
-  /** A luz própria da estação desenhada (`SeasonLook.light`) e quanto dela vale agora (`k`, 0 a 1). */
+  /** A luz própria da estação desenhada (`SeasonLook.light`), já misturada com a da vizinha durante a troca (`mixSeasonLight`). */
   private seasonLight: SeasonLight = { on: false, sun: new THREE.Color(), sunK: 0, key: 1, lut: 1 };
 
   /** Pacote de arte (`Theme.art` sobre `ART_DEFAULT`) do tema atual; só vale com `?arte`. */

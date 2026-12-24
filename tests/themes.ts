@@ -153,7 +153,8 @@ for (const t of THEMES) {
   // O sol do tema já puxado pela luz da estação: o vermelho não pode passar muito do azul.
   const rgb = (h: string) => [16, 8, 0].map((s) => ((parseInt(h.slice(1), 16) >> s) & 255) / 255);
   const L = t.seasonLook?.[3]?.light, sun = rgb(t.sun), pull = rgb(L?.sun ?? t.sun), c = sun.map((v, i) => v + (pull[i] - v) * (L?.sunK ?? 0));
-  ok(c[0] - c[2] < 0.12, `${t.id}: neva por estação sem \`light\` de sol claro no inverno (vermelho menos azul ${(c[0] - c[2]).toFixed(2)})`);
+  // `sunK` alto: a luz de pintor ainda puxa o sol para o âmbar antes da estação, e um puxão fraco deixa a neve amarela.
+  ok(c[0] - c[2] < 0.12 && (L?.sunK ?? 0) >= 0.6, `${t.id}: neva por estação sem \`light\` de sol claro no inverno (vermelho menos azul ${(c[0] - c[2]).toFixed(2)})`);
 }
 // --- a luz da estação passa sem salto pelo meio da troca e chega inteira nas pontas
 {
