@@ -1,4 +1,4 @@
-// As barras do navegador no celular (`?celular=1`) na cor da borda do mapa. O Safari 26 ignora o `theme-color` e pinta as faixas de
+// As barras do navegador no perfil de celular na cor da borda do mapa. O Safari 26 ignora o `theme-color` e pinta as faixas de
 // cima e de baixo com o fundo da página ou do elemento fixo que encosta nelas: ficava o rosa da tela de abertura até de noite. O
 // Chrome do Android lê o `theme-color`. Os dois recebem a mesma cor, lida do próprio quadro: vale para todo tema, hora e clima.
 

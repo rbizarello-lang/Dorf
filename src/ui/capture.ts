@@ -38,7 +38,7 @@ interface CaptureHost {
   refreshHud(instant: boolean): void;
   /** A moldura da foto do tema à vista, se o caderno de campo já a liberou (J4.1); null = sem moldura. */
   photoFrame(): PhotoFrameSpec | null;
-  /** Perfil de celular (`?celular=1`): foto do tamanho da tela e vídeo em 1080p, na Alta. O 4K do Cinema enche a memória do aparelho. */
+  /** Perfil de celular (`render/phone.ts`): foto do tamanho da tela e vídeo em 1080p, na Alta. O 4K do Cinema enche a memória do aparelho. */
   phone: boolean;
 }
 

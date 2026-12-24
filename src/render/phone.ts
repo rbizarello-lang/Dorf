@@ -1,4 +1,5 @@
-// Perfil de celular da Alta (`?celular=1`, desligado por padrão; docs/propostas/celular/). Só contas, sem DOM (tests/phone.ts).
+// Perfil de celular da Alta (padrão nos iPhones; `?celular=1` liga em qualquer aparelho e `?celular=0` desliga; docs/propostas/celular/).
+// Só contas, sem DOM (tests/phone.ts).
 //
 // O padrão de hardware é o iPhone 16e: tela de 2532×1170 com densidade 3, 60 Hz. Pela regra comum o Auto põe o celular na Média com
 // densidade 1,25 e o navegador amplia 17% dos pixels até a tela inteira. Aqui a Alta desenha a cena num orçamento de celular e a
@@ -23,6 +24,16 @@ export const PHONE = {
   /** Quantas vezes por sessão a resolução pode voltar a subir, pelo mesmo motivo. */
   climbs: 1,
 } as const;
+
+/** Lado menor da tela, em pixels de CSS, até onde o aparelho é um telefone (o maior iPhone tem 440, o menor iPad 744). */
+const PHONE_SIDE = 500;
+
+/**
+ * O perfil vale nesta abertura? A chave da URL vence; sem ela, só nos iPhones: é onde foi medido (24/12/2026, 50 qps com 61 peças). No
+ * Android nada foi medido ainda. O `vendor` separa o WebKit, que é o motor de todo navegador de iPhone.
+ */
+export const phoneProfile = (flag: string | null, env: { vendor: string; coarse: boolean; side: number }): boolean =>
+  flag === '1' || (flag !== '0' && env.coarse && env.side <= PHONE_SIDE && env.vendor.startsWith('Apple'));
 
 /** O nível de baixo no Auto do celular: a Baixa, sem sombra nem pós, fica só para quem a escolhe. */
 export const phoneLower = (q: Quality): Quality => (q === 'medium' || q === 'low' ? q : 'medium');

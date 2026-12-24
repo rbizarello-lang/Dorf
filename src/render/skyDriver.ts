@@ -506,7 +506,7 @@ export class SkyDriver {
     // Luz que o chão recebe (o sol pela altura dele e o céu), devolvida na cor do mapa do chão.
     const up = rise(s);
     const nightK = THREE.MathUtils.smoothstep(s.night, 0.25, 0.9);
-    // São só números do material, sem custo por pixel: o celular mostra a noite do Ultra (`?celular=1`), o dia fica o da Alta.
+    // São só números do material, sem custo por pixel: o perfil de celular mostra a noite do Ultra, o dia fica o da Alta.
     const ultra = this.h.quality === 'ultra', rich = ultra || (this.h.phone && nightK > 0);
     const bounceDay = ultra ? BOUNCE_ULTRA : BOUNCE;
     const bounceK = rich ? bounceDay + (BOUNCE_ULTRA_NIGHT - bounceDay) * nightK : bounceDay;

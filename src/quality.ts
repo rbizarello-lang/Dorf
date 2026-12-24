@@ -35,7 +35,7 @@ export class QualityControl {
   private readonly probe = new CapProbe();
 
   /**
-   * `mode` é o nível escolhido (o da URL, o salvo ou o Auto); `nativa` e `taau` são o `?nativa=` e o `?taau=` da URL; `phone` liga o perfil de celular (`?celular=1`); `playing` diz se a tela é a do jogo
+   * `mode` é o nível escolhido (o da URL, o salvo ou o Auto); `nativa` e `taau` são o `?nativa=` e o `?taau=` da URL; `phone` liga o perfil de celular (`phoneProfile`); `playing` diz se a tela é a do jogo
    * (o Auto não mexe durante foto, vídeo e gravação).
    */
   constructor(private readonly world: World, private readonly btn: HTMLElement, private readonly hud: Hud, public mode: QualityMode, coarsePointer: boolean, nativa: string | null, taau: string | null, private readonly phone: boolean, private readonly playing: () => boolean) {
