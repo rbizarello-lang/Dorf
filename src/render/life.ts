@@ -855,6 +855,7 @@ export class Life {
           },
           level: (p) => this.levelOf(p.q, p.r) * LEVEL_STEP,
           chains: () => this.towChains(),
+          taken: (x, z) => this.movers.some((m) => m.boat && Math.hypot(m.x - x, m.z - z) < 0.16),
         })
       : null;
     this.parade = town && townTrade ? new Procession(town) : null;

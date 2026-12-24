@@ -189,7 +189,8 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3,42,7,3').split(',').map(Nu
       const into = under(o.hx, o.hz);
       if (into) knocks.set(into, (knocks.get(into) ?? 0) + 1);
       // O barco que cruza a barca passa pelo lado da água: do outro está a corda.
-      for (const m of life.movers) if (m.boat && Math.hypot(m.x - o.x, m.z - o.z) < 0.12) {
+      // A que espera a água livre para aparecer ainda não está em cena.
+      if (o.vis > 0) for (const m of life.movers) if (m.boat && Math.hypot(m.x - o.x, m.z - o.z) < 0.12) {
         meet++;
         const l = Math.hypot(o.hx - o.x, o.hz - o.z), over = ((m.x - o.x) * (o.hx - o.x) + (m.z - o.z) * (o.hz - o.z)) / l;
         if (over > 0) crossed++;

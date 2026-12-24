@@ -260,9 +260,12 @@ O cortejo do Egito tinha um defeito que apareceu aqui: em algumas rotas, qualque
 - **Caminho à vista**: a festa nasce e, enquanto houver escolha, anda em campo aberto, fora da lavoura alta, da mata e do meio das casas. Ela tem lugar guardado entre os rebanhos: no mapa grande os outros chegavam antes, ocupavam as vagas e ela não nascia. No mapa pequeno em que ela não acha caminho, o lugar volta a ser dos outros até a próxima peça.
 - A primeira coroa da guia era um pinheirinho com flores, como em algumas fotografias, e lia como árvore de Natal. Virou um leque de flores, de chifre a chifre.
 
+- **Quem trabalha parado barra o caminho** (visto no filme da cena): a grade de passagem deixava de fora toda gente da decoração, e a fila de vacas passava por dentro da lavadeira na margem. Agora a lavadeira, o pescador, o lenhador e quem planta fecham a célula deles, em todos os temas; quem leva sacos vai e volta e não barra. O bicho também só escolhe lugar de pastar com a linha livre até o pastor (`WalkGrid.sees`), porque é por ela que volta à fila.
+- **Barca puxada da Holanda**: na abertura do mapa ela podia nascer por dentro de um barco que passava. Espera a água livre para aparecer.
+
 ### Como foi conferido
 
-`tests/town-fete.ts` (novo): cinco partidas de 100 peças, 4 minutos cada, com a câmera perto e longe. A fila está na ordem em 100% da marcha, um corpo entra no outro em 0,7% das medidas de perto e 2,9% de longe (limites de 1,5% e 5%), ninguém salta de lugar, há um só rebanho em festa por vez e ele está em cena quase o tempo todo. Os corpos são medidos nos vértices dos kits na altura das pernas e nas matrizes dos lotes, não pela conta do jogo. Nos outros temas nada muda.
+`tests/town-fete.ts` (novo): cinco partidas de 100 peças, 4 minutos cada, com a câmera perto e longe. A fila está na ordem em 100% da marcha, um corpo entra no outro em 0,4% das medidas de perto e 1,6% de longe (limites de 1,5% e 5%), ninguém salta de lugar, há um só rebanho em festa por vez e ele está em cena quase o tempo todo. Os corpos são medidos nos vértices dos kits na altura das pernas e nas matrizes dos lotes, não pela conta do jogo. Nos outros temas nada muda.
 
 Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `c90ac55b`): no mapa inteiro, 10 draw calls e +0,1% de triângulos; de perto, junto do rebanho, de 5 a 10 draw calls e +0,2%.
 

@@ -1419,8 +1419,8 @@ export class Town {
     for (const b of all) for (let tries = 0; tries < 16 && !b.rest; tries++) {
       const a = Math.random() * 6.28, r = 0.07 + Math.random() * (o.fete ? 0.3 : 0.2), at: V2 = [o.end[0] + Math.cos(a) * r, o.end[1] + Math.sin(a) * r];
       const free = g.regionAt(...at) === o.region && g.free(...at, o.region, 0.05);
-      // Cada um com o seu pedaço de capim (os lugares são os meios das células).
-      if (free && all.every(({ rest: e }) => !e || Math.hypot(e[0] - free[0], e[1] - free[1]) > (o.fete && tries < 12 ? 0.11 : 0.06))) b.rest = free;
+      // Cada um com o seu pedaço de capim (os lugares são os meios das células), com o caminho livre até o pastor: na saída ele volta por ali.
+      if (free && g.sees(o.end, free) && all.every(({ rest: e }) => !e || Math.hypot(e[0] - free[0], e[1] - free[1]) > (o.fete && tries < 12 ? 0.11 : 0.06))) b.rest = free;
     }
     for (const b of all) if (b.rest) {
       const [x, , z] = this.world(o.tile, b.rest);

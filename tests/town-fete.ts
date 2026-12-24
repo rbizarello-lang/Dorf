@@ -34,6 +34,7 @@ const feet = new Map(FETE_PARTS.map((k) => {
 }));
 assert(feet.get('guia')!.top > feet.get('vaca')!.top * 1.15, 'a coroa da guia não passa das outras');
 
+const posted: [number, number][] = [];
 function setup(seed: number, tiles = TILES) {
   Math.random = mulberry32(seed * 7919 + 11);
   const game = new Game(seed, { ...DEFAULT_RULES, ...theme.rules, ...modeRules(modeById('zen'), seed) }, []), rnd = mulberry32(seed + 5);
@@ -46,9 +47,13 @@ function setup(seed: number, tiles = TILES) {
   const { board } = game, life = new Life(lib, new THREE.Group());
   lib.setEra(board.era);
   life.reset(theme);
+  posted.length = 0;
   for (const p of board.list) {
     const widths = p.def.edges.map((t) => (t === T.Water ? 0.19 : 0));
     const b = buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, continuous: true, center: p.index === 0, eraMark: p.eraMark, widths, synergies: synBase(p.synergies, p.rot) });
+    // Quem trabalha parado (a lavadeira ajoelhada na margem), no lugar dele no mundo.
+    const o = hexToWorld(p.q, p.r), c = Math.cos((p.rot * Math.PI) / 3), s = Math.sin((p.rot * Math.PI) / 3);
+    for (const d of b.decos) if (d.key.startsWith('folk:') && d.anim !== 'carry') posted.push([o.x + d.x * c - d.z * s, o.z + d.x * s + d.z * c]);
     life.setGround(p.key, groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), false, () => waterReach(p.def.edges, p.def.seed, widths, p.def.special)));
   }
   life.sync(board);
@@ -80,7 +85,7 @@ const inside = (a: Seen, b: Seen) => {
 };
 
 for (const near of [6, 22]) {
-  let seenAt = 0, order = 0, marching = 0, through = 0, pairs = 0, hop = 0, plain = 0, rested = 0;
+  let seenAt = 0, order = 0, marching = 0, through = 0, pairs = 0, hop = 0, plain = 0, rested = 0, bumped = 0, bodies = 0;
   for (const seed of [4, 7, 11, 19, 23]) {
     const life = setup(seed), town = life.town!;
     let last: Seen[] = [], who: unknown = null;
@@ -102,6 +107,14 @@ for (const near of [6, 22]) {
       rested += +(o.wait > 0);
       if (o.wait > 0 || o.vis < 1 || n % 4) continue;
       for (let i = 0; i < now.length; i++) for (let j = 0; j < i; j++) pairs++, (through += +(inside(now[i], now[j]) || inside(now[j], now[i])));
+      for (const a of now) {
+        const g = feet.get(a.kit)!;
+        bodies++;
+        bumped += +posted.some(([x, z]) => {
+          const dx = x - a.x, dz = z - a.z;
+          return Math.abs(dz * a.ux - dx * a.uz) / a.k < g.z && (dx * a.ux + dz * a.uz) / a.k > g.x0 && (dx * a.ux + dz * a.uz) / a.k < g.x1;
+        });
+      }
       // A fila formada: todos no rastro do pastor.
       if (o.beasts.some((b) => b.s === null)) continue;
       const at = (role: string) => o.beasts.filter((b) => b.role === role).map((b) => b.s!);
@@ -110,6 +123,8 @@ for (const near of [6, 22]) {
     }
   }
   console.log(`${near === 6 ? 'perto' : 'longe'}: em cena ${(seenAt * 0.05 / 60).toFixed(1)} de ${5 * MINUTES} min, fila na ordem em ${((100 * order) / marching).toFixed(1)}%, um dentro do outro ${((100 * through) / pairs).toFixed(2)}%, maior passo ${hop.toFixed(4)}, pasto ${((100 * rested) / seenAt).toFixed(0)}%`);
+  console.log(`  por cima de quem trabalha parado: ${bumped} de ${bodies} corpos`);
+  assert(bumped / bodies < 0.002, `o rebanho passa por cima de quem trabalha parado: ${bumped} de ${bodies}`);
   assert(seenAt * 0.05 > MINUTES * 60 * 5 * 0.6, 'o rebanho em festa quase não aparece');
   assert(plain > 0, 'só há rebanho em festa');
   assert(marching > 200 && rested > 0, 'a fila não marcha e pasta');

@@ -25,6 +25,8 @@ export interface TowHost {
   level(p: Placed): number;
   /** Os canais com caminho de sirga do tabuleiro de agora. */
   chains(): readonly TowChain<Placed>[];
+  /** Há um barco nesse ponto da água? */
+  taken(x: number, z: number): boolean;
 }
 
 /** Linha com o comprimento acumulado e onde cada peça acaba nela. */
@@ -257,6 +259,8 @@ export class TowPath {
   }
 
   private step(t: Tow, dt: number) {
+    // Só aparece com a água livre: nascida onde passa um barco, sairia por dentro dele.
+    if (t.vis === 0 && !t.leaving && this.h.taken(t.x, t.z)) return;
     t.vis = Math.max(0, Math.min(1, t.vis + (t.leaving ? -dt : dt) * 0.7));
     const total = t.water.ends[t.water.ends.length - 1], lead = (s: number, dir: number) => Math.max(0, Math.min(total, s + dir * TOW.rope));
     let go = 0;
