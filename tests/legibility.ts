@@ -181,7 +181,7 @@ console.log(`Cores seguras: ${SAFE_TERRAIN.length} terrenos, ${safeFailed} pares
 // Com as cores seguras, nenhuma cor própria do chão da vila pode cobrir a cor da legenda.
 for (const th of THEMES) {
   const v = withSafeColors(th).villageGround;
-  if (v?.base || v?.yard || v?.path || v?.pave || v?.litter || v?.leaves) {
+  if (v?.yard !== SAFE_TERRAIN[T.Village] || v?.base || v?.path || v?.pave || v?.litter || v?.leaves) {
     safeFailed++;
     console.log(`  ${th.id}: o chão da vila (villageGround) cobre a cor segura`);
   }
