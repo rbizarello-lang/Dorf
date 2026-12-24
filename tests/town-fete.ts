@@ -34,10 +34,10 @@ const feet = new Map(FETE_PARTS.map((k) => {
 }));
 assert(feet.get('guia')!.top > feet.get('vaca')!.top * 1.15, 'a coroa da guia não passa das outras');
 
-function setup(seed: number) {
+function setup(seed: number, tiles = TILES) {
   Math.random = mulberry32(seed * 7919 + 11);
   const game = new Game(seed, { ...DEFAULT_RULES, ...theme.rules, ...modeRules(modeById('zen'), seed) }, []), rnd = mulberry32(seed + 5);
-  while (game.current && game.board.list.length < TILES) {
+  while (game.current && game.board.list.length < tiles) {
     const m = game.bestMove(rnd);
     if (!m) break;
     game.rot = m.rot;
@@ -125,5 +125,16 @@ for (const other of THEMES.filter((t) => !t.fete)) {
   const life = new Life(lib, new THREE.Group());
   life.reset(other);
   assert(!life.town!.fete && !lib.geo('fete:guia'), `${other.id}: festa sem pedir`);
+}
+// Mapa pequeno, em que a festa pode não achar caminho: o lugar guardado para ela volta a ser dos outros, e o prado não fica vazio.
+for (const [seed, tiles] of [[6, 45], [13, 45], [12, 24], [15, 24], [6, 61]]) {
+  const life = setup(seed, tiles), town = life.town!;
+  let first = -1;
+  for (let t = 0; t < 90 && first < 0; t += 0.05) {
+    life.update(0.05, 8);
+    if (town.herds.length) first = t;
+  }
+  console.log(`${tiles} peças, semente ${seed}: ${first < 0 ? 'nenhum rebanho' : `rebanho aos ${first.toFixed(0)} s`}`);
+  assert(first >= 0, `${tiles} peças, semente ${seed}: a festa que não achou caminho deixou o mapa sem rebanho`);
 }
 console.log('town-fete: ok');

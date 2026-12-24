@@ -85,6 +85,10 @@ Padrão ligado onde o tema pede (`Theme.trades` e `Theme.towboat`, na Holanda; `
 - **Rebanho em festa (`Theme.fete`, `fete.ts`, kits em `kits/desalpe.ts`).** Um dos rebanhos em marcha, com lugar guardado entre eles (`Town.muster`): nasce e, enquanto houver escolha, anda em campo aberto, sem lavoura no caminho e com mais prado do que mata e casa. Tem ordem: quem vem depois segue pastando até os da frente passarem pelo ponto onde vai entrar no rastro (`myTurn`), espera a uns passos se não há lugar e contorna os outros. De longe os bichos são desenhados maiores, e a fila se estica junto (`Town.stretch`). Nos Alpes é a désalpe: o pastor de bredzon, a vaca-guia de coroa de flores e sino grande, cinco vacas de grinalda, a mula com o tacho de cobre e os queijos, a moça de saia vermelha e o cão.
 - **Leitura.** A barca, a corda, o caminho e a barca dourada do cortejo se leem na vista de jogo; a carga e as pessoas são detalhe de perto.
 
+### Como os bichos viram (24/12/2026)
+
+`src/render/turning.ts`: `steer(corpo, rumo, passo, dt, agilidade)` é o único jeito de virar um bicho. O giro tem teto (`CURVE`: passo ÷ raio da curva, mais um pouco para quem está parado) e ganha força aos poucos (`spin`). Movimento novo de bicho usa `steer` e anda para onde o corpo aponta; nunca `heading += diferença × k`, que dá meia-volta num estalo quando a diferença é grande. Quem segue em fila passa por `Life.follower`. `tests/turning.ts` cobra o giro nas matrizes dos lotes.
+
 ### Passo natural e leitura de longe (23/12/2026)
 
 Padrão ligado; `?vida=leva3` tira as duas partes. A chave é `easyGait` (`boardClarity.ts`) e chega ao elenco por `Town.easy`.

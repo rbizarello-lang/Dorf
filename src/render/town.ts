@@ -12,6 +12,7 @@ import { DAY, FAIR, hourOf, pickJobs, WINTER_STAY, type Job } from './townDay';
 import type { Trade } from '../themes/types';
 import { STOCK, TRADES, type Stock } from './trade';
 import { gatePoint, WalkGrid, type SpotKind, type WalkGround } from './walkGrid';
+import { spinTo, steer, turn } from './turning';
 
 type V2 = [number, number];
 
@@ -130,6 +131,7 @@ interface Beast {
   y: number;
   z: number;
   heading: number;
+  spin?: number;
   speed: number;
   /** Lugar na fila (distância atrás do pastor e lado), e onde pasta no descanso. */
   back: number;
@@ -142,6 +144,8 @@ interface Beast {
   late: boolean;
   /** Barrado a caminho da fila: entra nela pela saída do pasto, e não muda de ideia no meio. */
   round: boolean;
+  /** Rumo que ele quer tomar. */
+  aim?: number;
   graze: number;
   tint: number;
   beat: number;
@@ -186,12 +190,6 @@ const WAY = { ahead: 0.26, behind: 0.1, room: 0.018, gap: 0.06, most: 0.085 };
 /** Quem ocupa a estrada neste quadro: carro ou figura de fila (`Life.convoys`), com a meia largura e o tamanho da vez. */
 export type Convoy = { x: number; z: number; heading: number; half: number; size: number; moving: boolean };
 
-const turn = (from: number, to: number) => {
-  let d = (to - from) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return d;
-};
 
 export class Town {
   /** Chão de cada peça, posto pelo `World` quando ela é montada ou refeita. */
@@ -942,7 +940,7 @@ export class Town {
     b.x = r[o] + (r[o + 3] - r[o]) * f;
     b.y = r[o + 1] + (r[o + 4] - r[o + 1]) * f;
     b.z = r[o + 2] + (r[o + 5] - r[o + 2]) * f;
-    b.heading += turn(b.heading, Math.atan2(r[o + 5] - r[o + 2], r[o + 3] - r[o])) * (1 - Math.exp(-dt * 6));
+    b.heading += pivot(turn(b.heading, Math.atan2(r[o + 5] - r[o + 2], r[o + 3] - r[o])) * (1 - Math.exp(-dt * 6)), dt);
     return false;
   }
 
@@ -1046,7 +1044,7 @@ export class Town {
     const still = this.easy && (w.talk !== null || w.wait > 0 || w.gaze !== null) && w.phase !== 'casa';
     if (still && (this.tick + Math.floor(w.beat * 7)) % 4 === 0) this.makeWay(w, w.x - Math.sin(w.heading) * w.side, w.z + Math.cos(w.heading) * w.side);
     if (still && w.aside !== null) w.side += (w.aside - w.side) * (1 - Math.exp(-dt * 3));
-    const toward = (x: number, z: number) => (w.heading += turn(w.heading, Math.atan2(z - w.z, x - w.x)) * (1 - Math.exp(-dt * 5)));
+    const toward = (x: number, z: number) => (w.heading += pivot(turn(w.heading, Math.atan2(z - w.z, x - w.x)) * (1 - Math.exp(-dt * 5)), dt));
     if (this.day) {
       if (this.time > w.recall) this.goHome(w);
       if (this.time > w.invite) this.divert(w);
@@ -1309,13 +1307,19 @@ export class Town {
 
   // --- Rebanho ---------------------------------------------------------------------------------------------------------------------
 
+  /** Tentativas da festa que não acharam caminho neste tamanho de mapa. */
+  private barren = { size: 0, tries: 0 };
+
   private muster() {
     const want = Math.min(HERDS_MAX, Math.floor(this.near / HERD_TILES));
     if (this.asleep || !want || this.tick % 20) return;
     const { x, z, r } = this.focus, inSight = (p: Placed) => { const c = hexToWorld(p.q, p.r); return (c.x - x) ** 2 + (c.z - z) ** 2 <= r * r; };
-    // A festa tem lugar guardado: com os outros rebanhos chegando antes e ficando, ela não nasceria.
-    const gala = this.herds.some((e) => e.fete), stage = this.fete && !gala ? this.board!.list.filter((p) => pasture(p) && open(p) && inSight(p)) : [], fete = stage.length > 0;
-    if (!fete && this.herds.length >= (this.fete && !gala && want > 1 ? want - 1 : want)) return;
+    // A festa tem lugar guardado: com os outros rebanhos chegando antes e ficando, ela não nasceria. Num mapa pequeno em que ela não acha
+    // caminho, o lugar volta a ser dos outros até a próxima peça.
+    const size = this.board!.list.length;
+    if (this.barren.size !== size) this.barren = { size, tries: 0 };
+    const gala = !this.fete || this.barren.tries > 5 || this.herds.some((e) => e.fete), stage = !gala ? this.board!.list.filter((p) => pasture(p) && open(p) && inSight(p)) : [], fete = stage.length > 0;
+    if (!fete && this.herds.length >= (!gala && want > 1 ? want - 1 : want)) return;
     const list = fete ? stage : this.board!.list, p = list[Math.floor(Math.random() * list.length)], c = hexToWorld(p.q, p.r);
     if (!inSight(p) || !pasture(p) || this.herds.some((o) => (o.x - c.x) ** 2 + (o.z - c.z) ** 2 < (fete ? 1 : 9))) return;
     const g = this.grid(p);
@@ -1329,7 +1333,10 @@ export class Town {
       fete, tile: p, region, legs: [], goal: at, route: [], cum: [], k: 1, d: 0, end: at, speed: 0.04, x: wx, y: wy, z: wz, heading: 0, stale: false,
       beasts: fete ? FETE.map((e, k) => ({ ...beast(k), ...e })) : Array.from({ length: this.herdSize }, (_, k) => beast(k)), dog: { ...beast(this.herdSize + 1), ...(fete && { back: 0.9 }) }, trail: [{ x: wx, z: wz, s: 0 }], claim: [], wait: 0, vis: 0, leaving: false,
     };
-    if (!this.drive(o)) return;
+    if (!this.drive(o)) {
+      if (fete) this.barren.tries++;
+      return;
+    }
     // Já em marcha quando aparece: a fila está formada.
     for (let s = 0; s < 36; s += 0.25) this.stepHerd(o, 0.25);
     o.vis = 0;
@@ -1383,7 +1390,7 @@ export class Town {
       }
     } else {
       // O pastor espera quem ficou para trás.
-      const gone = o.trail[0].s, lag = Math.max(0, ...o.beasts.map((b) => (b.s === null ? 0 : gone - b.back - b.s))) - this.herdLong * this.herdSize * 0.45;
+      const gone = o.trail[0].s, lag = Math.max(0, ...o.beasts.map((b) => (b.s === null ? 0 : gone - b.back * (o.fete ? this.stretch : 1) - b.s))) - this.herdLong * this.herdSize * 0.45;
       const done = this.follow(o, o.speed * Math.max(0.3, Math.min(1, 1 - lag * 3)) * dt, dt);
       if (done === null) o.leaving = true;
       const t = o.trail[0], d = Math.hypot(t.x - o.x, t.z - o.z);
@@ -1448,8 +1455,10 @@ export class Town {
   /** Na fila: anda pelo rastro do pastor, que é chão livre, tão para o lado quanto cabe ali. */
   private march(o: Herd, b: Beast, s: number, dt: number) {
     // Quem já chegou ao fim do rastro continua até perto do pastor e só então se espalha pelo capim.
-    const k = b.role ? this.stretch : 1, long = this.herdLong * k, want = o.trail[0].s - (b.rest ? 0.2 : b.back * k) - s;
+    const k = o.fete ? this.stretch : 1, long = this.herdLong * k, want = o.trail[0].s - (b.rest ? 0.2 : b.back * k) - s;
     let goal = want < 0.004 ? 0 : Math.min(0.062, o.speed * 0.5 + want * 0.5);
+    // De costas para o caminho (acabou de entrar na fila), ele vira antes de ganhar passo.
+    goal *= 0.15 + 0.85 * Math.max(0, Math.cos(turn(b.heading, b.aim ?? b.heading)));
     // Ninguém sobe em cima de quem vai na frente: na passagem estreita a fila se estica.
     for (const e of o.beasts) if (e !== b && e.s !== null && Math.abs(e.off - b.off) < 0.034 * (b.role ? 1.1 * k : 1)) {
       const far = e.s - s;
@@ -1468,7 +1477,9 @@ export class Town {
     b.off += Math.max(-pace * dt, Math.min(pace * dt, to - b.off)) * Math.min(1, b.speed / 0.02);
     // Ao entrar na fila e onde o rastro dobra em bico, ele chega ao ponto andando, sem tranco.
     const dx = at.x - at.uz * b.off - b.x, dz = at.z + at.ux * b.off - b.z, d = Math.hypot(dx, dz), f = Math.min(1, (Math.max(0.03, b.speed) * 1.7 * dt) / (d || 1));
-    if (b.speed > 0.004 && d > 1e-6) b.heading += turn(b.heading, Math.atan2(dz, dx)) * (1 - Math.exp(-dt * 3.5));
+    // Olha para onde o rastro vai, um corpo adiante: assim a curva começa antes do bico.
+    b.aim = Math.atan2(next.z + next.ux * b.off - b.z, next.x - next.uz * b.off - b.x);
+    steer(b, b.aim, b.speed, dt, b === o.dog ? 1.6 : 1);
     b.x += dx * f;
     b.z += dz * f;
   }
@@ -1493,7 +1504,7 @@ export class Town {
   /** Solto: vai ao lugar de pastar, ou do pasto à fila quando chega a vez dele. */
   private roam(o: Herd, b: Beast, dt: number) {
     // Se o pastor parou antes da vez dele (anoiteceu), ainda vai pela fila: em linha reta haveria casa e rio no meio.
-    const gone = o.trail[0].s, off = o.wait > 0 ? b.late : gone > b.back * (b.role ? this.stretch : 1) && (!b.role || b.s !== null || this.myTurn(o, b));
+    const gone = o.trail[0].s, off = o.wait > 0 ? b.late : gone > b.back * (o.fete ? this.stretch : 1) && (!b.role || b.s !== null || this.myTurn(o, b));
     if (b.s !== null) (b.s = null), (b.stuck = 0);
     let to: V2 = b.rest ?? [b.x, b.z], busy = false;
     if (off) {
@@ -1527,7 +1538,7 @@ export class Town {
     }
     const dx = to[0] - b.x, dz = to[1] - b.z, d = Math.hypot(dx, dz), goal = d < (busy ? 0.065 * this.stretch : 0.012) ? 0 : Math.min(off ? 0.055 : 0.04, 0.014 + d * 0.4);
     b.speed += (goal - b.speed) * (1 - Math.exp(-dt * 2.5));
-    if (b.speed <= 0.004 || d < 1e-4) return;
+    if (b.speed <= 0.004 || d < 1e-4) return spinTo(b, 0, dt);
     // Contorna os outros: o rumo se afasta de quem está perto.
     let ux = dx / d, uz = dz / d;
     if (b.role) {
@@ -1544,8 +1555,11 @@ export class Town {
       ux /= l;
       uz /= l;
     }
-    b.heading += turn(b.heading, Math.atan2(uz, ux)) * (1 - Math.exp(-dt * 3.5));
-    const m = Math.min(d, b.speed * dt), nx = b.x + ux * m, nz = b.z + uz * m;
+    // Anda para onde o corpo aponta, em curva; de costas para o lugar, quase para até virar, senão ficaria rodando em volta dele.
+    const faces = steer(b, Math.atan2(uz, ux), b.speed, dt, b === o.dog ? 1.6 : 1), m = Math.min(d, b.speed * (0.12 + 0.88 * faces * faces) * dt);
+    const hx = Math.cos(b.heading), hz = Math.sin(b.heading), ahead = b.stuck <= 0 && this.clear2(b.x + hx * (m + 0.02), b.z + hz * (m + 0.02));
+    if (ahead) [ux, uz] = [hx, hz];
+    const nx = b.x + ux * m, nz = b.z + uz * m;
     // Desvia do que está no meio: tenta um eixo de cada vez; preso por muito tempo, passa.
     const here = b.stuck > 4 || !this.clear2(b.x, b.z), free = (x: number, z: number) => here || (this.clear2(x, z) && this.clear2(x + ux * 0.012, z + uz * 0.012));
     if (free(nx, nz)) [b.x, b.z, b.stuck] = [nx, nz, Math.max(0, b.stuck - dt * 0.5)];
@@ -1580,7 +1594,9 @@ export class Town {
   }
 }
 
-/** Prado de verdade: capim em duas bordas ou mais. */
+/** Gente vira depressa, mas não num estalo: meia-volta em cerca de um segundo. */
+const pivot = (by: number, dt: number) => Math.max(-3.2 * dt, Math.min(3.2 * dt, by));
 /** Peça de campo aberto: sem lavoura, e com mais prado do que mata e casa. */
 const open = (p: Placed) => !p.edges.includes(T.Field) && p.edges.filter((t) => t === T.Grass).length > p.edges.filter((t) => t === T.Forest || t === T.Village).length;
+/** Prado de verdade: capim em duas bordas ou mais. */
 const pasture = (p: Placed) => p.edges.filter((t) => t === T.Grass).length >= 2;

@@ -253,7 +253,7 @@ export class TowPath {
     t.hz = q.z;
     const mx = q.x - ox, mz = q.z - oz;
     const to = dt === Infinity ? q.heading + (t.dir < 0 ? Math.PI : 0) : Math.hypot(mx, mz) > dt * 0.004 ? Math.atan2(mz, mx) : t.hHeading;
-    t.hHeading += turn(t.hHeading, to) * ease(3);
+    t.hHeading += Math.max(-1.3 * dt, Math.min(1.3 * dt, turn(t.hHeading, to) * ease(3)));
   }
 
   private step(t: Tow, dt: number) {

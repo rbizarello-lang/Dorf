@@ -107,6 +107,7 @@ src/render/
   walkGrid.ts    por onde se anda em cada peça: grade de 0,05 com casas, troncos, cercas, morros e água fechados, regiões ligadas e o caminho mais barato entre dois pontos
   traffic.ts     destino de barcos e veículos pela rede de rio ou de estrada
   trade.ts       ofícios em cadeia (tabuleiro vivo, leva 3): que trabalho rende que carga, para que oficina vai, e como o monte se empilha
+  turning.ts     como um corpo vira: giro com teto, que cresce com o passo (`steer`, `spinTo`); bicho, cão e quem segue nas filas
   tow.ts         a barca puxada a cavalo: percurso no meio do rio e na margem, paradas, volta e corda (a regra dos canais em `core/towpath.ts`)
   fete.ts        o rebanho em festa (tabuleiro vivo, leva 3): quem vai na fila, a que distância do pastor e de que lado
   parade.ts      o cortejo (tabuleiro vivo, leva 3): de que templo sai, por onde passa a fila larga, marcha, parada na margem e volta
@@ -169,6 +170,7 @@ tests/passagem.ts   a passagem entre dia e noite no `SkyDriver` de verdade, nos 
 tests/luzes.ts      luz de rua por tema (`Theme.streetLight`): cada forma monta, fica de pé, tem chama ou vidro que acende e cabe em 180 triângulos; com a chave de antes a peça sai sem luz de rua, e com ela o chão, a água e o resto da decoração não mudam (só o poste genérico sai); as luzes são as mesmas em todas as camadas dos detalhes, ficam dentro da peça, fora das casas e afastadas entre si, só em peça com vila (ou com estrada, nos temas de `roadLamps`), e em média perto de uma por peça de vila
 tests/town-trade.ts a barca puxada a cavalo e os ofícios em cadeia: a regra dos canais contra um oráculo por inundação, o caminho em terra e casado nas emendas, a barca na água e o cavalo na margem sem salto, a carga que sai, chega e é vendida, e a figura que a câmera segue
 tests/town-parade.ts o cortejo do Egito: o caminho acaba na margem, a barca fica sobre os carregadores, ninguém salta, anda na água ou atravessa coisas, a rua para e olha, de noite e na chuva ele se recolhe, e os outros temas não o têm
+tests/turning.ts     nenhum bicho dá meia-volta num estalo: o giro de cada figura nas matrizes dos lotes, o pasto vivo e o susto
 tests/town-gait.ts   o passo natural: a mesma partida com e sem ele, contando quem se atravessa, os trancos, as chegadas e os rebanhos que se cruzam
 tests/town-fete.ts   a désalpe dos Alpes: um rebanho em festa por vez, a guia na frente e a mula e a moça atrás das vacas, sem salto nem um dentro do outro, de perto e de longe, e os outros temas sem ela
 tests/town-drove.ts  a tropa do Brasil, a caravana da Capadócia e o cortejo do Oriente (uma parte cada): fila inteira sobre a estrada, na distância certa, sem salto nem carro atravessado, que cresce peça a peça e fica uma só quando duas estradas se juntam, e os outros temas sem ela

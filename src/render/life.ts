@@ -24,6 +24,7 @@ import { HALO_R, makeHalo } from './beam';
 import { SHOULDER, TRAY } from './kits/carga';
 import { pile, TRADES } from './trade';
 import { CAST_MAX, type Convoy, Town, TOWN_KITS } from './town';
+import { spinTo, steer } from './turning';
 import type { TowChain } from '../core/towpath';
 import { TowPath } from './tow';
 import { BARQUE_BACK, FILE, PARADE, Procession } from './parade';
@@ -190,7 +191,9 @@ export class AnimPool {
     if (this.gait) {
       const size = Math.hypot(e[0], e[2]) || 1, d = Math.hypot(e[12] - a[o + 12], e[14] - a[o + 14]);
       // Salto de lugar (o lote mudou de dono, a rota recomeçou) não é passo.
-      const went = d < 0.12 && i < this.count ? d / size : 0;
+      let went = d < 0.12 && i < this.count ? d / size : 0;
+      // Quem vira troca as patas, mesmo sem sair do lugar.
+      if (went < 0.12 && i < this.count && 'swing' in this.gait) went += Math.abs(Math.atan2(e[2] * a[o] - e[0] * a[o + 2], e[0] * a[o] + e[2] * a[o + 2])) * 0.03;
       // Cada um começa num ponto do passo: com todos no mesmo, quem sai junto marcha em coro.
       this.walked[i] = (this.walked[i] ?? ('leg' in this.gait ? Math.random() * this.gait.stride : 0)) + went;
       if ('radius' in this.gait) step = this.walked[i] / this.gait.radius;
@@ -331,6 +334,9 @@ interface Animal {
   /** Assustou-se com uma peça que pousou: foge do ponto por estes segundos. */
   fright?: { x: number; z: number; t: number };
   returning?: boolean;
+  spin?: number;
+  /** No pasto cercado: os próximos passos, que ele escolhe quando acaba de pastar, e por quanto tempo ainda os procura. */
+  next?: { x: number; z: number; aim: number; t: number };
   /** Peça (chave) que pôs este item: refazer a peça troca os dela (`dropOwner`). */
   owner?: number;
   /** Pool do bicho: 'animal' (o do pasto do tema) ou `fauna:<kind>` (Theme.fauna). */
@@ -478,6 +484,9 @@ const SCARE_NEAR = 1.2;
 
 interface Mover {
   boat: boolean;
+  spin?: number;
+  /** O rumo de cada um que vem no rastro dele (`follower`). */
+  tail?: { heading: number; spin?: number }[];
   /** Aldeão a pé na estrada (anda na beira, devagar), com a cor da camisa. */
   folk?: boolean;
   shirt?: THREE.Color;
@@ -981,6 +990,19 @@ export class Life {
     this.animals.push({ arc, facing, key, when, vis: outIn(when, this.phase) ? 1 : 0, x: p.x, z: p.z, y: p.y, hx: p.x, hz: p.z, heading: facing === undefined ? (turn + 1) * Math.PI : facing + turn * arc!, speed: 0, pause: Math.random() * 3, s, reach, color: color.clone(), phase: Math.random() * 6, owner: this.owner });
   }
 
+  /** Os próximos passos de um bicho cercado: um lugar do palmo dele, de preferência adiante, e o rumo em que vai parar. */
+  private graspNext(a: Animal) {
+    let best = { x: a.x, z: a.z, aim: a.heading, t: 9 }, least = Infinity;
+    for (let k = 0; k < 3; k++) {
+      const turn = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * HERD_RADIUS * 0.9, x = a.hx + Math.cos(turn) * r, z = a.hz + Math.sin(turn) * r;
+      let aim = Math.atan2(z - a.z, x - a.x);
+      if (a.arc !== undefined && a.facing !== undefined) aim = a.facing + THREE.MathUtils.clamp(angleDiff(a.facing, aim), -a.arc, a.arc);
+      const off = Math.abs(angleDiff(a.heading, aim));
+      if (off < least) (least = off), (best = { x, z, aim, t: 9 });
+    }
+    return best;
+  }
+
   addWorker(key: string, world: THREE.Matrix4, color: THREE.Color, anim: 'chop' | 'tend' | 'carry') {
     if (key !== 'folk:axe' && key !== 'folk:hoe' && key !== 'folk:sack') return;
     if (this.folkCount() >= FOLK_MAX || !this.pool(key)) return;
@@ -1336,7 +1358,11 @@ export class Life {
     this.pathPos(m, Math.min(m.t + 0.02, 1), ahead);
     if (Math.hypot(ahead.x - pos.x, ahead.z - pos.z) > 1e-5) m.aim = Math.atan2(ahead.z - pos.z, ahead.x - pos.x);
     // Com destino, o casco e a carroça giram devagar para o rumo da via; o trem segue o trilho.
-    if (this.town && (m.boat || !this.onRails())) m.heading += angleDiff(m.heading, m.aim) * (1 - Math.exp(-dt * (m.boat ? 1.8 : 3.2)));
+    if (this.town && (m.boat || !this.onRails())) {
+      // Na meia-volta ele cruza a via em arco, para o lado da mão nova.
+      const off = angleDiff(m.heading, m.aim), way = Math.abs(off) > 2.4 && !m.boat ? (m.side < 0 ? -Math.abs(off) : Math.abs(off)) : off, most = m.boat ? 0.9 : 1.15;
+      spinTo(m, THREE.MathUtils.clamp(way * (m.boat ? 1.5 : 2.4), -most, most), dt);
+    }
     else m.heading = m.aim;
     m.jx *= Math.exp(-dt * 1.2);
     m.jz *= Math.exp(-dt * 1.2);
@@ -1471,7 +1497,7 @@ export class Life {
       // Na volta o casco gira antes de ganhar passo; perto da parada, freia.
       const at = m.b < 0 ? 1 : m.stop === 'ponta' ? TIP : 0.5;
       const off = Math.abs(angleDiff(m.heading, m.aim)), brake = m.stop ? Math.min(1, 0.12 + (Math.abs(at - m.t) * m.len) / 0.16) : 1;
-      m.pace += (Math.min(clear, brake, off > 0.6 ? 0.25 : 1) - m.pace) * (1 - Math.exp(-dt * 2.2));
+      m.pace += (Math.min(clear, brake, off > 0.6 ? (m.boat ? 0.25 : 0.1) : 1) - m.pace) * (1 - Math.exp(-dt * 2.2));
       const step = (m.speed * m.pace * dt) / m.len;
       if (m.stop && m.t <= at && m.t + step >= at - 1e-4) {
         m.t = at;
@@ -1496,7 +1522,8 @@ export class Life {
     const drove = !m.boat && !m.drove && !train && this.movers.some((o) => o.drove?.at.some((p) => Math.abs(p.x - m.x) < 0.6 && Math.abs(p.z - m.z) < 0.6));
     if (drove) lane = LANE.drove;
     // Quem está parado, devagar ou à espera de dar a volta também abre passagem para elas.
-    m.side += (lane - m.side) * (1 - Math.exp(-dt * Math.max(m.pace, by || drove ? 0.4 : 0) * 1.4));
+    const turning = !m.boat && !train && m.wait <= 0 && Math.abs(angleDiff(m.heading, m.aim)) > 0.6;
+    m.side += (lane - m.side) * (1 - Math.exp(-dt * Math.max(m.pace, turning ? 0.7 : by || drove ? 0.4 : 0) * 1.4));
   }
 
   /** Fim da festa dos moinhos (tempo do mundo); antes disso as pás marcadas ficam paradas na posição de alegria. */
@@ -1577,7 +1604,7 @@ export class Life {
         const i = used.get(a.key) ?? 0;
         const dairy = !!ap.mesh.geometry.userData.herd;
         const pen = dairy || (ap.figure && a.key === 'animal');
-        const oldX = a.x, oldZ = a.z;
+        const small = a.key === 'yard:hen', oldX = a.x, oldZ = a.z;
         // A galinha corre da frente de quem passa.
         const crowd = this.town && a.key === 'yard:hen' && this.folkNear ? this.town.passing(a.x, a.z, 0.06) : null;
         if (a.fright && (a.fright.t -= dt) <= 0) a.fright = undefined;
@@ -1588,22 +1615,34 @@ export class Life {
           a.speed = crowd ? 0.075 : 0.05 * Math.min(1, a.reach);
           let away = Math.atan2(a.z - scare.z, a.x - scare.x);
           if (crowd) away = crowd.heading + (angleDiff(crowd.heading, away) < 0 ? -1.2 : 1.2);
-          a.heading += angleDiff(a.heading, away) * Math.min(1, dt * 8);
+          // Sai correndo em curva: de costas para o susto parte logo, de frente vira primeiro.
+          a.speed *= 0.2 + 0.8 * steer(a, away, a.speed, dt, small ? 3 : 1.8);
+          a.next = undefined;
         } else if (a.pause > 0) {
           a.pause -= dt;
           a.speed = Math.max(0, a.speed - dt * 0.1);
+          spinTo(a, 0, dt);
+        } else if (pen) {
+          // Cercado, com um palmo de chão: troca de lugar em poucos passos, vira devagar para onde vai e volta a pastar.
+          const n = (a.next ??= this.graspNext(a)), dx = n.x - a.x, dz = n.z - a.z, d = Math.hypot(dx, dz);
+          const faces = steer(a, n.aim, 0, dt);
+          a.speed += ((d > 0.0015 && dx * Math.cos(a.heading) + dz * Math.sin(a.heading) > 0 ? 0.025 * a.reach * faces ** 4 : 0) - a.speed) * (1 - Math.exp(-dt * 4));
+          n.t -= dt;
+          if (n.t <= 0 || (faces > 0.995 && a.speed < 0.0008 && n.t < 6)) (a.next = undefined), (a.pause = 3 + Math.random() * 6);
         } else {
           a.speed = Math.min(0.025 * a.reach, a.speed + dt * 0.05);
           const dx = a.hx - a.x, dz = a.hz - a.z;
-          const turnAt = pen ? Math.min(HERD_RADIUS * 0.55, 0.07 * a.reach) : 0.07 * a.reach;
-          // Continua a volta até o miolo, para não ficar girando na linha de retorno.
-          const dist2 = dx * dx + dz * dz;
-          if (pen) a.returning = dist2 > (a.returning ? turnAt * 0.4 : turnAt) ** 2;
-          if (pen ? a.returning : dist2 > turnAt ** 2) a.heading += angleDiff(a.heading, Math.atan2(dz, dx)) * Math.min(1, dt * (pen ? 3 : 2));
-          else a.heading += (Math.random() - 0.5) * dt * 2;
+          // Começa a volta antes da beira, porque a curva é larga, e a leva até o miolo, para não ficar rodando na linha de retorno.
+          const turnAt = 0.05 * a.reach, dist2 = dx * dx + dz * dz, nimble = small ? 2 : 1;
+          a.returning = dist2 > (a.returning ? turnAt * 0.4 : turnAt) ** 2;
+          if (a.returning) a.speed *= 1 - 0.6 * dt * (1 - steer(a, Math.atan2(dz, dx), a.speed, dt, nimble));
+          else spinTo(a, 0.35 * Math.sin(this.time * 0.37 + a.phase * 5) * nimble, dt);
           if (Math.random() < dt * 0.35) a.pause = 1 + Math.random() * 3.5;
         }
-        if (a.arc !== undefined && a.facing !== undefined) a.heading = a.facing + THREE.MathUtils.clamp(angleDiff(a.facing, a.heading), -a.arc, a.arc);
+        if (a.arc !== undefined && a.facing !== undefined) {
+          const off = angleDiff(a.facing, a.heading);
+          if (Math.abs(off) > a.arc) (a.heading = a.facing + Math.sign(off) * a.arc), (a.spin = 0);
+        }
         a.x += Math.cos(a.heading) * a.speed * dt;
         a.z += Math.sin(a.heading) * a.speed * dt;
         if (pen) {
@@ -1656,7 +1695,7 @@ export class Life {
       this.town.asleep = this.night > 0.6;
       this.town.dark = this.night > 0.25;
       this.town.lamps = this.watch;
-      this.town.stretch = 1 + (this.grow(BEAST_GROW) - 1) * 0.5;
+      this.town.stretch = 1 + (this.grow(BEAST_GROW) - 1) * 0.6;
       if (easyGait) this.town.convoy = this.folkNear ? this.convoys() : [];
       this.town.update(dt, this.focus.x, this.focus.z, this.focus.dist, this.folkNear);
     }
@@ -2205,6 +2244,16 @@ export class Life {
     return f ? { x: f.cx, z: f.cz } : null;
   }
 
+  /** Os pastos cercados, do mais cheio para o mais vazio (`__pasto`). */
+  pastures() {
+    const pen = this.animals.filter((a) => a.key === 'animal'), at = new Map<number | undefined, { x: number; z: number; n: number }>();
+    for (const a of pen) {
+      const o = at.get(a.owner) ?? { x: 0, z: 0, n: 0 };
+      at.set(a.owner, { x: o.x + a.hx, z: o.z + a.hz, n: o.n + 1 });
+    }
+    return [...at.values()].map((o) => ({ x: o.x / o.n, z: o.z / o.n, n: o.n })).sort((a, b) => b.n - a.n);
+  }
+
   /** Posição do i-ésimo bicho da fauna do tema (`Theme.fauna`) à vista, com o kit dele (capturas). */
   faunaPos(i: number): { x: number; z: number; key: string } | null {
     const list = this.animals.filter((a) => a.key.startsWith('fauna:') && a.vis > 0.5);
@@ -2231,7 +2280,7 @@ export class Life {
     if (!this.town?.day) return;
     this.town.notice(x, z, joy);
     this.town.landed(p);
-    for (const a of this.animals) if (Math.hypot(a.x - x, a.z - z) < SCARE_NEAR) a.fright = { x, z, t: 0.7 + Math.random() * 0.8 };
+    for (const a of this.animals) if (Math.hypot(a.x - x, a.z - z) < SCARE_NEAR) a.fright = { x, z, t: 1.1 + Math.random() * 1.1 };
   }
 
   /** A figura à vista mais perto de um ponto da tela (`far` dá a distância em pixels de um ponto do mundo): quem é e onde está agora. */
@@ -2534,7 +2583,7 @@ export class Life {
         }
       }
       for (let k = 1; k <= cars; k++) {
-        const p = trailAt(m, train ? train[k - 1] * cs : spacing * k);
+        const far = train ? train[k - 1] * cs : spacing * k, p = this.onRails() ? trailAt(m, far) : this.follower(m, k - 1, far, dt);
         if (!p) break;
         q4.setFromAxisAngle(UP, -p.heading);
         const b2 = train ? 0 : th.vehicle === 'caravan' || th.vehicle === 'oxcart' ? Math.abs(Math.sin(this.time * 7 + k)) * 0.004 : 0;
@@ -2579,6 +2628,17 @@ export class Life {
     return true;
   }
 
+  /** Quem segue no rastro de `m`, a `d` dele: o corpo se alinha com o trecho em que pisa e vira na curva com o próprio peso, sem copiar o bico. */
+  private follower(m: Mover, k: number, d: number, dt: number) {
+    const p = trailAt(m, d);
+    if (!p) return null;
+    const a = trailAt(m, Math.max(0, d - 0.035)), b = trailAt(m, d + 0.035);
+    const to = a && b && Math.hypot(a.x - b.x, a.z - b.z) > 0.01 ? Math.atan2(a.z - b.z, a.x - b.x) : p.heading;
+    const f = ((m.tail ??= [])[k] ??= { heading: to });
+    spinTo(f, THREE.MathUtils.clamp(angleDiff(f.heading, to) * 3, -1.15, 1.15), dt, 2);
+    return { x: p.x, z: p.z, heading: f.heading };
+  }
+
   /** A tropa: a madrinha no lugar do veículo e, no rastro dela, as mulas em fila e o arrieiro. */
   private drawDrove(m: Mover, o: NonNullable<Mover['drove']>, dt: number, roadY: number, size: number, used: Record<DrovePart, number>) {
     o.vis = Math.max(0, Math.min(1, o.vis + (o.leaving ? -dt : dt) / 1.5));
@@ -2586,9 +2646,10 @@ export class Life {
     // A estrada cresceu: em marcha, o arrieiro se atrasa aos poucos e, no vão que ele abre, entra mais uma mula.
     if (o.long < o.most && m.wait <= 0 && trailAt(m, (o.long + 1.1) * DROVE.gap * size)) o.long = Math.min(o.most, o.long + m.pace * dt * DROVE.join);
     const mules = Math.floor(o.long + 1e-6);
+    let k0 = 0;
     o.at.length = 0;
     const put = (part: DrovePart, d: number, k: number, coat: THREE.Color) => {
-      const p = d ? trailAt(m, d * DROVE.gap * size) : m;
+      const p = d ? this.follower(m, k0++, d * DROVE.gap * size, dt) : m;
       if (!p) return false;
       o.at.push({ x: p.x, z: p.z, heading: p.heading });
       q4.setFromAxisAngle(UP, -p.heading);

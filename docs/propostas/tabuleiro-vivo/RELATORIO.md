@@ -229,6 +229,27 @@ Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a versão d
 
 Capturas: `__tropa(0, 2)`, com `?theme=inverno&seed=3&stress=90`.
 
+## Animais que viram em curva (pedido do Roger, 24/12/2026)
+
+O Roger viu bichos girando 180 graus de repente. Medido nas matrizes dos lotes, na versão publicada (100 peças, dois minutos, sete temas): cada bicho do pasto dava de 6 a 13 meias-voltas por minuto (120° ou mais em até 1,5 s), a até 595° por segundo e quase sem sair do lugar; os rebanhos em marcha, 0,5 por minuto; as mulas, renas e camelos dobravam 90° num quadro só; bois e cavalos de carroça, 2 a 3 meias-voltas por minuto. O passo natural (`easyGait`) só tinha cuidado da gente.
+
+**A causa:** toda virada era "chegue ao rumo novo em um terço de segundo", sem teto de velocidade, e o corpo girava em volta do próprio eixo. No pasto cercado, onde o bicho tem um palmo de chão, ele chegava à beira e voltava a toda hora.
+
+**O que mudou:**
+
+- `turning.ts` (`steer`, `spinTo`): o giro tem teto, que cresce com o passo, e ganha e perde força aos poucos. Meia-volta parado leva uns 6 s; andando, uns 3, em curva.
+- Pasto: o bicho pasta, escolhe um lugar perto, de preferência adiante, vira devagar, dá uns passos e volta a pastar. A fauna solta anda em curva larga. Quem vira parado troca as patas.
+- Rebanho em marcha, cão e pastor: olham para onde o rastro vai, um corpo adiante, e no pasto andam para onde o corpo aponta.
+- Estrada: quem puxa faz a meia-volta em arco, de uma mão para a outra; quem segue (mula, rena, camelo, carroça) se alinha com o trecho em que pisa. O trem continua no trilho e vira na estação, como antes.
+- Susto: quem está de frente para a peça que pousou vira primeiro e corre depois.
+- Gente: meia-volta em cerca de um segundo, e não num estalo.
+
+**Conferido:** `tests/turning.ts` (novo) lê as matrizes dos lotes. Na versão de antes ele conta 569 meias-voltas bruscas no pasto da Holanda em 90 s; agora, nenhuma, no gado, na fauna, nas filas e nas carroças dos nove temas, e o giro mais rápido do gado é de 84° por segundo. O cão do pastor, mais ágil, ainda se vira em pouco mais de um segundo de vez em quando. Cobra também que o pasto siga vivo: todos trocam de lugar e pastam cerca de metade do tempo.
+
+O cortejo do Egito tinha um defeito que apareceu aqui: em algumas rotas, qualquer peça nova o fazia sumir, porque a linha do caminho roça a quina de uma célula fechada. `Step.brushed` guarda isso no traçado.
+
+**Fora:** a locomotiva inverte o sentido num quadro na ponta da linha. Não há chave de volta: é conserto. Captura: `__pasto(i, zoom)`.
+
 ## Leva 3, Alpes
 
 ### O que mudou
@@ -236,12 +257,12 @@ Capturas: `__tropa(0, 2)`, com `?theme=inverno&seed=3&stress=90`.
 - **Désalpe** (`Theme.fete`, `fete.ts`, `kits/desalpe.ts`): a descida das vacas enfeitadas. O trem dos Alpes ocupa a borda da estrada, então a fila de carga dos outros temas não serve ali; a cena sai do rebanho em marcha. Um dos rebanhos, um por vez no mapa, vai em ordem: o pastor de bredzon, a vaca-guia de coroa de flores, fitas e sino grande, cinco vacas de grinalda e sino menor, a mula com o tacho de cobre emborcado e os queijos, a moça de saia vermelha com a cesta de flores, e o cão. Pastam e marcham como os outros rebanhos, e à noite deitam.
 - **Ordem na saída do pasto**: quem vem depois segue pastando até os da frente passarem, entra na fila só quando há lugar e contorna os outros. Na primeira versão, sem isso, a guia ficava atrás de alguma vaca em 44% da marcha.
 - **Fila que se estica de longe**: os bichos são desenhados maiores com a câmera afastada, e com a distância fixa um entrava no outro em 17% das medidas.
-- **Caminho à vista**: a festa nasce e, enquanto houver escolha, anda em campo aberto, fora da lavoura alta, da mata e do meio das casas. Ela tem lugar guardado entre os rebanhos: no mapa grande os outros chegavam antes, ocupavam as vagas e ela não nascia.
+- **Caminho à vista**: a festa nasce e, enquanto houver escolha, anda em campo aberto, fora da lavoura alta, da mata e do meio das casas. Ela tem lugar guardado entre os rebanhos: no mapa grande os outros chegavam antes, ocupavam as vagas e ela não nascia. No mapa pequeno em que ela não acha caminho, o lugar volta a ser dos outros até a próxima peça.
 - A primeira coroa da guia era um pinheirinho com flores, como em algumas fotografias, e lia como árvore de Natal. Virou um leque de flores, de chifre a chifre.
 
 ### Como foi conferido
 
-`tests/town-fete.ts` (novo): cinco partidas de 100 peças, 4 minutos cada, com a câmera perto e longe. A fila está na ordem em 100% da marcha, um corpo entra no outro em 0,7% das medidas de perto e 2,1% de longe (limites de 1,5% e 5%), ninguém salta de lugar, há um só rebanho em festa por vez e ele está em cena quase o tempo todo. Os corpos são medidos nos vértices dos kits na altura das pernas e nas matrizes dos lotes, não pela conta do jogo. Nos outros temas nada muda.
+`tests/town-fete.ts` (novo): cinco partidas de 100 peças, 4 minutos cada, com a câmera perto e longe. A fila está na ordem em 100% da marcha, um corpo entra no outro em 0,7% das medidas de perto e 2,9% de longe (limites de 1,5% e 5%), ninguém salta de lugar, há um só rebanho em festa por vez e ele está em cena quase o tempo todo. Os corpos são medidos nos vértices dos kits na altura das pernas e nas matrizes dos lotes, não pela conta do jogo. Nos outros temas nada muda.
 
 Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `c90ac55b`): no mapa inteiro, 10 draw calls e +0,1% de triângulos; de perto, junto do rebanho, de 5 a 10 draw calls e +0,2%.
 
