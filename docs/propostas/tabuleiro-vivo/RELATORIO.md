@@ -211,18 +211,18 @@ Ficou de fora: a gente ainda atravessa a estrada sem olhar para a carroça; gest
 
 - **Raide dos sámi** (`Theme.drove`, `kind: 'renas'`, `kits/raide.ts`): a fila de renas da mudança de inverno. O guia vai a pé, de cajado, e puxa a primeira pela corda; atrás vêm, uma de cada vez, a rena de arreio bordado e o pulka, o trenó em forma de canoa, com a carga sob peles; e fecha a fila uma rena que puxa um esquiador. Rena e trenó ocupam lugares separados na fila, então o conjunto dobra na curva sem código novo.
 - **Pórtico de dragões**: as duas tábuas inclinadas desciam para o meio do vão, soltas, na altura da galhada. Viraram mãos-francesas, do poste à travessa.
-- **Passagem da gente, de longe**: o espaço que os moradores abrem agora cresce com as figuras (`Convoy.size`).
+- **Passagem da gente**: o espaço que os moradores abrem, e o quanto podem se afastar, crescem com as figuras de longe (`Convoy.size`). Quem está atravessado na faixa quando a fila chega acaba de atravessar, em vez de ficar parado; e onde não há chão livre para a folga inteira a pessoa se encolhe na beira.
 - **Cortejo do daimiô**: o guarda-sol baixou 0,002. O teste comparava a altura das figuras com o vão do portal sem somar a altura da estrada nem a base do portal; agora soma, e vale também para as renas.
 
 ### Como foi conferido
 
-`tests/town-drove.ts` ganhou a parte `inverno` e passou a medir a gente por dentro da fila também com a câmera longe: 6,5% no Inverno, 2,2% no Oriente e 4,8% na Capadócia (o teste cobra menos de 8%).
+`tests/town-drove.ts` ganhou a parte `inverno` e passou a medir a gente por dentro da fila também com a câmera longe, em conta separada e com o mesmo limite de 8%. De perto e de longe: Inverno 2,9% e 6,0%, Oriente 3,3% e 7,1%, Brasil 3,7% e 2,8%, Capadócia 4,2% e 6,0%. Antes dos dois últimos acertos da passagem, o Inverno dava 11,4% de longe. O número varia com o sorteio: em três partidas mais compridas só de longe, deu de 5,5% a 9,3%.
 
 Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a versão do PR #333): de perto, 10 draw calls e +1,3% de triângulos; no mapa inteiro, 8 draw calls e +0,3%.
 
 ### O que ficou de fora
 
-- Em 0,43% das medidas uma figura passa rente a um de dois pinheiros plantados perto da curva (o teste aceita até 1%).
+- Em 0,52% das medidas uma figura passa rente a um de dois pinheiros plantados perto da curva (o teste aceita até 1%).
 - Junto do pórtico, onde a passagem é estreita, ainda se vê morador encostar num trenó.
 - De longe as figuras crescem, e a galhada entra na travessa do pórtico.
 - Não foi medido em placa de vídeo (`vida=leva2` do `ROTEIRO-RTX.md`).
