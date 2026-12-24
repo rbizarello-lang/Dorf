@@ -1444,7 +1444,8 @@ export class Life {
     const out: Convoy[] = [];
     for (const m of this.movers) {
       if (m.boat || m.folk) continue;
-      const moving = m.pace > 0.1;
+      // No meio da meia-volta ele mal avança, mas varre a estrada: ninguém passa pelo vão.
+      const moving = m.pace > 0.1 || Math.abs(m.spin ?? 0) > 0.2;
       if (m.drove) for (const { x, z, heading } of m.drove.at) out.push({ x, z, heading, half: 0.03 * m.drove.size, size: m.drove.size, moving });
       else for (let d = 0; d <= this.cartTail; d += 0.1) {
         const p = d ? trailAt(m, d * this.cartSize) : m;

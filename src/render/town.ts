@@ -998,8 +998,10 @@ export class Town {
         continue;
       }
       if (Math.abs(lat) > need + 0.02 || Math.abs(ahead) >= near) continue;
-      // Sem chão livre para a folga inteira, de um lado nem do outro, a pessoa ao menos se encolhe na beira.
-      for (const room of lat < 0 ? [-need, need, -need * 0.7, need * 0.7] : [need, -need, need * 0.7, -need * 0.7]) {
+      // Sem chão livre para a folga inteira, a pessoa ao menos se encolhe na beira. Quem já está de um lado se encolhe ali antes de
+      // atravessar para o outro: iria por dentro da fila.
+      const on = lat < 0 ? -need : need;
+      for (const room of Math.abs(lat) > need * 0.35 ? [on, on * 0.7, -on, -on * 0.7] : [on, -on, on * 0.7, -on * 0.7]) {
         const at = w.side + (room - lat) / along;
         if (Math.abs(at) > most || !this.clear2(w.x - s * at, w.z + c * at)) continue;
         near = Math.abs(ahead);
