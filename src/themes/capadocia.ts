@@ -14,6 +14,7 @@ import type { Theme } from './types';
 // A cor de antes da leva 6 do estudo visual, quando casa, chão da vila, falésia e deserto eram o mesmo rosa-bege;
 // `?tom=base` a devolve (`restoreTones`).
 const TOM_BEFORE: Partial<Theme> = {
+  fieldRows: undefined,
   bg: '#ead8c4',
   voidFill: '#e2c8aa',
   voidLine: '#f0e0cc',
@@ -132,6 +133,7 @@ export const capadocia: Theme = {
   bridge: { style: 'stone', colors: ['#d9b99b', '#8a5a44'] },
   // Vinhas baixas no solo vulcânico (o vinho da Capadócia já era famoso em Bizâncio) e trigo no planalto. A folha é verde de
   // verão em três tons próximos: com o vermelho e o ocre de antes, as fileiras sobre a terra vermelha liam como confete.
+  fieldRows: { depth: 0.6 },
   crops: [
     // A vinha rasteira do tufo vulcânico, sem estaca nem arame (C3 do estudo da vegetação), no lugar da espaldeira.
     { style: 'gobelet', weight: 0.6, colors: ['#46822e', '#5c9a34', '#6ca83c'], soil: '#b4432e' },

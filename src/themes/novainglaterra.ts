@@ -44,6 +44,12 @@ const ROOFS_GREY = [GREY_SHINGLE, GREY_SHINGLE, GREY_SHINGLE, ['#7c7874', '#8983
 /** Os telhados de antes, na ordem de `HOUSES` (`?paleta=base`). */
 const ROOFS_BEFORE = [SHINGLE, SHINGLE, SHINGLE, ['#4e4c50', '#5a5654'], ['#5e5852', '#6e655c']];
 
+const CROPS: Theme['crops'] = [
+  { style: 'shock', weight: 0.45, colors: ['#d2b46a', '#c4a55a', '#dcc078'], soil: '#8a6e48' },
+  { style: 'pumpkin', weight: 0.35, colors: ['#d9721f', '#e08030', '#c86418', '#e89a3a'], soil: '#66682e' },
+  { style: 'wheat', weight: 0.2, colors: ['#c8a85a', '#d8b86a'], soil: '#8a7048' },
+];
+
 export const novainglaterra: Theme = {
   id: 'novainglaterra',
   name: 'Nova Inglaterra',
@@ -59,6 +65,8 @@ export const novainglaterra: Theme = {
   surroundLook: { relief: 0.2, scale: 3.4, stretch: 1.4, angle: 35, tint: '#b3bfb4', patch: 0.38, tint2: '#b47a48', detail: 0.4, leaves: true, wash: '#cdd5d3', night: 0.7 },
   surroundGrid: '#6f7a7a',
   tomBefore: {
+    fieldRows: undefined,
+    crops: CROPS.map((c) => (c.style === 'pumpkin' ? { ...c, soil: '#5e4a34' } : c)),
     surroundGrid: undefined,
     surroundLook: { relief: 0.2, scale: 3.4, stretch: 1.4, angle: 35, tint: '#cdb283', patch: 0.38, tint2: '#b47a48', detail: 0.4, leaves: true, wash: '#d6cbb0' },
     houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_GREY[i] })),
@@ -134,11 +142,8 @@ export const novainglaterra: Theme = {
   gate: { style: 'arbor', colors: ['#f2eee4', '#b5332a'] },
   bridge: { style: 'covered', colors: ['#8e2f22', '#5a5048'] },
   // A lavoura na colheita: medas de milho de pé no restolho, abóboras na rama seca e a aveia madura.
-  crops: [
-    { style: 'shock', weight: 0.45, colors: ['#d2b46a', '#c4a55a', '#dcc078'], soil: '#8a6e48' },
-    { style: 'pumpkin', weight: 0.35, colors: ['#d9721f', '#e08030', '#c86418', '#e89a3a'], soil: '#5e4a34' },
-    { style: 'wheat', weight: 0.2, colors: ['#c8a85a', '#d8b86a'], soil: '#8a7048' },
-  ],
+  fieldRows: { depth: 0.7 },
+  crops: CROPS,
   barn: { style: 'gambrel', colors: ['#8e2f22', '#5e5852', '#ede8dc'] },
   grass: ['#b9a261', '#a89450', '#c4ae6a'],
   bush: ['#9a5a2a', '#b3421f', '#c98a3a'],
