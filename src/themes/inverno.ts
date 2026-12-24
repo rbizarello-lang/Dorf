@@ -84,6 +84,8 @@ export const inverno: Theme = {
   vehicle: 'sled',
   terminus: 'sleighshed',
   vehicleColors: ['#6a4a34', '#a83a2e'],
+  // Na trilha, a raide dos sámi: renas em fila, cada uma com o seu trenó de carga.
+  drove: { kind: 'renas', beasts: [6, 8], coats: ['#6e5e4e', '#7d6a56', '#8a7862', '#5c4c3e'] },
   forest: [
     // Taiga no inverno (estudo da vegetação): o abeto-da-noruega estreito e escuro, o pinheiro-silvestre de tronco
     // alaranjado e copa só no alto (a árvore dos morros de pedra e da turfa), a bétula sem folhas, de tronco branco e ramos

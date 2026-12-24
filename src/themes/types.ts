@@ -1031,9 +1031,10 @@ export interface Theme {
    * Fila de carga (tabuleiro vivo, leva 3): em cada rede de estrada, até três no mapa, anda uma, com o guia na frente, `beasts` animais
    * carregados (mín, máx; menos na rede curta) e quem fecha a fila atrás (`kits/tropa.ts`). `mulas` = a tropa de mulas, da madrinha ao
    * arrieiro; `camelos` = a caravana da Rota da Seda, de camelos atrás de um jumento; `daimio` = o cortejo do senhor a caminho de Edo, em que cada
-   * lugar são dois homens a pé, ou o palanquim. `coats` = os pelos (no cortejo, os quimonos).
+   * lugar são dois homens a pé, ou o palanquim; `renas` = a fila dos
+   * sámi, uma rena e um trenó de cada vez. `coats` = os pelos (no cortejo, os quimonos).
    */
-  drove?: { kind: 'mulas' | 'camelos' | 'daimio'; beasts: [number, number]; coats: string[] };
+  drove?: { kind: 'mulas' | 'camelos' | 'daimio' | 'renas'; beasts: [number, number]; coats: string[] };
   lily: string;
 
   // --- efeitos e interface

@@ -16,7 +16,7 @@ import { DROVE_PARTS } from '../src/render/kits/tropa';
 import { Lib } from '../src/render/lib';
 import { Life } from '../src/render/life';
 import { synBase } from '../src/render/pieceSig';
-import { buildTile, waterReach } from '../src/render/tileBuilder';
+import { buildTile, ROAD_Y, waterReach } from '../src/render/tileBuilder';
 import { groundOf, type WalkGround } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
@@ -26,17 +26,19 @@ lib.applyTheme(theme);
 // Fila nova pede parte nova em `scripts/test.mjs`: sem isto o tema dela ficava fora do teste em silêncio.
 for (const t of THEMES) if (t.drove) assert(readFileSync('scripts/test.mjs', 'utf8').includes(`['town-drove', '${t.id}']`), `${t.id}: tem \`drove\` e não está nas partes de town-drove`);
 
-// O cortejo do daimiô passa por baixo da travessa do torii, no tamanho de perto: o vão é o ponto mais baixo do portal no meio da estrada.
-if (theme.drove!.kind === 'daimio') {
+// O cortejo do daimiô e a fila de renas passam por baixo da travessa do portal, no tamanho de perto: o vão é o ponto mais baixo dele no meio da
+// estrada. O portal assenta em 0,004, e a fila, na altura da estrada.
+if (theme.drove!.kind === 'daimio' || theme.drove!.kind === 'renas') {
   const gate = lib.geo('gate:0')!.attributes.position, over: number[] = [];
   for (let i = 0; i < gate.count; i += 3) {
     const at = [i, i + 1, i + 2], xs = at.map((k) => gate.getX(k)), low = Math.min(...at.map((k) => gate.getY(k)));
-    if (Math.min(...xs) < 0.05 && Math.max(...xs) > -0.05) over.push(low);
+    if (Math.min(...xs) < 0.05 && Math.max(...xs) > -0.05) over.push(low + 0.004);
   }
   for (const part of DROVE_PARTS) {
     const g = lib.geo(`drove:${part}`)!;
     g.computeBoundingBox();
-    assert(g.boundingBox!.max.y < Math.min(...over), `${part}: ${g.boundingBox!.max.y.toFixed(3)} de altura, e o torii tem ${Math.min(...over).toFixed(3)} de vão`);
+    const top = g.boundingBox!.max.y + ROAD_Y[theme.road];
+    assert(top < Math.min(...over), `${part}: ${top.toFixed(3)} de altura, e o portal tem ${Math.min(...over).toFixed(3)} de vão`);
   }
 }
 
@@ -138,14 +140,14 @@ for (const [seed, cam, time] of [...seeds.map((s) => [s, 6, 400]), [seeds[0], 26
         if (d < 0.06 * far) crossed++;
       }
       // A gente sai da frente: ninguém da rua fica por dentro de quem vai na fila.
-      if (far === 1) for (const w of life.town!.cast) {
+      for (const w of life.town!.cast) {
         if (w.vis < 0.5 || w.phase === 'casa') continue;
         const x = w.x - Math.sin(w.heading) * w.side, z = w.z + Math.cos(w.heading) * w.side;
         let near = false, hit = false;
         for (const f of o.at) {
           const dx = x - f.x, dz = z - f.z, c = Math.cos(f.heading), s = Math.sin(f.heading), along = Math.abs(dx * c + dz * s), side = Math.abs(dz * c - dx * s);
-          near ||= along < 0.07 && side < 0.12;
-          hit ||= along < 0.055 && side < 0.03;
+          near ||= along < 0.07 * far && side < 0.12 * far;
+          hit ||= along < 0.055 * far && side < 0.03 * far;
         }
         passers += +near;
         trodden += +hit;

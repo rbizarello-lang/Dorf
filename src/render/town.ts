@@ -178,8 +178,8 @@ const EASY = { see: 0.1, room: 0.028, go: 1.5, stop: 2.6 };
 
 /** Dar passagem a quem vai pela estrada: até onde se olha à frente e atrás dele, a folga, a distância do meio do corpo que dá no vão da fila e quanto a pessoa se afasta do caminho dela. */
 const WAY = { ahead: 0.26, behind: 0.07, room: 0.018, gap: 0.06, most: 0.085 };
-/** Quem ocupa a estrada neste quadro: carro ou figura de fila (`Life.convoys`), com a meia largura. */
-export type Convoy = { x: number; z: number; heading: number; half: number; moving: boolean };
+/** Quem ocupa a estrada neste quadro: carro ou figura de fila (`Life.convoys`), com a meia largura e o tamanho da vez. */
+export type Convoy = { x: number; z: number; heading: number; half: number; size: number; moving: boolean };
 
 const turn = (from: number, to: number) => {
   let d = (to - from) % (Math.PI * 2);
@@ -975,14 +975,14 @@ export class Town {
     for (const b of this.convoy) {
       const dx = x - b.x, dz = z - b.z;
       if (Math.abs(dx) > 0.3 || Math.abs(dz) > 0.3) continue;
-      const bc = Math.cos(b.heading), bs = Math.sin(b.heading), ahead = dx * bc + dz * bs, lat = dz * bc - dx * bs, need = b.half + WAY.room, along = c * bc + s * bs;
+      const bc = Math.cos(b.heading), bs = Math.sin(b.heading), ahead = dx * bc + dz * bs, lat = dz * bc - dx * bs, need = b.half + WAY.room * b.size, gap = WAY.gap * b.size, along = c * bc + s * bs;
       if (ahead > WAY.ahead || ahead < -WAY.behind) continue;
       if (Math.abs(along) < 0.5) {
         const to = lat + (s * bc - c * bs) * 0.06;
         if (b.moving && Math.abs(lat) > need && (Math.abs(to) < need || to * lat < 0)) w.hold = 0;
         // Fila parada: passa pelo vão entre um e outro, não por dentro de ninguém.
-        else if (!b.moving && Math.abs(ahead) < near && Math.abs(ahead) < WAY.gap && Math.abs(lat) < need + 0.06) {
-          const at = w.side + ((ahead < 0 ? -WAY.gap : WAY.gap) - ahead) / (c * bs - s * bc);
+        else if (!b.moving && Math.abs(ahead) < near && Math.abs(ahead) < gap && Math.abs(lat) < need + 0.06) {
+          const at = w.side + ((ahead < 0 ? -gap : gap) - ahead) / (c * bs - s * bc);
           if (Math.abs(at) > WAY.most || !this.clear2(w.x - s * at, w.z + c * at)) continue;
           near = Math.abs(ahead);
           aside = at;
