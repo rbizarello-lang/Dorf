@@ -58,6 +58,7 @@ const ALL = [
   // Um tema por parte: a tropa do Brasil e a caravana da Capadócia.
   ['town-drove', 'brasil'],
   ['town-drove', 'capadocia'],
+  ['town-drove', 'oriental'],
   ['kit-keys'],
   ['crop-far'],
   ['camera-rest'],

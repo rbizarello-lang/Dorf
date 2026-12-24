@@ -149,6 +149,31 @@ Capturas: `__tropa(0, 3)`.
 - A corda é reta entre um camelo e outro: na curva fechada a ponta fica um pouco ao lado do focinho.
 - Não foi medido em placa de vídeo (`vida=leva2` do `ROTEIRO-RTX.md`).
 
+## Leva 3, Oriente
+
+### O que mudou
+
+- **Cortejo do daimiô** (`Theme.drove`, `kind: 'daimio'`, `kits/daimio.ts`): a viagem obrigatória dos senhores a Edo, como nas estampas da Tokaido de Hiroshige, na estrada de posta que o tema já tinha. Na frente, dois lanceiros com penacho de plumas; depois, aos pares, os carregadores das caixas de laca com o brasão dourado; um palanquim entre quatro homens; por fim o senhor num cavalo branco, com o guarda-sol vermelho atrás.
+- É a mesma fila da tropa e da caravana (`Life.spawnDrove`, `drawDrove`), com gente a pé no lugar dos animais. O lugar do palanquim é um só na fila, e por isso a regra de quem leva o quê passou para `DROVES.packA`.
+- **A gente dá passagem** (`Town.makeWay`, em todos os temas): quem está na faixa de um carro, de uma tropa ou de um cortejo passa para o lado mais perto e fica ali até o último passar; quem ia atravessar espera na beira, e com a fila parada passa pelo vão entre uma figura e outra. Antes, as pessoas passavam por dentro da fila. `?vida=leva3` tira.
+- Junto vão três acertos pedidos pela revisão do PR #330: a mão da carroça se afasta do meio até 1,6 vez (era 2), o comentário da carroça cita o toldo e o `SISTEMAS.md` explica a distância entre os comboios.
+
+### Como foi conferido
+
+`tests/town-drove.ts` ganhou a parte `oriental`, com as mesmas exigências das outras duas filas: ninguém salta, sai da estrada, atravessa coisas nem encosta em carro.
+
+Quantos moradores ficam por dentro de quem passa na fila, dos que estão ao lado dela: de 26% para 2,2% no Oriente e de 31% para 3,1% no Brasil; na Capadócia, 4,8% (o teste cobra menos de 8%).
+
+Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a `main`): de perto, 8 draw calls e +1,2% de triângulos; no mapa inteiro, 4 draw calls e +0,6%.
+
+### O que ficou de fora
+
+- Os cedros da beira da estrada escondem parte da fila conforme o ângulo da câmera; nas vilas e nos prados ela aparece inteira.
+- De perto o cortejo inteiro cabe debaixo do torii (o teste confere). De longe as figuras crescem, e a ponta das lanças e o guarda-sol entram na travessa.
+- Não foi medido em placa de vídeo (`vida=leva2` do `ROTEIRO-RTX.md`).
+
+Capturas: `__tropa(0, 2)`, com `?theme=oriental&seed=3&stress=90`.
+
 ## Trem e carroça de longe
 
 Ponto que faltava da segunda auditoria. A 14 de distância a carroça era menor que uma ovelha, e o trem, de teto escuro sobre trilho escuro, sumia entre os pinheiros.
