@@ -2447,8 +2447,14 @@ const footShade = (d: N): N => {
   // Mantém o filete escuro encostado na parede, alivia o fundo do encaixe.
   return float(1).sub(wide.mul(boardClarity ? 0.44 : 0.66)).mul(float(1).sub(tight.mul(0.4)));
 };
+/** No poço (casa vazia fechada) a sombra de contato pesa menos: cercado de paredes por todo lado, o fundo inteiro ficava cinza. */
+const wellFoot = (foot: N, enc: N): N => mix(foot, float(1), enc.mul(0.6));
 /** Cor da laje das casas vazias: a do material com a sombra de contato no ponto, lida do mapa do mar (sem malha nem passe novo). */
-export const slotFoot = (): N => materialColor.mul(footShade(texture(seaMap.texture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(SEA_DMAX)));
+export const slotFoot = (): N => {
+  const at = positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5);
+  const foot = footShade(texture(seaMap.texture, at).r.mul(SEA_DMAX));
+  return materialColor.mul(arteBuild.compiled ? wellFoot(foot, texture(wellMap.texture, at).r.mul(ARTE.poco)) : foot);
+};
 
 /** Antisserrilhado do brilho do mar: quanto da variação da normal no pixel vira rugosidade (ao quadrado) e o teto dessa soma. */
 const SEA_GLINT_K = 12;
@@ -2626,7 +2632,8 @@ export function makeVoidMaterial() {
   const distanceFade = smoothstep(12, 48, length(cameraPosition.sub(positionWorld)));
   const grazing = smoothstep(0.8, 0.25, abs(view.y));
   const gain = mix(float(0.55), float(0.18), distanceFade).mul(mix(float(0.5), float(1), activity)).mul(float(1).sub(grazing.mul(0.35)));
-  m.glintGain = mix(float(1), gain, u.sea.mul(u.glint));
+  // A lagoa do poço fica quase parada e viraria um espelho: com o sol no ângulo do reflexo, ela inteira estourava em branco.
+  m.glintGain = mix(float(1), arte ? gain.mul(float(1).sub(enc.mul(0.88))) : gain, u.sea.mul(u.glint));
 
   const seaLook = Fn(([pixel]: [N]) => {
     const big = { b: waveB.x }, wA = { b: waveB.y }, wB = { b: waveB.z };
@@ -2807,7 +2814,7 @@ export function makeVoidMaterial() {
   // peça pinta ao assentar), no lugar da faixa clara sem sombra sob as bordas.
   // No poço do pacote `?arte=poco`, a sombra de contato pesa menos e a lagoa guarda um pouco de luz própria: cercada de paredes, ela
   // ficava na sombra das peças e lia como buraco.
-  const lit = surround.mul(arte ? mix(footShade(d), float(1), enc.mul(0.6)) : footShade(d));
+  const lit = surround.mul(arte ? wellFoot(footShade(d), enc) : footShade(d));
   m.colorNode = lit.mul(LIT);
   m.emissiveNode = arte ? lit.mul(emitK.add(enc.mul(u.sea).mul(0.18).mul(dim))) : lit.mul(emitK);
   m.fog = true;

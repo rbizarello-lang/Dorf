@@ -377,3 +377,13 @@ A Holanda é o tema padrão e o único em que as quatro estações passam com ne
 A luz das duas estações vizinhas se mistura pelo peso de cada uma (`mixSeasonLight`): a primeira versão escolhia a mais próxima e saltava num quadro no meio da troca do outono para o inverno. O verão e a noite do verão não mudam. As tulipas seguem floridas da primavera ao outono, como antes. `?tom=base` volta. Nenhum triângulo nem draw call a mais; uma leitura de ruído a mais no chão, só dentro do ramo do campo em repouso.
 
 Conferido por software (WebGL2), semente 5, 70 peças: as quatro estações de dia, o inverno na hora dourada, à noite e de perto. Falta a medida na RTX 3060. Prancha: `estacoes-da-holanda.jpg` (antes à esquerda).
+
+# Leva 18: o Relevo na vista de jogo (24/12/2026)
+
+As levas anteriores foram julgadas no Clássico. Os nove temas no Relevo (semente 9, 60 peças) mostraram três defeitos:
+
+- **Lagoa fechada estourada em branco (Inverno).** A casa vazia cercada de peças é uma lagoa quase parada: a normal fica igual em toda ela e, no ângulo do reflexo, o sol inteiro cabia ali. O brilho cai 88% dentro do poço (`glintGain`). Vale em todo tema de mar e em todo modo.
+- **Vazio fechado com cara de concreto (temas secos).** A sombra de contato soma os lados e o fundo inteiro ficava cinza. O `wellMap` passa a marcar o poço também no entorno seco, e ele e a laje usam a sombra mais leve que o mar já usava (`wellFoot`). `?arte=base` volta.
+- **Encosta quase preta (Nova Inglaterra).** O chão da mata era pardo escuro e, na sombra da encosta, virava azul-marinho. Agora é o tapete de folhas do bordo. `?tom=base` volta.
+
+Nenhum triângulo nem draw call a mais. A laje das casas vazias lê uma textura a mais (o `wellMap`, que já existia). Conferido por software (WebGL2), de dia nos nove temas e à noite no Egito e na Nova Inglaterra. Falta a medida na RTX 3060. Prancha: `relevo.jpg` (antes à esquerda).

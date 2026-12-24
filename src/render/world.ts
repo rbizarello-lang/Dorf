@@ -2967,11 +2967,11 @@ export class World {
 
   /**
    * Pacote `?arte=poco` (A1): as casas vazias fechadas (`enclosedCells`, pelo tabuleiro de agora) vão para o `wellMap`, que o mar
-   * desenha como lagoa rasa e calma. No entorno seco nada muda: lá o poço já é chão do entorno.
+   * desenha como lagoa rasa e calma. No entorno seco o poço continua chão, com a sombra de contato mais leve (`wellFoot`).
    */
   private updateWells(board: Board) {
     const holes: { x: number; z: number }[] = [];
-    if (ARTE_ON.has('poco') && this.voidU.sea.value) for (const [q, r] of enclosedCells(board.list)) {
+    if (ARTE_ON.has('poco')) for (const [q, r] of enclosedCells(board.list)) {
       const w = hexToWorld(q, r);
       holes.push(this.fl(w.x, w.z));
     }
