@@ -366,7 +366,7 @@ export class GroundMap {
           this.cover[py * GROUND_SIZE + px] = 255;
           this.height[py * GROUND_SIZE + px] = level;
           if (hasRelief) this.relief[py * GROUND_SIZE + px] = THREE.DataUtils.toHalfFloat(wy[0] * w0 + wy[1] * w1 + wy[2] * w2);
-          // Triângulo sem terreno (estrada, trilho: pesos 0) deixa o campo como estava: o terreno por baixo continua valendo.
+          // Triângulo sem terreno (estrada, trilho: pesos 0 ou só a marca do piso, 0,001) deixa o campo como estava: o terreno por baixo continua valendo.
           if (hasLand) {
             const si = vi * 4;
             for (let c = 0; c < 4; c++) this.land[i + c] = to8(splat![si + c] * w0 + splat![si + 4 + c] * w1 + splat![si + 8 + c] * w2);

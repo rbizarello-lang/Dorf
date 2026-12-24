@@ -509,8 +509,11 @@ export function tc(hex: string): THREE.Color {
 /** Pesos de detalhe do chão por vértice: [prado, floresta, plantação, vila]. */
 type Splat = readonly [number, number, number, number];
 const NO_SPLAT: Splat = [0, 0, 0, 0];
-/** Marca do piso calçado (a das ruas da vila): a costura de cor quase não o mistura com a grama na divisa entre peças. */
-const PAVED: Splat = [0, 0, 0, 0.99];
+/**
+ * Marca do piso da estrada: a costura de cor quase não o mistura com a grama na divisa entre peças (`via`, `materials.ts`). Um peso tão baixo que o campo de
+ * terreno do Relevo e da Terra continua a ignorar a estrada (`hasLand`, `groundMap.ts`); com o das ruas (0,99) ela virava chão de vila ali.
+ */
+const PAVED: Splat = [0, 0, 0, 0.001];
 
 /** Vetor de números que cresce (Float64Array): muito mais barato que `number[]` com `push` nas centenas de milhares de triângulos do chão. */
 class Vec {
@@ -2793,7 +2796,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (theme.road === 'dirt' && road.paths.length > 1) {
         // Cruzamento: os ramos se sobrepõem, então os sulcos passam por cima de todos os leitos.
         strip(g, p.pts, p.hw, BED_Y, bed);
-        for (const off of [-0.04, 0.04]) strip(g, side(p.pts, off), 0.013, BED_Y + 0.003, det);
+        for (const off of [-0.04, 0.04]) strip(g, side(p.pts, off), 0.013, BED_Y + 0.0065, det);
       } else if (theme.road === 'dirt') {
         // Terra com dois sulcos, em faixas lado a lado: o sulco pousado sobre o leito sumia nele.
         const cuts = [-p.hw, -0.053, -0.027, 0.027, 0.053, p.hw].map((o) => side(p.pts, o).map(([x, z]) => [x, BED_Y, z] as V3));
@@ -2880,7 +2883,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       } else if (theme.road === 'sand') {
         alongPath(p.pts, 0.02, 0.028, (cx, cz, tx, tz) => {
           const o = (rng() - 0.5) * 0.08;
-          disc(g, cx - tz * o, cz + tx * o, 0.006, BED_Y + 0.003, det, 5);
+          disc(g, cx - tz * o, cz + tx * o, 0.006, BED_Y + 0.0075, det, 5);
         });
       } else if (theme.road === 'maglev') {
         // Maglev: viga elevada sobre pilares.
@@ -2917,7 +2920,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         dikeSpans.push([dikeStart, g.pos.length]);
       } else {
         const discStart = g.pos.length;
-        disc(g, 0, 0, road.idx.length > 2 ? 0.3 : ROAD_HW * 1.05, BED_Y + 0.001, bed, road.idx.length > 2 ? 18 : 12);
+        if (road.idx.length > 2) {
+          // O largo do cruzamento em anéis: em fatias inteiras ele passava por cima dos sulcos e das pedras no lado fundo do morro.
+          disc(g, 0, 0, 0.075, BED_Y + 0.001, bed, 18);
+          for (let k = 0; k < 18; k++) {
+            const a0 = (k / 18) * Math.PI * 2, a1 = ((k + 1) / 18) * Math.PI * 2;
+            const at = (a: number, r: number): V3 => [Math.cos(a) * r, BED_Y + 0.001, Math.sin(a) * r];
+            for (const r of [0.075, 0.15, 0.225]) g.quad(at(a0, r), at(a1, r), at(a1, r + 0.075), at(a0, r + 0.075), bed, bed, bed, bed, UP);
+          }
+        } else disc(g, 0, 0, ROAD_HW * 1.05, BED_Y + 0.001, bed, 12);
         bedSpans.push([discStart, g.pos.length]);
       }
     }

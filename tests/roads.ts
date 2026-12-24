@@ -2,7 +2,7 @@
 //   1. DIQUE (Holanda): nada da grama passa por cima do tijolo. A coroa era uma caixa larga por trecho da curva, com a folga do `drape` em cada
 //      triângulo: a grama cobria a estrada inteira nas peças de morro e a borda de fora da curva abria em pente;
 //   2. DIVISA: a seção do dique termina na linha da borda da peça, para casar com a da vizinha;
-//   3. MARCA: todo o piso leva o peso das ruas; sem ele a costura de cor o dissolvia na grama a cada divisa entre peças.
+//   3. MARCA (as conferências 4 e 5, leito e sulcos, estão no laço): todo o piso leva a marca da estrada; sem ela a costura de cor o dissolvia na grama a cada divisa entre peças.
 import * as THREE from 'three/webgpu';
 import { DEFAULT_RULES, type Rules } from '../src/core/board';
 import { Game } from '../src/core/game';
@@ -17,6 +17,7 @@ import { THEMES } from '../src/themes/themes';
 
 const N = Number(process.argv[2] ?? 3);
 let failed = 0, tiles = 0, points = 0, ends = 0, low = Infinity, high = -Infinity;
+const marks: Record<string, [number, number]> = {};
 const check = (ok: boolean, msg: string) => {
   if (!ok && failed++ < 20) console.error('FALHOU (via):', msg);
 };
@@ -44,15 +45,18 @@ for (const theme of THEMES) {
     const maxL = theme.relief?.levels ?? 0;
     const lv = (q: number, r: number) => (maxL ? levelAt(seed, q, r, maxL) : 0);
     const amp = theme.relief?.swell ?? (maxL ? 0 : 0.45); // o mesmo de tileContext.ts
-    for (const p of g.board.list) {
-      if (!p.def.edges.includes(T.Rail)) continue;
+    // Cruzamento é raro no sorteio: na primeira semente ele entra também à força, nas dez primeiras casas, para cobrir morros diferentes.
+    const crossing = [T.Rail, T.Grass, T.Rail, T.Forest, T.Rail, T.Grass];
+    const cases = g.board.list.filter((p) => p.def.edges.includes(T.Rail)).map((p) => ({ p, def: p.def }));
+    if (seed === 1) for (const p of g.board.list.slice(0, 10)) cases.push({ p, def: { ...p.def, edges: crossing } });
+    for (const { p, def } of cases) {
       tiles++;
-      const hill = softHill(g.board, p.def, p, maxL ? lv : undefined, LEVEL_STEP, amp ? (q, r) => amp * swellAt(seed, q, r) : undefined);
-      const tb = buildTile(p.def.edges, p.def.seed, theme, { detail: 0.2, hill, houses: [] });
-      const where = `${theme.id} semente ${seed} peça ${p.q},${p.r} ${p.def.edges.join('')}`;
+      const hill = softHill(g.board, def, p, maxL ? lv : undefined, LEVEL_STEP, amp ? (q, r) => amp * swellAt(seed, q, r) : undefined);
+      const tb = buildTile(def.edges, def.seed, theme, { detail: 0.2, hill, houses: [] });
+      const where = `${theme.id} semente ${seed} peça ${p.q},${p.r} ${def.edges.join('')}`;
       const { pos: P, splat: S, groundEnd } = tb;
-      const paved = (v: number) => Math.abs(S[v * 4 + 3] - 0.99) < 1e-5 && S[v * 4] + S[v * 4 + 1] + S[v * 4 + 2] === 0;
-      // O tijolo pela cor: as ruas da vila levam a mesma marca.
+      const paved = (v: number) => Math.abs(S[v * 4 + 3] - 0.001) < 1e-6 && S[v * 4] + S[v * 4 + 1] + S[v * 4 + 2] === 0;
+      // O leito pela cor: sulcos, pedras e meio-fio levam a mesma marca.
       const brick = (v: number) => paved(v) && Math.abs(tb.col[v * 3] - bed.r) + Math.abs(tb.col[v * 3 + 1] - bed.g) + Math.abs(tb.col[v * 3 + 2] - bed.b) < 1e-4;
       const plain = (v: number) => S[v * 4] + S[v * 4 + 1] + S[v * 4 + 2] + S[v * 4 + 3] === 0;
       const tris: number[] = [], grass: number[] = [];
@@ -69,6 +73,17 @@ for (const theme of THEMES) {
           low = Math.min(low, rise); high = Math.max(high, rise);
           check(rise > 0 && rise < 0.03, `${where}: leito a ${rise.toFixed(4)} do chão em ${x.toFixed(2)},${z.toFixed(2)}`);
         }
+        // 5. SULCOS, PEDRAS E SEIXOS: o que se desenha sobre o leito fica por cima dele.
+        for (let k = groundEnd; k < P.length; k += 9) {
+          // No fim da linha o largo cobre a ponta dos sulcos, de propósito.
+          if (!paved(k / 3) || brick(k / 3) || def.edges.filter((t) => t === T.Rail).length < 2) continue;
+          const x = (P[k] + P[k + 3] + P[k + 6]) / 3, y = (P[k + 1] + P[k + 4] + P[k + 7]) / 3, z = (P[k + 2] + P[k + 5] + P[k + 8]) / 3;
+          if (heightOn(P, k, x, z) === -Infinity) continue; // face em pé
+          const key = `${theme.id} ${def.edges.filter((t) => t === T.Rail).length}`;
+          const m = (marks[key] ??= [0, 0]);
+          m[0]++;
+          if (tris.some((o) => heightOn(P, o, x, z) >= y)) m[1]++;
+        }
         continue;
       }
       // 1. Do centro de cada triângulo do piso para cima: nenhum triângulo de grama no caminho.
@@ -83,7 +98,7 @@ for (const theme of THEMES) {
         }
       }
       // 2. Em cada borda de via, o piso chega à linha da divisa, nas duas quinas.
-      p.def.edges.forEach((t, i) => {
+      def.edges.forEach((t, i) => {
         if (t !== T.Rail) return;
         ends++;
         const [mx, mz] = edgeMid(i), nx = mx / INR, nz = mz / INR;
@@ -97,8 +112,13 @@ for (const theme of THEMES) {
     }
   }
 }
+let seen = 0;
+for (const [key, [all, hidden]] of Object.entries(marks)) {
+  seen += all;
+  check(all > 100 && hidden <= all * 0.01, `${key} ramos: ${hidden} de ${all} sulcos, pedras ou seixos por baixo do leito`);
+}
 if (failed) {
   console.error(`${failed} falhas`);
   process.exit(1);
 }
-console.log(`vias: ${tiles} peças, leito de ${low.toFixed(4)} a ${high.toFixed(4)} do chão, ${points} pontos sem grama por cima e ${ends} pontas de dique na linha da divisa`);
+console.log(`vias: ${tiles} peças, ${seen} sulcos, pedras e seixos à vista, leito de ${low.toFixed(4)} a ${high.toFixed(4)} do chão, ${points} pontos sem grama por cima e ${ends} pontas de dique na linha da divisa`);
