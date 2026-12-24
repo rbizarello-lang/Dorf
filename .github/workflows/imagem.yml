@@ -95,12 +95,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          LC_ALL: C.UTF-8
         run: |
-          # A descrição de agora, não a do evento: quem escreve a linha depois só refaz o job. "Nenhuma" não vale: a imagem mudou.
-          linha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' | tr -d '\r' | grep -iE '^[-*[:space:]]*\**mudança de imagem:\**[[:space:]]*[[:alnum:]]' | grep -viE 'imagem:[*[:space:]]*(nenhuma|nada|não|nao|sem mudança|n/a)([^[:alnum:]]|$)' | head -n 1 || true)
+          # A descrição de agora, não a do evento: quem escreve a linha depois só refaz o job. "Nenhuma" ou "sem mudanças" não vale: a imagem mudou.
+          linha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' | tr -d '\r' | grep -iE '^[-*[:space:]]*mudança de imagem\**:\**[[:space:]]*[^*[:space:]]' | grep -viE 'imagem\**:[^[:alnum:]]*(nenhum|nada|não|nao|sem|n/a|0)' | head -n 1 || true)
           if [ -n "$linha" ]; then
             echo "::notice::A imagem mudou, e o PR declara. Confira as pranchas no artefato imagem-${{ matrix.fatia }}."
           else
-            echo "::error::A imagem mudou e a descrição do PR não diz. Veja as pranchas no artefato imagem-${{ matrix.fatia }}; se é de propósito, escreva na descrição a linha 'Mudança de imagem: o que muda e por quê' e refaça o job."
+            echo "::error::A imagem mudou e a descrição do PR não diz. Veja as pranchas no artefato imagem-${{ matrix.fatia }}; se é de propósito, escreva na descrição a linha 'Mudança de imagem: o que muda e por quê' (sem começar por 'nenhuma', 'não' ou 'sem') e refaça o job."
             exit 1
           fi
