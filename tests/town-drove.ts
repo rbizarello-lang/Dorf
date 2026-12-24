@@ -1,4 +1,5 @@
-// Tropa de mulas (tabuleiro vivo, leva 3: `Theme.drove` e a parte dela no `Life`), em Node, sem GPU: a fila sai inteira, uma por rede de
+// Fila de carga (tabuleiro vivo, leva 3: `Theme.drove` e a parte dela no `Life`), a tropa do Brasil ou a caravana da Capadócia, conforme o
+// argumento, em Node, sem GPU: a fila sai inteira, uma por rede de
 // estrada e no máximo três no mapa, cresce com a estrada, peça a peça; ninguém salta de lugar nem sai do mapa, o espaço entre as mulas se mantém, a fila fica na estrada
 // (peça com trilha, sem passar da borda fechada) e longe das coisas; carro nenhum passa por cima de quem vai na frente; e sem o campo
 // no tema nada disso existe.
@@ -18,7 +19,7 @@ import { groundOf, type WalkGround } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
 Math.random = mulberry32(Number(process.env.TOWN_SEED ?? 20261226));
-const theme = THEMES.find((t) => t.drove)!, lib = new Lib(), TILES = Number(process.env.TOWN_TILES ?? 120), [lo, hi] = theme.drove!.mules;
+const theme = THEMES.find((t) => t.drove && t.id === (process.argv[2] ?? 'brasil'))!, lib = new Lib(), TILES = Number(process.env.TOWN_TILES ?? 120), [lo, hi] = theme.drove!.beasts;
 lib.applyTheme(theme);
 
 const seeds = (process.env.TOWN_SEEDS ?? '3,60,42').split(',').map(Number), bad = new Map<string, number>();
@@ -168,7 +169,7 @@ const grow = (name: string, board: Board, step: () => boolean, rest = 3): string
   run(240);
   return who().map((o) => {
     const tiles = net(o.tile.key).size, mules = o.drove.at.length - 2;
-    assert(mules >= Math.min(lo, tiles * 2 + 1) && mules <= hi, `${name}: ${mules} mulas numa estrada de ${tiles} peças`);
+    assert(mules >= Math.min(lo, tiles * 2 + 1) && mules <= hi, `${name}: ${mules} bichos numa estrada de ${tiles} peças`);
     longest = Math.max(longest, mules);
     return `${mules} em ${tiles}`;
   });
@@ -191,7 +192,7 @@ const one = grow('junção', board, () => {
   return q !== undefined;
 }, 20);
 assert(one.length === 1 && shed === 1, `duas estradas juntas ficaram com ${one.length} tropas, e ${shed} saíram`);
-console.log(`peça a peça (mulas em peças de estrada): ${grown.join(', ')}; na junção, ${one.join(', ')}`);
+console.log(`${theme.id}, peça a peça (bichos em peças de estrada): ${grown.join(', ')}; na junção, ${one.join(', ')}`);
 assert(longest >= lo, 'a tropa não cresceu com a estrada');
 
 // A 60 quadros por segundo: a cada quadro em que a madrinha anda, a fila anda junto, no mesmo tanto. O mesmo vale para o que o boi puxa.
@@ -233,5 +234,5 @@ assert(hits / samples < 0.01, 'tropa dentro das coisas');
 assert.equal(crossed, 0, 'carro por cima da tropa');
 for (const other of THEMES.filter((t) => !t.drove)) {
   lib.applyTheme(other);
-  assert(!lib.geo('drove:madrinha'), `${other.id}: tropa sem pedir`);
+  assert(!lib.geo('drove:lead'), `${other.id}: tropa sem pedir`);
 }

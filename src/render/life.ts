@@ -28,7 +28,7 @@ import type { TowChain } from '../core/towpath';
 import { TowPath } from './tow';
 import { BARQUE_BACK, FILE, PARADE, Procession } from './parade';
 import { BEARER_SIDE } from './kits/cortejo';
-import type { DrovePart } from './kits/tropa';
+import { DROVE_PARTS, DROVES, type DrovePart } from './kits/tropa';
 import { planVoyage } from './traffic';
 import type { WalkGround } from './walkGrid';
 
@@ -51,9 +51,10 @@ const UP = new THREE.Vector3(0, 1, 0);
 const FWD_Z = new THREE.Vector3(0, 0, 1);
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const qLean = new THREE.Quaternion();
-/** A corda da barca, e a escala dos kits dela (milésimos para unidades). */
+/** O pelo de quem guia e o de quem fecha a fila (`Theme.drove`). */
+const DROVE_ENDS = { mulas: [new THREE.Color(DROVES.mulas.lead), new THREE.Color(DROVES.mulas.rear)], camelos: [new THREE.Color(DROVES.camelos.lead), new THREE.Color(DROVES.camelos.rear)] };
 const PARADE_KITS = ['parade:barca', 'folk:estandarte', 'folk:sacerdote', 'folk:carregador', 'folk:oferenda'];
-const DROVE_PARTS = ['madrinha', 'bruaca', 'saca', 'arrieiro'] as const, DROVE_LEAD = new THREE.Color('#d9d2c6'), DROVE_HORSE = new THREE.Color('#8a4f30');
+/** A corda da barca, e a escala dos kits dela (milésimos para unidades). */
 const TOW_ROPE = new THREE.Color('#d8c79a'), TOW_COAT = new THREE.Color('#a8744e'), TOW_SCALE = { barge: FIGURE.towboat / 1000, horse: vehicleScale('cart') / 1000 };
 /** Cordada: velocidade no plano (u/s), quanto a subida a freia, distância entre os dois na corda, altura da cintura, barriga da corda, segundos parados no marco e para sumir. */
 const ROPE = { speed: 0.1, climb: 1.1, gap: 0.11, hip: 0.024 * CLIMBER_SCALE, sag: 0.016, hold: 9, fade: 1.2 };
@@ -1304,7 +1305,7 @@ export class Life {
   }
 
   /** A tropa nasce já em fila: a madrinha anda na frente, sem ninguém ver, até o rastro caber a fila inteira. */
-  private spawnDrove(net: Placed[], { mules: [lo, hi], coats }: NonNullable<Theme['drove']>) {
+  private spawnDrove(net: Placed[], { beasts: [lo, hi], coats }: NonNullable<Theme['drove']>) {
     const m = this.spawn(net, false), full = lo + Math.floor(Math.random() * (hi - lo + 1)), n = droveSize(full, net.length);
     // De longe as figuras crescem, e a fila se alonga: o rastro e o lugar que ela guarda na estrada contam com o maior tamanho.
     const gap = DROVE.gap * (1 + CART_GROW * (easyGait ? 1 + FAR_GROW : 1));
@@ -2211,7 +2212,7 @@ export class Life {
       const a = parade.at(parade.now, parade.now.s - back);
       if (a.vis > 0.5) seek(a.x, a.y + 0.05, a.z, () => 'o cortejo da barca sagrada', () => (parade.now ? spot.copy(this.paradePos()!) : null));
     }
-    for (const m of this.movers) if (!m.folk) for (const { x, z } of m.drove?.at ?? [m]) seek(x, this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP + 0.04, z, () => (m.boat ? 'o barco' : m.drove ? 'a tropa de mulas' : cart), () => (this.movers.includes(m) ? spot.set(m.x, 0, m.z) : null));
+    for (const m of this.movers) if (!m.folk) for (const { x, z } of m.drove?.at ?? [m]) seek(x, this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP + 0.04, z, () => (m.boat ? 'o barco' : m.drove ? DROVES[this.theme.drove!.kind].name : cart), () => (this.movers.includes(m) ? spot.set(m.x, 0, m.z) : null));
     return best;
   }
 
@@ -2408,7 +2409,7 @@ export class Life {
     const coin = this.pool('coin', false);
     const roadY = ROAD_Y[th.road];
     let bi = 0, hi = 0, ci = 0, gi = 0, ni = 0;
-    const droves: Record<DrovePart, number> = { madrinha: 0, bruaca: 0, saca: 0, arrieiro: 0 };
+    const droves: Record<DrovePart, number> = { lead: 0, packA: 0, packB: 0, rear: 0 };
     for (const m of this.movers) {
       if (this.town) this.drive(m, dt);
       else if (m.wait > 0) m.wait -= dt;
@@ -2547,12 +2548,13 @@ export class Life {
       this.pool(`drove:${part}`)?.set(used[part]++, m4, coat);
       return true;
     };
-    put('madrinha', 0, 1, DROVE_LEAD);
+    const [lead, rear] = DROVE_ENDS[this.theme.drove!.kind];
+    put('lead', 0, 1, lead);
     for (let k = 1; k <= mules; k++) {
       o.shown[k - 1] = Math.min(1, (o.shown[k - 1] ?? 0) + dt / 1.5);
-      if (!put(k % 3 === 1 ? 'bruaca' : 'saca', k, smooth01(0, 1, o.shown[k - 1]), o.coats[k - 1])) return;
+      if (!put(k % 3 === 1 ? 'packA' : 'packB', k, smooth01(0, 1, o.shown[k - 1]), o.coats[k - 1])) return;
     }
-    put('arrieiro', o.long + 1, 1, DROVE_HORSE);
+    put('rear', o.long + 1, 1, rear);
   }
 
   /** O cortejo: a barca sagrada, assentada no caminho, os carregadores debaixo dos varais e quem vai na frente e atrás. */
