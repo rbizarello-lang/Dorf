@@ -307,4 +307,4 @@ Pontos que a olhada nos nove temas deixou para esta leva.
 - **Barra branca na beira do lago.** Defeito antigo do Clássico: a peça baixa desenhava a espuma da queda mesmo com a casa de cima vazia. Agora a espuma vem com a vizinha; `tests/falls.ts` cobra isso. Conserto, sem chave.
 - **Pintura do topo no Relevo e na Terra:** a mistura entre peças usa o mesmo corte de inclinação do #323 (`U.topSlope`).
 
-Conferido por software (WebGL2), semente 23, 48 peças, Alta: Provença, Nova Inglaterra e Inverno à noite; Provença, Holanda, Nova Inglaterra e Egito de dia. Triângulos e draw calls não sobem. Na olhada, o íbis lê bem contra a margem; o que falta nele é tamanho, assunto da forma. Falta a medida na RTX 3060. Prancha: `noite-das-copas-e-lagos.jpg`.
+Conferido por software (WebGL2), semente 23, 48 peças, Alta: Provença, Nova Inglaterra, Inverno e Egito à noite; Provença, Holanda e Nova Inglaterra de dia. Triângulos e draw calls não sobem. Na olhada, o íbis lê bem contra a margem; o que falta nele é tamanho, assunto da forma. Falta a medida na RTX 3060. Prancha: `noite-das-copas-e-lagos.jpg`.
