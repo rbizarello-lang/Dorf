@@ -10,6 +10,7 @@ import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } 
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { barrowFigure, goodFigure } from './kits/carga';
 import { barqueFigure, marcherFigure } from './kits/cortejo';
+import { droveFigure } from './kits/tropa';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
 import * as rice from './kits/arrozal';
@@ -4058,6 +4059,8 @@ export class Lib {
       set('parade:barca', withLods(barqueFigure, FIGURE.folk));
       for (const k of ['estandarte', 'sacerdote', 'carregador', 'oferenda'] as const) set(`folk:${k}`, withLods((d) => marcherFigure(k, folk, d), FIGURE.folk));
     }
+    // Tropa de mulas (`Theme.drove`), na escala dos veículos.
+    if (theme.drove) for (const k of ['madrinha', 'bruaca', 'saca', 'arrieiro'] as const) set(`drove:${k}`, withLods((d) => droveFigure(k, folk, d), vehicleScale('cart')));
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;
     const props = new Set<PropKit>([...(det?.scatter ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : []), ...(det?.bunting?.length ? (['bandeirolas'] as const) : []), ...(det?.fence?.length ? [det.fenceKit ?? 'divisa'] : [])]);

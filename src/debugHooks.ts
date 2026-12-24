@@ -86,6 +86,7 @@ export interface DebugWindow {
   __muralha?: (zoom?: number, giro?: number) => boolean;
   __morador?: (i?: number, zoom?: number) => boolean;
   __barca?: (i?: number, zoom?: number) => { x: number; z: number; hx: number; hz: number; phase: string; tiles: number } | null;
+  __tropa?: (i?: number, zoom?: number) => { x: number; z: number; n: number; wait: number } | null;
   __cortejo?: (zoom?: number, seconds?: number) => { x: number; z: number; s: number; total: number; phase: string } | null;
   __oficio?: (what?: string, i?: number, zoom?: number) => { x: number; z: number; n: number } | null;
   __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; resting: boolean } | null;
@@ -715,6 +716,16 @@ export function installDebugHooks(ctx: DebugCtx) {
       world.rig.dist = world.rig.goalDist = zoom;
     }
     return b;
+  };
+  // Centraliza a câmera na i-ésima tropa de mulas.
+  dbg.__tropa = (i = 0, zoom) => {
+    const o = world.life.drovePos(i);
+    if (o && zoom) {
+      world.rig.goal.set(o.x, 0, o.z);
+      world.rig.target.copy(world.rig.goal);
+      world.rig.dist = world.rig.goalDist = zoom;
+    }
+    return o && { x: o.x, z: o.z, n: o.at.length, wait: o.wait };
   };
   // Centraliza a câmera no cortejo do tema; `seconds` adianta só ele.
   dbg.__cortejo = (zoom, seconds = 0) => {
