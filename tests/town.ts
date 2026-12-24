@@ -95,6 +95,8 @@ for (const theme of THEMES) {
   const grids = new Map<number, WalkGrid>();
   for (const [k, g] of grounds) grids.set(k, new WalkGrid(g));
   const gridMs = (performance.now() - t0) / board.list.length;
+  // Quem trabalha parado fecha o lugar dele: na média de quem anda o defeito quase não aparece.
+  for (const [k, ds] of posted) for (const d of ds) assert(!grids.get(k)!.open(d.x, d.z), `${theme.id}: a grade deixa passar por dentro de ${d.key}`);
 
   /** Onde o ponto do mundo cai: a peça e o ponto na orientação de origem, sem o encaixe fluido. */
   const local = (x: number, z: number): [Placed, number, number] | null => {
@@ -349,6 +351,6 @@ console.log(rows.join('\n'));
 assert(only || onDike > 0, 'ninguém na via: o teste da altura não provou nada');
 console.log(`${sailed} barcos e veículos postos na rede, nenhum preso; ${onDike} moradores sobre a via quando a peça foi refeita`);
 // Em marcha os bichos vão um atrás do outro, sem subir uns nos outros (era 5% dos pares antes de a fila se esticar).
-assert(allBumps < 30, `gente ou bicho por dentro de quem trabalha parado: ${allBumps} vezes`);
+assert(allBumps < 5, `gente ou bicho por dentro de quem trabalha parado: ${allBumps} vezes`);
 assert(allPiled / Math.max(1, allPairs) < 0.025, `rebanho amontoado: ${((100 * allPiled) / allPairs).toFixed(1)}% dos pares`);
 assert(only || split > 4, `anoitecer na partida só foi visto em ${split} temas`);
