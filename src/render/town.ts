@@ -1004,10 +1004,11 @@ export class Town {
     // Já na faixa, atravessado: de lado não sai dela. Segue caminho, e deixa a conversa, a vista ou a parada para depois.
     if (!caught) return;
     w.hold = 1;
-    if (w.phase === 'casa') return;
+    // Quem está na feira fica; quem trabalha encurta a parada, e a volta sai do fim da espera, como sempre.
+    if (w.phase === 'casa' || (w.phase === 'la' && this.atFair(w))) return;
     if (w.talk) this.hush(w);
     w.gaze = null;
-    w.wait = 0;
+    w.wait = w.phase === 'la' ? Math.min(w.wait, 0.01) : 0;
   }
 
   /** Passo de agora, entre 0 e 1: devagar ao sair, na curva fechada, ao chegar e atrás de quem vai na frente. */

@@ -53,7 +53,7 @@ const beside = [0, 0], inside = [0, 0];
 const passers = [0, 0], trodden = [0, 0];
 let samples = 0, trips = 0, full = 0, near = Infinity, crossed = 0, meets = 0, rubs = 0, tight = Infinity, facing = 0, brushed = 0;
 // De perto e, por menos tempo, também de longe: a 26 as figuras são 1,66 vez maiores, e os espaços da fila também.
-for (const [seed, cam, time] of [...seeds.map((s) => [s, 6, 400]), ...seeds.map((s) => [s, 26, 100])]) {
+for (const [seed, cam, time] of [...seeds.map((s) => [s, 6, 400]), ...seeds.map((s) => [s, 26, 200])]) {
   const far = cam > 20 ? 1.66 : 1;
   const game = new Game(seed, { ...DEFAULT_RULES, ...theme.rules, ...modeRules(modeById('zen'), seed) }, []), rnd = mulberry32(seed + 5);
   const life = new Life(lib, new THREE.Group()), grounds = new Map<number, WalkGround>();
@@ -90,8 +90,14 @@ for (const [seed, cam, time] of [...seeds.map((s) => [s, 6, 400]), ...seeds.map(
   const count = list().length;
   assert(count >= 1 && count <= 3, `semente ${seed}: ${count} tropas`);
   for (const o of list()) assert(o.at.length >= Math.min(lo, 5) + 2 && o.at.length <= hi + 2, `semente ${seed}: a fila nasceu com ${o.at.length}`), o.at.length >= lo + 2 && full++;
+  const phase = new Map<object, string>();
   for (let t = 0; t < time; t += 0.05) {
     life.update(0.05, cam);
+    // Dar passagem não encerra a visita: do destino só se chega em casa andando de volta.
+    for (const w of life.town!.cast) {
+      assert(phase.get(w) !== 'la' || w.phase !== 'casa', `semente ${seed}: gente que estava parada em (${w.x.toFixed(2)}, ${w.z.toFixed(2)}) sumiu sem voltar para casa`);
+      phase.set(w, w.phase);
+    }
     const all = list();
     assert.equal(all.length, count, 'uma tropa sumiu ou apareceu sozinha');
     for (const [i, o] of all.entries()) {
