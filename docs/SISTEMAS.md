@@ -83,6 +83,15 @@ Padrão ligado onde o tema pede (`Theme.trades` e `Theme.towboat`, na Holanda; `
 - **Cortejo (`parade.ts`, kits em `kits/cortejo.ts`).** Um por vez no mapa: sai pela porta de um templo (o marco do tema ou o Centro), anda em fila até a margem do rio, para e volta. O caminho é procurado só por passagens largas (`WalkGrid.path` com `rim`, as bordas que dão para fora do mapa, e o custo `room`), um destino por quadro para não dar soluço; sem caminho folgado, não sai cortejo. Quem está na rua perto dele para e olha (`Town.watch`). De noite e na chuva ele volta ao templo, e a peça refeita ou a virada de era (`Life.refit`) mede o caminho de novo: a fila afina aos poucos, e o cortejo só some se o meio fechou ou uma peça do caminho saiu (`recheck`). No Egito é a barca sagrada nos ombros de oito sacerdotes, com estandartes, leques e oferendas.
 - **Leitura.** A barca, a corda, o caminho e a barca dourada do cortejo se leem na vista de jogo; a carga e as pessoas são detalhe de perto.
 
+### Passo natural e leitura de longe (23/12/2026)
+
+Padrão ligado; `?vida=leva3` tira as duas partes. A chave é `easyGait` (`boardClarity.ts`) e chega ao elenco por `Town.easy`.
+
+- **Andar.** Cada pessoa tem a velocidade dela e um `pace` de 0 a 1 (`Town.ease`): ganha passo ao sair, freia na curva fechada, ao chegar e quando para para conversar ou para olhar uma peça ou o cortejo (`Town.coast`). A cada quatro quadros `yieldTo` olha quem está a até 0,1 à frente: de quem vem ou está parado, desvia pela direita, só para chão livre; atrás de quem vai mais devagar, segura o passo; no cruzamento, um dos dois espera.
+- **Corpo (`AnimPool.sway`).** O quadril desce quando as pernas abrem, o peso vai para a perna de apoio e o tronco se inclina um pouco à frente; quem espera no destino passa o peso de uma perna à outra e olha em volta (`Walker.look`; menos quem capina ou corta lenha). É cisalhamento na matriz da instância, depois da medida do passo: os pés não saem do lugar e não há atributo novo. Só nos lotes de `ON_FOOT`; o cortejo fica de fora, porque os carregadores estão presos aos varais.
+- **Rebanhos.** Cada marcha reserva as peças do caminho (`Herd.claim`); o rebanho que sai depois escolhe outro prado ou espera.
+- **De longe.** A gente continua em cena até 36 de distância da câmera (`World`, `folkNear`; antes 22) e as figuras crescem mais um pouco com a ilha inteira na tela (`FAR_GROW`), a esteira acompanha o tamanho do barco (`WAKE_K`), a roda levanta poeira (`Life.onDust`) e o vapor do trem segue visível na vista de jogo (`airy`).
+
 ## Modo Terra contínua (`terra`, Fase 2)
 
 Regra, números e decisões em `docs/TERRA.md`. Resumo para quem mexe no código:
