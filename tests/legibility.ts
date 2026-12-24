@@ -180,7 +180,12 @@ for (let i = 0; i < SAFE_TERRAIN.length; i++) {
 console.log(`Cores seguras: ${SAFE_TERRAIN.length} terrenos, ${safeFailed} pares com ΔE abaixo de 25`);
 // Com as cores seguras, nenhuma cor própria do chão da vila pode cobrir a cor da legenda.
 for (const th of THEMES) {
-  const v = withSafeColors(th).villageGround;
+  const safe = withSafeColors(th), v = safe.villageGround;
+  if (Object.values(safe.seasonLook ?? {}).some((l) => l?.ground)) {
+    safeFailed++;
+    console.log(`  ${th.id}: a estação (seasonLook) tinge o chão por cima da cor segura`);
+  }
+  if (Object.keys(safe.seasonLook ?? {}).join() !== Object.keys(th.seasonLook ?? {}).join()) safeFailed++;
   if (v?.yard !== SAFE_TERRAIN[T.Village] || v?.base || v?.path || v?.pave || v?.litter || v?.leaves) {
     safeFailed++;
     console.log(`  ${th.id}: o chão da vila (villageGround) cobre a cor segura`);
