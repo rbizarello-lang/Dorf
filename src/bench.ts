@@ -15,7 +15,7 @@ export const BENCH_TILES = 60;
 /** `?bench=grande`: o mapa grande (1.000 peças) na Alta e no Ultra, o caso que a matriz de 61 peças não mede. */
 const BENCH_BIG_TILES = 1000;
 const BENCH_SECONDS = 15;
-/** Na série das chaves a janela é menor: são dezesseis páginas, e o que se compara é a GPU mediana contra a do padrão. */
+/** Na série das chaves a janela é menor: são mais de vinte páginas, e o que se compara é a GPU mediana contra a do padrão. */
 const SERIES_SECONDS = 8;
 /**
  * O que o `?bench` mede, passo a passo: `?bench` (ou `tudo`) = o Clássico na Alta de referência e depois o Relevo em Baixa, Média, Alta e
@@ -146,6 +146,9 @@ export async function runBench(h: BenchHost) {
       `Tela: ${screen.width}x${screen.height} (CSS), janela ${d.cssW}x${d.cssH}, densidade do navegador ${d.dpr} (escala do Windows ~${Math.round(d.dpr * 100)}%; tela física ~${Math.round(screen.width * d.dpr)}x${Math.round(screen.height * d.dpr)})`,
       `Medidor de GPU: ${world.gpuOn ? 'sim (timestamp query)' : 'não (o navegador não oferece; só FPS e CPU)'}`,
       `Auto começaria em: ${h.qualityLabel(h.autoStart)}`,
+      // Sem `theme` no endereço vale o último tema jogado neste navegador: sem esta linha a tabela sai com o nome do tema errado.
+      `Tema: ${world.theme.name}`,
+      `Versão da página: ${document.lastModified}`,
       `Endereço: ${location.search}${location.hash}`,
     ];
   };
@@ -191,6 +194,8 @@ export async function runBench(h: BenchHost) {
     // Um instante para os pipelines do nível compilarem fora da medição.
     await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
     await new Promise((r) => setTimeout(r, 1500));
+    // E os kits que o mapa ainda não mostra (`World.warmKits`), com um teto para nunca prender a medida.
+    for (const t = performance.now(); world.warming && performance.now() - t < 15000; ) await new Promise((r) => setTimeout(r, 100));
     const samples: number[] = [];
     world.gpuTake();
     const cpu0 = { ms: benchCpu.ms, n: benchCpu.n };

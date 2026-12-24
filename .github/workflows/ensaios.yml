@@ -1,5 +1,5 @@
 # Ensaios do tabuleiro (`src/render/boardClarity.ts`: `?mesa=clara`, `?jardins=vivos`, `?blocos=faixas`, `?preparo=zoom`, `?lotes=`): cada
-# ensaio ligado sozinho passa pelo smoke inteiro (os três grupos, com os orçamentos) e pelo teste de cena inteiro (as três fatias), ao
+# ensaio ligado sozinho passa pelo smoke inteiro (os quatro grupos, com os orçamentos) e pelo teste de cena inteiro (as três fatias), ao
 # lado da base sem ensaio no mesmo tipo de máquina. É a cobertura que `docs/propostas/retalhos-fluxo/PENDENCIAS.md` pede antes de promover
 # um ensaio a padrão. São 49 jobs (~1 h de relógio), então só roda sozinho quando um PR mexe na lista dos ensaios (`boardClarity.ts`) ou
 # neste arquivo; mudança no código de um ensaio, no smoke ou na cena pede a rodada à mão (Actions → Ensaios). A água indexada e os blocos
@@ -33,7 +33,7 @@ jobs:
       matrix:
         # Ensaios que se promovem juntos precisam passar juntos: some o conjunto candidato à lista (`'a=b&c=d'`).
         ensaio: [base, mesa=clara, jardins=vivos, blocos=faixas, preparo=zoom, lotes=talhoes, lotes=verdes, 'agua=base&blocos=base']
-        parte: [webgpu, webgl2, orcamento, cena-0, cena-1, cena-2]
+        parte: [webgpu, webgl2, longos, orcamento, cena-0, cena-1, cena-2]
     name: ${{ matrix.ensaio }} · ${{ matrix.parte }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
