@@ -120,9 +120,11 @@ Partida jogada peça a peça, com a câmera longe: a fila cresce de cinco para a
 
 `tests/town.ts` recomeça o sorteio em cada tema: sem isso, a tropa do Brasil mudava o que acontecia nos temas seguintes. O bicho parado agora tem dois limites, 25 s ao todo (a vez na fila da saída chega a uns 18 s) e 8 s depois que o pastor se afastou; antes a espera na saída contava como bicho preso.
 
+A segunda revisão achou um degrau: a 60 quadros por segundo, as mulas ficavam paradas em 80% dos quadros e pulavam no seguinte, porque a distância na fila contava da última marca do rastro, e não de onde a madrinha está (`trailAt`). O carro de boi, as carroças e os vagões dos outros temas já tinham o mesmo degrau desde antes. Agora nenhum tem, e o teste mede a tropa e o carro quadro a quadro.
+
 ### O que ficou de fora
 
-- Capadócia, defeito que já estava no jogo: em 3 de 24 sorteios do `tests/town.ts` (11, 15 e 22) o rebanho passa de 3% a 6% do tempo amontoado, para um teto de 2%. O sorteio padrão passa.
+- Capadócia, defeito que já estava no jogo: em 3 de 24 sorteios do `tests/town.ts` (11, 15 e 22) o rebanho fica amontoado em 3% a 6% dos pares de bichos, para um teto de 2,5%. O sorteio padrão passa.
 - Na bifurcação, um carro que vai para outro ramo ainda pode cortar a fila por cerca de um segundo.
 - A tropa não descansa num pouso: para na estrada e segue.
 - Não foi medido em placa de vídeo (mesma chave `vida=leva2` do `ROTEIRO-RTX.md`).

@@ -194,6 +194,34 @@ assert(one.length === 1 && shed === 1, `duas estradas juntas ficaram com ${one.l
 console.log(`peça a peça (mulas em peças de estrada): ${grown.join(', ')}; na junção, ${one.join(', ')}`);
 assert(longest >= lo, 'a tropa não cresceu com a estrada');
 
+// A 60 quadros por segundo: a cada quadro em que a madrinha anda, a fila anda junto, no mesmo tanto. O mesmo vale para o que o boi puxa.
+const smooth = (name: string, trains: () => { x: number; z: number }[][], step: () => void) => {
+  let was = trains(), moved = 0, stuck = 0;
+  for (let t = 0; t < 60; t += 1 / 60) {
+    step();
+    const now = trains();
+    for (const [i, row] of now.entries()) {
+      const go = (k: number) => Math.hypot(row[k].x - was[i][k].x, row[k].z - was[i][k].z), lead = go(0);
+      if (lead > 5e-4 && row.length === was[i].length) for (let k = 1; k < row.length; k++) moved++, (stuck += +(go(k) < lead * 0.3 || go(k) > lead * 3));
+    }
+    was = now;
+  }
+  assert(moved > 5000 / (name === 'carro' ? 5 : 1), `${name}: só ${moved} passos medidos`);
+  assert(stuck < moved * 0.02, `${name}: anda em degraus em ${((100 * stuck) / moved).toFixed(0)}% dos quadros`);
+  return `${name} ${((100 * stuck) / moved).toFixed(1)}%`;
+};
+const road = new Board({ ...DEFAULT_RULES, ...theme.rules }), calm = new Life(lib, new THREE.Group());
+calm.reset(theme);
+Object.assign(calm.focus, { x: 0, z: 0, dist: 4 });
+for (let q = 0; q < 6; q++) road.place(q, 0, { edges: [T.Rail, T.Grass, T.Grass, T.Rail, T.Grass, T.Grass], seed: 200 + q } as Parameters<Board['place']>[2], 0);
+calm.sync(road);
+const tick = () => calm.update(1 / 60, 4), spots = (key: string) => {
+  const mesh = (calm as unknown as { pools: Map<string, { mesh: THREE.InstancedMesh }> }).pools.get(key)!.mesh, m = new THREE.Matrix4(), v = new THREE.Vector3();
+  return Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, m), v.setFromMatrixPosition(m), { x: v.x, z: v.z }));
+};
+tick();
+console.log(`em degraus: ${smooth('tropa', () => [calm.drovePos(0)!.at.map(({ x, z }) => ({ x, z }))], tick)}, ${smooth('carro', () => { const cars = spots('vehicle:car'); return spots('vehicle:head').map((h, i) => [h, cars[i]]); }, tick)}`);
+
 const hits = [...bad.values()].reduce((a, b) => a + b, 0);
 console.log(`tropa: ${full} filas inteiras, ${trips} peças percorridas; carro a ${near.toFixed(3)} da fila, ${crossed} quadros por cima; ${((100 * hits) / samples).toFixed(2)}% das ${samples} figuras sobre algo: ${[...bad].sort((a, b) => b[1] - a[1]).slice(0, 6).map((e) => e.join(' ')).join(', ')}`);
 console.log(`carro de frente: ${facing} encontros, ${brushed} encostando`);

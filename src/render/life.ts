@@ -1310,7 +1310,7 @@ export class Life {
     const gap = DROVE.gap * (1 + CART_GROW * (easyGait ? 1 + FAR_GROW : 1));
     m.speed = DROVE.speed;
     m.drove = { coats: Array.from({ length: full }, () => new THREE.Color(coats[Math.floor(Math.random() * coats.length)])), most: n, long: n, at: [], shown: Array<number>(n).fill(1), vis: 0, size: 1, leaving: false };
-    for (let k = 0; k < 500 && !trailAt(m.trail, (n + 1) * gap); k++) {
+    for (let k = 0; k < 500 && !trailAt(m, (n + 1) * gap); k++) {
       m.wait = Math.min(m.wait, 0.01);
       this.drive(m, 0.1);
       this.ride(m, 0.1);
@@ -1318,7 +1318,7 @@ export class Life {
     }
     m.coin = 0;
     m.flash = false;
-    m.drove.at = Array.from({ length: n + 2 }, (_, k) => (k ? trailAt(m.trail, k * gap) : m)).filter((p) => !!p).map(({ x, z, heading }) => ({ x, z, heading }));
+    m.drove.at = Array.from({ length: n + 2 }, (_, k) => (k ? trailAt(m, k * gap) : m)).filter((p) => !!p).map(({ x, z, heading }) => ({ x, z, heading }));
   }
 
   /** Assenta quem anda pela rede no ponto do traçado em que ele está, com o rumo e o lado da via. */
@@ -2483,7 +2483,7 @@ export class Life {
         }
       }
       for (let k = 1; k <= cars; k++) {
-        const p = trailAt(m.trail, train ? train[k - 1] * cs : spacing * k);
+        const p = trailAt(m, train ? train[k - 1] * cs : spacing * k);
         if (!p) break;
         q4.setFromAxisAngle(UP, -p.heading);
         const b2 = train ? 0 : th.vehicle === 'caravan' || th.vehicle === 'oxcart' ? Math.abs(Math.sin(this.time * 7 + k)) * 0.004 : 0;
@@ -2533,11 +2533,11 @@ export class Life {
     o.vis = Math.max(0, Math.min(1, o.vis + (o.leaving ? -dt : dt) / 1.5));
     o.size = size;
     // A estrada cresceu: em marcha, o arrieiro se atrasa aos poucos e, no vão que ele abre, entra mais uma mula.
-    if (o.long < o.most && m.wait <= 0 && trailAt(m.trail, (o.long + 1.1) * DROVE.gap * size)) o.long = Math.min(o.most, o.long + m.pace * dt * DROVE.join);
+    if (o.long < o.most && m.wait <= 0 && trailAt(m, (o.long + 1.1) * DROVE.gap * size)) o.long = Math.min(o.most, o.long + m.pace * dt * DROVE.join);
     const mules = Math.floor(o.long + 1e-6);
     o.at.length = 0;
     const put = (part: DrovePart, d: number, k: number, coat: THREE.Color) => {
-      const p = d ? trailAt(m.trail, d * DROVE.gap * size) : m;
+      const p = d ? trailAt(m, d * DROVE.gap * size) : m;
       if (!p) return false;
       o.at.push({ x: p.x, z: p.z, heading: p.heading });
       q4.setFromAxisAngle(UP, -p.heading);
@@ -3070,11 +3070,15 @@ function strictEdges(p: Placed, terr: T) {
   return out;
 }
 
-/** Ponto a uma distância `d` para trás no rastro, com a direção do trecho. */
-function trailAt(trail: { x: number; z: number }[], d: number) {
+/**
+ * Ponto a uma distância `d` para trás de quem puxa (`m`), pelo rastro dele, com a direção do trecho. A conta parte de onde ele está, não da
+ * última marca: o rastro só ganha marca a cada 0,006, e medida dela a fila anda em degraus, parada em quatro de cada cinco quadros.
+ */
+function trailAt(m: { x: number; z: number; trail: { x: number; z: number }[] }, d: number) {
+  const { trail } = m;
   let acc = 0;
-  for (let i = 0; i < trail.length - 1; i++) {
-    const a = trail[i], b = trail[i + 1];
+  for (let i = -1; i < trail.length - 1; i++) {
+    const a = i < 0 ? m : trail[i], b = trail[i + 1];
     const seg = Math.hypot(b.x - a.x, b.z - a.z);
     if (acc + seg >= d) {
       const t = (d - acc) / (seg || 1);
