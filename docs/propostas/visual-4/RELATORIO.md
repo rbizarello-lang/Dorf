@@ -335,3 +335,14 @@ Conferido por software (WebGL2): os nove temas de perto, cruzamento e fim de lin
 Custo: nenhum triângulo e nenhuma draw call a mais. Por pixel, o pé das montanhas lê três texturas a mais nos temas secos, o arvoredo uma no Brasil, e as folhas só contas na Nova Inglaterra.
 
 Conferido por software (WebGL2), semente 31, 55 peças, Alta: os seis temas secos, o Inverno e o Oriente de dia; Nova Inglaterra, Capadócia, Brasil e Egito à noite; a vila de perto. Nos Alpes e na Provença resta um contorno leve no pé, o do traço de tinta. Falta a medida na RTX 3060. Prancha: `montanhas-e-vila.jpg` (antes à esquerda).
+
+# Leva 14: vila da Capadócia legível de dia (24/12/2026)
+
+- **O que estava fraco.** Com a ilha inteira na tela, as casas de tufo creme ficavam sobre um chão cinza-claro com quintais verde-oliva, tudo no mesmo claro: a vila lia como pedras soltas.
+- **O que mudou.** Entre as ruas o chão é de barro cozido (`villageGround`), mais escuro e quente que as casas; as ruas são de tufo pisado, um pouco mais claras que o barro. Os terraços das casas de cantaria passam a telha de barro vermelho, a cor que se vê de longe, e um dos tons das casas escavadas clareia um pouco. As hortas em canteiro saem do chão deste tema (`beds: false`): sobre o barro elas liam como remendo. Só aparência: nenhuma casa muda de sorteio, de forma ou de lugar.
+- **Escolha.** Seis variantes comparadas na mesma vista. Barro com palha contrastada lia como confete; barro escuro demais apagava a ilha contra o deserto.
+- **Exceção à regra da vila clara.** Nos outros temas o chão da vila é a mancha mais clara da ilha. Aqui o claro é da casa: o barro tem L* 64, como o prado, e as paredes, 87. `tests/legibility.ts` registra a exceção e cobra a folga entre parede e chão; ele também passa a medir o chão de entre as ruas (`villageGround.base`), que é o que encosta na casa.
+- **Cores seguras para daltônicos.** A cor própria do chão da vila cobria a cor da legenda (no Inverno já era assim). Com a opção ligada ela sai e o quintal, que era verde, fica na cor da vila. A tinta da estação no chão (Brasil e Holanda) também sai com ela. O teste cobra os três nos nove temas; a captura é só da Capadócia.
+- **Conferido.** De dia e à noite na vista de jogo, de perto, no Relevo, na Terra contínua e com as cores seguras, em WebGL2 por software; nada medido na RTX 3060, mas não há objeto nem leitura de textura a mais. `?tom=base` volta às cores de antes da leva 6.
+
+Prancha: `capadocia-vila.jpg` (antes à esquerda).
