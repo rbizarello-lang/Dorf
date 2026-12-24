@@ -28,7 +28,7 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
-import { fieldLots, figures, greenLots, warmZoom } from './boardClarity';
+import { easyGait, fieldLots, figures, greenLots, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -747,7 +747,8 @@ export class World {
     this.life.onTrade = (x, z) => this.burst(x, z, 'sparkle', 12, 0.12);
     this.life.levelOf = (q, r) => (this.context.flatDraw ? 0 : this.levelOf(q, r));
     this.life.groundRise = (x, z) => this.riseAt(x, z);
-    this.life.onSmoke = (x, y, z) => this.sprites.smoke(x, y, z, tc(this.theme.smoke), U.wind.value);
+    this.life.onSmoke = (x, y, z, k) => this.sprites.smoke(x, y, z, tc(this.theme.smoke), U.wind.value, k);
+    this.life.onDust = (x, y, z, k) => this.sprites.wheelDust(x, y, z, tc(this.theme.smoke), k);
 
     this.sun.castShadow = true;
     countShadowPasses(this.renderer);
@@ -4192,7 +4193,7 @@ export class World {
     }
     // Peixes e fumaça do trem só de perto, com o mesmo limiar da metade fina das plantas; gente e quintal vão até a vista de jogo.
     this.life.fineNear = this.rig.dist < 13 * reach;
-    this.life.folkNear = this.rig.dist < (figures ? (this.life.town ? 22 : 18) : 13) * reach;
+    this.life.folkNear = this.rig.dist < (figures ? (easyGait ? 36 : this.life.town ? 22 : 18) : 13) * reach;
     this.life.focus.x = this.rig.target.x;
     this.life.focus.z = this.rig.target.z;
     this.life.focus.dist = this.rig.dist;
