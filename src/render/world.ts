@@ -2680,12 +2680,12 @@ export class World {
       if (this.context.vsigOf(s, coreMap?.get(key) ?? 0, tier) !== rec.vsig) this.livingQueue.push(key);
     }
   }
-  /** Refaz até `max` peças da fila (ou tudo, com `all`). Devolve se ainda resta. */
-  private drainLiving(max: number, all = false): boolean {
+  /** Refaz até `max` peças da fila enquanto não passar de `budget` ms (ou tudo, com `all`). Devolve se ainda resta. */
+  private drainLiving(max: number, all = false, budget = Infinity): boolean {
     if (!this.livingQueue.length || !this.board) return false;
     const t0 = performance.now();
     let n = 0;
-    while (this.livingQueue.length && (all || n < max)) {
+    while (this.livingQueue.length && (all || n === 0 || (n < max && performance.now() - t0 < budget))) {
       const key = this.livingQueue[0];
       // Tabuleiro que cresce: a peça espera a onda chegar a ela (a fila está em ordem de chegada).
       const at = this.growth.growAt.get(key);
@@ -4063,7 +4063,7 @@ export class World {
     this.wonderLayer.stepWonder(dt);
 
     // Peças caindo (a curva está em `landing.ts`).
-    const still: Drop[] = [];
+    const still: Drop[] = [], falling = this.drops.length;
     const contactT = contactAt(landing, this.reducedMotion);
     for (const d of this.drops) {
       d.t += dt;
@@ -4134,11 +4134,15 @@ export class World {
         this.onBaked?.(d.placed);
       } else still.push(d);
     }
+    const landed = still.length < falling;
     this.drops = still;
 
-    // Paisagem viva: refaz poucas peças por quadro (o pior quadro de uma jogada que desenvolve muitas fica limitado).
-    if (this.hillQueue.length) this.drainHills(HILL_BUDGET_MS);
-    if (this.livingQueue.length) this.drainLiving(2);
+    // Encostas e Paisagem viva: refaz poucas peças por quadro (o pior quadro de uma jogada que desenvolve muitas fica limitado). Um
+    // serviço de cada vez: o quadro do pouso já assenta a peça, e as duas filas no mesmo quadro somavam o custo delas.
+    if (!landed) {
+      if (this.hillQueue.length) this.drainHills(HILL_BUDGET_MS);
+      else if (this.livingQueue.length) this.drainLiving(2, false, HILL_BUDGET_MS);
+    }
     if (this.growth.grows.length) this.growth.tickGrow();
 
     // Nível de detalhe: de longe, metade das plantas basta (as parcelas já têm a cor da cultura).

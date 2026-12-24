@@ -24,6 +24,11 @@ const phase = ([x, z]: Point) => (x * TULIP_AXIS_X + z * TULIP_AXIS_Z) / TULIP_P
 const base = (key: string) => key.replace(/~$/, '');
 const format = (positions: Point[]) => positions.map(([x, z]) => `${(Math.round(x * 1000) / 1000 || 0).toFixed(3)},${(Math.round(z * 1000) / 1000 || 0).toFixed(3)}`).sort().join('|');
 
+/** A pilha só monta a peça nova uns quadros depois da jogada (`SWAP_DELAY`, `preview.ts`): aqui os quadros são dados à mão. */
+function swapPile(world: World) {
+  for (let i = 0; i < 3; i++) world.preview.render(0);
+}
+
 function runCase(world: World, fluid: boolean, living: boolean) {
   const label = (fluid ? 'Fluido' : 'Clássico') + (living ? ' com Paisagem viva' : ' sem Paisagem viva');
   const observations: string[] = [];
@@ -68,6 +73,7 @@ function runCase(world: World, fluid: boolean, living: boolean) {
   world.setFluid(fluid);
   world.setTheme(theme, board);
   world.setPreview(b, 0, 8);
+  swapPile(world);
   onRows(flowers(internal.preview.tile, 0, 0, 0), 'pilha');
   bakedStage(0, 0, living ? 0 : 3, 'estágio inicial do chão assentado');
   check(internal.preview.tile.build.tulipStage === (living ? 0 : 3), 'estágio inicial da pilha');
@@ -185,6 +191,7 @@ function runTerraCase(world: World) {
   world.setFluid(true);
   world.setTheme(theme, board);
   world.setPreview(tile, 0, 8);
+  swapPile(world);
   const ghostAt = (q: number, r: number) => world.setGhost(tile, rot, rot * Math.PI / 3, q, r, board.checkDef(q, r, tile, rot));
   const settle = () => {
     internal.ghostLayer.ghostSince -= 200;
