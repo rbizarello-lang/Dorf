@@ -1680,7 +1680,7 @@ function photoFrame(): PhotoFrameSpec | null {
 
 let paintingQuadro = false;
 /**
- * O quadro de fim de partida (C5, atrás de `?quadro`): a foto da ilha em 4K (com `?celular=1`, do tamanho da tela), sem moldura, pintada no estilo do tema
+ * O quadro de fim de partida (C5, atrás de `?quadro`): a foto da ilha em 4K (no perfil de celular, do tamanho da tela), sem moldura, pintada no estilo do tema
  * e posta na folha dele. A pintura leva alguns segundos na CPU; o aviso sai antes, enquanto a foto assenta.
  */
 async function saveQuadro() {

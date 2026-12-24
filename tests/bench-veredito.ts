@@ -16,6 +16,8 @@ assert.equal(slackOf(rtx), 'no limite');
 assert.equal(slackOf({ ...rtx, gpuMs: 7, gpuP95Ms: 8 }), 'folga');
 // Placa lenta de verdade: 36 ms a 27 qps cabem no intervalo entre os quadros, então o número é honesto e pesa.
 assert.equal(slackOf({ fps: 27, cpuMs: 3, gpuMs: 36, gpuP95Ms: 38 }), 'pesado');
+// O ruído do medidor (até 50% acima do intervalo) não derruba o relógio.
+assert.equal(gpuClockOk({ fps: 60, cpuMs: 3, gpuMs: 20, gpuP95Ms: 21 }), true);
 // Sem medidor de GPU.
 assert.match(slackOf({ fps: 60, cpuMs: 3, gpuMs: null, gpuP95Ms: null }), /^cabe \(sem medidor/);
 assert.match(slackOf({ fps: 30, cpuMs: 3, gpuMs: null, gpuP95Ms: null }), /^pesado /);

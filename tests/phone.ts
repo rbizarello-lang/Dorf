@@ -32,6 +32,7 @@ console.log('Onde o perfil vale');
   const iphone = { vendor: 'Apple Computer, Inc.', coarse: true, side: 390 };
   ok(phoneProfile(null, iphone) && phoneProfile('x', iphone), 'padrão no iPhone (valor desconhecido na URL não muda nada)');
   ok(!phoneProfile('0', iphone), '`celular=0` volta à conduta de antes');
+  ok(phoneProfile(null, { ...iphone, side: 440 }), 'também no maior iPhone');
   ok(!phoneProfile(null, { ...iphone, side: 744 }), 'fora do iPad');
   ok(!phoneProfile(null, { ...iphone, coarse: false }), 'fora do Mac');
   ok(!phoneProfile(null, { ...iphone, vendor: 'Google Inc.' }) && phoneProfile('1', { vendor: 'Google Inc.', coarse: false, side: 1080 }), 'no Android e no computador, só com `celular=1`');

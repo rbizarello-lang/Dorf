@@ -37,5 +37,5 @@ export function benchSummary(rows: readonly { name: string; fps: number; slack: 
   const fits = rows.filter((r) => fitsFrame(r.slack));
   const hz = REFRESH_RATES.reduce((a, b) => (Math.abs(b - best) < Math.abs(a - best) ? b : a));
   const screen = fits.length && best >= 24 ? `Monitor: o melhor FPS parou em ~${hz} Hz.` : `Melhor FPS: ${best} (sem folga, não dá para estimar a taxa do monitor).`;
-  return `${screen} Cabem em 16,7 ms (60 qps): ${fits.length ? fits.map((r) => r.name).join(', ') : 'nenhum nível'}. Folga = GPU e CPU até 10 ms.`;
+  return `${screen} Cabem em 16,7 ms (60 qps): ${fits.length ? fits.map((r) => r.name).join(', ') : 'nenhum nível'}. Folga = GPU e CPU até 10 ms; sem tempo de GPU que valha, o FPS julga: cabe a partir de 55, quase a partir de 45.`;
 }
