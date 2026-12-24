@@ -308,3 +308,16 @@ Pontos que a olhada nos nove temas deixou para esta leva.
 - **Pintura do topo no Relevo e na Terra:** a mistura entre peças usa o mesmo corte de inclinação do #323 (`U.topSlope`).
 
 Conferido por software (WebGL2), semente 23, 48 peças, Alta: Provença, Nova Inglaterra, Inverno e Egito à noite; Provença, Holanda e Nova Inglaterra de dia. Triângulos e draw calls não sobem. Na olhada, o íbis lê bem contra a margem; o que falta nele é tamanho, assunto da forma. Falta a medida na RTX 3060. Prancha: `noite-das-copas-e-lagos.jpg`.
+
+# Leva 12: estradas inteiras e noite do Oriente (24/12/2026)
+
+A thread do tabuleiro vivo achou fendas em pente na coroa do dique da Holanda. A causa não era só do dique.
+
+- **Dique da Holanda.** Nas peças de morro a estrada de tijolo sumia debaixo da grama. O tijolo ficava 0,0005 acima da coroa, e o `drape` das Encostas dá a cada triângulo uma folga própria, de até 0,016: a coroa larga subia mais que o tijolo. As fendas vinham de outra parte: a seção era feita de caixas soltas, uma por trecho da curva, que abriam em leque do lado de fora. Agora a seção corre numa faixa só, sobe inteira (`solid` no `drape`) e termina na linha da divisa, para casar com a da vizinha. No cruzamento a pracinha alcança os três ramos, sem cacos de grama no meio.
+- **Estradas de terra** (Provença, Nova Inglaterra, Capadócia e Inverno). O mesmo defeito escondia os dois sulcos em pedaços. O leito das vias sobe agora com uma folga só (o grupo `bedSpans` do `drape`), e fora do cruzamento os sulcos fazem parte do leito, em faixas lado a lado. No cruzamento eles passam por cima dos três ramos, e o largo do meio é feito de anéis, para acompanhar o morro. As pedras do Brasil, as lajes do Oriente e os seixos do Egito subiram um fio para ficar acima do leito.
+- **Divisas.** O piso leva uma marca própria (`PAVED`, peso 0,001 só de vila), então a costura de cor não o dissolve mais na grama entre uma peça e outra. A primeira versão usava a marca das ruas (0,99): no Relevo e na Terra o campo de terreno lia a estrada como chão de vila e a escurecia. A revisão independente achou.
+- **Oriente à noite.** O disco cinza em volta das montanhas do mar era o pé da serra, que só de dia se misturava à água.
+
+É conserto, então não tem chave de volta. `tests/roads.ts` cobra a estrada visível em 252 peças dos nove temas, com cruzamentos em morros diferentes; no código de antes ele falha. Custo: de 0 a 5% mais triângulos no chão das peças de estrada (2,4% na Holanda), nada nas outras, e nenhuma draw call a mais. No cruzamento, que é raro (umas cinco em cada mil peças), são de 160 a 1.100 triângulos a mais por peça.
+
+Conferido por software (WebGL2): os nove temas de perto, cruzamento e fim de linha na Holanda, cruzamento na Provença, o Relevo na Provença e na Holanda, a Terra contínua na Nova Inglaterra, Holanda e Oriente à noite. Falta a medida na RTX 3060. Prancha: `estradas.jpg`.

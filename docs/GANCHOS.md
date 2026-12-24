@@ -77,6 +77,7 @@
 | `window.__rebanho(i?, zoom?)` | centraliza a câmera no pastor do i-ésimo rebanho em marcha e diz onde ele está e se descansa; null sem rebanho |
 | `window.__barca(i?, zoom?)` | centraliza a câmera entre a i-ésima barca de sirga e o cavalo dela (`Theme.towboat`) e diz onde estão, a fase (`viagem`, `parada`, `troca`) e quantas peças tem o canal; null sem barca |
 | `window.__cortejo(zoom?, segundos?)` | adianta o cortejo (`Theme.parade`) em `segundos` e centraliza a câmera nele; `zoom` 0 não mexe na câmera. Devolve onde ele está, quanto andou, o total e a fase (`ida`, `margem`, `volta`); null sem cortejo |
+| `window.__carro(i?, zoom?)` | centraliza a câmera na i-ésima carroça, trenó ou trem do tema e devolve onde ele está e a espera; null sem nenhum |
 | `window.__tropa(i?, zoom?)` | centraliza a câmera na i-ésima tropa de mulas ou caravana de camelos (`Theme.drove`) e devolve onde está o meio dela, quantos vão na fila e a espera; null sem tropa |
 | `window.__oficio(o quê, i?, zoom?)` | centraliza a câmera nos ofícios em cadeia (`Theme.trades`): `lenha`, `colheita` ou `peixe` acha quem leva a carga, `carrinho` o carreto, `monte` (ou `monte-lenha`...) o monte mais alto. Devolve o lugar e quantos há; null se não há (adiante com `__elenco(3)` e tente de novo) |
 | `window.__elenco(segundos?)` | põe de uma vez na rua quem mora perto da câmera e adianta a vida tantos segundos: por software o relógio quase não anda, e a captura sairia com a rua se enchendo. Devolve quantos moradores e rebanhos há |

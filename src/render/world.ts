@@ -891,8 +891,8 @@ export class World {
     if (veil) RANGE.foot.value.set(veil).multiplyScalar(day);
     else if (mode === 'pergaminho') RANGE.foot.value.copy(this.voidU.bg.value);
     else RANGE.foot.value.copy(this.voidU.sandCol.value);
-    // O pé na água (`range.shore`); ao luar fica o véu de sempre.
-    RANGE.shore.value = mode === 'mar' && veil && this.theme?.relief?.range?.shore ? 1 - THREE.MathUtils.smoothstep(U.night.value, 0.25, 0.9) : 0;
+    // O pé na água (`range.shore`), também ao luar: o véu, mais claro que o mar da noite, deixava um disco recortado em volta de cada montanha.
+    RANGE.shore.value = mode === 'mar' && veil && this.theme?.relief?.range?.shore ? 1 : 0;
     RANGE.footEmit.value = veil ? 0.6 : mode === 'pergaminho' ? 0.62 : 0.45 * day;
     RANGE.moon.value = 0;
     RANGE.footFar.value.copy(RANGE.foot.value);

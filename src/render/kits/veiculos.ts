@@ -8,7 +8,7 @@ import { person, type Folk } from './gente';
 // chão em y = 0. As rodas giram com o caminho andado (`Figure.wheel`) e as bielas da locomotiva acompanham (`Figure.crank`); por isso
 // o peso de cada roda é inteiro (1 ou 2): o ângulo que o `Life` manda dá a volta em 2π.
 
-const COAL = '#26241f', STEEL = '#8d9196', BRASS = '#d0a548', TIRE = '#4a4d50', WOOD = '#7a5a3c', DARK = '#33291f', LAMP = '#ffd98a', PANE = '#ffe2a8';
+const COAL = '#26241f', STEEL = '#8d9196', BRASS = '#d0a548', TIRE = '#4a4d50', WOOD = '#7a5a3c', DARK = '#33291f', LAMP = '#ffd98a', PANE = '#ffe2a8', PALE_ROOF = '#cfc9ba', CANVAS = '#f1e8d3';
 
 /** Escala do kit no jogo, sobre os milésimos do desenho. Raio que dita o passo, já nela: quem anda `d` gira `d / ROLL` (as rodas de peso 1 têm este raio). */
 const VEHICLE_SCALE = 1.3, TRAIN_SCALE = 2;
@@ -109,7 +109,7 @@ function locomotive(f: Figure, main: string, det: string, folk: Folk) {
 }
 
 /** Carro de passageiros com varandas nas pontas: faixa de janelas, filetes e teto com lanternim. */
-function coach(f: Figure, main: string, det: string) {
+function coach(f: Figure, main: string) {
   f.box(66, 3, 27, 0, 11, 0, COAL);
   f.box(54, 15, 32, 0, 14, 0, main, { grad: [0.84, 1.05, 14, 29] });
   f.box(54, 11, 31, 0, 29, 0, '#e8dcc2');
@@ -118,9 +118,10 @@ function coach(f: Figure, main: string, det: string) {
     f.box(54.4, 1, 0.6, 0, 27.6, s * 16.2, BRASS);
     if (f.near) f.box(54.4, 0.8, 0.6, 0, 16.4, s * 16.2, BRASS);
   }
-  roof(f, -33, 33, 41, 5, 18.6, det);
+  // Teto claro: no trilho escuro entre pinheiros, é o que se vê do trem de cima.
+  roof(f, -33, 33, 41, 5, 18.6, PALE_ROOF);
   f.box(44, 3, 11, 0, 45.4, 0, '#e8dcc2');
-  roof(f, -23.4, 23.4, 48.6, 1.8, 7.4, det);
+  roof(f, -23.4, 23.4, 48.6, 1.8, 7.4, PALE_ROOF);
   for (const e of [1, -1]) {
     // Varanda: guarda de ferro, colunas e a porta.
     if (f.far) continue;
@@ -175,10 +176,6 @@ function wagon(f: Figure, main: string) {
 function churn(f: Figure, x: number, y: number, z: number) {
   f.column([[y, 3.6, 3.6, x], [y + 8, 3.6, 3.6, x], [y + 10.4, 2, 2, x], [y + 12, 2, 2, x], [y + 12.6, 2.8, 2.8, x], [y + 13.6, 2.6, 2.6, x]], f.pick(4, 5, 8), '#b9bec2', { soft: 40 }, z);
 }
-const barrel = (f: Figure, x: number, y: number, z: number, r: number, h: number) => {
-  f.column([[y, r * 0.82, r * 0.82, x], [y + h * 0.5, r, r, x], [y + h, r * 0.82, r * 0.82, x]], f.pick(4, 6, 9), '#96683f', { soft: 55 }, z);
-  if (f.near) for (const k of [0.22, 0.74]) f.column([[y + h * k, r * 0.97, r * 0.97, x], [y + h * (k + 0.08), r * 0.99, r * 0.99, x]], 9, '#4b4740', { soft: 55 }, z, [false, false]);
-};
 const sack = (f: Figure, x: number, y: number, z: number, r: number, c = '#d2bd94') => f.column([[y, r, r * 0.9, x], [y + r * 1.1, r * 1.08, r, x], [y + r * 1.8, r * 0.5, r * 0.5, x], [y + r * 2.1, r * 0.62, r * 0.62, x]], f.pick(4, 5, 7), c, { soft: 60, grad: [0.8, 1.05, y, y + r * 2] }, z);
 
 /** Cavalo de carroça com coalheira, arreio e rédeas. */
@@ -217,13 +214,15 @@ function cart(f: Figure, main: string, det: string, folk: Folk, lantern: boolean
   }
   f.box(1.4, 9, 29, -25.4, y0 + 2.4, 0, main);
   if (!f.far) f.rod([-2, 17, -19], [-2, 17, 19], 1.4, DARK);
-  if (f.far) f.ball(-8, 31, 0, 16, 9, 12, '#d2bd94', {});
-  else {
-    sack(f, -17, y0 + 2.4, 7, 6.6);
-    sack(f, -17, y0 + 2.4, -7, 6.4, '#c4ab7e');
-    sack(f, -6, y0 + 2.4, 7.6, 6, '#dcc9a2');
-    barrel(f, -5, y0 + 2.4, -6.6, 6.4, 14);
-    if (f.near) sack(f, -14, y0 + 14, 0, 5.6, '#cdb58a');
+  // Toldo de linho sobre arcos, como a huifkar holandesa e a carroça coberta da Provença: é a mancha clara que mostra a carroça de longe.
+  f.add(new THREE.CylinderGeometry(16.6, 16.6, 30, f.pick(6, 8, 12), 1, true, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 1.3, 1).translate(-11, y0 + 12, 0), CANVAS, { soft: 40, grad: [0.86, 1.06, y0 + 12, y0 + 34] });
+  // Fechado na frente, atrás do banco; atrás fica aberto, com os sacos à mostra.
+  for (const [e, x] of [[1, 3.6], [-1, f.far ? -25.6 : -14]]) f.add(new THREE.CircleGeometry(16, f.pick(6, 8, 12), 0, Math.PI).rotateY((e * Math.PI) / 2).scale(1, 1.3, 1).translate(x, y0 + 12, 0), '#8d7c60');
+  if (f.near) for (const x of [-25.4, -11, 3.4]) f.add(new THREE.CylinderGeometry(17, 17, 1.2, 12, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 1.3, 1).translate(x, y0 + 12, 0), '#cdbf9f', { soft: 40 });
+  if (!f.far) {
+    sack(f, -19, y0 + 2.4, 6.6, 6.2);
+    sack(f, -19, y0 + 2.4, -6.6, 6, '#c4ab7e');
+    if (f.near) sack(f, -18.6, y0 + 13, 0, 5.4, '#dcc9a2');
   }
   // Banco e carroceiro.
   f.box(7, 1.8, 26, 11, 33, 0, WOOD);
@@ -336,7 +335,7 @@ export function vehicleFigure(kind: string, part: VehiclePart, { colors: [main, 
   const f = new Figure(d);
   const pack = animal === 'camel' || animal === 'llama' || animal === 'horse' || animal === 'donkey' ? animal : 'horse';
   switch (kind) {
-    case 'steam': part === 'head' ? locomotive(f, main, det, folk) : part === 'car' ? coach(f, main, det) : wagon(f, det); return f;
+    case 'steam': part === 'head' ? locomotive(f, main, det, folk) : part === 'car' ? coach(f, main) : wagon(f, det); return f;
     case 'cart': if (part === 'load') return null; part === 'head' ? draftHorse(f) : cart(f, main, det, folk, lantern); return f;
     case 'oxcart': if (part === 'load') return null; part === 'head' ? oxcart(f, main, det, folk, animal === 'zebu' ? 'zebu' : 'ox') : packMule(f, det); return f;
     case 'sled': if (part === 'load') return null; part === 'head' ? sledDeer(f, det) : sled(f, main, det, folk); return f;
@@ -352,7 +351,7 @@ export const TRAIN: Record<string, readonly number[]> = Object.fromEntries(Objec
 export function trainFigure(colors: [string, string], folk: Folk, d: Detail) {
   const f = new Figure(d);
   locomotive(f, colors[0], colors[1], folk);
-  f.place(-88, 0, 0, 1, () => coach(f, colors[0], colors[1]));
+  f.place(-88, 0, 0, 1, () => coach(f, colors[0]));
   f.place(-164, 0, 0, 1, () => wagon(f, colors[1]));
   return f;
 }
