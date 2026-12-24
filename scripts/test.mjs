@@ -99,6 +99,7 @@ const ALL = [
   ['hud-text'],
   ['quadro-fim'],
   ['phone'],
+  ['bench-veredito'],
   ['gesture'],
   ['audio-graph'],
   ['fontes'],
