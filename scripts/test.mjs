@@ -71,6 +71,7 @@ const ALL = [
   ['ground-mesh'],
   ['undo-ground'],
   ['falls'],
+  ['roads'],
   ['water-seams'],
   ['cordada'],
   // Em partes que não dependem uma da outra: inteiro ele levava 3 min.

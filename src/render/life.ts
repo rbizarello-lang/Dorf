@@ -413,6 +413,8 @@ const FOLK_MAX = 120;
 const IDLER_MAX = 80;
 /** Quanto a mais as figuras crescem com a ilha inteira na tela (fração do crescimento de cada uma), e de quanto em quanto a roda solta poeira (s). */
 const FAR_GROW = 0.65, DUST_EVERY = 0.34;
+/** Trem e carroça crescem mais: sobre trilho escuro ou mato, sumiam na vista de jogo. Onde anda uma fila (`Theme.drove`) o carro fica no tamanho dela, porque os dois dividem a estrada. */
+const RAIL_GROW = easyGait ? 0.65 : CART_GROW, WHEEL_GROW = easyGait ? 1.1 : CART_GROW;
 /** Locomotiva a vapor: um rolo de fumaça a cada tanto, na altura da chaminé e um pouco à frente do meio. */
 const STEAM_PUFF = 0.8, STEAM_Y = figures ? 0.13 : 0.07, STEAM_X = figures ? 0.062 : 0.03;
 /** Parada da carroça ou do trem em cada mercado, em segundos. */
@@ -421,6 +423,8 @@ const MARKET_STOP = 0.8;
 const TIP = 0.86;
 /** Quanto barcos e veículos andam à direita do eixo (o trem fica no trilho), e a distância que guardam de quem vai à frente. */
 const LANE = { boat: 0.036, cart: 0.022, drove: 0.044, tow: 0.085 }, GAP = { boat: 0.26, cart: 0.24, train: 0.5 };
+/** Do meio de quem puxa até a frente dele (a junta de bois, a mais comprida), e do meio do último carro até a traseira: o que a distância entre dois comboios desconta. */
+const NOSE = 0.12, STERN = 0.045;
 /** Bicho que o pastor leva, na ordem de preferência; sem nenhum destes, o do pasto do tema. */
 const DRIVEN = ['sheep', 'goat', 'ox'] as const;
 
@@ -1341,6 +1345,7 @@ export class Life {
 
   /** Rastro de quem puxa, para os vagões e a fila da tropa o seguirem. */
   private mark(m: Mover) {
+    // 120 marcas guardam uns 0,71 de estrada; o trem inteiro, no maior tamanho de longe (`RAIL_GROW`), pede 0,68.
     const mark = m.trail[0], most = m.drove ? 420 : 120;
     if (mark && Math.hypot(mark.x - m.x, mark.z - m.z) <= 0.006) return;
     m.trail.unshift({ x: m.x, z: m.z });
@@ -1401,27 +1406,33 @@ export class Life {
     m.jz += was.z - now.z;
   }
 
+  /** Tamanho do veículo do tema neste quadro (`grow`) e quanto o comboio dele se estende atrás de quem puxa, no tamanho de perto. */
+  private cartSize = 1;
+  private cartTail = 0;
+
   /** Um passo de barco ou de veículo com destino: para, espera a vez, guarda distância de quem vai à frente e faz a volta devagar. */
   private drive(m: Mover, dt: number) {
     const train = !m.boat && this.onRails();
     // Quem vai à frente, no mesmo sentido e perto demais, segura o passo.
     let clear = 1;
     if (m.wait <= 0) {
-      const gap = m.boat ? GAP.boat : train ? GAP.train : GAP.cart, cx = Math.cos(m.aim), cz = Math.sin(m.aim);
+      const gap = m.boat ? GAP.boat : train ? GAP.train : GAP.cart, nose = 0.04 + (m.drove ? 0.06 * m.drove.size : NOSE * this.cartSize), cx = Math.cos(m.aim), cz = Math.sin(m.aim);
       for (const o of this.movers) {
         if (o === m || o.boat !== m.boat) continue;
         const dx = o.x - m.x, dz = o.z - m.z, d = Math.hypot(dx, dz);
-        if (d > gap || dx * cx + dz * cz < d * 0.6 || Math.cos(o.aim - m.aim) < 0.2) continue;
+        // O comboio da frente é comprido, e mais ainda de longe: quem vem atrás para antes da traseira, não do meio de quem puxa.
+        const room = m.boat || o.drove || !easyGait ? gap : Math.max(gap, (this.cartTail * this.cartSize + nose) / 0.6);
+        if (d > room || dx * cx + dz * cz < d * 0.6 || Math.cos(o.aim - m.aim) < 0.2) continue;
         // Os dois nasceram no mesmo ponto: só um espera.
         if (d < 1e-3 && this.movers.indexOf(o) > this.movers.indexOf(m)) continue;
-        clear = Math.min(clear, Math.max(0, (d / gap - 0.6) / 0.4));
+        clear = Math.min(clear, Math.max(0, (d / room - 0.6) / 0.4));
       }
       // A fila da tropa também segura quem vem atrás dela, pelo tempo que for: carro nenhum a atravessa.
       let filed = 1;
       if (!m.boat) for (const o of this.movers) if (o !== m && o.drove) for (const p of o.drove.at) {
         const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz);
         // De longe as figuras crescem, e o espaço entre elas também.
-        const room = gap * o.drove.size;
+        const room = Math.max(gap * o.drove.size, easyGait ? (0.05 * o.drove.size + nose) / 0.6 : 0);
         if (d < room && dx * cx + dz * cz > d * 0.6 && Math.cos(p.heading - m.aim) > 0.2) filed = Math.min(filed, Math.max(0, (d / room - 0.6) / 0.4));
       }
       if (clear < 0.3) m.held += dt;
@@ -1454,7 +1465,7 @@ export class Life {
         while (m.t >= 1 && guard++ < 4) this.advance(m);
       }
     }
-    let lane = train ? 0 : m.boat ? LANE.boat : m.drove ? LANE.drove : LANE.cart;
+    let lane = train ? 0 : m.boat ? LANE.boat : m.drove ? LANE.drove : LANE.cart * (easyGait ? Math.min(2, this.cartSize) : 1);
     // Perto da barca puxada a cavalo, o barco passa pelo lado da água: a corda está do outro.
     const by = m.boat ? this.tow?.near(m.x, m.z, 0.7) : null;
     if (by) {
@@ -2243,6 +2254,12 @@ export class Life {
     return { x, z, wait: m.wait, side: m.side, key: m.tile.key, at };
   }
 
+  /** Onde anda a i-ésima carroça, trenó ou trem do tema, ou null (capturas: `window.__carro`). */
+  cartPos(i: number) {
+    const m = this.movers.filter((o) => !o.boat && !o.folk && !o.drove)[i];
+    return m ? { x: m.x, z: m.z, wait: m.wait } : null;
+  }
+
   /** Posição do i-ésimo rebanho em marcha (o pastor), ou null (capturas: `window.__rebanho`). */
   herdPos(i: number): { x: number; z: number; resting: boolean } | null {
     const o = this.town?.herds[i];
@@ -2398,7 +2415,9 @@ export class Life {
     }
     const th = this.theme;
     const train = figures ? TRAIN[th.vehicle] : undefined;
-    const cs = train ? this.grow(CART_GROW) : 1, bs = this.grow(BOAT_GROW);
+    const ds = train ? this.grow(CART_GROW) : 1, cs = train ? this.grow(this.onRails() ? RAIL_GROW : th.drove && townTrade ? CART_GROW : WHEEL_GROW) : 1, bs = this.grow(BOAT_GROW);
+    this.cartSize = cs;
+    this.cartTail = train ? train[train.length - 1] + STERN * (this.onRails() ? 1.6 : 1) : 0;
     const cars = train ? train.length : th.vehicle === 'cart' || th.vehicle === 'sled' ? 1 : 2;
     const spacing = th.vehicle === 'steam' ? 0.078 : th.vehicle === 'maglev' ? 0.074 : th.vehicle === 'cart' ? 0.058 : th.vehicle === 'oxcart' ? 0.125 : th.vehicle === 'sled' ? 0.064 : 0.068;
     // Altura da carga sobre a origem do vagão: caçamba, teto do vagão, teto do maglev. A caravana e o trenó já levam a carga no kit.
@@ -2454,7 +2473,7 @@ export class Life {
       // Rastro para os vagões seguirem a locomotiva.
       this.mark(m);
       if (m.drove) {
-        this.drawDrove(m, m.drove, dt, roadY, cs, droves);
+        this.drawDrove(m, m.drove, dt, roadY, ds, droves);
         this.drawCoin(m, coin, roadY, ni) && ni++;
         m.coin -= dt;
         continue;
@@ -2469,7 +2488,8 @@ export class Life {
       if (th.vehicle === 'steam' && (this.fineNear || (easyGait && this.folkNear)) && m.wait <= 0) {
         m.puff = (m.puff ?? Math.random() * STEAM_PUFF) - dt;
         if (m.puff <= 0) {
-          m.puff = STEAM_PUFF;
+          // De longe os rolos saem mais juntos e fazem um penacho: é ele que mostra o trem no meio da mata.
+          m.puff = easyGait ? STEAM_PUFF * (1 - 0.5 * smooth01(5, 14, this.near)) : STEAM_PUFF;
           this.onSmoke(m.x + Math.cos(m.heading) * STEAM_X * cs, roadY + STEAM_Y * cs + this.roadLift(m.x, m.z), m.z + Math.sin(m.heading) * STEAM_X * cs, this.airy());
         }
       }
