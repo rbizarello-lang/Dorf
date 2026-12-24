@@ -30,7 +30,7 @@ const HOUSES: Theme['houses'] = [
 ];
 /** Os telhados de antes, um terço de tabuinha prateada e lajes no cinza do chão; `?tom=base` os devolve (`restoreTones`). */
 const ROOFS_GREY = [['#86583c', '#74492f', '#9a9ea0', '#8b7a6a'], ['#86583c', '#74492f', '#9a9ea0'], ['#8f8a82', '#9c968c', '#847e75'], ['#8a857d', '#958f86', '#7d7870']];
-const TOM_BEFORE: Partial<Theme> = { houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_GREY[i] })), villageGround: undefined };
+const TOM_BEFORE: Partial<Theme> = { houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_GREY[i] })), villageGround: undefined, fieldRows: undefined };
 
 export const chamonix: Theme = {
   id: 'chamonix',
@@ -122,6 +122,7 @@ export const chamonix: Theme = {
   millByWater: true,
   bridge: { style: 'stone', colors: ['#9b9e98', '#c0bfb3'] },
   // As hastes baixas e os tons do capim maduro representam as parcelas de feno.
+  fieldRows: { depth: 0.6 },
   crops: [
     { style: 'barley', weight: 1, colors: ['#c8b267', '#d7bf7a', '#b3ad63', '#cfc383'], soil: '#9da15c' },
   ],

@@ -354,3 +354,14 @@ Prancha: `capadocia-vila.jpg` (antes à esquerda).
 - **Cores seguras no Egito.** A várzea do Nilo cobria o prado junto ao rio com verde-escuro, a cor que na legenda é a da mata. Com a opção ligada ela sai; `tests/legibility.ts` cobra.
 
 Conferido por software (WebGL2), semente 31: Alpes de dia, à noite e de perto; Egito, Brasil, Provença e Capadócia à noite; Egito com as cores seguras. Nenhum triângulo, draw call ou leitura de textura a mais. Falta a medida na RTX 3060. Prancha: `alpes-e-noite.jpg` (antes à esquerda).
+
+# Leva 16: lavouras com fileiras e nuvens claras (24/12/2026)
+
+- **Lavoura.** Na vista de jogo, a plantação do Egito, do Brasil, da Nova Inglaterra, dos Alpes e da Capadócia era uma mancha borrada: só a Holanda e a Provença, com faixas, liam como campo. O chão passa a ter as fileiras (`Theme.fieldRows`): leira clara, sulco escuro e um eito de outro tom a cada quatro, no mesmo rumo das plantas daquela peça, então cada peça vira um retalho com a sua direção. A distância através das fileiras vai no alfa da cor do chão, que estava livre nesses temas: nenhum triângulo, atributo ou draw call a mais, e uma leitura a mais do ruído que o material já usa. De perto, o sulco substitui a pincelada que girava com o ruído e lia como veio de madeira.
+- **Divisa do talhão.** Do lado da lavoura, a passagem de cor para a peça vizinha ficou mais curta: um talhão encosta no outro em vez de se borrar.
+- **Cor de três culturas.** Linho cinza de fumaça passa a verde com a flor azul; algodão rosa, a branco; abóbora, a um laranja mais baixo.
+- **Nuvens.** Com o sol atrás, elas ficavam mais escuras que o entorno e azuis (Alpes, Nova Inglaterra, Capadócia, Inverno). A nuvem agora deixa passar parte do sol e o lado de sombra fica claro, puxado para a cor do sol; à noite ficam mais ralas. É conserto, sem chave; `?nuvens=base` continua sendo a volumétrica antiga.
+
+`?tom=base` volta a lavoura e as três culturas. `tests/ground-mesh.ts` confere o rumo por um oráculo próprio: procura, entre 180 rumos, o que alinha as plantas, e compara com o do chão.
+
+Conferido por software (WebGL2), semente 77: os cinco temas de dia, Egito, Holanda e Nova Inglaterra à noite, Brasil no Relevo, Egito na Terra contínua, Egito, Brasil e Nova Inglaterra de perto, Inverno e Holanda pelas nuvens, `?lavoura=base`, `?tom=base` e cores seguras no Egito. O passo do sulco é fixo (0,15): de perto, a planta segue o rumo da leira, mas nem sempre cai em cima dela. Falta a medida na RTX 3060. Prancha: `lavouras-e-nuvens.jpg` (antes à esquerda).

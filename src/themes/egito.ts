@@ -27,6 +27,13 @@ const EGITO_GROUND: Theme['ground'] = [...EGITO_GROUND_BASE];
 EGITO_GROUND[T.Field] = '#856333';
 const RELIEF_BEFORE: NonNullable<Theme['relief']> = { amp: 0.4, style: 'falesia', levels: 1, rock: '#c9a26a', range: { height: 3.2, density: 0.55, spread: 1.5, form: 'mesa', treeline: 0, pasture: 0, snowline: 99, stone: '#cfa870' } };
 
+const CROPS: Theme['crops'] = [
+  { style: 'wheat', weight: 0.35, colors: ['#e6b84a', '#d9a93c', '#efc65a'], soil: '#9a7440' },
+  { style: 'barley', weight: 0.3, colors: ['#cfb85a', '#c2aa4c', '#d8c266'], soil: '#8f6e3e' },
+  { style: 'papyrus', weight: 0.2, colors: ['#6f9a48', '#7fae55', '#5c8a3e'], soil: '#6f7a45' },
+  { style: 'flax', weight: 0.15, colors: ['#86a266', '#8aa6d8', '#7896cc', '#9db6e2'], soil: '#7d8f4c' },
+];
+
 export const egito: Theme = {
   id: 'egito',
   name: 'Egito do Nilo',
@@ -114,12 +121,10 @@ export const egito: Theme = {
   // Portal de pilone onde a trilha encosta na vila (não pontua). Sem ponte: o Egito antigo cruzava o Nilo de barco.
   gate: { style: 'pylon', colors: ['#e6d2a0', '#2a4b8d'] },
   barn: { style: 'silos', colors: ['#c08b52', '#edbc79', '#8e603e'] },
-  crops: [
-    { style: 'wheat', weight: 0.35, colors: ['#e6b84a', '#d9a93c', '#efc65a'], soil: '#9a7440' },
-    { style: 'barley', weight: 0.3, colors: ['#cfb85a', '#c2aa4c', '#d8c266'], soil: '#8f6e3e' },
-    { style: 'papyrus', weight: 0.2, colors: ['#6f9a48', '#7fae55', '#5c8a3e'], soil: '#6f7a45' },
-    { style: 'flax', weight: 0.15, colors: ['#8aa6d8', '#7896cc', '#9db6e2'], soil: '#8f7444' },
-  ],
+  fieldRows: { depth: 0.7 },
+  // O linho abre pela cor da haste, que é a que tinge o chão: com a flor azul na frente, a terra parda dava um cinza de fumaça e a terra
+  // clara lia como água, ainda mais à noite.
+  crops: CROPS,
   grass: ['#a8a85c', '#b8b66a', '#98984e'],
   bush: ['#7f9a4e', '#8fa85a'],
   flowers: ['#fbf6ee', '#f4d35a', '#e9b25c', '#9ccbe0'],
@@ -209,7 +214,7 @@ export const egito: Theme = {
   surroundGrid: '#a08058',
   surroundColors: ['#f2e2c4', '#b08c78'],
   // `?tom=base`: a areia marrom-rosada de antes, com a grade quase invisível de dia.
-  tomBefore: { surroundGrid: undefined, surroundColors: ['#d2b8a0', '#b08c78'] },
+  tomBefore: { surroundGrid: undefined, surroundColors: ['#d2b8a0', '#b08c78'], fieldRows: undefined, crops: CROPS.map((c) => (c.style === 'flax' ? { ...c, colors: c.colors.slice(1), soil: '#8f7444' } : c)) },
   // O Egito não tem inverno de neve: a paisagem fica em verão (Shemu, a seca e a colheita).
   season: 1,
   ambience: [

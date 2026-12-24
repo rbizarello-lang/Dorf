@@ -16,6 +16,8 @@ interface GroundSoup {
   splat: Float32Array;
   /** Floração das tulipas (`Theme.tulipFields`), 0 a 3, no alfa da cor (livre: o chão é opaco). Sem ela o alfa vai cheio. */
   tulipStage?: number;
+  /** Rumo (seno, cosseno locais) através das fileiras da lavoura (`Theme.fieldRows`): o alfa vira a distância do ponto ao centro, nesse rumo. */
+  rowAcross?: readonly [number, number];
 }
 
 /** Resultado de `weldGround`. Os vetores são de rascunho, reaproveitados: valem só até a chamada seguinte. */
@@ -103,6 +105,8 @@ export const TULIP_OFF = 0.95;
 /** Estágio e alfa da peça de arrozal alagado (`Theme.paddyFields`): o material do chão desenha a água e as taipas nela. */
 export const PADDY_STAGE = -2;
 export const PADDY_A = 0.8;
+/** Fileiras da lavoura (`Theme.fieldRows`): unidades do mundo que cabem no alfa inteiro. A peça vai de -1 a 1, e a deformação da emenda passa um pouco disso. */
+export const ROW_SPAN = 2.8;
 /** Peso de lavoura do gelo do lago (Theme.iceFields): cresce da margem para o meio, abaixo do 1 do chão de lavoura sem gelo. */
 export const ICE_SPLAT = { shore: 0.56, deep: 0.74 };
 const q16 = (v: number) => {
@@ -112,16 +116,17 @@ const q16 = (v: number) => {
   return v > 1 ? Q : 0;
 };
 
-/** Grava em `col` e `spl` (RGBA e 4 pesos em 16 bits, a partir do vértice `at`) a cor e os pesos dos vértices únicos de `w`. O alfa leva a floração (`tulipStage` ÷ 3; cheio sem ela). */
+/** Grava em `col` e `spl` (RGBA e 4 pesos em 16 bits, a partir do vértice `at`) a cor e os pesos dos vértices únicos de `w`. O alfa leva a floração (`tulipStage` ÷ 3) ou a distância através das fileiras (`rowAcross`); cheio sem nenhuma das duas. */
 export function packGround(b: GroundSoup, w: Weld, col: Uint16Array, spl: Uint16Array, at: number) {
   const k4 = 1 / GROUND_COLOR_RANGE;
-  const alpha = tulipAlpha(b.tulipStage);
+  const alpha = tulipAlpha(b.tulipStage), rows = b.tulipStage === undefined ? b.rowAcross : undefined;
   for (let k = 0; k < w.unique; k++) {
     const i = w.first[k], o = (at + k) * 4;
     col[o] = q16(b.col[i * 3] * k4);
     col[o + 1] = q16(b.col[i * 3 + 1] * k4);
     col[o + 2] = q16(b.col[i * 3 + 2] * k4);
-    col[o + 3] = alpha;
+    // Linear na posição local: o triângulo interpola sem erro, e o giro da peça leva o desenho junto.
+    col[o + 3] = rows ? q16(0.5 + (b.pos[i * 3] * rows[0] + b.pos[i * 3 + 2] * rows[1]) / ROW_SPAN) : alpha;
     spl[o] = q16(b.splat[i * 4]);
     spl[o + 1] = q16(b.splat[i * 4 + 1]);
     spl[o + 2] = q16(b.splat[i * 4 + 2]);
