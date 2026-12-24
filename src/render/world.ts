@@ -896,6 +896,7 @@ export class World {
     RANGE.footEmit.value = veil ? 0.6 : mode === 'pergaminho' ? 0.62 : 0.45 * day;
     RANGE.moon.value = 0;
     RANGE.flatFoot.value = mode !== 'mar' && this.voidU.look.value ? U.campo.value : 0;
+    RANGE.footLook.value = mode === 'areia' ? 1 - 0.7 * Math.min(1, U.night.value) : 1;
     RANGE.footFar.value.copy(RANGE.foot.value);
     if (!veil && mode !== 'mar' && this.voidU.look.value && U.campo.value) this.paintedFoot(mode);
     if (NIGHT_FRAME.on) this.nightFrame(mode, veil);

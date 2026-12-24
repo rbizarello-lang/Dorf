@@ -293,6 +293,11 @@ export function setVillageGround(spec: Theme['villageGround']) {
 }
 
 export const noiseTex = makeNoiseTexture();
+/**
+ * Número de célula (inteiro, dos dois lados do zero) em semente nunca negativa. O `hash` do three começa por `toUint()`: no WebGPU um
+ * negativo satura em 0 e metade do mapa fica com um sorteio só; no WebGL2 o resultado é indefinido. Semente por posição passa por aqui.
+ */
+const signed = (n: N): N => abs(n).mul(2).add(step(0, n));
 /** Opacidade das casas vazias em mancha (encaixe fluido): o SkyDriver e o World a atualizam junto da opacidade do material (hora do dia, mar ou papel). */
 export const slotAlpha = uniform(0.5);
 /**
@@ -552,6 +557,8 @@ export const RANGE = {
   soft: uniform(0.6),
   copses: uniform(0),
   flatFoot: uniform(0),
+  /** Quanto das manchas do chão o pé leva: à noite o luar cobre parte delas na areia. */
+  footLook: uniform(1),
   /** Quanto a montanha vira silhueta ao luar (0 de dia; `rangeFoot`, world.ts) e o tom dela. */
   moon: uniform(0),
   moonTint: uniform(new THREE.Color(0.7, 0.96, 1.65)),
@@ -672,7 +679,14 @@ export function makeRangeMaterial() {
   const tufts = texture(noiseTex, p.xz.mul(4.3)).b;
   const wood = smoothstep(tufts.sub(0.12), tufts.add(0.12), dense);
   // Arvoredo no pasto (`range.copses`): capões soltos, mais cheios na grota e ralos na crista; sem eles o morro lia como papel dobrado.
-  const copse = smoothstep(0.5, 0.62, tufts.mul(0.45).add(texture(noiseTex, p.xz.mul(0.62).add(vec2(0.31, 0.77))).b.mul(0.55)).sub(curv.mul(0.1))).mul(RANGE.copses);
+  const copse: N = Fn(() => {
+    const k = float(0).toVar(), t = tufts.toVar(), c = curv.toVar();
+    // Só o tema que pede paga a leitura.
+    If(RANGE.copses.greaterThan(0), () => {
+      k.assign(smoothstep(0.5, 0.62, t.mul(0.45).add(texture(noiseTex, p.xz.mul(0.62).add(vec2(0.31, 0.77))).b.mul(0.55)).sub(c.mul(0.1))).mul(RANGE.copses));
+    });
+    return k;
+  })();
   // Copas: claro e escuro miúdos (cada copa e o vão entre elas), mais escuro na grota.
   const canopy = smoothstep(0.3, 0.7, texture(noiseTex, p.xz.mul(7.7)).r).mul(0.4).add(0.66).mul(curv.mul(0.1).add(1));
   // Duas cores de mata em manchas do tamanho de um bosque (a mesma cor nos temas de mata de uma cor só).
@@ -696,7 +710,7 @@ export function makeRangeMaterial() {
   // a barra ficava recortada em volta de cada morro.
   const ground: N3 = Fn(() => {
     const g = vec3(1).toVar();
-    If(RANGE.flatFoot.greaterThan(0.5).and(y.lessThan(1.6)), () => { g.assign(lookMul(p.xz, float(0.5)) as N); });
+    If(RANGE.flatFoot.greaterThan(0.5).and(y.lessThan(1.6)), () => { g.assign(mix(vec3(1), lookMul(p.xz, float(0.5)) as N, RANGE.footLook)); });
     return g;
   })();
   const foot: N3 = mix(RANGE.foot.mul(ground), RANGE.footFar, smoothstep(0, 1, length(p.xz.sub(RANGE.ring.xy)).sub(RANGE.ring.z).div(RANGE.ring.w)));
@@ -1483,7 +1497,7 @@ export function makeGroundMaterial(land = false) {
   const cf = vec2(fract(cq.x.add(crow.mul(0.5))), fract(cq.y));
   const cEdge = min(min(cf.x, float(1).sub(cf.x)).mul(1.3), min(cf.y, float(1).sub(cf.y)));
   const cStone = smoothstep(0.04, 0.2, cEdge);
-  const cTone = hash(ccol.add(crow.mul(57.3))).sub(0.5).mul(0.22).add(1);
+  const cTone = hash(signed(ccol).add(signed(crow).mul(2053))).sub(0.5).mul(0.22).add(1);
   const paved = U.pave.mul(smoothstep(0.3, 0.5, blot.add(blot2.mul(0.4)))).mul(smoothstep(18, 8, length(cameraPosition.sub(positionWorld))));
   const cobble = mix(vec3(0.74, 0.71, 0.67), vec3(1.05, 1.03, 0.99).mul(cTone), cStone);
   const villageOld = vec3(blot.mul(0.2).add(0.88)).mul(mix(vec3(1), vec3(1.16, 1.12, 1.06), pebble.mul(0.6))).mul(mix(vec3(1), cobble, paved));
@@ -1527,7 +1541,7 @@ export function makeGroundMaterial(land = false) {
       // perto do quintal. Reto e com terra quase preta ele lia como retângulo duro pintado no chão.
       const bq = vec2(vq.x.mul(0.921).add(vq.y.mul(0.389)), vq.y.mul(0.921).sub(vq.x.mul(0.389))).div(vec2(0.52, 0.42));
       const cell = floor(bq);
-      const pick = hash(cell.x.mul(1.3).add(cell.y.mul(57.7)).add(911));
+      const pick = hash(signed(cell.x).add(signed(cell.y).mul(613)).add(911));
       const bf = fract(bq);
       const half = vec2(0.215, 0.165).mul(hash(pick.mul(731)).mul(0.26).add(0.74));
       const corner = max(abs(bf.sub(0.5)).mul(vec2(0.52, 0.42)).sub(half).add(0.09), vec2(0));
@@ -1559,18 +1573,20 @@ export function makeGroundMaterial(land = false) {
       const litterK = smoothstep(0.015, 0.16, house).mul(smoothstep(-0.07, 0.07, tuft.add(blot2.sub(0.5).mul(0.3)))).mul(U.vilaLitter).mul(offLane).mul(float(1).sub(U.night.mul(0.6)));
       // Folha caída (`leaves`): uma por casinha de grade, fora do centro e em três tons. Em mancha, o ocre e o ferrugem liam de perto como
       // camuflagem e de longe como confete entre os telhados. Quando a folha não cabe em pixels fica só a média dela, rala.
-      const fq = p.add(vWarp.mul(0.5)).mul(34);
-      const fc = floor(fq);
-      const f1 = hash(fc.x.mul(1.7).add(fc.y.mul(91.3)).add(313)), f2 = hash(f1.mul(977).add(5)), f3 = hash(f2.mul(613).add(11));
-      const fd = fract(fq).sub(vec2(f1, f2).mul(0.44).add(0.28));
-      const fr = vec2(fd.x.add(fd.y.mul(f3.sub(0.5))), fd.y.sub(fd.x.mul(f3.sub(0.5)))).mul(vec2(1, 1.55));
-      const leafy = litterK.mul(0.75).add(yardK.mul(0.14));
-      const leaf = float(1).sub(smoothstep(0.2, 0.28, length(fr))).mul(step(f3, leafy));
-      const leafNear = float(1).sub(smoothstep(0.007, 0.016, px));
-      const leafC = mix(U.vilaLitterA, U.vilaLitterB, smoothstep(0.35, 0.75, f1)).mul(f2.mul(0.35).add(0.82));
-      const leafMean = mix(U.vilaLitterA, U.vilaLitterB, 0.4);
-      const fallen = mix(mix(lived, leafMean.div(vg), leafy.mul(0.34)), mix(lived, leafC.div(vg), leaf.mul(0.92)), leafNear);
-      lived = mix(mix(lived, mix(U.vilaLitterA, U.vilaLitterB, smoothstep(0.42, 0.58, nPave)).div(vg), litterK), fallen, U.vilaLeaves);
+      const fallen = mix(lived, mix(U.vilaLitterA, U.vilaLitterB, smoothstep(0.42, 0.58, nPave)).div(vg), litterK).toVar();
+      const bare = lived.toVar(), leafy = litterK.mul(0.75).add(yardK.mul(0.14)).toVar(), pxV = px.toVar(), warpV = vWarp.toVar();
+      If(U.vilaLeaves.greaterThan(0.5), () => {
+        const fq = p.add(warpV.mul(0.5)).mul(34);
+        const fc = floor(fq);
+        const f1 = hash(signed(fc.x).add(signed(fc.y).mul(1031))), f2 = hash(f1.mul(9973).add(5)), f3 = hash(f2.mul(9689).add(11));
+        const fd = fract(fq).sub(vec2(f1, f2).mul(0.44).add(0.28));
+        const fr = vec2(fd.x.add(fd.y.mul(f3.sub(0.5))), fd.y.sub(fd.x.mul(f3.sub(0.5)))).mul(vec2(1, 1.55));
+        const leaf = float(1).sub(smoothstep(0.2, 0.28, length(fr))).mul(step(f3, leafy));
+        const leafC = mix(U.vilaLitterA, U.vilaLitterB, smoothstep(0.35, 0.75, f1)).mul(f2.mul(0.35).add(0.82));
+        const afar = mix(bare, mix(U.vilaLitterA, U.vilaLitterB, 0.4).div(vg), leafy.mul(0.34));
+        fallen.assign(mix(afar, mix(bare, leafC.div(vg), leaf.mul(0.92)), float(1).sub(smoothstep(0.007, 0.016, pxV))));
+      });
+      lived = fallen;
       // Na neve, a própria rua é o caminho pisado: a cor dela puxa para a dos caminhos.
       const street = float(1).sub(offLane).mul(U.vilaTread);
       lived = mix(lived, lived.mul(U.vilaPath.xyz.div(vg)), street.mul(U.vilaPath.w));
@@ -1658,14 +1674,14 @@ export function makeGroundMaterial(land = false) {
       const pw = p.add(vec2(texture(noiseTex, p.mul(0.37)).a, texture(noiseTex, p.mul(0.37).add(vec2(0.41, 0.17))).a).sub(0.5).mul(0.09));
       const pu = pw.dot(vec2(Math.cos(PADDY_TURN), Math.sin(PADDY_TURN))).div(U.paddyPitch);
       const pRow = floor(pu);
-      const pLen = hash(pRow.mul(1.7).add(3.1)).mul(0.9).add(0.9);
-      const pv = pw.dot(vec2(-Math.sin(PADDY_TURN), Math.cos(PADDY_TURN))).div(U.paddyPitch.mul(pLen)).add(hash(pRow.add(11.3)));
+      const pLen = hash(signed(pRow).add(31)).mul(0.9).add(0.9);
+      const pv = pw.dot(vec2(-Math.sin(PADDY_TURN), Math.cos(PADDY_TURN))).div(U.paddyPitch.mul(pLen)).add(hash(signed(pRow).add(4099)));
       const pCol = floor(pv);
       const padD = min(min(fract(pu), float(1).sub(fract(pu))), min(fract(pv), float(1).sub(fract(pv))).mul(pLen)).mul(U.paddyPitch);
       const padAA = fwidth(padD).mul(0.8).max(0.0008);
       const padBund = float(1).sub(smoothstep(float(PADDY_BUND).sub(padAA), float(PADDY_BUND).add(padAA), padD));
       // Cada talhão com o seu tom, um mais claro, outro de lama.
-      const padTone = hash(pRow.mul(31.7).add(pCol.mul(7.3)));
+      const padTone = hash(signed(pRow).mul(613).add(signed(pCol)).add(7919));
       r.assign(vec3(padK, padBund, padTone));
     });
     return r;
@@ -1741,7 +1757,6 @@ export function makeGroundMaterial(land = false) {
       const across = rowCount.sub(rowId).sub(0.5);
       const cells = along.add(mod(rowId, 2).mul(0.5));
       const cell = floor(cells);
-      const signed = (n: N) => abs(n).mul(2).add(step(0, n));
       const rowSeed = signed(floor(rows)).mul(787).add(rowId.mul(193));
       const tint = hash(signed(cell).mul(61).add(rowSeed));
       const shape = hash(signed(cell).mul(61).add(rowSeed).add(21));

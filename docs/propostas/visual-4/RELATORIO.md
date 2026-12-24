@@ -330,5 +330,8 @@ Conferido por software (WebGL2): os nove temas de perto, cruzamento e fim de lin
 
 `?tom=base` devolve o Brasil e a Nova Inglaterra de antes. A lista de cores tem o mesmo tamanho, então nenhuma casa muda de sorteio.
 
-CUSTO
-CONFERIDO Falta a medida na RTX 3060. Prancha: `montanhas-e-vila.jpg` (antes à esquerda).
+- **Sorteio por posição no WebGPU.** A revisão independente achou que o `hash` do three recebe um número sem sinal: com a célula negativa, no WebGPU metade do mapa ficaria com um sorteio só. Era assim nas hortas, no calçamento e nos talhões do arrozal, desde antes, e seria nas folhas novas. Todos passam agora por `signed()`. É dedução pela especificação do WGSL e simulação: o WebGPU por software cai neste contêiner. O desenho de hortas e talhões muda de lugar.
+
+Custo: nenhum triângulo e nenhuma draw call a mais. Por pixel, o pé das montanhas lê três texturas a mais nos temas secos, o arvoredo uma no Brasil, e as folhas só contas na Nova Inglaterra.
+
+Conferido por software (WebGL2), semente 31, 55 peças, Alta: os seis temas secos, o Inverno e o Oriente de dia; Nova Inglaterra, Capadócia, Brasil e Egito à noite; a vila de perto. Nos Alpes e na Provença resta um contorno leve no pé, o do traço de tinta. Falta a medida na RTX 3060. Prancha: `montanhas-e-vila.jpg` (antes à esquerda).
