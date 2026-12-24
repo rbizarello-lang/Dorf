@@ -2447,13 +2447,16 @@ const footShade = (d: N): N => {
   // Mantém o filete escuro encostado na parede, alivia o fundo do encaixe.
   return float(1).sub(wide.mul(boardClarity ? 0.44 : 0.66)).mul(float(1).sub(tight.mul(0.4)));
 };
-/** No poço (casa vazia fechada) a sombra de contato pesa menos: cercado de paredes por todo lado, o fundo inteiro ficava cinza. */
-const wellFoot = (foot: N, enc: N): N => mix(foot, float(1), enc.mul(0.6));
+/**
+ * No poço (casa vazia fechada) a sombra de contato pesa menos: cercado de paredes por todo lado, o fundo inteiro ficava cinza. No chão
+ * seco o alívio é menor, para o vazio guardar o fundo, e some à noite (claro, ele lia como laguinho).
+ */
+const wellFoot = (foot: N, enc: N, sea: N): N => mix(foot, float(1), enc.mul(mix(float(0.42).mul(float(1).sub(U.night)), float(0.6), sea)));
 /** Cor da laje das casas vazias: a do material com a sombra de contato no ponto, lida do mapa do mar (sem malha nem passe novo). */
 export const slotFoot = (): N => {
   const at = positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5);
   const foot = footShade(texture(seaMap.texture, at).r.mul(SEA_DMAX));
-  return materialColor.mul(arteBuild.compiled ? wellFoot(foot, texture(wellMap.texture, at).r.mul(ARTE.poco)) : foot);
+  return materialColor.mul(arteBuild.compiled ? wellFoot(foot, texture(wellMap.texture, at).r.mul(ARTE.poco), float(0)) : foot);
 };
 
 /** Antisserrilhado do brilho do mar: quanto da variação da normal no pixel vira rugosidade (ao quadrado) e o teto dessa soma. */
@@ -2814,7 +2817,7 @@ export function makeVoidMaterial() {
   // peça pinta ao assentar), no lugar da faixa clara sem sombra sob as bordas.
   // No poço do pacote `?arte=poco`, a sombra de contato pesa menos e a lagoa guarda um pouco de luz própria: cercada de paredes, ela
   // ficava na sombra das peças e lia como buraco.
-  const lit = surround.mul(arte ? wellFoot(footShade(d), enc) : footShade(d));
+  const lit = surround.mul(arte ? wellFoot(footShade(d), enc, u.sea) : footShade(d));
   m.colorNode = lit.mul(LIT);
   m.emissiveNode = arte ? lit.mul(emitK.add(enc.mul(u.sea).mul(0.18).mul(dim))) : lit.mul(emitK);
   m.fog = true;

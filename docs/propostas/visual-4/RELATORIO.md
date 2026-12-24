@@ -383,7 +383,7 @@ Conferido por software (WebGL2), semente 5, 70 peças: as quatro estações de d
 As levas anteriores foram julgadas no Clássico. Os nove temas no Relevo (semente 9, 60 peças) mostraram três defeitos:
 
 - **Lagoa fechada estourada em branco (Inverno).** A casa vazia cercada de peças é uma lagoa quase parada: a normal fica igual em toda ela e, no ângulo do reflexo, o sol inteiro cabia ali. O brilho cai 88% dentro do poço (`glintGain`). Vale em todo tema de mar e em todo modo.
-- **Vazio fechado com cara de concreto (temas secos).** A sombra de contato soma os lados e o fundo inteiro ficava cinza. O `wellMap` passa a marcar o poço também no entorno seco, e ele e a laje usam a sombra mais leve que o mar já usava (`wellFoot`). `?arte=base` volta.
+- **Vazio fechado com cara de concreto (temas secos).** A sombra de contato soma os lados e o fundo inteiro ficava cinza. O `wellMap` passa a marcar o poço também no entorno seco, e ele e a laje usam uma sombra mais leve (`wellFoot`), com menos alívio que na lagoa, para o vazio guardar o fundo, e nenhum à noite. `?arte=base` volta.
 - **Encosta quase preta (Nova Inglaterra).** O chão da mata era pardo escuro e, na sombra da encosta, virava azul-marinho. Agora é o tapete de folhas do bordo. `?tom=base` volta.
 
 Nenhum triângulo nem draw call a mais. A laje das casas vazias lê uma textura a mais (o `wellMap`, que já existia). Conferido por software (WebGL2), de dia nos nove temas e à noite no Egito e na Nova Inglaterra. Falta a medida na RTX 3060. Prancha: `relevo.jpg` (antes à esquerda).
