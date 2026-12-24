@@ -154,6 +154,12 @@ for (const t of THEMES) {
   ok(!!now.villageGround?.base && !back.villageGround, 'tom=base: a terra de barro da vila da Capadócia sai na volta');
   const alp = THEMES.find((t) => t.id === 'chamonix')!, alpB = copies.find((t) => t.id === 'chamonix')!;
   ok(!!alp.villageGround?.base && !alpB.villageGround && alpB.houses[0].roofs[2] === '#9a9ea0', 'tom=base: telhados e chão da vila de antes nos Alpes');
+  // As fileiras no chão da lavoura e a terra nova do linho, da abóbora e do algodão saem na volta; o resto da cultura fica.
+  for (const [id, style, soil] of [['egito', 'flax', '#8f7444'], ['novainglaterra', 'pumpkin', '#5e4a34'], ['brasil', 'cotton', '#a86a44'], ['chamonix', '', ''], ['capadocia', '', '']] as const) {
+    const t = THEMES.find((x) => x.id === id)!, b = copies.find((x) => x.id === id)!;
+    ok(!!t.fieldRows && !b.fieldRows, `tom=base: ${id} volta ao campo sem fileiras`);
+    if (style) ok(b.crops.length === t.crops.length && b.crops.every((c, k) => c.weight === t.crops[k].weight && (c.style === style ? c.soil === soil && t.crops[k].soil !== soil : c.soil === t.crops[k].soil)), `tom=base: ${id} só muda a terra de ${style}`);
+  }
   ok('villageGround' in alp.archBefore! && !alp.archBefore!.villageGround, 'arquitetura=base: o chão novo da vila sai junto nos Alpes');
   ok(alp.houses.every((h, i) => h.weight === alpB.houses[i].weight && h.roofs.length === alpB.houses[i].roofs.length), 'tom=base: só a cor dos telhados muda nos Alpes');
   ok(back.voidFill === '#e2c8aa' && back.side === '#c8a088' && back.ground[3] === '#d6cfc0', 'tom=base: entorno, falésia e chão da vila de antes na Capadócia');

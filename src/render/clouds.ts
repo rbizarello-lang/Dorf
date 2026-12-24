@@ -45,7 +45,7 @@ export const CL = {
   /** 1 com TRAA: o começo do raio muda a cada quadro e a média apaga o ruído; 0 deixa o ruído parado. */
   temporal: uniform(1),
   /** O azul escuro que multiplica a nuvem à noite (`#noite=base` volta ao mais claro, posto em `update`). */
-  night: uniform(new THREE.Color(0.22, 0.3, 0.55)),
+  night: uniform(new THREE.Color(0.24, 0.3, 0.46)),
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -217,14 +217,16 @@ function puffMaterial() {
     const cloud = attribute('cloud', 'vec3') as N;
     // Pinceladas largas: o ruído quebra a passagem do sol para a sombra, como tinta.
     const dab = texture(noiseTex, positionWorld.xz.add(positionWorld.y).mul(0.23)).a.sub(0.5);
-    const lit = smoothstep(-0.25, 0.8, dot(n, U.sunDir.normalize()).add(dab.mul(0.35)));
-    const sky = vec3(0.84, 0.95, 1.14).mul(CL.sky as N).mul(n.y.mul(0.3).add(1));
+    // A nuvem é translúcida: o sol atravessa e o lado de sombra guarda quase metade da luz. Sem isso, com o sol atrás dela, ela ficava
+    // mais escura que o entorno e lia como uma mancha azul (Alpes, Nova Inglaterra, Capadócia).
+    const lit = smoothstep(-0.6, 0.8, dot(n, U.sunDir.normalize()).add(dab.mul(0.35))).mul(0.56).add(0.44);
+    const sky = vec3(0.92, 0.97, 1.06).mul(CL.sky as N).mul(n.y.mul(0.3).add(1));
     const bounce = CL.ground.mul(smoothstep(0.2, -0.7, n.y));
     // De noite, um azul escuro discreto.
     const col = sky.add(vec3(1.1, 1, 0.9).mul(CL.sun as N).mul(lit.mul(1.1).add(0.05))).add(bounce).mul(cloud.x).mul(cloud.y).mul(dab.mul(0.07).add(1)).mul(mix(vec3(1), CL.night as N, U.night));
     // Borda macia pelo ângulo com a vista e um véu leve no corpo todo.
     const soft = smoothstep(0.02, 0.68, max(dot(n, view), 0));
-    return vec4(col as N, soft.mul(power).mul(float(1).sub(U.night.mul(0.3))));
+    return vec4(col as N, soft.mul(power).mul(float(1).sub(U.night.mul(0.45))));
   })();
   return m;
 }

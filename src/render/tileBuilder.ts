@@ -319,6 +319,8 @@ export interface TileBuild {
   hill?: HillSurface;
   /** Floração holandesa, de 0 (broto) a 3 (canteiro maduro). */
   tulipStage?: number;
+  /** Rumo local através das fileiras da lavoura (`Theme.fieldRows`): vai no alfa da cor do chão (`packGround`). */
+  rowAcross?: readonly [number, number];
   pos: Float32Array;
   col: Float32Array;
   /** Por vértice do chão: pesos de detalhe [prado, floresta, plantação, vila] (0 nas laterais). */
@@ -3413,6 +3415,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const icy = !!theme.iceFields && !!lavCells?.some((cs) => cs.some((c) => c.crop.style === 'icefield'));
   const tulipStage = edges.includes(T.Field) ? (tulips ? opts.fieldPose?.stage ?? 3 : offBand ? NO_BAND : paddy || icy ? PADDY_STAGE : undefined) : undefined;
   const lavDir = mulberry32((seed ^ LAV_SEED ^ 0x9e37) >>> 0)() * Math.PI;
+  // As mesmas fileiras das plantas, pintadas no chão (`Theme.fieldRows`): de longe é o que faz a lavoura ler como lavoura.
+  const rowAcross: readonly [number, number] | undefined = theme.fieldRows && lavCells ? [-Math.sin(lavDir), Math.cos(lavDir)] : undefined;
   // Um varal de secagem por peça de arroz maduro no campo grande (`paddyFields.life`): mais que isso lia como cerca entre canteiros.
   let racksLeft = 1;
   for (let i = 0; i < 6; i++) {
@@ -6859,6 +6863,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     col: g.col.f32(),
     splat: g.spl.f32(),
     tulipStage,
+    rowAcross,
     groundEnd,
     mound: moundSpan,
     crag,

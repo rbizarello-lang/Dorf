@@ -4,8 +4,9 @@
 import { Frustum, Matrix4, Object3D, OrthographicCamera, Vector3 } from 'three/webgpu';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
-import { GROUND_COLOR_RANGE, groundClip, groundGeometry, packGround, PADDY_A, PADDY_STAGE, TULIP_OFF, TULIP_TOP, weldGround } from '../src/render/groundMesh';
+import { GROUND_COLOR_RANGE, groundClip, groundGeometry, packGround, PADDY_A, PADDY_STAGE, ROW_SPAN, TULIP_OFF, TULIP_TOP, weldGround } from '../src/render/groundMesh';
 import { buildTile } from '../src/render/tileBuilder';
+import { CROP_LAYOUT } from '../src/render/lib';
 import { Chunk, type WaterRange } from '../src/render/chunk';
 import { makeGroundMaterial, makeWaterMaterial } from '../src/render/materials';
 import { THEMES } from '../src/themes/themes';
@@ -62,16 +63,19 @@ for (const theme of THEMES) {
     ok(idx.count === n && pos.count === w.unique, `${name}: tamanhos da geometria`);
     ok(col.itemSize === 4 && spl.itemSize === 4 && col.normalized && spl.normalized, `${name}: cor e pesos em 4 × 16 bits normalizados`);
     // O alfa é a floração das faixas de tulipa: cheio sem faixa, `TULIP_OFF` na lavoura fora da faixa, estágio ÷ 3 × `TULIP_TOP` na faixa;
-    // o arrozal alagado (`PADDY_STAGE`, `Theme.paddyFields`) leva `PADDY_A`.
+    // o arrozal alagado (`PADDY_STAGE`, `Theme.paddyFields`) leva `PADDY_A`. Com `Theme.fieldRows`, a distância através das fileiras.
     const st = b.tulipStage;
     const alpha = st === undefined ? 1 : st === PADDY_STAGE ? PADDY_A : st < 0 ? TULIP_OFF : (Math.max(0, Math.min(3, st)) / 3) * TULIP_TOP;
+    const across = b.rowAcross;
+    ok(!across === !(theme.fieldRows && edges.includes(T.Field)), `${name}: fileiras do chão só na peça de lavoura do tema que as pede`);
     let bad = 0;
     for (let v = 0; v < n; v++) {
       const u = idx.getX(v);
       if (pos.getX(u) !== b.pos[v * 3] || pos.getY(u) !== b.pos[v * 3 + 1] || pos.getZ(u) !== b.pos[v * 3 + 2]) bad++;
       for (let c = 0; c < 3; c++) if (Math.abs(col.getComponent(u, c) * GROUND_COLOR_RANGE - b.col[v * 3 + c]) > (0.5 * GROUND_COLOR_RANGE) / Q + 1e-9) bad++;
       for (let c = 0; c < 4; c++) if (Math.abs(spl.getComponent(u, c) - b.splat[v * 4 + c]) > 0.5 / Q + 1e-9) bad++;
-      if (Math.abs(col.getComponent(u, 3) - alpha) > 0.5 / Q + 1e-9) bad++;
+      const want = across ? 0.5 + (b.pos[v * 3] * across[0] + b.pos[v * 3 + 2] * across[1]) / ROW_SPAN : alpha;
+      if (Math.abs(col.getComponent(u, 3) - want) > 0.5 / Q + 1e-9) bad++;
     }
     ok(bad === 0, `${name}: ${bad} valores diferentes depois de desfazer o índice`);
     g.dispose();
@@ -89,6 +93,35 @@ for (const theme of THEMES) {
 }
 ok(groundClip.n === 0, `${groundClip.n} valores de cor acima de ${GROUND_COLOR_RANGE} ou de peso fora de 0 a 1 (a compactação os cortaria)`);
 ok(unique / loose < 0.6, `a soldagem deixou ${((unique / loose) * 100).toFixed(0)}% dos vértices: o chão deixou de repetir vértices?`);
+
+// As fileiras pintadas no chão (`Theme.fieldRows`) correm no rumo das plantas. O oráculo não usa o ângulo do `buildTile`: procura, entre
+// 180 rumos, aquele em que as plantas próximas ficam a um número inteiro de fileiras umas das outras.
+{
+  let seen = 0;
+  for (const theme of THEMES.filter((t) => t.fieldRows)) {
+    ok(!theme.tulipFields && !theme.paddyFields && !theme.iceFields, `${theme.id}: fieldRows divide o alfa com as faixas, o arrozal e o gelo`);
+    for (let i = 0; i < 3; i++) {
+      const b = buildTile([T.Field, T.Field, T.Field, T.Field, T.Field, T.Field], 77 + i * 4001, theme, { detail: 1, houses: [] });
+      const plants = b.decos.filter((d) => d.key.startsWith('crop:'));
+      const gap = CROP_LAYOUT[plants[0].key.replace(/^crop:|~$/g, '') as keyof typeof CROP_LAYOUT].rowGap * 1.3;
+      const near: [number, number][] = [];
+      for (let a = 0; a < plants.length; a++) for (let c = 0; c < a; c++) {
+        const dx = plants[a].x - plants[c].x, dz = plants[a].z - plants[c].z;
+        if (Math.hypot(dx, dz) < gap * 3.5) near.push([dx, dz]);
+      }
+      let best = -Infinity, at = 0;
+      for (let k = 0; k < 180; k++) {
+        const t = (k * Math.PI) / 180, ux = Math.cos(t), uz = Math.sin(t);
+        const s = near.reduce((v, [dx, dz]) => v + Math.cos((2 * Math.PI * (dx * ux + dz * uz)) / gap), 0);
+        if (s > best) [best, at] = [s, t];
+      }
+      const [ax, az] = b.rowAcross!;
+      ok(Math.abs(Math.cos(at) * ax + Math.sin(at) * az) > Math.cos((4 * Math.PI) / 180), `${theme.id} semente ${i}: o sulco do chão não segue as fileiras das plantas (${near.length} pares)`);
+      seen++;
+    }
+  }
+  ok(seen >= 15, `só ${seen} peças com fileiras no chão`);
+}
 
 // Peça sem chão e vértices que só diferem num atributo.
 {

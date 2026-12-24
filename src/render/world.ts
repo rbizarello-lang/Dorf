@@ -1004,6 +1004,7 @@ export class World {
     U.fieldSnow.value = theme.fieldSnow ?? 1;
     U.roofSnow.value = theme.roofSnow ?? 0;
     U.tulipField.value = theme.tulipFields ? 1 : 0;
+    U.fieldRows.value.set(theme.fieldRows?.depth ?? 0, theme.fieldRows?.pitch ?? 0.15);
     // Arrozal alagado no campo grande (Theme.paddyFields): a água e as taipas que o material do chão desenha na peça marcada.
     U.paddyField.value = theme.paddyFields ? 1 : 0;
     if (theme.paddyFields) {

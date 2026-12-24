@@ -75,7 +75,7 @@ import {
 } from 'three/tsl';
 import { GROUND_EXTENT, GROUND_SIZE, HEIGHT_RANGE, groundMap } from './groundMap';
 import { WIND_FREQ, WIND_SPEED } from '../core/worldRhythm';
-import { CLIFF_DEPTH_MAX, GROUND_COLOR_RANGE, ICE_SPLAT, PADDY_A, TULIP_OFF, TULIP_TOP } from './groundMesh';
+import { CLIFF_DEPTH_MAX, GROUND_COLOR_RANGE, ICE_SPLAT, PADDY_A, ROW_SPAN, TULIP_OFF, TULIP_TOP } from './groundMesh';
 import { PROP_COLOR_RANGE } from './propLayer';
 import { FLAP_H0 } from './flap';
 import { auroraSky } from './aurora';
@@ -171,6 +171,8 @@ export const U = {
   /** Tom da folhagem do campo em faixas, multiplicado no verde da tulipa (1 = como sempre; a lavanda puxa para o cinza-sálvia). */
   tulipLeaf: uniform(new THREE.Vector3(1, 1, 1)),
   tulipColors: Array.from({ length: TULIP_PALETTE_SIZE }, () => uniform(new THREE.Color())),
+  /** Fileiras da lavoura no chão (Theme.fieldRows): força (0 desliga) e passo. */
+  fieldRows: uniform(new THREE.Vector2(0, 0.15)),
   /** Arrozal alagado no campo grande (Theme.paddyFields): 1 liga a água e as taipas no chão das peças marcadas (`PADDY_A`); a cor da água, a da taipa e o passo dos talhões. */
   paddyField: uniform(0),
   paddyWater: uniform(new THREE.Color('#3f6b66')),
@@ -1488,6 +1490,26 @@ export function makeGroundMaterial(land = false) {
   const rot = vec2(p.x.mul(ca).add(p.y.mul(sa)), p.y.mul(ca).sub(p.x.mul(sa)));
   const stroke = texture(brushTex, rot.mul(vec2(0.35, 1.4)));
   const field = vec3(stroke.r.sub(0.5).mul(0.36).mul(U.handmade).add(1)).mul(mix(vec3(1.07, 0.93, 0.96), vec3(1.06, 1.04, 0.84), stroke.b));
+  // Fileiras da lavoura (`Theme.fieldRows`) no lugar das pinceladas, que giravam com o ruído e liam como veio de madeira. O alfa traz a
+  // distância através das fileiras da peça: leira clara, sulco escuro e, a cada quatro, um eito de outro tom, que ainda se lê quando a
+  // fileira não cabe mais em pixels.
+  // Alfa cheio = peça sem fileiras (sem lavoura, ou `?lavoura=base`).
+  const rowsOn = step(0.001, U.fieldRows.x).mul(step(vertexColor().a, 0.97));
+  const tilled = Fn(() => {
+    const tone = field.toVar();
+    If(U.fieldRows.x.greaterThan(0), () => {
+      const u = vertexColor().a.sub(0.5).mul(ROW_SPAN).div(U.fieldRows.y).add(texture(noiseTex, p.mul(0.8).add(vec2(0.07, 0.59))).a.sub(0.5).mul(0.3));
+      const crisp = float(1).sub(smoothstep(0.25, 0.6, fwidth(u)));
+      const ridge = cos(u.mul(Math.PI * 2)).mul(0.5).add(0.5);
+      const lane = u.div(4).add(0.5), at = fract(lane), aa = fwidth(lane).max(0.02);
+      const step01 = smoothstep(float(0.5).sub(aa), float(0.5).add(aa), abs(at.sub(0.5)).mul(2));
+      const rows = mix(vec3(0.62, 0.58, 0.6), vec3(1.2, 1.18, 1.1), mix(float(0.62), ridge, crisp));
+      // Na encosta íngreme (Relevo) a fileira viraria listra em pé.
+      const flat = smoothstep(0.68, 0.86, normalWorld.y);
+      tone.assign(mix(tone, mix(vec3(1), rows, U.fieldRows.x).mul(mix(1, mix(float(0.9), float(1.08), step01), U.fieldRows.x)), rowsOn.mul(flat)));
+    });
+    return tone;
+  })();
   const pebble = smoothstep(0.7, 0.86, grain);
   // Calçamento (U.pave): pedras em fiadas desencontradas (~0,07 de lado), cada uma com o seu tom e um rejunte escuro; some ao
   // longe (cintilaria) e falha em manchas largas (terra batida entre os trechos calçados).
@@ -1610,7 +1632,7 @@ export function makeGroundMaterial(land = false) {
     .mul(float(1).sub(smoothstep(0.018, 0.065, length(fwidth(p)))));
   const roughPatch = smoothstep(0.52, 0.76, blot2).mul(0.65).add(0.35);
   const wGrass = sp.x.add(sp.y.mul(0.9));
-  const detail = grass.mul(sw.x).add(forest.mul(sw.y)).add(field.mul(sw.z)).add(village.xyz.mul(sw.w)).add(plain.mul(rest));
+  const detail = grass.mul(sw.x).add(forest.mul(sw.y)).add(tilled.mul(sw.z)).add(village.xyz.mul(sw.w)).add(plain.mul(rest));
   // Topo × lateral (normal plana de cada triângulo).
   // Encosta de colina é topo, com a relva e a costura dela: com o corte em 0,55 a 0,9, cada quadrado mais inclinado da malha (30 a 50
   // graus) virava uma chapa escura e lisa no meio do prado. Lateral é só o arrimo e o barranco quase em pé.
@@ -1636,7 +1658,9 @@ export function makeGroundMaterial(land = false) {
   // O peso 0,99 só de vila vem da faixa de rua. A tolerância inclui a quantização de 16 bits.
   // O piso das estradas traz a sua marca (`PAVED`, 0,001 só de vila), pequena demais para contar como terreno.
   const via = abs(sp0.w.sub(0.001)).add(sp0.x).add(sp0.y).add(sp0.z).lessThan(0.00002);
-  const blend = seam.a.mul(top).mul(select(lane.or(via), 0.18, 1));
+  // Entre lavouras a passagem de cor é curta: o campo de uma peça encosta no da outra como talhões, e não como manchas borradas.
+  const seamK = mix(seam.a, smoothstep(0.55, 1, seam.a), rowsOn.mul(sp.z.mul(1.7).min(1)));
+  const blend = seamK.mul(top).mul(select(lane.or(via), 0.18, 1));
   const base0 = land ? mix(max(vcol.add(landShift), 0), seam.rgb, blend.mul(float(1).sub(U.land))) : mix(vcol, seam.rgb, blend);
   // Várzea: o prado e a plantação perto da água puxam para a cor fértil do tema (mapa de distância ao rio).
   // A plantação conta por inteiro já com 1/4 do peso: a célula da lavoura leva 0,6 e o bisel dela 0,25 (`tileBuilder`), e com o
@@ -1985,7 +2009,7 @@ export function makeGroundMaterial(land = false) {
   // No campo em faixas os sulcos do pincel (que giram com o ruído e liam como veio de madeira) dão lugar ao canteiro abaulado:
   // a normal inclina do meio da faixa para os corredores, na direção das fileiras.
   const banded = cultivated.mul(U.tulipCarpet);
-  const furrow = vec2(ca, sa).mul(cos(p.x.mul(ca).add(p.y.mul(sa)).mul(52)).mul(0.22).mul(wField).mul(micro).mul(float(1).sub(banded)).mul(lakeStudy ? float(1).sub(iceK) : float(1)));
+  const furrow = vec2(ca, sa).mul(cos(p.x.mul(ca).add(p.y.mul(sa)).mul(52)).mul(0.22).mul(wField).mul(micro).mul(float(1).sub(max(banded, rowsOn))).mul(lakeStudy ? float(1).sub(iceK) : float(1)));
   // Na pilha as fileiras seguem o eixo da casa-alvo (`U.tulipPreview`), como as faixas de cor.
   const bedSlope = gardenStudy ? mix(-0.55, -0.26, U.tulipGarden) : float(-0.55);
   const bedTilt = mix(U.tulipPreview.xy, vec2(TULIP_AXIS_X, TULIP_AXIS_Z), U.seam).mul(within.mul(bedSlope).mul(bed).mul(banded).mul(micro.mul(0.6).add(0.4)));
