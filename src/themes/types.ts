@@ -496,6 +496,10 @@ export type BoatKind =
 /** Como a borda "linha" (índice 5) é desenhada. */
 type RoadStyle = 'rail' | 'dirt' | 'stone' | 'sand' | 'maglev' | 'dike' | 'stepstone'; // stepstone: terra batida com lajes de passo (tobiishi), sem trilhos nem sulcos paralelos
 /** O que anda pela linha: trem, carroça, caravana de animais, maglev. */
+/** Paiol da beira da estrada: teto de palha que corre em mastros (Holanda), cúpulas de tijolo cru, espigueiro de ripas ou tábuas sobre pés de pedra. */
+export type StoreStyle = 'hooiberg' | 'barro' | 'espigueiro' | 'paiol';
+/** Colmeias: cortiços de palha sob telheiro, troncos ocos em pé ou tubos de barro empilhados. */
+export type HiveStyle = 'palha' | 'tronco' | 'tubos';
 export type VehicleKind = 'steam' | 'cart' | 'caravan' | 'maglev' | 'oxcart' | 'sled';
 /** Estrutura construída quando vila encosta em plantação. */
 type MillStyle =
@@ -857,6 +861,14 @@ export interface Theme {
   gates?: { style: GateStyle; colors: [string, string] }[];
   /** Construção do fim de linha no lugar do kit genérico `station`. Omitir = a `station` de sempre. Sem sorteio; cores do tema (`houses[0]`, `houses[1]`, `rock`, `trunk`, `window`). */
   terminus?: TerminusStyle;
+  /** Paiol da lavoura na beira da estrada, no lugar do silo de aduelas (fim do século XIX). Omitir = o silo. `barro` troca também o celeiro da interação (`mill: 'granary'`). */
+  store?: StoreStyle;
+  /** Colmeias da interação de antes da caixa de quadros. Omitir = caixas pintadas e cortiços. */
+  hives?: HiveStyle;
+  /** `false` = terra sem roda d'água: a casa da margem fica, sem a roda. */
+  waterwheels?: boolean;
+  /** `false` = água fria demais para vitórias-régias. */
+  lilies?: boolean;
   /** Ponte sobre rio de 2 bordas com vila numa margem: [estrutura, detalhe]. Omitir = sem ponte. */
   bridge?: { style: BridgeStyle; colors: [string, string] };
 

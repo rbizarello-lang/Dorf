@@ -90,8 +90,10 @@ export const oriental: Theme = {
   roadBed: '#c2b08a',
   roadDetail: '#8b8f8a',
   sleeper: '#5a4a3a',
-  vehicle: 'cart',
+  vehicle: 'oxcart',
   terminus: 'chaya',
+  store: 'paiol',
+  hives: 'tronco',
   vehicleColors: ['#7a5238', '#b23a2e'],
   // Na estrada de posta, o cortejo de um daimiô a caminho de Edo.
   drove: { kind: 'daimio', beasts: [5, 7], coats: ['#6d94c0', '#7ba3b8', '#6d94c0', '#8596c4'] },

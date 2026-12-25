@@ -83,6 +83,9 @@ export const inverno: Theme = {
   // Trilha de trenó: sulcos de patins na neve e um trenó de rena (o trem a vapor saiu).
   vehicle: 'sled',
   terminus: 'sleighshed',
+  store: 'paiol',
+  hives: 'tronco',
+  lilies: false,
   vehicleColors: ['#6a4a34', '#a83a2e'],
   // Na trilha, a raide dos sámi: renas em fila, cada uma com o seu trenó de carga.
   drove: { kind: 'renas', beasts: [6, 8], coats: ['#6e5e4e', '#7d6a56', '#8a7862', '#5c4c3e'] },

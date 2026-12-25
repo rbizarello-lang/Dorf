@@ -13,6 +13,7 @@ import { Lib } from '../src/render/lib';
 import { Life } from '../src/render/life';
 import { synBase } from '../src/render/pieceSig';
 import { buildTile, waterReach } from '../src/render/tileBuilder';
+import { steer } from '../src/render/turning';
 import { groundOf } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
@@ -20,6 +21,20 @@ const only = process.env.TOWN_THEME, SECONDS = Number(process.env.TOWN_S ?? 90),
 /** O giro mais rápido de cada um, em rad/s: gado e filas devagar; cão, galinha e bicho assustado são mais ágeis. */
 const most = (key: string) => (key === 'yard:hen' ? 6 : key === 'yard:dog' ? 2.5 : 1.7);
 type Grazer = { key: string; x: number; z: number; hx: number; hz: number; heading: number; speed: number; pause: number; reach: number };
+
+// O teto do giro, sem depender do sorteio da cena: no passo mais largo do pasto (0,06), a meia-volta não cabe na janela.
+for (const speed of [0, 0.025, 0.04, 0.06]) {
+  const a = { heading: 0, spin: 0 };
+  let last = 0, wide = 0;
+  const past: number[] = [0];
+  for (let t = 0; t < 8; t += DT) {
+    steer(a, Math.PI - 0.01, speed, DT);
+    past.push((last = a.heading));
+    if (past.length > WINDOW / DT + 1) past.shift();
+    wide = Math.max(wide, last - past[0]);
+  }
+  assert(wide < HALF && last > 3, `a ${speed}, virou ${((wide * 180) / Math.PI).toFixed(0)}° em ${WINDOW} s e chegou a ${last.toFixed(2)}`);
+}
 
 for (const theme of THEMES) {
   if (only ? theme.id !== only : !['holanda', 'brasil'].includes(theme.id)) continue;

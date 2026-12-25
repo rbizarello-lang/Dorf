@@ -11,10 +11,11 @@ type Col = THREE.ColorRepresentation;
 /** Cores do tema: parede e telhado da casa, madeira (tronco), pedra, janela acesa e porta. */
 export interface OficioColors { wall: Col; roof: Col; wood: Col; stone: Col; win: Col; door: Col }
 
-const CREAM = '#f1e8d4', IRON = '#38332f', PALE = '#d8b98a';
-const tone = (c: Col, k: number) => new THREE.Color(c).multiplyScalar(k);
+const CREAM = '#f1e8d4';
+export const IRON = '#38332f', PALE = '#d8b98a';
+export const tone = (c: Col, k: number) => new THREE.Color(c).multiplyScalar(k);
 
-function bench(P: Prims) {
+export function bench(P: Prims) {
   const parts: SPart[] = [];
   const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => { parts.push({ geo, color, ...extra }); };
   /** Tora deitada de `a` a `b`, com o topo serrado mais claro. */
@@ -35,7 +36,7 @@ function bench(P: Prims) {
 }
 
 /** Telhado de duas águas com a cumeeira, as tábuas de testeira e a barriga do beiral (`along` = cumeeira em x). */
-function gabled(add: (g: THREE.BufferGeometry, c: Col, e?: Partial<SPart>) => void, P: Prims, w: number, h: number, len: number, y: number, x: number, z: number, along: boolean, roof: Col, trim: Col) {
+export function gabled(add: (g: THREE.BufferGeometry, c: Col, e?: Partial<SPart>) => void, P: Prims, w: number, h: number, len: number, y: number, x: number, z: number, along: boolean, roof: Col, trim: Col) {
   add(prism(w, h, len, y, x, z, along), roof, { grad: [0.84, 1.08, y, y + h] });
   add(along ? P.box(len + 0.004, 0.005, 0.007, x, y + h - 0.003, z) : P.box(0.007, 0.005, len + 0.004, x, y + h - 0.003, z), tone(roof, 0.78));
   for (const s of [-1, 1]) for (const e of [-1, 1]) {
@@ -44,7 +45,7 @@ function gabled(add: (g: THREE.BufferGeometry, c: Col, e?: Partial<SPart>) => vo
   }
 }
 
-/** Serraria: o galpão aberto da serra com a tora no carro, a pilha de toras, as tábuas empilhadas e o cepo com o machado. */
+/** Serraria: o galpão aberto da serra de quadro com a tora no carro, a pilha de toras, as tábuas empilhadas e o cepo com o machado. */
 export function lumberGeometry(P: Prims, c: OficioColors) {
   const { add, log, done } = bench(P), X = -0.02, Z = -0.066;
   for (const x of [-0.044, 0.044]) for (const z of [-0.03, 0.03]) add(P.box(0.006, 0.078, 0.006, X + x, 0, Z + z), c.wood, { grad: [0.78, 1.06, 0, 0.078] });
@@ -55,7 +56,11 @@ export function lumberGeometry(P: Prims, c: OficioColors) {
   // A bancada, a lâmina e a tora meio serrada.
   add(P.box(0.074, 0.004, 0.018, X, 0.026, Z), PALE);
   for (const x of [-0.03, 0.03]) add(P.box(0.004, 0.026, 0.016, X + x, 0, Z), c.wood);
-  add(new THREE.CylinderGeometry(0.017, 0.017, 0.0014, 12).rotateX(Math.PI / 2).translate(X + 0.004, 0.032, Z), '#aab0b4');
+  // Serra de quadro (a lâmina reta que sobe e desce no caixilho): serve a todos os temas; a circular é do século XIX.
+  const SX = X + 0.004;
+  for (const s of [-1, 1]) add(P.box(0.0036, 0.054, 0.0036, SX, 0.018, Z + s * 0.0145), tone(PALE, 0.86));
+  for (const y of [0.0185, 0.069]) add(P.box(0.0044, 0.0036, 0.0326, SX, y, Z), tone(PALE, 0.86));
+  add(P.box(0.0014, 0.047, 0.0072, SX, 0.022, Z + 0.004), '#b4babd');
   log([X - 0.034, 0.0375, Z + 0.004], [X + 0.03, 0.0375, Z + 0.004], 0.0082, c.wood);
   // Pilha de toras em pirâmide, com as pontas desencontradas.
   for (const [y, z, dx, r] of [[0.0095, 0.004, 0.003, 0.0095], [0.0092, 0.0235, -0.004, 0.0092], [0.0098, 0.043, 0.001, 0.0098], [0.0256, 0.0138, -0.002, 0.0092], [0.0254, 0.0334, 0.004, 0.009]] as const) log([-0.048 + dx, y, z], [0.034 + dx, y, z], r, tone(c.wood, 0.9 + (r - 0.009) * 160));

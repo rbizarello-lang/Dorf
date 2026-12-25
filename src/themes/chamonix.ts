@@ -66,6 +66,7 @@ export const chamonix: Theme = {
   sleeper: '#5f4939',
   vehicle: 'steam',
   terminus: 'chalet',
+  store: 'paiol',
   vehicleColors: ['#9e3d32', '#34373c'],
   forest: [
     // Andares dos Alpes (estudo da vegetação): o lariço claro e ralo, a única conífera que perde as agulhas; o abeto-vermelho

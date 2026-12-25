@@ -51,6 +51,7 @@ import { trainFigure, vehicleFigure, vehicleScale, type VehicleLook, type Vehicl
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as ofi from './kits/oficios';
+import { clayGranary, hivesGeometry, storeGeometry } from './kits/paiois';
 import * as pesca from './kits/pesca';
 import * as cap from './kits/capadocia';
 import { tufoCenterParts } from './kits/capadocia';
@@ -3587,10 +3588,10 @@ function specialsFor(theme: Theme, walls: string, roofs: string) {
     woodpile: woodpileGeometry(wood),
     fence: ofi.pastureGeometry(PRIMS, c, flagGeo(0.07, 0.038, 0.14)),
     mureta: ofi.muretaGeometry(PRIMS, MURETA_LEN),
-    apiary: ofi.apiaryGeometry(PRIMS, c),
-    granary: ofi.granaryGeometry(PRIMS, c),
+    apiary: theme.hives ? hivesGeometry(PRIMS, theme.hives, c) : ofi.apiaryGeometry(PRIMS, c),
+    granary: theme.store === 'barro' ? clayGranary(PRIMS, c) : ofi.granaryGeometry(PRIMS, c),
     station: kit(station),
-    silo: ofi.siloGeometry(PRIMS, c),
+    silo: theme.store ? storeGeometry(PRIMS, theme.store, c) : ofi.siloGeometry(PRIMS, c),
     wheel: wheelGeometry(wood),
   };
 }

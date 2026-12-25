@@ -89,6 +89,8 @@ export const brasil: Theme = {
   vehicle: 'oxcart',
   drove: { kind: 'mulas', beasts: [7, 9], coats: ['#7a5a42', '#5e4a3a', '#8c7a68', '#a3683f', '#4a3a32'] },
   terminus: 'venda',
+  store: 'paiol',
+  hives: 'tronco',
   vehicleColors: ['#7a5238', '#d9c08a'],
   forest: [
     // Cerrado (estudo da vegetação): a árvore torta de casca grossa e copa rala (pequi, pau-terra, lixeira) e os ipês de

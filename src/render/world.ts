@@ -3767,8 +3767,8 @@ export class World {
   showGallery(only?: string, era?: number, lod: 0 | 1 | 2 = 0) {
     // `?gallery=casas` mostra só as casas (parede + telhado de cada tipo), maiores; `&era=0..3` as mostra nessa era.
     if (era !== undefined) this.lib.setEra(era);
-    // Qualquer outro valor filtra pelo prefixo da chave (`?gallery=wonder:`, `?gallery=gate`, `?gallery=egg:`), maiores.
-    const keys = [...this.lib.geos.keys()].filter((k) => !k.startsWith('roof:') && (only !== 'casas' || k.startsWith('wall:')) && (!only || only === 'casas' || k.startsWith(only)));
+    // Qualquer outro valor filtra pelo prefixo da chave (ou por vários, separados por vírgula: `?gallery=wonder:`, `?gallery=silo,apiary`, `?gallery=gate`, `?gallery=egg:`), maiores.
+    const keys = [...this.lib.geos.keys()].filter((k) => !k.startsWith('roof:') && (only !== 'casas' || k.startsWith('wall:')) && (!only || only === 'casas' || only.split(',').some((p) => k.startsWith(p))));
     // Só árvores (`?gallery=tree:`): em fila larga, com espaço para a copa de cada uma (na grade apertada elas se cobriam).
     const trees = !!only && only.startsWith('tree');
     const cols = trees ? keys.length : Math.ceil(Math.sqrt(keys.length));
