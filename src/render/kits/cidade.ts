@@ -162,6 +162,12 @@ export function waagCenterParts(P: Prims, era: number, c: WaagColors): { parts: 
   const parts: SPart[] = [];
   const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => parts.push({ geo, color, ...extra });
   const lit = { glow: 1 };
+  /**
+   * Embasamento baixo de tijolo escuro, da largura das paredes, enterrado um fio no chão. Não há placa em volta: a praça é o
+   * chão de terra batida da peça (o Roger não gosta de laje sob as coisas).
+   */
+  const SINK = 0.006, T_ERA2 = 0.066, base = new THREE.Color(c.brick).multiplyScalar(0.62);
+  const footing = (w: number, d: number, y: number, x = 0, z = 0) => add(P.box(w + 0.012, y + SINK, d + 0.012, x, -SINK, z), base);
   if (era <= 0) {
     // Aldeia de pôlder: três casas de tábua escura com a empena para o fogo, o varal de peixe e as pedras da fogueira.
     const reed = '#a89a72';
@@ -198,7 +204,7 @@ export function waagCenterParts(P: Prims, era: number, c: WaagColors): { parts: 
   if (era === 1) {
     // Casa da balança: salão de tijolo com a cumeeira ao longo de x, empenas escalonadas nas duas pontas e alpendre na frente.
     const W = 0.24, D = 0.14, H = 0.105, Y = 0.012, RH = 0.09;
-    add(P.box(0.36, Y, 0.24), c.stone);
+    footing(W, D, Y);
     add(P.box(W, H, D, 0, Y), c.brick, { grad: [0.84, 1.05, Y, Y + H] });
     add(prism(D + 0.012, RH, W - 0.01, Y + H - 0.002, 0, 0, true), c.tile, { grad: [0.9, 1.1, Y + H, Y + H + RH] });
     for (const s of [1, -1]) {
@@ -208,28 +214,29 @@ export function waagCenterParts(P: Prims, era: number, c: WaagColors): { parts: 
     }
     add(P.box(W + 0.004, 0.005, D + 0.004, 0, Y + 0.05), c.sand);
     add(P.box(0.2, 0.004, 0.04, 0, Y + 0.062, D / 2 + 0.018).rotateX(0), c.wood);
-    for (const x of [-0.094, 0.094]) add(P.box(0.005, 0.062, 0.005, x, Y, D / 2 + 0.034), c.wood);
+    for (const x of [-0.094, 0.094]) add(P.box(0.005, Y + 0.062, 0.005, x, 0, D / 2 + 0.034), c.wood);
     add(P.box(0.044, 0.056, 0.004, 0, Y, D / 2 + 0.001), c.door);
     for (const x of [-0.085, -0.045, 0.045, 0.085]) for (const s of [1, -1]) add(P.box(0.018, 0.022, 0.004, x, Y + 0.07, s * (D / 2 + 0.0006)), c.win, lit);
     // A balança de braços e os queijos empilhados à porta.
-    add(P.box(0.004, 0.04, 0.004, 0.14, Y, 0.095), c.wood);
+    add(P.box(0.004, Y + 0.04, 0.004, 0.14, 0, 0.095), c.wood);
     add(P.box(0.05, 0.003, 0.003, 0.14, Y + 0.04, 0.095), c.wood);
     for (const s of [-1, 1]) add(P.cyl(0.009, 0.009, 0.002, 7, 0.14 + s * 0.022, Y + 0.022, 0.095), '#8a7a5a');
-    for (const [x, z, y] of [[-0.14, 0.09, 0], [-0.122, 0.096, 0], [-0.131, 0.092, 0.008], [-0.15, 0.104, 0]]) add(P.cyl(0.0095, 0.0095, 0.008, 8, x, Y + y, z), '#e8b93c');
+    for (const [x, z, y] of [[-0.14, 0.09, 0], [-0.122, 0.096, 0], [-0.131, 0.092, 0.008], [-0.15, 0.104, 0]]) add(P.cyl(0.0095, 0.0095, 0.008, 8, x, y, z), '#e8b93c');
     return { parts, flags: [[-0.2, 0, 0.1, 0.22], [0.2, 0, -0.1, 0.22]] };
   }
   if (era === 2) {
     // Prefeitura de empena: corpo de tijolo com a empena escalonada para a praça, escada de pedra e venezianas vermelhas;
     // ao lado, a torre do sino com a lanterna aberta e o bulbo de ardósia.
     const W = 0.2, D = 0.16, H = 0.13, Y = 0.012, RH = 0.105, X = -0.035, Z = -0.02, fz = Z + D / 2;
-    add(P.box(0.4, Y, 0.3), c.stone);
+    footing(W, D, Y, X, Z);
+    footing(T_ERA2, T_ERA2, Y, 0.12, 0.01);
     add(P.box(W, H, D, X, Y, Z), c.brick, { grad: [0.84, 1.05, Y, Y + H] });
     add(prism(W + 0.006, RH, D - 0.012, Y + H - 0.002, X, Z), c.tile, { grad: [0.9, 1.1, Y + H, Y + H + RH] });
     stepGable(W, Y + H, RH, X, fz - 0.004);
     stepGable(W, Y + H, RH, X, Z - D / 2 + 0.004);
     add(P.box(W + 0.004, 0.005, D + 0.004, X, Y + 0.064, Z), c.sand);
-    add(P.box(0.07, 0.008, 0.03, X, Y, fz + 0.015), c.sand);
-    add(P.box(0.05, 0.008, 0.02, X, Y + 0.008, fz + 0.01), c.sand);
+    add(P.box(0.07, Y + 0.008, 0.03, X, 0, fz + 0.015), c.sand);
+    add(P.box(0.05, Y + 0.016, 0.02, X, 0, fz + 0.01), c.sand);
     add(P.box(0.032, 0.05, 0.004, X, Y + 0.016, fz + 0.0006), c.door);
     for (const [y, h] of [[0.026, 0.026], [0.082, 0.03]] as const) for (const dx of [-0.062, 0.062]) {
       add(P.box(0.02, h, 0.004, X + dx, Y + y, fz + 0.0006), c.win, lit);
@@ -237,7 +244,7 @@ export function waagCenterParts(P: Prims, era: number, c: WaagColors): { parts: 
     }
     add(P.box(0.02, 0.03, 0.004, X, Y + 0.082, fz + 0.0006), c.win, lit);
     add(P.box(0.016, 0.02, 0.004, X, Y + H + 0.02, fz + 0.003), c.win, lit);
-    const TX = 0.12, TZ = 0.01, T = 0.066, SH = 0.29;
+    const TX = 0.12, TZ = 0.01, T = T_ERA2, SH = 0.29;
     add(block(T, SH, T, 0.003, TX, Y, TZ), c.brick, { grad: [0.82, 1.06, Y, Y + SH] });
     for (const y of [0.11, 0.21]) add(P.box(T + 0.006, 0.005, T + 0.006, TX, Y + y, TZ), c.sand);
     add(P.box(T + 0.014, 0.008, T + 0.014, TX, Y + SH, TZ), c.sand);
@@ -255,7 +262,10 @@ export function waagCenterParts(P: Prims, era: number, c: WaagColors): { parts: 
   // A Waag: bloco de tijolo com faixas de arenito, quatro torreões redondos de coruchéu de ardósia, portal de arenito e, no
   // meio do telhado, a torre oitavada.
   const W = 0.26, D = 0.18, H = 0.15, Y = 0.014;
-  add(P.box(0.46, Y, 0.36), c.stone);
+  footing(W, D, Y);
+  // Os torreões têm o embasamento redondo deles; o degrau à porta cobre a soleira.
+  for (const x of [-W / 2, W / 2]) for (const z of [-D / 2, D / 2]) add(P.cyl(0.047, 0.049, Y + SINK, 10, x, -SINK, z), base);
+  add(P.box(0.07, Y, 0.022, 0, 0, D / 2 + 0.014), c.sand);
   add(P.box(W, H, D, 0, Y), c.brick, { grad: [0.84, 1.05, Y, Y + H] });
   for (const y of [0.05, 0.1]) add(P.box(W + 0.004, 0.005, D + 0.004, 0, Y + y), c.sand);
   add(P.box(W + 0.012, 0.008, D + 0.012, 0, Y + H), c.sand);

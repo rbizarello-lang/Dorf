@@ -181,19 +181,43 @@ export function pombalGeometry(P: Prims): THREE.BufferGeometry {
 }
 
 /**
+ * Perfil do envelope do balão (raio, altura), da boca ao alto: pontos de controle arredondados numa curva (Catmull-Rom),
+ * para as divisas dos gomos saírem curvas em vez de quebradas.
+ */
+const BALLOON_PROF: [number, number][] = (() => {
+  const c: [number, number][] = [[0.021, 0.07], [0.032, 0.091], [0.059, 0.133], [0.081, 0.177], [0.089, 0.214], [0.083, 0.253], [0.062, 0.281], [0.034, 0.297], [0, 0.302]];
+  const at = (i: number) => c[Math.max(0, Math.min(c.length - 1, i))];
+  const mid = (a: number, b: number, d: number, e: number) => (9 * (b + d) - a - e) / 16;
+  const out: [number, number][] = [c[0]];
+  for (let i = 0; i + 1 < c.length; i++) {
+    const [p, q, r, t] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    // O ponto do meio de cada trecho (Catmull-Rom em t = 1/2) e o fim dele.
+    out.push([mid(p[0], q[0], r[0], t[0]), mid(p[1], q[1], r[1], t[1])], r);
+  }
+  return out;
+})();
+
+/**
  * Balão de ar quente (`Theme.balloons`): o envelope em gomos alternados (a cor da instância e um creme), a boca escura, o
  * queimador que acende à noite e o cesto de vime pendurado por quatro cabos. Fora de época de propósito: os balões
  * sobrevoam a Capadócia desde os anos de 1990 e viraram a imagem dela. Pé do cesto em y = 0; uns 0,3 de altura (um balão
  * real tem três ou quatro vezes a altura de uma casa).
  */
 export function hotAirBalloonGeometry(P: Prims): THREE.BufferGeometry {
-  const prof: [number, number][] = [[0.02, 0.07], [0.032, 0.095], [0.062, 0.14], [0.082, 0.19], [0.087, 0.225], [0.077, 0.26], [0.048, 0.285], [0, 0.294]];
+  // Envelope de pera invertida: boca estreita, barriga redonda a dois terços da altura e a cúpula fechada em cima.
+  const prof = BALLOON_PROF;
   const parts: SPart[] = [];
-  const G = 12;
+  const G = 12, SEAM = 0.022, y0 = prof[0][1], y1 = prof[prof.length - 1][1];
+  // Luz em cima e sombra suave embaixo, pintadas na cor (o kit não sabe de onde vem o sol).
+  const grad: [number, number, number, number] = [0.74, 1.08, y0, y1 - 0.03];
   for (let i = 0; i < G; i++) {
     const a0 = (i / G) * Math.PI * 2, a1 = ((i + 1) / G) * Math.PI * 2;
-    parts.push(i % 2 ? { geo: wedge(prof, 2, a0, a1, [false, false]), color: '#f3ead8', soft: 50 } : { geo: wedge(prof, 2, a0, a1, [false, false]), color: '#fff', tint: 1, soft: 50 });
+    const col = i % 2 ? { color: '#f3ead8' } : { color: '#fff', tint: 1 };
+    parts.push({ geo: wedge(prof, 2, a0 + SEAM, a1, [false, false]), ...col, grad });
+    // A costura: um filete vertical um tom abaixo.
+    parts.push({ geo: wedge(prof, 1, a0, a0 + SEAM, [false, false]), ...col, color: i % 2 ? '#b9ad98' : '#b4b4b4', grad });
   }
+  const skin = parts.reduce((n, p) => n + (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count), 0);
   // A boca do envelope (anel escuro) e o queimador.
   parts.push({ geo: P.cyl(0.021, 0.019, 0.006, 10, 0, 0.066), color: '#3a2e28' });
   parts.push({ geo: P.cyl(0.006, 0.008, 0.01, 6, 0, 0.046), color: '#4a4440' });
@@ -202,7 +226,30 @@ export function hotAirBalloonGeometry(P: Prims): THREE.BufferGeometry {
   parts.push({ geo: P.box(0.026, 0.02, 0.026), color: '#8a6440' });
   parts.push({ geo: P.box(0.028, 0.004, 0.028, 0, 0.019, 0), color: '#5e4430' });
   for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) parts.push({ geo: P.strut([sx * 0.012, 0.022, sz * 0.012], [sx * 0.014, 0.068, sz * 0.014], 0.0012), color: '#3a2e28' });
-  return sculpt(P, parts);
+  const g = sculpt(P, parts);
+  smoothEnvelope(g, skin);
+  return g;
+}
+
+/**
+ * Normais de sólido de revolução nos primeiros `count` vértices: cada gomo é uma parte à parte, e a normal calculada por
+ * parte marcava um vinco em cada costura.
+ */
+function smoothEnvelope(g: THREE.BufferGeometry, count: number) {
+  const pos = g.attributes.position, nor = g.attributes.normal;
+  // Em cada ponto do perfil, a normal (no plano raio × altura) é a média das dos dois trechos vizinhos.
+  const n = BALLOON_PROF.map((_, i) => {
+    const [r0, a] = BALLOON_PROF[Math.max(0, i - 1)], [r1, b] = BALLOON_PROF[Math.min(BALLOON_PROF.length - 1, i + 1)];
+    const l = Math.hypot(r1 - r0, b - a);
+    return i === BALLOON_PROF.length - 1 ? [0, 1] : [(b - a) / l, (r0 - r1) / l];
+  });
+  for (let v = 0; v < count; v++) {
+    const x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v), r = Math.hypot(x, z);
+    let i = 0;
+    while (i < BALLOON_PROF.length - 1 && Math.abs(BALLOON_PROF[i][1] - y) > 5e-4) i++;
+    const [nr, ny] = n[i];
+    nor.setXYZ(v, r ? (x / r) * nr : 0, ny, r ? (z / r) * nr : 0);
+  }
 }
 
 /** Face da frente do mosteiro escavado: a rocha é cortada em parede quase vertical a partir deste x (em +x). */
@@ -645,8 +692,6 @@ export function tufoCenterParts(P: Prims, era: number, c: TufoColors, o: { patio
     // Blocos soltos de tufo no pé da rocha (o talude de desmonte), para o maciço não ler como um prédio.
     for (const [x, z, r, sy] of [[-0.105, -0.16, 0.03, 0.8], [0.205, -0.15, 0.032, 0.75], [-0.1, 0.075, 0.017, 0.7], [0.2, 0.078, 0.016, 0.7]] as const)
       add(P.jitter(P.ico(r, 0), r * 0.18, Math.round(x * 100 + z * 1000)).scale(1.2, sy, 1).translate(x, r * sy * 0.4, z), c.tuff, { soft: 50, grad: [0.84, 1.04, 0, r * 2] });
-    // O chão do pátio, de tufo batido.
-    add(P.box(FW, 0.004, 0.16, CX, 0, 0.01), shade(c.tuff, 0.9));
     // Fachada do fundo: três registros de arcadas cegas em ferradura (um tom abaixo da rocha, em relevo), separados por frisos.
     const fz = FZ + 0.0006, pitch = 0.036;
     const blind = (x: number, y0: number, w: number, h: number) => {

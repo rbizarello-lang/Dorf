@@ -3,6 +3,7 @@ import { selectHerdDetail } from './kits/dairyCow';
 import { selectDetail } from './kits/figura';
 import { ROLL, TOW_HITCH, TRAIN, vehicleScale } from './kits/veiculos';
 import { TOW_MAST } from './kits/barcos';
+import { balloonInWay } from './balloonClear';
 import { packPose } from './materials';
 import { easyGait, figures, livelyBoard, townDay, townTrade } from './boardClarity';
 import { retire } from './retire';
@@ -566,6 +567,10 @@ interface Balloon {
   /** Velocidade própria (fração do vento). */
   v: number;
   color: THREE.Color;
+  /** Na frente da câmera (`balloonClear.ts`): se deve sair, quanto já saiu (0 a 1) e para que lado da tela. */
+  away: boolean;
+  gone: number;
+  side: number;
 }
 
 /** Bando de arribação em V (`Theme.migration`): sai de fora do tabuleiro e o cruza em linha reta. */
@@ -1560,6 +1565,9 @@ export class Life {
     const q = Math.PI / 2, a = ((s.angle % q) + q) % q;
     return { x: s.sx, z: s.sz, fx: e[8] / l, fz: e[10] / l, deg: (a * 180) / Math.PI, omega: s.omega, festa: s.joy !== undefined };
   }
+
+  /** A câmera deste quadro, posta pelo `World` antes do `update` (hoje só os balões a usam). `dt` é o do relógio. */
+  view: { camera: THREE.PerspectiveCamera; target: THREE.Vector3; dt: number; snap: boolean } | null = null;
 
   update(dt: number, distance = 10) {
     this.time += dt;
@@ -2926,7 +2934,7 @@ export class Life {
     for (let k = 0; k < n; k++) {
       // Já sobre o tabuleiro, cada um perto de uma peça: ninguém espera o primeiro chegar da borda.
       const [tx, tz] = this.balloonTiles[Math.floor(Math.random() * this.balloonTiles.length)];
-      this.balloons.push({ x: tx + (Math.random() - 0.5) * 0.8, z: tz + (Math.random() - 0.5) * 0.8, h: 1.1 + Math.random() * 1.2, ph: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.12, size: 1.8 + Math.random() * 0.7, v: 0.8 + Math.random() * 0.4, color: new THREE.Color(spec.colors[k % spec.colors.length]) });
+      this.balloons.push({ x: tx + (Math.random() - 0.5) * 0.8, z: tz + (Math.random() - 0.5) * 0.8, h: 1.1 + Math.random() * 1.2, ph: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.12, size: 1.8 + Math.random() * 0.7, v: 0.8 + Math.random() * 0.4, color: new THREE.Color(spec.colors[k % spec.colors.length]), away: false, gone: 0, side: 1 });
     }
   }
 
@@ -2956,12 +2964,40 @@ export class Life {
       // À noite descem e encolhem até sumir (pousam longe, fora da vista).
       const vis = this.balloonVis;
       const y = b.h * (0.55 + 0.45 * vis) + Math.sin(b.ph * 0.4) * 0.05;
+      const k = this.balloonAside(b, y);
+      if (k >= 1) continue;
       q4.setFromAxisAngle(UP, b.ph * b.spin);
-      const s = b.size * vis;
-      m4.compose(v3.set(b.x, y, b.z), q4, s3.set(s, s, s));
+      const s = b.size * vis * (1 - k);
+      // Encolhe em volta do meio do envelope (não do cesto, senão parece cair) e desliza para o lado, saindo da frente.
+      v3.set(b.x, y + 0.19 * (b.size * vis - s), b.z);
+      if (k > 0) {
+        const e = this.view!.camera.matrixWorld.elements;
+        v3.x += e[0] * b.side * k * 0.5;
+        v3.z += e[2] * b.side * k * 0.5;
+      }
+      m4.compose(v3, q4, s3.set(s, s, s));
       bp.set(i++, m4, b.color);
     }
     bp.commit(i);
+  }
+
+  /**
+   * Quanto o balão já saiu da frente da câmera (0 = inteiro, 1 = fora). Segue o tempo real, como a câmera: na foto, com o
+   * mundo parado, o balão sai do mesmo jeito. Num corte de câmera (`snap`) vai direto, sem transição.
+   */
+  private balloonAside(b: Balloon, y: number) {
+    const view = this.view;
+    if (!view) return 0;
+    const cam = view.camera;
+    v3.set(b.x, y + 0.19 * b.size, b.z).applyMatrix4(cam.matrixWorldInverse);
+    const depth = -v3.z;
+    v3.applyMatrix4(cam.projectionMatrix);
+    const was = b.away;
+    b.away = balloonInWay(was, { size: (0.15 * b.size * cam.projectionMatrix.elements[5]) / Math.max(depth, 0.1), x: v3.x, y: v3.y, depth, focus: cam.position.distanceTo(view.target) });
+    if (b.away && !was && b.gone === 0) b.side = v3.x < 0 ? -1 : 1;
+    const goal = b.away ? 1 : 0;
+    b.gone = view.snap ? goal : THREE.MathUtils.clamp(b.gone + (b.away ? view.dt / 1.1 : -view.dt / 1.6), 0, 1);
+    return b.gone * b.gone * (3 - 2 * b.gone);
   }
 
   private syncMigration(board: Board) {
