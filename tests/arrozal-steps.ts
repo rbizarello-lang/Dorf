@@ -45,20 +45,23 @@ const smooth: Theme = { ...oriental, paddyFields: { ...oriental.paddyFields!, st
 
 /** Inclinação de parede de barranco e a folga da emenda. */
 const WALL = 1.5, SEAM = 0.004;
-/** O peso de lavoura no chão desenhado de cima, no ponto (x, z) da peça: 0,6 ou mais no miolo do campo. */
-const cropAt = (t: TileBuild, x: number, z: number) => {
-  let y = -Infinity, crop = 0;
+/** Os pesos do chão desenhado de cima, no ponto (x, z) da peça: `k` 2 é a lavoura (0,6 ou mais no miolo do campo) e 0 o prado. */
+const splatAt = (t: TileBuild, x: number, z: number, k: number) => {
+  let y = -Infinity, w = 0;
   for (let i = 0; i < t.pos.length; i += 9) {
     const ax = t.pos[i], az = t.pos[i + 2], bx = t.pos[i + 3] - ax, bz = t.pos[i + 5] - az, cx = t.pos[i + 6] - ax, cz = t.pos[i + 8] - az, d = bx * cz - bz * cx;
     if (Math.abs(d) < 1e-10) continue;
     const u = ((x - ax) * cz - (z - az) * cx) / d, v = (bx * (z - az) - bz * (x - ax)) / d;
     if (u < 0 || v < 0 || u + v > 1) continue;
-    const h = t.pos[i + 1] * (1 - u - v) + t.pos[i + 4] * u + t.pos[i + 7] * v, s = (i / 3) * 4 + 2;
-    if (h > y) (y = h), (crop = t.splat[s] * (1 - u - v) + t.splat[s + 4] * u + t.splat[s + 8] * v);
+    const h = t.pos[i + 1] * (1 - u - v) + t.pos[i + 4] * u + t.pos[i + 7] * v, s = (i / 3) * 4 + k;
+    if (h > y) (y = h), (w = t.splat[s] * (1 - u - v) + t.splat[s + 4] * u + t.splat[s + 8] * v);
   }
-  return crop;
+  return w;
 };
-let bare = 0, sown = 0, rays = 0;
+const cropAt = (t: TileBuild, x: number, z: number) => splatAt(t, x, z, 2);
+/** 1 no campo alagado: ali só a lavoura pesa, sem os outros terrenos. */
+const pondAt = (t: TileBuild, x: number, z: number) => Number(cropAt(t, x, z) > 0.45 && splatAt(t, x, z, 0) + splatAt(t, x, z, 1) + splatAt(t, x, z, 3) < 0.25);
+let bare = 0, sown = 0, rays = 0, shores = 0, hard = 0;
 let seams = 0, points = 0, corners = 0, plants = 0, steep = 0, worst = 0, loose = 0;
 const rows: string[] = [];
 for (const mode of ['classico', 'zen', 'relevo', 'terra'] as ModeId[]) {
@@ -101,6 +104,13 @@ for (const mode of ['classico', 'zen', 'relevo', 'terra'] as ModeId[]) {
             if (field && jump(tile) > jump(plain) + 0.2) cut++;
           }
           rays = Math.max(rays, cut);
+          // A célula da margem passa para o setor do outro terreno: a pintura passa com ela.
+          if (tile.stepped[k] !== tile.stepped[(k + 5) % 6]) {
+            shores++;
+            let edge = 0;
+            for (let r = 0.1; r < 0.97; r += 0.03) if (across((x, z) => pondAt(tile, x, z), r, 0.012) && !across((x, z) => pondAt(plain, x, z), r, 0.012)) edge++;
+            if (edge >= 6) hard++;
+          }
         }
         for (const d of tile.decos) if (d.key.startsWith('crop:rice')) {
           sown++;
@@ -151,6 +161,7 @@ for (const mode of ['classico', 'zen', 'relevo', 'terra'] as ModeId[]) {
   rows.push(`${mode}: ${stepped} de ${rice} peças de arroz com degraus`);
 }
 console.log(rows.join('\n'));
+assert(hard < shores * 0.1, `a pintura do campo para no raio em ${hard} de ${shores} divisas com outro terreno`);
 assert(bare / sown < 0.01, `${bare} de ${sown} pés de arroz fora do campo pintado`);
 assert(rays < 7, `a pintura do campo acaba numa reta: ${rays} de 29 pontos de um raio da peça`);
 console.log(`${bare} de ${sown} pés de arroz fora do campo pintado; no máximo ${rays} de 29 pontos de um raio com salto na pintura`);

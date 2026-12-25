@@ -2320,8 +2320,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const inPaddy = (x: number, z: number, margin = 0.05) => {
     let k = 0;
     for (const cs of lavCells!) for (const c of cs) {
-      // A célula para um fio antes da borda da peça: o ponto da borda conta como o de dentro.
-      if (insidePoly(x * 0.985, z * 0.985, c.pts)) k = Math.max(k, smooth(0, margin, polyEdgeDistOut(x, z, c.pts, c.out)));
+      // A célula para um fio antes da borda da peça: o ponto da borda conta como o de dentro. O vão entre dois talhões também é campo
+      // (o contorno arredondado e a taipa deixavam ali manchas redondas de capim), desde que longe da margem de fora.
+      const u = x * 0.985, v = z * 0.985, off = polyEdgeDistOut(x, z, c.pts, c.out);
+      if (insidePoly(u, v, c.pts) || (off > 0.05 && (insidePoly(u, v, c.sharp) || polyEdgeDist(u, v, c.sharp) < 0.03))) k = Math.max(k, smooth(0, margin, off));
     }
     return k;
   };
@@ -2622,7 +2624,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       for (const { kind, points } of faces) {
         const paddyWall = stepped[i] && kind !== 'bench';
         // Barranco de terra com capim: um tom por patamar, para as curvas não lerem como listras iguais.
-        const tone = paddyWall && kind === 'wall' ? mulberry32(Math.floor(points[0].y / PADDY_SHAPE.step + 0.5) * 7919 + 13)() : 0;
+        const tone = paddyWall && kind === 'wall' ? mulberry32(Math.floor((points[0].y + points[1].y + points[2].y) / 3 / PADDY_SHAPE.step) * 7919 + 13)() : 0;
         const stone = paddyWall ? (kind === 'wall' ? bankC!.clone().lerp(bankGrass!, 0.2 + 0.5 * tone) : bundC!) : kind === 'wall' ? wallC : kind === 'coping' ? copingC : null;
         const vertices = points.map(({ u, v, y, strength }) => {
           const blend = (a: number, b: number, c: number) => a + (b - a) * u + (c - a) * v;
