@@ -208,6 +208,8 @@ export const provenca: Theme = {
       { kit: 'oratorio', where: 'prado', tier: 1, weight: 0.3, colors: ['#ddd2ba', '#d0c4a8'] },
     ],
   },
+  // A transumância (tabuleiro vivo, leva 3): em junho os rebanhos da Crau sobem a pé para os Alpes.
+  fete: { kind: 'transumancia', coats: ['#efe2c6', '#e5d4b2', '#f4ead4', '#dbc8a2'] },
   animals: { kind: 'sheep', colors: ['#ffffff', '#f8f2e4', '#fffaf0'] },
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   skyBirds: { kit: 'andorinhao', colors: ['#2c2723', '#1f1c19', '#d2cabd'] },

@@ -12,7 +12,8 @@ import { barrowFigure, goodFigure } from './kits/carga';
 import { barqueFigure, marcherFigure } from './kits/cortejo';
 import { DROVE_PARTS, droveFigure } from './kits/tropa';
 import { desalpeFigure } from './kits/desalpe';
-import { FETE_PARTS } from './fete';
+import { transumanciaFigure } from './kits/transumancia';
+import { FETES } from './fete';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry, niwakiGeometry } from './kits/oriental';
 import * as rice from './kits/arrozal';
@@ -4066,7 +4067,7 @@ export class Lib {
     // Tropa de mulas ou caravana de camelos (`Theme.drove`), na escala dos veículos.
     if (theme.drove) for (const k of DROVE_PARTS) set(`drove:${k}`, withLods((d) => droveFigure(theme.drove!.kind, k, folk, d), vehicleScale('cart')));
     // Rebanho em festa (`Theme.fete`): bichos e gente, cada um na escala do seu.
-    if (theme.fete) for (const k of FETE_PARTS) set(`fete:${k}`, withLods((d) => desalpeFigure(k, folk, d), k === 'pastor' || k === 'moca' ? FIGURE.folk : FIGURE.beast));
+    if (theme.fete) for (const k of FETES[theme.fete.kind].parts) set(`fete:${k}`, withLods((d) => (theme.fete!.kind === 'desalpe' ? desalpeFigure : transumanciaFigure)(k, folk, d), k === 'pastor' || k === 'fecho' ? FIGURE.folk : FIGURE.beast));
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;
     const props = new Set<PropKit>([...(det?.scatter ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : []), ...(det?.bunting?.length ? (['bandeirolas'] as const) : []), ...(det?.fence?.length ? [det.fenceKit ?? 'divisa'] : [])]);

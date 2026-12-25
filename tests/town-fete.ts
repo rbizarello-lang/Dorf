@@ -1,15 +1,15 @@
 // Rebanho em festa (tabuleiro vivo, leva 3: `fete.ts`, `Theme.fete` e a parte dele em `town.ts` e no `Life`), em Node, sem GPU: há um só por
-// vez, com todo mundo desenhado no lote certo; em marcha a guia vai na frente, a mula e a moça atrás das vacas, e ninguém pisa em ninguém nem
+// vez, com todo mundo desenhado no lote certo; em marcha a guia vai na frente, a carga e quem fecha a fila atrás do rebanho, e ninguém pisa em ninguém nem
 // salta de lugar, de perto e de longe, também depois de pastar; e sem o campo no tema nada disso existe.
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { DEFAULT_RULES } from '../src/core/board';
 import { Game } from '../src/core/game';
-import { hexToWorld } from '../src/core/hex';
+import { hexToWorld, worldToHex } from '../src/core/hex';
 import { modeById, modeRules } from '../src/core/modes';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
-import { FETE, FETE_PARTS } from '../src/render/fete';
+import { type FetePart, FETES } from '../src/render/fete';
 import { Lib } from '../src/render/lib';
 import { Life } from '../src/render/life';
 import { synBase } from '../src/render/pieceSig';
@@ -17,7 +17,7 @@ import { buildTile, waterReach } from '../src/render/tileBuilder';
 import { groundOf } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
-const theme = THEMES.find((t) => t.fete)!, lib = new Lib(), TILES = Number(process.env.TOWN_TILES ?? 100), MINUTES = 4;
+const theme = THEMES.find((t) => (process.argv[2] ? t.id === process.argv[2] : t.fete))!, { order: FETE, parts: FETE_PARTS } = FETES[theme.fete!.kind], lib = new Lib(), TILES = Number(process.env.TOWN_TILES ?? 100), MINUTES = 4;
 lib.applyTheme(theme);
 
 /** Meio comprimento e meia largura do corpo na altura das pernas, medidos nos vértices do kit (coroa, sino e carga ficam acima). */
@@ -32,7 +32,7 @@ const feet = new Map(FETE_PARTS.map((k) => {
   }
   return [k, { x0: box[0], x1: box[1], z: box[2], top }] as const;
 }));
-assert(feet.get('guia')!.top > feet.get('vaca')!.top * 1.15, 'a coroa da guia não passa das outras');
+assert(feet.get('guia')!.top > feet.get('bicho')!.top * 1.15, 'quem guia não se destaca do rebanho');
 
 const posted: [number, number][] = [];
 function setup(seed: number, tiles = TILES) {
@@ -65,7 +65,7 @@ function setup(seed: number, tiles = TILES) {
   return life;
 }
 
-type Seen = { kit: (typeof FETE_PARTS)[number]; x: number; z: number; k: number; ux: number; uz: number };
+type Seen = { kit: FetePart; x: number; z: number; k: number; ux: number; uz: number };
 /** As figuras da festa como saem nos lotes: ponto, tamanho e rumo da matriz de cada uma. */
 const drawn = (life: Life): Seen[] => FETE_PARTS.flatMap((kit) => {
   const m = (life as unknown as { pools: Map<string, { mesh: THREE.InstancedMesh }> }).pools.get(`fete:${kit}`)?.mesh, a = m?.instanceMatrix.array;
@@ -85,7 +85,7 @@ const inside = (a: Seen, b: Seen) => {
 };
 
 for (const near of [6, 22]) {
-  let seenAt = 0, order = 0, marching = 0, through = 0, pairs = 0, hop = 0, plain = 0, rested = 0, bumped = 0, bodies = 0;
+  let seenAt = 0, order = 0, marching = 0, through = 0, pairs = 0, hop = 0, plain = 0, walked = 0, rested = 0, bumped = 0, bodies = 0, rear = 0, adrift = 0, halts = 0;
   for (const seed of [4, 7, 11, 19, 23]) {
     const life = setup(seed), town = life.town!;
     let last: Seen[] = [], who: unknown = null;
@@ -105,7 +105,9 @@ for (const near of [6, 22]) {
       if (last.length) now.forEach((d, i) => (hop = Math.max(hop, Math.hypot(d.x - last[i].x, d.z - last[i].z))));
       last = now;
       rested += +(o.wait > 0);
+      halts += +!!o.halted;
       if (o.wait > 0 || o.vis < 1 || n % 4) continue;
+      walked++;
       for (let i = 0; i < now.length; i++) for (let j = 0; j < i; j++) pairs++, (through += +(inside(now[i], now[j]) || inside(now[j], now[i])));
       for (const a of now) {
         const g = feet.get(a.kit)!;
@@ -119,16 +121,25 @@ for (const near of [6, 22]) {
       if (o.beasts.some((b) => b.s === null)) continue;
       const at = (role: string) => o.beasts.filter((b) => b.role === role).map((b) => b.s!);
       marching++;
-      order += +(at('guia')[0] > Math.max(...at('vaca')) && at('mula')[0] < Math.min(...at('vaca')) && at('moca')[0] < at('mula')[0]);
+      // Quem fecha a fila vai atrás da carga, não dentro dela; e o rastro chega até o último (na ponta dele todos cairiam no mesmo ponto).
+      const load = now.find((d) => d.kit === 'carga')!, end = now.find((d) => d.kit === 'fecho')!;
+      rear += +(inside(load, end) || inside(end, load));
+      adrift += +(o.trail.length > 100 && o.beasts.some((b) => b.s! < o.trail[o.trail.length - 1].s));
+      order += +(Math.min(...at('guia')) > Math.max(...at('bicho')) && at('carga')[0] < Math.min(...at('bicho')) && at('fecho')[0] < at('carga')[0]);
     }
   }
-  console.log(`${near === 6 ? 'perto' : 'longe'}: em cena ${(seenAt * 0.05 / 60).toFixed(1)} de ${5 * MINUTES} min, fila na ordem em ${((100 * order) / marching).toFixed(1)}%, um dentro do outro ${((100 * through) / pairs).toFixed(2)}%, maior passo ${hop.toFixed(4)}, pasto ${((100 * rested) / seenAt).toFixed(0)}%`);
+  console.log(`${near === 6 ? 'perto' : 'longe'}: em cena ${(seenAt * 0.05 / 60).toFixed(1)} de ${5 * MINUTES} min, fila completa em ${((100 * marching) / walked).toFixed(0)}% da marcha e na ordem em ${((100 * order) / marching).toFixed(1)}%, um dentro do outro ${((100 * through) / pairs).toFixed(2)}%, maior passo ${hop.toFixed(4)}, pasto ${((100 * rested) / seenAt).toFixed(0)}%`);
   console.log(`  por cima de quem trabalha parado: ${bumped} de ${bodies} corpos`);
   assert(bumped / bodies < 0.002, `o rebanho passa por cima de quem trabalha parado: ${bumped} de ${bodies}`);
   assert(seenAt * 0.05 > MINUTES * 60 * 5 * 0.6, 'o rebanho em festa quase não aparece');
   assert(plain > 0, 'só há rebanho em festa');
   assert(marching > 200 && rested > 0, 'a fila não marcha e pasta');
-  assert(order / marching > 0.9, `fila fora da ordem em ${(100 - (100 * order) / marching).toFixed(1)}% da marcha`);
+  assert(marching / walked > 0.5, `fila completa só em ${((100 * marching) / walked).toFixed(0)}% da marcha`);
+  console.log(`  quem fecha a fila dentro da carga em ${((100 * rear) / marching).toFixed(1)}%, fora do rastro em ${adrift} medidas, descanso em fila ${(halts * 0.05 / 60).toFixed(1)} min`);
+  assert(rear / marching < 0.03, `quem fecha a fila anda dentro da carga em ${((100 * rear) / marching).toFixed(1)}% da marcha`);
+  assert.equal(adrift, 0, 'o rastro acaba antes do último da fila');
+  assert(FETES[theme.fete!.kind].stays ? halts * 0.05 > 20 : !halts, 'descanso em fila: só o rebanho grande, e mais de uma vez');
+  assert(order / marching > 0.99, `fila fora da ordem em ${(100 - (100 * order) / marching).toFixed(1)}% da marcha`);
   assert(hop < 0.0065, `salto de ${hop.toFixed(4)} em 0,05 s`);
   // De longe os bichos são desenhados bem maiores e, ao sair do pasto, ainda se encostam às vezes.
   assert(through / pairs < (near === 6 ? 0.015 : 0.05), `um dentro do outro em ${((100 * through) / pairs).toFixed(2)}%`);
@@ -151,5 +162,25 @@ for (const [seed, tiles] of [[6, 45], [13, 45], [12, 24], [15, 24], [6, 61], [27
   }
   console.log(`${tiles} peças, semente ${seed}: ${first < 0 ? 'nenhum rebanho' : `rebanho aos ${first.toFixed(0)} s`}`);
   assert(first >= 0, `${tiles} peças, semente ${seed}: a festa que não achou caminho deixou o mapa sem rebanho`);
+}
+// Desfeita uma peça de trás, com a fila em cima: o rebanho sai de cena, em vez de deixar os últimos no ar.
+{
+  const life = setup(7), town = life.town!, board = (town as unknown as { board: Game['board'] }).board;
+  let done = false;
+  for (let t = 0; t < 120 && !done; t += 0.05) {
+    life.update(0.05, 6);
+    const o = town.herds.find((h) => h.fete);
+    if (!o || o.vis < 1 || o.beasts.some((b) => b.s === null)) continue;
+    const last = o.beasts[o.beasts.length - 1], [q, r] = worldToHex(last.x, last.z), p = board.list.find((e) => e.q === q && e.r === r);
+    if (!p || p.key === o.tile.key) continue;
+    board.tiles.delete(p.key);
+    board.list.splice(board.list.indexOf(p), 1);
+    life.setGround(p.key, null);
+    life.sync(board);
+    for (let k = 0; k < 40; k++) life.update(0.05, 6);
+    assert(!town.herds.includes(o), 'a peça sumiu e a fila ficou no ar');
+    done = true;
+  }
+  assert(done, 'a fila nunca ocupou duas peças');
 }
 console.log('town-fete: ok');

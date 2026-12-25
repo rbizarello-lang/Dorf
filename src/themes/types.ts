@@ -2,6 +2,7 @@ import type { BlessingId } from '../core/blessings';
 import type { Rules } from '../core/board';
 import type { DayPhase, EggSpec } from '../core/eggs';
 import type { MassifForm } from '../core/massif';
+import type { FeteKind } from '../render/fete';
 import type { BushGeo, FloraGeo, FlowerGeo, GrassGeo, LilyGeo, ReedGeo } from '../render/kits/flora';
 import type { LutSpec } from '../render/lut';
 
@@ -1055,9 +1056,10 @@ export interface Theme {
   drove?: { kind: 'mulas' | 'camelos' | 'daimio' | 'renas'; beasts: [number, number]; coats: string[] };
   /**
    * Rebanho em festa (tabuleiro vivo, leva 3): um dos rebanhos que andam de prado em prado vai enfeitado, um por vez no mapa (`fete.ts`,
-   * `kits/desalpe.ts`). `desalpe` = a descida do alpe, com a vaca-guia de coroa de flores e sino grande; `coats` = o pelo das vacas dela.
+   * `kits/desalpe.ts`, `kits/transumancia.ts`). `desalpe` = a descida do alpe, com a vaca-guia de coroa de flores e sino grande;
+   * `transumancia` = a subida das ovelhas, com os bodes de chocalho, os carneiros de pompom e o burro dos cordeiros; `coats` = o pelo do rebanho.
    */
-  fete?: { kind: 'desalpe'; coats: string[] };
+  fete?: { kind: FeteKind; coats: string[] };
   lily: string;
 
   // --- efeitos e interface

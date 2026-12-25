@@ -27,6 +27,7 @@ import { CAST_MAX, type Convoy, Town, TOWN_KITS } from './town';
 import { spinTo, steer } from './turning';
 import type { TowChain } from '../core/towpath';
 import { TowPath } from './tow';
+import { FETES } from './fete';
 import { BARQUE_BACK, FILE, PARADE, Procession } from './parade';
 import { BEARER_SIDE } from './kits/cortejo';
 import { DROVE_PARTS, DROVES, type DrovePart } from './kits/tropa';
@@ -898,7 +899,7 @@ export class Life {
     this.town.herdSize = small ? 12 : 7;
     this.town.herdGap = small ? 0.04 : 0.068;
     this.town.herdLong = small ? 0.084 : 0.104;
-    this.town.fete = townTrade && !!th.fete;
+    this.town.fete = townTrade && th.fete ? FETES[th.fete.kind] : null;
     this.feteCoats = (th.fete?.coats ?? []).map((c) => new THREE.Color(c));
   }
 
@@ -1743,10 +1744,10 @@ export class Life {
     };
     for (const o of herds) {
       for (const [k, b] of o.beasts.entries()) {
-        const maid = b.role === 'moca';
-        this.seat(b, o.vis * (maid ? tall : grow));
+        const afoot = b.role === 'fecho';
+        this.seat(b, o.vis * (afoot ? tall : grow));
         const graze = b.graze * (1.12 + 0.07 * Math.sin(this.time * 2.6 + b.beat)) + (1 - b.graze) * 0.05 * Math.sin(this.time * 3 + b.beat);
-        if (b.role) put(`fete:${b.role}`, this.feteCoats[k % this.feteCoats.length], maid ? 0 : graze);
+        if (b.role) put(`fete:${b.role}`, this.feteCoats[k % this.feteCoats.length], afoot ? 0 : graze);
         else put(this.herdKit, this.herdColors[b.tint], graze);
       }
       if (!o.fete) continue;
@@ -2296,7 +2297,7 @@ export class Life {
     };
     const spot = new THREE.Vector3();
     if (this.folkNear) for (const w of town.cast) if (w.vis > 0.5 && w.phase !== 'casa') seek(w.x, w.y + 0.03, w.z, () => town.nameOf(w), () => (town.cast.includes(w) ? spot.set(w.x, w.y, w.z) : null));
-    for (const o of town.herds) for (const b of [o, ...o.beasts]) seek(b.x, b.y + this.groundRise(b.x, b.z) + 0.02, b.z, () => (o.fete ? 'a descida das vacas enfeitadas' : 'o pastor e o rebanho'), () => (town.herds.includes(o) ? spot.set(o.x, o.y, o.z) : null));
+    for (const o of town.herds) for (const b of [o, ...o.beasts]) seek(b.x, b.y + this.groundRise(b.x, b.z) + 0.02, b.z, () => (o.fete ? town.fete!.name : 'o pastor e o rebanho'), () => (town.herds.includes(o) ? spot.set(o.x, o.y, o.z) : null));
     const { vehicle } = this.theme, cart = vehicle === 'steam' || vehicle === 'maglev' ? 'o trem' : vehicle === 'sled' ? 'o trenó' : vehicle === 'caravan' ? 'a caravana' : vehicle === 'oxcart' ? 'o carro de boi' : 'a carroça';
     for (const t of this.tow?.list ?? []) for (const [x, z] of [[t.x, t.z], [t.hx, t.hz]]) seek(x, t.y + 0.04, z, () => 'a barca puxada a cavalo', () => (this.tow!.list.includes(t) ? spot.set(t.x, t.y, t.z) : null));
     const { parade } = this;
@@ -2342,9 +2343,9 @@ export class Life {
   }
 
   /** Posição do i-ésimo rebanho em marcha (o pastor), ou null (capturas: `window.__rebanho`). */
-  herdPos(i: number): { x: number; z: number; heading: number; resting: boolean; fete: boolean } | null {
+  herdPos(i: number): { x: number; z: number; heading: number; resting: boolean; fete: boolean; formed: boolean } | null {
     const o = this.town?.herds[i];
-    return o ? { x: o.x, z: o.z, heading: o.heading, resting: o.wait > 0, fete: o.fete } : null;
+    return o ? { x: o.x, z: o.z, heading: o.heading, resting: o.wait > 0, fete: o.fete, formed: o.vis === 1 && o.beasts.every((b) => b.s !== null) } : null;
   }
 
   /** Posição do primeiro pássaro do i-ésimo bando, com a altura do voo, ou null (capturas: `window.__bando`). */

@@ -278,3 +278,30 @@ Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `c90
 - Do PR da fila de renas: quem está na feira fica onde está quando a fila passa, de propósito; quem chega ao destino junto com a fila às vezes volta em menos de um segundo.
 
 Capturas: `__rebanho(i, 1.5)` no rebanho que devolver `fete: true`, com `?theme=chamonix&seed=7&stress=90`.
+
+## Leva 3, Provença
+
+### O que mudou
+
+- **Transumância** (`Theme.fete`, `kind: 'transumancia'`, `kits/transumancia.ts`): a subida das ovelhas da Crau para os Alpes, em junho. Vão o pastor de capa de burel, chapéu preto e cajado; dois menons, os bodes castrados do Rove de chifres compridos e chocalho na coleira de madeira; dois floucats, os carneiros com tufos de lã tingida no lombo; catorze ovelhas em três fileiras, com a marca de tinta do dono; o burro cinza com os cordeiros nos cestos; o ajudante de faixa vermelha, com um cordeiro nos ombros; e o cão.
+- **`FETES`** (`fete.ts`): a festa deixou de ser uma tabela só. Cada tipo diz a ordem, os lugares, o nome na câmera que segue e se descansa em fila.
+- **Rebanho grande que não se desfaz**: com 20 bichos entrando um a um no rastro, a fila só ficava completa em 22% da marcha de perto e em 2% de longe. Agora ela nasce formada, descansa em fila e escolhe um prado longe: 81% e 85%. Na volta do descanso o pastor não passa por dentro dela. Os Alpes ganham o nascer em fila e o prado longe (83% e 67%), e as vacas seguem pastando espalhadas.
+- **Ninguém passa ao lado de quem ficou para trás**: a carga e o ajudante ultrapassavam as ovelhas das fileiras de fora. A fila ficava fora da ordem em 12% da marcha, de longe.
+
+### Como foi conferido
+
+`tests/town-fete.ts` roda uma vez por tema (`chamonix`, `provenca`) e passa a cobrar a fila completa em mais da metade da marcha. Na Provença: ordem certa em 100%, um corpo dentro do outro em 0,35% das medidas de perto e 1,2% de longe, e nenhum salto. Por cima de quem trabalha parado, nenhum corpo de perto e 7 em 115 mil de longe.
+
+A revisão achou que o rastro do pastor era cortado em 150 pontos: de longe, com a fila esticada, o burro e o ajudante caíam os dois na ponta dele e andavam um dentro do outro em 43% da marcha. O rastro agora vai até o último da fila (0,3%). Achou também que, desfeita uma peça sob a fila parada, os últimos ficavam no ar: o rebanho sai de cena. Os dois casos entraram no teste, que falha com cada defeito reposto.
+
+Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `92f420f4`, mediana de nove amostras): no mapa inteiro, 7 draw calls e +0,3% de triângulos; de perto, junto do rebanho, 6 draw calls e +0,8%. No quadro mais pesado de cada lado, que é o que refaz a sombra, a diferença de perto foi de 22 draw calls e 10%, com uma amostra só de cada. O pacote cresce 6 KB (2 KB comprimido).
+
+### O que ficou de fora
+
+- Uma ovelha da fila às vezes encosta numa que pasta no caminho (0,7% das medidas na Provença). Fechar a célula do bicho de pasto resolvia isso, mas estreitava os caminhos dos outros temas e travava rebanhos nos Alpes.
+- Os chocalhos não têm som, e a cena não depende da estação.
+- Não foi medido em placa de vídeo (`vida=leva2` do `ROTEIRO-RTX.md`).
+
+Fontes: [La transhumance, Aouste à cœur](https://aouste-a-coeur.fr/la-transhumance/), [Ministério da Cultura da França, as práticas da transumância](https://www.culture.gouv.fr/Media/Medias-creation-rapide/Les-pratiques-et-savoir-faire-de-la-transhumance-en-France.pdf) e [Provence 7](https://www.provence7.com/portails/traditions/transhumance/). Os cordeiros nos cestos, a capa do pastor, o nome menon e a coleira de madeira não foram confirmados nelas: vêm do que se conhece do costume, sem fonte conferida.
+
+Capturas: `__rebanho(i, 1.8)` no rebanho que devolver `fete: true` e `formed: true`, com `?theme=provenca&seed=7&stress=90`.

@@ -90,7 +90,7 @@ export interface DebugWindow {
   __tropa?: (i?: number, zoom?: number) => { x: number; z: number; n: number; wait: number } | null;
   __cortejo?: (zoom?: number, seconds?: number) => { x: number; z: number; s: number; total: number; phase: string } | null;
   __oficio?: (what?: string, i?: number, zoom?: number) => { x: number; z: number; n: number } | null;
-  __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; heading: number; resting: boolean; fete: boolean } | null;
+  __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; heading: number; resting: boolean; fete: boolean; formed: boolean } | null;
   __elenco?: (seconds?: number) => { gente: number; rebanhos: number } | null;
   __rua?: (i?: number, zoom?: number, tilt?: number) => { x: number; z: number; n: number } | null;
   __feira?: (zoom?: number) => { x: number; z: number; gente: number } | null;
