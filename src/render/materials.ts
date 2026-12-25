@@ -235,7 +235,7 @@ export const U = {
   leafNight: uniform(2),
   /** Brilho do sol no rio e no lago visto de longe: a sobra, e onde o recuo começa e termina (`?cintilo=base` = 0,28, de 8 a 32). */
   farGlint: uniform(new THREE.Vector3(0.1, 6, 15)),
-  /** Brilho do sol na água vista de perto: o joelho e quanto o ruído fino o quebra em cintilas (`?cintilo=base` = 0 e 0). */
+  /** Brilho do sol na água: o joelho, a qualquer distância, e quanto o ruído fino o quebra em cintilas de perto (`?cintilo=base` = 0 e 0). */
   nearGlint: uniform(new THREE.Vector2(1, 1)),
   /**
    * Entorno de pergaminho: de quanto a quanto da costa (unidades do mundo; uma casa tem 1,73) o traço da grade de hexágonos some. Ele
@@ -2406,12 +2406,13 @@ export function makeWaterMaterial() {
   const bedSlope = texture(waterTex, pBed.mul(0.45)).rg.sub(0.5).mul(0.12);
   const bedW = vec3(bedSlope.x.negate(), 1, bedSlope.y.negate()).normalize();
   const lit = mix(seen.mul(caustic).add(murk), foamCol, foam);
+  const far = smoothstep(U.farGlint.y, U.farGlint.z, length(cameraPosition.sub(positionWorld)));
   // De perto a crista quebra em cintilas: o ruído fino da própria água recorta o brilho.
   const crumb = smoothstep(0.38, 0.62, n1.add(n2).mul(0.5)).mul(1.3);
   m.shade = {
-    glint: mix(float(0.72), U.farGlint.x, smoothstep(U.farGlint.y, U.farGlint.z, length(cameraPosition.sub(positionWorld))))
+    glint: mix(float(0.72), U.farGlint.x, far)
       .mul(mix(float(0.65), float(1), smoothstep(0.2, 0.75, abs(view.y))))
-      .mul(mix(float(1), crumb, U.nearGlint.y)),
+      .mul(mix(float(1), crumb, U.nearGlint.y.mul(float(1).sub(far)))),
     knee: U.nearGlint.x,
     bedN: cameraViewMatrix.mul(vec4(bedW, 0)).xyz.normalize(),
     lit: mix(lit, mud, dry.mul(0.85)).add(foamCol.mul(sRing.mul(0.4))),

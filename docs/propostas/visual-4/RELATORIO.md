@@ -405,7 +405,7 @@ Conferido por software (WebGL2): os nove temas de perto de dia, Egito e Brasil n
 Os nove temas na Terra contínua (semente 9, 60 peças), com a ilha inteira e de perto. Três defeitos:
 
 - **Peça da pilha cortada.** No Relevo e na Terra a encosta sai da casa, e a peça da vez passava da borda direita do canvas da pilha, cortada a prumo. `pileSpread` mede a largura dela no giro em que mais se abre e `pileScale` a encolhe só o que falta. A peça dos outros modos não muda. `tests/pile-fit.ts` confere contra a projeção de uma câmera do three, giro a giro.
-- **Sol na água em manchas brancas.** De perto a crista inteira da onda estourava num branco de beira dura, como retalho de papel. O brilho do sol ganha um joelho (tende a um teto em vez de crescer sem fim) e o ruído fino da própria água, que a espuma já lia, o quebra em cintilas. `?cintilo=base` volta. Vale em todo modo.
+- **Sol na água em manchas brancas.** De perto a crista inteira da onda estourava num branco de beira dura, como retalho de papel. O brilho do sol ganha um joelho (tende a um teto em vez de crescer sem fim) e o ruído fino da própria água, que a espuma já lia, o quebra em cintilas de perto. `?cintilo=base` volta. Vale em todo modo.
 - **Nascente como prato branco.** Dois discos cheios viraram 26 bolhas miúdas, mais cerradas no olho d'água (sorteio próprio, sem mexer no resto da peça).
 
 Nenhuma leitura de textura nem draw call a mais; a nascente troca 26 triângulos por 182. Conferido por software (WebGL2): Capadócia, Alpes, Provença, Holanda e Inverno de perto de dia, Provença à noite, Alpes com a ilha inteira. Falta a RTX 3060. Prancha: `agua-de-perto.jpg` (antes à esquerda).
