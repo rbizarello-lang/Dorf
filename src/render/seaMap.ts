@@ -155,7 +155,8 @@ export class SeaMap {
 
 /**
  * Poços do pacote `?arte=poco` (A1): as casas vazias fechadas (`enclosedCells`), num canal à parte do `seaMap` e na mesma grade: 1
- * dentro do poço, 0 fora. O World escreve quando a fronteira muda; o material do mar lê uma vez por pixel, e só com a chave.
+ * dentro do poço, 0 fora. O World escreve quando a fronteira muda; o material do entorno (mar e seco) e a laje das
+ * casas vazias leem uma vez por pixel, e só com a chave.
  */
 export class WellMap {
   private readonly pixels = new Uint8Array(SEA_SIZE * SEA_SIZE);
