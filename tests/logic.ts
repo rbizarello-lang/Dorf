@@ -863,10 +863,23 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
       if (q.state === 'active') assert(q.progress === progress, `seed ${seed}: progresso da missão ${q.id} ${q.progress} != oráculo ${progress}`);
     }
     // --- bandeiras: um grupo tem uma só (a mais antiga); fechada, paga; a missão "N ou mais" cumprida finca a dela se o grupo segue aberto
+    const name = (a: Placed, s: number) => Math.min(...oracleGroupMembers(b, a, s).map(([p, x]) => p.index * 6 + x));
+    let closedFlags = 0, flagPts = 0, bornFlags = 0;
+    // Finca no maior grupo aberto e sem bandeira entre os setores dados (o primeiro, no empate).
+    const oPlant = (sectors: [Placed, number][]) => {
+      const busy = oFlags.filter((f) => f.state === 'active').map((f) => name(f.anchor, f.sector));
+      const free = sectors.filter(([p, s]) => oracleOpenEdges(b, p, s) > 0 && !busy.includes(name(p, s)));
+      if (!free.length) return false;
+      const top = Math.max(...free.map(([p, s]) => oracleGroupSize(b, p, s)));
+      const [anchor, sector] = free.find(([p, s]) => oracleGroupSize(b, p, s) === top)!;
+      oFlags.push({ anchor, sector, state: 'active' });
+      bornFlags++;
+      return true;
+    };
+    const flagPiece = rules.flags && rules.flagPiece && cur.quest?.kind === 'close';
     if (rules.flags) {
-      const name = (a: Placed, s: number) => Math.min(...oracleGroupMembers(b, a, s).map(([p, x]) => p.index * 6 + x));
       const seen = new Set<number>();
-      let closedFlags = 0, flagPts = 0, bornFlags = 0, mergedFlags = 0;
+      let mergedFlags = 0;
       for (const f of oFlags) {
         if (f.state !== 'active') continue;
         const id = name(f.anchor, f.sector);
@@ -890,14 +903,17 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
         oFlags.push({ anchor: q.anchor, sector: q.sector, state: 'active' });
         bornFlags++;
       }
-      assert(res.flagsDone.length === closedFlags && res.flagPoints === flagPts && res.flagTiles === closedFlags * rules.flagTiles && res.flagsBorn.length === bornFlags, `seed ${seed}: bandeiras da jogada (${res.flagsBorn.length} nascem, ${res.flagsDone.length} fecham, ${res.flagPoints} pontos) != oráculo (${bornFlags}, ${closedFlags}, ${flagPts})`);
-      assert(b.flags.length === oFlags.length && b.flags.every((f, i) => f.state === oFlags[i].state && f.anchor === oFlags[i].anchor && f.sector === oFlags[i].sector && (f.state !== 'active' || f.open === oracleOpenEdges(b, f.anchor, f.sector))), `seed ${seed}: estado das bandeiras diverge do oráculo`);
+      if (flagPiece) {
+        assert(res.newQuest === null, `seed ${seed}: a peça com bandeira virou missão`);
+        const placed = res.placed;
+        if (oPlant([0, 1, 2, 3, 4, 5].filter((x) => placed.edges[x] === cur.quest!.terrain).map((x) => [placed, x]))) inc('bandeiras_de_peca');
+        if (b.quests.filter((q) => q.state === 'active').length >= rules.maxQuests) inc('bandeiras_com_vagas_cheias');
+      }
       pts += flagPts;
       gained += closedFlags * rules.flagTiles;
-      inc('bandeiras_nascidas', bornFlags);
       inc('bandeiras_fechadas', closedFlags);
       inc('bandeiras_juntadas', mergedFlags);
-    } else assert(b.flags.length === 0 && res.flagsBorn.length === 0 && res.flagPoints === 0 && res.flagTiles === 0, `seed ${seed}: bandeira com a regra desligada`);
+    }
     if (res.newQuest) {
       const nq = res.newQuest;
       // Missões que crescem (`questGrowth`): a cada N missões cumpridas até aqui (as desta jogada inclusive), a nova pede 1 a mais.
@@ -1006,6 +1022,15 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
     if (eraUps) pendingMark = expectedEra;
     assert((res.placed.eraMark ?? null) === expectedMark, `seed ${seed}: marco da era ${res.placed.eraMark} != oráculo ${expectedMark}`);
     assert(b.era === expectedEra, `seed ${seed}: era ${b.era} != oráculo ${expectedEra}`);
+    if (rules.flags && rules.flagEras) {
+      for (let k = 0; k < eraUps; k++) {
+        const planted = oPlant(b.list.flatMap((p) => [0, 1, 2, 3, 4, 5].filter((x) => p.edges[x] === T.Forest || p.edges[x] === T.Field || p.edges[x] === T.Village).map((x): [Placed, number] => [p, x])));
+        if (planted) inc('bandeiras_de_era');
+      }
+    }
+    inc('bandeiras_nascidas', bornFlags);
+    assert(res.flagsDone.length === closedFlags && res.flagPoints === flagPts && res.flagTiles === closedFlags * rules.flagTiles && res.flagsBorn.length === bornFlags, `seed ${seed}: bandeiras da jogada (${res.flagsBorn.length} nascem, ${res.flagsDone.length} fecham, ${res.flagPoints} pontos) != oráculo (${bornFlags}, ${closedFlags}, ${flagPts})`);
+    assert(b.flags.length === oFlags.length && b.flags.every((f, i) => f.state === oFlags[i].state && f.anchor === oFlags[i].anchor && f.sector === oFlags[i].sector && (f.state !== 'active' || f.open === oracleOpenEdges(b, f.anchor, f.sector))), `seed ${seed}: estado das bandeiras diverge do oráculo`);
     assert((res.eraUp !== null) === eraUps > 0, `seed ${seed}: eraUp ${res.eraUp} sem avanço esperado`);
 
     // --- escolha de era: uma por era nova; a política 'worst' nunca escolhe (partida sem cartas)
@@ -1229,7 +1254,8 @@ function playFlags(g: number): PlayedLog {
   const policy: Policy = g % 9 === 8 ? 'random' : 'quest';
   const seed = 1100000 + g * 7919;
   seedMathRandom(seed ^ 0xabcdef);
-  const lg = simulate(seed, themeIdx, false, policy, MODES[0], [], { flags: true, flagTiles: 5, flagPoints: 10, questGrowth: 0, questChance: 0.6 });
+  // Um terço com a regra medida em BANDEIRAS.md, um terço com a peça de bandeira (H1) e um terço com a bandeira de era (H3).
+  const lg = simulate(seed, themeIdx, false, policy, MODES[0], [], { flags: true, flagTiles: 5, flagPoints: 10, questGrowth: 0, questChance: 0.6, flagPiece: g % 3 === 1, flagEras: g % 3 === 2 });
   (lg as GameLog & { policy?: string }).policy = policy;
   inc('partidas_com_bandeiras');
   return lg;
@@ -1362,7 +1388,7 @@ if (LOGIC_JOBS === 1) {
 }
 assert((counters.terra_fechamentos ?? 0) > 40 && (counters.terra_pecas_de_volta ?? 0) > 40 && (counters.terra_pontos_umidade ?? 0) > 500, `terra: pouca cobertura (${counters.terra_fechamentos} fechamentos, ${counters.terra_pecas_de_volta} peças de volta, ${counters.terra_pontos_umidade} pontos de umidade)`);
 assert((counters.regras_de_antes ?? 0) === 42 && (counters.pecas_das_construcoes ?? 0) > 20 && (counters.missoes_crescidas ?? 0) > 20, `botões do plano: pouca cobertura (${counters.regras_de_antes} partidas de antes, ${counters.pecas_das_construcoes} peças de construção, ${counters.missoes_crescidas} missões crescidas)`);
-assert((counters.partidas_com_bandeiras ?? 0) === 36 && (counters.bandeiras_nascidas ?? 0) > 20 && (counters.bandeiras_fechadas ?? 0) > 8, `bandeiras: pouca cobertura (${counters.partidas_com_bandeiras} partidas, ${counters.bandeiras_nascidas} nascidas, ${counters.bandeiras_fechadas} fechadas)`);
+assert((counters.partidas_com_bandeiras ?? 0) === 36 && (counters.bandeiras_nascidas ?? 0) > 20 && (counters.bandeiras_fechadas ?? 0) > 8 && (counters.bandeiras_de_peca ?? 0) > 10 && (counters.bandeiras_com_vagas_cheias ?? 0) > 0 && (counters.bandeiras_de_era ?? 0) > 10, `bandeiras: pouca cobertura (${counters.partidas_com_bandeiras} partidas, ${counters.bandeiras_nascidas} nascidas, ${counters.bandeiras_fechadas} fechadas, ${counters.bandeiras_de_peca} de peça, ${counters.bandeiras_com_vagas_cheias} com as vagas cheias, ${counters.bandeiras_de_era} de era)`);
 // Duas bandeiras no mesmo grupo (o encontro é raro nas partidas): a mais antiga fica, a outra se junta a ela sem pagar.
 {
   const game = new Game(4242, { ...DEFAULT_RULES, flags: true });

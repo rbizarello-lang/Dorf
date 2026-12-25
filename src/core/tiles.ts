@@ -24,7 +24,7 @@ export const isStrict = (t: T) => t === T.Water || t === T.Rail;
  */
 export type QuestKind = 'group' | 'close' | 'perfect' | 'synergy';
 
-interface QuestSpec {
+export interface QuestSpec {
   kind: QuestKind;
   terrain: T;
   /** group: quanto o grupo precisa crescer; perfect e synergy: quantas vezes. */

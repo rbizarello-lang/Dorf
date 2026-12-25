@@ -1,5 +1,5 @@
 import { type BlessingId, blessingOffer } from './blessings';
-import { Board, type PlaceResult, type Rules } from './board';
+import { Board, isFlagPiece, type PlaceResult, type Rules } from './board';
 import { unkey } from './hex';
 import { chart, channelTile } from './ports';
 import { mulberry32, type Rng } from './rng';
@@ -90,9 +90,14 @@ export class Game {
   private draw(): TileDef {
     const { def, roll } = this.deal(++this.drawn);
     if (!def.quest) return def;
+    // H1 (desligada): a peça com bandeira não disputa as vagas de missão.
+    if (isFlagPiece(this.rules, def.quest)) {
+      if (roll >= this.rules.questChance) def.quest = null;
+      return def;
+    }
     // Missões ainda na mão (atual e próxima) contam para o limite.
     let pending = 0;
-    for (const t of new Set([this.current, this.next])) if (t?.quest) pending++;
+    for (const t of new Set([this.current, this.next])) if (t?.quest && !isFlagPiece(this.rules, t.quest)) pending++;
     const active = this.board.activeQuests().length + pending;
     if (!(active < this.rules.maxQuests && roll < this.rules.questChance)) def.quest = null;
     return def;

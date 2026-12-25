@@ -9,7 +9,7 @@ import { payRoutes, type RouteHit, type RoutePost } from './routes';
 import { STARTER_PROFILE, heightFit, tileProfile, worldHeights } from './relief';
 import { PatchCache, TERRA, patchViews, continuity, fitPoints, moistAffected, moistureAt, rotComp, seamPoints, smearComp, tileMix, type Comp, type PatchField, type PatchView, type TerraView } from './terra';
 import { hiddenSpringAt, isSpring, springEligible, springRevealed, waterState, type SpringSite, type WaterState, type WaterTile } from './water';
-import { T, isStrict, rotateEdges, type QuestKind, type TileDef } from './tiles';
+import { LAND, T, isStrict, rotateEdges, type QuestKind, type QuestSpec, type TileDef } from './tiles';
 
 export interface Rules {
   startTiles: number;
@@ -124,6 +124,10 @@ export interface Rules {
   flags: boolean;
   flagTiles: number;
   flagPoints: number;
+  /** Hipótese H1 (BANDEIRAS-2.md): a missão "feche o grupo" vira peça com bandeira, que a finca ao pousar e não conta nas vagas de missão. */
+  flagPiece: boolean;
+  /** Hipótese H3 (BANDEIRAS-2.md): cada virada de era finca uma bandeira no maior grupo aberto de mata, plantação ou vila que ainda não tem uma. */
+  flagEras: boolean;
 }
 
 export const DEFAULT_RULES: Rules = {
@@ -184,7 +188,14 @@ export const DEFAULT_RULES: Rules = {
   flags: false,
   flagTiles: 3,
   flagPoints: 10,
+  flagPiece: false,
+  flagEras: false,
 };
+
+const SECTORS = [0, 1, 2, 3, 4, 5];
+
+/** H1 (`Rules.flagPiece`): a missão de fechar desta peça vira bandeira, e por isso não ocupa vaga. */
+export const isFlagPiece = (rules: Rules, quest: QuestSpec) => rules.flags && rules.flagPiece && quest.kind === 'close';
 
 export interface Placed {
   q: number;
@@ -902,6 +913,10 @@ export class Board {
 
     let newQuest: Quest | null = null;
     let spec = def.quest;
+    if (spec && isFlagPiece(R, spec)) {
+      this.plantFlag(flags.born, SECTORS.filter((s) => edges[s] === spec!.terrain).map((s) => [placed, s]));
+      spec = null;
+    }
     if (spec && R.questGrowth > 0 && spec.kind !== 'close') spec = { ...spec, delta: spec.delta + Math.floor(this.questsCompleted / R.questGrowth) };
     if (spec && (spec.kind === 'group' || spec.kind === 'close')) {
       const sector = this.bestSector(placed, spec.terrain);
@@ -967,6 +982,7 @@ export class Board {
       tilesGained += R.eraTiles;
       eraUp = this.era;
       this.markPending = this.era;
+      if (R.flags && R.flagEras) this.plantFlag(flags.born, this.list.flatMap((t) => SECTORS.filter((s) => t.edges[s] !== T.Grass && LAND.includes(t.edges[s])).map((s): [Placed, number] => [t, s])));
     }
     return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, closedBack, synergies: c.synergies, synergyGains, tilesGained, questsDone, questTiles, questsFailed, newQuest, site, siteTiles, eraUp, erasUp: this.era - eraBefore, wonder, special, influence: c.influence, produced, flagsBorn: flags.born, flagsDone: flags.done, flagPoints: flags.points, flagTiles: flags.tiles, routes, deliveries };
   }
@@ -1003,6 +1019,27 @@ export class Board {
       born.push(flag);
     }
     return { born, done, points, tiles: done.length * this.rules.flagTiles };
+  }
+
+  /** Finca uma bandeira no maior grupo dos setores dados que está aberto e ainda não tem uma (empate: o primeiro da lista). Sem nenhum, nada nasce. */
+  private plantFlag(born: Flag[], sectors: readonly (readonly [Placed, number])[]) {
+    const seen = new Set(this.flags.filter((f) => f.state === 'active').map((f) => this.find(f.anchor.index * 6 + f.sector)));
+    let best: Flag | null = null;
+    let bestSize = 0;
+    for (const [anchor, sector] of sectors) {
+      const root = this.find(anchor.index * 6 + sector);
+      if (seen.has(root)) continue;
+      seen.add(root);
+      const size = this.groupSize(anchor, sector);
+      if (size <= bestSize) continue;
+      const open = this.openEdges(anchor, sector);
+      if (open === 0) continue;
+      bestSize = size;
+      best = { id: this.flags.length + 1, terrain: anchor.edges[sector], anchor, sector, open, state: 'active' };
+    }
+    if (!best) return;
+    this.flags.push(best);
+    born.push(best);
   }
 
   blessed(id: BlessingId) {
