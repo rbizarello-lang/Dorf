@@ -187,10 +187,12 @@ const BUDGET = {
   // entraram no mesmo dia e somam 934. O que o empacotador ainda daria sem risco é menos de 1 KB. No mesmo dia foi de 950 para 975, e o cru
   // de 2880 para 2960: o dia da vila (#306) e as copas (#304) já davam 940 e 2860, e a leva 3 do tabuleiro vivo (barca de sirga, caminho na
   // margem e ofícios em cadeia) soma 9 e 23. À noite o three passou a ir das fontes, só com o que o jogo usa (scripts/three-plugin.mjs): de 2923 para 2775 e de 964 para 925.
-  // O teto ficou, para a folga ir para o jogo.
+  // O teto ficou, para a folga ir para o jogo. Em 25/12 o jogo já tinha comido 63 KB dela, e saíram do three a gravação em JSON e a realidade
+  // virtual: de 2838 para 2778 e de 948 para 935. O teto ficou onde estava. Antes de subir de novo, procure o que tirar com
+  // `node scripts/tamanho.mjs`.
   pacote: {
-    'pacote (KB)': [2775.1, 2960],
-    'pacote comprimido (KB)': [925.2, 975],
+    'pacote (KB)': [2778.3, 2960],
+    'pacote comprimido (KB)': [935, 975],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
