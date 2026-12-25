@@ -9,7 +9,8 @@ import { newSessionId } from '../src/ui/save';
 import { Game } from '../src/core/game';
 import { DEFAULT_RULES } from '../src/core/board';
 import { housesAtEra } from '../src/themes/progress';
-import { LOW_SUN, PAINTER_ELEV, luzSky, skyFor } from '../src/render/skyPalette';
+import { Color } from 'three/webgpu';
+import { LOW_SUN, PAINTER_ELEV, luzSky, mixSeasonLight, skyFor, type SeasonLight } from '../src/render/skyPalette';
 import type { HouseKind, Theme } from '../src/themes/types';
 
 let fails = 0;
@@ -146,6 +147,34 @@ for (const t of THEMES) {
   ok(copies.every((t, i) => THEMES[i].tomBefore || t.houses === THEMES[i].houses), 'tom=base: tema sem `tomBefore` não muda');
 }
 
+// --- neve por estação: tema que não trava a paisagem e neva no inverno precisa de sol claro nela (sob o sol dourado a neve lê como areia)
+for (const t of THEMES) {
+  if (t.season !== undefined || t.seasonLook?.[3]?.snow === 0) continue;
+  // O sol do tema já puxado pela luz da estação: o vermelho não pode passar muito do azul.
+  const rgb = (h: string) => [16, 8, 0].map((s) => ((parseInt(h.slice(1), 16) >> s) & 255) / 255);
+  const L = t.seasonLook?.[3]?.light, sun = rgb(t.sun), pull = rgb(L?.sun ?? t.sun), c = sun.map((v, i) => v + (pull[i] - v) * (L?.sunK ?? 0));
+  // `sunK` alto: a luz de pintor ainda puxa o sol para o âmbar antes da estação, e um puxão fraco deixa a neve amarela.
+  ok(c[0] - c[2] < 0.12 && (L?.sunK ?? 0) >= 0.6, `${t.id}: neva por estação sem \`light\` de sol claro no inverno (vermelho menos azul ${(c[0] - c[2]).toFixed(2)})`);
+}
+// --- a luz da estação passa sem salto pelo meio da troca e chega inteira nas pontas
+{
+  const S = THEMES.find((t) => t.id === 'holanda')!.seasonLook!;
+  const at = (a: 0 | 1 | 2 | 3, k: number) => {
+    const o: SeasonLight = { on: false, sun: new Color(), sunK: 0, key: 1, lut: 1 };
+    mixSeasonLight(o, S[a]?.light, S[((a + 1) % 4) as 0 | 1 | 2 | 3]?.light, k);
+    // O que o sol do tema vira, que é o que se vê.
+    const c = new Color('#ffcf8a').lerp(o.sun, o.sunK);
+    return [c.r, c.g, c.b, o.key, o.lut];
+  };
+  for (const a of [0, 1, 2, 3] as const) {
+    let worst = 0;
+    for (let i = 0; i < 100; i++) worst = Math.max(worst, ...at(a, i / 100).map((v, n) => Math.abs(v - at(a, (i + 1) / 100)[n])));
+    ok(worst < 0.02, `luz da estação: salto de ${worst.toFixed(3)} num centésimo da troca ${a} → ${(a + 1) % 4}`);
+    ok(at(a, 1).every((v, n) => Math.abs(v - at(((a + 1) % 4) as 0 | 1 | 2 | 3, 0)[n]) < 1e-6), `luz da estação: o fim da troca ${a} não é o começo da seguinte`);
+  }
+  ok(at(1, 0).slice(3).every((v) => v === 1), 'luz da estação: o verão da Holanda não tem luz própria');
+}
+
 // --- ?tom=base (Capadócia)
 {
   const copies = THEMES.map((t) => ({ ...t }));
@@ -160,6 +189,9 @@ for (const t of THEMES) {
     ok(!!t.fieldRows && !b.fieldRows, `tom=base: ${id} volta ao campo sem fileiras`);
     if (style) ok(b.crops.length === t.crops.length && b.crops.every((c, k) => c.weight === t.crops[k].weight && (c.style === style ? c.soil === soil && t.crops[k].soil !== soil : c.soil === t.crops[k].soil)), `tom=base: ${id} só muda a terra de ${style}`);
   }
+  // Estações da Holanda: a luz fria da neve e as copas da primavera e do outono saem na volta; o repouso do campo de bulbos fica.
+  const ho = THEMES.find((t) => t.id === 'holanda')!, hoB = copies.find((t) => t.id === 'holanda')!;
+  ok(!hoB.seasonLook?.[0] && !hoB.seasonLook?.[2] && !hoB.seasonLook?.[3]?.light && !hoB.seasonLook?.[3]?.fieldDrift && hoB.seasonLook?.[3]?.fieldRest === ho.seasonLook?.[3]?.fieldRest, 'tom=base: as estações da Holanda voltam');
   ok('villageGround' in alp.archBefore! && !alp.archBefore!.villageGround, 'arquitetura=base: o chão novo da vila sai junto nos Alpes');
   ok(alp.houses.every((h, i) => h.weight === alpB.houses[i].weight && h.roofs.length === alpB.houses[i].roofs.length), 'tom=base: só a cor dos telhados muda nos Alpes');
   ok(back.voidFill === '#e2c8aa' && back.side === '#c8a088' && back.ground[3] === '#d6cfc0', 'tom=base: entorno, falésia e chão da vila de antes na Capadócia');
