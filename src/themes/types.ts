@@ -929,7 +929,7 @@ export interface Theme {
     bund: string;
     pitch?: number;
     life?: PaddyLife;
-    /** As cores dos patamares: a terra do barranco, o capim que o cobre e o topo da taipa. */
+    /** Patamares na encosta, só em campo largo (`stepSeams`). As cores: a terra do barranco, o capim que o cobre e o topo da taipa. */
     steps?: { bank: string; grass: string; bund: string };
   };
   /**
