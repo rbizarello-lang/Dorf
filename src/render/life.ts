@@ -2685,7 +2685,7 @@ export class Life {
       return;
     }
     // De longe o cortejo inteiro cresce junto, com os espaços da fila: senão a barca engole quem a leva.
-    const k = this.grow(PARADE_GROW), u = (k * FIGURE.folk) / 1000, mid = parade.at(o, o.s - BARQUE_BACK * k, 0.12 * k);
+    const k = this.grow(PARADE_GROW) * (1 + 0.22 * smooth01(1.8, 4, this.near)), u = (k * FIGURE.folk) / 1000, mid = parade.at(o, o.s - BARQUE_BACK * k, 0.12 * k);
     const bow = parade.at(o, o.s - (BARQUE_BACK - 0.15) * k), stern = parade.at(o, o.s - (BARQUE_BACK + 0.15) * k), sway = Math.sin(this.time * 2.1) * 0.012 * o.pace;
     q4.setFromAxisAngle(UP, -mid.heading);
     m4.compose(v3.set(mid.x, (bow.y + stern.y) / 2 + Math.abs(sway) * 0.1, mid.z), q4, s3.setScalar(k * mid.vis));

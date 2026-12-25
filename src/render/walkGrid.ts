@@ -77,7 +77,7 @@ const cellOf = (x: number, z: number) => {
 };
 const at = (c: number): V2 => [((c % N) - HALF) * CELL, (Math.floor(c / N) - HALF) * CELL];
 const MIDS = Array.from({ length: 6 }, (_, i) => edgeMid(i) as V2);
-const sectorOf = (x: number, z: number) => {
+export const sectorOf = (x: number, z: number) => {
   let best = 0, top = -Infinity;
   for (let i = 0; i < 6; i++) {
     const d = x * MIDS[i][0] + z * MIDS[i][1];

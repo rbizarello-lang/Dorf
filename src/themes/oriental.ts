@@ -206,9 +206,10 @@ export const oriental: Theme = {
   // da mata, lírio de haste alta no prado e o lótus rosa nos tanques.
   bush: ['#5f8f5a', '#4f6f52', '#57805a'],
   undergrowth: { bush: 'bloom', bushAccent: '#f4a3c0', grass: 'fern', flower: 'stalk', lily: 'lotus', lilyFlower: '#f3a8c4' },
-  // Arrumação (onda 4 do estudo da vegetação): a alameda de cedros da estrada do santuário, o chorão na beira d'água e a cerejeira da praça.
+  // Arrumação (onda 4 do estudo da vegetação): os cedros da estrada do santuário, o chorão na beira d'água e a cerejeira da praça.
+  // Os cedros vão em grupos soltos: em alameda fechada, escondiam quem passa na estrada (o cortejo do daimiô).
   hedgerows: [
-    { geo: 'sugi', colors: ['#2f5a44', '#356349', '#2a513e'], along: 'via', chance: 0.55, gap: 0.15, both: true },
+    { geo: 'sugi', colors: ['#2f5a44', '#356349', '#2a513e'], along: 'via', chance: 0.55, gap: 0.17, both: true, clumps: { trees: [1, 3], pause: [4, 8] } },
     { geo: 'willow', colors: ['#8fb86a', '#a0c477'], along: 'agua', chance: 0.4, gap: 0.24 },
   ],
   squareTree: { geo: 'blossom', colors: ['#f7b7cf', '#f4a3c0'], scale: 1.45 },
