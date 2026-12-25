@@ -11,6 +11,7 @@ import { THEMES } from '../src/themes/themes';
 import { vivaPreference } from '../src/ui/a11y';
 import { blessingRule } from '../src/ui/eraChoice';
 import { MODES } from '../src/core/modes';
+import { edgeSpot } from '../src/ui/minimap';
 import { tipText } from '../src/ui/tipText';
 import { Guide, GUIDE_STEPS, guideWanted } from '../src/ui/guide';
 import { beaten, cleanMarks, headline, markText, marksOf, mergeMarks } from '../src/ui/marks';
@@ -547,6 +548,27 @@ ok(vivaPreference({ name: 'viva', checked: true }) === '1', 'Aa: ligar a Paisage
   }
   ok(inside && last === 1234, 'placar final: sobe sempre, entre 0 e o valor');
   ok(countValue(1234, -16, 1200) === 0 && countValue(1234, 0, 1200) === 0, 'placar final: antes do primeiro quadro é 0, nunca negativo');
+}
+
+// --- minimapa: o sítio que falta fica à vista, no lugar dele ou na borda, e nunca sob o botão de fechar
+for (const [px, btn] of [[140, { left: 104, bottom: 36 }], [96, { left: 48, bottom: 48 }]] as const) {
+  const pad = 5, c = px / 2;
+  let hidden = 0, cut = 0, turned = 0;
+  for (let g = 0; g < 360; g += 1) for (const far of [0.2, 0.7, 1, 1.6, 6]) {
+    const a = (g * Math.PI) / 180;
+    const x = c + Math.cos(a) * c * far, y = c + Math.sin(a) * c * far;
+    const p = edgeSpot(x, y, px, pad, btn);
+    if (p.x > btn.left - pad + 1e-6 && p.y < btn.bottom + pad - 1e-6) hidden++;
+    // Canto arredondado de 18 px: o ícone inteiro cabe dentro do arco.
+    const ox = Math.abs(p.x - c) - (c - 18), oy = Math.abs(p.y - c) - (c - 18);
+    if (Math.max(ox, oy) > 18 - pad + 1e-6 || (ox > 0 && oy > 0 && Math.hypot(ox, oy) > 18 - pad + 1e-6)) cut++;
+    // Longe do botão, a direção é a do sítio.
+    const clear = p.x < btn.left - pad - 1e-6 || p.y > btn.bottom + pad + 1e-6;
+    if (clear && Math.abs((p.x - c) * Math.sin(a) - (p.y - c) * Math.cos(a)) > 1e-6) turned++;
+  }
+  ok(!hidden && !cut && !turned, `minimapa de ${px}: ${hidden} sítios sob o botão, ${cut} cortados, ${turned} fora da direção`);
+  const near = edgeSpot(c - 10, c + 12, px, pad, btn);
+  ok(near.x === c - 10 && near.y === c + 12, `minimapa de ${px}: sítio dentro do mapa fica no lugar dele`);
 }
 
 // --- cartas da era: só promete a produção onde ela devolve peças

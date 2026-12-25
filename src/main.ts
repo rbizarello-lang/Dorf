@@ -53,7 +53,7 @@ import { Hud, TIME_LABEL } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
 import { siteText, stackGrows } from './ui/placeNotes';
 import { edgeTint } from './ui/edgeTint';
-import { bindInput } from './ui/input';
+import { POSTER_KEYS, bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
 import { Progress, SPECIAL_NAME } from './ui/progress';
@@ -1922,8 +1922,8 @@ document.getElementById('btn-more')!.addEventListener('click', () => {
   const btn = document.getElementById('btn-more')!;
   // O que a barra já mostra (no computador: onde encaixa, hora, clima e câmera) não se repete aqui; no toque só há o ⋯.
   const onBar = (id: string) => !!document.getElementById(`btn-${id}`)?.offsetWidth;
-  // Os atalhos só ajudam quem tem teclado à mão.
-  const key = (k: string) => (matchMedia('(pointer: coarse)').matches ? undefined : k);
+  // Os atalhos só ajudam quem tem teclado à mão, e com o cartaz do fim aberto só alguns respondem.
+  const key = (k: string) => (matchMedia('(pointer: coarse)').matches || (hud.posterOpen && !POSTER_KEYS.has(k.toLowerCase())) ? undefined : k);
   hud.toggleMenu(
     btn,
     [
