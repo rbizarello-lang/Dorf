@@ -1,5 +1,6 @@
 // O segundo nível do lote acompanha as peças sem reenviar dados a cada passeio da câmera.
 import * as THREE from 'three/webgpu';
+import { mulberry32 } from '../src/core/rng';
 import { Pool } from '../src/render/pool';
 import { instGeometry, type Lib } from '../src/render/lib';
 import { Life } from '../src/render/life';
@@ -26,32 +27,36 @@ check(on('agua=base') === 'tightBounds' && on('blocos=base') === 'efficientWater
 check(Object.values(flags('mesa=clara&blocos=faixas&preparo=zoom&lotes=verdes&jardins=vivos&rebanho=base&ambiente=novo')).every(Boolean), 'Chave válida ignorada');
 const limited = flags('lotes=talhoes');
 const cow = dairyCow(), herd = instGeometry(cow, 8);
-// Sem pausas aleatórias, a vaca precisa voltar sozinha antes de esbarrar
-// no limite do lote. Mede a posição desenhada, inclusive o balanço vertical.
+// Entre um pasto e outro a vaca troca de lugar dentro do lote, sem passar do limite dele nem ficar presa na beira.
+// Mede a posição desenhada, inclusive o balanço vertical.
 {
   const root = new THREE.Group();
   const life = new Life({ geo: () => cow, material: () => new THREE.MeshBasicMaterial() } as unknown as Lib, root);
   life.reset(THEMES.find(t => t.id === 'holanda')!);
   const random = Math.random;
   try {
-    Math.random = () => 0.5;
+    Math.random = mulberry32(5);
     life.addAnimal('animal', matrix(0), new THREE.Color());
     const mesh = root.children[0].children.find(m => m instanceof THREE.InstancedMesh) as THREE.InstancedMesh;
     const pose = new THREE.Matrix4();
-    let far = false, back = false, x = 0, z = 0;
-    for (let i = 0; i < 600; i++) {
+    let trips = 0, still = true, x = 0, z = 0, fromX = 0, fromZ = 0;
+    for (let i = 0; i < 7200; i++) {
       life.update(1 / 60, 3);
       mesh.getMatrixAt(0, pose);
       const [px, y, pz] = pose.elements.slice(12);
       const radius = Math.hypot(px, pz);
       check(radius <= 0.009001, 'A vaca saiu do lote');
-      if (radius > 0.004) far = true;
-      if (far && radius < 0.003) back = true;
-      if (Math.hypot(px - x, pz - z) < 1e-7) check(Math.abs(y) < 1e-7, 'A vaca anda sem sair do lugar');
+      const stopped = Math.hypot(px - x, pz - z) < 1e-7;
+      if (stopped) check(Math.abs(y) < 1e-7, 'A vaca anda sem sair do lugar');
+      if (stopped && !still) {
+        if (Math.hypot(px - fromX, pz - fromZ) > 0.002) trips++;
+        [fromX, fromZ] = [px, pz];
+      }
+      still = stopped;
       x = px;
       z = pz;
     }
-    check(back, 'A vaca não voltou para o interior do lote');
+    check(trips >= 5, `Em dois minutos a vaca só trocou de lugar ${trips} vezes`);
   } finally {
     Math.random = random;
   }

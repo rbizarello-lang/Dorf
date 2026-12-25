@@ -1049,6 +1049,11 @@ export interface Theme {
    * cortejo, os quimonos).
    */
   drove?: { kind: 'mulas' | 'camelos' | 'daimio' | 'renas'; beasts: [number, number]; coats: string[] };
+  /**
+   * Rebanho em festa (tabuleiro vivo, leva 3): um dos rebanhos que andam de prado em prado vai enfeitado, um por vez no mapa (`fete.ts`,
+   * `kits/desalpe.ts`). `desalpe` = a descida do alpe, com a vaca-guia de coroa de flores e sino grande; `coats` = o pelo das vacas dela.
+   */
+  fete?: { kind: 'desalpe'; coats: string[] };
   lily: string;
 
   // --- efeitos e interface
