@@ -28,19 +28,23 @@ export function barqueFigure(d: Detail) {
   for (const e of [1, -1]) {
     // Cabeça de carneiro sobre o colar largo, com os chifres enrolados e o disco do sol.
     const x = e * 127;
-    f.add(new THREE.CylinderGeometry(10.5, 10.5, 2.4, f.pick(6, 9, 14)).rotateZ(Math.PI / 2).translate(x + e * 1.5, 88, 0), (_a, y, z) => (Math.hypot(y - 88, z) > 7 ? CARNELIAN : GOLD));
+    f.add(new THREE.CylinderGeometry(15, 15, 2.6, f.pick(6, 9, 14)).rotateZ(Math.PI / 2).translate(x + e * 1.5, 88, 0), (_a, y, z) => (Math.hypot(y - 88, z) > 10 ? CARNELIAN : LAPIS));
     f.limb([[x + e, 97, 0, 5, 5], [x + e * 7, 101, 0, 5.4, 5.6], [x + e * 15, 97, 0, 3, 3.4]], f.pick(4, 5, 8), GOLD);
     if (!f.far) for (const s of [1, -1]) f.limb([[x + e * 3, 104, s * 4, 2, 2], [x - e * 2, 102, s * 9, 1.8, 1.8], [x + e * 1, 95, s * 10, 1.5, 1.5], [x + e * 6, 95, s * 8.6, 0.8, 0.8]], f.pick(3, 4, 5), LAPIS);
-    f.add(new THREE.CylinderGeometry(5.4, 5.4, 1.8, f.pick(6, 8, 14)).rotateZ(Math.PI / 2).translate(x + e * 4, 112, 0), '#e0532e', { glow: 0.12 });
+    f.add(new THREE.CylinderGeometry(7.6, 7.6, 2, f.pick(6, 8, 14)).rotateZ(Math.PI / 2).translate(x + e * 4, 113, 0), '#e0532e', { glow: 0.12 });
   }
-  // Santuário: paredes douradas, véu claro e cornija em gola, sob o dossel de quatro colunas.
-  f.box(46, 32, 23, 0, 53, 0, GOLD, { grad: [0.82, 1.06, 53, 85] });
-  for (const s of [1, -1]) f.leaf([[-24.5, 53, s * 12.6], [12, 53, s * 13.4], [16, 84, s * 12], [-24.5, 84, s * 12]], VEIL, { grad: [0.86, 1.06, 53, 84] });
-  f.leaf([[-23.8, 53, -12.4], [-23.8, 53, 12.4], [-23.8, 84, 12], [-23.8, 84, -12]], VEIL);
-  f.column([[85, 23.5, 12], [87, 24, 12.4], [91, 28, 16]], 4, (_x, y) => (y > 88 ? LAPIS : GOLD), {}, 0, [false, true]);
-  for (const [x, z] of f.far ? [] : ([[-37, 13], [-37, -13], [37, 13], [37, -13]] as const)) f.rod([x, 52, z], [x, 98, z], 1.3, LAPIS, 1.3, f.pick(3, 4, 6));
-  f.box(84, 3, 33, 0, 98, 0, GOLD, { grad: [0.9, 1.08, 98, 101] });
-  if (!f.far) for (let i = 0; i < f.pick(1, 7, 13); i++) for (const s of [1, -1]) f.box(3, 5, 0.9, -39 + (i * 78) / (f.pick(1, 7, 13) - 1 || 1), 101, s * 15.8, i % 2 ? CARNELIAN : GOLD);
+  // Santuário, o que se lê de longe: o véu branco cobre as paredes e sobra dos lados, entre a barra azul e a cornija, e o dossel de listras vai alto.
+  f.box(52, 46, 25, 0, 53, 0, GOLD, { grad: [0.82, 1.06, 53, 99] });
+  for (const s of [1, -1]) {
+    f.leaf([[-29, 53, s * 14], [29, 53, s * 14], [27, 97, s * 13], [-27, 97, s * 13]], VEIL, { grad: [0.88, 1.06, 53, 97] });
+    f.leaf([[-29, 53, s * 14.4], [29, 53, s * 14.4], [28.6, 61, s * 14.3], [-28.6, 61, s * 14.3]], LAPIS);
+    f.leaf([[s * 28, 53, -13.6], [s * 28, 53, 13.6], [s * 26.4, 97, 12.8], [s * 26.4, 97, -12.8]], VEIL);
+  }
+  f.column([[98, 27, 13.4], [101, 28, 14], [107, 33, 18.6]], 4, (_x, y) => (y > 103 ? LAPIS : GOLD), {}, 0, [false, true]);
+  for (const [x, z] of f.far ? [] : ([[-45, 15], [-45, -15], [45, 15], [45, -15]] as const)) f.rod([x, 52, z], [x, 114, z], 1.6, LAPIS, 1.6, f.pick(3, 4, 6));
+  // Dossel de linho branco, com as barras azul e encarnada nas pontas e o friso dourado em volta. Todo de listras, lia como barraca de feira.
+  for (const [x, w, c] of [[0, 62, VEIL], [36, 10, LAPIS], [-36, 10, LAPIS], [45.5, 9, CARNELIAN], [-45.5, 9, CARNELIAN]] as const) f.box(w, 3.4, 38, x, 114, 0, c, { grad: [0.92, 1.06, 114, 118] });
+  for (const s of [1, -1]) f.box(103, 5, 1.4, 0, 112.4, s * 19.4, GOLD);
   // Remos de leme na popa.
   if (!f.far) for (const s of [1, -1]) f.rod([-66, 84, s * 10], [-104, 46, s * 18], 1.2, EBONY);
   return f;
@@ -55,10 +59,10 @@ export function marcherFigure(kind: Marcher, folk: Folk, d: Detail) {
   else if (kind === 'estandarte') {
     person(f, priest, { hands: [[9, 30, 3], [8, 21, 1.6]], legs: folk.skin, walk: true });
     // Leque de plumas de avestruz em cabo comprido.
-    f.rod([9.4, 6, 2.6], [8, 78, 2], 1, DEEP, 0.9, k);
-    f.ball(8, 79, 2, 3, 3.4, 3.4, GOLD);
+    f.rod([9.4, 6, 2.6], [8, 88, 2], 1.1, DEEP, 1, k);
+    f.ball(8, 89, 2, 3.4, 3.8, 3.8, GOLD);
     // De viés: de frente para quem anda, ele sumiria visto de lado.
-    const m = f.pick(4, 7, 9), P = (a: number, r: number): V3 => [8 + Math.cos(a) * r * 0.7, 82 + Math.sin(a) * r * 1.25, 2 + Math.cos(a) * r * 0.9];
+    const m = f.pick(4, 7, 9), P = (a: number, r: number): V3 => [8 + Math.cos(a) * r, 92 + Math.sin(a) * r * 1.7, 2 + Math.cos(a) * r * 1.3];
     for (let i = 0; i < m; i++) {
       const a = 0.18 + ((Math.PI - 0.36) * i) / m, b = 0.18 + ((Math.PI - 0.36) * (i + 1)) / m;
       f.leaf([P(a, 4), P(a, 17), P((a + b) / 2, 21), P(b, 17), P(b, 4)], i % 2 ? '#f4ecd8' : LAPIS);

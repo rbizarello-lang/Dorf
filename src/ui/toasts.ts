@@ -53,7 +53,8 @@ export class ToastQueue<T extends { ms: number }> {
     this.host.later(() => this.end(item), ms);
   }
 
-  private end(item: T) {
+  /** Tira o aviso da tela (o tempo dele acabou, ou quem joga clicou) e chama o próximo. */
+  end(item: T) {
     const i = this.open.indexOf(item);
     if (i < 0) return;
     this.open.splice(i, 1);

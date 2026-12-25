@@ -544,6 +544,23 @@ export class Hud {
     this.toastQueue.push({ el, ms: toastMs(lines), text: lines.map((l) => l.text).join(' | ') });
   }
 
+  /** Aviso comum com um botão (o convite às cenas): entra na fila, fica mais tempo e sai no clique. */
+  invite(text: string, label: string, act: () => void) {
+    const el = document.createElement('div'), p = document.createElement('p'), go = document.createElement('button');
+    el.className = 'toast summary notice';
+    p.textContent = text;
+    go.type = 'button';
+    go.textContent = label;
+    // O cartão inteiro responde, como o do `notice` (e o clique do botão chega aqui).
+    const item = { el, ms: 8000, text };
+    el.addEventListener('click', () => {
+      this.toastQueue.end(item);
+      act();
+    }, { once: true });
+    el.append(p, go);
+    this.toastQueue.push(item);
+  }
+
   private noticeEl: HTMLElement | null = null;
 
   /**

@@ -3559,6 +3559,11 @@ export class World {
     if (who) this.rig.goalDist = Math.min(this.rig.goalDist, FOLLOW_DIST);
   }
 
+  /** A câmera anda com alguém? */
+  get following() {
+    return !!this.followed;
+  }
+
   private stepFollow() {
     const f = this.followed, { goal } = this.rig;
     if (!f) return;

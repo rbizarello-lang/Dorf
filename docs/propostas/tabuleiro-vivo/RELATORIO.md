@@ -336,3 +336,27 @@ Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `92f
 Fontes: [Vermont Historical Society, Turkey Drives in Vermont History](https://vermonthistory.org/turkey-drives-vermont-history), [VTDigger](https://vtdigger.org/2016/11/20/turkey-drives-1800s-version-farm-table/), [Exeter Historical Society](https://www.exeterhistory.org/historically-speaking/turkey-drives) e [American Heritage, When Turkeys Walked](https://www.americanheritage.com/when-turkeys-walked).
 
 Capturas: `__rebanho(i, 1.8)` no rebanho que devolver `fete: true` e `formed: true`, com `?theme=novainglaterra&seed=7&stress=90`.
+
+## Terceira auditoria (25/12/2026)
+
+### O que mudou
+
+- **Vapor do trem:** os discos brancos viram um penacho de volutas, em todas as locomotivas (`fx.ts`; `?ar=base` volta).
+- **Egito:** santuário e dossel maiores, de véu e linho brancos, colares e leques maiores; o caminho do cortejo pesa mais o trecho sob árvores e prefere o aberto (`shaded`, `parade.ts`).
+- **Oriente:** os cedros da estrada ficam em grupos soltos, porque a fila sumia atrás deles; o palanquim ganha guarda-sol e as caixas alternam encarnado e preto.
+- **Alpes:** coroa, grinaldas e sinos maiores.
+- **Vida legível na vista de jogo** (`clearLife`, `?vida=leva4` tira) e **convite às cenas** (`ui/scenes.ts`): regra em `docs/SISTEMAS.md`.
+
+### Como foi conferido
+
+Capturas de 2560×1440 na vista de jogo, contadas às cegas pelo revisor, com a imagem ampliada: 49 figuras ou grupos na Holanda (semente 7, 120 peças) e 43 no Oriente (semente 3, 90 peças). Sem ampliar, ele estima perto da metade. A barca puxada a cavalo ainda não se lê como cena de longe: por isso o convite.
+
+O convite foi aberto numa partida salva de verdade nos Alpes, com o clique, a câmera, o caderno e o modo foto. `tests/scenes.ts` cobre o tempo do convite, a cena vista e a lista guardada; `tests/hud-text.ts`, o aviso clicado antes da hora.
+
+Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `c1b72fc1`, mediana de nove amostras, Holanda e Oriente): no mapa inteiro, os mesmos draw calls e de −0,3% a +0,03% de triângulos; de perto, no centro do mapa, um draw call a mais ou a menos e de −0,4% a +0,5%.
+
+### O que ficou de fora
+
+- Medida em placa de vídeo (`vida=leva4` do `ROTEIRO-RTX.md`).
+- Os sons das cenas foram conferidos só no grafo de áudio; ninguém os ouviu.
+- Na semente 4 do Egito a mata ainda cobre parte do caminho do cortejo.
