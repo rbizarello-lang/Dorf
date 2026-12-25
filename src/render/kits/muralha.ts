@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import type { WallPlan } from '../../core/wonderSpan';
 import type { KPart, Prims } from './inverno';
+import { stillCloth } from './bandeiras';
+import type { FlagStyle } from '../../themes/types';
 import { loft, sculpt, type SPart, type V3 } from './escultura';
 import { prism } from './cidade';
 
@@ -71,7 +73,7 @@ const count = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attribut
  * Monta a muralha no mundo, com a origem em (`ox`, `oz`) (o meio do canteiro). `ground` é a altura do chão desenhado. Cores: [tijolo,
  * telha, laca], o granito da base e a janela acesa.
  */
-export function wallGeometry(P: Prims, plan: WallPlan, ground: (x: number, z: number) => number, ox: number, oz: number, [brick, tile, red]: C3, stone: Col, win: Col): WallGeo {
+export function wallGeometry(P: Prims, plan: WallPlan, ground: (x: number, z: number) => number, ox: number, oz: number, [brick, tile, red]: C3, stone: Col, win: Col, banner?: FlagStyle): WallGeo {
   const L = plan.len, side = plan.side, W = MUR.width / 2, B = W + MUR.batter;
   /** Ponto do mundo em `s`, deslocado `off` para a esquerda do caminho, já na origem da malha. */
   const pt = (s: number, off = 0): [number, number] => {
@@ -155,7 +157,8 @@ export function wallGeometry(P: Prims, plan: WallPlan, ground: (x: number, z: nu
   const addR = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => crown.push({ geo, color, ...extra });
   const flag = (x: number, y: number, z: number, h: number, ry: number) => {
     addR(P.cyl(0.0022, 0.003, h, 5, x, y, z), '#e6dfcf');
-    addR(P.box(0.03, 0.02, 0.002, 0.015, h - 0.024, 0).rotateY(ry).translate(x, y, z), '#ffffff', { tint: 1 });
+    if (!banner) return addR(P.box(0.03, 0.02, 0.002, 0.015, h - 0.024, 0).rotateY(ry).translate(x, y, z), '#ffffff', { tint: 1 });
+    for (const p of stillCloth(banner, 0.034, 0.022, h - 0.014, ry)) addR(p.geo.translate(x, y, z), p.color, { tint: p.tint });
   };
   const lantern = (x: number, y: number, z: number) => {
     addR(P.cyl(0.0008, 0.0008, 0.012, 3, x, y - 0.012, z), DARK);

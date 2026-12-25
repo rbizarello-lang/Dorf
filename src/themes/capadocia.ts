@@ -232,6 +232,8 @@ export const capadocia: Theme = {
   weather: { kind: 'dust', colors: ['#ecdcc4', '#e0c8a8'], density: 0.22 },
   ownWeather: { kind: 'sand', veil: ['#b98a68', '#ead0b2'], coat: '#dfc6a8', air: '#e8cfb2' },
   sparkle: '#f4ecd8',
+  // O bandon bizantino, de três pontas, com a cruz de ouro.
+  flag: { cut: 'labaro', field: '#8a2436', colors: ['#e0b04a'] },
   ui: { accent: '#8a4a3a', panel: '#f6ece0', ink: '#3a2a24', soft: '#7a6258', frame: 'pedra', emblem: 'pomba', thread: '#2f7187' },
   // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6), sem tabela de cor. O entorno escurece pouco: é um
   // creme rosado claro, e a ilha, mais funda, é que se destaca dele.

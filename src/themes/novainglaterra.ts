@@ -244,6 +244,8 @@ export const novainglaterra: Theme = {
   weather: { kind: 'leaves', colors: ['#c8421f', '#e0a02b'], density: 0.35 },
   ownWeather: { kind: 'fog' },
   sparkle: '#f4f5de',
+  // As listras e a estrela no quartel azul (em miniatura, uma só).
+  flag: { cut: 'listras', field: '#b0342e', colors: ['#f4efe4', '#2c3f6e'] },
   ui: { accent: '#8e2f22', panel: '#f4eee2', ink: '#2e2420', soft: '#6a5a50', frame: 'madeira', emblem: 'bordo', thread: '#f2b866' },
   // Pacote de arte (A1, `?arte`): o pergaminho em volta, claro demais contra a ilha, desce como o dos temas secos; a tabela fica.
   art: { land: 0.75 },

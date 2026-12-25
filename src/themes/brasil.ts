@@ -285,6 +285,8 @@ export const brasil: Theme = {
   smoke: '#f6f2ea',
   weather: { kind: 'pollen', colors: ['#fff3cf', '#f2c94c'], density: 0.6 },
   sparkle: '#fff1b0',
+  // A bandeira da folia do Divino, com a pomba e as fitas.
+  flag: { cut: 'divino', field: '#b8322c', colors: ['#fbf6ea', '#e6b93c'] },
   ui: { accent: '#b5502f', panel: '#fff8ec', ink: '#3a2418', soft: '#8a6248', frame: 'papel', emblem: 'ipe', thread: '#2d7a46' },
   // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6): a chapada em volta mais escura e um pouco mais quente (só
   // escurecida ela puxava para o oliva), sem tabela de cor.

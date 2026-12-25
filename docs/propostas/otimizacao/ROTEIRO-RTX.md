@@ -51,6 +51,7 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `vida=leva3` | passo natural da gente, figuras maiores de longe, esteira, poeira e vapor | pedido de 23/12 e segunda auditoria |
 | `vida=leva4` | barcos, aves e o cortejo do Egito maiores de longe, roupas mais vivas, poeira das filas | terceira auditoria (25/12) |
 | `trilho=base` | ferrovia que chega na terceira era: Brasil, Provença e Nova Inglaterra | três lotes de trem e dormentes no lugar das pedras |
+| `bandeiras=base` | a bandeira de cada época, no lugar da flâmula lisa | triângulos do pano nos mastros, no Centro, nos barcos e nos telhados dos Alpes |
 | `lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom` | ensaios **desligados** por padrão: a linha diz se vale ligar | #273 |
 
 Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilachao`, `falesia`.

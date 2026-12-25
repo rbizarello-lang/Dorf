@@ -20,7 +20,7 @@ import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from 
 import { onGraphicsLost } from './render/gpu';
 import { A as FOG } from './render/atmosphere';
 import { MINI_DEFAULT, MINI_SETS, type MiniPart } from './render/maquete';
-import { boardClarity, lakeStudy, massifStudy } from './render/boardClarity';
+import { boardClarity, lakeStudy, massifStudy, themeFlags } from './render/boardClarity';
 import { ARTE_PADRAO, enableArte, parseArte } from './render/arte';
 import { FX_FLAGS, INK_SOFT, P, SHARP_BASE, postOptions } from './render/post';
 import { U } from './render/materials';
@@ -341,6 +341,8 @@ if (!lakeStudy) for (const th of THEMES) if (th.lakeBefore) Object.assign(th, th
 if (params.get('gelo') === 'base') for (const th of THEMES) if (th.iceBefore) Object.assign(th, th.iceBefore);
 // `?longe=base` (ou `#longe=base`): numa placa forte, as formas de longe nas distâncias de antes (World.farDetail).
 world.farDetail = params.get('longe') !== 'base';
+// `?bandeiras=base`: as flâmulas lisas de antes das bandeiras de cada época (`Theme.flag`).
+if (!themeFlags) for (const th of THEMES) th.flag = undefined;
 // `?serra=base` (ou `#serra=base`): a serra de vertentes convexas e o morro pousado no chão, de antes do relevo no próprio chão (`mound.ts`).
 setPeakBase(params.get('serra') === 'base');
 // `?macico=base`: o maciço único de antes das famílias (`Theme.relief.form`), com a mata cheia no pé, para capturas antes e depois.

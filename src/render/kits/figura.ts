@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { FlagStyle } from '../../themes/types';
+import { clothParts } from './bandeiras';
 import { loft, secX, secY, soften, sweep, type V3 } from './escultura';
 
 // Oficina das figuras: gente, bichos, barcos e veículos (o que anda pelo mapa). Cada figura é desenhada em MILÉSIMOS da unidade do
@@ -40,7 +42,8 @@ export class Figure {
   /** Junta das próximas partes (`at`). */
   private joint: (x: number, y: number) => Joint = () => STILL;
 
-  constructor(readonly d: Detail) {}
+  /** `banner` = a bandeira do tema (`Theme.flag`), que `flag` põe na popa. */
+  constructor(readonly d: Detail, private banner?: FlagStyle) {}
 
   get near() { return this.d === 2; }
   get far() { return this.d === 0; }
@@ -186,6 +189,15 @@ export class Figure {
 
   /** Bandeira ao vento, presa em (x, y, z) e solta para -x: leva a cor da instância e o peso de tremular (`tint` acima de 1). */
   flag(x: number, y: number, z: number, w: number, h: number) {
+    if (this.banner && !this.far) {
+      // O peso de `flap.ts` é o de um pano na escala da peça; aqui a medida é o milésimo, e a ponta vale 1.
+      for (const p of clothParts(this.banner, w * 1.15, h * 1.2, y + h / 2, this.pick(2, 3, 6), (t) => Math.min(0.999, Math.max(0, t) ** 1.4))) {
+        const at = this.tin.length, flap = p.geo.attributes.flap?.array;
+        this.add(p.geo.rotateY(Math.PI).translate(x, 0, z), p.color, { tint: p.tint });
+        if (flap) for (let i = 0; i < flap.length; i++) this.tin[at + i] = p.tint ? 1 + flap[i] : -flap[i];
+      }
+      return this;
+    }
     const n = this.pick(1, 2, 3), from = this.tin.length;
     for (let i = 0; i < n; i++) {
       const a = x - (w * i) / n, b = x - (w * (i + 1)) / n;

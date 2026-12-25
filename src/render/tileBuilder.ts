@@ -1,3 +1,4 @@
+import { flagField } from './kits/bandeiras';
 import { CHIM } from './chimneys';
 import { dairyHerd, figures, gardenStudy, lakeStudy } from './boardClarity';
 import { RAIL_GAUGE } from './kits/veiculos';
@@ -3216,7 +3217,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       scaffold(x, z, ry, (wide ? 0.42 : 0.3) * sc, (wide ? 0.3 : 0.42) * ms);
       if (hub) D('sails', x + Math.sin(ry) * hub[1] * ms, 0.006 + hub[0] * ms, z + Math.cos(ry) * hub[1] * ms, ry, ms * hub[2], WHITE, 'spin-z');
       // Flâmulas na cor de destaque do tema, espalhadas em volta do tablado.
-      const flag = tc(theme.ui.accent);
+      const flag = tc(flagField(theme));
       for (let k = 0; k < opts.eraMark; k++) {
         const a = ry + Math.PI / 4 + (k * Math.PI * 2) / opts.eraMark;
         D('pennant', x + Math.cos(a) * R * 0.88, 0.006, z - Math.sin(a) * R * 0.88, ry, 1.35, flag);

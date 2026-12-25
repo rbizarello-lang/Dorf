@@ -98,8 +98,8 @@ export function apiaryGeometry(P: Prims, c: OficioColors) {
   return done();
 }
 
-/** Cercado do rebanho: estacas roliças de alturas diferentes, duas réguas rachadas, a porteira, o cocho com água e o mastro com a flâmula. */
-export function pastureGeometry(P: Prims, c: OficioColors, flag: THREE.BufferGeometry) {
+/** Cercado do rebanho: estacas roliças de alturas diferentes, duas réguas rachadas, a porteira, e o cocho com água. */
+export function pastureGeometry(P: Prims, c: OficioColors, flag: THREE.BufferGeometry | null) {
   const { add, done } = bench(P), N = 10, R = 0.12;
   const at = (i: number): [number, number] => [Math.cos((i / N) * Math.PI * 2) * R, Math.sin((i / N) * Math.PI * 2) * R];
   for (let i = 0; i < N; i++) {
@@ -116,6 +116,8 @@ export function pastureGeometry(P: Prims, c: OficioColors, flag: THREE.BufferGeo
   // Cocho cavado: quatro paredes e a água dentro.
   for (const s of [-1, 1]) add(P.box(0.034, 0.012, 0.0026, 0.06, 0, 0.02 + s * 0.0065), '#8a7a66'), add(P.box(0.0026, 0.012, 0.0105, 0.06 + s * 0.0157, 0, 0.02), '#7d6e5b');
   add(P.box(0.029, 0.0085, 0.0105, 0.06, 0, 0.02), '#6f9fb4');
+  // O mastro com a flâmula só sem `Theme.flag`: bandeira em curral não é de lugar nenhum.
+  if (!flag) return done();
   add(P.cyl(0.0028, 0.004, 0.162, 6, -0.03, 0, -0.02), c.wood);
   add(P.oct(0.0052).translate(-0.03, 0.165, -0.02), '#d8b45a');
   add(flag.translate(-0.03, 0, -0.02), c.roof);

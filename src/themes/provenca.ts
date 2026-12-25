@@ -234,6 +234,8 @@ export const provenca: Theme = {
   smoke: '#e8e4dc',
   weather: { kind: 'pollen', colors: ['#fff2ca', '#e8dcf2'], density: 0.3 },
   sparkle: '#fff6dc',
+  // O ouro e o sangue da Provença, em palas.
+  flag: { cut: 'palas', field: '#e3b23a', colors: ['#b3302a'], roof: 'grimpa' },
   ui: { accent: '#5e4f96', panel: '#f6f1e6', ink: '#2e2a38', soft: '#6a6478', frame: 'pedra', emblem: 'lavanda' },
   // Luz do Midi pintada por Cézanne: sombras violeta, realces de ocre claro.
   // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6): a chapada em volta mais escura, sem tabela de cor.
