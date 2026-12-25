@@ -1492,7 +1492,7 @@ export class World {
   /** Peça de arroz: para onde a encosta desce (x, z) e quanto cai de um lado ao outro. Só para as capturas. */
   stepsAt(p: Placed) {
     const surface = this.surfaces.get(p.key);
-    if (!surface || !riceField(this.theme, p.def)) return null;
+    if (!surface || !riceField(this.theme, p.def) || !surface.stepped) return null;
     let x = 0, z = 0, high = -Infinity, low = Infinity;
     for (let i = 0; i < 6; i++) {
       const [ex, ez] = edgeMid(i), [wx, wz] = edgeMid((i + p.rot) % 6), y = surface.at(ex * 0.9, ez * 0.9, true);

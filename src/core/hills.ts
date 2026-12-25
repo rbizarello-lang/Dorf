@@ -262,8 +262,21 @@ export function softMiddle(tile: { edges: readonly T[]; heights?: readonly numbe
 const STEP_SLOPE = [0.08, 0.16] as const;
 export const stepStrength = (slope: number) => ease(STEP_SLOPE[0], STEP_SLOPE[1], slope);
 
+/** Quantas bordas de lavoura seguidas há no trecho de cada borda (0 fora da lavoura). */
+export function fieldRuns(edges: readonly T[]): number[] {
+  return edges.map((t, i) => {
+    if (t !== T.Field) return 0;
+    let run = 1;
+    for (let k = 1; k < 6 && edges[(i + k) % 6] === T.Field; k++) run++;
+    for (let k = 1; k < 6 && edges[(i + 6 - k) % 6] === T.Field; k++) run++;
+    return Math.min(6, run);
+  });
+}
+
 /** Força dos patamares do arrozal na divisa da peça (orientação de origem): o meio de cada borda e cada canto (o `k` abre a borda `k`). */
 export interface StepSeams {
+  /** Setores com campo que chegue para os degraus: num retalho pequeno, um degrau solto lê como caco no chão. */
+  wide: boolean[];
   edges: number[];
   corners: number[];
 }
@@ -271,9 +284,10 @@ export interface StepSeams {
 /**
  * Os patamares atravessam a emenda entre dois arrozais: a força ali sai só das cotas do meio das peças que se tocam (`mid`, a daqui; `nbs`, a
  * das vizinhas de mundo, `undefined` onde a divisa não é de arrozal com arrozal), então é a mesma dos dois lados e nos três do canto.
- * `round[k]`: as vizinhas `k - 1` e `k` também se encostam por arrozal.
+ * `round[k]`: as vizinhas `k - 1` e `k` também se encostam por arrozal. `runs`: o `fieldRuns` da peça. O campo é largo com três bordas
+ * seguidas, ou com duas que continuam em duas ou mais da vizinha (`nbs` só traz divisa assim).
  */
-export function stepSeams(mid: number, nbs: readonly (number | undefined)[], round: readonly boolean[]): StepSeams {
+export function stepSeams(mid: number, runs: readonly number[], nbs: readonly (number | undefined)[], round: readonly boolean[]): StepSeams {
   // O perfil da peça vai por r²: na divisa a encosta tem o dobro da inclinação média entre os dois meios.
   const edges = nbs.map((n) => (n === undefined ? 0 : stepStrength(Math.abs(n - mid) / INR)));
   const corners = nbs.map((b, k) => {
@@ -282,7 +296,9 @@ export function stepSeams(mid: number, nbs: readonly (number | undefined)[], rou
     const u = a - mid, v = b - mid;
     return stepStrength((2 / (SQRT3 * INR)) * Math.sqrt(Math.max(0, u * u + v * v - u * v)));
   });
-  return { edges, corners };
+  const joined = (i: number) => nbs[i] !== undefined;
+  const wide = runs.map((run, i) => run > 2 || (run === 2 && (joined(i) || joined((i + (runs[(i + 1) % 6] ? 1 : 5)) % 6))));
+  return { wide, edges, corners };
 }
 
 /** Altura do relevo suave no ponto local (x, z) da peça (orientação de origem). */

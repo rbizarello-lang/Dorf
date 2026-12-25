@@ -23,14 +23,17 @@ assert.equal(THEMES.filter((t) => t.paddyFields?.steps).length, 1);
 const near = (a: number, b: number, msg: string, tol = 1e-9) => assert(Math.abs(a - b) <= tol, `${msg}: ${a} e ${b}`);
 const rnd0 = mulberry32(5);
 for (let k = 0; k < 200; k++) {
-  const [a, b, c] = [rnd0(), rnd0(), rnd0()].map((v) => v * 0.6), yes = [true, true, true, true, true, true];
-  const of = (mid: number, x: number, y: number) => stepSeams(mid, [y, undefined, undefined, undefined, undefined, x], yes);
+  const [a, b, c] = [rnd0(), rnd0(), rnd0()].map((v) => v * 0.6), yes = [true, true, true, true, true, true], all = [6, 6, 6, 6, 6, 6];
+  const of = (mid: number, x: number, y: number) => stepSeams(mid, all, [y, undefined, undefined, undefined, undefined, x], yes);
   near(of(a, b, c).edges[0], of(c, a, b).edges[5], 'a força da borda muda de um lado para o outro');
   near(of(a, b, c).corners[0], of(b, c, a).corners[0], 'a força do canto muda entre as peças');
   near(of(a, b, c).corners[0], of(c, a, b).corners[0], 'a força do canto muda entre as peças');
 }
 assert(stepStrength(0) === 0 && stepStrength(1) === 1);
-assert.deepEqual(stepSeams(0.5, [0, undefined, 0, 0, 0, 0], [false, true, true, true, true, true]).corners.slice(0, 3), [0, 0, 0], 'canto sem as três peças de arroz fica liso');
+assert.deepEqual(stepSeams(0.5, [6, 6, 6, 6, 6, 6], [0, undefined, 0, 0, 0, 0], [false, true, true, true, true, true]).corners.slice(0, 3), [0, 0, 0], 'canto sem as três peças de arroz fica liso');
+const none = [undefined, undefined, undefined, undefined, undefined, undefined], no = none.map(() => false);
+assert.deepEqual(stepSeams(0, [2, 2, 0, 3, 3, 3], none, no).wide, [false, false, false, true, true, true], 'duas bordas sozinhas não bastam');
+assert.deepEqual(stepSeams(0, [2, 0, 0, 1, 0, 2], [undefined, undefined, undefined, undefined, undefined, 0], no).wide, [true, false, false, false, false, true], 'duas bordas que seguem na vizinha bastam');
 
 const context = (theme: Theme, g: Game, seed: number, piece: boolean) => new TileContext({
   theme, board: g.board, quality: 'high', lib: {}, unwarp: undefined, reliefSeed: seed, levelsEnabled: true, reliefMax: piece ? 2 : theme.relief?.levels ?? 0,
@@ -67,7 +70,16 @@ for (const mode of ['classico', 'zen', 'relevo', 'terra'] as ModeId[]) {
       rice++;
       const where = `${mode} semente ${seed} ${p.q},${p.r}`;
       if (tile.stepped?.includes(true)) stepped++;
-      tile.stepped?.forEach((on, i) => assert(!on || p.def.edges[i] === T.Field, `${where}: patamar fora da lavoura`));
+      // Só em campo largo: a borda com degraus fica num trecho de três ou mais bordas de lavoura seguidas, ou de duas que seguem noutras duas da vizinha.
+      const ring = (edges: readonly T[]) => edges.map((t) => (t === T.Field ? 'c' : '.')).join('').repeat(3), around = ring(p.edges);
+      tile.stepped?.forEach((on, i) => {
+        if (!on) return;
+        const w = (i + p.rot) % 6 + 6, wide = [w - 1, w, w + 1].some((k) => {
+          const nb = around[k] === 'c' && g.board.get(p.q + DIRS[k % 6][0], p.r + DIRS[k % 6][1]);
+          return nb && riceField(oriental, nb.def) && /^cc|cc$/.test(ring(nb.edges).slice((k + 3) % 6 + 5, (k + 3) % 6 + 8));
+        });
+        assert(/ccc/.test(around.slice(w - 2, w + 3)) || (wide && /cc/.test(around.slice(w - 1, w + 2))), `${where}: degrau solto num retalho de lavoura`);
+      });
       assert(!plain.stepped?.includes(true), `${where}: patamar sem o pedido da peça`);
       // A planta pisa no chão plano do patamar ou na encosta lisa, nunca na parede do barranco.
       for (const d of tile.decos) {

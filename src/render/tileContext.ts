@@ -1,7 +1,7 @@
 import type { Board, Placed } from '../core/board';
 import type { WaterState } from '../core/water';
 import { DIRS, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
-import { boardHill, handHill, hillSignature, logicLevels, softHill, softMiddle, stepSeams, type StepSeams } from '../core/hills';
+import { boardHill, fieldRuns, handHill, hillSignature, logicLevels, softHill, softMiddle, stepSeams, type StepSeams } from '../core/hills';
 import { NO_STAGES, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { levelAt, swellAt, tileProfile, worldHeights } from '../core/relief';
 import { railway, railwayAt, type Railway } from '../core/railway';
@@ -44,7 +44,7 @@ const WORLD_PULL = 0.42;
 /** O caminho de sirga na assinatura do chão. */
 const towSig = (t?: TowTrack) => (t ? `|j:${t.a}${t.b}${t.side}` : '');
 /** Os patamares do arrozal na assinatura do chão. */
-const stepSig = (s?: StepSeams) => (s && [...s.edges, ...s.corners].some(Boolean) ? `|p:${[...s.edges, ...s.corners].map((v) => v.toFixed(3)).join()}` : '');
+const stepSig = (s?: StepSeams) => (s?.wide.includes(true) ? `|p:${s.wide.map(Number).join('')}${[...s.edges, ...s.corners].map((v) => v.toFixed(3)).join()}` : '');
 const EARLY_RAILS = { era: 0, min: [2] };
 /** A marca de trilho (`Theme.railway`) no fim da assinatura do chão. */
 export const RAIL_MARK = '|t:';
@@ -337,16 +337,18 @@ export class TileContext {
       softMiddle({ edges, heights: relief ? heights : undefined }, levelOf?.(q, r) ?? 0, swell?.(q, r) ?? 0);
     const here = board.get(at.q, at.r);
     const mid = middle(at.q, at.r, rotateEdges(def.edges, at.rot), relief ? (here && here.def === def ? here.heights : board.heightsOf(def, at.rot)) : undefined);
-    const nbs = def.edges.map((t, i) => {
+    // Divisa em degraus só entre dois trechos de duas bordas ou mais: o conjunto decide, igual dos dois lados.
+    const runs = fieldRuns(def.edges);
+    const nbs = runs.map((run, i) => {
       const w = (i + at.rot) % 6, nb = board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
-      return t === T.Field && nb && nb.edges[opposite(w)] === T.Field && riceField(theme, nb.def) ? nb : undefined;
+      return run > 1 && nb && fieldRuns(nb.edges)[opposite(w)] > 1 && riceField(theme, nb.def) ? nb : undefined;
     });
     // No canto `k`, as vizinhas das bordas `k - 1` e `k` se encostam pela borda de mundo `k + 1` da primeira.
     const round = nbs.map((b, k) => {
       const a = nbs[(k + 5) % 6], w = (k + at.rot + 1) % 6;
       return !!a && !!b && a.edges[w] === T.Field && b.edges[opposite(w)] === T.Field;
     });
-    return stepSeams(mid, nbs.map((n) => n && middle(n.q, n.r, n.edges, n.heights)), round);
+    return stepSeams(mid, runs, nbs.map((n) => n && middle(n.q, n.r, n.edges, n.heights)), round);
   }
 
   /**

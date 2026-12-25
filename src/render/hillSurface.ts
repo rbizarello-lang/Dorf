@@ -20,6 +20,8 @@ export class HillSurface {
   private terraces?: Map<number, number>;
   private terraceData: number[] = [];
   peak: number;
+  /** Tem arrozal em patamares (`Theme.paddyFields.steps`). */
+  stepped = false;
   /** Morro ou sopé da serra (`mound.ts`), somado à cota: posto pelo `buildTile` depois que casas e ruas já escolheram o lugar. */
   mound?: (x: number, z: number) => number;
   /** Centro, no espaço da peça, do morro que é relevo do chão (`World.reliefPos`): ele não tem kit. */
