@@ -27,3 +27,4 @@ Fontes: [Oeste de Minas](https://en.wikipedia.org/wiki/Estrada_de_Ferro_Oeste_de
 - `tests/railway.ts`: oráculo próprio da regra, que só cresce; a prévia igual à peça posta; o resto da peça intacto fora da via; trem só na linha pronta.
 - `npm run scene -- ferrovia`: a cena jogada peça a peça, com desfazer, igual à refeita do zero.
 - Pranchas em `pranchas/`.
+- Custo (Brasil, 200 peças, Alta, Zen com a Paisagem viva, WebGL2 por software): 137 chamadas de desenho contra 136, 883 mil triângulos contra 895 mil (o trilho é mais leve que o calçamento de pedra). Nada medido na RTX 3060: a linha `trilho=base` está no roteiro.
