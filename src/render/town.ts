@@ -292,6 +292,8 @@ export class Town {
     this.herds = this.herds.filter((o) => {
       const tile = same(o.tile);
       if (tile) o.tile = tile;
+      // A fila em festa ocupa também as peças de trás: perdeu uma delas, sai de cena, senão os últimos ficariam no ar.
+      if (tile && o.fete && (o.wait <= 0 || o.halted) && this.under(o).has(-1)) o.leaving = true;
       return !!tile;
     });
     const fair = this.fair && same(this.fair.p);
@@ -1428,7 +1430,11 @@ export class Town {
       const t = o.trail[0], d = Math.hypot(t.x - o.x, t.z - o.z);
       if (d > 0.012) {
         o.trail.unshift({ x: o.x, z: o.z, s: t.s + d });
-        if (o.trail.length > 150) o.trail.length = 150;
+        // O rastro vai até o último da fila, e nunca acaba antes dele: na ponta, quem se atrasou ficaria um dentro do outro.
+        if (o.trail.length > 150) {
+          const tail = Math.min(gone - o.dog.back * (o.fete ? this.stretch : 1), ...o.beasts.map((b) => b.s ?? Infinity), o.dog.s ?? Infinity) - 0.1;
+          while (o.trail.length > 150 && o.trail[o.trail.length - 2].s < tail) o.trail.pop();
+        }
       }
       if (done && !this.halt(o)) this.graze(o);
     }
@@ -1444,12 +1450,12 @@ export class Town {
     return true;
   }
 
-  /** As peças em que a fila ainda está, menos a do pastor: por elas ele não volta, senão andaria por dentro do rebanho. */
+  /** As peças em que a fila ainda está, menos a do pastor: por elas ele não volta, senão andaria por dentro do rebanho. -1 = ponto sem peça. */
   private under(o: Herd): Set<number> {
     const keys = new Set<number>(), tail = o.trail[0].s - this.fete!.dog * this.stretch;
     for (const t of o.trail) if (t.s > tail) {
       const at = this.spot(t.x, t.z);
-      if (at && at.p !== o.tile) keys.add(at.p.key);
+      if (at?.p !== o.tile) keys.add(at ? at.p.key : -1);
     }
     return keys;
   }

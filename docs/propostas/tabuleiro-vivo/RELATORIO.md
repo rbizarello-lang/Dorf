@@ -290,7 +290,9 @@ Capturas: `__rebanho(i, 1.5)` no rebanho que devolver `fete: true`, com `?theme=
 
 ### Como foi conferido
 
-`tests/town-fete.ts` roda uma vez por tema (`chamonix`, `provenca`) e passa a cobrar a fila completa em mais da metade da marcha. Na Provença: ordem certa em 100%, um corpo dentro do outro em 0,35% das medidas de perto e 1,7% de longe, ninguém por cima de quem trabalha parado e nenhum salto.
+`tests/town-fete.ts` roda uma vez por tema (`chamonix`, `provenca`) e passa a cobrar a fila completa em mais da metade da marcha. Na Provença: ordem certa em 100%, um corpo dentro do outro em 0,35% das medidas de perto e 1,2% de longe, e nenhum salto. Por cima de quem trabalha parado, nenhum corpo de perto e 7 em 115 mil de longe.
+
+A revisão achou que o rastro do pastor era cortado em 150 pontos: de longe, com a fila esticada, o burro e o ajudante caíam os dois na ponta dele e andavam um dentro do outro em 43% da marcha. O rastro agora vai até o último da fila (0,3%). Achou também que, desfeita uma peça sob a fila parada, os últimos ficavam no ar: o rebanho sai de cena. Os dois casos entraram no teste, que falha com cada defeito reposto.
 
 Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `92f420f4`, mediana de nove amostras): no mapa inteiro, 7 draw calls e +0,3% de triângulos; de perto, junto do rebanho, 6 draw calls e +0,8%. No quadro mais pesado de cada lado, que é o que refaz a sombra, a diferença de perto foi de 22 draw calls e 10%, com uma amostra só de cada. O pacote cresce 6 KB (2 KB comprimido).
 
