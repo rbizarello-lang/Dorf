@@ -5,7 +5,7 @@
 import { edgeMid, INR } from '../core/hex';
 import { T } from '../core/tiles';
 import { moundOf, type ReliefSpot } from './mound';
-import { railPaths, type TileBuild } from './tileBuilder';
+import { type Deco, railPaths, type TileBuild } from './tileBuilder';
 
 type V2 = [number, number];
 /** Lado da célula e células por lado (o hexágono cabe em ±1). */
@@ -25,6 +25,9 @@ const SPOT: Record<string, SpotKind> = {
 };
 /** O que não barra ninguém: rasteiras, o que anda e o que fica na água ou no ar. */
 const SOFT = /^(grass|flower|lily|reed|fish|crop:|row:|roof:|sails|rotor|wheel|bridge|animal|fauna:|folk:|yard:|wade:|moored|mist)/;
+
+/** Quem trabalha ou espera parado (a lavadeira, o pescador, o lenhador) barra como uma pedra; quem leva sacos vai e volta e não barra. */
+const stands = (d: Deco) => d.key.startsWith('folk:') && d.anim !== 'carry';
 
 export interface WalkGround {
   edges: readonly T[];
@@ -62,7 +65,7 @@ export function groundOf(b: Pick<TileBuild, 'decos' | 'streets' | 'towpath' | 'r
     const key = d.key.replace(/~$/, '');
     if (SPOT[key]) spots.push({ kind: SPOT[key], x: d.x, z: d.z });
     if (key.startsWith('wall:')) houses.push([d.x, d.z]);
-    if (SOFT.test(key)) continue;
+    if (SOFT.test(key) && !stands(d)) continue;
     things.push({ key, x: d.x, z: d.z, ry: d.ry, sx: d.sx, sy: d.sy, sz: d.sz });
   }
   return { edges: def.edges, seed: def.seed, rot, station: def.special === 'station', rails, things, foot, streets: b.streets, track: b.towpath, spots, houses, relief: b.relief, terraced: b.terraceStart !== undefined, reach, undo };
@@ -252,6 +255,13 @@ export class WalkGrid {
   open(x: number, z: number) {
     const c = cellOf(x, z);
     return c >= 0 && this.cost[c] > 0;
+  }
+
+  /** Dá para ir de `a` a `b` em linha reta, sem arbusto, tronco ou gente no meio? */
+  sees(a: V2, b: V2) {
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (CELL * 0.4)));
+    for (let i = 0; i <= n; i++) if (!this.open(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n)) return false;
+    return true;
   }
 
   /** Chão livre fora da rua e da beira da estrada. */

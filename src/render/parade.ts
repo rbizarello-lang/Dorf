@@ -47,6 +47,8 @@ interface Step {
   at: V2;
   room: number;
   fit: number;
+  /** Já roçava a beira de algo quando o caminho foi traçado (a linha corta a quina da célula): não conta como fechado depois. */
+  brushed?: boolean;
 }
 
 export interface Parade {
@@ -158,7 +160,7 @@ export class Procession {
     this.plan = null;
     this.rest = 1.5;
     if (!path?.every(({ p }) => this.board!.tiles.get(p.key) === p) || narrow(path) > TIGHT || this.snags(path) === 1) return;
-    for (const o of path) o.room = o.fit;
+    for (const o of path) (o.room = o.fit), (o.brushed = this.h.openAt(o.x, o.z) === false);
     this.now = { path, cum: lengths(path), s: 0, dir: 1, phase: 'ida', wait: 0, pace: 1, turn: 0, vis: 1, leaving: false };
   }
 
@@ -265,7 +267,7 @@ export class Procession {
   private recheck(o: Parade) {
     const free = o.path.map((m) => this.h.openAt(m.x, m.z));
     if (!this.measure(o.path) || free.includes(null)) return;
-    if (free.includes(false) || narrow(o.path) > TIGHT * 1.5 || this.snags(o.path) === 1) o.leaving = true;
+    if (o.path.some((m, i) => free[i] === false && !m.brushed) || narrow(o.path) > TIGHT * 1.5 || this.snags(o.path) === 1) o.leaving = true;
     for (const m of o.path) if (this.stale.has(m.p.key)) [, m.y] = this.h.world(m.p, m.at);
     this.stale.clear();
   }
