@@ -275,6 +275,7 @@ export type Landmark =
 export type CropStyle =
   | 'wheat' // trigo dourado, balança com o vento
   | 'barley' // cevada, espiga curvada
+  | 'spelt' // espelta: a seara baixa de montanha, de colmo fino e espiga dourada
   | 'corn' // milho alto com pendão
   | 'rice' // arroz baixo sobre lâmina d'água
   | 'tulip' // tulipas em faixas de cor

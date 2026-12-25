@@ -621,7 +621,7 @@ const PAINTED = {
  * Entorno pintado: o chão em volta ondula e pega luz. A altura h(p) sai de UMA leitura de ruído largo (mais contas: cristas de duna
  * ou sulcos), lida no ponto e um passo na direção do sol; a diferença é o claro e o escuro (passo mais comprido com o sol baixo,
  * quase nada à noite). Por cima, manchas, trilhas, estratos e, só de perto, tufos ou folhas. Devolve um multiplicador do chão.
- * Três leituras de textura; com a câmera perto, mais duas.
+ * Três leituras de textura; com a câmera perto, mais duas (quatro com folhas, seis com a névoa dos Alpes).
  */
 const lookMul = Fn(([q, fade]: [N2, N]) => {
   const drift = vec2(U.time.mul(PAINTED.drift), U.time.mul(PAINTED.drift).mul(0.37));
@@ -659,14 +659,15 @@ const lookMul = Fn(([q, fade]: [N2, N]) => {
   const near = float(1).sub(fade);
   // Os pontos são menores que a ondulação: somem antes (com o pixel em uns 0,06), senão a vista aberta vira granulado.
   const tiny = float(1).sub(fade.mul(5)).max(0);
-  const speck = smoothstep(0.66, 0.76, fine.b).mul(PAINTED.detail).mul(tiny);
+  const close = nearK().toVar();
+  // As folhas trocam de desenho com a câmera em cima (mais abaixo): estes pontos, ampliados, liam como granilite.
+  const speck = smoothstep(0.66, 0.76, fine.b).mul(PAINTED.detail).mul(tiny).mul(float(1).sub(PAINTED.leaves.mul(close)));
   col.assign(mix(col, col.mul(mix(vec3(0.78, 0.82, 0.74), PAINTED.tintB, PAINTED.leaves)), speck));
   col.mulAssign(float(1).add(smoothstep(0.36, 0.26, fine.b).mul(PAINTED.detail).mul(tiny).mul(0.07)));
   const ripple = sin(turn(q).x.mul(24).add(s0.y.mul(22)).add(fine.g.mul(5))).mul(0.055).mul(PAINTED.ridge.max(0)).mul(near);
   col.mulAssign(float(1).add(ripple));
   // Com a câmera em cima, as formas (umas quatro peças de largura) não cabem na tela e o chão ficava liso: entra uma oitava menor delas,
   // com a mesma luz e a mesma mancha. Só ali se pagam as duas leituras.
-  const close = nearK().toVar();
   If(close.greaterThan(0.01), () => {
     const small = (at: N2): N => {
       const n = texture(noiseTex, turn(at).div(vec2(1, PAINTED.stretch)).mul(CLOSE_FREQ).add(drift.mul(2)).add(vec2(0.37, 0.19)));
@@ -679,6 +680,29 @@ const lookMul = Fn(([q, fade]: [N2, N]) => {
     // A segunda cor (capim, terra, folhas) em manchas largas: de longe ela só aparece nos tufos.
     const soil = mix(vec3(1), PAINTED.tintB, smoothstep(0.48, 0.6, c0.y).mul(PAINTED.detail).mul(0.45));
     col.mulAssign(mix(vec3(1), lit.mul(dab).mul(soil), close));
+    // Folhas caídas: miúdas, em dois tons e juntas em montes, com o chão limpo entre eles.
+    If(PAINTED.leaves.greaterThan(0.5), () => {
+      const leaf = texture(noiseTex, q.mul(0.95).add(vec2(0.11, 0.83)));
+      // O monte baixa o corte do ruído: no meio dele as folhas se encostam, na beira rareiam, e fora quase não há.
+      const pile: N = smoothstep(0.47, 0.66, texture(noiseTex, q.mul(0.13).add(vec2(0.43, 0.27))).g).toVar();
+      const cut: N = mix(float(0.8), float(0.585), pile);
+      const on = smoothstep(cut, cut.add(0.035), leaf.b).mul(tiny).mul(close);
+      const tone: N = mix((PAINTED.tintB as N).mul(vec3(1.15, 0.95, 0.6)), (PAINTED.tintB as N).mul(vec3(1.05, 0.55, 0.45)), smoothstep(0.44, 0.56, leaf.g));
+      col.assign(mix(col, col.mul(vec3(0.9, 0.86, 0.78)), pile.mul(close).mul(0.7)));
+      col.assign(mix(col, tone, on.mul(0.6)));
+    });
+    // Névoa que anda (`drift`): de perto ela ganha novelos, claros em cima e azulados nos vãos; lisa, lia como laje de cimento.
+    If(PAINTED.drift.greaterThan(0), () => {
+      const puff = (at: N2): N => {
+        const n = texture(noiseTex, at.mul(0.11).add(drift.mul(1.5)).add(vec2(0.21, 0.67)));
+        const m = texture(noiseTex, at.mul(0.29).sub(drift).add(vec2(0.53, 0.09)));
+        return abs(n.g.sub(0.5)).mul(1.6).add(abs(m.g.sub(0.5)).mul(0.9)).add(n.r.sub(0.5).mul(0.6));
+      };
+      const h = puff(q).toVar();
+      const side = clamp(h.sub(puff(q.add(U.sunDir.xz.normalize().mul(0.18)))).mul(6), -1, 1);
+      const cloud = mix(vec3(0.62, 0.76, 0.92), vec3(1.16, 1.14, 1.1), smoothstep(0.0, 0.34, h)).mul(float(1).add(side.mul(0.16)));
+      col.assign(mix(col, cloud, close.mul(0.95)));
+    });
   });
   return col;
 });
@@ -2500,6 +2524,8 @@ const wellFoot = (foot: N, enc: N, sea: N): N => mix(foot, float(1), enc.mul(mix
 /** Quanto a sombra de contato alivia no chão seco e quanto ela puxa para a cor do chão, de dia. */
 const FOOT_EASE = 0.42;
 const FOOT_HUE = 1.6;
+/** O mesmo alívio na areia da praia, com a câmera perto. */
+const BEACH_EASE = 0.6;
 /**
  * Sombra de contato com a cor do chão: multiplicar por um cinza só tirava a cor junto com a luz, e o vazio lia como concreto. A luz que
  * sobra na sombra já bateu no próprio chão, então o canal mais forte dele cai menos que os outros. No seco ela também alivia; no mar só a
@@ -2510,7 +2536,9 @@ const footTint = (col: N, foot: N, sea: N): N => {
   const top = max(max(col.x, col.y), col.z).max(0.001);
   // Só o chão quente ou verde puxa inteiro para a cor: o cinza frio, saturado, lia como água rasa.
   const hue = vec3(1).sub(col.div(top)).mul(smoothstep(-0.06, 0.1, max(col.x, col.y).sub(col.z).div(top)));
-  return col.mul(vec3(mix(foot, float(1), k.mul(float(1).sub(sea)).mul(FOOT_EASE))).pow(vec3(1).add(hue.mul(k.mul(FOOT_HUE)))));
+  // Na praia, só de perto: a faixa de areia ao pé da parede ficava marrom de lama.
+  const beach = sea.mul(nearK()).mul(smoothstep(0.08, 0.3, float(1).sub(col.z.div(top))));
+  return col.mul(vec3(mix(foot, float(1), k.mul(float(1).sub(sea).mul(FOOT_EASE).add(beach.mul(BEACH_EASE))))).pow(vec3(1).add(hue.mul(k.mul(FOOT_HUE)))));
 };
 /** Cor da laje das casas vazias: a do material com a sombra de contato no ponto, lida do mapa do mar (sem malha nem passe novo). */
 export const slotFoot = (): N => {
@@ -2723,7 +2751,8 @@ export function makeVoidMaterial() {
       const stones = smoothstep(0.7, 0.78, texture(noiseTex, p.mul(0.85).add(0.3)).g);
       const bed = u.sandCol.mul(float(0.72).add(ripple.mul(0.14)).add(bedN.mul(0.12))).mul(float(1).sub(stones.mul(0.5)));
       const open = ARTE.fundo.mul(float(1).sub(enc));
-      water = mix(water, bed.mul(u.shallow.mul(0.7).add(0.42)), exp(dd.mul(-2.6)).mul(open).mul(0.5));
+      // De perto o fundo some mais depressa: espalhado, virava um esfumado pardo em volta da ilha.
+      water = mix(water, bed.mul(u.shallow.mul(0.7).add(0.42)), exp(dd.mul(mix(float(-2.6), float(-5.5), nearK()))).mul(open).mul(0.5));
       const c1 = texture(waterTex, p.mul(3.1).add(vec2(t.mul(0.012), t.mul(0.007)))).b;
       const c2 = texture(waterTex, p.mul(3.7).add(vec2(t.mul(-0.009), t.mul(0.011))).add(0.41)).b;
       const cShallow = float(1).sub(smoothstep(0.25, 0.75, dd)).mul(float(1).sub(pixel));
@@ -2763,6 +2792,9 @@ export function makeVoidMaterial() {
     const n2 = texture(waterTex, p.mul(2.9).add(vec2(t.mul(-0.017), t.mul(0.019))).add(0.5)).b;
     const lace = smoothstep(0.09, 0, abs(n1.sub(n2))).mul(float(1).sub(smoothstep(0.35, 0.95, dd))).mul(smoothstep(0.1, 0.25, dd));
     let foam: N = max(foamEdge, lace.mul(0.8)).clamp(0, 1).mul(float(1).sub(far));
+    // De perto a faixa cheia, larga e lisa, lia como fumaça (na sombra da ilha, roxa): fica o fio da onda e a renda atrás dele.
+    const crisp = nearK().toVar();
+    const torn = smoothstep(0.34, 0.6, n1.add(n2).mul(0.5).add(smoothstep(0.12, 0.0, abs(dd.sub(lap))).mul(0.3)));
     if (arte) {
       // `?arte=costa`: uma ou duas faixas finas de espuma que nascem na arrebentação e se afastam devagar (0,05 de fase por segundo do
       // mundo: cada faixa leva uns 20 s para sumir), quebradas pelo ruído e só até 1,1 da costa. Abaixo de um pixel elas apagam.
@@ -2771,6 +2803,7 @@ export function makeVoidMaterial() {
       const line = smoothstep(0.07, 0.02, min(sph, float(1).sub(sph))).mul(smoothstep(0.46, 0.62, n1.add(n2).mul(0.5).add(big.b.mul(0.35))));
       const bands = line.mul(float(1).sub(smoothstep(0.6, 1.1, dd))).mul(smoothstep(0.34, 0.46, dd)).mul(float(1).sub(pixel.mul(0.7))).mul(0.4);
       foam = mix(foam, max(max(foamEdge, lace.mul(0.6)), bands).clamp(0, 1).mul(float(1).sub(far)), ARTE.costa);
+      foam = mix(foam, max(foamEdge.mul(torn), max(lace, bands)), crisp.mul(ARTE.costa).mul(float(1).sub(far)));
       foam = foam.mul(float(1).sub(enc.mul(0.85)));
     }
     const foamCol = vec3(0.97, 0.98, 1).mul(float(1).sub(U.night.mul(0.45)));
@@ -2883,7 +2916,9 @@ export function makeVoidMaterial() {
   m.emissiveNode = arte ? lit.mul(emitK.add(enc.mul(u.sea).mul(0.18).mul(dim))) : lit.mul(emitK);
   m.fog = true;
   // `?arte=nuvem`: a sombra das nuvens também cai no entorno (sem a chave ela para na beira da ilha).
-  if (arte) m.receivedShadowNode = Fn(([shadow]: [N]) => shadow.mul(mix(float(1), cloudLight(positionWorld.xz), ARTE.nuvem))) as unknown as () => THREE.Node;
+  // Na névoa a sombra dura das árvores e da parede denunciava uma laje: de perto ela se espalha.
+  const veil = u.look.mul(U.campo).mul(smoothstep(0, 0.001, PAINTED.drift)).mul(float(1).sub(u.sea)).mul(nearK()).mul(0.7);
+  if (arte) m.receivedShadowNode = Fn(([shadow]: [N]) => mix(shadow, vec3(1), veil).mul(mix(float(1), cloudLight(positionWorld.xz), ARTE.nuvem))) as unknown as () => THREE.Node;
   return { material: m, u };
 }
 

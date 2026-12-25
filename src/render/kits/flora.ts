@@ -35,6 +35,7 @@ export type FloraGeo =
   | 'aleppo' // pinheiro-de-alepo: tronco torto e deitado pelo vento, copa clara amontoada de um lado só
   | 'oldolive' // oliveira velha: tronco grosso e retorcido que se abre em dois, com dois lóbulos de copa prateada
   | 'elm' // olmo-americano: fuste limpo que se abre em vaso e segura um guarda-chuva largo, de pontas caídas
+  | 'oldelm' // o olmo velho do largo da vila: o mesmo vaso, de folha miúda e com o outono no alto
   | 'whitepine' // pinheiro-branco: mastro reto com bandejas horizontais desencontradas e o topo torto
   | 'sugarmaple' // bordo-açucareiro no outono: copa oval cheia, amarela embaixo e vermelha em cima
   | 'openpoplar' // choupo de copa aberta: alto e estreito, mas em tufos soltos com o tronco à vista (não a coluna fechada)
@@ -43,7 +44,7 @@ export type FloraGeo =
   | 'orange'; // laranjeira de quintal: tronco curto, copa quase esférica, densa e escura que desce ao chão, com laranjas
 
 /** Todas as formas deste arquivo: o teste monta cada uma, esteja ou não na mata de um tema. */
-export const FLORA_GEOS: readonly FloraGeo[] = ['pollard', 'alder', 'doum', 'sugi', 'momiji', 'buriti', 'tortuosa', 'scots', 'birchbare', 'larch', 'arolla', 'ipe', 'mango', 'rowan', 'akamatsu', 'tamarisk', 'plane', 'aleppo', 'oldolive', 'elm', 'whitepine', 'sugarmaple', 'openpoplar', 'apricot', 'apple', 'orange'];
+export const FLORA_GEOS: readonly FloraGeo[] = ['pollard', 'alder', 'doum', 'sugi', 'momiji', 'buriti', 'tortuosa', 'scots', 'birchbare', 'larch', 'arolla', 'ipe', 'mango', 'rowan', 'akamatsu', 'tamarisk', 'plane', 'aleppo', 'oldolive', 'elm', 'oldelm', 'whitepine', 'sugarmaple', 'openpoplar', 'apricot', 'apple', 'orange'];
 
 type V3 = [number, number, number];
 type Col = THREE.ColorRepresentation;
@@ -328,6 +329,7 @@ export function floraParts(geo: FloraGeo, trunk: Col, far: boolean): Part[] {
       if (!far) parts.push(blob(0.042, [1.1, 0.8, 1.1], [0.012, 0.275, 0.03], 133, [0.84, 1.12, 0.24, 0.31]));
       return parts;
     }
+    case 'oldelm': // na árvore de antes (`?arvores=base`) é o olmo
     case 'elm': {
       // O vaso: fuste limpo até um terço, galhos que sobem abrindo, e a copa larga lá em cima, com as pontas pendendo.
       const fork: V3 = [0, 0.19, 0];

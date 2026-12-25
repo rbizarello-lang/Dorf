@@ -341,12 +341,12 @@ export class Sprites {
  * 05/12/2026, "movimentos devem ser mais lentos"): a casa tem ~0,3 de altura, então a neve a 0,3 por segundo descia uma casa
  * inteira por segundo. A neve, as pétalas e as folhas caem e derivam a ~60% do que faziam (a mesma inclinação de antes), a chuva a ~75%, e a poeira corre a metade.
  */
-const KINDS: Record<Exclude<WeatherKind, 'none'>, { size: number; fall: [number, number]; drift: number; sway: number; spin: number; flutter: number; aspect: number; glow: number; count: number; alpha?: number }> = {
+const KINDS: Record<Exclude<WeatherKind, 'none'>, { size: number; fall: [number, number]; drift: number; sway: number; spin: number; flutter: number; aspect: number; glow: number; count: number; soft?: boolean; alpha?: number }> = {
   snow: { size: 0.035, fall: [0.12, 0.22], drift: 0.09, sway: 0.12, spin: 0, flutter: 0, aspect: 1, glow: 0.15, count: 900 },
   petals: { size: 0.07, fall: [0.1, 0.19], drift: 0.21, sway: 0.25, spin: 1.5, flutter: 0.85, aspect: 0.62, glow: 0.05, count: 520 },
   leaves: { size: 0.075, fall: [0.14, 0.25], drift: 0.18, sway: 0.3, spin: 1.9, flutter: 0.8, aspect: 0.42, glow: 0, count: 380 },
-  dust: { size: 0.022, fall: [0.02, 0.06], drift: 0.45, sway: 0.08, spin: 0, flutter: 0, aspect: 1, glow: 0.05, count: 700 },
-  pollen: { size: 0.022, fall: [0.015, 0.05], drift: 0.25, sway: 0.18, spin: 0, flutter: 0, aspect: 1, glow: 0.45, count: 420 },
+  dust: { size: 0.022, fall: [0.02, 0.06], drift: 0.45, sway: 0.08, spin: 0, flutter: 0, aspect: 1, glow: 0.05, count: 700, soft: true },
+  pollen: { size: 0.022, fall: [0.015, 0.05], drift: 0.25, sway: 0.18, spin: 0, flutter: 0, aspect: 1, glow: 0.45, count: 420, soft: true },
   // Chuva: riscos finos e translúcidos, muitos, caindo inclinados pelo vento (antes eram 1000 fusos brancos e largos, opacos a
   // 90%, que liam como agulhas de gelo). A largura do risco é a da tela, então `aspect` baixo = um pixel ou dois.
   rain: { size: 0.26, fall: [2.6, 3.5], drift: 0.7, sway: 0, spin: 0, flutter: 0, aspect: 0.032, glow: 0.2, count: 1800, alpha: 0.7 },
@@ -372,6 +372,8 @@ export class Weather {
     amount: uniform(1),
     /** 1 = chuva: sem rotação aleatória, risco inclinado pelo vento e mais claro na ponta de baixo. */
     upright: uniform(0),
+    /** 1 = grão miúdo de borda difusa (pólen e poeira): de disco cheio, perto da câmera, eles liam como lâmpadas acesas de dia. */
+    soft: uniform(0),
     /** Opacidade máxima de cada partícula (a chuva é um véu de riscos finos, não agulhas brancas). */
     alpha: uniform(0.9),
   };
@@ -410,7 +412,8 @@ export class Weather {
     const lean = atan(lateral.div(speed));
     const ang = mix(t.mul(u.spin).mul(s.y.sub(0.5).mul(2)).add(s.z.mul(6.283)), lean, u.upright);
     const flip = mix(float(1), abs(sin(t.mul(2.2).add(s.x.mul(30)))).max(0.15), u.flutter);
-    const sz = u.size.mul(FX.scale).mul(s.w.mul(0.6).add(0.7));
+    // O grão miúdo varia mais de tamanho: muitos pontinhos e poucos maiores.
+    const sz = u.size.mul(FX.scale).mul(mix(s.w.mul(0.6).add(0.7), s.w.mul(s.w).mul(0.65).add(0.55), u.soft));
     const lx = positionGeometry.x.mul(sz).mul(u.aspect).mul(flip);
     // Rastro mais curto nas gotas lentas. O vento e o deslocamento continuam os mesmos.
     const ly = atmosphereStudy ? positionGeometry.y.mul(sz).mul(mix(float(1), s.w.mul(0.42).add(0.45), u.upright)) : positionGeometry.y.mul(sz);
@@ -423,7 +426,7 @@ export class Weather {
     const across = abs(uv().x.sub(0.5)).mul(2);
     const v = uv().y;
     const streak = smoothstep(1, 0.15, across).mul(smoothstep(0, 0.12, v)).mul(float(1).sub(v).pow(1.6));
-    const shape = mix(smoothstep(1, 0.55, d), streak, u.upright);
+    const shape = mix(mix(smoothstep(1, 0.55, d), smoothstep(1, 0.15, d).mul(0.85), u.soft), streak, u.upright);
     const edge = max(abs(px.sub(FX.focus.x)), abs(pz.sub(FX.focus.z))).div(FX.box.x);
     const fade = smoothstep(1, 0.75, edge).mul(smoothstep(-0.15, 0.08, py)).mul(smoothstep(H.sub(0.15), H.sub(0.6), py));
     m.colorNode = mix(u.c1, u.c2, s.x).mul(FX.ambient.mul(float(1).sub(u.glow)).add(u.glow));
@@ -442,6 +445,8 @@ export class Weather {
       return;
     }
     this.setKind(w.kind, w.colors, w.density);
+    // Só o ar de todo dia do tema: o clima tocável (sol, areia) tem tamanho e opacidade calibrados para o disco cheio.
+    this.u.soft.value = KINDS[w.kind].soft ? 1 : 0;
   }
 
   /** Escolhe o tipo, as cores e a densidade (o tema, ou o clima tocável). */
@@ -458,6 +463,7 @@ export class Weather {
     u.aspect.value = k.aspect;
     u.glow.value = k.glow;
     u.upright.value = kind === 'rain' ? 1 : 0;
+    u.soft.value = 0;
     u.alpha.value = k.alpha ?? 0.9;
     u.c1.value.set(colors[0]);
     u.c2.value.set(colors[1]);
