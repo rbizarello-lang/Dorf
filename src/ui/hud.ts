@@ -30,6 +30,10 @@ interface MarkerView {
   far?: boolean;
   /** Segunda linha de uma etiqueta (`kind`), em tom menor: o que a jogada muda só na paisagem. */
   sub?: string;
+  /** Desenho do terreno no pano do estandarte (chave de `GLYPH`); sem ele, a bolinha. */
+  glyph?: string;
+  /** Etiqueta do fantasma: a jogada cumpre (verde) ou perde (vermelho) uma missão. */
+  tone?: 'good' | 'bad';
   /** Etiqueta que pulsa: a guia das três jogadas aponta para ela. */
   pulse?: boolean;
   /** Anel da guia (`kind: 'ring'`): largura e altura na tela, em px. */
@@ -56,11 +60,15 @@ const GLYPH: Record<string, string> = {
   synergy: '<path d="M9 7l-4 5 4 5M15 7l4 5-4 5"/>',
 };
 
+/** A cor de fundo pede tinta escura (os terrenos claros: neve, areia, trigo). */
+function paleBg(bg: string) {
+  const n = parseInt(bg.slice(1, 7), 16) || 0;
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 165;
+}
+
 /** Ícone do terreno (ou da missão) em SVG, claro ou escuro conforme a cor de fundo `bg` (#rrggbb). */
 export function glyph(key: string, bg: string) {
-  const n = parseInt(bg.slice(1, 7), 16) || 0;
-  const lum = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-  const ink = lum > 165 ? '#3b2a24' : '#fff';
+  const ink = paleBg(bg) ? '#3b2a24' : '#fff';
   return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${(GLYPH[key] ?? '').replaceAll('#fff', ink)}</svg>`;
 }
 
@@ -272,6 +280,19 @@ export class Hud {
     (bar.querySelector('i') as HTMLElement).style.width = `${Math.round((progress ?? 1) * 100)}%`;
   }
 
+  /** As cartas escolhidas nas viradas de era: um ícone por carta ao lado do nome da era; o toque diz o que cada uma faz. */
+  setBlessings(cards: { icon: string; name: string; rule: string }[]) {
+    const b = $<HTMLButtonElement>('era-cards');
+    const key = cards.map((c) => c.name).join('|');
+    if (b.dataset.key === key) return;
+    b.dataset.key = key;
+    b.hidden = !cards.length;
+    b.textContent = cards.map((c) => c.icon).join('');
+    b.title = cards.map((c) => `${c.name}: ${c.rule}`).join('\n');
+    b.setAttribute('aria-label', `Cartas da era: ${cards.map((c) => c.name).join(', ')}`);
+    b.onclick = () => this.summary(cards.map((c) => ({ text: `${c.icon} ${c.name}: ${c.rule}` })));
+  }
+
   setUndo(left: number) {
     const b = $<HTMLButtonElement>('btn-undo');
     b.hidden = left <= 0;
@@ -289,15 +310,19 @@ export class Hud {
     return out;
   }
 
-  /** A próxima peça e, com o mirante, as seguintes (menores). */
-  renderNext(def: TileDef | null, theme: Theme, upcoming: TileDef[] = []) {
+  /** A próxima peça e, com o mirante, as seguintes (menores) e por quantas jogadas ele ainda as mostra (`lookout`). */
+  renderNext(def: TileDef | null, theme: Theme, upcoming: TileDef[] = [], lookout = 0) {
     const svg = $('next');
     svg.parentElement!.hidden = !def;
     svg.innerHTML = def ? this.hexSvg(def, theme) : '';
     const up = $('upcoming');
     up.hidden = !def || !upcoming.length;
-    up.innerHTML = upcoming.map((d) => `<svg viewBox="-1.1 -1.1 2.2 2.2" aria-hidden="true">${this.hexSvg(d, theme)}</svg>`).join('');
+    up.innerHTML = upcoming.map((d) => `<svg viewBox="-1.1 -1.1 2.2 2.2" aria-hidden="true">${this.hexSvg(d, theme)}</svg>`).join('') + (lookout > 0 ? `<span>${lookout}</span>` : '');
+    up.title = lookout > 0 ? `Mirante: as próximas peças ficam à vista por mais ${lookout} jogada${lookout > 1 ? 's' : ''}` : '';
   }
+
+  /** Quantas peças a missão põe na pilha agora (com a carta Peregrinos; 0 onde a pilha não cresce). O main.ts liga ao tabuleiro. */
+  questTiles: (q: Quest) => number = (q) => q.reward;
 
   renderQuests(quests: Quest[], theme: Theme) {
     const fold = this.ensureFold();
@@ -310,7 +335,7 @@ export class Hud {
       if (q.state === 'active' && !el) {
         el = document.createElement('div');
         el.className = 'quest';
-        el.innerHTML = `<i class="ico" style="background:${questCard(q, theme).color}">${glyph(questGlyph(q), questCard(q, theme).color)}</i><b></b><span class="reward">+${q.reward} peças</span><span class="bar"><i></i></span>`;
+        el.innerHTML = `<i class="ico" style="background:${questCard(q, theme).color}">${glyph(questGlyph(q), questCard(q, theme).color)}</i><b></b><span class="reward"></span><span class="bar"><i></i></span>`;
         el.addEventListener('click', () => {
           if (this.quests.classList.contains('open')) this.onQuestGoto?.(q.anchor.q, q.anchor.r, q);
         });
@@ -318,6 +343,12 @@ export class Hud {
         this.questEls.set(q.id, el);
       }
       if (!el) continue;
+      // A carta escolhida no meio da missão muda o que ela paga: o texto acompanha enquanto a missão está ativa.
+      if (q.state === 'active') {
+        const pays = this.questTiles(q), tag = el.querySelector('.reward') as HTMLElement;
+        tag.hidden = pays <= 0;
+        tag.textContent = `+${pays} peças`;
+      }
       const b = el.querySelector('b')!;
       const card = questCard(q, theme);
       b.textContent = card.title;
@@ -409,9 +440,10 @@ export class Hud {
         continue;
       }
       const sub = (m.kind && m.kind !== 'edge' && m.sub) || '';
-      if (el.dataset.text !== m.text || (el.dataset.sub ?? '') !== sub) {
+      if (el.dataset.text !== m.text || (el.dataset.color ?? '') !== m.color || (el.dataset.sub ?? '') !== sub) {
         el.dataset.text = m.text;
         el.dataset.sub = sub;
+        el.dataset.color = m.color;
         if (m.kind === 'edge') el.replaceChildren(document.createElement('i'), m.text);
         else if (m.kind) {
           el.classList.toggle('two', !!sub);
@@ -423,9 +455,12 @@ export class Hud {
         } else {
           // "12/15" não cabe no pano de sempre: o estandarte de texto comprido é mais largo.
           el.classList.toggle('long', m.text.length >= 5);
-          // Estandarte: o pano (com a bolinha do terreno) leva o número.
-          const span = document.createElement('span');
-          span.append(document.createElement('i'), m.text);
+          // Estandarte: o pano leva o desenho do terreno (a cor sozinha não basta) e o número.
+          const span = document.createElement('span'), pic = document.createElement('i');
+          if (m.glyph) pic.innerHTML = glyph(m.glyph, m.color);
+          el.classList.toggle('pic', !!m.glyph);
+          el.classList.toggle('pale', paleBg(m.color));
+          span.append(pic, m.text);
           el.replaceChildren(span);
         }
       }
@@ -434,6 +469,8 @@ export class Hud {
       el.classList.toggle('dim', !!m.dim);
       el.classList.toggle('far', !!m.far);
       el.classList.toggle('pulse', !!m.pulse);
+      el.classList.toggle('good', m.tone === 'good');
+      el.classList.toggle('bad', m.tone === 'bad');
       // O pé do mastro (ou a ponta da etiqueta do sítio) fica no ponto da peça.
       // No celular o estandarte encolhe em volta do pé do mastro, para tapar menos peças.
       if (m.kind === 'edge') {

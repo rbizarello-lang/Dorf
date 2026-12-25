@@ -51,7 +51,7 @@ ok(questMarker(quest({})) === '5/7', 'missão de grupo mostra o progresso, não 
 ok(questMarker(quest({ exact: true })) === '5/=7', 'tamanho exato leva o sinal de igual no alvo');
 ok(questMarker(quest({ progress: 9 })) === '7/7', 'grupo que já passou do alvo não mostra mais que o alvo');
 ok(questMarker(quest({ progress: 12, target: 15 })) === '12/15', 'dois algarismos');
-ok(questMarker(quest({ kind: 'close', target: 4, progress: 2, open: 2 })) === '◯2', 'fechar: bordas abertas');
+ok(questMarker(quest({ kind: 'close', target: 4, progress: 2, open: 2 })) === '○2', 'fechar: bordas abertas');
 ok(questMarker(quest({ kind: 'perfect', target: 3, progress: 1 })) === '★2' && questMarker(quest({ kind: 'synergy', target: 2, progress: 0 })) === '✦2', 'contagem: quantas faltam');
 
 // --- quanto falta e a mais perto de terminar

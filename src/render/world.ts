@@ -774,7 +774,8 @@ export class World {
     const voidMesh = new THREE.Mesh(this.voidPlane, voidM.material);
     this.voidMesh = voidMesh;
     voidMesh.position.y = -TILE_T - 0.1; // um palmo abaixo do fundo das peças: elas pousam no entorno, não flutuam
-    voidMesh.renderOrder = -1;
+    // Por último entre os opacos: o que a ilha e as serras já cobriram não paga o ruído e a sombra do entorno (os transparentes vêm depois).
+    voidMesh.renderOrder = 10;
     voidMesh.receiveShadow = true;
     this.scene.add(voidMesh);
     this.scene.add(this.range.group);

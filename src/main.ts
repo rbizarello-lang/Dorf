@@ -10,7 +10,7 @@ import { replayGame, type MoveRec } from './core/replay';
 import { CHARTS, FREIGHT_CONTRACTS, HARBORS } from './core/ports';
 import { gameUrl } from './core/share';
 import { VOLUME_STEP, parseVolumes, volumeText, type Volumes } from './ui/volume';
-import { LOOKOUT_MOVES, SITE_REWARD, type SiteKind } from './core/sites';
+import type { SiteKind } from './core/sites';
 import { SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
 import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, unkey } from './core/hex';
@@ -51,6 +51,7 @@ import { quadroFinish, quadroForTheme, quadroPng } from './ui/quadroFim';
 import { plural, pluralWord } from './ui/plural';
 import { Hud, TIME_LABEL } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
+import { siteText, stackGrows } from './ui/placeNotes';
 import { edgeTint } from './ui/edgeTint';
 import { bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
@@ -59,6 +60,7 @@ import { Progress, SPECIAL_NAME } from './ui/progress';
 import { bestAfterUndo, ownBest, parseBest } from './ui/record';
 import { modeTip } from './ui/tutorial';
 import { BLOOM } from './ui/guide';
+import { blessingCard } from './ui/eraChoice';
 import { rewards } from './ui/rewards';
 import { hintJobs } from './ui/hintJobs';
 import { coach } from './ui/coach';
@@ -161,6 +163,7 @@ const store = {
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const hud = new Hud();
+hud.questTiles = (q) => (stackGrows(game.rules) ? game.board.questTiles(q) : 0);
 const sfx = new Sfx();
 /** Volumes de Aa (música, efeitos, ambiente; 0 a 100), por cima do botão de som (que liga e desliga). */
 let volumes: Volumes = parseVolumes(store.get('volume'));
@@ -666,6 +669,8 @@ let scorePeek: number | null = null;
 let sourcePeek = { matches: 0, perfect: false, synergies: 0 };
 /** O que a jogada do fantasma faz à pilha e às missões (" · cumpre missão · +6 peças", " · perde missão"); vazio sem nada disso. */
 let gainPeek = '';
+/** A jogada do fantasma cumpre ('good') ou perde ('bad') uma missão: pinta a etiqueta. */
+let questPeek: 'good' | 'bad' | undefined;
 /** Águas que descem: o que a água da peça do fantasma rende ("água +8", "chega ao mar", "água parada"); vazio sem água. */
 let waterPeek = '';
 /** Terra contínua: a etiqueta do fantasma leva só o total da jogada e, se ela fecha uma mancha, " · fecha" (o resto o fantasma mostra na paisagem); vazio nos outros modos. */
@@ -833,10 +838,8 @@ const SITE_LABEL: Record<SiteKind, { name: string; icon: string }> = {
   lookout: { name: 'Mirante', icon: '◉' },
 };
 
-const siteReward = (kind: SiteKind) => {
-  const r = SITE_REWARD[kind];
-  return [r.points ? `+${r.points} pontos` : '', r.tiles ? `+${r.tiles} peça${r.tiles > 1 ? 's' : ''}` : '', kind === 'lookout' ? `próximas peças à vista por ${LOOKOUT_MOVES} jogadas` : ''].filter(Boolean).join(' · ');
-};
+/** O que o sítio rende: `tiles` = as peças que entram de verdade na pilha (a carta Cartógrafos dá uma a mais; pilha fixa ou sem fim, nenhuma). */
+const siteReward = (kind: SiteKind, tiles = stackGrows(game.rules) ? game.board.siteTiles(kind) : 0) => siteText(kind, tiles);
 
 // ------------------------------------------------------------------ partida
 
@@ -1083,9 +1086,10 @@ function refreshHud(instant = false) {
     `${modeLabel()} · ${season}.${eraLeft}`,
     modeLabel(),
   );
+  hud.setBlessings(game.board.blessings.map((id) => blessingCard(id, theme)));
   hud.setUndo(Math.min(mode.undos - undone, moves.length > (bloomTour ? BLOOM.start.length : 0) ? 99 : 0));
   // Com 1 peça na pilha, a "próxima" só entraria se a jogada render peças: não mostra.
-  hud.renderNext(game.stack <= 1 && !game.rules.infinite ? null : game.next, theme, game.board.lookout > 0 ? game.upcoming(3) : []);
+  hud.renderNext(game.stack <= 1 && !game.rules.infinite ? null : game.next, theme, game.board.lookout > 0 ? game.upcoming(3) : [], game.board.lookout);
   world.setPreview(game.current, rotSteps * (Math.PI / 3), game.stack);
   showInfluence();
   updateGhost();
@@ -1228,7 +1232,7 @@ function place(q: number, r: number) {
 
 // As cartas da era e os avisos de coisa liberada (src/ui/rewards.ts).
 const { showChoice, scheduleChoice, chooseBlessing, specialRule, unlockedToast, monumentToast, specialsLine } = rewards({
-  hud, sfx, progress, eraName, refreshHud, persist,
+  hud, sfx, progress, eraName, shownTheme, refreshHud, persist,
   get game() { return game; },
   get moves() { return moves; },
   get theme() { return theme; },
@@ -1371,6 +1375,7 @@ function refreshRoutePeek() {
   // têm a própria etiqueta de peças (Entrepostos, Terra contínua).
   const R = game.rules;
   const back = peek && !R.infinite && !R.fixedStack && !R.riverTrade && !R.terra ? peek.tilesGained : 0;
+  questPeek = peek?.questsFailed.length ? 'bad' : peek?.questsDone.length ? 'good' : undefined;
   gainPeek = !peek ? '' : `${peek.questsDone.length ? ' · cumpre missão' : ''}${back > 0 ? ` · +${back} peça${back > 1 ? 's' : ''}` : ''}${peek.questsFailed.length ? ' · perde missão' : ''}`;
   const cw = peek ? game.check(hover.q, hover.r)?.water : undefined;
   waterPeek = !cw ? '' : cw.sea ? ` · chega ao mar +${cw.gain}` : cw.flows ? (cw.hidden ? ` · nascente escondida +${cw.gain}` : cw.spring ? ` · nascente +${cw.gain}` : ` · água +${cw.gain}`) : ' · água parada';
@@ -1398,7 +1403,7 @@ function refreshRoutePeek() {
 
 // Os avisos de uma jogada (src/ui/announce.ts): sons no pouso, textos e etiquetas, dicas e o rótulo das rotas.
 const { placeSounds, announce, routeLabel } = announcements({
-  hud, sfx, world, synTimers, buzz, screenOf, eraName, siteReward, shownTheme, offerTip,
+  hud, sfx, world, synTimers, buzz, screenOf, eraName, shownTheme, offerTip,
   siteLabel: SITE_LABEL,
   get game() { return game; },
   get theme() { return theme; },
@@ -2037,7 +2042,7 @@ function step(now: number) {
     // Só aparece com a câmera perto (zoom fechado e peça perto do centro) ou com a lista de missões aberta.
     const w = hexToWorld(q.anchor.q, q.anchor.r);
     const far = !hud.questsOpen && !(world.rig.dist <= QUEST_FLAG_DIST && Math.hypot(w.x - world.rig.target.x, w.z - world.rig.target.z) <= QUEST_FLAG_REACH);
-    markers.push({ id: q.id, x: s.x, y: s.y, visible: s.visible, text: questMarker(q), color: q.kind === 'perfect' ? theme.ui.accent : shownTheme().terrainColors[q.terrain], dim, far });
+    markers.push({ id: q.id, x: s.x, y: s.y, visible: s.visible, text: questMarker(q), color: q.kind === 'perfect' ? theme.ui.accent : shownTheme().terrainColors[q.terrain], glyph: q.kind === 'group' || q.kind === 'close' ? `t${q.terrain}` : undefined, dim, far });
   }
   // Maravilha em obra: etiqueta com a etapa sobre o canteiro.
   const wd = game.board.wonder;
@@ -2095,7 +2100,7 @@ function step(now: number) {
     // Em cima, os pontos e de onde vêm; embaixo, as mudanças da paisagem depois que o fantasma para.
     const bits = (t: string) => t.split(' · ').filter(Boolean);
     const { text, sub } = peekLines({ points: scorePeek, ...sourcePeek, extras: [...bits(gainPeek), ...bits(terraPeek), ...bits(waterPeek), ...routePeek.map(routeLabel), ...bits(freightPeek)], scenery: sceneryLabels(world.nbInfo) });
-    markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text, sub, color: theme.ui.accent, kind: 'score', pulse: currentGuide()?.mark === 'etiqueta' });
+    markers.push({ id: 210000, x: s.x, y: s.y, visible: s.visible, text, sub, color: theme.ui.accent, kind: 'score', tone: questPeek, pulse: currentGuide()?.mark === 'etiqueta' });
   }
   // Primeira jogada guiada: um anel na casa que mais rende com a peça como está.
   if (currentGuide()?.mark === 'anel' && game.current && !hud.modalOpen) {

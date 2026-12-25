@@ -301,14 +301,22 @@ export interface PlaceResult {
   /** Peças que cada cerco de `closed` devolveu (0 depois do teto `Rules.closedCap`; já contadas em `tilesGained`). */
   closedBack: number[];
   synergies: SynHit[];
+  /** Pontos de cada interação de `synergies`, com a estação, a carta da era e o bônus da regra (já contados em `points`). */
+  synergyGains: number[];
   tilesGained: number;
   questsDone: Quest[];
+  /** Peças que cada missão de `questsDone` pagou, com a carta Peregrinos (já contadas em `tilesGained`). */
+  questTiles: number[];
   questsFailed: Quest[];
   newQuest: Quest | null;
   /** Sítio descoberto nesta jogada. */
   site: Site | null;
+  /** Peças que o sítio pagou, com a carta Cartógrafos (já contadas em `tilesGained`). */
+  siteTiles: number;
   /** Era alcançada nesta jogada (índice a partir de 0), ou null. */
   eraUp: number | null;
+  /** Quantas eras esta jogada abriu (cada uma traz `Rules.eraTiles` peças). */
+  erasUp: number;
   /** Maravilha: começou nesta peça (etapa 0), avançou ou ficou pronta nesta jogada; null se nada mudou. */
   wonder: { stage: number; started: boolean; done: boolean } | null;
   /** Exploradores: pontos pelas peças que sobraram quando o último sítio foi achado. */
@@ -706,7 +714,6 @@ export class Board {
       placed.eraMark = c.eraMark;
       this.markPending = null;
     }
-    points += c.synergies.length * R.synergyPoints;
     // Relevo: o degrau entre terras rende (mirante) e o de rio rende mais (cachoeira).
     points += c.steps * R.stepPoints + c.falls * R.fallPoints;
     // Águas que descem: a diferença do que a água rende, antes e depois desta peça (só cresce); o mar traz peças.
@@ -723,15 +730,18 @@ export class Board {
     // A peça do centro não é jogada: a primeira jogada de quem joga é a segunda peça.
     const madeBefore = this.production;
     const seasonKind = R.seasonBonus ? SEASON_KIND[seasonAt(Math.max(0, placed.index - 1), R.seasonLock)] : null;
+    const synergyGains: number[] = [];
     for (const h of c.synergies) {
       this.synergyCount[h.kind]++;
-      points += R.synergyBonus[h.kind] ?? 0;
+      let worth = R.synergyPoints + (R.synergyBonus[h.kind] ?? 0);
       this.production++;
       if (this.blessed(SYN_BLESSING[h.kind])) {
-        points += BLESSING.synergy;
+        worth += BLESSING.synergy;
         this.production += BLESSING.produce;
       }
-      if (h.kind === seasonKind) points += SEASON_BONUS;
+      if (h.kind === seasonKind) worth += SEASON_BONUS;
+      synergyGains.push(worth);
+      points += worth;
     }
     // Influência das construções em volta; depois, as interações desta peça marcam as vizinhas.
     points += c.influence.points;
@@ -762,13 +772,14 @@ export class Board {
     // Sítio descoberto: o mirante conta a partir da próxima jogada.
     if (this.lookout > 0) this.lookout--;
     const site = c.site;
+    let siteTiles = 0;
     if (site) {
       site.found = true;
       placed.site = site.kind;
       points += SITE_REWARD[site.kind].points;
-      tilesGained += SITE_REWARD[site.kind].tiles;
+      siteTiles = this.siteTiles(site.kind);
+      tilesGained += siteTiles;
       if (site.kind === 'lookout') this.lookout = Math.max(this.lookout, LOOKOUT_MOVES);
-      if (this.blessed('cartographers')) tilesGained += BLESSING.site;
     }
     // Peça especial: pontos por peça à volta com o terreno dela (contadas na hora de colocar).
     let special: PlaceResult['special'] = null;
@@ -821,6 +832,7 @@ export class Board {
     this.extendGroups(placed);
 
     const questsDone: Quest[] = [];
+    const questTiles: number[] = [];
     const questsFailed: Quest[] = [];
     for (const quest of this.quests) {
       if (quest.state !== 'active') continue;
@@ -844,7 +856,9 @@ export class Board {
       }
       if (quest.state === 'done') {
         questsDone.push(quest);
-        tilesGained += quest.reward + (this.blessed('pilgrims') ? BLESSING.quest : 0);
+        const back = this.questTiles(quest);
+        questTiles.push(back);
+        tilesGained += back;
         quest.points = gain;
         points += gain;
         this.questsCompleted++;
@@ -912,17 +926,28 @@ export class Board {
     this.score += points;
     // Eras: a pontuação acumulada abre a próxima, que traz peças.
     let eraUp: number | null = null;
+    const eraBefore = this.era;
     while (this.era + 1 < R.eraScores.length && this.score >= R.eraScores[this.era + 1]) {
       this.era++;
       tilesGained += R.eraTiles;
       eraUp = this.era;
       this.markPending = this.era;
     }
-    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, closedBack, synergies: c.synergies, tilesGained, questsDone, questsFailed, newQuest, site, eraUp, wonder, special, influence: c.influence, produced, routes, deliveries };
+    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, closedBack, synergies: c.synergies, synergyGains, tilesGained, questsDone, questTiles, questsFailed, newQuest, site, siteTiles, eraUp, erasUp: this.era - eraBefore, wonder, special, influence: c.influence, produced, routes, deliveries };
   }
 
   blessed(id: BlessingId) {
     return this.blessings.includes(id);
+  }
+
+  /** Peças que a missão paga se for cumprida agora: a recompensa dela e a da carta Peregrinos. */
+  questTiles(q: Quest) {
+    return q.reward + (this.blessed('pilgrims') ? BLESSING.quest : 0);
+  }
+
+  /** Peças que um sítio paga se for descoberto agora: as dele e a da carta Cartógrafos. */
+  siteTiles(kind: SiteKind) {
+    return SITE_REWARD[kind].tiles + (this.blessed('cartographers') ? BLESSING.site : 0);
   }
 
   /** Aplica a carta escolhida na virada de era (vale da próxima jogada em diante). */
