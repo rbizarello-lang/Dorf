@@ -53,7 +53,7 @@ import { Hud, TIME_LABEL } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
 import { siteText, stackGrows } from './ui/placeNotes';
 import { edgeTint } from './ui/edgeTint';
-import { bindInput } from './ui/input';
+import { POSTER_KEYS, bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
 import { Progress, SPECIAL_NAME } from './ui/progress';
@@ -1102,7 +1102,7 @@ function refreshHud(instant = false) {
     `${modeLabel()} · ${season}.${eraLeft}`,
     modeLabel(),
   );
-  hud.setBlessings(game.board.blessings.map((id) => blessingCard(id, theme)));
+  hud.setBlessings(game.board.blessings.map((id) => blessingCard(id, theme, game.rules)));
   hud.setUndo(Math.min(mode.undos - undone, moves.length > (bloomTour ? BLOOM.start.length : 0) ? 99 : 0));
   // Com 1 peça na pilha, a "próxima" só entraria se a jogada render peças: não mostra.
   hud.renderNext(game.stack <= 1 && !game.rules.infinite ? null : game.next, theme, game.board.lookout > 0 ? game.upcoming(3) : [], game.board.lookout);
@@ -1634,7 +1634,7 @@ hud.modal.addEventListener('click', (e) => {
     startFresh(next);
   } else if (act === 'theme') {
     hud.hideModal();
-    hud.openThemeMenu(theme, pickTheme);
+    openThemes();
   } else if (act === 'export') {
     capture.submitExport();
   }
@@ -1886,21 +1886,20 @@ document.getElementById('btn-a11y')!.addEventListener('click', () => showA11y())
 document.getElementById('btn-new')!.addEventListener('click', requestNewGame);
 document.getElementById('btn-undo')!.addEventListener('click', undo);
 document.getElementById('btn-hints')!.addEventListener('click', toggleHints);
-hud.themeBtn.addEventListener('click', () => {
-  if (hud.themeMenu.hidden) {
-    // Cada tema diz quantos segredos dele já foram achados (J5.1); tema sem segredos não diz nada.
-    const found = foundSecrets();
-    const note = (t: Theme) => {
-      const { got, total } = secretCount(t.id, t.eggs, found);
-      return total ? `${got} de ${total} ${total === 1 ? 'segredo' : 'segredos'}` : '';
-    };
-    const e = earned();
-    // O rodapé só aparece enquanto o caderno ainda tem cor ou móvel a liberar.
-    const more = e.colors.length < THEMES.length || e.charges.length < THEMES.length ? 'O caderno de campo, no Almanaque, libera mais cores e móveis.' : '';
-    hud.openThemeMenu(theme, pickTheme, { color: house, banner, themeAccent: themeById(theme.id).ui.accent, colors: e.colors, charges: e.charges, more, onChange: setHouse }, note);
-  }
-  else hud.closeThemeMenu();
-});
+/** O menu de temas, com a casa e os segredos achados: o do botão do topo e o do fim da partida. */
+function openThemes() {
+  // Cada tema diz quantos segredos dele já foram achados (J5.1); tema sem segredos não diz nada.
+  const found = foundSecrets();
+  const note = (t: Theme) => {
+    const { got, total } = secretCount(t.id, t.eggs, found);
+    return total ? `${got} de ${total} ${total === 1 ? 'segredo' : 'segredos'}` : '';
+  };
+  const e = earned();
+  // O rodapé só aparece enquanto o caderno ainda tem cor ou móvel a liberar.
+  const more = e.colors.length < THEMES.length || e.charges.length < THEMES.length ? 'O caderno de campo, no Almanaque, libera mais cores e móveis.' : '';
+  hud.openThemeMenu(theme, pickTheme, { color: house, banner, themeAccent: themeById(theme.id).ui.accent, colors: e.colors, charges: e.charges, more, onChange: setHouse }, note);
+}
+hud.themeBtn.addEventListener('click', () => (hud.themeMenu.hidden ? openThemes() : hud.closeThemeMenu()));
 qualityBtn.addEventListener('click', () => {
   if (capture.stage !== 'play') return;
   const items = QUALITIES.map((q) => ({
@@ -1921,26 +1920,32 @@ qualityBtn.addEventListener('click', () => {
 const { cycleTime, syncHour, setWeather, cycleWeather, syncWeatherBtn, weatherShown, soundMode } = skyButtons({ world, sfx, params, store, capture });
 document.getElementById('btn-more')!.addEventListener('click', () => {
   const btn = document.getElementById('btn-more')!;
+  // O que a barra já mostra (no computador: onde encaixa, hora, clima e câmera) não se repete aqui; no toque só há o ⋯.
+  const onBar = (id: string) => !!document.getElementById(`btn-${id}`)?.offsetWidth;
+  // Os atalhos só ajudam quem tem teclado à mão, e com o cartaz do fim aberto só alguns respondem.
+  const key = (k: string) => (matchMedia('(pointer: coarse)').matches || (hud.posterOpen && !POSTER_KEYS.has(k.toLowerCase())) ? undefined : k);
   hud.toggleMenu(
     btn,
     [
-      { id: 'time', label: 'Dia ou noite', note: TIME_LABEL[world.timeOfDay] },
+      { id: 'time', label: 'Dia ou noite', note: TIME_LABEL[world.timeOfDay], key: key('L') },
       { id: 'quality', label: 'Qualidade', note: qualityLabel[quality.mode] },
-      { id: 'camera', label: 'Foto e vídeo' },
+      { id: 'camera', label: 'Foto e vídeo', key: key('P') },
       { id: 'weather', label: 'Clima', note: WEATHER_LABEL[world.passingWeather ?? 'none'] },
       { id: 'sound', label: 'Som', note: SOUND[soundMode()].note },
-      { id: 'hints', label: 'Onde encaixa' },
-      { id: 'help', label: 'Como jogar' },
-      { id: 'almanac', label: 'Almanaque' },
-      { id: 'new', label: 'Nova partida' },
+      { id: 'hints', label: 'Onde encaixa', key: key('O') },
+      { id: 'frame', label: 'Enquadrar a ilha', key: key('C') },
+      { id: 'help', label: 'Como jogar', key: key('H') },
+      { id: 'almanac', label: 'Almanaque', key: key('I') },
+      { id: 'new', label: 'Nova partida', key: key('N') },
       ...(special ? [] : [{ id: 'link', label: 'Copiar o link da partida' }]),
       ...(canEnd() ? [{ id: 'end', label: 'Encerrar e ver o resumo' }] : []),
       { id: 'a11y', label: 'Acessibilidade' },
-    ],
+    ].filter((it) => !onBar(it.id)),
     (id) => {
       if (id === 'a11y') showA11y();
       else if (id === 'link') void copyGameLink();
       else if (id === 'end') endGame();
+      else if (id === 'frame') frameCamera(false);
       else if (id === 'almanac') showAlmanac();
       else document.getElementById(`btn-${id}`)?.click();
     },
@@ -2007,7 +2012,7 @@ function mapFrame() {
   }
   minimap.frame({
     quests,
-    sites: game.board.sites.filter((s) => s.found).map((s) => ({ q: s.q, r: s.r, kind: s.kind })),
+    sites: game.board.sites,
     nodes: tradeMarks,
     harbors: game.board.ports.map((p) => ({ ...p, color: HARBORS[p.id].color })),
     corners: world.viewOnGround(),
