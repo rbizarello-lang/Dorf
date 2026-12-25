@@ -161,7 +161,7 @@ export const novainglaterra: Theme = {
   forestOpen: { dry: 0.86, wet: 1 },
   // Arrumação (onda 4 do estudo da vegetação): os bordos na beira da estrada e o olmo do largo da vila.
   hedgerows: [{ geo: 'sugarmaple', colors: ['#e08a2a', '#d9741e', '#c8521f'], along: 'via', chance: 0.45, gap: 0.22 }],
-  squareTree: { geo: 'elm', colors: ['#e0b02b', '#d9a02b'], scale: 2.1 },
+  squareTree: { geo: 'oldelm', colors: ['#e0b02b', '#d9a02b'], scale: 2.1 },
   // Pomar de macieiras da fazenda, já amarelando no outono, com as maçãs à vista.
   orchard: { geo: 'apple', colors: ['#9aae52', '#a8a84a', '#8aa24a'], chance: 0.35, pitch: 0.19, scale: 0.6 },
   rock: '#8c8a82',

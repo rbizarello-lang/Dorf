@@ -23,6 +23,7 @@ const ALL = [
   ['soft-hills', '10'],
   ['foundations'],
   ['clouds'],
+  ['balloon'],
   ['terrain'],
   ['living', '12'],
   ['railway'],

@@ -369,7 +369,7 @@ if (params.get('vilachao') === 'base') U.vilaChao.value = 0;
 // `?campo=base`: o entorno seco liso de antes, sem relevo pintado nem textura do lugar (`Theme.surroundLook`).
 if (params.get('campo') === 'base') U.campo.value = 0;
 if (params.get('barranco') === 'base') U.topSlope.value.set(0.55, 0.9);
-// `?luar=base`: a copa à noite com o luar igual em todas as faces. `?cintilo=base`: o brilho do sol forte nos lagos vistos de longe.
+// `?luar=base`: a copa à noite com o luar igual em todas as faces. `?cintilo=base`: o brilho do sol na água de antes, de longe (forte) e de perto (sem as cintilas).
 if (params.get('luar') === 'base') U.leafNight.value = 0;
 if (params.get('cintilo') === 'base') {
   U.farGlint.value.set(0.28, 8, 32);
