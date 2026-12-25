@@ -3831,6 +3831,7 @@ export class Lib {
     FALL.foam.value.set(theme.relief?.fall?.foam ?? '#f4f9ff');
     U.sparkle.value.set(theme.sparkle);
     U.glow.value.set(theme.window);
+    U.leafClump.value = theme.leafClumps ?? 0;
 
     for (const g of this.farGeos.values()) g.dispose();
     this.farGeos.clear();

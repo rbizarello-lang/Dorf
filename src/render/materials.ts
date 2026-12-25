@@ -96,6 +96,8 @@ export const U = {
   time: uniform(0),
   /** Força da pincelada nas copas, nas paredes e na lavoura (1 = a de sempre); o estudo de miniatura (`?miniatura`, parte "tinta") a aumenta. */
   handmade: uniform(1),
+  /** Tufos de folha com sombra própria na copa vista de longe (`Theme.leafClumps`; 0 = a copa lisa). */
+  leafClump: uniform(0),
   /** Passo do quadro (para o vetor de movimento das plantas no antisserrilhado temporal). */
   dt: uniform(1 / 60),
   wind: uniform(new THREE.Vector2(0.8, 0.6).normalize()),
@@ -108,6 +110,8 @@ export const U = {
   night: uniform(0),
   /** Preenchimento das fachadas em contraluz, de dia (`?fachada=base` = 0), e a cor do céu que ele leva (`World` a põe). */
   facadeFill: uniform(0.62),
+  /** Contraluz da encosta no chão do Relevo e da Terra (`slopeFill`, `makeGroundMaterial`): quanto da própria cor volta à face em sombra. */
+  slopeFill: uniform(0.5),
   fillSky: uniform(new THREE.Color('#bcd4ff')),
   /** Vidro escuro nas janelas de dia (`?vidro=base` = 0: o amarelo chapado de antes). */
   dayGlass: uniform(1),
@@ -1175,6 +1179,26 @@ function decoMaterial(o: DecoOpts) {
       const mark = step(abs(fract(tint.mul(10)).sub(LEAF_MARK.at)), LEAF_MARK.half);
       const nearK = smoothstep(9, 4, length(cameraPosition.sub(positionWorld)));
       base = base.mul(mix(float(1), smoothstep(0.32, 0.68, leafy).mul(0.56).add(0.71), mark.mul(nearK)));
+      if (vol) {
+        // De longe a pincelada some e a copa vista de cima, toda na cor do alto, lia como bola lisa (`Theme.leafClumps`): tufos
+        // de folha maiores, com vão quente e escuro, e a base mais fechada que o alto. Três senos, sem leitura de textura;
+        // somem de novo quando o tufo fica menor que uns pixels. No ramo do uniforme: só o tema que usa paga os senos por pixel.
+        const plain = base, eye = cameraPosition, wpos = positionWorld;
+        base = Fn(() => {
+          const c = vec3(plain).toVar();
+          const d = length(eye.sub(wpos)).toVar();
+          const q = pg.mul(vec3(62, 80, 62)).add(vec3(off.x, off.y, off.x.add(off.y)).mul(2.3)).toVar();
+          If(U.leafClump.greaterThan(0).and(d.greaterThan(4)).and(d.lessThan(40)), () => {
+            const n = sin(q.x.add(sin(q.z))).add(sin(q.z.add(sin(q.y).mul(1.6)))).add(sin(q.y.add(sin(q.x))));
+            const clump = mix(vec3(0.6, 0.48, 0.46), vec3(1.07, 1.05, 0.98), smoothstep(-1.1, 0.8, n));
+            const low = mix(vec3(0.72, 0.6, 0.58), vec3(1), smoothstep(0.35, 0.9, vol.x));
+            // Toda parte tingida, e não só a marcada (`LEAF_MARK`): a massa de longe não tem normal pronta e sai sem a marca.
+            const farK = smoothstep(4, 9, d).mul(smoothstep(40, 22, d)).mul(step(0.2, tint)).mul(U.leafClump);
+            c.mulAssign(mix(vec3(1), clump.mul(low), farK));
+          });
+          return c;
+        })();
+      }
     } else {
       const wall = tint.mul(smoothstep(0.5, 0.3, abs(normalWorld.y)));
       const b = texture(brushTex, vec2(pg.y.mul(1.5), pg.x.add(pg.z).mul(3)).add(off));
@@ -1471,7 +1495,22 @@ const seamAt = Fn(() => {
   const out = select(w1, vec2(0.8660254, 0.5).mul(sign(s1)), select(w2, vec2(0, 1).mul(sign(l.y)), vec2(-0.8660254, 0.5).mul(sign(s3))));
   const across = p.xz.add(out.mul(edge.mul(2).add(0.03)));
   const nb = texture(groundMap.coverTexture, across.div(GROUND_EXTENT * 2).add(0.5)).level(float(1)).r;
-  const k = float(1).sub(smoothstep(0, SEAM_WIDTH, edge)).mul(U.seam).mul(inMap).mul(step(0.02, cov)).mul(smoothstep(0.25, 0.6, nb));
+  const near = float(1).sub(smoothstep(0, SEAM_WIDTH, edge)).mul(smoothstep(0.25, 0.6, nb)).toVar();
+  // Perto do canto a borda mais próxima troca na bissetriz: com vizinha de um lado só, a costura acabava ali numa reta. A segunda
+  // borda entra também, e vale a maior das duas. `?arte=base` fica com uma borda só.
+  if (arteBuild.compiled) {
+    const a1 = abs(s1), a2 = abs(l.y), a3 = abs(s3);
+    const mid = max(min(a1, a2), min(max(a1, a2), a3));
+    const edge2 = float(0.8660254).sub(mid);
+    If(edge2.lessThan(SEAM_WIDTH), () => {
+      const m1 = w1.not().and(a1.greaterThanEqual(mid));
+      const m2 = w2.not().and(m1.not()).and(a2.greaterThanEqual(mid));
+      const out2 = select(m1, vec2(0.8660254, 0.5).mul(sign(s1)), select(m2, vec2(0, 1).mul(sign(l.y)), vec2(-0.8660254, 0.5).mul(sign(s3))));
+      const nb2 = texture(groundMap.coverTexture, p.xz.add(out2.mul(edge2.mul(2).add(0.03))).div(GROUND_EXTENT * 2).add(0.5)).level(float(1)).r;
+      near.assign(max(near, float(1).sub(smoothstep(0, SEAM_WIDTH, edge2)).mul(smoothstep(0.25, 0.6, nb2))));
+    });
+  }
+  const k = near.mul(U.seam).mul(inMap).mul(step(0.02, cov));
   return vec4(col, k);
 });
 
@@ -2131,13 +2170,27 @@ export function makeGroundMaterial(land = false) {
     });
     return e;
   })();
+  // Contraluz da encosta (Relevo e Terra, `land`; leva 23): a face íngreme de costas para o sol só recebe o céu, azul, e o chão pardo
+  // ou a lateral de rocha fria fechavam em azul-marinho, sem forma. Volta um tanto da própria cor, quente, na medida da inclinação;
+  // o que é claro (neve, areia) quase não muda, a face ao sol nada, à noite nada. Na parede da beira vale o `wallFill`. `?arte=base`
+  // volta (a escolha é feita quando o shader é montado, como em `shadowWithClouds`).
+  const slopeFill = Fn(() => {
+    if (!land || !arteBuild.compiled) return vec3(0);
+    const lean = smoothstep(0.06, 0.45, float(1).sub(nG.y));
+    const shaded = float(1).sub(smoothstep(-0.2, 0.65, dot(nG, U.sunDir)));
+    const dark = float(1).sub(smoothstep(0.25, 0.6, luminance(diffuseColor.rgb)));
+    // O de cima puxa para o céu e o mais em pé para o rebatido quente: duas faces vizinhas não saem do mesmo tom.
+    const fill = mix(vec3(1.1, 0.76, 0.5), mix(U.fillSky as N, vec3(1), 0.6), smoothstep(0.35, 0.95, nG.y));
+    return diffuseColor.rgb.mul(fill).mul(lean.mul(shaded).mul(dark).mul(U.slopeFill).mul(float(1).sub(step(1.5, sp0.x.add(sp0.w))))
+      .mul(float(1).sub(smoothstep(0, 0.5, U.night))).mul(float(1).sub(U.silhouette)));
+  })();
   let shine: N = vec3(0);
   if (pool) {
     const v = cameraPosition.sub(positionWorld).normalize();
     const fr = float(1).sub(dot(v, nWet).max(0)).pow(3).mul(0.85).add(0.13);
     shine = (U.fillSky as N).mul(fr.add(puddle!.z.mul(0.25))).mul(pool).mul(float(1).sub(U.night.mul(0.8))).mul(0.62);
   }
-  m.emissiveNode = ERA_GOLD.mul(eraBand(positionWorld, U.time)).add(wallFill).add(shine);
+  m.emissiveNode = ERA_GOLD.mul(eraBand(positionWorld, U.time)).add(wallFill).add(slopeFill).add(shine);
   m.receivedShadowNode = shadowWithClouds;
   return m;
 }
