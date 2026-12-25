@@ -999,6 +999,12 @@ function polyEdgeDist(x: number, z: number, pts: V2[]) {
 export type Lavoura = 'campo' | 'base';
 export const LAVOURAS: readonly Lavoura[] = ['base'];
 let LAVOURA: Lavoura = 'campo';
+/**
+ * Chão da lavoura contínuo: no campo grande a célula simples não desenha o próprio remendo, fica o chão do setor (já na cor da
+ * cultura, com as fileiras). O leque de triângulos grandes, levantado um a um pelo `drape`, saía das Encostas em polígonos
+ * escuros de beira reta, e a ponta dele sobrava como um triângulo solto na beira do rio. `?arte=base` volta às células desenhadas.
+ */
+export const CHAO_CAMPO = { continuo: true };
 export function setLavoura(v: Lavoura) {
   LAVOURA = v;
 }
@@ -3717,7 +3723,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const glaze = crop.glaze && !iceCell ? tc(crop.glaze) : null;
       // Arrozal polido (curva de nível fora do `?arrozal=base`): a parcela fica rente ao chão, sem o pedestal de 6 mm a 2 cm que a
       // fazia ler como uma laje recortada (hexágono, quadrado) posta sobre o prado; os degraus de 0,8 mm são só contra o z-fighting.
-      const h = glaze ? 0.006 + k * 0.0006 : iceCell ? 0.0025 + k * 0.0002 : contour && !ARROZAL_BASE ? 0.0025 + k * 0.0008 : 0.006 + k * 0.002;
+      // Chão contínuo (`CHAO_CAMPO`): a célula simples não desenha o próprio remendo e as plantas descem ao chão do setor. Arrozal, gelo e
+      // lâmina (`glaze`), curva de nível, patamar e margem dura são desenho: esses continuam na malha.
+      const bare = CHAO_CAMPO.continuo && !!cell && !crop.glaze && !crop.rim && !theme.paddyFields && !terrCfg;
+      const h = bare ? 0.0005 : glaze ? 0.006 + k * 0.0006 : iceCell ? 0.0025 + k * 0.0002 : contour && !ARROZAL_BASE ? 0.0025 + k * 0.0008 : 0.006 + k * 0.002;
       const hTop = glaze ? 0.0013 : 0;
       // De longe a parcela precisa "ler" como a cultura: a terra puxa a cor da planta.
       const tintAmt = crop.style === 'rice' ? 0.2 : crop.style === 'tulip' || crop.style === 'bulb' || crop.style === 'lavender' ? 0.1 : 0.42;
@@ -3831,6 +3840,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           }
           continue;
         }
+        if (bare) continue;
         // No setor em patamares o campo já está pintado na malha recortada (`stepped`).
         if (stepped[i]) continue;
         g.tri([cx, h, cz], [a[0], h, a[1]], [b[0], h, b[1]], sc, sc, sc, UP, spIn);

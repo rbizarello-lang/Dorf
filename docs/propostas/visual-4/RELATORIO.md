@@ -433,3 +433,15 @@ Fica de fora: a espelta contra a luz ainda sai marrom de perto (é o traço de c
 Prancha: `serra-estrada-pombal.jpg`. Conferido por software em WebGL2; falta a medida na RTX 3060. Fica de fora o dia que corre sozinho (ciclo lento opcional), que é escolha do Roger.
 
 Sobras para depois: espelta marrom contra a luz de perto; cais do Inverno na era 2 lê como plataforma; entalhe na borda da peça no Relevo do Brasil; sombras em riscas no pé dos penhascos dos Alpes na Terra; barra branca reta da queda no rio na Terra; mureta da vila no caminho da cordada (suspeita da revisão, não vista em captura).
+
+# Leva 23: copas de outono, encosta em sombra e lavoura contínua (25/12/2026)
+
+Três pontos da lista que o Roger mandou trazer do canal "dorf":
+
+- **Copas da Nova Inglaterra de longe.** A massa de longe (nível 2) não tem a marca da folhagem e ficava lisa, de um amarelo só. `Theme.leafClumps` dá a ela tufos com vão quente e escuro e a base mais fechada, por três senos no material das copas; o olmo, a bétula e o bordo passam a ir do ouro queimado à ferrugem, com um verde que ainda não virou. `?tom=base` volta.
+- **Encosta em sombra no Relevo e na Terra.** A face íngreme de costas para o sol só recebia o céu azul, e a rocha fria fechava em azul-marinho. `slopeFill` devolve metade da própria cor, mais quente nas mais em pé; não age na neve, na areia, na parede da beira nem à noite. `?arte=base` volta.
+- **Lavoura contínua.** Os polígonos escuros eram o remendo de cada célula, um leque de triângulos grandes que a encosta levantava um a um. No campo grande fica só o chão do setor, com as fileiras (`CHAO_CAMPO`); as plantas não mudam. O arrozal continua igual e o gelo guarda o desenho dele. A costura de cor (`seamAt`) passa a olhar as duas bordas mais próximas do canto: com vizinha de um lado só ela acabava numa reta. `?arte=base` volta nas duas.
+
+O chão das peças com lavoura cai a um terço dos triângulos (Capadócia: 894 para 144 numa peça cheia). O tom levemente diferente de célula para célula, dentro do mesmo campo, deixa de existir. As plantas descem até 1 centésimo, para o chão do setor. `tests/chao-lavoura.ts` confere que não sobra triângulo de célula, que as plantas são as mesmas e que o arrozal e o lago de gelo saem idênticos.
+
+Conferido por software (WebGL2): Nova Inglaterra no Clássico, no Relevo, na Terra, de perto e à noite; lavoura de perto na Capadócia, no Brasil e na Provença; vista de jogo na Capadócia, na Holanda, no Oriente, nos Alpes, no Egito e no Inverno; Relevo no Brasil, nos Alpes e no Inverno. Falta a RTX 3060. As facetas do paredão do Relevo ainda têm beira reta. Prancha: `copas-encosta-lavoura.jpg` (antes à esquerda).
