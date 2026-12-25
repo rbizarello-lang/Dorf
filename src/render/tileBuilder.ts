@@ -232,6 +232,8 @@ const NB_BANK_FREE = 0.15;
 /** Relevo suave: do canto preso por uma vizinha, em quanto a borda aberta da peça com rio ou via desce até a cota do miolo. */
 const OPEN_RIM = 0.4;
 const ROAD_HW = 0.1;
+/** Paiol de época (`Theme.store`): a escala da instância e o quanto ela recua da via, além do lugar do silo de aduelas. */
+const STORE_SCALE = 1.25, STORE_BACK = 0.04;
 /**
  * Fundação das casas nas Encostas: metade da largura da fundação em frações da parede (a Paisagem viva alarga a casa até 15% depois
  * da montagem, então a pedra já nasce larga o bastante), a grade e a fileira de lado com que se mede o chão sob ela, o desnível
@@ -3303,8 +3305,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const l = Math.hypot(px, pz) || 1;
         const sx = n.p[0] + (px / l) * (ROAD_HW + 0.06), sz = n.p[1] + (pz / l) * (ROAD_HW + 0.06);
         if (Math.hypot(sx, sz) > INR - 0.1 || !free(sx, sz, 0.1)) continue;
-        // Os paióis de época são mais baixos que o silo de aduelas: um pouco maiores, para lerem ao lado das casas.
-        D('silo', sx, 0, sz, yawTo(n.t[0], n.t[1]), theme.store ? 1.25 : 1, WHITE);
+        // Os paióis de época são mais baixos que o silo de aduelas: um pouco maiores, para lerem ao lado das casas. São também mais fundos: a
+        // instância recua da via, com a porta para ela, e a reserva e o sorteio ficam onde estavam.
+        if (theme.store) D('silo', sx + (px / l) * STORE_BACK, 0, sz + (pz / l) * STORE_BACK, yawTo(-pz / l, px / l), STORE_SCALE, WHITE);
+        else D('silo', sx, 0, sz, yawTo(n.t[0], n.t[1]), 1, WHITE);
         reserved.push([sx, sz, 0.1]);
       }
     }

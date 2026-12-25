@@ -495,11 +495,11 @@ export type BoatKind =
   | 'hover';
 /** Como a borda "linha" (índice 5) é desenhada. */
 type RoadStyle = 'rail' | 'dirt' | 'stone' | 'sand' | 'maglev' | 'dike' | 'stepstone'; // stepstone: terra batida com lajes de passo (tobiishi), sem trilhos nem sulcos paralelos
-/** O que anda pela linha: trem, carroça, caravana de animais, maglev. */
 /** Paiol da beira da estrada: teto de palha que corre em mastros (Holanda), cúpulas de tijolo cru, espigueiro de ripas ou tábuas sobre pés de pedra. */
 export type StoreStyle = 'hooiberg' | 'barro' | 'espigueiro' | 'paiol';
 /** Colmeias: cortiços de palha sob telheiro, troncos ocos em pé ou tubos de barro empilhados. */
 export type HiveStyle = 'palha' | 'tronco' | 'tubos';
+/** O que anda pela linha: trem, carroça, caravana de animais, maglev. */
 export type VehicleKind = 'steam' | 'cart' | 'caravan' | 'maglev' | 'oxcart' | 'sled';
 /** Estrutura construída quando vila encosta em plantação. */
 type MillStyle =

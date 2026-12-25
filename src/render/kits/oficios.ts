@@ -56,7 +56,7 @@ export function lumberGeometry(P: Prims, c: OficioColors) {
   // A bancada, a lâmina e a tora meio serrada.
   add(P.box(0.074, 0.004, 0.018, X, 0.026, Z), PALE);
   for (const x of [-0.03, 0.03]) add(P.box(0.004, 0.026, 0.016, X + x, 0, Z), c.wood);
-  // Serra de quadro (a lâmina reta que sobe e desce no caixilho): serve a todos os temas; a circular é do século XIX.
+  // Serra de quadro (a lâmina reta que sobe e desce no caixilho): é a que cabe em mais épocas; a circular é do século XIX.
   const SX = X + 0.004;
   for (const s of [-1, 1]) add(P.box(0.0036, 0.054, 0.0036, SX, 0.018, Z + s * 0.0145), tone(PALE, 0.86));
   for (const y of [0.0185, 0.069]) add(P.box(0.0044, 0.0036, 0.0326, SX, y, Z), tone(PALE, 0.86));

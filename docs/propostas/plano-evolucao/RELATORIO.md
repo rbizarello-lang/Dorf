@@ -9,7 +9,7 @@ Avaliação de 25/12/2026 de um plano escrito sobre uma cópia do jogo anterior 
 
 | Antes | Agora |
 |---|---|
-| silo de aduelas com cintas de ferro em todos os temas | meda de teto móvel (Holanda), cúpulas de barro (Egito, Capadócia), espigueiro (Nova Inglaterra), paiol sobre pés de pedra (Brasil, Oriente, Inverno, Alpes); a Provença (1880 a 1935) fica com o silo |
+| silo de aduelas com cintas de ferro em todos os temas | meda de teto móvel (Holanda), cúpulas de barro (Egito, Capadócia), espigueiro (Nova Inglaterra), paiol sobre pés de pedra (Brasil, Oriente, Inverno, Alpes); a Provença (1880 a 1935) fica com o silo. O sítio de lavoura do Brasil também troca a torre pelo paiol |
 | celeiro de chapéu de palha no Egito | cúpulas de barro |
 | caixas de quadros (1852) em todos | cortiços de palha (Holanda), troncos ocos (Brasil, Oriente, Inverno), tubos de barro (Egito, Capadócia); Alpes, Provença e Nova Inglaterra ficam com as caixas |
 | serra circular na serraria | serra de quadro, em todos |

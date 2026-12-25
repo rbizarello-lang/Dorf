@@ -1,8 +1,9 @@
 // Paióis, colmeias e estação de época (`Theme.store`, `Theme.hives`, `Theme.waterwheels`, `Theme.lilies`): os kits têm pé no chão, cabem
 // na área do kit que substituem e num teto de triângulos; e trocar o campo não mexe em mais nada da peça (os sorteios seguem iguais).
+import { edgeMid, INR } from '../src/core/hex';
 import { T } from '../src/core/tiles';
 import { Lib } from '../src/render/lib';
-import { buildTile } from '../src/render/tileBuilder';
+import { buildTile, railPaths } from '../src/render/tileBuilder';
 import { THEMES } from '../src/themes/themes';
 import type { Theme } from '../src/themes/types';
 
@@ -47,7 +48,7 @@ for (const theme of THEMES) {
   for (let seed = 1; seed <= 60; seed++) {
     const mix = [T.Water, T.Village, T.Field, T.Rail, T.Grass, T.Forest];
     const edges = Array.from({ length: 6 }, (_, i) => mix[(seed * (i + 3) + (seed >> (i + 1))) % 6]);
-    const list = (t: Theme) => buildTile(edges, seed * 7919, t, { houses: lib.houseMeta }).decos.map((d) => `${d.key}@${[d.x, d.y, d.z, d.ry, ...(d.key === 'silo' ? [] : [d.sx, d.sy, d.sz]), d.color.getHex()].map((v) => v.toFixed(4)).join()}`);
+    const list = (t: Theme) => buildTile(edges, seed * 7919, t, { houses: lib.houseMeta }).decos.map((d) => `${d.key}@${[...(d.key === 'silo' ? [] : [d.x, d.y, d.z, d.ry, d.sx, d.sy, d.sz]), d.color.getHex()].map((v) => v.toFixed(4)).join()}`);
     const a = list(theme), b = list(plain);
     const gone = (k: string) => (k.startsWith('lily@') && theme.lilies === false) || (k.startsWith('wheel@') && theme.waterwheels === false);
     ok(a.join() === b.filter((k) => !gone(k)).join(), `${theme.id}, semente ${seed}: o resto da peça não muda`);
@@ -60,6 +61,35 @@ for (const theme of THEMES) {
 }
 ok(lilies > 0 && wheels > 0 && silos > 0, `as peças passam pelos três (${lilies} vitórias-régias, ${wheels} rodas, ${silos} paióis)`);
 
+// O paiol não invade a via: cada vértice, já na escala e no giro da peça, fica fora do leito (0,1 do eixo) com folga para o carro
+// passar, e dentro do hexágono.
+const near: string[] = [], mids = Array.from({ length: 6 }, (_, i) => edgeMid(i));
+for (const theme of THEMES) {
+  if (!theme.store) continue;
+  lib.applyTheme(theme);
+  const pos = lib.geo('silo')!.getAttribute('position');
+  let least = Infinity, out = 0, n = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const mix = [T.Rail, T.Field, T.Grass, T.Field, T.Village, T.Rail];
+    const edges = Array.from({ length: 6 }, (_, i) => mix[(seed * (i + 5) + (seed >> i)) % 6]), { paths } = railPaths(edges, seed * 7919);
+    for (const d of buildTile(edges, seed * 7919, theme, { houses: lib.houseMeta }).decos) {
+      if (d.key !== 'silo') continue;
+      n++;
+      const c = Math.cos(d.ry), s = Math.sin(d.ry);
+      for (let i = 0; i < pos.count; i++) {
+        const px = pos.getX(i) * d.sx, pz = pos.getZ(i) * d.sz, x = d.x + px * c + pz * s, z = d.z - px * s + pz * c;
+        for (const [mx, mz] of mids) out = Math.max(out, (x * mx + z * mz) / INR);
+        for (const { pts } of paths) for (let k = 1; k < pts.length; k++) {
+          const [ax, az] = pts[k - 1], ux = pts[k][0] - ax, uz = pts[k][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz || 1)));
+          least = Math.min(least, Math.hypot(x - ax - ux * t, z - az - uz * t));
+        }
+      }
+    }
+  }
+  ok(n > 20 && least > 0.118 && out < INR, `${theme.id}: ${n} paióis, o mais perto a ${least.toFixed(3)} do eixo da via e até ${out.toFixed(3)} do centro da peça`);
+  near.push(`${theme.id} ${n} a ${least.toFixed(3)}`);
+}
+
 // Peça especial Estação: torre do relógio só onde há trem.
 for (const theme of THEMES) {
   lib.applyTheme(theme);
@@ -71,4 +101,4 @@ if (fails) {
   console.error(`${fails} falha(s)`);
   process.exit(1);
 }
-console.log('paiois ok:', weights.join(', '));
+console.log('paiois ok:', weights.join(', '), '| da via:', near.join(', '));

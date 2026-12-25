@@ -5,7 +5,8 @@ import type { Prims } from './inverno';
 import { IRON, PALE, bench, gabled, tone, type OficioColors } from './oficios';
 
 // O paiol da beira da estrada (`Theme.store`) e as colmeias (`Theme.hives`) de antes do silo de aduelas e da caixa de quadros, que são
-// do fim do século XIX. Mesmo pé, mesma área e mesma frente (+z) dos kits de sempre: o `tileBuilder` não sabe qual deles pôs.
+// do fim do século XIX. A frente é +z, como nos kits de sempre. O paiol é mais fundo que o silo: o `tileBuilder` o recua da via (`STORE_BACK`),
+// e nenhum passa de 0,06 na frente (`tests/paiois.ts` mede a distância à via).
 
 const HAY = '#c9a552', THATCH = '#9c8558', STRAW = '#d9b45c', CORN = '#e2b13c';
 
@@ -21,8 +22,8 @@ function hooiberg(P: Prims) {
   }
   // Chapéu de palha: beiral grosso com a barriga da água e o amarrilho no alto.
   add(lathe([[0.034, 0.13], [0.054, 0.122], [0.0555, 0.128], [0.041, 0.149], [0.02, 0.168], [0.006, 0.178], [0.0075, 0.183], [0, 0.19]], 11, X, 0), THATCH, { soft: 44, grad: [0.72, 1.14, 0.12, 0.185] });
-  for (const s of [-1, 1]) add(P.strut([X + s * 0.006, 0, 0.069], [X + s * 0.006, 0.098, 0.041], 0.0022), '#7a5c40');
-  for (let i = 1; i < 8; i++) add(P.box(0.013, 0.0016, 0.0016, X, 0.098 * (i / 8), 0.069 - 0.028 * (i / 8)), PALE);
+  for (const s of [-1, 1]) add(P.strut([X + s * 0.006, 0, 0.059], [X + s * 0.006, 0.098, 0.041], 0.0022), '#7a5c40');
+  for (let i = 1; i < 8; i++) add(P.box(0.013, 0.0016, 0.0016, X, 0.098 * (i / 8), 0.059 - 0.018 * (i / 8)), PALE);
   add(lathe([[0.017, 0], [0.013, 0.007], [0, 0.012]], 8, 0.072, 0.022), HAY, { soft: 60 });
   return done();
 }
@@ -86,8 +87,8 @@ function raised(P: Prims, c: OficioColors) {
   add(P.box(0.02, 0.036, 0.003, X, Y + 0.002, D / 2 + 0.0022), tone(c.wood, 0.66));
   add(P.box(0.0155, 0.032, 0.0025, X, Y + 0.002, D / 2 + 0.0038), c.door);
   gabled(add, P, D + 0.044, 0.038, W + 0.034, Y + H, X, 0.002, true, c.roof, tone(c.wood, 0.9));
-  for (const s of [-1, 1]) add(P.strut([X + s * 0.007, 0, 0.066], [X + s * 0.007, Y, 0.036], 0.0026), c.wood);
-  for (const t of [0.22, 0.5, 0.78]) add(P.box(0.0145, 0.002, 0.004, X, Y * t, 0.066 - 0.03 * t), PALE);
+  for (const s of [-1, 1]) add(P.strut([X + s * 0.007, 0, 0.058], [X + s * 0.007, Y, 0.034], 0.0026), c.wood);
+  for (const t of [0.22, 0.5, 0.78]) add(P.box(0.0145, 0.002, 0.004, X, Y * t, 0.058 - 0.024 * t), PALE);
   // Sacos encostados num dos pés.
   for (const [x, r] of [[-0.036, 0.0085], [-0.0215, 0.0072]] as const) add(lathe([[r * 0.8, 0], [r, r * 0.6], [r * 0.86, r * 1.5], [r * 0.3, r * 1.9], [r * 0.42, r * 2.15], [0, r * 2.1]], 8, x, 0.038), '#d8c7a0', { soft: 60 });
   return done();

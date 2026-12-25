@@ -3960,7 +3960,8 @@ export class Lib {
     if (theme.farmstead) {
       const h0 = theme.houses[0];
       const fc = { walls: h0.walls[0], roofs: h0.roofs[0], wood: theme.trunk, window: theme.window, barn: theme.barn.colors as [string, string, string] };
-      set('farm:silo', siloGeometry(TOOLS, fc));
+      // O silo do sítio também é o paiol da época, em escala menor que a do kit de fazenda (a peça o põe a 1,8).
+      set('farm:silo', theme.store ? storeGeometry(PRIMS, theme.store, oficioColors(theme, fc.walls, fc.roofs)).scale(0.72, 0.72, 0.72) : siloGeometry(TOOLS, fc));
       set('farm:tank', tankGeometry(TOOLS, fc));
       set('farm:cart', cartGeometry(TOOLS, fc));
       set('farm:house', farmhouseGeometry(TOOLS, fc));
