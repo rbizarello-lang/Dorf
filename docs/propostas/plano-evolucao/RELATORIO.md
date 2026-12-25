@@ -22,6 +22,10 @@ Regra, pontuação e saves não mudam: é só aparência, e os sorteios da peça
 
 **Achado no caminho:** bichos soltos em pasto largo viravam a 84°/s, meia-volta num estalo. O `tests/turning.ts` passava por sorte: trocando só o sorteio da cena, a `main` falhava em 8 de 24 sementes. O giro ganhou teto (`CURVE.most`, `src/render/turning.ts`), 31 de 31 sementes passam, e o teste agora confere o teto sem depender do sorteio.
 
+**Da revisão:** os paióis são mais fundos que o silo e entravam na estrada; recuaram 0,04, e o pé e a escada descem até o talude (`SINK`, `src/render/kits/paiois.ts`). O `tests/paiois.ts` mede os dois, no plano e na encosta. O `tests/town.ts` dava por preso o carro que espera atrás de uma tropa em descanso (até 19 s); agora ele dá mais um minuto antes de julgar.
+
+**Testes que dependiam do sorteio:** o three sorteia um id por geometria, então qualquer kit novo mudava a cena de `town`, `town-drove` e `turning`. O sorteio agora recomeça antes da cena. A gente por dentro da tropa, vista de longe, tinha limite de 8% e na `main` passava em 10 de 13 sorteios; em 33 sorteios ela vai de 3,2 a 11,6%, e sem a regra que abre passagem vai de 22 a 36%. O limite foi para 14%. O rebanho dos Alpes tem a mesma folga curta (0 a 3,1% longe do pastor, limite de 2%) e ficou como estava.
+
 Pranchas: `pranchas/kits.jpg` (os kits), `pranchas/estacao.jpg` e `pranchas/paiol.jpg` (antes e depois, na mesma semente).
 
 ## Fica para depois

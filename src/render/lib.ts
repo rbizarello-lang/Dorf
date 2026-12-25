@@ -3838,7 +3838,7 @@ export class Lib {
     // Marcos: o do tema (`landmark`) e os outros (`landmarks`, lote `landmark:<i>`). Os do ateliê (A7) levam o material dos esculpidos
     // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`CloseTrees.setFarTrees`).
     this.softKeys.clear();
-    for (const k of ['special:station', 'special:watermill', 'special:lighthouse', 'logs', 'apiary', 'silo', 'granary', ...(theme.mill === 'granary' ? ['mill'] : [])]) this.softKeys.add(k);
+    for (const k of ['special:station', 'special:watermill', 'special:lighthouse', 'logs', 'apiary', 'silo', 'granary', ...(theme.farmstead && theme.store ? ['farm:silo'] : []), ...(theme.mill === 'granary' ? ['mill'] : [])]) this.softKeys.add(k);
     this.crag = false;
     const marks: [string, Landmark, [string, string, string]][] = [['landmark', theme.landmark, theme.landmarkColors], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind, m.colors] as [string, Landmark, [string, string, string]])];
     for (const [key, kind, colors] of marks) {
@@ -3960,8 +3960,8 @@ export class Lib {
     if (theme.farmstead) {
       const h0 = theme.houses[0];
       const fc = { walls: h0.walls[0], roofs: h0.roofs[0], wood: theme.trunk, window: theme.window, barn: theme.barn.colors as [string, string, string] };
-      // O silo do sítio também é o paiol da época, em escala menor que a do kit de fazenda (a peça o põe a 1,8).
-      set('farm:silo', theme.store ? storeGeometry(PRIMS, theme.store, oficioColors(theme, fc.walls, fc.roofs)).scale(0.72, 0.72, 0.72) : siloGeometry(TOOLS, fc));
+      // O silo do sítio também é o paiol da época, centrado e em escala menor que a do kit de fazenda (a peça o põe a 1,8).
+      set('farm:silo', theme.store ? storeGeometry(PRIMS, theme.store, oficioColors(theme, fc.walls, fc.roofs)).translate(-0.02, 0, 0).scale(0.66, 0.66, 0.66) : siloGeometry(TOOLS, fc));
       set('farm:tank', tankGeometry(TOOLS, fc));
       set('farm:cart', cartGeometry(TOOLS, fc));
       set('farm:house', farmhouseGeometry(TOOLS, fc));

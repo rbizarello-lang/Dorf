@@ -61,6 +61,8 @@ for (const theme of THEMES) {
     mid.x += o.x / board.list.length;
     mid.z += o.z / board.list.length;
   }
+  // O three sorteia um id por geometria: sem recomeçar aqui, qualquer kit novo mudava a cena medida.
+  Math.random = mulberry32(77);
   life.sync(board);
   Object.assign(life.focus, { ...mid, dist: 20 });
   life.town!.season = 1;

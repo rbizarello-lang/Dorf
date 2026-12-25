@@ -20,7 +20,8 @@ import { buildTile, ROAD_Y, waterReach } from '../src/render/tileBuilder';
 import { groundOf, type WalkGround } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
-Math.random = mulberry32(Number(process.env.TOWN_SEED ?? 20261226));
+const SEED = Number(process.env.TOWN_SEED ?? 20261226);
+Math.random = mulberry32(SEED);
 const theme = THEMES.find((t) => t.drove && t.id === (process.argv[2] ?? 'brasil'))!, lib = new Lib(), TILES = Number(process.env.TOWN_TILES ?? 120), [lo, hi] = theme.drove!.beasts;
 lib.applyTheme(theme);
 // Fila nova pede parte nova em `scripts/test.mjs`: sem isto o tema dela ficava fora do teste em silêncio.
@@ -74,6 +75,8 @@ for (const [seed, cam, time] of [...seeds.map((s) => [s, 6, 400]), ...seeds.map(
     grounds.set(p.key, g);
     life.setGround(p.key, g);
   }
+  // O three sorteia um id por geometria: sem recomeçar aqui, qualquer kit novo mudava a cena medida.
+  Math.random = mulberry32(SEED + seed * 100 + cam);
   life.sync(board);
   Object.assign(life.focus, { x: 0, z: 0, dist: far > 1 ? cam : 12 });
   life.town!.season = 1;
@@ -298,7 +301,9 @@ assert(beside[0] > 500 && share(0) < 2, 'carro e tropa no mesmo sentido, um dent
 assert(beside[1] > 500 && share(1) < 2, 'carro e tropa que se cruzam, um dentro do outro');
 // Sem `makeWay`, eram 31% no Brasil e 26% no Oriente.
 assert(passers[0] > 1000 && amid[0] < 8, 'a gente atravessa a fila');
-assert(passers[1] > 1000 && amid[1] < 8, 'de longe, a gente atravessa a fila');
+// De longe a gente é maior e a rua, a mesma: em 33 sorteios, com e sem mudança no jogo, a medida vai
+// de 3,2 a 11,6%, e sem `makeWay` de 22 a 36%. O limite era 8, e passar dependia do sorteio.
+assert(passers[1] > 1000 && amid[1] < 14, 'de longe, a gente atravessa a fila');
 assert(meets > 500 && rubs === 0, 'as cargas se tocam quando a fila passa por ela mesma');
 assert(full > 0 && trips > 12, 'a tropa quase não anda');
 assert(hits / samples < 0.01, 'tropa dentro das coisas');

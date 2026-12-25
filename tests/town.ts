@@ -51,7 +51,7 @@ const footprint = (key: string, sy = 1) => {
   return byGeo.get(geo)!;
 };
 const rows: string[] = [];
-let onDike = 0, sailed = 0, allPairs = 0, allPiled = 0, allBumps = 0, split = 0;
+let onDike = 0, sailed = 0, waited = 0, allPairs = 0, allPiled = 0, allBumps = 0, split = 0;
 
 for (const theme of THEMES) {
   if (only && theme.id !== only) continue;
@@ -123,6 +123,8 @@ for (const theme of THEMES) {
   };
   const reach = new Map<number, (x: number, z: number) => number>();
 
+  // O three sorteia um id por geometria: sem recomeçar aqui, qualquer kit novo mudava a cena medida.
+  Math.random = mulberry32(SEED);
   life.sync(board);
   const town = life.town!;
   const mid = board.list.reduce((a, p) => ((a.x += hexToWorld(p.q, p.r).x / board.list.length), (a.z += hexToWorld(p.q, p.r).z / board.list.length), a), { x: 0, z: 0 });
@@ -330,18 +332,25 @@ for (const theme of THEMES) {
     const fleet = new Life(lib, new THREE.Group());
     fleet.reset(theme);
     if (levels) fleet.levelOf = (q, r) => levelAt(seed, q, r, levels);
+    Math.random = mulberry32(SEED + seed * 10 + levels);
     const inner = fleet as unknown as { movers: M[] };
     for (let round = 0; round < 8; round++) {
       inner.movers = [];
       fleet.sync(other.board);
       const run = inner.movers.map((m) => ({ m, x: m.x, z: m.z, way: 0 }));
-      for (let t = 0; t < 45; t += 1 / 10) {
-        fleet.update(1 / 10, 20);
-        for (const o of run) {
-          o.way += Math.hypot(o.m.x - o.x, o.m.z - o.z);
-          [o.x, o.z] = [o.m.x, o.m.z];
+      const go = (seconds: number) => {
+        for (let t = 0; t < seconds; t += 1 / 10) {
+          fleet.update(1 / 10, 20);
+          for (const o of run) {
+            o.way += Math.hypot(o.m.x - o.x, o.m.z - o.z);
+            [o.x, o.z] = [o.m.x, o.m.z];
+          }
         }
-      }
+      };
+      go(45);
+      // Atrás de uma tropa que descansa no meio da peça seguinte (até 19 s, fora o caminho dela) o carro espera de propósito, porque nenhum
+      // a atravessa: preso é quem não anda nem depois que ela sai.
+      if (run.some((o) => o.way <= 0.5)) (waited++, go(60));
       for (const { m, way } of run) assert(way > 0.5, `${theme.id}, semente ${seed}, ${levels} níveis: ${m.boat ? 'barco' : 'veículo'} preso em ${m.tile.q},${m.tile.r} (andou ${way.toFixed(2)})`);
       sailed += run.length;
     }
@@ -349,7 +358,7 @@ for (const theme of THEMES) {
 }
 console.log(rows.join('\n'));
 assert(only || onDike > 0, 'ninguém na via: o teste da altura não provou nada');
-console.log(`${sailed} barcos e veículos postos na rede, nenhum preso; ${onDike} moradores sobre a via quando a peça foi refeita`);
+console.log(`${sailed} barcos e veículos postos na rede, nenhum preso (${waited} rodadas com espera longa atrás da tropa); ${onDike} moradores sobre a via quando a peça foi refeita`);
 // Em marcha os bichos vão um atrás do outro, sem subir uns nos outros (era 5% dos pares antes de a fila se esticar).
 assert(allBumps < 5, `gente ou bicho por dentro de quem trabalha parado: ${allBumps} vezes`);
 assert(allPiled / Math.max(1, allPairs) < 0.025, `rebanho amontoado: ${((100 * allPiled) / allPairs).toFixed(1)}% dos pares`);

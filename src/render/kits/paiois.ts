@@ -8,23 +8,25 @@ import { IRON, PALE, bench, gabled, tone, type OficioColors } from './oficios';
 // do fim do século XIX. A frente é +z, como nos kits de sempre. O paiol é mais fundo que o silo: o `tileBuilder` o recua da via (`STORE_BACK`),
 // e nenhum passa de 0,06 na frente (`tests/paiois.ts` mede a distância à via).
 
+/** O quanto o pé do paiol afunda: a beira da via é talude, e o lado da frente fica uns 0,03 abaixo do centro, que dá a cota da instância. */
+const SINK = 0.036;
 const HAY = '#c9a552', THATCH = '#9c8558', STRAW = '#d9b45c', CORN = '#e2b13c';
 
 /** Medas de feno sob o teto que sobe e desce nos cinco mastros (o hooiberg holandês), com a escada e o feno solto. */
 function hooiberg(P: Prims) {
   const { add, done } = bench(P), N = 5, R = 0.043, X = 0.012;
-  add(lathe([[0.036, 0], [0.04, 0.012], [0.0405, 0.05], [0.036, 0.078], [0.022, 0.097], [0, 0.104]], 11, X, 0), HAY, { soft: 50, grad: [0.72, 1.08, 0, 0.12] });
+  add(lathe([[0.036, -SINK], [0.037, 0], [0.04, 0.012], [0.0405, 0.05], [0.036, 0.078], [0.022, 0.097], [0, 0.104]], 11, X, 0), HAY, { soft: 50, grad: [0.72, 1.08, 0, 0.12] });
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2 + 0.3, x = X + Math.cos(a) * R, z = Math.sin(a) * R;
-    add(P.cyl(0.0024, 0.0032, 0.196, 5, x, 0, z), '#7a5c40', { grad: [0.74, 1.12, 0, 0.196] });
+    add(P.cyl(0.0024, 0.0034, 0.196 + SINK, 5, x, -SINK, z), '#7a5c40', { grad: [0.74, 1.12, 0, 0.196] });
     // O pino em que o teto descansa.
     add(P.box(0.009, 0.0022, 0.0022, x, 0.122, z), IRON);
   }
   // Chapéu de palha: beiral grosso com a barriga da água e o amarrilho no alto.
   add(lathe([[0.034, 0.13], [0.054, 0.122], [0.0555, 0.128], [0.041, 0.149], [0.02, 0.168], [0.006, 0.178], [0.0075, 0.183], [0, 0.19]], 11, X, 0), THATCH, { soft: 44, grad: [0.72, 1.14, 0.12, 0.185] });
-  for (const s of [-1, 1]) add(P.strut([X + s * 0.006, 0, 0.059], [X + s * 0.006, 0.098, 0.041], 0.0022), '#7a5c40');
-  for (let i = 1; i < 8; i++) add(P.box(0.013, 0.0016, 0.0016, X, 0.098 * (i / 8), 0.059 - 0.018 * (i / 8)), PALE);
-  add(lathe([[0.017, 0], [0.013, 0.007], [0, 0.012]], 8, 0.072, 0.022), HAY, { soft: 60 });
+  for (const s of [-1, 1]) add(P.strut([X + s * 0.006, -SINK, 0.061], [X + s * 0.006, 0.098, 0.041], 0.0022), '#7a5c40');
+  for (let i = -1; i < 8; i++) add(P.box(0.013, 0.0016, 0.0016, X, 0.098 * (i / 8), 0.0557 - 0.0147 * (i / 8)), PALE);
+  add(lathe([[0.017, 0], [0.013, 0.007], [0, 0.012]], 8, 0.072, 0), HAY, { soft: 60 });
   return done();
 }
 
@@ -33,7 +35,7 @@ function clay(P: Prims, c: OficioColors, k: number) {
   const { add, done } = bench(P), mud = new THREE.Color(c.wall).lerp(new THREE.Color('#b5824f'), 0.5);
   for (const [x, z, r, h] of [[-0.026, -0.004, 0.034, 0.112], [0.042, 0.006, 0.026, 0.084]] as const) {
     const put = (g: THREE.BufferGeometry) => g.scale(k, k, k);
-    add(put(lathe([[r * 1.08, 0], [r * 1.06, 0.006], [r, 0.009], [r * 0.99, h * 0.34], [r * 0.9, h * 0.58], [r * 0.7, h * 0.79], [r * 0.4, h * 0.94], [r * 0.2, h * 0.985], [r * 0.2, h * 1.03], [r * 0.12, h * 1.03], [0, h * 0.99]], 12, x, z)), mud, { soft: 58, grad: [0.76, 1.08, 0, h * k] });
+    add(put(lathe([[r * 1.1, -SINK], [r * 1.08, 0], [r * 1.06, 0.006], [r, 0.009], [r * 0.99, h * 0.34], [r * 0.9, h * 0.58], [r * 0.7, h * 0.79], [r * 0.4, h * 0.94], [r * 0.2, h * 0.985], [r * 0.2, h * 1.03], [r * 0.12, h * 1.03], [0, h * 0.99]], 12, x, z)), mud, { soft: 58, grad: [0.76, 1.08, 0, h * k] });
     // Faixa caiada perto do chão e a boca de encher com a tampa de madeira.
     add(put(lathe([[r * 1.012, h * 0.27], [r * 1.02, h * 0.3], [r * 1.006, h * 0.33]], 12, x, z)), c.wall, { soft: 70 });
     add(put(P.box(r * 0.5, r * 0.62, 0.004, x, 0.006, z + r * 1.0)), tone(c.wall, 0.72));
@@ -41,8 +43,9 @@ function clay(P: Prims, c: OficioColors, k: number) {
     add(put(P.box(r * 0.3, r * 0.3, 0.004, x, h * 0.62, z + r * 0.86)), c.wood);
   }
   // Escada maciça encostada no maior, em quatro degraus.
-  for (let i = 0; i < 4; i++) add(P.box(0.016, 0.014 * (i + 1), 0.0105, -0.068 + i * 0.0085, 0, 0.018).scale(k, k, k), tone(mud, 0.92 + i * 0.03));
-  for (const [x, z, s] of [[0.006, 0.04, 1], [0.019, 0.043, 0.8], [0.062, 0.035, 0.9]] as const) {
+  for (let i = 0; i < 4; i++) add(P.box(0.016, 0.014 * (i + 1) + SINK, 0.0105, -0.068 + i * 0.0085, -SINK, 0.018).scale(k, k, k), tone(mud, 0.92 + i * 0.03));
+  // Na beira da via os potes ficam ao lado, na altura do centro: na frente o chão já desce.
+  for (const [x, z, s] of k === 1 ? [[0.0765, -0.006, 1], [0.076, 0.009, 0.8]] : [[0.006, 0.04, 1], [0.019, 0.043, 0.8], [0.062, 0.035, 0.9]]) {
     add(lathe([[0.0026, 0], [0.0062, 0.005], [0.0066, 0.0095], [0.0036, 0.014], [0.0042, 0.0165], [0.0022, 0.0165], [0, 0.0155]], 8).scale(s, s, s).translate(x, 0, z).scale(k, k, k), '#b0714a', { soft: 60 });
   }
   return done();
@@ -51,7 +54,7 @@ function clay(P: Prims, c: OficioColors, k: number) {
 /** Espigueiro da Nova Inglaterra: paredes de ripas que abrem para cima, o milho à vista, os pés de pedra e o telhado de tabuinha. */
 function cornCrib(P: Prims, c: OficioColors) {
   const { add, done } = bench(P), X = 0.02, L = 0.108, Y = 0.022, H = 0.062, wood = '#8d8378';
-  for (const x of [-1, 0, 1]) for (const z of [-1, 1]) add(P.cyl(0.0052, 0.0044, Y, 6, X + x * 0.046, 0, z * 0.015), c.stone);
+  for (const x of [-1, 0, 1]) for (const z of [-1, 1]) add(P.cyl(0.0052, 0.0044, Y + SINK, 6, X + x * 0.046, -SINK, z * 0.015), c.stone);
   add(P.box(L, 0.005, 0.042, X, Y, 0), wood);
   // O milho, um palmo para dentro das ripas.
   add(P.box(L - 0.01, H - 0.012, 0.034, X, Y + 0.005, 0), CORN, { grad: [0.8, 1.06, Y, Y + H] });
@@ -67,8 +70,8 @@ function cornCrib(P: Prims, c: OficioColors) {
   add(P.box(0.003, 0.044, 0.014, X + L / 2 + 0.003, Y + 0.006, 0), c.door);
   gabled(add, P, 0.074, 0.032, L + 0.02, Y + H, X, 0, true, '#7b736b', wood);
   // Cesto de espigas ao pé.
-  add(lathe([[0.007, 0], [0.0098, 0.0105], [0.0085, 0.0112], [0, 0.0125]], 9, 0.056, 0.047), '#a8804e', { soft: 40 });
-  add(lathe([[0.0082, 0.0108], [0.005, 0.0145], [0, 0.0155]], 7, 0.056, 0.047), CORN, { soft: 60 });
+  add(lathe([[0.007, 0], [0.0098, 0.0105], [0.0085, 0.0112], [0, 0.0125]], 9, -0.055, 0), '#a8804e', { soft: 40 });
+  add(lathe([[0.0082, 0.0108], [0.005, 0.0145], [0, 0.0155]], 7, -0.055, 0), CORN, { soft: 60 });
   return done();
 }
 
@@ -76,7 +79,7 @@ function cornCrib(P: Prims, c: OficioColors) {
 function raised(P: Prims, c: OficioColors) {
   const { add, done } = bench(P), X = 0.022, W = 0.088, D = 0.052, Y = 0.036, H = 0.056;
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
-    add(P.cyl(0.0042, 0.006, Y - 0.007, 6, X + x * 0.036, 0, z * 0.02), c.wood, { grad: [0.72, 1.08, 0, Y] });
+    add(P.cyl(0.0042, 0.006, Y - 0.007 + SINK, 6, X + x * 0.036, -SINK, z * 0.02), c.wood, { grad: [0.72, 1.08, 0, Y] });
     add(P.cyl(0.0098, 0.0086, 0.004, 8, X + x * 0.036, Y - 0.007, z * 0.02), c.stone);
   }
   add(P.box(W + 0.012, 0.005, D + 0.018, X, Y - 0.003, 0.004), c.wood);
@@ -87,10 +90,10 @@ function raised(P: Prims, c: OficioColors) {
   add(P.box(0.02, 0.036, 0.003, X, Y + 0.002, D / 2 + 0.0022), tone(c.wood, 0.66));
   add(P.box(0.0155, 0.032, 0.0025, X, Y + 0.002, D / 2 + 0.0038), c.door);
   gabled(add, P, D + 0.044, 0.038, W + 0.034, Y + H, X, 0.002, true, c.roof, tone(c.wood, 0.9));
-  for (const s of [-1, 1]) add(P.strut([X + s * 0.007, 0, 0.058], [X + s * 0.007, Y, 0.034], 0.0026), c.wood);
-  for (const t of [0.22, 0.5, 0.78]) add(P.box(0.0145, 0.002, 0.004, X, Y * t, 0.058 - 0.024 * t), PALE);
-  // Sacos encostados num dos pés.
-  for (const [x, r] of [[-0.036, 0.0085], [-0.0215, 0.0072]] as const) add(lathe([[r * 0.8, 0], [r, r * 0.6], [r * 0.86, r * 1.5], [r * 0.3, r * 1.9], [r * 0.42, r * 2.15], [0, r * 2.1]], 8, x, 0.038), '#d8c7a0', { soft: 60 });
+  for (const s of [-1, 1]) add(P.strut([X + s * 0.007, -SINK, 0.061], [X + s * 0.007, Y, 0.037], 0.0026), c.wood);
+  for (const t of [-0.6, -0.33, -0.06, 0.22, 0.5, 0.78]) add(P.box(0.0145, 0.002, 0.004, X, Y * t, 0.049 - 0.012 * t), PALE);
+  // Sacos ao lado, na altura do centro.
+  for (const [x, z, r] of [[-0.047, 0.006, 0.0085], [-0.046, -0.0105, 0.0072]] as const) add(lathe([[r * 0.8, 0], [r, r * 0.6], [r * 0.86, r * 1.5], [r * 0.3, r * 1.9], [r * 0.42, r * 2.15], [0, r * 2.1]], 8, x, z), '#d8c7a0', { soft: 60 });
   return done();
 }
 
