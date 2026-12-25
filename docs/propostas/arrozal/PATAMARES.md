@@ -21,6 +21,9 @@ O que era ruim nos patamares de antes: cada parcela subia sozinha, numa laje com
 
 ## Conferência
 
-- `tests/arrozal-steps.ts`: partidas de Clássico, Zen, Relevo e Terra. De 366 peças de arroz, 107 têm degraus. Em 13 mil pontos de divisa a emenda abre no máximo 0,002 (a peça tem 2 de ponta a ponta); 14 pontos em quinas do Relevo já não casavam antes e ficam de fora dessa conta. Dos 12,5 mil pés de arroz em patamares, 13 caem no barranco (0,1%). Nenhum degrau fica fora de campo largo.
+- `tests/arrozal-steps.ts`: partidas de Clássico, Zen, Relevo e Terra. De 366 peças de arroz, 107 têm degraus. Em 13 mil pontos de divisa a emenda abre no máximo 0,002 (a peça tem 2 de ponta a ponta); 14 pontos em quinas do Relevo já não casavam antes e ficam de fora dessa conta. Dos 12,5 mil pés de arroz em patamares, 13 caem no barranco (0,1%). Nenhum degrau fica fora de campo largo; o arroz fica sobre o campo pintado (91 de 19,3 mil pés na margem ficam fora) e a malha não abre entre os setores da peça.
 - Custo (Oriente, 70 peças, Alta, WebGL2 por software): 123 chamadas de desenho com e sem; 344 mil triângulos nos dois. Nada medido na RTX 3060: a linha `arrozal=plano` está no roteiro.
+- Montar a peça com degraus leva cerca de 8 ms contra 5 ms sem eles (medida grosseira em Node, média de 106 peças).
+- `?arrozal=plano` não é ponto a ponto o campo de antes: na faixa estreita da margem do talhão, a taipa do plano some um pouco mais cedo.
+- Já existia e fica para depois: a faixa azul em volta do lago numa peça de arroz.
 - Pranchas: [antes e depois](patamares-antes-depois.jpg) e [de perto](patamares-perto.jpg).

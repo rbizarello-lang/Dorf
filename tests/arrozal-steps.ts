@@ -1,6 +1,6 @@
 // Arrozal em patamares (`Theme.paddyFields.steps`): em partidas de verdade, montadas como o jogo monta (`TileContext`), confere que a curva de
 // nível atravessa a emenda (a mesma cota desenhada e a mesma força dos degraus dos dois lados e nos três do canto), que só o arroz ganha
-// degraus, que nada se planta no barranco, que o piso do patamar é mesmo plano e que, sem `steps`, a peça é a de antes.
+// degraus, que nada se planta no barranco, que o arroz está sobre o campo pintado, que a malha não abre nos raios da peça e que, sem `steps`, não há degrau.
 import assert from 'node:assert/strict';
 import { DEFAULT_RULES, type Placed, type Rules } from '../src/core/board';
 import { Game } from '../src/core/game';
@@ -41,8 +41,24 @@ const context = (theme: Theme, g: Game, seed: number, piece: boolean) => new Til
   flows: new Map(), widths: new Map(), nbWant: new Map(), spanSig: () => '',
 } as unknown as ConstructorParameters<typeof TileContext>[0]);
 
+const smooth: Theme = { ...oriental, paddyFields: { ...oriental.paddyFields!, steps: undefined } };
+
 /** Inclinação de parede de barranco e a folga da emenda. */
 const WALL = 1.5, SEAM = 0.004;
+/** O peso de lavoura no chão desenhado de cima, no ponto (x, z) da peça: 0,6 ou mais no miolo do campo. */
+const cropAt = (t: TileBuild, x: number, z: number) => {
+  let y = -Infinity, crop = 0;
+  for (let i = 0; i < t.pos.length; i += 9) {
+    const ax = t.pos[i], az = t.pos[i + 2], bx = t.pos[i + 3] - ax, bz = t.pos[i + 5] - az, cx = t.pos[i + 6] - ax, cz = t.pos[i + 8] - az, d = bx * cz - bz * cx;
+    if (Math.abs(d) < 1e-10) continue;
+    const u = ((x - ax) * cz - (z - az) * cx) / d, v = (bx * (z - az) - bz * (x - ax)) / d;
+    if (u < 0 || v < 0 || u + v > 1) continue;
+    const h = t.pos[i + 1] * (1 - u - v) + t.pos[i + 4] * u + t.pos[i + 7] * v, s = (i / 3) * 4 + 2;
+    if (h > y) (y = h), (crop = t.splat[s] * (1 - u - v) + t.splat[s + 4] * u + t.splat[s + 8] * v);
+  }
+  return crop;
+};
+let bare = 0, sown = 0, rays = 0;
 let seams = 0, points = 0, corners = 0, plants = 0, steep = 0, worst = 0, loose = 0;
 const rows: string[] = [];
 for (const mode of ['classico', 'zen', 'relevo', 'terra'] as ModeId[]) {
@@ -58,7 +74,7 @@ for (const mode of ['classico', 'zen', 'relevo', 'terra'] as ModeId[]) {
       while (g.discardIfStuck());
     }
     setMagra(mode === 'relevo' || mode === 'terra');
-    const ctx = context(oriental, g, seed, !!rules.relief);
+    const ctx = context(oriental, g, seed, !!rules.relief), flat = context(smooth, g, seed, !!rules.relief);
     const built = new Map<Placed, { tile: TileBuild; plain: TileBuild; steps: ReturnType<TileContext['hillFor']>['steps']; y: number }>();
     for (const p of g.board.list) {
       if (!riceField(oriental, p.def)) continue;
@@ -69,7 +85,28 @@ for (const mode of ['classico', 'zen', 'relevo', 'terra'] as ModeId[]) {
       built.set(p, { tile, plain, steps: opts.steps, y: ctx.heightOf(p.q, p.r) });
       rice++;
       const where = `${mode} semente ${seed} ${p.q},${p.r}`;
-      if (tile.stepped?.includes(true)) stepped++;
+      if (tile.stepped?.includes(true)) {
+        stepped++;
+        // A assinatura guarda os degraus: sem isso a vizinha não seria refeita quando a emenda muda.
+        assert.notEqual(ctx.hillSig(p.def, p, g.board), flat.hillSig(p.def, p, g.board), `${where}: os degraus não estão na assinatura`);
+        // No raio entre dois setores a cota é uma só e o campo não acaba numa reta: o arroz está sempre sobre o campo pintado.
+        for (let k = 0; k < 6; k++) {
+          const [cx, cz] = corner(k), field = p.def.edges[k] === T.Field && p.def.edges[(k + 5) % 6] === T.Field;
+          /** A diferença de `f` entre os dois lados do raio, a `e` dele. */
+          const across = (f: (x: number, z: number) => number, r: number, e: number) => Math.abs(f(cx * r - cz * e, cz * r + cx * e) - f(cx * r + cz * e, cz * r - cx * e));
+          let cut = 0;
+          for (let r = 0.1; r < 0.97; r += 0.03) {
+            const open = (t: TileBuild) => across((x, z) => t.hill!.at(x, z), r, 1e-5), jump = (t: TileBuild) => across((x, z) => cropAt(t, x, z), r, 0.002);
+            assert(open(tile) < open(plain) + 0.002, `${where}: a malha abre no raio ${k}`);
+            if (field && jump(tile) > jump(plain) + 0.2) cut++;
+          }
+          rays = Math.max(rays, cut);
+        }
+        for (const d of tile.decos) if (d.key.startsWith('crop:rice')) {
+          sown++;
+          if (cropAt(tile, d.x, d.z) < 0.3) bare++;
+        }
+      }
       // Só em campo largo: a borda com degraus fica num trecho de três ou mais bordas de lavoura seguidas, ou de duas que seguem noutras duas da vizinha.
       const ring = (edges: readonly T[]) => edges.map((t) => (t === T.Field ? 'c' : '.')).join('').repeat(3), around = ring(p.edges);
       tile.stepped?.forEach((on, i) => {
@@ -114,6 +151,9 @@ for (const mode of ['classico', 'zen', 'relevo', 'terra'] as ModeId[]) {
   rows.push(`${mode}: ${stepped} de ${rice} peças de arroz com degraus`);
 }
 console.log(rows.join('\n'));
+assert(bare / sown < 0.01, `${bare} de ${sown} pés de arroz fora do campo pintado`);
+assert(rays < 7, `a pintura do campo acaba numa reta: ${rays} de 29 pontos de um raio da peça`);
+console.log(`${bare} de ${sown} pés de arroz fora do campo pintado; no máximo ${rays} de 29 pontos de um raio com salto na pintura`);
 assert(seams > 40 && corners > 20 && plants > 5000, `poucos patamares para o teste valer (${seams} divisas, ${corners} cantos, ${plants} pés)`);
 assert(loose < points * 0.005, `${loose} pontos em que a encosta lisa não casa`);
 assert(steep / plants < 0.01, `${steep} de ${plants} pés de arroz no barranco`);

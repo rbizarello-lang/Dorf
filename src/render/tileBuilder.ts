@@ -5,7 +5,7 @@ import { RAIL_GAUGE } from './kits/veiculos';
 import { spaceHerd, penHerd } from './kits/dairyCow';
 import * as THREE from 'three/webgpu';
 import { corner as corner0, edgeMid as edgeMid0, INR } from '../core/hex';
-import { hillFlat, hillHeight, hillRiser, stepStrength, type HillProfile, type StepSeams } from '../core/hills';
+import { hillFlat, hillHeight, hillRiser, STEP_SEAM, stepStrength, type HillProfile, type StepSeams } from '../core/hills';
 import { onPaddyBank, PADDY_SHAPE } from './villageTerraces';
 import { TIER_MAX } from '../core/settled';
 import { HillSurface } from './hillSurface';
@@ -2349,8 +2349,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const inset = smooth(0, 0.26, edgeDist(side, x, z));
     return seam + (own - seam) * inset;
   };
-  // Os setores com degraus de verdade: neles o campo é pintado na própria malha recortada, sem os decalques das células.
-  const stepped = edges.map((_, side) => {
+  const stepIn = edges.map((_, side) => {
     if (!wideField?.[side]) return false;
     // Divisa com qualquer força de degrau: a vizinha a recorta também, por mais fraca que seja.
     if (opts.steps!.edges[side] || opts.steps!.corners[side] || opts.steps!.corners[(side + 1) % 6]) return true;
@@ -2358,9 +2357,17 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (let a = 0; a <= N; a++) for (let b = 0; b <= N - a; b++) if (paddyStrength(side, (a * ax + b * bx) / N, (a * az + b * bz) / N) > 0.35) return true;
     return false;
   });
+  // Neles o campo é pintado na própria malha recortada, sem os decalques das células. Vale o trecho inteiro de lavoura: as células atravessam
+  // os setores, e com só um deles pintado o alagado acabava numa reta do centro ao canto.
+  const stepped = edges.map((t, side) => {
+    if (t !== T.Field) return false;
+    for (let k = 0; k < 6 && edges[(side + k) % 6] === T.Field; k++) if (stepIn[(side + k) % 6]) return true;
+    for (let k = 1; k < 6 && edges[(side + 6 - k) % 6] === T.Field; k++) if (stepIn[(side + 6 - k) % 6]) return true;
+    return false;
+  });
   if (hill) hill.stepped = stepped.includes(true);
   /** A divisa com o outro arrozal é toda em degraus. */
-  const stepSeam = (side: number) => stepped[side] && opts.steps!.edges[side] > 0.5;
+  const stepSeam = (side: number) => stepped[side] && opts.steps!.edges[side] > STEP_SEAM;
   const bankC = stepC && tc(stepC.bank), bankGrass = stepC && tc(stepC.grass), bundC = stepC && tc(stepC.bund);
   // Arrimos seguem a cota da encosta. Na faixa da emenda e perto do leito ou da via vale o perfil original.
   const terraceStrength = (side: number, x: number, z: number, rise: number) => {
@@ -2591,8 +2598,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (edges[i] !== T.Forest) v.c.lerp(tc(theme.side), 0.3 * riser);
           else if (rise > 0.3) v.c.lerp(tc(theme.rock), Math.min(0.1, (rise - 0.3) * 0.5));
         }
-        // Patamares: o peso de lavoura do miolo das células (0,6) mais a marca do degrau, que tira dali a grade de taipas do plano.
-        if (stepped[i]) v.s = [v.s[0], v.s[1], v.s[2] + (0.6 + 0.08 * v.strength - v.s[2]) * inPaddy(x, z), v.s[3]];
+        // Patamares: o peso de lavoura do miolo das células (0,6) mais a marca do degrau, que tira dali a grade de taipas do plano. A célula
+        // da margem passa um pouco para o setor do outro terreno, e a pintura vai com ela pela mesma conta: não há reta no raio.
+        const paddy = stepped[i] ? i : edges[i] === T.Field ? -1 : [(i + 5) % 6, (i + 1) % 6].find((j) => stepped[j]) ?? -1;
+        const wet = paddy < 0 ? 0 : inPaddy(x, z);
+        if (wet) {
+          v.c.lerp(groundCols[paddy], wet);
+          v.s = [v.s[0] * (1 - wet), v.s[1] * (1 - wet), v.s[2] + (0.6 + 0.08 * v.strength - v.s[2]) * wet, v.s[3] * (1 - wet)];
+        }
         vs.set(k, v);
       }
       return v;

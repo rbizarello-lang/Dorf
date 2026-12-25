@@ -273,6 +273,9 @@ export function fieldRuns(edges: readonly T[]): number[] {
   });
 }
 
+/** Acima desta força a divisa inteira entre dois arrozais é em degraus: sem comporta, com a água vertendo de um ao outro. */
+export const STEP_SEAM = 0.5;
+
 /** Força dos patamares do arrozal na divisa da peça (orientação de origem): o meio de cada borda e cada canto (o `k` abre a borda `k`). */
 export interface StepSeams {
   /** Setores com campo que chegue para os degraus: num retalho pequeno, um degrau solto lê como caco no chão. */
