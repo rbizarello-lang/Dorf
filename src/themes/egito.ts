@@ -235,6 +235,8 @@ export const egito: Theme = {
   weather: { kind: 'dust', colors: ['#e8cf9a', '#d9b874'], density: 0.55 },
   ownWeather: { kind: 'sand' },
   sparkle: '#fff2b8',
+  // As fitas de linho dos mastros do pilone.
+  flag: { cut: 'fitas', field: '#b5432e', colors: ['#f3ead2'] },
   ui: { accent: '#88580e', panel: '#fbf5e6', ink: '#3a2a14', soft: '#7d6640', frame: 'papiro', emblem: 'sol', thread: '#1f4e8c' },
   // Pacote de arte (A1, `?arte`): a receita dos temas secos (proposta 6): o deserto em volta mais escuro, sem tabela de cor.
   art: { land: 0.75, lutK: 0, shadow: [0.09, 0.14, 0.32] },

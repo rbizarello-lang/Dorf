@@ -225,6 +225,8 @@ export const inverno: Theme = {
   weather: { kind: 'snow', colors: ['#ffffff', '#e8f0fb'], density: 1.0 },
   ownWeather: { kind: 'blizzard' },
   sparkle: '#ffffff',
+  // Rabo de andorinha com a cruz nórdica; nos telhados, a grimpa dourada.
+  flag: { cut: 'nordica', field: '#a8322e', colors: ['#f4f1e8'], roof: 'grimpa' },
   ui: { accent: '#9a3b2e', panel: '#f7fafd', ink: '#1f2a36', soft: '#5f6f80', frame: 'madeira', emblem: 'corvo', thread: '#dfe8f0' },
   // Pacote de arte (A1, `?arte`): sobre a neve a tabela pesa menos e o reflexo das nuvens no mar quase some (o júri cego viu neve
   // estourada e brilho demais na água); o mar fica tão escuro quanto o dos outros temas de mar.

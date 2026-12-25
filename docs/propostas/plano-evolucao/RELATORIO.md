@@ -34,5 +34,5 @@ Pranchas: `pranchas/kits.jpg` (os kits), `pranchas/estacao.jpg` e `pranchas/paio
 - **Medir na placa antes de decidir:** ramos condicionais nos shaders, sombra com menos amostras, passe de nuvens, mapa do chão parcial.
 - **Bandeiras:** medidas em 25/12, desligadas no código; resultado em `docs/propostas/regras/BANDEIRAS.md`, decisão do Roger.
 - **Medir no laboratório e decidir com o Roger:** peça com rio e estrada, peças especiais novas.
-- **Flâmulas da última era** (`src/themes/progress.ts`): ainda saem em sete dos nove temas, inclusive Egito, Oriente e Brasil. A avaliação de 25/12 as deu como resolvidas por engano.
+- ✓ **Flâmulas da última era** (`src/themes/progress.ts`): saíam em sete dos nove temas, inclusive Egito, Oriente e Brasil. Resolvido em 25/12 com a bandeira de cada época (`docs/propostas/bandeiras/RELATORIO.md`): só os Alpes têm pano no telhado.
 - **Vídeo com som** e nos formatos 9:16 e 1:1.

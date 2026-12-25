@@ -68,7 +68,10 @@ export function housesAtEra(theme: Theme, era: number): HouseKind[] {
     const out: HouseKind = { ...k, body, roof: roofOf(k), trim: k.trim ?? theme.landmarkColors[2], trimStyle };
     if (era >= 3) {
       out.bright = 1.5;
-      if ((body === 'tall' || body === 'sobrado') && theme.pennants !== false) out.pennant = theme.ui.accent;
+      const tall = body === 'tall' || body === 'sobrado', { flag } = theme;
+      if (tall && flag?.roof === 'pano') (out.pennant = flag.field), (out.flag = flag);
+      else if (tall && flag) out.vane = flag.roof === 'grimpa';
+      else if (tall && theme.pennants !== false) out.pennant = theme.ui.accent;
     }
     return out;
   });

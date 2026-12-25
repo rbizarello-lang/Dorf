@@ -3,7 +3,7 @@
 // marcos, nas camisas dos aldeões e nas bandeiras dos barcos. Tudo validado contra listas
 // fixas antes de usar (o que vem do localStorage pode ser qualquer coisa).
 
-import type { EmblemId, Theme } from '../themes/types';
+import type { EmblemId, FlagStyle, Theme } from '../themes/types';
 import { EMBLEM_SVG } from './frames';
 
 /** Paleta própria, sem as 8 cores puras de outros jogos. */
@@ -70,10 +70,35 @@ export function houseHex(house: string | null, extra: readonly Unlocked[] = []):
   return Object.hasOwn(HOUSE_COLORS, house) ? HOUSE_COLORS[house as HouseColor].hex : (extra.find((c) => c.id === house)?.hex ?? null);
 }
 
+/** Distância entre duas cores como o olho a vê (a média ponderada em vermelho): 0 = iguais, ~765 = preto e branco. */
+export function colorGap(a: string, b: string) {
+  const [r, g, l] = [16, 8, 0].map((s) => (parseInt(a.slice(1), 16) >> s) & 255), [r2, g2, l2] = [16, 8, 0].map((s) => (parseInt(b.slice(1), 16) >> s) & 255);
+  const m = (r + r2) / 512;
+  return Math.sqrt((2 + m) * (r - r2) ** 2 + 4 * (g - g2) ** 2 + (3 - m) * (l - l2) ** 2);
+}
+
+/** Abaixo disto o desenho da bandeira some no campo. */
+export const FLAG_GAP = 150;
+
+/**
+ * A bandeira com o campo na cor da casa: a cor do desenho que sumiria nele vira a que mais se separa do campo e das outras cores do desenho,
+ * entre a do campo de antes, linho, ouro e azul escuro.
+ */
+function redye(flag: FlagStyle, field: string): FlagStyle {
+  const colors = [...flag.colors];
+  colors.forEach((c, i) => {
+    if (colorGap(c, field) >= FLAG_GAP) return;
+    const apart = (k: string) => Math.min(colorGap(k, field), ...colors.filter((_, j) => j !== i).map((o) => colorGap(k, o)));
+    const all = [flag.field, '#f4efe2', '#e0b04a', '#2c3347'];
+    colors[i] = all.find((k) => apart(k) >= FLAG_GAP) ?? all.reduce((x, y) => (apart(y) > apart(x) ? y : x));
+  });
+  return { ...flag, field, colors };
+}
+
 /** O tema com a cor da casa no lugar do destaque (sem cor escolhida, o tema fica como é). */
 export function dress(t: Theme, house: string | null, extra: readonly Unlocked[] = []): Theme {
   const hex = houseHex(house, extra);
-  return hex ? { ...t, ui: { ...t.ui, accent: hex } } : t;
+  return hex ? { ...t, ui: { ...t.ui, accent: hex }, flag: t.flag && redye(t.flag, hex) } : t;
 }
 
 const SHIELD = 'M2 2 H38 V24 C38 36 28 43 20 46 C12 43 2 36 2 24 Z';

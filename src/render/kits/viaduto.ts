@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { VIADUCT as VIA_PLAN, type ViaductPlan } from '../../core/wonderSpan';
 import type { KPart, Prims } from './inverno';
+import { stillCloth } from './bandeiras';
+import type { FlagStyle } from '../../themes/types';
 import { block, loft, sculpt, type SPart, type V3 } from './escultura';
 import { prism } from './cidade';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -146,7 +148,7 @@ const count = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attribut
  * Monta o viaduto no mundo, com a origem em (`ox`, `oz`) (o meio do canteiro). `ground` é a altura do chão desenhado; `side` é o lado
  * da estação (1 ou -1, à esquerda ou à direita de quem vai para o túnel). Cores: [pedra, lastro e parapeito, vagões], a rocha e a janela.
  */
-export function viaductGeometry(P: Prims, plan: ViaductPlan, deck: ViaductDeck, ground: (x: number, z: number) => number, ox: number, oz: number, side: 1 | -1, [stone, bed]: [string, string, string], rock: Col, win: Col, peak: THREE.BufferGeometry | null = null): ViaductGeo {
+export function viaductGeometry(P: Prims, plan: ViaductPlan, deck: ViaductDeck, ground: (x: number, z: number) => number, ox: number, oz: number, side: 1 | -1, [stone, bed]: [string, string, string], rock: Col, win: Col, peak: THREE.BufferGeometry | null = null, banner?: FlagStyle): ViaductGeo {
   const L = plan.len;
   /** Ponto do mundo em `s`, deslocado `off` para a esquerda da via, já na origem da malha. */
   const pt = (s: number, off = 0): [number, number] => {
@@ -523,7 +525,8 @@ export function viaductGeometry(P: Prims, plan: ViaductPlan, deck: ViaductDeck, 
   const addR = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => crown.push({ geo, color, ...extra });
   const flag = (x: number, y: number, z: number, h: number, ry: number) => {
     addR(P.cyl(0.0022, 0.003, h, 5, x, y, z), '#e6dfcf');
-    addR(P.box(0.03, 0.02, 0.002, 0.015, h - 0.024, 0).rotateY(ry).translate(x, y, z), '#ffffff', { tint: 1 });
+    if (!banner) return addR(P.box(0.03, 0.02, 0.002, 0.015, h - 0.024, 0).rotateY(ry).translate(x, y, z), '#ffffff', { tint: 1 });
+    for (const p of stillCloth(banner, 0.034, 0.022, h - 0.014, ry)) addR(p.geo.translate(x, y, z), p.color, { tint: p.tint });
   };
   {
     const [ax, az] = pt(back + 0.06, -side * (T - 0.02)), [bx, bz] = pt(plan.start - 0.02, -side * (T - 0.02));
