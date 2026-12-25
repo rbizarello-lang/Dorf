@@ -514,7 +514,6 @@ export type StoreStyle = 'hooiberg' | 'barro' | 'espigueiro' | 'paiol';
 export type HiveStyle = 'palha' | 'tronco' | 'tubos';
 /** O que anda pela linha: trem, carroça, caravana de animais, maglev. */
 export type VehicleKind = 'steam' | 'cart' | 'caravan' | 'maglev' | 'oxcart' | 'sled';
-/** O trem de cada ferrovia (`Theme.railway`, `kits/trens.ts`): a bitolinha do Oeste de Minas, a linha métrica de Nice a Digne e o trem dos anos 1840 e 1850 da Nova Inglaterra. */
 /**
  * O corte da bandeira (`kits/bandeiras.ts`): `faixas` três listras deitadas (a do Príncipe, na República holandesa); `fitas` duas fitas de
  * linho compridas (os mastros do pilone); `nobori` o pano estreito que pende de uma vara, com o brasão num círculo; `divino` a bandeira da
@@ -531,6 +530,7 @@ export interface FlagStyle {
   /** O que vai na cumeeira dos sobrados da última era: a bandeira, a grimpa (cata-vento de metal) ou, sem o campo, nada. */
   roof?: 'pano' | 'grimpa';
 }
+/** O trem de cada ferrovia (`Theme.railway`, `kits/trens.ts`): a bitolinha do Oeste de Minas, a linha métrica de Nice a Digne e o trem dos anos 1840 e 1850 da Nova Inglaterra. */
 export type TrainStyle = 'mineira' | 'pinhas' | 'ianque';
 /** Estrutura construída quando vila encosta em plantação. */
 type MillStyle =

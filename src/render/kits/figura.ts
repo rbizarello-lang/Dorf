@@ -190,11 +190,11 @@ export class Figure {
   /** Bandeira ao vento, presa em (x, y, z) e solta para -x: leva a cor da instância e o peso de tremular (`tint` acima de 1). */
   flag(x: number, y: number, z: number, w: number, h: number) {
     if (this.banner && !this.far) {
-      for (const p of clothParts(this.banner, w * 1.15, h * 1.2, y + h / 2, this.pick(2, 3, 6))) {
+      // O peso de `flap.ts` é o de um pano na escala da peça; aqui a medida é o milésimo, e a ponta vale 1.
+      for (const p of clothParts(this.banner, w * 1.15, h * 1.2, y + h / 2, this.pick(2, 3, 6), (t) => Math.min(0.999, Math.max(0, t) ** 1.4))) {
         const at = this.tin.length, flap = p.geo.attributes.flap?.array;
         this.add(p.geo.rotateY(Math.PI).translate(x, 0, z), p.color, { tint: p.tint });
-        // O peso de `flap.ts` é o de um pano na escala da peça; aqui a medida é o milésimo, e a ponta vale 1.
-        if (flap) for (let i = 0; i < flap.length; i++) this.tin[at + i] = p.tint ? 1 + this.sway(x, at + i, w) : -this.sway(x, at + i, w);
+        if (flap) for (let i = 0; i < flap.length; i++) this.tin[at + i] = p.tint ? 1 + flap[i] : -flap[i];
       }
       return this;
     }
@@ -205,11 +205,6 @@ export class Figure {
     }
     for (let i = from; i < this.tin.length; i++) this.tin[i] = 1 + ((x - this.pos[i * 3]) / w) ** 1.4;
     return this;
-  }
-
-  /** Quanto o vértice `i` do pano tremula: 0 no mastro (em `x`), 1 na ponta. */
-  private sway(x: number, i: number, w: number) {
-    return Math.min(0.999, Math.max(0, (x - this.pos[i * 3]) / (w * 1.15)) ** 1.4);
   }
 
   /** Vela enfunada: quatro cantos (de baixo atrás, de baixo à frente, de cima à frente, de cima atrás) e a barriga em `z`. */
