@@ -414,6 +414,11 @@ export class WalkGrid {
     return pts;
   }
 
+  /** A via daqui é de trilho. */
+  get rails() {
+    return this.g.rails;
+  }
+
   /** Quanto da altura da via vale no ponto: 1 no leito, 0 fora dele. */
   onRoad(x: number, z: number): number {
     if (!this.roadSeg.length) return 0;

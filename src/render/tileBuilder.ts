@@ -163,7 +163,7 @@ const EGG_HULL = 0.068;
 const EGG_STEP = 0.045;
 const EGG_PLANT = /^(crop:|grass|flower|bush|reed)/;
 /** Monumento (`size` no efeito 'kit'): o que é construção e ele não pode cobrir; o que é solto e sai do chão dele; e o quanto ele encolhe, no máximo, para caber. */
-const EGG_SOLID = /^(wall:|well|landmark|station|terminus|special:|mill|silo|gate:|bridge|pier|site:|peak|hill|shaduf|apiary|egg:|icecamp|icehole|moored|mine|ore)/;
+const EGG_SOLID = /^(wall:|well|landmark|station|terminus|depot|special:|mill|silo|gate:|bridge|pier|site:|peak|hill|shaduf|apiary|egg:|icecamp|icehole|moored|mine|ore)/;
 // A mureta do quintal da casa (rodada 2 do visual) é solta: sem isso ela atravessava o lavadouro no quintal da casa da
 // margem. Ela é comprida (esticada em x), então sai pela ponta mais perto, não pelo centro; o disco de grama do quintal fica.
 const EGG_LOOSE = /^(rock|stump|berry|logs|ground:|animal|fauna:|lily|fence|mureta)/;
@@ -355,6 +355,8 @@ export interface TileBuild {
   streets: V2[][];
   /** Caminho de sirga (`BuildOpts.tow`), da borda `a` à borda `b`, como as ruas: na orientação de origem e sem o encaixe fluido. */
   towpath?: { a: number; pts: V2[] };
+  /** A estrada saiu de trilho (`BuildOpts.railway`). */
+  railway?: boolean;
   /** Pontos de onde sai fumaça de chaminé, de `CHIM` em `CHIM`: x, y, z, o tipo de casa e quanto da altura é da casa (a era só muda essa parte: `Lib.chimTop`). */
   chimneys: number[];
   /**
@@ -432,6 +434,8 @@ export interface BuildOpts {
   nbWater?: readonly NbWater[];
   /** Caminho de sirga (`Theme.towboat`, `core/towpath.ts`): a margem do rio perde as árvores e ganha a terra batida do cavalo da barca. */
   tow?: TowTrack;
+  /** A estrada desta peça já é ferrovia (`Theme.railway`, `core/railway.ts`). */
+  railway?: boolean;
   /** 1 = densidade total de plantas e capim; menor em qualidade baixa. */
   detail: number;
   /** Interações nas bordas (setor na orientação de origem). */
@@ -2780,9 +2784,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   /** O leito das outras vias, que sobe com uma folga só: com uma por triângulo ele cobria os sulcos e as pedras nos trechos de morro. */
   const bedSpans: [number, number][] = [];
   if (road.idx.length) {
-    const bed = tc(theme.roadBed);
-    const det = tc(theme.roadDetail);
-    const sleeper = tc(theme.sleeper);
+    // A ferrovia que chegou (`Theme.railway`): o trilho no lugar da estrada, no mesmo traçado.
+    const iron = opts.railway ? theme.railway : undefined, via = iron ? 'rail' : theme.road;
+    const bed = tc(iron?.bed ?? theme.roadBed);
+    const det = tc(iron?.rail ?? theme.roadDetail);
+    const sleeper = tc(iron?.sleeper ?? theme.sleeper);
     const sr = mulberry32((seed ^ 0x57e95) >>> 0);
     /** O caminho deslocado de `off` para o lado. */
     const side = (pts: V2[], off: number) =>
@@ -2797,22 +2803,30 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
         return [q[0] - ((b[1] - a[1]) / l) * off, q[1] + ((b[0] - a[0]) / l) * off] as V2;
       });
+    /** Onde fica cada paralelepípedo da estrada de pedra. */
+    const stones = (pts: V2[], put: (x: number, z: number, tx: number, tz: number) => void) =>
+      alongPath(pts, 0.012, 0.032, (cx, cz, tx, tz, k) => {
+        for (const off of [-0.052, -0.017, 0.018, 0.053]) {
+          const o = off + (k % 2 ? 0.017 : 0);
+          if (Math.abs(o) <= 0.07) put(cx - tz * o, cz + tx * o, tx, tz);
+        }
+      });
     for (const p of road.paths) {
       const bedStart = g.pos.length;
-      if (theme.road === 'dirt' && road.paths.length > 1) {
+      if (via === 'dirt' && road.paths.length > 1) {
         // Cruzamento: os ramos se sobrepõem, então os sulcos passam por cima de todos os leitos.
         strip(g, p.pts, p.hw, BED_Y, bed);
         for (const off of [-0.04, 0.04]) strip(g, side(p.pts, off), 0.013, BED_Y + 0.0065, det);
-      } else if (theme.road === 'dirt') {
+      } else if (via === 'dirt') {
         // Terra com dois sulcos, em faixas lado a lado: o sulco pousado sobre o leito sumia nele.
         const cuts = [-p.hw, -0.053, -0.027, 0.027, 0.053, p.hw].map((o) => side(p.pts, o).map(([x, z]) => [x, BED_Y, z] as V3));
         for (let c = 0; c < 5; c++) {
           const l = cuts[c], q = cuts[c + 1], tone = c % 2 ? det : bed;
           for (let k = 0; k < l.length - 1; k++) g.quad(l[k], q[k], q[k + 1], l[k + 1], tone, tone, tone, tone, UP);
         }
-      } else if (theme.road !== 'dike') strip(g, p.pts, p.hw * (theme.road === 'sand' ? 1.15 : 1), BED_Y, bed);
+      } else if (via !== 'dike') strip(g, p.pts, p.hw * (via === 'sand' ? 1.15 : 1), BED_Y, bed);
       bedSpans.push([bedStart, g.pos.length]);
-      if (theme.road === 'rail') {
+      if (via === 'rail') {
         // A bitola é a do trem esculpido: as rodas pousam no topo do trilho.
         const gauge = figures ? RAIL_GAUGE : 0.048, tie = figures ? 0.064 : 0.085;
         alongPath(p.pts, 0.035, 0.07, (cx, cz, tx, tz) => beam(g, [cx - tz * tie, cz + tx * tie], [cx + tz * tie, cz - tx * tie], 0.014, BED_Y, BED_Y + 0.012, sleeper, shade(sleeper, 0.7)));
@@ -2822,7 +2836,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const tx = (b[0] - a[0]) / seg, tz = (b[1] - a[1]) / seg;
           for (const off of [-gauge, gauge]) beam(g, [a[0] - tz * off, a[1] + tx * off], [b[0] - tz * off, b[1] + tx * off], 0.008, BED_Y, BED_Y + 0.026, det, shade(det, 0.6));
         }
-      } else if (theme.road === 'stepstone') {
+        // A estrada de pedra gastava o sorteio da peça nos seus paralelepípedos: gasta igual, para o resto dela não mudar quando o trilho chega.
+        if (iron && theme.road === 'stone') stones(p.pts, () => void (rng(), rng()));
+      } else if (via === 'stepstone') {
         // Caminho de posta: terra batida com lajes de passo (tobiishi) alternadas de um lado e do outro do eixo, cada uma
         // um pouco torta, e tufos de capim na beira. Sem sulcos paralelos nem fileiras de dormentes (não lê como trilho).
         // Gerador à parte: o resto da peça não depende dele.
@@ -2837,17 +2853,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const side = k % 2 ? 1 : -1, o = side * (p.hw * 0.92 + sr() * 0.012);
           D('grass', cx - tz * o, 0, cz + tx * o, sr() * 6, randRange(sr, 0.8, 1.2), shade(tc(pick(sr, theme.grass)), 0.85));
         });
-      } else if (theme.road === 'stone') {
-        alongPath(p.pts, 0.012, 0.032, (cx, cz, tx, tz, k) => {
-          for (const off of [-0.052, -0.017, 0.018, 0.053]) {
-            const o = off + (k % 2 ? 0.017 : 0);
-            if (Math.abs(o) > 0.07) continue;
-            const x = cx - tz * o, z = cz + tx * o;
-            const c = bed.clone().lerp(det, rng() * 0.8);
-            beam(g, [x - tx * 0.013, z - tz * 0.013], [x + tx * 0.013, z + tz * 0.013], 0.014, BED_Y, BED_Y + 0.0065 + rng() * 0.002, c, shade(c, 0.75));
-          }
+      } else if (via === 'stone') {
+        stones(p.pts, (x, z, tx, tz) => {
+          const c = bed.clone().lerp(det, rng() * 0.8);
+          beam(g, [x - tx * 0.013, z - tz * 0.013], [x + tx * 0.013, z + tz * 0.013], 0.014, BED_Y, BED_Y + 0.0065 + rng() * 0.002, c, shade(c, 0.75));
         });
-      } else if (theme.road === 'dike') {
+      } else if (via === 'dike') {
         // Dique: aterro gramado em dois degraus (talude), caminho de tijolo no topo e estacas na base. A seção é a mesma
         // em toda borda de via, então a emenda com a vizinha casa; o miolo da junção ganha um montículo.
         const gr = tc(theme.ground[0]);
@@ -2886,12 +2897,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             beam(g, [x - tx * 0.003, z - tz * 0.003], [x + tx * 0.003, z + tz * 0.003], 0.0035, 0, 0.02 + ((k + (sg > 0 ? 1 : 0)) % 3) * 0.004, tc(theme.sleeper), shade(tc(theme.sleeper), 0.7));
           }
         });
-      } else if (theme.road === 'sand') {
+      } else if (via === 'sand') {
         alongPath(p.pts, 0.02, 0.028, (cx, cz, tx, tz) => {
           const o = (rng() - 0.5) * 0.08;
           disc(g, cx - tz * o, cz + tx * o, 0.006, BED_Y + 0.0075, det, 5);
         });
-      } else if (theme.road === 'maglev') {
+      } else if (via === 'maglev') {
         // Maglev: viga elevada sobre pilares.
         const beamC = det;
         for (let k = 0; k < p.pts.length - 1; k++) beam(g, p.pts[k], p.pts[k + 1], 0.024, 0.05, 0.062, beamC, shade(beamC, 0.7));
@@ -2905,7 +2916,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
     // Junção: pátio de cascalho cobrindo o miolo do triângulo de curvas.
     if (road.idx.length !== 2) {
-      if (theme.road === 'dike') {
+      if (via === 'dike') {
         // Montículo do dique na junção ou no fim da linha: um tronco de cone baixo, com a pracinha de tijolo no topo.
         const gr = tc(theme.ground[0]);
         const r0 = road.idx.length > 2 ? 0.34 : ROAD_HW * 2.3, seg = 16;
@@ -2939,7 +2950,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
     }
     // A via inteira leva a marca do piso: sem ela a cor sumia na grama a cada divisa entre peças. O dique marca só o tijolo (a grama dele se mistura).
-    if (theme.road !== 'dike') for (let v = roadStart / 3; v < g.pos.length / 3; v++) g.spl.a.set(PAVED, v * 4);
+    if (via !== 'dike') for (let v = roadStart / 3; v < g.pos.length / 3; v++) g.spl.a.set(PAVED, v * 4);
     if (road.idx.length === 1) {
       // Estação (ou pousada) no fim da linha.
       const [mx, mz] = edgeMid(road.idx[0]);
@@ -2947,7 +2958,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Com `theme.terminus` a construção é a do tema, um pouco mais recuada; sem ele, a `station` de sempre.
       const side = theme.terminus ? TERMINUS_SIDE : 0.16;
       const sx = ux * 0.3 - uz * side, sz = uz * 0.3 + ux * side;
-      D(theme.terminus ? 'terminus' : 'station', sx, BED_Y, sz, yawTo(ux, uz), theme.terminus ? TERMINUS_SCALE : 1, WHITE);
+      D(iron ? 'depot' : theme.terminus ? 'terminus' : 'station', sx, BED_Y, sz, yawTo(ux, uz), theme.terminus ? TERMINUS_SCALE : 1, WHITE);
       reserved.push([sx, sz, theme.terminus ? TERMINUS_RESERVE : 0.15]);
     }
     // Portal sobre a via, na primeira borda de linha que encosta num setor de vila.
@@ -2958,7 +2969,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const n = nearestOnPaths(mx * 0.7, mz * 0.7, road.paths);
       // Vários estilos: a semente da peça escolhe (gerador à parte; com um só, nada é sorteado).
       const gk = gates.length > 1 ? Math.floor(mulberry32((seed ^ 0x6a7e5) >>> 0)() * gates.length) : 0;
-      D(`gate:${gk}`, n.p[0], BED_Y, n.p[1], yawTo(-n.t[1], n.t[0]), 1, WHITE);
+      // O portal é da estrada: sob ele o trem não passa. O lugar dele continua livre, para o resto da peça não mudar.
+      if (!iron) D(`gate:${gk}`, n.p[0], BED_Y, n.p[1], yawTo(-n.t[1], n.t[0]), 1, WHITE);
       reserved.push([n.p[0], n.p[1], 0.17]);
     }
   }
@@ -3161,7 +3173,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const sx = px + nx * (ROAD_HW + 0.17), sz = pz + nz * (ROAD_HW + 0.17);
         // O trilho fica em +z do kit: a frente do kit olha para -n.
         // Só tema de trem tem a estação de torre do relógio; nos outros é a construção do fim de linha dele, maior (a frente dela é -z).
-        if (theme.terminus && theme.vehicle !== 'steam') D('terminus', sx, BED_Y, sz, yawTo(nz, -nx), SPECIAL_TERMINUS, WHITE);
+        if (theme.terminus && theme.vehicle !== 'steam') D(opts.railway && theme.railway ? 'depot' : 'terminus', sx, BED_Y, sz, yawTo(nz, -nx), SPECIAL_TERMINUS, WHITE);
         else D('special:station', sx, BED_Y, sz, yawTo(-nz, nx), 1.4, WHITE);
         // As casas desviam pelo centro delas: o raio cobre a estação e meia casa.
         reserved.push([sx, sz, 0.34]);
@@ -6885,6 +6897,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     decos,
     streets,
     towpath,
+    railway: !!opts.railway && !!theme.railway,
     chimneys,
     fall: { pos: new Float32Array(fallPos), nrm: new Float32Array(fallNrm), dat: new Float32Array(fallDat) },
     foam: { pos: new Float32Array(foamPos), dat: new Float32Array(foamDat) },

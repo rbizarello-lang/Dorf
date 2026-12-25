@@ -38,7 +38,7 @@ interface TownHost {
   lift(x: number, z: number): number;
   /** A mesma altura sem a encosta (quem desenha o bicho a soma, com a inclinação do corpo). */
   low(x: number, z: number): number;
-  roadY: number;
+  roadY(rails: boolean): number;
   has(kit: string): boolean;
   /** 0 a 1: quanto chove ou neva no ponto. */
   wet(x: number, z: number): number;
@@ -867,7 +867,8 @@ export class Town {
   }
 
   private height(p: Placed, at: V2, x: number, z: number) {
-    return 0.005 + this.h.lift(x, z) + this.h.roadY * (this.grids.get(p.key)?.onRoad(...at) ?? 0);
+    const g = this.grids.get(p.key);
+    return 0.005 + this.h.lift(x, z) + (g ? this.h.roadY(g.rails) * g.onRoad(...at) : 0);
   }
 
   /** Traça o trecho dentro da peça de agora, da posição em que está até a próxima passagem ou até o fim da viagem. */
@@ -1526,7 +1527,7 @@ export class Town {
     const at = this.spot(b.x, b.z);
     // Peça refeita agora: a altura fica como estava até a grade dela voltar, em um ou dois quadros.
     const g = at && this.grid(at.p);
-    if (g) b.y = this.h.low(b.x, b.z) + this.h.roadY * g.onRoad(...at.at);
+    if (g) b.y = this.h.low(b.x, b.z) + this.h.roadY(g.rails) * g.onRoad(...at.at);
   }
 
   /** Do meio de um ao do outro na mesma fileira: o do tema, ou o do bicho miúdo da festa entre dois do bando. */

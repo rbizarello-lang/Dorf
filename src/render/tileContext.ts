@@ -4,6 +4,7 @@ import { DIRS, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex
 import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
 import { NO_STAGES, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { levelAt, swellAt, tileProfile, worldHeights } from '../core/relief';
+import { railway, railwayAt, type Railway } from '../core/railway';
 import { settledTier } from '../core/settled';
 import { towpaths, type TowChain } from '../core/towpath';
 import type { SiteKind } from '../core/sites';
@@ -14,7 +15,7 @@ import { ASCENT_FOOT } from './ascentLayer';
 import type { GhostLayer } from './ghostLayer';
 import type { HillSurface } from './hillSurface';
 import type { Lib } from './lib';
-import { townTrade } from './boardClarity';
+import { ironRoads, townTrade } from './boardClarity';
 import { MAGRA } from './magra';
 import { flowBase } from './pieceSig';
 import type { Quality } from './post';
@@ -42,6 +43,8 @@ const WORLD_PULL = 0.42;
 
 /** O caminho de sirga na assinatura do chão. */
 const towSig = (t?: TowTrack) => (t ? `|j:${t.a}${t.b}${t.side}` : '');
+/** A marca de trilho (`Theme.railway`) no fim da assinatura do chão. */
+export const RAIL_MARK = '|t:';
 
 /** Casa e giro da peça. */
 type At = { q: number; r: number; rot: number };
@@ -273,13 +276,13 @@ export class TileContext {
     return { list, sig };
   }
 
-  hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.h.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone' | 'sluice' | 'ascent' | 'nbWater' | 'tow'> & { nbSig?: string } {
+  hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.h.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone' | 'sluice' | 'ascent' | 'nbWater' | 'tow' | 'railway'> & { nbSig?: string } {
     if (!this.h.hillsOn || !board) return {};
     const seedLevel = this.h.reliefMax && !this.h.pieceRelief ? (q: number, r: number) => this.levelOf(q, r, board) : undefined;
     const hand = this.h.reliefSoft ? softHill(board, def) : handHill(def, logicLevels(board, def));
     const hill = !at ? hand : this.h.reliefSoft ? softHill(board, def, at, seedLevel, LEVEL_STEP, this.swellOf) : boardHill(board, at.q, at.r, def, at.rot, seedLevel);
     const ascent = at ? this.ascentFor(def, at, board) : undefined;
-    const tow = at ? this.towFor(def, at, board) : undefined;
+    const tow = at ? this.towFor(def, at, board) : undefined, railway = !!at && this.railed(def, at, board);
     const nbw = at && this.h.reliefSoft ? this.nbWaterFor(at, board) : undefined;
     const nbWater = nbw?.list.length ? nbw.list : undefined, nbSig = nbw?.sig;
     // Clássico: só a borda sem vizinha assentada (a queda para a casa vazia não desce a lâmina até o mar, ver `BuildOpts.lone`).
@@ -292,7 +295,7 @@ export class TileContext {
         // O talude de terra também sai ao ocupar a casa. A assinatura da borda retira a faixa no mesmo refazer da emenda.
         lone[i] = (def.edges[i] === T.Water || (this.h.shoreBanks && !!hill.corners)) && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
       }
-      return { hill, hand, lone, sluice, ascent, nbWater, nbSig, tow };
+      return { hill, hand, lone, sluice, ascent, nbWater, nbSig, tow, railway };
     }
     // Relevo e Terra: costa da base nas bordas abertas (a vizinha ainda não veio) e corredeira onde a água pontuada desce de nível
     // para a vizinha. A corredeira é desenhada pela peça ALTA da borda (soleira, espuma e a névoa da queda), seja ela a mais nova ou a
@@ -315,7 +318,7 @@ export class TileContext {
         if (nb && def.edges[i] === T.Water && nb.edges[opposite(w)] === T.Water) rapids[i] = Math.max(0, own - this.levelOf(nb.q, nb.r, board));
       }
     }
-    return { hill, hand, skirt, bay, rapids, ascent, nbWater, nbSig, tow };
+    return { hill, hand, skirt, bay, rapids, ascent, nbWater, nbSig, tow, railway };
   }
 
   /**
@@ -374,6 +377,23 @@ export class TileContext {
     if (!o) return undefined;
     const { a, b } = o.chain.reaches[o.i];
     return trackOf(a, b, o.chain.side, at.rot);
+  }
+  private wayCache: { board: Board; last: Placed | undefined; n: number; era: number; way: Railway } | null = null;
+  /** As estradas do tabuleiro e quais já são ferrovia (`Theme.railway`), refeitas só quando ele muda. */
+  railWay(board = this.h.board): Railway | null {
+    const rule = this.h.theme?.railway;
+    if (!board || !rule || !ironRoads || !this.h.hillsOn) return null;
+    // A última peça entra na conta: desfazer e pôr outra deixa a lista do mesmo tamanho.
+    const c = this.wayCache, last = board.list[board.list.length - 1];
+    if (c?.board !== board || c.last !== last || c.n !== board.list.length || c.era !== board.era) this.wayCache = { board, last, n: board.list.length, era: board.era, way: railway(board.list, board.era, rule) };
+    return this.wayCache!.way;
+  }
+  /** A estrada desta peça é ferrovia? A peça no ar ou na mão já nasce de trilho quando entra numa rede dele. */
+  private railed(def: TileDef, at: { q: number; r: number; rot: number }, board: Board): boolean {
+    if (!def.edges.includes(T.Rail)) return false;
+    const way = this.railWay(board), here = board.get(at.q, at.r);
+    if (!way) return false;
+    return here ? here.def === def && way.order.has(here.key) : railwayAt(way, this.h.theme.railway!, at.q, at.r, rotateEdges(def.edges, at.rot));
   }
   stageCache: { board: Board; n: number; map: StageMap } | null = null;
   /** Estágios de todas as peças assentadas, refeitos só quando o tabuleiro cresceu (o mapa é função do tabuleiro final: sem ordem). */
@@ -453,7 +473,7 @@ export class TileContext {
     const o = this.hillFor(def, at, board);
     // `v:` é o viaduto de paisagem que passa pela casa (lido sempre do tabuleiro de agora: a prévia num tabuleiro hipotético não o muda).
     const margins = bandMargins(this.h.theme, def, at, board);
-    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.h.spanSig(at)}${margins ? '|f:' + margins : ''}${towSig(o.tow)}`;
+    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.h.spanSig(at)}${margins ? '|f:' + margins : ''}${towSig(o.tow)}${o.railway ? RAIL_MARK : ''}`;
   }
   /** Quanto o chão sobe nesse ponto do mundo (já deslocado pelo fluido): a soma da encosta da peça que o cobre. */
   riseAt(x: number, z: number): number {

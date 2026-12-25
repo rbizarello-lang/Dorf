@@ -88,6 +88,8 @@ export const brasil: Theme = {
   // Carro de boi com a mula de tropa atrás: [corda e jugo, palha da coberta e bruacas da mula].
   vehicle: 'oxcart',
   drove: { kind: 'mulas', beasts: [7, 9], coats: ['#7a5a42', '#5e4a3a', '#8c7a68', '#a3683f', '#4a3a32'] },
+  // Na era da Vila Rica chega a bitolinha: a Estrada de Ferro Oeste de Minas (1881), de 0,762 m, com locomotiva Baldwin a lenha.
+  railway: { era: 2, min: 5, train: 'mineira', bed: '#a8835f', rail: '#6d6a66', sleeper: '#5c432f', colors: ['#2f4a3a', '#a8432c', '#7a2f28'], depot: ['#f7f1e3', '#2f5d7c', '#b5542f'] },
   terminus: 'venda',
   store: 'paiol',
   hives: 'tronco',

@@ -53,3 +53,5 @@ export const townDay = livelyBoard && on('vida', 'leva1');
 export const townTrade = townDay && on('vida', 'leva2');
 /** Passo natural: a gente ganha e perde velocidade, freia na curva, dá passagem e balança o corpo. `?vida=leva3` fica sem isso. */
 export const easyGait = townTrade && on('vida', 'leva3');
+/** A ferrovia que chega nas eras avançadas (`Theme.railway`). `?trilho=base` ou `#trilho=base` deixa só as estradas. */
+export const ironRoads = figures && on('trilho');

@@ -11,7 +11,8 @@ import { person, type Folk } from './gente';
 const COAL = '#26241f', STEEL = '#8d9196', BRASS = '#d0a548', TIRE = '#4a4d50', WOOD = '#7a5a3c', DARK = '#33291f', LAMP = '#ffd98a', PANE = '#ffe2a8', PALE_ROOF = '#cfc9ba', CANVAS = '#f1e8d3';
 
 /** Escala do kit no jogo, sobre os milésimos do desenho. Raio que dita o passo, já nela: quem anda `d` gira `d / ROLL` (as rodas de peso 1 têm este raio). */
-const VEHICLE_SCALE = 1.3, TRAIN_SCALE = 2;
+const VEHICLE_SCALE = 1.3;
+export const TRAIN_SCALE = 2;
 /** Meia bitola do trilho desenhado na peça (`tileBuilder`): o meio da bandagem das rodas do trem na escala dele. */
 export const RAIL_GAUGE = 0.0165 * TRAIN_SCALE;
 export const ROLL = { steam: 0.0105 * TRAIN_SCALE, coach: 0.0075 * TRAIN_SCALE, cart: 0.017 * VEHICLE_SCALE, oxcart: 0.017 * VEHICLE_SCALE };
