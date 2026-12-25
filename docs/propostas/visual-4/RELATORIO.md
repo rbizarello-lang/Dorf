@@ -409,3 +409,14 @@ Os nove temas na Terra contínua (semente 9, 60 peças), com a ilha inteira e de
 - **Nascente como prato branco.** Dois discos cheios viraram 26 bolhas miúdas, mais cerradas no olho d'água (sorteio próprio, sem mexer no resto da peça).
 
 Nenhuma leitura de textura nem draw call a mais; a nascente troca 26 triângulos por 182. Conferido por software (WebGL2): Capadócia, Alpes, Provença, Holanda e Inverno de perto de dia, Provença à noite, Alpes com a ilha inteira. Falta a RTX 3060. Prancha: `agua-de-perto.jpg` (antes à esquerda).
+
+# Leva 21: entorno de perto e achados da terceira auditoria (25/12/2026)
+
+- **Entorno de perto.** As folhas em volta da Nova Inglaterra eram manchas soltas e viraram montes de folhas miúdas; a névoa dos Alpes era um cinza liso e ganhou novelos com azul nos vãos; nos temas de mar a sombra do pé da ilha sujava a praia, que clareia, e a espuma se recorta. Só com a câmera perto (`nearK`); `?vazio=base` volta.
+- **Copa em lascas na Nova Inglaterra.** A árvore grande amarela não era o bordo: era o olmo do largo (`Theme.squareTree`), desenhado ao dobro, com a folha crescendo junto. A espécie nova `oldelm` tem folha miúda e rente (`TuftOpts.blunt`) e o alto alaranjado. O bordo da mata e as árvores do Centro usam a mesma folha; o olmo comum não muda.
+- **Trigo dos Alpes.** A cevada, em lâminas altas, lia como capim escuro. Entra `spelt`, espiga baixa (0,068 contra 0,112) e dourada, só nos Alpes.
+- **Balão da Capadócia.** Grande na tela e mais perto que o ponto olhado, ele encolhe e desliza para o lado em 1,1 s e volta depois (`balloonClear.ts`, com histerese, `tests/balloon.ts`). O envelope ficou redondo, com costura fina e sombra embaixo: 480 para cerca de 1.310 triângulos em cada um dos três a cinco balões.
+- **Laje cinza sob o Centro.** Sai a placa da Holanda (eras 1 a 3), o terraço do Egito fica do tamanho das paredes e o piso quadrado da Capadócia some. Os outros seis temas não tinham placa.
+- **Grade dos Alpes** mais perto do tom da névoa. **Pólen e poeira** menores e de borda difusa: de perto liam como lâmpadas acesas de dia.
+
+Fica de fora: a espelta contra a luz ainda sai marrom de perto (é o traço de contorno em peça fina); o cais do Inverno na era 2 lê como plataforma, mas é cais. Conferido por software em WebGL2; falta a RTX 3060. Prancha: `auditoria-25-12.jpg` (antes à esquerda).

@@ -42,10 +42,10 @@ export const chamonix: Theme = {
   terrainColors: ['#a3c05c', '#295840', '#d8c25a', '#87665a', '#3fa7ae', '#594d46'],
   bg: '#bfcdd3',
   voidFill: '#d9dfd4',
-  voidLine: '#edf0e8',
+  voidLine: '#d6dee1',
   surroundLook: { relief: 0.15, scale: 4.5, stretch: 2, angle: 70, tint: '#f4f6f4', patch: 0.9, byHeight: true, drift: 0.006, wash: '#b3c2cc' },
   // Sem a grade no entorno inteiro (`U.grade`), as casas livres precisam se ler sozinhas sobre a névoa clara do vale.
-  surroundGrid: '#74848f',
+  surroundGrid: '#8593a0',
   sun: '#fff1d6',
   sunIntensity: 2.45,
   sunDir: [-0.48, 0.76, -0.4],
