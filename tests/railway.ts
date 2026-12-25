@@ -7,7 +7,7 @@ import { DEFAULT_RULES, type Board, type Placed } from '../src/core/board';
 import { Game } from '../src/core/game';
 import { DIRS, hkey, unkey, worldToHex } from '../src/core/hex';
 import { modeById, modeRules } from '../src/core/modes';
-import { railway, railwayAt } from '../src/core/railway';
+import { newLine, railway, railwayAt } from '../src/core/railway';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
 import { TRAINS } from '../src/render/kits/trens';
@@ -22,7 +22,7 @@ const themes = THEMES.filter((t) => t.railway);
 assert.deepEqual(themes.map((t) => t.id).sort(), ['brasil', 'novainglaterra', 'provenca'], 'os temas com ferrovia');
 
 /** Oráculo: junta as peças por estrada encostada, par a par, até nada mudar (nada do código do jogo). */
-function oracle(list: readonly Placed[], era: number, from: number, min: readonly number[]): Set<number> {
+function networks(list: readonly Placed[]) {
   const roads = list.filter((p) => p.edges.includes(T.Rail)), label = roads.map((_, i) => i);
   for (let moved = true; moved; ) {
     moved = false;
@@ -33,6 +33,10 @@ function oracle(list: readonly Placed[], era: number, from: number, min: readonl
       moved = true;
     }));
   }
+  return { roads, label };
+}
+function oracle(list: readonly Placed[], era: number, from: number, min: readonly number[]): Set<number> {
+  const { roads, label } = networks(list);
   if (era < from) return new Set();
   const need = era - from >= min.length ? min[min.length - 1] : min[era - from];
   return new Set(roads.filter((_, i) => label.filter((l) => l === label[i]).length >= need).map((p) => p.key));
@@ -61,7 +65,7 @@ function play(seed: number, tiles: number, rules: object, step?: (board: Board, 
   return g.board;
 }
 
-let railed = 0, steps = 0, previews = 0;
+let railed = 0, steps = 0, previews = 0, lines = 0;
 for (const seed of [2, 5, 9]) {
   const theme = themes[seed % themes.length], { era, min } = theme.railway!;
   let was = new Set<number>(), way = railway([], 0, { era, min });
@@ -78,6 +82,15 @@ for (const seed of [2, 5, 9]) {
       const o = b.tiles.get(key)!;
       assert(DIRS.some(([dq, dr], i) => o.edges[i] === T.Rail && way.order.get(hkey(o.q + dq, o.r + dr)) === d - 1), 'peça assentada longe da linha');
     }
+    // A linha nova (aviso e apito): a rede de trilho em que nenhuma peça o tinha antes desta jogada, mesmo que a peça posta já nasça com ele.
+    const { roads, label } = networks(b.list), old = new Set(roads.flatMap((o, i) => (was.has(o.key) ? [label[i]] : [])));
+    const born = roads.filter((o, i) => now.has(o.key) && !old.has(label[i])).map((o) => o.key);
+    const queue = [...now].filter((key) => !was.has(key) && key !== p.key);
+    const head = newLine(way, queue, new Set(), (key) => was.has(key) || key === p.key, p.key);
+    if (head === undefined) assert(!born.some((key) => key !== p.key), 'uma linha nasceu sem aviso');
+    else assert(born.includes(head) && way.order.get(head) === 0, 'aviso de linha que já existia'), lines++;
+    // Quem já esperava na fila de uma jogada anterior foi avisado então.
+    if (queue.length) assert.equal(newLine(way, queue, new Set(queue), () => false, p.key), undefined, 'a mesma linha avisada duas vezes');
     was = now;
     steps++;
   });
@@ -85,7 +98,7 @@ for (const seed of [2, 5, 9]) {
   assert.deepEqual([...back.order].sort(), [...way.order].sort(), 'a ordem da lista mudou a ferrovia');
   railed += was.size;
 }
-assert(railed >= 12, `poucas peças de trilho para o teste valer (${railed})`);
+assert(railed >= 12 && lines >= 3, `poucas peças de trilho para o teste valer (${railed}, ${lines} linhas)`);
 
 // O resto da peça não muda quando o trilho chega: a mesma decoração no mesmo lugar, menos o portal e a casa do fim da linha.
 const lib = new Lib();

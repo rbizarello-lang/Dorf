@@ -94,7 +94,7 @@ const all = [
   { name: 'regional-falesia', q: 'theme=egito&seed=3&mode=relevo&viva=1&magra=regional', fuzz: 16, rng: 3 },
   { name: 'desfazer-zen-era-alta', cost: 200, q: 'theme=holanda&seed=11&mode=zen&viva=1', best: 55, undo: true, eraRequired: 2 },
   // A ferrovia que chega (Theme.railway): a linha assentada peça a peça, por fila, igual à da reconstrução; o desfazer devolve a estrada.
-  { name: 'ferrovia', cost: 40, q: 'theme=novainglaterra&seed=3&mode=zen&viva=1&trilho=cedo', moves: [[-1, 1, 2], [-1, 2, 3], [1, -1, 2], [0, 1, 0], [-2, 1, 0], [-1, 0, 0], [-2, 0, 1], [-1, 3, 5], [0, 2, 0], [-2, 4, 4], [-3, 1, 3], [2, -1, 1], [2, -2, 5]], undo: true, railRequired: true },
+  { name: 'ferrovia', cost: 40, q: 'theme=novainglaterra&seed=3&mode=zen&viva=1&trilho=cedo', trainAt: 4, moves: [[-1, 1, 2], [-1, 2, 3], [1, -1, 2], [0, 1, 0], [-2, 1, 0], [-1, 0, 0], [-2, 0, 1], [-1, 3, 5], [0, 2, 0], [-2, 4, 4], [-3, 1, 3], [2, -1, 1], [2, -2, 5]], undo: true, railRequired: true },
   { name: 'desfazer-exploradores-sitios', q: 'theme=brasil&seed=3&mode=exploradores&viva=0', best: 20, undo: true, siteRequired: true },
   { name: 'desfazer-entrepostos', q: 'theme=inverno&seed=4&mode=entrepostos&layout=forquilha&freight=madeira', best: 12, undo: true, portsRequired: true },
   // A água sem índice e o recorte antigo dos blocos são o que o toque usa: sem este caso só o fluxo Ensaios passaria por eles.
@@ -221,6 +221,12 @@ for (const c of cases) {
         if (!(await play(m))) problems.push(`a jogada ${m} não foi aceita`);
         else played.push(m);
         if (!c.fast) await settle();
+        // Na jogada em que a linha nasce, o trem entra e o aviso sai já ali, sem esperar o próximo pouso.
+        if (c.trainAt === played.length) {
+          const [train, told] = await page.evaluate(() => [!!window.__trem(0, 0, 0), window.__toasts().log.some((t) => t.includes('ferrovia chegou'))]);
+          if (!train) problems.push('a linha ficou pronta e o trem não entrou');
+          if (!told) problems.push('a linha nasceu sem o aviso');
+        }
       }
     } else {
       for (let i = 0; i < c.fuzz; i++) {

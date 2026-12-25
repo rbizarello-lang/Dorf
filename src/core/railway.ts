@@ -72,3 +72,16 @@ export function railwayAt(way: Railway, q: number, r: number, edges: readonly T[
   }
   return nets.size > 0 && [...nets].reduce((n, id) => n + way.size[id], 1) >= way.need;
 }
+
+/**
+ * A linha que nasce nesta jogada: a peça de onde ela parte, ou nada quando o trilho só cresce numa rede que já o tinha. `queue` são as peças
+ * que ainda vão virar trilho, `waiting` as que já esperavam antes da jogada e `landed` a peça que acabou de pousar: ela pode já ter
+ * nascido de trilho, e é ela que completa a rede, então não conta como ferrovia de antes.
+ */
+export function newLine(way: Railway, queue: readonly number[], waiting: ReadonlySet<number>, laid: (key: number) => boolean, landed?: number): number | undefined {
+  const old = new Set<number>();
+  for (const key of way.order.keys()) if (waiting.has(key) || (key !== landed && laid(key))) old.add(way.net.get(key)!);
+  const next = queue.find((key) => !old.has(way.net.get(key)!));
+  if (next === undefined) return undefined;
+  return [...way.order.keys()].find((key) => way.net.get(key) === way.net.get(next) && way.order.get(key) === 0);
+}

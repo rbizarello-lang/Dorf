@@ -45,6 +45,7 @@ import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { PlaceEffects, type PlaceEffectsHost } from './placeEffects';
 import { AscentLayer, type AscentHost } from './ascentLayer';
 import { Growth, type GrowthHost } from './growth';
+import { newLine } from '../core/railway';
 import { RAIL_MARK, TileContext, type TileContextHost } from './tileContext';
 import { CloseTrees, MID_MAX, type CloseTreesHost } from './closeTrees';
 import { GhostLayer, type GhostHost } from './ghostLayer';
@@ -2579,7 +2580,7 @@ export class World {
     // subiram de camada (detalhes vivos: o mapa cresceu em volta delas) entram na mesma fila.
     this.queueLiving(p);
     this.queueTow();
-    this.queueTrack();
+    this.queueTrack(p.key);
     if (wave) {
       // Cada peça da fila espera a onda chegar à borda dela; a fila anda em ordem de chegada (`drainLiving` para na primeira que não chegou).
       for (const key of this.livingQueue) {
@@ -2665,16 +2666,17 @@ export class World {
   private trackAt = 0;
   /** Chamado quando o trilho chega a uma rede de estrada, com a peça de onde ele parte. */
   onRailway: ((q: number, r: number) => void) | null = null;
-  private queueTrack(tell = true) {
+  /** `landed`: a peça que acabou de pousar; sem ela (reconstrução), ninguém é avisado. */
+  private queueTrack(landed?: number) {
     const way = this.context.railWay();
     if (!way || !this.board) return;
-    const had = this.trackQueue.length > 0, laid = (key: number) => this.baked.get(key)!.sig.endsWith(RAIL_MARK);
+    const waiting = new Set(this.trackQueue), laid = (key: number) => !!this.baked.get(key)?.sig.endsWith(RAIL_MARK);
     this.trackQueue = [...way.order.keys()].filter((key) => this.baked.has(key) && !laid(key)).sort((a, b) => way.order.get(a)! - way.order.get(b)! || a - b);
-    if (had || !this.trackQueue.length) return;
-    this.trackAt = this.time + TRACK_WAIT;
-    const head = this.board.tiles.get(this.trackQueue[0])!;
-    // Só a rede que ainda era toda de estrada é novidade; a peça que emenda numa ferrovia pronta, não.
-    if (tell && ![...way.order.keys()].some((key) => way.net.get(key) === way.net.get(head.key) && this.baked.has(key) && laid(key))) this.onRailway?.(head.q, head.r);
+    if (!this.trackQueue.length) return;
+    if (!waiting.size) this.trackAt = this.time + TRACK_WAIT;
+    const head = landed === undefined ? undefined : newLine(way, this.trackQueue, waiting, laid, landed);
+    const from = head === undefined ? undefined : this.board.tiles.get(head);
+    if (from) this.onRailway?.(from.q, from.r);
   }
   /** Quantas peças têm o trilho assentado (conferência de cena). */
   railCount() {
@@ -2692,12 +2694,13 @@ export class World {
       if (!all && !this.reducedMotion) this.burst(x, z, 'dust', 6);
     } while (this.trackQueue.length && all);
     this.trackAt = this.time + TRACK_EVERY;
-    if (!n) return;
-    this.flushPools();
-    groundMap.flush();
-    this.shadowClock = 0.25;
-    this.hillRebakes += n;
-    // Com a linha pronta, o trem entra.
+    if (n) {
+      this.flushPools();
+      groundMap.flush();
+      this.shadowClock = 0.25;
+      this.hillRebakes += n;
+    }
+    // Com a linha pronta, o trem entra, mesmo que a última peça já tenha virado trilho junto com a encosta da vizinha (`drainHills`).
     if (!all && !this.trackQueue.length) this.life.sync(this.board);
   }
 
@@ -3225,7 +3228,7 @@ export class World {
     this.queueLiving();
     this.drainLiving(0, true);
     this.queueTow();
-    this.queueTrack(false);
+    this.queueTrack();
     this.drainHills(0, true);
     this.layTrack(true);
     this.syncHarbors(board);

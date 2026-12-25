@@ -309,7 +309,7 @@ function tankLoco(f: Figure, main: string, black: string, folk: Folk) {
   for (const s of [1, -1]) {
     f.add(cut(ZY, prof.map(([z, py]): P2 => [z * s, py]), -10, 23, { back: true }), main, { soft: 46, grad: [0.82, 1.12, 18, 39] });
     if (f.far) continue;
-    lining(f, -8, 21, 20.4, 33.6, 18.55 * 1, '#e0b84e', 0.6);
+    if (s > 0) lining(f, -8, 21, 20.4, 33.6, 18.55, '#e0b84e', 0.6);
     turned(f, 14, s * 12.6, [[39, 2], [41, 2]], f.pick(4, 5, 7), BRASS);
     if (f.near) {
       f.box(33.4, 0.9, 0.7, 6.5, 18, s * 18.6, red);
@@ -331,8 +331,8 @@ function tankLoco(f: Figure, main: string, black: string, folk: Folk) {
     for (const s of [1, -1]) {
       const m = f.pick(5, 6, 8);
       end(f, Array.from({ length: m }, (_, i): P2 => [s * 12 + Math.cos((i / m) * Math.PI * 2) * 2.8, 40 + Math.sin((i / m) * Math.PI * 2) * 2.8]), x1 + 0.15, 1, PANE, { glow: 1 });
-      lining(f, x0 + 2, x1 - 2, 20.4, 30.4, 17.55, '#e0b84e', 0.6);
     }
+    lining(f, x0 + 2, x1 - 2, 20.4, 30.4, 17.55, '#e0b84e', 0.6);
     f.box(1.2, 14, 33, x0 + 0.6, 18, 0, main);
   }
   roof(f, x0 - 2.6, x1 + 2.6, top, 6.4, 19.4, black);
@@ -669,7 +669,7 @@ function boxcar(f: Figure) {
     // Porta corrida no trilho, deixando a fresta com os barris.
     f.box(12, 23, 1.2, 8, 16, s * 15.6, '#b5533a');
     f.box(36, 1.2, 1.4, 5, 39, s * 16, IRON);
-    lining(f, 3, 13, 18, 37, 16.3, trim, 0.9);
+    if (s > 0) lining(f, 3, 13, 18, 37, 16.3, trim, 0.9);
     cask(f, -2.4, 16, s * 12, 4.6, 9, '#c29060');
     cask(f, -3, 25, s * 11.6, 4.2, 8, '#a8764a');
   }
