@@ -88,6 +88,8 @@ interface Rec {
   /** Entrepostos: cais que receberam o frete. */
   cais?: number;
   goal: boolean;
+  /** Bandeiras (`Rules.flags`): fincadas, fechadas, juntadas, soma das jogadas até fechar e das peças do grupo ao fechar. */
+  flags?: { born: number; done: number; merged: number; turns: number; size: number; bornN: number[] };
   /** Por classe de peça (terra só, com rio, com trilho): jogadas, pontos e jogadas de 1 vizinha só (peça "solta"). */
   cls: Record<'terra' | 'rio' | 'trilho', { n: number; pts: number; solo: number }>;
   /** Cada missão: tipo, terreno, quanto pedia a mais ao nascer, jogada em que nasceu e em que acabou (-1 = aberta no fim), se falhou, peças. */
@@ -208,6 +210,14 @@ function econValue(before: Board, c: Cand, rules: Rules, stack = 0, hunter = fal
       v += ((b.progress - a.progress) / need) * worth * 0.5;
     }
   }
+  // Bandeira: o avanço vale como o da missão de fechar, menos com muita borda aberta (o prêmio está longe).
+  for (let i = 0; i < before.flags.length; i++) {
+    const a = before.flags[i];
+    const b = c.board.flags[i];
+    if (a.state !== 'active' || b.state !== 'active') continue; // fechada já entrou nos pontos e nas peças
+    const worth = (rules.fixedStack || rules.infinite ? 0 : rules.flagTiles * TILE_V) + c.board.groupSize(b.anchor, b.sector) * rules.flagPoints;
+    v += ((a.open - b.open) / Math.max(1, a.open)) * worth * 0.5;
+  }
   return v;
 }
 
@@ -233,8 +243,8 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
   const rand = mulberry32((seed ^ 0x1ab5eed) >>> 0);
   const quests = Object.fromEntries(QKINDS.map((k) => [k, { born: 0, done: 0, failed: 0, open: 0, turns: 0, tiles: 0, points: 0 }])) as Rec['quests'];
   const born = new Map<number, number>();
-  const tilesFrom: Record<string, number> = { missoes: 0, cercos: 0, eras: 0, sitios: 0, maravilha: 0, especiais: 0, mar: 0, manchas: 0, rotas: 0, producao: 0, outros: 0 };
-  const pts: Record<string, number> = { bordas: 0, perfeitos: 0, interacoes: 0, influencia: 0, missoes: 0, cercados: 0, sitios: 0, maravilha: 0, agua: 0, degraus: 0, terra: 0, rotas: 0, sobras: 0, demais: 0 };
+  const tilesFrom: Record<string, number> = { missoes: 0, cercos: 0, eras: 0, sitios: 0, maravilha: 0, especiais: 0, mar: 0, manchas: 0, rotas: 0, producao: 0, bandeiras: 0, outros: 0 };
+  const pts: Record<string, number> = { bordas: 0, perfeitos: 0, interacoes: 0, influencia: 0, missoes: 0, cercados: 0, sitios: 0, maravilha: 0, agua: 0, degraus: 0, terra: 0, rotas: 0, sobras: 0, bandeiras: 0, demais: 0 };
   const dec = { n: 0, valid: 0, gapMed: 0, gap2: 0, best: 0 };
   const eraAt: number[] = [];
   const stack: number[] = [];
@@ -244,6 +254,7 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
   const ql: Rec['ql'] = [];
   const cls: Rec['cls'] = { terra: { n: 0, pts: 0, solo: 0 }, rio: { n: 0, pts: 0, solo: 0 }, trilho: { n: 0, pts: 0, solo: 0 } };
   const qi = new Map<number, number>();
+  const flags = { born: 0, done: 0, merged: 0, turns: 0, size: 0, bornN: [] as number[] };
   let wonderAt = -1;
   let syn = 0;
   let closed = 0;
@@ -333,7 +344,8 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
     const rot = res.routes.reduce((a, h) => a + h.points, 0);
     const sob = res.leftoverBonus ?? 0;
     const cer = res.closed.length * R.closedBonus;
-    const known = qp + bordas + perf + inter + res.influence.points + sit + (res.special?.points ?? 0) + mar + agua + deg + terra + rot + sob + cer;
+    const known = res.flagPoints + qp + bordas + perf + inter + res.influence.points + sit + (res.special?.points ?? 0) + mar + agua + deg + terra + rot + sob + cer;
+    pts.bandeiras += res.flagPoints;
     pts.missoes += qp;
     pts.bordas += bordas;
     pts.perfeitos += perf;
@@ -370,12 +382,22 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
       tilesFrom.manchas += tt;
       tilesFrom.rotas += tr;
       tilesFrom.producao += res.produced;
-      tilesFrom.outros += res.tilesGained - (tq + tc + te + ts + tw + tsp + tm + tt + tr + res.produced);
+      tilesFrom.bandeiras += res.flagTiles;
+      tilesFrom.outros += res.tilesGained - (tq + tc + te + ts + tw + tsp + tm + tt + tr + res.produced + res.flagTiles);
     }
     syn += res.synergies.length;
     closed += res.closed.length;
     if (res.eraUp !== null) for (let e = eraAt.length + 1; e <= res.eraUp; e++) eraAt[e - 1] = turn;
     if (res.wonder?.done) wonderAt = turn;
+    for (const f of res.flagsBorn) {
+      flags.born++;
+      flags.bornN[f.id] = turn;
+    }
+    for (const f of res.flagsDone) {
+      flags.done++;
+      flags.turns += turn - flags.bornN[f.id];
+      flags.size += game.board.groupSize(f.anchor, f.sector);
+    }
     if (res.newQuest) {
       quests[qkind(res.newQuest)].born++;
       born.set(res.newQuest.id, turn);
@@ -404,7 +426,8 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
     while (game.discardIfStuck());
   }
   for (const q of game.board.quests) if (q.state === 'active') quests[qkind(q)].open++;
-  return { nome, modo: mode.id, tema: theme.id, jogador, seed, score: game.board.score, tiles: game.placedCount, capped, discards: game.discarded, era: game.board.era, eraAt, wonderAt, perfects: game.board.perfects, syn, closed, quests, tilesFrom, pts, dec, stack, placeN, perfN, active, ql, cls, sites: game.board.sites.filter((x) => x.found).length, cais: game.board.ports.filter((x) => x.delivered).length, goal: game.finalSupplyBonus > 0 || (rules.endOnSites && game.board.sites.length > 0 && game.board.sitesLeft() === 0) || (rules.riverTrade && game.board.ports.length > 0 && game.board.ports.every((x) => x.delivered)) };
+  flags.merged = game.board.flags.filter((f) => f.state === 'merged').length;
+  return { nome, modo: mode.id, tema: theme.id, jogador, seed, score: game.board.score, tiles: game.placedCount, capped, discards: game.discarded, era: game.board.era, eraAt, wonderAt, perfects: game.board.perfects, syn, closed, quests, flags, tilesFrom, pts, dec, stack, placeN, perfN, active, ql, cls, sites: game.board.sites.filter((x) => x.found).length, cais: game.board.ports.filter((x) => x.delivered).length, goal: game.finalSupplyBonus > 0 || (rules.endOnSites && game.board.sites.length > 0 && game.board.sitesLeft() === 0) || (rules.riverTrade && game.board.ports.length > 0 && game.board.ports.every((x) => x.delivered)) };
 }
 
 // ------------------------------------------------------------------ resumo
@@ -436,7 +459,7 @@ function summary(recs: Rec[]) {
   out.push('');
   out.push('Peças ganhas por origem (média por partida) e a cada 100 jogadas:');
   out.push('');
-  const tk = ['missoes', 'cercos', 'eras', 'sitios', 'maravilha', 'especiais', 'mar', 'manchas', 'rotas', 'producao', 'outros'];
+  const tk = ['missoes', 'cercos', 'eras', 'sitios', 'maravilha', 'especiais', 'mar', 'manchas', 'rotas', 'producao', 'bandeiras', 'outros'];
   out.push(`| Variação | Modo | Tema | Jogador | ${tk.join(' | ')} | total | por 100 jogadas |`);
   out.push(`|---|---|---|---|${tk.map(() => '---:').join('|')}|---:|---:|`);
   for (const [k, g] of groups) {
@@ -447,7 +470,7 @@ function summary(recs: Rec[]) {
   out.push('');
   out.push('Pontos por origem (% do placar):');
   out.push('');
-  const pk = ['bordas', 'perfeitos', 'interacoes', 'influencia', 'missoes', 'cercados', 'sitios', 'maravilha', 'agua', 'degraus', 'terra', 'rotas', 'sobras', 'demais'];
+  const pk = ['bordas', 'perfeitos', 'interacoes', 'influencia', 'missoes', 'cercados', 'sitios', 'maravilha', 'agua', 'degraus', 'terra', 'rotas', 'sobras', 'bandeiras', 'demais'];
   out.push(`| Variação | Modo | Tema | Jogador | ${pk.join(' | ')} |`);
   out.push(`|---|---|---|---|${pk.map(() => '---:').join('|')}|`);
   for (const [k, g] of groups) {
