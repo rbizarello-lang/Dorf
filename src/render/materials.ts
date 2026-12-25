@@ -1032,8 +1032,8 @@ function decoMaterial(o: DecoOpts) {
   const c4 = o.packed ? vertexColor() : null;
   const i4 = o.packed ? attribute('iColor', 'vec4') : null;
   const tint0: N = c4 ? c4.w : attribute('tint', 'float');
-  // Com `flap`, `tint` = 1 + peso nos vértices do pano: a cor lê `min(tint, 1)` e o tremular lê o resto.
-  const tint: N = o.flap || o.joints ? min(tint0, 1) : tint0;
+  // Com `flap`, `tint` = 1 + peso nos vértices do pano (ou -peso, no desenho de cor própria): a cor lê de 0 a 1 e o tremular, o resto.
+  const tint: N = o.flap || o.joints ? clamp(tint0, 0, 1) : tint0;
   const hold: N = i4 ? i4.w : attribute('glow', 'float');
   const glow: N = o.cover ? float(0) : hold;
   const iColor: N3 = i4 ? i4.xyz.mul(o.packed!) : attribute('iColor', 'vec3');
@@ -1090,7 +1090,7 @@ function decoMaterial(o: DecoOpts) {
     const pose = attribute('iPose', 'vec4');
     const joint = attribute('joint', 'vec4');
     const inst = hash(instanceIndex.add(43));
-    const w = max(tint0.sub(1), 0);
+    const w = max(tint0.sub(1), tint0.negate()).max(0);
     // Sem pose (a peça que cai, o fantasma e a pilha não a preenchem) a direção é zero: o pano fica parado em vez de virar NaN.
     const side: N = vec3(pose.y.negate(), 0, pose.x).div(max(length(pose.xy), 1e-4));
     m.positionNode = displaced((p, t, now) => {
@@ -1105,7 +1105,7 @@ function decoMaterial(o: DecoOpts) {
     }, true);
   } else if (o.flap) {
     const inst = hash(instanceIndex.add(43));
-    const w = max(tint0.sub(1), 0);
+    const w = max(tint0.sub(1), tint0.negate()).max(0);
     // Normal do kit na direção do `z` do pano (`kit` põe +z nas bordas finas): a das duas faces maiores vira para o mesmo lado.
     const dir = normalLocal.mul(select(normalGeometry.z.lessThan(0), float(-1), float(1)));
     m.positionNode = displaced((p, t, now) => flagFlap(p, t, w, dir, inst, now), true);

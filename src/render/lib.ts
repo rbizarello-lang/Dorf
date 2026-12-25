@@ -46,6 +46,7 @@ import { loft, sculpt, type V3 } from './kits/escultura';
 import { dairyHerd, figures, gardenStudy, ironRoads } from './boardClarity';
 import { dairyCow } from './kits/dairyCow';
 import { beastFigure, hasFigure } from './kits/bichos';
+import { clothParts, vaneParts } from './kits/bandeiras';
 import { boatFigure, hasBoat, towboatFigure } from './kits/barcos';
 import { still, withLods } from './kits/figura';
 import { folkFigure, type Tool } from './kits/gente';
@@ -251,6 +252,8 @@ function kit(parts: Part[], far = false): THREE.BufferGeometry {
     const nrm = p.bands ? null : ((g.attributes.nrm as THREE.BufferAttribute | undefined) ?? null);
     // `flap` (só o pano de `flagGeo`): peso de tremular, somado ao `tint` do pano (que vale 1) para o material separar a cor do peso.
     const flap = (g.attributes.flap as THREE.BufferAttribute | undefined)?.array ?? null;
+    // `cloth` (`kits/bandeiras.ts`): a normal contínua do pano ondulado, a mesma nas partes que se encostam, para ele não abrir ao tremular.
+    const cloth = g.attributes.cloth as THREE.BufferAttribute | undefined;
     for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k);
     let band: number[] | null = null;
     if (p.bands) ({ geo: g, band } = sliceBands(g, p.bands.ys));
@@ -263,6 +266,7 @@ function kit(parts: Part[], far = false): THREE.BufferGeometry {
     // Só o pano que já leva a cor da instância (`tint` 1) tremula: no de cor fixa (a flâmula da cerca) o peso tingiria o pano.
     const flapOn = flap && (p.tint ?? 0) >= 1;
     if (flapOn) for (let i = 0; i < n; i++) tint[i] += flap[i];
+    else if (flap && cloth) for (let i = 0; i < n; i++) tint[i] = -flap[i];
     const glow = new Float32Array(n).fill(p.glow ?? 0);
     tmpC.set(p.color);
     const pos = g.attributes.position;
@@ -282,7 +286,7 @@ function kit(parts: Part[], far = false): THREE.BufferGeometry {
     g.setAttribute('tint', new THREE.BufferAttribute(tint, 1));
     g.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
     // A normal é da parte (os triângulos são soltos, então a conta por parte dá o mesmo que a da malha junta).
-    if (nrm) g.setAttribute('normal', nrm.clone());
+    if (cloth ?? nrm) g.setAttribute('normal', (cloth ?? nrm)!.clone());
     else if (p.round && !p.bands) roundNormals(g);
     else g.computeVertexNormals();
     if (p.dome) {
@@ -294,7 +298,7 @@ function kit(parts: Part[], far = false): THREE.BufferGeometry {
     }
     // Pano: o material desloca cada vértice pela normal da própria face maior (`decoMaterial`, `flap`), então o filete de 2 mm da borda
     // (que divide os vértices com as faces) leva a normal de uma face maior, senão a borda abriria do pano quando ele dobra.
-    if (flapOn) {
+    if (flapOn && !cloth) {
       const nor = g.attributes.normal as THREE.BufferAttribute;
       for (let i = 0; i < n; i++) if (Math.abs(nor.getZ(i)) < 0.5) nor.setXYZ(i, 0, 0, 1);
     }
@@ -1126,7 +1130,7 @@ function regionalRoof(style: NonNullable<HouseKind['architecture']>, w: number, 
 
 /** Telhado de um tipo de casa, com a flâmula da última era e a escala da era. */
 function houseRoof(k: HouseKind, far = false) {
-  const r = roofGeometry(k.roof, k.body, k.chimney ?? false, k.pennant, k.architecture, far);
+  const r = roofGeometry(k.roof, k.body, k.chimney ?? false, k, k.architecture, far);
   const s = k.scale ?? 1;
   if (s !== 1) {
     r.geo.scale(s, s, s);
@@ -1136,7 +1140,7 @@ function houseRoof(k: HouseKind, far = false) {
   return r;
 }
 
-function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'pedra', pennant?: Col, architecture?: HouseKind['architecture'], far = false): { geo: THREE.BufferGeometry; top: number; chim: [number, number, number] | null } {
+function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'pedra', { pennant, flag: banner, vane }: Pick<HouseKind, 'pennant' | 'flag' | 'vane'> = {}, architecture?: HouseKind['architecture'], far = false): { geo: THREE.BufferGeometry; top: number; chim: [number, number, number] | null } {
   // Casa escavada da Capadócia (kits/escavadas.ts): o telhado é o alto da rocha ou o chapéu de basalto da chaminé.
   if (CARVED_ROOFS.has(style)) {
     const geo = sculpt(PRIMS, carvedParts(style as CarvedRoof, 'roof', { win: '#fff', door: DOOR, bright: 1, painted: false, far }));
@@ -1451,7 +1455,12 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
     if (stone) parts.push({ geo: box(cw + 0.008, 0.004, cw + 0.008, px, mouth + 0.003, pz), color: '#5f5c57' });
     chim = [px, mouth + 0.012, pz];
   }
-  if (pennant) {
+  if (vane) parts.push(...vaneParts(PRIMS, ox, top - 0.012));
+  else if (pennant && banner) {
+    // Mastro na cumeeira com a bandeira do lugar (`Theme.flag`), que tremula com a casa (`clothParts`).
+    parts.push({ geo: cyl(0.0024, 0.003, 0.092, 5, ox, top - 0.012), color: '#3a3028' }, { geo: oct(0.0052).translate(ox, top + 0.083, 0), color: GOLD });
+    for (const p of clothParts(banner, 0.058, 0.034, top + 0.058, far ? 2 : 5)) parts.push({ geo: p.geo.translate(ox, 0, 0), color: p.tint ? pennant : p.color });
+  } else if (pennant) {
     // Mastro no alto do telhado e flâmula de rabo de andorinha, parada (a casa é instância estática).
     const px = ox, mh = 0.06;
     parts.push({ geo: cyl(0.0022, 0.0022, mh, 4, px, top - 0.012), color: '#3a3028' });
@@ -3210,7 +3219,7 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
   const crown: Part[] = [{ geo: oct(0.03).scale(1, 1.6, 1).translate(cx, ph + h + 0.03, cz), color: GOLD, glow: 0.4 }];
   for (const [x, z] of [[-0.32, -0.32], [0.32, -0.32], [-0.32, 0.32], [0.32, 0.32]]) {
     crown.push({ geo: cyl(0.004, 0.005, 0.24, 5, x, ph, z), color: theme.trunk });
-    crown.push({ geo: flagGeo(0.1, 0.055, 0.2).translate(x, ph, z), color: '#ffffff', tint: 1 });
+    crown.push(...banner(theme, 0.1, 0.055, x, ph + 0.2, z));
   }
   return { base, body, crown: kit(crown), h, w: wd };
 }
@@ -3230,8 +3239,21 @@ const flagGeo = (len: number, h: number, y: number) => {
   return g;
 };
 
+/** O pano num mastro em (x, z), com o meio em `y`: a bandeira do tema (`Theme.flag`) ou a flâmula lisa. O campo leva a cor da instância. */
+const banner = (theme: Theme, len: number, h: number, x: number, y: number, z: number): Part[] =>
+  theme.flag ? clothParts(theme.flag, len, h, y).map((p) => ({ ...p, geo: p.geo.translate(x, 0, z) })) : [{ geo: flagGeo(len, h, y).translate(x, 0, z), color: '#ffffff', tint: 1 }];
+
 /** Mastro com flâmula (o pano recebe a cor da instância). */
-function pennantGeometry(pole: Col) {
+function pennantGeometry(theme: Theme) {
+  const pole = theme.trunk;
+  if (theme.flag) {
+    return kit([
+      { geo: cyl(0.0032, 0.0046, 0.2, 6), color: pole },
+      { geo: cyl(0.009, 0.011, 0.008, 6), color: theme.rock },
+      { geo: oct(0.0066).translate(0, 0.203, 0), color: GOLD },
+      ...banner(theme, 0.1, 0.054, 0, 0.164, 0),
+    ]);
+  }
   return kit([
     { geo: cyl(0.0032, 0.004, 0.17, 5), color: pole },
     { geo: oct(0.006).translate(0, 0.172, 0), color: GOLD },
@@ -3307,7 +3329,7 @@ function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
   // As bandeiras do Centro levam a cor da casa (a cor da instância, posta pelo World).
   const flagpole = (x: number, y: number, z: number, h: number): Part[] => [
     { geo: cyl(0.003, 0.0038, h, 5, x, y, z), color: wood },
-    { geo: flagGeo(0.075, 0.04, h - 0.026).translate(x, y, z), color: '#ffffff', tint: 1 },
+    ...(theme.flag ? banner(theme, 0.088, 0.048, x, y + h - 0.03, z) : banner(theme, 0.075, 0.04, x, y + h - 0.026, z)),
   ];
   const parts: Part[] = [];
   if (theme.center === 'waag') {
@@ -3590,7 +3612,7 @@ function specialsFor(theme: Theme, walls: string, roofs: string) {
     well: ofi.wellGeometry(PRIMS, c),
     logs: ofi.lumberGeometry(PRIMS, c),
     woodpile: woodpileGeometry(wood),
-    fence: ofi.pastureGeometry(PRIMS, c, flagGeo(0.07, 0.038, 0.14)),
+    fence: ofi.pastureGeometry(PRIMS, c, theme.flag ? null : flagGeo(0.07, 0.038, 0.14)),
     mureta: ofi.muretaGeometry(PRIMS, MURETA_LEN),
     apiary: theme.hives ? hivesGeometry(PRIMS, theme.hives, c) : ofi.apiaryGeometry(PRIMS, c),
     granary: theme.store === 'barro' ? clayGranary(PRIMS, c) : ofi.granaryGeometry(PRIMS, c),
@@ -3980,13 +4002,13 @@ export class Lib {
     // O tjalk anda em dois lotes, casco e velame (`boat:rig`), para o `Life` baixar o mastro sob a ponte levadiça.
     const lowerRig = theme.boat === 'tjalk' && theme.bridge?.style === 'draw';
     const folk = theme.folk ?? { skin: '#c99a72', hat: 'none', hatColor: '#000' };
-    const boatFig = (part: 'all' | 'hull' | 'rig', crew = true) => (figures && hasBoat(theme.boat) ? withLods((d) => boatFigure(theme.boat, theme.boatColors, crew ? folk : null, part, d), FIGURE.boat) : null);
+    const boatFig = (part: 'all' | 'hull' | 'rig', crew = true) => (figures && hasBoat(theme.boat) ? withLods((d) => boatFigure(theme.boat, theme.boatColors, crew ? folk : null, part, d, theme.flag), FIGURE.boat) : null);
     set('boat', boatFig(lowerRig ? 'hull' : 'all') ?? boatGeometry(theme.boat, theme.boatColors, lowerRig ? 'hull' : 'all'));
     if (lowerRig) set('boat:rig', boatFig('rig') ?? boatBody(theme.boat, theme.boatColors, 'rig'));
     // A barca puxada a cavalo (`Theme.towboat`): o casco, o cavalo com o condutor e a corda.
     if (theme.towboat) {
       const colors = theme.towboat;
-      set('tow:barge', withLods((d) => towboatFigure(colors, folk, d), FIGURE.towboat));
+      set('tow:barge', withLods((d) => towboatFigure(colors, folk, d, theme.flag), FIGURE.towboat));
       set('tow:horse', withLods((d) => towHorseFigure(colors[1], folk, d), vehicleScale('cart')));
       set('rope', ropeGeometry());
     }
@@ -4033,7 +4055,7 @@ export class Lib {
     set('monument:log', monumentGeometry('log', theme.trunk));
     set('monument:statue', monumentGeometry('statue', theme.trunk));
     set('monument:reliquary', monumentGeometry('reliquary', theme.trunk));
-    set('pennant', pennantGeometry(theme.trunk));
+    set('pennant', pennantGeometry(theme));
     set('fire', fireGeometry());
     set('lantern', lanternGeometry());
     set('scaffold', scaffoldGeometry(theme.trunk));

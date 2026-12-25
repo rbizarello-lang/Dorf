@@ -73,7 +73,7 @@ export function houseHex(house: string | null, extra: readonly Unlocked[] = []):
 /** O tema com a cor da casa no lugar do destaque (sem cor escolhida, o tema fica como é). */
 export function dress(t: Theme, house: string | null, extra: readonly Unlocked[] = []): Theme {
   const hex = houseHex(house, extra);
-  return hex ? { ...t, ui: { ...t.ui, accent: hex } } : t;
+  return hex ? { ...t, ui: { ...t.ui, accent: hex }, flag: t.flag && { ...t.flag, field: hex } } : t;
 }
 
 const SHIELD = 'M2 2 H38 V24 C38 36 28 43 20 46 C12 43 2 36 2 24 Z';

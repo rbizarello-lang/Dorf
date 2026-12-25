@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { FlagStyle } from '../../themes/types';
 import type { V3 } from './escultura';
 import { Figure, type Detail } from './figura';
 import { person, type Folk } from './gente';
@@ -268,8 +269,8 @@ function junk(f: Figure, main: string, sail: string, crew: Crew) {
 export const TOW_MAST = [46, 47] as const;
 
 /** Trekschuit: a barca de passageiros puxada a cavalo. Casco comprido e estreito, cabine corrida de janelas, toldo arqueado e mastro curto. */
-export function towboatFigure([main, rim, cover]: readonly string[], crew: Folk, d: Detail) {
-  const f = new Figure(d), at = hull(f, { l: 82, w: 18.4, h: [14, 23, 21], full: [4, 4.4], flat: 0.85, floor: 8, rake: [6, 3] }, main, rim, '#a5815a', rim);
+export function towboatFigure([main, rim, cover]: readonly string[], crew: Folk, d: Detail, flag?: FlagStyle) {
+  const f = new Figure(d, flag), at = hull(f, { l: 82, w: 18.4, h: [14, 23, 21], full: [4, 4.4], flat: 0.85, floor: 8, rake: [6, 3] }, main, rim, '#a5815a', rim);
   // Cabine: rodapé pintado, faixa de janelas com montantes e o toldo de lona, com a sanefa clara.
   f.box(72, 7, 29, -6, 11, 0, main, { grad: [0.9, 1.08, 11, 18] });
   f.box(70, 7.4, 27.4, -6, 17.6, 0, '#efe5cd');
@@ -309,8 +310,8 @@ const BOATS: Record<string, (f: Figure, main: string, det: string, crew: Crew, p
 export const BOAT_KINDS: readonly string[] = Object.keys(BOATS);
 export const hasBoat = (kind: string) => Object.hasOwn(BOATS, kind);
 /** O barco do tema; sem `crew`, o casco vazio (o que fica atracado). */
-export function boatFigure(kind: string, [main, det]: [string, string], crew: Crew, part: 'all' | 'hull' | 'rig', d: Detail) {
-  const f = new Figure(d);
+export function boatFigure(kind: string, [main, det]: [string, string], crew: Crew, part: 'all' | 'hull' | 'rig', d: Detail, flag?: FlagStyle) {
+  const f = new Figure(d, flag);
   BOATS[kind](f, main, det, crew, part);
   return f;
 }

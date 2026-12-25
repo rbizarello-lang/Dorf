@@ -213,6 +213,8 @@ export const holanda: Theme = {
   smoke: '#f4f4f4',
   weather: { kind: 'none', colors: ['#ffffff', '#f3efe0'], density: 0 },
   sparkle: '#fff6d0',
+  // A bandeira do Príncipe (laranja, branco e azul), a da República até meados do século XVII.
+  flag: { cut: 'faixas', field: '#d9691e', colors: ['#f4efe2', '#2b4f8c'], roof: 'grimpa' },
   ui: { accent: '#c2410c', panel: '#fbfaf6', ink: '#27231f', soft: '#6f6558', frame: 'papel', emblem: 'tulipa', thread: '#2f5d9a' },
   // Luz de Vermeer: sombras frias e azuladas, realces âmbar.
   grade: { shadow: '#5a6a7a', light: '#ffd889', saturation: 1.0 },

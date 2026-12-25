@@ -3,6 +3,7 @@ import { selectHerdDetail } from './kits/dairyCow';
 import { selectDetail } from './kits/figura';
 import { TRAINS } from './kits/trens';
 import { ROLL, TOW_HITCH, TRAIN, vehicleScale } from './kits/veiculos';
+import { flagField } from './kits/bandeiras';
 import { TOW_MAST } from './kits/barcos';
 import { packPose } from './materials';
 import { easyGait, figures, ironRoads, livelyBoard, townDay, townTrade } from './boardClarity';
@@ -832,6 +833,8 @@ export class Life {
   private beast = new THREE.Color(1, 1, 1);
   /** Cor da casa (destaque do tema): bandeira dos barcos e camisa de metade dos caminhantes. */
   private house = new THREE.Color(1, 1, 1);
+  /** Cor do campo das bandeiras dos barcos (`flagField`). */
+  private ensign = new THREE.Color(1, 1, 1);
   private time = 0;
 
   constructor(
@@ -932,6 +935,7 @@ export class Life {
     this.theme = theme;
     this.beast.set(theme.animals.colors[0]);
     this.house.set(theme.ui.accent);
+    this.ensign.set(flagField(theme));
     this.castTown(theme);
   }
 
@@ -2514,8 +2518,8 @@ export class Life {
       m4.compose(v3.set(s.x0 + s.dx * s.d, sea.y - 0.002 + Math.sin(t * 1.4) * 0.004, s.z0 + s.dz * s.d), q4, s3.setScalar(SAIL.scale * (figures ? 0.75 : 1) * Math.max(0.001, vis)));
       // Adernado a sotavento (o vento empurra o pano) e balançando devagar no mar aberto.
       m4.multiply(m4b.makeRotationX(0.07 + Math.sin(t * 0.9) * 0.04));
-      rigs?.set(bi, m4, this.house);
-      boats.set(bi++, m4, this.house);
+      rigs?.set(bi, m4, this.ensign);
+      boats.set(bi++, m4, this.ensign);
     }
     return bi;
   }
@@ -2601,9 +2605,9 @@ export class Life {
           for (const b of this.bridges) if (Math.abs(b.y - by) < LEVEL_STEP * 0.5) near = Math.min(near, Math.hypot(b.x - m.x, b.z - m.z));
           const k = 1 - 0.7 * (1 - smooth(0.07, 0.17, near));
           const { x: fx, y: fy } = TJALK_MAST_FOOT;
-          rigs.set(bi, m4b.copy(m4).multiply(rigLow.makeTranslation(fx, fy, 0)).multiply(rigScale.makeScale(1, k, 1)).multiply(rigLow.makeTranslation(-fx, -fy, 0)), this.house);
+          rigs.set(bi, m4b.copy(m4).multiply(rigLow.makeTranslation(fx, fy, 0)).multiply(rigScale.makeScale(1, k, 1)).multiply(rigLow.makeTranslation(-fx, -fy, 0)), this.ensign);
         }
-        boats?.set(bi++, m4, this.house);
+        boats?.set(bi++, m4, this.ensign);
         continue;
       }
       // Rastro para os vagões seguirem a locomotiva.
@@ -2791,7 +2795,7 @@ export class Life {
       q4.setFromAxisAngle(UP, -t.heading);
       m4.compose(v3.set(t.x, WATER_Y - 0.001 + bob + t.y, t.z), q4, s3.setScalar(bs * t.vis));
       m4.multiply(m4b.makeRotationX(Math.sin(this.time * 1.3 + i) * 0.03));
-      barge?.set(i, m4, this.house);
+      barge?.set(i, m4, this.ensign);
       const a = new THREE.Vector3(TOW_MAST[0], TOW_MAST[1], 0).multiplyScalar(TOW_SCALE.barge).applyMatrix4(m4);
       q4.setFromAxisAngle(UP, -t.hHeading);
       m4.compose(v3.set(t.hx, t.hy, t.hz), q4, s3.setScalar(hs * t.vis));
