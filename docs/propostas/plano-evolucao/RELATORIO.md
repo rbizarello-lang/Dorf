@@ -24,7 +24,7 @@ Regra, pontuação e saves não mudam: é só aparência, e os sorteios da peça
 
 **Da revisão:** os paióis são mais fundos que o silo e entravam na estrada; recuaram 0,04, e o pé e a escada descem até o talude (`SINK`, `src/render/kits/paiois.ts`). O `tests/paiois.ts` mede os dois, no plano e na encosta. O `tests/town.ts` dava por preso o carro que espera atrás de uma tropa em descanso (até 19 s); agora ele dá mais um minuto antes de julgar.
 
-**Testes que dependiam do sorteio:** o three sorteia um id por geometria, então qualquer kit novo mudava a cena de `town`, `town-drove` e `turning`. O sorteio agora recomeça antes da cena. A gente por dentro da tropa, vista de longe, tinha limite de 8% e na `main` passava em 10 de 13 sorteios; em 33 sorteios ela vai de 3,2 a 11,6%, e sem a regra que abre passagem vai de 22 a 36%. O limite foi para 14%. O rebanho dos Alpes tem a mesma folga curta (0 a 3,1% longe do pastor, limite de 2%) e ficou como estava.
+**Testes que dependiam do sorteio:** o three sorteia um id por geometria, então qualquer kit novo mudava a cena de `town`, `town-drove` e `turning`. O sorteio agora recomeça antes da cena. A gente por dentro da tropa, vista de longe, tinha limite de 8% e na `main` passava em 10 de 13 sorteios; em 33 sorteios ela vai de 3,2 a 11,6%, e sem a regra que abre passagem vai de 22 a 38%. O limite foi para 14%. O rebanho dos Alpes tem a mesma folga curta (0 a 3,1% longe do pastor, limite de 2%) e ficou como estava.
 
 Pranchas: `pranchas/kits.jpg` (os kits), `pranchas/estacao.jpg` e `pranchas/paiol.jpg` (antes e depois, na mesma semente).
 
@@ -32,5 +32,7 @@ Pranchas: `pranchas/kits.jpg` (os kits), `pranchas/estacao.jpg` e `pranchas/paio
 
 - **Peça especial Moinho d'água no Egito e na Capadócia:** é regra da peça; trocar a construção por uma nora pede um kit próprio.
 - **Medir na placa antes de decidir:** ramos condicionais nos shaders, sombra com menos amostras, passe de nuvens, mapa do chão parcial.
-- **Medir no laboratório e decidir com o Roger:** bandeiras, peça com rio e estrada, peças especiais novas.
+- **Bandeiras:** medidas em 25/12, desligadas no código; resultado em `docs/propostas/regras/BANDEIRAS.md`, decisão do Roger.
+- **Medir no laboratório e decidir com o Roger:** peça com rio e estrada, peças especiais novas.
+- **Flâmulas da última era** (`src/themes/progress.ts`): ainda saem em sete dos nove temas, inclusive Egito, Oriente e Brasil. A avaliação de 25/12 as deu como resolvidas por engano.
 - **Vídeo com som** e nos formatos 9:16 e 1:1.

@@ -377,3 +377,25 @@ A Holanda é o tema padrão e o único em que as quatro estações passam com ne
 A luz das duas estações vizinhas se mistura pelo peso de cada uma (`mixSeasonLight`): a primeira versão escolhia a mais próxima e saltava num quadro no meio da troca do outono para o inverno. O verão e a noite do verão não mudam. As tulipas seguem floridas da primavera ao outono, como antes. `?tom=base` volta. Nenhum triângulo nem draw call a mais; uma leitura de ruído a mais no chão, só dentro do ramo do campo em repouso.
 
 Conferido por software (WebGL2), semente 5, 70 peças: as quatro estações de dia, o inverno na hora dourada, à noite e de perto. Falta a medida na RTX 3060. Prancha: `estacoes-da-holanda.jpg` (antes à esquerda).
+
+# Leva 18: o Relevo na vista de jogo (24/12/2026)
+
+As levas anteriores foram julgadas no Clássico. Os nove temas no Relevo (semente 9, 60 peças) mostraram três defeitos:
+
+- **Lagoa fechada estourada em branco (Inverno).** A casa vazia cercada de peças é uma lagoa quase parada: a normal fica igual em toda ela e, no ângulo do reflexo, o sol inteiro cabia ali. O brilho cai 88% dentro do poço (`glintGain`). Vale em todo tema de mar e em todo modo.
+- **Vazio fechado com cara de concreto (temas secos).** A sombra de contato soma os lados e o fundo inteiro ficava cinza. O `wellMap` passa a marcar o poço também no entorno seco, e ele e a laje usam uma sombra mais leve (`wellFoot`), com menos alívio que na lagoa, para o vazio guardar o fundo, e nenhum à noite. `?arte=base` volta.
+- **Encosta quase preta (Nova Inglaterra).** O chão da mata era pardo escuro e, na sombra da encosta, virava azul-marinho. Agora é o tapete de folhas do bordo. `?tom=base` volta.
+
+Nenhum triângulo nem draw call a mais. A laje das casas vazias lê uma textura a mais (o `wellMap`, que já existia). Conferido por software (WebGL2), de dia nos nove temas e à noite no Egito e na Nova Inglaterra. Falta a medida na RTX 3060. Prancha: `relevo.jpg` (antes à esquerda).
+
+# Leva 19: o chão das casas vazias, de perto (25/12/2026)
+
+Os nove temas de perto (semente 17, 60 peças, `zoom=5&focus=4`) mostraram um defeito comum: as casas vazias em volta da ilha liam como piso de concreto rejuntado. Três causas, isoladas uma a uma:
+
+- **A sombra de contato era um cinza.** Ela multiplicava os três canais pelo mesmo número e, com o alcance de quase uma casa, tirava a cor do vazio inteiro. `footTint` deixa o canal mais forte cair menos que os outros; no seco a sombra também alivia 42%. O cinza frio fica de fora (saturado, a névoa da Nova Inglaterra lia como água rasa).
+- **A laje e o traço eram medidos para a vista de jogo.** De perto o preenchimento cobria o chão e o traço virava rejunte. Com a câmera em cima (`nearK`) o preenchimento em repouso cai 60% (em volta do fantasma a laje segue cheia; as manchas do Relevo e da Terra não mudam) e o traço fica com um terço da largura, só de dia: à noite é ele que mostra a casa.
+- **O entorno pintado não tinha forma pequena.** As manchas têm umas quatro unidades de largura e não cabem na tela de perto. Entra uma oitava menor, com a mesma luz e as cores do tema (`tint` e `tint2` do `surroundLook`): capim na Provença, terra no Brasil, folhas na Nova Inglaterra, névoa nos Alpes. No pergaminho, a aquarela do lugar chega ao pé da ilha.
+
+`?vazio=base` volta. Com a ilha inteira na tela (60 peças) a mudança é pequena: sombra um pouco mais clara e com cor no pé da ilha. **No começo da partida** a câmera já abre perto (8,8 de distância com 6 peças), então a versão de perto é a que se vê ali: traço fino e laje rala, com as casas livres ainda legíveis. Nenhum triângulo nem draw call a mais; de perto, no entorno seco, duas leituras de ruído a mais por pixel, dentro de um ramo.
+
+Conferido por software (WebGL2): os nove temas de perto de dia, Egito e Brasil na vista de jogo, Nova Inglaterra à noite, Brasil no Relevo. Falta a medida na RTX 3060, de perto e na abertura da partida: de perto sobrava menos de 1 ms. Prancha: `casas-vazias.jpg` (antes à esquerda).

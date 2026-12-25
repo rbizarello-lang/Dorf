@@ -50,6 +50,8 @@ const CROPS: Theme['crops'] = [
   { style: 'wheat', weight: 0.2, colors: ['#c8a85a', '#d8b86a'], soil: '#8a7048' },
 ];
 
+const GROUND_BEFORE: Theme['ground'] = ['#a89a5a', '#7a5a38', '#b89050', '#c6bca0', '#8a9a8a', '#9a8a6a'];
+
 export const novainglaterra: Theme = {
   id: 'novainglaterra',
   name: 'Nova Inglaterra',
@@ -65,6 +67,7 @@ export const novainglaterra: Theme = {
   surroundLook: { relief: 0.2, scale: 3.4, stretch: 1.4, angle: 35, tint: '#b3bfb4', patch: 0.38, tint2: '#b47a48', detail: 0.4, leaves: true, wash: '#cdd5d3', night: 0.7 },
   surroundGrid: '#6f7a7a',
   tomBefore: {
+    ground: GROUND_BEFORE,
     fieldRows: undefined,
     crops: CROPS.map((c) => (c.style === 'pumpkin' ? { ...c, soil: '#5e4a34' } : c)),
     surroundGrid: undefined,
@@ -78,8 +81,9 @@ export const novainglaterra: Theme = {
   hemiSky: '#e5f0ff',
   hemiGround: '#8a7a58',
   hemiIntensity: 1.55,
+  // O chão da mata é o tapete de folhas do bordo: no pardo escuro de antes, a encosta na sombra ficava quase preta no Relevo.
   // Vila clara (tábuas e cascalho) acima do pasto seco; o chão da lavoura é o restolho da colheita.
-  ground: ['#a89a5a', '#7a5a38', '#b89050', '#c6bca0', '#8a9a8a', '#9a8a6a'],
+  ground: GROUND_BEFORE.map((c, i) => (i === 1 ? '#a4683a' : c)) as Theme['ground'],
   // A vila no outono: gramado verde-oliva queimado, terra clara nos caminhos e folhas de bordo (ocre e ferrugem) junto das casas.
   villageGround: { yard: '#7d8440', path: '#d8ac6c', pave: '#b39164', litter: ['#d8972c', '#b04a20'], leaves: true, cover: 0.07 },
   side: '#717573',
@@ -218,6 +222,8 @@ export const novainglaterra: Theme = {
     fence: ['#9a978e', '#8a877e', '#a6a199'],
     fenceKit: 'muro',
   },
+  // Os perus a caminho do mercado (tabuleiro vivo, leva 3): bronzeados, com um ou outro pardo ou branco.
+  fete: { kind: 'perus', coats: ['#9a6238', '#7d4f33', '#b0713c', '#6a4632', '#c08a52', '#efe6d6'] },
   animals: { kind: 'cow', colors: ['#141110', '#ffffff', '#4e2a18'] },
   // Bichos e marcos que sumiam no chão na vista de jogo (leva 4); `?bichos=base` repõe estas cores de antes.
   coresBefore: { animals: ['#1e1a18', '#efe8dc', '#8a5a3a'] },
