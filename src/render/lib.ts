@@ -1620,6 +1620,7 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
     case 'aleppo':
     case 'oldolive':
     case 'elm':
+    case 'oldelm':
     case 'whitepine':
     case 'sugarmaple':
     case 'openpoplar':
@@ -1738,6 +1739,7 @@ interface CropLayout {
 export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
   wheat: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.2], rowColor: false },
   barley: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.15], rowColor: false },
+  spelt: { rowGap: 0.042, step: 0.034, scale: [0.95, 1.15], rowColor: false },
   rice: { rowGap: 0.044, step: 0.036, scale: [0.9, 1.1], rowColor: false },
   corn: { rowGap: 0.06, step: 0.05, scale: [0.85, 1.1], rowColor: false },
   sugarcane: { rowGap: 0.065, step: 0.05, scale: [0.9, 1.15], rowColor: false },
@@ -1784,6 +1786,34 @@ function tuft(n: number, h: number, w: number, spread: number, earAt: number, dr
 }
 
 /**
+ * Espelta: quatro colmos finos, cada um com a sua espiga (uma pirâmide de 3 faces; o pé aberto não se vê de cima), escura embaixo e
+ * dourada na ponta. A lâmina em pé da cevada lia como capim-espada escuro; a espiga, com volume e a normal puxada para o céu, recebe a
+ * luz como o chão e lê como seara. 16 triângulos por planta (a cevada tem 15). De longe sobram três espigas compridas, quase até o pé.
+ */
+function speltGeometry(): THREE.BufferGeometry {
+  const stems: Part[] = [], ears: Part[] = [];
+  let s = 29;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const n = farCrop ? 3 : 4;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + r() * 0.8, c = Math.cos(a), k = Math.sin(a);
+    const x = c * 0.012, z = k * 0.012, top = 0.054 + r() * 0.014, lean = 0.005 + r() * 0.007;
+    const foot = farCrop ? 0 : top - 0.034, w = farCrop ? 0.0085 : 0.0098;
+    const tip = [x + c * lean * 1.5, top, z + k * lean * 1.5];
+    const ring = [0, 1, 2].map((j) => [x + c * lean * 0.6 + Math.cos(a + j * 2.0944) * w, foot, z + k * lean * 0.6 + Math.sin(a + j * 2.0944) * w]);
+    for (let j = 0; j < 3; j++) ears.push({ geo: tri(ring[j], tip, ring[(j + 1) % 3]), color: '#fff', tint: 1, grad: [0.95, 1.4, 0.02, 0.07] });
+    if (!farCrop) stems.push({ geo: tri([x - k * 0.0028, 0, z + c * 0.0028], [x + k * 0.0028, 0, z - c * 0.0028], [x + c * lean * 0.6, foot + 0.008, z + k * lean * 0.6]), color: '#fff', tint: 1, grad: [0.66, 1.15, 0, 0.045] });
+  }
+  const g = kit([...ears, ...stems]);
+  const nor = g.attributes.normal as THREE.BufferAttribute, v = new THREE.Vector3();
+  for (let i = 0; i < ears.length * 3; i++) {
+    v.fromBufferAttribute(nor, i).add(new THREE.Vector3(0, 2.6, 0)).normalize();
+    nor.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+
+/**
  * Plantação leve de longe (O6 do plano de otimização): a mesma planta de `cropGeometry`, com as mesmas cores, degradês e medidas,
  * montada com as primitivas de longe (`farTree` e `farCrop`: haste em cartão, cone de 4 lados, copa em octaedro, no máximo três
  * folhas por tufo, frutos em tetraedro, menos folhas nos kits que as contam). O `World` troca o lote inteiro por ela no zoom aberto, junto
@@ -1807,6 +1837,8 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
       return kit(tinted(tuft(5, 0.105, 0.008, 0.022, 0.62, 0, 3), [0.55, 1.14, 0, 0.11]));
     case 'barley':
       return kit(tinted(tuft(5, 0.1, 0.0075, 0.022, 0.6, 0.022, 5), [0.58, 1.12, 0, 0.1]));
+    case 'spelt':
+      return speltGeometry();
     case 'rice':
       return kit(tinted(tuft(6, 0.068, 0.0055, 0.018, 0.8, 0.008, 7), [0.65, 1.14, 0, 0.07]));
     case 'corn': {

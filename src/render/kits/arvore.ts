@@ -85,6 +85,8 @@ export interface TuftOpts {
   leaves?: number;
   /** O mesmo na vista de jogo (padrão 1): a folha encolhe na proporção, e a massa passa de 8 a 20 faces. */
   mid?: number;
+  /** Folha curta, larga e rente à massa, sem ponta saindo da silhueta: a copa que se vê grande ou de muito perto não vira lasca. */
+  blunt?: boolean;
   /** Ombros largos para preservar o volume de uma copa em taça. */
   broad?: boolean;
 }
@@ -145,7 +147,7 @@ const massLight = (gap: number, y: number, contrast: number, l0: number, l1: num
  * silhueta da folhagem; a cor e a normal são as da massa no lugar onde a folha nasce (`massNormal`), porque folha com luz própria lê como
  * lasca de papel quando a câmera chega perto (auditoria de 22/12/2026).
  */
-function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: number, [l0, l1]: [number, number], amp: number, contrast: number, size: number): THREE.BufferGeometry {
+function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: number, [l0, l1]: [number, number], amp: number, contrast: number, size: number, blunt = false): THREE.BufferGeometry {
   const v = new Float32Array(n * 9), nor = new Float32Array(n * 9), M = new THREE.Vector3(), sh = new Float32Array(n * 3), tall = s[1] > s[0] * 1.4;
   const N = new THREE.Vector3(), T = new THREE.Vector3(), B = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < n; i++) {
@@ -158,7 +160,8 @@ function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: numb
     B.crossVectors(N, T);
     // Direção da ponta no plano da superfície: para baixo e para os lados (a folha pende); na copa em chama, para cima.
     const w = (tall ? Math.PI / 2 : -Math.PI / 2) + (rnd(i, seed + 3) - 0.5) * (tall ? 1.1 : 2.8), c = Math.cos(w), d = Math.sin(w);
-    const len = size * (0.78 + rnd(i + 50, seed) * 0.5), half = len * 0.36, k = swell(N.x, N.y, N.z, seed, amp) * 0.95, lift = 0.05 + rnd(i + 90, seed) * 0.09;
+    const len = size * (0.78 + rnd(i + 50, seed) * 0.5), half = len * (blunt ? 0.54 : 0.36), tip = len * (blunt ? 0.42 : 0.6), k = swell(N.x, N.y, N.z, seed, amp) * 0.95;
+    const lift = blunt ? 0.008 + rnd(i + 90, seed) * 0.024 : 0.05 + rnd(i + 90, seed) * 0.09;
     massNormal(N, seed, amp, s, flat, M);
     const tone = massLight(gapAt(N.x, N.y, N.z, seed), N.y, contrast, l0, l1) * (0.95 + rnd(i + 130, seed) * 0.1);
     const put = (j: number, along: number, side: number, out: number, f: number) => {
@@ -170,7 +173,7 @@ function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: numb
     };
     put(0, -len * 0.4, half, 0.01, 0.94);
     put(1, -len * 0.4, -half, 0.01, 0.94);
-    put(2, len * 0.6, 0, lift, 1.13);
+    put(2, tip, 0, lift, 1.13);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(v, 3));
@@ -223,7 +226,7 @@ export function tuft(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts = {}
   const inner = mass(r * 0.89, at, seed, lod, { ...o, lobes: amp }, !small && (lod === 0 || o.mid) ? 20 : 8);
   const more = (lod === 0 ? o.leaves : o.mid) ?? 1, n = Math.round(LEAVES[lod][small ? 1 : 0] * more);
   const size = ((o.leaf ?? 1) * LEAF_SIZE[lod][small ? 1 : 0]) / Math.sqrt(more);
-  const b = leafShell(r, at, seed, n, o.s ?? [1, 1, 1], o.flat ?? 0.35, o.light ?? [0.78, 1.1], amp, CONTRAST[lod], size);
+  const b = leafShell(r, at, seed, n, o.s ?? [1, 1, 1], o.flat ?? 0.35, o.light ?? [0.78, 1.1], amp, CONTRAST[lod], size, o.blunt);
   const a = inner.geo.index ? inner.geo.toNonIndexed() : inner.geo, geo = new THREE.BufferGeometry();
   for (const k of ['position', 'shade', 'nrm'] as const) {
     const x = a.attributes[k], y = b.attributes[k], arr = new Float32Array(x.array.length + y.array.length);
@@ -529,8 +532,8 @@ export function miniTree(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
   if (lod === 2 && geo === 'sugarmaple') {
     return parts(
       bole([[0, 0, 0], [0.005, 0.232, 0]], 0.024, 0.012, trunk, lod, { flare: 0.8 }),
-      tuft(0.105, [0, 0.239, 0], 161, lod, { s: [1, 1.14, 1], flat: 0.22 }),
-      tuft(0.082, [0.006, 0.318, 0.004], 162, lod, { s: [1.1, 0.95, 1.1], color: '#d8452c', tint: 0.3, light: [0.84, 1.14] }),
+      tuft(0.105, [0, 0.239, 0], 161, lod, { s: [1, 1.14, 1], flat: 0.22, light: [0.6, 1.08] }),
+      tuft(0.082, [0.006, 0.318, 0.004], 162, lod, { s: [1.1, 0.95, 1.1], color: '#d8452c', tint: 0.3, light: [0.8, 1.24] }),
       tuft(0.05, [-0.07, 0.29, 0.03], 163, lod, { s: [1.1, 0.8, 1.1], color: '#e2702c', tint: 0.3 }),
     );
   }
@@ -538,7 +541,7 @@ export function miniTree(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
   if (!list || lod !== 2) return list;
   // O olmo e o pinheiro-branco já chegam simplificados. Cada vara do salgueiro guarda seu penacho.
   const volumes = list.filter((p) => !FAR_BOUGH.has(p));
-  const out = geo === 'whitepine' || geo === 'pollard' || geo === 'elm' ? volumes : lean(volumes);
+  const out = geo === 'whitepine' || geo === 'pollard' || geo === 'elm' || geo === 'oldelm' ? volumes : lean(volumes);
   if (geo === 'conifer' || geo === 'spire' || geo === 'arolla') {
     // A primeira saia nunca chega ao chão nestas espécies.
     out.push(bole([[0, 0, 0], [0, 0.16, 0]], geo === 'arolla' ? 0.024 : 0.016, 0.008, trunk, lod));
@@ -546,7 +549,7 @@ export function miniTree(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
   const faces = (p: Part) => (p.geo.index?.count ?? p.geo.attributes.position.count) / 3;
   // Um galho só, o mais grosso: três por árvore custavam 8% dos triângulos do mapa inteiro de 300 peças, a uma distância em que não se veem.
   // O olmo é o único que se reconhece pela forquilha: fica com os dois.
-  let room = Math.min(geo === 'elm' ? 12 : 6, 110 - out.reduce((n, p) => n + faces(p), 0));
+  let room = Math.min(geo === 'elm' || geo === 'oldelm' ? 12 : 6, 110 - out.reduce((n, p) => n + faces(p), 0));
   const branches = list.filter((p) => FAR_BOUGH.has(p)).sort((a, b) => FAR_BOUGH.get(b)! - FAR_BOUGH.get(a)!);
   for (const branch of branches) {
     const cost = faces(branch);

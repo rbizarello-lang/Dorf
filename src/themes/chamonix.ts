@@ -125,7 +125,7 @@ export const chamonix: Theme = {
   // As hastes baixas e os tons do capim maduro representam as parcelas de feno.
   fieldRows: { depth: 0.6 },
   crops: [
-    { style: 'barley', weight: 1, colors: ['#c8b267', '#d7bf7a', '#b3ad63', '#cfc383'], soil: '#9da15c' },
+    { style: 'spelt', weight: 1, colors: ['#e8bc52', '#f0ca66', '#dcae46', '#f2d27c'], soil: '#b5984e' },
   ],
   barn: { style: 'fenil', colors: ['#6f4630', '#9a9ea0', '#a9a69c'] },
   grass: ['#86a653', '#a3bd62', '#bccb74'],

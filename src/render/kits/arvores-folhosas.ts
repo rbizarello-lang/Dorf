@@ -213,6 +213,32 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
         tips.map(([x, z], i) => crown(0.068, [x * 0.132, 0.394, z * 0.132], 501 + i, lod, { s: [1.1, 0.8, 1.1], light: [0.7, 1.04], sprigs: 0, mid: 1.25 })),
       );
     }
+    case 'oldelm': {
+      // O olmo velho do largo: o jogo o desenha com o dobro do tamanho (`Theme.squareTree`), então a folha é miúda, rente e em muito
+      // maior número, para não crescer junto. O outono sobe pela taça: os lobos de baixo na cor da instância, o alto já alaranjado.
+      const fork: V3 = [0.003, 0.19, 0];
+      const top = '#d9641f', red = '#c8421f';
+      if (lod === 2) {
+        return parts(
+          bole([[0, 0, 0], fork], 0.024, 0.019, trunk, lod, { fork: true, flare: 0.6 }),
+          bough([fork[0], 0.183, fork[2]], [-0.113, 0.417, 0.018], 0.014, 0.009, trunk, lod),
+          bough([fork[0], 0.183, fork[2]], [0.107, 0.418, -0.014], 0.014, 0.009, trunk, lod),
+          // Lado a lado e desencontradas: uma massa dentro da outra lia como um alvo visto de cima.
+          tuft(0.115, [-0.022, 0.405, 0.012], 501, lod, { s: [1.45, 0.68, 1.4], flat: 0.26, broad: true, light: [0.6, 1.12] }),
+          tuft(0.098, [0.05, 0.45, -0.03], 500, lod, { s: [1.25, 0.72, 1.3], flat: 0.2, color: top, tint: 0.3, light: [0.74, 1.24] }),
+        );
+      }
+      const n = 4, fine = { blunt: true, leaf: 0.85, leaves: 1.5, mid: 1.1 };
+      const tips = Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2 + 0.3, r = 0.106 + (i % 2) * 0.012; return [Math.cos(a) * r, 0.392 + (i % 3) * 0.012, Math.sin(a) * r]; });
+      return parts(
+        bole(lod === 1 ? [[0, 0, 0], fork] : [[0, 0, 0], [-0.004, 0.09, 0.002], fork], 0.024, 0.019, trunk, lod, { fork: true, flare: lod === 1 ? 0.3 : 0.6 }),
+        tips.map(([x, y, z]) => bough([fork[0], 0.18, 0], [x * 0.9, y, z * 0.9], 0.0145, 0.008, trunk, lod)),
+        roots(3, 0.022, 0.05, trunk, lod, 16),
+        tips.map((at, i) => tuft(0.078, at, 501 + i, lod, { ...fine, s: [1.14, 0.8, 1.14], lobes: 0.3, light: [0.6, 1.08] })),
+        tuft(0.104, [0.006, 0.456, -0.004], 500, lod, { ...fine, s: [1.3, 0.7, 1.3], flat: 0.2, lobes: 0.3, color: top, tint: 0.3, light: [0.72, 1.2] }),
+        lod === 0 && tuft(0.044, [-0.062, 0.515, 0.04], 507, lod, { ...fine, s: [1.15, 0.78, 1.15], color: red, tint: 0.3, light: [0.86, 1.18] }),
+      );
+    }
     case 'plane': {
       // Plátano podado: tronco claro e malhado que acaba num nó; quatro braços grossos em cotovelo erguem uma copa em
       // mesa, de tufos achatados lado a lado, com um tufo no meio.
