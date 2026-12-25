@@ -137,7 +137,8 @@ if (params.get('ui') !== 'base') setRetalho(true);
 // e as flores sob a neve no inverno), para capturas antes e depois com o mesmo build.
 if (params.get('tulipas') === 'base') {
   U.tulipCarpet.value = 0;
-  for (const th of THEMES) for (const look of Object.values(th.seasonLook ?? {})) if (look) delete look.fieldRest;
+  // Também na volta do `?tom=base`, que as duas chaves podem vir juntas.
+  for (const th of THEMES) for (const look of [th.seasonLook, th.tomBefore?.seasonLook].flatMap((s) => Object.values(s ?? {}))) if (look) delete look.fieldRest;
 }
 // Lavoura (docs/propostas/lavoura/): o campo grande é o padrão; `?lavoura=base` volta às parcelas soltas de antes (capturas antes e depois).
 {
