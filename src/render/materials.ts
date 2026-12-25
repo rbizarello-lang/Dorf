@@ -342,10 +342,11 @@ const SLOT_LINE_NEAR = 0.022;
 const NEAR_IN = 8;
 const NEAR_OUT = 17;
 /**
- * 1 com a câmera em cima do chão, 0 na vista de jogo. Pela distância, não pelo pixel, para valer igual em 1080p e em 4K. De perto a laje
+ * 1 com a câmera em cima do chão, 0 com a ilha inteira na tela (no começo da partida, de poucas peças, a câmera já está perto). Pela
+ * distância, não pelo pixel, para valer igual em 1080p e em 4K. A Maquete clara (`?mesa=clara`) tem o seu traço e fica fora. De perto a laje
  * lisa e o traço largo, feitos para mostrar de longe onde a peça cabe, liam como piso de concreto rejuntado.
  */
-const nearK = (): N => smoothstep(NEAR_OUT, NEAR_IN, length(cameraPosition.sub(positionWorld))).mul(U.vazio);
+const nearK = (): N => boardClarity ? float(0) : smoothstep(NEAR_OUT, NEAR_IN, length(cameraPosition.sub(positionWorld))).mul(U.vazio);
 const slotNear = (): N => float(1).sub(smoothstep(SLOT_NEAR_IN, SLOT_NEAR_OUT, length(positionWorld.xz.sub(slotFocus.xy)))).mul(slotFocus.z);
 /** Opacidade da casa vazia em hexágono (raio 0,9, vértice no +x): contorno pela distância à borda, preenchimento pelo fantasma. */
 export const slotHex = () => {
@@ -356,7 +357,8 @@ export const slotHex = () => {
   const width = boardClarity ? float(0.038) : mix(float(SLOT_LINE_W), float(SLOT_LINE_NEAR), nearK().mul(float(1).sub(U.night)));
   const line = smoothstep(float(1 - 0.03).sub(width), float(1).sub(width), d);
   const restFill = boardClarity ? 0.36 : SLOT_REST_FILL;
-  const fill = slotNear().mul(1 - restFill).add(restFill).mul(float(1).sub(nearK().mul(0.6)));
+  // Só o repouso rareia de perto: em volta do fantasma a laje continua cheia.
+  const fill = mix(float(restFill).mul(float(1).sub(nearK().mul(0.6))), float(1), slotNear());
   const rest = max(slotAlpha.mul(fill), line.mul(slotAlpha.mul(SLOT_LINE_GAIN).max(SLOT_LINE_MIN))).min(1);
   return mix(slotAlpha, rest, slotRest);
 };
@@ -617,7 +619,7 @@ const PAINTED = {
  * Entorno pintado: o chão em volta ondula e pega luz. A altura h(p) sai de UMA leitura de ruído largo (mais contas: cristas de duna
  * ou sulcos), lida no ponto e um passo na direção do sol; a diferença é o claro e o escuro (passo mais comprido com o sol baixo,
  * quase nada à noite). Por cima, manchas, trilhas, estratos e, só de perto, tufos ou folhas. Devolve um multiplicador do chão.
- * Três leituras de textura.
+ * Três leituras de textura; com a câmera perto, mais duas.
  */
 const lookMul = Fn(([q, fade]: [N2, N]) => {
   const drift = vec2(U.time.mul(PAINTED.drift), U.time.mul(PAINTED.drift).mul(0.37));
