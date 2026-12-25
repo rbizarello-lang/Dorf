@@ -866,11 +866,14 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
     if (rules.flags) {
       const name = (a: Placed, s: number) => Math.min(...oracleGroupMembers(b, a, s).map(([p, x]) => p.index * 6 + x));
       const seen = new Set<number>();
-      let closedFlags = 0, flagPts = 0, bornFlags = 0;
+      let closedFlags = 0, flagPts = 0, bornFlags = 0, mergedFlags = 0;
       for (const f of oFlags) {
         if (f.state !== 'active') continue;
         const id = name(f.anchor, f.sector);
-        if (seen.has(id)) f.state = 'merged';
+        if (seen.has(id)) {
+          f.state = 'merged';
+          mergedFlags++;
+        }
         else if (oracleOpenEdges(b, f.anchor, f.sector) === 0) {
           f.state = 'done';
           closedFlags++;
@@ -893,7 +896,7 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
       gained += closedFlags * rules.flagTiles;
       inc('bandeiras_nascidas', bornFlags);
       inc('bandeiras_fechadas', closedFlags);
-      inc('bandeiras_juntadas', oFlags.filter((f) => f.state === 'merged').length ? 1 : 0);
+      inc('bandeiras_juntadas', mergedFlags);
     } else assert(b.flags.length === 0 && res.flagsBorn.length === 0 && res.flagPoints === 0 && res.flagTiles === 0, `seed ${seed}: bandeira com a regra desligada`);
     if (res.newQuest) {
       const nq = res.newQuest;

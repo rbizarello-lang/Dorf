@@ -87,7 +87,7 @@ A mediana não muda com 60 em nenhum jogador; o teto só corta a cauda das parti
 
 ## Bandeiras (medidas em 25/12/2026, desligadas)
 
-Fechar o grupo de uma missão já cumprida paga peças e pontos. A regra está no código com `flags: false` e não muda o jogo. Premia quem planeja e não estraga o cerco; com 5 peças alonga demais as partidas longas, com 3 fica no limite. Resultado, recomendação e o que falta em [BANDEIRAS.md](BANDEIRAS.md).
+Fechar o grupo de uma missão já cumprida paga peças e pontos. A regra está no código com `flags: false` e não muda o jogo. Quem planeja fecha muito mais bandeiras, e o cerco quase não muda; o ganho de placar de quem planeja ainda cabe no erro. Com 5 peças alonga demais as partidas longas, com 3 fica no limite. Resultado, recomendação e o que falta em [BANDEIRAS.md](BANDEIRAS.md).
 
 ## Como foi medido
 

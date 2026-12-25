@@ -28,11 +28,11 @@ Clássico, tema Alpes (regras padrão), a mesma semente nas duas versões. Tabel
 
 As duas colunas do meio são da variação de 3 peças. Diferença abaixo de duas vezes o erro padrão ainda pode ser acaso.
 
-- **Ela premia quem planeja.** O guloso fecha 4% das bandeiras e quem planeja, mais de 60%. É a mesma separação da missão de fechar, que é a que melhor distingue os jogadores. Parte disso vem do próprio laboratório: só `economia` e `planejador` sabem perseguir a bandeira.
-- **Não estraga o cerco.** Os cercos por partida quase não mudam (19,7 → 20,0 em `pontos`; 14,4 → 14,0 em `economia`), ao contrário do que o bônus de interação fazia.
-- **Com 5 peças as partidas longas ficam longas demais.** Uma das 40 do planejador bateu no teto de 400 jogadas e, na `economia`, as de mais de 300 jogadas passam de 1 para 7 em 160. Com 3 peças nenhuma bateu no teto, mas a cauda também cresce (p90 do planejador de 258 para 302 jogadas).
+- **Quem planeja fecha muito mais bandeiras.** O guloso fecha 4% das bandeiras e quem planeja, mais de 60%. É a mesma separação da missão de fechar, que é a que melhor distingue os jogadores. Parte disso vem do próprio laboratório: só `economia` e `planejador` sabem perseguir a bandeira. No placar a vantagem deles ainda não está provada com 3 peças: +3,3% ± 2,2 e +9,0% ± 4,9 ficam abaixo de duas vezes o erro.
+- **Com o prêmio em peças, não estraga o cerco.** Os cercos por partida quase não mudam (19,7 → 20,0 em `pontos`; 14,4 → 14,0 em `economia`), ao contrário do que o bônus de interação fazia. Só em pontos eles caem na `economia` (14,4 → 12,9).
+- **Com 5 peças as partidas longas ficam longas demais.** Uma das 40 do planejador bateu no teto de 400 jogadas e, na `economia`, as de mais de 300 jogadas passam de 1 para 7 em 160. Com 3 peças nenhuma bateu no teto, mas a cauda também cresce (p90 do planejador de 258 para 302 jogadas). No `planejador` as de mais de 300 jogadas são 5 em 40 com os dois prêmios (1 em 40 sem bandeira), então a preferência por 3 se apoia sobretudo na `economia`.
 - **Só em pontos quase não faz diferença**, como todo bônus que não devolve peça.
-- **Aparece pouco:** 1 a 2,5 bandeiras por partida, e uma fecha umas 20 a 35 jogadas depois. Só a missão de grupo "N ou mais" finca bandeira, e ela é uma parte das missões.
+- **Aparece pouco:** 1 a 2,5 bandeiras por partida, e uma fecha umas 20 a 40 jogadas depois. Só a missão de grupo "N ou mais" finca bandeira, e ela é uma parte das missões.
 - Compensar com 1 peça a menos na missão de grupo tira o ganho e castiga quem joga simples (−2,6% ± 0,5 no guloso). Não vale.
 
 **Recomendação:** se entrar, com **3 peças e 10 pontos por peça do grupo**, e junto com outra mudança de regra que já peça `SAVE_VERSION` novo, porque sozinha ela muda pouco e custa as partidas guardadas.
@@ -41,4 +41,5 @@ As duas colunas do meio são da variação de 3 peças. Diferença abaixo de dua
 
 1. **Desenho:** a bandeira no tabuleiro, nos avisos e na prévia do fantasma ("fecha a bandeira"). Sem ele a regra ligada não se vê.
 2. **`SAVE_VERSION` 17** e os saves de exemplo: a mesma lista de jogadas passa a dar outro placar, então as partidas guardadas se perdem (os recordes ficam).
-3. **Medir os outros modos e temas.** Só o Clássico com as regras padrão foi medido. Zen e Partida rápida não têm pilha que cresça e recebem só os pontos.
+3. **Teste da prévia com a regra ligada** (o fantasma tem de prometer o que a jogada paga) e do encontro de duas bandeiras numa partida de verdade, que hoje só existe com as duas postas à mão.
+4. **Medir os outros modos e temas.** Só o Clássico com as regras padrão foi medido. Zen e Partida rápida não têm pilha que cresça e recebem só os pontos.
