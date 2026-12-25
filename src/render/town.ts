@@ -6,11 +6,13 @@
 import { DIRS, hexToWorld, hkey, opposite, worldToHex } from '../core/hex';
 import type { Board, Placed } from '../core/board';
 import { T } from '../core/tiles';
+import type { Fete, Feter } from './fete';
 import { warpPath, type Warp } from './fluid';
 import { DAY, FAIR, hourOf, pickJobs, WINTER_STAY, type Job } from './townDay';
 import type { Trade } from '../themes/types';
 import { STOCK, TRADES, type Stock } from './trade';
 import { gatePoint, WalkGrid, type SpotKind, type WalkGround } from './walkGrid';
+import { spinTo, steer, turn } from './turning';
 
 type V2 = [number, number];
 
@@ -129,6 +131,7 @@ interface Beast {
   y: number;
   z: number;
   heading: number;
+  spin?: number;
   speed: number;
   /** Lugar na fila (distância atrás do pastor e lado), e onde pasta no descanso. */
   back: number;
@@ -141,15 +144,23 @@ interface Beast {
   late: boolean;
   /** Barrado a caminho da fila: entra nela pela saída do pasto, e não muda de ideia no meio. */
   round: boolean;
+  /** Rumo que ele quer tomar. */
+  aim?: number;
   graze: number;
   tint: number;
   beat: number;
   stuck: number;
+  /** Quem ele é no rebanho em festa. */
+  role?: Feter;
 }
 
 interface Herd extends Body {
+  /** O rebanho em festa (`fete.ts`). */
+  fete: boolean;
   beasts: Beast[];
   dog: Beast;
+  /** Descansa em fila, sem se espalhar pelo pasto (`Fete.stays`). */
+  halted?: boolean;
   /** O caminho do pastor desde que saiu, do ponto mais novo ao mais velho, cada um com a distância andada até ali. */
   trail: { x: number; z: number; s: number }[];
   /** Peças da marcha de agora, da saída ao prado de chegada. */
@@ -181,12 +192,6 @@ const WAY = { ahead: 0.26, behind: 0.1, room: 0.018, gap: 0.06, most: 0.085 };
 /** Quem ocupa a estrada neste quadro: carro ou figura de fila (`Life.convoys`), com a meia largura e o tamanho da vez. */
 export type Convoy = { x: number; z: number; heading: number; half: number; size: number; moving: boolean };
 
-const turn = (from: number, to: number) => {
-  let d = (to - from) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return d;
-};
 
 export class Town {
   /** Chão de cada peça, posto pelo `World` quando ela é montada ou refeita. */
@@ -195,6 +200,8 @@ export class Town {
   private wanted = new Set<number>();
   cast: Walker[] = [];
   herds: Herd[] = [];
+  /** O rebanho em festa do tema (`Theme.fete`); null = não tem. Só um por vez vai enfeitado. */
+  fete: Fete | null = null;
   /** Quem ocupa cada vaga do lote de cada kit; null = vaga livre. */
   readonly slots: Record<TownKit, (Walker | null)[]> = { 'folk:walk': [], 'folk:sack': [], 'folk:basket': [], 'folk:hoe': [], 'folk:axe': [], 'folk:watch': [], 'folk:barrow': [] };
   /** Bichos por rebanho e cores deles; o `Life` escolhe pelo tema. */
@@ -203,6 +210,8 @@ export class Town {
   herdGap = 0.04;
   /** O comprimento do bicho. */
   herdLong = 0.084;
+  /** Quanto a fila da festa se estica: de longe os bichos são desenhados maiores (`Life.grow`). */
+  stretch = 1;
   tints = 1;
   shirts = 1;
   /** Gente dentro de casa (noite): só os vigias seguem na rua, e o rebanho deita. */
@@ -283,6 +292,8 @@ export class Town {
     this.herds = this.herds.filter((o) => {
       const tile = same(o.tile);
       if (tile) o.tile = tile;
+      // A fila em festa ocupa também as peças de trás: perdeu uma delas, sai de cena, senão os últimos ficariam no ar.
+      if (tile && o.fete && (o.wait <= 0 || o.halted) && this.under(o).has(-1)) o.leaving = true;
       return !!tile;
     });
     const fair = this.fair && same(this.fair.p);
@@ -933,7 +944,7 @@ export class Town {
     b.x = r[o] + (r[o + 3] - r[o]) * f;
     b.y = r[o + 1] + (r[o + 4] - r[o + 1]) * f;
     b.z = r[o + 2] + (r[o + 5] - r[o + 2]) * f;
-    b.heading += turn(b.heading, Math.atan2(r[o + 5] - r[o + 2], r[o + 3] - r[o])) * (1 - Math.exp(-dt * 6));
+    b.heading += pivot(turn(b.heading, Math.atan2(r[o + 5] - r[o + 2], r[o + 3] - r[o])) * (1 - Math.exp(-dt * 6)), dt);
     return false;
   }
 
@@ -991,8 +1002,10 @@ export class Town {
         continue;
       }
       if (Math.abs(lat) > need + 0.02 || Math.abs(ahead) >= near) continue;
-      // Sem chão livre para a folga inteira, de um lado nem do outro, a pessoa ao menos se encolhe na beira.
-      for (const room of lat < 0 ? [-need, need, -need * 0.7, need * 0.7] : [need, -need, need * 0.7, -need * 0.7]) {
+      // Sem chão livre para a folga inteira, a pessoa ao menos se encolhe na beira. Quem já está de um lado se encolhe ali antes de
+      // atravessar para o outro: iria por dentro da fila.
+      const on = lat < 0 ? -need : need;
+      for (const room of Math.abs(lat) > need * 0.35 ? [on, on * 0.7, -on, -on * 0.7] : [on, -on, on * 0.7, -on * 0.7]) {
         const at = w.side + (room - lat) / along;
         if (Math.abs(at) > most || !this.clear2(w.x - s * at, w.z + c * at)) continue;
         near = Math.abs(ahead);
@@ -1037,7 +1050,7 @@ export class Town {
     const still = this.easy && (w.talk !== null || w.wait > 0 || w.gaze !== null) && w.phase !== 'casa';
     if (still && (this.tick + Math.floor(w.beat * 7)) % 4 === 0) this.makeWay(w, w.x - Math.sin(w.heading) * w.side, w.z + Math.cos(w.heading) * w.side);
     if (still && w.aside !== null) w.side += (w.aside - w.side) * (1 - Math.exp(-dt * 3));
-    const toward = (x: number, z: number) => (w.heading += turn(w.heading, Math.atan2(z - w.z, x - w.x)) * (1 - Math.exp(-dt * 5)));
+    const toward = (x: number, z: number) => (w.heading += pivot(turn(w.heading, Math.atan2(z - w.z, x - w.x)) * (1 - Math.exp(-dt * 5)), dt));
     if (this.day) {
       if (this.time > w.recall) this.goHome(w);
       if (this.time > w.invite) this.divert(w);
@@ -1300,38 +1313,58 @@ export class Town {
 
   // --- Rebanho ---------------------------------------------------------------------------------------------------------------------
 
+  /** Tentativas da festa que não acharam caminho neste tamanho de mapa. */
+  private barren = { size: 0, tries: 0 };
+
   private muster() {
     const want = Math.min(HERDS_MAX, Math.floor(this.near / HERD_TILES));
-    if (this.asleep || this.herds.length >= want || this.tick % 20) return;
-    const { x, z, r } = this.focus, list = this.board!.list, p = list[Math.floor(Math.random() * list.length)], c = hexToWorld(p.q, p.r);
-    if ((c.x - x) ** 2 + (c.z - z) ** 2 > r * r || !pasture(p) || this.herds.some((o) => (o.x - c.x) ** 2 + (o.z - c.z) ** 2 < 9)) return;
+    if (this.asleep || !want || this.tick % 20) return;
+    const { x, z, r } = this.focus, inSight = (p: Placed) => { const c = hexToWorld(p.q, p.r); return (c.x - x) ** 2 + (c.z - z) ** 2 <= r * r; };
+    // A festa tem lugar guardado: com os outros rebanhos chegando antes e ficando, ela não nasceria. Num mapa pequeno em que ela não acha
+    // caminho, o lugar volta a ser dos outros até a próxima peça.
+    const size = this.board!.list.length;
+    if (this.barren.size !== size) this.barren = { size, tries: 0 };
+    const gala = !this.fete || this.barren.tries > 5 || this.herds.some((e) => e.fete), stage = !gala ? this.board!.list.filter((p) => pasture(p) && open(p) && inSight(p)) : [], fete = stage.length > 0;
+    if (!fete && this.herds.length >= (!gala && want > 1 ? want - 1 : want)) return;
+    const list = fete ? stage : this.board!.list, p = list[Math.floor(Math.random() * list.length)], c = hexToWorld(p.q, p.r);
+    if (!inSight(p) || !pasture(p) || this.herds.some((o) => (o.x - c.x) ** 2 + (o.z - c.z) ** 2 < (fete ? 1 : 9))) return;
     const g = this.grid(p);
     if (!g) return;
     const at = g.spotOn(T.Grass, 0, Math.random);
-    if (!at) return;
+    if (!at) {
+      if (fete) this.barren.tries++;
+      return;
+    }
     const region = g.regionAt(...at);
     const [wx, wy, wz] = this.world(p, at);
     const beast = (k: number): Beast => ({ x: wx, y: wy, z: wz, heading: 0, speed: 0, back: 0.08 + this.herdGap * (0.6 + k), side: ((k * 5) % 3 - 1) * 0.04 + (Math.random() - 0.5) * 0.014, s: null, off: 0, rest: null, late: false, round: false, graze: 0, tint: Math.floor(Math.random() * this.tints), beat: Math.random() * 6, stuck: 0 });
     const o: Herd = {
-      tile: p, region, legs: [], goal: at, route: [], cum: [], k: 1, d: 0, end: at, speed: 0.04, x: wx, y: wy, z: wz, heading: 0, stale: false,
-      beasts: Array.from({ length: this.herdSize }, (_, k) => beast(k)), dog: beast(this.herdSize + 1), trail: [{ x: wx, z: wz, s: 0 }], claim: [], wait: 0, vis: 0, leaving: false,
+      fete, tile: p, region, legs: [], goal: at, route: [], cum: [], k: 1, d: 0, end: at, speed: 0.04, x: wx, y: wy, z: wz, heading: 0, stale: false,
+      beasts: fete ? this.fete!.order.map((e, k) => ({ ...beast(k), ...e })) : Array.from({ length: this.herdSize }, (_, k) => beast(k)), dog: { ...beast(this.herdSize + 1), ...(fete && { back: this.fete!.dog }) }, trail: [{ x: wx, z: wz, s: 0 }], claim: [], wait: 0, vis: 0, leaving: false,
     };
-    if (!this.drive(o)) return;
+    if (!this.drive(o)) {
+      if (fete) this.barren.tries++;
+      return;
+    }
     // Já em marcha quando aparece: a fila está formada.
-    for (let s = 0; s < 36; s += 0.25) this.stepHerd(o, 0.25);
+    if (fete) this.formUp(o);
+    else for (let s = 0; s < 36; s += 0.25) this.stepHerd(o, 0.25);
     o.vis = 0;
     if (!o.leaving) this.herds.push(o);
   }
 
   /** Escolhe o próximo prado e parte. Dois rebanhos não dividem o caminho nem o prado: o que sai depois escolhe outro, ou espera. */
-  private drive(o: Herd): boolean {
-    const nodes = this.explore(o.tile, o.region, 6, true), taken = new Set(this.easy ? this.herds.flatMap((e) => (e === o ? [] : e.wait > 0 ? [e.tile.key] : [e.tile.key, ...e.claim])) : []);
-    for (let tries = 0; tries < 16 && nodes.length > 1; tries++) {
+  private drive(o: Herd, shut?: Set<number>): boolean {
+    const nodes = this.explore(o.tile, o.region, o.fete ? 8 : 6, true), taken = new Set(this.easy ? this.herds.flatMap((e) => (e === o ? [] : e.wait > 0 ? [e.tile.key] : [e.tile.key, ...e.claim])) : []);
+    for (let tries = 0; tries < (o.fete ? 30 : 16) && nodes.length > 1; tries++) {
       const i = Math.floor((1 - Math.random() ** 2) * nodes.length), n = nodes[i];
-      if (!n || n.depth < 1 || !pasture(n.p)) continue;
+      // A fila da festa leva meio minuto para se formar: enquanto houver escolha, o prado seguinte fica longe, para ela andar inteira.
+      if (!n || n.depth < (!o.fete || tries > 25 ? 1 : tries > 17 ? 2 : 4) || !pasture(n.p)) continue;
       const claim: number[] = [];
       for (let k = i; k >= 0; k = nodes[k].parent) claim.push(nodes[k].p.key);
-      if (claim.some((k) => taken.has(k))) continue;
+      if (claim.some((k) => taken.has(k) || shut?.has(k))) continue;
+      // A festa é para se ver: enquanto houver escolha, passa ao largo da lavoura alta, da mata e do meio das casas.
+      if (o.fete && tries < 24 && claim.some((k) => !open(this.board!.tiles.get(k)!))) continue;
       const goal = n.g.spotOn(T.Grass, n.region, Math.random);
       if (!goal) continue;
       o.legs = this.legsTo(nodes, i);
@@ -1340,6 +1373,24 @@ export class Town {
       return this.lay(o);
     }
     return false;
+  }
+
+  /** O rebanho em festa nasce em marcha: o pastor anda o comprimento da fila e cada um é posto no lugar dele no rastro. */
+  private formUp(o: Herd) {
+    const long = this.fete!.dog * this.stretch + 0.06;
+    for (let n = 0; n < 200 && o.trail[0].s < long; n++) {
+      const done = this.follow(o, 0.0125, 0.3), t = o.trail[0];
+      if (done === null) o.leaving = true;
+      if (done !== false) break;
+      o.trail.unshift({ x: o.x, z: o.z, s: t.s + Math.hypot(t.x - o.x, t.z - o.z) });
+    }
+    for (const b of [...o.beasts, o.dog]) {
+      const s = o.trail[0].s - b.back * this.stretch;
+      // Caminho curto demais para a fila inteira: os últimos ainda estão no pasto de saída.
+      if (s <= 0) continue;
+      const at = this.onTrail(o, s), off = [1, 0.5, 0].map((f) => b.side * this.stretch * f).find((e) => !e || this.clear2(at.x - at.uz * e, at.z + at.ux * e))!;
+      Object.assign(b, { s, off, x: at.x - at.uz * off, z: at.z + at.ux * off, heading: Math.atan2(at.uz, at.ux) });
+    }
   }
 
   private stepHerd(o: Herd, dt: number) {
@@ -1355,11 +1406,16 @@ export class Town {
       o.legs = [];
       o.end = (g?.regionAt(...at) ? at : g?.free(...at)) ?? at;
       o.region = g?.regionAt(...o.end) ?? 0;
-      this.graze(o);
+      if (!this.halt(o)) this.graze(o);
     }
     if (o.wait > 0) {
       if (!this.asleep) o.wait -= dt;
-      if (o.wait <= 0) {
+      if (o.wait <= 0 && o.halted) {
+        // Sem saída que não seja por dentro da fila: espalham-se no pasto, e a próxima marcha pode ser para qualquer lado.
+        o.halted = false;
+        o.wait = 0;
+        if (!this.drive(o, this.under(o))) this.graze(o);
+      } else if (o.wait <= 0) {
         o.wait = 0;
         // Rastro novo: cada um larga o pasto quando chega a vez dele na fila.
         o.trail = [{ x: o.x, z: o.z, s: 0 }];
@@ -1368,17 +1424,40 @@ export class Town {
       }
     } else {
       // O pastor espera quem ficou para trás.
-      const gone = o.trail[0].s, lag = Math.max(0, ...o.beasts.map((b) => (b.s === null ? 0 : gone - b.back - b.s))) - this.herdLong * this.herdSize * 0.45;
+      const gone = o.trail[0].s, lag = Math.max(0, ...o.beasts.map((b) => (b.s === null ? 0 : gone - b.back * (o.fete ? this.stretch : 1) - b.s))) - this.herdLong * this.herdSize * 0.45;
       const done = this.follow(o, o.speed * Math.max(0.3, Math.min(1, 1 - lag * 3)) * dt, dt);
       if (done === null) o.leaving = true;
       const t = o.trail[0], d = Math.hypot(t.x - o.x, t.z - o.z);
       if (d > 0.012) {
         o.trail.unshift({ x: o.x, z: o.z, s: t.s + d });
-        if (o.trail.length > 150) o.trail.length = 150;
+        // O rastro vai até o último da fila, e nunca acaba antes dele: na ponta, quem se atrasou ficaria um dentro do outro.
+        if (o.trail.length > 150) {
+          const tail = Math.min(gone - o.dog.back * (o.fete ? this.stretch : 1), ...o.beasts.map((b) => b.s ?? Infinity), o.dog.s ?? Infinity) - 0.1;
+          while (o.trail.length > 150 && o.trail[o.trail.length - 2].s < tail) o.trail.pop();
+        }
       }
-      if (done) this.graze(o);
+      if (done && !this.halt(o)) this.graze(o);
     }
     for (const b of [...o.beasts, o.dog]) this.stepBeast(o, b, dt);
+  }
+
+  /** O rebanho grande em festa descansa em fila, onde está: espalhado, levaria um minuto para se formar de novo. */
+  private halt(o: Herd): boolean {
+    if (!o.fete || !this.fete!.stays || o.beasts.some((b) => b.s === null)) return false;
+    o.wait = 10 + Math.random() * 12;
+    o.halted = true;
+    for (const b of [...o.beasts, o.dog]) b.rest = null;
+    return true;
+  }
+
+  /** As peças em que a fila ainda está, menos a do pastor: por elas ele não volta, senão andaria por dentro do rebanho. -1 = ponto sem peça. */
+  private under(o: Herd): Set<number> {
+    const keys = new Set<number>(), tail = o.trail[0].s - this.fete!.dog * this.stretch;
+    for (const t of o.trail) if (t.s > tail) {
+      const at = this.spot(t.x, t.z);
+      if (at?.p !== o.tile) keys.add(at ? at.p.key : -1);
+    }
+    return keys;
   }
 
   /** Chegou ao prado: os bichos se espalham pelo capim em volta do pastor e pastam. */
@@ -1390,10 +1469,10 @@ export class Town {
     // Quem está longe é decidido uma vez só, aqui: medido a cada quadro, o bicho parado no limite iria e voltaria sem sossego.
     for (const b of all) (b.rest = null), (b.round = false), (b.late = b.s === null && Math.hypot(b.x - o.x, b.z - o.z) > 0.34);
     for (const b of all) for (let tries = 0; tries < 16 && !b.rest; tries++) {
-      const a = Math.random() * 6.28, r = 0.07 + Math.random() * 0.2, at: V2 = [o.end[0] + Math.cos(a) * r, o.end[1] + Math.sin(a) * r];
+      const a = Math.random() * 6.28, r = 0.07 + Math.random() * (o.fete ? 0.3 : 0.2), at: V2 = [o.end[0] + Math.cos(a) * r, o.end[1] + Math.sin(a) * r];
       const free = g.regionAt(...at) === o.region && g.free(...at, o.region, 0.05);
-      // Cada um com o seu pedaço de capim (os lugares são os meios das células).
-      if (free && all.every(({ rest: e }) => !e || Math.hypot(e[0] - free[0], e[1] - free[1]) > 0.06)) b.rest = free;
+      // Cada um com o seu pedaço de capim (os lugares são os meios das células), com o caminho livre até o pastor: na saída ele volta por ali.
+      if (free && g.sees(o.end, free) && all.every(({ rest: e }) => !e || Math.hypot(e[0] - free[0], e[1] - free[1]) > (o.fete && tries < 12 ? 0.11 : 0.06))) b.rest = free;
     }
     for (const b of all) if (b.rest) {
       const [x, , z] = this.world(o.tile, b.rest);
@@ -1433,52 +1512,79 @@ export class Town {
   /** Na fila: anda pelo rastro do pastor, que é chão livre, tão para o lado quanto cabe ali. */
   private march(o: Herd, b: Beast, s: number, dt: number) {
     // Quem já chegou ao fim do rastro continua até perto do pastor e só então se espalha pelo capim.
-    const want = o.trail[0].s - (b.rest ? 0.2 : b.back) - s;
+    const k = o.fete ? this.stretch : 1, long = this.herdLong * k, want = o.trail[0].s - (b.rest ? 0.2 : b.back * k) - s;
     let goal = want < 0.004 ? 0 : Math.min(0.062, o.speed * 0.5 + want * 0.5);
-    // Ninguém sobe em cima de quem vai na frente: na passagem estreita a fila se estica.
-    for (const e of o.beasts) if (e !== b && e.s !== null && Math.abs(e.off - b.off) < 0.034) {
+    // De costas para o caminho (acabou de entrar na fila), ele vira antes de ganhar passo.
+    goal *= 0.15 + 0.85 * Math.max(0, Math.cos(turn(b.heading, b.aim ?? b.heading)));
+    // Ninguém sobe em cima de quem vai na frente: na passagem estreita a fila se estica. Na festa, a carga e quem fecha a fila também não
+    // passam ao lado do rebanho que ficou para trás.
+    for (const e of o.beasts) if (e !== b && e.s !== null && ((e.role !== b.role && e.back < b.back) || Math.abs(e.off - b.off) < 0.034 * (b.role ? 1.1 * k : 1))) {
       const far = e.s - s;
-      if ((far > 0 || (far === 0 && o.beasts.indexOf(e) < o.beasts.indexOf(b))) && far < this.herdLong) {
-        goal = Math.min(goal, Math.max(0, e.speed + (far - this.herdLong * 0.85) * 0.8));
+      if ((far > 0 || (far === 0 && o.beasts.indexOf(e) < o.beasts.indexOf(b))) && far < long) {
+        goal = Math.min(goal, Math.max(0, e.speed + (far - long * 0.85) * 0.8));
         // Entrou na frente quem tinha lugar mais atrás: trocam, senão ele esperaria a vez no meio do caminho.
-        if (e.back > b.back) [e.back, b.back] = [b.back, e.back];
+        if (e.back > b.back && e.role === b.role) [e.back, b.back] = [b.back, e.back];
       }
     }
     b.speed += (goal - b.speed) * (1 - Math.exp(-dt * 2.5));
     b.s = Math.min(o.trail[0].s, s + b.speed * dt);
     // O lado: o dele, ou o que couber entre aqui e um passo adiante.
-    const at = this.onTrail(o, b.s), next = this.onTrail(o, b.s + 0.06), side = b.side + Math.sin(this.time * 0.3 + b.beat) * 0.008;
+    const at = this.onTrail(o, b.s), next = this.onTrail(o, b.s + 0.06), side = b.side * k + Math.sin(this.time * 0.3 + b.beat) * 0.008;
     const fits = (f: number) => [at, next].every((p) => this.clear2(p.x - p.uz * side * f, p.z + p.ux * side * f));
     const to = side * (fits(1) ? 1 : fits(0.5) ? 0.5 : 0), pace = Math.abs(to) < Math.abs(b.off) ? 0.05 : 0.02;
     b.off += Math.max(-pace * dt, Math.min(pace * dt, to - b.off)) * Math.min(1, b.speed / 0.02);
     // Ao entrar na fila e onde o rastro dobra em bico, ele chega ao ponto andando, sem tranco.
     const dx = at.x - at.uz * b.off - b.x, dz = at.z + at.ux * b.off - b.z, d = Math.hypot(dx, dz), f = Math.min(1, (Math.max(0.03, b.speed) * 1.7 * dt) / (d || 1));
-    if (b.speed > 0.004 && d > 1e-6) b.heading += turn(b.heading, Math.atan2(dz, dx)) * (1 - Math.exp(-dt * 3.5));
+    // Olha para onde o rastro vai, um corpo adiante: assim a curva começa antes do bico.
+    b.aim = Math.atan2(next.z + next.ux * b.off - b.z, next.x - next.uz * b.off - b.x);
+    steer(b, b.aim, b.speed, dt, b === o.dog ? 1.6 : 1);
     b.x += dx * f;
     b.z += dz * f;
+  }
+
+  /**
+   * Na festa a ordem conta: quem vem depois (as vacas depois da guia, a mula depois das vacas, a moça por último) segue pastando até os da
+   * frente passarem pelo ponto do rastro onde ele vai entrar.
+   */
+  private myTurn(o: Herd, b: Beast): boolean {
+    let near = Infinity, join = 0, front = Infinity;
+    for (const t of b.round ? [o.trail[o.trail.length - 1]] : o.trail) {
+      const e = Math.hypot(t.x - b.x, t.z - b.z);
+      if (e < near) [near, join] = [e, t.s];
+    }
+    for (const e of o.beasts) {
+      if (e.role === b.role) break;
+      front = Math.min(front, e.s ?? -1);
+    }
+    return front > join + this.herdLong * 0.5;
   }
 
   /** Solto: vai ao lugar de pastar, ou do pasto à fila quando chega a vez dele. */
   private roam(o: Herd, b: Beast, dt: number) {
     // Se o pastor parou antes da vez dele (anoiteceu), ainda vai pela fila: em linha reta haveria casa e rio no meio.
-    const gone = o.trail[0].s, off = o.wait > 0 ? b.late : gone > b.back;
+    const gone = o.trail[0].s, off = o.wait > 0 ? b.late : gone > b.back * (o.fete ? this.stretch : 1) && (!b.role || b.s !== null || this.myTurn(o, b));
     if (b.s !== null) (b.s = null), (b.stuck = 0);
-    let to: V2 = b.rest ?? [b.x, b.z];
+    let to: V2 = b.rest ?? [b.x, b.z], busy = false;
     if (off) {
       if (o.wait <= 0) b.rest = null;
       // O ponto do rastro mais perto dele; barrado por um tronco, a saída, de onde se chega a todo canto do pasto.
       let near = Infinity, join = o.trail[o.trail.length - 1];
+      const k = o.fete ? this.stretch : 1;
       if (b.stuck > 0.6) b.round = true;
       if (!b.round) for (const t of o.trail) {
         const e = Math.hypot(t.x - b.x, t.z - b.z);
         if (e < near) [near, join] = [e, t];
       }
-      to = [join.x, join.z];
-      const at = this.onTrail(o, join.s), dx = b.x - at.x, dz = b.z - at.z;
-      if (Math.hypot(dx, dz) < 0.03 && (Math.abs(dx * at.ux + dz * at.uz) < 0.007 || Math.hypot(dx, dz) < 0.013)) {
+      // Na festa cada um entra já na fileira dele, se couber ali: num rebanho grande, todos pelo meio do rastro fariam fila para entrar na fila.
+      const at = this.onTrail(o, join.s), lane = b.role && !b.round && this.clear2(at.x - at.uz * b.side * k, at.z + at.ux * b.side * k) ? b.side * k : 0;
+      to = [at.x - at.uz * lane, at.z + at.ux * lane];
+      // Na festa ele só entra quando há lugar: espera a uns passos do rastro quem vem passando.
+      busy = !!b.role && o.beasts.some((e) => e !== b && e.s !== null && Math.abs(e.s - join.s) < this.herdLong * 0.7 * k && (e.role !== b.role || Math.abs(e.off - lane) < 0.037 * k));
+      const dx = b.x - to[0], dz = b.z - to[1];
+      if (!busy && Math.hypot(dx, dz) < 0.03 && (Math.abs(dx * at.ux + dz * at.uz) < 0.007 || Math.hypot(dx, dz) < 0.013)) {
         b.s = join.s;
         b.late = b.round = false;
-        b.off = dx * -at.uz + dz * at.ux;
+        b.off = lane + dx * -at.uz + dz * at.ux;
         b.stuck = 0;
         return;
       }
@@ -1491,13 +1597,32 @@ export class Town {
         b.stuck = 0;
       }
     }
-    const dx = to[0] - b.x, dz = to[1] - b.z, d = Math.hypot(dx, dz), goal = d < 0.012 ? 0 : Math.min(off ? 0.055 : 0.04, 0.014 + d * 0.4);
+    const dx = to[0] - b.x, dz = to[1] - b.z, d = Math.hypot(dx, dz), goal = d < (busy ? 0.065 * this.stretch : 0.012) ? 0 : Math.min(off ? 0.055 : 0.04, 0.014 + d * 0.4);
     b.speed += (goal - b.speed) * (1 - Math.exp(-dt * 2.5));
-    if (b.speed <= 0.004 || d < 1e-4) return;
-    b.heading += turn(b.heading, Math.atan2(dz, dx)) * (1 - Math.exp(-dt * 3.5));
-    const m = Math.min(d, b.speed * dt), nx = b.x + (dx / d) * m, nz = b.z + (dz / d) * m;
+    if (b.speed <= 0.004 || d < 1e-4) return spinTo(b, 0, dt);
+    // Contorna os outros: o rumo se afasta de quem está perto.
+    let ux = dx / d, uz = dz / d;
+    if (b.role) {
+      const room = this.herdLong * 0.55 * this.stretch;
+      for (const e of o.beasts) {
+        const ex = b.x - e.x, ez = b.z - e.z, far = Math.hypot(ex, ez);
+        if (e === b || far >= room || far < 1e-5) continue;
+        // De frente um para o outro, os dois saem para o mesmo lado de quem anda.
+        const push = 1.6 * (1 - far / room), side = (ex * uz - ez * ux) >= 0 ? 1 : -1;
+        ux += (push * ex) / far + push * 0.5 * uz * side;
+        uz += (push * ez) / far - push * 0.5 * ux * side;
+      }
+      const l = Math.hypot(ux, uz) || 1;
+      ux /= l;
+      uz /= l;
+    }
+    // Anda para onde o corpo aponta, em curva; de costas para o lugar, quase para até virar, senão ficaria rodando em volta dele.
+    const faces = steer(b, Math.atan2(uz, ux), b.speed, dt, b === o.dog ? 1.6 : 1), m = Math.min(d, b.speed * (0.12 + 0.88 * faces * faces) * dt);
+    const hx = Math.cos(b.heading), hz = Math.sin(b.heading), ahead = b.stuck <= 0 && this.clear2(b.x + hx * (m + 0.02), b.z + hz * (m + 0.02));
+    if (ahead) [ux, uz] = [hx, hz];
+    const nx = b.x + ux * m, nz = b.z + uz * m;
     // Desvia do que está no meio: tenta um eixo de cada vez; preso por muito tempo, passa.
-    const here = b.stuck > 4 || !this.clear2(b.x, b.z), free = (x: number, z: number) => here || (this.clear2(x, z) && this.clear2(x + (dx / d) * 0.012, z + (dz / d) * 0.012));
+    const here = b.stuck > 4 || !this.clear2(b.x, b.z), free = (x: number, z: number) => here || (this.clear2(x, z) && this.clear2(x + ux * 0.012, z + uz * 0.012));
     if (free(nx, nz)) [b.x, b.z, b.stuck] = [nx, nz, Math.max(0, b.stuck - dt * 0.5)];
     else if (free(nx, b.z) && Math.abs(nx - b.x) > m * 0.2) b.x = nx;
     else if (free(b.x, nz) && Math.abs(nz - b.z) > m * 0.2) b.z = nz;
@@ -1530,5 +1655,9 @@ export class Town {
   }
 }
 
+/** Gente vira depressa, mas não num estalo: meia-volta em cerca de um segundo. */
+const pivot = (by: number, dt: number) => Math.max(-3.2 * dt, Math.min(3.2 * dt, by));
+/** Peça de campo aberto: sem lavoura, e com mais prado do que mata e casa. */
+const open = (p: Placed) => !p.edges.includes(T.Field) && p.edges.filter((t) => t === T.Grass).length > p.edges.filter((t) => t === T.Forest || t === T.Village).length;
 /** Prado de verdade: capim em duas bordas ou mais. */
 const pasture = (p: Placed) => p.edges.filter((t) => t === T.Grass).length >= 2;

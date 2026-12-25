@@ -940,12 +940,13 @@ export class Sfx {
     this.pluck(784, t + 0.2, 0.04, out);
   }
 
-  /** Peça especial assentada: o apito da estação, a roda do moinho, a buzina do farol. */
-  special(kind: SpecialSound) {
+  /** Peça especial assentada: o apito da estação (`train`; sem trem no tema, a sineta da pousada), a roda do moinho, a buzina do farol. */
+  special(kind: SpecialSound, train = true) {
     const ctx = this.ready();
     if (!ctx) return;
     const out = this.sfxBus!;
-    if (kind === 'station') this.whistle(0.6, out, 0.05);
+    if (kind === 'station' && !train) [0, 0.22, 0.44].forEach((at, i) => this.pluck(i % 2 ? 1319 : 1568, ctx.currentTime + 0.05 + at, 0.045, out));
+    else if (kind === 'station') this.whistle(0.6, out, 0.05);
     else if (kind === 'watermill') {
       // Pás batendo na água em ritmo, e o rangido grave do eixo.
       for (let i = 0; i < 4; i++) this.burst(0.1 + i * 0.28, 0.22, 'bandpass', 1800, 600, 0.2, out);

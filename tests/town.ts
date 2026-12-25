@@ -13,7 +13,7 @@ import { T } from '../src/core/tiles';
 import { Warp } from '../src/render/fluid';
 import { Lib } from '../src/render/lib';
 import { Life } from '../src/render/life';
-import { buildTile, ROAD_Y, waterReach } from '../src/render/tileBuilder';
+import { buildTile, type Deco, ROAD_Y, waterReach } from '../src/render/tileBuilder';
 import { CAST_MAX, TOWN_KITS } from '../src/render/town';
 import { planVoyage } from '../src/render/traffic';
 import { groundOf, WalkGrid, type WalkGround } from '../src/render/walkGrid';
@@ -51,7 +51,7 @@ const footprint = (key: string, sy = 1) => {
   return byGeo.get(geo)!;
 };
 const rows: string[] = [];
-let onDike = 0, sailed = 0, allPairs = 0, allPiled = 0, split = 0;
+let onDike = 0, sailed = 0, waited = 0, allPairs = 0, allPiled = 0, allBumps = 0, split = 0;
 
 for (const theme of THEMES) {
   if (only && theme.id !== only) continue;
@@ -69,9 +69,12 @@ for (const theme of THEMES) {
   const life = new Life(lib, new THREE.Group()), warp = new Warp(42), rails = theme.vehicle === 'steam' || theme.vehicle === 'maglev';
   life.warp = warp;
   life.reset(theme);
+  // Quem trabalha parado, tirado da peça e não da lista que o jogo monta: ninguém passa por dentro dele.
+  const posted = new Map<number, Deco[]>();
   const grounds = new Map<number, WalkGround>(), copies = new Map<number, () => WalkGround>();
   for (const p of board.list) {
     const b = buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, continuous: true, center: p.index === 0, eraMark: p.eraMark });
+    posted.set(p.key, b.decos.filter((d) => d.key.startsWith('folk:') && d.anim !== 'carry'));
     // Uma cópia para o oráculo e outra para o jogo.
     const make = () => {
       const g = groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), rails, () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special));
@@ -92,6 +95,8 @@ for (const theme of THEMES) {
   const grids = new Map<number, WalkGrid>();
   for (const [k, g] of grounds) grids.set(k, new WalkGrid(g));
   const gridMs = (performance.now() - t0) / board.list.length;
+  // Quem trabalha parado fecha o lugar dele: na média de quem anda o defeito quase não aparece.
+  for (const [k, ds] of posted) for (const d of ds) assert(!grids.get(k)!.open(d.x, d.z), `${theme.id}: a grade deixa passar por dentro de ${d.key}`);
 
   /** Onde o ponto do mundo cai: a peça e o ponto na orientação de origem, sem o encaixe fluido. */
   const local = (x: number, z: number): [Placed, number, number] | null => {
@@ -106,7 +111,7 @@ for (const theme of THEMES) {
     if (!at) return 'fora do tabuleiro';
     const [p, lx, lz] = at;
     const ground = grounds.get(p.key)!;
-    for (const d of [...ground.things, ...(ground.extra?.() ?? [])]) {
+    for (const d of [...ground.things, ...posted.get(p.key)!, ...(ground.extra?.() ?? [])]) {
       const f = footprint(d.key, d.sy), dx = lx - d.x, dz = lz - d.z;
       if (!f || dx * dx + dz * dz > 1.5) continue;
       // O ponto no kit: o giro desfeito e a escala dividida.
@@ -118,6 +123,8 @@ for (const theme of THEMES) {
   };
   const reach = new Map<number, (x: number, z: number) => number>();
 
+  // O three sorteia um id por geometria: sem recomeçar aqui, qualquer kit novo mudava a cena medida.
+  Math.random = mulberry32(SEED);
   life.sync(board);
   const town = life.town!;
   const mid = board.list.reduce((a, p) => ((a.x += hexToWorld(p.q, p.r).x / board.list.length), (a.z += hexToWorld(p.q, p.r).z / board.list.length), a), { x: 0, z: 0 });
@@ -191,6 +198,10 @@ for (const theme of THEMES) {
   allPiled += piled;
   const sampled = steps / 7, frames = SECONDS * 30;
   rows.push(`${theme.id.padEnd(16)} ${board.list.length} peças, ${villages} de vila: ${town.cast.length} na rua, ${town.herds.length} rebanhos | dentro de algo: gente ${((100 * bad) / sampled).toFixed(2)}%, bichos ${((500 * badBeasts) / Math.max(1, beasts)).toFixed(2)}% ${JSON.stringify([...why])} | grade ${gridMs.toFixed(1)} ms/peça, abertura ${settleMs.toFixed(0)} ms, quadro ${(ms / frames).toFixed(2)} ms | amontoados ${((100 * piled) / Math.max(1, pairs)).toFixed(2)}% | conversa ${((100 * talks) / steps).toFixed(1)}% | ${movers.length} na via e no rio: ${(seen.reduce((s, v) => s + v.size, 0) / Math.max(1, movers.length)).toFixed(1)} peças, ${(stops.reduce((x, y) => x + y, 0) / Math.max(1, movers.length)).toFixed(1)} paradas, ${(flips / Math.max(1, movers.length)).toFixed(1)} voltas, sobrepostos ${((100 * overlap) / Math.max(1, meet)).toFixed(2)}% | ${[...jobs].map(([k, v]) => `${k} ${((100 * v) / sampled).toFixed(0)}`).join(' ')}`);
+  // Só de quem trabalha parado: é pouca gente, e o defeito some na média de tudo.
+  const bumps = [...why].reduce((n, [k, v]) => n + (k.includes('dentro de folk:') ? v : 0), 0);
+  allBumps += bumps;
+  console.log(`  por dentro de quem trabalha parado: ${bumps} vezes`);
   if (!process.env.TOWN_LOOSE) {
     assert(bad / sampled < 0.005, `${theme.id}: gente dentro de parede, tronco ou água em ${((100 * bad) / sampled).toFixed(1)}% do tempo ${JSON.stringify([...why])}`);
     assert(badBeasts / Math.max(1, beasts / 5) < 0.005, `${theme.id}: rebanho dentro de algo ${JSON.stringify([...why])}`);
@@ -321,18 +332,25 @@ for (const theme of THEMES) {
     const fleet = new Life(lib, new THREE.Group());
     fleet.reset(theme);
     if (levels) fleet.levelOf = (q, r) => levelAt(seed, q, r, levels);
+    Math.random = mulberry32(SEED + seed * 10 + levels);
     const inner = fleet as unknown as { movers: M[] };
     for (let round = 0; round < 8; round++) {
       inner.movers = [];
       fleet.sync(other.board);
       const run = inner.movers.map((m) => ({ m, x: m.x, z: m.z, way: 0 }));
-      for (let t = 0; t < 45; t += 1 / 10) {
-        fleet.update(1 / 10, 20);
-        for (const o of run) {
-          o.way += Math.hypot(o.m.x - o.x, o.m.z - o.z);
-          [o.x, o.z] = [o.m.x, o.m.z];
+      const go = (seconds: number) => {
+        for (let t = 0; t < seconds; t += 1 / 10) {
+          fleet.update(1 / 10, 20);
+          for (const o of run) {
+            o.way += Math.hypot(o.m.x - o.x, o.m.z - o.z);
+            [o.x, o.z] = [o.m.x, o.m.z];
+          }
         }
-      }
+      };
+      go(45);
+      // Atrás de uma tropa que descansa no meio da peça seguinte (até 19 s, fora o caminho dela) o carro espera de propósito, porque nenhum
+      // a atravessa: preso é quem não anda nem depois que ela sai.
+      if (run.some((o) => o.way <= 0.5)) (waited++, go(60));
       for (const { m, way } of run) assert(way > 0.5, `${theme.id}, semente ${seed}, ${levels} níveis: ${m.boat ? 'barco' : 'veículo'} preso em ${m.tile.q},${m.tile.r} (andou ${way.toFixed(2)})`);
       sailed += run.length;
     }
@@ -340,7 +358,8 @@ for (const theme of THEMES) {
 }
 console.log(rows.join('\n'));
 assert(only || onDike > 0, 'ninguém na via: o teste da altura não provou nada');
-console.log(`${sailed} barcos e veículos postos na rede, nenhum preso; ${onDike} moradores sobre a via quando a peça foi refeita`);
+console.log(`${sailed} barcos e veículos postos na rede, nenhum preso (${waited} rodadas com espera longa atrás da tropa); ${onDike} moradores sobre a via quando a peça foi refeita`);
 // Em marcha os bichos vão um atrás do outro, sem subir uns nos outros (era 5% dos pares antes de a fila se esticar).
+assert(allBumps < 5, `gente ou bicho por dentro de quem trabalha parado: ${allBumps} vezes`);
 assert(allPiled / Math.max(1, allPairs) < 0.025, `rebanho amontoado: ${((100 * allPiled) / allPairs).toFixed(1)}% dos pares`);
 assert(only || split > 4, `anoitecer na partida só foi visto em ${split} temas`);

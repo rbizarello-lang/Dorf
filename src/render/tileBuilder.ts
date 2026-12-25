@@ -28,7 +28,7 @@ import { coreBase, HOUSE_HEIGHT_MAX, HOUSE_LOT_MAX, MARK_SPAN, rhythm, SAIL_HUB,
 import { CLIFF_DEPTH_MAX, ICE_SPLAT, PADDY_STAGE } from './groundMesh';
 import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
 import { TRACK, trackDist, towTrack, type TowTrack } from './towTrack';
-import { TERMINUS_RESERVE, TERMINUS_SCALE, TERMINUS_SIDE } from './kits/terminus';
+import { SPECIAL_TERMINUS, TERMINUS_RESERVE, TERMINUS_SCALE, TERMINUS_SIDE } from './kits/terminus';
 
 // `corner` e `edgeMid` fazem seno e cosseno a cada chamada e entram nos laços de cada vértice (distância à borda, arrimos): guarda por índice.
 /** Comporta no relevo suave: o espelho do arrozal de baixo cresce este tanto e mede a altura da água a esta distância do centro. */
@@ -232,6 +232,8 @@ const NB_BANK_FREE = 0.15;
 /** Relevo suave: do canto preso por uma vizinha, em quanto a borda aberta da peça com rio ou via desce até a cota do miolo. */
 const OPEN_RIM = 0.4;
 const ROAD_HW = 0.1;
+/** Paiol de época (`Theme.store`): a escala da instância e o quanto ela recua da via, além do lugar do silo de aduelas. */
+const STORE_SCALE = 1.25, STORE_BACK = 0.04;
 /**
  * Fundação das casas nas Encostas: metade da largura da fundação em frações da parede (a Paisagem viva alarga a casa até 15% depois
  * da montagem, então a pedra já nasce larga o bastante), a grade e a fileira de lado com que se mede o chão sob ela, o desnível
@@ -2757,7 +2759,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const x = (rng() - 0.5) * 1.7, z = (rng() - 0.5) * 1.7;
       const d = field.e(x, z);
       if (d > -0.035 || (!lake && d < -0.09) || Math.hypot(x, z) > INR - 0.08) continue;
-      D('lily', x, WATER_Y - 0.0095, z, rng() * 6, 1, vary(rng, tc(theme.lily)));
+      // Os sorteios ficam: sem a planta, o resto da peça não muda.
+      const turn = rng() * 6, leaf = vary(rng, tc(theme.lily));
+      if (theme.lilies !== false) D('lily', x, WATER_Y - 0.0095, z, turn, 1, leaf);
       lilies--;
     }
     // Juncos na beira: pontos sorteados que caem na faixa logo fora da linha d'água.
@@ -3156,7 +3160,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // A plataforma (até +0,12 em z no kit, ×1,4) encosta no trilho.
         const sx = px + nx * (ROAD_HW + 0.17), sz = pz + nz * (ROAD_HW + 0.17);
         // O trilho fica em +z do kit: a frente do kit olha para -n.
-        D('special:station', sx, BED_Y, sz, yawTo(-nz, nx), 1.4, WHITE);
+        // Só tema de trem tem a estação de torre do relógio; nos outros é a construção do fim de linha dele, maior (a frente dela é -z).
+        if (theme.terminus && theme.vehicle !== 'steam') D('terminus', sx, BED_Y, sz, yawTo(nz, -nx), SPECIAL_TERMINUS, WHITE);
+        else D('special:station', sx, BED_Y, sz, yawTo(-nz, nx), 1.4, WHITE);
         // As casas desviam pelo centro delas: o raio cobre a estação e meia casa.
         reserved.push([sx, sz, 0.34]);
       } else {
@@ -3274,7 +3280,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const wx = n.p[0] + px * (n.hw + 0.012), wz = n.p[1] + pz * (n.hw + 0.012);
         if (Math.hypot(wx, wz) > INR - 0.08) continue;
         watermill = true;
-        D('wheel', wx, WATER_Y + 0.05, wz, yawTo(px, pz), 1, WHITE, 'spin-x');
+        if (theme.waterwheels !== false) D('wheel', wx, WATER_Y + 0.05, wz, yawTo(px, pz), 1, WHITE, 'spin-x');
         const hx = n.p[0] + px * (n.hw + 0.11), hz = n.p[1] + pz * (n.hw + 0.11);
         const ry = yawTo(n.t[0], n.t[1]);
         D('wall:0', hx, 0, hz, ry, gardenStudy ? [1.2, 1.42, 1.2] : 1.15, WHITE.clone().multiply(tc(theme.houses[0].walls[0])));
@@ -3299,7 +3305,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const l = Math.hypot(px, pz) || 1;
         const sx = n.p[0] + (px / l) * (ROAD_HW + 0.06), sz = n.p[1] + (pz / l) * (ROAD_HW + 0.06);
         if (Math.hypot(sx, sz) > INR - 0.1 || !free(sx, sz, 0.1)) continue;
-        D('silo', sx, 0, sz, yawTo(n.t[0], n.t[1]), 1, WHITE);
+        // Os paióis de época são mais baixos que o silo de aduelas: um pouco maiores, para lerem ao lado das casas. São também mais fundos: a
+        // instância recua da via, com a porta para ela, e a reserva e o sorteio ficam onde estavam.
+        if (theme.store) D('silo', sx + (px / l) * STORE_BACK, 0, sz + (pz / l) * STORE_BACK, yawTo(-pz / l, px / l), STORE_SCALE, WHITE);
+        else D('silo', sx, 0, sz, yawTo(n.t[0], n.t[1]), 1, WHITE);
         reserved.push([sx, sz, 0.1]);
       }
     }

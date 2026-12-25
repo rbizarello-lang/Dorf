@@ -2,6 +2,7 @@ import type { BlessingId } from '../core/blessings';
 import type { Rules } from '../core/board';
 import type { DayPhase, EggSpec } from '../core/eggs';
 import type { MassifForm } from '../core/massif';
+import type { FeteKind } from '../render/fete';
 import type { BushGeo, FloraGeo, FlowerGeo, GrassGeo, LilyGeo, ReedGeo } from '../render/kits/flora';
 import type { LutSpec } from '../render/lut';
 
@@ -36,7 +37,7 @@ export type TreeGeo =
   | FloraGeo; // árvores-assinatura do estudo da vegetação, cada uma comentada em render/kits/flora.ts
 
 /** A cara de uma estação num tema (`Theme.seasonLook`). */
-interface SeasonLook {
+export interface SeasonLook {
   /** Nome da estação no tema ("Seca" no lugar de "Inverno"). */
   name?: string;
   /** Neve (0 a 1). */
@@ -52,6 +53,14 @@ interface SeasonLook {
    * dos campos de bulbos no inverno), sem flor, e a neve fica nos corredores. Só aparência.
    */
   fieldRest?: string;
+  /** Neve soprada em manchas sobre a cobertura do campo em repouso (0 a 1; padrão 0). */
+  fieldDrift?: number;
+  /**
+   * A luz do dia nesta estação: a cor para onde o sol puxa e quanto (`sun`, `sunK`, 0 a 1), a força do sol (`key`, padrão 1) e quanto
+   * da tabela de cor quente fica (`lut`, padrão 1). A neve não tem cor própria: sob o sol dourado do tema ela lê como areia.
+   * Some à noite. Tema que neva por estação precisa da sua (`tests/themes.ts`).
+   */
+  light?: { sun: string; sunK: number; key?: number; lut?: number };
 }
 
 /** Corpo da casa (as proporções mudam o caráter da vila). */
@@ -495,6 +504,10 @@ export type BoatKind =
   | 'hover';
 /** Como a borda "linha" (índice 5) é desenhada. */
 type RoadStyle = 'rail' | 'dirt' | 'stone' | 'sand' | 'maglev' | 'dike' | 'stepstone'; // stepstone: terra batida com lajes de passo (tobiishi), sem trilhos nem sulcos paralelos
+/** Paiol da beira da estrada: teto de palha que corre em mastros (Holanda), cúpulas de tijolo cru, espigueiro de ripas ou tábuas sobre pés de pedra. */
+export type StoreStyle = 'hooiberg' | 'barro' | 'espigueiro' | 'paiol';
+/** Colmeias: cortiços de palha sob telheiro, troncos ocos em pé ou tubos de barro empilhados. */
+export type HiveStyle = 'palha' | 'tronco' | 'tubos';
 /** O que anda pela linha: trem, carroça, caravana de animais, maglev. */
 export type VehicleKind = 'steam' | 'cart' | 'caravan' | 'maglev' | 'oxcart' | 'sled';
 /** Estrutura construída quando vila encosta em plantação. */
@@ -857,6 +870,14 @@ export interface Theme {
   gates?: { style: GateStyle; colors: [string, string] }[];
   /** Construção do fim de linha no lugar do kit genérico `station`. Omitir = a `station` de sempre. Sem sorteio; cores do tema (`houses[0]`, `houses[1]`, `rock`, `trunk`, `window`). */
   terminus?: TerminusStyle;
+  /** Paiol da lavoura na beira da estrada, no lugar do silo de aduelas (fim do século XIX). Omitir = o silo. `barro` troca também o celeiro da interação (`mill: 'granary'`). */
+  store?: StoreStyle;
+  /** Colmeias da interação de antes da caixa de quadros. Omitir = caixas pintadas e cortiços. */
+  hives?: HiveStyle;
+  /** `false` = terra sem roda d'água: a casa da margem fica, sem a roda. */
+  waterwheels?: boolean;
+  /** `false` = água fria demais para vitórias-régias. */
+  lilies?: boolean;
   /** Ponte sobre rio de 2 bordas com vila numa margem: [estrutura, detalhe]. Omitir = sem ponte. */
   bridge?: { style: BridgeStyle; colors: [string, string] };
 
@@ -1041,6 +1062,12 @@ export interface Theme {
    * cortejo, os quimonos).
    */
   drove?: { kind: 'mulas' | 'camelos' | 'daimio' | 'renas'; beasts: [number, number]; coats: string[] };
+  /**
+   * Rebanho em festa (tabuleiro vivo, leva 3): um dos rebanhos que andam de prado em prado vai enfeitado, um por vez no mapa (`fete.ts`,
+   * `kits/desalpe.ts`, `kits/transumancia.ts`). `desalpe` = a descida do alpe, com a vaca-guia de coroa de flores e sino grande;
+   * `transumancia` = a subida das ovelhas, com os bodes de chocalho, os carneiros de pompom e o burro dos cordeiros; `coats` = o pelo do rebanho.
+   */
+  fete?: { kind: FeteKind; coats: string[] };
   lily: string;
 
   // --- efeitos e interface

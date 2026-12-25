@@ -21,6 +21,8 @@ export interface RewardsHost {
   readonly moves: number[][];
   readonly theme: Theme;
   eraName(i: number): string;
+  /** O tema como está na tela (a alta contraste troca as cores dos terrenos). */
+  shownTheme(): Theme;
   refreshHud(): void;
   persist(): void;
 }
@@ -57,6 +59,8 @@ export function rewards(h: RewardsHost) {
     sfx.quest();
     hud.toast(`${blessingName(id, h.theme)}: ${blessingRule(id, h.theme)}`, 'good');
     refreshHud();
+    // A carta pode mudar o que as missões pagam (Peregrinos).
+    hud.renderQuests(h.game.board.quests, h.shownTheme());
     persist();
     if (h.game.offers.length) showChoice();
     return true;

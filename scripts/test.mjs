@@ -19,6 +19,7 @@ import os from 'node:os';
 const ALL = [
   ['logic', '600'],
   ['hills', '12'],
+  ['place-notes'],
   ['soft-hills', '10'],
   ['foundations'],
   ['clouds'],
@@ -54,7 +55,11 @@ const ALL = [
   ['town-day'],
   ['town-trade'],
   ['town-parade'],
+  // Um tema por parte: a désalpe dos Alpes e a transumância da Provença.
+  ['town-fete', 'chamonix'],
+  ['town-fete', 'provenca'],
   ['town-gait'],
+  ['turning'],
   // Um tema por parte: a tropa do Brasil e a caravana da Capadócia.
   ['town-drove', 'brasil'],
   ['town-drove', 'capadocia'],
@@ -87,6 +92,7 @@ const ALL = [
   ['details'],
   ['luzes'],
   ['terminus'],
+  ['paiois'],
   ['aves'],
   ['ritmo'],
   ['passagem'],

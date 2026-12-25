@@ -92,6 +92,7 @@ export const novainglaterra: Theme = {
   sleeper: '#5f4939',
   vehicle: 'oxcart',
   terminus: 'store',
+  store: 'espigueiro',
   vehicleColors: ['#8e2f22', '#6a5f55'],
   // Mata do estudo da vegetação: o bordo-açucareiro com o outono subindo pela copa (a base na cor da instância, o alto já
   // vermelho), o pinheiro-branco de bandejas escuras, o olmo em vaso do largo da vila, o carvalho e a bétula.

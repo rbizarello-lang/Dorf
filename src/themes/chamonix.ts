@@ -66,6 +66,7 @@ export const chamonix: Theme = {
   sleeper: '#5f4939',
   vehicle: 'steam',
   terminus: 'chalet',
+  store: 'paiol',
   vehicleColors: ['#9e3d32', '#34373c'],
   forest: [
     // Andares dos Alpes (estudo da vegetação): o lariço claro e ralo, a única conífera que perde as agulhas; o abeto-vermelho
@@ -255,6 +256,8 @@ export const chamonix: Theme = {
   streetLight: { kit: 'alpina', color: '#6b4a32' },
   synergy: { lumber: 'Serraria do vale', mill: 'Celeiro de feno', pasture: 'Pasto de verão', apiary: 'Colmeias do prado' },
   blessingNames: { cartographers: 'Guias do maciço', builders: 'Mestres carpinteiros', pilgrims: 'Hospedeiros do vale' },
+  // A désalpe: no meio dos rebanhos, um desce do alpe enfeitado, de vacas ruças, malhadas e pardas.
+  fete: { kind: 'desalpe', coats: ['#e6d8c0', '#9a6a48', '#cdb08a', '#6b5245', '#efe4d0', '#a8825f', '#8a7a6c'] },
   folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558' },
   music: { scale: [0, 2, 4, 5, 7, 9, 11], timbre: 'bell' },
   wonder: { name: 'Viaduto de Landwasser', core: 'landwasser', colors: ['#857f76', '#5a5e62', '#b3352b'], span: 'viaduto' },

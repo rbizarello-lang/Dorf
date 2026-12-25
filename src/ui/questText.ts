@@ -19,7 +19,7 @@ function groupCount(q: Quest) {
  * alvo (`7+`): era preciso abrir a lista para saber quanto faltava.
  */
 export function questMarker(q: Quest) {
-  if (q.kind === 'close') return `◯${q.open ?? 0}`;
+  if (q.kind === 'close') return `○${q.open ?? 0}`;
   if (q.kind === 'perfect') return `★${q.target - q.progress}`;
   if (q.kind === 'synergy') return `✦${q.target - q.progress}`;
   return groupCount(q);

@@ -12,6 +12,7 @@ import { MAGRA } from './magra';
 import { NIGHT_FRAME, goldenAmount } from './nightLight';
 import { TILE_T, tc, type BuildOpts, type TileBuild } from './tileBuilder';
 import { OrphanBuild } from './orphanBuilds';
+import { SEASON_SUN } from './skyPalette';
 import { TULIP_AXIS_X, TULIP_AXIS_Z } from './tulipFields';
 import { dropWarm, warmMeshes } from './warmKits';
 
@@ -173,7 +174,7 @@ export class PreviewView {
     const theme = this.theme;
     if (!theme) return;
     const dim = 1 - (1 - PILE_MOON_K) * night;
-    this.sun.color.set(theme.sun).lerp(PILE_GOLD, 0.55 * golden).multiply(tmpC.setScalar(1).lerp(PILE_MOON, night));
+    this.sun.color.set(theme.sun).lerp(SEASON_SUN.sun, SEASON_SUN.k * (1 - night)).lerp(PILE_GOLD, 0.55 * golden).multiply(tmpC.setScalar(1).lerp(PILE_MOON, night));
     this.sun.intensity = theme.sunIntensity * dim;
     this.hemi.color.set(theme.hemiSky).lerp(PILE_GOLD, 0.12 * golden).multiply(tmpC.setScalar(1).lerp(PILE_MOON, night));
     this.hemi.groundColor.set(theme.hemiGround);

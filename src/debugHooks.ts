@@ -90,7 +90,7 @@ export interface DebugWindow {
   __tropa?: (i?: number, zoom?: number) => { x: number; z: number; n: number; wait: number } | null;
   __cortejo?: (zoom?: number, seconds?: number) => { x: number; z: number; s: number; total: number; phase: string } | null;
   __oficio?: (what?: string, i?: number, zoom?: number) => { x: number; z: number; n: number } | null;
-  __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; resting: boolean } | null;
+  __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; heading: number; resting: boolean; fete: boolean; formed: boolean } | null;
   __elenco?: (seconds?: number) => { gente: number; rebanhos: number } | null;
   __rua?: (i?: number, zoom?: number, tilt?: number) => { x: number; z: number; n: number } | null;
   __feira?: (zoom?: number) => { x: number; z: number; gente: number } | null;
@@ -101,6 +101,7 @@ export interface DebugWindow {
   __fishing?: (i?: number, pier?: boolean, zoom?: number) => boolean;
   __deco?: (prefix: string, i?: number, zoom?: number) => string | null;
   __fauna?: (i?: number, zoom?: number) => string | null;
+  __pasto?: (i?: number, zoom?: number) => { x: number; z: number; n: number } | null;
   __spur?: () => boolean;
   __river?: (zoom?: number, lake?: number) => boolean;
   __holdTrade?: (zoom?: number) => boolean;
@@ -876,6 +877,15 @@ export function installDebugHooks(ctx: DebugCtx) {
     world.rig.target.set(f.x, 0, f.z);
     if (zoom) world.rig.dist = world.rig.goalDist = zoom;
     return f.key;
+  };
+  // Leva a câmera ao i-ésimo pasto cercado, do mais cheio para o mais vazio.
+  dbg.__pasto = (i = 0, zoom) => {
+    const p = world.life.pastures()[i] ?? null;
+    if (!p) return null;
+    world.rig.goal.set(p.x, 0, p.z);
+    world.rig.target.set(p.x, 0, p.z);
+    if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+    return p;
   };
   // Linha reta de ferrovia, fora do mapa, para a captura da carga e da moeda.
   dbg.__spur = () => {

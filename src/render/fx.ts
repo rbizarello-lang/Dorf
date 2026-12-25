@@ -470,7 +470,8 @@ export class Fireflies {
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
     m.positionNode = billboard(at(t), positionGeometry.xy.mul(FX.scale.mul(0.03)), at(t.sub(U.dt)));
     const blink = smoothstep(0.55, 0.95, sin(t.mul(1.7).add(ph.mul(20))).mul(0.5).add(0.5));
-    const night = smoothstep(0.55, 0.9, U.night);
+    // Vaga-lume é de noite quente: some com a neve (o Inverno e a estação fria dos outros temas).
+    const night = smoothstep(0.55, 0.9, U.night).mul(float(1).sub(U.snow.clamp(0, 1)));
     const d = length(uv().sub(0.5).mul(2));
     m.colorNode = vec3(0.85, 1, 0.45).mul(2.2);
     m.opacityNode = smoothstep(1, 0.1, d).mul(blink).mul(night);
