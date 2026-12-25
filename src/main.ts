@@ -81,6 +81,9 @@ import { BENCH_SEED, BENCH_TILES, benchCpu, measurePerf, perf, runBench } from '
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, type Voyage } from './ui/voyage';
 import { cameraFraming } from './ui/cameraFraming';
 import { followNow, followWanted } from './ui/follow';
+import { SceneWatch, cleanScenes, inviteText, sceneName } from './ui/scenes';
+import { DROVES } from './render/kits/tropa';
+import { FETES } from './render/fete';
 import { cleanSecrets, secretCount, secretKey, validSecret } from './ui/secrets';
 import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
@@ -121,7 +124,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#bench=grande`, `#benchlevel=ultra`, `#benchtiles=300`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], campo: ['base'], grade: ['base'], vazio: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], paleta: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], campo: ['base'], grade: ['base'], vazio: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], paleta: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3', 'leva4'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -480,6 +483,9 @@ const voyagePanel = new VoyagePanel(focusHarbor, () => frameCamera(false), () =>
 const THEME_IDS = THEMES.map((t) => t.id);
 const hasSecrets = (t: Theme) => !!t.eggs?.length;
 const readBook = () => cleanFieldbook(store.get('caderno'), THEME_IDS);
+/** As cenas vistas de cada paisagem (`src/ui/scenes.ts`), em `retalhos.cenas`. */
+const readScenes = () => cleanScenes(store.get('cenas'), THEME_IDS);
+const sceneOf = (t: Theme) => sceneName(t, (k) => DROVES[k].name, (k) => FETES[k].name);
 const bookRewards = (book: Fieldbook, t: Theme) => rewardsFor(marcosGot(book, t.id, hasSecrets(t)).length, marcosOf(hasSecrets(t)).length);
 /** Os enfeites já liberados, de todas as paisagens: cores da casa, móveis do brasão e as paisagens com moldura. */
 function earned(book = readBook()) {
@@ -1432,7 +1438,7 @@ const { showAlmanac, tabsHtml } = almanac({
   get sessionId() { return sessionId; },
   eraNames: ERA_NAMES,
   siteLabel: SITE_LABEL,
-  bestKey, readBook, hasSecrets, fieldNames, specialRule, foundSecrets, dailyLogHtml,
+  bestKey, readBook, sceneOf, readScenes, hasSecrets, fieldNames, specialRule, foundSecrets, dailyLogHtml,
 });
 
 // A ajuda em abas e a legenda das interações (src/ui/help.ts).
@@ -1778,6 +1784,37 @@ function frontierCells(): ScreenCell[] {
   return out;
 }
 
+/** A cena da paisagem na tela: na primeira vez, um aviso convida a acompanhá-la; depois, só o som dela, uma vez por partida. */
+const scenes = new SceneWatch();
+let sceneKey = '', sceneBeat = 0;
+function watchScene(dt: number) {
+  if (special || (sceneBeat += dt) < 0.5) return;
+  const t = shownTheme(), key = `${t.id}:${sessionId}`, beat = sceneBeat;
+  sceneBeat = 0;
+  if (key !== sceneKey) (sceneKey = key), scenes.reset();
+  const name = sceneOf(t);
+  if (!name || ended || hud.modalOpen || capture.stage !== 'play' || capture.take || currentGuide() !== null) return;
+  const who = world.life.scene(), at = who?.at(), s = at && world.project(at.x, at.y + 0.05, at.z);
+  // Longe da borda da tela: um convite para o que mal aparece no canto só confunde.
+  const { clientWidth: w, clientHeight: h } = canvas, shown = !!s && s.visible && s.x > w * 0.1 && s.x < w * 0.9 && s.y > h * 0.12 && s.y < h * 0.85;
+  const news = scenes.tick(beat, { shown, dist: world.rig.dist, followed: !!at && world.following && Math.hypot(at.x - world.rig.target.x, at.z - world.rig.target.z) < 1.2 });
+  if (!news) return;
+  const seen = readScenes();
+  if (news === 'convite') {
+    sfx.scene(t.towboat ? 'corneta' : t.parade || t.drove?.kind === 'daimio' ? 'tambor' : 'chocalhos');
+    if (!seen.includes(t.id)) hud.invite(inviteText(name), 'Acompanhar', () => {
+      // O cartão pode ter ficado aberto: na foto e no vídeo a câmera é de quem os monta, e a cena pode ter saído do mapa.
+      if (capture.stage !== 'play' || capture.take || hud.modalOpen) return;
+      const now = `${shownTheme().id}:${sessionId}` === key ? world.life.scene() : null;
+      if (now) world.follow(now);
+      else hud.toast('A cena já saiu do mapa.');
+    });
+  } else if (!seen.includes(t.id)) {
+    store.set('cenas', JSON.stringify([...seen, t.id]));
+    hud.toast(`No caderno de campo: ${name}.`, 'good');
+  }
+}
+
 /** A câmera acompanha quem anda: a primeira vez ensina a soltar; depois só diz quem é. */
 let rideTaught = false;
 function ride(x: number, y: number, reach: number, peek = false) {
@@ -2040,6 +2077,7 @@ function step(now: number) {
   if (world.passingWeather !== weatherShown()) syncWeatherBtn();
   syncHour();
   if (world.weatherLevel !== null) sfx.weatherLevel(world.weatherLevel);
+  watchScene(dt);
   mapFrame();
   updateAmbience(now);
   if (capture.take && !capture.take.frame(realDt, { x: world.rig.target.x, z: world.rig.target.z, dist: world.rig.dist, yaw: world.rig.yaw, tilt: world.rig.tilt })) capture.stopTake('A gravação chegou a 2 minutos.');

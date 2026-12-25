@@ -5,7 +5,7 @@ import type { Board, Placed } from '../core/board';
 import { DIRS, hexToWorld, hkey, opposite } from '../core/hex';
 import { T } from '../core/tiles';
 import type { Leg, Node } from './town';
-import { gatePoint, type WalkGrid } from './walkGrid';
+import { gatePoint, sectorOf, type WalkGrid } from './walkGrid';
 
 type V2 = [number, number];
 /** Passo, parada na margem, intervalo até o próximo, peças que anda no máximo e folga de cada lado do meio da fila. */
@@ -150,7 +150,7 @@ export class Procession {
       const path = this.trace(plan.p, plan.start, this.h.legsTo(plan.nodes, goal.i), goal.at);
       if (!path) return;
       const tight = narrow(path), long = path.length * STEP, snags = this.snags(path);
-      const score = long < FILE_LONG + 0.5 || tight > TIGHT || snags === 1 ? 0 : (Math.min(4, long) - Math.max(0, long - 4) * 0.6) * (1 - 6 * tight) * Math.max(0.05, 1 - 5 * snags);
+      const score = long < FILE_LONG + 0.5 || tight > TIGHT || snags === 1 ? 0 : (Math.min(4, long) - Math.max(0, long - 4) * 0.6) * (1 - 6 * tight) * Math.max(0.05, 1 - 5 * snags) * (1 - 0.75 * shaded(path));
       if (score > plan.top) (plan.top = score), (plan.best = path);
       return;
     }
@@ -345,3 +345,5 @@ const lengths = (path: Step[]) => {
 /** Que parte do caminho pode ser apertada, e quanto dele é. */
 const TIGHT = 0.16;
 const narrow = (path: Step[]) => path.filter((o) => o.fit < 0.5).length / path.length;
+/** Que parte do caminho passa pela mata: debaixo das copas ninguém vê a barca, então entre dois caminhos bons vence o aberto. */
+const shaded = (path: Step[]) => path.filter((o) => o.p.def.edges[sectorOf(...o.at)] === T.Forest).length / path.length;

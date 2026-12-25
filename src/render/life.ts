@@ -6,7 +6,8 @@ import { ROLL, TOW_HITCH, TRAIN, vehicleScale } from './kits/veiculos';
 import { flagField } from './kits/bandeiras';
 import { TOW_MAST } from './kits/barcos';
 import { packPose } from './materials';
-import { easyGait, figures, ironRoads, livelyBoard, townDay, townTrade } from './boardClarity';
+import { clearLife, easyGait, figures, ironRoads, livelyBoard, townDay, townTrade } from './boardClarity';
+import { AR } from './front';
 import { retire } from './retire';
 import { widen } from './updateRange';
 import { CLIMBER_SCALE } from './kits/chamonix';
@@ -47,6 +48,7 @@ import type { WalkGround } from './walkGrid';
 /** Lotes da carga dos ofícios em cadeia. */
 const GOODS = Object.keys(TRADES).map((g) => `good:${g}`), CARGO = new THREE.Matrix4();
 const m4 = new THREE.Matrix4();
+const shirtTint = new THREE.Color();
 const m4b = new THREE.Matrix4();
 const q4 = new THREE.Quaternion();
 const v3 = new THREE.Vector3();
@@ -328,7 +330,7 @@ interface Spinner {
 // Dentro do cercado, a vaca precisa de espaço para fazer a volta sem tocar a cerca.
 const HERD_RADIUS = 0.009;
 /** Quanto cada família cresce com a câmera longe (`Life.grow`). */
-const BEAST_GROW = livelyBoard ? 0.8 : 0.4, FOLK_GROW = livelyBoard ? 1.25 : 0.6, PARADE_GROW = 1.1, BOAT_GROW = livelyBoard ? 0.45 : 0.3, CART_GROW = livelyBoard ? 0.4 : 0.18;
+const BEAST_GROW = livelyBoard ? 0.8 : 0.4, FOLK_GROW = livelyBoard ? 1.25 : 0.6, PARADE_GROW = 1.1, BOAT_GROW = clearLife ? 0.8 : livelyBoard ? 0.45 : 0.3, CART_GROW = livelyBoard ? 0.4 : 0.18;
 
 interface Animal {
   /** Meia abertura e direção do giro perto de uma parede (`Deco.herdArc`). */
@@ -425,8 +427,8 @@ const IDLER_MAX = 80;
 const FAR_GROW = 0.65, DUST_EVERY = 0.34;
 /** Trem e carroça crescem mais: sobre trilho escuro ou mato, sumiam na vista de jogo. Onde anda uma fila (`Theme.drove`) o carro fica no tamanho dela, porque os dois dividem a estrada. */
 const RAIL_GROW = easyGait ? 0.65 : CART_GROW, WHEEL_GROW = easyGait ? 1.1 : CART_GROW;
-/** Locomotiva a vapor: um rolo de fumaça a cada tanto, na altura da chaminé e um pouco à frente do meio. */
-const STEAM_PUFF = 0.8, STEAM_Y = figures ? 0.13 : 0.07, STEAM_X = figures ? 0.062 : 0.03;
+/** Locomotiva a vapor: um rolo de fumaça a cada tanto (juntos fazem um penacho), na altura da chaminé e um pouco à frente do meio. */
+const ROLLED = AR.has('fumaca'), STEAM_PUFF = ROLLED ? 0.22 : 0.8, STEAM_Y = figures ? 0.13 : 0.07, STEAM_X = figures ? 0.062 : 0.03;
 /** Parada da carroça ou do trem em cada mercado, em segundos. */
 const MARKET_STOP = 0.8;
 /** Fração do caminho em que vira quem não tem para onde ir: perto da borda, mas dentro da peça. */
@@ -803,6 +805,8 @@ export class Life {
   private feteCoats: THREE.Color[] = [];
   private herdColors: THREE.Color[] = [];
   private shirts: THREE.Color[] = [];
+  /** As mesmas roupas na vista de jogo, mais vivas: ali a pessoa tem poucos pixels e só a cor a separa do chão. */
+  private vivid: THREE.Color[] = [];
   private linen: THREE.Color[] = [];
   private fish: Fish[] = [];
   private bobbers: Bobber[] = [];
@@ -900,6 +904,9 @@ export class Life {
     // Roupa clara e viva: de longe a camisa é o que se vê da pessoa, e o pardo dos telhados some na terra batida.
     const roofs = th.houses.flatMap((h) => h.roofs), linen = new THREE.Color('#f3ead6');
     this.shirts = [new THREE.Color(th.ui.accent), linen, new THREE.Color(th.ui.accent).lerp(linen, 0.35), ...roofs.slice(0, 3).map((c) => new THREE.Color(c).lerp(linen, 0.3)), linen];
+    // As três tinturas de todo lugar e época: garança, gauda e índigo.
+    if (clearLife) this.shirts.push(...['#cf4a34', '#e6b03c', '#3d74ad'].map((c) => new THREE.Color(c)));
+    this.vivid = this.shirts.map((c) => (c === linen ? c : c.clone().offsetHSL(0, 0.18, 0.09)));
     this.town.shirts = this.shirts.length;
     // O bicho do pasto já é de rebanho (as ovelhas da Provença, as cabras da Capadócia)? É ele.
     const own = th.animals.kind === 'sheep' || th.animals.kind === 'goat';
@@ -1997,7 +2004,7 @@ export class Life {
 
   /** O elenco, cada um na vaga dele do lote do kit, depois dos que trabalham nas construções (`n`: quantos deles há em cada lote). */
   private drawCast(n: Record<string, number>, s: number) {
-    const t = this.time, goods: Record<string, number> = {};
+    const t = this.time, goods: Record<string, number> = {}, bright = clearLife ? smooth01(5, 12, this.near) : 0;
     /** Um volume de carga em (x, y, z) milésimos no sistema de `base`. */
     const put = (good: string, base: THREE.Matrix4, x: number, y: number, z: number, ry = 0, k = 1) => {
       const key = `good:${good}`, i = (goods[key] = (goods[key] ?? -1) + 1), u = FIGURE.folk / 1000;
@@ -2030,7 +2037,7 @@ export class Life {
           const cyc = beat % 3.9;
           if (cyc < 2.86) m4.multiply(m4b.makeRotationZ(-0.7 * Math.sin(Math.PI * ((cyc * 1.4) % 1)) ** 2));
         }
-        p.set(base + k, m4, this.shirts[w.shirt]);
+        p.set(base + k, m4, bright ? shirtTint.copy(this.shirts[w.shirt]).lerp(this.vivid[w.shirt], bright) : this.shirts[w.shirt]);
         if (w.cargo && kit === 'folk:barrow') for (let i = 0; i < w.cargo.n; i++) {
           const [px, py, pz, ry] = pile(w.cargo.good, i);
           put(w.cargo.good, m4, TRAY[0] + px * 0.5, TRAY[1] + py, TRAY[2] + pz * 0.62, ry, 0.62);
@@ -2351,6 +2358,25 @@ export class Life {
     return best;
   }
 
+  /**
+   * A cena da paisagem (barca a cavalo, cortejo, fila da estrada, rebanho em festa) mais perto do alvo da câmera, ou null: `at` dá o ponto dela
+   * agora, e null quando ela sai do mapa (o que `World.follow` pede).
+   */
+  scene(): { at: () => THREE.Vector3 | null } | null {
+    if (!this.folkNear) return null;
+    const all: (() => THREE.Vector3 | null)[] = [], spot = new THREE.Vector3();
+    if (this.parade?.now) all.push(() => this.paradePos());
+    for (const t of this.tow?.list ?? []) if (t.vis > 0.5) all.push(() => (this.tow?.list.includes(t) ? spot.set(t.x, t.y, t.z) : null));
+    for (const o of this.town?.herds ?? []) if (o.fete && o.vis > 0.5) all.push(() => (this.town?.herds.includes(o) ? spot.set(o.x, o.y, o.z) : null));
+    for (const m of this.movers) if (m.drove && m.drove.vis > 0.5) all.push(() => (this.movers.includes(m) ? spot.set(m.x, this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP, m.z) : null));
+    let best: (typeof all)[number] | null = null, top = Infinity;
+    for (const at of all) {
+      const p = at(), d = p ? Math.hypot(p.x - this.focus.x, p.z - this.focus.z) : Infinity;
+      if (d < top) (top = d), (best = at);
+    }
+    return best && { at: best };
+  }
+
   /** Onde vai a barca do cortejo (ou a frente da fila, enquanto ela não sai do templo), ou null (capturas: `window.__cortejo`). */
   paradePos(): THREE.Vector3 | null {
     const { parade } = this, o = parade?.now;
@@ -2631,7 +2657,7 @@ export class Life {
         m.puff = (m.puff ?? Math.random() * STEAM_PUFF) - dt;
         if (m.puff <= 0) {
           // De longe os rolos saem mais juntos e fazem um penacho: é ele que mostra o trem no meio da mata.
-          m.puff = easyGait ? STEAM_PUFF * (1 - 0.5 * smooth01(5, 14, this.near)) : STEAM_PUFF;
+          m.puff = easyGait && !ROLLED ? STEAM_PUFF * (1 - 0.5 * smooth01(5, 14, this.near)) : STEAM_PUFF;
           const [sx, sy] = rig?.stack ?? [STEAM_X, STEAM_Y];
           this.onSmoke(m.x + Math.cos(m.heading) * sx * size, roadY + sy * size + this.roadLift(m.x, m.z), m.z + Math.sin(m.heading) * sx * size, this.airy());
         }
@@ -2738,6 +2764,11 @@ export class Life {
       if (!put(DROVES[kind].packA(k) ? 'packA' : 'packB', k, smooth01(0, 1, o.shown[k - 1]), o.coats[k - 1])) return;
     }
     put('rear', o.long + 1, 1, rear);
+    // De longe, o pó que a fila levanta é o que mostra que ela anda (na chuva e na neve, nenhum).
+    if (!clearLife || this.near < 5 || m.wait > 0 || (m.puff = (m.puff ?? 0) - dt) > 0) return;
+    m.puff = DUST_EVERY * 1.4;
+    const { x, z } = o.at[Math.floor(Math.random() * o.at.length)];
+    if (this.wet(x, z) < 0.25) this.onDust(x, roadY + this.roadLift(x, z), z, this.airy());
   }
 
   /** O cortejo: a barca sagrada, assentada no caminho, os carregadores debaixo dos varais e quem vai na frente e atrás. */
@@ -2752,7 +2783,7 @@ export class Life {
       return;
     }
     // De longe o cortejo inteiro cresce junto, com os espaços da fila: senão a barca engole quem a leva.
-    const k = this.grow(PARADE_GROW), u = (k * FIGURE.folk) / 1000, mid = parade.at(o, o.s - BARQUE_BACK * k, 0.12 * k);
+    const k = this.grow(PARADE_GROW) * (clearLife ? 1 + 0.22 * smooth01(1.8, 4, this.near) : 1), u = (k * FIGURE.folk) / 1000, mid = parade.at(o, o.s - BARQUE_BACK * k, 0.12 * k);
     const bow = parade.at(o, o.s - (BARQUE_BACK - 0.15) * k), stern = parade.at(o, o.s - (BARQUE_BACK + 0.15) * k), sway = Math.sin(this.time * 2.1) * 0.012 * o.pace;
     q4.setFromAxisAngle(UP, -mid.heading);
     m4.compose(v3.set(mid.x, (bow.y + stern.y) / 2 + Math.abs(sway) * 0.1, mid.z), q4, s3.setScalar(k * mid.vis));
@@ -3131,7 +3162,7 @@ export class Life {
     // As aves do lugar se recolhem à noite e voltam de manhã: sobem e encolhem até sumir (os pássaros escuros de sempre, sem
     // `skyBirds`, seguem voando, como antes).
     this.skyVis += ((sky && this.phase === 'noite' ? 0 : 1) - this.skyVis) * Math.min(1, dt * 0.6);
-    const glideAt = Math.cos(Math.PI * st.glide);
+    const glideAt = Math.cos(Math.PI * st.glide), far = clearLife ? 1 + 0.8 * smooth01(6, 16, this.near) : 1;
     const t = this.time;
     let i = 0, gi = 0;
     const put = (f: Flock, k: number, x: number, y: number, z: number, heading: number, inner: number, vis: number) => {
@@ -3141,7 +3172,7 @@ export class Life {
       q4.setFromAxisAngle(UP, -heading);
       // Só os bandos do lugar inclinam: o dourado e os de passagem (`ttl`) voam como sempre.
       if (st.bank && !f.gold && f.ttl === undefined) q4.multiply(qRoll.setFromAxisAngle(X_AXIS, inner * st.bank * (0.8 + 0.4 * frac(k * 0.41))));
-      const sc = (f.gold ? 1.9 : f.ttl !== undefined ? 1 : st.size) * vis;
+      const sc = (f.gold ? 1.9 : (f.ttl !== undefined ? 1 : st.size) * far) * vis;
       m4.compose(v3.set(x, y, z), q4, s3.set(sc, sc, sc * flap));
       if (f.gold && gp) gp.set(gi++, m4, WHITE);
       else bp.set(i++, m4, WHITE);

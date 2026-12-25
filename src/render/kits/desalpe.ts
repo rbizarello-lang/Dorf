@@ -35,8 +35,9 @@ function bell(f: Figure, r: number) {
  * e não em cone: um pinheirinho em pé com bolas de cor lia como árvore de Natal.
  */
 function crown(f: Figure) {
-  const x = 33, n = f.pick(3, 5, 7), P = (a: number, r: number, dx = 0): V3 => [x + dx, 57 + Math.sin(a) * r * 1.2, Math.cos(a) * r];
-  f.limb([[x, 53, -15, 3, 3], [x - 1, 64, -14, 4.4, 6], [x - 1, 74, -7, 4.4, 7], [x - 1, 77, 0, 4.4, 7.4], [x - 1, 74, 7, 4.4, 7], [x - 1, 64, 14, 4.4, 6], [x, 53, 15, 3, 3]], n, FIR, { soft: 40, grad: [0.8, 1.1, 52, 80] });
+  const x = 33, n = f.pick(3, 5, 7), K = 1.42, P = (a: number, r: number, dx = 0): V3 => [x + dx, 56 + Math.sin(a) * r * 1.2 * K, Math.cos(a) * r * K];
+  const arc: V3[] = [[x, 52, -20], [x - 1, 67, -20], [x - 1, 81, -10], [x - 1, 86, 0], [x - 1, 81, 10], [x - 1, 67, 20], [x, 52, 20]];
+  f.limb(arc.map(([ax, ay, az], i) => [ax, ay, az, i % 6 ? 5.4 : 3.6, i % 6 ? 9 : 3.6]), n, FIR, { soft: 40, grad: [0.8, 1.1, 52, 92] });
   // Pontas de ramo que saem do leque.
   const m = f.pick(5, 7, 9);
   for (let i = 0; i < m; i++) {
@@ -44,24 +45,24 @@ function crown(f: Figure) {
     f.leaf([P(a - w, 17, -2), P(a, f.pick(29, 30, 30) - (i % 2) * 3, -3), P(a + w, 17, -2)], i % 2 ? FIR_LIGHT : FIR);
   }
   // Duas voltas de flores e a grande no meio.
-  for (const [r, c, s, dx] of f.far ? ([[17, 5, 7, 2]] as const) : ([[21, 8, 5.4, 1.6], [11, 5, 5, 4.2]] as const)) for (let i = 0; i < c; i++) {
+  for (const [r, c, s, dx] of f.far ? ([[17, 5, 10.5, 2]] as const) : ([[21, 8, 7.8, 1.6], [11, 5, 7.2, 5]] as const)) for (let i = 0; i < c; i++) {
     const a = 0.06 + (i / (c - 1)) * (Math.PI - 0.12), [fx, fy, fz] = P(a, r, dx);
     flower(f, fx, fy, fz, s, i + (r > 15 ? 0 : 2));
   }
-  flower(f, x + 5, 63, 0, 6.2, 0);
-  for (const s of [1, -1]) for (const [dx, c] of f.far ? ([[0, RED]] as const) : ([[0, RED], [-3.4, WHITE], [-6.6, RED]] as const)) {
+  flower(f, x + 6.5, 65, 0, 9, 0);
+  for (const s of [1, -1]) for (const [dx, c] of f.far ? ([[0, RED]] as const) : ([[0, RED], [-5, WHITE], [-10, RED]] as const)) {
     const X = x - 4 + dx;
-    f.leaf([[X, 58, s * 14], [X + 3, 58, s * 14.4], [X, 45, s * 16], [X - 2, 33 - dx, s * 16.2], [X - 4.4, 34 - dx, s * 15.8], [X - 3, 46, s * 15.6]], c);
+    f.leaf([[X, 58, s * 19], [X + 4.4, 58, s * 19.4], [X + 0.4, 43, s * 20.6], [X - 1.6, 27 - dx * 0.8, s * 20.8], [X - 5.6, 28.4 - dx * 0.8, s * 20.2], [X - 4, 44, s * 20]], c);
   }
 }
 
 /** A grinalda das outras: um arco de flores por cima da testa, de chifre a chifre. */
 function garland(f: Figure) {
   const m = f.pick(3, 5, 7);
-  f.limb([[33, 54, -10, 3, 3], [33, 62, -6.4, 3.4, 3.4], [33, 65.4, 0, 3.6, 3.6], [33, 62, 6.4, 3.4, 3.4], [33, 54, 10, 3, 3]], f.pick(3, 4, 5), FIR, { soft: 60 });
+  f.limb([[33, 53, -13, 4, 4], [33, 64, -9, 4.8, 4.8], [33, 69, 0, 5, 5], [33, 64, 9, 4.8, 4.8], [33, 53, 13, 4, 4]], f.pick(3, 4, 5), FIR, { soft: 60 });
   for (let i = 0; i < m; i++) {
     const a = 0.12 + (i / (m - 1)) * (Math.PI - 0.24);
-    flower(f, 34.4, 54.6 + Math.sin(a) * 12.4, Math.cos(a) * 11, f.pick(6, 5, 4.4), i);
+    flower(f, 35, 54.6 + Math.sin(a) * 17, Math.cos(a) * 14.5, f.pick(8.4, 7.2, 6.2), i);
   }
 }
 
@@ -115,8 +116,8 @@ function maid(f: Figure, folk: Folk) {
 
 export function desalpeFigure(part: FetePart, folk: Folk, d: Detail) {
   const f = new Figure(d);
-  if (part === 'guia') dressed(f, 'cow', () => (crown(f), bell(f, 8.4)));
-  else if (part === 'bicho') dressed(f, 'cow', () => (garland(f), bell(f, 5.6)));
+  if (part === 'guia') dressed(f, 'cow', () => (crown(f), bell(f, 11)));
+  else if (part === 'bicho') dressed(f, 'cow', () => (garland(f), bell(f, 8)));
   else if (part === 'carga') mule(f);
   else if (part === 'pastor') herdsman(f, folk);
   else maid(f, folk);

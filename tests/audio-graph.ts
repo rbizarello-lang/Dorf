@@ -116,6 +116,7 @@ const playAll = (weather = true) => {
   sfx.discover(); sfx.tileGain(1); sfx.tileGain(4);
   for (const k of ['station', 'watermill', 'lighthouse'] as const) sfx.special(k);
   for (const k of ['sinos', 'brilho', 'coro'] as const) sfx.egg(k);
+  for (const k of ['chocalhos', 'tambor', 'corneta'] as const) sfx.scene(k);
   for (const k of weather ? (['rain', 'snow', 'sun', null] as const) : (['sun'] as const)) sfx.weather(k);
   sfx.undo(); sfx.hammer(); sfx.note(3, 0); sfx.rotate(1); sfx.rotate(-1); sfx.record();
   sfx.gameOver(true); sfx.gameOver(false); sfx.perfect(6); sfx.quest(); sfx.fail(); sfx.invalid();

@@ -63,6 +63,7 @@ interface Landing {
 }
 
 type SpecialSound = 'station' | 'watermill' | 'lighthouse';
+type SceneSound = 'chocalhos' | 'tambor' | 'corneta';
 
 export class Sfx {
   private ctx: AudioContext | null = null;
@@ -585,6 +586,19 @@ export class Sfx {
         this.voice(f * 4.02, t + i * 0.05, 2.2, 'sine', 0.008, this.sfxBus!, 0.5, true);
       });
     }
+  }
+
+  /**
+   * A cena da paisagem chega à tela (`ui/scenes.ts`), baixinho: `chocalhos` = os sinos do rebanho ou da fila, em passo de bicho; `tambor` = o
+   * tambor e a madeira de um cortejo; `corneta` = o toque do barqueiro.
+   */
+  scene(kind: SceneSound) {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const t = ctx.currentTime + 0.05, out = this.sfxBus!;
+    if (kind === 'chocalhos') [0, 0.38, 0.6, 1.02, 1.36, 1.7].forEach((at, i) => this.bell([659, 784, 587, 880, 698, 784][i], t + at, 0.7, i % 2 ? 0.018 : 0.026, out));
+    else if (kind === 'tambor') [0, 0.55, 1.1, 1.38, 1.65].forEach((at, i) => (this.voice(i === 3 ? 110 : 82, t + at, 0.5, 'sine', 0.11, out, 0.005, true), this.pluck(1175, t + at + 0.28, 0.012, out)));
+    else [0, 0.32, 0.64].forEach((at, i) => this.voice([392, 523.25, 392][i], t + at, i === 2 ? 0.9 : 0.34, 'triangle', 0.05, out, 0.04, true));
   }
 
   /** Som solto do ambiente: um panorama aleatório e o volume do ambiente. */

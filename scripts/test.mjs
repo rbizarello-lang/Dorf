@@ -115,6 +115,7 @@ const ALL = [
   ['themes'],
   ['record'],
   ['hud-text'],
+  ['scenes'],
   ['quadro-fim'],
   ['phone'],
   ['bench-veredito'],
