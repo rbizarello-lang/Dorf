@@ -43,13 +43,14 @@ import { camaraCenterParts, matosinhosParts } from './kits/minas';
 import * as edo from './kits/edo';
 import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, troncosTrim, type Chimney } from './kits/ianque';
 import { loft, sculpt, type V3 } from './kits/escultura';
-import { dairyHerd, figures, gardenStudy } from './boardClarity';
+import { dairyHerd, figures, gardenStudy, ironRoads } from './boardClarity';
 import { dairyCow } from './kits/dairyCow';
 import { beastFigure, hasFigure } from './kits/bichos';
 import { boatFigure, hasBoat, towboatFigure } from './kits/barcos';
 import { still, withLods } from './kits/figura';
 import { folkFigure, type Tool } from './kits/gente';
-import { trainFigure, vehicleFigure, vehicleScale, type VehicleLook, type VehiclePart, towHorseFigure } from './kits/veiculos';
+import { depotGeometry, trainPart } from './kits/trens';
+import { TRAIN_SCALE, trainFigure, vehicleFigure, vehicleScale, type VehicleLook, type VehiclePart, towHorseFigure } from './kits/veiculos';
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as ofi from './kits/oficios';
@@ -4029,6 +4030,12 @@ export class Lib {
     set('vehicle:car', vehicle(theme.vehicle, 'car') ?? v!.car);
     // Carga por cima do vagão (caixotes); no trem esculpido o último vagão já é o de carga.
     set('cargo', vehicle(theme.vehicle, 'load') ?? cargoGeometry());
+    // A ferrovia que chega (`Theme.railway`): o trem dela, no lugar da carroça, e a estação do fim da linha.
+    if (theme.railway && ironRoads) {
+      const { train, colors, depot: [wall, wood, roof] } = theme.railway;
+      for (const part of ['head', 'car', 'load'] as const) set(`train:${part}`, withLods((d) => trainPart(train, part, { colors, folk }, d), TRAIN_SCALE));
+      set('depot', depotGeometry(PRIMS, train, { wall, wood, roof, rock: theme.rock, window: theme.window }));
+    }
     // Peças de chão do prado (Theme.groundKits): `ground:<kit>`.
     for (const g of theme.groundKits ?? []) {
       if (this.geos.has(`ground:${g.kit}`)) continue;

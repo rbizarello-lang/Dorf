@@ -511,6 +511,8 @@ export type StoreStyle = 'hooiberg' | 'barro' | 'espigueiro' | 'paiol';
 export type HiveStyle = 'palha' | 'tronco' | 'tubos';
 /** O que anda pela linha: trem, carroça, caravana de animais, maglev. */
 export type VehicleKind = 'steam' | 'cart' | 'caravan' | 'maglev' | 'oxcart' | 'sled';
+/** O trem de cada ferrovia (`Theme.railway`, `kits/trens.ts`): a bitolinha do Oeste de Minas, a linha métrica de Nice a Digne e o trem dos anos 1840 e 1850 da Nova Inglaterra. */
+export type TrainStyle = 'mineira' | 'pinhas' | 'ianque';
 /** Estrutura construída quando vila encosta em plantação. */
 type MillStyle =
   | 'windmill' // moinho de vento com pás de pano
@@ -1063,6 +1065,13 @@ export interface Theme {
    * cortejo, os quimonos).
    */
   drove?: { kind: 'mulas' | 'camelos' | 'daimio' | 'renas'; beasts: [number, number]; coats: string[] };
+  /**
+   * A ferrovia que chega (`core/railway.ts`, só aparência): da era `era` em diante, a rede de estrada com `min[0]` peças ou mais
+   * (`min[1]` na era seguinte) vira trilho, com
+   * o trem `train` no lugar da carroça. `bed`, `rail` e `sleeper` = lastro, trilho e dormente; `colors` = a locomotiva (caldeira e destaque)
+   * e o carro de passageiros; `depot` = parede, madeira e telhado da estação.
+   */
+  railway?: { era: number; min: number[]; train: TrainStyle; bed: string; rail: string; sleeper: string; colors: [string, string, string]; depot: [string, string, string] };
   /**
    * Rebanho em festa (tabuleiro vivo, leva 3): um dos rebanhos que andam de prado em prado vai enfeitado, um por vez no mapa (`fete.ts`,
    * `kits/desalpe.ts`, `kits/transumancia.ts`). `desalpe` = a descida do alpe, com a vaca-guia de coroa de flores e sino grande;

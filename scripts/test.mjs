@@ -26,6 +26,7 @@ const ALL = [
   ['balloon'],
   ['terrain'],
   ['living', '12'],
+  ['railway'],
   ['village-core', '12'],
   ['village-mark', '40'],
   ['moinho-dagua'],
