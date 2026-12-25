@@ -12,6 +12,7 @@ import { barrowFigure, goodFigure } from './kits/carga';
 import { barqueFigure, marcherFigure } from './kits/cortejo';
 import { DROVE_PARTS, droveFigure } from './kits/tropa';
 import { desalpeFigure } from './kits/desalpe';
+import { perusFigure } from './kits/perus';
 import { transumanciaFigure } from './kits/transumancia';
 import { FETES } from './fete';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
@@ -2431,6 +2432,7 @@ const BEAST_SCALE = 1.35;
  */
 const BEAST_CAP = 0.105;
 const BEAST_CAPS: Partial<Record<AnimalKind, number>> = { heron: 0.078, ibis: 0.072, deer: 0.095, rhea: 0.092, maned: 0.085, fox: 0.06, marmot: 0.05 };
+const FETE_FIGURE = { desalpe: desalpeFigure, transumancia: transumanciaFigure, perus: perusFigure };
 /**
  * Escala das figuras esculpidas (`kits/figura.ts`), sobre os milésimos em que são desenhadas: a vaca fica com 0,1 de comprimento e o
  * cavalo com 0,09 de altura, para o aldeão de 0,07. De longe o `Life` ainda as aumenta (`Life.grow`).
@@ -4067,7 +4069,7 @@ export class Lib {
     // Tropa de mulas ou caravana de camelos (`Theme.drove`), na escala dos veículos.
     if (theme.drove) for (const k of DROVE_PARTS) set(`drove:${k}`, withLods((d) => droveFigure(theme.drove!.kind, k, folk, d), vehicleScale('cart')));
     // Rebanho em festa (`Theme.fete`): bichos e gente, cada um na escala do seu.
-    if (theme.fete) for (const k of FETES[theme.fete.kind].parts) set(`fete:${k}`, withLods((d) => (theme.fete!.kind === 'desalpe' ? desalpeFigure : transumanciaFigure)(k, folk, d), k === 'pastor' || k === 'fecho' ? FIGURE.folk : FIGURE.beast));
+    if (theme.fete) for (const k of FETES[theme.fete.kind].parts) set(`fete:${k}`, withLods((d) => FETE_FIGURE[theme.fete!.kind](k, folk, d), k === 'pastor' || k === 'fecho' ? FIGURE.folk : FIGURE.beast));
     // Detalhes vivos (Theme.details): enfeites de vila (`prop:<kit>`), espantalho, pastor de cajado e lavadeira; só os que o tema pede.
     const det = theme.details;
     const props = new Set<PropKit>([...(det?.scatter ?? []).map((p) => p.kit), ...(det?.stalls?.length ? (['banca'] as const) : []), ...(det?.bunting?.length ? (['bandeirolas'] as const) : []), ...(det?.fence?.length ? [det.fenceKit ?? 'divisa'] : [])]);

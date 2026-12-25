@@ -285,7 +285,7 @@ Capturas: `__rebanho(i, 1.5)` no rebanho que devolver `fete: true`, com `?theme=
 
 - **Transumância** (`Theme.fete`, `kind: 'transumancia'`, `kits/transumancia.ts`): a subida das ovelhas da Crau para os Alpes, em junho. Vão o pastor de capa de burel, chapéu preto e cajado; dois menons, os bodes castrados do Rove de chifres compridos e chocalho na coleira de madeira; dois floucats, os carneiros com tufos de lã tingida no lombo; catorze ovelhas em três fileiras, com a marca de tinta do dono; o burro cinza com os cordeiros nos cestos; o ajudante de faixa vermelha, com um cordeiro nos ombros; e o cão.
 - **`FETES`** (`fete.ts`): a festa deixou de ser uma tabela só. Cada tipo diz a ordem, os lugares, o nome na câmera que segue e se descansa em fila.
-- **Rebanho grande que não se desfaz**: com 20 bichos entrando um a um no rastro, a fila só ficava completa em 22% da marcha de perto e em 2% de longe. Agora ela nasce formada, descansa em fila e escolhe um prado longe: 81% e 85%. Na volta do descanso o pastor não passa por dentro dela. Os Alpes ganham o nascer em fila e o prado longe (83% e 67%), e as vacas seguem pastando espalhadas.
+- **Rebanho grande que não se desfaz**: com 20 bichos entrando um a um no rastro, a fila só ficava completa em 22% da marcha de perto e em 2% de longe. Agora ela nasce formada, descansa em fila e escolhe um prado longe: 81% e 85% (os números de hoje estão na seção da Nova Inglaterra). Na volta do descanso o pastor não passa por dentro dela. Os Alpes ganham o nascer em fila e o prado longe (83% e 67%), e as vacas seguem pastando espalhadas.
 - **Ninguém passa ao lado de quem ficou para trás**: a carga e o ajudante ultrapassavam as ovelhas das fileiras de fora. A fila ficava fora da ordem em 12% da marcha, de longe.
 
 ### Como foi conferido
@@ -305,3 +305,34 @@ Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `92f
 Fontes: [La transhumance, Aouste à cœur](https://aouste-a-coeur.fr/la-transhumance/), [Ministério da Cultura da França, as práticas da transumância](https://www.culture.gouv.fr/Media/Medias-creation-rapide/Les-pratiques-et-savoir-faire-de-la-transhumance-en-France.pdf) e [Provence 7](https://www.provence7.com/portails/traditions/transhumance/). Os cordeiros nos cestos, a capa do pastor, o nome menon e a coleira de madeira não foram confirmados nelas: vêm do que se conhece do costume, sem fonte conferida.
 
 Capturas: `__rebanho(i, 1.8)` no rebanho que devolver `fete: true` e `formed: true`, com `?theme=provenca&seed=7&stress=90`.
+
+## Leva 3, Nova Inglaterra
+
+### O que mudou
+
+- **Perus para o mercado** (`Theme.fete`, `kind: 'perus'`, `kits/perus.ts`): antes do trem, os sítios de Vermont juntavam os perus no outono e os tocavam a pé até Boston. Vão o tropeiro de camisolão azul, chapéu preto e vara comprida com uma tira de pano; o peru velho de leque aberto e sino no peito; 21 perus bronzeados, pardos e brancos em três fileiras; o cavalo com os sacos de milho; o menino de chapéu de palha, com o embornal e um punhado de milho na mão; e o cão.
+- **Passo e fileira da festa** (`Fete.long`, `lane`): a distância entre os bichos saía do rebanho do tema, que ali é de vacas. O bando de bicho miúdo diz a dele. Nos Alpes e na Provença a meia largura da fileira, na hora de entrar na fila, passou de 0,037 para 0,0374, a mesma usada na marcha.
+- **Peça desfeita sob o pasto** (sobra da revisão da Provença): só o rastro da fila em marcha era conferido. Agora o chão de cada bicho e o do cão também são, em qualquer rebanho, e quem perdeu o chão sai de cena com os outros.
+- **O pastor já não se arrasta à toa** (vale também para os Alpes e a Provença): ele lia o comprimento da fila como atraso. No chão estreito as três fileiras viram uma, a fila cresce com todos no lugar, e ele andava a 30% do passo, com a fila num anda e para. Agora conta o maior buraco entre um bicho e o seguinte (`Town.gap`). No rebanho grande, enquanto há quem entre na fila, vai a 80%.
+- **Bicho que ficava plantado**: quem parava para esperar dentro de uma pedra ou de um muro sai para o chão livre mais perto, e quem anda empurrado pelos vizinhos sem se aproximar do lugar por 3 segundos deixa de desviar deles.
+
+### Como foi conferido
+
+`tests/town-fete.ts` ganha a parte `novainglaterra`, um teto para o comprimento do bando na fila (1,35 vezes o do desenho de perto e 1,43 de longe; o teto é 1,7) e quatro casos de peça desfeita: sob a fila, sob um bicho da festa que pasta, sob um rebanho comum e só sob o cão. Fila completa em 92% da marcha de perto e 54% de longe (88% e 55% sem o conserto do pastor), sempre em ordem; um corpo dentro do outro em 0,34% das medidas de perto e 1,8% de longe. **Na Provença o conserto tem um preço com a câmera longe:** o pastor que se arrastava dava tempo de todos entrarem, e a fila completa cai de 91% para 64% da marcha (de perto, 84%). O piso do teste é 50%. Medi cinco ritmos para ele e nenhum recupera isso; o de 80% é o que deixa menos bicho parado e menos marcha arrastada. A primeira versão dava 1,97% de perto, porque a cauda baixa de um entrava no peito do que vinha atrás: a cauda encurtou e a fileira abriu.
+
+`tests/town.ts` ganha quatro sorteios fixos, e cada um falha quando se desfaz o conserto dele: Nova Inglaterra 3 (a saída da pedra), Nova Inglaterra 11 e Provença 1 (o buraco da fila), Provença 5 (quem anda sem se aproximar). Fora da lista, nos sorteios 2, 8, 11 e 12 dos dois temas, só a Provença 12 falha: pastor devagar em 16% da marcha, para um teto de 12%. Duas medidas dele mudaram só para quem está na fila em festa, porque o teste supunha um rebanho de até 12: a distância até o pastor aceita o comprimento da fila (até 1,67 com a câmera no mais longe; o bicho solto segue em 1,3), e o bicho parado longe do pastor conta pelo relógio de 25 s, não pelo de 8 s, já que o último da fila está sempre longe. Sobra de antes: nos Alpes, o sorteio 3 ainda passa cinco vezes por dentro de quem trabalha parado, na main também.
+
+A revisão achou que o cão ficava de fora da conferência e andava no ar por cerca de um segundo, e que os casos novos do teste não rodavam na Nova Inglaterra nem na Provença. Os dois foram corrigidos, e cada defeito reposto (sem a conferência, só no rebanho em festa, sem o cão) derruba o teste no caso certo. Ela viu também os perus quase pretos na partida: as cores clarearam para o bronze.
+
+Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `92f420f4`, mediana de nove amostras): no mapa inteiro, 6 draw calls e +0,3% de triângulos; de perto, junto do bando, 1 draw call e −0,2%, porque os perus tomam o lugar de um rebanho de vacas. No quadro mais pesado de cada lado, que é o que refaz a sombra, a diferença de perto foi de 9 draw calls e −0,4%.
+
+### O que ficou de fora
+
+- O sino não tem som. O carroção coberto que ia junto não cabe no prado: o milho vai no cavalo.
+- O pouso do bando nas árvores ao anoitecer, que as fontes contam, não foi feito.
+- A cor dos perus e a idade de quem tocava o bando não aparecem nas fontes: são escolha de desenho.
+- Não foi medido em placa de vídeo (`vida=leva2` do `ROTEIRO-RTX.md`).
+
+Fontes: [Vermont Historical Society, Turkey Drives in Vermont History](https://vermonthistory.org/turkey-drives-vermont-history), [VTDigger](https://vtdigger.org/2016/11/20/turkey-drives-1800s-version-farm-table/), [Exeter Historical Society](https://www.exeterhistory.org/historically-speaking/turkey-drives) e [American Heritage, When Turkeys Walked](https://www.americanheritage.com/when-turkeys-walked).
+
+Capturas: `__rebanho(i, 1.8)` no rebanho que devolver `fete: true` e `formed: true`, com `?theme=novainglaterra&seed=7&stress=90`.

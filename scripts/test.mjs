@@ -52,12 +52,18 @@ const ALL = [
   ['flora'],
   ['figuras'],
   ['town'],
+  // O rebanho em festa num mapa pequeno, em sorteios que já deram defeito: bicho parado dentro da pedra, pastor que se arrasta à espera de quem já está no lugar e bicho que anda sem se aproximar.
+  ['town', 'novainglaterra', '3'],
+  ['town', 'novainglaterra', '11'],
+  ['town', 'provenca', '1'],
+  ['town', 'provenca', '5'],
   ['town-day'],
   ['town-trade'],
   ['town-parade'],
-  // Um tema por parte: a désalpe dos Alpes e a transumância da Provença.
+  // Um tema por parte: a désalpe dos Alpes, a transumância da Provença e os perus da Nova Inglaterra.
   ['town-fete', 'chamonix'],
   ['town-fete', 'provenca'],
+  ['town-fete', 'novainglaterra'],
   ['town-gait'],
   ['turning'],
   // Um tema por parte: a tropa do Brasil e a caravana da Capadócia.

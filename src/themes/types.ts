@@ -1065,7 +1065,8 @@ export interface Theme {
   /**
    * Rebanho em festa (tabuleiro vivo, leva 3): um dos rebanhos que andam de prado em prado vai enfeitado, um por vez no mapa (`fete.ts`,
    * `kits/desalpe.ts`, `kits/transumancia.ts`). `desalpe` = a descida do alpe, com a vaca-guia de coroa de flores e sino grande;
-   * `transumancia` = a subida das ovelhas, com os bodes de chocalho, os carneiros de pompom e o burro dos cordeiros; `coats` = o pelo do rebanho.
+   * `transumancia` = a subida das ovelhas, com os bodes de chocalho, os carneiros de pompom e o burro dos cordeiros;
+   * `perus` = o bando tocado para o mercado, com o peru velho de sino e o cavalo do milho; `coats` = o pelo do rebanho.
    */
   fete?: { kind: FeteKind; coats: string[] };
   lily: string;

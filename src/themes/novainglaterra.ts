@@ -222,6 +222,8 @@ export const novainglaterra: Theme = {
     fence: ['#9a978e', '#8a877e', '#a6a199'],
     fenceKit: 'muro',
   },
+  // Os perus a caminho do mercado (tabuleiro vivo, leva 3): bronzeados, com um ou outro pardo ou branco.
+  fete: { kind: 'perus', coats: ['#9a6238', '#7d4f33', '#b0713c', '#6a4632', '#c08a52', '#efe6d6'] },
   animals: { kind: 'cow', colors: ['#141110', '#ffffff', '#4e2a18'] },
   // Bichos e marcos que sumiam no chão na vista de jogo (leva 4); `?bichos=base` repõe estas cores de antes.
   coresBefore: { animals: ['#1e1a18', '#efe8dc', '#8a5a3a'] },
