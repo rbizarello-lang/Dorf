@@ -71,6 +71,7 @@ Segundo dos três temas novos. Vermont e New Hampshire entre 1820 e 1860: a era 
 - **Anacronismos e cuidados:** nem todo celeiro era vermelho (muitos ficavam sem pintura); o vapor da cabana é de março, não do outono, e o texto do segredo assume isso.
 - **Gansos de arribação** (`migration`, kit `ganso`): de tempos em tempos um V de nove a treze gansos-do-canadá cruza o céu, como no outono da Nova Inglaterra, quando descem para o sul, buzinando ao passar perto. Só aparência; `__migracao(zoom)` solta um bando e centraliza nele.
 - **Arco de treliça** (`gate`, estilo `arbor`): o arco branco de ripas na entrada da vila, com as cercas de estacas para os lados e a hera-americana vermelha de outono subindo pelos postes.
+- **Perus para o mercado.** Um dos rebanhos é um bando de perus tocado a pé (`fete`, `kind: 'perus'`, `kits/perus.ts`, 25/12/2026): antes do trem, no outono, os sítios de Vermont juntavam os perus e os levavam até Boston, 10 a 12 milhas por dia, por até três semanas, com milho espalhado no caminho, gente atrás para recolher os perdidos e um sino em alguns deles. Fontes em `docs/propostas/tabuleiro-vivo/RELATORIO.md`.
 
 ## Capadócia (`capadocia`), desde 03/12/2026
 

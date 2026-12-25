@@ -305,3 +305,28 @@ Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `92f
 Fontes: [La transhumance, Aouste à cœur](https://aouste-a-coeur.fr/la-transhumance/), [Ministério da Cultura da França, as práticas da transumância](https://www.culture.gouv.fr/Media/Medias-creation-rapide/Les-pratiques-et-savoir-faire-de-la-transhumance-en-France.pdf) e [Provence 7](https://www.provence7.com/portails/traditions/transhumance/). Os cordeiros nos cestos, a capa do pastor, o nome menon e a coleira de madeira não foram confirmados nelas: vêm do que se conhece do costume, sem fonte conferida.
 
 Capturas: `__rebanho(i, 1.8)` no rebanho que devolver `fete: true` e `formed: true`, com `?theme=provenca&seed=7&stress=90`.
+
+## Leva 3, Nova Inglaterra
+
+### O que mudou
+
+- **Perus para o mercado** (`Theme.fete`, `kind: 'perus'`, `kits/perus.ts`): antes do trem, os sítios de Vermont juntavam os perus no outono e os tocavam a pé até Boston. Vão o tropeiro de camisolão azul, chapéu preto e vara comprida com uma tira de pano; o peru velho de leque aberto e sino no peito; 21 perus bronzeados, pardos e brancos em três fileiras; o cavalo com os sacos de milho; o menino de chapéu de palha, com o embornal e um punhado de milho na mão; e o cão.
+- **Passo e fileira da festa** (`Fete.long`, `lane`): a distância entre os bichos saía do rebanho do tema, que ali é de vacas. O bando de bicho miúdo diz a dele.
+- **Peça desfeita sob o pasto** (sobra da revisão da Provença): só o rastro da fila em marcha era conferido. Agora o chão de cada bicho também é, em qualquer rebanho, e quem perdeu o chão sai de cena com os outros.
+
+### Como foi conferido
+
+`tests/town-fete.ts` ganha a parte `novainglaterra` e o caso da peça desfeita sob um bicho que pasta, que falha com o defeito reposto. Fila completa em 83% da marcha de perto e 67% de longe, sempre em ordem; um corpo dentro do outro em 0,40% das medidas de perto e 1,0% de longe. A primeira versão dava 1,97% de perto, porque a cauda baixa de um entrava no peito do que vinha atrás: a cauda encurtou e a fileira abriu.
+
+Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `92f420f4`, mediana de nove amostras): no mapa inteiro, 6 draw calls e +0,3% de triângulos; de perto, junto do bando, 1 draw call e −0,2%, porque os perus tomam o lugar de um rebanho de vacas. No quadro mais pesado de cada lado, que é o que refaz a sombra, a diferença de perto foi de 9 draw calls e −0,4%.
+
+### O que ficou de fora
+
+- O sino não tem som. O carroção coberto que ia junto não cabe no prado: o milho vai no cavalo.
+- O pouso do bando nas árvores ao anoitecer, que as fontes contam, não foi feito.
+- A cor dos perus e a idade de quem tocava o bando não aparecem nas fontes: são escolha de desenho.
+- Não foi medido em placa de vídeo (`vida=leva2` do `ROTEIRO-RTX.md`).
+
+Fontes: [Vermont Historical Society, Turkey Drives in Vermont History](https://vermonthistory.org/turkey-drives-vermont-history), [VTDigger](https://vtdigger.org/2016/11/20/turkey-drives-1800s-version-farm-table/), [Exeter Historical Society](https://www.exeterhistory.org/historically-speaking/turkey-drives) e [American Heritage, When Turkeys Walked](https://www.americanheritage.com/when-turkeys-walked).
+
+Capturas: `__rebanho(i, 1.8)` no rebanho que devolver `fete: true` e `formed: true`, com `?theme=novainglaterra&seed=7&stress=90`.
