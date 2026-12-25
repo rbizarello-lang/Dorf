@@ -6,7 +6,8 @@ import type { PatchView, TerraView } from '../core/terra';
 import { phaseOfTod, type EggSpec } from '../core/eggs';
 import { EggLayer, type EggHost } from './eggLayer';
 import { GpuTimer, type GpuHost } from './gpuTimer';
-import { DIRS, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
+import { STEP_SEAM } from '../core/hills';
+import { DIRS, edgeMid, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { tierReach } from '../core/settled';
 import { propGeometry, PropLayer, type PropItem } from './propLayer';
 import { developBuild } from './livingBuild';
@@ -70,7 +71,7 @@ import type { HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { groundOf } from './walkGrid';
 import { CHIM } from './chimneys';
-import { LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
+import { LEVEL_STEP, forestDark, TILE_T, buildTile, riceField, decoMatrix, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
 import { LUZ, WEATHER_SECONDS, tintOf, type Luz, type LuzSpec, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
 import { coreBase } from './villageMark';
@@ -1487,6 +1488,21 @@ export class World {
       get nbWant() { return w.ghostLayer.nbWant; },
       spanSig: (at) => w.wonderLayer.spanSig(at),
     };
+  }
+
+  /** Peça de arroz: para onde a encosta desce (x, z) e quanto cai de um lado ao outro. Só para as capturas. */
+  stepsAt(p: Placed) {
+    const surface = this.surfaces.get(p.key);
+    if (!surface || !riceField(this.theme, p.def) || !surface.stepped) return null;
+    let x = 0, z = 0, high = -Infinity, low = Infinity;
+    for (let i = 0; i < 6; i++) {
+      const [ex, ez] = edgeMid(i), [wx, wz] = edgeMid((i + p.rot) % 6), y = surface.at(ex * 0.9, ez * 0.9, true);
+      x -= wx * y;
+      z -= wz * y;
+      high = Math.max(high, y);
+      low = Math.min(low, y);
+    }
+    return { x, z, fall: high - low };
   }
 
   /** Nível (0 a 2) da casa (q, r): ver `TileContext.levelOf`. */
@@ -3322,10 +3338,12 @@ export class World {
     if (this.reducedMotion || !this.board) return;
     const sl = this.context.sluiceFor(tile.def, tile, this.board);
     if (!sl) return;
+    // Onde os degraus do arrozal atravessam a divisa não há comporta: nem brilho nem onda.
+    const steps = this.context.hillFor(tile.def, tile).steps;
     const c = hexToWorld(tile.q, tile.r);
     let lit = false;
     for (let i = 0; i < 6; i++) {
-      if (!sl[i]) continue;
+      if (!sl[i] || (steps && steps.edges[i] > STEP_SEAM)) continue;
       const w = (i + tile.rot) % 6, n = hexToWorld(tile.q + DIRS[w][0], tile.r + DIRS[w][1]);
       const ux = n.x - c.x, uz = n.z - c.z, l = Math.hypot(ux, uz) || 1, sg = sl[i] > 0 ? 1 : -1;
       const mx = (c.x + n.x) / 2, mz = (c.z + n.z) / 2;

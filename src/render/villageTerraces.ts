@@ -12,22 +12,45 @@ interface TerraceFace {
   points: Triple<TerracePoint>;
 }
 
-const STEP = 0.11;
-const PROFILE = [
+/** O corte de um patamar: a altura de cada faixa e o perfil dela (até que fração da faixa vai cada trecho e a cota em que ele acaba). */
+export interface TerraceShape {
+  step: number;
+  profile: readonly { at: number; y: number; kind: TerraceFace['kind'] }[];
+}
+
+const VILLAGE: TerraceShape = { step: 0.11, profile: [
   { at: 0.40, y: 0.04, kind: 'bench' },
   { at: 0.49, y: 0.94, kind: 'wall' },
   { at: 0.66, y: 0.97, kind: 'coping' },
   { at: 1, y: 1, kind: 'bench' },
-] as const;
+] };
+
+/**
+ * Arrozal em patamares (`Theme.paddyFields.steps`): o piso alagado, largo e plano; o barranco de terra; a taipa, que passa um dedo da água do
+ * patamar de cima e a segura; e a descida dela para dentro. Cinco faixas por platô (0,3), então os cortes de duas peças em platôs diferentes
+ * caem na mesma altura e a curva de nível atravessa a emenda.
+ */
+export const PADDY_SHAPE: TerraceShape = { step: 0.06, profile: [
+  { at: 0.6, y: 0.03, kind: 'bench' },
+  { at: 0.7, y: 1.02, kind: 'wall' },
+  { at: 0.79, y: 1.13, kind: 'coping' },
+  { at: 0.86, y: 1, kind: 'coping' },
+  { at: 1, y: 1, kind: 'bench' },
+] };
+/** A fração `at` da faixa em que o ponto de cota natural `y` cai, e se ali é barranco ou taipa (onde nada se planta). */
+export const onPaddyBank = (y: number) => {
+  const at = y / PADDY_SHAPE.step - Math.floor(y / PADDY_SHAPE.step);
+  return at > 0.55 && at < 0.9;
+};
 
 /** Recorta um triângulo pelas curvas de nível, sem alterar seu contorno em XZ. `u` e `v` são pesos dos vértices 1 e 2. */
-export function terraceFaces(ys: Triple<number>, strengths: Triple<number>): TerraceFace[] {
+export function terraceFaces(ys: Triple<number>, strengths: Triple<number>, { step: STEP, profile }: TerraceShape = VILLAGE): TerraceFace[] {
   const lo = Math.min(...ys), hi = Math.max(...ys);
   let remaining: TerracePoint[] = ys.map((y, i) => ({ u: Number(i === 1), v: Number(i === 2), y, strength: strengths[i] }));
   const faces: TerraceFace[] = [];
   for (let band = Math.floor(lo / STEP); remaining.length >= 3; band++) {
     let from = band * STEP, foot = from;
-    for (const cut of PROFILE) {
+    for (const cut of profile) {
       const to = (band + cut.at) * STEP, top = (band + cut.y) * STEP;
       if (to >= lo) {
         let strip = remaining, next: TerracePoint[] = [];

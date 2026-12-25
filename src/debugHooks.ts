@@ -72,6 +72,7 @@ export interface DebugWindow {
   __cordadaPose?: (i?: number) => unknown;
   __bridge?: (i?: number, zoom?: number) => number | null;
   __step?: (kind?: 'rail' | 'water' | 'field', i?: number, zoom?: number) => unknown;
+  __patamar?: (i?: number, zoom?: number, giro?: number) => unknown;
   __sluice?: (i?: number, idade?: number, zoom?: number) => unknown;
   __fall?: (i?: number, zoom?: number) => unknown;
   __mill?: (i?: number, zoom?: number) => unknown;
@@ -608,6 +609,22 @@ export function installDebugHooks(ctx: DebugCtx) {
     world.rig.yaw = world.rig.goalYaw = Math.atan2(mx, mz) + 0.45;
     if (zoom) world.rig.dist = world.rig.goalDist = zoom;
     return h;
+  };
+  // Arrozal em patamares (`Theme.paddyFields.steps`): centraliza na i-ésima peça de arroz, da mais íngreme para a mais plana, vista de baixo da encosta.
+  dbg.__patamar = (i = 0, zoom, giro = 0.3) => {
+    const hits = ctx.game.board.list.flatMap((p) => {
+      const s = world.stepsAt(p);
+      return s ? [{ q: p.q, r: p.r, ...s }] : [];
+    }).sort((a, b) => b.fall - a.fall);
+    const h = hits[i];
+    if (!h) return null;
+    const { x, z } = hexToWorld(h.q, h.r);
+    const y = world.heightAt(x, z);
+    world.rig.goal.set(x, y, z);
+    world.rig.target.set(x, y, z);
+    world.rig.yaw = world.rig.goalYaw = Math.atan2(h.x, h.z) + giro;
+    if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+    return { ...h, total: hits.length };
   };
   // Comporta (Theme.sluice): centraliza na i-ésima borda de arrozal entre platôs e toca o efeito com a água chegando há `idade` s.
   dbg.__sluice = (i = 0, idade = 0, zoom) => {
