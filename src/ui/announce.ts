@@ -73,7 +73,7 @@ export function announcements(h: AnnounceHost) {
     if (res.wonder?.started) sfx.hammer(0.2);
     else if (res.wonder?.done) sfx.eraFanfare(h.game.board.era);
     else if (res.wonder) sfx.hammer(0.4);
-    if (res.special) sfx.special(res.special.kind);
+    if (res.special) sfx.special(res.special.kind, h.theme.vehicle === 'steam');
   }
 
   /** Dicas das primeiras partidas, conforme o que a jogada fez acontecer. */

@@ -32,6 +32,8 @@ export const TERMINUS_SIDE = 0.235;
 export const TERMINUS_RESERVE = 0.2;
 /** Escala da instância: a casa tem ~0,3 de largura e o kit (0,25) tem de ler como construção do porte dela. */
 export const TERMINUS_SCALE = 1.25;
+/** A escala dela como peça especial Estação, nos temas sem trem: a frente fica onde ficava a plataforma. */
+export const SPECIAL_TERMINUS = 1.65;
 
 /** Terreiro de cantos cortados e beira torta, em rampa: o pé da construção não é uma laje retangular. */
 function yard(color: Col, h = 0.005): KPart {

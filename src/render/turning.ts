@@ -15,12 +15,15 @@ export interface Turner {
   spin?: number;
 }
 
-/** Raio da curva de um bicho em marcha e o giro de quem está parado (rad/s): meia-volta no lugar leva uns 6 s; andando, uns 3. */
-const CURVE = { radius: 0.06, still: 0.55 };
+/**
+ * Raio da curva de um bicho em marcha e o giro de quem está parado (rad/s): meia-volta no lugar leva uns 6 s; andando, uns 3. `most` é o
+ * teto do giro: sem ele, quem tem pasto largo e anda depressa virava a 84°/s, meia-volta num estalo.
+ */
+const CURVE = { radius: 0.06, still: 0.55, most: 1.25 };
 
 /** Vira `a` para o rumo `to`. `nimble` = mais ágil que o gado (cão, galinha, quem se assustou). Devolve o quanto ele já olha para lá (0 a 1). */
 export function steer(a: Turner, to: number, speed: number, dt: number, nimble = 1): number {
-  const d = turn(a.heading, to), most = (Math.abs(speed) / CURVE.radius + CURVE.still) * nimble;
+  const d = turn(a.heading, to), most = Math.min(CURVE.most, Math.abs(speed) / CURVE.radius + CURVE.still) * nimble;
   spinTo(a, Math.max(-most, Math.min(most, d * 1.7 * nimble)), dt, nimble);
   return Math.max(0, Math.cos(turn(a.heading, to)));
 }

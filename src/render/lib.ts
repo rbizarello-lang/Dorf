@@ -51,6 +51,7 @@ import { trainFigure, vehicleFigure, vehicleScale, type VehicleLook, type Vehicl
 import * as prov from './kits/provenca';
 import * as ni from './kits/novainglaterra';
 import * as ofi from './kits/oficios';
+import { clayGranary, hivesGeometry, storeGeometry } from './kits/paiois';
 import * as pesca from './kits/pesca';
 import * as cap from './kits/capadocia';
 import { tufoCenterParts } from './kits/capadocia';
@@ -3587,10 +3588,10 @@ function specialsFor(theme: Theme, walls: string, roofs: string) {
     woodpile: woodpileGeometry(wood),
     fence: ofi.pastureGeometry(PRIMS, c, flagGeo(0.07, 0.038, 0.14)),
     mureta: ofi.muretaGeometry(PRIMS, MURETA_LEN),
-    apiary: ofi.apiaryGeometry(PRIMS, c),
-    granary: ofi.granaryGeometry(PRIMS, c),
+    apiary: theme.hives ? hivesGeometry(PRIMS, theme.hives, c) : ofi.apiaryGeometry(PRIMS, c),
+    granary: theme.store === 'barro' ? clayGranary(PRIMS, c) : ofi.granaryGeometry(PRIMS, c),
     station: kit(station),
-    silo: ofi.siloGeometry(PRIMS, c),
+    silo: theme.store ? storeGeometry(PRIMS, theme.store, c) : ofi.siloGeometry(PRIMS, c),
     wheel: wheelGeometry(wood),
   };
 }
@@ -3837,7 +3838,7 @@ export class Lib {
     // Marcos: o do tema (`landmark`) e os outros (`landmarks`, lote `landmark:<i>`). Os do ateliê (A7) levam o material dos esculpidos
     // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`CloseTrees.setFarTrees`).
     this.softKeys.clear();
-    for (const k of ['special:station', 'special:watermill', 'special:lighthouse', 'logs', 'apiary', 'silo', 'granary', ...(theme.mill === 'granary' ? ['mill'] : [])]) this.softKeys.add(k);
+    for (const k of ['special:station', 'special:watermill', 'special:lighthouse', 'logs', 'apiary', 'silo', 'granary', ...(theme.farmstead && theme.store ? ['farm:silo'] : []), ...(theme.mill === 'granary' ? ['mill'] : [])]) this.softKeys.add(k);
     this.crag = false;
     const marks: [string, Landmark, [string, string, string]][] = [['landmark', theme.landmark, theme.landmarkColors], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind, m.colors] as [string, Landmark, [string, string, string]])];
     for (const [key, kind, colors] of marks) {
@@ -3959,7 +3960,8 @@ export class Lib {
     if (theme.farmstead) {
       const h0 = theme.houses[0];
       const fc = { walls: h0.walls[0], roofs: h0.roofs[0], wood: theme.trunk, window: theme.window, barn: theme.barn.colors as [string, string, string] };
-      set('farm:silo', siloGeometry(TOOLS, fc));
+      // O silo do sítio também é o paiol da época, centrado e em escala menor que a do kit de fazenda (a peça o põe a 1,8).
+      set('farm:silo', theme.store ? storeGeometry(PRIMS, theme.store, oficioColors(theme, fc.walls, fc.roofs)).translate(-0.02, 0, 0).scale(0.66, 0.66, 0.66) : siloGeometry(TOOLS, fc));
       set('farm:tank', tankGeometry(TOOLS, fc));
       set('farm:cart', cartGeometry(TOOLS, fc));
       set('farm:house', farmhouseGeometry(TOOLS, fc));

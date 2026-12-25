@@ -39,7 +39,7 @@ export const egito: Theme = {
   name: 'Egito do Nilo',
   era: 'Egito Antigo · Novo Império, c. 1300 a.C.',
   period: 'antiguidade',
-  tagline: 'Falucas no Nilo turquesa, tamareiras e casas de adobe sob o sol dourado.',
+  tagline: 'Barcas de vela no Nilo turquesa, tamareiras e casas de adobe sob o sol dourado.',
   terrainNames: ['Várzea', 'Palmeiral', 'Campo da cheia', 'Aldeia', 'Nilo', 'Trilha'],
   terrainColors: ['#4f4326', '#5f8a3f', '#dcb04e', '#e0cfa0', '#2fb0aa', '#deb066'],
   bg: '#efdfa8',
@@ -69,6 +69,9 @@ export const egito: Theme = {
   sleeper: '#8a6a3e',
   vehicle: 'caravan',
   terminus: 'khan',
+  store: 'barro',
+  hives: 'tubos',
+  waterwheels: false,
   vehicleColors: ['#b5533a', '#2a4b8d'],
   forest: [
     // Tamareira e palmeira-dum (a do tronco em forquilha, sagrada, de frutos achados nas tumbas) junto da água; o sicômoro

@@ -90,6 +90,7 @@ const ALL = [
   ['details'],
   ['luzes'],
   ['terminus'],
+  ['paiois'],
   ['aves'],
   ['ritmo'],
   ['passagem'],

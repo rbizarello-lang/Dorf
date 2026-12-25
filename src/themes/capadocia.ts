@@ -74,6 +74,8 @@ export const capadocia: Theme = {
   // A caravana da Rota da Seda, de um caravançarai seljúcida ao outro: camelos de carga atrás do jumento do guia.
   drove: { kind: 'camelos', beasts: [5, 7], coats: ['#b98d5e', '#a57a4c', '#c9a373', '#8a6240', '#d4b588'] },
   terminus: 'seljukhan',
+  store: 'barro',
+  hives: 'tubos',
   vehicleColors: ['#8a5a44', '#5e4c42'],
   // O fundo dos vales: álamos em fila na beira do riacho, nogueiras e damasqueiros de copa redonda e salgueiros.
   // Mata do estudo da vegetação: o álamo de copa aberta dos vales (o colunar é do século XVIII), o damasqueiro em flor dos
