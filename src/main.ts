@@ -89,7 +89,7 @@ import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
 import './ui/voyage.css';
 import { UI_MODES, setRetalho } from './ui/retalho';
-import { CLIFF, LAVOURAS, setLavoura, type Lavoura } from './render/tileBuilder';
+import { CHAO_CAMPO, CLIFF, LAVOURAS, setLavoura, type Lavoura } from './render/tileBuilder';
 
 // ------------------------------------------------------------------ estado
 
@@ -192,6 +192,7 @@ const phone = phoneProfile(params.get('celular'), { vendor: navigator.vendor ?? 
 // `#arte=base`) não compila o pacote: o jogo de antes dele, para comparar.
 const arteBase = params.get('arte') === 'base';
 if (!arteBase) enableArte();
+CHAO_CAMPO.continuo = !arteBase;
 async function createWorld(): Promise<World> {
   try {
     // ?webgl força o backend WebGL2 (para comparar com o WebGPU).
@@ -289,7 +290,7 @@ if (params.get('neve') === 'base') restoreSnow(THEMES);
 // das outras chaves de tema (chão, vegetação, arquitetura), que continuam valendo por cima.
 if (params.get('paleta') === 'base') restorePalette(THEMES);
 // Campos que as ondas 3 e 4 do estudo da vegetação acrescentaram aos temas: a chave de volta os tira.
-const FLORA_OFF = { undergrowth: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined, orchard: undefined } satisfies Partial<Theme>;
+const FLORA_OFF = { undergrowth: undefined, leafClumps: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined, orchard: undefined } satisfies Partial<Theme>;
 // `?vegetacao=base` (ou `#vegetacao=base`): a mata, o capim, as flores e a lavoura de antes do estudo da vegetação (`Theme.floraBefore`,
 // docs/propostas/vegetacao/), para capturas antes e depois com o mesmo build.
 if (params.get('vegetacao') === 'base') {

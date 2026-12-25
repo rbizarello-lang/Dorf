@@ -67,6 +67,16 @@ export const novainglaterra: Theme = {
   surroundLook: { relief: 0.2, scale: 3.4, stretch: 1.4, angle: 35, tint: '#b3bfb4', patch: 0.38, tint2: '#b47a48', detail: 0.4, leaves: true, wash: '#cdd5d3', night: 0.7 },
   surroundGrid: '#6f7a7a',
   tomBefore: {
+    // A mata de um amarelo só e a copa lisa de longe.
+    forest: [
+      { geo: 'sugarmaple', weight: 0.34, colors: ['#e08a2a', '#d9741e', '#e0b02b', '#c8521f'] },
+      { geo: 'whitepine', weight: 0.24, colors: ['#2f4a3a', '#38553f', '#2a4436'] },
+      { geo: 'elm', weight: 0.14, colors: ['#e0b02b', '#d9a02b', '#e8c040'] },
+      { geo: 'oak', weight: 0.16, colors: ['#b3321f', '#c8421f', '#a82a1a'] },
+      { geo: 'birch', weight: 0.12, colors: ['#e0b02b', '#e8c040'] },
+    ],
+    squareTree: { geo: 'oldelm', colors: ['#e0b02b', '#d9a02b'], scale: 2.1 },
+    leafClumps: undefined,
     ground: GROUND_BEFORE,
     fieldRows: undefined,
     crops: CROPS.map((c) => (c.style === 'pumpkin' ? { ...c, soil: '#5e4a34' } : c)),
@@ -103,12 +113,14 @@ export const novainglaterra: Theme = {
   // Mata do estudo da vegetação: o bordo-açucareiro com o outono subindo pela copa (a base na cor da instância, o alto já
   // vermelho), o pinheiro-branco de bandejas escuras, o olmo em vaso do largo da vila, o carvalho e a bétula.
   forest: [
-    { geo: 'sugarmaple', weight: 0.34, colors: ['#e08a2a', '#d9741e', '#e0b02b', '#c8521f'] },
+    { geo: 'sugarmaple', weight: 0.34, colors: ['#cf7f34', '#c26a2c', '#c79a38', '#b4501f'] },
     { geo: 'whitepine', weight: 0.24, colors: ['#2f4a3a', '#38553f', '#2a4436'] },
-    { geo: 'elm', weight: 0.14, colors: ['#e0b02b', '#d9a02b', '#e8c040'] },
+    // O olmo e a bétula têm a copa mais larga e clara: ouro queimado, âmbar, ferrugem e um verde que ainda não virou.
+    { geo: 'elm', weight: 0.14, colors: ['#c29a3c', '#b5802f', '#a9602c', '#878c40'] },
     { geo: 'oak', weight: 0.16, colors: ['#b3321f', '#c8421f', '#a82a1a'] },
-    { geo: 'birch', weight: 0.12, colors: ['#e0b02b', '#e8c040'] },
+    { geo: 'birch', weight: 0.12, colors: ['#cfa63c', '#d4b450', '#a3a046'] },
   ],
+  leafClumps: 1,
   // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
   floraBefore: {
     forest: [
@@ -161,7 +173,7 @@ export const novainglaterra: Theme = {
   forestOpen: { dry: 0.86, wet: 1 },
   // Arrumação (onda 4 do estudo da vegetação): os bordos na beira da estrada e o olmo do largo da vila.
   hedgerows: [{ geo: 'sugarmaple', colors: ['#e08a2a', '#d9741e', '#c8521f'], along: 'via', chance: 0.45, gap: 0.22 }],
-  squareTree: { geo: 'oldelm', colors: ['#e0b02b', '#d9a02b'], scale: 2.1 },
+  squareTree: { geo: 'oldelm', colors: ['#c9992f', '#bd8630'], scale: 2.1 },
   // Pomar de macieiras da fazenda, já amarelando no outono, com as maçãs à vista.
   orchard: { geo: 'apple', colors: ['#9aae52', '#a8a84a', '#8aa24a'], chance: 0.35, pitch: 0.19, scale: 0.6 },
   rock: '#8c8a82',

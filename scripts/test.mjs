@@ -77,6 +77,7 @@ const ALL = [
   ['town-drove', 'inverno'],
   ['kit-keys'],
   ['crop-far'],
+  ['chao-lavoura'],
   ['camera-rest'],
   ['landing'],
   ['upscale'],

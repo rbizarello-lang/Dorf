@@ -143,6 +143,7 @@ for (const t of THEMES) {
   ok(ni.houses.every((h, i) => h.roofs.join() !== niB.houses[i].roofs.join() && JSON.stringify({ ...h, roofs: h.roofs.length }) === JSON.stringify({ ...niB.houses[i], roofs: niB.houses[i].roofs.length })), 'tom=base: na Nova Inglaterra só a cor do telhado muda nas casas');
   ok(ni.villageGround?.leaves === true && !niB.villageGround?.leaves && !!niB.villageGround?.litter, 'tom=base: folhas soltas no catálogo, em mancha na volta');
   ok(ni.ground.every((c, i) => (i === 1) === (c !== niB.ground[i])), 'tom=base: na Nova Inglaterra só o chão da mata muda');
+  ok(!!ni.leafClumps && niB.leafClumps === undefined && ni.forest.every((f, i) => f.geo === niB.forest[i].geo && f.weight === niB.forest[i].weight), 'tom=base: na Nova Inglaterra a copa volta lisa, com a mesma mata');
   const br = THEMES.find((t) => t.id === 'brasil')!, brB = copies.find((t) => t.id === 'brasil')!;
   ok(!!br.relief?.range?.copses && !brB.relief?.range?.copses && brB.relief?.range?.soft === undefined, 'tom=base: os morros do Brasil voltam facetados e sem arvoredo');
   ok(copies.every((t, i) => THEMES[i].tomBefore || t.houses === THEMES[i].houses), 'tom=base: tema sem `tomBefore` não muda');

@@ -847,6 +847,8 @@ export interface Theme {
    */
   orchard?: { geo: TreeGeo; colors: string[]; chance: number; pitch?: number; scale?: number };
   trunk: string;
+  /** Força (0 a 1) dos tufos de folha na copa vista de longe: claro e escuro dentro da copa e a base mais fechada (`decoMaterial`). Ausente = copa lisa. */
+  leafClumps?: number;
   treesPerSector: [number, number];
   /**
    * Mata em fileiras: as árvores de uma peça de floresta se alinham em 2 ou 3 fileiras retas e paralelas (alamedas e
