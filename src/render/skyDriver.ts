@@ -17,7 +17,7 @@ import { FX, Weather, type Sprites } from './fx';
 import { gustAt } from './gust';
 import type { Life } from './life';
 import { lutTable } from './lut';
-import { U, slotAlpha, type makeVoidMaterial } from './materials';
+import { U, slotAlpha, slotSea, type makeVoidMaterial } from './materials';
 import { BLOOM, BLOOM_THRESHOLD, P, fillLut, type Quality } from './post';
 import type { SkyEnv } from './sky';
 import { LUZ, PAINTER_ELEV, SEASON_SUN, WEATHER_FADE, WEATHER_SECONDS, WX, ZENITH_TINT, luzSky, mixSeasonLight, skyFor, type Luz, type PassingWeather, type SeasonLight, type Sky, type TimeOfDay } from './skyPalette';
@@ -555,6 +555,7 @@ export class SkyDriver {
     // De dia, sobre fundo CLARO (areia, chapada, papel) a laje clara sumia (D57): ela vira o próprio chão do entorno escurecido e esquentado
     // (`fill` × SLOT_DAY), a grade de casas vazias aparece como sombra no papel. Sobre o mar o fundo é escuro e a `line` clara de sempre lê bem.
     const sea = this.h.voidU.sea.value > 0;
+    slotSea.value = sea ? 1 : 0;
     if (sea) this.h.slotMat.color.copy(s.line);
     else this.h.slotMat.color.copy(s.fill).multiply(sand ? SLOT_DAY_SAND : SLOT_DAY);
     // Sobre as dunas menos saturadas, a cor antiga da mira se confundia com a areia.

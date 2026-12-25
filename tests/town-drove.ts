@@ -302,7 +302,7 @@ assert(beside[1] > 500 && share(1) < 2, 'carro e tropa que se cruzam, um dentro 
 // Sem `makeWay`, eram 31% no Brasil e 26% no Oriente.
 assert(passers[0] > 1000 && amid[0] < 8, 'a gente atravessa a fila');
 // De longe a gente é maior e a rua, a mesma: em 33 sorteios, com e sem mudança no jogo, a medida vai
-// de 3,2 a 11,6%, e sem `makeWay` de 22 a 36%. O limite era 8, e passar dependia do sorteio.
+// de 3,2 a 11,6%, e sem `makeWay` de 22 a 38%. O limite era 8, e passar dependia do sorteio.
 assert(passers[1] > 1000 && amid[1] < 14, 'de longe, a gente atravessa a fila');
 assert(meets > 500 && rubs === 0, 'as cargas se tocam quando a fila passa por ela mesma');
 assert(full > 0 && trips > 12, 'a tropa quase não anda');

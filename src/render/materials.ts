@@ -235,11 +235,15 @@ export const U = {
   leafNight: uniform(2),
   /** Brilho do sol no rio e no lago visto de longe: a sobra, e onde o recuo começa e termina (`?cintilo=base` = 0,28, de 8 a 32). */
   farGlint: uniform(new THREE.Vector3(0.1, 6, 15)),
+  /** Brilho do sol na água: o joelho, a qualquer distância, e quanto o ruído fino o quebra em cintilas de perto (`?cintilo=base` = 0 e 0). */
+  nearGlint: uniform(new THREE.Vector2(1, 1)),
   /**
    * Entorno de pergaminho: de quanto a quanto da costa (unidades do mundo; uma casa tem 1,73) o traço da grade de hexágonos some. Ele
    * serve para mostrar onde a próxima peça cabe; no entorno inteiro virava um ladrilho por cima da paisagem. `?grade=base` o estende.
    */
   grade: uniform(new THREE.Vector2(0.9, 2.2)),
+  /** 1 = o vazio em volta da ilha: sombra com a cor do chão nos temas secos e, de perto (`nearK`), laje rala, traço fino e textura do lugar. `?vazio=base` põe 0. */
+  vazio: uniform(1),
   /** Verde do quintal da vila: o prado do tema puxado para a moita (num prado ocre ou seco, só com a cor dele, o quintal sumiria). */
   yard: uniform(new THREE.Color('#6f9048')),
   /**
@@ -322,6 +326,8 @@ export const slotBlob = () => {
  */
 export const slotFocus = uniform(new THREE.Vector3());
 export const slotRest = uniform(1);
+/** 1 com o entorno de mar: lá a sombra de contato na laje não alivia (`footTint`). */
+export const slotSea = uniform(0);
 /** Quanto do preenchimento fica em repouso (hexágono) e quanto do véu (mancha do encaixe fluido). */
 const SLOT_REST_FILL = 0.22;
 const SLOT_REST_VEIL = 0.4;
@@ -333,16 +339,28 @@ const SLOT_LINE_MIN = 0.3;
 /** Raios (em unidades do mundo) em que a laje cheia começa a sumir e some em volta do fantasma: a casa do fantasma e as vizinhas ficam cheias. */
 const SLOT_NEAR_IN = 2.3;
 const SLOT_NEAR_OUT = 4.6;
+/** Traço da casa vazia com a câmera em cima (na vista de jogo vale `SLOT_LINE_W`). */
+const SLOT_LINE_NEAR = 0.022;
+const NEAR_IN = 8;
+const NEAR_OUT = 17;
+/**
+ * 1 com a câmera em cima do chão, 0 com a ilha inteira na tela (no começo da partida, de poucas peças, a câmera já está perto). Pela
+ * distância, não pelo pixel, para valer igual em 1080p e em 4K. A Maquete clara (`?mesa=clara`) tem o seu traço e fica fora. De perto a laje
+ * lisa e o traço largo, feitos para mostrar de longe onde a peça cabe, liam como piso de concreto rejuntado.
+ */
+const nearK = (): N => boardClarity ? float(0) : smoothstep(NEAR_OUT, NEAR_IN, length(cameraPosition.sub(positionWorld))).mul(U.vazio);
 const slotNear = (): N => float(1).sub(smoothstep(SLOT_NEAR_IN, SLOT_NEAR_OUT, length(positionWorld.xz.sub(slotFocus.xy)))).mul(slotFocus.z);
 /** Opacidade da casa vazia em hexágono (raio 0,9, vértice no +x): contorno pela distância à borda, preenchimento pelo fantasma. */
 export const slotHex = () => {
   const p = abs(positionGeometry.xz);
   // 0 no meio, 1 na borda do hexágono.
   const d = max(p.y, p.x.mul(0.8660254).add(p.y.mul(0.5))).div(0.9 * 0.8660254);
-  const width = boardClarity ? 0.038 : SLOT_LINE_W;
-  const line = smoothstep(1 - width - 0.03, 1 - width, d);
+  // À noite o chão é quase liso e o traço largo é o que mostra a casa: ele só afina de dia.
+  const width = boardClarity ? float(0.038) : mix(float(SLOT_LINE_W), float(SLOT_LINE_NEAR), nearK().mul(float(1).sub(U.night)));
+  const line = smoothstep(float(1 - 0.03).sub(width), float(1).sub(width), d);
   const restFill = boardClarity ? 0.36 : SLOT_REST_FILL;
-  const fill = slotNear().mul(1 - restFill).add(restFill);
+  // Só o repouso rareia de perto: em volta do fantasma a laje continua cheia.
+  const fill = mix(float(restFill).mul(float(1).sub(nearK().mul(0.6))), float(1), slotNear());
   const rest = max(slotAlpha.mul(fill), line.mul(slotAlpha.mul(SLOT_LINE_GAIN).max(SLOT_LINE_MIN))).min(1);
   return mix(slotAlpha, rest, slotRest);
 };
@@ -603,7 +621,7 @@ const PAINTED = {
  * Entorno pintado: o chão em volta ondula e pega luz. A altura h(p) sai de UMA leitura de ruído largo (mais contas: cristas de duna
  * ou sulcos), lida no ponto e um passo na direção do sol; a diferença é o claro e o escuro (passo mais comprido com o sol baixo,
  * quase nada à noite). Por cima, manchas, trilhas, estratos e, só de perto, tufos ou folhas. Devolve um multiplicador do chão.
- * Três leituras de textura.
+ * Três leituras de textura; com a câmera perto, mais duas.
  */
 const lookMul = Fn(([q, fade]: [N2, N]) => {
   const drift = vec2(U.time.mul(PAINTED.drift), U.time.mul(PAINTED.drift).mul(0.37));
@@ -646,8 +664,26 @@ const lookMul = Fn(([q, fade]: [N2, N]) => {
   col.mulAssign(float(1).add(smoothstep(0.36, 0.26, fine.b).mul(PAINTED.detail).mul(tiny).mul(0.07)));
   const ripple = sin(turn(q).x.mul(24).add(s0.y.mul(22)).add(fine.g.mul(5))).mul(0.055).mul(PAINTED.ridge.max(0)).mul(near);
   col.mulAssign(float(1).add(ripple));
+  // Com a câmera em cima, as formas (umas quatro peças de largura) não cabem na tela e o chão ficava liso: entra uma oitava menor delas,
+  // com a mesma luz e a mesma mancha. Só ali se pagam as duas leituras.
+  const close = nearK().toVar();
+  If(close.greaterThan(0.01), () => {
+    const small = (at: N2): N => {
+      const n = texture(noiseTex, turn(at).div(vec2(1, PAINTED.stretch)).mul(CLOSE_FREQ).add(drift.mul(2)).add(vec2(0.37, 0.19)));
+      return vec2(n.r.mul(0.55).add(n.g.mul(0.3)).add(n.b.mul(0.15)), n.g);
+    };
+    const c0 = small(q).toVar();
+    const tilt = clamp(c0.x.sub(small(q.add(U.sunDir.xz.normalize().mul(0.12))).x).mul(7), -1, 1);
+    const lit = vec3(1).add(mix(vec3(1.1, 1.0, 0.82), vec3(0.95, 1.0, 1.1), step01(tilt)).mul(tilt).mul(k));
+    const dab = mix(vec3(1), PAINTED.tintA, smoothstep(0.44, 0.6, c0.x).mul(PAINTED.patch).mul(0.7));
+    // A segunda cor (capim, terra, folhas) em manchas largas: de longe ela só aparece nos tufos.
+    const soil = mix(vec3(1), PAINTED.tintB, smoothstep(0.48, 0.6, c0.y).mul(PAINTED.detail).mul(0.45));
+    col.mulAssign(mix(vec3(1), lit.mul(dab).mul(soil), close));
+  });
   return col;
 });
+/** Frequência da oitava de perto do entorno pintado, em voltas do ruído por unidade do mundo. */
+const CLOSE_FREQ = 0.16;
 
 /**
  * Material dos maciços da cordilheira: os andares saem da COTA DO MUNDO (mata no pé, pasto, rocha e neve), não do molde, então o
@@ -2134,6 +2170,8 @@ interface WaterShade {
   sky?: N;
   /** Ganho do brilho solar: o remanso e a água distante deixam mais leito e cor à vista. */
   glint: N;
+  /** Joelho do brilho do sol (`U.nearGlint.x`): o brilho tende a 1/joelho em vez de crescer sem teto. */
+  knee: N;
 }
 
 /**
@@ -2158,7 +2196,9 @@ class WaterLighting extends SplitLighting {
     reflectedLight.directDiffuse.addAssign(lightColor.mul(bedNL).mul((BRDF_Lambert as N)({ diffuseColor: this.shade.lit })).mul(F.oneMinus()));
     const dotNL = normalView.dot(lightDirection).clamp();
     const spec = (BRDF_GGX as N)({ lightDirection, f0: specularColorBlended, f90: float(1), roughness });
-    reflectedLight.directSpecular.addAssign(lightColor.mul(dotNL).mul(spec).mul(this.multiScatteringCompensation as N).mul(this.shade.glint));
+    const sun = lightColor.mul(dotNL).mul(spec).mul(this.multiScatteringCompensation as N).mul(this.shade.glint).toVar();
+    // Joelho do brilho: sem ele a crista inteira estourava num branco de beira dura, como retalho de papel.
+    reflectedLight.directSpecular.addAssign(sun.div(max(max(sun.r, sun.g), sun.b).mul(this.shade.knee).add(1)));
   }
 
   indirectSpecular(builder: N) {
@@ -2366,9 +2406,14 @@ export function makeWaterMaterial() {
   const bedSlope = texture(waterTex, pBed.mul(0.45)).rg.sub(0.5).mul(0.12);
   const bedW = vec3(bedSlope.x.negate(), 1, bedSlope.y.negate()).normalize();
   const lit = mix(seen.mul(caustic).add(murk), foamCol, foam);
+  const far = smoothstep(U.farGlint.y, U.farGlint.z, length(cameraPosition.sub(positionWorld)));
+  // De perto a crista quebra em cintilas: o ruído fino da própria água recorta o brilho.
+  const crumb = smoothstep(0.38, 0.62, n1.add(n2).mul(0.5)).mul(1.3);
   m.shade = {
-    glint: mix(float(0.72), U.farGlint.x, smoothstep(U.farGlint.y, U.farGlint.z, length(cameraPosition.sub(positionWorld))))
-      .mul(mix(float(0.65), float(1), smoothstep(0.2, 0.75, abs(view.y)))),
+    glint: mix(float(0.72), U.farGlint.x, far)
+      .mul(mix(float(0.65), float(1), smoothstep(0.2, 0.75, abs(view.y))))
+      .mul(mix(float(1), crumb, U.nearGlint.y.mul(float(1).sub(far)))),
+    knee: U.nearGlint.x,
     bedN: cameraViewMatrix.mul(vec4(bedW, 0)).xyz.normalize(),
     lit: mix(lit, mud, dry.mul(0.85)).add(foamCol.mul(sRing.mul(0.4))),
     // Antes do anel, o espelho ainda não reflete o céu; no anel, reflete a mais (a água acabou de chegar e está lisa).
@@ -2452,11 +2497,26 @@ const footShade = (d: N): N => {
  * seco o alívio é menor, para o vazio guardar o fundo, e some à noite (claro, ele lia como laguinho).
  */
 const wellFoot = (foot: N, enc: N, sea: N): N => mix(foot, float(1), enc.mul(mix(float(0.42).mul(float(1).sub(U.night)), float(0.6), sea)));
+/** Quanto a sombra de contato alivia no chão seco e quanto ela puxa para a cor do chão, de dia. */
+const FOOT_EASE = 0.42;
+const FOOT_HUE = 1.6;
+/**
+ * Sombra de contato com a cor do chão: multiplicar por um cinza só tirava a cor junto com a luz, e o vazio lia como concreto. A luz que
+ * sobra na sombra já bateu no próprio chão, então o canal mais forte dele cai menos que os outros. No seco ela também alivia; no mar só a
+ * areia muda (a água é fria, e o corte de `hue` a deixa de fora). À noite fica a conta de antes.
+ */
+const footTint = (col: N, foot: N, sea: N): N => {
+  const k = U.vazio.mul(float(1).sub(U.night));
+  const top = max(max(col.x, col.y), col.z).max(0.001);
+  // Só o chão quente ou verde puxa inteiro para a cor: o cinza frio, saturado, lia como água rasa.
+  const hue = vec3(1).sub(col.div(top)).mul(smoothstep(-0.06, 0.1, max(col.x, col.y).sub(col.z).div(top)));
+  return col.mul(vec3(mix(foot, float(1), k.mul(float(1).sub(sea)).mul(FOOT_EASE))).pow(vec3(1).add(hue.mul(k.mul(FOOT_HUE)))));
+};
 /** Cor da laje das casas vazias: a do material com a sombra de contato no ponto, lida do mapa do mar (sem malha nem passe novo). */
 export const slotFoot = (): N => {
   const at = positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5);
   const foot = footShade(texture(seaMap.texture, at).r.mul(SEA_DMAX));
-  return materialColor.mul(arteBuild.compiled ? wellFoot(foot, texture(wellMap.texture, at).r.mul(ARTE.poco), float(0)) : foot);
+  return footTint(materialColor.toVar(), arteBuild.compiled ? wellFoot(foot, texture(wellMap.texture, at).r.mul(ARTE.poco), float(0)) : foot, slotSea);
 };
 
 /** Antisserrilhado do brilho do mar: quanto da variação da normal no pixel vira rugosidade (ao quadrado) e o teto dessa soma. */
@@ -2563,12 +2623,13 @@ export function makeVoidMaterial() {
     const col = mix(u.bg, u.fill, inner.mul(fade).mul(0.9)).mul(sepia).mul(paper).toVar();
     // Terra incógnita pintada: junto da ilha o papel e a grade; longe da costa a aquarela do lugar, sob o traço.
     If(u.look.mul(U.campo).greaterThan(0.5), () => {
-      const away = smoothstep(0.15, 2.2, coast);
+      // De perto a cor do lugar chega até o pé da ilha: papel liso cercado de paredes lia como laje.
+      const away = max(smoothstep(0.15, 2.2, coast), nearK().mul(0.55));
       col.mulAssign(mix(vec3(1), u.wash, away).mul(mix(vec3(1), (lookMul(p, fade1) as N), away.mul(0.4).add(0.6))));
       // O desconhecido bem longe volta ao papel liso, para fundir no fundo sem linha.
       col.assign(mix(col, (u.bg as N).mul(sepia).mul(paper), smoothstep(u.radius.add(7), u.radius.add(17), dist)));
     });
-    col.assign(mix(col, u.line, lineW.mul(fade).mul(float(0.85).add(grain.mul(4)))));
+    col.assign(mix(col, u.line, lineW.mul(fade).mul(float(1).sub(nearK().mul(0.7).mul(float(1).sub(U.night)))).mul(float(0.85).add(grain.mul(4)))));
     // Névoa do desconhecido: duas oitavas de ruído rolando devagar, um véu de 25% na cor do fundo clareada
     // (não branco: o vazio precisa de valor próprio contra o prado).
     const drift = vec2(U.time.mul(0.01), U.time.mul(0.006));
@@ -2817,7 +2878,7 @@ export function makeVoidMaterial() {
   // peça pinta ao assentar), no lugar da faixa clara sem sombra sob as bordas.
   // No poço do pacote `?arte=poco`, a sombra de contato pesa menos e a lagoa guarda um pouco de luz própria: cercada de paredes, ela
   // ficava na sombra das peças e lia como buraco.
-  const lit = surround.mul(arte ? wellFoot(footShade(d), enc, u.sea) : footShade(d));
+  const lit = footTint(surround, arte ? wellFoot(footShade(d), enc, u.sea) : footShade(d), u.sea).toVar();
   m.colorNode = lit.mul(LIT);
   m.emissiveNode = arte ? lit.mul(emitK.add(enc.mul(u.sea).mul(0.18).mul(dim))) : lit.mul(emitK);
   m.fog = true;

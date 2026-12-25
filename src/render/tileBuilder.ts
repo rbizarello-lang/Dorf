@@ -2742,9 +2742,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   // --- Nascente: poça brilhante no meio da água (acima dela um fio) e junco em volta, dentro da margem.
   if (opts.spring && field) {
-    const pool = shade(tc(theme.water), 1.6).lerp(WHITE, 0.45);
-    disc(g, 0, 0, 0.13, WATER_Y + 0.006, pool, 14);
-    disc(g, 0, 0, 0.075, WATER_Y + 0.008, WHITE.clone().multiplyScalar(1.25), 12);
+    // Borbulho: bolhas miúdas soltas, mais cerradas no olho d'água. Um disco cheio lia como prato branco boiando.
+    const pool = shade(tc(theme.water), 1.6).lerp(WHITE, 0.45), bub = mulberry32(seed ^ 0x5b0c);
+    for (let k = 0; k < 26; k++) {
+      const t = (k + 0.5) / 26, a = k * 2.39996 + bub() * 0.5, d = 0.13 * Math.pow(t, 0.8), r = (0.022 - 0.011 * t) * (0.75 + bub() * 0.5);
+      disc(g, Math.cos(a) * d, Math.sin(a) * d, r, WATER_Y + 0.006 + 0.002 * (1 - t), k < 9 ? WHITE.clone().multiplyScalar(1.25) : pool, 7);
+    }
     for (let k = 0; k < 7; k++) {
       const a = (k / 7) * Math.PI * 2 + 0.4, d = 0.16 + (k % 2) * 0.04;
       D('reed', Math.cos(a) * d, 0, Math.sin(a) * d, rng() * 6, randRange(rng, 0.8, 1.2), WHITE);

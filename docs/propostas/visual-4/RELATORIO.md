@@ -387,3 +387,25 @@ As levas anteriores foram julgadas no Clássico. Os nove temas no Relevo (sement
 - **Encosta quase preta (Nova Inglaterra).** O chão da mata era pardo escuro e, na sombra da encosta, virava azul-marinho. Agora é o tapete de folhas do bordo. `?tom=base` volta.
 
 Nenhum triângulo nem draw call a mais. A laje das casas vazias lê uma textura a mais (o `wellMap`, que já existia). Conferido por software (WebGL2), de dia nos nove temas e à noite no Egito e na Nova Inglaterra. Falta a medida na RTX 3060. Prancha: `relevo.jpg` (antes à esquerda).
+
+# Leva 19: o chão das casas vazias, de perto (25/12/2026)
+
+Os nove temas de perto (semente 17, 60 peças, `zoom=5&focus=4`) mostraram um defeito comum: as casas vazias em volta da ilha liam como piso de concreto rejuntado. Três causas, isoladas uma a uma:
+
+- **A sombra de contato era um cinza.** Ela multiplicava os três canais pelo mesmo número e, com o alcance de quase uma casa, tirava a cor do vazio inteiro. `footTint` deixa o canal mais forte cair menos que os outros; no seco a sombra também alivia 42%. O cinza frio fica de fora (saturado, a névoa da Nova Inglaterra lia como água rasa).
+- **A laje e o traço eram medidos para a vista de jogo.** De perto o preenchimento cobria o chão e o traço virava rejunte. Com a câmera em cima (`nearK`) o preenchimento em repouso cai 60% (em volta do fantasma a laje segue cheia; as manchas do Relevo e da Terra não mudam) e o traço fica com um terço da largura, só de dia: à noite é ele que mostra a casa.
+- **O entorno pintado não tinha forma pequena.** As manchas têm umas quatro unidades de largura e não cabem na tela de perto. Entra uma oitava menor, com a mesma luz e as cores do tema (`tint` e `tint2` do `surroundLook`): capim na Provença, terra no Brasil, folhas na Nova Inglaterra, névoa nos Alpes. No pergaminho, a aquarela do lugar chega ao pé da ilha.
+
+`?vazio=base` volta. Com a ilha inteira na tela (60 peças) a mudança é pequena: sombra um pouco mais clara e com cor no pé da ilha. **No começo da partida** a câmera já abre perto (8,8 de distância com 6 peças), então a versão de perto é a que se vê ali: traço fino e laje rala, com as casas livres ainda legíveis. Nenhum triângulo nem draw call a mais; de perto, no entorno seco, duas leituras de ruído a mais por pixel, dentro de um ramo.
+
+Conferido por software (WebGL2): os nove temas de perto de dia, Egito e Brasil na vista de jogo, Nova Inglaterra à noite, Brasil no Relevo. Falta a medida na RTX 3060, de perto e na abertura da partida: de perto sobrava menos de 1 ms. Prancha: `casas-vazias.jpg` (antes à esquerda).
+
+# Leva 20: a água de perto e a peça da pilha (25/12/2026)
+
+Os nove temas na Terra contínua (semente 9, 60 peças), com a ilha inteira e de perto. Três defeitos:
+
+- **Peça da pilha cortada.** No Relevo e na Terra a encosta sai da casa, e a peça da vez passava da borda direita do canvas da pilha, cortada a prumo. `pileSpread` mede a largura dela no giro em que mais se abre e `pileScale` a encolhe só o que falta. A peça dos outros modos não muda. `tests/pile-fit.ts` confere contra a projeção de uma câmera do three, giro a giro.
+- **Sol na água em manchas brancas.** De perto a crista inteira da onda estourava num branco de beira dura, como retalho de papel. O brilho do sol ganha um joelho (tende a um teto em vez de crescer sem fim) e o ruído fino da própria água, que a espuma já lia, o quebra em cintilas de perto. `?cintilo=base` volta. Vale em todo modo.
+- **Nascente como prato branco.** Dois discos cheios viraram 26 bolhas miúdas, mais cerradas no olho d'água (sorteio próprio, sem mexer no resto da peça).
+
+Nenhuma leitura de textura nem draw call a mais; a nascente troca 26 triângulos por 182. Conferido por software (WebGL2): Capadócia, Alpes, Provença, Holanda e Inverno de perto de dia, Provença à noite, Alpes com a ilha inteira. Falta a RTX 3060. Prancha: `agua-de-perto.jpg` (antes à esquerda).
