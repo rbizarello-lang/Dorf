@@ -68,7 +68,7 @@ import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kit
 import { streetLightGeometry } from './kits/luzes';
 import { measureCoreMark, type CoreMark } from './villageMark';
 import { isMarco, marcoGeometry } from './kits/marcos';
-import { gatesOf, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
+import { gatesOf, type FlagStyle, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
 // Biblioteca de "kits": geometrias low-poly com cor por vértice, montadas por tema.
 // Cada chave vira um InstancedMesh (1 draw call para milhares de cópias).
@@ -4067,7 +4067,7 @@ export class Lib {
     // Maravilha de paisagem (`wonder.span`): o viaduto e a muralha são montados pelo `World` no vão escolhido (`viaduct`, `wall`); aqui
     // só o trem do viaduto e o guarda da ronda da muralha.
     const span = theme.wonder?.span;
-    this.span = span ? { colors: theme.wonder!.colors, rock: theme.rock, win: theme.window, wall: theme.wonder!.spanColors ?? ['#8e8a82', '#4b5056', '#9b3326'], peak: null } : null;
+    this.span = span ? { colors: theme.wonder!.colors, rock: theme.rock, win: theme.window, wall: theme.wonder!.spanColors ?? ['#8e8a82', '#4b5056', '#9b3326'], peak: null, flag: theme.flag } : null;
     if (span === 'viaduto') {
       const t = viaductTrain(PRIMS, theme.wonder!.colors[2], theme.window);
       // O trem esculpido, parado (sem biela que gira) e na bitola do viaduto.
@@ -4177,14 +4177,14 @@ export class Lib {
   }
 
   /** Cores da maravilha de paisagem do tema (`wonder.span`), ou null sem ela. */
-  private span: { colors: [string, string, string]; rock: string; win: string; wall: [string, string, string]; peak: THREE.BufferGeometry | null } | null = null;
+  private span: { colors: [string, string, string]; rock: string; win: string; wall: [string, string, string]; peak: THREE.BufferGeometry | null; flag?: FlagStyle } | null = null;
   /** O viaduto de paisagem montado no vão (`core/wonderSpan.ts`), na altura do chão que o `World` lê: ver `kits/viaduto.ts`. */
   viaduct(plan: ViaductPlan, deck: ViaductDeck, ground: (x: number, z: number) => number, ox: number, oz: number, side: 1 | -1): ViaductGeo | null {
-    return this.span ? viaductGeometry(PRIMS, plan, deck, ground, ox, oz, side, this.span.colors, this.span.rock, this.span.win, this.span.peak) : null;
+    return this.span ? viaductGeometry(PRIMS, plan, deck, ground, ox, oz, side, this.span.colors, this.span.rock, this.span.win, this.span.peak, this.span.flag) : null;
   }
   /** A muralha de paisagem (`wonder.span: 'muralha'`) no traçado escolhido, na altura do chão que o `World` lê: ver `kits/muralha.ts`. */
   wall(plan: WallPlan, ground: (x: number, z: number) => number, ox: number, oz: number): WallGeo | null {
-    return this.span ? muralhaGeometry(PRIMS, plan, ground, ox, oz, this.span.wall, this.span.rock, this.span.win) : null;
+    return this.span ? muralhaGeometry(PRIMS, plan, ground, ox, oz, this.span.wall, this.span.rock, this.span.win, this.span.flag) : null;
   }
 
   /** Versão leve (árvore, arbusto, pedra, a casa da era) para o zoom aberto: mesma silhueta e cores, bem menos faces. */
