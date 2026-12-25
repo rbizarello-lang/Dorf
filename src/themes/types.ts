@@ -1166,6 +1166,8 @@ export interface Theme {
      * um valor menor dá mais peças com relevo, nunca menos. O país de morros de mata usa um valor baixo.
      */
     peaks?: number;
+    /** Só com 'serra': a serra sorteada numa peça que tem vila não nasce (ao lado das casas ficava menor que a igreja). O morro fica. */
+    peaksOutOfTown?: boolean;
     /**
      * O morro do tema: `tall` multiplica a altura (padrão 1) e `trees` é o arvoredo que sobe por ele mesmo, com ou sem borda
      * de mata na peça (padrão 0: sem mata, só moitas, como sempre), com as árvores de `slopeTrees`. Vale para todo morro da peça,

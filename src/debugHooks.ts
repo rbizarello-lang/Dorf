@@ -7,6 +7,7 @@ import type { MoveRec } from './core/replay';
 import type { SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
 import { DIRS, edgeMid, hexToWorld, hkey, unkey } from './core/hex';
+import { ASCENT_FOOT, villageBy } from './render/ascentLayer';
 import { ARTE_ON, parseArte } from './render/arte';
 import { groundMap } from './render/groundMap';
 import { U } from './render/materials';
@@ -553,7 +554,7 @@ export function installDebugHooks(ctx: DebugCtx) {
     if (frente) world.rig.yaw = world.rig.goalYaw = Math.atan2(r.fx, r.fz);
     return r.kind;
   };
-  // Cordada (Theme.ascent): centraliza na i-ésima trilha assentada (vila encostada no pé de uma serra) e solta a subida com `idade` s já
+  // Cordada (Theme.ascent): centraliza na i-ésima trilha assentada (vila ao pé de uma serra) e solta a subida com `idade` s já
   // andados; devolve { q, r, edge, x, z } ou null.
   dbg.__cordada = (i = 0, idade = 0, zoom) => {
     const h = world.ascentAt(i, idade);
@@ -1006,16 +1007,15 @@ export function installDebugHooks(ctx: DebugCtx) {
     }
     return n;
   };
-  // Cordada: quantas bordas de vila a jogada encosta em prado, mata ou vila de uma vizinha (ou a vizinha de vila nas dessas bordas da peça).
+  // Cordada: em quantas bordas a jogada deixa a vila de uma das duas peças ao pé (`villageBy`) de um prado, mata ou vila da outra.
   sceneHooks.__villageTouch = (q: number, r: number, rot: number) => {
     if (!ctx.game.current) return 0;
     const e = rotateEdges(ctx.game.current.edges, rot);
-    const foot = (t: T) => t === T.Grass || t === T.Forest || t === T.Village;
     let n = 0;
     for (let i = 0; i < 6; i++) {
       const nb = ctx.game.board.get(q + DIRS[i][0], r + DIRS[i][1]);
-      const o = nb?.edges[(i + 3) % 6];
-      if (o !== undefined && ((e[i] === T.Village && foot(o)) || (o === T.Village && foot(e[i])))) n++;
+      const o = (i + 3) % 6;
+      if (nb && ((villageBy({ edges: e }, i) && ASCENT_FOOT.has(nb.edges[o])) || (villageBy(nb, o) && ASCENT_FOOT.has(e[i])))) n++;
     }
     return n;
   };

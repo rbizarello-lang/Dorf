@@ -11,7 +11,7 @@ import type { SiteKind } from '../core/sites';
 import { T, isStrict, rotateEdges, type TileDef } from '../core/tiles';
 import { previewVillageCore, villageCores } from '../core/villageCore';
 import type { Theme } from '../themes/types';
-import { ASCENT_FOOT } from './ascentLayer';
+import { ASCENT_FOOT, villageBy } from './ascentLayer';
 import type { GhostLayer } from './ghostLayer';
 import type { HillSurface } from './hillSurface';
 import type { Lib } from './lib';
@@ -343,8 +343,8 @@ export class TileContext {
   }
 
   /**
-   * Cordada (`Theme.ascent`): bordas (origem) de prado, mata ou vila desta peça que encostam numa borda de vila assentada. O conjunto das
-   * duas bordas decide, nunca a ordem: a peça da serra é refeita quando a vila chega (o valor está na `hillSig`). A peça já assentada
+   * Cordada (`Theme.ascent`): bordas (origem) de prado, mata ou vila desta peça com a vila de uma peça assentada ao pé delas
+   * (`villageBy`). O par de peças decide, nunca a ordem: a peça da serra é refeita quando a vila chega (o valor está na `hillSig`). A peça já assentada
    * sem serra não guarda nada, para a vila ao lado não a refazer à toa (a serra só se sabe depois da montagem: `rec.keys`).
    */
   ascentFor(def: TileDef, at: { q: number; r: number; rot: number }, board: Board): boolean[] | undefined {
@@ -356,7 +356,7 @@ export class TileContext {
     for (let i = 0; i < 6; i++) {
       if (!ASCENT_FOOT.has(def.edges[i])) continue;
       const w = (i + at.rot) % 6;
-      if (board.get(at.q + DIRS[w][0], at.r + DIRS[w][1])?.edges[opposite(w)] === T.Village) (out ??= [false, false, false, false, false, false])[i] = true;
+      if (villageBy(board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]), opposite(w))) (out ??= [false, false, false, false, false, false])[i] = true;
     }
     return out;
   }

@@ -17,6 +17,12 @@ import { FOOT_HALF, tc, type TileBuild } from './tileBuilder';
 /** Cordada: bordas da peça da serra de onde a subida pode partir quando a vila encosta nelas (a vila da própria peça também). */
 export const ASCENT_FOOT: ReadonlySet<T> = new Set([T.Grass, T.Forest, T.Village]);
 
+/**
+ * A vila da peça `n` está ao pé da borda `e` (no mundo) dela: na própria borda ou numa das duas ao lado, que chegam às quinas. A serra não
+ * nasce dentro da vila (`relief.peaksOutOfTown`), e vila encostada em prado ou mata é jogada rara: só a própria borda sumia com o segredo.
+ */
+export const villageBy = (n: { readonly edges: readonly T[] } | undefined, e: number) => !!n && [e, (e + 1) % 6, (e + 5) % 6].some((k) => n.edges[k] === T.Village);
+
 /** O que as cordadas leem e pedem ao `World`. */
 export interface AscentHost {
   readonly theme: Theme;
@@ -64,7 +70,7 @@ export class AscentLayer {
     }));
   }
 
-  /** A peça pousou: cada borda de vila encostada numa de prado, mata ou vila (desta peça ou da vizinha) pode soltar uma cordada. */
+  /** A peça pousou: a vila de uma peça, ao pé de uma borda de prado, mata ou vila da outra (esta ou a vizinha), pode soltar uma cordada. */
   noteAscents(p: Placed) {
     if (!this.h.theme.ascent || !this.h.board || this.h.reducedMotion) return;
     for (let w = 0; w < 6; w++) {
@@ -72,8 +78,8 @@ export class AscentLayer {
       if (!n) continue;
       const mine = p.edges[w], theirs = n.edges[opposite(w)];
       // Vila com vila vale para os dois lados: qualquer uma das duas peças pode ter a serra.
-      if (mine === T.Village && ASCENT_FOOT.has(theirs)) this.ascentWait.push({ key: n.key, edge: opposite(w), t: 4 });
-      if (theirs === T.Village && ASCENT_FOOT.has(mine)) this.ascentWait.push({ key: p.key, edge: w, t: 4 });
+      if (villageBy(p, w) && ASCENT_FOOT.has(theirs)) this.ascentWait.push({ key: n.key, edge: opposite(w), t: 4 });
+      if (villageBy(n, opposite(w)) && ASCENT_FOOT.has(mine)) this.ascentWait.push({ key: p.key, edge: w, t: 4 });
     }
   }
 
@@ -114,7 +120,8 @@ export class AscentLayer {
     });
     const inside = (h: (typeof homes)[number], x: number, z: number) => Math.abs((x - h.x) * h.ux + (z - h.z) * h.uz) <= h.hw && Math.abs((x - h.x) * h.vx + (z - h.z) * h.vz) <= h.hd;
     let pts = a.pts;
-    if (v) {
+    // Com água na vizinha e a vila do outro lado dela, a saída é a própria borda: ninguém atravessa o rio a pé.
+    if (v && (v.edges[opposite(a.edge)] === T.Village || !v.edges.includes(T.Water))) {
       const base = this.h.heightOf(v.q, v.r);
       for (const h of homes.filter((h) => h.d < 0.8).sort((p, q) => p.d - q.d)) {
         // Da porta (o primeiro passo fora da própria casa, para o lado da borda) até o começo da trilha, pelo chão da vila.

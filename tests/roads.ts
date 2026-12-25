@@ -2,7 +2,8 @@
 //   1. DIQUE (Holanda): nada da grama passa por cima do tijolo. A coroa era uma caixa larga por trecho da curva, com a folga do `drape` em cada
 //      triângulo: a grama cobria a estrada inteira nas peças de morro e a borda de fora da curva abria em pente;
 //   2. DIVISA: a seção do dique termina na linha da borda da peça, para casar com a da vizinha;
-//   3. MARCA (as conferências 4 e 5, leito e sulcos, estão no laço): todo o piso leva a marca da estrada; sem ela a costura de cor o dissolvia na grama a cada divisa entre peças.
+//   3. BEIRA DE AREIA (Egito): onde ramos e largo se cobrem, o miolo da pista fica por cima, e a borda aberta continua legível;
+//   MARCA (as conferências 4 e 5, leito e sulcos, estão no laço): todo o piso leva a marca da estrada; sem ela a costura de cor o dissolvia na grama a cada divisa entre peças.
 import * as THREE from 'three/webgpu';
 import { DEFAULT_RULES, type Rules } from '../src/core/board';
 import { Game } from '../src/core/game';
@@ -112,6 +113,61 @@ for (const theme of THEMES) {
     }
   }
 }
+// Caminho de areia: ramos e largo do cruzamento se cobrem. Com a beira solta de um na altura da do outro e cores diferentes, a mistura saía
+// em lascas de contorno duro; vista de cima, a cor do piso tem de andar aos poucos. E a borda aberta (`lone`) esmaece sem sumir.
+const sandy = THEMES.find((t) => t.road === 'sand')!, bedC = new THREE.Color(sandy.roadBed), GRID = 90, JUMP = 0.1;
+let pairs = 0, slivers = 0, pale = 0;
+for (const edges of [[T.Rail, T.Grass, T.Rail, T.Forest, T.Rail, T.Grass], [T.Rail, T.Grass, T.Grass, T.Rail, T.Grass, T.Rail]]) for (let seed = 1; seed <= 12; seed++) {
+  const { pos: P, col: C, groundEnd } = buildTile(edges, seed, sandy, { detail: 0.2, houses: [] });
+  const at = (i: number) => (i / (GRID - 1) - 0.5) * 0.9, seenY = new Float32Array(GRID * GRID).fill(-1), seenC = new Float32Array(GRID * GRID * 3);
+  for (let k = groundEnd; k < P.length; k += 9) {
+    // Só o piso: as pegadas e os montinhos ficam acima.
+    if (Math.max(P[k + 1], P[k + 4], P[k + 7]) >= 0.0055) continue;
+    const bx = P[k + 3] - P[k], bz = P[k + 5] - P[k + 2], cx = P[k + 6] - P[k], cz = P[k + 8] - P[k + 2], d = bx * cz - cx * bz;
+    if (Math.abs(d) < 1e-9) continue;
+    const cell = (v: number) => (v / 0.9 + 0.5) * (GRID - 1), lo = (o: number) => Math.max(0, Math.ceil(cell(Math.min(P[k + o], P[k + 3 + o], P[k + 6 + o])))), hi = (o: number) => Math.min(GRID - 1, Math.floor(cell(Math.max(P[k + o], P[k + 3 + o], P[k + 6 + o]))));
+    for (let i = lo(0); i <= hi(0); i++) for (let j = lo(2); j <= hi(2); j++) {
+      const u = ((at(i) - P[k]) * cz - cx * (at(j) - P[k + 2])) / d, v = (bx * (at(j) - P[k + 2]) - (at(i) - P[k]) * bz) / d, c = i * GRID + j;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      const y = P[k + 1] + u * (P[k + 4] - P[k + 1]) + v * (P[k + 7] - P[k + 1]);
+      if (y <= seenY[c]) continue;
+      seenY[c] = y;
+      for (let h = 0; h < 3; h++) seenC[c * 3 + h] = C[k + h] + u * (C[k + 3 + h] - C[k + h]) + v * (C[k + 6 + h] - C[k + h]);
+    }
+  }
+  for (let i = 1; i < GRID; i++) for (let j = 1; j < GRID; j++) for (const n of [i * GRID + j - 1, (i - 1) * GRID + j]) {
+    const c = i * GRID + j;
+    if (seenY[c] < 0 || seenY[n] < 0) continue;
+    pairs++;
+    if (Math.hypot(...[0, 1, 2].map((h) => seenC[c * 3 + h] - seenC[n * 3 + h])) > JUMP) slivers++;
+  }
+  // Borda aberta: na divisa o miolo muda de cor, mas a via não encolhe até sumir.
+  const lone = edges.map((_, i) => i === 0), open = buildTile(edges, seed, sandy, { detail: 0.2, houses: [], lone });
+  const [mx, mz] = edgeMid(0), tint = (b: typeof open) => {
+    let best = Infinity, r = 0;
+    for (let v = b.groundEnd / 3; v < b.pos.length / 3; v++) {
+      const d = Math.hypot(b.pos[v * 3] - mx, b.pos[v * 3 + 2] - mz);
+      if (b.pos[v * 3 + 1] < 0.0055 && d < best) (best = d), (r = v);
+    }
+    return [0, 1, 2].map((k) => b.col[r * 3 + k]);
+  };
+  const full = tint({ pos: P, col: C, groundEnd } as typeof open), worn = tint(open);
+  check(Math.abs(full[0] - bedC.r) < 1e-3, `areia ${seed}: a borda assentada tem a cor do leito`);
+  const gap = Math.hypot(...worn.map((c, k) => c - full[k]));
+  pale = Math.max(pale, gap);
+  check(gap > 1e-4, `areia ${seed}: a borda aberta não esmaece`);
+  const wide = (b: Pick<typeof open, 'pos' | 'groundEnd'>) => {
+    let w = 0;
+    for (let v = b.groundEnd / 3; v < b.pos.length / 3; v++) {
+      const x = b.pos[v * 3], z = b.pos[v * 3 + 2];
+      if (b.pos[v * 3 + 1] < 0.0055 && Math.abs((x * mx + z * mz) / INR - INR) < 1e-3) w = Math.max(w, Math.abs(x * mz - z * mx) / INR);
+    }
+    return w;
+  };
+  check(wide(open) > 0.65 * wide({ pos: P, groundEnd }), `areia ${seed}: na borda aberta a via encolheu para ${wide(open).toFixed(3)}`);
+}
+check(pairs > 20000 && slivers <= pairs * 0.0008, `cruzamento de areia: ${slivers} saltos de cor em ${pairs} pares de pontos vizinhos`);
+console.log(`areia: ${slivers} saltos de cor em ${pairs} pares de pontos vizinhos do cruzamento; borda aberta a até ${pale.toFixed(3)} da cor do leito`);
 let seen = 0;
 for (const [key, [all, hidden]] of Object.entries(marks)) {
   seen += all;
