@@ -20,10 +20,10 @@ import { groundOf, WalkGrid, type WalkGround } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
 const PIECES = Number(process.env.TOWN_N ?? 61), SECONDS = Number(process.env.TOWN_S ?? 60);
-const only = process.env.TOWN_THEME;
+const only = process.env.TOWN_THEME ?? process.argv[2];
 // O elenco é sorteio passageiro (`Math.random`); aqui ele fica fixo para o teste não oscilar, e recomeça em cada tema: o que um tema ganha
 // não muda o sorteio dos seguintes.
-const SEED = Number(process.env.TOWN_SEED ?? 20261222);
+const SEED = Number(process.env.TOWN_SEED ?? process.argv[3] ?? 20261222);
 Math.random = mulberry32(SEED);
 const lib = new Lib();
 
@@ -168,7 +168,8 @@ for (const theme of THEMES) {
       const l = last.get(b);
       if (l) assert(Math.hypot(l[0] - b.x, l[1] - b.z) < 0.02, `${theme.id}: bicho saltou`);
       last.set(b, [b.x, b.z]);
-      if (Math.hypot(b.x - o.x, b.z - o.z) > 1.3) strays++;
+      // Na fila em festa o lugar de cada um é no rastro, e de longe ela se estica: ali o limite é o comprimento da fila. Solto, é o dos outros.
+      if (Math.hypot(b.x - o.x, b.z - o.z) > (o.fete && b.s !== null ? Math.max(1.3, town.fete!.dog * town.stretch) : 1.3)) strays++;
       if (beasts++ % 5) continue;
       const r = inside(b.x, b.z);
       if (r) badBeasts++, why.set(`bicho ${r}`, (why.get(`bicho ${r}`) ?? 0) + 1);
@@ -223,7 +224,8 @@ for (const theme of THEMES) {
       const w = still.get(b);
       if (!w || o.wait > 0 || (b.s === null && b.graze > 0.5) || Math.hypot(b.x - w[0], b.z - w[1]) > 0.02) still.set(b, [b.x, b.z, t, t]);
       else {
-        if (Math.hypot(b.x - o.x, b.z - o.z) <= 0.8) w[3] = t;
+        // Na fila em festa o último está sempre longe do pastor, e na saída ela abre da frente para trás: ali vale só o primeiro relógio.
+        if (Math.hypot(b.x - o.x, b.z - o.z) <= 0.8 || (o.fete && b.s !== null)) w[3] = t;
         if (t - w[2] > 25 || t - w[3] > 8) planted = Math.max(planted, t - w[2]);
       }
     }
