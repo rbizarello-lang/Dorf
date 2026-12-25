@@ -49,6 +49,7 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `vida=leva1` | rotina por hora, feira, lanternas e reação à jogada | leva 2 do tabuleiro vivo; medir de dia e ao entardecer (lanternas) |
 | `vida=leva2` | ofícios em cadeia (montes, carga e carrinho) e barca puxada a cavalo, na Holanda; cortejo da barca sagrada, no Egito; tropa de mulas, no Brasil; caravana de camelos, na Capadócia; cortejo do daimiô, no Oriente; fila de renas, no Inverno; vacas enfeitadas, nos Alpes; transumância das ovelhas, na Provença; bando de perus, na Nova Inglaterra | leva 3 do tabuleiro vivo |
 | `vida=leva3` | passo natural da gente, figuras maiores de longe, esteira, poeira e vapor | pedido de 23/12 e segunda auditoria |
+| `trilho=base` | ferrovia que chega na terceira era: Brasil, Provença e Nova Inglaterra | três lotes de trem e dormentes no lugar das pedras |
 | `lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom` | ensaios **desligados** por padrão: a linha diz se vale ligar | #273 |
 
 Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilachao`, `falesia`.

@@ -19,7 +19,7 @@ const COST = { street: 4, road: 6, open: 9, yard: 12, crop: 15, wood: 20, rails:
 /** Lugar de trabalho ou de encontro dentro da peça, tirado da decoração. */
 export type SpotKind = 'feira' | 'cais' | 'lenha' | 'serraria' | 'moinho';
 const SPOT: Record<string, SpotKind> = {
-  'prop:banca': 'feira', well: 'feira', station: 'feira', terminus: 'feira', 'prop:sacos': 'feira', 'prop:barris': 'feira', 'prop:tapetes': 'feira', 'prop:anforas': 'feira',
+  'prop:banca': 'feira', well: 'feira', station: 'feira', terminus: 'feira', depot: 'feira', 'prop:sacos': 'feira', 'prop:barris': 'feira', 'prop:tapetes': 'feira', 'prop:anforas': 'feira',
   pier: 'cais', moored: 'cais', 'prop:rede': 'cais', woodpile: 'lenha', 'prop:lenha': 'lenha', silo: 'lenha',
   logs: 'serraria', mill: 'moinho', 'mill:water': 'moinho',
 };
@@ -412,6 +412,11 @@ export class WalkGrid {
       pts = out;
     }
     return pts;
+  }
+
+  /** A via daqui é de trilho. */
+  get rails() {
+    return this.g.rails;
   }
 
   /** Quanto da altura da via vale no ponto: 1 no leito, 0 fora dele. */
