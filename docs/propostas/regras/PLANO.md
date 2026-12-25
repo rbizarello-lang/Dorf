@@ -85,6 +85,10 @@ A mediana não muda com 60 em nenhum jogador; o teto só corta a cauda das parti
 
 **Oráculo.** `tests/logic.ts` reimplementa o teto (soma das peças dos cercos na partida) e as 42 partidas com as regras de antes usam teto 6, para o oráculo passar muitas vezes por ele (contador `cercos_no_teto`). O laboratório conta as peças dos cercos por `PlaceResult.closedBack` (peças de cada cerco, depois do teto).
 
+## Bandeiras (medidas em 25/12/2026, desligadas)
+
+Fechar o grupo de uma missão já cumprida paga peças e pontos. A regra está no código com `flags: false` e não muda o jogo. Premia quem planeja e não estraga o cerco; com 5 peças alonga demais as partidas longas, com 3 fica no limite. Resultado, recomendação e o que falta em [BANDEIRAS.md](BANDEIRAS.md).
+
 ## Como foi medido
 
 - **Painel do repositório** (`npm run balance -- 80`): 80 partidas por modo e por tema, quatro jogadores. Tabela em [dados/painel-base.md](dados/painel-base.md).

@@ -116,6 +116,14 @@ export interface Rules {
    * entra na pilha. A carta da era do tipo da construção faz cada uma contar mais (`BLESSING.produce`). 0 = não produzem.
    */
   synergyTilesEvery: number;
+  /**
+   * Bandeiras (docs/propostas/regras/BANDEIRAS.md; em estudo, desligadas): a missão "N ou mais" cumprida finca uma bandeira no grupo dela, se
+   * ele ainda tem borda aberta. Fechar o grupo inteiro paga `flagTiles` peças e `flagPoints` pontos por peça do grupo. É opcional: não ocupa
+   * vaga de missão, não falha e não tem prazo.
+   */
+  flags: boolean;
+  flagTiles: number;
+  flagPoints: number;
 }
 
 export const DEFAULT_RULES: Rules = {
@@ -173,6 +181,9 @@ export const DEFAULT_RULES: Rules = {
   questTilesBase: 3,
   questGrowth: 5,
   synergyTilesEvery: 10,
+  flags: false,
+  flagTiles: 3,
+  flagPoints: 10,
 };
 
 export interface Placed {
@@ -257,6 +268,18 @@ export interface Quest {
   points?: number;
 }
 
+/** Bandeira fincada no grupo de uma missão cumprida (`Rules.flags`). O grupo é o de (`anchor`, `sector`), como na missão. */
+export interface Flag {
+  id: number;
+  terrain: T;
+  anchor: Placed;
+  sector: number;
+  /** Bordas do grupo ainda viradas para o vazio. */
+  open: number;
+  /** merged: o grupo se juntou a outro com bandeira mais antiga (um grupo tem uma bandeira só). */
+  state: 'active' | 'done' | 'merged';
+}
+
 export interface Check {
   valid: boolean;
   occupied: boolean;
@@ -329,6 +352,11 @@ export interface PlaceResult {
   influence: Check['influence'];
   /** As construções produzem: peças que a produção devolveu nesta jogada (já contadas em `tilesGained`). */
   produced: number;
+  /** Bandeiras (`Rules.flags`): fincadas e fechadas nesta jogada, com o que as fechadas pagaram (já em `points` e `tilesGained`). */
+  flagsBorn: Flag[];
+  flagsDone: Flag[];
+  flagPoints: number;
+  flagTiles: number;
   /** Rotas pagas nesta jogada (modo Estrada Real). Vazio no clássico. */
   routes: RouteHit[];
 }
@@ -339,6 +367,8 @@ export class Board {
   readonly list: Placed[] = [];
   readonly frontier = new Set<number>();
   readonly quests: Quest[] = [];
+  /** Bandeiras da partida, na ordem em que nasceram (`rules.flags`; vazio com a regra desligada). */
+  readonly flags: Flag[] = [];
   score = 0;
   perfects = 0;
   /** Encaixes perfeitos que contam para a missão (com `perfectQuestMin`, só os de N ou mais vizinhas). */
@@ -596,6 +626,7 @@ export class Board {
     for (const k of this.routesPaid) b.routesPaid.add(k);
     b.posts = this.posts.map((p) => ({ ...p }));
     for (const q of this.quests) b.quests.push({ ...q, anchor: b.list[q.anchor.index] });
+    for (const f of this.flags) b.flags.push({ ...f, anchor: b.list[f.anchor.index] });
     if (b.parent.length !== b.list.length * 6) b.computeGroups();
     return b;
   }
@@ -865,6 +896,10 @@ export class Board {
       } else if (quest.state === 'failed') questsFailed.push(quest);
     }
 
+    const flags = R.flags ? this.updateFlags(questsDone) : { born: [], done: [], points: 0, tiles: 0 };
+    points += flags.points;
+    tilesGained += flags.tiles;
+
     let newQuest: Quest | null = null;
     let spec = def.quest;
     if (spec && R.questGrowth > 0 && spec.kind !== 'close') spec = { ...spec, delta: spec.delta + Math.floor(this.questsCompleted / R.questGrowth) };
@@ -933,7 +968,41 @@ export class Board {
       eraUp = this.era;
       this.markPending = this.era;
     }
-    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, closedBack, synergies: c.synergies, synergyGains, tilesGained, questsDone, questTiles, questsFailed, newQuest, site, siteTiles, eraUp, erasUp: this.era - eraBefore, wonder, special, influence: c.influence, produced, routes, deliveries };
+    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, closedBack, synergies: c.synergies, synergyGains, tilesGained, questsDone, questTiles, questsFailed, newQuest, site, siteTiles, eraUp, erasUp: this.era - eraBefore, wonder, special, influence: c.influence, produced, flagsBorn: flags.born, flagsDone: flags.done, flagPoints: flags.points, flagTiles: flags.tiles, routes, deliveries };
+  }
+
+  /** Bandeiras, depois dos grupos e das missões da jogada: junta as que caíram no mesmo grupo, paga as fechadas e finca as das missões cumpridas. */
+  private updateFlags(questsDone: readonly Quest[]) {
+    const born: Flag[] = [];
+    const done: Flag[] = [];
+    const taken = new Set<number>();
+    let points = 0;
+    for (const f of this.flags) {
+      if (f.state !== 'active') continue;
+      const root = this.find(f.anchor.index * 6 + f.sector);
+      if (taken.has(root)) {
+        f.state = 'merged';
+        continue;
+      }
+      taken.add(root);
+      f.open = this.openEdges(f.anchor, f.sector);
+      if (f.open > 0) continue;
+      f.state = 'done';
+      done.push(f);
+      points += this.groupSize(f.anchor, f.sector) * this.rules.flagPoints;
+    }
+    for (const q of questsDone) {
+      if (q.kind !== 'group' || q.exact) continue;
+      const root = this.find(q.anchor.index * 6 + q.sector);
+      if (taken.has(root)) continue;
+      const open = this.openEdges(q.anchor, q.sector);
+      if (open === 0) continue;
+      taken.add(root);
+      const flag: Flag = { id: this.flags.length + 1, terrain: q.terrain, anchor: q.anchor, sector: q.sector, open, state: 'active' };
+      this.flags.push(flag);
+      born.push(flag);
+    }
+    return { born, done, points, tiles: done.length * this.rules.flagTiles };
   }
 
   blessed(id: BlessingId) {

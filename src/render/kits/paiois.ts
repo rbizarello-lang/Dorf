@@ -6,7 +6,7 @@ import { IRON, PALE, bench, gabled, tone, type OficioColors } from './oficios';
 
 // O paiol da beira da estrada (`Theme.store`) e as colmeias (`Theme.hives`) de antes do silo de aduelas e da caixa de quadros, que são
 // do fim do século XIX. A frente é +z, como nos kits de sempre. O paiol é mais fundo que o silo: o `tileBuilder` o recua da via (`STORE_BACK`),
-// e nenhum passa de 0,06 na frente (`tests/paiois.ts` mede a distância à via).
+// e nenhum passa de 0,062 na frente (`tests/paiois.ts` mede a distância à via).
 
 /** O quanto o pé do paiol afunda: a beira da via é talude, e o lado da frente fica uns 0,03 abaixo do centro, que dá a cota da instância. */
 const SINK = 0.036;
