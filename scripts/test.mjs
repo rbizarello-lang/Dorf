@@ -80,6 +80,7 @@ const ALL = [
   ['life-upload'],
   ['bench-chaves'],
   ['zoom-standby'],
+  ['pile-fit'],
   ['view-lots'],
   ['marcos'],
   ['ground-mesh'],
