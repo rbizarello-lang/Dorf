@@ -89,6 +89,12 @@ Padrão ligado onde o tema pede (`Theme.trades` e `Theme.towboat`, na Holanda; `
 
 `src/render/turning.ts`: `steer(corpo, rumo, passo, dt, agilidade)` é o único jeito de virar um bicho. O giro tem teto (`CURVE`: passo ÷ raio da curva, mais um pouco para quem está parado) e ganha força aos poucos (`spin`). Movimento novo de bicho usa `steer` e anda para onde o corpo aponta; nunca `heading += diferença × k`, que dá meia-volta num estalo quando a diferença é grande. Quem segue em fila passa por `Life.follower`. `tests/turning.ts` cobra o giro nas matrizes dos lotes.
 
+### Vida legível e convite às cenas (25/12/2026)
+
+**Vida legível na vista de jogo** (terceira auditoria, 25/12/2026; `clearLife`, `?vida=leva4` tira): de longe, os barcos e as aves crescem mais, os cortejos de estrada e o do Egito ganham 22%, as roupas do povo ficam mais vivas e as filas levantam poeira no tempo seco. De perto nada muda de tamanho. O vapor do trem é um penacho de volutas (`Sprites.smoke`, `fx.ts`), uma por chamada; `?ar=base` volta aos discos.
+
+**Convite às cenas** (`ui/scenes.ts`, puro, testado em `tests/scenes.ts`; ligado por `watchScene` no `main.ts`): cada paisagem tem uma cena com nome (a barca a cavalo, o cortejo, a fila da estrada ou o rebanho em festa; `Life.scene()` diz onde está a mais próxima do centro). Depois de 2,5 s na tela, longe das bordas, ela toca o som dela (`Sfx.scene`), uma vez por partida, e, se ainda não foi vista, um aviso com o botão "Acompanhar" (`Hud.invite`) leva a câmera até ela. Três segundos de perto, ou com a câmera a acompanhá-la, a põem no caderno de campo (`retalhos.cenas`, a lista das paisagens; entra no backup). Não é marco: não conta para as recompensas. Fora das partidas de `?stress`, `?auto` e `?demo`, da foto, do vídeo, da primeira partida guiada e do fim de partida.
+
 ### Passo natural e leitura de longe (23/12/2026)
 
 Padrão ligado; `?vida=leva3` tira as duas partes. A chave é `easyGait` (`boardClarity.ts`) e chega ao elenco por `Town.easy`.

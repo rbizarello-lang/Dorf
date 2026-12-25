@@ -81,6 +81,9 @@ import { BENCH_SEED, BENCH_TILES, benchCpu, measurePerf, perf, runBench } from '
 import { DEFAULT_VOYAGE, VoyagePanel, chartId, freightDialog, freightId, type Voyage } from './ui/voyage';
 import { cameraFraming } from './ui/cameraFraming';
 import { followNow, followWanted } from './ui/follow';
+import { SceneWatch, cleanScenes, inviteText, sceneName } from './ui/scenes';
+import { DROVES } from './render/kits/tropa';
+import { FETES } from './render/fete';
 import { cleanSecrets, secretCount, secretKey, validSecret } from './ui/secrets';
 import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
@@ -478,6 +481,9 @@ const voyagePanel = new VoyagePanel(focusHarbor, () => frameCamera(false), () =>
 const THEME_IDS = THEMES.map((t) => t.id);
 const hasSecrets = (t: Theme) => !!t.eggs?.length;
 const readBook = () => cleanFieldbook(store.get('caderno'), THEME_IDS);
+/** As cenas vistas de cada paisagem (`src/ui/scenes.ts`), em `retalhos.cenas`. */
+const readScenes = () => cleanScenes(store.get('cenas'), THEME_IDS);
+const sceneOf = (t: Theme) => sceneName(t, (k) => DROVES[k].name, (k) => FETES[k].name);
 const bookRewards = (book: Fieldbook, t: Theme) => rewardsFor(marcosGot(book, t.id, hasSecrets(t)).length, marcosOf(hasSecrets(t)).length);
 /** Os enfeites já liberados, de todas as paisagens: cores da casa, móveis do brasão e as paisagens com moldura. */
 function earned(book = readBook()) {
@@ -1426,7 +1432,7 @@ const { showAlmanac, tabsHtml } = almanac({
   get sessionId() { return sessionId; },
   eraNames: ERA_NAMES,
   siteLabel: SITE_LABEL,
-  bestKey, readBook, hasSecrets, fieldNames, specialRule, foundSecrets, dailyLogHtml,
+  bestKey, readBook, sceneOf, readScenes, hasSecrets, fieldNames, specialRule, foundSecrets, dailyLogHtml,
 });
 
 // A ajuda em abas e a legenda das interações (src/ui/help.ts).
@@ -1772,6 +1778,33 @@ function frontierCells(): ScreenCell[] {
   return out;
 }
 
+/** A cena da paisagem na tela: na primeira vez, um aviso convida a acompanhá-la; depois, só o som dela, uma vez por partida. */
+const scenes = new SceneWatch();
+let sceneKey = '', sceneBeat = 0;
+function watchScene(dt: number) {
+  if (special || (sceneBeat += dt) < 0.5) return;
+  const t = shownTheme(), key = `${t.id}:${sessionId}`, beat = sceneBeat;
+  sceneBeat = 0;
+  if (key !== sceneKey) (sceneKey = key), scenes.reset();
+  const name = sceneOf(t);
+  if (!name || ended || hud.modalOpen || capture.stage !== 'play' || capture.take || currentGuide() !== null) return;
+  const who = world.life.scene(), at = who?.at(), s = at && world.project(at.x, at.y + 0.05, at.z);
+  // Longe da borda da tela: um convite para o que mal aparece no canto só confunde.
+  const { clientWidth: w, clientHeight: h } = canvas, shown = !!s && s.visible && s.x > w * 0.1 && s.x < w * 0.9 && s.y > h * 0.12 && s.y < h * 0.85;
+  const news = scenes.tick(beat, { shown, dist: world.rig.dist, followed: !!at && world.following && Math.hypot(at.x - world.rig.target.x, at.z - world.rig.target.z) < 1.2 });
+  if (!news) return;
+  const seen = readScenes();
+  if (news === 'convite') {
+    sfx.scene(t.towboat ? 'corneta' : t.parade || t.drove?.kind === 'daimio' ? 'tambor' : 'chocalhos');
+    if (!seen.includes(t.id)) hud.invite(inviteText(name), 'Acompanhar', () => {
+      if (!capture.take && !hud.modalOpen) world.follow(world.life.scene());
+    });
+  } else if (!seen.includes(t.id)) {
+    store.set('cenas', JSON.stringify([...seen, t.id]));
+    hud.toast(`No caderno de campo: ${name}.`, 'good');
+  }
+}
+
 /** A câmera acompanha quem anda: a primeira vez ensina a soltar; depois só diz quem é. */
 let rideTaught = false;
 function ride(x: number, y: number, reach: number, peek = false) {
@@ -2034,6 +2067,7 @@ function step(now: number) {
   if (world.passingWeather !== weatherShown()) syncWeatherBtn();
   syncHour();
   if (world.weatherLevel !== null) sfx.weatherLevel(world.weatherLevel);
+  watchScene(dt);
   mapFrame();
   updateAmbience(now);
   if (capture.take && !capture.take.frame(realDt, { x: world.rig.target.x, z: world.rig.target.z, dist: world.rig.dist, yaw: world.rig.yaw, tilt: world.rig.tilt })) capture.stopTake('A gravação chegou a 2 minutos.');

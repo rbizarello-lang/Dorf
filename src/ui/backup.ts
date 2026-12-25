@@ -4,6 +4,7 @@ import { MODES } from '../core/modes';
 import { THEMES } from '../themes/themes';
 import { cleanDaily } from './daily';
 import { cleanFieldbook } from './fieldbook';
+import { cleanScenes } from './scenes';
 import type { Hud } from './hud';
 import { cleanMarks } from './marks';
 import { cleanProgress } from './progress';
@@ -64,6 +65,7 @@ export function backup(h: BackupHost) {
         : k === 'marks' ? JSON.stringify(cleanMarks(v, modeIds))
         : k === 'daily' ? JSON.stringify(cleanDaily(v))
         : k === 'caderno' ? JSON.stringify(cleanFieldbook(v, themeIds))
+        : k === 'cenas' ? JSON.stringify(cleanScenes(v, themeIds))
         : k === 'volume' ? volumeText(parseVolumes(v))
         : v;
       const dry = importKeys(json, 'retalhos.', check, fake);

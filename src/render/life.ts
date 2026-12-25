@@ -2316,6 +2316,25 @@ export class Life {
     return best;
   }
 
+  /**
+   * A cena da paisagem (barca a cavalo, cortejo, fila da estrada, rebanho em festa) mais perto do alvo da câmera, ou null: `at` dá o ponto dela
+   * agora, e null quando ela sai do mapa (o que `World.follow` pede).
+   */
+  scene(): { at: () => THREE.Vector3 | null } | null {
+    if (!this.folkNear) return null;
+    const all: (() => THREE.Vector3 | null)[] = [], spot = new THREE.Vector3();
+    if (this.parade?.now) all.push(() => this.paradePos());
+    for (const t of this.tow?.list ?? []) if (t.vis > 0.5) all.push(() => (this.tow?.list.includes(t) ? spot.set(t.x, t.y, t.z) : null));
+    for (const o of this.town?.herds ?? []) if (o.fete && o.vis > 0.5) all.push(() => (this.town?.herds.includes(o) ? spot.set(o.x, o.y, o.z) : null));
+    for (const m of this.movers) if (m.drove && m.drove.vis > 0.5) all.push(() => (this.movers.includes(m) ? spot.set(m.x, this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP, m.z) : null));
+    let best: (typeof all)[number] | null = null, top = Infinity;
+    for (const at of all) {
+      const p = at(), d = p ? Math.hypot(p.x - this.focus.x, p.z - this.focus.z) : Infinity;
+      if (d < top) (top = d), (best = at);
+    }
+    return best && { at: best };
+  }
+
   /** Onde vai a barca do cortejo (ou a frente da fila, enquanto ela não sai do templo), ou null (capturas: `window.__cortejo`). */
   paradePos(): THREE.Vector3 | null {
     const { parade } = this, o = parade?.now;
