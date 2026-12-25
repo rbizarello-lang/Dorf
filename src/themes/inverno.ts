@@ -243,7 +243,7 @@ export const inverno: Theme = {
   iceFields: { deep: '#3f83ab', milk: '#86bcd6', snow: '#eef3f7', shore: '#b2dedd', holes: 0.45 },
   lakeBefore: { iceFields: { deep: '#1f5b86', milk: '#6fa9cf', snow: '#eef3f7', holes: 0.45 } },
   iceBefore: { iceFields: undefined, bush: ['#3b6b58', '#dfe9ee'], undergrowth: { bush: 'cushion', grass: 'straw', reed: 'dry' } },
-  relief: { amp: 0.9, style: 'serra', form: 'alpina', levels: 2, snow: true, rock: '#56616f', range: { height: 5.2, density: 0.6, spread: 0.85, treeline: 0.45, pasture: 0.45, snowline: 1.1, forest: '#3c4f4a', meadow: '#dfe7ee', stone: '#5f6a78' } },
+  relief: { amp: 0.9, style: 'serra', peaksOutOfTown: true, form: 'alpina', levels: 2, snow: true, rock: '#56616f', range: { height: 5.2, density: 0.6, spread: 0.85, treeline: 0.45, pasture: 0.45, snowline: 1.1, forest: '#3c4f4a', meadow: '#dfe7ee', stone: '#5f6a78' } },
   // Luz de rua (estudo da luz, onda 2): o cesto de ferro com fogo sobre a estaca alcatroada.
   streetLight: { kit: 'tocha', color: '#3a2e26' },
   synergy: { lumber: 'Lenhadores e serraria', mill: 'Estabur de peixe', pasture: 'Curral de renas', apiary: 'Colmeias de hidromel' },

@@ -136,7 +136,10 @@ for (const near of [6, 22]) {
   assert(seenAt * 0.05 > MINUTES * 60 * 5 * 0.6, 'o rebanho em festa quase não aparece');
   assert(plain > 0, 'só há rebanho em festa');
   assert(marching > 200 && rested > 0, 'a fila não marcha e pasta');
-  assert(marching / walked > 0.5, `fila completa só em ${((100 * marching) / walked).toFixed(0)}% da marcha`);
+  // Cinco partidas dão só umas dez marchas, e a parte com a fila inteira varia muito com a semente: na Provença, de longe, de 45% a 85% em
+  // cinco grupos de cinco sementes (média 65%), já antes de as peças de vila perderem a serra. Com semente
+  // fixa o teste não oscila, mas mudança em peça ou em kit troca a amostra: antes de culpar a mudança, meça outras sementes nas duas versões.
+  assert(marching / walked > 0.4, `fila completa só em ${((100 * marching) / walked).toFixed(0)}% da marcha`);
   console.log(`  quem fecha a fila dentro da carga em ${((100 * rear) / marching).toFixed(1)}%, fora do rastro em ${adrift} medidas, descanso em fila ${(halts * 0.05 / 60).toFixed(1)} min`);
   assert(rear / marching < 0.03, `quem fecha a fila anda dentro da carga em ${((100 * rear) / marching).toFixed(1)}% da marcha`);
   // O bando anda junto: do primeiro ao último, pouco mais que o desenho da fila (`Fete.long` é o que segura os bichos miúdos).
