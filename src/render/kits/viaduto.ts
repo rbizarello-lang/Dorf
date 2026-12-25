@@ -526,7 +526,7 @@ export function viaductGeometry(P: Prims, plan: ViaductPlan, deck: ViaductDeck, 
   const flag = (x: number, y: number, z: number, h: number, ry: number) => {
     addR(P.cyl(0.0022, 0.003, h, 5, x, y, z), '#e6dfcf');
     if (!banner) return addR(P.box(0.03, 0.02, 0.002, 0.015, h - 0.024, 0).rotateY(ry).translate(x, y, z), '#ffffff', { tint: 1 });
-    for (const p of stillCloth(banner, 0.034, 0.022, h - 0.014)) addR(p.geo.rotateY(ry).translate(x, y, z), p.color, { tint: p.tint });
+    for (const p of stillCloth(banner, 0.034, 0.022, h - 0.014, ry)) addR(p.geo.translate(x, y, z), p.color, { tint: p.tint });
   };
   {
     const [ax, az] = pt(back + 0.06, -side * (T - 0.02)), [bx, bz] = pt(plan.start - 0.02, -side * (T - 0.02));

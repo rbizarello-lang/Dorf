@@ -2,7 +2,8 @@
 // mesma normal e o mesmo peso (senão o pano abre quando tremula); o desenho que tremula sem levar a cor da casa; e, na última era, o telhado
 // de cada lugar (a grimpa, o pano dos Alpes ou nada).
 import assert from 'node:assert/strict';
-import { clothParts, flagField, type ClothPart } from '../src/render/kits/bandeiras';
+import { Vector3 } from 'three/webgpu';
+import { clothParts, flagField, stillCloth, type ClothPart } from '../src/render/kits/bandeiras';
 import { Lib } from '../src/render/lib';
 import { THEMES } from '../src/themes/themes';
 import { housesAtEra } from '../src/themes/progress';
@@ -85,11 +86,26 @@ for (const theme of THEMES) {
     assert.equal(under, 0, `${theme.id}: o desenho afunda no campo em ${under} de ${over} pontos (${len} × ${h}, ${folds} dobras, fase ${phase})`);
     assert.equal(over > 0, OVERLAID.has(flag.cut), `${theme.id}: desenho sobreposto ${over}`);
   }
-  // Com qualquer cor da casa o desenho ainda se vê.
-  for (const house of Object.keys(HOUSE_COLORS)) {
-    const { field, colors } = dress(theme, house).flag!;
-    for (const c of colors) assert.ok(colorGap(c, field) >= FLAG_GAP, `${theme.id}: ${c} some no campo ${house}`);
-    assert.equal(new Set(colors).size, colors.length, `${theme.id}: duas cores iguais no desenho com ${house}`);
+  // Com qualquer cor da casa (as do menu e a de cada paisagem, que o caderno de campo libera) o desenho se vê no campo, e uma cor dele na
+  // outra: a estrela some se o quartel atrás dela vira linho.
+  const extra = THEMES.map((t) => ({ id: `tema:${t.id}`, name: t.name, hex: String(t.ui.accent) }));
+  for (const house of [...Object.keys(HOUSE_COLORS), ...extra.map((c) => c.id)]) {
+    const { field, colors } = dress(theme, house, extra).flag!;
+    assert.equal(field, extra.find((c) => c.id === house)?.hex ?? HOUSE_COLORS[house as keyof typeof HOUSE_COLORS].hex);
+    colors.forEach((c, i) => {
+      assert.ok(colorGap(c, field) >= FLAG_GAP, `${theme.id}: ${c} some no campo ${house}`);
+      for (const o of colors.slice(i + 1)) assert.ok(colorGap(c, o) >= FLAG_GAP, `${theme.id}: ${c} some em ${o} com ${house}`);
+    });
+  }
+
+  // O pano girado das maravilhas de paisagem: a normal gira com ele, para o mesmo lado da face.
+  for (const ry of [0.3, 1.9, 3.3, 5]) for (const { geo } of stillCloth(flag, 0.034, 0.022, 0.1, ry)) {
+    const pos = geo.attributes.position, nor = geo.attributes.cloth;
+    assert.equal(geo.attributes.flap, undefined, `${theme.id}: o pano da maravilha tremularia`);
+    if (nor) for (let i = 0; i < pos.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((j) => new Vector3().fromBufferAttribute(pos, i + j)), face = b.sub(a).cross(c.sub(a)).normalize();
+      for (let j = 0; j < 3; j++) assert.ok(face.dot(new Vector3().fromBufferAttribute(nor, i + j)) > 0.7, `${theme.id}: normal virada no pano girado de ${ry}`);
+    }
   }
 
   // No kit pronto, o peso do desenho vem com sinal trocado (não tinge) e o do campo, acima de 1.

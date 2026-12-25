@@ -261,7 +261,7 @@ export class WonderLayer {
 
   /** Um objeto da maravilha (pódio, corpo, remate, andaime, trem): instâncias na cor da casa, ou brancas no andaime e no trem. */
   private wonderMesh(key: string, geo: THREE.BufferGeometry | null, n = 1, shadow = true) {
-    const color = key === 'scaffold' || key === 'wonder:loco' || key === 'wonder:car' ? '#ffffff' : key === 'wonder:crown' ? flagField(this.h.theme) : this.h.theme.ui.accent;
+    const color = key === 'scaffold' || key === 'wonder:loco' || key === 'wonder:car' ? '#ffffff' : key.endsWith(':crown') ? flagField(this.h.theme) : this.h.theme.ui.accent;
     const m = new KitMesh(instGeometry(geo ?? new THREE.BufferGeometry(), n), this.h.lib.material(key), n);
     for (let i = 0; i < n; i++) setInstColor(m, i, tmpColor.set(color));
     m.castShadow = shadow && this.h.quality !== 'low';

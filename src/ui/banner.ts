@@ -80,13 +80,17 @@ export function colorGap(a: string, b: string) {
 /** Abaixo disto o desenho da bandeira some no campo. */
 export const FLAG_GAP = 150;
 
-/** A bandeira com o campo na cor da casa: a cor do desenho que sumiria nele vira a do campo de antes ou, se nem ela serve, linho ou azul escuro. */
+/**
+ * A bandeira com o campo na cor da casa: a cor do desenho que sumiria nele vira a que mais se separa do campo e das outras cores do desenho,
+ * entre a do campo de antes, linho, ouro e azul escuro.
+ */
 function redye(flag: FlagStyle, field: string): FlagStyle {
   const colors = [...flag.colors];
   colors.forEach((c, i) => {
     if (colorGap(c, field) >= FLAG_GAP) return;
-    const clear = [flag.field, '#f4efe2', '#2c3347'].filter((k) => colorGap(k, field) >= FLAG_GAP);
-    colors[i] = clear.find((k) => colors.every((o, j) => j === i || colorGap(k, o) >= FLAG_GAP)) ?? clear[0] ?? c;
+    const apart = (k: string) => Math.min(colorGap(k, field), ...colors.filter((_, j) => j !== i).map((o) => colorGap(k, o)));
+    const all = [flag.field, '#f4efe2', '#e0b04a', '#2c3347'];
+    colors[i] = all.find((k) => apart(k) >= FLAG_GAP) ?? all.reduce((x, y) => (apart(y) > apart(x) ? y : x));
   });
   return { ...flag, field, colors };
 }

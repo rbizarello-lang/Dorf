@@ -158,7 +158,7 @@ export function wallGeometry(P: Prims, plan: WallPlan, ground: (x: number, z: nu
   const flag = (x: number, y: number, z: number, h: number, ry: number) => {
     addR(P.cyl(0.0022, 0.003, h, 5, x, y, z), '#e6dfcf');
     if (!banner) return addR(P.box(0.03, 0.02, 0.002, 0.015, h - 0.024, 0).rotateY(ry).translate(x, y, z), '#ffffff', { tint: 1 });
-    for (const p of stillCloth(banner, 0.034, 0.022, h - 0.014)) addR(p.geo.rotateY(ry).translate(x, y, z), p.color, { tint: p.tint });
+    for (const p of stillCloth(banner, 0.034, 0.022, h - 0.014, ry)) addR(p.geo.translate(x, y, z), p.color, { tint: p.tint });
   };
   const lantern = (x: number, y: number, z: number) => {
     addR(P.cyl(0.0008, 0.0008, 0.012, 3, x, y - 0.012, z), DARK);
