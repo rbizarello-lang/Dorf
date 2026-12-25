@@ -923,8 +923,16 @@ export interface Theme {
    * material (`U.paddyField`): o chão do campo vira `water` (fosco de longe, com o brilho do céu pela rugosidade baixa) e as
    * taipas são fios de `bund` numa grade do mundo, a `pitch` (padrão 0,34) por talhão, que atravessam as emendas. Sem geometria.
    * `life` é a vida do arrozal, como em `terraces.paddy`: quem planta e a garça no alagado, o varal de secagem no maduro.
+   * `steps` (pedido do Roger em 25/12/2026): na encosta o arrozal vira patamares em curva de nível; no plano, segue o campo alagado.
    */
-  paddyFields?: { water: string; bund: string; pitch?: number; life?: PaddyLife };
+  paddyFields?: {
+    water: string;
+    bund: string;
+    pitch?: number;
+    life?: PaddyLife;
+    /** Patamares na encosta, só em campo largo (`stepSeams`). As cores: a terra do barranco, o capim que o cobre e o topo da taipa. */
+    steps?: { bank: string; grass: string; bund: string };
+  };
   /**
    * Lago congelado no campo grande (pedido do Roger em 05/12/2026: a lâmina plana do `glaze` aparecia em lóbulos azuis de piscina
    * onde o chão curvo descia, e os buracos de pesca carimbavam o lago inteiro): a peça cuja lavoura é `icefield` leva o gelo no
