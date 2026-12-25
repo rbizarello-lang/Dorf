@@ -1,6 +1,7 @@
 // Cartas da virada de era (proposta 3 do docs/IDEIAS_AOE.md): nomes, o que cada uma faz numa
 // frase e o diálogo com as duas cartas. A regra está em src/core/blessings.ts.
 
+import type { Rules } from '../core/board';
 import { BLESSING, type BlessingId } from '../core/blessings';
 import type { Theme } from '../themes/types';
 
@@ -30,14 +31,17 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export const blessingName = (id: BlessingId, theme: Theme) => theme.blessingNames?.[id] ?? NAME[id];
 
-/** O efeito em uma frase, com os nomes das construções do tema. */
-export function blessingRule(id: BlessingId, theme: Theme) {
+/** O que a frase da carta precisa saber das regras: se as construções devolvem peças nesta partida. */
+export type CardRules = Pick<Rules, 'synergyTilesEvery' | 'fixedStack' | 'infinite'>;
+
+/** O efeito em uma frase, com os nomes das construções do tema. Onde a produção não rende peças (Terra contínua, pilha sem fim), a carta não a promete. */
+export function blessingRule(id: BlessingId, theme: Theme, rules: CardRules) {
   switch (id) {
     case 'lumber':
     case 'mill':
     case 'pasture':
     case 'apiary':
-      return `Cada ${theme.synergy[id].toLowerCase()} vale +${BLESSING.synergy} pontos e conta por ${1 + BLESSING.produce} na produção das construções.`;
+      return `Cada ${theme.synergy[id].toLowerCase()} vale +${BLESSING.synergy} pontos${rules.synergyTilesEvery > 0 && !rules.fixedStack && !rules.infinite ? ` e conta por ${1 + BLESSING.produce} na produção das construções` : ''}.`;
     case 'surveyors':
       return `Cada encaixe perfeito vale +${BLESSING.perfect} pontos.`;
     case 'builders':
@@ -50,14 +54,14 @@ export function blessingRule(id: BlessingId, theme: Theme) {
 }
 
 /** Uma carta já escolhida, para a linha da era no placar. */
-export const blessingCard = (id: BlessingId, theme: Theme) => ({ icon: ICON[id], name: blessingName(id, theme), rule: blessingRule(id, theme) });
+export const blessingCard = (id: BlessingId, theme: Theme, rules: CardRules) => ({ icon: ICON[id], name: blessingName(id, theme), rule: blessingRule(id, theme, rules) });
 
 /** O diálogo com as duas cartas (teclas 1 e 2). */
-export function choiceHtml(offer: readonly [BlessingId, BlessingId], eraName: string, theme: Theme) {
+export function choiceHtml(offer: readonly [BlessingId, BlessingId], eraName: string, theme: Theme, rules: CardRules) {
   const card = (id: BlessingId, i: number) => `<button class="blessing" type="button" data-act="bless" data-pick="${i}">
       <span class="blessing-icon" aria-hidden="true">${ICON[id]}</span>
       <strong>${esc(blessingName(id, theme))}</strong>
-      <span>${esc(blessingRule(id, theme))}</span>
+      <span>${esc(blessingRule(id, theme, rules))}</span>
       <kbd>${i + 1}</kbd>
     </button>`;
   return `<h2>${esc(eraName)}</h2>

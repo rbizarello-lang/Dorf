@@ -22,6 +22,8 @@ interface MapSite {
   q: number;
   r: number;
   kind: SiteKind;
+  /** Já descoberto (carimbo cheio) ou ainda à espera de uma peça (só o contorno, como o carimbo do tabuleiro). */
+  found: boolean;
 }
 
 interface MapNode {
@@ -484,6 +486,12 @@ export class Minimap {
     const { x, z } = hexToWorld(s.q, s.r);
     const p = this.project(x, z);
     const r = Math.max(2.3, Math.min(4.4, (this.px / this.span) * 0.3));
+    // Os que faltam nascem longe das primeiras peças: fora do mapa, ficam na borda, na direção deles.
+    if (!s.found) {
+      const edge = r * 1.25 + 1;
+      p.x = Math.min(this.px - edge, Math.max(edge, p.x));
+      p.y = Math.min(this.px - edge, Math.max(edge, p.y));
+    }
     ctx.beginPath();
     if (s.kind === 'ruin') ctx.rect(p.x - r, p.y - r, r * 2, r * 2);
     else if (s.kind === 'treasure') {
@@ -498,10 +506,10 @@ export class Minimap {
       ctx.lineTo(p.x - r, p.y + r * 0.85);
       ctx.closePath();
     } else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = '#f3e2bc';
+    ctx.fillStyle = s.found ? '#f3e2bc' : 'rgba(243,226,188,0.2)';
     ctx.fill();
-    ctx.lineWidth = 0.8;
-    ctx.strokeStyle = '#5a3d28';
+    ctx.lineWidth = s.found ? 0.8 : 1.2;
+    ctx.strokeStyle = s.found ? '#5a3d28' : '#f3e2bc';
     ctx.stroke();
   }
 

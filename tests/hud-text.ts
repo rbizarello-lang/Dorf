@@ -9,6 +9,8 @@
 import { DEFAULT_RULES } from '../src/core/board';
 import { THEMES } from '../src/themes/themes';
 import { vivaPreference } from '../src/ui/a11y';
+import { blessingRule } from '../src/ui/eraChoice';
+import { MODES } from '../src/core/modes';
 import { tipText } from '../src/ui/tipText';
 import { Guide, GUIDE_STEPS, guideWanted } from '../src/ui/guide';
 import { beaten, cleanMarks, headline, markText, marksOf, mergeMarks } from '../src/ui/marks';
@@ -545,6 +547,17 @@ ok(vivaPreference({ name: 'viva', checked: true }) === '1', 'Aa: ligar a Paisage
   }
   ok(inside && last === 1234, 'placar final: sobe sempre, entre 0 e o valor');
   ok(countValue(1234, -16, 1200) === 0 && countValue(1234, 0, 1200) === 0, 'placar final: antes do primeiro quadro é 0, nunca negativo');
+}
+
+// --- cartas da era: só promete a produção onde ela devolve peças
+for (const m of MODES) {
+  const rules = { ...DEFAULT_RULES, ...m.rules };
+  if (!rules.blessings) continue;
+  const makes = m.id !== 'zen' && m.id !== 'terra';
+  for (const id of ['lumber', 'mill', 'pasture', 'apiary'] as const) {
+    const text = blessingRule(id, THEMES[0], rules);
+    ok(/vale \+5 pontos/.test(text) && text.endsWith('.') && text.includes('produção') === makes, `carta ${id} no modo ${m.id}: "${text}"`);
+  }
 }
 
 if (fails) {
