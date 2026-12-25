@@ -49,6 +49,9 @@ export function blessingRule(id: BlessingId, theme: Theme) {
   }
 }
 
+/** Uma carta já escolhida, para a linha da era no placar. */
+export const blessingCard = (id: BlessingId, theme: Theme) => ({ icon: ICON[id], name: blessingName(id, theme), rule: blessingRule(id, theme) });
+
 /** O diálogo com as duas cartas (teclas 1 e 2). */
 export function choiceHtml(offer: readonly [BlessingId, BlessingId], eraName: string, theme: Theme) {
   const card = (id: BlessingId, i: number) => `<button class="blessing" type="button" data-act="bless" data-pick="${i}">

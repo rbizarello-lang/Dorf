@@ -61,6 +61,9 @@ export function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 120_000);
 }
 
+/** O navegador põe imagem na área de transferência (só em https ou localhost). */
+const canCopyImage = () => typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write;
+
 const PHOTO_SIZES = { screen: 'Tela', '4k': '4K', '8k': '8K' } as const;
 type PhotoSize = keyof typeof PHOTO_SIZES;
 
@@ -77,6 +80,8 @@ const PHOTO_SUPERSAMPLE = 1.5;
 
 const RESOLUTIONS = { 1080: '1080p', 1440: '1440p', 2160: '4K' } as const;
 export const VIDEO_QUALITIES = ['cinema', 'ultra', 'high'] as const;
+/** O que o diálogo já traz marcado: 1080p na Alta, que qualquer lugar toca e sai muito antes que o 4K no Cinema (9 vezes menos pontos por quadro). */
+const VIDEO_DEFAULT = { height: 1080, quality: 'high' } as const;
 /** As escolhas do celular (`CaptureHost.phone`). */
 const PHONE_RESOLUTIONS = { 1080: RESOLUTIONS[1080] } as const;
 const PHONE_QUALITIES = ['high'] as const;
@@ -122,6 +127,7 @@ export class Capture {
         h.store.set('photoFrame', this.photoFramed ? '1' : '0');
         this.renderPhotoBar();
       } else if (act === 'shoot') void this.shootPhoto();
+      else if (act === 'copy') void this.shootPhoto(true);
       else if (act === 'exit') this.exitPhoto();
     });
     this.exportBar.className = 'capture-bar export';
@@ -211,6 +217,7 @@ export class Capture {
     ${this.h.phone ? '' : `<button type="button" data-photo="size" title="Tamanho da foto">${PHOTO_SIZES[this.photoSize]} · ${p.pw}×${p.ph}</button>`}
     ${this.h.photoFrame() ? `<button type="button" data-photo="frame" aria-pressed="${this.photoFramed}" title="Moldura desta paisagem, liberada pelo caderno de campo">Moldura: ${this.photoFramed ? 'sim' : 'não'}</button>` : ''}
     <button type="button" class="primary" data-photo="shoot" title="Salvar a foto (Enter)">Salvar foto</button>
+    ${canCopyImage() ? '<button type="button" data-photo="copy" title="Copiar a foto para colar em outro lugar">Copiar</button>' : ''}
     <button type="button" data-photo="exit" title="Sair do modo foto (Esc)" aria-label="Sair do modo foto">✕</button>`;
   }
 
@@ -288,21 +295,27 @@ export class Capture {
     }
   }
 
-  async shootPhoto() {
+  /** Tira a foto e a baixa ou, com `copy`, a põe na área de transferência. */
+  async shootPhoto(copy = false) {
     if (this.stage !== 'photo' || this.shooting) return;
     const { hud, world } = this.h;
     this.shooting = true;
     this.photoBar.classList.add('busy');
     const p = photoPixels(this.sizeFor(this.photoSize));
-    hud.toast(`Salvando a foto em ${p.pw}×${p.ph}…`);
+    hud.toast(`${copy ? 'Copiando' : 'Salvando'} a foto em ${p.pw}×${p.ph}…`);
+    const shot = this.renderPhoto();
     try {
-      const r = await this.renderPhoto();
-      download(r.blob, `retalhos-${this.h.theme().id}-${stamp()}.png`);
-      hud.toast(`Foto salva · ${r.width}×${r.height} · ${this.h.qualityLabel(r.quality)}`, 'good');
+      // O pedido de cópia sai no próprio clique, com a imagem prometida: depois de desenhar o 4K o navegador já não aceitaria.
+      if (copy) await navigator.clipboard.write([new ClipboardItem({ 'image/png': shot.then((r) => r.blob) })]);
+      const r = await shot;
+      if (!copy) download(r.blob, `retalhos-${this.h.theme().id}-${stamp()}.png`);
+      hud.toast(`Foto ${copy ? 'copiada' : 'salva'} · ${r.width}×${r.height} · ${this.h.qualityLabel(r.quality)}`, 'good');
     } catch (err) {
       console.error(err);
-      hud.toast(`A foto não pôde ser salva (memória de vídeo?). ${this.h.phone ? 'Tente de novo.' : 'Tente um tamanho menor.'}`, 'bad');
+      hud.toast(copy ? 'O navegador não deixou copiar a foto. Use Salvar foto.' : `A foto não pôde ser salva (memória de vídeo?). ${this.h.phone ? 'Tente de novo.' : 'Tente um tamanho menor.'}`, 'bad');
     } finally {
+      // A cópia pode ser recusada na hora, com a foto ainda sendo desenhada: a barra só volta quando o canvas voltou ao tamanho da tela.
+      await shot.catch(() => null);
       world.timeScale = this.photoFrozen ? 0 : 1;
       this.shooting = false;
       this.photoBar.classList.remove('busy');
@@ -354,15 +367,15 @@ export class Capture {
     <h2 id="modal-title">${kind === 'take' ? 'Gravação pronta' : 'Filme da partida'}</h2>
     <p class="muted">${clock(dur)} de vídeo · ${Math.round(dur * 60).toLocaleString('pt-BR')} quadros a 60 por segundo${kind === 'film' ? ` · ${moves.length} jogadas` : ''}</p>
     <form class="export" data-kind="${kind}">
-      ${group('Tamanho', Object.entries(sizes).map(([v, l], i, all) => seg('res', v, l, i === all.length - 1)).join(''))}
-      ${group('Qualidade', levels.map((q, i) => seg('q', q, this.h.qualityLabel(q), i === 0)).join(''))}
+      ${group('Tamanho', Object.entries(sizes).map(([v, l]) => seg('res', v, l, Number(v) === VIDEO_DEFAULT.height)).join(''))}
+      ${group('Qualidade', levels.map((q) => seg('q', q, this.h.qualityLabel(q), q === VIDEO_DEFAULT.quality)).join(''))}
       ${
         kind === 'take'
           ? group('Câmera', (Object.keys(CAMERAS) as Smoothing[]).map((c) => seg('cam', c, CAMERAS[c], c === 'cinematic')).join(''))
           : group('Hora', REST_HOURS.map((t) => seg('tod', t, TIME_LABEL[t], t === restHour(world.timeOfDay))).join(''))
       }
     </form>
-    <p class="muted">Cada quadro é desenhado com calma, então o vídeo sai liso mesmo numa placa lenta. ${this.h.phone ? 'Leva um bom tempo' : 'Em 4K no Cinema leva um bom tempo'}; dá para cancelar.</p>
+    <p class="muted">Cada quadro é desenhado com calma, então o vídeo sai liso mesmo numa placa lenta. ${this.h.phone ? 'Leva um bom tempo' : '1080p na Alta é o mais rápido; em 4K no Cinema leva um bom tempo'}; dá para cancelar.</p>
     <div class="row"><button class="primary" type="button" data-act="export">Exportar MP4</button><button class="secondary" type="button" data-act="close">${kind === 'take' ? 'Descartar' : 'Cancelar'}</button></div>`);
   }
 

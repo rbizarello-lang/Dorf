@@ -19,6 +19,7 @@ import os from 'node:os';
 const ALL = [
   ['logic', '600'],
   ['hills', '12'],
+  ['place-notes'],
   ['soft-hills', '10'],
   ['foundations'],
   ['clouds'],

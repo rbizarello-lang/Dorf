@@ -42,7 +42,7 @@ export function tipText(id: TipId, theme: Theme, R: Rules, ev: TipEvent = {}): T
     case 'missao':
       return {
         title: ev.quest ? 'Nova missão' : 'Missões',
-        html: `${ev.quest ? `${ev.quest.label}: cumprida, rende +${ev.quest.reward} peças. ` : 'Cumprida, a missão devolve peças à pilha. '}Peças com "!" trazem missões; as ativas ficam no canto e com um estandarte no mapa.`,
+        html: `${ev.quest ? `${ev.quest.label}: ${ev.quest.reward > 0 ? `cumprida, rende +${ev.quest.reward} peças` : 'cumprida, rende pontos'}. ` : 'Cumprida, a missão rende pontos e devolve peças à pilha. '}Peças com "!" trazem missões; as ativas ficam no canto e com um estandarte no mapa.`,
       };
     case 'interacao':
       return { title: 'Interação', html: `Bordas diferentes que "conversam" também pontuam (+${R.synergyPoints}) e erguem uma construção.${R.synergyTilesEvery > 0 && !R.fixedStack && !R.infinite ? ` As construções produzem: a cada ${R.synergyTilesEvery} interações, 1 peça entra na pilha.` : ''} A prévia acende em dourado antes de colocar.` };
