@@ -133,6 +133,14 @@ ok(!followNow(false, 10_000, -Infinity) && !followNow(true, 10_000, -Infinity, t
   ok(q.pushed === 6 && q.shown === 6 && peak === 2, 'nenhum aviso perdido e nunca mais de dois à vista');
   q.push({ id: 'g', ms: 500 });
   ok(seen.at(-1) === 'g' && q.visible === 1, 'fila vazia: o aviso novo entra na hora');
+  // Clicado antes da hora (o convite às cenas): sai já, o próximo entra, e o relógio dele não o tira outra vez.
+  const h = { id: 'h', ms: 8000 };
+  q.push(h);
+  q.push({ id: 'i', ms: 5000 });
+  q.end(h);
+  ok(gone.at(-1) === 'h' && seen.at(-1) === 'i' && q.visible === 2 && q.waiting === 0, 'aviso clicado dá a vez ao próximo');
+  run(120_000);
+  ok(gone.filter((id) => id === 'h').length === 1 && q.visible === 0, 'o aviso clicado sai uma vez só');
 }
 ok(toastMs([{ text: 'a' }]) === 3300 && toastMs([{ text: 'a' }, { text: 'b' }, { text: 'c' }]) === 5100, 'cada linha a mais soma tempo de leitura');
 ok(toastMs([{ text: 'a', kind: 'bad' }]) === 5300 && toastMs(Array.from({ length: 12 }, () => ({ text: 'x' }))) === 8000, 'aviso ruim fica mais; teto de 8 s');

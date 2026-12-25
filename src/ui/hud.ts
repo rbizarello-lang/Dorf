@@ -552,12 +552,13 @@ export class Hud {
     go.type = 'button';
     go.textContent = label;
     // O cartão inteiro responde, como o do `notice` (e o clique do botão chega aqui).
+    const item = { el, ms: 8000, text };
     el.addEventListener('click', () => {
-      el.remove();
+      this.toastQueue.end(item);
       act();
     }, { once: true });
     el.append(p, go);
-    this.toastQueue.push({ el, ms: 8000, text });
+    this.toastQueue.push(item);
   }
 
   private noticeEl: HTMLElement | null = null;

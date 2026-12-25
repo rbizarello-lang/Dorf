@@ -1801,7 +1801,11 @@ function watchScene(dt: number) {
   if (news === 'convite') {
     sfx.scene(t.towboat ? 'corneta' : t.parade || t.drove?.kind === 'daimio' ? 'tambor' : 'chocalhos');
     if (!seen.includes(t.id)) hud.invite(inviteText(name), 'Acompanhar', () => {
-      if (!capture.take && !hud.modalOpen) world.follow(world.life.scene());
+      // O cartão pode ter ficado aberto: na foto e no vídeo a câmera é de quem os monta, e a cena pode ter saído do mapa.
+      if (capture.stage !== 'play' || capture.take || hud.modalOpen) return;
+      const now = `${shownTheme().id}:${sessionId}` === key ? world.life.scene() : null;
+      if (now) world.follow(now);
+      else hud.toast('A cena já saiu do mapa.');
     });
   } else if (!seen.includes(t.id)) {
     store.set('cenas', JSON.stringify([...seen, t.id]));
