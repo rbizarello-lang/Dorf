@@ -6,6 +6,15 @@ Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volt
 
 **Feito em 23/12/2026:** a parte 1. A série das chaves saiu em três temas (Holanda, Nova Inglaterra e Capadócia); 1.000 peças e o Ultra com 61, em Holanda e Capadócia; o `?bench` completo, só em Capadócia ([medidas](BENCH.md)). Da parte 2 saíram o clima, o Auto e a primeira ativação da Maquete (falta só o WebGL2 na Alta). Em 24/12, com o painel escondido, 16 jogadas sem nenhum programa compilado ([medida](rtx-2026-12-24/pouso.md)). **Falta:** a fluidez ao pôr peça com o painel à mostra; uma vila com fumaça em 4K, zoom de 3 a 4,5, antes e depois do #319; e as linhas de baixo que pedem um build de antes ou estão fora da série.
 
+## Próxima sessão, nesta ordem (uns 35 minutos)
+
+1. **Fluidez ao pôr peça**, painel à mostra, Alta em 4K, Provença e Holanda: umas 20 jogadas, pior quadro de cada uma. A causa do tranco já saiu (#318, #335); falta ver o que sobra.
+2. **Nova Inglaterra de perto** (`?bench=chaves&theme=novainglaterra`, 300 peças, Alta em 4K, ~15 min). Em 23/12 a GPU de perto ficou em **15,9 ms na mediana e 16,7 ms no p95**, o orçamento inteiro de 60 quadros por segundo, antes das levas visuais 11 a 20, dos trens, das bandeiras e da redução das plantas fora do quadro (`plantas=base`). A linha do padrão se compara com a de [23/12](rtx-2026-12-23/chaves-novainglaterra.md). Passou de 16,7 na mediana: o jogo perdeu os 60 quadros de perto, e as outras linhas dizem o que devolver primeiro. Em 23/12 nenhuma chave sozinha devolvia mais de 0,5 ms de perto (`longe=base`, a maior), então pode ser preciso somar duas ou cortar custo de base (sombra, copas sobrepostas).
+3. **Entorno seco de perto** (`?vazio=base`, já na série): repetir o padrão e essa chave no Brasil e na Capadócia, 300 peças e a abertura com 6.
+4. **Vila com fumaça** em 4K, zoom de 3 a 4,5, com e sem `?ar=base`.
+
+O resto da lista vem depois, na ordem que sobrar tempo.
+
 ## Antes
 
 - **Ponha sempre `theme=` no endereço.** Sem ele o jogo mede o último tema jogado naquele navegador: em 23/12 uma série inteira da "Holanda" saiu em Capadócia. O cabeçalho da tabela agora diz o tema e a versão da página.
@@ -51,6 +60,7 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `vida=leva3` | passo natural da gente, figuras maiores de longe, esteira, poeira e vapor | pedido de 23/12 e segunda auditoria |
 | `trilho=base` | ferrovia que chega na terceira era: Brasil, Provença e Nova Inglaterra | três lotes de trem e dormentes no lugar das pedras |
 | `bandeiras=base` | a bandeira de cada época, no lugar da flâmula lisa | triângulos do pano nos mastros, no Centro, nos barcos e nos telhados dos Alpes |
+| `vazio=base` | ruído do chão das casas vazias, só no entorno seco e de perto; medir na Nova Inglaterra, no Brasil e na Capadócia | #347, leva 19 do visual |
 | `lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom` | ensaios **desligados** por padrão: a linha diz se vale ligar | #273 |
 
 Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilachao`, `falesia`.
