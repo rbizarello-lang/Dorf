@@ -1169,7 +1169,19 @@ body.capture .over-chip {
   width: 2px;
   height: 64px;
   border-radius: 1px;
-  background: color-mix(in srgb, var(--ink) 75%, transparent);
+  background: linear-gradient(90deg, #7a5a3a, #4a3524);
+}
+
+/* A ponteira dourada do mastro, como a das bandeiras do mapa. */
+.marker:not(.site, .ring, .edge)::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: -5px;
+  width: 6px;
+  height: 7px;
+  clip-path: polygon(50% 0, 100% 55%, 50% 100%, 0 55%);
+  background: linear-gradient(90deg, #f0cf74, #b98a2e);
 }
 
 .marker span {
@@ -1181,8 +1193,11 @@ body.capture .over-chip {
   display: grid;
   place-items: start center;
   padding-top: 13px;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
-  background: linear-gradient(var(--accent) 0 8px, var(--c, var(--accent)) 8px);
+  /* Pano pendurado: a beira de cima cede um pouco, o rabo de andorinha ondula e as dobras são sombra e luz por cima da cor. */
+  clip-path: polygon(0 0, 25% 2%, 50% 3%, 75% 2%, 100% 0, 98% 30%, 100% 62%, 98% 97%, 74% 88%, 50% 80%, 26% 90%, 2% 100%, 0 62%, 2% 30%);
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 0.26) 0, rgb(255 255 255 / 0.12) 16%, rgb(0 0 0 / 0.07) 36%, rgb(255 255 255 / 0.14) 56%, rgb(0 0 0 / 0.1) 78%, rgb(0 0 0 / 0.24) 100%),
+    linear-gradient(var(--accent) 0 7px, #f3e3b8 7px 8.5px, var(--c, var(--accent)) 8.5px);
   color: #fff;
   font-weight: 800;
   font-size: 12px;

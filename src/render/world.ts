@@ -45,6 +45,7 @@ import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { PlaceEffects, type PlaceEffectsHost } from './placeEffects';
 import { AscentLayer, type AscentHost } from './ascentLayer';
 import { Growth, type GrowthHost } from './growth';
+import { flagField } from './kits/bandeiras';
 import { newLine } from '../core/railway';
 import { RAIL_MARK, TileContext, type TileContextHost } from './tileContext';
 import { CloseTrees, MID_MAX, type CloseTreesHost } from './closeTrees';
@@ -1949,7 +1950,7 @@ export class World {
     const k = this.theme.centerScale ?? 1;
     this.centerLift = this.riseAt(0, 0);
     m.setMatrixAt(0, tmpM.makeTranslation(0, this.centerLift, 0).multiply(tmpM2.makeScale(k, k, k)));
-    setInstColor(m, 0, tmpColor.set(this.theme.ui.accent));
+    setInstColor(m, 0, tmpColor.set(flagField(this.theme)));
     m.castShadow = this.quality !== 'low';
     m.receiveShadow = true;
     m.computeBoundingSphere();
@@ -3837,7 +3838,9 @@ export class World {
       for (const [kk, gg] of roof ? ([[k, geo], [`roof:${k.slice(5)}`, roof]] as const) : ([[k, geo]] as const)) {
         // A árvore sai com a primeira cor de copa que o tema dá a ela (sem isso a copa tingida ficava branca).
         const hue = kk.startsWith('tree:') ? [...(this.theme?.forest ?? []), ...(this.theme?.hedgerows ?? []), ...(this.theme?.squareTree ? [this.theme.squareTree] : []), ...(this.theme?.orchard ? [this.theme.orchard] : [])].find((f) => `tree:${f.geo}` === kk)?.colors[0] : undefined;
-        const mesh = new KitMesh(instGeometry(gg, 1, hue ? new Float32Array(new THREE.Color(hue).toArray()) : undefined), this.lib.material(kk), 1);
+        // A bandeira sai com a cor do campo dela.
+        const ink = hue ?? (/^(pennant|boat|center:|wonder:crown)/.test(kk) && this.theme?.flag?.field);
+        const mesh = new KitMesh(instGeometry(gg, 1, ink ? new Float32Array(new THREE.Color(ink).toArray()) : undefined), this.lib.material(kk), 1);
         mesh.setMatrixAt(0, tmpM.makeScale(s, s, s).setPosition(x - ((cols - (trees ? 1 : 0)) * gap) / 2, 0, z - (trees ? 0.3 : (cols * gap) / 2)));
         mesh.castShadow = true;
         root.add(mesh);

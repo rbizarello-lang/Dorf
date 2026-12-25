@@ -189,7 +189,8 @@ for (const t of [0, 60, 300, 600, 1200, 36000]) {
 }
 
 // Pano das bandeiras (A12, `render/flap.ts`): o peso de tremular mora no `tint` (1 + peso), sem atributo novo. 1 no mastro (peso 0, cor de
-// sempre), cresce até a ponta, nunca chega a 2 e, no kit pronto, só o pano tem tint acima de 1 e leva a normal +/-z (a do deslocamento).
+// sempre), cresce até a ponta, nunca chega a 2 e, no kit pronto, só o pano tem tint acima de 1 (ou negativo, no desenho de cor própria: -peso)
+// e leva a normal contínua do pano, quase +/-z (a do deslocamento).
 {
   ok(flapTint(0, 0.05) === 1 && flapTint(-1, 0.05) === 1, 'bandeira: o mastro tem peso 0');
   let prev = 1;
@@ -209,11 +210,11 @@ for (const t of [0, 60, 300, 600, 1200, 36000]) {
     let cloth = 0, tip = 1, bad = 0;
     for (let i = 0; i < t.count; i++) {
       const v = t.getX(i);
-      ok(v >= 0 && v < 2, `bandeira: ${key} com tint ${v}`);
-      if (v > 1) {
+      ok(v > -1 && v < 2, `bandeira: ${key} com tint ${v}`);
+      if (v > 1 || v < 0) {
         cloth++;
         tip = Math.max(tip, v);
-        if (Math.abs(n.getZ(i)) < 0.99) bad++;
+        if (Math.abs(n.getZ(i)) < 0.6) bad++;
       }
     }
     ok(bad === 0, `bandeira: ${key} tem ${bad} vértices de pano sem a normal +/-z`);

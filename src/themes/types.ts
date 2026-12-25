@@ -171,6 +171,10 @@ export interface HouseKind {
   tone?: string;
   /** Flâmula na cumeeira, nesta cor. */
   pennant?: string;
+  /** O pano da flâmula (`Theme.flag`); sem ele, o triângulo liso de antes. */
+  flag?: FlagStyle;
+  /** Grimpa na cumeeira, no lugar da flâmula (`FlagStyle.roof`). */
+  vane?: boolean;
   /** Brilho das janelas à noite (padrão 1). */
   bright?: number;
 }
@@ -510,6 +514,22 @@ export type StoreStyle = 'hooiberg' | 'barro' | 'espigueiro' | 'paiol';
 export type HiveStyle = 'palha' | 'tronco' | 'tubos';
 /** O que anda pela linha: trem, carroça, caravana de animais, maglev. */
 export type VehicleKind = 'steam' | 'cart' | 'caravan' | 'maglev' | 'oxcart' | 'sled';
+/**
+ * O corte da bandeira (`kits/bandeiras.ts`): `faixas` três listras deitadas (a do Príncipe, na República holandesa); `fitas` duas fitas de
+ * linho compridas (os mastros do pilone); `nobori` o pano estreito que pende de uma vara, com o brasão num círculo; `divino` a bandeira da
+ * folia, com a pomba e as fitas; `nordica` rabo de andorinha com a cruz deitada; `cruz` quadrada, com a cruz no meio; `palas` listras em pé;
+ * `listras` as listras com o quartel da estrela; `labaro` o bandon bizantino, com a cruz e três pontas.
+ */
+export type FlagCut = 'faixas' | 'fitas' | 'nobori' | 'divino' | 'nordica' | 'cruz' | 'palas' | 'listras' | 'labaro';
+export interface FlagStyle {
+  cut: FlagCut;
+  /** Cor do campo; quem escolheu a cor da casa (`dress`) põe a dela. */
+  field: string;
+  /** Cores do desenho por cima do campo. */
+  colors: string[];
+  /** O que vai na cumeeira dos sobrados da última era: a bandeira, a grimpa (cata-vento de metal) ou, sem o campo, nada. */
+  roof?: 'pano' | 'grimpa';
+}
 /** O trem de cada ferrovia (`Theme.railway`, `kits/trens.ts`): a bitolinha do Oeste de Minas, a linha métrica de Nice a Digne e o trem dos anos 1840 e 1850 da Nova Inglaterra. */
 export type TrainStyle = 'mineira' | 'pinhas' | 'ianque';
 /** Estrutura construída quando vila encosta em plantação. */
@@ -1258,6 +1278,8 @@ export interface Theme {
    * era muda (a cabana do começo) e da segunda em diante as casas são as do tema.
    */
   eraHouses?: false;
+  /** A bandeira do lugar e da época: Centro, marco da era, remate da maravilha, barcos e telhados. Ausente = a flâmula lisa. */
+  flag?: FlagStyle;
   /** `false` = sem a flâmula no telhado dos sobrados da última era (bandeira em casa não é de todo lugar). */
   pennants?: false;
   /**

@@ -341,6 +341,8 @@ export const oriental: Theme = {
   smoke: '#f2f2ee',
   weather: { kind: 'petals', colors: ['#f8c3d6', '#fbe0ea'], density: 0.7 },
   sparkle: '#fff0f6',
+  // Nobori: o pano comprido com o brasão.
+  flag: { cut: 'nobori', field: '#b23a2e', colors: ['#f4efe4', '#4a3a2e'] },
   ui: { accent: '#b23a2e', panel: '#f6f8f2', ink: '#1e2624', soft: '#66756d', frame: 'seda', emblem: 'sakura' },
   // Pacote de arte (A1, `?arte`): o mar um pouco mais fundo (as serras e a espuma em volta clareiam o entorno), a tabela padrão com
   // os verdes dos arrozais menos contidos e o realce mais rosado.
