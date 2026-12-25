@@ -5,6 +5,7 @@ import { ROLL, TOW_HITCH, TRAIN, vehicleScale } from './kits/veiculos';
 import { TOW_MAST } from './kits/barcos';
 import { packPose } from './materials';
 import { easyGait, figures, livelyBoard, townDay, townTrade } from './boardClarity';
+import { AR } from './front';
 import { retire } from './retire';
 import { widen } from './updateRange';
 import { CLIMBER_SCALE } from './kits/chamonix';
@@ -422,8 +423,8 @@ const IDLER_MAX = 80;
 const FAR_GROW = 0.65, DUST_EVERY = 0.34;
 /** Trem e carroça crescem mais: sobre trilho escuro ou mato, sumiam na vista de jogo. Onde anda uma fila (`Theme.drove`) o carro fica no tamanho dela, porque os dois dividem a estrada. */
 const RAIL_GROW = easyGait ? 0.65 : CART_GROW, WHEEL_GROW = easyGait ? 1.1 : CART_GROW;
-/** Locomotiva a vapor: um rolo de fumaça a cada tanto, na altura da chaminé e um pouco à frente do meio. */
-const STEAM_PUFF = 0.8, STEAM_Y = figures ? 0.13 : 0.07, STEAM_X = figures ? 0.062 : 0.03;
+/** Locomotiva a vapor: um rolo de fumaça a cada tanto (juntos fazem um penacho), na altura da chaminé e um pouco à frente do meio. */
+const ROLLED = AR.has('fumaca'), STEAM_PUFF = ROLLED ? 0.22 : 0.8, STEAM_Y = figures ? 0.13 : 0.07, STEAM_X = figures ? 0.062 : 0.03;
 /** Parada da carroça ou do trem em cada mercado, em segundos. */
 const MARKET_STOP = 0.8;
 /** Fração do caminho em que vira quem não tem para onde ir: perto da borda, mas dentro da peça. */
@@ -2571,7 +2572,7 @@ export class Life {
         m.puff = (m.puff ?? Math.random() * STEAM_PUFF) - dt;
         if (m.puff <= 0) {
           // De longe os rolos saem mais juntos e fazem um penacho: é ele que mostra o trem no meio da mata.
-          m.puff = easyGait ? STEAM_PUFF * (1 - 0.5 * smooth01(5, 14, this.near)) : STEAM_PUFF;
+          m.puff = easyGait && !ROLLED ? STEAM_PUFF * (1 - 0.5 * smooth01(5, 14, this.near)) : STEAM_PUFF;
           this.onSmoke(m.x + Math.cos(m.heading) * STEAM_X * cs, roadY + STEAM_Y * cs + this.roadLift(m.x, m.z), m.z + Math.sin(m.heading) * STEAM_X * cs, this.airy());
         }
       }

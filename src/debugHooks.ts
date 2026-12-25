@@ -788,7 +788,7 @@ export function installDebugHooks(ctx: DebugCtx) {
       // A fumaça e a poeira andam junto: sem isto o vapor do trem fica num arco comprido atrás dele.
       world['sprites'].update(1 / 15);
     }
-    return { gente: town.cast.length, rebanhos: town.herds.length };
+    return { gente: town.cast.length, rebanhos: town.herds.length, sopros: world['sprites'].count };
   };
   // A rua mais cheia (a `i`-ésima, longe das outras), vista quase de cima, para os telhados não taparem a gente.
   dbg.__rua = (i = 0, zoom = 2.1, tilt = 0.5) => {

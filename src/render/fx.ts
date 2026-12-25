@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { Fn, abs, atan, attribute, clamp, cos, dot, exp, float, fract, length, max, mix, positionGeometry, positionPrevious, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, abs, atan, attribute, clamp, cos, dot, exp, float, fract, length, max, mix, normalize, positionGeometry, positionPrevious, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { Board } from '../core/board';
 import { hexToWorld } from '../core/hex';
 import { T } from '../core/tiles';
 import type { Theme, WeatherKind } from '../themes/types';
-import { rainAt } from './front';
+import { AR, rainAt } from './front';
 import { FALL, U, noiseTex } from './materials';
 import { FALL_D } from './relief';
 import { atmosphereStudy } from './boardClarity';
@@ -93,15 +93,29 @@ class SpriteLayer {
     additive: boolean,
     private plume = false,
   ) {
-    this.geo = quad(cap, { sPos: 4, sCol: 4, sSeed: 1, sVel: 3 });
+    // `sSeed`: o sorteio da partícula e a idade dela, de 0 a 1.
+    this.geo = quad(cap, { sPos: 4, sCol: 4, sSeed: 2, sVel: 3 });
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, fog: true });
     const sp = attribute('sPos', 'vec4');
     const sc = attribute('sCol', 'vec4');
-    const seed = attribute('sSeed', 'float');
+    const seed = attribute('sSeed', 'vec2').x as N;
     // A posição do quadro anterior sai da velocidade da partícula (`sVel`, por segundo do mundo, como o `U.dt`).
     m.positionNode = billboard(sp.xyz, positionGeometry.xy.mul(sp.w), sp.xyz.sub(attribute('sVel', 'vec3').mul(U.dt)));
     const d = length(uv().sub(0.5));
-    if (plume) {
+    if (plume && AR.has('fumaca')) {
+      // Vapor e fumaça de quem anda (locomotiva, facho da muralha): as volutas das chaminés (`AirLayer.columns`), uma a uma. O ruído passa de
+      // uma para a vizinha (`seed` cresce de voluta em voluta), o lado do sol clareia, e com a idade só sobra o miolo dos rolos.
+      const age = (attribute('sSeed', 'vec2') as N).y;
+      const onScreen = (v: N) => vec2(dot(v, FX.right), dot(v, FX.up));
+      const q = positionGeometry.xy.mul(sp.w).mul(1.5).add(vec2(seed.mul(0.11), seed.mul(0.043))).toVarying() as N;
+      const puffy = (p: N): N => texture(noiseTex, p.mul(0.62)).g.mul(0.6).add(texture(noiseTex, p.mul(1.9)).g.mul(0.4));
+      const here = puffy(q);
+      const disc = float(1).sub(smoothstep(0.05, 1, d.mul(2)));
+      const sun = here.sub(puffy(q.add(onScreen(normalize(U.sunDir)).mul(0.05)))).mul(4).add(0.55).clamp(0.12, 1);
+      m.colorNode = sc.rgb.mul((FX.ambient as N).mul(0.44).add((U.sun as N).mul(sun).mul(float(1).sub(U.night.mul(0.75))).mul(0.5)));
+      const worn = age.mul(0.24).add(0.14), body = mix(float(0.8), here, smoothstep(0.05, 0.4, age));
+      m.opacityNode = sc.a.mul(disc).mul(smoothstep(worn, worn.add(0.42), body)).min(0.96);
+    } else if (plume) {
       // A borda se dissolve antes do limite do quadrado. O ruído acompanha a
       // partícula, para não cintilar durante o movimento da câmera.
       const q = uv().sub(0.5);
@@ -161,7 +175,7 @@ class SpriteLayer {
       const fade = this.plume ? Math.min(1, t * 14) * (1 - t) : Math.min(1, t * 6) * (1 - t) * (1 - t);
       pos.setXYZW(i, p.x, p.y, p.z, p.size * (1 + p.grow * t));
       col.setXYZW(i, p.color.r, p.color.g, p.color.b, p.alpha * fade);
-      sd.setX(i, p.seed);
+      sd.setXY(i, p.seed, t);
       // O passo deste quadro (antes do arrasto, que é pequeno): o TRAA acompanha a partícula em vez de apagá-la na média.
       vel.setXYZ(i, p.vx, p.vy, p.vz);
       out.push(p);
@@ -284,9 +298,20 @@ export class Sprites {
     this.soft.add({ x: x + (Math.random() - 0.5) * 0.03, y: y + 0.012 * k, z: z + (Math.random() - 0.5) * 0.03, vx: (Math.random() - 0.5) * 0.02, vy: 0.022 * k, vz: (Math.random() - 0.5) * 0.02, age: 0, life: 1.7 + Math.random() * 0.8, size: 0.034 * k, grow: 1.9, color, alpha: 0.5, drag: 0.8, gravity: 0.004, seed: Math.random() });
   }
 
-  /** Três sopros próximos formam uma coluna que alarga e perde densidade ao subir. */
+  private rolled = 0;
+
+  /**
+   * Fumaça de quem anda. Uma voluta por vez, pequena na boca, que cresce e se desfaz: em fila bem junta elas fazem um penacho. Com `?ar=base`,
+   * três sopros próximos formam uma coluna que alarga e perde densidade ao subir.
+   */
   smoke(x: number, y: number, z: number, color: THREE.Color, wind: THREE.Vector2, size = 1) {
     const c = color.clone().lerp(WHITE, 0.35);
+    if (AR.has('fumaca')) {
+      // De longe o penacho é o sinal do trem: engrossa e fica mais cheio, além do tamanho que quem chama já dá.
+      const r = 0.85 + Math.random() * 0.3, far = 1 + 0.3 * Math.max(size - 1, 0);
+      this.plumes.add({ x, y, z, vx: wind.x * 0.05 + (Math.random() - 0.5) * 0.014, vy: 0.15 + Math.random() * 0.02, vz: wind.y * 0.05 + (Math.random() - 0.5) * 0.014, age: 0, life: 2.8 + Math.random() * 0.8, size: 0.062 * r * size * far, grow: 3.2, color: c, alpha: 0.95 * far * far, drag: 0.5, gravity: -0.01, seed: this.rolled++ % 512, carry: true });
+      return;
+    }
     for (let k = 0; k < 3; k++) {
       this.plumes.add({ x, y, z, vx: wind.x * 0.06, vy: 0.12 + Math.random() * 0.025, vz: wind.y * 0.06, age: -k * 0.24, life: 2.6 + Math.random() * 0.8, size: (0.069 + Math.random() * 0.012) * size, grow: 1.6, color: c, alpha: 0.43, drag: 0.4, gravity: -0.01, seed: Math.random(), carry: !!this.air });
     }
