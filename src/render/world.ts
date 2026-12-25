@@ -4213,6 +4213,7 @@ export class World {
     this.life.phase = phaseOfTod(this.hour);
     this.life.town?.setHour(this.hour);
     if (this.life.town) this.life.town.season = Math.round(U.season.value) % 4;
+    this.life.view = { camera: this.camera, target: this.rig.target, dt: Math.min(realDt, 0.1), snap: this.rig.snap };
     this.life.update(dt, this.rig.dist / reach);
     this.harbors?.tick(dt);
     this.life.wakes(this.rig.target.x, this.rig.target.z);
