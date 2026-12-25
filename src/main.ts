@@ -364,7 +364,10 @@ if (params.get('campo') === 'base') U.campo.value = 0;
 if (params.get('barranco') === 'base') U.topSlope.value.set(0.55, 0.9);
 // `?luar=base`: a copa à noite com o luar igual em todas as faces. `?cintilo=base`: o brilho do sol forte nos lagos vistos de longe.
 if (params.get('luar') === 'base') U.leafNight.value = 0;
-if (params.get('cintilo') === 'base') U.farGlint.value.set(0.28, 8, 32);
+if (params.get('cintilo') === 'base') {
+  U.farGlint.value.set(0.28, 8, 32);
+  U.nearGlint.value.set(0, 0);
+}
 if (params.get('grade') === 'base') U.grade.value.set(90, 100);
 if (params.get('vazio') === 'base') U.vazio.value = 0;
 if (params.get('chao') === 'base') {

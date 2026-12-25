@@ -15,6 +15,7 @@ import { OrphanBuild } from './orphanBuilds';
 import { SEASON_SUN } from './skyPalette';
 import { TULIP_AXIS_X, TULIP_AXIS_Z } from './tulipFields';
 import { dropWarm, warmMeshes } from './warmKits';
+import { CAM_AT, CAM_FOV, CAM_TO, pileScale, pileSpread } from './pileFit';
 
 type FieldPose = BuildOpts['fieldPose'];
 
@@ -105,7 +106,7 @@ function plateGeometry() {
 export class PreviewView {
   readonly canvas = document.createElement('canvas');
   private scene = new THREE.Scene();
-  private cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
+  private cam = new THREE.PerspectiveCamera(CAM_FOV, 1, 0.1, 50);
   private sun = new THREE.DirectionalLight();
   private hemi = new THREE.HemisphereLight();
   private pillar: THREE.InstancedMesh;
@@ -117,6 +118,8 @@ export class PreviewView {
   private fieldPose: FieldPose;
   private fieldProjection = new THREE.Vector4(TULIP_AXIS_X, TULIP_AXIS_Z, 0, 0);
   private theme: Theme | null = null;
+  /** Largura da peça mostrada (`pileSpread`), medida uma vez por peça. */
+  private spread = 0;
   private angle = 0;
   private drop = 0;
   /** Quadros até montar a peça da vez que `set` pediu (0 = a que está à mostra já é ela). */
@@ -165,8 +168,8 @@ export class PreviewView {
     } else mat.colorNode = attribute('iColor', 'vec3');
     this.pillar = new KitMesh(instGeometry(slab, 40), mat, 40);
     this.scene.add(this.pillar);
-    this.cam.position.set(0, 3.2, 4.4);
-    this.cam.lookAt(0, -0.55, 0);
+    this.cam.position.set(CAM_AT.x, CAM_AT.y, CAM_AT.z);
+    this.cam.lookAt(CAM_TO.x, CAM_TO.y, CAM_TO.z);
   }
 
   /** A luz do tema, levada pela hora: de dia a dele; ao luar mais fria e fraca; na hora dourada com um toque quente. */
@@ -265,6 +268,7 @@ export class PreviewView {
   private swap() {
     this.tile?.dispose();
     this.tile = new LiveTile(this.def!, this.build!(this.fieldPose), '', this.lib, false);
+    this.spread = pileSpread(this.tile.build.pos);
     this.scene.add(this.tile.group);
     this.projectField();
     this.drop = 0.6;
@@ -290,6 +294,7 @@ export class PreviewView {
     if (this.tile && def && this.build) {
       const old = this.tile;
       this.tile = new LiveTile(def, this.build(pose), '', this.lib, false);
+      this.spread = pileSpread(this.tile.build.pos);
       this.tile.group.position.copy(old.group.position);
       this.tile.inner.rotation.copy(old.inner.rotation);
       old.dispose();
@@ -341,7 +346,10 @@ export class PreviewView {
     }
     const tile = this.tile;
     this.drop = Math.max(0, this.drop - dt * 2.4);
-    tile.group.position.y = this.drop * this.drop * 2.5 + Math.sin(this.time * 1.6) * 0.02;
+    const fit = pileScale(this.spread, this.cam.aspect);
+    tile.group.scale.setScalar(fit);
+    // Encolhida, a peça desce o que o pé dela subiu, para continuar assentada na pilha.
+    tile.group.position.y = this.drop * this.drop * 2.5 + Math.sin(this.time * 1.6) * 0.02 - (1 - fit) * TILE_T;
     tile.inner.rotation.y += (-this.angle - tile.inner.rotation.y) * (1 - Math.exp(-dt * 16));
     // A pilha segue a hora só de leve (`light`): é informação de jogo e a peça da vez tem de se distinguir de noite como de dia.
     // O que é da noite do tabuleiro (janelas, lampiões, reflexos) continua desligado nela.
