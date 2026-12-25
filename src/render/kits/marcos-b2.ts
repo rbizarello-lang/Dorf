@@ -290,21 +290,30 @@ function jinja(o: Oficina) {
   }
 }
 
-// Pombal provençal (pigeonnier): torre de pedra de uma água, fiada de ninhos e um cipreste ao lado.
+// Pombal de torre do campo provençal (pigeonnier com telhado de uma água, séculos XVII a XIX): torre quadrada de pedra,
+// mais alta que larga, com base em talude; a faixa de azulejo vidrado (a "randière") sob uma pedra saliente impede os ratos
+// de subir; acima dela, a grade de voo com o poleiro. A água do telhado cai para a frente (o sol) entre paredes mais altas,
+// escalonadas, que a abrigam do mistral, com génoise no beiral e pinhas vidradas no alto (inventários regionais de Provença).
 function pigeonnier(o: Oficina) {
-  const { near, rect, lathe, post, rod, arch, window, door, skin } = o;
-  const x = -0.61;
-  rect(x, 0, 0, 4.61, 4.53, 5.94, stone);
-  // Cobertura de uma água. A fiada superior abriga os ninhos.
+  const { near, rect, lathe, post, rod, arch, window, door, skin, taper } = o;
+  const x = -0.5;
+  const a = 1.75; // meia largura
+  const b = 1.7; // meia profundidade
+  taper(x, 0, [[0, 2 * a + 0.5, 2 * b + 0.5], [1.0, 2 * a, 2 * b]], 'a8946e');
+  rect(x, 0, 1.0, 2 * a, 2 * b, 5.6, stone);
+  // Randière: azulejo vidrado em volta, a pedra de pouso por cima.
+  rect(x, 0, 4.3, 2 * a + 0.2, 2 * b + 0.2, 0.46, teal);
+  if (near) rect(x, 0, 4.76, 2 * a + 0.46, 2 * b + 0.46, 0.16, cream);
+  // Água do telhado, a parede do fundo e as duas de lado, escalonadas.
   skin(
     [-1, 1].map((u) =>
       (
         [
-          [-2.262, 5.93],
-          [2.262, 5.93],
-          [2.262, 7.92],
+          [-b, 6.59],
+          [b - 0.3, 6.59],
+          [b - 0.3, 7.85],
         ] as [number, number][]
-      ).map(([y, z]): [number, number, number] => [x + u * 2.303, y, z]),
+      ).map(([y, z]): [number, number, number] => [x + u * (a - 0.3), y, z]),
     ),
     stone,
   );
@@ -312,44 +321,99 @@ function pigeonnier(o: Oficina) {
     [-1, 1].map((u) =>
       (
         [
-          [-2.61, 5.81],
-          [2.56, 8.02],
-          [2.56, 8.27],
-          [-2.61, 6.06],
+          [-b - 0.45, 6.45],
+          [b - 0.3, 7.83],
+          [b - 0.3, 8.04],
+          [-b - 0.45, 6.66],
         ] as [number, number][]
-      ).map(([y, z]): [number, number, number] => [x + u * 2.63, y, z]),
+      ).map(([y, z]): [number, number, number] => [x + u * (a - 0.28), y, z]),
     ),
     tile,
   );
-  rect(x, 0, 3.12, 4.88, 4.76, 0.37, teal);
+  rect(x, b - 0.16, 6.6, 2 * a, 0.32, 2.0, stone);
+  if (near) rect(x, b - 0.16, 8.6, 2 * a + 0.2, 0.52, 0.18, tile);
+  for (const s of [-1, 1]) {
+    const X = x + s * (a - 0.16);
+    if (near) {
+      [7.5, 8.05, 8.6].forEach((top, j) => {
+        const y = -b + ((j + 0.5) * 2 * b) / 3;
+        rect(X, y, 6.6, 0.32, (2 * b) / 3, top - 6.6, stone);
+        rect(X, y - 0.04, top, 0.52, (2 * b) / 3 + 0.08, 0.18, tile);
+      });
+    } else {
+      skin(
+        [-1, 1].map((u) =>
+          (
+            [
+              [-b, 6.6],
+              [b, 6.6],
+              [b, 8.7],
+              [-b, 7.45],
+            ] as [number, number][]
+          ).map(([y, z]): [number, number, number] => [X + u * 0.2, y, z]),
+        ),
+        stone,
+      );
+    }
+    // Pinhas vidradas nos cantos do fundo.
+    if (near) lathe(X, b - 0.16, [[8.78, 0.09], [8.92, 0.2], [9.08, 0.15], [9.4, 0]], teal, 6);
+    else rect(X, b - 0.16, 8.78, 0.22, 0.22, 0.62, teal);
+  }
+  // O fundo é o que a vista de abertura mostra: tem a sua grade de voo menor, para a torre não ler como caixa.
+  rect(x, b + 0.06, 5.02, 1.7, 0.16, 1.1, cream);
   if (near) {
-    rect(x, 2.27, 5.87, 4.69, 0.18, 0.16, cream);
-    for (const s of [-1, 1]) {
-      for (let j = 0; j < 5; j++) rect(x + 2.17 * s, 2.17, 0.28 + 1.16 * j, 0.36, 0.35, 0.42, cream, 0.08);
-    }
-    window(x, 2.25, 4.06, 0.51, 1.06, cream, pi);
-  }
-  rect(x, -2.5, 4.19, 4.19, 0.84, 0.22, cream);
-  door(x, -2.257, 0.12, 1.27, 2.42, cream);
+    for (const u of [-0.5, 0, 0.5]) arch(x + u, b + 0.12, 5.3, 0.15, 0.55, ink, pi);
+    rect(x, b + 0.14, 5.02, 1.9, 0.32, 0.1, tile);
+    rect(x, b + 0.02, 7.55, 2 * a, 0.14, 0.14, cream);
+    rect(x, b + 0.05, 7.69, 2 * a, 0.2, 0.09, tile);
+    window(x, b + 0.01, 2.3, 0.36, 1.05, cream, pi);
+  } else rect(x, b + 0.16, 5.22, 1.25, 0.08, 0.66, ink);
+  // Grade de voo: a placa de pedra clara com os buracos em arco.
+  rect(x, -b - 0.06, 5.02, 2.3, 0.16, 1.26, cream);
   if (near) {
-    for (let t = 0; t < 12; t++) {
-      const X = x - 2.53 + 0.46 * t;
-      rod([X, -2.64, 6.07], [X, 2.57, 8.31], 0.125, 'ce6336', null, 6);
+    [[-0.75, -0.25, 0.25, 0.75], [-0.5, 0, 0.5]].forEach((xs, j) => {
+      for (const u of xs) arch(x + u, -b - 0.12, 5.12 + j * 0.66, 0.12, 0.32, ink);
+    });
+    rect(x, -b - 0.2, 5.6, 2.46, 0.4, 0.09, cream);
+    rect(x, -b - 0.12, 6.28, 2.5, 0.34, 0.11, tile);
+    // Génoise: duas fiadas de telha em balanço sob o beiral.
+    [6.42, 6.54].forEach((z, k) => {
+      rect(x, -b - 0.06 - 0.07 * k, z, 2 * a - 0.6, 0.14 + 0.12 * k, 0.05, cream);
+      for (let i = 0; i < 8; i++) rect(x - 1.19 + 0.34 * i + 0.08 * k, -b - 0.08 - 0.1 * k, z + 0.05, 0.19, 0.2 + 0.14 * k, 0.07, 'ce6336');
+    });
+    // Canais da telha.
+    for (let t = 0; t < 8; t++) {
+      const X = x - 1.26 + 0.36 * t;
+      rod([X, -b - 0.47, 6.71], [X, b - 0.32, 8.08], 0.09, 'ce6336', null, 4);
     }
-    for (const z of [3.09, 3.51]) rect(x, 0, z, 4.91, 4.79, 0.091, cream);
-    for (const s of [-1, 1]) {
-      for (let j = 0; j < 7; j++) rect(x + 2.18 * s, -2.198, 0.29 + 0.77 * j, 0.39, 0.271, 0.43, cream, 0.04);
-      rod([x + 1.57 * s, -2.21, 3.65], [x + 1.57 * s, -2.79, 4.19], 0.124, oak);
-      window(x + s * 2.293, 0, 1.02, 0.36, 1.45, cream, (s * pi) / 2);
+    // Cunhais alternados e pedras à vista no reboco gasto.
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        for (let j = 0; j < 8; j++) {
+          if (4.2 < 1.08 + 0.69 * j && 1.08 + 0.69 * j < 4.9) continue;
+          const w = j % 2 === 0 ? 0.62 : 0.36;
+          const d = j % 2 === 0 ? 0.36 : 0.62;
+          rect(x + sx * (a + 0.02 - w / 2), sy * (b + 0.02 - d / 2), 1.08 + 0.69 * j, w, d, 0.42, cream);
+        }
+      }
     }
+    for (const [u, z, w] of [[-0.9, 1.6, 0.5], [0.75, 2.35, 0.38], [-0.72, 3.5, 0.36], [0.95, 3.85, 0.46], [0.62, 1.2, 0.42]]) {
+      rect(x + u, -b - 0.01, z, w, 0.07, 0.24, 'bd9f74');
+      rect(x + u * 0.8, b + 0.01, z + 0.3, w, 0.07, 0.24, 'bd9f74');
+      for (const s of [-1, 1]) rect(x + s * (a + 0.01), u, z + 0.15 * s, 0.07, w, 0.24, 'bd9f74');
+    }
+    // Frestas: sobre a porta e dos lados.
+    window(x, -b - 0.01, 2.85, 0.3, 0.9, cream);
+    door(x, -b - 0.01, 0.12, 0.82, 1.7, cream);
+  } else {
+    rect(x, -b - 0.16, 5.25, 1.6, 0.08, 0.7, ink);
+    door(x, -b - 0.2, 0.12, 0.82, 1.7, cream);
   }
-  for (let i = -2; i < 3; i++) {
-    for (let j = 0; j < (near ? 2 : 1); j++) {
-      if (near) arch(x + i * 0.72, -2.249, 4.52 + j * 0.61, 0.175, 0.41, ink);
-      else rect(x + i * 0.72, -2.29, 4.75, 0.34, 0.13, 0.49, ink);
-    }
+  for (const s of [-1, 1]) {
+    if (near) window(x + s * (a + 0.01), 0, 2.2, 0.28, 1.0, cream, (s * pi) / 2);
+    window(x + s * (a + 0.01), 0, 5.2, 0.4, 0.75, cream, (s * pi) / 2);
   }
-  rect(x, -2.5, 2.08, 0.52, 0.19, 0.26, glow);
+  rect(x, -b - 0.18, near ? 2.95 : 2.6, 0.18, 0.08, 0.5, glow);
   post(2.66, -1.32, 0, 1.6, 0.162, wood);
   lathe(
     2.66,

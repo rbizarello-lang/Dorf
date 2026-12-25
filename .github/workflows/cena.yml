@@ -1,6 +1,6 @@
 # Teste de cena (`npm run scene`, scripts/scene-sync.mjs): a cena montada jogada a jogada (peça que cai, vizinhas refeitas
 # no lugar, fila da Paisagem viva) tem de sair igual à reconstrução integral, peça por peça, e de novo depois da recarga e do
-# desfazer. Leva ~50 min por software, então fica fora do `check` do ci.yml, que segura o merge: roda em três fatias paralelas
+# desfazer. Leva ~70 min por software, então fica fora do `check` do ci.yml, que segura o merge: roda em quatro fatias paralelas
 # (`SCENE_SHARD`) nos pull requests que mexem no jogo e em todo push na main. Vermelho aqui é defeito de verdade: o revisor
 # (D2 no AGENTS.md) olha este resultado junto com o `check`. Ponto 6 da auditoria (dezembro de 2026).
 name: Cena
@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2]
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,4 +49,4 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - run: npm run scene
         env:
-          SCENE_SHARD: ${{ matrix.shard }}/3
+          SCENE_SHARD: ${{ matrix.shard }}/4

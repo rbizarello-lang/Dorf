@@ -119,8 +119,10 @@ for (const t of tuned) {
 let tiles = 0, groves = 0, strays = 0, grovesTrees = 0, tallest = 0, added = 0, wettest = -1;
 for (const theme of runs('temas') ? serras.filter(mine) : []) {
   // 1. Os campos no valor padrão não mudam nada: a peça sai igual à do tema sem eles.
-  const bare = withRelief(theme, { peaks: undefined, knoll: undefined });
-  const dflt = withRelief(theme, { peaks: 0.55, knoll: { tall: 1, trees: 0 } });
+  const bare = withRelief(theme, { peaks: undefined, knoll: undefined, peaksOutOfTown: undefined });
+  const town = withRelief(bare, { peaksOutOfTown: true });
+  let traded = 0;
+  const dflt = withRelief(theme, { peaksOutOfTown: false, peaks: 0.55, knoll: { tall: 1, trees: 0 } });
   // 2. O corte entre serra e morro: o mesmo relevo, no mesmo lugar e giro, em qualquer corte.
   const allHill = withRelief(bare, { peaks: 0 }), allPeak = withRelief(bare, { peaks: 1 }), few = withRelief(bare, { peaks: 0.2 });
   // 3. O morro alto e o arvoredo.
@@ -144,6 +146,12 @@ for (const theme of runs('temas') ? serras.filter(mine) : []) {
       if (ra?.kind === 'hill') ok(!!rf && rf.kind === 'hill' && rf.x === ra.x && rf.z === ra.z && rf.ry === ra.ry && rf.sy === ra.sy, `${theme.id}: o morro do corte padrão não muda no corte menor (${seed})`);
       // E a serra que fica no corte menor é a mesma do corte padrão.
       if (rf?.kind === 'peak') ok(!!ra && ra.kind === 'peak' && rf.x === ra.x && rf.z === ra.z && rf.ry === ra.ry && rf.sy === ra.sy, `${theme.id}: a serra do corte menor é a do corte padrão (${seed})`);
+      // `peaksOutOfTown`: a peça com vila perde a serra (e não ganha morro no lugar); todo o resto sai igual.
+      if (seed <= 80) {
+        const tb = buildTile(edges, seed, town, base);
+        if (edges.includes(V) && ra?.kind === 'peak') (traded++, ok(!reliefOf(tb), `${theme.id}: vila sem serra nem morro no lugar (${seed})`));
+        else ok(same(a.pos, tb.pos) && sig(a) === sig(tb), `${theme.id}: peaksOutOfTown só tira a serra da vila (${seed})`);
+      }
       anyA += ra ? 1 : 0;
       anyH += rh ? 1 : 0;
       anyP += rp ? 1 : 0;
@@ -205,6 +213,7 @@ for (const theme of runs('temas') ? serras.filter(mine) : []) {
   ok(Math.abs(peaksFew / hadFew - 0.2) < 0.09, `${theme.id}: corte 0,2 dá ~20% de serras (${((peaksFew / hadFew) * 100).toFixed(0)}%)`);
     // O morro cabe onde a serra não cabia (pegada menor): o corte menor nunca deixa o relevo mais raro, e só morros é o teto.
   ok(anyH >= hadFew && hadFew >= anyA && anyA >= anyP, `${theme.id}: quanto menos serra, mais peças com relevo (${anyP} só serras, ${anyA} no padrão, ${hadFew} no corte 0,2, ${anyH} só morros)`);
+  ok(traded >= 5, `${theme.id}: a serra saiu da vila em ${traded} peças`);
   grew.push(`${theme.id} ${anyA}→${hadFew}`);
 }
 if (runs('temas')) {
