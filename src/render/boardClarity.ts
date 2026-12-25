@@ -55,3 +55,7 @@ export const townTrade = townDay && on('vida', 'leva2');
 export const easyGait = townTrade && on('vida', 'leva3');
 /** Vida legível na vista de jogo: de longe, roupa mais viva, barcos e aves maiores e poeira atrás das filas. `?vida=leva4` fica sem isso. */
 export const clearLife = easyGait && on('vida', 'leva4');
+/** A ferrovia que chega nas eras avançadas (`Theme.railway`). `?trilho=base` ou `#trilho=base` deixa só as estradas. */
+export const ironRoads = figures && on('trilho');
+/** `?trilho=cedo`: a ferrovia chega já na primeira era, com duas peças (capturas e o teste de cena; numa partida curta ela é rara). */
+export const earlyRails = typeof window !== 'undefined' && !on('trilho', 'cedo');

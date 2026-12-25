@@ -88,6 +88,7 @@ export interface DebugWindow {
   __barca?: (i?: number, zoom?: number) => { x: number; z: number; hx: number; hz: number; phase: string; tiles: number } | null;
   __carro?: (i?: number, zoom?: number) => { x: number; z: number; wait: number } | null;
   __tropa?: (i?: number, zoom?: number) => { x: number; z: number; n: number; wait: number } | null;
+  __trem?: (i?: number, zoom?: number, seconds?: number) => { x: number; z: number; heading: number; vis: number; n: number } | null;
   __cortejo?: (zoom?: number, seconds?: number) => { x: number; z: number; s: number; total: number; phase: string } | null;
   __oficio?: (what?: string, i?: number, zoom?: number) => { x: number; z: number; n: number } | null;
   __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; heading: number; resting: boolean; fete: boolean; formed: boolean } | null;
@@ -739,6 +740,17 @@ export function installDebugHooks(ctx: DebugCtx) {
     }
     return o && { x: o.x, z: o.z, n: o.at.length, wait: o.wait };
   };
+  // Centraliza a câmera no i-ésimo trem da ferrovia que chegou (`Theme.railway`); `seconds` adianta antes a vida.
+  dbg.__trem = (i = 0, zoom, seconds = 0) => {
+    for (let t = 0; t < seconds; t += 0.05) world.life.update(0.05, world.rig.dist);
+    const o = world.life.trainPos(i);
+    if (o && zoom) {
+      world.rig.goal.set(o.x, 0, o.z);
+      world.rig.target.copy(world.rig.goal);
+      world.rig.dist = world.rig.goalDist = zoom;
+    }
+    return o;
+  };
   // Centraliza a câmera no cortejo do tema; `seconds` adianta só ele.
   dbg.__cortejo = (zoom, seconds = 0) => {
     const { parade } = world.life;
@@ -958,6 +970,7 @@ export function installDebugHooks(ctx: DebugCtx) {
     era: ctx.game.board.era,
     sitesFound: ctx.game.board.sites.filter((s) => s.found).length,
     ports: ctx.game.board.ports.length,
+    rails: world.railCount(),
   });
   // Árvores de perto (nível 0 das árvores de miniatura): quantas estão emprestadas ao lote de perto agora.
   dbg.__arvores = () => world.closeStats();

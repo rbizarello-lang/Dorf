@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { selectHerdDetail } from './kits/dairyCow';
 import { selectDetail } from './kits/figura';
+import { TRAINS } from './kits/trens';
 import { ROLL, TOW_HITCH, TRAIN, vehicleScale } from './kits/veiculos';
 import { TOW_MAST } from './kits/barcos';
 import { packPose } from './materials';
-import { clearLife, easyGait, figures, livelyBoard, townDay, townTrade } from './boardClarity';
+import { clearLife, easyGait, figures, ironRoads, livelyBoard, townDay, townTrade } from './boardClarity';
 import { AR } from './front';
 import { retire } from './retire';
 import { widen } from './updateRange';
@@ -14,7 +15,7 @@ import { DIRS, edgeMid, hexToWorld, hkey, INR, opposite, worldToHex } from '../c
 import { outIn, type DayPhase } from '../core/eggs';
 import { isMarket, networks } from '../core/routes';
 import { T } from '../core/tiles';
-import type { MigrantKit, SkyBirdKit, Theme } from '../themes/types';
+import type { MigrantKit, SkyBirdKit, Theme, TrainStyle } from '../themes/types';
 import { KitMesh } from './kitMesh';
 import { FIGURE, instGeometry, setInstColor, type Lib } from './lib';
 import { WAKES, WAKE_K, WAKE_MAX, WAKE_N } from './materials';
@@ -104,7 +105,8 @@ const ON_FOOT = new Set(['folk:walk', 'folk:sack', 'folk:basket', 'folk:watch', 
 const SWAY = { roll: 0.05, lean: 0.07, idle: 0.045 };
 /** O relógio da vida neste quadro, para o balanço de quem está parado. */
 let gaitTime = 0;
-const gaitOf = (key: string, vehicle: string): Gait | undefined => {
+const gaitOf = (key: string, vehicle: string, iron?: TrainStyle): Gait | undefined => {
+  if (iron && key.startsWith('train:')) return { radius: key === 'train:head' ? TRAINS[iron].roll : TRAINS[iron].coach };
   if (easyGait && ON_FOOT.has(key)) return AFOOT;
   if (key === 'animal' || key === 'tow:horse' || key.startsWith('drove:') || key.startsWith('fete:') || key.startsWith('fauna:') || key.startsWith('folk:') || key === 'scout' || key === 'egg:folk') return WALK;
   if (key === 'yard:hen' || key === 'yard:dog' || key === 'wade:heron') return { stride: 0.03, swing: 0.6 };
@@ -434,6 +436,8 @@ const TIP = 0.86;
 const LANE = { boat: 0.036, cart: 0.022, drove: 0.044, tow: 0.085 }, GAP = { boat: 0.26, cart: 0.24, train: 0.5 };
 /** Do meio de quem puxa até a frente dele (a junta de bois, a mais comprida), e do meio do último carro até a traseira: o que a distância entre dois comboios desconta. */
 const NOSE = 0.12, STERN = 0.045;
+/** O trem da ferrovia que chega (`Theme.railway`): o passo dele e os três lotes. */
+const IRON_SPEED = 0.3, IRON_PARTS = ['train:head', 'train:car', 'train:load'] as const;
 /** Bicho que o pastor leva, na ordem de preferência; sem nenhum destes, o do pasto do tema. */
 const DRIVEN = ['sheep', 'goat', 'ox'] as const;
 
@@ -530,6 +534,11 @@ interface Mover {
   jz: number;
   /** Segundos atrás de alguém parado: passado um tanto, segue assim mesmo. */
   held: number;
+  /** O trem da ferrovia que chegou (`Theme.railway`), e não o veículo do tema. */
+  iron?: boolean;
+  /** Quanto já apareceu (0 a 1; ausente = inteiro). `leaving` = a estrada dele virou trilho, e ele some. */
+  vis?: number;
+  leaving?: boolean;
   /**
    * Tropa (`Theme.drove`): o pelo de cada mula que ela pode ter, quantas a estrada comporta (`most`) e quantas já entraram na fila (`long`,
    * que cresce aos poucos), onde cada um está agora (da frente para trás), o quanto cada mula e a tropa inteira já apareceram e o tamanho
@@ -838,7 +847,7 @@ export class Life {
     this.town = livelyBoard
       ? new Town({
           get warp() { return life.warp; },
-          get roadY() { return ROAD_Y[life.theme.road]; },
+          roadY: (rails) => ROAD_Y[rails && life.theme.road !== 'maglev' ? 'rail' : life.theme.road],
           levelOf: (q, r) => this.levelOf(q, r),
           lift: (x, z) => this.roadLift(x, z),
           low: (x, z) => this.roadLiftBase(x, z),
@@ -958,7 +967,7 @@ export class Life {
     if (!p) {
       const geo = this.lib.geo(key);
       if (!geo) return null;
-      p = new AnimPool(geo, this.lib.material(key), this.root, 32, shadows, gaitOf(key, this.theme?.vehicle));
+      p = new AnimPool(geo, this.lib.material(key), this.root, 32, shadows, gaitOf(key, this.theme?.vehicle, this.theme?.railway?.train));
       this.pools.set(key, p);
     }
     return p;
@@ -1081,6 +1090,11 @@ export class Life {
     if (this.town && townTrade && th.drove) {
       for (const net of networks(board, T.Rail).filter((n) => n.length >= DROVE.net).sort((a, b) => b.length - a.length)) {
         const droves = this.movers.filter((m) => m.drove && !m.drove.leaving), here = droves.filter((m) => net.includes(m.tile));
+        // Onde o trilho chegou não anda mais tropa.
+        if (net.some((p) => this.onIron(p))) {
+          for (const m of here) m.drove!.leaving = true;
+          continue;
+        }
         // Duas estradas se juntaram: fica a tropa mais comprida.
         const stay = here.sort((a, b) => b.drove!.long - a.drove!.long)[0];
         for (const m of here) if (m !== stay) m.drove!.leaving = true;
@@ -1093,11 +1107,18 @@ export class Life {
         // Detalhes vivos (onda V): a via de duas peças já tem a sua carroça (ou o seu trem), e a rede longa ganha uma a cada 6 peças,
         // até 3. Antes eram 3 peças para a primeira e 10 para a segunda: com 45 peças quase nenhum tabuleiro tinha veículo andando.
         if (net.length < 2) continue;
-        const keys = new Set(net.map((p) => p.key));
-        const have = this.movers.filter((m) => !m.boat && !m.folk && !m.drove && keys.has(m.tile.key)).length;
+        const keys = new Set(net.map((p) => p.key)), laid = net.filter((p) => this.onIron(p)).length, iron = laid > 0;
+        const here = this.movers.filter((m) => !m.boat && !m.folk && !m.drove && !m.leaving && keys.has(m.tile.key));
+        // A ferrovia chegou: a carroça e o carro de boi saem dela, e o trem só entra com o trilho inteiro assentado.
+        if (iron) for (const m of here) if (!m.iron) (m.leaving = true), (m.vis ??= 1);
+        if (iron && laid < net.length) continue;
+        const have = here.filter((m) => !!m.iron === iron).length;
         // O trem não tem como dar passagem a outro: numa rede curta anda um só.
-        const want = Math.min(3, 1 + Math.floor(net.length / (this.town && this.onRails() ? 14 : 6)));
-        for (let k = have; k < want && this.movers.filter((m) => !m.boat && !m.folk && !m.drove).length < carsCap; k++) this.spawn(net, false);
+        const want = Math.min(3, 1 + Math.floor(net.length / (this.town && (iron || this.onRails()) ? 14 : 6)));
+        for (let k = have; k < want && this.movers.filter((m) => !m.boat && !m.folk && !m.drove && !m.leaving).length < carsCap; k++) {
+          const m = this.spawn(net, false);
+          if (iron) (m.iron = true), (m.speed = IRON_SPEED), (m.side = 0), (m.vis = 0);
+        }
       }
     }
     if (th.towboat) this.tow?.sync(board);
@@ -1367,7 +1388,7 @@ export class Life {
     this.pathPos(m, Math.min(m.t + 0.02, 1), ahead);
     if (Math.hypot(ahead.x - pos.x, ahead.z - pos.z) > 1e-5) m.aim = Math.atan2(ahead.z - pos.z, ahead.x - pos.x);
     // Com destino, o casco e a carroça giram devagar para o rumo da via; o trem segue o trilho.
-    if (this.town && (m.boat || !this.onRails())) {
+    if (this.town && (m.boat || !this.onRails(m))) {
       // Na meia-volta ele cruza a via em arco, para o lado da mão nova, e não muda de lado no meio do giro.
       const off = angleDiff(m.heading, m.aim), way = Math.abs(off) > 2.4 && !m.boat ? ((Math.abs(m.spin ?? 0) > 0.05 ? m.spin! : m.side) < 0 ? -Math.abs(off) : Math.abs(off)) : off, most = m.boat ? 0.9 : 1.15;
       spinTo(m, THREE.MathUtils.clamp(way * (m.boat ? 1.5 : 2.4), -most, most), dt);
@@ -1390,8 +1411,21 @@ export class Life {
     if (m.trail.length > most) m.trail.length = most;
   }
 
-  private onRails() {
-    return this.theme.vehicle === 'steam' || this.theme.vehicle === 'maglev';
+  /** Anda sobre trilho: o veículo do tema de trem (sem `m`, a pergunta é do tema) ou o trem da ferrovia que chegou. */
+  private onRails(m?: Mover) {
+    return !!m?.iron || this.theme.vehicle === 'steam' || this.theme.vehicle === 'maglev';
+  }
+  /** O trem da ferrovia que chegou no tema (`Theme.railway`). */
+  private get ironTrain() {
+    const { railway } = this.theme;
+    return railway && ironRoads ? TRAINS[railway.train] : undefined;
+  }
+  /** Tamanho de quem anda pela estrada neste quadro e quanto o comboio dele se estende atrás de quem puxa, no tamanho de perto. */
+  private sizeOf(m: Mover) {
+    return m.iron ? this.ironSize : this.cartSize;
+  }
+  private tailOf(m: Mover) {
+    return m.iron ? this.ironTail : this.cartTail;
   }
 
   /** Viagem de quem vai sair de `tile` pela borda `exit`: as saídas depois dela, até o destino; null = por ali não se passa. */
@@ -1447,6 +1481,10 @@ export class Life {
   /** Tamanho do veículo do tema neste quadro (`grow`) e quanto o comboio dele se estende atrás de quem puxa, no tamanho de perto. */
   private cartSize = 1;
   private cartTail = 0;
+  private ironSize = 1;
+  private ironTail = 0;
+  /** A peça já é de trilho (`Theme.railway`): quem sabe é o `World`, que a desenhou. */
+  onIron: (p: Placed) => boolean = () => false;
 
   /** Quem ocupa a estrada, corpo a corpo, para a gente dar passagem (`Town.makeWay`): cada figura das filas, quem puxa e o que vem atrás. */
   private convoys(): Convoy[] {
@@ -1456,9 +1494,9 @@ export class Life {
       // No meio da meia-volta ele mal avança, mas varre a estrada: ninguém passa pelo vão.
       const moving = m.pace > 0.1 || Math.abs(m.spin ?? 0) > 0.2;
       if (m.drove) for (const { x, z, heading } of m.drove.at) out.push({ x, z, heading, half: 0.03 * m.drove.size, size: m.drove.size, moving });
-      else for (let d = 0; d <= this.cartTail; d += 0.1) {
-        const p = d ? trailAt(m, d * this.cartSize) : m;
-        if (p) out.push({ x: p.x, z: p.z, heading: p.heading, half: 0.034 * this.cartSize, size: this.cartSize, moving });
+      else for (let d = 0, size = this.sizeOf(m); d <= this.tailOf(m); d += 0.1) {
+        const p = d ? trailAt(m, d * size) : m;
+        if (p) out.push({ x: p.x, z: p.z, heading: p.heading, half: 0.034 * size, size, moving });
       }
     }
     return out;
@@ -1466,16 +1504,16 @@ export class Life {
 
   /** Um passo de barco ou de veículo com destino: para, espera a vez, guarda distância de quem vai à frente e faz a volta devagar. */
   private drive(m: Mover, dt: number) {
-    const train = !m.boat && this.onRails();
+    const train = !m.boat && this.onRails(m), size = this.sizeOf(m);
     // Quem vai à frente, no mesmo sentido e perto demais, segura o passo.
     let clear = 1;
     if (m.wait <= 0) {
-      const gap = m.boat ? GAP.boat : train ? GAP.train : GAP.cart, nose = 0.04 + (m.drove ? 0.06 * m.drove.size : NOSE * this.cartSize), cx = Math.cos(m.aim), cz = Math.sin(m.aim);
+      const gap = m.boat ? GAP.boat : train ? GAP.train : GAP.cart, nose = 0.04 + (m.drove ? 0.06 * m.drove.size : NOSE * size), cx = Math.cos(m.aim), cz = Math.sin(m.aim);
       for (const o of this.movers) {
         if (o === m || o.boat !== m.boat) continue;
         const dx = o.x - m.x, dz = o.z - m.z, d = Math.hypot(dx, dz);
         // O comboio da frente é comprido, e mais ainda de longe: quem vem atrás para antes da traseira, não do meio de quem puxa.
-        const room = m.boat || o.drove || !easyGait ? gap : Math.max(gap, (this.cartTail * this.cartSize + nose) / 0.6);
+        const room = m.boat || o.drove || !easyGait ? gap : Math.max(gap, (this.tailOf(o) * this.sizeOf(o) + nose) / 0.6);
         if (d > room || dx * cx + dz * cz < d * 0.6 || Math.cos(o.aim - m.aim) < 0.2) continue;
         // Os dois nasceram no mesmo ponto: só um espera.
         if (d < 1e-3 && this.movers.indexOf(o) > this.movers.indexOf(m)) continue;
@@ -1519,7 +1557,7 @@ export class Life {
         while (m.t >= 1 && guard++ < 4) this.advance(m);
       }
     }
-    let lane = train ? 0 : m.boat ? LANE.boat : m.drove ? LANE.drove : LANE.cart * (easyGait ? Math.min(1.6, this.cartSize) : 1);
+    let lane = train ? 0 : m.boat ? LANE.boat : m.drove ? LANE.drove : LANE.cart * (easyGait ? Math.min(1.6, size) : 1);
     // Perto da barca puxada a cavalo, o barco passa pelo lado da água: a corda está do outro.
     const by = m.boat ? this.tow?.near(m.x, m.z, 0.7) : null;
     if (by) {
@@ -2312,7 +2350,7 @@ export class Life {
       const a = parade.at(parade.now, parade.now.s - back);
       if (a.vis > 0.5) seek(a.x, a.y + 0.05, a.z, () => 'o cortejo da barca sagrada', () => (parade.now ? spot.copy(this.paradePos()!) : null));
     }
-    for (const m of this.movers) if (!m.folk) for (const { x, z } of m.drove?.at ?? [m]) seek(x, this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP + 0.04, z, () => (m.boat ? 'o barco' : m.drove ? DROVES[this.theme.drove!.kind].name : cart), () => (this.movers.includes(m) ? spot.set(m.x, 0, m.z) : null));
+    for (const m of this.movers) if (!m.folk) for (const { x, z } of m.drove?.at ?? [m]) seek(x, this.levelOf(m.tile.q, m.tile.r) * LEVEL_STEP + 0.04, z, () => (m.boat ? 'o barco' : m.drove ? DROVES[this.theme.drove!.kind].name : m.iron ? 'o trem' : cart), () => (this.movers.includes(m) ? spot.set(m.x, 0, m.z) : null));
     return best;
   }
 
@@ -2360,6 +2398,14 @@ export class Life {
     if (!at?.length) return null;
     const { x, z } = at[at.length >> 1];
     return { x, z, wait: m.wait, side: m.side, key: m.tile.key, at };
+  }
+
+  /** Onde anda o i-ésimo trem da ferrovia que chegou, no meio do comboio, e quantos há (capturas: `window.__trem`). */
+  trainPos(i: number) {
+    const all = this.movers.filter((m) => m.iron), m = all[i];
+    if (!m) return null;
+    const p = trailAt(m, (this.ironTail * this.ironSize) / 2) ?? m;
+    return { x: p.x, z: p.z, heading: m.heading, vis: m.vis ?? 1, n: all.length };
   }
 
   /** Onde anda a i-ésima carroça, trenó ou trem do tema, ou null (capturas: `window.__carro`). */
@@ -2516,6 +2562,7 @@ export class Life {
       rigs?.commit(n);
       head?.commit(0);
       car?.commit(0);
+      for (const k of IRON_PARTS) this.pools.get(k)?.commit(0);
       this.pools.get('cargo')?.commit(0);
       this.pools.get('coin')?.commit(0);
       for (const k of DROVE_PARTS) this.pools.get(`drove:${k}`)?.commit(0);
@@ -2526,6 +2573,11 @@ export class Life {
     const ds = train ? this.grow(CART_GROW) : 1, cs = train ? this.grow(this.onRails() ? RAIL_GROW : th.drove && townTrade ? CART_GROW : WHEEL_GROW) : 1, bs = this.grow(BOAT_GROW);
     this.cartSize = cs;
     this.cartTail = train ? train[train.length - 1] + STERN * (this.onRails() ? 1.6 : 1) : 0;
+    // O trem da ferrovia que chegou anda no mesmo laço, com os lotes, as medidas e a altura do trilho.
+    const ironTrain = this.ironTrain, [ironHead, ironCar, ironLoad] = IRON_PARTS.map((k) => (ironTrain && this.movers.some((m) => m.iron) ? this.pool(k) : this.pools.get(k)));
+    const iron: [number, number, number] = [0, 0, 0];
+    this.ironSize = this.grow(RAIL_GROW);
+    this.ironTail = ironTrain ? ironTrain.cars[ironTrain.cars.length - 1] + STERN * 1.6 : 0;
     const cars = train ? train.length : th.vehicle === 'cart' || th.vehicle === 'sled' ? 1 : 2;
     const spacing = th.vehicle === 'steam' ? 0.078 : th.vehicle === 'maglev' ? 0.074 : th.vehicle === 'cart' ? 0.058 : th.vehicle === 'oxcart' ? 0.125 : th.vehicle === 'sled' ? 0.064 : 0.068;
     // Altura da carga sobre a origem do vagão: caçamba, teto do vagão, teto do maglev. A caravana e o trenó já levam a carga no kit.
@@ -2534,7 +2586,7 @@ export class Life {
     const last = train && th.vehicle === 'steam' ? train.length : 0;
     const cargo = train ? (last ? this.pool('cargo') : null) : lift ? this.pool('cargo') : null;
     const coin = this.pool('coin', false);
-    const roadY = ROAD_Y[th.road];
+    const themeY = ROAD_Y[th.road];
     let bi = 0, hi = 0, ci = 0, gi = 0, ni = 0;
     const droves: Record<DrovePart, number> = { lead: 0, packA: 0, packB: 0, rear: 0 };
     for (const m of this.movers) {
@@ -2555,6 +2607,8 @@ export class Life {
         }
       }
       this.ride(m, dt);
+      if (m.vis !== undefined) m.vis = Math.max(0, Math.min(1, m.vis + (m.leaving ? -dt : dt) / 1.5));
+      const rig = m.iron ? ironTrain : undefined, roadY = rig ? ROAD_Y.rail : themeY;
       if (m.flash) {
         m.flash = false;
         this.onTrade(m.x, m.z);
@@ -2586,23 +2640,26 @@ export class Life {
         m.coin -= dt;
         continue;
       }
-      const bounce = train ? 0 : th.vehicle === 'caravan' || th.vehicle === 'oxcart' || th.vehicle === 'sled' ? Math.abs(Math.sin(this.time * 7)) * 0.004 : 0;
+      const size = this.sizeOf(m), seen = size * smooth01(0, 1, m.vis ?? 1);
+      const bounce = train || rig ? 0 : th.vehicle === 'caravan' || th.vehicle === 'oxcart' || th.vehicle === 'sled' ? Math.abs(Math.sin(this.time * 7)) * 0.004 : 0;
       q4.setFromAxisAngle(UP, -m.heading);
-      m4.compose(v3.set(m.x, roadY + bounce + this.roadLift(m.x, m.z), m.z), q4, s3.setScalar(cs));
+      m4.compose(v3.set(m.x, roadY + bounce + this.roadLift(m.x, m.z), m.z), q4, s3.setScalar(seen));
       const pitch = this.roadPitch(m.x, m.z, m.heading);
       if (pitch) m4.multiply(m4b.makeRotationZ(pitch));
-      head?.set(hi++, m4, this.beast);
+      if (rig) ironHead?.set(iron[0]++, m4);
+      else head?.set(hi++, m4, this.beast);
       // A locomotiva a vapor solta fumaça enquanto anda (só de perto, como os aldeões: de longe o rolo é menor que um pixel).
-      if (th.vehicle === 'steam' && (this.fineNear || (easyGait && this.folkNear)) && m.wait <= 0) {
+      if ((rig || th.vehicle === 'steam') && !m.leaving && (this.fineNear || (easyGait && this.folkNear)) && m.wait <= 0) {
         m.puff = (m.puff ?? Math.random() * STEAM_PUFF) - dt;
         if (m.puff <= 0) {
           // De longe os rolos saem mais juntos e fazem um penacho: é ele que mostra o trem no meio da mata.
           m.puff = easyGait && !ROLLED ? STEAM_PUFF * (1 - 0.5 * smooth01(5, 14, this.near)) : STEAM_PUFF;
-          this.onSmoke(m.x + Math.cos(m.heading) * STEAM_X * cs, roadY + STEAM_Y * cs + this.roadLift(m.x, m.z), m.z + Math.sin(m.heading) * STEAM_X * cs, this.airy());
+          const [sx, sy] = rig?.stack ?? [STEAM_X, STEAM_Y];
+          this.onSmoke(m.x + Math.cos(m.heading) * sx * size, roadY + sy * size + this.roadLift(m.x, m.z), m.z + Math.sin(m.heading) * sx * size, this.airy());
         }
       }
       // A roda levanta poeira na estrada de terra: de longe é o rastro que mostra a carroça andando.
-      if (easyGait && !this.onRails() && m.wait <= 0 && m.pace > 0.4) {
+      if (easyGait && !this.onRails(m) && m.wait <= 0 && m.pace > 0.4) {
         m.puff = (m.puff ?? Math.random() * DUST_EVERY) - dt;
         if (m.puff <= 0) {
           m.puff = DUST_EVERY;
@@ -2611,14 +2668,19 @@ export class Life {
           if (this.wet(dx, dz) < 0.25) this.onDust(dx, roadY + this.roadLift(dx, dz), dz, this.airy() * 1.15);
         }
       }
-      for (let k = 1; k <= cars; k++) {
-        const far = train ? train[k - 1] * cs : spacing * k, p = this.onRails() ? trailAt(m, far) : this.follower(m, k - 1, far, dt);
+      for (let k = 1; k <= (rig?.cars.length ?? cars); k++) {
+        const far = rig ? rig.cars[k - 1] * size : train ? train[k - 1] * cs : spacing * k, p = this.onRails(m) ? trailAt(m, far) : this.follower(m, k - 1, far, dt);
         if (!p) break;
         q4.setFromAxisAngle(UP, -p.heading);
-        const b2 = train ? 0 : th.vehicle === 'caravan' || th.vehicle === 'oxcart' ? Math.abs(Math.sin(this.time * 7 + k)) * 0.004 : 0;
-        m4.compose(v3.set(p.x, roadY + b2 + this.roadLift(p.x, p.z), p.z), q4, s3.setScalar(cs));
+        const b2 = train || rig ? 0 : th.vehicle === 'caravan' || th.vehicle === 'oxcart' ? Math.abs(Math.sin(this.time * 7 + k)) * 0.004 : 0;
+        m4.compose(v3.set(p.x, roadY + b2 + this.roadLift(p.x, p.z), p.z), q4, s3.setScalar(seen));
         const cp = this.roadPitch(p.x, p.z, p.heading);
         if (cp) m4.multiply(m4b.makeRotationZ(cp));
+        if (rig) {
+          const goods = k === rig.cars.length;
+          (goods ? ironLoad : ironCar)?.set(iron[goods ? 2 : 1]++, m4);
+          continue;
+        }
         if (k === last) cargo?.set(gi++, m4);
         else car?.set(ci++, m4, this.beast);
         if (!train && cargo) {
@@ -2638,6 +2700,8 @@ export class Life {
     car?.commit(ci);
     cargo?.commit(gi);
     coin?.commit(ni);
+    [ironHead, ironCar, ironLoad].forEach((p, k) => p?.commit(iron[k]));
+    if (this.movers.some((m) => m.leaving && !m.vis)) this.movers = this.movers.filter((m) => !m.leaving || m.vis);
     if (this.theme.drove) {
       for (const k of DROVE_PARTS) this.pools.get(`drove:${k}`)?.commit(droves[k]);
       if (this.movers.some((m) => m.drove?.leaving && m.drove.vis <= 0)) this.movers = this.movers.filter((m) => !m.drove?.leaving || m.drove.vis > 0);
