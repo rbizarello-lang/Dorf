@@ -32,12 +32,12 @@ export const stackGrows = (rules: Pick<Rules, 'fixedStack' | 'infinite'>) => !ru
 /** " · +3 peças", " · +1 peça" ou nada. */
 export const tilesSuffix = (n: number) => (n > 0 ? ` · +${n} peça${n > 1 ? 's' : ''}` : '');
 
-/** O que um sítio rende, com as `tiles` que entram de verdade na pilha. */
+/** O que um sítio rende, com as `tiles` que entram de verdade na pilha (o tesouro só dá peças: onde a pilha não cresce, não rende). */
 export const siteText = (kind: SiteKind, tiles: number) => [
   SITE_REWARD[kind].points ? `+${SITE_REWARD[kind].points} pontos` : '',
   tiles > 0 ? `+${tiles} peça${tiles > 1 ? 's' : ''}` : '',
   kind === 'lookout' ? `próximas peças à vista por ${LOOKOUT_MOVES} jogadas` : '',
-].filter(Boolean).join(' · ');
+].filter(Boolean).join(' · ') || 'a pilha deste modo não recebe peças';
 
 export function placeNotes(res: PlaceResult, c: NoteContext): Note[] {
   const R = c.rules, grows = stackGrows(R);
@@ -66,7 +66,10 @@ export function placeNotes(res: PlaceResult, c: NoteContext): Note[] {
   if (res.eraUp !== null) good(`Nova era: ${c.eraName(res.eraUp)}${back(R.eraTiles * res.erasUp)}`);
   if (res.wonder?.started) good(`Canteiro: ${c.wonderName} (${R.wonderStages} etapas)`);
   else if (res.wonder?.done) good(`${c.wonderName} pronta: +${R.wonderPoints}${back(R.wonderTiles)}`);
-  if (res.special) good(`${c.specialName(res.special.kind)}${res.special.points ? `: +${res.special.points}` : ': nada por perto que renda'}${back(res.special.tiles)}`);
+  if (res.special) {
+    const { kind, points } = res.special, tiles = back(res.special.tiles);
+    good(`${c.specialName(kind)}${points ? `: +${points}` : tiles ? '' : ': nada por perto que renda'}${tiles}`);
+  }
   if (res.leftoverBonus && !R.riverTrade) good(`Sítios completos: +${res.leftoverBonus} pelas peças que sobraram`);
   return notes;
 }

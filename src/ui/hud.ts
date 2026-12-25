@@ -283,12 +283,13 @@ export class Hud {
   /** As cartas escolhidas nas viradas de era: um ícone por carta ao lado do nome da era; o toque diz o que cada uma faz. */
   setBlessings(cards: { icon: string; name: string; rule: string }[]) {
     const b = $<HTMLButtonElement>('era-cards');
-    const key = cards.map((c) => c.name).join('|');
+    // Com a regra junto: ela cita as construções do tema, que pode mudar no meio da partida.
+    const key = cards.map((c) => `${c.name}: ${c.rule}`).join('\n');
     if (b.dataset.key === key) return;
     b.dataset.key = key;
     b.hidden = !cards.length;
     b.textContent = cards.map((c) => c.icon).join('');
-    b.title = cards.map((c) => `${c.name}: ${c.rule}`).join('\n');
+    b.title = key;
     b.setAttribute('aria-label', `Cartas da era: ${cards.map((c) => c.name).join(', ')}`);
     b.onclick = () => this.summary(cards.map((c) => ({ text: `${c.icon} ${c.name}: ${c.rule}` })));
   }

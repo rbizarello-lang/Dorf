@@ -303,8 +303,8 @@ export class Capture {
     this.photoBar.classList.add('busy');
     const p = photoPixels(this.sizeFor(this.photoSize));
     hud.toast(`${copy ? 'Copiando' : 'Salvando'} a foto em ${p.pw}×${p.ph}…`);
+    const shot = this.renderPhoto();
     try {
-      const shot = this.renderPhoto();
       // O pedido de cópia sai no próprio clique, com a imagem prometida: depois de desenhar o 4K o navegador já não aceitaria.
       if (copy) await navigator.clipboard.write([new ClipboardItem({ 'image/png': shot.then((r) => r.blob) })]);
       const r = await shot;
@@ -314,6 +314,8 @@ export class Capture {
       console.error(err);
       hud.toast(copy ? 'O navegador não deixou copiar a foto. Use Salvar foto.' : `A foto não pôde ser salva (memória de vídeo?). ${this.h.phone ? 'Tente de novo.' : 'Tente um tamanho menor.'}`, 'bad');
     } finally {
+      // A cópia pode ser recusada na hora, com a foto ainda sendo desenhada: a barra só volta quando o canvas voltou ao tamanho da tela.
+      await shot.catch(() => null);
       world.timeScale = this.photoFrozen ? 0 : 1;
       this.shooting = false;
       this.photoBar.classList.remove('busy');

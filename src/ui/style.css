@@ -1973,7 +1973,7 @@ body.capture #floaters {
     font-size: 24px;
   }
   /* As cartas da era ficam ao lado dos pontos: na linha da era cortariam o nome dela. */
-  .era-cards {
+  .score-block .era-cards {
     position: absolute;
     top: 9px;
     right: 9px;
@@ -2253,6 +2253,7 @@ html.min-ui .crest {
   color: var(--soft);
 }
 .era-cards {
+  position: relative;
   grid-column: 2;
   grid-row: 1;
   padding: 0 2px;
@@ -2264,6 +2265,16 @@ html.min-ui .crest {
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
+}
+/* Os ícones são pequenos, o alvo do toque não: 44 px sem mexer na linha. */
+.era-cards::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: 44px;
+  transform: translate(-50%, -50%);
 }
 .era-bar {
   display: block;
