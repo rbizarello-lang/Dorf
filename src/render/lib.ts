@@ -2432,11 +2432,11 @@ const BEAST_SCALE = 1.35;
  */
 const BEAST_CAP = 0.105;
 const BEAST_CAPS: Partial<Record<AnimalKind, number>> = { heron: 0.078, ibis: 0.072, deer: 0.095, rhea: 0.092, maned: 0.085, fox: 0.06, marmot: 0.05 };
+const FETE_FIGURE = { desalpe: desalpeFigure, transumancia: transumanciaFigure, perus: perusFigure };
 /**
  * Escala das figuras esculpidas (`kits/figura.ts`), sobre os milésimos em que são desenhadas: a vaca fica com 0,1 de comprimento e o
  * cavalo com 0,09 de altura, para o aldeão de 0,07. De longe o `Life` ainda as aumenta (`Life.grow`).
  */
-const FETE_FIGURE = { desalpe: desalpeFigure, transumancia: transumanciaFigure, perus: perusFigure };
 export const FIGURE = { beast: 1.15, small: 1.3, folk: 1.4, boat: 1.1, towboat: 1.4 };
 const SMALL = new Set(['duck', 'hen', 'fox', 'marmot', 'dog', 'ibis', 'heron']);
 const beastFig = (kind: string, pied = false) => withLods((d) => beastFigure(kind, d, pied), SMALL.has(kind) ? FIGURE.small : FIGURE.beast);

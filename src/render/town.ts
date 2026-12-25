@@ -292,9 +292,9 @@ export class Town {
     this.herds = this.herds.filter((o) => {
       const tile = same(o.tile);
       if (tile) o.tile = tile;
-      // O rebanho ocupa também as peças em volta: perdeu o chão de um bicho, ou o rastro por onde a fila em festa ainda passa, sai de cena,
+      // O rebanho ocupa também as peças em volta: perdeu o chão de um bicho ou do cão, ou o rastro por onde a fila em festa ainda passa, sai de cena,
       // senão alguém ficaria no ar.
-      if (tile && (o.beasts.some((b) => !this.spot(b.x, b.z)) || (o.fete && (o.wait <= 0 || o.halted) && this.under(o).has(-1)))) o.leaving = true;
+      if (tile && ([...o.beasts, o.dog].some((b) => !this.spot(b.x, b.z)) || (o.fete && (o.wait <= 0 || o.halted) && this.under(o).has(-1)))) o.leaving = true;
       return !!tile;
     });
     const fair = this.fair && same(this.fair.p);

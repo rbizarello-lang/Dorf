@@ -311,12 +311,14 @@ Capturas: `__rebanho(i, 1.8)` no rebanho que devolver `fete: true` e `formed: tr
 ### O que mudou
 
 - **Perus para o mercado** (`Theme.fete`, `kind: 'perus'`, `kits/perus.ts`): antes do trem, os sítios de Vermont juntavam os perus no outono e os tocavam a pé até Boston. Vão o tropeiro de camisolão azul, chapéu preto e vara comprida com uma tira de pano; o peru velho de leque aberto e sino no peito; 21 perus bronzeados, pardos e brancos em três fileiras; o cavalo com os sacos de milho; o menino de chapéu de palha, com o embornal e um punhado de milho na mão; e o cão.
-- **Passo e fileira da festa** (`Fete.long`, `lane`): a distância entre os bichos saía do rebanho do tema, que ali é de vacas. O bando de bicho miúdo diz a dele.
-- **Peça desfeita sob o pasto** (sobra da revisão da Provença): só o rastro da fila em marcha era conferido. Agora o chão de cada bicho também é, em qualquer rebanho, e quem perdeu o chão sai de cena com os outros.
+- **Passo e fileira da festa** (`Fete.long`, `lane`): a distância entre os bichos saía do rebanho do tema, que ali é de vacas. O bando de bicho miúdo diz a dele. Nos Alpes e na Provença a meia largura da fileira, na hora de entrar na fila, passou de 0,037 para 0,0374, a mesma usada na marcha.
+- **Peça desfeita sob o pasto** (sobra da revisão da Provença): só o rastro da fila em marcha era conferido. Agora o chão de cada bicho e o do cão também são, em qualquer rebanho, e quem perdeu o chão sai de cena com os outros.
 
 ### Como foi conferido
 
-`tests/town-fete.ts` ganha a parte `novainglaterra` e o caso da peça desfeita sob um bicho que pasta, que falha com o defeito reposto. Fila completa em 83% da marcha de perto e 67% de longe, sempre em ordem; um corpo dentro do outro em 0,40% das medidas de perto e 1,0% de longe. A primeira versão dava 1,97% de perto, porque a cauda baixa de um entrava no peito do que vinha atrás: a cauda encurtou e a fileira abriu.
+`tests/town-fete.ts` ganha a parte `novainglaterra`, um teto para o comprimento do bando na fila (1,35 vezes o do desenho; o teto é 1,7) e quatro casos de peça desfeita: sob a fila, sob um bicho da festa que pasta, sob um rebanho comum e só sob o cão. Fila completa em 83% da marcha de perto e 67% de longe, sempre em ordem; um corpo dentro do outro em 0,40% das medidas de perto e 1,0% de longe. A primeira versão dava 1,97% de perto, porque a cauda baixa de um entrava no peito do que vinha atrás: a cauda encurtou e a fileira abriu.
+
+A revisão achou que o cão ficava de fora da conferência e andava no ar por cerca de um segundo, e que os casos novos do teste não rodavam na Nova Inglaterra nem na Provença. Os dois foram corrigidos, e cada defeito reposto (sem a conferência, só no rebanho em festa, sem o cão) derruba o teste no caso certo. Ela viu também os perus quase pretos na partida: as cores clarearam para o bronze.
 
 Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `92f420f4`, mediana de nove amostras): no mapa inteiro, 6 draw calls e +0,3% de triângulos; de perto, junto do bando, 1 draw call e −0,2%, porque os perus tomam o lugar de um rebanho de vacas. No quadro mais pesado de cada lado, que é o que refaz a sombra, a diferença de perto foi de 9 draw calls e −0,4%.
 

@@ -86,6 +86,7 @@ const inside = (a: Seen, b: Seen) => {
 
 for (const near of [6, 22]) {
   let seenAt = 0, order = 0, marching = 0, through = 0, pairs = 0, hop = 0, plain = 0, walked = 0, rested = 0, bumped = 0, bodies = 0, rear = 0, adrift = 0, halts = 0;
+  const spread: number[] = [];
   for (const seed of [4, 7, 11, 19, 23]) {
     const life = setup(seed), town = life.town!;
     let last: Seen[] = [], who: unknown = null;
@@ -121,6 +122,7 @@ for (const near of [6, 22]) {
       if (o.beasts.some((b) => b.s === null)) continue;
       const at = (role: string) => o.beasts.filter((b) => b.role === role).map((b) => b.s!);
       marching++;
+      spread.push((Math.max(...at('bicho')) - Math.min(...at('bicho'))) / town.stretch);
       // Quem fecha a fila vai atrás da carga, não dentro dela; e o rastro chega até o último (na ponta dele todos cairiam no mesmo ponto).
       const load = now.find((d) => d.kit === 'carga')!, end = now.find((d) => d.kit === 'fecho')!;
       rear += +(inside(load, end) || inside(end, load));
@@ -137,6 +139,10 @@ for (const near of [6, 22]) {
   assert(marching / walked > 0.5, `fila completa só em ${((100 * marching) / walked).toFixed(0)}% da marcha`);
   console.log(`  quem fecha a fila dentro da carga em ${((100 * rear) / marching).toFixed(1)}%, fora do rastro em ${adrift} medidas, descanso em fila ${(halts * 0.05 / 60).toFixed(1)} min`);
   assert(rear / marching < 0.03, `quem fecha a fila anda dentro da carga em ${((100 * rear) / marching).toFixed(1)}% da marcha`);
+  // O bando anda junto: do primeiro ao último, pouco mais que o desenho da fila (`Fete.long` é o que segura os bichos miúdos).
+  const backs = FETE.filter((e) => e.role === 'bicho').map((e) => e.back), long = spread.sort((a, b) => a - b)[spread.length >> 1] / (Math.max(...backs) - Math.min(...backs));
+  console.log(`  comprimento do bando: ${long.toFixed(2)} vezes o do desenho`);
+  assert(long < 1.7, `o bando se espalha na fila: ${long.toFixed(2)} vezes o comprimento do desenho`);
   assert.equal(adrift, 0, 'o rastro acaba antes do último da fila');
   assert(FETES[theme.fete!.kind].stays ? halts * 0.05 > 20 : !halts, 'descanso em fila: só o rebanho grande, e mais de uma vez');
   assert(order / marching > 0.99, `fila fora da ordem em ${(100 - (100 * order) / marching).toFixed(1)}% da marcha`);
@@ -163,28 +169,36 @@ for (const [seed, tiles] of [[6, 45], [13, 45], [12, 24], [15, 24], [6, 61], [27
   console.log(`${tiles} peças, semente ${seed}: ${first < 0 ? 'nenhum rebanho' : `rebanho aos ${first.toFixed(0)} s`}`);
   assert(first >= 0, `${tiles} peças, semente ${seed}: a festa que não achou caminho deixou o mapa sem rebanho`);
 }
-// Desfeita uma peça de trás, com a fila em cima ou com um bicho pastando nela: o rebanho sai de cena, em vez de deixar alguém no ar.
-for (const grazing of [false, true]) {
-  const life = setup(7), town = life.town!, board = (town as unknown as { board: Game['board'] }).board;
+// Desfeita uma peça debaixo do rebanho: ele sai de cena, em vez de deixar alguém no ar. Com a fila em cima dela, com um bicho da festa pastando
+// nela, com um bicho de rebanho comum e só com o cão.
+for (const who of ['fila', 'pasto', 'comum', 'cão'] as const) {
   let done = false;
-  for (let t = 0; t < 400 && !done; t += 0.05) {
-    life.update(0.05, 6);
-    const o = town.herds.find((h) => h.fete);
-    if (!o || o.vis < 1 || (grazing ? o.wait <= 1 || o.halted : o.beasts.some((b) => b.s === null))) continue;
+  for (const seed of [11, 7]) {
+    if (done) break;
+    const life = setup(seed), town = life.town!, board = (town as unknown as { board: Game['board'] }).board;
     const under = (b: { x: number; z: number }) => {
       const [q, r] = worldToHex(b.x, b.z);
       return board.list.find((e) => e.q === q && e.r === r);
     };
-    const p = grazing ? o.beasts.map(under).find((e) => e && e.key !== o.tile.key) : under(o.beasts[o.beasts.length - 1]);
-    if (!p || p.key === o.tile.key) continue;
-    board.tiles.delete(p.key);
-    board.list.splice(board.list.indexOf(p), 1);
-    life.setGround(p.key, null);
-    life.sync(board);
-    for (let k = 0; k < 40; k++) life.update(0.05, 6);
-    assert(!town.herds.includes(o), 'a peça sumiu e a fila ficou no ar');
-    done = true;
+    for (let t = 0; t < 400 && !done; t += 0.05) {
+      life.update(0.05, 6);
+      for (const o of town.herds) {
+        if (o.vis < 1 || o.leaving || !!o.fete !== (who === 'fila' || who === 'pasto')) continue;
+        if (who === 'fila' && o.beasts.some((b) => b.s === null)) continue;
+        if (who === 'pasto' && (o.wait <= 1 || o.halted)) continue;
+        const herd = o.beasts.map(under), p = who === 'fila' ? herd[herd.length - 1] : who === 'cão' ? under(o.dog) : herd.find((e) => e && e.key !== o.tile.key);
+        if (!p || p.key === o.tile.key || (who === 'cão' && herd.includes(p))) continue;
+        board.tiles.delete(p.key);
+        board.list.splice(board.list.indexOf(p), 1);
+        life.setGround(p.key, null);
+        life.sync(board);
+        for (let k = 0; k < 40; k++) life.update(0.05, 6);
+        assert(!town.herds.includes(o), `a peça sumiu e o rebanho ficou no ar (${who})`);
+        done = true;
+        break;
+      }
+    }
   }
-  assert(done || (grazing && FETES[theme.fete!.kind].stays), `${grazing ? 'o pasto' : 'a fila'} nunca ocupou duas peças`);
+  assert(done, `peça desfeita: o caso não aconteceu (${who})`);
 }
 console.log('town-fete: ok');
