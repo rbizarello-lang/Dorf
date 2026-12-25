@@ -192,10 +192,13 @@ export function clothParts({ cut, colors }: FlagStyle, len: number, h: number, y
   }
 }
 
-/** O pano parado das maravilhas de paisagem: o remate delas é um kit esculpido, que não lê o peso de tremular. */
-export function stillCloth(flag: FlagStyle, len: number, h: number, y: number) {
-  const parts = clothParts(flag, len, h, y, 5);
-  for (const p of parts) p.geo.deleteAttribute('flap');
+/** O pano parado das maravilhas de paisagem, girado de `ry` em torno do mastro (a normal gira junto): sem o peso de tremular. */
+export function stillCloth(flag: FlagStyle, len: number, h: number, y: number, ry: number) {
+  const parts = clothParts(flag, len, h, y, 5), turn = new THREE.Matrix4().makeRotationY(ry);
+  for (const { geo } of parts) {
+    geo.applyMatrix4(turn).deleteAttribute('flap');
+    (geo.attributes.cloth as THREE.BufferAttribute | undefined)?.applyMatrix4(turn);
+  }
   return parts;
 }
 
