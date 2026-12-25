@@ -259,7 +259,7 @@ export function softMiddle(tile: { edges: readonly T[]; heights?: readonly numbe
 }
 
 /** Arrozal em patamares (`Theme.paddyFields.steps`): a encosta começa a virar degraus na primeira inclinação e é toda em degraus na segunda. */
-const STEP_SLOPE = [0.07, 0.14] as const;
+const STEP_SLOPE = [0.08, 0.16] as const;
 export const stepStrength = (slope: number) => ease(STEP_SLOPE[0], STEP_SLOPE[1], slope);
 
 /** Força dos patamares do arrozal na divisa da peça (orientação de origem): o meio de cada borda e cada canto (o `k` abre a borda `k`). */

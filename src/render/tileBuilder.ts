@@ -325,6 +325,8 @@ export interface NbWater {
 export interface TileBuild {
   /** Encostas: a superfície da peça (null sem relevo). A `Life` e os ganchos leem a altura do chão daqui. */
   hill?: HillSurface;
+  /** Setores de lavoura em patamares (`Theme.paddyFields.steps`), por borda de origem. */
+  stepped?: boolean[];
   /** Floração holandesa, de 0 (broto) a 3 (canteiro maduro). */
   tulipStage?: number;
   /** Rumo local através das fileiras da lavoura (`Theme.fieldRows`): vai no alfa da cor do chão (`packGround`). */
@@ -2314,6 +2316,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const e = 0.05;
     return Math.hypot(hill!.at(x + e, z, true) - hill!.at(x - e, z, true), hill!.at(x, z + e, true) - hill!.at(x, z - e, true)) / (2 * e);
   };
+  /** Quanto o ponto está dentro do campo da peça (as células da lavoura): 0 fora, 1 a um dedo da margem. */
+  const inPaddy = (x: number, z: number) => {
+    let k = 0;
+    for (const cs of lavCells!) for (const c of cs) {
+      // A célula para um fio antes da borda da peça: o ponto da borda conta como o de dentro.
+      if (insidePoly(x * 0.985, z * 0.985, c.pts)) k = Math.max(k, smooth(0, 0.05, polyEdgeDistOut(x, z, c.pts, c.out)));
+    }
+    return k;
+  };
   const paddyStrength = (side: number, x: number, z: number) => {
     if (!stepC || edges[side] !== T.Field) return 0;
     // Dentro da peça manda a inclinação; os degraus somem junto dos outros terrenos, da água, da via e do miolo.
@@ -2326,6 +2337,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     if (flatCore) own *= smooth(podiumIn + 0.04, podiumOut + 0.01, Math.hypot(x, z));
     if (own > 0 && field) own *= smooth(0.08, 0.2, field.e(x, z));
     if (own > 0 && road.paths.length) own *= smooth(0.14, 0.26, distToPaths(x, z, road.paths));
+    // Só onde há campo de verdade: sem lâmina nem arroz, o degrau lê como caco solto na beira do rio.
+    if (own > 0) own *= smooth(0.2, 0.9, inPaddy(x, z));
     // Na divisa, a força combinada com a vizinha: linear do meio da borda a cada canto (os nós da malha caem nos três).
     const [ax, az] = corner(side), [bx, bz] = corner((side + 1) % 6);
     const u = x * bz - z * bx, v = z * ax - x * az, t = u + v > 1e-9 ? v / (u + v) : 0.5;
@@ -2337,19 +2350,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Os setores com degraus de verdade: neles o campo é pintado na própria malha recortada, sem os decalques das células.
   const stepped = edges.map((t, side) => {
     if (!stepC || t !== T.Field) return false;
+    // Divisa com qualquer força de degrau: a vizinha a recorta também, por mais fraca que seja.
+    if (opts.steps!.edges[side] || opts.steps!.corners[side] || opts.steps!.corners[(side + 1) % 6]) return true;
     const [ax, az] = corner(side), [bx, bz] = corner((side + 1) % 6);
     for (let a = 0; a <= N; a++) for (let b = 0; b <= N - a; b++) if (paddyStrength(side, (a * ax + b * bx) / N, (a * az + b * bz) / N) > 0.35) return true;
     return false;
   });
-  /** Quanto o ponto está dentro do campo da peça (as células da lavoura): 0 fora, 1 a um dedo da margem. */
-  const inPaddy = (x: number, z: number) => {
-    let k = 0;
-    for (const cs of lavCells!) for (const c of cs) {
-      // A célula para um fio antes da borda da peça: o ponto da borda conta como o de dentro.
-      if (insidePoly(x * 0.985, z * 0.985, c.pts)) k = Math.max(k, smooth(0, 0.05, polyEdgeDistOut(x, z, c.pts, c.out)));
-    }
-    return k;
-  };
   /** A divisa com o outro arrozal é toda em degraus. */
   const stepSeam = (side: number) => stepped[side] && opts.steps!.edges[side] > 0.5;
   const bankC = stepC && tc(stepC.bank), bankGrass = stepC && tc(stepC.grass), bundC = stepC && tc(stepC.bund);
@@ -6981,6 +6987,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   pad?.settle();
   return {
     hill,
+    stepped: stepC && stepped,
     pos: g.pos.f32(),
     col: g.col.f32(),
     splat: g.spl.f32(),
