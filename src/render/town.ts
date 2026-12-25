@@ -1429,8 +1429,8 @@ export class Town {
     } else {
       // O pastor espera quem ficou para trás.
       const gone = o.trail[0].s, lag = o.fete ? this.gap(o) : Math.max(0, ...o.beasts.map((b) => (b.s === null ? 0 : gone - b.back - b.s))) - this.herdLong * this.herdSize * 0.45;
-      // Na festa, enquanto ainda há quem entre na fila, ele vai mais devagar, para ela se fechar logo.
-      const pace = Math.max(0.3, Math.min(o.fete && o.beasts.some((b) => b.s === null) ? 0.7 : 1, 1 - lag * 3)), done = this.follow(o, o.speed * pace * dt, dt);
+      // Com um rebanho grande, enquanto ainda há quem entre na fila, ele vai um pouco mais devagar, para ninguém ficar longe.
+      const pace = Math.max(0.3, Math.min(o.fete && this.fete!.stays && o.beasts.some((b) => b.s === null) ? 0.8 : 1, 1 - lag * 3)), done = this.follow(o, o.speed * pace * dt, dt);
       if (done === null) o.leaving = true;
       const t = o.trail[0], d = Math.hypot(t.x - o.x, t.z - o.z);
       if (d > 0.012) {
