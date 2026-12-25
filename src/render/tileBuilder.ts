@@ -5,7 +5,8 @@ import { RAIL_GAUGE } from './kits/veiculos';
 import { spaceHerd, penHerd } from './kits/dairyCow';
 import * as THREE from 'three/webgpu';
 import { corner as corner0, edgeMid as edgeMid0, INR } from '../core/hex';
-import { hillFlat, hillHeight, hillRiser, type HillProfile } from '../core/hills';
+import { hillFlat, hillHeight, hillRiser, stepStrength, type HillProfile, type StepSeams } from '../core/hills';
+import { onPaddyBank, PADDY_SHAPE } from './villageTerraces';
 import { TIER_MAX } from '../core/settled';
 import { HillSurface } from './hillSurface';
 import * as rice from './kits/arrozal';
@@ -39,6 +40,10 @@ const SLUICE_LOW_GROW = 1.3, SLUICE_LOW_AT = INR - 0.17;
 const SLUICE_LOW_DEPTH = 0.014;
 /** Rego da comporta no relevo suave: meia largura, quanto a lâmina corre acima do chão e o passo ao longo da encosta. */
 const REGO_HW = 0.02, REGO_UP = 0.004, REGO_STEP = 0.01;
+/** Tufos de capim nas taipas e nos barrancos de cada setor em patamares. */
+const STEP_TUFTS = 16;
+/** Arrozal em patamares: até onde, de cada lado da divisa, desce o fio de água que verte de um degrau ao outro, e a meia largura dele. */
+const STEP_SPILL = 0.36, STEP_SPILL_HW = 0.013;
 
 const cornerMemo: ([number, number] | undefined)[] = [];
 /** Campo de tulipas: a que fração do caminho do centro ao meio da borda fica o ponto que serve de parcela aos detalhes vivos. */
@@ -416,6 +421,8 @@ export interface BuildOpts {
    * água na aba). 0 = nada. Sai só dos dois níveis: a emenda casa em qualquer ordem.
    */
   sluice?: readonly number[];
+  /** Arrozal em patamares (`Theme.paddyFields.steps`): a força dos degraus nas bordas e nos cantos (origem), igual na peça do outro lado. */
+  steps?: StepSeams;
   /**
    * Cordada (`Theme.ascent`): bordas (origem) de prado, mata ou vila que encostam numa borda de vila já assentada. Se a peça tem serra, o
    * ombro virado para cada uma ganha o marco de pedras e a trilha da subida (`TileBuild.ascents`); sem serra, nada muda.
@@ -1939,6 +1946,15 @@ const floodedCrop = (theme: Theme, crop: CropKind) =>
   !!theme.terraces?.contour && !!theme.terraces.flooded && crop.style === 'rice' && !crop.dry && (!theme.terraces.styles || theme.terraces.styles.includes('rice'));
 const paddyEarth = (theme: Theme, crop: CropKind) => shade(tc(theme.side).clone().lerp(tc(crop.soil), 0.3), 1.1);
 
+/** A cultura da peça no campo grande: a primeira que `lavouraCells` sorteia. */
+const fieldCrop = (seed: number, crops: readonly CropKind[]) => weighted(mulberry32((seed ^ LAV_SEED) >>> 0), crops.map((k) => [k, k.weight] as const));
+/** A lavoura desta peça é arroz no campo grande alagado (`Theme.paddyFields`), na água ou já maduro: os dois sobem a encosta em patamares. */
+export const riceField = (theme: Theme, def: { edges: readonly T[]; seed: number }) => {
+  if (!theme.paddyFields || LAVOURA !== 'campo' || !def.edges.includes(T.Field)) return false;
+  const c = fieldCrop(def.seed, theme.crops);
+  return c.style === 'rice';
+};
+
 /** Marcos de planta larga: as casas guardam mais distância deles. */
 const WIDE_LANDMARKS: ReadonlySet<string> = new Set(['pyramid', 'pylon', 'kancha', 'hall']);
 
@@ -1983,7 +1999,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const fieldCrops = offBand ? theme.crops.filter((c) => c !== bandCrop(theme)) : theme.crops;
   const lavGround = (() => {
     if (LAVOURA !== 'campo') return null;
-    const c = tulips ?? weighted(mulberry32((seed ^ LAV_SEED) >>> 0), fieldCrops.map((k) => [k, k.weight] as const));
+    const c = tulips ?? fieldCrop(seed, fieldCrops);
     // Arroz maduro em colheita (Theme.terraces.paddy.racks): o chão é lama de restolho, não a areia dourada da cor da cultura.
     if (!ARROZAL_BASE && c.dry && theme.terraces?.paddy?.racks) return shade(tc(c.soil).clone().lerp(tc(c.colors[0]), 0.3).lerp(tc(theme.side), 0.3), 0.84);
     return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'bulb' || c.style === 'lavender' ? 0.15 : 0.5);
@@ -2289,8 +2305,57 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     return h * podium + coreH * (1 - podium);
   }) : undefined;
   hillSurf = hill;
+  // Campo grande: células que cobrem a lavoura inteira no lugar das parcelas soltas (lavouraCells), todas da mesma cultura e
+  // com as fileiras na mesma direção (`lavDir`).
+  const lavCells = LAVOURA === 'campo' && edges.includes(T.Field) ? lavouraCells(edges, seed, fieldCrops, [...road.paths, ...water.paths], (x, z) => !!field && field.e(x, z) - (shape.lake ? BANK_EXTRA : 0) < 0.03) : null;
+  // Arrozal em patamares (`Theme.paddyFields.steps`): onde a encosta é forte, o campo alagado é recortado em curvas de nível.
+  const stepC = opts.steps && hill && lavCells && riceField(theme, { edges, seed }) ? theme.paddyFields!.steps : undefined;
+  const slopeAt = (x: number, z: number) => {
+    const e = 0.05;
+    return Math.hypot(hill!.at(x + e, z, true) - hill!.at(x - e, z, true), hill!.at(x, z + e, true) - hill!.at(x, z - e, true)) / (2 * e);
+  };
+  const paddyStrength = (side: number, x: number, z: number) => {
+    if (!stepC || edges[side] !== T.Field) return 0;
+    // Dentro da peça manda a inclinação; os degraus somem junto dos outros terrenos, da água, da via e do miolo.
+    let own = stepStrength(slopeAt(x, z));
+    for (const j of [side, side + 1]) {
+      if (edges[(j === side ? side + 5 : side + 1) % 6] === T.Field) continue;
+      const [cx, cz] = corner(j);
+      own *= smooth(0.02, 0.16, Math.abs(x * cz - z * cx));
+    }
+    if (flatCore) own *= smooth(podiumIn + 0.04, podiumOut + 0.01, Math.hypot(x, z));
+    if (own > 0 && field) own *= smooth(0.08, 0.2, field.e(x, z));
+    if (own > 0 && road.paths.length) own *= smooth(0.14, 0.26, distToPaths(x, z, road.paths));
+    // Na divisa, a força combinada com a vizinha: linear do meio da borda a cada canto (os nós da malha caem nos três).
+    const [ax, az] = corner(side), [bx, bz] = corner((side + 1) % 6);
+    const u = x * bz - z * bx, v = z * ax - x * az, t = u + v > 1e-9 ? v / (u + v) : 0.5;
+    const { edges: mids, corners: ends } = opts.steps!;
+    const seam = t < 0.5 ? ends[side] + (mids[side] - ends[side]) * t * 2 : mids[side] + (ends[(side + 1) % 6] - mids[side]) * (t * 2 - 1);
+    const inset = smooth(0, 0.26, edgeDist(side, x, z));
+    return seam + (own - seam) * inset;
+  };
+  // Os setores com degraus de verdade: neles o campo é pintado na própria malha recortada, sem os decalques das células.
+  const stepped = edges.map((t, side) => {
+    if (!stepC || t !== T.Field) return false;
+    const [ax, az] = corner(side), [bx, bz] = corner((side + 1) % 6);
+    for (let a = 0; a <= N; a++) for (let b = 0; b <= N - a; b++) if (paddyStrength(side, (a * ax + b * bx) / N, (a * az + b * bz) / N) > 0.35) return true;
+    return false;
+  });
+  /** Quanto o ponto está dentro do campo da peça (as células da lavoura): 0 fora, 1 a um dedo da margem. */
+  const inPaddy = (x: number, z: number) => {
+    let k = 0;
+    for (const cs of lavCells!) for (const c of cs) {
+      // A célula para um fio antes da borda da peça: o ponto da borda conta como o de dentro.
+      if (insidePoly(x * 0.985, z * 0.985, c.pts)) k = Math.max(k, smooth(0, 0.05, polyEdgeDistOut(x, z, c.pts, c.out)));
+    }
+    return k;
+  };
+  /** A divisa com o outro arrozal é toda em degraus. */
+  const stepSeam = (side: number) => stepped[side] && opts.steps!.edges[side] > 0.5;
+  const bankC = stepC && tc(stepC.bank), bankGrass = stepC && tc(stepC.grass), bundC = stepC && tc(stepC.bund);
   // Arrimos seguem a cota da encosta. Na faixa da emenda e perto do leito ou da via vale o perfil original.
   const terraceStrength = (side: number, x: number, z: number, rise: number) => {
+    if (stepped[side]) return paddyStrength(side, x, z);
     if (!hill || edges[side] !== T.Village || rise < 0.035) return 0;
     let strength = smooth(0.12, 0.27, edgeDist(side, x, z));
     for (const j of [side, side + 1]) {
@@ -2517,6 +2582,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (edges[i] !== T.Forest) v.c.lerp(tc(theme.side), 0.3 * riser);
           else if (rise > 0.3) v.c.lerp(tc(theme.rock), Math.min(0.1, (rise - 0.3) * 0.5));
         }
+        // Patamares: o peso de lavoura do miolo das células (0,6) mais a marca do degrau, que tira dali a grade de taipas do plano.
+        if (stepped[i]) v.s = [v.s[0], v.s[1], v.s[2] + (0.6 + 0.08 * v.strength - v.s[2]) * inPaddy(x, z), v.s[3]];
         vs.set(k, v);
       }
       return v;
@@ -2527,17 +2594,21 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         g.tri(p0.p, p1.p, p2.p, p0.c, p1.c, p2.c, UP, p0.s, p1.s, p2.s);
         return;
       }
-      const faces = hill.terrace(i, a, b, upper, [p0.strength, p1.strength, p2.strength]);
+      const faces = hill.terrace(i, a, b, upper, [p0.strength, p1.strength, p2.strength], stepped[i] ? PADDY_SHAPE : undefined);
       const mesh = (terraces ??= new Buf(true));
       terracePatches?.push({ offset: mesh.pos.length, source: [p0.p, p1.p, p2.p] });
       for (const { kind, points } of faces) {
-        const stone = kind === 'wall' ? wallC : kind === 'coping' ? copingC : null;
+        const paddyWall = stepped[i] && kind !== 'bench';
+        // Barranco de terra com capim: um tom por patamar, para as curvas não lerem como listras iguais.
+        const tone = paddyWall && kind === 'wall' ? mulberry32(Math.floor(points[0].y / PADDY_SHAPE.step + 0.5) * 7919 + 13)() : 0;
+        const stone = paddyWall ? (kind === 'wall' ? bankC!.clone().lerp(bankGrass!, 0.2 + 0.5 * tone) : bundC!) : kind === 'wall' ? wallC : kind === 'coping' ? copingC : null;
         const vertices = points.map(({ u, v, y, strength }) => {
           const blend = (a: number, b: number, c: number) => a + (b - a) * u + (c - a) * v;
           const p: V3 = [blend(p0.p[0], p1.p[0], p2.p[0]), y + blend(p0.p[1] - p0.rise, p1.p[1] - p1.rise, p2.p[1] - p2.rise), blend(p0.p[2], p1.p[2], p2.p[2])];
           const c = new THREE.Color(blend(p0.c.r, p1.c.r, p2.c.r), blend(p0.c.g, p1.c.g, p2.c.g), blend(p0.c.b, p1.c.b, p2.c.b));
           if (stone) c.lerp(stone, strength * 0.93);
-          const s = p0.s.map((value, k) => blend(value, p1.s[k], p2.s[k]) * (stone ? 1 - 0.8 * strength : 1)) as unknown as Splat;
+          // O capim do barranco leva o grão do prado (o material o desenha pelo peso).
+          const s = p0.s.map((value, k) => blend(value, p1.s[k], p2.s[k]) * (stone ? 1 - 0.8 * strength : 1) + (paddyWall && k === 0 ? 0.5 * strength : 0)) as unknown as Splat;
           return { p, c, s };
         });
         const [p, q, r] = vertices;
@@ -3430,9 +3501,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const fieldSpots: [number, number, number, number][] = [];
   /** Faixas de `g.pos` com o gelo do lago (`Buf.drape`, `even`). */
   const iceSpans: [number, number][] = [];
-  // Campo grande: células que cobrem a lavoura inteira no lugar das parcelas soltas (lavouraCells), todas da mesma cultura e
-  // com as fileiras na mesma direção (`lavDir`).
-  const lavCells = LAVOURA === 'campo' && edges.includes(T.Field) ? lavouraCells(edges, seed, fieldCrops, [...road.paths, ...water.paths], (x, z) => !!field && field.e(x, z) - (shape.lake ? BANK_EXTRA : 0) < 0.03) : null;
   // Arrozal alagado no campo grande (Theme.paddyFields): a peça de arroz de lâmina marca o chão (alfa `PADDY_A`) e o material desenha
   // a água e as taipas nele (a cultura é uma só por peça, `lavouraCells`).
   const paddy = !!theme.paddyFields && !!lavCells?.some((cs) => cs.some((c) => c.crop.style === 'rice' && !c.crop.dry));
@@ -3616,6 +3684,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           }
           continue;
         }
+        // No setor em patamares o campo já está pintado na malha recortada (`stepped`).
+        if (stepped[i]) continue;
         g.tri([cx, h, cz], [a[0], h, a[1]], [b[0], h, b[1]], sc, sc, sc, UP, spIn);
         g.tri([a[0], h, a[1]], [ao[0], 0.001, ao[1]], [bo[0], 0.001, bo[1]], sc, edge, edge, UP, spIn, spOut, spOut);
         g.tri([a[0], h, a[1]], [bo[0], 0.001, bo[1]], [b[0], h, b[1]], sc, edge, sc, UP, spIn, spOut, spIn);
@@ -3758,6 +3828,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (L.sparse !== undefined && fr() > L.sparse && !hedgeRow) continue;
           const s = s0 * (isLush ? 1.12 : 1) * (cell ? CAMPO_GROW : 1) * (0.45 + 0.55 * edgeT);
           if (isLush && !rowCol) c = c.lerp(LUSH, 0.22);
+          if (stepped[i] && paddyStrength(i, x, z) > 0.4 && onPaddyBank(hill!.at(x, z, true))) continue; // nada se planta no barranco
           if (!rows && !iceCell) {
             if (hedgeRow) D(`row:${crop.style}`, x, h + hTop + levelAt(x, z) * tH, z, yaw, [(step * TEA_ROW_OVER) / rice.TEA_ROW_LEN, s, s], c);
             else D(`crop:${crop.style}`, x, h + hTop + levelAt(x, z) * tH, z, yaw, s, c);
@@ -4752,6 +4823,23 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  // --- Patamares do arrozal: capim no topo das taipas e no barranco, por um gerador à parte.
+  if (stepped.includes(true)) {
+    const tr = mulberry32((seed ^ 0x7a4ada) >>> 0);
+    for (let i = 0; i < 6; i++) {
+      if (!stepped[i]) continue;
+      const [ax, az] = corner(i), [bx, bz] = corner((i + 1) % 6);
+      for (let k = 0, left = Math.round(STEP_TUFTS * Math.min(1, detail)); k < STEP_TUFTS * 8 && left > 0; k++) {
+        let u = tr(), v = tr();
+        if (u + v > 1) (u = 1 - u), (v = 1 - v);
+        const x = (u * ax + v * bx) * 0.97, z = (u * az + v * bz) * 0.97, yaw = tr() * 6, s = randRange(tr, 0.32, 0.55), c = vary(tr, tc(pick(tr, theme.grass)), 0.06);
+        if (paddyStrength(i, x, z) < 0.6 || !onPaddyBank(hill!.at(x, z, true)) || !free(x, z, 0.01) || clear(x, z) < 0.03) continue;
+        D('grass', x, 0, z, yaw, s, c);
+        left--;
+      }
+    }
+  }
+
   // --- Aba de campo na emenda: meia parcela simétrica no meio de cada borda de plantação, até o
   // plano da borda. Forma, altura e cor dependem só de (i, tema), nunca da semente: a peça vizinha
   // também de plantação gera a metade espelhada e as duas formam uma parcela só sobre a emenda.
@@ -4839,7 +4927,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const softS = !!opts.hill?.corners;
     for (let i = 0; i < 6; i++) {
       const d = opts.sluice[i];
-      if (!d || edges[i] !== T.Field) continue;
+      if (!d || edges[i] !== T.Field || stepSeam(i)) continue;
       const ang = Math.PI / 6 + (Math.PI / 3) * i;
       const nx = Math.cos(ang), nz = Math.sin(ang), tx = -nz, tz = nx;
       const at = (t: number, dd: number): V2 => [nx * dd + tx * t, nz * dd + tz * t];
@@ -5714,7 +5802,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // qualquer ordem: a de cima da comporta à borda, a de baixo da borda até onde a encosta mergulha no espelho dela. A largura é
         // a mesma na borda, e a cota na borda é a mesma nas duas (o relevo suave casa ali).
         const rows: { dd: number; y: number }[] = [];
-        if (d > 0) {
+        if (stepSeam(i)) {
+          // Entre dois arrozais em patamares não há comporta nem aba: a água verte de degrau em degrau, por cima das taipas.
+          const n = Math.round(STEP_SPILL / REGO_STEP);
+          for (let k = 0; k <= n; k++) {
+            const dd = INR - (d > 0 ? n - k : k) * REGO_STEP;
+            rows.push({ dd, y: hill.at(nx * Math.min(dd, INR - 1e-4), nz * Math.min(dd, INR - 1e-4)) + REGO_UP });
+          }
+        } else if (d > 0) {
           rows.push({ dd: INR - 0.016, y: wl + 0.0006 });
           for (let dd = INR - 0.016 + REGO_STEP; dd < INR; dd += REGO_STEP) rows.push({ dd, y: hill.at(nx * dd, nz * dd) + REGO_UP });
           rows.push({ dd: INR, y: hill.at(mx, mz) + REGO_UP });
@@ -5746,7 +5841,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // A lâmina corre de cima (v = 0) para baixo (v = 1); a metade de cima vai até 0,5 na borda e a de baixo começa ali.
         const v0 = d > 0 ? 0 : 0.5;
         const vert = (k: number, j: number) => {
-          const r = rows[k], sj = (j / COLS_S * 2 - 1) * REGO_HW;
+          const r = rows[k], sj = (j / COLS_S * 2 - 1) * (stepSeam(i) ? STEP_SPILL_HW : REGO_HW);
           const a = rows[Math.max(0, k - 1)], b = rows[Math.min(rows.length - 1, k + 1)];
           const slope = (b.y - a.y) / (Math.abs(b.dd - a.dd) || 1);
           const dir = d > 0 ? 1 : -1; // sentido da correnteza ao longo da normal
@@ -5755,6 +5850,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           return { p: [nx * r.dd + tx * sj, r.y, nz * r.dd + tz * sj] as V3, n: [(-nx * slope * dir) / nl, 1 / nl, (-nz * slope * dir) / nl] as V3, d: [v, sj, seedF, 1] };
         };
         for (let k = 0; k + 1 < rows.length; k++) {
+          // No patamar a água some na lâmina: só se vê onde verte pelo barranco.
+          if (stepSeam(i) && Math.abs(rows[k + 1].y - rows[k].y) < 0.004) continue;
           for (let j = 0; j < COLS_S; j++) {
             for (const tri of [[vert(k, j), vert(k + 1, j), vert(k, j + 1)], [vert(k, j + 1), vert(k + 1, j), vert(k + 1, j + 1)]]) {
               let [p0, p1, p2] = tri;

@@ -174,6 +174,8 @@ export const oriental: Theme = {
   // ao lado dos outros oito temas): a água é o chão do próprio campo, com as taipas finas numa grade que atravessa as peças.
   paddyFields: {
     water: '#44706a', bund: '#6c774d',
+    // Tanada: na encosta, o arrozal sobe em patamares de curva de nível, com barranco de terra e capim.
+    steps: { bank: '#86683f', grass: '#7f9a50', bund: '#93a262' },
     life: { planter: 0.4, heron: { chance: 0.3, colors: ['#f4f6f2', '#eef2ee'] }, racks: ['#46301e', '#744c14'] },
   },
   // Bichos e marcos que sumiam no chão na vista de jogo (leva 4); `?bichos=base` repõe estas cores de antes.

@@ -1,7 +1,7 @@
 import type { Board, Placed } from '../core/board';
 import type { WaterState } from '../core/water';
 import { DIRS, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
-import { boardHill, handHill, hillSignature, logicLevels, softHill } from '../core/hills';
+import { boardHill, handHill, hillSignature, logicLevels, softHill, softMiddle, stepSeams, type StepSeams } from '../core/hills';
 import { NO_STAGES, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { levelAt, swellAt, tileProfile, worldHeights } from '../core/relief';
 import { railway, railwayAt, type Railway } from '../core/railway';
@@ -20,7 +20,7 @@ import { MAGRA } from './magra';
 import { flowBase } from './pieceSig';
 import type { Quality } from './post';
 import { bandMargins } from './tulipFields';
-import { LEVEL_STEP, resolveFlow, waterReach, waterShape, type BuildOpts, type NbWater } from './tileBuilder';
+import { LEVEL_STEP, resolveFlow, waterReach, waterShape, riceField, type BuildOpts, type NbWater } from './tileBuilder';
 import { trackOf, type TowTrack } from './towTrack';
 import { canHostCore, coreBase, type CoreHost } from './villageMark';
 
@@ -43,6 +43,8 @@ const WORLD_PULL = 0.42;
 
 /** O caminho de sirga na assinatura do chão. */
 const towSig = (t?: TowTrack) => (t ? `|j:${t.a}${t.b}${t.side}` : '');
+/** Os patamares do arrozal na assinatura do chão. */
+const stepSig = (s?: StepSeams) => (s && [...s.edges, ...s.corners].some(Boolean) ? `|p:${[...s.edges, ...s.corners].map((v) => v.toFixed(3)).join()}` : '');
 const EARLY_RAILS = { era: 0, min: [2] };
 /** A marca de trilho (`Theme.railway`) no fim da assinatura do chão. */
 export const RAIL_MARK = '|t:';
@@ -277,7 +279,7 @@ export class TileContext {
     return { list, sig };
   }
 
-  hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.h.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone' | 'sluice' | 'ascent' | 'nbWater' | 'tow' | 'railway'> & { nbSig?: string } {
+  hillFor(def: TileDef, at?: { q: number; r: number; rot: number }, board: Board | null = this.h.board): Pick<BuildOpts, 'hill' | 'hand' | 'skirt' | 'bay' | 'rapids' | 'lone' | 'sluice' | 'ascent' | 'nbWater' | 'tow' | 'railway' | 'steps'> & { nbSig?: string } {
     if (!this.h.hillsOn || !board) return {};
     const seedLevel = this.h.reliefMax && !this.h.pieceRelief ? (q: number, r: number) => this.levelOf(q, r, board) : undefined;
     const hand = this.h.reliefSoft ? softHill(board, def) : handHill(def, logicLevels(board, def));
@@ -285,6 +287,7 @@ export class TileContext {
     const ascent = at ? this.ascentFor(def, at, board) : undefined;
     const tow = at ? this.towFor(def, at, board) : undefined, railway = !!at && this.railed(def, at, board);
     const nbw = at && this.h.reliefSoft ? this.nbWaterFor(at, board) : undefined;
+    const steps = at && this.h.reliefSoft ? this.stepsFor(def, at, board, seedLevel) : undefined;
     const nbWater = nbw?.list.length ? nbw.list : undefined, nbSig = nbw?.sig;
     // Clássico: só a borda sem vizinha assentada (a queda para a casa vazia não desce a lâmina até o mar, ver `BuildOpts.lone`).
     if (!this.flatDraw) {
@@ -296,7 +299,7 @@ export class TileContext {
         // O talude de terra também sai ao ocupar a casa. A assinatura da borda retira a faixa no mesmo refazer da emenda.
         lone[i] = (def.edges[i] === T.Water || (this.h.shoreBanks && !!hill.corners)) && !board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
       }
-      return { hill, hand, lone, sluice, ascent, nbWater, nbSig, tow, railway };
+      return { hill, hand, lone, sluice, ascent, nbWater, nbSig, tow, railway, steps };
     }
     // Relevo e Terra: costa da base nas bordas abertas (a vizinha ainda não veio) e corredeira onde a água pontuada desce de nível
     // para a vizinha. A corredeira é desenhada pela peça ALTA da borda (soleira, espuma e a névoa da queda), seja ela a mais nova ou a
@@ -319,7 +322,31 @@ export class TileContext {
         if (nb && def.edges[i] === T.Water && nb.edges[opposite(w)] === T.Water) rapids[i] = Math.max(0, own - this.levelOf(nb.q, nb.r, board));
       }
     }
-    return { hill, hand, skirt, bay, rapids, ascent, nbWater, nbSig, tow, railway };
+    return { hill, hand, skirt, bay, rapids, ascent, nbWater, nbSig, tow, railway, steps };
+  }
+
+  /**
+   * Arrozal em patamares (`Theme.paddyFields.steps`): a força dos degraus em cada borda e canto desta peça de arroz. Sai só das cotas
+   * do meio das peças que se tocam, então a curva de nível atravessa a emenda em qualquer ordem das jogadas.
+   */
+  private stepsFor(def: TileDef, at: At, board: Board, levelOf?: (q: number, r: number) => number): StepSeams | undefined {
+    const { theme } = this.h;
+    if (!theme?.paddyFields?.steps || !riceField(theme, def)) return undefined;
+    const relief = board.rules.relief, swell = this.swellOf;
+    const middle = (q: number, r: number, edges: readonly T[], heights?: readonly number[]) =>
+      softMiddle({ edges, heights: relief ? heights : undefined }, levelOf?.(q, r) ?? 0, swell?.(q, r) ?? 0);
+    const here = board.get(at.q, at.r);
+    const mid = middle(at.q, at.r, rotateEdges(def.edges, at.rot), relief ? (here && here.def === def ? here.heights : board.heightsOf(def, at.rot)) : undefined);
+    const nbs = def.edges.map((t, i) => {
+      const w = (i + at.rot) % 6, nb = board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
+      return t === T.Field && nb && nb.edges[opposite(w)] === T.Field && riceField(theme, nb.def) ? nb : undefined;
+    });
+    // No canto `k`, as vizinhas das bordas `k - 1` e `k` se encostam pela borda de mundo `k + 1` da primeira.
+    const round = nbs.map((b, k) => {
+      const a = nbs[(k + 5) % 6], w = (k + at.rot + 1) % 6;
+      return !!a && !!b && a.edges[w] === T.Field && b.edges[opposite(w)] === T.Field;
+    });
+    return stepSeams(mid, nbs.map((n) => n && middle(n.q, n.r, n.edges, n.heights)), round);
   }
 
   /**
@@ -474,7 +501,7 @@ export class TileContext {
     const o = this.hillFor(def, at, board);
     // `v:` é o viaduto de paisagem que passa pela casa (lido sempre do tabuleiro de agora: a prévia num tabuleiro hipotético não o muda).
     const margins = bandMargins(this.h.theme, def, at, board);
-    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.h.spanSig(at)}${margins ? '|f:' + margins : ''}${towSig(o.tow)}${o.railway ? RAIL_MARK : ''}`;
+    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.h.spanSig(at)}${margins ? '|f:' + margins : ''}${towSig(o.tow)}${stepSig(o.steps)}${o.railway ? RAIL_MARK : ''}`;
   }
   /** Quanto o chão sobe nesse ponto do mundo (já deslocado pelo fluido): a soma da encosta da peça que o cobre. */
   riseAt(x: number, z: number): number {

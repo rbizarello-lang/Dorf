@@ -1,6 +1,6 @@
 import { corner, INR } from '../core/hex';
 import type { HillProfile } from '../core/hills';
-import { packTerraceFaces, terraceFaces, terraceHeight, TERRACE_STRIDE } from './villageTerraces';
+import { packTerraceFaces, terraceFaces, terraceHeight, TERRACE_STRIDE, type TerraceShape } from './villageTerraces';
 
 const corners = Array.from({ length: 6 }, (_, i) => corner(i));
 /** Um triângulo da malha recortado em patamares nunca chega a tantas faces (ver `terrace`). */
@@ -63,10 +63,10 @@ export class HillSurface {
   }
 
   /** Subdivide só o triângulo que ganhou patamar. A grade original ainda governa as emendas. */
-  terrace(side: number, a: number, b: number, upper: boolean, strength: readonly [number, number, number]) {
+  terrace(side: number, a: number, b: number, upper: boolean, strength: readonly [number, number, number], shape?: TerraceShape) {
     const n = this.node(side, a + 1, b), m = this.node(side, a, b + 1);
     const heights = upper ? [n, this.node(side, a + 1, b + 1), m] as const : [this.node(side, a, b), n, m] as const;
-    const faces = terraceFaces(heights, strength);
+    const faces = terraceFaces(heights, strength, shape);
     for (const { points } of faces) for (const p of points) this.peak = Math.max(this.peak, p.y);
     const index = (side * this.stride + a) * this.stride + b;
     (this.terraces ??= new Map()).set(index * 2 + Number(upper), (this.terraceData.length / TERRACE_STRIDE) * TERRACE_SLOT + faces.length);
