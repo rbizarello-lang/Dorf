@@ -33,6 +33,9 @@ export interface AlmanacHost {
   readonly siteLabel: Record<SiteKind, { name: string; icon: string }>;
   bestKey(id: ModeId, themeId: string, voyage?: Voyage): string;
   readBook(): Fieldbook;
+  /** O nome da cena da paisagem (`ui/scenes.ts`), ou null, e as paisagens cuja cena já foi vista. */
+  sceneOf(t: Theme): string | null;
+  readScenes(): readonly string[];
   hasSecrets(t: Theme): boolean;
   fieldNames(t: Theme): Parameters<typeof marcoText>[1];
   specialRule(k: SpecialKind): string;
@@ -42,7 +45,7 @@ export interface AlmanacHost {
 
 /** Monta o Almanaque sobre o main.ts: devolve as funções que o resto do jogo chama. */
 export function almanac(h: AlmanacHost) {
-  const { store, hud, world, progress, special, eraNames: ERA_NAMES, siteLabel: SITE_LABEL, bestKey, readBook, hasSecrets, fieldNames, specialRule, foundSecrets, dailyLogHtml } = h;
+  const { store, hud, world, progress, special, eraNames: ERA_NAMES, siteLabel: SITE_LABEL, bestKey, readBook, sceneOf, readScenes, hasSecrets, fieldNames, specialRule, foundSecrets, dailyLogHtml } = h;
 
   /** O maior recorde de um modo num tema (o Entrepostos guarda um por carta e frete: vale o maior). */
   function modeBest(id: ModeId, themeId: string) {
@@ -124,7 +127,7 @@ export function almanac(h: AlmanacHost) {
   /** Aba "Caderno": o que as partidas já liberaram (peças especiais, monumentos) e os sítios achados, por tipo. */
   /** O caderno de campo no Almanaque: um bloco por paisagem (a da partida primeiro e aberta), com os marcos e os enfeites. */
   function fieldbookHtml() {
-    const book = readBook();
+    const book = readBook(), seen = readScenes();
     const cur = themeById(h.rulesTheme.id);
     const blocks = [cur, ...THEMES.filter((t) => t.id !== cur.id)].map((t) => {
       const has = hasSecrets(t), all = marcosOf(has), got = marcosGot(book, t.id, has), names = fieldNames(t);
@@ -134,7 +137,9 @@ export function almanac(h: AlmanacHost) {
         const what = r === 'movel' ? `${REWARD_NAME[r]} ${EMBLEM_NAME[t.ui.emblem]}` : REWARD_NAME[r];
         return `<span class="${on ? 'done' : 'locked'}">${on ? '✓' : `${need === all.length ? 'todos os' : need} ${need === 1 ? 'marco' : 'marcos'}:`} ${what}</span>`;
       }).join(' · ');
-      return `<details class="almanac-theme"${t.id === cur.id ? ' open' : ''}><summary><b>${t.name}</b> <span class="muted">${got.length} de ${all.length}</span></summary><ul class="almanac-specials">${marcos}</ul><p class="fieldbook-rewards">${rewards}</p></details>`;
+      const name = sceneOf(t), on = seen.includes(t.id);
+      const scene = name ? `<p class="fieldbook-rewards"><span class="${on ? 'done' : 'locked'}">${on ? '✓' : '○'} Cena da paisagem: ${on ? name : 'ainda não vista'}</span></p>` : '';
+      return `<details class="almanac-theme"${t.id === cur.id ? ' open' : ''}><summary><b>${t.name}</b> <span class="muted">${got.length} de ${all.length}</span></summary><ul class="almanac-specials">${marcos}</ul><p class="fieldbook-rewards">${rewards}</p>${scene}</details>`;
     });
     return `<div class="almanac-secrets fieldbook">${blocks.join('')}</div>`;
   }

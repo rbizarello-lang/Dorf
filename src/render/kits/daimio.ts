@@ -27,10 +27,10 @@ function plumedLance(f: Figure, x: number, z: number, plume: string) {
   if (!f.far) f.ball(x, 62, z, 2.2, 1.4, 2.2, GOLD);
 }
 
-/** Caixa de laca (hasamibako) na vara, no ombro, com o brasão dourado. */
-function strongbox(f: Figure, x: number, z: number) {
+/** Caixa de laca (hasamibako) na vara, no ombro, com o brasão dourado: uma preta, outra encarnada. */
+function strongbox(f: Figure, x: number, z: number, body = LACQUER) {
   f.rod([x + 13, 35, z], [x - 21, 40, z], 1, WOOD);
-  f.box(19, 13, 12, x - 15, 38, z, LACQUER, { grad: [0.9, 1.3, 38, 51] });
+  f.box(19, 13, 12, x - 15, 38, z, body, { grad: [0.9, body === LACQUER ? 1.3 : 1.1, 38, 51] });
   f.box(20, 2.2, 13, x - 15, 48, z, GOLD);
   if (!f.far) for (const s of [1, -1]) f.ball(x - 15, 44.4, z + s * 6.1, 2.8, 2.8, 0.6, GOLD);
 }
@@ -73,7 +73,7 @@ export function daimyoFigure(part: DrovePart, folk: Folk, d: Detail) {
   } else if (part === 'packB') {
     for (const [x, z] of [[9, 11], [-11, -11]] as const) {
       marcher(f, folk, x, z, [[10, 33, 4.4], [2, 17, -9]], true);
-      strongbox(f, x, z + 6);
+      strongbox(f, x, z + 6, x > 0 ? VERMILION : LACQUER);
     }
   } else if (part === 'packA') {
     palanquin(f);
@@ -81,6 +81,8 @@ export function daimyoFigure(part: DrovePart, folk: Folk, d: Detail) {
       const beam: V3 = [6, 39, -s * 6], rest: V3 = [1.5, 16.5, s * 9.6];
       marcher(f, folk, x, s * 8, s > 0 ? [rest, beam] : [beam, rest], true);
     }
+    // O guarda-sol de quem vai dentro: visto de cima, na estrada, é ele que mostra o palanquim.
+    parasol(f, 0, 0, 69.5);
   } else {
     // O senhor, de colete de ombros largos (kataginu), sobre a manta vermelha.
     drawBeast(f, 'horse');

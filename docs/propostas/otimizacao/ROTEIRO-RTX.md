@@ -9,8 +9,8 @@ Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volt
 ## Próxima sessão, nesta ordem (uns 35 minutos)
 
 1. **Fluidez ao pôr peça**, painel à mostra, Alta em 4K, Provença e Holanda: umas 20 jogadas, pior quadro de cada uma. A causa do tranco já saiu (#318, #335); falta ver o que sobra.
-2. **Nova Inglaterra de perto** (`?bench=chaves&theme=novainglaterra`, 300 peças, Alta em 4K, ~15 min). Em 23/12 a GPU de perto ficou em **15,9 ms na mediana e 16,7 ms no p95**, o orçamento inteiro de 60 quadros por segundo, antes das levas visuais 11 a 20, dos trens, das bandeiras e da redução das plantas fora do quadro (`plantas=base`). A linha do padrão se compara com a de [23/12](rtx-2026-12-23/chaves-novainglaterra.md). Passou de 16,7 na mediana: o jogo perdeu os 60 quadros de perto, e as outras linhas dizem o que devolver primeiro. Em 23/12 nenhuma chave sozinha devolvia mais de 0,5 ms de perto (`longe=base`, a maior), então pode ser preciso somar duas ou cortar custo de base (sombra, copas sobrepostas).
-3. **Entorno seco de perto** (`?vazio=base`, já na série): repetir o padrão e essa chave no Brasil e na Capadócia, 300 peças e a abertura com 6.
+2. **Nova Inglaterra de perto** (`?bench=chaves&theme=novainglaterra`, 300 peças, Alta em 4K, ~15 min). Em 23/12 a GPU de perto ficou em **15,9 ms na mediana e 16,7 ms no p95**, o orçamento inteiro de 60 quadros por segundo, antes das levas visuais 11 a 21, dos trens, das bandeiras e da redução das plantas fora do quadro (`plantas=base`). A linha do padrão se compara com a de [23/12](rtx-2026-12-23/chaves-novainglaterra.md). Passou de 16,7 na mediana: o jogo perdeu os 60 quadros de perto, e as outras linhas dizem o que devolver primeiro. Em 23/12 nenhuma chave sozinha devolvia mais de 0,5 ms de perto (`longe=base`, a maior), então pode ser preciso somar duas ou cortar custo de base (sombra, copas sobrepostas).
+3. **Entorno de perto** (`?vazio=base`, já na série; levas 19 e 21, #347 e #353): repetir o padrão e essa chave nos Alpes, no Brasil e na Capadócia, 300 peças e a abertura com 6. A leva 21 pôs mais desenho por pixel ali: folhas em montes na Nova Inglaterra, névoa em novelos nos Alpes, espuma recortada na água.
 4. **Vila com fumaça** em 4K, zoom de 3 a 4,5, com e sem `?ar=base`.
 
 O resto da lista vem depois, na ordem que sobrar tempo.
@@ -58,9 +58,10 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `vida=leva1` | rotina por hora, feira, lanternas e reação à jogada | leva 2 do tabuleiro vivo; medir de dia e ao entardecer (lanternas) |
 | `vida=leva2` | ofícios em cadeia (montes, carga e carrinho) e barca puxada a cavalo, na Holanda; cortejo da barca sagrada, no Egito; tropa de mulas, no Brasil; caravana de camelos, na Capadócia; cortejo do daimiô, no Oriente; fila de renas, no Inverno; vacas enfeitadas, nos Alpes; transumância das ovelhas, na Provença; bando de perus, na Nova Inglaterra | leva 3 do tabuleiro vivo |
 | `vida=leva3` | passo natural da gente, figuras maiores de longe, esteira, poeira e vapor | pedido de 23/12 e segunda auditoria |
+| `vida=leva4` | barcos, aves e o cortejo do Egito maiores de longe, roupas mais vivas, poeira das filas | terceira auditoria (25/12) |
 | `trilho=base` | ferrovia que chega na terceira era: Brasil, Provença e Nova Inglaterra | três lotes de trem e dormentes no lugar das pedras |
 | `bandeiras=base` | a bandeira de cada época, no lugar da flâmula lisa | triângulos do pano nos mastros, no Centro, nos barcos e nos telhados dos Alpes |
-| `vazio=base` | ruído do chão das casas vazias, só no entorno seco e de perto; medir na Nova Inglaterra, no Brasil e na Capadócia | #347, leva 19 do visual |
+| `vazio=base` | ruído do chão das casas vazias e desenho do entorno de perto (folhas, névoa, espuma); medir na Nova Inglaterra, nos Alpes, no Brasil e na Capadócia | #347 e #353, levas 19 e 21 do visual |
 | `lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom` | ensaios **desligados** por padrão: a linha diz se vale ligar | #273 |
 
 Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilachao`, `falesia`.

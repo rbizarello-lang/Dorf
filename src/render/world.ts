@@ -3541,6 +3541,11 @@ export class World {
     if (who) this.rig.goalDist = Math.min(this.rig.goalDist, FOLLOW_DIST);
   }
 
+  /** A câmera anda com alguém? */
+  get following() {
+    return !!this.followed;
+  }
+
   private stepFollow() {
     const f = this.followed, { goal } = this.rig;
     if (!f) return;
@@ -4269,6 +4274,7 @@ export class World {
     this.life.phase = phaseOfTod(this.hour);
     this.life.town?.setHour(this.hour);
     if (this.life.town) this.life.town.season = Math.round(U.season.value) % 4;
+    this.life.view = { camera: this.camera, target: this.rig.target, dt: Math.min(realDt, 0.1), snap: this.rig.snap };
     this.life.update(dt, this.rig.dist / reach);
     this.harbors?.tick(dt);
     this.life.wakes(this.rig.target.x, this.rig.target.z);

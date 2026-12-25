@@ -75,9 +75,11 @@ function piloneParts(P: Prims, c: NiloColors, big: boolean, far: boolean): { par
   const PZ = big ? 0.105 : 0.075, TH = big ? 0.25 : 0.225, TW = big ? 0.06 : 0.054, TX = TW + 0.015;
   const d0 = 0.027, d1 = 0.016, w1 = TW - 0.009;
   const CW = TX + TW - 0.014, c0 = PZ - 0.02, CD = big ? 0.105 : 0.06;
-  // Calçada de arenito sob o templo todo.
+  // Embasamento só do tamanho das paredes (o do pilone e o do templo atrás dele); à frente, obeliscos e braseiros assentam no
+  // chão de terra da praça, sem placa.
   const back = c0 - CD - (big ? 0.15 : 0.085);
-  t.add(P.box(2 * (TX + TW) + 0.016, 0.006, PZ + 0.1 - back + 0.012, 0, 0, (PZ + 0.1 + back) / 2), shade(c.stone, 0.84));
+  t.add(P.box(2 * (TX + TW) + 0.008, 0.009, 2 * d0 + 0.008, 0, -0.003, PZ), shade(c.stone, 0.84));
+  t.add(P.box(2 * CW + 0.022, 0.009, PZ - back, 0, -0.003, (PZ + back) / 2), shade(c.stone, 0.84));
   const flags: [number, number, number, number][] = [];
   for (const s of [1, -1]) {
     const x = s * TX;
@@ -91,9 +93,9 @@ function piloneParts(P: Prims, c: NiloColors, big: boolean, far: boolean): { par
     }
     // Mastros: o de dentro e o de fora de cada torre, mais altos que ela.
     const mz = PZ + d0 + 0.006;
-    if (big) flags.push([s * (TX - TW * 0.5), 0.006, mz, TH + 0.07]);
-    else t.mast(s * (TX - TW * 0.5), mz, TH + 0.085, s > 0 ? c.red : c.blue, 0.006);
-    t.mast(s * (TX + TW * 0.55), mz, TH + 0.085, s > 0 ? c.blue : c.red, 0.006);
+    if (big) flags.push([s * (TX - TW * 0.5), 0, mz, TH + 0.07]);
+    else t.mast(s * (TX - TW * 0.5), mz, TH + 0.091, s > 0 ? c.red : c.blue, 0);
+    t.mast(s * (TX + TW * 0.55), mz, TH + 0.091, s > 0 ? c.blue : c.red, 0);
   }
   // Portal entre as torres, mais baixo, com a sua cornija e o disco alado.
   const GH = TH * 0.6;
@@ -102,9 +104,9 @@ function piloneParts(P: Prims, c: NiloColors, big: boolean, far: boolean): { par
   t.gap(0.024, GH * 0.66, 0, 0.006, PZ + 0.0204);
   if (!far) t.sun(0, GH * 0.84, PZ + 0.0204);
   // Braseiros dos dois lados do portal: de noite a entrada do templo fica acesa.
-  if (!far) for (const s of [1, -1]) t.brazier(s * 0.021, PZ + 0.04, 0.006, big ? 1.25 : 1.15);
+  if (!far) for (const s of [1, -1]) t.brazier(s * 0.021, PZ + 0.04, 0, big ? 1.25 : 1.15);
   // Obeliscos à frente, um de cada lado do eixo.
-  for (const s of [1, -1]) t.obelisk(s * (big ? 0.04 : 0.036), PZ + 0.07, TH * 0.88, 0.0088, 0.006);
+  for (const s of [1, -1]) t.obelisk(s * (big ? 0.04 : 0.036), PZ + 0.07, TH * 0.88 + 0.006, 0.0088, 0);
   // Pátio murado atrás do pilone.
   const WH = TH * 0.42;
   for (const s of [1, -1]) t.batter(0.008, CD / 2 + 0.004, 0.006, CD / 2 + 0.004, 0.006, WH, s * CW, c0 - CD / 2, c.stone);
@@ -206,25 +208,25 @@ export function temploCenterParts(P: Prims, era: number, c: NiloColors): { parts
     return { parts, flags };
   }
   // Era 2: templo de pórtico. Terraço de pedra com a rampa, o pórtico de quatro colunas, a cela em talude e o obelisco.
-  const TW = 0.16, T0 = -0.15, T1 = 0.12, TY = 0.018;
-  t.add(P.box(2 * TW, TY, T1 - T0, 0, 0, (T0 + T1) / 2), shade(c.stone, 0.86), { grad: [0.86, 1.04, 0, TY] });
-  t.add(loft([[[0.03, 0, T1 + 0.07], [-0.03, 0, T1 + 0.07], [-0.03, 0, T1], [0.03, 0, T1]] as V3[], [[0.03, 0.0005, T1 + 0.07], [-0.03, 0.0005, T1 + 0.07], [-0.03, TY, T1], [0.03, TY, T1]] as V3[]]), shade(c.stone, 0.92));
-  const CZ = -0.065, CW = 0.115, CD = 0.07, CH = 0.125;
+  // O embasamento é do tamanho da cela e do pórtico (não um terraço em volta); a rampa curta desce dele para a praça.
+  const TY = 0.018, CZ = -0.065, CW = 0.115, CD = 0.07, CH = 0.125;
+  const PZ = CZ + CD + 0.045, PH = 0.098, T0 = CZ - CD - 0.006, T1 = PZ + 0.016;
+  t.add(P.box(2 * CW + 0.012, TY + 0.004, T1 - T0, 0, -0.004, (T0 + T1) / 2), shade(c.stone, 0.86), { grad: [0.86, 1.04, 0, TY] });
+  t.add(loft([[[0.03, 0, T1 + 0.04], [-0.03, 0, T1 + 0.04], [-0.03, 0, T1], [0.03, 0, T1]] as V3[], [[0.03, 0.0005, T1 + 0.04], [-0.03, 0.0005, T1 + 0.04], [-0.03, TY, T1], [0.03, TY, T1]] as V3[]]), shade(c.stone, 0.92));
   t.batter(CW, CD, CW - 0.008, CD - 0.006, TY, TY + CH, 0, CZ, c.stone);
   t.cavetto(CW - 0.008, CD - 0.006, TY + CH, 0, CZ, c.stone, c.blue);
   t.gap(0.034, 0.08, 0, TY, CZ + CD + 0.0008);
   // Pórtico: quatro colunas, a arquitrave pintada e a laje com a sua cornija.
-  const PZ = CZ + CD + 0.045, PH = 0.098;
   for (const x of [-0.084, -0.03, 0.03, 0.084]) t.column(x, PZ, PH, 0.0095, TY, 7);
   t.add(P.box(0.2, 0.012, 0.024, 0, TY + PH + 0.004, PZ), c.stone);
   t.add(P.box(0.202, 0.004, 0.026, 0, TY + PH + 0.008, PZ), c.blue);
   t.add(P.box(0.21, 0.005, 0.07, 0, TY + PH + 0.016, PZ - 0.022), shade(c.stone, 0.92));
   t.cavetto(0.103, 0.034, TY + PH + 0.021, 0, PZ - 0.022, c.stone, c.red, 0.8);
   t.sun(0, TY + PH + 0.011, PZ + 0.0122, 0.0045);
-  t.obelisk(0.115, T1 - 0.03, 0.19, 0.0095, TY);
-  for (const s of [1, -1]) flags.push([s * 0.06, 0, T1 + 0.03, 0.22]);
-  for (const s of [1, -1]) t.brazier(s * 0.052, T1 - 0.014, TY, 1.25);
-  // Jarros de oferenda ao pé da rampa.
-  for (const s of [1, -1]) t.add(lathe([[0.006, 0], [0.012, 0.014], [0.009, 0.034], [0.005, 0.04]], 6, s * 0.05, T1 + 0.085), '#b8683c', { soft: 60 });
+  t.obelisk(0.115, T1 + 0.014, 0.19 + TY, 0.0095, 0);
+  for (const s of [1, -1]) flags.push([s * 0.06, 0, T1 + 0.05, 0.22]);
+  for (const s of [1, -1]) t.brazier(s * 0.052, T1 + 0.014, 0, 1.25);
+  // Jarros de oferenda ao pé da rampa, por fora dos mastros.
+  for (const s of [1, -1]) t.add(lathe([[0.006, 0], [0.012, 0.014], [0.009, 0.034], [0.005, 0.04]], 6, s * 0.082, T1 + 0.05), '#b8683c', { soft: 60 });
   return { parts, flags };
 }

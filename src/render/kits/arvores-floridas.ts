@@ -167,9 +167,9 @@ export function florida(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
         bole([[0, 0, 0], [0.006, 0.07, 0.002], fork], 0.026, 0.018, trunk, lod, { fork: true, flare: 0.8 }),
         roots(3, 0.024, 0.06, trunk, lod, 6),
         arm(fork, [-0.055, 0.2, 0.016], 0.0145, 0.007, trunk, lod), arm(fork, [0.053, 0.21, -0.016], 0.0145, 0.007, trunk, lod),
-        crown(0.105, [0, 0.245, 0], 161, lod, { s: [1, 1.14, 1], sprigs: 4, sprig: 0.42, up: 0.1 }),
-        crown(0.082, [0.006, 0.318, 0.004], 162, lod, { s: [1.1, 0.95, 1.1], color: '#d8452c', tint: 0.3, sprigs: 3, sprig: 0.45, light: [0.84, 1.14] }),
-        tuft(0.05, [-0.07, 0.29, 0.03], 163, lod, { small: true, s: [1.1, 0.8, 1.1], color: '#e2702c', tint: 0.3 }),
+        crown(0.105, [0, 0.245, 0], 161, lod, { s: [1, 1.14, 1], sprigs: 4, sprig: 0.42, up: 0.1, blunt: true, light: [0.6, 1.08] }),
+        crown(0.082, [0.006, 0.318, 0.004], 162, lod, { s: [1.1, 0.95, 1.1], color: '#d8452c', tint: 0.3, sprigs: 3, sprig: 0.45, blunt: true, light: [0.8, 1.24] }),
+        tuft(0.05, [-0.07, 0.29, 0.03], 163, lod, { small: true, blunt: true, s: [1.1, 0.8, 1.1], color: '#e2702c', tint: 0.3 }),
       );
     }
     case 'tortuosa': {

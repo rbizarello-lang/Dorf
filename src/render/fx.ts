@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { Fn, abs, atan, attribute, clamp, cos, dot, exp, float, fract, length, max, mix, positionGeometry, positionPrevious, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, abs, atan, attribute, clamp, cos, dot, exp, float, fract, length, max, mix, normalize, positionGeometry, positionPrevious, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { Board } from '../core/board';
 import { hexToWorld } from '../core/hex';
 import { T } from '../core/tiles';
 import type { Theme, WeatherKind } from '../themes/types';
-import { rainAt } from './front';
+import { AR, rainAt } from './front';
 import { FALL, U, noiseTex } from './materials';
 import { FALL_D } from './relief';
 import { atmosphereStudy } from './boardClarity';
@@ -93,15 +93,29 @@ class SpriteLayer {
     additive: boolean,
     private plume = false,
   ) {
-    this.geo = quad(cap, { sPos: 4, sCol: 4, sSeed: 1, sVel: 3 });
+    // `sSeed`: o sorteio da partícula e a idade dela, de 0 a 1.
+    this.geo = quad(cap, { sPos: 4, sCol: 4, sSeed: 2, sVel: 3 });
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, fog: true });
     const sp = attribute('sPos', 'vec4');
     const sc = attribute('sCol', 'vec4');
-    const seed = attribute('sSeed', 'float');
+    const seed = attribute('sSeed', 'vec2').x as N;
     // A posição do quadro anterior sai da velocidade da partícula (`sVel`, por segundo do mundo, como o `U.dt`).
     m.positionNode = billboard(sp.xyz, positionGeometry.xy.mul(sp.w), sp.xyz.sub(attribute('sVel', 'vec3').mul(U.dt)));
     const d = length(uv().sub(0.5));
-    if (plume) {
+    if (plume && AR.has('fumaca')) {
+      // Vapor e fumaça de quem anda (locomotiva, facho da muralha): as volutas das chaminés (`AirLayer.columns`), uma a uma. O ruído passa de
+      // uma para a vizinha (`seed` cresce de voluta em voluta), o lado do sol clareia, e com a idade só sobra o miolo dos rolos.
+      const age = (attribute('sSeed', 'vec2') as N).y;
+      const onScreen = (v: N) => vec2(dot(v, FX.right), dot(v, FX.up));
+      const q = positionGeometry.xy.mul(sp.w).mul(1.5).add(vec2(seed.mul(0.11), seed.mul(0.043))).toVarying() as N;
+      const puffy = (p: N): N => texture(noiseTex, p.mul(0.62)).g.mul(0.6).add(texture(noiseTex, p.mul(1.9)).g.mul(0.4));
+      const here = puffy(q);
+      const disc = float(1).sub(smoothstep(0.05, 1, d.mul(2)));
+      const sun = here.sub(puffy(q.add(onScreen(normalize(U.sunDir)).mul(0.05)))).mul(4).add(0.55).clamp(0.12, 1);
+      m.colorNode = sc.rgb.mul((FX.ambient as N).mul(0.44).add((U.sun as N).mul(sun).mul(float(1).sub(U.night.mul(0.75))).mul(0.5)));
+      const worn = age.mul(0.24).add(0.14), body = mix(float(0.8), here, smoothstep(0.05, 0.4, age));
+      m.opacityNode = sc.a.mul(disc).mul(smoothstep(worn, worn.add(0.42), body)).min(0.96);
+    } else if (plume) {
       // A borda se dissolve antes do limite do quadrado. O ruído acompanha a
       // partícula, para não cintilar durante o movimento da câmera.
       const q = uv().sub(0.5);
@@ -161,7 +175,7 @@ class SpriteLayer {
       const fade = this.plume ? Math.min(1, t * 14) * (1 - t) : Math.min(1, t * 6) * (1 - t) * (1 - t);
       pos.setXYZW(i, p.x, p.y, p.z, p.size * (1 + p.grow * t));
       col.setXYZW(i, p.color.r, p.color.g, p.color.b, p.alpha * fade);
-      sd.setX(i, p.seed);
+      sd.setXY(i, p.seed, t);
       // O passo deste quadro (antes do arrasto, que é pequeno): o TRAA acompanha a partícula em vez de apagá-la na média.
       vel.setXYZ(i, p.vx, p.vy, p.vz);
       out.push(p);
@@ -284,9 +298,20 @@ export class Sprites {
     this.soft.add({ x: x + (Math.random() - 0.5) * 0.03, y: y + 0.012 * k, z: z + (Math.random() - 0.5) * 0.03, vx: (Math.random() - 0.5) * 0.02, vy: 0.022 * k, vz: (Math.random() - 0.5) * 0.02, age: 0, life: 1.7 + Math.random() * 0.8, size: 0.034 * k, grow: 1.9, color, alpha: 0.5, drag: 0.8, gravity: 0.004, seed: Math.random() });
   }
 
-  /** Três sopros próximos formam uma coluna que alarga e perde densidade ao subir. */
+  private rolled = 0;
+
+  /**
+   * Fumaça de quem anda. Uma voluta por vez, pequena na boca, que cresce e se desfaz: em fila bem junta elas fazem um penacho. Com `?ar=base`,
+   * três sopros próximos formam uma coluna que alarga e perde densidade ao subir.
+   */
   smoke(x: number, y: number, z: number, color: THREE.Color, wind: THREE.Vector2, size = 1) {
     const c = color.clone().lerp(WHITE, 0.35);
+    if (AR.has('fumaca')) {
+      // De longe o penacho é o sinal do trem: engrossa e fica mais cheio, além do tamanho que quem chama já dá.
+      const r = 0.85 + Math.random() * 0.3, far = 1 + 0.3 * Math.max(size - 1, 0);
+      this.plumes.add({ x, y, z, vx: wind.x * 0.05 + (Math.random() - 0.5) * 0.014, vy: 0.15 + Math.random() * 0.02, vz: wind.y * 0.05 + (Math.random() - 0.5) * 0.014, age: 0, life: 2.8 + Math.random() * 0.8, size: 0.062 * r * size * far, grow: 3.2, color: c, alpha: 0.95 * far * far, drag: 0.5, gravity: -0.01, seed: this.rolled++ % 512, carry: true });
+      return;
+    }
     for (let k = 0; k < 3; k++) {
       this.plumes.add({ x, y, z, vx: wind.x * 0.06, vy: 0.12 + Math.random() * 0.025, vz: wind.y * 0.06, age: -k * 0.24, life: 2.6 + Math.random() * 0.8, size: (0.069 + Math.random() * 0.012) * size, grow: 1.6, color: c, alpha: 0.43, drag: 0.4, gravity: -0.01, seed: Math.random(), carry: !!this.air });
     }
@@ -316,12 +341,12 @@ export class Sprites {
  * 05/12/2026, "movimentos devem ser mais lentos"): a casa tem ~0,3 de altura, então a neve a 0,3 por segundo descia uma casa
  * inteira por segundo. A neve, as pétalas e as folhas caem e derivam a ~60% do que faziam (a mesma inclinação de antes), a chuva a ~75%, e a poeira corre a metade.
  */
-const KINDS: Record<Exclude<WeatherKind, 'none'>, { size: number; fall: [number, number]; drift: number; sway: number; spin: number; flutter: number; aspect: number; glow: number; count: number; alpha?: number }> = {
+const KINDS: Record<Exclude<WeatherKind, 'none'>, { size: number; fall: [number, number]; drift: number; sway: number; spin: number; flutter: number; aspect: number; glow: number; count: number; soft?: boolean; alpha?: number }> = {
   snow: { size: 0.035, fall: [0.12, 0.22], drift: 0.09, sway: 0.12, spin: 0, flutter: 0, aspect: 1, glow: 0.15, count: 900 },
   petals: { size: 0.07, fall: [0.1, 0.19], drift: 0.21, sway: 0.25, spin: 1.5, flutter: 0.85, aspect: 0.62, glow: 0.05, count: 520 },
   leaves: { size: 0.075, fall: [0.14, 0.25], drift: 0.18, sway: 0.3, spin: 1.9, flutter: 0.8, aspect: 0.42, glow: 0, count: 380 },
-  dust: { size: 0.022, fall: [0.02, 0.06], drift: 0.45, sway: 0.08, spin: 0, flutter: 0, aspect: 1, glow: 0.05, count: 700 },
-  pollen: { size: 0.022, fall: [0.015, 0.05], drift: 0.25, sway: 0.18, spin: 0, flutter: 0, aspect: 1, glow: 0.45, count: 420 },
+  dust: { size: 0.022, fall: [0.02, 0.06], drift: 0.45, sway: 0.08, spin: 0, flutter: 0, aspect: 1, glow: 0.05, count: 700, soft: true },
+  pollen: { size: 0.022, fall: [0.015, 0.05], drift: 0.25, sway: 0.18, spin: 0, flutter: 0, aspect: 1, glow: 0.45, count: 420, soft: true },
   // Chuva: riscos finos e translúcidos, muitos, caindo inclinados pelo vento (antes eram 1000 fusos brancos e largos, opacos a
   // 90%, que liam como agulhas de gelo). A largura do risco é a da tela, então `aspect` baixo = um pixel ou dois.
   rain: { size: 0.26, fall: [2.6, 3.5], drift: 0.7, sway: 0, spin: 0, flutter: 0, aspect: 0.032, glow: 0.2, count: 1800, alpha: 0.7 },
@@ -347,6 +372,8 @@ export class Weather {
     amount: uniform(1),
     /** 1 = chuva: sem rotação aleatória, risco inclinado pelo vento e mais claro na ponta de baixo. */
     upright: uniform(0),
+    /** 1 = grão miúdo de borda difusa (pólen e poeira): de disco cheio, perto da câmera, eles liam como lâmpadas acesas de dia. */
+    soft: uniform(0),
     /** Opacidade máxima de cada partícula (a chuva é um véu de riscos finos, não agulhas brancas). */
     alpha: uniform(0.9),
   };
@@ -385,7 +412,8 @@ export class Weather {
     const lean = atan(lateral.div(speed));
     const ang = mix(t.mul(u.spin).mul(s.y.sub(0.5).mul(2)).add(s.z.mul(6.283)), lean, u.upright);
     const flip = mix(float(1), abs(sin(t.mul(2.2).add(s.x.mul(30)))).max(0.15), u.flutter);
-    const sz = u.size.mul(FX.scale).mul(s.w.mul(0.6).add(0.7));
+    // O grão miúdo varia mais de tamanho: muitos pontinhos e poucos maiores.
+    const sz = u.size.mul(FX.scale).mul(mix(s.w.mul(0.6).add(0.7), s.w.mul(s.w).mul(0.65).add(0.55), u.soft));
     const lx = positionGeometry.x.mul(sz).mul(u.aspect).mul(flip);
     // Rastro mais curto nas gotas lentas. O vento e o deslocamento continuam os mesmos.
     const ly = atmosphereStudy ? positionGeometry.y.mul(sz).mul(mix(float(1), s.w.mul(0.42).add(0.45), u.upright)) : positionGeometry.y.mul(sz);
@@ -398,7 +426,7 @@ export class Weather {
     const across = abs(uv().x.sub(0.5)).mul(2);
     const v = uv().y;
     const streak = smoothstep(1, 0.15, across).mul(smoothstep(0, 0.12, v)).mul(float(1).sub(v).pow(1.6));
-    const shape = mix(smoothstep(1, 0.55, d), streak, u.upright);
+    const shape = mix(mix(smoothstep(1, 0.55, d), smoothstep(1, 0.15, d).mul(0.85), u.soft), streak, u.upright);
     const edge = max(abs(px.sub(FX.focus.x)), abs(pz.sub(FX.focus.z))).div(FX.box.x);
     const fade = smoothstep(1, 0.75, edge).mul(smoothstep(-0.15, 0.08, py)).mul(smoothstep(H.sub(0.15), H.sub(0.6), py));
     m.colorNode = mix(u.c1, u.c2, s.x).mul(FX.ambient.mul(float(1).sub(u.glow)).add(u.glow));
@@ -417,6 +445,8 @@ export class Weather {
       return;
     }
     this.setKind(w.kind, w.colors, w.density);
+    // Só o ar de todo dia do tema: o clima tocável (sol, areia) tem tamanho e opacidade calibrados para o disco cheio.
+    this.u.soft.value = KINDS[w.kind].soft ? 1 : 0;
   }
 
   /** Escolhe o tipo, as cores e a densidade (o tema, ou o clima tocável). */
@@ -433,6 +463,7 @@ export class Weather {
     u.aspect.value = k.aspect;
     u.glow.value = k.glow;
     u.upright.value = kind === 'rain' ? 1 : 0;
+    u.soft.value = 0;
     u.alpha.value = k.alpha ?? 0.9;
     u.c1.value.set(colors[0]);
     u.c2.value.set(colors[1]);
