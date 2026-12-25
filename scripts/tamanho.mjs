@@ -3,6 +3,7 @@
 // Uso: node scripts/tamanho.mjs [quantos]      (padrão 40)
 import path from 'node:path';
 import { build } from 'vite';
+import { threeEnxuto } from './three-plugin.mjs';
 
 const quantos = Number(process.argv[2] ?? 40);
 if (!(quantos > 0)) {
@@ -10,10 +11,12 @@ if (!(quantos > 0)) {
   process.exit(1);
 }
 const modulos = new Map();
+// Sem o `vite.config.ts`: o plugin do PWA grava os arquivos dele no `dist/` mesmo com `write` desligado.
 await build({
+  configFile: false,
   logLevel: 'error',
-  build: { write: false },
-  plugins: [{
+  build: { write: false, target: 'es2022' },
+  plugins: [threeEnxuto(), {
     name: 'retalhos-tamanho',
     generateBundle(_, bundle) {
       for (const c of Object.values(bundle)) for (const [id, m] of Object.entries(c.modules ?? {})) {

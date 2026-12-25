@@ -188,8 +188,8 @@ const BUDGET = {
   // de 2880 para 2960: o dia da vila (#306) e as copas (#304) já davam 940 e 2860, e a leva 3 do tabuleiro vivo (barca de sirga, caminho na
   // margem e ofícios em cadeia) soma 9 e 23. À noite o three passou a ir das fontes, só com o que o jogo usa (scripts/three-plugin.mjs): de 2923 para 2775 e de 964 para 925.
   // O teto ficou, para a folga ir para o jogo. Em 25/12 o jogo já tinha comido 63 KB dela, e saíram do three a gravação em JSON e a realidade
-  // virtual: de 2838 para 2778 e de 948 para 935. Daqui em diante o teto não sobe (terceira auditoria): quem precisar de espaço tira de outro
-  // lugar, começando por `node scripts/tamanho.mjs`.
+  // virtual: de 2838 para 2778 e de 948 para 935. O teto ficou onde estava. Antes de subir de novo, procure o que tirar com
+  // `node scripts/tamanho.mjs`.
   pacote: {
     'pacote (KB)': [2778.3, 2960],
     'pacote comprimido (KB)': [935, 975],

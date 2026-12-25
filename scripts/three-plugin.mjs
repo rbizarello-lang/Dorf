@@ -33,6 +33,7 @@ const SEM_XR = `export default class XRManager {
 }`;
 /** O que o three consulta no gerente: os de `SEM_XR` e os que ele só chama com `enabled` ou `isPresenting` ligado. Nome novo para o build. */
 const XR_LIDO = ['enabled', 'isPresenting', 'cameraAutoUpdate', 'getEnvironmentBlendMode', 'renderLayers', 'updateCamera', 'getCamera'];
+const CHAMA_JSON = new RegExp(`\\.(${JSON_DO_EDITOR.join('|')})\\(`);
 const LIVRES = ['Material', 'NodeMaterial', 'NoToneMapping'];
 
 /** O módulo sem os métodos de `JSON_DO_EDITOR` das classes dele. */
@@ -66,10 +67,11 @@ export function threeEnxuto() {
         return { code: code.replace(REGISTRO, (linha, nome) => (FICAM.includes(nome) ? linha : '')), map: null };
       }
       if (id.endsWith('/renderers/common/XRManager.js')) return { code: SEM_XR, map: null };
-      if (id.startsWith(SRC)) for (const [, n] of code.matchAll(/\bxr\.(\w+)/g)) {
+      if (/\/three\/(?:src|examples)\//.test(id)) for (const [, n] of code.matchAll(/\bxr\.(\w+)/g)) {
         if (!XR_LIDO.includes(n)) this.error(`o three passou a usar xr.${n} (${path.basename(id)}): confira SEM_XR em scripts/three-plugin.mjs`);
       }
       if (id.startsWith(SRC) && !id.startsWith(path.join(SRC, 'math')) && JSON_DO_EDITOR.some((n) => code.includes(`${n}(`))) return semMetodos(this.parse(code), code);
+      if (!id.startsWith(SRC) && CHAMA_JSON.test(code)) this.error(`${path.basename(id)} chama ${CHAMA_JSON.exec(code)[1]}, que sai do three no pacote: ver JSON_DO_EDITOR (scripts/three-plugin.mjs)`);
       if (!id.includes('node_modules')) {
         const nomes = [...code.matchAll(USO)].map((m) => m[1]);
         for (const [, lista] of code.matchAll(NOMEADO)) {
