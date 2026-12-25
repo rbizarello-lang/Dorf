@@ -170,10 +170,13 @@ export function vaneParts(P: Prims, x: number, y: number): SPart[] {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
     return { geo: geo.rotateY(-0.5).translate(x, y, 0), color };
   };
+  const rod = (r0: number, r1: number, len: number) => new THREE.CylinderGeometry(r0, r1, len, 3, 1, true).toNonIndexed();
+  const arm = () => rod(0.0014, 0.0014, 0.03).rotateZ(Math.PI / 2);
   return [
-    { geo: P.cyl(0.0018, 0.0026, 0.088, 4, x, y, 0), color: VANE_IRON },
-    { geo: P.box(0.03, 0.0018, 0.0018, x, y + 0.046, 0), color: VANE_IRON }, { geo: P.box(0.0018, 0.0018, 0.03, x, y + 0.046, 0), color: VANE_IRON },
-    { geo: P.oct(0.0046).translate(x, y + 0.058, 0), color: VANE }, { geo: P.oct(0.0036).scale(1, 1.6, 1).translate(x, y + 0.09, 0), color: VANE },
+    { geo: rod(0.002, 0.0028, 0.088).translate(x, y + 0.044, 0), color: VANE_IRON },
+    // Os braços dos rumos são varetas de três lados.
+    { geo: arm().translate(x, y + 0.046, 0), color: VANE_IRON }, { geo: arm().rotateY(Math.PI / 2).translate(x, y + 0.046, 0), color: VANE_IRON },
+    { geo: P.oct(0.0046).translate(x, y + 0.058, 0), color: VANE },
     // A chapa de rabo recortado de um lado e a ponta de lança do outro.
     plate([[0, 0.067], [0.024, 0.064], [0.036, 0.066], [0.029, 0.073]], VANE), plate([[0, 0.067], [0.029, 0.073], [0.038, 0.083], [0, 0.084]], VANE),
     plate([[-0.03, 0.0755], [-0.017, 0.07], [-0.017, 0.081]], VANE), plate([[-0.017, 0.0745], [0, 0.0745], [0, 0.0765], [-0.017, 0.0765]], VANE_IRON),
