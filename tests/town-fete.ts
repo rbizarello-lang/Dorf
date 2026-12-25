@@ -163,15 +163,19 @@ for (const [seed, tiles] of [[6, 45], [13, 45], [12, 24], [15, 24], [6, 61], [27
   console.log(`${tiles} peças, semente ${seed}: ${first < 0 ? 'nenhum rebanho' : `rebanho aos ${first.toFixed(0)} s`}`);
   assert(first >= 0, `${tiles} peças, semente ${seed}: a festa que não achou caminho deixou o mapa sem rebanho`);
 }
-// Desfeita uma peça de trás, com a fila em cima: o rebanho sai de cena, em vez de deixar os últimos no ar.
-{
+// Desfeita uma peça de trás, com a fila em cima ou com um bicho pastando nela: o rebanho sai de cena, em vez de deixar alguém no ar.
+for (const grazing of [false, true]) {
   const life = setup(7), town = life.town!, board = (town as unknown as { board: Game['board'] }).board;
   let done = false;
-  for (let t = 0; t < 120 && !done; t += 0.05) {
+  for (let t = 0; t < 400 && !done; t += 0.05) {
     life.update(0.05, 6);
     const o = town.herds.find((h) => h.fete);
-    if (!o || o.vis < 1 || o.beasts.some((b) => b.s === null)) continue;
-    const last = o.beasts[o.beasts.length - 1], [q, r] = worldToHex(last.x, last.z), p = board.list.find((e) => e.q === q && e.r === r);
+    if (!o || o.vis < 1 || (grazing ? o.wait <= 1 || o.halted : o.beasts.some((b) => b.s === null))) continue;
+    const under = (b: { x: number; z: number }) => {
+      const [q, r] = worldToHex(b.x, b.z);
+      return board.list.find((e) => e.q === q && e.r === r);
+    };
+    const p = grazing ? o.beasts.map(under).find((e) => e && e.key !== o.tile.key) : under(o.beasts[o.beasts.length - 1]);
     if (!p || p.key === o.tile.key) continue;
     board.tiles.delete(p.key);
     board.list.splice(board.list.indexOf(p), 1);
@@ -181,6 +185,6 @@ for (const [seed, tiles] of [[6, 45], [13, 45], [12, 24], [15, 24], [6, 61], [27
     assert(!town.herds.includes(o), 'a peça sumiu e a fila ficou no ar');
     done = true;
   }
-  assert(done, 'a fila nunca ocupou duas peças');
+  assert(done || (grazing && FETES[theme.fete!.kind].stays), `${grazing ? 'o pasto' : 'a fila'} nunca ocupou duas peças`);
 }
 console.log('town-fete: ok');
