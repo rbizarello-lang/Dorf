@@ -1856,6 +1856,7 @@ export class World {
     this.ascents.clear();
     this.livingQueue = [];
     this.hillQueue = [];
+    this.trackQueue = [];
     // Carregar, recomeçar e trocar de tema não animam: os lotes são refeitos já na forma final.
     this.growth.clear();
     this.context.stageCache = this.context.coreCache = null;
@@ -2664,7 +2665,7 @@ export class World {
   private trackAt = 0;
   /** Chamado quando o trilho chega a uma rede de estrada, com a peça de onde ele parte. */
   onRailway: ((q: number, r: number) => void) | null = null;
-  private queueTrack() {
+  private queueTrack(tell = true) {
     const way = this.context.railWay();
     if (!way || !this.board) return;
     const had = this.trackQueue.length > 0, laid = (key: number) => this.baked.get(key)!.sig.endsWith(RAIL_MARK);
@@ -2673,7 +2674,11 @@ export class World {
     this.trackAt = this.time + TRACK_WAIT;
     const head = this.board.tiles.get(this.trackQueue[0])!;
     // Só a rede que ainda era toda de estrada é novidade; a peça que emenda numa ferrovia pronta, não.
-    if (![...way.order.keys()].some((key) => way.net.get(key) === way.net.get(head.key) && this.baked.has(key) && laid(key))) this.onRailway?.(head.q, head.r);
+    if (tell && ![...way.order.keys()].some((key) => way.net.get(key) === way.net.get(head.key) && this.baked.has(key) && laid(key))) this.onRailway?.(head.q, head.r);
+  }
+  /** Quantas peças têm o trilho assentado (conferência de cena). */
+  railCount() {
+    return [...this.baked.values()].filter((rec) => rec.sig.endsWith(RAIL_MARK)).length;
   }
   /** A turma assenta uma peça de cada vez, com poeira; com `all` (lote, reconstrução), a linha inteira já. */
   private layTrack(all = false) {
@@ -3220,7 +3225,7 @@ export class World {
     this.queueLiving();
     this.drainLiving(0, true);
     this.queueTow();
-    this.queueTrack();
+    this.queueTrack(false);
     this.drainHills(0, true);
     this.layTrack(true);
     this.syncHarbors(board);

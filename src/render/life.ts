@@ -2374,6 +2374,14 @@ export class Life {
     return { x, z, wait: m.wait, side: m.side, key: m.tile.key, at };
   }
 
+  /** Onde anda o i-ésimo trem da ferrovia que chegou, no meio do comboio, e quantos há (capturas: `window.__trem`). */
+  trainPos(i: number) {
+    const all = this.movers.filter((m) => m.iron), m = all[i];
+    if (!m) return null;
+    const p = trailAt(m, (this.ironTail * this.ironSize) / 2) ?? m;
+    return { x: p.x, z: p.z, heading: m.heading, vis: m.vis ?? 1, n: all.length };
+  }
+
   /** Onde anda a i-ésima carroça, trenó ou trem do tema, ou null (capturas: `window.__carro`). */
   cartPos(i: number) {
     const m = this.movers.filter((o) => !o.boat && !o.folk && !o.drove)[i];

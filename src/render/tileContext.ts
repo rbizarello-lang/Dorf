@@ -15,7 +15,7 @@ import { ASCENT_FOOT } from './ascentLayer';
 import type { GhostLayer } from './ghostLayer';
 import type { HillSurface } from './hillSurface';
 import type { Lib } from './lib';
-import { ironRoads, townTrade } from './boardClarity';
+import { earlyRails, ironRoads, townTrade } from './boardClarity';
 import { MAGRA } from './magra';
 import { flowBase } from './pieceSig';
 import type { Quality } from './post';
@@ -43,6 +43,7 @@ const WORLD_PULL = 0.42;
 
 /** O caminho de sirga na assinatura do chão. */
 const towSig = (t?: TowTrack) => (t ? `|j:${t.a}${t.b}${t.side}` : '');
+const EARLY_RAILS = { era: 0, min: [2] };
 /** A marca de trilho (`Theme.railway`) no fim da assinatura do chão. */
 export const RAIL_MARK = '|t:';
 
@@ -381,7 +382,7 @@ export class TileContext {
   private wayCache: { board: Board; last: Placed | undefined; n: number; era: number; way: Railway } | null = null;
   /** As estradas do tabuleiro e quais já são ferrovia (`Theme.railway`), refeitas só quando ele muda. */
   railWay(board = this.h.board): Railway | null {
-    const rule = this.h.theme?.railway;
+    const rule = this.h.theme?.railway && earlyRails ? EARLY_RAILS : this.h.theme?.railway;
     if (!board || !rule || !ironRoads || !this.h.hillsOn) return null;
     // A última peça entra na conta: desfazer e pôr outra deixa a lista do mesmo tamanho.
     const c = this.wayCache, last = board.list[board.list.length - 1];
@@ -393,7 +394,7 @@ export class TileContext {
     if (!def.edges.includes(T.Rail)) return false;
     const way = this.railWay(board), here = board.get(at.q, at.r);
     if (!way) return false;
-    return here ? here.def === def && way.order.has(here.key) : railwayAt(way, this.h.theme.railway!, at.q, at.r, rotateEdges(def.edges, at.rot));
+    return here ? here.def === def && way.order.has(here.key) : railwayAt(way, at.q, at.r, rotateEdges(def.edges, at.rot));
   }
   stageCache: { board: Board; n: number; map: StageMap } | null = null;
   /** Estágios de todas as peças assentadas, refeitos só quando o tabuleiro cresceu (o mapa é função do tabuleiro final: sem ordem). */

@@ -4,8 +4,8 @@ import type { HouseKind, Theme } from './types';
 // Brasil Dourado: fusão dos antigos Cerrado Dourado e Minas Colonial num Brasil interior, entre os
 // séculos XVIII e XIX e sem ano exato (o café em larga escala e a maria-fumaça mineira são do XIX).
 // Do Cerrado vêm os ipês, os buritis, a cana, o café, a luz de fim de tarde e o pólen; do Colonial,
-// o casario caiado, o barroco, a tropa de mulas no caminho de pedra e a ponte de pedra. Saíram a ferrovia e o trem
-// (o caminho de pedra é a espinha), a araucária dominante, o mar e o azul-acinzentado frio do fundo.
+// o casario caiado, o barroco, a tropa de mulas no caminho de pedra e a ponte de pedra. Saíram a
+// ferrovia desde o começo (o caminho de pedra é a espinha; o trem só chega na terceira era, `railway`), a araucária dominante, o mar e o azul-acinzentado frio do fundo.
 //
 // Etapa T4, o aprofundamento: o café em terraço (com cafezal em florada) e o canavial com engenho são a assinatura
 // dos campos; o prado é de cerrado (árvores tortas, cupinzeiros); a fauna é ema, lobo-guará e tamanduá, com bandos de
@@ -89,7 +89,7 @@ export const brasil: Theme = {
   vehicle: 'oxcart',
   drove: { kind: 'mulas', beasts: [7, 9], coats: ['#7a5a42', '#5e4a3a', '#8c7a68', '#a3683f', '#4a3a32'] },
   // Na era da Vila Rica chega a bitolinha: a Estrada de Ferro Oeste de Minas (1881), de 0,762 m, com locomotiva Baldwin a lenha.
-  railway: { era: 2, min: 5, train: 'mineira', bed: '#a8835f', rail: '#6d6a66', sleeper: '#5c432f', colors: ['#2f4a3a', '#a8432c', '#7a2f28'], depot: ['#f7f1e3', '#2f5d7c', '#b5542f'] },
+  railway: { era: 2, min: [4, 3], train: 'mineira', bed: '#a8835f', rail: '#6d6a66', sleeper: '#5c432f', colors: ['#2f4a3a', '#a8432c', '#7a2f28'], depot: ['#f7f1e3', '#2f5d7c', '#b5542f'] },
   terminus: 'venda',
   store: 'paiol',
   hives: 'tronco',

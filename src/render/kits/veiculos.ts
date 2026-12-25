@@ -18,7 +18,7 @@ export const RAIL_GAUGE = 0.0165 * TRAIN_SCALE;
 export const ROLL = { steam: 0.0105 * TRAIN_SCALE, coach: 0.0075 * TRAIN_SCALE, cart: 0.017 * VEHICLE_SCALE, oxcart: 0.017 * VEHICLE_SCALE };
 export const vehicleScale = (kind: string) => (kind === 'steam' ? TRAIN_SCALE : VEHICLE_SCALE);
 
-const drum = (r0: number, r1: number, len: number, x: number, y: number, n: number, z = 0) => new THREE.CylinderGeometry(r1, r0, len, n, 1, false).rotateZ(-Math.PI / 2).translate(x, y, z);
+export const drum = (r0: number, r1: number, len: number, x: number, y: number, n: number, z = 0) => new THREE.CylinderGeometry(r1, r0, len, n, 1, false).rotateZ(-Math.PI / 2).translate(x, y, z);
 /** Vidro nas duas laterais. */
 const panes = (f: Figure, x: number, y: number, w: number, h: number, z: number, frame?: string) => {
   for (const s of [1, -1]) {
@@ -28,7 +28,7 @@ const panes = (f: Figure, x: number, y: number, w: number, h: number, z: number,
   }
 };
 /** Teto abaulado, com beiral, ao longo de x. */
-function roof(f: Figure, x0: number, x1: number, y: number, h: number, w: number, c: string) {
+export function roof(f: Figure, x0: number, x1: number, y: number, h: number, w: number, c: string) {
   const n = f.pick(3, 4, 6), v: number[] = [];
   const P = (i: number, x: number, dy = 0): V3 => { const t = (i / n) * 2 - 1; return [x, y + h * (1 - t * t) + dy, t * w]; };
   const quad = (a: V3, b: V3, d: V3, e: V3) => v.push(...a, ...b, ...d, ...a, ...d, ...e);
@@ -137,7 +137,7 @@ function coach(f: Figure, main: string) {
   bogies(f);
 }
 
-const bogies = (f: Figure) => {
+export const bogies = (f: Figure) => {
   for (const s of [1, -1]) for (const x of [-22, 22]) {
     if (f.far) f.at(x, 7.5, 0, 1, () => f.add(new THREE.CylinderGeometry(7.5, 7.5, 2.4, 6).rotateX(Math.PI / 2).translate(x, 7.5, s * 16.2), TIRE));
     else {
