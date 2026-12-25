@@ -1,5 +1,5 @@
 // Rebanho em festa (tabuleiro vivo, leva 3: `fete.ts`, `Theme.fete` e a parte dele em `town.ts` e no `Life`), em Node, sem GPU: há um só por
-// vez, com todo mundo desenhado no lote certo; em marcha a guia vai na frente, a mula e a moça atrás das vacas, e ninguém pisa em ninguém nem
+// vez, com todo mundo desenhado no lote certo; em marcha a guia vai na frente, a carga e quem fecha a fila atrás do rebanho, e ninguém pisa em ninguém nem
 // salta de lugar, de perto e de longe, também depois de pastar; e sem o campo no tema nada disso existe.
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
@@ -9,7 +9,7 @@ import { hexToWorld } from '../src/core/hex';
 import { modeById, modeRules } from '../src/core/modes';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
-import { FETE, FETE_PARTS } from '../src/render/fete';
+import { type FetePart, FETES } from '../src/render/fete';
 import { Lib } from '../src/render/lib';
 import { Life } from '../src/render/life';
 import { synBase } from '../src/render/pieceSig';
@@ -17,7 +17,7 @@ import { buildTile, waterReach } from '../src/render/tileBuilder';
 import { groundOf } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
-const theme = THEMES.find((t) => t.fete)!, lib = new Lib(), TILES = Number(process.env.TOWN_TILES ?? 100), MINUTES = 4;
+const theme = THEMES.find((t) => (process.argv[2] ? t.id === process.argv[2] : t.fete))!, { order: FETE, parts: FETE_PARTS } = FETES[theme.fete!.kind], lib = new Lib(), TILES = Number(process.env.TOWN_TILES ?? 100), MINUTES = 4;
 lib.applyTheme(theme);
 
 /** Meio comprimento e meia largura do corpo na altura das pernas, medidos nos vértices do kit (coroa, sino e carga ficam acima). */
@@ -32,7 +32,7 @@ const feet = new Map(FETE_PARTS.map((k) => {
   }
   return [k, { x0: box[0], x1: box[1], z: box[2], top }] as const;
 }));
-assert(feet.get('guia')!.top > feet.get('vaca')!.top * 1.15, 'a coroa da guia não passa das outras');
+assert(feet.get('guia')!.top > feet.get('bicho')!.top * 1.15, 'quem guia não se destaca do rebanho');
 
 const posted: [number, number][] = [];
 function setup(seed: number, tiles = TILES) {
@@ -65,7 +65,7 @@ function setup(seed: number, tiles = TILES) {
   return life;
 }
 
-type Seen = { kit: (typeof FETE_PARTS)[number]; x: number; z: number; k: number; ux: number; uz: number };
+type Seen = { kit: FetePart; x: number; z: number; k: number; ux: number; uz: number };
 /** As figuras da festa como saem nos lotes: ponto, tamanho e rumo da matriz de cada uma. */
 const drawn = (life: Life): Seen[] => FETE_PARTS.flatMap((kit) => {
   const m = (life as unknown as { pools: Map<string, { mesh: THREE.InstancedMesh }> }).pools.get(`fete:${kit}`)?.mesh, a = m?.instanceMatrix.array;
@@ -85,7 +85,7 @@ const inside = (a: Seen, b: Seen) => {
 };
 
 for (const near of [6, 22]) {
-  let seenAt = 0, order = 0, marching = 0, through = 0, pairs = 0, hop = 0, plain = 0, rested = 0, bumped = 0, bodies = 0;
+  let seenAt = 0, order = 0, marching = 0, through = 0, pairs = 0, hop = 0, plain = 0, walked = 0, rested = 0, bumped = 0, bodies = 0;
   for (const seed of [4, 7, 11, 19, 23]) {
     const life = setup(seed), town = life.town!;
     let last: Seen[] = [], who: unknown = null;
@@ -106,6 +106,7 @@ for (const near of [6, 22]) {
       last = now;
       rested += +(o.wait > 0);
       if (o.wait > 0 || o.vis < 1 || n % 4) continue;
+      walked++;
       for (let i = 0; i < now.length; i++) for (let j = 0; j < i; j++) pairs++, (through += +(inside(now[i], now[j]) || inside(now[j], now[i])));
       for (const a of now) {
         const g = feet.get(a.kit)!;
@@ -119,15 +120,16 @@ for (const near of [6, 22]) {
       if (o.beasts.some((b) => b.s === null)) continue;
       const at = (role: string) => o.beasts.filter((b) => b.role === role).map((b) => b.s!);
       marching++;
-      order += +(at('guia')[0] > Math.max(...at('vaca')) && at('mula')[0] < Math.min(...at('vaca')) && at('moca')[0] < at('mula')[0]);
+      order += +(Math.min(...at('guia')) > Math.max(...at('bicho')) && at('carga')[0] < Math.min(...at('bicho')) && at('fecho')[0] < at('carga')[0]);
     }
   }
-  console.log(`${near === 6 ? 'perto' : 'longe'}: em cena ${(seenAt * 0.05 / 60).toFixed(1)} de ${5 * MINUTES} min, fila na ordem em ${((100 * order) / marching).toFixed(1)}%, um dentro do outro ${((100 * through) / pairs).toFixed(2)}%, maior passo ${hop.toFixed(4)}, pasto ${((100 * rested) / seenAt).toFixed(0)}%`);
+  console.log(`${near === 6 ? 'perto' : 'longe'}: em cena ${(seenAt * 0.05 / 60).toFixed(1)} de ${5 * MINUTES} min, fila completa em ${((100 * marching) / walked).toFixed(0)}% da marcha e na ordem em ${((100 * order) / marching).toFixed(1)}%, um dentro do outro ${((100 * through) / pairs).toFixed(2)}%, maior passo ${hop.toFixed(4)}, pasto ${((100 * rested) / seenAt).toFixed(0)}%`);
   console.log(`  por cima de quem trabalha parado: ${bumped} de ${bodies} corpos`);
   assert(bumped / bodies < 0.002, `o rebanho passa por cima de quem trabalha parado: ${bumped} de ${bodies}`);
   assert(seenAt * 0.05 > MINUTES * 60 * 5 * 0.6, 'o rebanho em festa quase não aparece');
   assert(plain > 0, 'só há rebanho em festa');
   assert(marching > 200 && rested > 0, 'a fila não marcha e pasta');
+  assert(marching / walked > 0.5, `fila completa só em ${((100 * marching) / walked).toFixed(0)}% da marcha`);
   assert(order / marching > 0.9, `fila fora da ordem em ${(100 - (100 * order) / marching).toFixed(1)}% da marcha`);
   assert(hop < 0.0065, `salto de ${hop.toFixed(4)} em 0,05 s`);
   // De longe os bichos são desenhados bem maiores e, ao sair do pasto, ainda se encostam às vezes.

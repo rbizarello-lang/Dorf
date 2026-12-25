@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { FetePart } from '../fete';
-import { crownedCow, drawBeast } from './bichos';
+import { drawBeast, dressed } from './bichos';
 import type { V3 } from './escultura';
 import { Figure, type Detail } from './figura';
 import { person, type Folk } from './gente';
@@ -115,9 +115,9 @@ function maid(f: Figure, folk: Folk) {
 
 export function desalpeFigure(part: FetePart, folk: Folk, d: Detail) {
   const f = new Figure(d);
-  if (part === 'guia') crownedCow(f, () => (crown(f), bell(f, 8.4)));
-  else if (part === 'vaca') crownedCow(f, () => (garland(f), bell(f, 5.6)));
-  else if (part === 'mula') mule(f);
+  if (part === 'guia') dressed(f, 'cow', () => (crown(f), bell(f, 8.4)));
+  else if (part === 'bicho') dressed(f, 'cow', () => (garland(f), bell(f, 5.6)));
+  else if (part === 'carga') mule(f);
   else if (part === 'pastor') herdsman(f, folk);
   else maid(f, folk);
   return f;

@@ -54,7 +54,9 @@ const ALL = [
   ['town-day'],
   ['town-trade'],
   ['town-parade'],
-  ['town-fete'],
+  // Um tema por parte: a désalpe dos Alpes e a transumância da Provença.
+  ['town-fete', 'chamonix'],
+  ['town-fete', 'provenca'],
   ['town-gait'],
   ['turning'],
   // Um tema por parte: a tropa do Brasil e a caravana da Capadócia.

@@ -41,7 +41,7 @@ const coat: Paint = () => COAT;
 const belly = (y: number, c: string): Paint => (_x, h) => (h < y ? c : COAT);
 
 /** Chifre, dos dois lados: caminho do lado +z, afinando. De longe, só o pé, o ponto mais alto (a foice do íbex) e a ponta. */
-const horns = (f: Figure, path: V3[], r: number, c = HORN, n = 3) => {
+export const horns = (f: Figure, path: V3[], r: number, c = HORN, n = 3) => {
   const top = path.reduce((a, b) => (b[1] > a[1] ? b : a));
   for (const s of [1, -1]) f.limb((f.far ? path.filter((v, i) => !i || i === path.length - 1 || v === top) : path).map(([x, y, z], i, a) => [x, y, z * s, r * (1 - (0.8 * i) / (a.length - 1)), r * (1 - (0.8 * i) / (a.length - 1))]), n, c, { soft: 70 });
 };
@@ -423,8 +423,11 @@ export function drawBeast(f: Figure, kind: string, pied = false) {
   else OTHERS[kind](f);
   return f;
 }
-/** Vaca enfeitada: `dress` é o que acompanha a cabeça dela, além dos chifres (coroa, coleira e sino). */
-export const crownedCow = (f: Figure, dress: () => void) => fourLegs(f, { ...COW, crown: (g) => (COW.crown!(g), dress()) });
+/** Bicho enfeitado: `dress` é o que acompanha a cabeça dele, além dos chifres (coroa, coleira e sino); `look` troca pelo, chifres ou orelha. */
+export const dressed = (f: Figure, kind: string, dress: () => void, look: Partial<Beast> = {}) => {
+  const b = { ...FOUR[kind], ...look };
+  fourLegs(f, { ...b, crown: (g) => (b.crown?.(g), dress()) });
+};
 export const beastFigure = (kind: string, d: Detail, pied = false) => drawBeast(new Figure(d), kind, pied);
 /** Todas as espécies da oficina (o teste monta cada uma nos três níveis). */
 export const BEASTS: readonly string[] = [...Object.keys(FOUR), ...Object.keys(BIRDS), ...Object.keys(OTHERS)];
