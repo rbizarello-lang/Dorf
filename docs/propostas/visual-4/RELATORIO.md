@@ -399,3 +399,13 @@ Os nove temas de perto (semente 17, 60 peças, `zoom=5&focus=4`) mostraram um de
 `?vazio=base` volta. Com a ilha inteira na tela (60 peças) a mudança é pequena: sombra um pouco mais clara e com cor no pé da ilha. **No começo da partida** a câmera já abre perto (8,8 de distância com 6 peças), então a versão de perto é a que se vê ali: traço fino e laje rala, com as casas livres ainda legíveis. Nenhum triângulo nem draw call a mais; de perto, no entorno seco, duas leituras de ruído a mais por pixel, dentro de um ramo.
 
 Conferido por software (WebGL2): os nove temas de perto de dia, Egito e Brasil na vista de jogo, Nova Inglaterra à noite, Brasil no Relevo. Falta a medida na RTX 3060, de perto e na abertura da partida: de perto sobrava menos de 1 ms. Prancha: `casas-vazias.jpg` (antes à esquerda).
+
+# Leva 20: a água de perto e a peça da pilha (25/12/2026)
+
+Os nove temas na Terra contínua (semente 9, 60 peças), com a ilha inteira e de perto. Três defeitos:
+
+- **Peça da pilha cortada.** No Relevo e na Terra a encosta sai da casa, e a peça da vez passava da borda direita do canvas da pilha, cortada a prumo. `pileSpread` mede a largura dela no giro em que mais se abre e `pileScale` a encolhe só o que falta. A peça dos outros modos não muda. `tests/pile-fit.ts` confere contra a projeção de uma câmera do three, giro a giro.
+- **Sol na água em manchas brancas.** De perto a crista inteira da onda estourava num branco de beira dura, como retalho de papel. O brilho do sol ganha um joelho (tende a um teto em vez de crescer sem fim) e o ruído fino da própria água, que a espuma já lia, o quebra em cintilas. `?cintilo=base` volta. Vale em todo modo.
+- **Nascente como prato branco.** Dois discos cheios viraram 26 bolhas miúdas, mais cerradas no olho d'água (sorteio próprio, sem mexer no resto da peça).
+
+Nenhuma leitura de textura nem draw call a mais; a nascente troca 26 triângulos por 182. Conferido por software (WebGL2): Capadócia, Alpes, Provença, Holanda e Inverno de perto de dia, Provença à noite, Alpes com a ilha inteira. Falta a RTX 3060. Prancha: `agua-de-perto.jpg` (antes à esquerda).

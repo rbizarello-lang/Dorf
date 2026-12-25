@@ -235,6 +235,8 @@ export const U = {
   leafNight: uniform(2),
   /** Brilho do sol no rio e no lago visto de longe: a sobra, e onde o recuo começa e termina (`?cintilo=base` = 0,28, de 8 a 32). */
   farGlint: uniform(new THREE.Vector3(0.1, 6, 15)),
+  /** Brilho do sol na água vista de perto: o joelho e quanto o ruído fino o quebra em cintilas (`?cintilo=base` = 0 e 0). */
+  nearGlint: uniform(new THREE.Vector2(1, 1)),
   /**
    * Entorno de pergaminho: de quanto a quanto da costa (unidades do mundo; uma casa tem 1,73) o traço da grade de hexágonos some. Ele
    * serve para mostrar onde a próxima peça cabe; no entorno inteiro virava um ladrilho por cima da paisagem. `?grade=base` o estende.
@@ -2168,6 +2170,8 @@ interface WaterShade {
   sky?: N;
   /** Ganho do brilho solar: o remanso e a água distante deixam mais leito e cor à vista. */
   glint: N;
+  /** Joelho do brilho do sol (`U.nearGlint.x`): o brilho tende a 1/joelho em vez de crescer sem teto. */
+  knee: N;
 }
 
 /**
@@ -2192,7 +2196,9 @@ class WaterLighting extends SplitLighting {
     reflectedLight.directDiffuse.addAssign(lightColor.mul(bedNL).mul((BRDF_Lambert as N)({ diffuseColor: this.shade.lit })).mul(F.oneMinus()));
     const dotNL = normalView.dot(lightDirection).clamp();
     const spec = (BRDF_GGX as N)({ lightDirection, f0: specularColorBlended, f90: float(1), roughness });
-    reflectedLight.directSpecular.addAssign(lightColor.mul(dotNL).mul(spec).mul(this.multiScatteringCompensation as N).mul(this.shade.glint));
+    const sun = lightColor.mul(dotNL).mul(spec).mul(this.multiScatteringCompensation as N).mul(this.shade.glint).toVar();
+    // Joelho do brilho: sem ele a crista inteira estourava num branco de beira dura, como retalho de papel.
+    reflectedLight.directSpecular.addAssign(sun.div(max(max(sun.r, sun.g), sun.b).mul(this.shade.knee).add(1)));
   }
 
   indirectSpecular(builder: N) {
@@ -2400,9 +2406,13 @@ export function makeWaterMaterial() {
   const bedSlope = texture(waterTex, pBed.mul(0.45)).rg.sub(0.5).mul(0.12);
   const bedW = vec3(bedSlope.x.negate(), 1, bedSlope.y.negate()).normalize();
   const lit = mix(seen.mul(caustic).add(murk), foamCol, foam);
+  // De perto a crista quebra em cintilas: o ruído fino da própria água recorta o brilho.
+  const crumb = smoothstep(0.38, 0.62, n1.add(n2).mul(0.5)).mul(1.3);
   m.shade = {
     glint: mix(float(0.72), U.farGlint.x, smoothstep(U.farGlint.y, U.farGlint.z, length(cameraPosition.sub(positionWorld))))
-      .mul(mix(float(0.65), float(1), smoothstep(0.2, 0.75, abs(view.y)))),
+      .mul(mix(float(0.65), float(1), smoothstep(0.2, 0.75, abs(view.y))))
+      .mul(mix(float(1), crumb, U.nearGlint.y)),
+    knee: U.nearGlint.x,
     bedN: cameraViewMatrix.mul(vec4(bedW, 0)).xyz.normalize(),
     lit: mix(lit, mud, dry.mul(0.85)).add(foamCol.mul(sRing.mul(0.4))),
     // Antes do anel, o espelho ainda não reflete o céu; no anel, reflete a mais (a água acabou de chegar e está lisa).
