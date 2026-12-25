@@ -1740,7 +1740,7 @@ interface CropLayout {
 export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
   wheat: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.2], rowColor: false },
   barley: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.15], rowColor: false },
-  spelt: { rowGap: 0.042, step: 0.034, scale: [0.95, 1.15], rowColor: false },
+  spelt: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.15], rowColor: false },
   rice: { rowGap: 0.044, step: 0.036, scale: [0.9, 1.1], rowColor: false },
   corn: { rowGap: 0.06, step: 0.05, scale: [0.85, 1.1], rowColor: false },
   sugarcane: { rowGap: 0.065, step: 0.05, scale: [0.9, 1.15], rowColor: false },
@@ -1787,19 +1787,20 @@ function tuft(n: number, h: number, w: number, spread: number, earAt: number, dr
 }
 
 /**
- * Espelta: quatro colmos finos, cada um com a sua espiga (uma pirâmide de 3 faces; o pé aberto não se vê de cima), escura embaixo e
+ * Espelta: cinco colmos finos, cada um com a sua espiga (uma pirâmide de 3 faces; o pé aberto não se vê de cima), escura embaixo e
  * dourada na ponta. A lâmina em pé da cevada lia como capim-espada escuro; a espiga, com volume e a normal puxada para o céu, recebe a
- * luz como o chão e lê como seara. 16 triângulos por planta (a cevada tem 15). De longe sobram três espigas compridas, quase até o pé.
+ * luz como o chão e lê como seara. 20 triângulos por planta (a cevada tem 15), no mesmo
+ * passo dela: o resto da peça sai igual. De longe sobram três espigas compridas, quase até o pé.
  */
 function speltGeometry(): THREE.BufferGeometry {
   const stems: Part[] = [], ears: Part[] = [];
   let s = 29;
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const n = farCrop ? 3 : 4;
+  const n = farCrop ? 3 : 5;
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + r() * 0.8, c = Math.cos(a), k = Math.sin(a);
-    const x = c * 0.012, z = k * 0.012, top = 0.054 + r() * 0.014, lean = 0.005 + r() * 0.007;
-    const foot = farCrop ? 0 : top - 0.034, w = farCrop ? 0.0085 : 0.0098;
+    const a = (i / n) * Math.PI * 2 + r() * 0.8, c = Math.cos(a), k = Math.sin(a), out = 0.0125 + (i % 2) * 0.004;
+    const x = c * out, z = k * out, top = 0.054 + r() * 0.014, lean = 0.005 + r() * 0.007;
+    const foot = farCrop ? 0 : top - 0.034, w = farCrop ? 0.0105 : 0.0098;
     const tip = [x + c * lean * 1.5, top, z + k * lean * 1.5];
     const ring = [0, 1, 2].map((j) => [x + c * lean * 0.6 + Math.cos(a + j * 2.0944) * w, foot, z + k * lean * 0.6 + Math.sin(a + j * 2.0944) * w]);
     for (let j = 0; j < 3; j++) ears.push({ geo: tri(ring[j], tip, ring[(j + 1) % 3]), color: '#fff', tint: 1, grad: [0.95, 1.4, 0.02, 0.07] });

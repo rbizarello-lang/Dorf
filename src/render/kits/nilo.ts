@@ -212,7 +212,7 @@ export function temploCenterParts(P: Prims, era: number, c: NiloColors): { parts
   const TY = 0.018, CZ = -0.065, CW = 0.115, CD = 0.07, CH = 0.125;
   const PZ = CZ + CD + 0.045, PH = 0.098, T0 = CZ - CD - 0.006, T1 = PZ + 0.016;
   t.add(P.box(2 * CW + 0.012, TY + 0.004, T1 - T0, 0, -0.004, (T0 + T1) / 2), shade(c.stone, 0.86), { grad: [0.86, 1.04, 0, TY] });
-    t.add(loft([[[0.03, 0, T1 + 0.04], [-0.03, 0, T1 + 0.04], [-0.03, 0, T1], [0.03, 0, T1]] as V3[], [[0.03, 0.0005, T1 + 0.04], [-0.03, 0.0005, T1 + 0.04], [-0.03, TY, T1], [0.03, TY, T1]] as V3[]]), shade(c.stone, 0.92));
+  t.add(loft([[[0.03, 0, T1 + 0.04], [-0.03, 0, T1 + 0.04], [-0.03, 0, T1], [0.03, 0, T1]] as V3[], [[0.03, 0.0005, T1 + 0.04], [-0.03, 0.0005, T1 + 0.04], [-0.03, TY, T1], [0.03, TY, T1]] as V3[]]), shade(c.stone, 0.92));
   t.batter(CW, CD, CW - 0.008, CD - 0.006, TY, TY + CH, 0, CZ, c.stone);
   t.cavetto(CW - 0.008, CD - 0.006, TY + CH, 0, CZ, c.stone, c.blue);
   t.gap(0.034, 0.08, 0, TY, CZ + CD + 0.0008);
@@ -226,7 +226,7 @@ export function temploCenterParts(P: Prims, era: number, c: NiloColors): { parts
   t.obelisk(0.115, T1 + 0.014, 0.19 + TY, 0.0095, 0);
   for (const s of [1, -1]) flags.push([s * 0.06, 0, T1 + 0.05, 0.22]);
   for (const s of [1, -1]) t.brazier(s * 0.052, T1 + 0.014, 0, 1.25);
-  // Jarros de oferenda ao pé da rampa.
-  for (const s of [1, -1]) t.add(lathe([[0.006, 0], [0.012, 0.014], [0.009, 0.034], [0.005, 0.04]], 6, s * 0.05, T1 + 0.055), '#b8683c', { soft: 60 });
+  // Jarros de oferenda ao pé da rampa, por fora dos mastros.
+  for (const s of [1, -1]) t.add(lathe([[0.006, 0], [0.012, 0.014], [0.009, 0.034], [0.005, 0.04]], 6, s * 0.082, T1 + 0.05), '#b8683c', { soft: 60 });
   return { parts, flags };
 }

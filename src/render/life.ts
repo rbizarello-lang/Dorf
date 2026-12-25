@@ -3047,7 +3047,7 @@ export class Life {
 
   /**
    * Quanto o balão já saiu da frente da câmera (0 = inteiro, 1 = fora). Segue o tempo real, como a câmera: na foto, com o
-   * mundo parado, o balão sai do mesmo jeito. Num corte de câmera (`snap`) vai direto, sem transição.
+   * mundo parado, o balão sai do mesmo jeito. Com "menos movimento" (`snap`) vai direto, sem transição.
    */
   private balloonAside(b: Balloon, y: number) {
     const view = this.view;

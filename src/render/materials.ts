@@ -621,7 +621,7 @@ const PAINTED = {
  * Entorno pintado: o chão em volta ondula e pega luz. A altura h(p) sai de UMA leitura de ruído largo (mais contas: cristas de duna
  * ou sulcos), lida no ponto e um passo na direção do sol; a diferença é o claro e o escuro (passo mais comprido com o sol baixo,
  * quase nada à noite). Por cima, manchas, trilhas, estratos e, só de perto, tufos ou folhas. Devolve um multiplicador do chão.
- * Três leituras de textura; com a câmera perto, mais duas.
+ * Três leituras de textura; com a câmera perto, mais duas (quatro com folhas, seis com a névoa dos Alpes).
  */
 const lookMul = Fn(([q, fade]: [N2, N]) => {
   const drift = vec2(U.time.mul(PAINTED.drift), U.time.mul(PAINTED.drift).mul(0.37));

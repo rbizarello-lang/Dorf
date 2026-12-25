@@ -388,7 +388,7 @@ export class Weather {
     const ang = mix(t.mul(u.spin).mul(s.y.sub(0.5).mul(2)).add(s.z.mul(6.283)), lean, u.upright);
     const flip = mix(float(1), abs(sin(t.mul(2.2).add(s.x.mul(30)))).max(0.15), u.flutter);
     // O grão miúdo varia mais de tamanho: muitos pontinhos e poucos maiores.
-    const sz = u.size.mul(FX.scale).mul(mix(s.w.mul(0.6).add(0.7), s.w.mul(s.w).mul(0.7).add(0.45), u.soft));
+    const sz = u.size.mul(FX.scale).mul(mix(s.w.mul(0.6).add(0.7), s.w.mul(s.w).mul(0.65).add(0.55), u.soft));
     const lx = positionGeometry.x.mul(sz).mul(u.aspect).mul(flip);
     // Rastro mais curto nas gotas lentas. O vento e o deslocamento continuam os mesmos.
     const ly = atmosphereStudy ? positionGeometry.y.mul(sz).mul(mix(float(1), s.w.mul(0.42).add(0.45), u.upright)) : positionGeometry.y.mul(sz);
@@ -401,7 +401,7 @@ export class Weather {
     const across = abs(uv().x.sub(0.5)).mul(2);
     const v = uv().y;
     const streak = smoothstep(1, 0.15, across).mul(smoothstep(0, 0.12, v)).mul(float(1).sub(v).pow(1.6));
-    const shape = mix(mix(smoothstep(1, 0.55, d), smoothstep(1, 0, d).mul(0.75), u.soft), streak, u.upright);
+    const shape = mix(mix(smoothstep(1, 0.55, d), smoothstep(1, 0.15, d).mul(0.85), u.soft), streak, u.upright);
     const edge = max(abs(px.sub(FX.focus.x)), abs(pz.sub(FX.focus.z))).div(FX.box.x);
     const fade = smoothstep(1, 0.75, edge).mul(smoothstep(-0.15, 0.08, py)).mul(smoothstep(H.sub(0.15), H.sub(0.6), py));
     m.colorNode = mix(u.c1, u.c2, s.x).mul(FX.ambient.mul(float(1).sub(u.glow)).add(u.glow));
@@ -420,6 +420,8 @@ export class Weather {
       return;
     }
     this.setKind(w.kind, w.colors, w.density);
+    // Só o ar de todo dia do tema: o clima tocável (sol, areia) tem tamanho e opacidade calibrados para o disco cheio.
+    this.u.soft.value = KINDS[w.kind].soft ? 1 : 0;
   }
 
   /** Escolhe o tipo, as cores e a densidade (o tema, ou o clima tocável). */
@@ -436,7 +438,7 @@ export class Weather {
     u.aspect.value = k.aspect;
     u.glow.value = k.glow;
     u.upright.value = kind === 'rain' ? 1 : 0;
-    u.soft.value = k.soft ? 1 : 0;
+    u.soft.value = 0;
     u.alpha.value = k.alpha ?? 0.9;
     u.c1.value.set(colors[0]);
     u.c2.value.set(colors[1]);
