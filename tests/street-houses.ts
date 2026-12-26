@@ -256,6 +256,20 @@ let marks = 0;
   settle(0.5);
   h.step(theme, false, 0, 0);
   assert.deepEqual([h.stats().marks, h.stats().center, center.visible, arr[5], arr[21]], [0, false, true, 1, 1], 'de volta ao mapa, tudo no lugar');
+  // Quem desce de novo no mesmo ponto acha tudo pronto, sem ter de andar.
+  h.step(theme, true, 0.5, 0);
+  h.step(theme, true, 0.5, 0);
+  assert.deepEqual([h.stats().marks, h.stats().center], [2, true], 'na segunda descida o Centro não veio');
+  // Na era seguinte a igreja é a mesma, já montada, e o Centro da era passada sai da memória.
+  const kept = (h as unknown as { forms: Map<string, THREE.BufferGeometry | null> }).forms, church = kept.get('landmark:0');
+  assert(church && kept.has('3:center'));
+  assert.equal(new Set(Object.values(church.attributes).map((a) => a.array)).size, 1, 'a forma da rua guarda os atributos em dobro');
+  h.reset();
+  host.center = null;
+  lib.setEra(2);
+  for (let i = 0; i < 5; i++) h.step(theme, true, 0.5, 0);
+  assert(kept.get('landmark:0') === church && !kept.has('3:center'), 'as formas se acumulam por era');
+  h.step(theme, false, 0, 0);
   assert(size() * 3 === map.attributes.position.count, 'as pás do mapa não voltaram');
   h.reset();
   assert.equal(root.children.length, before, 'sobrou malha da rua na cena');

@@ -126,7 +126,7 @@ export function acabamento(src: THREE.BufferGeometry, a: Acabamento, scale: numb
   }
 }
 
-/** A mesma conta em fatias: uma igreja leva mais que um quadro, e quem anda não pode parar por ela. Para entre uma face e outra. */
+/** A mesma conta em fatias: uma igreja leva mais que um quadro, e quem anda não pode parar por ela. Para entre um triângulo do mapa e outro. */
 export function* acabamentoJob(src: THREE.BufferGeometry, a: Acabamento, scale: number, grain: number): Generator<void, Acabado> {
   const K = 0.01 / scale, at = src.attributes, ix = src.index, total = ix ? ix.count : at.position.count;
   const read = (name: string, v: number, k = 0) => at[name].getComponent(v, k);
@@ -220,10 +220,11 @@ export function* acabamentoJob(src: THREE.BufferGeometry, a: Acabamento, scale: 
       }
     }
   };
-  const cover = (f: Facet, t: Telha) => {
+  const cover = function* (f: Facet, t: Telha): Generator<void> {
     borders(f);
     const row = t.row * grain * K, col = (t.pitch / t.cols) * grain * K, from = t.cols * 1000, lip = t.lip * K, thick = (t.thick ?? 0) * K, eps = K * 0.004;
     for (const { v, border } of f.tris) {
+      yield;
       const [u0, u1, s0, s1] = box(v);
       const edge = (p: V, q: V) => border.some((on, i) => on && far(v[i], v[(i + 1) % 3], p) < eps && far(v[i], v[(i + 1) % 3], q) < eps);
       for (let r = Math.floor((s0 - f.base) / row + 1e-6); f.base + r * row < s1 - eps; r++) {
@@ -317,16 +318,18 @@ export function* acabamentoJob(src: THREE.BufferGeometry, a: Acabamento, scale: 
     const skin = pick(a.peles, f.color, f.n.y), [w, h, full] = span(f), big = f.area > 0.9 * K * K;
     if (skin.leaf) leaves(f, salt);
     else if (big && skin.telha && (skin.steep || f.n.y > 0.28)) roofs.push([f, skin.telha]);
-    else if (skin.door && w > 2.6 * K && h > 3.6 * K && h > w * 0.7 && full > 0.3) cover(f, TABUAS);
+    else if (skin.door && w > 2.6 * K && h > 3.6 * K && h > w * 0.7 && full > 0.3) yield* cover(f, TABUAS);
     else panels(f, big && skin.wall !== undefined && w > 3 * K ? (skin.wall ? SECOND_LOOK : 1) : 0);
   }
+  yield;
   level(roofs.map(([f]) => f));
+  yield;
   const cells = roofs.reduce((n, [f, t]) => n + (f.area * t.cols) / (t.row * t.pitch * K * K), 0) / grain ** 2;
   grain *= Math.max(1, Math.sqrt(cells / CELLS));
   for (const [f, t] of roofs) {
-    cover(f, t);
-    yield;
+    yield* cover(f, t);
   }
+  yield;
 
   const out = (...hs: (typeof body)[]) => {
     const g = new THREE.BufferGeometry();

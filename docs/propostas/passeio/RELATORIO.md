@@ -62,11 +62,12 @@ Escolha do Roger em 26/12/2026, depois de andar na prévia dos oito temas: publi
 
 - **O que muda:** as 17 igrejas e marcos, os moinhos e o Centro das quatro eras, nos nove temas (64 formas), ganham na rua telha por telha, parede de tijolo, pedra, tábua ou reboco com o mesmo desenho das casas, janela com moldura, caixilho e peitoril, porta em tábuas, folhas nas copas da praça e sombra nos cantos. As pás do moinho ganham a verga, a grade de ripas e o pano (`kits/pasDaRua.ts`) e continuam girando: só a forma do lote troca.
 - **Como:** a forma desses kits já tinha sido aprovada no mapa, e o que faltava era o que se vê a um palmo. Em vez de desenhar 64 obras de novo, `kits/acabamento.ts` lê as faces do kit do mapa e as cobre pela cor e pela inclinação; `kits/acabamentosDaRua.ts` diz, por família, do que cada cor é feita. O contorno fica o mesmo, então nada salta na descida. Kit de marco novo ganha o acabamento sozinho.
-- **Montagem em fatias:** uma igreja leva de 150 a 300 ms para montar. O jogo trabalha nela 6 ms por quadro e a põe no lugar quando fica pronta, a mais próxima primeiro.
+- **Montagem em fatias:** uma igreja leva de 150 a 400 ms para montar (o pagode do Oriente é o maior). O jogo trabalha nela 6 ms por quadro, ou 30% do quadro numa máquina lenta, a mais próxima primeiro, e a põe no lugar quando fica pronta; quem anda continua recebendo as casas. Um passo ou outro passa disso (o maior medido, 21 ms).
+- **Memória:** a obra guarda um array só, intercalado; igreja e moinho servem a todas as eras, e casas e Centro da era passada saem. A soma de igrejas, moinho e Centro vai de 7 MB (Egito) a 19 MB (Oriente).
 - **O mapa não muda:** marcos e moinhos são emprestados do lote e voltam ao subir; o Centro do mapa, que é uma malha só, some enquanto o da rua está no lugar. As bandeiras tremulam como antes.
-- **Custo na rua:** CUSTO
+- **Custo na rua** (60 peças, Alta, por software, a vila mais cheia com 40 casas e 3 ou 4 marcos emprestados, contra a rua sem nada emprestado): Holanda de 1,07 para 1,75 milhão de triângulos e de 122 para 136 draw calls; Inverno de 1,16 para 1,69 e de 121 para 130; Oriente de 1,30 para 1,93 e de 130 para 141. As casas sozinhas respondiam por até 41% a mais; nenhum programa de shader novo. No pacote, 18 KB crus e 11 comprimidos.
 - **O teste** (`tests/street-houses.ts`) confere as 64 formas: dentro do teto de 80 mil triângulos, no lugar da do mapa, sem buraco (raios de todo lado contra a forma do mapa), com a bandeira intacta; e o empréstimo, a volta e a troca de era.
-- **Pranchas:** `pranchas/marcos.jpg` (antes e depois do mesmo ponto).
+- **Pranchas:** `pranchas/marcos.jpg` (antes e depois do mesmo ponto, e duas de noite).
 - **Falta:** a roda do moinho d'água e a neve da igreja de madeira do Inverno, que são as do mapa; a medida na RTX 3060.
 
 ## Conferência (26/12/2026)

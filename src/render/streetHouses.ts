@@ -7,7 +7,7 @@ import { STREET_HOUSES } from './kits/casasDaRua';
 import { fechaPorBaixo } from './kits/fachada';
 import { pasDaRua } from './kits/pasDaRua';
 import { KitMesh } from './kitMesh';
-import { BODY, type Lib, instGeometry, roofSignal, setInstColor } from './lib';
+import { BODY, type Lib, instGeometry, packKit, roofSignal, setInstColor } from './lib';
 import { Pool, poolKey } from './pool';
 import { retire } from './retire';
 import { wallCode } from './streetDetail';
@@ -37,8 +37,9 @@ export class StreetHouses {
   constructor(private readonly h: { readonly pools: ReadonlyMap<string, Pool>; readonly lib: Lib; readonly staticRoot: THREE.Group; readonly center?: THREE.InstancedMesh | null; shapeSails?(geo: THREE.BufferGeometry | null): void }) {}
 
   private theme: Theme | null = null;
-  /** Por era e chave do kit; nulo = a família não desenha essa casa. */
+  /** Por chave do kit (`idOf`); nulo = a família não desenha essa casa. */
   private readonly forms = new Map<string, THREE.BufferGeometry | null>();
+  private era = -1;
   private readonly lots = new Map<string, Pool>();
   private readonly lent = new Map<Pool, Map<number, Loan>>();
   private readonly touched = new Set<Pool>();
@@ -77,6 +78,7 @@ export class StreetHouses {
 
   /** Devolve todas ao mapa. */
   restore() {
+    this.worked = Infinity;
     this.dropCenter();
     if (this.sails) this.h.shapeSails?.((this.sails = null));
     if (!this.lent.size) return;
@@ -100,8 +102,23 @@ export class StreetHouses {
     this.dirty = true;
   }
 
+  /** Casa e Centro são de uma era; marco e moinho são os mesmos em todas. */
+  private idOf(key: string) {
+    const kind = kindOf(key);
+    return kind === 'mark' || kind === 'mill' ? key : `${this.h.lib.era}:${key}`;
+  }
   private form(key: string) {
-    return this.forms.get(`${this.h.lib.era}:${key}`);
+    return this.forms.get(this.idOf(key));
+  }
+  private keep(id: string, g: THREE.BufferGeometry | null) {
+    this.forms.set(id, g && packKit(g));
+  }
+  /** Solta as formas: todas, ou só as de outras eras (a vila não volta de era, e um Centro ocupa alguns megabytes). */
+  private forget(all: boolean) {
+    for (const [id, g] of this.forms) if (all || (/^\d/.test(id) && !id.startsWith(`${this.h.lib.era}:`))) {
+      g?.dispose();
+      this.forms.delete(id);
+    }
   }
   /** A igreja, o moinho ou o Centro em obra: leva alguns quadros e termina antes de a próxima começar. */
   private job: { id: string; run: Generator<void, Acabado> } | null = null;
@@ -113,24 +130,24 @@ export class StreetHouses {
       const r = run.next();
       if (!r.done) continue;
       this.job = null;
-      this.forms.set(id, r.value.body);
-      if (id.endsWith('center')) this.forms.set(`${id}+`, r.value.cloth);
+      this.dirty = true;
+      this.keep(id, r.value.body);
+      if (id.endsWith('center')) this.keep(`${id}+`, r.value.cloth);
       return;
     }
   }
   private build(theme: Theme, key: string) {
-    const lib = this.h.lib, kind = key === 'center' ? key : kindOf(key), id = `${lib.era}:${key}`;
+    const lib = this.h.lib, kind = key === 'center' ? key : kindOf(key), id = this.idOf(key);
     if (kind === 'mark' || kind === 'mill' || kind === 'center') {
       const scale = kind === 'mark' ? markScale(theme) : kind === 'center' ? (theme.centerScale ?? 1) : 1;
       this.job = { id, run: acabamentoJob(lib.geo(kind === 'center' ? `center:${lib.era}` : key)!, ACABAMENTOS[theme.streetHouses!], scale, GRAIN[kind]) };
       this.worked = performance.now();
       return;
     }
-    const set = (k: string, g: THREE.BufferGeometry | null) => this.forms.set(`${lib.era}:${k}`, g);
     const i = +key.slice(5), k = housesAtEra(theme, lib.era)[i], made = STREET_HOUSES[theme.streetHouses!](k, theme.window), body = BODY[k.body];
     if (made) (made.wall = fechaPorBaixo(made.wall, body.w * FOOT_HALF, body.d * FOOT_HALF)).userData.near = wallCode(k);
-    set(`wall:${i}`, made && made.wall);
-    set(`roof:${i}`, made && roofSignal(k, made.roof, made.ridge));
+    this.keep(this.idOf(`wall:${i}`), made && made.wall);
+    this.keep(this.idOf(`roof:${i}`), made && roofSignal(k, made.roof, made.ridge));
   }
 
   // ---------------------------------------------------------------- Centro da vila
@@ -146,6 +163,7 @@ export class StreetHouses {
       retire(m);
     }
     this.center = null;
+    this.dirty = true;
   }
   private raiseCenter(of: THREE.InstancedMesh) {
     const body = this.form('center')!, cloth = this.form('center+')!, ink = of.geometry.getAttribute('iColor').array;
@@ -168,12 +186,12 @@ export class StreetHouses {
     if (!on || !theme.streetHouses) return this.restore();
     if (theme !== this.theme) {
       this.reset();
-      for (const f of this.forms.values()) f?.dispose();
-      this.forms.clear();
+      this.forget(true);
       this.theme = theme;
     }
+    if (this.era !== this.h.lib.era) this.forget(false), (this.era = this.h.lib.era);
     const plain = this.h.lib.geo('sails');
-    if (plain && !this.forms.has('sails')) this.forms.set('sails', pasDaRua(plain));
+    if (plain && !this.forms.has('sails')) this.keep('sails', pasDaRua(plain));
     this.sails = this.forms.get('sails') ?? null;
     if (this.sails) this.h.shapeSails?.(this.sails);
     const center = this.h.center ?? null;
@@ -184,8 +202,12 @@ export class StreetHouses {
       m.array[13] = center.instanceMatrix.array[13];
       m.needsUpdate = true;
     }
-    if (this.job) return this.work();
-    if (!this.dirty && Math.hypot(x - this.at.x, z - this.at.y) < STEP) return;
+    const still = Math.hypot(x - this.at.x, z - this.at.y) < STEP;
+    // Com uma obra em curso, quem anda continua recebendo as casas que já têm forma.
+    if (this.job) {
+      this.work();
+      if (!this.job || still) return;
+    } else if (!this.dirty && still) return;
     this.dirty = false;
     this.at.set(x, z);
     let missing = '', miss = Infinity;
@@ -220,8 +242,8 @@ export class StreetHouses {
       else missing = 'center';
     }
     // Devolver as que ficaram longe não pede outra rodada; montar a forma que falta, sim.
-    this.dirty = !!missing;
-    if (missing) this.build(theme, missing);
+    this.dirty = !!missing || !!this.job;
+    if (missing && !this.job) this.build(theme, missing);
   }
 
   private lend(kind: Kind, p: Pool, i: number) {
