@@ -99,6 +99,7 @@ let lifeSent = 0;
 type Gait = { stride: number; swing: number; leg?: number } | { radius: number };
 /** O `dt` do mundo neste quadro: 0 (foto, pausa) mantém a pose. */
 let gaitDt = 0;
+let gaitExp7 = 0;
 const WALK = { stride: 0.052, swing: 0.55 };
 /** Quem anda a pé pela vila: `leg` = altura do quadril; com ela o corpo também se mexe (`AnimPool.sway`). */
 const AFOOT: Gait = { ...WALK, leg: 0.0238 };
@@ -196,19 +197,40 @@ export class AnimPool {
     const a = this.mesh.instanceMatrix.array as Float32Array, o = i * 16;
     let step = 0;
     if (this.gait) {
-      const size = Math.hypot(e[0], e[2]) || 1, d = Math.hypot(e[12] - a[o + 12], e[14] - a[o + 14]);
-      // Salto de lugar (o lote mudou de dono, a rota recomeçou) não é passo.
-      let went = d < 0.12 && i < this.count ? d / size : 0;
-      // Quem vira troca as patas, mesmo sem sair do lugar.
-      if (went < 0.12 && i < this.count && 'swing' in this.gait) went += Math.abs(Math.atan2(e[2] * a[o] - e[0] * a[o + 2], e[0] * a[o] + e[2] * a[o + 2])) * 0.03;
+      const dx = e[12] - a[o + 12], dz = e[14] - a[o + 14];
+      const samePos = dx === 0 && dz === 0;
+      const sameRot = e[0] === a[o] && e[2] === a[o + 2];
+      let went = 0;
+      if (i < this.count && (!samePos || !sameRot)) {
+        if (!samePos) {
+          const d2 = dx * dx + dz * dz;
+          if (d2 < 0.0144) {
+            const size = Math.hypot(e[0], e[2]) || 1;
+            went = Math.sqrt(d2) / size;
+          }
+        }
+        // Quem vira troca as patas, mesmo sem sair do lugar.
+        if (went < 0.12 && !sameRot && 'swing' in this.gait) {
+          went += Math.abs(Math.atan2(e[2] * a[o] - e[0] * a[o + 2], e[0] * a[o] + e[2] * a[o + 2])) * 0.03;
+        }
+      }
       // Cada um começa num ponto do passo: com todos no mesmo, quem sai junto marcha em coro.
-      this.walked[i] = (this.walked[i] ?? ('leg' in this.gait ? Math.random() * this.gait.stride : 0)) + went;
-      if ('radius' in this.gait) step = this.walked[i] / this.gait.radius;
+      const prevWalk = this.walked[i];
+      const walked = (prevWalk ?? ('leg' in this.gait ? Math.random() * this.gait.stride : 0)) + went;
+      this.walked[i] = walked;
+      if ('radius' in this.gait) step = walked / this.gait.radius;
       else {
-        const goal = gaitDt > 0 ? Math.min(1, went / gaitDt / 0.012) : this.stride[i] ?? 0;
-        this.stride[i] = (this.stride[i] ?? 0) + (goal - (this.stride[i] ?? 0)) * (1 - Math.exp(-gaitDt * 7));
-        step = Math.sin((this.walked[i] / this.gait.stride) * Math.PI * 2) * this.gait.swing * this.stride[i];
-        if (this.gait.leg) this.sway(i, e, step, this.gait.leg);
+        const curStride = this.stride[i] ?? 0;
+        if (went === 0 && curStride < 1e-4) {
+          this.stride[i] = 0;
+          if (this.gait.leg) this.sway(i, e, 0, this.gait.leg);
+        } else {
+          const goal = gaitDt > 0 ? Math.min(1, went / gaitDt / 0.012) : curStride;
+          const nextStride = curStride + (goal - curStride) * gaitExp7;
+          this.stride[i] = nextStride;
+          step = Math.sin((walked / this.gait.stride) * Math.PI * 2) * this.gait.swing * nextStride;
+          if (this.gait.leg) this.sway(i, e, step, this.gait.leg);
+        }
       }
     }
     const pose = this.mesh.geometry.getAttribute('iPose').array as Float32Array, k = i * 4;
@@ -326,12 +348,26 @@ interface Spinner {
   /** Onde o eixo pousa no chão (a base do moinho): a encosta sob ele dá a altura. */
   sx: number;
   sz: number;
+  rise?: number;
+  riseGen?: number;
 }
 
 // Dentro do cercado, a vaca precisa de espaço para fazer a volta sem tocar a cerca.
 const HERD_RADIUS = 0.009;
 /** Quanto cada família cresce com a câmera longe (`Life.grow`). */
 const BEAST_GROW = livelyBoard ? 0.8 : 0.4, FOLK_GROW = livelyBoard ? 1.25 : 0.6, PARADE_GROW = 1.1, BOAT_GROW = clearLife ? 0.8 : livelyBoard ? 0.45 : 0.3, CART_GROW = livelyBoard ? 0.4 : 0.18;
+
+/** O chão sob quem anda, medido em volta de (x, z) na versão `gen` do chão (`Life.groundGen`): altura e subida por unidade em x e em z. */
+interface Foot {
+  x: number;
+  z: number;
+  gen: number;
+  rise: number;
+  gx: number;
+  gz: number;
+}
+/** Quanto se anda sobre o mesmo plano antes de medir outro, e a meia largura da medida (o corpo de um bicho). */
+const FOOT_REACH = 0.012, FOOT_SPAN = 0.025;
 
 interface Animal {
   /** Meia abertura e direção do giro perto de uma parede (`Deco.herdArc`). */
@@ -352,6 +388,7 @@ interface Animal {
   when?: DayPhase | readonly DayPhase[];
   vis: number;
   x: number;
+  foot?: Foot;
   z: number;
   y: number;
   hx: number;
@@ -374,6 +411,8 @@ interface Worker {
   base: THREE.Matrix4;
   color: THREE.Color;
   phase: number;
+  rise?: number;
+  riseGen?: number;
 }
 
 /** Kits de quem fica parado no lugar: pastor, lavadeira, vendedor, pescador, o cão de quintal e, no arrozal, quem planta e a garça. */
@@ -389,6 +428,8 @@ interface Idler {
   base: THREE.Matrix4;
   color: THREE.Color;
   phase: number;
+  rise?: number;
+  riseGen?: number;
 }
 
 interface Fish {
@@ -694,6 +735,11 @@ export class Life {
   levelOf: (q: number, r: number) => number = () => 0;
   /** Encostas: quanto o chão sobe no ponto (x, z) do mundo; o World põe a dele. Quem se move (pás, bichos, aldeões, trilhos) soma isto na hora. */
   groundRise: (x: number, z: number) => number = () => 0;
+  /** Versão das superfícies de encosta: sobe quando uma peça entra, sai ou é refeita para invalidar as alturas cacheadas. */
+  private groundGen = 0;
+  invalidateGround() {
+    this.groundGen++;
+  }
   /** Encaixe fluido: o deslocamento do desenho das peças (o World põe o dele); barcos e trens andam pela água e pelo trilho deslocados. */
   warp: Warp | null = null;
 
@@ -1621,6 +1667,7 @@ export class Life {
   update(dt: number, distance = 10) {
     this.time += dt;
     gaitDt = dt;
+    gaitExp7 = 1 - Math.exp(-dt * 7);
     gaitTime = this.time;
     this.near = distance;
     for (const p of this.pools.values()) if (p.figure) selectDetail(p.mesh.geometry, distance);
@@ -1647,7 +1694,11 @@ export class Life {
       q4.setFromAxisAngle(s.axis, s.angle);
       m4.makeRotationFromQuaternion(q4);
       m4b.copy(s.base).multiply(m4);
-      m4b.elements[13] += this.groundRise(s.sx, s.sz);
+      if (s.riseGen !== this.groundGen) {
+        s.rise = this.groundRise(s.sx, s.sz);
+        s.riseGen = this.groundGen;
+      }
+      m4b.elements[13] += s.rise!;
       p.set(i, m4b);
     }
     for (const [k, c] of Object.entries(counts)) this.pools.get(k)!.commit(c + 1);
@@ -1656,17 +1707,22 @@ export class Life {
     if (this.animals.length || this.town?.herds.length) {
       const used = this.animalCount;
       for (const k of used.keys()) used.set(k, 0);
+      const beastGrow = this.grow(BEAST_GROW);
+      const exp3 = 1 - Math.exp(-dt * 3), exp4 = 1 - Math.exp(-dt * 4), visStep = Math.min(1, dt * 1.2);
+      const folkNear = this.folkNear;
       for (const a of this.animals) {
+        const small = a.key === 'yard:hen';
+        // Galinhas só aparecem de perto (`updateIdlers` esconde o lote quando `!folkNear`).
+        if (small && !folkNear) continue;
         const ap = this.pools.get(a.key);
         if (!ap) continue;
-        if (!used.has(a.key)) used.set(a.key, 0);
-        a.vis += ((outIn(a.when, this.phase) ? 1 : 0) - a.vis) * Math.min(1, dt * 1.2);
         const i = used.get(a.key) ?? 0;
+        a.vis += ((outIn(a.when, this.phase) ? 1 : 0) - a.vis) * visStep;
         const dairy = !!ap.mesh.geometry.userData.herd;
         const pen = dairy || (ap.figure && a.key === 'animal');
-        const small = a.key === 'yard:hen', oldX = a.x, oldZ = a.z;
+        const oldX = a.x, oldZ = a.z;
         // A galinha corre da frente de quem passa.
-        const crowd = this.town && a.key === 'yard:hen' && this.folkNear ? this.town.passing(a.x, a.z, 0.06) : null;
+        const crowd = this.town && small && folkNear ? this.town.passing(a.x, a.z, 0.06) : null;
         if (a.fright && (a.fright.t -= dt) <= 0) a.fright = undefined;
         const scare = crowd ?? a.fright;
         if (scare) {
@@ -1686,7 +1742,7 @@ export class Life {
           // Cercado, com um palmo de chão: troca de lugar em poucos passos, vira devagar para onde vai e volta a pastar.
           const n = (a.next ??= this.graspNext(a)), dx = n.x - a.x, dz = n.z - a.z, d = Math.hypot(dx, dz);
           const faces = steer(a, n.aim, 0, dt);
-          a.speed += ((d > 0.0015 && dx * Math.cos(a.heading) + dz * Math.sin(a.heading) > 0 ? 0.025 * a.reach * faces ** 4 : 0) - a.speed) * (1 - Math.exp(-dt * 4));
+          a.speed += ((d > 0.0015 && dx * Math.cos(a.heading) + dz * Math.sin(a.heading) > 0 ? 0.025 * a.reach * faces ** 4 : 0) - a.speed) * exp4;
           n.t -= dt;
           if (n.t <= 0 || (faces > 0.995 && a.speed < 0.0008 && n.t < 6)) (a.next = undefined), (a.pause = 3 + Math.random() * 6);
         } else {
@@ -1720,20 +1776,20 @@ export class Life {
         if (ap.figure) {
           // Cabeça no pasto quando para; o corpo acompanha a encosta e as pernas saem do caminho andado (`AnimPool.pose`).
           const goal = a.pause > 0 ? 1.12 + 0.07 * Math.sin(this.time * 2.6 + a.phase) : 0.05 * Math.sin(this.time * 3 + a.phase);
-          a.graze = (a.graze ?? 0) + (goal - (a.graze ?? 0)) * (1 - Math.exp(-dt * 3));
-          this.seat(a, a.s * a.vis * this.grow(BEAST_GROW));
+          a.graze = (a.graze ?? 0) + (goal - (a.graze ?? 0)) * exp3;
+          this.seat(a, a.s * a.vis * beastGrow);
           ap.set(i, m4, a.color, a.graze);
           used.set(a.key, i + 1);
           continue;
         }
         q4.setFromAxisAngle(UP, -a.heading);
-        m4.compose(v3.set(a.x, a.y + bob + this.groundRise(a.x, a.z), a.z), q4, s3.setScalar(a.s * a.vis));
+        m4.compose(v3.set(a.x, a.y + bob + this.footing(a), a.z), q4, s3.setScalar(a.s * a.vis));
         if (graze && !dairy) m4.multiply(m4b.makeRotationZ(graze));
         ap.set(i, m4, a.color);
         if (dairy) {
           const prev = a.graze ?? 0;
           const goal = a.pause > 0 ? 1.12 + 0.07 * Math.sin(this.time * 4 + a.phase) : 0;
-          a.graze = prev + (goal - prev) * (1 - Math.exp(-dt * 4));
+          a.graze = prev + (goal - prev) * exp4;
           ap.mesh.geometry.getAttribute('iGraze').setXYZW(i, m4.elements[0], m4.elements[2], a.graze, prev);
         }
         used.set(a.key, i + 1);
@@ -1814,17 +1870,33 @@ export class Life {
     }
   }
 
-  /** Assenta o bicho em `m4`: em pé no ponto dele, com o corpo inclinado como a encosta (medida no focinho, na garupa e nos lados). */
-  private seat(a: { x: number; y: number; z: number; heading: number }, scale: number) {
-    const c = Math.cos(a.heading), s = Math.sin(a.heading), l = 0.026 * scale, w = 0.012 * scale;
-    const f = this.groundRise(a.x + c * l, a.z + s * l), b = this.groundRise(a.x - c * l, a.z - s * l);
-    const r = this.groundRise(a.x - s * w, a.z + c * w), k = this.groundRise(a.x + s * w, a.z - c * w);
+  /**
+   * Altura do chão sob quem anda. O chão em volta fica guardado como um plano: girar no lugar, pastar ou dar um passo não o mede de novo,
+   * e a altura segue a encosta sem degrau. Vale até a pessoa ou o bicho andar `FOOT_REACH` ou alguma peça mudar (`invalidateGround`).
+   */
+  private footing(a: { x: number; z: number; foot?: Foot }): number {
+    const f = (a.foot ??= { x: 0, z: 0, gen: -1, rise: 0, gx: 0, gz: 0 });
+    const dx = a.x - f.x, dz = a.z - f.z;
+    if (f.gen === this.groundGen && dx * dx + dz * dz <= FOOT_REACH * FOOT_REACH) return f.rise + f.gx * dx + f.gz * dz;
+    const e = this.groundRise(a.x + FOOT_SPAN, a.z), w = this.groundRise(a.x - FOOT_SPAN, a.z);
+    const s = this.groundRise(a.x, a.z + FOOT_SPAN), n = this.groundRise(a.x, a.z - FOOT_SPAN);
+    f.x = a.x;
+    f.z = a.z;
+    f.gen = this.groundGen;
+    f.gx = (e - w) / (2 * FOOT_SPAN);
+    f.gz = (s - n) / (2 * FOOT_SPAN);
+    return (f.rise = (e + w + s + n) / 4);
+  }
+
+  /** Assenta o bicho em `m4`: em pé no ponto dele, com o corpo inclinado como a encosta. */
+  private seat(a: { x: number; y: number; z: number; heading: number; foot?: Foot }, scale: number) {
+    const rise = this.footing(a), { gx, gz } = a.foot!, c = Math.cos(a.heading), s = Math.sin(a.heading);
     q4.setFromAxisAngle(UP, -a.heading);
-    m4.compose(v3.set(a.x, a.y + (f + b + r + k) / 4, a.z), q4, s3.setScalar(scale));
+    m4.compose(v3.set(a.x, a.y + rise, a.z), q4, s3.setScalar(scale));
     // Cisalha em vez de girar: as patas ficam a prumo e o casco, no chão.
     const e = m4.elements;
-    e[1] = THREE.MathUtils.clamp((f - b) / (2 * l), -0.6, 0.6) * scale;
-    e[9] = THREE.MathUtils.clamp((r - k) / (2 * w), -0.6, 0.6) * scale;
+    e[1] = THREE.MathUtils.clamp(c * gx + s * gz, -0.6, 0.6) * scale;
+    e[9] = THREE.MathUtils.clamp(c * gz - s * gx, -0.6, 0.6) * scale;
   }
 
   private updateFish(dt: number) {
@@ -1865,12 +1937,14 @@ export class Life {
           pitch = (0.5 - f.jump) * 1.8;
         }
       }
+      // De longe o peixe não aparece, mas o respingo do salto sim: a conta segue e só a matriz fica para depois.
+      if (!this.fineNear) return;
       q4.setFromAxisAngle(UP, -heading);
       m4.compose(v3.set(x, y, z), q4, s3.setScalar(1));
       if (pitch) m4.multiply(m4b.makeRotationZ(pitch));
       p.set(i, m4, f.color);
     });
-    p.commit(this.fish.length);
+    if (this.fineNear) p.commit(this.fish.length);
   }
 
   private updateScout(dt: number) {
@@ -1972,7 +2046,15 @@ export class Life {
       }
       const k = s * this.sheltered(w.base);
       if (k !== 1) m4.multiply(m4b.makeScale(k, k, k));
-      m4.elements[13] += this.groundRise(m4.elements[12], m4.elements[14]);
+      if (w.anim === 'carry') {
+        m4.elements[13] += this.groundRise(m4.elements[12], m4.elements[14]);
+      } else {
+        if (w.riseGen !== this.groundGen) {
+          w.rise = this.groundRise(w.base.elements[12], w.base.elements[14]);
+          w.riseGen = this.groundGen;
+        }
+        m4.elements[13] += w.rise!;
+      }
       p.set(n[w.key]++, m4, w.color);
     }
     const sack = pools['folk:sack'];
@@ -2167,7 +2249,11 @@ export class Life {
       }
       const k = w.key.startsWith('folk:') ? s * this.sheltered(w.base) : s;
       if (k !== 1) m4.multiply(m4b.makeScale(k, k, k));
-      m4.elements[13] += this.groundRise(m4.elements[12], m4.elements[14]);
+      if (w.riseGen !== this.groundGen) {
+        w.rise = this.groundRise(w.base.elements[12], w.base.elements[14]);
+        w.riseGen = this.groundGen;
+      }
+      m4.elements[13] += w.rise!;
       // A garça pesca de vez em quando; o cão fareja o chão.
       const peck = w.key === 'wade:heron' ? 1.1 * Math.max(0, Math.sin((t + w.phase) * 0.5) - 0.8) * 5 : w.key === 'yard:dog' ? 0.5 * Math.max(0, Math.sin((t + w.phase) * 0.7)) : 0;
       p.set(n[w.key]++, m4, w.color, peck);
@@ -2178,8 +2264,9 @@ export class Life {
       q4.setFromAxisAngle(UP, -o.heading);
       m4.compose(v3.set(o.x, o.y, o.z), q4, s3.setScalar(s * o.vis));
       if (!o.fete) man?.set(n['folk:staff']++, m4, this.house);
-      q4.setFromAxisAngle(UP, -o.dog.heading);
-      m4.compose(v3.set(o.dog.x, o.dog.y + this.groundRise(o.dog.x, o.dog.z), o.dog.z), q4, s3.setScalar(s * o.vis));
+      const d = o.dog;
+      q4.setFromAxisAngle(UP, -d.heading);
+      m4.compose(v3.set(d.x, d.y + this.footing(d), d.z), q4, s3.setScalar(s * o.vis));
       dog?.set(n['yard:dog']++, m4, DOG);
     }
     for (const k of IDLER_KEYS) this.pools.get(k)?.commit(n[k]);

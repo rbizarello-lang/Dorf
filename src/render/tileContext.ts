@@ -1,6 +1,6 @@
 import type { Board, Placed } from '../core/board';
 import type { WaterState } from '../core/water';
-import { DIRS, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
+import { DIRS, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { boardHill, fieldRuns, handHill, hillSignature, logicLevels, softHill, softMiddle, stepSeams, type StepSeams } from '../core/hills';
 import { NO_STAGES, livingStages, matchingStages, stageSig, type StageMap, type Stages } from '../core/living';
 import { levelAt, swellAt, tileProfile, worldHeights } from '../core/relief';
@@ -49,6 +49,11 @@ const EARLY_RAILS = { era: 0, min: [2] };
 /** A marca de trilho (`Theme.railway`) no fim da assinatura do chão. */
 export const RAIL_MARK = '|t:';
 
+const SQRT3 = Math.sqrt(3);
+const COS6 = Array.from({ length: 6 }, (_, i) => Math.cos((i * Math.PI) / 3));
+const SIN6 = Array.from({ length: 6 }, (_, i) => Math.sin((i * Math.PI) / 3));
+const UNWARP_OUT: [number, number] = [0, 0];
+
 /** Casa e giro da peça. */
 type At = { q: number; r: number; rot: number };
 /** Casa e giro da peça, e o que a jogada ergue nela (o marco do miolo não vai onde já há marco de era, sítio ou maravilha). */
@@ -61,7 +66,7 @@ export interface TileContextHost {
   readonly quality: Quality;
   readonly lib: Lib;
   /** Inverso do encaixe fluido (indefinido sem ele). */
-  readonly unwarp: ((x: number, z: number) => readonly [number, number]) | undefined;
+  readonly unwarp: ((x: number, z: number, out?: [number, number]) => readonly [number, number]) | undefined;
   readonly reliefSeed: number;
   readonly levelsEnabled: boolean;
   /** Nível máximo do tema atual (0 = tabuleiro plano). */
@@ -508,14 +513,26 @@ export class TileContext {
   /** Quanto o chão sobe nesse ponto do mundo (já deslocado pelo fluido): a soma da encosta da peça que o cobre. */
   riseAt(x: number, z: number): number {
     if (!this.h.hillsOn || !this.h.board || !this.h.surfaces.size) return 0;
-    const [ux, uz] = this.h.unwarp ? this.h.unwarp(x, z) : [x, z];
-    const [q, r] = worldToHex(ux, uz);
+    let ux = x, uz = z;
+    if (this.h.unwarp) {
+      const u = this.h.unwarp(x, z, UNWARP_OUT);
+      ux = u[0];
+      uz = u[1];
+    }
+    // `worldToHex` sem alocar tupla.
+    const qf = ((2 / 3) * ux) / HEX_R;
+    const rf = (-ux / 3 + (SQRT3 / 3) * uz) / HEX_R;
+    const sf = -qf - rf;
+    let q = Math.round(qf), r = Math.round(rf);
+    const s = Math.round(sf), dq = Math.abs(q - qf), dr = Math.abs(r - rf), ds = Math.abs(s - sf);
+    if (dq > dr && dq > ds) q = -r - s;
+    else if (dr > ds) r = -q - s;
     const p = this.h.board.get(q, r);
     const hill = p && this.h.surfaces.get(p.key);
-    if (!p || !hill) return 0;
-    const o = hexToWorld(q, r), a = (p.rot * Math.PI) / 3;
-    const dx = ux - o.x, dz = uz - o.z;
-    return hill.at(dx * Math.cos(a) + dz * Math.sin(a), -dx * Math.sin(a) + dz * Math.cos(a));
+    if (!p || !hill || hill.flat) return 0;
+    const dx = ux - 1.5 * HEX_R * q, dz = uz - SQRT3 * HEX_R * (r + q * 0.5);
+    const c = COS6[p.rot], sn = SIN6[p.rot];
+    return hill.at(dx * c + dz * sn, -dx * sn + dz * c);
   }
 
   /**
