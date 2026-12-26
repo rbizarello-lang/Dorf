@@ -23,6 +23,10 @@ interface Dress {
   open?: string;
   /** Faixa ou cinto na cintura: cor e altura. */
   belt: [string, number];
+  /** Meia altura da faixa, quando não é um cinto comum. */
+  wide?: number;
+  /** Do que é a peça de cima, quando não é pano liso. */
+  cloth?: 'la';
   /** Fivela, botões e galões. */
   metal?: string;
   trim?: string;
@@ -50,11 +54,11 @@ const DRESS: Record<FolkDress, Dress> = {
   // Brasil do ciclo do ouro: camisa de algodão aberta, lenço no pescoço, calça arregaçada e pé no chão.
   sertao: { neck: 'lenco', neckColor: '#a8392c', hem: 20, flare: 1.15, belt: ['#4a3020', 26.6], metal: '#b08a4a', sleeve: 'dobrada', legs: 'calca', legColor: '#b9a888', feet: 'descalco', footColor: '', hair: ['#1c1511', '#2b1f18'], beards: [true, false, false, true] },
   // Inverno nórdico: túnica de lã com galão tecido, gola de pele e perneira enrolada.
-  nordico: { neck: 'pele', neckColor: '#c9b89e', hem: 13.4, flare: 1.35, belt: ['#4a3423', 28], metal: '#b9b4a6', trim: '#e2d3a4', sleeve: 'longa', cuff: '#e2d3a4', legs: 'perneira', legColor: '#6f6558', sock: '#8d8272', feet: 'bota', footColor: '#4a3525', hair: ['#c9a05a', '#8a5a30', '#d8c08a', '#6b4a30'], beards: [true, true, false, true] },
+  nordico: { neck: 'pele', neckColor: '#c9b89e', hem: 13.4, flare: 1.35, belt: ['#4a3423', 28], cloth: 'la', metal: '#b9b4a6', trim: '#e2d3a4', sleeve: 'longa', cuff: '#e2d3a4', legs: 'perneira', legColor: '#6f6558', sock: '#8d8272', feet: 'bota', footColor: '#4a3525', hair: ['#c9a05a', '#8a5a30', '#d8c08a', '#6b4a30'], beards: [true, true, false, true] },
   // Alpes: camisa e colete, suspensórios com travessa, calção de couro e meia de lã.
   alpino: { neck: 'laco', neckColor: '#a8332c', hem: 23, flare: 1.02, vest: '#4a3a2c', belt: ['#3a2a1e', 26], metal: '#d8cfae', suspenders: '#5b4028', sleeve: 'dobrada', legs: 'calcao', legColor: '#6b4f34', sock: '#e6dfcc', feet: 'bota', footColor: '#3a2a1f', hair: ['#5a3c24', '#7a5a38', '#a88450', '#3a2a1e'], beards: [false, true, false, true] },
   // Provença: camisa larga, colete e a faixa vermelha enrolada na cintura.
-  provencal: { neck: 'lisa', neckColor: '#efe6d2', hem: 22, flare: 1.08, vest: '#4b4a44', belt: ['#a8342c', 27.6], sleeve: 'dobrada', legs: 'calca', legColor: '#7d7360', feet: 'tamanco', footColor: '#c9b184', hair: ['#2b1f18', '#5a4030', '#8d8a84', '#3a2a20'], beards: [false, false, true, false] },
+  provencal: { neck: 'lisa', neckColor: '#efe6d2', hem: 22, flare: 1.08, vest: '#4b4a44', belt: ['#a8342c', 27.6], wide: 1.5, sleeve: 'dobrada', legs: 'calca', legColor: '#7d7360', feet: 'tamanco', footColor: '#c9b184', hair: ['#2b1f18', '#5a4030', '#8d8a84', '#3a2a20'], beards: [false, false, true, false] },
   // Nova Inglaterra colonial: casaca aberta sobre o colete, laço de linho, calção e meia branca.
   colonial: { neck: 'laco', neckColor: '#f3efe6', hem: 14, flare: 1.4, open: '#cdbf9e', belt: ['#cdbf9e', 27], metal: '#c2a35c', sleeve: 'longa', cuff: '#f3efe6', legs: 'calcao', legColor: '#5a5146', sock: '#ece6d8', feet: 'sapato', footColor: '#221c18', hair: ['#6b4a30', '#8d6a42', '#b9b2a4', '#33261d'], beards: [false, false, false, false] },
   // Capadócia bizantina: túnica comprida com barra e faixas bordadas, bota de couro.
@@ -390,14 +394,14 @@ export function personNear(f: Figure, folk: Folk, { hands, skirt, apron, legs, w
     if (dress.vest && !woman && h > 23 && h < 40.2 && Math.abs(w) < 5.2) return ahead && Math.abs(w) < (h - 30) * 0.24 ? inTone(main) : dress.vest;
     if (dress.trim && !skirt && h < hem + 1.6) return dress.trim;
     return inTone(main);
-  }, { soft: 65, of: folk.dress === 'nordico' ? 'la' : 'pano', grad: [0.82, 1.05, up(hem), up(38)] }, 'par');
+  }, { soft: 65, of: dress.cloth ?? 'pano', grad: [0.82, 1.05, up(hem), up(38)] }, 'par');
   if (kind === 'cruzada') for (const k of [-1, 1]) strip([[28.5, k * -1.2], [32, k * 0.4], [36.5, k * 1.7], [40, k * 2.1], [41.6, k * 2]], 0.62, dress.neckColor, 0.2 + (k > 0 ? 0.12 : 0));
   if (dress.trim && !woman) for (const k of [-1, 1]) strip([[hem + 0.6, k * 2.6], [24, k * 2.5], [31, k * 2.4], [37, k * 2.5], [40, k * 2.4]], 0.42, dress.trim);
   if (dress.open && !woman) for (const k of [-1, 1]) strip([[hem + 0.2, k * 3.9], [20, k * 2.9], [26, k * 1.9], [33, k * 1.8], [38, k * 2.1], [41, k * 2.2]], 0.5, '#8a7450', 0.3);
   if (dress.vest && !woman) for (const k of [-1, 1]) strip([[24, k * 0.25], [30.5, k * 0.35], [35, k * 1.4], [39.6, k * 2.4]], 0.32, shade(dress.vest, 0.75), 0.2);
   if (hem < 24) f.add(loft([pleats(up(hem + 0.1), 4.5 * flare * s, 5.5 * flare * s, X(0, hem), oz, 0.035, 7), pleats(up(24), 3 * s, 4 * s, X(0, 24), oz, 0)], [false, true]).scale(1, 1, 1), shade(shirt ?? '#8a8078', 0.4));
   // Cinto ou faixa.
-  const [beltColor, by] = dress.belt, wide = kind === 'cruzada' ? 1.7 : folk.dress === 'provencal' ? 1.5 : 0.75, bx = woman ? 3.75 : 4.3, bz = woman ? 4.6 : 5.45;
+  const [beltColor, by] = dress.belt, wide = kind === 'cruzada' ? 1.7 : dress.wide ?? 0.75, bx = woman ? 3.75 : 4.3, bz = woman ? 4.6 : 5.45;
   if (!sit) f.add(loft([-1, -0.8, 0.8, 1].map((t, i) => pleats(up(by + wide * t), (bx + (i % 3 ? 0.25 : 0)) * s, (bz + (i % 3 ? 0.25 : 0)) * s, X(0, by), oz, wide > 1 ? 0.012 : 0, 11)), [false, false]), beltColor, { soft: 40, of: wide > 1 ? 'pano' : 'couro' });
   if (dress.metal && !woman) {
     if (!sit) f.box(0.5 * s, 1.7 * s, 1.9 * s, X(bx + 0.25, by), up(by) - 0.85 * s, oz, dress.metal, { soft: 20 });

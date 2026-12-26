@@ -138,13 +138,42 @@ settle(0, 0);
 street.step(0, 0, 0);
 assert.equal(lent().length, 0);
 assert.equal(root.children.length, pools.size, 'os lotes de perto saem da cena');
+assert.equal(street.stats().forms, 0, 'no mapa as formas não ocupam memória');
 assert.equal(hidden().length, 0, 'no mapa ninguém some');
 assert.deepEqual(bytes(), before);
+
+// Alguém de forma nova entra no alcance: quem já estava emprestado não volta a ser miniatura nem por um quadro, e ninguém fica em dobro.
+settle(0, 0);
+near = lent();
+put('yard:hen', 0, 1.7, 0.5);
+const kept2 = near.filter((o) => Math.hypot(o.x, o.z) < 0.9).length;
+let made = 0;
+for (let n = 0; n < 40; n++) {
+  const gap = 1.7 - n * 0.03;
+  put('yard:hen', 0, gap, 0.5);
+  const had = street.stats().forms;
+  street.step(1, 0, 0);
+  made += street.stats().forms - had;
+  const now = lent();
+  assert(now.filter((o) => Math.hypot(o.x, o.z) < 0.9).length >= kept2, `quadro ${n}: quem estava perto voltou a ser miniatura`);
+  assert.equal(now.length, hidden().length, `quadro ${n}: ${now.length} no lote de perto e ${hidden().length} recolhidas no mapa`);
+}
+assert.equal(made, 1, 'a forma nova se monta uma vez');
+// E de repente, já ao lado de quem anda, sem tempo de montar antes: só o alcance encolhe até ela.
+settle(50, 50);
+street.step(0, 0, 0);
+for (let n = 0; n < 200 && lent().length < 4; n++) {
+  street.step(1, 0, 0);
+  assert.equal(lent().length, hidden().length, 'com formas faltando, cada figura aparece uma vez só');
+}
+assert(lent().length >= 4 && street.dirty, 'as mais próximas entram antes de todas as formas ficarem prontas');
+put('yard:hen', 0, 5, 5);
 
 // Outra paisagem: as formas da anterior não ficam.
 settle(0, 0);
 const had = street.stats().forms;
 lib.applyTheme(themeById('egito'));
+street.reset();
 for (const [key, p] of pools) if (lib.geo(key)) p.reshape(lib.geo(key)!);
 street.step(1, 50, 50);
 assert(had > 0 && street.stats().forms === 0, 'a forma do tema de antes ficou guardada');

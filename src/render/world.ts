@@ -1978,6 +1978,7 @@ export class World {
     for (const p of this.pools.values()) p.dispose();
     this.pools.clear();
     this.streetHouses.reset(true);
+    this.streetFigures.reset();
     this.plantLots.clear();
     this.warmFine.clear();
     this.zoomQueue = null;

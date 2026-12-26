@@ -13,6 +13,8 @@ import { STREET_CUT } from './streetDetail';
 
 /** Alcance em volta de quem anda e quantas figuras cabem nele: passando disso, o alcance encolhe até a última que cabe. */
 const REACH = 1.25, MOST = 20;
+/** Onde a forma começa a ser montada, para estar pronta quando a figura chega ao alcance; e quantas formas ficam guardadas (uns 2 MB cada). */
+const AHEAD = 1.9, KEEP = 36;
 /** Quantas pessoas diferentes há em cada ofício (barba, cabelo e pele). */
 const FACES = 4;
 /** Ao lado das portas a miniatura do mapa lê como criança: de perto, gente e bichos que andam soltos ganham o que falta, sem salto na troca. */
@@ -28,7 +30,6 @@ export class StreetFigures {
 
   private readonly forms = new Map<string, THREE.BufferGeometry>();
   private readonly lots = new Map<string, Lot>();
-  private lib: object | null = null;
   /** Falta montar uma forma de quem está perto. */
   dirty = false;
   private on = false;
@@ -42,23 +43,22 @@ export class StreetFigures {
     return { shown, triangles, forms: this.forms.size, reach: STREET_CUT.value.z };
   }
 
-  private drop() {
-    for (const l of this.lots.values()) {
-      this.h.root.remove(l.mesh);
-      l.mesh.geometry.dispose();
-      retire(l.mesh);
-    }
-    this.lots.clear();
+  private close(id: string) {
+    const lot = this.lots.get(id);
+    if (!lot) return;
+    this.h.root.remove(lot.mesh);
+    lot.mesh.geometry.dispose();
+    retire(lot.mesh);
+    this.lots.delete(id);
   }
 
-  /** De volta ao mapa: solta os lotes e, com `all` (tema novo), as formas. */
-  reset(all = false) {
-    this.drop();
-    this.on = false;
-    STREET_CUT.value.z = 0;
-    if (!all) return;
+  /** De volta ao mapa, ou com o tema trocado: os lotes e as formas saem (um passeio longo guarda dezenas de MB delas). */
+  reset() {
+    for (const id of [...this.lots.keys()]) this.close(id);
     for (const g of this.forms.values()) g.dispose();
     this.forms.clear();
+    this.on = false;
+    STREET_CUT.value.z = 0;
   }
 
   private face(key: string, i: number) {
@@ -75,30 +75,27 @@ export class StreetFigures {
       return;
     }
     this.on = true;
-    if (this.lib !== this.h.lib.geo('animal')) this.reset(true), (this.on = true), (this.lib = this.h.lib.geo('animal') ?? null);
-    const near: { key: string; pool: AnimPool; i: number; d: number }[] = [];
+    const near: { key: string; pool: AnimPool; i: number; d: number }[] = [], around = new Set<string>();
     let missing: { id: string; make: (v: number) => THREE.BufferGeometry; v: number; d: number } | null = null;
     for (const [key, pool] of this.h.figures()) {
       const make = pool.form.userData.street as ((v: number) => THREE.BufferGeometry) | undefined, a = pool.mesh.instanceMatrix.array;
       if (!make || !pool.mesh.visible) continue;
-      let whole = true;
-      const from = near.length;
+      pool.mesh.geometry.userData.near = t >= SHOWN ? 1 : 0;
       for (let i = 0; i < pool.count; i++) {
         const o = i * 16, d = Math.hypot(a[o + 12] - x, a[o + 14] - z);
-        if (d >= REACH || a[o + 5] < 0.02) continue;
-        near.push({ key, pool, i, d });
+        if (d >= AHEAD || a[o + 5] < 0.02) continue;
         const v = this.face(key, i), id = `${key}@${v}`;
-        if (this.forms.has(id)) continue;
-        whole = false;
-        if (!missing || d < missing.d) missing = { id, make, v, d };
+        around.add(id);
+        if (d < REACH) near.push({ key, pool, i, d });
+        if (!this.forms.has(id) && (!missing || d < missing.d)) missing = { id, make, v, d };
       }
-      // Até todas as formas do lote estarem prontas ele fica inteiro no mapa.
-      pool.mesh.geometry.userData.near = whole && t >= SHOWN ? 1 : 0;
-      if (!whole || t < SHOWN) near.length = from;
     }
+    // O alcance acaba no meio do caminho entre a última que cabe e a primeira que não: a que passa do número, ou a que ainda não tem a forma.
+    // Quem está mais perto do que ela continua emprestado.
     near.sort((p, q) => p.d - q.d);
-    STREET_CUT.value.set(x, z, near.length > MOST ? (near[MOST - 1].d + near[MOST].d) / 2 : REACH);
-    near.length = Math.min(near.length, MOST);
+    const lack = missing?.d ?? Infinity, ready = near.findIndex((o) => o.d >= lack), fits = t < SHOWN ? 0 : Math.min(MOST, ready < 0 ? near.length : ready);
+    STREET_CUT.value.set(x, z, t < SHOWN ? 0 : fits < near.length ? ((near[fits - 1]?.d ?? 0) + near[fits].d) / 2 : REACH);
+    near.length = fits;
 
     const wanted = new Map<string, Map<AnimPool, Map<number, number>>>();
     for (const { key, pool, i, d } of near) {
@@ -115,13 +112,24 @@ export class StreetFigures {
         delete lot.of[s];
         lot.free.push(s);
         a.fill(0, s * 16, s * 16 + 16);
+        // Quem entrar depois nesta vaga não herda o passo de quem saiu.
+        (lot.mesh.geometry.getAttribute('iPose').array as Float32Array).fill(0, s * 4, s * 4 + 4);
       });
       if (want) for (const [pool, left] of want) for (const i of left.keys()) lot.of[lot.free.pop() ?? lot.of.length] = { pool, i };
       this.copy(id, lot, x, z);
     }
     this.dirty = !!missing;
     // Montar uma forma leva uns dois quadros: uma por vez, com folga entre elas.
-    if (missing && --this.rest <= 0) this.rest = 3, this.forms.set(missing.id, packKit(missing.make(missing.v)));
+    if (!missing || --this.rest > 0) return;
+    this.rest = 3;
+    this.forms.set(missing.id, packKit(missing.make(missing.v)));
+    for (const [id, g] of this.forms) {
+      if (this.forms.size <= KEEP) break;
+      if (around.has(id)) continue;
+      this.close(id);
+      g.dispose();
+      this.forms.delete(id);
+    }
   }
 
   private open(key: string, id: string): Lot {
