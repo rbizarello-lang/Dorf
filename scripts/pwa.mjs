@@ -112,12 +112,12 @@ fs.rmSync(bad);
 
 // Vídeo: o "Exportar MP4" começa a desenhar o vídeo. Até 26/12/2026 ele tinha o mesmo `data-act` do "Exportar progresso",
 // que respondia antes, e baixava o backup em .json. O vídeo inteiro leva minutos por software: aqui basta ver que começou.
-// A primeira página fecha antes: com as duas desenhando por software a abertura do jogo ia de 7 s a 24 s, no fio dos 30 s do clique.
+// A aba de antes sai primeiro: as duas desenhando por software passavam de 30 s na tela de abertura, e o clique vencia o prazo.
 await page.close();
 const film = await context.newPage();
 film.on('pageerror', (e) => errors.push(String(e)));
 await film.goto(at('seed=4&auto=3'));
-await film.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 90000 });
+await film.waitForSelector('#boot', { state: 'detached', timeout: 60000 });
 await film.click('#btn-camera');
 await film.waitForFunction(() => /\([1-9]\d* jogadas\)/.test(document.querySelector('.menu-opt[data-id="film"]')?.textContent ?? '') || (document.getElementById('btn-camera').click(), false), null, { timeout: 60000, polling: 1000 });
 await film.click('.menu-opt[data-id="film"]');
