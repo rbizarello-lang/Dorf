@@ -18,7 +18,7 @@ import type { SynKind } from '../core/synergy';
 import { T, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
-import { StreetView } from './street';
+import { STREET, StreetView } from './street';
 import { makeStreetGrass } from './streetGrass';
 import { createRenderer, type Backend } from './gpu';
 import { sweepRetired } from './retire';
@@ -137,6 +137,8 @@ const KIT_WARM_DELAY = 10;
 const STREET_FOG = [5, 34] as const;
 /** Lâminas de relva em volta de quem passeia (3 triângulos cada). */
 const STREET_GRASS = 130_000;
+/** Clima na rua: tamanho das partículas (1 = o do mapa de perto) e a caixa em que elas caem. */
+const STREET_FX = { scale: 0.26, box: new THREE.Vector2(3, 1.8) } as const;
 
 /** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
 const TREE_CLOSE = 9.5;
@@ -3983,6 +3985,13 @@ export class World {
     const d = this.rig.dist;
     FX.box.value.set(THREE.MathUtils.clamp(d * 1.25, 5, 32), THREE.MathUtils.clamp(d * 0.42, 1.8, 7));
     FX.scale.value = 0.55 + d / 13;
+    // Na rua o floco, a pétala e o vaga-lume têm o tamanho deles, e caem numa caixa menor em volta de quem anda.
+    const near = STREET.real.value;
+    if (near) {
+      FX.scale.value = THREE.MathUtils.lerp(FX.scale.value, STREET_FX.scale, near);
+      FX.box.value.lerp(STREET_FX.box, near);
+      FX.focus.value.lerp(this.camera.position, near);
+    }
     const s = this.sky;
     FX.ambient.value.copy(s.hemiSky).multiplyScalar(0.45 * s.hemiI).add(tmpColor.copy(s.sun).multiplyScalar(0.3 * s.sunI));
   }
@@ -4058,6 +4067,7 @@ export class World {
       r.yaw = r.goalYaw = v.yaw;
       r.dist = r.goalDist = r.minDist;
     }
+    if (walk) this.street!.light(U.night.value, this.sky.sunDir.y / this.sky.sunDir.length(), this.sky.hemiSky);
     this.slots.visible = this.stamps.visible = walk < 0.5;
     // A serra recua pelo `dt` do mundo (invariante 13); o limite da câmera segue o tempo real, como a câmera: o maciço do lado de cá
     // baixa quando quem joga inclina a vista, mesmo no modo foto.

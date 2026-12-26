@@ -24,6 +24,7 @@ import { makeFoamMaterial } from './fx';
 import { flapTint } from './flap';
 import type { Foot } from './walkGrid';
 import { FALL, U, leafTint, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
+import { plantNear, wallCode } from './streetDetail';
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
@@ -3718,6 +3719,7 @@ export function instGeometry(base: THREE.BufferGeometry, cap: number, colors?: F
     g.setDrawRange(base.drawRange.start, base.drawRange.count);
     g.setAttribute('iGraze', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
   }
+  if (base.userData.near !== undefined) g.userData.near = base.userData.near;
   // Figuras: o trecho do nível de detalhe é de cada lote, e a pose (pernas, pescoço, rodas) é de cada instância.
   if (base.userData.lods) {
     g.userData.lods = base.userData.lods;
@@ -3877,7 +3879,9 @@ export class Lib {
     this.eraGeos = [0, 1, 2, 3].map((e) =>
       housesAtEra(theme, e).map((k) => {
         const r = houseRoof(k);
-        return { wall: wallGeometry(k, theme.window), roof: r.geo, farWall: wallGeometry(k, theme.window, true), farRoof: houseRoof(k, true).geo, chimY: r.chim?.[1] ?? 0 };
+        const wall = wallGeometry(k, theme.window), farWall = wallGeometry(k, theme.window, true);
+        wall.userData.near = farWall.userData.near = wallCode(k);
+        return { wall, roof: r.geo, farWall, farRoof: houseRoof(k, true).geo, chimY: r.chim?.[1] ?? 0 };
       }),
     );
     // O lote precisa servir mesmo depois da virada de era e da troca de distância.
@@ -4171,6 +4175,8 @@ export class Lib {
     set('moored', boatFig('all', false) ?? (LANTERNS ? mergeGeometries([boatBody(theme.boat, theme.boatColors), kit(hangLantern(-0.04, 0.012, 0, 0.024))])! : boatBody(theme.boat, theme.boatColors)));
     // Marco do miolo da vila (A6): o mais alto do tema, acima de 1,6 vez a casa mais alta de todas as eras. Medido por último.
     const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
+    // O tamanho das plantas na rua (`streetDetail.ts`); a matéria das paredes vai com a casa, acima.
+    for (const geos of [this.geos, this.farGeos]) for (const [k, g] of geos) if (plantNear(k) !== undefined) g.userData.near = plantNear(k);
     this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
   }
 

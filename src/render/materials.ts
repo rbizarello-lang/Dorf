@@ -82,6 +82,7 @@ import { auroraSky } from './aurora';
 import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap, wellMap } from './seaMap';
 import { ARTE, arteBuild } from './arte';
+import { STREET_REAL, groundNear, plantScale, wallNear } from './streetDetail';
 import { CAUSTIC_FRAMES, CAUSTIC_SIZE, makeBrushTexture, makeCausticTexture, makeNoiseTexture, makeWaterTexture } from './noise';
 import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PALETTE_SIZE, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS } from './tulipFields';
 
@@ -1111,12 +1112,15 @@ function decoMaterial(o: DecoOpts) {
     const sink = o.fade ? float(1).sub(smoothstep(0, 0.25, U.fine.mul(1.25).sub(plantTurn()))).mul(0.2) : null;
     // O canteiro coberto de palha não tem flor: as plantas descem para dentro da peça (0,2 cabe na espessura dela).
     const rest = o.rest ? U.bandRest.w.mul(0.2) : null;
+    const near = plantScale();
     m.positionNode = displaced((p, t, now, pw) => {
       const b = cropBend(p, hgt, t, now);
       if (now) sheen.assign(b.gust.mul(clamp(hgt.mul(14), 0, 1)));
       const down = sink && rest ? sink.add(rest).min(0.2) : sink ?? rest;
       const d = b.d.add(landPush(pw, t).mul(hgt.mul(6)));
-      return down ? d.sub(vec3(0, down, 0)) : d;
+      // Na rua a planta encolhe em volta do pé dela, com o balanço junto (o lote não anda: vale a matriz de agora nos dois quadros).
+      const s = near, own = d.mul(s).add(attribute('im3', 'vec4').xyz.sub(p).mul(float(1).sub(s)));
+      return down ? own.sub(vec3(0, down, 0)) : own;
     });
     base = base.mul(sheen.mul(0.22).add(1));
   } else if (o.graze) {
@@ -1177,6 +1181,8 @@ function decoMaterial(o: DecoOpts) {
     const shade = gardenStudy ? ao.max(0.35).mul(0.74).add(0.26) : ao.max(0.35);
     base = mix(base, base.mul(grad).mul(shade).mul(own), tint);
   }
+  const near = o.paint === 'wall' && o.grounded && !o.graze;
+  let kitScale: N = null;
   if (o.paint) {
     // Coordenadas do próprio kit (a pincelada gira com a instância), deslocadas por instância
     // para duas árvores iguais não terem os mesmos toques.
@@ -1184,7 +1190,10 @@ function decoMaterial(o: DecoOpts) {
     const brush = vec2(hash(seed), hash(seed.add(7))).mul(5);
     // A Alta já ocupa todas as saídas de vértice em algumas placas.
     const stroke = stable ? varying(vec3(brush, float(seed)), 'vBrush') : null;
-    const off = stroke ? stroke.xy : varying(brush, 'vBrush');
+    // Nas casas, a escala do lote vai na mesma saída: a fiada de tijolo tem o tamanho dela na casa pequena e na grande (`wallNear`).
+    const sized = near ? varying(vec4(brush, length(attribute('im0', 'vec4').xyz), length(attribute('im1', 'vec4').xyz)), 'vBrush') : null;
+    if (sized) kitScale = sized.zw;
+    const off = stroke ? stroke.xy : sized ? sized.xy : varying(brush, 'vBrush');
     if (stroke) seasonSeed = stroke.z.add(0.5).toUint();
     if (o.paint === 'canopy') {
       const b = texture(brushTex, vec2(pg.x.add(pg.z.mul(0.6)), pg.y.add(pg.z.mul(0.3))).mul(3).add(off));
@@ -1281,6 +1290,7 @@ function decoMaterial(o: DecoOpts) {
     const rise = mix(float(0.9), float(1.05), smoothstep(0.02, 0.22, y));
     base = mix(base, base.mul(contactAo).mul(stain).mul(rise), sideK);
   }
+  if (near) base = wallNear(base, { tint, own: iColor, seed: instanceIndex, scale: kitScale, noise: noiseTex });
   // Telhados e paredes: neve contida, para o branco do inverno não apagar a casa.
   // As plantas rasteiras (capim, lavoura, junco) acompanham o chão na estação própria do tema: douram com ele na seca.
   if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.45));
@@ -1365,7 +1375,8 @@ function decoMaterial(o: DecoOpts) {
     const th = dot(tan, hv);
     const kk = float(1).sub(th.mul(th)).max(0).pow(3);
     const wave = sheenV.mul(0.75).add(0.25);
-    emissive = emissive.add(U.sun.mul(base).mul(kk.mul(wave).mul(o.silk)).mul(smoothstep(0, 0.012, positionGeometry.y)).mul(float(1).sub(U.night)).mul(float(1).sub(U.snow.mul(0.7))));
+    // Na rua o talo enche a tela, e o fio de luz que se lia de cima viraria uma lâmina acesa.
+    emissive = emissive.add(U.sun.mul(base).mul(kk.mul(wave).mul(mix(float(o.silk), float(o.silk * 0.4), STREET_REAL))).mul(smoothstep(0, 0.012, positionGeometry.y)).mul(float(1).sub(U.night)).mul(float(1).sub(U.snow.mul(0.7))));
   }
   if (o.rimSun) {
     const v = toCam.div(camDist);
@@ -2160,7 +2171,8 @@ export function makeGroundMaterial(land = false) {
   // pouco. Não lê `ground`: a poça entra na normal, que o three monta à parte da cor, e a cor pronta lida lá saía depois sem os ramos
   // dela (sumiam as faixas das tulipas, a água do arrozal e o gelo escuro; o smoke confere, `watchGroundShader`).
   const pool: N | null = puddle ? puddle.w.mul(float(1).sub(smoothstep(-0.01, 0.03, vcol.y.sub(vcol.x)))).toVar() : null;
-  m.colorNode = mix(wetK ? wetColor(wallColor, wetK).mul(float(1).sub(pool!.mul(0.55))) : wallColor, vec3(1), U.silhouette);
+  const nearColor = groundNear(wallColor, { p, sp: sp0, vcol, flat: top, bare: float(1).sub(U.snow.mul(0.9)), noise: noiseTex, sunDir: U.sunDir, night: U.night });
+  m.colorNode = mix(wetK ? wetColor(nearColor, wetK).mul(float(1).sub(pool!.mul(0.55))) : nearColor, vec3(1), U.silhouette);
   // Micro-relevo: três escalas do mapa de declive (a mesma textura da água) inclinam a normal, então a luz rasante lê tufos de
   // capim, folhiço, torrões e pedregulhos; as escalas finas somem com a distância (cintilariam). Nos campos, sulcos na direção do pincel.
   const wField = sp.z, wVill = sp.w;

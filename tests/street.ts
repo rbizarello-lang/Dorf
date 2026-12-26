@@ -7,9 +7,9 @@ import { DEFAULT_RULES } from '../src/core/board';
 import { Game } from '../src/core/game';
 import { hexToWorld, worldToHex } from '../src/core/hex';
 import { mulberry32 } from '../src/core/rng';
-import { Lib } from '../src/render/lib';
+import { Lib, instGeometry } from '../src/render/lib';
 import { Life } from '../src/render/life';
-import { StreetView } from '../src/render/street';
+import { STREET, StreetView } from '../src/render/street';
 import { buildTile, waterReach } from '../src/render/tileBuilder';
 import { groundOf } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
@@ -142,5 +142,46 @@ for (const theme of THEMES) {
   console.log(`${theme.id.padEnd(15)} entra em ${entries} de ${board.list.length} peças; ${far} delas com um décimo de peça ou mais para andar`);
   assert(entries > board.list.length * 0.8, `${theme.id}: poucas peças com chão para entrar`);
   assert(far > entries * 0.9, `${theme.id}: quem entra fica preso`);
+}
+
+// --- o que só aparece na rua fica em zero no mapa: a camada realista entra no fim da descida e sai na volta.
+{
+  const s = new StreetView({ ground: () => 0, open: () => true });
+  step(s);
+  assert.equal(STREET.real.value, 0, 'no mapa a camada da rua está desligada');
+  s.enter(0, 0, 0);
+  step(s, true);
+  assert.equal(STREET.real.value, 1, 'na rua ela está inteira');
+  s.leave();
+  while (step(s) > 0);
+  assert.equal(STREET.real.value, 0, 'de volta ao mapa, desligada de novo');
+  // O alto do céu escurece com a noite.
+  const lum = () => STREET.zenith.value.r + STREET.zenith.value.g + STREET.zenith.value.b;
+  const hemi = new THREE.Color('#bcd4ff');
+  s.light(0, 0.8, hemi);
+  const day = lum();
+  assert.equal(STREET.low.value, 0, 'sol alto não acende o horizonte');
+  s.light(0, 0.4, hemi);
+  assert(STREET.low.value > 0.8, 'com o sol baixo o horizonte acende');
+  s.light(1, 0.8, hemi);
+  assert(lum() < day * 0.15, 'à noite o alto do céu é escuro');
+}
+
+// --- cada kit leva a sua marca (`streetDetail.ts`), e o lote que vai para a tela a conserva: a planta encolhe, nunca some nem cresce; toda
+// parede de casa diz do que é feita, na forma de perto e na de longe.
+for (const theme of THEMES) {
+  const lib = new Lib();
+  lib.applyTheme(theme);
+  for (const key of ['flower', 'grass', 'lily']) {
+    const near = instGeometry(lib.geo(key)!, 2).userData.near;
+    assert(near > 0.3 && near < 1, `${theme.id}: ${key} sem o tamanho da rua (${near})`);
+  }
+  for (let era = 0; era < 4; era++) {
+    lib.setEra(era);
+    theme.houses.forEach((_, i) => {
+      for (const g of [lib.geo(`wall:${i}`)!, lib.farGeo(`wall:${i}`)!]) assert(instGeometry(g, 1).userData.near >= 1, `${theme.id}: parede ${i} da era ${era} sem matéria`);
+      assert.equal(instGeometry(lib.geo(`roof:${i}`)!, 1).userData.near, undefined, `${theme.id}: telhado ${i} marcado como parede`);
+    });
+  }
 }
 console.log('passeio na rua: ok');

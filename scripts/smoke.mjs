@@ -194,9 +194,11 @@ const BUDGET = {
   // O teto ficou, para a folga ir para o jogo. Em 25/12 o jogo já tinha comido 63 KB dela, e saíram do three a gravação em JSON e a realidade
   // virtual: de 2838 para 2778 e de 948 para 935. O teto ficou onde estava. Antes de subir de novo, procure o que tirar com
   // `node scripts/tamanho.mjs`.
+  // Em 26/12, com a `main` em 970, o passeio na rua (a descida, a relva, o céu com lua e estrelas, o chão e as paredes de perto) somou 9 KB
+  // comprimidos de código novo, sem biblioteca nova: o comprimido foi a 979 e o teto dele de 975 para 990. O teto cru ficou.
   pacote: {
-    'pacote (KB)': [2778.3, 2960],
-    'pacote comprimido (KB)': [935, 975],
+    'pacote (KB)': [2871.6, 2960],
+    'pacote comprimido (KB)': [979, 990],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

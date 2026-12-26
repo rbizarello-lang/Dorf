@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { Fn, abs, cameraPosition, float, max, mix, normalize, positionWorld, pow, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { Fn, If, cameraPosition, cross, dot, exp, float, floor, fract, hash, length, max, mix, normalize, positionWorld, pow, sin, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { A } from './atmosphere';
 import { U, noiseTex } from './materials';
+import { STREET_REAL } from './streetDetail';
 
 /**
  * Passeio na rua: a câmera desce do tabuleiro para a altura dos olhos e quem joga anda pela paisagem que montou.
@@ -25,9 +26,16 @@ export interface StreetHost {
 export const STREET = {
   mix: uniform(0),
   /** Quanto da camada realista aparece (relva, tamanhos, chão e paredes de perto): entra no fim da descida. */
-  real: uniform(0),
+  real: STREET_REAL,
   zenith: uniform(new THREE.Color('#4f86c6')),
+  /** Quão baixo está o sol (0 = dia alto, 1 = perto do horizonte): a cor do poente no céu. */
+  low: uniform(0),
 };
+
+/** O alto do céu de dia, com o sol baixo e à noite. */
+const ZENITH = { day: new THREE.Color('#3f7cc4'), low: new THREE.Color('#5a6a9c'), night: new THREE.Color('#0a1230') };
+/** Raio da lua (rad): três vezes a de verdade, que na tela teria poucos pixels. */
+const MOON = 0.034;
 
 const ease = (t: number) => t * t * t * (t * (6 * t - 15) + 10);
 const posA = new THREE.Vector3(), look = new THREE.Vector3();
@@ -55,18 +63,47 @@ export class StreetView {
   constructor(private h: StreetHost) {
     const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false });
     mat.colorNode = Fn(() => {
-      const d = normalize(positionWorld.sub(cameraPosition));
-      const h = max(d.y, 0);
-      const base = mix(A.bg, STREET.zenith, pow(h, 0.55).mul(0.92));
+      const d = normalize(positionWorld.sub(cameraPosition)).toVar();
+      const h = max(d.y, 0), day = float(1).sub(U.night);
+      const base = mix(A.bg, STREET.zenith, pow(h, 0.55).mul(0.92)).toVar();
+      const sunDot = max(dot(d, U.sunDir), 0).toVar();
+      // Sol baixo: o horizonte do lado dele acende, e o brilho sobe um pouco pelo céu.
+      const toward = max(dot(normalize(d.xz), normalize(U.sunDir.xz)), 0).pow(3);
+      base.addAssign(vec3(0.95, 0.42, 0.16).mul(h.mul(-5.5).exp().mul(toward.mul(0.55).add(0.08)).mul(STREET.low).mul(day)));
       // Nuvens: duas oitavas do ruído do vento projetadas num teto plano; somem no horizonte.
       const p = d.xz.div(max(d.y.add(0.12), 0.05));
       const drift = U.windDrift.mul(0.0016);
-      const n = texture(noiseTex, p.mul(0.09).sub(drift)).a.mul(0.62).add(texture(noiseTex, p.mul(0.27).sub(drift.mul(1.7)).add(vec2(0.3, 0.7))).a.mul(0.38));
-      const cloud = smoothstep(0.5, 0.74, n).mul(smoothstep(0.04, 0.3, d.y)).mul(float(1).sub(U.night.mul(0.75)));
-      const lit = mix(vec3(0.72, 0.77, 0.86), vec3(1, 0.99, 0.96), smoothstep(0.5, 0.95, n.oneMinus().mul(1.6)));
-      const sun = max(d.dot(U.sunDir), 0);
-      const col = mix(base, mix(base, lit, 0.88), cloud).add(vec3(1, 0.86, 0.62).mul(sun.pow(420).mul(3).add(sun.pow(12).mul(0.16))).mul(float(1).sub(U.night)));
-      return mix(A.bg, col, STREET.mix.mul(smoothstep(-0.02, 0.05, abs(d.y).mul(d.y.sign()))));
+      const n = texture(noiseTex, p.mul(0.09).sub(drift)).a.mul(0.62).add(texture(noiseTex, p.mul(0.27).sub(drift.mul(1.7)).add(vec2(0.3, 0.7))).a.mul(0.38)).toVar();
+      const cloud = smoothstep(0.5, 0.74, n).mul(smoothstep(0.04, 0.3, d.y)).toVar();
+      // Noite: estrelas de dois tamanhos, a faixa da Via Láctea e a lua, do lado de onde vem o luar das casas.
+      If(U.night.greaterThan(0.05), () => {
+        const clear = float(1).sub(cloud).mul(smoothstep(0.35, 0.95, U.night)).toVar();
+        const band = exp(dot(d, vec3(0.53, 0.42, -0.736)).mul(3.4).pow(2).negate()).mul(texture(noiseTex, d.xz.mul(0.42).add(d.y.mul(0.31))).g.mul(1.5).sub(0.35).max(0)).toVar();
+        const up = smoothstep(0.02, 0.32, d.y);
+        for (const [scale, rare, size] of [[46, 0.9, 0.15], [88, 0.86, 0.17]] as const) {
+          const q = d.mul(scale).add(100), c = floor(q);
+          const r1 = hash(c.x.add(c.y.mul(199)).add(c.z.mul(39601))), r2 = hash(r1.mul(9973).add(9));
+          const spot = smoothstep(size, size * 0.25, length(fract(q).sub(0.5).add(vec3(r1, r2, r1).sub(0.5).mul(0.5)))).mul(step(float(rare).sub(band.mul(0.3)), r2));
+          const twinkle = sin(U.time.mul(r1.mul(0.9).add(0.35)).add(r2.mul(44))).mul(0.2).add(0.8);
+          base.addAssign(mix(vec3(0.72, 0.82, 1), vec3(1, 0.88, 0.72), r1).mul(spot.mul(twinkle).mul(r1.mul(0.9).add(0.35)).mul(up).mul(clear)));
+        }
+        base.addAssign(vec3(0.3, 0.36, 0.52).mul(band.mul(0.13).mul(up).mul(clear)));
+        const right = normalize(cross(U.sunDir, vec3(0, 1, 0))), above = cross(right, U.sunDir);
+        const m = vec2(dot(d, right), dot(d, above)).div(MOON).toVar(), r = length(m).toVar();
+        const disc = float(1).sub(smoothstep(0.95, 1.03, r)).mul(step(0, dot(d, U.sunDir)));
+        const ball = float(1).sub(r.mul(r)).max(0).sqrt();
+        const phase = smoothstep(-0.12, 0.3, m.x.mul(0.75).add(ball.mul(0.62)));
+        const seas = smoothstep(0.42, 0.62, texture(noiseTex, m.mul(0.13).add(vec2(0.41, 0.17))).g).mul(0.26);
+        const shown = smoothstep(0.55, 0.95, U.night);
+        base.assign(mix(base, vec3(0.93, 0.95, 1).mul(float(1).sub(seas)).mul(phase.mul(0.94).add(0.06)), disc.mul(shown)));
+        base.addAssign(vec3(0.42, 0.5, 0.7).mul(exp(r.mul(-0.34)).mul(0.3).mul(shown).mul(float(1).sub(disc)).mul(step(0, dot(d, U.sunDir)))));
+      });
+      // De dia a nuvem é clara em cima e azulada na barriga, com o sol baixo ela pega a cor dele; à noite é um véu na cor do céu.
+      const lit = mix(vec3(0.72, 0.77, 0.86), vec3(1, 0.99, 0.96), smoothstep(0.5, 0.95, n.oneMinus().mul(1.6))).mul(mix(vec3(1), vec3(1.05, 0.78, 0.6), STREET.low.mul(0.75)));
+      const veil = mix(base, mix(A.bg, U.fillSky, 0.12).mul(1.25), 0.72);
+      const col = mix(base, mix(mix(base, lit, 0.88), veil, smoothstep(0.2, 0.8, U.night)), cloud)
+        .add(vec3(1, 0.86, 0.62).mul(sunDot.pow(900).mul(2.2).add(sunDot.pow(14).mul(0.14))).mul(day).mul(float(1).sub(cloud.mul(0.6))));
+      return mix(A.bg, col, STREET.mix.mul(smoothstep(-0.02, 0.05, d.y)));
     })();
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(60, 48, 24), mat);
     this.sky.frustumCulled = false;
@@ -75,6 +112,12 @@ export class StreetView {
   }
 
   get active() { return this.t > 0; }
+
+  /** O céu segue a hora do jogo: `sunY` = seno da altura do sol. */
+  light(night: number, sunY: number, hemi: THREE.Color) {
+    STREET.low.value = THREE.MathUtils.clamp((0.62 - sunY) / 0.24, 0, 1);
+    STREET.zenith.value.copy(ZENITH.day).lerp(hemi, 0.18).lerp(ZENITH.low, STREET.low.value * 0.8).lerp(ZENITH.night, night);
+  }
 
   enter(x: number, z: number, yaw: number) {
     this.on = true;
