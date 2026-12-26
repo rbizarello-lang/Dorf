@@ -2720,8 +2720,19 @@ export class World {
 
   /** Tabuleiro que cresce (`growth.ts`): a onda que parte do contato da peça; o que ela lê do mundo chega pelo `GrowthHost`. */
   private readonly growth = new Growth(this.growthHost());
-  /** As casas de perto do passeio, emprestadas do lote do mapa (`Theme.streetHouses`). */
-  readonly streetHouses = new StreetHouses(this.closeTreesHost());
+  /** Casas, igrejas, moinhos e o Centro de perto, no passeio, no lugar dos do mapa (`Theme.streetHouses`). */
+  readonly streetHouses = new StreetHouses(this.streetHost());
+  private streetHost() {
+    const w = this;
+    return {
+      get pools() { return w.pools; },
+      get lib() { return w.lib; },
+      get staticRoot() { return w.staticRoot; },
+      /** O Centro da vila, quando está parado na era que a biblioteca mostra. */
+      get center() { return w.centerAnim < 0 && w.centerEra === w.lib.era ? w.center : null; },
+      shapeSails: (geo: THREE.BufferGeometry | null) => w.life.shapeSails(geo),
+    };
+  }
   private growthHost(): GrowthHost {
     const w = this;
     return {
