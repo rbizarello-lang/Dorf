@@ -63,9 +63,9 @@ const TALL_CROPS: ReadonlySet<CropStyle> = new Set<CropStyle>(['corn', 'sugarcan
 const WASH_HOME = 0.24;
 /** Detalhes vivos: chance de cada casa ganhar mais um enfeite de quintal em cada camada (0 a 3). */
 const YARD_CHANCE = [0.32, 0.36, 0.36, 0.36];
-/** Detalhes vivos: chance, por camada a partir da 1, de o lugar da peça ganhar mais um detalhe parado (`Theme.details.scatter`). */
 /** Raio, na altura das pernas, das árvores de copa ou saia até o chão (`Lib.foot`); as outras são só o tronco, até 0,055. */
 const WIDE_FOOT: Record<string, number> = { 'tree:mango': 0.165, 'tree:willow': 0.146, 'tree:orange': 0.128, 'tree:arolla': 0.117, 'tree:conifer': 0.117, 'tree:larch': 0.102, 'tree:bamboo': 0.07, 'tree:spire': 0.06 };
+/** Detalhes vivos: chance, por camada a partir da 1, de o lugar da peça ganhar mais um detalhe parado (`Theme.details.scatter`). */
 const SCATTER_CHANCE = { rua: 0.6, lavoura: 0.65, prado: 0.55, mata: 0.6, margem: 0.6 };
 /** Detalhes vivos: chance, por casa e por camada (0 a 3), de flores à porta. */
 const BLOOM_CHANCE = [0, 0.4, 0.3, 0.3];
