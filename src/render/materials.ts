@@ -82,7 +82,8 @@ import { auroraSky } from './aurora';
 import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap, wellMap } from './seaMap';
 import { ARTE, arteBuild } from './arte';
-import { STREET_REAL, groundNear, plantScale, wallNear } from './streetDetail';
+import { SHANK } from './kits/figura';
+import { KNEE, STREET_CUT, STREET_LENT, STREET_REAL, STRIDE_NEAR, figureNear, groundNear, plantScale, wallNear } from './streetDetail';
 import { CAUSTIC_FRAMES, CAUSTIC_SIZE, makeBrushTexture, makeCausticTexture, makeNoiseTexture, makeWaterTexture } from './noise';
 import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PALETTE_SIZE, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS } from './tulipFields';
 
@@ -1093,7 +1094,9 @@ function decoMaterial(o: DecoOpts) {
   const tint0: N = c4 ? c4.w : attribute('tint', 'float');
   // Com `flap`, `tint` = 1 + peso nos vértices do pano (ou -peso, no desenho de cor própria): a cor lê de 0 a 1 e o tremular, o resto.
   const tint: N = o.flap || o.joints ? clamp(tint0, 0, 1) : tint0;
-  const hold: N = i4 ? i4.w : attribute('glow', 'float');
+  const held: N = i4 ? i4.w : attribute('glow', 'float');
+  // Nas figuras, negativo = de que a parte é feita (`STUFF`), só no nível da rua.
+  const hold: N = o.joints ? max(held, 0) : held;
   const glow: N = o.cover ? float(0) : hold;
   const iColor: N3 = i4 ? i4.xyz.mul(o.packed!) : attribute('iColor', 'vec3');
   // O índice muda ao emprestar uma copa a outro lote. A cor sorteada acompanha
@@ -1157,13 +1160,24 @@ function decoMaterial(o: DecoOpts) {
     const side: N = vec3(pose.y.negate(), 0, pose.x).div(max(length(pose.xy), 1e-4));
     m.positionNode = displaced((p, t, now) => {
       const packed: N = now ? pose.z : pose.w;
-      const graze = floor(packed).div(POSE_GRAZE).sub(POSE_LOW), step = fract(packed).sub(0.5).mul(Math.PI * 2);
-      // Peso 3 (as rodas têm 1 ou 2): perna de bicho num lote que segue a roda (`Figure.onWheels`): vaivém no lugar da volta inteira.
-      const swing: N = select(abs(joint.w).greaterThan(2.5), sin(step.mul(2)).mul(joint.w).mul(HITCH_SWING / 3), step.mul(joint.w));
-      const angle = graze.mul(joint.z).add(swing);
+      const graze = floor(packed).div(POSE_GRAZE).sub(POSE_LOW), pace = fract(packed).sub(0.5).mul(Math.PI * 2);
+      // Peso de 3 a 4 (as rodas têm 1 ou 2): perna de bicho num lote que segue a roda (`Figure.onWheels`): vaivém no lugar da volta inteira.
+      const swing: N = select(abs(joint.w).greaterThan(2.5), sin(pace.mul(2)).mul(sign(joint.w)).mul(abs(joint.w).sub(3)).mul(HITCH_SWING), pace.mul(joint.w));
+      // Canela (`Figure.shank`, só no passeio na rua): dobra no joelho enquanto a perna vem para a frente e gira com a coxa no quadril. Gente não
+      // pasta, então a parte inteira da pose traz a hora do joelho (`StreetFigures`): acima de 0,5 a perna de um lado, abaixo a do outro.
+      const shank = step(SHANK - 1, abs(joint.w)).toVar();
+      const thigh = pace.mul(sign(joint.w)).mul(STRIDE_NEAR);
+      const flex = max(graze.sub(0.5).mul(sign(joint.w)), 0).mul(KNEE);
+      const angle = mix(graze.mul(joint.z).add(swing), flex, shank);
       const d = positionGeometry.xy.sub(joint.xy), c = cos(angle).sub(1), s = sin(angle);
-      const forward = d.x.mul(c).add(d.y.mul(s)), up = d.y.mul(c).sub(d.x.mul(s));
-      return vec3(pose.x.mul(forward), length(pose.xy).mul(up), pose.y.mul(forward)).add(flagFlap(p, t, w, side, inst, now));
+      const bent = vec2(d.x.mul(c).add(d.y.mul(s)), d.y.mul(c).sub(d.x.mul(s))).toVar();
+      const q = d.add(bent).sub(vec2(0, abs(joint.w).sub(SHANK).div(10))), c2 = cos(thigh).sub(1), s2 = sin(thigh);
+      const both = bent.add(vec2(q.x.mul(c2).add(q.y.mul(s2)), q.y.mul(c2).sub(q.x.mul(s2))).mul(shank));
+      const forward = both.x, up = both.y;
+      // No passeio, a figura que o lote de perto já desenha se recolhe ao pé neste lote (`STREET_CUT`).
+      const origin = attribute('im3', 'vec4').xyz;
+      const gone = STREET_LENT.mul(step(length(origin.xz.sub(STREET_CUT.xy)), STREET_CUT.z));
+      return origin.sub(p).mul(gone).add( vec3(pose.x.mul(forward), length(pose.xy).mul(up), pose.y.mul(forward)).add(flagFlap(p, t, w, side, inst, now)).mul(float(1).sub(gone)));
     }, true);
   } else if (o.flap) {
     const inst = hash(instanceIndex.add(43));
@@ -1299,6 +1313,7 @@ function decoMaterial(o: DecoOpts) {
     const rise = mix(float(0.9), float(1.05), smoothstep(0.02, 0.22, y));
     base = mix(base, base.mul(contactAo).mul(stain).mul(rise), sideK);
   }
+  if (o.joints) base = figureNear(base, held, noiseTex);
   if (near) base = wallNear(base, { tint, own: iColor, seed: instanceIndex, scale: kitScale, noise: noiseTex });
   // Telhados e paredes: neve contida, para o branco do inverno não apagar a casa.
   // As plantas rasteiras (capim, lavoura, junco) acompanham o chão na estação própria do tema: douram com ele na seca.

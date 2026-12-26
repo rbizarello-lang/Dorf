@@ -216,6 +216,8 @@ type WonderCore =
   | 'matosinhos' // santuário do Bom Jesus de Matosinhos (Congonhas): igreja de duas torres no alto do adro murado, a escadaria com os doze profetas e as capelas dos Passos na ladeira
   | 'uchisar'; // mosteiro-fortaleza escavado num pico de tufo: fileiras de celas, igreja na base, escada e cruz
 
+/** Roupa da gente no passeio na rua, do lugar e da época do tema. */
+export type FolkDress = 'flamengo' | 'nilo' | 'edo' | 'sertao' | 'nordico' | 'alpino' | 'provencal' | 'colonial' | 'bizantino';
 /** Chapéu dos aldeões. */
 export type HatStyle =
   | 'straw' // palha de aba larga
@@ -1383,7 +1385,7 @@ export interface Theme {
   /** Escala da música (semitons a partir da tônica, em ordem) e timbre da melodia; a fanfarra de era também usa. */
   music?: { scale: number[]; timbre: MusicTimbre };
   /** Aldeões: cor da pele, chapéu e cor do chapéu (padrão: sem chapéu). A camisa usa as cores dos telhados. */
-  folk?: { skin: string; hat: HatStyle; hatColor: string };
+  folk?: { skin: string; hat: HatStyle; hatColor: string; /** A roupa vista de perto, no passeio na rua (`kits/genteDeRua.ts`). */ dress?: FolkDress };
   ruleNote?: string;
 }
 

@@ -364,7 +364,7 @@ export const oriental: Theme = {
   streetLight: { kit: 'andon', color: '#4a3528' },
   synergy: { lumber: 'Oficina de bambu', mill: 'Armazém kura', pasture: 'Curral de búfalos', apiary: 'Colmeias' },
   blessingNames: { surveyors: 'Agrimensores imperiais', cartographers: 'Cartógrafos da corte', pilgrims: 'Monges itinerantes' },
-  folk: { skin: '#e3b890', hat: 'straw', hatColor: '#b8975a' },
+  folk: { skin: '#e3b890', hat: 'straw', hatColor: '#b8975a', dress: 'edo' },
   // Escala iwato (Edo), de som mais escuro; o timbre é a corda dedilhada do koto e do guzheng.
   music: { scale: [0, 1, 5, 7, 8], timbre: 'pluck' },
   // Da China fica só a maravilha (D3): a Torre de Porcelana de Nanquim, o pagode Ming de nove andares. Com ela nasce a Muralha (pedido

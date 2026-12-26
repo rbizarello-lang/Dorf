@@ -20,6 +20,7 @@ import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
 import { NEAR, STREET, StreetView } from './street';
 import { makeStreetGrass } from './streetGrass';
+import { StreetFigures } from './streetFigures';
 import { StreetHouses } from './streetHouses';
 import { createRenderer, type Backend } from './gpu';
 import { sweepRetired } from './retire';
@@ -1977,6 +1978,7 @@ export class World {
     for (const p of this.pools.values()) p.dispose();
     this.pools.clear();
     this.streetHouses.reset(true);
+    this.streetFigures.reset();
     this.plantLots.clear();
     this.warmFine.clear();
     this.zoomQueue = null;
@@ -2723,12 +2725,16 @@ export class World {
   private readonly growth = new Growth(this.growthHost());
   /** Casas, igrejas, moinhos e o Centro de perto, no passeio, no lugar dos do mapa (`Theme.streetHouses`). */
   readonly streetHouses = new StreetHouses(this.streetHost());
+  /** Gente e bichos de perto, no passeio. */
+  readonly streetFigures = new StreetFigures(this.streetHost());
   private streetHost() {
     const w = this;
     return {
       get pools() { return w.pools; },
       get lib() { return w.lib; },
       get staticRoot() { return w.staticRoot; },
+      get root() { return w.scene; },
+      figures: () => w.life.figures(),
       /** O Centro da vila, quando está parado na era que a biblioteca mostra. */
       get center() { return w.centerAnim < 0 && w.centerEra === w.lib.era ? w.center : null; },
       shapeSails: (geo: THREE.BufferGeometry | null) => w.life.shapeSails(geo),
@@ -4479,6 +4485,7 @@ export class World {
     if (this.life.town) this.life.town.season = Math.round(U.season.value) % 4;
     this.life.view = { camera: this.camera, target: this.rig.target, dt: Math.min(realDt, 0.1), snap: this.rig.snap };
     this.life.update(dt, this.rig.dist / reach);
+    this.streetFigures.step(this.street?.t ?? 0, this.street?.x ?? 0, this.street?.z ?? 0);
     this.harbors?.tick(dt);
     this.life.wakes(this.rig.target.x, this.rig.target.z);
     if (!AR.has('fumaca')) this.effects.spawnSmoke(dt);

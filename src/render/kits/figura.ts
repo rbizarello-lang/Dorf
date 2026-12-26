@@ -13,13 +13,39 @@ import { loft, secX, secY, soften, sweep, type V3 } from './escultura';
 // material `figure` gira cada vértice em torno do pivô dele, no plano do corpo: pernas e braços no passo, cabeça no pasto, rodas e
 // bielas na estrada. Vértice com os dois pesos em 0 fica parado.
 
-/** 0 = zoom aberto, 1 = vista de jogo, 2 = de perto. */
-export type Detail = 0 | 1 | 2;
+/** 0 = zoom aberto, 1 = vista de jogo, 2 = de perto, 3 = a um palmo, no passeio na rua (fica fora da geometria do lote: `streetForm`). */
+export type Detail = 0 | 1 | 2 | 3;
 type Joint = [number, number, number, number];
+/** De que é feita a parte, para o acabamento de perto (`figureNear`, streetDetail.ts); vai no `glow`, negativa, só no nível da rua. */
+const STUFF = { pano: 1, la: 2, pele: 3, pelo: 4, couro: 5, pena: 6, palha: 7, cabelo: 8 } as const;
+export type Stuff = keyof typeof STUFF;
 type Range = { start: number; count: number };
 
 const STILL: Joint = [0, 0, 0, 0];
-const tmp = new THREE.Color();
+/** Peso do passo a partir do qual a junta é uma canela (`Figure.shank`; o material decodifica). */
+export const SHANK = 10;
+
+/** Os mesmos pontos de controle com `n` trechos entre cada dois, em curva que passa por eles (o perfil arredonda, a ponta não sai do lugar). */
+export function rounded<T extends number[]>(path: T[], n: number): T[] {
+  if (path.length < 3) return path;
+  const out: T[] = [path[0]];
+  for (let i = 0; i + 1 < path.length; i++) {
+    const a = path[Math.max(0, i - 1)], b = path[i], c = path[i + 1], d = path[Math.min(path.length - 1, i + 2)];
+    for (let j = 1; j <= n; j++) {
+      const t = j / n;
+      out.push(b.map((_, k) => {
+        // Tangente contida: o raio que afina até a ponta não passa do zero nem estufa entre dois anéis.
+        const lo = Math.min(b[k], c[k]), hi = Math.max(b[k], c[k]), pad = (hi - lo) * 0.12;
+        const v = 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3);
+        return Math.min(hi + pad, Math.max(lo - pad, v));
+      }) as T);
+    }
+  }
+  return out;
+}
+const tmp = new THREE.Color(), inks = new Map<string, THREE.Color>();
+/** A cor do texto, já em luz: uma figura de perto pede a mesma milhares de vezes. */
+const ink = (hex: string) => tmp.copy(inks.get(hex) ?? inks.set(hex, new THREE.Color(hex)).get(hex)!);
 
 /** Cor de uma face: uma cor só ou uma função do centro dela (manchas do pelo, barriga clara). Com `tint`, a cor da instância multiplica. */
 export type Paint = string | ((x: number, y: number, z: number) => string | [string, number]);
@@ -30,6 +56,8 @@ interface Opts {
   glow?: number;
   /** Degradê vertical: fator embaixo e em cima, entre as alturas y0 e y1. */
   grad?: [number, number, number, number];
+  /** De que é feita (só no nível da rua). */
+  of?: Stuff;
 }
 
 export class Figure {
@@ -41,30 +69,45 @@ export class Figure {
   private softs: [number, number, number][] = [];
   /** Junta das próximas partes (`at`). */
   private joint: (x: number, y: number) => Joint = () => STILL;
+  /** De que são as próximas partes que não dizem. */
+  stuff: Stuff | null = null;
+  /** Gente em pé, na proporção de verdade: o que está fora do corpo (cabo, cesto) sobe com ele (`tall`, gente.ts). */
+  lift: ((y: number) => number) | null = null;
+  /** Qual das pessoas do mesmo ofício está sendo desenhada no nível da rua: barba, cabelo e pele mudam. */
+  static variant = 0;
 
   /** `banner` = a bandeira do tema (`Theme.flag`), que `flag` põe na popa. */
   constructor(readonly d: Detail, private banner?: FlagStyle) {}
 
-  get near() { return this.d === 2; }
+  get near() { return this.d >= 2; }
+  /** O nível do passeio na rua. */
+  get street() { return this.d === 3; }
   get far() { return this.d === 0; }
   /** Um valor por nível, do mais longe ao mais perto. */
   pick<T>(far: T, mid: T, near: T): T {
     return this.d === 0 ? far : this.d === 1 ? mid : near;
   }
+  /** Lados de um corpo redondo: na rua, o dobro. */
+  private sides(n: number) { return !this.street ? n : n < 4 ? 6 : Math.max(9, n * 2); }
 
   /** As partes postas por `fn` giram em torno de (x, y): `neck` acompanha o pasto, `step` o passo (negativo = o contrário). */
   at(x: number, y: number, neck: number, step: number, fn: () => void) {
     return this.moving(() => [x, y, neck, step], fn);
   }
 
+  /** Canela de quem anda na rua: dobra no joelho (x, y) e segue a coxa, que gira no quadril, em `hip`. */
+  shank(x: number, y: number, hip: number, side: number, fn: () => void) {
+    return this.moving(() => [x, y, 0, side * (SHANK + hip - y)], fn);
+  }
+
   /**
    * Quem anda no mesmo kit das rodas (a junta e o carreiro do carro de boi): o passo do lote é o ângulo da roda, que dá a volta inteira. O peso
-   * passa de ±1 para ±3 e o material (`joints`, materials.ts) troca o giro por um vaivém da perna, dois passos por volta.
+   * ganha 3 (de ±1 para ±4; na pele contínua, de 3 a 4) e o material (`joints`, materials.ts) troca o giro por um vaivém da perna, dois passos por volta.
    */
   onWheels(fn: () => void) {
     const from = this.joi.length;
     fn();
-    for (let i = from + 3; i < this.joi.length; i += 4) this.joi[i] *= 3;
+    for (let i = from + 3; i < this.joi.length; i += 4) this.joi[i] += Math.sign(this.joi[i]) * 3;
   }
 
   /** Biela: anda em círculo de raio (rx, ry) com a roda, sem girar. */
@@ -83,7 +126,7 @@ export class Figure {
       this.joi[i * 4] = this.joi[i * 4] * s + x;
       this.joi[i * 4 + 1] = this.joi[i * 4 + 1] * s + y;
       if (fixed && this.tin[i] > 0) {
-        tmp.set(fixed);
+        ink(fixed);
         const t = this.tin[i];
         this.col[i * 3] *= 1 - t + t * tmp.r;
         this.col[i * 3 + 1] *= 1 - t + t * tmp.g;
@@ -118,27 +161,86 @@ export class Figure {
     return this;
   }
 
-  add(geo: THREE.BufferGeometry, paint: Paint, o: Opts = {}) {
+  /**
+   * `by` = onde a cor é tirada: no meio do triângulo; no do par deles (anéis de `loft`: a divisa entre dois panos não sai em serra); ou em
+   * cada vértice (o rosto, que não tem divisa).
+   */
+  add(geo: THREE.BufferGeometry, paint: Paint, o: Opts = {}, by: 'face' | 'par' | 'ponto' = 'face') {
     const g = geo.index ? geo.toNonIndexed() : geo;
     const p = g.attributes.position.array, from = this.tin.length;
+    const of = this.street ? o.of ?? this.stuff : null, stuff = of ? -STUFF[of] : 0;
+    let c: string | [string, number] = '';
     for (let i = 0; i < p.length; i += 9) {
-      const c = typeof paint === 'string' ? paint : paint((p[i] + p[i + 3] + p[i + 6]) / 3, (p[i + 1] + p[i + 4] + p[i + 7]) / 3, (p[i + 2] + p[i + 5] + p[i + 8]) / 3);
-      const [hex, tint] = typeof c === 'string' ? [c, o.tint ?? 0] : c;
-      tmp.set(hex);
+      if (typeof paint === 'string') c = paint;
+      else if (by === 'face') c = paint((p[i] + p[i + 3] + p[i + 6]) / 3, (p[i + 1] + p[i + 4] + p[i + 7]) / 3, (p[i + 2] + p[i + 5] + p[i + 8]) / 3);
+      else if (by === 'par' && i % 18 === 0) {
+        const mid = [0, 0, 0];
+        for (let k = 0; k < 18; k++) mid[k % 3] += (p[i + k] ?? 0) / 6;
+        c = paint(mid[0], mid[1], mid[2]);
+      }
+      let [hex, tint] = typeof c === 'string' ? [c, o.tint ?? 0] : c;
+      ink(hex);
       for (let k = i; k < i + 9; k += 3) {
         let f = 1;
+        if (by === 'ponto' && typeof paint !== 'string') {
+          c = paint(p[k], p[k + 1], p[k + 2]);
+          [hex, tint] = typeof c === 'string' ? [c, o.tint ?? 0] : c;
+          ink(hex);
+        }
         if (o.grad) {
           const [a, b, y0, y1] = o.grad;
           f = a + (b - a) * THREE.MathUtils.clamp((p[k + 1] - y0) / (y1 - y0 || 1), 0, 1);
         }
-        this.pos.push(p[k], p[k + 1], p[k + 2]);
+        this.pos.push(p[k], this.lift ? this.lift(p[k + 1]) : p[k + 1], p[k + 2]);
         this.col.push(tmp.r * f, tmp.g * f, tmp.b * f);
         this.tin.push(tint);
-        this.glo.push(o.glow ?? 0);
+        this.glo.push(o.glow ?? stuff);
         this.joi.push(...this.joint(p[k], p[k + 1]));
       }
     }
     if (o.soft) this.softs.push([from, this.tin.length - from, o.soft]);
+    return this;
+  }
+
+  /** Pele contínua (`kits/pele.ts`): cor, matéria e junta saem de cada vértice e do gomo dele. */
+  skin({ geo, group }: { geo: THREE.BufferGeometry; group: Uint8Array }, paint: (x: number, y: number, z: number, group: number) => string | [string, number], joint: (x: number, y: number, group: number) => Joint, of: (group: number) => Stuff, shade: (y: number) => number) {
+    const p = geo.attributes.position.array, from = this.tin.length;
+    type Corner = { x: number; y: number; z: number; g: number; c: string; t: number };
+    const corner = (x: number, y: number, z: number, g: number): Corner => { const c = paint(x, y, z, g); return typeof c === 'string' ? { x, y, z, g, c, t: 0 } : { x, y, z, g, c: c[0], t: c[1] }; };
+    const same = (a: Corner, b: Corner) => a.c === b.c && a.t === b.t;
+    // Onde a cor muda ao longo da aresta, sempre na mesma ordem: os dois triângulos vizinhos cortam no mesmo ponto.
+    const border = (a: Corner, b: Corner): Corner => {
+      if ((a.x - b.x || a.y - b.y || a.z - b.z) > 0) [a, b] = [b, a];
+      let lo = 0, hi = 1;
+      const at = (t: number) => corner(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, t < 0.5 ? a.g : b.g);
+      for (let n = 0; n < 6; n++) { const t = (lo + hi) / 2; if (same(at(t), a)) lo = t; else hi = t; }
+      // Nem rente ao vértice: sobraria uma lasca sem área.
+      return at(Math.min(0.94, Math.max(0.06, (lo + hi) / 2)));
+    };
+    const put = (c: string, t: number, ...three: Corner[]) => {
+      ink(c);
+      const { r, g, b } = tmp, stuff = -STUFF[of(three[0].g)];
+      for (const v of three) {
+        const f = shade(v.y);
+        this.pos.push(v.x, v.y, v.z);
+        this.col.push(r * f, g * f, b * f);
+        this.tin.push(t);
+        this.joi.push(...joint(v.x, v.y, v.g));
+        // A matéria é uma por triângulo: interpolada, daria a de outra coisa na divisa.
+        this.glo.push(stuff);
+      }
+    };
+    for (let i = 0; i < group.length; i += 3) {
+      const v = [0, 1, 2].map((k) => corner(p[(i + k) * 3], p[(i + k) * 3 + 1], p[(i + k) * 3 + 2], group[i + k]));
+      // O canto que destoa dos outros dois: a mancha acaba numa linha limpa, e não nos dentes da malha.
+      const odd = [0, 1, 2].findIndex((k) => same(v[(k + 1) % 3], v[(k + 2) % 3]) && !same(v[k], v[(k + 1) % 3]));
+      if (odd < 0) { put(v[0].c, v[0].t, ...v); continue; }
+      const a = v[odd], b = v[(odd + 1) % 3], c = v[(odd + 2) % 3], ab = border(a, b), ac = border(a, c);
+      put(a.c, a.t, a, ab, ac);
+      put(b.c, b.t, ab, b, c);
+      put(b.c, b.t, ab, c, ac);
+    }
+    this.softs.push([from, this.tin.length - from, 180]);
     return this;
   }
 
@@ -149,33 +251,35 @@ export class Figure {
 
   /** Vara entre dois pontos, de 3 (ou `n`) lados e sem tampas: mastro, cabo, remo, braço. */
   rod(a: V3, b: V3, r0: number, paint: Paint, r1 = r0, n = 3, o?: Opts) {
-    return this.add(sweep([a, b], (t) => [r0 + (r1 - r0) * t, r0 + (r1 - r0) * t], n, 2, [false, true]), paint, o);
+    return this.add(sweep([a, b], (t) => [r0 + (r1 - r0) * t, r0 + (r1 - r0) * t], this.street ? 6 : n, 2, [false, true]), paint, this.street ? { soft: 70, ...o } : o);
   }
 
   /** Corpo ao longo de um caminho de pontos `[x, y, z, meia largura, meia altura]`. */
   limb(path: [number, number, number, number, number][], n: number, paint: Paint, o: Opts = { soft: 60 }, p = 2.2) {
+    if (this.street) path = rounded(path, 2);
     const at = (t: number) => {
       const u = t * (path.length - 1), i = Math.min(path.length - 2, Math.floor(u)), k = u - i;
       return [path[i][3] + (path[i + 1][3] - path[i][3]) * k, path[i][4] + (path[i + 1][4] - path[i][4]) * k] as [number, number];
     };
-    return this.add(sweep(path.map(([x, y, z]) => [x, y, z] as V3), at, n, p), paint, o);
+    return this.add(sweep(path.map(([x, y, z]) => [x, y, z] as V3), at, this.sides(n), p), paint, this.street ? { ...o, soft: Math.max(o.soft ?? 0, 75) } : o);
   }
 
   /** Tronco deitado: anéis `[x, y de baixo, y de cima, meia largura]`, do quadril ao peito. No nível de longe, só os extremos e o meio. */
   trunk(rings: [number, number, number, number][], paint: Paint, o: Opts = { soft: 62 }, n = this.pick(5, 6, 9)) {
     const last = rings.length - 1;
     const keep = this.near ? rings : rings.filter((_, i) => i === 0 || i === last || (this.far ? i === Math.round(last / 2) : i % 2 === 1 || last < 4));
+    if (this.street) return this.add(loft(rounded(rings, 4).map(([x, y0, y1, w]) => secX(x, y0, y1, w, 22, 2.2))), paint, { ...o, soft: 80 });
     return this.add(loft(keep.map(([x, y0, y1, w]) => secX(x, y0, y1, w, n, 2.3))), paint, o);
   }
 
   /** Volume em pé: anéis `[y, meia medida x, meia medida z, x do centro]`, de baixo para cima. */
   column(rings: [number, number, number, number?][], n: number, paint: Paint, o: Opts = { soft: 60 }, z = 0, caps: [boolean, boolean] = [false, true]) {
-    return this.add(loft(rings.map(([y, rx, rz, x]) => secY(y, rx, rz, n, 2.2, x ?? 0, z)), caps), paint, o);
+    return this.add(loft(rings.map(([y, rx, rz, x]) => secY(y, rx, rz, this.sides(n), 2.2, x ?? 0, z)), caps), paint, o);
   }
 
   /** Bola achatada barata: 8 faces de longe, 20 no resto. */
   ball(x: number, y: number, z: number, rx: number, ry: number, rz: number, paint: Paint, o: Opts = { soft: 80 }) {
-    return this.add((this.far ? new THREE.OctahedronGeometry(1, 0) : new THREE.IcosahedronGeometry(1, 0)).scale(rx, ry, rz).translate(x, y, z), paint, o);
+    return this.add((this.far ? new THREE.OctahedronGeometry(1, 0) : new THREE.IcosahedronGeometry(1, this.street ? 2 : 0)).scale(rx, ry, rz).translate(x, y, z), paint, o);
   }
 
   /** Lâmina de dois lados (orelha, asa, bandeira, pano): o polígono em leque e o avesso dele. */
@@ -272,12 +376,20 @@ export class Figure {
       for (let c = 0; c < 3; c++) this.col[i * 3 + c] *= f;
     }
     const joint = new Float32Array(this.joi);
-    for (let i = 0; i < joint.length; i += 4) joint[i] *= k, joint[i + 1] *= k;
+    let knee = false;
+    for (let i = 0; i < joint.length; i += 4) {
+      joint[i] *= k, joint[i + 1] *= k;
+      // Na canela o peso leva a distância do joelho ao quadril, que o material lê em unidades do jogo.
+      const w = joint[i + 3];
+      if (Math.abs(w) >= SHANK) knee = true, joint[i + 3] = Math.sign(w) * (SHANK + (Math.abs(w) - SHANK) * k * 10);
+    }
     g.scale(k, k, k);
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.setAttribute('tint', new THREE.Float32BufferAttribute(this.tin, 1));
     g.setAttribute('glow', new THREE.Float32BufferAttribute(this.glo, 1));
     g.setAttribute('joint', new THREE.BufferAttribute(joint, 4));
+    // Gente que anda com o joelho: a pose dela leva a hora dele no lugar do pasto (`StreetFigures`).
+    g.userData.knee = knee;
     return g;
   }
 }
@@ -294,6 +406,13 @@ export function withLods(make: (d: Detail) => Figure, scale = 1): THREE.BufferGe
   }))!;
   g.computeBoundingSphere();
   g.userData.lods = lods;
+  g.userData.street = (variant: number) => {
+    Figure.variant = variant;
+    const form = make(3).build(scale);
+    form.userData.lods = [{ start: 0, count: form.attributes.position.count }];
+    form.computeBoundingSphere();
+    return form;
+  };
   g.setDrawRange(lods[1].start, lods[1].count);
   return g;
 }

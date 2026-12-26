@@ -96,7 +96,7 @@ for (const kind of ['steam', 'cart', 'oxcart', 'sled', 'caravan']) {
 for (const t of THEMES) for (const kind of [t.animals.kind, ...(t.fauna ?? []).map((f) => f.kind)]) ok(hasFigure(kind), `${t.id}: ${kind} sem figura esculpida`);
 
 // Num lote que segue a roda o passo dá a volta inteira: peso ±1 ou ±2 só em roda (o que gira em torno do pivô sobe tanto quanto desce) ou em
-// biela (o pivô de cada vértice). Perna de bicho vai pelo vaivém (`onWheels`, peso ±3), senão gira como hélice.
+// biela (o pivô de cada vértice). Perna de bicho vai pelo vaivém (`onWheels`, peso ±4), senão gira como hélice.
 for (const [kind, part] of [['steam', 'head'], ['steam', 'car'], ['steam', 'load'], ['cart', 'car'], ['oxcart', 'head']] as [string, VehiclePart][]) for (const d of [0, 1, 2] as const) {
   const g = vehicleFigure(kind, part, LOOK, d)?.build();
   if (!g) continue;

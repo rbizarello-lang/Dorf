@@ -50,7 +50,7 @@ const step = (s: StreetView, snap = false) => {
   assert(n * DT > 2 && n * DT < 3.2, `a descida dura ${(n * DT).toFixed(1)} s`);
   assert(worst < 0.35, `a câmera salta ${worst.toFixed(2)} num quadro da descida`);
   assert(tilt < 1e-6, `o horizonte deita na descida (${tilt})`);
-  assert(Math.abs(cam.position.y - 0.33) < 0.02, 'o olho fica na altura de uma pessoa');
+  assert(Math.abs(cam.position.y - 0.305) < 0.02, 'o olho fica na altura de uma pessoa');
 
   // Andar contra a parede desliza por ela; correr não a atravessa.
   s.yaw = -Math.PI / 3;
@@ -69,7 +69,7 @@ const step = (s: StreetView, snap = false) => {
   step(s);
   assert(s.aim(cam.position, cam.getWorldDirection(dir)), 'o clique no chão não achou o chão');
   for (let i = 0; i < 400; i++) step(s);
-  assert(s.z < -0.5 && s.z > -0.8 && Math.abs(s.x) < 0.01, `o clique parou fora do ponto (${s.x.toFixed(2)}, ${s.z.toFixed(2)})`);
+  assert(s.z < -0.42 && s.z > -0.66 && Math.abs(s.x) < 0.01, `o clique parou fora do ponto (${s.x.toFixed(2)}, ${s.z.toFixed(2)})`);
   assert(steps >= 3 && steps <= 6, `${steps} passos no caminho`);
   const rest = s.z;
   for (let i = 0; i < 60; i++) step(s);

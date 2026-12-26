@@ -70,7 +70,7 @@ export function loft(rings: V3[][], caps: [boolean, boolean] = [true, true]): TH
  * Anel superelíptico: centro + u·c(θ) + v·s(θ). `p` = 2 é a elipse; maior que isso, o anel fica mais quadrado
  * (4 = almofada, 8 = quase retângulo de cantos redondos).
  */
-function ring(c: V3, u: V3, v: V3, n: number, p = 2, phase = 0): V3[] {
+export function ring(c: V3, u: V3, v: V3, n: number, p = 2, phase = 0): V3[] {
   const out: V3[] = [];
   for (let k = 0; k < n; k++) {
     const t = phase + (k / n) * Math.PI * 2, cs = Math.cos(t), sn = Math.sin(t);
@@ -158,7 +158,8 @@ export function soften(g: THREE.BufferGeometry, from: number, count: number, deg
   const pos = g.attributes.position as THREE.BufferAttribute, nor = g.attributes.normal as THREE.BufferAttribute;
   const faces = count / 3, fn = new Float32Array(faces * 3), w = new Float32Array(count);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
-  const buckets = new Map<string, number[]>();
+  // Os cantos no mesmo ponto: pela conta de x e y, e dentro dela por z (chave em texto era metade do tempo de montar uma figura).
+  const columns = new Map<number, { z: number; list: number[] }[]>(), buckets: number[][] = [];
   for (let f = 0; f < faces; f++) {
     const i = from + f * 3;
     a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
@@ -169,13 +170,16 @@ export function soften(g: THREE.BufferGeometry, from: number, count: number, deg
     for (let k = 0; k < 3; k++) {
       e1.subVectors(P[(k + 1) % 3], P[k]).normalize(); e2.subVectors(P[(k + 2) % 3], P[k]).normalize();
       w[f * 3 + k] = Math.acos(THREE.MathUtils.clamp(e1.dot(e2), -1, 1));
-      const key = `${Math.round(P[k].x * 2e4)},${Math.round(P[k].y * 2e4)},${Math.round(P[k].z * 2e4)}`;
-      const list = buckets.get(key);
-      if (list) list.push(f * 3 + k); else buckets.set(key, [f * 3 + k]);
+      const key = Math.round(P[k].x * 2e4) + Math.round(P[k].y * 2e4) * 2 ** 26, z = Math.round(P[k].z * 2e4);
+      let column = columns.get(key);
+      if (!column) columns.set(key, column = []);
+      let at = column.find((o) => o.z === z);
+      if (!at) column.push(at = { z, list: [] }), buckets.push(at.list);
+      at.list.push(f * 3 + k);
     }
   }
   const cosT = Math.cos((deg * Math.PI) / 180);
-  for (const list of buckets.values()) {
+  for (const list of buckets) {
     for (const i of list) {
       const f = Math.floor(i / 3);
       let x = 0, y = 0, z = 0;

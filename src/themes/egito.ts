@@ -254,7 +254,7 @@ export const egito: Theme = {
   streetLight: { kit: 'braseiro', color: '#7a5a3a' },
   synergy: { lumber: 'Oficina de palmeira', mill: 'Celeiro real', pasture: 'Curral de gado', apiary: 'Colmeias de barro' },
   blessingNames: { cartographers: 'Escribas do faraó', builders: 'Construtores de pirâmides', pilgrims: 'Peregrinos de Karnak' },
-  folk: { skin: '#a8714a', hat: 'scarf', hatColor: '#f2ead6' },
+  folk: { skin: '#a8714a', hat: 'scarf', hatColor: '#f2ead6', dress: 'nilo' },
   music: { scale: [0, 1, 4, 5, 7, 8, 10], timbre: 'flute' },
   wonder: { name: 'Pilone de Karnak', core: 'pylon', colors: ['#e8d3a0', '#c9b088', '#3a5a8a'] },
   eras: ['Pré-dinástico', 'Antigo Império', 'Médio Império', 'Novo Império'],

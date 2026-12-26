@@ -250,7 +250,7 @@ export const inverno: Theme = {
   streetLight: { kit: 'tocha', color: '#3a2e26' },
   synergy: { lumber: 'Lenhadores e serraria', mill: 'Estabur de peixe', pasture: 'Curral de renas', apiary: 'Colmeias de hidromel' },
   blessingNames: { cartographers: 'Navegadores', builders: 'Construtores de salões', pilgrims: 'Escaldos' },
-  folk: { skin: '#e8c4a8', hat: 'hood', hatColor: '#a83a2e' },
+  folk: { skin: '#e8c4a8', hat: 'hood', hatColor: '#a83a2e', dress: 'nordico' },
   music: { scale: [0, 2, 3, 5, 7, 8, 10], timbre: 'pluck' },
   wonder: { name: 'Stavkirke de Heddal', core: 'heddal', colors: ['#4a3226', '#3d4652', '#c9a24a'] },
   eras: ['Sítio', 'Vilarejo', 'Entreposto', 'Burgo'],

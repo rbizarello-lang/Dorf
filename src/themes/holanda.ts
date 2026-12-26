@@ -233,7 +233,7 @@ export const holanda: Theme = {
   streetLight: { kit: 'lampiao', color: '#34443c' },
   synergy: { lumber: 'Moinho serrador', mill: 'Moinho de drenagem', pasture: 'Pasto de vacas', apiary: 'Colmeias' },
   blessingNames: { cartographers: 'Cartógrafos de Blaeu', builders: 'Mestres de obra', pilgrims: 'Mercadores da Companhia' },
-  folk: { skin: '#e8bfa0', hat: 'cap', hatColor: '#f2efe6' },
+  folk: { skin: '#e8bfa0', hat: 'cap', hatColor: '#f2efe6', dress: 'flamengo' },
   music: { scale: [0, 2, 4, 5, 7, 9, 11], timbre: 'bell' },
   // A prefeitura de Amsterdã de Van Campen (H6): arenito amarelado, ardósia e bronze.
   wonder: { name: 'Paço Municipal', core: 'stadhuis', colors: ['#e6d6ae', '#4a4f5a', '#b8923f'] },
