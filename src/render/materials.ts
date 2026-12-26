@@ -1372,7 +1372,7 @@ function decoMaterial(o: DecoOpts) {
     const th = dot(tan, hv);
     const kk = float(1).sub(th.mul(th)).max(0).pow(3);
     const wave = sheenV.mul(0.75).add(0.25);
-    // Contra o sol, a seda somava 4 vezes a cor da pétala: a faixa branca e a amarela estouravam e o brilho do pós fazia halo nelas.
+    // Contra o sol, a seda somava até 4,5 vezes a cor da pétala: a faixa branca e a amarela estouravam e o brilho do pós fazia halo nelas.
     const silk = o.petals ? mix(float(1), float(PETAL_SILK), tint.mul(U.tulipMatte)).mul(o.silk) : float(o.silk);
     emissive = emissive.add(U.sun.mul(base).mul(kk.mul(wave).mul(silk)).mul(smoothstep(0, 0.012, positionGeometry.y)).mul(float(1).sub(U.night)).mul(float(1).sub(U.snow.mul(0.7))));
   }

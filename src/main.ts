@@ -140,6 +140,7 @@ if (params.get('ui') !== 'base') setRetalho(true);
 // e as flores sob a neve no inverno), para capturas antes e depois com o mesmo build.
 if (params.get('tulipas') === 'base') {
   U.tulipCarpet.value = 0;
+  U.tulipMatte.value = 0;
   // Também na volta do `?tom=base`, que as duas chaves podem vir juntas.
   for (const th of THEMES) for (const look of [th.seasonLook, th.tomBefore?.seasonLook].flatMap((s) => Object.values(s ?? {}))) if (look) delete look.fieldRest;
 }
