@@ -91,6 +91,8 @@ export const brasil: Theme = {
   // Na era da Vila Rica chega a bitolinha: a Estrada de Ferro Oeste de Minas (1881), de 0,762 m, com locomotiva Baldwin a lenha.
   railway: { era: 2, min: [4, 3], train: 'mineira', bed: '#a8835f', rail: '#6d6a66', sleeper: '#5c432f', colors: ['#2f4a3a', '#a8432c', '#7a2f28'], depot: ['#f7f1e3', '#2f5d7c', '#b5542f'] },
   terminus: 'venda',
+  platform: { deck: 'laje', wall: '#f7f1e3', wood: '#2f5d7c', roof: '#b5542f', trim: '#f3dfae' },
+  epoch: { well: { kit: 'chafariz', both: true }, station: { kit: 'rancho' }, ruin: { kit: 'lavra' }, watermill: { kit: 'fuba', name: 'Moinho de fubá' }, lighthouse: { kit: 'mirante', name: 'Mirante' } },
   store: 'paiol',
   hives: 'tronco',
   vehicleColors: ['#7a5238', '#d9c08a'],

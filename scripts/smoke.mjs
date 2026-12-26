@@ -189,10 +189,11 @@ const BUDGET = {
   // margem e ofícios em cadeia) soma 9 e 23. À noite o three passou a ir das fontes, só com o que o jogo usa (scripts/three-plugin.mjs): de 2923 para 2775 e de 964 para 925.
   // O teto ficou, para a folga ir para o jogo. Em 25/12 o jogo já tinha comido 63 KB dela, e saíram do three a gravação em JSON e a realidade
   // virtual: de 2838 para 2778 e de 948 para 935. O teto ficou onde estava. Antes de subir de novo, procure o que tirar com
-  // `node scripts/tamanho.mjs`.
+  // `node scripts/tamanho.mjs`. Em 26/12, de 2960 para 3000 e de 975 para 1015: os 47 desenhos das peças de época, escolhidos pelo Roger tema a tema
+  // (`kits/epoca/`), somam 109 KB crus e 38 comprimidos; é geometria escrita em números, sem repetição que valha tirar (as ajudas em comum dão ~1 KB).
   pacote: {
-    'pacote (KB)': [2778.3, 2960],
-    'pacote comprimido (KB)': [935, 975],
+    'pacote (KB)': [2955, 3000],
+    'pacote comprimido (KB)': [998, 1015],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
@@ -237,12 +238,16 @@ const countPrograms = () => {
 // no console. `__groundShader` devolve os shaders do chão vistos (pela semente do talhão do arrozal, 7919) e os que têm o defeito.
 const watchGroundShader = () => {
   const P = WebGL2RenderingContext.prototype, shaderSource = P.shaderSource;
-  const seen = { n: 0, bad: [] };
+  const seen = { n: 0, bad: [], branch: [] };
   P.shaderSource = function (shader, src) {
     if (src.includes('+ 7919.0')) {
       seen.n++;
       const m = /\b(NORMAL_\w+) = mix\( \1,/.exec(src);
       if (m) seen.bad.push(m[1]);
+      // Derivada tirada dentro de um ramo (`readWhen`, materials.ts): na placa ela é indefinida e pega o mipmap errado na beira. O
+      // three recua uma tabulação por ramo, e o corpo do `main` tem uma.
+      const d = /^\t{2,}(\w+ = dFd[xy]\(.*)/m.exec(src);
+      if (d) seen.branch.push(d[1]);
     }
     return shaderSource.call(this, shader, src);
   };
@@ -676,6 +681,7 @@ for (const c of chosen) {
       const ground = await page.evaluate(() => window.__groundShader());
       if (!ground.n) problems.push('nenhum shader do chão reconhecido (a marca do arrozal, 7919, mudou em `makeGroundMaterial`?)');
       for (const v of ground.bad) problems.push(`a normal do chão monta a cor numa cópia (${v}): tulipas, arrozal e gelo somem (invariante 9)`);
+      if (ground.branch.length) problems.push(`o chão tira derivada dentro de um ramo (${ground.branch[0]}): ver readWhen em materials.ts`);
       const over = await page.evaluate(() => window.__vbuf?.(9) ?? null);
       if (over === null) problems.push('o gancho __vbuf não existe');
       else for (const r of over) problems.push(`malha ${r.key} (${r.material}) usa ${r.n} buffers de vértice (pior caso ${r.pior}), o WebGPU aceita 8: ${r.attrs.join(',')}`);

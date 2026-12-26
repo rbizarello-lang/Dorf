@@ -85,7 +85,7 @@ import { VertexBufferWatch } from './vbuf';
 import { Pool, poolKey } from './pool';
 import { plantsInView, ViewLots } from './viewLots';
 import { StableCSMShadowNode } from './stableCsm';
-import { CHUNK, Chunk, type GroundSlot, type WaterRange } from './chunk';
+import { CHUNK, Chunk, DRAW_ORDER, type GroundSlot, type WaterRange } from './chunk';
 
 export type { Quality };
 export { LUZ, WEATHER_SECONDS };
@@ -333,7 +333,7 @@ export class World {
   luzesBase = false;
   /** Põe (ou tira, com a luz de antes do estudo) o facho do farol da peça `key`, lido da montagem `b` com a matriz `m`. */
   private setBeam(key: number, b: TileBuild, m: THREE.Matrix4) {
-    const d = LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase ? b.decos.find((o) => o.key === 'special:lighthouse') : undefined;
+    const d = LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase && this.lib.beacon ? b.decos.find((o) => o.key === 'special:lighthouse') : undefined;
     let beam = this.beams.get(key);
     if (!d) {
       if (beam) {
@@ -781,7 +781,7 @@ export class World {
     this.voidMesh = voidMesh;
     voidMesh.position.y = -TILE_T - 0.1; // um palmo abaixo do fundo das peças: elas pousam no entorno, não flutuam
     // Por último entre os opacos: o que a ilha e as serras já cobriram não paga o ruído e a sombra do entorno (os transparentes vêm depois).
-    voidMesh.renderOrder = 10;
+    voidMesh.renderOrder = DRAW_ORDER.around;
     voidMesh.receiveShadow = true;
     this.scene.add(voidMesh);
     this.scene.add(this.range.group);
@@ -1076,14 +1076,21 @@ export class World {
   get hour() {
     return this.skyDriver.hour;
   }
-  setTimeOfDay(tod: TimeOfDay, instant = false) {
-    this.skyDriver.setTimeOfDay(tod, instant);
+  setTimeOfDay(tod: TimeOfDay, instant = false, slow = 1) {
+    this.skyDriver.setTimeOfDay(tod, instant, slow);
   }
   get passageAge() {
     return this.skyDriver.passageAge;
   }
-  resumePassage(tod: TimeOfDay, age: number) {
-    this.skyDriver.resumePassage(tod, age);
+  /** Foto: a passagem lenta do ciclo do dia espera (`SkyDriver.holdSlow`). */
+  holdDay(on: boolean) {
+    this.skyDriver.holdSlow = on;
+  }
+  get passageSlow() {
+    return this.skyDriver.passageSlow;
+  }
+  resumePassage(tod: TimeOfDay, age: number, slow = 1) {
+    this.skyDriver.resumePassage(tod, age, slow);
   }
   /** `?estacao=`: ver `SkyDriver.seasonForce`. */
   get seasonForce() {
@@ -3762,7 +3769,8 @@ export class World {
     if (this.rig.moving(this.focusGoalY)) return 'câmera';
     if (this.ghostLayer.moving()) return 'fantasma';
     const a = this.sky, b = this.skyTarget;
-    if (a && b && (Math.abs(a.night - b.night) > 1e-3 || Math.abs(a.sunI - b.sunI) > 1e-3 || a.sunDir.distanceToSquared(b.sunDir) > 1e-6 || Math.abs(a.haze - b.haze) > 1e-3)) return 'hora';
+    // A passagem lenta do ciclo do dia (72 s) não segura a taxa cheia: com menos quadros por segundo ela já é lisa.
+    if (a && b && this.passageSlow === 1 && (Math.abs(a.night - b.night) > 1e-3 || Math.abs(a.sunI - b.sunI) > 1e-3 || a.sunDir.distanceToSquared(b.sunDir) > 1e-6 || Math.abs(a.haze - b.haze) > 1e-3)) return 'hora';
     return Math.abs(this.voidU.radius.value - this.voidGoal) > 1e-2 ? 'vazio' : '';
   }
 

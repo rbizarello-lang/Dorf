@@ -69,6 +69,7 @@ export const egito: Theme = {
   sleeper: '#8a6a3e',
   vehicle: 'caravan',
   terminus: 'khan',
+  epoch: { well: { kit: 'cisterna-adobe' }, station: { kit: 'toldo' }, terminus: { kit: 'migdol', both: true }, ruin: { kit: 'obelisco' }, treasure: { kit: 'alabastro' }, coin: { kit: 'anel-espiral' }, watermill: { kit: 'shaduf-duplo', name: 'Shaduf' }, lighthouse: { kit: 'torre-arenito', name: 'Torre do braseiro' } },
   store: 'barro',
   hives: 'tubos',
   waterwheels: false,

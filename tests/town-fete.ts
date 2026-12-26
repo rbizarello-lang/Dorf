@@ -176,7 +176,8 @@ for (const [seed, tiles] of [[6, 45], [13, 45], [12, 24], [15, 24], [6, 61], [27
 // nela, com um bicho de rebanho comum e só com o cão.
 for (const who of ['fila', 'pasto', 'comum', 'cão'] as const) {
   let done = false;
-  for (const seed of [11, 7]) {
+  // Em 400 s o bando nem sempre para para pastar em cima de outra peça (na Nova Inglaterra, 4 a 5 de 6 sementes, com ou sem as peças de época).
+  for (const seed of [11, 7, 3, 13]) {
     if (done) break;
     const life = setup(seed), town = life.town!, board = (town as unknown as { board: Game['board'] }).board;
     const under = (b: { x: number; z: number }) => {

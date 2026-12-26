@@ -57,6 +57,8 @@ export const easyGait = townTrade && on('vida', 'leva3');
 export const clearLife = easyGait && on('vida', 'leva4');
 /** A bandeira de cada época (`Theme.flag`). `?bandeiras=base` ou `#bandeiras=base` volta às flâmulas lisas. */
 export const themeFlags = figures && on('bandeiras');
+/** As peças de época (`Theme.epoch`, `Theme.platform`). `?epoca=base` ou `#epoca=base` volta às peças iguais em todos os temas. */
+export const epochPieces = figures && on('epoca');
 /** A ferrovia que chega nas eras avançadas (`Theme.railway`). `?trilho=base` ou `#trilho=base` deixa só as estradas. */
 export const ironRoads = figures && on('trilho');
 /** `?trilho=cedo`: a ferrovia chega já na primeira era, com duas peças (capturas e o teste de cena; numa partida curta ela é rara). */

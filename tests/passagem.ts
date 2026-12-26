@@ -107,6 +107,41 @@ ok(d.hour === 'day' && d.passageAge === 0, 'apertar no meio devia ir direto');
 for (let t = 0; t < 9; t += DT) d.stepSky(DT);
 ok(gap(light(d), still(theme, 'day')) < 1e-3, 'a volta direta não termina no dia');
 
+// A passagem lenta do ciclo do dia: a mesma luz do botão, no triplo do tempo; a hora da vila e a gravação que começa nela também.
+{
+  const quick = driver(theme), slow = driver(theme);
+  for (const x of [quick, slow]) x.setTimeOfDay('day', true);
+  quick.setTimeOfDay('night');
+  slow.setTimeOfDay('night', false, 3);
+  for (let t = 0; t < 10; t += DT) quick.stepSky(DT);
+  for (let t = 0; t < 10; t += DT) for (let i = 0; i < 3; i++) slow.stepSky(DT);
+  ok(gap(light(quick), light(slow)) < 1e-3 && quick.hour === slow.hour && slow.passageSlow === 3, 'a passagem lenta não segue a mesma luz');
+  const film = driver(theme);
+  film.resumePassage('night', slow.passageAge, slow.passageSlow);
+  for (const x of [slow, film]) for (let t = 0; t < 6; t += DT) x.stepSky(DT);
+  ok(gap(light(slow), light(film)) < 1e-3, 'a gravação no meio da passagem lenta perde o passo');
+  // Tema novo no meio dela: segue do mesmo ponto, na luz do tema novo.
+  const other = THEMES[1], moved = driver(theme), born = driver(other);
+  for (const x of [moved, born]) {
+    x.setTimeOfDay('day', true);
+    x.setTimeOfDay('night', false, 3);
+    for (let t = 0; t < 30; t += DT) x.stepSky(DT);
+  }
+  (moved as unknown as { h: { theme: Theme } }).h.theme = other;
+  moved.setThemeSky(other);
+  ok(gap(light(moved), light(born)) < 1e-3 && moved.hour === born.hour && moved.passageSlow === 3, 'trocar de tema no meio da passagem corta a luz');
+  // Na foto a passagem lenta espera, e a pedida no botão anda.
+  born.holdSlow = true;
+  const kept = light(born);
+  for (let t = 0; t < 5; t += DT) born.stepSky(DT);
+  ok(gap(kept, light(born)) === 0, 'a passagem lenta andou na foto');
+  born.setTimeOfDay('day');
+  for (let t = 0; t < 9; t += DT) born.stepSky(DT);
+  ok(gap(light(born), still(other, 'day')) < 1e-3, 'o botão não anda na foto');
+  for (let t = 0; t < 60; t += DT) slow.stepSky(DT);
+  ok(slow.passageSlow === 1 && slow.hour === 'dusk', 'com a luz chegada, a vila devia seguir na última hora no passo normal');
+}
+
 // O celular tem de mostrar à noite as luzes do Ultra, mais fortes que as da Alta.
 const lights = (phone: boolean) => {
   still(theme, 'night', phone);

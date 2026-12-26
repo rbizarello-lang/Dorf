@@ -12,7 +12,7 @@ import type { World } from '../render/world';
 import type { Theme } from '../themes/themes';
 import type { Sfx } from '../audio';
 import { questLabel, type Hud } from './hud';
-import { SPECIAL_NAME } from './progress';
+import { specialName } from './progress';
 import type { TipEvent } from './tipText';
 import type { TipId } from './tutorial';
 
@@ -111,7 +111,7 @@ export function announcements(h: AnnounceHost) {
       questLabel: (q) => questLabel(q, h.theme),
       routeLabel, eraName,
       siteName: (kind) => SITE_LABEL[kind].name,
-      specialName: (kind) => SPECIAL_NAME[kind],
+      specialName: (kind) => specialName(kind, h.theme),
       wonderName: h.theme.wonder?.name ?? 'Maravilha',
     });
     for (const p of res.deliveries) {

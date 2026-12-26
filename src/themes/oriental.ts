@@ -92,6 +92,7 @@ export const oriental: Theme = {
   sleeper: '#5a4a3a',
   vehicle: 'oxcart',
   terminus: 'chaya',
+  epoch: { well: { kit: 'poco-ido' }, station: { kit: 'kosatsu' }, ruin: { kit: 'torii' }, treasure: { kit: 'senryobako' }, coin: { kit: 'moeda-furada' }, watermill: { kit: 'suisha' }, lighthouse: { kit: 'lanterna-edo' } },
   store: 'paiol',
   hives: 'tronco',
   vehicleColors: ['#7a5238', '#b23a2e'],

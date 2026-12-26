@@ -52,6 +52,7 @@ export const holanda: Theme = {
   sleeper: '#5a4a3e',
   vehicle: 'cart',
   terminus: 'dikeinn',
+  epoch: { station: { kit: 'pedagio' }, ruin: { kit: 'muralha-tijolo' }, watermill: { kit: 'wipmolen', both: true } },
   store: 'hooiberg',
   hives: 'palha',
   vehicleColors: ['#6a4a34', '#c9a24a'],

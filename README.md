@@ -120,7 +120,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Enquadrar a ilha inteira | `C`, ou menu ⋯ | menu ⋯, "Enquadrar a ilha" |
 | Acompanhar uma pessoa, um rebanho, um barco ou uma carroça | clique na figura; arrastar o mapa ou `Esc` solta | toque na figura; arrastar solta |
 | Inclinar câmera (do horizonte à vista de mapa) | arrastar com o botão direito para cima ou para baixo, `PgUp` / `PgDn`; `Home` volta ao ângulo padrão | dois dedos para cima ou para baixo |
-| Dia ou noite (a luz passa pelo entardecer e pelo amanhecer no caminho) | `L` ou botão ☀ | botão ☀ |
+| Hora: passa sozinha (padrão: um dia inteiro a cada 10 minutos, pelo entardecer e pelo amanhecer) ou fica no dia ou na noite. O botão alterna: noite fixa, dia fixo, automático | `L` ou o botão da hora, na barra | "Dia ou noite" no ⋯ |
 | Clima passageiro: o do lugar, chuva, neve e sol, um depois do outro | botão Clima, ou clique no céu (fora do chão) | botão Clima (no ⋯), ou toque no céu |
 | Som: música e efeitos, só efeitos, mudo | botão Som (cada clique alterna) | botão ♫ |
 | Volume da música, dos efeitos e do ambiente | Aa, "Volume": três controles de 0 a 100% | o mesmo |
@@ -134,7 +134,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Avisos | no máximo dois à vista; os outros esperam a vez e nenhum se perde. Peça especial liberada, monumento e recorde ficam num cartão até o clique em "Entendi" | o mesmo |
 | Ajuda, nova partida, estatísticas | `H`, `N`, `F` | botões no topo |
 | Cor da casa e brasão | menu de temas, seção "Sua casa" | o mesmo |
-| Foto sem a interface | `P` (`L` troca dia e noite, e Espaço pausa o mundo e a luz no instante que você quiser do entardecer ou do amanhecer, Enter salva, Esc sai) | botão Câmera |
+| Foto sem a interface | `P` (a hora para de passar sozinha enquanto você fotografa; `L` troca dia e noite, e Espaço pausa o mundo e a luz no instante que você quiser do entardecer ou do amanhecer, Enter salva, Esc sai) | botão Câmera |
 | Gravar vídeo (até 2 minutos) | `V` começa e para | botão Câmera |
 
 **Clima tocável:** o botão Clima ou um clique no céu, acima do horizonte do tabuleiro, chama o próximo tempo da fila. A chuva e a neve atravessam a ilha no rumo do vento, em cerca de um minuto: a chuva escurece e molha o chão, deixa poças nos caminhos e termina em arco-íris; a neve assenta e derrete. Quatro paisagens têm um clima próprio, o primeiro da fila: vento de areia no Egito e na Capadócia, nevasca no Inverno Nórdico e neblina na Nova Inglaterra. O sol limpa as nuvens e esquenta tudo por 30 segundos. O som sintetizado (chiado de chuva, vento, acorde curto) chega e vai embora com a frente. É só enfeite: não entra no save e funciona em todos os temas.

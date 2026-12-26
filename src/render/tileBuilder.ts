@@ -1,6 +1,7 @@
 import { flagField } from './kits/bandeiras';
 import { CHIM } from './chimneys';
-import { dairyHerd, figures, gardenStudy, lakeStudy } from './boardClarity';
+import { dairyHerd, epochPieces, figures, gardenStudy, lakeStudy } from './boardClarity';
+import { EPOCH_ALT, EPOCH_KEY, NO_WHEEL } from './kits/epoca';
 import { RAIL_GAUGE } from './kits/veiculos';
 import { spaceHerd, penHerd } from './kits/dairyCow';
 import * as THREE from 'three/webgpu';
@@ -24,7 +25,7 @@ import type { SiteKind } from '../core/sites';
 import type { SpecialKind } from '../core/specials';
 import { isStrict, T, type TileDef } from '../core/tiles';
 import { housesAtEra } from '../themes/progress';
-import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type FarmsteadKind, type Landmark, type Theme } from '../themes/types';
+import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type EpochPiece, type FarmsteadKind, type Landmark, type Theme } from '../themes/types';
 import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta } from './lib';
 import { coreBase, HOUSE_HEIGHT_MAX, HOUSE_LOT_MAX, MARK_SPAN, rhythm, SAIL_HUB, type CoreMark } from './villageMark';
 import { CLIFF_DEPTH_MAX, ICE_SPLAT, PADDY_STAGE } from './groundMesh';
@@ -743,6 +744,10 @@ const NEAR_WET = 3.2, NEAR_DRY = 0.12;
 const FOREST_SEED = 0x5f0e5;
 /** Mistura no gerador do relevo decorativo (`Theme.relief`): serra ou morro, posição, tamanho e o que sobe a encosta. */
 const RELIEF_SEED = 0x3d9a1c7;
+/** O poço de sempre ou o de época (`Theme.epoch.well`), que têm lotes diferentes. */
+const isWell = (key: string) => key === 'well' || key === 'well' + EPOCH_ALT;
+/** Das duas peças que convivem, a parte da nova: no poço da praça ela é a mais comum; nos quintais, a de hoje. */
+const EPOCH_SHARE = 0.5, EPOCH_PLAZA = 0.65, EPOCH_YARD = 0.3;
 /** Parte das peças com relevo que ganha serra de rocha no estilo 'serra' (o resto ganha morro), sem `Theme.relief.peaks`. */
 const PEAK_SHARE = 0.55;
 /** Peso da espécie de beira de mata (`forest[].rim`) na franja e no miolo. */
@@ -751,7 +756,7 @@ const RIM_FRINGE = 5, RIM_CORE = 0.12;
 const GROVE_BANK = 0.07;
 /** O arvoredo do morro fica a esta folga da planta das casas (`GROVE_WALL`) e a este meio lado do marco, do poço e das outras construções (`GROVE_MARK`). */
 const GROVE_WALL = 0.03, GROVE_MARK = 0.1;
-const GROVE_SOLID = /^(landmark|well$|mill($|:)|farm:|barn$|gate|special:|syn:)/;
+const GROVE_SOLID = /^(landmark|well($|:)|mill($|:)|farm:|barn$|gate|special:|syn:)/;
 /** Chance de um arbusto de frutas por setor de prado (nos temas com `berry`). */
 const BERRY_CHANCE = 0.06;
 const LANDMARK_SCALE = 1.25;
@@ -2026,6 +2031,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const [sx, sy, sz] = typeof s === 'number' ? [s, s, s] : s;
     decos.push({ key, x, y: y === 0 ? groundY(x, z) : y + rampY(x, z), z, ry, sx, sy, sz, color, anim });
   };
+  /** Lote da peça de época (`Theme.epoch`): das duas que convivem, a semente da peça escolhe uma, com gerador à parte (o resto da peça não muda). */
+  const epoch = epochPieces ? theme.epoch : undefined;
+  const epochKey = (piece: EpochPiece, share = EPOCH_SHARE, salt = 0) => EPOCH_KEY[piece] + (epoch?.[piece]?.both && mulberry32((seed ^ 0x51c3a7 ^ Math.round(salt * 1e4)) >>> 0)() < share ? EPOCH_ALT : '');
   /** Andaime em volta de uma construção que sobe: `w` de largura e `h` de altura. */
   const scaffold = (x: number, z: number, ry: number, w: number, h: number) => {
     D('scaffold', x, 0, z, ry, [w / 0.15, h + 0.03, w / 0.15], WHITE);
@@ -3186,7 +3194,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Com `theme.terminus` a construção é a do tema, um pouco mais recuada; sem ele, a `station` de sempre.
       const side = theme.terminus ? TERMINUS_SIDE : 0.16;
       const sx = ux * 0.3 - uz * side, sz = uz * 0.3 + ux * side;
-      D(iron ? 'depot' : theme.terminus ? 'terminus' : 'station', sx, BED_Y, sz, yawTo(ux, uz), theme.terminus ? TERMINUS_SCALE : 1, WHITE);
+      D(iron ? 'depot' : theme.terminus ? epochKey('terminus') : 'station', sx, BED_Y, sz, yawTo(ux, uz), theme.terminus ? TERMINUS_SCALE : 1, WHITE);
       reserved.push([sx, sz, theme.terminus ? TERMINUS_RESERVE : 0.15]);
     }
     // Portal sobre a via, na primeira borda de linha que encosta num setor de vila.
@@ -3383,7 +3391,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // trilho ou do rio, de frente para ele e do lado da vila; o farol, numa ilhota no meio do lago.
   if (opts.special === 'lighthouse' && water.idx.length === 1) {
     const [ex, ez] = edgeMid(water.idx[0]);
-    D('special:lighthouse', 0, WATER_Y - 0.035, 0, yawTo(ex, ez), 1.4, WHITE);
+    D(epochKey('lighthouse'), 0, WATER_Y - 0.035, 0, yawTo(ex, ez), 1.4, WHITE);
     reserved.push([0, 0, 0.24]);
   } else if (opts.special === 'station' || opts.special === 'watermill') {
     const along = opts.special === 'station' ? road : water;
@@ -3401,15 +3409,16 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const sx = px + nx * (ROAD_HW + 0.17), sz = pz + nz * (ROAD_HW + 0.17);
         // O trilho fica em +z do kit: a frente do kit olha para -n.
         // Só tema de trem tem a estação de torre do relógio; nos outros é a construção do fim de linha dele, maior (a frente dela é -z).
-        if (theme.terminus && theme.vehicle !== 'steam') D(opts.railway && theme.railway ? 'depot' : 'terminus', sx, BED_Y, sz, yawTo(nz, -nx), SPECIAL_TERMINUS, WHITE);
+        if (theme.terminus && theme.vehicle !== 'steam') D(opts.railway && theme.railway ? 'depot' : epochKey('terminus'), sx, BED_Y, sz, yawTo(nz, -nx), SPECIAL_TERMINUS, WHITE);
         else D('special:station', sx, BED_Y, sz, yawTo(-nz, nx), 1.4, WHITE);
         // As casas desviam pelo centro delas: o raio cobre a estação e meia casa.
         reserved.push([sx, sz, 0.34]);
       } else {
         const wx = px + nx * (n.hw + 0.012), wz = pz + nz * (n.hw + 0.012);
-        D('wheel', wx, WATER_Y + 0.08, wz, yawTo(nx, nz), 1.7, WHITE, 'spin-x');
+        const mill = epochKey('watermill');
+        if (!epoch?.watermill || !NO_WHEEL.has(epoch.watermill.kit) || (epoch.watermill.both && mill === 'special:watermill')) D('wheel', wx, WATER_Y + 0.08, wz, yawTo(nx, nz), 1.7, WHITE, 'spin-x');
         const hx = px + nx * (n.hw + 0.17), hz = pz + nz * (n.hw + 0.17);
-        D('special:watermill', hx, 0, hz, yawTo(nx, nz) + Math.PI, 1.25, WHITE);
+        D(mill, hx, 0, hz, yawTo(nx, nz) + Math.PI, 1.25, WHITE);
         reserved.push([wx, wz, 0.14], [hx, hz, 0.3]);
       }
     }
@@ -3536,7 +3545,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const sx = n.p[0] + px * (ROAD_HW + 0.045), sz = n.p[1] + pz * (ROAD_HW + 0.045);
         if (Math.hypot(sx, sz) > INR - 0.12) continue;
         station = true;
-        D('station', sx, BED_Y, sz, yawTo(n.t[0], n.t[1]), 1, WHITE);
+        // Na estrada, a parada do lugar; onde a via é de trilho, a plataforma. As duas têm frente (+z do kit), que olha para a via.
+        // No dique ela fica sobre o aterro: no pé dele, só o telhado saía da grama.
+        const stop = epoch?.station && theme.vehicle !== 'steam' && !(opts.railway && theme.railway);
+        D(stop ? 'station' + EPOCH_ALT : 'station', sx, stop && theme.road === 'dike' ? DIKE_H - 0.002 : BED_Y, sz, stop || (epochPieces && theme.platform) ? yawTo(-pz, px) : yawTo(n.t[0], n.t[1]), 1, WHITE);
         reserved.push([sx, sz, 0.14]);
       }
       if (edges[i] === T.Field && edges[j] === T.Rail && road.paths.length && rng() < 0.4) {
@@ -4713,7 +4725,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         taken.push([bx, bz]);
       } else if (pick1 < 0.7) {
         // Poço.
-        D('well', bx, 0, bz, r4() * 6, 0.9, WHITE);
+        D(epochKey('well', EPOCH_YARD, bx), bx, 0, bz, r4() * 6, 0.9, WHITE);
         taken.push([bx, bz]);
       } else {
         // Horta: dois ou três arbustos e um tufo de flores.
@@ -5403,7 +5415,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
     if (plaza) {
       disc(g, 0, 0, 0.17, 0.005, trail, 16, VILLAGE);
-      D('well', 0, 0, 0, rng() * 6, 1.15, WHITE);
+      D(epochKey('well', EPOCH_PLAZA), 0, 0, 0, rng() * 6, 1.15, WHITE);
       taken.push([0, 0]);
     }
   }
@@ -6087,7 +6099,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // sem os campos não gasta nada.
   if (theme.hedgerows?.length || theme.squareTree || theme.orchard) {
     const hr = mulberry32((seed ^ 0x4ed9e0) >>> 0);
-    const walls = decos.filter((o) => o.key.startsWith('wall:') || o.key === 'well' || o.key === 'bridge' || o.key.startsWith('gate'));
+    const walls = decos.filter((o) => o.key.startsWith('wall:') || isWell(o.key) || o.key === 'bridge' || o.key.startsWith('gate'));
     const offWalls = (x: number, z: number, m: number) => walls.every((o) => Math.hypot(o.x - x, o.z - z) > m);
     const plant = (geo: string, colors: string[], x: number, z: number, scale: number, tall = 1) => {
       const s = scale * TREE_SCALE * (0.92 + hr() * 0.2), ry = hr() * Math.PI * 2;
@@ -6139,7 +6151,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     if (sq) {
       const c0 = Math.floor(hr() * 6);
       // Só na pracinha (o poço no meio da peça): a árvore fica entre duas ruas, na direção de um canto da peça.
-      if (decos.some((o) => o.key === 'well' && o.x === 0 && o.z === 0)) {
+      if (decos.some((o) => isWell(o.key) && o.x === 0 && o.z === 0)) {
         for (let k = 0; k < 6; k++) {
           const [kx, kz] = corner((c0 + k) % 6), l = Math.hypot(kx, kz) || 1, x = (kx / l) * 0.115, z = (kz / l) * 0.115;
           if (!free(x, z, 0.06) || !offWalls(x, z, 0.1) || eggView?.(x, z) || (road.paths.length && distToPaths(x, z, road.paths) < 0.05)) continue;
@@ -6235,7 +6247,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     };
     // Pracinha: ao lado do poço, na direção de um canto da peça (entre uma rua e outra).
     const c0 = Math.floor(sr() * 6);
-    if (decos.some((o) => o.key === 'well' && o.x === 0 && o.z === 0)) {
+    if (decos.some((o) => isWell(o.key) && o.x === 0 && o.z === 0)) {
       for (let k = 0; k < 6; k++) {
         const [kx, kz] = corner((c0 + k) % 6), l = Math.hypot(kx, kz) || 1;
         if (villageLamp((kx / l) * 0.105, (kz / l) * 0.105, -kx, -kz)) break;
@@ -6327,7 +6339,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const plotFree = (x: number, z: number) => !fieldSpots.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < pr * 1.2);
     const grassSecs = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Grass);
     const forestSecs = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Forest);
-    const plaza = decos.some((o) => o.key === 'well' && o.x === 0 && o.z === 0);
+    const plaza = decos.some((o) => isWell(o.key) && o.x === 0 && o.z === 0);
     const specsAt = (where: DetailWhere, t: number) => (det.scatter ?? []).filter((sp) => sp.where === where && (sp.tier ?? 0) <= t).map((sp) => [sp, sp.weight] as const);
     const tone = (sp: DetailSpec, pickC: number, shade: number) => tc(sp.colors[Math.floor(pickC * sp.colors.length)]).clone().multiplyScalar(0.94 + shade * 0.12);
     /** Põe o detalhe parado: `fx`, `fz` é para onde a frente do kit (+z) olha. */

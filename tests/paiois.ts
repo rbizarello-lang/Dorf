@@ -108,7 +108,7 @@ for (const theme of THEMES) {
 // Peça especial Estação: torre do relógio só onde há trem.
 for (const theme of THEMES) {
   lib.applyTheme(theme);
-  const k = buildTile([T.Rail, T.Village, T.Grass, T.Rail, T.Grass, T.Grass], 7, theme, { special: 'station', houses: lib.houseMeta }).decos.map((d) => d.key);
+  const k = buildTile([T.Rail, T.Village, T.Grass, T.Rail, T.Grass, T.Grass], 7, theme, { special: 'station', houses: lib.houseMeta }).decos.map((d) => d.key.replace(':epoca', ''));
   const want = theme.vehicle === 'steam' ? 'special:station' : 'terminus';
   ok(k.includes(want) && !k.includes(want === 'terminus' ? 'special:station' : 'terminus'), `${theme.id}: a Estação usa ${want}`);
 }

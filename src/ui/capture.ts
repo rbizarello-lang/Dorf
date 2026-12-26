@@ -17,7 +17,7 @@ import { drawPhotoFrame, type PhotoFrameSpec } from './photoFrame';
 /** O que a tela está fazendo: o jogo, o modo foto, ou um vídeo sendo desenhado (o laço não desenha). */
 type Stage = 'play' | 'photo' | 'export';
 /** O estado do jogo quando a gravação começou. */
-type TakeStart = Pick<Script, 'theme' | 'seed' | 'rules' | 'specials' | 'prefix' | 'tod' | 'passageAge'>;
+type TakeStart = Pick<Script, 'theme' | 'seed' | 'rules' | 'specials' | 'prefix' | 'tod' | 'passageAge' | 'passageSlow'>;
 
 interface CaptureHost {
   canvas: HTMLCanvasElement;
@@ -231,6 +231,7 @@ export class Capture {
     this.stage = 'photo';
     this.setCaptureUi(true);
     world.timeScale = this.photoFrozen ? 0 : 1;
+    world.holdDay(true);
     this.renderPhotoBar();
     this.photoBar.hidden = false;
     hud.toast('Modo foto · Espaço pausa · Enter salva · Esc sai');
@@ -241,6 +242,7 @@ export class Capture {
     this.stage = 'play';
     this.photoBar.hidden = true;
     this.h.world.timeScale = 1;
+    this.h.world.holdDay(false);
     this.setCaptureUi(false);
     this.h.updateGhost();
   }
@@ -333,7 +335,7 @@ export class Capture {
     this.take = new Take();
     const wx = world.weatherNow;
     if (wx) this.take.event({ kind: 'weather', ...wx });
-    this.takeStart = { theme: this.h.theme(), seed: game.seed, rules: game.rules, specials: game.specials, prefix: this.h.moves().slice(), tod: world.timeOfDay, passageAge: world.passageAge };
+    this.takeStart = { theme: this.h.theme(), seed: game.seed, rules: game.rules, specials: game.specials, prefix: this.h.moves().slice(), tod: world.timeOfDay, passageAge: world.passageAge, passageSlow: world.passageSlow };
     // A peça que já está flutuando entra na gravação desde o começo.
     this.h.updateGhost();
     this.updateCameraBtn();
@@ -432,7 +434,7 @@ export class Capture {
     const script = this.buildScript(kind, cam, tod, size.fps);
     if (!script) return null;
     const rig = world.rig;
-    const live = { tod: world.timeOfDay, goal: rig.goal.clone(), target: rig.target.clone(), dist: rig.goalDist, yaw: rig.goalYaw, tilt: rig.goalTilt };
+    const live = { tod: world.timeOfDay, age: world.passageAge, slow: world.passageSlow, goal: rig.goal.clone(), target: rig.target.clone(), dist: rig.goalDist, yaw: rig.goalYaw, tilt: rig.goalTilt };
     this.stage = 'export';
     this.exportCancel = false;
     this.setCaptureUi(true);
@@ -470,7 +472,8 @@ export class Capture {
       exportBar.hidden = true;
       canvas.classList.remove('letterbox');
       world.setFixedSize(null);
-      world.setTimeOfDay(live.tod, true);
+      if (live.age) world.resumePassage(live.tod, live.age, live.slow);
+      else world.setTimeOfDay(live.tod, true);
       world.setQuality(this.h.liveQuality());
       world.setTheme(this.h.theme(), this.h.game().board);
       rig.goal.copy(live.goal);
