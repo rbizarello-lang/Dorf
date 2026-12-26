@@ -136,7 +136,7 @@ for (const [theme, warp] of [...THEMES.map((t) => [t, null] as const), ...[0, 4]
   const touches = (x: number, z: number) => {
     for (const [p, g] of grids) {
       const o = hexToWorld(p.q, p.r), a = (p.rot * Math.PI) / 3, dx = x - o.x, dz = z - o.z;
-      if (Math.hypot(dx, dz) > 1.2) continue;
+      if (Math.hypot(dx, dz) > 1.6) continue;
       const at: [number, number] = [dx * Math.cos(a) + dz * Math.sin(a), dz * Math.cos(a) - dx * Math.sin(a)];
       const hit = g.hits([at, at], EYE_CLEAR - 1e-6);
       if (hit) return hit;
