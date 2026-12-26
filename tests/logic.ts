@@ -1261,6 +1261,28 @@ function playFlags(g: number): PlayedLog {
   return lg;
 }
 
+// H1 e as vagas de missão: a peça com bandeira não ocupa vaga nem espera por uma. O sorteio cru de cada índice vem de `deal`; quem fica com a missão é refeito aqui.
+function checkFlagPieceSlots(seed: number) {
+  const rules: Rules = { ...DEFAULT_RULES, flags: true, flagPiece: true, questChance: 0.8 };
+  const g = new Game(seed, rules);
+  const raw = (i: number) => (g as unknown as { deal(i: number): { def: TileDef; roll: number } }).deal(i);
+  const takesSlot = (t: TileDef | null) => !!t?.quest && t.quest.kind !== 'close';
+  for (let i = 3; i < 90 && g.current; i++) {
+    const m = g.bestMove();
+    if (!m) break;
+    g.rot = m.rot;
+    g.place(m.q, m.r);
+    const { def, roll } = raw(i);
+    const used = g.board.quests.filter((q) => q.state === 'active').length + (takesSlot(g.current) ? 1 : 0);
+    const flag = def.quest?.kind === 'close';
+    const kept = !!def.quest && roll < rules.questChance && (flag || used < rules.maxQuests);
+    assert(g.next.seed === def.seed && !!g.next.quest === kept, `seed ${seed}: peça ${i} ${g.next.quest ? 'ficou com' : 'perdeu'} a missão e o oráculo diz o contrário (${used} vagas ocupadas)`);
+    if (flag && kept && used >= rules.maxQuests) inc('bandeira_sem_vaga');
+    // O caso que só aparece quando a bandeira na mão fosse contada como missão: falta uma vaga e ela não a ocupa.
+    if (g.current?.quest?.kind === 'close' && !flag && kept && used === rules.maxQuests - 1) inc('bandeira_na_mao_nao_ocupa');
+  }
+}
+
 let replayFull = 0, replayPartial = 0, replayMismatch = 0;
 // Replay completo e parcial
 function checkReplay(log: GameLog) {
@@ -1401,6 +1423,11 @@ assert((counters.partidas_com_bandeiras ?? 0) === 36 && (counters.bandeiras_nasc
   const res = game.board.place(DIRS[grass][0], DIRS[grass][1], def, 0);
   assert(game.board.flags[0].state === 'active' && game.board.flags[1].state === 'merged' && res.flagsDone.length === 0 && res.flagPoints === 0, 'bandeiras: duas no mesmo grupo deviam virar uma, sem pagar');
 }
+for (let i = 0; i < 24; i++) {
+  seedMathRandom(1300000 + i);
+  checkFlagPieceSlots(1300000 + i * 7919);
+}
+assert((counters.bandeira_sem_vaga ?? 0) > 0 && (counters.bandeira_na_mao_nao_ocupa ?? 0) > 0, `peça com bandeira: pouca cobertura (${counters.bandeira_sem_vaga} com as vagas cheias, ${counters.bandeira_na_mao_nao_ocupa} com a bandeira na mão)`);
 // Partida rápida: a pilha de 30 nunca cresce, então colocadas + descartadas ≤ 30 em toda partida.
 {
   const quick = logs.filter((l) => l.mode === 'rapida');

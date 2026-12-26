@@ -50,13 +50,15 @@ Variações: `b3` = `{"flags":true}` (3 peças e 10 pontos por peça do grupo, a
 | h3 | 80 | 9607 | 4,7 ± 3,9 | 186 | 273 | 3 | 0,0% | 17,3 | 9,1 | 74,8 | 5,3 | 71 | 27,3 | 8,4 | 0,0 | 11,3 |
 | h3t2 | 80 | 9596 | 4,6 ± 4,1 | 188 | 265 | 4 | 1,2% | 18,5 | 9,3 | 74,7 | 5,5 | 67 | 24,9 | 8,8 | 0,0 | 7,3 |
 
-## Separação entre jogadores (média do placar sobre a do `guloso`)
+## Separação entre jogadores (média do placar sobre a do `guloso`, nas mesmas sementes)
 
-| variação | pontos | economia | planejador |
-|---|---|---|---|
-| base | 1,44 | 1,59 | 1,95 |
-| b3 | 1,47 | 1,63 | 2,15 |
-| h1 | 1,51 | 1,55 | 2,05 |
-| h1t2 | 1,46 | 1,45 | 1,88 |
-| h3 | 1,54 | 1,65 | 2,02 |
-| h3t2 | 1,50 | 1,61 | 2,02 |
+`Δ` = diferença contra a base, ± erro padrão (2.000 reamostragens das sementes). No `planejador`, as 80 sementes dele também no `guloso`.
+
+| variação | pontos | Δ | economia | Δ | planejador | Δ |
+|---|---|---|---|---|---|---|
+| base | 1,44 |  | 1,59 |  | 2,03 |  |
+| b3 | 1,47 | 0,03 ± 0,01 | 1,63 | 0,05 ± 0,03 | 2,22 | 0,19 ± 0,07 |
+| h1 | 1,51 | 0,07 ± 0,04 | 1,55 | −0,04 ± 0,04 | 2,17 | 0,14 ± 0,08 |
+| h1t2 | 1,46 | 0,02 ± 0,03 | 1,45 | −0,14 ± 0,05 | 1,99 | −0,04 ± 0,07 |
+| h3 | 1,54 | 0,10 ± 0,03 | 1,65 | 0,06 ± 0,04 | 2,08 | 0,05 ± 0,08 |
+| h3t2 | 1,50 | 0,07 ± 0,02 | 1,61 | 0,02 ± 0,04 | 2,08 | 0,06 ± 0,08 |
